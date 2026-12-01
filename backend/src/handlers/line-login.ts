@@ -56,22 +56,32 @@ export interface LineLoginDeps {
   welcome: (sub: string) => Promise<void>;
 }
 
+/** Why LINE refused, for the logs: its own error word and the status, never a code, token or secret. */
+async function refusedByLine(step: string, response: Response): Promise<void> {
+  let word = '';
+  try { word = String(((await response.clone().json()) as { error?: unknown }).error ?? '').replace(/[^\w-]/g, '').slice(0, 40); } catch { /* no JSON */ }
+  console.error(`line-login: ${step} refused by LINE`, response.status, word);
+}
+
 async function identifyWithLine(code: string, nonce: string): Promise<{ sub: string } | null> {
   const clientId = process.env.LINE_CHANNEL_ID || '';
   const token = await fetch('https://api.line.me/oauth2/v2.1/token', {
     method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: AbortSignal.timeout(8000),
     body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: callbackUrl(), client_id: clientId, client_secret: process.env.LINE_LOGIN_CHANNEL_SECRET || '' }),
   });
-  if (!token.ok) return null;
+  if (!token.ok) { await refusedByLine('token exchange', token); return null; }
   const idToken = ((await token.json()) as { id_token?: unknown }).id_token;
-  if (typeof idToken !== 'string' || !idToken) return null;
+  if (typeof idToken !== 'string' || !idToken) { console.error('line-login: LINE gave no ID token (is the openid scope on?)'); return null; }
   const verified = await fetch('https://api.line.me/oauth2/v2.1/verify', {
     method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: AbortSignal.timeout(8000),
     body: new URLSearchParams({ id_token: idToken, client_id: clientId, nonce }),
   });
-  if (!verified.ok) return null;
+  if (!verified.ok) { await refusedByLine('ID token check', verified); return null; }
   const claims = (await verified.json()) as { sub?: unknown; aud?: unknown; nonce?: unknown };
-  if (typeof claims.sub !== 'string' || !/^U[0-9a-f]{32}$/.test(claims.sub) || claims.aud !== clientId || claims.nonce !== nonce) return null;
+  if (typeof claims.sub !== 'string' || !/^U[0-9a-f]{32}$/.test(claims.sub) || claims.aud !== clientId || claims.nonce !== nonce) {
+    console.error('line-login: ID token did not match', { sub: typeof claims.sub === 'string' && /^U[0-9a-f]{32}$/.test(claims.sub), aud: claims.aud === clientId, nonce: claims.nonce === nonce });
+    return null;
+  }
   return { sub: claims.sub };
 }
 
@@ -138,10 +148,13 @@ export function createLineLoginHandler(deps: LineLoginDeps = defaults): Handler 
     writeCookie(res, null, COOKIE);
     const go = (path: string) => { res.status(302); res.setHeader('Location', `${appOrigin()}${path}`); res.end(); };
     const fail = (result: string) => go(pending?.purpose === 'link' ? `/settings?line=${result}` : `/login?line=${result}`);
-    if (!pending || pending.expires < deps.now() || typeof req.query.state !== 'string' || req.query.state !== pending.state) { fail('failed'); return; }
+    if (!pending || pending.expires < deps.now() || typeof req.query.state !== 'string' || req.query.state !== pending.state) {
+      console.error('line-login: the way back did not match', { cookie: Boolean(pending), fresh: Boolean(pending && pending.expires >= deps.now()), state: Boolean(pending && req.query.state === pending.state) });
+      fail('failed'); return;
+    }
     // The person pressed ยกเลิก on LINE's page.
     if (typeof req.query.error === 'string' || typeof req.query.code !== 'string' || !req.query.code) { fail('cancelled'); return; }
-    const identity = await deps.identify(req.query.code, pending.nonce).catch(() => null);
+    const identity = await deps.identify(req.query.code, pending.nonce).catch(error => { console.error('line-login: could not reach LINE', error instanceof Error ? error.name : 'error'); return null; });
     if (!identity) { fail('failed'); return; }
     if (!deps.allowed(identity.sub)) { fail('staging'); return; }
     const holder = await deps.accountOf(identity.sub);
