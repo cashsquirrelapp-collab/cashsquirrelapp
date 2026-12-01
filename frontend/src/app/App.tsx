@@ -143,6 +143,7 @@ import { fireMascot } from '../mascotBus';
 import { leafBus } from '../leafBus';
 import { DashboardPeriodPicker } from '../features/dashboard/DashboardPeriodPicker';
 import { BrandLockup } from '../components/brand/BrandLogo';
+import { ChristmasShell, ChristmasSidebar } from '../features/season/Christmas';
 import type { GroupSummary, PublicProfile, SystemRole } from '../../../shared/groups';
 import { applyGoalTransaction, applyGoalTransfer, hasLinkedGoalTransactions, undoGoalTransaction } from '../../../shared/goalLedger';
 
@@ -3448,6 +3449,7 @@ export default function App() {
       {/* 💻 iPad / MacBook / PC Desktop Sidebar (Hidden on mobile devices) -- own scroll region so
           it stays put while the main content (e.g. a 100-job list) scrolls independently */}
       <aside className={`app-sidebar lg-glass hidden lg:flex flex-col w-60 shrink-0 select-none my-3 ml-3 rounded-[28px] px-3 pt-5 pb-3 relative overflow-y-auto no-scrollbar${chatFocus ? ' is-folded' : ''}`} aria-hidden={chatFocus || undefined} inert={chatFocus || undefined}>
+        <ChristmasSidebar />
         <button
           type="button"
           onClick={() => navigateTab('dashboard')}
@@ -3637,6 +3639,7 @@ export default function App() {
       {/* 📱 / 💻 Main Section: Handles responsive paddings & maximum constraints */}
       <div className={`asx-panel-host flex-1 flex flex-col min-h-0 min-w-0 relative overflow-hidden bg-brand-bg ${isPhone ? 'h-[100dvh]' : chatFocus ? 'h-screen pb-3' : 'h-screen pb-6 lg:pb-6'}${chatFocus ? ' is-chat-focus' : ''}`}>
         
+        <ChristmasShell />
         {/* Floating menu + account controls for screens without the sidebar. */}
         {!isDesktop && !isPhone && (
         <div className={`pointer-events-none absolute inset-x-0 top-0 flex select-none items-start justify-between p-3 ${isProfileMenuOpen ? 'z-[110]' : 'z-40'}`}>

@@ -1,0 +1,83 @@
+/* The Christmas theme (2026-12-01): only under <html data-season="christmas">. Decorations are never pressed and never sit
+   over words or figures; cards keep their own surfaces. */
+.xm-shell, .xm-sidebar, .xm-banner, .xm-land { pointer-events: none; user-select: none; }
+.xm-flake { position: absolute; }
+
+/* ── the app, computers and iPads with the sidebar ── */
+.xm-shell, .xm-sidebar, .xm-banner { display: none; }
+@media (min-width: 1024px) {
+  [data-season="christmas"] .app-shell > .asx-panel-host:not(.is-chat-focus) { background: linear-gradient(180deg, #FEF3EB, #FCE7DA); }
+  [data-season="christmas"].dark .app-shell > .asx-panel-host:not(.is-chat-focus) { background: #000; }
+  [data-season="christmas"] .app-shell > .asx-panel-host > #main-content { position: relative; z-index: 1; }
+  [data-season="christmas"] .asx-panel-host.is-chat-focus .xm-shell { display: none; }
+  .xm-shell { display: block; position: absolute; inset: 0; z-index: 0; overflow: hidden; border-radius: inherit; }
+  .xm-lights { position: absolute; right: 0; top: 0; width: min(38%, 520px); height: 48px; background: url(/season/lights.svg) right top / 160px 48px repeat-x; }
+  .xm-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: url(/season/ground.svg) center bottom / 100% 100% no-repeat; }
+  .xm-tree { position: absolute; bottom: 14px; width: 104px; }
+  .xm-tree.is-right { right: -34px; } .xm-tree.is-right-up { right: -62px; bottom: 118px; width: 96px; } .xm-tree.is-left { left: 222px; bottom: 8px; width: 62px; }
+  .xm-gift { position: absolute; bottom: 16px; width: 44px; } .xm-gift.is-right { right: 62px; }
+  .xm-sidebar { display: block; position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+  .app-sidebar > * { position: relative; } .app-sidebar > .xm-sidebar { position: absolute; }
+  .xm-sidebar .xm-hat { position: absolute; left: 5px; top: 1px; width: 46px; transform: rotate(-14deg) scaleX(-1); z-index: 2; }
+  .xm-sidebar .xm-flake { opacity: 0.42; }
+  .dark .xm-shell .xm-flake { opacity: 0.16; } .dark .xm-sidebar .xm-flake { opacity: 0.12; } .dark .xm-ground { opacity: 0.12; } .dark .xm-tree, .dark .xm-gift { opacity: 0.7; }
+  [data-season="christmas"] .app-sidebar nav > button[aria-current="page"], [data-season="christmas"] .app-sidebar nav button[aria-current="page"] { position: relative; background: #FFD9CF; color: #C9281B; }
+  [data-season="christmas"].dark .app-sidebar nav button[aria-current="page"] { background: rgba(217, 41, 31, 0.28); color: #FF9D8C; }
+  [data-season="christmas"] .app-sidebar nav button[aria-current="page"]::after { content: ''; position: absolute; right: 8px; top: 50%; width: 30px; height: 30px; translate: 0 -50%; background: url(/season/wreath.svg) center / contain no-repeat; }
+}
+
+/* the overview's banner */
+[data-season="christmas"] .xm-work { margin-top: 10px; background: linear-gradient(100deg, #B5161A 0%, #C41E1E 45%, #D63B35 100%) !important; box-shadow: 0 14px 30px rgba(150, 20, 20, 0.2) !important; }
+[data-season="christmas"] .xm-work .xm-plain { display: none; }
+@media (min-width: 744px) {
+  .xm-banner { display: block; position: absolute; inset: 0; }
+  .xm-banner-sky { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+  .xm-hill { position: absolute; border-radius: 50%; } .xm-hill.is-1 { left: 48%; top: 8%; width: 70%; height: 300%; background: rgba(255, 255, 255, 0.1); } .xm-hill.is-2 { left: 66%; top: 34%; width: 60%; height: 260%; background: rgba(255, 255, 255, 0.08); }
+  .xm-banner-sky .xm-flake { opacity: 0.85; }
+  .xm-banner-cap { position: absolute; left: -2px; right: -2px; top: -17px; height: 34px; background: url(/season/snowcap.svg) center / 100% 100% no-repeat; }
+  .xm-banner-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 26px; overflow: hidden; border-radius: 0 0 16px 16px; background: url(/season/ground.svg) center bottom / 100% 100% no-repeat; }
+  .xm-b-tree { position: absolute; right: 33%; bottom: 2px; width: 108px; } .xm-b-tree2 { position: absolute; right: 30.5%; bottom: 4px; width: 46px; }
+  .xm-b-santa { position: absolute; right: 22%; bottom: -5px; width: 136px; } .xm-b-gift1 { position: absolute; right: 40%; bottom: 2px; width: 44px; } .xm-b-gift2 { position: absolute; right: 18.5%; bottom: 2px; width: 44px; }
+}
+@media (min-width: 744px) and (max-width: 1279px) { .xm-b-tree2, .xm-b-gift2, .xm-banner-sky .xm-flake:nth-of-type(-n+3) { display: none; } .xm-b-santa { right: 33%; width: 100px; } .xm-b-tree { right: 46%; width: 74px; } .xm-b-gift1 { display: none; } }
+@media (max-width: 1279px) { .xm-shell > .xm-flake:nth-of-type(-n+5) { display: none; } }
+@media (min-width: 744px) and (max-width: 899px) { .xm-b-gift1, .xm-b-tree { display: none; } }
+
+/* small ornaments on the overview's cards, in their empty corners */
+@media (min-width: 1024px) {
+  [data-season="christmas"] .xm-kpi { position: relative; }
+  [data-season="christmas"] .xm-kpi::after { content: ''; position: absolute; right: 14px; top: 9px; width: 34px; height: 36px; background: center / contain no-repeat; }
+  [data-season="christmas"] .xm-kpi.is-tree::after { background-image: url(/season/tree.svg); } [data-season="christmas"] .xm-kpi.is-gift::after { background-image: url(/season/gift-red.svg); }
+  [data-season="christmas"] .xm-kpi.is-scroll::after { background-image: url(/season/scroll.svg); } [data-season="christmas"] .xm-kpi.is-stocking::after { top: 5px; height: 32px; background-image: url(/season/stocking.svg); }
+  [data-season="christmas"] .xm-quick { position: relative; }
+  [data-season="christmas"] .xm-quick.is-hat { border-color: #F6B7AA; background: #FFD9CF; } [data-season="christmas"] .xm-quick.is-hat span:last-child { color: #C9281B; }
+  [data-season="christmas"].dark .xm-quick.is-hat { border-color: #D5281F; background: #C41E1E; } [data-season="christmas"].dark .xm-quick.is-hat span:last-child { color: #fff; }
+  [data-season="christmas"] .xm-quick::after { content: ''; position: absolute; right: 16px; top: 50%; width: 20px; height: 20px; translate: 0 -50%; background: url(/season/flake.svg) center / contain no-repeat; opacity: 0.6; }
+  [data-season="christmas"] .xm-quick.is-hat::after { right: 10px; top: -13px; width: 46px; height: 36px; translate: none; opacity: 1; background-image: url(/season/hat.svg); }
+  [data-season="christmas"] .xm-quick.is-ornament::after { right: 10px; top: -12px; width: 38px; height: 48px; translate: none; opacity: 1; background-image: url(/season/ornament.svg); }
+  [data-season="christmas"] .xm-card { position: relative; }
+  [data-season="christmas"] .xm-card::before { content: ''; position: absolute; left: -20px; top: -25px; width: 54px; height: 42px; background: center / contain no-repeat; pointer-events: none; }
+  [data-season="christmas"] .xm-card.is-hat::before { background-image: url(/season/hat.svg); rotate: -16deg; scale: -1 1; } [data-season="christmas"] .xm-card.is-holly::before { left: -16px; top: -20px; background-image: url(/season/holly.svg); }
+}
+
+/* ── the landing's first screen ── */
+.xm-land { position: absolute; left: 0; right: 0; top: 0; height: 100svh; min-height: 640px; z-index: 0; overflow: hidden; background: linear-gradient(180deg, #FFFDFC, #FEF6F1); }
+.xm-hills { position: absolute; inset: 0; background: url(/season/hills.svg) center bottom / 100% 100% no-repeat; }
+.xm-l-santa { display: none; }
+.xm-l-gift { position: absolute; left: 1.2%; bottom: 34px; width: clamp(64px, 8vw, 124px); transform: rotate(-4deg); }
+.xm-l-tree { position: absolute; right: -14px; bottom: 18px; width: clamp(92px, 13vw, 196px); }
+.xm-l-snow i { position: absolute; top: -12px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 0.5px rgba(200, 160, 140, 0.35); animation: xm-fall linear infinite; }
+@keyframes xm-fall { from { transform: translate(0, 0); } 50% { transform: translate(16px, 52svh); } to { transform: translate(-6px, 104svh); } }
+[data-season="christmas"] .cl-logo { position: relative; }
+[data-season="christmas"] .cl-logo::before { content: ''; position: absolute; left: -17px; top: -17px; width: 42px; height: 33px; z-index: 1; background: url(/season/hat.svg) center / contain no-repeat; transform: rotate(-14deg) scaleX(-1); }
+[data-season="christmas"] .cl-bar-in { overflow: visible; }
+[data-season="christmas"] .cl-hero .cl-btn-label::after { content: ' →'; font-weight: 500; }
+@media (min-width: 1200px) {
+  .xm-l-santa { display: block; position: absolute; right: max(4.5%, calc(50% - 660px)); top: 190px; width: 176px; }
+  [data-season="christmas"] .cl-perch, [data-season="christmas"] .cl-tile.is-1, [data-season="christmas"] .cl-tile.is-2, [data-season="christmas"] .cl-tile.is-3, [data-season="christmas"] .cl-tile.is-4 { display: none; }
+  [data-season="christmas"] .cl-tile.is-7 { left: 2.5%; top: 47%; }
+  [data-season="christmas"] .cl-tile.is-8 { right: 2%; top: 49%; }
+  [data-season="christmas"] .cl-tile.is-5 { right: 12%; top: 78%; }
+}
+@media (max-width: 743px) { .xm-l-gift { left: -10px; bottom: 26px; } .xm-l-tree { right: -42px; bottom: 10px; } .xm-flake.is-spark { display: none; } }
+@media (prefers-reduced-motion: reduce) { .xm-l-snow { display: none; } }

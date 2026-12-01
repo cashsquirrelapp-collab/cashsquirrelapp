@@ -1,3 +1,4 @@
+import { ChristmasLanding } from '../../season/Christmas';
 import { openCookieSettings } from '../../../services/cookieConsent';
 import React from 'react';
 import { gsap } from 'gsap';
@@ -461,6 +462,8 @@ export default function CleanLanding() {
         scrollTrigger: { trigger: scene, start: 'top top', end: '+=1900', pin, scrub: 0.7, invalidateOnRefresh: true, anticipatePin: 1 },
       });
       // autoAlpha: once gone, the words and cards are hidden too, so nothing unseen sits over what is shown.
+      const snowfall = q('.xm-land');
+      if (snowfall.length) scroll.to(snowfall, { autoAlpha: 0, duration: 0.3 }, 0.1);
       scroll.to(hero, { autoAlpha: 0, y: -120, duration: 0.2, ease: 'power1.in' }, 0)
         .fromTo(device, { y: peek }, { y: 0, duration: 0.5, ease: 'power2.inOut' }, 0.16)
         .to(q('.cl-tile'), { x: (_i, el) => toPhone(el, 'x'), y: (_i, el) => toPhone(el, 'y'), rotation: (at: number) => (at % 2 ? 24 : -24), duration: 0.42, ease: 'power2.in' }, 0.18)
@@ -720,6 +723,7 @@ export default function CleanLanding() {
         {/* 1 · the hero and the phone, one scene */}
         <section id="top" className="cl-scene" aria-labelledby="cl-h1">
           <div className="cl-pin">
+            <ChristmasLanding />
             <div className="cl-top">
               <div className="cl-hero">
                 <h1 id="cl-h1" aria-label={`${trc('hero', 'ตั้งแต่รับงาน')} ${trc('hero', 'จนถึงรับเงิน')} ${trc('hero', 'ให้')}${tr('เลขากระรอก')}${trc('hero', 'ดูแล')}`}><span aria-hidden="true"><span className="cl-h1-top"><span className="gl-nw"><Words text={trc('hero', 'ตั้งแต่รับงาน')} /></span> <span className="gl-nw"><Words text={trc('hero', 'จนถึงรับเงิน')} /></span></span><br /><span className="gl-nw cl-h1-end"><Words text={trc('hero', 'ให้')} /><MaskedGrad text={tr('เลขากระรอก')} className="gl-loop is-flow" /><Words text={trc('hero', 'ดูแล')} />

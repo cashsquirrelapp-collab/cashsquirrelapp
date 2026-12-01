@@ -1,4 +1,5 @@
 import React from 'react';
+import { isChristmas } from '../../features/season/season';
 import { PRO_GEAR_CSS, ProGearBack, ProGearDefs, ProGearFront } from './MascotProGear';
 
 export type MascotMood =
@@ -396,7 +397,7 @@ export function Mascot({
       <svg
         viewBox={viewBox}
         className={`w-full h-full${hasGear && !animated ? ' mpg-still' : ''}`}
-        style={rig ? { overflow: 'visible' } : undefined}
+        style={rig || isChristmas() ? { overflow: 'visible' } : undefined}
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
       >
@@ -920,6 +921,8 @@ export function Mascot({
           </>
         )}
         {hasGear && <ProGearFront uid={gearUid} full={fullGear && gear !== 'headset'} />}
+        {/* The Santa hat of the Christmas theme, over the unchanged squirrel like its other outfits. */}
+        {resolvedSize >= 28 && viewBox === '0 0 100 100' && isChristmas() && <image href="/season/hat.svg" x="27" y="-9" width="46" height="36" transform="rotate(-5 50 10)" />}
         </g>
       </svg>
     </div>

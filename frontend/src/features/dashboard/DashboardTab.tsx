@@ -873,7 +873,7 @@ export default function DashboardTab({
         <button
           type="button"
           onClick={() => setBreakdownFilter('received')}
-          className={`${uiSurface} flex flex-col items-start justify-start p-[18px] text-left cursor-pointer`}
+          className={`${uiSurface} xm-kpi is-tree flex flex-col items-start justify-start p-[18px] text-left cursor-pointer`}
         >
           <p className="text-xs text-brand-muted">{withMonth(T("รับเงินจริง"), selectedMonthKey)}</p>
           <p className="mt-1 text-xl leading-7 font-semibold font-mono text-brand-text">{formatCurrency(totalReceived)}</p>
@@ -881,7 +881,7 @@ export default function DashboardTab({
         <button
           type="button"
           onClick={() => receivablesAccess ? setBreakdownFilter('pending') : onSwitchTab('jobs')}
-          className={`${uiSurface} flex flex-col items-start justify-start p-[18px] text-left cursor-pointer`}
+          className={`${uiSurface} xm-kpi is-gift flex flex-col items-start justify-start p-[18px] text-left cursor-pointer`}
         >
           <p className="text-xs text-brand-muted">{receivablesAccess ? (selectedMonthKey === currentMonthKeyNow() ? tr("รอรับเงิน") : tr("รอรับ {0}", formatMonthKey(selectedMonthKey))) : tr("งานทั้งหมด")}</p>
           <p className="mt-1 text-xl leading-7 font-semibold font-mono text-[#E65F2B]">{receivablesAccess ? formatCurrency(totalPending) : tr("{0} งาน", jobs.length)}</p>
@@ -889,7 +889,7 @@ export default function DashboardTab({
         <button
           type="button"
           onClick={() => setBreakdownFilter('expense')}
-          className={`${uiSurface} flex flex-col items-start justify-start p-[18px] text-left cursor-pointer`}
+          className={`${uiSurface} xm-kpi is-scroll flex flex-col items-start justify-start p-[18px] text-left cursor-pointer`}
         >
           <p className="text-xs text-brand-muted">{withMonth(T("รายจ่าย"), selectedMonthKey)}</p>
           <p className="mt-1 text-xl leading-7 font-semibold font-mono text-brand-text">{formatCurrency(monthlyProfit.totalExpense)}</p>
@@ -897,7 +897,7 @@ export default function DashboardTab({
         <button
           type="button"
           onClick={() => setBreakdownFilter('profit')}
-          className={`${uiSurface} flex flex-col items-start justify-start p-[18px] text-left cursor-pointer`}
+          className={`${uiSurface} xm-kpi is-stocking flex flex-col items-start justify-start p-[18px] text-left cursor-pointer`}
         >
           <p className="text-xs text-brand-muted">{tr("กำไรสุทธิ")}</p>
           <div data-testid="profit-primary-row" className="mt-1 flex w-full flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -926,7 +926,7 @@ export default function DashboardTab({
           type="button"
           onClick={() => { setIsMoreMenuOpen(false); if (receivablesAccess) setIsQuickPayExpanded(true); else onSwitchTab('invoice'); }}
           // Dark theme: a solid CI orange button with white words; the light cream was hard to read on black (owner, 2026-11-28).
-          className="flex items-center gap-2.5 rounded-xl border border-[#F8D6C2] bg-[#FFF1E8] px-3.5 py-3 text-left shadow-[var(--shadow-card)] cursor-pointer dark:border-[#E65F2B] dark:bg-[#E65F2B] dark:hover:bg-[#D35221]"
+          className="xm-quick is-hat flex items-center gap-2.5 rounded-xl border border-[#F8D6C2] bg-[#FFF1E8] px-3.5 py-3 text-left shadow-[var(--shadow-card)] cursor-pointer dark:border-[#E65F2B] dark:bg-[#E65F2B] dark:hover:bg-[#D35221]"
         >
           <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[9px] bg-brand-white dark:bg-white/20">
             {receivablesAccess ? <Coins className="h-4 w-4 text-[#E65F2B] dark:text-white" /> : <IconArrowUpRight className="h-4 w-4 text-[#E65F2B] dark:text-white" />}
@@ -936,7 +936,7 @@ export default function DashboardTab({
         <button
           type="button"
           onClick={() => onQuickRecord?.('income')}
-          className="flex items-center gap-2.5 rounded-xl border border-brand-border bg-brand-white px-3.5 py-3 text-left shadow-[var(--shadow-card)] cursor-pointer"
+          className="xm-quick flex items-center gap-2.5 rounded-xl border border-brand-border bg-brand-white px-3.5 py-3 text-left shadow-[var(--shadow-card)] cursor-pointer"
         >
           <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[9px] bg-[#E9F8F1]">
             <TrendingUp className="h-4 w-4 text-[#4E9D78]" />
@@ -946,7 +946,7 @@ export default function DashboardTab({
         <button
           type="button"
           onClick={() => onQuickRecord?.('expense')}
-          className="flex items-center gap-2.5 rounded-xl border border-brand-border bg-brand-white px-3.5 py-3 text-left shadow-[var(--shadow-card)] cursor-pointer"
+          className="xm-quick flex items-center gap-2.5 rounded-xl border border-brand-border bg-brand-white px-3.5 py-3 text-left shadow-[var(--shadow-card)] cursor-pointer"
         >
           <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[9px] bg-[#FFF0F0]">
             <TrendingDown className="h-4 w-4 text-[#C43A3A]" />
@@ -960,7 +960,7 @@ export default function DashboardTab({
           onClick={() => setIsMoreMenuOpen(v => !v)}
           aria-haspopup="menu"
           aria-expanded={isMoreMenuOpen}
-          className="flex items-center gap-2.5 rounded-xl border border-brand-border bg-brand-white px-3.5 py-3 text-left shadow-[var(--shadow-card)] cursor-pointer"
+          className="xm-quick is-ornament flex items-center gap-2.5 rounded-xl border border-brand-border bg-brand-white px-3.5 py-3 text-left shadow-[var(--shadow-card)] cursor-pointer"
         >
           <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[9px] bg-brand-faint">
             <span className="text-brand-muted">•••</span>
@@ -1007,7 +1007,7 @@ export default function DashboardTab({
       >
         <IncomeExpenseChart jobs={jobs} expenses={expenses} settings={settings} monthKey={selectedMonthKey} />
 
-        {receivablesAccess && <div className={`${uiSurface} flex flex-col p-[18px]`}>
+        {receivablesAccess && <div className={`${uiSurface} xm-card is-holly flex flex-col p-[18px]`}>
             <div className="mb-2.5 flex items-center gap-2.5">
               <div className="flex h-[34px] w-[34px] shrink-0 items-center justify-center" aria-hidden="true">
                 <Mascot mood="thinking" size={34} />

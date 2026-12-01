@@ -2,6 +2,7 @@ import React from 'react';
 import { Briefcase, Info } from 'lucide-react';
 import { Job } from '../../../../shared/types';
 import { workValueForMonth } from '../../../../shared/monthlySummary';
+import { ChristmasBanner } from '../season/Christmas';
 import { Mascot } from '../../components/mascot/Mascot';
 import { dateLocale, formatCurrency, withMonth } from '../../utils';
 
@@ -46,16 +47,17 @@ export function MonthlyWorkValueBanner({ jobs, monthKey, onOpenDetails, receivab
       aria-labelledby="work-value-label"
       onClick={onOpenDetails}
       // The same terracotta card as the phone overview (owner, 2026-10-20), in light and dark mode alike.
-      className="relative flex cursor-pointer flex-col gap-3 rounded-2xl p-[18px] text-white sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-6"
+      className="xm-work relative flex cursor-pointer flex-col gap-3 rounded-2xl p-[18px] text-white sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-6"
       style={{
         background: 'radial-gradient(420px 220px at 100% 0%, rgba(230, 95, 43, 0.45), rgba(230, 95, 43, 0) 70%), linear-gradient(165deg, #9C3A17 0%, #A63F1B 55%, #B4471D 100%)',
         boxShadow: 'inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 14px 30px rgba(120, 40, 12, 0.18)',
       }}
     >
+      <ChristmasBanner />
       {/* The original mascot as a faint white shape on the right: decoration only. */}
       {/* Clipped in its own layer so the tooltip above the label is not cut off. */}
       <span className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl" aria-hidden="true">
-        <span className="absolute -right-6 -top-4 opacity-[0.1] [filter:brightness(0)_invert(1)]">
+        <span className="xm-plain absolute -right-6 -top-4 opacity-[0.1] [filter:brightness(0)_invert(1)]">
           <Mascot mood="happy" action="hold-baht" animated={false} size={150} />
         </span>
       </span>

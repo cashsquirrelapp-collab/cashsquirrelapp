@@ -154,7 +154,7 @@ export function IncomeExpenseChart({ jobs, expenses, settings, monthKey }: { job
     : `${start.toLocaleDateString(dateLocale(), { month: 'short', year: start.getFullYear() === end.getFullYear() ? undefined : 'numeric' })} – ${end.toLocaleDateString(dateLocale(), { month: 'short', year: 'numeric' })}`;
 
   return (
-    <div className="bg-brand-white border border-brand-border rounded-[14px] p-[18px]">
+    <div className="xm-card is-hat bg-brand-white border border-brand-border rounded-[14px] p-[18px]">
       <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2.5">
         <div>
           <h4 className="text-[15px] font-semibold text-brand-text">{tr("รายรับ-รายจ่าย")}</h4>

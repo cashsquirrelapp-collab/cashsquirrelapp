@@ -342,6 +342,10 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
   while near the screen), and the documents are the app's own DocumentA4 sheets with sample data (`v5/DocsLive.tsx`),
   so both stay sharp at any zoom. The landing keeps the page light while it shows (the app's evening dark mode would
   otherwise reach the chat).
+- Christmas (owner's references, 2026-12-01; `features/season`, art in `public/season` from `scripts/christmas`): on from 1 to
+  27 December 2026 by itself under `<html data-season="christmas">`. Christmas red and pine green are allowed there only.
+  The squirrel is the official one with a hat (and a present) drawn over it. Decorations take no presses, are not read out
+  and never cover words or figures. Phones in the app: only the hat.
 - The first screen on computers and iPads (owner, 2026-12-01, design A, after the countdown ended): the phone stands 40px
   under the words (or under the row of cards below 1200px), its first amounts in view; at 1200px and up the headline is a
   size up (60–76px) and the cards gather round the phone. Nothing covers anything while they move.
