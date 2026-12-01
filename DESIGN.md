@@ -344,7 +344,11 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
   otherwise reach the chat).
 - The first screen on computers and iPads (owner, 2026-12-01, design A, after the countdown ended): the phone stands 40px
   under the words (or under the row of cards below 1200px), its first amounts in view; at 1200px and up the headline is a
-  size up (60–76px) and the cards gather round the phone. Nothing covers anything while they move. Phones: unchanged.
+  size up (60–76px) and the cards gather round the phone. Nothing covers anything while they move.
+- The first screen on phones (owner, 2026-12-01, design E): white, the start button at its own width, the signup total as a
+  plain line, the phone right under them with LINE, Gmail, 08:00 and +฿5,000 holding on to its edges; its heading and lines
+  come after it. The bar's start button is away while another start button is on screen, on
+  every device (two pulled the eye apart).
 - The first screen (owner, 2026-10-30): headline, the launch countdown, then the start button a size up (a white light
   crosses it now and then) with the real signup total beside it (under it on phones). The duplicate squirrel card is gone
   (the squirrel stands in the headline). The signup total (`v5/SignupCount.tsx`, `/api/public-stats`): "มีผู้สมัครแล้ว N คน

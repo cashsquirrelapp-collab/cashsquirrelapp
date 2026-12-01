@@ -79,19 +79,18 @@ a:hover > .cl-roll > span + span, a:focus-visible > .cl-roll > span + span { tra
 .cl-links a:hover { background: #FFFFFF; color: var(--ink); }
 .cl-bar-right { display: flex; align-items: center; gap: 18px; }
 .cl-bar-cta { display: inline-flex; }
-/* Computers and iPads (useBarStart, owner 2026-10-30): the bar's start button is away while another start button is on
-   screen and slides in when none is; its room opens and closes with it, so the language switch moves aside smoothly.
-   Phones keep theirs as it was. */
-@media (min-width: 744px) {
-  /* its room opens to the button's own width (--cl-cta-w, measured by useBarStart) */
-  .cl-bar-cta { max-width: 0; margin-left: -18px; overflow: hidden;
-    transition: max-width 0.55s cubic-bezier(0.22, 1, 0.36, 1), margin-left 0.55s cubic-bezier(0.22, 1, 0.36, 1); }
-  .cl-bar-cta > .cl-btn { flex: none; opacity: 0; transform: translateX(18px) scale(0.85);
-    transition: opacity 0.3s ease, transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1); }
-  .cl-bar.has-start .cl-bar-cta { max-width: var(--cl-cta-w, 12rem); margin-left: 0; }
-  .cl-bar.has-start .cl-bar-cta > .cl-btn { opacity: 1; transform: none; transition-delay: 0.08s; }
-}
-@media (min-width: 744px) and (prefers-reduced-motion: reduce) {
+/* Every device (useBarStart; computers and iPads since 2026-10-30, phones since the owner's word of 2026-12-01: two start
+   buttons on one screen pulled the eye apart): the bar's start button is away while another start button is on screen and
+   slides in when none is; its room opens and closes with it, so the language switch moves aside smoothly. The room opens
+   to the button's own width (--cl-cta-w, measured by useBarStart). */
+.cl-bar-right { --cl-cta-gap: 18px; }
+.cl-bar-cta { max-width: 0; margin-left: calc(-1 * var(--cl-cta-gap)); overflow: hidden;
+  transition: max-width 0.55s cubic-bezier(0.22, 1, 0.36, 1), margin-left 0.55s cubic-bezier(0.22, 1, 0.36, 1); }
+.cl-bar-cta > .cl-btn { flex: none; opacity: 0; transform: translateX(18px) scale(0.85);
+  transition: opacity 0.3s ease, transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.cl-bar.has-start .cl-bar-cta { max-width: var(--cl-cta-w, 12rem); margin-left: 0; }
+.cl-bar.has-start .cl-bar-cta > .cl-btn { opacity: 1; transform: none; transition-delay: 0.08s; }
+@media (prefers-reduced-motion: reduce) {
   .cl-bar-cta, .cl-bar-cta > .cl-btn { transition: none; }
 }
 /* With the menu shown, it stays in the middle of the bar whatever the right side holds (it no longer moves when the start
@@ -520,11 +519,32 @@ a:hover > .cl-roll > span + span, a:focus-visible > .cl-roll > span + span { tra
 
 /* Phones */
 @media (max-width: 743px) {
-  .cl { --bar: 78px; --cl-pw: 250px; }
+  .cl { --bar: 78px; --cl-pw: min(272px, 70vw); }
   .cl-bar { top: 10px; padding: 0 10px; }
   .cl-bar-in { height: 56px; padding: 0 6px 0 16px; }
   .cl-progress { left: 20px; right: 20px; }
-  .cl-top { padding: calc(var(--bar) + 30px) 18px 26px; }
+  /* Design E (owner, 2026-12-01, over the rust panel of design D): white, a start button of its own width, the total as a
+     plain line, the phone right under them and LINE, Gmail, 08:00 and +฿5,000 holding on to its edges (the owner's picture;
+     the amounts in the screen stay readable). */
+  .cl-top { z-index: 3; padding: calc(var(--bar) + 26px) 18px 0; }
+  .cl-hero .cl-btn.is-big { width: 232px; min-height: 58px; }
+  .cl-hero .cl-mag { justify-content: center; }
+  .cl-stage .cl-notice { display: none; }
+  .cl-tiles { position: absolute; left: 50%; top: calc(100% + 26px); width: min(100%, 390px); height: 0; margin: 0; translate: -50% 0; display: block; pointer-events: none; }
+  .cl-tile { position: absolute; }
+  .cl-tile-card { min-height: 52px; padding: 8px 12px 8px 8px; border-radius: 17px; }
+  .cl-tile:not(.has-text) .cl-tile-card { width: 52px; }
+  .cl-tile.is-bare .cl-tile-card { height: 52px; }
+  .cl-tile-bare { scale: 0.8387; }
+  .cl-tile-icon { width: 30px; height: 30px; }
+  .cl-tile-pair b { font-size: 14px; }
+  .cl-tile-pair small { font-size: 11px; }
+  .cl-tile.is-4 { display: none; }
+  /* from the phone's top, in phone widths (--cl-pw), so they keep their place on every phone */
+  .cl-tile.is-5 { right: 12px; top: calc(var(--cl-pw) * 0.1); }
+  .cl-tile.is-1 { left: 14px; top: calc(var(--cl-pw) * 0.38); }
+  .cl-tile.is-2 { right: 6px; top: calc(var(--cl-pw) * 0.9); }
+  .cl-tile.is-3 { left: 6px; top: calc(var(--cl-pw) * 1.17); }
   /* Two lines on phones (owner, 2026-10-29): the first line (about 10.6 times the type size wide) fits the screen. */
   .cl-hero h1 { font-size: min(32px, calc((100vw - 36px) / 11.4)); line-height: 1.45; }
   .cl-launch { margin-top: 16px; }
@@ -543,22 +563,10 @@ a:hover > .cl-roll > span + span, a:focus-visible > .cl-roll > span + span { tra
   .cl-mag { display: flex; width: 100%; padding: 0; }
   .cl-mag .cl-btn { width: 100%; }
   .cl-btn.is-big { min-height: 56px; font-size: 17px; }
-  .cl-tiles { gap: 10px; margin-top: 26px; }
-  /* phones: LINE, the 08:00 card and Gmail, then +฿5,000 (owner, 2026-10-30: Gmail on phones too; the two icons flank the
-     reminder card); the document stays for wider screens */
-  .cl-tile.is-4 { display: none; }
-  .cl-tile.is-1 { order: 1; } .cl-tile.is-2 { order: 2; } .cl-tile.is-5 { order: 3; } .cl-tile.is-3 { order: 4; }
-  .cl-tile-card { min-height: 52px; padding: 8px 12px 8px 8px; border-radius: 17px; }
-  .cl-tile:not(.has-text) .cl-tile-card { width: 52px; }
-  .cl-tile.is-bare .cl-tile-card { height: 52px; }
-  .cl-tile-bare { scale: 0.8387; }
-  .cl-tile-icon { width: 30px; height: 30px; }
-  .cl-tile-pair b { font-size: 14px; }
-  .cl-tile-pair small { font-size: 11px; }
-  .cl-stage { gap: 24px; padding: 20px 18px 70px; }
+  .cl-stage { gap: 24px; padding: 26px 18px 70px; }
+  .cl-device { order: -1; } /* the phone first, right under the words; its heading and lines after it */
   .cl-side h2 { font-size: 30px; }
   .cl-side p { font-size: 15.5px; }
-  .cl-notice { left: -16px; }
   .cl-ticker { padding: 14px 0; }
   .cl-tick-item { font-size: 13px; }
   .cl-head h2, .cl-problem-head h2 { font-size: 30px; }
@@ -610,7 +618,7 @@ a:hover > .cl-roll > span + span, a:focus-visible > .cl-roll > span + span { tra
   .cl-foot-legal { flex-direction: column; align-items: flex-start; font-size: 12.5px; }
   /* No help button in the phone's bar (owner, 2026-10-29); help is in the footer and under the price. */
   .cl-help-link { display: none; }
-  .cl-bar-right { gap: 6px; }
+  .cl-bar-right { gap: 6px; --cl-cta-gap: 6px; }
   .cl-lang { height: 40px; padding: 0 12px 0 10px; }
 }
 /* the narrowest phones: the switch drops its globe and the start button its extra room, so the bar keeps everything */

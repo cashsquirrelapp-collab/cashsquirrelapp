@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 // The bar's start button (owner, 2026-10-30): no เข้าสู่ระบบ in the bar at all, and on computers and iPads no start button
 // in it while the page shows its own: not on the first screen, sliding in once the page moves on to the phone, stepping
-// aside under the price and at the closing card, and back between them. Phones keep theirs as it was.
+// aside under the price and at the closing card, and back between them. Phones follow the same rule since 2026-12-01 (owner:
+// two start buttons on one screen pulled the eye apart).
 
 test.use({ serviceWorkers: 'block' });
 
@@ -22,7 +23,7 @@ async function centre(page: Page, selector: string) {
   await page.evaluate(sel => { const el = document.querySelector(sel)!; window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - window.innerHeight / 2); }, selector);
 }
 
-for (const [width, height] of [[1440, 900], [1024, 768], [768, 1024]] as const) {
+for (const [width, height] of [[1440, 900], [1024, 768], [768, 1024], [390, 844], [320, 568]] as const) {
   test(`${width}×${height}: away on the first screen, in once the page moves on, away again wherever the page has its own`, async ({ page }) => {
     await open(page, width, height);
     await expect(page.locator('.cl-bar').getByRole('link', { name: /เข้าสู่ระบบ|Sign in/ })).toHaveCount(0);
@@ -43,17 +44,6 @@ for (const [width, height] of [[1440, 900], [1024, 768], [768, 1024]] as const) 
     await expect.poll(() => barStart(page), { timeout: 4000 }).toEqual(away);
   });
 }
-
-test('phones keep the bar as it was: the start button always there, beside the language switch', async ({ page }) => {
-  await open(page, 390, 844);
-  await page.waitForTimeout(1200);
-  const state = await barStart(page);
-  expect(state.shown && !state.inert && state.width > 60).toBe(true);
-  await expect(page.locator('.cl-bar .cl-btn.is-small')).toBeVisible();
-  await centre(page, '.cl-center .cl-btn');
-  await page.waitForTimeout(1000);
-  expect((await barStart(page)).shown).toBe(true);
-});
 
 test('with reduced motion the same rule holds, without the slide', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });

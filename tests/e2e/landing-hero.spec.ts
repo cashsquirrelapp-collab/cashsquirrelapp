@@ -88,12 +88,18 @@ for (const width of [320, 360, 390, 430]) {
     expect(ticks).toHaveLength(4);
     expect(ticks.every(tick => tick.left >= 0 && tick.right <= width && tick.fits && Math.abs(tick.top - ticks[0].top) < 1)).toBe(true);
     await expect(page.locator('.cl-bar').getByRole('link', { name: 'ช่วยเหลือ' })).toBeHidden();
-    // the floating cards on phones: LINE, the 08:00 card, Gmail (owner, 2026-10-30) and +฿5,000, all inside the screen
+    // design E (owner, 2026-12-01): LINE, Gmail, 08:00 and +฿5,000 hold on to the phone's edges, inside the screen
     for (const n of [1, 2, 3, 5]) {
       const tile = (await page.locator(`.cl-tile.is-${n}`).boundingBox())!;
       expect(tile.x >= 0 && tile.x + tile.width <= width).toBe(true);
     }
-    await expect(page.locator('.cl-tile.is-5 [aria-label="Gmail"]')).toBeVisible();
+    await expect(page.locator('.cl-tile.is-4')).toBeHidden();
+    const device = (await page.locator('.cl-device-frame').boundingBox())!;
+    expect(device.x >= 0 && device.x + device.width <= width).toBe(true);
+    expect(device.y).toBeGreaterThan((await page.locator('.cl-hero').boundingBox())!.y + (await page.locator('.cl-hero').boundingBox())!.height);
+    expect(device.y + device.height).toBeLessThan((await page.locator('.cl-side.is-left').boundingBox())!.y);
+    // one start button on the first screen
+    await expect(page.locator('.cl-bar-cta')).toHaveAttribute('inert', '');
     const perch = await page.locator('.cl-perch').boundingBox();
     expect(perch && perch.x + perch.width <= width).toBe(true); // the waving squirrel stays inside the screen
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

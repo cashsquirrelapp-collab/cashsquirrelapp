@@ -28,12 +28,13 @@
   .cl-signups-mark.is-new img, .cl-signups-count.is-wait { animation: none; }
 }
 @media (max-width: 743px) {
-  /* phones: under the full-width button */
-  .cl-cta { row-gap: 14px; }
-  .cl-signups { height: 62px; padding-right: 20px; }
-  .cl-signups-mark { width: 46px; height: 46px; }
-  .cl-signups-mark img { width: 28px; height: 28px; }
-  .cl-signups-text { min-width: 196px; }
-  .cl-signups-count { font-size: 17px; }
-  .cl-signups-count.is-wait { width: 180px; }
+  /* phones (design E, 2026-12-01): one plain line under the button */
+  .cl-cta { flex-direction: column; row-gap: 10px; }
+  .cl-signups { height: auto; padding: 0; border: 0; background: none; box-shadow: none; text-align: center; }
+  .cl-signups-mark, .cl-signups-sub { display: none; }
+  .cl-signups-text { min-width: 0; }
+  .cl-signups-count { min-width: 150px; color: #57534E; font-size: 15px; font-weight: 500; }
+  .cl-signups-count.is-wait { width: 150px; }
+  .cl-signups .cl-odo { font-size: 1.15em; } /* the admin page's total uses the same wheels */
+  .cl-signups.is-plain .cl-signups-sub { display: block; color: #57534E; }
 }

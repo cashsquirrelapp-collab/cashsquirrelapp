@@ -44,6 +44,12 @@ for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/');
       const bar = (await page.locator('.cl-bar-in').boundingBox())!;
+      // the bar's start button comes once the big one has gone (2026-12-01); the switch stays inside the bar before and after
+      const first = (await page.locator('.cl-bar .cl-lang').boundingBox())!;
+      expect(first.x >= bar.x && first.x + first.width <= bar.x + bar.width - 4).toBe(true);
+      await page.mouse.wheel(0, 900);
+      await expect(page.locator('.cl-bar')).toHaveClass(/has-start/);
+      await page.waitForTimeout(800);
       for (const item of [page.locator('.cl-bar .cl-lang'), page.locator('.cl-bar .cl-btn.is-small')]) {
         await expect(item).toBeVisible();
         const box = (await item.boundingBox())!;

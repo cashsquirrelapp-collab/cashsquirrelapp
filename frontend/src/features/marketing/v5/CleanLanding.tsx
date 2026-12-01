@@ -257,17 +257,15 @@ function StartButton({ light = false }: { light?: boolean }) {
   );
 }
 
-/** The bar's start button on computers and iPads (owner, 2026-10-30): not while another start button is on screen. So it
- *  is not there on the first screen (the big one is), slides in once the page moves on to the phone (the hero's words
- *  lift away in the pinned scene, so the big button's fade counts, not only where it sits), and steps aside again
- *  wherever the page shows its own start button (under the price, the closing card). Phones keep theirs as it was. */
-const BAR_START_FROM = '(min-width: 744px)';
+/** The bar's start button (owner, 2026-10-30; phones too since 2026-12-01): not while another start button is on screen.
+ *  So it is not there on the first screen (the big one is), slides in once the page moves on to the phone (the hero's words
+ *  lift away in the pinned scene, so the big button's fade counts, not only where it sits), and steps aside again wherever
+ *  the page shows its own start button (under the price, the closing card). */
 function useBarStart(root: React.RefObject<HTMLDivElement | null>) {
   React.useEffect(() => {
     const page = root.current;
     const bar = page?.querySelector<HTMLElement>('.cl-bar'), slot = page?.querySelector<HTMLElement>('.cl-bar-cta');
     if (!page || !bar || !slot) return;
-    const wide = window.matchMedia(BAR_START_FROM);
     let frame = 0, settle = 0, shown: boolean | null = null;
     const onScreen = (button: HTMLElement) => {
       const box = button.getBoundingClientRect();
@@ -282,7 +280,7 @@ function useBarStart(root: React.RefObject<HTMLDivElement | null>) {
     };
     const update = () => {
       frame = 0;
-      const show = !wide.matches || !Array.from(page.querySelectorAll<HTMLElement>('main .cl-btn.is-big')).some(onScreen);
+      const show = !Array.from(page.querySelectorAll<HTMLElement>('main .cl-btn.is-big')).some(onScreen);
       if (show === shown) return;
       shown = show;
       const button = slot.firstElementChild as HTMLElement | null;
@@ -298,10 +296,9 @@ function useBarStart(root: React.RefObject<HTMLDivElement | null>) {
     update();
     window.addEventListener('scroll', ask, { passive: true });
     window.addEventListener('resize', ask);
-    wide.addEventListener('change', ask);
     return () => {
       cancelAnimationFrame(frame); window.clearTimeout(settle);
-      window.removeEventListener('scroll', ask); window.removeEventListener('resize', ask); wide.removeEventListener('change', ask);
+      window.removeEventListener('scroll', ask); window.removeEventListener('resize', ask);
     };
   }, [root]);
 }
