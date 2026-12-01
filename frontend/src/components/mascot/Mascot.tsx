@@ -922,7 +922,7 @@ export function Mascot({
         )}
         {hasGear && <ProGearFront uid={gearUid} full={fullGear && gear !== 'headset'} />}
         {/* The Santa hat of the Christmas theme, over the unchanged squirrel like its other outfits. */}
-        {resolvedSize >= 28 && viewBox === '0 0 100 100' && isChristmas() && <image href="/season/hat.svg" x="27" y="-9" width="46" height="36" transform="rotate(-5 50 10)" />}
+        {resolvedSize >= 28 && viewBox === '0 0 100 100' && isChristmas() && <image className="xm-mascot-hat" href="/season/hat.svg" x="27" y="-9" width="46" height="36" transform="rotate(-5 50 10)" />}
         </g>
       </svg>
     </div>

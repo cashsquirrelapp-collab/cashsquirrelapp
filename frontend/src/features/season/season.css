@@ -1,6 +1,8 @@
 /* The Christmas theme (2026-12-01): only under <html data-season="christmas">. Decorations are never pressed and never sit
    over words or figures; cards keep their own surfaces. */
 .xm-shell, .xm-sidebar, .xm-banner, .xm-land { pointer-events: none; user-select: none; }
+/* A page left open past the last moment: gone at once, without a reload. */
+html:not([data-season="christmas"]) :is(.xm-shell, .xm-sidebar, .xm-banner, .xm-land, .xm-mascot-hat) { display: none !important; }
 .xm-flake { position: absolute; }
 
 /* ── the app, computers and iPads with the sidebar ── */

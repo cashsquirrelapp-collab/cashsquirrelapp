@@ -5,7 +5,7 @@ import App from './app/App.tsx';
 import { LanguageProvider } from './i18n/LanguageContext';
 import { CookieConsent } from './components/consent/CookieConsent';
 import './index.css';
-import { applySeason } from './features/season/season';
+import { startSeason } from './features/season/season';
 import { clearLegacyFinancialCache } from './services/privateCache';
 import { startUpdateWatch } from './app/appUpdate';
 
@@ -20,8 +20,7 @@ if ((import.meta as any).env?.PROD) startUpdateWatch();
 for (const name of ['gesturestart', 'gesturechange'] as const) document.addEventListener(name, event => event.preventDefault(), { passive: false });
 
 // The Christmas theme, on and off by its dates.
-applySeason();
-window.setInterval(applySeason, 10 * 60_000);
+startSeason();
 
 // Register PWA service worker
 if ('serviceWorker' in navigator && (import.meta as any).env?.PROD) {

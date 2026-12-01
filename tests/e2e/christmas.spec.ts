@@ -74,3 +74,12 @@ test('on 28 December it is gone by itself', async ({ page }) => {
   await expect(page.locator('html')).not.toHaveAttribute('data-season', 'christmas');
   await expect(page.locator('[class^="xm-"]:is(.xm-shell, .xm-sidebar, .xm-banner)')).toHaveCount(0);
 });
+
+test('a page left open past midnight goes back to normal by itself, without a reload', async ({ page }) => {
+  await openApp(page, { width: 1440, height: 900 }, '2026-12-27T16:58:00Z'); // 23:58 on 27 December in Bangkok
+  await expect(page.locator('.xm-b-santa')).toBeVisible();
+  await page.clock.fastForward('03:00');
+  await expect(page.locator('html')).not.toHaveAttribute('data-season', 'christmas');
+  for (const part of ['.xm-b-santa', '.xm-lights', '.xm-sidebar', '.xm-mascot-hat']) await expect(page.locator(part).first()).toBeHidden();
+  await expect(page.locator('.xm-work')).not.toHaveCSS('background-image', /196, 30, 30/);
+});

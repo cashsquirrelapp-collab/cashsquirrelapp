@@ -10,6 +10,15 @@ export function isChristmas(now = Date.now()): boolean {
   return now >= CHRISTMAS_FROM && now < CHRISTMAS_UNTIL;
 }
 
+/** Keeps it right on pages left open: at the moment it starts or ends, and when a sleeping phone comes back. */
+export function startSeason(): void {
+  applySeason();
+  window.setInterval(applySeason, 60_000);
+  document.addEventListener('visibilitychange', applySeason);
+  const left = CHRISTMAS_UNTIL - Date.now();
+  if (left > 0 && left < 2_000_000_000) window.setTimeout(applySeason, left + 50);
+}
+
 /** <html data-season="christmas"> is what season.css looks for. */
 export function applySeason(): void {
   const root = document.documentElement;
