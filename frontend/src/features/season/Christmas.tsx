@@ -21,12 +21,11 @@ export function ChristmasShell() {
   );
 }
 
-/** On the sidebar: the hat on the symbol and a few pale flakes beside the words. */
+/** On the sidebar: a few pale flakes beside the words; nothing on the logo (owner, 2026-12-02). */
 export function ChristmasSidebar() {
   if (!isChristmas()) return null;
   return (
     <div className="xm-sidebar" aria-hidden="true">
-      <Img name="hat.svg" className="xm-hat" />
       <Flakes name="flake" at={[['70%', '70px', 30], ['64%', '232px', 26], ['70%', '392px', 32], ['82%', '560px', 24]]} />
     </div>
   );

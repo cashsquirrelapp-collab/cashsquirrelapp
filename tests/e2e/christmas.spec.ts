@@ -108,3 +108,22 @@ test('a page left open past midnight goes back to normal by itself, without a re
   for (const part of ['.xm-b-santa', '.xm-lights', '.xm-sidebar', '.xm-mascot-hat']) await expect(page.locator(part).first()).toBeHidden();
   await expect(page.locator('.xm-work')).not.toHaveCSS('background-image', /196, 30, 30/);
 });
+
+// Owner, 2026-12-02: "อย่าให้อะไรมาบังโลโก้".
+for (const { name, size, path, logo } of [{ name: 'computer', size: { width: 1440, height: 900 }, path: '/dashboard', logo: '.app-sidebar .krarok-brand-lockup' }, { name: 'phone', size: { width: 390, height: 844 }, path: '/dashboard', logo: '.ksm-brand' }, { name: 'landing', size: { width: 1440, height: 800 }, path: '/', logo: '.cl-logo' }]) {
+  test(`nothing on or over the logo (${name})`, async ({ page }) => {
+    await start(page, '2026-12-10T05:00:00Z');
+    if (path === '/') await page.route('**/api/auth*', route => route.fulfill({ json: { session: null } })); else await appRoutes(page);
+    await page.setViewportSize(size);
+    await page.goto(path);
+    await expect(page.locator(logo).first()).toBeVisible();
+    await page.clock.runFor(4000);
+    const problems = await page.evaluate(selector => {
+      const brand = document.querySelector<HTMLElement>(selector)!, box = brand.getBoundingClientRect();
+      const out = [...document.querySelectorAll<HTMLElement>('.xm-shell img, .xm-sidebar img, .xm-phone-top img, .xm-land > img')].filter(node => { const b = node.getBoundingClientRect(); return b.width > 0 && b.left < box.right && box.left < b.right && b.top < box.bottom && box.top < b.bottom; }).map(node => node.className);
+      for (const part of ['::before', '::after']) if (getComputedStyle(brand, part).backgroundImage.includes('/season/')) out.push(part);
+      return out;
+    }, logo);
+    expect(problems).toEqual([]);
+  });
+}

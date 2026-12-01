@@ -346,7 +346,8 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
   27 December 2026 by itself under `<html data-season="christmas">`. Christmas red and pine green are allowed there only.
   The squirrel is the official one with a hat (and a present) drawn over it. Decorations take no presses, are not read out
   and never cover words or figures. Phones too (2026-12-02): red header and card, cream page,
-  snow and trees behind the bar. Under the hat the ears are tucked in, never outside it (owner).
+  snow and trees behind the bar. Under the hat the ears are tucked in, never outside it (owner). Nothing on or
+  over the logo (owner).
 - The first screen on computers and iPads (owner, 2026-12-01, design A, after the countdown ended): the phone stands 40px
   under the words (or under the row of cards below 1200px), its first amounts in view; at 1200px and up the headline is a
   size up (60–76px) and the cards gather round the phone. Nothing covers anything while they move.
