@@ -46,6 +46,35 @@ test('the hero: the new headline, no copy line under it, and the launch countdow
   await expect(hero.getByText('พร้อมให้ใช้งานเต็มรูปแบบ 1 ธันวาคม 2569')).toHaveCount(0);
 });
 
+// Owner, 2026-12-01 (design A): once the countdown had gone the first screen looked empty. The phone now stands right
+// under the words, and the cards gather round it, clear of the words, the phone and each other, as they move.
+for (const { width, height } of [{ width: 1200, height: 700 }, { width: 1280, height: 640 }, { width: 1440, height: 800 }, { width: 1920, height: 1080 }, { width: 1024, height: 768 }, { width: 1024, height: 1366 }]) {
+  for (const english of [false, true]) test(`after the launch, ${width}×${height}${english ? ' English' : ''}: the phone right under the words, nothing covering anything`, async ({ page }) => {
+    await page.route('**/api/auth*', route => route.fulfill({ json: { session: null } }));
+    await page.route('**/api/public-stats', route => route.fulfill({ json: { signups: 68, countedAt: new Date(FULL_LAUNCH_AT).toISOString() } }));
+    await page.clock.install({ time: FULL_LAUNCH_AT + 3_600_000 });
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await page.locator('.cl-cta').waitFor();
+    if (english) await page.locator('.cl-lang').first().click();
+    await page.clock.runFor(6000); // the arrival is over; the cards bob and the button may wiggle
+    const look = await page.evaluate(() => {
+      const boxes = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].map(node => ({ name: node.className, box: node.getBoundingClientRect() })).filter(item => item.box.width > 0);
+      const cards = boxes('.cl-tile');
+      const others = [...boxes('.cl-hero .cl-w'), ...boxes('.cl-perch'), ...boxes('.cl-signups'), ...boxes('.cl-device-frame'), ...boxes('.cl-bar-in'), ...cards];
+      const covered: string[] = [];
+      for (const card of cards) for (const other of others) if (card !== other && card.box.left < other.box.right && other.box.left < card.box.right && card.box.top < other.box.bottom && other.box.top < card.box.bottom) covered.push(`${card.name} / ${other.name}`);
+      const hero = boxes('.cl-hero')[0].box, device = boxes('.cl-device-frame')[0].box;
+      const last = Math.max(hero.bottom, ...cards.filter(() => getComputedStyle(document.querySelector('.cl-tiles')!).position !== 'absolute').map(card => card.box.bottom));
+      return { covered, gap: device.top - last, side: document.documentElement.scrollWidth - innerWidth };
+    });
+    expect(look.covered).toEqual([]);
+    expect(look.gap).toBeGreaterThan(10);
+    expect(look.gap).toBeLessThan(80);
+    expect(look.side).toBe(0);
+  });
+}
+
 for (const width of [320, 360, 390, 430]) {
   test(`${width}px phone: the headline on two lines, the countdown inside the screen, no help button in the bar`, async ({ page }) => {
     await open(page, { width, height: 844 });

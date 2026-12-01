@@ -448,7 +448,9 @@ export default function CleanLanding() {
         const pinHeight = pin.offsetHeight, height = device.offsetHeight;
         const strip = getComputedStyle(tiles).position === 'absolute' ? 0 : tiles.offsetTop + tiles.offsetHeight;
         const above = Math.max(hero.offsetTop + hero.offsetHeight, strip);
-        return Math.max(0, Math.max(above + 34, pinHeight - 170) - (pinHeight / 2 + reserved() / 2 - height / 2));
+        // Right under the words, its first amounts in view (owner, 2026-12-01, design A: once the launch countdown ended, the
+        // room it left above a phone that only peeked up 170px looked empty).
+        return Math.max(0, above + 40 - (pinHeight / 2 + reserved() / 2 - height / 2));
       };
       // The computer it becomes: its width from the stylesheet (--cl-lw), a 16:10 screen in the same 10px bezel.
       // (A custom property reads back as its formula, so a hidden probe of that width gives the pixels.)

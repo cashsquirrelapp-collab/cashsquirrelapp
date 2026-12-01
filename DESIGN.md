@@ -342,6 +342,9 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
   while near the screen), and the documents are the app's own DocumentA4 sheets with sample data (`v5/DocsLive.tsx`),
   so both stay sharp at any zoom. The landing keeps the page light while it shows (the app's evening dark mode would
   otherwise reach the chat).
+- The first screen on computers and iPads (owner, 2026-12-01, design A, after the countdown ended): the phone stands 40px
+  under the words (or under the row of cards below 1200px), its first amounts in view; at 1200px and up the headline is a
+  size up (60–76px) and the cards gather round the phone. Nothing covers anything while they move. Phones: unchanged.
 - The first screen (owner, 2026-10-30): headline, the launch countdown, then the start button a size up (a white light
   crosses it now and then) with the real signup total beside it (under it on phones). The duplicate squirrel card is gone
   (the squirrel stands in the headline). The signup total (`v5/SignupCount.tsx`, `/api/public-stats`): "มีผู้สมัครแล้ว N คน

@@ -460,13 +460,19 @@ a:hover > .cl-roll > span + span, a:focus-visible > .cl-roll > span + span { tra
   .cl-tiles { position: absolute; inset: 0; display: block; max-width: 1400px; margin: 0 auto; }
   .cl-tile { position: absolute; }
   .cl-tile.is-7, .cl-tile.is-8 { display: block; }
-  .cl-tile.is-1 { left: 11%; top: 17%; } /* 11%: clear of the longer headline (2026-10-29) */
-  .cl-tile.is-7 { left: 2%; top: 30%; }
-  .cl-tile.is-4 { left: 9%; top: 58%; }
-  .cl-tile.is-3 { left: 2.5%; top: 75%; }
-  .cl-tile.is-8 { right: 1.5%; top: 19%; }
-  .cl-tile.is-5 { right: 15%; top: 47%; }
-  .cl-tile.is-2 { right: 3%; top: 60%; }
+  /* Design A (owner, 2026-12-01, after the launch countdown ended): a size up, and the cards gather round the phone,
+     which now stands right under the words. */
+  .cl-hero { max-width: 960px; }
+  .cl-hero h1 { font-size: clamp(60px, 5.2vw, 76px); }
+  .cl.is-en .cl-hero h1 { font-size: clamp(44px, 4.1vw, 62px); }
+  .cl-cta { margin-top: 18px; }
+  .cl-tile.is-1 { left: 11%; top: 17%; }
+  .cl-tile.is-7 { left: 2.5%; top: 46%; }
+  .cl-tile.is-4 { left: 15%; top: 67%; }
+  .cl-tile.is-3 { left: 21%; top: 84%; }
+  .cl-tile.is-8 { right: 2.5%; top: 38%; }
+  .cl-tile.is-5 { right: 16%; top: 65%; }
+  .cl-tile.is-2 { right: 21%; top: 83%; }
   .cl-tile.is-1 { --dx: 6; --dy: 18; } .cl-tile.is-7 { --dx: 4; --dy: 10; } .cl-tile.is-4 { --dx: 7; --dy: 22; } .cl-tile.is-3 { --dx: 5; --dy: 14; }
   .cl-tile.is-8 { --dx: 4; --dy: 12; } .cl-tile.is-5 { --dx: 7; --dy: 20; } .cl-tile.is-2 { --dx: 5; --dy: 16; }
   .cl-problem-stage { height: 620px; }
