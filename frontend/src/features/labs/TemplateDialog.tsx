@@ -30,7 +30,7 @@ export function templateData(jobs: Job[], expenses: Expense[], year: number): Te
   };
 }
 
-function download(bytes: Uint8Array, fileName: string) {
+export function download(bytes: Uint8Array, fileName: string) {
   const blob = new Blob([bytes as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');

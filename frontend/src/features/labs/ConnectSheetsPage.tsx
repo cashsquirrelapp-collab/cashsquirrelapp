@@ -1,25 +1,26 @@
 import React from 'react';
-import { CheckCircle2, ExternalLink, MessageCircle } from 'lucide-react';
+import { CheckCircle2, ExternalLink, Home, MessageCircle } from 'lucide-react';
 import { labOn } from '../../../../shared/labs';
 import type { AppSettings, Expense, Job } from '../../../../shared/types';
 import type { GoogleFile } from '../../../../shared/googleSheets';
-import { profileFromWelcome, readBusinessProfile } from '../../../../shared/businessProfile';
-import { TEMPLATE_INFO, buildBookTemplate } from '../../../../shared/bookTemplates';
+import { TEMPLATE_INFO } from '../../../../shared/bookTemplates';
 import type { TemplateId } from '../../../../shared/businessProfile';
-import { buildXlsx } from '../../../../shared/xlsxWriter';
 import { tr } from '../../i18n/tr';
 import { apiJson } from '../../services/api';
 import { googleApi, toBase64 } from '../../services/google';
 import { useLabs, useLabsLoaded } from '../../services/labs';
 import { PartnerLogo } from '../../components/brand/PartnerLogo';
 import { SheetsPanel } from './SheetsPanel';
-import { templateData } from './TemplateDialog';
 import { forTemplate, mapOf, readTabs, templateReadings } from './sheetMap';
+import { fromWeb } from './sheetFromWeb';
+import { myWorkbook } from './myWorkbook';
+import { markSetup } from '../setup/setupFlags';
 import './labs.css';
 
 // /connect-sheets — เชื่อมชีตจาก LINE (owner, 2026-11-13). Opened in the phone's own browser by the one-use link from the
 // LINE page (/api/line-handoff), already signed in; Google's sign-in comes back here (?google=…). The page is the Sheets
-// panel the website has, then a done screen that sends the person back to LINE, where the done card waits.
+// panel the website has, then a done screen that sends the person back to LINE, where the done card waits. The overview's
+// setup card opens it too (2026-12-02); then every way back leads to the overview (sheetFromWeb).
 
 const LINE_CHATS = 'https://line.me/R/nv/chat';
 
@@ -36,7 +37,9 @@ function Screen({ icon, title, text, action }: { icon: React.ReactNode; title: s
   );
 }
 
-const backToLine = <a className="lab-btn is-primary lab-connect-go" href={LINE_CHATS}><MessageCircle className="h-4 w-4" aria-hidden="true" />{tr("กลับไปที่ LINE")}</a>;
+const goBack = () => (fromWeb.is()
+  ? <a className="lab-btn is-primary lab-connect-go" href="/dashboard"><Home className="h-4 w-4" aria-hidden="true" />{tr("กลับหน้าภาพรวม")}</a>
+  : <a className="lab-btn is-primary lab-connect-go" href={LINE_CHATS}><MessageCircle className="h-4 w-4" aria-hidden="true" />{tr("กลับไปที่ LINE")}</a>);
 
 const GOOGLE_RESULTS: Record<string, string> = {
   cancelled: 'ยกเลิกการเชื่อม Google แล้ว ยังไม่มีการเปลี่ยนแปลง',
@@ -84,17 +87,10 @@ function NewSheet({ account, result, onPick }: { account: string; result: string
           googleApi.status(account),
           apiJson<{ snapshot: { jobs?: Job[]; expenses?: Expense[]; settings?: AppSettings } }>('/api/data?includeInvoices=0', { headers: { 'X-Account-ID': account } }),
         ]);
-        const settings = data.snapshot.settings;
-        const profile = readBusinessProfile(settings?.business) ?? profileFromWelcome(settings?.onboarding as never);
-        const year = new Date().getFullYear();
-        const rows = templateData(data.snapshot.jobs ?? [], data.snapshot.expenses ?? [], year);
-        const built = buildBookTemplate(profile, { year });
+        const book = myWorkbook(data.snapshot.jobs ?? [], data.snapshot.expenses ?? [], data.snapshot.settings);
         const next: Plan = {
-          id: built.id, records: built.id === 'office' ? 0 : rows.income.length + rows.expenses.length,
-          build: () => {
-            const book = buildBookTemplate(profile, { year, data: rows });
-            return { name: book.fileName.replace(/\.xlsx$/i, ''), bytes: buildXlsx(book.sheets, { title: TEMPLATE_INFO[book.id].title, font: 'Sarabun' }) };
-          },
+          id: book.id, records: book.records,
+          build: () => { const file = book.build('Sarabun'); return { name: file.fileName.replace(/\.xlsx$/i, ''), bytes: file.bytes }; },
         };
         setPlan(next);
         if (!status.configured) { setError(tr("ระบบเชื่อม Google ยังไม่พร้อม กรุณาลองใหม่ภายหลัง")); setPhase('ready'); return; }
@@ -116,10 +112,11 @@ function NewSheet({ account, result, onPick }: { account: string; result: string
 
   if (phase === 'done' && file) {
     return <Screen icon={<CheckCircle2 className="h-7 w-7" />} title={tr("สร้างชีตแล้ว")}
-      text={tr("ไฟล์ {0} อยู่ใน Google Drive ของคุณแล้ว ต่อไปบันทึกผ่านแชทแล้วกดยืนยัน เลขาจะเพิ่มแถวในชีตนี้ให้", file.name)}
+      text={fromWeb.is() ? tr("ไฟล์ {0} อยู่ใน Google Drive ของคุณแล้ว ต่อไปบันทึกในแอป ระบบจะเพิ่มแถวในชีตนี้ให้", file.name)
+        : tr("ไฟล์ {0} อยู่ใน Google Drive ของคุณแล้ว ต่อไปบันทึกผ่านแชทแล้วกดยืนยัน เลขาจะเพิ่มแถวในชีตนี้ให้", file.name)}
       action={<div className="lab-connect-row">
         <a className="lab-btn lab-connect-go" href={file.url} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" aria-hidden="true" />{tr("เปิดชีต")}</a>
-        {backToLine}
+        {goBack()}
       </div>} />;
   }
   const info = plan ? TEMPLATE_INFO[plan.id] : null;
@@ -144,6 +141,7 @@ function NewSheet({ account, result, onPick }: { account: string; result: string
           )}
         </div>
         {phase !== 'making' && <button type="button" className="lab-btn is-link lab-connect-alt" onClick={onPick}>{tr("มีชีตอยู่แล้ว? เลือกไฟล์ของคุณแทน")}</button>}
+        {phase !== 'making' && fromWeb.is() && <a className="lab-btn is-link lab-connect-alt" href="/dashboard">{tr("กลับหน้าภาพรวม")}</a>}
       </div>
     </main>
   );
@@ -166,30 +164,30 @@ export default function ConnectSheetsPage({ account }: { account: string | null 
 
   if (!account || handoff) {
     return <Screen icon={<PartnerLogo kind="sheets" size={34} />} title={tr("ลิงก์นี้ใช้ไม่ได้แล้ว")}
-      text={tr("ลิงก์เชื่อมชีตใช้ได้ครั้งเดียวภายใน 5 นาที กลับไปที่ LINE แล้วกด เชื่อมชีต ในการ์ดอีกครั้ง")} action={backToLine} />;
+      text={tr("ลิงก์เชื่อมชีตใช้ได้ครั้งเดียวภายใน 5 นาที กลับไปที่ LINE แล้วกด เชื่อมชีต ในการ์ดอีกครั้ง")} action={goBack()} />;
   }
   if (!loaded) {
     return <Screen icon={<PartnerLogo kind="sheets" size={34} />} title={tr("กำลังเปิด…")} text={tr("รอสักครู่ครับ")} />;
   }
   if (!labOn(labs, 'sheets')) {
     return <Screen icon={<PartnerLogo kind="sheets" size={34} />} title={tr("การเชื่อมชีตยังไม่เปิดให้บัญชีนี้")}
-      text={tr("กลับไปบันทึกผ่านแชท LINE ได้ตามปกติครับ")} action={backToLine} />;
+      text={tr("กลับไปบันทึกผ่านแชท LINE ได้ตามปกติครับ")} action={goBack()} />;
   }
   // สร้างชีตใหม่ให้ needs the bookkeeping templates open to the account too; otherwise the usual pick-a-file panel.
   if (makeNew && labOn(labs, 'templates')) return <NewSheet account={account} result={result} onPick={() => setMakeNew(false)} />;
   if (done) {
     return <Screen icon={<CheckCircle2 className="h-7 w-7" />} title={tr("เชื่อมชีตแล้ว")}
-      text={tr("เลขาส่งการ์ดยืนยันไว้ในแชท LINE แล้ว ต่อไปบันทึกผ่านแชทแล้วกดยืนยัน เลขาจะเพิ่มแถวในชีตให้")} action={backToLine} />;
+      text={fromWeb.is() ? tr("ต่อไปบันทึกในแอป ระบบจะเพิ่มแถวในชีตของคุณให้") : tr("เลขาส่งการ์ดยืนยันไว้ในแชท LINE แล้ว ต่อไปบันทึกผ่านแชทแล้วกดยืนยัน เลขาจะเพิ่มแถวในชีตให้")} action={goBack()} />;
   }
   if (closed) {
     return <Screen icon={<PartnerLogo kind="sheets" size={34} />} title={tr("ยังไม่ได้บันทึกแผนที่ชีต")}
-      text={tr("เชื่อมต่อได้ทุกเมื่อ พิมพ์ เชื่อมชีต ในแชท LINE แล้วกดปุ่มในการ์ด")}
-      action={<div className="lab-connect-row"><button type="button" className="lab-btn" onClick={() => setClosed(false)}>{tr("ทำต่อ")}</button>{backToLine}</div>} />;
+      text={fromWeb.is() ? tr("เชื่อมต่อได้ทุกเมื่อที่ ตั้งค่า › Google Sheets และ Excel") : tr("เชื่อมต่อได้ทุกเมื่อ พิมพ์ เชื่อมชีต ในแชท LINE แล้วกดปุ่มในการ์ด")}
+      action={<div className="lab-connect-row"><button type="button" className="lab-btn" onClick={() => setClosed(false)}>{tr("ทำต่อ")}</button>{goBack()}</div>} />;
   }
   return (
     <main className="lab lab-connect is-panel" data-testid="connect-sheets">
       <SheetsPanel open account={account} labs={labs} result={result} initialSource="google" googleBack="connect"
-        onClose={() => setClosed(true)} onMapSaved={() => setDone(true)} />
+        onClose={() => setClosed(true)} onMapSaved={() => { if (fromWeb.is()) markSetup(account, 'records'); setDone(true); }} />
     </main>
   );
 }

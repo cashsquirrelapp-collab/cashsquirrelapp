@@ -1,0 +1,21 @@
+/* Web notifications: the Settings panel, the bell and the iPhone steps. Everything flows; nothing is placed over text. */
+.push-panel { display: grid; gap: 10px; padding: 16px; }
+.push-panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.push-panel-text { flex: 1 1 200px; min-width: 0; }
+.push-panel h3 { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.55; color: var(--text); }
+.push-panel-text p { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+/* The bell: flat brand orange, a white bell that rings once or twice as it appears, and an unread dot. */
+.bell-tile { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; border-radius: 28%; background: #E65F2B; }
+.bell-tile i { position: absolute; top: -3px; right: -3px; width: 13px; height: 13px; border: 2.5px solid var(--white); border-radius: 999px; background: #A63F1B; }
+.bell-swing { transform-origin: 16px 5px; }
+@media (prefers-reduced-motion: no-preference) {
+  .bell-swing { animation: bell-swing 1.3s ease-in-out 0.5s 2; }
+  @keyframes bell-swing { 0%, 60%, 100% { transform: rotate(0); } 10% { transform: rotate(16deg); } 22% { transform: rotate(-13deg); } 34% { transform: rotate(8deg); } 46% { transform: rotate(-4deg); } }
+}
+.push-action { flex: none; min-height: 44px; font-size: 13px; line-height: 1.5; }
+.push-test { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+.push-test .push-note { flex-basis: 100%; }
+.push-note { margin: 0; font-size: 12.5px; line-height: 1.65; color: var(--muted); }
+.push-note.is-red { color: #C43A3A; }
+.dark .push-note.is-red { color: #F19A9A; }
+.push-steps { margin: 0; padding-left: 20px; list-style: decimal; font-size: 12.5px; line-height: 1.75; color: var(--text); }

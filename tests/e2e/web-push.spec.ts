@@ -1,0 +1,211 @@
+import { expect, test, type Page } from '@playwright/test';
+import { textOverlapIssues } from './textOverlap';
+
+// Web notifications and ตั้งค่าให้ครบ, the setup wheel (owner, 2026-12-02): free accounts too; the sheet made for them with one
+// press or an Excel file; old records brought in. The browser's push service, Google and the server are stood in; sending is tested in
+// tests/web-push.test.ts.
+test.use({ serviceWorkers: 'block' });
+const user = { id: '22222222-2222-4222-8222-222222222222', email: 'push@example.com', role: 'user', created_at: '2026-01-01T00:00:00Z', user_metadata: {} };
+const FILE = { id: 'file-12345678', name: 'ชีตบัญชี', url: 'https://docs.google.com/spreadsheets/d/file-12345678/edit' };
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+const cell = (text: string) => ({ raw: text, text });
+
+/** A browser that can subscribe: permission as asked, one subscription, nothing sent anywhere. */
+async function fakeBrowser(page: Page, answer: 'granted' | 'denied' = 'granted') {
+  await page.addInitScript(reply => {
+    let permission = (sessionStorage.getItem('fake.permission') || 'default') as NotificationPermission;
+    const make = () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/test-device', options: {}, toJSON: () => ({ keys: { p256dh: 'B'.repeat(87), auth: 'A'.repeat(22) } }),
+      unsubscribe: async () => { sessionStorage.removeItem('fake.sub'); return true; } });
+    const registration = { pushManager: { getSubscription: async () => (sessionStorage.getItem('fake.sub') ? make() : null), subscribe: async () => { sessionStorage.setItem('fake.sub', '1'); return make(); } } };
+    Object.defineProperty(window, 'PushManager', { value: function PushManager() {}, configurable: true });
+    Object.defineProperty(window, 'Notification', { configurable: true, value: { get permission() { return permission; }, requestPermission: async () => { permission = reply as NotificationPermission; sessionStorage.setItem('fake.permission', permission); return permission; } } });
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { register: async () => registration, getRegistration: async () => registration, ready: Promise.resolve(registration), addEventListener() {}, removeEventListener() {}, controller: null } });
+  }, answer);
+}
+
+async function open(page: Page, path: string, opts: { size?: { width: number; height: number }; dark?: boolean; card?: boolean; connected?: boolean; sheet?: boolean } = {}) {
+  const google = { connected: Boolean(opts.connected || opts.sheet), file: (opts.sheet ? FILE : null) as typeof FILE | null, map: null as unknown };
+  const push: Record<string, unknown>[] = []; const posts: Record<string, unknown>[] = [];
+  const status = () => ({ google: { configured: true, connected: google.connected, file: google.file, map: google.map } });
+  await page.setViewportSize(opts.size ?? { width: 1440, height: 900 });
+  await page.addInitScript(({ card, dark }) => {
+    localStorage.setItem('cashflow_language', 'th');
+    if (card) localStorage.setItem('krarok.setup', '1');
+    localStorage.setItem('cashflow_theme_pref', JSON.stringify({ mode: dark ? 'dark' : 'light', asked: true }));
+    localStorage.setItem('krarok_cookie_consent', JSON.stringify({ v: 1, stats: false, at: '2026-11-01T00:00:00Z' }));
+  }, { card: opts.card !== false, dark: Boolean(opts.dark) });
+  await page.route('**/api/**', route => route.fulfill({ status: 501, json: { error: 'Unmocked test endpoint' } }));
+  await page.route('**/api/auth*', route => route.fulfill({ json: { session: { user } } }));
+  await page.route('**/api/profile', route => route.fulfill({ json: { userId: user.id, publicId: 'SQ-2222222222', displayName: 'ผู้ใช้ฟรี' } }));
+  await page.route('**/api/groups?*', route => route.fulfill({ json: { systemRole: 'user', groups: [], invitations: [], total: 0, page: 0 } }));
+  await page.route('**/api/vault', route => route.fulfill({ json: { files: [] } }));
+  await page.route('**/api/labs', route => route.fulfill({ json: { labs: { tester: false, on: ['sheets', 'templates', 'sheetMap', 'excel'] } } }));
+  await page.route('**/api/push', async route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { key: Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 1)]).toString('base64url') } });
+    push.push(route.request().postDataJSON()); return route.fulfill({ json: { ok: true } });
+  });
+  await page.route('**/api/google', async route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: status() });
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    posts.push(body);
+    if (body.action === 'start') { google.connected = true; return route.fulfill({ json: { ...status(), url: `${new URL(page.url()).origin}/connect-sheets?new=1&google=connected` } }); }
+    if (body.action === 'createTemplate') { google.file = { ...FILE, name: String(body.name) }; return route.fulfill({ json: { ...status(), created: true } }); }
+    if (body.action === 'read') return route.fulfill({ json: { ...status(), tabs: [{ name: 'รายจ่าย', truncated: false, rows: [[cell('วันที่'), cell('รายการ'), cell('ยอดเงิน')]] }], readAt: '2026-11-10T05:00:00Z' } });
+    if (body.action === 'saveMap') { google.map = body.map; return route.fulfill({ json: status() }); }
+    return route.fulfill({ json: status() });
+  });
+  // A free account with one job.
+  await page.route('**/api/data*', route => route.fulfill({ json: { snapshot: {
+    jobs: [{ id: 'a', name: 'ตัดต่อคลิป', client: 'ร้านกาแฟ', type: 'Sponsored Post', creditTerm: 0, note: '', value: 5000, received: 0, pending: 5000, status: 'pending', paymentStatus: 'unpaid', isPosted: true, postDate: '2026-11-09', payDate: '2026-11-20' }],
+    expenses: [], goals: [], invoices: [], settings: { monthlyExpense: 0, monthlyRevenueGoal: 20000, savingsPercentage: 40, profileSetupCompleted: true, userPersona: 'freelance' },
+    statuses: [{ id: 'done', label: 'จ่ายครบ', behavior: 'done' }, { id: 'pending', label: 'ยังไม่จ่าย', behavior: 'pending' }], job_types: ['Sponsored Post'], notif_settings: { enabled: false, pendingQueue: [] }, avatar_data_url: null, issuer_profile: null },
+    versions: { cashflow_jobs: {}, cashflow_expenses: {}, cashflow_goals: {}, cashflow_invoices: {}, cashflow_documents: { settings: 1, statuses: 1, job_types: 1, notif_settings: 1 } }, subscription: null } }));
+  await page.goto(path);
+  return { push, posts };
+}
+const clean = async (page: Page) => {
+  const issues = await textOverlapIssues(page);
+  if (issues.length) console.log('OVERLAP', JSON.stringify(issues));
+  expect(issues).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+};
+
+/** The wheel in its corner, pressed: the list of steps. */
+async function openSteps(page: Page) {
+  await page.getByTestId('setup-wheel').click();
+  const panel = page.getByTestId('setup-panel');
+  await expect(panel).toBeVisible();
+  return panel;
+}
+/** The splash and the panel's own arrival are over before pictures and checks. */
+const settle = (page: Page) => expect(page.locator('#app-splash')).toHaveCount(0);
+
+for (const { width, height, dark } of [{ width: 1440, height: 900, dark: false }, { width: 1440, height: 900, dark: true }, { width: 1280, height: 720, dark: false }, { width: 1024, height: 768, dark: false }, { width: 834, height: 1112, dark: false }, { width: 390, height: 844, dark: false }, { width: 390, height: 844, dark: true }, { width: 320, height: 640, dark: false }]) {
+  test(`the setup wheel at ${width}${dark ? ' (dark)' : ''}: in its corner on every page, three steps, clear and in place`, async ({ page }) => {
+    await fakeBrowser(page);
+    await open(page, '/dashboard', { size: { width, height }, dark });
+    await settle(page);
+    const wheel = page.getByTestId('setup-wheel');
+    await expect(wheel).toBeVisible();
+    await expect(wheel).toHaveAccessibleName('ตั้งค่าให้ครบ ทำแล้ว 0 จาก 3 ขั้นตอน');
+    const box = (await wheel.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(width);
+    await clean(page);
+    await page.screenshot({ path: `test-results/wheel-${width}${dark ? '-dark' : ''}.png`, animations: 'disabled' });
+    const panel = await openSteps(page);
+    for (const step of ['setup-push', 'setup-sheet', 'setup-records']) await expect(panel.getByTestId(step)).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'สร้าง Google Sheet' })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'ดาวน์โหลด Excel' })).toBeVisible();
+    // Whole on the screen (its list scrolls on short ones), every logo loaded.
+    const inside = (await panel.boundingBox())!;
+    expect(inside.y).toBeGreaterThanOrEqual(0); expect(inside.y + inside.height).toBeLessThanOrEqual(height + 1);
+    expect(inside.x).toBeGreaterThanOrEqual(0); expect(inside.x + inside.width).toBeLessThanOrEqual(width + 1);
+    await expect.poll(() => panel.locator('img').evaluateAll(images => images.every(image => (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
+    await clean(page);
+    await page.screenshot({ path: `test-results/wheel-open-${width}${dark ? '-dark' : ''}.png`, animations: 'disabled' });
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+  });
+}
+
+test('the wheel follows to other pages, and each step done counts up until it is gone', async ({ page }) => {
+  await fakeBrowser(page);
+  const { push } = await open(page, '/jobs');
+  const panel = await openSteps(page);
+  await panel.getByTestId('setup-push').getByRole('button', { name: 'เปิดแจ้งเตือน' }).click();
+  await expect(panel.getByTestId('setup-push')).toContainText('เปิดแล้ว');
+  expect(push).toEqual([{ action: 'subscribe', subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/test-device', keys: { p256dh: 'B'.repeat(87), auth: 'A'.repeat(22) } } }]);
+  const download = page.waitForEvent('download');
+  await panel.getByRole('button', { name: 'ดาวน์โหลด Excel' }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.xlsx$/);
+  await expect(panel.getByTestId('setup-sheet')).toContainText('ดาวน์โหลด Excel แล้ว');
+  await expect(panel).toContainText('ทำแล้ว 2 จาก 3 ขั้นตอน');
+  await clean(page);
+  await page.screenshot({ path: 'test-results/wheel-two-done.png', animations: 'disabled' });
+  await panel.getByRole('button', { name: 'ไม่มีข้อมูลเดิม' }).click();
+  await expect(panel).toContainText('ครบทุกขั้นตอนแล้ว');
+  await panel.getByRole('button', { name: 'ปิด', exact: true }).click();
+  await expect(page.getByTestId('setup-wheel')).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('#main-content')).toBeVisible();
+  await expect(page.getByTestId('setup-wheel')).toHaveCount(0);
+});
+
+test('a refusal says how to allow it, and nothing is kept', async ({ page }) => {
+  await fakeBrowser(page, 'denied');
+  const { push } = await open(page, '/dashboard');
+  const panel = await openSteps(page);
+  await panel.getByRole('button', { name: 'เปิดแจ้งเตือน' }).click();
+  await expect(panel.getByTestId('setup-push')).toContainText('เลือกอนุญาตการแจ้งเตือน');
+  expect(push).toEqual([]);
+  await clean(page);
+});
+
+test('Settings: on, a test, and off again', async ({ page }) => {
+  await fakeBrowser(page);
+  const { push } = await open(page, '/dashboard', { card: false });
+  await expect(page.getByTestId('setup-wheel')).toHaveCount(0);
+  await page.locator('aside').getByRole('button', { name: 'ตั้งค่า' }).click();
+  await page.getByRole('button', { name: /^การแจ้งเตือน/ }).click();
+  const panel = page.getByTestId('push-panel');
+  await panel.getByRole('button', { name: 'เปิดแจ้งเตือน' }).click();
+  await expect(panel).toContainText('เปิดอยู่บนเครื่องนี้');
+  await panel.getByRole('button', { name: 'ส่งทดสอบ' }).click();
+  await expect(panel).toContainText('ส่งแล้ว');
+  await clean(page);
+  await page.screenshot({ path: 'test-results/push-settings-computer.png' });
+  await panel.getByRole('button', { name: 'ปิดการแจ้งเตือน' }).click();
+  await expect(panel.getByRole('button', { name: 'เปิดแจ้งเตือน' })).toBeVisible();
+  expect(push.map(item => item.action)).toEqual(['subscribe', 'test', 'unsubscribe']);
+});
+
+test.describe('on an iPhone in Safari', () => {
+  test.use({ userAgent: IPHONE });
+  test('the steps to add the app to the home screen', async ({ page }) => {
+    await open(page, '/dashboard', { size: { width: 390, height: 844 } });
+    const panel = await openSteps(page);
+    await expect(panel.getByTestId('push-ios-steps')).toContainText('เพิ่มไปยังหน้าจอโฮม');
+    await settle(page);
+    await clean(page);
+    await page.screenshot({ path: 'test-results/push-ios-steps.png', animations: 'disabled' });
+  });
+});
+
+for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  test(`สร้าง Google Sheet at ${size.width}: Google once, the sheet is made by itself, then back to the overview`, async ({ page }) => {
+    await fakeBrowser(page);
+    const { posts } = await open(page, '/dashboard', { size });
+    await (await openSteps(page)).getByRole('button', { name: 'สร้าง Google Sheet' }).click();
+    await expect(page.getByRole('heading', { name: 'สร้างชีตแล้ว' })).toBeVisible();
+    expect(posts.map(post => post.action)).toEqual(['start', 'createTemplate', 'read', 'saveMap']);
+    expect(posts[0]).toEqual({ action: 'start', back: 'connect_new' });
+    await expect(page.getByRole('link', { name: 'กลับไปที่ LINE' })).toHaveCount(0);
+    await clean(page);
+    await page.getByRole('link', { name: 'กลับหน้าภาพรวม' }).click();
+    await expect(page.getByTestId('setup-wheel')).toHaveAccessibleName('ตั้งค่าให้ครบ ทำแล้ว 1 จาก 3 ขั้นตอน');
+    await expect((await openSteps(page)).getByTestId('setup-sheet')).toContainText('เชื่อม Google Sheet แล้ว');
+  });
+}
+
+test('Google already allowed: the sheet is made without asking Google again', async ({ page }) => {
+  await fakeBrowser(page);
+  const { posts } = await open(page, '/dashboard', { connected: true });
+  await (await openSteps(page)).getByRole('button', { name: 'สร้าง Google Sheet' }).click();
+  await expect(page.getByRole('heading', { name: 'สร้างชีตแล้ว' })).toBeVisible();
+  expect(posts.map(post => post.action)).toEqual(['createTemplate', 'read', 'saveMap']);
+});
+
+test('old records: the import opens; an existing Google Sheet opens the picker page; a press outside closes the list', async ({ page }) => {
+  await fakeBrowser(page);
+  await open(page, '/dashboard');
+  await (await openSteps(page)).getByRole('button', { name: 'นำเข้าไฟล์' }).click();
+  await expect(page.getByTestId('setup-panel')).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.reload();
+  await (await openSteps(page)).getByRole('button', { name: 'ใช้ Google Sheet เดิม' }).click();
+  await expect(page.getByTestId('sheets-panel')).toBeVisible();
+  await page.goto('/dashboard');
+  await openSteps(page);
+  await page.mouse.click(1300, 100);
+  await expect(page.getByTestId('setup-panel')).toHaveCount(0);
+});

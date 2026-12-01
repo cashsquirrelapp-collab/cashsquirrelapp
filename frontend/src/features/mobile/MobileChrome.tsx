@@ -19,7 +19,7 @@ export type { MobileTab } from './mobileNavigation';
 
 export type MobileGreeting = { name: string; avatarUrl?: string; onOpen: () => void };
 
-export function MobileHeader({ dark, onToggleTheme, alerts, onOpenAlerts, onHome, greeting, hero = false, alertsAccess = false }: {
+export function MobileHeader({ dark, onToggleTheme, alerts, onOpenAlerts, onHome, greeting, hero = false, alertsAccess = false, setup }: {
   dark: boolean; onToggleTheme: () => void; alerts: number; onOpenAlerts: () => void; onHome: () => void;
   /** The overview: the bar takes the header's terracotta and adds a greeting under the logo. */
   greeting?: MobileGreeting;
@@ -27,6 +27,8 @@ export function MobileHeader({ dark, onToggleTheme, alerts, onOpenAlerts, onHome
   hero?: boolean;
   /** The bell (due-payment reminders) is open to this account. */
   alertsAccess?: boolean;
+  /** ตั้งค่าให้ครบ's progress wheel, first among the bar's buttons. */
+  setup?: React.ReactNode;
 }) {
   const themeLabel = dark ? tr("เปลี่ยนเป็นโหมดสว่าง") : tr("เปลี่ยนเป็นโหมดมืด");
   const theme = (
@@ -53,6 +55,7 @@ export function MobileHeader({ dark, onToggleTheme, alerts, onOpenAlerts, onHome
           <span className="ksm-wordmark" aria-hidden="true">{tr("กระรอก")}<span>{tr("ตุนเงิน")}</span></span>
         </button>
         <span className="ksm-spacer" />
+        {setup}
         {/* The terracotta bar puts the bell first, as in the overview's reference; other pages keep theme, then bell. */}
         {isHero ? [bell, theme] : [theme, bell]}
       </div>

@@ -1,0 +1,51 @@
+/* ตั้งค่าให้ครบ: a small progress wheel in a corner, and the list it opens. */
+.setup-ring { flex: none; }
+.setup-ring circle { fill: none; stroke-width: 3.6; }
+.setup-ring-track { stroke: color-mix(in srgb, #E65F2B 20%, transparent); }
+.setup-ring-done { stroke: #E65F2B; stroke-linecap: round; }
+.setup-ring text { fill: var(--text); font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.setup-trigger { display: inline-flex; flex: none; align-items: center; justify-content: center; border: 0; background: none; cursor: pointer; }
+.setup-trigger.is-sidebar { display: flex; width: 100%; justify-content: flex-start; gap: 10px; margin-top: 12px; padding: 8px 10px; border: 1px solid color-mix(in srgb, #E65F2B 28%, transparent); border-radius: 16px; background: color-mix(in srgb, #E65F2B 9%, var(--white)); text-align: left; }
+.setup-trigger.is-sidebar:hover { background: color-mix(in srgb, #E65F2B 15%, var(--white)); }
+.setup-trigger-text { display: grid; min-width: 0; }
+.setup-trigger-text b { font-size: 13px; font-weight: 600; line-height: 1.55; color: var(--text); }
+.setup-trigger-text small { font-size: 11.5px; line-height: 1.55; color: var(--muted); }
+.setup-trigger.is-bar { pointer-events: auto; width: 40px; height: 40px; border: 1px solid var(--border); border-radius: 999px; background: var(--white); }
+.setup-trigger.is-phone { width: 40px; min-width: 40px; height: 44px; border-radius: 12px; }
+/* On the terracotta bar the wheel is white. */
+.ksm-header.is-hero .setup-trigger.is-phone .setup-ring-track { stroke: rgba(255, 255, 255, 0.32); }
+.ksm-header.is-hero .setup-trigger.is-phone .setup-ring-done { stroke: #fff; }
+.ksm-header.is-hero .setup-trigger.is-phone text { fill: #fff; }
+/* The sidebar folded to icons beside a docked chat: the wheel alone. */
+@media (min-width: 1024px) {
+  html.has-kfw-dock .app-sidebar .setup-trigger.is-sidebar { justify-content: center; padding: 6px 0; }
+  html.has-kfw-dock .app-sidebar .setup-trigger-text { display: none; }
+}
+
+.setup-scrim { position: fixed; inset: 0; z-index: 1100; background: rgba(28, 25, 23, 0.28); }
+.setup-panel { position: absolute; display: flex; flex-direction: column; width: min(380px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); border: 1px solid var(--border); border-radius: 20px; background: var(--white); color: var(--text); box-shadow: 0 24px 60px -20px rgba(48, 32, 24, 0.35); outline: none; text-align: left; }
+.setup-scrim.is-phone { display: flex; align-items: flex-end; }
+.setup-scrim.is-phone .setup-panel { position: static; width: 100%; max-height: 88dvh; border-width: 1px 0 0; border-radius: 24px 24px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.setup-panel-head { display: flex; flex: none; align-items: center; gap: 12px; padding: 14px 14px 12px 16px; border-bottom: 1px solid var(--border); }
+.setup-panel-head > span { flex: 1; min-width: 0; }
+.setup-panel-head h2 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.55; }
+.setup-panel-head p { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+.setup-close { display: inline-flex; flex: none; width: 36px; height: 36px; align-items: center; justify-content: center; border: 0; border-radius: 10px; background: var(--faint); color: var(--muted); cursor: pointer; }
+.setup-close:hover { color: var(--text); }
+.setup-steps { margin: 0; padding: 0 16px; overflow-y: auto; list-style: none; }
+.setup-step { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 0 12px; padding: 14px 0; }
+.setup-step + .setup-step { border-top: 1px solid var(--border); }
+.setup-step-icon { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.setup-step h3 { margin: 0; font-size: 13.5px; font-weight: 600; line-height: 1.6; }
+.setup-step p { margin: 0; font-size: 12.5px; line-height: 1.65; color: var(--muted); }
+.setup-step .push-steps { margin-top: 6px; }
+.setup-check { display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; border-radius: 999px; background: #12804F; color: #fff; }
+.setup-logo { display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 9px; background: #fff; }
+.setup-logo.is-text { color: #55504B; font-size: 10px; font-weight: 600; line-height: 1.5; }
+.setup-logos { display: flex; flex-direction: column; gap: 6px; }
+.setup-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.setup-actions > button { min-height: 40px; padding: 6px 14px; font-size: 13px; }
+/* A product's logo on a button sits on a white chip, so it is never recoloured by the button. */
+.setup-on-button { padding: 2px; border-radius: 4px; background: #fff; }
+.setup-skip { min-height: 32px; margin: 6px 0 -4px; padding: 0; border: 0; background: none; font-size: 12.5px; line-height: 1.6; color: var(--muted); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.setup-skip:hover { color: var(--text); }

@@ -21,6 +21,8 @@ import { validateChanges, notificationPreferences } from '../../../shared/valida
 import { safeDocumentReturnPath } from '../../../shared/documentReturnPath';
 import { hasFullFeatureAccess, isPhaseOneFeatureAvailable, resolvePhaseOneTab } from '../../../shared/featureAvailability';
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, lazy, Suspense, startTransition } from 'react';
+import { releasePush } from '../services/push';
+import { markSetup } from '../features/setup/setupFlags';
 import { createPortal } from 'react-dom';
 import { Job, Goal, AppSettings, StatusOption, CustomDialogState, NotifSettings, Expense, GoalTransaction, type Invoice } from '../../../shared/types';
 import { defaultSettings, defaultJobs, defaultGoals, buildSampleData } from '../sampleData';
@@ -42,6 +44,7 @@ const AssistantBirth = lazy(() => import('../features/assistant/AssistantBirth')
 const ProGuide = lazy(() => import('../features/assistant/ProGuide'));
 const ProKvBanner = lazy(() => import('../features/billing/ProKvBanner'));
 const BroadcastPrompt = lazy(() => import('../features/broadcast/BroadcastPrompt'));
+const SetupWheel = lazy(() => import('../features/setup/SetupWheel'));
 const WelcomeOnboarding = lazy(() => import('../features/onboarding/WelcomeOnboarding'));
 import type { OnboardingResult } from '../features/onboarding/WelcomeOnboarding';
 import { jobTypesForOccupations, onboardingRecord, personaForWorkType, shouldShowOnboarding, type OnboardingStatus } from '../../../shared/onboarding';
@@ -725,6 +728,11 @@ export default function App() {
     );
   };
 
+  /** ตั้งค่าให้ครบ (features/setup): the signed-in person's own account, once its records are here. */
+  const setupWheel = (place: 'sidebar' | 'bar' | 'phone') => (session && !session.isGuest && !financeGroupId && accountLoaded
+    ? <Suspense fallback={null}><SetupWheel key={session.user.id} account={session.user.id} place={place} jobs={jobs} expenses={expenses} settings={settings} onImport={() => setIsImportOpen(true)} /></Suspense>
+    : null);
+
   const renderProfileMenu = (position: string) => (
     <AnimatePresence>
       {isProfileMenuOpen && (
@@ -1203,6 +1211,8 @@ export default function App() {
 
   const handleSignOut = async () => {
     if (!session?.isGuest) {
+      // This device stops getting the account's notifications; asked while the session still works.
+      if (session?.user?.id) await releasePush(session.user.id).catch(() => undefined);
       const result = await authClient.auth.signOut();
       if (result.error) { triggerAlert(tr("ออกจากระบบไม่สำเร็จ"), result.error.message); return; }
     }
@@ -3029,6 +3039,8 @@ export default function App() {
   // came in with and where in the file it came from; a row the import updated keeps what it was before.
   // So the whole import can be undone for 7 days (Settings > สำรอง & นำเข้าข้อมูล).
   const handleImportRows = (commit: ImportCommit): ImportResult => {
+    // ตั้งค่าให้ครบ: old records are in.
+    if (session?.user?.id && !session.isGuest) markSetup(session.user.id, 'records');
     const batchId = crypto.randomUUID();
     const importedAt = new Date().toISOString();
     const jobRows = commit.jobs.map(job => ({ ...job, id: crypto.randomUUID(), lastActivityAt: importedAt, importBatchId: batchId, importedAt }) as Job);
@@ -3467,6 +3479,8 @@ export default function App() {
 
         </nav>
 
+        {isDesktop && setupWheel('sidebar')}
+
         <div className="mt-3 border-t border-black/[0.08] pt-3 dark:border-white/10">
           <nav className="space-y-1" aria-label={tr("อัปเกรดและตั้งค่า")}>
             {navItems.filter(item => item.group === 'bottom').map(item => renderNavButton(item, false))}
@@ -3657,6 +3671,7 @@ export default function App() {
                 <FinanceWorkspacePicker account={session.user.id} groupId={financeGroupId} busy={switchingFinance} onChange={switchFinance}/>
               </div>
             )}
+            {setupWheel('bar')}
             <div className="relative">
               <button
                 type="button"
@@ -3676,6 +3691,7 @@ export default function App() {
         {/* Phones: the top bar from the mobile design. Account and workspace controls live on the tools screen. */}
         {isPhone && (
           <MobileHeader
+            setup={setupWheel('phone')}
             alertsAccess={notificationsAccess}
             dark={darkMode}
             onToggleTheme={toggleDarkMode}

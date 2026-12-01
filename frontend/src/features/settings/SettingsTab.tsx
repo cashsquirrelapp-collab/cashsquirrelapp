@@ -44,6 +44,7 @@ import { BrandImageField } from '../invoices/InvoiceTab';
 import { DocumentPreview, DEFAULT_LOGO_HEIGHT, MIN_LOGO_HEIGHT, MAX_LOGO_HEIGHT } from '../invoices/DocumentA4';
 import { findThaiBank } from '../invoices/thaiBanks';
 import { BankPicker } from './BankPicker';
+import { PushPanel } from '../notifications/PushPanel';
 
 import { tr, trServer } from '../../i18n/tr';
 import { noteIssuerSaved } from '../assistant/proGuideEvents';
@@ -1090,6 +1091,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           <DetailHeader onBack={() => openView('home')} title={tr("การแจ้งเตือน")} subtitle={tr("เลือกช่องทางและเรื่องที่อยากให้แจ้งเตือน")} />
           {isGroupFinance ? <Note>{tr("รายงานและไฟล์สำรองใช้ข้อมูลของกลุ่มที่เลือก การเชื่อม LINE และรายงานอัตโนมัติเป็นของบัญชีส่วนตัว")}</Note>
             : session?.isGuest ? <Note>{t('plans.guestPreviewSettingsNote')}</Note> : (<>
+            {isAccount && <PushPanel account={session!.user.id} />}
             <div className={`${uiSurface} divide-y divide-brand-border overflow-hidden`}>
               {([
                 // Which plan each needs (shared/plans.ts): the 08:00 reminders are Plus and Pro, the rest Pro.

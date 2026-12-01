@@ -36,11 +36,13 @@ import { vault } from './vault';
 import { documentsPhone } from './documentsPhone';
 import { consent } from './consent';
 import { labs } from './labs';
+import { push } from './push';
 
 export const EN: Record<string, string> = {
   ...documentsPhone,
   ...consent,
   ...labs,
+  ...push,
   ...admin,
   ...assistant,
   ...briefing,
