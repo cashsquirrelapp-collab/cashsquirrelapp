@@ -29,6 +29,8 @@ export interface SetupWheelProps {
   expenses: Expense[];
   settings: AppSettings;
   onImport: () => void;
+  /** Turning notifications on turns on the plan's reminders and reports with them. */
+  onNotifyAll: () => void;
 }
 
 /** Automated browsers see it only when they ask, so the rest of the suite keeps its fixed screens. */
@@ -55,7 +57,7 @@ export default function SetupWheel(props: SetupWheelProps) {
   return wanted() ? <Wheel {...props} /> : null;
 }
 
-function Wheel({ account, place, jobs, expenses, settings, onImport }: SetupWheelProps) {
+function Wheel({ account, place, jobs, expenses, settings, onImport, onNotifyAll }: SetupWheelProps) {
   const push = usePush(account);
   const labs = useLabs(account);
   const labsLoaded = useLabsLoaded(account);
@@ -101,7 +103,7 @@ function Wheel({ account, place, jobs, expenses, settings, onImport }: SetupWhee
       </button>
       {open && createPortal(
         <Steps anchor={trigger.current} place={place} done={done} total={total} onClose={close}>
-          {pushCounts && <NotifyStep push={push} />}
+          {pushCounts && <NotifyStep push={push} onAll={onNotifyAll} />}
           {sheetCounts && <SheetStep account={account} google={sheetsOpen ? google : null} excel={excel} jobs={jobs} expenses={expenses} settings={settings} />}
           <RecordsStep account={account} google={sheetsOpen ? google : null} finished={brought || jobs.length >= RECORDS_DONE_AT}
             onImport={() => { close(); onImport(); }} />
@@ -164,11 +166,11 @@ function Step({ id, icon, title, text, finished, children }: { id: string; icon:
   );
 }
 
-function NotifyStep({ push }: { push: ReturnType<typeof usePush> }) {
+function NotifyStep({ push, onAll }: { push: ReturnType<typeof usePush>; onAll: () => void }) {
   return (
     <Step id="setup-push" icon={<BellTile size={32} />} title={tr("แจ้งเตือนบนเครื่องนี้")} text={tr("เตือนวันส่งงานและวันรับเงิน ใช้ได้ฟรี")}
       finished={push.status === 'on' ? tr("เปิดแล้ว") : null}>
-      {push.status === 'off' && <div className="setup-actions"><button type="button" className={uiPrimaryButton} disabled={push.busy} onClick={() => void push.enable()}>{push.busy ? tr("กำลังเปิด…") : tr("เปิดแจ้งเตือน")}</button></div>}
+      {push.status === 'off' && <div className="setup-actions"><button type="button" className={uiPrimaryButton} disabled={push.busy} onClick={() => { void push.enable(); onAll(); }}>{push.busy ? tr("กำลังเปิด…") : tr("เปิดแจ้งเตือน")}</button></div>}
       {push.status === 'ios-install' && <PushHelp status="ios-install" />}
       {push.status === 'blocked' && <PushHelp status="blocked" />}
       {push.error !== null && <p role="alert" className="push-note is-red">{push.error || tr("เปิดการแจ้งเตือนไม่สำเร็จ กรุณาลองอีกครั้ง")}</p>}

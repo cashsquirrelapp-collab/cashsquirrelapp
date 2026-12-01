@@ -54,7 +54,7 @@ function coachTitle(target: string) {
     case 'line-connect': return tr('กดเชื่อมต่อ LINE เพื่อรับรหัส');
     case 'line-code': return tr('ส่งรหัสนี้ในแชต LINE ภายใน 5 นาที');
     case 'notif': return tr('กดตรงนี้เพื่อตั้งการแจ้งเตือน');
-    case 'notif-digest': return tr('เปิดสวิตช์แจ้งเตือนเครดิตเทอม');
+    case 'notif-digest': return tr('เปิดสวิตช์การแจ้งเตือน');
     case 'chat-composer': return tr('พิมพ์ตรงนี้แล้วกดส่ง');
     case 'business': return tr('กดตรงนี้เพื่อตั้งข้อมูลผู้ออกเอกสาร');
     case 'business-form': return tr('กรอกข้อมูลธุรกิจตรงนี้');
@@ -70,7 +70,7 @@ function coachSteps(step: ProGuideStep, target: string): React.ReactNode[] {
   ];
   if (step === 'email') return [
     <>{tr('กด')} <b>{tr('การแจ้งเตือน')}</b></>,
-    <>{tr('เปิด')} <b>{tr('แจ้งเตือนเครดิตเทอม')}</b></>,
+    <>{tr('เปิด')} <b>{tr('การแจ้งเตือนทั้งหมด')}</b></>,
     tr('ทุกเช้า 08:00 จะมีอีเมลสรุปงานใกล้ครบกำหนดถึงอีเมลของบัญชีนี้'),
   ];
   if (step === 'chat') return [

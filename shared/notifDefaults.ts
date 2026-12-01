@@ -12,3 +12,29 @@ export function deliveryReminderOn(settings: { deliveryReminderEnabled?: boolean
 export function wht50ReminderOn(settings: { wht50ReminderEnabled?: boolean } | null | undefined): boolean {
   return settings?.wht50ReminderEnabled !== false;
 }
+
+/**
+ * One switch for every notification (owner, 2026-12-02: "ถ้าเปิดการแจ้งเตือนคือแจ้งเตือนทุกอัน ... ไม่ต้องมีเปิดหลายสวิตช์"):
+ * the account's own reminders and reports, as far as its plan has them, go on and off together with the device's.
+ */
+export const NOTICE_KEYS = ['dailyDigestEnabled', 'deliveryReminderEnabled', 'monthlyReportEnabled', 'wht50ReminderEnabled'] as const;
+export type NoticeKey = (typeof NOTICE_KEYS)[number];
+export type NoticeFlags = Partial<Record<NoticeKey, boolean>> & { enabled?: boolean };
+
+/** What this plan can turn on: the 08:00 reminders on Plus and Pro, the monthly report and 50 ทวิ on Pro. */
+export function noticeKeys(plan: { pro: boolean; paid: boolean; wht50: boolean }): NoticeKey[] {
+  return [
+    ...(plan.paid ? ['dailyDigestEnabled', 'deliveryReminderEnabled'] as const : []),
+    ...(plan.pro ? ['monthlyReportEnabled'] as const : []),
+    ...(plan.pro && plan.wht50 ? ['wht50ReminderEnabled'] as const : []),
+  ];
+}
+
+export function noticeOn(settings: NoticeFlags | null | undefined, key: NoticeKey): boolean {
+  if (key === 'deliveryReminderEnabled') return deliveryReminderOn(settings);
+  if (key === 'wht50ReminderEnabled') return wht50ReminderOn(settings ?? {});
+  if (key === 'dailyDigestEnabled') return Boolean(settings?.dailyDigestEnabled ?? settings?.enabled);
+  return Boolean(settings?.monthlyReportEnabled);
+}
+
+export const noticePatch = (keys: readonly NoticeKey[], on: boolean): Partial<Record<NoticeKey, boolean>> => Object.fromEntries(keys.map(key => [key, on]));

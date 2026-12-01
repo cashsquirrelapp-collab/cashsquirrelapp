@@ -6,6 +6,7 @@ import { createDecipheriv, createECDH, createHmac, createPublicKey, verify } fro
 import { encryptPush, sendPush, vapidAuthorization, vapidKeys } from '../backend/src/services/webPush.js';
 import { sendPushReminders, type PushDependencies } from '../backend/src/handlers/send-push-reminders.js';
 import { PUSH_ITEMS_MAX, isPushEndpoint, itemPushes, messagesFor, morningPush, readDevices, type PushDevice } from '../shared/webPush.js';
+import { noticeKeys, noticeOn, noticePatch } from '../shared/notifDefaults.js';
 import { findDeliveriesDue, findJobsNeedingAttention, type JobRow } from '../shared/dueJobs.js';
 
 process.env.APP_URL ||= 'https://krarok.com';
@@ -212,4 +213,14 @@ test('the service worker shows what arrives; a tap asks the open app to show it,
   answers = false; // a page of the site that is not the signed-in app
   await tap('/jobs?job=a');
   assert.deepEqual([focused, opened], [1, ['https://krarok.com/jobs?job=a']]);
+});
+
+test('one switch: each plan turns on what it has', () => {
+  assert.deepEqual(noticeKeys({ pro: false, paid: false, wht50: true }), []);
+  assert.deepEqual(noticeKeys({ pro: false, paid: true, wht50: true }), ['dailyDigestEnabled', 'deliveryReminderEnabled']);
+  assert.deepEqual(noticeKeys({ pro: true, paid: true, wht50: true }), ['dailyDigestEnabled', 'deliveryReminderEnabled', 'monthlyReportEnabled', 'wht50ReminderEnabled']);
+  const keys = noticeKeys({ pro: true, paid: true, wht50: true });
+  assert.deepEqual(keys.map(key => noticeOn({ ...noticePatch(keys, true) }, key)), [true, true, true, true]);
+  assert.deepEqual(keys.map(key => noticeOn({ enabled: true, ...noticePatch(keys, false) }, key)), [false, false, false, false]);
+  assert.deepEqual(keys.map(key => noticeOn({}, key)), [false, false, false, true]);
 });

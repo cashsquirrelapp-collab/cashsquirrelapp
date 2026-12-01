@@ -148,36 +148,38 @@ test('a refusal says how to allow it, and nothing is kept', async ({ page }) => 
   await clean(page);
 });
 
-test('Settings: on, a test, and off again', async ({ page }) => {
-  await fakeBrowser(page);
-  const { push } = await open(page, '/dashboard', { card: false });
-  await expect(page.getByTestId('setup-wheel')).toHaveCount(0);
-  await page.locator('aside').getByRole('button', { name: 'ตั้งค่า' }).click();
-  await page.getByRole('button', { name: /^การแจ้งเตือน/ }).click();
-  const panel = page.getByTestId('push-panel');
-  await panel.getByRole('button', { name: 'เปิดแจ้งเตือน' }).click();
-  await expect(panel).toContainText('เปิดอยู่บนเครื่องนี้');
-  await panel.getByRole('button', { name: 'ส่งทดสอบ' }).click();
-  await expect(panel).toContainText('ส่งแล้ว');
-  await clean(page);
-  await page.screenshot({ path: 'test-results/push-settings-computer.png' });
-  // Names and amounts: on unless switched off, kept for this device.
-  const detail = panel.getByRole('switch', { name: 'แสดงชื่อลูกค้าและยอดเงิน' });
-  await expect(detail).toHaveAttribute('aria-checked', 'true');
-  await detail.click();
-  await expect(detail).toHaveAttribute('aria-checked', 'false');
-  await expect(panel).toContainText('บอกแค่จำนวนรายการ');
-  await clean(page);
-  await page.screenshot({ path: 'test-results/push-settings-computer-off.png', animations: 'disabled' });
-  await panel.getByRole('button', { name: 'ปิดการแจ้งเตือน' }).click();
-  await expect(panel.getByRole('button', { name: 'เปิดแจ้งเตือน' })).toBeVisible();
-  await panel.getByRole('button', { name: 'เปิดแจ้งเตือน' }).click();
-  await expect(detail).toHaveAttribute('aria-checked', 'false');
-  expect(push.map(item => item.action)).toEqual(['subscribe', 'test', 'detail', 'unsubscribe', 'subscribe']);
-  expect(push[0].detail).toBe(true);
-  expect(push[2]).toEqual({ action: 'detail', endpoint: 'https://fcm.googleapis.com/fcm/send/test-device', detail: false });
-  expect(push[4].detail).toBe(false);
-});
+for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  test(`Settings at ${size.width}: one switch on, a test, names hidden, and off again`, async ({ page }) => {
+    await fakeBrowser(page);
+    const { push } = await open(page, '/settings', { size, card: false });
+    await page.getByRole('region', { name: 'LINE · การแจ้งเตือน' }).getByRole('button', { name: 'การแจ้งเตือน', exact: true }).click();
+    await expect(page.getByTestId('setup-wheel')).toHaveCount(0);
+    const panel = page.getByTestId('push-panel');
+    const all = panel.getByRole('switch', { name: 'การแจ้งเตือนทั้งหมด' });
+    await expect(page.getByRole('switch')).toHaveCount(1);
+    await expect(all).toHaveAttribute('aria-checked', 'false');
+    // A free account: what the paid plans add is listed, with one way to upgrade.
+    await expect(panel.getByRole('button', { name: 'อัปเกรดเพื่อรับครบทุกอย่าง' })).toBeVisible();
+    await all.click();
+    await expect(all).toHaveAttribute('aria-checked', 'true');
+    await panel.getByRole('button', { name: 'ส่งทดสอบ' }).click();
+    await expect(panel).toContainText('ส่งแล้ว');
+    await expect(page.locator('#app-splash')).toHaveCount(0);
+    await clean(page);
+    await page.screenshot({ path: `test-results/push-settings-${size.width}.png`, animations: 'disabled' });
+    // Names and amounts: shown unless hidden here, kept for this device.
+    await panel.getByRole('button', { name: 'ซ่อนชื่อลูกค้าและยอดเงินบนหน้าจอ' }).click();
+    await expect(panel).toContainText('แจ้งสรุปจำนวนรายการ');
+    await all.click();
+    await expect(all).toHaveAttribute('aria-checked', 'false');
+    await all.click();
+    await expect(panel.getByRole('button', { name: 'แสดงชื่อลูกค้าและยอดเงินบนหน้าจอ' })).toBeVisible();
+    expect(push.map(item => item.action)).toEqual(['subscribe', 'test', 'detail', 'unsubscribe', 'subscribe']);
+    expect(push[0].detail).toBe(true);
+    expect(push[2]).toEqual({ action: 'detail', endpoint: 'https://fcm.googleapis.com/fcm/send/test-device', detail: false });
+    expect(push[4].detail).toBe(false);
+  });
+}
 
 for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
   test(`a tapped notification at ${size.width} opens that job, in the open app and from closed`, async ({ page }) => {
@@ -195,6 +197,18 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) 
     await expect(page).not.toHaveURL(/job=a/);
   });
 }
+
+test('a free account\'s wheel turns on the device only; nothing it cannot have is saved', async ({ page }) => {
+  await fakeBrowser(page);
+  const saved: string[] = [];
+  page.on('request', request => { const body = request.postData() || ''; if (/ReminderEnabled|DigestEnabled|ReportEnabled/.test(body)) saved.push(body); });
+  await open(page, '/dashboard');
+  const panel = await openSteps(page);
+  await panel.getByRole('button', { name: 'เปิดแจ้งเตือน' }).click();
+  await expect(panel.getByTestId('setup-push')).toContainText('เปิดแล้ว');
+  await page.waitForTimeout(2500);
+  expect(saved.filter(body => body.includes(':true'))).toEqual([]);
+});
 
 test.describe('on an iPhone in Safari', () => {
   test.use({ userAgent: IPHONE });

@@ -18,7 +18,7 @@ import { SheetsPanel } from '../labs/SheetsPanel';
 import { requestSheetAsk } from '../labs/sheetAsk';
 import { LOGIN_EMAIL_RESULTS, LoginEmailForm } from './LoginEmailForm';
 import { useLabs } from '../../services/labs';
-import { deliveryReminderOn, wht50ReminderOn } from '../../../../shared/notifDefaults';
+import { wht50ReminderOn } from '../../../../shared/notifDefaults';
 import { authClient } from '../../services/auth';
 import { saveNotificationPatch, readInvoices, saveCloud } from '../../services/cloud';
 import { privateCache } from '../../services/privateCache';
@@ -27,7 +27,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { importedLabel, type ImportBatch } from '../import/importBatches';
 import {
   ArrowLeft, Bell, Building2, FileSpreadsheet, CalendarClock, Clock3, Copy, Database, Download, ExternalLink, FileJson, FileText,
-  Globe, Link2, LogOut, Mail, Monitor, Moon, PenLine, PiggyBank, Plus, RefreshCw, ShieldCheck, Sun, Target, Trash2,
+  Globe, Link2, LogOut, Monitor, Moon, PenLine, PiggyBank, Plus, RefreshCw, ShieldCheck, Sun, Target, Trash2,
   Upload, User, UserRound,
   BriefcaseBusiness, Sparkles, FileCheck2,
 } from 'lucide-react';
@@ -472,13 +472,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     const dailyDigestEnabled = !notifSettings.dailyDigestEnabled;
     onUpdateNotifSettings({ ...notifSettings, dailyDigestEnabled });
     persistNotifPatch({ dailyDigestEnabled });
-  };
-
-  // เตือนส่งงาน (owner, 2026-11-15): until set it follows แจ้งเตือนเครดิตเทอม, so the first press flips what it shows.
-  const handleToggleDeliveryReminder = () => {
-    const deliveryReminderEnabled = !deliveryReminderOn(notifSettings);
-    onUpdateNotifSettings({ ...notifSettings, deliveryReminderEnabled });
-    persistNotifPatch({ deliveryReminderEnabled });
   };
 
   const handleToggleWht50Reminder = () => {
@@ -1088,32 +1081,14 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         </div>
       ) : (
         <div className="max-w-2xl space-y-6">
-          <DetailHeader onBack={() => openView('home')} title={tr("การแจ้งเตือน")} subtitle={tr("เลือกช่องทางและเรื่องที่อยากให้แจ้งเตือน")} />
+          <DetailHeader onBack={() => openView('home')} title={tr("การแจ้งเตือน")} subtitle={tr("เปิดครั้งเดียว ได้ทุกการแจ้งเตือน")} />
           {isGroupFinance ? <Note>{tr("รายงานและไฟล์สำรองใช้ข้อมูลของกลุ่มที่เลือก การเชื่อม LINE และรายงานอัตโนมัติเป็นของบัญชีส่วนตัว")}</Note>
             : session?.isGuest ? <Note>{t('plans.guestPreviewSettingsNote')}</Note> : (<>
-            {isAccount && <PushPanel account={session!.user.id} />}
-            <div className={`${uiSurface} divide-y divide-brand-border overflow-hidden`}>
-              {([
-                // Which plan each needs (shared/plans.ts): the 08:00 reminders are Plus and Pro, the rest Pro.
-                [tr("สรุปการเงินรายเดือน"), tr("ส่งทุกวันที่ 1 ของเดือน ทางอีเมลของบัญชีนี้ (และ LINE ถ้าเชื่อมต่อไว้)"), !!notifSettings.monthlyReportEnabled, handleToggleMonthlyReport, 'pro'],
-                [tr("แจ้งเตือนเครดิตเทอม"), tr("เตือนก่อนครบกำหนดรับเงิน 1–2 วัน วันนี้ และเลยกำหนด ทุกวันประมาณ 08:00 น. (เวลาไทย) ทางอีเมลและ LINE ที่เชื่อมไว้"), !!notifSettings.dailyDigestEnabled, handleToggleDailyDigest, 'plus'],
-                [tr("แจ้งเตือนวันส่งงาน"), tr("เตือนงานที่ยังไม่ได้ส่งลูกค้า ก่อนถึงวันส่ง 1–2 วัน วันนี้ และเลยกำหนด ทุกวันประมาณ 08:00 น. (เวลาไทย) ทางอีเมลและ LINE ที่เชื่อมไว้"), deliveryReminderOn(notifSettings), handleToggleDeliveryReminder, 'plus'],
-                // The 50 ทวิ page and its monthly LINE reminder opened to everyone on 2026-10-31 (owner: "แจ้งเตือนได้ด้วย").
-                ...(isPhaseOneFeatureAvailable('wht50', fullFeatureAccess) || notifSettings.wht50ReminderEnabled
-                  ? [[tr("ติดตามใบ 50 ทวิ"), tr("รวมงานที่รับเงินแล้วอย่างน้อย 7 วันและยังไม่มีใบ 50 ทวิแนบ ส่งเข้า LINE ที่เชื่อมไว้วันที่ 1 ของเดือนประมาณ 08:00 น. (เวลาไทย) เมื่อมีรายการค้างเท่านั้น"), wht50ReminderOn(notifSettings), handleToggleWht50Reminder, 'pro'] as const]
-                  : []),
-              ] as const).map(([title, desc, on, toggle, need]) => {
-                const allowed = need === 'pro' ? Boolean(isPro) : hasPaidPlan;
-                return (
-                <div key={title} className={rowShell} data-guide-target={isPro && title === tr("แจ้งเตือนเครดิตเทอม") ? 'notif-digest' : undefined}>
-                  <RowIcon icon={title === tr("สรุปการเงินรายเดือน") ? Mail : Bell} />
-                  <RowText title={<>{title}{!allowed && <ProBadge name={need === 'pro' ? 'Pro' : 'Plus'} />}</>}
-                    desc={allowed ? desc : need === 'pro' ? tr("ฟีเจอร์สำหรับสมาชิก Pro — สมัครเพื่อเปิดใช้งาน") : tr("ฟีเจอร์สำหรับสมาชิก Plus และ Pro — สมัครเพื่อเปิดใช้งาน")} />
-                  {allowed ? <Switch on={on} onClick={toggle} label={title} />
-                    : <button type="button" onClick={() => onSwitchTab('plans')} className={`${uiSecondaryButton} shrink-0 px-3 text-xs`}>{tr("อัปเกรด")}</button>}
-                </div>
-                );
-              })}
+            {isAccount && <PushPanel account={session!.user.id} settings={notifSettings} pro={Boolean(isPro)} paid={hasPaidPlan}
+              // The 50 ทวิ page and its monthly LINE reminder opened to everyone on 2026-10-31 (owner: "แจ้งเตือนได้ด้วย").
+              wht50={isPhaseOneFeatureAvailable('wht50', fullFeatureAccess) || Boolean(notifSettings.wht50ReminderEnabled)}
+              onChange={patch => { onUpdateNotifSettings({ ...notifSettings, ...patch }); persistNotifPatch(patch); }} onUpgrade={() => onSwitchTab('plans')} />}
+            <div className={`${uiSurface} overflow-hidden`}>
               <NavRow lead={<LineLogo size={30} />} title="LINE" desc={tr("เชื่อมต่อเพื่อรับสรุปและติดตามเอกสารในแชท LINE")} value={lineStatus} onClick={() => openView('line')} />
             </div>
             {lineConnected && hasPaidPlan && <Panel title={tr("ลองรับแจ้งเตือนทาง LINE")} desc={tr("ส่งข้อความตัวอย่างใกล้ครบกำหนด วันนี้ และเลยกำหนด เข้าบัญชี LINE ที่คุณเชื่อมไว้เท่านั้น ไม่มีผลกับงานหรือยอดเงินจริง")}>
@@ -1347,7 +1322,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                       account and the 08:00 reminders come with Plus, so the title no longer says Pro. */}
                   {(lineAccess || notificationsAccess || hasExistingNotifications) && <Section icon={Link2} title={tr("LINE · การแจ้งเตือน")} id="settings-connect">
                     {lineAccess && <NavRow lead={<LineLogo size={30} />} title="LINE" desc={tr("เชื่อมต่อ LINE เพื่อรับแจ้งเตือน")} value={lineStatus} onClick={() => openView('line')} guide="line" />}
-                    {(notificationsAccess || hasExistingNotifications) && <NavRow icon={Bell} title={notificationsAccess ? tr("การแจ้งเตือน") : tr("จัดการการแจ้งเตือนเดิม")} desc={notificationsAccess ? tr("เลือกช่องทางและเรื่องที่อยากให้แจ้งเตือน") : tr("ปิดการแจ้งเตือนหรือยกเลิกช่องทางที่เชื่อมต่อไว้")} value={notificationsAccess && !hasPaidPlan ? <ProBadge name="Plus" /> : undefined} onClick={() => openView('notif')} guide="notif" />}
+                    {(notificationsAccess || hasExistingNotifications) && <NavRow icon={Bell} title={notificationsAccess ? tr("การแจ้งเตือน") : tr("จัดการการแจ้งเตือนเดิม")} desc={notificationsAccess ? tr("เปิดครั้งเดียว ได้ทุกการแจ้งเตือน") : tr("ปิดการแจ้งเตือนหรือยกเลิกช่องทางที่เชื่อมต่อไว้")} onClick={() => openView('notif')} guide="notif" />}
                   </Section>}
 
                   {/* Admins only (owner, 2026-11-03: "อยากเห็นพรีวิวคู่มือหลังเติมโปร ... เป็นปุ่มไว้ที่ตั้งค่า"): the same scenes a

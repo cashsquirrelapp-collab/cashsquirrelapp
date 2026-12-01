@@ -1,18 +1,53 @@
 import React from 'react';
 import { tr } from '../../i18n/tr';
 import { pushDetail, setPushDetail, testPush, usePush } from '../../services/push';
-import { uiPrimaryButton, uiSecondaryButton, uiSurface } from '../../components/ui/uiStyles';
+import { uiSecondaryButton, uiSurface } from '../../components/ui/uiStyles';
+import { ProBadge, Switch } from '../settings/SettingsParts';
+import { NOTICE_KEYS, noticeKeys, noticeOn, noticePatch, type NoticeFlags, type NoticeKey } from '../../../../shared/notifDefaults';
 import { PushHelp } from './PushHelp';
 import { BellTile } from './BellTile';
 import './push.css';
 
-/** Settings › การแจ้งเตือน: notifications on this device, on every plan (owner, 2026-12-02). */
-export function PushPanel({ account }: { account: string }) {
+interface Props {
+  account: string;
+  settings: NoticeFlags;
+  pro: boolean;
+  paid: boolean;
+  /** The 50 ทวิ reminder exists for this account. */
+  wht50: boolean;
+  onChange: (patch: Partial<Record<NoticeKey, boolean>>) => void;
+  onUpgrade: () => void;
+}
+
+/**
+ * ตั้งค่า › การแจ้งเตือน (owner, 2026-12-02: one switch, "ไม่ต้องมีเปิดหลายสวิตช์"): it turns on this device's notifications and
+ * every reminder and report the plan has, and off turns them all off. What is included is listed, without switches.
+ */
+export function PushPanel({ account, settings, pro, paid, wht50, onChange, onUpgrade }: Props) {
   const push = usePush(account);
   const [test, setTest] = React.useState<'idle' | 'sending' | 'sent' | string>('idle');
   const [detail, setDetail] = React.useState(pushDetail);
   const [saving, setSaving] = React.useState(false);
   const [detailError, setDetailError] = React.useState('');
+  const keys = noticeKeys({ pro, paid, wht50 });
+  // This device counts where it can be switched from here: not where the browser cannot, or has refused.
+  const deviceCounts = push.status === 'on' || push.status === 'off';
+  const parts = [...(deviceCounts ? [push.status === 'on'] : []), ...keys.map(key => noticeOn(settings, key))];
+  const all = parts.length > 0 && parts.every(Boolean);
+  const some = !all && parts.some(Boolean);
+
+  const turnOn = () => {
+    setTest('idle');
+    // The browser is asked first, straight from the press (Safari).
+    if (push.status !== 'on') void push.enable();
+    if (keys.length) onChange(noticePatch(keys, true));
+  };
+  const turnOff = () => {
+    setTest('idle');
+    if (push.status === 'on') void push.disable();
+    // Every reminder, whatever the plan, so none lingers.
+    onChange(noticePatch(NOTICE_KEYS, false));
+  };
   const toggleDetail = async () => {
     setSaving(true); setDetailError(''); setTest('idle');
     try { await setPushDetail(account, !detail); setDetail(!detail); }
@@ -24,36 +59,40 @@ export function PushPanel({ account }: { account: string }) {
     try { await testPush(account); setTest('sent'); }
     catch (failure) { setTest((failure as Error).message); }
   };
+
+  const items: { text: string; need: 'Plus' | 'Pro' | null }[] = [
+    { text: tr("วันส่งงานและวันรับเงิน บนเครื่องนี้ ช่วงเช้า"), need: null },
+    { text: tr("เครดิตเทอมและวันส่งงาน ทางอีเมลและ LINE ประมาณ 08:00 น."), need: paid ? null : 'Plus' },
+    { text: tr("สรุปการเงินรายเดือน ทุกวันที่ 1"), need: pro ? null : 'Pro' },
+    ...(wht50 ? [{ text: tr("งานที่ยังรอใบ 50 ทวิ ทาง LINE ทุกวันที่ 1"), need: pro ? null : 'Pro' as const }] : []),
+  ];
+
   return (
-    <section className={`${uiSurface} push-panel`} data-testid="push-panel" aria-label={tr("แจ้งเตือนบนเครื่องนี้")}>
-      <div className="push-panel-head">
+    <section className={`${uiSurface} push-panel`} data-testid="push-panel" aria-label={tr("การแจ้งเตือนทั้งหมด")}>
+      <div className="push-panel-head" data-guide-target={pro ? 'notif-digest' : undefined}>
         <BellTile size={34} />
         <div className="push-panel-text">
-          <h3>{tr("แจ้งเตือนบนเครื่องนี้")}</h3>
-          <p>{tr("เตือนวันส่งงานและวันรับเงินประมาณ 09:00 น. (เวลาไทย) ใช้ได้ทุกแพ็กเกจ เฉพาะวันที่มีรายการ")}</p>
+          <h3>{tr("การแจ้งเตือนทั้งหมด")}</h3>
+          <p role="status">{all ? tr("เปิดอยู่") : some ? tr("เปิดอยู่บางส่วน กดสวิตช์เพื่อเปิดให้ครบ") : tr("กดครั้งเดียว เปิดทุกการแจ้งเตือน")}</p>
         </div>
-        {push.status === 'off' && <button type="button" className={`${uiPrimaryButton} push-action`} disabled={push.busy} onClick={() => { setTest('idle'); void push.enable(); }}>{push.busy ? tr("กำลังเปิด…") : tr("เปิดแจ้งเตือน")}</button>}
-        {push.status === 'on' && <button type="button" className={`${uiSecondaryButton} push-action`} disabled={push.busy} onClick={() => { setTest('idle'); void push.disable(); }}>{tr("ปิดการแจ้งเตือน")}</button>}
+        <Switch on={all} label={tr("การแจ้งเตือนทั้งหมด")} disabled={push.busy || push.status === 'loading'} onClick={all ? turnOff : turnOn} />
       </div>
+      {some && <button type="button" className="push-link" onClick={turnOff}>{tr("ปิดทั้งหมด")}</button>}
+      <ul className="push-items">
+        {items.map(item => <li key={item.text} className={item.need ? 'is-locked' : undefined}><span>{item.text}</span>{item.need && <ProBadge name={item.need} />}</li>)}
+      </ul>
+      {!pro && <button type="button" className={`${uiSecondaryButton} push-action push-upgrade`} onClick={onUpgrade}>{tr("อัปเกรดเพื่อรับครบทุกอย่าง")}</button>}
       {push.error !== null && <p role="alert" className="push-note is-red">{push.error || tr("เปิดการแจ้งเตือนไม่สำเร็จ กรุณาลองอีกครั้ง")}</p>}
-      {push.status === 'on' && (
-        <div className="push-detail">
-          <div className="push-panel-text">
-            <b id="push-detail-label">{tr("แสดงชื่อลูกค้าและยอดเงิน")}</b>
-            <p>{detail ? tr("แจ้งทีละรายการ กดแล้วเปิดงานนั้น คนที่เห็นหน้าจอจะอ่านได้") : tr("แจ้งสรุปครั้งเดียว บอกแค่จำนวนรายการ")}</p>
-          </div>
-          <button type="button" role="switch" aria-checked={detail} aria-labelledby="push-detail-label" className="push-switch" disabled={saving} onClick={() => void toggleDetail()}><i aria-hidden="true" /></button>
-          {detailError && <p role="alert" className="push-note is-red">{detailError}</p>}
-        </div>
-      )}
+      {push.status !== 'loading' && !deviceCounts && <PushHelp status={push.status} />}
       {push.status === 'on' && (
         <div className="push-test">
-          <span role="status">{test === 'sent' ? tr("ส่งแล้ว ดูการแจ้งเตือนบนเครื่องนี้") : tr("เปิดอยู่บนเครื่องนี้")}</span>
+          <span role="status">{test === 'sent' ? tr("ส่งแล้ว ดูการแจ้งเตือนบนเครื่องนี้") : detail ? tr("บนเครื่องนี้แจ้งทีละรายการ พร้อมชื่อลูกค้าและยอดเงิน") : tr("บนเครื่องนี้แจ้งสรุปจำนวนรายการ")}</span>
           <button type="button" className={`${uiSecondaryButton} push-action`} disabled={test === 'sending'} onClick={() => void sendTest()}>{test === 'sending' ? tr("กำลังส่ง…") : tr("ส่งทดสอบ")}</button>
+          <button type="button" className="push-link" disabled={saving} onClick={() => void toggleDetail()}>{detail ? tr("ซ่อนชื่อลูกค้าและยอดเงินบนหน้าจอ") : tr("แสดงชื่อลูกค้าและยอดเงินบนหน้าจอ")}</button>
+          {detailError && <p role="alert" className="push-note is-red">{detailError}</p>}
           {!['idle', 'sending', 'sent'].includes(test) && <p role="alert" className="push-note is-red">{test}</p>}
         </div>
       )}
-      {push.status !== 'loading' && push.status !== 'on' && push.status !== 'off' && <PushHelp status={push.status} />}
     </section>
   );
 }

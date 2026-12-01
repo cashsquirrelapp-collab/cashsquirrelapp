@@ -2,9 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { textOverlapIssues } from './textOverlap';
 import { loadLayoutFonts } from './testFonts';
 
-// แจ้งเตือนวันส่งงาน (owner, 2026-11-15: "แจ้งเตือนเดดไลน์ในการส่งงาน"): its own switch in ตั้งค่า › การแจ้งเตือน, under
-// แจ้งเตือนเครดิตเทอม. Until the account sets it, it shows what the payment reminder shows; turning it off saves
-// deliveryReminderEnabled: false and leaves the payment reminder alone. Computer and phone, no overlapping text.
+// ตั้งค่า › การแจ้งเตือน: the 08:00 reminders (วันส่งงาน since 2026-11-15) and the reports, under one switch since
+// 2026-12-02. Computer and phone, no overlapping text.
 
 test.use({ serviceWorkers: 'block' });
 
@@ -40,25 +39,27 @@ async function open(page: Page, size: { width: number; height: number }) {
   return { posts };
 }
 
+// 2026-12-02 (owner: "ไม่ต้องมีเปิดหลายสวิตช์"): the separate switches became one for every notification.
 for (const size of [{ name: 'computer', width: 1440, height: 900 }, { name: 'phone', width: 390, height: 844 }]) {
-  test(`${size.name}: แจ้งเตือนวันส่งงาน sits under the payment reminder, follows it until set, and turns off alone`, async ({ page }) => {
+  test(`${size.name}: one switch turns every reminder on, and off`, async ({ page }) => {
     const { posts } = await open(page, size);
-    const delivery = page.getByRole('switch', { name: 'แจ้งเตือนวันส่งงาน' });
-    const payment = page.getByRole('switch', { name: 'แจ้งเตือนเครดิตเทอม' });
-    await expect(delivery).toBeVisible();
-    await expect(page.getByText('เตือนงานที่ยังไม่ได้ส่งลูกค้า ก่อนถึงวันส่ง 1–2 วัน วันนี้ และเลยกำหนด', { exact: false })).toBeVisible();
-    // Never set: it shows what the payment reminder shows (on here).
-    await expect(delivery).toHaveAttribute('aria-checked', 'true');
-    await expect(payment).toHaveAttribute('aria-checked', 'true');
+    const all = page.getByRole('switch', { name: 'การแจ้งเตือนทั้งหมด' });
+    await expect(page.getByRole('switch')).toHaveCount(1);
+    // The payment reminder is on, the monthly report is not: partly on.
+    await expect(all).toHaveAttribute('aria-checked', 'false');
+    await expect(page.getByTestId('push-panel')).toContainText('เปิดอยู่บางส่วน');
     await page.addStyleTag({ content: '.asx-hello-say, .asx-buddy-tip, .asx-brief-tip { display: none !important; }' });
     await page.waitForTimeout(500);
     expect(await textOverlapIssues(page)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     await page.screenshot({ path: `test-results/delivery-reminder-${size.name}.png` });
-    await delivery.click();
-    await expect(delivery).toHaveAttribute('aria-checked', 'false');
-    await expect(payment).toHaveAttribute('aria-checked', 'true');
-    await expect.poll(() => posts.some(body => body.includes('"deliveryReminderEnabled":false'))).toBe(true);
-    expect(posts.some(body => body.includes('"dailyDigestEnabled":false'))).toBe(false);
+    await all.click();
+    await expect(all).toHaveAttribute('aria-checked', 'true');
+    for (const key of ['dailyDigestEnabled', 'deliveryReminderEnabled', 'monthlyReportEnabled', 'wht50ReminderEnabled']) await expect.poll(() => posts.some(body => body.includes(`"${key}":true`))).toBe(true);
+    expect(await textOverlapIssues(page)).toEqual([]);
+    await page.screenshot({ path: `test-results/notices-on-${size.name}.png` });
+    await all.click();
+    await expect(all).toHaveAttribute('aria-checked', 'false');
+    for (const key of ['dailyDigestEnabled', 'deliveryReminderEnabled', 'monthlyReportEnabled', 'wht50ReminderEnabled']) await expect.poll(() => posts.some(body => body.includes(`"${key}":false`))).toBe(true);
   });
 }
