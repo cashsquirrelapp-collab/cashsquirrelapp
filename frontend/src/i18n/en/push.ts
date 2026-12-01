@@ -1,5 +1,8 @@
 // Web notifications and ตั้งค่าให้ครบ, the setup wheel (2026-12-02).
 export const push: Record<string, string> = {
+  'แสดงชื่อลูกค้าและยอดเงิน': 'Show client names and amounts',
+  'แจ้งทีละรายการ กดแล้วเปิดงานนั้น คนที่เห็นหน้าจอจะอ่านได้': 'One notification per item; a tap opens that job. Anyone who sees the screen can read it.',
+  'แจ้งสรุปครั้งเดียว บอกแค่จำนวนรายการ': 'One summary with counts only.',
   'ตั้งค่าให้ครบ': 'Finish setting up',
   'ตั้งค่าให้ครบ ทำแล้ว {0} จาก {1} ขั้นตอน': 'Finish setting up: {0} of {1} steps done',
   'เหลือ {0} ขั้นตอน': '{0} steps left',

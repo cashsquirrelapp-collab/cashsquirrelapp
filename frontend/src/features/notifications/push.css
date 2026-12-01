@@ -13,6 +13,15 @@
   @keyframes bell-swing { 0%, 60%, 100% { transform: rotate(0); } 10% { transform: rotate(16deg); } 22% { transform: rotate(-13deg); } 34% { transform: rotate(8deg); } 46% { transform: rotate(-4deg); } }
 }
 .push-action { flex: none; min-height: 44px; font-size: 13px; line-height: 1.5; }
+.push-detail { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+.push-detail .push-note { flex-basis: 100%; }
+.push-detail b { display: block; font-size: 13.5px; font-weight: 600; line-height: 1.6; color: var(--text); }
+.push-switch { position: relative; flex: none; width: 51px; height: 31px; border: 0; border-radius: 999px; background: #D9D4CE; cursor: pointer; transition: background-color 0.2s ease; }
+.dark .push-switch { background: #3A3B40; }
+.push-switch[aria-checked="true"] { background: #E65F2B; }
+.push-switch i { position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 999px; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); transition: transform 0.2s ease; }
+.push-switch[aria-checked="true"] i { transform: translateX(20px); }
+.push-switch:disabled { opacity: 0.6; cursor: default; }
 .push-test { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 12.5px; line-height: 1.6; color: var(--muted); }
 .push-test .push-note { flex-basis: 100%; }
 .push-note { margin: 0; font-size: 12.5px; line-height: 1.65; color: var(--muted); }

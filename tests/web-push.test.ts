@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 import { createDecipheriv, createECDH, createHmac, createPublicKey, verify } from 'node:crypto';
 import { encryptPush, sendPush, vapidAuthorization, vapidKeys } from '../backend/src/services/webPush.js';
 import { sendPushReminders, type PushDependencies } from '../backend/src/handlers/send-push-reminders.js';
-import { isPushEndpoint, morningPush, readDevices, type PushDevice } from '../shared/webPush.js';
+import { PUSH_ITEMS_MAX, isPushEndpoint, itemPushes, messagesFor, morningPush, readDevices, type PushDevice } from '../shared/webPush.js';
 import { findDeliveriesDue, findJobsNeedingAttention, type JobRow } from '../shared/dueJobs.js';
 
 process.env.APP_URL ||= 'https://krarok.com';
@@ -95,41 +95,93 @@ test('the notification says how many, never who or how much', () => {
   assert.equal(morningPush([], [], 'd'), null);
 });
 
-function world(accounts: { userId: string; devices: number; jobs?: JobRow[] }[], outcome: (endpoint: string) => 'sent' | 'gone' | 'failed' = () => 'sent') {
+test('one notification for each thing, saying who and how much, opening that job', () => {
+  const messages = itemPushes(findJobsNeedingAttention(JOBS, NOW), findDeliveriesDue(JOBS, NOW), '2026-12-10');
+  // the most urgent last, so it lies on top
+  assert.deepEqual(messages.map(m => [m.title, m.body, m.url]).reverse(), [
+    ['ครบกำหนดรับเงินวันนี้', 'ร้านกาแฟ · ตัดต่อคลิป · ฿5,000', '/jobs?job=a'],
+    ['เลยกำหนดรับเงิน 9 วัน', 'ร้านกาแฟ · ตัดต่อคลิป · ฿900', '/jobs?job=c'],
+    ['อีก 1 วันถึงกำหนดส่งงาน', 'ร้านกาแฟ · ตัดต่อคลิป', '/jobs?job=b'],
+  ]);
+  assert.equal(new Set(messages.map(m => m.tag)).size, 3);
+  // an instalment opens its job
+  const split = itemPushes(findJobsNeedingAttention([job({ id: 'k', pending: 4000, installments: [{ id: 'r2', label: 'งวด 2', amount: 4000, dueDate: '2026-12-10', paidAt: null, status: 'pending' }] })], NOW), [], 'd');
+  assert.equal(split[0].url, '/jobs?job=k');
+  assert.match(split[0].body, /งวด 2 · ฿4,000$/);
+});
+
+test('many things: the three most urgent alone, the rest in one; long names are cut', () => {
+  const many = Array.from({ length: 9 }, (_, i) => job({ id: `m${i}`, name: 'ง'.repeat(200), client: 'ล'.repeat(100), pending: 100, dueDate: `2026-12-0${i + 1}` }));
+  const messages = itemPushes(findJobsNeedingAttention(many, NOW), [], 'd');
+  assert.equal(messages.length, PUSH_ITEMS_MAX);
+  assert.match(messages[0].body, /^และอีก 6 รายการ/);
+  assert.equal(messages.at(-1)!.url, '/jobs?job=m8');
+  for (const m of messages) assert.ok(Buffer.byteLength(JSON.stringify(m)) < 1000, 'fits a push message');
+  assert.equal(itemPushes(findJobsNeedingAttention(many.slice(0, 4), NOW), [], 'd').length, 4);
+});
+
+test('a device switched to counts only gets one message with no names or amounts', () => {
+  const money = findJobsNeedingAttention(JOBS, NOW), work = findDeliveriesDue(JOBS, NOW);
+  const device = browser().device;
+  assert.equal(messagesFor(device, money, work, 'd').length, 3);
+  const quiet = messagesFor({ ...device, detail: false }, money, work, 'd');
+  assert.equal(quiet.length, 1);
+  assert.doesNotMatch(JSON.stringify(quiet), /ร้านกาแฟ|ตัดต่อ|5,000|900/);
+  assert.deepEqual(messagesFor({ ...device, detail: false }, [], [], 'd'), []);
+  assert.equal(readDevices({ subs: [{ ...device, detail: false }] })[0].detail, false);
+});
+
+function world(accounts: { userId: string; devices: number; jobs?: JobRow[]; detail?: boolean }[], outcome: (endpoint: string, title: string) => 'sent' | 'gone' | 'failed' = () => 'sent') {
   const claims = new Set<string>(); const sent: string[] = []; const dropped: [string, number][] = [];
   const deps: PushDependencies = {
     now: () => NOW, cronSecret: () => 's',
-    listAccounts: async () => accounts.map(a => ({ userId: a.userId, devices: Array.from({ length: a.devices }, (_, i) => ({ ...browser().device, endpoint: `https://fcm.googleapis.com/${a.userId}/${i}` })) })),
+    listAccounts: async () => accounts.map(a => ({ userId: a.userId, devices: Array.from({ length: a.devices }, (_, i) => ({ ...browser().device, endpoint: `https://fcm.googleapis.com/${a.userId}/${i}`, ...(a.detail === false ? { detail: false } : {}) })) })),
     jobsOf: async ids => new Map(accounts.filter(a => ids.includes(a.userId)).map(a => [a.userId, a.jobs ?? JOBS])),
     told: async () => new Set(claims),
     claim: async key => !claims.has(key) && Boolean(claims.add(key)),
     release: async key => { claims.delete(key); },
-    send: async device => { sent.push(device.endpoint); return outcome(device.endpoint); },
+    send: async (device, message) => { sent.push(device.endpoint); return outcome(device.endpoint, message.title); },
     drop: async (userId, devices) => { dropped.push([userId, devices.length]); },
   };
   return { deps, claims, sent, dropped };
 }
 
-test('each account is told once a day; the next hour takes the ones the budget left', async () => {
+test('each account is told once a day; the next run takes the ones the budget left', async () => {
+  // two devices of three messages: a claim and six sends each
   const w = world(Array.from({ length: 5 }, (_, i) => ({ userId: `u${i}`, devices: 2 })));
-  const first = await sendPushReminders(w.deps, 10);
+  const first = await sendPushReminders(w.deps, 22);
   assert.equal(first.sent, 3);
   assert.equal(first.left, 2);
-  const second = await sendPushReminders(w.deps, 10);
+  const second = await sendPushReminders(w.deps, 22);
   assert.equal(second.sent, 2);
-  assert.equal((await sendPushReminders(w.deps, 10)).processed, 0);
-  assert.equal(w.sent.length, 10);
+  assert.equal((await sendPushReminders(w.deps, 22)).processed, 0);
+  assert.equal(w.sent.length, 30);
 });
 
-test('nothing due is quiet, a dead device is forgotten, and a failed send is tried again later', async () => {
+test('the biggest account there can be still goes, and a run never outgrows the invocation', async () => {
+  const many = Array.from({ length: 9 }, (_, i) => job({ id: `m${i}`, pending: 100, dueDate: '2026-12-10' }));
+  const big = world([{ userId: 'big', devices: 5, jobs: many }, { userId: 'next', devices: 1 }], () => 'sent');
+  const first = await sendPushReminders(big.deps);
+  assert.deepEqual([first.sent, big.sent.length], [2, 23]);
+  const w = world(Array.from({ length: 30 }, (_, i) => ({ userId: `u${i}`, devices: 1 })));
+  await sendPushReminders(w.deps);
+  assert.ok(w.sent.length + w.claims.size <= 40);
+});
+
+test('nothing due is quiet, a dead device is forgotten, and a morning that did not arrive is tried again later', async () => {
   const quiet = world([{ userId: 'q', devices: 1, jobs: [] }]);
   assert.deepEqual([(await sendPushReminders(quiet.deps)).sent, quiet.claims.size, quiet.sent.length], [0, 0, 0]);
   const dead = world([{ userId: 'd', devices: 2 }], endpoint => endpoint.endsWith('/0') ? 'gone' : 'sent');
   assert.equal((await sendPushReminders(dead.deps)).sent, 1);
   assert.deepEqual(dead.dropped, [['d', 1]]);
+  assert.equal(dead.sent.length, 4, 'a dead device is not sent the rest');
   const down = world([{ userId: 'f', devices: 1 }], () => 'failed');
   assert.equal((await sendPushReminders(down.deps)).failed, 1);
   assert.equal(down.claims.size, 0);
+  // some arrived: nothing is sent twice
+  const part = world([{ userId: 'p', devices: 1 }], (_, title) => title.startsWith('อีก') ? 'failed' : 'sent');
+  assert.equal((await sendPushReminders(part.deps)).sent, 1);
+  assert.equal(part.claims.size, 1);
 });
 
 test('a job typed in after 08:00 today is not news', async () => {
@@ -137,24 +189,27 @@ test('a job typed in after 08:00 today is not news', async () => {
   assert.equal((await sendPushReminders(w.deps)).sent, 0);
 });
 
-test('the service worker shows what arrives and a tap opens that page without reloading another', async () => {
+test('the service worker shows what arrives; a tap asks the open app to show it, or opens a window', async () => {
   const handlers: Record<string, (event: unknown) => void> = {};
   const shown: { title: string; options: { body: string; data: { url: string } } }[] = [];
-  const opened: string[] = []; let focused = 0;
-  const pages = [{ url: 'https://krarok.com/jobs', focus: async () => { focused += 1; } }];
-  runInNewContext(readFileSync('frontend/public/sw.js', 'utf8'), { URL, caches: {}, self: {
+  const opened: string[] = []; const asked: string[] = []; let focused = 0; let answers = true;
+  class Channel { port1: { onmessage?: () => void } = {}; port2 = { reply: () => this.port1.onmessage?.() }; }
+  const pages = [{ focus: async () => { focused += 1; }, postMessage: (message: { type: string; url: string }, ports: { reply: () => void }[]) => { asked.push(`${message.type} ${message.url}`); if (answers) ports[0].reply(); } }];
+  runInNewContext(readFileSync('frontend/public/sw.js', 'utf8'), { URL, caches: {}, MessageChannel: Channel, setTimeout, clearTimeout, self: {
     location: { origin: 'https://krarok.com' }, addEventListener: (name: string, handler: (event: unknown) => void) => { handlers[name] = handler; },
     registration: { showNotification: async (title: string, options: never) => { shown.push({ title, options }); } },
     clients: { matchAll: async () => pages, openWindow: async (url: string) => { opened.push(url); } },
   } });
   const run = async (name: string, event: object) => { let work: Promise<unknown> = Promise.resolve(); handlers[name]({ ...event, waitUntil: (p: Promise<unknown>) => { work = p; } }); await work; };
-  await run('push', { data: { json: () => ({ title: 'กระรอกตุนเงิน', body: 'ส่งงานวันนี้ 1 งาน', url: '/jobs', tag: 'm' }) } });
+  await run('push', { data: { json: () => ({ title: 'ครบกำหนดรับเงินวันนี้', body: 'ร้านกาแฟ · ฿5,000', url: '/jobs?job=a', tag: 'm' }) } });
   await run('push', { data: { json: () => ({ url: 'https://evil.example/x' }) } });
   await run('push', { data: { json: () => ({ url: '//evil.example/x' }) } });
-  assert.equal(shown[0].options.body, 'ส่งงานวันนี้ 1 งาน');
+  assert.equal(shown[0].options.body, 'ร้านกาแฟ · ฿5,000');
   assert.deepEqual(shown.slice(1).map(item => item.options.data.url), ['/', '/']);
   const tap = (url: string) => run('notificationclick', { notification: { close() {}, data: { url } } });
-  await tap('/jobs'); await tap('/dashboard');
-  assert.equal(focused, 1);
-  assert.deepEqual(opened, ['https://krarok.com/dashboard']);
+  await tap('/jobs?job=a');
+  assert.deepEqual([focused, opened.length, asked[0]], [1, 0, 'krarok.open https://krarok.com/jobs?job=a']);
+  answers = false; // a page of the site that is not the signed-in app
+  await tap('/jobs?job=a');
+  assert.deepEqual([focused, opened], [1, ['https://krarok.com/jobs?job=a']]);
 });

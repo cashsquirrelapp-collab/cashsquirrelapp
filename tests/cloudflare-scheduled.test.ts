@@ -11,9 +11,9 @@ const MONTHLY_JOBS = ['/api/send-monthly-report'];
 const PROFIT = '2 1-10 1-3 * *';
 // 2026-11-03: the 50 ทวิ reminder is on by default, so it left the monthly report's invocation for one of its own beside
 // the light AI credit check (08:05 daily), hourly to 17:05 on the 1st–3rd.
-const CREDIT = '5 1-10 * * *';
+const CREDIT = '5,20,35,50 1-10 * * *';
 const CREDIT_AND_WHT50 = ['/api/check-ai-credit', '/api/send-wht50-reminder'];
-// 2026-12-02: the morning web notification, hourly from 09:00, beside these light retries.
+// 2026-12-02: the morning web notification from 09:00; this trigger runs every quarter hour for it.
 const PUSH = '/api/send-push-reminders';
 
 test('jobs sharing an invocation all run even when an earlier one fails', async () => {
@@ -43,9 +43,14 @@ test('five triggers: the digest, the AI credit check with the 50 ทวิ remin
   // The filing-calendar reminder (ฟีเจอร์ทดลอง): 17:05 on the 1st–3rd, after the 50 ทวิ reminder has had the day.
   for (const date of ['2026-11-01', '2026-11-02', '2026-11-03']) assert.deepEqual(scheduledPaths(CREDIT, Date.parse(`${date}T10:05:00Z`)), ['/api/send-wht50-reminder', '/api/send-filing-reminder']);
   for (const hour of ['02', '10']) assert.deepEqual(scheduledPaths(CREDIT, Date.parse(`2026-11-04T${hour}:05:00Z`)), [PUSH]);
-  // The morning web notification: never at 08:00 (the digest's hour), then every hour to 17:00, on any day of the month.
-  assert.deepEqual(scheduledPaths(PROFIT, Date.parse('2026-11-01T02:02:00Z')), ['/api/send-admin-profit-report', PUSH]);
-  assert.deepEqual(scheduledPaths(PROFIT, Date.parse('2027-01-02T01:02:00Z')), ['/api/send-admin-profit-report', '/api/send-tax-season-reminder']);
+  // The morning web notification: never in the 08:00 hour, then every quarter hour to 17:50. The added runs do nothing
+  // else, and the 50 ทวิ reminder's run on the 1st–3rd is left to itself.
+  for (const date of ['2026-11-01', '2026-11-04', '2027-01-02']) {
+    for (const minute of ['05', '20', '35', '50']) assert.deepEqual(scheduledPaths(CREDIT, Date.parse(`${date}T01:${minute}:00Z`)).includes(PUSH), false);
+    for (const minute of ['20', '35', '50']) for (const hour of ['02', '10']) assert.deepEqual(scheduledPaths(CREDIT, Date.parse(`${date}T${hour}:${minute}:00Z`)), [PUSH]);
+    for (const minute of ['20', '35', '50']) assert.deepEqual(scheduledPaths(CREDIT, Date.parse(`${date}T01:${minute}:00Z`)), []);
+  }
+  assert.deepEqual(scheduledPaths(PROFIT, Date.parse('2026-11-01T02:02:00Z')), ['/api/send-admin-profit-report']);
   // The owner's profit report alone at 08:02 on the 1st (2026-11-01: at 13:00 it failed sharing the monthly jobs' 50).
   assert.deepEqual(scheduledPaths(PROFIT, Date.parse('2026-11-01T01:02:00Z')), ['/api/send-admin-profit-report']);
   assert.deepEqual(scheduledPaths(PROFIT, Date.parse('2026-11-04T01:02:00Z')), []);
@@ -62,7 +67,7 @@ test('five triggers: the digest, the AI credit check with the 50 ทวิ remin
   // 3rd sends nothing.
   for (const date of ['2026-11-04', '2026-11-15']) assert.deepEqual(scheduledPaths(MONTHLY, Date.parse(`${date}T01:00:00Z`)), []);
   // No job shares the digest's invocation, and each job has exactly one trigger.
-  for (const time of ['2026-11-01T01:00:00Z', '2026-11-01T02:00:00Z', '2026-11-10T02:00:00Z']) {
+  for (const time of ['2026-11-01T01:00:00Z', '2026-11-01T02:00:00Z', '2026-11-10T02:05:00Z']) {
     const all: string[] = CRONS.flatMap(cron => scheduledPaths(cron, Date.parse(time)));
     assert.equal(new Set(all).size, all.length);
   }

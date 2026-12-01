@@ -1,6 +1,6 @@
 import React from 'react';
 import { tr } from '../../i18n/tr';
-import { testPush, usePush } from '../../services/push';
+import { pushDetail, setPushDetail, testPush, usePush } from '../../services/push';
 import { uiPrimaryButton, uiSecondaryButton, uiSurface } from '../../components/ui/uiStyles';
 import { PushHelp } from './PushHelp';
 import { BellTile } from './BellTile';
@@ -10,6 +10,15 @@ import './push.css';
 export function PushPanel({ account }: { account: string }) {
   const push = usePush(account);
   const [test, setTest] = React.useState<'idle' | 'sending' | 'sent' | string>('idle');
+  const [detail, setDetail] = React.useState(pushDetail);
+  const [saving, setSaving] = React.useState(false);
+  const [detailError, setDetailError] = React.useState('');
+  const toggleDetail = async () => {
+    setSaving(true); setDetailError(''); setTest('idle');
+    try { await setPushDetail(account, !detail); setDetail(!detail); }
+    catch (failure) { setDetailError((failure as Error).message); }
+    finally { setSaving(false); }
+  };
   const sendTest = async () => {
     setTest('sending');
     try { await testPush(account); setTest('sent'); }
@@ -27,6 +36,16 @@ export function PushPanel({ account }: { account: string }) {
         {push.status === 'on' && <button type="button" className={`${uiSecondaryButton} push-action`} disabled={push.busy} onClick={() => { setTest('idle'); void push.disable(); }}>{tr("ปิดการแจ้งเตือน")}</button>}
       </div>
       {push.error !== null && <p role="alert" className="push-note is-red">{push.error || tr("เปิดการแจ้งเตือนไม่สำเร็จ กรุณาลองอีกครั้ง")}</p>}
+      {push.status === 'on' && (
+        <div className="push-detail">
+          <div className="push-panel-text">
+            <b id="push-detail-label">{tr("แสดงชื่อลูกค้าและยอดเงิน")}</b>
+            <p>{detail ? tr("แจ้งทีละรายการ กดแล้วเปิดงานนั้น คนที่เห็นหน้าจอจะอ่านได้") : tr("แจ้งสรุปครั้งเดียว บอกแค่จำนวนรายการ")}</p>
+          </div>
+          <button type="button" role="switch" aria-checked={detail} aria-labelledby="push-detail-label" className="push-switch" disabled={saving} onClick={() => void toggleDetail()}><i aria-hidden="true" /></button>
+          {detailError && <p role="alert" className="push-note is-red">{detailError}</p>}
+        </div>
+      )}
       {push.status === 'on' && (
         <div className="push-test">
           <span role="status">{test === 'sent' ? tr("ส่งแล้ว ดูการแจ้งเตือนบนเครื่องนี้") : tr("เปิดอยู่บนเครื่องนี้")}</span>

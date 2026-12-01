@@ -21,10 +21,11 @@
 // beside the AI credit check on the 4th–31st, and at 17:05 on the 1st–3rd, when the 50 ทวิ reminder has had the day.
 // The 50 ทวิ reminder is back since the owner launched the page (2026-10-31: "ใบ 50 ทวิ แจ้งเตือนได้ด้วย"): to Pro
 // accounts with LINE linked, on unless turned off in Settings (owner, 2026-11-03; before that only when turned on).
-// The morning web notification (owner, 2026-12-02) runs hourly 09:05–17:05 on the 4th–31st, and 09:02–17:02 on the
-// 1st–3rd beside the profit report's retries, which by then have nothing left to do (not on 2 January or 2 March, the
-// tax-season reminder's days). Each run keeps to its own budget.
-export const CRONS = ['0 1 * * *', '5 1-10 * * *', '0 1-10 1-3 * *', '2 1-10 1-3 * *', '0 2 * * *'] as const;
+// The morning web notification (owner, 2026-12-02) sends one message per thing due, so it needs several runs: the
+// five-past trigger runs every quarter hour since then (still one trigger of the five), and the added runs do nothing but
+// notify: 09:05–17:50 on the 4th–31st; on the 1st–3rd at :20, :35 and :50 from 09:20, since :05 is the 50 ทวิ
+// reminder's. Each run keeps to its own request budget.
+export const CRONS = ['0 1 * * *', '5,20,35,50 1-10 * * *', '0 1-10 1-3 * *', '2 1-10 1-3 * *', '0 2 * * *'] as const;
 const MONTHLY_DAYS = 3;
 
 export function scheduledPaths(cron: string, scheduledTime: number): string[] {
@@ -34,17 +35,21 @@ export function scheduledPaths(cron: string, scheduledTime: number): string[] {
   if (!Number.isFinite(scheduledAt.getTime())) throw new Error('Invalid scheduled event time');
   switch (cron) {
     case '0 1 * * *': return ['/api/send-overdue-digest'];
-    case '5 1-10 * * *': return [
-      ...(scheduledAt.getUTCHours() === 1 ? ['/api/check-ai-credit'] : []),
-      ...(scheduledAt.getUTCDate() <= MONTHLY_DAYS ? ['/api/send-wht50-reminder'] : []),
-      ...((scheduledAt.getUTCDate() > MONTHLY_DAYS ? scheduledAt.getUTCHours() === 1 : scheduledAt.getUTCHours() === 10) ? ['/api/send-filing-reminder'] : []),
-      ...(scheduledAt.getUTCDate() > MONTHLY_DAYS && scheduledAt.getUTCHours() >= 2 ? ['/api/send-push-reminders'] : []),
-    ];
+    case '5,20,35,50 1-10 * * *': {
+      const hour = scheduledAt.getUTCHours(), fivePast = scheduledAt.getUTCMinutes() === 5, monthStart = scheduledAt.getUTCDate() <= MONTHLY_DAYS;
+      // The 50 ทวิ reminder's run keeps its invocation to itself and the jobs named with it.
+      const push = hour >= 2 && !(monthStart && fivePast) ? ['/api/send-push-reminders'] : [];
+      if (!fivePast) return push;
+      return [
+        ...(hour === 1 ? ['/api/check-ai-credit'] : []),
+        ...(monthStart ? ['/api/send-wht50-reminder'] : []),
+        ...((monthStart ? hour === 10 : hour === 1) ? ['/api/send-filing-reminder'] : []),
+        ...push,
+      ];
+    }
     case '0 1-10 1-3 * *': return scheduledAt.getUTCDate() <= MONTHLY_DAYS ? ['/api/send-monthly-report'] : [];
     case '2 1-10 1-3 * *': return scheduledAt.getUTCDate() <= MONTHLY_DAYS ? ['/api/send-admin-profit-report',
-      // The tax-season days leave the web notification out: that reminder needs the invocation's requests.
-      ...(scheduledAt.getUTCDate() === 2 && [0, 2].includes(scheduledAt.getUTCMonth()) ? ['/api/send-tax-season-reminder']
-        : scheduledAt.getUTCHours() >= 2 ? ['/api/send-push-reminders'] : [])] : [];
+      ...(scheduledAt.getUTCDate() === 2 && [0, 2].includes(scheduledAt.getUTCMonth()) ? ['/api/send-tax-season-reminder'] : [])] : [];
     case '0 2 * * *': return ['/api/close-expired-accounts', '/api/setup-line-richmenu', '/api/advance-card-renewals'];
     default: return [];
   }

@@ -19,7 +19,14 @@ async function fakeBrowser(page: Page, answer: 'granted' | 'denied' = 'granted')
     const registration = { pushManager: { getSubscription: async () => (sessionStorage.getItem('fake.sub') ? make() : null), subscribe: async () => { sessionStorage.setItem('fake.sub', '1'); return make(); } } };
     Object.defineProperty(window, 'PushManager', { value: function PushManager() {}, configurable: true });
     Object.defineProperty(window, 'Notification', { configurable: true, value: { get permission() { return permission; }, requestPermission: async () => { permission = reply as NotificationPermission; sessionStorage.setItem('fake.permission', permission); return permission; } } });
-    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { register: async () => registration, getRegistration: async () => registration, ready: Promise.resolve(registration), addEventListener() {}, removeEventListener() {}, controller: null } });
+    const listeners: ((event: unknown) => void)[] = [];
+    // Stands in for the service worker telling the open app that a notification was tapped.
+    (window as unknown as { tapNotification: (url: string) => Promise<boolean> }).tapNotification = url => new Promise(resolve => {
+      const timer = setTimeout(() => resolve(false), 600);
+      listeners.forEach(listener => listener({ data: { type: 'krarok.open', url }, ports: [{ postMessage: () => { clearTimeout(timer); resolve(true); } }] }));
+    });
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { register: async () => registration, getRegistration: async () => registration, ready: Promise.resolve(registration),
+      addEventListener: (name: string, listener: (event: unknown) => void) => { if (name === 'message') listeners.push(listener); }, removeEventListener: (_: string, listener: (event: unknown) => void) => { const at = listeners.indexOf(listener); if (at >= 0) listeners.splice(at, 1); }, startMessages() {}, controller: null } });
   }, answer);
 }
 
@@ -114,7 +121,7 @@ test('the wheel follows to other pages, and each step done counts up until it is
   const panel = await openSteps(page);
   await panel.getByTestId('setup-push').getByRole('button', { name: 'เปิดแจ้งเตือน' }).click();
   await expect(panel.getByTestId('setup-push')).toContainText('เปิดแล้ว');
-  expect(push).toEqual([{ action: 'subscribe', subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/test-device', keys: { p256dh: 'B'.repeat(87), auth: 'A'.repeat(22) } } }]);
+  expect(push).toEqual([{ action: 'subscribe', detail: true, subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/test-device', keys: { p256dh: 'B'.repeat(87), auth: 'A'.repeat(22) } } }]);
   const download = page.waitForEvent('download');
   await panel.getByRole('button', { name: 'ดาวน์โหลด Excel' }).click();
   expect((await download).suggestedFilename()).toMatch(/\.xlsx$/);
@@ -154,10 +161,40 @@ test('Settings: on, a test, and off again', async ({ page }) => {
   await expect(panel).toContainText('ส่งแล้ว');
   await clean(page);
   await page.screenshot({ path: 'test-results/push-settings-computer.png' });
+  // Names and amounts: on unless switched off, kept for this device.
+  const detail = panel.getByRole('switch', { name: 'แสดงชื่อลูกค้าและยอดเงิน' });
+  await expect(detail).toHaveAttribute('aria-checked', 'true');
+  await detail.click();
+  await expect(detail).toHaveAttribute('aria-checked', 'false');
+  await expect(panel).toContainText('บอกแค่จำนวนรายการ');
+  await clean(page);
+  await page.screenshot({ path: 'test-results/push-settings-computer-off.png', animations: 'disabled' });
   await panel.getByRole('button', { name: 'ปิดการแจ้งเตือน' }).click();
   await expect(panel.getByRole('button', { name: 'เปิดแจ้งเตือน' })).toBeVisible();
-  expect(push.map(item => item.action)).toEqual(['subscribe', 'test', 'unsubscribe']);
+  await panel.getByRole('button', { name: 'เปิดแจ้งเตือน' }).click();
+  await expect(detail).toHaveAttribute('aria-checked', 'false');
+  expect(push.map(item => item.action)).toEqual(['subscribe', 'test', 'detail', 'unsubscribe', 'subscribe']);
+  expect(push[0].detail).toBe(true);
+  expect(push[2]).toEqual({ action: 'detail', endpoint: 'https://fcm.googleapis.com/fcm/send/test-device', detail: false });
+  expect(push[4].detail).toBe(false);
 });
+
+for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  test(`a tapped notification at ${size.width} opens that job, in the open app and from closed`, async ({ page }) => {
+    await fakeBrowser(page);
+    await open(page, '/dashboard', { size, card: false });
+    await expect(page.locator('#app-splash')).toHaveCount(0);
+    const answered = () => page.evaluate(() => (window as unknown as { tapNotification: (url: string) => Promise<boolean> }).tapNotification(`${location.origin}/jobs?job=a`));
+    await expect.poll(answered).toBe(true);
+    await expect(page).toHaveURL(/\/jobs/);
+    await expect(page.getByText('ตัดต่อคลิป').first()).toBeVisible();
+    await expect(page.locator('[data-job-id="a"].job-spotlight').filter({ visible: true })).toHaveCount(1);
+    // The app was closed: the window opens on the address in the notification.
+    await page.goto('/jobs?job=a');
+    await expect(page.locator('[data-job-id="a"].job-spotlight').filter({ visible: true })).toHaveCount(1);
+    await expect(page).not.toHaveURL(/job=a/);
+  });
+}
 
 test.describe('on an iPhone in Safari', () => {
   test.use({ userAgent: IPHONE });

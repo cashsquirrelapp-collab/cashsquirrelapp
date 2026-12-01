@@ -10,6 +10,10 @@ export type PushSupport = 'ready' | 'ios-install' | 'in-app' | 'unsupported' | '
 export type PushStatus = 'loading' | 'off' | 'on' | Exclude<PushSupport, 'ready'>;
 
 const OWNER_KEY = 'krarok.push.account';
+// Names and amounts on this device's notifications: shown unless switched off here.
+const DETAIL_KEY = 'krarok.push.counts-only';
+const readDetail = () => { try { return localStorage.getItem(DETAIL_KEY) !== '1'; } catch { return true; } };
+const keepDetail = (detail: boolean) => { try { if (detail) localStorage.removeItem(DETAIL_KEY); else localStorage.setItem(DETAIL_KEY, '1'); } catch { /* the server still keeps it */ } };
 const readOwner = () => { try { return localStorage.getItem(OWNER_KEY); } catch { return null; } };
 const keepOwner = (account: string | null) => { try { if (account) localStorage.setItem(OWNER_KEY, account); else localStorage.removeItem(OWNER_KEY); } catch { /* asked again next visit */ } };
 
@@ -64,7 +68,7 @@ export async function enablePush(account: string): Promise<PushStatus> {
   if (current && !sameKey(current.options?.applicationServerKey, wanted)) { await current.unsubscribe(); current = null; }
   current ??= await within(registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: wanted }), 20_000);
   const json = current.toJSON();
-  await post(account, { action: 'subscribe', subscription: { endpoint: current.endpoint, keys: { p256dh: json.keys?.p256dh, auth: json.keys?.auth } } });
+  await post(account, { action: 'subscribe', detail: readDetail(), subscription: { endpoint: current.endpoint, keys: { p256dh: json.keys?.p256dh, auth: json.keys?.auth } } });
   keepOwner(account);
   return 'on';
 }
@@ -78,6 +82,14 @@ export async function disablePush(account: string): Promise<PushStatus> {
   keepOwner(null);
   return 'off';
 }
+
+/** Whether this device's notifications name the client and the amount. */
+export async function setPushDetail(account: string, detail: boolean): Promise<void> {
+  const current = await subscription();
+  if (current) await post(account, { action: 'detail', endpoint: current.endpoint, detail });
+  keepDetail(detail);
+}
+export const pushDetail = readDetail;
 
 export async function testPush(account: string): Promise<void> {
   const current = await subscription();

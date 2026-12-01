@@ -2581,6 +2581,31 @@ export default function App() {
     navigateTab('jobs');
   };
 
+  // A notification tapped while the app is open (frontend/public/sw.js): show that job, or that page, and say so.
+  const openFromNotification = useRef<(path: string) => void>(() => {});
+  openFromNotification.current = (path: string) => {
+    const url = new URL(path, window.location.origin);
+    const job = url.searchParams.get('job');
+    setIsMobileMenuOpen(false);
+    if (job) handleViewJob(job);
+    else navigateTab(url.pathname === '/jobs' ? 'jobs' : 'dashboard');
+  };
+  const canOpenNotifications = Boolean(session?.user?.id) && !session?.isGuest;
+  useEffect(() => {
+    const worker = navigator.serviceWorker;
+    if (!canOpenNotifications || !worker?.addEventListener) return;
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; url?: string } | null;
+      if (data?.type !== 'krarok.open' || typeof data.url !== 'string') return;
+      event.ports[0]?.postMessage('ok');
+      openFromNotification.current(data.url);
+    };
+    worker.addEventListener('message', onMessage);
+    // Messages sent before the listener was added are delivered once reading starts.
+    worker.startMessages?.();
+    return () => worker.removeEventListener('message', onMessage);
+  }, [canOpenNotifications]);
+
   /** `notice` replaces the generic "saved" toast when the caller knows better what happened
    * (e.g. a reminder was set), so one toast says it instead of a toast plus a dialog. */
   const handleEditJob = (id: string, updated: Partial<Job>, notice?: { title: string; message: string }) => {
