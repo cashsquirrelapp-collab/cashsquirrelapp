@@ -1,3 +1,4 @@
+import { ChristmasPhone, ChristmasPhoneTop } from '../season/Christmas';
 import React from 'react';
 import { BrandLogo } from '../../components/brand/BrandLogo';
 import { Mascot } from '../../components/mascot/Mascot';
@@ -45,6 +46,7 @@ export function MobileHeader({ dark, onToggleTheme, alerts, onOpenAlerts, onHome
     <header className={`ksm ksm-header${isHero ? ' is-hero' : ''}`}>
       {/* The overview header (owner's reference, 2026-10-20): the original mascot as a faint white shape behind the greeting. */}
       {greeting && <span className="ksm-header-mascot" aria-hidden="true"><Mascot mood="happy" action="hold-baht" animated={false} size={124} /></span>}
+      {greeting && <ChristmasPhoneTop />}
       <div className="ksm-top">
         <button type="button" className="ksm-brand" onClick={onHome} aria-label={tr("กระรอกตุนเงิน ไปหน้าภาพรวม")}>
           <span className="ksm-brand-mark"><BrandLogo size={greeting ? 34 : 36} inverse={isHero} /></span>
@@ -80,6 +82,7 @@ export function MobileBottomNav({ current, onSelect, onAddJob, calendarAccess = 
   return (
     <>
     <div className="ksm ksm-nav-fade" aria-hidden="true" />
+    <ChristmasPhone />
     <nav className="ksm ksm-nav lg-glass" aria-label={tr("เมนูหลัก")}>
       {left.map(item)}
       {/* Opens the add-job form straight away: no second menu to choose from. */}

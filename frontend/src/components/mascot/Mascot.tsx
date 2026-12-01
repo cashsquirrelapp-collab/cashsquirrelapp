@@ -242,6 +242,7 @@ export function Mascot({
   const rig = animated && (action === 'walk' || action === 'jump') ? action : null;
   const rigClass = (part: string) => (rig ? `squirrel-${rig}-${part}` : undefined);
   // Holding the ฿ coin (the logo pose) fills the paw, so the mood's floating accessory is dropped.
+  const santaHat = resolvedSize >= 28 && viewBox === '0 0 100 100' && isChristmas();
   const showMoodAccessory = action !== 'hold-baht' && action !== 'hold-check' && !isTypingAction;
 
   return (
@@ -425,6 +426,8 @@ export function Mascot({
           />
         </g>
 
+        {/* Under the Santa hat the ears are tucked in: the shapes are as they were, only not shown (owner, 2026-12-02). */}
+        <g className={santaHat ? 'xm-ears' : undefined}>
         {/* Left Ear */}
         <path
           d="M38 35C35 25 39 18 42 18C45 18 45 27 42 35"
@@ -444,6 +447,7 @@ export function Mascot({
           d="M61 32C63 26 61 21 59 21C57 21 57 27 59 32"
           fill={colors.cheeks}
         />
+        </g>
 
         {/* Main Body & Head */}
         <circle cx="50" cy="52" r="22" fill={colors.body} />
@@ -922,7 +926,7 @@ export function Mascot({
         )}
         {hasGear && <ProGearFront uid={gearUid} full={fullGear && gear !== 'headset'} />}
         {/* The Santa hat of the Christmas theme, over the unchanged squirrel like its other outfits. */}
-        {resolvedSize >= 28 && viewBox === '0 0 100 100' && isChristmas() && <image className="xm-mascot-hat" href="/season/hat.svg" x="27" y="-9" width="46" height="36" transform="rotate(-5 50 10)" />}
+        {santaHat && <image className="xm-mascot-hat" href="/season/hat.svg" x="27" y="3" width="52" height="40.300" transform="rotate(-4 50 34)" />}
         </g>
       </svg>
     </div>

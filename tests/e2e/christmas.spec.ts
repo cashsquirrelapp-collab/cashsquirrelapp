@@ -12,8 +12,7 @@ async function start(page: Page, at: string, mode = 'light') {
     localStorage.setItem('krarok_cookie_consent', JSON.stringify({ v: 1, stats: false, at: '2026-11-01T00:00:00Z' })); }, mode);
   await page.route('**/api/**', route => route.fulfill({ status: 501, json: { error: 'Unmocked test endpoint' } }));
 }
-async function openApp(page: Page, size: { width: number; height: number }, at: string, mode = 'light') {
-  await start(page, at, mode);
+async function appRoutes(page: Page) {
   await page.route('**/api/auth', route => route.fulfill({ json: { session: { user } } }));
   await page.route('**/api/profile', route => route.fulfill({ json: { userId: user.id, publicId: 'SQ-1111111111', displayName: 'ผู้ใช้ตัวอย่าง' } }));
   await page.route('**/api/groups?*', route => route.fulfill({ json: { systemRole: 'user', groups: [], invitations: [], total: 0, page: 0 } }));
@@ -22,6 +21,10 @@ async function openApp(page: Page, size: { width: number; height: number }, at: 
     expenses: [{ id: 'e', name: 'ค่าเช่า', amount: 12540, category: 'อื่นๆ', date: '2026-12-01' }], goals: [], invoices: [], settings: { monthlyExpense: 0, monthlyRevenueGoal: 20000, savingsPercentage: 40, profileSetupCompleted: true, userPersona: 'freelance' },
     statuses: [{ id: 'done', label: 'จ่ายครบ', behavior: 'done' }, { id: 'pending', label: 'ยังไม่จ่าย', behavior: 'pending' }], job_types: ['Sponsored Post'], notif_settings: { enabled: false, pendingQueue: [] }, avatar_data_url: null, issuer_profile: null },
     versions: { cashflow_jobs: {}, cashflow_expenses: {}, cashflow_goals: {}, cashflow_invoices: {}, cashflow_documents: { settings: 1, statuses: 1, job_types: 1, notif_settings: 1 } }, subscription: { status: 'active', plan: 'pro_monthly', current_period_end: '2099-01-01T00:00:00Z' } } }));
+}
+async function openApp(page: Page, size: { width: number; height: number }, at: string, mode = 'light') {
+  await start(page, at, mode);
+  await appRoutes(page);
   await page.setViewportSize(size);
   await page.goto('/dashboard');
   await expect(page.locator('#work-value-label')).toBeVisible();
@@ -66,6 +69,28 @@ for (const { width, height } of [{ width: 1440, height: 800 }, { width: 1200, he
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.locator('.cl-hero .cl-btn.is-big').click();
     await expect(page).toHaveURL(/\/login/);
+  });
+}
+
+// Owner, 2026-12-02: the whole theme on phones, and no ears outside the hat.
+for (const { width, height, mode } of [{ width: 390, height: 844, mode: 'light' }, { width: 390, height: 844, mode: 'dark' }, { width: 320, height: 640, mode: 'light' }]) {
+  test(`the phone overview at ${width} (${mode}): red and snow, words clear, the ears tucked in`, async ({ page }) => {
+    await start(page, '2026-12-10T05:00:00Z', mode);
+    await appRoutes(page);
+    await page.setViewportSize({ width, height });
+    await page.goto('/dashboard');
+    await expect(page.locator('.ksm-net')).toBeVisible();
+    await page.clock.runFor(3000);
+    await expect(page.locator('.xm-p-santa')).toBeVisible();
+    await expect(page.locator('.xm-phone')).toBeVisible();
+    expect(await covered(page, '.xm-phone-top img', '.ksm-wordmark, .ksm-hello-text small, .ksm-hello-text b, .ksm-header .ksm-iconbtn')).toEqual([]);
+    // the trees stand behind the bar, whose words lie on its own glass
+    expect(await page.evaluate(() => Number(getComputedStyle(document.querySelector('.ksm-nav')!).zIndex) > Number(getComputedStyle(document.querySelector('.xm-phone')!).zIndex))).toBe(true);
+    expect(await page.evaluate(() => [...document.querySelectorAll('.xm-ears')].every(node => getComputedStyle(node).display === 'none'))).toBe(true);
+    expect(await page.evaluate(() => [...document.querySelectorAll('.xm-phone, .xm-phone-top')].every(node => node.getAttribute('aria-hidden') === 'true' && getComputedStyle(node).pointerEvents === 'none'))).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('button', { name: 'งาน', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'งานของฉัน' })).toBeVisible();
   });
 }
 

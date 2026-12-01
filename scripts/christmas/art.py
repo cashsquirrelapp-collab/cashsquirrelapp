@@ -20,6 +20,9 @@ save('hat', 124, 96, hat, lin('r', *RED))
 def flake(c, sw=5): 
     return f'<g stroke="{c}" stroke-width="{sw}" stroke-linecap="round" stroke-linejoin="round" fill="none">' + ''.join(f'<g transform="rotate({a} 50 50)"><path d="M50 50V6M50 18 40 9M50 18 60 9M50 33 36 22M50 33 64 22"/></g>' for a in range(0, 360, 60)) + '</g>'
 save('flake', 100, 100, flake('#E5BFA5')); save('flake-grey', 100, 100, flake('#DDD3CE')); save('flake-white', 100, 100, flake('#FFFFFF'))
+
+tile = ''.join(f'<g transform="translate({x} {y}) scale({k})" opacity=".28">{flake("#E5BFA5", 6)}</g>' for x, y, k in [(16, 30, .2), (150, 12, .13), (208, 104, .24), (80, 130, .14), (24, 206, .24), (140, 214, .16)])
+save('flakes-tile', 260, 260, tile)
 save('spark', 40, 40, '<path d="M20 2c2 11 5 15 18 18-13 3-16 7-18 18-2-11-5-15-18-18 13-3 16-7 18-18Z" fill="#F58B2E"/>')
 
 # trees: tiers of scalloped boughs, light from the upper left

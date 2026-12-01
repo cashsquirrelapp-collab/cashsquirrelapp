@@ -2,7 +2,8 @@
    over words or figures; cards keep their own surfaces. */
 .xm-shell, .xm-sidebar, .xm-banner, .xm-land { pointer-events: none; user-select: none; }
 /* A page left open past the last moment: gone at once, without a reload. */
-html:not([data-season="christmas"]) :is(.xm-shell, .xm-sidebar, .xm-banner, .xm-land, .xm-mascot-hat) { display: none !important; }
+html:not([data-season="christmas"]) :is(.xm-shell, .xm-sidebar, .xm-banner, .xm-land, .xm-phone, .xm-phone-top, .xm-mascot-hat) { display: none !important; }
+[data-season="christmas"] .xm-ears { display: none; }
 .xm-flake { position: absolute; }
 
 /* ── the app, computers and iPads with the sidebar ── */
@@ -83,3 +84,49 @@ html:not([data-season="christmas"]) :is(.xm-shell, .xm-sidebar, .xm-banner, .xm-
 }
 @media (max-width: 743px) { .xm-l-gift { left: -10px; bottom: 26px; } .xm-l-tree { right: -42px; bottom: 10px; } .xm-flake.is-spark { display: none; } }
 @media (prefers-reduced-motion: reduce) { .xm-l-snow { display: none; } }
+
+/* ── the app on phones (owner, 2026-12-02): the red header and card with snow, the squirrel with its present beside the
+   logo, cream page with pale flakes, and snow, trees and presents along the bottom behind the bar ── */
+.xm-phone, .xm-phone-top { display: none; }
+@media (max-width: 743px) {
+  html[data-season="christmas"] .ksm { --ksm-hero: #B5161A; --ksm-hero-mid: #C41E1E; --ksm-hero-end: #D63B35; }
+  html[data-season="christmas"]:not(.dark) .ksm { --ksm-page: #FEF3EB; }
+  html[data-season="christmas"] .ksm-home-scroller { background: url(/season/flakes-tile.svg) 0 0 / 260px 260px local; background-color: #FEF3EB; }
+  html[data-season="christmas"].dark .ksm-home-scroller { background: none; background-color: var(--bg); }
+  html[data-season="christmas"] .ksm-hero-clip { background: linear-gradient(165deg, #A81216 0%, #BE1B1D 55%, #CF302C 100%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 14px 30px rgba(130, 16, 16, 0.24); }
+  html[data-season="christmas"] .ksm-home .ksm-hero::before { content: ''; position: absolute; z-index: 2; left: 6px; right: 6px; top: -10px; height: 19px; background: url(/season/snowcap.svg) center / 100% 100% no-repeat; pointer-events: none; }
+  html[data-season="christmas"] .ksm-header-mascot { display: none; }
+  html[data-season="christmas"] .ksm-header.is-hero .ksm-brand { position: relative; }
+  html[data-season="christmas"] .ksm-header.is-hero .ksm-brand::before { content: ''; position: absolute; z-index: 1; left: -9px; top: -6px; width: 38px; height: 30px; background: url(/season/hat.svg) center / contain no-repeat; transform: rotate(-14deg) scaleX(-1); pointer-events: none; }
+  .xm-phone-top { display: block; position: absolute !important; inset: 0; pointer-events: none; overflow: hidden; }
+  .xm-phone-top .xm-flake { opacity: 0.5; }
+  .xm-phone-top .xm-p-santa { position: absolute; right: 98px; top: calc(max(10px, env(safe-area-inset-top, 0px)) - 2px); width: 58px; }
+  .xm-phone-top .xm-p-tree { position: absolute; right: 148px; top: calc(max(10px, env(safe-area-inset-top, 0px)) + 10px); width: 36px; }
+  html[data-season="christmas"] .ksm-home .ksm-quick { position: relative; }
+  html[data-season="christmas"] .ksm-home .ksm-quick-icon { position: relative; background: #FFE3DA; color: #C9281B; }
+  html[data-season="christmas"].dark .ksm-home .ksm-quick-icon { background: rgba(217, 41, 31, 0.22); color: #FF9D8C; }
+  html[data-season="christmas"] .ksm-home .ksm-quick.is-primary .ksm-quick-icon { background: #D5281F; color: #FFFFFF; box-shadow: 0 8px 18px rgba(200, 30, 24, 0.28); }
+  html[data-season="christmas"] .ksm-home .ksm-quick-icon::after { content: ''; position: absolute; right: -5px; top: -7px; width: 24px; height: 24px; background: center / contain no-repeat; }
+  html[data-season="christmas"] .ksm-home .ksm-quick:nth-child(1) .ksm-quick-icon::after { right: -10px; top: -13px; width: 38px; height: 30px; rotate: 12deg; background-image: url(/season/hat.svg); }
+  html[data-season="christmas"] .ksm-home .ksm-quick:nth-child(2) .ksm-quick-icon::after { background-image: url(/season/holly.svg); }
+  html[data-season="christmas"] .ksm-home .ksm-quick:nth-child(3) .ksm-quick-icon::after { background-image: url(/season/stocking.svg); height: 28px; top: -10px; }
+  html[data-season="christmas"] .ksm-home .ksm-quick:nth-child(4) .ksm-quick-icon::after { background-image: url(/season/ornament.svg); height: 30px; top: -12px; }
+  html[data-season="christmas"] .ksm-home .ksm-notice { position: relative; overflow: visible; }
+  html[data-season="christmas"] .ksm-home .ksm-notice::after { content: ''; position: absolute; left: -9px; top: -14px; width: 40px; height: 29px; background: url(/season/holly.svg) center / contain no-repeat; }
+  html[data-season="christmas"] .ksm-nav-item[aria-current="page"] { background: #FFD9CF; color: #C9281B; }
+  html[data-season="christmas"].dark .ksm-nav-item[aria-current="page"] { background: rgba(217, 41, 31, 0.28); color: #FF9D8C; }
+  /* the + squirrel: its ears tucked in under the hat too */
+  html[data-season="christmas"] .ksm-squirrel { color: #D5281F; filter: drop-shadow(0 4px 8px rgba(200, 30, 24, 0.28)); }
+  html[data-season="christmas"] .ksm-squirrel svg > path:nth-of-type(-n+2) { display: none; }
+  html[data-season="christmas"] .ksm-squirrel::after { content: ''; position: absolute; left: 3px; top: -13px; width: 56px; height: 43px; background: url(/season/hat.svg) center / contain no-repeat; transform: rotate(-4deg); pointer-events: none; }
+  html[data-season="christmas"] .ksm-nav-add > span:last-child { color: #C9281B; }
+  html[data-season="christmas"].dark .ksm-nav-add > span:last-child { color: #FF9D8C; }
+  .xm-phone { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 49; height: calc(96px + env(safe-area-inset-bottom, 0px)); pointer-events: none; overflow: visible; }
+  .xm-phone::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(62px + env(safe-area-inset-bottom, 0px)); background: url(/season/ground.svg) center bottom / 170% 100% no-repeat; }
+  .xm-phone img { position: absolute; bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }
+  .xm-phone img { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+  .xm-phone .xm-p-left { left: -22px; width: 54px; } .xm-phone .xm-p-left2 { left: 16px; width: 36px; } .xm-phone .xm-p-gift { display: none; } .xm-phone .xm-p-right { right: -24px; width: 54px; }
+  .dark .xm-phone::after { opacity: 0.14; } .dark .xm-phone img { opacity: 0.75; }
+  body:has(.fbc.is-mobile, .asx.is-mobile) .xm-phone { display: none; }
+  @media (max-width: 374px) { .xm-phone-top .xm-p-tree { display: none; } .xm-phone-top .xm-p-santa { right: 92px; width: 50px; } }
+}

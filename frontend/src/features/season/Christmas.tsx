@@ -49,6 +49,27 @@ export function ChristmasBanner() {
   );
 }
 
+/** Phones: in the overview's red header, the squirrel with its present between the logo and the bell. */
+export function ChristmasPhoneTop() {
+  if (!isChristmas()) return null;
+  return (
+    <span className="xm-phone-top" aria-hidden="true">
+      <Flakes name="flake-white" at={[['46%', '10%', 11], ['75%', '50%', 13], ['97%', '40%', 9]]} />
+      <Img name="tree-small.svg" className="xm-p-tree" /><Img name="santa-gift.webp" className="xm-p-santa" />
+    </span>
+  );
+}
+
+/** Phones: snow, trees and a present along the bottom, behind the bar. */
+export function ChristmasPhone() {
+  if (!isChristmas()) return null;
+  return (
+    <div className="xm-phone" aria-hidden="true">
+      <Img name="tree.svg" className="xm-p-left" /><Img name="tree-small.svg" className="xm-p-left2" /><Img name="gift-red.svg" className="xm-p-gift" /><Img name="tree-snow.svg" className="xm-p-right" />
+    </div>
+  );
+}
+
 /** The landing's first screen. */
 export function ChristmasLanding() {
   if (!isChristmas()) return null;
