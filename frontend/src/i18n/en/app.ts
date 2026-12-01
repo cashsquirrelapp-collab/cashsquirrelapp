@@ -16,7 +16,7 @@ export const app: Record<string, string> = {
   'ข้อมูลจากไฟล์สำรองถูกกู้คืนเรียบร้อย': 'Your data has been restored from the backup file.',
   'ความปลอดภัยและการเก็บข้อมูล:': 'Security and storage:',
   'คุณต้องการออกจากระบบจากแอปพลิเคชันหรือไม่?': 'Do you want to sign out?',
-  'คุณได้รับสิทธิ์ Pro จากผู้ดูแล จึงยังไม่ต้องสมัครผ่าน Stripe': 'You have Pro access granted by an administrator, so there is no need to subscribe through Stripe.',
+  'คุณได้รับสิทธิ์ Pro จากผู้ดูแล จึงยังไม่ต้องสมัคร': 'You have Pro from the administrator, so you do not need to subscribe',
   'งานอยู่ในสถานะรอรับเงิน': 'The job is now awaiting payment.',
   'จัดการการสมัครสมาชิก': 'Manage membership',
   'อัปเกรด Pro': 'Upgrade to Pro',

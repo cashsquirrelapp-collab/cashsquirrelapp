@@ -110,7 +110,7 @@ export function DirectQrModal({ period, tier = 'pro', checkout, status, error, o
       {!error && status === 'pending' && <p role="status" className="mt-4 flex items-center justify-center gap-2 text-xs text-brand-muted"><LoaderCircle size={15} className="shrink-0 animate-spin" />{tr("รอรับชำระ · เปิดแอปธนาคารแล้วสแกน QR")}</p>}
       <p className="mt-3 text-center text-xs text-brand-muted">{plus ? tr("ชำระสำเร็จแล้ว Plus เปิดอัตโนมัติ · ไม่ต่ออายุอัตโนมัติ") : tr("ชำระสำเร็จแล้ว Pro เปิดอัตโนมัติ · ไม่ต่ออายุอัตโนมัติ")}</p>
       <button type="button" onClick={onClose} className="mt-4 w-full rounded-xl border border-brand-border px-4 py-3 text-sm dark:border-white/10">{tr("ปิดหน้าต่าง")}</button>
-      <p className="mt-4 flex items-center justify-center gap-1 text-xs text-brand-muted"><ShieldCheck size={14} />{tr("รับชำระเงินอย่างปลอดภัยผ่าน Stripe")}</p>
+      <p className="mt-4 flex items-center justify-center gap-1 text-xs text-brand-muted"><ShieldCheck size={14} />{tr("รับชำระเงินอย่างปลอดภัย")}</p>
     </div>
   </Modal>;
 }

@@ -47,7 +47,7 @@ function AmountSummary({ amount, note, parts }: { amount: string; note?: React.R
     {note && <p className="mt-2 text-[12px] leading-relaxed text-brand-muted">{note}</p>}
   </div>;
 }
-const SecureNote = () => <p className="mt-4 flex items-center justify-center gap-1.5 text-[12px] text-brand-muted"><LockKeyhole size={13}/> {tr("ชำระอย่างปลอดภัยผ่าน Stripe")}</p>;
+const SecureNote = () => <p className="mt-4 flex items-center justify-center gap-1.5 text-[12px] text-brand-muted"><LockKeyhole size={13}/> {tr("ชำระอย่างปลอดภัย")}</p>;
 
 export function CardPaymentModal({ checkout, busy, onOptions, onClose, onComplete }: {
   checkout: EmbeddedPayment; busy: boolean;

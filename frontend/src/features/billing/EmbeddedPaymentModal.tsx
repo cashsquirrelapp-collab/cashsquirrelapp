@@ -64,7 +64,7 @@ export function EmbeddedPaymentModal({ checkout, onClose, onComplete, onRetry }:
           <button type="button" onClick={onRetry} className={uiPrimaryButton}>{tr("เปิดหน้าชำระใหม่")}</button>
         </div> : !ready && <p role="status" className="py-8 text-center text-brand-muted">{tr("กำลังเปิดหน้าชำระ…")}</p>}
       <div ref={mount} data-testid="embedded-payment" className={completed || expired || error ? 'hidden' : 'overflow-hidden rounded-xl bg-white'} />
-      <p className="mt-4 text-center text-xs text-brand-muted">{tr("ชำระเงินอย่างปลอดภัยผ่าน Stripe · ข้อมูลบัตรส่งตรงถึง Stripe")}</p>
+      <p className="mt-4 text-center text-xs text-brand-muted">{tr("ชำระเงินอย่างปลอดภัย · ข้อมูลบัตรส่งตรงถึงผู้ให้บริการรับชำระเงิน")}</p>
     </div>
   </Modal>;
 }

@@ -1722,7 +1722,7 @@ export default function App() {
     }
 
     if (subscription?.plan === 'admin_grant') {
-      triggerAlert(tr("บัญชีนี้เป็น Pro อยู่แล้ว"), tr("คุณได้รับสิทธิ์ Pro จากผู้ดูแล จึงยังไม่ต้องสมัครผ่าน Stripe"));
+      triggerAlert(tr("บัญชีนี้เป็น Pro อยู่แล้ว"), tr("คุณได้รับสิทธิ์ Pro จากผู้ดูแล จึงยังไม่ต้องสมัคร"));
       return;
     }
     if (billingBusy) return;
