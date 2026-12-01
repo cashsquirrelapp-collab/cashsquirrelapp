@@ -19,8 +19,8 @@
 .push-items { display: grid; gap: 6px; margin: 0; padding: 10px 0 0; border-top: 1px solid var(--border); list-style: none; font-size: 12.5px; line-height: 1.65; color: var(--text); }
 .push-items li { display: flex; align-items: flex-start; gap: 8px; }
 .push-items li::before { content: ""; flex: none; width: 6px; height: 6px; margin-top: 7px; border-radius: 999px; background: #E65F2B; }
-.push-items li.is-locked { color: var(--muted); }
-.push-items li.is-locked::before { background: var(--border); }
+.push-items.is-locked { color: var(--muted); }
+.push-items.is-locked li::before { background: var(--border); }
 .push-upgrade { justify-self: start; }
 .push-link { justify-self: start; min-height: 32px; padding: 0; border: 0; background: none; font-size: 12.5px; font-weight: 600; line-height: 1.6; color: #C24A16; text-align: left; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .dark .push-link { color: #FFA473; }

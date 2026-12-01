@@ -159,7 +159,11 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) 
     await expect(page.getByRole('switch')).toHaveCount(1);
     await expect(all).toHaveAttribute('aria-checked', 'false');
     // A free account: what the paid plans add is listed, with one way to upgrade.
-    await expect(panel.getByRole('button', { name: 'อัปเกรดเพื่อรับครบทุกอย่าง' })).toBeVisible();
+    const paid = page.getByTestId('push-paid');
+    await expect(paid.getByRole('heading', { name: 'เพิ่มได้ในแพ็กเกจ Plus และ Pro' })).toBeVisible();
+    await expect(paid.locator('li')).toHaveCount(3);
+    await expect(panel.locator('.push-items li')).toHaveCount(1);
+    await expect(paid.getByRole('button', { name: 'ดูแพ็กเกจ' })).toBeVisible();
     await all.click();
     await expect(all).toHaveAttribute('aria-checked', 'true');
     await panel.getByRole('button', { name: 'ส่งทดสอบ' }).click();

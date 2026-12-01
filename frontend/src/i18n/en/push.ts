@@ -1,5 +1,8 @@
 // Web notifications and ตั้งค่าให้ครบ, the setup wheel (2026-12-02).
 export const push: Record<string, string> = {
+  'เพิ่มได้ในแพ็กเกจ Pro': 'More with Pro',
+  'เพิ่มได้ในแพ็กเกจ Plus และ Pro': 'More with Plus and Pro',
+  'ดูแพ็กเกจ': 'See the plans',
   'การแจ้งเตือนทั้งหมด': 'All notifications',
   'เปิดครั้งเดียว ได้ทุกการแจ้งเตือน': 'One switch for every notification',
   'เปิดอยู่': 'On',
@@ -10,7 +13,6 @@ export const push: Record<string, string> = {
   'เครดิตเทอมและวันส่งงาน ทางอีเมลและ LINE ประมาณ 08:00 น.': 'Credit terms and delivery dates by email and LINE, about 08:00',
   'สรุปการเงินรายเดือน ทุกวันที่ 1': 'Monthly money summary, on the 1st',
   'งานที่ยังรอใบ 50 ทวิ ทาง LINE ทุกวันที่ 1': 'Jobs still waiting for a 50 Tawi, in LINE on the 1st',
-  'อัปเกรดเพื่อรับครบทุกอย่าง': 'Upgrade to get them all',
   'บนเครื่องนี้แจ้งทีละรายการ พร้อมชื่อลูกค้าและยอดเงิน': 'This device gets one notification per item, with client names and amounts',
   'บนเครื่องนี้แจ้งสรุปจำนวนรายการ': 'This device gets a count only',
   'ซ่อนชื่อลูกค้าและยอดเงินบนหน้าจอ': 'Hide client names and amounts',

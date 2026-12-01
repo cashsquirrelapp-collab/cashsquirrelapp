@@ -21,7 +21,8 @@ interface Props {
 
 /**
  * ตั้งค่า › การแจ้งเตือน (owner, 2026-12-02: one switch, "ไม่ต้องมีเปิดหลายสวิตช์"): it turns on this device's notifications and
- * every reminder and report the plan has, and off turns them all off. What is included is listed, without switches.
+ * every reminder and report the plan has, and off turns them all off. What is included is listed, without switches; what
+ * a paid plan would add stands apart in its own box (owner: "ของพวกโปรก็แยกไว้ต่างหาก").
  */
 export function PushPanel({ account, settings, pro, paid, wht50, onChange, onUpgrade }: Props) {
   const push = usePush(account);
@@ -67,7 +68,10 @@ export function PushPanel({ account, settings, pro, paid, wht50, onChange, onUpg
     ...(wht50 ? [{ text: tr("งานที่ยังรอใบ 50 ทวิ ทาง LINE ทุกวันที่ 1"), need: pro ? null : 'Pro' as const }] : []),
   ];
 
+  const mine = items.filter(item => !item.need), paidOnly = items.filter(item => item.need);
+
   return (
+    <>
     <section className={`${uiSurface} push-panel`} data-testid="push-panel" aria-label={tr("การแจ้งเตือนทั้งหมด")}>
       <div className="push-panel-head" data-guide-target={pro ? 'notif-digest' : undefined}>
         <BellTile size={34} />
@@ -79,9 +83,8 @@ export function PushPanel({ account, settings, pro, paid, wht50, onChange, onUpg
       </div>
       {some && <button type="button" className="push-link" onClick={turnOff}>{tr("ปิดทั้งหมด")}</button>}
       <ul className="push-items">
-        {items.map(item => <li key={item.text} className={item.need ? 'is-locked' : undefined}><span>{item.text}</span>{item.need && <ProBadge name={item.need} />}</li>)}
+        {mine.map(item => <li key={item.text}><span>{item.text}</span></li>)}
       </ul>
-      {!pro && <button type="button" className={`${uiSecondaryButton} push-action push-upgrade`} onClick={onUpgrade}>{tr("อัปเกรดเพื่อรับครบทุกอย่าง")}</button>}
       {push.error !== null && <p role="alert" className="push-note is-red">{push.error || tr("เปิดการแจ้งเตือนไม่สำเร็จ กรุณาลองอีกครั้ง")}</p>}
       {push.status !== 'loading' && !deviceCounts && <PushHelp status={push.status} />}
       {push.status === 'on' && (
@@ -94,5 +97,15 @@ export function PushPanel({ account, settings, pro, paid, wht50, onChange, onUpg
         </div>
       )}
     </section>
+    {paidOnly.length > 0 && (
+      <section className={`${uiSurface} push-panel`} data-testid="push-paid" aria-labelledby="push-paid-title">
+        <h3 id="push-paid-title">{paid ? tr("เพิ่มได้ในแพ็กเกจ Pro") : tr("เพิ่มได้ในแพ็กเกจ Plus และ Pro")}</h3>
+        <ul className="push-items is-locked">
+          {paidOnly.map(item => <li key={item.text}><span>{item.text}</span>{item.need && <ProBadge name={item.need} />}</li>)}
+        </ul>
+        <button type="button" className={`${uiSecondaryButton} push-action push-upgrade`} onClick={onUpgrade}>{tr("ดูแพ็กเกจ")}</button>
+      </section>
+    )}
+    </>
   );
 }

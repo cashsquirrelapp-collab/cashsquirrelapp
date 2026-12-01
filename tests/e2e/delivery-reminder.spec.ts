@@ -45,6 +45,8 @@ for (const size of [{ name: 'computer', width: 1440, height: 900 }, { name: 'pho
     const { posts } = await open(page, size);
     const all = page.getByRole('switch', { name: 'การแจ้งเตือนทั้งหมด' });
     await expect(page.getByRole('switch')).toHaveCount(1);
+    // A Pro account has everything: no box of things to buy.
+    await expect(page.getByTestId('push-paid')).toHaveCount(0);
     // The payment reminder is on, the monthly report is not: partly on.
     await expect(all).toHaveAttribute('aria-checked', 'false');
     await expect(page.getByTestId('push-panel')).toContainText('เปิดอยู่บางส่วน');
