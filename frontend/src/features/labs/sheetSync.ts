@@ -1,3 +1,4 @@
+import { finishedStageQuietly } from '../../../../shared/jobStage';
 import type { Expense, Job, SheetSeen, StatusOption } from '../../../../shared/types';
 import type { LiveCell, LiveTab, SheetLink, SheetMap } from '../../../../shared/googleSheets';
 import { isExampleText, type DeletedRecordRow } from '../../../../shared/sheetRow';
@@ -226,13 +227,22 @@ export function planSheetSync(input: {
     claimed.add(match.id);
     matchedCount.set(key, (matchedCount.get(key) ?? 0) + 1);
     const fields: Partial<Job> = {};
-    const { direction, sig } = directionOf(match, sheetJob, sigFields, linked(match), 'job');
+    // The sheet has no column for the work stage; its isPosted is a guess from the date and the payment. Once the person set
+    // the stage themselves the guess neither counts as a difference nor moves it back (owner, 2026-12-01).
+    const own = match.stageByHand ? { ...match, isPosted: sheetJob.isPosted } : match;
+    const { direction, sig } = directionOf(own, sheetJob, sigFields, linked(match), 'job');
     if (direction === 'push') push.push({ id: match.id, before: { kind: 'job', fileId, tab: row.sheet, row: row.rowNumber, name: sheetJob.name, amount: Number(sheetJob.value) || 0 } });
     if (direction === 'pull') {
       for (const field of owned) {
+        if (field === 'isPosted' && match.stageByHand) continue;
         const value = (sheetJob as Partial<Job>)[field];
         if (value === undefined || (DATE_FIELDS.has(field) && !value)) continue;
         if (!sameValue(match[field], value)) (fields as Record<string, unknown>)[field] = value;
+      }
+      // Marked received in full in the sheet: the work is finished too, as everywhere else.
+      if (match.pending > 0 && fields.pending === 0 && fields.isPosted === undefined) {
+        const { isPosted } = finishedStageQuietly({ ...match, ...fields }, fields.payDate || input.today);
+        if (isPosted) fields.isPosted = true;
       }
       // The amount or the withholding changed but the sheet says nothing of payment: what is still owed follows.
       if (!owned.includes('pending') && ('value' in fields || 'whtAmount' in fields)) {

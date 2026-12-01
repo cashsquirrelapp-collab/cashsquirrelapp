@@ -8,8 +8,10 @@ import { expect, test, type Page } from '@playwright/test';
 test.use({ serviceWorkers: 'block' });
 
 const user = { id: '44444444-4444-4444-8444-444444444444', email: 'live@example.test', role: 'user', created_at: '2026-01-01T00:00:00Z', user_metadata: {} };
+// This month, so the jobs stay on the งาน page's เดือนนี้ whenever the suite runs (they left it on 1 Dec 2026).
+const ym = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 7);
 const job = (id: string, name: string) => ({ id, name, client: 'ลูกค้าตัวอย่าง', type: 'ยังไม่ระบุ', note: '', value: 5000, received: 0, pending: 5000, status: 'pending', paymentStatus: 'unpaid',
-  creditTerm: 15, isPosted: false, postDate: '2026-11-20', payDate: '2026-12-05', whtRate: 0, whtAmount: 0, startDate: '2026-11-10', excludeHolidays: false, installments: [] });
+  creditTerm: 15, isPosted: false, postDate: `${ym}-20`, payDate: `${ym}-28`, whtRate: 0, whtAmount: 0, startDate: `${ym}-10`, excludeHolidays: false, installments: [] });
 const settings = { monthlyExpense: 0, monthlyRevenueGoal: 0, savingsPercentage: 40, profileSetupCompleted: true, userPersona: 'freelance' };
 const statuses = [{ id: 'done', label: 'จ่ายเงินครบแล้ว', behavior: 'done' }, { id: 'partial', label: 'มัดจำแล้ว', behavior: 'partial' }, { id: 'pending', label: 'ยังไม่จ่าย', behavior: 'pending' }];
 const snapshotOf = (jobs: ReturnType<typeof job>[]) => ({ jobs, expenses: [], goals: [], invoices: [], settings, statuses, job_types: ['ยังไม่ระบุ'],

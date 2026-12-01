@@ -1,9 +1,10 @@
+import { finishedStageQuietly } from '../../../shared/jobStage.js';
 import type { Job, StatusOption } from '../../../shared/types.js';
 import { isValidDateKey } from '../../../shared/incomeExport.js';
 import { isValidWhtRate, jobWhtAmount, roundMoney, whtAmountFor } from '../../../shared/wht.js';
 
 type FinancialJob = Pick<Job, 'value' | 'received'> &
-  Partial<Pick<Job, 'pending' | 'status' | 'payDate' | 'whtRate' | 'whtAmount' | 'paymentStatus' | 'dueDate' | 'depositDate' | 'depositAmount' | 'installments'>>;
+  Partial<Pick<Job, 'isPosted' | 'postDate' | 'pending' | 'status' | 'payDate' | 'whtRate' | 'whtAmount' | 'paymentStatus' | 'dueDate' | 'depositDate' | 'depositAmount' | 'installments'>>;
 export type JobFinancialEditResult =
   | { ok: true; patch: Partial<Job>; changes: { label: string; value: string }[] }
   | { ok: false; error: string; missing?: string[] };
@@ -19,7 +20,8 @@ const statusFor = (job: FinancialJob, statuses: readonly StatusOption[], target:
     : statuses.find(item => item.id === target && item.behavior === target)?.id
       ?? statuses.find(item => item.behavior === target && item.id !== 'installment')?.id ?? target;
 
-/** Compute one reviewed replacement from an authenticated snapshot; never writes or changes delivery state.
+/** Compute one reviewed replacement from an authenticated snapshot; never writes. A job in progress
+ * paid in full becomes finished (owner, 2026-12-01), unless its delivery day is still ahead or the request says otherwise.
  * received_amount is the total received so far, not an additional transfer. Multiple dated partial
  * receipts need the installment editor: the single-deposit schema cannot preserve that history.
  */
@@ -97,6 +99,10 @@ export function calculateJobFinancialEdit(
     if (payment === 'paid' && date(job.depositDate) && receiptDate < job.depositDate) return fail('วันที่รับยอดครบต้องไม่ก่อนวันที่รับมัดจำเดิม');
     if (payment === 'paid') {
       Object.assign(patch, { status: statusFor(job, statuses, 'done'), paymentStatus: 'paid', payDate: receiptDate });
+      // Paid in full finishes the job (owner, 2026-12-01) unless the same request says where the work stands.
+      const stage = wasPaid || args.delivered !== undefined ? {} : finishedStageQuietly(job, receiptDate);
+      Object.assign(patch, stage);
+      if (stage.isPosted) changes.push({ label: 'สถานะงาน', value: 'กำลังทำ → เสร็จแล้ว' });
       if (date(job.depositDate) && job.depositAmount === undefined) patch.depositAmount = received;
       if (date(job.depositDate) && received > 0) changes.push({ label: 'มัดจำเดิมที่เก็บไว้', value: `${baht(job.depositAmount ?? received)} · ${job.depositDate}` });
     } else {

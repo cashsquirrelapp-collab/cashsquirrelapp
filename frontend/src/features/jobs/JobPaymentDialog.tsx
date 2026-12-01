@@ -5,6 +5,7 @@ import { jobNetReceivable, roundMoney } from '../../../../shared/wht';
 import { formatCurrency } from '../../utils';
 import NumberInput from '../../components/ui/NumberInput';
 
+import { finishedStage } from '../../../../shared/jobStage';
 import { tr } from '../../i18n/tr';
 export type PaymentMode = 'full' | 'partial';
 
@@ -40,6 +41,7 @@ export default function JobPaymentDialog({ job, initialMode, allowPartial, allow
   const [mode, setMode] = React.useState<PaymentMode>(initialMode);
   const [amount, setAmount] = React.useState('');
   const [date, setDate] = React.useState(todayKey());
+  const [finished, setFinished] = React.useState(true);
 
   const onCloseRef = React.useRef(onClose);
   onCloseRef.current = onClose;
@@ -51,6 +53,7 @@ export default function JobPaymentDialog({ job, initialMode, allowPartial, allow
     setMode(!allowFull ? 'partial' : !allowPartial ? 'full' : initialMode);
     setAmount('');
     setDate(todayKey());
+    setFinished(true);
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onCloseRef.current(); };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -77,8 +80,8 @@ export default function JobPaymentDialog({ job, initialMode, allowPartial, allow
         pending: 0,
         paymentStatus: 'paid',
         payDate: date,
-        // The work stage is left as it is: clients sometimes pay in full before delivery, and the
-        // job stays "กำลังทำ" (already paid) until it is marked as delivered.
+        // Paid in full finishes the job (owner, 2026-12-01). A client who paid before delivery: ยังทำอยู่ keeps it in progress.
+        ...(job.isPosted === false ? (finished ? { ...finishedStage(job, date), stageByHand: true } : { stageByHand: true }) : {}),
       }, tr("รับเงินครบแล้ว"));
     } else {
       onConfirm({
@@ -157,6 +160,16 @@ export default function JobPaymentDialog({ job, initialMode, allowPartial, allow
             className="h-11 w-full rounded-[10px] border border-brand-border bg-brand-white px-3 text-sm text-brand-text outline-none focus:border-[#E65F2B] dark:bg-neutral-950"
           />
         </label>
+
+        {mode === 'full' && job.isPosted === false && (
+          <div>
+            <span className="mb-1.5 block text-xs font-medium text-brand-text">{tr("สถานะงาน")}</span>
+            <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label={tr("สถานะงาน")}>
+              <button type="button" role="radio" aria-checked={finished} onClick={() => setFinished(true)} className={segment(finished)}>{tr("เสร็จแล้ว")}</button>
+              <button type="button" role="radio" aria-checked={!finished} onClick={() => setFinished(false)} className={segment(!finished)}>{tr("ยังทำอยู่")}</button>
+            </div>
+          </div>
+        )}
 
         {error && (mode === 'full' || amount !== '') && (
           <p role="alert" className="text-xs text-[#C43A3A] dark:text-rose-300">{error}</p>

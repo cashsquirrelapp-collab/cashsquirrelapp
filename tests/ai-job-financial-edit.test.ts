@@ -34,14 +34,14 @@ function refused(source: Job, args: Record<string, unknown>) {
   return result;
 }
 
-test('no withholding and fully paid form one validated patch, preserving delivery and showing the financial consequences', () => {
+test('no withholding and fully paid form one validated patch, finishing the job and showing the financial consequences', () => {
   const result = successful(job(), { wht_rate: 0, payment_status: 'paid' });
   assert.deepEqual([result.record.whtRate, result.record.whtAmount, result.record.received, result.record.pending, result.record.status, result.record.paymentStatus, result.record.payDate], [0, 0, 10000, 0, 'done', 'paid', today]);
-  assert.equal(result.record.isPosted, false);
+  assert.equal(result.record.isPosted, true, 'paid in full finishes the job (owner, 2026-12-01)');
   assert.equal(result.record.postDate, '2026-10-20');
   assert.equal(result.record.note, 'keep');
-  assert.equal(result.patch.isPosted, undefined);
-  assert.equal(result.patch.postDate, undefined);
+  assert.equal(successful(job({ postDate: '2099-01-01' }), { payment_status: 'paid' }).record.isPosted, false, 'a delivery day still ahead keeps its reminder');
+  assert.equal(successful(job(), { payment_status: 'paid', delivered: false }).record.isPosted, false);
   const review = JSON.stringify(result.changes);
   for (const text of ['3%', '0%', '฿300', '฿10,000', '฿9,700', 'ยอดรับสะสม', 'ยอดคงค้าง', today, 'รับครบแล้ว']) assert.ok(review.includes(text), text);
   assert.deepEqual(sumIncome(incomeRowsForYear([result.record], 2026)), { gross: 10000, received: 10000, wht: 0 });

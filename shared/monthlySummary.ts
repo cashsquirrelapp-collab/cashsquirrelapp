@@ -166,11 +166,12 @@ export interface WorkValueBreakdown {
 // received + pending + otherMonths so the banner can show where the number comes from.
 /**
  * The date a job is listed under on the งาน page's month filter (frontend jobs/jobSort.ts uses it): work in progress by its
- * delivery date (else start date), delivered work by its payment date (the day the money came once paid), else delivery or
+ * delivery date (else start date) until the money is all in (then the day it came, owner 2026-12-01: ฿1,000 received in
+ * December while มูลค่างานเดือนนี้ said ฿0), delivered work by its payment date (the day the money came once paid), else delivery or
  * start date.
  */
 export const jobMonthDate = (job: Job): string =>
-  job.isPosted === false ? job.postDate || job.startDate || ''
+  job.isPosted === false && !(job.received > 0 && job.pending <= 0 && job.payDate) ? job.postDate || job.startDate || ''
     : job.payDate || job.postDate || job.startDate || '';
 
 export interface WorkValueRow {

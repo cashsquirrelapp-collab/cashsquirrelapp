@@ -444,6 +444,8 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .dark .ksm-jobcard.is-overdue .ksm-badge:not(.is-success):not(.is-emphasis) { background: rgba(255, 255, 255, 0.06); }
 .ksm-badge.is-success { background: var(--ksm-success-soft); color: var(--ksm-text); }
 .ksm-statepill { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 8px; font-size: 12px; font-weight: 600; line-height: 1.5; white-space: nowrap; }
+.ksm-stateswitch { display: inline-flex; margin: -8px 0; padding: 8px 0; cursor: pointer; }
+.ksm-stateswitch .ksm-statepill { gap: 2px; }
 .ksm-statepill.is-working { background: rgba(14, 165, 233, 0.1); color: #0369A1; }
 .ksm-statepill.is-awaiting, .ksm-statepill.is-paid { background: rgba(16, 185, 129, 0.1); color: #047857; }
 .ksm-statepill.is-closed { background: var(--ksm-muted); color: var(--ksm-secondary); }

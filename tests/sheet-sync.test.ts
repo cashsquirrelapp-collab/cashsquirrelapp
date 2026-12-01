@@ -189,6 +189,22 @@ test('sheet sync: whichever side changed since they last agreed wins; the app\'s
   assert.equal(sync(legacy, ROWS).update.find(update => update.id === logo.id)?.fields.value, 5000);
 });
 
+// Owner, 2026-12-01: the work stage is switched in the app; the sheet has no column for it, only a guess.
+test('sheet sync: a stage the person set is neither pushed over and over nor moved back by the sheet', () => {
+  const first = apply([], sync([], ROWS));
+  const signed = apply(first, sync(first, ROWS));
+  const logo = signed.find(job => job.name === 'ออกแบบโลโก้ร้านกาแฟ')!;
+  const switched = signed.map(job => (job.id === logo.id ? { ...job, isPosted: !job.isPosted, stageByHand: true } : job));
+  const read = sync(switched, ROWS);
+  assert.deepEqual(read.push, []);
+  assert.equal(read.update.find(update => update.id === logo.id)?.fields.isPosted, undefined);
+  // The row edited afterwards: its amount is taken, the stage stays as the person set it.
+  const edited = ROWS.map(row => (row[1].text === 'ออกแบบโลโก้ร้านกาแฟ' ? [row[0], row[1], row[2], cell('7,000'), ...row.slice(4)] : row));
+  const fields = sync(switched, edited).update.find(update => update.id === logo.id)!.fields;
+  assert.equal(fields.value, 7000);
+  assert.equal(fields.isPosted, undefined);
+});
+
 // Owner, 2026-11-24: "แก้ไขในเว็บหรือชีต … ลิ้งกันโดยไม่เด้งกลับ". A write from the app left the link with no fingerprint, so a
 // change made again before the next reading (in LINE, on another device) was undone by the sheet's older values.
 test('sheet sync: after the app wrote a row, a later change in the app is written again, never undone; agreeing signs the link', () => {

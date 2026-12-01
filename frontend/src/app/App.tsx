@@ -2610,7 +2610,7 @@ export default function App() {
       fireMascot({
         mood: 'happy',
         title: tr("บันทึกการส่งงานแล้ว"),
-        message: tr("งานอยู่ในสถานะรอรับเงิน"),
+        message: (updated.pending ?? oldJob?.pending ?? 0) > 0 ? tr("งานอยู่ในสถานะรอรับเงิน") : tr("งานนี้รับเงินครบและปิดงานแล้ว"),
       });
     } else if (wasPartialPayment) {
       fireMascot({

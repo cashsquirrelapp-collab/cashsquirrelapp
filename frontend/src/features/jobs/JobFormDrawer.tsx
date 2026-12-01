@@ -329,7 +329,8 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
       const depositPatch = payment === 'partial' && receivedFinal > 0
         ? { depositDate: depositDate || todayStr(), depositAmount: receivedFinal }
         : receivedFinal > 0 ? {} : { depositDate: null, depositAmount: 0 };
-      onEdit(job.id, { ...paymentStatusPatch, ...depositPatch, ...fields });
+      const stagePatch = (job.isPosted !== false) !== isPosted ? { stageByHand: true } : {};
+      onEdit(job.id, { ...paymentStatusPatch, ...depositPatch, ...stagePatch, ...fields });
     } else {
       onAdd({
         ...fields,
@@ -575,7 +576,11 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
             type="button"
             role="radio"
             aria-checked={payment === option.key}
-            onClick={() => { setPayment(option.key); clearError('received'); clearError('installments'); }}
+            onClick={() => {
+              setPayment(option.key); clearError('received'); clearError('installments');
+              // Paid in full finishes the job (owner, 2026-12-01); สถานะงาน above can be set back to กำลังทำ.
+              if (option.key === 'paid' && payment !== 'paid' && !isPosted) { setIsPosted(true); if (!postDate) setPostDate(todayStr()); clearError('postDate'); }
+            }}
             className={segment(payment === option.key)}
           >
             {tr(option.label)}

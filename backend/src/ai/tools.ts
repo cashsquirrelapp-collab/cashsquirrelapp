@@ -1,3 +1,4 @@
+import { finishedStageQuietly } from '../../../shared/jobStage.js';
 import { clientStandings, collectionDraft } from './collections.js';
 import { weekPlan, weekPlanFacts } from './weekPlan.js';
 import { randomUUID } from 'node:crypto';
@@ -758,7 +759,7 @@ export function createToolbox(context: ToolContext) {
           const nextDue = left.filter(row => row.dueDate).map(row => row.dueDate as string).sort()[0] || null;
           const done = left.length === 0 || receivedNow >= net;
           const record = { ...job, installments: rows, received: receivedNow, pending: roundMoney(Math.max(0, net - receivedNow)), payDate: nextDue,
-            paymentStatus: done ? 'paid' : 'partial', lastActivityAt: new Date().toISOString() };
+            paymentStatus: done ? 'paid' : 'partial', ...(done ? finishedStageQuietly(job, date) : {}), lastActivityAt: new Date().toISOString() };
           return propose('record_payment', job, record, done ? 'บันทึกรับเงินครบทุกงวด' : `บันทึกรับ${ticked.map(row => row.label).join(' ')}`, [
             { label: 'งาน', value: job.name }, { label: 'ลูกค้า', value: job.client || '-' },
             ...ticked.map(row => ({ label: `รับ${row.label}`, value: `${baht(row.amount)} · ${thaiDate(date)}` })),
@@ -775,7 +776,7 @@ export function createToolbox(context: ToolContext) {
           const record = { ...job, status: 'partial', received: amount, pending: roundMoney(Math.max(0, net - amount)), paymentStatus: 'partial', depositDate: date, depositAmount: amount, lastActivityAt: new Date().toISOString() };
           return propose('record_payment', job, record, 'บันทึกรับเงินบางส่วน', [{ label: 'งาน', value: job.name }, { label: 'รับแล้ว', value: baht(amount) }, { label: 'คงเหลือ', value: baht(record.pending) }, { label: 'วันที่รับ', value: thaiDate(date) }]);
         }
-        const record = { ...job, status: 'done', received: net, pending: 0, paymentStatus: 'paid', payDate: date, lastActivityAt: new Date().toISOString() };
+        const record = { ...job, status: 'done', received: net, pending: 0, paymentStatus: 'paid', payDate: date, ...finishedStageQuietly(job, date), lastActivityAt: new Date().toISOString() };
         // The slip shows this receipt; a deposit received earlier is listed apart (2026-10-24: "ยอดรับ ฿29,100" for a ฿19,100 slip).
         const money = already > 0
           ? [{ label: 'รับครั้งนี้', value: baht(roundMoney(net - already)) }, { label: 'รับรวมทั้งงาน', value: `${baht(net)} (รับไว้ก่อน ${baht(already)})` }]
@@ -812,7 +813,7 @@ export function createToolbox(context: ToolContext) {
         if (args.delivered !== undefined) {
           if (typeof args.delivered !== 'boolean') return fail('สถานะส่งงานต้องเป็น true หรือ false');
           if (args.delivered && !validDate(record.postDate)) return fail('ระบุวันที่ส่งงานก่อนเปลี่ยนเป็นส่งงานแล้ว');
-          record.isPosted = args.delivered;
+          record.isPosted = args.delivered; record.stageByHand = true;
           changes.push({ label: 'สถานะงาน', value: args.delivered ? 'ส่งงานแล้ว' : 'กำลังทำ' });
         }
         if (args.remind_date !== undefined) {

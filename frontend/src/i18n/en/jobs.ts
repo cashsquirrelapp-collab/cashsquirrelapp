@@ -192,4 +192,6 @@ export const jobs: Record<string, string> = {
   'วันส่งงาน': 'Delivery date',
   'วันที่จะส่งงาน': 'Planned delivery date',
   'ส่งงาน {0}': 'Delivered {0}',
+  "ยังทำอยู่": "Still working",
+  "งานนี้รับเงินครบและปิดงานแล้ว": "Paid in full and closed",
 };

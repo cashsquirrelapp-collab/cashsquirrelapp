@@ -1,3 +1,4 @@
+import { finishedStage } from '../../../../shared/jobStage';
 import PageHeader from '../../components/ui/PageHeader';
 import { uiPrimaryButton, uiSecondaryButton } from '../../components/ui/uiStyles';
 import { IncomeExportDialog } from '../report/IncomeExport';
@@ -241,6 +242,7 @@ export default function JobsTab({
       pending: Math.max(0, netReceivable - received),
       paymentStatus: isPaid ? 'paid' : 'partial',
       payDate: isPaid ? installmentPaidDate : (pendingRows[0]?.dueDate || null),
+      ...(isPaid ? finishedStage(installmentPaymentJob, installmentPaidDate) : {}),
     }, isPaid ? tr("รับเงินครบแล้ว") : tr("รับเงิน{0}", paidRow?.label ? ` ${installmentLabel(paidRow.label)}` : tr("งวดนี้")));
     setInstallmentPaymentJob(null);
     setSelectedInstallmentId('');
@@ -478,16 +480,18 @@ export default function JobsTab({
   const outstanding = (j: Job) =>
     getStatusDisplay(j.status).behavior === 'done' ? 0 : Math.max(0, netReceivable(j) - (j.received || 0));
 
+  // Nothing left to ask once the money is all in: a delivery date only sets the credit term.
   const markPosted = (j: Job) => {
-    if (j.postDate) {
-      applyQuickChange(j, { isPosted: true, pending: outstanding(j) }, tr("ส่งงานแล้ว"));
+    const paid = outstanding(j) <= 0;
+    if (j.postDate || paid) {
+      applyQuickChange(j, { isPosted: true, stageByHand: true, pending: outstanding(j), ...(j.postDate ? {} : { postDate: j.payDate || getLocalDateStr() }) }, tr("เสร็จแล้ว"));
       return;
     }
     setDeliveryPromptJob(j);
   };
 
   const deliveryPaid = Boolean(deliveryPromptJob && getStatusDisplay(deliveryPromptJob.status).behavior === 'done');
-  const markWorking = (j: Job) => applyQuickChange(j, { isPosted: false }, tr("กลับเป็นกำลังทำ"));
+  const markWorking = (j: Job) => applyQuickChange(j, { isPosted: false, stageByHand: true }, tr("กลับเป็นกำลังทำ"));
 
   // Recording money needs a date (and an amount for a deposit) -- it moves the dashboard's
   // monthly totals, so it is never changed with a single click.
@@ -519,14 +523,16 @@ export default function JobsTab({
     return { statusInfo, isInstallment, stage, dueText, dueTone, payment };
   };
 
-  type MenuAction = { label: string; run: () => void; danger?: boolean };
+  type MenuAction = { label: string; run: () => void; danger?: boolean; current?: boolean };
 
-  // Work stage: forward to delivered, or back to in progress while no money is closed out.
+  // Work stage: a switch between the two, whatever the payment (owner, 2026-12-01: "สามารถสวิตช์โหมดได้เลย" — a closed job
+  // used to need its payment cancelled first). The money is never touched here.
   const stageActions = (j: Job): MenuAction[] => {
-    const { stage } = describeJob(j);
-    if (stage === 'working') return [{ label: tr("ส่งงานแล้ว"), run: () => markPosted(j) }];
-    if (stage === 'awaiting') return [{ label: tr("กลับเป็นกำลังทำ"), run: () => markWorking(j) }];
-    return [];
+    const working = isWorking(j);
+    return [
+      { label: tr("กำลังทำ"), current: working, run: () => { if (!working) markWorking(j); } },
+      { label: tr("เสร็จแล้ว"), current: !working, run: () => { if (working) markPosted(j); } },
+    ];
   };
 
   // Payment only moves forward here; taking money back out stays in the edit form.
@@ -544,7 +550,7 @@ export default function JobsTab({
   const jobActions = (j: Job): MenuAction[] => {
     return [
       { label: tr("ดูและแก้ไขรายละเอียด"), run: () => setEditingJob(j) },
-      ...stageActions(j),
+      isWorking(j) ? { label: tr("ส่งงานแล้ว"), run: () => markPosted(j) } : { label: tr("กลับเป็นกำลังทำ"), run: () => markWorking(j) },
       ...paymentActions(j),
       { label: tr("ลบงาน"), run: () => onDeleteJob(j.id), danger: true },
     ];
@@ -724,9 +730,14 @@ export default function JobsTab({
           </div>
         </div>
         <div className="ksm-jobstatus">
-          <span className={`ksm-statepill is-${info.stage}`} data-testid="job-stage-pill">
-            {info.stage === 'working' ? tr("กำลังทำ") : info.stage === 'awaiting' ? tr("เสร็จแล้ว") : tr("ปิดงานแล้ว")}
-          </span>
+          {/* Tapped, the stage switches right here (owner, 2026-12-01), as the computer's badge does. */}
+          <button type="button" className="ksm-stateswitch" onClick={(event) => openActionMenu(event, j, 'stage')}
+            aria-label={tr("เปลี่ยน{0}ของงาน {1}", tr("สถานะงาน"), j.name)} aria-haspopup="menu" aria-expanded={actionMenu?.job.id === j.id && actionMenu.kind === 'stage'}>
+            <span className={`ksm-statepill is-${info.stage}`} data-testid="job-stage-pill">
+              {info.stage === 'working' ? tr("กำลังทำ") : info.stage === 'awaiting' ? tr("เสร็จแล้ว") : tr("ปิดงานแล้ว")}
+              <ChevronDown size={13} aria-hidden="true" />
+            </span>
+          </button>
           <span className={`ksm-statepill ${paymentTone}`} data-testid="job-payment-pill">{tr(info.payment)}{info.payment === 'รับบางส่วน' && j.received > 0 ? ` ${formatCurrency(j.received)}` : ''}</span>
           {showWht50 && <Wht50Chip job={j} />}
           <span className="ksm-spacer" />
@@ -1316,13 +1327,15 @@ export default function JobsTab({
             <button
               key={tr(action.label)}
               type="button"
-              role="menuitem"
+              role={action.current === undefined ? 'menuitem' : 'menuitemradio'}
+              aria-checked={action.current}
               onClick={() => { setActionMenu(null); action.run(); }}
               className={`flex w-full items-center rounded-[14px] px-3 py-2 text-left text-[13px] leading-5 transition-colors cursor-pointer ${
                 action.danger ? 'text-[#C43A3A] hover:bg-[#C43A3A]/[0.08] dark:text-rose-300 dark:hover:bg-rose-950/40' : 'text-brand-text hover:bg-black/[0.05] dark:hover:bg-white/[0.07]'
               }`}
             >
-              {tr(action.label)}
+              <span className="min-w-0 flex-1">{tr(action.label)}</span>
+              {action.current && <Check className="h-4 w-4 shrink-0 text-[#E65F2B]" aria-hidden="true" />}
             </button>
           ))}
         </div>
@@ -1407,7 +1420,8 @@ export default function JobsTab({
         }}
       />
 
-      {undoBar}
+      {/* The bar waits while a menu is open: on phones it covered the menu's last choice (2026-12-01). */}
+      {!actionMenu && undoBar}
 
       <JobFormDrawer
         open={isAddJobOpen || Boolean(editingJob)}
@@ -1436,6 +1450,7 @@ export default function JobsTab({
           if (!job) return;
           applyQuickChange(job, {
             isPosted: true,
+            stageByHand: true,
             pending: outstanding(job),
             postDate,
             creditTerm,

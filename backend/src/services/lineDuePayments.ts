@@ -1,3 +1,4 @@
+import { finishedStageQuietly } from '../../../shared/jobStage.js';
 import { createHash } from 'node:crypto';
 import type { Job } from '../../../shared/types.js';
 import { jobNetReceivable, roundMoney } from '../../../shared/wht.js';
@@ -72,7 +73,7 @@ export function applyFullPayment(job: Job, installmentId: string | undefined, to
     const next = installments.filter(item => item.status !== 'paid' && item.dueDate).sort((a, b) => (a.dueDate as string).localeCompare(b.dueDate as string));
     const isPaid = received >= net || installments.every(item => item.status === 'paid');
     return {
-      job: { ...job, installments, received, pending: Math.max(0, net - received), paymentStatus: isPaid ? 'paid' : 'partial', payDate: isPaid ? today : (next[0]?.dueDate || null), lastActivityAt: nowIso },
+      job: { ...job, installments, received, pending: Math.max(0, net - received), paymentStatus: isPaid ? 'paid' : 'partial', payDate: isPaid ? today : (next[0]?.dueDate || null), ...(isPaid ? finishedStageQuietly(job, today) : {}), lastActivityAt: nowIso },
       amount: row.amount, full: isPaid, installmentLabel: row.label,
     };
   }
@@ -81,7 +82,7 @@ export function applyFullPayment(job: Job, installmentId: string | undefined, to
   const net = jobNetReceivable(job);
   const amount = roundMoney(Math.max(0, net - (job.received || 0)));
   return {
-    job: { ...job, status: 'done', received: net, pending: 0, paymentStatus: 'paid', payDate: today, lastActivityAt: nowIso },
+    job: { ...job, status: 'done', received: net, pending: 0, paymentStatus: 'paid', payDate: today, ...finishedStageQuietly(job, today), lastActivityAt: nowIso },
     amount, full: true,
   };
 }

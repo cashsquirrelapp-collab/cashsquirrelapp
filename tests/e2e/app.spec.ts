@@ -178,7 +178,7 @@ test('mobile login layout remains inside the viewport',async({page})=>{
  await page.route('**/api/auth',route=>route.fulfill({json:{session:null}}));
  await page.setViewportSize({width:390,height:844});await page.goto('/');
  // the SaaS landing (2026-10-20): its sign-up links go to /login
- const start=page.getByRole('link',{name:/^เริ่มใช้ฟรี/}).first();
+ const start=page.locator('.cl-hero').getByRole('link',{name:/^เริ่มใช้ฟรี/}).first();
  await expect(start).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await start.click();
@@ -690,16 +690,53 @@ test('a job can be paid in full while still in progress and keeps its payment da
  await main.getByRole('button',{name:'เปลี่ยนการชำระของงาน ถ่ายคลิปรีวิว'}).first().click();
  await page.getByRole('menuitem',{name:'รับเงินครบ'}).click();
  await page.locator('input[type=date]').last().fill('2026-10-02');
+ // paid in full finishes the job unless the person says the work goes on (owner, 2026-12-01)
+ await expect(page.getByRole('dialog').getByRole('radio',{name:'เสร็จแล้ว'})).toHaveAttribute('aria-checked','true');
+ await page.getByRole('dialog').getByRole('radio',{name:'ยังทำอยู่'}).click();
  await page.getByRole('button',{name:'บันทึกรับเงิน'}).click();
  await expect.poll(()=>saved.some(c=>c.id==='wip-job'&&c.data.status==='done'&&c.data.pending===0&&c.data.payDate==='2026-10-02'&&c.data.isPosted===false)).toBe(true);
  await expect(page.getByRole('tab',{name:/^กำลังทำ/})).toContainText('1');
  await expect(main.getByRole('button',{name:'เปลี่ยนสถานะงานของงาน ถ่ายคลิปรีวิว'}).first()).toContainText('กำลังทำ');
- // delivering it later closes the job without moving the payment date to the credit-term date
- await main.getByRole('button',{name:'เปลี่ยนสถานะงานของงาน ถ่ายคลิปรีวิว'}).first().click();
- await page.getByRole('menuitem',{name:'ส่งงานแล้ว'}).click();
- await expect(page.getByText('งานนี้รับเงินครบแล้ว บันทึกแล้วจะย้ายไปปิดงานทันที')).toBeVisible();
- await page.getByRole('button',{name:'บันทึกงานเสร็จแล้ว',exact:true}).click();
+ // the stage is a switch, both ways, and the money is never touched (owner, 2026-12-01)
+ const stage=main.getByRole('button',{name:'เปลี่ยนสถานะงานของงาน ถ่ายคลิปรีวิว'}).first();
+ await stage.click();
+ await expect(page.getByRole('menuitemradio',{name:'กำลังทำ'})).toHaveAttribute('aria-checked','true');
+ await page.getByRole('menuitemradio',{name:'เสร็จแล้ว'}).click();
  await expect.poll(()=>saved.some(c=>c.id==='wip-job'&&c.data.isPosted===true&&c.data.payDate==='2026-10-02')).toBe(true);
+ await page.getByRole('tab',{name:/^ปิดงานแล้ว/}).click();
+ await expect(stage).toContainText('ปิดงานแล้ว');
+ await stage.click();
+ await page.getByRole('menuitemradio',{name:'กำลังทำ'}).click();
+ await page.getByRole('tab',{name:/^กำลังทำ/}).click();
+ await expect(stage).toContainText('กำลังทำ');
+ await expect.poll(()=>saved.filter(c=>c.id==='wip-job').at(-1)?.data).toMatchObject({isPosted:false,status:'done',pending:0,payDate:'2026-10-02',paymentStatus:'paid'});
+});
+
+// Owner, 2026-12-01: receiving in full finishes the job by itself, and on a phone the stage pill is the switch.
+test('phone: a paid job closes by itself and its stage pill switches it back and forth',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.clock.install({time:OCTOBER_DAY});
+ const wip={id:'wip-phone',name:'ถ่ายรูปหน้าร้าน',value:1000,received:0,pending:1000,client:'ปล่อยจอย',type:'Video Production',status:'pending',paymentStatus:'unpaid',creditTerm:0,note:'',postDate:'2026-10-20',payDate:null,isPosted:false,startDate:'2026-10-18'};
+ const saved:any[]=[];
+ await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
+ await page.route('**/api/data*',async route=>{
+  if(route.request().method()==='POST'){saved.push(...route.request().postDataJSON().changes);return route.fulfill({json:{ok:true}});}
+  return route.fulfill({json:{snapshot:{...snapshot,jobs:[wip]},versions:{...versions,cashflow_jobs:{'wip-phone':1}},subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}});
+ });
+ await page.goto('/jobs');
+ const card=page.locator('[data-job-id="wip-phone"]');
+ await expect(card.getByTestId('job-stage-pill')).toContainText('กำลังทำ');
+ await card.getByRole('button',{name:'ตัวเลือกของงาน ถ่ายรูปหน้าร้าน'}).click();
+ await page.getByRole('menuitem',{name:'รับเงินครบ'}).click();
+ await page.getByRole('button',{name:'บันทึกรับเงิน'}).click();
+ await expect.poll(()=>saved.filter(c=>c.id==='wip-phone').at(-1)?.data).toMatchObject({isPosted:true,status:'done',pending:0,postDate:'2026-10-20'});
+ await expect(card.getByTestId('job-stage-pill')).toContainText('ปิดงานแล้ว');
+ await card.getByRole('button',{name:'เปลี่ยนสถานะงานของงาน ถ่ายรูปหน้าร้าน'}).click();
+ await expect(page.getByRole('button',{name:'เลิกทำ'})).toHaveCount(0); // never over the menu's choices
+ await page.getByRole('menuitemradio',{name:'กำลังทำ'}).click();
+ await expect(card.getByTestId('job-stage-pill')).toContainText('กำลังทำ');
+ await expect(card.getByTestId('job-payment-pill')).toContainText('รับครบแล้ว');
+ await expect(page.getByRole('menu')).toHaveCount(0);
 });
 
 test('calendar shows how much money the open month brings in, matching the timeline',async({page})=>{
@@ -734,7 +771,7 @@ test('marking work as done previews the expected payment date with the same calc
  await page.locator('aside').getByRole('button',{name:'งาน',exact:true}).click();
  await page.getByRole('tab',{name:/^กำลังทำ/}).click();
  await page.locator('#main-content').getByRole('button',{name:'เปลี่ยนสถานะงานของงาน ตัดต่อวิดีโอ'}).first().click();
- await page.getByRole('menuitem',{name:'ส่งงานแล้ว'}).click();
+ await page.getByRole('menuitemradio',{name:'เสร็จแล้ว'}).click();
  const dialog=page.getByRole('dialog',{name:'บันทึกว่างานเสร็จแล้ว'});
  await expect(dialog.getByRole('radio',{name:'30 วัน'})).toHaveAttribute('aria-checked','true');
  await dialog.getByLabel('วันที่ส่งงาน / ให้บริการ').fill('2026-12-15');

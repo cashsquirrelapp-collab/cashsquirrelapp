@@ -30,6 +30,8 @@ export interface Job {
   postDate?: string; // ISO date string (YYYY-MM-DD)
   startDate?: string; // ISO date string (YYYY-MM-DD) - Date received/started prep
   isPosted?: boolean; // Whether the deal is posted/aired yet
+  /** The person set the work stage themselves: the connected sheet's guess (from dates and payment) never moves it back. */
+  stageByHand?: boolean;
   payDate: string | null; // ISO date string
   dueDate?: string | null; // ISO date string (same as payDate for backward compatibility)
   paymentStatus?: 'paid' | 'partial' | 'unpaid' | string; // payment status flag (same as status behavior)
