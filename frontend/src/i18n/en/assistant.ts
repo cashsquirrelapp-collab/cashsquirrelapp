@@ -708,4 +708,5 @@ export const assistant: Record<string, string> = {
   "งานไหนยังไม่ได้รับเงิน": "Which jobs are still unpaid?",
   "ออกใบเสนอราคาให้ลูกค้า": "Make a quotation for a client",
   "เดือนนี้รายได้เท่าไร": "How much did I earn this month?",
+  "กด + แล้วเลือกสลิปได้ครั้งละ {0} รูป เลขาอ่านและเตรียมบันทึกให้ทุกใบ": "Tap + and pick up to {0} slips at once. The assistant reads each one and prepares it to save.",
 };

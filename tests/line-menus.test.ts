@@ -56,7 +56,7 @@ function fakeLine(over: { claim?: string; imageFails?: boolean; menus?: { richMe
 
 beforeEach(() => clearLineMenuCache());
 
-test('members\' menu (2026-12-03h): บันทึก · แชทกับเลขากระรอก · รอรับเงิน · ส่งสลิป · ออกเอกสาร · สรุปเดือนนี้ · ดูแพ็กเกจ, the same for every linked chat', () => {
+test('members\' menu (2026-12-03i): บันทึก · แชทกับเลขากระรอก · รอรับเงิน · ส่งสลิป · ออกเอกสาร · สรุปเดือนนี้ · ดูแพ็กเกจ, the same for every linked chat', () => {
   // Owner, 2026-12-03: a tile opens its function straight away; only รอรับเงิน and สรุปเดือนนี้ send a message that is answered.
   // เลขากระรอก is new: the full chat in the app.
   const liff = (path: string) => `https://liff.line.me/${LIFF}?openPath=${encodeURIComponent(path)}`;
@@ -67,7 +67,7 @@ test('members\' menu (2026-12-03h): บันทึก · แชทกับเ�
     { type: 'uri', label: 'บันทึก', uri: `https://liff.line.me/${LIFF}?form=job` },
     { type: 'uri', label: 'แชทกับเลขากระรอก', uri: liff('/assistant') },
     { type: 'message', label: 'รอรับเงิน', text: 'รอรับเงิน' },
-    { type: 'uri', label: 'ส่งสลิป', uri: 'https://line.me/R/nv/cameraRoll/multi' },
+    { type: 'uri', label: 'ส่งสลิป', uri: liff('/assistant?attach=slips') },
     { type: 'uri', label: 'ออกเอกสาร', uri: liff('/invoice?hint=new') },
     { type: 'message', label: 'สรุปเดือนนี้', text: 'สรุปเดือนนี้' },
     { type: 'uri', label: 'ดูแพ็กเกจ', uri: liff('/plans') },
@@ -220,4 +220,10 @@ test('the menu wears Christmas from 1 to 27 December 2026 and goes back by itsel
   assert.equal(menuSeason(Date.parse('2026-12-03T03:00:00+07:00')), 'christmas');
   assert.equal(menuSeason(Date.parse('2026-12-27T23:59:00+07:00')), 'christmas');
   assert.equal(menuSeason(Date.parse('2026-12-28T00:00:00+07:00')), '');
+});
+
+test('the ส่งสลิป tile\'s hint travels into เลขา\'s chat', async () => {
+  const { safeLineDestination } = await import('../shared/lineDestination');
+  assert.equal(safeLineDestination('/assistant?attach=slips'), '/assistant?attach=slips&from=line');
+  assert.equal(safeLineDestination('/assistant?attach=other'), '/assistant?from=line');
 });

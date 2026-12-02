@@ -23,7 +23,7 @@ import { isOwnerUserId } from '../repositories/roles.js';
 // (scripts/line-menu/render-members.mjs); บันทึก, ส่งสลิป and ออกเอกสาร answer in the chat (lineFeatureShortcuts.ts).
 // กำลังดำเนินงาน and แนบเอกสาร left the menu: typing them still works, and a picture sent in the chat is kept as before.
 // Every linked chat gets the same six tiles; the admin menu keeps its own name so the publishing stays as it is.
-export const MENU_VERSION = '2026-12-03h';
+export const MENU_VERSION = '2026-12-03i';
 // With sign-up in LINE on (LINE_SIGNUP, owner 2026-11-13), a chat without an account gets its own small menu as LINE's
 // default: เริ่มใช้งาน, คุยกับเลขา (answered with the connect-first card since 2026-11-15), รู้จักกระรอก. Every linked chat then
 // gets the members' menu attached to it (its pictures unchanged). With sign-up off, nothing changes.
@@ -71,9 +71,10 @@ export function menuPayload(kind: MenuKind, liffId: string) {
   // ดูแพ็กเกจ (owner, same day: "เราต้องทำปุ่มดูแพ็กเกจด้วย"): the plans page, with the Pro squirrel. The bottom row then
   // stood on the picture's two columns instead of five crowded tiles (owner: "มันเบียดกันเยอะมาก"): ส่งสลิป and ออกเอกสาร
   // under บันทึก, สรุปเดือนนี้ and ดูแพ็กเกจ under the right column. เปิดแอป went: the chat, ออกเอกสาร and ดูแพ็กเกจ each
-  // open the app already.
+  // open the app already. ส่งสลิป opens เลขา's chat in the app (owner, same day: several slips at once read best there),
+  // its attach button lit (AssistantChat ?attach=slips).
   const bottom = [
-    { bounds: { x: 0, y: 1120, width: 725, height: 566 }, action: { type: 'uri', label: 'ส่งสลิป', uri: 'https://line.me/R/nv/cameraRoll/multi' } },
+    { bounds: { x: 0, y: 1120, width: 725, height: 566 }, action: { type: 'uri', label: 'ส่งสลิป', uri: liff('/assistant?attach=slips') } },
     { bounds: { x: 725, y: 1120, width: 725, height: 566 }, action: { type: 'uri', label: 'ออกเอกสาร', uri: liff('/invoice?hint=new') } },
     { bounds: { x: 1450, y: 1120, width: 526, height: 566 }, action: { type: 'message', label: 'สรุปเดือนนี้', text: 'สรุปเดือนนี้' } },
     { bounds: { x: 1976, y: 1120, width: 524, height: 566 }, action: { type: 'uri', label: 'ดูแพ็กเกจ', uri: liff('/plans') } },

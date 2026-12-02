@@ -17,7 +17,7 @@ import { rememberChatFile } from './chatFiles';
 import { WorkDone, WorkLive } from './ChatWorkSteps';
 import { FileChecks } from './ChatFileCheck';
 import { useWork } from './workSteps';
-import { addChatFiles, CHAT_FILE_ACCEPT, FILE_PROBLEM_TEXT, sentFiles, shownFiles, type FileProblem } from './chatUploads';
+import { MAX_CHAT_FILES, addChatFiles, CHAT_FILE_ACCEPT, FILE_PROBLEM_TEXT, sentFiles, shownFiles, type FileProblem } from './chatUploads';
 import { SentFiles, UploadTray, needsFileNotice, useFileNotice } from './ChatUploadViews';
 import { AiConsentCard, useAiConsentNeeded } from './AiConsent';
 import { messageFiles } from './assistantApi';
@@ -282,6 +282,9 @@ export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = f
   const [opening, setOpening] = React.useState(false);
   const [mode, setMode] = React.useState<AssistantMode>('greeting');
   const [draft, setDraft] = React.useState('');
+  // From the LINE menu's ส่งสลิป tile (?attach=slips, owner 2026-12-03: several slips at once go through this chat, which reads
+  // them best): a light on the attach button and one line saying how, until a file is picked.
+  const [slipHint, setSlipHint] = React.useState(() => { try { return new URLSearchParams(window.location.search).get('attach') === 'slips'; } catch { return false; } });
   // Phones (owner, 2026-11-22: a composer like ChatGPT's, with a small touch of fun): the empty box suggests what to ask.
   const [hintAt, setHintAt] = React.useState(0);
   React.useEffect(() => {
@@ -1360,7 +1363,10 @@ export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = f
               {voice.review && !voice.active && (
                 <p className="asx-notice asx-voice-review" role="status"><Check size={14} />{tr("ถอดเสียงแล้ว ตรวจแก้ก่อนกดส่ง")}</p>
               )}
-              <form data-guide-target="chat-composer" className={`asx-composer lg-glass is-menu${voice.active ? ' has-voice' : ''}`} onSubmit={event => { event.preventDefault(); send(draft); }} aria-disabled={(blocked && !pendingConfirmation) || undefined}>
+              {slipHint && live && !uploads.length && (
+                <p className="asx-notice asx-slip-hint" role="status"><ImageIcon size={14} />{tr("กด + แล้วเลือกสลิปได้ครั้งละ {0} รูป เลขาอ่านและเตรียมบันทึกให้ทุกใบ", MAX_CHAT_FILES)}</p>
+              )}
+              <form data-guide-target="chat-composer" className={`asx-composer lg-glass is-menu${voice.active ? ' has-voice' : ''}${slipHint && !uploads.length ? ' has-slip-hint' : ''}`} onSubmit={event => { event.preventDefault(); send(draft); }} aria-disabled={(blocked && !pendingConfirmation) || undefined}>
                 {voice.active ? (
                   <VoiceComposer phase={voice.phase} seconds={voice.seconds} levels={voice.levels} levelsAt={voice.levelsAt} reduce={Boolean(reduce)} onCancel={cancelVoice} onFinish={() => { void voice.finish(); }} />
                 ) : <>
@@ -1368,7 +1374,7 @@ export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = f
                   <>
                     <input ref={fileRef} type="file" multiple accept={CHAT_FILE_ACCEPT} className="asx-sr" tabIndex={-1} aria-hidden="true"
                       onChange={event => { void pickFiles(event.target.files); event.target.value = ''; }} />
-                    <button type="button" className="asx-icon-btn" onClick={() => fileRef.current?.click()} disabled={busy || blocked}
+                    <button type="button" className="asx-icon-btn asx-attach-btn" onClick={() => { setSlipHint(false); fileRef.current?.click(); }} disabled={busy || blocked}
                       aria-label={tr("แนบไฟล์")} title={tr("แนบรูป, PDF, Excel, Word หรือไฟล์ข้อความ")}>{mobile ? <Plus size={22} strokeWidth={2} /> : <Paperclip size={18} />}</button>
                   </>
                 ) : (

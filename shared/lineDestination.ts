@@ -49,6 +49,8 @@ export function safeLineDestination(value: unknown): string | undefined {
   if (url.pathname === '/assistant') {
     const id = url.searchParams.get('continue');
     if (id && /^[A-Za-z0-9_-]{22}$/.test(id)) query.set('continue', id);
+    // From the LINE menu's ส่งสลิป tile (owner, 2026-12-03): the chat points at its attach button for several slips at once.
+    if (url.searchParams.get('attach') === 'slips') query.set('attach', 'slips');
   }
   // The plans page from LINE's Plus / Pro card (services/lineUpgrade.ts): which plan to show first.
   if (url.pathname === '/plans') {

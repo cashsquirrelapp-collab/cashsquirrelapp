@@ -1902,3 +1902,12 @@ button.asx-party-tile:hover:not(:disabled) .asx-party-copy strong { color: var(-
 .asx-card-parties { margin-top: 10px; }
 /* Several of them in one answer: a thin rule and room between. */
 :is(.asx-rcard, .asx-sumring-sum) + :is(.asx-rcard, .asx-sumring-sum) { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--asx-card-divider, #E7E4E0); }
+
+/* Arriving from LINE's ส่งสลิป tile: two rings of light open out from the attach button until it is pressed (2026-12-03). */
+.asx-composer.has-slip-hint .asx-attach-btn { position: relative; color: var(--asx-accent, #E65F2B); }
+.asx-composer.has-slip-hint .asx-attach-btn::before, .asx-composer.has-slip-hint .asx-attach-btn::after { content: ''; position: absolute; inset: -2px; border-radius: 50%;
+  background: rgba(230, 95, 43, 0.3); pointer-events: none; animation: asx-attach-hint 1.5s ease-out infinite; }
+.asx-composer.has-slip-hint .asx-attach-btn::after { animation-delay: 0.75s; }
+@keyframes asx-attach-hint { from { transform: scale(0.8); opacity: 0.9; } to { transform: scale(2); opacity: 0; } }
+.asx-slip-hint { display: flex; align-items: center; gap: 6px; }
+@media (prefers-reduced-motion: reduce) { .asx-composer.has-slip-hint .asx-attach-btn::before { animation: none; transform: scale(1.4); opacity: 0.4; } .asx-composer.has-slip-hint .asx-attach-btn::after { display: none; } }

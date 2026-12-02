@@ -1548,3 +1548,14 @@ test('phones: the page under the full-screen chat is held still, and lets go whe
   await page.goto('/jobs');
   await expect(page.locator('html')).not.toHaveClass(/asx-locked/);
 });
+
+// Owner, 2026-12-03: LINE's ส่งสลิป tile opens this chat for several slips at once; the attach button is lit until pressed.
+test('phones: arriving from LINE\'s ส่งสลิป tile, the attach button is lit and one line says how many slips at once', async ({ page }) => {
+  await open(page, { width: 390, height: 844, path: '/assistant?attach=slips' });
+  const composer = page.locator('.asx-composer');
+  await expect(composer).toHaveClass(/has-slip-hint/);
+  await expect(page.getByRole('status').filter({ hasText: 'เลือกสลิปได้ครั้งละ 5 รูป' })).toBeVisible();
+  expect(await textOverlapIssues(page)).toEqual([]);
+  await composer.locator('input[type=file]').setInputFiles({ name: 'slip.png', mimeType: 'image/png', buffer: PNG });
+  await expect(composer).not.toHaveClass(/has-slip-hint/);
+});
