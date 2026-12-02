@@ -34,7 +34,7 @@ test('slips are saved at once; a receipt, a slip recorded before and an edit kee
   const text = JSON.stringify(messages[1]);
   assert.match(text, /"carousel"/);
   assert.match(text, /บันทึกรายจ่ายแล้ว/); assert.match(text, /บันทึกรับเงินแล้ว/);
-  assert.match(text, /หมวดหมู่: เดินทาง/); assert.match(text, /"label":"แก้ไข"/);
+  assert.match(text, /฿82\.00 · เดินทาง/); assert.match(text, /"label":"แก้ไข"/);
   assert.match(text, /krarok\.com\/incomeExpense\?expense=e1/); assert.match(text, /ตัดต่อวิดีโอ · ลูกค้าตัวอย่าง/);
 });
 
@@ -50,8 +50,9 @@ test('a save that fails leaves its card; nothing to save says nothing', async ()
 test('one slip is one card, not a carousel', async () => {
   const out = await saveSlipCards('u1', [expense], { look: async () => [looks[0]], confirm: async () => ({ status: 'applied', kind: 'add_expense', recordId: 'e1', path: '/incomeExpense?expense=e1', name: 'แกร็บแท็กซี่' }), take: async () => new Map(), attach: async () => [] });
   const messages = savedSlipMessages(out.saved);
-  assert.match((messages[0] as { text: string }).text, /^บันทึกเรียบร้อย ✅/);
-  assert.doesNotMatch(JSON.stringify(messages[1]), /carousel/);
+  assert.equal(messages.length, 1, 'one short card, no extra words');
+  assert.doesNotMatch(JSON.stringify(messages[0]), /carousel/);
+  assert.match(JSON.stringify(messages[0]), /บันทึกรายจ่ายแล้ว/);
 });
 
 test('one file: saved, and the picture is attached by `after`, with no lookup', async () => {

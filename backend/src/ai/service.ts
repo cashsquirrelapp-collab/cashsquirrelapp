@@ -16,7 +16,9 @@ import type { PromptSlots } from './prompt.js';
 import { applyCardEdit, cardForStoredProposal, cardValue, createToolbox, EDITABLE_FIELDS, type MemoryStore, type Proposal, type ProposalStore } from './tools.js';
 import { learnedPairs, learnFromConfirmed, mergePairs, pairFromCardEdit, type CorrectionDomain, type LearnPair } from './learning.js';
 import type { KnowledgeSignal } from './signals.js';
-import { ProviderError, turnFiles, type AssistantCard, type ChatFile, type ChatTurn, type Provider, type ProviderName } from './types.js';
+import { slipFast } from './slipFast.js';
+import { krarokTokens } from './cost.js';
+import { ProviderError, isTextFile, turnFiles, type AssistantCard, type ChatFile, type ChatTurn, type Provider, type ProviderName } from './types.js';
 import type { VaultFile } from '../../../shared/vault.js';
 import { bulkDeleteChanges, isDeleteAll, proposalBaseVersion, proposalChanges, proposalTarget } from './proposals.js';
 import { documentPath } from './documentActions.js';
@@ -256,7 +258,9 @@ export async function usageStatus(db: AssistantDb, config: AiConfig, userId: str
   };
 }
 
-export interface MessageInput { text: string; history?: ChatTurn[]; pageName?: string; channel?: 'app' | 'line'; attachment?: ChatFile; attachments?: ChatFile[] }
+export interface MessageInput { text: string; history?: ChatTurn[]; pageName?: string; channel?: 'app' | 'line'; attachment?: ChatFile; attachments?: ChatFile[];
+  /** LINE, one picture or PDF sent by itself: a transfer slip of money paid out is read the short way (slipFast.ts). */
+  slipFast?: boolean }
 export interface MessageDeps {
   config: AiConfig; providers?: Partial<Record<ProviderName, Provider>>; fetchImpl?: typeof fetch; now?: Date; signal?: AbortSignal;
   /** A provider answered with a billing problem (out of credit, billing, over quota): tell the owner at once. Best effort. */
@@ -361,6 +365,18 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
       ? await entryTurn({ text: input.text, user, now: deps.now ?? new Date(), channel,
         execute: createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel }) })
       : null;
+    // One picture sent in LINE (owner, 2026-12-03: slips must be saved faster and for sure): read once into fixed fields,
+    // then prepared by code. Anything but a slip of money paid out, or a read that fails, goes to เลขา below as before; what
+    // the read cost is charged either way.
+    let slipTry: Awaited<ReturnType<typeof slipFast>> | null = null;
+    const slipFile = input.slipFast && channel === 'line' && turnFiles(input).length === 1 ? turnFiles(input)[0] : null;
+    if (slipFile && !isTextFile(slipFile) && config.anthropicKey && config.smartModel && /^claude/i.test(config.smartModel)) {
+      try {
+        slipTry = await slipFast({ user, accountName, file: slipFile, apiKey: config.anthropicKey, model: config.smartModel, tokenUsd: config.tokenUsd, now: deps.now ?? new Date(),
+          execute: createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel }),
+          provider: deps.providers?.anthropic, fetchImpl: deps.fetchImpl, signal: deps.signal });
+      } catch { console.warn('assistant: the short slip read failed, เลขา reads it instead'); }
+    }
     if (entry || activeEntryBatch(batchState, deps.now)) {
       // A message that is not an answer drops the questions and is answered as it is.
       const keep = entry && !('cleared' in entry) ? entry.state : null;
@@ -413,6 +429,8 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
       reply = { route: 'chat', handedOff: false, cards: [], calls: [], costUsd: 0, billableUsd: 0, overheadUsd: 0, tokens: 0, promptVersion: PROMPT_VERSION,
         text: quickAnswer(kind, user),
         routing: routingRecord(decideRoute({ text: input.text }, config.routingPolicy ?? 'v2'), { tier: 'direct', reason: `quick_${kind}`, outcome: 'direct' }) };
+    } else if (slipTry?.reply) {
+      reply = slipTry.reply;
     } else {
     const tokensLeft = limits.tokenLimit === null ? undefined : Math.max(0, limits.tokenLimit - reserved.usedTokens + RESERVE_TOKENS);
     // Off unless the owner pressed the button; a read error counts as off.
@@ -431,6 +449,8 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     }, { config: smartForLight ? { ...config, smartForLight: true } : config, proposals, memory, providers: deps.providers, fetchImpl: deps.fetchImpl, now: deps.now, signal: deps.signal,
       loadVaultFiles: db.listVaultFiles ? () => db.listVaultFiles!(userId) : undefined, onProgress: deps.onProgress });
     if (carried && reply.routing) reply.routing = { ...reply.routing, continued_from: carried.from };
+    // The short slip read that handed over to เลขา was still paid for.
+    if (slipTry && slipTry.costUsd > 0) reply = { ...reply, costUsd: reply.costUsd + slipTry.costUsd, billableUsd: reply.billableUsd + slipTry.costUsd, tokens: reply.tokens + krarokTokens(slipTry.costUsd, config.tokenUsd) };
     }
   } catch (error) {
     // A failed answer costs the user nothing. Its finished rounds still cost the app real money: they stay on the row

@@ -338,10 +338,9 @@ test('a slip photo: saved at once, "บันทึกเรียบร้อ�
       return { saved: [{ card, done: { status: 'applied', kind: 'add_expense', recordId: 'e1', path: '/incomeExpense?expense=e1', name: 'แกร็บแท็กซี่' }, attached: null }], rest: [], after: async () => { calls.push('attached'); } }; },
   });
   const reply = await handleLineFileMessage('Uline', { id: '123456', type: 'image', imageSet: { id: 'SET1', index: 2, total: 5 } }, 'token', d) as any;
-  assert.deepEqual(reply.map((message: any) => message.type), ['text', 'flex']);
-  assert.match(reply[0].text, /^บันทึกเรียบร้อย/);
-  const text = JSON.stringify(reply[1]);
-  assert.match(text, /บันทึกรายจ่ายแล้ว/); assert.match(text, /"label":"แก้ไข"/); assert.match(text, /เก็บสลิปไว้ในคลังเอกสารแล้ว/);
+  assert.deepEqual(reply.map((message: any) => message.type), ['flex']);
+  const text = JSON.stringify(reply[0]);
+  assert.match(text, /บันทึกรายจ่ายแล้ว/); assert.match(text, /"label":"แก้ไข"/); assert.match(text, /฿82\.00 · เดินทาง/);
   assert.doesNotMatch(text, /ยืนยัน/);
   assert.ok(calls.includes(`slips:${USER}:1:${FILE}`));
   assert.ok(!calls.some(call => call.startsWith('remember')), 'nothing waits, so no card needs to remember the file');

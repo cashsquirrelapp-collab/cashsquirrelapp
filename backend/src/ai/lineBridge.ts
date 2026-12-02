@@ -89,7 +89,7 @@ async function keepQuestions(userId: string, state: PendingAiQuestions): Promise
   await patchPrivate(userId, { pendingAiQuestions: state });
 }
 
-export async function lineAssistantAnswer(user: UserRow, text: string, history: ChatTurn[], deps: LineBridgeDeps = {}, files: ChatFile[] = []): Promise<LineAnswer | null> {
+export async function lineAssistantAnswer(user: UserRow, text: string, history: ChatTurn[], deps: LineBridgeDeps = {}, files: ChatFile[] = [], options: { slipFast?: boolean } = {}): Promise<LineAnswer | null> {
   const settings = aiConfig(deps.env ?? process.env);
   if (!settings.enabled) return null;
   const plan = await (deps.plan ?? assistantPlanForUserId)(user.user_id);
@@ -109,7 +109,7 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
     // The same per-minute limit as the app's chat: one bucket per account, wherever the message comes from.
     await (deps.rateLimit ?? rateLimit)(MESSAGE_RATE.scope, user.user_id, MESSAGE_RATE.limit, MESSAGE_RATE.seconds);
     const reply = await (deps.run ?? handleMessage)(db, { config, now: deps.now, signal: AbortSignal.timeout(deps.budgetMs ?? LINE_AI_BUDGET_MS),
-      onBillingIssue: issues => notifyBillingIssues(issues) }, user.user_id, plan, { text, history, channel: 'line', ...(files.length ? { attachments: files } : {}) });
+      onBillingIssue: issues => notifyBillingIssues(issues) }, user.user_id, plan, { text, history, channel: 'line', ...(files.length ? { attachments: files } : {}), ...(options.slipFast ? { slipFast: true } : {}) });
     // เลขา's questions come one at a time (owner, 2026-11-14): the first now, the rest as each is answered; the line it adds
     // when it only asks ("รบกวนตอบคำถามด้านล่าง…") is left out.
     const asking = reply.cards.find((card): card is Extract<AssistantCard, { kind: 'questions' }> => card.kind === 'questions');

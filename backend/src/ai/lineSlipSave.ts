@@ -79,29 +79,31 @@ export async function saveSlipCards(userId: string, cards: AssistantCard[], deps
   return { saved: done.map(item => ({ ...item, attached: attachedTo.get(item.card.id) ?? null })), rest: cards.filter(card => !(card.kind === 'confirm' && savedIds.has(card.id))) };
 }
 
-const NAME_LABELS = new Set(['งาน', 'ชื่องาน', 'รายการ', 'ชื่อรายการ']);
+const NAME_LABELS = ['งาน', 'ชื่องาน', 'รายการ', 'ชื่อรายการ'];
 const kindOf = (kind: string): DoneKind => kind === 'add_expense' ? 'expense' : kind === 'record_payment' ? 'income' : 'job';
 const WORDS: Record<DoneKind, string> = { expense: 'บันทึกรายจ่ายแล้ว', income: 'บันทึกรับเงินแล้ว', job: 'บันทึกงานแล้ว', document: 'บันทึกแล้ว', cancelled: 'ยกเลิกแล้ว' };
 
-/** "บันทึกเรียบร้อย" and one card per saved slip, side by side, each with แก้ไข opening that record in the app. */
+/** One short card per saved slip (owner, 2026-12-03: "น้องตอบแบบข้อความเยอะจนเกินไป"): what was saved, its name, the amount
+ *  and category on one line, the date and account on the next, and แก้ไข opening that record in the app. One slip is the
+ *  card alone; several are side by side under one line that counts them. */
 export function savedSlipMessages(saved: SavedSlip[]): LineMessage[] {
   if (!saved.length) return [];
-  const bubbles = saved.slice(0, 12).map(({ card, done, attached }) => {
+  const cards = saved.slice(0, 12).map(({ card, done }) => {
     const kind = kindOf(done.kind);
-    const nameRow = card.changes.find(row => NAME_LABELS.has(row.label));
-    const name = done.name || nameRow?.value || card.title;
-    const lines = card.changes.filter(row => row !== nameRow && row.value && row.value !== '—' && row.label !== 'หมายเหตุ').slice(0, 4).map(row => `${row.label}: ${row.value}`);
+    const row = (...labels: string[]) => card.changes.find(item => labels.includes(item.label) && item.value && item.value !== '—')?.value;
+    const name = done.name || row(...NAME_LABELS) || card.title;
     const message = lineDoneCard({
-      kind, status: WORDS[kind], altText: `${WORDS[kind]}: ${name}`,
-      rows: [{ name: done.client ? `${name} · ${done.client}` : name, lines: [...lines, attached ? `แนบสลิปกับ ${attached} แล้ว` : 'เก็บสลิปไว้ในคลังเอกสารแล้ว'] }],
+      kind, status: WORDS[kind], altText: `${WORDS[kind]}: ${name} ${row('จำนวนเงิน', 'ยอดรับ', 'ยอดเงิน') ?? ''}`.trim(),
+      rows: [{ name: done.client ? `${name} · ${done.client}` : name, lines: [
+        [row('จำนวนเงิน', 'ยอดรับ', 'ยอดเงิน'), row('หมวดหมู่')].filter(Boolean).join(' · '),
+        [row('วันที่', 'วันที่รับเงิน'), row('บัญชี')].filter(Boolean).join(' · '),
+      ] }],
       footer: lineAppLink(done.path || '/incomeExpense', 'แก้ไข'),
     }) as Extract<LineMessage, { type: 'flex' }>;
-    return message.contents;
+    return message;
   });
   const count = saved.length;
-  const head: LineMessage = { type: 'text', text: count > 1 ? `บันทึกเรียบร้อย ${count} รายการ ✅\nผิดตรงไหนกด “แก้ไข” ใต้รายการนั้นได้เลยครับ` : 'บันทึกเรียบร้อย ✅\nผิดตรงไหนกด “แก้ไข” ได้เลยครับ' };
-  const cards: LineMessage = bubbles.length === 1
-    ? { type: 'flex', altText: `บันทึกแล้ว ${count} รายการ`, contents: bubbles[0] }
-    : { type: 'flex', altText: `บันทึกแล้ว ${count} รายการ`, contents: { type: 'carousel', contents: bubbles } };
-  return [head, cards];
+  if (cards.length === 1) return [cards[0]];
+  const bubbles = cards.map(message => message.contents);
+  return [{ type: 'text', text: `บันทึกเรียบร้อย ${count} รายการ ✅` }, { type: 'flex', altText: `บันทึกแล้ว ${count} รายการ`, contents: { type: 'carousel', contents: bubbles } }];
 }
