@@ -203,3 +203,12 @@ test('the ออกเอกสาร tile\'s hint travels with the link into th
   assert.equal(safeLineDestination('/invoice?hint=other&x=1'), '/invoice?from=line');
   assert.equal(safeLineDestination('/jobs?hint=new'), '/jobs?from=line');
 });
+
+test('แก้ไข on a saved slip opens that record: the id travels with the link, a bad one does not', async () => {
+  const { safeLineDestination } = await import('../shared/lineDestination');
+  assert.equal(safeLineDestination('/incomeExpense?expense=3f2b6c1e-9a4d-4e21-8c55-0d1e2f3a4b5c'), '/incomeExpense?expense=3f2b6c1e-9a4d-4e21-8c55-0d1e2f3a4b5c&from=line');
+  assert.equal(safeLineDestination('/jobs?job=job-12'), '/jobs?job=job-12&from=line');
+  assert.equal(safeLineDestination('/incomeExpense?expense=__proto__'), '/incomeExpense?from=line');
+  assert.equal(safeLineDestination('/incomeExpense?expense=a%20b<script>'), '/incomeExpense?from=line');
+  assert.equal(safeLineDestination('/jobs?expense=abc'), '/jobs?from=line');
+});

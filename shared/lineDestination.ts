@@ -9,6 +9,12 @@ export function safeLineDestination(value: unknown): string | undefined {
   if (url.origin !== 'https://line-return.invalid' || url.hash || !APP_PATHS.has(url.pathname)) return undefined;
   const query = new URLSearchParams();
   if (url.pathname === '/jobs' && url.searchParams.get('openAddJob') === '1') query.set('openAddJob', '1');
+  // Which record to open (owner, 2026-12-03: a slip saved in LINE, แก้ไข pressed, and the page opened without it: "ไม่มีสลิป
+  // ที่กูบันทึกไว้" — the id was dropped here, so the page showed the current month only). Navigation only: the page looks
+  // for the id among the signed-in account's own records.
+  const recordId = (name: string) => { const id = url.searchParams.get(name); return id && /^[A-Za-z0-9_.-]{1,128}$/.test(id) && !['__proto__', 'constructor', 'prototype'].includes(id) ? id : null; };
+  if (url.pathname === '/jobs' && recordId('job')) query.set('job', recordId('job')!);
+  if (url.pathname === '/incomeExpense' && recordId('expense')) query.set('expense', recordId('expense')!);
   if (url.pathname === '/line-documents') {
     const view = url.searchParams.get('view');
     const file = url.searchParams.get('file');
