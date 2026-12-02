@@ -24,6 +24,8 @@ export interface SlipSaveDeps {
   look?: (userId: string, ids: string[]) => Promise<ProposalLook[]>;
   confirm?: (userId: string, proposalId: string) => Promise<ConfirmResult>;
   take?: typeof takeFilesForProposals;
+  /** The one file these cards were read from (a single picture or PDF): attached to the first saved record, with no lookup. */
+  fileId?: string;
   attach?: typeof attachFilesToRecords;
 }
 
@@ -40,7 +42,7 @@ const fromSlip = (args: unknown) => {
 };
 
 /** Saves the slip cards of an answer; the cards left (not slips, duplicates, failures) are returned to show as before. */
-export async function saveSlipCards(userId: string, cards: AssistantCard[], deps: SlipSaveDeps = {}): Promise<{ saved: SavedSlip[]; rest: AssistantCard[] }> {
+export async function saveSlipCards(userId: string, cards: AssistantCard[], deps: SlipSaveDeps = {}): Promise<{ saved: SavedSlip[]; rest: AssistantCard[]; after?: () => Promise<void> }> {
   const confirms = cards.filter((card): card is ConfirmCard => card.kind === 'confirm' && !card.changes.some(row => row.label === 'สลิปซ้ำ'));
   if (!confirms.length) return { saved: [], rest: cards };
   let looks: ProposalLook[] = [];
@@ -55,6 +57,14 @@ export async function saveSlipCards(userId: string, cards: AssistantCard[], deps
   }
   // Each picture onto the record made from it; the save never depends on this.
   const attachedTo = new Map<string, string | null>();
+  // One file (a single picture): the answer goes out first and the file is attached after it, so the person always hears
+  // that the slip was saved even when the server's limit on calls for one message is near.
+  if (done.length && deps.fileId) {
+    const item = { fileId: deps.fileId, done: done[0].done as { kind: string; jobId?: string; recordId?: string } };
+    const after = async () => { try { await (deps.attach ?? attachFilesToRecords)(userId, [item]); } catch { console.error('line-slips: the picture was not attached'); } };
+    const ids = new Set(done.map(entry => entry.card.id));
+    return { saved: done.map(entry => ({ ...entry, attached: null })), rest: cards.filter(card => !(card.kind === 'confirm' && ids.has(card.id))), after };
+  }
   if (done.length) {
     try {
       const files = await (deps.take ?? takeFilesForProposals)(userId, done.map(item => item.card.id));

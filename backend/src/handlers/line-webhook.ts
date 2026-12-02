@@ -13,7 +13,7 @@ import { toneLineMessages } from '../services/lineTone.js';
 import { decodeLineDraftAction } from '../services/lineDraftReview.js';
 import { QUESTION_DATE_DATA } from '../services/lineJobQuestions.js';
 import { decodeLineDocumentAction } from '../services/lineDocumentDraft.js';
-import { decodeVaultAction, handleLineFileMessage, handleLineImageSetPart, handleLineVaultAction } from '../services/lineVaultChat.js';
+import { decodeVaultAction, handleLineFileMessage, handleLineVaultAction } from '../services/lineVaultChat.js';
 import { forgetLineMenu, lineMenuDeps, syncLineMenuFor } from '../services/lineRichMenus.js';
 import { decodeDueAction } from '../services/lineDuePayments.js';
 import { decodeDeliverAction } from '../services/lineDeliveryActions.js';
@@ -304,12 +304,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // yet, in which case we fall back to matching the message against a pending link code.
         if (vaultAction || vaultFile) {
           // A picture or PDF is kept, then read by เลขา into confirmation cards (lineVaultChat.ts handleLineFileMessage).
-          // Several pictures sent at once come one event each; only the one that completes the set answers.
+          // Several pictures sent at once come one event each, and each is answered on its own (owner, 2026-12-03: four or
+          // five slips sent together got no answer at all). Read as one set, the last picture's event did every picture's
+          // work and ran past the server's limit on calls for one message; one picture a message stays well inside it, and
+          // each slip gets its own "บันทึกเรียบร้อย". handleLineImageSetPart (one card for the set) is kept for a later plan.
           const messages = vaultAction ? [await handleLineVaultAction(lineUserId, vaultAction)]
-            : (vaultFile!.imageSet?.total ?? 0) > 1 ? await handleLineImageSetPart(lineUserId, vaultFile!, accessToken)
             : await handleLineFileMessage(lineUserId, vaultFile!, accessToken);
           if (messages.length) await send(messages);
           await complete();
+          // What may follow the answer (a saved slip's picture attached to its record): never before it.
+          await (messages as { after?: () => Promise<void> }).after?.().catch(() => console.error('line-webhook: work after the answer failed'));
           return;
         }
         // เปิดใน Google Sheets / Docs / Slides (owner, 2026-11-13): the file sent earlier opens in Google in the person's Drive.

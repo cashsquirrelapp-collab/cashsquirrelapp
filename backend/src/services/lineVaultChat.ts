@@ -224,10 +224,10 @@ export interface LineFileDeps {
   /** Whether the Sheets test feature is open to the account (the เปิดใน Google … tap). */
   sheetsOpen?: (userId: string) => Promise<boolean>;
   /** Saves the cards made from slips at once (ai/lineSlipSave.ts). */
-  saveSlips?: (userId: string, cards: AssistantCard[]) => Promise<{ saved: SavedSlip[]; rest: AssistantCard[] }>;
+  saveSlips?: (userId: string, cards: AssistantCard[], fileId?: string) => Promise<{ saved: SavedSlip[]; rest: AssistantCard[]; after?: () => Promise<void> }>;
 }
 
-const saveSlipsNow = async (userId: string, cards: AssistantCard[]) => (await import('../ai/lineSlipSave.js')).saveSlipCards(userId, cards);
+const saveSlipsNow = async (userId: string, cards: AssistantCard[], fileId?: string) => (await import('../ai/lineSlipSave.js')).saveSlipCards(userId, cards, fileId ? { fileId } : {});
 const slipMessages = async (saved: SavedSlip[]) => (await import('../ai/lineSlipSave.js')).savedSlipMessages(saved);
 
 /**
@@ -273,16 +273,22 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
     try { await (deps.saveHistory ?? saveChatHistory)(access.user, `[ส่งไฟล์] ${saved.fileName}`.slice(0, 200), answered.text.slice(0, 1000)); }
     catch { console.error('line-vault: chat history not saved'); }
     if (!answered.proposalIds?.length) return [...answered.messages.slice(0, 4), keep];
-    try { await (deps.remember ?? rememberFileProposals)(access.user.user_id, saved.id, answered.proposalIds); }
-    catch { console.error('line-vault: file not linked to its cards'); }
-    // A slip: saved now, with แก้ไข under it; anything else keeps its card.
+    // A slip: saved now with this file attached, and แก้ไข under it; anything else keeps its card and remembers the file.
     if (answered.reply?.cards.length) {
-      const { saved: done, rest } = await (deps.saveSlips ?? saveSlipsNow)(access.user.user_id, answered.reply.cards).catch(() => ({ saved: [] as SavedSlip[], rest: answered.reply!.cards }));
+      const { saved: done, rest, after } = await (deps.saveSlips ?? saveSlipsNow)(access.user.user_id, answered.reply.cards, saved.id).catch(() => ({ saved: [] as SavedSlip[], rest: answered.reply!.cards, after: undefined }));
       if (done.length) {
         const left = rest.filter(card => card.kind !== 'attach');
-        return [...await slipMessages(done), ...(left.length ? lineAssistantReply('', left).slice(0, 3) : [])].slice(0, 5);
+        const waiting = left.flatMap(card => (card.kind === 'confirm' ? [card.id] : []));
+        if (waiting.length) {
+          try { await (deps.remember ?? rememberFileProposals)(access.user.user_id, saved.id, waiting); }
+          catch { console.error('line-vault: file not linked to its cards'); }
+        }
+        // `after`: the file is attached once the answer is out (line-webhook.ts runs it after the reply).
+        return Object.assign([...await slipMessages(done), ...(left.length ? lineAssistantReply('', left).slice(0, 3) : [])].slice(0, 5), after ? { after } : {});
       }
     }
+    try { await (deps.remember ?? rememberFileProposals)(access.user.user_id, saved.id, answered.proposalIds); }
+    catch { console.error('line-vault: file not linked to its cards'); }
     const note = { type: 'text' as const, text: 'เก็บไฟล์ไว้ในคลังเอกสารแล้ว กดยืนยันแล้วผมแนบไฟล์กับรายการให้ครับ' };
     return answered.messages.length < 5 ? [...answered.messages, note] : answered.messages;
   } catch (error) {
