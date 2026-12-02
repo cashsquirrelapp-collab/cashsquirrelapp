@@ -56,23 +56,25 @@ function fakeLine(over: { claim?: string; imageFails?: boolean; menus?: { richMe
 
 beforeEach(() => clearLineMenuCache());
 
-test('members\' menu (2026-11-14m): บันทึก · รอรับเงิน · สรุปเดือนนี้ · ส่งสลิป · ออกเอกสาร · เปิดแอป, the same for every linked chat', () => {
-  // Owner, 2026-11-14 ("ทำข้อ 2 เมนู LINE ต่อเลย"): LINE as the main way in, so the tiles start the work in the chat.
+test('members\' menu (2026-12-03a): บันทึก · รอรับเงิน · สรุปเดือนนี้ · ส่งสลิป · ออกเอกสาร · เลขากระรอก · เปิดแอป, the same for every linked chat', () => {
+  // Owner, 2026-12-03: a tile opens its function straight away; only รอรับเงิน and สรุปเดือนนี้ send a message that is answered.
+  // เลขากระรอก is new: the full chat in the app.
   const liff = (path: string) => `https://liff.line.me/${LIFF}?openPath=${encodeURIComponent(path)}`;
   const admin = menuPayload('admin', LIFF);
   const everyone = menuPayload('everyone', LIFF);
   assert.deepEqual(everyone.areas, admin.areas, 'one set of tiles for every linked chat');
   assert.deepEqual(everyone.areas.map(area => area.action), [
-    { type: 'message', label: 'บันทึก', text: 'บันทึก' },
+    { type: 'uri', label: 'บันทึก', uri: `https://liff.line.me/${LIFF}` },
     { type: 'message', label: 'รอรับเงิน', text: 'รอรับเงิน' },
     { type: 'message', label: 'สรุปเดือนนี้', text: 'สรุปเดือนนี้' },
-    { type: 'message', label: 'ส่งสลิป / ใบเสร็จ', text: 'ส่งสลิป' },
-    { type: 'message', label: 'ออกเอกสาร', text: 'ออกเอกสาร' },
+    { type: 'uri', label: 'ส่งสลิป', uri: 'https://line.me/R/nv/cameraRoll/multi' },
+    { type: 'uri', label: 'ออกเอกสาร', uri: liff('/invoice') },
+    { type: 'uri', label: 'เลขากระรอก', uri: liff('/assistant') },
     { type: 'uri', label: 'เปิดแอป', uri: liff('/app') },
   ]);
   // The tiles cover the picture exactly, where the picture draws them (the 2026-11-03 layout).
   assert.deepEqual(everyone.areas.map(area => [area.bounds.x, area.bounds.y, area.bounds.width, area.bounds.height]), [
-    [0, 0, 1450, 1120], [1450, 0, 1050, 560], [1450, 560, 1050, 560], [0, 1120, 833, 566], [833, 1120, 834, 566], [1667, 1120, 833, 566],
+    [0, 0, 1450, 1120], [1450, 0, 1050, 560], [1450, 560, 1050, 560], [0, 1120, 625, 566], [625, 1120, 625, 566], [1250, 1120, 625, 566], [1875, 1120, 625, 566],
   ]);
   assert.equal(everyone.areas.reduce((sum, area) => sum + area.bounds.width * area.bounds.height, 0), 2500 * 1686);
   assert.ok(everyone.areas.every(area => area.action.label.length <= 20), 'LINE allows 20 characters per label');
@@ -80,7 +82,7 @@ test('members\' menu (2026-11-14m): บันทึก · รอรับเง�
 });
 
 test('the members\' picture (scripts/line-menu/render-members.mjs) is a 2500x1686 JPEG under LINE\'s 1 MB limit', () => {
-  for (const name of ['richmenu-members-2026-11-14.jpg']) {
+  for (const name of ['richmenu-members-2026-12-03.jpg']) {
     const image = readFileSync(new URL(`../frontend/public/line/${name}`, import.meta.url));
     assert.deepEqual([...image.subarray(0, 3)], [0xff, 0xd8, 0xff]);
     assert.ok(image.length < 1_000_000);
@@ -96,7 +98,7 @@ test('publishing: both menus once, the 5-tile one becomes the default, then noth
   const ids = await ensureLineMenus(line.deps);
   assert.ok(ids);
   assert.deepEqual(line.calls.filter(call => call === 'POST richmenu').length, 2);
-  assert.deepEqual(line.images, ['/line/richmenu-members-2026-11-14.jpg', '/line/richmenu-members-2026-11-14.jpg']);
+  assert.deepEqual(line.images, ['/line/richmenu-members-2026-12-03.jpg', '/line/richmenu-members-2026-12-03.jpg']);
   assert.equal(line.defaultMenu(), vaultOpen ? ids!.admin : ids!.everyone);
   assert.equal(line.done.length, 1);
   line.calls.length = 0;

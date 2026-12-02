@@ -23,13 +23,13 @@ import { isOwnerUserId } from '../repositories/roles.js';
 // (scripts/line-menu/render-members.mjs); บันทึก, ส่งสลิป and ออกเอกสาร answer in the chat (lineFeatureShortcuts.ts).
 // กำลังดำเนินงาน and แนบเอกสาร left the menu: typing them still works, and a picture sent in the chat is kept as before.
 // Every linked chat gets the same six tiles; the admin menu keeps its own name so the publishing stays as it is.
-export const MENU_VERSION = '2026-11-14m';
+export const MENU_VERSION = '2026-12-03a';
 // With sign-up in LINE on (LINE_SIGNUP, owner 2026-11-13), a chat without an account gets its own small menu as LINE's
 // default: เริ่มใช้งาน, คุยกับเลขา (answered with the connect-first card since 2026-11-15), รู้จักกระรอก. Every linked chat then
 // gets the members' menu attached to it (its pictures unchanged). With sign-up off, nothing changes.
 export type MenuKind = 'everyone' | 'admin' | 'guest';
 const NAME: Record<MenuKind, string> = { everyone: `กระรอกตุนเงิน ทุกบัญชี ${MENU_VERSION}`, admin: `กระรอกตุนเงิน แอดมิน ${MENU_VERSION}`, guest: `กระรอกตุนเงิน ยังไม่สมัคร ${MENU_VERSION}` };
-const IMAGE: Record<MenuKind, string> = { everyone: '/line/richmenu-members-2026-11-14.jpg', admin: '/line/richmenu-members-2026-11-14.jpg', guest: '/line/richmenu-guest-2026-11-13.jpg' };
+const IMAGE: Record<MenuKind, string> = { everyone: '/line/richmenu-members-2026-12-03.jpg', admin: '/line/richmenu-members-2026-12-03.jpg', guest: '/line/richmenu-guest-2026-11-13.jpg' };
 /** The tile the guest menu's คุยกับเลขา sends (line-webhook.ts answers it with the connect-first card). */
 export const GUEST_CHAT_TEXT = 'คุยกับเลขา';
 type MenuIds = Record<'everyone' | 'admin', string> & { guest?: string };
@@ -49,15 +49,20 @@ export function menuPayload(kind: MenuKind, liffId: string) {
     ] };
   }
   const liff = (path: string) => `https://liff.line.me/${liffId}?openPath=${encodeURIComponent(path)}`;
+  // Owner, 2026-12-03: a tile opens its function straight away, with no message for เลขา to answer first; only รอรับเงิน
+  // and สรุปเดือนนี้ send a message, which is answered by itself. บันทึก opens the form in LINE, ส่งสลิป the photo album,
+  // ออกเอกสาร the documents page, and a new tile, เลขากระรอก (marked แนะนำ), opens the full chat in the app, since LINE
+  // can only show so much. Picture: scripts/line-menu/2026-12-03 (the 2026-11-14 picture with a new bottom row).
   const top = [
-    { bounds: { x: 0, y: 0, width: 1450, height: 1120 }, action: { type: 'message', label: 'บันทึก', text: 'บันทึก' } },
+    { bounds: { x: 0, y: 0, width: 1450, height: 1120 }, action: { type: 'uri', label: 'บันทึก', uri: `https://liff.line.me/${liffId}` } },
     { bounds: { x: 1450, y: 0, width: 1050, height: 560 }, action: { type: 'message', label: 'รอรับเงิน', text: 'รอรับเงิน' } },
     { bounds: { x: 1450, y: 560, width: 1050, height: 560 }, action: { type: 'message', label: 'สรุปเดือนนี้', text: 'สรุปเดือนนี้' } },
   ];
   const bottom = [
-    { bounds: { x: 0, y: 1120, width: 833, height: 566 }, action: { type: 'message', label: 'ส่งสลิป / ใบเสร็จ', text: 'ส่งสลิป' } },
-    { bounds: { x: 833, y: 1120, width: 834, height: 566 }, action: { type: 'message', label: 'ออกเอกสาร', text: 'ออกเอกสาร' } },
-    { bounds: { x: 1667, y: 1120, width: 833, height: 566 }, action: { type: 'uri', label: 'เปิดแอป', uri: liff('/app') } },
+    { bounds: { x: 0, y: 1120, width: 625, height: 566 }, action: { type: 'uri', label: 'ส่งสลิป', uri: 'https://line.me/R/nv/cameraRoll/multi' } },
+    { bounds: { x: 625, y: 1120, width: 625, height: 566 }, action: { type: 'uri', label: 'ออกเอกสาร', uri: liff('/invoice') } },
+    { bounds: { x: 1250, y: 1120, width: 625, height: 566 }, action: { type: 'uri', label: 'เลขากระรอก', uri: liff('/assistant') } },
+    { bounds: { x: 1875, y: 1120, width: 625, height: 566 }, action: { type: 'uri', label: 'เปิดแอป', uri: liff('/app') } },
   ];
   return { size: { width: 2500, height: 1686 }, selected: true, name: NAME[kind], chatBarText: 'เลขาการเงิน', areas: [...top, ...bottom] };
 }
