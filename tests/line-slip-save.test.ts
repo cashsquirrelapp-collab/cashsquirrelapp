@@ -61,13 +61,19 @@ test('one slip is one card, not a carousel', async () => {
   assert.match(JSON.stringify(messages[0]), /บันทึกรายจ่ายแล้ว/);
 });
 
-test('one file: saved, and the picture is attached by `after`, with no lookup', async () => {
+test('one file: saved and its picture attached in one call, before the answer, and the card says so', async () => {
   const attached: string[] = [];
-  const out = await saveSlipCards('u1', [expense], { fileId: 'f9', look: async () => [looks[0]],
+  const out = await saveSlipCards('u1', [{ ...expense, fromSlip: true } as unknown as AssistantCard], { fileId: 'f9',
+    look: async () => { throw new Error('a card from the short slip read needs no lookup'); },
     confirm: async () => ({ status: 'applied', kind: 'add_expense', recordId: 'e1', path: '/incomeExpense?expense=e1', name: 'แกร็บแท็กซี่' }),
-    take: async () => { throw new Error('no lookup for one file'); }, attach: async (_user, items) => { attached.push(...items.map(item => `${item.fileId}>${item.done.recordId}`)); return ['แกร็บแท็กซี่']; } });
+    take: async () => { throw new Error('no lookup for one file'); },
+    attachOne: async (_user, fileId, done) => { attached.push(`${fileId}>${done.recordId}>${done.name}`); return true; } });
   assert.equal(out.saved.length, 1);
-  assert.deepEqual(attached, []);
-  await out.after!();
-  assert.deepEqual(attached, ['f9>e1']);
+  assert.deepEqual(attached, ['f9>e1>แกร็บแท็กซี่']);
+  assert.equal(out.after, undefined);
+  assert.match(JSON.stringify(savedSlipMessages(out.saved)), /แนบรูปสลิปกับรายการนี้แล้ว/);
+  const failed = await saveSlipCards('u1', [{ ...expense, fromSlip: true } as unknown as AssistantCard], { fileId: 'f9',
+    confirm: async () => ({ status: 'applied', kind: 'add_expense', recordId: 'e1', name: 'แกร็บแท็กซี่' }), attachOne: async () => false });
+  assert.equal(failed.saved.length, 1, 'the save never depends on the picture');
+  assert.doesNotMatch(JSON.stringify(savedSlipMessages(failed.saved)), /แนบรูปสลิป/);
 });

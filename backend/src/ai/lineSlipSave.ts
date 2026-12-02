@@ -1,6 +1,6 @@
 import type { LineMessage } from '../services/line.js';
 import { lineAppLink, lineDoneCard, type DoneKind } from '../services/lineCards.js';
-import { attachFilesToRecords, takeFilesForProposals } from '../services/lineFileLinks.js';
+import { attachFilesToRecords, attachFileToSaved, takeFilesForProposals } from '../services/lineFileLinks.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { confirmProposal, type ConfirmResult } from './service.js';
 import { supabaseAssistantDb } from './supabaseDb.js';
@@ -28,6 +28,7 @@ export interface SlipSaveDeps {
   cancel?: (userId: string, proposalId: string) => Promise<unknown>;
   /** The one file these cards were read from (a single picture or PDF): attached to the first saved record, with no lookup. */
   fileId?: string;
+  attachOne?: typeof attachFileToSaved;
   attach?: typeof attachFilesToRecords;
 }
 
@@ -69,13 +70,16 @@ export async function saveSlipCards(userId: string, allCards: AssistantCard[], d
   }
   // Each picture onto the record made from it; the save never depends on this.
   const attachedTo = new Map<string, string | null>();
-  // One file (a single picture): the answer goes out first and the file is attached after it, so the person always hears
-  // that the slip was saved even when the server's limit on calls for one message is near.
+  // One file (a single picture): attached to its record right here, in one call, before the answer (owner, 2026-12-03:
+  // "เวลาบันทึกสลิปต้องบันทึกภาพสลิปเอาไว้ ... ต้องแนบสลิปอัตโนมัติ อันนี้มันไม่แนบ"; attached after the answer, it was the
+  // first thing lost when the server's call limit ran out).
   if (done.length && deps.fileId) {
-    const item = { fileId: deps.fileId, done: done[0].done as { kind: string; jobId?: string; recordId?: string } };
-    const after = async () => { try { await (deps.attach ?? attachFilesToRecords)(userId, [item]); } catch { console.error('line-slips: the picture was not attached'); } };
+    let attached = false;
+    try { attached = await (deps.attachOne ?? attachFileToSaved)(userId, deps.fileId, done[0].done); }
+    catch { console.error('line-slips: the picture was not attached'); }
+    if (!attached) console.error('line-slips: the picture was not attached to its record');
     const ids = new Set(done.map(entry => entry.card.id));
-    return { saved: done.map(entry => ({ ...entry, attached: null })), rest: cards.filter(card => !(card.kind === 'confirm' && ids.has(card.id))), repeats, after };
+    return { saved: done.map((entry, at) => ({ ...entry, attached: at === 0 && attached ? (entry.done.name ?? 'รายการนี้') : null })), rest: cards.filter(card => !(card.kind === 'confirm' && ids.has(card.id))), repeats };
   }
   if (done.length) {
     try {
@@ -100,7 +104,7 @@ const WORDS: Record<DoneKind, string> = { expense: 'บันทึกราย�
  *  card alone; several are side by side under one line that counts them. */
 export function savedSlipMessages(saved: SavedSlip[]): LineMessage[] {
   if (!saved.length) return [];
-  const cards = saved.slice(0, 12).map(({ card, done }) => {
+  const cards = saved.slice(0, 12).map(({ card, done, attached }) => {
     const kind = kindOf(done.kind);
     const row = (...labels: string[]) => card.changes.find(item => labels.includes(item.label) && item.value && item.value !== '—')?.value;
     const name = done.name || row(...NAME_LABELS) || card.title;
@@ -109,6 +113,7 @@ export function savedSlipMessages(saved: SavedSlip[]): LineMessage[] {
       rows: [{ name: done.client ? `${name} · ${done.client}` : name, lines: [
         [row('จำนวนเงิน', 'ยอดรับ', 'ยอดเงิน'), row('หมวดหมู่')].filter(Boolean).join(' · '),
         [row('วันที่', 'วันที่รับเงิน'), row('บัญชี')].filter(Boolean).join(' · '),
+        attached ? 'แนบรูปสลิปกับรายการนี้แล้ว' : null,
       ] }],
       footer: lineAppLink(done.path || '/incomeExpense', 'แก้ไข'),
     }) as Extract<LineMessage, { type: 'flex' }>;

@@ -101,6 +101,18 @@ export async function attachFilesToRecords(userId: string, items: { fileId: stri
   return out;
 }
 
+/** One file onto the record a slip was just saved as, in one call: the record's name is already known from the save, so
+ *  nothing is read first (owner, 2026-12-03: "ต้องแนบสลิปอัตโนมัติ"; the two-call way ran out of the server's call limit). */
+export async function attachFileToSaved(userId: string, fileId: string, done: { kind: string; jobId?: string; recordId?: string; name?: string; client?: string }): Promise<boolean> {
+  const expense = EXPENSE_KINDS.has(done.kind);
+  const id = expense ? done.recordId : JOB_KINDS.has(done.kind) ? done.jobId : undefined;
+  if (!id || !FILE_ID.test(fileId)) return false;
+  const { data, error } = await getSupabaseAdmin().from('cashflow_vault_files')
+    .update({ kind: expense ? 'expense' : 'other', job_id: id, job_name: done.name?.slice(0, 200) ?? null, client: done.client?.slice(0, 200) ?? null })
+    .eq('id', fileId).eq('user_id', userId).select('id');
+  return !error && Boolean((data as unknown[] | null)?.length);
+}
+
 const EXPENSE_CARD = /รายจ่าย/;
 /** The rows of a card that name its record (an expense's รายการ, a job's งาน). */
 const NAME_LABELS = new Set(['รายการ', 'งาน', 'ชื่องาน']);
