@@ -184,7 +184,7 @@ test('open-page walkthroughs retain supported proposals and account-bound naviga
   assert.match(documents, /ออกเอกสารใหม่ → เลือก/);
   assert.match(documents, /เตรียมสร้าง\/แก้ไข\/ลบใบเสนอราคาและใบแจ้งหนี้/);
   assert.match(documents, /ตรวจการ์ดและยืนยันก่อนบันทึก/);
-  assert.match(documents, /ไม่ใส่ลายเซ็นอัตโนมัติ/);
+  assert.match(documents, /เอกสารที่เลขาทำจะมีลายเซ็นนั้นเหมือนเอกสารอื่น/);
   assert.doesNotMatch(documents, /สร้างหรือส่งเอกสารแทนไม่ได้/);
   const settings = knowledgeSnippets(lookupKnowledge('settings', 1));
   assert.match(settings, /โปรไฟล์ธุรกิจ/);

@@ -645,6 +645,26 @@ for (const width of [1440, 390]) test(`buddy ${width}px: a Word file goes as its
   await expect(chat.locator('.asx-sent-file')).toContainText('บันทึกงาน.docx');
 });
 
+// Owner, 2026-12-02: "โยนรูปภาพใส่ ... ต้องใส่ได้ ไม่ใช่แค่จำกัดแค่จอใหญ่": a picture dropped on the small window (computers)
+// or the phone sheet goes in as if picked.
+for (const width of [1440, 390]) test(`buddy ${width}px: a picture dropped on the small chat is attached`, async ({ page }) => {
+  await open(page, { path: '/jobs', width, height: width < 744 ? 844 : 900 });
+  await page.getByRole('button', { name: 'ถามเลขากระรอกเรื่องหน้างาน' }).click();
+  const chat = page.getByRole('dialog', { name: /^เลขากระรอก · หน้า/ });
+  const target = chat.locator('.asx-buddy-body');
+  const transfer = await page.evaluateHandle(png => {
+    const data = new DataTransfer();
+    data.items.add(new File([Uint8Array.from(atob(png), c => c.charCodeAt(0))], 'ลายเซ็น.png', { type: 'image/png' }));
+    return data;
+  }, PNG.toString('base64'));
+  await target.dispatchEvent('dragenter', { dataTransfer: transfer });
+  await expect(chat.locator('.asx-drop')).toBeVisible();
+  await target.dispatchEvent('dragover', { dataTransfer: transfer });
+  await target.dispatchEvent('drop', { dataTransfer: transfer });
+  await expect(chat.locator('.asx-drop')).toHaveCount(0);
+  await expect(chat.getByTestId('chat-upload-tray').locator('.asx-attach-tile')).toHaveCount(1);
+});
+
 // Owner, 2026-10-31: "เอาเลยไม่เกิน 5 ภาพ ละไฟล์ล่ะ": up to 5 pictures and PDFs in one message, each shown before sending and
 // in the chat; a sixth is refused on screen; the server gets them as a list.
 for (const width of [1440, 390]) test(`attach ${width}px: several pictures and a PDF go in one message; a sixth file is refused`, async ({ page }) => {

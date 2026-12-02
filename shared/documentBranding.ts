@@ -1,12 +1,14 @@
 import type { Invoice, InvoiceProfile } from './types.js';
 
-/** Editing an assistant draft preserves the explicitly supplied issuer instead of replacing it with profile defaults. */
+/** Editing an assistant draft preserves the explicitly supplied issuer instead of replacing it with profile defaults. The
+ *  account's saved signature goes on it like on any of its documents (owner, 2026-12-02: "ใส่ลายเซ็นลงไปแล้ว ลายเซ็นก็
+ *  ยังไม่ขึ้น" on a document เลขา made; the account saved that signature for its documents, and the card was confirmed). */
 export function issuerForDocumentEdit(invoice: Invoice | undefined, profile: InvoiceProfile): InvoiceProfile {
-  return invoice?.assistantDraft ? { ...invoice.issuer, signatureUrl: undefined } : profile;
+  return invoice?.assistantDraft ? { ...invoice.issuer, signatureUrl: profile.signatureUrl || invoice.issuer.signatureUrl } : profile;
 }
 
-/** Current branding can refresh an ordinary document, but cannot silently sign an assistant draft. A document whose
- * issuer was filled in for that document alone keeps exactly what it was saved with. */
+/** Current branding (logo, colour, the saved signature) refreshes the account's documents, เลขา's included. A document
+ * whose issuer was filled in for that document alone keeps exactly what it was saved with. */
 export function applyDocumentBranding(invoice: Invoice, profile: InvoiceProfile): Invoice {
   // The colour is the account's look, picked above the preview, so it follows the profile on these too.
   if (invoice.issuerCustom) return profile.docColor && profile.docColor !== invoice.issuer.docColor ? { ...invoice, issuer: { ...invoice.issuer, docColor: profile.docColor } } : invoice;
@@ -17,7 +19,7 @@ export function applyDocumentBranding(invoice: Invoice, profile: InvoiceProfile)
     logoPosition: profile.logoUrl ? profile.logoPosition : invoice.issuer.logoPosition,
     logoOffset: profile.logoUrl ? profile.logoOffset : invoice.issuer.logoOffset,
     docColor: profile.docColor || invoice.issuer.docColor,
-    signatureUrl: invoice.assistantDraft ? undefined : profile.signatureUrl || invoice.issuer.signatureUrl,
+    signatureUrl: profile.signatureUrl || invoice.issuer.signatureUrl,
     ...(invoice.issuer.bankAccount ? {} : { bankName: profile.bankName, bankAccount: profile.bankAccount, bankAccountName: profile.bankAccountName }),
   } };
 }

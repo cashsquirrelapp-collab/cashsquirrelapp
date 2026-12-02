@@ -1,7 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { AlertCircle, ArrowUp, BarChart3, Check, ChevronRight, Clock, FileText, FolderPlus, HelpCircle, ListChecks, Maximize2, Mic, MousePointerClick, Paperclip, Pointer, Sparkles, Wallet, X } from 'lucide-react';
+import { AlertCircle, ArrowUp, BarChart3, Check, ChevronRight, Clock, FileText, FolderPlus, HelpCircle, Image as ImageIcon, ListChecks, Maximize2, Mic, MousePointerClick, Paperclip, Pointer, Sparkles, Wallet, X } from 'lucide-react';
 import { Mascot } from '../../components/mascot/Mascot';
 import { Modal } from '../../components/ui/Modal';
 import { tr, T } from '../../i18n/tr';
@@ -254,6 +254,8 @@ export default function AssistantBuddy({ mobile, page, pageName, userName, hidde
   // the same as the full chat: live เลขา only, prepared on the device (voice.ts prepareFile) and sent once.
   // Up to 5 pictures or PDFs with one message (owner, 2026-10-31), as in the full chat.
   const [uploads, setUploads] = React.useState<PreparedFile[]>([]);
+  const [dropping, setDropping] = React.useState(false);
+  const dragDepth = React.useRef(0);
   const [fileProblem, setFileProblem] = React.useState<FileProblem | null>(null);
   const fileRef = React.useRef<HTMLInputElement>(null);
   const listRef = React.useRef<HTMLDivElement>(null);
@@ -597,8 +599,19 @@ export default function AssistantBuddy({ mobile, page, pageName, userName, hidde
   // "สวัสดีครับ คุณ…" every time (owner, 2026-10-27); phones too since "ทำในมือถือด้วยนะ".
   const hello = React.useMemo(() => greetingNow(accountId, page), [accountId, page, open]); // eslint-disable-line react-hooks/exhaustive-deps
   // The conversation and the composer: in the phone sheet, or in the floating window on computers and iPads.
+  // Files dropped anywhere on the small window or the phone sheet go in as if picked (owner, 2026-12-02: "โยนรูปภาพใส่ ...
+  // ต้องใส่ได้ ไม่ใช่แค่จำกัดแค่จอใหญ่"); the full chat already took them.
+  const hasFiles = (event: React.DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes('Files');
+  const canDrop = (event: React.DragEvent) => live && !busy && hasFiles(event);
+  const dropZone = {
+    onDragEnter: (event: React.DragEvent) => { if (!canDrop(event)) return; event.preventDefault(); dragDepth.current += 1; setDropping(true); },
+    onDragOver: (event: React.DragEvent) => { if (!hasFiles(event)) return; event.preventDefault(); event.dataTransfer.dropEffect = canDrop(event) ? 'copy' : 'none'; },
+    onDragLeave: (event: React.DragEvent) => { if (!canDrop(event)) return; dragDepth.current = Math.max(0, dragDepth.current - 1); if (!dragDepth.current) setDropping(false); },
+    onDrop: (event: React.DragEvent) => { if (!hasFiles(event)) return; event.preventDefault(); dragDepth.current = 0; setDropping(false); if (canDrop(event)) void pickFiles(event.dataTransfer.files); },
+  };
   const contents = (
-    <>
+    <div className="asx-buddy-dropzone" {...dropZone}>
+              {dropping && <div className="asx-drop" aria-hidden="true"><span><ImageIcon size={18} />{tr("วางไฟล์ที่นี่")}</span></div>}
               <div ref={listRef} className="asx-buddy-body" role="log" aria-label={tr("บทสนทนากับเลขากระรอก")}>
                 {messages.length === 0 ? (
                   <div className="asx-buddy-hello">
@@ -700,7 +713,7 @@ export default function AssistantBuddy({ mobile, page, pageName, userName, hidde
               </form>
               <p className="asx-hint">{voice.active ? (voice.phase === 'transcribing' ? tr("ถอดข้อความเสร็จแล้วตรวจแก้ได้ก่อนส่ง") : tr("หยุดแล้วถอดข้อความ · ใช้โทเค็น · สูงสุด 2 นาที")) : live ? tr("เลขาตอบผิดได้บ้าง โปรดตรวจก่อนกดยืนยัน · คำตอบเป็นข้อมูลประกอบ ไม่ใช่คำปรึกษาทางภาษี บัญชี หรือกฎหมาย") : waiting ? tr("กำลังเชื่อมต่อเลขากระรอก…") : tr("ตัวอย่างหน้าจอ · คำตอบเป็นข้อมูลตัวอย่าง ยังไม่ได้เชื่อมต่อเลขากระรอก")}</p>
               </>}
-    </>
+    </div>
   );
 
   return (

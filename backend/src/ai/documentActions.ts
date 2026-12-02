@@ -48,7 +48,7 @@ const properties = {
   note: string('Note if supplied'), payment_term: string('Payment terms if supplied'), delivery_term: string('Delivery terms if supplied'), ref_no: string('Reference number if supplied'),
 };
 export const DOCUMENT_ACTION_TOOLS: ToolSpec[] = [
-  { name: 'propose_add_document', description: 'Prepare and save an ordinary quotation/invoice through a confirmation card. Fill supplied details and own issuer profile; ask together for missing client, issuer name, and priced items. The card shows lines, taxes, dates and totals. No signature, receipt, payment posting, external send or import. On confirmation it becomes a normal editable app document.', parameters: { type: 'object', properties, required: ['document_type', 'client', 'items'] } },
+  { name: 'propose_add_document', description: 'Prepare and save an ordinary quotation/invoice through a confirmation card. Fill supplied details and own issuer profile; ask together for missing client, issuer name, and priced items. The card shows lines, taxes, dates and totals. The account’s saved signature (if any) shows on it automatically; a new signature picture is uploaded by the user in ตั้งค่า → โปรไฟล์ธุรกิจ, never from chat. No receipt, payment posting, external send or import. On confirmation it becomes a normal editable app document.', parameters: { type: 'object', properties, required: ['document_type', 'client', 'items'] } },
   { name: 'propose_edit_document', description: 'Prepare edits to an own quotation/invoice identified by search_documents. Pass only requested fields; items replaces all lines, so read the full document first. Does not record payment or send the document.', parameters: { type: 'object', properties: { document_id: string('Own document ID from search_documents'), ...properties }, required: ['document_id'] } },
   { name: 'propose_delete_document', description: 'Prepare deleting an own quotation/invoice. Confirmation is required. This removes the saved document, never any job or payment.', parameters: { type: 'object', properties: { document_id: string('Own document ID from search_documents') }, required: ['document_id'] } },
 ];
@@ -66,7 +66,7 @@ function ownIssuer(value: unknown): InvoiceProfile {
   const source = value && typeof value === 'object' ? value as Record<string, unknown> : {};
   const result: InvoiceProfile = { name: '', address: '', phone: '', email: '', taxId: '', bankName: '', bankAccount: '', bankAccountName: '' };
   for (const field of Object.keys(result) as (keyof InvoiceProfile)[]) if (typeof source[field] === 'string') (result as unknown as Record<string, unknown>)[field] = source[field];
-  // Copy branding, but creating a draft never attaches the account's saved signature.
+  // Copy branding; the saved signature is added where the document is shown (shared/documentBranding.ts), not stored here.
   for (const field of ['logoUrl', 'logoPosition', 'logoOffset', 'logoHeight', 'docColor', 'website']) if (source[field] !== undefined) (result as unknown as Record<string, unknown>)[field] = source[field];
   return result;
 }
@@ -133,6 +133,8 @@ export async function executeDocumentAction(name: string, args: Record<string, u
     { label: `หัก ณ ที่จ่าย ${record.whtRate}%`, value: baht(totals.whtAmount) },
     { label: 'ยอดชำระสุทธิ', value: baht(totals.payable) },
     ...Object.values(optionalFields).flatMap(key => record[key] ? [{ label: ({ dueDate: 'กำหนดชำระ', responseDate: 'วันที่ตอบรับ', note: 'หมายเหตุ', paymentTerm: 'เงื่อนไขชำระ', deliveryTerm: 'เงื่อนไขส่งมอบ', refNo: 'อ้างอิง' })[key], value: record[key]! }] : []),
+    // The account's saved signature shows on its documents, เลขา's too (owner, 2026-12-02); the card says so before confirming.
+    ...(source.issuer_profile?.signatureUrl ? [{ label: 'ลายเซ็น', value: 'ใส่ลายเซ็นที่บันทึกไว้ในโปรไฟล์ธุรกิจ' }] : []),
     { label: 'เมื่อยืนยัน', value: 'บันทึกในหน้าเอกสารเพื่อเปิดตรวจและแก้ไข ยังไม่ส่งให้ลูกค้าและไม่บันทึกรับเงิน' },
   ];
   return prepareProposal(context, { kind: existing ? 'edit_document' : 'add_document', id, record: record as unknown as Record<string, unknown>,

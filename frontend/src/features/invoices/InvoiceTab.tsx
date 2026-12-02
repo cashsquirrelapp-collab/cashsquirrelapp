@@ -677,6 +677,8 @@ export const InvoiceTab: React.FC<InvoiceTabProps> = ({
     if (ownerId.includes(':')) { triggerAlert(tr("ยังสร้างลิงก์ไม่ได้"), tr("ลิงก์ให้ลูกค้ายืนยันยังใช้กับบัญชีกลุ่มไม่ได้")); return null; }
     // A short link (owner, 2026-11-22: the long one looked like a scam): a random code kept on the quotation; the same
     // code again while this version is unchanged and the link has not expired.
+    // The client sees the document as the app shows it: the current logo and the saved signature on it too.
+    inv = withCurrentBranding(inv);
     const revision = quoteRevision(inv);
     const kept = inv.approvalLink && inv.approvalLink.revision === revision && Date.parse(inv.approvalLink.expires) > Date.now() + 86_400_000 ? inv.approvalLink : null;
     const now = new Date();

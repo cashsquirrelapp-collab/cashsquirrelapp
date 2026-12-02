@@ -37,10 +37,11 @@ test('quotation prepares the app record with exact line-discount, VAT and WHT to
   assert.equal(doc.issuer.name, issuer.name);
   assert.equal(doc.issuer.signatureUrl, undefined);
   assert.equal(doc.assistantDraft, true);
-  assert.equal(applyDocumentBranding(doc, issuer).issuer.signatureUrl, undefined, 'opening the document cannot attach the saved signature');
+  assert.equal(applyDocumentBranding(doc, issuer).issuer.signatureUrl, issuer.signatureUrl, 'the saved signature shows on a document เลขา made (owner, 2026-12-02)');
   assert.equal(applyDocumentBranding({ ...doc, assistantDraft: false }, issuer).issuer.signatureUrl, issuer.signatureUrl, 'ordinary manual documents keep their existing branding behavior');
   assert.equal(issuerForDocumentEdit({ ...doc, issuer: { ...doc.issuer, name: 'ผู้ออกที่ระบุเฉพาะเอกสาร' } }, issuer).name, 'ผู้ออกที่ระบุเฉพาะเอกสาร');
-  assert.equal(issuerForDocumentEdit(doc, issuer).signatureUrl, undefined, 'editing must not copy the signature into the saved record');
+  assert.equal(issuerForDocumentEdit(doc, issuer).signatureUrl, issuer.signatureUrl, 'opening it in the form keeps the saved signature on it');
+  assert.equal(issuerForDocumentEdit(doc, { ...issuer, signatureUrl: undefined }).signatureUrl, undefined, 'no saved signature, none added');
   assert.equal(doc.paidAmount, undefined);
   assert.equal(doc.paidDate, undefined);
   assert.equal(doc.client.address, '');

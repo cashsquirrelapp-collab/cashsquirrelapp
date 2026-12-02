@@ -762,6 +762,7 @@ button.asx-sent-file { font: inherit; color: inherit; text-align: left; cursor: 
 button.asx-sent-file:hover { border-color: var(--asx-accent); }
 .asx-viewer-img { display: block; width: 100%; max-height: 86vh; object-fit: contain; background: #111; }
 .asx-drop { position: absolute; inset: 10px; z-index: 40; display: grid; place-items: center; border: 2px dashed var(--asx-accent); border-radius: 22px; background: rgba(230, 95, 43, 0.07); pointer-events: none; }
+.asx-buddy-dropzone { display: contents; }
 .asx-drop > span { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 999px; background: var(--white); color: var(--text); font-size: 14.5px; font-weight: 600; line-height: 1.5; box-shadow: 0 10px 26px rgba(60, 40, 28, 0.14); }
 /* Editing a confirmation card before confirming (2026-10-24): label above its field, so nothing overlaps. */
 .asx-edit-list { display: grid; gap: 10px; padding: 12px; }
