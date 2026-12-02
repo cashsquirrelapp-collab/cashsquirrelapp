@@ -13,6 +13,7 @@ import { toneLineMessages } from '../services/lineTone.js';
 import { decodeLineDraftAction } from '../services/lineDraftReview.js';
 import { QUESTION_DATE_DATA } from '../services/lineJobQuestions.js';
 import { decodeLineDocumentAction } from '../services/lineDocumentDraft.js';
+import { countCalls } from '../security/callCount.js';
 import { decodeVaultAction, handleLineFileMessage, handleLineVaultAction } from '../services/lineVaultChat.js';
 import { forgetLineMenu, lineMenuDeps, syncLineMenuFor } from '../services/lineRichMenus.js';
 import { decodeDueAction } from '../services/lineDuePayments.js';
@@ -268,7 +269,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const events = body.events || [];
 
     await Promise.all(
-      events.map(async (event) => {
+      // Each event's outside calls are counted and logged (security/callCount.ts): the server allows 50 for one message.
+      events.map(event => countCalls(`line ${event.type}${event.message?.type ? `:${event.message.type}` : ''} of ${events.length}`, async () => {
         // A new friend: what Krarok is and how to connect, once per follow; someone already linked gets nothing extra.
         if (event.type === 'follow') { await answerFollow(event, accessToken); return; }
         const messageText = lineEventCommand(event);
@@ -377,7 +379,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           ? { type: 'text', text: 'ไม่พบรหัสเชื่อมต่อที่ตรงกันครับ ไปที่หน้าตั้งค่าในแอปกระรอกตุนเงิน > เชื่อมต่อ LINE เพื่อรับรหัสใหม่ แล้วส่งรหัสนั้นมาที่นี่ครับ' }
           : connectFirstFor(messageText)]);
         await complete();
-      })
+      }))
     );
 
     res.status(200).json({ ok: true });
