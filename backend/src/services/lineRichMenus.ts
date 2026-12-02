@@ -23,7 +23,7 @@ import { isOwnerUserId } from '../repositories/roles.js';
 // (scripts/line-menu/render-members.mjs); บันทึก, ส่งสลิป and ออกเอกสาร answer in the chat (lineFeatureShortcuts.ts).
 // กำลังดำเนินงาน and แนบเอกสาร left the menu: typing them still works, and a picture sent in the chat is kept as before.
 // Every linked chat gets the same six tiles; the admin menu keeps its own name so the publishing stays as it is.
-export const MENU_VERSION = '2026-12-03a';
+export const MENU_VERSION = '2026-12-03b';
 // With sign-up in LINE on (LINE_SIGNUP, owner 2026-11-13), a chat without an account gets its own small menu as LINE's
 // default: เริ่มใช้งาน, คุยกับเลขา (answered with the connect-first card since 2026-11-15), รู้จักกระรอก. Every linked chat then
 // gets the members' menu attached to it (its pictures unchanged). With sign-up off, nothing changes.
@@ -59,10 +59,12 @@ export function menuPayload(kind: MenuKind, liffId: string) {
     { bounds: { x: 1450, y: 560, width: 1050, height: 560 }, action: { type: 'message', label: 'สรุปเดือนนี้', text: 'สรุปเดือนนี้' } },
   ];
   const bottom = [
-    { bounds: { x: 0, y: 1120, width: 625, height: 566 }, action: { type: 'uri', label: 'ส่งสลิป', uri: 'https://line.me/R/nv/cameraRoll/multi' } },
-    { bounds: { x: 625, y: 1120, width: 625, height: 566 }, action: { type: 'uri', label: 'ออกเอกสาร', uri: liff('/invoice') } },
-    { bounds: { x: 1250, y: 1120, width: 625, height: 566 }, action: { type: 'uri', label: 'เลขากระรอก', uri: liff('/assistant') } },
-    { bounds: { x: 1875, y: 1120, width: 625, height: 566 }, action: { type: 'uri', label: 'เปิดแอป', uri: liff('/app') } },
+    // The chat tile is twice as wide and says what it is (owner, same day: "อยากให้มันเด่นกว่านี้ ... ให้คนรู้เรื่องว่าอันนี้คือแชท
+    // กับน้องแบบเต็มรูปแบบ"): แชทกับเลขากระรอก, what it can do, and an เปิดแชท button.
+    { bounds: { x: 0, y: 1120, width: 507, height: 566 }, action: { type: 'uri', label: 'ส่งสลิป', uri: 'https://line.me/R/nv/cameraRoll/multi' } },
+    { bounds: { x: 507, y: 1120, width: 507, height: 566 }, action: { type: 'uri', label: 'ออกเอกสาร', uri: liff('/invoice') } },
+    { bounds: { x: 1014, y: 1120, width: 1014, height: 566 }, action: { type: 'uri', label: 'แชทกับเลขากระรอก', uri: liff('/assistant') } },
+    { bounds: { x: 2028, y: 1120, width: 472, height: 566 }, action: { type: 'uri', label: 'เปิดแอป', uri: liff('/app') } },
   ];
   return { size: { width: 2500, height: 1686 }, selected: true, name: NAME[kind], chatBarText: 'เลขาการเงิน', areas: [...top, ...bottom] };
 }

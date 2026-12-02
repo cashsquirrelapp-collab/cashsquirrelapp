@@ -56,7 +56,7 @@ function fakeLine(over: { claim?: string; imageFails?: boolean; menus?: { richMe
 
 beforeEach(() => clearLineMenuCache());
 
-test('members\' menu (2026-12-03a): บันทึก · รอรับเงิน · สรุปเดือนนี้ · ส่งสลิป · ออกเอกสาร · เลขากระรอก · เปิดแอป, the same for every linked chat', () => {
+test('members\' menu (2026-12-03b): บันทึก · รอรับเงิน · สรุปเดือนนี้ · ส่งสลิป · ออกเอกสาร · เลขากระรอก · เปิดแอป, the same for every linked chat', () => {
   // Owner, 2026-12-03: a tile opens its function straight away; only รอรับเงิน and สรุปเดือนนี้ send a message that is answered.
   // เลขากระรอก is new: the full chat in the app.
   const liff = (path: string) => `https://liff.line.me/${LIFF}?openPath=${encodeURIComponent(path)}`;
@@ -69,12 +69,12 @@ test('members\' menu (2026-12-03a): บันทึก · รอรับเง�
     { type: 'message', label: 'สรุปเดือนนี้', text: 'สรุปเดือนนี้' },
     { type: 'uri', label: 'ส่งสลิป', uri: 'https://line.me/R/nv/cameraRoll/multi' },
     { type: 'uri', label: 'ออกเอกสาร', uri: liff('/invoice') },
-    { type: 'uri', label: 'เลขากระรอก', uri: liff('/assistant') },
+    { type: 'uri', label: 'แชทกับเลขากระรอก', uri: liff('/assistant') },
     { type: 'uri', label: 'เปิดแอป', uri: liff('/app') },
   ]);
   // The tiles cover the picture exactly, where the picture draws them (the 2026-11-03 layout).
   assert.deepEqual(everyone.areas.map(area => [area.bounds.x, area.bounds.y, area.bounds.width, area.bounds.height]), [
-    [0, 0, 1450, 1120], [1450, 0, 1050, 560], [1450, 560, 1050, 560], [0, 1120, 625, 566], [625, 1120, 625, 566], [1250, 1120, 625, 566], [1875, 1120, 625, 566],
+    [0, 0, 1450, 1120], [1450, 0, 1050, 560], [1450, 560, 1050, 560], [0, 1120, 507, 566], [507, 1120, 507, 566], [1014, 1120, 1014, 566], [2028, 1120, 472, 566],
   ]);
   assert.equal(everyone.areas.reduce((sum, area) => sum + area.bounds.width * area.bounds.height, 0), 2500 * 1686);
   assert.ok(everyone.areas.every(area => area.action.label.length <= 20), 'LINE allows 20 characters per label');

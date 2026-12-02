@@ -3,19 +3,25 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{width:2500px;height:1686px;position:relative;overflow:hidden;background:url(../../../frontend/public/line/richmenu-members-2026-11-14.jpg) 0 0/2500px 1686px no-repeat;font-family:'Prompt',sans-serif}
-.row{position:absolute;left:0;top:1120px;width:2500px;height:566px;background:#F7EFE4;padding:18px 18px 19px;display:grid;grid-template-columns:repeat(4,1fr);gap:36px}
-.tile{position:relative;border-radius:34px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 20px 46px;color:#4A2B1D;text-align:center}
-.tile img.icon{position:absolute;top:44px;left:50%;transform:translateX(-50%);height:250px}
-.tile h2{font:600 68px/1.25 'Prompt';letter-spacing:-.005em}
-.tile p{font:500 31px/1.45 'Prompt';color:#8A4A2E;margin-top:4px}
-.sec{background:#A43D1A;color:#fff}
-.sec p{color:#FFE1CF}
-.sec img.icon{height:300px;top:6px}
-.pill{position:absolute;top:28px;right:28px;background:#FFD166;color:#4E2A1C;font:600 28px/1.45 'Prompt';padding:4px 20px;border-radius:999px}
+.row{position:absolute;left:0;top:1120px;width:2500px;height:566px;background:#F7EFE4;padding:18px 18px 19px;display:grid;grid-template-columns:471px 471px 978px 472px;gap:36px}
+.tile{position:relative;border-radius:34px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 14px 44px;color:#4A2B1D;text-align:center}
+.tile img.icon{position:absolute;left:50%;transform:translateX(-50%)}
+.tile h2{font:600 60px/1.25 'Prompt';letter-spacing:-.005em}
+.tile p{font:500 28px/1.45 'Prompt';color:#8A4A2E;margin-top:4px}
+.sec{background:#A43D1A;color:#fff;flex-direction:row;align-items:center;justify-content:flex-start;padding:0 44px 0 0;text-align:left;overflow:hidden}
+.sec .ring{position:absolute;left:-70px;top:50%;transform:translateY(-50%);width:470px;height:470px;border-radius:50%;background:#B8481A}
+.sec img.m{position:relative;height:500px;margin:26px 0 0 4px;flex-shrink:0}
+.sec .txt{position:relative;margin-left:-6px;flex:1}
+.pill{display:inline-block;background:#FFD166;color:#4E2A1C;font:600 27px/1.45 'Prompt';padding:3px 20px;border-radius:999px}
+.sec h2{font:700 66px/1.2 'Prompt';margin-top:14px;color:#fff}
+.sec p{font:500 30px/1.45 'Prompt';color:#FFE1CF;margin-top:8px}
+.go{display:inline-flex;align-items:center;gap:12px;margin-top:22px;background:#fff;color:#A43D1A;font:600 36px/1 'Prompt';padding:18px 34px;border-radius:999px}
 </style>
 <div class="row">
-  <div class="tile" style="background:#FFDDC9"><img class="icon" src="slip.png" style="height:270px;top:20px"><h2>ส่งสลิป</h2><p>เลือกรูปจากอัลบั้ม</p></div>
-  <div class="tile" style="background:#FBE4D6"><img class="icon" src="doc.png" style="height:230px;top:58px"><h2>ออกเอกสาร</h2><p>ใบเสนอราคา · ใบแจ้งหนี้</p></div>
-  <div class="tile sec"><span class="pill">แนะนำ</span><img class="icon" src="mascot-crop.png"><h2>เลขากระรอก</h2><p>แชทเต็มรูปแบบในแอป</p></div>
-  <div class="tile" style="background:#FBE4D6"><img class="icon" src="app.png" style="height:205px;top:70px"><h2>เปิดแอป</h2><p>ไปที่กระรอกตุนเงิน</p></div>
+  <div class="tile" style="background:#FFDDC9"><img class="icon" src="slip.png" style="height:250px;top:30px"><h2>ส่งสลิป</h2><p>เลือกรูปจากอัลบั้ม</p></div>
+  <div class="tile" style="background:#FBE4D6"><img class="icon" src="doc.png" style="height:215px;top:62px"><h2>ออกเอกสาร</h2><p>ใบเสนอราคา · ใบแจ้งหนี้</p></div>
+  <div class="tile sec"><span class="ring"></span><img class="m" src="mascot-crop.png">
+    <div class="txt"><span class="pill">แนะนำ</span><h2>แชทกับ<br>เลขากระรอก</h2><p>ถาม สั่งงาน ส่งไฟล์ ได้เต็มรูปแบบ</p>
+      <span class="go"><svg width="38" height="38" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="#A43D1A" stroke-width="2.2" stroke-linejoin="round"/></svg>เปิดแชท</span></div></div>
+  <div class="tile" style="background:#FBE4D6"><img class="icon" src="app.png" style="height:195px;top:74px"><h2>เปิดแอป</h2><p>ไปที่กระรอกตุนเงิน</p></div>
 </div>
