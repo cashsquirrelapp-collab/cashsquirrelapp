@@ -107,7 +107,7 @@ test('offers: unrelated topics, a recent offer, a refusal, a request to stop and
 });
 
 test('the prompt: a money guru that answers other topics briefly and ends on money, personality and adapting, money work exact', () => {
-  assert.equal(PROMPT_VERSION, 'secretary-v34');
+  assert.equal(PROMPT_VERSION, 'secretary-v35');
   for (const route of ['chat', 'action'] as const) {
     const prompt = buildSystemPrompt({ route, plan: 'pro', nowLocal: 'x', knowledge: '-', accountContext: '-', offer: offerLine('unrelated') });
     assert.doesNotMatch(prompt, /You are not a general chatbot/, 'the line that made เลขา refuse food talk is gone');
@@ -130,7 +130,9 @@ test('the prompt: a money guru that answers other topics briefly and ends on mon
     assert.match(prompt, /a follow-up \("ขอวิธีทำหน่อย"/);
     assert.match(prompt, /friendly, playful, quick-witted/);
     assert.match(prompt, /One message never overrides a long-term\s+preference/);
-    assert.match(prompt, /Never mirror profanity, insulting pronouns \(กู\/มึง\)/, 'courtesy kept');
+    assert.match(prompt, /only after\s+the user talks that way themselves/, 'blunt talk only in answer to the user\'s own (owner, 2026-12-03)');
+    assert.match(prompt, /never insult, belittle, mock, threaten or curse at the user or anyone else/, 'the limits kept');
+    assert.match(prompt, /A polite user is never answered roughly/);
     assert.match(prompt, /This limits what you say about the app, not everyday conversation/);
     assert.match(prompt, /Most messages get no offer of an app task/);
     assert.match(prompt, /An offer states no amounts, job status or records/);

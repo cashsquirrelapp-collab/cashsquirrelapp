@@ -310,7 +310,8 @@ test('prompt: without the accounting slot the prompt is byte-identical to the ap
     { route: 'action', plan: 'admin', nowLocal: '26 ต.ค. 2569 10:00', knowledge: 'K', accountContext: '{}', founder: 'F', channel: 'line' },
   ];
   // Recaptured 2026-11-20 when รายงาน opened to everyone: it leaves the "not open yet" list; no wording changed.
-  const v30 = ['a09edafbc56394befe2b9ce775478cce42201056cda0facd0e090da796c2e558', '95a029328f2e6758be0022d9057a009237dc757e386bb46e3d2dd3587b75e81c'];
+  // secretary-v35 (owner, 2026-12-03): talk the way the user talks, the limits kept; both prompts recaptured.
+  const v30 = ['92565aab59e064c693cc01bf5432a0e4164b238929662f093554c73216edcbbd', 'da39bdfffd83eb2682aa26df73707808c0ff5c750a06d9094a8b1aab90079172'];
   slots.forEach((slot, index) => assert.equal(createHash('sha256').update(buildSystemPrompt(slot)).digest('hex'), v30[index]));
   const withAccounting = buildSystemPrompt({ ...slots[0], accounting: 'REF' });
   assert.match(withAccounting, /ACCOUNTING REFERENCE \(selected for this message; general information with sources, not a ruling\)\n\nREF\n\nACCOUNT CONTEXT/);
