@@ -2,25 +2,28 @@
 <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&display=block" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{width:2500px;height:1686px;position:relative;overflow:hidden;background:url(../../../frontend/public/line/richmenu-members-2026-11-14.jpg) 0 0/2500px 1686px no-repeat;font-family:'Prompt',sans-serif}
+body{width:2500px;height:1686px;position:relative;overflow:hidden;background:url(base2.jpg) 0 0/2500px 1686px no-repeat;font-family:'Prompt',sans-serif}
 .cover{position:absolute;left:0;top:1120px;width:2500px;height:566px;background:#F7EFE4}
-/* the same edges as the tiles above: 17–1433 and 1469–2482 */
-.chat{position:absolute;left:17px;top:1138px;width:1416px;height:530px;border-radius:34px;background:#A43D1A;color:#fff;overflow:hidden;display:flex;align-items:center}
-.chat .ring{position:absolute;left:-90px;top:50%;transform:translateY(-50%);width:560px;height:560px;border-radius:50%;background:#B8481A}
-.chat img{position:relative;height:540px;margin:40px 0 0 10px;flex-shrink:0}
-.chat .txt{position:relative;margin-left:26px}
-.pill{display:inline-block;background:#FFD166;color:#4E2A1C;font:600 30px/1.45 'Prompt';padding:3px 24px;border-radius:999px}
-.chat h2{font:700 96px/1.2 'Prompt';margin-top:14px;letter-spacing:-.005em}
-.chat p{font:500 38px/1.45 'Prompt';color:#FFE1CF;margin-top:6px}
-.go{display:inline-flex;align-items:center;gap:14px;margin-top:26px;background:#fff;color:#A43D1A;font:600 42px/1 'Prompt';padding:20px 40px;border-radius:999px}
-.small{position:absolute;top:1138px;height:530px;width:314px;border-radius:30px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:56px;color:#4A2B1D}
-.small img{position:absolute;left:50%;transform:translateX(-50%)}
-.small h2{font:600 54px/1.25 'Prompt';white-space:nowrap}
+/* the picture's own edges: columns 17–1433 and 1469–2482; rows 17–543, 577–1103, 1138–1668 */
+.chat{position:absolute;left:1469px;top:17px;width:1013px;height:526px;border-radius:34px;background:#4E2A1C;color:#fff;overflow:hidden;display:flex;align-items:center}
+.chat .ring{position:absolute;left:-110px;top:50%;transform:translateY(-50%);width:520px;height:520px;border-radius:50%;background:#633825}
+.chat img{position:relative;height:500px;margin:34px 0 0 -8px;flex-shrink:0}
+.chat .txt{position:relative;margin-left:8px}
+.pill{display:inline-block;background:#FFD166;color:#4E2A1C;font:600 28px/1.45 'Prompt';padding:3px 22px;border-radius:999px}
+.chat h2{font:700 74px/1.18 'Prompt';margin-top:12px;letter-spacing:-.005em}
+.chat p{font:500 31px/1.45 'Prompt';color:#F5D9C8;margin-top:8px}
+.go{display:inline-flex;align-items:center;gap:12px;margin-top:20px;background:#E65F2B;color:#fff;font:600 38px/1 'Prompt';padding:18px 36px;border-radius:999px}
+.tile{position:absolute;top:1138px;height:530px;border-radius:32px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:42px;color:#4A2B1D;text-align:center}
+.tile img{position:absolute;left:50%;transform:translateX(-50%)}
+.tile h2{font:600 64px/1.25 'Prompt';white-space:nowrap}
+.tile p{font:500 30px/1.45 'Prompt';color:#8A4A2E;margin-top:2px}
+.tile.s h2{font-size:56px}
 </style>
 <div class="cover"></div>
 <div class="chat"><span class="ring"></span><img src="mascot-crop.png">
-  <div class="txt"><span class="pill">แนะนำ</span><h2>แชทกับเลขากระรอก</h2><p>ถาม สั่งงาน ส่งไฟล์ ได้เต็มรูปแบบ</p>
-    <span class="go"><svg width="44" height="44" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="#A43D1A" stroke-width="2.2" stroke-linejoin="round"/></svg>เปิดแชท</span></div></div>
-<div class="small" style="left:1469px;background:#FFDDC9"><img src="slip.png" style="height:235px;top:62px"><h2>ส่งสลิป</h2></div>
-<div class="small" style="left:1819px;background:#FBE4D6"><img src="doc.png" style="height:205px;top:84px"><h2>ออกเอกสาร</h2></div>
-<div class="small" style="left:2168px;background:#FBE4D6"><img src="app.png" style="height:180px;top:98px"><h2>เปิดแอป</h2></div>
+  <div class="txt"><span class="pill">แนะนำ</span><h2>แชทกับ<br>เลขากระรอก</h2><p>ถาม สั่งงาน ส่งไฟล์ เต็มรูปแบบ</p>
+    <span class="go"><svg width="40" height="40" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>เปิดแชท</span></div></div>
+<div class="tile" style="left:17px;width:690px;background:#FFDDC9"><img src="slip.png" style="height:255px;top:34px"><h2>ส่งสลิป</h2><p>เลือกรูปจากอัลบั้ม</p></div>
+<div class="tile" style="left:743px;width:690px;background:#FBE4D6"><img src="doc.png" style="height:225px;top:62px"><h2>ออกเอกสาร</h2><p>ใบเสนอราคา · ใบแจ้งหนี้ · ใบเสร็จ</p></div>
+<div class="tile s" style="left:1469px;width:489px;background:#FFF1E8"><img src="chart.png" style="height:215px;top:70px"><h2>สรุปเดือนนี้</h2><p>รายรับ · รายจ่าย</p></div>
+<div class="tile s" style="left:1994px;width:488px;background:#FBE4D6"><img src="app.png" style="height:195px;top:84px"><h2>เปิดแอป</h2><p>ไปที่กระรอกตุนเงิน</p></div>

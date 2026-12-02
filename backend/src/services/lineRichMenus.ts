@@ -23,7 +23,7 @@ import { isOwnerUserId } from '../repositories/roles.js';
 // (scripts/line-menu/render-members.mjs); บันทึก, ส่งสลิป and ออกเอกสาร answer in the chat (lineFeatureShortcuts.ts).
 // กำลังดำเนินงาน and แนบเอกสาร left the menu: typing them still works, and a picture sent in the chat is kept as before.
 // Every linked chat gets the same six tiles; the admin menu keeps its own name so the publishing stays as it is.
-export const MENU_VERSION = '2026-12-03c';
+export const MENU_VERSION = '2026-12-03d';
 // With sign-up in LINE on (LINE_SIGNUP, owner 2026-11-13), a chat without an account gets its own small menu as LINE's
 // default: เริ่มใช้งาน, คุยกับเลขา (answered with the connect-first card since 2026-11-15), รู้จักกระรอก. Every linked chat then
 // gets the members' menu attached to it (its pictures unchanged). With sign-up off, nothing changes.
@@ -51,21 +51,21 @@ export function menuPayload(kind: MenuKind, liffId: string) {
   const liff = (path: string) => `https://liff.line.me/${liffId}?openPath=${encodeURIComponent(path)}`;
   // Owner, 2026-12-03: a tile opens its function straight away, with no message for เลขา to answer first; only รอรับเงิน
   // and สรุปเดือนนี้ send a message, which is answered by itself. บันทึก opens the form in LINE, ส่งสลิป the photo album,
-  // ออกเอกสาร the documents page, and a new tile, เลขากระรอก (marked แนะนำ), opens the full chat in the app, since LINE
-  // can only show so much. Picture: scripts/line-menu/2026-12-03 (the 2026-11-14 picture with a new bottom row).
+  // ออกเอกสาร the documents page. A new tile, แชทกับเลขากระรอก (marked แนะนำ, with an เปิดแชท button), opens the full
+  // chat in the app, since LINE can only show so much; it stands top right, where the eye goes after บันทึก (owner, after
+  // two tries of mine: "เอาแชทไปอยู่ด้านบน แล้วเอารอรับเงินลงมาด้านล่างเป็นรอง ... สรุปเดือนมันไม่มีใครกดหรอก"), รอรับเงิน
+  // moves under it, and สรุปเดือนนี้ becomes a small tile in the bottom row.
+  // Picture: scripts/line-menu/2026-12-03 (the 2026-11-14 picture: บันทึก as it was, รอรับเงิน moved, the rest drawn anew).
   const top = [
     { bounds: { x: 0, y: 0, width: 1450, height: 1120 }, action: { type: 'uri', label: 'บันทึก', uri: `https://liff.line.me/${liffId}` } },
-    { bounds: { x: 1450, y: 0, width: 1050, height: 560 }, action: { type: 'message', label: 'รอรับเงิน', text: 'รอรับเงิน' } },
-    { bounds: { x: 1450, y: 560, width: 1050, height: 560 }, action: { type: 'message', label: 'สรุปเดือนนี้', text: 'สรุปเดือนนี้' } },
+    { bounds: { x: 1450, y: 0, width: 1050, height: 560 }, action: { type: 'uri', label: 'แชทกับเลขากระรอก', uri: liff('/assistant') } },
+    { bounds: { x: 1450, y: 560, width: 1050, height: 560 }, action: { type: 'message', label: 'รอรับเงิน', text: 'รอรับเงิน' } },
   ];
   const bottom = [
-    // The chat tile says what it is and stands on the picture's own grid (owner, same day: "อยากให้มันเด่นกว่านี้ ... ให้คนรู้
-    // เรื่องว่าอันนี้คือแชทกับน้องแบบเต็มรูปแบบ", then "ตำแหน่งมัน ... ดูแหว่งๆ"): under บันทึก and as wide as it, so the
-    // picture is two columns top to bottom; the three small tiles stand under the right column.
-    { bounds: { x: 0, y: 1120, width: 1450, height: 566 }, action: { type: 'uri', label: 'แชทกับเลขากระรอก', uri: liff('/assistant') } },
-    { bounds: { x: 1450, y: 1120, width: 350, height: 566 }, action: { type: 'uri', label: 'ส่งสลิป', uri: 'https://line.me/R/nv/cameraRoll/multi' } },
-    { bounds: { x: 1800, y: 1120, width: 350, height: 566 }, action: { type: 'uri', label: 'ออกเอกสาร', uri: liff('/invoice') } },
-    { bounds: { x: 2150, y: 1120, width: 350, height: 566 }, action: { type: 'uri', label: 'เปิดแอป', uri: liff('/app') } },
+    { bounds: { x: 0, y: 1120, width: 725, height: 566 }, action: { type: 'uri', label: 'ส่งสลิป', uri: 'https://line.me/R/nv/cameraRoll/multi' } },
+    { bounds: { x: 725, y: 1120, width: 725, height: 566 }, action: { type: 'uri', label: 'ออกเอกสาร', uri: liff('/invoice') } },
+    { bounds: { x: 1450, y: 1120, width: 525, height: 566 }, action: { type: 'message', label: 'สรุปเดือนนี้', text: 'สรุปเดือนนี้' } },
+    { bounds: { x: 1975, y: 1120, width: 525, height: 566 }, action: { type: 'uri', label: 'เปิดแอป', uri: liff('/app') } },
   ];
   return { size: { width: 2500, height: 1686 }, selected: true, name: NAME[kind], chatBarText: 'เลขาการเงิน', areas: [...top, ...bottom] };
 }
