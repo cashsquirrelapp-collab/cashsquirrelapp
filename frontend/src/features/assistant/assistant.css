@@ -1911,3 +1911,10 @@ button.asx-party-tile:hover:not(:disabled) .asx-party-copy strong { color: var(-
 @keyframes asx-attach-hint { from { transform: scale(0.8); opacity: 0.9; } to { transform: scale(2); opacity: 0; } }
 .asx-slip-hint { display: flex; align-items: center; gap: 6px; }
 @media (prefers-reduced-motion: reduce) { .asx-composer.has-slip-hint .asx-attach-btn::before { animation: none; transform: scale(1.4); opacity: 0.4; } .asx-composer.has-slip-hint .asx-attach-btn::after { display: none; } }
+
+/* Phones (owner, 2026-12-03: "มันแอบเบียดกันเอง ละก็เอียงขวาไปนิดนึง"): เลขา's face on its own line above the answer, so the answer,
+   its tables and cards use the screen's width with the same margin on both sides; amounts in a table never break. */
+.asx.is-mobile .asx-msg.is-bot { flex-direction: column; gap: 6px; }
+.asx.is-mobile .asx-msg.is-bot .asx-avatar { width: 28px; height: 28px; margin-top: 0; }
+.asx.is-mobile .asx-msg.is-bot .asx-msg-body { width: 100%; }
+.asx-md td.is-num { white-space: nowrap; overflow-wrap: normal; text-align: right; }

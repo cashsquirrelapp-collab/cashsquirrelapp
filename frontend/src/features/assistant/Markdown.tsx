@@ -34,6 +34,9 @@ function inline(text: string, options: Props, keyBase: string): React.ReactNode[
 
 const cells = (row: string) => row.trim().replace(/^\||\|$/g, '').split('|').map(cell => cell.trim());
 
+/** An amount or a number in a table cell stays on one line ("฿5,753" broke into "฿5,7 / 53" on a phone, 2026-12-03). */
+const NUMBER_CELL = /^[-−+]?\s*(?:฿\s*)?[\d,.]+\s*(?:%|บาท)?$/u;
+
 export function Markdown(options: Props) {
   const { text } = options;
   const lines = text.split('\n');
@@ -56,7 +59,7 @@ export function Markdown(options: Props) {
         <div key={key} className="asx-md-table" role="region" aria-label={head.join(' · ')} tabIndex={0}>
           <table>
             <thead><tr>{head.map((cell, c) => <th key={c} scope="col">{inline(cell, options, `${key}h${c}`)}</th>)}</tr></thead>
-            <tbody>{rows.map((row, r) => <tr key={r}>{row.map((cell, c) => <td key={c}>{inline(cell, options, `${key}r${r}c${c}`)}</td>)}</tr>)}</tbody>
+            <tbody>{rows.map((row, r) => <tr key={r}>{row.map((cell, c) => <td key={c} className={NUMBER_CELL.test(cell.trim()) ? 'is-num' : undefined}>{inline(cell, options, `${key}r${r}c${c}`)}</td>)}</tr>)}</tbody>
           </table>
         </div>,
       );

@@ -1559,3 +1559,24 @@ test('phones: arriving from LINE\'s ส่งสลิป tile, the attach butto
   await composer.locator('input[type=file]').setInputFiles({ name: 'slip.png', mimeType: 'image/png', buffer: PNG });
   await expect(composer).not.toHaveClass(/has-slip-hint/);
 });
+
+// Owner, 2026-12-03: on a phone the answer leaned right and crowded; amounts broke in two; sent slips showed only their names
+// once the chat was opened again.
+test('phones: เลขา\'s answer uses the width evenly, amounts stay whole, and sent pictures are kept small on this device', async ({ page }) => {
+  const table = 'ทั้ง 5 สลิปเป็นเงินที่คุณโอนออกเมื่อ 2 ธ.ค. 2569\n\n| ผู้รับ | จำนวน | หมวด |\n|---|---|---|\n| บจก. ซัมมิท ไพน์เฮิร์สท กอล์ฟ คลับ | ฿5,753 | อื่นๆ |\n| ร้านข้าวมันไก่ กอล์ฟซิตี้ ไพรเฮิร์ส | ฿45 | อาหาร/รับรองลูกค้า |';
+  const card = (n: number, name: string) => ({ kind: 'confirm', id: `p_0b9d3c1e-4f5a-4b6c-8d7e-9f0a1b2c3d4${n}`, title: 'เพิ่มรายจ่าย', changes: [{ label: 'รายการ', value: name }, { label: 'จำนวนเงิน', value: '฿45' }, { label: 'หมวดหมู่', value: 'อาหาร/รับรองลูกค้า' }, { label: 'วันที่', value: '2026-12-02' }, { label: 'บัญชี', value: 'กรุงไทย •8791' }] });
+  await open(page, { width: 390, height: 844, reply: () => ({ status: 200, json: { text: table, route: 'action', tokens: 4, tokensLeft: 990, trialLeft: null, cards: [card(1, 'ร้านข้าวมันไก่ กอล์ฟซิตี้ไพรเฮิร์ส'), card(2, 'วิสันต์ จันทิพย์')] } }) });
+  await page.locator('.asx-composer input[type=file]').setInputFiles([1, 2].map(n => ({ name: `IMG_37${n}.png`, mimeType: 'image/png', buffer: PNG })));
+  await page.locator('#asx-message').fill('ช่วยดูไฟล์เหล่านี้หน่อย');
+  await page.locator('.asx-send').click();
+  await expect(page.locator('.asx-md table')).toBeVisible();
+  await page.waitForTimeout(800);
+  const edges = await page.evaluate(() => [...document.querySelectorAll('.asx-msg.is-bot .asx-msg-body > .asx-md, .asx-msg.is-bot .asx-msg-body > .asx-rcard')]
+    .map(el => { const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(innerWidth - r.right)]; }));
+  expect(edges.length).toBeGreaterThan(1);
+  for (const [left, right] of edges) expect(Math.abs(left - right)).toBeLessThanOrEqual(2);
+  await expect(page.locator('.asx-md td.is-num').first()).toHaveText('฿5,753');
+  expect(await page.locator('.asx-md td.is-num').first().evaluate(el => getComputedStyle(el).whiteSpace)).toBe('nowrap');
+  expect(await textOverlapIssues(page)).toEqual([]);
+  await expect.poll(() => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('krarok.chatThumbs') || '{}')))).toEqual(expect.arrayContaining(['IMG_371.jpg', 'IMG_372.jpg']));
+});

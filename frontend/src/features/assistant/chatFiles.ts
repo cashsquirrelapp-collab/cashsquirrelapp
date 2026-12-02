@@ -7,9 +7,39 @@ import type { PreparedFile } from './voice';
 const KEEP = 15;
 const files: PreparedFile[] = [];
 
+// A small copy of each picture sent, kept on this device (owner, 2026-12-03: slips sent, the chat opened again in LINE and
+// showed only their names: "รูปภาพทำให้ดูได้"). About 240 px, so a few dozen fit; the picture itself is never stored.
+const THUMBS_KEY = 'krarok.chatThumbs';
+const THUMBS_KEEP = 40;
+function readThumbs(): Record<string, string> {
+  try { const raw = localStorage.getItem(THUMBS_KEY); const parsed = raw ? JSON.parse(raw) : {}; return parsed && typeof parsed === 'object' ? parsed : {}; } catch { return {}; }
+}
+function keepThumb(name: string, dataUrl: string): void {
+  try {
+    const kept = Object.entries(readThumbs()).filter(([key]) => key !== name).slice(-(THUMBS_KEEP - 1));
+    localStorage.setItem(THUMBS_KEY, JSON.stringify(Object.fromEntries([...kept, [name, dataUrl]])));
+  } catch { /* a convenience only: full storage keeps the names */ }
+}
+function thumbnail(file: PreparedFile): void {
+  if (file.kind !== 'image' || typeof document === 'undefined' || typeof Image === 'undefined') return;
+  const img = new Image();
+  img.onload = () => {
+    try {
+      const scale = Math.min(1, 240 / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale)); canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const context = canvas.getContext('2d'); if (!context) return;
+      context.drawImage(img, 0, 0, canvas.width, canvas.height);
+      keepThumb(file.name, canvas.toDataURL('image/jpeg', 0.7));
+    } catch { /* not kept */ }
+  };
+  img.src = `data:${file.mimeType};base64,${file.data}`;
+}
+
 export function rememberChatFile(file: PreparedFile): void {
   files.push(file);
   if (files.length > KEEP) files.shift();
+  thumbnail(file);
 }
 
 /** The latest picture or PDF with this name, else the latest one: the vault keeps pictures and PDFs, never the text
@@ -34,7 +64,9 @@ export function chatImagePreview(name: string): string | undefined {
     const file = files[at];
     if (file.name === name && file.kind === 'image') return `data:${file.mimeType};base64,${file.data}`;
   }
-  return undefined;
+  // Sent before this tab opened: the small copy this device kept.
+  const kept = readThumbs()[name];
+  return typeof kept === 'string' && kept.startsWith('data:image/jpeg;base64,') ? kept : undefined;
 }
 
 /** A file sent in this tab, by its exact name (picture or PDF), to open again from the chat. */
