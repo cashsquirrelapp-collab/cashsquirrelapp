@@ -689,3 +689,22 @@ for (const device of [{ name: 'phone', width: 390, height: 844 }, { name: 'compu
     await shot(page, `dialog-bad-${device.name}`);
   });
 }
+
+// Owner, 2026-12-03: opened from LINE's ออกเอกสาร tile the page did not say where to press ("ทำแสงกระพริบไว้ตรงปุ่มออกเอกสาร").
+test('phones: arriving from LINE\'s ออกเอกสาร tile, a light blinks on the ออกเอกสาร button until it is pressed', async ({ page }) => {
+  await open(page, '/invoice?hint=new');
+  const add = page.locator('.ksm-nav-add');
+  await expect(add).toHaveClass(/is-hint/);
+  expect(await add.evaluate(node => getComputedStyle(node, '::before').animationName)).toBe('ksm-add-hint');
+  expect(await textOverlapIssues(page)).toEqual([]);
+  await add.click();
+  await expect(page.getByRole('dialog', { name: 'ออกเอกสารใหม่' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(add).not.toHaveClass(/is-hint/);
+});
+
+test('phones: an ordinary visit to เอกสาร has no blinking light', async ({ page }) => {
+  await open(page, '/invoice?type=quotation');
+  await expect(page.locator('.ksm-nav-add')).toBeVisible();
+  await expect(page.locator('.ksm-nav-add')).not.toHaveClass(/is-hint/);
+});

@@ -564,6 +564,14 @@ export default function App() {
   // Render the safe tab immediately; async role lookup can never flash a hidden page.
   const activeTab: TabKey = resolvePhaseOneTab(requestedActiveTab, fullFeatureAccess, adminPageOpen);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  // From the LINE menu's ออกเอกสาร tile (?hint=new, shared/lineDestination.ts): a light blinks on the phone's ออกเอกสาร
+  // button until it is pressed, or for 20 seconds.
+  const [newDocumentHint, setNewDocumentHint] = useState(() => { try { return new URLSearchParams(window.location.search).get('hint') === 'new'; } catch { return false; } });
+  useEffect(() => {
+    if (!newDocumentHint) return;
+    const timer = window.setTimeout(() => setNewDocumentHint(false), 20_000);
+    return () => window.clearTimeout(timer);
+  }, [newDocumentHint]);
   const [assistantFollowing, setAssistantFollowing] = useState(false);
   // The full chat's conversation, carried to the floating window when the chat opens another page (computers, iPads).
   const [buddyCarry, setBuddyCarry] = useState<ChatHandoff | null>(null);
@@ -4176,7 +4184,7 @@ export default function App() {
             onAddJob={() => { setIsMobileMenuOpen(false); setIsAddJobOpen(true); navigateTab('jobs'); }}
             // On the documents page the middle button issues a document (owner, 2026-11-03: "ปุ่มออกเอกสารใหม่อยู่ลึกไป
             // ... เอามาแทนปุ่มเพิ่มงานเวลาเข้าไปในฟีเจอร์เอกสาร").
-            add={activeTab === 'invoice' && !isMobileMenuOpen ? { label: tr("ออกเอกสาร"), glyph: 'document', onClick: requestNewDocument } : undefined}
+            add={activeTab === 'invoice' && !isMobileMenuOpen ? { label: tr("ออกเอกสาร"), glyph: 'document', hint: newDocumentHint, onClick: () => { setNewDocumentHint(false); requestNewDocument(); } } : undefined}
           />
         )}
         {showBuddy && (

@@ -91,6 +91,19 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .ksm-squirrel { position: absolute; top: -31px; width: 58px; height: 73px; color: #E65F2B; filter: drop-shadow(0 4px 8px rgba(230, 95, 43, 0.3)); transition: transform 120ms ease-out; }
 .ksm-squirrel svg { display: block; width: 100%; height: 100%; }
 .ksm-nav-add:hover .ksm-squirrel { color: #D35221; }
+/* Arriving from LINE's ออกเอกสาร tile (owner, 2026-12-03: "ไม่รู้จะกดตรงไหนต่อ ... ทำแสงกระพริบไว้ตรงปุ่มออกเอกสาร"): two rings of
+   light open out from behind the button until it is pressed or a short while passes. */
+.ksm-nav-add.is-hint::before, .ksm-nav-add.is-hint::after { content: ''; position: absolute; left: 50%; top: 6px; width: 62px; height: 62px; margin-left: -31px; border-radius: 50%;
+  background: rgba(230, 95, 43, 0.34); pointer-events: none; animation: ksm-add-hint 1.5s ease-out infinite; }
+.ksm-nav-add.is-hint::after { animation-delay: 0.75s; }
+.ksm-nav-add.is-hint .ksm-squirrel { animation: ksm-add-nudge 1.5s ease-in-out infinite; }
+@keyframes ksm-add-hint { from { transform: scale(0.7); opacity: 0.9; } to { transform: scale(2.1); opacity: 0; } }
+@keyframes ksm-add-nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) {
+  .ksm-nav-add.is-hint::before { animation: none; transform: scale(1.5); opacity: 0.45; }
+  .ksm-nav-add.is-hint::after, .ksm-nav-add.is-hint .ksm-squirrel { animation: none; }
+  .ksm-nav-add.is-hint::after { display: none; }
+}
 .ksm-nav-add:active .ksm-squirrel { transform: scale(0.95); }
 .ksm-nav-add > span:last-child { margin: 0 0 6px; font-size: 11px; font-weight: 600; color: var(--ksm-accent-text); }
 

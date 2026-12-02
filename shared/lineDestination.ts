@@ -36,6 +36,8 @@ export function safeLineDestination(value: unknown): string | undefined {
     if (id !== null && (!type || !id || id.length > 128 || /[\p{Cc}\p{Cf}]/u.test(id) || ['__proto__', 'constructor', 'prototype'].includes(id))) return undefined;
     if (type) query.set('type', type);
     if (id) query.set('document', id);
+    // From the LINE menu's ออกเอกสาร tile (owner, 2026-12-03): the page points at its ออกเอกสาร button for a moment.
+    if (url.searchParams.get('hint') === 'new') query.set('hint', 'new');
   }
   // ทำต่อในแอป (backend/src/ai/lineContinue.ts): which LINE conversation to open; the server checks it is this account's own.
   if (url.pathname === '/assistant') {

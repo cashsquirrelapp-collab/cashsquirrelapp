@@ -56,7 +56,7 @@ function fakeLine(over: { claim?: string; imageFails?: boolean; menus?: { richMe
 
 beforeEach(() => clearLineMenuCache());
 
-test('members\' menu (2026-12-03e): บันทึก · แชทกับเลขากระรอก · รอรับเงิน · ส่งสลิป · ออกเอกสาร · สรุปเดือนนี้ · เปิดแอป, the same for every linked chat', () => {
+test('members\' menu (2026-12-03f): บันทึก · แชทกับเลขากระรอก · รอรับเงิน · ส่งสลิป · ออกเอกสาร · สรุปเดือนนี้ · เปิดแอป, the same for every linked chat', () => {
   // Owner, 2026-12-03: a tile opens its function straight away; only รอรับเงิน and สรุปเดือนนี้ send a message that is answered.
   // เลขากระรอก is new: the full chat in the app.
   const liff = (path: string) => `https://liff.line.me/${LIFF}?openPath=${encodeURIComponent(path)}`;
@@ -68,7 +68,7 @@ test('members\' menu (2026-12-03e): บันทึก · แชทกับเ�
     { type: 'uri', label: 'แชทกับเลขากระรอก', uri: liff('/assistant') },
     { type: 'message', label: 'รอรับเงิน', text: 'รอรับเงิน' },
     { type: 'uri', label: 'ส่งสลิป', uri: 'https://line.me/R/nv/cameraRoll/multi' },
-    { type: 'uri', label: 'ออกเอกสาร', uri: liff('/invoice') },
+    { type: 'uri', label: 'ออกเอกสาร', uri: liff('/invoice?hint=new') },
     { type: 'message', label: 'สรุปเดือนนี้', text: 'สรุปเดือนนี้' },
     { type: 'uri', label: 'เปิดแอป', uri: liff('/app') },
   ]);
@@ -195,4 +195,11 @@ test('sign-up on: the guest menu is LINE\'s default; linked chats get the member
   const ids = await ensureLineMenus(off.deps);
   assert.equal(ids?.guest, undefined);
   assert.ok(!off.images.includes('/line/richmenu-guest-2026-11-13.jpg'));
+});
+
+test('the ออกเอกสาร tile\'s hint travels with the link into the app, and nothing else rides along', async () => {
+  const { safeLineDestination } = await import('../shared/lineDestination');
+  assert.equal(safeLineDestination('/invoice?hint=new'), '/invoice?hint=new&from=line');
+  assert.equal(safeLineDestination('/invoice?hint=other&x=1'), '/invoice?from=line');
+  assert.equal(safeLineDestination('/jobs?hint=new'), '/jobs?from=line');
 });
