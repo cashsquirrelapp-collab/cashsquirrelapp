@@ -289,6 +289,33 @@
     if (['job', 'expense', 'document'].indexOf(kind) === -1 || !/^[a-f0-9]{16}$/i.test(key || '')) return { invalid: true };
     return { kind: kind, key: key.toLowerCase() };
   }
+  // The menu's บันทึก tile (owner, 2026-12-03: "กูทำ UI แยกไว้ในไลน์ต่างหากแล้ว ... เอาอันนั้นแหละ ใช้ง่าย"): the same
+  // forms, empty, with a switch between งาน and รายจ่าย; saved as a new record, no draft behind it.
+  function blankKind(search) {
+    var params = new URLSearchParams(search);
+    var kind = params.get('form');
+    var state = params.get('liff.state');
+    if (!kind && state) {
+      var at = state.indexOf('?');
+      kind = new URLSearchParams(at >= 0 ? state.slice(at + 1) : state.replace(/^\?/, '')).get('form');
+    }
+    return kind === 'job' || kind === 'expense' ? kind : null;
+  }
+  function openBlank(kind) {
+    populateDraft('expense', {}); populateDraft('job', {});
+    field('payment-help').textContent = 'เลือกตามเงินที่ได้รับจริง';
+    field('category-help').textContent = 'เลือกหมวดที่เหมาะกับรายการนี้';
+    var pick = field('kind-switch');
+    var choose = function (next) {
+      setKind(next);
+      Array.from(pick.children).forEach(function (button) { button.setAttribute('aria-checked', String(button.getAttribute('data-kind') === next)); });
+    };
+    Array.from(pick.children).forEach(function (button) { button.addEventListener('click', function () { choose(button.getAttribute('data-kind')); }); });
+    pick.classList.remove('hidden');
+    choose(kind);
+    ready = true;
+    field('loading-view').classList.add('hidden'); field('status-view').classList.add('hidden'); field('form-view').classList.remove('hidden');
+  }
   function populateDraft(kind, draft) {
     document.body.classList.add('draft-mode', 'bf-mode');
     setKind(kind);
@@ -446,6 +473,11 @@
       // A quotation or invoice draft has its own form (liff-document.js).
       if (draftReference && draftReference.kind === 'document' && window.KrarokDocumentForm) { await window.KrarokDocumentForm.open(draftReference); return; }
       if (draftReference) { await loadDraft(draftReference); return; }
+      var blank = blankKind(window.location.search) || blankKind(originalSearch);
+      if (blank) {
+        if (!liff.getIDToken()) { showStatus('ยืนยันบัญชีไม่ได้', 'กรุณาเปิดฟอร์มใหม่จากแชท LINE อีกครั้งครับ', true, 'urgent'); return; }
+        openBlank(blank); return;
+      }
       // Old rich-menu links now use the real app form after the same verified LINE sign-in.
       await openLinkedApp('/jobs?openAddJob=1');
     } catch (error) {

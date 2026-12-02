@@ -149,6 +149,8 @@
   .bf input::placeholder,.bf textarea::placeholder { color:#A8A29E; }
   .bf .helper { font-size:12px; line-height:1.5; color:#6B6560; margin:6px 0 0; }
   .bf-chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .bf-kind { margin:0 0 12px; }
+  .bf-kind button { flex:1; min-height:44px; font-size:15px; }
   .bf-chips button { border:1.5px solid #E7E5E4; background:#fff; color:#1C1917; border-radius:999px; padding:7px 14px; min-height:40px; font-size:14px; line-height:1.4; }
   .bf-chips button[aria-checked="true"],.bf-chips button[aria-pressed="true"] { border-color:#E65F2B; background:#FCEDE6; color:#C24A16; font-weight:600; }
   .bf-chips button:disabled { cursor:default; opacity:1; color:#A8A29E; background:#F5F5F4; }
@@ -196,6 +198,10 @@
 <body>
 <main class="page hidden" id="form-view">
   <div class="brand"><img src="/brand/logo01-v1/symbol-ci.svg" alt="" /><span>กระรอกตุนเงิน · เลขาการเงิน</span></div>
+  <div class="bf-chips bf-kind hidden" id="kind-switch" role="radiogroup" aria-label="ประเภทรายการ">
+    <button type="button" role="radio" data-kind="job" aria-checked="true">งาน / รายรับ</button>
+    <button type="button" role="radio" data-kind="expense" aria-checked="false">รายจ่าย</button>
+  </div>
   <section id="job-card" class="bf" aria-labelledby="job-title">
     <div class="bf-band">
       <div class="bf-brand"><img src="/brand/logo01-v1/symbol-white.svg" alt="" />กระรอกตุนเงิน<span class="bf-state">แบบร่างจากแชท</span></div>

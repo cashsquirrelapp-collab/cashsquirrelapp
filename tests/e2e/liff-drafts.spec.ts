@@ -219,3 +219,34 @@ test('from LINE into the app: LINE\'s page loads once, the logo alone, then the 
   expect(loads.filter(path => path.startsWith('/liff-add.html'))).toEqual(['/liff-add.html?liff.state=%3FopenPath%3D%252Fapp']);
   expect(caption).toBe('none');
 });
+
+// Owner, 2026-12-03 ("กูทำ UI แยกไว้ในไลน์ต่างหากแล้ว ... เอาอันนั้นแหละ ใช้ง่าย"): the menu's บันทึก tile opens these same
+// forms empty, with a switch between งาน and รายจ่าย, and saves a new record with no draft behind it.
+test('the menu opens the same forms empty, with a งาน / รายจ่าย switch, and saves a new record', async ({ page }) => {
+  const sent: any[] = [];
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('https://static.line-scdn.net/**', route => route.fulfill({ contentType: 'text/javascript',
+    body: 'window.liff={init:async()=>{},isLoggedIn:()=>true,isInClient:()=>true,getIDToken:()=>"token",closeWindow(){},login(){}};' }));
+  await page.route('**/api/liff-config', route => route.fulfill({ json: { liffId: 'test-liff' } }));
+  await page.route('**/api/liff-submit', route => { sent.push(route.request().postDataJSON()); return route.fulfill({ json: { ok: true, notificationSent: true } }); });
+  await page.goto('/liff-add.html?form=job');
+  await expect(page.locator('#job-card')).toBeVisible();
+  await expect(page.locator('#expense-card')).toBeHidden();
+  await expect(page.locator('#job-name')).toHaveValue('');
+  const pick = page.getByRole('radiogroup', { name: 'ประเภทรายการ' });
+  await expect(pick.getByRole('radio', { name: 'งาน / รายรับ' })).toHaveAttribute('aria-checked', 'true');
+  expect(await textOverlapIssues(page)).toEqual([]);
+  await pick.getByRole('radio', { name: 'รายจ่าย' }).click();
+  await expect(page.locator('#expense-card')).toBeVisible();
+  await expect(page.locator('#job-card')).toBeHidden();
+  await page.locator('#expense-name').fill('ค่ากาแฟ');
+  await page.locator('#expense-amount').fill('60');
+  await expect(page.locator('#expense-summary-amount')).toHaveText('฿60.00');
+  expect(await textOverlapIssues(page)).toEqual([]);
+  await page.locator('#expense-submit-btn').click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toMatchObject({ kind: 'expense', name: 'ค่ากาแฟ' });
+  expect(Number(sent[0].amount)).toBe(60);
+  expect(sent[0].action).toBeUndefined();
+  expect(sent.some(body => body.action === 'load-draft')).toBe(false);
+});

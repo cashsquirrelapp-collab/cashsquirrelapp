@@ -23,7 +23,7 @@ import { isOwnerUserId } from '../repositories/roles.js';
 // (scripts/line-menu/render-members.mjs); บันทึก, ส่งสลิป and ออกเอกสาร answer in the chat (lineFeatureShortcuts.ts).
 // กำลังดำเนินงาน and แนบเอกสาร left the menu: typing them still works, and a picture sent in the chat is kept as before.
 // Every linked chat gets the same six tiles; the admin menu keeps its own name so the publishing stays as it is.
-export const MENU_VERSION = '2026-12-03d';
+export const MENU_VERSION = '2026-12-03e';
 // With sign-up in LINE on (LINE_SIGNUP, owner 2026-11-13), a chat without an account gets its own small menu as LINE's
 // default: เริ่มใช้งาน, คุยกับเลขา (answered with the connect-first card since 2026-11-15), รู้จักกระรอก. Every linked chat then
 // gets the members' menu attached to it (its pictures unchanged). With sign-up off, nothing changes.
@@ -50,14 +50,14 @@ export function menuPayload(kind: MenuKind, liffId: string) {
   }
   const liff = (path: string) => `https://liff.line.me/${liffId}?openPath=${encodeURIComponent(path)}`;
   // Owner, 2026-12-03: a tile opens its function straight away, with no message for เลขา to answer first; only รอรับเงิน
-  // and สรุปเดือนนี้ send a message, which is answered by itself. บันทึก opens the form in LINE, ส่งสลิป the photo album,
+  // and สรุปเดือนนี้ send a message, which is answered by itself. บันทึก opens LINE's own form (liff-add.js ?form=job: the design-B form, empty, with a งาน / รายจ่าย switch), ส่งสลิป the photo album,
   // ออกเอกสาร the documents page. A new tile, แชทกับเลขากระรอก (marked แนะนำ, with an เปิดแชท button), opens the full
   // chat in the app, since LINE can only show so much; it stands top right, where the eye goes after บันทึก (owner, after
   // two tries of mine: "เอาแชทไปอยู่ด้านบน แล้วเอารอรับเงินลงมาด้านล่างเป็นรอง ... สรุปเดือนมันไม่มีใครกดหรอก"), รอรับเงิน
   // moves under it, and สรุปเดือนนี้ becomes a small tile in the bottom row.
   // Picture: scripts/line-menu/2026-12-03 (the 2026-11-14 picture: บันทึก as it was, รอรับเงิน moved, the rest drawn anew).
   const top = [
-    { bounds: { x: 0, y: 0, width: 1450, height: 1120 }, action: { type: 'uri', label: 'บันทึก', uri: `https://liff.line.me/${liffId}` } },
+    { bounds: { x: 0, y: 0, width: 1450, height: 1120 }, action: { type: 'uri', label: 'บันทึก', uri: `https://liff.line.me/${liffId}?form=job` } },
     { bounds: { x: 1450, y: 0, width: 1050, height: 560 }, action: { type: 'uri', label: 'แชทกับเลขากระรอก', uri: liff('/assistant') } },
     { bounds: { x: 1450, y: 560, width: 1050, height: 560 }, action: { type: 'message', label: 'รอรับเงิน', text: 'รอรับเงิน' } },
   ];
