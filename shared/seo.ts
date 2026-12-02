@@ -126,8 +126,13 @@ export function withSeoPage(html: string, path: string): string {
 export interface QuoteShareInfo { issuer: string; documentNo: string; documentType?: string }
 const SHARE_DOC_NAMES: Record<string, string> = { quotation: 'ใบเสนอราคา', invoice: 'ใบแจ้งหนี้', receipt: 'ใบเสร็จรับเงิน', taxInvoice: 'ใบกำกับภาษี', receiptTaxInvoice: 'ใบเสร็จรับเงิน/ใบกำกับภาษี' };
 
+/** Each kind of document has its own preview picture, its name written large (owner, 2026-12-02; scripts/render-doc-share.mjs). */
+export const shareImageFor = (type: string): string =>
+  Object.prototype.hasOwnProperty.call(SHARE_DOC_NAMES, type) ? `${SITE_URL}/og/doc-${type}-v1.png` : SHARE_IMAGE.url;
+
 export function quoteShareHead(info: QuoteShareInfo | null, url: string): string {
   const type = info?.documentType ?? 'quotation';
+  const image = info ? shareImageFor(type) : SHARE_IMAGE.url;
   const name = SHARE_DOC_NAMES[type] ?? 'เอกสาร';
   const sender = info?.issuer || 'ผู้ออกเอกสาร';
   const title = info ? `${name} ${info.documentNo} จาก ${sender}` : 'เอกสารจาก Krarok กระรอกตุนเงิน';
@@ -145,9 +150,10 @@ export function quoteShareHead(info: QuoteShareInfo | null, url: string): string
     `<meta property="og:description" content="${escape(description)}" />`,
     `<meta property="og:url" content="${escape(url)}" />`,
     '<meta property="og:locale" content="th_TH" />',
-    `<meta property="og:image" content="${SHARE_IMAGE.url}" />`,
+    `<meta property="og:image" content="${image}" />`,
     `<meta property="og:image:width" content="${SHARE_IMAGE.width}" />`,
     `<meta property="og:image:height" content="${SHARE_IMAGE.height}" />`,
+    `<meta property="og:image:alt" content="${escape(info ? name : 'Krarok กระรอกตุนเงิน')}" />`,
     '<meta name="twitter:card" content="summary_large_image" />',
   ].join('\n    ');
 }

@@ -73,3 +73,17 @@ test('link preview of a quotation link: who sent it and which quotation, escaped
   assert.doesNotMatch(head, /฿|บาท/);
   assert.match(withQuoteShareHead('<html><head><title>x</title></head></html>', null, 'https://krarok.com/q/x'), /เอกสารจาก Krarok/);
 });
+
+test('link preview picture names the kind of document, and every picture exists', async () => {
+  const { quoteShareHead } = await import('../shared/seo.js');
+  const { existsSync } = await import('node:fs');
+  const at = (documentType?: string) => quoteShareHead({ issuer: 'Pp', documentNo: 'X-1', documentType }, 'https://krarok.com/q/x').match(/og:image" content="([^"]+)"/)?.[1];
+  assert.equal(at(), 'https://krarok.com/og/doc-quotation-v1.png');
+  for (const type of ['quotation', 'invoice', 'taxInvoice', 'receipt', 'receiptTaxInvoice']) {
+    const url = at(type)!;
+    assert.match(url, new RegExp(`/og/doc-${type}-v1\\.png$`));
+    assert.ok(existsSync(`frontend/public${new URL(url).pathname}`), url);
+  }
+  assert.equal(at('somethingElse'), 'https://krarok.com/og/krarok-share.png');
+  assert.match(quoteShareHead(null, 'https://krarok.com/q/x'), /krarok-share\.png/);
+});
