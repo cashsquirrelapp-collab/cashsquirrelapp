@@ -267,7 +267,7 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
   try {
     await (deps.rateLimit ?? rateLimit)('assistant-file', access.user.user_id, 25, 600);
     const file = checkAttachment({ name: saved.fileName, mimeType: mime, data: bytes.toString('base64') });
-    const answer = deps.answer ?? (async (user, text, history, files) => (await import('../ai/lineBridge.js')).lineAssistantAnswer(user, text, history, {}, files, { slipFast: true }));
+    const answer = deps.answer ?? (async (user, text, history, files) => (await import('../ai/lineBridge.js')).lineAssistantAnswer(user, text, history, {}, files, { slipFast: true, limited: true }));
     const answered = await answer(access.user, LINE_FILE_REQUEST, recentChatHistory(access.user), [file]);
     if (!answered) return [keep];
     try { await (deps.saveHistory ?? saveChatHistory)(access.user, `[ส่งไฟล์] ${saved.fileName}`.slice(0, 200), answered.text.slice(0, 1000)); }

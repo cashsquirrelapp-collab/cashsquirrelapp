@@ -106,10 +106,15 @@ export async function storeVaultFile(scope: VaultScope, user: User, body: Buffer
       : `แพ็กเกจ Plus เก็บไฟล์ในคลังเอกสารได้ ${maxFiles} ไฟล์ อัปเกรดเป็น Pro เพื่อเก็บได้ไม่จำกัด หรือลบไฟล์ที่ไม่ใช้`, 'vault_free_full');
   }
   if (count >= VAULT_MAX_FILES) throw new HttpError(409, 'คลังเอกสารเต็มแล้ว กรุณาลบไฟล์ที่ไม่ใช้ก่อน');
-  await ensureVaultBucket();
   const id = randomUUID();
   const path = `${scope.kind}/${scope.id}/${id}.${VAULT_EXT[mime]}`;
-  const uploaded = await admin.storage.from(VAULT_BUCKET).upload(path, body, { contentType: mime, upsert: false });
+  // The bucket exists on every server that has kept a file before, so it is checked only when the upload says it is
+  // missing (two calls fewer for every file; the server allows 50 for one message).
+  let uploaded = await admin.storage.from(VAULT_BUCKET).upload(path, body, { contentType: mime, upsert: false });
+  if (uploaded.error && /bucket not found/i.test(uploaded.error.message)) {
+    await ensureVaultBucket();
+    uploaded = await admin.storage.from(VAULT_BUCKET).upload(path, body, { contentType: mime, upsert: false });
+  }
   if (uploaded.error) throw uploaded.error;
   const row = {
     id, user_id: scope.kind === 'user' ? scope.id : null, group_id: scope.kind === 'group' ? scope.id : null, uploaded_by: user.id,

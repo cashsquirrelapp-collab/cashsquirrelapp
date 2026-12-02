@@ -134,7 +134,7 @@ export async function slipFast(input: SlipFastInput): Promise<{ reply: Assistant
   const routing = routingRecord(decideRoute({ text: '', hasAttachment: true }, 'v2'), { tier: 'direct', reason: 'slip_fast', outcome: 'direct', proposal_ids: [card.id],
     tool_calls: ['propose_add_expense'], latency_ms: Math.max(0, Date.now() - started) });
   return { costUsd: cost, usage: result.usage, model: result.model, reply: {
-    route: 'action', handedOff: false, text: 'อ่านสลิปแล้ว เตรียมรายจ่ายให้ครับ', cards: [card], calls: [], costUsd: cost, billableUsd: cost, overheadUsd: 0,
+    route: 'action', handedOff: false, text: 'อ่านสลิปแล้ว เตรียมรายจ่ายให้ครับ', cards: [{ ...card, fromSlip: true } as AssistantCard], calls: [], costUsd: cost, billableUsd: cost, overheadUsd: 0,
     tokens: krarokTokens(cost, input.tokenUsd), promptVersion: SLIP_FAST_VERSION, routing,
   } as AssistantReply };
 }

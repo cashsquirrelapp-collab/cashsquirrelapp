@@ -305,14 +305,33 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   const channel = input.channel === 'line' ? 'line' as const : 'app' as const;
   try {
     const nowMs = (deps.now ?? new Date()).getTime();
-    const [{ user, versions, absentRecords }, memories, appRecent, accountName] = await Promise.all([db.loadAccount(userId), db.memories(userId),
-      db.recentAppTurns ? db.recentAppTurns(userId, new Date(nowMs - CONTINUE_WINDOW_MS).toISOString()).catch(() => undefined) : Promise.resolve(undefined),
-      db.accountName ? db.accountName(userId).catch(() => null) : Promise.resolve(null)]);
+    const slipFile = input.slipFast && channel === 'line' && turnFiles(input).length === 1 ? turnFiles(input)[0] : null;
+    const slipReady = Boolean(slipFile && !isTextFile(slipFile) && config.anthropicKey && config.smartModel && /^claude/i.test(config.smartModel));
+    const recentTurns = () => (db.recentAppTurns ? db.recentAppTurns(userId, new Date(nowMs - CONTINUE_WINDOW_MS).toISOString()).catch(() => undefined) : Promise.resolve(undefined));
+    const [{ user, versions, absentRecords }, accountName, ...early] = await Promise.all([db.loadAccount(userId),
+      db.accountName ? db.accountName(userId).catch(() => null) : Promise.resolve(null),
+      slipReady ? Promise.resolve(null) : db.memories(userId), slipReady ? Promise.resolve(null) : recentTurns()] as const);
     if (user.user_id !== userId) throw new HttpError(403, 'ข้อมูลบัญชีไม่ตรงกับผู้ใช้งาน', 'ai_account_mismatch');
     const proposals: ProposalStore = { save: proposal => {
       preparedKinds.set(proposal.id, proposal.kind);
       return db.saveProposal({ ...proposal, baseVersion: proposalBaseVersion(proposal, versions, absentRecords) });
     } };
+    // One picture sent in LINE (owner, 2026-12-03: slips must be saved faster and for sure): read once into fixed fields,
+    // then prepared by code. Anything but a slip of money paid out, or a read that fails, goes to เลขา below as before; what
+    // the read cost is charged either way.
+    let slipTry: Awaited<ReturnType<typeof slipFast>> | null = null;
+    if (slipFile && slipReady) {
+      try {
+        slipTry = await slipFast({ user, accountName, file: slipFile, apiKey: config.anthropicKey!, model: config.smartModel!, tokenUsd: config.tokenUsd, now: deps.now ?? new Date(),
+          execute: createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel }),
+          provider: deps.providers?.anthropic, fetchImpl: deps.fetchImpl, signal: deps.signal });
+      } catch { console.warn('assistant: the short slip read failed, เลขา reads it instead'); }
+    }
+    // What only เลขา's own answer needs (the account's memories, the app's recent turns) is read when the short path did not
+    // take the slip: two calls fewer for every saved slip (the server allows 50 for one message).
+    let memories = early[0] ?? [];
+    let appRecent = early[1] ?? undefined;
+    if (slipReady && !slipTry?.reply) [memories, appRecent] = await Promise.all([db.memories(userId), recentTurns()]);
     // Memory v2 (owner, 2026-10-25): the same thing said again replaces the old one, over 40 the least used go, and
     // every change is kept in the memory's history. Before the migration runs, the old save is used.
     let current: MemoryRow[] = memories;
@@ -365,18 +384,6 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
       ? await entryTurn({ text: input.text, user, now: deps.now ?? new Date(), channel,
         execute: createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel }) })
       : null;
-    // One picture sent in LINE (owner, 2026-12-03: slips must be saved faster and for sure): read once into fixed fields,
-    // then prepared by code. Anything but a slip of money paid out, or a read that fails, goes to เลขา below as before; what
-    // the read cost is charged either way.
-    let slipTry: Awaited<ReturnType<typeof slipFast>> | null = null;
-    const slipFile = input.slipFast && channel === 'line' && turnFiles(input).length === 1 ? turnFiles(input)[0] : null;
-    if (slipFile && !isTextFile(slipFile) && config.anthropicKey && config.smartModel && /^claude/i.test(config.smartModel)) {
-      try {
-        slipTry = await slipFast({ user, accountName, file: slipFile, apiKey: config.anthropicKey, model: config.smartModel, tokenUsd: config.tokenUsd, now: deps.now ?? new Date(),
-          execute: createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel }),
-          provider: deps.providers?.anthropic, fetchImpl: deps.fetchImpl, signal: deps.signal });
-      } catch { console.warn('assistant: the short slip read failed, เลขา reads it instead'); }
-    }
     if (entry || activeEntryBatch(batchState, deps.now)) {
       // A message that is not an answer drops the questions and is answered as it is.
       const keep = entry && !('cleared' in entry) ? entry.state : null;

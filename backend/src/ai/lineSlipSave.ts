@@ -52,10 +52,15 @@ export async function saveSlipCards(userId: string, allCards: AssistantCard[], d
   const cards = allCards.filter(card => !repeats.includes(card as ConfirmCard));
   const confirms = cards.filter((card): card is ConfirmCard => card.kind === 'confirm');
   if (!confirms.length) return { saved: [], rest: cards, repeats };
+  // A card the short slip read made (slipFast.ts) is a new expense from a slip by construction: no lookup for it.
+  const known = confirms.filter(card => (card as { fromSlip?: boolean }).fromSlip === true);
+  const unknown = confirms.filter(card => !known.includes(card));
   let looks: ProposalLook[] = [];
-  try { looks = await (deps.look ?? lookProposals)(userId, confirms.map(card => card.id)); }
-  catch { console.error('line-slips: proposals not read'); return { saved: [], rest: cards, repeats }; }
-  const eligible = new Set(looks.filter(row => SLIP_SAVE_KINDS.has(row.kind) && (row.status === undefined || row.status === 'pending') && fromSlip(row.args)).map(row => row.id));
+  if (unknown.length) {
+    try { looks = await (deps.look ?? lookProposals)(userId, unknown.map(card => card.id)); }
+    catch { console.error('line-slips: proposals not read'); if (!known.length) return { saved: [], rest: cards, repeats }; }
+  }
+  const eligible = new Set([...known.map(card => card.id), ...looks.filter(row => SLIP_SAVE_KINDS.has(row.kind) && (row.status === undefined || row.status === 'pending') && fromSlip(row.args)).map(row => row.id)]);
   const done: { card: ConfirmCard; done: ConfirmResult }[] = [];
   for (const card of confirms) {
     if (!eligible.has(card.id)) continue;

@@ -23,3 +23,25 @@ test('calls made inside the work are counted, others are not, and a failure stil
   assert.equal(globalThis.fetch, real, 'installed once');
   assert.match(logged[0], /^calls: trial \{"total":3,"by":\{"127\.0\.0\.1\/a\/b":2,"127\.0\.0\.1\/c":1\}\}/);
 });
+
+test('who the account is and its plan are read once for one piece of work; writes and other reads are never kept', async () => {
+  const { createServer } = await import('node:http');
+  let hits = 0;
+  const server = createServer((req, res) => { hits += 1; res.setHeader('content-type', 'application/json'); res.statusCode = req.url?.includes('missing') ? 404 : 200; res.end(JSON.stringify({ n: hits, url: req.url })); });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  const user = `${base}/auth/v1/admin/users/11111111-2222-4333-8444-555555555555`;
+  const info = console.info; const logged: string[] = []; console.info = (...args: unknown[]) => { logged.push(args.join(' ')); };
+  try {
+    await countCalls('memo', async () => {
+      const [a, b] = await Promise.all([fetch(user), fetch(user)]);
+      assert.deepEqual(await a.json(), await b.json(), 'two askers, one read, each with its own body');
+      assert.equal((await (await fetch(user)).json()).n, 1);
+      await fetch(`${base}/rest/v1/subscriptions?user_id=eq.1`); await fetch(`${base}/rest/v1/subscriptions?user_id=eq.1`);
+      await fetch(user, { method: 'PUT' }); await fetch(`${base}/rest/v1/cashflow_jobs`); await fetch(`${base}/rest/v1/cashflow_jobs`);
+      assert.equal((await fetch(`${base}/auth/v1/admin/users/11111111-2222-4333-8444-missing00000`)).status, 404);
+    });
+    assert.equal((await (await fetch(user)).json()).n > 1, true, 'outside the work nothing is kept');
+  } finally { console.info = info; server.close(); }
+  assert.match(logged[0], /"total":6/);
+});
