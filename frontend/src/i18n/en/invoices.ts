@@ -160,6 +160,8 @@ export const invoices: Record<string, string> = {
   'สาขา': 'Branch',
   'ส่วนลด': 'Discount',
   'ส่วนลด (บาท)': 'Discount (THB)',
+  'ส่วนลดของรายการที่ {0}': 'Discount of item {0}',
+  'ส่วนลดมากกว่ายอดของรายการนี้ ระบบจะลดให้ไม่เกิน {0}': 'The discount is more than this item. It will be capped at {0}.',
   'หน่วย': 'Unit',
   'หน้า {0} / {1}': 'Page {0} / {1}',
   'หมายเหตุ และเงื่อนไขท้ายเอกสาร': 'Notes and terms',

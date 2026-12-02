@@ -109,9 +109,19 @@ export interface DocumentTotals {
   payable: number; // total - withholding
 }
 
+/** A line's amount before its discount. */
+export const lineGross = (item: Pick<InvoiceItem, 'quantity' | 'price'>): number => (Number(item.quantity) || 0) * (Number(item.price) || 0);
+/** A line's discount, never more than the line itself (a bigger one would turn into a negative line and push other lines'
+ *  totals around). */
+export const lineDiscount = (item: Pick<InvoiceItem, 'quantity' | 'price' | 'discount'>): number => Math.min(Math.max(0, Number(item.discount) || 0), Math.max(0, lineGross(item)));
+/** A line's amount after its discount. */
+export const lineNet = (item: Pick<InvoiceItem, 'quantity' | 'price' | 'discount'>): number => lineGross(item) - lineDiscount(item);
+/** The discount typed is more than the line (shown under the line so it can be fixed). */
+export const discountTooBig = (item: Pick<InvoiceItem, 'quantity' | 'price' | 'discount'>): boolean => (Number(item.discount) || 0) > lineGross(item) + 1e-9;
+
 export const calculateDocumentTotals = (items: InvoiceItem[], vatRate: number, whtRate: number): DocumentTotals => {
-  const gross = items.reduce((sum, item) => sum + item.quantity * item.price, 0);
-  const discount = items.reduce((sum, item) => sum + (item.discount || 0), 0);
+  const gross = items.reduce((sum, item) => sum + lineGross(item), 0);
+  const discount = items.reduce((sum, item) => sum + lineDiscount(item), 0);
   const subtotal = gross - discount;
   const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
   const vatAmount = vatRate > 0 ? round2(subtotal * (vatRate / 100)) : 0;

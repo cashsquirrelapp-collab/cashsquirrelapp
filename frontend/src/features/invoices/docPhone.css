@@ -187,6 +187,7 @@ html[data-dp-task] #main-content.ksm-home-scroller { padding-bottom: 12px; }
 .dp-stepper button { width: 40px; height: 44px; display: grid; place-items: center; background: var(--dp-n-bg); color: var(--ksm-text); cursor: pointer; }
 .dp-stepper button:disabled { opacity: 0.4; cursor: default; }
 .dp-stepper input { width: 40px; height: 44px; border: 0; background: transparent; text-align: center; font-size: 16px; font-weight: 600; color: var(--ksm-text); -moz-appearance: textfield; }
+.dp-item-warn { margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: #C43A3A; }
 .dp-stepper input::-webkit-outer-spin-button, .dp-stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .dp-item-more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .dp-item-more label { display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; line-height: 1.5; color: var(--ksm-secondary); }

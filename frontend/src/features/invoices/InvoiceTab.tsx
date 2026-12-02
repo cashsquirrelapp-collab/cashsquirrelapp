@@ -25,6 +25,8 @@ import { noteIssuerSaved } from '../assistant/proGuideEvents';
 import { InvoicePhone, type InvoicePhoneModel } from './InvoicePhone';
 import { clientHasMoreDetails, documentChain, draftFromSource, findSavedClient, savedClients } from './documentLinks';
 import NumberInput from '../../components/ui/NumberInput';
+import ItemNumberInput, { quantityValue } from './ItemNumberInput';
+import { discountTooBig, lineGross, lineNet } from './documentMath';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   FileText, 
@@ -392,14 +394,14 @@ export const InvoiceTab: React.FC<InvoiceTabProps> = ({
   const handleItemFieldChange = (id: string, field: 'description' | 'quantity' | 'price' | 'discount' | 'unit' | 'detail', value: any) => {
     setInvoiceItems(invoiceItems.map(item => {
       if (item.id === id) {
+        // Numbers arrive as numbers from ItemNumberInput (empty quantity = 1, empty amount = 0); text is still read for older callers.
         if (field === 'quantity') {
-          return { ...item, quantity: Math.max(1, parseInt(value) || 1) };
+          const quantity = typeof value === 'number' ? value : parseFloat(value);
+          return { ...item, quantity: Number.isFinite(quantity) && quantity > 0 ? quantity : 1 };
         }
-        if (field === 'price') {
-          return { ...item, price: Math.max(0, parseFloat(value) || 0) };
-        }
-        if (field === 'discount') {
-          return { ...item, discount: Math.max(0, parseFloat(value) || 0) };
+        if (field === 'price' || field === 'discount') {
+          const amount = typeof value === 'number' ? value : parseFloat(value);
+          return { ...item, [field]: Number.isFinite(amount) && amount > 0 ? amount : 0 };
         }
         return { ...item, [field]: value };
       }
@@ -1400,7 +1402,7 @@ export const InvoiceTab: React.FC<InvoiceTabProps> = ({
                       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                         <label className="block">
                           <span className={formMiniLabel}>{tr("จำนวน")}</span>
-                          <input type="number" value={item.quantity} onChange={(e) => handleItemFieldChange(item.id, 'quantity', e.target.value)} placeholder={tr("จำนวน")} className={`${formInput} text-center font-mono`} />
+                          <ItemNumberInput value={item.quantity} onValue={(n) => handleItemFieldChange(item.id, 'quantity', n)} toValue={quantityValue} placeholder="1" aria-label={tr("จำนวนของรายการที่ {0}", idx + 1)} className={`${formInput} text-center font-mono`} />
                         </label>
                         <label className="block">
                           <span className={formMiniLabel}>{tr("หน่วย")}</span>
@@ -1408,19 +1410,20 @@ export const InvoiceTab: React.FC<InvoiceTabProps> = ({
                         </label>
                         <label className="block">
                           <span className={formMiniLabel}>{tr("ราคาต่อหน่วย")}</span>
-                          <NumberInput value={item.price} onChange={(raw) => handleItemFieldChange(item.id, 'price', raw)} placeholder="0" className={`${formInput} text-right font-mono`} />
+                          <ItemNumberInput value={item.price} onValue={(n) => handleItemFieldChange(item.id, 'price', n)} placeholder="0" aria-label={tr("ราคาต่อหน่วยของรายการที่ {0}", idx + 1)} className={`${formInput} text-right font-mono`} />
                         </label>
                         <label className="block">
                           <span className={formMiniLabel}>{tr("ส่วนลด (บาท)")}</span>
-                          <NumberInput value={item.discount || 0} onChange={(raw) => handleItemFieldChange(item.id, 'discount', raw)} placeholder="0" className={`${formInput} text-right font-mono`} />
+                          <ItemNumberInput value={item.discount || 0} onValue={(n) => handleItemFieldChange(item.id, 'discount', n)} placeholder="0" aria-label={tr("ส่วนลดของรายการที่ {0}", idx + 1)} aria-invalid={discountTooBig(item) || undefined} className={`${formInput} text-right font-mono ${discountTooBig(item) ? 'border-[#C43A3A] dark:border-[#F19A9A]' : ''}`} />
                         </label>
                       </div>
                       <div className="flex items-center justify-between pt-0.5">
                         <button type="button" onClick={() => handleRemoveItemRow(item.id)} title={tr("ลบแถวนี้")} aria-label={tr("ลบรายการที่ {0}", idx + 1)}
                           className="-ml-1.5 inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs text-brand-muted transition-colors hover:bg-[#FDEEEE] hover:text-[#C43A3A] cursor-pointer dark:hover:bg-[#F19A9A]/10 dark:hover:text-[#F19A9A]">
                           <Trash2 className="h-3.5 w-3.5" /> {tr("ลบรายการ")}</button>
-                        <p className="text-[13px] text-brand-muted">{tr("รวม")}{' '}<span className="ml-1 font-mono text-[15px] font-semibold text-brand-text">{formatCurrency(item.quantity * item.price - (item.discount || 0))}</span></p>
+                        <p className="text-[13px] text-brand-muted">{tr("รวม")}{' '}<span className="ml-1 font-mono text-[15px] font-semibold text-brand-text">{formatCurrency(lineNet(item))}</span></p>
                       </div>
+                      {discountTooBig(item) && <p role="alert" className="text-[13px] leading-[1.5] text-[#C43A3A] dark:text-[#F19A9A]">{tr("ส่วนลดมากกว่ายอดของรายการนี้ ระบบจะลดให้ไม่เกิน {0}", formatCurrency(lineGross(item)))}</p>}
                     </div>
                   </div>
                 </li>

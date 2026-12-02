@@ -19,6 +19,8 @@ import { MobilePageHero } from '../mobile/MobilePageHero';
 import { MobileSheet } from '../mobile/MobileHome';
 import { KsIcon } from '../mobile/icons';
 import NumberInput from '../../components/ui/NumberInput';
+import ItemNumberInput, { quantityValue } from './ItemNumberInput';
+import { discountTooBig, lineGross, lineNet } from './documentMath';
 import { dateLocale, formatCurrency } from '../../utils';
 import { tr, T } from '../../i18n/tr';
 import { useLanguage } from '../../i18n/LanguageContext';
@@ -751,23 +753,24 @@ function FormScreen({ m, step, setStep, onBack, onIssuer, onPickJob, onSaved }: 
                   <div className="dp-item-math">
                     <div className="dp-stepper" role="group" aria-label={tr("จำนวนของรายการที่ {0}", index + 1)}>
                       <button type="button" onClick={() => d.setItemField(item.id, 'quantity', Math.max(1, item.quantity - 1))} aria-label={tr("ลดจำนวน")} disabled={item.quantity <= 1}><Minus size={16} /></button>
-                      <input type="number" inputMode="numeric" min={1} value={item.quantity} onChange={event => d.setItemField(item.id, 'quantity', event.target.value)} aria-label={tr("จำนวน")} />
+                      <ItemNumberInput value={item.quantity} onValue={n => d.setItemField(item.id, 'quantity', n)} toValue={quantityValue} placeholder="1" aria-label={tr("จำนวน")} />
                       <button type="button" onClick={() => d.setItemField(item.id, 'quantity', item.quantity + 1)} aria-label={tr("เพิ่มจำนวน")}><Plus size={16} /></button>
                     </div>
                     <span className="dp-muted" aria-hidden="true">×</span>
-                    <NumberInput value={item.price} onChange={raw => d.setItemField(item.id, 'price', raw)} placeholder="0" aria-label={tr("ราคาต่อหน่วยของรายการที่ {0}", index + 1)} className="dp-input dp-price" />
+                    <ItemNumberInput value={item.price} onValue={n => d.setItemField(item.id, 'price', n)} placeholder="0" aria-label={tr("ราคาต่อหน่วยของรายการที่ {0}", index + 1)} className="dp-input dp-price" />
                   </div>
                   {open && (
                     <div className="dp-item-more">
                       <label><span>{tr("หน่วย")}</span><input className="dp-input" type="text" value={item.unit || ''} onChange={event => d.setItemField(item.id, 'unit', event.target.value)} placeholder={tr("เช่น ชิ้น งาน")} /></label>
-                      <label><span>{tr("ส่วนลด (บาท)")}</span><NumberInput value={item.discount || 0} onChange={raw => d.setItemField(item.id, 'discount', raw)} placeholder="0" className="dp-input dp-price" /></label>
+                      <label><span>{tr("ส่วนลด (บาท)")}</span><ItemNumberInput value={item.discount || 0} onValue={n => d.setItemField(item.id, 'discount', n)} placeholder="0" aria-invalid={discountTooBig(item) || undefined} className="dp-input dp-price" /></label>
                       <label className="is-wide"><span>{tr("รายละเอียดเพิ่มเติม")}</span><input className="dp-input" type="text" value={item.detail || ''} onChange={event => d.setItemField(item.id, 'detail', event.target.value)} placeholder={tr("ไม่บังคับ")} /></label>
                     </div>
                   )}
                   <div className="dp-item-foot">
                     {!open ? <button type="button" className="dp-link" onClick={() => setOpenItems(value => ({ ...value, [item.id]: true }))}>{tr("หน่วย ส่วนลด และรายละเอียด")}</button> : <span />}
-                    <b className="dp-money">{formatCurrency(item.quantity * item.price - (item.discount || 0))}</b>
+                    <b className="dp-money">{formatCurrency(lineNet(item))}</b>
                   </div>
+                  {discountTooBig(item) && <p role="alert" className="dp-item-warn">{tr("ส่วนลดมากกว่ายอดของรายการนี้ ระบบจะลดให้ไม่เกิน {0}", formatCurrency(lineGross(item)))}</p>}
                 </li>
               );
             })}

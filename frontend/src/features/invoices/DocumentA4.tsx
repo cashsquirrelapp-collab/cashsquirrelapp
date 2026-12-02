@@ -5,7 +5,7 @@ import { DocumentType, Invoice, InvoiceItem } from '../../../../shared/types';
 import { documentColorOf } from '../../../../shared/documentColors';
 import { quoteRevision } from '../../../../shared/quoteApproval';
 import { findThaiBank, thaiBankLogo } from './thaiBanks';
-import { amountInWords, calculateDocumentTotals, formatDocDate, formatMoney, thaiBahtText } from './documentMath';
+import { amountInWords, calculateDocumentTotals, formatDocDate, formatMoney, lineDiscount, lineNet, thaiBahtText } from './documentMath';
 
 import { tr, T } from '../../i18n/tr';
 export { calculateDocumentTotals, formatDocDate, formatMoney, thaiBahtText };
@@ -386,9 +386,9 @@ export const DocumentA4: React.FC<DocumentA4Props> = ({ invoice, print, watermar
                       </td>
                       <td>{formatMoney(item.quantity)}{item.unit ? ` ${item.unit}` : ''}</td>
                       <td>{formatMoney(item.price)}</td>
-                      <td>{formatMoney(item.discount || 0)}</td>
+                      <td>{formatMoney(lineDiscount(item))}</td>
                       <td>{invoice.vatRate}%</td>
-                      <td>{formatMoney(item.quantity * item.price - (item.discount || 0))}</td>
+                      <td>{formatMoney(lineNet(item))}</td>
                     </tr>
                   ))}
                 </tbody>
