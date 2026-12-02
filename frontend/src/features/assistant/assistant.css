@@ -668,8 +668,11 @@
 .kb-stage.is-calm .kb-veil, .kb-stage.is-calm .kb-door, .kb-stage.is-calm .kb-orbs i { animation: none; opacity: 1; }
 .kb-stage.is-calm .kb-hill-rim { animation: none; stroke-dashoffset: 0; }
 
-/* Phones: the chat takes the whole screen above the keyboard; the sidebar is a drawer. */
-.asx.is-mobile { z-index: 60; padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); background: var(--bg); }
+/* Phones: the chat takes the whole screen above the keyboard; the sidebar is a drawer. The page under it is held still:
+   no scrolling and no pull past its edges, so a drag on the chat never brings the page into view (2026-12-03). */
+html.asx-locked, html.asx-locked body { overflow: hidden; overscroll-behavior: none; height: 100%; }
+html.asx-locked #main-content { overflow: hidden; overscroll-behavior: none; }
+.asx.is-mobile { overscroll-behavior: none; z-index: 60; padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); background: var(--bg); }
 /* Back to เมนู: the menu screen opens over the app, so the full-screen chat steps aside (and keeps its state). */
 body:has(.ksm-layer) .asx.is-mobile { visibility: hidden; }
 .asx.is-mobile .asx-chat { border-radius: 0; }

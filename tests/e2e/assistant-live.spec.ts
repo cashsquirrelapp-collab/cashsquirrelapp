@@ -1533,3 +1533,18 @@ test('preview: a picture before sending opens large; a PDF before and after send
   await sent.click();
   expect((await after).url()).toMatch(/^blob:/);
 });
+
+// Owner, 2026-12-03 (in LINE): dragging on the full-screen chat pulled the page and its Christmas band down from behind it.
+test('phones: the page under the full-screen chat is held still, and lets go when the chat closes', async ({ page }) => {
+  await open(page, { width: 390, height: 844 });
+  await expect(page.locator('.asx.is-mobile')).toBeVisible();
+  await expect(page.locator('html')).toHaveClass(/asx-locked/);
+  const held = await page.evaluate(() => {
+    window.scrollTo(0, 400); document.body.scrollTop = 400;
+    const main = document.getElementById('main-content'); if (main) main.scrollTop = 400;
+    return { y: window.scrollY, body: document.body.scrollTop, main: main?.scrollTop ?? 0, over: getComputedStyle(document.documentElement).overscrollBehaviorY, top: document.querySelector('.asx.is-mobile')!.getBoundingClientRect().top };
+  });
+  expect(held).toEqual({ y: 0, body: 0, main: 0, over: 'none', top: 0 });
+  await page.goto('/jobs');
+  await expect(page.locator('html')).not.toHaveClass(/asx-locked/);
+});

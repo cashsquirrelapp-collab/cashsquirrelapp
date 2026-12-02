@@ -127,6 +127,14 @@ function usePanelBox(mobile: boolean, ref: React.RefObject<HTMLElement | null>, 
       window.visualViewport?.removeEventListener('scroll', measure);
     };
   }, [mobile, ref, bottomGap]);
+  // Phones: the page under the full-screen chat does not move (owner, 2026-12-03, in LINE: a finger dragged on the chat
+  // pulled the page and its Christmas band down from behind it). The chat's own list still scrolls.
+  React.useEffect(() => {
+    if (!mobile) return;
+    const root = document.documentElement;
+    root.classList.add('asx-locked');
+    return () => root.classList.remove('asx-locked');
+  }, [mobile]);
   return box;
 }
 
