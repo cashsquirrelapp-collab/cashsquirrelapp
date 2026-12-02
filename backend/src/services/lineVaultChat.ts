@@ -224,11 +224,11 @@ export interface LineFileDeps {
   /** Whether the Sheets test feature is open to the account (the เปิดใน Google … tap). */
   sheetsOpen?: (userId: string) => Promise<boolean>;
   /** Saves the cards made from slips at once (ai/lineSlipSave.ts). */
-  saveSlips?: (userId: string, cards: AssistantCard[], fileId?: string) => Promise<{ saved: SavedSlip[]; rest: AssistantCard[]; after?: () => Promise<void> }>;
+  saveSlips?: (userId: string, cards: AssistantCard[], fileId?: string) => Promise<{ saved: SavedSlip[]; rest: AssistantCard[]; repeats?: Extract<AssistantCard, { kind: 'confirm' }>[]; after?: () => Promise<void> }>;
 }
 
 const saveSlipsNow = async (userId: string, cards: AssistantCard[], fileId?: string) => (await import('../ai/lineSlipSave.js')).saveSlipCards(userId, cards, fileId ? { fileId } : {});
-const slipMessages = async (saved: SavedSlip[]) => (await import('../ai/lineSlipSave.js')).savedSlipMessages(saved);
+const slipMessages = async (saved: SavedSlip[], repeats: Extract<AssistantCard, { kind: 'confirm' }>[] = []) => { const made = await import('../ai/lineSlipSave.js'); return [...made.savedSlipMessages(saved), ...made.repeatSlipMessages(repeats)]; };
 
 /**
  * A picture or PDF sent in LINE (owner, 2026-11-06: "อ่านไฟล์ PDF อ่านรูปภาพ ... แกะออกมาเพื่อบันทึกรายจ่ายหรือรายรับ ...
@@ -275,8 +275,8 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
     if (!answered.proposalIds?.length) return [...answered.messages.slice(0, 4), keep];
     // A slip: saved now with this file attached, and แก้ไข under it; anything else keeps its card and remembers the file.
     if (answered.reply?.cards.length) {
-      const { saved: done, rest, after } = await (deps.saveSlips ?? saveSlipsNow)(access.user.user_id, answered.reply.cards, saved.id).catch(() => ({ saved: [] as SavedSlip[], rest: answered.reply!.cards, after: undefined }));
-      if (done.length) {
+      const { saved: done, rest, repeats = [], after } = await (deps.saveSlips ?? saveSlipsNow)(access.user.user_id, answered.reply.cards, saved.id).catch(() => ({ saved: [] as SavedSlip[], rest: answered.reply!.cards, repeats: [], after: undefined }));
+      if (done.length || repeats.length) {
         const left = rest.filter(card => card.kind !== 'attach');
         const waiting = left.flatMap(card => (card.kind === 'confirm' ? [card.id] : []));
         if (waiting.length) {
@@ -284,7 +284,7 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
           catch { console.error('line-vault: file not linked to its cards'); }
         }
         // `after`: the file is attached once the answer is out (line-webhook.ts runs it after the reply).
-        return Object.assign([...await slipMessages(done), ...(left.length ? lineAssistantReply('', left).slice(0, 3) : [])].slice(0, 5), after ? { after } : {});
+        return Object.assign([...await slipMessages(done, repeats), ...(left.length ? lineAssistantReply('', left).slice(0, 3) : [])].slice(0, 5), after ? { after } : {});
       }
     }
     try { await (deps.remember ?? rememberFileProposals)(access.user.user_id, saved.id, answered.proposalIds); }
@@ -409,8 +409,8 @@ async function readImageSet(user: UserRow, groupId: string, index: number, bytes
       catch { console.error('line-vault: pictures not linked to their cards'); }
     }
     // Slips: saved now, one card each with แก้ไข; what is left (not a slip, a slip already recorded) is shown as before.
-    const slips = await (deps.saveSlips ?? saveSlipsNow)(user.user_id, cards).catch(() => ({ saved: [] as SavedSlip[], rest: cards }));
-    if (slips.saved.length) {
+    const slips = await (deps.saveSlips ?? saveSlipsNow)(user.user_id, cards).catch(() => ({ saved: [] as SavedSlip[], rest: cards, repeats: [] }));
+    if (slips.saved.length || slips.repeats?.length) {
       const left = slips.rest.filter(card => card.kind !== 'attach');
       const leftConfirms = left.filter(card => card.kind === 'confirm');
       const extra = [
@@ -422,7 +422,7 @@ async function readImageSet(user: UserRow, groupId: string, index: number, bytes
         await (deps.saveGroup ?? saveCardGroup)(user.user_id, groupId, { cards: leftConfirms, files: checked.length });
         after = [cardGroupMessage(groupId, leftConfirms, checked.length)];
       } else if (left.length) after = lineAssistantReply(answered.reply?.text && leftConfirms.length === 0 ? answered.reply.text : '', left).slice(0, 2);
-      return [...await slipMessages(slips.saved), ...after, ...(extra.length ? [{ type: 'text' as const, text: extra.join('\n') }] : [])].slice(0, 5);
+      return [...await slipMessages(slips.saved, slips.repeats ?? []), ...after, ...(extra.length ? [{ type: 'text' as const, text: extra.join('\n') }] : [])].slice(0, 5);
     }
     const said = { type: 'text' as const, text: notesWith(linked) };
     const confirms = cards.filter(card => card.kind === 'confirm');

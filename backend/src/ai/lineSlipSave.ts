@@ -24,6 +24,8 @@ export interface SlipSaveDeps {
   look?: (userId: string, ids: string[]) => Promise<ProposalLook[]>;
   confirm?: (userId: string, proposalId: string) => Promise<ConfirmResult>;
   take?: typeof takeFilesForProposals;
+  /** Withdraws the card of a slip that was recorded before, so a typed ยืนยัน cannot save it twice. */
+  cancel?: (userId: string, proposalId: string) => Promise<unknown>;
   /** The one file these cards were read from (a single picture or PDF): attached to the first saved record, with no lookup. */
   fileId?: string;
   attach?: typeof attachFilesToRecords;
@@ -42,12 +44,17 @@ const fromSlip = (args: unknown) => {
 };
 
 /** Saves the slip cards of an answer; the cards left (not slips, duplicates, failures) are returned to show as before. */
-export async function saveSlipCards(userId: string, cards: AssistantCard[], deps: SlipSaveDeps = {}): Promise<{ saved: SavedSlip[]; rest: AssistantCard[]; after?: () => Promise<void> }> {
-  const confirms = cards.filter((card): card is ConfirmCard => card.kind === 'confirm' && !card.changes.some(row => row.label === 'สลิปซ้ำ'));
-  if (!confirms.length) return { saved: [], rest: cards };
+export async function saveSlipCards(userId: string, allCards: AssistantCard[], deps: SlipSaveDeps = {}): Promise<{ saved: SavedSlip[]; rest: AssistantCard[]; repeats: ConfirmCard[]; after?: () => Promise<void> }> {
+  // A slip recorded before (owner, 2026-12-03, a screenshot: three bubbles of words and a card asking to confirm it again):
+  // its card is withdrawn and said in one short card instead (repeatSlipMessages).
+  const repeats = allCards.filter((card): card is ConfirmCard => card.kind === 'confirm' && card.changes.some(row => row.label === 'สลิปซ้ำ'));
+  for (const card of repeats) await (deps.cancel ?? ((id, proposal) => supabaseAssistantDb.cancelProposal(id, proposal)))(userId, card.id).catch(() => console.error('line-slips: a repeated slip card was not withdrawn'));
+  const cards = allCards.filter(card => !repeats.includes(card as ConfirmCard));
+  const confirms = cards.filter((card): card is ConfirmCard => card.kind === 'confirm');
+  if (!confirms.length) return { saved: [], rest: cards, repeats };
   let looks: ProposalLook[] = [];
   try { looks = await (deps.look ?? lookProposals)(userId, confirms.map(card => card.id)); }
-  catch { console.error('line-slips: proposals not read'); return { saved: [], rest: cards }; }
+  catch { console.error('line-slips: proposals not read'); return { saved: [], rest: cards, repeats }; }
   const eligible = new Set(looks.filter(row => SLIP_SAVE_KINDS.has(row.kind) && (row.status === undefined || row.status === 'pending') && fromSlip(row.args)).map(row => row.id));
   const done: { card: ConfirmCard; done: ConfirmResult }[] = [];
   for (const card of confirms) {
@@ -63,7 +70,7 @@ export async function saveSlipCards(userId: string, cards: AssistantCard[], deps
     const item = { fileId: deps.fileId, done: done[0].done as { kind: string; jobId?: string; recordId?: string } };
     const after = async () => { try { await (deps.attach ?? attachFilesToRecords)(userId, [item]); } catch { console.error('line-slips: the picture was not attached'); } };
     const ids = new Set(done.map(entry => entry.card.id));
-    return { saved: done.map(entry => ({ ...entry, attached: null })), rest: cards.filter(card => !(card.kind === 'confirm' && ids.has(card.id))), after };
+    return { saved: done.map(entry => ({ ...entry, attached: null })), rest: cards.filter(card => !(card.kind === 'confirm' && ids.has(card.id))), repeats, after };
   }
   if (done.length) {
     try {
@@ -76,7 +83,7 @@ export async function saveSlipCards(userId: string, cards: AssistantCard[], deps
     } catch (error) { console.error('line-slips: pictures not attached', { type: error instanceof Error ? error.name : 'unknown' }); }
   }
   const savedIds = new Set(done.map(item => item.card.id));
-  return { saved: done.map(item => ({ ...item, attached: attachedTo.get(item.card.id) ?? null })), rest: cards.filter(card => !(card.kind === 'confirm' && savedIds.has(card.id))) };
+  return { saved: done.map(item => ({ ...item, attached: attachedTo.get(item.card.id) ?? null })), rest: cards.filter(card => !(card.kind === 'confirm' && savedIds.has(card.id))), repeats };
 }
 
 const NAME_LABELS = ['งาน', 'ชื่องาน', 'รายการ', 'ชื่อรายการ'];
@@ -106,4 +113,18 @@ export function savedSlipMessages(saved: SavedSlip[]): LineMessage[] {
   if (cards.length === 1) return [cards[0]];
   const bubbles = cards.map(message => message.contents);
   return [{ type: 'text', text: `บันทึกเรียบร้อย ${count} รายการ ✅` }, { type: 'flex', altText: `บันทึกแล้ว ${count} รายการ`, contents: { type: 'carousel', contents: bubbles } }];
+}
+
+/** A slip that was recorded before: one short card saying so, nothing to confirm. */
+export function repeatSlipMessages(repeats: ConfirmCard[]): LineMessage[] {
+  return repeats.slice(0, 3).map(card => {
+    const row = (...labels: string[]) => card.changes.find(item => labels.includes(item.label) && item.value && item.value !== '—')?.value;
+    const expense = /รายจ่าย/.test(card.title);
+    const name = row(...NAME_LABELS) || card.title;
+    return lineDoneCard({
+      kind: expense ? 'expense' : 'income', status: 'สลิปนี้บันทึกไว้แล้ว', altText: `สลิปนี้บันทึกไว้แล้ว: ${name}`,
+      rows: [{ name, lines: [[row('จำนวนเงิน', 'ยอดรับ', 'ยอดเงิน'), row('วันที่', 'วันที่รับเงิน')].filter(Boolean).join(' · '), 'ไม่ได้บันทึกซ้ำ'] }],
+      footer: lineAppLink(expense ? '/incomeExpense' : '/jobs', 'เปิดดู'),
+    });
+  });
 }

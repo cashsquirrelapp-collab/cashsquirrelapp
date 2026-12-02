@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { saveSlipCards, savedSlipMessages } from '../backend/src/ai/lineSlipSave.js';
+import { repeatSlipMessages, saveSlipCards, savedSlipMessages } from '../backend/src/ai/lineSlipSave.js';
 import type { AssistantCard } from '../backend/src/ai/types.js';
 
 process.env.APP_URL = 'https://krarok.com';
@@ -18,16 +18,22 @@ const looks = [
   { id: P(5), kind: 'edit_job', status: 'pending', args: slip },
 ];
 
-test('slips are saved at once; a receipt, a slip recorded before and an edit keep their cards', async () => {
+test('slips are saved at once; a receipt and an edit keep their cards; a slip recorded before is withdrawn and said shortly', async () => {
   const confirmed: string[] = [];
+  const cancelled: string[] = [];
   const out = await saveSlipCards('u1', [expense, payment, receipt, repeat, edit, { kind: 'attach', id: 'a1' } as unknown as AssistantCard], {
     look: async (_user, ids) => { assert.deepEqual(ids, [P(1), P(2), P(3), P(5)], 'a slip already recorded is not even looked up'); return looks.filter(row => ids.includes(row.id)); },
     confirm: async (_user, id) => { confirmed.push(id); return id === P(1) ? { status: 'applied', kind: 'add_expense', recordId: 'e1', path: '/incomeExpense?expense=e1', name: 'แกร็บแท็กซี่' } : { status: 'applied', kind: 'record_payment', jobId: 'j1', path: '/jobs?job=j1', name: 'ตัดต่อวิดีโอ', client: 'ลูกค้าตัวอย่าง' }; },
+    cancel: async (_user, id) => { cancelled.push(id); },
     take: async () => new Map([[P(1), 'f1']]), attach: async (_user, items) => items.map(() => 'แกร็บแท็กซี่'),
   });
   assert.deepEqual(confirmed, [P(1), P(2)]);
   assert.deepEqual(out.saved.map(item => item.attached), ['แกร็บแท็กซี่', null]);
-  assert.deepEqual(out.rest.map(item => (item as { id: string }).id), [P(3), P(4), P(5), 'a1']);
+  assert.deepEqual(out.rest.map(item => (item as { id: string }).id), [P(3), P(5), 'a1']);
+  assert.deepEqual(cancelled, [P(4)], 'so a typed ยืนยัน cannot save it twice');
+  const again = JSON.stringify(repeatSlipMessages(out.repeats));
+  assert.match(again, /สลิปนี้บันทึกไว้แล้ว/); assert.match(again, /ค่าเน็ต/); assert.match(again, /ไม่ได้บันทึกซ้ำ/);
+  assert.doesNotMatch(again, /ยืนยัน/);
   const messages = savedSlipMessages(out.saved);
   assert.equal(messages.length, 2);
   assert.match((messages[0] as { text: string }).text, /บันทึกเรียบร้อย 2 รายการ/);
@@ -44,7 +50,7 @@ test('a save that fails leaves its card; nothing to save says nothing', async ()
   assert.deepEqual(out.rest, [expense]);
   assert.deepEqual(savedSlipMessages([]), []);
   const unread = await saveSlipCards('u1', [expense], { look: async () => { throw new Error('db'); } });
-  assert.deepEqual(unread, { saved: [], rest: [expense] });
+  assert.deepEqual(unread, { saved: [], rest: [expense], repeats: [] });
 });
 
 test('one slip is one card, not a carousel', async () => {

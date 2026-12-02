@@ -348,3 +348,17 @@ test('a slip photo: saved at once, "บันทึกเรียบร้อ�
   await reply.after();
   assert.ok(calls.includes('attached'));
 });
+
+test('a slip sent again: one short card that it is already recorded, no words around it and nothing to confirm', async () => {
+  process.env.APP_URL = 'https://krarok.com';
+  const card = { kind: 'confirm', id: PROPOSAL, title: 'เพิ่มรายจ่าย', changes: [{ label: 'สลิปซ้ำ', value: 'สลิปนี้บันทึกไว้แล้ว' }, { label: 'รายการ', value: 'ค่าเน็ต' }, { label: 'จำนวนเงิน', value: '฿40.00' }] };
+  const { deps: d } = deps({
+    answer: async () => ({ messages: [{ type: 'text', text: 'สลิปใบนี้บันทึกไปแล้วครับ' }, { type: 'text', text: 'เลขาเตรียมการ์ดไว้อีกใบ' }, { type: 'flex', altText: 'รอยืนยัน', contents: {} }], text: 'ซ้ำ', proposalIds: [PROPOSAL], reply: { text: 'ซ้ำ', cards: [card] } }),
+    saveSlips: async () => ({ saved: [], rest: [], repeats: [card] }),
+  });
+  const reply = await handleLineFileMessage('Uline', { id: '123456', type: 'image' }, 'token', d) as any[];
+  assert.equal(reply.length, 1);
+  const text = JSON.stringify(reply[0]);
+  assert.match(text, /สลิปนี้บันทึกไว้แล้ว/); assert.match(text, /ค่าเน็ต/); assert.match(text, /฿40\.00/);
+  assert.doesNotMatch(text, /"label":"ยืนยัน"/);
+});
