@@ -262,6 +262,20 @@ export function parseLineJobRequest(input: string): LineQuickDraftResult | null 
   const paid = /(?:ได้รับ(?:เงิน)?|รับเงิน|ได้เงิน|ลูกค้าโอน(?:มา)?|โอน(?:มา)?|จ่าย(?:มา)?)(?:ครบ)?แล้ว|รับครบแล้ว/u.exec(rest);
   if (pending) { result.jobPaymentStatus = 'pending'; rest = rest.replace(pending[0], ' '); }
   else if (paid) { result.jobPaymentStatus = 'paid'; rest = rest.replace(paid[0], ' '); }
+  // Said without an amount, so the one question asked is how much (owner, 2026-12-03: saved at once, only the essential asked):
+  // "รับบางส่วน", "ได้มัดจำแล้ว"; and "แบ่ง 3 งวด", whose number is never the job's value.
+  const instalments = /(?:แบ่ง(?:จ่าย|ชำระ)?(?:เป็น)?\s*)?(\d{1,2})\s*งวด|แบ่ง(?:จ่าย|ชำระ)?(?:เป็น)?งวด|ผ่อน(?:จ่าย)?/u.exec(rest);
+  if (!pending && !paid && result.jobReceivedAmount === undefined && instalments) {
+    result.jobPaymentStatus = 'installment';
+    const count = instalments[1] ? Number(instalments[1]) : 0;
+    if (count >= 2 && count <= 36) result.jobInstallmentCount = count;
+    rest = rest.replace(instalments[0], ' ');
+  }
+  const partialWords = /(?:รับ|ได้|จ่าย|โอน)(?:เงิน)?(?:มา)?บางส่วน(?:แล้ว)?|(?:ได้|รับ)?มัดจำ(?:มา)?(?:แล้ว)?/u.exec(rest);
+  if (!pending && !paid && result.jobReceivedAmount === undefined && !result.jobPaymentStatus && partialWords) {
+    result.jobPaymentStatus = 'partial';
+    rest = rest.replace(partialWords[0], ' ');
+  }
   const credit = /เครดิต(?:เทอม)?\s*(\d{1,4})\s*วัน/u.exec(rest);
   if (credit) { result.jobCreditTerm = Math.min(3650, Number(credit[1])); rest = rest.replace(credit[0], ' '); }
   const wht = /หัก\s*(?:ณ\s*ที่\s*จ่าย)?\s*([1-5])\s*%/u.exec(rest);

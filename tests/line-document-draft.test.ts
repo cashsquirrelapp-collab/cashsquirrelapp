@@ -457,7 +457,7 @@ test('in LINE a typed detail goes to the newest draft card; a job request gets i
   const aiCalls: string[] = [];
   await handleAssistantMessage('Uline', 'บันทึกงาน ถ่ายรูปให้ร้านบี 8,000 เครดิต 30 วัน', 'op-job', { ...lineDeps(aiCalls, { ...user, notif_settings: {} }),
     async saveJobDraft(u: UserRow, draft: any) { aiCalls.push(`job:${draft.name}:${draft.client}:${draft.value}:${draft.creditTerm}`); u.notif_settings = { ...u.notif_settings, pendingJobDraft: { createdAt: new Date().toISOString(), draft } }; } } as any);
-  assert.ok(aiCalls.includes('job:ถ่ายรูป:ร้านบี:8000:30') && !aiCalls.includes('ai'), aiCalls.join(', '));
+  assert.ok(aiCalls.includes('job:งานถ่ายรูป:ร้านบี:8000:30') && !aiCalls.includes('ai'), aiCalls.join(', '));
 });
 
 import { buildLineDraftReview } from '../backend/src/services/lineDraftReview';
@@ -475,49 +475,54 @@ test('every job card has ยืนยันบันทึก; payment not said 
   const reply = await handleAssistantMessage('Uline', `ยืนยันบันทึกงาน ${key}`, 'op-confirm-open', lineDeps([], user)) as any[];
   assert.match(reply[0].text, /ขาดมูลค่างาน/);
   assert.equal(reply[1].type, 'flex');
-  // A job typed without payment is asked about, one question at a time with taps (owner, 2026-11-14), never saved as unpaid
-  // by itself; here the kind of work alone, so its project comes first.
-  const saved: any[] = [];
-  const asked = await handleAssistantMessage('Uline', 'บันทึกงาน ตัดต่อวิดีโอ ให้คุณบี 6000', 'op-no-payment', { ...lineDeps([], { ...user, notif_settings: {} }),
-    async saveJobDraft(u: UserRow, draft: any) { saved.push(draft); u.notif_settings = { ...u.notif_settings, pendingJobDraft: { createdAt: new Date().toISOString(), draft } }; } } as any) as any[];
-  assert.equal(saved[0].paymentStatus, undefined);
-  assert.equal(saved[0].asking, 'project');
-  assert.equal(asked[0].type, 'text');
-  assert.match(asked[0].text, /เป็นโปรเจกต์อะไรครับ/);
-  assert.equal(asked[0].quickReply.items[0].action.text, 'ใช้ชื่อ งานตัดต่อวิดีโอ');
+  // A job typed without payment is saved as it was said, not paid yet (owner, 2026-12-03: "ถามแค่ข้อมูลที่มันจำเป็น"), with a
+  // note that more can be told; the kind of work alone becomes its name.
+  const persisted: any[] = [];
+  const done = await handleAssistantMessage('Uline', 'บันทึกงาน ตัดต่อวิดีโอ ให้คุณบี 6000', 'op-no-payment', { ...lineDeps([], { ...user, notif_settings: {} }),
+    async saveJobDraft(u: UserRow, draft: any) { u.notif_settings = { ...u.notif_settings, pendingJobDraft: { createdAt: new Date().toISOString(), draft } }; },
+    async clearJobDraft() {}, async persistJob(_u: UserRow, job: any) { persisted.push(job); return true; } } as any) as any[];
+  assert.equal(persisted.length, 1);
+  assert.deepEqual([persisted[0].name, persisted[0].client, persisted[0].value, persisted[0].paymentStatus, persisted[0].isPosted], ['งานตัดต่อวิดีโอ', 'คุณบี', 6000, 'unpaid', false]);
+  assert.equal(done[0].type, 'flex');
+  assert.match(done[1].text, /บันทึกให้แล้ว/);
+  assert.equal(done[1].quickReply.items[0].action.label, 'เพิ่มรายละเอียด');
 });
 
 
-// Something missing is asked about one question at a time (owner, 2026-11-13: "อยากให้มันมีถามเพิ่ม"; 2026-11-14: one at a
-// time with taps, the card once it is all there); the answer typed next fills the draft.
-test('a job or expense with something missing asks one question; the typed answer fills the draft', async () => {
-  const drafts: any[] = [];
+// Only what cannot be saved without is asked (owner, 2026-12-03): a job's name and value, an expense's name and amount; the
+// typed answer fills it and the record is saved at once.
+test('a job or expense missing its name or amount asks only that; the typed answer saves it', async () => {
   const keep = (field: 'pendingJobDraft' | 'pendingExpenseDraft') => async (u: UserRow, draft: any, fresh: boolean) => {
-    drafts.push(draft);
     const before = (u.notif_settings as any)?.[field]?.draft ?? {};
     u.notif_settings = { ...u.notif_settings, [field]: { createdAt: new Date().toISOString(), draft: fresh ? draft : { ...before, ...draft } } };
   };
+  const clear = (field: string) => async (u: UserRow) => { const rest: any = { ...u.notif_settings }; delete rest[field]; u.notif_settings = rest; };
+  const persisted: any[] = [];
   const user: UserRow = { user_id: userId, jobs: [], goals: [], settings: {}, expenses: [], statuses: [], notif_settings: {} };
-  const deps = { ...lineDeps([], user), saveJobDraft: keep('pendingJobDraft'), saveExpenseDraft: keep('pendingExpenseDraft') } as any;
+  const deps = { ...lineDeps([], user), saveJobDraft: keep('pendingJobDraft'), saveExpenseDraft: keep('pendingExpenseDraft'),
+    clearJobDraft: clear('pendingJobDraft'), clearExpenseDraft: clear('pendingExpenseDraft'),
+    async persistJob(_u: UserRow, job: any) { persisted.push(job); return true; }, async persistExpense(_u: UserRow, expense: any) { persisted.push(expense); return true; } } as any;
   const first = await handleAssistantMessage('Uline', 'บันทึกงาน A', 'op-ask-1', deps) as any[];
   assert.equal(first.length, 1);
   assert.match(first[0].text, /^“A” ค่าจ้างเท่าไรครับ/);
   const answered = await handleAssistantMessage('Uline', 'ค่าจ้าง 5000', 'op-ask-2', deps) as any[];
-  assert.equal(user.notif_settings!.pendingJobDraft!.draft.value, 5000);
-  assert.match(answered[0].text, /ลูกค้าคือใครครับ/);
-  // "บันทึกงาน" alone: its empty card with the form, and the name question under it; a short plain answer becomes the name.
+  assert.deepEqual([persisted[0].name, persisted[0].value, persisted[0].client], ['A', 5000, '']);
+  assert.equal(answered[0].type, 'flex');
+  assert.doesNotMatch(JSON.stringify(answered), /ลูกค้าคือใคร|หัก ณ ที่จ่ายไหม/);
+  // "บันทึกงาน" alone: its empty card with the form, and the name question under it.
   const bare = await handleAssistantMessage('Uline', 'บันทึกงาน', 'op-ask-3', deps) as any[];
   assert.equal(bare[0].type, 'flex');
   assert.match(bare[1].text, /^งานนี้ชื่ออะไรครับ/);
-  await handleAssistantMessage('Uline', 'ตัดต่อคลิปเปิดตัวสินค้า', 'op-ask-4', deps);
-  assert.equal(user.notif_settings!.pendingJobDraft!.draft.name, 'ตัดต่อคลิปเปิดตัวสินค้า');
-  // An expense the same way; with its category known, the card comes once the amount is there.
+  // An expense the same way: saved once the amount is there, its category from the words or อื่นๆ, never asked.
   user.notif_settings = {};
   const spent = await handleAssistantMessage('Uline', 'บันทึกรายจ่าย ค่ากาแฟ', 'op-ask-5', deps) as any[];
   assert.match(spent[0].text, /^“ค่ากาแฟ” จ่ายไปเท่าไรครับ/);
   const card = await handleAssistantMessage('Uline', '120', 'op-ask-6', deps) as any[];
-  assert.equal(user.notif_settings!.pendingExpenseDraft!.draft.amount, 120);
-  assert.deepEqual(buttons(card[0]), ['ยืนยันบันทึก', 'แก้ไขรายการ', 'ยกเลิก']);
+  assert.deepEqual([persisted.at(-1).name, persisted.at(-1).amount, persisted.at(-1).category], ['ค่ากาแฟ', 120, 'อาหาร/รับรองลูกค้า']);
+  assert.equal(card[0].type, 'flex');
+  user.notif_settings = {};
+  await handleAssistantMessage('Uline', 'ซื้อของขวัญ 2500', 'op-ask-7', deps);
+  assert.equal(persisted.at(-1).category, 'อื่นๆ');
 });
 
 test('a short answer is a name only when the open card has none, never a command or a question', async () => {

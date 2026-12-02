@@ -656,6 +656,18 @@ export function createToolbox(context: ToolContext) {
         const value = Number(args.value);
         const name = String(args.name || '').trim();
         const isDate = (raw: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(raw || ''));
+        // In LINE only a job's name and value are needed (owner, 2026-12-03: "ถามแค่ข้อมูลที่มันจำเป็น ... ถ้าลูกค้าไม่ได้บอกเอง
+        // มึงก็บันทึกในสิ่งที่มันเป็นแบบนั้นเลย"): what the message did not say is saved as unknown, not asked: no client, no
+        // withholding, not paid yet and still being worked on, with no dates. The app's chat keeps asking as before.
+        if (context.channel === 'line') {
+          // The call is the model's own object for this request: filled in place.
+          if (args.client === undefined || args.client === null || String(args.client).trim() === '') args.client = 'ไม่ระบุ';
+          if (args.wht_rate === undefined || args.wht_rate === null || String(args.wht_rate) === '') args.wht_rate = 0;
+          if (!Array.isArray(args.installments) && !['unpaid', 'partial', 'paid'].includes(String(args.payment_status))) args.payment_status = 'unpaid';
+          if (typeof args.delivered !== 'boolean') args.delivered = args.payment_status === 'paid';
+          if (args.delivered === true && !isDate(args.delivery_date)) args.delivery_date = todayBangkok();
+          if (args.payment_status === 'unpaid' && args.credit_term_days === undefined && !isDate(args.pay_date)) args.credit_term_days = 0;
+        }
         const missing: string[] = [];
         if (!name) missing.push('ชื่องาน');
         if (!Number.isFinite(value) || value <= 0) missing.push('มูลค่างาน');

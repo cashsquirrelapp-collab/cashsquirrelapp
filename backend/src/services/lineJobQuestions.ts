@@ -129,6 +129,22 @@ export function prefillJob(draft: JobDraft, context: QuestionContext): JobDraft 
   return last ? { ...draft, whtRate: last.whtRate } : draft;
 }
 
+/**
+ * Only what a job cannot be saved without (owner, 2026-12-03: "บันทึกงานตัดต่อ 3,000 บาท ... ถามแค่ข้อมูลที่มันจำเป็นพอ ... ถ้า
+ * ลูกค้าไม่ได้บอกเองมึงก็บันทึกในสิ่งที่มันเป็นแบบนั้นเลย"): its name and its value, and a follow-up only for what the person
+ * said themselves (รับบางส่วน without the amount, แบ่งงวด without how many). Who the client is, withholding, dates: never
+ * asked; the saved card says they can be added.
+ */
+export function essentialJobQuestion(draft: JobDraft): JobQuestion | null {
+  if (!draft.name?.trim()) return 'name';
+  if (!(Number(draft.value) > 0)) return 'value';
+  if (draft.paymentStatus === 'partial' && !(Number(draft.receivedAmount) > 0)) return 'partialAmount';
+  if (draft.paymentStatus === 'installment' && !draft.installmentCount) return 'installmentCount';
+  return null;
+}
+/** The plain kind of work said alone ("ตัดต่อ") as a job's name ("งานตัดต่อ"). */
+export const jobNameOf = (name: string) => (isGenericWork(name) ? workName(name) : name.trim());
+
 /** The next thing to ask about the job, or null when the card can be shown. */
 export function nextJobQuestion(draft: JobDraft): JobQuestion | null {
   const skipped = new Set(draft.skipped ?? []);
@@ -300,6 +316,13 @@ export function jobQuestionMessage(question: JobQuestion, draft: JobDraft, conte
 }
 
 // ---- the expense -------------------------------------------------------------------------------------------------
+
+/** Only what an expense cannot be saved without: its name and amount; the category falls back to อื่นๆ (same day). */
+export function essentialExpenseQuestion(draft: ExpenseDraft): ExpenseQuestion | null {
+  if (!draft.name?.trim()) return 'name';
+  if (!(Number(draft.amount) > 0)) return 'amount';
+  return null;
+}
 
 export function nextExpenseQuestion(draft: ExpenseDraft): ExpenseQuestion | null {
   if (!draft.name?.trim()) return 'name';

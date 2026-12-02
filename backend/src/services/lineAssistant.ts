@@ -18,7 +18,7 @@ import { getLineAiPolicy, compactLineAiContext } from './lineAiPolicy.js';
 import { listVaultFiles } from './vault.js';
 import { lineDraftKey, lineDraftOperationId, buildLineDraftReview, lineDraftEditLink } from './lineDraftReview.js';
 import { activeAiQuestions, answerAiQuestion, type PendingAiQuestions } from './lineAiQuestions.js';
-import { answerExpenseQuestion, answerJobQuestion, expenseQuestionMessage, jobQuestionMessage, nextExpenseQuestion, nextJobQuestion, prefillJob, thaiDayText, type ExpenseQuestion, type JobQuestion, type QuestionContext } from './lineJobQuestions.js';
+import { answerExpenseQuestion, answerJobQuestion, essentialExpenseQuestion, essentialJobQuestion, expenseQuestionMessage, jobNameOf, jobQuestionMessage, prefillJob, thaiDayText, type ExpenseQuestion, type JobQuestion, type QuestionContext } from './lineJobQuestions.js';
 import { explicitLineAiText, LINE_JOB_EXAMPLES } from './lineEntryRouting.js';
 import { isActiveLineDraft, lineDraftResolution } from './lineDraftState.js';
 import { buildLineFeatureShortcut, isLineWhtShortcut, lineShortcutArea } from './lineFeatureShortcuts.js';
@@ -387,7 +387,9 @@ export interface ClassifyResult {
   jobType?: string;
   jobValue?: number;
   jobCreditTerm?: number;
-  jobPaymentStatus?: 'paid' | 'partial' | 'pending';
+  jobPaymentStatus?: 'paid' | 'partial' | 'pending' | 'installment';
+  /** "แบ่ง 3 งวด": how many instalments the message said. */
+  jobInstallmentCount?: number;
   jobReceivedAmount?: number;
   jobWhtRate?: number;
   expenseName?: string;
@@ -1296,15 +1298,32 @@ function questionContext(user: UserRow, editUrl?: string): QuestionContext {
   return { today: bangkokDay(), jobs: (user.jobs || []) as QuestionContext['jobs'], ownCategories: ownCategories(user.settings), ...(editUrl ? { editUrl } : {}) };
 }
 
-/** Saves the job draft, then asks the next question about it, or shows its card when nothing is missing. */
+/** After a quick save: what else can be told, with a tap that opens the record to add it (owner, 2026-12-03). */
+function addMoreNote(text: string, path: string): LineMessage {
+  const edit = lineAppLink(path, 'เพิ่มรายละเอียด');
+  return { type: 'text', text, ...(edit ? { quickReply: { items: [{ type: 'action', action: { type: 'uri', label: edit.label, uri: edit.uri } }] } } : {}) } as LineMessage;
+}
+
+/** Saves the job draft, then asks what is still essential, or saves the job at once when nothing essential is missing. */
 async function continueJobDraft(user: UserRow, merged: JobDraft, fresh: boolean, dependencies: LineAssistantDependencies): Promise<LineMessage | LineMessage[]> {
   const opening = fresh || !merged.asking;
   const draft: JobDraft = prefillJob({ ...merged }, questionContext(user));
-  const next = nextJobQuestion(draft);
+  if (draft.name) draft.name = jobNameOf(draft.name);
+  const next = essentialJobQuestion(draft);
   if (next) draft.asking = next; else delete draft.asking;
   await (dependencies.saveJobDraft ?? saveJobDraft)(user, draft, fresh);
   const stored = user.notif_settings!.pendingJobDraft!;
-  if (!next) return buildLineDraftReview('job', stored);
+  if (!next) {
+    // Saved as it was said: no client, no withholding and not paid yet unless the message said so; a job not paid is one
+    // still being worked on, with no dates, so nothing is called late before the person sets its days.
+    user.operationId = lineDraftOperationId('job', stored);
+    const job = buildJobFromDraft({ ...draft, paymentStatus: draft.paymentStatus || 'pending',
+      ...(draft.workStatus || (draft.paymentStatus && draft.paymentStatus !== 'pending') ? {} : { workStatus: 'wip' as const }) });
+    if (!(await (dependencies.persistJob ?? persistJob)(user, job))) return [{ type: 'text', text: 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้งนะครับ' }, buildLineDraftReview('job', stored)];
+    try { await (dependencies.clearJobDraft ?? clearJobDraft)(user); } catch { console.error('line-assistant: saved job draft resolution failed'); }
+    return [buildJobSavedMessage(job, computeMonthNetForUser(user, job)),
+      addMoreNote('บันทึกให้แล้วครับ ถ้ามีลูกค้า หัก ณ ที่จ่าย หรือวันรับเงิน พิมพ์บอกเพิ่ม หรือกด “เพิ่มรายละเอียด” ได้เลย', `/jobs?job=${encodeURIComponent(job.id)}`)];
+  }
   const question = jobQuestionMessage(next, draft, questionContext(user, lineDraftEditLink('job', stored)), opening);
   // "บันทึกงาน" alone still opens its empty card with the form (owner, 2026-10-30), and the first question under it.
   return fresh && !draft.name && !draft.value ? [buildLineDraftReview('job', stored), question] : question;
@@ -1314,11 +1333,19 @@ async function continueExpenseDraft(user: UserRow, merged: ExpenseDraft, fresh: 
   const draft: ExpenseDraft = { ...merged };
   // The category an everyday name already says (owner, 2026-11-15: "กะเพรา" is food, not a question); the card shows it.
   if (!draft.category && draft.name) { const guessed = guessExpenseCategory(draft.name); if (guessed) draft.category = guessed; }
-  const next = nextExpenseQuestion(draft);
+  const next = essentialExpenseQuestion(draft);
   if (next) draft.asking = next; else delete draft.asking;
   await (dependencies.saveExpenseDraft ?? saveExpenseDraft)(user, draft, fresh);
   const stored = user.notif_settings!.pendingExpenseDraft!;
-  if (!next) return buildLineDraftReview('expense', stored);
+  if (!next) {
+    // Saved at once; a name no rule knows goes under อื่นๆ instead of a question (owner, 2026-12-03).
+    user.operationId = lineDraftOperationId('expense', stored);
+    const expense = buildExpenseFromDraft({ ...draft, category: draft.category || 'อื่นๆ' });
+    if (!(await (dependencies.persistExpense ?? persistExpense)(user, expense))) return [{ type: 'text', text: 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้งนะครับ' }, buildLineDraftReview('expense', stored)];
+    try { await (dependencies.clearExpenseDraft ?? clearExpenseDraft)(user); } catch { console.error('line-assistant: saved expense draft resolution failed'); }
+    return [buildExpenseSavedMessage(expense, computeMonthNetForUser(user, undefined, expense)),
+      addMoreNote('บันทึกให้แล้วครับ ถ้าหมวดไม่ตรงหรืออยากเพิ่มหมายเหตุ กด “เพิ่มรายละเอียด” ได้เลย', `/incomeExpense?expense=${encodeURIComponent(expense.id)}`)];
+  }
   const question = expenseQuestionMessage(next, draft, questionContext(user, lineDraftEditLink('expense', stored)));
   return fresh && !draft.name && !draft.amount ? [buildLineDraftReview('expense', stored), question] : question;
 }
@@ -1640,6 +1667,7 @@ async function handleAssistantMessageInner(
       ...(result.jobCreditTerm !== undefined && { creditTerm: result.jobCreditTerm }),
       ...(result.jobPaymentStatus !== undefined && { paymentStatus: result.jobPaymentStatus }),
       ...(result.jobReceivedAmount !== undefined && { receivedAmount: result.jobReceivedAmount }),
+      ...(result.jobInstallmentCount !== undefined && { installmentCount: result.jobInstallmentCount }),
       ...(result.jobWhtRate !== undefined && { whtRate: result.jobWhtRate }),
     };
     // An explicit status change supersedes an earlier deposit amount.
