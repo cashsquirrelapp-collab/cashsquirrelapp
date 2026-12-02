@@ -23,13 +23,20 @@ import { isOwnerUserId } from '../repositories/roles.js';
 // (scripts/line-menu/render-members.mjs); บันทึก, ส่งสลิป and ออกเอกสาร answer in the chat (lineFeatureShortcuts.ts).
 // กำลังดำเนินงาน and แนบเอกสาร left the menu: typing them still works, and a picture sent in the chat is kept as before.
 // Every linked chat gets the same six tiles; the admin menu keeps its own name so the publishing stays as it is.
-export const MENU_VERSION = '2026-12-03f';
+export const MENU_VERSION = '2026-12-03g';
 // With sign-up in LINE on (LINE_SIGNUP, owner 2026-11-13), a chat without an account gets its own small menu as LINE's
 // default: เริ่มใช้งาน, คุยกับเลขา (answered with the connect-first card since 2026-11-15), รู้จักกระรอก. Every linked chat then
 // gets the members' menu attached to it (its pictures unchanged). With sign-up off, nothing changes.
 export type MenuKind = 'everyone' | 'admin' | 'guest';
-const NAME: Record<MenuKind, string> = { everyone: `กระรอกตุนเงิน ทุกบัญชี ${MENU_VERSION}`, admin: `กระรอกตุนเงิน แอดมิน ${MENU_VERSION}`, guest: `กระรอกตุนเงิน ยังไม่สมัคร ${MENU_VERSION}` };
-const IMAGE: Record<MenuKind, string> = { everyone: '/line/richmenu-members-2026-12-03.jpg', admin: '/line/richmenu-members-2026-12-03.jpg', guest: '/line/richmenu-guest-2026-11-13.jpg' };
+// The members' menu wears the app's Christmas theme while the app does (owner, 2026-12-03: "อย่าลืมทำตีมคริสมาสด้วย"; the
+// same two moments as frontend/src/features/season/season.ts), and goes back by itself: the season is part of each menu's
+// name and of the publishing key, so the first message or the daily run after either moment publishes the other picture.
+const CHRISTMAS_FROM = Date.parse('2026-12-01T00:00:00+07:00');
+const CHRISTMAS_UNTIL = Date.parse('2026-12-28T00:00:00+07:00');
+export const menuSeason = (now = Date.now()): 'christmas' | '' => (now >= CHRISTMAS_FROM && now < CHRISTMAS_UNTIL ? 'christmas' : '');
+const tag = (now?: number) => (menuSeason(now) ? `${MENU_VERSION} xmas` : MENU_VERSION);
+const nameOf = (kind: MenuKind, now?: number) => ({ everyone: `กระรอกตุนเงิน ทุกบัญชี ${tag(now)}`, admin: `กระรอกตุนเงิน แอดมิน ${tag(now)}`, guest: `กระรอกตุนเงิน ยังไม่สมัคร ${MENU_VERSION}` })[kind];
+const imageOf = (kind: MenuKind, now?: number) => (kind === 'guest' ? '/line/richmenu-guest-2026-11-13.jpg' : menuSeason(now) ? '/line/richmenu-members-xmas-2026.jpg' : '/line/richmenu-members-2026-12-03.jpg');
 /** The tile the guest menu's คุยกับเลขา sends (line-webhook.ts answers it with the connect-first card). */
 export const GUEST_CHAT_TEXT = 'คุยกับเลขา';
 type MenuIds = Record<'everyone' | 'admin', string> & { guest?: string };
@@ -42,7 +49,7 @@ const vaultOpenToAll = () => isPhaseOneFeatureAvailable('vault', false);
 export function menuPayload(kind: MenuKind, liffId: string) {
   if (kind === 'guest') {
     // 2500x843, LINE's compact size: the chat stays in view for someone who is only looking.
-    return { size: { width: 2500, height: 843 }, selected: true, name: NAME.guest, chatBarText: 'เริ่มใช้งาน', areas: [
+    return { size: { width: 2500, height: 843 }, selected: true, name: nameOf('guest'), chatBarText: 'เริ่มใช้งาน', areas: [
       { bounds: { x: 0, y: 0, width: 1336, height: 843 }, action: { type: 'uri', label: 'เริ่มใช้งาน', uri: `https://liff.line.me/${liffId}?start=1` } },
       { bounds: { x: 1336, y: 0, width: 1164, height: 421 }, action: { type: 'message', label: 'คุยกับเลขา', text: GUEST_CHAT_TEXT } },
       { bounds: { x: 1336, y: 421, width: 1164, height: 422 }, action: { type: 'uri', label: 'รู้จักกระรอก', uri: appOrigin() } },
@@ -61,13 +68,15 @@ export function menuPayload(kind: MenuKind, liffId: string) {
     { bounds: { x: 1450, y: 0, width: 1050, height: 560 }, action: { type: 'uri', label: 'แชทกับเลขากระรอก', uri: liff('/assistant') } },
     { bounds: { x: 1450, y: 560, width: 1050, height: 560 }, action: { type: 'message', label: 'รอรับเงิน', text: 'รอรับเงิน' } },
   ];
+  // ดูแพ็กเกจ (owner, same day: "เราต้องทำปุ่มดูแพ็กเกจด้วย"): the plans page, a fifth small tile.
   const bottom = [
-    { bounds: { x: 0, y: 1120, width: 725, height: 566 }, action: { type: 'uri', label: 'ส่งสลิป', uri: 'https://line.me/R/nv/cameraRoll/multi' } },
-    { bounds: { x: 725, y: 1120, width: 725, height: 566 }, action: { type: 'uri', label: 'ออกเอกสาร', uri: liff('/invoice?hint=new') } },
-    { bounds: { x: 1450, y: 1120, width: 525, height: 566 }, action: { type: 'message', label: 'สรุปเดือนนี้', text: 'สรุปเดือนนี้' } },
+    { bounds: { x: 0, y: 1120, width: 484, height: 566 }, action: { type: 'uri', label: 'ส่งสลิป', uri: 'https://line.me/R/nv/cameraRoll/multi' } },
+    { bounds: { x: 484, y: 1120, width: 484, height: 566 }, action: { type: 'uri', label: 'ออกเอกสาร', uri: liff('/invoice?hint=new') } },
+    { bounds: { x: 968, y: 1120, width: 482, height: 566 }, action: { type: 'message', label: 'สรุปเดือนนี้', text: 'สรุปเดือนนี้' } },
+    { bounds: { x: 1450, y: 1120, width: 525, height: 566 }, action: { type: 'uri', label: 'ดูแพ็กเกจ', uri: liff('/plans') } },
     { bounds: { x: 1975, y: 1120, width: 525, height: 566 }, action: { type: 'uri', label: 'เปิดแอป', uri: liff('/app') } },
   ];
-  return { size: { width: 2500, height: 1686 }, selected: true, name: NAME[kind], chatBarText: 'เลขาการเงิน', areas: [...top, ...bottom] };
+  return { size: { width: 2500, height: 1686 }, selected: true, name: nameOf(kind), chatBarText: 'เลขาการเงิน', areas: [...top, ...bottom] };
 }
 
 export type LineApi = (path: string, init?: RequestInit, dataHost?: boolean) => Promise<Response>;
@@ -89,7 +98,7 @@ async function ok(response: Response, what: string): Promise<Response> {
 async function findMenus(api: LineApi): Promise<Partial<Record<MenuKind, string>>> {
   const list = await (await ok(await api('richmenu/list'), 'menu list')).json() as { richmenus?: { richMenuId?: string; name?: string }[] };
   const found: Partial<Record<MenuKind, string>> = {};
-  for (const kind of kinds()) found[kind] = list.richmenus?.find(menu => menu.name === NAME[kind])?.richMenuId;
+  for (const kind of kinds()) found[kind] = list.richmenus?.find(menu => menu.name === nameOf(kind))?.richMenuId;
   return found;
 }
 
@@ -100,7 +109,7 @@ async function createMenu(deps: MenuDeps, kind: MenuKind): Promise<string> {
   const id = created.richMenuId;
   if (!id) throw new Error('LINE menu create returned no id');
   try {
-    const image = await deps.image(IMAGE[kind]);
+    const image = await deps.image(imageOf(kind));
     await ok(await deps.api(`richmenu/${id}/content`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: image }, true), 'menu image');
   } catch (error) {
     // A menu without its picture cannot be shown; remove it so the next run creates it again.
@@ -117,7 +126,7 @@ const memberMenu = (ids: MenuIds, admin: boolean) => (vaultOpenToAll() || admin 
 
 /** The menus, published if needed, with the right one as LINE's default. null while another Worker is publishing. */
 export async function ensureLineMenus(deps: MenuDeps): Promise<MenuIds | null> {
-  const key = `line-menu:${MENU_VERSION}:${vaultOpenToAll() ? 'all' : 'admins'}${lineSignupOn() ? ':guest' : ''}`;
+  const key = `line-menu:${tag()}:${vaultOpenToAll() ? 'all' : 'admins'}${lineSignupOn() ? ':guest' : ''}`;
   if (known?.key === key) return known.ids;
   const claim = await deps.store.claim(key);
   if (claim !== 'claimed' && claim !== 'done') return null;

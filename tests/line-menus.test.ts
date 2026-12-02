@@ -1,7 +1,7 @@
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { clearLineMenuCache, ensureLineMenus, menuPayload, resetLineMenu, syncAllLineMenus, syncLineMenuFor, type MenuDeps, type MenuStore } from '../backend/src/services/lineRichMenus';
+import { clearLineMenuCache, ensureLineMenus, menuPayload, menuSeason, resetLineMenu, syncAllLineMenus, syncLineMenuFor, type MenuDeps, type MenuStore } from '../backend/src/services/lineRichMenus';
 import { scheduledPaths } from '../cloudflare/schedule';
 import { isPhaseOneFeatureAvailable } from '../shared/featureAvailability';
 
@@ -56,7 +56,7 @@ function fakeLine(over: { claim?: string; imageFails?: boolean; menus?: { richMe
 
 beforeEach(() => clearLineMenuCache());
 
-test('members\' menu (2026-12-03f): บันทึก · แชทกับเลขากระรอก · รอรับเงิน · ส่งสลิป · ออกเอกสาร · สรุปเดือนนี้ · เปิดแอป, the same for every linked chat', () => {
+test('members\' menu (2026-12-03g): บันทึก · แชทกับเลขากระรอก · รอรับเงิน · ส่งสลิป · ออกเอกสาร · สรุปเดือนนี้ · ดูแพ็กเกจ · เปิดแอป, the same for every linked chat', () => {
   // Owner, 2026-12-03: a tile opens its function straight away; only รอรับเงิน and สรุปเดือนนี้ send a message that is answered.
   // เลขากระรอก is new: the full chat in the app.
   const liff = (path: string) => `https://liff.line.me/${LIFF}?openPath=${encodeURIComponent(path)}`;
@@ -70,11 +70,12 @@ test('members\' menu (2026-12-03f): บันทึก · แชทกับเ�
     { type: 'uri', label: 'ส่งสลิป', uri: 'https://line.me/R/nv/cameraRoll/multi' },
     { type: 'uri', label: 'ออกเอกสาร', uri: liff('/invoice?hint=new') },
     { type: 'message', label: 'สรุปเดือนนี้', text: 'สรุปเดือนนี้' },
+    { type: 'uri', label: 'ดูแพ็กเกจ', uri: liff('/plans') },
     { type: 'uri', label: 'เปิดแอป', uri: liff('/app') },
   ]);
   // The tiles cover the picture exactly, where the picture draws them.
   assert.deepEqual(everyone.areas.map(area => [area.bounds.x, area.bounds.y, area.bounds.width, area.bounds.height]), [
-    [0, 0, 1450, 1120], [1450, 0, 1050, 560], [1450, 560, 1050, 560], [0, 1120, 725, 566], [725, 1120, 725, 566], [1450, 1120, 525, 566], [1975, 1120, 525, 566],
+    [0, 0, 1450, 1120], [1450, 0, 1050, 560], [1450, 560, 1050, 560], [0, 1120, 484, 566], [484, 1120, 484, 566], [968, 1120, 482, 566], [1450, 1120, 525, 566], [1975, 1120, 525, 566],
   ]);
   assert.equal(everyone.areas.reduce((sum, area) => sum + area.bounds.width * area.bounds.height, 0), 2500 * 1686);
   assert.ok(everyone.areas.every(area => area.action.label.length <= 20), 'LINE allows 20 characters per label');
@@ -82,7 +83,7 @@ test('members\' menu (2026-12-03f): บันทึก · แชทกับเ�
 });
 
 test('the members\' picture (scripts/line-menu/render-members.mjs) is a 2500x1686 JPEG under LINE\'s 1 MB limit', () => {
-  for (const name of ['richmenu-members-2026-12-03.jpg']) {
+  for (const name of ['richmenu-members-2026-12-03.jpg', 'richmenu-members-xmas-2026.jpg']) {
     const image = readFileSync(new URL(`../frontend/public/line/${name}`, import.meta.url));
     assert.deepEqual([...image.subarray(0, 3)], [0xff, 0xd8, 0xff]);
     assert.ok(image.length < 1_000_000);
@@ -98,7 +99,9 @@ test('publishing: both menus once, the 5-tile one becomes the default, then noth
   const ids = await ensureLineMenus(line.deps);
   assert.ok(ids);
   assert.deepEqual(line.calls.filter(call => call === 'POST richmenu').length, 2);
-  assert.deepEqual(line.images, ['/line/richmenu-members-2026-12-03.jpg', '/line/richmenu-members-2026-12-03.jpg']);
+  // The Christmas picture while the app's theme is on (1–27 December 2026), the plain one otherwise.
+  const picture = menuSeason() ? '/line/richmenu-members-xmas-2026.jpg' : '/line/richmenu-members-2026-12-03.jpg';
+  assert.deepEqual(line.images, [picture, picture]);
   assert.equal(line.defaultMenu(), vaultOpen ? ids!.admin : ids!.everyone);
   assert.equal(line.done.length, 1);
   line.calls.length = 0;
@@ -211,4 +214,11 @@ test('แก้ไข on a saved slip opens that record: the id travels with the
   assert.equal(safeLineDestination('/incomeExpense?expense=__proto__'), '/incomeExpense?from=line');
   assert.equal(safeLineDestination('/incomeExpense?expense=a%20b<script>'), '/incomeExpense?from=line');
   assert.equal(safeLineDestination('/jobs?expense=abc'), '/jobs?from=line');
+});
+
+test('the menu wears Christmas from 1 to 27 December 2026 and goes back by itself', () => {
+  assert.equal(menuSeason(Date.parse('2026-11-30T23:59:00+07:00')), '');
+  assert.equal(menuSeason(Date.parse('2026-12-03T03:00:00+07:00')), 'christmas');
+  assert.equal(menuSeason(Date.parse('2026-12-27T23:59:00+07:00')), 'christmas');
+  assert.equal(menuSeason(Date.parse('2026-12-28T00:00:00+07:00')), '');
 });
