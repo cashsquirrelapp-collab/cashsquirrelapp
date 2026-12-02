@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { saveSlipCards, savedSlipMessages } from '../backend/src/ai/lineSlipSave.js';
+import type { AssistantCard } from '../backend/src/ai/types.js';
+
+process.env.APP_URL = 'https://krarok.com';
+const P = (n: number) => `p_0b9d3c1e-4f5a-4b6c-8d7e-9f0a1b2c3d4${n}`;
+const card = (n: number, title: string, rows: [string, string][]): AssistantCard => ({ kind: 'confirm', id: P(n), title, changes: rows.map(([label, value]) => ({ label, value })) });
+const expense = card(1, 'เพิ่มรายจ่าย', [['รายการ', 'แกร็บแท็กซี่'], ['จำนวนเงิน', '฿82.00'], ['หมวดหมู่', 'เดินทาง'], ['วันที่', '2026-11-27']]);
+const payment = card(2, 'บันทึกรับเงิน', [['งาน', 'ตัดต่อวิดีโอ'], ['ยอดรับ', '฿9,000.00']]);
+const receipt = card(3, 'เพิ่มรายจ่าย', [['รายการ', 'ใบเสร็จร้านค้า'], ['จำนวนเงิน', '฿500.00']]);
+const repeat = card(4, 'เพิ่มรายจ่าย', [['สลิปซ้ำ', 'สลิปนี้บันทึกไว้แล้ว'], ['รายการ', 'ค่าเน็ต'], ['จำนวนเงิน', '฿28.89']]);
+const edit = card(5, 'แก้ไขงาน', [['งาน', 'งานเดิม']]);
+const slip = { slip: { own_side: 'sender', reference: 'A108f8ac' } };
+const looks = [
+  { id: P(1), kind: 'add_expense', status: 'pending', args: slip }, { id: P(2), kind: 'record_payment', status: 'pending', args: { slip: { own_side: 'receiver', reference: 'X1' } } },
+  { id: P(3), kind: 'add_expense', status: 'pending', args: { name: 'ใบเสร็จร้านค้า' } }, { id: P(4), kind: 'add_expense', status: 'pending', args: slip },
+  { id: P(5), kind: 'edit_job', status: 'pending', args: slip },
+];
+
+test('slips are saved at once; a receipt, a slip recorded before and an edit keep their cards', async () => {
+  const confirmed: string[] = [];
+  const out = await saveSlipCards('u1', [expense, payment, receipt, repeat, edit, { kind: 'attach', id: 'a1' } as unknown as AssistantCard], {
+    look: async (_user, ids) => { assert.deepEqual(ids, [P(1), P(2), P(3), P(5)], 'a slip already recorded is not even looked up'); return looks.filter(row => ids.includes(row.id)); },
+    confirm: async (_user, id) => { confirmed.push(id); return id === P(1) ? { status: 'applied', kind: 'add_expense', recordId: 'e1', path: '/incomeExpense?expense=e1', name: 'แกร็บแท็กซี่' } : { status: 'applied', kind: 'record_payment', jobId: 'j1', path: '/jobs?job=j1', name: 'ตัดต่อวิดีโอ', client: 'ลูกค้าตัวอย่าง' }; },
+    take: async () => new Map([[P(1), 'f1']]), attach: async (_user, items) => items.map(() => 'แกร็บแท็กซี่'),
+  });
+  assert.deepEqual(confirmed, [P(1), P(2)]);
+  assert.deepEqual(out.saved.map(item => item.attached), ['แกร็บแท็กซี่', null]);
+  assert.deepEqual(out.rest.map(item => (item as { id: string }).id), [P(3), P(4), P(5), 'a1']);
+  const messages = savedSlipMessages(out.saved);
+  assert.equal(messages.length, 2);
+  assert.match((messages[0] as { text: string }).text, /บันทึกเรียบร้อย 2 รายการ/);
+  const text = JSON.stringify(messages[1]);
+  assert.match(text, /"carousel"/);
+  assert.match(text, /บันทึกรายจ่ายแล้ว/); assert.match(text, /บันทึกรับเงินแล้ว/);
+  assert.match(text, /หมวดหมู่: เดินทาง/); assert.match(text, /"label":"แก้ไข"/);
+  assert.match(text, /krarok\.com\/incomeExpense\?expense=e1/); assert.match(text, /ตัดต่อวิดีโอ · ลูกค้าตัวอย่าง/);
+});
+
+test('a save that fails leaves its card; nothing to save says nothing', async () => {
+  const out = await saveSlipCards('u1', [expense], { look: async () => [looks[0]], confirm: async () => { throw new Error('stale'); }, take: async () => new Map(), attach: async () => [] });
+  assert.equal(out.saved.length, 0);
+  assert.deepEqual(out.rest, [expense]);
+  assert.deepEqual(savedSlipMessages([]), []);
+  const unread = await saveSlipCards('u1', [expense], { look: async () => { throw new Error('db'); } });
+  assert.deepEqual(unread, { saved: [], rest: [expense] });
+});
+
+test('one slip is one card, not a carousel', async () => {
+  const out = await saveSlipCards('u1', [expense], { look: async () => [looks[0]], confirm: async () => ({ status: 'applied', kind: 'add_expense', recordId: 'e1', path: '/incomeExpense?expense=e1', name: 'แกร็บแท็กซี่' }), take: async () => new Map(), attach: async () => [] });
+  const messages = savedSlipMessages(out.saved);
+  assert.match((messages[0] as { text: string }).text, /^บันทึกเรียบร้อย ✅/);
+  assert.doesNotMatch(JSON.stringify(messages[1]), /carousel/);
+});

@@ -9,7 +9,8 @@ import { PLAN_LIMITS } from '../../../shared/plans.js';
 import { freeMonthlyTokens, lineSignupOn } from './lineFirst.js';
 import { buildConnectFirst } from './lineLinkCards.js';
 import { ATTACHMENT_MAX_BYTES, MAX_FILES, checkAttachment, checkAttachments } from '../ai/attachment.js';
-import type { ChatFile } from '../ai/types.js';
+import type { AssistantCard, ChatFile } from '../ai/types.js';
+import type { SavedSlip } from '../ai/lineSlipSave.js';
 import type { LineAnswer } from '../ai/lineBridge.js';
 import { dropImageParts, groupIdFor, linkCardsToFiles, noteImagePart, rememberFileLinks, rememberFileProposals, saveCardGroup, type ImagePart } from './lineFileLinks.js';
 import { cardGroupMessage, lineAssistantReply } from '../ai/lineFormat.js';
@@ -98,7 +99,11 @@ export function fileSavedCard(fileId: string, fileName: string): LineMessage {
 }
 
 /** What a person sending a picture or PDF in LINE asks of เลขา, in their words. */
-export const LINE_FILE_REQUEST = 'ช่วยอ่านไฟล์นี้ แล้วเตรียมบันทึกรายรับหรือรายจ่ายให้หน่อย';
+// Slips are recorded without questions (owner, 2026-12-03: "มันถามเยอะจนเกินไป ... ถ้ามันเป็นสลิปมันก็น่าจะมีอย่างเดียว ก็สลิป
+// จ่าย ... กับสลิปรับเงินแค่นั้นแหละ"); only a file that is not a slip is asked about. The cards made from slips are then
+// saved at once (ai/lineSlipSave.ts).
+const SLIP_RULE = 'ถ้าเป็นสลิปโอนเงิน ไม่ต้องถามอะไรเลย ให้เตรียมรายการทันที: เงินออกจากบัญชีของฉันเป็นรายจ่าย ตั้งชื่อจากผู้รับเงิน เลือกหมวดจากชื่อผู้รับและข้อความในสลิป ถ้าไม่แน่ใจใช้หมวด อื่นๆ; เงินเข้าบัญชีของฉันเป็นรับเงินของงานที่ยอดตรงกัน ถ้าไม่มีงานที่ตรงให้เพิ่มเป็นงานใหม่ที่รับเงินแล้ว ชื่อลูกค้าเป็นชื่อผู้โอน ห้ามถามว่าเป็นสลิปไหม ห้ามถามหมวดหมู่ ห้ามถามเรื่องใบ 50 ทวิ ถ้าไฟล์ไม่ใช่สลิป ค่อยถามสั้น ๆ ว่าเป็นเอกสารอะไร';
+export const LINE_FILE_REQUEST = `ช่วยอ่านไฟล์นี้ แล้วเตรียมบันทึกรายรับหรือรายจ่ายให้หน่อย ${SLIP_RULE}`;
 /** A spreadsheet in LINE: เลขา prepares a card for each record row (at most LINE_SHEET_ROWS of them). */
 export const LINE_SHEET_REQUEST = 'ช่วยอ่านตารางในไฟล์นี้ แล้วเตรียมบันทึกรายรับหรือรายจ่ายให้ทุกแถวที่เป็นรายการ แถวหัวตารางและแถวรวมไม่ต้องบันทึก';
 /** More rows than this go to the app's import (one go, columns matched there) instead of a card per row in the chat. */
@@ -218,7 +223,12 @@ export interface LineFileDeps {
   rateLimit?: typeof rateLimit;
   /** Whether the Sheets test feature is open to the account (the เปิดใน Google … tap). */
   sheetsOpen?: (userId: string) => Promise<boolean>;
+  /** Saves the cards made from slips at once (ai/lineSlipSave.ts). */
+  saveSlips?: (userId: string, cards: AssistantCard[]) => Promise<{ saved: SavedSlip[]; rest: AssistantCard[] }>;
 }
+
+const saveSlipsNow = async (userId: string, cards: AssistantCard[]) => (await import('../ai/lineSlipSave.js')).saveSlipCards(userId, cards);
+const slipMessages = async (saved: SavedSlip[]) => (await import('../ai/lineSlipSave.js')).savedSlipMessages(saved);
 
 /**
  * A picture or PDF sent in LINE (owner, 2026-11-06: "อ่านไฟล์ PDF อ่านรูปภาพ ... แกะออกมาเพื่อบันทึกรายจ่ายหรือรายรับ ...
@@ -265,6 +275,14 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
     if (!answered.proposalIds?.length) return [...answered.messages.slice(0, 4), keep];
     try { await (deps.remember ?? rememberFileProposals)(access.user.user_id, saved.id, answered.proposalIds); }
     catch { console.error('line-vault: file not linked to its cards'); }
+    // A slip: saved now, with แก้ไข under it; anything else keeps its card.
+    if (answered.reply?.cards.length) {
+      const { saved: done, rest } = await (deps.saveSlips ?? saveSlipsNow)(access.user.user_id, answered.reply.cards).catch(() => ({ saved: [] as SavedSlip[], rest: answered.reply!.cards }));
+      if (done.length) {
+        const left = rest.filter(card => card.kind !== 'attach');
+        return [...await slipMessages(done), ...(left.length ? lineAssistantReply('', left).slice(0, 3) : [])].slice(0, 5);
+      }
+    }
     const note = { type: 'text' as const, text: 'เก็บไฟล์ไว้ในคลังเอกสารแล้ว กดยืนยันแล้วผมแนบไฟล์กับรายการให้ครับ' };
     return answered.messages.length < 5 ? [...answered.messages, note] : answered.messages;
   } catch (error) {
@@ -277,7 +295,7 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
 }
 
 /** What a person sending several pictures at once asks of เลขา: each picture is kept with its own record. */
-export const lineFilesRequest = (count: number) => `ช่วยอ่านรูปทั้ง ${count} รูปนี้ แล้วเตรียมบันทึกรายรับหรือรายจ่ายให้ครบทุกใบ และแนบแต่ละรูปกับรายการของรูปนั้น`;
+export const lineFilesRequest = (count: number) => `ช่วยอ่านรูปทั้ง ${count} รูปนี้ แล้วเตรียมบันทึกรายรับหรือรายจ่ายให้ครบทุกใบ ใบละหนึ่งรายการ และแนบแต่ละรูปกับรายการของรูปนั้น ${SLIP_RULE}`;
 
 /** Replaceable parts of a picture set, for tests. */
 export interface LineImageSetDeps extends LineFileDeps {
@@ -383,6 +401,22 @@ async function readImageSet(user: UserRow, groupId: string, index: number, bytes
     if (pairs.length) {
       try { await (deps.link ?? rememberFileLinks)(user.user_id, pairs); linked = pairs.length; }
       catch { console.error('line-vault: pictures not linked to their cards'); }
+    }
+    // Slips: saved now, one card each with แก้ไข; what is left (not a slip, a slip already recorded) is shown as before.
+    const slips = await (deps.saveSlips ?? saveSlipsNow)(user.user_id, cards).catch(() => ({ saved: [] as SavedSlip[], rest: cards }));
+    if (slips.saved.length) {
+      const left = slips.rest.filter(card => card.kind !== 'attach');
+      const leftConfirms = left.filter(card => card.kind === 'confirm');
+      const extra = [
+        ...(ordered.length > kept.length ? [`${ordered.length - kept.length} รูปเก็บไม่สำเร็จ กรุณาส่งรูปนั้นใหม่`] : []),
+        ...(kept.length > MAX_FILES ? [`เลขาอ่านได้ครั้งละ ${MAX_FILES} รูป อีก ${kept.length - MAX_FILES} รูปส่งมาใหม่ได้เลย`] : []),
+      ];
+      let after: LineMessage[] = [];
+      if (leftConfirms.length >= 2) {
+        await (deps.saveGroup ?? saveCardGroup)(user.user_id, groupId, { cards: leftConfirms, files: checked.length });
+        after = [cardGroupMessage(groupId, leftConfirms, checked.length)];
+      } else if (left.length) after = lineAssistantReply(answered.reply?.text && leftConfirms.length === 0 ? answered.reply.text : '', left).slice(0, 2);
+      return [...await slipMessages(slips.saved), ...after, ...(extra.length ? [{ type: 'text' as const, text: extra.join('\n') }] : [])].slice(0, 5);
     }
     const said = { type: 'text' as const, text: notesWith(linked) };
     const confirms = cards.filter(card => card.kind === 'confirm');

@@ -326,3 +326,21 @@ test('file links for a set: one write to remember them all, one read and one wri
   // A file that is not the account's: nothing attached, and said so.
   assert.deepEqual(await links.attachFilesToRecords(USER, [{ fileId: FILE, done: { kind: 'add_expense', recordId: 'exp-1' } }]), [null]);
 });
+
+// Owner, 2026-12-03: a slip is saved at once, with แก้ไข; nothing is asked and no card waits for ยืนยัน.
+test('a slip photo: saved at once, "บันทึกเรียบร้อย" and its card with แก้ไข, no waiting card and no keep card', async () => {
+  process.env.APP_URL = 'https://krarok.com';
+  const card = { kind: 'confirm', id: PROPOSAL, title: 'เพิ่มรายจ่าย', changes: [{ label: 'รายการ', value: 'แกร็บแท็กซี่' }, { label: 'จำนวนเงิน', value: '฿82.00' }, { label: 'หมวดหมู่', value: 'เดินทาง' }] };
+  const { deps: d, calls } = deps({
+    answer: async () => ({ messages: [{ type: 'flex', altText: 'รอยืนยัน', contents: {} }], text: 'เตรียมรายจ่ายให้แล้ว', proposalIds: [PROPOSAL], reply: { text: 'เตรียมรายจ่ายให้แล้ว', cards: [card] } }),
+    saveSlips: async (userId: string, cards: any[]) => { calls.push(`slips:${userId}:${cards.length}`);
+      return { saved: [{ card, done: { status: 'applied', kind: 'add_expense', recordId: 'e1', path: '/incomeExpense?expense=e1', name: 'แกร็บแท็กซี่' }, attached: 'แกร็บแท็กซี่' }], rest: [] }; },
+  });
+  const reply = await handleLineFileMessage('Uline', { id: '123456', type: 'image' }, 'token', d) as any[];
+  assert.deepEqual(reply.map(message => message.type), ['text', 'flex']);
+  assert.match(reply[0].text, /^บันทึกเรียบร้อย/);
+  const text = JSON.stringify(reply[1]);
+  assert.match(text, /บันทึกรายจ่ายแล้ว/); assert.match(text, /"label":"แก้ไข"/); assert.match(text, /แนบสลิปกับ แกร็บแท็กซี่ แล้ว/);
+  assert.doesNotMatch(text, /ยืนยัน/);
+  assert.ok(calls.indexOf(`remember:${USER}:${FILE}:${PROPOSAL}`) < calls.indexOf(`slips:${USER}:1`), 'the file is linked before the save takes it');
+});
