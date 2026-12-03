@@ -84,6 +84,26 @@ const choice = (label: string, kind: AttachKind, fileId: string) => ({
   action: { type: 'postback', label, data: `vault:choose:${kind}:${fileId}` },
 });
 
+/**
+ * When a slip or file sent in LINE cannot be saved, or not all of it (owner, 2026-12-04: "ถ้าบันทึกไม่ได้หรือไม่ครบหรือระบบ
+ * ขัดข้อง ... บอกให้ลูกค้ากดที่เมนูส่งสลิป ... ไปบันทึกในแชทเลขาที่เราเตรียมไว้"): the way that takes five files at once,
+ * เลขา's chat in the app, which the menu's ส่งสลิป opens; with its own button too.
+ */
+export function slipFallbackCard(reason = 'ยังบันทึกจากรูปนี้ไม่สำเร็จครับ', liffId: string | undefined = process.env.LIFF_ID): LineMessage {
+  const text = `${reason}\nกดปุ่ม "ส่งสลิป" ในเมนูด้านล่าง หรือปุ่มนี้ แล้วส่งสลิปในแชทเลขา ส่งได้ครั้งละ 5 ไฟล์ เลขาบันทึกให้ครบ`;
+  if (!liffId) return { type: 'text', text };
+  return { type: 'flex', altText: text, contents: { type: 'bubble', size: 'kilo',
+    body: { type: 'box', layout: 'vertical', paddingAll: '16px', spacing: 'sm', contents: [
+      { type: 'text', text: reason, size: 'sm', weight: 'bold', color: LINE_CARD_COLORS.text, wrap: true },
+      { type: 'text', text: 'กดปุ่ม "ส่งสลิป" ในเมนูด้านล่าง หรือปุ่มนี้ แล้วส่งสลิปในแชทเลขา ส่งได้ครั้งละ 5 ไฟล์ เลขาบันทึกให้ครบ', size: 'xs', color: LINE_CARD_COLORS.muted, wrap: true },
+    ] },
+    footer: { type: 'box', layout: 'vertical', paddingAll: '16px', paddingTop: '0px', contents: [
+      { type: 'button', style: 'primary', height: 'sm', color: LINE_CARD_COLORS.accent,
+        action: { type: 'uri', label: 'ส่งในแชทเลขา', uri: `https://liff.line.me/${liffId}?openPath=${encodeURIComponent('/assistant?attach=slips')}` } },
+    ] },
+  } } as LineMessage;
+}
+
 export function fileSavedCard(fileId: string, fileName: string): LineMessage {
   return lineCard({
     compact: true, title: 'เก็บไฟล์ไว้แล้ว', subtitle: 'อยู่ในคลังเอกสารส่วนตัวของคุณ', character: 'document',
@@ -258,7 +278,7 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
     // A free vault at its file count says so, as the website does.
     if ((error as { code?: string } | null)?.code === 'vault_free_full') return [{ type: 'text', text: (error as Error).message }];
     console.error('line-vault: upload failed', { type: error instanceof Error ? error.message : 'unknown' });
-    return [{ type: 'text', text: 'ยังเก็บไฟล์ไม่สำเร็จครับ รองรับ PDF, JPG, PNG, WEBP ไม่เกิน 10 MB กรุณาลองส่งใหม่ หรือเปิดคลังเอกสารในเว็บ' }];
+    return [{ type: 'text', text: 'ยังเก็บไฟล์ไม่สำเร็จครับ รองรับ PDF, JPG, PNG, WEBP ไม่เกิน 10 MB' }, slipFallbackCard('ส่งในแชทนี้ยังไม่สำเร็จครับ')];
   }
   const keep = fileSavedCard(saved.id, saved.fileName);
   const mime = sniffVaultMime(bytes.subarray(0, 16));
@@ -296,7 +316,10 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
     console.error('line-vault: reading the file failed', { status: failure?.status ?? null });
     // A limit or a file the checks refuse is said as it is; anything else plainly. The file is kept either way.
     const said = failure?.status && failure.status < 500 && failure.message ? failure.message : 'เลขาอ่านไฟล์นี้ไม่สำเร็จ';
-    return [{ type: 'text', text: `${said} เก็บไฟล์ไว้ในคลังเอกสารแล้วครับ` }, keep];
+    // A plan limit is said as it is; a breakdown points to เลขา's chat, where the same file can be sent again.
+    const limit = failure?.status === 402 || failure?.status === 429;
+    return limit ? [{ type: 'text', text: `${said} เก็บไฟล์ไว้ในคลังเอกสารแล้วครับ` }, keep]
+      : [{ type: 'text', text: `${said} เก็บไฟล์ไว้ในคลังเอกสารแล้วครับ` }, keep, slipFallbackCard('ยังบันทึกจากรูปนี้ไม่สำเร็จครับ')];
   }
 }
 

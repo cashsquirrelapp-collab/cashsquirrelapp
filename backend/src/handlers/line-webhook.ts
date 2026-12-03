@@ -319,8 +319,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           // five slips sent together got no answer at all). Read as one set, the last picture's event did every picture's
           // work and ran past the server's limit on calls for one message; one picture a message stays well inside it, and
           // each slip gets its own "บันทึกเรียบร้อย". handleLineImageSetPart (one card for the set) is kept for a later plan.
-          const messages = vaultAction ? [await handleLineVaultAction(lineUserId, vaultAction)]
-            : await handleLineFileMessage(lineUserId, vaultFile!, accessToken);
+          let messages: LineMessage[];
+          try {
+            messages = vaultAction ? [await handleLineVaultAction(lineUserId, vaultAction)]
+              : await handleLineFileMessage(lineUserId, vaultFile!, accessToken);
+          } catch (error) {
+            // Anything that breaks on the way (owner, 2026-12-04): say so and point to เลขา's chat, where the slip can be sent
+            // again, five at a time, instead of leaving the picture without an answer.
+            console.error('line-webhook: a file could not be handled', { type: error instanceof Error ? error.message.slice(0, 80) : 'unknown' });
+            if (!vaultFile) throw error;
+            messages = [(await import('../services/lineVaultChat.js')).slipFallbackCard('ระบบขัดข้องระหว่างบันทึกรูปนี้ครับ')];
+          }
           if (messages.length) await send(messages);
           await complete();
           // What may follow the answer (a saved slip's picture attached to its record): never before it.

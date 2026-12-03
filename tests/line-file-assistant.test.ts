@@ -362,3 +362,18 @@ test('a slip sent again: one short card that it is already recorded, no words ar
   assert.match(text, /สลิปนี้บันทึกไว้แล้ว/); assert.match(text, /ค่าเน็ต/); assert.match(text, /฿40\.00/);
   assert.doesNotMatch(text, /"label":"ยืนยัน"/);
 });
+
+// Owner, 2026-12-04: when a slip cannot be saved (a breakdown, the upload or the read failing), the answer points to
+// ส่งสลิป in the menu, เลขา's chat in the app, with its own button; a plan limit is said as it is, without it.
+test('a slip that cannot be saved points to เลขา\'s chat: the menu\'s ส่งสลิป and a button to it', async () => {
+  process.env.LIFF_ID = '1234567890-abcdefgh';
+  const hasFallback = (reply: any[]) => reply.some(message => JSON.stringify(message).includes('ส่งในแชทเลขา') && JSON.stringify(message).includes(encodeURIComponent('/assistant?attach=slips')));
+  const broken = deps({ answer: async () => { throw new Error('upstream down'); } });
+  assert.ok(hasFallback(await handleLineFileMessage('U', { id: '1', type: 'image' }, 't', broken.deps) as any[]));
+  const upload = deps({ store: async () => { throw new Error('storage down'); } });
+  assert.ok(hasFallback(await handleLineFileMessage('U', { id: '1', type: 'image' }, 't', upload.deps) as any[]));
+  const limited = deps({ answer: async () => { throw new HttpError(402, 'สลิปเดือนนี้ครบโควตาแล้ว'); } });
+  const limitReply = await handleLineFileMessage('U', { id: '1', type: 'image' }, 't', limited.deps) as any[];
+  assert.match(limitReply[0].text, /ครบโควตา/);
+  assert.ok(!hasFallback(limitReply));
+});
