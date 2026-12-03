@@ -46,9 +46,18 @@ test('the access and Pro checks wait on the network together, not one after the 
 test('a linked user\'s unrecognised message gets no reply: an empty list, not the link-code null', async () => {
   // Owner, 2026-10-22: the "เลขายังไม่เข้าใจครับ" card was removed; the bot stays quiet instead.
   const deps = dependencies([]);
-  for (const message of ['สวัสดี', 'อะไรนะ']) {
-    assert.deepEqual(await handleAssistantMessage('Uline', message, `op-quiet-${message}`, deps, prefetchLinkedContext('Uline', deps)), []);
-  }
+  assert.deepEqual(await handleAssistantMessage('Uline', 'อะไรนะ', 'op-quiet', deps, prefetchLinkedContext('Uline', deps)), []);
+});
+
+test('a hello alone gets one short hello back, polite or casual as it came, with nothing brought back from earlier', async () => {
+  // Owner, 2026-12-03: "สวัสดีครับ" was answered with three bubbles about a job left half-told.
+  const { lineHelloReply } = await import('../backend/src/services/lineAssistant');
+  const deps = dependencies([]);
+  const polite = await handleAssistantMessage('Uline', 'สวัสดีครับ', 'op-hello', deps, prefetchLinkedContext('Uline', deps)) as any[];
+  assert.deepEqual(polite.map(message => message.text), ['สวัสดีครับ มีอะไรให้ช่วยไหมครับ']);
+  assert.equal(lineHelloReply('หวัดดี'), 'หวัดดี วันนี้จดอะไรดี');
+  assert.equal(lineHelloReply('สวัสดีครับเลขา 🙏'), 'สวัสดีครับ มีอะไรให้ช่วยไหมครับ');
+  for (const text of ['สวัสดีครับ ขอดูยอดเดือนนี้', 'ดีลนี้ได้เท่าไร', 'บันทึกงาน 3000', 'อะไรนะ']) assert.equal(lineHelloReply(text), null, text);
 });
 
 test('an unlinked LINE user still gets null (link-code flow) and nothing else is read', async () => {

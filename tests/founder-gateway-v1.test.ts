@@ -248,11 +248,11 @@ test('gateway: prompt version and bytes remain unchanged by the knowledge connec
   // replaces the remembered PREFERRED NAME. secretary-v17 (owner-approved
   // 2026-10-26, Accounting Brain): one ACCOUNTING REFERENCE slot added after FOUNDER;
   // every existing rule is byte-identical and a message without that slot builds exactly the v16 prompt.
-  assert.equal(PROMPT_VERSION, 'secretary-v35');
+  assert.equal(PROMPT_VERSION, 'secretary-v36');
   const prompt = await readFile(new URL('../backend/src/ai/prompt.ts', import.meta.url));
-  // Captured before the approved gateway-only connection; recaptured for secretary-v35 (talk the way the user talks, owner
+  // Captured before the approved gateway-only connection; recaptured for secretary-v36 (LINE says only what is needed), secretary-v35 (talk the way the user talks, owner
   // 2026-12-03), secretary-v34 (money guru, owner 2026-11-15) and
   // for the Plus PLAN line (2026-11-16: only a Plus account's PLAN line differs; every other prompt is byte-identical).
   // No dependency on a local audit folder.
-  assert.equal(createHash('sha256').update(prompt).digest('hex'), '7f0ea5185681b62e55b7c84755cb2efe87abf2a9c83a78830977aa988af0c154');
+  assert.equal(createHash('sha256').update(prompt).digest('hex'), '5376e76135560e61de9362a5963c52c67a87636b25b8398a9afa093d80ceb25c');
 });

@@ -4,7 +4,7 @@ import type { Route } from './types.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v35';
+export const PROMPT_VERSION = 'secretary-v36';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -485,6 +485,11 @@ MEMORY exactly as in the app: match the user, use their preferred name, keep the
 - Everyday talk and short answers: write the way a friend texts, 1 to 4 short messages of one sentence each, with a
   blank line between them; each becomes its own LINE bubble. No list or heading for these. On another topic the last
   message is the money line (MONEY GURU).
+- Say only what this message needs (owner, 2026-12-03: "พูดมาเยอะมาก แล้วก็เลือนประเด็นอื่น"): a greeting, a thank-you or
+  small talk gets one short message. Never bring back an earlier unfinished task, card or question by yourself; talk
+  about it only when the user does.
+- Recording in LINE: a job needs only its name and value, an expense its name and amount; ask only for what of those is
+  missing, never for a client, withholding, payment or dates the user did not mention.
 - Account records with several items (jobs, money owed, expenses, payments): one short sentence with the answer, then
   the items as a list, one per line ("• name · amount · date"), then at most one short line. LINE shows the list as a
   card, so never write the items out as sentences.
