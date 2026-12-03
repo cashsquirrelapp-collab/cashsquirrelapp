@@ -74,7 +74,7 @@ test('LINE: a short spreadsheet is read for เลขา as masked text and answ
   assert.ok(!d.calls.includes('store'), 'the vault keeps pictures and PDFs only');
 });
 
-test('LINE: a long spreadsheet goes to the app\'s import (no tokens spent); .xls is asked to be saved as .xlsx; a broken file says so', async () => {
+test('LINE: a long spreadsheet goes to the app\'s import (no tokens spent); an .xls goes to the app\'s import, which reads it (owner 2026-12-04: any exported file); a broken file says so', async () => {
   const long = deps(book(LINE_SHEET_ROWS + 5));
   const [card] = await handleLineFileMessage('Uline', { id: '42', type: 'file', fileName: 'ทั้งปี.xlsx' }, 'token', long.deps) as any[];
   assert.equal(card.type, 'flex');
@@ -83,7 +83,8 @@ test('LINE: a long spreadsheet goes to the app\'s import (no tokens spent); .xls
   assert.ok(!long.calls.some(call => call.startsWith('answer:')), 'เลขา is not asked');
   const old = deps(Buffer.from('old'));
   const [said] = await handleLineFileMessage('Uline', { id: '42', type: 'file', fileName: 'บัญชีเก่า.xls' }, 'token', old.deps) as any[];
-  assert.match(said.text, /\.xlsx และ \.csv/);
+  assert.match(said.text, /นำเข้าในแอปได้เลย/);
+  assert.doesNotMatch(said.text, /บันทึกเป็น/);
   const broken = deps(Buffer.from('not a zip at all'));
   const [error] = await handleLineFileMessage('Uline', { id: '42', type: 'file', fileName: 'เสีย.xlsx' }, 'token', broken.deps) as any[];
   assert.match(error.text, /เปิดไฟล์นี้ไม่ได้/);

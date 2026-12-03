@@ -51,4 +51,3 @@
 .setup-skip:hover { color: var(--text); }
 
 /* The LINE step's mark: LINE's own green with its name, as on Settings' LINE row (no logo file needed). */
-.setup-logo.is-line { background: #06C755; color: #FFFFFF; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; }

@@ -38,8 +38,10 @@ test('Google Sheets: Plus and Pro get the connect card, Free the free way (downl
   assert.equal((oldAnswer('sheets', 'plus', connect)[0] as any).text, 'CONNECT');
   const free = (oldAnswer('sheets', 'free', connect)[0] as any).text as string;
   assert.match(free, /Plus และ Pro/);
-  assert.match(free, /Microsoft Excel/);
-  assert.match((oldAnswer('excel', 'free', connect)[0] as any).text, /นำเข้าจาก Excel/);
+  assert.match(free, /ไฟล์ › ดาวน์โหลด/);
+  assert.match((oldAnswer('excel', 'free', connect)[0] as any).text, /โปรแกรมไหนก็ได้ครับ Export/);
+  // Any program's file, not Excel alone (owner, 2026-12-04).
+  assert.equal(footer(buildStartSteps(fresh, LIFF) as any)[0].action.label, 'มีไฟล์ข้อมูลเดิม');
 });
 
 function deps(over: Partial<StartDeps> & { start?: StartState } = {}) {

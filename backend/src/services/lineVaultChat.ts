@@ -156,7 +156,8 @@ const SHEET_ERRORS: Record<SheetFileError['code'], string> = {
 async function handleLineSheetFile(user: UserRow, event: LineFileEvent, token: string, deps: LineFileDeps): Promise<LineMessage[]> {
   const name = (event.fileName || 'ตาราง.xlsx').replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 120);
   if (sheetFileKind(name) === 'old') {
-    return [{ type: 'text', text: 'ตอนนี้ในแชท LINE เลขาอ่านไฟล์ .xlsx และ .csv ได้ครับ ไฟล์นี้ให้เปิดใน Excel หรือ Google Sheets แล้วบันทึกเป็น .xlsx ก่อนส่ง หรือส่งในแชทเลขาบนเว็บ' }];
+    // The app's import reads .xls, .ods and the rest (frontend/src/features/import/readWorkbook.ts): send it there, no re-saving.
+    return [{ type: 'text', text: 'ไฟล์นี้นำเข้าในแอปได้เลยครับ เปิด เมนู งาน › นำเข้าจาก Excel แล้วเลือกไฟล์นี้ ระบบจับคอลัมน์ให้และให้ตรวจก่อนบันทึก' }];
   }
   let bytes: Buffer;
   try { bytes = await (deps.read ?? readLineFile)(event.id!, token); }

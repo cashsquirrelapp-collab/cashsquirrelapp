@@ -104,7 +104,10 @@ for (const { width, height, dark } of [{ width: 1440, height: 900, dark: false }
     await expect(panel.getByTestId('setup-push')).toHaveCount(0);
     await expect(panel.getByTestId('setup-line-connect')).toBeVisible();
     await expect(panel.getByRole('button', { name: 'สร้าง Google Sheet' })).toBeVisible();
-    await expect(panel.getByRole('button', { name: 'ดาวน์โหลด Excel' })).toBeVisible();
+    // Google Sheet only; the Excel download left the wheel (owner, 2026-12-04).
+    await expect(panel.getByRole('button', { name: 'ดาวน์โหลด Excel' })).toHaveCount(0);
+    await expect(panel.getByTestId('setup-line').locator('.setup-step-icon [aria-label="LINE"] svg')).toBeVisible();
+    await expect(panel.getByTestId('setup-records').locator('.setup-logo')).toHaveCount(1);
     // Whole on the screen (its list scrolls on short ones), every logo loaded.
     const inside = (await panel.boundingBox())!;
     expect(inside.y).toBeGreaterThanOrEqual(0); expect(inside.y + inside.height).toBeLessThanOrEqual(height + 1);
@@ -124,10 +127,11 @@ test('the wheel follows to other pages, and each step done counts up until it is
   const panel = await openSteps(page);
   await expect(panel.getByTestId('setup-line')).toContainText('เชื่อมแล้ว');
   await expect(panel).toContainText('ทำแล้ว 1 จาก 3 ขั้นตอน');
-  const download = page.waitForEvent('download');
-  await panel.getByRole('button', { name: 'ดาวน์โหลด Excel' }).click();
-  expect((await download).suggestedFilename()).toMatch(/\.xlsx$/);
-  await expect(panel.getByTestId('setup-sheet')).toContainText('ดาวน์โหลด Excel แล้ว');
+  await panel.getByRole('button', { name: 'ปิด', exact: true }).click();
+  // The sheet made (as สร้าง Google Sheet does): the step ticks on the next page.
+  await open(page, '/dashboard', { line: true, sheet: true });
+  await openSteps(page);
+  await expect(panel.getByTestId('setup-sheet')).toContainText('เชื่อม Google Sheet แล้ว');
   await expect(panel).toContainText('ทำแล้ว 2 จาก 3 ขั้นตอน');
   await clean(page);
   await page.screenshot({ path: 'test-results/wheel-two-done.png', animations: 'disabled' });

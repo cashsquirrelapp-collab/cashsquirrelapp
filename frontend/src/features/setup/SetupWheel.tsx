@@ -8,6 +8,7 @@ import { tr } from '../../i18n/tr';
 import { googleApi } from '../../services/google';
 import { useLabs, useLabsLoaded } from '../../services/labs';
 import { PartnerLogo } from '../../components/brand/PartnerLogo';
+import { LineLogo } from '../../components/ui/LineLogo';
 import { uiPrimaryButton, uiSecondaryButton } from '../../components/ui/uiStyles';
 import { fromWeb } from '../labs/sheetFromWeb';
 import { markSetup, useSetupFlag } from './setupFlags';
@@ -167,7 +168,7 @@ function Step({ id, icon, title, text, finished, children }: { id: string; icon:
 /** LINE first (owner, 2026-12-04: "ไลน์ก็คือทุกคนสามารถเชื่อมได้ ... อยากให้เขาเชื่อมต่อ LINE"): free for every account. */
 function LineStep({ linked, onConnect }: { linked: boolean; onConnect: () => void }) {
   return (
-    <Step id="setup-line" icon={<span className="setup-logo is-line" aria-hidden="true">LINE</span>} title={tr("เชื่อม LINE")}
+    <Step id="setup-line" icon={<LineLogo size={32} />} title={tr("เชื่อม LINE")}
       text={tr("จดงาน ส่งสลิป และรับแจ้งเตือนในแชท LINE ใช้ได้ทุกบัญชี")} finished={linked ? tr("เชื่อมแล้ว") : null}>
       <div className="setup-actions"><button type="button" className={uiPrimaryButton} onClick={onConnect} data-testid="setup-line-connect">{tr("เชื่อม LINE")}</button></div>
     </Step>
@@ -197,12 +198,14 @@ function SheetStep({ account, google, excel, jobs, expenses, settings }: { accou
   };
   return (
     <Step id="setup-sheet" icon={<span className="setup-logo"><PartnerLogo kind={canGoogle ? 'sheets' : 'excel'} size={22} /></span>} title={tr("ชีตบัญชีของคุณ")}
-      text={canGoogle ? tr("Google Sheet ระบบสร้างให้และเพิ่มรายการเองเมื่อบันทึกในแอป ส่วน Excel เป็นไฟล์ดาวน์โหลด ไม่อัปเดตเอง")
+      text={canGoogle ? tr("ระบบสร้าง Google Sheet ให้ และเพิ่มรายการเองทุกครั้งที่บันทึกในแอป")
         : tr("ดาวน์โหลดไฟล์ Excel ที่ใส่รายการของปีนี้ให้แล้ว ไฟล์ไม่อัปเดตเอง")}
       finished={google?.file ? tr("เชื่อม Google Sheet แล้ว") : excel ? tr("ดาวน์โหลด Excel แล้ว") : null}>
       <div className="setup-actions">
         {canGoogle && <button type="button" className={uiPrimaryButton} disabled={busy !== null} onClick={() => void makeSheet()}><PartnerLogo kind="sheets" size={16} className="setup-on-button" />{busy === 'google' ? tr("กำลังเปิด…") : tr("สร้าง Google Sheet")}</button>}
-        <button type="button" className={canGoogle ? uiSecondaryButton : uiPrimaryButton} disabled={busy !== null} onClick={() => void download()}><PartnerLogo kind="excel" size={16} className="setup-on-button" />{tr("ดาวน์โหลด Excel")}</button>
+        {/* Google Sheet only (owner, 2026-12-04: "ให้แค่สร้าง Google Sheet ก็พอแต่ปุ่ม Download Excel เอาออก"); the Excel file
+            stays only where Google cannot be used at all, so the step never has no button. */}
+        {!canGoogle && <button type="button" className={uiPrimaryButton} disabled={busy !== null} onClick={() => void download()}><PartnerLogo kind="excel" size={16} className="setup-on-button" />{tr("ดาวน์โหลด Excel")}</button>}
       </div>
       {error && <p role="alert" className="push-note is-red">{error}</p>}
     </Step>
@@ -211,8 +214,8 @@ function SheetStep({ account, google, excel, jobs, expenses, settings }: { accou
 
 function RecordsStep({ account, google, finished, onImport }: { account: string; google: GoogleStatus | null; finished: boolean; onImport: () => void }) {
   return (
-    <Step id="setup-records" title={tr("ข้อมูลเดิมของคุณ")} text={tr("นำเข้าจาก Excel, CSV หรือใช้ Google Sheet เดิม ไม่ต้องกรอกใหม่")} finished={finished ? tr("เรียบร้อยแล้ว") : null}
-      icon={<span className="setup-logos"><span className="setup-logo"><PartnerLogo kind="excel" size={22} /></span><span className="setup-logo"><PartnerLogo kind="sheets" size={22} /></span><span className="setup-logo is-text">CSV</span></span>}>
+    <Step id="setup-records" title={tr("ข้อมูลเดิมของคุณ")} text={tr("ข้อมูลอยู่โปรแกรมไหนก็ได้ Export ออกมาเป็นไฟล์แล้วนำเข้าได้เลย หรือใช้ Google Sheet เดิม ไม่ต้องกรอกใหม่")} finished={finished ? tr("เรียบร้อยแล้ว") : null}
+      icon={<span className="setup-logo"><PartnerLogo kind="excel" size={22} /></span>}>
       <div className="setup-actions">
         <button type="button" className={uiSecondaryButton} onClick={onImport}>{tr("นำเข้าไฟล์")}</button>
         {google?.configured && !google.file && <button type="button" className={uiSecondaryButton} onClick={() => { fromWeb.set(); window.location.assign('/connect-sheets'); }}>{tr("ใช้ Google Sheet เดิม")}</button>}

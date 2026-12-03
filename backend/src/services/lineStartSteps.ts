@@ -22,7 +22,7 @@ export interface StartStep { id: StartStepId; title: string; detail: string; don
 export function startSteps(state: StartState): StartStep[] {
   return [
     { id: 'linked', title: 'เชื่อมบัญชี', detail: 'LINE นี้ใช้บัญชีเดียวกับแอปแล้ว', done: true },
-    { id: 'old', title: 'ย้ายข้อมูลเก่ามาไว้ที่นี่', detail: state.old === 'none' ? 'เริ่มใหม่ ไม่มีข้อมูลเก่า' : state.old ? 'บอกเลขาแล้ว' : 'มีใน Excel หรือ Google Sheets อยู่แล้ว ย้ายมาได้', done: state.old !== null },
+    { id: 'old', title: 'ย้ายข้อมูลเก่ามาไว้ที่นี่', detail: state.old === 'none' ? 'เริ่มใหม่ ไม่มีข้อมูลเก่า' : state.old ? 'บอกเลขาแล้ว' : 'อยู่โปรแกรมไหนก็ได้ Export ออกมาเป็นไฟล์แล้วย้ายมาได้', done: state.old !== null },
     { id: 'record', title: 'ลองบันทึกรายการแรก', detail: 'กดบันทึกในเมนู หรือพิมพ์ เช่น ค่ากาแฟ 60', done: state.records > 0 },
     { id: 'slip', title: 'ลองส่งสลิป', detail: 'ส่งได้ครั้งละหลายใบ เลขาอ่านยอดให้', done: state.slips > 0 },
   ];
@@ -55,7 +55,7 @@ function nextButtons(step: StartStep | undefined, liffId: string | undefined): u
     return app ? [secondary('เปิดแอป', { type: 'uri', uri: app })] : [];
   }
   if (step.id === 'old') return [
-    primary('มีใน Excel', { type: 'postback', data: 'start:old:excel', displayText: 'ย้ายข้อมูลจาก Excel' }),
+    primary('มีไฟล์ข้อมูลเดิม', { type: 'postback', data: 'start:old:excel', displayText: 'ย้ายข้อมูลจากไฟล์เดิม' }),
     primary('มีใน Google Sheets', { type: 'postback', data: 'start:old:sheets', displayText: 'ย้ายข้อมูลจาก Google Sheets' }),
     secondary('ไม่มี เริ่มใหม่', { type: 'postback', data: 'start:old:none', displayText: 'ไม่มีข้อมูลเก่า เริ่มใหม่' }),
   ];
@@ -92,8 +92,9 @@ export function buildStartSteps(state: StartState, liffId: string | undefined = 
   return card;
 }
 
-const EXCEL_TEXT = 'ส่งไฟล์ Excel มาในแชทนี้ได้เลยครับ เลขาอ่านแล้วเตรียมรายการให้ ถ้ารายการเยอะ นำเข้าทีเดียวได้ที่ เมนู งาน › นำเข้าจาก Excel';
-const SHEETS_FREE_TEXT = 'การเชื่อม Google Sheets ให้อัปเดตเองใช้ได้ในแพ็กเกจ Plus และ Pro ตอนนี้ย้ายข้อมูลเก่ามาได้ฟรีครับ ในชีตกด ไฟล์ › ดาวน์โหลด › Microsoft Excel แล้วส่งไฟล์มาในแชทนี้ หรือนำเข้าที่ เมนู งาน › นำเข้าจาก Excel';
+// Any program's records come in once exported (owner, 2026-12-04: "จะเป็นไฟล์แบบไหนก็ได้สามารถนำเข้ามาได้ถ้า Export ออกมา").
+const EXCEL_TEXT = 'ข้อมูลเดิมอยู่โปรแกรมไหนก็ได้ครับ Export ออกมาเป็นไฟล์ แล้วส่งมาในแชทนี้ เลขาอ่านแล้วเตรียมรายการให้ ถ้ารายการเยอะ นำเข้าทีเดียวได้ที่ เมนู งาน › นำเข้าจาก Excel';
+const SHEETS_FREE_TEXT = 'การเชื่อม Google Sheets ให้อัปเดตเองใช้ได้ในแพ็กเกจ Plus และ Pro ตอนนี้ย้ายข้อมูลเก่ามาได้ฟรีครับ ในชีตกด ไฟล์ › ดาวน์โหลด แล้วส่งไฟล์มาในแชทนี้ หรือนำเข้าที่ เมนู งาน › นำเข้าจาก Excel';
 
 /** What a step-2 answer leads to, before the card again. */
 export function oldAnswer(place: OldPlace, tier: PlanTier, connectSheet: () => LineMessage): LineMessage[] {

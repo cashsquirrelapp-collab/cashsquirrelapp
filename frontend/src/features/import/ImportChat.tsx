@@ -517,7 +517,7 @@ export function ImportChat({ open, initialFile, onClose, jobs, expenses, statuse
                   <span className="ic-drop-icon" aria-hidden="true"><Upload className="h-5 w-5" /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[14.5px] font-medium text-brand-text">{phone ? tr("แตะเพื่อเลือกไฟล์") : tr("ลากไฟล์มาวางตรงนี้ หรือกดเพื่อเลือกไฟล์")}</span>
-                    <span className="block text-[12.5px] text-brand-muted">{tr("Excel (.xlsx .xls) · CSV · .ods · Google Sheets: ดาวน์โหลดเป็น .xlsx ก่อน")}</span>
+                    <span className="block text-[12.5px] text-brand-muted">{tr("ไฟล์ที่ Export จากโปรแกรมไหนก็ได้ · Excel · CSV · .ods")}</span>
                     {onRestoreBackup && <span className="block text-[12.5px] text-brand-muted">{tr("ไฟล์สำรอง .json ของแอป: ระบบจะถามยืนยันก่อนแทนที่ข้อมูล")}</span>}
                   </span>
                   <span className="ic-drop-button">{tr("เลือกไฟล์")}</span>

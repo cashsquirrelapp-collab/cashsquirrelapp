@@ -47,7 +47,7 @@ export const importing: Record<string, string> = {
   "งานและรายจ่ายที่เคยจดไว้ใน Excel หรือ Google Sheets นำเข้าได้ในครั้งเดียว ไม่ต้องกรอกใหม่": "Jobs and expenses you kept in Excel or Google Sheets can be imported in one go, without typing them again.",
   "กำลังอ่านไฟล์…": "Reading the file…",
   "ลากไฟล์มาวาง หรือกดเพื่อเลือกไฟล์": "Drag a file here, or click to choose one",
-  "Excel (.xlsx .xls) · CSV · .ods · Google Sheets: ดาวน์โหลดเป็น .xlsx ก่อน": "Excel (.xlsx .xls) · CSV · .ods · Google Sheets: download as .xlsx first",
+  "ไฟล์ที่ Export จากโปรแกรมไหนก็ได้ · Excel · CSV · .ods": "A file exported from any program · Excel · CSV · .ods",
   "อ่านในเครื่องของคุณ": "Read on your device",
   "ไฟล์ยังไม่ถูกส่งขึ้นระบบจนกว่าคุณจะกดนำเข้า": "The file is not sent anywhere until you press Import.",
   "ตรวจได้ทุกแถวก่อนบันทึก": "Check every row before saving",
