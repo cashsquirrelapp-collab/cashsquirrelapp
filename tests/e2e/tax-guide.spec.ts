@@ -17,7 +17,7 @@ const job = (id: string, name: string, value: number, payDate: string, whtRate =
 const jobs = [job('j1', 'ออกแบบโลโก้', 120_000, '2026-03-10'), job('j2', 'ตัดต่อวิดีโอ', 160_000, '2026-06-20'), job('j3', 'ถ่ายภาพสินค้า', 200_000, '2026-10-05')];
 const versions = { cashflow_jobs: Object.fromEntries(jobs.map(item => [item.id, 1])), cashflow_expenses: {}, cashflow_goals: {}, cashflow_invoices: {}, cashflow_documents: { settings: 1 } };
 
-async function open(page: Page, size: { width: number; height: number }, appSettings: Record<string, unknown>) {
+async function open(page: Page, size: { width: number; height: number }, appSettings: Record<string, unknown>, list = jobs) {
   const saves: string[] = [];
   await page.clock.setFixedTime(new Date('2026-12-03T10:00:00+07:00'));
   await page.addInitScript(id => {
@@ -34,7 +34,7 @@ async function open(page: Page, size: { width: number; height: number }, appSett
   await page.route('**/api/vault', route => route.fulfill({ json: { files: [] } }));
   await page.route('**/api/data*', route => {
     if (route.request().method() === 'POST') { saves.push(route.request().postData() ?? ''); return route.fulfill({ json: { ok: true, versions } }); }
-    return route.fulfill({ json: { snapshot: { jobs, expenses: [], goals: [], invoices: [], settings: appSettings, statuses: [], jobTypes: [], notifSettings: {} }, versions,
+    return route.fulfill({ json: { snapshot: { jobs: list, expenses: [], goals: [], invoices: [], settings: appSettings, statuses: [], jobTypes: [], notifSettings: {} }, versions,
       subscription: { status: 'active', plan: 'pro_monthly', current_period_end: '2099-01-01T00:00:00Z' } } });
   });
   await page.setViewportSize(size);
@@ -120,4 +120,60 @@ test('the identity chips for a married account with a salary, and ตอบใ�
   await expect(identity).toContainText('มีเงินเดือนประจำ 40(1)');
   await identity.getByRole('button', { name: 'ตอบใหม่' }).click();
   await expect(page.getByTestId('tax-interview')).toBeVisible();
+});
+
+test('after the answers, the figure: counted from the records, made more exact one question at a time, then how much to set aside', async ({ page }) => {
+  // 600,000 received with 1% withheld (6,000): 100,000 flat and 60,000 personal leave 440,000; tax 21,500; 15,500 to pay.
+  const big = [job('b1', 'งานใหญ่', 600_000, '2026-05-10', 1)];
+  const { saves } = await open(page, { width: 1440, height: 900 }, settings({ business }), big);
+  await expect(page.getByTestId('tax-guide-figure')).toContainText('15,500');
+  await expect(page.getByTestId('tax-guide-monthly')).toContainText('3,875');
+  await page.getByTestId('tax-guide-refine').click();
+  const ask = page.getByTestId('tax-estimate-ask');
+  await expect(ask).toContainText('ปีนี้จ่ายประกันสังคมไปเท่าไรครับ');
+  await expect(page.getByTestId('tax-estimate-live')).toContainText('15,500');
+  // 9,000 of social security: net 431,000, tax 20,600, 14,600 to pay. The figure above moves at once.
+  await ask.getByRole('textbox', { name: 'เงินสมทบที่จ่ายทั้งปี' }).fill('9000');
+  await expect(page.getByTestId('tax-estimate-live')).toContainText('14,600');
+  await page.waitForTimeout(900);
+  expect(await textOverlapIssues(page)).toEqual([]);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'tax-estimate-ask.png') });
+  await ask.getByRole('button', { name: 'ถัดไป' }).click();
+  await expect(ask).toContainText('มีลูกกี่คนครับ');
+  await ask.getByRole('button', { name: 'ถัดไป' }).click();
+  // One parent: 30,000 more off, net 401,000, tax 17,600, 11,600 to pay.
+  await expect(ask).toContainText('ดูแลพ่อแม่กี่ท่านครับ');
+  await ask.locator('label').filter({ hasText: '1 ท่าน' }).click();
+  await expect(page.getByTestId('tax-estimate-live')).toContainText('11,600');
+  await page.waitForTimeout(700);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'tax-estimate-count.png') });
+  for (const _ of [0, 1, 2]) await ask.getByRole('button', { name: 'ถัดไป' }).click();
+  await ask.getByRole('button', { name: 'ดูผลลัพธ์' }).click();
+  const end = page.getByTestId('tax-estimate-end');
+  await expect(end.getByTestId('tax-estimate-figure')).toHaveAttribute('aria-label', /11,600/);
+  await expect(end.getByTestId('tax-estimate-monthly')).toContainText('2,900');
+  await expect(end.getByTestId('tax-estimate-saved')).toContainText('3,900');
+  await page.waitForTimeout(1300);
+  expect(await textOverlapIssues(page)).toEqual([]);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'tax-estimate-end.png') });
+  await page.getByTestId('tax-estimate-finish').click();
+  await expect.poll(() => saves.some(body => body.includes('"socialSecurity":9000') && body.includes('"parents":1'))).toBe(true);
+});
+
+test('the figure on a phone, straight after the interview', async ({ page }) => {
+  await open(page, { width: 390, height: 844 }, settings());
+  const interview = page.getByTestId('tax-interview');
+  for (const answer of ['ตัวเอง', 'ออกแบบ ตัดต่อ ถ่ายภาพ', 'รับงานเป็นครั้งจากผู้ว่าจ้าง', 'ไม่มี รับงานอย่างเดียว', 'โสด', 'ยังไม่จด']) await interview.locator('label').filter({ hasText: answer }).click();
+  await page.getByTestId('tax-interview-finish').click();
+  const reveal = page.getByTestId('tax-estimate-reveal');
+  await expect(reveal).toContainText('ปีนี้น่าจะได้เงินคืน');
+  await expect(reveal.getByTestId('tax-estimate-figure')).toHaveAttribute('aria-label', /4,900/);
+  await page.waitForTimeout(1400);
+  expect(await textOverlapIssues(page)).toEqual([]);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'tax-estimate-reveal-phone.png') });
+  await page.getByTestId('tax-estimate-refine').click();
+  await expect(page.getByTestId('tax-estimate-ask')).toContainText('ข้อ 1 จาก 6');
+  await page.waitForTimeout(900);
+  expect(await textOverlapIssues(page)).toEqual([]);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'tax-estimate-ask-phone.png') });
 });

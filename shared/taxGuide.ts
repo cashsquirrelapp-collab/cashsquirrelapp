@@ -1,5 +1,5 @@
 import { isJuristic, type BusinessProfile } from './businessProfile.js';
-import { estimatePersonalIncomeTax } from './taxCalc.js';
+import { estimatePersonalIncomeTax, type AllowanceInput } from './taxCalc.js';
 import { TAX_RULES, type IncomeType } from './taxRules.js';
 
 // "พาไปยื่นภาษี" (owner, 2026-12-03: "ให้คนที่ไม่รู้ภาษีจ่ายภาษีถูก ... นำพาเขาไปจ่ายอย่างถูกต้อง ได้ยื่นได้ง่าย"): for a person
@@ -35,7 +35,31 @@ export interface GuideReturn {
   daysLeft: number | null;
 }
 
+/** What "ทำให้แม่นขึ้น" asks after the first figure (owner, 2026-12-03: "จะรู้ได้ไงว่าต้องยื่นเท่าไหร่"): a salary and the
+ *  common allowances. Amounts are baht for the whole year; every cap is the rule table's, applied by the estimator. */
+export interface GuideExtras {
+  salaryYear?: number; salaryWht?: number;
+  socialSecurity?: number; spouseNoIncome?: boolean; children?: number; parents?: number;
+  lifeInsurance?: number; healthInsurance?: number; rmf?: number; thaiEsg?: number; pensionInsurance?: number; homeLoanInterest?: number;
+}
+const amount = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0);
+const AMOUNT_IDS: [keyof GuideExtras, string][] = [['socialSecurity', 'social_security'], ['lifeInsurance', 'life_insurance'], ['healthInsurance', 'health_insurance'],
+  ['rmf', 'rmf'], ['pensionInsurance', 'pension_insurance'], ['thaiEsg', 'thai_esg'], ['homeLoanInterest', 'home_loan_interest']];
+/** The answers as the estimator's allowance list (rule ids of taxRules.ts). */
+export function guideAllowances(extras: GuideExtras | undefined, married: boolean): AllowanceInput[] {
+  if (!extras) return [];
+  const list: AllowanceInput[] = [];
+  if (married && extras.spouseNoIncome) list.push({ id: 'spouse', count: 1 });
+  const children = Math.floor(amount(extras.children)); if (children) list.push({ id: 'child', count: children });
+  const parents = Math.min(4, Math.floor(amount(extras.parents))); if (parents) list.push({ id: 'parent', count: parents });
+  for (const [key, id] of AMOUNT_IDS) { const value = amount(extras[key]); if (value) list.push({ id, amount: value }); }
+  return list;
+}
+/** Anything answered that changes the figure. */
+export const hasGuideExtras = (extras: GuideExtras | undefined, married: boolean) => Boolean(extras && (amount(extras.salaryYear) || amount(extras.salaryWht) || guideAllowances(extras, married).length));
+
 export interface TaxGuideInput {
+  extras?: GuideExtras;
   profile: BusinessProfile | null;
   married: boolean;
   /** Tax year, CE. */
@@ -62,6 +86,10 @@ export interface TaxGuide {
   estimate: null | {
     assumes: IncomeType;
     expense: number; allowance: number; net: number; tax: number; wht: number; due: number; refund: number; minimumUsed: boolean;
+    /** The yearly salary counted in (0 when none was given) and the allowances beyond the personal 60,000. */
+    salary: number; extraAllowance: number;
+    /** Months from this one to the month the yearly return is due, and the tax still to pay spread over them; null once past. */
+    monthsLeft: number | null; monthly: number | null;
   };
   vat: { registered: boolean | 'unsure'; revenue: number; threshold: number; share: number; level: 'ok' | 'near' | 'over' };
   certificates: { missing: number };
@@ -119,11 +147,16 @@ export function taxGuide(input: TaxGuideInput): TaxGuide {
   let estimate: TaxGuide['estimate'] = null;
   const assumes: IncomeType | null = income === 'mixed' ? null : income === 'unsure' ? '40(2)' : income;
   if (assumes && gross > 0) {
-    const result = estimatePersonalIncomeTax({ taxYear: be, status, whtCredit: wht,
-      incomes: [{ type: assumes, amount: gross, firstHalf: input.receipts.firstHalf.gross, ...(assumes === '40(6)' ? { kind: 'other' } : {}) }] });
+    const salary = amount(input.extras?.salaryYear);
+    const result = estimatePersonalIncomeTax({ taxYear: be, status, whtCredit: wht + amount(input.extras?.salaryWht), allowances: guideAllowances(input.extras, input.married),
+      incomes: [{ type: assumes, amount: gross, firstHalf: input.receipts.firstHalf.gross, ...(assumes === '40(6)' ? { kind: 'other' } : {}) },
+        ...(salary ? [{ type: '40(1)' as IncomeType, amount: salary }] : [])] });
     if (result.ok) {
+      const [year, month] = input.today.split('-').map(Number);
+      const monthsLeft = annualPhase === 'past' ? null : Math.max(1, (input.taxYear + 1) * 12 + 3 - (year * 12 + month) + 1);
       estimate = { assumes, expense: result.expenses, allowance: result.total_allowances, net: result.net_income, tax: result.assessed_tax, wht: result.withheld_credit,
-        due: result.due, refund: result.overpaid, minimumUsed: result.minimum_tax.used };
+        due: result.due, refund: result.overpaid, minimumUsed: result.minimum_tax.used, salary, extraAllowance: Math.max(0, result.total_allowances - 60_000),
+        monthsLeft, monthly: monthsLeft && result.due > 0 ? Math.ceil(result.due / monthsLeft) : null };
     }
   }
   return { ...base, status: 'ready', income, annual, half, estimate };

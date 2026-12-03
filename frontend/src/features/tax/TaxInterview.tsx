@@ -27,7 +27,7 @@ const ICONS: Record<string, LucideIcon> = {
 };
 const VAT_ICONS: Record<string, LucideIcon> = { no: Receipt, yes: ReceiptText, unsure: CircleHelp };
 
-function usePhone(): boolean {
+export function usePhone(): boolean {
   const [phone, setPhone] = React.useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 743px)').matches);
   React.useEffect(() => {
     const query = window.matchMedia('(max-width: 743px)');
@@ -188,7 +188,7 @@ export function TaxInterview({ profile, married, salary, be, revenue, onDone, on
   return createPortal(
     <motion.div className={`wob-stage tgi-stage${mobile ? ' is-phone' : ''}${done ? ' is-name-step' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId}
       initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35 }}>
-      <OnboardingBackdrop phone={mobile} still={reduce} quiet={!done} name="" lit={LIT} />
+      <OnboardingBackdrop phone={mobile} still={reduce} quiet={!done || mobile} name="" lit={LIT} />
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={done ? 'result' : 'questions'} className="wob-layer" initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.22 }}>
           {stage}

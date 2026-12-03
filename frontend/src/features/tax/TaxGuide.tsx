@@ -1,13 +1,14 @@
 import React from 'react';
-import { ArrowRight, BellRing, BookOpen, CalendarClock, CalendarDays, ChartColumn, Check, ChevronDown, CircleCheck, ExternalLink, FileText, Info, Lightbulb, Percent, SquareCheckBig, TriangleAlert, User, Users, Wallet } from 'lucide-react';
+import { ArrowRight, BellRing, BookOpen, CalendarClock, CalendarDays, ChartColumn, Check, ChevronDown, CircleCheck, ExternalLink, FileText, Info, Lightbulb, Percent, SquareCheckBig, TriangleAlert, User, Users, Wallet, SlidersHorizontal } from 'lucide-react';
 import type { AppSettings, Job } from '../../../../shared/types';
 import { readBusinessProfile, WORKS } from '../../../../shared/businessProfile';
 import { taxReceiptSummaryForYear } from '../../../../shared/tax';
-import { taxGuide, type GuideReturn } from '../../../../shared/taxGuide';
+import { hasGuideExtras, taxGuide, type GuideExtras, type GuideReturn, type TaxGuideInput } from '../../../../shared/taxGuide';
 import { paidYearOf, wht50StatusOf } from '../../../../shared/vaultStatus';
 import { uiSurface, uiPrimaryButton, uiSecondaryButton } from '../../components/ui/uiStyles';
 import { dateLocale, formatCurrency } from '../../utils';
 import { TaxInterview, type InterviewResult } from './TaxInterview';
+import { TaxEstimateFlow } from './TaxEstimateFlow';
 import { useVaultMaybe } from '../vault/VaultProvider';
 import { tr, T } from '../../i18n/tr';
 import './taxGuide.css';
@@ -32,11 +33,23 @@ export function TaxGuide({ jobs, settings, taxYear, onUpdateSettings }: {
   const receipts = React.useMemo(() => taxReceiptSummaryForYear(jobs, taxYear), [jobs, taxYear]);
   // 50 ทวิ still waited for, among the jobs paid in this tax year.
   const missing = React.useMemo(() => (vault ? jobs.filter(job => paidYearOf(job) === taxYear && wht50StatusOf(job, vault.files) === 'waiting').length : 0), [jobs, taxYear, vault]);
-  const guide = taxGuide({ profile, married, taxYear, today: todayBangkok(), missingCertificates: missing,
-    receipts: { firstHalf: { gross: receipts.firstHalf.gross, wht: receipts.firstHalf.wht }, fullYear: { gross: receipts.fullYear.gross, wht: receipts.fullYear.wht } } });
+  const extras = settings.taxGuide?.extras;
+  const input: TaxGuideInput = { profile, married, taxYear, today: todayBangkok(), missingCertificates: missing, extras,
+    receipts: { firstHalf: { gross: receipts.firstHalf.gross, wht: receipts.firstHalf.wht }, fullYear: { gross: receipts.fullYear.gross, wht: receipts.fullYear.wht } } };
+  const guide = taxGuide(input);
   const salary = settings.taxGuide?.salary === true;
-  const saveInterview = (result: InterviewResult) => { onUpdateSettings({ ...settings, business: result.profile, taxGuide: { ...settings.taxGuide, married: result.married, salary: result.salary } }); setAsking(false); };
-
+  const refined = hasGuideExtras(extras, married);
+  // After the answers, the figure (TaxEstimateFlow): 'reveal' from the interview, 'refine' from the page's own button.
+  const [figure, setFigure] = React.useState<null | 'reveal' | 'refine'>(null);
+  const saveInterview = (result: InterviewResult) => {
+    onUpdateSettings({ ...settings, business: result.profile, taxGuide: { ...settings.taxGuide, married: result.married, salary: result.salary } });
+    setAsking(false);
+    if (taxGuide({ ...input, profile: result.profile, married: result.married, extras: {} }).estimate) setFigure('reveal');
+  };
+  const saveExtras = (next: GuideExtras) => { onUpdateSettings({ ...settings, taxGuide: { ...settings.taxGuide, extras: next } }); setFigure(null); };
+  const computeFigure = React.useCallback((answers: GuideExtras) => taxGuide({ ...input, extras: answers }).estimate,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [profile, married, taxYear, missing, receipts]);
   const incomeWords: Record<string, string> = {
     '40(2)': tr("รับงานเป็นครั้งจากผู้ว่าจ้าง (เงินได้ 40(2))"),
     '40(6)': tr("วิชาชีพอิสระ (เงินได้ 40(6))"),
@@ -120,6 +133,10 @@ export function TaxGuide({ jobs, settings, taxYear, onUpdateSettings }: {
           <button type="button" className={uiPrimaryButton} onClick={() => setAsking(true)}>{tr("เริ่มเลย")}</button>
         </div>
       )}
+      {figure && !asking && guide.status === 'ready' && guide.annual && (
+        <TaxEstimateFlow compute={computeFigure} initial={extras ?? {}} salary={salary} married={married} gross={guide.gross} dueDay={day(guide.annual.paperDue)} start={figure}
+          onDone={saveExtras} onCancel={() => setFigure(null)} />
+      )}
       {asking && <TaxInterview profile={profile} married={married} salary={salary} be={guide.be} revenue={guide.gross} onDone={saveInterview} onCancel={() => setAsking(false)} />}
       {guide.status === 'juristic' && !asking && (
         <div className={`${uiSurface} tg-empty`}>
@@ -140,7 +157,7 @@ export function TaxGuide({ jobs, settings, taxYear, onUpdateSettings }: {
           <span className="tg-id-chip">{guide.vat.registered === true ? tr("จด VAT แล้ว") : tr("ยังไม่จด VAT")}</span>
           <button type="button" onClick={() => setAsking(true)}>{tr("ตอบใหม่")}</button>
         </div>
-        {salary && <p className="tg-hint">{tr("ตัวเลขประมาณด้านล่างยังไม่รวมเงินเดือนประจำ ใส่เงินเดือนทั้งปีในเครื่องคำนวณด้านล่างเพื่อดูตัวเลขรวม")}</p>}
+        {salary && !estimate?.salary && <p className="tg-hint">{tr("ตัวเลขประมาณด้านล่างยังไม่รวมเงินเดือนประจำ กด “ทำให้แม่นขึ้น” เพื่อใส่เงินเดือนทั้งปี")}</p>}
         {guide.income === 'unsure' && <p className="tg-hint">{tr("ยังไม่แน่ใจประเภทเงินได้: ดูช่อง “ประเภทเงินได้” ในใบ 50 ทวิ ที่ได้รับ ตัวเลขด้านล่างคิดแบบรับงานเป็นครั้งจากผู้ว่าจ้าง (40(2)) ไปก่อน")}</p>}
 
         {/* The owner's own layout (2026-12-03, a drawing): the estimate with เลขากระรอก and three facts, the working under it,
@@ -155,7 +172,11 @@ export function TaxGuide({ jobs, settings, taxYear, onUpdateSettings }: {
                   <p className="tg-figure" data-testid="tax-guide-figure">{estimate.due > 0 ? <><span>{tr("น่าจะต้องจ่ายเพิ่มประมาณ")}</span><b>{formatCurrency(estimate.due)}</b></>
                     : estimate.refund > 0 ? <><span className="is-good">{tr("น่าจะได้เงินคืนประมาณ")}</span><b className="is-good">{formatCurrency(estimate.refund)}</b></>
                     : <><span className="is-good">{tr("ยังไม่มีภาษีต้องจ่ายเพิ่ม")}</span><b className="is-good">{formatCurrency(0)}</b></>}</p>
-                ) : <p className="tg-hero-none">{guide.income === 'mixed' ? tr("รายได้สองแบบหักค่าใช้จ่ายไม่เท่ากัน แยกยอดแต่ละแบบในเครื่องคำนวณด้านล่างเพื่อดูตัวเลข") : tr("ยังไม่มีเงินที่รับในปีนี้ เมื่อบันทึกรับเงินของงานแล้ว ตัวเลขจะขึ้นที่นี่")}</p>}
+                ) : null}
+                {estimate ? (<>
+                  {estimate.monthly !== null && <p className="tg-monthly" data-testid="tax-guide-monthly">{tr("เตรียมไว้เดือนละ {0} อีก {1} เดือน", formatCurrency(estimate.monthly), estimate.monthsLeft ?? 0)}</p>}
+                  <button type="button" className={`${uiSecondaryButton} tg-refine`} onClick={() => setFigure('refine')} data-testid="tax-guide-refine"><SlidersHorizontal size={16} aria-hidden="true" />{refined ? tr("แก้เงินเดือนและค่าลดหย่อน") : tr("ทำให้แม่นขึ้น")}</button>
+                </>) : <p className="tg-hero-none">{guide.income === 'mixed' ? tr("รายได้สองแบบหักค่าใช้จ่ายไม่เท่ากัน แยกยอดแต่ละแบบในเครื่องคำนวณด้านล่างเพื่อดูตัวเลข") : tr("ยังไม่มีเงินที่รับในปีนี้ เมื่อบันทึกรับเงินของงานแล้ว ตัวเลขจะขึ้นที่นี่")}</p>}
               </div>
               <dl className="tg-facts">
                 <div><span className="tg-fact-icon is-green" aria-hidden="true"><CalendarDays size={18} /></span><dt>{tr("ต้องยื่นไหม")}</dt><dd className={guide.annual.must === true ? 'is-must' : ''}>{guide.annual.must === true ? tr("ต้องยื่น") : guide.annual.must === false ? tr("ยังไม่ถึงเกณฑ์") : tr("ควรตรวจ")}</dd></div>
@@ -168,13 +189,14 @@ export function TaxGuide({ jobs, settings, taxYear, onUpdateSettings }: {
                 <summary><ChevronDown size={16} aria-hidden="true" />{tr("รายละเอียดที่มาของตัวเลข")}</summary>
                 <dl className="tg-cols">
                   <div><dt>{tr("เงินที่รับทั้งปี")}</dt><dd>{formatCurrency(guide.gross)}</dd></div>
+                  {estimate.salary > 0 && <div><dt>{tr("เงินเดือนทั้งปี")}</dt><dd>{formatCurrency(estimate.salary)}</dd></div>}
                   <div><dt>{tr("หักค่าใช้จ่ายเหมา")}</dt><dd>{formatCurrency(estimate.expense)}</dd></div>
-                  <div><dt>{tr("ลดหย่อนส่วนตัว")}</dt><dd>{formatCurrency(estimate.allowance)}</dd></div>
+                  <div><dt>{estimate.extraAllowance ? tr("ค่าลดหย่อนรวม") : tr("ลดหย่อนส่วนตัว")}</dt><dd>{formatCurrency(estimate.allowance)}</dd></div>
                   <div><dt>{tr("เงินได้ที่คิดภาษี")}</dt><dd>{formatCurrency(estimate.net)}</dd></div>
                   <div><dt>{tr("ภาษีทั้งปี")}</dt><dd>{formatCurrency(estimate.tax)}</dd></div>
                   <div><dt>{tr("ถูกหัก ณ ที่จ่ายแล้ว")}</dt><dd>{formatCurrency(estimate.wht)}</dd></div>
                 </dl>
-                <p className="tg-warn"><Info size={15} aria-hidden="true" /><span>{tr("ตัวเลขนี้เป็นการประมาณการ ยังไม่รวมค่าลดหย่อนอื่น อาจคลาดเคลื่อนจากความเป็นจริง")}</span></p>
+                <p className="tg-warn"><Info size={15} aria-hidden="true" /><span>{refined ? tr("ตัวเลขนี้เป็นการประมาณการจากข้อมูลที่ให้ไว้ ไม่ใช่คำปรึกษาทางภาษี") : tr("ตัวเลขนี้เป็นการประมาณการ ยังไม่รวมค่าลดหย่อนอื่น อาจคลาดเคลื่อนจากความเป็นจริง")}</span></p>
               </details>
             )}
           </div>

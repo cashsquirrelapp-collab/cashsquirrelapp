@@ -58,3 +58,20 @@ test('no answers yet, or a company: the guide says so instead of guessing', () =
   assert.equal(taxGuide({ ...base, profile: null, receipts: receipts(0, 100_000) }).status, 'no_profile');
   assert.equal(taxGuide({ ...base, profile: profile({ entity: 'company' }), receipts: receipts(0, 100_000) }).status, 'juristic');
 });
+
+test('ทำให้แม่นขึ้น: a salary and allowances go through the rule table, each capped, and the tax left is spread to the due month', () => {
+  // 480,000 per job + 360,000 salary = 840,000; the shared 50% deduction stays 100,000; allowances: personal 60,000,
+  // social security 9,000, one parent 30,000, life 100,000 + health 25,000 capped together at 100,000 = 199,000.
+  // Net 541,000: 7,500 + 20,000 + 41,000 x 15% (6,150) = 33,650; withheld 14,400 + 6,000 = 20,400; 13,250 to pay.
+  const guide = taxGuide({ ...base, profile: profile(), receipts: receipts(200_000, 480_000, 14_400),
+    extras: { salaryYear: 360_000, salaryWht: 6_000, socialSecurity: 9_000, parents: 1, lifeInsurance: 100_000, healthInsurance: 25_000, spouseNoIncome: true } });
+  const e = guide.estimate!;
+  assert.deepEqual({ salary: e.salary, expense: e.expense, allowance: e.allowance, extra: e.extraAllowance, net: e.net, tax: e.tax, wht: e.wht, due: e.due },
+    { salary: 360_000, expense: 100_000, allowance: 199_000, extra: 139_000, net: 541_000, tax: 33_650, wht: 20_400, due: 13_250 });
+  // 3 December to 31 March: December, January, February, March.
+  assert.deepEqual({ monthsLeft: e.monthsLeft, monthly: e.monthly }, { monthsLeft: 4, monthly: 3_313 });
+  // The spouse allowance is only for the married.
+  assert.equal(taxGuide({ ...base, married: true, profile: profile(), receipts: receipts(0, 480_000), extras: { spouseNoIncome: true } }).estimate!.allowance, 120_000);
+  // Nothing answered: the first figure is unchanged.
+  assert.equal(taxGuide({ ...base, profile: profile(), receipts: receipts(200_000, 480_000, 14_400), extras: {} }).estimate!.refund, 4_900);
+});
