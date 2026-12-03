@@ -1008,7 +1008,7 @@ test('three plans side by side: short cards, the full table behind a button, no 
   await expect(table.getByRole('row', { name: /^ออกเอกสาร/ }).getByRole('cell')).toHaveText(['10 ฉบับ', 'ไม่จำกัด', 'ไม่จำกัด']);
   await expect(table.getByRole('row', { name: /^คลังเอกสาร/ }).getByRole('cell')).toHaveText(['100 MB', '1 GB', '5 GB']);
   await expect(table.getByRole('row', { name: /นำเข้าไฟล์ Excel/ }).getByRole('cell')).toHaveText(['1 ไฟล์', '5 ไฟล์', '20 ไฟล์']);
-  await expect(table.getByRole('row', { name: /^หน้าภาษี/ }).getByRole('cell')).toHaveText(['ไม่มีใน Free', 'มีใน Plus', 'มีใน Pro']);
+  await expect(table.getByRole('row', { name: /^หน้าภาษี/ }).getByRole('cell')).toHaveText(['ไม่มีใน Free', 'ไม่มีใน Plus', 'มีใน Pro']); // Pro's alone (owner, 2026-12-03)
   await expect(plans).not.toContainText('โทเคน');
   await expect(page.getByTestId('promo-countdown')).toHaveCount(1);
   if (process.env.SHOT_DIR) await plans.screenshot({ path: path.join(process.env.SHOT_DIR, 'plans-tiers-1280.png') });

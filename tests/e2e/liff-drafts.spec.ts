@@ -228,7 +228,8 @@ test('the menu opens the same forms empty, with a งาน / รายจ่า
   await page.route('https://static.line-scdn.net/**', route => route.fulfill({ contentType: 'text/javascript',
     body: 'window.liff={init:async()=>{},isLoggedIn:()=>true,isInClient:()=>true,getIDToken:()=>"token",closeWindow(){},login(){}};' }));
   await page.route('**/api/liff-config', route => route.fulfill({ json: { liffId: 'test-liff' } }));
-  await page.route('**/api/liff-submit', route => { sent.push(route.request().postDataJSON()); return route.fulfill({ json: { ok: true, notificationSent: true } }); });
+  // The form also asks for the account's own categories (action 'choices'); only saves are counted here.
+  await page.route('**/api/liff-submit', route => { const body = route.request().postDataJSON(); if (body?.action === 'choices') return route.fulfill({ json: { ok: true, categories: [], jobTypes: [] } }); sent.push(body); return route.fulfill({ json: { ok: true, notificationSent: true } }); });
   await page.goto('/liff-add.html?form=job');
   await expect(page.locator('#job-card')).toBeVisible();
   await expect(page.locator('#expense-card')).toBeHidden();

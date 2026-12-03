@@ -17,15 +17,15 @@ const job = (id: string, name: string, value: number, payDate: string, whtRate =
 const jobs = [job('j1', 'ออกแบบโลโก้', 120_000, '2026-03-10'), job('j2', 'ตัดต่อวิดีโอ', 160_000, '2026-06-20'), job('j3', 'ถ่ายภาพสินค้า', 200_000, '2026-10-05')];
 const versions = { cashflow_jobs: Object.fromEntries(jobs.map(item => [item.id, 1])), cashflow_expenses: { e1: 1 }, cashflow_goals: {}, cashflow_invoices: {}, cashflow_documents: { settings: 1 } };
 
-async function open(page: Page, size: { width: number; height: number }, appSettings: Record<string, unknown>, list = jobs, expenses: unknown[] = [], plan = 'pro_monthly') {
+async function open(page: Page, size: { width: number; height: number }, appSettings: Record<string, unknown>, list = jobs, expenses: unknown[] = [], plan = 'pro_monthly', dark = false) {
   const saves: string[] = [];
   await page.clock.setFixedTime(new Date('2026-12-03T10:00:00+07:00'));
-  await page.addInitScript(id => {
-    localStorage.setItem('cashflow_language', 'th'); localStorage.setItem('cashflow_dark_mode', 'false');
+  await page.addInitScript(([id, dark]) => {
+    localStorage.setItem('cashflow_language', 'th'); localStorage.setItem('cashflow_dark_mode', dark ? 'true' : 'false');
     localStorage.setItem('cashflow_theme_auto_period', String(Math.floor((Date.now() + 7 * 3600e3 - 6 * 3600e3) / (12 * 3600e3))));
     localStorage.setItem('krarok_consent', JSON.stringify({ [id]: { terms: '2026-11-05', ai: '2026-11-05', line: '2026-11-05' } }));
     localStorage.setItem('krarok_cookie_consent', JSON.stringify({ v: 1, stats: false, at: '2026-11-05T03:00:00.000Z' }));
-  }, user.id);
+  }, [user.id, dark] as const);
   await page.route('**/*', route => (['127.0.0.1', 'localhost'].includes(new URL(route.request().url()).hostname) ? route.continue() : route.abort()));
   await page.route('**/api/**', route => route.fulfill({ json: {} }));
   await page.route('**/api/auth*', route => route.fulfill({ json: { session: { user } } }));
@@ -270,3 +270,15 @@ test('Plus does not open the tax page: the page is Pro\'s', async ({ page }) => 
   await expect(page.getByTestId('tax-guide')).toHaveCount(0);
   await expect(page.getByText('เป็นสิทธิ์ของแพ็กเกจ Pro')).toBeVisible();
 });
+
+for (const device of [{ name: 'computer', width: 1440, height: 900 }, { name: 'phone', width: 390, height: 844 }]) {
+  test(`dark mode on the ${device.name}: the tax page keeps its words readable and apart`, async ({ page }) => {
+    const shop = { ...business, income: 'own_business' };
+    await open(page, device, settings({ business: shop }), [job('s1', 'งานต้นปี', 1_500_000, '2026-03-10', 0), job('s2', 'งานปลายปี', 500_000, '2026-10-05', 0)], [], 'pro_monthly', true);
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    await expect(page.getByTestId(device.name === 'phone' ? 'tax-phone' : 'tax-guide-pnd90')).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(await textOverlapIssues(page)).toEqual([]);
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, `tax-dark-${device.name}.png`) });
+  });
+}

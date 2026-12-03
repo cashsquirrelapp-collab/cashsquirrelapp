@@ -79,8 +79,9 @@ for (const [label, width, height] of [['phone', 390, 844], ['iPad', 820, 1180], 
     await expect(chat.locator('.asx-rcard').filter({ hasText: 'สรุปการเงิน' })).toBeVisible({ timeout: 10000 });
     await expect(chat.locator('.asx-msg.is-bot .asx-meta').last()).toContainText('คำตอบตัวอย่าง');
     await expect(chat.locator('.asx-msg.is-me .asx-meta').last()).toContainText('อ่านแล้ว');
-    const left = Number((await chat.locator('.asx-token span').textContent())!.replace(/,/g, ''));
-    expect(left).toBeLessThan(1210);
+    // A share, never tokens (owner, 2026-12-03): 1,210 of 1,650 is 73%; an answer takes some.
+    const left = Number((await chat.locator('.asx-token span').textContent())!.replace('%', ''));
+    expect(left).toBeLessThanOrEqual(73);
     await expect(chat.locator('.asx-bar-status')).toHaveText(/พร้อมช่วยแล้ว/, { timeout: 6000 });
     expect(await textOverlapIssues(page)).toEqual([]);
     await snap(page, `assistant-${width}-answer.png`);
@@ -102,9 +103,9 @@ for (const [label, width, height] of [['phone', 390, 844], ['iPad', 820, 1180], 
 
     // Tokens: the compact indicator opens its (sample) details.
     await chat.locator('.asx-token').click();
-    const pop = page.getByRole('dialog', { name: 'Krarok Tokens' });
-    await expect(pop.getByText('จาก 1,650 โทเค็นต่อรอบ')).toBeVisible();
-    await expect(pop.getByText(/^เติมรอบใหม่/)).toBeVisible();
+    const pop = page.getByRole('dialog', { name: 'การใช้งานเลขา' });
+    await expect(pop.getByText('การใช้งานเลขาในรอบนี้')).toBeVisible();
+    await expect(pop.getByText(/^เริ่มรอบใหม่/)).toBeVisible();
     await expect(pop.getByText('ข้อมูลตัวอย่าง')).toBeVisible();
     expect(await textOverlapIssues(page)).toEqual([]);
     await snap(page, `assistant-${width}-tokens.png`);
@@ -118,13 +119,13 @@ for (const [label, width, height] of [['phone', 390, 844], ['iPad', 820, 1180], 
 test('every UI state from the brief can be previewed and behaves', async ({ page }) => {
   await open(page, 1280, 820);
   const chat = chatOf(page);
-  await pickState(page, 'โทเค็นใกล้หมด');
-  await expect(chat.locator('.asx-notice.is-low')).toContainText('โทเค็นใกล้หมด');
-  await expect(chat.locator('.asx-token span')).toHaveText('64');
+  await pickState(page, 'ใกล้ใช้งานครบ');
+  await expect(chat.locator('.asx-token')).toHaveClass(/is-low/);
+  await expect(chat.locator('.asx-token span')).toHaveText(/^\d+%$/);
   await snap(page, 'assistant-state-low.png');
-  await pickState(page, 'โทเค็นหมด');
+  await pickState(page, 'ใช้งานครบแล้ว');
   // Owner's home design (2026-11-26): on the welcome the red line sits above the four buttons, which stay, greyed.
-  await expect(chat.locator('.asx-welcome-empty, .asx-notice.is-empty').first()).toContainText(/โทเค็น(รอบนี้)?หมดแล้ว/);
+  await expect(chat.locator('.asx-welcome-empty, .asx-notice.is-empty').first()).toContainText(/ใช้งานเลขาครบแล้ว|สิทธิ์ใช้เลขาที่ได้รับหมดแล้ว/);
   await expect(chat.getByRole('textbox', { name: 'ข้อความถึงเลขากระรอก' })).toBeDisabled();
   // Without Pro it is a try mode (owner, 2026-10-23): the notice says so and the token counter steps aside.
   await pickState(page, 'ช่วงทดลองใช้หมดอายุ');

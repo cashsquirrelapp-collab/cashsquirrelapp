@@ -59,6 +59,13 @@ export function TaxEstimateFlow({ compute, initial, salary, married, gross, dueD
   const mobile = usePhone();
   const reduce = useReducedMotion() ?? false;
   const titleId = React.useId();
+  // Escape closes the stage, as any dialog (and it never traps someone moving through the menu).
+  React.useEffect(() => {
+    if (!onCancel) return;
+    const key = (event: KeyboardEvent) => { if (event.key === 'Escape') onCancel(); };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [onCancel]);
   const [extras, setExtras] = React.useState<GuideExtras>(initial);
   const screens: Screen[] = [
     ...(salary ? [{ id: 'salary', ask: tr("เงินเดือนทั้งปีเท่าไรครับ"), why: tr("ดูได้จากใบ 50 ทวิ ที่นายจ้างออกให้ตอนต้นปี หรือรวมจากสลิปเงินเดือน"),

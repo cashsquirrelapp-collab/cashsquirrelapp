@@ -135,8 +135,9 @@ test('live: real answer and card without sample labels, real token count, saved 
   // The live screen says what it is: no "sample" wording in the hint or the token indicator.
   await expect(page.locator('.asx-hint')).toHaveText('เลขาตอบผิดได้บ้าง โปรดตรวจก่อนกดยืนยัน · คำตอบเป็นข้อมูลประกอบ ไม่ใช่คำปรึกษาทางภาษี บัญชี หรือกฎหมาย');
   await expect(page.locator('.asx-hint.is-admin')).toHaveCount(0);
-  await expect(page.locator('.asx-token')).toContainText('994');
-  await expect(page.locator('.asx-token')).toHaveAttribute('aria-label', 'Krarok Tokens คงเหลือ 994 จาก 1000');
+  // A share, never a number of tokens (owner, 2026-12-03): 994 of 1,000 left.
+  await expect(page.locator('.asx-token')).toContainText('99%');
+  await expect(page.locator('.asx-token')).toHaveAttribute('aria-label', 'การใช้งานเลขาเหลือ 99%');
 
   await ask(page, 'เพิ่มงานแปลเอกสาร 4000');
   const card = page.locator('.asx-rcard.is-confirm');
@@ -144,7 +145,7 @@ test('live: real answer and card without sample labels, real token count, saved 
   await expect(card).toContainText('฿4,000');
   await expect(card.locator('.asx-card-tag')).toHaveCount(0);
   await expect(page.locator('.asx-meta', { hasText: 'คำตอบตัวอย่าง' })).toHaveCount(0);
-  await expect(page.locator('.asx-token')).toContainText('990');
+  await expect(page.locator('.asx-token')).toContainText('99%');
 
   const message = mock.posts.find(post => post.body.action === 'message');
   // The chat is kept in the account under an id the app makes (2026-10-24).
@@ -189,7 +190,7 @@ test('live: tokens used up shows the server message and stops the composer', asy
   await open(page, { reply: () => ({ status: 402, json: { error: 'โทเคนของรอบนี้หมดแล้ว จะได้รับใหม่วันที่ 15 พ.ย. 2569', code: 'ai_tokens_used' } }) });
   await ask(page, 'สวัสดี');
   await expect(page.getByText('โทเคนของรอบนี้หมดแล้ว จะได้รับใหม่วันที่ 15 พ.ย. 2569')).toBeVisible();
-  await expect(page.locator('.asx-token')).toContainText('0');
+  await expect(page.locator('.asx-token')).toContainText('0%');
   await expect(page.locator('#asx-message')).toBeDisabled();
 });
 
@@ -620,7 +621,7 @@ for (const heavy of [false, true]) test(`live steps: ${heavy ? 'a request that p
 // reports as 'trial' chats like Pro, with its 200 tokens on the ring and no upgrade wall.
 test('a free account given trial tokens chats with เลขา, 200 on the ring, no Pro wall', async ({ page }) => {
   const mock = await open(page, { free: true, status: { plan: 'trial', tokensLeft: 200, tokenLimit: 200, resetsAt: null } });
-  await expect(page.locator('.asx-token')).toContainText('200');
+  await expect(page.locator('.asx-token')).toContainText('100%');
   await expect(page.getByRole('region', { name: 'พิมพ์ถามเองได้เมื่อเป็นสมาชิก Pro' })).toHaveCount(0);
   await page.locator('#asx-message').fill('สรุปงานเดือนนี้ให้หน่อย');
   await page.locator('.asx-send').click();
@@ -769,7 +770,7 @@ test('mic: recording stays local until Stop, transcribes once, and leaves an edi
     await expect(draft).toHaveValue('เดือนนี้ได้เงินเท่าไหร่');
     await expect(draft).toBeEditable();
     await expect(page.getByText('ถอดเสียงแล้ว ตรวจแก้ก่อนกดส่ง', { exact: true })).toBeVisible();
-    await expect(page.locator('.asx-token')).toContainText('993');
+    await expect(page.locator('.asx-token')).toContainText('99%');
     await expect(page.locator('.asx-msg.is-me')).toHaveCount(0);
     expect(mock.posts).toHaveLength(1);
     await draft.fill('เดือนนี้ได้เงินรวมเท่าไหร่');

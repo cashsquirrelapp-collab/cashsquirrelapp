@@ -275,7 +275,7 @@ for (const dark of [false, true]) {
     // Krarok Tokens for everyone, as a ring in the header's top-left corner, clear of the squirrel and its name.
     const token = win(page).locator('.kfw-head .kfw-token');
     await expect(token).toBeVisible();
-    await expect(token).toHaveText(/^[\d,]+$/);
+    await expect(token).toHaveText(/^\d+%$/);
     await expect(token.locator('svg.asx-ring')).toHaveCount(1);
     const ring = await rectOf(page, '.kfw-token');
     expect(ring.x).toBeLessThan(w.x + 80);

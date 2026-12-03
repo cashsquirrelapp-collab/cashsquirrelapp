@@ -119,7 +119,8 @@ test('390px phone: the menu\'s แพ็กเกจ Pro section lists what Pro 
   await expect(pro.getByRole('button', { name: /เชื่อมต่อ LINE/ })).toBeVisible();
   await expect(pro.getByRole('button', { name: /^การแจ้งเตือน/ })).toBeVisible();
   // unlimited file storage is listed with Pro too, with this Free account's limit (2026-11-01)
-  await expect(pro.getByRole('button', { name: /^เก็บไฟล์ไม่จำกัด/ })).toContainText('ฟรี 5 ไฟล์');
+  // the vault with this Free account's space (owner, 2026-12-03: counted in space, not files)
+  await expect(pro.getByRole('button', { name: /^คลังเอกสาร/ })).toContainText('100 MB');
   // the price row comes after the features
   const rows = await pro.getByRole('button').evaluateAll(nodes => nodes.map(node => node.querySelector('b')?.textContent || ''));
   expect(rows.at(-1)).toBe('ดูราคาและอัปเกรด');
@@ -287,7 +288,6 @@ test('390px phone: an ordinary account finds รายงาน in the menu unde
   await open(page, 1);
   await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('button', { name: 'เมนู', exact: true }).click();
   const menu = page.getByRole('region', { name: 'เครื่องมือทั้งหมด' });
-  await expect(menu.getByText('เครื่องมือขั้นสูง')).toHaveCount(0);
   await expect(menu.getByRole('button', { name: /^เงินรอรับ/ })).toBeVisible();
   await menu.locator('details', { hasText: 'ใบเสนอราคาและใบเสร็จรับเงิน' }).locator('summary').click();
   const documents = menu.locator('details[open]');
@@ -410,7 +410,8 @@ test('390px phone: the menu is reordered and every page it opens shares the terr
   await nav.getByRole('button', { name: 'เมนู', exact: true }).click();
   const menu = page.getByRole('region', { name: 'เครื่องมือทั้งหมด' });
   const names = await menu.locator('.ksm-groups > .ksm-group').evaluateAll(nodes => nodes.map(node => node.querySelector('b')?.textContent));
-  expect(names).toEqual(['เงินรอรับ', 'รายจ่าย', 'เอกสาร', 'แพ็กเกจ Pro', 'บัญชีและการตั้งค่า']);
+  // เครื่องมือขั้นสูง holds ภาษี since the tax page opened (2026-12-03; Pro's, others see what it gives).
+  expect(names).toEqual(['เงินรอรับ', 'รายจ่าย', 'เอกสาร', 'แพ็กเกจ Pro', 'บัญชีและการตั้งค่า', 'เครื่องมือขั้นสูง']);
   await expect(menu.getByText('ปฏิทินและไทม์ไลน์')).toHaveCount(0);
 
   for (const [entry, title] of [['เงินรอรับ', 'เงินรอรับ'], ['รายจ่าย', 'รายจ่าย'], ['เอกสาร', 'เอกสาร']] as const) {

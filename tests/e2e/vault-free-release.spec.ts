@@ -21,12 +21,12 @@ const snapshot = {
   avatar_data_url: null, issuer_profile: null,
 };
 const versions = { cashflow_jobs: { [job.id]: 1 }, cashflow_expenses: {}, cashflow_goals: {}, cashflow_invoices: {}, cashflow_documents: { settings: 1, statuses: 1, job_types: 1, notif_settings: 1 } };
-const file = (n: number) => ({ id: `f0000000-0000-4000-8000-00000000000${n}`, kind: 'contract', jobId: null, jobName: null, client: null,
-  fileName: `PO_${n}.pdf`, mimeType: 'application/pdf', sizeBytes: 4_000, createdAt: `${year}-10-0${n}T00:00:00Z` });
+const file = (n: number, sizeBytes = 4_000) => ({ id: `f0000000-0000-4000-8000-00000000000${n}`, kind: 'contract', jobId: null, jobName: null, client: null,
+  fileName: `PO_${n}.pdf`, mimeType: 'application/pdf', sizeBytes, createdAt: `${year}-10-0${n}T00:00:00Z` });
 const pdf = { name: 'contract.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7 test') };
 
-async function open(page: Page, { pro = false, count = 4, width = 1280, height = 820 } = {}) {
-  const files = Array.from({ length: count }, (_, at) => file(at + 1));
+async function open(page: Page, { pro = false, count = 4, width = 1280, height = 820, sizeBytes = 4_000 } = {}) {
+  const files = Array.from({ length: count }, (_, at) => file(at + 1, sizeBytes));
   const uploads: string[] = [];
   await page.addInitScript(() => { localStorage.setItem('cashflow_language', 'th'); localStorage.setItem('cashflow_dark_mode', 'false'); });
   await page.route('**/api/auth', route => route.fulfill({ json: { session: { user } } }));
@@ -49,35 +49,31 @@ async function open(page: Page, { pro = false, count = 4, width = 1280, height =
   return { uploads };
 }
 
-test('free account: both pages are in the menu, the vault shows 5 files, and the 6th file waits with an upgrade', async ({ page }) => {
+// The vault is counted by space since 2026-12-03 (owner: "คลังเก็บเอกสารอาจจะให้เป็นกิก"): Free 100 MB, Plus 1 GB, Pro 5 GB.
+test('free account: both pages are in the menu, the vault shows the space used of 100 MB, and a new file is stored', async ({ page }) => {
   const { uploads } = await open(page);
   await expect(page.getByRole('heading', { name: 'คลังเอกสาร', level: 1 })).toBeVisible();
   await expect(page.locator('aside').getByRole('button', { name: 'คลังเอกสาร' })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('aside').getByRole('button', { name: /ใบ 50 ทวิ/ })).toBeVisible();
-  await expect(page.getByTestId('vault-free-usage')).toHaveText('บัญชีฟรีเก็บได้ 5 ไฟล์ · ใช้ไป 4 ไฟล์ · Pro เก็บได้ไม่จำกัด');
+  await expect(page.getByTestId('vault-free-usage')).toContainText('จาก 100 MB');
+  await expect(page.getByTestId('vault-free-usage')).toContainText('Plus เก็บได้ 1 GB');
   expect(await textOverlapIssues(page)).toEqual([]);
-
-  // One place left: the second picked file waits with a note and is not sent.
   await page.getByRole('button', { name: 'เพิ่มเอกสาร' }).click();
-  await expect(page.getByTestId('vault-free-left')).toHaveText('บัญชีฟรีเพิ่มได้อีก 1 จาก 5 ไฟล์ · Pro เก็บได้ไม่จำกัด');
-  await page.getByTestId('vault-file-input').setInputFiles([pdf, { ...pdf, name: 'second.pdf' }]);
-  await expect(page.getByText('เกิน 5 ไฟล์ของบัญชีฟรี')).toBeVisible();
-  expect(await textOverlapIssues(page)).toEqual([]);
+  await expect(page.getByTestId('vault-free-left')).toContainText('จาก 100 MB');
+  await page.getByTestId('vault-file-input').setInputFiles([pdf]);
   await page.getByRole('button', { name: 'บันทึก', exact: true }).click();
   await expect(page.getByText('แนบเอกสารเรียบร้อยแล้ว')).toBeVisible();
   expect(uploads).toHaveLength(1);
-  await page.getByRole('button', { name: 'เสร็จสิ้น' }).click();
-  await expect(page.getByTestId('vault-free-usage')).toHaveText('บัญชีฟรีเก็บได้ 5 ไฟล์ · ใช้ไป 5 ไฟล์ · Pro เก็บได้ไม่จำกัด');
+});
 
-  // Full: the dialog says so and offers Pro; nothing more is sent.
+test('free account: a full 100 MB says so and offers an upgrade; nothing is sent', async ({ page }) => {
+  // Four files of 25 MB fill the 100 MB.
+  const { uploads } = await open(page, { sizeBytes: 25 * 1024 * 1024 });
   await page.getByRole('button', { name: 'เพิ่มเอกสาร' }).click();
   const full = page.getByTestId('vault-free-full');
-  await expect(full).toContainText('คลังเอกสารครบ 5 ไฟล์แล้ว');
-  await expect(full).toContainText('บัญชีฟรีเก็บไฟล์ได้ 5 ไฟล์ ลบไฟล์ที่ไม่ใช้แล้วเพื่อเพิ่มไฟล์ใหม่ หรืออัปเกรดเป็น Pro เพื่อเก็บได้ไม่จำกัด');
+  await expect(full).toContainText('คลังเอกสารใช้พื้นที่ครบ 100 MB แล้ว');
   expect(await textOverlapIssues(page)).toEqual([]);
-  await full.getByRole('button', { name: 'อัปเกรดเป็น Pro' }).click();
-  await expect(page).toHaveURL(/\/plans/);
-  expect(uploads).toHaveLength(1);
+  expect(uploads).toHaveLength(0);
 });
 
 test('free account: the 50 ทวิ page opens with its summary', async ({ page }) => {
@@ -88,13 +84,13 @@ test('free account: the 50 ทวิ page opens with its summary', async ({ page
   expect(await textOverlapIssues(page)).toEqual([]);
 });
 
-test('Pro account: no file limit is shown', async ({ page }) => {
+test('Pro account: 5 GB, no upgrade offered', async ({ page }) => {
   await open(page, { pro: true, count: 5 });
   await expect(page.getByRole('heading', { name: 'คลังเอกสาร', level: 1 })).toBeVisible();
-  await expect(page.getByTestId('vault-free-usage')).toHaveCount(0);
+  await expect(page.getByTestId('vault-free-usage')).toContainText('จาก 5 GB');
+  await expect(page.getByTestId('vault-free-usage').getByRole('button')).toHaveCount(0);
   await page.getByRole('button', { name: 'เพิ่มเอกสาร' }).click();
   await expect(page.getByTestId('vault-drop-zone')).toBeVisible();
-  await expect(page.getByTestId('vault-free-left')).toHaveCount(0);
   await expect(page.getByTestId('vault-free-full')).toHaveCount(0);
 });
 

@@ -197,8 +197,8 @@ test('Pro ended: เลขา still answers with the tokens left, says so, and t
   const ended = { subscription: { status: 'canceled', plan: 'pro_monthly', current_period_end: '2026-10-01T00:00:00Z' },
     status: { enabled: true, plan: 'lapsed', tokensLeft: 500, trialLeft: null, resetsAt: null, tokenLimit: 1650, requestLimit: null } };
   const mock = await open(page, body => (body.action === 'message' ? { json: { text: 'สวัสดีครับ คุณมายด์', route: 'chat', tokens: 2, tokensLeft: 498, trialLeft: null, cards: [] } } : { json: {} }), undefined, ended);
-  await expect(page.locator('.asx-hint')).toHaveText('Pro หมดอายุแล้ว ใช้โทเคนที่เหลือได้จนหมด ต่ออายุ Pro เพื่อรับโทเคนใหม่');
-  await expect(page.locator('.asx-token')).toContainText('500');
+  await expect(page.locator('.asx-hint')).toHaveText('Pro หมดอายุแล้ว ยังใช้เลขาได้จนครบสิทธิ์ที่เหลือ ต่ออายุเพื่อใช้ต่อทุกเดือน');
+  await expect(page.locator('.asx-token')).toContainText(/\d+%/);
   await ask(page, 'สวัสดี');
   await expect(page.getByText('สวัสดีครับ คุณมายด์')).toBeVisible();
   expect(mock.posts.filter(post => post.action === 'message')).toHaveLength(1);

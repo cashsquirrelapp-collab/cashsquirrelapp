@@ -89,6 +89,13 @@ export function TaxInterview({ profile, married, salary, be, revenue, onDone, on
   const mobile = usePhone();
   const reduce = useReducedMotion() ?? false;
   const titleId = React.useId();
+  // Escape closes the stage, as any dialog (and it never traps someone moving through the menu).
+  React.useEffect(() => {
+    if (!onCancel) return;
+    const key = (event: KeyboardEvent) => { if (event.key === 'Escape') onCancel(); };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [onCancel]);
   const closeButton = onCancel && <button type="button" className="wob-round wob-close" onClick={onCancel} aria-label={tr("ปิด")}><X size={17} strokeWidth={2.2} /></button>;
   const progress = (
     <span className="wob-bar" role="progressbar" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={Math.min(at + 1, steps.length)}

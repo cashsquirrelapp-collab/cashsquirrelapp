@@ -142,7 +142,9 @@ test('login and all feature tabs render after separation without browser errors'
  const names=await sidebar.locator('nav button').allTextContents();
  for(const name of names) {
   const button=sidebar.locator('nav button').filter({hasText:name.trim()}).first();
-  if(await button.isVisible()) { await button.click();await expect(button).toHaveAttribute('aria-current','page');await expect(page.locator('#main-content')).not.toContainText('กำลังโหลด');await expect(page.getByText('โหลดหน้านี้ไม่สำเร็จ',{exact:true})).toHaveCount(0); }
+  if(await button.isVisible()) { await button.click();await expect(button).toHaveAttribute('aria-current','page');await expect(page.locator('#main-content')).not.toContainText('กำลังโหลด');await expect(page.getByText('โหลดหน้านี้ไม่สำเร็จ',{exact:true})).toHaveCount(0);
+   // A page may open its own first-visit questions (the tax page does): close them before the next.
+   const stage=page.locator('.wob-stage .wob-close');if(await stage.isVisible().catch(()=>false)) await stage.click(); }
  }
  await sidebar.getByRole('button',{name:'ตั้งค่า',exact:true}).click();
  await expect(page.getByRole('heading',{name:'บัญชี',exact:true})).toBeVisible();

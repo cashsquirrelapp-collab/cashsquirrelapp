@@ -349,7 +349,9 @@ test('phase one hides advanced navigation for normal accounts; the feedback entr
   await page.goto('/feedback/feedback-user');
   const sidebar = page.locator('aside').first();
   await expect(sidebar.getByRole('button', { name: 'แจ้งปัญหา', exact: true })).toBeVisible();
-  for (const name of ['ภาษี', 'วิเคราะห์รายได้', 'คลังเอกสาร', 'ทีม']) await expect(sidebar.getByRole('button', { name, exact: true })).toHaveCount(0);
+  for (const name of ['วิเคราะห์รายได้', 'คลังเอกสาร', 'ทีม']) await expect(sidebar.getByRole('button', { name, exact: true })).toHaveCount(0);
+  // ภาษี opened on 2026-12-03 (Pro's page; others are shown what it gives).
+  await expect(sidebar.getByRole('button', { name: 'ภาษี', exact: true })).toBeVisible();
   // รายงาน opened to every account on 2026-11-20 (owner: "รายงาน ปล่อยให้คนธรรมดาใช้เลย").
   await expect(sidebar.getByRole('button', { name: 'รายงาน', exact: true })).toBeVisible();
   // in the owner's place: after รายจ่าย, just before เอกสาร
@@ -358,9 +360,9 @@ test('phase one hides advanced navigation for normal accounts; the feedback entr
   expect(at('รายจ่าย')).toBeLessThan(at('รายงาน'));
   expect(at('รายงาน')).toBeLessThan(at('เอกสาร'));
   expect(at('เลขากระรอก')).toBeLessThan(at('รายงาน'));
+  // ภาษี opened on 2026-12-03: the address stays and the page says it is Pro's.
   await page.goto('/tax/feedback-user');
-  await expect(page).toHaveURL(/\/dashboard\/feedback-user$/);
-  await expect(page.getByRole('heading', { name: 'ภาษี', exact: true })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/tax\/feedback-user$/);
   // quotations were released to every account on 2026-10-20
   await page.goto('/invoice/feedback-user?type=quotation');
   await expect(page.getByRole('tablist', { name: 'ประเภทเอกสาร' }).getByRole('tab', { name: /^ใบเสนอราคา/ })).toBeVisible();
