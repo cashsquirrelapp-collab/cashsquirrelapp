@@ -182,7 +182,7 @@ export function TaxGuide({ jobs, settings, taxYear, onUpdateSettings }: {
               <li><CircleCheck size={20} aria-hidden="true" /><span><b>{tr("รวบรวมหลักฐานลดหย่อน")}</b>{tr("ประกัน ประกันสังคม กองทุน ดอกเบี้ยบ้าน")}</span></li>
               <li><CircleCheck size={20} aria-hidden="true" /><span><b>{tr("ยื่นที่เว็บสรรพากร")}</b>{guide.annual.phase === 'before' ? tr("เปิดให้ยื่นตั้งแต่ {0}", day(guide.annual.opens)) : tr("กรอกตัวเลขตามด้านบนแล้วกดยื่นด้วยตัวเอง")}</span></li>
             </ol>
-            <a className="tg-go" href={E_FILING} target="_blank" rel="noopener noreferrer"><ExternalLink size={18} aria-hidden="true" />{tr("ไปที่เว็บสรรพากร")}</a>
+            <a className={`${uiPrimaryButton} tg-go`} href={E_FILING} target="_blank" rel="noopener noreferrer"><ExternalLink size={18} aria-hidden="true" />{tr("ไปที่เว็บสรรพากร")}</a>
           </aside>
         </div>
 
@@ -239,7 +239,7 @@ export function TaxGuide({ jobs, settings, taxYear, onUpdateSettings }: {
           <div className="tg-box tg-line">
             <h3 className="tg-box-title"><BellRing size={20} aria-hidden="true" />{tr("ตั้งแจ้งเตือนภาษีทาง LINE")}</h3>
             <p className="tg-note">{tr("รับแจ้งเตือนช่วงใกล้ยื่นภาษี และเตือนใบ 50 ทวิ ที่ยังขาด")}</p>
-            <a className="tg-line-btn" href="/settings?view=notif">{tr("เปิดการแจ้งเตือน")}<ArrowRight size={16} aria-hidden="true" /></a>
+            <a className={`${uiSecondaryButton} tg-line-btn`} href="/settings?view=notif">{tr("เปิดการแจ้งเตือน")}<ArrowRight size={16} aria-hidden="true" /></a>
           </div>
         </div>
 
