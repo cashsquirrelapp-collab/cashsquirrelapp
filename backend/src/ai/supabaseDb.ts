@@ -230,6 +230,13 @@ export const supabaseAssistantDb: AssistantDb = {
     const { error } = await getSupabaseAdmin().from('cashflow_ai_usage').update({ routing }).eq('request_id', requestId).eq('user_id', userId);
     if (error) throw new Error('routing_log_unavailable');
   },
+  async aiTurnsSince(userId, since) {
+    // Turns a model answered (they cost something); rule answers cost nothing and are not counted.
+    const { count, error } = await getSupabaseAdmin().from('cashflow_ai_usage').select('request_id', { count: 'exact', head: true })
+      .eq('user_id', userId).gte('created_at', since).eq('status', 'settled').gt('cost_usd', 0);
+    dbError(error);
+    return count ?? 0;
+  },
   async usage(userId, cycle) {
     const { data, error } = await getSupabaseAdmin().from('cashflow_ai_usage').select('tokens')
       .eq('user_id', userId).eq('cycle_key', cycle).in('status', ['reserved', 'settled']);

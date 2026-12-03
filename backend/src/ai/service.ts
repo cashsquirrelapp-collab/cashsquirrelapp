@@ -13,6 +13,8 @@ import { quickAnswer, quickKind } from './quickAnswers.js';
 import { presetAnswer } from './presetAnswers.js';
 import { fileReadsOf, fileReadsRefusal, tierOfPlanInfo, type FileReads } from './fileReads.js';
 import { presetPayment, presetRecord } from './presetRecord.js';
+import { guessCategory } from './guessCategory.js';
+import { APP_EXPENSE_CATEGORIES } from '../../../shared/expenseCategory.js';
 import { featureNavigation } from './navigation.js';
 import type { LabFeatureId } from '../../../shared/labs.js';
 import { SAVE_AT_ONCE, autoSaveCards, autoSaveText, wantsSaveNow } from './autoSave.js';
@@ -46,6 +48,8 @@ export type ReserveResult =
   | { ok: false; reason: 'tokens' | 'requests' | 'daily_cap' };
 
 export interface AssistantDb {
+  /** How many of today's turns (Bangkok day, from `since`) the model answered for this account: the hidden daily fair use. */
+  aiTurnsSince?(userId: string, since: string): Promise<number>;
   loadAccount(userId: string): Promise<{ user: UserRow; versions: Record<string, number>; absentRecords?: string[] }>;
   /** Read metadata only. Called lazily with the authenticated ID, never a model-supplied scope. */
   listVaultFiles?(userId: string): Promise<VaultFile[]>;
@@ -233,6 +237,22 @@ export const thaiDay = (date: Date) => {
 };
 
 const NO_ACCESS = 'เลขากระรอกเป็นสิทธิ์ของสมาชิก Pro';
+
+// Unlimited เลขา with a hidden fair use (owner, 2026-12-03: "ทำให้เขาใช้ได้ไม่จำกัด ... ตัวไหนที่ต้องใช้ความฉลาดของน้อง AI ก็ให้
+// มันใช้ในส่วนนั้น"): no monthly allowance stops anyone; past this many model-answered turns in a Bangkok day, the rest of
+// the day is rules only (recording, slips within the plan, ready answers, confirming). Admins have none.
+export const DAILY_AI_TURNS = { free: 50, plus: 150, pro: 300 } as const;
+/** The heavy work a Free account leaves to Plus and Pro: analysis, research on the web, long reads, statements. */
+export const FREE_HEAVY_ROUTES = new Set(['analysis', 'web_research', 'long_context', 'statements']);
+const FREE_HEAVY_TEXT = 'การวิเคราะห์หรือสรุปเชิงลึกแบบนี้ใช้ได้ในแพ็กเกจ Plus และ Pro ครับ ส่วนการบันทึกงาน รายจ่าย บิล สลิป และถามยอดง่าย ๆ ใช้ได้ตามปกติ';
+const DAILY_TEXT = 'วันนี้เลขาตอบคำถามทั่วไปครบแล้ว พรุ่งนี้ใช้ได้ตามปกติ ส่งบิล สลิป หรือพิมพ์บันทึกสั้น ๆ เช่น ค่ากาแฟ 60 ยังใช้ได้เลย';
+export const bangkokDayStart = (now: Date) => { const local = new Date(now.getTime() + BANGKOK); return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) - BANGKOK); };
+function dailyTier(value: AssistantPlan | PlanInfo): keyof typeof DAILY_AI_TURNS | null {
+  const info = asPlan(value);
+  if (info.plan === 'admin') return null;
+  if (info.plan === 'pro') return info.tier === 'plus' ? 'plus' : 'pro';
+  return 'free';
+}
 export function refuse(reason: 'tokens' | 'requests' | 'daily_cap', resetsAt: Date | null, trial = false, lapsed = false, signup = false): never {
   // A new account's free tokens (signupTokens.ts) are gone: said as what they were, with the way on.
   if (reason === 'tokens' && signup) throw new HttpError(402, 'เลขาตอบคำถามทั่วไปครบสิทธิ์ของบัญชีใหม่แล้ว ส่งบิล สลิป หรือพิมพ์บันทึกสั้น ๆ ยังใช้ได้ตามปกติ หรืออัปเกรดเป็น Plus หรือ Pro', 'ai_trial_used');
@@ -296,7 +316,10 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     over = reserved.reason;
     reserved = await db.reserve({ userId, cycle: limits.cycle, requestId, tokens: 0, tokenLimit: null, requestLimit: null, dailyCapUsd: config.dailyCostCapUsd });
   }
-  const refuseOver = () => refuse(over!, limits.resetsAt, plan === 'trial' && !asPlan(value).granted, plan === 'lapsed', Boolean(asPlan(value).signup));
+  // The monthly allowance no longer stops the model (2026-12-03): it only stays the usage record. The day's fair use does.
+  const tier = dailyTier(value);
+  const usedToday = tier && db.aiTurnsSince ? await db.aiTurnsSince(userId, bangkokDayStart(deps.now ?? new Date()).toISOString()).catch(() => 0) : 0;
+  const dailyOver = Boolean(tier && usedToday >= DAILY_AI_TURNS[tier]);
   if (!reserved.ok) refuse(reserved.reason, limits.resetsAt, plan === 'trial' && !asPlan(value).granted, plan === 'lapsed', Boolean(asPlan(value).signup));
   // Hard stop before the start (cost brief, phase 4/7): a request that could take the app past its daily cap is refused
   // now, instead of being started and cut off. Sonnet requests can reach about $0.12 (a first-of-the-hour cache write).
@@ -319,6 +342,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   let preset: ReturnType<typeof presetAnswer> = null;
   let record: Awaited<ReturnType<typeof presetRecord>> = null;
   let paid: Awaited<ReturnType<typeof presetPayment>> = null;
+  let guessUsd = 0;
   let selected: ReturnType<typeof selectMemories> | undefined;
   const started = Date.now();
   // The kind each card of this answer was prepared as, so what is being recorded is saved at once when the user says so.
@@ -496,15 +520,21 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
         text: paid.text,
         routing: routingRecord(decideRoute({ text: input.text }, config.routingPolicy ?? 'v2'), { tier: 'direct', reason: 'preset_payment', outcome: 'direct', proposal_ids: paid.card ? [(paid.card as { id: string }).id] : [] }) };
     } else if (channel === 'app' && !turnFiles(input).length && !waiting.length && !(askAgain && pending?.length)
-      && (record = await presetRecord(input.text, createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel })))) {
-      // One clear record typed in the chat ("บันทึกงานตัดต่อ 3000", "ค่ากาแฟ 60"): the card from the rules, no model (owner, 2026-12-03).
-      reply = { route: 'action', handedOff: false, cards: [record.card], calls: [], costUsd: 0, billableUsd: 0, overheadUsd: 0, tokens: 0, promptVersion: PROMPT_VERSION,
+      && (record = await presetRecord(input.text, createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel }), undefined,
+        dailyOver ? undefined : async name => { const guessed = await guessCategory(config, name, APP_EXPENSE_CATEGORIES, { fetchImpl: deps.fetchImpl, signal: deps.signal }); guessUsd += guessed.costUsd; return guessed.choice; }))) {
+      // One clear record typed in the chat ("บันทึกงานตัดต่อ 3000", "ค่ากาแฟ 60"): the card from the rules, no model (owner,
+      // 2026-12-03); a category the rules could not tell is the light model's short guess (guessCategory.ts).
+      reply = { route: 'action', handedOff: false, cards: [record.card], calls: [], costUsd: guessUsd, billableUsd: 0, overheadUsd: 0, tokens: 0, promptVersion: PROMPT_VERSION,
         text: record.text,
         routing: routingRecord(decideRoute({ text: input.text }, config.routingPolicy ?? 'v2'), { tier: 'direct', reason: 'preset_record', outcome: 'direct', proposal_ids: [(record.card as { id: string }).id] }) };
     } else if (slipTry?.reply) {
       reply = slipTry.reply;
+    } else if (dailyOver || (tier === 'free' && FREE_HEAVY_ROUTES.has(decideRoute({ text: input.text, history: input.history, hasAttachment: turnFiles(input).length > 0 }, config.routingPolicy ?? 'v2').reason))) {
+      // Past the day's fair use, or heavy work on Free: said in a line, no model, nothing charged.
+      reply = { route: 'chat', handedOff: false, cards: [], calls: [], costUsd: 0, billableUsd: 0, overheadUsd: 0, tokens: 0, promptVersion: PROMPT_VERSION,
+        text: dailyOver ? DAILY_TEXT : FREE_HEAVY_TEXT,
+        routing: routingRecord(decideRoute({ text: input.text }, config.routingPolicy ?? 'v2'), { tier: 'direct', reason: dailyOver ? 'daily_fair_use' : 'free_heavy', outcome: 'direct' }) };
     } else {
-    if (over) refuseOver();
     const tokensLeft = limits.tokenLimit === null ? undefined : Math.max(0, limits.tokenLimit - reserved.usedTokens + RESERVE_TOKENS);
     // Off unless the owner pressed the button; a read error counts as off.
     const smartForLight = (await db.smartForLight?.().catch(() => false)) === true;
@@ -567,7 +597,8 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   // never more than the account has left this cycle: the last message of a cycle cannot take it past its allowance;
   // the app pays that rest (quota_overrun_usd). The database caps it again under the account's lock.
   const reservedTokens = limits.requestLimit !== null ? 0 : RESERVE_TOKENS;
-  const leftBefore = limits.tokenLimit === null ? Infinity : Math.max(0, limits.tokenLimit - (reserved.usedTokens - reservedTokens));
+  // Past the allowance (a row kept without a limit) nothing more is charged; the usage record still has the cost.
+  const leftBefore = over ? 0 : limits.tokenLimit === null ? Infinity : Math.max(0, limits.tokenLimit - (reserved.usedTokens - reservedTokens));
   const wanted = limits.requestLimit !== null ? 0 : reply.tokens;
   const last = reply.calls.filter(call => !call.failed).at(-1) ?? reply.calls.at(-1);
   const settled = await db.settle({ userId, requestId, tokens: Math.min(wanted, leftBefore), costUsd: reply.costUsd, model: last?.model ?? null, route: reply.route,

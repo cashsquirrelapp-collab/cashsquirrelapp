@@ -38,9 +38,16 @@ export function presetRecordCall(text: string, today = todayBangkok()): ToolCall
 }
 
 /** The card and a one-line note, or null when the rules did not prepare it (เลขา then answers as before). */
-export async function presetRecord(text: string, execute: (call: ToolCall) => Promise<ToolOutcome>, today?: string): Promise<{ text: string; card: AssistantCard } | null> {
+export async function presetRecord(text: string, execute: (call: ToolCall) => Promise<ToolOutcome>, today?: string,
+  /** The short guess for an expense the rules could not sort (guessCategory.ts); absent or failing leaves อื่นๆ. */
+  guess?: (name: string) => Promise<string | null>): Promise<{ text: string; card: AssistantCard } | null> {
   const call = presetRecordCall(text, today);
   if (!call) return null;
+  const expense = call.args as Record<string, unknown>;
+  if (guess && call.name === 'propose_add_expense' && expense.category === 'อื่นๆ') {
+    const picked = await guess(String(expense.name)).catch(() => null);
+    if (picked) call.args = { ...expense, category: picked };
+  }
   const outcome = await execute(call).catch(() => null);
   const card = outcome?.card as AssistantCard | undefined;
   if (!card || card.kind !== 'confirm') return null;

@@ -146,8 +146,15 @@ export async function transcribeVoice(db: AssistantDb, deps: TranscriptionDeps, 
   const reserveTokens = krarokTokens(upperCost, config.tokenUsd);
   // The account's names are read beside the reservation, for spelling only.
   const names = Promise.resolve().then(() => db.loadAccount(userId)).then(({ user }) => voiceVocabulary(user)).catch(() => [] as string[]);
-  const reserved = await db.reserve({ userId, cycle: limits.cycle, requestId, tokens: reserveTokens,
+  let reserved = await db.reserve({ userId, cycle: limits.cycle, requestId, tokens: reserveTokens,
     tokenLimit: limits.tokenLimit, requestLimit: limits.requestLimit, dailyCapUsd: config.dailyCostCapUsd });
+  // Past the monthly allowance the microphone still works (owner, 2026-12-03: unlimited, a hidden daily fair use): a row
+  // without a limit keeps the cost, and nothing more is charged.
+  let over = false;
+  if (!reserved.ok && (reserved.reason === 'tokens' || reserved.reason === 'requests')) {
+    over = true;
+    reserved = await db.reserve({ userId, cycle: limits.cycle, requestId, tokens: 0, tokenLimit: null, requestLimit: null, dailyCapUsd: config.dailyCostCapUsd });
+  }
   if (!reserved.ok) refuse(reserved.reason, limits.resetsAt, plan === 'trial' && !(typeof value === 'object' && value.granted), plan === 'lapsed', typeof value === 'object' && Boolean(value.signup));
   const vocabulary = await namesInTime(names, deps.vocabularyWaitMs ?? VOCABULARY_WAIT_MS);
 
@@ -169,7 +176,7 @@ export async function transcribeVoice(db: AssistantDb, deps: TranscriptionDeps, 
   } catch {
     // A timeout can follow billed generation. A marked upper estimate replaces the hold so the daily cap
     // includes it; never claim a known actual cost, release possible spend, or retry automatically.
-    await db.settle({ userId, requestId, tokens: reserveTokens, costUsd: upperCost, model, route: 'chat', promptVersion: `${PROMPT_VERSION}-estimated`, release: false });
+    await db.settle({ userId, requestId, tokens: over ? 0 : reserveTokens, costUsd: upperCost, model, route: 'chat', promptVersion: `${PROMPT_VERSION}-estimated`, release: false });
     throw new HttpError(503, 'ถอดเสียงไม่สำเร็จ กรุณาลองใหม่ภายหลัง', 'ai_voice_provider');
   }
   if (!response.ok) {
@@ -182,7 +189,7 @@ export async function transcribeVoice(db: AssistantDb, deps: TranscriptionDeps, 
   }
 
   const cost = transcriptionCost(model, result?.usageMetadata, durationSeconds, now);
-  const charged = krarokTokens(cost.usd, config.tokenUsd);
+  const charged = over ? 0 : krarokTokens(cost.usd, config.tokenUsd);
   // Settle before parsing the answer: silence, blocked answers, malformed JSON and truncation still incur cost.
   await db.settle({ userId, requestId, tokens: charged, costUsd: cost.usd, model, route: 'chat', promptVersion: `${PROMPT_VERSION}${cost.estimated ? '-estimated' : ''}`, release: false });
   const candidate = result?.candidates?.[0];

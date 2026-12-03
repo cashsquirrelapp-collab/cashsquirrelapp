@@ -111,10 +111,9 @@ test('trial: 25 Krarok Tokens for the whole trial, charged at the real cost; the
   }
   assert.equal(fake.usage.reduce((sum, row) => sum + row.tokens, 0), 25, 'exactly the allowance, never more');
   assert.ok(fake.usage.every(row => row.cycle === 'trial'));
-  let modelCalled = false;
-  const fetchImpl = (async () => { modelCalled = true; throw new Error('should not run'); }) as unknown as typeof fetch;
-  await assert.rejects(handleMessage(fake.db, { config: config(), fetchImpl }, USER, 'trial', { text: 'ต่ออีก' }), rejectsWith(402, 'ai_trial_used'));
-  assert.equal(modelCalled, false);
+  // Past the allowance the next answer still comes, charged nothing (owner, 2026-12-03: unlimited, with a daily fair use).
+  const more = await handleMessage(fake.db, { config: config(), fetchImpl: geminiReplies(text('ได้ครับ')) }, USER, 'trial', { text: 'ต่ออีก' });
+  assert.equal(more.tokens, 0);
   const status = await usageStatus(fake.db, config(), USER, 'trial');
   assert.deepEqual([status.tokensLeft, status.tokenLimit, status.resetsAt], [0, 25, null]);
 });
@@ -134,7 +133,8 @@ test('paid Pro: charged the real cost in Krarok Tokens, and refused once the cyc
 
   const full = fakeDb();
   full.usage.push({ requestId: 'old', cycle, tokens: 1000, status: 'settled', cost: 1 });
-  await assert.rejects(handleMessage(full.db, { config: config(), fetchImpl: geminiReplies(text('-')) }, USER, plan, { text: 'อีกนิด' }), rejectsWith(402, 'ai_tokens_used'));
+  // Used up: still answered, charged nothing (2026-12-03).
+  assert.equal((await handleMessage(full.db, { config: config(), fetchImpl: geminiReplies(text('-')) }, USER, plan, { text: 'อีกนิด' })).tokens, 0);
 });
 
 // Owner, 2026-10-27: "จำกัดโทเค็นแอดมิน ... เอาเท่ากับยูเซอร์": an admin's เลขา takes tokens off the same allowance as a
@@ -150,7 +150,7 @@ test('admin: the same allowance as Pro, charged the same way, and refused once t
 
   const full = fakeDb();
   full.usage.push({ requestId: 'old', cycle: tokenCycle(), tokens: 1000, status: 'settled', cost: 1 });
-  await assert.rejects(handleMessage(full.db, { config: config(), fetchImpl: geminiReplies(text('-')) }, USER, 'admin', { text: 'อีกนิด' }), rejectsWith(402, 'ai_tokens_used'));
+  assert.equal((await handleMessage(full.db, { config: config(), fetchImpl: geminiReplies(text('-')) }, USER, 'admin', { text: 'อีกนิด' })).tokens, 0);
 });
 
 test('Pro: two requests at once with the last token left — only one goes through', async () => {
@@ -162,7 +162,9 @@ test('Pro: two requests at once with the last token left — only one goes throu
     handleMessage(fake.db, { config: config(), fetchImpl: geminiReplies(text('ก')) }, USER, plan, { text: 'หนึ่ง' }),
     handleMessage(fake.db, { config: config(), fetchImpl: geminiReplies(text('ข')) }, USER, plan, { text: 'สอง' }),
   ]);
-  assert.deepEqual(results.map(result => result.status).sort(), ['fulfilled', 'rejected']);
+  // Both are answered now (2026-12-03); together they never charge past the one token left.
+  assert.deepEqual(results.map(result => result.status), ['fulfilled', 'fulfilled']);
+  assert.ok(results.reduce((sum, result) => sum + (result.status === 'fulfilled' ? result.value.tokens : 0), 0) <= 1);
   assert.equal(RESERVE_TOKENS > 1, true);
 });
 
@@ -268,8 +270,7 @@ test('Pro: usage is filed under the renewal cycle and the "used up" message give
   await handleMessage(fake.db, { config: config(), fetchImpl: geminiReplies(text('ครับ')) }, USER, plan, { text: 'สวัสดี' });
   assert.equal(fake.usage[0].cycle, cycle);
   fake.usage.push({ requestId: 'big', cycle, tokens: 1000, status: 'settled', cost: 1 });
-  await assert.rejects(handleMessage(fake.db, { config: config(), fetchImpl: geminiReplies(text('-')) }, USER, plan, { text: 'อีก' }),
-    (error: unknown) => error instanceof HttpError && error.status === 402 && /ใช้ได้อีกครั้งวันที่ \d+ \S+ \d{4}/.test(error.message));
+  assert.equal((await handleMessage(fake.db, { config: config(), fetchImpl: geminiReplies(text('-')) }, USER, plan, { text: 'อีก' })).tokens, 0);
   const status = await usageStatus(fake.db, config(), USER, plan);
   assert.equal(status.tokensLeft, 0);
   assert.ok(status.resetsAt && new Date(status.resetsAt).getTime() > Date.now());
@@ -322,9 +323,9 @@ test('LINE: a low balance is shown under the answer; a used-up pool is refused i
   // No usage line under answers since 2026-12-03.
   assert.doesNotMatch(JSON.stringify(first!.messages), /การใช้งานเลขารอบนี้เหลือ/);
   await handleMessage(state.db, { config: config({ AI_ADMINS_ONLY: 'false', AI_PRO_TOKENS_PER_CYCLE: '10' }), fetchImpl: geminiReplies(text('ตอบในแอปครับ')) }, USER, 'pro', { text: 'อีกนิด' });
-  const refused = await ask('สรุปเดือนนี้');
-  // 'pro' with no end date is Pro given by hand: one allowance with no refill date (owner, 2026-10-30)
-  assert.match(refused!.text, /ครบสิทธิ์ที่ได้รับแล้ว/);
+  const after = await ask('สรุปเดือนนี้');
+  // Used up: LINE answers on as the app does (2026-12-03), never a refusal for the allowance.
+  assert.doesNotMatch(after?.text ?? '', /ครบสิทธิ์/);
 });
 
 test('LINE: too many messages in a minute get the same polite refusal as the app, without an AI call', async () => {
