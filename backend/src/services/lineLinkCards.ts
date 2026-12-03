@@ -192,18 +192,26 @@ export function buildLineHello(options: { liffId?: string; signup: boolean; shee
     ...(options.sheets ? [SHEETS_TILE()] : []),
     ...(existing ? [caption(existing)] : []),
   ], connectFooter(links)));
-  // The welcome sign first (owner, 2026-12-04: "ป้ายใหญ่ ๆ แบบเต็ม ... ขึ้นตรงกลางเวลาแอด ... ป้ายยินดีต้อนรับ"): one full-width
-  // picture (artifacts/line-onboarding/welcome-banner), the whole of it a start button.
-  const sign = lineAppLink('/line/tour-v2/banner.jpg')?.uri;
-  const signTap = links.start?.uri;
-  const banner = sign ? [{ type: 'flex', altText: 'ยินดีต้อนรับสู่กระรอกตุนเงิน เลขาการเงินของคุณอยู่ในแชท LINE นี้แล้ว', contents: {
+  // The welcome card first (owner, 2026-12-04: "ป้ายใหญ่ ๆ แบบเต็ม ... ขึ้นตรงกลางเวลาแอด", then a competitor's greeting as
+  // the layout: "ให้ขึ้นแบบนี้"): a full-width bubble, a wide picture of who we are (artifacts/line-onboarding/welcome-banner),
+  // two short paragraphs and one big start button; the picture starts too. The ten picture cards follow.
+  const sign = lineAppLink('/line/tour-v2/welcome-hero.jpg')?.uri;
+  const startLink = links.start ? { ...links.start, label: options.signup ? 'เริ่มใช้งาน' : links.start.label } : undefined;
+  const welcome = { type: 'flex', altText: 'สวัสดีครับ ผมคือเลขากระรอก ช่วยจดรายรับ-รายจ่าย งานและเอกสารให้ง่ายขึ้น กดเริ่มใช้งานได้เลย', contents: {
     type: 'bubble', size: 'giga',
-    hero: { type: 'image', url: sign, size: 'full', aspectRatio: '1:1', aspectMode: 'cover', ...(signTap ? { action: { type: 'uri', label: 'เริ่มใช้งานฟรี', uri: signTap } } : {}) },
-  } }] : [];
+    ...(sign ? { hero: { type: 'image', url: sign, size: 'full', aspectRatio: '1040:540', aspectMode: 'cover', ...(startLink ? { action: { type: 'uri', ...startLink } } : {}) } } : {}),
+    body: { type: 'box', layout: 'vertical', paddingAll: '20px', spacing: 'lg', contents: [
+      ...(sign ? [] : [{ type: 'text', text: 'สวัสดีครับ ผมคือเลขากระรอก', size: 'xl', weight: 'bold', color: C.accent, wrap: true }]),
+      { type: 'text', text: 'หมดปัญหาจดรายรับ รายจ่าย งานที่รอรับเงิน และเอกสาร ผมช่วยรวบรวมและจัดการให้ในแชทนี้ที่เดียว', size: 'md', color: C.text, wrap: true },
+      { type: 'text', text: 'ดูว่าผมช่วยอะไรคุณได้บ้างด้านล่าง หากพร้อมแล้วกด "เริ่มใช้งาน" ได้เลย', size: 'md', color: C.text, wrap: true },
+    ] },
+    ...(startLink ? { footer: { type: 'box', layout: 'vertical', paddingAll: '20px', paddingTop: '0px', contents: [
+      { type: 'button', style: 'primary', color: C.accent, height: 'md', action: { type: 'uri', ...startLink } },
+    ] } } : {}),
+  } };
   return [
-    ...banner,
-    { type: 'text', text: 'สวัสดีครับ ยินดีที่ได้รู้จัก ผมคือเลขากระรอก เลขาการเงินในแชท LINE ปัดการ์ดด้านล่างดูได้เลยครับว่าผมช่วยอะไรได้บ้าง' },
-    { type: 'flex', altText: 'ยินดีที่ได้รู้จักครับ ผมคือเลขากระรอก เลขาการเงินในแชท LINE ปัดดูว่าช่วยอะไรได้บ้าง แล้วกดเริ่มใช้งาน', contents: { type: 'carousel', contents: cards } },
+    welcome,
+    { type: 'flex', altText: 'ปัดดูว่าเลขากระรอกช่วยอะไรได้บ้าง แล้วกดเริ่มใช้งานฟรี', contents: { type: 'carousel', contents: cards } },
   ] as LineMessage[];
 }
 

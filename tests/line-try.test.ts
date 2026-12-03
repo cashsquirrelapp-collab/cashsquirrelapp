@@ -35,17 +35,17 @@ test('the tried record rides in the link and comes back checked; a changed or ma
 test('follow: a hello and the owner\'s picture cards from the design canvas, every one with เริ่มใช้งานฟรี', () => {
   process.env.APP_URL = 'https://staging.krarok.com';
   const messages = buildLineHello({ liffId: '2012039027-neCxHo9L', signup: true }) as any[];
-  assert.equal(messages.length, 3, 'three messages: LINE takes five in a reply');
-  const [sign, hello, tour] = messages;
-  // The welcome sign first: one full-width picture, all of it the start button.
-  assert.equal(sign.contents.size, 'giga');
-  assert.equal(sign.contents.hero.url, 'https://staging.krarok.com/line/tour-v2/banner.jpg');
-  assert.equal(sign.contents.hero.action.uri, 'https://liff.line.me/2012039027-neCxHo9L?start=1');
-  assert.ok(existsSync('frontend/public/line/tour-v2/banner.jpg'));
-  assert.equal(hello.type, 'text');
-  assert.match(hello.text, /^สวัสดีครับ ยินดีที่ได้รู้จัก ผมคือเลขากระรอก/);
-  assert.equal(tour.type, 'flex');
-  assert.match(tour.altText, /^ยินดีที่ได้รู้จักครับ ผมคือเลขากระรอก/);
+  assert.equal(messages.length, 2, 'two messages: LINE takes five in a reply');
+  const [welcome, tour] = messages;
+  // The welcome card first, in the reference layout: a wide picture, two short paragraphs, one big start button.
+  assert.equal(welcome.type, 'flex');
+  assert.equal(welcome.contents.size, 'giga');
+  assert.equal(welcome.contents.hero.url, 'https://staging.krarok.com/line/tour-v2/welcome-hero.jpg');
+  assert.equal(welcome.contents.hero.action.uri, 'https://liff.line.me/2012039027-neCxHo9L?start=1');
+  assert.match(JSON.stringify(welcome.contents.body), /ดูว่าผมช่วยอะไรคุณได้บ้างด้านล่าง/);
+  assert.deepEqual([welcome.contents.footer.contents[0].action.label, welcome.contents.footer.contents[0].action.uri], ['เริ่มใช้งาน', 'https://liff.line.me/2012039027-neCxHo9L?start=1']);
+  assert.ok(existsSync('frontend/public/line/tour-v2/welcome-hero.jpg'));
+  assert.equal(tour.contents.type, 'carousel');
   const cards = tour.contents.contents;
   assert.equal(cards.length, 10, 'the welcome and nine features (a carousel holds up to 12)');
   assert.ok(cards.every((card: any) => card.type === 'bubble' && card.size === 'mega'), 'one width, so the cards line up');
