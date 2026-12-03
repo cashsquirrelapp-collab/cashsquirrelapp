@@ -196,14 +196,14 @@ export function buildLineHello(options: { liffId?: string; signup: boolean; shee
   // the layout: "ให้ขึ้นแบบนี้"): a full-width bubble, a wide picture of who we are (artifacts/line-onboarding/welcome-banner),
   // two short paragraphs and one big start button; the picture starts too. The ten picture cards follow.
   const sign = lineAppLink('/line/tour-v2/welcome-hero.jpg')?.uri;
-  const startLink = links.start ? { ...links.start, label: options.signup ? 'เริ่มใช้งาน' : links.start.label } : undefined;
-  const welcome = { type: 'flex', altText: 'สวัสดีครับ ผมคือเลขากระรอก ช่วยจดรายรับ-รายจ่าย งานและเอกสารให้ง่ายขึ้น กดเริ่มใช้งานได้เลย', contents: {
+  const startLink = links.start ? { ...links.start, label: options.signup ? 'เริ่มใช้งานฟรี' : links.start.label } : undefined;
+  const welcome = { type: 'flex', altText: 'พิมพ์มา เลขาจดให้ รายรับ รายจ่าย สลิป ใบเสร็จ จบในแชท LINE นี้ ใช้ฟรี ไม่ต้องใช้อีเมล', contents: {
     type: 'bubble', size: 'giga',
-    ...(sign ? { hero: { type: 'image', url: sign, size: 'full', aspectRatio: '1040:540', aspectMode: 'cover', ...(startLink ? { action: { type: 'uri', ...startLink } } : {}) } } : {}),
+    ...(sign ? { hero: { type: 'image', url: sign, size: 'full', aspectRatio: '1040:600', aspectMode: 'cover', ...(startLink ? { action: { type: 'uri', ...startLink } } : {}) } } : {}),
     body: { type: 'box', layout: 'vertical', paddingAll: '20px', spacing: 'lg', contents: [
-      ...(sign ? [] : [{ type: 'text', text: 'สวัสดีครับ ผมคือเลขากระรอก', size: 'xl', weight: 'bold', color: C.accent, wrap: true }]),
-      { type: 'text', text: 'หมดปัญหาจดรายรับ รายจ่าย งานที่รอรับเงิน และเอกสาร ผมช่วยรวบรวมและจัดการให้ในแชทนี้ที่เดียว', size: 'md', color: C.text, wrap: true },
-      { type: 'text', text: 'ดูว่าผมช่วยอะไรคุณได้บ้างด้านล่าง หากพร้อมแล้วกด "เริ่มใช้งาน" ได้เลย', size: 'md', color: C.text, wrap: true },
+      ...(sign ? [] : [{ type: 'text', text: 'พิมพ์มา เลขาจดให้', size: 'xl', weight: 'bold', color: C.accent, wrap: true }]),
+      { type: 'text', text: 'แค่พิมพ์ "กาแฟ 60" หรือส่งรูปสลิปมา เลขากระรอกบันทึกให้ทันที และบอกยอดคงเหลือเดือนนี้ทุกครั้ง', size: 'md', color: C.text, wrap: true },
+      { type: 'text', text: 'ปัดการ์ดถัดไปดูว่าทำอะไรได้อีก สมัครจบในหน้าเดียวด้วยบัญชี LINE นี้', size: 'md', color: C.muted, wrap: true },
     ] },
     ...(startLink ? { footer: { type: 'box', layout: 'vertical', paddingAll: '20px', paddingTop: '0px', contents: [
       { type: 'button', style: 'primary', color: C.accent, height: 'md', action: { type: 'uri', ...startLink } },

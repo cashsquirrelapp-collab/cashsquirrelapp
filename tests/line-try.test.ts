@@ -42,8 +42,8 @@ test('follow: a hello and the owner\'s picture cards from the design canvas, eve
   assert.equal(welcome.contents.size, 'giga');
   assert.equal(welcome.contents.hero.url, 'https://staging.krarok.com/line/tour-v2/welcome-hero.jpg');
   assert.equal(welcome.contents.hero.action.uri, 'https://liff.line.me/2012039027-neCxHo9L?start=1');
-  assert.match(JSON.stringify(welcome.contents.body), /ดูว่าผมช่วยอะไรคุณได้บ้างด้านล่าง/);
-  assert.deepEqual([welcome.contents.footer.contents[0].action.label, welcome.contents.footer.contents[0].action.uri], ['เริ่มใช้งาน', 'https://liff.line.me/2012039027-neCxHo9L?start=1']);
+  assert.match(JSON.stringify(welcome.contents.body), /ส่งรูปสลิปมา เลขากระรอกบันทึกให้ทันที/);
+  assert.deepEqual([welcome.contents.footer.contents[0].action.label, welcome.contents.footer.contents[0].action.uri], ['เริ่มใช้งานฟรี', 'https://liff.line.me/2012039027-neCxHo9L?start=1']);
   assert.ok(existsSync('frontend/public/line/tour-v2/welcome-hero.jpg'));
   assert.equal(tour.contents.type, 'carousel');
   const cards = tour.contents.contents;
