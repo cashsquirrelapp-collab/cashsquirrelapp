@@ -28,6 +28,32 @@
   }
   // Choices to tap standing in for a select: the hidden input keeps the value the rest of the form reads. A group with
   // data-empty (ประเภทงาน) can have none chosen, which keeps that word as its value.
+  // Where an own category or job type goes: before the catch-all chip (อื่นๆ).
+  function ownSpot(group) {
+    return Array.from(group.children).find(function (button) { return /^(อื่นๆ|งานทั่วไปอื่นๆ)$/.test(button.getAttribute('data-value') || ''); }) || null;
+  }
+  // The account's own categories and job types (owner, 2026-12-03: "หมวดหมู่รายจ่ายกับรายรับสามารถให้เพิ่มได้แบบอิสระ"),
+  // beside the built-in chips; the one chosen stays chosen.
+  function addOwnChips(groupId, names) {
+    var group = field(groupId); var chosen = field(group.getAttribute('data-input')).value;
+    (Array.isArray(names) ? names : []).slice(0, 30).forEach(function (name) {
+      if (typeof name !== 'string' || !name.trim()) return;
+      var value = name.trim().slice(0, 60);
+      if (Array.from(group.children).some(function (button) { return button.getAttribute('data-value') === value; })) return;
+      var chip = document.createElement('button'); chip.type = 'button'; chip.setAttribute('role', 'radio'); chip.setAttribute('data-value', value); chip.textContent = value;
+      chip.setAttribute('aria-checked', 'false'); group.insertBefore(chip, ownSpot(group));
+    });
+    setPick(groupId, chosen);
+  }
+  async function loadOwnChoices() {
+    try {
+      var idToken = liff.getIDToken(); if (!idToken) return;
+      var response = await postLiff({ action: 'choices', idToken: idToken });
+      if (!response.ok) return;
+      var result = await response.json();
+      addOwnChips('expense-category-pick', result.categories); addOwnChips('job-type-pick', result.jobTypes);
+    } catch (error) { /* the built-in chips are enough */ }
+  }
   function setPick(groupId, value) {
     var group = field(groupId); var selected = value === undefined || value === null ? '' : String(value);
     var empty = group.getAttribute('data-empty');
@@ -37,7 +63,7 @@
       extra.textContent = selected + (group.getAttribute('data-suffix') || '');
       var numeric = /^\d+(\.\d+)?$/.test(selected);
       var after = numeric ? Array.from(group.children).find(function (button) { return Number(button.getAttribute('data-value')) > Number(selected); }) : null;
-      group.insertBefore(extra, after || null);
+      group.insertBefore(extra, after || ownSpot(group));
     }
     Array.from(group.children).forEach(function (button) { button.setAttribute('aria-checked', String(button.getAttribute('data-value') === selected)); });
     field(group.getAttribute('data-input')).value = selected;
@@ -97,6 +123,7 @@
   }
   function jobNext() {
     if (!ready || submitting) return;
+    addTyped('job-type-pick');
     clearError('job');
     if (validateJob()) submitJob();
   }
@@ -393,6 +420,7 @@
   }
   function submitExpense() {
     if (!ready || submitting) return;
+    addTyped('expense-category-pick');
     clearError('expense');
     if (!valueOf('expense-name')) { showError('expense', 'กรุณากรอกชื่อรายการ', 'expense-name'); return; }
     var amount = Number(valueOf('expense-amount'));
@@ -412,7 +440,28 @@
       // Tapping the chosen type again leaves it unchosen.
       var next = empty && button.getAttribute('aria-checked') === 'true' ? empty : button.getAttribute('data-value');
       setPick(id, next); clearError(kind); updateReceipt(); updateExpenseSummary();
+      // อื่นๆ opens the box to name a category or job type of one's own (owner, 2026-12-03: "ถ้าเขากดอื่นๆ ... มันก็จะมีช่อง
+      // ให้เพิ่มเลย"); left empty, อื่นๆ is saved as it is.
+      var adding = field(id + '-add');
+      if (adding) { var other = /^(อื่นๆ|งานทั่วไปอื่นๆ)$/.test(next); adding.classList.toggle('hidden', !other); if (other) adding.querySelector('input').focus(); }
     });
+  });
+  // A name typed under อื่นๆ without pressing เพิ่ม is still the one saved.
+  var typedAdders = {};
+  function addTyped(id) { var row = field(id + '-add'); if (row && !row.classList.contains('hidden') && row.querySelector('input').value.trim() && typedAdders[id]) typedAdders[id](); }
+  ['expense-category-pick', 'job-type-pick'].forEach(function (id) {
+    var row = field(id + '-add'); var input = row.querySelector('input'); var kind = id.indexOf('expense') === 0 ? 'expense' : 'job';
+    var add = function () {
+      var name = input.value.replace(/\s+/g, ' ').trim().slice(0, 60);
+      if (!name || !ready || submitting) { input.focus(); return; }
+      // The same name in another case picks the chip already there.
+      var same = Array.from(field(id).children).find(function (button) { return (button.getAttribute('data-value') || '').toLowerCase() === name.toLowerCase(); });
+      setPick(id, same ? same.getAttribute('data-value') : name);
+      input.value = ''; row.classList.add('hidden'); clearError(kind); updateExpenseSummary();
+    };
+    typedAdders[id] = add;
+    row.querySelector('button').addEventListener('click', add);
+    input.addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); add(); } });
   });
   document.querySelectorAll('[data-close]').forEach(function (button) { button.addEventListener('click', closeLiff); });
   field('job-next-btn').addEventListener('click', jobNext); field('expense-submit-btn').addEventListener('click', submitExpense); field('return-chat-btn').addEventListener('click', closeLiff);
@@ -472,11 +521,11 @@
       if (draftReference && draftReference.invalid) { blockDraft('ลิงก์รายการร่างไม่ถูกต้อง'); return; }
       // A quotation or invoice draft has its own form (liff-document.js).
       if (draftReference && draftReference.kind === 'document' && window.KrarokDocumentForm) { await window.KrarokDocumentForm.open(draftReference); return; }
-      if (draftReference) { await loadDraft(draftReference); return; }
+      if (draftReference) { await loadDraft(draftReference); loadOwnChoices(); return; }
       var blank = blankKind(window.location.search) || blankKind(originalSearch);
       if (blank) {
         if (!liff.getIDToken()) { showStatus('ยืนยันบัญชีไม่ได้', 'กรุณาเปิดฟอร์มใหม่จากแชท LINE อีกครั้งครับ', true, 'urgent'); return; }
-        openBlank(blank); return;
+        openBlank(blank); loadOwnChoices(); return;
       }
       // Old rich-menu links now use the real app form after the same verified LINE sign-in.
       await openLinkedApp('/jobs?openAddJob=1');

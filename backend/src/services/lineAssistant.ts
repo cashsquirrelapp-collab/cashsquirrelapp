@@ -147,6 +147,8 @@ export interface UserRow {
   expenses?: ExpenseRow[];
   statuses?: StatusRow[];
   notif_settings?: NotifSettingsRow;
+  /** The account's job types (the app's picker), for LINE's form. */
+  job_types?: unknown;
 }
 
 export interface JobDraft {
@@ -198,7 +200,7 @@ export async function findUserByLineId(lineUserId: string): Promise<UserRow | nu
   const linked = await supabaseAdmin.from('cashflow_line_links').select('user_id').eq('line_user_id', lineUserId).maybeSingle();
   if (linked.error) throw linked.error;
   if (!linked.data) return null;
-  const { data, error } = await supabaseAdmin.from('cashflow_account_snapshot').select('user_id, email, jobs, goals, settings, expenses, statuses, notif_settings').eq('user_id', linked.data.user_id).single();
+  const { data, error } = await supabaseAdmin.from('cashflow_account_snapshot').select('user_id, email, jobs, goals, settings, expenses, statuses, notif_settings, job_types').eq('user_id', linked.data.user_id).single();
   if (error) {
     console.error('findUserByLineId error:', error);
     throw new Error(`findUserByLineId: ${error.message}`);

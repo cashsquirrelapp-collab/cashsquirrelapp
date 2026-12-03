@@ -19,6 +19,7 @@ import {
   clearExpenseDraft,
 } from '../services/lineAssistant.js';
 import { sendLineMessagePayload } from '../services/line.js';
+import { ownChoices, rememberOwnChoice } from '../services/lineOwnChoices.js';
 import { checkLinkedAccountWriteAccess } from '../services/linkedAccountAccess.js';
 import { lineDraftKey, lineDraftOperationId } from '../services/lineDraftReview.js';
 import { isActiveLineDraft } from '../services/lineDraftState.js';
@@ -40,6 +41,7 @@ export interface LiffSubmitDependencies {
   buildJobSavedMessage: typeof buildJobSavedMessage;
   buildExpenseFromDraft: typeof buildExpenseFromDraft;
   persistExpense: typeof persistExpense;
+  rememberOwnChoice: typeof rememberOwnChoice;
   buildExpenseSavedMessage: typeof buildExpenseSavedMessage;
   computeMonthNetForUser: typeof computeMonthNetForUser;
   sendLineMessagePayload: typeof sendLineMessagePayload;
@@ -84,6 +86,7 @@ const defaultDependencies: LiffSubmitDependencies = {
   buildJobSavedMessage,
   buildExpenseFromDraft,
   persistExpense,
+  rememberOwnChoice,
   buildExpenseSavedMessage,
   computeMonthNetForUser,
   sendLineMessagePayload,
@@ -287,6 +290,7 @@ async function handleDraftEditor(
     else await (dependencies.clearExpenseDraft ?? clearExpenseDraft)(user);
   } catch { console.error('liff-submit: saved draft resolution failed'); }
   const duplicate = Boolean(user.lastWriteWasDuplicate);
+  if (!duplicate) await dependencies.rememberOwnChoice(user.user_id, user, kind === 'job' ? { jobType: (record as { type?: string }).type } : { category: (record as { category?: string }).category });
   if (!duplicate) await toSheet(dependencies, user.user_id, kind, record);
   let notificationSent = false;
   if (!duplicate) {
@@ -351,6 +355,8 @@ export async function handleLiffSubmit(
 
   try {
     if (body.action !== undefined) {
+      // The account's own categories and job types for the form's chips (lineOwnChoices.ts): read only.
+      if (body.action === 'choices') { res.status(200).json({ ok: true, ...ownChoices(user) }); return; }
       if (body.action !== 'load-draft' && body.action !== 'confirm-draft' && !(body.action === 'document-image' && body.draftKind === 'document')) {
         res.status(400).json({ error: 'คำสั่งไม่ถูกต้อง' }); return;
       }
@@ -389,6 +395,7 @@ export async function handleLiffSubmit(
         res.status(500).json({ error: 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ' });
         return;
       }
+      await dependencies.rememberOwnChoice(user.user_id, user, { category: expense.category });
       await toSheet(dependencies, user.user_id, 'expense', expense);
       await dependencies.sendLineMessagePayload(lineUserId, dependencies.buildExpenseSavedMessage(expense, dependencies.computeMonthNetForUser(user, undefined, expense)));
       res.status(200).json({ ok: true });
@@ -417,6 +424,7 @@ export async function handleLiffSubmit(
       res.status(500).json({ error: 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ' });
       return;
     }
+    await dependencies.rememberOwnChoice(user.user_id, user, { jobType: draft.type });
     await toSheet(dependencies, user.user_id, 'job', job);
     await dependencies.sendLineMessagePayload(lineUserId, dependencies.buildJobSavedMessage(job, dependencies.computeMonthNetForUser(user, job)));
     res.status(200).json({ ok: true });
