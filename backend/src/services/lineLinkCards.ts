@@ -148,56 +148,50 @@ function tourCard(look: { theme: LineCardTheme; title: LineTitleKey; pose: strin
   return card.contents;
 }
 
+// The greeting cards since 2026-12-04 (owner: "UI ที่กูทำมาตั้งเยอะตั้งแยะ ... เอามาลง"): the pictures the owner approved on
+// the design canvas (ต้อนรับใน LINE แบบใหม่ › ชุดใช้ภาพจริง), each built from real screens of the app and LINE with sample
+// data, rendered once to /line/tour-v2/*.jpg (artifacts/line-onboarding/tour-v2). The words under each picture are LINE
+// text so they stay sharp; every card can start.
+const TOUR_V2: { file: string; title: string; text: string; wide?: boolean }[] = [
+  { file: 'welcome', title: 'เลขาการเงินใน LINE', text: 'จดในแชต ดูสรุปในแอป ข้อมูลชุดเดียวกัน ปัดดูว่าเลขาทำอะไรได้บ้าง', wide: true },
+  { file: 'record', title: 'บันทึกงาน รายรับ รายจ่าย', text: 'กดปุ่ม "บันทึก" ในเมนู ฟอร์มเดียวสลับได้ทั้งงาน/รายรับ และรายจ่าย กรอกแล้วกดบันทึกก็เสร็จ' },
+  { file: 'slip', title: 'ส่งสลิป เอกสาร ผ่านเลขากระรอก', text: 'กดปุ่ม "ส่งสลิป" ในเมนู เลือกสลิปหรือ PDF ได้ครั้งละ 5 ไฟล์ เลขาอ่านแล้วตอบว่าบันทึกอะไรไปบ้าง' },
+  { file: 'documents', title: 'ใบเสนอราคา ใบเสร็จ ออกในแชต', text: 'บอกชื่อลูกค้ากับยอด ได้ PDF พร้อมส่ง คิด VAT และหัก ณ ที่จ่ายให้' },
+  { file: 'morning', title: 'เตือนทุกเช้า 08:00', text: 'ทุกเช้า 08:00 บอกงานที่ต้องส่งและเงินที่เลยกำหนด ต้นเดือนส่งสรุปเงินและใบ 50 ทวิที่ยังรอ' },
+  { file: 'sheet', title: 'ลงชีตของคุณให้เอง', text: 'ใช้ Google Sheets หรือ Excel อยู่แล้วก็ได้ บันทึกในแชตแล้วขึ้นในชีต' },
+  { file: 'vault', title: 'เก็บเอกสารไว้ที่เดียว', text: 'ใบ 50 ทวิ สัญญา สลิป แยกหมวดให้ ค้นได้จากชื่อไฟล์ งาน หรือลูกค้า' },
+  { file: 'wht50', title: 'ติดตามใบ 50 ทวิ', text: 'รู้ว่าภาษีที่ถูกหักไปมีหลักฐานแล้วเท่าไร ใบไหนยังไม่ได้ กดแนบใบจากรายการได้เลย' },
+  { file: 'report', title: 'สรุปรายได้เป็นรายงาน', text: 'ดูรายได้ จำนวนงาน และลูกค้า แยกตามช่วงเวลา ส่งออกเป็นไฟล์ได้' },
+  { file: 'jobs', title: 'งานทุกชิ้น ดูในแอป', text: 'งานที่รอรับเงิน งานที่เลยกำหนด ยอดรอรับสุทธิ ครบในหน้าเดียว' },
+];
+
+/** One greeting card: its picture, its line in LINE's own text, and the start button (the first also มีบัญชีอยู่แล้ว). */
+function pictureCard(card: typeof TOUR_V2[number], footer: unknown) {
+  const picture = lineAppLink(`/line/tour-v2/${card.file}.jpg`)?.uri;
+  return {
+    type: 'bubble', size: 'mega',
+    ...(picture ? { hero: { type: 'image', url: picture, size: 'full', aspectRatio: card.wide ? '330:420' : '300:420', aspectMode: 'cover' } } : {}),
+    body: { type: 'box', layout: 'vertical', paddingAll: '16px', spacing: 'sm', contents: [
+      ...(picture ? [] : [{ type: 'text', text: card.title, size: 'lg', weight: 'bold', color: C.accent, wrap: true }]),
+      { type: 'text', text: card.text, size: 'sm', color: C.muted, wrap: true },
+    ] },
+    ...(footer ? { footer } : {}),
+  };
+}
+
 export function buildLineHello(options: { liffId?: string; signup: boolean; sheets?: boolean }): LineMessage[] {
   const links = connectLinks({ liffId: options.liffId, signup: options.signup });
+  const start = connectFooter({ start: links.start ? { ...links.start, label: options.signup ? 'เริ่มใช้งานฟรี' : links.start.label } : undefined });
   const { steps, existing } = connectSteps(options.signup);
-  const start = connectFooter({ start: links.start });
-  const tap = options.signup && !!options.liffId;
-  const hello = { type: 'bubble', size: 'mega', styles: { header: { backgroundColor: LINE_BRICK }, body: { backgroundColor: '#FFFFFF' }, footer: { backgroundColor: '#FFFFFF' } },
-    header: greetingHeader('ยินดีที่ได้รู้จักครับ', 'ผมคือเลขากระรอก เลขาการเงินในแชท LINE', 'working'),
-    body: { type: 'box', layout: 'vertical', paddingAll: '20px', paddingTop: '16px', contents: [
-      { type: 'text', text: 'จดเงินแค่พิมพ์บอก', size: 'xl', weight: 'bold', color: C.accent, wrap: true },
-      { type: 'text', text: 'รายรับ รายจ่าย งานที่รอรับเงิน เอกสาร และวันรับเงิน เลขาดูแลให้ในแชทนี้', size: 'sm', color: C.text, wrap: true, margin: 'sm' },
-      { type: 'text', text: tap ? 'ลองแตะข้อความด้านล่างดูได้เลย' : 'พิมพ์แบบนี้ได้เลย', size: 'xs', weight: 'bold', color: C.muted, wrap: true, margin: 'lg' },
-      said('ค่ากาแฟ 60', tap), said('งานถ่ายรูป 5,000', tap),
-    ] },
-    ...(start ? { footer: { ...start, contents: [...start.contents, { type: 'text', text: 'ปัดดูว่าเลขาทำอะไรได้อีก ›', size: 'xs', color: C.muted, align: 'center', margin: 'md' }] } } : {}),
-  };
-  const cards = [
-    hello,
-    tourCard({ theme: 'expense', title: 'tour-type', pose: 'spent' }, 'พิมพ์เหมือนคุยกับเพื่อน เลขาบันทึกให้', [
-      said('ค่ากาแฟ 60'),
-      made('รายจ่าย · อาหาร', [pair('ค่ากาแฟ', '−฿60', { color: C.negative, bold: true })], '✓ บันทึกแล้ว'),
-      said('ได้ค่าสอน 1,500'),
-      made('รายรับ', [pair('ค่าสอน', '+฿1,500', { color: C.positive, bold: true })], '✓ บันทึกแล้ว'),
-    ], start),
-    tourCard({ theme: 'brand', title: 'tour-slip', pose: 'review' }, 'ส่งรูปสลิปมา เลขาอ่านให้เอง', [
-      said('รูปสลิปโอนเงิน'),
-      made('อ่านจากสลิป', [pair('โอนให้', 'ร้านวัสดุช่าง'), pair('จำนวน', '฿1,250', { bold: true }), pair('จากบัญชี', 'KBANK •1234')], 'ตรวจแล้วกดยืนยันได้เลย'),
-      caption('อ่านได้ทุกธนาคารในไทย รวมถึง TrueMoney และ ShopeePay'),
-    ], start),
-    tourCard({ theme: 'alert', title: 'tour-documents', pose: 'document' }, 'ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ ในแชทเดียว', [
-      said('ออกใบเสนอราคา คุณเอ 5,000'),
-      documentStep('#C24A16', 'ใบเสนอราคา', 'ส่งให้ลูกค้าดูก่อนเริ่มงาน'),
-      documentStep('#8A3315', 'ใบแจ้งหนี้', 'เมื่อถึงเวลาเก็บเงิน'),
-      documentStep('#4E2A1C', 'ใบเสร็จรับเงิน', 'เมื่อลูกค้าจ่ายแล้ว'),
-    ], start),
-    tourCard({ theme: 'positive', title: 'tour-summary', pose: 'report' }, 'รู้ยอดเงินได้ทุกเมื่อ ไม่ต้องเปิดแอป', [
-      said('สรุปเดือนนี้'),
-      made('เดือนนี้', [
-        pair('รับแล้ว', '+฿42,000', { color: C.positive }),
-        pair('จ่ายไป', '−฿18,450', { color: C.negative }),
-        { type: 'separator', color: C.border, margin: 'sm' },
-        pair('คงเหลือ', '฿23,550', { bold: true }),
-      ]),
-      caption('ถึงวันรับเงินเมื่อไหร่ เลขาเตือนให้ตอน 08:00'),
-    ], start),
-    tourCard({ theme: 'espresso', title: 'start', pose: 'guide' }, options.signup ? 'ใช้บัญชี LINE ได้เลย ไม่ต้องใช้อีเมล' : 'เชื่อมต่อบัญชี 3 ขั้นตอน', [
-      ...steps,
-      ...(options.sheets ? [SHEETS_TILE()] : []),
-      ...(existing ? [caption(existing)] : []),
-    ], connectFooter(links)),
-  ];
+  const cards: unknown[] = TOUR_V2.map((card, index) => pictureCard(card, index === 0
+    ? connectFooter({ start: links.start ? { ...links.start, label: options.signup ? 'เริ่มใช้งานฟรี' : links.start.label } : undefined, existing: links.existing })
+    : start));
+  // Without sign-up in LINE, the last card still teaches the website's way in (the 16-character code).
+  if (!options.signup) cards.push(tourCard({ theme: 'espresso', title: 'start', pose: 'guide' }, 'เชื่อมต่อบัญชี 3 ขั้นตอน', [
+    ...steps,
+    ...(options.sheets ? [SHEETS_TILE()] : []),
+    ...(existing ? [caption(existing)] : []),
+  ], connectFooter(links)));
   return [
     { type: 'text', text: 'สวัสดีครับ ยินดีที่ได้รู้จัก ผมคือเลขากระรอก เลขาการเงินในแชท LINE ปัดการ์ดด้านล่างดูได้เลยครับว่าผมช่วยอะไรได้บ้าง' },
     { type: 'flex', altText: 'ยินดีที่ได้รู้จักครับ ผมคือเลขากระรอก เลขาการเงินในแชท LINE ปัดดูว่าช่วยอะไรได้บ้าง แล้วกดเริ่มใช้งาน', contents: { type: 'carousel', contents: cards } },
