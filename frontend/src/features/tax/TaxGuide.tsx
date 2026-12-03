@@ -8,7 +8,8 @@ import { TAX_RULES } from '../../../../shared/taxRules';
 import { uiSurface, uiPrimaryButton, uiSecondaryButton } from '../../components/ui/uiStyles';
 import NumberInput from '../../components/ui/NumberInput';
 import { dateLocale, formatCurrency } from '../../utils';
-import { TaxInterview, type InterviewResult } from './TaxInterview';
+import { TaxInterview, usePhone, type InterviewResult } from './TaxInterview';
+import { AskTax, DocsList, FilingSteps, FormsExplainer, MoneyGuide, TaxPhone } from './TaxRoute';
 import { TaxEstimateFlow } from './TaxEstimateFlow';
 import { allowanceOnly, todayBangkok, type TaxModel } from './taxModel';
 import { tr, T } from '../../i18n/tr';
@@ -44,9 +45,13 @@ const ALLOWANCES = (): AllowanceItem[] => [
   { key: 'donationsDouble', label: tr("เงินบริจาคที่ลดหย่อนได้ 2 เท่า"), hint: tr("เช่น การศึกษา โรงพยาบาลรัฐ ผ่านระบบ e-Donation"), kind: 'amount' },
 ];
 
-export function TaxGuide({ model, settings, taxYear, onUpdateSettings }: {
+export function TaxGuide({ model, settings, taxYear, onUpdateSettings, onAsk, onDownload }: {
   model: TaxModel; settings: AppSettings; taxYear: number; onUpdateSettings: (settings: AppSettings) => void;
+  /** ถามเลขาเรื่องนี้: hands a draft to เลขา's chat (nothing is sent until the person presses send). */
+  onAsk?: (text: string) => void;
+  onDownload?: () => void;
 }) {
+  const phone = usePhone();
   const { profile, married, salary, guide, input, allowances } = model;
   // The first visit opens the questions by themselves; closed, a card offers them again.
   const [asking, setAsking] = React.useState(() => !profile);
@@ -142,7 +147,15 @@ export function TaxGuide({ model, settings, taxYear, onUpdateSettings }: {
       )}
       {guide.status === 'no_rules' && <div className={`${uiSurface} tg-empty`}><p className="tg-note">{tr("ยังไม่มีตารางกฎภาษีของปีนี้ เลือกปีภาษีอื่นด้านบน")}</p></div>}
 
-      {guide.status === 'ready' && guide.annual && !asking && (<>
+      {guide.status === 'ready' && guide.annual && !asking && phone && (<>
+        {salary && !estimate?.salary && <p className="tg-hint">{tr("ตัวเลขประมาณด้านล่างยังไม่รวมเงินเดือนประจำ กด “ทำให้แม่นขึ้น” เพื่อใส่เงินเดือนทั้งปี")}</p>}
+        {guide.income === 'mixed' && <p className="tg-hint">{tr("รายได้สองแบบหักค่าใช้จ่ายไม่เท่ากัน ตอนนี้จึงยังไม่คิดตัวเลขให้ ถ้ารายได้ส่วนใหญ่เป็นแบบเดียว กด “ตอบใหม่” แล้วเลือกแบบนั้น")}</p>}
+        <TaxPhone key={taxYear} model={model} settings={settings} onUpdateSettings={onUpdateSettings} onAnswerAgain={() => setAsking(true)} onRefine={() => setFigure('refine')}
+          onAsk={onAsk} onDownload={onDownload} incomeCard={<IncomeCard model={model} />}
+          settingsCard={<SettingsCard model={model} onUpdateSettings={onUpdateSettings} onSaveAllowances={saveAllowances} onAsk={() => setFigure('refine')} />} />
+      </>)}
+
+      {guide.status === 'ready' && guide.annual && !asking && !phone && (<>
         <p className="tg-banner" role="note"><TriangleAlert size={18} aria-hidden="true" /><span>{tr("ผลลัพธ์ทั้งหมดเป็นการประมาณการเบื้องต้น ไม่ใช่คำปรึกษาทางภาษี ตรวจกับเอกสารจริง สำนักงานบัญชี หรือกรมสรรพากรก่อนยื่นจริง")}</span></p>
         <div className="tg-id" data-testid="tax-guide-identity">
           <span className="tg-id-label">{tr("คุณคือ")}</span>
@@ -165,19 +178,33 @@ export function TaxGuide({ model, settings, taxYear, onUpdateSettings }: {
         </div>
 
         <div className="tg-pair">
-          <aside className="tg-prep" data-testid="tax-guide-steps">
+          <div className="tg-box" data-testid="tax-guide-steps">
             <h3 className="tg-box-title"><SquareCheckBig size={20} aria-hidden="true" />{tr("เอกสารที่ควรเตรียม")}</h3>
-            <ol className="tg-prep-list">
-              <li><CircleCheck size={20} aria-hidden="true" /><span><b>{tr("ใบ 50 ทวิ จากผู้ว่าจ้างทุกราย")}</b>{guide.certificates.missing > 0 ? tr("ยังขาดอีก {0} ใบ", guide.certificates.missing) : tr("ใช้หักภาษีที่ถูกหักไว้แล้ว")}</span></li>
-              <li><CircleCheck size={20} aria-hidden="true" /><span><b>{tr("สรุปรายได้ทั้งปี")}</b>{tr("ดาวน์โหลด CSV หรือ Excel จากด้านบนของหน้านี้ได้เลย")}</span></li>
-              {model.extras.expenseMethod === 'actual' && <li><CircleCheck size={20} aria-hidden="true" /><span><b>{tr("ใบเสร็จค่าใช้จ่าย")}</b>{tr("เมื่อเลือกหักตามจริง ต้องเก็บหลักฐานทุกรายการ")}</span></li>}
-              <li><CircleCheck size={20} aria-hidden="true" /><span><b>{tr("หลักฐานค่าลดหย่อน")}</b>{tr("ใบเสร็จประกัน หนังสือรับรอง RMF หรือ Thai ESG ดอกเบี้ยบ้าน")}</span></li>
-              <li><CircleCheck size={20} aria-hidden="true" /><span><b>{tr("บัตรประชาชน")}</b>{tr("ใช้เลขประจำตัวประชาชนเข้าสู่ระบบยื่นภาษี")}</span></li>
-              <li><CircleCheck size={20} aria-hidden="true" /><span><b>{tr("ยื่นที่เว็บสรรพากร")}</b>{guide.annual.phase === 'before' ? tr("เปิดให้ยื่นตั้งแต่ {0}", day(guide.annual.opens)) : tr("กรอกตัวเลขตามด้านบนแล้วกดยื่นด้วยตัวเอง")}</span></li>
-            </ol>
-            <a className={`${uiPrimaryButton} tg-go`} href={E_FILING} target="_blank" rel="noopener noreferrer"><ExternalLink size={18} aria-hidden="true" />{tr("ไปที่เว็บสรรพากร")}</a>
-          </aside>
+            <DocsList model={model} onUpdateSettings={onUpdateSettings} onDownload={onDownload} />
+          </div>
           <Examples model={model} />
+        </div>
+
+        <h3 className="tg-section">{tr("ยื่นจริงทำยังไง")}</h3>
+        <div className="tg-pair">
+          <div className="tg-box" data-testid="tax-guide-filing">
+            <h3 className="tg-box-title"><FileText size={20} aria-hidden="true" />{tr("ยื่นที่เว็บสรรพากร ลอกตัวเลขตามนี้")}</h3>
+            <FilingSteps model={model} />
+            <a className={`${uiPrimaryButton} tg-go`} href={E_FILING} target="_blank" rel="noopener noreferrer"><ExternalLink size={18} aria-hidden="true" />{tr("เปิดเว็บยื่นภาษี")}</a>
+          </div>
+          <div className="tg-box" data-testid="tax-guide-money">
+            <h3 className="tg-box-title"><Wallet size={20} aria-hidden="true" />{tr("จ่ายภาษี หรือรับเงินคืน")}</h3>
+            <MoneyGuide model={model} />
+          </div>
+        </div>
+        <div className="tg-pair">
+          <div className="tg-box" data-testid="tax-guide-forms">
+            <h3 className="tg-box-title"><BookOpen size={20} aria-hidden="true" />{tr("ภ.ง.ด.94 กับ 90 คืออะไร ใครต้องยื่นแบบไหน")}</h3>
+            <FormsExplainer model={model} />
+          </div>
+          <div className="tg-box">
+            <AskTax model={model} topic="all" onAsk={onAsk} testId="tax-guide-ask-box" />
+          </div>
         </div>
 
         <div className="tg-box tg-road-box">

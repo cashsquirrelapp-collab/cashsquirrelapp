@@ -40,6 +40,7 @@ import './assistant.css';
 import { noteAssistantSent } from './proGuideEvents';
 import { SheetAskProvider, useSheetAsk } from '../labs/SheetChatAsk';
 import { onSheetAsk, takeSheetAsk } from '../labs/sheetAsk';
+import { onTaxAsk, takeTaxAsk } from '../tax/taxAsk';
 import { takeLineContinue } from './lineContinue';
 
 /** The longest message เลขา takes (a pasted list is fine); the server allows the same (handlers/assistant.ts). */
@@ -736,6 +737,20 @@ export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = f
     take();
     return onSheetAsk(take);
   }, [accountId, startSheetAsk]);
+
+  // ถามเลขาเรื่องภาษี from the tax page (taxAsk.ts): the question lands in the box as a draft; nothing is sent until the
+  // person presses send.
+  React.useEffect(() => {
+    if (!accountId) return;
+    const take = () => {
+      const text = takeTaxAsk(accountId);
+      if (text === null) return;
+      setDraft(text);
+      window.setTimeout(() => { const el = inputRef.current; if (el) { el.focus(); el.style.height = 'auto'; el.style.height = `${Math.min(160, el.scrollHeight)}px`; } }, 60);
+    };
+    take();
+    return onTaxAsk(take);
+  }, [accountId]);
 
   // ทำต่อในแอป from LINE (lineContinue.ts, owner's plan item 4): the conversation LINE kept opens here as a chat of its own,
   // with the same cards to confirm. Nothing is sent to เลขา until the person writes; after analysis the box suggests the

@@ -58,7 +58,7 @@ export const PLAN_LIMITS: Readonly<Record<PlanTier, PlanLimits>> = {
   free: { tokens: null, billReadsPerMonth: 10, documentsPerMonth: 10, vaultBytes: 100 * MB, vaultFiles: VAULT_MAX_FILES, excelImportsPerMonth: 1,
     sheets: false, brandDocuments: false, dailyReminders: false, proReminders: false, taxPage: false, proPages: false },
   plus: { tokens: 650, billReadsPerMonth: 50, documentsPerMonth: null, vaultBytes: 1024 * MB, vaultFiles: VAULT_MAX_FILES, excelImportsPerMonth: 5,
-    sheets: true, brandDocuments: true, dailyReminders: true, proReminders: true, taxPage: true, proPages: false },
+    sheets: true, brandDocuments: true, dailyReminders: true, proReminders: true, taxPage: false, proPages: false },
   pro: { tokens: 1650, billReadsPerMonth: null, documentsPerMonth: null, vaultBytes: 5 * 1024 * MB, vaultFiles: VAULT_MAX_FILES, excelImportsPerMonth: 20,
     sheets: true, brandDocuments: true, dailyReminders: true, proReminders: true, taxPage: true, proPages: true },
 };

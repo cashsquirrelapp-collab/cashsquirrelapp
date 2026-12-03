@@ -111,12 +111,12 @@ export function buildLineUpgradeCard(reason: UpgradeReason, now: Date = new Date
   const fee = 'ราคายังไม่รวมค่าธรรมเนียมชำระเงิน แสดงยอดก่อนกดจ่าย';
   const bubbles = [
     planBubble({ look: LOOKS.pro, badge: 'แนะนำ', kicker: 'สำหรับธุรกิจเต็มตัว', name: 'Pro',
-      highlight: 'ทุกอย่างใน Plus และเก็บบิลไม่จำกัด', detail: `คลังเอกสาร ${spaceLabel(proLimits.vaultBytes)} นำเข้า Excel ${proLimits.excelImportsPerMonth} ไฟล์ต่อเดือน และรายงานแยกช่วงเวลา`,
+      highlight: 'ทุกอย่างใน Plus และเก็บบิลไม่จำกัด', detail: `คลังเอกสาร ${spaceLabel(proLimits.vaultBytes)} นำเข้า Excel ${proLimits.excelImportsPerMonth} ไฟล์ต่อเดือน รายงานแยกช่วงเวลา และผู้ช่วยภาษี`,
       rows: [[BILLS, count(proLimits.billReadsPerMonth, 'ใบ'), BILLS_NOTE], [DOCS, count(proLimits.documentsPerMonth, 'ฉบับ'), DOCS_NOTE], [FILES, spaceLabel(proLimits.vaultBytes), FILES_NOTE], [REMIND, 'มี', 'ทุกเช้าใน LINE'], [BY_HAND, 'ไม่จำกัด', BY_HAND_NOTE]],
       price: baht(pro.price), ...(pro.saving > 0 ? { was: baht(pro.regular) } : {}), per: '/เดือน', note: fee,
       button: { label: `สมัคร Pro ${baht(pro.price)}`, path: '/plans?tier=pro' } }),
     planBubble({ look: LOOKS.plus, kicker: 'ทำงานกับลูกค้าได้คล่อง', name: 'Plus',
-      highlight: 'ออกเอกสารไม่จำกัด ใส่สีแบรนด์', detail: 'เตือนวันรับเงินและวันส่งงานทุกเช้า เชื่อม Google Sheets และหน้าภาษี',
+      highlight: 'ออกเอกสารไม่จำกัด ใส่สีแบรนด์', detail: 'เตือนวันรับเงินและวันส่งงานทุกเช้า และเชื่อม Google Sheets',
       rows: [[BILLS, count(plus.billReadsPerMonth, 'ใบ'), BILLS_NOTE], [DOCS, count(plus.documentsPerMonth, 'ฉบับ'), DOCS_NOTE], [FILES, spaceLabel(plus.vaultBytes), FILES_NOTE], [REMIND, 'มี', 'ทุกเช้าใน LINE'], [BY_HAND, 'ไม่จำกัด', BY_HAND_NOTE]],
       price: baht(PLUS_PRICE.price), per: '/เดือน', note: fee,
       button: { label: `สมัคร Plus ${baht(PLUS_PRICE.price)}`, path: '/plans?tier=plus' } }),

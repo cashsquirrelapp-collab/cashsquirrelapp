@@ -7,6 +7,7 @@ import { taxExportRowsForYear } from '../../../../shared/tax';
 import { formatCurrency, installmentLabel } from '../../utils';
 import { TaxGuide } from './TaxGuide';
 import { summaryRows, useTaxModel } from './taxModel';
+import { requestTaxAsk } from './taxAsk';
 import { tr } from '../../i18n/tr';
 
 // The tax page (owner, 2026-12-03, from a tax helper they liked: "ทำหน้าตาให้มันคล้าย ๆ กัน แล้วก็ในสิ่งที่ไม่มีเพิ่มเข้าไป"):
@@ -20,11 +21,14 @@ interface TaxTabProps {
   onUpdateSettings: (settings: AppSettings) => void;
   triggerAlert: (title: string, message: string, onConfirm?: () => void) => void;
   triggerConfirm: (title: string, message: string, onConfirm: () => void, onCancel?: () => void) => void;
+  /** The account เลขา's chat belongs to (null: no chat), and the way to open the chat page. */
+  assistantAccount?: string | null;
+  onOpenAssistant?: () => void;
 }
 
 const YEARS = [2026, 2025, 2024];
 
-export default function TaxTab({ jobs, expenses = [], settings, onUpdateSettings, triggerAlert }: TaxTabProps) {
+export default function TaxTab({ jobs, expenses = [], settings, onUpdateSettings, triggerAlert, assistantAccount, onOpenAssistant }: TaxTabProps) {
   const [taxYear, setTaxYear] = useState<number>(() => (YEARS.includes(new Date().getFullYear()) ? new Date().getFullYear() : YEARS[0]));
   const [printing, setPrinting] = useState(false);
   const model = useTaxModel({ jobs, expenses, settings, taxYear });
@@ -74,12 +78,13 @@ export default function TaxTab({ jobs, expenses = [], settings, onUpdateSettings
             <button key={year} type="button" role="radio" aria-checked={taxYear === year} className={taxYear === year ? 'is-on' : ''} onClick={() => setTaxYear(year)}>{year + 543}</button>
           ))}
         </div>
-        <button type="button" onClick={() => setPrinting(true)} className={uiSecondaryButton} disabled={!ready}><FileText className="w-4 h-4" /><span>{tr("ดาวน์โหลด PDF")}</span></button>
-        <button type="button" onClick={handleDownloadCSV} className={uiSecondaryButton} disabled={!ready}><Download className="w-4 h-4" /><span>{tr("ดาวน์โหลด CSV")}</span></button>
-        <button type="button" onClick={handleExportExcel} className={uiPrimaryButton}><FileSpreadsheet className="w-4 h-4" /><span>{tr("ดาวน์โหลด Excel (.xlsx)")}</span></button>
+        <button type="button" onClick={() => setPrinting(true)} className={`${uiSecondaryButton} tg-dl`} disabled={!ready}><FileText className="w-4 h-4" /><span>{tr("ดาวน์โหลด PDF")}</span></button>
+        <button type="button" onClick={handleDownloadCSV} className={`${uiSecondaryButton} tg-dl`} disabled={!ready}><Download className="w-4 h-4" /><span>{tr("ดาวน์โหลด CSV")}</span></button>
+        <button type="button" onClick={handleExportExcel} className={`${uiPrimaryButton} tg-dl`}><FileSpreadsheet className="w-4 h-4" /><span>{tr("ดาวน์โหลด Excel (.xlsx)")}</span></button>
       </PageHeader>
 
-      <TaxGuide model={model} settings={settings} taxYear={taxYear} onUpdateSettings={onUpdateSettings} />
+      <TaxGuide model={model} settings={settings} taxYear={taxYear} onUpdateSettings={onUpdateSettings} onDownload={handleDownloadCSV}
+        onAsk={assistantAccount && onOpenAssistant ? text => { requestTaxAsk(assistantAccount, text); onOpenAssistant(); } : undefined} />
 
       {printing && (
         <div className="tg-print-overlay" role="dialog" aria-modal="true" aria-labelledby="tg-print-title">

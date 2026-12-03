@@ -21,7 +21,7 @@ export function proPlanText(now: Date | number = Date.now()): string {
     + (proMonthPromoRunning(now) ? ' (สิ้นสุดวันที่ 16 พ.ย. 2569 เวลา 03:00 น.; จากนั้นรายเดือน ฿' + step.price + ' + ค่าธรรมเนียม ฿' + step.fee + ' ยอดชำระ ฿' + step.total + ')' : '')
     + long + closed
     + '; ทุกอย่างใน Plus และ: ส่งบิล สลิป ใบเสร็จให้เลขาอ่านและเก็บได้ไม่จำกัด; คลังเอกสาร ' + spaceLabel(PLAN_LIMITS.pro.vaultBytes)
-    + '; นำเข้าไฟล์ Excel ด้วยเลขา ' + PLAN_LIMITS.pro.excelImportsPerMonth + ' ไฟล์ต่อเดือน; รายงานแยกช่วงเวลา; ไม่บอกลูกค้าเป็นจำนวนโทเคน';
+    + '; นำเข้าไฟล์ Excel ด้วยเลขา ' + PLAN_LIMITS.pro.excelImportsPerMonth + ' ไฟล์ต่อเดือน; รายงานแยกช่วงเวลา; หน้าภาษี (ผู้ช่วยภาษี พาไปยื่น ภ.ง.ด.94 และ 90 และถามเลขาเรื่องภาษี); ไม่บอกลูกค้าเป็นจำนวนโทเคน';
 }
 
 // Maintained against implemented screens. Runtime status and account permissions remain authoritative.
@@ -61,7 +61,7 @@ export const KNOWLEDGE_BASE = {
       const p = PLAN_LIMITS.plus;
       return 'ราคา ฿' + PLUS_PRICE.price + '/เดือน + ค่าธรรมเนียมชำระเงิน ฿' + PLUS_PRICE.fee + ' (ยอดชำระ ฿' + PLUS_PRICE.total + ') รายเดือนเท่านั้น; ทุกอย่างใน Free และ: ส่งบิลหรือสลิป '
         + p.billReadsPerMonth + ' ใบต่อเดือน; ออกเอกสารไม่จำกัด ใส่สีและโลโก้แบรนด์ ไม่มีข้อความเครดิตของแอป; คลังเอกสาร ' + spaceLabel(p.vaultBytes) + '; นำเข้าไฟล์ Excel ด้วยเลขา '
-        + p.excelImportsPerMonth + ' ไฟล์ต่อเดือน; เชื่อม Google Sheets; แจ้งเตือน 08:00 วันส่งงานและวันรับเงิน; สรุปรายเดือน ติดตามใบ 50 ทวิ และเตือนช่วงยื่นภาษี; หน้าภาษี; รายงานแยกช่วงเวลาเป็นของ Pro';
+        + p.excelImportsPerMonth + ' ไฟล์ต่อเดือน; เชื่อม Google Sheets; แจ้งเตือน 08:00 วันส่งงานและวันรับเงิน; สรุปรายเดือน ติดตามใบ 50 ทวิ และเตือนช่วงยื่นภาษี; หน้าภาษีและรายงานแยกช่วงเวลาเป็นของ Pro';
     },
     trial: 'สิทธิ์ Pro ตามวันสิ้นสุดที่บัญชีได้รับ; สิทธิ์ใช้เลขากระรอกตรวจจากสถานะปัจจุบัน',
     // The shown price plus the payment fee, as the plans page shows it (owner, 2026-10-25), at the time it is read:

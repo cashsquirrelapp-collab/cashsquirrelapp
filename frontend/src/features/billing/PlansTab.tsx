@@ -225,13 +225,14 @@ export const PlansTab: React.FC<PlansTabProps> = ({
       tr('ทุกอย่างใน Free และ'),
       tr('ออกเอกสารไม่จำกัด ใส่สีและโลโก้แบรนด์'),
       tr('เตือนวันรับเงินและวันส่งงานทุกเช้าใน LINE'),
-      tr('ส่งบิลหรือสลิป {0} ใบ/เดือน และหน้าภาษี', plus.billReadsPerMonth!),
+      tr('ส่งบิลหรือสลิป {0} ใบ/เดือน', plus.billReadsPerMonth!),
     ] },
     { id: 'pro', name: 'Pro', lead: tr('สำหรับธุรกิจเต็มตัว'), price: proPrice.price, was: proPrice.saving > 0 ? formatBaht(proPrice.regular) : undefined, current: currentTier === 'pro', lines: [
       tr('ทุกอย่างใน Plus และ'),
       tr('เก็บบิล สลิป ใบเสร็จ ไม่จำกัด'),
       tr('คลังเอกสาร {0}', spaceLabel(pro.vaultBytes)),
       tr('นำเข้า Excel {0} ไฟล์/เดือน และรายงานแยกช่วงเวลา', pro.excelImportsPerMonth),
+      tr('ผู้ช่วยภาษี พาไปยื่น และถามเลขาเรื่องภาษีได้'),
     ] },
   ];
   // Plus is shown while it is on sale (or is the member's plan), as before. Phones put Pro first: the plan most read about

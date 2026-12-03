@@ -17,7 +17,7 @@ const job = (id: string, name: string, value: number, payDate: string, whtRate =
 const jobs = [job('j1', 'ออกแบบโลโก้', 120_000, '2026-03-10'), job('j2', 'ตัดต่อวิดีโอ', 160_000, '2026-06-20'), job('j3', 'ถ่ายภาพสินค้า', 200_000, '2026-10-05')];
 const versions = { cashflow_jobs: Object.fromEntries(jobs.map(item => [item.id, 1])), cashflow_expenses: { e1: 1 }, cashflow_goals: {}, cashflow_invoices: {}, cashflow_documents: { settings: 1 } };
 
-async function open(page: Page, size: { width: number; height: number }, appSettings: Record<string, unknown>, list = jobs, expenses: unknown[] = []) {
+async function open(page: Page, size: { width: number; height: number }, appSettings: Record<string, unknown>, list = jobs, expenses: unknown[] = [], plan = 'pro_monthly') {
   const saves: string[] = [];
   await page.clock.setFixedTime(new Date('2026-12-03T10:00:00+07:00'));
   await page.addInitScript(id => {
@@ -35,7 +35,7 @@ async function open(page: Page, size: { width: number; height: number }, appSett
   await page.route('**/api/data*', route => {
     if (route.request().method() === 'POST') { saves.push(route.request().postData() ?? ''); return route.fulfill({ json: { ok: true, versions } }); }
     return route.fulfill({ json: { snapshot: { jobs: list, expenses, goals: [], invoices: [], settings: appSettings, statuses: [], jobTypes: [], notifSettings: {} }, versions,
-      subscription: { status: 'active', plan: 'pro_monthly', current_period_end: '2099-01-01T00:00:00Z' } } });
+      subscription: { status: 'active', plan, current_period_end: '2099-01-01T00:00:00Z' } } });
   });
   await page.setViewportSize(size);
   await page.goto('/tax');
@@ -44,7 +44,7 @@ async function open(page: Page, size: { width: number; height: number }, appSett
   return { saves };
 }
 
-for (const device of [{ name: 'computer', width: 1440, height: 900 }, { name: 'ipad', width: 820, height: 1180 }, { name: 'phone', width: 390, height: 844 }]) {
+for (const device of [{ name: 'computer', width: 1440, height: 900 }, { name: 'ipad', width: 820, height: 1180 }]) {
   test(`พาไปยื่นภาษี on the ${device.name}: which return and when, the estimate from the year's receipts, nothing overlapping`, async ({ page }) => {
     await open(page, device, settings({ business }));
     const guide = page.getByTestId('tax-guide');
@@ -63,8 +63,8 @@ for (const device of [{ name: 'computer', width: 1440, height: 900 }, { name: 'i
     await expect(estimate).toContainText('320,000');
     await expect(estimate).toContainText('9,500');
     // 50 ทวิ still missing for the three jobs that had tax withheld.
-    await expect(guide.getByTestId('tax-guide-steps')).toContainText('ยังขาดอีก 3 ใบ');
-    await expect(guide.getByTestId('tax-guide-steps').getByRole('link', { name: /ไปที่เว็บสรรพากร/ })).toHaveAttribute('href', 'https://efiling.rd.go.th/rd-cms/');
+    await expect(guide.getByTestId('tax-guide-steps')).toContainText('ยังขาด 3 ใบ');
+    await expect(guide.getByTestId('tax-guide-filing').getByRole('link', { name: /เปิดเว็บยื่นภาษี/ })).toHaveAttribute('href', 'https://efiling.rd.go.th/rd-cms/');
     await expect(guide.getByTestId('tax-guide-vat')).toContainText('ยังไม่ต้องจด VAT');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     expect(await textOverlapIssues(page)).toEqual([]);
@@ -209,11 +209,64 @@ test('the page like the owner\'s reference: ภ.ง.ด.94 and ภ.ง.ด.90 si
   expect(await textOverlapIssues(page)).toEqual([]);
 });
 
-test('the page on a phone', async ({ page }) => {
+test('the page on a phone: a home with the card and the route, one page per step, the real filing with figures to copy', async ({ page }) => {
   const shop = { ...business, income: 'own_business' };
-  await open(page, { width: 390, height: 844 }, settings({ business: shop }), [job('s1', 'งานต้นปี', 300_000, '2026-03-10', 0), job('s2', 'งานปลายปี', 200_000, '2026-10-05', 0)]);
-  await expect(page.getByTestId('tax-guide-pnd94')).toBeVisible();
+  await open(page, { width: 390, height: 844 }, settings({ business: shop }), [job('s1', 'งานต้นปี', 1_500_000, '2026-03-10', 0), job('s2', 'งานปลายปี', 500_000, '2026-10-05', 0)]);
+  const home = page.getByTestId('tax-phone');
+  // Year 2,000,000 at 60%: 63,500, less 38,000 paid at half year: 25,500.
+  await expect(home.getByTestId('tax-phone-amount')).toContainText('25,500');
+  await expect(home.getByTestId('tax-phone-step-half')).toContainText('ภ.ง.ด.94');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   expect(await textOverlapIssues(page)).toEqual([]);
-  if (process.env.SHOT_DIR) { await page.setViewportSize({ width: 390, height: 4200 }); await page.waitForTimeout(500); await page.locator('#tax-assistant-container').screenshot({ path: path.join(process.env.SHOT_DIR, 'tax-page-phone.png') }); }
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'tax-phone-home.png'), fullPage: true });
+  // Ready answers cost nothing: shown on the page.
+  await home.getByTestId('tax-ask-home').getByRole('button', { name: 'ภ.ง.ด.94 กับ 90 ต่างกันยังไง' }).click();
+  await expect(home.getByTestId('tax-ask-home')).toContainText('ภาษีครึ่งปี');
+  // Who files which, the account's own row marked.
+  await home.getByTestId('tax-phone-forms').click();
+  await expect(page.getByTestId('tax-forms-mine')).toContainText('เปิดกิจการ');
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'tax-phone-forms.png'), fullPage: true });
+  await page.getByRole('button', { name: 'กลับหน้าแรก' }).click();
+  // Step by step to the filing page.
+  await page.getByTestId('tax-phone-step-year').click();
+  await expect(page.getByTestId('tax-phone-page-year')).toContainText('63,500');
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'tax-phone-year.png'), fullPage: true });
+  await page.getByTestId('tax-phone-next').click();
+  await expect(page.getByTestId('tax-phone-page-docs')).toContainText('e-WHT');
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'tax-phone-docs.png'), fullPage: true });
+  await page.getByTestId('tax-phone-next').click();
+  const filing = page.getByTestId('tax-filing');
+  await expect(filing).toContainText('ข้อ 1 จาก');
+  await filing.getByRole('button', { name: 'ทำแล้ว ข้อต่อไป' }).click();
+  await filing.getByRole('button', { name: 'ทำแล้ว ข้อต่อไป' }).click();
+  await expect(filing).toContainText('2,000,000');
+  expect(await textOverlapIssues(page)).toEqual([]);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'tax-phone-file.png'), fullPage: true });
+  await page.getByTestId('tax-phone-next').click();
+  await expect(page.getByTestId('tax-money')).toContainText('ผ่อนได้ 3 งวด');
+  await page.getByTestId('tax-money').getByRole('tab', { name: 'ได้เงินคืน' }).click();
+  await expect(page.getByTestId('tax-money')).toContainText('พร้อมเพย์');
+  expect(await textOverlapIssues(page)).toEqual([]);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'tax-phone-money.png'), fullPage: true });
+});
+
+test('computers: the real filing with the account\'s figures, paying or money back, who files which, and ask เลขา', async ({ page }) => {
+  const shop = { ...business, income: 'own_business' };
+  await open(page, { width: 1440, height: 900 }, settings({ business: shop }), [job('s1', 'งานต้นปี', 1_500_000, '2026-03-10', 0), job('s2', 'งานปลายปี', 500_000, '2026-10-05', 0)]);
+  const guide = page.getByTestId('tax-guide');
+  await expect(guide.getByTestId('tax-guide-filing')).toContainText('2,000,000');
+  await expect(guide.getByTestId('tax-guide-filing')).toContainText('ใส่ภาษีที่จ่ายตอนยื่น ภ.ง.ด.94');
+  await expect(guide.getByTestId('tax-guide-money')).toContainText('ผ่อนได้ 3 งวด');
+  await expect(guide.getByTestId('tax-forms-mine')).toContainText('เปิดกิจการ');
+  await guide.getByTestId('tax-guide-ask-box').getByRole('button', { name: 'ยื่นผิดแก้ได้ไหม' }).click();
+  await expect(guide.getByTestId('tax-guide-ask-box')).toContainText('ยื่นแบบเพิ่มเติมได้');
+  // Typing one's own question lands in เลขา's chat as a draft; nothing is sent.
+  await guide.getByTestId('tax-guide-ask-box').getByTestId('tax-ask-own').click();
+  await expect.poll(() => page.evaluate(() => Array.from(document.querySelectorAll('textarea')).some(el => (el as HTMLTextAreaElement).value.startsWith('เรื่องภาษีปี 2569')))).toBe(true);
+});
+
+test('Plus does not open the tax page: the page is Pro\'s', async ({ page }) => {
+  await open(page, { width: 1440, height: 900 }, settings({ business }), jobs, [], 'plus_monthly');
+  await expect(page.getByTestId('tax-guide')).toHaveCount(0);
+  await expect(page.getByText('เป็นสิทธิ์ของแพ็กเกจ Pro')).toBeVisible();
 });

@@ -3935,10 +3935,12 @@ export default function App() {
                 />
               )}
 
-              {/* The tax page is Plus's and Pro's (shared/plans.ts taxPage, owner 2026-12-03: "ฟรีไม่สามารถดูได้"). */}
+              {/* The tax page is Pro's alone (shared/plans.ts taxPage; owner 2026-12-03: "ได้แค่โปร เพราะว่ามันมีค่า AI"). */}
               {activeTab === 'tax' && (
-                hasPaidPlan ? (
+                PLAN_LIMITS[planTier].taxPage ? (
                   <TaxTab
+                    assistantAccount={assistantUserId}
+                    onOpenAssistant={() => navigateTab('assistant')}
                     jobs={jobs}
                     expenses={expenses}
                     settings={settings}

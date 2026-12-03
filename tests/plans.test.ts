@@ -14,7 +14,7 @@ test('what each plan gives is what the owner agreed', () => {
   assert.deepEqual(PLAN_LIMITS.free, { tokens: null, billReadsPerMonth: 10, documentsPerMonth: 10, vaultBytes: 100 * 1024 * 1024, vaultFiles: 1000,
     excelImportsPerMonth: 1, sheets: false, brandDocuments: false, dailyReminders: false, proReminders: false, taxPage: false, proPages: false });
   assert.deepEqual(PLAN_LIMITS.plus, { tokens: 650, billReadsPerMonth: 50, documentsPerMonth: null, vaultBytes: 1024 * 1024 * 1024, vaultFiles: 1000,
-    excelImportsPerMonth: 5, sheets: true, brandDocuments: true, dailyReminders: true, proReminders: true, taxPage: true, proPages: false });
+    excelImportsPerMonth: 5, sheets: true, brandDocuments: true, dailyReminders: true, proReminders: true, taxPage: false, proPages: false });
   assert.equal(PLAN_LIMITS.pro.tokens, 1650);
   assert.equal(PLAN_LIMITS.pro.billReadsPerMonth, null);
   assert.equal(billReadCeiling('pro'), PRO_BILL_READS_FAIR_USE);
