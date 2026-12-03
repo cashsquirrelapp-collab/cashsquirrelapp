@@ -1,16 +1,15 @@
 import React from 'react';
 import { ArrowRight, BellRing, BookOpen, CalendarClock, CalendarDays, ChartColumn, Check, ChevronDown, CircleCheck, ExternalLink, FileText, Info, Lightbulb, Percent, SquareCheckBig, TriangleAlert, User, Users, Wallet } from 'lucide-react';
 import type { AppSettings, Job } from '../../../../shared/types';
-import { readBusinessProfile, type BusinessProfile } from '../../../../shared/businessProfile';
+import { readBusinessProfile, WORKS } from '../../../../shared/businessProfile';
 import { taxReceiptSummaryForYear } from '../../../../shared/tax';
 import { taxGuide, type GuideReturn } from '../../../../shared/taxGuide';
 import { paidYearOf, wht50StatusOf } from '../../../../shared/vaultStatus';
 import { uiSurface, uiPrimaryButton, uiSecondaryButton } from '../../components/ui/uiStyles';
-import { Modal } from '../../components/ui/Modal';
 import { dateLocale, formatCurrency } from '../../utils';
-import { BusinessQuestions } from '../labs/BusinessQuestions';
+import { TaxInterview, type InterviewResult } from './TaxInterview';
 import { useVaultMaybe } from '../vault/VaultProvider';
-import { tr } from '../../i18n/tr';
+import { tr, T } from '../../i18n/tr';
 import './taxGuide.css';
 
 // พาไปยื่นภาษี (owner, 2026-12-03: "ให้คนที่ไม่รู้ภาษี ... นำพาเขาไปจ่ายอย่างถูกต้อง ได้ยื่นได้ง่าย"): above the tax page's own
@@ -34,8 +33,8 @@ export function TaxGuide({ jobs, settings, taxYear, onUpdateSettings }: {
   const missing = React.useMemo(() => (vault ? jobs.filter(job => paidYearOf(job) === taxYear && wht50StatusOf(job, vault.files) === 'waiting').length : 0), [jobs, taxYear, vault]);
   const guide = taxGuide({ profile, married, taxYear, today: todayBangkok(), missingCertificates: missing,
     receipts: { firstHalf: { gross: receipts.firstHalf.gross, wht: receipts.firstHalf.wht }, fullYear: { gross: receipts.fullYear.gross, wht: receipts.fullYear.wht } } });
-  const saveProfile = (next: BusinessProfile) => { onUpdateSettings({ ...settings, business: next }); setAsking(false); };
-  const setMarried = (value: boolean) => onUpdateSettings({ ...settings, taxGuide: { ...settings.taxGuide, married: value } });
+  const salary = settings.taxGuide?.salary === true;
+  const saveInterview = (result: InterviewResult) => { onUpdateSettings({ ...settings, business: result.profile, taxGuide: { ...settings.taxGuide, married: result.married, salary: result.salary } }); setAsking(false); };
 
   const incomeWords: Record<string, string> = {
     '40(2)': tr("รับงานเป็นครั้งจากผู้ว่าจ้าง (เงินได้ 40(2))"),
@@ -107,35 +106,32 @@ export function TaxGuide({ jobs, settings, taxYear, onUpdateSettings }: {
           <h2 id="tg-title" className="tg-title">{tr("พาไปยื่นภาษี ปีภาษี {0}", guide.be)}</h2>
           <p className="tg-lead">{tr("เช็กง่าย รู้ก่อน วางแผนได้ทันเวลา")}</p>
         </div>
-        {guide.status === 'ready' && (
-          <div className="tg-switch" role="radiogroup" aria-label={tr("สถานะ")}>
-            <button type="button" role="radio" aria-checked={!married} onClick={() => setMarried(false)}><User size={16} aria-hidden="true" />{tr("โสด")}</button>
-            <button type="button" role="radio" aria-checked={married} onClick={() => setMarried(true)}><Users size={16} aria-hidden="true" />{tr("มีคู่สมรส")}</button>
-          </div>
-        )}
       </div>
 
-      {guide.status === 'no_profile' && (
-        <div className={`${uiSurface} tg-empty`} data-testid="tax-guide-ask">
-          <p className="tg-card-title">{tr("ตอบคำถามสั้น ๆ 6 ข้อก่อน")}</p>
-          <p className="tg-note">{tr("เช่น รับงานแบบไหน จด VAT หรือยัง เพื่อบอกได้ว่าคุณต้องยื่นแบบไหนและเมื่อไร ตอบครั้งเดียว แก้ทีหลังได้")}</p>
-          <button type="button" className={uiPrimaryButton} onClick={() => setAsking(true)}>{tr("เริ่มตอบคำถาม")}</button>
-        </div>
+      {/* เลขา asks first, one question at a time, and says what the answers mean in law (TaxInterview.tsx). */}
+      {(guide.status === 'no_profile' || asking) && (
+        <TaxInterview profile={profile} married={married} salary={salary} be={guide.be} revenue={guide.gross} onDone={saveInterview} onCancel={profile ? () => setAsking(false) : undefined} />
       )}
-      {guide.status === 'juristic' && (
+      {guide.status === 'juristic' && !asking && (
         <div className={`${uiSurface} tg-empty`}>
           <p className="tg-card-title">{tr("ส่วนนี้สำหรับบุคคลธรรมดา")}</p>
           <p className="tg-note">{tr("บัญชีนี้ตั้งเป็นนิติบุคคล กำหนดยื่นของบริษัทและห้างหุ้นส่วนดูได้ที่ ปฏิทิน › ยื่นภาษี")}</p>
-          <button type="button" className={uiSecondaryButton} onClick={() => setAsking(true)}>{tr("แก้คำตอบ")}</button>
+          <button type="button" className={uiSecondaryButton} onClick={() => setAsking(true)}>{tr("ตอบใหม่")}</button>
         </div>
       )}
       {guide.status === 'no_rules' && <div className={`${uiSurface} tg-empty`}><p className="tg-note">{tr("ยังไม่มีตารางกฎภาษีของปีนี้ เลือกปีภาษีอื่นด้านบน")}</p></div>}
 
-      {guide.status === 'ready' && guide.annual && (<>
-        <p className="tg-profile">
-          <span>{tr("รูปแบบรายได้ของคุณ:")} <b>{incomeWords[guide.income]}</b></span>
-          <button type="button" onClick={() => setAsking(true)}>{tr("แก้คำตอบ")}</button>
-        </p>
+      {guide.status === 'ready' && guide.annual && !asking && (<>
+        <div className="tg-id" data-testid="tax-guide-identity">
+          <span className="tg-id-label">{tr("คุณคือ")}</span>
+          <span className="tg-id-chip">{T(WORKS.find(item => item.id === profile?.work)?.label ?? 'อื่น ๆ')}</span>
+          <span className="tg-id-chip is-law">{guide.income === 'mixed' ? tr("เงินได้มาตรา 40(2) และ 40(8)") : guide.income === 'unsure' ? tr("ยังไม่แน่ใจประเภทเงินได้") : tr("เงินได้มาตรา {0}", guide.income)}</span>
+          {salary && <span className="tg-id-chip">{tr("มีเงินเดือนประจำ 40(1)")}</span>}
+          <span className="tg-id-chip">{married ? tr("มีคู่สมรส") : tr("โสด")}</span>
+          <span className="tg-id-chip">{guide.vat.registered === true ? tr("จด VAT แล้ว") : tr("ยังไม่จด VAT")}</span>
+          <button type="button" onClick={() => setAsking(true)}>{tr("ตอบใหม่")}</button>
+        </div>
+        {salary && <p className="tg-hint">{tr("ตัวเลขประมาณด้านล่างยังไม่รวมเงินเดือนประจำ ใส่เงินเดือนทั้งปีในเครื่องคำนวณด้านล่างเพื่อดูตัวเลขรวม")}</p>}
         {guide.income === 'unsure' && <p className="tg-hint">{tr("ยังไม่แน่ใจประเภทเงินได้: ดูช่อง “ประเภทเงินได้” ในใบ 50 ทวิ ที่ได้รับ ตัวเลขด้านล่างคิดแบบรับงานเป็นครั้งจากผู้ว่าจ้าง (40(2)) ไปก่อน")}</p>}
 
         {/* The owner's own layout (2026-12-03, a drawing): the estimate with เลขากระรอก and three facts, the working under it,
@@ -260,9 +256,6 @@ export function TaxGuide({ jobs, settings, taxYear, onUpdateSettings }: {
           : tr("ข้อมูลนี้ไม่ใช่คำปรึกษาทางภาษี อัตราและเกณฑ์ตรวจกับคู่มือของกรมสรรพากรแล้ว")}</p>
       </>)}
 
-      <Modal open={asking} onClose={() => setAsking(false)} label={tr("คำถามเรื่องธุรกิจ")} width={640}>
-        <BusinessQuestions profile={profile} onSave={saveProfile} />
-      </Modal>
     </section>
   );
 }

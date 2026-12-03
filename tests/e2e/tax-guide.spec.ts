@@ -76,16 +76,44 @@ for (const device of [{ name: 'computer', width: 1440, height: 900 }, { name: 'i
   });
 }
 
-test('without the business answers the guide asks for them first; married is kept in settings', async ({ page }) => {
-  await open(page, { width: 1440, height: 900 }, settings());
-  await expect(page.getByTestId('tax-guide-ask')).toContainText('ตอบคำถามสั้น ๆ 6 ข้อก่อน');
-  await page.getByTestId('tax-guide-ask').getByRole('button', { name: 'เริ่มตอบคำถาม' }).click();
-  await expect(page.getByTestId('business-questions')).toBeVisible();
+test('เลขา asks first: one question at a time, then what the answers mean in law, then the route', async ({ page }) => {
+  const { saves } = await open(page, { width: 1440, height: 900 }, settings());
+  const interview = page.getByTestId('tax-interview');
+  await expect(interview).toContainText('รับงานในนามใครครับ');
+  await expect(page.getByTestId('tax-guide-estimate')).toHaveCount(0);
+  await interview.getByRole('radio', { name: /ตัวเอง/ }).click();
+  await expect(interview).toContainText('งานหลักของคุณคืออะไรครับ');
+  await interview.getByRole('radio', { name: 'ออกแบบ ตัดต่อ ถ่ายภาพ' }).click();
+  await expect(interview).toContainText('ส่วนใหญ่ได้เงินแบบไหนครับ');
+  await expect(interview.getByRole('radio', { name: /รับงานเป็นครั้งจากผู้ว่าจ้าง/ })).toContainText('พบบ่อยในอาชีพนี้');
+  expect(await textOverlapIssues(page)).toEqual([]);
+  await interview.getByRole('radio', { name: /รับงานเป็นครั้งจากผู้ว่าจ้าง/ }).click();
+  await interview.getByRole('radio', { name: 'ไม่มี รับงานอย่างเดียว' }).click();
+  await interview.getByRole('radio', { name: 'โสด' }).click();
+  await interview.getByRole('radio', { name: 'ยังไม่จด' }).click();
+  const result = page.getByTestId('tax-interview-result');
+  await expect(result).toContainText('เงินได้พึงประเมินตามมาตรา 40(2) แห่งประมวลรัษฎากร');
+  await expect(result).toContainText('หักเหมา 50%');
+  await expect(result).toContainText('ภ.ง.ด.90 ประจำปี ปีละครั้ง');
+  expect(await textOverlapIssues(page)).toEqual([]);
+  if (process.env.SHOT_DIR) await result.screenshot({ path: path.join(process.env.SHOT_DIR, 'tax-interview-result.png') });
+  await page.getByTestId('tax-interview-finish').click();
+  await expect.poll(() => saves.some(body => body.includes('"income":"per_job"') && body.includes('"taxGuide":{"married":false,"salary":false}'))).toBe(true);
 });
 
-test('married: the threshold counts both spouses and the choice is saved', async ({ page }) => {
-  const { saves } = await open(page, { width: 1440, height: 900 }, settings({ business }));
-  await page.getByTestId('tax-guide').getByRole('radio', { name: 'มีคู่สมรส' }).click();
-  await expect(page.getByTestId('tax-guide-pnd90')).toContainText('ต้องยื่น');
-  await expect.poll(() => saves.some(body => body.includes('"taxGuide":{"married":true}'))).toBe(true);
+test('the interview on a phone', async ({ page }) => {
+  await open(page, { width: 390, height: 844 }, settings());
+  await expect(page.getByTestId('tax-interview')).toContainText('ข้อ 1 จาก 6');
+  expect(await textOverlapIssues(page)).toEqual([]);
+  if (process.env.SHOT_DIR) await page.getByTestId('tax-interview').screenshot({ path: path.join(process.env.SHOT_DIR, 'tax-interview-phone.png') });
+});
+
+test('the identity chips for a married account with a salary, and ตอบใหม่ reopens the questions', async ({ page }) => {
+  await open(page, { width: 1440, height: 900 }, settings({ business, taxGuide: { married: true, salary: true } }));
+  const identity = page.getByTestId('tax-guide-identity');
+  await expect(identity).toContainText('เงินได้มาตรา 40(2)');
+  await expect(identity).toContainText('มีคู่สมรส');
+  await expect(identity).toContainText('มีเงินเดือนประจำ 40(1)');
+  await identity.getByRole('button', { name: 'ตอบใหม่' }).click();
+  await expect(page.getByTestId('tax-interview')).toBeVisible();
 });
