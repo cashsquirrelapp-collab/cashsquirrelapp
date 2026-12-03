@@ -125,7 +125,7 @@ function pieces(text: string, flowLast: boolean): [string, boolean?][] {
 }
 /** Each piece in a one-line mask it rises out of. The gradient sits on an inner span: on the same span its animation
  *  would replace the rise and the piece would stay hidden. Edge spaces become no-break spaces so they are kept. */
-function Rising({ text, flowLast = true, start = 0.05 }: { text: string; flowLast?: boolean; start?: number }) {
+export function Rising({ text, flowLast = true, start = 0.05 }: { text: string; flowLast?: boolean; start?: number }) {
   return (
     <>
       {pieces(text, flowLast).map(([piece, flow], index) => {

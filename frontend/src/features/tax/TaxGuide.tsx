@@ -25,7 +25,8 @@ export function TaxGuide({ jobs, settings, taxYear, onUpdateSettings }: {
   jobs: Job[]; settings: AppSettings; taxYear: number; onUpdateSettings: (settings: AppSettings) => void;
 }) {
   const vault = useVaultMaybe();
-  const [asking, setAsking] = React.useState(false);
+  // The first visit opens the questions by themselves; closed, a card offers them again.
+  const [asking, setAsking] = React.useState(() => !readBusinessProfile(settings.business));
   const profile = readBusinessProfile(settings.business);
   const married = settings.taxGuide?.married === true;
   const receipts = React.useMemo(() => taxReceiptSummaryForYear(jobs, taxYear), [jobs, taxYear]);
@@ -109,9 +110,17 @@ export function TaxGuide({ jobs, settings, taxYear, onUpdateSettings }: {
       </div>
 
       {/* เลขา asks first, one question at a time, and says what the answers mean in law (TaxInterview.tsx). */}
-      {(guide.status === 'no_profile' || asking) && (
-        <TaxInterview profile={profile} married={married} salary={salary} be={guide.be} revenue={guide.gross} onDone={saveInterview} onCancel={profile ? () => setAsking(false) : undefined} />
+      {guide.status === 'no_profile' && (
+        <div className={`${uiSurface} tg-start`} data-testid="tax-guide-ask">
+          <img className="tg-hero-char" src="/plans/outfit-plus-v1.png" alt="" aria-hidden="true" width={520} height={484} decoding="async" />
+          <div className="tg-start-words">
+            <p className="tg-card-title">{tr("ตอบ 6 ข้อ แล้วเลขาจะบอกว่าคุณต้องยื่นภาษีแบบไหน")}</p>
+            <p className="tg-note">{tr("ถามอาชีพ วิธีรับเงิน และสถานะ กดเลือกอย่างเดียว ใช้เวลาไม่ถึงนาที")}</p>
+          </div>
+          <button type="button" className={uiPrimaryButton} onClick={() => setAsking(true)}>{tr("เริ่มเลย")}</button>
+        </div>
       )}
+      {asking && <TaxInterview profile={profile} married={married} salary={salary} be={guide.be} revenue={guide.gross} onDone={saveInterview} onCancel={() => setAsking(false)} />}
       {guide.status === 'juristic' && !asking && (
         <div className={`${uiSurface} tg-empty`}>
           <p className="tg-card-title">{tr("ส่วนนี้สำหรับบุคคลธรรมดา")}</p>

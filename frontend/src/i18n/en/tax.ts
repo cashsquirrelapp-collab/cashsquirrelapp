@@ -300,4 +300,12 @@ export const tax: Record<string, string> = {
   "จด VAT แล้ว": "VAT-registered",
   "ยังไม่จด VAT": "Not VAT-registered",
   "ตัวเลขประมาณด้านล่างยังไม่รวมเงินเดือนประจำ ใส่เงินเดือนทั้งปีในเครื่องคำนวณด้านล่างเพื่อดูตัวเลขรวม": "The estimate below does not include your salary. Enter the year's salary in the calculator below to see the total",
+  "คุณอยู่ใน": "You fall under",
+  "นิติบุคคล": "Juristic person",
+  "เงินได้ 40(2) และ 40(8)": "Income 40(2) and 40(8)",
+  "เงินได้ 40(2) ไปก่อน": "Income 40(2) for now",
+  "ข้อสุดท้าย": "Last question",
+  "ตอบ 6 ข้อ แล้วเลขาจะบอกว่าคุณต้องยื่นภาษีแบบไหน": "Answer 6 questions and your assistant will say which tax return you file",
+  "ถามอาชีพ วิธีรับเงิน และสถานะ กดเลือกอย่างเดียว ใช้เวลาไม่ถึงนาที": "Your work, how you are paid and your status. Tap to choose; it takes under a minute",
+  "เริ่มเลย": "Start",
 };

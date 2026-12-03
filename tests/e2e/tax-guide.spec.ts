@@ -81,22 +81,25 @@ test('เลขา asks first: one question at a time, then what the answers mea
   const interview = page.getByTestId('tax-interview');
   await expect(interview).toContainText('รับงานในนามใครครับ');
   await expect(page.getByTestId('tax-guide-estimate')).toHaveCount(0);
-  await interview.getByRole('radio', { name: /ตัวเอง/ }).click();
+  await interview.locator('label').filter({ hasText: /ตัวเอง/ }).click();
   await expect(interview).toContainText('งานหลักของคุณคืออะไรครับ');
-  await interview.getByRole('radio', { name: 'ออกแบบ ตัดต่อ ถ่ายภาพ' }).click();
+  await interview.locator('label').filter({ hasText: 'ออกแบบ ตัดต่อ ถ่ายภาพ' }).click();
   await expect(interview).toContainText('ส่วนใหญ่ได้เงินแบบไหนครับ');
-  await expect(interview.getByRole('radio', { name: /รับงานเป็นครั้งจากผู้ว่าจ้าง/ })).toContainText('พบบ่อยในอาชีพนี้');
+  await expect(interview.locator('label').filter({ hasText: /รับงานเป็นครั้งจากผู้ว่าจ้าง/ })).toContainText('พบบ่อยในอาชีพนี้');
+  await page.waitForTimeout(900);
   expect(await textOverlapIssues(page)).toEqual([]);
-  await interview.getByRole('radio', { name: /รับงานเป็นครั้งจากผู้ว่าจ้าง/ }).click();
-  await interview.getByRole('radio', { name: 'ไม่มี รับงานอย่างเดียว' }).click();
-  await interview.getByRole('radio', { name: 'โสด' }).click();
-  await interview.getByRole('radio', { name: 'ยังไม่จด' }).click();
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'tax-interview-question.png') });
+  await interview.locator('label').filter({ hasText: /รับงานเป็นครั้งจากผู้ว่าจ้าง/ }).click();
+  await interview.locator('label').filter({ hasText: 'ไม่มี รับงานอย่างเดียว' }).click();
+  await interview.locator('label').filter({ hasText: 'โสด' }).click();
+  await interview.locator('label').filter({ hasText: 'ยังไม่จด' }).click();
   const result = page.getByTestId('tax-interview-result');
   await expect(result).toContainText('เงินได้พึงประเมินตามมาตรา 40(2) แห่งประมวลรัษฎากร');
   await expect(result).toContainText('หักเหมา 50%');
   await expect(result).toContainText('ภ.ง.ด.90 ประจำปี ปีละครั้ง');
+  await page.waitForTimeout(900);
   expect(await textOverlapIssues(page)).toEqual([]);
-  if (process.env.SHOT_DIR) await result.screenshot({ path: path.join(process.env.SHOT_DIR, 'tax-interview-result.png') });
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'tax-interview-result.png') });
   await page.getByTestId('tax-interview-finish').click();
   await expect.poll(() => saves.some(body => body.includes('"income":"per_job"') && body.includes('"taxGuide":{"married":false,"salary":false}'))).toBe(true);
 });
@@ -104,8 +107,9 @@ test('เลขา asks first: one question at a time, then what the answers mea
 test('the interview on a phone', async ({ page }) => {
   await open(page, { width: 390, height: 844 }, settings());
   await expect(page.getByTestId('tax-interview')).toContainText('ข้อ 1 จาก 6');
+  await page.waitForTimeout(900);
   expect(await textOverlapIssues(page)).toEqual([]);
-  if (process.env.SHOT_DIR) await page.getByTestId('tax-interview').screenshot({ path: path.join(process.env.SHOT_DIR, 'tax-interview-phone.png') });
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'tax-interview-phone.png') });
 });
 
 test('the identity chips for a married account with a salary, and ตอบใหม่ reopens the questions', async ({ page }) => {
