@@ -32,7 +32,7 @@ test('the tried record rides in the link and comes back checked; a changed or ma
 // The greeting (owner, 2026-11-15: "ข้อความทักทายในไลน์มันไม่มีความน่าสนใจแม้แต่นิดเดียวเลย"): a short hello, then cards to
 // swipe, each a real example in its own colour and official pose; the first keeps design C (office buildings), the last
 // teaches connecting. Every card can start.
-test('follow: a hello and the owner\'s picture cards from the design canvas, every one with เริ่มใช้งานฟรี', () => {
+test('follow: the welcome card, then the owner\'s picture cards from the design canvas, buttons on the first only', () => {
   process.env.APP_URL = 'https://staging.krarok.com';
   const messages = buildLineHello({ liffId: '2012039027-neCxHo9L', signup: true }) as any[];
   assert.equal(messages.length, 2, 'two messages: LINE takes five in a reply');
@@ -58,7 +58,9 @@ test('follow: a hello and the owner\'s picture cards from the design canvas, eve
   for (const file of files) assert.ok(existsSync(`frontend/public/line/tour-v2/${file}.jpg`), file);
   // Every card can start; the first also has มีบัญชีอยู่แล้ว.
   const startUri = 'https://liff.line.me/2012039027-neCxHo9L?start=1';
-  for (const card of cards) assert.deepEqual([card.footer.contents[0].action.label, card.footer.contents[0].action.uri], ['เริ่มใช้งานฟรี', startUri]);
+  // Buttons on the first card only; the other nine are pictures and words (owner, 2026-12-04).
+  assert.deepEqual([cards[0].footer.contents[0].action.label, cards[0].footer.contents[0].action.uri], ['เริ่มใช้งานฟรี', startUri]);
+  for (const card of cards.slice(1)) assert.equal(card.footer, undefined);
   const existing = cards[0].footer.contents[1];
   assert.deepEqual([existing.style, existing.action.label, existing.action.uri], ['secondary', 'มีบัญชีอยู่แล้ว · เข้าสู่ระบบ', 'https://liff.line.me/2012039027-neCxHo9L?start=1&link=1']);
   assert.ok(!JSON.stringify(tour).includes('try:use:'), 'no ใช้แบบไหน question');
@@ -67,7 +69,7 @@ test('follow: a hello and the owner\'s picture cards from the design canvas, eve
   const webCards = web.at(-1).contents.contents;
   const webText = JSON.stringify(webCards.at(-1));
   for (const step of ['เชื่อมต่อบัญชี 3 ขั้นตอน', 'สมัครหรือเข้าสู่ระบบบนเว็บ', 'ไปที่ ตั้งค่า › เชื่อมต่อ LINE', 'ส่งรหัสมาที่แชทนี้']) assert.ok(webText.includes(step), step);
-  for (const card of webCards) {
+  for (const card of [webCards[0], webCards.at(-1)]) {
     assert.equal(card.footer.contents[0].action.uri, 'https://staging.krarok.com/login');
     assert.ok(!card.footer.contents.some((item: any) => item.action?.label === 'มีบัญชีอยู่แล้ว · เข้าสู่ระบบ'));
   }

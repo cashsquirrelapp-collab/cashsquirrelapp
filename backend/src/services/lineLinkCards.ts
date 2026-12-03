@@ -181,11 +181,11 @@ function pictureCard(card: typeof TOUR_V2[number], footer: unknown) {
 
 export function buildLineHello(options: { liffId?: string; signup: boolean; sheets?: boolean }): LineMessage[] {
   const links = connectLinks({ liffId: options.liffId, signup: options.signup });
-  const start = connectFooter({ start: links.start ? { ...links.start, label: options.signup ? 'เริ่มใช้งานฟรี' : links.start.label } : undefined });
   const { steps, existing } = connectSteps(options.signup);
   const cards: unknown[] = TOUR_V2.map((card, index) => pictureCard(card, index === 0
     ? connectFooter({ start: links.start ? { ...links.start, label: options.signup ? 'เริ่มใช้งานฟรี' : links.start.label } : undefined, existing: links.existing })
-    : start));
+    // The buttons on the first card only (owner, 2026-12-04: "หน้าที่สองจนถึงหน้าสุดท้าย ปุ่มเริ่มใช้งาน ตัดออกให้หมด").
+    : undefined));
   // Without sign-up in LINE, the last card still teaches the website's way in (the 16-character code).
   if (!options.signup) cards.push(tourCard({ theme: 'espresso', title: 'start', pose: 'guide' }, 'เชื่อมต่อบัญชี 3 ขั้นตอน', [
     ...steps,
