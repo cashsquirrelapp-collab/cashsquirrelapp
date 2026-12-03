@@ -22,8 +22,6 @@ import { safeDocumentReturnPath } from '../../../shared/documentReturnPath';
 import { hasFullFeatureAccess, isPhaseOneFeatureAvailable, resolvePhaseOneTab } from '../../../shared/featureAvailability';
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, lazy, Suspense, startTransition } from 'react';
 import { releasePush } from '../services/push';
-import { noticeKeys, noticePatch } from '../../../shared/notifDefaults';
-import { saveNotificationPatch } from '../services/cloud';
 import { markSetup } from '../features/setup/setupFlags';
 import { createPortal } from 'react-dom';
 import { Job, Goal, AppSettings, StatusOption, CustomDialogState, NotifSettings, Expense, GoalTransaction, type Invoice } from '../../../shared/types';
@@ -736,18 +734,9 @@ export default function App() {
     );
   };
 
-  /** One press turns every notification on (shared/notifDefaults.ts): the plan's reminders and reports with the device's. */
-  const turnOnAccountNotices = () => {
-    const keys = noticeKeys({ pro: planTier === 'pro', paid: hasPaidPlan, wht50: isPhaseOneFeatureAvailable('wht50', fullFeatureAccess) });
-    if (!keys.length || !session?.user?.id) return;
-    const patch = noticePatch(keys, true);
-    setNotifSettings(current => ({ ...current, ...patch }));
-    saveNotificationPatch(session.user.id, patch).catch(error => triggerAlert(tr("บันทึกการแจ้งเตือนไม่สำเร็จ"), error.message));
-  };
-
   /** ตั้งค่าให้ครบ (features/setup): the signed-in person's own account, once its records are here. */
   const setupWheel = (place: 'sidebar' | 'bar' | 'phone') => (session && !session.isGuest && !financeGroupId && accountLoaded
-    ? <Suspense fallback={null}><SetupWheel key={session.user.id} account={session.user.id} place={place} jobs={jobs} expenses={expenses} settings={settings} onImport={() => setIsImportOpen(true)} onNotifyAll={turnOnAccountNotices}
+    ? <Suspense fallback={null}><SetupWheel key={session.user.id} account={session.user.id} place={place} jobs={jobs} expenses={expenses} settings={settings} onImport={() => setIsImportOpen(true)}
         lineLinked={Boolean(notifSettings.lineUserId)} onConnectLine={() => { setSettingsEntry(entry => ({ view: 'line', n: entry.n + 1 })); navigateTab('settings'); }}  /></Suspense>
     : null);
 

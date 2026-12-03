@@ -88,19 +88,20 @@ async function openSteps(page: Page) {
 const settle = (page: Page) => expect(page.locator('#app-splash')).toHaveCount(0);
 
 for (const { width, height, dark } of [{ width: 1440, height: 900, dark: false }, { width: 1440, height: 900, dark: true }, { width: 1280, height: 720, dark: false }, { width: 1024, height: 768, dark: false }, { width: 834, height: 1112, dark: false }, { width: 390, height: 844, dark: false }, { width: 390, height: 844, dark: true }, { width: 320, height: 640, dark: false }]) {
-  test(`the setup wheel at ${width}${dark ? ' (dark)' : ''}: in its corner on every page, four steps, LINE first, clear and in place`, async ({ page }) => {
+  test(`the setup wheel at ${width}${dark ? ' (dark)' : ''}: in its corner on every page, three steps, LINE first (notifications left the wheel, owner 2026-12-04), clear and in place`, async ({ page }) => {
     await fakeBrowser(page);
     await open(page, '/dashboard', { size: { width, height }, dark });
     await settle(page);
     const wheel = page.getByTestId('setup-wheel');
     await expect(wheel).toBeVisible();
-    await expect(wheel).toHaveAccessibleName('ตั้งค่าให้ครบ ทำแล้ว 0 จาก 4 ขั้นตอน');
+    await expect(wheel).toHaveAccessibleName('ตั้งค่าให้ครบ ทำแล้ว 0 จาก 3 ขั้นตอน');
     const box = (await wheel.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(width);
     await clean(page);
     await page.screenshot({ path: `test-results/wheel-${width}${dark ? '-dark' : ''}.png`, animations: 'disabled' });
     const panel = await openSteps(page);
-    for (const step of ['setup-line', 'setup-push', 'setup-sheet', 'setup-records']) await expect(panel.getByTestId(step)).toBeVisible();
+    for (const step of ['setup-line', 'setup-sheet', 'setup-records']) await expect(panel.getByTestId(step)).toBeVisible();
+    await expect(panel.getByTestId('setup-push')).toHaveCount(0);
     await expect(panel.getByTestId('setup-line-connect')).toBeVisible();
     await expect(panel.getByRole('button', { name: 'สร้าง Google Sheet' })).toBeVisible();
     await expect(panel.getByRole('button', { name: 'ดาวน์โหลด Excel' })).toBeVisible();
@@ -119,17 +120,15 @@ for (const { width, height, dark } of [{ width: 1440, height: 900, dark: false }
 test('the wheel follows to other pages, and each step done counts up until it is gone', async ({ page }) => {
   await fakeBrowser(page);
   // LINE already linked: its step is ticked from the start (owner, 2026-12-04: LINE first in the wheel).
-  const { push } = await open(page, '/jobs', { line: true });
+  await open(page, '/jobs', { line: true });
   const panel = await openSteps(page);
   await expect(panel.getByTestId('setup-line')).toContainText('เชื่อมแล้ว');
-  await panel.getByTestId('setup-push').getByRole('button', { name: 'เปิดแจ้งเตือน' }).click();
-  await expect(panel.getByTestId('setup-push')).toContainText('เปิดแล้ว');
-  expect(push).toEqual([{ action: 'subscribe', detail: true, subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/test-device', keys: { p256dh: 'B'.repeat(87), auth: 'A'.repeat(22) } } }]);
+  await expect(panel).toContainText('ทำแล้ว 1 จาก 3 ขั้นตอน');
   const download = page.waitForEvent('download');
   await panel.getByRole('button', { name: 'ดาวน์โหลด Excel' }).click();
   expect((await download).suggestedFilename()).toMatch(/\.xlsx$/);
   await expect(panel.getByTestId('setup-sheet')).toContainText('ดาวน์โหลด Excel แล้ว');
-  await expect(panel).toContainText('ทำแล้ว 3 จาก 4 ขั้นตอน');
+  await expect(panel).toContainText('ทำแล้ว 2 จาก 3 ขั้นตอน');
   await clean(page);
   await page.screenshot({ path: 'test-results/wheel-two-done.png', animations: 'disabled' });
   await panel.getByRole('button', { name: 'ไม่มีข้อมูลเดิม' }).click();
@@ -139,16 +138,6 @@ test('the wheel follows to other pages, and each step done counts up until it is
   await page.reload();
   await expect(page.locator('#main-content')).toBeVisible();
   await expect(page.getByTestId('setup-wheel')).toHaveCount(0);
-});
-
-test('a refusal says how to allow it, and nothing is kept', async ({ page }) => {
-  await fakeBrowser(page, 'denied');
-  const { push } = await open(page, '/dashboard');
-  const panel = await openSteps(page);
-  await panel.getByRole('button', { name: 'เปิดแจ้งเตือน' }).click();
-  await expect(panel.getByTestId('setup-push')).toContainText('เลือกอนุญาตการแจ้งเตือน');
-  expect(push).toEqual([]);
-  await clean(page);
 });
 
 for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
@@ -205,23 +194,13 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) 
   });
 }
 
-test('a free account\'s wheel turns on the device only; nothing it cannot have is saved', async ({ page }) => {
-  await fakeBrowser(page);
-  const saved: string[] = [];
-  page.on('request', request => { const body = request.postData() || ''; if (/ReminderEnabled|DigestEnabled|ReportEnabled/.test(body)) saved.push(body); });
-  await open(page, '/dashboard');
-  const panel = await openSteps(page);
-  await panel.getByRole('button', { name: 'เปิดแจ้งเตือน' }).click();
-  await expect(panel.getByTestId('setup-push')).toContainText('เปิดแล้ว');
-  await page.waitForTimeout(2500);
-  expect(saved.filter(body => body.includes(':true'))).toEqual([]);
-});
-
 test.describe('on an iPhone in Safari', () => {
   test.use({ userAgent: IPHONE });
   test('the steps to add the app to the home screen', async ({ page }) => {
-    await open(page, '/dashboard', { size: { width: 390, height: 844 } });
-    const panel = await openSteps(page);
+    // In Settings › การแจ้งเตือน now that the wheel no longer asks for notifications.
+    await open(page, '/settings', { size: { width: 390, height: 844 }, card: false });
+    await page.getByRole('region', { name: 'LINE · การแจ้งเตือน' }).getByRole('button', { name: 'การแจ้งเตือน', exact: true }).click();
+    const panel = page.getByTestId('push-panel');
     await expect(panel.getByTestId('push-ios-steps')).toContainText('เพิ่มไปยังหน้าจอโฮม');
     await settle(page);
     await clean(page);
@@ -240,7 +219,7 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) 
     await expect(page.getByRole('link', { name: 'กลับไปที่ LINE' })).toHaveCount(0);
     await clean(page);
     await page.getByRole('link', { name: 'กลับหน้าภาพรวม' }).click();
-    await expect(page.getByTestId('setup-wheel')).toHaveAccessibleName('ตั้งค่าให้ครบ ทำแล้ว 1 จาก 4 ขั้นตอน');
+    await expect(page.getByTestId('setup-wheel')).toHaveAccessibleName('ตั้งค่าให้ครบ ทำแล้ว 1 จาก 3 ขั้นตอน');
     await expect((await openSteps(page)).getByTestId('setup-sheet')).toContainText('เชื่อม Google Sheet แล้ว');
   });
 }

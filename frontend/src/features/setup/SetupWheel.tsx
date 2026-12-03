@@ -5,13 +5,10 @@ import { labOn } from '../../../../shared/labs';
 import type { GoogleStatus } from '../../../../shared/googleSheets';
 import type { AppSettings, Expense, Job } from '../../../../shared/types';
 import { tr } from '../../i18n/tr';
-import { usePush } from '../../services/push';
 import { googleApi } from '../../services/google';
 import { useLabs, useLabsLoaded } from '../../services/labs';
 import { PartnerLogo } from '../../components/brand/PartnerLogo';
 import { uiPrimaryButton, uiSecondaryButton } from '../../components/ui/uiStyles';
-import { BellTile } from '../notifications/BellTile';
-import { PushHelp } from '../notifications/PushHelp';
 import { fromWeb } from '../labs/sheetFromWeb';
 import { markSetup, useSetupFlag } from './setupFlags';
 import '../notifications/push.css';
@@ -29,8 +26,6 @@ export interface SetupWheelProps {
   expenses: Expense[];
   settings: AppSettings;
   onImport: () => void;
-  /** Turning notifications on turns on the plan's reminders and reports with them. */
-  onNotifyAll: () => void;
   /** LINE linked to this account (owner, 2026-12-04: LINE is for every account; ask everyone to connect it). */
   lineLinked?: boolean;
   /** Opens Settings › LINE, where one press connects it. */
@@ -53,16 +48,16 @@ function Ring({ done, total, size }: { done: number; total: number; size: number
 
 /**
  * ตั้งค่าให้ครบ (owner, 2026-12-02: "ทำเป็นขั้นตอนวงกลม…ไว้ในมุมไหนมุมหนึ่ง ให้ทุกคนทำให้ทุกคนเชื่อม"): a small progress wheel in a
- * corner of every page until each step is done. A press lists the steps: notifications on this device, the bookkeeping
+ * corner of every page until each step is done. A press lists the steps: LINE, the bookkeeping
  * sheet (a Google Sheet made for them, which then fills itself, or an Excel file to download), and records they already
- * keep. Gone by itself when all are done.
+ * keep. Gone by itself when all are done. Notifications on this device left the wheel (owner, 2026-12-04: "เอาการแจ้งเตือน
+ * อันนี้ออก ... ไม่ต้องการแล้ว"): LINE brings the reminders; Settings › การแจ้งเตือน still turns them on.
  */
 export default function SetupWheel(props: SetupWheelProps) {
   return wanted() ? <Wheel {...props} /> : null;
 }
 
-function Wheel({ account, place, jobs, expenses, settings, onImport, onNotifyAll, lineLinked, onConnectLine }: SetupWheelProps) {
-  const push = usePush(account);
+function Wheel({ account, place, jobs, expenses, settings, onImport, lineLinked, onConnectLine }: SetupWheelProps) {
   const labs = useLabs(account);
   const labsLoaded = useLabsLoaded(account);
   const sheetsOpen = labOn(labs, 'sheets') && labOn(labs, 'templates');
@@ -80,19 +75,16 @@ function Wheel({ account, place, jobs, expenses, settings, onImport, onNotifyAll
   }, [account, sheetsOpen]);
   const close = React.useCallback(() => { setOpen(false); trigger.current?.focus(); }, []);
 
-  // A browser that cannot notify at all is not asked to.
-  const pushCounts = !['unsupported', 'in-app', 'loading'].includes(push.status);
   const sheetCounts = labOn(labs, 'templates');
   const lineCounts = Boolean(onConnectLine);
   const steps = [
     ...(lineCounts ? [Boolean(lineLinked)] : []),
-    ...(pushCounts ? [push.status === 'on'] : []),
     ...(sheetCounts ? [Boolean(google?.file) || excel] : []),
     brought || jobs.length >= RECORDS_DONE_AT,
   ];
   const done = steps.filter(Boolean).length, total = steps.length;
   // Wait for every answer, so the wheel arrives once with the right figure.
-  if (push.status === 'loading' || !labsLoaded || (sheetsOpen && !google)) return null;
+  if (!labsLoaded || (sheetsOpen && !google)) return null;
   if (done === total && !open) return null;
   const left = total - done;
   return (
@@ -110,7 +102,6 @@ function Wheel({ account, place, jobs, expenses, settings, onImport, onNotifyAll
       {open && createPortal(
         <Steps anchor={trigger.current} place={place} done={done} total={total} onClose={close}>
           {lineCounts && <LineStep linked={Boolean(lineLinked)} onConnect={() => { close(); onConnectLine?.(); }} />}
-          {pushCounts && <NotifyStep push={push} onAll={onNotifyAll} />}
           {sheetCounts && <SheetStep account={account} google={sheetsOpen ? google : null} excel={excel} jobs={jobs} expenses={expenses} settings={settings} />}
           <RecordsStep account={account} google={sheetsOpen ? google : null} finished={brought || jobs.length >= RECORDS_DONE_AT}
             onImport={() => { close(); onImport(); }} />
@@ -179,18 +170,6 @@ function LineStep({ linked, onConnect }: { linked: boolean; onConnect: () => voi
     <Step id="setup-line" icon={<span className="setup-logo is-line" aria-hidden="true">LINE</span>} title={tr("เชื่อม LINE")}
       text={tr("จดงาน ส่งสลิป และรับแจ้งเตือนในแชท LINE ใช้ได้ทุกบัญชี")} finished={linked ? tr("เชื่อมแล้ว") : null}>
       <div className="setup-actions"><button type="button" className={uiPrimaryButton} onClick={onConnect} data-testid="setup-line-connect">{tr("เชื่อม LINE")}</button></div>
-    </Step>
-  );
-}
-
-function NotifyStep({ push, onAll }: { push: ReturnType<typeof usePush>; onAll: () => void }) {
-  return (
-    <Step id="setup-push" icon={<BellTile size={32} />} title={tr("แจ้งเตือนบนเครื่องนี้")} text={tr("เตือนวันส่งงานและวันรับเงิน ใช้ได้ฟรี")}
-      finished={push.status === 'on' ? tr("เปิดแล้ว") : null}>
-      {push.status === 'off' && <div className="setup-actions"><button type="button" className={uiPrimaryButton} disabled={push.busy} onClick={() => { void push.enable(); onAll(); }}>{push.busy ? tr("กำลังเปิด…") : tr("เปิดแจ้งเตือน")}</button></div>}
-      {push.status === 'ios-install' && <PushHelp status="ios-install" />}
-      {push.status === 'blocked' && <PushHelp status="blocked" />}
-      {push.error !== null && <p role="alert" className="push-note is-red">{push.error || tr("เปิดการแจ้งเตือนไม่สำเร็จ กรุณาลองอีกครั้ง")}</p>}
     </Step>
   );
 }
