@@ -90,7 +90,7 @@ export default function LineQuickStart({ mobile, initialName, initialUse, keep, 
               <p className="lq-consent">
                 {tr("กดปุ่มนี้คือยอมรับ")} <a href="/terms.html" target="_blank" rel="noopener noreferrer">{tr("เงื่อนไขการใช้งาน")}</a>{' '}{tr("และ")}{' '}
                 <a href="/privacy.html" target="_blank" rel="noopener noreferrer">{tr("นโยบายความเป็นส่วนตัว")}</a>{' '}
-                {tr("ข้อมูลใช้เพื่อตอบคุณเท่านั้น ไม่ถูกนำไปฝึก AI เลขาบันทึกเมื่อคุณกดยืนยันเท่านั้น ไม่ต้องใช้อีเมล")}
+                {tr("ข้อมูลใช้เพื่อตอบคุณเท่านั้น ไม่ถูกนำไปฝึก AI รายการที่บันทึกแก้ไขหรือลบได้ทุกเมื่อ ไม่ต้องใช้อีเมล")}
               </p>
               {error && <p className="wob-error" role="alert"><AlertCircle size={15} aria-hidden="true" />{error}</p>}
               {onHaveAccount && <button type="button" className="wob-have-account" onClick={onHaveAccount} disabled={busy} data-testid="line-have-account">{tr("เคยใช้บนเว็บแล้ว? เชื่อมบัญชีเดิม")}</button>}

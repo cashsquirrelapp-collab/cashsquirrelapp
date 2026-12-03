@@ -90,7 +90,7 @@ export const onboarding: Record<string, string> = {
   "ก่อนเริ่ม อ่านสั้น ๆ ครับ": "One short read before you start",
   "วิธีที่เราดูแลข้อมูลของคุณ": "How we look after your data",
   "ข้อมูลใช้เพื่อตอบคุณเท่านั้น ใช้บริการ AI แบบธุรกิจ และไม่ถูกนำไปฝึก AI": "Your data is used only to answer you, through business AI services, and is never used to train AI",
-  "เลขาไม่บันทึกเอง จะส่งการ์ดให้คุณตรวจและกดยืนยันก่อนทุกครั้ง": "The assistant never saves on its own: it sends you a card to check and confirm every time",
+  "รายการใหม่ที่จดใน LINE บันทึกทันทีพร้อมการ์ดสรุป แก้ไขหรือลบได้ทุกเมื่อ ส่วนการแก้หรือลบรายการเดิม เลขาจะถามยืนยันก่อนทุกครั้ง": "New records in LINE are saved at once with a summary card, and you can edit or delete them any time. Before changing or deleting an existing record, the assistant always asks you to confirm.",
   "เลขาตอบผิดได้บ้าง โปรดตรวจตัวเลขสำคัญ คำตอบไม่ใช่คำปรึกษาทางภาษีหรือกฎหมาย": "The assistant can be wrong: check important figures. Answers are not tax or legal advice",
   "เปลี่ยนใจได้ทุกเมื่อที่ ตั้งค่า › ความยินยอม": "Change your mind any time in Settings › Consent",
   "ยอมรับเงื่อนไขการใช้งานและนโยบายความเป็นส่วนตัว": "I accept the terms of use and the privacy policy",
@@ -139,7 +139,7 @@ export const onboarding: Record<string, string> = {
   // One-tap sign-up in LINE (LineQuickStart.tsx, 2026-11-13)
   "กดปุ่มนี้คือยอมรับ": "Pressing it accepts the",
   "กรุณาใส่ชื่ออย่างน้อย 2 ตัวอักษร": "Please enter a name of at least 2 letters",
-  "ข้อมูลใช้เพื่อตอบคุณเท่านั้น ไม่ถูกนำไปฝึก AI เลขาบันทึกเมื่อคุณกดยืนยันเท่านั้น ไม่ต้องใช้อีเมล": "Your data is used only to answer you and never trains AI. The assistant saves only when you confirm. No email needed",
+  "ข้อมูลใช้เพื่อตอบคุณเท่านั้น ไม่ถูกนำไปฝึก AI รายการที่บันทึกแก้ไขหรือลบได้ทุกเมื่อ ไม่ต้องใช้อีเมล": "Your data is used only to answer you and never trains AI. You can edit or delete any record any time. No email needed",
   "จะเก็บเป็นรายการแรก": "Kept as your first record",
   "ยอมรับและเริ่มใช้งาน": "Accept and start",
   "เงื่อนไขการใช้งาน": "terms of use",

@@ -3,16 +3,15 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   AlertCircle, ArrowLeft, ArrowRight, BookOpen, Briefcase, Building2, Camera, ChartLine, Check, Code, Compass, FileSpreadsheet, FileText,
-  Calculator, CircleDashed, GraduationCap, Landmark, Laptop, ListChecks, Megaphone, MessageCircle, Mic, NotebookPen, Plus, Receipt, Scissors, Settings2, Sheet, ShieldCheck, Smartphone, Store, Wallet, X, type LucideIcon,
+  Calculator, GraduationCap, Landmark, Laptop, ListChecks, Megaphone, MessageCircle, Mic, Plus, Receipt, Scissors, Settings2, ShieldCheck, Store, Wallet, X, type LucideIcon,
 } from 'lucide-react';
 import { tr, T } from '../../i18n/tr';
 import {
-  EXCLUSIVE_GOAL, GOALS, OCCUPATIONS, ONBOARDING_STEPS, OTHER_TEXT_MAX, RECORD_PLACES, UNRELEASED_GOALS, WORK_TYPES, answersOf, toggleGoal, toggleOccupation,
-  type GoalId, type OccupationId, type OnboardingAnswers, type OnboardingRecord, type RecordPlaceId, type WorkTypeId,
+  EXCLUSIVE_GOAL, GOALS, OCCUPATIONS, OTHER_TEXT_MAX, UNRELEASED_GOALS, WORK_TYPES, answersOf, toggleGoal, toggleOccupation,
+  type GoalId, type OccupationId, type OnboardingAnswers, type OnboardingRecord, type WorkTypeId,
 } from '../../../../shared/onboarding';
 import { Mascot } from '../../components/mascot/Mascot';
 import { OnboardingBackdrop, type BackdropCard } from './OnboardingBackdrop';
-import { PARTNER_LOGOS } from '../../components/brand/PartnerLogo';
 import './onboarding.css';
 
 // Welcome Onboarding (owner brief, 2026-10-28): four short questions after the first sign-in, on the whole screen of
@@ -51,10 +50,6 @@ const GOAL_NOTES: Partial<Record<GoalId, string>> = {
   cashflow_overview: T("ภาพรวมเงินเข้าออก และกำไรแต่ละงาน"), tax: T("ตามใบ 50 ทวิ และถามเรื่องภาษีได้"),
   my_sheet: T("ใช้ไฟล์เดิมของคุณ ไม่ต้องย้ายไปไหน"), accountant: T("สรุปเป็น Excel พร้อมเอกสารครบ"),
 };
-const RECORD_LABELS: Record<RecordPlaceId, string> = {
-  google_sheets: T("Google Sheets"), excel: T("Excel"), notebook: T("สมุด / โน้ตในมือถือ"), other_app: T("แอปบัญชีอื่น"),
-  by_accountant: T("มีนักบัญชีทำให้"), none: T("ยังไม่ได้จด"),
-};
 const WORK_ICONS: Record<WorkTypeId, LucideIcon> = { freelance: Laptop, business_owner: Building2, accounting_office: Calculator, employee: Briefcase, student: BookOpen, other: Plus };
 const OCCUPATION_ICONS: Record<OccupationId, LucideIcon> = {
   content_creator: Mic, video_graphic: Scissors, developer_digital: Code, marketing: Megaphone, photo_video: Camera,
@@ -63,9 +58,6 @@ const OCCUPATION_ICONS: Record<OccupationId, LucideIcon> = {
 const GOAL_ICONS: Record<GoalId, LucideIcon> = {
   record_chat: MessageCircle, receipts: Receipt, receivables: Wallet, documents: FileText, cashflow_overview: ChartLine,
   tax: Landmark, my_sheet: FileSpreadsheet, accountant: Calculator, exploring: Compass,
-};
-const RECORD_ICONS: Record<RecordPlaceId, LucideIcon> = {
-  google_sheets: Sheet, excel: FileSpreadsheet, notebook: NotebookPen, other_app: Smartphone, by_accountant: Briefcase, none: CircleDashed,
 };
 // Where these Thai labels may break on a narrow tile; left alone, the browser splits words such as รายจ่าย or ค้างรับ.
 // The parts join back to the label exactly; English labels are not listed and wrap as usual.
@@ -96,15 +88,17 @@ const QUESTIONS = [
   { title: T("ตอนนี้คุณทำงานรูปแบบไหน?"), sub: T("เลือก 1 ข้อ") },
   { title: T("คุณทำงานด้านไหนบ้าง?"), sub: T("เลือกได้มากกว่า 1 ข้อ") },
   { title: T("อยากให้ Krarok ช่วยเรื่องไหนบ้าง?"), sub: T("เลือกเรื่องที่ตอนนี้ยุ่งยากสำหรับคุณ เลือกได้หลายข้อ") },
-  { title: T("ตอนนี้คุณจดรายรับรายจ่ายไว้ที่ไหน?"), sub: T("เลือกที่ใช้เป็นหลัก 1 ข้อ") },
 ];
+// Where records are kept is no longer asked (owner, 2026-12-04: "คำถามที่ไม่ได้เอา data ไว้ทำต่อไม่ต้องถาม"; nothing used the
+// answer): the name and three questions, and in LINE the agreements. Old records are offered on LINE's start-steps card.
+const QUESTION_STEPS = QUESTIONS.length + 1;
 // Signing up inside LINE (owner, 2026-11-13: "อยากให้มันเป็น UI ทรานซิชั่นเหมือนที่เราทำในเว็บไซต์", then "แบบสอบถาม ...
 // เหมือนใน .com ... ถามกี่ข้อก็ว่ากันไป"): the first run's own five steps, then one more for the agreements
 // (shared/consents.ts terms, ai and line, in the reassuring words of AiConsent.tsx, protections first).
 const LINE_AGREE = { title: T("ก่อนเริ่ม อ่านสั้น ๆ ครับ"), sub: T("วิธีที่เราดูแลข้อมูลของคุณ") };
 const LINE_PROMISES: { icon: LucideIcon; text: string }[] = [
   { icon: ShieldCheck, text: T("ข้อมูลใช้เพื่อตอบคุณเท่านั้น ใช้บริการ AI แบบธุรกิจ และไม่ถูกนำไปฝึก AI") },
-  { icon: ListChecks, text: T("เลขาไม่บันทึกเอง จะส่งการ์ดให้คุณตรวจและกดยืนยันก่อนทุกครั้ง") },
+  { icon: ListChecks, text: T("รายการใหม่ที่จดใน LINE บันทึกทันทีพร้อมการ์ดสรุป แก้ไขหรือลบได้ทุกเมื่อ ส่วนการแก้หรือลบรายการเดิม เลขาจะถามยืนยันก่อนทุกครั้ง") },
   { icon: AlertCircle, text: T("เลขาตอบผิดได้บ้าง โปรดตรวจตัวเลขสำคัญ คำตอบไม่ใช่คำปรึกษาทางภาษีหรือกฎหมาย") },
   { icon: Settings2, text: T("เปลี่ยนใจได้ทุกเมื่อที่ ตั้งค่า › ความยินยอม") },
 ];
@@ -195,10 +189,9 @@ export default function WelcomeOnboarding({ mode, mobile, accountName = '', prev
   const nameError = nameTried && !nameOk
     ? (trimmed ? tr("ชื่อต้องมีอย่างน้อย {0} ตัวอักษร", NAME_MIN) : tr("กรุณาใส่ชื่อที่อยากให้เราเรียก"))
     : '';
-  // The first run adds step 5, the question about old records; from Settings there are the four kept answers only.
-  // The name and four questions everywhere; in LINE one more step for the agreements.
-  const totalSteps = line ? ONBOARDING_STEPS + 1 : ONBOARDING_STEPS;
-  const agreeStep = line && step === ONBOARDING_STEPS;
+  // The name and three questions everywhere; in LINE one more step for the agreements.
+  const totalSteps = line ? QUESTION_STEPS + 1 : QUESTION_STEPS;
+  const agreeStep = line && step === QUESTION_STEPS;
   const goalChoices = GOALS.filter(goal => showUnreleased || !UNRELEASED_GOALS.includes(goal.id));
   const last = step === totalSteps - 1;
   // "คุณ" before the name (none in English), with a space before a name in Latin letters: คุณ CEO Park, not คุณCEO Park.
@@ -249,7 +242,7 @@ export default function WelcomeOnboarding({ mode, mobile, accountName = '', prev
   };
   const skip = async () => {
     if (busy) return;
-    if (line) { setSkippedAt(step + 1); setStep(ONBOARDING_STEPS); setError(''); return; }
+    if (line) { setSkippedAt(step + 1); setStep(QUESTION_STEPS); setError(''); return; }
     setBusy('skip'); setError('');
     try { await onSkip(result(step + 1)); }
     catch { setError(tr("บันทึกไม่สำเร็จ กรุณาลองอีกครั้ง")); }
@@ -359,13 +352,6 @@ export default function WelcomeOnboarding({ mode, mobile, accountName = '', prev
         {goalChoices.map(goal => tile(goal.id, GOAL_ICONS[goal.id], tr(GOAL_LABELS[goal.id]), answers.goals.includes(goal.id), 'check',
           () => setAnswers(value => ({ ...value, goals: toggleGoal(value.goals, goal.id) })),
           goal.id === EXCLUSIVE_GOAL ? { note: tr("เลือกข้อนี้แล้ว ข้ออื่นจะถูกเอาออก"), wide: true } : { note: GOAL_NOTES[goal.id] ? tr(GOAL_NOTES[goal.id]!) : undefined }))}
-      </ul>
-    </div>,
-    <div key="records">
-      <ul className={`wob-grid${mobile ? ' is-rows' : ''}`} role="radiogroup" aria-labelledby={titleId}>
-        {RECORD_PLACES.map(place => tile(place.id, RECORD_ICONS[place.id], tr(RECORD_LABELS[place.id]), answers.recordsIn === place.id, 'radio',
-          () => setAnswers(value => ({ ...value, recordsIn: value.recordsIn === place.id ? null : place.id })),
-          { name: 'wob-records', logo: place.id === 'google_sheets' ? PARTNER_LOGOS.sheets : place.id === 'excel' ? PARTNER_LOGOS.excel : undefined }))}
       </ul>
     </div>,
   ][step];

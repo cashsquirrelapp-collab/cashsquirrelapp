@@ -559,7 +559,8 @@ test('LINE on phones and in dark mode: the drawer shows the thread first, cards 
   await side.locator('.asx-side-item.is-line').click();
   await expect(chat.locator('.lnc')).toHaveCount(3);
   await expect(chat.locator('.asx-bar .asx-dot')).toHaveCount(0);
-  for (const width of await chat.locator('.lnc').evaluateAll(list => list.map(el => el.getBoundingClientRect().width))) expect(width).toBeGreaterThanOrEqual(244);
+  // The cards grow into place as the thread opens: measured once they have arrived (a read mid-way gave 43px).
+  await expect.poll(async () => Math.min(...await chat.locator('.lnc').evaluateAll(list => list.map(el => el.getBoundingClientRect().width))), { timeout: 5000 }).toBeGreaterThanOrEqual(244);
   await checkTopSquirrel(page, 62);
   // Amounts stay on one line on a phone.
   for (const box of await chat.locator('.lnc-metric-value').evaluateAll(list => list.map(el => { const r = el.getBoundingClientRect(); return r.height / parseFloat(getComputedStyle(el).lineHeight); }))) expect(box).toBeLessThan(1.5);

@@ -54,9 +54,9 @@ for (const device of [{ name: 'phone', width: 390 }, { name: 'iPad', width: 768 
     await page.locator('#wob-name').fill('ปาร์ค');
     await page.locator('.wob-go').click();
 
-    // Steps 2-5: the website's own first-run questions, ข้ามก่อน included.
+    // Steps 2-4: the website's own first-run questions, ข้ามก่อน included (where records are kept was cut 2026-12-04).
     await expect(page.getByRole('heading', { name: 'ตอนนี้คุณทำงานรูปแบบไหน?' })).toBeVisible();
-    await expect(page.getByText('ข้อ 2 จาก 6')).toBeVisible();
+    await expect(page.getByText('ข้อ 2 จาก 5')).toBeVisible();
     await expect(page.getByRole('button', { name: 'ข้ามก่อน' })).toBeVisible();
     await page.getByText('เจ้าของกิจการ / เอเจนซี / โปรดักชัน').click();
     await page.waitForTimeout(1000);
@@ -76,13 +76,8 @@ for (const device of [{ name: 'phone', width: 390 }, { name: 'iPad', width: 768 
     expect(await textOverlapIssues(page)).toEqual([]);
     await page.screenshot({ path: `test-results/line-start-goals-${device.name}.png`, fullPage: true });
     await page.locator('.wob-next').click();
-    // Off the real site the Sheets goal is offered (the test server is not krarok.com).
-    await expect(page.getByRole('heading', { name: 'ตอนนี้คุณจดรายรับรายจ่ายไว้ที่ไหน?' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'ข้ามก่อน' })).toBeVisible();
-    await page.getByText('Google Sheets').click();
-    await page.locator('.wob-next').click();
 
-    // Step 6: the agreements, protections first; nothing is sent until ticked.
+    // Step 5: the agreements, protections first; nothing is sent until ticked.
     await expect(page.getByRole('heading', { name: 'ก่อนเริ่ม อ่านสั้น ๆ ครับ' })).toBeVisible();
     await expect(page.getByText('ข้อสุดท้าย')).toBeVisible();
     await expect(page.getByText('ไม่ถูกนำไปฝึก AI')).toBeVisible();
@@ -102,7 +97,7 @@ for (const device of [{ name: 'phone', width: 390 }, { name: 'iPad', width: 768 
     await page.waitForURL(/liff-add\.html\?done=1/, { timeout: 15_000 });
     await expect.poll(() => page.evaluate(() => (window as any).__closed)).toBe(1);
     expect(sent.find(item => item.url === 'line-signup')?.body).toEqual({ idToken: 'token', name: 'ปาร์ค', workType: 'business_owner',
-      occupations: ['photo_video', 'content_creator'], goals: ['receivables'], recordsIn: 'google_sheets', agreed: true });
+      occupations: ['photo_video', 'content_creator'], goals: ['receivables'], agreed: true });
     expect(await page.evaluate(() => sessionStorage.getItem('krarok_line_signup'))).toBeNull();
   });
 }

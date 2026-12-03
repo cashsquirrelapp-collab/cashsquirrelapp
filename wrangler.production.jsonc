@@ -73,6 +73,10 @@
     // Free / Plus / Pro (owner, 2026-11-15): an account without a paid plan chats with เลขา in the app and in LINE on 100
     // tokens a month, refilled on the 1st with no carry-over (backend/src/services/lineFirst.ts). 0 or unset turns it off.
     "FREE_MONTHLY_TOKENS": "100",
+    // Sign up inside LINE (owner, 2026-12-04: "แอดไลน์ปุ๊บเชื่อมต่อปั๊บ ... ไม่ต้องเชื่อมต่ออีเมล"): a new friend gets the
+    // greeting with เริ่มใช้งานฟรี, signs up on one screen in LINE (no email, no password) and lands on the start-steps
+    // card (backend/src/services/lineFirst.ts, lineStartSteps.ts). Remove the line to go back to sign-up on the website.
+    "LINE_SIGNUP": "enabled",
     // ฟีเจอร์ทดลอง phase 2, Google Sheets (backend/src/services/googleSheets.ts). Public values only. Until the owner sets
     // GOOGLE_CLIENT_SECRET, GOOGLE_TOKEN_KEY and GOOGLE_PICKER_API_KEY here (wrangler secret put … -c
     // wrangler.production.jsonc), the panel says the connection is not ready and nothing reaches Google.

@@ -131,23 +131,13 @@ test('a new account: four steps in order, "อื่น ๆ" opens a box, the ex
   await expect(goals.getByRole('checkbox', { name: /ยังไม่แน่ใจ/ })).not.toBeChecked();
   expect(await textOverlapIssues(page)).toEqual([]);
   await page.screenshot({ path: info.outputPath('onboarding-1280-step4.png') });
-  const barOnStep4 = (await step(page).boundingBox())!.y;
-  await box.getByRole('button', { name: 'ถัดไป' }).click();
-
-  // Step 5 (welcome-v2, owner 2026-11-13): where the records are kept today, one pick, ข้ามก่อน as on the others.
-  await expect(step(page)).toHaveAttribute('aria-valuenow', '5');
-  await expect(step(page)).toHaveAttribute('aria-valuemax', '5');
+  // Step 4 is the last since 2026-12-04 (where records are kept is no longer asked).
+  await expect(step(page)).toHaveAttribute('aria-valuemax', '4');
   await expect(box.getByText('ข้อสุดท้าย')).toBeVisible();
-  expect((await step(page).boundingBox())!.y).toBe(barOnStep4);
-  await expect(box.getByRole('heading', { name: 'ตอนนี้คุณจดรายรับรายจ่ายไว้ที่ไหน?' })).toBeVisible();
-  await expect(box.getByRole('radiogroup').getByRole('radio')).toHaveCount(6);
-  await expect(box.getByRole('button', { name: 'ข้ามก่อน' })).toBeVisible();
-  await box.getByRole('radiogroup').getByText('Excel', { exact: true }).click();
-  expect(await textOverlapIssues(page)).toEqual([]);
-  await page.screenshot({ path: info.outputPath('onboarding-1280-step5.png') });
+  await expect(box.getByRole('heading', { name: 'ตอนนี้คุณจดรายรับรายจ่ายไว้ที่ไหน?' })).toHaveCount(0);
   await box.getByRole('button', { name: 'เริ่มใช้งาน' }).click();
   await expect(box).toHaveCount(0);
-  // Nothing opens after it (the import was the old step 5), and the overview has no card for it.
+  // Nothing opens after it, and the overview has no card for it.
   await expect(importChat(page)).toHaveCount(0);
   await expect(page.getByTestId('import-invite')).toHaveCount(0);
 
@@ -156,7 +146,7 @@ test('a new account: four steps in order, "อื่น ๆ" opens a box, the ex
   const kept = mock.saved.settings.at(-1);
   expect(kept.onboarding).toMatchObject({
     version: 'welcome-v2', status: 'COMPLETED', work_type: 'other', work_type_other: 'ช่างแต่งหน้า',
-    occupations: ['content_creator', 'marketing', 'other'], occupation_other: 'งานแต่งงาน', goals: ['documents', 'tax'], records_in: 'excel',
+    occupations: ['content_creator', 'marketing', 'other'], occupation_other: 'งานแต่งงาน', goals: ['documents', 'tax'],
   });
   expect(kept.profileSetupCompleted).toBe(true);
   // A reload never asks again.
@@ -227,12 +217,7 @@ test('390px phone: the whole screen, step 1 as few things as possible, ถัด
   await box.getByRole('group').getByText('รู้ว่าเดือนนี้ได้กำไรเท่าไร').click();
   expect(await textOverlapIssues(page)).toEqual([]);
   await page.screenshot({ path: info.outputPath('onboarding-390-step4.png') });
-  await next.click();
-  await expect(step(page)).toHaveAttribute('aria-valuenow', '5');
-  await box.getByRole('radiogroup').getByText('Google Sheets').click();
   expect((await box.getByRole('button', { name: 'เริ่มใช้งาน' }).boundingBox())!.y).toBeGreaterThan(740);
-  expect(await textOverlapIssues(page)).toEqual([]);
-  await page.screenshot({ path: info.outputPath('onboarding-390-step5.png') });
   await box.getByRole('button', { name: 'เริ่มใช้งาน' }).click();
   await expect(box).toHaveCount(0);
   await expect.poll(() => mock.saved.settings.at(-1)?.onboarding?.goals).toEqual(['cashflow_overview']);
@@ -286,13 +271,13 @@ test('look A: floating cards, the name in the LINE card, the goal cards light up
   await box.getByRole('button', { name: 'ถัดไป' }).click();
   // the questions: the cards fade back, the title says which question this is
   await expect(box.locator('.wob-backdrop')).toHaveClass(/is-quiet/);
-  await expect(box.getByText('ข้อ 2 จาก 5')).toBeVisible();
+  await expect(box.getByText('ข้อ 2 จาก 4')).toBeVisible();
   await box.getByRole('button', { name: 'ถัดไป' }).click();
   await box.getByRole('group').getByText('คอนเทนต์ครีเอเตอร์').click();
   await box.getByRole('group').getByText('การตลาด / โฆษณา').click();
   await expect(box.locator('.wob-count')).toHaveText('เลือกแล้ว 2');
   await box.getByRole('button', { name: 'ถัดไป' }).click();
-  await expect(box.getByText('ข้อ 4 จาก 5')).toBeVisible();
+  await expect(box.getByText('ข้อสุดท้าย')).toBeVisible();
   await box.getByRole('group').getByText('ตามเงินที่ลูกค้ายังไม่จ่าย').click();
   await box.getByRole('group').getByText('ออกใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ').click();
   await expect(box.locator('.wob-card.is-lit')).toHaveCount(2);
@@ -301,10 +286,6 @@ test('look A: floating cards, the name in the LINE card, the goal cards light up
   await page.waitForTimeout(900);
   expect(await textOverlapIssues(page)).toEqual([]);
   await page.screenshot({ path: info.outputPath('look-a-1280-step4.png') });
-  await box.getByRole('button', { name: 'ถัดไป' }).click();
-  await expect(box.getByText('ข้อสุดท้าย')).toBeVisible();
-  await expect(box.locator('.wob-card.is-lit')).toHaveCount(0);
-  await box.getByRole('radiogroup').getByText('Google Sheets').click();
   await box.getByRole('button', { name: 'เริ่มใช้งาน' }).click();
   await expect(box.getByText('พร้อมแล้วครับ')).toBeVisible();
   await page.screenshot({ path: info.outputPath('look-a-1280-done.png') });
@@ -336,22 +317,19 @@ for (const [width, height] of [[1024, 768], [768, 1024], [375, 667]] as const) {
   });
 }
 
-// Step 5 (welcome-v2, owner 2026-11-13): where the records are kept today replaces "move your old records in?"; the
-// answer is kept and nothing opens after it.
+// Where the records are kept is no longer asked (owner, 2026-12-04): four steps, and the answer is not saved.
 for (const [width, height] of [[1280, 860], [390, 844]] as const) {
-  test(`step 5 at ${width}px: where the records are kept is saved, and nothing opens after it`, async ({ page }, info) => {
+  test(`at ${width}px the questions end on step 4 and nothing about old records is asked`, async ({ page }) => {
     const mock = await open(page, { width, height });
     const box = dialog(page);
     await box.getByLabel('ชื่อที่ให้เลขากระรอกเรียก').fill('มายด์');
-    for (let i = 0; i < 4; i += 1) await box.getByRole('button', { name: 'ถัดไป' }).last().click();
-    await expect(box.getByRole('heading', { name: 'ตอนนี้คุณจดรายรับรายจ่ายไว้ที่ไหน?' })).toBeVisible();
-    await box.getByRole('radiogroup').getByText('มีนักบัญชีทำให้').click();
-    await expect(box.getByRole('radio', { checked: true })).toHaveCount(1);
-    expect(await textOverlapIssues(page)).toEqual([]);
-    await page.screenshot({ path: info.outputPath(`records-step5-${width}.png`) });
+    for (let i = 0; i < 3; i += 1) await box.getByRole('button', { name: 'ถัดไป' }).last().click();
+    await expect(box.getByText('ข้อสุดท้าย')).toBeVisible();
+    await expect(box.getByRole('heading', { name: 'ตอนนี้คุณจดรายรับรายจ่ายไว้ที่ไหน?' })).toHaveCount(0);
     await box.getByRole('button', { name: 'เริ่มใช้งาน' }).last().click();
     await expect(box).toHaveCount(0, { timeout: 8000 });
-    await expect.poll(() => mock.saved.settings.at(-1)?.onboarding?.records_in).toBe('by_accountant');
+    await expect.poll(() => mock.saved.settings.at(-1)?.onboarding?.status).toBe('COMPLETED');
+    expect(mock.saved.settings.at(-1)?.onboarding?.records_in ?? null).toBeNull();
     await expect(importChat(page)).toHaveCount(0);
   });
 }
@@ -385,11 +363,9 @@ test('Settings: the answers open again with what was chosen, and saving changes 
   await expect(box.getByRole('checkbox', { name: 'ครู / ติวเตอร์ / โค้ช' })).toBeChecked();
   await box.getByRole('button', { name: 'ถัดไป' }).click();
   await expect(box.getByRole('checkbox', { name: /ยังไม่แน่ใจ/ })).toBeChecked();
-  // From Settings: the same five steps, ending on where the records are kept (empty for a welcome-v1 answer).
-  await box.getByRole('button', { name: 'ถัดไป' }).click();
-  await expect(step(page)).toHaveAttribute('aria-valuemax', '5');
+  // From Settings: the same four steps, ending on the goals.
+  await expect(step(page)).toHaveAttribute('aria-valuemax', '4');
   await expect(box.getByText('ข้อสุดท้าย')).toBeVisible();
-  await expect(box.getByRole('radio', { checked: true })).toHaveCount(0);
   expect(await textOverlapIssues(page)).toEqual([]);
   await box.getByRole('button', { name: 'บันทึก' }).click();
   await expect(box).toHaveCount(0);

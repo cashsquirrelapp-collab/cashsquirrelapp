@@ -98,6 +98,8 @@ export interface NudgeDeps {
   state(userId: string): Promise<{ record: OnboardingRecord | null; nudges: NudgeState }>;
   saveNudges(userId: string, nudges: NudgeState): Promise<void>;
   sheetsOpen(userId: string): Promise<boolean>;
+  /** Connecting or making a sheet is Plus's and Pro's (shared/plans.ts sheets): Free is never offered a button it cannot use. */
+  canConnectSheets?(userId: string): Promise<boolean>;
   hasSheet(userId: string): Promise<boolean>;
   records(userId: string): Promise<number>;
   now(): Date;
@@ -117,7 +119,7 @@ export async function prepareNudge(lineUserId: string, deps: NudgeDeps = nudgeDe
     const now = deps.now().getTime();
     if (nudges.at && now - Date.parse(nudges.at) < GAP_MS) return none;
     const sheetDue = sheetsOpen && (!nudges.sheetLaterAt || now - Date.parse(nudges.sheetLaterAt) > 14 * DAY)
-      && (!nudges.sheetOfferedAt || now - Date.parse(nudges.sheetOfferedAt) > 3 * DAY) && !(await deps.hasSheet(userId));
+      && (!nudges.sheetOfferedAt || now - Date.parse(nudges.sheetOfferedAt) > 3 * DAY) && (!deps.canConnectSheets || await deps.canConnectSheets(userId).catch(() => false)) && !(await deps.hasSheet(userId));
     const key = nextQuestion(record, nudges);
     if (!sheetDue && !key) return none;
     return async () => {
@@ -222,6 +224,10 @@ export const nudgeDeps: NudgeDeps = {
   },
   saveNudges: (userId, nudges) => patchPrivate(userId, { lineNudges: nudges }),
   sheetsOpen: sheetsOpenFor,
+  async canConnectSheets(userId) {
+    const [{ linePlanTier }, { PLAN_LIMITS }] = await Promise.all([import('./lineAssistant.js'), import('../../../shared/plans.js')]);
+    return PLAN_LIMITS[await linePlanTier(userId)].sheets;
+  },
   async hasSheet(userId) { return Boolean((await loadGoogle(userId).catch(() => null))?.file); },
   async records(userId) {
     const db = getSupabaseAdmin();
