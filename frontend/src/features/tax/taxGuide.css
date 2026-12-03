@@ -62,3 +62,60 @@
 .tg-terms dt { font-size: 13.5px; font-weight: 700; line-height: 1.5; color: var(--text); }
 .tg-terms dd { margin: 2px 0 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
 .tg-foot { margin: 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
+
+/* The headline block (owner, 2026-12-03: "UI ยังไม่มีความน่าสนใจพอ"): the estimate large on espresso with gold, the squirrel in
+   its accountant's outfit floating at the right, chips for what to file and how long is left. Flat colour, no gradients. */
+.tg-hero { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 10px; padding: 24px 190px 22px 24px; border-radius: 26px; background: #2A1A14; color: #FFFFFF; }
+.tg-hero-char { position: absolute; right: 22px; top: 14px; width: 150px; height: auto; transform: rotate(5deg); pointer-events: none; animation: tg-pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both, tg-float 4.5s ease-in-out 0.6s infinite; }
+@keyframes tg-pop { 0% { opacity: 0; transform: rotate(-8deg) scale(0.5); } 100% { opacity: 1; transform: rotate(5deg) scale(1); } }
+@keyframes tg-float { 0%, 100% { transform: rotate(5deg) translateY(0); } 50% { transform: rotate(2deg) translateY(-6px); } }
+.tg-hero-label { margin: 0; font-size: 13px; line-height: 1.5; color: #E7D5CB; }
+.tg-hero .tg-figure { flex-direction: column; align-items: flex-start; gap: 0; margin: 0; }
+.tg-hero .tg-figure span { font-size: 16px; font-weight: 600; color: #FFFFFF; }
+.tg-hero .tg-figure b, .dark .tg-hero .tg-figure b { font-size: 48px; font-weight: 800; line-height: 1.15; letter-spacing: -0.01em; color: #FFD166; }
+.tg-hero .tg-figure b.is-good, .dark .tg-hero .tg-figure b.is-good { color: #7BE0A8; }
+.tg-hero-none { margin: 0; font-size: 15px; line-height: 1.6; color: #FFFFFF; }
+.tg-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+.tg-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: #FFFFFF; font-size: 13px; font-weight: 600; line-height: 1.5; }
+.tg-chip.is-hot { background: #E65F2B; }
+.tg-work { margin-top: 4px; border-radius: 16px; background: rgba(255, 255, 255, 0.08); padding: 0 14px; }
+.tg-work summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; font-size: 13.5px; font-weight: 600; line-height: 1.5; cursor: pointer; list-style: none; }
+.tg-work summary::-webkit-details-marker { display: none; }
+.tg-work[open] summary svg { transform: rotate(180deg); }
+.tg-hero .tg-rows > div { border-top-color: rgba(255, 255, 255, 0.14); }
+.tg-hero .tg-rows dt { color: #E7D5CB; }
+.tg-hero .tg-rows dd { color: #FFFFFF; }
+.tg-hero-small { margin: 6px 0 12px; font-size: 12.5px; line-height: 1.6; color: #E7D5CB; }
+/* The year as a road of three stops joined by a line. */
+.tg-road { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.tg-road li { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 14px 14px 14px; border-radius: 20px; background: #F3F1EE; color: #1C1917; font-size: 13px; line-height: 1.5; }
+.dark .tg-road li { background: #26221F; color: #FAFAF9; }
+.tg-road-dot { display: grid; place-items: center; width: 30px; height: 30px; margin-bottom: 6px; border-radius: 50%; background: #FFFFFF; color: #57534E; font-size: 14px; font-weight: 700; }
+.dark .tg-road-dot { background: #332D29; color: #C9C4BF; }
+.tg-road-when { font-size: 12px; color: #57534E; }
+.dark .tg-road-when, .dark .tg-road-note { color: #C9C4BF; }
+.tg-road b { font-size: 15px; font-weight: 700; line-height: 1.45; }
+.tg-road-note { color: #57534E; }
+.tg-road li.is-now { background: #E65F2B; color: #FFFFFF; }
+.tg-road li.is-now .tg-road-dot { background: #FFFFFF; color: #C24A16; }
+.tg-road li.is-now .tg-road-when, .tg-road li.is-now .tg-road-note { color: #FFE6DA; }
+.tg-road li.is-next { background: #FFE3D1; }
+.dark .tg-road li.is-next { background: #3A2418; }
+.tg-road li.is-next .tg-road-dot { background: #E65F2B; color: #FFFFFF; }
+.tg-road li.is-skip { opacity: 0.7; }
+.tg-road li.is-done .tg-road-dot { background: #1F7A4D; color: #FFFFFF; }
+/* Cards get the page's larger corners; the steps their numbers. */
+.tg .tg-card, .tg .tg-vat, .tg .tg-terms { border-radius: 22px; }
+.tg-steps li i { display: grid; place-items: center; flex: none; width: 26px; height: 26px; margin-top: 1px; border-radius: 50%; background: #E65F2B; color: #FFFFFF; font-size: 13px; font-weight: 700; font-style: normal; }
+@media (max-width: 743px) {
+  .tg-hero { padding: 20px 18px 18px; }
+  .tg-hero-label { padding-right: 110px; }
+  .tg-hero .tg-figure { padding-right: 104px; }
+  .tg-hero-char { width: 104px; right: 10px; top: 10px; }
+  .tg-hero .tg-figure b { font-size: 38px; }
+  .tg-road { grid-template-columns: minmax(0, 1fr); }
+  .tg-road li { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+  .tg-road-dot { margin-bottom: 0; }
+  .tg-road-note { flex-basis: 100%; padding-left: 40px; }
+}
+@media (prefers-reduced-motion: reduce) { .tg-hero-char { animation: none; } }
