@@ -141,7 +141,7 @@ test('English computer: drawers, menus and dialogs show no Thai', async ({ page 
   await open(page, 1280, 900, '/incomeExpense');
   await sweep(page, 'expenses', [/Add expense/, /Export/, /Manage recurring/], found);
   await open(page, 1280, 900, '/tax');
-  await sweep(page, 'tax', [/^Expenses$/, /^Allowances$/, /^Tax estimate$/, /Next/], found);
+  await sweep(page, 'tax', [/^Add allowance$/, /^Download PDF$/], found);
   await open(page, 1280, 900, '/calendar?view=calendar');
   await sweep(page, 'calendar', [/Timeline/, /Product review/, /Campaign photos/], found);
   expect([...found]).toEqual([]);

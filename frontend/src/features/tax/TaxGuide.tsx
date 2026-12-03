@@ -1,55 +1,70 @@
 import React from 'react';
-import { ArrowRight, BellRing, BookOpen, CalendarClock, CalendarDays, ChartColumn, Check, ChevronDown, CircleCheck, ExternalLink, FileText, Info, Lightbulb, Percent, SquareCheckBig, TriangleAlert, User, Users, Wallet, SlidersHorizontal } from 'lucide-react';
-import type { AppSettings, Job } from '../../../../shared/types';
-import { readBusinessProfile, WORKS } from '../../../../shared/businessProfile';
+import { ArrowRight, BellRing, BookOpen, CalendarClock, CalendarDays, ChartColumn, Check, ChevronDown, CircleCheck, ExternalLink, FileText, Info, Lightbulb, ListChecks, Percent, Plus, SlidersHorizontal, SquareCheckBig, TriangleAlert, Wallet, X } from 'lucide-react';
+import type { AppSettings } from '../../../../shared/types';
+import { WORKS } from '../../../../shared/businessProfile';
 import { taxReceiptSummaryForYear } from '../../../../shared/tax';
-import { hasGuideExtras, taxGuide, type GuideExtras, type GuideReturn, type TaxGuideInput } from '../../../../shared/taxGuide';
-import { paidYearOf, wht50StatusOf } from '../../../../shared/vaultStatus';
+import { actualAllowedFor, hasGuideExtras, taxGuide, type GuideExtras, type GuideReturn, type TaxGuide as Guide } from '../../../../shared/taxGuide';
+import { TAX_RULES } from '../../../../shared/taxRules';
 import { uiSurface, uiPrimaryButton, uiSecondaryButton } from '../../components/ui/uiStyles';
+import NumberInput from '../../components/ui/NumberInput';
 import { dateLocale, formatCurrency } from '../../utils';
 import { TaxInterview, type InterviewResult } from './TaxInterview';
 import { TaxEstimateFlow } from './TaxEstimateFlow';
-import { useVaultMaybe } from '../vault/VaultProvider';
+import { allowanceOnly, todayBangkok, type TaxModel } from './taxModel';
 import { tr, T } from '../../i18n/tr';
 import './taxGuide.css';
 
-// พาไปยื่นภาษี (owner, 2026-12-03: "ให้คนที่ไม่รู้ภาษี ... นำพาเขาไปจ่ายอย่างถูกต้อง ได้ยื่นได้ง่าย"): above the tax page's own
-// calculator, in a beginner's order: what must I file and by when, about how much, what to get ready, and whether VAT is
-// near. Everything comes from shared/taxGuide.ts (the verified rule table and the tested estimator); no model is called,
-// so showing it costs nothing. One layout that flows: two columns on computers and iPads, one on phones.
+// พาไปยื่นภาษี (owner, 2026-12-03: "ให้คนที่ไม่รู้ภาษี ... นำพาเขาไปจ่ายอย่างถูกต้อง ได้ยื่นได้ง่าย"); laid out like a tax
+// helper the owner liked (same day: "ทำหน้าตาให้มันคล้าย ๆ กัน แล้วก็ในสิ่งที่ไม่มีเพิ่มเข้าไป"), in the app's own CI: the two
+// returns side by side with their figures, the working under them, the year's income beside the settings (expenses
+// flat or actual, money outside the app, allowances), then what to prepare beside worked examples. Everything comes
+// from shared/taxGuide.ts (the verified rule table and the tested estimator); no model is called.
 
 const E_FILING = 'https://efiling.rd.go.th/rd-cms/';
-const todayBangkok = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
 const day = (key: string) => new Date(`${key}T00:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 
-export function TaxGuide({ jobs, settings, taxYear, onUpdateSettings }: {
-  jobs: Job[]; settings: AppSettings; taxYear: number; onUpdateSettings: (settings: AppSettings) => void;
+type AllowanceKey = Exclude<keyof GuideExtras, 'salaryYear' | 'salaryWht' | 'otherFirstHalf' | 'otherSecondHalf' | 'expenseMethod' | 'actualFirstHalf' | 'actualYear'>;
+interface AllowanceItem { key: AllowanceKey; label: string; hint: string; kind: 'amount' | 'count' | 'flag'; max?: number; marriedOnly?: boolean }
+const ALLOWANCES = (): AllowanceItem[] => [
+  { key: 'socialSecurity', label: tr("ประกันสังคม"), hint: tr("ตามที่จ่ายจริง"), kind: 'amount' },
+  { key: 'lifeInsurance', label: tr("ประกันชีวิต"), hint: tr("ไม่เกิน 100,000 บาท"), kind: 'amount' },
+  { key: 'healthInsurance', label: tr("ประกันสุขภาพตัวเอง"), hint: tr("ไม่เกิน 25,000 บาท รวมประกันชีวิตไม่เกิน 100,000 บาท"), kind: 'amount' },
+  { key: 'parentsHealthInsurance', label: tr("ประกันสุขภาพพ่อแม่"), hint: tr("ไม่เกิน 15,000 บาท"), kind: 'amount' },
+  { key: 'spouseNoIncome', label: tr("คู่สมรสไม่มีรายได้"), hint: tr("60,000 บาท"), kind: 'flag', marriedOnly: true },
+  { key: 'children', label: tr("บุตร"), hint: tr("คนละ 30,000 บาท"), kind: 'count', max: 9 },
+  { key: 'laterChildren', label: tr("บุตรคนที่ 2 ขึ้นไปที่เกิดตั้งแต่ปี 2561"), hint: tr("ได้เพิ่มอีกคนละ 30,000 บาท"), kind: 'count', max: 9 },
+  { key: 'parents', label: tr("พ่อแม่อายุ 60 ปีขึ้นไป"), hint: tr("ท่านละ 30,000 บาท รายได้ไม่เกิน 30,000 บาทต่อปี"), kind: 'count', max: 4 },
+  { key: 'disabledCare', label: tr("ดูแลคนพิการหรือทุพพลภาพ"), hint: tr("คนละ 60,000 บาท"), kind: 'count', max: 9 },
+  { key: 'rmf', label: tr("กองทุน RMF"), hint: tr("ไม่เกิน 30% ของเงินได้"), kind: 'amount' },
+  { key: 'thaiEsg', label: tr("กองทุน Thai ESG"), hint: tr("ไม่เกิน 30% ของเงินได้ และไม่เกิน 300,000 บาท"), kind: 'amount' },
+  { key: 'pensionInsurance', label: tr("ประกันชีวิตแบบบำนาญ"), hint: tr("ไม่เกิน 15% ของเงินได้ และไม่เกิน 200,000 บาท"), kind: 'amount' },
+  { key: 'providentFund', label: tr("กองทุนสำรองเลี้ยงชีพ"), hint: tr("ไม่เกิน 15% ของค่าจ้าง"), kind: 'amount' },
+  { key: 'homeLoanInterest', label: tr("ดอกเบี้ยบ้าน"), hint: tr("ไม่เกิน 100,000 บาท"), kind: 'amount' },
+  { key: 'donationsGeneral', label: tr("เงินบริจาคทั่วไป"), hint: tr("ไม่เกิน 10% ของเงินได้หลังหักลดหย่อน"), kind: 'amount' },
+  { key: 'donationsDouble', label: tr("เงินบริจาคที่ลดหย่อนได้ 2 เท่า"), hint: tr("เช่น การศึกษา โรงพยาบาลรัฐ ผ่านระบบ e-Donation"), kind: 'amount' },
+];
+
+export function TaxGuide({ model, settings, taxYear, onUpdateSettings }: {
+  model: TaxModel; settings: AppSettings; taxYear: number; onUpdateSettings: (settings: AppSettings) => void;
 }) {
-  const vault = useVaultMaybe();
+  const { profile, married, salary, guide, input, allowances } = model;
   // The first visit opens the questions by themselves; closed, a card offers them again.
-  const [asking, setAsking] = React.useState(() => !readBusinessProfile(settings.business));
-  const profile = readBusinessProfile(settings.business);
-  const married = settings.taxGuide?.married === true;
-  const receipts = React.useMemo(() => taxReceiptSummaryForYear(jobs, taxYear), [jobs, taxYear]);
-  // 50 ทวิ still waited for, among the jobs paid in this tax year.
-  const missing = React.useMemo(() => (vault ? jobs.filter(job => paidYearOf(job) === taxYear && wht50StatusOf(job, vault.files) === 'waiting').length : 0), [jobs, taxYear, vault]);
-  const extras = settings.taxGuide?.extras;
-  const input: TaxGuideInput = { profile, married, taxYear, today: todayBangkok(), missingCertificates: missing, extras,
-    receipts: { firstHalf: { gross: receipts.firstHalf.gross, wht: receipts.firstHalf.wht }, fullYear: { gross: receipts.fullYear.gross, wht: receipts.fullYear.wht } } };
-  const guide = taxGuide(input);
-  const salary = settings.taxGuide?.salary === true;
-  const refined = hasGuideExtras(extras, married);
+  const [asking, setAsking] = React.useState(() => !profile);
+  const refined = hasGuideExtras(allowances, married);
   // After the answers, the figure (TaxEstimateFlow): 'reveal' from the interview, 'refine' from the page's own button.
   const [figure, setFigure] = React.useState<null | 'reveal' | 'refine'>(null);
   const saveInterview = (result: InterviewResult) => {
     onUpdateSettings({ ...settings, business: result.profile, taxGuide: { ...settings.taxGuide, married: result.married, salary: result.salary } });
     setAsking(false);
-    if (taxGuide({ ...input, profile: result.profile, married: result.married, extras: {} }).estimate) setFigure('reveal');
+    if (taxGuide({ ...input, profile: result.profile, married: result.married }).estimate) setFigure('reveal');
   };
-  const saveExtras = (next: GuideExtras) => { onUpdateSettings({ ...settings, taxGuide: { ...settings.taxGuide, extras: next } }); setFigure(null); };
-  const computeFigure = React.useCallback((answers: GuideExtras) => taxGuide({ ...input, extras: answers }).estimate,
+  const saveAllowances = (next: GuideExtras) => onUpdateSettings(model.update({ guide: allowanceOnly(next), allowances: [] }));
+  const saveExtras = (next: GuideExtras) => { saveAllowances(next); setFigure(null); };
+  const pageKeys = { otherFirstHalf: model.extras.otherFirstHalf, otherSecondHalf: model.extras.otherSecondHalf, expenseMethod: model.extras.expenseMethod,
+    actualFirstHalf: model.extras.actualFirstHalf, actualYear: model.extras.actualYear };
+  const computeFigure = React.useCallback((answers: GuideExtras) => taxGuide({ ...input, extras: { ...answers, ...pageKeys } }).estimate,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [profile, married, taxYear, missing, receipts]);
+    [JSON.stringify(input.receipts), JSON.stringify(pageKeys), profile, married, taxYear]);
   const incomeWords: Record<string, string> = {
     '40(2)': tr("รับงานเป็นครั้งจากผู้ว่าจ้าง (เงินได้ 40(2))"),
     '40(6)': tr("วิชาชีพอิสระ (เงินได้ 40(6))"),
@@ -66,29 +81,9 @@ export function TaxGuide({ jobs, settings, taxYear, onUpdateSettings }: {
     : item.phase === 'open' ? (item.daysLeft === 0 ? tr("วันนี้วันสุดท้าย ({0})", day(item.paperDue)) : tr("ยื่นได้แล้ว เหลืออีก {0} วัน ถึง {1}", item.daysLeft ?? 0, day(item.paperDue)))
     : tr("เลยกำหนด {0} แล้ว", day(item.paperDue));
 
-  const returnCard = (item: GuideReturn) => {
-    const v = verdict(item);
-    const yearly = item.form === 'pnd90';
-    return (
-      <article key={item.form} className={`tg-ret is-${v.tone}`} data-testid={`tax-guide-${item.form}`}>
-        <div className="tg-ret-top"><span className="tg-ret-icon" aria-hidden="true">{yearly ? <FileText size={18} /> : <CalendarDays size={18} />}</span><span className="tg-ret-tag">{v.text}</span></div>
-        <h3 className="tg-ret-title">{yearly ? tr("ยื่นภาษีประจำปี (ภ.ง.ด.90)") : tr("ยื่นภาษีครึ่งปี (ภ.ง.ด.94)")}</h3>
-        <p className="tg-ret-line"><CalendarClock size={15} aria-hidden="true" /><span>{when(item)}</span></p>
-        <p className="tg-ret-line is-soft"><Info size={15} aria-hidden="true" /><span>{item.onlineDueText ? tr("ยื่นออนไลน์ได้ถึง {0}", item.onlineDueText) : tr("วันสุดท้ายของการยื่นออนไลน์ กรมสรรพากรยังไม่ประกาศ ยึด {0} ไว้ก่อน", item.paperDueText)}</span></p>
-        <p className="tg-ret-why">{yearly
-          ? (item.must === true ? tr("ปีนี้รับเงินแล้ว {0} เกินเกณฑ์ {1} จึงต้องยื่น แม้คำนวณแล้วไม่มีภาษีต้องจ่ายก็ต้องยื่น", formatCurrency(item.income), formatCurrency(item.threshold))
-            : item.must === 'spouse' ? tr("ปีนี้รับเงินแล้ว {0} เกณฑ์ของผู้มีคู่สมรสนับรายได้สองคนรวมกัน {1}", formatCurrency(item.income), formatCurrency(item.threshold))
-            : tr("ปีนี้รับเงินแล้ว {0} ยังไม่เกินเกณฑ์ {1}", formatCurrency(item.income), formatCurrency(item.threshold)))
-          : (item.must === 'check' ? tr("เงินที่รับช่วง ม.ค. ถึง มิ.ย. รวม {0} นับเฉพาะส่วนที่เป็นกิจการของตัวเองหรือวิชาชีพอิสระ ถ้าส่วนนั้นเกิน {1} ต้องยื่น", formatCurrency(item.income), formatCurrency(item.threshold))
-            : item.must === true ? tr("รับเงินช่วง ม.ค. ถึง มิ.ย. แล้ว {0} เกินเกณฑ์ {1} จึงต้องยื่นครึ่งปี ภาษีที่จ่ายรอบนี้นำไปหักตอนยื่นประจำปีได้", formatCurrency(item.income), formatCurrency(item.threshold))
-            : tr("รับเงินช่วง ม.ค. ถึง มิ.ย. {0} ยังไม่เกินเกณฑ์ {1}", formatCurrency(item.income), formatCurrency(item.threshold)))}</p>
-        {item.must === true && <p className="tg-ret-line is-soft"><TriangleAlert size={15} aria-hidden="true" /><span>{item.phase === 'past' ? tr("ถ้ายังไม่ได้ยื่น ยื่นย้อนหลังได้ที่กรมสรรพากร อาจมีค่าปรับและเงินเพิ่ม ยิ่งยื่นเร็วยิ่งน้อย") : tr("หากไม่ยื่น อาจมีค่าปรับและเงินเพิ่ม")}</span></p>}
-      </article>
-    );
-  };
-
   // The year's stops: recording, the half-year return (only for some), the yearly return.
   const today = todayBangkok();
+  const half = guide.halfEstimate;
   const road = guide.status === 'ready' && guide.annual ? [
     { id: 'record', n: 1, when: tr("ตลอดปี"), title: tr("จดงานและเก็บใบ 50 ทวิ"), note: guide.certificates.missing > 0 ? tr("ยังขาด {0} ใบ", guide.certificates.missing) : tr("ครบแล้ว"),
       state: today > `${taxYear}-12-31` ? 'done' : 'now' },
@@ -99,7 +94,7 @@ export function TaxGuide({ jobs, settings, taxYear, onUpdateSettings }: {
   ] : [];
   const estimate = guide.estimate;
   // Last year beside this year (the owner's design): the same estimate from last year's receipts, when its rules are known.
-  const lastReceipts = React.useMemo(() => taxReceiptSummaryForYear(jobs, taxYear - 1), [jobs, taxYear]);
+  const lastReceipts = model.lastReceipts;
   const last = taxGuide({ profile, married, taxYear: taxYear - 1, today, missingCertificates: 0,
     receipts: { firstHalf: { gross: lastReceipts.firstHalf.gross, wht: lastReceipts.firstHalf.wht }, fullYear: { gross: lastReceipts.fullYear.gross, wht: lastReceipts.fullYear.wht } } }).estimate;
   const [term, setTerm] = React.useState(0);
@@ -134,7 +129,7 @@ export function TaxGuide({ jobs, settings, taxYear, onUpdateSettings }: {
         </div>
       )}
       {figure && !asking && guide.status === 'ready' && guide.annual && (
-        <TaxEstimateFlow compute={computeFigure} initial={extras ?? {}} salary={salary} married={married} gross={guide.gross} dueDay={day(guide.annual.paperDue)} start={figure}
+        <TaxEstimateFlow compute={computeFigure} initial={allowances} salary={salary} married={married} gross={guide.gross} dueDay={day(guide.annual.paperDue)} start={figure}
           onDone={saveExtras} onCancel={() => setFigure(null)} />
       )}
       {asking && <TaxInterview profile={profile} married={married} salary={salary} be={guide.be} revenue={guide.gross} onDone={saveInterview} onCancel={() => setAsking(false)} />}
@@ -148,9 +143,10 @@ export function TaxGuide({ jobs, settings, taxYear, onUpdateSettings }: {
       {guide.status === 'no_rules' && <div className={`${uiSurface} tg-empty`}><p className="tg-note">{tr("ยังไม่มีตารางกฎภาษีของปีนี้ เลือกปีภาษีอื่นด้านบน")}</p></div>}
 
       {guide.status === 'ready' && guide.annual && !asking && (<>
+        <p className="tg-banner" role="note"><TriangleAlert size={18} aria-hidden="true" /><span>{tr("ผลลัพธ์ทั้งหมดเป็นการประมาณการเบื้องต้น ไม่ใช่คำปรึกษาทางภาษี ตรวจกับเอกสารจริง สำนักงานบัญชี หรือกรมสรรพากรก่อนยื่นจริง")}</span></p>
         <div className="tg-id" data-testid="tax-guide-identity">
           <span className="tg-id-label">{tr("คุณคือ")}</span>
-          <span className="tg-id-chip">{T(WORKS.find(item => item.id === profile?.work)?.label ?? 'อื่น ๆ')}</span>
+          <span className="tg-id-chip">{tr(WORKS.find(item => item.id === profile?.work)?.label ?? 'อื่น ๆ')}</span>
           <span className="tg-id-chip is-law">{guide.income === 'mixed' ? tr("เงินได้มาตรา 40(2) และ 40(8)") : guide.income === 'unsure' ? tr("ยังไม่แน่ใจประเภทเงินได้") : tr("เงินได้มาตรา {0}", guide.income)}</span>
           {salary && <span className="tg-id-chip">{tr("มีเงินเดือนประจำ 40(1)")}</span>}
           <span className="tg-id-chip">{married ? tr("มีคู่สมรส") : tr("โสด")}</span>
@@ -158,83 +154,44 @@ export function TaxGuide({ jobs, settings, taxYear, onUpdateSettings }: {
           <button type="button" onClick={() => setAsking(true)}>{tr("ตอบใหม่")}</button>
         </div>
         {salary && !estimate?.salary && <p className="tg-hint">{tr("ตัวเลขประมาณด้านล่างยังไม่รวมเงินเดือนประจำ กด “ทำให้แม่นขึ้น” เพื่อใส่เงินเดือนทั้งปี")}</p>}
+        {guide.income === 'mixed' && <p className="tg-hint">{tr("รายได้สองแบบหักค่าใช้จ่ายไม่เท่ากัน ตอนนี้จึงยังไม่คิดตัวเลขให้ ถ้ารายได้ส่วนใหญ่เป็นแบบเดียว กด “ตอบใหม่” แล้วเลือกแบบนั้น")}</p>}
         {guide.income === 'unsure' && <p className="tg-hint">{tr("ยังไม่แน่ใจประเภทเงินได้: ดูช่อง “ประเภทเงินได้” ในใบ 50 ทวิ ที่ได้รับ ตัวเลขด้านล่างคิดแบบรับงานเป็นครั้งจากผู้ว่าจ้าง (40(2)) ไปก่อน")}</p>}
 
-        {/* The owner's own layout (2026-12-03, a drawing): the estimate with เลขากระรอก and three facts, the working under it,
-            the four things to prepare beside it; then the year's road with the two returns; then last year beside this year,
-            the tax words as chips, and the LINE reminders. The squirrel is the official accountant outfit, never redrawn. */}
-        <div className="tg-top">
-          <div className="tg-main" data-testid="tax-guide-estimate">
-            <div className="tg-hero">
-              <img className="tg-hero-char" src="/plans/outfit-plus-v1.png" alt="" aria-hidden="true" width={520} height={484} decoding="async" />
-              <div className="tg-hero-words">
-                {estimate ? (
-                  <p className="tg-figure" data-testid="tax-guide-figure">{estimate.due > 0 ? <><span>{tr("น่าจะต้องจ่ายเพิ่มประมาณ")}</span><b>{formatCurrency(estimate.due)}</b></>
-                    : estimate.refund > 0 ? <><span className="is-good">{tr("น่าจะได้เงินคืนประมาณ")}</span><b className="is-good">{formatCurrency(estimate.refund)}</b></>
-                    : <><span className="is-good">{tr("ยังไม่มีภาษีต้องจ่ายเพิ่ม")}</span><b className="is-good">{formatCurrency(0)}</b></>}</p>
-                ) : null}
-                {estimate ? (<>
-                  {estimate.monthly !== null && <p className="tg-monthly" data-testid="tax-guide-monthly">{tr("เตรียมไว้เดือนละ {0} อีก {1} เดือน", formatCurrency(estimate.monthly), estimate.monthsLeft ?? 0)}</p>}
-                  <button type="button" className={`${uiSecondaryButton} tg-refine`} onClick={() => setFigure('refine')} data-testid="tax-guide-refine"><SlidersHorizontal size={16} aria-hidden="true" />{refined ? tr("แก้เงินเดือนและค่าลดหย่อน") : tr("ทำให้แม่นขึ้น")}</button>
-                </>) : <p className="tg-hero-none">{guide.income === 'mixed' ? tr("รายได้สองแบบหักค่าใช้จ่ายไม่เท่ากัน แยกยอดแต่ละแบบในเครื่องคำนวณด้านล่างเพื่อดูตัวเลข") : tr("ยังไม่มีเงินที่รับในปีนี้ เมื่อบันทึกรับเงินของงานแล้ว ตัวเลขจะขึ้นที่นี่")}</p>}
-              </div>
-              <dl className="tg-facts">
-                <div><span className="tg-fact-icon is-green" aria-hidden="true"><CalendarDays size={18} /></span><dt>{tr("ต้องยื่นไหม")}</dt><dd className={guide.annual.must === true ? 'is-must' : ''}>{guide.annual.must === true ? tr("ต้องยื่น") : guide.annual.must === false ? tr("ยังไม่ถึงเกณฑ์") : tr("ควรตรวจ")}</dd></div>
-                <div><span className="tg-fact-icon is-gold" aria-hidden="true"><CalendarClock size={18} /></span><dt>{tr("เหลืออีกกี่วัน")}</dt><dd>{guide.annual.daysLeft !== null ? tr("{0} วัน", guide.annual.daysLeft) : tr("เลยกำหนดแล้ว")}<small>{tr("ถึง {0}", day(guide.annual.paperDue))}</small></dd></div>
-                <div><span className="tg-fact-icon is-orange" aria-hidden="true"><Wallet size={18} /></span><dt>{tr("รับเงินแล้ว")}</dt><dd>{formatCurrency(guide.gross)}</dd></div>
-              </dl>
-            </div>
-            {estimate && (
-              <details className="tg-work" open>
-                <summary><ChevronDown size={16} aria-hidden="true" />{tr("รายละเอียดที่มาของตัวเลข")}</summary>
-                <dl className="tg-cols">
-                  <div><dt>{tr("เงินที่รับทั้งปี")}</dt><dd>{formatCurrency(guide.gross)}</dd></div>
-                  {estimate.salary > 0 && <div><dt>{tr("เงินเดือนทั้งปี")}</dt><dd>{formatCurrency(estimate.salary)}</dd></div>}
-                  <div><dt>{tr("หักค่าใช้จ่ายเหมา")}</dt><dd>{formatCurrency(estimate.expense)}</dd></div>
-                  <div><dt>{estimate.extraAllowance ? tr("ค่าลดหย่อนรวม") : tr("ลดหย่อนส่วนตัว")}</dt><dd>{formatCurrency(estimate.allowance)}</dd></div>
-                  <div><dt>{tr("เงินได้ที่คิดภาษี")}</dt><dd>{formatCurrency(estimate.net)}</dd></div>
-                  <div><dt>{tr("ภาษีทั้งปี")}</dt><dd>{formatCurrency(estimate.tax)}</dd></div>
-                  <div><dt>{tr("ถูกหัก ณ ที่จ่ายแล้ว")}</dt><dd>{formatCurrency(estimate.wht)}</dd></div>
-                </dl>
-                <p className="tg-warn"><Info size={15} aria-hidden="true" /><span>{refined ? tr("ตัวเลขนี้เป็นการประมาณการจากข้อมูลที่ให้ไว้ ไม่ใช่คำปรึกษาทางภาษี") : tr("ตัวเลขนี้เป็นการประมาณการ ยังไม่รวมค่าลดหย่อนอื่น อาจคลาดเคลื่อนจากความเป็นจริง")}</span></p>
-              </details>
-            )}
-          </div>
+        <ReturnsPanel model={model} onRefine={() => setFigure('refine')} refined={refined} />
 
+        <div className="tg-pair">
+          <IncomeCard model={model} />
+          <SettingsCard model={model} onUpdateSettings={onUpdateSettings} onSaveAllowances={saveAllowances} onAsk={() => setFigure('refine')} />
+        </div>
+
+        <div className="tg-pair">
           <aside className="tg-prep" data-testid="tax-guide-steps">
-            <h3 className="tg-box-title"><SquareCheckBig size={20} aria-hidden="true" />{tr("ก่อนยื่น เตรียม 4 อย่าง")}</h3>
+            <h3 className="tg-box-title"><SquareCheckBig size={20} aria-hidden="true" />{tr("เอกสารที่ควรเตรียม")}</h3>
             <ol className="tg-prep-list">
-              <li><CircleCheck size={20} aria-hidden="true" /><span><b>{tr("เก็บใบ 50 ทวิ")}</b>{guide.certificates.missing > 0 ? tr("ยังขาดอีก {0} ใบ", guide.certificates.missing) : tr("ขอจากผู้ว่าจ้างทุกรายที่หักภาษีไว้")}</span></li>
-              <li><CircleCheck size={20} aria-hidden="true" /><span><b>{tr("ตรวจว่าจดเงินที่รับครบ")}</b>{tr("งานที่ได้เงินแล้วต้องบันทึกรับเงินครบทุกงาน")}</span></li>
-              <li><CircleCheck size={20} aria-hidden="true" /><span><b>{tr("รวบรวมหลักฐานลดหย่อน")}</b>{tr("ประกัน ประกันสังคม กองทุน ดอกเบี้ยบ้าน")}</span></li>
+              <li><CircleCheck size={20} aria-hidden="true" /><span><b>{tr("ใบ 50 ทวิ จากผู้ว่าจ้างทุกราย")}</b>{guide.certificates.missing > 0 ? tr("ยังขาดอีก {0} ใบ", guide.certificates.missing) : tr("ใช้หักภาษีที่ถูกหักไว้แล้ว")}</span></li>
+              <li><CircleCheck size={20} aria-hidden="true" /><span><b>{tr("สรุปรายได้ทั้งปี")}</b>{tr("ดาวน์โหลด CSV หรือ Excel จากด้านบนของหน้านี้ได้เลย")}</span></li>
+              {model.extras.expenseMethod === 'actual' && <li><CircleCheck size={20} aria-hidden="true" /><span><b>{tr("ใบเสร็จค่าใช้จ่าย")}</b>{tr("เมื่อเลือกหักตามจริง ต้องเก็บหลักฐานทุกรายการ")}</span></li>}
+              <li><CircleCheck size={20} aria-hidden="true" /><span><b>{tr("หลักฐานค่าลดหย่อน")}</b>{tr("ใบเสร็จประกัน หนังสือรับรอง RMF หรือ Thai ESG ดอกเบี้ยบ้าน")}</span></li>
+              <li><CircleCheck size={20} aria-hidden="true" /><span><b>{tr("บัตรประชาชน")}</b>{tr("ใช้เลขประจำตัวประชาชนเข้าสู่ระบบยื่นภาษี")}</span></li>
               <li><CircleCheck size={20} aria-hidden="true" /><span><b>{tr("ยื่นที่เว็บสรรพากร")}</b>{guide.annual.phase === 'before' ? tr("เปิดให้ยื่นตั้งแต่ {0}", day(guide.annual.opens)) : tr("กรอกตัวเลขตามด้านบนแล้วกดยื่นด้วยตัวเอง")}</span></li>
             </ol>
             <a className={`${uiPrimaryButton} tg-go`} href={E_FILING} target="_blank" rel="noopener noreferrer"><ExternalLink size={18} aria-hidden="true" />{tr("ไปที่เว็บสรรพากร")}</a>
           </aside>
+          <Examples model={model} />
         </div>
 
-        <div className="tg-mid">
-          <div className="tg-box tg-road-box">
-            <h3 className="tg-box-title"><FileText size={20} aria-hidden="true" />{tr("เส้นทางภาษีของปีนี้")}</h3>
-            <ol className="tg-road" aria-label={tr("เส้นทางภาษีของปีนี้")}>
-              {road.map(stop => (
-                <li key={stop.id} className={`is-${stop.state}`}>
-                  <span className="tg-road-dot" aria-hidden="true">{stop.state === 'done' || (stop.id === 'record' && guide.certificates.missing === 0) ? <Check size={16} strokeWidth={3} /> : stop.n}</span>
-                  <b>{stop.title}</b>
-                  <span className="tg-road-when">{stop.when}</span>
-                  <span className="tg-road-note">{stop.note}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
-          {returnCard(guide.annual)}
-          {guide.half ? returnCard(guide.half) : (
-            <article className="tg-ret is-free" data-testid="tax-guide-no-half">
-              <div className="tg-ret-top"><span className="tg-ret-icon" aria-hidden="true"><CalendarDays size={18} /></span><span className="tg-ret-tag">{tr("ไม่ต้องยื่น")}</span></div>
-              <h3 className="tg-ret-title">{tr("ยื่นภาษีครึ่งปี (ภ.ง.ด.94)")}</h3>
-              <p className="tg-ret-why">{tr("แบบครึ่งปีเป็นของคนที่มีกิจการของตัวเอง ค่าเช่า หรือวิชาชีพอิสระ รายได้จากการรับงานเป็นครั้งจากผู้ว่าจ้างยื่นปีละครั้งพอ")}</p>
-            </article>
-          )}
+        <div className="tg-box tg-road-box">
+          <h3 className="tg-box-title"><FileText size={20} aria-hidden="true" />{tr("เส้นทางภาษีของปีนี้")}</h3>
+          <ol className="tg-road" aria-label={tr("เส้นทางภาษีของปีนี้")}>
+            {road.map(stop => (
+              <li key={stop.id} className={`is-${stop.state}`}>
+                <span className="tg-road-dot" aria-hidden="true">{stop.state === 'done' || (stop.id === 'record' && guide.certificates.missing === 0) ? <Check size={16} strokeWidth={3} /> : stop.n}</span>
+                <b>{stop.title}</b>
+                <span className="tg-road-when">{stop.when}</span>
+                <span className="tg-road-note">{stop.note}</span>
+              </li>
+            ))}
+          </ol>
         </div>
 
         <div className="tg-low">
@@ -288,5 +245,267 @@ export function TaxGuide({ jobs, settings, taxYear, onUpdateSettings }: {
       </>)}
 
     </section>
+  );
+}
+
+const pill = (item: GuideReturn | null) => !item ? { tone: 'free', text: tr("ไม่ต้องยื่น") }
+  : item.must === true ? { tone: 'must', text: tr("ต้องยื่น") }
+  : item.must === 'spouse' ? { tone: 'check', text: tr("ขึ้นกับรายได้ของคู่สมรส") }
+  : item.must === 'check' ? { tone: 'check', text: tr("ควรตรวจ") }
+  : { tone: 'free', text: tr("ยังไม่ถึงเกณฑ์") };
+const when = (item: GuideReturn) => item.phase === 'before' ? tr("เปิดให้ยื่น {0} ถึง {1}", day(item.opens), day(item.paperDue))
+  : item.phase === 'open' ? (item.daysLeft === 0 ? tr("วันนี้วันสุดท้าย ({0})", day(item.paperDue)) : tr("ยื่นได้แล้ว เหลืออีก {0} วัน ถึง {1}", item.daysLeft ?? 0, day(item.paperDue)))
+  : tr("เลยกำหนด {0} แล้ว", day(item.paperDue));
+const expenseWords = (guide: Guide, method: 'flat' | 'actual') => method === 'actual' ? tr("หัก ค่าใช้จ่ายตามจริง")
+  : guide.estimate?.assumes === '40(2)' ? tr("หัก ค่าใช้จ่ายเหมา 50%") : guide.estimate?.assumes === '40(6)' ? tr("หัก ค่าใช้จ่ายเหมา 30%") : tr("หัก ค่าใช้จ่ายเหมา 60%");
+
+function Figure({ due, refund, testId }: { due: number; refund: number; testId?: string }) {
+  return (
+    <div className={`tg-fig${due > 0 ? ' is-due' : ' is-good'}`} data-testid={testId}>
+      <b>{formatCurrency(due > 0 ? due : refund)}</b>
+      <span>{due > 0 ? tr("ภาษีที่ต้องชำระเพิ่มโดยประมาณ") : refund > 0 ? tr("ได้เงินคืนโดยประมาณ") : tr("ยังไม่มีภาษีต้องชำระ")}</span>
+    </div>
+  );
+}
+
+/** The two returns side by side, each with its own figure, and the working of both under them. */
+function ReturnsPanel({ model, onRefine, refined }: { model: TaxModel; onRefine: () => void; refined: boolean }) {
+  const { guide } = model;
+  const half = guide.halfEstimate; const year = guide.estimate; const annual = guide.annual!;
+  const halfPill = pill(guide.half); const yearPill = pill(annual);
+  const row = (name: string, value: number | null, opts: { minus?: boolean; strong?: boolean; good?: boolean } = {}) => value === null ? null : (
+    <div className={opts.strong ? 'is-strong' : ''}><dt>{name}</dt><dd className={opts.good ? 'is-good' : ''}>{opts.minus && value > 0 ? `−${formatCurrency(value)}` : formatCurrency(value)}</dd></div>
+  );
+  const method = model.extras.expenseMethod === 'actual' && actualAllowedFor(guide.income) ? 'actual' : 'flat';
+  return (
+    <section className={`${uiSurface} tg-returns`} aria-label={tr("ภาษีที่ต้องยื่นปีนี้")}>
+      <div className="tg-rc-cols">
+        <article className={`tg-rc is-${halfPill.tone}`} data-testid={guide.half ? 'tax-guide-pnd94' : 'tax-guide-no-half'}>
+          <header className="tg-rc-head"><span className="tg-rc-icon" aria-hidden="true"><CalendarClock size={18} /></span><h3>{tr("ภ.ง.ด.94 (ภาษีครึ่งปี)")}</h3><span className="tg-pill">{halfPill.text}</span></header>
+          <p className="tg-rc-sub">{guide.half ? when(guide.half) : tr("สำหรับรายได้ ม.ค. ถึง มิ.ย. ยื่นภายใน 30 ก.ย. ของปีเดียวกัน")}</p>
+          {guide.half && half ? <Figure due={half.due} refund={half.refund} testId="tax-guide-half-figure" />
+            : <div className="tg-fig is-none"><b>{guide.half?.must === 'check' ? tr("ควรตรวจ") : tr("ไม่ต้องยื่น")}</b><span>{guide.half ? tr("ต้องแยกยอดเงินได้แต่ละแบบก่อน") : tr("ภาษีครึ่งปีไม่เกี่ยวกับรายได้แบบนี้")}</span></div>}
+          <p className="tg-rc-why">{!guide.half ? tr("แบบครึ่งปีเป็นของคนที่มีกิจการของตัวเอง ค่าเช่า หรือวิชาชีพอิสระ รายได้จากการรับงานเป็นครั้งจากผู้ว่าจ้างยื่นปีละครั้งพอ")
+            : guide.half.must === true ? tr("รับเงินช่วง ม.ค. ถึง มิ.ย. แล้ว {0} เกินเกณฑ์ {1} จึงต้องยื่นครึ่งปี ภาษีที่จ่ายรอบนี้นำไปหักตอนยื่นประจำปีได้", formatCurrency(guide.half.income), formatCurrency(guide.half.threshold))
+            : guide.half.must === 'check' ? tr("เงินที่รับช่วง ม.ค. ถึง มิ.ย. รวม {0} นับเฉพาะส่วนที่เป็นกิจการของตัวเองหรือวิชาชีพอิสระ ถ้าส่วนนั้นเกิน {1} ต้องยื่น", formatCurrency(guide.half.income), formatCurrency(guide.half.threshold))
+            : tr("รับเงินช่วง ม.ค. ถึง มิ.ย. {0} ยังไม่เกินเกณฑ์ {1} รอยื่นตอนสิ้นปีได้", formatCurrency(guide.half.income), formatCurrency(guide.half.threshold))}</p>
+          {guide.half?.must === true && guide.half.phase === 'past' && <p className="tg-rc-warn"><TriangleAlert size={15} aria-hidden="true" /><span>{tr("ถ้ายังไม่ได้ยื่น ยื่นย้อนหลังได้ที่กรมสรรพากร อาจมีค่าปรับและเงินเพิ่ม ยิ่งยื่นเร็วยิ่งน้อย")}</span></p>}
+        </article>
+        <article className={`tg-rc is-${yearPill.tone}`} data-testid="tax-guide-pnd90">
+          <header className="tg-rc-head"><span className="tg-rc-icon" aria-hidden="true"><CalendarDays size={18} /></span><h3>{tr("ภ.ง.ด.90 (ภาษีสิ้นปี)")}</h3><span className="tg-pill">{yearPill.text}</span></header>
+          <p className="tg-rc-sub">{when(annual)} · {annual.onlineDueText ? tr("ยื่นออนไลน์ได้ถึง {0}", annual.onlineDueText) : tr("วันสุดท้ายออนไลน์ กรมสรรพากรยังไม่ประกาศ")}</p>
+          {year ? <Figure due={year.due} refund={year.refund} testId="tax-guide-figure" />
+            : <div className="tg-fig is-none"><b>{formatCurrency(0)}</b><span>{guide.income === 'mixed' ? tr("ต้องแยกยอดเงินได้แต่ละแบบก่อน") : tr("ยังไม่มีเงินที่รับในปีนี้")}</span></div>}
+          {year?.monthly != null && <p className="tg-rc-month" data-testid="tax-guide-monthly"><Wallet size={15} aria-hidden="true" />{tr("เตรียมไว้เดือนละ {0} อีก {1} เดือน", formatCurrency(year.monthly), year.monthsLeft ?? 0)}</p>}
+          <p className="tg-rc-why">{year && year.refund > 0 ? tr("ผู้ว่าจ้างหักภาษีส่งสรรพากรแทนคุณไปแล้ว {0} แต่ภาษีทั้งปีจริงประมาณ {1} ส่วนที่หักเกินขอคืนได้ตอนยื่น", formatCurrency(year.wht + year.halfPaid), formatCurrency(year.tax))
+            : annual.must === true ? tr("ปีนี้รับเงินแล้ว {0} เกินเกณฑ์ {1} จึงต้องยื่น แม้คำนวณแล้วไม่มีภาษีต้องจ่ายก็ต้องยื่น", formatCurrency(annual.income), formatCurrency(annual.threshold))
+            : annual.must === 'spouse' ? tr("ปีนี้รับเงินแล้ว {0} เกณฑ์ของผู้มีคู่สมรสนับรายได้สองคนรวมกัน {1}", formatCurrency(annual.income), formatCurrency(annual.threshold))
+            : tr("ปีนี้รับเงินแล้ว {0} ยังไม่เกินเกณฑ์ {1} แต่ยื่นไว้เป็นหลักฐานรายได้ได้", formatCurrency(annual.income), formatCurrency(annual.threshold))}</p>
+          {year && <button type="button" className={`${uiSecondaryButton} tg-refine`} onClick={onRefine} data-testid="tax-guide-refine"><SlidersHorizontal size={16} aria-hidden="true" />{refined ? tr("แก้เงินเดือนและค่าลดหย่อน") : tr("ทำให้แม่นขึ้น")}</button>}
+        </article>
+      </div>
+      {(half || year) && (
+        <div className="tg-calc" data-testid="tax-guide-estimate">
+          <h3 className="tg-calc-title">{tr("ผลการคำนวณเบื้องต้น")}</h3>
+          <div className="tg-calc-cols">
+            <div>
+              <p className="tg-calc-head">{tr("ครึ่งปีแรก (ภ.ง.ด.94)")}</p>
+              {half ? <dl>
+                {row(tr("รายได้รวม"), half.gross)}
+                {row(expenseWords(guide, method), half.expense, { minus: true })}
+                {row(tr("หัก ค่าลดหย่อนส่วนตัว"), half.allowance - half.extraAllowance, { minus: true })}
+                {row(tr("หัก ค่าลดหย่อนอื่น ๆ"), half.extraAllowance, { minus: true })}
+                {row(tr("เงินได้สุทธิ"), half.net, { strong: true })}
+                {row(tr("ภาษีที่คำนวณได้"), half.tax)}
+                {row(tr("หัก ภาษีหัก ณ ที่จ่าย"), half.wht, { minus: true })}
+                {half.refund > 0 ? row(tr("ได้คืน"), half.refund, { strong: true, good: true }) : row(tr("ต้องชำระ"), half.due, { strong: true })}
+              </dl> : <p className="tg-note">{guide.half ? tr("ยังคิดตัวเลขครึ่งปีไม่ได้") : tr("ไม่ต้องยื่นครึ่งปี")}</p>}
+            </div>
+            <div>
+              <p className="tg-calc-head">{tr("ทั้งปี (ภ.ง.ด.90)")}</p>
+              {year ? <dl>
+                {row(tr("รายได้รวม"), guide.gross)}
+                {year.salary > 0 ? row(tr("เงินเดือนทั้งปี"), year.salary) : null}
+                {row(expenseWords(guide, method), year.expense, { minus: true })}
+                {row(tr("หัก ค่าลดหย่อนส่วนตัว"), year.allowance - year.extraAllowance, { minus: true })}
+                {row(tr("หัก ค่าลดหย่อนอื่น ๆ"), year.extraAllowance, { minus: true })}
+                {year.donations > 0 ? row(tr("หัก เงินบริจาค"), year.donations, { minus: true }) : null}
+                {row(tr("เงินได้สุทธิ"), year.net, { strong: true })}
+                {row(year.minimumUsed ? tr("ภาษีที่คำนวณได้ (แบบ 0.5% ของเงินได้)") : tr("ภาษีที่คำนวณได้"), year.tax)}
+                {row(tr("หัก ภาษีหัก ณ ที่จ่าย"), year.wht, { minus: true })}
+                {year.halfPaid > 0 ? row(tr("หัก ภาษีที่จ่ายตอนยื่นครึ่งปี"), year.halfPaid, { minus: true }) : null}
+                {year.refund > 0 ? row(tr("ได้คืน"), year.refund, { strong: true, good: true }) : row(tr("ต้องชำระ"), year.due, { strong: true })}
+              </dl> : <p className="tg-note">{tr("ยังคิดตัวเลขทั้งปีไม่ได้")}</p>}
+            </div>
+          </div>
+          {half && <p className="tg-note tg-calc-note"><Info size={14} aria-hidden="true" />{tr("ครึ่งปีใช้ค่าลดหย่อนส่วนตัว 30,000 บาท บุตรและพ่อแม่คนละครึ่ง ส่วนประกันและกองทุนคิดครึ่งหนึ่งของยอดทั้งปีที่กรอก ถ้าจ่ายช่วง ม.ค. ถึง มิ.ย. ไม่เท่านี้ ตัวเลขจะต่างไป")}</p>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** The year's income by half, from the app and from outside it. */
+function IncomeCard({ model }: { model: TaxModel }) {
+  const { receipts, extras, payments } = model;
+  const one = (title: string, fromApp: number, count: number, outside: number | undefined, testId: string) => (
+    <div className="tg-inc-row" data-testid={testId}>
+      <div><p className="tg-inc-title">{title}</p><p className="tg-note">{tr("รับเงินในแอป {0} รายการ", count)}{outside ? ` · ${tr("นอกแอป {0}", formatCurrency(outside))}` : ''}</p></div>
+      <b>{formatCurrency(fromApp + (outside ?? 0))}</b>
+    </div>
+  );
+  return (
+    <div className="tg-box tg-inc" data-testid="tax-guide-income">
+      <h3 className="tg-box-title"><Wallet size={20} aria-hidden="true" />{tr("รายได้ของปีนี้")}</h3>
+      {one(tr("ครึ่งปีแรก (ม.ค. ถึง มิ.ย.)"), receipts.firstHalf.gross, payments.firstHalf, extras.otherFirstHalf, 'tax-income-h1')}
+      {one(tr("ครึ่งปีหลัง (ก.ค. ถึง ธ.ค.)"), receipts.secondHalf.gross, payments.secondHalf, extras.otherSecondHalf, 'tax-income-h2')}
+      <div className="tg-inc-row is-total"><p className="tg-inc-title">{tr("รายได้รวมทั้งปี")}</p><b>{formatCurrency(model.guide.gross)}</b></div>
+      <p className="tg-note">{tr("นับตามวันที่รับเงินจริง ก่อนหักภาษี ณ ที่จ่าย งานที่ยังไม่ได้รับเงินจะไม่ถูกนับ")}</p>
+    </div>
+  );
+}
+
+/** How to count: flat or actual expenses, money received outside the app, the allowances. */
+function SettingsCard({ model, onUpdateSettings, onSaveAllowances, onAsk }: {
+  model: TaxModel; onUpdateSettings: (settings: AppSettings) => void; onSaveAllowances: (next: GuideExtras) => void; onAsk: () => void;
+}) {
+  const { guide, allowances, married } = model;
+  const canActual = actualAllowedFor(guide.income);
+  const actual = canActual && model.extras.expenseMethod === 'actual';
+  const flatNote = guide.income === '40(2)' || guide.income === 'unsure' ? tr("เงินได้ 40(2) กฎหมายให้หักแบบเหมาอย่างเดียว 50% ไม่เกิน 100,000 บาท")
+    : guide.income === '40(6)' ? tr("วิชาชีพอิสระ หักเหมา 30% (ประกอบโรคศิลปะและประณีตศิลปกรรม 60%) ไม่ต้องเก็บหลักฐาน")
+    : tr("หักเหมา 60% ไม่ต้องเก็บหลักฐานค่าใช้จ่าย");
+  const amountValue = (value: number | undefined) => (value ? value : '');
+  const toNumber = (raw: string) => (raw.trim() === '' ? undefined : Math.max(0, Number(raw) || 0));
+  const [adding, setAdding] = React.useState(false);
+  const items = ALLOWANCES().filter(item => !item.marriedOnly || married);
+  const added = items.filter(item => allowances[item.key] !== undefined && allowances[item.key] !== false);
+  const left = items.filter(item => !added.includes(item));
+  const set = (key: AllowanceKey, value: number | boolean | undefined) => {
+    const next: Record<string, unknown> = { ...allowances, [key]: value };
+    if (value === undefined) delete next[key];
+    onSaveAllowances(next as GuideExtras);
+  };
+  const menuRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!adding) return;
+    const close = (event: MouseEvent) => { if (!menuRef.current?.contains(event.target as Node)) setAdding(false); };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [adding]);
+  const rules = TAX_RULES[guide.be];
+  return (
+    <div className="tg-box tg-set" data-testid="tax-guide-settings">
+      <h3 className="tg-box-title"><SlidersHorizontal size={20} aria-hidden="true" />{tr("ตั้งค่าการคำนวณ")}</h3>
+
+      <div className="tg-set-group">
+        <p className="tg-set-label">{tr("วิธีหักค่าใช้จ่าย")}</p>
+        <div className="tg-seg" role="radiogroup" aria-label={tr("วิธีหักค่าใช้จ่าย")}>
+          <button type="button" role="radio" aria-checked={!actual} onClick={() => onUpdateSettings(model.update({ deductionMethod: 'เหมา' }))}>{tr("หักแบบเหมา")}</button>
+          <button type="button" role="radio" aria-checked={actual} disabled={!canActual} onClick={() => onUpdateSettings(model.update({ deductionMethod: 'ตามจริง' }))}>{tr("หักตามจริง")}</button>
+        </div>
+        <p className="tg-note">{actual ? tr("ใส่เฉพาะค่าใช้จ่ายที่เกี่ยวกับงานและมีหลักฐาน ตั้งต้นจากรายจ่ายที่บันทึกในแอป แก้ได้") : flatNote}</p>
+        {actual && (
+          <div className="tg-set-two">
+            <label><span>{tr("ค่าใช้จ่ายจริง ม.ค. ถึง มิ.ย.")}</span>
+              <NumberInput className="tg-input" allowNegative={false} value={model.actual.firstHalf || ''} onChange={raw => onUpdateSettings(model.update({ firstHalfActualExpenseOverride: toNumber(raw) ?? 0 }))} aria-label={tr("ค่าใช้จ่ายจริง ม.ค. ถึง มิ.ย.")} /></label>
+            <label><span>{tr("ค่าใช้จ่ายจริง ก.ค. ถึง ธ.ค.")}</span>
+              <NumberInput className="tg-input" allowNegative={false} value={model.actual.secondHalf || ''} onChange={raw => onUpdateSettings(model.update({ secondHalfActualExpenseOverride: toNumber(raw) ?? 0 }))} aria-label={tr("ค่าใช้จ่ายจริง ก.ค. ถึง ธ.ค.")} /></label>
+          </div>
+        )}
+        {actual && model.actual.edited && <button type="button" className="tg-link" onClick={() => onUpdateSettings(model.update({ firstHalfActualExpenseOverride: undefined, secondHalfActualExpenseOverride: undefined }))}>{tr("ใช้ยอดที่บันทึกในแอป ({0})", formatCurrency(model.recorded.fullYear))}</button>}
+        {guide.compare && (
+          <p className="tg-compare-line" data-testid="tax-guide-method-compare">
+            {tr("หักแบบเหมา: {0}", guide.compare.flat > 0 ? tr("จ่าย {0}", formatCurrency(guide.compare.flat)) : tr("คืน {0}", formatCurrency(-guide.compare.flat)))}
+            {' · '}{tr("หักตามจริง: {0}", guide.compare.actual > 0 ? tr("จ่าย {0}", formatCurrency(guide.compare.actual)) : tr("คืน {0}", formatCurrency(-guide.compare.actual)))}
+            <b>{guide.compare.actual < guide.compare.flat ? tr("หักตามจริงคุ้มกว่า {0}", formatCurrency(guide.compare.flat - guide.compare.actual))
+              : guide.compare.actual > guide.compare.flat ? tr("หักแบบเหมาคุ้มกว่า {0}", formatCurrency(guide.compare.actual - guide.compare.flat)) : tr("สองแบบเท่ากัน")}</b>
+          </p>
+        )}
+      </div>
+
+      <div className="tg-set-group">
+        <p className="tg-set-label">{tr("รายได้นอกแอป (ถ้ามี)")}</p>
+        <div className="tg-set-two">
+          <label><span>{tr("ช่วง ม.ค. ถึง มิ.ย.")}</span>
+            <NumberInput className="tg-input" allowNegative={false} value={amountValue(model.extras.otherFirstHalf)} onChange={raw => onUpdateSettings(model.update({ firstHalfOtherRevenue: toNumber(raw) }))} aria-label={tr("รายได้นอกแอป ช่วง ม.ค. ถึง มิ.ย.")} /></label>
+          <label><span>{tr("ช่วง ก.ค. ถึง ธ.ค.")}</span>
+            <NumberInput className="tg-input" allowNegative={false} value={amountValue(model.extras.otherSecondHalf)} onChange={raw => onUpdateSettings(model.update({ secondHalfOtherRevenue: toNumber(raw) }))} aria-label={tr("รายได้นอกแอป ช่วง ก.ค. ถึง ธ.ค.")} /></label>
+        </div>
+      </div>
+
+      <div className="tg-set-group">
+        <div className="tg-set-row">
+          <p className="tg-set-label">{tr("ค่าลดหย่อนเพิ่มเติม")}</p>
+          <div className="tg-add" ref={menuRef}>
+            <button type="button" className={uiSecondaryButton} aria-expanded={adding} aria-haspopup="menu" onClick={() => setAdding(open => !open)} disabled={!left.length} data-testid="tax-add-allowance"><Plus size={16} aria-hidden="true" />{tr("เพิ่มค่าลดหย่อน")}</button>
+            {adding && (
+              <div className="tg-add-menu" role="menu">
+                {left.map(item => (
+                  <button key={item.key} type="button" role="menuitem" onClick={() => { set(item.key, item.kind === 'flag' ? true : item.kind === 'count' ? 1 : 0); setAdding(false); }}>
+                    <b>{item.label}</b><span>{item.hint}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+        {added.length === 0 ? <p className="tg-note">{tr("ตอนนี้นับแค่ค่าลดหย่อนส่วนตัว {0} บาท กดเพิ่มรายการที่มี หรือให้เลขาถามทีละข้อ", (rules?.allowances.find(a => a.id === 'personal')?.cap ?? 60_000).toLocaleString('en-US'))}</p> : (
+          <ul className="tg-al-list">
+            {added.map(item => (
+              <li key={item.key} data-testid={`tax-allowance-${item.key}`}>
+                <div className="tg-al-words"><b>{item.label}</b><span>{item.hint}</span></div>
+                {item.kind === 'amount' && <NumberInput className="tg-input tg-al-input" allowNegative={false} value={amountValue(allowances[item.key] as number | undefined)} placeholder="0"
+                  onChange={raw => set(item.key, toNumber(raw) ?? 0)} aria-label={item.label} />}
+                {item.kind === 'count' && (
+                  <div className="tg-stepper" role="group" aria-label={item.label}>
+                    <button type="button" aria-label={tr("ลด")} onClick={() => set(item.key, Math.max(0, Number(allowances[item.key] ?? 0) - 1))}>−</button>
+                    <output>{Number(allowances[item.key] ?? 0)}</output>
+                    <button type="button" aria-label={tr("เพิ่ม")} onClick={() => set(item.key, Math.min(item.max ?? 9, Number(allowances[item.key] ?? 0) + 1))}>+</button>
+                  </div>
+                )}
+                <button type="button" className="tg-al-remove" aria-label={tr("ลบ {0}", item.label)} onClick={() => set(item.key, undefined)}><X size={16} /></button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <button type="button" className="tg-link" onClick={onAsk}><ListChecks size={15} aria-hidden="true" />{tr("ให้เลขาถามทีละข้อ")}</button>
+      </div>
+    </div>
+  );
+}
+
+/** Worked examples at the account's own income type and status, each run through the same estimator. */
+function Examples({ model }: { model: TaxModel }) {
+  const { guide, input } = model;
+  const half = Boolean(guide.half);
+  const cases: { id: string; title: string; firstHalf: number; year: number }[] = [
+    { id: 'small', title: tr("รายได้ทั้งปี 20,000 บาท"), firstHalf: 10_000, year: 20_000 },
+    { id: 'edge', title: tr("รายได้ทั้งปี 60,000 บาท"), firstHalf: 30_000, year: 60_000 },
+    ...(half ? [{ id: 'half', title: tr("รายได้ครึ่งปีแรก 200,000 บาท"), firstHalf: 200_000, year: 400_000 }] : []),
+    { id: 'big', title: tr("รายได้ทั้งปี 500,000 บาท"), firstHalf: 250_000, year: 500_000 },
+  ];
+  const [open, setOpen] = React.useState('small');
+  const say = (c: typeof cases[number]) => {
+    const g = taxGuide({ ...input, extras: {}, receipts: { firstHalf: { gross: c.firstHalf, wht: 0 }, fullYear: { gross: c.year, wht: 0 } } });
+    if (!g.annual) return '';
+    const parts: string[] = [];
+    if (g.half) parts.push(g.half.must === true ? tr("ครึ่งปีแรกได้ {0} เกิน 60,000 บาท ต้องยื่น ภ.ง.ด.94 ภาษีประมาณ {1}", formatCurrency(c.firstHalf), formatCurrency(g.halfEstimate?.due ?? 0))
+      : tr("ไม่ต้องยื่น ภ.ง.ด.94 เพราะรายได้ครึ่งปีแรกไม่เกิน 60,000 บาท"));
+    parts.push(g.annual.must === true ? tr("ต้องยื่น ภ.ง.ด.90 ภาษีทั้งปีประมาณ {0}", formatCurrency(g.estimate?.tax ?? 0)) + (g.estimate && g.estimate.halfPaid > 0 ? tr(" หักที่จ่ายตอนครึ่งปีแล้ว เหลือจ่ายประมาณ {0}", formatCurrency(g.estimate.due)) : '')
+      : tr("ยังไม่ถึงเกณฑ์ต้องยื่น ภ.ง.ด.90 แต่แนะนำให้ยื่นไว้เป็นหลักฐานรายได้"));
+    return parts.join(' ');
+  };
+  return (
+    <div className="tg-box tg-examples" data-testid="tax-guide-examples">
+      <h3 className="tg-box-title"><Lightbulb size={20} aria-hidden="true" />{tr("ตัวอย่างประกอบ")}</h3>
+      <p className="tg-note">{tr("คิดแบบเดียวกับรายได้ของคุณ ยังไม่รวมค่าลดหย่อนอื่นและภาษีที่ถูกหักไว้")}</p>
+      {cases.map(c => (
+        <div key={c.id} className={`tg-ex${open === c.id ? ' is-open' : ''}`}>
+          <button type="button" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? '' : c.id)}>{c.title}<ChevronDown size={18} aria-hidden="true" /></button>
+          {open === c.id && <p>{say(c)}</p>}
+        </div>
+      ))}
+    </div>
   );
 }

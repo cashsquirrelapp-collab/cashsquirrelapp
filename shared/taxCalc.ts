@@ -41,7 +41,14 @@ export interface TaxEstimateInput {
   /** Donations: general (capped at 10%) and those deducted at twice the amount (education, hospitals, ...). */
   donationsGeneral?: number;
   donationsDouble?: number;
+  /** 'half': the half-year return (ภ.ง.ด.94). Amounts given are what was paid January to June. */
+  period?: 'year' | 'half';
 }
+
+/** ภ.ง.ด.94 per-person allowances, from the Revenue Department's filing guide for tax year 2569 (Ins94_160669): the
+ *  person and the spouse 30,000; each child 15,000 (the 30,000 more for a second or later child born from 2561 stays
+ *  whole); each parent 15,000; each disabled or incapacitated dependant 30,000. */
+export const HALF_YEAR_UNITS: Readonly<Record<string, number>> = { personal: 30_000, spouse: 30_000, child: 15_000, parent: 15_000, disabled_care: 30_000 };
 
 export interface TaxEstimate {
   ok: true;
@@ -155,8 +162,10 @@ export function estimatePersonalIncomeTax(input: TaxEstimateInput): TaxEstimate 
   const allowanceRows: TaxEstimate['allowances'] = [];
   const add = (id: string, claimedSatang: number, allowedSatang: number, note?: string) =>
     allowanceRows.push({ id, label: label(ruleOf(id), id), claimed: baht(claimedSatang), allowed: baht(Math.max(0, allowedSatang)), ...(note ? { note } : {}) });
-  add('personal', satang(60_000), satang(ruleOf('personal')!.cap!));
-  assumptions.push('นับค่าลดหย่อนส่วนตัวให้ 60,000 บาท');
+  const half = input.period === 'half';
+  const unitCap = (id: string) => (half && HALF_YEAR_UNITS[id] !== undefined ? HALF_YEAR_UNITS[id] : ruleOf(id)!.cap!);
+  add('personal', satang(unitCap('personal')), satang(unitCap('personal')));
+  assumptions.push(half ? 'ภ.ง.ด.94: นับค่าลดหย่อนส่วนตัวให้ 30,000 บาท' : 'นับค่าลดหย่อนส่วนตัวให้ 60,000 บาท');
   let retirementUsed = 0;
   let insuranceUsed = 0;
   for (const [id, item] of claimed) {
@@ -166,14 +175,17 @@ export function estimatePersonalIncomeTax(input: TaxEstimateInput): TaxEstimate 
     const count = Math.max(0, Math.floor(nonNegative(item.count)));
     if (['spouse', 'child', 'parent', 'disabled_care'].includes(id)) {
       const units = id === 'spouse' ? Math.min(count || 1, 1) : id === 'parent' ? Math.min(count, 4) : count;
-      if (id === 'spouse' && input.status !== 'married') { add(id, satang(rule.cap!), 0, 'ใช้ได้เมื่อมีคู่สมรสที่ไม่มีเงินได้'); continue; }
-      let value = units * satang(rule.cap!);
+      if (id === 'spouse' && input.status !== 'married') { add(id, satang(unitCap(id)), 0, 'ใช้ได้เมื่อมีคู่สมรสที่ไม่มีเงินได้'); continue; }
+      let value = units * satang(unitCap(id));
       if (id === 'child') value += Math.min(Math.floor(nonNegative(input.laterChildrenFrom2561)), units) * satang(30_000);
       add(id, value, value, units ? `${units} คน` : undefined);
       continue;
     }
     const amount = satang(nonNegative(item.amount));
     let allowed = rule.cap === null ? amount : Math.min(amount, satang(rule.cap));
+    // ภ.ง.ด.94: of life insurance paid January to June, half of the first 10,000 (at most 5,000) and the part above
+    // 10,000 up to 90,000 (Ins94_160669, item 7.2).
+    if (half && id === 'life_insurance') allowed = Math.min(Math.round(Math.min(amount, satang(10_000)) / 2), satang(5_000)) + Math.min(Math.max(0, amount - satang(10_000)), satang(90_000));
     if (rule.shareOfIncome) allowed = Math.min(allowed, pct(gross, rule.shareOfIncome));
     if (id === 'provident_fund') {
       const wages = (byType.get('40(1)') ?? []).reduce((sum, row) => sum + satang(row.amount), 0);

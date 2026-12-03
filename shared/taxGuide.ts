@@ -35,28 +35,39 @@ export interface GuideReturn {
   daysLeft: number | null;
 }
 
-/** What "ทำให้แม่นขึ้น" asks after the first figure (owner, 2026-12-03: "จะรู้ได้ไงว่าต้องยื่นเท่าไหร่"): a salary and the
- *  common allowances. Amounts are baht for the whole year; every cap is the rule table's, applied by the estimator. */
+/** What "ทำให้แม่นขึ้น" and the page's own settings add (owner, 2026-12-03): a salary, the allowances, money received
+ *  outside the app, and how expenses are deducted. Amounts are baht for the whole year unless named for a half. */
 export interface GuideExtras {
   salaryYear?: number; salaryWht?: number;
-  socialSecurity?: number; spouseNoIncome?: boolean; children?: number; parents?: number;
-  lifeInsurance?: number; healthInsurance?: number; rmf?: number; thaiEsg?: number; pensionInsurance?: number; homeLoanInterest?: number;
+  socialSecurity?: number; spouseNoIncome?: boolean; children?: number; laterChildren?: number; parents?: number; disabledCare?: number;
+  lifeInsurance?: number; healthInsurance?: number; parentsHealthInsurance?: number;
+  rmf?: number; thaiEsg?: number; pensionInsurance?: number; providentFund?: number; homeLoanInterest?: number;
+  donationsGeneral?: number; donationsDouble?: number;
+  /** Money received that the app did not record, January to June and July to December. */
+  otherFirstHalf?: number; otherSecondHalf?: number;
+  /** Expenses: the flat rate (default) or actual expenses with evidence (40(6) and 40(8) only). */
+  expenseMethod?: 'flat' | 'actual'; actualFirstHalf?: number; actualYear?: number;
 }
 const amount = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0);
 const AMOUNT_IDS: [keyof GuideExtras, string][] = [['socialSecurity', 'social_security'], ['lifeInsurance', 'life_insurance'], ['healthInsurance', 'health_insurance'],
-  ['rmf', 'rmf'], ['pensionInsurance', 'pension_insurance'], ['thaiEsg', 'thai_esg'], ['homeLoanInterest', 'home_loan_interest']];
-/** The answers as the estimator's allowance list (rule ids of taxRules.ts). */
-export function guideAllowances(extras: GuideExtras | undefined, married: boolean): AllowanceInput[] {
+  ['parentsHealthInsurance', 'parent_health_insurance'], ['rmf', 'rmf'], ['pensionInsurance', 'pension_insurance'], ['providentFund', 'provident_fund'],
+  ['thaiEsg', 'thai_esg'], ['homeLoanInterest', 'home_loan_interest']];
+/** The answers as the estimator's allowance list (rule ids of taxRules.ts). `share` scales paid amounts (the half year). */
+export function guideAllowances(extras: GuideExtras | undefined, married: boolean, share = 1): AllowanceInput[] {
   if (!extras) return [];
   const list: AllowanceInput[] = [];
   if (married && extras.spouseNoIncome) list.push({ id: 'spouse', count: 1 });
   const children = Math.floor(amount(extras.children)); if (children) list.push({ id: 'child', count: children });
   const parents = Math.min(4, Math.floor(amount(extras.parents))); if (parents) list.push({ id: 'parent', count: parents });
-  for (const [key, id] of AMOUNT_IDS) { const value = amount(extras[key]); if (value) list.push({ id, amount: value }); }
+  const disabled = Math.floor(amount(extras.disabledCare)); if (disabled) list.push({ id: 'disabled_care', count: disabled });
+  for (const [key, id] of AMOUNT_IDS) { const value = amount(extras[key]) * share; if (value) list.push({ id, amount: Math.round(value) }); }
   return list;
 }
 /** Anything answered that changes the figure. */
-export const hasGuideExtras = (extras: GuideExtras | undefined, married: boolean) => Boolean(extras && (amount(extras.salaryYear) || amount(extras.salaryWht) || guideAllowances(extras, married).length));
+export const hasGuideExtras = (extras: GuideExtras | undefined, married: boolean) => Boolean(extras && (amount(extras.salaryYear) || amount(extras.salaryWht)
+  || guideAllowances(extras, married).length || amount(extras.donationsGeneral) || amount(extras.donationsDouble)));
+/** Whether the law lets this income deduct actual expenses instead of the flat rate. */
+export const actualAllowedFor = (income: GuideIncome) => income === '40(6)' || income === '40(8)';
 
 export interface TaxGuideInput {
   extras?: GuideExtras;
@@ -90,7 +101,12 @@ export interface TaxGuide {
     salary: number; extraAllowance: number;
     /** Months from this one to the month the yearly return is due, and the tax still to pay spread over them; null once past. */
     monthsLeft: number | null; monthly: number | null;
+    method: 'flat' | 'actual'; donations: number; halfPaid: number;
   };
+  /** The half-year return's own figure (ภ.ง.ด.94), for 40(6) and 40(8) income; paid amounts counted at half the year's. */
+  halfEstimate: null | { gross: number; expense: number; allowance: number; extraAllowance: number; net: number; tax: number; wht: number; due: number; refund: number; minimumUsed: boolean };
+  /** What the yearly figure would be the other way, when actual expenses can be compared with the flat rate. */
+  compare: null | { flat: number; actual: number };
   vat: { registered: boolean | 'unsure'; revenue: number; threshold: number; share: number; level: 'ok' | 'near' | 'over' };
   certificates: { missing: number };
 }
@@ -107,13 +123,13 @@ export function guideIncome(profile: Pick<BusinessProfile, 'income'>): GuideInco
 export function taxGuide(input: TaxGuideInput): TaxGuide {
   const be = input.taxYear + 543;
   const rules = TAX_RULES[be];
-  const gross = Math.max(0, input.receipts.fullYear.gross);
+  const gross = Math.max(0, input.receipts.fullYear.gross) + amount(input.extras?.otherFirstHalf) + amount(input.extras?.otherSecondHalf);
   const wht = Math.max(0, input.receipts.fullYear.wht);
   const share = gross / VAT_THRESHOLD;
   const vat: TaxGuide['vat'] = { registered: input.profile?.vat === 'yes' ? true : input.profile?.vat === 'unsure' ? 'unsure' : false,
     revenue: gross, threshold: VAT_THRESHOLD, share, level: share > 1 ? 'over' : share >= VAT_NEAR_SHARE ? 'near' : 'ok' };
   const base = { be, rules: rules?.status ?? null, gross, wht, vat, certificates: { missing: Math.max(0, input.missingCertificates) } };
-  const none = { income: 'unsure' as GuideIncome, annual: null, half: null, estimate: null };
+  const none = { income: 'unsure' as GuideIncome, annual: null, half: null, estimate: null, halfEstimate: null, compare: null };
   if (!input.profile) return { ...base, ...none, status: 'no_profile' };
   if (isJuristic(input.profile.entity)) return { ...base, ...none, status: 'juristic' };
   if (!rules) return { ...base, ...none, status: 'no_rules' };
@@ -134,7 +150,7 @@ export function taxGuide(input: TaxGuideInput): TaxGuide {
   let half: GuideReturn | null = null;
   if (income === '40(6)' || income === '40(8)' || income === 'mixed') {
     const threshold = input.married ? rules.filing.pnd94.married : rules.filing.pnd94.single;
-    const firstHalf = Math.max(0, input.receipts.firstHalf.gross);
+    const firstHalf = Math.max(0, input.receipts.firstHalf.gross) + amount(input.extras?.otherFirstHalf);
     const opens = `${input.taxYear}-07-01`; const due = `${input.taxYear}-09-30`;
     const phase = phaseOf(input.today, opens, due);
     half = { form: 'pnd94', threshold, must: income === 'mixed' ? (firstHalf > threshold ? 'check' : over(firstHalf, threshold)) : over(firstHalf, threshold), income: firstHalf,
@@ -145,19 +161,49 @@ export function taxGuide(input: TaxGuideInput): TaxGuide {
   // About how much: the flat expense deduction of the income type and the personal allowance, nothing else assumed.
   // Not sure of the type: counted as work done for a payer, 40(2), the commonest for people paid per job (and said so).
   let estimate: TaxGuide['estimate'] = null;
+  let halfEstimate: TaxGuide['halfEstimate'] = null;
+  let compare: TaxGuide['compare'] = null;
   const assumes: IncomeType | null = income === 'mixed' ? null : income === 'unsure' ? '40(2)' : income;
+  const extras = input.extras;
+  const canActual = actualAllowedFor(income);
+  const method: 'flat' | 'actual' = canActual && extras?.expenseMethod === 'actual' ? 'actual' : 'flat';
+  const kind = assumes === '40(6)' ? { kind: 'other' } : {};
+  const firstHalfGross = Math.max(0, input.receipts.firstHalf.gross) + amount(extras?.otherFirstHalf);
+
+  // Actual expenses for January to June: as given, else the year's in proportion to what was received by then.
+  const actualHalf = extras?.actualFirstHalf !== undefined ? amount(extras.actualFirstHalf) : gross > 0 ? Math.round(amount(extras?.actualYear) * firstHalfGross / gross) : 0;
+  // The half-year return first: its tax is a credit on the yearly one.
+  const halfRun = (how: 'flat' | 'actual') => (assumes && half && half.must !== false && firstHalfGross > 0
+    ? estimatePersonalIncomeTax({ taxYear: be, status, period: 'half', whtCredit: Math.max(0, input.receipts.firstHalf.wht), allowances: guideAllowances(extras, input.married, 0.5),
+      incomes: [{ type: assumes, amount: firstHalfGross, ...kind, ...(how === 'actual' ? { method: 'actual' as const, actualExpense: actualHalf } : {}) }] })
+    : null);
+  const halfResult = halfRun(method);
+  if (halfResult?.ok) halfEstimate = { gross: firstHalfGross, expense: halfResult.expenses, allowance: halfResult.total_allowances, extraAllowance: Math.max(0, halfResult.total_allowances - 30_000),
+    net: halfResult.net_income, tax: halfResult.assessed_tax, wht: halfResult.withheld_credit, due: halfResult.due, refund: halfResult.overpaid, minimumUsed: halfResult.minimum_tax.used };
+
+  // About how much for the year: the expense deduction of the income type, the allowances answered, nothing else assumed.
+  // Not sure of the type: counted as work done for a payer, 40(2), the commonest for people paid per job (and said so).
   if (assumes && gross > 0) {
-    const salary = amount(input.extras?.salaryYear);
-    const result = estimatePersonalIncomeTax({ taxYear: be, status, whtCredit: wht + amount(input.extras?.salaryWht), allowances: guideAllowances(input.extras, input.married),
-      incomes: [{ type: assumes, amount: gross, firstHalf: input.receipts.firstHalf.gross, ...(assumes === '40(6)' ? { kind: 'other' } : {}) },
+    const salary = amount(extras?.salaryYear);
+    const paidAtHalf = (how: 'flat' | 'actual') => { const r = how === method ? halfResult : halfRun(how); return r?.ok && half?.must === true ? r.due : 0; };
+    const run = (how: 'flat' | 'actual') => estimatePersonalIncomeTax({ taxYear: be, status, whtCredit: wht + amount(extras?.salaryWht) + paidAtHalf(how), allowances: guideAllowances(extras, input.married),
+      donationsGeneral: amount(extras?.donationsGeneral), donationsDouble: amount(extras?.donationsDouble), laterChildrenFrom2561: amount(extras?.laterChildren),
+      incomes: [{ type: assumes, amount: gross, firstHalf: firstHalfGross, ...kind, ...(how === 'actual' ? { method: 'actual' as const, actualExpense: amount(extras?.actualYear) } : {}) },
         ...(salary ? [{ type: '40(1)' as IncomeType, amount: salary }] : [])] });
+    const result = run(method);
     if (result.ok) {
+      const halfPaid = paidAtHalf(method);
       const [year, month] = input.today.split('-').map(Number);
       const monthsLeft = annualPhase === 'past' ? null : Math.max(1, (input.taxYear + 1) * 12 + 3 - (year * 12 + month) + 1);
-      estimate = { assumes, expense: result.expenses, allowance: result.total_allowances, net: result.net_income, tax: result.assessed_tax, wht: result.withheld_credit,
+      estimate = { assumes, expense: result.expenses, allowance: result.total_allowances, net: result.net_income, tax: result.assessed_tax, wht: result.withheld_credit - halfPaid,
         due: result.due, refund: result.overpaid, minimumUsed: result.minimum_tax.used, salary, extraAllowance: Math.max(0, result.total_allowances - 60_000),
-        monthsLeft, monthly: monthsLeft && result.due > 0 ? Math.ceil(result.due / monthsLeft) : null };
+        monthsLeft, monthly: monthsLeft && result.due > 0 ? Math.ceil(result.due / monthsLeft) : null, method, donations: result.donations, halfPaid };
+      if (canActual && amount(extras?.actualYear) > 0) {
+        const other = run(method === 'flat' ? 'actual' : 'flat');
+        const net = (r: ReturnType<typeof run>) => (r.ok ? r.due - r.overpaid : 0);
+        compare = method === 'flat' ? { flat: net(result), actual: net(other) } : { flat: net(other), actual: net(result) };
+      }
     }
   }
-  return { ...base, status: 'ready', income, annual, half, estimate };
+  return { ...base, status: 'ready', income, annual, half, estimate, halfEstimate, compare };
 }

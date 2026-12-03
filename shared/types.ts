@@ -148,6 +148,8 @@ export interface TaxYearInputs {
   pnd93Paid?: number;
   pnd94Paid?: number;
   otherTaxCredits?: number;
+  /** พาไปยื่นภาษี: the allowances answered for this year (shared/taxGuide.ts GuideExtras). */
+  guide?: import('./taxGuide.js').GuideExtras;
 }
 
 /** Rows already taken from one connected sheet: a short key (tab, what the row says) → how many such rows there were. */

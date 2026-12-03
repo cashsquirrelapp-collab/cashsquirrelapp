@@ -314,7 +314,8 @@ for(const device of [{name:'computer',width:1280,height:900},{name:'phone',width
 test('tax Excel export downloads after loading the spreadsheet writer on demand',async({page})=>{
  await asAdmin(page);
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
- await page.route('**/api/data*',route=>route.fulfill({json:{snapshot,versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2027-01-01T00:00:00Z'}}}));
+ // Business answers given, so the tax questions do not open over the page.
+ await page.route('**/api/data*',route=>route.fulfill({json:{snapshot:{...snapshot,settings:{...snapshot.settings,business:{version:'biz-v1',entity:'individual',vat:'no',work:'design',income:'own_business',pays:[],revenue:'under_1m',updated_at:'2026-12-01T00:00:00.000Z'}}},versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2027-01-01T00:00:00Z'}}}));
  await page.goto('/');
  const sidebar=page.locator('aside');
  await sidebar.getByRole('button',{name:'ภาษี',exact:true}).click();
@@ -326,7 +327,7 @@ test('tax Excel export downloads after loading the spreadsheet writer on demand'
 
 test('tax edits persist by year across switching years and reloading',async({page})=>{
  await asAdmin(page);
- let storedSettings:any={...snapshot.settings};
+ let storedSettings:any={...snapshot.settings,business:{version:'biz-v1',entity:'individual',vat:'no',work:'design',income:'own_business',pays:[],revenue:'under_1m',updated_at:'2026-12-01T00:00:00.000Z'}};
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
  await page.route('**/api/data*',route=>{
   if(route.request().method()==='POST'){
@@ -339,8 +340,8 @@ test('tax edits persist by year across switching years and reloading',async({pag
  });
  await page.goto('/');
  await page.locator('aside').getByRole('button',{name:'ภาษี',exact:true}).click();
- const year=page.locator('#main-content select').first();
- const otherIncome=()=>page.locator('#main-content input[inputmode="decimal"]').nth(1);
+ const year={selectOption:(ce:string)=>page.getByRole('radio',{name:String(Number(ce)+543),exact:true}).click()};
+ const otherIncome=()=>page.getByRole('textbox',{name:'รายได้นอกแอป ช่วง ม.ค. ถึง มิ.ย.'});
 
  await year.selectOption('2026');
  await otherIncome().fill('1234');

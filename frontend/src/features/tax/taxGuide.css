@@ -211,3 +211,122 @@
 .wob-stage.is-phone .tgi-result-actions { display: flex; gap: 10px; }
 .wob-stage.is-phone .tgi-result-actions .wob-next { flex: 1; width: auto; min-width: 0; padding: 0 16px; }
 .tge-why { max-width: 560px; margin: 6px auto 10px; font-size: 15px; line-height: 1.6; color: var(--muted); text-align: center; }
+
+/* The page laid out like the tax helper the owner liked (2026-12-03), in the system's own surfaces and colours. */
+.tg-years { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 999px; background: var(--faint); }
+.tg-years button { min-height: 34px; min-width: 64px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 14px; font-weight: 500; line-height: 1.5; cursor: pointer; font-variant-numeric: tabular-nums; }
+.tg-years button.is-on { background: var(--white); color: #C24A16; font-weight: 600; box-shadow: var(--shadow-card); }
+.dark .tg-years button.is-on { color: #FFA473; }
+.tg-years button:focus-visible { outline: 2px solid #E65F2B; outline-offset: 2px; }
+.tg-banner { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 16px; border: 1px solid color-mix(in srgb, var(--tg-warn) 25%, transparent); border-radius: 12px; background: var(--tg-warn-bg); color: var(--tg-warn); font-size: 13.5px; line-height: 1.6; }
+.tg-banner svg { flex: none; margin-top: 2px; }
+
+.tg-returns { padding: 0; overflow: hidden; }
+.tg-rc-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tg-rc { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 20px; }
+.tg-rc + .tg-rc { border-left: 1px solid var(--border); }
+.tg-rc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.tg-rc-head h3 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.5; color: var(--text); }
+.tg-rc-icon { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 9px; background: var(--tg-cream); color: var(--tg-orange-text); }
+.tg-pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; background: var(--faint); color: var(--muted); font-size: 12.5px; font-weight: 500; line-height: 1.6; }
+.tg-pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.tg-rc.is-must .tg-pill { background: var(--tg-cream); color: var(--tg-rust); }
+.tg-rc.is-check .tg-pill { background: var(--tg-warn-bg); color: var(--tg-warn); }
+.tg-rc-sub { margin: 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
+.tg-fig { display: flex; flex-direction: column; gap: 0; padding: 16px 18px; border-radius: 12px; background: var(--faint); }
+.tg-fig b { font-size: 34px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; color: var(--text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tg-fig.is-due b { color: var(--tg-expense); }
+.tg-fig.is-good b { color: var(--tg-income); }
+.tg-fig.is-none b { font-size: 22px; color: var(--muted); }
+.tg-fig span { font-size: 13px; line-height: 1.6; color: var(--muted); }
+.tg-rc-why { margin: 0; font-size: 14px; line-height: 1.65; color: var(--text); }
+.tg-rc-warn, .tg-rc-month { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
+.tg-rc-warn svg, .tg-rc-month svg { flex: none; margin-top: 3px; }
+.tg-rc-month { color: var(--text); font-weight: 500; }
+.tg-rc .tg-refine { align-self: flex-start; margin-top: auto; }
+.tg-calc { padding: 18px 20px 20px; border-top: 1px solid var(--border); }
+.tg-calc-title { margin: 0 0 10px; font-size: 13px; font-weight: 500; line-height: 1.6; color: var(--muted); }
+.tg-calc-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 40px; }
+.tg-calc-head { margin: 0 0 4px; font-size: 14px; font-weight: 600; line-height: 1.6; color: var(--text); }
+.tg-calc dl { display: grid; gap: 0; margin: 0; }
+.tg-calc dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 5px 0; }
+.tg-calc dt { min-width: 0; font-size: 13.5px; line-height: 1.6; color: var(--muted); }
+.tg-calc dd { flex: none; margin: 0; font-size: 14px; line-height: 1.6; color: var(--text); font-variant-numeric: tabular-nums; }
+.tg-calc dl > div.is-strong { margin-top: 4px; padding-top: 9px; border-top: 1px solid var(--border); }
+.tg-calc dl > div.is-strong dt, .tg-calc dl > div.is-strong dd { color: var(--text); font-weight: 600; }
+.tg-calc dd.is-good { color: var(--tg-income); }
+.tg-calc-note { display: flex; align-items: flex-start; gap: 6px; margin-top: 10px; }
+.tg-calc-note svg { flex: none; margin-top: 4px; }
+
+.tg-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.tg-inc-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.tg-inc-row > b { flex: none; font-size: 22px; font-weight: 600; line-height: 1.4; color: var(--text); font-variant-numeric: tabular-nums; }
+.tg-inc-row.is-total { border-bottom: 0; }
+.tg-inc-title { margin: 0; font-size: 14.5px; font-weight: 600; line-height: 1.55; color: var(--text); }
+
+.tg-set { gap: 4px; }
+.tg-set-group { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; }
+.tg-set-group + .tg-set-group { border-top: 1px solid var(--border); }
+.tg-set-label { margin: 0; font-size: 13.5px; font-weight: 600; line-height: 1.6; color: var(--text); }
+.tg-set-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.tg-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; padding: 3px; border-radius: 12px; background: var(--faint); }
+.tg-seg button { min-height: 40px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font: inherit; font-size: 14px; font-weight: 500; line-height: 1.5; cursor: pointer; }
+.tg-seg button[aria-checked="true"] { background: var(--white); color: #C24A16; font-weight: 600; box-shadow: var(--shadow-card); }
+.dark .tg-seg button[aria-checked="true"] { color: #FFA473; }
+.tg-seg button:disabled { cursor: not-allowed; opacity: 0.5; }
+.tg-set-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tg-set-two label { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+.tg-input { width: 100%; min-height: 42px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--white); color: var(--text); font: inherit; font-size: 15px; line-height: 1.5; text-align: right; font-variant-numeric: tabular-nums; }
+.tg-input:focus { outline: none; border-color: #E65F2B; box-shadow: 0 0 0 3px rgba(230, 95, 43, 0.15); }
+.tg-link { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 2px 0; border: 0; background: none; color: var(--tg-orange-text); font: inherit; font-size: 13.5px; font-weight: 500; line-height: 1.6; cursor: pointer; }
+.tg-compare-line { display: flex; flex-wrap: wrap; gap: 2px 6px; margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--faint); font-size: 13px; line-height: 1.6; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tg-compare-line b { flex-basis: 100%; color: var(--tg-income); font-weight: 600; }
+.tg-add { position: relative; }
+.tg-add > button { min-height: 38px; gap: 6px; }
+.tg-add-menu { position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; display: flex; flex-direction: column; width: min(340px, calc(100vw - 48px)); max-height: 340px; overflow-y: auto; padding: 6px; border: 1px solid var(--border); border-radius: 14px; background: var(--white); box-shadow: 0 18px 40px -16px rgba(28, 25, 23, 0.28); }
+.tg-add-menu button { display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; text-align: left; font: inherit; cursor: pointer; }
+.tg-add-menu button:hover, .tg-add-menu button:focus-visible { background: var(--faint); outline: none; }
+.tg-add-menu b { font-size: 14px; font-weight: 500; line-height: 1.55; color: var(--text); }
+.tg-add-menu span { font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+.tg-al-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.tg-al-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; }
+.tg-al-words { display: flex; flex: 1 1 160px; flex-direction: column; min-width: 0; }
+.tg-al-words b { font-size: 14px; font-weight: 500; line-height: 1.55; color: var(--text); }
+.tg-al-words span { font-size: 12px; line-height: 1.55; color: var(--muted); }
+.tg-al-input { flex: 0 1 150px; width: 150px; min-height: 38px; }
+.tg-stepper { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 10px; background: var(--faint); }
+.tg-stepper button { width: 34px; height: 34px; border: 0; border-radius: 8px; background: var(--white); color: var(--text); font: inherit; font-size: 18px; line-height: 1; cursor: pointer; }
+.tg-stepper output { min-width: 28px; text-align: center; font-size: 15px; font-weight: 600; line-height: 1.5; color: var(--text); font-variant-numeric: tabular-nums; }
+.tg-al-remove { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
+.tg-al-remove:hover { background: var(--faint); color: var(--text); }
+
+.tg-ex { border: 1px solid var(--border); border-radius: 12px; }
+.tg-ex > button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 48px; padding: 0 14px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 14.5px; font-weight: 500; line-height: 1.5; text-align: left; cursor: pointer; }
+.tg-ex > button svg { flex: none; color: var(--muted); transition: transform 0.2s; }
+.tg-ex.is-open > button svg { transform: rotate(180deg); }
+.tg-ex > p { margin: 0; padding: 0 14px 14px; font-size: 13.5px; line-height: 1.65; color: var(--muted); }
+
+.tg-print-overlay { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 32px 16px; background: rgba(28, 25, 23, 0.55); }
+.tg-print { position: relative; width: min(760px, 100%); padding: 32px; border-radius: 16px; background: #FFFFFF; color: #1C1917; }
+.tg-print h1 { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.45; }
+.tg-print-sub, .tg-print-note { margin: 4px 0 0; font-size: 13px; line-height: 1.6; color: #57534E; }
+.tg-print table { width: 100%; margin-top: 18px; border-collapse: collapse; font-size: 14px; line-height: 1.6; font-variant-numeric: tabular-nums; }
+.tg-print th, .tg-print td { padding: 8px 10px; border-bottom: 1px solid #E7E5E4; text-align: right; }
+.tg-print th:first-child, .tg-print td:first-child { text-align: left; }
+.tg-print th { font-weight: 600; color: #57534E; }
+.tg-print-note { margin-top: 16px; }
+.tg-print-close { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: #F5F5F4; color: #57534E; cursor: pointer; }
+.tg-print-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+
+@media (max-width: 899px) {
+  .tg-pair { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 743px) {
+  .tg-rc-cols, .tg-calc-cols { grid-template-columns: minmax(0, 1fr); }
+  .tg-rc + .tg-rc { border-left: 0; border-top: 1px solid var(--border); }
+  .tg-rc, .tg-calc { padding: 16px; }
+  .tg-fig b { font-size: 28px; }
+  .tg-set-two { grid-template-columns: minmax(0, 1fr); }
+  .tg-al-input { flex-basis: 100%; width: 100%; }
+  .tg-print { padding: 22px 18px; }
+}

@@ -75,3 +75,32 @@ test('ทำให้แม่นขึ้น: a salary and allowances go throug
   // Nothing answered: the first figure is unchanged.
   assert.equal(taxGuide({ ...base, profile: profile(), receipts: receipts(200_000, 480_000, 14_400), extras: {} }).estimate!.refund, 4_900);
 });
+
+test('ภ.ง.ด.94 has its own figure (30,000 personal, half-year life insurance rule) and its tax is a credit on the yearly return', () => {
+  // 40(8): 1,500,000 received January to June: 60% flat (900,000), personal 30,000 → net 570,000 → tax 38,000.
+  // Year 2,000,000: 1,200,000 flat, 60,000 personal → net 740,000 → 63,500; less the 38,000 paid with ภ.ง.ด.94 → 25,500.
+  const guide = taxGuide({ ...base, profile: profile({ income: 'own_business' }), receipts: receipts(1_500_000, 2_000_000) });
+  assert.deepEqual({ expense: guide.halfEstimate!.expense, allowance: guide.halfEstimate!.allowance, net: guide.halfEstimate!.net, tax: guide.halfEstimate!.tax, due: guide.halfEstimate!.due },
+    { expense: 900_000, allowance: 30_000, net: 570_000, tax: 38_000, due: 38_000 });
+  assert.deepEqual({ tax: guide.estimate!.tax, halfPaid: guide.estimate!.halfPaid, due: guide.estimate!.due }, { tax: 63_500, halfPaid: 38_000, due: 25_500 });
+  // Life insurance 40,000 a year counts 20,000 paid January to June: half of the first 10,000 (5,000) + 10,000 above it.
+  const insured = taxGuide({ ...base, profile: profile({ income: 'own_business' }), receipts: receipts(1_500_000, 2_000_000), extras: { lifeInsurance: 40_000, parents: 1 } });
+  assert.equal(insured.halfEstimate!.allowance, 30_000 + 15_000 + 15_000);
+  // Paid per job (40(2)): no half-year return, no half-year figure.
+  assert.equal(taxGuide({ ...base, profile: profile(), receipts: receipts(1_500_000, 2_000_000) }).halfEstimate, null);
+});
+
+test('actual expenses: 40(8) may use them and the guide compares both ways; 40(2) stays flat whatever is chosen; outside income counts', () => {
+  const extras = { actualYear: 1_500_000, expenseMethod: 'flat' as const };
+  const guide = taxGuide({ ...base, profile: profile({ income: 'own_business' }), receipts: receipts(1_500_000, 2_000_000), extras });
+  // Actual: 2,000,000 − 1,500,000 − 60,000 = 440,000 → 21,500. At half year the year's actual expenses count in
+  // proportion (75%, 1,125,000): 1,500,000 − 1,125,000 − 30,000 = 345,000 → 12,000 paid; 9,500 left at the year's end.
+  assert.deepEqual(guide.compare, { flat: 25_500, actual: 9_500 });
+  const actual = taxGuide({ ...base, profile: profile({ income: 'own_business' }), receipts: receipts(1_500_000, 2_000_000), extras: { ...extras, expenseMethod: 'actual' } });
+  assert.deepEqual({ half: actual.halfEstimate!.due, due: actual.estimate!.due }, { half: 12_000, due: 9_500 });
+  const perJob = taxGuide({ ...base, profile: profile(), receipts: receipts(200_000, 480_000, 14_400), extras: { ...extras, expenseMethod: 'actual' } });
+  assert.deepEqual({ method: perJob.estimate!.method, compare: perJob.compare, refund: perJob.estimate!.refund }, { method: 'flat', compare: null, refund: 4_900 });
+  // 20,000 received outside the app in the second half: 500,000 in all → net 340,000 → 11,500, 2,900 back.
+  const outside = taxGuide({ ...base, profile: profile(), receipts: receipts(200_000, 480_000, 14_400), extras: { otherSecondHalf: 20_000 } });
+  assert.deepEqual({ gross: outside.gross, tax: outside.estimate!.tax, refund: outside.estimate!.refund }, { gross: 500_000, tax: 11_500, refund: 2_900 });
+});

@@ -62,11 +62,11 @@ export function TaxInterview({ profile, married, salary, be, revenue, onDone, on
 
   const questions: Record<StepId, { ask: string; why: string; options: { id: string; label: string; hint?: string; chosen: boolean; pick: () => void; tag?: string }[] }> = {
     entity: { ask: tr("รับงานในนามใครครับ"), why: tr("บุคคลธรรมดากับนิติบุคคลเสียภาษีคนละแบบ"),
-      options: ENTITIES.filter(item => item.id !== 'accounting_office').map(item => ({ id: item.id, label: T(item.label), chosen: answers.entity === item.id, pick: () => setAnswers(a => ({ ...a, entity: item.id })) })) },
+      options: ENTITIES.filter(item => item.id !== 'accounting_office').map(item => ({ id: item.id, label: tr(item.label), chosen: answers.entity === item.id, pick: () => setAnswers(a => ({ ...a, entity: item.id })) })) },
     work: { ask: tr("งานหลักของคุณคืออะไรครับ"), why: tr("อาชีพช่วยบอกได้ว่ารายได้ของคุณมักเป็นเงินได้ประเภทไหน"),
-      options: WORKS.map(item => ({ id: item.id, label: T(item.label), chosen: answers.work === item.id, pick: () => setAnswers(a => ({ ...a, work: item.id })) })) },
+      options: WORKS.map(item => ({ id: item.id, label: tr(item.label), chosen: answers.work === item.id, pick: () => setAnswers(a => ({ ...a, work: item.id })) })) },
     income: { ask: tr("ส่วนใหญ่ได้เงินแบบไหนครับ"), why: tr("ข้อนี้กำหนดว่ารายได้อยู่ในมาตรา 40 ข้อไหน หักค่าใช้จ่ายได้เท่าไร และต้องยื่นครึ่งปีหรือไม่"),
-      options: INCOME_KINDS.map(item => ({ id: item.id, label: T(item.label), hint: item.hint ? T(item.hint) : undefined, chosen: answers.income === item.id,
+      options: INCOME_KINDS.map(item => ({ id: item.id, label: tr(item.label), hint: item.hint ? tr(item.hint) : undefined, chosen: answers.income === item.id,
         tag: item.id === suggested ? tr("พบบ่อยในอาชีพนี้") : undefined, pick: () => setAnswers(a => ({ ...a, income: item.id })) })) },
     salary: { ask: tr("มีเงินเดือนประจำจากนายจ้างด้วยไหมครับ"), why: tr("เงินเดือนเป็นเงินได้ 40(1) ต้องนำมารวมตอนยื่นประจำปี"),
       options: [{ id: 'no', label: tr("ไม่มี รับงานอย่างเดียว"), chosen: answers.salary === false, pick: () => setAnswers(a => ({ ...a, salary: false })) },
@@ -75,7 +75,7 @@ export function TaxInterview({ profile, married, salary, be, revenue, onDone, on
       options: [{ id: 'single', label: tr("โสด"), chosen: answers.married === false, pick: () => setAnswers(a => ({ ...a, married: false })) },
         { id: 'married', label: tr("มีคู่สมรส"), chosen: answers.married === true, pick: () => setAnswers(a => ({ ...a, married: true })) }] },
     vat: { ask: tr("จดทะเบียนภาษีมูลค่าเพิ่ม (VAT) แล้วหรือยังครับ"), why: tr("ถ้าจดแล้วต้องยื่น ภ.พ.30 ทุกเดือน ถ้ายังไม่จด เราจะคอยดูให้ว่าใกล้เกณฑ์ 1.8 ล้านบาทหรือยัง"),
-      options: VAT_ANSWERS.map(item => ({ id: item.id, label: T(item.label), chosen: answers.vat === item.id, pick: () => setAnswers(a => ({ ...a, vat: item.id })) })) },
+      options: VAT_ANSWERS.map(item => ({ id: item.id, label: tr(item.label), chosen: answers.vat === item.id, pick: () => setAnswers(a => ({ ...a, vat: item.id })) })) },
   };
 
   const finish = () => {
@@ -111,7 +111,7 @@ export function TaxInterview({ profile, married, salary, be, revenue, onDone, on
       [tr("ประเภทผู้เสียภาษี"), tr("บุคคลธรรมดา เสียภาษีเงินได้บุคคลธรรมดา")],
       [tr("รายได้ของคุณตามกฎหมาย"), income === 'mixed' ? tr("มีทั้งเงินได้มาตรา 40(2) และ 40(8) แห่งประมวลรัษฎากร")
         : income === 'unsure' ? tr("ยังไม่ชัด: ดูช่อง “ประเภทเงินได้” ในใบ 50 ทวิ คิดแบบมาตรา 40(2) ไปก่อน") : tr("เงินได้พึงประเมินตามมาตรา {0} แห่งประมวลรัษฎากร", income)],
-      ...(rule ? [[tr("หักค่าใช้จ่ายได้"), T(rule.note)] as [string, string]] : []),
+      ...(rule ? [[tr("หักค่าใช้จ่ายได้"), tr(rule.note)] as [string, string]] : []),
       ...(answers.salary ? [[tr("เงินเดือนประจำ"), tr("เป็นเงินได้มาตรา 40(1) นำมารวมยื่นในแบบเดียวกัน")] as [string, string]] : []),
       [tr("แบบที่ต้องยื่น"), half ? tr("ภ.ง.ด.94 ครึ่งปี (ก.ค. ถึง ก.ย.) และ ภ.ง.ด.90 ประจำปี (ม.ค. ถึง มี.ค.)") : tr("ภ.ง.ด.90 ประจำปี ปีละครั้ง (ม.ค. ถึง มี.ค.) ไม่ต้องยื่นครึ่งปี")],
       [tr("ภาษีมูลค่าเพิ่ม"), answers.vat === 'yes' ? tr("จดแล้ว ยื่น ภ.พ.30 ทุกเดือน") : tr("ยังไม่ต้อง จนกว่ารายรับจะเกิน 1.8 ล้านบาทต่อปี")],
