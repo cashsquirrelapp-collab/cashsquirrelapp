@@ -1034,6 +1034,9 @@ test('three plans side by side: short cards, the full table behind a button, no 
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/plans');
   await expect(page.getByTestId('plan-tiers').locator('.pf-tier').first()).toHaveAttribute('data-tier', 'pro');
+  // Stacked, one under another, nothing side by side.
+  const lefts = await page.getByTestId('plan-tiers').locator('.pf-tier').evaluateAll(cards => cards.map(card => Math.round(card.getBoundingClientRect().left)));
+  expect(new Set(lefts).size).toBe(1);
   await page.getByTestId('compare-toggle').click();
   const list = page.getByTestId('plan-compare');
   await expect(list.locator('.pf-cmp-item')).toHaveCount(13);
@@ -1042,7 +1045,9 @@ test('three plans side by side: short cards, the full table behind a button, no 
   await expect(page.locator('#app-splash')).toHaveCount(0, { timeout: 8000 });
   if (process.env.SHOT_DIR) for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.locator('#main-content').screenshot({ path: path.join(process.env.SHOT_DIR, `plans-tiers-${scheme}-375.png`) });
+    await page.getByTestId('pro-card').evaluate(el => el.scrollIntoView({ block: 'center' }));
+    await page.waitForTimeout(900);
+    await page.screenshot({ path: path.join(process.env.SHOT_DIR, `plans-tiers-${scheme}-375.png`) });
   }
 });
 

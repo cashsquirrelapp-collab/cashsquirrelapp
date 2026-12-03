@@ -2,7 +2,7 @@ import { uiPrimaryButton } from '../../components/ui/uiStyles';
 import PageHeader from '../../components/ui/PageHeader';
 import React from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { ArrowUp, Check, ChevronDown, Clock3, Coffee, Minus, QrCode } from 'lucide-react';
+import { BellRing, Calculator, Check, ChevronDown, Clock3, Coffee, FileSpreadsheet, FileText, FolderOpen, Infinity, Minus, NotebookPen, Palette, QrCode, Receipt, Sparkles } from 'lucide-react';
 import './plans.css';
 import { dateLocale } from '../../utils';
 import { useLanguage } from '../../i18n/LanguageContext';
@@ -257,6 +257,10 @@ export const PlansTab: React.FC<PlansTabProps> = ({
       <section className={`pf-tiers${phone ? ' is-phone' : ''}`} aria-label={tr('แพ็กเกจ')} data-testid="plan-tiers">
         {tierCards.map(card => (
           <article key={card.id} className={`pf-tier${card.id === 'pro' ? ' is-pro' : ''}${card.current ? ' is-current' : ''}`} data-testid={`${card.id}-card`} data-tier={card.id} data-period={card.id === 'pro' ? shownPeriodPro : 'month'}>
+            {/* เลขากระรอก in each plan's own outfit, inside the card as a sticker (owner, 2026-12-03: "แต่ละตัวต้องมีคาแรคเตอร์ ...
+                อยู่ในการ์ดเลย", then "ดูเจนซีมากกว่านี้ ... เข้าถึง"): the official plan outfits cut out (scripts/line-plan-outfits,
+                never redrawn), floating a little. */}
+            <img className={`pf-tier-char is-${card.id}`} src={`/plans/outfit-${card.id}-v1.png`} alt="" aria-hidden="true" width={520} height={515} decoding="async" />
             <div className="pf-tier-top">
               <span className="pf-tier-for">{card.lead}</span>
               {card.id === 'pro' && <span className="pf-tier-badge">{tr('แนะนำ')}</span>}
@@ -273,12 +277,16 @@ export const PlansTab: React.FC<PlansTabProps> = ({
               {card.id === 'pro' && period === 'month' && promoRunning && canBuy && !memberTier && !isProBanned && !hasOpenManagedSubscription && <PromoCountdownChips className="mt-3" />}
             </div>
             <ul className="pf-tier-list">
-              {card.lines.map((line, index) => (
-                <li key={line} className={index === 0 && card.id !== 'free' ? 'is-lead' : undefined}>
-                  {index === 0 && card.id !== 'free' ? <ArrowUp size={15} strokeWidth={2.4} aria-hidden /> : <Check size={15} strokeWidth={2.6} aria-hidden />}
-                  <span>{line}</span>
-                </li>
-              ))}
+              {/* Each line its own picture instead of a tick (owner, 2026-12-03: "เปลี่ยนติ๊กถูกให้มันเป็นไอคอน"). */}
+              {card.lines.map((line, index) => {
+                const Icon = TIER_ICONS[card.id][index] ?? Check;
+                return (
+                  <li key={line} className={index === 0 && card.id !== 'free' ? 'is-lead' : undefined}>
+                    <span className="pf-tier-icon" aria-hidden="true"><Icon size={16} strokeWidth={2.2} /></span>
+                    <span>{line}</span>
+                  </li>
+                );
+              })}
             </ul>
             {statusText && card.current && card.id !== 'free' && (
               <p className="plan-status pf-status" data-testid="plan-status">
@@ -304,6 +312,13 @@ export const PlansTab: React.FC<PlansTabProps> = ({
         proPrice={proPriceDetails('month').price} /></div>}
     </div>
   );
+};
+
+/** The picture beside each line of a plan card, in the order of its lines (PlansTab tierCards). */
+const TIER_ICONS: Record<'free' | PaidTier, React.ComponentType<{ size?: number; strokeWidth?: number }>[]> = {
+  free: [NotebookPen, Receipt, FileText],
+  plus: [Sparkles, Palette, BellRing, Calculator],
+  pro: [Sparkles, Infinity, FolderOpen, FileSpreadsheet],
 };
 
 type CompareCell = string | boolean;
