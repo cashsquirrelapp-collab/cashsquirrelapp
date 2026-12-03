@@ -35,8 +35,13 @@ test('the tried record rides in the link and comes back checked; a changed or ma
 test('follow: a hello and the owner\'s picture cards from the design canvas, every one with เริ่มใช้งานฟรี', () => {
   process.env.APP_URL = 'https://staging.krarok.com';
   const messages = buildLineHello({ liffId: '2012039027-neCxHo9L', signup: true }) as any[];
-  assert.equal(messages.length, 2, 'two messages: LINE takes five in a reply');
-  const [hello, tour] = messages;
+  assert.equal(messages.length, 3, 'three messages: LINE takes five in a reply');
+  const [sign, hello, tour] = messages;
+  // The welcome sign first: one full-width picture, all of it the start button.
+  assert.equal(sign.contents.size, 'giga');
+  assert.equal(sign.contents.hero.url, 'https://staging.krarok.com/line/tour-v2/banner.jpg');
+  assert.equal(sign.contents.hero.action.uri, 'https://liff.line.me/2012039027-neCxHo9L?start=1');
+  assert.ok(existsSync('frontend/public/line/tour-v2/banner.jpg'));
   assert.equal(hello.type, 'text');
   assert.match(hello.text, /^สวัสดีครับ ยินดีที่ได้รู้จัก ผมคือเลขากระรอก/);
   assert.equal(tour.type, 'flex');
@@ -59,7 +64,7 @@ test('follow: a hello and the owner\'s picture cards from the design canvas, eve
   assert.ok(!JSON.stringify(tour).includes('try:use:'), 'no ใช้แบบไหน question');
   // Without sign-up in LINE: the website and the 16-character code, in three steps, on a last card.
   const web = buildLineHello({ liffId: 'L', signup: false }) as any[];
-  const webCards = web[1].contents.contents;
+  const webCards = web.at(-1).contents.contents;
   const webText = JSON.stringify(webCards.at(-1));
   for (const step of ['เชื่อมต่อบัญชี 3 ขั้นตอน', 'สมัครหรือเข้าสู่ระบบบนเว็บ', 'ไปที่ ตั้งค่า › เชื่อมต่อ LINE', 'ส่งรหัสมาที่แชทนี้']) assert.ok(webText.includes(step), step);
   for (const card of webCards) {

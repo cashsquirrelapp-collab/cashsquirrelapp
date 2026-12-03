@@ -192,7 +192,16 @@ export function buildLineHello(options: { liffId?: string; signup: boolean; shee
     ...(options.sheets ? [SHEETS_TILE()] : []),
     ...(existing ? [caption(existing)] : []),
   ], connectFooter(links)));
+  // The welcome sign first (owner, 2026-12-04: "ป้ายใหญ่ ๆ แบบเต็ม ... ขึ้นตรงกลางเวลาแอด ... ป้ายยินดีต้อนรับ"): one full-width
+  // picture (artifacts/line-onboarding/welcome-banner), the whole of it a start button.
+  const sign = lineAppLink('/line/tour-v2/banner.jpg')?.uri;
+  const signTap = links.start?.uri;
+  const banner = sign ? [{ type: 'flex', altText: 'ยินดีต้อนรับสู่กระรอกตุนเงิน เลขาการเงินของคุณอยู่ในแชท LINE นี้แล้ว', contents: {
+    type: 'bubble', size: 'giga',
+    hero: { type: 'image', url: sign, size: 'full', aspectRatio: '1:1', aspectMode: 'cover', ...(signTap ? { action: { type: 'uri', label: 'เริ่มใช้งานฟรี', uri: signTap } } : {}) },
+  } }] : [];
   return [
+    ...banner,
     { type: 'text', text: 'สวัสดีครับ ยินดีที่ได้รู้จัก ผมคือเลขากระรอก เลขาการเงินในแชท LINE ปัดการ์ดด้านล่างดูได้เลยครับว่าผมช่วยอะไรได้บ้าง' },
     { type: 'flex', altText: 'ยินดีที่ได้รู้จักครับ ผมคือเลขากระรอก เลขาการเงินในแชท LINE ปัดดูว่าช่วยอะไรได้บ้าง แล้วกดเริ่มใช้งาน', contents: { type: 'carousel', contents: cards } },
   ] as LineMessage[];
