@@ -168,6 +168,7 @@ test('the figure on a phone, straight after the interview', async ({ page }) => 
   const reveal = page.getByTestId('tax-estimate-reveal');
   await expect(reveal).toContainText('ปีนี้น่าจะได้เงินคืน');
   await expect(reveal.getByTestId('tax-estimate-figure')).toHaveAttribute('aria-label', /4,900/);
+  await expect(reveal.getByTestId('tax-estimate-why')).toContainText(/หักภาษีส่งสรรพากรแทนคุณไปแล้ว ฿14,400 แต่ภาษีทั้งปีจริงแค่ ฿9,500/);
   await page.waitForTimeout(1400);
   expect(await textOverlapIssues(page)).toEqual([]);
   if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'tax-estimate-reveal-phone.png') });

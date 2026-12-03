@@ -113,6 +113,9 @@ export function TaxEstimateFlow({ compute, initial, salary, married, gross, dueD
             <p className="wob-hello-line"><span className="wob-hello-words"><Rising key={verdict.words} text={verdict.words} flowLast={false} /></span>{mascot}</p>
             {verdict.value > 0 && <p className="wob-hello-name"><span className="wob-name-in"><span className={`wob-flow tge-figure${verdict.good ? ' is-good' : ''}`} data-testid="tax-estimate-figure" aria-label={formatCurrency(verdict.value)}>{formatCurrency(shownTax)}</span></span></p>}
           </div>
+          <p className="tge-why" data-testid="tax-estimate-why">{now.refund > 0 ? tr("ผู้ว่าจ้างหักภาษีส่งสรรพากรแทนคุณไปแล้ว {0} แต่ภาษีทั้งปีจริงแค่ {1} ส่วนที่หักเกินขอคืนได้ตอนยื่น", formatCurrency(now.wht), formatCurrency(now.tax))
+            : now.due > 0 ? tr("ภาษีทั้งปี {0} ผู้ว่าจ้างหักส่งแทนคุณไปแล้ว {1} ส่วนที่เหลือจ่ายตอนยื่น", formatCurrency(now.tax), formatCurrency(now.wht))
+            : tr("ภาษีทั้งปีเท่ากับที่ถูกหักไว้แล้วพอดี หรือรายได้ยังไม่ถึงขั้นที่ต้องเสีย")}</p>
           <div className="wob-name-form">
             {end ? (
               <div className="tge-end">

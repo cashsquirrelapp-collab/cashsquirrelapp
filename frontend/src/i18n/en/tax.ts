@@ -378,4 +378,7 @@ export const tax: Record<string, string> = {
   "แก้เงินเดือนและค่าลดหย่อน": "Edit salary and allowances",
   "ค่าลดหย่อนรวม": "Total allowances",
   "ตัวเลขนี้เป็นการประมาณการจากข้อมูลที่ให้ไว้ ไม่ใช่คำปรึกษาทางภาษี": "This figure is an estimate from what you entered, not tax advice",
+  "ผู้ว่าจ้างหักภาษีส่งสรรพากรแทนคุณไปแล้ว {0} แต่ภาษีทั้งปีจริงแค่ {1} ส่วนที่หักเกินขอคืนได้ตอนยื่น": "Your clients already withheld {0} and sent it to the Revenue Department for you, but the year's tax is only {1}. You claim the extra back when you file",
+  "ภาษีทั้งปี {0} ผู้ว่าจ้างหักส่งแทนคุณไปแล้ว {1} ส่วนที่เหลือจ่ายตอนยื่น": "The year's tax is {0}. Your clients already withheld {1} for you; you pay the rest when you file",
+  "ภาษีทั้งปีเท่ากับที่ถูกหักไว้แล้วพอดี หรือรายได้ยังไม่ถึงขั้นที่ต้องเสีย": "The year's tax equals what was already withheld, or income has not reached the taxable step",
 };
