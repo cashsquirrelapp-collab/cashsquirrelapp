@@ -52,7 +52,7 @@ for (const device of [{ name: 'computer', width: 1440, height: 900 }, { name: 'i
     // Paid per job (40(2)): the yearly return only, required from 60,000, open 1 Jan to 31 Mar 2570.
     const yearly = guide.getByTestId('tax-guide-pnd90');
     await expect(yearly).toContainText('ต้องยื่น');
-    await expect(yearly).toContainText('แบบ ภ.ง.ด.90');
+    await expect(yearly).toContainText('ยื่นภาษีประจำปี (ภ.ง.ด.90)');
     await expect(yearly).toContainText(/เปิดให้ยื่น 1 ม\.ค\. 2570 ถึง 31 มี\.ค\. 2570/);
     await expect(yearly).toContainText('กรมสรรพากรยังไม่ประกาศ');
     await expect(guide.getByTestId('tax-guide-no-half')).toContainText('ไม่ต้องยื่น');
@@ -64,14 +64,15 @@ for (const device of [{ name: 'computer', width: 1440, height: 900 }, { name: 'i
     await expect(estimate).toContainText('9,500');
     // 50 ทวิ still missing for the three jobs that had tax withheld.
     await expect(guide.getByTestId('tax-guide-steps')).toContainText('ยังขาดอีก 3 ใบ');
-    await expect(guide.getByTestId('tax-guide-steps').getByRole('link', { name: /เปิดเว็บยื่นภาษีของกรมสรรพากร/ })).toHaveAttribute('href', 'https://efiling.rd.go.th/rd-cms/');
+    await expect(guide.getByTestId('tax-guide-steps').getByRole('link', { name: /ไปที่เว็บสรรพากร/ })).toHaveAttribute('href', 'https://efiling.rd.go.th/rd-cms/');
     await expect(guide.getByTestId('tax-guide-vat')).toContainText('ยังไม่ต้องจด VAT');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     expect(await textOverlapIssues(page)).toEqual([]);
-    if (process.env.SHOT_DIR) await guide.screenshot({ path: path.join(process.env.SHOT_DIR, `tax-guide-${device.name}.png`) });
+    if (process.env.SHOT_DIR) { await page.setViewportSize({ width: device.width, height: 2400 }); await page.waitForTimeout(900); await guide.screenshot({ path: path.join(process.env.SHOT_DIR, `tax-guide-${device.name}.png`) }); await page.setViewportSize(device); }
     // The words are explained on a tap.
-    await guide.getByText('คำศัพท์ภาษีที่ควรรู้').click();
-    await expect(guide.getByText('แบบยื่นภาษีประจำปีของคนที่มีรายได้อื่นนอกจากเงินเดือน')).toBeVisible();
+    await guide.getByTestId('tax-guide-terms').getByRole('tab', { name: 'ค่าลดหย่อน' }).click();
+    await expect(guide.getByTestId('tax-guide-terms')).toContainText('รายการที่กฎหมายให้นำมาหักก่อนคิดภาษี');
+    await expect(guide.getByTestId('tax-guide-compare')).toContainText('ได้เงินคืนประมาณ');
   });
 }
 
