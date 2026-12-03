@@ -70,8 +70,8 @@ test('the allowance never refills, and the end is said as free tokens used up', 
   assert.throws(() => refuse('tokens', null, true, false, true), (error: Error & { status?: number; code?: string }) => {
     assert.equal(error.status, 402);
     assert.equal(error.code, 'ai_trial_used');
-    assert.match(error.message, /โทเคนฟรีสำหรับบัญชีใหม่ครบแล้ว/);
+    assert.match(error.message, /สิทธิ์เลขาฟรีสำหรับบัญชีใหม่ครบแล้ว/);
     return true;
   });
-  assert.throws(() => refuse('tokens', null, true, false, false), /โทเคนเลขาของรอบนี้ใช้ครบแล้ว/);
+  assert.throws(() => refuse('tokens', null, true, false, false), /เดือนนี้คุยกับเลขาครบสิทธิ์ของบัญชีฟรีแล้ว/);
 });

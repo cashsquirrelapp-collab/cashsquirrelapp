@@ -72,15 +72,16 @@ const LINE_TOO_SLOW = 'ขอโทษครับ รอบนี้เลข�
 /** "เช็กโทเคน", "โทเคนเหลือเท่าไหร่": a short question about tokens is answered from the pool, with no AI call. */
 export const isTokenQuestion = (text: string) => text.trim().length <= 40 && /โท(เค|เค็)น|token/i.test(text);
 
-/** The same balance as the token ring in the app: one pool per account for the app, LINE and voice. */
+/** The same share as the ring in the app: one pool per account for the app, LINE and voice, told as a share, never tokens
+ * (owner, 2026-12-03). */
 export function tokenBalanceText(status: UsageStatus): string {
-  const shared = 'โทเคนนี้ใช้ร่วมกันทั้งเลขาในแอปและใน LINE';
-  if (status.tokenLimit === null) return `ยังอ่านจำนวนโทเคนของบัญชีนี้ไม่ได้ กรุณาลองใหม่ภายหลัง\n${shared}`;
-  const left = (status.tokensLeft ?? 0).toLocaleString('en-US');
-  const next = status.plan === 'trial' ? 'อัปเกรดเป็น Pro เพื่อรับโทเคนเลขาทุกเดือน'
-    : status.plan === 'lapsed' ? 'Pro หมดอายุแล้ว ใช้โทเคนที่เหลือได้จนหมด ต่ออายุ Pro เพื่อรับโทเคนใหม่'
-    : status.resetsAt ? `ได้รับใหม่วันที่ ${thaiDay(new Date(status.resetsAt))}` : '';
-  return [`โทเคนเลขารอบนี้ เหลือ ${left} จาก ${status.tokenLimit.toLocaleString('en-US')}`, next, shared].filter(Boolean).join('\n');
+  const shared = 'ใช้ร่วมกันทั้งเลขาในแอปและใน LINE';
+  if (status.tokenLimit === null) return `ยังอ่านการใช้งานเลขาของบัญชีนี้ไม่ได้ กรุณาลองใหม่ภายหลัง\n${shared}`;
+  const share = status.tokenLimit > 0 ? Math.max(0, Math.min(100, Math.round((status.tokensLeft ?? 0) / status.tokenLimit * 100))) : 0;
+  const next = status.plan === 'trial' ? 'อัปเกรดเป็น Plus หรือ Pro เพื่อใช้เลขาได้มากขึ้นทุกเดือน'
+    : status.plan === 'lapsed' ? 'Pro หมดอายุแล้ว ยังใช้เลขาได้จนครบสิทธิ์ที่เหลือ ต่ออายุเพื่อใช้ต่อทุกเดือน'
+    : status.resetsAt ? `เริ่มรอบใหม่วันที่ ${thaiDay(new Date(status.resetsAt))}` : '';
+  return [`การใช้งานเลขารอบนี้ เหลือ ${share}%`, next, shared].filter(Boolean).join('\n');
 }
 
 /** The AI's answer, or null when the real เลขา is not on for this account (the handler keeps its old behaviour).
@@ -154,7 +155,7 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
     // Running low: say so under the answer, with the same number the app shows (never under a question).
     const limit = plan.plan === 'trial' ? config.trialTokens : plan.tokens ?? config.proTokensPerCycle;
     if (!asking && reply.tokensLeft !== null && reply.tokensLeft <= Math.max(5, Math.round(limit * 0.1))) {
-      const note = `เหลือโทเคนเลขารอบนี้ ${reply.tokensLeft.toLocaleString('en-US')} จาก ${limit.toLocaleString('en-US')} (ใช้ร่วมกับในแอป)`;
+      const note = `การใช้งานเลขารอบนี้เหลือ ${limit > 0 ? Math.max(0, Math.round(reply.tokensLeft / limit * 100)) : 0}% (ใช้ร่วมกับในแอป)`;
       const last = [...messages].reverse().find((message): message is Extract<LineMessage, { type: 'text' }> => message.type === 'text');
       if (last) last.text = `${last.text}\n\n${note}`; else if (messages.length < 5) messages.push({ type: 'text', text: note });
     }

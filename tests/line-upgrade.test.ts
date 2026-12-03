@@ -30,9 +30,14 @@ test('the card: Plus and Pro with today\'s prices and a button each into the pla
   assert.deepEqual(bubbles.contents.map(bubble => (json(bubble).match(/"text":"(Pro|Plus|Free)"/) || [])[1]), ['Pro', 'Plus', 'Free']);
   assert.match(json(bubbles.contents[0]), /"text":"฿169"/);
   assert.match(json(bubbles.contents[1]), /"text":"฿99"/);
-  assert.match(json(bubbles.contents[1]), /"text":"650\/เดือน"/);
+  // Told in bills, documents and space, never tokens (owner, 2026-12-03).
+  assert.match(json(bubbles.contents[1]), /"text":"50 ใบ\/เดือน"/);
+  assert.match(json(bubbles.contents[1]), /"text":"1 GB"/);
+  assert.match(json(bubbles.contents[2]), /"text":"10 ใบ\/เดือน"/);
+  assert.match(json(bubbles.contents[2]), /"text":"100 MB"/);
+  assert.doesNotMatch(json(card), /โทเคน/);
   // Every row says what it counts (owner, 2026-11-16: "ไม่ค่อยเคลียร์").
-  for (const words of ['ใช้ตอนคุยหรือสั่งงานเลขา ในแอปและ LINE', 'ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ ในแอปหรือผ่านเลขา', 'สลิป บิล ใบ 50 ทวิ', 'ในแอป ไม่ใช้โทเคน'])
+  for (const words of ['รูปหรือ PDF ต่อเดือน', 'ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ', 'พื้นที่เก็บไฟล์', 'พิมพ์บอกเลขาหรือกรอกฟอร์ม'])
     assert.match(json(bubbles.contents[2]), new RegExp(words));
   assert.match(json(card), /ราคายังไม่รวมค่าธรรมเนียมชำระเงิน/);
   // On top, เลขากระรอก dressed for each plan (owner, 2026-11-18: "เป็นเสื้อใหญ่ๆ"): the outfit pictures from the app's public
@@ -96,7 +101,7 @@ test('under an answer: once a week for an account without a paid plan (low token
   assert.match(json(weekly.result.messages.at(-1)), /"altText":"ใช้เลขาได้มากขึ้นกับ Plus และ Pro/);
   assert.deepEqual(weekly.marked, ['shown']);
   const low = await answer('trial', { due: true, left: 5 });
-  assert.match(json(low.result.messages.at(-1)), /"altText":"โทเคนเลขาใกล้หมดแล้ว/);
+  assert.match(json(low.result.messages.at(-1)), /"altText":"ใกล้ใช้เลขาครบสิทธิ์ของเดือนนี้/);
   const notDue = await answer('trial', { due: false });
   assert.doesNotMatch(json(notDue.result.messages), /สมัคร Plus/);
   assert.deepEqual(notDue.marked, []);
@@ -111,7 +116,7 @@ test('out of tokens: the message, then the card for an account without a paid pl
   assert.equal(free.result.messages.length, 3, 'the message, the Pro poster, the plans');
   assert.match(json(free.result.messages[0]), /ใช้ครบแล้ว/);
   assert.match(json(free.result.messages[1]), /pro-kv-v1\.jpg/);
-  assert.match(json(free.result.messages[2]), /"altText":"โทเคนเลขาเดือนนี้หมดแล้ว/);
+  assert.match(json(free.result.messages[2]), /"altText":"เดือนนี้ใช้เลขาครบสิทธิ์แล้ว/);
   assert.match(json(free.result.messages[2]), /สมัคร Pro ฿169/);
   const lapsed = await answer('lapsed', { fail: out });
   assert.equal(lapsed.result.messages.length, 3);

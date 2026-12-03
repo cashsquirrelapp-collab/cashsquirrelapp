@@ -11,6 +11,7 @@ import { CARD_AGAIN, CONTINUE_WINDOW_MS, continuationTurns, EXPLICIT_GO_AHEAD, G
 import { PROMPT_VERSION } from './prompt.js';
 import { quickAnswer, quickKind } from './quickAnswers.js';
 import { presetAnswer } from './presetAnswers.js';
+import { fileReadsOf, fileReadsRefusal, tierOfPlanInfo, type FileReads } from './fileReads.js';
 import { presetRecord } from './presetRecord.js';
 import { featureNavigation } from './navigation.js';
 import type { LabFeatureId } from '../../../shared/labs.js';
@@ -54,6 +55,8 @@ export interface AssistantDb {
   labOn?(userId: string, feature: LabFeatureId): Promise<boolean>;
   /** A paste of many records waiting for its answers (ai/batchTurn.ts), kept in the account's private state; null clears it. */
   saveEntryBatch?(userId: string, batch: EntryBatch | null): Promise<void>;
+  /** This month's files read by เลขา (fileReads.ts), kept in the account's private state. */
+  saveFileReads?(userId: string, reads: FileReads): Promise<void>;
   /** บันทึกลงชีตของคุณ: writes a confirmed job or expense into the account's connected sheet (null: no sheet ready or
    *  the feature is off). Never throws for a sheet problem; the app's save stands either way. */
   writeSheet?(userId: string, proposalId: string, kind: 'job' | 'expense', record: Record<string, unknown>): Promise<SheetWriteResult | null>;
@@ -163,6 +166,8 @@ export interface PlanInfo {
   /** An account without Pro on the free monthly allowance (services/lineFirst.ts). */
   free?: true;
 }
+/** Words with pictures in the app's chat that mean "these are slips" (the short read takes them). */
+const APP_SLIP_WORDS = /สลิป|ใบเสร็จ|บิล|โอน|จ่าย|รายจ่าย|บันทึก|จด|ลง|เก็บ|slip|receipt/i;
 const asPlan = (value: AssistantPlan | PlanInfo): PlanInfo => (typeof value === 'string' ? { plan: value } : value);
 
 /**
@@ -230,13 +235,13 @@ export const thaiDay = (date: Date) => {
 const NO_ACCESS = 'เลขากระรอกเป็นสิทธิ์ของสมาชิก Pro';
 export function refuse(reason: 'tokens' | 'requests' | 'daily_cap', resetsAt: Date | null, trial = false, lapsed = false, signup = false): never {
   // A new account's free tokens (signupTokens.ts) are gone: said as what they were, with the way on.
-  if (reason === 'tokens' && signup) throw new HttpError(402, 'ใช้โทเคนฟรีสำหรับบัญชีใหม่ครบแล้ว อัปเกรดเป็น Pro เพื่อใช้เลขากระรอกต่อ', 'ai_trial_used');
+  if (reason === 'tokens' && signup) throw new HttpError(402, 'ใช้สิทธิ์เลขาฟรีสำหรับบัญชีใหม่ครบแล้ว อัปเกรดเป็น Plus หรือ Pro เพื่อใช้เลขากระรอกต่อ', 'ai_trial_used');
   // Free tokens used up: said without the word ทดลองใช้ (owner, 2026-10-30: customers never see a trial).
-  if (reason === 'requests' || (reason === 'tokens' && trial)) throw new HttpError(402, 'โทเคนเลขาของรอบนี้ใช้ครบแล้ว อัปเกรดเป็น Pro เพื่อใช้เลขากระรอกต่อ', 'ai_trial_used');
-  if (reason === 'tokens' && lapsed) throw new HttpError(402, 'โทเคนที่เหลือจาก Pro หมดแล้ว ต่ออายุ Pro เพื่อรับโทเคนใหม่ทุกเดือน', 'ai_tokens_used');
+  if (reason === 'requests' || (reason === 'tokens' && trial)) throw new HttpError(402, 'เดือนนี้คุยกับเลขาครบสิทธิ์ของบัญชีฟรีแล้ว จดงานหรือรายจ่ายด้วยข้อความสั้น ๆ ยังใช้ได้ตามปกติ หรืออัปเกรดเป็น Plus หรือ Pro', 'ai_trial_used');
+  if (reason === 'tokens' && lapsed) throw new HttpError(402, 'สิทธิ์ใช้เลขาที่เหลือจาก Pro หมดแล้ว ต่ออายุเพื่อใช้ต่อทุกเดือน', 'ai_tokens_used');
   // With no refill date (Pro given by hand): said plainly, with where to ask for more.
-  if (reason === 'tokens' && !resetsAt) throw new HttpError(402, 'โทเคนที่ได้รับหมดแล้ว หากต้องการใช้ต่อ แจ้งทีมงานได้ที่เมนู แจ้งปัญหา', 'ai_tokens_used');
-  if (reason === 'tokens') throw new HttpError(402, `โทเคนของรอบนี้หมดแล้ว จะได้รับใหม่วันที่ ${thaiDay(resetsAt!)}`, 'ai_tokens_used');
+  if (reason === 'tokens' && !resetsAt) throw new HttpError(402, 'สิทธิ์ใช้เลขาที่ได้รับหมดแล้ว หากต้องการใช้ต่อ แจ้งทีมงานได้ที่เมนู แจ้งปัญหา', 'ai_tokens_used');
+  if (reason === 'tokens') throw new HttpError(402, `เลขาใช้งานครบสำหรับรอบนี้แล้ว ใช้ได้อีกครั้งวันที่ ${thaiDay(resetsAt!)} จดงานหรือรายจ่ายด้วยข้อความสั้น ๆ ยังใช้ได้ตามปกติ`, 'ai_tokens_used');
   throw new HttpError(503, 'เลขากระรอกพักการใช้งานชั่วคราว กรุณาลองใหม่ภายหลัง', 'ai_daily_cap');
 }
 
@@ -310,8 +315,13 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   const channel = input.channel === 'line' ? 'line' as const : 'app' as const;
   try {
     const nowMs = (deps.now ?? new Date()).getTime();
-    const slipFile = input.slipFast && channel === 'line' && turnFiles(input).length === 1 ? turnFiles(input)[0] : null;
-    const slipReady = Boolean(slipFile && !isTextFile(slipFile) && config.anthropicKey && config.smartModel && /^claude/i.test(config.smartModel));
+    // The short slip read: one picture in LINE, or up to five pictures in the app's chat sent with no words or with words
+    // about slips (owner, 2026-12-03: the cost of a slip read in the app chat was several times LINE's).
+    const turnPictures = turnFiles(input);
+    const appSlips = channel === 'app' && turnPictures.length > 0 && turnPictures.length <= 5 && turnPictures.every(file => !isTextFile(file))
+      && (!input.text.trim() || APP_SLIP_WORDS.test(input.text));
+    const slipFiles = input.slipFast && channel === 'line' && turnPictures.length === 1 ? turnPictures : appSlips ? turnPictures : [];
+    const slipReady = Boolean(slipFiles.length && slipFiles.every(file => !isTextFile(file)) && config.anthropicKey && config.smartModel && /^claude/i.test(config.smartModel));
     const recentTurns = () => (db.recentAppTurns ? db.recentAppTurns(userId, new Date(nowMs - CONTINUE_WINDOW_MS).toISOString()).catch(() => undefined) : Promise.resolve(undefined));
     const [{ user, versions, absentRecords }, accountName, ...early] = await Promise.all([db.loadAccount(userId),
       db.accountName ? db.accountName(userId).catch(() => null) : Promise.resolve(null),
@@ -324,13 +334,29 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     // One picture sent in LINE (owner, 2026-12-03: slips must be saved faster and for sure): read once into fixed fields,
     // then prepared by code. Anything but a slip of money paid out, or a read that fails, goes to เลขา below as before; what
     // the read cost is charged either way.
-    let slipTry: Awaited<ReturnType<typeof slipFast>> | null = null;
-    if (slipFile && slipReady) {
-      try {
-        slipTry = await slipFast({ user, accountName, file: slipFile, apiKey: config.anthropicKey!, model: config.smartModel!, tokenUsd: config.tokenUsd, now: deps.now ?? new Date(),
-          execute: createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel }),
-          provider: deps.providers?.anthropic, fetchImpl: deps.fetchImpl, signal: deps.signal });
-      } catch { console.warn('assistant: the short slip read failed, เลขา reads it instead'); }
+    // Files are counted against the plan (fileReads.ts, owner 2026-12-03): bills and slips, Excel files. Past the month's
+    // count the turn is answered with what the plan allows, and nothing is read.
+    const files = turnFiles(input);
+    const adding = { bills: files.filter(file => !isTextFile(file)).length, excel: files.filter(file => isTextFile(file)).length };
+    const reads = fileReadsOf(user.notif_settings, deps.now ?? new Date());
+    const filesRefused = files.length ? fileReadsRefusal(tierOfPlanInfo(asPlan(value)), reads, adding) : null;
+    if (files.length && !filesRefused) {
+      await db.saveFileReads?.(userId, { ...reads, bills: reads.bills + adding.bills, excel: reads.excel + adding.excel })
+        .catch(() => console.error('ai: file reads not counted'));
+    }
+    let slipTry: { reply: AssistantReply | null; costUsd: number } | null = null;
+    if (slipReady && !filesRefused) {
+      const slipReads = await Promise.all(slipFiles.map(file => slipFast({ user, accountName, file, apiKey: config.anthropicKey!, model: config.smartModel!, tokenUsd: config.tokenUsd, now: deps.now ?? new Date(),
+        execute: createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel }),
+        provider: deps.providers?.anthropic, fetchImpl: deps.fetchImpl, signal: deps.signal })
+        .catch(() => { console.warn('assistant: the short slip read failed, เลขา reads it instead'); return null; })));
+      const costUsd = slipReads.reduce((sum, read) => sum + (read?.costUsd ?? 0), 0);
+      const done = slipReads.every(read => read?.reply) ? slipReads.map(read => read!.reply!) : null;
+      // Every picture a slip of money paid out: their cards together. Otherwise เลขา reads them all, as before.
+      slipTry = { costUsd, reply: !done ? null : done.length === 1 ? done[0] : {
+        ...done[0], text: `อ่านสลิปแล้ว ${done.length} ใบ เตรียมรายจ่ายให้ครับ`, cards: done.flatMap(item => item.cards),
+        costUsd, billableUsd: costUsd, tokens: done.reduce((sum, item) => sum + item.tokens, 0),
+        routing: { ...done[0].routing!, proposal_ids: done.flatMap(item => item.routing?.proposal_ids ?? []) } as AssistantReply['routing'] } };
     }
     // What only เลขา's own answer needs (the account's memories, the app's recent turns) is read when the short path did not
     // take the slip: two calls fewer for every saved slip (the server allows 50 for one message).
@@ -394,7 +420,11 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
       const keep = entry && !('cleared' in entry) ? entry.state : null;
       await db.saveEntryBatch?.(userId, keep).catch(() => console.error('ai: the pasted records were not kept'));
     }
-    if (entry) {
+    if (filesRefused) {
+      reply = { route: 'chat', handedOff: false, cards: [], calls: [], costUsd: 0, billableUsd: 0, overheadUsd: 0, tokens: 0, promptVersion: PROMPT_VERSION,
+        text: filesRefused,
+        routing: routingRecord(decideRoute({ text: input.text }, config.routingPolicy ?? 'v2'), { tier: 'direct', reason: 'file_quota', outcome: 'direct' }) };
+    } else if (entry) {
       const cards = 'cleared' in entry ? [] : entry.cards;
       reply = { route: 'chat', handedOff: false, cards, calls: [], costUsd: 0, billableUsd: 0, overheadUsd: 0, tokens: 0, promptVersion: PROMPT_VERSION, text: entry.text,
         routing: routingRecord(decideRoute({ text: input.text }, config.routingPolicy ?? 'v2'), { tier: 'direct', reason: 'entry_batch', outcome: 'direct',

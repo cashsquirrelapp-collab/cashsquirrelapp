@@ -221,9 +221,10 @@ test('the Pro card and its prices stay readable on mobile', async ({ page }) => 
   expect(card.x + card.width).toBeLessThanOrEqual(375 - 8);
   const monthly = page.getByTestId('pro-price').getByText('฿159', { exact: true });
   await expect(monthly).toBeVisible();
+  // Three plan cards since 2026-12-03 (owner: "ดูน้อยกว่านี้"): the price is the card's largest line, not a poster.
   const size = await monthly.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
-  expect(size).toBeGreaterThanOrEqual(56);
-  expect(size).toBeLessThanOrEqual(64);
+  expect(size).toBeGreaterThanOrEqual(28);
+  expect(size).toBeLessThanOrEqual(40);
   await expect(page.getByTestId('pro-price').getByText('ประหยัด ฿10 ทุกเดือน', { exact: true })).toBeVisible();
   await expect(page.getByTestId('pro-actions').getByRole('button', { name: /^สมัคร Pro$/ })).toBeVisible();
   await expect(page.getByTestId('pro-actions').getByRole('button', { name: 'จ่ายครั้งเดียวด้วยพร้อมเพย์ QR' })).toBeVisible();
@@ -236,18 +237,9 @@ test('the Pro card and its prices stay readable on mobile', async ({ page }) => 
     await expect(page.getByRole('radio')).toHaveCount(0);
     await expect(plans.getByText(/฿849|฿1,490|คุ้มที่สุด/)).toHaveCount(0);
   }
-  // What Pro gives: four rows (unlimited file storage since 2026-11-01); the one pressed opens downward and closes again.
-  const rows = page.getByRole('list', { name: 'สิ่งที่ได้ใน Pro' });
-  await expect(rows.getByRole('listitem')).toHaveCount(4);
-  await rows.getByRole('button', { name: /เก็บไฟล์ไม่จำกัด/ }).click();
-  await expect(rows.getByRole('region', { name: 'เก็บไฟล์ไม่จำกัด' })).toContainText('Plus 50 · Free 5 ไฟล์');
-  const ai = rows.getByRole('button', { name: /เลขากระรอก/ });
-  await ai.click();
-  await expect(ai).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByTestId('plan-ai-tokens')).toHaveText('1,650 โทเคนต่อเดือน · ใช้ร่วมกันในแอปและ LINE');
-  await rows.getByRole('button', { name: /แจ้งเตือนอัตโนมัติ/ }).click();
-  await expect(ai).toHaveAttribute('aria-expanded', 'false');
-  await expect(rows.getByRole('region', { name: 'แจ้งเตือนอัตโนมัติ' })).toContainText('สรุปการเงินรายเดือน ติดตามใบ 50 ทวิ และเตือนช่วงยื่นภาษี มีเฉพาะ Pro');
+  // What Pro gives, in the card's own lines (2026-12-03), never tokens.
+  await expect(page.getByTestId('pro-card')).toContainText('เก็บบิล สลิป ใบเสร็จ ไม่จำกัด');
+  await expect(plans).not.toContainText('โทเคน');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
@@ -313,42 +305,21 @@ test('plans page: Pro only at the owner\'s prices; squirrel and price lead; noth
   const requests=await openPlans(page,{status:'free',plan:null,current_period_end:null,cancel_at_period_end:false,stripe_status:null,has_subscription:false,intro_eligible:true,managed:false},'https://checkout.stripe.com/c/pay/mock',{},false,false);
   const card=page.getByTestId('pro-card');
   const price=page.getByTestId('pro-price');
-  // the Free card and the Free-versus-Pro lines are gone from this page
-  await expect(page.getByTestId('free-card')).toHaveCount(0);
-  await expect(page.getByText('฿0',{exact:true})).toHaveCount(0);
-  await expect(page.getByText('ทุกอย่างใน Free',{exact:true})).toHaveCount(0);
-  await expect(page.getByRole('heading',{name:'Free',exact:true})).toHaveCount(0);
+  // Since 2026-12-03 (owner: three plans side by side) Free stands beside Pro; Plus only while it is on sale.
+  await expect(page.getByTestId('free-card')).toHaveCount(1);
+  await expect(page.getByTestId('plus-card')).toHaveCount(0);
   // no earlier offer anywhere on the page; ฿169 appears only as the struck regular price
   await expect(page.locator('#main-content').getByText(/฿(199|149)\b/)).toHaveCount(0);
   // a Free account with nothing running has no status line
   await expect(page.getByTestId('plan-status')).toHaveCount(0);
-  // Computers and iPads, design F (owner, 2026-10-29): the headline, then the price card in the middle as the one focal
-  // point (no squirrel, no fee line: the card and QR dialogs show the fee and the total before paying), then three small
-  // feature cards. The card fits on the first screen.
   await page.setViewportSize({ width: 1280, height: 720 });
   const main=page.locator('#main-content');
   await expect(main.getByRole('heading',{name:/เรื่องบัญชี\s*ไม่จำเป็นต้องเป็นเรื่องยากอีกต่อไป/})).toBeVisible();
   await expect(main.getByText('วันละไม่ถึง 6 บาท',{exact:true})).toBeVisible();
-  await expect(main.getByText('ถูกกว่ากาแฟแก้วเดียว',{exact:true})).toBeVisible();
-  await expect(main.getByText(/ราคาเปิดตัว|ไม่ต้องเก่งตัวเลข|ยอดชำระ|ค่าธรรมเนียม/)).toHaveCount(0);
+  await expect(main.getByText(/ราคาเปิดตัว|ไม่ต้องเก่งตัวเลข|ยอดชำระ|ค่าธรรมเนียม|โทเคน/)).toHaveCount(0);
   await expect(price.getByTestId('plan-fee')).toHaveCount(0);
-  await expect(card.getByRole('button',{name:'ทักทายน้องกระรอก Pro'})).toHaveCount(0);
-  const cardBox=(await card.boundingBox())!;
-  expect(cardBox.y+cardBox.height).toBeLessThanOrEqual(720);
-  const mainBox=(await main.boundingBox())!;
-  expect(Math.abs(cardBox.x+cardBox.width/2-(mainBox.x+mainBox.width/2))).toBeLessThan(24);
-  await expect(card.getByRole('heading',{name:'Pro รายเดือน',exact:true})).toBeVisible();
-  const figure=price.getByText('฿159',{exact:true});
-  const figureSize=await figure.evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
-  expect(figureSize).toBeGreaterThanOrEqual(64);
-  expect(figureSize).toBeLessThanOrEqual(80);
-  expect(await figure.evaluate(el=>Number(getComputedStyle(el).fontWeight))).toBeGreaterThanOrEqual(600);
-  const perSize=await price.getByText('/ เดือน',{exact:true}).evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
-  expect(perSize).toBeLessThan(figureSize/3);
-  const priceRow=(await price.locator('p').first().boundingBox())!;
-  expect(Math.abs(priceRow.x+priceRow.width/2-(cardBox.x+cardBox.width/2))).toBeLessThan(4);
-  const ctaBox=(await page.getByTestId('pro-actions').boundingBox())!;
-  expect(ctaBox.y+ctaBox.height).toBeLessThanOrEqual(720);
+  await expect(card.getByRole('heading',{name:'Pro',exact:true})).toBeVisible();
+  await expect(price.getByText('฿159',{exact:true})).toBeVisible();
   const closed=async()=>{
     await expect(card.getByRole('button',{name:'เปิดรับชำระเร็ว ๆ นี้',exact:true})).toBeDisabled();
     await expect(page.getByTestId('pro-actions').getByTestId('checkout-not-open')).toBeVisible();
@@ -358,70 +329,13 @@ test('plans page: Pro only at the owner\'s prices; squirrel and price lead; noth
   await expect(card).toHaveAttribute('data-period','month');
   await expect(price.locator('s')).toContainText('฿169');
   await expect(price.getByText('ประหยัด ฿10 ทุกเดือน',{exact:true})).toBeVisible();
-  await expect(price.getByText(/คุ้มที่สุด|เฉลี่ย/)).toHaveCount(0);
   await closed();
-  if (PRO_CHECKOUT_OPEN.halfYear && PRO_CHECKOUT_OPEN.year) {
-    // 6 months: the total leads beside the struck regular price, then the average and the saving
-    await page.getByRole('radio',{name:'6 เดือน'}).click();
-    await expect(card).toHaveAttribute('data-period','halfYear');
-    await expect(price.getByText('฿849',{exact:true})).toBeVisible();
-    await expect(price.getByText('/ 6 เดือน',{exact:true})).toBeVisible();
-    await expect(price.getByText('เฉลี่ย ฿141.50/เดือน',{exact:true})).toBeVisible();
-    await expect(price.locator('s',{hasText:'฿1,494'})).toBeVisible();
-    await expect(price.getByText('ประหยัด ฿645 (43%)')).toBeVisible();
-    await expect(price.getByTestId('plan-fee').filter({hasText:'฿46 '})).toHaveText('+ ค่าธรรมเนียม ฿46 · ยอดชำระ ฿895');
-    await expect(price.getByText('คุ้มที่สุด',{exact:true})).toHaveCount(0);
-    const total=await price.getByText('฿849',{exact:true}).evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
-    const average=await price.getByText('เฉลี่ย ฿141.50/เดือน',{exact:true}).evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
-    expect(total).toBeGreaterThan(average*3);
-    await closed();
-    // 1 year, reached with the arrow key as in any radio group; the one place that says best value
-    await page.getByRole('radio',{name:'6 เดือน'}).press('ArrowRight');
-    await expect(page.getByRole('radio',{name:'1 ปี'})).toHaveAttribute('aria-checked','true');
-    await expect(card).toHaveAttribute('data-period','year');
-    await expect(price.getByText('฿1,490',{exact:true})).toBeVisible();
-    await expect(price.getByText('/ ปี',{exact:true})).toBeVisible();
-    await expect(price.getByText('เฉลี่ย ฿124.17/เดือน',{exact:true})).toBeVisible();
-    await expect(price.locator('s',{hasText:'฿2,988'})).toBeVisible();
-    await expect(price.getByText('ประหยัด ฿1,498 (50%)')).toBeVisible();
-    await expect(price.getByTestId('plan-fee').filter({hasText:'฿72 '})).toHaveText('+ ค่าธรรมเนียม ฿72 · ยอดชำระ ฿1,562');
-    await expect(page.locator('#main-content').getByText('คุ้มที่สุด',{exact:true})).toHaveCount(1);
-    await closed();
-    const yearCard=(await card.boundingBox())!;
-    expect(yearCard.y+yearCard.height).toBeLessThanOrEqual(720);
-    // back to monthly: the other periods' figures fade out and are gone
-    await page.getByRole('radio',{name:'รายเดือน'}).click();
-    await expect(price.getByText('฿159',{exact:true})).toBeVisible();
-    await expect(price.getByText(/เฉลี่ย|คุ้มที่สุด|฿849|฿1,490/)).toHaveCount(0);
-  } else {
-    // Monthly only for now (owner, 2026-10-25): the long plans are hidden, not removed; no switch, no long-plan price.
-    await expect(page.getByTestId('period-switch')).toHaveCount(0);
-    await expect(page.getByRole('radio')).toHaveCount(0);
-    await expect(page.locator('#main-content').getByText(/฿849|฿1,490|฿895|฿1,562|คุ้มที่สุด|เฉลี่ย/)).toHaveCount(0);
-  }
+  // Monthly only for now (owner, 2026-10-25): the long plans are hidden, not removed; no switch, no long-plan price.
+  await expect(page.getByTestId('period-switch')).toHaveCount(0);
+  await expect(page.locator('#main-content').getByText(/฿849|฿1,490|฿895|฿1,562|คุ้มที่สุด|เฉลี่ย/)).toHaveCount(0);
   // nothing was sent to checkout
   expect(requests.filter(request=>request.method()==='POST')).toEqual([]);
-  // What Pro gives: small cards (owner, 2026-10-29), four since 2026-11-01 with unlimited file storage marked ใหม่;
-  // the one pressed opens, the others fold to strips.
-  const tiles=page.getByRole('list',{name:'สิ่งที่ได้ใน Pro'});
-  await expect(tiles.getByRole('listitem')).toHaveCount(4);
-  await expect(tiles.getByRole('listitem').nth(3)).toContainText('เก็บไฟล์ไม่จำกัดใหม่');
-  await expect(tiles.getByRole('listitem').nth(3)).toContainText('ใบ 50 ทวิ สลิป บิล และใบเสร็จ');
-  await expect(tiles.getByRole('listitem').nth(0)).toContainText('เลขากระรอก');
-  await expect(tiles.getByRole('listitem').nth(1)).toContainText('แจ้งเตือนอัตโนมัติ');
-  await expect(tiles.getByRole('listitem').nth(1).locator('[aria-label="Gmail"]')).toHaveCount(1); // decorative inside the card's button
-  await expect(tiles.getByRole('listitem').nth(2)).toContainText('เอกสารไม่จำกัด');
-  await tiles.getByRole('button',{name:/เลขากระรอก/}).click();
-  const aiTokens=page.getByTestId('plan-ai-tokens');
-  await expect(aiTokens).toHaveText('1,650 โทเคนต่อเดือน · ใช้ร่วมกันในแอปและ LINE');
-  await expect(tiles.getByRole('button',{name:'เปิด แจ้งเตือนอัตโนมัติ'})).toBeVisible();
-  await tiles.getByRole('button',{name:'ปิดรายละเอียด'}).click();
-  await expect(aiTokens).toHaveCount(0);
-  // Phones: the same design as rows (owner, 2026-10-29), still no squirrel and no fee line.
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(card.getByRole('button',{name:'ทักทายน้องกระรอก Pro'})).toHaveCount(0);
-  await expect(price.getByTestId('plan-fee')).toHaveCount(0);
-  await expect(page.locator('.pf-rows').getByRole('listitem')).toHaveCount(4);
+
 });
 
 test('plans page: every account sees the same monthly price, with or without the earlier intro offer',async({page})=>{
@@ -951,8 +865,7 @@ test('plans page from 1 Dec 2569: ฿169 shown, fee ฿19 and ฿188 to pay, no 
       await expect(price.locator('.plan-was')).toHaveCount(0);
       await expect(price.getByTestId('plan-promo-ends')).toHaveCount(0);
       await expect(page.getByTestId('pro-card').getByRole('button', { name: /^สมัคร Pro( รายเดือน)?$/ })).toBeVisible();
-      if (!(await page.getByTestId('plan-ai-tokens').count())) await page.getByRole('list', { name: 'สิ่งที่ได้ใน Pro' }).getByRole('button', { name: /เลขากระรอก/ }).click();
-      await expect(page.getByTestId('plan-ai-tokens')).toContainText('1,650 โทเคนต่อเดือน');
+      await expect(page.getByTestId('pro-card')).toContainText('คลังเอกสาร 5 GB');
       if (process.env.SHOT_DIR) await page.getByTestId('pro-card').screenshot({ path: path.join(process.env.SHOT_DIR, `plans-december-${scheme}-${size.width}.png`) });
       const boxes = await price.locator('.plan-price-row, .plan-sub, .pf-price-row, .pf-save, .pf-count').evaluateAll(nodes => nodes.map(node => { const box = node.getBoundingClientRect(); return { top: box.top, bottom: box.bottom }; }));
       for (let index = 1; index < boxes.length; index++) expect(boxes[index].top).toBeGreaterThanOrEqual(boxes[index - 1].bottom - 0.5);
@@ -1062,7 +975,7 @@ test('the countdown chips on a computer tick, survive reload and give way to ฿
 
 // Free / Plus / Pro (owner, 2026-11-15): with Plus on sale the card switches between Plus and Pro, a table compares the
 // three plans (computers and iPads) or lists them row by row (phones), and buying Plus asks the server for Plus.
-test('Plus beside Pro: the switch, the comparison, and buying Plus asks for Plus', async ({ page }) => {
+test('three plans side by side: short cards, the full table behind a button, no tokens, buying Plus asks for Plus', async ({ page }) => {
   // The monthly promotion ended on 16 Nov 2569 03:00; this test reads the page while it ran (the clock keeps moving from
   // there, so the opening logo can finish).
   await page.clock.setSystemTime(new Date('2026-11-10T03:00:00Z'));
@@ -1073,50 +986,63 @@ test('Plus beside Pro: the switch, the comparison, and buying Plus asks for Plus
   const requests = await openPlans(page, free, '', {}, false, true, { plus_on_sale: true, free_monthly_tokens: 100 });
   const plans = page.locator('#main-content');
   await expect(plans.getByText('เริ่มต้นวันละไม่ถึง 4 บาท', { exact: true })).toBeVisible();
-  const switcher = page.getByTestId('tier-switch');
-  await expect(switcher.getByRole('radio', { name: /Pro/ })).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByTestId('pro-card')).toBeVisible();
+  // Owner, 2026-12-03: three cards of three or four lines; never the word โทเคน.
+  await expect(page.getByTestId('plan-tiers').locator('.pf-tier')).toHaveCount(3);
+  await expect(page.getByTestId('free-card')).toContainText('ส่งบิลหรือสลิปให้เลขาเก็บ 10 ใบ/เดือน');
+  await expect(page.getByTestId('free-card')).toContainText('แพ็กเกจที่ใช้อยู่');
+  await expect(page.getByTestId('plus-card')).toContainText('ทุกอย่างใน Free และ');
+  await expect(page.getByTestId('pro-card')).toContainText('แนะนำ');
+  await expect(page.getByTestId('pro-card')).toContainText('เก็บบิล สลิป ใบเสร็จ ไม่จำกัด');
+  await expect(page.getByTestId('pro-card')).toContainText('คลังเอกสาร 5 GB');
+  await expect(plans).not.toContainText('โทเคน');
+  // The cards stand in one row on a computer.
+  const tops = await Promise.all(['free-card', 'plus-card', 'pro-card'].map(async id => (await page.getByTestId(id).boundingBox())!.y));
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(2);
+  // The full table waits behind its button.
+  await expect(page.getByTestId('plan-compare')).toHaveCount(0);
+  await page.getByTestId('compare-toggle').click();
   const table = page.getByTestId('plan-compare').getByRole('table');
   await expect(table.getByRole('columnheader')).toHaveText([/สิ่งที่ได้/, /Free.*฿0/, /Plus.*฿99/, /Pro.*฿159/]);
   await expect(table.getByRole('columnheader', { name: /Free/ })).toContainText('แพ็กเกจปัจจุบัน');
-  await expect(table.getByRole('row', { name: /โทเคนเลขาต่อเดือน/ }).getByRole('cell')).toHaveText(['100', '650', '1,650']);
-  await expect(table.getByRole('row', { name: /โทเคนเลขาต่อเดือน/ })).toContainText('ใช้ตอนคุยหรือสั่งงานเลขา ในแอปและ LINE');
-  await expect(table.getByRole('row', { name: /บันทึกงานและรายจ่ายเอง/ }).getByRole('cell')).toHaveText(['ไม่จำกัด', 'ไม่จำกัด', 'ไม่จำกัด']);
-  await expect(table.getByRole('row', { name: /ออกเอกสารใหม่/ }).getByRole('cell')).toHaveText(['10 ฉบับ', '30 ฉบับ', 'ไม่จำกัด']);
-  await expect(table.getByRole('row', { name: /เก็บไฟล์/ }).getByRole('cell')).toHaveText(['5 ไฟล์', '50 ไฟล์', 'ไม่จำกัด']);
-  await expect(table.getByRole('row', { name: /รายงานและหน้าภาษี/ }).getByRole('cell')).toHaveText(['ไม่มีใน Free', 'ไม่มีใน Plus', 'มีใน Pro']);
-  // The comparison closes the page, under what Pro gives (owner, 2026-11-16).
-  const features = (await page.locator('.pf-features').boundingBox())!;
-  expect((await page.getByTestId('plan-compare').boundingBox())!.y).toBeGreaterThan(features.y + features.height - 1);
-  // LINE chat is everyone's now: the Pro cards no longer sell it.
-  await expect(plans.getByText('แชตกับเลขาใน LINE ได้เหมือนในแอป')).toHaveCount(0);
-  await switcher.getByRole('radio', { name: /Plus/ }).click();
-  const card = page.getByTestId('plus-card');
-  await expect(card.getByTestId('plus-price').locator('.plan-figure')).toHaveText('฿99');
-  await expect(card.getByTestId('plus-price')).toContainText('650 โทเคน · เอกสาร 30 ฉบับ · ไฟล์ 50 ไฟล์');
-  await expect(page.getByTestId('promo-countdown')).toHaveCount(0);
-  if (process.env.SHOT_DIR) await plans.screenshot({ path: path.join(process.env.SHOT_DIR, 'plans-plus-1280.png') });
+  await expect(table.getByRole('row', { name: /ส่งบิลหรือสลิป/ }).getByRole('cell')).toHaveText(['10 ใบ', '50 ใบ', 'ไม่จำกัด']);
+  await expect(table.getByRole('row', { name: /^ออกเอกสาร/ }).getByRole('cell')).toHaveText(['10 ฉบับ', 'ไม่จำกัด', 'ไม่จำกัด']);
+  await expect(table.getByRole('row', { name: /^คลังเอกสาร/ }).getByRole('cell')).toHaveText(['100 MB', '1 GB', '5 GB']);
+  await expect(table.getByRole('row', { name: /นำเข้าไฟล์ Excel/ }).getByRole('cell')).toHaveText(['1 ไฟล์', '5 ไฟล์', '20 ไฟล์']);
+  await expect(table.getByRole('row', { name: /^หน้าภาษี/ }).getByRole('cell')).toHaveText(['ไม่มีใน Free', 'มีใน Plus', 'มีใน Pro']);
+  await expect(plans).not.toContainText('โทเคน');
+  await expect(page.getByTestId('promo-countdown')).toHaveCount(1);
+  if (process.env.SHOT_DIR) await plans.screenshot({ path: path.join(process.env.SHOT_DIR, 'plans-tiers-1280.png') });
   for (const scheme of ['dark', 'light'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    if (process.env.SHOT_DIR) await page.getByTestId('plan-compare').screenshot({ path: path.join(process.env.SHOT_DIR, `plans-compare-${scheme}-1280.png`) });
+    if (process.env.SHOT_DIR) await page.getByTestId('plan-tiers').screenshot({ path: path.join(process.env.SHOT_DIR, `plans-tiers-${scheme}-1280.png`) });
   }
+  const card = page.getByTestId('plus-card');
+  await expect(card.getByTestId('plus-price').locator('.pf-tier-figure')).toHaveText('฿99');
   await card.getByRole('button', { name: 'สมัคร Plus', exact: true }).click();
   await expect.poll(() => requests.length).toBe(1);
   expect(requests[0].postDataJSON()).toMatchObject({ action: 'checkout', period: 'month', tier: 'plus' });
   await expect(page.getByRole('dialog').getByText(/^Plus 1 เดือน/)).toBeVisible();
 
-  // Phones: the same rows with the three values under each line, nothing wider than the screen.
+  // iPad portrait: still one row, nothing wider than the screen.
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.goto('/plans');
+  await expect(page.getByTestId('plan-tiers').locator('.pf-tier')).toHaveCount(3);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  if (process.env.SHOT_DIR) { await page.locator('#app-splash').waitFor({ state: 'detached', timeout: 8000 }).catch(() => undefined); await page.getByTestId('plan-tiers').screenshot({ path: path.join(process.env.SHOT_DIR, 'plans-tiers-820.png') }); }
+
+  // Phones: the cards stacked, Pro first; the table's rows with the three values under each line.
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/plans');
+  await expect(page.getByTestId('plan-tiers').locator('.pf-tier').first()).toHaveAttribute('data-tier', 'pro');
+  await page.getByTestId('compare-toggle').click();
   const list = page.getByTestId('plan-compare');
-  await expect(list.locator('.pf-cmp-item')).toHaveCount(9);
+  await expect(list.locator('.pf-cmp-item')).toHaveCount(13);
   await expect(list.getByRole('table')).toHaveCount(0);
-  await expect(list.locator('.pf-cmp-item').first().locator('.pf-cmp-cell')).toHaveText(['100', '650', '1,650']);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await expect(page.locator('#app-splash')).toHaveCount(0, { timeout: 8000 });
   if (process.env.SHOT_DIR) for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await list.screenshot({ path: path.join(process.env.SHOT_DIR, `plans-compare-${scheme}-375.png`) });
+    await page.locator('#main-content').screenshot({ path: path.join(process.env.SHOT_DIR, `plans-tiers-${scheme}-375.png`) });
   }
 });
 
@@ -1125,14 +1051,14 @@ test('a Plus member: its card says so, and Pro waits until the paid month ends',
   await page.setViewportSize({ width: 1280, height: 900 });
   await openPlans(page, { status: 'active', plan: 'plus_prepaid', current_period_end: until, cancel_at_period_end: false, stripe_status: null, has_subscription: false, intro_eligible: false, managed: false },
     '', {}, false, true, { plus_on_sale: true, free_monthly_tokens: 100 });
-  await expect(page.getByTestId('tier-switch').getByRole('radio', { name: /Plus/ })).toHaveAttribute('aria-checked', 'true');
   const card = page.getByTestId('plus-card');
   await expect(card.getByTestId('plan-status')).toContainText('Plus');
   await expect(card.getByTestId('plan-status')).not.toContainText('Pro');
   await expect(card.getByText('แพ็กเกจปัจจุบัน', { exact: true })).toBeVisible();
-  await page.getByTestId('tier-switch').getByRole('radio', { name: /Pro/ }).click();
   await expect(page.getByTestId('other-plan-note')).toHaveText('ตอนนี้ใช้ Plus อยู่ เปลี่ยนเป็น Pro ได้เมื่อรอบที่ชำระแล้วสิ้นสุด');
   await expect(page.getByTestId('pro-card').getByRole('button', { name: /สมัคร Pro|พร้อมเพย์/ })).toHaveCount(0);
+  await page.getByTestId('compare-toggle').click();
   await expect(page.getByTestId('plan-compare').getByRole('columnheader', { name: /Plus/ })).toContainText('แพ็กเกจปัจจุบัน');
   if (process.env.SHOT_DIR) await page.locator('#main-content').screenshot({ path: path.join(process.env.SHOT_DIR, 'plans-plus-member-1280.png') });
 });
+

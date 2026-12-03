@@ -12,6 +12,8 @@ import {
   GoogleError, accessToken, authUrl, createSpreadsheet, decryptToken, driveFile, googleConfigured, readSpreadsheet, readState,
   encryptToken, exchangeCode, revokeToken, stateBack } from '../services/googleSheets.js';
 import { appOrigin } from '../config/env.js';
+import { PLAN_LIMITS } from '../../../shared/plans.js';
+import { planTierForUser } from '../services/vault.js';
 import { supabaseAssistantDb } from '../ai/supabaseDb.js';
 import { addSheetPaymentColumn, addSheetMonthTabs, deleteExampleRows, deleteSheetRows, fillSheetIncomeTypes, planRow, previewOf, recentRowsOf, saveAppRecord, saveAppRecords, sheetContext, undoWrite, writeFor, type TabRead } from '../services/sheetWrite.js';
 import { chooseTab } from '../../../shared/sheetRow.js';
@@ -239,6 +241,10 @@ export default withGuard(async (req, res) => {
   if (!configured) throw new HttpError(503, 'ระบบเชื่อม Google ยังไม่พร้อม กรุณาลองใหม่ภายหลัง');
 
   try {
+    if (body.action === 'start' || body.action === 'createTemplate') {
+      // Connecting a sheet is Plus's and Pro's (shared/plans.ts sheets, owner 2026-12-03); a sheet already connected keeps working.
+      if (!PLAN_LIMITS[await planTierForUser(user)].sheets) throw new HttpError(402, 'เชื่อม Google Sheets ได้ในแพ็กเกจ Plus และ Pro', 'plan_required');
+    }
     if (body.action === 'start') {
       await rateLimit('google-start', user.id, 10, 600);
       reply(record, { url: authUrl(user.id, body.back) });

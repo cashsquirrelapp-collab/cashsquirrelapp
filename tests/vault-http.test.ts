@@ -68,25 +68,30 @@ test('uploading needs a signed-in account and the CSRF header', async () => {
   assert.equal(stored.length, 0);
 });
 
-// Owner, 2026-10-31: free accounts keep 5 files in the vault, Pro has no limit.
-test('a free account keeps up to 5 files; the 6th is refused and nothing more is stored', async () => {
-  for (let at = 0; at < 5; at += 1) assert.equal((await upload(pdf)).status, 201, `file ${at + 1}`);
-  assert.equal(stored.length, 5); assert.equal(rows.length, 5);
-  const sixth = await upload(pdf);
-  assert.equal(sixth.status, 402);
-  const body = await sixth.json();
+// Owner, 2026-12-03: the vault is counted by space (Free 100 MB, Plus 1 GB, Pro 5 GB), not by files.
+const MB = 1024 * 1024;
+const kept = (size: number) => ({ id: 'kept-1', user_id: user.id, group_id: null, kind: 'other', job_id: null, job_name: null, client: null, file_name: 'old.pdf',
+  mime_type: 'application/pdf', size_bytes: size, storage_path: 'user/x/old.pdf', created_at: '2026-10-01T00:00:00Z' });
+
+test('a free account keeps 100 MB; a file that does not fit is refused and nothing more is stored', async () => {
+  for (let at = 0; at < 7; at += 1) assert.equal((await upload(pdf)).status, 201, `file ${at + 1}`);
+  rows = [kept(100 * MB - 50)];
+  const full = await upload(pdf);
+  assert.equal(full.status, 402);
+  const body = await full.json();
   assert.equal(body.code, 'vault_free_full');
-  assert.match(body.error, /บัญชีฟรีเก็บไฟล์ในคลังเอกสารได้ 5 ไฟล์ อัปเกรดเป็น Plus เพื่อเก็บได้ 50 ไฟล์ หรือ Pro เพื่อเก็บได้ไม่จำกัด/);
-  assert.equal(stored.length, 5); assert.equal(rows.length, 5);
-  // Deleting a file frees its place.
-  rows.pop();
+  assert.match(body.error, /คลังเอกสารใช้พื้นที่ครบ 100 MB แล้ว อัปเกรดเป็น Plus เพื่อเก็บได้ 1 GB หรือ Pro 5 GB/);
+  assert.equal(rows.length, 1);
+  // Deleting a file frees its space.
+  rows = [];
   assert.equal((await upload(pdf)).status, 201);
 });
 
-test('a Pro account has no 5-file limit', async () => {
+test('a Pro account has 5 GB', async () => {
   pro = true;
-  for (let at = 0; at < 7; at += 1) assert.equal((await upload(pdf)).status, 201, `file ${at + 1}`);
-  assert.equal(rows.length, 7);
+  rows = [kept(200 * MB)];
+  assert.equal((await upload(pdf)).status, 201);
+  assert.equal(rows.length, 2);
 });
 
 test('the file type is checked from its bytes: a renamed web page is rejected', async () => {

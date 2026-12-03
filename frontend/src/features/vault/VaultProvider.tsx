@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Camera, CheckCircle2, Download, ExternalLink, FileText, Loader2, Plus, Trash2, Upload, X } from 'lucide-react';
 import { readableFile } from '../../utils/heic';
 import type { Expense, Job } from '../../../../shared/types';
-import { PLAN_LIMITS, type PlanTier } from '../../../../shared/plans';
+import { PLAN_LIMITS, spaceLabel, type PlanTier } from '../../../../shared/plans';
 import { VAULT_ACCEPT, VAULT_FREE_FILES, VAULT_KIND_LABEL, VAULT_MAX_BYTES, formatFileSize, type VaultFile, type VaultKind } from '../../../../shared/vault';
 import { isEWhtJob, jobWhtAmount, jobNetReceivable } from '../../../../shared/wht';
 import { formatCurrency, safeFormatThaiDate } from '../../utils';
@@ -36,6 +36,7 @@ interface VaultApi {
   available: boolean;
   isPro: boolean;
   /** Files a Free or Plus account can still add (5 or 50 in all, shared/plans.ts); null for Pro, which has no limit. */
+  /** Bytes still free in the plan's space. */
   freeLeft: number | null;
   /** Files this plan keeps: 5 (Free) or 50 (Plus); null for Pro. */
   fileLimit: number | null;
@@ -132,12 +133,13 @@ export function VaultProvider({ financeKey, available, tier, jobs, expenses, onU
     return { saved, failed, proRequired: false };
   }, [financeKey]);
 
-  // Free accounts keep VAULT_FREE_FILES files, Plus 50; Pro has no limit (owner, 2026-10-31 / 2026-11-15). The server
-  // checks it too.
+  // The vault is counted by space (owner, 2026-12-03): Free 100 MB, Plus 1 GB, Pro 5 GB (shared/plans.ts). The server
+  // checks it too. `fileLimit` is the plan's space in bytes, `freeLeft` the bytes still free.
   const isPro = tier === 'pro';
   const plusPlan = tier === 'plus';
-  const fileLimit = isPro ? null : PLAN_LIMITS[tier].vaultFiles;
-  const freeLeft = fileLimit === null ? null : Math.max(0, fileLimit - files.length);
+  const fileLimit = PLAN_LIMITS[tier].vaultBytes;
+  const spaceUsed = files.reduce((sum, file) => sum + (Number(file.sizeBytes) || 0), 0);
+  const freeLeft = Math.max(0, fileLimit - spaceUsed);
   const api: VaultApi = {
     available, isPro, freeLeft, fileLimit, plusPlan, upgrade: onUpgrade, files, loading, ready: available && loadedFinanceKey === financeKey, error,
     refresh: () => setRevision(n => n + 1),
@@ -190,7 +192,7 @@ export function VaultProvider({ financeKey, available, tier, jobs, expenses, onU
         financeKey={financeKey}
         available={available}
         freeLeft={freeLeft}
-        fileLimit={fileLimit ?? VAULT_FREE_FILES}
+        fileLimit={fileLimit}
         plusPlan={plusPlan}
         jobs={jobs}
         expenses={expenses}
@@ -316,12 +318,15 @@ export async function readyVaultFiles(list: File[]): Promise<{ file: File; probl
 /** Expense choices for linking a slip: newest first, with date and amount to tell them apart. */
 const expenseOptionLabel = (e: Expense) => `${e.name} · ${safeFormatThaiDate(e.date, { day: 'numeric', month: 'short', year: '2-digit' })} · ${formatCurrency(e.amount)}`;
 
+const isProSpace = (bytes: number) => bytes >= PLAN_LIMITS.pro.vaultBytes;
+
 function UploadDialog({ request, financeKey, available, freeLeft, fileLimit, plusPlan, jobs, expenses, existing, onUpgrade, onUploaded, onRemove, onClose }: {
   request: UploadRequest | null;
   financeKey: string;
   available: boolean;
-  /** Files a Free or Plus account can still add; null for Pro. */
+  /** Bytes still free in the plan's space. */
   freeLeft: number | null;
+  /** The plan's space in bytes. */
   fileLimit: number;
   plusPlan: boolean;
   jobs: Job[];
@@ -392,12 +397,12 @@ function UploadDialog({ request, financeKey, available, freeLeft, fileLimit, plu
     onDrop: (e: React.DragEvent) => { e.preventDefault(); dragDepth.current = 0; setDragging(false); if (!busy) add(e.dataTransfer.files); },
   };
 
-  // Past a free account's last slot, a picked file waits with a note instead of being sent.
+  // A picked file that would not fit the plan's space waits with a note instead of being sent.
   let room = freeLeft ?? Infinity;
   const checked = picked.map(p => {
     if (p.error) return p;
-    if (room <= 0) return { ...p, error: plusPlan ? tr("เกิน {0} ไฟล์ของแพ็กเกจ Plus", fileLimit) : tr("เกิน {0} ไฟล์ของบัญชีฟรี", VAULT_FREE_FILES) };
-    room -= 1;
+    if (p.file.size > room) return { ...p, error: tr("พื้นที่คลังเอกสาร {0} ไม่พอสำหรับไฟล์นี้", spaceLabel(fileLimit)) };
+    room -= p.file.size;
     return p;
   });
 
@@ -434,11 +439,12 @@ function UploadDialog({ request, financeKey, available, freeLeft, fileLimit, plu
         </div>
       ) : freeLeft === 0 && !doneIds ? (
         <div className="p-6 pr-12" data-testid="vault-free-full">
-          <p className="text-[16px] font-semibold text-brand-text">{tr("คลังเอกสารครบ {0} ไฟล์แล้ว", fileLimit)}</p>
+          <p className="text-[16px] font-semibold text-brand-text">{tr("คลังเอกสารใช้พื้นที่ครบ {0} แล้ว", spaceLabel(fileLimit))}</p>
           <p className="mt-2 text-[13px] leading-relaxed text-brand-muted">{plusPlan
-            ? tr("แพ็กเกจ Plus เก็บไฟล์ได้ {0} ไฟล์ ลบไฟล์ที่ไม่ใช้แล้วเพื่อเพิ่มไฟล์ใหม่ หรืออัปเกรดเป็น Pro เพื่อเก็บได้ไม่จำกัด", fileLimit)
-            : tr("บัญชีฟรีเก็บไฟล์ได้ {0} ไฟล์ ลบไฟล์ที่ไม่ใช้แล้วเพื่อเพิ่มไฟล์ใหม่ หรืออัปเกรดเป็น Pro เพื่อเก็บได้ไม่จำกัด", VAULT_FREE_FILES)}</p>
-          <button type="button" onClick={onUpgrade} className="mt-4 inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#E65F2B] text-[14px] font-semibold text-white hover:bg-[#D35221] cursor-pointer">{tr("อัปเกรดเป็น Pro")}</button>
+            ? tr("ลบไฟล์ที่ไม่ใช้แล้วเพื่อเพิ่มไฟล์ใหม่ หรืออัปเกรดเป็น Pro เพื่อเก็บได้ {0}", spaceLabel(PLAN_LIMITS.pro.vaultBytes))
+            : isProSpace(fileLimit) ? tr("ลบไฟล์ที่ไม่ใช้แล้วเพื่อเพิ่มไฟล์ใหม่")
+            : tr("ลบไฟล์ที่ไม่ใช้แล้วเพื่อเพิ่มไฟล์ใหม่ หรืออัปเกรดเป็น Plus เพื่อเก็บได้ {0}", spaceLabel(PLAN_LIMITS.plus.vaultBytes))}</p>
+          {!isProSpace(fileLimit) && <button type="button" onClick={onUpgrade} className="mt-4 inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#E65F2B] text-[14px] font-semibold text-white hover:bg-[#D35221] cursor-pointer">{tr("ดูแพ็กเกจ")}</button>}
         </div>
       ) : doneIds ? (
         <div className="p-6">
@@ -516,9 +522,7 @@ function UploadDialog({ request, financeKey, available, freeLeft, fileLimit, plu
             <p className="mt-2 text-xs text-brand-muted">{tr("ขนาดไม่เกิน 10 MB ต่อไฟล์")}</p>
             {/* Files often carry other people's details (owner, 2026-11-05): one line, never a block. */}
             <p className="mt-1 text-xs leading-[1.6] text-brand-muted" data-testid="vault-privacy-note">{tr("ไฟล์เก็บในพื้นที่ส่วนตัวของบัญชี สำเนาบัตรหรือเอกสารของผู้อื่น อัปโหลดเฉพาะที่จำเป็นและได้รับอนุญาตจากเจ้าของ")}</p>
-            {freeLeft !== null && <p className="mt-1 text-xs leading-[1.5] text-brand-muted" data-testid="vault-free-left">{plusPlan
-              ? tr("แพ็กเกจ Plus เพิ่มได้อีก {0} จาก {1} ไฟล์ · Pro เก็บได้ไม่จำกัด", freeLeft, fileLimit)
-              : tr("บัญชีฟรีเพิ่มได้อีก {0} จาก {1} ไฟล์ · Pro เก็บได้ไม่จำกัด", freeLeft, VAULT_FREE_FILES)}</p>}
+            {freeLeft !== null && <p className="mt-1 text-xs leading-[1.5] text-brand-muted" data-testid="vault-free-left">{tr("เหลือพื้นที่ {0} จาก {1}", spaceLabel(freeLeft), spaceLabel(fileLimit))}</p>}
 
             {converting > 0 && <p role="status" className="mt-3 flex items-center gap-2 text-[13px] text-brand-muted"><Loader2 size={15} className="animate-spin" aria-hidden="true" />{tr("กำลังเตรียมรูปจาก iPhone…")}</p>}
             {picked.length > 0 && (

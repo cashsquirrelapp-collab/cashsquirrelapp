@@ -13,7 +13,7 @@ export default withGuard(async (req, res) => {
   const user = await requireUser(req, res);
   const scope = await resolveVaultScope(req, user);
   await rateLimit('vault-upload', user.id, 30, 60);
-  const maxFiles = PLAN_LIMITS[await planTierForUser(user)].vaultFiles;
+  const maxFiles = PLAN_LIMITS[await planTierForUser(user)].vaultBytes;
   let meta: unknown;
   try { meta = JSON.parse(decodeURIComponent(String(req.headers['x-vault-meta'] || ''))); }
   catch { throw new HttpError(400, 'ข้อมูลไฟล์ไม่ถูกต้อง'); }

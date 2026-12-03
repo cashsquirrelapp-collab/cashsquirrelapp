@@ -1,4 +1,4 @@
-import { planTierOf } from '../../../shared/plans.js';
+import { PLAN_LIMITS, planTierOf } from '../../../shared/plans.js';
 import { isPhaseOneFeatureAvailable } from '../../../shared/featureAvailability.js';
 import { inFreeTrial } from '../../../shared/trial.js';
 import { stagingRecipientAllowed } from '../security/staging.js';
@@ -289,8 +289,8 @@ function isPro(
   createdAtByUserId: Map<string, string>,
   subscriptionByUserId: Map<string, { status: string; plan: string | null; current_period_end: string | null }>
 ): boolean {
-  // The monthly summary is Pro's (shared/plans.ts: Plus has the 08:00 reminders, not this).
-  return planTierOf({ sub: subscriptionByUserId.get(userId), trial: inFreeTrial(createdAtByUserId.get(userId)) }) === 'pro';
+  // The monthly summary is Plus's and Pro's (shared/plans.ts proReminders, owner 2026-12-03: reminders for Plus and Pro).
+  return PLAN_LIMITS[planTierOf({ sub: subscriptionByUserId.get(userId), trial: inFreeTrial(createdAtByUserId.get(userId)) })].proReminders;
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {

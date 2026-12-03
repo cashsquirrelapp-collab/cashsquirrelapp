@@ -165,7 +165,7 @@ export default withGuard(
           402,
           quotaTier === "plus"
             ? `ใช้โควตาออกเอกสารของแพ็กเกจ Plus เดือนนี้ครบ ${quotaLimit} ฉบับแล้ว อัปเกรดเป็น Pro เพื่อออกเอกสารได้ไม่จำกัด`
-            : `ใช้โควตาออกเอกสารฟรีของเดือนนี้ครบ ${FREE_DOCUMENT_LIMIT} ฉบับแล้ว อัปเกรดเป็น Plus เพื่อออกได้ ${PLAN_LIMITS.plus.documentsPerMonth} ฉบับต่อเดือน หรือ Pro เพื่อออกได้ไม่จำกัด`,
+            : `ใช้โควตาออกเอกสารฟรีของเดือนนี้ครบ ${FREE_DOCUMENT_LIMIT} ฉบับแล้ว อัปเกรดเป็น Plus หรือ Pro เพื่อออกเอกสารได้ไม่จำกัด`,
           "document_quota_exceeded",
         );
     }

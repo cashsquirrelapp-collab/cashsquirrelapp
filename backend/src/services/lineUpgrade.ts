@@ -1,4 +1,4 @@
-import { PLAN_LIMITS } from '../../../shared/plans.js';
+import { PLAN_LIMITS, spaceLabel } from '../../../shared/plans.js';
 import { PLUS_PRICE, proPriceDetails } from '../../../shared/proPricing.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { patchPrivate } from '../repositories/accounts.js';
@@ -17,8 +17,8 @@ export type UpgradeReason = 'out' | 'low' | 'menu' | 'weekly';
 export const UPGRADE_EVERY_MS = 7 * 86_400_000;
 
 const ALT: Record<UpgradeReason, string> = {
-  out: 'โทเคนเลขาเดือนนี้หมดแล้ว',
-  low: 'โทเคนเลขาใกล้หมดแล้ว',
+  out: 'เดือนนี้ใช้เลขาครบสิทธิ์แล้ว',
+  low: 'ใกล้ใช้เลขาครบสิทธิ์ของเดือนนี้',
   menu: 'แพ็กเกจ Free Plus และ Pro',
   weekly: 'ใช้เลขาได้มากขึ้นกับ Plus และ Pro',
 };
@@ -92,37 +92,37 @@ function planBubble(opts: {
   };
 }
 
-// The rows, the same on the three cards: what each counts, in the words a customer uses.
-const TOKENS = 'โทเคนเลขา';
-const TOKENS_NOTE = 'ใช้ตอนคุยหรือสั่งงานเลขา ในแอปและ LINE';
-const DOCS = 'ออกเอกสารใหม่';
-const DOCS_NOTE = 'ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ ในแอปหรือผ่านเลขา';
-const FILES = 'เก็บไฟล์ในคลังเอกสาร';
-const FILES_NOTE = 'สลิป บิล ใบ 50 ทวิ';
-const REMIND = 'แจ้งเตือนทุกเช้า 08:00';
-const BY_HAND = 'บันทึกงานและรายจ่ายเอง';
-const BY_HAND_NOTE = 'ในแอป ไม่ใช้โทเคน';
+// The rows, the same on the three cards: what each counts, in the words a customer uses (owner, 2026-12-03: never tokens).
+const BILLS = 'ส่งบิลหรือสลิปให้เลขาเก็บ';
+const BILLS_NOTE = 'รูปหรือ PDF ต่อเดือน';
+const DOCS = 'ออกเอกสาร';
+const DOCS_NOTE = 'ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ';
+const FILES = 'คลังเอกสาร';
+const FILES_NOTE = 'พื้นที่เก็บไฟล์';
+const REMIND = 'เตือนวันรับเงินและวันส่งงาน';
+const BY_HAND = 'จดงาน รายรับ รายจ่าย';
+const BY_HAND_NOTE = 'พิมพ์บอกเลขาหรือกรอกฟอร์ม';
+const count = (value: number | null, unit: string) => (value === null ? 'ไม่จำกัด' : `${value} ${unit}/เดือน`);
 
 /** Free, Plus and Pro as cards side by side (Pro first), the prices of the moment, a button each into the plans page. */
 export function buildLineUpgradeCard(reason: UpgradeReason, now: Date = new Date()): LineMessage {
   const pro = proPriceDetails('month', now);
-  const plus = PLAN_LIMITS.plus;
+  const [free, plus, proLimits] = [PLAN_LIMITS.free, PLAN_LIMITS.plus, PLAN_LIMITS.pro];
   const fee = 'ราคายังไม่รวมค่าธรรมเนียมชำระเงิน แสดงยอดก่อนกดจ่าย';
-  const freeTokens = freeMonthlyTokens();
   const bubbles = [
-    planBubble({ look: LOOKS.pro, badge: 'แนะนำ', kicker: 'สำหรับคนทำงานเต็มตัว', name: 'Pro',
-      highlight: 'ใช้ได้ครบทุกอย่าง ไม่จำกัด', detail: 'สรุปรายเดือน ติดตามใบ 50 ทวิ เตือนช่วงยื่นภาษี รายงาน และหน้าภาษี',
-      rows: [[TOKENS, `${PLAN_LIMITS.pro.tokens!.toLocaleString('en-US')}/เดือน`, TOKENS_NOTE], [DOCS, 'ไม่จำกัด', DOCS_NOTE], [FILES, 'ไม่จำกัด', FILES_NOTE], [REMIND, 'ทุกแบบ', 'รวมสรุปรายเดือนและใบ 50 ทวิ'], [BY_HAND, 'ไม่จำกัด', BY_HAND_NOTE]],
+    planBubble({ look: LOOKS.pro, badge: 'แนะนำ', kicker: 'สำหรับธุรกิจเต็มตัว', name: 'Pro',
+      highlight: 'ทุกอย่างใน Plus และเก็บบิลไม่จำกัด', detail: `คลังเอกสาร ${spaceLabel(proLimits.vaultBytes)} นำเข้า Excel ${proLimits.excelImportsPerMonth} ไฟล์ต่อเดือน และรายงานแยกช่วงเวลา`,
+      rows: [[BILLS, count(proLimits.billReadsPerMonth, 'ใบ'), BILLS_NOTE], [DOCS, count(proLimits.documentsPerMonth, 'ฉบับ'), DOCS_NOTE], [FILES, spaceLabel(proLimits.vaultBytes), FILES_NOTE], [REMIND, 'มี', 'ทุกเช้าใน LINE'], [BY_HAND, 'ไม่จำกัด', BY_HAND_NOTE]],
       price: baht(pro.price), ...(pro.saving > 0 ? { was: baht(pro.regular) } : {}), per: '/เดือน', note: fee,
       button: { label: `สมัคร Pro ${baht(pro.price)}`, path: '/plans?tier=pro' } }),
-    planBubble({ look: LOOKS.plus, kicker: 'สำหรับคนที่ใช้เลขาทุกวัน', name: 'Plus',
-      highlight: 'เตือนวันส่งงานและวันรับเงินทุกเช้า', detail: 'ทาง LINE และอีเมล เอกสารไม่มีข้อความเครดิตของแอป',
-      rows: [[TOKENS, `${plus.tokens!.toLocaleString('en-US')}/เดือน`, TOKENS_NOTE], [DOCS, `${plus.documentsPerMonth} ฉบับ/เดือน`, DOCS_NOTE], [FILES, `${plus.vaultFiles} ไฟล์`, FILES_NOTE], [REMIND, 'มี', 'วันส่งงานและวันรับเงิน'], [BY_HAND, 'ไม่จำกัด', BY_HAND_NOTE]],
+    planBubble({ look: LOOKS.plus, kicker: 'ทำงานกับลูกค้าได้คล่อง', name: 'Plus',
+      highlight: 'ออกเอกสารไม่จำกัด ใส่สีแบรนด์', detail: 'เตือนวันรับเงินและวันส่งงานทุกเช้า เชื่อม Google Sheets และหน้าภาษี',
+      rows: [[BILLS, count(plus.billReadsPerMonth, 'ใบ'), BILLS_NOTE], [DOCS, count(plus.documentsPerMonth, 'ฉบับ'), DOCS_NOTE], [FILES, spaceLabel(plus.vaultBytes), FILES_NOTE], [REMIND, 'มี', 'ทุกเช้าใน LINE'], [BY_HAND, 'ไม่จำกัด', BY_HAND_NOTE]],
       price: baht(PLUS_PRICE.price), per: '/เดือน', note: fee,
       button: { label: `สมัคร Plus ${baht(PLUS_PRICE.price)}`, path: '/plans?tier=plus' } }),
-    planBubble({ look: LOOKS.free, kicker: 'สำหรับเริ่มต้นใช้งาน', name: 'Free',
-      highlight: 'เริ่มใช้ฟรี ไม่ต้องผูกบัตร', detail: 'คุยกับเลขาได้ทั้งในแอปและ LINE โทเคนเติมใหม่ทุกวันที่ 1',
-      rows: [[TOKENS, freeTokens > 0 ? `${freeTokens.toLocaleString('en-US')}/เดือน` : '—', TOKENS_NOTE], [DOCS, `${PLAN_LIMITS.free.documentsPerMonth} ฉบับ/เดือน`, DOCS_NOTE], [FILES, `${PLAN_LIMITS.free.vaultFiles} ไฟล์`, FILES_NOTE], [REMIND, '—'], [BY_HAND, 'ไม่จำกัด', BY_HAND_NOTE]],
+    planBubble({ look: LOOKS.free, kicker: 'เริ่มจดเงินของตัวเอง', name: 'Free',
+      highlight: 'เริ่มใช้ฟรี ไม่ต้องผูกบัตร', detail: 'จดงานและรายจ่ายได้ไม่จำกัด ทั้งในแอปและ LINE',
+      rows: [[BILLS, count(free.billReadsPerMonth, 'ใบ'), BILLS_NOTE], [DOCS, count(free.documentsPerMonth, 'ฉบับ'), DOCS_NOTE], [FILES, spaceLabel(free.vaultBytes), FILES_NOTE], [REMIND, '—'], [BY_HAND, 'ไม่จำกัด', BY_HAND_NOTE]],
       price: 'ฟรี', note: 'ใช้ได้เลย ไม่มีค่าใช้จ่าย',
       button: { label: 'ดูแพ็กเกจทั้งหมด', path: '/plans' } }),
   ];

@@ -1,3 +1,4 @@
+import { PLAN_LIMITS, spaceLabel } from '../../../../shared/plans';
 import React from 'react';
 import { ChevronRight, Download, ExternalLink, FileCheck2, FileSignature, Folder, FolderOpen, MoreHorizontal, Pencil, Plus, ReceiptText, Search, Trash2, Upload } from 'lucide-react';
 import { MobilePageHero } from '../mobile/MobilePageHero';
@@ -14,6 +15,8 @@ import { FileThumb, useVault } from './VaultProvider';
 import { downloadVaultZip } from './zip';
 
 import { tr, T } from '../../i18n/tr';
+
+const vaultSpaceUsed = (vault: { files: { sizeBytes: number }[] }) => vault.files.reduce((sum, file) => sum + (Number(file.sizeBytes) || 0), 0);
 import { currentLanguage } from '../../i18n/currentLanguage';
 // เอกสาร › คลังเอกสาร: every kept file (50 ทวิ, contracts / POs, expense slips, others), searchable
 // and filtered by type and year, each linked to the job (or, for slips, the expense) it belongs to.
@@ -110,10 +113,10 @@ export function VaultTab({ jobs, expenses, phone }: {
     return (
       <div className="page-content ksm ksm-screen dp" data-testid="vault-page">
         {hero}
-        {vault.freeLeft !== null && (
+        {vault.fileLimit !== null && (
           <p className="dp-quota" data-testid="vault-free-usage">
-            <span>{(vault.plusPlan ? tr("แพ็กเกจ Plus เก็บได้ {0} ไฟล์ · ใช้ไป {1} ไฟล์", vault.fileLimit ?? 0, vault.files.length) : tr("บัญชีฟรีเก็บได้ {0} ไฟล์ · ใช้ไป {1} ไฟล์", VAULT_FREE_FILES, vault.files.length))}</span>
-            <button type="button" onClick={vault.upgrade}>{tr("Pro เก็บได้ไม่จำกัด")}</button>
+            <span>{tr("ใช้พื้นที่ไป {0} จาก {1}", spaceLabel(vaultSpaceUsed(vault)), spaceLabel(vault.fileLimit))}</span>
+            {!vault.isPro && <button type="button" onClick={vault.upgrade}>{vault.plusPlan ? tr("Pro เก็บได้ {0}", spaceLabel(PLAN_LIMITS.pro.vaultBytes)) : tr("Plus เก็บได้ {0}", spaceLabel(PLAN_LIMITS.plus.vaultBytes))}</button>}
           </p>
         )}
         <button type="button" className="dp-primary dp-block" onClick={() => vault.openUpload({ kind: filter === 'all' ? 'wht50' : filter })}>
@@ -203,11 +206,11 @@ export function VaultTab({ jobs, expenses, phone }: {
         <div>
           <h2 className="text-[16px] font-semibold text-brand-text">{tr("ไฟล์ที่จัดเก็บ")}</h2>
           <p className="mt-0.5 text-[13px] text-brand-muted">{vault.files.length ? tr("{0} ไฟล์ในคลัง · เลือกประเภทหรือปีที่อัปโหลดเพื่อค้นหา", vault.files.length) : tr("ใบ 50 ทวิ สัญญา PO สลิป และเอกสารอื่นที่อัปโหลดไว้")}</p>
-          {/* Free accounts keep VAULT_FREE_FILES files; Pro has no limit (owner, 2026-10-31). */}
-          {vault.freeLeft !== null && (
+          {/* The vault is counted by space (owner, 2026-12-03): Free 100 MB, Plus 1 GB, Pro 5 GB. */}
+          {vault.fileLimit !== null && (
             <p className="mt-1 text-[12.5px] leading-[1.5] text-brand-muted" data-testid="vault-free-usage">
-              {(vault.plusPlan ? tr("แพ็กเกจ Plus เก็บได้ {0} ไฟล์ · ใช้ไป {1} ไฟล์", vault.fileLimit ?? 0, vault.files.length) : tr("บัญชีฟรีเก็บได้ {0} ไฟล์ · ใช้ไป {1} ไฟล์", VAULT_FREE_FILES, vault.files.length))}{' · '}
-              <button type="button" onClick={vault.upgrade} className="font-medium text-[#C24A16] hover:underline cursor-pointer dark:text-[#FF9A6B]">{tr("Pro เก็บได้ไม่จำกัด")}</button>
+              {tr("ใช้พื้นที่ไป {0} จาก {1}", spaceLabel(vaultSpaceUsed(vault)), spaceLabel(vault.fileLimit))}
+              {!vault.isPro && <>{' · '}<button type="button" onClick={vault.upgrade} className="font-medium text-[#C24A16] hover:underline cursor-pointer dark:text-[#FF9A6B]">{vault.plusPlan ? tr("Pro เก็บได้ {0}", spaceLabel(PLAN_LIMITS.pro.vaultBytes)) : tr("Plus เก็บได้ {0}", spaceLabel(PLAN_LIMITS.plus.vaultBytes))}</button></>}
             </p>
           )}
         </div>

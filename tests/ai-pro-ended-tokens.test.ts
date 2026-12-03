@@ -63,7 +63,7 @@ test('pro ended: the status shows what is left; once it is gone the account is o
   assert.deepEqual(some.cycles, ['2026-10-15']);
   const gone = await usageStatus(db(config.proTokensPerCycle), config, A, { plan: 'lapsed', periodEnd: END }, AFTER);
   assert.equal(gone.plan, 'none');
-  assert.match(tokenBalanceText(status), /Pro หมดอายุแล้ว ใช้โทเคนที่เหลือได้จนหมด/);
+  assert.match(tokenBalanceText(status), /Pro หมดอายุแล้ว ยังใช้เลขาได้จนครบสิทธิ์ที่เหลือ/);
 });
 
 test('pro ended: a message runs on what is left; an empty pool says to renew, never a refill date', async () => {
@@ -74,7 +74,7 @@ test('pro ended: a message runs on what is left; an empty pool says to renew, ne
   assert.equal(reply.text, 'สวัสดีครับ');
   assert.equal(ok.cycles[0], '2026-10-15', 'charged to the last Pro month');
   await assert.rejects(handleMessage(db(0, 'tokens'), { config, fetchImpl, now: AFTER }, A, { plan: 'lapsed', periodEnd: END }, { text: 'สวัสดี' }),
-    (error: unknown) => error instanceof HttpError && error.status === 402 && error.code === 'ai_tokens_used' && /ต่ออายุ Pro/.test(error.message));
+    (error: unknown) => error instanceof HttpError && error.status === 402 && error.code === 'ai_tokens_used' && /ต่ออายุ/.test(error.message));
   await assert.rejects(handleMessage(db(0), { config, fetchImpl, now: AFTER }, A, { plan: 'none' }, { text: 'สวัสดี' }),
     (error: unknown) => error instanceof HttpError && error.status === 403);
 });

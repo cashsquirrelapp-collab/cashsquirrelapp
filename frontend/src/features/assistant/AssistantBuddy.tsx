@@ -179,6 +179,8 @@ function markBriefingSeen(accountId: string | undefined, day: string, key: strin
   try { window.localStorage.setItem(briefingStore(accountId), JSON.stringify({ ...briefingSeen(accountId, day), [key]: day })); } catch { /* private mode */ }
 }
 
+const balanceShare = (balance: TokenBalance) => (balance.total ? Math.max(0, Math.min(100, Math.round(balance.remaining / balance.total * 100))) : 0);
+
 export default function AssistantBuddy({ mobile, page, pageName, userName, hidden = false, arrival = 0, onPanelChange, onOpenChat, onNavigate, transport: given, accountId, workspaceSlug, fullFeatureAccess, connecting = false, briefing, carried, onCarried }: Props) {
   const reduce = useReducedMotion();
   const transport = React.useMemo(() => given ?? createSampleTransport({ failSends: () => false, failActions: () => false, tokens: () => SAMPLE_TOKENS, instant: Boolean(reduce) }), [given, reduce]);
@@ -589,10 +591,11 @@ export default function AssistantBuddy({ mobile, page, pageName, userName, hidde
 
   const level = balance ? tokenLevel(balance) : 'ok';
   const tokenCorner = balance && (
-    <span className={`kfw-token is-${level}`} role="img" title={tr("Krarok Tokens")}
-      aria-label={live ? tr("Krarok Tokens คงเหลือ {0} จาก {1}", balance.remaining, balance.total) : tr("Krarok Tokens คงเหลือ {0} จาก {1} (ข้อมูลตัวอย่าง)", balance.remaining, balance.total)}>
+    <span className={`kfw-token is-${level}`} role="img" title={tr("การใช้งานเลขา")}
+      aria-label={live ? tr("การใช้งานเลขาเหลือ {0}%", balanceShare(balance)) : tr("การใช้งานเลขาเหลือ {0}% (ข้อมูลตัวอย่าง)", balanceShare(balance))}>
+      {/* A share, never a number of tokens (owner, 2026-12-03). */}
       <TokenRing share={balance.total ? balance.remaining / balance.total : 0} size={18} stroke={2.6} level={level} />
-      <span>{balance.remaining.toLocaleString(dateLocale())}</span>
+      <span>{balanceShare(balance)}%</span>
     </span>
   );
   // The time of day and a question about what this person does most, worked out again each time the chat opens, instead of
@@ -703,7 +706,7 @@ export default function AssistantBuddy({ mobile, page, pageName, userName, hidde
                   onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && !mobile) { event.preventDefault(); void send(draft, true); } }} />
                 {voice.supported ? (
                   <button type="button" className="asx-icon-btn asx-mic" onClick={() => { if (!busy && !voice.active) void voice.start(draft); }} disabled={busy}
-                    aria-label={tr("พูดแทนการพิมพ์")} title={tr("อัดเสียงแล้วถอดเป็นข้อความ · ใช้โทเค็น")}><Mic size={18} /></button>
+                    aria-label={tr("พูดแทนการพิมพ์")} title={tr("อัดเสียงแล้วถอดเป็นข้อความ")}><Mic size={18} /></button>
                 ) : (
                   <button type="button" className="asx-icon-btn asx-mic is-soon" aria-disabled="true" aria-label={transport.transcribe ? tr("เบราว์เซอร์นี้ยังพูดแทนการพิมพ์ไม่ได้") : tr("ใช้เสียงได้เมื่อเชื่อมต่อเลขากระรอก")}
                     title={transport.transcribe ? tr("เบราว์เซอร์นี้ยังพูดแทนการพิมพ์ไม่ได้") : tr("ใช้เสียงได้เมื่อเชื่อมต่อเลขากระรอก")}><Mic size={18} /></button>
@@ -711,7 +714,7 @@ export default function AssistantBuddy({ mobile, page, pageName, userName, hidde
                 <button type="submit" className="asx-send" disabled={busy || waiting || (!draft.trim() && !(live && uploads.length))} aria-label={tr("ส่งข้อความ")} title={tr("ส่งข้อความ")}><ArrowUp size={18} strokeWidth={2.4} /></button>
                 </>}
               </form>
-              <p className="asx-hint">{voice.active ? (voice.phase === 'transcribing' ? tr("ถอดข้อความเสร็จแล้วตรวจแก้ได้ก่อนส่ง") : tr("หยุดแล้วถอดข้อความ · ใช้โทเค็น · สูงสุด 2 นาที")) : live ? tr("เลขาตอบผิดได้บ้าง โปรดตรวจก่อนกดยืนยัน · คำตอบเป็นข้อมูลประกอบ ไม่ใช่คำปรึกษาทางภาษี บัญชี หรือกฎหมาย") : waiting ? tr("กำลังเชื่อมต่อเลขากระรอก…") : tr("ตัวอย่างหน้าจอ · คำตอบเป็นข้อมูลตัวอย่าง ยังไม่ได้เชื่อมต่อเลขากระรอก")}</p>
+              <p className="asx-hint">{voice.active ? (voice.phase === 'transcribing' ? tr("ถอดข้อความเสร็จแล้วตรวจแก้ได้ก่อนส่ง") : tr("หยุดแล้วถอดข้อความ · สูงสุด 2 นาที")) : live ? tr("เลขาตอบผิดได้บ้าง โปรดตรวจก่อนกดยืนยัน · คำตอบเป็นข้อมูลประกอบ ไม่ใช่คำปรึกษาทางภาษี บัญชี หรือกฎหมาย") : waiting ? tr("กำลังเชื่อมต่อเลขากระรอก…") : tr("ตัวอย่างหน้าจอ · คำตอบเป็นข้อมูลตัวอย่าง ยังไม่ได้เชื่อมต่อเลขากระรอก")}</p>
               </>}
     </div>
   );

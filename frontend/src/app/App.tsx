@@ -8,7 +8,7 @@ import { rememberLineContinue } from '../features/assistant/lineContinue';
 import { notePage } from '../features/assistant/greeting';
 import { CARD_CONSENT_VERSION, type CardOptions } from '../../../shared/cardConsent';
 import { PLUS_PRICE, proPricePartsForCharge, proPricing, type ProPeriod } from '../../../shared/proPricing';
-import { PLAN_LIMITS, paidTierOfPlan, type PaidTier, type PlanTier } from '../../../shared/plans';
+import { PLAN_LIMITS, paidTierOfPlan, spaceLabel, type PaidTier, type PlanTier } from '../../../shared/plans';
 import PageHeader from '../components/ui/PageHeader';
 import { uiPrimaryButton } from '../components/ui/uiStyles';
 import { shrinkImageDataUrl } from '../services/images';
@@ -697,9 +697,9 @@ export default function App() {
           : hasOldNotifications && has('settings')
             ? { key: 'notif', title: tr("จัดการการแจ้งเตือนเดิม"), description: tr("ปิดการแจ้งเตือนหรือช่องทางที่เคยเปิดไว้"), icon: 'bell', search: "แจ้งเตือน เตือน", onOpen: openSettings('notif') }
             : soon('notif', tr("การแจ้งเตือน"), fullFeatureAccess ? tr("สรุปรายเดือน เตือนครบกำหนดรับเงิน และใบ 50 ทวิ") : tr("สรุปรายเดือน และเตือนครบกำหนดรับเงิน"), 'bell', "แจ้งเตือน เตือน"),
-        // Unlimited file storage is Pro too (owner, 2026-11-01): the vault, with Free's limit beside it.
-        ...tool('vault', tr("เก็บไฟล์ไม่จำกัด"), tr("ใบ 50 ทวิ สลิป บิล และใบเสร็จ ในคลังเอกสาร"), 'folder', 'คลังเอกสาร ไฟล์ สลิป บิล ใบเสร็จ 50 ทวิ ไม่จำกัด', undefined, 'vault-pro')
-          .map(item => ({ ...item, value: hasPro && !isPlus ? tr("ไม่จำกัด") : isPlus ? tr("{0} ไฟล์", PLAN_LIMITS.plus.vaultFiles) : tr("ฟรี {0} ไฟล์", VAULT_FREE_FILES) })),
+        // The vault, with the plan's space beside it (owner, 2026-12-03: counted in GB, not files).
+        ...tool('vault', tr("คลังเอกสาร"), tr("ใบ 50 ทวิ สลิป บิล และใบเสร็จ ในคลังเอกสาร"), 'folder', 'คลังเอกสาร ไฟล์ สลิป บิล ใบเสร็จ 50 ทวิ พื้นที่', undefined, 'vault-pro')
+          .map(item => ({ ...item, value: spaceLabel(PLAN_LIMITS[planTier].vaultBytes) })),
         // Price and upgrade last (owner, 2026-11-01): the group is แพ็กเกจ Pro itself, its rows what Pro gives.
         ...tool('plans', hasPro ? tr("สถานะแพ็กเกจ") : tr("ดูราคาและอัปเกรด"), hasPro ? tr("สถานะ การต่ออายุ และการชำระเงิน") : tr("ราคาและสิ่งที่ได้เมื่อเป็น Pro"), 'shield', "Pro สมัคร อัปเกรด ชำระเงิน แพ็กเกจ ราคา").map(item => ({ ...item, value: plan })),
       ],
@@ -3935,8 +3935,9 @@ export default function App() {
                 />
               )}
 
+              {/* The tax page is Plus's and Pro's (shared/plans.ts taxPage, owner 2026-12-03: "ฟรีไม่สามารถดูได้"). */}
               {activeTab === 'tax' && (
-                isPro ? (
+                hasPaidPlan ? (
                   <TaxTab
                     jobs={jobs}
                     expenses={expenses}

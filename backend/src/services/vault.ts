@@ -1,5 +1,5 @@
 import { inFreeTrial } from '../../../shared/trial.js';
-import { PLAN_LIMITS, planTierOf, type PlanTier } from '../../../shared/plans.js';
+import { PLAN_LIMITS, planTierOf, spaceLabel, type PlanTier } from '../../../shared/plans.js';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { User } from '@supabase/supabase-js';
@@ -45,9 +45,9 @@ export async function planTierForUser(user: Pick<User, 'id' | 'created_at'>): Pr
   return planTierOf({ sub: data, trial: inFreeTrial(user.created_at) });
 }
 
-/** Full Pro (not Plus): the features only Pro has (shared/plans.ts PLAN_LIMITS.pro). Fails closed. */
+/** The 50 ทวิ follow-up and the tax-season reminder: Plus and Pro (shared/plans.ts proReminders, owner 2026-12-03). Fails closed. */
 export async function hasProAccess(user: User): Promise<boolean> {
-  return (await planTierForUser(user)) === 'pro';
+  return PLAN_LIMITS[await planTierForUser(user)].proReminders;
 }
 
 async function isGroupMember(userId: string, groupId: string): Promise<boolean> {
@@ -88,22 +88,26 @@ export const vaultMetaSchema = z.object({
   fileName: z.string().max(400),
 }).strict();
 
-/** `maxFiles`: the plan's limit (shared/plans.ts: Free 5, Plus 50); the upload is refused with 402 vault_free_full at it. */
-export async function storeVaultFile(scope: VaultScope, user: User, body: Buffer, meta: z.infer<typeof vaultMetaSchema>, maxFiles = VAULT_MAX_FILES): Promise<VaultFile> {
+/** `space`: the plan's room in bytes (shared/plans.ts: Free 100 MB, Plus 1 GB, Pro 5 GB); the upload is refused with 402
+ * vault_free_full when the file would not fit. Without it, only the file ceiling applies. */
+export async function storeVaultFile(scope: VaultScope, user: User, body: Buffer, meta: z.infer<typeof vaultMetaSchema>, space?: number): Promise<VaultFile> {
   if (!body.length) throw new HttpError(400, 'ไฟล์ว่างเปล่า');
   if (body.length > VAULT_MAX_BYTES) throw new HttpError(413, 'ไฟล์ใหญ่เกิน 10 MB');
   // Trust the bytes, not the name or the browser's type.
   const mime = sniffVaultMime(body.subarray(0, 16));
   if (!mime) throw new HttpError(415, 'รองรับเฉพาะ PDF, JPG, PNG และ WEBP');
   const admin = getSupabaseAdmin();
-  const counted = await admin.from('cashflow_vault_files').select('id', { count: 'exact', head: true }).eq(scopeColumn(scope), scope.id);
-  if (counted.error) throw counted.error;
-  const count = counted.count || 0;
-  if (maxFiles < VAULT_MAX_FILES && count >= maxFiles) {
-    // Free keeps 5 files, Plus 50 (shared/plans.ts); each is told what the next plan up gives.
-    throw new HttpError(402, maxFiles === VAULT_FREE_FILES
-      ? `บัญชีฟรีเก็บไฟล์ในคลังเอกสารได้ ${VAULT_FREE_FILES} ไฟล์ อัปเกรดเป็น Plus เพื่อเก็บได้ ${PLAN_LIMITS.plus.vaultFiles} ไฟล์ หรือ Pro เพื่อเก็บได้ไม่จำกัด`
-      : `แพ็กเกจ Plus เก็บไฟล์ในคลังเอกสารได้ ${maxFiles} ไฟล์ อัปเกรดเป็น Pro เพื่อเก็บได้ไม่จำกัด หรือลบไฟล์ที่ไม่ใช้`, 'vault_free_full');
+  // One read gives both the count and the space used (the vault keeps at most VAULT_MAX_FILES rows).
+  const kept = await admin.from('cashflow_vault_files').select('size_bytes').eq(scopeColumn(scope), scope.id).limit(VAULT_MAX_FILES + 1);
+  if (kept.error) throw kept.error;
+  const rows = (kept.data ?? []) as { size_bytes: number | null }[];
+  const count = rows.length;
+  const used = rows.reduce((sum, row) => sum + (Number(row.size_bytes) || 0), 0);
+  if (space !== undefined && used + body.length > space) {
+    // Each plan is told what the next one up gives (owner, 2026-12-03: space, not a number of files).
+    const next = space < PLAN_LIMITS.plus.vaultBytes ? `อัปเกรดเป็น Plus เพื่อเก็บได้ ${spaceLabel(PLAN_LIMITS.plus.vaultBytes)} หรือ Pro ${spaceLabel(PLAN_LIMITS.pro.vaultBytes)}`
+      : space < PLAN_LIMITS.pro.vaultBytes ? `อัปเกรดเป็น Pro เพื่อเก็บได้ ${spaceLabel(PLAN_LIMITS.pro.vaultBytes)}` : 'กรุณาลบไฟล์ที่ไม่ใช้ก่อน';
+    throw new HttpError(402, `คลังเอกสารใช้พื้นที่ครบ ${spaceLabel(space)} แล้ว ${next}`, 'vault_free_full');
   }
   if (count >= VAULT_MAX_FILES) throw new HttpError(409, 'คลังเอกสารเต็มแล้ว กรุณาลบไฟล์ที่ไม่ใช้ก่อน');
   const id = randomUUID();

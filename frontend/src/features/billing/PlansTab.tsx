@@ -2,15 +2,13 @@ import { uiPrimaryButton } from '../../components/ui/uiStyles';
 import PageHeader from '../../components/ui/PageHeader';
 import React from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { Check, Clock3, Coffee, Minus, QrCode } from 'lucide-react';
+import { ArrowUp, Check, ChevronDown, Clock3, Coffee, Minus, QrCode } from 'lucide-react';
 import './plans.css';
 import { dateLocale } from '../../utils';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { PLUS_PRICE, PRO_CHECKOUT_OPEN, PRO_PERIODS_ON_SALE, formatBaht, proPriceDetails, type ProPeriod } from '../../../../shared/proPricing';
-import { PLAN_LIMITS, paidTierOfPlan, type PaidTier } from '../../../../shared/plans';
-import { proTokensOnSale } from '../../../../shared/proTokens';
+import { PLAN_LIMITS, paidTierOfPlan, spaceLabel, type PaidTier } from '../../../../shared/plans';
 import { PromoCountdownChips, useMonthPromoRunning } from './promoNotice';
-import { ProFeatureTiles } from './ProFeatureTiles';
 
 import { tr } from '../../i18n/tr';
 // The membership page (owner's briefs, 2026-10-20): one price card at the owner's prices (shared/proPricing.ts).
@@ -105,25 +103,15 @@ export const PlansTab: React.FC<PlansTabProps> = ({
   // The paid plan this account has now (an owner's grant is Pro); null without one.
   const memberTier: PaidTier | null = isPaidActive ? (isAdminGrant ? 'pro' : paidTierOfPlan(subscription?.plan)) : null;
   const plusSold = plusOnSale && Boolean(onSubscribePlus);
-  // The card shows the member's own plan first, else Pro (the page's lead since design F).
-  const [choice, setChoice] = React.useState<PaidTier>(memberTier === 'plus' && plusSold ? 'plus' : 'pro');
-  // From LINE's Plus / Pro card (?tier=plus|pro, owner 2026-11-16): the plan pressed shows first, once Plus is known on sale.
-  const askedTier = React.useRef<string | null>((() => { try { return new URLSearchParams(window.location.search).get('tier'); } catch { return null; } })());
+  // From LINE's Plus / Pro card (?tier=plus|pro, owner 2026-11-16): every plan is on the page now, so the one pressed is
+  // brought into view.
   React.useEffect(() => {
-    const asked = askedTier.current;
-    if (!asked || memberTier) return;
-    if (asked === 'plus' && !plusSold) return;
-    askedTier.current = null;
-    setChoice(asked === 'plus' ? 'plus' : 'pro');
-  }, [plusSold, memberTier]);
-  const tierButtons = React.useRef<Record<PaidTier, HTMLButtonElement | null>>({ plus: null, pro: null });
-  const onTierKey = (event: React.KeyboardEvent) => {
-    if (!['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(event.key)) return;
-    event.preventDefault();
-    const next: PaidTier = choice === 'plus' ? 'pro' : 'plus';
-    setChoice(next);
-    tierButtons.current[next]?.focus();
-  };
+    let asked: string | null = null;
+    try { asked = new URLSearchParams(window.location.search).get('tier'); } catch { /* none */ }
+    if (asked !== 'plus' && asked !== 'pro') return;
+    const card = document.querySelector(`[data-testid="${asked}-card"]`);
+    if (card && 'scrollIntoView' in card) (card as HTMLElement).scrollIntoView({ block: 'center' });
+  }, []);
   const day = (value: string | Date) => new Date(value).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
   // The account's membership, when it has one; a Free account with nothing running shows none. The paid lines name Pro;
   // a Plus member reads the same lines with its own plan's name.
@@ -220,29 +208,36 @@ export const PlansTab: React.FC<PlansTabProps> = ({
   // what each plan gives. CI colours only; this page may use gradients and glow (DESIGN.md exception). Since 2026-11-15 a
   // Plus / Pro switch sits above the card, and the hero line counts from Plus (฿115 charged / 30 days = ฿3.83 a day).
   const showPlus = plusSold || memberTier === 'plus';
-  const tier: PaidTier = showPlus ? choice : 'pro';
-  const shownPeriod: BillingPeriod = tier === 'plus' ? 'month' : period;
-  const price = proPriceDetails(shownPeriod);
-  const tierSwitch = showPlus && <div className="flex justify-center">
-    <div role="radiogroup" aria-label={tr('เลือกแพ็กเกจ')} onKeyDown={onTierKey} data-testid="tier-switch"
-      className="plan-switch relative grid w-full max-w-[320px] grid-cols-2 gap-1 rounded-full p-1">
-      {(['plus', 'pro'] as const).map(option => {
-        const active = option === tier;
-        const figure = option === 'plus' ? PLUS_PRICE.price : proPriceDetails('month').price;
-        return (
-          <button key={option} type="button" role="radio" aria-checked={active} tabIndex={active ? 0 : -1}
-            ref={node => { tierButtons.current[option] = node; }}
-            onClick={() => setChoice(option)} data-tier-option={option}
-            className={`relative flex min-h-10 items-center justify-center rounded-full px-2 text-[13.5px] font-semibold tracking-[0.01em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E65F2B] ${active ? 'text-brand-text' : 'text-brand-muted hover:text-brand-text'}`}>
-            {active && <motion.span layoutId={reduceMotion ? undefined : 'tier-pill'} aria-hidden="true" className="plan-switch-pill absolute inset-0 rounded-full" transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }} />}
-            <span className="relative">{option === 'plus' ? 'Plus' : 'Pro'} <span className="font-medium opacity-80">{formatBaht(figure)}</span></span>
-          </button>
-        );
-      })}
-    </div>
-  </div>;
-  const open = tier === 'plus' ? checkoutReady && plusSold : checkoutReady && PRO_CHECKOUT_OPEN[period] && (period === 'month' || Boolean(onSubscribePeriod));
-  const proTokens = proTokensOnSale(shownPeriod);
+  const shownPeriodPro: BillingPeriod = period;
+  const proPrice = proPriceDetails(shownPeriodPro);
+  const [compareOpen, setCompareOpen] = React.useState(false);
+  const openPro = checkoutReady && PRO_CHECKOUT_OPEN[period] && (period === 'month' || Boolean(onSubscribePeriod));
+  const openPlus = checkoutReady && plusSold;
+  const currentTier: 'free' | PaidTier | null = memberTier ?? (isInFreeTrial || isGuestPreview ? null : 'free');
+  const free = PLAN_LIMITS.free; const plus = PLAN_LIMITS.plus; const pro = PLAN_LIMITS.pro;
+  const tierCards: { id: 'free' | PaidTier; name: string; lead: string; price: number; was?: string; current: boolean; lines: string[] }[] = [
+    { id: 'free', name: 'Free', lead: tr('เริ่มจดเงินของตัวเอง'), price: 0, current: currentTier === 'free', lines: [
+      tr('จดงาน รายรับ รายจ่าย ไม่จำกัด'),
+      tr('ส่งบิลหรือสลิปให้เลขาเก็บ {0} ใบ/เดือน', free.billReadsPerMonth!),
+      tr('ออกเอกสาร {0} ฉบับ/เดือน', free.documentsPerMonth!),
+    ] },
+    { id: 'plus', name: 'Plus', lead: tr('ทำงานกับลูกค้าได้คล่อง'), price: PLUS_PRICE.price, current: currentTier === 'plus', lines: [
+      tr('ทุกอย่างใน Free และ'),
+      tr('ออกเอกสารไม่จำกัด ใส่สีและโลโก้แบรนด์'),
+      tr('เตือนวันรับเงินและวันส่งงานทุกเช้าใน LINE'),
+      tr('ส่งบิลหรือสลิป {0} ใบ/เดือน และหน้าภาษี', plus.billReadsPerMonth!),
+    ] },
+    { id: 'pro', name: 'Pro', lead: tr('สำหรับธุรกิจเต็มตัว'), price: proPrice.price, was: proPrice.saving > 0 ? formatBaht(proPrice.regular) : undefined, current: currentTier === 'pro', lines: [
+      tr('ทุกอย่างใน Plus และ'),
+      tr('เก็บบิล สลิป ใบเสร็จ ไม่จำกัด'),
+      tr('คลังเอกสาร {0}', spaceLabel(pro.vaultBytes)),
+      tr('นำเข้า Excel {0} ไฟล์/เดือน และรายงานแยกช่วงเวลา', pro.excelImportsPerMonth),
+    ] },
+  ];
+  // Plus is shown while it is on sale (or is the member's plan), as before. Phones put Pro first: the plan most read about
+  // lands under the thumb.
+  if (!showPlus) tierCards.splice(1, 1);
+  if (phone) tierCards.reverse();
   return (
     <div className={`page-content pf-page mx-auto max-w-5xl ${phone ? 'is-phone pb-16' : 'pb-12'}`}>
       {/* Phones name the page on the app's terracotta header (this one stays hidden there); wider screens read it here. */}
@@ -254,47 +249,59 @@ export const PlansTab: React.FC<PlansTabProps> = ({
         <span aria-hidden="true" className="pf-deco is-3" />
         <h2 id="pf-title" className="pf-title">{tr('เรื่องบัญชี')}<br /><span className="pf-title-grad">{tr('ไม่จำเป็นต้องเป็นเรื่องยากอีกต่อไป')}</span></h2>
         <p className="pf-sub"><b>{showPlus ? tr('เริ่มต้นวันละไม่ถึง 4 บาท') : tr('วันละไม่ถึง 6 บาท')}</b><span className="pf-coffee"><Coffee className="h-[17px] w-[17px]" strokeWidth={2} aria-hidden />{tr('ถูกกว่ากาแฟแก้วเดียว')}</span><span>{tr('ก็มีผู้ช่วยดูแลเรื่องเงินให้คุณ')}</span></p>
-        {tierSwitch && <div className="mt-5 w-full">{tierSwitch}</div>}
-        {tier === 'pro' && periodSwitch && <div className="mt-3 w-full">{periodSwitch}</div>}
-        <div className="pf-card-wrap">
-          <span aria-hidden="true" className="pf-halo" />
-          <article data-testid={tier === 'plus' ? 'plus-card' : 'pro-card'} data-period={shownPeriod} data-tier={tier} className="pf-card" aria-labelledby="pro-plan-title">
-            <h3 id="pro-plan-title" className="pf-pill">{tier === 'plus' ? tr('Plus {0}', t('plans.monthSwitchLabel')) : tr('Pro {0}', t(`plans.${period}SwitchLabel`))}</h3>
-            {tier === 'pro' && price.bestValue && <span key={period} className="plan-badge is-strong pf-best">{t('plans.bestValueBadge')}</span>}
-            <div className="pf-price" data-testid={tier === 'plus' ? 'plus-price' : 'pro-price'}>
-              <p className="pf-price-row">
-                {tier === 'pro' && price.saving > 0 && <s className="plan-was"><span className="sr-only">{t('plans.regularPrice')} </span>{formatBaht(price.regular)}</s>}
-                <span className="plan-figure pf-figure"><span className="pf-currency">{tr('฿')}</span>{(tier === 'plus' ? PLUS_PRICE.price : price.price).toLocaleString('en-US')}</span>
-                <span className="plan-per">{t(`plans.${shownPeriod}PerShort`)}</span>
-              </p>
-              {tier === 'plus'
-                ? <p className="pf-save">{tr('{0} โทเคน · เอกสาร {1} ฉบับ · ไฟล์ {2} ไฟล์', PLAN_LIMITS.plus.tokens!.toLocaleString('en-US'), PLAN_LIMITS.plus.documentsPerMonth!, PLAN_LIMITS.plus.vaultFiles)}</p>
-                : price.saving > 0 && <p className="pf-save">{period === 'month'
-                ? tr('ประหยัด {0} ทุกเดือน', formatBaht(price.saving))
-                : <>{t('plans.averagePerMonthShort', { price: formatBaht(price.average, 2) })} · {t('plans.savingText', { amount: formatBaht(price.saving), pct: String(price.savingPct) })}</>}</p>}
-              {tier === 'pro' && period === 'month' && promoRunning && canBuy && !memberTier && !isProBanned && !hasOpenManagedSubscription && <PromoCountdownChips className="mt-3.5" />}
+        {periodSwitch && <div className="mt-5 w-full">{periodSwitch}</div>}
+      </section>
+      {/* Three plans side by side, each told in three or four lines (owner, 2026-12-03: "ดูน้อยกว่านี้ ... มีปุ่มกด"), the way
+          chat apps sell their plans: Plus and Pro start with "ทุกอย่างใน … และ", and the full table waits behind a button.
+          Never tokens: bills, documents, space and Excel files (shared/plans.ts). Phones stack the cards, Pro first. */}
+      <section className={`pf-tiers${phone ? ' is-phone' : ''}`} aria-label={tr('แพ็กเกจ')} data-testid="plan-tiers">
+        {tierCards.map(card => (
+          <article key={card.id} className={`pf-tier${card.id === 'pro' ? ' is-pro' : ''}${card.current ? ' is-current' : ''}`} data-testid={`${card.id}-card`} data-tier={card.id} data-period={card.id === 'pro' ? shownPeriodPro : 'month'}>
+            <div className="pf-tier-top">
+              <span className="pf-tier-for">{card.lead}</span>
+              {card.id === 'pro' && <span className="pf-tier-badge">{tr('แนะนำ')}</span>}
             </div>
-            {statusText && (!memberTier || memberTier === tier) && (
+            <h3 className="pf-tier-name" id={card.id === 'pro' ? 'pro-plan-title' : undefined}>{card.name}</h3>
+            <div className="pf-tier-pricebox" data-testid={card.id === 'free' ? 'free-price' : card.id === 'plus' ? 'plus-price' : 'pro-price'}>
+              <p className="pf-tier-price pf-price-row">
+                {card.was && <s className="plan-was"><span className="sr-only">{t('plans.regularPrice')} </span>{card.was}</s>}
+                <span className="plan-figure pf-tier-figure"><span className="pf-currency">{tr('฿')}</span>{card.price.toLocaleString('en-US')}</span>
+                {card.id !== 'free' && <span className="plan-per">{t(`plans.${card.id === 'pro' ? shownPeriodPro : 'month'}PerShort`)}</span>}
+              </p>
+              {card.id === 'pro' && proPrice.saving > 0 && <p className="pf-save">{period === 'month' ? tr('ประหยัด {0} ทุกเดือน', formatBaht(proPrice.saving))
+                : <>{t('plans.averagePerMonthShort', { price: formatBaht(proPrice.average, 2) })} · {t('plans.savingText', { amount: formatBaht(proPrice.saving), pct: String(proPrice.savingPct) })}</>}</p>}
+              {card.id === 'pro' && period === 'month' && promoRunning && canBuy && !memberTier && !isProBanned && !hasOpenManagedSubscription && <PromoCountdownChips className="mt-3" />}
+            </div>
+            <ul className="pf-tier-list">
+              {card.lines.map((line, index) => (
+                <li key={line} className={index === 0 && card.id !== 'free' ? 'is-lead' : undefined}>
+                  {index === 0 && card.id !== 'free' ? <ArrowUp size={15} strokeWidth={2.4} aria-hidden /> : <Check size={15} strokeWidth={2.6} aria-hidden />}
+                  <span>{line}</span>
+                </li>
+              ))}
+            </ul>
+            {statusText && card.current && card.id !== 'free' && (
               <p className="plan-status pf-status" data-testid="plan-status">
                 <span className={`pf-status-chip ${isPaidActive ? 'is-pro' : ''}`}>{statusChip}</span>
                 <span className="min-w-0">{statusText}</span>
               </p>
             )}
-            <div className="pf-actions" data-testid={tier === 'plus' ? 'plus-actions' : 'pro-actions'}>{actionsOf(shownPeriod, tier)}</div>
-            {canBuy && !memberTier && !isProBanned && !isGuestPreview && !hasOpenManagedSubscription && open && <p className="pf-terms">{tr('บัตร ต่ออายุอัตโนมัติเมื่อติ๊กยินยอม ปิดได้ทุกเมื่อ')}<br />{tr('พร้อมเพย์ จ่ายครั้งเดียว ไม่ต่ออายุเอง')}</p>}
+            <div className="pf-actions" data-testid={`${card.id}-actions`}>
+              {card.id === 'free'
+                ? <span className="pf-tier-now">{card.current ? tr('แพ็กเกจที่ใช้อยู่') : tr('ใช้ฟรีตลอด')}</span>
+                : actionsOf(card.id === 'pro' ? shownPeriodPro : 'month', card.id)}
+            </div>
           </article>
-        </div>
+        ))}
       </section>
-      <section className="pf-features" aria-labelledby="pf-features-title">
-        <div className="pf-features-head">
-          <h2 id="pf-features-title">{tr('สิ่งที่ได้ใน Pro')}</h2>
-          <p>{tr('กดการ์ดเพื่อดูรายละเอียด')}</p>
-        </div>
-        <ProFeatureTiles tokens={proTokens} freeTokens={freeMonthlyTokens} stacked={phone} />
-      </section>
-      {/* The comparison closes the page (owner, 2026-11-16: "เทียบแพ็กเกจ ... เอาไว้ข้างล่างสุด"). */}
-      {showPlus && <PlanCompare phone={phone} current={memberTier ?? (isInFreeTrial || isGuestPreview ? null : 'free')} chosen={tier}
-        freeTokens={freeMonthlyTokens} proTokens={proTokens} proPrice={proPriceDetails('month').price} />}
+      {canBuy && !memberTier && !isProBanned && !isGuestPreview && !hasOpenManagedSubscription && (openPro || openPlus) && <p className="pf-terms pf-terms-wide">{tr('บัตร ต่ออายุอัตโนมัติเมื่อติ๊กยินยอม ปิดได้ทุกเมื่อ')} · {tr('พร้อมเพย์ จ่ายครั้งเดียว ไม่ต่ออายุเอง')}</p>}
+      <div className="pf-compare-toggle">
+        <button type="button" className="pf-compare-btn" aria-expanded={compareOpen} aria-controls="pf-compare-body" onClick={() => setCompareOpen(open => !open)} data-testid="compare-toggle">
+          {compareOpen ? tr('ซ่อนตารางเปรียบเทียบ') : tr('เปรียบเทียบทั้งหมด')}<ChevronDown size={16} strokeWidth={2.2} aria-hidden className={compareOpen ? 'is-open' : undefined} />
+        </button>
+      </div>
+      {compareOpen && <div id="pf-compare-body"><PlanCompare phone={phone} current={memberTier ?? (isInFreeTrial || isGuestPreview ? null : 'free')} chosen={memberTier ?? 'pro'}
+        proPrice={proPriceDetails('month').price} /></div>}
     </div>
   );
 };
@@ -304,21 +311,28 @@ type CompareCell = string | boolean;
  * Free, Plus and Pro side by side (owner, 2026-11-15), every figure from shared/plans.ts. Computers and iPads read one
  * table with a column per plan; phones read the same rows with the three values under each line, so nothing is squeezed.
  */
-function PlanCompare({ phone, current, chosen, freeTokens, proTokens, proPrice }: {
-  phone: boolean; current: 'free' | PaidTier | null; chosen: PaidTier; freeTokens: number; proTokens: number; proPrice: number;
+function PlanCompare({ phone, current, chosen, proPrice }: {
+  phone: boolean; current: 'free' | PaidTier | null; chosen: PaidTier; proPrice: number;
 }) {
   const unlimited = tr('ไม่จำกัด');
-  // Each row says what it counts under its name (owner, 2026-11-16: "โทเค็นเลขาต่อเดือนแล้วก็เอกสารใหม่คืออะไร เก็บไฟล์คืออะไร").
+  const [free, plus, pro] = [PLAN_LIMITS.free, PLAN_LIMITS.plus, PLAN_LIMITS.pro];
+  const count = (value: number | null, unit: 'ใบ' | 'ฉบับ' | 'ไฟล์'): CompareCell => (value === null ? unlimited
+    : unit === 'ใบ' ? tr('{0} ใบ', value) : unit === 'ฉบับ' ? tr('{0} ฉบับ', value) : tr('{0} ไฟล์', value));
+  // Each row in the customer's words, every figure from shared/plans.ts (owner, 2026-12-03: never tokens).
   const rows: { label: string; note?: string; cells: [CompareCell, CompareCell, CompareCell] }[] = [
-    { label: tr('โทเคนเลขาต่อเดือน'), note: tr('ใช้ตอนคุยหรือสั่งงานเลขา ในแอปและ LINE'), cells: [freeTokens > 0 ? freeTokens.toLocaleString('en-US') : false, PLAN_LIMITS.plus.tokens!.toLocaleString('en-US'), proTokens.toLocaleString('en-US')] },
-    { label: tr('แชตและจดงานผ่าน LINE'), cells: [freeTokens > 0, true, true] },
-    { label: tr('ออกเอกสารใหม่ต่อเดือน'), note: tr('ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ ในแอปหรือผ่านเลขา'), cells: [tr('{0} ฉบับ', PLAN_LIMITS.free.documentsPerMonth!), tr('{0} ฉบับ', PLAN_LIMITS.plus.documentsPerMonth!), unlimited] },
-    { label: tr('เก็บไฟล์ในคลังเอกสาร'), note: tr('สลิป บิล ใบ 50 ทวิ'), cells: [tr('{0} ไฟล์', PLAN_LIMITS.free.vaultFiles), tr('{0} ไฟล์', PLAN_LIMITS.plus.vaultFiles), unlimited] },
-    { label: tr('บันทึกงานและรายจ่ายเอง'), note: tr('ในแอป ไม่ใช้โทเคน'), cells: [unlimited, unlimited, unlimited] },
-    { label: tr('เตือนวันส่งงานและวันรับเงิน 08:00'), cells: [false, true, true] },
+    { label: tr('จดงาน รายรับ รายจ่าย'), note: tr('พิมพ์บอกเลขา หรือกรอกฟอร์ม ในแอปและ LINE'), cells: [unlimited, unlimited, unlimited] },
+    { label: tr('ถามเลขาเรื่องการใช้งานและสรุปเงิน'), cells: [true, true, true] },
+    { label: tr('ส่งบิลหรือสลิปให้เลขาอ่านและเก็บ'), note: tr('ต่อเดือน รูปหรือ PDF'), cells: [count(free.billReadsPerMonth, 'ใบ'), count(plus.billReadsPerMonth, 'ใบ'), count(pro.billReadsPerMonth, 'ใบ')] },
+    { label: tr('ออกเอกสาร'), note: tr('ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ ต่อเดือน'), cells: [count(free.documentsPerMonth, 'ฉบับ'), count(plus.documentsPerMonth, 'ฉบับ'), count(pro.documentsPerMonth, 'ฉบับ')] },
+    { label: tr('สีและโลโก้แบรนด์บนเอกสาร'), cells: [free.brandDocuments, plus.brandDocuments, pro.brandDocuments] },
     { label: tr('เอกสารไม่มีข้อความเครดิตของแอป'), cells: [false, true, true] },
-    { label: tr('สรุปรายเดือน ตามใบ 50 ทวิ และเตือนช่วงยื่นภาษี'), cells: [false, false, true] },
-    { label: tr('รายงานและหน้าภาษี'), cells: [false, false, true] },
+    { label: tr('คลังเอกสาร'), note: tr('พื้นที่เก็บไฟล์ ไฟล์ละไม่เกิน 10 MB'), cells: [spaceLabel(free.vaultBytes), spaceLabel(plus.vaultBytes), spaceLabel(pro.vaultBytes)] },
+    { label: tr('นำเข้าไฟล์ Excel ด้วยเลขา'), note: tr('ต่อเดือน'), cells: [count(free.excelImportsPerMonth, 'ไฟล์'), count(plus.excelImportsPerMonth, 'ไฟล์'), count(pro.excelImportsPerMonth, 'ไฟล์')] },
+    { label: tr('เชื่อม Google Sheets'), cells: [free.sheets, plus.sheets, pro.sheets] },
+    { label: tr('เตือนวันรับเงินและวันส่งงานทุกเช้า'), cells: [free.dailyReminders, plus.dailyReminders, pro.dailyReminders] },
+    { label: tr('สรุปรายเดือน ตามใบ 50 ทวิ และเตือนช่วงยื่นภาษี'), cells: [free.proReminders, plus.proReminders, pro.proReminders] },
+    { label: tr('หน้าภาษี'), cells: [free.taxPage, plus.taxPage, pro.taxPage] },
+    { label: tr('รายงานแยกช่วงเวลา'), cells: [free.proPages, plus.proPages, pro.proPages] },
   ];
   const plans = [
     { id: 'free' as const, name: 'Free', price: formatBaht(0) },

@@ -1,4 +1,5 @@
 import { deleteSheetRows, writeEditedRecordToSheet, writeRecordToSheet } from '../services/sheetWrite.js';
+import { FILE_READS_KEY, fileReadsOf, type FileReads } from './fileReads.js';
 import { inFreeTrial } from '../../../shared/trial.js';
 import { isTesterPublicId, TESTER_BUCKET, TESTER_TOKENS } from './testers.js';
 import { signupTokens } from './signupTokens.js';
@@ -153,6 +154,7 @@ const fromRow = (row: ProposalRow): StoredProposal => ({
 export const supabaseAssistantDb: AssistantDb = {
   listVaultFiles: userId => listVaultFiles({ kind: 'user', id: userId }),
   smartForLight: async () => (await loadSmartSwitch()).on,
+  saveFileReads: async (userId, reads) => { await patchPrivate(userId, { [FILE_READS_KEY]: reads }); },
   saveEntryBatch: async (userId, batch) => {
     await (batch ? patchPrivate(userId, { [ENTRY_BATCH_KEY]: batch }) : patchPrivate(userId, {}, [ENTRY_BATCH_KEY]));
   },
@@ -395,3 +397,10 @@ export const supabaseAssistantDb: AssistantDb = {
     await getSupabaseAdmin().rpc('cashflow_ai_memories_touch', { p_user_id: userId, p_ids: ids }).then(() => undefined, () => undefined);
   },
 };
+
+/** This month's files read by เลขา (fileReads.ts), for the import window's own requests. A read error counts as none used. */
+export async function loadFileReads(userId: string, now = new Date()): Promise<FileReads> {
+  const { data, error } = await getSupabaseAdmin().from('cashflow_private_state').select('reads:data->fileReads').eq('user_id', userId).maybeSingle();
+  if (error) { console.error('ai: file reads not read'); return fileReadsOf(null, now); }
+  return fileReadsOf({ [FILE_READS_KEY]: (data as { reads?: unknown } | null)?.reads }, now);
+}

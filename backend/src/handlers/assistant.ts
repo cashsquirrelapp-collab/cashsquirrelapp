@@ -1,4 +1,8 @@
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { FILE_READS_KEY, fileReadsRefusal, tierOfPlanInfo } from '../ai/fileReads.js';
+import { loadFileReads } from '../ai/supabaseDb.js';
+import { patchPrivate } from '../repositories/accounts.js';
 import { notifyBillingIssues } from '../services/ownerAlerts.js';
 import { ATTACHMENT_MAX_BASE64, ATTACHMENT_TYPES, MAX_FILES, TEXT_ATTACHMENT_MAX_BASE64, checkAttachments, checkHistoryFiles, storedAttachment } from '../ai/attachment.js';
 import { aiConfig, aiConfigFor } from '../ai/config.js';
@@ -20,6 +24,21 @@ import { hasConsent } from '../repositories/consents.js';
 import { rateLimit } from '../security/rateLimit.js';
 import { requireUser } from '../security/session.js';
 
+/**
+ * One Excel file brought in with เลขา's help, counted once a month against the plan (shared/plans.ts excelImportsPerMonth),
+ * whichever helper asks first (the column suggestions or the import chat). Returns why it is refused, or null.
+ */
+async function excelRefusal(user: { id: string } & Parameters<typeof assistantPlan>[0], file: string): Promise<string | null> {
+  const [plan, reads] = await Promise.all([assistantPlan(user), loadFileReads(user.id)]);
+  const key = createHash('sha256').update(file).digest('hex').slice(0, 16);
+  if (reads.files?.includes(key)) return null;
+  const refused = fileReadsRefusal(tierOfPlanInfo(plan), reads, { bills: 0, excel: 1 });
+  if (refused) return refused;
+  await patchPrivate(user.id, { [FILE_READS_KEY]: { ...reads, excel: reads.excel + 1, files: [...(reads.files ?? []), key].slice(-40) } })
+    .catch(() => console.error('assistant: excel import not counted'));
+  return null;
+}
+
 /** เลขากระรอก sends the person's words, files or voice to the AI service only after they agreed (428 until then). */
 async function requireAiConsent(userId: string) {
   if (!(await hasConsent(userId, 'ai'))) throw new HttpError(428, 'กรุณาอ่านและกดยินยอมการใช้เลขากระรอกก่อน', 'ai_consent_required');
@@ -37,7 +56,7 @@ const actionSchema = z.discriminatedUnion('action', [
   // Import: the fields of the columns the import's rules could not name (free for every account, no tokens).
   z.object({ action: z.literal('map-columns'), sheet: z.string().max(120),
     columns: z.array(z.object({ index: z.number().int().min(0).max(499), header: z.string().max(120), samples: z.array(z.string().max(120)).max(MAX_SAMPLES) }).strict()).min(1).max(MAX_COLUMNS),
-    taken: z.array(z.enum(COLUMN_FIELDS)).max(COLUMN_FIELDS.length) }).strict(),
+    taken: z.array(z.enum(COLUMN_FIELDS)).max(COLUMN_FIELDS.length), fingerprint: z.string().regex(/^[0-9a-f]{64}$/).optional() }).strict(),
   // Import chat (owner, 2026-10-31): a typed message about the file being imported, free for every account with caps.
   z.object({ action: z.literal('import-chat'), text: z.string().trim().min(1).max(400), fingerprint: z.union([z.string().regex(/^[0-9a-f]{64}$/), z.literal('')]),
     today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -149,6 +168,9 @@ export default withGuard(async (req, res) => {
     // For every signed-in account, Pro or not (owner, 2026-10-30): its own small limits, no Krarok tokens.
     await rateLimit('import-columns-minute', user.id, 6, 60);
     await rateLimit('import-columns-day', user.id, 30, 86_400);
+    // Excel files brought in with เลขา's help a month (shared/plans.ts excelImportsPerMonth): past it the import goes on
+    // with its own rules, without the AI's suggestions.
+    if (await excelRefusal(user, body.fingerprint ?? `${body.sheet}:${body.columns.map(column => column.header).join('|')}`)) { res.json({ columns: [], available: false, limit: 'excel' }); return; }
     res.json(await suggestColumns(db, config, user.id, { sheet: body.sheet, columns: body.columns, taken: body.taken }));
     return;
   }
@@ -161,6 +183,9 @@ export default withGuard(async (req, res) => {
       if (error instanceof HttpError && error.status === 429) firstForFile = false; else throw error;
     }
     if (firstForFile) await rateLimit('import-chat-files', user.id, 3, 86_400);
+    // A new file is one Excel import of the month (shared/plans.ts excelImportsPerMonth), counted once.
+    const excelRefused = await excelRefusal(user, body.fingerprint || `chat:${user.id}`);
+    if (excelRefused) { res.json({ reply: excelRefused, actions: [], available: true }); return; }
     await rateLimit('import-chat-file', fileKey, 10, 86_400);
     await rateLimit('import-chat-minute', user.id, 6, 60);
     res.json(await importChat(db, config, user.id, { text: body.text, today: body.today, sheets: body.sheets, issues: body.issues }));

@@ -142,14 +142,14 @@ export function ImportChat({ open, initialFile, onClose, jobs, expenses, statuse
   const settingsRef = React.useRef<HTMLDivElement>(null);
 
   // ── reading the file ──────────────────────────────────────────────────────────────────────────────────────────────
-  const suggestColumns = async (list: SheetState[], account: string) => {
+  const suggestColumns = async (list: SheetState[], account: string, print = fingerprint) => {
     const run = ++aiRun.current;
     const targets = list.map((sheet, index) => ({ sheet, index })).filter(({ sheet }) => sheet.include && columnsToAsk(sheet.analysis).length).slice(0, 4);
     if (!targets.length) return;
     setAiAsking(true);
     await Promise.all(targets.map(async ({ sheet, index }) => {
       try {
-        const answer = await askColumns(account, sheet.grid.name, sheet.analysis);
+        const answer = await askColumns(account, sheet.grid.name, sheet.analysis, undefined, print);
         if (run !== aiRun.current || !answer.columns.length) return;
         setSheets(current => current.map((item, i) => (i === index && item.grid === sheet.grid ? { ...item, analysis: applySuggestions(item.analysis, answer.columns).analysis } : item)));
       } catch { /* the import goes on with its own guesses */ }
@@ -200,11 +200,12 @@ export function ImportChat({ open, initialFile, onClose, jobs, expenses, statuse
         const analysis = applyRemembered(analyzeSheet(grid));
         return { grid, analysis, include: defaultIncluded(analysis) };
       });
-      setFingerprint(await fileFingerprint(data).catch(() => ''));
+      const print = await fileFingerprint(data).catch(() => '');
+      setFingerprint(print);
       setSheets(next);
       setAiStep(aiAllowed() && next.some(sheet => sheet.include && columnsToAsk(sheet.analysis).length > 0));
       setCheckRun(`${file.name}:${file.size}:${Date.now()}`);
-      if (accountId && aiAllowed()) void suggestColumns(next, accountId);
+      if (accountId && aiAllowed()) void suggestColumns(next, accountId, print);
     } catch {
       setError(tr("เปิดไฟล์นี้ไม่ได้ ไฟล์อาจเสียหายหรือมีรหัสผ่าน ลองบันทึกเป็น .xlsx หรือ .csv แล้วเลือกใหม่"));
       setFileName('');

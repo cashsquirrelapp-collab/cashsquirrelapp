@@ -1,7 +1,7 @@
 import { isPhaseOneFeatureAvailable } from '../../../shared/featureAvailability.js';
 import { PRO_CHECKOUT_OPEN, PRO_MONTH_REGULAR_FROM, PRO_MONTH_RENEWAL_STEP, proMonthPromoRunning, proPriceParts } from '../../../shared/proPricing.js';
 import { proTokensOnSale } from '../../../shared/proTokens.js';
-import { PLAN_LIMITS } from '../../../shared/plans.js';
+import { PLAN_LIMITS, spaceLabel } from '../../../shared/plans.js';
 import { PLUS_PRICE } from '../../../shared/proPricing.js';
 import { freeMonthlyTokens } from '../services/lineFirst.js';
 
@@ -12,14 +12,16 @@ export function proPlanText(now: Date | number = Date.now()): string {
   const baht = (value: number) => value.toLocaleString('en-US');
   const month = part('month');
   const step = PRO_MONTH_RENEWAL_STEP;
-  const tokens = (period: 'month' | 'halfYear' | 'year') => ' (เลขากระรอก ' + baht(proTokensOnSale(period, now)) + ' โทเคน/เดือน)';
+  // Plans are told in bills, documents, space and Excel files, never tokens (owner, 2026-12-03).
+  const tokens = (_period: 'month' | 'halfYear' | 'year') => '';
   const long = (['halfYear', 'year'] as const).filter(period => PRO_CHECKOUT_OPEN[period])
     .map(period => ', ฿' + baht(part(period).price) + ' + ฿' + part(period).fee + (period === 'year' ? '/ปี' : '/6 เดือน') + ' (ยอดชำระ ฿' + baht(part(period).total) + ')' + tokens(period)).join('');
   const closed = PRO_CHECKOUT_OPEN.halfYear || PRO_CHECKOUT_OPEN.year ? '' : '; ตอนนี้เปิดขายเฉพาะรายเดือน แพ็กเกจ 6 เดือนและ 1 ปีปิดรับชั่วคราว ผู้ที่ซื้อไว้แล้วใช้สิทธิ์ได้จนครบกำหนด';
   return (proMonthPromoRunning(now) ? 'ราคาโปรโมชั่น ฿' : 'ราคา ฿') + baht(month.price) + '/เดือน + ค่าธรรมเนียมชำระเงิน ฿' + month.fee + ' (ยอดชำระ ฿' + baht(month.total) + ')' + tokens('month')
-    + (proMonthPromoRunning(now) ? ' (สิ้นสุดวันที่ 16 พ.ย. 2569 เวลา 03:00 น.; จากนั้นรายเดือน ฿' + step.price + ' + ค่าธรรมเนียม ฿' + step.fee + ' ยอดชำระ ฿' + step.total + ' เลขากระรอก ' + baht(proTokensOnSale('month', PRO_MONTH_REGULAR_FROM)) + ' โทเคน/เดือน)' : '')
+    + (proMonthPromoRunning(now) ? ' (สิ้นสุดวันที่ 16 พ.ย. 2569 เวลา 03:00 น.; จากนั้นรายเดือน ฿' + step.price + ' + ค่าธรรมเนียม ฿' + step.fee + ' ยอดชำระ ฿' + step.total + ')' : '')
     + long + closed
-    + '; เอกสารไม่จำกัด คลังเอกสารเก็บไฟล์ได้ไม่จำกัด แจ้งเตือนทุกแบบ (รวมสรุปรายเดือนและติดตามใบ 50 ทวิ) รายงาน หน้าภาษี และบริการ Pro ตามสถานะบัญชี; เลขากระรอกใช้โควตาตามสถานะบริการ';
+    + '; ทุกอย่างใน Plus และ: ส่งบิล สลิป ใบเสร็จให้เลขาอ่านและเก็บได้ไม่จำกัด; คลังเอกสาร ' + spaceLabel(PLAN_LIMITS.pro.vaultBytes)
+    + '; นำเข้าไฟล์ Excel ด้วยเลขา ' + PLAN_LIMITS.pro.excelImportsPerMonth + ' ไฟล์ต่อเดือน; รายงานแยกช่วงเวลา; ไม่บอกลูกค้าเป็นจำนวนโทเคน';
 }
 
 // Maintained against implemented screens. Runtime status and account permissions remain authoritative.
@@ -49,15 +51,19 @@ export const KNOWLEDGE_BASE = {
   availability: 'ส่วนที่เปิดให้ผู้ใช้ทุกคนตามเมนูของผู้ใช้ทั่วไป ส่วนอื่นยังไม่เปิดให้ใช้งาน เลขากระรอก, LINE, แจ้งเตือน และชำระเงินขึ้นกับแพ็กเกจของบัญชี (Free / Plus / Pro) การเชื่อมบัญชี และสถานะบริการจริง',
   plans: {
     // Free / Plus / Pro (owner, 2026-11-15; shared/plans.ts).
+    // Told in bills, documents, space and Excel files, never tokens (owner, 2026-12-03).
     get free() {
-      const tokens = freeMonthlyTokens();
-      return 'เครื่องมือเงินหลักและเอกสารใหม่ ' + PLAN_LIMITS.free.documentsPerMonth + ' ฉบับต่อเดือน; คลังเอกสารเก็บไฟล์ได้ ' + PLAN_LIMITS.free.vaultFiles + ' ไฟล์; '
-        + (tokens ? 'เลขากระรอกในแอปและ LINE ' + tokens + ' โทเคนต่อเดือน เติมใหม่ทุกวันที่ 1 ไม่สะสม; ไม่มีแจ้งเตือนรายวัน' : 'สิทธิ์ใช้เลขากระรอกตรวจจากสถานะบัญชี หน้าตัวอย่างไม่ใช่เลขากระรอกตัวจริง');
+      const f = PLAN_LIMITS.free;
+      return 'ฟรี: จดงาน รายรับ รายจ่าย ไม่จำกัด; ส่งบิลหรือสลิปให้เลขาอ่านและเก็บ ' + f.billReadsPerMonth + ' ใบต่อเดือน; ออกเอกสาร ' + f.documentsPerMonth
+        + ' ฉบับต่อเดือน; คลังเอกสาร ' + spaceLabel(f.vaultBytes) + '; นำเข้าไฟล์ Excel ด้วยเลขา ' + f.excelImportsPerMonth + ' ไฟล์ต่อเดือน; ไม่มีแจ้งเตือนรายวัน หน้าภาษี การเชื่อม Google Sheets และสีแบรนด์บนเอกสาร';
     },
-    plus: 'ราคา ฿' + PLUS_PRICE.price + '/เดือน + ค่าธรรมเนียมชำระเงิน ฿' + PLUS_PRICE.fee + ' (ยอดชำระ ฿' + PLUS_PRICE.total + ') รายเดือนเท่านั้น; เลขากระรอก '
-      + PLAN_LIMITS.plus.tokens!.toLocaleString('en-US') + ' โทเคน/เดือน ใช้ร่วมกันในแอปและ LINE; เอกสารใหม่ ' + PLAN_LIMITS.plus.documentsPerMonth + ' ฉบับต่อเดือน ไม่มีข้อความเครดิตของแอปบนเอกสาร; คลังเอกสาร '
-      + PLAN_LIMITS.plus.vaultFiles + ' ไฟล์; แจ้งเตือน 08:00 วันส่งงานและวันรับเงิน ทาง LINE และอีเมล; สรุปรายเดือน การติดตามใบ 50 ทวิ รายงาน และหน้าภาษีเป็นของ Pro',
-    trial: 'สิทธิ์ Pro ตามวันสิ้นสุดและโควตาที่บัญชีได้รับ; โควตาเลขากระรอกตรวจจากสถานะปัจจุบัน ไม่รับประกันจำนวนข้อความต่อโทเคน',
+    get plus() {
+      const p = PLAN_LIMITS.plus;
+      return 'ราคา ฿' + PLUS_PRICE.price + '/เดือน + ค่าธรรมเนียมชำระเงิน ฿' + PLUS_PRICE.fee + ' (ยอดชำระ ฿' + PLUS_PRICE.total + ') รายเดือนเท่านั้น; ทุกอย่างใน Free และ: ส่งบิลหรือสลิป '
+        + p.billReadsPerMonth + ' ใบต่อเดือน; ออกเอกสารไม่จำกัด ใส่สีและโลโก้แบรนด์ ไม่มีข้อความเครดิตของแอป; คลังเอกสาร ' + spaceLabel(p.vaultBytes) + '; นำเข้าไฟล์ Excel ด้วยเลขา '
+        + p.excelImportsPerMonth + ' ไฟล์ต่อเดือน; เชื่อม Google Sheets; แจ้งเตือน 08:00 วันส่งงานและวันรับเงิน; สรุปรายเดือน ติดตามใบ 50 ทวิ และเตือนช่วงยื่นภาษี; หน้าภาษี; รายงานแยกช่วงเวลาเป็นของ Pro';
+    },
+    trial: 'สิทธิ์ Pro ตามวันสิ้นสุดที่บัญชีได้รับ; สิทธิ์ใช้เลขากระรอกตรวจจากสถานะปัจจุบัน',
     // The shown price plus the payment fee, as the plans page shows it (owner, 2026-10-25), at the time it is read:
     // the monthly promotion ends on 30 Nov 2569 and from 1 Dec a month is ฿169 + the fee (฿249 was planned before 2026-11-15).
     get pro() { return proPlanText(); },

@@ -1069,26 +1069,27 @@ export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = f
   const tokenAnchor = (
     <div className="asx-pop-anchor">
           <button ref={tokenBtnRef} type="button" className={`asx-token lg-glass is-${level}`} onClick={() => { placeUnder(tokenBtnRef.current); setTokenOpen(open => !open); setMenuOpen(false); }}
-            aria-expanded={tokenOpen} aria-label={live ? tr("Krarok Tokens คงเหลือ {0} จาก {1}", effective.remaining, effective.total) : tr("Krarok Tokens คงเหลือ {0} จาก {1} (ข้อมูลตัวอย่าง)", effective.remaining, effective.total)} title={tr("Krarok Tokens")}>
-            <TokenRing share={share} size={20} stroke={3} level={level} /><span>{effective.remaining.toLocaleString(dateLocale())}</span>
+            aria-expanded={tokenOpen} aria-label={live ? tr("การใช้งานเลขาเหลือ {0}%", Math.round(share * 100)) : tr("การใช้งานเลขาเหลือ {0}% (ข้อมูลตัวอย่าง)", Math.round(share * 100))} title={tr("การใช้งานเลขา")}>
+            {/* A share, never a number of tokens (owner, 2026-12-03: customers do not know what a token is). */}
+            <TokenRing share={share} size={20} stroke={3} level={level} /><span>{Math.round(share * 100)}%</span>
           </button>
           {createPortal(
           <AnimatePresence>
             {tokenOpen && <motion.div key="scrim" className="asx-pop-scrim" aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} />}
             {tokenOpen && (
-              <motion.div key="pop" ref={tokenPopRef} className={`asx-pop lg-glass is-menu${mobile ? '' : ' is-desk'}`} role="dialog" aria-label={tr("Krarok Tokens")} style={popAt} {...popMotion(reduce)}>
-                <div className="asx-pop-head"><b>Krarok Tokens</b>{!live && <span className="asx-card-tag">{tr("ข้อมูลตัวอย่าง")}</span>}</div>
+              <motion.div key="pop" ref={tokenPopRef} className={`asx-pop lg-glass is-menu${mobile ? '' : ' is-desk'}`} role="dialog" aria-label={tr("การใช้งานเลขา")} style={popAt} {...popMotion(reduce)}>
+                <div className="asx-pop-head"><b>{tr("การใช้งานเลขา")}</b>{!live && <span className="asx-card-tag">{tr("ข้อมูลตัวอย่าง")}</span>}</div>
                 <div className="asx-token-big">
-                  <span className="asx-token-num">{effective.remaining.toLocaleString(dateLocale())}</span>
-                  <span className="asx-token-of">{tr("จาก {0} โทเค็นต่อรอบ", effective.total.toLocaleString(dateLocale()))}</span>
+                  <span className="asx-token-num">{Math.round(share * 100)}%</span>
+                  <span className="asx-token-of">{tr("การใช้งานเลขาในรอบนี้")}</span>
                 </div>
-                <div className={`asx-meter is-${level}`} role="progressbar" aria-valuemin={0} aria-valuemax={effective.total} aria-valuenow={effective.remaining} aria-label={tr("โทเค็นคงเหลือ")}><i style={{ width: `${Math.round(share * 100)}%` }} /></div>
+                <div className={`asx-meter is-${level}`} role="progressbar" aria-valuemin={0} aria-valuemax={effective.total} aria-valuenow={effective.remaining} aria-label={tr("การใช้งานเลขาที่เหลือ")}><i style={{ width: `${Math.round(share * 100)}%` }} /></div>
                 <p className={`asx-token-state is-${level}`}>
-                  {level === 'empty' ? tr("โทเค็นรอบนี้หมดแล้ว") : level === 'low' ? tr("โทเค็นใกล้หมด") : tr("เหลือ {0}% ของรอบนี้", Math.round(share * 100))}
+                  {level === 'empty' ? tr("รอบนี้ใช้งานเลขาครบแล้ว") : level === 'low' ? tr("ใกล้ใช้งานครบสำหรับรอบนี้") : tr("เหลือ {0}% ของรอบนี้", Math.round(share * 100))}
                 </p>
-                {refill && <p className="asx-token-refill">{tr("เติมรอบใหม่ {0}", refill)}</p>}
-                {!live && <p className="asx-pop-note">{tr("ตัวอย่างหน้าจอ · ยังไม่เชื่อมระบบชำระเงินหรือการหักโทเค็นจริง")}</p>}
-                {level !== 'ok' && <button type="button" className="asx-pill-btn is-primary is-block" onClick={onUpgrade}>{tr("ดูแพ็กเกจ Pro")}</button>}
+                {refill && <p className="asx-token-refill">{tr("เริ่มรอบใหม่ {0}", refill)}</p>}
+                {!live && <p className="asx-pop-note">{tr("ตัวอย่างหน้าจอ · ยังไม่เชื่อมระบบชำระเงินจริง")}</p>}
+                {level !== 'ok' && <button type="button" className="asx-pill-btn is-primary is-block" onClick={onUpgrade}>{tr("ดูแพ็กเกจ")}</button>}
               </motion.div>
             )}
           </AnimatePresence>, document.body)}
@@ -1208,7 +1209,7 @@ export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = f
               {/* Computer and iPad: one iOS-style grouped list with a section title (owner, 2026-10-24); phones keep their tiles. */}
               {/* Owner's design (2026-11-26): the greeting in the middle on a soft glow, the four buttons down by the message box;
                   with no tokens left a red line says when they come back and the buttons stay, greyed. */}
-              {level === 'empty' && !gate && <p className="asx-welcome-empty" role="status">{refill ? tr("โทเค็นหมดแล้ว · เติมรอบใหม่ {0}", refill) : tr("โทเค็นที่ได้รับหมดแล้ว")}</p>}
+              {level === 'empty' && !gate && <p className="asx-welcome-empty" role="status">{refill ? tr("ใช้งานเลขาครบแล้ว · ใช้ได้อีกครั้ง {0}", refill) : tr("สิทธิ์ใช้เลขาที่ได้รับหมดแล้ว")}</p>}
               <h3 className="asx-prompts-head" aria-hidden="true">{tr("คำถามแนะนำ")}</h3>
               <div className="asx-prompts" role="group" aria-label={tr("คำถามแนะนำ")}>
                 {SUGGESTIONS.map(({ label, ask, icon }) => {
@@ -1343,7 +1344,7 @@ export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = f
               {!gate && level !== 'ok' && !(welcome && level === 'empty') && (
                 <p className={`asx-notice is-${level}`} role="status">
                   <AlertCircle size={15} />
-                  {level === 'empty' ? (refill ? tr("โทเค็นรอบนี้หมดแล้ว · เติมรอบใหม่ {0}", refill) : tr("โทเค็นที่ได้รับหมดแล้ว")) : tr("โทเค็นใกล้หมด · เหลือ {0} จาก {1}", effective.remaining, effective.total.toLocaleString(dateLocale()))}
+                  {level === 'empty' ? (refill ? tr("รอบนี้ใช้งานเลขาครบแล้ว · ใช้ได้อีกครั้ง {0}", refill) : tr("สิทธิ์ใช้เลขาที่ได้รับหมดแล้ว")) : tr("ใกล้ใช้งานครบสำหรับรอบนี้")}
                 </p>
               )}
               {inLine && !busy && (
@@ -1382,21 +1383,21 @@ export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = f
                 )}
                 <label htmlFor="asx-message" className="asx-sr">{tr("ข้อความถึงเลขากระรอก")}</label>
                 <textarea id="asx-message" ref={inputRef} rows={1} value={draft} maxLength={MAX_MESSAGE} disabled={blocked && !pendingConfirmation}
-                  placeholder={blocked && pendingConfirmation ? tr('พิมพ์ยืนยันหรือยกเลิกรายการ') : level === 'empty' ? (refill ? tr("โทเค็นหมด รอเติมรอบใหม่") : tr("โทเค็นที่ได้รับหมดแล้ว")) : mobile && !blocked ? PHONE_HINTS[hintAt % PHONE_HINTS.length]() : tr("ถามเลขากระรอกได้เลย")}
+                  placeholder={blocked && pendingConfirmation ? tr('พิมพ์ยืนยันหรือยกเลิกรายการ') : level === 'empty' ? (refill ? tr("ใช้งานครบแล้ว รอรอบใหม่") : tr("สิทธิ์ใช้เลขาที่ได้รับหมดแล้ว")) : mobile && !blocked ? PHONE_HINTS[hintAt % PHONE_HINTS.length]() : tr("ถามเลขากระรอกได้เลย")}
                   onFocus={() => { if (mode === 'sleeping' || mode === 'greeting') setMode(draft ? 'listening' : 'awake'); }}
                   onChange={event => onDraft(event.target.value)}
                   onPaste={event => { const pasted = event.clipboardData?.files; if (pasted?.length && live && !busy && !blocked) { event.preventDefault(); void pickFiles(pasted); } }}
                   onKeyDown={event => { if (event.key === 'Escape' && upsell) { setUpsell(false); return; } if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && !mobile) { event.preventDefault(); send(draft); } }} />
                 {voice.supported ? (
                   <button type="button" className="asx-icon-btn asx-mic" onClick={toggleMic} disabled={busy || blocked}
-                    aria-label={tr("พูดแทนการพิมพ์")} title={tr("อัดเสียงแล้วถอดเป็นข้อความ · ใช้โทเค็น")}><Mic size={18} /></button>
+                    aria-label={tr("พูดแทนการพิมพ์")} title={tr("อัดเสียงแล้วถอดเป็นข้อความ")}><Mic size={18} /></button>
                 ) : (
                   <button type="button" className="asx-icon-btn is-soon" aria-disabled="true" aria-label={transport.transcribe ? tr("เบราว์เซอร์นี้ยังพูดแทนการพิมพ์ไม่ได้") : tr("ใช้เสียงได้เมื่อเชื่อมต่อเลขากระรอก")} title={transport.transcribe ? tr("เบราว์เซอร์นี้ยังพูดแทนการพิมพ์ไม่ได้") : tr("ใช้เสียงได้เมื่อเชื่อมต่อเลขากระรอก")}><Mic size={18} /></button>
                 )}
                 <button type="submit" className="asx-send" disabled={busy || waiting || (blocked && !confirmationCommand(draft, messages, confirmStates)) || draft.length > MAX_MESSAGE || (!draft.trim() && !uploads.length)} aria-label={tr("ส่งข้อความ")} title={tr("ส่งข้อความ")}><ArrowUp size={18} strokeWidth={2.4} /></button>
                 </>}
               </form>
-              <p className="asx-hint">{voice.active ? (voice.phase === 'transcribing' ? tr("ถอดข้อความเสร็จแล้วตรวจแก้ได้ก่อนส่ง") : tr("หยุดแล้วถอดข้อความ · ใช้โทเค็น · สูงสุด 2 นาที")) : live ? (lapsed ? tr("Pro หมดอายุแล้ว ใช้โทเคนที่เหลือได้จนหมด ต่ออายุ Pro เพื่อรับโทเคนใหม่") : tr("เลขาตอบผิดได้บ้าง โปรดตรวจก่อนกดยืนยัน · คำตอบเป็นข้อมูลประกอบ ไม่ใช่คำปรึกษาทางภาษี บัญชี หรือกฎหมาย")) : waiting ? tr("กำลังเชื่อมต่อเลขากระรอก…") : tr("ตัวอย่างหน้าจอ · คำตอบเป็นข้อมูลตัวอย่าง ยังไม่ได้เชื่อมต่อเลขากระรอก")}</p>
+              <p className="asx-hint">{voice.active ? (voice.phase === 'transcribing' ? tr("ถอดข้อความเสร็จแล้วตรวจแก้ได้ก่อนส่ง") : tr("หยุดแล้วถอดข้อความ · สูงสุด 2 นาที")) : live ? (lapsed ? tr("Pro หมดอายุแล้ว ยังใช้เลขาได้จนครบสิทธิ์ที่เหลือ ต่ออายุเพื่อใช้ต่อทุกเดือน") : tr("เลขาตอบผิดได้บ้าง โปรดตรวจก่อนกดยืนยัน · คำตอบเป็นข้อมูลประกอบ ไม่ใช่คำปรึกษาทางภาษี บัญชี หรือกฎหมาย")) : waiting ? tr("กำลังเชื่อมต่อเลขากระรอก…") : tr("ตัวอย่างหน้าจอ · คำตอบเป็นข้อมูลตัวอย่าง ยังไม่ได้เชื่อมต่อเลขากระรอก")}</p>
               {lineGone && <p className="asx-hint" role="status" data-testid="line-continue-gone">{tr("ลิงก์จาก LINE หมดเวลาแล้ว พิมพ์บอกเลขาต่อได้เลย")}</p>}
               {!live && !waiting && liveNote && <p className="asx-hint is-admin" role="status">{tr("สำหรับแอดมิน: เลขา AI ยังไม่เปิดในบัญชีนี้ · {0}", liveNote)}</p>}
           </>}

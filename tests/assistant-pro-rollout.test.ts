@@ -240,7 +240,7 @@ test('tokens the owner gave open เลขา for a free account in a bucket of 
   const out = await request(A, chat);
   assert.equal(out.status, 402);
   assert.equal(out.body.code, 'ai_tokens_used');
-  assert.match(out.body.error, /โทเคนที่ได้รับหมดแล้ว/);
+  assert.match(out.body.error, /สิทธิ์ใช้เลขาที่ได้รับหมดแล้ว/);
   reserveFailure = undefined;
   // Another account gets nothing from A's grants; a Pro ban stops them too.
   assert.equal((await request(B)).body.plan, 'none');
@@ -276,7 +276,7 @@ test('Pro that has ended chats on with the tokens left from its last month, and 
   for (const body of [chat, voice]) {
     const reply = await request(A, body);
     assert.equal(reply.status, 402); assert.equal(reply.body.code, 'ai_tokens_used');
-    assert.match(reply.body.error, /ต่ออายุ Pro/);
+    assert.match(reply.body.error, /ต่ออายุ/);
   }
   reserveFailure = undefined;
   assert.equal(providerCalls, 0);

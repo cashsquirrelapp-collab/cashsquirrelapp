@@ -187,6 +187,13 @@ beforeEach(() => {
       assert.ok(owners.includes(owner!), 'the account name must be read with an authenticated owner filter');
       return json({ display_name: tag(owner!) });
     }
+    // Files read this month (fileReads.ts, 2026-12-03): written to the authenticated owner's own private state only.
+    if (url.pathname.endsWith('/rpc/cashflow_patch_private')) {
+      const sent = JSON.parse(String(init?.body ?? '{}')) as { p_user_id?: string; p_patch?: Record<string, unknown> };
+      assert.ok(owners.includes(sent.p_user_id!), 'file reads must be written for an authenticated owner');
+      assert.deepEqual(Object.keys(sent.p_patch ?? {}), ['fileReads']);
+      return json(null);
+    }
     const table = /\/(cashflow_ai_conversations|cashflow_ai_messages|cashflow_ai_proposals|cashflow_ai_memories|cashflow_ai_memory_events)$/.exec(url.pathname)?.[1];
     if (table) return chatTable(table, init?.method ?? 'GET', url, body, new Headers(init?.headers));
     unknownUrls.push(url.pathname); throw new Error(`Unmocked route ${url.pathname}`);

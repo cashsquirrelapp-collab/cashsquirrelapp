@@ -269,7 +269,7 @@ test('Pro: usage is filed under the renewal cycle and the "used up" message give
   assert.equal(fake.usage[0].cycle, cycle);
   fake.usage.push({ requestId: 'big', cycle, tokens: 1000, status: 'settled', cost: 1 });
   await assert.rejects(handleMessage(fake.db, { config: config(), fetchImpl: geminiReplies(text('-')) }, USER, plan, { text: 'อีก' }),
-    (error: unknown) => error instanceof HttpError && error.status === 402 && /จะได้รับใหม่วันที่ \d+ \S+ \d{4}/.test(error.message));
+    (error: unknown) => error instanceof HttpError && error.status === 402 && /ใช้ได้อีกครั้งวันที่ \d+ \S+ \d{4}/.test(error.message));
   const status = await usageStatus(fake.db, config(), USER, plan);
   assert.equal(status.tokensLeft, 0);
   assert.ok(status.resetsAt && new Date(status.resetsAt).getTime() > Date.now());
@@ -305,7 +305,9 @@ test('one token pool: an answer in LINE and one in the app draw on the same allo
   // "เช็กโทเคน" in LINE: the same number as the app's token ring, with no AI call.
   const balance = await ask('เช็กโทเคน');
   assert.equal(runs(), 1);
-  assert.match(balance!.text, /เหลือ 988 จาก 1,000/);
+  // Told as a share, never tokens (owner, 2026-12-03).
+  assert.match(balance!.text, /การใช้งานเลขารอบนี้ เหลือ 99%/);
+  assert.doesNotMatch(balance!.text, /โทเคน/);
   assert.match(balance!.text, /ใช้ร่วมกันทั้งเลขาในแอปและใน LINE/);
   // LINE's AI messages share the app's per-minute limit (same scope and key); the balance check is free.
   const { MESSAGE_RATE } = await import('../backend/src/ai/service');
@@ -317,11 +319,11 @@ test('one token pool: an answer in LINE and one in the app draw on the same allo
 test('LINE: a low balance is shown under the answer; a used-up pool is refused in LINE as in the app', async () => {
   const { state, ask } = await linePool({ AI_PRO_TOKENS_PER_CYCLE: '10' });
   const first = await ask('ใครค้างจ่ายบ้าง');
-  assert.match(JSON.stringify(first!.messages), /เหลือโทเคนเลขารอบนี้ 4 จาก 10 \(ใช้ร่วมกับในแอป\)/);
+  assert.match(JSON.stringify(first!.messages), /การใช้งานเลขารอบนี้เหลือ 40% \(ใช้ร่วมกับในแอป\)/);
   await handleMessage(state.db, { config: config({ AI_ADMINS_ONLY: 'false', AI_PRO_TOKENS_PER_CYCLE: '10' }), fetchImpl: geminiReplies(text('ตอบในแอปครับ')) }, USER, 'pro', { text: 'อีกนิด' });
   const refused = await ask('สรุปเดือนนี้');
   // 'pro' with no end date is Pro given by hand: one allowance with no refill date (owner, 2026-10-30)
-  assert.match(refused!.text, /โทเคนที่ได้รับหมดแล้ว/);
+  assert.match(refused!.text, /สิทธิ์ใช้เลขาที่ได้รับหมดแล้ว/);
 });
 
 test('LINE: too many messages in a minute get the same polite refusal as the app, without an AI call', async () => {

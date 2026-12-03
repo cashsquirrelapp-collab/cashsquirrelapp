@@ -359,3 +359,42 @@
 .pf-cmp-values .pf-cmp-cell { display: flex; align-items: center; justify-content: center; min-height: 30px; padding: 2px 4px; border-radius: 10px; font-size: 13px; line-height: 1.45; text-align: center; }
 .pf-page.is-phone .pf-compare { margin-top: 28px; }
 .pf-cmp-note { display: block; margin-top: 1px; font-size: 11.5px; font-weight: 400; line-height: 1.45; color: var(--muted); }
+
+/* ── Three plans side by side (owner, 2026-12-03: "ดูน้อยกว่านี้ ... มีปุ่มกด") ─────────────────────────────────────────────
+   Computers and iPads: one row of three cards, Pro marked แนะนำ with the brand's border; the full table waits behind
+   เปรียบเทียบทั้งหมด. Phones: the same cards stacked, Pro first, each line wrapping freely (no overlap). CI colours only. */
+.pf-tiers { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; gap: 14px; margin-top: 28px; align-items: stretch; }
+.pf-tier { position: relative; display: flex; flex-direction: column; box-sizing: border-box; min-width: 0; padding: 20px 20px 18px; border: 1px solid var(--pf-line); border-radius: 22px; background: var(--pf-inner); }
+.pf-tier.is-pro { border: 2px solid #E65F2B; box-shadow: 0 18px 40px rgba(230, 95, 43, 0.16); }
+.dark .pf-tier.is-pro { border-color: #F07440; box-shadow: none; }
+.pf-tier-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
+.pf-tier-for { font-size: 13px; line-height: 1.5; color: var(--muted); }
+.pf-tier-badge { flex: none; padding: 2px 10px; border-radius: 999px; background: #E65F2B; color: #FFFFFF; font-size: 12px; font-weight: 600; line-height: 1.5; }
+.pf-tier-name { margin: 6px 0 0; font-size: 20px; font-weight: 700; line-height: 1.3; color: var(--text); }
+.pf-tier-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin: 4px 0 0; }
+.pf-tier-price .plan-was { font-size: 15px; }
+.pf-tier-figure { font-family: 'IBM Plex Sans', var(--font-sans); font-size: 36px; font-weight: 600; line-height: 1.15; letter-spacing: -0.01em; color: var(--text); }
+.pf-tier-price .plan-per { font-size: 13px; }
+.pf-tier-pricebox { display: flex; flex-direction: column; align-items: flex-start; }
+.pf-tier .pf-price-row { justify-content: flex-start; }
+.pf-tier-list { display: grid; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
+.pf-tier-list li { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; line-height: 1.5; color: var(--pf-ink-soft); }
+.pf-tier-list li svg { flex: none; margin-top: 3px; color: #E65F2B; }
+.pf-tier-list li.is-lead { font-weight: 600; color: var(--text); }
+.pf-tier .pf-actions { margin-top: auto; padding-top: 18px; }
+.pf-tier .pf-cta { min-height: 50px; border-radius: 14px; font-size: 15px; }
+.pf-tier .pf-qr { min-height: 46px; border-radius: 14px; font-size: 13px; }
+.pf-tier-now { display: flex; align-items: center; justify-content: center; min-height: 46px; border-radius: 14px; background: var(--pf-cream); color: var(--pf-ink-soft); font-size: 14px; font-weight: 600; line-height: 1.5; }
+.pf-terms-wide { margin-top: 14px; }
+.pf-compare-toggle { display: flex; justify-content: center; margin-top: 18px; }
+.pf-compare-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 18px; border: 1px solid var(--pf-line); border-radius: 999px; background: var(--pf-inner); color: var(--text); font-family: inherit; font-size: 14px; font-weight: 600; line-height: 1.5; cursor: pointer; }
+.pf-compare-btn:hover { border-color: #E65F2B; }
+.pf-compare-btn svg { transition: transform 0.2s; }
+.pf-compare-btn svg.is-open { transform: rotate(180deg); }
+#pf-compare-body .pf-compare { margin-top: 16px; }
+/* iPad portrait: three columns get narrow, so the price shrinks a little and lines keep wrapping. */
+@media (max-width: 1023px) { .pf-tier { padding: 18px 16px 16px; } .pf-tier-figure { font-size: 30px; } .pf-tier-list li { font-size: 13.5px; } }
+.pf-tiers.is-phone { grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 20px; }
+.pf-tiers.is-phone .pf-tier { padding: 18px 18px 16px; border-radius: 20px; }
+.pf-tiers.is-phone .pf-tier-figure { font-size: 32px; }
+@media (prefers-reduced-motion: reduce) { .pf-compare-btn svg { transition: none; } }

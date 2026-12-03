@@ -80,8 +80,8 @@ export type TokenBalance = { remaining: number; total: number; refillsOn: string
 export type PreviewState = 'normal' | 'tokensLow' | 'tokensEmpty' | 'trialExpired' | 'proRequired' | 'offline' | 'actionFails';
 export const PREVIEW_STATES: { id: PreviewState; label: string }[] = [
   { id: 'normal', label: T("ปกติ") },
-  { id: 'tokensLow', label: T("โทเค็นใกล้หมด") },
-  { id: 'tokensEmpty', label: T("โทเค็นหมด") },
+  { id: 'tokensLow', label: T("ใกล้ใช้งานครบ") },
+  { id: 'tokensEmpty', label: T("ใช้งานครบแล้ว") },
   { id: 'trialExpired', label: T("ช่วงทดลองใช้หมดอายุ") },
   { id: 'proRequired', label: T("ต้องใช้ Pro") },
   { id: 'offline', label: T("การเชื่อมต่อล้มเหลว") },

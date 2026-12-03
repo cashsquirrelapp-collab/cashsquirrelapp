@@ -1,16 +1,19 @@
-// Free / Plus / Pro (owner, 2026-11-15, after the pricing talk: "ทำ 3 แพ็กเกจ ... ฟรี 100 โทเค็น ... 650 โทเค็น ... 1,650
-// โทเค็นก็ 169 บาท", then Plus at ฿99 with "เก็บไฟล์ได้สักแบบ 50 ไฟล์" and "อยากให้มันมีแจ้งเตือน ... ส่งงาน ... รับเงิน").
-// What each plan gives, in one place: every check on the server and every screen reads it from here.
+// Free / Plus / Pro. What each plan gives, in one place: every check on the server and every screen reads it from here.
 //
-//   Free   เลขา on the monthly free allowance (FREE_MONTHLY_TOKENS, 100 a month, refilled on the 1st), 10 new documents a
-//          month, 5 files in the vault, no reminders.
-//   Plus   ฿99 a month (charged ฿115 with the card fee): 650 tokens a month, 30 new documents a month, 50 files, the
-//          08:00 reminders (work to deliver and money due, LINE and email). Monthly only.
-//   Pro    ฿169 a month from 1 Dec 2569 (฿159 until 30 Nov): 1,650 tokens, documents and files without limit, every
-//          reminder (also the monthly summary, 50 ทวิ and tax season), reports and the tax page.
-// A trial, an owner's grant and the staging owner count as Pro, as before.
+// 2026-12-03 (owner: "ถ้าเป็นโทเค็นเนี่ยคนจะยังไม่ค่อยเข้าใจ ... ฟังก์ชันฟรีสามารถเก็บได้ 10 ใบ ... plus 20 ... โปรไม่จำกัด", then
+// "ไม่จำกัดกูว่ามันอันตราย ... กำไรกูได้แค่ประมาณ 40%", "ออกเอกสารได้ไม่จำกัด เพราะมันไม่มีรายจ่าย", "คลังเก็บเอกสารให้เป็นกิ๊ก",
+// "ฟรีไม่สามารถดูได้" for the tax page, and the reminders for Plus and Pro only): plans are told in things people
+// recognise, never in tokens.
+//
+//   Free   bills/slips read by เลขา 10 a month, 10 new documents a month, 100 MB of files, Excel import once a month.
+//   Plus   ฿99 a month (charged ฿115): 50 bills a month, documents without limit with the brand's colours, 1 GB, Excel 5 a
+//          month, Google Sheets, the 08:00 reminders, the monthly summary, payment reminders to clients, the tax page.
+//   Pro    ฿169 a month (charged ฿188): everything in Plus, bills without limit (a fair-use ceiling no one doing real work
+//          meets, PRO_BILL_READS_FAIR_USE), 5 GB, Excel 20 a month, reports.
+// เลขา's chat still runs on a monthly AI allowance (tokens) behind the scenes, so the AI bill has a ceiling; customers are
+// never told the word. A trial, an owner's grant and the staging owner count as Pro, as before.
 
-import { VAULT_FREE_FILES, VAULT_MAX_FILES } from './vault.js';
+import { VAULT_MAX_FILES } from './vault.js';
 
 export type PlanTier = 'free' | 'plus' | 'pro';
 export type PaidTier = Exclude<PlanTier, 'free'>;
@@ -21,25 +24,54 @@ export const isPaidTier = (value: unknown): value is PaidTier => value === 'plus
 export const PLAN_NAMES: Record<PlanTier, string> = { free: 'Free', plus: 'Plus', pro: 'Pro' };
 
 export interface PlanLimits {
-  /** Krarok Tokens a month for เลขา (Free: the server's FREE_MONTHLY_TOKENS; null here). */
+  /** AI allowance a month for เลขา, kept behind the scenes (Free: the server's FREE_MONTHLY_TOKENS; null here). */
   tokens: number | null;
+  /** Bills, slips and receipts (any picture or PDF) read by เลขา in a month; null = no limit shown (fair use applies). */
+  billReadsPerMonth: number | null;
   /** New documents a month; null = no limit. */
   documentsPerMonth: number | null;
-  /** Files kept in the vault. */
+  /** The vault's space in bytes (counted over every file kept). */
+  vaultBytes: number;
+  /** Files kept in the vault: the same ceiling for every plan now that space is what is counted. */
   vaultFiles: number;
-  /** The 08:00 reminders: work to deliver and money due (LINE and email). */
+  /** Excel/CSV files brought in a month (the import window). */
+  excelImportsPerMonth: number;
+  /** Google Sheets connected both ways. */
+  sheets: boolean;
+  /** The brand's colours and logo on documents. */
+  brandDocuments: boolean;
+  /** The 08:00 reminders: work to deliver and money due (LINE and email), and payment reminders to send to clients. */
   dailyReminders: boolean;
   /** The monthly summary email/LINE card, the 50 ทวิ follow-up and the tax-season reminder. */
   proReminders: boolean;
-  /** Reports and the tax page. */
+  /** The tax page. */
+  taxPage: boolean;
+  /** Reports with periods (Free sees the whole time). */
   proPages: boolean;
 }
 
+const MB = 1024 * 1024;
+/** Pro reads bills "without limit": a ceiling no one doing real work meets, so one account cannot run up the AI bill. */
+export const PRO_BILL_READS_FAIR_USE = 300;
+
 export const PLAN_LIMITS: Readonly<Record<PlanTier, PlanLimits>> = {
-  free: { tokens: null, documentsPerMonth: 10, vaultFiles: VAULT_FREE_FILES, dailyReminders: false, proReminders: false, proPages: false },
-  plus: { tokens: 650, documentsPerMonth: 30, vaultFiles: 50, dailyReminders: true, proReminders: false, proPages: false },
-  pro: { tokens: 1650, documentsPerMonth: null, vaultFiles: VAULT_MAX_FILES, dailyReminders: true, proReminders: true, proPages: true },
+  free: { tokens: null, billReadsPerMonth: 10, documentsPerMonth: 10, vaultBytes: 100 * MB, vaultFiles: VAULT_MAX_FILES, excelImportsPerMonth: 1,
+    sheets: false, brandDocuments: false, dailyReminders: false, proReminders: false, taxPage: false, proPages: false },
+  plus: { tokens: 650, billReadsPerMonth: 50, documentsPerMonth: null, vaultBytes: 1024 * MB, vaultFiles: VAULT_MAX_FILES, excelImportsPerMonth: 5,
+    sheets: true, brandDocuments: true, dailyReminders: true, proReminders: true, taxPage: true, proPages: false },
+  pro: { tokens: 1650, billReadsPerMonth: null, documentsPerMonth: null, vaultBytes: 5 * 1024 * MB, vaultFiles: VAULT_MAX_FILES, excelImportsPerMonth: 20,
+    sheets: true, brandDocuments: true, dailyReminders: true, proReminders: true, taxPage: true, proPages: true },
 };
+
+/** The ceiling actually applied to bill reads this month (Pro's is the fair-use one). */
+export const billReadCeiling = (tier: PlanTier) => PLAN_LIMITS[tier].billReadsPerMonth ?? PRO_BILL_READS_FAIR_USE;
+
+/** Space in words: 100 MB, 1 GB, 5 GB. */
+export function spaceLabel(bytes: number): string {
+  if (bytes >= 1024 * MB) { const gb = bytes / (1024 * MB); return `${Number.isInteger(gb) ? gb : gb.toFixed(1)} GB`; }
+  const mb = bytes / MB;
+  return `${mb >= 10 ? Math.round(mb) : mb.toFixed(1).replace(/\.0$/, '')} MB`;
+}
 
 /** The paid plan a subscription row names: 'plus_prepaid' / 'plus_monthly' are Plus, every other paid plan is Pro. */
 export function paidTierOfPlan(plan: string | null | undefined): PaidTier {

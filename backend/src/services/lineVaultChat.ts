@@ -54,7 +54,7 @@ async function owner(lineUserId: string): Promise<{ user: UserRow; auth: NonNull
   if (account.error || !account.data.user || (tier === 'free' && !freeMonthlyTokens())) {
     return { type: 'text', text: 'การแนบไฟล์ผ่าน LINE ใช้ได้ในช่วงทดลองหรือแพ็กเกจ Plus และ Pro ครับ' };
   }
-  return { user, auth: account.data.user, maxFiles: PLAN_LIMITS[tier].vaultFiles };
+  return { user, auth: account.data.user, maxFiles: PLAN_LIMITS[tier].vaultBytes };
 }
 
 /** Limit the bytes while streaming; LINE may omit or misstate the Content-Length. */

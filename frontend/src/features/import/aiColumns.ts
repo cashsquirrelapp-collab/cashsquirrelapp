@@ -23,12 +23,12 @@ export function columnsToAsk(analysis: SheetAnalysis) {
 export const takenFields = (analysis: SheetAnalysis): Field[] =>
   [...new Set(analysis.columns.map(column => column.target).filter((target): target is Field => !NOT_FIELDS.includes(target)))];
 
-export async function askColumns(accountId: string, sheetName: string, analysis: SheetAnalysis, signal?: AbortSignal): Promise<AiColumnAnswer> {
+export async function askColumns(accountId: string, sheetName: string, analysis: SheetAnalysis, signal?: AbortSignal, fingerprint = ''): Promise<AiColumnAnswer> {
   const columns = columnsToAsk(analysis);
   if (!columns.length) return { columns: [], available: false };
   return apiJson<AiColumnAnswer>('/api/assistant', {
     method: 'POST', signal, headers: { 'X-Account-ID': accountId },
-    body: JSON.stringify({ action: 'map-columns', sheet: maskPersonalText(sheetName).slice(0, 120), columns, taken: takenFields(analysis) }),
+    body: JSON.stringify({ action: 'map-columns', sheet: maskPersonalText(sheetName).slice(0, 120), columns, taken: takenFields(analysis), ...(/^[0-9a-f]{64}$/.test(fingerprint) ? { fingerprint } : {}) }),
   });
 }
 
