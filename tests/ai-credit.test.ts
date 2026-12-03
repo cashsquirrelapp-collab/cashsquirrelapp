@@ -112,7 +112,7 @@ test('Gemini out of quota and the owner has not pressed the button: nothing swit
   try {
     for (const db of [serviceDb(), serviceDb(false)]) {
       const asked: string[] = [];
-      await assert.rejects(handleMessage(db, { config: aiConfig(env), fetchImpl: quotaThenClaude(asked) }, account().user_id, 'pro', { text: 'ช่วยอธิบายวิธีเพิ่มโปรเจกต์' }),
+      await assert.rejects(handleMessage(db, { config: aiConfig(env), fetchImpl: quotaThenClaude(asked) }, account().user_id, 'pro', { text: 'ช่วยดูงานของฉันหน่อย' }),
         (error: any) => error.status === 503 && error.code === 'ai_paused');
       assert.ok(asked.length > 0 && !asked.includes('claude'), asked.join(','));
     }
@@ -123,7 +123,7 @@ test('the owner pressed the button: Claude answers every message on Gemini\'s tr
   const { handleMessage } = await import('../backend/src/ai/service');
   const asked: string[] = [];
   const bodies: any[] = [];
-  const reply = await handleMessage(serviceDb(true), { config: aiConfig(env), fetchImpl: quotaThenClaude(asked, bodies) }, account().user_id, 'pro', { text: 'ช่วยอธิบายวิธีเพิ่มโปรเจกต์' });
+  const reply = await handleMessage(serviceDb(true), { config: aiConfig(env), fetchImpl: quotaThenClaude(asked, bodies) }, account().user_id, 'pro', { text: 'ช่วยดูงานของฉันหน่อย' });
   assert.equal(reply.text, 'อธิบายให้แล้วครับ');
   assert.ok(asked.length > 0 && asked.every(name => name === 'claude'), asked.join(','));
   // "สลับรางรถไฟเฉยๆ": the light model's effort, no web search, and its answer style.

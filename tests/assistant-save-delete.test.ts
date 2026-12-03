@@ -190,7 +190,7 @@ test('check first (owner, 2026-11-04): even "บันทึกให้หน�
   // The same jobs without "บันทึกให้หน่อย": the cards wait for a tap, as before.
   const waiting = memoryDb([], {});
   const plain = await handleMessage(waiting.db, { config: config(), fetchImpl: fakeModels([[job('ตัดคลิป', 2000)], 'เตรียมการ์ดไว้แล้วครับ']), now: new Date(now) },
-    A, 'pro', { text: 'เพิ่มงานตัดคลิป 2,000 ลูกค้าตัวอย่าง', history: [] });
+    A, 'pro', { text: 'เพิ่มงานตัดคลิปให้ลูกค้าตัวอย่าง ราคาสองพันบาท', history: [] });
   assert.equal((plain.cards[0] as { status?: string }).status, undefined);
   assert.equal(waiting.writes.length, 0);
   // The turn ends with its card (2026-10-28): the standard line, as the model wrote no say line.

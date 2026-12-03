@@ -10,6 +10,9 @@ import { decideRoute, routingRecord, type RoutingRecord } from './routingPolicy.
 import { CARD_AGAIN, CONTINUE_WINDOW_MS, continuationTurns, EXPLICIT_GO_AHEAD, GO_AHEAD, goAheadFits, mentionsCard, PENDING_WINDOW_MS, type ChannelTurn } from './crossChannel.js';
 import { PROMPT_VERSION } from './prompt.js';
 import { quickAnswer, quickKind } from './quickAnswers.js';
+import { presetAnswer } from './presetAnswers.js';
+import { presetRecord } from './presetRecord.js';
+import { featureNavigation } from './navigation.js';
 import type { LabFeatureId } from '../../../shared/labs.js';
 import { SAVE_AT_ONCE, autoSaveCards, autoSaveText, wantsSaveNow } from './autoSave.js';
 import type { PromptSlots } from './prompt.js';
@@ -298,6 +301,8 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   }
 
   let reply: AssistantReply;
+  let preset: ReturnType<typeof presetAnswer> = null;
+  let record: Awaited<ReturnType<typeof presetRecord>> = null;
   let selected: ReturnType<typeof selectMemories> | undefined;
   const started = Date.now();
   // The kind each card of this answer was prepared as, so what is being recorded is saved at once when the user says so.
@@ -436,6 +441,19 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
       reply = { route: 'chat', handedOff: false, cards: [], calls: [], costUsd: 0, billableUsd: 0, overheadUsd: 0, tokens: 0, promptVersion: PROMPT_VERSION,
         text: quickAnswer(kind, user),
         routing: routingRecord(decideRoute({ text: input.text }, config.routingPolicy ?? 'v2'), { tier: 'direct', reason: `quick_${kind}`, outcome: 'direct' }) };
+    } else if (!turnFiles(input).length && !waiting.length && !(askAgain && pending?.length) && (preset = presetAnswer(input.text, channel))) {
+      // "ทำอะไรได้บ้าง" / "หน้าภาพรวมคืออะไร" / "บันทึกงานยังไง": answered from the feature knowledge, no model, no tokens
+      // (owner, 2026-12-03). A question about the account's own figures still goes to เลขา.
+      const open = preset.feature && channel === 'app' ? featureNavigation(preset.feature.id, { isAdmin: false, requestText: '' }) : undefined;
+      reply = { route: 'chat', handedOff: false, cards: open ? [open] : [], calls: [], costUsd: 0, billableUsd: 0, overheadUsd: 0, tokens: 0, promptVersion: PROMPT_VERSION,
+        text: preset.text,
+        routing: routingRecord(decideRoute({ text: input.text }, config.routingPolicy ?? 'v2'), { tier: 'direct', reason: preset.feature ? `preset_${preset.feature.id}` : 'preset_capabilities', outcome: 'direct' }) };
+    } else if (channel === 'app' && !turnFiles(input).length && !waiting.length && !(askAgain && pending?.length)
+      && (record = await presetRecord(input.text, createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel })))) {
+      // One clear record typed in the chat ("บันทึกงานตัดต่อ 3000", "ค่ากาแฟ 60"): the card from the rules, no model (owner, 2026-12-03).
+      reply = { route: 'action', handedOff: false, cards: [record.card], calls: [], costUsd: 0, billableUsd: 0, overheadUsd: 0, tokens: 0, promptVersion: PROMPT_VERSION,
+        text: record.text,
+        routing: routingRecord(decideRoute({ text: input.text }, config.routingPolicy ?? 'v2'), { tier: 'direct', reason: 'preset_record', outcome: 'direct', proposal_ids: [(record.card as { id: string }).id] }) };
     } else if (slipTry?.reply) {
       reply = slipTry.reply;
     } else {
