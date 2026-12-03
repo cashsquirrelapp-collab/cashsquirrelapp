@@ -255,7 +255,7 @@ for (const device of [{ name: 'phone', width: 390 }, { name: 'iPad', width: 768 
     await page.screenshot({ path: `test-results/line-link-existing-${device.name}.png` });
     // Back to signing up and in again: nothing is lost.
     await form.getByRole('button', { name: 'ยังไม่มีบัญชี สมัครใหม่' }).click();
-    await expect(page.locator('#wob-name')).toBeVisible();
+    await expect(page.locator('#lq-name')).toBeVisible();
     await page.getByTestId('line-have-account').click();
     await page.locator('#lq-email').fill('park@example.com');
     await page.locator('#lq-password').fill('krarok2569');
@@ -295,14 +295,15 @@ for (const device of [{ name: 'phone', width: 390 }, { name: 'iPad', width: 768 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     await page.screenshot({ path: `test-results/line-link-first-${device.name}.png` });
     await form.getByRole('button', { name: 'ยังไม่มีบัญชี สมัครใหม่' }).click();
-    await expect(page.locator('#wob-name')).toBeVisible();
+    await expect(page.locator('#lq-name')).toBeVisible();
     expect(sent.filter(item => item.url === 'line-signup')).toEqual([]);
   });
 }
 
+// Signing up is the one-screen start by default (owner, 2026-12-04: "ใช้แบบสั้น").
 test('เริ่มใช้งาน without link=1 still opens signing up, not the sign-in screen', async ({ page }) => {
   await open(page);
   await expect(page).toHaveURL(/\/line-start$/);
-  await expect(page.locator('#wob-name')).toBeVisible();
+  await expect(page.locator('#lq-name')).toBeVisible();
   await expect(page.getByTestId('line-link-existing')).toHaveCount(0);
 });

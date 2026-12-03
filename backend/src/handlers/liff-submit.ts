@@ -17,7 +17,7 @@ import {
   clearJobDraft,
   clearExpenseDraft,
 } from '../services/lineAssistant.js';
-import { sendLineMessagePayload } from '../services/line.js';
+import { sendLineMessagePayload, type LineMessage } from '../services/line.js';
 import { ownChoices, rememberOwnChoice } from '../services/lineOwnChoices.js';
 import { checkLinkedAccountWriteAccess } from '../services/linkedAccountAccess.js';
 import { lineDraftKey, lineDraftOperationId } from '../services/lineDraftReview.js';
@@ -30,6 +30,8 @@ import { buildDocumentCreatedCard, buildLineDocumentRecord, clearDocumentDraft, 
 import { decodeDocumentImage, documentImageMessage, ownDocumentSummary, storeDocumentImage } from '../services/lineDocumentImage.js';
 
 export interface LiffSubmitDependencies {
+  /** The start-steps card once, after the account's first record (services/lineStartSteps.ts). */
+  startStepsAfterFirst?: (lineUserId: string) => Promise<LineMessage | null>;
   verifyLiffIdToken: typeof verifyLiffIdToken;
   findUserByLineId: typeof findUserByLineId;
   checkLinkedAccountWriteAccess: typeof checkLinkedAccountWriteAccess;
@@ -300,6 +302,14 @@ async function handleDraftEditor(
         : dependencies.buildExpenseSavedMessage(record as ReturnType<typeof buildExpenseFromDraft>, dependencies.computeMonthNetForUser(user, undefined, record as ReturnType<typeof buildExpenseFromDraft>));
       notificationSent = await dependencies.sendLineMessagePayload(lineUserId, message);
     } catch { console.error('liff-submit: saved draft notification failed'); }
+    // The account's first record: the start-steps card follows, once, with step 3 ticked (owner, 2026-12-04).
+    if (notificationSent) {
+      try {
+        const first = dependencies.startStepsAfterFirst ?? (async (id: string) => (await import('../services/lineStartSteps.js')).startStepsAfterFirst(id));
+        const steps = await first(lineUserId);
+        if (steps) await dependencies.sendLineMessagePayload(lineUserId, steps);
+      } catch { console.error('liff-submit: start steps not sent'); }
+    }
   }
   res.status(200).json({ ok: true, ...(duplicate ? { duplicate: true } : {}), notificationSent });
 }

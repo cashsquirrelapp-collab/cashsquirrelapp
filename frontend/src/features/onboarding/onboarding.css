@@ -298,7 +298,9 @@
 .lq-keep b { display: flex; justify-content: space-between; gap: 12px; color: var(--wob-ink); font-size: 15px; font-weight: 500; line-height: 1.5; }
 .lq-keep em { font-style: normal; font-weight: 600; }
 .lq-keep em.is-out { color: #C43A3A; } .lq-keep em.is-in { color: #12804F; }
-.lq-go { width: 100%; margin-top: 20px; }
+/* The one-tap start is LINE's default now (owner, 2026-12-04): flat CI orange, no gradient (DESIGN.md flat brick red). */
+.lq-go { width: 100%; margin-top: 20px; background: #E65F2B; background-image: none; box-shadow: none; }
+.lq-go:hover:not(:disabled) { background: #D4521F; filter: none; }
 .lq-consent { margin-top: 14px !important; color: var(--wob-muted); font-size: 12.5px; line-height: 1.6; }
 .lq-consent a { color: var(--wob-rust); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .lq.is-phone .lq-hello { font-size: 40px; }

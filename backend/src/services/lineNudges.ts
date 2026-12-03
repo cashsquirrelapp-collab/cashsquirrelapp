@@ -14,7 +14,9 @@ import { USE_LABELS, USE_TYPES } from './lineTry.js';
 // web's questions); nothing is asked twice, and ข้าม / ไว้ก่อน are kept.
 
 export type AskKey = 'use' | 'work' | 'occupation' | 'goal' | 'records';
-const ASK_ORDER: AskKey[] = ['use', 'work', 'occupation', 'goal', 'records'];
+// Where records were kept before is no longer asked (owner, 2026-12-04: "คำถามที่ไม่ได้เอา data ไว้ทำต่อไม่ต้องถาม"): the
+// start-steps card offers to bring old records in instead (services/lineStartSteps.ts). An old button still saves its answer.
+const ASK_ORDER: AskKey[] = ['use', 'work', 'occupation', 'goal'];
 export const ASK_POSTBACK = /^ask:(use|work|occupation|goal|records):([a-z_]{2,24})$/;
 export const SHEET_LATER = 'nudge:sheet:later';
 const DAY = 86_400_000;

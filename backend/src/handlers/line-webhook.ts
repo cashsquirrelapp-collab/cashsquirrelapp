@@ -74,6 +74,8 @@ export function lineEventCommand(event: LineEvent): string | null {
     if (TRY_POSTBACK.test(data)) return data;
     // A welcome question answered later in the chat, or ไว้ก่อน on the sheet offer (services/lineNudges.ts).
     if (/^(ask:(use|work|occupation|goal|records):[a-z_]{2,24}|nudge:sheet:later)$/.test(data)) return data;
+    // ย้ายจาก Excel / Google Sheets / ไม่มี on the start-steps card (services/lineStartSteps.ts).
+    if (/^start:old:(excel|sheets|none)$/.test(data)) return data;
     // ยืนยัน / ยกเลิก on a เลขากระรอก confirmation card.
     const ai = /^ai:(confirm|cancel):(p_[0-9a-f-]{36})$/.exec(data);
     if (ai) return `${ai[1] === 'confirm' ? 'ยืนยัน' : 'ยกเลิก'}รายการเลขา ${ai[2]}`;
@@ -228,7 +230,7 @@ async function answerOtherMessage(event: LineEvent, accessToken: string): Promis
 }
 
 /** The card sent right after a LINE chat is linked: the Pro or the plain welcome for that account. */
-export async function welcomeAfterLink(lineUserId: string, deps = { findUserByLineId, isProUser, getQuickReply }): Promise<LineMessage> {
+export async function welcomeAfterLink(lineUserId: string, deps: { findUserByLineId: typeof findUserByLineId; isProUser: typeof isProUser; getQuickReply: typeof getQuickReply; startSteps?: (lineUserId: string) => Promise<LineMessage | null> } = { findUserByLineId, isProUser, getQuickReply }): Promise<LineMessage> {
   let pro = false;
   let sheets = false;
   try {
@@ -240,6 +242,12 @@ export async function welcomeAfterLink(lineUserId: string, deps = { findUserByLi
     sheets = !!user && (cards.sheetsForNewcomers() || await cards.sheetsOpenFor(user.user_id).catch(() => false));
   } catch {
     console.error('line-webhook: plan lookup for the welcome failed');
+  }
+  // A linked account gets the start-steps card (owner, 2026-12-04: it replaces the after-link card); the old welcome only
+  // when the account or its steps cannot be read right now.
+  if (pro) {
+    const steps = await (deps.startSteps ?? (async (id: string) => (await import('../services/lineStartSteps.js')).startStepsFor(id)))(lineUserId).catch(() => null);
+    if (steps) return steps;
   }
   return buildLineWelcome({ pro, sheets, quickReply: pro ? deps.getQuickReply() : undefined });
 }
@@ -336,6 +344,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           const card = await (await import('../services/lineSheetCards.js')).connectSheetCardFor(lineUserId);
           if (card) { await send([card]); await complete(); return; }
         }
+        // The start-steps card (owner, 2026-12-04): a step-2 answer, or "เริ่มใช้งาน" typed to see the card again.
+        if ((event.type === 'postback' && /^start:old:/.test(messageText)) || (event.type === 'message' && /^(เริ่มใช้งาน|ขั้นเริ่มใช้งาน|เริ่มใช้งาน 4 ขั้น)$/.test(messageText.trim()))) {
+          const steps = await import('../services/lineStartSteps.js');
+          const answer = event.type === 'postback' ? await steps.handleStartTap(lineUserId, messageText) : await steps.startStepsFor(lineUserId).then(card => (card ? [card] : null));
+          if (answer) { await send(answer); await complete(); return; }
+        }
         // A tap on a welcome question or on ไว้ก่อน (owner, 2026-11-13: asked one at a time in the chat, never twice).
         if (event.type === 'postback' && /^(ask:|nudge:)/.test(messageText)) {
           const answer = await (await import('../services/lineNudges.js')).handleNudgeTap(lineUserId, messageText);
@@ -348,7 +362,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           : null;
         const assistantReply = await handleAssistantMessage(lineUserId, messageText, event.webhookEventId, undefined, linkedContext);
         if (assistantReply !== null) {
-          const ready = nudges ? await nudges : null;
+          // The first record ever (typed, a slip, a confirmed card): the start-steps card once, with step 3 ticked.
+          const firstSteps = assistantReply.length > 0 && assistantReply.length < 5 && assistantReply.some(message => message.type === 'flex')
+            ? await (await import('../services/lineStartSteps.js')).startStepsAfterFirst(lineUserId) : null;
+          if (firstSteps) assistantReply.push(firstSteps);
+          const ready = nudges && !firstSteps ? await nudges : null;
           if (ready && assistantReply.length < 5 && ready.module.savedByCommand(messageText, assistantReply)) {
             const nudge = await ready.finish();
             if (nudge) assistantReply.push(nudge);

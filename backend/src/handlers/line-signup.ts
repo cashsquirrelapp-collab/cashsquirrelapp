@@ -92,7 +92,9 @@ async function sendWelcome(lineUserId: string, userId: string, recordsIn?: strin
     import('../services/line.js'), import('../services/lineRichMenus.js'), import('../services/lineSheetCards.js'), import('../services/lineTry.js'),
   ]);
   // The first minute's ending (owner, 2026-11-13: clean, one card at most): the tried record now saved, and what to do next.
-  await sendLineMessagesOutcome(lineUserId, tryCards.buildTryWelcomeBack(first ?? null, name ?? null));
+  // Then the start-steps card in the same push (owner, 2026-12-04: one-screen sign-up, old records offered on step 2).
+  const steps = await (await import('../services/lineStartSteps.js')).startStepsFor(lineUserId);
+  await sendLineMessagesOutcome(lineUserId, [...tryCards.buildTryWelcomeBack(first ?? null, name ?? null), ...(steps ? [steps] : [])]);
   // Where the records are kept now (question 5; owner, 2026-11-13: "เขาจะรู้ได้ไงว่ามึงมีฟีเจอร์นี้ ... มึงต้องบอกเขา"): Google
   // Sheets gets the card to connect that sheet, Excel the way to bring the file in, where the features are open.
   const open = await sheets.sheetsOpenFor(userId).catch(() => false);
