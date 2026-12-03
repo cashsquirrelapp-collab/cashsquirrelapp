@@ -43,8 +43,9 @@ export const MOBILE_MENU_SECTIONS = [
   { id: 'receivables', number: '01', name: T("เงินรอรับ"), sub: T("ยอดตามวันครบกำหนด และเตือนตามเงิน"), icon: 'wallet' },
   { id: 'expenses', number: '02', name: T("รายจ่าย"), sub: T("บันทึกและดูรายการรายจ่าย"), icon: 'expense' },
   { id: 'documents', number: '03', name: T("เอกสาร"), sub: T("ใบเสนอราคาและใบเสร็จรับเงิน"), icon: 'document' },
-  // Owner, 2026-11-01: the heading is the package itself; its rows are what Pro gives (was LINE AI Pro).
-  { id: 'line', number: '04', name: T("แพ็กเกจ Pro"), sub: T("เลขากระรอก LINE และการแจ้งเตือน"), icon: 'shield' },
+  // LINE is for every account (owner, 2026-12-04: "ไลน์ไม่ใช่แพ็กเกจโปรแล้ว"): the section is LINE and เลขา, not the
+  // package; the package and its price moved to บัญชีและการตั้งค่า. (2026-11-01 to 12-04 it was แพ็กเกจ Pro.)
+  { id: 'line', number: '04', name: T("LINE และเลขากระรอก"), sub: T("เชื่อม LINE ได้ทุกบัญชี แชท และการแจ้งเตือน"), icon: 'chat' },
   { id: 'account', number: '05', name: T("บัญชีและการตั้งค่า"), sub: T("โปรไฟล์ การแสดงผล และภาษา"), icon: 'settings' },
 ] as const satisfies readonly { id: string; number: string; name: string; sub: string; icon: KsIconName }[];
 

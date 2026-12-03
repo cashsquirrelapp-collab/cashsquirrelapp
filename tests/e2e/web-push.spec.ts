@@ -30,7 +30,7 @@ async function fakeBrowser(page: Page, answer: 'granted' | 'denied' = 'granted')
   }, answer);
 }
 
-async function open(page: Page, path: string, opts: { size?: { width: number; height: number }; dark?: boolean; card?: boolean; connected?: boolean; sheet?: boolean } = {}) {
+async function open(page: Page, path: string, opts: { size?: { width: number; height: number }; dark?: boolean; card?: boolean; connected?: boolean; sheet?: boolean; line?: boolean } = {}) {
   const google = { connected: Boolean(opts.connected || opts.sheet), file: (opts.sheet ? FILE : null) as typeof FILE | null, map: null as unknown };
   const push: Record<string, unknown>[] = []; const posts: Record<string, unknown>[] = [];
   const status = () => ({ google: { configured: true, connected: google.connected, file: google.file, map: google.map } });
@@ -65,7 +65,7 @@ async function open(page: Page, path: string, opts: { size?: { width: number; he
   await page.route('**/api/data*', route => route.fulfill({ json: { snapshot: {
     jobs: [{ id: 'a', name: 'ตัดต่อคลิป', client: 'ร้านกาแฟ', type: 'Sponsored Post', creditTerm: 0, note: '', value: 5000, received: 0, pending: 5000, status: 'pending', paymentStatus: 'unpaid', isPosted: true, postDate: '2026-11-09', payDate: '2026-11-20' }],
     expenses: [], goals: [], invoices: [], settings: { monthlyExpense: 0, monthlyRevenueGoal: 20000, savingsPercentage: 40, profileSetupCompleted: true, userPersona: 'freelance' },
-    statuses: [{ id: 'done', label: 'จ่ายครบ', behavior: 'done' }, { id: 'pending', label: 'ยังไม่จ่าย', behavior: 'pending' }], job_types: ['Sponsored Post'], notif_settings: { enabled: false, pendingQueue: [] }, avatar_data_url: null, issuer_profile: null },
+    statuses: [{ id: 'done', label: 'จ่ายครบ', behavior: 'done' }, { id: 'pending', label: 'ยังไม่จ่าย', behavior: 'pending' }], job_types: ['Sponsored Post'], notif_settings: { enabled: false, pendingQueue: [], ...(opts.line ? { lineUserId: 'U-test-line' } : {}) }, avatar_data_url: null, issuer_profile: null },
     versions: { cashflow_jobs: {}, cashflow_expenses: {}, cashflow_goals: {}, cashflow_invoices: {}, cashflow_documents: { settings: 1, statuses: 1, job_types: 1, notif_settings: 1 } }, subscription: null } }));
   await page.goto(path);
   return { push, posts };
@@ -88,19 +88,20 @@ async function openSteps(page: Page) {
 const settle = (page: Page) => expect(page.locator('#app-splash')).toHaveCount(0);
 
 for (const { width, height, dark } of [{ width: 1440, height: 900, dark: false }, { width: 1440, height: 900, dark: true }, { width: 1280, height: 720, dark: false }, { width: 1024, height: 768, dark: false }, { width: 834, height: 1112, dark: false }, { width: 390, height: 844, dark: false }, { width: 390, height: 844, dark: true }, { width: 320, height: 640, dark: false }]) {
-  test(`the setup wheel at ${width}${dark ? ' (dark)' : ''}: in its corner on every page, three steps, clear and in place`, async ({ page }) => {
+  test(`the setup wheel at ${width}${dark ? ' (dark)' : ''}: in its corner on every page, four steps, LINE first, clear and in place`, async ({ page }) => {
     await fakeBrowser(page);
     await open(page, '/dashboard', { size: { width, height }, dark });
     await settle(page);
     const wheel = page.getByTestId('setup-wheel');
     await expect(wheel).toBeVisible();
-    await expect(wheel).toHaveAccessibleName('ตั้งค่าให้ครบ ทำแล้ว 0 จาก 3 ขั้นตอน');
+    await expect(wheel).toHaveAccessibleName('ตั้งค่าให้ครบ ทำแล้ว 0 จาก 4 ขั้นตอน');
     const box = (await wheel.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(width);
     await clean(page);
     await page.screenshot({ path: `test-results/wheel-${width}${dark ? '-dark' : ''}.png`, animations: 'disabled' });
     const panel = await openSteps(page);
-    for (const step of ['setup-push', 'setup-sheet', 'setup-records']) await expect(panel.getByTestId(step)).toBeVisible();
+    for (const step of ['setup-line', 'setup-push', 'setup-sheet', 'setup-records']) await expect(panel.getByTestId(step)).toBeVisible();
+    await expect(panel.getByTestId('setup-line-connect')).toBeVisible();
     await expect(panel.getByRole('button', { name: 'สร้าง Google Sheet' })).toBeVisible();
     await expect(panel.getByRole('button', { name: 'ดาวน์โหลด Excel' })).toBeVisible();
     // Whole on the screen (its list scrolls on short ones), every logo loaded.
@@ -117,8 +118,10 @@ for (const { width, height, dark } of [{ width: 1440, height: 900, dark: false }
 
 test('the wheel follows to other pages, and each step done counts up until it is gone', async ({ page }) => {
   await fakeBrowser(page);
-  const { push } = await open(page, '/jobs');
+  // LINE already linked: its step is ticked from the start (owner, 2026-12-04: LINE first in the wheel).
+  const { push } = await open(page, '/jobs', { line: true });
   const panel = await openSteps(page);
+  await expect(panel.getByTestId('setup-line')).toContainText('เชื่อมแล้ว');
   await panel.getByTestId('setup-push').getByRole('button', { name: 'เปิดแจ้งเตือน' }).click();
   await expect(panel.getByTestId('setup-push')).toContainText('เปิดแล้ว');
   expect(push).toEqual([{ action: 'subscribe', detail: true, subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/test-device', keys: { p256dh: 'B'.repeat(87), auth: 'A'.repeat(22) } } }]);
@@ -126,7 +129,7 @@ test('the wheel follows to other pages, and each step done counts up until it is
   await panel.getByRole('button', { name: 'ดาวน์โหลด Excel' }).click();
   expect((await download).suggestedFilename()).toMatch(/\.xlsx$/);
   await expect(panel.getByTestId('setup-sheet')).toContainText('ดาวน์โหลด Excel แล้ว');
-  await expect(panel).toContainText('ทำแล้ว 2 จาก 3 ขั้นตอน');
+  await expect(panel).toContainText('ทำแล้ว 3 จาก 4 ขั้นตอน');
   await clean(page);
   await page.screenshot({ path: 'test-results/wheel-two-done.png', animations: 'disabled' });
   await panel.getByRole('button', { name: 'ไม่มีข้อมูลเดิม' }).click();
@@ -237,7 +240,7 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) 
     await expect(page.getByRole('link', { name: 'กลับไปที่ LINE' })).toHaveCount(0);
     await clean(page);
     await page.getByRole('link', { name: 'กลับหน้าภาพรวม' }).click();
-    await expect(page.getByTestId('setup-wheel')).toHaveAccessibleName('ตั้งค่าให้ครบ ทำแล้ว 1 จาก 3 ขั้นตอน');
+    await expect(page.getByTestId('setup-wheel')).toHaveAccessibleName('ตั้งค่าให้ครบ ทำแล้ว 1 จาก 4 ขั้นตอน');
     await expect((await openSteps(page)).getByTestId('setup-sheet')).toContainText('เชื่อม Google Sheet แล้ว');
   });
 }

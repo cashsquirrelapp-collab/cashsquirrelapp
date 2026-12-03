@@ -192,7 +192,6 @@ import {
   MessageSquare,
   MessageSquareWarning,
   Presentation,
-  Crown,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -680,8 +679,7 @@ export default function App() {
         // รายงาน, open to everyone since 2026-11-20 (owner: "รายงาน ปล่อยให้คนธรรมดาใช้เลย"; was among the admin tools). In this
         // group so เงินรอรับ and รายจ่าย stay one tap.
         ...tool('report', tr("รายงาน"), tr("รายรับ ลูกค้า ประเภท และจังหวะรับเงิน"), 'chart', "รายงาน วิเคราะห์ กราฟ CSV ส่งออก รายได้")],
-      // The package page, as in the desktop sidebar (owner, 2026-10-20: upgrading was only on computers
-      // and iPads), then LINE, which needs Pro (or the Pro trial) and a linked account.
+      // LINE and เลขา, open to every account (owner, 2026-12-04); the package rows are under บัญชีและการตั้งค่า.
       line: [
         // เลขากระรอก wears the squirrel itself, like LINE wears its logo.
         ...tool('assistant', tr("เลขากระรอก"), tr("นักบัญชีส่วนตัวในแชท · ตัวอย่างหน้าจอ"), 'chat', "ai แชท ผู้ช่วย กระรอก bot เลขา นักบัญชี").map(item => ({ ...item, mark: (
@@ -697,13 +695,13 @@ export default function App() {
           : hasOldNotifications && has('settings')
             ? { key: 'notif', title: tr("จัดการการแจ้งเตือนเดิม"), description: tr("ปิดการแจ้งเตือนหรือช่องทางที่เคยเปิดไว้"), icon: 'bell', search: "แจ้งเตือน เตือน", onOpen: openSettings('notif') }
             : soon('notif', tr("การแจ้งเตือน"), fullFeatureAccess ? tr("สรุปรายเดือน เตือนครบกำหนดรับเงิน และใบ 50 ทวิ") : tr("สรุปรายเดือน และเตือนครบกำหนดรับเงิน"), 'bell', "แจ้งเตือน เตือน"),
+      ],
+      account: [
         // The vault, with the plan's space beside it (owner, 2026-12-03: counted in GB, not files).
         ...tool('vault', tr("คลังเอกสาร"), tr("ใบ 50 ทวิ สลิป บิล และใบเสร็จ ในคลังเอกสาร"), 'folder', 'คลังเอกสาร ไฟล์ สลิป บิล ใบเสร็จ 50 ทวิ พื้นที่', undefined, 'vault-pro')
           .map(item => ({ ...item, value: spaceLabel(PLAN_LIMITS[planTier].vaultBytes) })),
-        // Price and upgrade last (owner, 2026-11-01): the group is แพ็กเกจ Pro itself, its rows what Pro gives.
+        // The package (owner, 2026-12-04: no longer the LINE section's heading): its status or price, and the plan's space.
         ...tool('plans', hasPro ? tr("สถานะแพ็กเกจ") : tr("ดูราคาและอัปเกรด"), hasPro ? tr("สถานะ การต่ออายุ และการชำระเงิน") : tr("ราคาและสิ่งที่ได้เมื่อเป็น Pro"), 'shield', "Pro สมัคร อัปเกรด ชำระเงิน แพ็กเกจ ราคา").map(item => ({ ...item, value: plan })),
-      ],
-      account: [
         ...(has('settings') ? [{ key: 'profile', title: tr("โปรไฟล์"), description: tr("ชื่อ รูป และข้อมูลบัญชี"), icon: 'users' as const, search: "ชื่อ รูปโปรไฟล์ อีเมล", onOpen: openSettings('profile') }] : []),
         { key: 'theme', title: tr("โหมดสว่างและมืด"), description: '', icon: darkMode ? 'moon' : 'sun', search: "มืด สว่าง ธีม dark", value: darkMode ? tr("มืด") : tr("สว่าง"), onOpen: toggleDarkMode },
         { key: 'language', title: tr("ภาษา"), description: '', icon: 'globe', search: "ภาษา language english ไทย", value: language === 'th' ? tr("ไทย") : 'English', onOpen: toggleLanguage },
@@ -719,9 +717,9 @@ export default function App() {
     const advanced = ADVANCED_MOBILE_TOOLS.flatMap(item => tool(item.key, tr(item.title),
       item.key === 'adminDashboard' && feedbackWaiting ? tr("ข้อความจากผู้ใช้รอตอบ {0} เรื่อง", feedbackWaiting) : tr(item.description), item.icon, item.search));
     const groups: MobileToolGroup[] = [
-      // แพ็กเกจ Pro wears a crown on the CI orange (owner, 2026-11-01: "ใส่ไอคอนที่มันเป็นโปรนิดนึง"; was LINE AI Pro with the LINE logo).
+      // The LINE section wears LINE's own logo (owner, 2026-12-04: LINE is for everyone, so no Pro crown).
       ...MOBILE_MENU_SECTIONS.map(section => ({ ...section, name: tr(section.name), sub: tr(section.sub), items: entries[section.id], mark: section.id === 'line' ? (
-        <span className="grid h-[38px] w-[38px] place-items-center rounded-[12px] bg-[linear-gradient(140deg,#E4612B,#B03E0E)] text-white shadow-[0_8px_18px_-10px_rgba(176,62,14,0.8)]" role="img" aria-label="Pro"><Crown size={19} strokeWidth={2.1} aria-hidden="true" /></span>
+        <span className="grid h-[38px] w-[38px] place-items-center"><LineLogo size={38} /></span>
       ) : undefined })),
       { id: 'advanced', name: tr("เครื่องมือขั้นสูง"), sub: tr("เฉพาะผู้ดูแล · ยังไม่เปิดให้ผู้ใช้ทั่วไป"), icon: 'grid' as const, items: advanced },
     ].filter(group => group.items.length > 0);
@@ -749,7 +747,8 @@ export default function App() {
 
   /** ตั้งค่าให้ครบ (features/setup): the signed-in person's own account, once its records are here. */
   const setupWheel = (place: 'sidebar' | 'bar' | 'phone') => (session && !session.isGuest && !financeGroupId && accountLoaded
-    ? <Suspense fallback={null}><SetupWheel key={session.user.id} account={session.user.id} place={place} jobs={jobs} expenses={expenses} settings={settings} onImport={() => setIsImportOpen(true)} onNotifyAll={turnOnAccountNotices} /></Suspense>
+    ? <Suspense fallback={null}><SetupWheel key={session.user.id} account={session.user.id} place={place} jobs={jobs} expenses={expenses} settings={settings} onImport={() => setIsImportOpen(true)} onNotifyAll={turnOnAccountNotices}
+        lineLinked={Boolean(notifSettings.lineUserId)} onConnectLine={() => { setSettingsEntry(entry => ({ view: 'line', n: entry.n + 1 })); navigateTab('settings'); }}  /></Suspense>
     : null);
 
   const renderProfileMenu = (position: string) => (

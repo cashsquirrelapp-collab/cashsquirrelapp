@@ -31,6 +31,10 @@ export interface SetupWheelProps {
   onImport: () => void;
   /** Turning notifications on turns on the plan's reminders and reports with them. */
   onNotifyAll: () => void;
+  /** LINE linked to this account (owner, 2026-12-04: LINE is for every account; ask everyone to connect it). */
+  lineLinked?: boolean;
+  /** Opens Settings › LINE, where one press connects it. */
+  onConnectLine?: () => void;
 }
 
 /** Automated browsers see it only when they ask, so the rest of the suite keeps its fixed screens. */
@@ -57,7 +61,7 @@ export default function SetupWheel(props: SetupWheelProps) {
   return wanted() ? <Wheel {...props} /> : null;
 }
 
-function Wheel({ account, place, jobs, expenses, settings, onImport, onNotifyAll }: SetupWheelProps) {
+function Wheel({ account, place, jobs, expenses, settings, onImport, onNotifyAll, lineLinked, onConnectLine }: SetupWheelProps) {
   const push = usePush(account);
   const labs = useLabs(account);
   const labsLoaded = useLabsLoaded(account);
@@ -79,7 +83,9 @@ function Wheel({ account, place, jobs, expenses, settings, onImport, onNotifyAll
   // A browser that cannot notify at all is not asked to.
   const pushCounts = !['unsupported', 'in-app', 'loading'].includes(push.status);
   const sheetCounts = labOn(labs, 'templates');
+  const lineCounts = Boolean(onConnectLine);
   const steps = [
+    ...(lineCounts ? [Boolean(lineLinked)] : []),
     ...(pushCounts ? [push.status === 'on'] : []),
     ...(sheetCounts ? [Boolean(google?.file) || excel] : []),
     brought || jobs.length >= RECORDS_DONE_AT,
@@ -103,6 +109,7 @@ function Wheel({ account, place, jobs, expenses, settings, onImport, onNotifyAll
       </button>
       {open && createPortal(
         <Steps anchor={trigger.current} place={place} done={done} total={total} onClose={close}>
+          {lineCounts && <LineStep linked={Boolean(lineLinked)} onConnect={() => { close(); onConnectLine?.(); }} />}
           {pushCounts && <NotifyStep push={push} onAll={onNotifyAll} />}
           {sheetCounts && <SheetStep account={account} google={sheetsOpen ? google : null} excel={excel} jobs={jobs} expenses={expenses} settings={settings} />}
           <RecordsStep account={account} google={sheetsOpen ? google : null} finished={brought || jobs.length >= RECORDS_DONE_AT}
@@ -163,6 +170,16 @@ function Step({ id, icon, title, text, finished, children }: { id: string; icon:
         {!finished && children}
       </div>
     </li>
+  );
+}
+
+/** LINE first (owner, 2026-12-04: "ไลน์ก็คือทุกคนสามารถเชื่อมได้ ... อยากให้เขาเชื่อมต่อ LINE"): free for every account. */
+function LineStep({ linked, onConnect }: { linked: boolean; onConnect: () => void }) {
+  return (
+    <Step id="setup-line" icon={<span className="setup-logo is-line" aria-hidden="true">LINE</span>} title={tr("เชื่อม LINE")}
+      text={tr("จดงาน ส่งสลิป และรับแจ้งเตือนในแชท LINE ใช้ได้ทุกบัญชี")} finished={linked ? tr("เชื่อมแล้ว") : null}>
+      <div className="setup-actions"><button type="button" className={uiPrimaryButton} onClick={onConnect} data-testid="setup-line-connect">{tr("เชื่อม LINE")}</button></div>
+    </Step>
   );
 }
 

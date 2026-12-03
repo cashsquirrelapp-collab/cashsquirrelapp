@@ -1204,7 +1204,7 @@ test('mobile shell: top bar, bottom bar with the squirrel add button, tools scre
  await nav.getByRole('button',{name:'เมนู',exact:true}).click();
  const tools=page.getByRole('region',{name:'เครื่องมือทั้งหมด'});
  await expect(tools.getByRole('heading',{name:'เมนู',exact:true})).toBeVisible();
- await tools.getByText('แพ็กเกจ Pro',{exact:true}).click();
+ await tools.getByText('LINE และเลขากระรอก',{exact:true}).click();
  await tools.getByText('บัญชีและการตั้งค่า').click();
  await expect(tools.locator('details[open]')).toHaveCount(1);
  // ใบ 50 ทวิ opened to every account on 2026-10-31; goals are still not open (shared/featureAvailability.ts)

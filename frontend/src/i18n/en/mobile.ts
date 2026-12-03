@@ -56,4 +56,6 @@ export const mobile: Record<string, string> = {
   "ใบเสนอราคาและใบเสร็จรับเงิน": "Quotations and receipts",
   "ใบแจ้งหนี้ ใบเสร็จ และใบกำกับภาษี": "Invoices, receipts and tax invoices",
   "ไม่พบเครื่องมือ ลองคำว่า รายจ่าย ปฏิทิน หรือเอกสาร": "No tools found. Try expenses, calendar or documents.",
+  "LINE และเลขากระรอก": "LINE and Krarok Assistant",
+  "เชื่อม LINE ได้ทุกบัญชี แชท และการแจ้งเตือน": "LINE for every account, chat and notifications",
 };

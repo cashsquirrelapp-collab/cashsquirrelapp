@@ -52,4 +52,7 @@ export const push: Record<string, string> = {
   'เปิดจากไอคอนกระรอกบนหน้าจอ แล้วกดเปิดแจ้งเตือน': 'Open it from the squirrel icon, then turn on notifications',
   'เปิดเว็บนี้ใน Safari แล้วกดปุ่มแชร์': 'Open this site in Safari and press Share',
   'เลือก เพิ่มไปยังหน้าจอโฮม': 'Choose Add to Home Screen',
+  'เชื่อม LINE': 'Connect LINE',
+  'จดงาน ส่งสลิป และรับแจ้งเตือนในแชท LINE ใช้ได้ทุกบัญชี': 'Record jobs, send slips and get reminders in LINE. Free for every account.',
+  'เชื่อมแล้ว': 'Connected',
 };

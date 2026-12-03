@@ -347,4 +347,5 @@ export const extra: Record<string, string> = {
   "เอกสารและไฟล์ไม่จำกัด": "Unlimited documents and files",
   "Pro ออกเอกสารได้ไม่จำกัดและไม่มีลายน้ำ เก็บไฟล์ในคลังเอกสารได้ไม่จำกัด ใช้ผู้ช่วยใน LINE และรับแจ้งเตือนทาง LINE หรืออีเมลได้ ส่วน Free ออกเอกสารใหม่ได้ 10 ใบต่อเดือน และเก็บไฟล์ได้ 5 ไฟล์": "Pro has unlimited documents with no watermark, unlimited files in the vault, the LINE assistant, and reminders by LINE or email. Free includes 10 new documents a month and 5 files.",
   "เลขากระรอก แจ้งเตือนทาง LINE และอีเมล ออกเอกสารและเก็บไฟล์ได้ไม่จำกัด": "Krarok Assistant, reminders by LINE and email, unlimited documents and files.",
+  'ใช้ได้ทุกบัญชี แอด LINE กระรอกตุนเงินแล้วกด เริ่มใช้งานฟรี สมัครในแชทได้เลย หรือถ้ามีบัญชีบนเว็บอยู่แล้ว ไปที่ ตั้งค่า > LINE แล้วกดเชื่อมต่อ': 'Every account can. Add Krarok on LINE and tap Start for free to sign up in the chat, or if you already have an account on the website, go to Settings > LINE and tap Connect.',
 };

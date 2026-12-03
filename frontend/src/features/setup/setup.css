@@ -49,3 +49,6 @@
 .setup-on-button { padding: 2px; border-radius: 4px; background: #fff; }
 .setup-skip { min-height: 32px; margin: 6px 0 -4px; padding: 0; border: 0; background: none; font-size: 12.5px; line-height: 1.6; color: var(--muted); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .setup-skip:hover { color: var(--text); }
+
+/* The LINE step's mark: LINE's own green with its name, as on Settings' LINE row (no logo file needed). */
+.setup-logo.is-line { background: #06C755; color: #FFFFFF; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; }

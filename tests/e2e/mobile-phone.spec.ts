@@ -102,34 +102,27 @@ test('390px phone: an expense in รายการล่าสุด has the fa
   await page.screenshot({ path: test.info().outputPath('phone-recent-expense-icon.png') });
 });
 
-// Owner, 2026-11-01: the section is แพ็กเกจ Pro itself (was LINE AI Pro); its rows are what Pro gives, price and upgrade last.
-test('390px phone: the menu\'s แพ็กเกจ Pro section lists what Pro gives and leads to the Pro package page', async ({ page }) => {
+// Owner, 2026-12-04: LINE is for every account, so section 04 is LINE และเลขากระรอก (was แพ็กเกจ Pro from 2026-11-01);
+// the package row and the plan's space moved to บัญชีและการตั้งค่า.
+test('390px phone: the menu\'s LINE section is for everyone, and the package lives under บัญชีและการตั้งค่า', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   // a Free account past its trial
   await open(page, 1, { status: 'inactive', plan: null, current_period_end: null });
   await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('button', { name: 'เมนู', exact: true }).click();
   const menu = page.getByRole('region', { name: 'เครื่องมือทั้งหมด' });
-  // sections with several rows open in place
-  await menu.getByText('แพ็กเกจ Pro', { exact: true }).click();
-  const pro = menu.locator('details[open]');
-  await expect(pro).toContainText('เลขากระรอก LINE และการแจ้งเตือน');
-  const plans = pro.getByRole('button', { name: /ดูราคาและอัปเกรด/ });
+  await expect(menu.getByText('แพ็กเกจ Pro', { exact: true })).toHaveCount(0);
+  await menu.getByText('LINE และเลขากระรอก', { exact: true }).click();
+  const line = menu.locator('details[open]');
+  await expect(line).toContainText('เชื่อม LINE ได้ทุกบัญชี');
+  await expect(line.getByRole('button', { name: /เชื่อมต่อ LINE/ })).toBeVisible();
+  await expect(line.getByRole('button', { name: /เชื่อมต่อ LINE/ })).not.toContainText('ต้องใช้');
+  await expect(line.getByRole('button', { name: /^การแจ้งเตือน/ })).toBeVisible();
+  await expect(line.getByRole('button', { name: /ดูราคาและอัปเกรด/ })).toHaveCount(0);
+  await menu.getByText('บัญชีและการตั้งค่า', { exact: true }).click();
+  const account = menu.locator('details[open]');
+  const plans = account.getByRole('button', { name: /ดูราคาและอัปเกรด/ });
   await expect(plans).toContainText('FREE');
-  await expect(plans).toContainText('ราคาและสิ่งที่ได้เมื่อเป็น Pro');
-  await expect(pro.getByRole('button', { name: /เชื่อมต่อ LINE/ })).toBeVisible();
-  await expect(pro.getByRole('button', { name: /^การแจ้งเตือน/ })).toBeVisible();
-  // unlimited file storage is listed with Pro too, with this Free account's limit (2026-11-01)
-  // the vault with this Free account's space (owner, 2026-12-03: counted in space, not files)
-  await expect(pro.getByRole('button', { name: /^คลังเอกสาร/ })).toContainText('100 MB');
-  // the price row comes after the features
-  const rows = await pro.getByRole('button').evaluateAll(nodes => nodes.map(node => node.querySelector('b')?.textContent || ''));
-  expect(rows.at(-1)).toBe('ดูราคาและอัปเกรด');
-  expect(rows.indexOf('เชื่อมต่อ LINE')).toBeLessThan(rows.length - 1);
-  await expect(menu.getByText('LINE AI Pro')).toHaveCount(0);
-  // the package page is no longer listed twice: section 05 has no package row of its own
-  const account = menu.getByRole('group').filter({ hasText: 'บัญชีและการตั้งค่า' });
-  await expect(account.locator('button', { hasText: 'แพ็กเกจ' })).toHaveCount(0);
-  await expect(account.locator('button', { hasText: 'ตั้งค่าทั้งหมด' })).toHaveCount(1);
+  await expect(account.getByRole('button', { name: /^คลังเอกสาร/ })).toContainText('100 MB');
   await plans.click();
   await expect(page).toHaveURL(/\/plans\//);
   await expect(page.locator('.ksm-toolhero').getByRole('heading', { name: 'แพ็กเกจ Pro', exact: true })).toBeVisible();
@@ -411,7 +404,7 @@ test('390px phone: the menu is reordered and every page it opens shares the terr
   const menu = page.getByRole('region', { name: 'เครื่องมือทั้งหมด' });
   const names = await menu.locator('.ksm-groups > .ksm-group').evaluateAll(nodes => nodes.map(node => node.querySelector('b')?.textContent));
   // เครื่องมือขั้นสูง holds ภาษี since the tax page opened (2026-12-03; Pro's, others see what it gives).
-  expect(names).toEqual(['เงินรอรับ', 'รายจ่าย', 'เอกสาร', 'แพ็กเกจ Pro', 'บัญชีและการตั้งค่า', 'เครื่องมือขั้นสูง']);
+  expect(names).toEqual(['เงินรอรับ', 'รายจ่าย', 'เอกสาร', 'LINE และเลขากระรอก', 'บัญชีและการตั้งค่า', 'เครื่องมือขั้นสูง']);
   await expect(menu.getByText('ปฏิทินและไทม์ไลน์')).toHaveCount(0);
 
   for (const [entry, title] of [['เงินรอรับ', 'เงินรอรับ'], ['รายจ่าย', 'รายจ่าย'], ['เอกสาร', 'เอกสาร']] as const) {
@@ -459,7 +452,7 @@ test('390px phone: settings pages use the terracotta header, reminders are in th
   const nav = page.getByRole('navigation', { name: 'เมนูหลัก' });
   await nav.getByRole('button', { name: 'เมนู', exact: true }).click();
   const menu = page.getByRole('region', { name: 'เครื่องมือทั้งหมด' });
-  await menu.getByText('แพ็กเกจ Pro', { exact: true }).click();
+  await menu.getByText('LINE และเลขากระรอก', { exact: true }).click();
   const pro = menu.locator('details[open]');
   await expect(pro.getByRole('button', { name: /^การแจ้งเตือน/ })).toBeVisible();
   await menu.getByText('บัญชีและการตั้งค่า', { exact: true }).click();
@@ -484,8 +477,8 @@ test('390px phone: settings pages use the terracotta header, reminders are in th
 });
 
 // Phones (owner, 2026-10-21): confirming a deletion is a centred card with the mascot holding up a red
-// "no" sign. The Pro section wears a crown on CI orange (owner, 2026-11-01; it wore the LINE logo as LINE AI Pro).
-test('390px phone: deleting a job asks in a centred card with the mascot, and the Pro section shows its crown', async ({ page }) => {
+// "no" sign. The LINE section wears the LINE logo again (owner, 2026-12-04: LINE is for every account, not a Pro section).
+test('390px phone: deleting a job asks in a centred card with the mascot, and the LINE section shows the LINE logo', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, 1);
   await page.goto('/jobs');
@@ -503,5 +496,5 @@ test('390px phone: deleting a job asks in a centred card with the mascot, and th
 
   await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('button', { name: 'เมนู', exact: true }).click();
   const menu = page.getByRole('region', { name: 'เครื่องมือทั้งหมด' });
-  await expect(menu.locator('.ksm-group-symbol.is-mark').getByRole('img', { name: 'Pro' })).toBeVisible();
+  await expect(menu.locator('.ksm-group-symbol.is-mark').getByRole('img', { name: 'LINE' })).toBeVisible();
 });
