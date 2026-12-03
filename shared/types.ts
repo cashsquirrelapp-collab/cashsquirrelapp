@@ -178,6 +178,8 @@ export interface AppSettings {
   onboarding?: OnboardingRecord;
   /** The six business questions (2026-11-12, shared/businessProfile.ts): pick the bookkeeping template and the filing calendar. */
   business?: BusinessProfile;
+  /** พาไปยื่นภาษี (shared/taxGuide.ts): what the guide asks beyond the business answers. */
+  taxGuide?: { married?: boolean };
   /** Returns marked ยื่นแล้ว on the filing calendar (shared/filingCalendar.ts): key (form:period) → when it was marked. */
   filed?: Record<string, string>;
   /** Expense categories the account added itself, after the app's own (owner, 2026-11-16: "รายจ่ายให้ทุกคนสามารถเพิ่ม

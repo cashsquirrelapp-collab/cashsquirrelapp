@@ -28,7 +28,9 @@ function contains(query: string, term: string): boolean {
   return query.includes(value);
 }
 
-function score(feature: AppFeature, query: string): number {
+function score(feature: AppFeature, asked: string): number {
+  // A tax invoice (ใบกำกับภาษี) is a document: the word ภาษี in it does not point at the tax page.
+  const query = feature.id === 'tax' ? asked.replace(/ใบกำกับภาษี/g, ' ') : asked;
   let total = 0;
   if ([feature.id, feature.navigation].some(alias => contains(query, alias))) total += 30;
   if (contains(query, feature.name_th)) total += feature.name_th.length > 3 ? 6 : 1;

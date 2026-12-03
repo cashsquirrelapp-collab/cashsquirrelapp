@@ -1,0 +1,64 @@
+/* พาไปยื่นภาษี (TaxGuide.tsx): flat brick red on the page's neutral ground, no gradients; everything flows (no fixed
+   heights), Thai line-height 1.5 or more. Two columns from 744px, one on phones. */
+.tg { display: flex; flex-direction: column; gap: 14px; }
+.tg-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 16px; }
+.tg-title { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.4; color: var(--text); }
+.tg-lead { margin: 2px 0 0; font-size: 13.5px; line-height: 1.55; color: var(--muted); }
+.tg-switch { display: inline-flex; flex: none; gap: 4px; padding: 4px; border-radius: 999px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.tg-switch button { min-height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 13.5px; font-weight: 600; line-height: 1.5; cursor: pointer; }
+.tg-switch button[aria-checked="true"] { background: #E65F2B; color: #FFFFFF; }
+.tg-switch button:focus-visible, .tg-profile button:focus-visible { outline: 2px solid #E65F2B; outline-offset: 2px; }
+.tg-profile { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--muted); }
+.tg-profile b { font-weight: 600; color: var(--text); }
+.tg-profile button { border: 0; background: none; padding: 0; color: #C24A16; font: inherit; font-weight: 600; cursor: pointer; }
+.dark .tg-profile button { color: #FF9A6B; }
+.tg-hint { margin: 0; padding: 10px 14px; border-radius: 12px; background: #FFF1E8; color: #8A3212; font-size: 13px; line-height: 1.55; }
+.dark .tg-hint { background: rgba(230, 95, 43, 0.14); color: #FFB48A; }
+.tg-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@media (min-width: 744px) { .tg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tg-card, .tg-empty, .tg-vat { display: flex; flex-direction: column; gap: 8px; padding: 16px; }
+.tg-empty { align-items: flex-start; }
+.tg-card-head { display: flex; align-items: flex-start; gap: 10px; }
+.tg-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: #FCE9DD; color: #C24A16; }
+.dark .tg-icon { background: rgba(230, 95, 43, 0.18); color: #FF9A6B; }
+.tg-card-title { margin: 0; font-size: 15.5px; font-weight: 700; line-height: 1.45; color: var(--text); }
+.tg-card-sub { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.tg-pill { flex: none; margin-left: auto; padding: 3px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 700; line-height: 1.5; white-space: nowrap; }
+.tg-pill.is-must { background: #E65F2B; color: #FFFFFF; }
+.tg-pill.is-check { background: #FFE9C2; color: #7A4B00; }
+.tg-pill.is-free { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
+.tg-when { margin: 2px 0 0; font-size: 15px; font-weight: 600; line-height: 1.5; color: var(--text); }
+.tg-note, .tg-why { margin: 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
+.tg-why { color: var(--text); }
+.tg-late { margin: 0; padding: 8px 12px; border-radius: 10px; background: #FFE9C2; color: #7A4B00; font-size: 13px; line-height: 1.55; }
+.tg-figure { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin: 2px 0 0; }
+.tg-figure span { font-size: 14px; font-weight: 600; line-height: 1.5; color: var(--text); }
+.tg-figure b { font-size: 28px; font-weight: 700; line-height: 1.3; color: #C24A16; }
+.tg-figure b.is-good { color: #1F7A4D; }
+.dark .tg-figure b { color: #FF9A6B; }
+.dark .tg-figure b.is-good { color: #6FD39B; }
+.tg-rows { display: grid; gap: 0; margin: 0; }
+.tg-rows > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--border); font-size: 13.5px; line-height: 1.5; }
+.tg-rows dt { color: var(--muted); }
+.tg-rows dd { margin: 0; flex: none; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.tg-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; counter-reset: tg; }
+.tg-steps li { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; line-height: 1.55; color: var(--muted); }
+.tg-steps li svg { flex: none; margin-top: 3px; color: #C24A16; }
+.dark .tg-steps li svg { color: #FF9A6B; }
+.tg-steps li b { display: block; font-weight: 600; color: var(--text); }
+.tg-link { align-self: flex-start; gap: 8px; text-decoration: none; }
+.tg-vat-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
+.tg-vat-num { margin: 0; font-size: 13.5px; font-weight: 600; line-height: 1.5; color: var(--text); font-variant-numeric: tabular-nums; }
+.tg-bar { height: 10px; border-radius: 999px; background: color-mix(in srgb, var(--text) 8%, transparent); overflow: hidden; }
+.tg-bar i { display: block; height: 100%; border-radius: 999px; background: #1F7A4D; }
+.tg-vat.is-near .tg-bar i { background: #D98A00; }
+.tg-vat.is-over .tg-bar i { background: #E65F2B; }
+.tg-terms { padding: 4px 16px; }
+.tg-terms summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-size: 14.5px; font-weight: 600; line-height: 1.5; color: var(--text); cursor: pointer; list-style: none; }
+.tg-terms summary::-webkit-details-marker { display: none; }
+.tg-terms[open] summary svg { transform: rotate(180deg); }
+.tg-terms dl { display: grid; gap: 0; margin: 0 0 8px; }
+.tg-terms dl > div { padding: 10px 0; border-top: 1px solid var(--border); }
+.tg-terms dt { font-size: 13.5px; font-weight: 700; line-height: 1.5; color: var(--text); }
+.tg-terms dd { margin: 2px 0 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
+.tg-foot { margin: 0; font-size: 12px; line-height: 1.6; color: var(--muted); }

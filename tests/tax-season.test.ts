@@ -103,10 +103,13 @@ test('a code the user pastes is never repeated back; statements and refunds go t
   assert.equal(decideRoute({ text: 'คำนวณภาษีปีภาษี 2560 ให้หน่อย รายได้ 500,000' }).reason, 'web_research');
 });
 
-test('with the Accounting Brain on, the closed ภาษี page is named as a page, never as "tax is not available"', async () => {
+test('the ภาษี page is open (2026-12-03): a tax question finds the page with its guide, never "not available"', async () => {
   const { lookupKnowledge, knowledgeSnippets } = await import('../backend/src/ai/knowledge');
-  const on = knowledgeSnippets(lookupKnowledge('ฟรีแลนซ์ลดหย่อนภาษีอะไรได้บ้าง', 3, { accounting: true }));
-  assert.match(on, /\[not_available\] หน้า ภาษี: หน้า ภาษี \(เครื่องมือเตรียมภาษีในแอป\) ยังไม่เปิด/);
-  assert.doesNotMatch(on, /ตอบสั้น ๆ ว่ายังไม่มีในแอปตอนนี้/);
-  assert.match(knowledgeSnippets(lookupKnowledge('ฟรีแลนซ์ลดหย่อนภาษีอะไรได้บ้าง', 3)), /ตอบสั้น ๆ ว่ายังไม่มีในแอปตอนนี้/, 'off: unchanged');
+  for (const options of [{ accounting: true }, {}]) {
+    const found = knowledgeSnippets(lookupKnowledge('ฟรีแลนซ์ลดหย่อนภาษีอะไรได้บ้าง', 3, options));
+    assert.match(found, /\[tax\] ภาษี \(Tax\) \| route: \/tax\/\{workspace\} \| เปิดให้ใช้งาน/);
+    assert.match(found, /พาไปยื่นภาษี/);
+    assert.match(found, /Plus และ Pro/);
+    assert.doesNotMatch(found, /not_available|ยังไม่มีในแอปตอนนี้/);
+  }
 });

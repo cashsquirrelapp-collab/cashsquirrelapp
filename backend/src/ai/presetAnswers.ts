@@ -81,5 +81,7 @@ export function presetAnswer(text: string, channel: 'app' | 'line'): { text: str
   const hit = lookupKnowledge(said, 1);
   // A page that is not open, or nothing the knowledge knows: เลขา explains.
   if (hit.missing.length || hit.catalog || !hit.features[0]) return null;
+  // A question about tax itself ("ภาษีคำนวณยังไง") is for เลขา; only one about the page is answered here.
+  if (hit.features[0].id === 'tax' && !/หน้า|เมนู|พาไปยื่น/.test(said)) return null;
   return { text: featureAnswer(hit.features[0], said, channel), feature: hit.features[0] };
 }

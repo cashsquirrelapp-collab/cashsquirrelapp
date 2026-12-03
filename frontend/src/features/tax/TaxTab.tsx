@@ -30,6 +30,7 @@ import {
   withTaxInputsForYear,
 } from '../../../../shared/tax';
 
+import { TaxGuide } from './TaxGuide';
 import { tr } from '../../i18n/tr';
 interface TaxTabProps {
   jobs: Job[];
@@ -439,6 +440,9 @@ export default function TaxTab({
             </button>
             </>)}
       </PageHeader>
+
+      {/* พาไปยื่นภาษี (owner, 2026-12-03): the beginner's route first, the calculator under it. */}
+      <TaxGuide jobs={jobs} settings={settings} taxYear={taxYear} onUpdateSettings={onUpdateSettings} />
 
 
       {/* KPI CARDS -- matches the mockup's 5-card row, all full-year figures */}

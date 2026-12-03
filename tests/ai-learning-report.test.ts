@@ -15,7 +15,8 @@ test('signals: not found, not available, asked for, and a menu answer the user s
   assert.deepEqual(detectSignals('ปุ่มสแกนบาร์โค้ดอยู่ตรงไหนในแอป').map(signal => signal.kind), ['not_found']);
   // ใบ 50 ทวิ opened to everyone on 2026-10-31; goals are still not open.
   assert.equal(detectSignals('ตั้งเป้าหมายออมเงินได้ไหม')[0]?.kind, 'not_available');
-  assert.equal(detectSignals('เมนูปฏิทินภาษีอยู่ตรงไหนในแอป')[0]?.kind, 'not_available', 'a feature not open to everyone yet');
+  // ภาษี opened on 2026-12-03: a question about it is no longer a signal.
+  assert.deepEqual(detectSignals('เมนูภาษีอยู่ตรงไหนในแอป'), []);
   const asked = detectSignals('อยากให้มีระบบเชื่อมบัญชีธนาคาร 1234567890 อัตโนมัติ');
   assert.deepEqual(asked.map(signal => [signal.kind, signal.question]), [['feature_request', 'อยากให้มีระบบเชื่อมบัญชีธนาคาร # อัตโนมัติ']]);
   const wrong = detectSignals('ผิด ไม่มีเมนูนี้', [{ role: 'user', text: 'ใบเสนอราคาอยู่ตรงไหน' }, { role: 'assistant', text: 'อยู่ในเมนูตั้งค่าครับ' }]);

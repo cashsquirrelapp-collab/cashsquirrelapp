@@ -36,7 +36,7 @@ test('navigation binds every route to current workspace and rejects escape or se
   for (const path of ['https://foreign.test/jobs', '//foreign.test/jobs', '/\\foreign.test', '/jobs/another-account', '/jobs/my-workspace/other',
     '/jobs?user_id=owner-b', '/jobs?redirect=https://foreign.test', '/jobs#security', '/jobs/../plans', '/jobs/%2e%2e/plans', '/jobs%2Fforeign',
     '/adminDashboard', '/groups', '/api/assistant', '/settings?view=security', '/settings?view=backup', '/invoice?type=wrong',
-    '/invoice?document=a&document=b', '/invoice?document=../../private', '/invoice?unknown=1', '/tax']) {
+    '/invoice?document=a&document=b', '/invoice?document=../../private', '/invoice?unknown=1', '/split']) {
     assert.equal(safeAssistantPath(path, context, true), null, path);
   }
   // รายงาน is open to everyone since 2026-11-20.
@@ -77,7 +77,9 @@ test('bold page names become safe links, while arbitrary model links cannot esca
   assert.match(html, /<strong>เอกสาร<\/strong>/); assert.match(html, /<strong>ลูกค้าลับ<\/strong>/);
   assert.equal((html.match(/href=/g) ?? []).length, 1);
   assert.equal(featureLabelPath('เอกสาร', [], context), '/invoice/my-workspace');
-  assert.equal(featureLabelPath('ภาษี', [], context), null);
+  // ภาษี opened on 2026-12-03; เป้าหมายการเงิน is still closed.
+  assert.equal(featureLabelPath('ภาษี', [], context), '/tax/my-workspace');
+  assert.equal(featureLabelPath('เป้าหมายการเงิน', [], context), null);
 });
 
 const originalFetch = globalThis.fetch; const originalAccount = getCurrentAccount();

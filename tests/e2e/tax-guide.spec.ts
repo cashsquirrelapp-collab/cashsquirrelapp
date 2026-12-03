@@ -1,0 +1,90 @@
+import { expect, test, type Page } from '@playwright/test';
+import path from 'node:path';
+import { textOverlapIssues } from './textOverlap';
+import { loadLayoutFonts } from './testFonts';
+
+// พาไปยื่นภาษี (owner, 2026-12-03): on the tax page, a beginner's route from the account's own records: which return and
+// when, about how much, what to get ready, and how near VAT is. No model call. Computer, iPad and phone, no overlapping text.
+
+test.use({ serviceWorkers: 'block' });
+
+const user = { id: '44444444-4444-4444-8444-444444444444', email: 'tax-guide@example.com', role: 'user', created_at: '2026-01-01T00:00:00Z', user_metadata: {} };
+const business = { version: 'biz-v1', entity: 'individual', vat: 'no', work: 'design', income: 'per_job', pays: [], revenue: 'under_1m', updated_at: '2026-12-01T00:00:00.000Z' };
+const settings = (extra: Record<string, unknown> = {}) => ({ monthlyExpense: 0, monthlyRevenueGoal: 0, savingsPercentage: 40, profileSetupCompleted: true, userPersona: 'freelance',
+  onboarding: { completedAt: '2026-11-05T03:00:00.000Z' }, ...extra });
+const job = (id: string, name: string, value: number, payDate: string, whtRate = 3) => ({ id, name, value, received: value - Math.round(value * whtRate / 100), pending: 0, client: 'ลูกค้าตัวอย่าง',
+  type: 'งานทั่วไปอื่นๆ', status: 'done', paymentStatus: 'paid', creditTerm: 0, note: '', payDate, postDate: payDate, isPosted: true, whtRate, whtAmount: Math.round(value * whtRate / 100) });
+const jobs = [job('j1', 'ออกแบบโลโก้', 120_000, '2026-03-10'), job('j2', 'ตัดต่อวิดีโอ', 160_000, '2026-06-20'), job('j3', 'ถ่ายภาพสินค้า', 200_000, '2026-10-05')];
+const versions = { cashflow_jobs: Object.fromEntries(jobs.map(item => [item.id, 1])), cashflow_expenses: {}, cashflow_goals: {}, cashflow_invoices: {}, cashflow_documents: { settings: 1 } };
+
+async function open(page: Page, size: { width: number; height: number }, appSettings: Record<string, unknown>) {
+  const saves: string[] = [];
+  await page.clock.setFixedTime(new Date('2026-12-03T10:00:00+07:00'));
+  await page.addInitScript(id => {
+    localStorage.setItem('cashflow_language', 'th'); localStorage.setItem('cashflow_dark_mode', 'false');
+    localStorage.setItem('cashflow_theme_auto_period', String(Math.floor((Date.now() + 7 * 3600e3 - 6 * 3600e3) / (12 * 3600e3))));
+    localStorage.setItem('krarok_consent', JSON.stringify({ [id]: { terms: '2026-11-05', ai: '2026-11-05', line: '2026-11-05' } }));
+    localStorage.setItem('krarok_cookie_consent', JSON.stringify({ v: 1, stats: false, at: '2026-11-05T03:00:00.000Z' }));
+  }, user.id);
+  await page.route('**/*', route => (['127.0.0.1', 'localhost'].includes(new URL(route.request().url()).hostname) ? route.continue() : route.abort()));
+  await page.route('**/api/**', route => route.fulfill({ json: {} }));
+  await page.route('**/api/auth*', route => route.fulfill({ json: { session: { user } } }));
+  await page.route('**/api/profile', route => route.fulfill({ json: { userId: user.id, publicId: 'SQ-4444444444', displayName: 'ผู้ทดสอบ' } }));
+  await page.route('**/api/groups?*', route => route.fulfill({ json: { systemRole: 'user', groups: [], invitations: [], total: 0, page: 0 } }));
+  await page.route('**/api/vault', route => route.fulfill({ json: { files: [] } }));
+  await page.route('**/api/data*', route => {
+    if (route.request().method() === 'POST') { saves.push(route.request().postData() ?? ''); return route.fulfill({ json: { ok: true, versions } }); }
+    return route.fulfill({ json: { snapshot: { jobs, expenses: [], goals: [], invoices: [], settings: appSettings, statuses: [], jobTypes: [], notifSettings: {} }, versions,
+      subscription: { status: 'active', plan: 'pro_monthly', current_period_end: '2099-01-01T00:00:00Z' } } });
+  });
+  await page.setViewportSize(size);
+  await page.goto('/tax');
+  await loadLayoutFonts(page);
+  await expect(page.locator('#app-splash')).toHaveCount(0, { timeout: 8000 });
+  return { saves };
+}
+
+for (const device of [{ name: 'computer', width: 1440, height: 900 }, { name: 'ipad', width: 820, height: 1180 }, { name: 'phone', width: 390, height: 844 }]) {
+  test(`พาไปยื่นภาษี on the ${device.name}: which return and when, the estimate from the year's receipts, nothing overlapping`, async ({ page }) => {
+    await open(page, device, settings({ business }));
+    const guide = page.getByTestId('tax-guide');
+    await expect(guide.getByRole('heading', { name: 'พาไปยื่นภาษี ปีภาษี 2569' })).toBeVisible();
+    // Paid per job (40(2)): the yearly return only, required from 60,000, open 1 Jan to 31 Mar 2570.
+    const yearly = guide.getByTestId('tax-guide-pnd90');
+    await expect(yearly).toContainText('ต้องยื่น');
+    await expect(yearly).toContainText('แบบ ภ.ง.ด.90');
+    await expect(yearly).toContainText(/เปิดให้ยื่น 1 ม\.ค\. 2570 ถึง 31 มี\.ค\. 2570/);
+    await expect(yearly).toContainText('กรมสรรพากรยังไม่ประกาศ');
+    await expect(guide.getByTestId('tax-guide-no-half')).toContainText('ไม่ต้องยื่น');
+    // 480,000 received, 14,400 withheld: 100,000 flat and 60,000 personal leave 320,000; tax 9,500; 4,900 back.
+    const estimate = guide.getByTestId('tax-guide-estimate');
+    await expect(estimate.getByTestId('tax-guide-figure')).toContainText('น่าจะได้เงินคืนประมาณ');
+    await expect(estimate.getByTestId('tax-guide-figure')).toContainText('4,900');
+    await expect(estimate).toContainText('320,000');
+    await expect(estimate).toContainText('9,500');
+    // 50 ทวิ still missing for the three jobs that had tax withheld.
+    await expect(guide.getByTestId('tax-guide-steps')).toContainText('ยังขาดอีก 3 ใบ');
+    await expect(guide.getByTestId('tax-guide-steps').getByRole('link', { name: /เปิดเว็บยื่นภาษีของกรมสรรพากร/ })).toHaveAttribute('href', 'https://efiling.rd.go.th/rd-cms/');
+    await expect(guide.getByTestId('tax-guide-vat')).toContainText('ยังไม่ต้องจด VAT');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    expect(await textOverlapIssues(page)).toEqual([]);
+    if (process.env.SHOT_DIR) await guide.screenshot({ path: path.join(process.env.SHOT_DIR, `tax-guide-${device.name}.png`) });
+    // The words are explained on a tap.
+    await guide.getByText('คำศัพท์ภาษีที่ควรรู้').click();
+    await expect(guide.getByText('แบบยื่นภาษีประจำปีของคนที่มีรายได้อื่นนอกจากเงินเดือน')).toBeVisible();
+  });
+}
+
+test('without the business answers the guide asks for them first; married is kept in settings', async ({ page }) => {
+  await open(page, { width: 1440, height: 900 }, settings());
+  await expect(page.getByTestId('tax-guide-ask')).toContainText('ตอบคำถามสั้น ๆ 6 ข้อก่อน');
+  await page.getByTestId('tax-guide-ask').getByRole('button', { name: 'เริ่มตอบคำถาม' }).click();
+  await expect(page.getByTestId('business-questions')).toBeVisible();
+});
+
+test('married: the threshold counts both spouses and the choice is saved', async ({ page }) => {
+  const { saves } = await open(page, { width: 1440, height: 900 }, settings({ business }));
+  await page.getByTestId('tax-guide').getByRole('radio', { name: 'มีคู่สมรส' }).click();
+  await expect(page.getByTestId('tax-guide-pnd90')).toContainText('ต้องยื่น');
+  await expect.poll(() => saves.some(body => body.includes('"taxGuide":{"married":true}'))).toBe(true);
+});
