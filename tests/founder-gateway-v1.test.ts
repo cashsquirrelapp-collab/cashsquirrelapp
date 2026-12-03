@@ -237,6 +237,7 @@ test('gateway: prompt version and bytes remain unchanged by the knowledge connec
   // secretary-v25 (owner, 2026-10-31): the ใบ 50 ทวิ follow-up and FILES TO KEEP (attach_file) rules added; none removed.
   // secretary-v24 (owner, 2026-10-31): SELF, เลขากระรอก never calls itself AI and never claims to be a person.
   // secretary-v23 (owner, 2026-10-28): the feedback menu is called แจ้งปัญหา (was บอกเรา).
+  // secretary-v38 (owner, 2026-12-04): slip bank_text examples add credit-card issuers and wallets (KTC, LINE Pay; a card paid from is its issuer).
   // secretary-v34 (owner, 2026-11-15): MONEY GURU replaces EVERYDAY TALK: other topics briefly, every reply ends on money.
   // secretary-v33 (owner, 2026-11-15): slips carry own_side and bank_text (the bank as printed); the bank is decided from it.
   // secretary-v32 (owner, 2026-11-15): LINE list items name the record in full with its client ("มึงต้องเขียนด้วยว่ามันชื่อโปรเจกต์อะไร").
@@ -248,11 +249,11 @@ test('gateway: prompt version and bytes remain unchanged by the knowledge connec
   // replaces the remembered PREFERRED NAME. secretary-v17 (owner-approved
   // 2026-10-26, Accounting Brain): one ACCOUNTING REFERENCE slot added after FOUNDER;
   // every existing rule is byte-identical and a message without that slot builds exactly the v16 prompt.
-  assert.equal(PROMPT_VERSION, 'secretary-v37');
+  assert.equal(PROMPT_VERSION, 'secretary-v38');
   const prompt = await readFile(new URL('../backend/src/ai/prompt.ts', import.meta.url));
-  // Captured before the approved gateway-only connection; recaptured for secretary-v37 (emoji with feeling), secretary-v36 (LINE says only what is needed), secretary-v35 (talk the way the user talks, owner
+  // Captured before the approved gateway-only connection; recaptured for secretary-v38 (card issuers and wallets on slips), secretary-v37 (emoji with feeling), secretary-v36 (LINE says only what is needed), secretary-v35 (talk the way the user talks, owner
   // 2026-12-03), secretary-v34 (money guru, owner 2026-11-15) and
   // for the Plus PLAN line (2026-11-16: only a Plus account's PLAN line differs; every other prompt is byte-identical).
   // No dependency on a local audit folder.
-  assert.equal(createHash('sha256').update(prompt).digest('hex'), '30a465e1dd0f602046a6b428ea9da9c8a0061f88f8530463c6a061dfd0bfdee5');
+  assert.equal(createHash('sha256').update(prompt).digest('hex'), 'a5bcee91321293e69534bd5446696e4c7d752c71bc327e7241fa60daa4692c47');
 });

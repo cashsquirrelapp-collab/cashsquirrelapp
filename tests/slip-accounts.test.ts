@@ -122,7 +122,10 @@ test('every bank in Thailand is known by the names printed on slips, in Thai and
     EXIM: ['EXIM Thailand', 'ธ.เพื่อการส่งออกและนำเข้าแห่งประเทศไทย'],
     SMED: ['SME D Bank', 'ธ.พัฒนาวิสาหกิจขนาดกลางและขนาดย่อม'],
     ISBT: ['ธ.อิสลามแห่งประเทศไทย', 'Islamic Bank of Thailand', 'ibank'],
-    TMN: ['TrueMoney Wallet', 'ทรูมันนี่'], SPAY: ['ShopeePay', 'ช้อปปี้เพย์'],
+    TMN: ['TrueMoney Wallet', 'ทรูมันนี่'], SPAY: ['ShopeePay', 'ช้อปปี้เพย์', 'AirPay'],
+    // Card companies and more wallets (owner, 2026-12-04).
+    KTC: ['KTC', 'เคทีซี', 'บัตรกรุงไทย', 'Krungthai Card', 'UCHOOSE'], AEON: ['AEON', 'อิออน'], CARDX: ['CardX', 'การ์ดเอ็กซ์', 'CardX by SCB'],
+    LINEPAY: ['Rabbit LINE Pay', 'LINE Pay', 'แรบบิท ไลน์ เพย์'], GRABPAY: ['GrabPay', 'แกร็บเพย์'], LAZADA: ['Lazada Wallet', 'LazWallet'],
   };
   assert.deepEqual(Object.keys(printed).sort(), [...SLIP_BANKS].sort(), 'every bank in the list has its printed names tested');
   for (const [bank, names] of Object.entries(printed)) for (const name of names) assert.equal(bankFromText(name), bank, name);
@@ -130,6 +133,9 @@ test('every bank in Thailand is known by the names printed on slips, in Thai and
   assert.equal(bankFromText('ธ.กสิกรไทย'), 'KBANK', 'not ธ.ก.ส.');
   assert.equal(bankFromText('Standard Chartered'), 'SCBT', 'not SCB');
   assert.equal(bankFromText('Mega ICBC'), 'MEGA', 'not ICBC');
+  assert.equal(bankFromText('ธ.กรุงไทย'), 'KTB', 'the bank stays the bank');
+  assert.equal(bankFromText('LINE BK'), 'KBANK', 'not LINE Pay');
+  assert.equal(bankFromText('Krungsri First Choice'), 'BAY');
   // Anything that is not a bank's name names no bank.
   for (const text of ['', 'พร้อมเพย์', 'PromptPay', 'นาย สมชาย ใจดี', 'xxx-x-x1234-x', 'ร้านสมาน', 'eBay', 'x'.repeat(81), undefined, 42]) assert.equal(bankFromText(text), null, String(text));
 });

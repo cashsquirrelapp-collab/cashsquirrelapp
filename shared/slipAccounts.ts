@@ -9,11 +9,14 @@ export type SlipAccount = { bank: string; last4: string };
 /**
  * Every bank in Thailand a slip can come from (owner, 2026-11-15: "เอาทั้งหมดของประเทศไทยที่มีเลยนะ"): the Thai commercial
  * banks, the foreign banks with a branch in Thailand, the state banks, and the e-wallets slips are made from. Codes follow
- * the app's bank list where it has one (frontend/src/features/invoices/thaiBanks.ts; SME D is SMED here).
+ * the app's bank list where it has one (frontend/src/features/invoices/thaiBanks.ts; SME D is SMED here). Credit-card
+ * companies and more wallets joined 2026-12-04 (owner: "ทำให้มันระบุได้ทุกธนาคารดิรวมถึงพวกเครดิตพวกทูมันนี่"): a card
+ * paid from shows as its issuer and the card's last four digits.
  */
 export const SLIP_BANKS = ['BBL', 'KBANK', 'KTB', 'SCB', 'TTB', 'BAY', 'UOB', 'CIMB', 'LHBANK', 'TISCO', 'KKP', 'ICBC', 'TCRB', 'SCBT', 'BOC', 'SMTB',
   'CITI', 'HSBC', 'SMBC', 'MIZUHO', 'DB', 'JPM', 'BNP', 'BOFA', 'IOB', 'MEGA', 'OCBC', 'RHB',
-  'GSB', 'GHB', 'BAAC', 'EXIM', 'SMED', 'ISBT', 'TMN', 'SPAY'] as const;
+  'GSB', 'GHB', 'BAAC', 'EXIM', 'SMED', 'ISBT', 'TMN', 'SPAY',
+  'KTC', 'AEON', 'CARDX', 'LINEPAY', 'GRABPAY', 'LAZADA'] as const;
 export type SlipBank = typeof SLIP_BANKS[number];
 /** How a bank is written next to the digits: the short names people use. */
 const SHORT: Record<string, string> = {
@@ -22,6 +25,7 @@ const SHORT: Record<string, string> = {
   MIZUHO: 'Mizuho', DB: 'Deutsche', JPM: 'JPMorgan', BNP: 'BNP', BOFA: 'BofA', IOB: 'IOB', MEGA: 'Mega ICBC', OCBC: 'OCBC', RHB: 'RHB',
   GSB: 'ออมสิน', GHB: 'ธอส.', BAAC: 'ธ.ก.ส.', EXIM: 'EXIM', SMED: 'SME D',
   ISBT: 'อิสลาม', TMN: 'TrueMoney', SPAY: 'ShopeePay',
+  KTC: 'KTC', AEON: 'AEON', CARDX: 'CardX', LINEPAY: 'LINE Pay', GRABPAY: 'GrabPay', LAZADA: 'Lazada Wallet',
 };
 
 /**
@@ -30,13 +34,17 @@ const SHORT: Record<string, string> = {
  * that a longer name is tried before one it contains (Standard Chartered before SCB).
  */
 const BANK_NAMES: [SlipBank, RegExp][] = [
+  // Card companies first: "บัตรกรุงไทย" is KTC, not the bank; "CardX by SCB" is CardX.
+  ['KTC', /เคทีซี|\bktc\b|krungthai\s*card|บัตรกรุงไทย|u\s*choose/i],
+  ['CARDX', /การ์ด\s*เอ็กซ์|card\s*x\b|cardx/i],
+  ['AEON', /อิออน|\baeon\b/i],
   ['SCBT', /สแตนดาร์ด\s*ชาร์เตอร์ด|standard\s*chartered|\bscbt\b/i],
   ['SCB', /ไทยพาณิชย์|siam\s*commercial|\bscb\b|scb\s*easy/i],
   ['KBANK', /กสิกร|kasikorn|\bk\s?bank\b|\bk\s?plus\b|\bk\+|line\s*bk|make\s*by\s*kbank/i],
   ['BBL', /กรุงเทพ|bangkok\s*bank|\bbbl\b|bualuang|บัวหลวง/i],
   ['KTB', /กรุงไทย|krung\s*thai|\bktb\b|เป๋าตัง|paotang/i],
   ['TTB', /ทหารไทย|ธนชาต|ทีทีบี|\bttb\b|\btmb\b|thanachart/i],
-  ['BAY', /กรุงศรี|krungsri|ayudhya|ayutthaya|\bbay\b/i],
+  ['BAY', /กรุงศรี|krungsri|ayudhya|ayutthaya|\bbay\b|\bkma\b|first\s*choice|เฟิร์สช้อยส์/i],
   ['UOB', /ยูโอบี|\buob\b|\btmrw\b/i],
   ['CIMB', /ซีไอเอ็มบี|\bcimb\b/i],
   ['LHBANK', /แลนด์\s*แอนด์\s*เฮ้?าส์|land\s*(?:and|&)\s*houses?|\blh\s*bank\b/i],
@@ -65,7 +73,10 @@ const BANK_NAMES: [SlipBank, RegExp][] = [
   ['SMED', /พัฒนาวิสาหกิจ|\bsme\s*d\b|sme\s*development/i],
   ['ISBT', /อิสลามแห่งประเทศไทย|islamic\s*bank|\bibank\b|\bisbt\b/i],
   ['TMN', /ทรู\s*มันนี่|true\s*money/i],
-  ['SPAY', /ช้อปปี้\s*เพย์|shopee\s*pay/i],
+  ['SPAY', /ช้อปปี้\s*เพย์|shopee\s*pay|air\s*pay|แอร์เพย์/i],
+  ['LINEPAY', /line\s*pay|ไลน์\s*เพย์|rabbit\s*line/i],
+  ['GRABPAY', /grab\s*pay|แกร็บ\s*เพย์/i],
+  ['LAZADA', /laz\s*wallet|lazada\s*wallet|ลาซาด้า\s*วอลเล็ท/i],
 ];
 /** The bank a printed name points to, or null when it names none of them (then no account is kept). */
 export function bankFromText(text: unknown): SlipBank | null {
