@@ -1921,9 +1921,8 @@ button.asx-party-tile:hover:not(:disabled) .asx-party-copy strong { color: var(-
 
 /* Compact chat (owner, 2026-12-03: "UI text ... แอบใหญ่จนเกินไป ... เต็มหน้าจอ"): smaller answer text, tighter fact rows
    and lower buttons, so two saved slips fit on one phone screen. Phones and computers are sized separately. */
-.asx.is-mobile .asx-md, .asx.is-mobile .asx-bubble, .asx.is-mobile .asx-bubble.is-bot .asx-md { font-size: 14px; line-height: 1.6; }
+.asx.is-mobile .asx-md, .asx.is-mobile .asx-bubble, .asx.is-mobile .asx-bubble.is-bot .asx-md { font-size: 14px; line-height: 1.62; }
 .asx.is-mobile .asx-thread { gap: 14px; }
-.asx.is-mobile .asx-sent-image { width: 150px; height: 150px; }
 .asx.is-mobile .asx-rcard .asx-rcard-rows { margin-top: 6px; }
 .asx.is-mobile .asx-rcard .asx-rcard-rows > div { padding: 5px 0; }
 .asx.is-mobile .asx-rcard .asx-rcard-rows dt { font-size: 12.5px; line-height: 1.45; }
