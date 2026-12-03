@@ -56,7 +56,7 @@ function fakeLine(over: { claim?: string; imageFails?: boolean; menus?: { richMe
 
 beforeEach(() => clearLineMenuCache());
 
-test('members\' menu (2026-12-03i): บันทึก · แชทกับเลขากระรอก · รอรับเงิน · ส่งสลิป · ออกเอกสาร · สรุปเดือนนี้ · ดูแพ็กเกจ, the same for every linked chat', () => {
+test('members\' menu (2026-12-03j): บันทึก · ส่งสลิป · แชทกับเลขากระรอก · รอรับเงิน · เปิดแอป · ออกเอกสาร · สรุปเดือนนี้ · ดูแพ็กเกจ, the same for every linked chat', () => {
   // Owner, 2026-12-03: a tile opens its function straight away; only รอรับเงิน and สรุปเดือนนี้ send a message that is answered.
   // เลขากระรอก is new: the full chat in the app.
   const liff = (path: string) => `https://liff.line.me/${LIFF}?openPath=${encodeURIComponent(path)}`;
@@ -65,16 +65,17 @@ test('members\' menu (2026-12-03i): บันทึก · แชทกับเ�
   assert.deepEqual(everyone.areas, admin.areas, 'one set of tiles for every linked chat');
   assert.deepEqual(everyone.areas.map(area => area.action), [
     { type: 'uri', label: 'บันทึก', uri: `https://liff.line.me/${LIFF}?form=job` },
+    { type: 'uri', label: 'ส่งสลิป', uri: liff('/assistant?attach=slips') },
     { type: 'uri', label: 'แชทกับเลขากระรอก', uri: liff('/assistant') },
     { type: 'message', label: 'รอรับเงิน', text: 'รอรับเงิน' },
-    { type: 'uri', label: 'ส่งสลิป', uri: liff('/assistant?attach=slips') },
+    { type: 'uri', label: 'เปิดแอป', uri: liff('/app') },
     { type: 'uri', label: 'ออกเอกสาร', uri: liff('/invoice?hint=new') },
     { type: 'message', label: 'สรุปเดือนนี้', text: 'สรุปเดือนนี้' },
     { type: 'uri', label: 'ดูแพ็กเกจ', uri: liff('/plans') },
   ]);
   // The tiles cover the picture exactly, where the picture draws them.
   assert.deepEqual(everyone.areas.map(area => [area.bounds.x, area.bounds.y, area.bounds.width, area.bounds.height]), [
-    [0, 0, 1450, 1120], [1450, 0, 1050, 560], [1450, 560, 1050, 560], [0, 1120, 725, 566], [725, 1120, 725, 566], [1450, 1120, 526, 566], [1976, 1120, 524, 566],
+    [0, 0, 1450, 560], [0, 560, 1450, 560], [1450, 0, 1050, 560], [1450, 560, 1050, 560], [0, 1120, 725, 566], [725, 1120, 725, 566], [1450, 1120, 526, 566], [1976, 1120, 524, 566],
   ]);
   assert.equal(everyone.areas.reduce((sum, area) => sum + area.bounds.width * area.bounds.height, 0), 2500 * 1686);
   assert.ok(everyone.areas.every(area => area.action.label.length <= 20), 'LINE allows 20 characters per label');

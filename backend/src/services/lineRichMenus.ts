@@ -23,7 +23,7 @@ import { isOwnerUserId } from '../repositories/roles.js';
 // (scripts/line-menu/render-members.mjs); บันทึก, ส่งสลิป and ออกเอกสาร answer in the chat (lineFeatureShortcuts.ts).
 // กำลังดำเนินงาน and แนบเอกสาร left the menu: typing them still works, and a picture sent in the chat is kept as before.
 // Every linked chat gets the same six tiles; the admin menu keeps its own name so the publishing stays as it is.
-export const MENU_VERSION = '2026-12-03i';
+export const MENU_VERSION = '2026-12-03j';
 // With sign-up in LINE on (LINE_SIGNUP, owner 2026-11-13), a chat without an account gets its own small menu as LINE's
 // default: เริ่มใช้งาน, คุยกับเลขา (answered with the connect-first card since 2026-11-15), รู้จักกระรอก. Every linked chat then
 // gets the members' menu attached to it (its pictures unchanged). With sign-up off, nothing changes.
@@ -64,7 +64,10 @@ export function menuPayload(kind: MenuKind, liffId: string) {
   // moves under it, and สรุปเดือนนี้ becomes a small tile in the bottom row.
   // Picture: scripts/line-menu/2026-12-03 (the 2026-11-14 picture: บันทึก as it was, รอรับเงิน moved, the rest drawn anew).
   const top = [
-    { bounds: { x: 0, y: 0, width: 1450, height: 1120 }, action: { type: 'uri', label: 'บันทึก', uri: `https://liff.line.me/${liffId}?form=job` } },
+    // Owner, 2026-12-03 j: "หั่นครึ่งปุ่มบันทึก ... เอาปุ่มส่งสลิปขึ้นไป ... เอาปุ่มเข้าแอปมาแทนปุ่มสลิป": the left column is
+    // split like the right one, บันทึก above ส่งสลิป, and เปิดแอป comes back in the bottom row.
+    { bounds: { x: 0, y: 0, width: 1450, height: 560 }, action: { type: 'uri', label: 'บันทึก', uri: `https://liff.line.me/${liffId}?form=job` } },
+    { bounds: { x: 0, y: 560, width: 1450, height: 560 }, action: { type: 'uri', label: 'ส่งสลิป', uri: liff('/assistant?attach=slips') } },
     { bounds: { x: 1450, y: 0, width: 1050, height: 560 }, action: { type: 'uri', label: 'แชทกับเลขากระรอก', uri: liff('/assistant') } },
     { bounds: { x: 1450, y: 560, width: 1050, height: 560 }, action: { type: 'message', label: 'รอรับเงิน', text: 'รอรับเงิน' } },
   ];
@@ -74,7 +77,7 @@ export function menuPayload(kind: MenuKind, liffId: string) {
   // open the app already. ส่งสลิป opens เลขา's chat in the app (owner, same day: several slips at once read best there),
   // its attach button lit (AssistantChat ?attach=slips).
   const bottom = [
-    { bounds: { x: 0, y: 1120, width: 725, height: 566 }, action: { type: 'uri', label: 'ส่งสลิป', uri: liff('/assistant?attach=slips') } },
+    { bounds: { x: 0, y: 1120, width: 725, height: 566 }, action: { type: 'uri', label: 'เปิดแอป', uri: liff('/app') } },
     { bounds: { x: 725, y: 1120, width: 725, height: 566 }, action: { type: 'uri', label: 'ออกเอกสาร', uri: liff('/invoice?hint=new') } },
     { bounds: { x: 1450, y: 1120, width: 526, height: 566 }, action: { type: 'message', label: 'สรุปเดือนนี้', text: 'สรุปเดือนนี้' } },
     { bounds: { x: 1976, y: 1120, width: 524, height: 566 }, action: { type: 'uri', label: 'ดูแพ็กเกจ', uri: liff('/plans') } },
