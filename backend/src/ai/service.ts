@@ -12,7 +12,7 @@ import { PROMPT_VERSION } from './prompt.js';
 import { quickAnswer, quickKind } from './quickAnswers.js';
 import { presetAnswer } from './presetAnswers.js';
 import { fileReadsOf, fileReadsRefusal, tierOfPlanInfo, type FileReads } from './fileReads.js';
-import { presetRecord } from './presetRecord.js';
+import { presetPayment, presetRecord } from './presetRecord.js';
 import { featureNavigation } from './navigation.js';
 import type { LabFeatureId } from '../../../shared/labs.js';
 import { SAVE_AT_ONCE, autoSaveCards, autoSaveText, wantsSaveNow } from './autoSave.js';
@@ -27,7 +27,7 @@ import type { VaultFile } from '../../../shared/vault.js';
 import { bulkDeleteChanges, isDeleteAll, proposalBaseVersion, proposalChanges, proposalTarget } from './proposals.js';
 import { documentPath } from './documentActions.js';
 import type { EntryBatch } from './batchEntries.js';
-import { activeEntryBatch, ENTRY_BATCH_KEY, entryTurn, mayBeEntryTurn } from './batchTurn.js';
+import { activeEntryBatch, ENTRY_BATCH_KEY, entryTurn, mayBeEntryTurn, openJobsOf } from './batchTurn.js';
 import { MEMORY_LIMIT, overLimit, replacedMemory, selectMemories, type MemoryKind, type MemoryRow } from './memory.js';
 
 // What one เลขากระรอก request does around the model: who may use it, how many Krarok Tokens are left, charging the
@@ -308,6 +308,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   let reply: AssistantReply;
   let preset: ReturnType<typeof presetAnswer> = null;
   let record: Awaited<ReturnType<typeof presetRecord>> = null;
+  let paid: Awaited<ReturnType<typeof presetPayment>> = null;
   let selected: ReturnType<typeof selectMemories> | undefined;
   const started = Date.now();
   // The kind each card of this answer was prepared as, so what is being recorded is saved at once when the user says so.
@@ -478,6 +479,12 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
       reply = { route: 'chat', handedOff: false, cards: open ? [open] : [], calls: [], costUsd: 0, billableUsd: 0, overheadUsd: 0, tokens: 0, promptVersion: PROMPT_VERSION,
         text: preset.text,
         routing: routingRecord(decideRoute({ text: input.text }, config.routingPolicy ?? 'v2'), { tier: 'direct', reason: preset.feature ? `preset_${preset.feature.id}` : 'preset_capabilities', outcome: 'direct' }) };
+    } else if (!turnFiles(input).length && !waiting.length && !(askAgain && pending?.length)
+      && (paid = await presetPayment(input.text, openJobsOf(user), createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel })))) {
+      // "ยอด 600 ลูกค้าชำระแล้วนะ": money for a job already here, matched by rules, in the app and LINE, no model (owner, 2026-12-03).
+      reply = { route: paid.card ? 'action' : 'chat', handedOff: false, cards: paid.card ? [paid.card] : [], calls: [], costUsd: 0, billableUsd: 0, overheadUsd: 0, tokens: 0, promptVersion: PROMPT_VERSION,
+        text: paid.text,
+        routing: routingRecord(decideRoute({ text: input.text }, config.routingPolicy ?? 'v2'), { tier: 'direct', reason: 'preset_payment', outcome: 'direct', proposal_ids: paid.card ? [(paid.card as { id: string }).id] : [] }) };
     } else if (channel === 'app' && !turnFiles(input).length && !waiting.length && !(askAgain && pending?.length)
       && (record = await presetRecord(input.text, createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel })))) {
       // One clear record typed in the chat ("บันทึกงานตัดต่อ 3000", "ค่ากาแฟ 60"): the card from the rules, no model (owner, 2026-12-03).

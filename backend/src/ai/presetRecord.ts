@@ -50,3 +50,51 @@ export async function presetRecord(text: string, execute: (call: ToolCall) => Pr
     : `เตรียมงาน “${args.name}” ${baht(Number(args.value))} บาท ให้แล้วครับ กดยืนยันได้เลย`;
   return { text: `${note}\nลูกค้า วันส่งงาน หรือหัก ณ ที่จ่าย แก้ในการ์ดหรือบอกเพิ่มทีหลังได้`, card };
 }
+
+// "ยอด 600 ลูกค้าชำระแล้วนะ", "ปล่อยจอยโอนมา 600", "งานตัดต่อรับเงินแล้ว": money from a client for a job already in the account,
+// matched by rules (owner, 2026-12-03: "ทำให้มันประหยัดโทเค็นได้ไหม หรือไม่เสียโทเค็นเลย"): a name that shares a word with an
+// unpaid job or its client, else the one job still owed exactly that amount. One match becomes เลขา's own payment card; a
+// few matches are listed back to say which one; none (or anything unclear) goes to เลขา as before.
+const PAID_WORDS = /ลูกค้า.{0,12}(?:ชำระ|จ่าย|โอน)|ชำระ(?:แล้ว|ละ|เงิน|มา|ครบ)?|โอน(?:มา|แล้ว|ละ|เข้า)|จ่าย(?:มา|แล้ว|ละ|ครบ)|ได้รับ(?:เงิน|แล้ว|ละ)?|รับเงิน|เงินเข้า|เข้าแล้ว|ได้เงิน/;
+const NOT_PAYMENT = /จ่ายค่า|ซื้อ|เติม|ค่าใช้จ่าย|รายจ่าย|ไหม|มั้ย|หรือยัง|หรือเปล่า|เท่าไร|เท่าไหร่|ยังไง|[?？]/;
+const AMOUNT = /(?:฿\s*)?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?\s*(?:บาท|บ\.)?/;
+
+export interface OpenJobLike { id: string; name: string; client?: string; pending: number }
+export type PaymentMatch = { call: ToolCall; job: OpenJobLike; mode: 'full' | 'partial'; amount: number } | { choices: OpenJobLike[]; amount: number } | null;
+
+export function matchPayment(text: string, jobs: OpenJobLike[], today = todayBangkok()): PaymentMatch {
+  const said = text.normalize('NFC').replace(/\s+/g, ' ').trim();
+  if (!said || said.includes('\n') || [...said].length > 120 || !PAID_WORDS.test(said) || NOT_PAYMENT.test(said)) return null;
+  const found = AMOUNT.exec(said);
+  if (!found) return null;
+  const amount = Number(found[1].replace(/,/g, '')) + (found[2] ? Number(`0.${found[2]}`) : 0);
+  if (!(amount > 0)) return null;
+  // The words left once the amount and the payment words are gone: a job's or a client's name, if any was said.
+  const rest = said.replace(found[0], ' ').replace(PAID_WORDS, ' ').replace(/ยอด|เงิน|แล้ว|ละ|นะ|ครับ|ค่ะ|คะ|จ้า|งาน|ลูกค้า|ทั้งหมด|ครบ|วันนี้/g, ' ');
+  const words = rest.split(/[\s,()/]+/).filter(word => [...word].length >= 3);
+  const owed = jobs.filter(job => job.pending > 0);
+  const named = words.length ? owed.filter(job => words.some(word => `${job.name} ${job.client ?? ''}`.toLowerCase().includes(word.toLowerCase()))) : [];
+  const exact = (list: OpenJobLike[]) => list.filter(job => Math.abs(job.pending - amount) < 0.01);
+  let pool = named.length ? (exact(named).length ? exact(named) : named) : exact(owed);
+  pool = pool.filter(job => amount <= job.pending + 0.01);
+  if (!pool.length) return null;
+  if (pool.length > 1) return { choices: pool.slice(0, 3), amount };
+  const job = pool[0];
+  const mode = Math.abs(job.pending - amount) < 0.01 ? 'full' as const : 'partial' as const;
+  return { job, mode, amount, call: { id: 'preset-payment', name: 'propose_record_payment', args: { job_id: job.id, mode, ...(mode === 'partial' ? { amount } : {}), date: today } } };
+}
+
+/** The payment card (or the jobs to choose from) and its line, or null for เลขา. */
+export async function presetPayment(text: string, jobs: OpenJobLike[], execute: (call: ToolCall) => Promise<ToolOutcome>, today?: string): Promise<{ text: string; card?: AssistantCard } | null> {
+  const match = matchPayment(text, jobs, today);
+  if (!match) return null;
+  if ('choices' in match) {
+    const list = match.choices.map(job => `• ${job.name}${job.client ? ` (${job.client})` : ''} ค้าง ${baht(job.pending)} บาท`).join('\n');
+    return { text: `ยอด ${baht(match.amount)} บาท ตรงกับงานค้างรับ ${match.choices.length} งานครับ\n${list}\n\nพิมพ์อีกครั้งพร้อมชื่องาน เช่น “ยอด ${baht(match.amount)} ${match.choices[0].name.split(' ')[0]} ชำระแล้ว”` };
+  }
+  const outcome = await execute(match.call).catch(() => null);
+  const card = outcome?.card as AssistantCard | undefined;
+  if (!card || card.kind !== 'confirm') return null;
+  const what = match.mode === 'full' ? `รับเงินครบ ${baht(match.amount)} บาท` : `รับเงิน ${baht(match.amount)} บาท (ยังค้าง ${baht(match.job.pending - match.amount)} บาท)`;
+  return { text: `${what} งาน “${match.job.name}” เตรียมให้แล้วครับ กดยืนยันได้เลย`, card };
+}

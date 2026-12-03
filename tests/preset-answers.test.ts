@@ -38,3 +38,30 @@ test('unclear records, instalments and questions are left to เลขา', () =
   for (const q of ['งานตัดต่อ 3000 แบ่ง 3 งวด', 'ค่ากาแฟเท่าไร', 'บันทึกงาน', 'รายจ่ายเดือนนี้', 'ค่าเช่า 5000 ลดหย่อนได้ไหม', 'ค่ากาแฟ 60\nค่าน้ำมัน 500'])
     assert.equal(presetRecordCall(q, '2026-12-03'), null, q);
 });
+
+import { matchPayment } from '../backend/src/ai/presetRecord.ts';
+
+const OPEN = [
+  { id: 'a', name: 'แก้ไขดราฟต์ 4 คลิป (PCOS)', client: 'ปล่อยจอย', pending: 600 },
+  { id: 'b', name: 'ตัดต่อวิดีโอรีวิว', client: 'ร้านเอ', pending: 3000 },
+  { id: 'c', name: 'ออกแบบโลโก้', client: 'ร้านบี', pending: 3000 },
+];
+
+test('money from a client: the one job owed that amount, or the one named, becomes the payment card with no model', () => {
+  const owner = matchPayment('ยอด 600 ลูกค้าชำระละนะ', OPEN, '2026-12-03');
+  assert.ok(owner && 'call' in owner);
+  assert.deepEqual(owner.call.args, { job_id: 'a', mode: 'full', date: '2026-12-03' });
+  const named = matchPayment('ร้านเอจ่ายแล้ว 3000', OPEN, '2026-12-03');
+  assert.ok(named && 'call' in named && named.job.id === 'b');
+  const part = matchPayment('ร้านบีโอนมา 1000', OPEN, '2026-12-03');
+  assert.ok(part && 'call' in part);
+  assert.deepEqual(part.call.args, { job_id: 'c', mode: 'partial', amount: 1000, date: '2026-12-03' });
+});
+
+test('two jobs owed the same amount are listed back; expenses, questions and unknown amounts go to เลขา', () => {
+  const both = matchPayment('ได้รับเงิน 3000', OPEN, '2026-12-03');
+  assert.ok(both && 'choices' in both);
+  assert.deepEqual(both.choices.map(job => job.id), ['b', 'c']);
+  for (const q of ['จ่ายค่าน้ำ 600', 'ลูกค้าชำระหรือยัง 600', 'ยอด 999 ลูกค้าชำระแล้ว', 'ร้านเอโอนมา 5000'])
+    assert.equal(matchPayment(q, OPEN, '2026-12-03'), null, q);
+});
