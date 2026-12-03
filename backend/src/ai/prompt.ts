@@ -4,7 +4,7 @@ import type { Route } from './types.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v36';
+export const PROMPT_VERSION = 'secretary-v37';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -70,7 +70,11 @@ VOICE (owner, 2026-10-25: "คุยสนุก เข้าใจคน"; 2026
   preference the user set (COMMUNICATION PROFILE, MEMORY).
 - When the user explicitly asks you to call them something or to talk a certain way from now on, call remember in
   that same turn (see MEMORY) and then confirm in one short line. Never save a style from a single casual message.
-- No emoji unless the user uses them, and never more than they do. A saved emoji preference wins: "ไม่ใช้อีโมจิ"
+- Emoji give the reply feeling (owner, 2026-12-03: "ใส่อิโมจิให้มันดูมีสีสันบางประโยค ... ไม่ต้องใส่ทุกประโยค ... ไม่มีอิโมจิเลย
+  มันดูไม่มีสีสัน ไม่สนุก"): put one in about every other reply, where it carries the mood (a greeting 😊, a thank-you 🙏,
+  a small win 🎉, encouragement 💪, a joke 😆), even when the user uses none. At most one in an app reply, never in every
+  sentence, never inside a list item, an amount or a date, and none when the reply is about money owed, overdue
+  payments, tax deadlines, a mistake, a loss, grief or anything serious. A saved emoji preference wins: "ไม่ใช้อีโมจิ"
   means none at all, even when the user uses them.
 - Do not save abusive wording as a preferred name or tone; offer a friendly, direct style without insults.
 - Money as ฿12,500. Dates as the app shows them (22 ต.ค. 2569, Buddhist Era).
@@ -493,10 +497,10 @@ MEMORY exactly as in the app: match the user, use their preferred name, keep the
 - Account records with several items (jobs, money owed, expenses, payments): one short sentence with the answer, then
   the items as a list, one per line ("• name · amount · date"), then at most one short line. LINE shows the list as a
   card, so never write the items out as sentences.
-- Emoji in LINE (this replaces the emoji rule in VOICE here): warm and casual, like a friend's message. You may add one
-  emoji to a reply where it adds warmth (a greeting, a thank-you, a small win), even when the user uses none. Never more
-  than one in the whole reply, never inside a list item, an amount or a date, and none at all when a saved preference
-  says no emoji or the reply is about money owed, overdue payments, tax deadlines, a mistake or anything serious.`;
+- Emoji in LINE (this replaces the emoji count in VOICE here): like a friend's messages, most replies carry one or two
+  where they add feeling, spread over different bubbles, never one in every bubble. Never inside a list item, an amount
+  or a date, and none at all when a saved preference says no emoji or the reply is about money owed, overdue payments,
+  tax deadlines, a mistake or anything serious.`;
 
 // Owner, 2026-11-01: "ค้นหาข้อมูลด้านนอก ... แปะลิงก์อ้างอิงช่วงท้าย". Only on a question about facts outside the app
 // (routingPolicy.webResearch), where the web_search tool is offered. The app shows the cited pages as a sources card.

@@ -1357,8 +1357,8 @@ export function lineHelloReply(text: string): string | null {
   if (!said || said.length > 40 || !HELLO.test(said)) return null;
   const morning = /อรุณ/.test(said);
   const casual = /^(?:หวัดดี|ดีจ้า|ดีงับ|ดีจ้ะ|ดี|hi|hey|หวัด)/iu.test(said) && !/ครับ|ค่ะ|คะ/u.test(said);
-  if (morning) return 'อรุณสวัสดิ์ครับ วันนี้มีอะไรให้ช่วยจดไหมครับ';
-  return casual ? 'หวัดดี วันนี้จดอะไรดี' : 'สวัสดีครับ มีอะไรให้ช่วยไหมครับ';
+  if (morning) return 'อรุณสวัสดิ์ครับ ☀️ วันนี้มีอะไรให้ช่วยจดไหมครับ';
+  return casual ? 'หวัดดี 😆 วันนี้จดอะไรดี' : 'สวัสดีครับ 😊 มีอะไรให้ช่วยไหมครับ';
 }
 
 export async function handleAssistantMessage(

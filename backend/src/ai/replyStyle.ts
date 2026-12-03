@@ -54,12 +54,14 @@ export function styleReply(text: string, context: { userText: string; preference
   const userEmoji = (context.userText.match(EMOJI) || []).length;
   const asked = (context.preferences ?? []).some(value => value && NO_EMOJI.test(value));
   const tidy = (value: string) => value.replace(/[ \t]+$/gm, '').replace(/[ \t]{2,}/g, ' ');
-  if (asked || (context.channel !== 'line' && userEmoji === 0)) {
+  // Emoji where they add feeling (owner, 2026-12-03): two at most in LINE, one in the app (more only when the user used
+  // more), none when the account asked for none.
+  if (asked) {
     out = tidy(out.replace(EMOJI, ''));
-  } else if (context.channel === 'line') {
-    // LINE: the first emoji stays, any after it go.
-    let kept = false;
-    out = tidy(out.replace(EMOJI, match => (kept ? '' : ((kept = true), match))));
+  } else {
+    const allowed = Math.max(context.channel === 'line' ? 2 : 1, Math.min(userEmoji, 2));
+    let kept = 0;
+    out = tidy(out.replace(EMOJI, match => (kept >= allowed ? '' : ((kept += 1), match))));
   }
   return out.trim();
 }

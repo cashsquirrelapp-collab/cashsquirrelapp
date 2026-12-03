@@ -312,7 +312,8 @@ test('prompt: without the accounting slot the prompt is byte-identical to the ap
   // Recaptured 2026-11-20 when รายงาน opened to everyone: it leaves the "not open yet" list; no wording changed.
   // secretary-v35 (owner, 2026-12-03): talk the way the user talks, the limits kept; both prompts recaptured.
   // secretary-v36 (owner, 2026-12-03): LINE TALK says only what the message needs and records ask name and amount only.
-  const v30 = ['92565aab59e064c693cc01bf5432a0e4164b238929662f093554c73216edcbbd', '21e201eae884b67c386c3db3661f0177e8c10aac66d734c4b4c1020f8b103b7d'];
+  // secretary-v37 (owner, 2026-12-03): emoji where they add feeling, one in the app and up to two in LINE.
+  const v30 = ['5eec7a0c17b5d6cc7434967de2f327065e4082808ee62978cb0f30ea608f9dc7', 'dff4e2059f1826ae3f32d6ac000fa905a0c4da0216cfa02eb7dc6b42201954d5'];
   slots.forEach((slot, index) => assert.equal(createHash('sha256').update(buildSystemPrompt(slot)).digest('hex'), v30[index]));
   const withAccounting = buildSystemPrompt({ ...slots[0], accounting: 'REF' });
   assert.match(withAccounting, /ACCOUNTING REFERENCE \(selected for this message; general information with sources, not a ruling\)\n\nREF\n\nACCOUNT CONTEXT/);

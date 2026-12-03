@@ -54,9 +54,9 @@ test('a hello alone gets one short hello back, polite or casual as it came, with
   const { lineHelloReply } = await import('../backend/src/services/lineAssistant');
   const deps = dependencies([]);
   const polite = await handleAssistantMessage('Uline', 'สวัสดีครับ', 'op-hello', deps, prefetchLinkedContext('Uline', deps)) as any[];
-  assert.deepEqual(polite.map(message => message.text), ['สวัสดีครับ มีอะไรให้ช่วยไหมครับ']);
-  assert.equal(lineHelloReply('หวัดดี'), 'หวัดดี วันนี้จดอะไรดี');
-  assert.equal(lineHelloReply('สวัสดีครับเลขา 🙏'), 'สวัสดีครับ มีอะไรให้ช่วยไหมครับ');
+  assert.deepEqual(polite.map(message => message.text), ['สวัสดีครับ 😊 มีอะไรให้ช่วยไหมครับ']);
+  assert.equal(lineHelloReply('หวัดดี'), 'หวัดดี 😆 วันนี้จดอะไรดี');
+  assert.equal(lineHelloReply('สวัสดีครับเลขา 🙏'), 'สวัสดีครับ 😊 มีอะไรให้ช่วยไหมครับ');
   for (const text of ['สวัสดีครับ ขอดูยอดเดือนนี้', 'ดีลนี้ได้เท่าไร', 'บันทึกงาน 3000', 'อะไรนะ']) assert.equal(lineHelloReply(text), null, text);
 });
 
