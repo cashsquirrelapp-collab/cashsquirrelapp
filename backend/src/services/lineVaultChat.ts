@@ -6,7 +6,7 @@ import { getSupabaseAdmin } from '../config/supabase.js';
 import { listVaultFiles, storeVaultFile, updateVaultFile } from './vault.js';
 import { VAULT_KIND_LABEL, VAULT_MAX_BYTES, sniffVaultMime, type VaultKind } from '../../../shared/vault.js';
 import { PLAN_LIMITS } from '../../../shared/plans.js';
-import { freeMonthlyTokens, lineSignupOn } from './lineFirst.js';
+import { lineSignupOn } from './lineFirst.js';
 import { buildConnectFirst } from './lineLinkCards.js';
 import { ATTACHMENT_MAX_BYTES, MAX_FILES, checkAttachment, checkAttachments } from '../ai/attachment.js';
 import type { AssistantCard, ChatFile } from '../ai/types.js';
@@ -51,7 +51,7 @@ async function owner(lineUserId: string): Promise<{ user: UserRow; auth: NonNull
   // free vault's file count as on the website (vault-upload.ts); Pro only while it is off, as production is today.
   // Each plan keeps its own number of files (shared/plans.ts: Free 5, Plus 50, Pro without limit).
   const tier = account.error || !account.data.user ? 'free' : await linePlanTier(user.user_id);
-  if (account.error || !account.data.user || (tier === 'free' && !freeMonthlyTokens())) {
+  if (account.error || !account.data.user) {
     return { type: 'text', text: 'การแนบไฟล์ผ่าน LINE ใช้ได้ในช่วงทดลองหรือแพ็กเกจ Plus และ Pro ครับ' };
   }
   return { user, auth: account.data.user, maxFiles: PLAN_LIMITS[tier].vaultBytes };

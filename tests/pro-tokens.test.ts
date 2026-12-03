@@ -202,6 +202,6 @@ test('Pro given by hand is one allowance that never refills; paid Pro and admins
   const paid = allowance({ plan: 'pro', periodEnd: '2026-11-29T05:00:00Z' }, config, new Date('2026-11-02T03:00:00Z'));
   assert.deepEqual([paid.cycle, paid.resetsAt?.toISOString()], ['2026-10-29', '2026-11-28T17:00:00.000Z'], 'paid Pro: its own month, renewing on the renewal day');
   const { refuse } = await import('../backend/src/ai/service');
-  assert.throws(() => refuse('tokens', null), (error: any) => error.status === 402 && /สิทธิ์ใช้เลขาที่ได้รับหมดแล้ว/.test(error.message) && !/รอบถัดไป/.test(error.message));
+  assert.throws(() => refuse('tokens', null), (error: any) => error.status === 402 && /ครบสิทธิ์ที่ได้รับแล้ว/.test(error.message) && !/รอบถัดไป/.test(error.message));
   assert.throws(() => refuse('tokens', new Date('2026-11-28T17:00:00.000Z')), /ใช้ได้อีกครั้งวันที่ 29 พ\.ย\. 2569/);
 });

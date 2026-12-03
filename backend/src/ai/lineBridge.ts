@@ -152,13 +152,8 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
       const now = deps.now ?? new Date();
       messages = messages.length < 5 ? [...messages, ...buildLineUpgradeMessages('menu', now, 5 - messages.length)] : [...messages.slice(0, 4), buildLineUpgradeCard('menu', now)];
     }
-    // Running low: say so under the answer, with the same number the app shows (never under a question).
+    // No usage line under answers (owner, 2026-12-03: "ไม่ต้องกำหนดโทเค็นแล้ว"): plans are told in bills and documents.
     const limit = plan.plan === 'trial' ? config.trialTokens : plan.tokens ?? config.proTokensPerCycle;
-    if (!asking && reply.tokensLeft !== null && reply.tokensLeft <= Math.max(5, Math.round(limit * 0.1))) {
-      const note = `การใช้งานเลขารอบนี้เหลือ ${limit > 0 ? Math.max(0, Math.round(reply.tokensLeft / limit * 100)) : 0}% (ใช้ร่วมกับในแอป)`;
-      const last = [...messages].reverse().find((message): message is Extract<LineMessage, { type: 'text' }> => message.type === 'text');
-      if (last) last.text = `${last.text}\n\n${note}`; else if (messages.length < 5) messages.push({ type: 'text', text: note });
-    }
     // Plus / Pro (owner, 2026-11-16): under an answer to an account without a paid plan when its tokens run low, or once a
     // week anyway; never under a question, never past LINE's five messages, never more than once a week.
     const low = reply.tokensLeft !== null && reply.tokensLeft <= Math.max(5, Math.round(limit * 0.1));

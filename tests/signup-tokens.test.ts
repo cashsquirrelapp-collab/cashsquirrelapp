@@ -51,7 +51,8 @@ test('the window: from the start of 5 Nov 2569 in Bangkok until the referral cam
 
 test('the plan: the window keeps its 200; later accounts chat only with given tokens; Pro and a ban come first', async () => {
   assert.deepEqual(await assistantPlan(person(MORNING)), { plan: 'trial', tokens: 200, bucket: '2026-11-05', signup: true });
-  assert.deepEqual(await assistantPlan(person(AFTER)), { plan: 'none' });
+  // Later accounts are ordinary Free accounts: เลขา with no model allowance of its own (owner, 2026-12-03).
+  assert.deepEqual((await assistantPlan(person(AFTER))) as unknown, { plan: 'trial', tokens: 0, bucket: (await assistantPlan(person(AFTER))).bucket, free: true });
   grants = [{ id: 'referral-00000000000000000000000000000001', tokens: 200, at: '2026-11-06T05:00:00Z', note: 'ชวนเพื่อน' }];
   const invited = await assistantPlan(person(AFTER));
   assert.equal(invited.plan, 'trial', 'a friend\'s reward opens เลขา');
@@ -70,8 +71,8 @@ test('the allowance never refills, and the end is said as free tokens used up', 
   assert.throws(() => refuse('tokens', null, true, false, true), (error: Error & { status?: number; code?: string }) => {
     assert.equal(error.status, 402);
     assert.equal(error.code, 'ai_trial_used');
-    assert.match(error.message, /สิทธิ์เลขาฟรีสำหรับบัญชีใหม่ครบแล้ว/);
+    assert.match(error.message, /ครบสิทธิ์ของบัญชีใหม่แล้ว/);
     return true;
   });
-  assert.throws(() => refuse('tokens', null, true, false, false), /เดือนนี้คุยกับเลขาครบสิทธิ์ของบัญชีฟรีแล้ว/);
+  assert.throws(() => refuse('tokens', null, true, false, false), /เดือนนี้เลขาตอบคำถามทั่วไปครบสิทธิ์ของบัญชีฟรีแล้ว/);
 });

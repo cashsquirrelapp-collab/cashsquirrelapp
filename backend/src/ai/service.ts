@@ -235,13 +235,13 @@ export const thaiDay = (date: Date) => {
 const NO_ACCESS = 'เลขากระรอกเป็นสิทธิ์ของสมาชิก Pro';
 export function refuse(reason: 'tokens' | 'requests' | 'daily_cap', resetsAt: Date | null, trial = false, lapsed = false, signup = false): never {
   // A new account's free tokens (signupTokens.ts) are gone: said as what they were, with the way on.
-  if (reason === 'tokens' && signup) throw new HttpError(402, 'ใช้สิทธิ์เลขาฟรีสำหรับบัญชีใหม่ครบแล้ว อัปเกรดเป็น Plus หรือ Pro เพื่อใช้เลขากระรอกต่อ', 'ai_trial_used');
+  if (reason === 'tokens' && signup) throw new HttpError(402, 'เลขาตอบคำถามทั่วไปครบสิทธิ์ของบัญชีใหม่แล้ว ส่งบิล สลิป หรือพิมพ์บันทึกสั้น ๆ ยังใช้ได้ตามปกติ หรืออัปเกรดเป็น Plus หรือ Pro', 'ai_trial_used');
   // Free tokens used up: said without the word ทดลองใช้ (owner, 2026-10-30: customers never see a trial).
-  if (reason === 'requests' || (reason === 'tokens' && trial)) throw new HttpError(402, 'เดือนนี้คุยกับเลขาครบสิทธิ์ของบัญชีฟรีแล้ว จดงานหรือรายจ่ายด้วยข้อความสั้น ๆ ยังใช้ได้ตามปกติ หรืออัปเกรดเป็น Plus หรือ Pro', 'ai_trial_used');
-  if (reason === 'tokens' && lapsed) throw new HttpError(402, 'สิทธิ์ใช้เลขาที่เหลือจาก Pro หมดแล้ว ต่ออายุเพื่อใช้ต่อทุกเดือน', 'ai_tokens_used');
+  if (reason === 'requests' || (reason === 'tokens' && trial)) throw new HttpError(402, 'เดือนนี้เลขาตอบคำถามทั่วไปครบสิทธิ์ของบัญชีฟรีแล้ว ส่งบิล สลิป หรือพิมพ์บันทึกสั้น ๆ เช่น ค่ากาแฟ 60 ยังใช้ได้ตามปกติ หรืออัปเกรดเป็น Plus หรือ Pro', 'ai_trial_used');
+  if (reason === 'tokens' && lapsed) throw new HttpError(402, 'เลขาตอบคำถามทั่วไปครบสิทธิ์ที่เหลือจาก Pro แล้ว ส่งบิล สลิป หรือพิมพ์บันทึกสั้น ๆ ยังใช้ได้ตามปกติ ต่ออายุเพื่อให้เลขาตอบคำถามได้ทุกเดือน', 'ai_tokens_used');
   // With no refill date (Pro given by hand): said plainly, with where to ask for more.
-  if (reason === 'tokens' && !resetsAt) throw new HttpError(402, 'สิทธิ์ใช้เลขาที่ได้รับหมดแล้ว หากต้องการใช้ต่อ แจ้งทีมงานได้ที่เมนู แจ้งปัญหา', 'ai_tokens_used');
-  if (reason === 'tokens') throw new HttpError(402, `เลขาใช้งานครบสำหรับรอบนี้แล้ว ใช้ได้อีกครั้งวันที่ ${thaiDay(resetsAt!)} จดงานหรือรายจ่ายด้วยข้อความสั้น ๆ ยังใช้ได้ตามปกติ`, 'ai_tokens_used');
+  if (reason === 'tokens' && !resetsAt) throw new HttpError(402, 'เลขาตอบคำถามทั่วไปครบสิทธิ์ที่ได้รับแล้ว ส่งบิล สลิป หรือพิมพ์บันทึกสั้น ๆ ยังใช้ได้ตามปกติ', 'ai_tokens_used');
+  if (reason === 'tokens') throw new HttpError(402, `เลขาตอบคำถามทั่วไปครบสำหรับรอบนี้แล้ว ใช้ได้อีกครั้งวันที่ ${thaiDay(resetsAt!)} ส่งบิล สลิป หรือพิมพ์บันทึกสั้น ๆ ยังใช้ได้ตามปกติ`, 'ai_tokens_used');
   throw new HttpError(503, 'เลขากระรอกพักการใช้งานชั่วคราว กรุณาลองใหม่ภายหลัง', 'ai_daily_cap');
 }
 
@@ -255,8 +255,9 @@ export async function usageStatus(db: AssistantDb, config: AiConfig, userId: str
   const limits = allowance(value, config, now);
   const used = await db.usage(userId, limits.cycle);
   const left = limits.tokenLimit === null ? null : Math.max(0, limits.tokenLimit - used.tokens);
-  // Pro ended and its last month's tokens are gone: an ordinary account again, as far as the app's screens go.
-  if (plan === 'lapsed' && !left) return { enabled: true, plan: 'none', tokensLeft: null, trialLeft: null, resetsAt: null, tokenLimit: null, requestLimit: null };
+  // Pro ended and its last month's allowance is gone: an ordinary account again, which still has เลขา for recording, slips
+  // and the ready answers (owner, 2026-12-03), like every Free account.
+  if (plan === 'lapsed' && !left) return { enabled: true, plan: 'trial', tokensLeft: 0, trialLeft: null, resetsAt: null, tokenLimit: 0, requestLimit: null };
   return {
     enabled: true, plan,
     tokensLeft: left,
@@ -285,8 +286,17 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   if (plan === 'none') throw new HttpError(403, NO_ACCESS, 'ai_pro_only');
   const limits = allowance(value, config, deps.now);
   const requestId = randomUUID();
-  const reserved = await db.reserve({ userId, cycle: limits.cycle, requestId, tokens: limits.requestLimit !== null ? 0 : RESERVE_TOKENS,
+  let reserved = await db.reserve({ userId, cycle: limits.cycle, requestId, tokens: limits.requestLimit !== null ? 0 : RESERVE_TOKENS,
     tokenLimit: limits.tokenLimit, requestLimit: limits.requestLimit, dailyCapUsd: config.dailyCostCapUsd });
+  // Past the hidden AI allowance (owner, 2026-12-03: "ต้องให้เขาใช้เหมือนเดิม เพราะว่าเราต้องบันทึกบิลในเลขากระรอก"): recording by rules,
+  // slips within the plan's count, the ready answers and confirming cards all go on; only an open question for the model
+  // stops (below). The turn keeps a usage row without a limit, so what a slip read costs is still counted, and charges 0.
+  let over: 'tokens' | 'requests' | null = null;
+  if (!reserved.ok && (reserved.reason === 'tokens' || reserved.reason === 'requests')) {
+    over = reserved.reason;
+    reserved = await db.reserve({ userId, cycle: limits.cycle, requestId, tokens: 0, tokenLimit: null, requestLimit: null, dailyCapUsd: config.dailyCostCapUsd });
+  }
+  const refuseOver = () => refuse(over!, limits.resetsAt, plan === 'trial' && !asPlan(value).granted, plan === 'lapsed', Boolean(asPlan(value).signup));
   if (!reserved.ok) refuse(reserved.reason, limits.resetsAt, plan === 'trial' && !asPlan(value).granted, plan === 'lapsed', Boolean(asPlan(value).signup));
   // Hard stop before the start (cost brief, phase 4/7): a request that could take the app past its daily cap is refused
   // now, instead of being started and cut off. Sonnet requests can reach about $0.12 (a first-of-the-hour cache write).
@@ -494,6 +504,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     } else if (slipTry?.reply) {
       reply = slipTry.reply;
     } else {
+    if (over) refuseOver();
     const tokensLeft = limits.tokenLimit === null ? undefined : Math.max(0, limits.tokenLimit - reserved.usedTokens + RESERVE_TOKENS);
     // Off unless the owner pressed the button; a read error counts as off.
     const smartForLight = (await db.smartForLight?.().catch(() => false)) === true;

@@ -127,9 +127,9 @@ test('a ส่งแล้ว press reaches the assistant after the account and 
   const reply = await handleAssistantMessage('U1', 'deliver:done:job-1', 'op-deliver', deps as never);
   assert.deepEqual(calls, ['deliver:done']);
   assert.equal((reply?.[0] as { text?: string })?.text, 'ok');
-  const expired = await handleAssistantMessage('U1', 'deliver:done:job-1', 'op-deliver-2', { ...deps, async isProUser() { return false; } } as never);
-  assert.match(JSON.stringify(expired), /แพ็กเกจของบัญชีนี้หมดอายุ/);
-  assert.deepEqual(calls, ['deliver:done']);
+  // Without a paid plan the press works the same (owner, 2026-12-03).
+  const free = await handleAssistantMessage('U1', 'deliver:done:job-1', 'op-deliver-2', { ...deps, async isProUser() { return false; } } as never);
+  assert.doesNotMatch(JSON.stringify(free), /แพ็กเกจของบัญชีนี้หมดอายุ/);
 });
 
 test('the email: work to deliver above the money due; a morning with only deliveries has its own heading and subject', async () => {

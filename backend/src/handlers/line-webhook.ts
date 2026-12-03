@@ -6,7 +6,7 @@ import crypto from 'crypto';
 import { supabaseAdmin } from '../config/supabase.js';
 import { findUserByLineId, getQuickReply, handleAssistantMessage, isProUser, prefetchLinkedContext } from '../services/lineAssistant.js';
 import { buildConnectFirst, buildLineHello, buildLineWelcome } from '../services/lineLinkCards.js';
-import { freeMonthlyTokens, lineSignupOn } from '../services/lineFirst.js';
+import { lineSignupOn } from '../services/lineFirst.js';
 import { TRY_POSTBACK, parseTry, type UseType } from '../services/lineTry.js';
 import type { LineMessage } from '../services/line.js';
 import { toneLineMessages } from '../services/lineTone.js';
@@ -234,7 +234,8 @@ export async function welcomeAfterLink(lineUserId: string, deps = { findUserByLi
   try {
     const user = await deps.findUserByLineId(lineUserId);
     // With the free monthly allowance on (services/lineFirst.ts), an account without Pro chats too: same welcome.
-    pro = !!user && (freeMonthlyTokens() > 0 || await deps.isProUser(user.user_id));
+    // Every account chats with เลขา in LINE (owner, 2026-12-03): the same welcome for all.
+    pro = !!user;
     const cards = await import('../services/lineSheetCards.js');
     sheets = !!user && (cards.sheetsForNewcomers() || await cards.sheetsOpenFor(user.user_id).catch(() => false));
   } catch {

@@ -272,14 +272,8 @@ for (const dark of [false, true]) {
     await expect(win(page).locator('.kfw-welcome h3')).toHaveText(GREETING);
     await expect(win(page).locator('.kfw-welcome p')).toHaveText(/ครับ$/);
     await expect(win(page).getByText(/สวัสดีครับ คุณ/)).toHaveCount(0);
-    // Krarok Tokens for everyone, as a ring in the header's top-left corner, clear of the squirrel and its name.
-    const token = win(page).locator('.kfw-head .kfw-token');
-    await expect(token).toBeVisible();
-    await expect(token).toHaveText(/^\d+%$/);
-    await expect(token.locator('svg.asx-ring')).toHaveCount(1);
-    const ring = await rectOf(page, '.kfw-token');
-    expect(ring.x).toBeLessThan(w.x + 80);
-    expect(overlaps(ring, perch) || overlaps(ring, name)).toBe(false);
+    // No usage meter in the header (owner, 2026-12-03).
+    await expect(win(page).locator('.kfw-head .kfw-token')).toHaveCount(0);
     // The name is said once (the capsule). One mic in the composer (owner, 2026-10-27), as in the full chat.
     await expect(win(page).getByText('เลขากระรอก', { exact: true })).toHaveCount(1);
     await expect(win(page).locator('.asx-buddy-composer .asx-mic')).toHaveCount(1);

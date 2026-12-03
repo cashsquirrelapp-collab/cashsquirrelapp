@@ -216,10 +216,9 @@ test('a button press reaches the assistant and is recorded without the model', a
   const reply = await handleAssistantMessage('U1', `due:paid:${JOB}`, 'op-due', deps);
   assert.deepEqual(calls, ['due:paid']);
   assert.equal((reply?.[0] as { text?: string })?.text, 'ok');
-  // An expired account still gets the renewal prompt first.
-  const expired = await handleAssistantMessage('U1', `due:paid:${JOB}`, 'op-due-2', { ...deps, async isProUser() { return false; } });
-  assert.match(json(expired), /แพ็กเกจของบัญชีนี้หมดอายุ/);
-  assert.deepEqual(calls, ['due:paid']);
+  // An account without a paid plan records the same way (owner, 2026-12-03): no renewal prompt.
+  const free = await handleAssistantMessage('U1', `due:paid:${JOB}`, 'op-due-2', { ...deps, async isProUser() { return false; } });
+  assert.doesNotMatch(json(free), /แพ็กเกจของบัญชีนี้หมดอายุ/);
 });
 
 // Owner, 2026-11-27 (payment reminders, step 1): after ยังไม่ได้, เลขา offers a reminder with quick replies for the ending;

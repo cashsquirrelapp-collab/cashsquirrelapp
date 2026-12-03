@@ -319,11 +319,12 @@ test('one token pool: an answer in LINE and one in the app draw on the same allo
 test('LINE: a low balance is shown under the answer; a used-up pool is refused in LINE as in the app', async () => {
   const { state, ask } = await linePool({ AI_PRO_TOKENS_PER_CYCLE: '10' });
   const first = await ask('ใครค้างจ่ายบ้าง');
-  assert.match(JSON.stringify(first!.messages), /การใช้งานเลขารอบนี้เหลือ 40% \(ใช้ร่วมกับในแอป\)/);
+  // No usage line under answers since 2026-12-03.
+  assert.doesNotMatch(JSON.stringify(first!.messages), /การใช้งานเลขารอบนี้เหลือ/);
   await handleMessage(state.db, { config: config({ AI_ADMINS_ONLY: 'false', AI_PRO_TOKENS_PER_CYCLE: '10' }), fetchImpl: geminiReplies(text('ตอบในแอปครับ')) }, USER, 'pro', { text: 'อีกนิด' });
   const refused = await ask('สรุปเดือนนี้');
   // 'pro' with no end date is Pro given by hand: one allowance with no refill date (owner, 2026-10-30)
-  assert.match(refused!.text, /สิทธิ์ใช้เลขาที่ได้รับหมดแล้ว/);
+  assert.match(refused!.text, /ครบสิทธิ์ที่ได้รับแล้ว/);
 });
 
 test('LINE: too many messages in a minute get the same polite refusal as the app, without an AI call', async () => {

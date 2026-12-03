@@ -76,7 +76,8 @@ test('a paused account is stopped before Pro is considered, with the same messag
 test('an expired account gets the renewal prompt, not the data', async () => {
   const deps = dependencies([], { pro: false });
   const reply = await handleAssistantMessage('Uline', 'สรุปเดือนนี้', 'op-4', deps, prefetchLinkedContext('Uline', deps));
-  assert.match(text(reply), /แพ็กเกจของบัญชีนี้หมดอายุ/);
+  // Every account chats with เลขา in LINE since 2026-12-03: no renewal prompt in place of the answer.
+  assert.doesNotMatch(text(reply), /แพ็กเกจของบัญชีนี้หมดอายุ/);
 });
 
 test('a failed user lookup is reported as a temporary problem, never as "not linked"', async () => {

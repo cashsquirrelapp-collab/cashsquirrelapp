@@ -35,7 +35,6 @@ import { handleDueDraftText } from './lineCollectionDraft.js';
 import { decodeDeliverAction, handleDeliverAction } from './lineDeliveryActions.js';
 import { decodeWht50Action, handleWht50Action } from './lineWht50Reminders.js';
 import { stagingOwnerAccount } from '../repositories/stagingOwner.js';
-import { freeMonthlyTokens } from './lineFirst.js';
 import {
   JobRow,
   ExpenseRow,
@@ -1417,9 +1416,8 @@ async function handleAssistantMessageInner(
   // processed, so the bot never keeps working indefinitely for an expired account.
   // With the free monthly allowance on (owner, 2026-11-13), accounts without Pro chat too; เลขา's own token check stops
   // them when the month's tokens run out.
-  if (!freeMonthlyTokens() && !(linked?.pro ? settledValue(linked.pro) : await dependencies.isProUser(user.user_id))) {
-    return buildRenewalMessage(user);
-  }
+  // Every account chats with เลขา in LINE since 2026-12-03; what the model may answer is held by the hidden allowance, and
+  // recording by rules and slips within the plan's count never stop.
 
   const trimmed = text.trim();
   // บันทึกทั้งหมด / ดูทีละใบ / ยกเลิกทั้งหมด on the one card for several pictures (lineFormat.ts cardGroupMessage).

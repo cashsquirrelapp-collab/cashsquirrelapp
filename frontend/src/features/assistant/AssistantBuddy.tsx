@@ -590,14 +590,8 @@ export default function AssistantBuddy({ mobile, page, pageName, userName, hidde
   };
 
   const level = balance ? tokenLevel(balance) : 'ok';
-  const tokenCorner = balance && (
-    <span className={`kfw-token is-${level}`} role="img" title={tr("การใช้งานเลขา")}
-      aria-label={live ? tr("การใช้งานเลขาเหลือ {0}%", balanceShare(balance)) : tr("การใช้งานเลขาเหลือ {0}% (ข้อมูลตัวอย่าง)", balanceShare(balance))}>
-      {/* A share, never a number of tokens (owner, 2026-12-03). */}
-      <TokenRing share={balance.total ? balance.remaining / balance.total : 0} size={18} stroke={2.6} level={level} />
-      <span>{balanceShare(balance)}%</span>
-    </span>
-  );
+  // No usage meter (owner, 2026-12-03): plans are told in bills, documents and space, never tokens or a share.
+  const tokenCorner = null;
   // The time of day and a question about what this person does most, worked out again each time the chat opens, instead of
   // "สวัสดีครับ คุณ…" every time (owner, 2026-10-27); phones too since "ทำในมือถือด้วยนะ".
   const hello = React.useMemo(() => greetingNow(accountId, page), [accountId, page, open]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -208,14 +208,14 @@ test('pkg51 email exceptions survive rollback using verified email, without gran
     assert.equal((await request(A, body)).status, 200);
     assert.equal((await request(B, body)).body.code, 'ai_disabled');
   }
-  membership = 'free';
-  assert.equal((await request(A)).body.enabled, false);
-  for (const body of [chat, voice]) assert.equal((await request(A, body)).body.code, 'ai_pro_only');
   assert.equal(providerCalls, 2); assert.ok(reservations.every(row => row.p_user_id === A));
 });
 
-test('free and revoked accounts cannot use chat/voice despite editable metadata claiming admin or Pro', async () => {
-  for (const member of ['free', 'revoked'] as const) {
+test('a free account has เลขา on the free allowance (owner, 2026-12-03); a revoked one cannot use chat/voice despite editable metadata', async () => {
+  membership = 'free';
+  const free = await request(A);
+  assert.deepEqual([free.status, free.body.enabled, free.body.plan, free.body.tokenLimit], [200, true, 'trial', 0]);
+  for (const member of ['revoked'] as const) {
     membership = member;
     const status = await request(A);
     assert.deepEqual([status.status, status.body.enabled, status.body.plan, status.body.tokensLeft], [200, false, 'none', null]);
@@ -240,10 +240,10 @@ test('tokens the owner gave open เลขา for a free account in a bucket of 
   const out = await request(A, chat);
   assert.equal(out.status, 402);
   assert.equal(out.body.code, 'ai_tokens_used');
-  assert.match(out.body.error, /สิทธิ์ใช้เลขาที่ได้รับหมดแล้ว/);
+  assert.match(out.body.error, /ครบสิทธิ์ที่ได้รับแล้ว/);
   reserveFailure = undefined;
   // Another account gets nothing from A's grants; a Pro ban stops them too.
-  assert.equal((await request(B)).body.plan, 'none');
+  assert.equal((await request(B)).body.tokenLimit, 0);
   membership = 'revoked';
   assert.equal((await request(A)).body.plan, 'none');
   // Paid Pro: this cycle's grants on top of the monthly allowance.
@@ -256,9 +256,8 @@ test('tokens the owner gave open เลขา for a free account in a bucket of 
 test('a team admin gets no Pro and no tokens of its own; tokens the owner gives open เลขา (owner, 2026-11-04)', async () => {
   membership = 'team';
   const status = await request(A);
-  assert.deepEqual([status.status, status.body.enabled, status.body.plan, status.body.tokensLeft], [200, false, 'none', null]);
-  for (const body of [chat, voice]) assert.equal((await request(A, body)).status, 403);
-  assert.equal(reservations.length, 0);
+  // An ordinary account with เลขา for recording and slips (owner, 2026-12-03); no Pro allowance of its own.
+  assert.deepEqual([status.status, status.body.enabled, status.body.plan, status.body.tokenLimit], [200, true, 'trial', 0]);
   given = [{ id: 'grant-team-1', tokens: 500, at: '2026-11-04T05:00:00Z' }];
   const granted = await request(A);
   assert.deepEqual([granted.body.enabled, granted.body.plan, granted.body.tokenLimit, granted.body.tokensLeft], [true, 'trial', 500, 490]);

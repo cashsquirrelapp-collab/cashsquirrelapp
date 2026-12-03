@@ -274,7 +274,8 @@ test('a free account opens the form while the free allowance is on; with it off 
     delete process.env.FREE_MONTHLY_TOKENS;
     const shut = response();
     await freeHandler({})({ method: 'POST', body: { idToken: 't', action: 'load-draft', draftKind: 'document', draftKey: stored.id } } as any, shut.res);
-    assert.deepEqual([shut.state.status, shut.state.body.error], [403, 'ฟีเจอร์นี้ต้องใช้แพ็กเกจ Pro'], 'free account, free allowance off');
+    // The forms are every account's since 2026-12-03 (owner): open with the allowance off too.
+    assert.equal(shut.state.status, 200, 'free account, free allowance off');
   } finally {
     if (before === undefined) delete process.env.FREE_MONTHLY_TOKENS; else process.env.FREE_MONTHLY_TOKENS = before;
   }

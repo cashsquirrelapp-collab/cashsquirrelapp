@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { isProUser } from '../services/lineAssistant.js';
-import { freeMonthlyTokens } from '../services/lineFirst.js';
 import { rateLimit } from '../security/rateLimit.js';
 import type { VercelRequest, VercelResponse } from '../http/types.js';
 import {
@@ -167,8 +166,9 @@ const documentForm = z.object({
 }).strict();
 
 /** The LINE forms are open to an account when the LINE chat is: everyone while the free allowance is on, else Pro. */
-async function formsOpen(userId: string, dependencies: LiffSubmitDependencies): Promise<boolean> {
-  return freeMonthlyTokens() > 0 || await dependencies.isProUser(userId);
+async function formsOpen(_userId: string, _dependencies: LiffSubmitDependencies): Promise<boolean> {
+  // Every account records through the LINE forms (owner, 2026-12-03); no AI is used by a form.
+  return true;
 }
 
 async function handleDocumentDraft(body: Record<string, unknown>, user: UserRow, lineUserId: string, res: VercelResponse, dependencies: LiffSubmitDependencies): Promise<void> {

@@ -144,7 +144,7 @@ for (const kind of ['job', 'expense'] as const) {
     assert.equal(state.status, 200);
     assert.deepEqual(state.body, { ok: true });
     assert.equal(calls.rateLimit, 1);
-    assert.equal(calls.pro, 1);
+    assert.equal(calls.pro, 0); // every account records through the forms (2026-12-03)
     assert.equal(calls.jobs, kind === 'job' ? 1 : 0);
     assert.equal(calls.expenses, kind === 'expense' ? 1 : 0);
     assert.equal(calls.sends, 1);

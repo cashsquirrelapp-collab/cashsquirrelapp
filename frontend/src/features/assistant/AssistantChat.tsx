@@ -369,7 +369,9 @@ export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = f
   const gate = preview === 'trialExpired' ? 'trial' : preview === 'proRequired' || (!isPro && !lapsed) ? 'pro' : null;
   // Without Pro the chat is a try mode: preset questions answer, typed questions ask for Pro. With Pro, an
   // empty token cycle stops sending.
-  const blocked = !gate && level === 'empty';
+  // Never stopped by the allowance (owner, 2026-12-03): recording, slips and confirming go on when it is used up; the
+  // server says so for an open question only.
+  const blocked = false as boolean;
   const pendingConfirmation = !inLine && confirmationCommand('ยืนยัน', messages, confirmStates) !== null;
   // The real เลขากระรอก (live transport): no sample labels. The trial has no refill date.
   const live = Boolean(transport.live);
@@ -1132,7 +1134,7 @@ export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = f
             {!floating && mobile && onBack && <button type="button" className="asx-icon-btn lg-glass" onClick={onBack} aria-label={tr("กลับไปเมนู")} title={tr("กลับไปเมนู")}><ArrowLeft size={19} /></button>}
             {/* With the history hidden, the way out moves here, so the chat never traps anyone. */}
             {!floating && !mobile && onExit && (!sidebarOpen || overlaySidebar) && <button type="button" className="asx-icon-btn lg-glass" onClick={onExit} aria-label={tr("กลับ")} title={tr("ออกจากเลขากระรอก")}><ArrowLeft size={19} /></button>}
-            {!gate && !mobile && tokenAnchor}
+            {/* No usage meter (owner, 2026-12-03: "ไม่ต้องกำหนดโทเค็นแล้ว"): plans are told in bills, documents and space. */}
             {(!sidebarOpen || overlaySidebar) && (
               <button type="button" className="asx-icon-btn lg-glass asx-has-dot" onClick={toggleSidebar} aria-label={tr("ประวัติและค้นหาแชต")} title={tr("ประวัติและค้นหาแชต")} aria-expanded={sidebarOpen}><PanelLeft size={19} />{mobile && unread > 0 && <span className="asx-dot" aria-hidden="true" />}</button>
             )}
@@ -1161,7 +1163,7 @@ export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = f
                 <Bell size={18} />{unread > 0 && <span className="asx-badge" aria-hidden="true">{unread}</span>}
               </button>
             )}
-            {!gate && mobile && tokenAnchor}
+
             <div className="asx-pop-anchor">
               <button ref={menuBtnRef} type="button" className="asx-icon-btn lg-glass" onClick={() => { placeUnder(menuBtnRef.current); setMenuOpen(open => !open); setTokenOpen(false); }} aria-expanded={menuOpen} aria-haspopup="menu" aria-label={tr("จัดการแชต")} title={tr("จัดการแชต")}>
                 <MoreHorizontal size={19} />
@@ -1224,7 +1226,6 @@ export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = f
               {/* Computer and iPad: one iOS-style grouped list with a section title (owner, 2026-10-24); phones keep their tiles. */}
               {/* Owner's design (2026-11-26): the greeting in the middle on a soft glow, the four buttons down by the message box;
                   with no tokens left a red line says when they come back and the buttons stay, greyed. */}
-              {level === 'empty' && !gate && <p className="asx-welcome-empty" role="status">{refill ? tr("ใช้งานเลขาครบแล้ว · ใช้ได้อีกครั้ง {0}", refill) : tr("สิทธิ์ใช้เลขาที่ได้รับหมดแล้ว")}</p>}
               <h3 className="asx-prompts-head" aria-hidden="true">{tr("คำถามแนะนำ")}</h3>
               <div className="asx-prompts" role="group" aria-label={tr("คำถามแนะนำ")}>
                 {SUGGESTIONS.map(({ label, ask, icon }) => {
@@ -1356,12 +1357,6 @@ export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = f
                   <button type="button" className="asx-link-btn" onClick={onUpgrade}>{tr("ดูแพ็กเกจ Pro")}</button>
                 </p>
               )}
-              {!gate && level !== 'ok' && !(welcome && level === 'empty') && (
-                <p className={`asx-notice is-${level}`} role="status">
-                  <AlertCircle size={15} />
-                  {level === 'empty' ? (refill ? tr("รอบนี้ใช้งานเลขาครบแล้ว · ใช้ได้อีกครั้ง {0}", refill) : tr("สิทธิ์ใช้เลขาที่ได้รับหมดแล้ว")) : tr("ใกล้ใช้งานครบสำหรับรอบนี้")}
-                </p>
-              )}
               {inLine && !busy && (
                 <div className="asx-quick" role="group" aria-label={tr("ตอบกลับด่วน")}>
                   {LINE_QUICK_REPLIES.map(label => <button key={label} type="button" onClick={() => send(tr(label), true)}>{tr(label)}</button>)}
@@ -1398,7 +1393,7 @@ export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = f
                 )}
                 <label htmlFor="asx-message" className="asx-sr">{tr("ข้อความถึงเลขากระรอก")}</label>
                 <textarea id="asx-message" ref={inputRef} rows={1} value={draft} maxLength={MAX_MESSAGE} disabled={blocked && !pendingConfirmation}
-                  placeholder={blocked && pendingConfirmation ? tr('พิมพ์ยืนยันหรือยกเลิกรายการ') : level === 'empty' ? (refill ? tr("ใช้งานครบแล้ว รอรอบใหม่") : tr("สิทธิ์ใช้เลขาที่ได้รับหมดแล้ว")) : mobile && !blocked ? PHONE_HINTS[hintAt % PHONE_HINTS.length]() : tr("ถามเลขากระรอกได้เลย")}
+                  placeholder={blocked && pendingConfirmation ? tr('พิมพ์ยืนยันหรือยกเลิกรายการ') : mobile && !blocked ? PHONE_HINTS[hintAt % PHONE_HINTS.length]() : tr("ถามเลขากระรอกได้เลย")}
                   onFocus={() => { if (mode === 'sleeping' || mode === 'greeting') setMode(draft ? 'listening' : 'awake'); }}
                   onChange={event => onDraft(event.target.value)}
                   onPaste={event => { const pasted = event.clipboardData?.files; if (pasted?.length && live && !busy && !blocked) { event.preventDefault(); void pickFiles(pasted); } }}

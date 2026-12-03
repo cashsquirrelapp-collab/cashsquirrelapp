@@ -1444,7 +1444,8 @@ export default function App() {
   /** Plus or Pro: เลขา on a paid allowance and the 08:00 reminders. */
   const hasPaidPlan = planTier !== 'free';
   /** LINE and เลขา are open to every account while the free monthly allowance is on (owner, 2026-11-15). */
-  const lineOpen = hasPaidPlan || freeMonthlyTokens > 0;
+  // LINE and เลขา are open to every account (owner, 2026-12-03: "ต้องให้เขาใช้เหมือนเดิม").
+  const lineOpen = true;
   const paidBadge = isPlus ? 'PLUS' : 'PRO';
   // The plans menu asks free and trial accounts to upgrade; paying members see the plan's name (owner, 2026-10-28).
   const navLabelKey = (item: { key: string; labelKey: string }) => (item.key === 'plans' && isPaidActive ? 'nav.plansMember' : item.labelKey);

@@ -91,9 +91,14 @@ export async function assistantPlan(user: User, now = Date.now()): Promise<PlanI
   if (gift) return { plan: 'trial', tokens: gift.tokens, bucket: gift.bucket, signup: true, ...(grants ? { grants } : {}) };
   // Free accounts chat on a monthly allowance when it is switched on (owner, 2026-11-13: 200 tokens a month; services/
   // lineFirst.ts). The plan stays 'trial' for the app's chat switch; customers never see the word.
+  // Every Free account has เลขา (owner, 2026-12-03: "ต้องให้เขาใช้เหมือนเดิม เพราะว่าเราต้องบันทึกบิลในเลขากระรอก"): recording by rules, slips
+  // within the plan's count and the ready answers never use the allowance; FREE_MONTHLY_TOKENS (0 when unset) is only the
+  // hidden allowance for open questions answered by the model.
   const free = freeMonthlyTokens();
   if (free) return { plan: 'trial', tokens: free, bucket: freeBucket(new Date(now)), free: true, ...(grants ? { grants } : {}) };
-  return grantedOnly(grants);
+  // Tokens the owner gave keep their own bucket that never refills (owner, 2026-11-04).
+  if (grants?.length) return grantedOnly(grants);
+  return { plan: 'trial', tokens: 0, bucket: freeBucket(new Date(now)), free: true };
 }
 
 /**

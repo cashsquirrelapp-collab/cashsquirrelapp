@@ -43,7 +43,8 @@ test('after linking, the webhook welcomes with the version for the account plan'
   const pro = await welcomeAfterLink('U1', { findUserByLineId: async () => user, isProUser: async () => true, getQuickReply: quick }) as any;
   assert.ok(pro.quickReply && JSON.stringify(pro).includes('openAddJob'));
   const free = await welcomeAfterLink('U1', { findUserByLineId: async () => user, isProUser: async () => false, getQuickReply: quick }) as any;
-  assert.ok(!free.quickReply && JSON.stringify(free).includes('/plans'));
+  // Every account chats with เลขา in LINE (owner, 2026-12-03): the same welcome.
+  assert.ok(free.quickReply && JSON.stringify(free).includes('openAddJob'));
   const broken = await welcomeAfterLink('U1', { findUserByLineId: async () => { throw new Error('db down'); }, isProUser: async () => true, getQuickReply: quick }) as any;
   assert.ok(JSON.stringify(broken).includes('ยินดีต้อนรับครับ') && !broken.quickReply, 'a failed lookup still welcomes, promising nothing extra');
 });

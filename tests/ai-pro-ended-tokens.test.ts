@@ -62,7 +62,8 @@ test('pro ended: the status shows what is left; once it is gone the account is o
   assert.deepEqual([status.plan, status.tokensLeft, status.resetsAt], ['lapsed', config.proTokensPerCycle - 1150, null]);
   assert.deepEqual(some.cycles, ['2026-10-15']);
   const gone = await usageStatus(db(config.proTokensPerCycle), config, A, { plan: 'lapsed', periodEnd: END }, AFTER);
-  assert.equal(gone.plan, 'none');
+  // Gone: an ordinary account again, which still has เลขา for recording and slips (owner, 2026-12-03).
+  assert.deepEqual([gone.plan, gone.tokensLeft], ['trial', 0]);
   assert.match(tokenBalanceText(status), /Pro หมดอายุแล้ว ยังใช้เลขาได้จนครบสิทธิ์ที่เหลือ/);
 });
 

@@ -141,12 +141,12 @@ test('direct LINE chat fails closed when the lifecycle checker unexpectedly reje
   }
 });
 
-test('expired direct LINE chat links to the authenticated Plans route after lifecycle access passes', async () => {
+test('an account without a paid plan goes past the lifecycle checks to เลขา, with no renewal prompt (owner, 2026-12-03)', async () => {
   const events: string[] = [];
   const dependencies = assistantDependencies(events, lifecycle(events), false);
 
   const messages = await handleAssistantMessage('U-line-user', 'ต่ออายุ', undefined, dependencies);
 
-  assert.match(firstText(messages), /https:\/\/preview\.example\.test\/plans(?:\s|$)/);
-  assert.deepEqual(events, ['find', 'access', 'auth', 'durable', 'pro']);
+  assert.doesNotMatch(JSON.stringify(messages ?? []), /แพ็กเกจของบัญชีนี้หมดอายุ/);
+  assert.deepEqual(events.slice(0, 4), ['find', 'access', 'auth', 'durable']);
 });
