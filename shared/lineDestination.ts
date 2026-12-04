@@ -1,4 +1,4 @@
-const APP_PATHS = new Set(['/', '/app', '/jobs', '/report', '/receivables', '/incomeExpense', '/vault', '/line-documents', '/wht50', '/calendar', '/invoice', '/assistant', '/plans']);
+const APP_PATHS = new Set(['/', '/app', '/jobs', '/report', '/receivables', '/incomeExpense', '/vault', '/line-documents', '/wht50', '/calendar', '/invoice', '/assistant', '/plans', '/feedback']);
 const DOCUMENT_TYPES = new Set(['quotation', 'invoice', 'receipt', 'taxInvoice']);
 
 /** A destination is navigation only; it never grants access to the named document. */

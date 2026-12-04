@@ -52,3 +52,13 @@ test('LINE limits: at most 13 quick replies, labels of 20 characters or fewer; t
   for (const text of ['บันทึก', ' บันทึก ', 'ส่งสลิป / ใบเสร็จ', 'ส่งใบเสร็จ', 'ออกเอกสาร']) assert.ok(isLineFeatureShortcut(text), text);
   assert.equal(isLineFeatureShortcut('บันทึกงาน'), false, 'บันทึกงาน stays with the record flow');
 });
+
+test('ติดต่อซัพพอร์ต (owner, 2026-12-04): the menu tile and the words people type bring the card that opens แจ้งปัญหา', () => {
+  for (const text of ['ติดต่อซัพพอร์ต', 'แจ้งปัญหา', 'ติดต่อทีมงาน', 'ติดต่อเรา']) assert.ok(isLineFeatureShortcut(text), text);
+  const card = JSON.stringify(reply('ติดต่อซัพพอร์ต'));
+  assert.match(card, /ติดต่อทีมงาน/);
+  assert.ok(card.includes(encodeURIComponent('/feedback')), 'the button opens the แจ้งปัญหา page through LINE');
+  // ดูแพ็กเกจ, the tile's message, brings the plan cards in the chat.
+  assert.ok(isLineFeatureShortcut('ดูแพ็กเกจ'));
+  assert.ok(JSON.stringify(buildLineFeatureShortcut('ดูแพ็กเกจ', [], new Date('2026-12-04T03:00:00Z'))).includes(encodeURIComponent('/plans')), 'its buttons open the plans page');
+});

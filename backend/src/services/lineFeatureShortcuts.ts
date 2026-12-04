@@ -13,7 +13,7 @@ export interface LineFeatureContext {
 }
 
 const normalize = (text: string) => text.normalize('NFKC').trim().replace(/\s+/g, '').toLocaleLowerCase();
-const commands: Record<string, 'vault' | 'wht50' | 'extras' | 'help' | 'invoice' | 'calendar' | 'upload' | 'record' | 'slip' | 'plans'> = {
+const commands: Record<string, 'vault' | 'wht50' | 'extras' | 'help' | 'invoice' | 'calendar' | 'upload' | 'record' | 'slip' | 'plans' | 'support'> = {
   คลังเอกสาร: 'vault', เอกสารของฉัน: 'vault',
   '50ทวิ': 'wht50', ใบ50ทวิ: 'wht50', ติดตาม50ทวิ: 'wht50',
   เมนูเพิ่มเติม: 'extras', เมนูอื่นๆ: 'extras',
@@ -24,6 +24,9 @@ const commands: Record<string, 'vault' | 'wht50' | 'extras' | 'help' | 'invoice'
   // The LINE menu's บันทึก and ส่งสลิป tiles (owner, 2026-11-14; lineRichMenus.ts 2026-11-14m).
   บันทึก: 'record', บันทึกรายการ: 'record',
   ส่งสลิป: 'slip', 'ส่งสลิป/ใบเสร็จ': 'slip', ส่งใบเสร็จ: 'slip',
+  // The LINE menu's ติดต่อซัพพอร์ต tile (owner, 2026-12-04: "ช่องติดต่อซัพพอร์ตด้วยเวลาจะแจ้งปัญหา").
+  ติดต่อซัพพอร์ต: 'support', ซัพพอร์ต: 'support', ติดต่อทีมงาน: 'support', ติดต่อเรา: 'support', ติดต่อแอดมิน: 'support',
+  แจ้งปัญหา: 'support', แจ้งปัญหาการใช้งาน: 'support', ติดต่อ: 'support',
   // Plus / Pro (owner, 2026-11-16): the card with both plans and a button each (services/lineUpgrade.ts).
   แพ็กเกจ: 'plans', ดูแพ็กเกจ: 'plans', สมัครแพ็กเกจ: 'plans', สมัครสมาชิก: 'plans', อัปเกรด: 'plans', อัพเกรด: 'plans',
   สมัครpro: 'plans', สมัครplus: 'plans', เติมpro: 'plans', ราคาpro: 'plans', ราคาแพ็กเกจ: 'plans',
@@ -99,6 +102,14 @@ export function buildLineFeatureShortcut(
   if (!command) return null;
   // The Pro poster, then the plans side by side (owner, 2026-11-16).
   if (command === 'plans') return buildLineUpgradeMessages('menu', now);
+  // ติดต่อซัพพอร์ต: the แจ้งปัญหา page, where the team answers in the same thread (features/feedback).
+  if (command === 'support') return lineCard({
+    title: 'ติดต่อทีมงาน', subtitle: 'แจ้งปัญหา สอบถาม หรือเสนอไอเดีย', character: 'guide', altText: 'ติดต่อทีมงานผ่านหน้าแจ้งปัญหา',
+    body: [paragraph('เล่าปัญหาหรือคำถามในหน้าแจ้งปัญหา ทีมงานจะตอบกลับในหน้าเดียวกัน'),
+      lineSection('คำถามเรื่องการใช้งานทั่วไป พิมพ์ถามเลขาในแชทนี้ได้ทันที')],
+    footer: lineAppLink('/feedback', 'แจ้งปัญหา'),
+    note: 'เปิดด้วยบัญชีที่คุณเชื่อมกับ LINE ไว้',
+  });
   if (command === 'extras') {
     const links = [
       { type: 'button', style: 'primary', height: 'sm', margin: 'md', color: C.accent, action: { type: 'message', label: 'ดูแพ็กเกจ Plus / Pro', text: 'แพ็กเกจ' } },

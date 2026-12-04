@@ -23,7 +23,10 @@ import { isOwnerUserId } from '../repositories/roles.js';
 // (scripts/line-menu/render-members.mjs); บันทึก, ส่งสลิป and ออกเอกสาร answer in the chat (lineFeatureShortcuts.ts).
 // กำลังดำเนินงาน and แนบเอกสาร left the menu: typing them still works, and a picture sent in the chat is kept as before.
 // Every linked chat gets the same six tiles; the admin menu keeps its own name so the publishing stays as it is.
-export const MENU_VERSION = '2026-12-03j';
+// 2026-12-04s (owner: "ปุ่มเมนูมีแบบช่องติดต่อซัพพอร์ตด้วย ... ปุ่มแพ็กเกจเวลากดให้ขึ้นเข้ามาในแชทไลน์เลย"): สรุปเดือนนี้'s tile split,
+// ติดต่อซัพพอร์ต under it (scripts/line-menu/2026-12-04); ดูแพ็กเกจ sends a message, answered in the chat with the plan cards
+// whose buttons open the website.
+export const MENU_VERSION = '2026-12-04s';
 // With sign-up in LINE on (LINE_SIGNUP, owner 2026-11-13), a chat without an account gets its own small menu as LINE's
 // default: เริ่มใช้งาน, คุยกับเลขา (answered with the connect-first card since 2026-11-15), รู้จักกระรอก. Every linked chat then
 // gets the members' menu attached to it (its pictures unchanged). With sign-up off, nothing changes.
@@ -36,7 +39,7 @@ const CHRISTMAS_UNTIL = Date.parse('2026-12-28T00:00:00+07:00');
 export const menuSeason = (now = Date.now()): 'christmas' | '' => (now >= CHRISTMAS_FROM && now < CHRISTMAS_UNTIL ? 'christmas' : '');
 const tag = (now?: number) => (menuSeason(now) ? `${MENU_VERSION} xmas` : MENU_VERSION);
 const nameOf = (kind: MenuKind, now?: number) => ({ everyone: `กระรอกตุนเงิน ทุกบัญชี ${tag(now)}`, admin: `กระรอกตุนเงิน แอดมิน ${tag(now)}`, guest: `กระรอกตุนเงิน ยังไม่สมัคร ${MENU_VERSION}` })[kind];
-const imageOf = (kind: MenuKind, now?: number) => (kind === 'guest' ? '/line/richmenu-guest-2026-11-13.jpg' : menuSeason(now) ? '/line/richmenu-members-xmas-2026.jpg' : '/line/richmenu-members-2026-12-03.jpg');
+const imageOf = (kind: MenuKind, now?: number) => (kind === 'guest' ? '/line/richmenu-guest-2026-11-13.jpg' : menuSeason(now) ? '/line/richmenu-members-xmas-2026-12-04.jpg' : '/line/richmenu-members-2026-12-04.jpg');
 /** The tile the guest menu's คุยกับเลขา sends (line-webhook.ts answers it with the connect-first card). */
 export const GUEST_CHAT_TEXT = 'คุยกับเลขา';
 type MenuIds = Record<'everyone' | 'admin', string> & { guest?: string };
@@ -79,8 +82,9 @@ export function menuPayload(kind: MenuKind, liffId: string) {
   const bottom = [
     { bounds: { x: 0, y: 1120, width: 725, height: 566 }, action: { type: 'uri', label: 'เปิดแอป', uri: liff('/app') } },
     { bounds: { x: 725, y: 1120, width: 725, height: 566 }, action: { type: 'uri', label: 'ออกเอกสาร', uri: liff('/invoice?hint=new') } },
-    { bounds: { x: 1450, y: 1120, width: 526, height: 566 }, action: { type: 'message', label: 'สรุปเดือนนี้', text: 'สรุปเดือนนี้' } },
-    { bounds: { x: 1976, y: 1120, width: 524, height: 566 }, action: { type: 'uri', label: 'ดูแพ็กเกจ', uri: liff('/plans') } },
+    { bounds: { x: 1450, y: 1120, width: 526, height: 283 }, action: { type: 'message', label: 'สรุปเดือนนี้', text: 'สรุปเดือนนี้' } },
+    { bounds: { x: 1450, y: 1403, width: 526, height: 283 }, action: { type: 'message', label: 'ติดต่อซัพพอร์ต', text: 'ติดต่อซัพพอร์ต' } },
+    { bounds: { x: 1976, y: 1120, width: 524, height: 566 }, action: { type: 'message', label: 'ดูแพ็กเกจ', text: 'ดูแพ็กเกจ' } },
   ];
   return { size: { width: 2500, height: 1686 }, selected: true, name: nameOf(kind), chatBarText: 'เลขาการเงิน', areas: [...top, ...bottom] };
 }
