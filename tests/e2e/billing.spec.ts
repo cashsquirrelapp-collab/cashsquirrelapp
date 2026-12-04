@@ -247,7 +247,7 @@ test('the Pro card and its prices stay readable on mobile', async ({ page }) => 
     await expect(plans.getByText(/฿849|฿1,490|คุ้มที่สุด/)).toHaveCount(0);
   }
   // What Pro gives, in the card's own lines (2026-12-03), never tokens.
-  await expect(page.getByTestId('pro-card')).toContainText('เก็บบิล สลิป ใบเสร็จ ไม่จำกัด');
+  await expect(page.getByTestId('pro-card')).toContainText('ส่งบิลหรือสลิปให้เลขาอ่านไม่จำกัด');
   await expect(plans).not.toContainText('โทเคน');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
@@ -882,7 +882,7 @@ test('plans page from 1 Dec 2569: ฿169 shown, fee ฿19 and ฿188 to pay, no 
       await expect(price.locator('.plan-was')).toHaveCount(0);
       await expect(price.getByTestId('plan-promo-ends')).toHaveCount(0);
       await expect(page.getByTestId('pro-card').getByRole('button', { name: /^สมัคร Pro( รายเดือน)?$/ })).toBeVisible();
-      await expect(page.getByTestId('pro-card')).toContainText('คลังเอกสาร 5 GB');
+      await expect(page.getByTestId('pro-card')).toContainText('ผู้ช่วยภาษี คำนวณภาษีให้');
       if (process.env.SHOT_DIR) await page.getByTestId('pro-card').screenshot({ path: path.join(process.env.SHOT_DIR, `plans-december-${scheme}-${size.width}.png`) });
       const boxes = await price.locator('.plan-price-row, .plan-sub, .pf-price-row, .pf-save, .pf-count, .pf-pcard-price, .pf-pcard-deal').evaluateAll(nodes => nodes.map(node => { const box = node.getBoundingClientRect(); return { top: box.top, bottom: box.bottom }; }));
       for (let index = 1; index < boxes.length; index++) expect(boxes[index].top).toBeGreaterThanOrEqual(boxes[index - 1].bottom - 0.5);
@@ -1012,12 +1012,15 @@ test('three plans side by side: short cards, the full table behind a button, no 
   await expect(plans.getByText('เริ่มต้นวันละไม่ถึง 4 บาท', { exact: true })).toBeVisible();
   // Owner, 2026-12-03: three cards of three or four lines; never the word โทเคน.
   await expect(page.getByTestId('plan-tiers').locator('.pf-tier')).toHaveCount(3);
-  await expect(page.getByTestId('free-card')).toContainText('ส่งบิลหรือสลิปให้เลขาเก็บ 10 ใบ/เดือน');
+  // Owner, 2026-12-05: each card says what it gives as a sale; Free has เลขากระรอก, the Excel line says what it is for.
+  await expect(page.getByTestId('free-card')).toContainText('มีเลขากระรอกใน LINE พิมพ์บอกก็จดให้');
+  await expect(page.getByTestId('free-card')).toContainText('ส่งบิลหรือสลิปให้เลขาอ่าน 10 ใบ/เดือน');
   await expect(page.getByTestId('free-card')).toContainText('แพ็กเกจที่ใช้อยู่');
   await expect(page.getByTestId('plus-card')).toContainText('ทุกอย่างใน Free และ');
   await expect(page.getByTestId('pro-card')).toContainText('แนะนำ');
-  await expect(page.getByTestId('pro-card')).toContainText('เก็บบิล สลิป ใบเสร็จ ไม่จำกัด');
-  await expect(page.getByTestId('pro-card')).toContainText('คลังเอกสาร 5 GB');
+  await expect(page.getByTestId('pro-card')).toContainText('ส่งบิลหรือสลิปให้เลขาอ่านไม่จำกัด');
+  await expect(page.getByTestId('pro-card')).toContainText('ย้ายบัญชีเก่าจากไฟล์ Excel เข้าแอป 20 ไฟล์/เดือน');
+  await expect(page.getByTestId('pro-card')).toContainText('คลังเก็บเอกสาร 5 GB');
   await expect(plans).not.toContainText('โทเคน');
   // The cards stand in one row on a computer.
   const tops = await Promise.all(['free-card', 'plus-card', 'pro-card'].map(async id => (await page.getByTestId(id).boundingBox())!.y));
@@ -1031,7 +1034,7 @@ test('three plans side by side: short cards, the full table behind a button, no 
   await expect(table.getByRole('row', { name: /ส่งบิลหรือสลิป/ }).getByRole('cell')).toHaveText(['10 ใบ', '50 ใบ', 'ไม่จำกัด']);
   await expect(table.getByRole('row', { name: /^ออกเอกสาร/ }).getByRole('cell')).toHaveText(['10 ฉบับ', 'ไม่จำกัด', 'ไม่จำกัด']);
   await expect(table.getByRole('row', { name: /^คลังเอกสาร/ }).getByRole('cell')).toHaveText(['100 MB', '1 GB', '5 GB']);
-  await expect(table.getByRole('row', { name: /นำเข้าไฟล์ Excel/ }).getByRole('cell')).toHaveText(['1 ไฟล์', '5 ไฟล์', '20 ไฟล์']);
+  await expect(table.getByRole('row', { name: /ย้ายบัญชีเก่าจากไฟล์ Excel/ }).getByRole('cell')).toHaveText(['1 ไฟล์', '5 ไฟล์', '20 ไฟล์']);
   await expect(table.getByRole('row', { name: /^หน้าภาษี/ }).getByRole('cell')).toHaveText(['ไม่มีใน Free', 'ไม่มีใน Plus', 'มีใน Pro']); // Pro's alone (owner, 2026-12-03)
   await expect(plans).not.toContainText('โทเคน');
   await expect(page.getByTestId('promo-countdown')).toHaveCount(1);

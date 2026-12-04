@@ -2,12 +2,13 @@ import { uiPrimaryButton } from '../../components/ui/uiStyles';
 import PageHeader from '../../components/ui/PageHeader';
 import React from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { BellRing, Calculator, Check, ChevronDown, ChevronRight, Clock3, Coffee, FileSpreadsheet, FileText, FolderOpen, Infinity, Minus, NotebookPen, Palette, QrCode, Receipt, Layers } from 'lucide-react';
+import { BarChart3, BellRing, Calculator, Check, ChevronDown, ChevronRight, Clock3, Coffee, FileSpreadsheet, FileText, FolderOpen, Infinity, MessageCircle, Minus, NotebookPen, Palette, QrCode, Receipt, Layers, Send } from 'lucide-react';
 import './plans.css';
 import { dateLocale } from '../../utils';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { PLUS_CHECKOUT_OPEN, PLUS_PRICE, PRO_CHECKOUT_OPEN, PRO_PERIODS_ON_SALE, formatBaht, planPriceDetails, proPriceDetails, type ProPeriod } from '../../../../shared/proPricing';
 import { PLAN_LIMITS, paidTierOfPlan, spaceLabel, type PaidTier } from '../../../../shared/plans';
+import { PLAN_PITCH } from '../../../../shared/planPitch';
 import { PromoCountdownChips, useMonthPromoRunning } from './promoNotice';
 import { MobileSheet } from '../mobile/MobileHome';
 
@@ -253,24 +254,10 @@ export const PlansTab: React.FC<PlansTabProps> = ({
   const currentTier: 'free' | PaidTier | null = memberTier ?? (isInFreeTrial || isGuestPreview ? null : 'free');
   const free = PLAN_LIMITS.free; const plus = PLAN_LIMITS.plus; const pro = PLAN_LIMITS.pro;
   const tierCards: { id: 'free' | PaidTier; name: string; lead: string; price: number; was?: string; current: boolean; lines: string[] }[] = [
-    { id: 'free', name: 'Free', lead: tr('เริ่มจดเงินของตัวเอง'), price: 0, current: currentTier === 'free', lines: [
-      tr('จดงาน รายรับ รายจ่าย ไม่จำกัด'),
-      tr('ส่งบิลหรือสลิปให้เลขาเก็บ {0} ใบ/เดือน', free.billReadsPerMonth!),
-      tr('ออกเอกสาร {0} ฉบับ/เดือน', free.documentsPerMonth!),
-    ] },
-    { id: 'plus', name: 'Plus', lead: tr('ทำงานกับลูกค้าได้คล่อง'), price: deals.plus.price, current: currentTier === 'plus', lines: [
-      tr('ทุกอย่างใน Free และ'),
-      tr('ออกเอกสารไม่จำกัด ใส่สีและโลโก้แบรนด์'),
-      tr('เตือนวันรับเงินและวันส่งงานทุกเช้าใน LINE'),
-      tr('ส่งบิลหรือสลิป {0} ใบ/เดือน', plus.billReadsPerMonth!),
-    ] },
-    { id: 'pro', name: 'Pro', lead: tr('สำหรับธุรกิจเต็มตัว'), price: deals.pro.price, was: shownPeriodPro === 'month' && proPrice.saving > 0 ? formatBaht(proPrice.regular) : undefined, current: currentTier === 'pro', lines: [
-      tr('ทุกอย่างใน Plus และ'),
-      tr('เก็บบิล สลิป ใบเสร็จ ไม่จำกัด'),
-      tr('คลังเอกสาร {0}', spaceLabel(pro.vaultBytes)),
-      tr('นำเข้า Excel {0} ไฟล์/เดือน และรายงานแยกช่วงเวลา', pro.excelImportsPerMonth),
-      tr('ผู้ช่วยภาษี พาไปยื่น และถามเลขาเรื่องภาษีได้'),
-    ] },
+    // What each plan gives, told as a sale (owner, 2026-12-05), from shared/planPitch.ts so LINE says the same.
+    { id: 'free', name: 'Free', lead: tr(PLAN_PITCH.free.lead), price: 0, current: currentTier === 'free', lines: pitchLines('free') },
+    { id: 'plus', name: 'Plus', lead: tr(PLAN_PITCH.plus.lead), price: deals.plus.price, current: currentTier === 'plus', lines: pitchLines('plus') },
+    { id: 'pro', name: 'Pro', lead: tr(PLAN_PITCH.pro.lead), price: deals.pro.price, was: shownPeriodPro === 'month' && proPrice.saving > 0 ? formatBaht(proPrice.regular) : undefined, current: currentTier === 'pro', lines: pitchLines('pro') },
   ];
   // Plus is shown while it is on sale (or is the member's plan), as before. Phones put Pro first: the plan most read about
   // lands under the thumb.
@@ -306,6 +293,8 @@ export const PlansTab: React.FC<PlansTabProps> = ({
           }}>
             {tierCards.map(card => {
               const key = PHONE_KEY[card.id];
+              // The headline line has its own row, then the next two with a tick (owner, 2026-12-05: say what it gives); one card
+              // still fits one phone screen (2026-12-04), the rest is behind the card's details button.
               const checks = card.lines.filter((line, index) => !(index === 0 && card.id !== 'free') && line !== tr(key.title)).slice(0, 2);
               return (
                 <article key={card.id} className={`pf-tier pf-pcard${card.id === 'pro' ? ' is-pro' : ''}${card.current ? ' is-current' : ''}`} data-testid={`${card.id}-card`} data-tier={card.id} data-period={periodOf(card.id)}>
@@ -466,18 +455,24 @@ export const PlansTab: React.FC<PlansTabProps> = ({
 };
 
 /** The one thing each plan is bought for, in a box on the phone card (owner, 2026-12-04). */
+/** A plan's lines on its card: "ทุกอย่างใน … และ" first for a paid plan, then what it gives (shared/planPitch.ts). */
+const pitchLines = (tier: 'free' | PaidTier): string[] => {
+  const pitch = PLAN_PITCH[tier];
+  return [...(pitch.from ? [tr(pitch.from)] : []), ...pitch.lines.map(line => tr(line.text, ...line.args))];
+};
+
 const PHONE_KEY: Record<'free' | PaidTier, { icon: React.ComponentType<{ size?: number; strokeWidth?: number }>; title: string; note: string }> = {
-  free: { icon: NotebookPen, title: 'จดงาน รายรับ รายจ่าย ไม่จำกัด', note: 'ในแอปและ LINE ไม่ต้องผูกบัตร' },
-  plus: { icon: Palette, title: 'ออกเอกสารไม่จำกัด ใส่สีและโลโก้แบรนด์', note: 'เตือนวันรับเงินและวันส่งงานทุกเช้าใน LINE' },
-  pro: { icon: Infinity, title: 'เก็บบิล สลิป ใบเสร็จ ไม่จำกัด', note: 'ทุกอย่างใน Plus พร้อมผู้ช่วยภาษีและรายงานแยกช่วงเวลา' },
+  free: { icon: MessageCircle, title: PLAN_PITCH.free.lines[0].text, note: 'ในแอปและ LINE ไม่ต้องผูกบัตร' },
+  plus: { icon: Palette, title: PLAN_PITCH.plus.lines[0].text, note: 'เตือนวันรับเงินและวันส่งงานทุกเช้าใน LINE' },
+  pro: { icon: Infinity, title: PLAN_PITCH.pro.lines[0].text, note: 'ทุกอย่างใน Plus พร้อมผู้ช่วยภาษีและรายงานแยกช่วงเวลา' },
 };
 
 /** The picture beside each line of a plan card, in the order of its lines (PlansTab tierCards). */
 const TIER_ICONS: Record<'free' | PaidTier, React.ComponentType<{ size?: number; strokeWidth?: number }>[]> = {
-  free: [NotebookPen, Receipt, FileText],
+  free: [MessageCircle, NotebookPen, Receipt, FileText],
   // "ทุกอย่างใน … และ" is a stack of what the plan below gives (owner, 2026-12-04: the star looked like an AI icon).
-  plus: [Layers, Palette, BellRing, Calculator],
-  pro: [Layers, Infinity, FolderOpen, FileSpreadsheet],
+  plus: [Layers, Palette, BellRing, Send, Receipt],
+  pro: [Layers, Infinity, Calculator, BarChart3, FileSpreadsheet, FolderOpen],
 };
 
 type CompareCell = string | boolean;
@@ -498,7 +493,7 @@ function compareRows(): CompareRow[] {
     { label: tr('สีและโลโก้แบรนด์บนเอกสาร'), cells: [free.brandDocuments, plus.brandDocuments, pro.brandDocuments] },
     { label: tr('เอกสารไม่มีข้อความเครดิตของแอป'), cells: [false, true, true] },
     { label: tr('คลังเอกสาร'), note: tr('พื้นที่เก็บไฟล์ ไฟล์ละไม่เกิน 10 MB'), cells: [spaceLabel(free.vaultBytes), spaceLabel(plus.vaultBytes), spaceLabel(pro.vaultBytes)] },
-    { label: tr('นำเข้าไฟล์ Excel ด้วยเลขา'), note: tr('ต่อเดือน'), cells: [count(free.excelImportsPerMonth, 'ไฟล์'), count(plus.excelImportsPerMonth, 'ไฟล์'), count(pro.excelImportsPerMonth, 'ไฟล์')] },
+    { label: tr('ย้ายบัญชีเก่าจากไฟล์ Excel เข้าแอป'), note: tr('เลขาอ่านไฟล์ให้ ต่อเดือน'), cells: [count(free.excelImportsPerMonth, 'ไฟล์'), count(plus.excelImportsPerMonth, 'ไฟล์'), count(pro.excelImportsPerMonth, 'ไฟล์')] },
     { label: tr('เชื่อม Google Sheets'), cells: [free.sheets, plus.sheets, pro.sheets] },
     { label: tr('เตือนวันรับเงินและวันส่งงานทุกเช้า'), cells: [free.dailyReminders, plus.dailyReminders, pro.dailyReminders] },
     { label: tr('สรุปรายเดือน และตามใบ 50 ทวิ'), cells: [free.proReminders, plus.proReminders, pro.proReminders] },

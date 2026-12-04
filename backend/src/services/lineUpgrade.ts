@@ -1,4 +1,5 @@
-import { PLAN_LIMITS, spaceLabel, type PaidTier } from '../../../shared/plans.js';
+import type { PaidTier } from '../../../shared/plans.js';
+import { PLAN_COMPARE, PLAN_PITCH, type CompareValue } from '../../../shared/planPitch.js';
 import { PLUS_CHECKOUT_OPEN, PRO_CHECKOUT_OPEN, planPriceDetails, proPriceDetails } from '../../../shared/proPricing.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { patchPrivate } from '../repositories/accounts.js';
@@ -30,7 +31,8 @@ const asset = (path: string) => lineAppLink(path)?.uri;
 // อยู่ ... เปลี่ยนเป็นการ์ดใหม่เลย"; the app's cards since 2026-12-04: "พอดีจอ ... เกรเดียนได้ ... ดูมีมูลค่า"). Each card: a top in the
 // plan's colour (Pro espresso to rust, Plus orange, Free cream) with the name, who it is for, the monthly price and what a
 // year saves, beside
-// เลขากระรอก in the plan's outfit (the app's own pictures, never redrawn); then three short points, the button (CI orange),
+// เลขากระรอก in the plan's outfit (the app's own pictures, never redrawn); then the same comparison rows on every card
+// (shared/planPitch.ts PLAN_COMPARE), the button (CI orange),
 // the other periods and the fee note. The plans page is the one exception to flat colours (DESIGN.md), so the tops may blend.
 type Look = { card: string; top: { angle: string; start: string; center: string; end: string }; ink: string; soft: string; ribbon: string; ribbonInk: string;
   chip: string; chipInk: string; text: string; textSoft: string; mark: string; markInk: string; line: string; outfit: string };
@@ -47,7 +49,7 @@ const LOOKS: Record<'pro' | 'plus' | 'free', Look> = {
 
 function planBubble(opts: {
   look: Look; ribbon: string; name: string; lead: string; price: string; per?: string; was?: string; saving?: string;
-  points: [string, string, string]; others?: string; note: string; button: { label: string; path: string };
+  rows: { label: string; value: CompareValue }[]; others?: string; note: string; button: { label: string; path: string };
 }) {
   const { look } = opts;
   const outfit = asset(look.outfit);
@@ -79,11 +81,15 @@ function planBubble(opts: {
       ] },
     ],
   };
-  // The first point is the plan's headline (bold), the other two what else it gives, each behind a round tick.
-  const point = (text: string, index: number) => ({ type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', margin: index ? 'md' : 'none', contents: [
-    { type: 'box', layout: 'vertical', flex: 0, width: '22px', height: '22px', cornerRadius: '999px', backgroundColor: look.mark, justifyContent: 'center', alignItems: 'center',
-      contents: [{ type: 'text', text: '✓', size: 'xxs', weight: 'bold', color: look.markInk, align: 'center' }] },
-    { type: 'text', text, size: 'sm', weight: index ? 'regular' : 'bold', color: index ? look.textSoft : look.text, wrap: true, flex: 1 },
+  // The same rows on every card, so the three compare (owner, 2026-12-05): a tick and what the plan gets ("50 ใบ/เดือน",
+  // "ไม่จำกัด"), or a grey cross and the words in grey where the plan does not have it.
+  const off = look === LOOKS.pro ? '#7A5A4C' : '#B8B0AA';
+  const row = ({ label, value }: { label: string; value: CompareValue }, index: number) => ({ type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', margin: index ? 'md' : 'none', contents: [
+    { type: 'box', layout: 'vertical', flex: 0, width: '20px', height: '20px', cornerRadius: '999px', backgroundColor: value === false ? '#00000000' : look.mark, justifyContent: 'center', alignItems: 'center',
+      ...(value === false ? { borderWidth: '1px', borderColor: off } : {}),
+      contents: [{ type: 'text', text: value === false ? '✕' : '✓', size: 'xxs', weight: 'bold', color: value === false ? off : look.markInk, align: 'center' }] },
+    { type: 'text', text: label, size: 'xs', color: value === false ? off : look.text, wrap: true, flex: 6 },
+    ...(typeof value === 'string' ? [{ type: 'text', text: value, size: 'xs', weight: 'bold', color: value === 'ไม่จำกัด' ? (look === LOOKS.pro ? '#FFD166' : C.accent) : look.text, wrap: true, flex: 4, align: 'end' }] : []),
   ] });
   return {
     type: 'bubble', size: 'mega',
@@ -91,7 +97,7 @@ function planBubble(opts: {
       type: 'box', layout: 'vertical', backgroundColor: look.card, paddingAll: '8px', paddingBottom: '14px', spacing: 'none',
       contents: [
         top,
-        { type: 'box', layout: 'vertical', paddingStart: '10px', paddingEnd: '10px', paddingTop: '16px', contents: opts.points.map(point) },
+        { type: 'box', layout: 'vertical', paddingStart: '10px', paddingEnd: '10px', paddingTop: '16px', contents: opts.rows.map(row) },
         ...(link ? [{ type: 'box', layout: 'vertical', paddingStart: '4px', paddingEnd: '4px', margin: 'lg', contents: [
           { type: 'button', style: 'primary', height: 'md', color: C.accent, action: { type: 'uri', ...link } },
         ] }] : []),
@@ -107,7 +113,6 @@ const PERIOD_WORDS = { month: { per: '/เดือน', name: 'รายเด�
 /** Free, Plus and Pro as cards side by side (Pro first), the prices of the moment, a button each into the plans page. */
 export function buildLineUpgradeCard(reason: UpgradeReason, now: Date = new Date()): LineMessage {
   const pro = proPriceDetails('month', now);
-  const [free, plus, proLimits] = [PLAN_LIMITS.free, PLAN_LIMITS.plus, PLAN_LIMITS.pro];
   const fee = 'ราคายังไม่รวมค่าธรรมเนียมชำระเงิน แสดงยอดก่อนกดจ่าย';
   const open = (tier: PaidTier) => (tier === 'plus' ? PLUS_CHECKOUT_OPEN : PRO_CHECKOUT_OPEN);
   // The month leads (owner, 2026-12-05: "impression แรกคือตัวเลขที่น้อย ... อยากจะทดลองก่อน"); the year is cheered on the chip
@@ -124,16 +129,16 @@ export function buildLineUpgradeCard(reason: UpgradeReason, now: Date = new Date
   };
   const [p, q] = [priced('pro'), priced('plus')];
   const bubbles = [
-    planBubble({ look: LOOKS.pro, ribbon: 'แนะนำ', name: 'Pro', lead: 'สำหรับธุรกิจเต็มตัว', price: p.price, per: p.per,
+    planBubble({ look: LOOKS.pro, ribbon: 'แนะนำ', name: 'Pro', lead: PLAN_PITCH.pro.lead, price: p.price, per: p.per,
       ...(p.was ? { was: p.was } : {}), ...(p.saving ? { saving: p.saving } : {}), ...(p.others ? { others: p.others } : {}),
-      points: ['เก็บบิล สลิป ใบเสร็จ ไม่จำกัด', `คลังเอกสาร ${spaceLabel(proLimits.vaultBytes)}`, `นำเข้า Excel ${proLimits.excelImportsPerMonth} ไฟล์/เดือน และรายงานแยกช่วงเวลา`],
+      rows: PLAN_COMPARE.map(compare => ({ label: compare.label, value: compare.values.pro })),
       note: fee, button: { label: `สมัคร Pro${p.length}`, path: '/plans?tier=pro' } }),
-    planBubble({ look: LOOKS.plus, ribbon: 'ยอดนิยม', name: 'Plus', lead: 'ทำงานกับลูกค้าได้คล่อง', price: q.price, per: q.per,
+    planBubble({ look: LOOKS.plus, ribbon: 'ยอดนิยม', name: 'Plus', lead: PLAN_PITCH.plus.lead, price: q.price, per: q.per,
       ...(q.saving ? { saving: q.saving } : {}), ...(q.others ? { others: q.others } : {}),
-      points: ['ออกเอกสารไม่จำกัด ใส่สีและโลโก้แบรนด์', 'เตือนวันรับเงินและวันส่งงานทุกเช้าใน LINE', `ส่งบิลหรือสลิป ${plus.billReadsPerMonth} ใบ/เดือน`],
+      rows: PLAN_COMPARE.map(compare => ({ label: compare.label, value: compare.values.plus })),
       note: fee, button: { label: `สมัคร Plus${q.length}`, path: '/plans?tier=plus' } }),
-    planBubble({ look: LOOKS.free, ribbon: 'เริ่มต้น', name: 'Free', lead: 'เริ่มจดเงินของตัวเอง', price: 'ฟรี',
-      points: ['จดงาน รายรับ รายจ่าย ไม่จำกัด', `ส่งบิลหรือสลิปให้เลขาเก็บ ${free.billReadsPerMonth} ใบ/เดือน`, `ออกเอกสาร ${free.documentsPerMonth} ฉบับ/เดือน`],
+    planBubble({ look: LOOKS.free, ribbon: 'เริ่มต้น', name: 'Free', lead: PLAN_PITCH.free.lead, price: 'ฟรี',
+      rows: PLAN_COMPARE.map(compare => ({ label: compare.label, value: compare.values.free })),
       note: 'ใช้ได้เลย ไม่ต้องผูกบัตร', button: { label: 'ดูแพ็กเกจทั้งหมด', path: '/plans' } }),
   ];
   return {

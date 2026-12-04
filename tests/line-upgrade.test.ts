@@ -7,6 +7,7 @@ import type { AssistantDb, handleMessage } from '../backend/src/ai/service';
 import { buildLineFeatureShortcut, isLineFeatureShortcut } from '../backend/src/services/lineFeatureShortcuts';
 import { buildLineProPoster, buildLineUpgradeCard, buildLineUpgradeMessages, PLAN_OUTFIT_RATIO, POSTER_ON, PRO_POSTER, UPGRADE_EVERY_MS } from '../backend/src/services/lineUpgrade';
 import { PRO_CHECKOUT_OPEN } from '../shared/proPricing';
+import { PLAN_COMPARE } from '../shared/planPitch';
 import type { UserRow } from '../backend/src/services/lineAssistant';
 import { safeLineDestination } from '../shared/lineDestination';
 
@@ -37,7 +38,11 @@ test('the cards: drawn like the app\'s phone plan cards, the month first and the
     assert.match(text, /"type":"linearGradient"/, plan);
     assert.ok(text.includes(`"url":"https://krarok.com/plans/outfit-${plan}-v1.png"`), plan);
     assert.ok(text.includes(`"aspectRatio":"${PLAN_OUTFIT_RATIO}"`), plan);
-    assert.equal((text.match(/"text":"✓"/g) || []).length, 3, plan);
+    // The same rows on every card, so the three compare (owner, 2026-12-05): a tick where the plan has it, a cross where not.
+    for (const row of PLAN_COMPARE) assert.ok(text.includes(`"text":"${row.label}"`), `${plan}: ${row.label}`);
+    const has = PLAN_COMPARE.filter(row => row.values[plan as 'pro'] !== false).length;
+    assert.equal((text.match(/"text":"✓"/g) || []).length, has, plan);
+    assert.equal((text.match(/"text":"✕"/g) || []).length, PLAN_COMPARE.length - has, plan);
     const size = statSync(new URL(`../frontend/public/plans/outfit-${plan}-v1.png`, import.meta.url)).size;
     assert.ok(size > 10_000 && size < 1_000_000, plan);
   }
@@ -46,8 +51,12 @@ test('the cards: drawn like the app\'s phone plan cards, the month first and the
   assert.match(json(bubbles.contents[2]), /"text":"เริ่มต้น"/);
   // Never tokens; told in bills, documents and space (owner, 2026-12-03).
   assert.doesNotMatch(json(card), /โทเคน/);
-  assert.match(json(bubbles.contents[1]), /ส่งบิลหรือสลิป 50 ใบ\/เดือน/);
-  assert.match(json(bubbles.contents[2]), /ส่งบิลหรือสลิปให้เลขาเก็บ 10 ใบ\/เดือน/);
+  // Free has เลขากระรอก too; bills 10 / 50 / unlimited; tax only on Pro; the Excel row says what it is for.
+  assert.match(json(bubbles.contents[2]), /"text":"เลขากระรอกใน LINE พิมพ์บอกก็จดให้"/);
+  assert.deepEqual(bubbles.contents.map(bubble => (json(bubble).match(/"text":"ส่งบิลหรือสลิปให้เลขาอ่าน"[^}]*\},\{"type":"text","text":"([^"]+)"/) || [])[1]), ['ไม่จำกัด', '50 ใบ/เดือน', '10 ใบ/เดือน']);
+  assert.deepEqual(PLAN_COMPARE.find(row => row.label.startsWith('ผู้ช่วยภาษี'))!.values, { free: false, plus: false, pro: true });
+  assert.match(json(bubbles.contents[0]), /"text":"ย้ายบัญชีเก่าจากไฟล์ Excel เข้าแอป"[^}]*\},\{"type":"text","text":"20 ไฟล์\/เดือน"/);
+  assert.doesNotMatch(json(card), /นำเข้า Excel/);
   assert.match(json(card), /ราคายังไม่รวมค่าธรรมเนียมชำระเงิน/);
   const link = (label: string) => buttons(card).find(([name]) => name === label)?.[1].replace(/^https:\/\/liff\.line\.me\/[^?]+\?openPath=/, '');
   // The month leads (owner, 2026-12-05: "impression แรกคือตัวเลขที่น้อย"); the year is cheered on the chip and under the button.
