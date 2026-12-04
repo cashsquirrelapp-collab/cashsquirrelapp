@@ -9,7 +9,7 @@ import { stagingLineAllowed } from '../security/staging.js';
 import type { LineMessage } from '../services/line.js';
 import { notificationOutcomeCounts, recordChannelOutcome } from '../services/notificationOutcome.js';
 import { buildTaxSeasonMessage, filingYear, taxSeasonFacts, taxSeasonPhase } from '../services/taxSeason.js';
-import { hasProAccess } from '../services/vault.js';
+import { hasTaxReminderAccess } from '../services/vault.js';
 import { sendWht50ReminderPayload, type Wht50SendOutcome } from './send-wht50-reminder.js';
 
 // The tax-season reminder (services/taxSeason.ts): 2 January and 2 March, to Pro accounts with LINE linked and their
@@ -53,7 +53,7 @@ const defaults: TaxSeasonDependencies = {
     if (error) throw error;
     return data.user;
   },
-  hasPro: hasProAccess,
+  hasPro: hasTaxReminderAccess,
   claim: claimDelivery, release: releaseDelivery,
   markSent: (userId, season) => patchPrivate(userId, { lastTaxSeasonReminder: season }),
   send: sendWht50ReminderPayload,

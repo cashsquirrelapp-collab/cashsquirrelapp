@@ -1,4 +1,4 @@
-import { PLAN_LIMITS, type PlanTier } from '../../../shared/plans.js';
+import type { PlanTier } from '../../../shared/plans.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { patchPrivate } from '../repositories/accounts.js';
 import type { LineMessage } from './line.js';
@@ -8,7 +8,7 @@ import { buildLineConnectSheet } from './lineSheetCards.js';
 // เริ่มใช้งาน 4 ขั้น (owner, 2026-12-04: "ตัดออกเลย ย้ายไปการ์ด 4 ขั้น ใช้แบบสั้น"): the card a new LINE account gets
 // after the one-screen sign-up (and after linking with a code), sent again whenever a step is done. Where old records are
 // kept is no longer a sign-up question nobody acts on: step 2 offers to bring them in, and every answer leads somewhere
-// (Excel → send the file or import it; Google Sheets → connect for Plus and Pro, the free way for Free; none → next).
+// (a file → send it or import it; Google Sheets → connect, every plan since 2026-12-04; none → next).
 // Steps 3 and 4 are read from the account's own records, so they tick themselves.
 
 export type StartStepId = 'linked' | 'old' | 'record' | 'slip';
@@ -94,12 +94,11 @@ export function buildStartSteps(state: StartState, liffId: string | undefined = 
 
 // Any program's records come in once exported (owner, 2026-12-04: "จะเป็นไฟล์แบบไหนก็ได้สามารถนำเข้ามาได้ถ้า Export ออกมา").
 const EXCEL_TEXT = 'ข้อมูลเดิมอยู่โปรแกรมไหนก็ได้ครับ Export ออกมาเป็นไฟล์ แล้วส่งมาในแชทนี้ เลขาอ่านแล้วเตรียมรายการให้ ถ้ารายการเยอะ นำเข้าทีเดียวได้ที่ เมนู งาน › นำเข้าจาก Excel';
-const SHEETS_FREE_TEXT = 'การเชื่อม Google Sheets ให้อัปเดตเองใช้ได้ในแพ็กเกจ Plus และ Pro ตอนนี้ย้ายข้อมูลเก่ามาได้ฟรีครับ ในชีตกด ไฟล์ › ดาวน์โหลด แล้วส่งไฟล์มาในแชทนี้ หรือนำเข้าที่ เมนู งาน › นำเข้าจาก Excel';
 
 /** What a step-2 answer leads to, before the card again. */
 export function oldAnswer(place: OldPlace, tier: PlanTier, connectSheet: () => LineMessage): LineMessage[] {
   if (place === 'excel') return [{ type: 'text', text: EXCEL_TEXT }];
-  if (place === 'sheets') return PLAN_LIMITS[tier].sheets ? [connectSheet()] : [{ type: 'text', text: SHEETS_FREE_TEXT }];
+  if (place === 'sheets') return [connectSheet()];
   return [{ type: 'text', text: 'ได้ครับ เริ่มใหม่กันเลย ลองบันทึกรายการแรกได้ที่ขั้นถัดไป' }];
 }
 

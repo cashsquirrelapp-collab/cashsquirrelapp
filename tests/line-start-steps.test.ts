@@ -32,13 +32,9 @@ test('steps tick themselves from the records: the next step brings its own butto
   assert.deepEqual(startSteps({ old: 'sheets', records: 3, slips: 1 }).map(step => step.done), [true, true, true, true]);
 });
 
-test('Google Sheets: Plus and Pro get the connect card, Free the free way (download as Excel), never a dead end', () => {
+test('Google Sheets: every plan gets the connect card, Free included (owner, 2026-12-04)', () => {
   const connect = () => ({ type: 'text', text: 'CONNECT' }) as any;
-  assert.equal((oldAnswer('sheets', 'pro', connect)[0] as any).text, 'CONNECT');
-  assert.equal((oldAnswer('sheets', 'plus', connect)[0] as any).text, 'CONNECT');
-  const free = (oldAnswer('sheets', 'free', connect)[0] as any).text as string;
-  assert.match(free, /Plus และ Pro/);
-  assert.match(free, /ไฟล์ › ดาวน์โหลด/);
+  for (const tier of ['pro', 'plus', 'free'] as const) assert.equal((oldAnswer('sheets', tier, connect)[0] as any).text, 'CONNECT');
   assert.match((oldAnswer('excel', 'free', connect)[0] as any).text, /โปรแกรมไหนก็ได้ครับ Export/);
   // Any program's file, not Excel alone (owner, 2026-12-04).
   assert.equal(footer(buildStartSteps(fresh, LIFF) as any)[0].action.label, 'มีไฟล์ข้อมูลเดิม');

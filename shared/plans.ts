@@ -5,11 +5,13 @@
 // "ฟรีไม่สามารถดูได้" for the tax page, and the reminders for Plus and Pro only): plans are told in things people
 // recognise, never in tokens.
 //
-//   Free   bills/slips read by เลขา 10 a month, 10 new documents a month, 100 MB of files, Excel import once a month.
+//   Free   bills/slips read by เลขา 10 a month, 10 new documents a month, 100 MB of files, Excel import once a month,
+//          Google Sheets (2026-12-04, owner: "Google Sheet อะให้ทุกคนสามารถเชื่อมได้").
 //   Plus   ฿99 a month (charged ฿115): 50 bills a month, documents without limit with the brand's colours, 1 GB, Excel 5 a
-//          month, Google Sheets, the 08:00 reminders, the monthly summary, payment reminders to clients, the tax page.
+//          month, Google Sheets, the 08:00 reminders, the monthly summary and the 50 ทวิ follow-up, payment reminders to
+//          clients. No tax page and no tax-season reminder (2026-12-04, owner: "Plus อะเตือนภาษีไม่มี").
 //   Pro    ฿169 a month (charged ฿188): everything in Plus, bills without limit (a fair-use ceiling no one doing real work
-//          meets, PRO_BILL_READS_FAIR_USE), 5 GB, Excel 20 a month, reports.
+//          meets, PRO_BILL_READS_FAIR_USE), 5 GB, Excel 20 a month, reports, the tax page and the tax-season reminder.
 // เลขา's chat still runs on a monthly AI allowance (tokens) behind the scenes, so the AI bill has a ceiling; customers are
 // never told the word. A trial, an owner's grant and the staging owner count as Pro, as before.
 
@@ -42,8 +44,10 @@ export interface PlanLimits {
   brandDocuments: boolean;
   /** The 08:00 reminders: work to deliver and money due (LINE and email), and payment reminders to send to clients. */
   dailyReminders: boolean;
-  /** The monthly summary email/LINE card, the 50 ทวิ follow-up and the tax-season reminder. */
+  /** The monthly summary email/LINE card and the 50 ทวิ follow-up. */
   proReminders: boolean;
+  /** The tax-season reminder (ภ.ง.ด.94 / 90): Pro only, with the tax page. */
+  taxReminder: boolean;
   /** The tax page. */
   taxPage: boolean;
   /** Reports with periods (Free sees the whole time). */
@@ -56,11 +60,11 @@ export const PRO_BILL_READS_FAIR_USE = 300;
 
 export const PLAN_LIMITS: Readonly<Record<PlanTier, PlanLimits>> = {
   free: { tokens: null, billReadsPerMonth: 10, documentsPerMonth: 10, vaultBytes: 100 * MB, vaultFiles: VAULT_MAX_FILES, excelImportsPerMonth: 1,
-    sheets: false, brandDocuments: false, dailyReminders: false, proReminders: false, taxPage: false, proPages: false },
+    sheets: true, brandDocuments: false, dailyReminders: false, proReminders: false, taxReminder: false, taxPage: false, proPages: false },
   plus: { tokens: 650, billReadsPerMonth: 50, documentsPerMonth: null, vaultBytes: 1024 * MB, vaultFiles: VAULT_MAX_FILES, excelImportsPerMonth: 5,
-    sheets: true, brandDocuments: true, dailyReminders: true, proReminders: true, taxPage: false, proPages: false },
+    sheets: true, brandDocuments: true, dailyReminders: true, proReminders: true, taxReminder: false, taxPage: false, proPages: false },
   pro: { tokens: 1650, billReadsPerMonth: null, documentsPerMonth: null, vaultBytes: 5 * 1024 * MB, vaultFiles: VAULT_MAX_FILES, excelImportsPerMonth: 20,
-    sheets: true, brandDocuments: true, dailyReminders: true, proReminders: true, taxPage: true, proPages: true },
+    sheets: true, brandDocuments: true, dailyReminders: true, proReminders: true, taxReminder: true, taxPage: true, proPages: true },
 };
 
 /** The ceiling actually applied to bill reads this month (Pro's is the fair-use one). */

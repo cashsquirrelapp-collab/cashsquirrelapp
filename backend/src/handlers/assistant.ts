@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { FILE_READS_KEY, fileReadsRefusal, tierOfPlanInfo } from '../ai/fileReads.js';
+import { billUsage, FILE_READS_KEY, fileReadsRefusal, tierOfPlanInfo } from '../ai/fileReads.js';
 import { loadFileReads } from '../ai/supabaseDb.js';
 import { patchPrivate } from '../repositories/accounts.js';
 import { notifyBillingIssues } from '../services/ownerAlerts.js';
@@ -154,8 +154,11 @@ export default withGuard(async (req, res) => {
   }
   if (req.method === 'GET') {
     await rateLimit('assistant-read', user.id, 60, 60);
-    const plan = await assistantPlan(user);
-    res.json(await usageStatus(db, configFor(plan), user.id, plan));
+    // ?bills=1: this month's bills read by เลขา too, for the plans page ("ใช้ไป X จาก 10 ใบ", owner 2026-12-04).
+    const withBills = req.query.bills === '1';
+    const [plan, reads] = await Promise.all([assistantPlan(user), withBills ? loadFileReads(user.id) : Promise.resolve(null)]);
+    const status = await usageStatus(db, configFor(plan), user.id, plan);
+    res.json(reads ? { ...status, bills: billUsage(tierOfPlanInfo(plan), reads) } : status);
     return;
   }
 

@@ -130,9 +130,11 @@ export type AssistantStatus = {
   /** 'lapsed': Pro has ended, tokens are left from its last month; the chat goes on until they run out (2026-10-28). */
   enabled: boolean; plan: 'pro' | 'trial' | 'admin' | 'lapsed' | 'none';
   tokensLeft: number | null; trialLeft: number | null; resetsAt: string | null; tokenLimit: number | null; requestLimit: number | null;
+  /** This month's bills and slips read by เลขา; limit null on Pro. Missing on an older server. */
+  bills?: { used: number; limit: number | null };
 };
-export const readAssistantStatus = (account: string, signal?: AbortSignal) =>
-  apiJson<AssistantStatus>('/api/assistant', { headers: { 'X-Account-ID': account }, signal });
+export const readAssistantStatus = (account: string, signal?: AbortSignal, withBills = false) =>
+  apiJson<AssistantStatus>(withBills ? '/api/assistant?bills=1' : '/api/assistant', { headers: { 'X-Account-ID': account }, signal });
 
 type LiveReply = { text: string; cards?: ChatCard[]; tokens: number; tokensLeft: number | null; trialLeft: number | null; memo?: string };
 

@@ -12,16 +12,16 @@ const earlier = new Date(NOW - 86400_000).toISOString();
 test('what each plan gives is what the owner agreed', () => {
   // 2026-12-03: plans told in things people recognise (bills, documents, space, Excel files), never tokens.
   assert.deepEqual(PLAN_LIMITS.free, { tokens: null, billReadsPerMonth: 10, documentsPerMonth: 10, vaultBytes: 100 * 1024 * 1024, vaultFiles: 1000,
-    excelImportsPerMonth: 1, sheets: false, brandDocuments: false, dailyReminders: false, proReminders: false, taxPage: false, proPages: false });
+    excelImportsPerMonth: 1, sheets: true, brandDocuments: false, dailyReminders: false, proReminders: false, taxReminder: false, taxPage: false, proPages: false });
   assert.deepEqual(PLAN_LIMITS.plus, { tokens: 650, billReadsPerMonth: 50, documentsPerMonth: null, vaultBytes: 1024 * 1024 * 1024, vaultFiles: 1000,
-    excelImportsPerMonth: 5, sheets: true, brandDocuments: true, dailyReminders: true, proReminders: true, taxPage: false, proPages: false });
+    excelImportsPerMonth: 5, sheets: true, brandDocuments: true, dailyReminders: true, proReminders: true, taxReminder: false, taxPage: false, proPages: false });
   assert.equal(PLAN_LIMITS.pro.tokens, 1650);
   assert.equal(PLAN_LIMITS.pro.billReadsPerMonth, null);
   assert.equal(billReadCeiling('pro'), PRO_BILL_READS_FAIR_USE);
   assert.equal(PLAN_LIMITS.pro.documentsPerMonth, null);
   assert.equal(spaceLabel(PLAN_LIMITS.pro.vaultBytes), '5 GB');
   assert.equal(spaceLabel(PLAN_LIMITS.free.vaultBytes), '100 MB');
-  assert.ok(PLAN_LIMITS.pro.dailyReminders && PLAN_LIMITS.pro.proReminders && PLAN_LIMITS.pro.proPages && PLAN_LIMITS.pro.taxPage);
+  assert.ok(PLAN_LIMITS.pro.dailyReminders && PLAN_LIMITS.pro.proReminders && PLAN_LIMITS.pro.proPages && PLAN_LIMITS.pro.taxPage && PLAN_LIMITS.pro.taxReminder);
   // ฿99 a month for the owner after the card fee: ฿115 charged.
   assert.deepEqual(PLUS_PRICE, { price: 99, fee: 16, total: 115, months: 1 });
   assert.ok(netAfterCardFee(PLUS_PRICE.total) >= PLUS_PRICE.price);

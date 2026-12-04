@@ -1039,7 +1039,8 @@ test('three plans side by side: short cards, the full table behind a button, no 
   expect(new Set(lefts).size).toBe(1);
   await page.getByTestId('compare-toggle').click();
   const list = page.getByTestId('plan-compare');
-  await expect(list.locator('.pf-cmp-item')).toHaveCount(13);
+  // 14 since 2026-12-04: the tax-season reminder has its own row (Pro only).
+  await expect(list.locator('.pf-cmp-item')).toHaveCount(14);
   await expect(list.getByRole('table')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await expect(page.locator('#app-splash')).toHaveCount(0, { timeout: 8000 });
@@ -1067,3 +1068,19 @@ test('a Plus member: its card says so, and Pro waits until the paid month ends',
   if (process.env.SHOT_DIR) await page.locator('#main-content').screenshot({ path: path.join(process.env.SHOT_DIR, 'plans-plus-member-1280.png') });
 });
 
+
+for (const width of [1440, 390]) {
+  test(`plans page at ${width}: the plan in use says how many bills this month has taken (owner, 2026-12-04)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    let asked = '';
+    await page.route('**/api/assistant?bills=1', route => { asked = route.request().url(); return route.fulfill({ json: {
+      enabled: true, plan: 'trial', tokensLeft: 100, trialLeft: null, resetsAt: null, tokenLimit: 100, requestLimit: null, bills: { used: 3, limit: 10 } } }); });
+    await openPlans(page, { status: 'free', plan: null, current_period_end: null, cancel_at_period_end: false, stripe_status: null, has_subscription: false, intro_eligible: false, managed: false }, 'https://checkout.stripe.com/c/pay/mock');
+    const usage = page.getByTestId('free-card').getByTestId('bill-usage');
+    await expect(usage).toHaveText('เดือนนี้ใช้ไป 3 จาก 10 ใบ');
+    expect(asked).toContain('bills=1');
+    await expect(page.getByTestId('pro-card').getByTestId('bill-usage')).toHaveCount(0);
+    await usage.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `test-results/plans-bill-usage-${width}.png`, fullPage: false });
+  });
+}

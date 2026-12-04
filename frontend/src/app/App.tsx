@@ -1379,6 +1379,8 @@ export default function App() {
   const [preparingCard, setPreparingCard] = useState<{ period: ProPeriod; tier: PaidTier } | null>(null);
   // เลขา's free monthly allowance for accounts without a paid plan (FREE_MONTHLY_TOKENS on the server; 0 = off).
   const [freeMonthlyTokens, setFreeMonthlyTokens] = useState(0);
+  // This month's bills read by เลขา, shown on the plans page (owner, 2026-12-04: "ใช้ไป X จาก 10 ใบ").
+  const [billUsage, setBillUsage] = useState<{ used: number; limit: number | null } | null>(null);
   const [plusOnSale, setPlusOnSale] = useState(false);
   const [embeddedPayment, setEmbeddedPayment] = useState<EmbeddedPayment | null>(null);
   const [billingPollVersion, setBillingPollVersion] = useState(0);
@@ -1474,6 +1476,14 @@ export default function App() {
   // Every personal account asks once whether เลขา is on for it: the owner can give an account trial tokens without Pro
   // (backend/src/ai/testers.ts, 2026-11-04); everyone else gets plan 'none' and keeps the chat's try mode.
   const assistantCheckId = session && !session.isGuest && isPhaseOneFeatureAvailable('assistant', fullFeatureAccess) ? session.user.id : null;
+  useEffect(() => {
+    if (activeTab !== 'plans' || !assistantCheckId || financeGroupId) return;
+    const controller = new AbortController();
+    void import('../features/assistant/assistantApi').then(({ readAssistantStatus }) => readAssistantStatus(assistantCheckId, controller.signal, true))
+      .then(status => { if (!controller.signal.aborted) setBillUsage(status.bills ?? null); })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [activeTab, assistantCheckId, financeGroupId]);
   // Why the real เลขา is not on for this account, shown to system admins under the chat (never to members).
   const [assistantNote, setAssistantNote] = useState<string | null>(null);
   // The real notifications thread, for every account that sees the chat (it does not need the AI).
@@ -4096,6 +4106,7 @@ export default function App() {
                   onSubscribePlus={method => void handleUpgrade(method, 'month', undefined, false, 'plus')}
                   plusOnSale={plusOnSale}
                   freeMonthlyTokens={freeMonthlyTokens}
+                  billUsage={billUsage}
                   checkoutReady={checkoutReady}
                   billingBusy={billingBusy}
                   freeDocumentsAvailable

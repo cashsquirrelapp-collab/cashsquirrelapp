@@ -24,6 +24,20 @@ export function fileReadsOf(state: unknown, now = new Date()): FileReads {
   return { month, bills: count(stored.bills), excel: count(stored.excel), files };
 }
 
+/** What the month allows, for the plans page and the chat (null limit: Pro, no count shown). */
+export function billUsage(tier: PlanTier, reads: FileReads): { used: number; limit: number | null } {
+  return { used: reads.bills, limit: PLAN_LIMITS[tier].billReadsPerMonth };
+}
+
+/** The line under an answer that read bills when 2 or fewer are left this month (owner, 2026-12-04); null otherwise and on Pro. */
+export function billsLeftLine(tier: PlanTier, usedAfter: number): string | null {
+  const limit = PLAN_LIMITS[tier].billReadsPerMonth;
+  if (limit === null) return null;
+  const left = Math.max(0, limit - usedAfter);
+  if (left > 2) return null;
+  return left === 0 ? `เดือนนี้ส่งบิลหรือสลิปให้เลขาอ่านครบ ${limit} ใบแล้ว` : `เดือนนี้เหลืออีก ${left} ใบ`;
+}
+
 /** Why this turn's files cannot be read (in the customer's words), or null when they fit the month. */
 export function fileReadsRefusal(tier: PlanTier, used: FileReads, add: { bills: number; excel: number }): string | null {
   const limits = PLAN_LIMITS[tier];

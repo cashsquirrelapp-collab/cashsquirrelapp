@@ -471,3 +471,6 @@
 .dark .pf-tier[data-tier="free"] .pf-tier-icon { background: rgba(230, 95, 43, 0.18); color: #FF9A6B; }
 .pf-tier[data-tier="plus"] .pf-tier-icon { background: #FFD9C2; color: #C24A16; }
 .dark .pf-tier[data-tier="plus"] .pf-tier-icon { background: rgba(255, 154, 107, 0.2); color: #FF9A6B; }
+
+/* This month's bills on the plan in use (2026-12-04). */
+.pf-usage { margin: 10px 0 12px; padding: 8px 12px; border-radius: 12px; background: var(--pf-cream, #FBF7F2); color: var(--pf-ink-soft, #6B6560); font-size: 13.5px; font-weight: 600; line-height: 1.5; text-align: center; }

@@ -41,3 +41,39 @@ test('Excel files: Free 1, Plus 5, Pro 20 a month', () => {
   assert.equal(fileReadsRefusal('pro', used(19), { bills: 0, excel: 1 }), null);
   assert.ok(fileReadsRefusal('pro', used(20), { bills: 0, excel: 1 }));
 });
+
+test('two bills or fewer left: said under the answer; Pro never sees a count (owner, 2026-12-04)', async () => {
+  const { billsLeftLine, billUsage } = await import('../backend/src/ai/fileReads.ts');
+  assert.equal(billsLeftLine('free', 7), null);
+  assert.equal(billsLeftLine('free', 8), 'เดือนนี้เหลืออีก 2 ใบ');
+  assert.equal(billsLeftLine('free', 9), 'เดือนนี้เหลืออีก 1 ใบ');
+  assert.match(billsLeftLine('free', 10)!, /ครบ 10 ใบแล้ว/);
+  assert.equal(billsLeftLine('plus', 48), 'เดือนนี้เหลืออีก 2 ใบ');
+  assert.equal(billsLeftLine('pro', 299), null);
+  assert.deepEqual(billUsage('free', { month: '2026-12', bills: 3, excel: 0 }), { used: 3, limit: 10 });
+  assert.deepEqual(billUsage('pro', { month: '2026-12', bills: 3, excel: 0 }), { used: 3, limit: null });
+});
+
+test('a full month answers with ดูแพ็กเกจ; a read that breaks on our side gives the bill back', async () => {
+  const { handleMessage } = await import('../backend/src/ai/service.ts');
+  const { aiConfig } = await import('../backend/src/ai/config.ts');
+  const month = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 7);
+  const saves: { bills: number }[] = [];
+  const db = (bills: number) => ({
+    async loadAccount() { return { user: { user_id: 'u1', statuses: [], goals: [], expenses: [], jobs: [], settings: {}, notif_settings: { fileReads: { month, bills, excel: 0 } } } as any, versions: {} }; },
+    async reserve() { return { ok: true, usedTokens: 0, usedRequests: 1 } as const; },
+    async settle() {}, async usage() { return { tokens: 0, requests: 0 }; },
+    async saveProposal() {}, async claimProposal() { return null; }, async finishProposal() {}, async cancelProposal() { return false; },
+    async applyChanges() { return true; }, async memories() { return []; }, async remember() {},
+    async saveFileReads(_: string, reads: { bills: number }) { saves.push({ bills: reads.bills }); },
+  }) as any;
+  const config = aiConfig({ AI_ENABLED: 'true', GEMINI_API_KEY: 'k', ANTHROPIC_API_KEY: 'k' });
+  const picture = { name: 'bill.jpg', mimeType: 'image/jpeg' as const, data: 'AAAA' };
+  const broken = (async () => new Response('{}', { status: 503 })) as unknown as typeof fetch;
+  const full = await handleMessage(db(10), { config, fetchImpl: broken }, 'u1', { plan: 'trial', free: true }, { text: 'บิลนี้', attachments: [picture] });
+  assert.match(full.text, /ครบ 10 ใบแล้ว/);
+  assert.deepEqual(full.cards, [{ kind: 'navigation', label: 'ดูแพ็กเกจ', path: '/plans', autoOpen: false }]);
+  assert.equal(saves.length, 0);
+  await assert.rejects(() => handleMessage(db(4), { config, fetchImpl: broken }, 'u1', { plan: 'trial', free: true }, { text: 'บิลนี้', attachments: [picture] }));
+  assert.deepEqual(saves, [{ bills: 5 }, { bills: 4 }]);
+});

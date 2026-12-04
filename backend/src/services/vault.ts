@@ -45,9 +45,14 @@ export async function planTierForUser(user: Pick<User, 'id' | 'created_at'>): Pr
   return planTierOf({ sub: data, trial: inFreeTrial(user.created_at) });
 }
 
-/** The 50 ทวิ follow-up and the tax-season reminder: Plus and Pro (shared/plans.ts proReminders, owner 2026-12-03). Fails closed. */
+/** The 50 ทวิ follow-up: Plus and Pro (shared/plans.ts proReminders, owner 2026-12-03). Fails closed. */
 export async function hasProAccess(user: User): Promise<boolean> {
   return PLAN_LIMITS[await planTierForUser(user)].proReminders;
+}
+
+/** The tax-season reminder: Pro only (shared/plans.ts taxReminder, owner 2026-12-04: "Plus อะเตือนภาษีไม่มี"). Fails closed. */
+export async function hasTaxReminderAccess(user: User): Promise<boolean> {
+  return PLAN_LIMITS[await planTierForUser(user)].taxReminder;
 }
 
 async function isGroupMember(userId: string, groupId: string): Promise<boolean> {

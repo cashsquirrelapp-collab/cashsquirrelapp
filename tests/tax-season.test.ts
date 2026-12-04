@@ -109,7 +109,8 @@ test('the ภาษี page is open (2026-12-03): a tax question finds the page 
     const found = knowledgeSnippets(lookupKnowledge('ฟรีแลนซ์ลดหย่อนภาษีอะไรได้บ้าง', 3, options));
     assert.match(found, /\[tax\] ภาษี \(Tax\) \| route: \/tax\/\{workspace\} \| เปิดให้ใช้งาน/);
     assert.match(found, /พาไปยื่นภาษี/);
-    assert.match(found, /Plus และ Pro/);
+    // The tax page is Pro (shared/plans.ts taxPage; owner 2026-12-03).
+    assert.match(found, /หน้าภาษีเป็นของแพ็กเกจ Pro/);
     assert.doesNotMatch(found, /not_available|ยังไม่มีในแอปตอนนี้/);
   }
 });

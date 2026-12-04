@@ -3,6 +3,7 @@ import { deletedRowFromCard, type DeletedRecordRow } from '../../../shared/sheet
 import { randomUUID } from 'node:crypto';
 import type { AssistantProgress } from '../../../shared/assistantProgress.js';
 import { HttpError } from '../http/guard.js';
+import type { PlanTier } from '../../../shared/plans.js';
 import type { UserRow } from '../services/lineAssistant.js';
 import type { AiConfig } from './config.js';
 import { AiUnavailableError, failedRouting, runAssistant, type AssistantReply } from './gateway.js';
@@ -11,7 +12,7 @@ import { CARD_AGAIN, CONTINUE_WINDOW_MS, continuationTurns, EXPLICIT_GO_AHEAD, G
 import { PROMPT_VERSION } from './prompt.js';
 import { quickAnswer, quickKind } from './quickAnswers.js';
 import { presetAnswer } from './presetAnswers.js';
-import { fileReadsOf, fileReadsRefusal, tierOfPlanInfo, type FileReads } from './fileReads.js';
+import { billsLeftLine, fileReadsOf, fileReadsRefusal, tierOfPlanInfo, type FileReads } from './fileReads.js';
 import { presetPayment, presetRecord } from './presetRecord.js';
 import { guessCategory } from './guessCategory.js';
 import { APP_EXPENSE_CATEGORIES } from '../../../shared/expenseCategory.js';
@@ -348,6 +349,10 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   // The kind each card of this answer was prepared as, so what is being recorded is saved at once when the user says so.
   const preparedKinds = new Map<string, Proposal['kind']>();
   const channel = input.channel === 'line' ? 'line' as const : 'app' as const;
+  // This turn's files as counted (fileReads.ts): the count before, to give back if the read breaks, and the bills after.
+  let fileTier: PlanTier | null = null;
+  let readsBefore: FileReads | null = null;
+  let billsAfter: number | null = null;
   try {
     const nowMs = (deps.now ?? new Date()).getTime();
     // The short slip read: one picture in LINE, or up to five pictures in the app's chat sent with no words or with words
@@ -374,10 +379,12 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     const files = turnFiles(input);
     const adding = { bills: files.filter(file => !isTextFile(file)).length, excel: files.filter(file => isTextFile(file)).length };
     const reads = fileReadsOf(user.notif_settings, deps.now ?? new Date());
-    const filesRefused = files.length ? fileReadsRefusal(tierOfPlanInfo(asPlan(value)), reads, adding) : null;
+    fileTier = tierOfPlanInfo(asPlan(value));
+    const filesRefused = files.length ? fileReadsRefusal(fileTier, reads, adding) : null;
     if (files.length && !filesRefused) {
-      await db.saveFileReads?.(userId, { ...reads, bills: reads.bills + adding.bills, excel: reads.excel + adding.excel })
-        .catch(() => console.error('ai: file reads not counted'));
+      const counted = { ...reads, bills: reads.bills + adding.bills, excel: reads.excel + adding.excel };
+      await db.saveFileReads?.(userId, counted).then(() => { readsBefore = reads; if (adding.bills) billsAfter = counted.bills; },
+        () => console.error('ai: file reads not counted'));
     }
     let slipTry: { reply: AssistantReply | null; costUsd: number } | null = null;
     if (slipReady && !filesRefused) {
@@ -456,8 +463,10 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
       await db.saveEntryBatch?.(userId, keep).catch(() => console.error('ai: the pasted records were not kept'));
     }
     if (filesRefused) {
-      reply = { route: 'chat', handedOff: false, cards: [], calls: [], costUsd: 0, billableUsd: 0, overheadUsd: 0, tokens: 0, promptVersion: PROMPT_VERSION,
+      reply = { route: 'chat', handedOff: false, calls: [], costUsd: 0, billableUsd: 0, overheadUsd: 0, tokens: 0, promptVersion: PROMPT_VERSION,
         text: filesRefused,
+        // ดูแพ็กเกจ under the refusal (owner, 2026-12-04); LINE turns a plans link into the plan cards (lineBridge.ts).
+        cards: fileTier === 'pro' ? [] : [{ kind: 'navigation', label: 'ดูแพ็กเกจ', path: '/plans', autoOpen: false }],
         routing: routingRecord(decideRoute({ text: input.text }, config.routingPolicy ?? 'v2'), { tier: 'direct', reason: 'file_quota', outcome: 'direct' }) };
     } else if (entry) {
       const cards = 'cleared' in entry ? [] : entry.cards;
@@ -561,6 +570,8 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     let failed: ReturnType<typeof failedRouting> | undefined;
     try { failed = { ...failedRouting(input, config, error, Date.now() - started), channel }; } catch { failed = undefined; }
     await db.settle({ userId, requestId, tokens: 0, costUsd: failed?.cost?.actual_usd ?? 0, model: null, route: null, promptVersion: null, release: true }).catch(() => undefined);
+    // A read that broke on our side gives its bills and files back (owner, 2026-12-04): the month's count goes back to before.
+    if (readsBefore) await db.saveFileReads?.(userId, readsBefore).catch(() => console.error('ai: file reads not given back'));
     // Which route the failed request had, and how it failed (no user words); best effort like the release above.
     if (failed) await db.saveRouting?.(userId, requestId, failed).catch(() => undefined);
     // Out of credit or over quota: the owner hears at once, and the user is told plainly that it is paused (no tokens).
@@ -574,6 +585,10 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     }
     throw error;
   }
+
+  // Two bills or fewer left this month: said under the answer that read them (owner, 2026-12-04: "เดือนนี้เหลืออีก N ใบ").
+  const leftLine = billsAfter !== null && fileTier ? billsLeftLine(fileTier, billsAfter) : null;
+  if (leftLine) reply = { ...reply, text: reply.text.trim() ? `${reply.text.trim()}\n\n${leftLine}` : leftLine };
 
   // "บันทึกให้หน่อย" (owner, 2026-10-28): the new jobs, money received and expenses this answer prepared are saved now,
   // through the same confirm as a tap, with every check it runs. A card that does not pass stays to confirm by hand.

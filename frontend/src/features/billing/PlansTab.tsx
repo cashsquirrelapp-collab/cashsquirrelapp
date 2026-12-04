@@ -50,6 +50,8 @@ interface PlansTabProps {
   plusOnSale?: boolean;
   /** เลขา's free monthly allowance for Free accounts (FREE_MONTHLY_TOKENS; 0 = off). */
   freeMonthlyTokens?: number;
+  /** This month's bills and slips read by เลขา (GET /api/assistant); limit null on Pro. */
+  billUsage?: { used: number; limit: number | null } | null;
 }
 
 type BillingPeriod = ProPeriod;
@@ -73,6 +75,7 @@ export const PlansTab: React.FC<PlansTabProps> = ({
   onSubscribePlus,
   plusOnSale = false,
   freeMonthlyTokens = 0,
+  billUsage = null,
 }) => {
   const { t } = useLanguage();
   const reduceMotion = useReducedMotion();
@@ -289,6 +292,10 @@ export const PlansTab: React.FC<PlansTabProps> = ({
                 );
               })}
             </ul>
+            {/* How many bills this month's plan has taken so far (owner, 2026-12-04), on the plan in use; not on Pro. */}
+            {card.current && card.id !== 'pro' && billUsage && billUsage.limit !== null && (
+              <p className="pf-usage" data-testid="bill-usage">{tr('เดือนนี้ใช้ไป {0} จาก {1} ใบ', Math.min(billUsage.used, billUsage.limit), billUsage.limit)}</p>
+            )}
             {statusText && card.current && card.id !== 'free' && (
               <p className="plan-status pf-status" data-testid="plan-status">
                 <span className={`pf-status-chip ${isPaidActive ? 'is-pro' : ''}`}>{statusChip}</span>
@@ -346,7 +353,8 @@ function PlanCompare({ phone, current, chosen, proPrice }: {
     { label: tr('นำเข้าไฟล์ Excel ด้วยเลขา'), note: tr('ต่อเดือน'), cells: [count(free.excelImportsPerMonth, 'ไฟล์'), count(plus.excelImportsPerMonth, 'ไฟล์'), count(pro.excelImportsPerMonth, 'ไฟล์')] },
     { label: tr('เชื่อม Google Sheets'), cells: [free.sheets, plus.sheets, pro.sheets] },
     { label: tr('เตือนวันรับเงินและวันส่งงานทุกเช้า'), cells: [free.dailyReminders, plus.dailyReminders, pro.dailyReminders] },
-    { label: tr('สรุปรายเดือน ตามใบ 50 ทวิ และเตือนช่วงยื่นภาษี'), cells: [free.proReminders, plus.proReminders, pro.proReminders] },
+    { label: tr('สรุปรายเดือน และตามใบ 50 ทวิ'), cells: [free.proReminders, plus.proReminders, pro.proReminders] },
+    { label: tr('เตือนช่วงยื่นภาษี'), cells: [free.taxReminder, plus.taxReminder, pro.taxReminder] },
     { label: tr('หน้าภาษี'), cells: [free.taxPage, plus.taxPage, pro.taxPage] },
     { label: tr('รายงานแยกช่วงเวลา'), cells: [free.proPages, plus.proPages, pro.proPages] },
   ];
