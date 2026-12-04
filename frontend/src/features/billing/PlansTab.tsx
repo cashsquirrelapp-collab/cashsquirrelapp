@@ -218,8 +218,8 @@ export const PlansTab: React.FC<PlansTabProps> = ({
     if (id === 'free') return null;
     const deal = deals[id];
     if (periodOf(id) === 'month') return id === 'pro' && proPrice.saving > 0 ? tr('ประหยัด {0} ทุกเดือน', formatBaht(proPrice.saving)) : null;
-    // Two parts that each stay whole, so a narrow card breaks the line between them, never under เลขากระรอก (owner, 2026-12-04).
-    return deal.saving > 0 ? <><span className="pf-deal-part">{t('plans.averagePerMonthShort', { price: formatBaht(deal.average, deal.average % 1 ? 2 : 0) })} ·</span> <span className="pf-deal-part">{t('plans.savingText', { amount: formatBaht(deal.saving), pct: String(deal.savingPct) })}</span></> : null;
+    // Short on purpose (owner, 2026-12-04: "ประหยัดไปเท่าไหร่ ข้อความสั้น ๆ พอ" so it never covers เลขากระรอก): the baht saved against paying each month.
+    return deal.saving > 0 ? <span className="pf-deal-part">{t('plans.savingShort', { amount: formatBaht(deal.saving) })}</span> : null;
   };
   const [compareOpen, setCompareOpen] = React.useState(false);
   // Phones (owner, 2026-12-04, after another LINE assistant's plans page: "ปัดขวาได้ ... กดดูรายละเอียดด้านล่างได้ ... ยาวชัดเจน"):

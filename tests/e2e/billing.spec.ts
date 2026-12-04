@@ -461,7 +461,7 @@ test('a direct account switch clears plan state and rejects the old checkout pol
   await expect(page.getByText('FREE', { exact: true })).toBeVisible();
 });
 
-for(const plan of [{period:'quarter',label:'3 เดือน',months:3,amount:489,deal:'เฉลี่ย ฿153/เดือน · ประหยัด ฿75 (13%)'},{period:'year',label:'1 ปี',months:12,amount:1562,deal:'เฉลี่ย ฿124.17/เดือน · ประหยัด ฿694 (31%)'}]) {
+for(const plan of [{period:'quarter',label:'3 เดือน',months:3,amount:489,deal:'ประหยัด ฿75'},{period:'year',label:'1 ปี',months:12,amount:1562,deal:'ประหยัด ฿694'}]) {
   for(const method of ['card','promptpay']) {
     test(`prepaid ${plan.period} ${method} sends only the chosen period and shows its duration`,async({page})=>{
       test.skip(!PRO_CHECKOUT_OPEN[plan.period as ProPeriod],'not on sale');
@@ -470,7 +470,7 @@ for(const plan of [{period:'quarter',label:'3 เดือน',months:3,amount:4
       const requests=await openPlans(page,{status:'free',plan:null,current_period_end:null,cancel_at_period_end:false,stripe_status:null,has_subscription:false,intro_eligible:true,managed:false},stripeUrl,{destination:method==='promptpay'?'promptpay':'checkout',months:plan.months,period:plan.period,amount:plan.amount*100,expiresAt:new Date(Date.now()+30*60_000).toISOString()});
       await page.getByRole('radio',{name:plan.label,exact:true}).click();
       const card=page.getByTestId('pro-card');
-      // The card shows the average a month and the saving against paying each month (owner, 2026-12-04).
+      // The card shows only the baht saved against paying each month (owner, 2026-12-04: short).
       await expect(page.getByTestId('pro-deal')).toHaveText(plan.deal);
       await card.getByRole('button',{name:method==='card'?`สมัคร Pro ${plan.label}`:/ชำระด้วย QR|พร้อมเพย์ QR/}).click();
       await expect.poll(()=>requests.length).toBe(1);
@@ -880,8 +880,8 @@ test('plans page from 1 Dec 2569: ฿169 shown, fee ฿19 and ฿188 to pay, no 
         const result = await page.evaluate(overlapScript) as { issues: { kind: string; a: string; b?: string }[] };
         expect(result.issues.filter(issue => issue.kind !== 'CLOSE' && /฿|ค่าธรรมเนียม|ยอดชำระ|ราคา|เฉลี่ย|โทเคน/.test(`${issue.a} ${issue.b ?? ''}`)), `${scheme} ${size.width}`).toEqual([]);
       }
-      // 3 months and a year (owner, 2026-12-04): their own price, the average a month and the saving against ฿169 a month; no struck price, no fee line.
-      for (const [label, figure, deal] of (!PRO_CHECKOUT_OPEN.quarter || !PRO_CHECKOUT_OPEN.year) ? [] : [['3 เดือน', '฿459', 'เฉลี่ย ฿153/เดือน · ประหยัด ฿75 (13%)'], ['1 ปี', '฿1,490', 'เฉลี่ย ฿124.17/เดือน · ประหยัด ฿694 (31%)']]) {
+      // 3 months and a year (owner, 2026-12-04): their own price and the baht saved against ฿169 a month; no struck price, no fee line.
+      for (const [label, figure, deal] of (!PRO_CHECKOUT_OPEN.quarter || !PRO_CHECKOUT_OPEN.year) ? [] : [['3 เดือน', '฿459', 'ประหยัด ฿75'], ['1 ปี', '฿1,490', 'ประหยัด ฿694']]) {
         await page.getByRole('radio', { name: label, exact: true }).click();
         await expect(price).toContainText(figure);
         await expect(page.getByTestId('pro-deal')).toHaveText(deal);
