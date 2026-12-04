@@ -586,3 +586,94 @@
 .pf-cmp-wrap.is-phone .pf-cmp-plan small { font-size: 11.5px; }
 .pf-cmp-wrap.is-phone .pf-cmp-val { font-size: 12.5px; }
 .pf-cmp-wrap.is-phone .pf-cmp-now { padding: 1px 8px; font-size: 11px; white-space: nowrap; }
+
+
+/* ── Computers and iPads, round 2 (owner, 2026-12-04: "ในคอมไม่เห็นเปลี่ยนเลย", after the phone cards' "ดูมีมูลค่า ไฮโซ
+   เจนซี ... เกรเดียนได้"). Same family as the phone cards, laid out for three side by side: a gradient hero holding name,
+   price and เลขากระรอก; a white (Pro: deep espresso) body with the list and the buttons. */
+.pf-tiers .pf-tier { overflow: hidden; padding: 10px 10px 16px; border: 0; border-radius: 30px; background: #FFFFFF;
+  box-shadow: 0 1px 0 rgba(28, 25, 23, 0.04), 0 22px 46px -22px rgba(120, 52, 20, 0.35), inset 0 0 0 1px rgba(230, 95, 43, 0.12); }
+.dark .pf-tiers .pf-tier { background: #211C19; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
+.pf-tiers .pf-tier.is-pro { background: linear-gradient(180deg, #24140E 0%, #170D09 100%); box-shadow: 0 28px 56px -22px rgba(194, 82, 30, 0.65), inset 0 0 0 1px rgba(255, 209, 102, 0.34); }
+.pf-tier-hero { position: relative; isolation: isolate; min-height: 196px; overflow: hidden; padding: 18px 18px 16px; border-radius: 24px; }
+.pf-tier-hero > :not(.pf-tier-glow):not(.pf-tier-char) { position: relative; z-index: 1; }
+.pf-tier[data-tier="free"] .pf-tier-hero { background: linear-gradient(150deg, #FFF8F2 0%, #FFE9DB 55%, #FBD3BC 100%); }
+.dark .pf-tier[data-tier="free"] .pf-tier-hero { background: linear-gradient(150deg, #3A2D27 0%, #2C221E 100%); }
+.pf-tier[data-tier="plus"] .pf-tier-hero { background: linear-gradient(150deg, #FFA466 0%, #F2692C 48%, #C2441A 100%); }
+.pf-tier.is-pro .pf-tier-hero { background: linear-gradient(150deg, #4A2416 0%, #7A3217 50%, #C9561F 100%); box-shadow: inset 0 0 0 1px rgba(255, 209, 102, 0.22); }
+.pf-tier-glow { position: absolute; z-index: 0; right: -70px; top: -80px; width: 260px; height: 260px; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0)); }
+.pf-tier.is-pro .pf-tier-glow { background: radial-gradient(closest-side, rgba(255, 199, 92, 0.6), rgba(255, 199, 92, 0)); }
+.pf-tier[data-tier="free"] .pf-tier-glow { background: radial-gradient(closest-side, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0)); }
+.pf-tiers .pf-tier-hero .pf-tier-char { z-index: 1; filter: drop-shadow(0 12px 18px rgba(40, 14, 4, 0.35)); }
+.pf-tiers .pf-tier[data-tier="plus"] .pf-tier-for, .pf-tiers .pf-tier.is-pro .pf-tier-for { color: rgba(255, 255, 255, 0.88); }
+.pf-tiers .pf-tier[data-tier="plus"] .pf-tier-name, .pf-tiers .pf-tier[data-tier="plus"] .pf-tier-figure,
+.pf-tiers .pf-tier.is-pro .pf-tier-figure { color: #FFFFFF; }
+.pf-tiers .pf-tier.is-pro .pf-tier-name { background: linear-gradient(90deg, #FFF1C9 0%, #FFC24D 60%, #FFE7A3 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.pf-tiers .pf-tier[data-tier="plus"] .plan-per, .pf-tiers .pf-tier.is-pro .plan-per, .pf-tiers .pf-tier.is-pro .plan-was { color: rgba(255, 255, 255, 0.8); }
+.pf-tiers .pf-tier-badge { background: linear-gradient(90deg, #FFE7A3, #FFC24D); color: #3A1E10; }
+.pf-tiers .pf-tier.is-pro .pf-save { background: rgba(255, 209, 102, 0.22); color: #FFE7A3; box-shadow: inset 0 0 0 1px rgba(255, 209, 102, 0.4); }
+.pf-tiers .pf-tier.is-pro .pf-count { background: rgba(20, 8, 4, 0.38); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: inset 0 0 0 1px rgba(255, 209, 102, 0.18); }
+.pf-tiers .pf-tier.is-pro .pf-count-label { color: #FFE7A3; }
+.pf-tiers .pf-tier.is-pro .pf-count-chip { background: rgba(255, 255, 255, 0.95); color: #1C1917; }
+.pf-tiers .pf-tier-list { margin: 14px 6px 0; background: none; box-shadow: none; }
+.pf-tiers .pf-tier.is-pro .pf-tier-list { background: none; }
+.pf-tiers .pf-tier-icon { background: #FFEDE2; color: #E65F2B; }
+.dark .pf-tiers .pf-tier-icon { background: rgba(230, 95, 43, 0.18); color: #FF9A6B; }
+.pf-tiers .pf-tier.is-pro .pf-tier-icon { background: rgba(255, 209, 102, 0.16); color: #FFD166; }
+.pf-tiers .pf-tier li.is-lead .pf-tier-icon { background: linear-gradient(150deg, #FF8A4C, #E65F2B); color: #FFFFFF; }
+.pf-tiers .pf-tier.is-pro li.is-lead .pf-tier-icon { background: linear-gradient(150deg, #FFE7A3, #FFC24D); color: #3A1E10; }
+.pf-tiers .pf-tier .pf-actions { padding: 18px 6px 0; }
+.pf-tiers .pf-tier.is-pro .pf-actions > button:first-child, .pf-tiers .pf-tier[data-tier="plus"] .pf-actions > button:first-child { background: linear-gradient(135deg, #FF8A4C 0%, #E65F2B 55%, #C9461A 100%); }
+.pf-tiers .pf-tier .pf-usage, .pf-tiers .pf-tier .pf-status { margin-left: 6px; margin-right: 6px; }
+.pf-tiers .pf-tier .pf-tier-now { background: #FBF1EA; color: #7A4A33; }
+.dark .pf-tiers .pf-tier .pf-tier-now { background: rgba(255, 255, 255, 0.06); color: #E7C9B8; }
+/* iPads: the PromptPay button stays on one line with its icon. */
+@media (max-width: 1099px) {
+  .pf-tiers .pf-tier .pf-actions { padding-left: 0; padding-right: 0; }
+  .pf-tiers .pf-tier .pf-actions button:not(:first-child) { gap: 6px; padding-left: 8px; padding-right: 8px; font-size: 13px; white-space: nowrap; }
+}
+
+/* เลขากระรอก where the phone cards have it (owner, 2026-12-04: "ตำแหน่งกระรอกให้มันเหมือนในโทรศัพท์เลย ... เด๊ะเลย"):
+   large, bottom right of the hero, standing on its edge (above the countdown on Pro); name and price on the left. */
+.pf-tiers .pf-tier-hero { display: flex; flex-direction: column; min-height: 176px; padding: 16px 18px 14px; }
+.pf-tiers .pf-tier-hero .pf-tier-char { top: auto; right: -12px; bottom: -12px; width: 150px; transform: none; animation: none; }
+.pf-tiers .pf-tier:hover .pf-tier-hero .pf-tier-char { animation: none; }
+.pf-tiers .pf-tier-hero:has(.pf-count) .pf-tier-char { bottom: 44px; width: 132px; }
+.pf-tiers .pf-tier-hero .pf-tier-top { flex-direction: column-reverse; align-items: flex-start; justify-content: flex-start; gap: 4px; min-height: 0; padding-right: 0; }
+.pf-tiers .pf-tier-hero .pf-tier-for { order: 0; }
+.pf-tiers .pf-tier-hero .pf-tier-name { max-width: 60%; margin-top: 4px; padding-right: 0; font-size: 30px; line-height: 1.25; }
+.pf-tiers .pf-tier-hero .pf-tier-top, .pf-tiers .pf-tier-hero .pf-tier-pricebox > :not(.pf-count) { max-width: 60%; }
+.pf-tiers .pf-tier-hero .pf-tier-pricebox { min-height: 0; margin-top: 6px; }
+.pf-tiers .pf-tier-hero .pf-tier-figure { font-size: 36px; line-height: 1.15; }
+.pf-tiers .pf-tier-hero .pf-price-row { flex-wrap: nowrap; white-space: nowrap; }
+.pf-tier-deal { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 4px; }
+.pf-tier-deal .pf-save { margin-top: 0; padding: 1px 9px; font-size: 12px; }
+.pf-tiers .pf-tier-hero .pf-count { align-self: stretch; max-width: none; margin-top: 12px; }
+@media (max-width: 1099px) {
+  .pf-tiers .pf-tier-hero .pf-tier-char { width: 118px; }
+  .pf-tiers .pf-tier-hero:has(.pf-count) .pf-tier-char { width: 104px; }
+  .pf-tiers .pf-tier-hero .pf-tier-name { font-size: 26px; }
+  .pf-tiers .pf-tier-hero .pf-tier-figure { font-size: 30px; }
+}
+
+/* Same order as the phone hero: ribbon, name, who it is for, price. */
+.pf-tiers .pf-tier-hero .pf-tier-top { display: contents; }
+.pf-tiers .pf-tier-hero .pf-tier-badge { order: 0; align-self: flex-start; position: relative; z-index: 1; padding: 2px 10px; font-size: 12px; line-height: 1.55; }
+.pf-tiers .pf-tier-hero .pf-tier-name { order: 1; }
+.pf-tiers .pf-tier-hero .pf-tier-for { order: 2; position: relative; z-index: 1; max-width: 60%; margin: 0; }
+.pf-tiers .pf-tier-hero .pf-tier-pricebox { order: 3; }
+.pf-tiers .pf-tier-badge.is-plus { background: rgba(255, 255, 255, 0.22); color: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45); }
+.pf-tiers .pf-tier-badge.is-free { background: #FFFFFF; color: #C24A16; }
+.dark .pf-tiers .pf-tier-badge.is-free { background: rgba(255, 255, 255, 0.1); color: #FF9A6B; }
+.pf-tiers .pf-tier[data-tier="free"] .pf-tier-for { color: #7A4A33; }
+.dark .pf-tiers .pf-tier[data-tier="free"] .pf-tier-for { color: #E7C9B8; }
+.pf-tiers .pf-tier-hero .pf-tier-pricebox > .pf-tier-deal { max-width: none; }
+.pf-tier-deal .pf-save { white-space: nowrap; }
+@media (max-width: 1099px) { .pf-tiers .pf-tier-hero:has(.pf-count) .pf-tier-char { width: 92px; } }
+/* The struck price and the saving stay left of เลขากระรอก (two lines, as on the phone). */
+.pf-tiers .pf-tier-hero .pf-tier-pricebox > .pf-tier-deal { max-width: calc(100% - 124px); }
+@media (max-width: 1099px) {
+  .pf-tiers .pf-tier-hero:has(.pf-count) .pf-tier-char { width: 84px; right: -8px; }
+  .pf-tiers .pf-tier-hero .pf-tier-pricebox > .pf-tier-deal { max-width: calc(100% - 78px); }
+  .pf-tier-deal .pf-save { padding: 1px 7px; font-size: 11px; }
+}

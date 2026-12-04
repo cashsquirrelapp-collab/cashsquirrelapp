@@ -368,21 +368,31 @@ export const PlansTab: React.FC<PlansTabProps> = ({
             {/* เลขากระรอก in each plan's own outfit, inside the card as a sticker (owner, 2026-12-03: "แต่ละตัวต้องมีคาแรคเตอร์ ...
                 อยู่ในการ์ดเลย", then "ดูเจนซีมากกว่านี้ ... เข้าถึง"): the official plan outfits cut out (scripts/line-plan-outfits,
                 never redrawn), floating a little. */}
+            {/* Owner, 2026-12-04 (after the phone cards went live: "ในคอมไม่เห็นเปลี่ยนเลย"): the same premium look for
+                computers and iPads, laid out for three cards side by side: each plan's gradient hero on top. */}
+            <div className="pf-tier-hero">
+            <span aria-hidden="true" className="pf-tier-glow" />
             <img className={`pf-tier-char is-${card.id}`} src={`/plans/outfit-${card.id}-v1.png`} alt="" aria-hidden="true" width={520} height={515} decoding="async" />
             <div className="pf-tier-top">
               <span className="pf-tier-for">{card.lead}</span>
-              {card.id === 'pro' && <span className="pf-tier-badge">{tr('แนะนำ')}</span>}
+              <span className={`pf-tier-badge is-${card.id}`}>{card.id === 'pro' ? tr('แนะนำ') : card.id === 'plus' ? tr('ยอดนิยม') : tr('เริ่มต้น')}</span>
             </div>
             <h3 className="pf-tier-name" id={card.id === 'pro' ? 'pro-plan-title' : undefined}>{card.name}</h3>
             <div className="pf-tier-pricebox" data-testid={card.id === 'free' ? 'free-price' : card.id === 'plus' ? 'plus-price' : 'pro-price'}>
               <p className="pf-tier-price pf-price-row">
-                {card.was && <s className="plan-was"><span className="sr-only">{t('plans.regularPrice')} </span>{card.was}</s>}
                 <span className="plan-figure pf-tier-figure"><span className="pf-currency">{tr('฿')}</span>{card.price.toLocaleString('en-US')}</span>
                 {card.id !== 'free' && <span className="plan-per">{t(`plans.${card.id === 'pro' ? shownPeriodPro : 'month'}PerShort`)}</span>}
               </p>
-              {card.id === 'pro' && proPrice.saving > 0 && <p className="pf-save">{period === 'month' ? tr('ประหยัด {0} ทุกเดือน', formatBaht(proPrice.saving))
-                : <>{t('plans.averagePerMonthShort', { price: formatBaht(proPrice.average, 2) })} · {t('plans.savingText', { amount: formatBaht(proPrice.saving), pct: String(proPrice.savingPct) })}</>}</p>}
+              {/* The struck price and the saving under the price, as on the phone cards (owner: "เหมือนในโทรศัพท์เลย"). */}
+              {(card.was || (card.id === 'pro' && proPrice.saving > 0)) && (
+                <div className="pf-tier-deal">
+                  {card.was && <s className="plan-was"><span className="sr-only">{t('plans.regularPrice')} </span>{card.was}</s>}
+                  {card.id === 'pro' && proPrice.saving > 0 && <span className="pf-save">{period === 'month' ? tr('ประหยัด {0} ทุกเดือน', formatBaht(proPrice.saving))
+                    : <>{t('plans.averagePerMonthShort', { price: formatBaht(proPrice.average, 2) })} · {t('plans.savingText', { amount: formatBaht(proPrice.saving), pct: String(proPrice.savingPct) })}</>}</span>}
+                </div>
+              )}
               {card.id === 'pro' && period === 'month' && promoRunning && canBuy && !memberTier && !isProBanned && !hasOpenManagedSubscription && <PromoCountdownChips className="mt-3" />}
+            </div>
             </div>
             <ul className="pf-tier-list">
               {/* Each line its own picture instead of a tick (owner, 2026-12-03: "เปลี่ยนติ๊กถูกให้มันเป็นไอคอน"). */}
