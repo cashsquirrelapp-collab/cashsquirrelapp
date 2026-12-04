@@ -474,3 +474,84 @@
 
 /* This month's bills on the plan in use (2026-12-04). */
 .pf-usage { margin: 10px 0 12px; padding: 8px 12px; border-radius: 12px; background: var(--pf-cream, #FBF7F2); color: var(--pf-ink-soft, #6B6560); font-size: 13.5px; font-weight: 600; line-height: 1.5; text-align: center; }
+
+/* ── Phones: plans to swipe (owner, 2026-12-04, after another LINE assistant's plans page: "ปัดขวาได้ ... กดดูรายละเอียด
+   ด้านล่างได้ ... ยาวชัดเจน มองง่าย"). Our own look in the warm CI family: Pro espresso with gold, Plus peach, Free warm
+   grey; เลขากระรอก large on a stage at the top of each card in the plan's official outfit; one CI button each; the card's
+   full list behind ดูรายละเอียดทั้งหมด; dots under the cards; then the whole table, a column per plan. */
+.pf-swipe { margin: 22px -16px 0; }
+.pf-swipe-track { display: flex; gap: 12px; overflow-x: auto; padding: 4px 16px 8px; scroll-snap-type: x mandatory; scroll-padding: 0 16px; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.pf-swipe-track::-webkit-scrollbar { display: none; }
+.pf-swipe .pf-pcard { flex: 0 0 calc(100% - 44px); scroll-snap-align: center; scroll-snap-stop: always; padding: 12px 12px 16px; border-radius: 28px; }
+.pf-pcard-stage { position: relative; display: grid; place-items: end center; height: 168px; overflow: hidden; border-radius: 20px; background: color-mix(in srgb, var(--t-ink) 6%, transparent); }
+.pf-pcard.is-pro .pf-pcard-stage { background: #3A2419; box-shadow: inset 0 0 0 1px rgba(255, 209, 102, 0.18); }
+.pf-pcard[data-tier="plus"] .pf-pcard-stage { background: #FFF1E8; }
+.dark .pf-pcard[data-tier="plus"] .pf-pcard-stage { background: rgba(255, 255, 255, 0.06); }
+.pf-pcard-char { width: 158px; height: auto; margin-bottom: -6px; pointer-events: none; }
+.pf-pcard-ribbon { position: absolute; top: 12px; left: 12px; padding: 3px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; line-height: 1.55; }
+.pf-pcard-ribbon.is-pro { background: #FFD166; color: #2A1A14; }
+.pf-pcard-ribbon.is-plus { background: #E65F2B; color: #FFFFFF; }
+.pf-pcard-ribbon.is-free { background: var(--t-chip); color: var(--t-soft); }
+.pf-pcard-for { margin: 14px 8px 0; color: var(--t-mark); font-size: 13.5px; font-weight: 600; line-height: 1.5; text-align: center; }
+.pf-pcard[data-tier="free"] .pf-pcard-for { color: #C24A16; }
+.dark .pf-pcard[data-tier="free"] .pf-pcard-for { color: #FF9A6B; }
+.pf-pcard-name { margin: 2px 0 0; color: var(--t-ink); font-size: 28px; font-weight: 700; line-height: 1.3; text-align: center; }
+.pf-pcard.is-pro .pf-pcard-name { color: #FFD166; }
+.pf-pcard-pricebox { display: flex; flex-direction: column; align-items: center; margin-top: 2px; }
+.pf-pcard-price { display: flex; align-items: baseline; justify-content: center; gap: 0 8px; margin: 0; white-space: nowrap; }
+.pf-pcard-figure { font-family: 'IBM Plex Sans', var(--font-sans); color: var(--t-ink); font-size: 40px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }
+.pf-pcard .plan-per, .pf-pcard .plan-was { color: var(--t-soft); }
+.pf-pcard.is-pro .pf-save { background: rgba(255, 209, 102, 0.14); color: #FFD166; }
+.pf-pcard .pf-actions { margin-top: 0; padding: 14px 4px 0; }
+.pf-pcard .pf-pcard-more { margin-top: auto; padding-top: 8px; }
+.pf-pcard .pf-usage { margin: 12px 4px 0; background: var(--t-chip); color: var(--t-soft); }
+.pf-pcard .pf-status { margin: 12px 4px 0; }
+.pf-pcard-key { display: flex; align-items: center; gap: 12px; margin: 16px 4px 0; padding: 12px 14px; border-radius: 18px; background: var(--t-chip); }
+.pf-pcard.is-pro .pf-pcard-key { background: rgba(255, 209, 102, 0.12); box-shadow: inset 0 0 0 1px rgba(255, 209, 102, 0.28); }
+.pf-pcard[data-tier="plus"] .pf-pcard-key { background: #FFF6F0; box-shadow: inset 0 0 0 1px #F3D3BF; }
+.dark .pf-pcard[data-tier="plus"] .pf-pcard-key { background: rgba(255, 255, 255, 0.06); box-shadow: none; }
+.pf-pcard-key-icon { display: grid; flex: none; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #E65F2B; color: #FFFFFF; }
+.pf-pcard.is-pro .pf-pcard-key-icon { background: #FFD166; color: #2A1A14; }
+.pf-pcard-key b { display: block; color: var(--t-ink); font-size: 14.5px; font-weight: 600; line-height: 1.5; }
+.pf-pcard-key small { display: block; margin-top: 1px; color: var(--t-soft); font-size: 12.5px; line-height: 1.5; }
+.pf-pcard-checks { display: grid; gap: 8px; margin: 14px 8px 0; padding: 0; list-style: none; }
+.pf-pcard-checks li { display: flex; align-items: flex-start; gap: 10px; color: var(--t-ink); font-size: 14px; line-height: 1.5; }
+.pf-pcard-checks svg { flex: none; margin-top: 2px; color: var(--t-mark); }
+.pf-pcard[data-tier="free"] .pf-pcard-checks svg { color: #E65F2B; }
+.pf-pcard-all { margin: 14px 4px 0; padding: 4px 14px; border-radius: 18px; background: var(--t-chip); }
+.pf-pcard-all > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; }
+.pf-pcard-all > div + div { border-top: 1px dashed color-mix(in srgb, var(--t-ink) 16%, transparent); }
+.pf-pcard-all dt { min-width: 0; color: var(--t-soft); font-size: 13.5px; line-height: 1.5; }
+.pf-pcard-all dd { flex: none; max-width: 48%; margin: 0; color: var(--t-ink); font-size: 14px; font-weight: 600; line-height: 1.5; text-align: right; }
+.pf-pcard-all dd svg { display: inline-block; color: var(--t-mark); }
+.pf-pcard-all .is-off dd svg { color: var(--t-soft); opacity: 0.6; }
+.pf-pcard[data-tier="free"] .pf-pcard-all dd svg { color: #E65F2B; }
+.pf-pcard-more { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 44px; margin-top: 8px; border: 0; background: none; color: var(--t-ink); font: inherit; font-size: 14px; font-weight: 600; line-height: 1.5; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.pf-pcard-more svg { transition: transform 0.2s; }
+.pf-pcard-more svg.is-open { transform: rotate(180deg); }
+.pf-pcard-more:focus-visible { outline: 2px solid #E65F2B; outline-offset: 2px; border-radius: 10px; }
+.pf-dots { display: flex; justify-content: center; gap: 6px; margin-top: 10px; }
+.pf-dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--text) 18%, transparent); cursor: pointer; transition: width 0.2s, background 0.2s; }
+.pf-dots button.is-on { width: 24px; background: #E65F2B; }
+.pf-dots button::before { content: ''; position: absolute; inset: -10px -4px; }
+.pf-dots button { position: relative; }
+@media (prefers-reduced-motion: reduce) { .pf-dots button, .pf-pcard-more svg { transition: none; } }
+
+/* The table, a column per plan with เลขากระรอก on top (phones and computers, 2026-12-04). Pro's column wears espresso on
+   top and a soft tint down the rows. */
+.pf-cmp-char { display: block; width: 56px; height: auto; margin: 0 auto 6px; }
+.pf-cmp-plan.is-chosen { background: #4E2A1C !important; }
+.pf-cmp-plan.is-chosen b { color: #FFD166; }
+.pf-cmp-plan.is-chosen small { color: #E8D9CF; }
+.pf-cmp-cell.is-chosen { background: #FFF6EE; }
+.dark .pf-cmp-cell.is-chosen { background: rgba(255, 209, 102, 0.06); }
+.pf-cmp-wrap.is-phone { border-radius: 18px; }
+.pf-cmp-wrap.is-phone .pf-cmp-table { font-size: 13px; }
+.pf-cmp-wrap.is-phone .pf-cmp-table th, .pf-cmp-wrap.is-phone .pf-cmp-table td { padding: 11px 4px; }
+.pf-cmp-wrap.is-phone .pf-cmp-table tbody th { width: 38%; padding-left: 12px; padding-right: 6px; font-size: 13px; }
+.pf-cmp-wrap.is-phone .pf-cmp-corner { width: 38%; }
+.pf-cmp-wrap.is-phone .pf-cmp-char { width: 46px; }
+.pf-cmp-wrap.is-phone .pf-cmp-plan b { font-size: 14px; }
+.pf-cmp-wrap.is-phone .pf-cmp-plan small { font-size: 11.5px; }
+.pf-cmp-wrap.is-phone .pf-cmp-val { font-size: 12.5px; }
+.pf-cmp-wrap.is-phone .pf-cmp-now { padding: 1px 8px; font-size: 11px; white-space: nowrap; }

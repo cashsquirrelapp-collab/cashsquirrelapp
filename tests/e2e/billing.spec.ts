@@ -204,7 +204,8 @@ test('the Pro card and its prices stay readable on mobile', async ({ page }) => 
   await expect(plans.getByText('วันละไม่ถึง 6 บาท', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'ทักทายน้องกระรอก Pro' })).toHaveCount(0);
   await expect(page.getByTestId('plan-fee')).toHaveCount(0);
-  await expect(plans.getByText(/ยอดชำระ|ค่าธรรมเนียม|ราคาเปิดตัว/)).toHaveCount(0);
+  // No fee on the plan cards (the table below may say its prices are before the payment fee).
+  await expect(page.getByTestId('plan-tiers').getByText(/ยอดชำระ|ค่าธรรมเนียม|ราคาเปิดตัว/)).toHaveCount(0);
   // The headline's second line stays on one line, inside the screen, on small and large phones.
   for (const width of [320, 375, 430]) {
     await page.setViewportSize({ width, height: 812 });
@@ -833,8 +834,9 @@ test('plans page: the price, saving, payment fee and notice lines never overlap,
         await expect(price.getByTestId('plan-fee')).toHaveCount(0);
         // SHOT_DIR=… saves the card for review (never in a normal run).
         if (process.env.SHOT_DIR && label === 'รายเดือน') await page.getByTestId('pro-card').screenshot({ path: path.join(process.env.SHOT_DIR, `plans-${scheme}-${size.width}.png`) });
-        const boxes = await price.locator('.plan-price-row, .plan-sub, .pf-price-row, .pf-save, .pf-count').evaluateAll(nodes => nodes.map(node => { const box = node.getBoundingClientRect(); return { top: box.top, bottom: box.bottom, text: (node.textContent || '').slice(0, 30) }; }));
-        expect(boxes.length).toBeGreaterThanOrEqual(3);
+        const boxes = await price.locator('.plan-price-row, .plan-sub, .pf-price-row, .pf-save, .pf-count, .pf-pcard-pricebox > *').evaluateAll(nodes => nodes.map(node => { const box = node.getBoundingClientRect(); return { top: box.top, bottom: box.bottom, text: (node.textContent || '').slice(0, 30) }; }));
+        // Phones (swipe cards, 2026-12-04): the price and the countdown; computers: price, saving and countdown.
+        expect(boxes.length).toBeGreaterThanOrEqual(size.width < 744 ? 2 : 3);
         for (let index = 1; index < boxes.length; index++) expect(boxes[index].top, `${scheme} ${size.width} ${label}: ${boxes[index].text}`).toBeGreaterThanOrEqual(boxes[index - 1].bottom - 0.5);
         if (overlapScript) {
           const result = await page.evaluate(overlapScript) as { issues: { kind: string; a: string; b?: string }[] };
@@ -867,7 +869,7 @@ test('plans page from 1 Dec 2569: ฿169 shown, fee ฿19 and ฿188 to pay, no 
       await expect(page.getByTestId('pro-card').getByRole('button', { name: /^สมัคร Pro( รายเดือน)?$/ })).toBeVisible();
       await expect(page.getByTestId('pro-card')).toContainText('คลังเอกสาร 5 GB');
       if (process.env.SHOT_DIR) await page.getByTestId('pro-card').screenshot({ path: path.join(process.env.SHOT_DIR, `plans-december-${scheme}-${size.width}.png`) });
-      const boxes = await price.locator('.plan-price-row, .plan-sub, .pf-price-row, .pf-save, .pf-count').evaluateAll(nodes => nodes.map(node => { const box = node.getBoundingClientRect(); return { top: box.top, bottom: box.bottom }; }));
+      const boxes = await price.locator('.plan-price-row, .plan-sub, .pf-price-row, .pf-save, .pf-count, .pf-pcard-pricebox > *').evaluateAll(nodes => nodes.map(node => { const box = node.getBoundingClientRect(); return { top: box.top, bottom: box.bottom }; }));
       for (let index = 1; index < boxes.length; index++) expect(boxes[index].top).toBeGreaterThanOrEqual(boxes[index - 1].bottom - 0.5);
       if (overlapScript) {
         const result = await page.evaluate(overlapScript) as { issues: { kind: string; a: string; b?: string }[] };
@@ -1030,25 +1032,47 @@ test('three plans side by side: short cards, the full table behind a button, no 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   if (process.env.SHOT_DIR) { await page.locator('#app-splash').waitFor({ state: 'detached', timeout: 8000 }).catch(() => undefined); await page.getByTestId('plan-tiers').screenshot({ path: path.join(process.env.SHOT_DIR, 'plans-tiers-820.png') }); }
 
-  // Phones: the cards stacked, Pro first; the table's rows with the three values under each line.
+  // Phones (owner, 2026-12-04: "ปัดขวาได้ ... กดดูรายละเอียดด้านล่างได้ ... ยาวชัดเจน"): the plans side by side to swipe,
+  // Pro first, dots under them, each card's full list behind its own button, then the whole table open below.
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/plans');
-  await expect(page.getByTestId('plan-tiers').locator('.pf-tier').first()).toHaveAttribute('data-tier', 'pro');
-  // Stacked, one under another, nothing side by side.
-  const lefts = await page.getByTestId('plan-tiers').locator('.pf-tier').evaluateAll(cards => cards.map(card => Math.round(card.getBoundingClientRect().left)));
-  expect(new Set(lefts).size).toBe(1);
-  await page.getByTestId('compare-toggle').click();
-  const list = page.getByTestId('plan-compare');
-  // 14 since 2026-12-04: the tax-season reminder has its own row (Pro only).
-  await expect(list.locator('.pf-cmp-item')).toHaveCount(14);
-  await expect(list.getByRole('table')).toHaveCount(0);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await expect(page.locator('#app-splash')).toHaveCount(0, { timeout: 8000 });
+  const swipe = page.getByTestId('plan-tiers');
+  await expect(swipe.locator('.pf-tier')).toHaveCount(3);
+  await expect(swipe.locator('.pf-tier').first()).toHaveAttribute('data-tier', 'pro');
+  const lefts = await swipe.locator('.pf-tier').evaluateAll(cards => cards.map(card => Math.round(card.getBoundingClientRect().left)));
+  expect(new Set(lefts).size).toBe(3);
+  // The page itself never scrolls sideways; only the row of cards does.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  const dots = swipe.locator('.pf-dots button');
+  await expect(dots).toHaveCount(3);
+  await expect(dots.nth(0)).toHaveAttribute('aria-current', 'true');
+  await dots.nth(1).click();
+  await expect.poll(async () => Math.round((await page.getByTestId('plus-card').boundingBox())!.x)).toBeLessThan(40);
+  await expect(dots.nth(1)).toHaveAttribute('aria-current', 'true');
+  // Each card's whole list opens under it.
+  await expect(page.getByTestId('plus-details')).toHaveCount(0);
+  await page.getByTestId('plus-more').click();
+  const details = page.getByTestId('plus-details');
+  await expect(details).toContainText('ส่งบิลหรือสลิปให้เลขาอ่านและเก็บ');
+  await expect(details.locator('div', { hasText: 'ส่งบิลหรือสลิปให้เลขาอ่านและเก็บ' }).locator('dd')).toHaveText('50 ใบ');
+  await expect(page.getByTestId('plus-more')).toHaveText(/ซ่อนรายละเอียด/);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'plans-swipe-open-375.png'), fullPage: true });
+  // The whole table is open below on phones: a column per plan, เลขากระรอก in each outfit on top.
+  const phoneTable = page.getByTestId('plan-compare').getByRole('table');
+  await expect(page.getByTestId('compare-toggle')).toHaveCount(0);
+  await expect(phoneTable.locator('.pf-cmp-char')).toHaveCount(3);
+  await expect(phoneTable.getByRole('row', { name: /ส่งบิลหรือสลิป/ }).getByRole('cell')).toHaveText(['10 ใบ', '50 ใบ', 'ไม่จำกัด']);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   if (process.env.SHOT_DIR) for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.getByTestId('pro-card').evaluate(el => el.scrollIntoView({ block: 'center' }));
+    await dots.nth(0).click();
+    await page.getByTestId('plan-tiers').evaluate(el => el.scrollIntoView({ block: 'start' }));
     await page.waitForTimeout(900);
     await page.screenshot({ path: path.join(process.env.SHOT_DIR, `plans-tiers-${scheme}-375.png`) });
+    await page.getByTestId('plan-compare').evaluate(el => el.scrollIntoView({ block: 'start' }));
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: path.join(process.env.SHOT_DIR, `plans-table-${scheme}-375.png`) });
   }
 });
 
