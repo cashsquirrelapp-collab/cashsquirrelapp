@@ -3,6 +3,7 @@ import { isWht50Trackable, wht50StatusOf, wht50WaitingDays, type WhtTrackingJob 
 import type { LineMessage } from './line.js';
 import { LINE_CARD_COLORS as C, MAX_LINE_ITEMS, lineAppLink, lineCard, lineJobItem, lineSection } from './lineCards.js';
 import { buildLineUpgradeMessages } from './lineUpgrade.js';
+import { supportLineUrl } from '../../../shared/support.js';
 
 export type LineFeatureJob = WhtTrackingJob & { name: string; client?: string };
 export interface LineFeatureContext {
@@ -79,7 +80,10 @@ export function lineShortcutArea(text: string): 'vault' | 'wht50' | 'extras' | n
 }
 
 function secondaryLink(path: string, label: string): any[] {
-  const link = lineAppLink(path, label);
+  return secondaryLinkTo(lineAppLink(path, label));
+}
+
+function secondaryLinkTo(link: { label: string; uri: string } | undefined): any[] {
   return link ? [{
     type: 'button', style: 'secondary', height: 'sm', margin: 'md', color: C.subtle,
     action: { type: 'uri', ...link },
@@ -102,14 +106,20 @@ export function buildLineFeatureShortcut(
   if (!command) return null;
   // The Pro poster, then the plans side by side (owner, 2026-11-16).
   if (command === 'plans') return buildLineUpgradeMessages('menu', now);
-  // ติดต่อซัพพอร์ต: the แจ้งปัญหา page, where the team answers in the same thread (features/feedback).
-  if (command === 'support') return lineCard({
-    title: 'ติดต่อทีมงาน', subtitle: 'แจ้งปัญหา สอบถาม หรือเสนอไอเดีย', character: 'guide', altText: 'ติดต่อทีมงานผ่านหน้าแจ้งปัญหา',
-    body: [paragraph('เล่าปัญหาหรือคำถามในหน้าแจ้งปัญหา ทีมงานจะตอบกลับในหน้าเดียวกัน'),
-      lineSection('คำถามเรื่องการใช้งานทั่วไป พิมพ์ถามเลขาในแชทนี้ได้ทันที')],
-    footer: lineAppLink('/feedback', 'แจ้งปัญหา'),
-    note: 'เปิดด้วยบัญชีที่คุณเชื่อมกับ LINE ไว้',
-  });
+  // ติดต่อซัพพอร์ต: the support LINE account when it is set (shared/support.ts), else the แจ้งปัญหา page, where the team answers
+  // in the same thread (features/feedback).
+  if (command === 'support') {
+    const support = supportLineUrl();
+    return lineCard({
+      title: 'ติดต่อทีมงาน', subtitle: 'แจ้งปัญหา สอบถาม หรือเสนอไอเดีย', character: 'guide', altText: 'ติดต่อทีมงานซัพพอร์ต',
+      body: support
+        ? [paragraph('แตะปุ่มด้านล่างเพื่อแชทกับทีมงานซัพพอร์ตใน LINE โดยตรง'), ...secondaryLinkTo(lineAppLink('/feedback', 'แจ้งปัญหาในแอป'))]
+        : [paragraph('เล่าปัญหาหรือคำถามในหน้าแจ้งปัญหา ทีมงานจะตอบกลับในหน้าเดียวกัน'),
+          lineSection('คำถามเรื่องการใช้งานทั่วไป พิมพ์ถามเลขาในแชทนี้ได้ทันที')],
+      footer: support ? { label: 'แชทกับทีมงาน', uri: support } : lineAppLink('/feedback', 'แจ้งปัญหา'),
+      ...(support ? {} : { note: 'เปิดด้วยบัญชีที่คุณเชื่อมกับ LINE ไว้' }),
+    });
+  }
   if (command === 'extras') {
     const links = [
       { type: 'button', style: 'primary', height: 'sm', margin: 'md', color: C.accent, action: { type: 'message', label: 'ดูแพ็กเกจ Plus / Pro', text: 'แพ็กเกจ' } },

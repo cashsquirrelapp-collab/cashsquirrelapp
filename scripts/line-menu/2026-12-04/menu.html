@@ -47,7 +47,7 @@ body{width:2500px;height:1686px;position:relative;overflow:hidden;background:url
 .slipt .go{background:#FFF3E6;color:#C24A16;margin-top:22px;font-size:34px;padding:14px 30px}
 .slipt .go path{stroke:#C24A16}
 .slipt img{filter:drop-shadow(0 10px 18px rgba(80,30,10,.25))}
-/* 2026-12-04 (owner: "ปุ่มเมนูมีแบบช่องติดต่อซัพพอร์ตด้วย"): สรุปเดือนนี้'s tile split in two, ติดต่อซัพพอร์ต under it. */
+/* 2026-12-04 (owner: "ปุ่มเมนูมีแบบช่องติดต่อซัพพอร์ตด้วย"): สรุปเดือนนี้'s tile split in two, ติดต่อซัพพอร์ต under it; then (same day: "เอาปุ่มสรุป...ออก ... เอาติดต่อซัพพอร์ตมาแทน") support takes the whole tile. */
 .mini{position:absolute;left:1469px;width:489px;height:248px;border-radius:32px;display:flex;align-items:center;gap:20px;padding:0 24px 0 30px;color:#4A2B1D}
 .mini img,.mini svg{flex-shrink:0}
 .mini h2{font:600 44px/1.25 'Prompt';white-space:nowrap}
@@ -73,8 +73,7 @@ body.xmas .chat img.m{height:520px;margin:20px 0 0 -4px}
   <span class="go"><svg width="34" height="34" viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3v12H4z M12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>เลือกรูปสลิป</span></div></div></div>
 <div class="wide" style="left:17px;background:#FFE9DC"><img src="app.png" style="height:230px"><div><h2>เปิดแอป</h2><p>ดูภาพรวมทั้งหมด</p></div></div>
 <div class="wide" style="left:743px;background:#FBE4D6"><img src="doc.png" style="height:220px"><div><h2>ออกเอกสาร</h2><p>ใบเสนอราคา · ใบแจ้งหนี้</p></div></div>
-<div class="mini" style="top:1138px;background:#FFF1E8"><img src="chart.png" style="height:118px"><div><h2>สรุปเดือนนี้</h2><p>รายรับ · รายจ่าย</p></div></div>
-<div class="mini" style="top:1420px;background:#FBE4D6"><svg width="112" height="112" viewBox="0 0 48 48" fill="none" stroke="#A4532F" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 27v-4a15 15 0 0 1 30 0v4"/><rect x="6" y="26" width="8" height="12" rx="3" fill="#E65F2B" stroke="#E65F2B"/><rect x="34" y="26" width="8" height="12" rx="3" fill="#E65F2B" stroke="#E65F2B"/><path d="M38 38c0 4-4 6-10 6h-3"/><circle cx="23" cy="44" r="2.4" fill="#A4532F" stroke="none"/></svg><div><h2>ติดต่อซัพพอร์ต</h2><p>แจ้งปัญหา · สอบถาม</p></div></div>
+<div class="tile" style="left:1469px;width:489px;background:#FFF1E8"><svg class="icon" style="top:70px" width="230" height="230" viewBox="0 0 48 48" fill="none" stroke="#A4532F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 27v-4a15 15 0 0 1 30 0v4"/><rect x="6" y="26" width="8" height="12" rx="3" fill="#E65F2B" stroke="#E65F2B"/><rect x="34" y="26" width="8" height="12" rx="3" fill="#E65F2B" stroke="#E65F2B"/><path d="M38 38c0 4-4 6-10 6h-3"/><circle cx="23" cy="44" r="2.2" fill="#A4532F" stroke="none"/></svg><h2 style="font-size:50px">ติดต่อซัพพอร์ต</h2><p>แชทกับทีมงานใน LINE</p></div>
 <div class="tile pro" style="left:1994px;width:488px">
   <img class="hero" src="../../../frontend/public/line/plan-hero-pro-v1.jpg" alt="">
   <div class="band"><span class="gold">PRO</span><h2>ดูแพ็กเกจ</h2></div>
@@ -82,7 +81,7 @@ body.xmas .chat img.m{height:520px;margin:20px 0 0 -4px}
 
 <img class="x snow" src="season/snowcap.svg" style="left:1489px;top:571px;width:973px">
 <img class="x snow" src="season/snowcap.svg" style="left:37px;top:1132px;width:650px"><img class="x snow" src="season/snowcap.svg" style="left:763px;top:1132px;width:650px">
-<img class="x snow" src="season/snowcap.svg" style="left:1489px;top:1132px;width:449px"><img class="x snow" src="season/snowcap.svg" style="left:1489px;top:1414px;width:449px"><img class="x snow" src="season/snowcap.svg" style="left:2014px;top:1132px;width:448px">
+<img class="x snow" src="season/snowcap.svg" style="left:1489px;top:1132px;width:449px"><img class="x snow" src="season/snowcap.svg" style="left:2014px;top:1132px;width:448px">
 <img class="x flake" src="season/flake-white.svg" style="left:700px;top:120px;width:50px">
 <img class="x flake" src="season/flake-white.svg" style="left:1300px;top:330px;width:44px">
 <img class="x flake" src="season/flake-white.svg" style="left:2390px;top:150px;width:36px">

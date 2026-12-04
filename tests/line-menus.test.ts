@@ -1,4 +1,5 @@
 import test, { beforeEach } from 'node:test';
+import { supportLineUrl } from '../shared/support';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { clearLineMenuCache, ensureLineMenus, menuPayload, menuSeason, resetLineMenu, syncAllLineMenus, syncLineMenuFor, type MenuDeps, type MenuStore } from '../backend/src/services/lineRichMenus';
@@ -56,7 +57,7 @@ function fakeLine(over: { claim?: string; imageFails?: boolean; menus?: { richMe
 
 beforeEach(() => clearLineMenuCache());
 
-test('members\' menu (2026-12-04s): บันทึก · ส่งสลิป · แชทกับเลขากระรอก · รอรับเงิน · เปิดแอป · ออกเอกสาร · สรุปเดือนนี้ · ติดต่อซัพพอร์ต · ดูแพ็กเกจ, the same for every linked chat', () => {
+test('members\' menu (2026-12-04t): บันทึก · ส่งสลิป · แชทกับเลขากระรอก · รอรับเงิน · เปิดแอป · ออกเอกสาร · ติดต่อซัพพอร์ต · ดูแพ็กเกจ, the same for every linked chat', () => {
   // Owner, 2026-12-03: a tile opens its function straight away; only รอรับเงิน and สรุปเดือนนี้ send a message that is answered.
   // เลขากระรอก is new: the full chat in the app.
   const liff = (path: string) => `https://liff.line.me/${LIFF}?openPath=${encodeURIComponent(path)}`;
@@ -70,14 +71,14 @@ test('members\' menu (2026-12-04s): บันทึก · ส่งสลิป 
     { type: 'message', label: 'รอรับเงิน', text: 'รอรับเงิน' },
     { type: 'uri', label: 'เปิดแอป', uri: liff('/app') },
     { type: 'uri', label: 'ออกเอกสาร', uri: liff('/invoice?hint=new') },
-    { type: 'message', label: 'สรุปเดือนนี้', text: 'สรุปเดือนนี้' },
-    // Owner, 2026-12-04: support in the menu, and the plans answered in the chat (their buttons open the website).
-    { type: 'message', label: 'ติดต่อซัพพอร์ต', text: 'ติดต่อซัพพอร์ต' },
+    // Owner, 2026-12-04: ติดต่อซัพพอร์ต replaces สรุปเดือนนี้ (the support LINE account once set, the chat card until then),
+    // and the plans are answered in the chat (their buttons open the website).
+    supportLineUrl() ? { type: 'uri', label: 'ติดต่อซัพพอร์ต', uri: supportLineUrl() } : { type: 'message', label: 'ติดต่อซัพพอร์ต', text: 'ติดต่อซัพพอร์ต' },
     { type: 'message', label: 'ดูแพ็กเกจ', text: 'ดูแพ็กเกจ' },
   ]);
   // The tiles cover the picture exactly, where the picture draws them.
   assert.deepEqual(everyone.areas.map(area => [area.bounds.x, area.bounds.y, area.bounds.width, area.bounds.height]), [
-    [0, 0, 1450, 560], [0, 560, 1450, 560], [1450, 0, 1050, 560], [1450, 560, 1050, 560], [0, 1120, 725, 566], [725, 1120, 725, 566], [1450, 1120, 526, 283], [1450, 1403, 526, 283], [1976, 1120, 524, 566],
+    [0, 0, 1450, 560], [0, 560, 1450, 560], [1450, 0, 1050, 560], [1450, 560, 1050, 560], [0, 1120, 725, 566], [725, 1120, 725, 566], [1450, 1120, 526, 566], [1976, 1120, 524, 566],
   ]);
   assert.equal(everyone.areas.reduce((sum, area) => sum + area.bounds.width * area.bounds.height, 0), 2500 * 1686);
   assert.ok(everyone.areas.every(area => area.action.label.length <= 20), 'LINE allows 20 characters per label');
@@ -229,4 +230,10 @@ test('the ส่งสลิป tile\'s hint travels into เลขา\'s chat',
   const { safeLineDestination } = await import('../shared/lineDestination');
   assert.equal(safeLineDestination('/assistant?attach=slips'), '/assistant?attach=slips&from=line');
   assert.equal(safeLineDestination('/assistant?attach=other'), '/assistant?from=line');
+});
+
+test('the support LINE link: a basic ID becomes the LINE add-friend link, anything else is not used', () => {
+  assert.equal(supportLineUrl('@krarok-support'), 'https://line.me/R/ti/p/%40krarok-support');
+  assert.equal(supportLineUrl('krarok'), 'https://line.me/R/ti/p/%40krarok');
+  for (const bad of ['', ' ', '@a', 'https://evil.example', '@x y', '@'.padEnd(50, 'a')]) assert.equal(supportLineUrl(bad), null, bad);
 });

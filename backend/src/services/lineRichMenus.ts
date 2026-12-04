@@ -3,6 +3,7 @@ import { getSupabaseAdmin } from '../config/supabase.js';
 import { appOrigin } from '../config/env.js';
 import { lineSignupOn } from './lineFirst.js';
 import { isOwnerUserId } from '../repositories/roles.js';
+import { supportLineUrl } from '../../../shared/support.js';
 
 // The menu under the LINE chat (owner, 2026-10-24: "ปุ่มแนบเอกสารใน Line ให้เห็นแค่ของบัญชีแอดมิน นอกนั้นไม่สามารถ
 // เห็นได้"). Everyone gets the 5-tile menu without แนบเอกสาร as LINE's default. A LINE chat linked to a system admin
@@ -25,8 +26,11 @@ import { isOwnerUserId } from '../repositories/roles.js';
 // Every linked chat gets the same six tiles; the admin menu keeps its own name so the publishing stays as it is.
 // 2026-12-04s (owner: "ปุ่มเมนูมีแบบช่องติดต่อซัพพอร์ตด้วย ... ปุ่มแพ็กเกจเวลากดให้ขึ้นเข้ามาในแชทไลน์เลย"): สรุปเดือนนี้'s tile split,
 // ติดต่อซัพพอร์ต under it (scripts/line-menu/2026-12-04); ดูแพ็กเกจ sends a message, answered in the chat with the plan cards
-// whose buttons open the website.
-export const MENU_VERSION = '2026-12-04s';
+// whose buttons open the website. Then, same day ("เอาปุ่มสรุป...ออก ... เอาติดต่อซัพพอร์ตมาแทน ... เข้าไปอีกไลน์หนึ่ง"): สรุปเดือนนี้
+// left the menu (typing it still works) and ติดต่อซัพพอร์ต takes its whole tile, opening the support LINE account
+// (shared/support.ts); until that account is set, the tile answers in the chat. The support link is part of the name, so
+// setting it publishes the menu again.
+export const MENU_VERSION = '2026-12-04t';
 // With sign-up in LINE on (LINE_SIGNUP, owner 2026-11-13), a chat without an account gets its own small menu as LINE's
 // default: เริ่มใช้งาน, คุยกับเลขา (answered with the connect-first card since 2026-11-15), รู้จักกระรอก. Every linked chat then
 // gets the members' menu attached to it (its pictures unchanged). With sign-up off, nothing changes.
@@ -37,7 +41,7 @@ export type MenuKind = 'everyone' | 'admin' | 'guest';
 const CHRISTMAS_FROM = Date.parse('2026-12-01T00:00:00+07:00');
 const CHRISTMAS_UNTIL = Date.parse('2026-12-28T00:00:00+07:00');
 export const menuSeason = (now = Date.now()): 'christmas' | '' => (now >= CHRISTMAS_FROM && now < CHRISTMAS_UNTIL ? 'christmas' : '');
-const tag = (now?: number) => (menuSeason(now) ? `${MENU_VERSION} xmas` : MENU_VERSION);
+const tag = (now?: number) => `${MENU_VERSION}${supportLineUrl() ? ' s' : ''}${menuSeason(now) ? ' xmas' : ''}`;
 const nameOf = (kind: MenuKind, now?: number) => ({ everyone: `กระรอกตุนเงิน ทุกบัญชี ${tag(now)}`, admin: `กระรอกตุนเงิน แอดมิน ${tag(now)}`, guest: `กระรอกตุนเงิน ยังไม่สมัคร ${MENU_VERSION}` })[kind];
 const imageOf = (kind: MenuKind, now?: number) => (kind === 'guest' ? '/line/richmenu-guest-2026-11-13.jpg' : menuSeason(now) ? '/line/richmenu-members-xmas-2026-12-04.jpg' : '/line/richmenu-members-2026-12-04.jpg');
 /** The tile the guest menu's คุยกับเลขา sends (line-webhook.ts answers it with the connect-first card). */
@@ -82,8 +86,9 @@ export function menuPayload(kind: MenuKind, liffId: string) {
   const bottom = [
     { bounds: { x: 0, y: 1120, width: 725, height: 566 }, action: { type: 'uri', label: 'เปิดแอป', uri: liff('/app') } },
     { bounds: { x: 725, y: 1120, width: 725, height: 566 }, action: { type: 'uri', label: 'ออกเอกสาร', uri: liff('/invoice?hint=new') } },
-    { bounds: { x: 1450, y: 1120, width: 526, height: 283 }, action: { type: 'message', label: 'สรุปเดือนนี้', text: 'สรุปเดือนนี้' } },
-    { bounds: { x: 1450, y: 1403, width: 526, height: 283 }, action: { type: 'message', label: 'ติดต่อซัพพอร์ต', text: 'ติดต่อซัพพอร์ต' } },
+    { bounds: { x: 1450, y: 1120, width: 526, height: 566 }, action: supportLineUrl()
+      ? { type: 'uri', label: 'ติดต่อซัพพอร์ต', uri: supportLineUrl()! }
+      : { type: 'message', label: 'ติดต่อซัพพอร์ต', text: 'ติดต่อซัพพอร์ต' } },
     { bounds: { x: 1976, y: 1120, width: 524, height: 566 }, action: { type: 'message', label: 'ดูแพ็กเกจ', text: 'ดูแพ็กเกจ' } },
   ];
   return { size: { width: 2500, height: 1686 }, selected: true, name: nameOf(kind), chatBarText: 'เลขาการเงิน', areas: [...top, ...bottom] };
