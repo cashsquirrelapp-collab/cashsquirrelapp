@@ -668,7 +668,8 @@
 .pf-tiers .pf-tier[data-tier="free"] .pf-tier-for { color: #7A4A33; }
 .dark .pf-tiers .pf-tier[data-tier="free"] .pf-tier-for { color: #E7C9B8; }
 .pf-tiers .pf-tier-hero .pf-tier-pricebox > .pf-tier-deal { max-width: none; }
-.pf-tier-deal .pf-save { white-space: nowrap; }
+.pf-tier-deal .pf-save { white-space: normal; border-radius: 12px; }
+.pf-deal-part { white-space: nowrap; }
 @media (max-width: 1099px) { .pf-tiers .pf-tier-hero:has(.pf-count) .pf-tier-char { width: 92px; } }
 /* The struck price and the saving stay left of เลขากระรอก (two lines, as on the phone). */
 .pf-tiers .pf-tier-hero .pf-tier-pricebox > .pf-tier-deal { max-width: calc(100% - 124px); }
@@ -676,4 +677,11 @@
   .pf-tiers .pf-tier-hero:has(.pf-count) .pf-tier-char { width: 84px; right: -8px; }
   .pf-tiers .pf-tier-hero .pf-tier-pricebox > .pf-tier-deal { max-width: calc(100% - 78px); }
   .pf-tier-deal .pf-save { padding: 1px 7px; font-size: 11px; }
+}
+/* 3 months and a year on narrower computers and iPads (owner, 2026-12-04: no text under เลขากระรอก): the squirrel sits
+   smaller in the top corner, so the price, "/ 3 เดือน" and the saving line keep the whole width below it. */
+@media (min-width: 744px) and (max-width: 1365px) {
+  .pf-tiers .pf-tier-hero:has(.pf-deal-part) .pf-tier-char { top: 8px; bottom: auto; right: -4px; width: 96px; }
+  .pf-tiers .pf-tier-hero:has(.pf-deal-part) .pf-tier-pricebox > .pf-tier-deal { max-width: none; }
+  .pf-tiers .pf-tier-hero:has(.pf-deal-part) .pf-tier-for { max-width: calc(100% - 92px); }
 }

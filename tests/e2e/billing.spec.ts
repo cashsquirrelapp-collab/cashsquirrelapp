@@ -1161,3 +1161,30 @@ test('closing the card window before the server answers never leaves the plan bu
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
   await expect(pro.getByRole('button', { name: 'สมัคร Pro', exact: true })).toBeEnabled();
 });
+
+// Owner, 2026-12-04 (screenshot): the saving line of 3 months and a year ran under เลขากระรอก on the Plus card.
+// Every price line stays clear of the squirrel picture's drawn part, on every computer and iPad width.
+test('3 months and a year: price, per label and saving never run under the squirrel', async ({ page }) => {
+  test.skip(!PRO_CHECKOUT_OPEN.quarter || !PRO_CHECKOUT_OPEN.year, 'not on sale');
+  await page.clock.setFixedTime(new Date('2026-12-04T15:00:00Z'));
+  const free = { status: 'free', plan: null, current_period_end: null, cancel_at_period_end: false, stripe_status: null, has_subscription: false, intro_eligible: false, managed: false };
+  await openPlans(page, free, '', {}, false, true, { plus_on_sale: true, free_monthly_tokens: 100 });
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const width of [1920, 1600, 1440, 1366, 1280, 1180, 1100, 1024, 900, 768]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const label of ['3 เดือน', '1 ปี']) {
+        await page.getByRole('radio', { name: label, exact: true }).click();
+        await page.waitForTimeout(400); // the squirrel's move settles
+        for (const id of ['plus', 'pro']) {
+          const char = await page.locator(`.pf-tier-char.is-${id}`).boundingBox();
+          if (!char) continue;
+          // The drawn squirrel fills about the middle 80% of its square picture.
+          const drawn = { left: char.x + char.width * 0.12, top: char.y + char.height * 0.1, bottom: char.y + char.height * 0.92 };
+          const lines = await page.getByTestId(`${id}-price`).locator('.pf-price-row > *, .pf-deal-part').evaluateAll(nodes => nodes.map(node => { const r = node.getBoundingClientRect(); return { right: r.right, top: r.top, bottom: r.bottom, text: node.textContent }; }));
+          for (const line of lines) expect(line.right <= drawn.left || line.bottom <= drawn.top || line.top >= drawn.bottom, `${scheme} ${width} ${label} ${id}: ${line.text} line r${Math.round(line.right)} b${Math.round(line.bottom)} squirrel l${Math.round(drawn.left)} t${Math.round(drawn.top)} w${Math.round(char.width)}`).toBe(true);
+        }
+      }
+    }
+  }
+});
