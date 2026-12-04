@@ -5,7 +5,7 @@ import { HttpError } from '../backend/src/http/guard';
 import { lineAssistantAnswer } from '../backend/src/ai/lineBridge';
 import type { AssistantDb, handleMessage } from '../backend/src/ai/service';
 import { buildLineFeatureShortcut, isLineFeatureShortcut } from '../backend/src/services/lineFeatureShortcuts';
-import { buildLineProPoster, buildLineUpgradeCard, buildLineUpgradeMessages, PLAN_OUTFIT_RATIO, PRO_POSTER, UPGRADE_EVERY_MS } from '../backend/src/services/lineUpgrade';
+import { buildLineProPoster, buildLineUpgradeCard, buildLineUpgradeMessages, PLAN_OUTFIT_RATIO, POSTER_ON, PRO_POSTER, UPGRADE_EVERY_MS } from '../backend/src/services/lineUpgrade';
 import { PRO_CHECKOUT_OPEN } from '../shared/proPricing';
 import type { UserRow } from '../backend/src/services/lineAssistant';
 import { safeLineDestination } from '../shared/lineDestination';
@@ -22,7 +22,7 @@ const env = { AI_ENABLED: 'true', AI_ADMINS_ONLY: 'false', GEMINI_API_KEY: 'g' }
 const json = (message: unknown) => JSON.stringify(message);
 const buttons = (message: unknown) => [...json(message).matchAll(/"label":"((?:สมัคร|ดูแพ็กเกจ)[^"]*)","uri":"([^"]+)"/g)].map(m => [m[1], decodeURIComponent(m[2])]);
 
-test('the cards: drawn like the app\'s phone plan cards, a year first while it is on sale, a button each into the plans page in LINE', () => {
+test('the cards: drawn like the app\'s phone plan cards, the month first and the year cheered, a button each into the plans page in LINE', () => {
   const card = buildLineUpgradeCard('menu', NOW);
   assert.equal((card as { type: string }).type, 'flex');
   // Three cards side by side, Pro first.
@@ -50,19 +50,17 @@ test('the cards: drawn like the app\'s phone plan cards, a year first while it i
   assert.match(json(bubbles.contents[2]), /ส่งบิลหรือสลิปให้เลขาเก็บ 10 ใบ\/เดือน/);
   assert.match(json(card), /ราคายังไม่รวมค่าธรรมเนียมชำระเงิน/);
   const link = (label: string) => buttons(card).find(([name]) => name === label)?.[1].replace(/^https:\/\/liff\.line\.me\/[^?]+\?openPath=/, '');
+  // The month leads (owner, 2026-12-05: "impression แรกคือตัวเลขที่น้อย"); the year is cheered on the chip and under the button.
+  assert.match(json(bubbles.contents[0]), /"text":"฿169"/);
+  assert.match(json(bubbles.contents[0]), /"text":"\/เดือน"/);
+  assert.match(json(bubbles.contents[1]), /"text":"฿99"/);
+  assert.equal(link('สมัคร Pro'), '/plans?tier=pro&from=line');
+  assert.equal(link('สมัคร Plus'), '/plans?tier=plus&from=line');
   if (PRO_CHECKOUT_OPEN.year) {
-    // Paying ahead first (owner, 2026-12-04): the year's price and saving lead, the other periods under the button.
-    assert.match(json(bubbles.contents[0]), /"text":"฿1,490"/);
-    assert.match(json(bubbles.contents[0]), /"text":"\/ปี"/);
-    assert.match(json(bubbles.contents[0]), /"text":"ประหยัด ฿694"/);
-    assert.match(json(bubbles.contents[0]), /"text":"หรือ รายเดือน ฿169 · 3 เดือน ฿459"/);
-    assert.match(json(bubbles.contents[1]), /"text":"฿890"/);
-    assert.match(json(bubbles.contents[1]), /"text":"ประหยัด ฿442"/);
-    assert.equal(link('สมัคร Pro 1 ปี'), '/plans?tier=pro&from=line');
-    assert.equal(link('สมัคร Plus 1 ปี'), '/plans?tier=plus&from=line');
-  } else {
-    assert.match(json(bubbles.contents[0]), /"text":"฿169"/);
-    assert.equal(link('สมัคร Pro'), '/plans?tier=pro&from=line');
+    assert.match(json(bubbles.contents[0]), /"text":"1 ปี ประหยัด ฿694"/);
+    assert.match(json(bubbles.contents[0]), /"text":"หรือ 1 ปี ฿1,490 · 3 เดือน ฿459"/);
+    assert.match(json(bubbles.contents[1]), /"text":"1 ปี ประหยัด ฿442"/);
+    assert.match(json(bubbles.contents[1]), /"text":"หรือ 1 ปี ฿890 · 3 เดือน ฿269"/);
   }
   // The blended top opens the same page as its button.
   const topLink = (json(bubbles.contents[0]).match(/"action":\{"type":"uri","label":"สมัคร Pro[^"]*","uri":"([^"]+)"\}/) || [])[1] ?? '';
@@ -121,8 +119,8 @@ test('under an answer: once a week for an account without a paid plan (low token
 test('out of tokens: the message, then the card for an account without a paid plan; a paid plan gets the message only', async () => {
   const out = new HttpError(402, 'โทเคนเลขาของรอบนี้ใช้ครบแล้ว อัปเกรดเป็น Pro เพื่อใช้เลขากระรอกต่อ', 'ai_tokens_used');
   const free = await answer('trial', { fail: out });
-  // The Pro poster sells the month, so it comes only while the month leads (not while a year is on sale).
-  const withPoster = PRO_CHECKOUT_OPEN.year ? 0 : 1;
+  // The old Pro poster is off since the new cards (owner, 2026-12-05).
+  const withPoster = POSTER_ON ? 1 : 0;
   assert.equal(free.result.messages.length, 2 + withPoster, 'the message, (the Pro poster,) the plans');
   assert.match(json(free.result.messages[0]), /ใช้ครบแล้ว/);
   if (withPoster) assert.match(json(free.result.messages[1]), /pro-kv-v1\.jpg/);
@@ -147,8 +145,8 @@ test('the Pro poster: the app\'s own invitation as one picture, tapped (or its b
   // The picture says ฿169: at another price (the ฿159 sale before 16 Nov 2569 03:00) it is not sent, the plans come alone.
   assert.equal(buildLineProPoster(new Date('2026-11-15T19:00:00Z')), null);
   assert.equal(buildLineUpgradeMessages('menu', new Date('2026-11-15T19:00:00Z')).length, 1);
-  // First the poster, then the plans, while the month leads; while a year is on sale the cards lead with it and come alone.
-  assert.deepEqual(buildLineUpgradeMessages('menu', NOW).map(message => (json(message).includes('pro-kv-v1') ? 'poster' : 'plans')), PRO_CHECKOUT_OPEN.year ? ['plans'] : ['poster', 'plans']);
+  // First the poster, then the plans, while the poster is on; off since 2026-12-05, the cards come alone.
+  assert.deepEqual(buildLineUpgradeMessages('menu', NOW).map(message => (json(message).includes('pro-kv-v1') ? 'poster' : 'plans')), POSTER_ON ? ['poster', 'plans'] : ['plans']);
   assert.equal(buildLineUpgradeMessages('weekly', NOW, 1).length, 1);
   // The picture is in the app's public files, under LINE's 10 MB.
   assert.ok(statSync(new URL('../frontend/public/line/pro-kv-v1.jpg', import.meta.url)).size < 1_000_000);
@@ -177,7 +175,7 @@ test('เลขา\'s link to the plans page comes in LINE as the Pro poster and
       rateLimit: async () => undefined, consented: async () => true, upgradeDue: async () => true, markUpgrade: async () => undefined,
     });
     const kinds = result!.messages.map(message => (json(message).includes('pro-kv-v1') ? 'poster' : /สมัคร Plus/.test(json(message)) ? 'plans' : message.type));
-    assert.deepEqual(kinds, PRO_CHECKOUT_OPEN.year ? ['text', 'plans'] : ['text', 'poster', 'plans'], plan);
+    assert.deepEqual(kinds, POSTER_ON ? ['text', 'poster', 'plans'] : ['text', 'plans'], plan);
     assert.doesNotMatch(json(result!.messages), /เปิดหน้าในแอป/, plan);
   }
 });

@@ -62,7 +62,9 @@ type LongPeriod = Exclude<BillingPeriod, 'month'>;
 // the page opens on the year when it is on sale.
 const PERIOD_ORDER: readonly BillingPeriod[] = ['year', 'quarter', 'halfYear', 'month'];
 const BILLING_PERIODS = [...PRO_PERIODS_ON_SALE].sort((a, b) => PERIOD_ORDER.indexOf(a) - PERIOD_ORDER.indexOf(b));
-const FIRST_PERIOD: BillingPeriod = BILLING_PERIODS[0] ?? 'month';
+// The switch lists paying ahead first, but the page opens on the month (owner, 2026-12-05: "impression แรกคือตัวเลขที่น้อย ...
+// อยากจะทดลองก่อน"); the year is cheered by its badge and by the "1 ปี ประหยัด" line on each paid card.
+const FIRST_PERIOD: BillingPeriod = BILLING_PERIODS.includes('month') ? 'month' : BILLING_PERIODS[0] ?? 'month';
 
 export const PlansTab: React.FC<PlansTabProps> = ({
   phone = false,
@@ -222,20 +224,23 @@ export const PlansTab: React.FC<PlansTabProps> = ({
   const dealLine = (id: 'free' | PaidTier) => {
     if (id === 'free') return null;
     const deal = deals[id];
-    if (periodOf(id) === 'month') return id === 'pro' && proPrice.saving > 0 ? tr('ประหยัด {0} ทุกเดือน', formatBaht(proPrice.saving)) : null;
+    if (periodOf(id) === 'month') {
+      if (id === 'pro' && proPrice.saving > 0) return tr('ประหยัด {0} ทุกเดือน', formatBaht(proPrice.saving));
+      // On the month, each paid card still points at the year (owner, 2026-12-05: "อยากจะเชียร์อัพ 1 ปี").
+      const year = (id === 'plus' ? PLUS_CHECKOUT_OPEN : PRO_CHECKOUT_OPEN).year ? planPriceDetails(id, 'year') : undefined;
+      return year && year.saving > 0 ? <span className="pf-deal-part">{tr('1 ปี ประหยัด {0}', formatBaht(year.saving))}</span> : null;
+    }
     // Short on purpose (owner, 2026-12-04: "ประหยัดไปเท่าไหร่ ข้อความสั้น ๆ พอ" so it never covers เลขากระรอก): the baht saved against paying each month.
     return deal.saving > 0 ? <span className="pf-deal-part">{t('plans.savingShort', { amount: formatBaht(deal.saving) })}</span> : null;
   };
-  // The hero cheers paying ahead (owner, 2026-12-04: "cheer up แบบซื้อ 3 เดือนหรือ 1 ปี"; 2026-12-05: "เปลี่ยนข้อความด้านบนเลย"):
-  // the cheapest year a day (charged amount, fee included, over 365 days, rounded up) and the biggest yearly saving among
-  // the plans shown. While the year is closed it falls back to the old "เรื่องบัญชี..." lines.
+  // The hero's last line: the biggest yearly saving among the plans shown, while a year is on sale.
   const yearHero = React.useMemo(() => {
     const years = (['plus', 'pro'] as const)
       .filter(tier => (tier === 'plus' ? showPlus && PLUS_CHECKOUT_OPEN.year : PRO_CHECKOUT_OPEN.year))
       .map(tier => planPriceDetails(tier, 'year'))
       .filter((deal): deal is NonNullable<typeof deal> => Boolean(deal && deal.saving > 0));
     if (!years.length) return null;
-    return { perDay: Math.ceil(Math.min(...years.map(deal => deal.total)) / 365), saving: Math.max(...years.map(deal => deal.saving)) };
+    return { saving: Math.max(...years.map(deal => deal.saving)) };
   }, [showPlus]);
   const [compareOpen, setCompareOpen] = React.useState(false);
   // Phones (owner, 2026-12-04, after another LINE assistant's plans page: "ปัดขวาได้ ... กดดูรายละเอียดด้านล่างได้ ... ยาวชัดเจน"):
@@ -280,13 +285,10 @@ export const PlansTab: React.FC<PlansTabProps> = ({
         <span aria-hidden="true" className="pf-deco is-1" />
         <span aria-hidden="true" className="pf-deco is-2" />
         <span aria-hidden="true" className="pf-deco is-3" />
-        {yearHero ? <>
-          <h2 id="pf-title" className="pf-title">{tr('ยิ่งจ่ายยาว')}<br /><span className="pf-title-grad">{tr('ยิ่งคุ้มกว่า')}</span></h2>
-          <p className="pf-sub"><b>{tr('แพ็กเกจ 1 ปี เฉลี่ยวันละไม่ถึง {0} บาท', yearHero.perDay)}</b><span className="pf-coffee"><Coffee className="h-[17px] w-[17px]" strokeWidth={2} aria-hidden />{tr('ถูกกว่ากาแฟแก้วเดียว')}</span><span>{tr('ประหยัดสูงสุด {0} เทียบกับจ่ายรายเดือน', formatBaht(yearHero.saving))}</span></p>
-        </> : <>
-          <h2 id="pf-title" className="pf-title">{tr('เรื่องบัญชี')}<br /><span className="pf-title-grad">{tr('ไม่จำเป็นต้องเป็นเรื่องยากอีกต่อไป')}</span></h2>
-          <p className="pf-sub"><b>{showPlus ? tr('เริ่มต้นวันละไม่ถึง 4 บาท') : tr('วันละไม่ถึง 6 บาท')}</b><span className="pf-coffee"><Coffee className="h-[17px] w-[17px]" strokeWidth={2} aria-hidden />{tr('ถูกกว่ากาแฟแก้วเดียว')}</span><span>{tr('ก็มีผู้ช่วยดูแลเรื่องเงินให้คุณ')}</span></p>
-        </>}
+        {/* Owner, 2026-12-05: a money assistant, not "ยิ่งจ่ายยาว ยิ่งคุ้ม"; the first figure is the small one (a day of the
+            cheapest month), and the year's saving follows in plain words. */}
+        <h2 id="pf-title" className="pf-title">{tr('ผู้ช่วยการเงินส่วนตัว')}<br /><span className="pf-title-grad">{tr('ดูแลเงินให้คุณทุกวัน')}</span></h2>
+        <p className="pf-sub"><b>{showPlus ? tr('เริ่มต้นวันละไม่ถึง 4 บาท') : tr('วันละไม่ถึง 6 บาท')}</b><span className="pf-coffee"><Coffee className="h-[17px] w-[17px]" strokeWidth={2} aria-hidden />{tr('ถูกกว่ากาแฟแก้วเดียว')}</span><span>{yearHero ? tr('จ่ายรายปี ประหยัดสูงสุด {0}', formatBaht(yearHero.saving)) : tr('ก็มีผู้ช่วยดูแลเรื่องเงินให้คุณ')}</span></p>
         {periodSwitch && <div className="mt-5 w-full">{periodSwitch}</div>}
       </section>
       {/* Three plans side by side, each told in three or four lines (owner, 2026-12-03: "ดูน้อยกว่านี้ ... มีปุ่มกด"), the way

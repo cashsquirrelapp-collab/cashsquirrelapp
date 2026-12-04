@@ -28,8 +28,8 @@ const asset = (path: string) => lineAppLink(path)?.uri;
 
 // One card per plan, swiped side by side, drawn like the app's own plan cards on phones (owner, 2026-12-05: "ยังขึ้น UI เก่า
 // อยู่ ... เปลี่ยนเป็นการ์ดใหม่เลย"; the app's cards since 2026-12-04: "พอดีจอ ... เกรเดียนได้ ... ดูมีมูลค่า"). Each card: a top in the
-// plan's colour (Pro espresso to rust, Plus orange, Free cream) with the name, who it is for, the price of the period the
-// page leads with (a year while it is on sale, since 2026-12-04 "เชียร์ 3 เดือนหรือ 1 ปี") and what it saves, beside
+// plan's colour (Pro espresso to rust, Plus orange, Free cream) with the name, who it is for, the monthly price and what a
+// year saves, beside
 // เลขากระรอก in the plan's outfit (the app's own pictures, never redrawn); then three short points, the button (CI orange),
 // the other periods and the fee note. The plans page is the one exception to flat colours (DESIGN.md), so the tops may blend.
 type Look = { card: string; top: { angle: string; start: string; center: string; end: string }; ink: string; soft: string; ribbon: string; ribbonInk: string;
@@ -103,7 +103,6 @@ function planBubble(opts: {
 }
 
 const PERIOD_WORDS = { month: { per: '/เดือน', name: 'รายเดือน', length: '' }, quarter: { per: '/3 เดือน', name: '3 เดือน', length: ' 3 เดือน' }, halfYear: { per: '/6 เดือน', name: '6 เดือน', length: ' 6 เดือน' }, year: { per: '/ปี', name: '1 ปี', length: ' 1 ปี' } } as const;
-const LEAD_ORDER = ['year', 'quarter', 'month'] as const;
 
 /** Free, Plus and Pro as cards side by side (Pro first), the prices of the moment, a button each into the plans page. */
 export function buildLineUpgradeCard(reason: UpgradeReason, now: Date = new Date()): LineMessage {
@@ -111,18 +110,17 @@ export function buildLineUpgradeCard(reason: UpgradeReason, now: Date = new Date
   const [free, plus, proLimits] = [PLAN_LIMITS.free, PLAN_LIMITS.plus, PLAN_LIMITS.pro];
   const fee = 'ราคายังไม่รวมค่าธรรมเนียมชำระเงิน แสดงยอดก่อนกดจ่าย';
   const open = (tier: PaidTier) => (tier === 'plus' ? PLUS_CHECKOUT_OPEN : PRO_CHECKOUT_OPEN);
-  // The period the card leads with: the longest one on sale (the plans page opens on it too), else the month.
-  const lead = (tier: PaidTier) => LEAD_ORDER.find(period => open(tier)[period] && planPriceDetails(tier, period, now)) ?? 'month';
+  // The month leads (owner, 2026-12-05: "impression แรกคือตัวเลขที่น้อย ... อยากจะทดลองก่อน"); the year is cheered on the chip
+  // under the price (what it saves) and on the line under the button (its price, then 3 months).
   const priced = (tier: PaidTier) => {
-    const period = lead(tier);
-    const deal = planPriceDetails(tier, period, now)!;
-    const others = LEAD_ORDER.filter(other => other !== period && open(tier)[other]).reverse()
-      .map(other => `${PERIOD_WORDS[other].name} ${baht(planPriceDetails(tier, other, now)!.price)}`);
-    const monthSale = tier === 'pro' && period === 'month' && pro.saving > 0;
+    const month = planPriceDetails(tier, 'month', now)!;
+    const longer = (['year', 'quarter'] as const).filter(period => open(tier)[period]);
+    const year = open(tier).year ? planPriceDetails(tier, 'year', now) : undefined;
+    const monthSale = tier === 'pro' && pro.saving > 0;
     const was: string | undefined = monthSale ? baht(pro.regular) : undefined;
-    const saving: string | undefined = monthSale ? `ประหยัด ${baht(pro.saving)} ทุกเดือน` : period !== 'month' && deal.saving > 0 ? `ประหยัด ${baht(deal.saving)}` : undefined;
-    const rest: string | undefined = others.length ? `หรือ ${others.join(' · ')}` : undefined;
-    return { period, price: baht(deal.price), per: PERIOD_WORDS[period].per, length: PERIOD_WORDS[period].length, was, saving, others: rest };
+    const saving: string | undefined = monthSale ? `ประหยัด ${baht(pro.saving)} ทุกเดือน` : year && year.saving > 0 ? `1 ปี ประหยัด ${baht(year.saving)}` : undefined;
+    const others: string | undefined = longer.length ? `หรือ ${longer.map(period => `${PERIOD_WORDS[period].name} ${baht(planPriceDetails(tier, period, now)!.price)}`).join(' · ')}` : undefined;
+    return { price: baht(month.price), per: PERIOD_WORDS.month.per, length: '', was, saving, others };
   };
   const [p, q] = [priced('pro'), priced('plus')];
   const bubbles = [
@@ -151,6 +149,8 @@ export function buildLineUpgradeCard(reason: UpgradeReason, now: Date = new Date
  * the whole picture and a button under it opening the plans page in LINE with Pro chosen. The picture says ฿169 a month and
  * "วันละไม่ถึง ฿6", so it goes out only while that is the price; otherwise the plan cards come alone.
  */
+/** Whether the poster goes out before the plan cards (off since the new cards, 2026-12-05). */
+export const POSTER_ON = false;
 export const PRO_POSTER = { path: '/line/pro-kv-v1.jpg', price: 169, ratio: '1040:1433', edge: '#8A3414' } as const;
 export function buildLineProPoster(now: Date = new Date()): LineMessage | null {
   const pro = proPriceDetails('month', now);
@@ -172,11 +172,11 @@ export function buildLineProPoster(now: Date = new Date()): LineMessage | null {
   } as LineMessage;
 }
 
-/** The poster (only while the month leads), then the plans side by side, when this reply has room for both (`room`: messages LINE still takes). */
+/** The poster (off since 2026-12-05), then the plans side by side, when this reply has room for both (`room`: messages LINE still takes). */
 export function buildLineUpgradeMessages(reason: UpgradeReason, now: Date = new Date(), room = 2): LineMessage[] {
   const plans = buildLineUpgradeCard(reason, now);
-  // The poster sells the month (฿169, "วันละไม่ถึง ฿6"); while a year is on sale the cards lead with the year, so they come alone.
-  const poster = room >= 2 && !PRO_CHECKOUT_OPEN.year ? buildLineProPoster(now) : null;
+  // The old poster stays out (owner, 2026-12-05: the plan cards are the new look); buildLineProPoster is kept for later.
+  const poster = room >= 2 && POSTER_ON ? buildLineProPoster(now) : null;
   return poster ? [poster, plans] : [plans];
 }
 
