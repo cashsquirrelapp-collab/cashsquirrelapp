@@ -7,13 +7,12 @@ const Img = ({ name, className }: { name: string; className: string }) => <img s
 const Flakes = ({ at, name }: { at: readonly (readonly [string, string, number])[]; name: string }) => <>{at.map(([x, y, size], index) =>
   <img key={index} src={art(`${name}.svg`)} className="xm-flake" style={{ left: x, top: y, width: size, height: size }} alt="" draggable={false} />)}</>;
 
-/** Behind every page of the app on computers and iPads with the sidebar: flakes, lights, trees and snow on the ground. */
+/** Behind every page of the app on computers and iPads with the sidebar: flakes, trees and snow on the ground. The string of lights along the top was taken off (owner, 2026-12-04: "เอาไฟคริสต์มาสออก"). */
 export function ChristmasShell() {
   if (!isChristmas()) return null;
   return (
     <div className="xm-shell" aria-hidden="true">
       <Flakes name="flake" at={[['42%', '2.500%', 22], ['48%', '6.500%', 26], ['58%', '2%', 44], ['66%', '7.500%', 22], ['53%', '3%', 14], ['97.500%', '40%', 22], ['98%', '62%', 20], ['17.500%', '74%', 20]]} />
-      <span className="xm-lights" />
       <Img name="tree.svg" className="xm-tree is-right" /><Img name="tree-snow.svg" className="xm-tree is-right-up" /><Img name="tree.svg" className="xm-tree is-left" />
       <span className="xm-ground" />
       <Img name="gift-red.svg" className="xm-gift is-right" />

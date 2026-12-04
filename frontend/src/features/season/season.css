@@ -14,7 +14,6 @@ html:not([data-season="christmas"]) :is(.xm-shell, .xm-sidebar, .xm-banner, .xm-
   [data-season="christmas"] .app-shell > .asx-panel-host > #main-content { position: relative; z-index: 1; }
   [data-season="christmas"] .asx-panel-host.is-chat-focus .xm-shell { display: none; }
   .xm-shell { display: block; position: absolute; inset: 0; z-index: 0; overflow: hidden; border-radius: inherit; }
-  .xm-lights { position: absolute; right: 0; top: 0; width: min(38%, 520px); height: 48px; background: url(/season/lights.svg) right top / 160px 48px repeat-x; }
   .xm-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: url(/season/ground.svg) center bottom / 100% 100% no-repeat; }
   .xm-tree { position: absolute; bottom: 14px; width: 104px; }
   .xm-tree.is-right { right: -34px; } .xm-tree.is-right-up { right: -62px; bottom: 118px; width: 96px; } .xm-tree.is-left { left: 222px; bottom: 8px; width: 62px; }

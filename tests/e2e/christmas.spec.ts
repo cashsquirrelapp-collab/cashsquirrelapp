@@ -45,7 +45,7 @@ for (const { width, height, mode } of [{ width: 1440, height: 900, mode: 'light'
     await openApp(page, { width, height }, '2026-12-10T05:00:00Z', mode);
     await expect(page.locator('html')).toHaveAttribute('data-season', 'christmas');
     await expect(page.locator('.xm-b-santa')).toBeVisible();
-    await expect(page.locator('.xm-lights')).toBeVisible();
+    await expect(page.locator('.xm-lights')).toHaveCount(0); // owner, 2026-12-04: the lights are off, the rest stays
     expect(await covered(page, '.xm-banner img, .xm-shell img', '.xm-work p, .xm-work button, .xm-work .rounded-full, #main-content h1, #main-content h2, #main-content header p')).toEqual([]);
     expect(await page.evaluate(() => [...document.querySelectorAll('.xm-shell, .xm-sidebar, .xm-banner')].every(node => node.getAttribute('aria-hidden') === 'true' && getComputedStyle(node).pointerEvents === 'none'))).toBe(true);
     expect(await textOverlapIssues(page)).toEqual([]);
@@ -105,7 +105,7 @@ test('a page left open past midnight goes back to normal by itself, without a re
   await expect(page.locator('.xm-b-santa')).toBeVisible();
   await page.clock.fastForward('03:00');
   await expect(page.locator('html')).not.toHaveAttribute('data-season', 'christmas');
-  for (const part of ['.xm-b-santa', '.xm-lights', '.xm-sidebar', '.xm-mascot-hat']) await expect(page.locator(part).first()).toBeHidden();
+  for (const part of ['.xm-b-santa', '.xm-sidebar', '.xm-mascot-hat']) await expect(page.locator(part).first()).toBeHidden();
   await expect(page.locator('.xm-work')).not.toHaveCSS('background-image', /196, 30, 30/);
 });
 
