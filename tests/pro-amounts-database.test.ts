@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { CARD_CONSENT_VERSION } from '../shared/cardConsent.js';
-import { PRO_MONTH_REGULAR_FROM, PRO_PERIODS, PRO_SOLD_AT, proPricing } from '../shared/proPricing.js';
+import { PRO_MONTH_REGULAR_FROM, PRO_PERIODS, PRO_SOLD_AT, proPricing, type ProPeriod } from '../shared/proPricing.js';
 // The 25 Oct fix was written for the promotion's prices; those tests read them at a moment of the promotion.
 const PRO_PRICING = proPricing(PRO_MONTH_REGULAR_FROM - 1);
 const DECEMBER = 'supabase/migrations/20261025210000_pro_month_regular_price.sql';
+// The SQL in this folder knows a month, 6 months and a year. 3 months (owner, 2026-12-04) is added on the live database
+// by the owner's own SQL, written against the live functions (the Plus SQL of 2026-11-16 is not in this folder either).
+const SQL_PERIODS = PRO_PERIODS.filter(period => period !== 'quarter');
 
 // Package 69 (2026-10-25) charges the prices with the payment fee, but the database still reserved orders at the old
 // amounts, so checkout refused every new order. 20261025170000_pro_amounts_with_fee.sql moves the database; this runs it
@@ -54,15 +57,15 @@ test('the fix: new orders at ฿177 / ฿895 / ฿1,562; orders bought earlier s
     await db.exec(await readFile(fix, 'utf8')); // running it twice changes nothing
     const earlier = await orderRow(db, 'earlier');
     assert.deepEqual([Number(earlier.amount), earlier.status], [15900, 'paid'], 'earlier orders are not changed');
-    for (const period of PRO_PERIODS) {
+    for (const period of SQL_PERIODS) {
       assert.equal((await reserve(db, period, `order_${period}`)).rows[0].r.result, 'reserved');
       const row = await orderRow(db, `order_${period}`);
       assert.deepEqual([Number(row.amount), row.months], [PRO_PRICING[period].total * 100, PRO_PRICING[period].months], period);
       await db.query('select cashflow_release_billing_checkout($1,$2)', [uid, `order_${period}`]);
     }
     // The rule lists exactly the amounts each period had been sold at by then.
-    const soldBy25Oct = { month: [159, 177], halfYear: [849, 895], year: [1490, 1562] } as const;
-    for (const period of PRO_PERIODS) for (const baht of soldBy25Oct[period]) {
+    const soldBy25Oct: Partial<Record<ProPeriod, readonly number[]>> = { month: [159, 177], halfYear: [849, 895], year: [1490, 1562] };
+    for (const period of SQL_PERIODS) for (const baht of soldBy25Oct[period] ?? []) {
       await db.exec(`insert into cashflow_prepaid_orders(id,user_id,period,months,amount,method,price_id,livemode,expires_at)
         values('check_${period}_${baht}','${uid}','${period}',${PRO_PRICING[period].months},${baht * 100},'card','p',false,now())`);
     }
@@ -114,7 +117,7 @@ test('the newest SQL that reserves orders matches the prices the app charges on 
   } finally { await db.close(); }
   const rule = texts.filter(text => /cashflow_prepaid_orders_amount_check/.test(text)).at(-1)!;
   // Every amount the newest rule here accepts is still one the app may have sold (the owner's 2026-11-16 SQL adds ฿188).
-  for (const period of PRO_PERIODS) {
+  for (const period of SQL_PERIODS) {
     const listed = new RegExp(`period = '${period}' and months = ${PRO_PRICING[period].months} and amount in \\(([^)]*)\\)`).exec(rule)?.[1];
     assert.ok(listed, period);
     for (const value of listed!.split(',').map(item => Number(item.trim()))) assert.ok(PRO_SOLD_AT[period].includes(value / 100), `${period}: ${value}`);

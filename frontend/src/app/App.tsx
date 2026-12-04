@@ -7,7 +7,7 @@ import type { ChatHandoff } from '../features/assistant/chatHandoff';
 import { rememberLineContinue } from '../features/assistant/lineContinue';
 import { notePage } from '../features/assistant/greeting';
 import { CARD_CONSENT_VERSION, type CardOptions } from '../../../shared/cardConsent';
-import { PLUS_PRICE, proPricePartsForCharge, proPricing, type ProPeriod } from '../../../shared/proPricing';
+import { PLUS_PRICES, proPricePartsForCharge, proPricing, type ProPeriod } from '../../../shared/proPricing';
 import { PLAN_LIMITS, paidTierOfPlan, spaceLabel, type PaidTier, type PlanTier } from '../../../shared/plans';
 import PageHeader from '../components/ui/PageHeader';
 import { uiPrimaryButton } from '../components/ui/uiStyles';
@@ -1750,8 +1750,8 @@ export default function App() {
   };
 
   const handleUpgrade = async (requestedMethod?: unknown, period: ProPeriod = 'month', options: Pick<CardOptions, 'autoRenew' | 'saveCard'> = { autoRenew: true, saveCard: true }, quietError = false, tier: PaidTier = 'pro') => {
-    // Plus is sold by the month only (owner, 2026-11-15).
-    if (tier === 'plus') period = 'month';
+    // Plus is sold by the month, 3 months or a year (owner, 2026-12-04); anything else falls back to a month.
+    if (tier === 'plus' && !PLUS_PRICES[period]) period = 'month';
     const paymentMethod = requestedMethod === 'promptpay' ? 'promptpay' : 'card';
     const currentUser = session?.user;
     if (session?.isGuest) {
@@ -1790,7 +1790,7 @@ export default function App() {
       if (qrAttempt.current !== attempt) { setBillingBusy(false); return false; }
       setPreparingCard(null);
       if (result.destination === 'qr') {
-        const expected = tier === 'plus' ? { months: PLUS_PRICE.months } : proPricing()[period];
+        const expected = tier === 'plus' ? { months: PLUS_PRICES[period]!.months } : proPricing()[period];
         const image = new URL(result.qrImage);
         // Either date's price for this period (a QR made just before 1 Dec 2569 keeps its amount).
         if (result.period !== period || result.months !== expected.months || (result.tier ?? 'pro') !== tier || !proPricePartsForCharge(expected.months, result.amount / 100, tier)
@@ -4116,7 +4116,7 @@ export default function App() {
                   onPromptPay={() => void handleUpgrade('promptpay')}
                   onStopAutoRenewal={() => void handleStopRenewal()}
                   onSubscribePeriod={(period, method) => void handleUpgrade(method, period)}
-                  onSubscribePlus={method => void handleUpgrade(method, 'month', undefined, false, 'plus')}
+                  onSubscribePlus={(method, period = 'month') => void handleUpgrade(method, period, undefined, false, 'plus')}
                   plusOnSale={plusOnSale}
                   freeMonthlyTokens={freeMonthlyTokens}
                   billUsage={billUsage}
@@ -4284,8 +4284,8 @@ export default function App() {
           onClose={() => { qrAttempt.current++; setQrPayment(null); setBillingBusy(false); }}
           onRetry={() => { void handleUpgrade('promptpay', qrPayment.period, undefined, false, qrPayment.tier); }} />}
         {preparingCard && !embeddedPayment && <PreparingCardModal tier={preparingCard.tier}
-          amount={preparingCard.tier === 'plus' ? PLUS_PRICE.total : proPricing()[preparingCard.period].total}
-          months={preparingCard.tier === 'plus' ? PLUS_PRICE.months : proPricing()[preparingCard.period].months}
+          amount={preparingCard.tier === 'plus' ? (PLUS_PRICES[preparingCard.period] ?? PLUS_PRICES.month!).total : proPricing()[preparingCard.period].total}
+          months={preparingCard.tier === 'plus' ? (PLUS_PRICES[preparingCard.period] ?? PLUS_PRICES.month!).months : proPricing()[preparingCard.period].months}
           onClose={() => { qrAttempt.current++; setPreparingCard(null); setBillingBusy(false); }}/>}
         {embeddedPayment?.customCard && <CardPaymentModal checkout={embeddedPayment} busy={billingBusy}
           onOptions={options => handleUpgrade('card', embeddedPayment.period, options, true, embeddedPayment.tier ?? 'pro')}

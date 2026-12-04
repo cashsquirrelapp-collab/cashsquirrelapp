@@ -11,7 +11,7 @@ import { stripe, configuredStripeLivemode } from '../config/stripe.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { HttpError } from '../http/guard.js';
 import { isStripeCustomerOwnedByUser } from './stripeSubscriptions.js';
-import { PRO_CHECKOUT_OPEN, type ProPeriod } from '../../../shared/proPricing.js';
+import { PLUS_CHECKOUT_OPEN, PRO_CHECKOUT_OPEN, type ProPeriod } from '../../../shared/proPricing.js';
 import type { PaidTier } from '../../../shared/plans.js';
 import { assertPrepaidSession, buildPrepaidCheckout, isProPeriod, orderTier, plusOnSale, prepaidLookup, PREPAID_OFFER,
   stripeId, validatedPrepaidPayment, validPrepaidPrice, type PaymentMethod, type PrepaidOrder } from './prepaidPlans.js';
@@ -142,11 +142,11 @@ async function cancelOwnedCheckout(order: PrepaidOrder) {
 /** `origin`: the address the customer pays from, where the payment comes back to (env.ts originFor); else the app's own. */
 export async function startPrepaidCheckout(user: User, periodValue: unknown, method: PaymentMethod, cardOptions?: CardOptions, timing: BillingTimings = billingTimings(), origin: string = appOrigin(), tier: PaidTier = 'pro') {
   if (!prepaidEnabled()) throw new HttpError(503, 'ระบบชำระเงินกำลังเตรียมเปิดให้บริการ');
-  if (!isProPeriod(periodValue)) throw new HttpError(400, 'กรุณาเลือกแพ็กเกจ 1 เดือน, 6 เดือน หรือ 1 ปี');
+  if (!isProPeriod(periodValue)) throw new HttpError(400, 'กรุณาเลือกแพ็กเกจรายเดือน 3 เดือน หรือ 1 ปี');
   const period: ProPeriod = periodValue;
-  // Only the periods on sale (owner, 2026-10-25: monthly only for now), whatever an old page or a crafted request asks.
-  // Plus is sold by the month only (owner, 2026-11-15).
-  if (!PRO_CHECKOUT_OPEN[period] || (tier === 'plus' && period !== 'month')) throw new HttpError(409, 'ตอนนี้เปิดรับเฉพาะแพ็กเกจรายเดือน', 'period_closed');
+  // Only the periods on sale, whatever an old page or a crafted request asks (owner, 2026-12-04: a month, 3 months and a
+  // year, for Pro and Plus; 6 months closed).
+  if (!(tier === 'plus' ? PLUS_CHECKOUT_OPEN : PRO_CHECKOUT_OPEN)[period]) throw new HttpError(409, 'แพ็กเกจนี้ยังไม่เปิดรับชำระ', 'period_closed');
   if (tier === 'plus' && !plusOnSale()) throw new HttpError(409, 'แพ็กเกจ Plus ยังไม่เปิดรับชำระ', 'plus_closed');
   const customCard = method === 'card' && process.env.KRAROK_CUSTOM_CARD_ENABLED === 'true';
   const autoRenew = customCard && cardOptions?.autoRenew === true;

@@ -12,8 +12,9 @@ import { PLAN_LIMITS, type PaidTier } from './plans.js';
 //   6 months and a year: not on sale for now (shared/proPricing.ts); members who have one also get 1,650.
 // Tokens still renew every month on the renewal day, for every plan.
 
-export type ProTokenPlan = 'month' | 'monthPromo' | 'halfYear' | 'year';
-export const PRO_PLAN_TOKENS: Readonly<Record<ProTokenPlan, number>> = { month: 1650, monthPromo: 1650, halfYear: 1650, year: 1650 };
+export type ProTokenPlan = 'month' | 'monthPromo' | 'quarter' | 'halfYear' | 'year';
+// 3 months (owner, 2026-12-04) gets a month's allowance every month, like every long plan.
+export const PRO_PLAN_TOKENS: Readonly<Record<ProTokenPlan, number>> = { month: 1650, monthPromo: 1650, quarter: 1650, halfYear: 1650, year: 1650 };
 
 /** A paid stretch: a one-time order (its charged amount is known) or one card renewal cycle (amount by date), of Pro or
  *  Plus (shared/plans.ts; orders before Plus are Pro). */
@@ -22,7 +23,7 @@ export interface PaidStretch { period: ProPeriod; chargedBaht: number | null; st
 /** The token plan of a paid stretch. A month is the regular plan when the regular charge (฿188 from 1 Dec 2569; ฿271 was
  * planned) or more was paid, or, for a card renewal, when the cycle starts on or after 1 Dec 2569. */
 export function proTokenPlan(stretch: Pick<PaidStretch, 'period' | 'chargedBaht' | 'start'>): ProTokenPlan {
-  if (stretch.period === 'halfYear' || stretch.period === 'year') return stretch.period;
+  if (stretch.period === 'quarter' || stretch.period === 'halfYear' || stretch.period === 'year') return stretch.period;
   if (stretch.chargedBaht !== null) return stretch.chargedBaht >= PRO_MONTH_RENEWAL_STEP.total ? 'month' : 'monthPromo';
   return stretch.start >= PRO_MONTH_RENEWAL_STEP.from ? 'month' : 'monthPromo';
 }

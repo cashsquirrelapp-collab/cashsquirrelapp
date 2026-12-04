@@ -3,8 +3,9 @@
 // Prices depend on the date (the monthly promotion ends on 30 Nov 2569): every caller asks for the price at a time,
 // so a server or a page left open across midnight never keeps the old price.
 
-export type ProPeriod = 'month' | 'halfYear' | 'year';
-export const PRO_PERIODS: readonly ProPeriod[] = ['month', 'halfYear', 'year'];
+// 'quarter' = 3 months paid at once (owner, 2026-12-04: "ทำระบบจ่ายล่วงหน้า 3 เดือน แล้วก็ล่วงหน้า 1 ปี").
+export type ProPeriod = 'month' | 'quarter' | 'halfYear' | 'year';
+export const PRO_PERIODS: readonly ProPeriod[] = ['month', 'quarter', 'halfYear', 'year'];
 
 /** The regular monthly price: ฿169 from 1 Dec 2569 (owner, 2026-11-15, with Plus beside it: "1,650 โทเค็นก็ 169 บาท";
  * it was ฿249 before). Every period's promotion is shown against it, struck through. */
@@ -43,11 +44,13 @@ export const PRO_MONTH_STEP_FROM = Date.parse('2026-11-30T17:00:00Z');
  *   until 30 Nov 2569: ฿159 + ฿18 = ฿177 a month
  *   from 1 Dec 2569:   ฿169 + ฿19 = ฿188 a month (owner, 2026-11-15; ฿249 + ฿22 = ฿271 was planned before)
  *   always:            ฿849 + ฿46 = ฿895 for 6 months, ฿1,490 + ฿72 = ฿1,562 for a year
+ *   from 2026-12-04:   ฿459 + ฿30 = ฿489 for 3 months (owner: 3 months and a year on sale, 6 months stays closed; the
+ *                      price checked against the owner's AI cost per member first)
  */
-const PROMO_PRICES = { net: { month: 159, halfYear: 849, year: 1490 }, total: { month: 177, halfYear: 895, year: 1562 } } as const;
-const REGULAR_PRICES = { net: { month: PRO_REGULAR_MONTHLY, halfYear: 849, year: 1490 }, total: { month: 188, halfYear: 895, year: 1562 } } as const;
+const PROMO_PRICES = { net: { month: 159, quarter: 459, halfYear: 849, year: 1490 }, total: { month: 177, quarter: 489, halfYear: 895, year: 1562 } } as const;
+const REGULAR_PRICES = { net: { month: PRO_REGULAR_MONTHLY, quarter: 459, halfYear: 849, year: 1490 }, total: { month: 188, quarter: 489, halfYear: 895, year: 1562 } } as const;
 export const PRO_PRICE_SCHEDULES = { promo: PROMO_PRICES, regular: REGULAR_PRICES } as const;
-const PERIOD_MONTHS: Record<ProPeriod, number> = { month: 1, halfYear: 6, year: 12 };
+export const PERIOD_MONTHS: Record<ProPeriod, number> = { month: 1, quarter: 3, halfYear: 6, year: 12 };
 const instant = (now: Date | number) => (typeof now === 'number' ? now : now.getTime());
 const scheduleAt = (now: Date | number = Date.now()) => (instant(now) < PRO_MONTH_REGULAR_FROM ? PROMO_PRICES : REGULAR_PRICES);
 
@@ -58,7 +61,7 @@ export function proNetTarget(now: Date | number = Date.now()): Record<ProPeriod,
 /** What the customer pays for each period at that time (Stripe's catalog holds these). */
 export function proPricing(now: Date | number = Date.now()): Record<ProPeriod, { months: number; total: number; bestValue?: boolean }> {
   const totals = scheduleAt(now).total;
-  return { month: { months: 1, total: totals.month }, halfYear: { months: 6, total: totals.halfYear }, year: { months: 12, total: totals.year, bestValue: true } };
+  return { month: { months: 1, total: totals.month }, quarter: { months: 3, total: totals.quarter }, halfYear: { months: 6, total: totals.halfYear }, year: { months: 12, total: totals.year, bestValue: true } };
 }
 
 /**
@@ -69,6 +72,7 @@ export function proPricing(now: Date | number = Date.now()): Record<ProPeriod, {
  */
 export const PRO_SOLD_AT: Record<ProPeriod, readonly number[]> = {
   month: [159, PROMO_PRICES.total.month, REGULAR_PRICES.total.month, 271],
+  quarter: [REGULAR_PRICES.total.quarter],
   halfYear: [849, PROMO_PRICES.total.halfYear],
   year: [1490, PROMO_PRICES.total.year],
 };
@@ -87,12 +91,22 @@ export const PRO_MONTH_RENEWAL_STEP = {
 
 /**
  * Plus (owner, 2026-11-15: shared/plans.ts): ฿99 a month, the customer paying the card fee as with Pro: ฿99 + ฿16 = ฿115
- * (the lowest whole baht that still nets ฿99). Monthly only; the same every day (no promotion).
+ * (the lowest whole baht that still nets ฿99); the same every day (no promotion). From 2026-12-04 (owner) also 3 months
+ * ฿269 + ฿23 = ฿292 and a year ฿890 + ฿48 = ฿938; no 6 months.
  */
 export const PLUS_PRICE = { price: 99, fee: 16, total: 115, months: 1 } as const;
-export const PLUS_SOLD_AT: readonly number[] = [PLUS_PRICE.total];
-export function plusPriceParts(): { price: number; fee: number; total: number } {
-  return { price: PLUS_PRICE.price, fee: PLUS_PRICE.fee, total: PLUS_PRICE.total };
+export const PLUS_PRICES: Readonly<Partial<Record<ProPeriod, { price: number; fee: number; total: number; months: number }>>> = {
+  month: PLUS_PRICE,
+  quarter: { price: 269, fee: 23, total: 292, months: 3 },
+  year: { price: 890, fee: 48, total: 938, months: 12 },
+};
+/** Every amount a Plus period has been sold at, in baht (checked on each order, as Pro's). */
+export const PLUS_SOLD_AT: Readonly<Partial<Record<ProPeriod, readonly number[]>>> = {
+  month: [PLUS_PRICE.total], quarter: [292], year: [938],
+};
+export function plusPriceParts(period: ProPeriod = 'month'): { price: number; fee: number; total: number } {
+  const plan = PLUS_PRICES[period] ?? PLUS_PRICE;
+  return { price: plan.price, fee: plan.fee, total: plan.total };
 }
 
 /** "30 พ.ย. 2569" from "2026-11-30", the same on every runtime (no Intl). */
@@ -108,8 +122,11 @@ export function proMonthPromoRunning(now: Date | number = Date.now()): boolean {
  * 6 เดือนออก ... กลัวคนเติมรายปีไปแล้วมันชิบหาย"). The billing API refuses a closed period (services/prepaidBilling.ts)
  * and every page shows only the open ones; members who bought 6 months or a year keep them until they end. The billing
  * API additionally requires KRAROK_PREPAID_ENABLED and validates the Stripe catalog; the UI waits for checkout_ready. */
-export const PRO_CHECKOUT_OPEN: Record<ProPeriod, boolean> = { month: true, halfYear: false, year: false };
+// Owner, 2026-12-04: 3 months and a year open (Pro and Plus); 6 months stays closed.
+export const PRO_CHECKOUT_OPEN: Record<ProPeriod, boolean> = { month: true, quarter: true, halfYear: false, year: true };
 export const PRO_PERIODS_ON_SALE: readonly ProPeriod[] = PRO_PERIODS.filter(period => PRO_CHECKOUT_OPEN[period]);
+/** Plus is sold for the periods it has a price for, among those open. */
+export const PLUS_CHECKOUT_OPEN: Record<ProPeriod, boolean> = Object.fromEntries(PRO_PERIODS.map(period => [period, PRO_CHECKOUT_OPEN[period] && Boolean(PLUS_PRICES[period])])) as Record<ProPeriod, boolean>;
 
 /**
  * The price shown on screen and the payment fee added at checkout (owner, 2026-10-25, with the plans page: "ราคาตั้ง
@@ -125,7 +142,10 @@ export function proPriceParts(period: ProPeriod, now: Date | number = Date.now()
  * before 1 Dec keeps its amount after it) or, for `tier: 'plus'`, the Plus month; else undefined.
  */
 export function proPricePartsForCharge(months: number, totalBaht: number, tier: 'plus' | 'pro' = 'pro') {
-  if (tier === 'plus') return months === 1 && totalBaht === PLUS_PRICE.total ? plusPriceParts() : undefined;
+  if (tier === 'plus') {
+    const period = PRO_PERIODS.find(item => PLUS_PRICES[item]?.months === months && PLUS_PRICES[item]?.total === totalBaht);
+    return period ? plusPriceParts(period) : undefined;
+  }
   const period = PRO_PERIODS.find(item => PERIOD_MONTHS[item] === months);
   if (!period) return undefined;
   for (const schedule of [PROMO_PRICES, REGULAR_PRICES]) {
@@ -158,6 +178,21 @@ export function proPriceDetails(period: ProPeriod, now: Date | number = Date.now
   const regular = PRO_REGULAR_MONTHLY * months;
   const saving = Math.max(0, regular - price);
   return { months, price, fee, total, regular, saving, savingPct: regular ? Math.round((saving / regular) * 100) : 0, average: price / months, bestValue };
+}
+
+/**
+ * A plan's price for a period with what paying ahead saves (owner, 2026-12-04: "ซื้อ 3 เดือนได้ส่วนลดเท่าไร 1 ปีได้ส่วนลด
+ * เท่าไร"): against paying the monthly charge that many times, both counted as the customer pays (fee included), so Pro
+ * 3 months saves ฿75 (13%) and a year ฿694 (31%); Plus ฿53 (15%) and ฿442 (32%). Undefined when the plan has no such period.
+ */
+export function planPriceDetails(tier: 'plus' | 'pro', period: ProPeriod, now: Date | number = Date.now()) {
+  const parts = tier === 'plus' ? (PLUS_PRICES[period] ? plusPriceParts(period) : undefined) : proPriceParts(period, now);
+  if (!parts) return undefined;
+  const months = tier === 'plus' ? PLUS_PRICES[period]!.months : PERIOD_MONTHS[period];
+  const monthly = tier === 'plus' ? PLUS_PRICE.total : proPriceParts('month', now).total;
+  const monthlyTotal = monthly * months;
+  const saving = Math.max(0, monthlyTotal - parts.total);
+  return { ...parts, months, average: parts.price / months, monthlyTotal, saving, savingPct: monthlyTotal ? Math.round((saving / monthlyTotal) * 100) : 0 };
 }
 
 /** "฿1,490"; an average keeps two decimals: "฿141.50". */

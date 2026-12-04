@@ -4,7 +4,7 @@ import { Check, ImageDown, LoaderCircle, ShieldCheck, QrCode } from 'lucide-reac
 import { apiFetch } from '../../services/api';
 import { Modal } from '../../components/ui/Modal';
 import { uiPrimaryButton } from '../../components/ui/uiStyles';
-import { plusPriceParts, proPriceParts, proPricePartsForCharge, proPricing, type ProPeriod } from '../../../../shared/proPricing';
+import { PLUS_PRICES, plusPriceParts, proPriceParts, proPricePartsForCharge, proPricing, type ProPeriod } from '../../../../shared/proPricing';
 import { tr } from '../../i18n/tr';
 export type DirectQrPayment = {
   orderId: string; qrImage: string; amount: number; months: number; period: ProPeriod; expiresAt: string;
@@ -37,10 +37,10 @@ export function DirectQrModal({ period, tier = 'pro', checkout, status, error, o
   accountId?: string | null;
 }) {
   const plus = tier === 'plus';
-  const plan = plus ? { months: 1 } : proPricing()[period];
+  const plan = plus ? { months: (PLUS_PRICES[period] ?? PLUS_PRICES.month!).months } : proPricing()[period];
   // What the amount is made of, shown before paying (owner, 2026-10-25): the QR's own amount, so a QR made just before
   // 1 Dec 2569 keeps showing the amount it charges.
-  const parts = (checkout ? proPricePartsForCharge(checkout.months, checkout.amount / 100, tier) : undefined) ?? (plus ? plusPriceParts() : proPriceParts(period));
+  const parts = (checkout ? proPricePartsForCharge(checkout.months, checkout.amount / 100, tier) : undefined) ?? (plus ? plusPriceParts(period) : proPriceParts(period));
   const [imageFailed, setImageFailed] = React.useState(false);
   React.useEffect(() => setImageFailed(false), [checkout?.qrImage]);
   // บันทึกรูป QR (owner, 2026-11-28, from a tester): save the QR into the photo album and pay from the bank app without a

@@ -6,7 +6,7 @@ import { BellRing, Calculator, Check, ChevronDown, ChevronRight, Clock3, Coffee,
 import './plans.css';
 import { dateLocale } from '../../utils';
 import { useLanguage } from '../../i18n/LanguageContext';
-import { PLUS_PRICE, PRO_CHECKOUT_OPEN, PRO_PERIODS_ON_SALE, formatBaht, proPriceDetails, type ProPeriod } from '../../../../shared/proPricing';
+import { PLUS_CHECKOUT_OPEN, PLUS_PRICE, PRO_CHECKOUT_OPEN, PRO_PERIODS_ON_SALE, formatBaht, planPriceDetails, proPriceDetails, type ProPeriod } from '../../../../shared/proPricing';
 import { PLAN_LIMITS, paidTierOfPlan, spaceLabel, type PaidTier } from '../../../../shared/plans';
 import { PromoCountdownChips, useMonthPromoRunning } from './promoNotice';
 import { MobileSheet } from '../mobile/MobileHome';
@@ -46,8 +46,8 @@ interface PlansTabProps {
   /** Checkout for 6 months and 1 year, once it exists. A period can be paid only when this is wired
    * and PRO_CHECKOUT_OPEN says checkout charges the price shown. */
   onSubscribePeriod?: (period: LongPeriod, method: 'card' | 'promptpay') => void;
-  /** Plus by card or PromptPay (monthly only). Without it, or while Plus is off on the server, Plus is not sold. */
-  onSubscribePlus?: (method: 'card' | 'promptpay') => void;
+  /** Plus by card or PromptPay, for a month, 3 months or a year. Without it, or while Plus is off on the server, Plus is not sold. */
+  onSubscribePlus?: (method: 'card' | 'promptpay', period?: ProPeriod) => void;
   plusOnSale?: boolean;
   /** เลขา's free monthly allowance for Free accounts (FREE_MONTHLY_TOKENS; 0 = off). */
   freeMonthlyTokens?: number;
@@ -57,7 +57,7 @@ interface PlansTabProps {
 
 type BillingPeriod = ProPeriod;
 type LongPeriod = Exclude<BillingPeriod, 'month'>;
-// Only the periods on sale (owner, 2026-10-25: monthly only for now); with one, there is no switch.
+// Only the periods on sale (owner, 2026-12-04: a month, 3 months, a year, for Plus and Pro alike); with one, there is no switch.
 const BILLING_PERIODS = PRO_PERIODS_ON_SALE;
 
 export const PlansTab: React.FC<PlansTabProps> = ({
@@ -82,7 +82,7 @@ export const PlansTab: React.FC<PlansTabProps> = ({
   const reduceMotion = useReducedMotion();
   const promoRunning = useMonthPromoRunning();
   const [period, setPeriod] = React.useState<BillingPeriod>('month');
-  const periodButtons = React.useRef<Record<BillingPeriod, HTMLButtonElement | null>>({ month: null, halfYear: null, year: null });
+  const periodButtons = React.useRef<Record<BillingPeriod, HTMLButtonElement | null>>({ month: null, quarter: null, halfYear: null, year: null });
   // Arrow keys move between the three periods, as in any radio group.
   const onPeriodKey = (event: React.KeyboardEvent) => {
     const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
@@ -159,16 +159,15 @@ export const PlansTab: React.FC<PlansTabProps> = ({
     </div>;
     if (isGuestPreview) return <button type="button" onClick={onUpgrade} disabled={billingBusy} className={primary}>{t('plans.guestCreateAccountCta')}</button>;
     if (tier === 'plus') {
-      if (!checkoutReady || !plusSold) return <>
+      if (!checkoutReady || !plusSold || !PLUS_CHECKOUT_OPEN[option]) return <>
         <button type="button" disabled className="plan-cta-closed"><Clock3 className="h-4 w-4" strokeWidth={1.75} aria-hidden />{t('plans.periodOpensSoon')}</button>
         <p className="text-center text-[12px] leading-relaxed text-brand-muted" data-testid="checkout-not-open">{t('plans.checkoutNotOpen')}</p>
       </>;
       return <>
-        <button type="button" disabled={billingBusy} onClick={() => onSubscribePlus?.('card')} className="pf-cta plan-press"><span aria-hidden="true" className="pf-cta-shine" /><span className="relative">{billingBusy ? t('plans.loadingCta') : tr('สมัคร Plus')}</span></button>
-        <button type="button" disabled={billingBusy} onClick={() => onSubscribePlus?.('promptpay')} className="pf-qr plan-press"><QrCode className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden />{billingBusy ? t('plans.loadingCta') : tr('จ่ายครั้งเดียวด้วยพร้อมเพย์ QR')}</button>
+        <button type="button" disabled={billingBusy} onClick={() => onSubscribePlus?.('card', option)} className="pf-cta plan-press"><span aria-hidden="true" className="pf-cta-shine" /><span className="relative">{billingBusy ? t('plans.loadingCta') : option === 'month' ? tr('สมัคร Plus') : t('plans.periodSubscribeCta', { length: t(`plans.${option}SwitchLabel`) }).replace(/\bPro\b/, 'Plus')}</span></button>
+        <button type="button" disabled={billingBusy} onClick={() => onSubscribePlus?.('promptpay', option)} className="pf-qr plan-press"><QrCode className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden />{billingBusy ? t('plans.loadingCta') : tr('จ่ายครั้งเดียวด้วยพร้อมเพย์ QR')}</button>
       </>;
     }
-    const price = formatBaht(proPriceDetails(option).total);
     const open = checkoutReady && PRO_CHECKOUT_OPEN[option] && (option === 'month' || Boolean(onSubscribePeriod));
     // Never a payment button that would charge an amount other than the one shown.
     if (!open) return <>
@@ -177,15 +176,11 @@ export const PlansTab: React.FC<PlansTabProps> = ({
     </>;
     const pay = (method: 'card' | 'promptpay') => option === 'month' ? (method === 'card' ? onUpgrade() : onPromptPay()) : onSubscribePeriod?.(option, method);
     // Design F (owner, 2026-10-29): "สมัคร Pro" alone, no price on the button and no amount line above it; the card and QR
-    // dialogs still show the fee and the amount to pay before anything is charged.
-    if (option === 'month') return <>
-      <button type="button" disabled={billingBusy} onClick={() => pay('card')} className="pf-cta plan-press"><span aria-hidden="true" className="pf-cta-shine" /><span className="relative">{billingBusy ? t('plans.loadingCta') : tr('สมัคร Pro')}</span></button>
-      <button type="button" disabled={billingBusy} onClick={() => pay('promptpay')} className="pf-qr plan-press"><QrCode className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden />{billingBusy ? t('plans.loadingCta') : tr('จ่ายครั้งเดียวด้วยพร้อมเพย์ QR')}</button>
-    </>;
+    // dialogs still show the fee and the amount to pay before anything is charged. 3 months and a year (2026-12-04) name
+    // their length on the same buttons.
     return <>
-      <p className="text-center text-xs text-brand-muted">{t('plans.prepaidSummary', { price, months: String(proPriceDetails(option).months) })}</p>
-      <button type="button" disabled={billingBusy} onClick={() => pay('card')} className={primary}>{billingBusy ? t('plans.loadingCta') : t('plans.periodSubscribeCta', { length: t(`plans.${option}SwitchLabel`), price })}</button>
-      <button type="button" disabled={billingBusy} onClick={() => pay('promptpay')} className={qrButton}>{billingBusy ? t('plans.loadingCta') : t('plans.periodPromptPayCta', { price })}</button>
+      <button type="button" disabled={billingBusy} onClick={() => pay('card')} className="pf-cta plan-press"><span aria-hidden="true" className="pf-cta-shine" /><span className="relative">{billingBusy ? t('plans.loadingCta') : option === 'month' ? tr('สมัคร Pro') : t('plans.periodSubscribeCta', { length: t(`plans.${option}SwitchLabel`) })}</span></button>
+      <button type="button" disabled={billingBusy} onClick={() => pay('promptpay')} className="pf-qr plan-press"><QrCode className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden />{billingBusy ? t('plans.loadingCta') : tr('จ่ายครั้งเดียวด้วยพร้อมเพย์ QR')}</button>
     </>;
   };
 
@@ -214,6 +209,17 @@ export const PlansTab: React.FC<PlansTabProps> = ({
   const showPlus = plusSold || memberTier === 'plus';
   const shownPeriodPro: BillingPeriod = period;
   const proPrice = proPriceDetails(shownPeriodPro);
+  // Paying ahead (owner, 2026-12-04): each paid card shows the period's price, the average a month, and what it saves
+  // against paying the monthly charge that many times (fee included on both sides: Pro 13% / 31%, Plus 15% / 32%).
+  const plusPeriod: BillingPeriod = PLUS_CHECKOUT_OPEN[period] ? period : 'month';
+  const deals = { plus: planPriceDetails('plus', plusPeriod)!, pro: planPriceDetails('pro', shownPeriodPro)! };
+  const periodOf = (id: 'free' | PaidTier): BillingPeriod => (id === 'pro' ? shownPeriodPro : id === 'plus' ? plusPeriod : 'month');
+  const dealLine = (id: 'free' | PaidTier) => {
+    if (id === 'free') return null;
+    const deal = deals[id];
+    if (periodOf(id) === 'month') return id === 'pro' && proPrice.saving > 0 ? tr('ประหยัด {0} ทุกเดือน', formatBaht(proPrice.saving)) : null;
+    return deal.saving > 0 ? <>{t('plans.averagePerMonthShort', { price: formatBaht(deal.average, deal.average % 1 ? 2 : 0) })} · {t('plans.savingText', { amount: formatBaht(deal.saving), pct: String(deal.savingPct) })}</> : null;
+  };
   const [compareOpen, setCompareOpen] = React.useState(false);
   // Phones (owner, 2026-12-04, after another LINE assistant's plans page: "ปัดขวาได้ ... กดดูรายละเอียดด้านล่างได้ ... ยาวชัดเจน"):
   // the plans side by side to swipe, dots under them, each card's full list behind its own button.
@@ -230,13 +236,13 @@ export const PlansTab: React.FC<PlansTabProps> = ({
       tr('ส่งบิลหรือสลิปให้เลขาเก็บ {0} ใบ/เดือน', free.billReadsPerMonth!),
       tr('ออกเอกสาร {0} ฉบับ/เดือน', free.documentsPerMonth!),
     ] },
-    { id: 'plus', name: 'Plus', lead: tr('ทำงานกับลูกค้าได้คล่อง'), price: PLUS_PRICE.price, current: currentTier === 'plus', lines: [
+    { id: 'plus', name: 'Plus', lead: tr('ทำงานกับลูกค้าได้คล่อง'), price: deals.plus.price, current: currentTier === 'plus', lines: [
       tr('ทุกอย่างใน Free และ'),
       tr('ออกเอกสารไม่จำกัด ใส่สีและโลโก้แบรนด์'),
       tr('เตือนวันรับเงินและวันส่งงานทุกเช้าใน LINE'),
       tr('ส่งบิลหรือสลิป {0} ใบ/เดือน', plus.billReadsPerMonth!),
     ] },
-    { id: 'pro', name: 'Pro', lead: tr('สำหรับธุรกิจเต็มตัว'), price: proPrice.price, was: proPrice.saving > 0 ? formatBaht(proPrice.regular) : undefined, current: currentTier === 'pro', lines: [
+    { id: 'pro', name: 'Pro', lead: tr('สำหรับธุรกิจเต็มตัว'), price: deals.pro.price, was: shownPeriodPro === 'month' && proPrice.saving > 0 ? formatBaht(proPrice.regular) : undefined, current: currentTier === 'pro', lines: [
       tr('ทุกอย่างใน Plus และ'),
       tr('เก็บบิล สลิป ใบเสร็จ ไม่จำกัด'),
       tr('คลังเอกสาร {0}', spaceLabel(pro.vaultBytes)),
@@ -278,7 +284,7 @@ export const PlansTab: React.FC<PlansTabProps> = ({
               const key = PHONE_KEY[card.id];
               const checks = card.lines.filter((line, index) => !(index === 0 && card.id !== 'free') && line !== tr(key.title)).slice(0, 2);
               return (
-                <article key={card.id} className={`pf-tier pf-pcard${card.id === 'pro' ? ' is-pro' : ''}${card.current ? ' is-current' : ''}`} data-testid={`${card.id}-card`} data-tier={card.id} data-period={card.id === 'pro' ? shownPeriodPro : 'month'}>
+                <article key={card.id} className={`pf-tier pf-pcard${card.id === 'pro' ? ' is-pro' : ''}${card.current ? ' is-current' : ''}`} data-testid={`${card.id}-card`} data-tier={card.id} data-period={periodOf(card.id)}>
                   {/* Owner, 2026-12-04 round 2: "พอดีจอ ... เกรเดียนได้ ... ดูมีมูลค่า ไฮโซ เจนซี", details behind a button. One phone screen
                       per card: a gradient hero with name and price beside เลขากระรอก in the plan's outfit (never redrawn), three
                       short points, the buttons, then the full list in a sheet. */}
@@ -291,13 +297,12 @@ export const PlansTab: React.FC<PlansTabProps> = ({
                       <div className="pf-pcard-pricebox">
                         <p className="pf-pcard-price">
                           <span className="plan-figure pf-pcard-figure">{card.id === 'free' ? tr('ฟรี') : <><span className="pf-currency">{tr('฿')}</span>{card.price.toLocaleString('en-US')}</>}</span>
-                          {card.id !== 'free' && <span className="plan-per">{t(`plans.${card.id === 'pro' ? shownPeriodPro : 'month'}PerShort`)}</span>}
+                          {card.id !== 'free' && <span className="plan-per">{t(`plans.${periodOf(card.id)}PerShort`)}</span>}
                         </p>
-                        {(card.was || (card.id === 'pro' && proPrice.saving > 0)) && (
-                          <p className="pf-pcard-deal">
+                        {(card.was || dealLine(card.id)) && (
+                          <p className="pf-pcard-deal" data-testid={`${card.id}-deal`}>
                             {card.was && <s className="plan-was"><span className="sr-only">{t('plans.regularPrice')} </span>{card.was}</s>}
-                            {card.id === 'pro' && proPrice.saving > 0 && <span className="pf-pcard-save">{period === 'month' ? tr('ประหยัด {0} ทุกเดือน', formatBaht(proPrice.saving))
-                              : <>{t('plans.averagePerMonthShort', { price: formatBaht(proPrice.average, 2) })} · {t('plans.savingText', { amount: formatBaht(proPrice.saving), pct: String(proPrice.savingPct) })}</>}</span>}
+                            {dealLine(card.id) && <span className="pf-pcard-save">{dealLine(card.id)}</span>}
                           </p>
                         )}
                       </div>
@@ -321,7 +326,7 @@ export const PlansTab: React.FC<PlansTabProps> = ({
                   <div className="pf-actions" data-testid={`${card.id}-actions`}>
                     {card.id === 'free'
                       ? <span className="pf-tier-now">{card.current ? tr('แพ็กเกจที่ใช้อยู่') : tr('ใช้ฟรีตลอด')}</span>
-                      : actionsOf(card.id === 'pro' ? shownPeriodPro : 'month', card.id)}
+                      : actionsOf(periodOf(card.id), card.id)}
                   </div>
                   <button type="button" className="pf-pcard-more" aria-haspopup="dialog" data-testid={`${card.id}-more`}
                     onClick={() => setOpenDetails({ [card.id]: true })}>
@@ -364,7 +369,7 @@ export const PlansTab: React.FC<PlansTabProps> = ({
       ) : (
       <section className="pf-tiers" aria-label={tr('แพ็กเกจ')} data-testid="plan-tiers">
         {tierCards.map(card => (
-          <article key={card.id} className={`pf-tier${card.id === 'pro' ? ' is-pro' : ''}${card.current ? ' is-current' : ''}`} data-testid={`${card.id}-card`} data-tier={card.id} data-period={card.id === 'pro' ? shownPeriodPro : 'month'}>
+          <article key={card.id} className={`pf-tier${card.id === 'pro' ? ' is-pro' : ''}${card.current ? ' is-current' : ''}`} data-testid={`${card.id}-card`} data-tier={card.id} data-period={periodOf(card.id)}>
             {/* เลขากระรอก in each plan's own outfit, inside the card as a sticker (owner, 2026-12-03: "แต่ละตัวต้องมีคาแรคเตอร์ ...
                 อยู่ในการ์ดเลย", then "ดูเจนซีมากกว่านี้ ... เข้าถึง"): the official plan outfits cut out (scripts/line-plan-outfits,
                 never redrawn), floating a little. */}
@@ -381,14 +386,13 @@ export const PlansTab: React.FC<PlansTabProps> = ({
             <div className="pf-tier-pricebox" data-testid={card.id === 'free' ? 'free-price' : card.id === 'plus' ? 'plus-price' : 'pro-price'}>
               <p className="pf-tier-price pf-price-row">
                 <span className="plan-figure pf-tier-figure"><span className="pf-currency">{tr('฿')}</span>{card.price.toLocaleString('en-US')}</span>
-                {card.id !== 'free' && <span className="plan-per">{t(`plans.${card.id === 'pro' ? shownPeriodPro : 'month'}PerShort`)}</span>}
+                {card.id !== 'free' && <span className="plan-per">{t(`plans.${periodOf(card.id)}PerShort`)}</span>}
               </p>
               {/* The struck price and the saving under the price, as on the phone cards (owner: "เหมือนในโทรศัพท์เลย"). */}
-              {(card.was || (card.id === 'pro' && proPrice.saving > 0)) && (
-                <div className="pf-tier-deal">
+              {(card.was || dealLine(card.id)) && (
+                <div className="pf-tier-deal" data-testid={`${card.id}-deal`}>
                   {card.was && <s className="plan-was"><span className="sr-only">{t('plans.regularPrice')} </span>{card.was}</s>}
-                  {card.id === 'pro' && proPrice.saving > 0 && <span className="pf-save">{period === 'month' ? tr('ประหยัด {0} ทุกเดือน', formatBaht(proPrice.saving))
-                    : <>{t('plans.averagePerMonthShort', { price: formatBaht(proPrice.average, 2) })} · {t('plans.savingText', { amount: formatBaht(proPrice.saving), pct: String(proPrice.savingPct) })}</>}</span>}
+                  {dealLine(card.id) && <span className="pf-save">{dealLine(card.id)}</span>}
                 </div>
               )}
               {card.id === 'pro' && period === 'month' && promoRunning && canBuy && !memberTier && !isProBanned && !hasOpenManagedSubscription && <PromoCountdownChips className="mt-3" />}
@@ -419,7 +423,7 @@ export const PlansTab: React.FC<PlansTabProps> = ({
             <div className="pf-actions" data-testid={`${card.id}-actions`}>
               {card.id === 'free'
                 ? <span className="pf-tier-now">{card.current ? tr('แพ็กเกจที่ใช้อยู่') : tr('ใช้ฟรีตลอด')}</span>
-                : actionsOf(card.id === 'pro' ? shownPeriodPro : 'month', card.id)}
+                : actionsOf(periodOf(card.id), card.id)}
             </div>
           </article>
         ))}

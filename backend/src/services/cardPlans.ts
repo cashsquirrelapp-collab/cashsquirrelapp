@@ -48,7 +48,7 @@ export function validReservedRecurringPrice(price: Stripe.Price, order: PrepaidO
   }
   const tier = orderTier(order);
   const plan = planPriceAt(tier, order.period);
-  const soldAt = tier === 'plus' ? PLUS_SOLD_AT : PRO_SOLD_AT[order.period];
+  const soldAt = (tier === 'plus' ? PLUS_SOLD_AT[order.period] : PRO_SOLD_AT[order.period]) ?? [];
   return Boolean(plan) && !!plan && price.id === order.price_id && price.livemode === order.livemode && price.currency === 'thb'
     && price.unit_amount === order.amount && soldAt.some(baht => baht * 100 === order.amount)
     && price.type === 'recurring' && price.billing_scheme === 'per_unit' && !price.transform_quantity && !price.custom_unit_amount

@@ -63,7 +63,8 @@ before(async () => {
         const lookup = form.get('lookup_key')!;
         catalog = catalog.filter(item => item.lookup_key !== lookup);
         const metadata = Object.fromEntries([...form.entries()].filter(([key]) => key.startsWith('metadata[')).map(([key, value]) => [key.slice(9, -1), value]));
-        const made = { ...price(lookup, Number(form.get('unit_amount')) / 100, form.has('recurring[interval]')), product: form.get('product'), metadata };
+        const renew = form.has('recurring[interval]') ? { interval: form.get('recurring[interval]'), interval_count: Number(form.get('recurring[interval_count]')), usage_type: 'licensed', trial_period_days: null } : null;
+        const made = { ...price(lookup, Number(form.get('unit_amount')) / 100, !!renew), recurring: renew, product: form.get('product'), metadata };
         catalog.push(made);
         return json(made);
       }

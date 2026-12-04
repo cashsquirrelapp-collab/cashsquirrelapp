@@ -1,5 +1,5 @@
 import type Stripe from 'stripe';
-import { PLUS_PRICE, PRO_MONTH_REGULAR_FROM, PRO_PERIODS, proPricing, type ProPeriod } from '../../../shared/proPricing.js';
+import { PLUS_PRICES, PRO_MONTH_REGULAR_FROM, PRO_PERIODS, proPricing, type ProPeriod } from '../../../shared/proPricing.js';
 import type { PaidTier } from '../../../shared/plans.js';
 
 export const PREPAID_OFFER = 'krarok_prepaid_20261020';
@@ -23,9 +23,10 @@ export const stripeId = (value: string | { id: string } | null | undefined): str
   typeof value === 'string' ? value : value?.id || null;
 export const isProPeriod = (value: unknown): value is ProPeriod => typeof value === 'string' && PRO_PERIODS.includes(value as ProPeriod);
 export const orderTier = (order: Pick<PrepaidOrder, 'tier'>): PaidTier => (order.tier === 'plus' ? 'plus' : 'pro');
-/** What a plan sells for a period at a moment: Plus only by the month (฿115), Pro by its schedule; undefined when not sold. */
+/** What a plan sells for a period at a moment: Plus by its own table (a month, 3 months, a year), Pro by its schedule;
+ *  undefined when the plan has no such period. */
 export function planPriceAt(tier: PaidTier, period: ProPeriod, now: Date | number = Date.now()): { months: number; total: number } | undefined {
-  if (tier === 'plus') return period === 'month' ? { months: PLUS_PRICE.months, total: PLUS_PRICE.total } : undefined;
+  if (tier === 'plus') { const plan = PLUS_PRICES[period]; return plan ? { months: plan.months, total: plan.total } : undefined; }
   return proPricing(now)[period];
 }
 /** The lookup key of the one-time price sold at that time: the regular monthly price (from 1 Dec 2569) has its own, and Plus its own. */

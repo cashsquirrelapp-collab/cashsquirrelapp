@@ -307,8 +307,8 @@ export default function SaasLanding() {
                 <p className="sl-plan-fee">{tr("+ ค่าธรรมเนียมชำระเงิน {0} · ยอดชำระ {1}", formatBaht(proPriceParts('month').fee), formatBaht(proPriceParts('month').total))}</p>
                 <MonthPromoNotice className="sl-plan-ends" />
                 <ul>{PRO.map(item => <li key={item.text} className={item.soon ? 'is-soon' : ''}>{tr(item.text)}{item.soon && <em>{tr(SOON)}</em>}</li>)}</ul>
-                {/* 6 months and a year are not on sale for now (owner, 2026-10-25); the line comes back when they are. */}
-                {PRO_CHECKOUT_OPEN.halfYear && PRO_CHECKOUT_OPEN.year && <p>{tr("จ่ายครั้งเดียว · 6 เดือน {0} · 1 ปี {1} · บวกค่าธรรมเนียมชำระเงิน", formatBaht(proPriceParts('halfYear').price), formatBaht(proPriceParts('year').price))}</p>}
+                {/* Paid ahead for 3 months or a year (owner, 2026-12-04); 6 months stays closed. */}
+                {PRO_CHECKOUT_OPEN.quarter && PRO_CHECKOUT_OPEN.year && <p>{tr("จ่ายล่วงหน้า · 3 เดือน {0} · 1 ปี {1} · บวกค่าธรรมเนียมชำระเงิน", formatBaht(proPriceParts('quarter').price), formatBaht(proPriceParts('year').price))}</p>}
                 <a className="sl-btn is-primary is-block" href="/plans">{tr("เลือกแพ็กเกจ Pro")}{' '}<ArrowRight size={16} /></a>
               </article>
             </div>

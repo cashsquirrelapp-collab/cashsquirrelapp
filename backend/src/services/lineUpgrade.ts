@@ -1,5 +1,5 @@
 import { PLAN_LIMITS, spaceLabel } from '../../../shared/plans.js';
-import { PLUS_PRICE, proPriceDetails } from '../../../shared/proPricing.js';
+import { PLUS_PRICE, planPriceDetails, proPriceDetails } from '../../../shared/proPricing.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { patchPrivate } from '../repositories/accounts.js';
 import { freeMonthlyTokens } from './lineFirst.js';
@@ -109,16 +109,21 @@ export function buildLineUpgradeCard(reason: UpgradeReason, now: Date = new Date
   const pro = proPriceDetails('month', now);
   const [free, plus, proLimits] = [PLAN_LIMITS.free, PLAN_LIMITS.plus, PLAN_LIMITS.pro];
   const fee = 'ราคายังไม่รวมค่าธรรมเนียมชำระเงิน แสดงยอดก่อนกดจ่าย';
+  // Paid ahead for 3 months or a year costs less (owner, 2026-12-04): the card says by how much, at most.
+  const ahead = (tier: 'plus' | 'pro') => {
+    const best = Math.max(0, ...(['quarter', 'year'] as const).map(period => planPriceDetails(tier, period, now)?.savingPct ?? 0));
+    return best > 0 ? `${fee} · จ่ายล่วงหน้า 3 เดือนหรือ 1 ปี ประหยัดสูงสุด ${best}%` : fee;
+  };
   const bubbles = [
     planBubble({ look: LOOKS.pro, badge: 'แนะนำ', kicker: 'สำหรับธุรกิจเต็มตัว', name: 'Pro',
       highlight: 'ทุกอย่างใน Plus และเก็บบิลไม่จำกัด', detail: `คลังเอกสาร ${spaceLabel(proLimits.vaultBytes)} นำเข้า Excel ${proLimits.excelImportsPerMonth} ไฟล์ต่อเดือน รายงานแยกช่วงเวลา และผู้ช่วยภาษี`,
       rows: [[BILLS, count(proLimits.billReadsPerMonth, 'ใบ'), BILLS_NOTE], [DOCS, count(proLimits.documentsPerMonth, 'ฉบับ'), DOCS_NOTE], [FILES, spaceLabel(proLimits.vaultBytes), FILES_NOTE], [REMIND, 'มี', 'ทุกเช้าใน LINE'], [BY_HAND, 'ไม่จำกัด', BY_HAND_NOTE]],
-      price: baht(pro.price), ...(pro.saving > 0 ? { was: baht(pro.regular) } : {}), per: '/เดือน', note: fee,
+      price: baht(pro.price), ...(pro.saving > 0 ? { was: baht(pro.regular) } : {}), per: '/เดือน', note: ahead('pro'),
       button: { label: `สมัคร Pro ${baht(pro.price)}`, path: '/plans?tier=pro' } }),
     planBubble({ look: LOOKS.plus, kicker: 'ทำงานกับลูกค้าได้คล่อง', name: 'Plus',
       highlight: 'ออกเอกสารไม่จำกัด ใส่สีแบรนด์', detail: 'เตือนวันรับเงินและวันส่งงานทุกเช้า สรุปรายเดือน และติดตามใบ 50 ทวิ',
       rows: [[BILLS, count(plus.billReadsPerMonth, 'ใบ'), BILLS_NOTE], [DOCS, count(plus.documentsPerMonth, 'ฉบับ'), DOCS_NOTE], [FILES, spaceLabel(plus.vaultBytes), FILES_NOTE], [REMIND, 'มี', 'ทุกเช้าใน LINE'], [BY_HAND, 'ไม่จำกัด', BY_HAND_NOTE]],
-      price: baht(PLUS_PRICE.price), per: '/เดือน', note: fee,
+      price: baht(PLUS_PRICE.price), per: '/เดือน', note: ahead('plus'),
       button: { label: `สมัคร Plus ${baht(PLUS_PRICE.price)}`, path: '/plans?tier=plus' } }),
     planBubble({ look: LOOKS.free, kicker: 'เริ่มจดเงินของตัวเอง', name: 'Free',
       highlight: 'เริ่มใช้ฟรี ไม่ต้องผูกบัตร', detail: 'จดงานและรายจ่ายได้ไม่จำกัด ทั้งในแอปและ LINE และเชื่อม Google Sheets',

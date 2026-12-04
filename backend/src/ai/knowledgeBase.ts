@@ -1,5 +1,5 @@
 import { isPhaseOneFeatureAvailable } from '../../../shared/featureAvailability.js';
-import { PRO_CHECKOUT_OPEN, PRO_MONTH_REGULAR_FROM, PRO_MONTH_RENEWAL_STEP, proMonthPromoRunning, proPriceParts } from '../../../shared/proPricing.js';
+import { PLUS_CHECKOUT_OPEN, PRO_CHECKOUT_OPEN, PRO_MONTH_REGULAR_FROM, planPriceDetails, type ProPeriod, PRO_MONTH_RENEWAL_STEP, proMonthPromoRunning, proPriceParts } from '../../../shared/proPricing.js';
 import { proTokensOnSale } from '../../../shared/proTokens.js';
 import { PLAN_LIMITS, spaceLabel } from '../../../shared/plans.js';
 import { PLUS_PRICE } from '../../../shared/proPricing.js';
@@ -8,15 +8,16 @@ import { freeMonthlyTokens } from '../services/lineFirst.js';
 /** The Pro prices in words for เลขา, at that time: the shown price, the payment fee and the amount paid, only for the
  * periods on sale (owner, 2026-10-25: monthly only for now), and the AI tokens a month of each (shared/proTokens.ts). */
 export function proPlanText(now: Date | number = Date.now()): string {
-  const part = (period: 'month' | 'halfYear' | 'year') => proPriceParts(period, now);
+  const part = (period: ProPeriod) => proPriceParts(period, now);
   const baht = (value: number) => value.toLocaleString('en-US');
   const month = part('month');
   const step = PRO_MONTH_RENEWAL_STEP;
   // Plans are told in bills, documents, space and Excel files, never tokens (owner, 2026-12-03).
-  const tokens = (_period: 'month' | 'halfYear' | 'year') => '';
-  const long = (['halfYear', 'year'] as const).filter(period => PRO_CHECKOUT_OPEN[period])
-    .map(period => ', ฿' + baht(part(period).price) + ' + ฿' + part(period).fee + (period === 'year' ? '/ปี' : '/6 เดือน') + ' (ยอดชำระ ฿' + baht(part(period).total) + ')' + tokens(period)).join('');
-  const closed = PRO_CHECKOUT_OPEN.halfYear || PRO_CHECKOUT_OPEN.year ? '' : '; ตอนนี้เปิดขายเฉพาะรายเดือน แพ็กเกจ 6 เดือนและ 1 ปีปิดรับชั่วคราว ผู้ที่ซื้อไว้แล้วใช้สิทธิ์ได้จนครบกำหนด';
+  const tokens = (_period: ProPeriod) => '';
+  // 3 months and a year are sold paid ahead (owner, 2026-12-04); 6 months stays closed.
+  const long = (['quarter', 'year'] as const).filter(period => PRO_CHECKOUT_OPEN[period])
+    .map(period => { const d = planPriceDetails('pro', period, now)!; return ', ฿' + baht(d.price) + ' + ฿' + d.fee + (period === 'year' ? '/ปี' : '/3 เดือน') + ' (ยอดชำระ ฿' + baht(d.total) + ', ถูกกว่าจ่ายรายเดือน ' + d.savingPct + '%)' + tokens(period); }).join('');
+  const closed = '; แพ็กเกจ 6 เดือนปิดรับชั่วคราว ผู้ที่ซื้อไว้แล้วใช้สิทธิ์ได้จนครบกำหนด';
   return (proMonthPromoRunning(now) ? 'ราคาโปรโมชั่น ฿' : 'ราคา ฿') + baht(month.price) + '/เดือน + ค่าธรรมเนียมชำระเงิน ฿' + month.fee + ' (ยอดชำระ ฿' + baht(month.total) + ')' + tokens('month')
     + (proMonthPromoRunning(now) ? ' (สิ้นสุดวันที่ 16 พ.ย. 2569 เวลา 03:00 น.; จากนั้นรายเดือน ฿' + step.price + ' + ค่าธรรมเนียม ฿' + step.fee + ' ยอดชำระ ฿' + step.total + ')' : '')
     + long + closed
@@ -59,7 +60,7 @@ export const KNOWLEDGE_BASE = {
     },
     get plus() {
       const p = PLAN_LIMITS.plus;
-      return 'ราคา ฿' + PLUS_PRICE.price + '/เดือน + ค่าธรรมเนียมชำระเงิน ฿' + PLUS_PRICE.fee + ' (ยอดชำระ ฿' + PLUS_PRICE.total + ') รายเดือนเท่านั้น; ทุกอย่างใน Free และ: ส่งบิลหรือสลิป '
+      return 'ราคา ฿' + PLUS_PRICE.price + '/เดือน + ค่าธรรมเนียมชำระเงิน ฿' + PLUS_PRICE.fee + ' (ยอดชำระ ฿' + PLUS_PRICE.total + ')' + (['quarter', 'year'] as const).filter(period => PLUS_CHECKOUT_OPEN[period]).map(period => { const d = planPriceDetails('plus', period)!; return ', ฿' + d.price + ' + ฿' + d.fee + (period === 'year' ? '/ปี' : '/3 เดือน') + ' (ยอดชำระ ฿' + d.total + ', ถูกกว่าจ่ายรายเดือน ' + d.savingPct + '%)'; }).join('') + '; ทุกอย่างใน Free และ: ส่งบิลหรือสลิป '
         + p.billReadsPerMonth + ' ใบต่อเดือน (PDF ไฟล์ละไม่เกิน ' + p.pdfPagesPerFile + ' หน้า); ออกเอกสารไม่จำกัด ใส่สีและโลโก้แบรนด์ ไม่มีข้อความเครดิตของแอป; คลังเอกสาร ' + spaceLabel(p.vaultBytes) + '; นำเข้าไฟล์ Excel ด้วยเลขา '
         + p.excelImportsPerMonth + ' ไฟล์ต่อเดือน; เชื่อม Google Sheets; แจ้งเตือน 08:00 วันส่งงานและวันรับเงิน; สรุปรายเดือน และติดตามใบ 50 ทวิ; หน้าภาษี เตือนช่วงยื่นภาษี และรายงานแยกช่วงเวลาเป็นของ Pro';
     },
@@ -219,7 +220,7 @@ export const KNOWLEDGE_BASE = {
     }),
     feature({
       id: 'plans', navigation: 'plans', name_th: 'อัปเกรด Pro', name_en: 'Upgrade to Pro', route: '/plans/{workspace}',
-      description: 'ดูสิทธิ์ Pro และสถานะสมาชิก ตอนนี้เปิดขายเฉพาะรายเดือน ตามราคาที่หน้าเว็บแสดง (แพ็กเกจ 6 เดือนและ 1 ปีปิดรับชั่วคราว)',
+      description: 'ดูสิทธิ์ Pro และสถานะสมาชิก รายเดือน 3 เดือน หรือ 1 ปี ตามราคาที่หน้าเว็บแสดง (แพ็กเกจ 6 เดือนปิดรับชั่วคราว)',
       availability: 'ชำระด้วยบัตรเครดิต/เดบิต (ต่ออายุอัตโนมัติเฉพาะเมื่อติ๊กยินยอม) หรือพร้อมเพย์ QR (จ่ายครั้งเดียว ต่ออายุเอง) เมื่อหน้าเว็บเปิดให้ชำระ',
       how_to: ['เมนู อัปเกรด Pro', 'ตรวจราคาและค่าธรรมเนียม แล้วเลือกวิธีชำระ'],
       limits: ['สิทธิ์ Pro ที่หน้าเว็บแสดง: แจ้งเตือนกำหนดรับเงินทุกเช้าทางอีเมลและ LINE, ออกเอกสารไม่จำกัด, สรุปการเงินผ่าน LINE; แถว LINE AI บอกจำนวนโทเคนเลขาต่อเดือนของแผน', 'เลขาไม่มีเครื่องมือซื้อแพ็กเกจ เปลี่ยนบิล หรือชำระเงินแทน'],

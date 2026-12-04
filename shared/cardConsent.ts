@@ -1,4 +1,4 @@
-import { PLUS_PRICE, PRO_MONTH_PROMO_LAST_DAY, PRO_MONTH_RENEWAL_STEP, plusPriceParts, proMonthPromoRunning, proPriceParts, proPricing, thaiShortDate, type ProPeriod } from './proPricing';
+import { PLUS_PRICES, PRO_MONTH_PROMO_LAST_DAY, PRO_MONTH_RENEWAL_STEP, plusPriceParts, proMonthPromoRunning, proPriceParts, proPricing, thaiShortDate, type ProPeriod } from './proPricing';
 import type { PaidTier } from './plans';
 
 // v2 (owner, 2026-10-21): the consent sentence below. v3 (owner, 2026-10-24, "แก้ข้อยินยอม"): a monthly subscription
@@ -20,19 +20,21 @@ export const CARD_SAVE_DISCLOSURE = 'เมื่อกดยืนยันช�
 // amount due now, its price and fee, and the next round). Still v4: renewals and the database checks depend on the
 // version, not the wording, and the record kept with each checkout (renewalConsentText) still names the amounts.
 export function renewalConsentLabel(period: ProPeriod, now: Date | number = Date.now(), tier: PaidTier = 'pro'): string {
-  const months = tier === 'plus' ? PLUS_PRICE.months : proPricing(now)[period].months;
-  const every = months === 12 ? 'ทุกปี' : months === 1 ? 'ทุกเดือน' : 'ทุก 6 เดือน';
+  const months = tier === 'plus' ? (PLUS_PRICES[period] ?? PLUS_PRICES.month!).months : proPricing(now)[period].months;
+  const every = months === 12 ? 'ทุกปี' : months === 1 ? 'ทุกเดือน' : `ทุก ${months} เดือน`;
   return `ยินยอมให้ต่ออายุ ${tier === 'plus' ? 'Plus' : 'Pro'} และตัดเงินอัตโนมัติ${every}ตามราคาที่กำหนด จนกว่าจะยกเลิก`;
 }
 /** What each checkout keeps as its consent: the sentence the person ticked, and the amounts shown with it. */
 export function renewalConsentText(period: ProPeriod, now: Date | number = Date.now(), tier: PaidTier = 'pro'): string {
   const baht = (value: number) => `฿${value.toLocaleString('th-TH')}`;
+  const cadenceOf = (months: number) => (months === 12 ? 'ปี' : months === 1 ? 'เดือน' : `${months} เดือน`);
   if (tier === 'plus') {
-    const parts = plusPriceParts();
-    return `${renewalConsentLabel('month', now, 'plus')} (ราคาที่แสดง: ${baht(parts.total)}/เดือน (ราคา ${baht(parts.price)} + ค่าธรรมเนียมชำระเงิน ${baht(parts.fee)}) · ยกเลิกได้ก่อนรอบบิลถัดไปที่หน้าสมาชิก)`;
+    const plusPeriod = PLUS_PRICES[period] ? period : 'month';
+    const parts = plusPriceParts(plusPeriod);
+    return `${renewalConsentLabel(plusPeriod, now, 'plus')} (ราคาที่แสดง: ${baht(parts.total)}/${cadenceOf(PLUS_PRICES[plusPeriod]!.months)} (ราคา ${baht(parts.price)} + ค่าธรรมเนียมชำระเงิน ${baht(parts.fee)}) · ยกเลิกได้ก่อนรอบบิลถัดไปที่หน้าสมาชิก)`;
   }
   const plan = proPricing(now)[period];
-  const cadence = plan.months === 12 ? 'ปี' : plan.months === 1 ? 'เดือน' : '6 เดือน';
+  const cadence = cadenceOf(plan.months);
   const parts = proPriceParts(period, now);
   const charged = (total: number, price: number, fee: number) => `${baht(total)}/${cadence} (ราคา ${baht(price)} + ค่าธรรมเนียมชำระเงิน ${baht(fee)})`;
   const step = PRO_MONTH_RENEWAL_STEP;

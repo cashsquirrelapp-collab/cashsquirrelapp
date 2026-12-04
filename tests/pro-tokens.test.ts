@@ -32,7 +32,7 @@ test('profit per member: 70% or more on ฿249 at full use, the 54% the owner ac
   assert.ok(promo.worst >= 0.54, `฿159 worst ${(promo.worst * 100).toFixed(1)}% (owner accepted 54%)`);
   assert.ok(promo.half >= 0.745, `฿159 half ${(promo.half * 100).toFixed(1)}%`);
   // Long-plan buyers never get fewer tokens than a month (owner, 2026-10-25).
-  assert.deepEqual(PRO_PLAN_TOKENS, { month: 1650, monthPromo: 1650, halfYear: 1650, year: 1650 });
+  assert.deepEqual(PRO_PLAN_TOKENS, { month: 1650, monthPromo: 1650, quarter: 1650, halfYear: 1650, year: 1650 });
 });
 
 test('the plan of a paid stretch: by the amount charged for a one-time month, by the date for a card renewal', () => {

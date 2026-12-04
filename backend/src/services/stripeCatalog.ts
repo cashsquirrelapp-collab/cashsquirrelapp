@@ -5,7 +5,7 @@
 // satang (validPrepaidPrice / validRecurringPrice). Used by scripts/stripe-reprice.ts (the owner's terminal) and by the
 // admin page's payment check (services/paymentReadiness.ts). Planning reads only; creating is the caller's choice.
 import type Stripe from 'stripe';
-import { PRO_MONTH_REGULAR_FROM, PRO_PERIODS, type ProPeriod } from '../../../shared/proPricing.js';
+import { PLUS_CHECKOUT_OPEN, PRO_CHECKOUT_OPEN, PRO_MONTH_REGULAR_FROM, PRO_PERIODS, type ProPeriod } from '../../../shared/proPricing.js';
 import type { PaidTier } from '../../../shared/plans.js';
 import { PREPAID_OFFER, planPriceAt, plusProductId, prepaidLookup, validPrepaidPrice } from './prepaidPlans.js';
 import { recurringLookup, recurringProductId, validRecurringPrice } from './cardPlans.js';
@@ -35,27 +35,28 @@ function createParams(kind: PriceKind, period: ProPeriod, at: number, base: Stri
   };
 }
 
-/** Plus's price of a kind, made from nothing (no earlier Plus price to copy): on Plus's own product. */
-function plusParams(kind: PriceKind, lookupKey: string): Stripe.PriceCreateParams {
-  const { months, total } = planPriceAt('plus', 'month')!;
+/** Plus's price of a kind and period, made from nothing (no earlier Plus price to copy): on Plus's own product. */
+function plusParams(kind: PriceKind, period: ProPeriod, lookupKey: string): Stripe.PriceCreateParams {
+  const { months, total } = planPriceAt('plus', period)!;
   return {
     product: plusProductId(), currency: 'thb', unit_amount: total * 100, lookup_key: lookupKey, transfer_lookup_key: true,
-    nickname: `Krarok Plus month ฿${total.toLocaleString('en-US')} (card fee included)`,
-    metadata: kind === 'one_time' ? { offer_version: PREPAID_OFFER, period: 'month', months: String(months), tier: 'plus' } : { tier: 'plus', period: 'month' },
-    ...(kind === 'recurring' ? { recurring: { interval: 'month', interval_count: months, usage_type: 'licensed' } } : {}),
+    nickname: `Krarok Plus ${period} ฿${total.toLocaleString('en-US')} (card fee included)`,
+    metadata: kind === 'one_time' ? { offer_version: PREPAID_OFFER, period, months: String(months), tier: 'plus' } : { tier: 'plus', period },
+    ...(kind === 'recurring' ? { recurring: months === 12 ? { interval: 'year', interval_count: 1, usage_type: 'licensed' } : { interval: 'month', interval_count: months, usage_type: 'licensed' } } : {}),
   };
 }
 
-/** Plus's two prices (one-time and auto-renewal), checked and planned like Pro's. Changes nothing by itself. */
-export async function planPlusPrices(stripe: PriceReader, livemode: boolean, now: number = Date.now()): Promise<PlannedPrice[]> {
+/** Plus's prices (one-time and auto-renewal) for every period it is sold for (a month, 3 months, a year since
+ *  2026-12-04), checked and planned like Pro's. Changes nothing by itself. */
+export async function planPlusPrices(stripe: PriceReader, livemode: boolean, now: number = Date.now(), periods: readonly ProPeriod[] = PRO_PERIODS.filter(period => PLUS_CHECKOUT_OPEN[period])): Promise<PlannedPrice[]> {
   const plan: PlannedPrice[] = [];
-  for (const kind of ['one_time', 'recurring'] as const) {
-    const lookupKey = lookupOf(kind, 'month', now, 'plus');
+  for (const period of periods) for (const kind of ['one_time', 'recurring'] as const) {
+    const lookupKey = lookupOf(kind, period, now, 'plus');
     const found = (await stripe.prices.list({ lookup_keys: [lookupKey], active: true, limit: 2 })).data;
     const current = found[0];
-    const row: PlannedPrice = { kind, tier: 'plus', period: 'month', lookupKey, from: bangkokDay(now), at: now,
-      currentAmount: current ? (current.unit_amount ?? 0) / 100 : null, newAmount: planPriceAt('plus', 'month')!.total, action: 'create', params: plusParams(kind, lookupKey) };
-    const valid = current && (kind === 'one_time' ? validPrepaidPrice(current, 'month', livemode, now, 'plus') : validRecurringPrice(current, 'month', livemode, now, 'plus'));
+    const row: PlannedPrice = { kind, tier: 'plus', period, lookupKey, from: bangkokDay(now), at: now,
+      currentAmount: current ? (current.unit_amount ?? 0) / 100 : null, newAmount: planPriceAt('plus', period)!.total, action: 'create', params: plusParams(kind, period, lookupKey) };
+    const valid = current && (kind === 'one_time' ? validPrepaidPrice(current, period, livemode, now, 'plus') : validRecurringPrice(current, period, livemode, now, 'plus'));
     plan.push(valid && found.length === 1 ? { ...row, action: 'ok', params: undefined } : row);
   }
   return plan;
@@ -77,9 +78,12 @@ export async function planReprice(stripe: PriceReader, livemode: boolean, moment
       const row: PlannedPrice = { kind, tier: 'pro', period, lookupKey, from: bangkokDay(at), at,
         currentAmount: current ? (current.unit_amount ?? 0) / 100 : null, newAmount: total, action: 'missing' };
       if (!current) {
-        // A lookup key new on this date: made from the same kind of price sold on the first date, if that one exists.
+        // A lookup key new on this date: made from the same kind of price sold on the first date, if that one exists; a
+        // period new to Stripe (3 months, 2026-12-04) is made from the monthly price of the same kind (its product,
+        // metadata and tax setting), with its own amount, months and renewal interval.
         const earlier = lookupOf(kind, period, moments[0]);
-        const base = earlier !== lookupKey ? (await read(earlier))[0] : undefined;
+        const base = (earlier !== lookupKey ? (await read(earlier))[0] : undefined)
+          ?? (period !== 'month' && PRO_CHECKOUT_OPEN[period] ? (await read(lookupOf(kind, 'month', at)))[0] : undefined);
         plan.push(base ? { ...row, action: 'create', params: createParams(kind, period, at, base, lookupKey) } : row);
         continue;
       }

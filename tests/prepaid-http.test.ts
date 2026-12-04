@@ -32,7 +32,7 @@ const rateKeys: Array<{p_key:string;p_limit:number}>=[];
 // reopen (and for orders already made), so they open every period; the closed-period test closes them again.
 const SOLD_NOW={...PRO_CHECKOUT_OPEN};
 before(async()=>{
-  Object.assign(PRO_CHECKOUT_OPEN,{month:true,halfYear:true,year:true});
+  Object.assign(PRO_CHECKOUT_OPEN,{month:true,quarter:true,halfYear:true,year:true});
   globalThis.fetch=async(input,init)=>{
     const url=String(input);
     if(!url.startsWith('https://prepaid.supabase.co/')) return realFetch(input,init);
@@ -286,7 +286,7 @@ test('direct QR returns an immediate image for all locked prices with no Checkou
   assert.equal(data.clientSecret,undefined);assert.equal(data.url,undefined);assert.equal(order.session_id,null);
   assert.equal(fulfilled.length,0);
  }
- assert.equal(creates,before);assert.equal(intentCreates,3);
+ assert.equal(creates,before);assert.equal(intentCreates,PRO_PERIODS.length);
 });
 test('QR retry reuses its PaymentIntent; changing to card cancels it first',async()=>{
  resetQr();await directStart();await directStart();assert.equal(intentCreates,1);
@@ -413,20 +413,20 @@ test('successful canonical expiration needs no second Stripe read and never fulf
   } finally {stripe.checkout.sessions.retrieve=retrieve;}
 });
 
-test('while only the month is on sale, 6 months and a year are refused before any order or payment is made',async()=>{
+test('6 months stays closed: refused before any order or payment is made',async()=>{
   Object.assign(PRO_CHECKOUT_OPEN,SOLD_NOW);
   try{
-    assert.deepEqual(PRO_CHECKOUT_OPEN,{month:true,halfYear:false,year:false});
+    assert.deepEqual(PRO_CHECKOUT_OPEN,{month:true,quarter:true,halfYear:false,year:true});
     order=null;session=null;intent=null;
     const before={creates,intentCreates};
-    for(const period of ['halfYear','year'] as const){
+    for(const period of ['halfYear'] as const){
       for(const body of [{action:'checkout',period},{action:'promptpay_checkout',period},{action:'checkout',period,autoRenew:true,saveCard:true,consentVersion:CARD_CONSENT_VERSION}]){
         const response=await checkout(body);
         assert.equal(response.status,409,`${period} ${body.action}`);
-        assert.equal(((await response.json()) as any).error,'ตอนนี้เปิดรับเฉพาะแพ็กเกจรายเดือน');
+        assert.equal(((await response.json()) as any).error,'แพ็กเกจนี้ยังไม่เปิดรับชำระ');
       }
     }
     assert.deepEqual({creates,intentCreates},before,'no Stripe session or PaymentIntent');
     assert.equal(order,null,'no order reserved');
-  } finally { Object.assign(PRO_CHECKOUT_OPEN,{month:true,halfYear:true,year:true}); }
+  } finally { Object.assign(PRO_CHECKOUT_OPEN,{month:true,quarter:true,halfYear:true,year:true}); }
 });
