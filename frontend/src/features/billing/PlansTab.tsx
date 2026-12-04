@@ -2,7 +2,7 @@ import { uiPrimaryButton } from '../../components/ui/uiStyles';
 import PageHeader from '../../components/ui/PageHeader';
 import React from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { BellRing, Calculator, Check, ChevronDown, Clock3, Coffee, FileSpreadsheet, FileText, FolderOpen, Infinity, Minus, NotebookPen, Palette, QrCode, Receipt, Sparkles } from 'lucide-react';
+import { BellRing, Calculator, Check, ChevronDown, Clock3, Coffee, FileSpreadsheet, FileText, FolderOpen, Infinity, Minus, NotebookPen, Palette, QrCode, Receipt, Layers } from 'lucide-react';
 import './plans.css';
 import { dateLocale } from '../../utils';
 import { useLanguage } from '../../i18n/LanguageContext';
@@ -325,8 +325,9 @@ export const PlansTab: React.FC<PlansTabProps> = ({
 /** The picture beside each line of a plan card, in the order of its lines (PlansTab tierCards). */
 const TIER_ICONS: Record<'free' | PaidTier, React.ComponentType<{ size?: number; strokeWidth?: number }>[]> = {
   free: [NotebookPen, Receipt, FileText],
-  plus: [Sparkles, Palette, BellRing, Calculator],
-  pro: [Sparkles, Infinity, FolderOpen, FileSpreadsheet],
+  // "ทุกอย่างใน … และ" is a stack of what the plan below gives (owner, 2026-12-04: the star looked like an AI icon).
+  plus: [Layers, Palette, BellRing, Calculator],
+  pro: [Layers, Infinity, FolderOpen, FileSpreadsheet],
 };
 
 type CompareCell = string | boolean;
