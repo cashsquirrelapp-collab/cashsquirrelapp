@@ -1,5 +1,5 @@
-import { PLAN_LIMITS, spaceLabel } from '../../../shared/plans.js';
-import { PLUS_CHECKOUT_OPEN, PLUS_PRICE, PRO_CHECKOUT_OPEN, planPriceDetails, proPriceDetails } from '../../../shared/proPricing.js';
+import { PLAN_LIMITS, spaceLabel, type PaidTier } from '../../../shared/plans.js';
+import { PLUS_CHECKOUT_OPEN, PRO_CHECKOUT_OPEN, planPriceDetails, proPriceDetails } from '../../../shared/proPricing.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { patchPrivate } from '../repositories/accounts.js';
 import { freeMonthlyTokens } from './lineFirst.js';
@@ -26,114 +26,121 @@ const ALT: Record<UpgradeReason, string> = {
 const baht = (value: number) => `฿${value.toLocaleString('en-US')}`;
 const asset = (path: string) => lineAppLink(path)?.uri;
 
-// One card per plan, swiped side by side (owner, 2026-11-16, showing another LINE assistant's plan cards: "มีกราฟฟิกสวยมาก
-// และมี UI ที่น่าสนใจมาก"). Our own look: the warm CI family only, flat colours, every button CI orange. Pro leads on espresso
-// with gold, Plus on peach, Free on cream. On top, เลขากระรอก dressed for the plan, large (owner, 2026-11-18: "อยากให้กระรอก
-// แต่งตัวเป็นคาแรคเตอร์อื่นได้", "เป็นเสื้อใหญ่ๆ"): Pro the boss in a suit, Plus the office worker in a shirt and tie, Free the
-// beginner in a tee and cap — outfits drawn over the official poses, never redrawn (scripts/line-plan-outfits).
-type Look = { bg: string; ink: string; soft: string; line: string; box: string; boxInk: string; accent: string; picture: string };
-/** The outfit pictures are 1040 × 720. */
-export const PLAN_PICTURE_RATIO = '13:9';
+// One card per plan, swiped side by side, drawn like the app's own plan cards on phones (owner, 2026-12-05: "ยังขึ้น UI เก่า
+// อยู่ ... เปลี่ยนเป็นการ์ดใหม่เลย"; the app's cards since 2026-12-04: "พอดีจอ ... เกรเดียนได้ ... ดูมีมูลค่า"). Each card: a top in the
+// plan's colour (Pro espresso to rust, Plus orange, Free cream) with the name, who it is for, the price of the period the
+// page leads with (a year while it is on sale, since 2026-12-04 "เชียร์ 3 เดือนหรือ 1 ปี") and what it saves, beside
+// เลขากระรอก in the plan's outfit (the app's own pictures, never redrawn); then three short points, the button (CI orange),
+// the other periods and the fee note. The plans page is the one exception to flat colours (DESIGN.md), so the tops may blend.
+type Look = { card: string; top: { angle: string; start: string; center: string; end: string }; ink: string; soft: string; ribbon: string; ribbonInk: string;
+  chip: string; chipInk: string; text: string; textSoft: string; mark: string; markInk: string; line: string; outfit: string };
+/** The outfit pictures are 520 × 515, transparent (frontend/public/plans). */
+export const PLAN_OUTFIT_RATIO = '520:515';
 const LOOKS: Record<'pro' | 'plus' | 'free', Look> = {
-  pro: { bg: '#4E2A1C', ink: '#FFFFFF', soft: '#E8D9CF', line: '#6B4535', box: '#5E3727', boxInk: '#FFD166', accent: '#FFD166', picture: '/line/plan-hero-pro-v1.jpg' },
-  plus: { bg: '#FFF1E8', ink: '#1C1917', soft: '#6B6560', line: '#F3D3BF', box: '#FFFFFF', boxInk: '#C24A16', accent: '#C24A16', picture: '/line/plan-hero-plus-v1.jpg' },
-  free: { bg: '#FBF7F2', ink: '#1C1917', soft: '#6B6560', line: '#ECE3DB', box: '#FFFFFF', boxInk: '#8A3315', accent: '#8A3315', picture: '/line/plan-hero-free-v1.jpg' },
+  pro: { card: '#1E110C', top: { angle: '150deg', start: '#4A2416', center: '#7A3217', end: '#C9561F' }, ink: '#FFFFFF', soft: '#F3DED2', ribbon: '#FFD166', ribbonInk: '#3A1E10',
+    chip: '#5A2A17', chipInk: '#FFD166', text: '#FFFFFF', textSoft: '#E7D5CB', mark: '#3A2418', markInk: '#FFD166', line: '#3A2418', outfit: '/plans/outfit-pro-v1.png' },
+  plus: { card: '#FFFFFF', top: { angle: '150deg', start: '#FFA466', center: '#F2692C', end: '#C2441A' }, ink: '#FFFFFF', soft: '#FFF1E8', ribbon: '#FFFFFF', ribbonInk: '#C24A16',
+    chip: '#B23E16', chipInk: '#FFE3D1', text: '#1C1917', textSoft: '#57534E', mark: '#FFE3D1', markInk: '#C24A16', line: '#F3E6DD', outfit: '/plans/outfit-plus-v1.png' },
+  free: { card: '#FFFFFF', top: { angle: '150deg', start: '#FFF8F2', center: '#FFE9DB', end: '#FBD3BC' }, ink: '#1C1917', soft: '#6B4A3A', ribbon: '#FFFFFF', ribbonInk: '#C24A16',
+    chip: '#FFFFFF', chipInk: '#C24A16', text: '#1C1917', textSoft: '#57534E', mark: '#FFF1E8', markInk: '#C24A16', line: '#F3E6DD', outfit: '/plans/outfit-free-v1.png' },
 };
 
 function planBubble(opts: {
-  look: Look; kicker: string; name: string; badge?: string; highlight: string; detail: string;
-  rows: [string, string, string?][]; price: string; was?: string; per?: string; note: string; button: { label: string; path: string };
+  look: Look; ribbon: string; name: string; lead: string; price: string; per?: string; was?: string; saving?: string;
+  points: [string, string, string]; others?: string; note: string; button: { label: string; path: string };
 }) {
   const { look } = opts;
-  const picture = asset(look.picture);
+  const outfit = asset(look.outfit);
   const link = lineAppLink(opts.button.path, opts.button.label);
-  return {
-    type: 'bubble', size: 'kilo',
-    // The picture opens the same page as the card's button.
-    ...(picture ? { hero: { type: 'image', url: picture, size: 'full', aspectRatio: PLAN_PICTURE_RATIO, aspectMode: 'cover', ...(link ? { action: { type: 'uri', ...link } } : {}) } } : {}),
-    body: {
-      type: 'box', layout: 'vertical', backgroundColor: look.bg, paddingAll: '18px', spacing: 'none',
-      contents: [
-        { type: 'box', layout: 'horizontal', alignItems: 'center', contents: [
-          { type: 'box', layout: 'vertical', flex: 1, spacing: 'xs', contents: [
-            ...(opts.badge ? [{ type: 'box', layout: 'horizontal', contents: [
-              { type: 'box', layout: 'vertical', flex: 0, cornerRadius: '999px', backgroundColor: look.accent, paddingStart: '9px', paddingEnd: '9px', paddingTop: '2px', paddingBottom: '2px',
-                contents: [{ type: 'text', text: opts.badge, size: 'xxs', weight: 'bold', color: look === LOOKS.pro ? '#4E2A1C' : '#FFFFFF', wrap: false }] },
-            ] }] : []),
-            { type: 'text', text: opts.kicker, size: 'xxs', weight: 'bold', color: look.accent, wrap: true },
-            { type: 'text', text: opts.name, size: '3xl', weight: 'bold', color: look.ink, wrap: false },
-          ] },
+  const tap = link ? { action: { type: 'uri', ...link } } : {};
+  const top = {
+    type: 'box', layout: 'vertical', height: '184px', cornerRadius: '22px', paddingAll: '16px', paddingTop: '14px',
+    background: { type: 'linearGradient', angle: look.top.angle, startColor: look.top.start, centerColor: look.top.center, endColor: look.top.end },
+    ...tap,
+    contents: [
+      // เลขากระรอก in the plan's outfit, bottom right, behind nothing: the words keep to the left 60%.
+      ...(outfit ? [{ type: 'image', url: outfit, size: '132px', aspectRatio: PLAN_OUTFIT_RATIO, aspectMode: 'fit', position: 'absolute', offsetEnd: '0px', offsetBottom: '0px' }] : []),
+      { type: 'box', layout: 'vertical', width: '62%', spacing: 'none', contents: [
+        { type: 'box', layout: 'horizontal', contents: [
+          { type: 'box', layout: 'vertical', flex: 0, cornerRadius: '999px', backgroundColor: look.ribbon, paddingStart: '10px', paddingEnd: '10px', paddingTop: '2px', paddingBottom: '2px',
+            contents: [{ type: 'text', text: opts.ribbon, size: 'xxs', weight: 'bold', color: look.ribbonInk, wrap: false }] },
         ] },
-        { type: 'box', layout: 'vertical', margin: 'md', paddingAll: '10px', cornerRadius: '12px', backgroundColor: look.box, spacing: 'xs', contents: [
-          { type: 'text', text: opts.highlight, size: 'sm', weight: 'bold', color: look.boxInk, wrap: true },
-          { type: 'text', text: opts.detail, size: 'xxs', color: look === LOOKS.pro ? '#E8D9CF' : C.muted, wrap: true },
-        ] },
-        // Each row says what it counts in plain words under its name (owner, 2026-11-16: "ไม่ค่อยเคลียร์ ... โทเค็นเลขาต่อเดือน
-        // แล้วก็เอกสารใหม่คืออะไร เก็บไฟล์คืออะไร").
-        { type: 'box', layout: 'vertical', margin: 'md', contents: opts.rows.flatMap(([label, value, caption], index) => [
-          ...(index ? [{ type: 'separator', color: look.line }] : []),
-          { type: 'box', layout: 'horizontal', paddingTop: '7px', paddingBottom: '7px', spacing: 'sm', contents: [
-            { type: 'box', layout: 'vertical', flex: 6, contents: [
-              { type: 'text', text: label, size: 'xs', color: look.ink, wrap: true },
-              ...(caption ? [{ type: 'text', text: caption, size: 'xxs', color: look.soft, wrap: true }] : []),
-            ] },
-            { type: 'text', text: value, size: 'xs', weight: 'bold', color: look.ink, flex: 4, align: 'end', gravity: 'center', wrap: true },
-          ] },
-        ]) },
-        { type: 'box', layout: 'baseline', margin: 'lg', spacing: 'sm', contents: [
-          ...(opts.was ? [{ type: 'text', text: opts.was, size: 'sm', color: look.soft, decoration: 'line-through', flex: 0 }] : []),
-          { type: 'text', text: opts.price, size: '3xl', weight: 'bold', color: look.ink, flex: 0 },
+        { type: 'text', text: opts.name, size: '3xl', weight: 'bold', color: look.ink, wrap: false, margin: 'sm' },
+        { type: 'text', text: opts.lead, size: 'xs', color: look.soft, wrap: true },
+        { type: 'box', layout: 'baseline', margin: 'md', spacing: 'xs', contents: [
+          { type: 'text', text: opts.price, size: 'xxl', weight: 'bold', color: look.ink, flex: 0 },
           ...(opts.per ? [{ type: 'text', text: opts.per, size: 'sm', color: look.soft, flex: 0 }] : []),
         ] },
-        { type: 'text', text: opts.note, size: 'xxs', color: look.soft, wrap: true, margin: 'xs' },
-        ...(link ? [{ type: 'button', style: 'primary', height: 'sm', margin: 'lg', color: C.accent, action: { type: 'uri', ...link } }] : []),
+        ...(opts.was || opts.saving ? [{ type: 'box', layout: 'horizontal', margin: 'xs', spacing: 'sm', alignItems: 'center', contents: [
+          ...(opts.was ? [{ type: 'text', text: opts.was, size: 'xs', color: look.soft, decoration: 'line-through', flex: 0 }] : []),
+          ...(opts.saving ? [{ type: 'box', layout: 'vertical', flex: 0, cornerRadius: '999px', backgroundColor: look.chip, paddingStart: '8px', paddingEnd: '8px', paddingTop: '2px', paddingBottom: '2px',
+            contents: [{ type: 'text', text: opts.saving, size: 'xxs', weight: 'bold', color: look.chipInk, wrap: false }] }] : []),
+        ] }] : []),
+      ] },
+    ],
+  };
+  // The first point is the plan's headline (bold), the other two what else it gives, each behind a round tick.
+  const point = (text: string, index: number) => ({ type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', margin: index ? 'md' : 'none', contents: [
+    { type: 'box', layout: 'vertical', flex: 0, width: '22px', height: '22px', cornerRadius: '999px', backgroundColor: look.mark, justifyContent: 'center', alignItems: 'center',
+      contents: [{ type: 'text', text: '✓', size: 'xxs', weight: 'bold', color: look.markInk, align: 'center' }] },
+    { type: 'text', text, size: 'sm', weight: index ? 'regular' : 'bold', color: index ? look.textSoft : look.text, wrap: true, flex: 1 },
+  ] });
+  return {
+    type: 'bubble', size: 'mega',
+    body: {
+      type: 'box', layout: 'vertical', backgroundColor: look.card, paddingAll: '8px', paddingBottom: '14px', spacing: 'none',
+      contents: [
+        top,
+        { type: 'box', layout: 'vertical', paddingStart: '10px', paddingEnd: '10px', paddingTop: '16px', contents: opts.points.map(point) },
+        ...(link ? [{ type: 'box', layout: 'vertical', paddingStart: '4px', paddingEnd: '4px', margin: 'lg', contents: [
+          { type: 'button', style: 'primary', height: 'md', color: C.accent, action: { type: 'uri', ...link } },
+        ] }] : []),
+        ...(opts.others ? [{ type: 'text', text: opts.others, size: 'xxs', color: look.textSoft, align: 'center', wrap: true, margin: 'md' }] : []),
+        { type: 'text', text: opts.note, size: 'xxs', color: look.textSoft, align: 'center', wrap: true, margin: 'sm' },
       ],
     },
   };
 }
 
-// The rows, the same on the three cards: what each counts, in the words a customer uses (owner, 2026-12-03: never tokens).
-const BILLS = 'ส่งบิลหรือสลิปให้เลขาเก็บ';
-const BILLS_NOTE = 'รูปหรือ PDF ต่อเดือน';
-const DOCS = 'ออกเอกสาร';
-const DOCS_NOTE = 'ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ';
-const FILES = 'คลังเอกสาร';
-const FILES_NOTE = 'พื้นที่เก็บไฟล์';
-const REMIND = 'เตือนวันรับเงินและวันส่งงาน';
-const BY_HAND = 'จดงาน รายรับ รายจ่าย';
-const BY_HAND_NOTE = 'พิมพ์บอกเลขาหรือกรอกฟอร์ม';
-const count = (value: number | null, unit: string) => (value === null ? 'ไม่จำกัด' : `${value} ${unit}/เดือน`);
+const PERIOD_WORDS = { month: { per: '/เดือน', name: 'รายเดือน', length: '' }, quarter: { per: '/3 เดือน', name: '3 เดือน', length: ' 3 เดือน' }, halfYear: { per: '/6 เดือน', name: '6 เดือน', length: ' 6 เดือน' }, year: { per: '/ปี', name: '1 ปี', length: ' 1 ปี' } } as const;
+const LEAD_ORDER = ['year', 'quarter', 'month'] as const;
 
 /** Free, Plus and Pro as cards side by side (Pro first), the prices of the moment, a button each into the plans page. */
 export function buildLineUpgradeCard(reason: UpgradeReason, now: Date = new Date()): LineMessage {
   const pro = proPriceDetails('month', now);
   const [free, plus, proLimits] = [PLAN_LIMITS.free, PLAN_LIMITS.plus, PLAN_LIMITS.pro];
   const fee = 'ราคายังไม่รวมค่าธรรมเนียมชำระเงิน แสดงยอดก่อนกดจ่าย';
-  // Paid ahead for 3 months or a year costs less (owner, 2026-12-04): the card says by how much, at most.
-  const ahead = (tier: 'plus' | 'pro') => {
-    const best = Math.max(0, ...(['quarter', 'year'] as const).filter(period => (tier === 'plus' ? PLUS_CHECKOUT_OPEN : PRO_CHECKOUT_OPEN)[period]).map(period => planPriceDetails(tier, period, now)?.savingPct ?? 0));
-    return best > 0 ? `${fee} · จ่ายล่วงหน้า 3 เดือนหรือ 1 ปี ประหยัดสูงสุด ${best}%` : fee;
+  const open = (tier: PaidTier) => (tier === 'plus' ? PLUS_CHECKOUT_OPEN : PRO_CHECKOUT_OPEN);
+  // The period the card leads with: the longest one on sale (the plans page opens on it too), else the month.
+  const lead = (tier: PaidTier) => LEAD_ORDER.find(period => open(tier)[period] && planPriceDetails(tier, period, now)) ?? 'month';
+  const priced = (tier: PaidTier) => {
+    const period = lead(tier);
+    const deal = planPriceDetails(tier, period, now)!;
+    const others = LEAD_ORDER.filter(other => other !== period && open(tier)[other]).reverse()
+      .map(other => `${PERIOD_WORDS[other].name} ${baht(planPriceDetails(tier, other, now)!.price)}`);
+    const monthSale = tier === 'pro' && period === 'month' && pro.saving > 0;
+    const was: string | undefined = monthSale ? baht(pro.regular) : undefined;
+    const saving: string | undefined = monthSale ? `ประหยัด ${baht(pro.saving)} ทุกเดือน` : period !== 'month' && deal.saving > 0 ? `ประหยัด ${baht(deal.saving)}` : undefined;
+    const rest: string | undefined = others.length ? `หรือ ${others.join(' · ')}` : undefined;
+    return { period, price: baht(deal.price), per: PERIOD_WORDS[period].per, length: PERIOD_WORDS[period].length, was, saving, others: rest };
   };
+  const [p, q] = [priced('pro'), priced('plus')];
   const bubbles = [
-    planBubble({ look: LOOKS.pro, badge: 'แนะนำ', kicker: 'สำหรับธุรกิจเต็มตัว', name: 'Pro',
-      highlight: 'ทุกอย่างใน Plus และเก็บบิลไม่จำกัด', detail: `คลังเอกสาร ${spaceLabel(proLimits.vaultBytes)} นำเข้า Excel ${proLimits.excelImportsPerMonth} ไฟล์ต่อเดือน รายงานแยกช่วงเวลา และผู้ช่วยภาษี`,
-      rows: [[BILLS, count(proLimits.billReadsPerMonth, 'ใบ'), BILLS_NOTE], [DOCS, count(proLimits.documentsPerMonth, 'ฉบับ'), DOCS_NOTE], [FILES, spaceLabel(proLimits.vaultBytes), FILES_NOTE], [REMIND, 'มี', 'ทุกเช้าใน LINE'], [BY_HAND, 'ไม่จำกัด', BY_HAND_NOTE]],
-      price: baht(pro.price), ...(pro.saving > 0 ? { was: baht(pro.regular) } : {}), per: '/เดือน', note: ahead('pro'),
-      button: { label: `สมัคร Pro ${baht(pro.price)}`, path: '/plans?tier=pro' } }),
-    planBubble({ look: LOOKS.plus, kicker: 'ทำงานกับลูกค้าได้คล่อง', name: 'Plus',
-      highlight: 'ออกเอกสารไม่จำกัด ใส่สีแบรนด์', detail: 'เตือนวันรับเงินและวันส่งงานทุกเช้า สรุปรายเดือน และติดตามใบ 50 ทวิ',
-      rows: [[BILLS, count(plus.billReadsPerMonth, 'ใบ'), BILLS_NOTE], [DOCS, count(plus.documentsPerMonth, 'ฉบับ'), DOCS_NOTE], [FILES, spaceLabel(plus.vaultBytes), FILES_NOTE], [REMIND, 'มี', 'ทุกเช้าใน LINE'], [BY_HAND, 'ไม่จำกัด', BY_HAND_NOTE]],
-      price: baht(PLUS_PRICE.price), per: '/เดือน', note: ahead('plus'),
-      button: { label: `สมัคร Plus ${baht(PLUS_PRICE.price)}`, path: '/plans?tier=plus' } }),
-    planBubble({ look: LOOKS.free, kicker: 'เริ่มจดเงินของตัวเอง', name: 'Free',
-      highlight: 'เริ่มใช้ฟรี ไม่ต้องผูกบัตร', detail: 'จดงานและรายจ่ายได้ไม่จำกัด ทั้งในแอปและ LINE และเชื่อม Google Sheets',
-      rows: [[BILLS, count(free.billReadsPerMonth, 'ใบ'), BILLS_NOTE], [DOCS, count(free.documentsPerMonth, 'ฉบับ'), DOCS_NOTE], [FILES, spaceLabel(free.vaultBytes), FILES_NOTE], [REMIND, '—'], [BY_HAND, 'ไม่จำกัด', BY_HAND_NOTE]],
-      price: 'ฟรี', note: 'ใช้ได้เลย ไม่มีค่าใช้จ่าย',
-      button: { label: 'ดูแพ็กเกจทั้งหมด', path: '/plans' } }),
+    planBubble({ look: LOOKS.pro, ribbon: 'แนะนำ', name: 'Pro', lead: 'สำหรับธุรกิจเต็มตัว', price: p.price, per: p.per,
+      ...(p.was ? { was: p.was } : {}), ...(p.saving ? { saving: p.saving } : {}), ...(p.others ? { others: p.others } : {}),
+      points: ['เก็บบิล สลิป ใบเสร็จ ไม่จำกัด', `คลังเอกสาร ${spaceLabel(proLimits.vaultBytes)}`, `นำเข้า Excel ${proLimits.excelImportsPerMonth} ไฟล์/เดือน และรายงานแยกช่วงเวลา`],
+      note: fee, button: { label: `สมัคร Pro${p.length}`, path: '/plans?tier=pro' } }),
+    planBubble({ look: LOOKS.plus, ribbon: 'ยอดนิยม', name: 'Plus', lead: 'ทำงานกับลูกค้าได้คล่อง', price: q.price, per: q.per,
+      ...(q.saving ? { saving: q.saving } : {}), ...(q.others ? { others: q.others } : {}),
+      points: ['ออกเอกสารไม่จำกัด ใส่สีและโลโก้แบรนด์', 'เตือนวันรับเงินและวันส่งงานทุกเช้าใน LINE', `ส่งบิลหรือสลิป ${plus.billReadsPerMonth} ใบ/เดือน`],
+      note: fee, button: { label: `สมัคร Plus${q.length}`, path: '/plans?tier=plus' } }),
+    planBubble({ look: LOOKS.free, ribbon: 'เริ่มต้น', name: 'Free', lead: 'เริ่มจดเงินของตัวเอง', price: 'ฟรี',
+      points: ['จดงาน รายรับ รายจ่าย ไม่จำกัด', `ส่งบิลหรือสลิปให้เลขาเก็บ ${free.billReadsPerMonth} ใบ/เดือน`, `ออกเอกสาร ${free.documentsPerMonth} ฉบับ/เดือน`],
+      note: 'ใช้ได้เลย ไม่ต้องผูกบัตร', button: { label: 'ดูแพ็กเกจทั้งหมด', path: '/plans' } }),
   ];
   return {
     type: 'flex',
-    altText: `${ALT[reason]} · สมัคร Plus ${baht(PLUS_PRICE.price)} หรือ Pro ${baht(pro.price)} ต่อเดือน`,
+    altText: `${ALT[reason]} · Plus ${q.price}${q.per} หรือ Pro ${p.price}${p.per}`,
     contents: { type: 'carousel', contents: bubbles },
   } as LineMessage;
 }
@@ -165,10 +172,11 @@ export function buildLineProPoster(now: Date = new Date()): LineMessage | null {
   } as LineMessage;
 }
 
-/** The poster, then the plans side by side, when this reply has room for both (`room`: messages LINE still takes). */
+/** The poster (only while the month leads), then the plans side by side, when this reply has room for both (`room`: messages LINE still takes). */
 export function buildLineUpgradeMessages(reason: UpgradeReason, now: Date = new Date(), room = 2): LineMessage[] {
   const plans = buildLineUpgradeCard(reason, now);
-  const poster = room >= 2 ? buildLineProPoster(now) : null;
+  // The poster sells the month (฿169, "วันละไม่ถึง ฿6"); while a year is on sale the cards lead with the year, so they come alone.
+  const poster = room >= 2 && !PRO_CHECKOUT_OPEN.year ? buildLineProPoster(now) : null;
   return poster ? [poster, plans] : [plans];
 }
 
