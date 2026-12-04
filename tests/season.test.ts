@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CHRISTMAS_FROM, CHRISTMAS_UNTIL, isChristmas } from '../frontend/src/features/season/season';
+import { CHRISTMAS_FROM, CHRISTMAS_SWITCHED_OFF, CHRISTMAS_UNTIL, isChristmas } from '../frontend/src/features/season/season';
 
 test('the Christmas theme comes and goes by itself, in Bangkok time; automated browsers only when they ask', () => {
   assert.equal(isChristmas(CHRISTMAS_FROM), false, 'never outside a browser');
@@ -11,10 +11,13 @@ test('the Christmas theme comes and goes by itself, in Bangkok time; automated b
   const browser = (webdriver: boolean) => Object.defineProperty(globalThis, 'navigator', { value: { webdriver }, configurable: true });
   try {
     browser(false);
+    assert.equal(isChristmas(CHRISTMAS_FROM), !CHRISTMAS_SWITCHED_OFF, 'the owner switched it off on 2026-12-04');
+    season = 'christmas';
     assert.equal(isChristmas(Date.parse('2026-11-30T16:59:59Z')), false);
     assert.equal(isChristmas(CHRISTMAS_FROM), true);
     assert.equal(isChristmas(Date.parse('2026-12-27T16:59:59Z')), true, 'all of 27 December');
     assert.equal(isChristmas(CHRISTMAS_UNTIL), false);
+    season = null;
     browser(true);
     assert.equal(isChristmas(CHRISTMAS_FROM), false);
     season = 'christmas';
