@@ -332,7 +332,9 @@ test('plans page: Pro only at the owner\'s prices; squirrel and price lead; noth
   await expect(price.getByText('ประหยัด ฿10 ทุกเดือน',{exact:true})).toBeVisible();
   await closed();
   // Paid ahead for 3 months or a year (owner, 2026-12-04): a switch of three; the month shows no long-plan price, 6 months none at all.
-  await expect(page.getByTestId('period-switch').getByRole('radio')).toHaveText(['รายเดือน', '3 เดือน', '1 ปี']);
+  // Hidden until the owner opens them (2026-12-04: "ขึ้นแต่ซ่อนไว้ก่อน"): no switch with one period.
+  if (PRO_CHECKOUT_OPEN.quarter && PRO_CHECKOUT_OPEN.year) await expect(page.getByTestId('period-switch').getByRole('radio')).toHaveText(['รายเดือน', '3 เดือน', '1 ปี']);
+  else await expect(page.getByTestId('period-switch')).toHaveCount(0);
   await expect(page.locator('#main-content').getByText(/฿849|฿459|฿1,490|฿895|฿1,562|คุ้มที่สุด|เฉลี่ย|6 เดือน/)).toHaveCount(0);
   // nothing was sent to checkout
   expect(requests.filter(request=>request.method()==='POST')).toEqual([]);
@@ -346,7 +348,8 @@ test('plans page: every account sees the same monthly price, with or without the
   const price=page.getByTestId('pro-price');
   await expect(price.getByText('฿159',{exact:true})).toBeVisible();
   await expect(price.locator('s')).toContainText('฿169');
-  await expect(page.getByRole('radio')).toHaveCount(PRO_PERIODS.filter(period => PRO_CHECKOUT_OPEN[period]).length);
+  const onSale = PRO_PERIODS.filter(period => PRO_CHECKOUT_OPEN[period]).length;
+  await expect(page.getByRole('radio')).toHaveCount(onSale > 1 ? onSale : 0);
 });
 
 test('plans page: an active Pro member sees the status in the card and manages the subscription',async({page})=>{
@@ -878,7 +881,7 @@ test('plans page from 1 Dec 2569: ฿169 shown, fee ฿19 and ฿188 to pay, no 
         expect(result.issues.filter(issue => issue.kind !== 'CLOSE' && /฿|ค่าธรรมเนียม|ยอดชำระ|ราคา|เฉลี่ย|โทเคน/.test(`${issue.a} ${issue.b ?? ''}`)), `${scheme} ${size.width}`).toEqual([]);
       }
       // 3 months and a year (owner, 2026-12-04): their own price, the average a month and the saving against ฿169 a month; no struck price, no fee line.
-      for (const [label, figure, deal] of [['3 เดือน', '฿459', 'เฉลี่ย ฿153/เดือน · ประหยัด ฿75 (13%)'], ['1 ปี', '฿1,490', 'เฉลี่ย ฿124.17/เดือน · ประหยัด ฿694 (31%)']]) {
+      for (const [label, figure, deal] of (!PRO_CHECKOUT_OPEN.quarter || !PRO_CHECKOUT_OPEN.year) ? [] : [['3 เดือน', '฿459', 'เฉลี่ย ฿153/เดือน · ประหยัด ฿75 (13%)'], ['1 ปี', '฿1,490', 'เฉลี่ย ฿124.17/เดือน · ประหยัด ฿694 (31%)']]) {
         await page.getByRole('radio', { name: label, exact: true }).click();
         await expect(price).toContainText(figure);
         await expect(page.getByTestId('pro-deal')).toHaveText(deal);

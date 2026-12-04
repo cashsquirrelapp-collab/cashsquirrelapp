@@ -17,7 +17,8 @@ export function proPlanText(now: Date | number = Date.now()): string {
   // 3 months and a year are sold paid ahead (owner, 2026-12-04); 6 months stays closed.
   const long = (['quarter', 'year'] as const).filter(period => PRO_CHECKOUT_OPEN[period])
     .map(period => { const d = planPriceDetails('pro', period, now)!; return ', ฿' + baht(d.price) + ' + ฿' + d.fee + (period === 'year' ? '/ปี' : '/3 เดือน') + ' (ยอดชำระ ฿' + baht(d.total) + ', ถูกกว่าจ่ายรายเดือน ' + d.savingPct + '%)' + tokens(period); }).join('');
-  const closed = '; แพ็กเกจ 6 เดือนปิดรับชั่วคราว ผู้ที่ซื้อไว้แล้วใช้สิทธิ์ได้จนครบกำหนด';
+  const closed = PRO_CHECKOUT_OPEN.quarter || PRO_CHECKOUT_OPEN.year ? '; แพ็กเกจ 6 เดือนปิดรับชั่วคราว ผู้ที่ซื้อไว้แล้วใช้สิทธิ์ได้จนครบกำหนด'
+    : '; ตอนนี้เปิดขายเฉพาะรายเดือน แพ็กเกจที่จ่ายล่วงหน้าปิดรับชั่วคราว ผู้ที่ซื้อไว้แล้วใช้สิทธิ์ได้จนครบกำหนด';
   return (proMonthPromoRunning(now) ? 'ราคาโปรโมชั่น ฿' : 'ราคา ฿') + baht(month.price) + '/เดือน + ค่าธรรมเนียมชำระเงิน ฿' + month.fee + ' (ยอดชำระ ฿' + baht(month.total) + ')' + tokens('month')
     + (proMonthPromoRunning(now) ? ' (สิ้นสุดวันที่ 16 พ.ย. 2569 เวลา 03:00 น.; จากนั้นรายเดือน ฿' + step.price + ' + ค่าธรรมเนียม ฿' + step.fee + ' ยอดชำระ ฿' + step.total + ')' : '')
     + long + closed
@@ -220,7 +221,7 @@ export const KNOWLEDGE_BASE = {
     }),
     feature({
       id: 'plans', navigation: 'plans', name_th: 'อัปเกรด Pro', name_en: 'Upgrade to Pro', route: '/plans/{workspace}',
-      description: 'ดูสิทธิ์ Pro และสถานะสมาชิก รายเดือน 3 เดือน หรือ 1 ปี ตามราคาที่หน้าเว็บแสดง (แพ็กเกจ 6 เดือนปิดรับชั่วคราว)',
+      description: 'ดูสิทธิ์ Pro และสถานะสมาชิก ตามช่วงที่เปิดขายและราคาที่หน้าเว็บแสดง',
       availability: 'ชำระด้วยบัตรเครดิต/เดบิต (ต่ออายุอัตโนมัติเฉพาะเมื่อติ๊กยินยอม) หรือพร้อมเพย์ QR (จ่ายครั้งเดียว ต่ออายุเอง) เมื่อหน้าเว็บเปิดให้ชำระ',
       how_to: ['เมนู อัปเกรด Pro', 'ตรวจราคาและค่าธรรมเนียม แล้วเลือกวิธีชำระ'],
       limits: ['สิทธิ์ Pro ที่หน้าเว็บแสดง: แจ้งเตือนกำหนดรับเงินทุกเช้าทางอีเมลและ LINE, ออกเอกสารไม่จำกัด, สรุปการเงินผ่าน LINE; แถว LINE AI บอกจำนวนโทเคนเลขาต่อเดือนของแผน', 'เลขาไม่มีเครื่องมือซื้อแพ็กเกจ เปลี่ยนบิล หรือชำระเงินแทน'],

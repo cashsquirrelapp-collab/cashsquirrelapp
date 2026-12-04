@@ -3,7 +3,7 @@
 // shows (inspectPaymentMethods), the prices under each lookup key (planReprice with checkout's own price checks), and the
 // webhook that turns a paid order into Pro. Reading changes nothing; creating the missing prices is the owner's button.
 import type Stripe from 'stripe';
-import { PRO_MONTH_REGULAR_FROM, PRO_PERIODS_ON_SALE } from '../../../shared/proPricing.js';
+import { PRO_MONTH_REGULAR_FROM, PRO_PERIODS_PRICED } from '../../../shared/proPricing.js';
 import type { PaymentReadiness, ReadinessPrice, ReadinessState } from '../../../shared/paymentReadiness.js';
 import { trustedOrigins } from '../config/env.js';
 import { HttpError } from '../http/guard.js';
@@ -50,7 +50,7 @@ export async function paymentReadiness(stripe: StripeReader, livemode: boolean, 
   const server = { state: (prepaidEnabled() && publishableKey ? 'ok' : 'problem') as ReadinessState, prepaid: prepaidEnabled(), publishableKey };
   const [configurations, plan, endpoints] = await Promise.all([
     attempt(() => stripe.paymentMethodConfigurations.list({ limit: 100 }).then(list => list.data), 'Payment Method Configurations: Read'),
-    attempt(async () => [...await planReprice(stripe, livemode, priceMomentsFrom(now), PRO_PERIODS_ON_SALE), ...(plusOnSale() ? await planPlusPrices(stripe, livemode, now) : [])], 'Prices: Read'),
+    attempt(async () => [...await planReprice(stripe, livemode, priceMomentsFrom(now), PRO_PERIODS_PRICED), ...(plusOnSale() ? await planPlusPrices(stripe, livemode, now) : [])], 'Prices: Read'),
     attempt(() => stripe.webhookEndpoints.list({ limit: 100 }).then(list => list.data), 'Webhook Endpoints: Read'),
   ]);
 
@@ -87,7 +87,7 @@ export async function paymentReadiness(stripe: StripeReader, livemode: boolean, 
  */
 export async function createMissingPrices(stripe: Pick<Stripe, 'prices'> & Partial<Pick<Stripe, 'products'>>, livemode: boolean, now = Date.now()): Promise<number> {
   const plus = plusOnSale() ? await planPlusPrices(stripe, livemode, now) : [];
-  const plan = [...await planReprice(stripe, livemode, priceMomentsFrom(now), PRO_PERIODS_ON_SALE), ...plus];
+  const plan = [...await planReprice(stripe, livemode, priceMomentsFrom(now), PRO_PERIODS_PRICED), ...plus];
   let created = 0;
   // Plus's product, with its fixed id, made just before the first Plus price; Pro's prices come first in the plan, so a
   // Plus problem never stops the prices Pro needs (2026-11-16: the 1 Dec prices waited on a Products permission).

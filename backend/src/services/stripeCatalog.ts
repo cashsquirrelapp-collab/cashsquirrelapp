@@ -5,7 +5,7 @@
 // satang (validPrepaidPrice / validRecurringPrice). Used by scripts/stripe-reprice.ts (the owner's terminal) and by the
 // admin page's payment check (services/paymentReadiness.ts). Planning reads only; creating is the caller's choice.
 import type Stripe from 'stripe';
-import { PLUS_CHECKOUT_OPEN, PRO_CHECKOUT_OPEN, PRO_MONTH_REGULAR_FROM, PRO_PERIODS, type ProPeriod } from '../../../shared/proPricing.js';
+import { PLUS_PERIODS_PRICED, PRO_MONTH_REGULAR_FROM, PRO_PERIODS_PRICED, PRO_PERIODS, type ProPeriod } from '../../../shared/proPricing.js';
 import type { PaidTier } from '../../../shared/plans.js';
 import { PREPAID_OFFER, planPriceAt, plusProductId, prepaidLookup, validPrepaidPrice } from './prepaidPlans.js';
 import { recurringLookup, recurringProductId, validRecurringPrice } from './cardPlans.js';
@@ -48,7 +48,7 @@ function plusParams(kind: PriceKind, period: ProPeriod, lookupKey: string): Stri
 
 /** Plus's prices (one-time and auto-renewal) for every period it is sold for (a month, 3 months, a year since
  *  2026-12-04), checked and planned like Pro's. Changes nothing by itself. */
-export async function planPlusPrices(stripe: PriceReader, livemode: boolean, now: number = Date.now(), periods: readonly ProPeriod[] = PRO_PERIODS.filter(period => PLUS_CHECKOUT_OPEN[period])): Promise<PlannedPrice[]> {
+export async function planPlusPrices(stripe: PriceReader, livemode: boolean, now: number = Date.now(), periods: readonly ProPeriod[] = PLUS_PERIODS_PRICED): Promise<PlannedPrice[]> {
   const plan: PlannedPrice[] = [];
   for (const period of periods) for (const kind of ['one_time', 'recurring'] as const) {
     const lookupKey = lookupOf(kind, period, now, 'plus');
@@ -83,7 +83,7 @@ export async function planReprice(stripe: PriceReader, livemode: boolean, moment
         // metadata and tax setting), with its own amount, months and renewal interval.
         const earlier = lookupOf(kind, period, moments[0]);
         const base = (earlier !== lookupKey ? (await read(earlier))[0] : undefined)
-          ?? (period !== 'month' && PRO_CHECKOUT_OPEN[period] ? (await read(lookupOf(kind, 'month', at)))[0] : undefined);
+          ?? (period !== 'month' && PRO_PERIODS_PRICED.includes(period) ? (await read(lookupOf(kind, 'month', at)))[0] : undefined);
         plan.push(base ? { ...row, action: 'create', params: createParams(kind, period, at, base, lookupKey) } : row);
         continue;
       }

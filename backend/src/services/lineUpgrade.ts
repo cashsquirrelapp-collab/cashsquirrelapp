@@ -1,5 +1,5 @@
 import { PLAN_LIMITS, spaceLabel } from '../../../shared/plans.js';
-import { PLUS_PRICE, planPriceDetails, proPriceDetails } from '../../../shared/proPricing.js';
+import { PLUS_CHECKOUT_OPEN, PLUS_PRICE, PRO_CHECKOUT_OPEN, planPriceDetails, proPriceDetails } from '../../../shared/proPricing.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { patchPrivate } from '../repositories/accounts.js';
 import { freeMonthlyTokens } from './lineFirst.js';
@@ -111,7 +111,7 @@ export function buildLineUpgradeCard(reason: UpgradeReason, now: Date = new Date
   const fee = 'ราคายังไม่รวมค่าธรรมเนียมชำระเงิน แสดงยอดก่อนกดจ่าย';
   // Paid ahead for 3 months or a year costs less (owner, 2026-12-04): the card says by how much, at most.
   const ahead = (tier: 'plus' | 'pro') => {
-    const best = Math.max(0, ...(['quarter', 'year'] as const).map(period => planPriceDetails(tier, period, now)?.savingPct ?? 0));
+    const best = Math.max(0, ...(['quarter', 'year'] as const).filter(period => (tier === 'plus' ? PLUS_CHECKOUT_OPEN : PRO_CHECKOUT_OPEN)[period]).map(period => planPriceDetails(tier, period, now)?.savingPct ?? 0));
     return best > 0 ? `${fee} · จ่ายล่วงหน้า 3 เดือนหรือ 1 ปี ประหยัดสูงสุด ${best}%` : fee;
   };
   const bubbles = [
