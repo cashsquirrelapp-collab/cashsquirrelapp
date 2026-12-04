@@ -205,8 +205,11 @@ test('the Pro card and its prices stay readable on mobile', async ({ page }) => 
   }, 'https://checkout.stripe.com/c/pay/cs_test_mobile');
 
   const plans = page.locator('#main-content');
-  await expect(plans.getByRole('heading', { name: /เรื่องบัญชี\s*ไม่จำเป็นต้องเป็นเรื่องยากอีกต่อไป/ })).toBeVisible();
-  await expect(plans.getByText('วันละไม่ถึง 6 บาท', { exact: true })).toBeVisible();
+  // The hero cheers paying ahead (owner, 2026-12-05): Pro's year ฿1,562 / 365 days rounds up to ฿5 a day; the saving
+  // follows the monthly price on the test's date (฿562 against ฿177, ฿694 against ฿188).
+  await expect(plans.getByRole('heading', { name: /ยิ่งจ่ายยาว\s*ยิ่งคุ้มกว่า/ })).toBeVisible();
+  await expect(plans.getByText('แพ็กเกจ 1 ปี เฉลี่ยวันละไม่ถึง 5 บาท', { exact: true })).toBeVisible();
+  await expect(plans.getByText(/^ประหยัดสูงสุด ฿(562|694) เทียบกับจ่ายรายเดือน$/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'ทักทายน้องกระรอก Pro' })).toHaveCount(0);
   await expect(page.getByTestId('plan-fee')).toHaveCount(0);
   // No fee on the plan cards (the table below may say its prices are before the payment fee).
@@ -320,8 +323,8 @@ test('plans page: Pro only at the owner\'s prices; squirrel and price lead; noth
   await expect(page.getByTestId('plan-status')).toHaveCount(0);
   await page.setViewportSize({ width: 1280, height: 720 });
   const main=page.locator('#main-content');
-  await expect(main.getByRole('heading',{name:/เรื่องบัญชี\s*ไม่จำเป็นต้องเป็นเรื่องยากอีกต่อไป/})).toBeVisible();
-  await expect(main.getByText('วันละไม่ถึง 6 บาท',{exact:true})).toBeVisible();
+  await expect(main.getByRole('heading',{name:/ยิ่งจ่ายยาว\s*ยิ่งคุ้มกว่า/})).toBeVisible();
+  await expect(main.getByText('แพ็กเกจ 1 ปี เฉลี่ยวันละไม่ถึง 5 บาท',{exact:true})).toBeVisible();
   await expect(main.getByText(/ราคาเปิดตัว|ไม่ต้องเก่งตัวเลข|ยอดชำระ|ค่าธรรมเนียม|โทเคน/)).toHaveCount(0);
   await expect(price.getByTestId('plan-fee')).toHaveCount(0);
   await expect(card.getByRole('heading',{name:'Pro',exact:true})).toBeVisible();
@@ -340,7 +343,8 @@ test('plans page: Pro only at the owner\'s prices; squirrel and price lead; noth
   // Hidden until the owner opens them (2026-12-04: "ขึ้นแต่ซ่อนไว้ก่อน"): no switch with one period.
   if (PRO_CHECKOUT_OPEN.quarter && PRO_CHECKOUT_OPEN.year) await expect(page.getByTestId('period-switch').getByRole('radio')).toHaveText([/^1 ปี/, '3 เดือน', 'รายเดือน']);
   else await expect(page.getByTestId('period-switch')).toHaveCount(0);
-  await expect(page.locator('#main-content').getByText(/฿849|฿459|฿1,490|฿895|฿1,562|เฉลี่ย|6 เดือน/)).toHaveCount(0);
+  // (the hero above the cards cheers the year with its own a-day figure, so it is left out here)
+  await expect(page.locator('.pf-page > :not(.pf-hero)').getByText(/฿849|฿459|฿1,490|฿895|฿1,562|เฉลี่ย|6 เดือน/)).toHaveCount(0);
   // nothing was sent to checkout
   expect(requests.filter(request=>request.method()==='POST')).toEqual([]);
 
@@ -1004,7 +1008,8 @@ test('three plans side by side: short cards, the full table behind a button, no 
   await page.addInitScript(() => localStorage.setItem('cashflow_theme_auto_period', String(Math.floor((Date.now() + 7 * 3600e3 - 6 * 3600e3) / (12 * 3600e3)))));
   const requests = await openPlans(page, free, '', {}, false, true, { plus_on_sale: true, free_monthly_tokens: 100 });
   const plans = page.locator('#main-content');
-  await expect(plans.getByText('เริ่มต้นวันละไม่ถึง 4 บาท', { exact: true })).toBeVisible();
+  // With Plus shown the cheapest year is Plus's ฿938 / 365 days, under ฿3 a day.
+  await expect(plans.getByText('แพ็กเกจ 1 ปี เฉลี่ยวันละไม่ถึง 3 บาท', { exact: true })).toBeVisible();
   // Owner, 2026-12-03: three cards of three or four lines; never the word โทเคน.
   await expect(page.getByTestId('plan-tiers').locator('.pf-tier')).toHaveCount(3);
   await expect(page.getByTestId('free-card')).toContainText('ส่งบิลหรือสลิปให้เลขาเก็บ 10 ใบ/เดือน');
@@ -1218,5 +1223,27 @@ test('paying ahead comes first: the year is chosen when the page opens, the mont
       const apart = chip!.x + chip!.width <= box.x || box.x + box.width <= chip!.x || chip!.y + chip!.height <= box.y || box.y + box.height <= chip!.y;
       expect(apart, `${width}: chip clear of ${await label.textContent()}`).toBe(true);
     }
+  }
+});
+
+// The hero cheers paying ahead (owner, 2026-12-05: "เปลี่ยนข้อความด้านบนเลย"): its lines never sit on each other, from a
+// phone to a wide computer screen.
+test('the paying-ahead hero: its lines never overlap on phones and computers', async ({ page }) => {
+  test.skip(!PRO_CHECKOUT_OPEN.year, 'year not on sale');
+  await page.clock.setFixedTime(new Date('2026-12-05T03:00:00Z'));
+  const free = { status: 'free', plan: null, current_period_end: null, cancel_at_period_end: false, stripe_status: null, has_subscription: false, intro_eligible: false, managed: false };
+  await openPlans(page, free, '', {}, false, true, { plus_on_sale: true, free_monthly_tokens: 100 });
+  const hero = page.locator('.pf-hero');
+  await expect(hero.getByRole('heading', { name: /ยิ่งจ่ายยาว\s*ยิ่งคุ้มกว่า/ })).toBeVisible();
+  for (const width of [360, 390, 430, 768, 1024, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForTimeout(300);
+    const boxes = await hero.locator('.pf-title, .pf-sub > *').evaluateAll(nodes => nodes.flatMap(node => [...node.getClientRects()].map(r => ({ text: node.textContent, l: r.left, r: r.right, t: r.top, b: r.bottom }))));
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i], c = boxes[j];
+      const overlap = Math.min(a.r, c.r) - Math.max(a.l, c.l) > 1 && Math.min(a.b, c.b) - Math.max(a.t, c.t) > 1;
+      expect(overlap, `${width}px: "${a.text}" over "${c.text}"`).toBe(false);
+    }
+    if (width === 390 || width === 1280) await hero.screenshot({ path: `test-results/hero-${width}.png` });
   }
 });
