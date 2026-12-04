@@ -314,7 +314,8 @@ test('prompt: without the accounting slot the prompt is byte-identical to the ap
   // secretary-v36 (owner, 2026-12-03): LINE TALK says only what the message needs and records ask name and amount only.
   // secretary-v37 (owner, 2026-12-03): emoji where they add feeling, one in the app and up to two in LINE.
   // Recaptured 2026-12-03 when ภาษี opened (Plus and Pro): it leaves the "not open yet" list and tax_year_summary is offered; no wording changed.
-  const v30 = ['5b4c231964c2329f93ee93c72eaebb318a50b5a135bb67494145ed4708b0273a', '555e72e05bec260bc1fc75b903b425948e06f9dedee6dfd6658e0e399b96475c'];
+  // secretary-v39 (owner, 2026-12-04): money in that is not work ("เงินแม่โอนให้") is recorded as รายรับอื่น, never refused; action prompt recaptured.
+  const v30 = ['5b4c231964c2329f93ee93c72eaebb318a50b5a135bb67494145ed4708b0273a', '1404dc43ecb75cf9baeb3abac3a7c2b6d30755324268a321d8cc355eb93e8fa1'];
   slots.forEach((slot, index) => assert.equal(createHash('sha256').update(buildSystemPrompt(slot)).digest('hex'), v30[index]));
   const withAccounting = buildSystemPrompt({ ...slots[0], accounting: 'REF' });
   assert.match(withAccounting, /ACCOUNTING REFERENCE \(selected for this message; general information with sources, not a ruling\)\n\nREF\n\nACCOUNT CONTEXT/);

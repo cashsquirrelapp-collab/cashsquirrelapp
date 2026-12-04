@@ -7,3 +7,7 @@ export const DEFAULT_JOB_TYPES = [
   'Consulting / Advisory',
   'งานทั่วไปอื่นๆ',
 ];
+
+/** Money in that is not pay for work (owner, 2026-12-04: "เงินแม่โอนให้ 3,000 บาทวันนี้"): a gift, a refund, interest.
+ * Kept as a job of this type so it counts as money in; recorded paid, with no client questions and no withholding. */
+export const OTHER_INCOME_TYPE = 'รายรับอื่น';

@@ -3,6 +3,7 @@ import type { ExpenseDraft, JobDraft } from './lineAssistant.js';
 import { lineCard, lineValueRow, LINE_CARD_COLORS } from './lineCards.js';
 import { formatCurrency } from './monthlySummary.js';
 import { roundMoney, whtAmountFor } from '../../../shared/wht.js';
+import { OTHER_INCOME_TYPE } from '../../../shared/jobTypes.js';
 import { addDays, thaiDayText } from './lineJobQuestions.js';
 import type { LineMessage } from './line.js';
 
@@ -56,7 +57,8 @@ export function buildLineDraftReview(kind: DraftKind, stored: StoredLineDraft): 
     : job.creditTerm ? deliveredOn ? `${day(addDays(deliveredOn, job.creditTerm))} (เครดิต ${job.creditTerm} วัน)` : `เครดิต ${job.creditTerm} วัน หลังส่งงาน`
     : job.dueDate === null ? 'ยังไม่กำหนด' : '';
   const jobRows = kind !== 'job' ? [] : [
-    ...(job.client ? [lineValueRow('ลูกค้า', job.client, { bold: false })] : []),
+    ...(job.client ? [lineValueRow(job.type === OTHER_INCOME_TYPE ? 'ได้จาก' : 'ลูกค้า', job.client, { bold: false })] : []),
+    ...(job.type === OTHER_INCOME_TYPE ? [lineValueRow('ประเภท', 'รายรับอื่น (ไม่ใช่ค่างาน)', { bold: false })] : []),
     ...(job.whtRate ? [lineValueRow(`หัก ณ ที่จ่าย ${job.whtRate}%`, `−${formatCurrency(whtAmountFor(job.value || 0, job.whtRate))}`, { bold: false }),
       lineValueRow('รับสุทธิ', formatCurrency(net), { bold: false })] : []),
     lineValueRow('การรับเงิน', payment, { bold: false }),

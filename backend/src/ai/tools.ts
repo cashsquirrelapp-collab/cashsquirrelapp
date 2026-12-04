@@ -1,4 +1,5 @@
 import { finishedStageQuietly } from '../../../shared/jobStage.js';
+import { OTHER_INCOME_TYPE } from '../../../shared/jobTypes.js';
 import { clientStandings, collectionDraft } from './collections.js';
 import { weekPlan, weekPlanFacts } from './weekPlan.js';
 import { randomUUID } from 'node:crypto';
@@ -135,7 +136,7 @@ const MEMORY_TOOLS: ToolSpec[] = [
   }) },
 ];
 const ACTION_TOOLS: ToolSpec[] = [
-  { name: 'propose_add_job', description: 'Prepare a new job for the user to confirm, with the same details as the job form in the app. Pass what the message clearly implies (who paid is the client; money already received means paid today; no withholding mentioned means 0; fully paid means delivered today) and tell the user those assumptions; never invent an amount or a name. If something needed is still missing the tool answers ok:false with `missing`, and you ask the user for all of it in one short message. Nothing is saved until the user confirms the card.', parameters: obj({
+  { name: 'propose_add_job', description: 'Prepare a new job for the user to confirm, with the same details as the job form in the app. Pass what the message clearly implies (who paid is the client; money already received means paid today; no withholding mentioned means 0; fully paid means delivered today) and tell the user those assumptions; never invent an amount or a name. Money in that is not pay for work (a parent or friend transferring money, a gift, a refund, bank interest) is recorded with this tool too, never refused: type "รายรับอื่น", client = who gave it (or "ไม่ระบุ"), paid on the day said, delivered that day, wht_rate 0. If something needed is still missing the tool answers ok:false with `missing`, and you ask the user for all of it in one short message. Nothing is saved until the user confirms the card.', parameters: obj({
     name: str('Job name'), value: numArg('Job value in baht, before withholding tax'),
     client: str('Client name. If the user says there is none, pass "ไม่ระบุ".'),
     delivered: { type: 'boolean', description: 'true = the work is already delivered (ส่งงานแล้ว); false = still in progress (กำลังทำ)' },
@@ -737,8 +738,10 @@ export function createToolbox(context: ToolContext) {
           ...(payment === 'partial' ? { depositDate: isDate(args.paid_date) ? String(args.paid_date) : today, depositAmount: received } : {}),
         } as unknown as Job;
         return propose('add_job', job, job as unknown as Record<string, unknown>, 'เพิ่มงานใหม่ 1 งาน', [
-          { label: 'งาน', value: name }, { label: 'ลูกค้า', value: client }, { label: 'มูลค่า', value: baht(value) },
-          { label: 'สถานะงาน', value: delivered ? `ส่งงานแล้ว ${thaiDate(postDate)}` : postDate ? `กำลังทำ · จะส่ง ${thaiDate(postDate)}` : 'กำลังทำ' },
+          ...(args.type === OTHER_INCOME_TYPE
+            ? [{ label: 'รายรับ', value: name }, { label: 'ได้จาก', value: client }, { label: 'ประเภท', value: 'รายรับอื่น (ไม่ใช่ค่างาน)' }, { label: 'จำนวนเงิน', value: baht(value) }]
+            : [{ label: 'งาน', value: name }, { label: 'ลูกค้า', value: client }, { label: 'มูลค่า', value: baht(value) }]),
+          ...(args.type === OTHER_INCOME_TYPE ? [] : [{ label: 'สถานะงาน', value: delivered ? `ส่งงานแล้ว ${thaiDate(postDate)}` : postDate ? `กำลังทำ · จะส่ง ${thaiDate(postDate)}` : 'กำลังทำ' }]),
           { label: 'การชำระ', value: payment === 'installment' ? `แบ่ง ${installments.length} งวด · รับแล้ว ${baht(received)} · ค้าง ${baht(net - received)}` : payment === 'paid' ? `จ่ายครบแล้ว ${thaiDate(payDate)}` : payment === 'partial' ? `รับแล้ว ${baht(received)} · ค้าง ${baht(net - received)}` : 'ยังไม่จ่าย' },
           ...installments.map(row => ({ label: row.label, value: `${baht(row.amount)} · ${row.status === 'paid' ? `รับแล้ว ${thaiDate(row.paidAt)}` : row.dueDate ? `ครบกำหนด ${thaiDate(row.dueDate)}` : 'ยังไม่กำหนดวัน'}` })),
           ...(payment !== 'paid' && payment !== 'installment' ? [{ label: 'ครบกำหนดรับเงิน', value: payDate ? `${thaiDate(payDate)} (เครดิต ${creditTerm} วัน)` : `เครดิต ${creditTerm} วันหลังส่งงาน` }] : []),

@@ -1,4 +1,5 @@
 import { guessExpenseCategory } from '../../../shared/expenseCategory.js';
+import { OTHER_INCOME_TYPE } from '../../../shared/jobTypes.js';
 import { validateChanges } from '../../../shared/validation.js';
 import { roundMoney, whtAmountFor } from '../../../shared/wht.js';
 import type { ClassifyResult, ExpenseDraft, JobDraft } from './lineAssistant.js';
@@ -114,6 +115,8 @@ function validated(result: LineQuickDraftResult, context: LineQuickDraftContext)
  */
 export function parseLineQuickDraft(input: string, context: LineQuickDraftContext = {}): LineQuickDraftResult | null {
   if (input.length > 1500 || /[\r\n]/.test(input)) return null;
+  const other = parseOtherIncome(input, context.today);
+  if (other) return other;
   const parsed = parseUndated(input, context);
   if (parsed) return parsed;
   // An expense with its day before or after it: "เมื่อวาน ค่ากาแฟ 60", "ค่าแท็กซี่ 120 วันที่ 3". A bare number is never the
@@ -301,4 +304,55 @@ export function parseLineJobRequest(input: string): LineQuickDraftResult | null 
   if (work) result.jobName = work.replace(/^งาน\s+/u, '').slice(0, 500);
   if (client) result.jobClient = client.slice(0, 500);
   return validated(result, {});
+}
+
+// Money in that is not pay for work (owner, 2026-12-04: "บันทึกเงินแม่โอนให้ 3,000 บาทวันนี้" was refused as not a job):
+// "แม่โอนให้ 3000", "ได้เงินจากพ่อ 2,000 เมื่อวาน", "พี่ให้เงินมา 500", "เพื่อนคืนเงิน 300", "ดอกเบี้ยเงินฝาก 120". It becomes a
+// paid record of type รายรับอื่น, dated the day said (today when none), with no client or withholding questions. A client,
+// a company or a fee ("ค่า…") in the words is pay for work, so it stays with the job rules and เลขา.
+const OTHER_PREFIX = /^(?:(?:ช่วย|รบกวน|ขอ)\s*)?(?:(?:บันทึก|จด|ลง|เพิ่ม)\s*)?(?:(?:รายรับ|รายได้)(?:อื่น(?:ๆ)?)?\s*)?/u;
+const OTHER_FILLER = /(?:\s*(?:ให้หน่อย|หน่อย|ด้วย|นะ|น้า|จ้า|ครับ|คับ|ค่ะ|คะ))+$/u;
+const OTHER_DAY = /(วันนี้|เมื่อวานซืน|เมื่อวานนี้|เมื่อวาน|วานนี้|วันที่\s*\d{1,2}(?:\s*(?:[ก-๛]{1,9}\.?){1,2}(?:\s*\d{4})?)?)/u;
+const OTHER_MONEY = new RegExp(`(?:฿\\s*)?(${MONEY})\\s*(?:บาท|\\.-)?`, 'gu');
+const ME = '(?:ฉัน|เรา|หนู|ผม|กู|เค้า|ตัวเอง)?';
+const WORK_GIVER = /ลูกค้า|บริษัท|บจก|หจก|จำกัด|ร้าน|แบรนด์|เอเจนซี|agency|ค่า|งาน|เงินเดือน|โบนัส|คอม(?:มิชชั่น)?|ลูกจ้าง|นายจ้าง/iu;
+
+export function parseOtherIncome(input: string, today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10)): LineQuickDraftResult | null {
+  if (input.length > 200 || /[\r\n?？]|ไหม|มั้ย|หรือ|เท่าไร|เท่าไหร่|ยัง|จะ|ถ้า|หาก|ไม่/u.test(input)) return null;
+  let text = normalizeLineText(input).replace(/[๐-๙]/g, digit => String(digit.charCodeAt(0) - 0x0e50)).replace(OTHER_FILLER, '').trim();
+  text = text.replace(OTHER_PREFIX, '').trim();
+  let day = today;
+  const said = OTHER_DAY.exec(text);
+  if (said) {
+    const parsed = parseThaiDate(said[1].replace(/\s+/g, ' '), today);
+    if (!parsed || parsed > today) return null;
+    day = parsed;
+    text = text.replace(said[0], ' ');
+  }
+  const amounts = [...text.matchAll(OTHER_MONEY)];
+  if (amounts.length !== 1) return null;
+  const value = amount(amounts[0][1]);
+  if (value === null) return null;
+  const rest = text.replace(amounts[0][0], ' ').replace(/\s+/g, ' ').trim().replace(/^เงิน\s*/u, '');
+  if (!rest || /\d/.test(rest)) return null;
+  const giverOk = (giver: string) => giver.length > 0 && giver.length <= 40 && !WORK_GIVER.test(giver) && safeName(giver);
+  let name: string | null = null;
+  let client = '';
+  let match: RegExpExecArray | null;
+  if ((match = new RegExp(`^(.+?)\\s*โอน(?:เงิน)?(?:มา)?(?:ให้)?${ME}(?:มา)?$`, 'u').exec(rest)) && giverOk(match[1].trim())) {
+    client = match[1].trim(); name = `เงินจาก${client}`;
+  } else if ((match = new RegExp(`^(.+?)\\s*ให้(?:เงิน)?(?:มา)?${ME}(?:มา)?$`, 'u').exec(rest)) && giverOk(match[1].trim()) && /เงิน|มา/u.test(rest)) {
+    client = match[1].trim(); name = `เงินจาก${client}`;
+  } else if ((match = /^ได้(?:รับ)?เงิน(?:มา)?จาก\s*(.+)$/u.exec(rest)) && giverOk(match[1].trim())) {
+    client = match[1].trim(); name = `เงินจาก${client}`;
+  } else if ((match = new RegExp(`^(.+?)\\s*คืนเงิน(?:มา)?(?:ให้)?${ME}(?:มา)?$`, 'u').exec(rest)) && giverOk(match[1].trim())) {
+    client = match[1].trim(); name = `เงินคืนจาก${client}`;
+  } else if ((match = /^ได้(?:รับ)?เงินคืน(?:มา)?(?:จาก\s*(.+))?$/u.exec(rest)) && (!match[1] || giverOk(match[1].trim()))) {
+    client = match[1]?.trim() ?? ''; name = client ? `เงินคืนจาก${client}` : 'เงินคืน';
+  } else if ((match = /^(?:ได้(?:รับ)?)?(ดอกเบี้ย(?:เงินฝาก|ออมทรัพย์|ฝากประจำ)?)(?:\s*(?:จาก)?\s*(.{1,40}))?$/u.exec(rest)) && (!match[2] || safeName(match[2].trim()))) {
+    name = match[1]; client = match[2]?.trim() ?? '';
+  }
+  if (!name) return null;
+  return validated({ intent: 'add_job', jobName: name, jobClient: client, jobType: OTHER_INCOME_TYPE, jobValue: value,
+    jobPaymentStatus: 'paid', jobWhtRate: 0, jobPaidDate: day, freshDraft: true }, {});
 }

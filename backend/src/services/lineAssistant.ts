@@ -9,6 +9,7 @@ import { whtAmountFor, roundMoney } from '../../../shared/wht.js';
 import Anthropic from '@anthropic-ai/sdk';
 import { supabaseAdmin } from '../config/supabase.js';
 import { calculatePayDate, getRelativeDaysText, formatMonthKey, DEFAULT_JOB_TYPES } from '../../../shared/calendar.js';
+import { OTHER_INCOME_TYPE } from '../../../shared/jobTypes.js';
 import type { Expense, Goal } from '../../../shared/types.js';
 import type { LineMessage } from './line.js';
 import { appOrigin } from '../config/env.js';
@@ -393,6 +394,8 @@ export interface ClassifyResult {
   jobInstallmentCount?: number;
   jobReceivedAmount?: number;
   jobWhtRate?: number;
+  /** The day money already in arrived ("แม่โอนให้ 3000 เมื่อวาน"). */
+  jobPaidDate?: string;
   expenseName?: string;
   expenseCategory?: string;
   expenseAmount?: number;
@@ -729,7 +732,8 @@ export function buildJobFromDraft(draft: JobDraft): JobRow & { id: string; clien
     : draft.paymentStatus === 'installment' && (draft.installmentCount || 0) >= 2 ? 'installment' : 'pending';
   // Delivered today unless the chat said กำลังทำ; work in progress is delivered on its planned day (none: not set yet).
   const isPosted = draft.workStatus !== 'wip';
-  const deliveredOn = isPosted ? today : draft.deliveryDate || '';
+  // Money in that is not work (a gift, interest) is dated the day it came, not today.
+  const deliveredOn = isPosted ? (draft.type === OTHER_INCOME_TYPE && draft.paidDate) || today : draft.deliveryDate || '';
   // Instalments as the app's planner splits them: the net in equal parts (the last takes the cents left), the first due on
   // the day said and each next one a month later; the first paid today when the chat said so.
   const count = payment === 'installment' ? draft.installmentCount! : 0;
@@ -1687,6 +1691,7 @@ async function handleAssistantMessageInner(
       ...(result.jobReceivedAmount !== undefined && { receivedAmount: result.jobReceivedAmount }),
       ...(result.jobInstallmentCount !== undefined && { installmentCount: result.jobInstallmentCount }),
       ...(result.jobWhtRate !== undefined && { whtRate: result.jobWhtRate }),
+      ...(result.jobPaidDate !== undefined && { paidDate: result.jobPaidDate }),
     };
     // An explicit status change supersedes an earlier deposit amount.
     if (result.jobPaymentStatus === 'pending' || result.jobPaymentStatus === 'paid') delete merged.receivedAmount;

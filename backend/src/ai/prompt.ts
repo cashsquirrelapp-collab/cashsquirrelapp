@@ -4,7 +4,7 @@ import type { Route } from './types.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v38';
+export const PROMPT_VERSION = 'secretary-v39';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -317,6 +317,11 @@ const ACTION_RULES = `CHANGES (action mode)
   an unpaid job when it is paid: one question of kind payment (see When the client pays).
   If propose_add_job answers missing, ask for exactly those. When the user says to skip something (เช่น "ไม่รู้ ใส่ 0
   ไปก่อน") use that value and say so.
+- Money in that is not pay for work (owner, 2026-12-04: "บันทึกเงินแม่โอนให้ 3,000 บาทวันนี้" was refused): a parent,
+  partner or friend sending money, a gift, a refund, bank interest. Never refuse it or say only work income counts:
+  call propose_add_job with type "รายรับอื่น", name "เงินจาก" + who gave it (or what it is, e.g. "ดอกเบี้ยเงินฝาก"),
+  client = who gave it (or "ไม่ระบุ"), payment_status paid and delivered on the day said (today when none), wht_rate 0.
+  Ask nothing else. Money from a client or a company for work stays a normal job.
 - Paid in installments (งวด, ผ่อน, แบ่งจ่าย): use propose_add_job installments, one entry per installment in order,
   never a partial payment. "500,000 จ่าย 3 งวด งวดแรกจ่ายแล้ว 2 แสน อีก 2 งวด 1 พ.ย. และ 1 ธ.ค." → [{amount 200000,
   paid, paid_date today}, {due_date 1 Nov}, {due_date 1 Dec}]; amounts left out split the rest equally (150,000 each);

@@ -1,5 +1,6 @@
 import { guessExpenseCategory } from '../../../shared/expenseCategory.js';
-import { parseLineJobRequest, parseLineQuickDraft } from '../services/lineQuickDraft.js';
+import { OTHER_INCOME_TYPE } from '../../../shared/jobTypes.js';
+import { parseLineJobRequest, parseLineQuickDraft, parseOtherIncome } from '../services/lineQuickDraft.js';
 import type { AssistantCard, ToolCall, ToolOutcome } from './types.js';
 
 // One clear record typed in the app's chat ("บันทึกงานตัดต่อ 3000", "ค่ากาแฟ 60", "รายรับ สอนพิเศษ 1500 รับแล้ว"): the
@@ -26,14 +27,16 @@ export function presetRecordCall(text: string, today = todayBangkok()): ToolCall
   if (read.jobPaymentStatus === 'partial' && !(Number(read.jobReceivedAmount) > 0)) return null;
   const paid = read.jobPaymentStatus === 'paid';
   const partial = read.jobPaymentStatus === 'partial';
+  // Money in that is not work ("แม่โอนให้ 3000 เมื่อวาน") is dated the day it came.
+  const paidOn = read.jobPaidDate || today;
   return { id: 'preset-record', name: 'propose_add_job', args: {
     name: read.jobName, value: Number(read.jobValue), client: read.jobClient || 'ไม่ระบุ', wht_rate: read.jobWhtRate ?? 0,
     ...(read.jobType ? { type: read.jobType } : {}),
-    delivered: paid, ...(paid ? { delivery_date: today, paid_date: today } : {}),
+    delivered: paid, ...(paid ? { delivery_date: paidOn, paid_date: paidOn } : {}),
     payment_status: paid ? 'paid' : partial ? 'partial' : 'unpaid',
     ...(partial ? { received_amount: Number(read.jobReceivedAmount), paid_date: today } : {}),
     ...(!paid ? { credit_term_days: read.jobCreditTerm ?? 0 } : {}),
-    start_date: today,
+    start_date: paid ? paidOn : today,
   } };
 }
 
@@ -54,7 +57,9 @@ export async function presetRecord(text: string, execute: (call: ToolCall) => Pr
   const args = call.args as Record<string, unknown>;
   const note = call.name === 'propose_add_expense'
     ? `เตรียมรายจ่าย “${args.name}” ${baht(Number(args.amount))} บาท ให้แล้วครับ กดยืนยันได้เลย`
+    : args.type === OTHER_INCOME_TYPE ? `เตรียมรายรับ “${args.name}” ${baht(Number(args.value))} บาท ให้แล้วครับ กดยืนยันได้เลย`
     : `เตรียมงาน “${args.name}” ${baht(Number(args.value))} บาท ให้แล้วครับ กดยืนยันได้เลย`;
+  if (args.type === OTHER_INCOME_TYPE) return { text: `${note}\nบันทึกเป็นรายรับอื่นที่ไม่ใช่ค่างาน แก้ชื่อหรือวันที่ในการ์ดได้`, card };
   return { text: `${note}\nลูกค้า วันส่งงาน หรือหัก ณ ที่จ่าย แก้ในการ์ดหรือบอกเพิ่มทีหลังได้`, card };
 }
 
@@ -72,6 +77,8 @@ export type PaymentMatch = { call: ToolCall; job: OpenJobLike; mode: 'full' | 'p
 export function matchPayment(text: string, jobs: OpenJobLike[], today = todayBangkok()): PaymentMatch {
   const said = text.normalize('NFC').replace(/\s+/g, ' ').trim();
   if (!said || said.includes('\n') || [...said].length > 120 || !PAID_WORDS.test(said) || NOT_PAYMENT.test(said)) return null;
+  // "แม่โอนมา 3000" is money from family, not a client paying a job that happens to owe 3,000.
+  if (parseOtherIncome(said, today)) return null;
   const found = AMOUNT.exec(said);
   if (!found) return null;
   const amount = Number(found[1].replace(/,/g, '')) + (found[2] ? Number(`0.${found[2]}`) : 0);
