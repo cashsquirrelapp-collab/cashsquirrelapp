@@ -413,13 +413,13 @@ test('successful canonical expiration needs no second Stripe read and never fulf
   } finally {stripe.checkout.sessions.retrieve=retrieve;}
 });
 
-test('while only the month is on sale, the other periods are refused before any order or payment is made',async()=>{
+test('6 months stays closed: refused before any order or payment is made',async()=>{
   Object.assign(PRO_CHECKOUT_OPEN,SOLD_NOW);
   try{
-    assert.deepEqual(PRO_CHECKOUT_OPEN,{month:true,quarter:false,halfYear:false,year:false});
+    assert.deepEqual(PRO_CHECKOUT_OPEN,{month:true,quarter:true,halfYear:false,year:true});
     order=null;session=null;intent=null;
     const before={creates,intentCreates};
-    for(const period of ['quarter','halfYear','year'] as const){
+    for(const period of ['halfYear'] as const){
       for(const body of [{action:'checkout',period},{action:'promptpay_checkout',period},{action:'checkout',period,autoRenew:true,saveCard:true,consentVersion:CARD_CONSENT_VERSION}]){
         const response=await checkout(body);
         assert.equal(response.status,409,`${period} ${body.action}`);

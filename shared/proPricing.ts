@@ -123,9 +123,8 @@ export function proMonthPromoRunning(now: Date | number = Date.now()): boolean {
  * and every page shows only the open ones; members who bought 6 months or a year keep them until they end. The billing
  * API additionally requires KRAROK_PREPAID_ENABLED and validates the Stripe catalog; the UI waits for checkout_ready. */
 // Owner, 2026-12-04: 3 months and a year open (Pro and Plus); 6 months stays closed.
-// 3 months and a year are built (owner, 2026-12-04) but stay hidden until the owner's database SQL and Stripe prices are
-// in place (owner, 2026-12-04: "ขึ้นแต่ซ่อนไว้ก่อน"); opening them is setting quarter and year to true here.
-export const PRO_CHECKOUT_OPEN: Record<ProPeriod, boolean> = { month: true, quarter: false, halfYear: false, year: false };
+// A month, 3 months and a year on sale (owner, 2026-12-04; the database took the new amounts the same day). 6 months stays closed.
+export const PRO_CHECKOUT_OPEN: Record<ProPeriod, boolean> = { month: true, quarter: true, halfYear: false, year: true };
 export const PRO_PERIODS_ON_SALE: readonly ProPeriod[] = PRO_PERIODS.filter(period => PRO_CHECKOUT_OPEN[period]);
 /** Plus is sold for the periods it has a price for, among those open. */
 /** The periods whose Stripe prices must exist: those on sale and those built to open next (3 months and a year, owner

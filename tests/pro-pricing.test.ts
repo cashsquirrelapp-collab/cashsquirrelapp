@@ -80,11 +80,10 @@ test('each price is the lowest whole baht that leaves the owner the net target a
 });
 
 test('all supported periods use the same server and display amounts', () => {
-  // Owner, 2026-12-04: 3 months and a year are built but hidden until the database and Stripe are ready ("ขึ้นแต่ซ่อนไว้ก่อน");
-  // their Stripe prices are made now, so they can open by a switch here. 6 months keeps its price for when it reopens.
-  assert.deepEqual(PRO_CHECKOUT_OPEN, {month:true,quarter:false,halfYear:false,year:false});
-  assert.deepEqual(PRO_PERIODS_ON_SALE, ['month']);
-  assert.deepEqual(PLUS_CHECKOUT_OPEN, {month:true,quarter:false,halfYear:false,year:false});
+  // Owner, 2026-12-04: a month, 3 months and a year on sale; 6 months keeps its price for when it reopens.
+  assert.deepEqual(PRO_CHECKOUT_OPEN, {month:true,quarter:true,halfYear:false,year:true});
+  assert.deepEqual(PRO_PERIODS_ON_SALE, ['month','quarter','year']);
+  assert.deepEqual(PLUS_CHECKOUT_OPEN, {month:true,quarter:true,halfYear:false,year:true});
   assert.deepEqual(PRO_PERIODS_PRICED, ['month','quarter','year']);
   assert.deepEqual(PLUS_PERIODS_PRICED, ['month','quarter','year']);
   assert.deepEqual(Object.values(proPricing(PROMO)).map(p=>[p.months,p.total*100]), [[1,17700],[3,48900],[6,89500],[12,156200]]);
