@@ -130,6 +130,8 @@ export const billing: Record<string, string> = {
   "สรุปรายเดือน และตามใบ 50 ทวิ": "Monthly summary and 50 Tawi follow-up",
   "เตือนช่วงยื่นภาษี": "Tax-season reminders",
   "ยอดนิยม": "Popular",
+  "ดูรายละเอียดเพิ่มเติม": "See more details",
+  "แพ็กเกจ {0} ได้อะไรบ้าง": "What {0} includes",
   "เริ่มต้น": "Starter",
   "ฟรี": "Free",
   "ในแอปและ LINE ไม่ต้องผูกบัตร": "In the app and LINE, no card needed",

@@ -834,8 +834,8 @@ test('plans page: the price, saving, payment fee and notice lines never overlap,
         await expect(price.getByTestId('plan-fee')).toHaveCount(0);
         // SHOT_DIR=… saves the card for review (never in a normal run).
         if (process.env.SHOT_DIR && label === 'รายเดือน') await page.getByTestId('pro-card').screenshot({ path: path.join(process.env.SHOT_DIR, `plans-${scheme}-${size.width}.png`) });
-        const boxes = await price.locator('.plan-price-row, .plan-sub, .pf-price-row, .pf-save, .pf-count, .pf-pcard-pricebox > *').evaluateAll(nodes => nodes.map(node => { const box = node.getBoundingClientRect(); return { top: box.top, bottom: box.bottom, text: (node.textContent || '').slice(0, 30) }; }));
-        // Phones (swipe cards, 2026-12-04): the price and the countdown; computers: price, saving and countdown.
+        const boxes = await price.locator('.plan-price-row, .plan-sub, .pf-price-row, .pf-save, .pf-count, .pf-pcard-price, .pf-pcard-deal').evaluateAll(nodes => nodes.map(node => { const box = node.getBoundingClientRect(); return { top: box.top, bottom: box.bottom, text: (node.textContent || '').slice(0, 30) }; }));
+        // Phones (swipe cards, 2026-12-04): the price and the deal line; computers: price, saving and countdown.
         expect(boxes.length).toBeGreaterThanOrEqual(size.width < 744 ? 2 : 3);
         for (let index = 1; index < boxes.length; index++) expect(boxes[index].top, `${scheme} ${size.width} ${label}: ${boxes[index].text}`).toBeGreaterThanOrEqual(boxes[index - 1].bottom - 0.5);
         if (overlapScript) {
@@ -869,7 +869,7 @@ test('plans page from 1 Dec 2569: ฿169 shown, fee ฿19 and ฿188 to pay, no 
       await expect(page.getByTestId('pro-card').getByRole('button', { name: /^สมัคร Pro( รายเดือน)?$/ })).toBeVisible();
       await expect(page.getByTestId('pro-card')).toContainText('คลังเอกสาร 5 GB');
       if (process.env.SHOT_DIR) await page.getByTestId('pro-card').screenshot({ path: path.join(process.env.SHOT_DIR, `plans-december-${scheme}-${size.width}.png`) });
-      const boxes = await price.locator('.plan-price-row, .plan-sub, .pf-price-row, .pf-save, .pf-count, .pf-pcard-pricebox > *').evaluateAll(nodes => nodes.map(node => { const box = node.getBoundingClientRect(); return { top: box.top, bottom: box.bottom }; }));
+      const boxes = await price.locator('.plan-price-row, .plan-sub, .pf-price-row, .pf-save, .pf-count, .pf-pcard-price, .pf-pcard-deal').evaluateAll(nodes => nodes.map(node => { const box = node.getBoundingClientRect(); return { top: box.top, bottom: box.bottom }; }));
       for (let index = 1; index < boxes.length; index++) expect(boxes[index].top).toBeGreaterThanOrEqual(boxes[index - 1].bottom - 0.5);
       if (overlapScript) {
         const result = await page.evaluate(overlapScript) as { issues: { kind: string; a: string; b?: string }[] };
@@ -1050,20 +1050,30 @@ test('three plans side by side: short cards, the full table behind a button, no 
   await dots.nth(1).click();
   await expect.poll(async () => Math.round((await page.getByTestId('plus-card').boundingBox())!.x)).toBeLessThan(40);
   await expect(dots.nth(1)).toHaveAttribute('aria-current', 'true');
-  // Each card's whole list opens under it.
+  // Owner, round 2: each card fits one phone screen (over the bottom bar); the whole list opens in a sheet.
+  await page.getByTestId('plus-card').evaluate(el => el.scrollIntoView({ block: 'start' }));
+  for (const id of ['pro', 'plus', 'free']) expect((await page.getByTestId(`${id}-card`).boundingBox())!.height, id).toBeLessThanOrEqual(812 - 64 - 96);
   await expect(page.getByTestId('plus-details')).toHaveCount(0);
   await page.getByTestId('plus-more').click();
   const details = page.getByTestId('plus-details');
+  await expect(page.getByRole('dialog')).toBeVisible();
   await expect(details).toContainText('ส่งบิลหรือสลิปให้เลขาอ่านและเก็บ');
   await expect(details.locator('div', { hasText: 'ส่งบิลหรือสลิปให้เลขาอ่านและเก็บ' }).locator('dd')).toHaveText('50 ใบ');
-  await expect(page.getByTestId('plus-more')).toHaveText(/ซ่อนรายละเอียด/);
-  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'plans-swipe-open-375.png'), fullPage: true });
+  if (process.env.SHOT_DIR) { await page.waitForTimeout(700); await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'plans-swipe-open-375.png') }); }
+  await page.getByRole('button', { name: 'ปิดหน้าต่าง' }).click();
+  await expect(details).toHaveCount(0);
   // The whole table is open below on phones: a column per plan, เลขากระรอก in each outfit on top.
   const phoneTable = page.getByTestId('plan-compare').getByRole('table');
   await expect(page.getByTestId('compare-toggle')).toHaveCount(0);
   await expect(phoneTable.locator('.pf-cmp-char')).toHaveCount(3);
   await expect(phoneTable.getByRole('row', { name: /ส่งบิลหรือสลิป/ }).getByRole('cell')).toHaveText(['10 ใบ', '50 ใบ', 'ไม่จำกัด']);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  if (process.env.SHOT_DIR) for (const [index, id] of ['pro', 'plus', 'free'].entries()) {
+    await page.getByTestId('plan-tiers').evaluate(el => el.scrollIntoView({ block: 'start' }));
+    await dots.nth(index).click();
+    await page.waitForTimeout(900);
+    await page.screenshot({ path: path.join(process.env.SHOT_DIR, `plans-card-${id}-375.png`) });
+  }
   if (process.env.SHOT_DIR) for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await dots.nth(0).click();

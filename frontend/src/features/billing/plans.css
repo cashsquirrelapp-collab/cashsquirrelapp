@@ -480,56 +480,84 @@
    grey; เลขากระรอก large on a stage at the top of each card in the plan's official outfit; one CI button each; the card's
    full list behind ดูรายละเอียดทั้งหมด; dots under the cards; then the whole table, a column per plan. */
 .pf-swipe { margin: 22px -16px 0; }
-.pf-swipe-track { display: flex; gap: 12px; overflow-x: auto; padding: 4px 16px 8px; scroll-snap-type: x mandatory; scroll-padding: 0 16px; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.pf-swipe-track { display: flex; align-items: flex-start; gap: 12px; overflow-x: auto; padding: 4px 16px 8px; scroll-snap-type: x mandatory; scroll-padding: 0 16px; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
 .pf-swipe-track::-webkit-scrollbar { display: none; }
-.pf-swipe .pf-pcard { flex: 0 0 calc(100% - 44px); scroll-snap-align: center; scroll-snap-stop: always; padding: 12px 12px 16px; border-radius: 28px; }
-.pf-pcard-stage { position: relative; display: grid; place-items: end center; height: 168px; overflow: hidden; border-radius: 20px; background: color-mix(in srgb, var(--t-ink) 6%, transparent); }
-.pf-pcard.is-pro .pf-pcard-stage { background: #3A2419; box-shadow: inset 0 0 0 1px rgba(255, 209, 102, 0.18); }
-.pf-pcard[data-tier="plus"] .pf-pcard-stage { background: #FFF1E8; }
-.dark .pf-pcard[data-tier="plus"] .pf-pcard-stage { background: rgba(255, 255, 255, 0.06); }
-.pf-pcard-char { width: 158px; height: auto; margin-bottom: -6px; pointer-events: none; }
-.pf-pcard-ribbon { position: absolute; top: 12px; left: 12px; padding: 3px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; line-height: 1.55; }
-.pf-pcard-ribbon.is-pro { background: #FFD166; color: #2A1A14; }
-.pf-pcard-ribbon.is-plus { background: #E65F2B; color: #FFFFFF; }
-.pf-pcard-ribbon.is-free { background: var(--t-chip); color: var(--t-soft); }
-.pf-pcard-for { margin: 14px 8px 0; color: var(--t-mark); font-size: 13.5px; font-weight: 600; line-height: 1.5; text-align: center; }
-.pf-pcard[data-tier="free"] .pf-pcard-for { color: #C24A16; }
-.dark .pf-pcard[data-tier="free"] .pf-pcard-for { color: #FF9A6B; }
-.pf-pcard-name { margin: 2px 0 0; color: var(--t-ink); font-size: 28px; font-weight: 700; line-height: 1.3; text-align: center; }
-.pf-pcard.is-pro .pf-pcard-name { color: #FFD166; }
-.pf-pcard-pricebox { display: flex; flex-direction: column; align-items: center; margin-top: 2px; }
-.pf-pcard-price { display: flex; align-items: baseline; justify-content: center; gap: 0 8px; margin: 0; white-space: nowrap; }
-.pf-pcard-figure { font-family: 'IBM Plex Sans', var(--font-sans); color: var(--t-ink); font-size: 40px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }
-.pf-pcard .plan-per, .pf-pcard .plan-was { color: var(--t-soft); }
-.pf-pcard.is-pro .pf-save { background: rgba(255, 209, 102, 0.14); color: #FFD166; }
-.pf-pcard .pf-actions { margin-top: 0; padding: 14px 4px 0; }
-.pf-pcard .pf-pcard-more { margin-top: auto; padding-top: 8px; }
-.pf-pcard .pf-usage { margin: 12px 4px 0; background: var(--t-chip); color: var(--t-soft); }
-.pf-pcard .pf-status { margin: 12px 4px 0; }
-.pf-pcard-key { display: flex; align-items: center; gap: 12px; margin: 16px 4px 0; padding: 12px 14px; border-radius: 18px; background: var(--t-chip); }
-.pf-pcard.is-pro .pf-pcard-key { background: rgba(255, 209, 102, 0.12); box-shadow: inset 0 0 0 1px rgba(255, 209, 102, 0.28); }
-.pf-pcard[data-tier="plus"] .pf-pcard-key { background: #FFF6F0; box-shadow: inset 0 0 0 1px #F3D3BF; }
-.dark .pf-pcard[data-tier="plus"] .pf-pcard-key { background: rgba(255, 255, 255, 0.06); box-shadow: none; }
-.pf-pcard-key-icon { display: grid; flex: none; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #E65F2B; color: #FFFFFF; }
-.pf-pcard.is-pro .pf-pcard-key-icon { background: #FFD166; color: #2A1A14; }
-.pf-pcard-key b { display: block; color: var(--t-ink); font-size: 14.5px; font-weight: 600; line-height: 1.5; }
-.pf-pcard-key small { display: block; margin-top: 1px; color: var(--t-soft); font-size: 12.5px; line-height: 1.5; }
-.pf-pcard-checks { display: grid; gap: 8px; margin: 14px 8px 0; padding: 0; list-style: none; }
-.pf-pcard-checks li { display: flex; align-items: flex-start; gap: 10px; color: var(--t-ink); font-size: 14px; line-height: 1.5; }
-.pf-pcard-checks svg { flex: none; margin-top: 2px; color: var(--t-mark); }
-.pf-pcard[data-tier="free"] .pf-pcard-checks svg { color: #E65F2B; }
-.pf-pcard-all { margin: 14px 4px 0; padding: 4px 14px; border-radius: 18px; background: var(--t-chip); }
-.pf-pcard-all > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; }
-.pf-pcard-all > div + div { border-top: 1px dashed color-mix(in srgb, var(--t-ink) 16%, transparent); }
-.pf-pcard-all dt { min-width: 0; color: var(--t-soft); font-size: 13.5px; line-height: 1.5; }
-.pf-pcard-all dd { flex: none; max-width: 48%; margin: 0; color: var(--t-ink); font-size: 14px; font-weight: 600; line-height: 1.5; text-align: right; }
-.pf-pcard-all dd svg { display: inline-block; color: var(--t-mark); }
-.pf-pcard-all .is-off dd svg { color: var(--t-soft); opacity: 0.6; }
-.pf-pcard[data-tier="free"] .pf-pcard-all dd svg { color: #E65F2B; }
-.pf-pcard-more { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 44px; margin-top: 8px; border: 0; background: none; color: var(--t-ink); font: inherit; font-size: 14px; font-weight: 600; line-height: 1.5; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
-.pf-pcard-more svg { transition: transform 0.2s; }
-.pf-pcard-more svg.is-open { transform: rotate(180deg); }
-.pf-pcard-more:focus-visible { outline: 2px solid #E65F2B; outline-offset: 2px; border-radius: 10px; }
+.pf-swipe .pf-pcard { flex: 0 0 calc(100% - 40px); scroll-snap-align: center; scroll-snap-stop: always; overflow: hidden; padding: 8px 8px 6px; border: 0; border-radius: 30px;
+  background: #FFFFFF; box-shadow: 0 1px 0 rgba(28, 25, 23, 0.04), 0 18px 40px -18px rgba(120, 52, 20, 0.35), inset 0 0 0 1px rgba(230, 95, 43, 0.12); }
+.dark .pf-swipe .pf-pcard { background: #211C19; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
+.pf-swipe .pf-pcard.is-pro { background: linear-gradient(180deg, #24140E 0%, #170D09 100%); box-shadow: 0 22px 46px -18px rgba(194, 82, 30, 0.6), inset 0 0 0 1px rgba(255, 209, 102, 0.32); }
+
+/* The hero: the plan's gradient, name and price on the left, เลขากระรอก on the right. */
+.pf-pcard-hero { position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: 190px; overflow: hidden; padding: 16px 16px 14px; border-radius: 24px; }
+.pf-pcard-hero > * { position: relative; z-index: 1; }
+.pf-pcard[data-tier="free"] .pf-pcard-hero { background: linear-gradient(150deg, #FFF8F2 0%, #FFE9DB 55%, #FBD3BC 100%); }
+.dark .pf-pcard[data-tier="free"] .pf-pcard-hero { background: linear-gradient(150deg, #3A2D27 0%, #2C221E 100%); }
+.pf-pcard[data-tier="plus"] .pf-pcard-hero { background: linear-gradient(150deg, #FFA466 0%, #F2692C 48%, #C2441A 100%); }
+.pf-pcard.is-pro .pf-pcard-hero { background: linear-gradient(150deg, #4A2416 0%, #7A3217 50%, #C9561F 100%); box-shadow: inset 0 0 0 1px rgba(255, 209, 102, 0.22); }
+.pf-pcard-glow { position: absolute !important; z-index: 0 !important; right: -60px; top: -70px; width: 240px; height: 240px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0)); }
+.pf-pcard.is-pro .pf-pcard-glow { background: radial-gradient(closest-side, rgba(255, 199, 92, 0.6), rgba(255, 199, 92, 0)); }
+.pf-pcard[data-tier="free"] .pf-pcard-glow { background: radial-gradient(closest-side, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0)); }
+.pf-pcard-head { display: flex; flex-direction: column; align-items: flex-start; max-width: 62%; }
+.pf-pcard-char { position: absolute !important; right: -14px; bottom: -14px; width: 150px; height: auto; pointer-events: none; filter: drop-shadow(0 12px 18px rgba(40, 14, 4, 0.35)); }
+.pf-pcard-hero:has(.pf-pcard-count) .pf-pcard-char { bottom: 46px; width: 132px; }
+.pf-pcard-ribbon { padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 1.55; }
+.pf-pcard-ribbon.is-pro { background: linear-gradient(90deg, #FFE7A3, #FFC24D); color: #3A1E10; }
+.pf-pcard-ribbon.is-plus { background: rgba(255, 255, 255, 0.22); color: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45); }
+.pf-pcard-ribbon.is-free { background: #FFFFFF; color: #C24A16; }
+.dark .pf-pcard-ribbon.is-free { background: rgba(255, 255, 255, 0.1); color: #FF9A6B; }
+.pf-pcard-name { margin: 6px 0 0; color: #1C1917; font-size: 30px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; }
+.dark .pf-pcard[data-tier="free"] .pf-pcard-name { color: #FFFFFF; }
+.pf-pcard[data-tier="plus"] .pf-pcard-name { color: #FFFFFF; }
+.pf-pcard.is-pro .pf-pcard-name { background: linear-gradient(90deg, #FFF1C9 0%, #FFC24D 60%, #FFE7A3 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.pf-pcard-for { margin: 0; color: #7A4A33; font-size: 13px; font-weight: 500; line-height: 1.5; }
+.dark .pf-pcard[data-tier="free"] .pf-pcard-for { color: #E7C9B8; }
+.pf-pcard[data-tier="plus"] .pf-pcard-for, .pf-pcard.is-pro .pf-pcard-for { color: rgba(255, 255, 255, 0.86); }
+.pf-pcard-pricebox { margin-top: 8px; }
+.pf-pcard-price { display: flex; align-items: baseline; gap: 0 6px; margin: 0; white-space: nowrap; }
+.pf-pcard-figure { font-family: 'IBM Plex Sans', var(--font-sans); color: #1C1917; font-size: 36px; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; }
+.dark .pf-pcard[data-tier="free"] .pf-pcard-figure { color: #FFFFFF; }
+.pf-pcard[data-tier="plus"] .pf-pcard-figure, .pf-pcard.is-pro .pf-pcard-figure { color: #FFFFFF; }
+.pf-pcard .plan-per { color: #7A4A33; font-size: 14px; }
+.pf-pcard[data-tier="plus"] .plan-per, .pf-pcard.is-pro .plan-per { color: rgba(255, 255, 255, 0.8); }
+.pf-pcard-deal { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0 0; }
+.pf-pcard .plan-was { color: rgba(255, 255, 255, 0.7); font-size: 14px; }
+.pf-pcard-save { padding: 1px 9px; border-radius: 999px; background: rgba(255, 209, 102, 0.22); color: #FFE7A3; font-size: 12px; font-weight: 600; line-height: 1.6; box-shadow: inset 0 0 0 1px rgba(255, 209, 102, 0.4); }
+.pf-pcard-count.pf-count { justify-content: space-between; margin-top: 12px; padding: 6px 8px 6px 12px; border-radius: 14px; background: rgba(20, 8, 4, 0.38); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: inset 0 0 0 1px rgba(255, 209, 102, 0.18); }
+.pf-pcard-count .pf-count-label { color: #FFE7A3; font-size: 12px; }
+.pf-pcard-count .pf-count-chip { padding: 2px 6px; background: rgba(255, 255, 255, 0.95); color: #1C1917; font-size: 14px; }
+.pf-pcard-count .pf-count-colon { color: #FFD166; }
+
+/* Body: three short points, the buttons, then the full list in a sheet. */
+.pf-pcard .pf-usage { margin: 10px 6px 0; padding: 6px 10px; background: var(--t-chip); color: var(--t-soft); font-size: 13px; }
+.pf-pcard .pf-status { margin: 10px 6px 0; }
+.pf-pcard-checks { display: grid; gap: 7px; margin: 14px 10px 0; padding: 0; list-style: none; }
+.pf-pcard-checks li { display: flex; align-items: center; gap: 10px; min-width: 0; color: #1C1917; font-size: 14px; line-height: 1.45; }
+.dark .pf-pcard-checks li, .pf-pcard.is-pro .pf-pcard-checks li { color: #FFFFFF; }
+.pf-pcard-checks li.is-key { font-weight: 600; }
+.pf-pcard-key-icon, .pf-pcard-tick { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; }
+.pf-pcard-key-icon { background: linear-gradient(150deg, #FF8A4C, #E65F2B); color: #FFFFFF; }
+.pf-pcard.is-pro .pf-pcard-key-icon { background: linear-gradient(150deg, #FFE7A3, #FFC24D); color: #3A1E10; }
+.pf-pcard-tick { background: #FFEDE2; color: #E65F2B; }
+.dark .pf-pcard-tick { background: rgba(230, 95, 43, 0.18); color: #FF9A6B; }
+.pf-pcard.is-pro .pf-pcard-tick { background: rgba(255, 209, 102, 0.16); color: #FFD166; }
+.pf-pcard .pf-actions { gap: 8px; margin-top: 0; padding: 14px 6px 0; }
+.pf-pcard .pf-actions button { min-height: 48px; }
+.pf-pcard.is-pro .pf-actions > button:first-child, .pf-pcard[data-tier="plus"] .pf-actions > button:first-child { background: linear-gradient(135deg, #FF8A4C 0%, #E65F2B 55%, #C9461A 100%); }
+.pf-pcard .pf-tier-now { display: grid; place-items: center; min-height: 48px; border-radius: 16px; background: var(--t-chip); }
+.pf-pcard-more { display: flex; align-items: center; justify-content: center; gap: 2px; width: 100%; min-height: 42px; margin-top: 2px; border: 0; background: none; color: var(--t-soft); font: inherit; font-size: 13.5px; font-weight: 600; line-height: 1.5; cursor: pointer; }
+.pf-pcard.is-pro .pf-pcard-more { color: #FFD166; }
+.pf-pcard-more:focus-visible { outline: 2px solid #E65F2B; outline-offset: -2px; border-radius: 12px; }
+
+/* The sheet with every line of one plan. */
+.pf-sheet-note { margin: 0 0 12px; color: var(--muted); font-size: 14px; line-height: 1.55; }
+.pf-pcard-all { margin: 0; padding: 4px 14px; border-radius: 18px; background: color-mix(in srgb, var(--text) 4%, transparent); }
+.pf-pcard-all > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
+.pf-pcard-all > div + div { border-top: 1px solid color-mix(in srgb, var(--text) 9%, transparent); }
+.pf-pcard-all dt { min-width: 0; color: var(--text); font-size: 14px; line-height: 1.5; }
+.pf-pcard-all dd { flex: none; max-width: 46%; margin: 0; color: var(--text); font-size: 14px; font-weight: 600; line-height: 1.5; text-align: right; }
+.pf-pcard-all dd svg { display: inline-block; color: #E65F2B; }
+.pf-pcard-all .is-off dt, .pf-pcard-all .is-off dd svg { color: var(--muted); opacity: 0.7; }
 .pf-dots { display: flex; justify-content: center; gap: 6px; margin-top: 10px; }
 .pf-dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--text) 18%, transparent); cursor: pointer; transition: width 0.2s, background 0.2s; }
 .pf-dots button.is-on { width: 24px; background: #E65F2B; }

@@ -2,13 +2,14 @@ import { uiPrimaryButton } from '../../components/ui/uiStyles';
 import PageHeader from '../../components/ui/PageHeader';
 import React from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { BellRing, Calculator, Check, ChevronDown, Clock3, Coffee, FileSpreadsheet, FileText, FolderOpen, Infinity, Minus, NotebookPen, Palette, QrCode, Receipt, Layers } from 'lucide-react';
+import { BellRing, Calculator, Check, ChevronDown, ChevronRight, Clock3, Coffee, FileSpreadsheet, FileText, FolderOpen, Infinity, Minus, NotebookPen, Palette, QrCode, Receipt, Layers } from 'lucide-react';
 import './plans.css';
 import { dateLocale } from '../../utils';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { PLUS_PRICE, PRO_CHECKOUT_OPEN, PRO_PERIODS_ON_SALE, formatBaht, proPriceDetails, type ProPeriod } from '../../../../shared/proPricing';
 import { PLAN_LIMITS, paidTierOfPlan, spaceLabel, type PaidTier } from '../../../../shared/plans';
 import { PromoCountdownChips, useMonthPromoRunning } from './promoNotice';
+import { MobileSheet } from '../mobile/MobileHome';
 
 import { tr } from '../../i18n/tr';
 // The membership page (owner's briefs, 2026-10-20): one price card at the owner's prices (shared/proPricing.ts).
@@ -275,26 +276,34 @@ export const PlansTab: React.FC<PlansTabProps> = ({
           }}>
             {tierCards.map(card => {
               const key = PHONE_KEY[card.id];
-              const open = Boolean(openDetails[card.id]);
-              const checks = card.lines.filter((_, index) => !(index === 0 && card.id !== 'free')).slice(0, 2);
+              const checks = card.lines.filter((line, index) => !(index === 0 && card.id !== 'free') && line !== tr(key.title)).slice(0, 2);
               return (
                 <article key={card.id} className={`pf-tier pf-pcard${card.id === 'pro' ? ' is-pro' : ''}${card.current ? ' is-current' : ''}`} data-testid={`${card.id}-card`} data-tier={card.id} data-period={card.id === 'pro' ? shownPeriodPro : 'month'}>
-                  {/* เลขากระรอก in the plan's official outfit (scripts/line-plan-outfits, never redrawn), large, on its own stage. */}
-                  <div className="pf-pcard-stage">
-                    <span className={`pf-pcard-ribbon is-${card.id}`}>{card.id === 'pro' ? tr('แนะนำ') : card.id === 'plus' ? tr('ยอดนิยม') : tr('เริ่มต้น')}</span>
+                  {/* Owner, 2026-12-04 round 2: "พอดีจอ ... เกรเดียนได้ ... ดูมีมูลค่า ไฮโซ เจนซี", details behind a button. One phone screen
+                      per card: a gradient hero with name and price beside เลขากระรอก in the plan's outfit (never redrawn), three
+                      short points, the buttons, then the full list in a sheet. */}
+                  <div className="pf-pcard-hero" data-testid={card.id === 'free' ? 'free-price' : card.id === 'plus' ? 'plus-price' : 'pro-price'}>
+                    <span aria-hidden="true" className="pf-pcard-glow" />
+                    <div className="pf-pcard-head">
+                      <span className={`pf-pcard-ribbon is-${card.id}`}>{card.id === 'pro' ? tr('แนะนำ') : card.id === 'plus' ? tr('ยอดนิยม') : tr('เริ่มต้น')}</span>
+                      <h3 className="pf-pcard-name" id={card.id === 'pro' ? 'pro-plan-title' : undefined}>{card.name}</h3>
+                      <p className="pf-pcard-for">{card.lead}</p>
+                      <div className="pf-pcard-pricebox">
+                        <p className="pf-pcard-price">
+                          <span className="plan-figure pf-pcard-figure">{card.id === 'free' ? tr('ฟรี') : <><span className="pf-currency">{tr('฿')}</span>{card.price.toLocaleString('en-US')}</>}</span>
+                          {card.id !== 'free' && <span className="plan-per">{t(`plans.${card.id === 'pro' ? shownPeriodPro : 'month'}PerShort`)}</span>}
+                        </p>
+                        {(card.was || (card.id === 'pro' && proPrice.saving > 0)) && (
+                          <p className="pf-pcard-deal">
+                            {card.was && <s className="plan-was"><span className="sr-only">{t('plans.regularPrice')} </span>{card.was}</s>}
+                            {card.id === 'pro' && proPrice.saving > 0 && <span className="pf-pcard-save">{period === 'month' ? tr('ประหยัด {0} ทุกเดือน', formatBaht(proPrice.saving))
+                              : <>{t('plans.averagePerMonthShort', { price: formatBaht(proPrice.average, 2) })} · {t('plans.savingText', { amount: formatBaht(proPrice.saving), pct: String(proPrice.savingPct) })}</>}</span>}
+                          </p>
+                        )}
+                      </div>
+                    </div>
                     <img className={`pf-pcard-char is-${card.id}`} src={`/plans/outfit-${card.id}-v1.png`} alt="" aria-hidden="true" width={520} height={515} decoding="async" />
-                  </div>
-                  <p className="pf-pcard-for">{card.lead}</p>
-                  <h3 className="pf-pcard-name" id={card.id === 'pro' ? 'pro-plan-title' : undefined}>{card.name}</h3>
-                  <div className="pf-pcard-pricebox" data-testid={card.id === 'free' ? 'free-price' : card.id === 'plus' ? 'plus-price' : 'pro-price'}>
-                    <p className="pf-pcard-price">
-                      {card.was && <s className="plan-was"><span className="sr-only">{t('plans.regularPrice')} </span>{card.was}</s>}
-                      <span className="plan-figure pf-pcard-figure">{card.id === 'free' ? tr('ฟรี') : <><span className="pf-currency">{tr('฿')}</span>{card.price.toLocaleString('en-US')}</>}</span>
-                      {card.id !== 'free' && <span className="plan-per">{t(`plans.${card.id === 'pro' ? shownPeriodPro : 'month'}PerShort`)}</span>}
-                    </p>
-                    {card.id === 'pro' && proPrice.saving > 0 && <p className="pf-save">{period === 'month' ? tr('ประหยัด {0} ทุกเดือน', formatBaht(proPrice.saving))
-                      : <>{t('plans.averagePerMonthShort', { price: formatBaht(proPrice.average, 2) })} · {t('plans.savingText', { amount: formatBaht(proPrice.saving), pct: String(proPrice.savingPct) })}</>}</p>}
-                    {card.id === 'pro' && period === 'month' && promoRunning && canBuy && !memberTier && !isProBanned && !hasOpenManagedSubscription && <PromoCountdownChips className="mt-2" />}
+                    {card.id === 'pro' && period === 'month' && promoRunning && canBuy && !memberTier && !isProBanned && !hasOpenManagedSubscription && <PromoCountdownChips className="pf-pcard-count" />}
                   </div>
                   {card.current && card.id !== 'pro' && billUsage && billUsage.limit !== null && (
                     <p className="pf-usage" data-testid="bill-usage">{tr('เดือนนี้ใช้ไป {0} จาก {1} ใบ', Math.min(billUsage.used, billUsage.limit), billUsage.limit)}</p>
@@ -305,39 +314,40 @@ export const PlansTab: React.FC<PlansTabProps> = ({
                       <span className="min-w-0">{statusText}</span>
                     </p>
                   )}
+                  <ul className="pf-pcard-checks">
+                    <li className="is-key"><span className="pf-pcard-key-icon" aria-hidden="true"><key.icon size={15} strokeWidth={2.3} /></span>{tr(key.title)}</li>
+                    {checks.map(line => <li key={line}><span className="pf-pcard-tick" aria-hidden="true"><Check size={13} strokeWidth={3} /></span>{line}</li>)}
+                  </ul>
                   <div className="pf-actions" data-testid={`${card.id}-actions`}>
                     {card.id === 'free'
                       ? <span className="pf-tier-now">{card.current ? tr('แพ็กเกจที่ใช้อยู่') : tr('ใช้ฟรีตลอด')}</span>
                       : actionsOf(card.id === 'pro' ? shownPeriodPro : 'month', card.id)}
                   </div>
-                  <div className="pf-pcard-key">
-                    <span className="pf-pcard-key-icon" aria-hidden="true"><key.icon size={20} strokeWidth={2.1} /></span>
-                    <span><b>{tr(key.title)}</b><small>{tr(key.note)}</small></span>
-                  </div>
-                  <ul className="pf-pcard-checks">
-                    {checks.map(line => <li key={line}><Check size={17} strokeWidth={2.6} aria-hidden />{line}</li>)}
-                  </ul>
-                  {open && (
-                    <dl className="pf-pcard-all" id={`pf-all-${card.id}`} data-testid={`${card.id}-details`}>
-                      {compareRows().map(row => {
-                        const value = row.cells[PLAN_INDEX[card.id]];
-                        return (
-                          <div key={row.label} className={value === false ? 'is-off' : undefined}>
-                            <dt>{row.label}</dt>
-                            <dd>{value === true ? <><Check size={16} strokeWidth={2.6} aria-hidden /><span className="sr-only">{tr('มี')}</span></> : value === false ? <><Minus size={15} strokeWidth={2.2} aria-hidden /><span className="sr-only">{tr('ไม่มี')}</span></> : value}</dd>
-                          </div>
-                        );
-                      })}
-                    </dl>
-                  )}
-                  <button type="button" className="pf-pcard-more" aria-expanded={open} aria-controls={`pf-all-${card.id}`} data-testid={`${card.id}-more`}
-                    onClick={() => setOpenDetails(state => ({ ...state, [card.id]: !state[card.id] }))}>
-                    {open ? tr('ซ่อนรายละเอียด') : tr('ดูรายละเอียดทั้งหมด')}<ChevronDown size={16} strokeWidth={2.2} aria-hidden className={open ? 'is-open' : undefined} />
+                  <button type="button" className="pf-pcard-more" aria-haspopup="dialog" data-testid={`${card.id}-more`}
+                    onClick={() => setOpenDetails({ [card.id]: true })}>
+                    {tr('ดูรายละเอียดเพิ่มเติม')}<ChevronRight size={16} strokeWidth={2.4} aria-hidden />
                   </button>
                 </article>
               );
             })}
           </div>
+          {tierCards.filter(card => openDetails[card.id]).map(card => (
+            <MobileSheet key={card.id} title={tr('แพ็กเกจ {0} ได้อะไรบ้าง', card.name)} onClose={() => setOpenDetails({})}>
+              <div className={`pf-sheet is-${card.id}`}>
+                <dl className="pf-pcard-all" data-testid={`${card.id}-details`}>
+                  {compareRows().map(row => {
+                    const value = row.cells[PLAN_INDEX[card.id]];
+                    return (
+                      <div key={row.label} className={value === false ? 'is-off' : undefined}>
+                        <dt>{row.label}</dt>
+                        <dd>{value === true ? <><Check size={16} strokeWidth={2.6} aria-hidden /><span className="sr-only">{tr('มี')}</span></> : value === false ? <><Minus size={15} strokeWidth={2.2} aria-hidden /><span className="sr-only">{tr('ไม่มี')}</span></> : value}</dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+              </div>
+            </MobileSheet>
+          ))}
           {tierCards.length > 1 && (
             <div className="pf-dots" role="group" aria-label={tr('เลือกแพ็กเกจ')}>
               {tierCards.map((card, index) => (
