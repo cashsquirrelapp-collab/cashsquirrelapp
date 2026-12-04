@@ -54,7 +54,7 @@ test('two bills or fewer left: said under the answer; Pro never sees a count (ow
   assert.deepEqual(billUsage('pro', { month: '2026-12', bills: 3, excel: 0 }), { used: 3, limit: null });
 });
 
-test('a full month answers with ดูแพ็กเกจ; a read that breaks on our side gives the bill back', async () => {
+test('a full month offers Plus and Pro in the chat; a read that breaks on our side gives the bill back', async () => {
   const { handleMessage } = await import('../backend/src/ai/service.ts');
   const { aiConfig } = await import('../backend/src/ai/config.ts');
   const month = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 7);
@@ -72,7 +72,8 @@ test('a full month answers with ดูแพ็กเกจ; a read that breaks 
   const broken = (async () => new Response('{}', { status: 503 })) as unknown as typeof fetch;
   const full = await handleMessage(db(10), { config, fetchImpl: broken }, 'u1', { plan: 'trial', free: true }, { text: 'บิลนี้', attachments: [picture] });
   assert.match(full.text, /ครบ 10 ใบแล้ว/);
-  assert.deepEqual(full.cards, [{ kind: 'navigation', label: 'ดูแพ็กเกจ', path: '/plans', autoOpen: false }]);
+  // Plus and Pro offered right in the chat (owner, 2026-12-04); LINE turns this card into its plan cards.
+  assert.deepEqual(full.cards, [{ kind: 'upgrade', what: 'bills', tiers: ['plus', 'pro'] }]);
   assert.equal(saves.length, 0);
   await assert.rejects(() => handleMessage(db(4), { config, fetchImpl: broken }, 'u1', { plan: 'trial', free: true }, { text: 'บิลนี้', attachments: [picture] }));
   assert.deepEqual(saves, [{ bills: 5 }, { bills: 4 }]);

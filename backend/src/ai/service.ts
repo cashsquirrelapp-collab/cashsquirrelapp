@@ -465,8 +465,8 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     if (filesRefused) {
       reply = { route: 'chat', handedOff: false, calls: [], costUsd: 0, billableUsd: 0, overheadUsd: 0, tokens: 0, promptVersion: PROMPT_VERSION,
         text: filesRefused,
-        // ดูแพ็กเกจ under the refusal (owner, 2026-12-04); LINE turns a plans link into the plan cards (lineBridge.ts).
-        cards: fileTier === 'pro' ? [] : [{ kind: 'navigation', label: 'ดูแพ็กเกจ', path: '/plans', autoOpen: false }],
+        // Plus / Pro offered right in the chat (owner, 2026-12-04); LINE shows its plan cards for it (lineBridge.ts).
+        cards: fileTier === 'pro' ? [] : [{ kind: 'upgrade', what: /บิล/.test(filesRefused) ? 'bills' : 'excel', tiers: fileTier === 'free' ? ['plus', 'pro'] : ['pro'] }],
         routing: routingRecord(decideRoute({ text: input.text }, config.routingPolicy ?? 'v2'), { tier: 'direct', reason: 'file_quota', outcome: 'direct' }) };
     } else if (entry) {
       const cards = 'cleared' in entry ? [] : entry.cards;

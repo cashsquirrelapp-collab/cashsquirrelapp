@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, ArrowDown, ArrowUp, ArrowUpRight, BarChart3, BookOpen, Briefcase, Check, CheckCircle2, ChevronRight, Copy, FileText, FolderOpen, Landmark, ListChecks, Loader2, MessageSquareText, Pencil, Send, Table2, UserRound, Wallet, X } from 'lucide-react';
+import { AlertCircle, ArrowDown, ArrowUp, ArrowUpRight, BarChart3, BookOpen, Briefcase, Check, CheckCircle2, ChevronRight, Copy, FileText, FolderOpen, Landmark, ListChecks, Loader2, MessageSquareText, Pencil, Send, Sparkles, Table2, UserRound, Wallet, X } from 'lucide-react';
 import { VAULT_KIND_LABEL } from '../../../../shared/vault';
 import { VAULT_ATTACHED_EVENT, VAULT_ATTACH_EVENT, asFile, chatFileFor, type VaultAttachRequest } from './chatFiles';
 import { saveAccountName } from './accountName';
@@ -8,7 +8,9 @@ import { partyAnswer, paymentAnswer, thaiDateAnswer, type AskQuestion, type Part
 import { SheetActions, SheetDoneBlock, SheetPreviewBlock, useSheetRow, type SheetPhase } from '../labs/SheetRowCard';
 import { SheetAskCardView } from '../labs/SheetChatAsk';
 import { SheetBatchPanel } from '../labs/SheetBatchPanel';
-import { isPendingConfirm, type ChatCard, type ConfirmCard, type DocumentCard, type EditField, type MoneyChartCard, type OfficialLinkCard, type ProjectCard, type QuestionsCard, type RenameCard, type SummaryCard, type AttachCard, type SourcesCard, type MessageDraftCard } from './assistantMock';
+import { isPendingConfirm, type ChatCard, type ConfirmCard, type DocumentCard, type EditField, type MoneyChartCard, type OfficialLinkCard, type ProjectCard, type QuestionsCard, type RenameCard, type SummaryCard, type AttachCard, type SourcesCard, type MessageDraftCard, type UpgradeCard } from './assistantMock';
+import { PLAN_LIMITS } from '../../../../shared/plans';
+import { PLUS_PRICE, formatBaht, proPriceDetails } from '../../../../shared/proPricing';
 import { formatTHB } from '../../../../shared/thb';
 import { isValidWhtRate } from '../../../../shared/wht';
 import { dateLocale } from '../../utils';
@@ -151,6 +153,42 @@ function Sources({ card }: { card: SourcesCard }) {
 }
 
 /** A message to copy and send yourself (2026-11-02: "ช่วยทวงเงิน"): the words as they will be read, and one copy button. */
+// Past the month's count, the next plans offered right in the chat (owner, 2026-12-04: "แนะนำให้เติมโปรหรือเติมพลัสเลยในแชท"):
+// each plan its name, what it gives for this, its price and a button into the plans page with that plan chosen. Formal
+// grouped rows like the system apps; CI orange buttons, flat colours.
+function Upgrade({ card, onNavigate }: { card: UpgradeCard; onNavigate: (path: string) => void }) {
+  const tiers = card.tiers.filter(tier => tier === 'plus' || tier === 'pro');
+  if (!tiers.length) return null;
+  const give = (tier: 'plus' | 'pro') => {
+    const limits = PLAN_LIMITS[tier];
+    if (card.what === 'excel') return tr("นำเข้า Excel {0} ไฟล์/เดือน", limits.excelImportsPerMonth);
+    if (card.what === 'tokens') return tier === 'pro' ? tr("ถามเลขาได้มากที่สุด พร้อมผู้ช่วยภาษี") : tr("ถามเลขาได้มากขึ้น ออกเอกสารไม่จำกัด");
+    return limits.billReadsPerMonth === null ? tr("ส่งบิลและสลิปได้ไม่จำกัด") : tr("ส่งบิลหรือสลิป {0} ใบ/เดือน", limits.billReadsPerMonth);
+  };
+  const price = (tier: 'plus' | 'pro') => (tier === 'plus' ? PLUS_PRICE.price : proPriceDetails('month').price);
+  const title = card.what === 'excel' ? tr("นำเข้าไฟล์ต่อได้ทันทีเมื่ออัปเกรด") : card.what === 'tokens' ? tr("ถามเลขาต่อได้ทันทีเมื่ออัปเกรด") : tr("ส่งบิลต่อได้ทันทีเมื่ออัปเกรด");
+  return (
+    <div className="asx-upgrade" data-testid="chat-upgrade">
+      <div className="asx-upgrade-head"><span className="asx-upgrade-icon" aria-hidden="true"><Sparkles size={16} strokeWidth={2} /></span><b>{title}</b></div>
+      <ul className="asx-upgrade-list">
+        {tiers.map(tier => (
+          <li key={tier} className={`asx-upgrade-row is-${tier}`} data-tier={tier}>
+            <div className="asx-upgrade-what">
+              <b>{tier === 'pro' ? 'Pro' : 'Plus'}{tier === 'pro' && tiers.length > 1 && <span className="asx-upgrade-badge">{tr("แนะนำ")}</span>}</b>
+              <span>{give(tier)}</span>
+            </div>
+            <div className="asx-upgrade-buy">
+              <span className="asx-upgrade-price">{formatBaht(price(tier))}<small>{tr("/เดือน")}</small></span>
+              <button type="button" className="asx-pill-btn is-primary" onClick={() => onNavigate(`/plans?tier=${tier}`)}>{tier === 'pro' ? tr("สมัคร Pro") : tr("สมัคร Plus")}</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <button type="button" className="asx-upgrade-all" onClick={() => onNavigate('/plans')}>{tr("ดูแพ็กเกจทั้งหมด")}<ChevronRight size={14} aria-hidden="true" /></button>
+    </div>
+  );
+}
+
 function MessageDraft({ card }: { card: MessageDraftCard }) {
   const [copied, setCopied] = React.useState<'idle' | 'done' | 'failed'>('idle');
   const copy = async () => {
@@ -1130,6 +1168,7 @@ function CardBody({ card, confirmState, confirmedPath, onConfirm, onCancel, onNa
   onRevise?: (card: ConfirmCard, edits: Record<string, string>) => Promise<void>; onAsk?: (text: string) => void;
 }) {
   switch (card.kind) {
+    case 'upgrade': return <Upgrade card={card} onNavigate={onNavigate} />;
     case 'navigation': return <button type="button" className="asx-pill-btn asx-feature-link" onClick={() => onNavigate(card.path)}>{card.label}<ArrowUpRight size={14} aria-hidden="true" /></button>;
     case 'project': return <Project card={card} onNavigate={onNavigate} />;
     case 'document': return <Document card={card} onNavigate={onNavigate} />;

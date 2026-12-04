@@ -263,7 +263,9 @@ export function createLiveTransport(options: { account: string; status: Assistan
         if (status === 402 || status === 403 || (status === 503 && code !== 'ai_provider') || code?.startsWith('ai_file')) {
           const used = code === 'ai_tokens_used' || code === 'ai_trial_used' ? balance.remaining : 0;
           balance = { ...balance, remaining: balance.remaining - used };
-          return { text: (error as Error).message, tokensUsed: used };
+          // A free account out of questions gets Plus and Pro offered right under the answer (owner, 2026-12-04).
+          const cards: ChatCard[] | undefined = code === 'ai_trial_used' ? [{ kind: 'upgrade', what: 'tokens', tiers: ['plus', 'pro'] }] : undefined;
+          return { text: (error as Error).message, tokensUsed: used, ...(cards ? { cards } : {}) };
         }
         throw new AssistantRequestError((error as Error).message || 'offline');
       }

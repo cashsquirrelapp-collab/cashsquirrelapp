@@ -58,7 +58,7 @@ export interface LineBridgeDeps {
 
 /** An account without a paid plan: free tokens, a gift, given tokens, or a paid plan that has ended. */
 const unpaid = (plan: PlanInfo) => plan.plan === 'trial' || plan.plan === 'lapsed';
-const isPlansLink = (card: AssistantCard) => card.kind === 'navigation' && /^\/plans(?:[/?#]|$)/.test(card.path);
+const isPlansLink = (card: AssistantCard) => card.kind === 'upgrade' || (card.kind === 'navigation' && /^\/plans(?:[/?#]|$)/.test(card.path));
 
 /**
  * LINE's answer has to go out inside the Worker's background time (about 30 s after LINE gets its 200; see

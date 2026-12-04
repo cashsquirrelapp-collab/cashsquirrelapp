@@ -1578,3 +1578,36 @@ test('phones: เลขา\'s answer uses the width evenly, amounts stay whole, 
   expect(await textOverlapIssues(page)).toEqual([]);
   await expect.poll(() => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('krarok.chatThumbs') || '{}')))).toEqual(expect.arrayContaining(['IMG_371.jpg', 'IMG_372.jpg']));
 });
+
+// Owner, 2026-12-04: "เวลาส่งเกินกำหนด ... แนะนำให้เติมโปรหรือเติมพลัสเลยในแชท".
+for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+  test(`past the month's bills at ${width}: Plus and Pro offered in the chat with their price, each opens its plan`, async ({ page }) => {
+    await open(page, { width, height, reply: body => body.action === 'message'
+      ? { status: 200, json: { text: 'เดือนนี้ส่งบิลหรือสลิปให้เลขาอ่านครบ 10 ใบแล้ว อัปเกรดเป็น Plus เพื่อส่งได้ 50 ใบต่อเดือน หรือ Pro ส่งได้ไม่จำกัด', route: 'chat', tokens: 0, tokensLeft: 990, trialLeft: null,
+        cards: [{ kind: 'upgrade', what: 'bills', tiers: ['plus', 'pro'] }] } }
+      : { status: 200, json: {} } });
+    await ask(page, 'บิลนี้');
+    const card = page.getByTestId('chat-upgrade');
+    await expect(card).toContainText('ส่งบิลต่อได้ทันทีเมื่ออัปเกรด');
+    await expect(card.locator('[data-tier="plus"]')).toContainText('ส่งบิลหรือสลิป 50 ใบ/เดือน');
+    await expect(card.locator('[data-tier="plus"]')).toContainText('฿99');
+    await expect(card.locator('[data-tier="pro"]')).toContainText('ส่งบิลและสลิปได้ไม่จำกัด');
+    await expect(card.locator('[data-tier="pro"]')).toContainText('฿169');
+    await card.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `test-results/chat-upgrade-${width}.png` });
+    // Nothing in the card spills out or overlaps.
+    const fits = await card.evaluate(el => [...el.querySelectorAll('b, span, button')].every(child => {
+      const box = child.getBoundingClientRect(); const outer = el.getBoundingClientRect();
+      return box.right <= outer.right + 0.5 && box.left >= outer.left - 0.5;
+    }));
+    expect(fits).toBe(true);
+    await card.getByRole('button', { name: 'สมัคร Pro' }).click();
+    await expect(page).toHaveURL(/\/plans.*tier=pro/);
+  });
+}
+
+test('a free account out of questions gets Plus and Pro offered under the server\'s message', async ({ page }) => {
+  await open(page, { reply: () => ({ status: 402, json: { error: 'เดือนนี้เลขาตอบคำถามทั่วไปครบสิทธิ์ของบัญชีฟรีแล้ว', code: 'ai_trial_used' } }) });
+  await ask(page, 'สวัสดี');
+  await expect(page.getByTestId('chat-upgrade')).toContainText('ถามเลขาต่อได้ทันทีเมื่ออัปเกรด');
+});

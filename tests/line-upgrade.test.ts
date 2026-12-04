@@ -171,3 +171,17 @@ test('เลขา\'s link to the plans page comes in LINE as the Pro poster and
     assert.doesNotMatch(json(result!.messages), /เปิดหน้าในแอป/, plan);
   }
 });
+
+// Owner, 2026-12-04: "เวลาส่งเกินกำหนด ... แนะนำให้เติมโปรหรือเติมพลัสเลยในแชท ... แล้วก็แชทไลน์ด้วย".
+test('past the month\'s bills, LINE answers with the plan cards under the refusal', async () => {
+  const upgrade = { kind: 'upgrade', what: 'bills', tiers: ['plus', 'pro'] };
+  const run = (async () => ({ ...reply, text: 'เดือนนี้ส่งบิลหรือสลิปให้เลขาอ่านครบ 10 ใบแล้ว', cards: [upgrade] })) as unknown as typeof handleMessage;
+  const result = await lineAssistantAnswer({ user_id: A } as UserRow, 'บิลนี้', [], {
+    env, db: {} as AssistantDb, now: NOW, run,
+    plan: async () => ({ plan: 'trial', email: null, tokens: 100, free: true }) as never,
+    rateLimit: async () => undefined, consented: async () => true, upgradeDue: async () => true, markUpgrade: async () => undefined,
+  });
+  const kinds = result!.messages.map(message => (json(message).includes('pro-kv-v1') ? 'poster' : /สมัคร Plus ฿99/.test(json(message)) ? 'plans' : message.type));
+  assert.equal(kinds[0], 'text');
+  assert.ok(kinds.includes('plans'));
+});

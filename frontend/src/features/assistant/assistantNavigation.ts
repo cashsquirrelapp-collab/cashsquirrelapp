@@ -32,6 +32,8 @@ export function safeAssistantPath(raw: unknown, context: NavigationContext, expl
     if (feature === 'jobs' && key === 'job' && /^[\p{L}\p{N}_.:-]{1,128}$/u.test(value)) continue;
     if (feature === 'incomeExpense' && key === 'expense' && /^[\p{L}\p{N}_.:-]{1,128}$/u.test(value)) continue;
     if (feature === 'settings' && key === 'view' && SETTINGS_VIEWS.has(value)) continue;
+    // The plan chosen on the chat's Plus / Pro card (2026-12-04): the plans page brings it into view.
+    if (feature === 'plans' && key === 'tier' && (value === 'plus' || value === 'pro')) continue;
     return null;
   }
   const slug = context.workspaceSlug ? `/${encodeURIComponent(context.workspaceSlug)}` : '';

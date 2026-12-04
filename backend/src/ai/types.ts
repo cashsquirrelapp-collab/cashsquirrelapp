@@ -65,6 +65,9 @@ export type AssistantCard =
   | { kind: 'project'; name: string; client: string; amount: string; status: string }
   | { kind: 'document'; docType: string; number: string; client: string; amount: string; path: string }
   | { kind: 'navigation'; label: string; path: string; autoOpen: boolean }
+  /** Past a plan's monthly count (owner, 2026-12-04: "แนะนำให้เติมโปรหรือเติมพลัสเลยในแชท"): Plus and/or Pro with their
+   * price and a button each into the plans page. LINE shows its own plan cards instead (lineBridge.ts). */
+  | UpgradeCard
   | { kind: 'confirm'; id: string; title: string; changes: { label: string; value: string }[]; edit?: EditField[];
       /** From a paste of many records (batchEntries.ts): the line it came from and what kind of record, for grouping. */
       entry?: { line: number; kind: 'income' | 'expense' | 'job' };
@@ -207,3 +210,5 @@ export const addUsage = (a: Usage, b: Usage): Usage => {
     ...(webSearches ? { webSearches } : {}),
   };
 };
+
+export type UpgradeCard = { kind: 'upgrade'; what: 'bills' | 'excel' | 'tokens'; tiers: ('plus' | 'pro')[] };

@@ -72,6 +72,7 @@ export function cardSpeech(cards?: ChatCard[]): string {
     case 'confirm': return card.title;
     case 'questions': return card.questions[0]?.text ?? '';
     case 'navigation': return card.label;
+    case 'upgrade': return tr("อัปเกรดเป็น Plus หรือ Pro");
     case 'official_link': return card.title;
     case 'attach': return tr("แนบไฟล์เข้าคลังเอกสาร");
     case 'message_draft': return card.title;
