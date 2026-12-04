@@ -20,7 +20,7 @@ export function proPlanText(now: Date | number = Date.now()): string {
   return (proMonthPromoRunning(now) ? 'ราคาโปรโมชั่น ฿' : 'ราคา ฿') + baht(month.price) + '/เดือน + ค่าธรรมเนียมชำระเงิน ฿' + month.fee + ' (ยอดชำระ ฿' + baht(month.total) + ')' + tokens('month')
     + (proMonthPromoRunning(now) ? ' (สิ้นสุดวันที่ 16 พ.ย. 2569 เวลา 03:00 น.; จากนั้นรายเดือน ฿' + step.price + ' + ค่าธรรมเนียม ฿' + step.fee + ' ยอดชำระ ฿' + step.total + ')' : '')
     + long + closed
-    + '; ทุกอย่างใน Plus และ: ส่งบิล สลิป ใบเสร็จให้เลขาอ่านและเก็บได้ไม่จำกัด; คลังเอกสาร ' + spaceLabel(PLAN_LIMITS.pro.vaultBytes)
+    + '; ทุกอย่างใน Plus และ: ส่งบิล สลิป ใบเสร็จให้เลขาอ่านและเก็บได้ไม่จำกัด (PDF ไฟล์ละไม่เกิน ' + PLAN_LIMITS.pro.pdfPagesPerFile + ' หน้า); คลังเอกสาร ' + spaceLabel(PLAN_LIMITS.pro.vaultBytes)
     + '; นำเข้าไฟล์ Excel ด้วยเลขา ' + PLAN_LIMITS.pro.excelImportsPerMonth + ' ไฟล์ต่อเดือน; รายงานแยกช่วงเวลา; หน้าภาษี (ผู้ช่วยภาษี พาไปยื่น ภ.ง.ด.94 และ 90 และถามเลขาเรื่องภาษี) และเตือนช่วงยื่นภาษี; ไม่บอกลูกค้าเป็นจำนวนโทเคน';
 }
 
@@ -54,13 +54,13 @@ export const KNOWLEDGE_BASE = {
     // Told in bills, documents, space and Excel files, never tokens (owner, 2026-12-03).
     get free() {
       const f = PLAN_LIMITS.free;
-      return 'ฟรี: จดงาน รายรับ รายจ่าย ไม่จำกัด; ส่งบิลหรือสลิปให้เลขาอ่านและเก็บ ' + f.billReadsPerMonth + ' ใบต่อเดือน; ออกเอกสาร ' + f.documentsPerMonth
+      return 'ฟรี: จดงาน รายรับ รายจ่าย ไม่จำกัด; ส่งบิลหรือสลิปให้เลขาอ่านและเก็บ ' + f.billReadsPerMonth + ' ใบต่อเดือน (PDF นับหน้าละ 1 ใบ อ่านได้ไฟล์ละไม่เกิน ' + f.pdfPagesPerFile + ' หน้า); ออกเอกสาร ' + f.documentsPerMonth
         + ' ฉบับต่อเดือน; คลังเอกสาร ' + spaceLabel(f.vaultBytes) + '; นำเข้าไฟล์ Excel ด้วยเลขา ' + f.excelImportsPerMonth + ' ไฟล์ต่อเดือน; เชื่อม Google Sheets ได้; ไม่มีแจ้งเตือนรายวัน หน้าภาษี และสีแบรนด์บนเอกสาร';
     },
     get plus() {
       const p = PLAN_LIMITS.plus;
       return 'ราคา ฿' + PLUS_PRICE.price + '/เดือน + ค่าธรรมเนียมชำระเงิน ฿' + PLUS_PRICE.fee + ' (ยอดชำระ ฿' + PLUS_PRICE.total + ') รายเดือนเท่านั้น; ทุกอย่างใน Free และ: ส่งบิลหรือสลิป '
-        + p.billReadsPerMonth + ' ใบต่อเดือน; ออกเอกสารไม่จำกัด ใส่สีและโลโก้แบรนด์ ไม่มีข้อความเครดิตของแอป; คลังเอกสาร ' + spaceLabel(p.vaultBytes) + '; นำเข้าไฟล์ Excel ด้วยเลขา '
+        + p.billReadsPerMonth + ' ใบต่อเดือน (PDF ไฟล์ละไม่เกิน ' + p.pdfPagesPerFile + ' หน้า); ออกเอกสารไม่จำกัด ใส่สีและโลโก้แบรนด์ ไม่มีข้อความเครดิตของแอป; คลังเอกสาร ' + spaceLabel(p.vaultBytes) + '; นำเข้าไฟล์ Excel ด้วยเลขา '
         + p.excelImportsPerMonth + ' ไฟล์ต่อเดือน; เชื่อม Google Sheets; แจ้งเตือน 08:00 วันส่งงานและวันรับเงิน; สรุปรายเดือน และติดตามใบ 50 ทวิ; หน้าภาษี เตือนช่วงยื่นภาษี และรายงานแยกช่วงเวลาเป็นของ Pro';
     },
     trial: 'สิทธิ์ Pro ตามวันสิ้นสุดที่บัญชีได้รับ; สิทธิ์ใช้เลขากระรอกตรวจจากสถานะปัจจุบัน',

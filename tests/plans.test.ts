@@ -11,12 +11,13 @@ const earlier = new Date(NOW - 86400_000).toISOString();
 
 test('what each plan gives is what the owner agreed', () => {
   // 2026-12-03: plans told in things people recognise (bills, documents, space, Excel files), never tokens.
-  assert.deepEqual(PLAN_LIMITS.free, { tokens: null, billReadsPerMonth: 10, documentsPerMonth: 10, vaultBytes: 100 * 1024 * 1024, vaultFiles: 1000,
+  assert.deepEqual(PLAN_LIMITS.free, { tokens: null, billReadsPerMonth: 10, pdfPagesPerFile: 5, documentsPerMonth: 10, vaultBytes: 100 * 1024 * 1024, vaultFiles: 1000,
     excelImportsPerMonth: 1, sheets: true, brandDocuments: false, dailyReminders: false, proReminders: false, taxReminder: false, taxPage: false, proPages: false });
-  assert.deepEqual(PLAN_LIMITS.plus, { tokens: 650, billReadsPerMonth: 50, documentsPerMonth: null, vaultBytes: 1024 * 1024 * 1024, vaultFiles: 1000,
+  assert.deepEqual(PLAN_LIMITS.plus, { tokens: 650, billReadsPerMonth: 50, pdfPagesPerFile: 10, documentsPerMonth: null, vaultBytes: 1024 * 1024 * 1024, vaultFiles: 1000,
     excelImportsPerMonth: 5, sheets: true, brandDocuments: true, dailyReminders: true, proReminders: true, taxReminder: false, taxPage: false, proPages: false });
   assert.equal(PLAN_LIMITS.pro.tokens, 1650);
   assert.equal(PLAN_LIMITS.pro.billReadsPerMonth, null);
+  assert.equal(PLAN_LIMITS.pro.pdfPagesPerFile, 20);
   assert.equal(billReadCeiling('pro'), PRO_BILL_READS_FAIR_USE);
   assert.equal(PLAN_LIMITS.pro.documentsPerMonth, null);
   assert.equal(spaceLabel(PLAN_LIMITS.pro.vaultBytes), '5 GB');

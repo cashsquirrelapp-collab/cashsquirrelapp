@@ -12,7 +12,7 @@ import { CARD_AGAIN, CONTINUE_WINDOW_MS, continuationTurns, EXPLICIT_GO_AHEAD, G
 import { PROMPT_VERSION } from './prompt.js';
 import { quickAnswer, quickKind } from './quickAnswers.js';
 import { presetAnswer } from './presetAnswers.js';
-import { billsLeftLine, fileReadsOf, fileReadsRefusal, tierOfPlanInfo, type FileReads } from './fileReads.js';
+import { billsLeftLine, countTurnFiles, fileReadsOf, fileReadsRefusal, pdfPagesRefusal, tierOfPlanInfo, type FileReads } from './fileReads.js';
 import { presetPayment, presetRecord } from './presetRecord.js';
 import { guessCategory } from './guessCategory.js';
 import { APP_EXPENSE_CATEGORIES } from '../../../shared/expenseCategory.js';
@@ -377,10 +377,11 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     // Files are counted against the plan (fileReads.ts, owner 2026-12-03): bills and slips, Excel files. Past the month's
     // count the turn is answered with what the plan allows, and nothing is read.
     const files = turnFiles(input);
-    const adding = { bills: files.filter(file => !isTextFile(file)).length, excel: files.filter(file => isTextFile(file)).length };
+    // A PDF counts one bill per page and each plan reads at most so many pages of one (owner, 2026-12-04).
+    const { longestPdf, ...adding } = countTurnFiles(files);
     const reads = fileReadsOf(user.notif_settings, deps.now ?? new Date());
     fileTier = tierOfPlanInfo(asPlan(value));
-    const filesRefused = files.length ? fileReadsRefusal(fileTier, reads, adding) : null;
+    const filesRefused = files.length ? pdfPagesRefusal(fileTier, longestPdf) ?? fileReadsRefusal(fileTier, reads, adding, Boolean(longestPdf)) : null;
     if (files.length && !filesRefused) {
       const counted = { ...reads, bills: reads.bills + adding.bills, excel: reads.excel + adding.excel };
       await db.saveFileReads?.(userId, counted).then(() => { readsBefore = reads; if (adding.bills) billsAfter = counted.bills; },
@@ -466,7 +467,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
       reply = { route: 'chat', handedOff: false, calls: [], costUsd: 0, billableUsd: 0, overheadUsd: 0, tokens: 0, promptVersion: PROMPT_VERSION,
         text: filesRefused,
         // Plus / Pro offered right in the chat (owner, 2026-12-04); LINE shows its plan cards for it (lineBridge.ts).
-        cards: fileTier === 'pro' ? [] : [{ kind: 'upgrade', what: /บิล/.test(filesRefused) ? 'bills' : 'excel', tiers: fileTier === 'free' ? ['plus', 'pro'] : ['pro'] }],
+        cards: fileTier === 'pro' ? [] : [{ kind: 'upgrade', what: /บิล|PDF/.test(filesRefused) ? 'bills' : 'excel', tiers: fileTier === 'free' ? ['plus', 'pro'] : ['pro'] }],
         routing: routingRecord(decideRoute({ text: input.text }, config.routingPolicy ?? 'v2'), { tier: 'direct', reason: 'file_quota', outcome: 'direct' }) };
     } else if (entry) {
       const cards = 'cleared' in entry ? [] : entry.cards;

@@ -1,6 +1,8 @@
 import { bangkokMonthKey } from '../../../shared/flexStats.js';
 import { billReadCeiling, PLAN_LIMITS, type PlanTier } from '../../../shared/plans.js';
 import type { PlanInfo } from './service.js';
+import { pdfPageCount } from './pdfPages.js';
+import { isTextFile, type ChatFile } from './types.js';
 
 // Files read by เลขา in a month, counted the way plans are now told (owner, 2026-12-03: "ฟังก์ชันฟรีสามารถเก็บได้ 10 ใบ"):
 // bills, slips and receipts (any picture or PDF) against billReadsPerMonth, Excel/CSV/Word files against
@@ -39,14 +41,14 @@ export function billsLeftLine(tier: PlanTier, usedAfter: number): string | null 
 }
 
 /** Why this turn's files cannot be read (in the customer's words), or null when they fit the month. */
-export function fileReadsRefusal(tier: PlanTier, used: FileReads, add: { bills: number; excel: number }): string | null {
+export function fileReadsRefusal(tier: PlanTier, used: FileReads, add: { bills: number; excel: number }, withPdf = false): string | null {
   const limits = PLAN_LIMITS[tier];
   if (add.bills > 0 && used.bills + add.bills > billReadCeiling(tier)) {
     if (tier === 'pro') return 'เดือนนี้ส่งบิลและสลิปให้เลขาอ่านเยอะเป็นพิเศษ ระบบพักการอ่านไฟล์ไว้ก่อนเพื่อความปลอดภัยของบัญชี จดเป็นข้อความได้ตามปกติ หรือติดต่อทีมงานที่เมนู แจ้งปัญหา';
     const left = Math.max(0, billReadCeiling(tier) - used.bills);
     const next = tier === 'free' ? `อัปเกรดเป็น Plus เพื่อส่งได้ ${PLAN_LIMITS.plus.billReadsPerMonth} ใบต่อเดือน หรือ Pro ส่งได้ไม่จำกัด` : 'อัปเกรดเป็น Pro เพื่อส่งได้ไม่จำกัด';
     return left > 0
-      ? `เดือนนี้ส่งบิลหรือสลิปให้เลขาอ่านได้อีก ${left} ใบ แต่ส่งมา ${add.bills} ไฟล์ ลองส่งทีละน้อยลง หรือ${next}`
+      ? `เดือนนี้ส่งบิลหรือสลิปให้เลขาอ่านได้อีก ${left} ใบ แต่ส่งมา ${add.bills} ${withPdf ? 'ใบ (PDF นับหน้าละ 1 ใบ)' : 'ไฟล์'} ลองส่งทีละน้อยลง หรือ${next}`
       : `เดือนนี้ส่งบิลหรือสลิปให้เลขาอ่านครบ ${billReadCeiling(tier)} ใบแล้ว ${next} ส่วนการจดด้วยข้อความ เช่น “ค่ากาแฟ 60” ยังใช้ได้ตามปกติ`;
   }
   if (add.excel > 0 && used.excel + add.excel > limits.excelImportsPerMonth) {
@@ -55,4 +57,27 @@ export function fileReadsRefusal(tier: PlanTier, used: FileReads, add: { bills: 
     return `เดือนนี้นำเข้าไฟล์ Excel ครบ ${limits.excelImportsPerMonth} ไฟล์แล้ว ${next}`;
   }
   return null;
+}
+
+/** What a turn's files count (owner, 2026-12-04, PDFs): a picture is one bill, a PDF one bill per page, a spreadsheet's
+ *  text one Excel file; and the longest PDF, for its plan's page limit. */
+export function countTurnFiles(files: ChatFile[]): { bills: number; excel: number; longestPdf: { name: string; pages: number } | null } {
+  let bills = 0; let excel = 0; let longestPdf: { name: string; pages: number } | null = null;
+  for (const file of files) {
+    if (isTextFile(file)) { excel += 1; continue; }
+    if (file.mimeType !== 'application/pdf') { bills += 1; continue; }
+    const pages = pdfPageCount(file.data);
+    bills += pages;
+    if (!longestPdf || pages > longestPdf.pages) longestPdf = { name: file.name, pages };
+  }
+  return { bills, excel, longestPdf };
+}
+
+/** Why a PDF is too long for the plan (in the customer's words), or null. */
+export function pdfPagesRefusal(tier: PlanTier, longest: { name: string; pages: number } | null): string | null {
+  const limit = PLAN_LIMITS[tier].pdfPagesPerFile;
+  if (!longest || longest.pages <= limit) return null;
+  const next = tier === 'free' ? `อัปเกรดเป็น Plus อ่านได้ไฟล์ละ ${PLAN_LIMITS.plus.pdfPagesPerFile} หน้า หรือ Pro ${PLAN_LIMITS.pro.pdfPagesPerFile} หน้า`
+    : tier === 'plus' ? `อัปเกรดเป็น Pro อ่านได้ไฟล์ละ ${PLAN_LIMITS.pro.pdfPagesPerFile} หน้า` : 'แบ่งไฟล์เป็นหลายส่วนแล้วส่งทีละส่วน';
+  return `ไฟล์ PDF “${longest.name}” มี ${longest.pages} หน้า เลขาอ่านบิลหรือเอกสาร PDF ได้ไฟล์ละไม่เกิน ${limit} หน้า (นับหน้าละ 1 ใบ) ส่งเฉพาะหน้าที่ต้องการ หรือ${next}`;
 }

@@ -78,3 +78,55 @@ test('a full month offers Plus and Pro in the chat; a read that breaks on our si
   await assert.rejects(() => handleMessage(db(4), { config, fetchImpl: broken }, 'u1', { plan: 'trial', free: true }, { text: 'บิลนี้', attachments: [picture] }));
   assert.deepEqual(saves, [{ bills: 5 }, { bills: 4 }]);
 });
+
+// Owner, 2026-12-04: "PDF ด้วยนะกันไว้หน่อย คนใช้ฟรีอาจจะใช้เยอะ". A PDF counts one bill per page; one file at most
+// Free 5, Plus 10, Pro 20 pages.
+const pdf = (pages: number, compressed = false) => {
+  const objects = compressed ? '' : Array.from({ length: pages }, (_, i) => `${i + 3} 0 obj << /Type /Page /Parent 2 0 R >> endobj\n`).join('');
+  return Buffer.from(`%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [] /Count ${pages} >> endobj\n${objects}%%EOF`, 'latin1').toString('base64');
+};
+
+test('PDF pages are counted from the file itself, compressed page objects included', async () => {
+  const { pdfPageCount } = await import('../backend/src/ai/pdfPages.ts');
+  assert.equal(pdfPageCount(pdf(1)), 1);
+  assert.equal(pdfPageCount(pdf(7)), 7);
+  assert.equal(pdfPageCount(pdf(40, true)), 40);
+  assert.equal(pdfPageCount(Buffer.from('%PDF-1.4 nothing readable').toString('base64')), 1);
+});
+
+test('a PDF counts a bill per page, and each plan reads only so many pages of one file', async () => {
+  const { countTurnFiles, pdfPagesRefusal } = await import('../backend/src/ai/fileReads.ts');
+  const files = [{ name: 'bill.jpg', mimeType: 'image/jpeg', data: 'AAAA' }, { name: 'statement.pdf', mimeType: 'application/pdf', data: pdf(4) }, { name: 'sheet.csv', mimeType: 'text/plain', data: 'YQ==' }];
+  assert.deepEqual(countTurnFiles(files), { bills: 5, excel: 1, longestPdf: { name: 'statement.pdf', pages: 4 } });
+  assert.equal(pdfPagesRefusal('free', { name: 'a.pdf', pages: 5 }), null);
+  assert.match(pdfPagesRefusal('free', { name: 'a.pdf', pages: 6 })!, /มี 6 หน้า.*ไม่เกิน 5 หน้า.*Plus อ่านได้ไฟล์ละ 10 หน้า หรือ Pro 20 หน้า/);
+  assert.match(pdfPagesRefusal('plus', { name: 'a.pdf', pages: 11 })!, /ไม่เกิน 10 หน้า.*Pro อ่านได้ไฟล์ละ 20 หน้า/);
+  assert.equal(pdfPagesRefusal('pro', { name: 'a.pdf', pages: 20 }), null);
+  assert.match(pdfPagesRefusal('pro', { name: 'a.pdf', pages: 21 })!, /แบ่งไฟล์/);
+  assert.equal(pdfPagesRefusal('pro', null), null);
+});
+
+test('in the chat: a long PDF is refused with Plus and Pro offered and nothing counted; pages count toward the month', async () => {
+  const { handleMessage } = await import('../backend/src/ai/service.ts');
+  const { aiConfig } = await import('../backend/src/ai/config.ts');
+  const month = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 7);
+  const saves: { bills: number }[] = [];
+  const db = (bills: number) => ({
+    async loadAccount() { return { user: { user_id: 'u1', statuses: [], goals: [], expenses: [], jobs: [], settings: {}, notif_settings: { fileReads: { month, bills, excel: 0 } } } as any, versions: {} }; },
+    async reserve() { return { ok: true, usedTokens: 0, usedRequests: 1 } as const; },
+    async settle() {}, async usage() { return { tokens: 0, requests: 0 }; },
+    async saveProposal() {}, async claimProposal() { return null; }, async finishProposal() {}, async cancelProposal() { return false; },
+    async applyChanges() { return true; }, async memories() { return []; }, async remember() {},
+    async saveFileReads(_: string, reads: { bills: number }) { saves.push({ bills: reads.bills }); },
+  }) as any;
+  const config = aiConfig({ AI_ENABLED: 'true', GEMINI_API_KEY: 'k', ANTHROPIC_API_KEY: 'k' });
+  const broken = (async () => new Response('{}', { status: 503 })) as unknown as typeof fetch;
+  const long = await handleMessage(db(0), { config, fetchImpl: broken }, 'u1', { plan: 'trial', free: true }, { text: 'สรุปไฟล์นี้', attachments: [{ name: 'report.pdf', mimeType: 'application/pdf', data: pdf(30) }] });
+  assert.match(long.text, /มี 30 หน้า/);
+  assert.deepEqual(long.cards, [{ kind: 'upgrade', what: 'bills', tiers: ['plus', 'pro'] }]);
+  assert.equal(saves.length, 0);
+  // 4 pages with 8 bills already this month: past Free's 10.
+  const over = await handleMessage(db(8), { config, fetchImpl: broken }, 'u1', { plan: 'trial', free: true }, { text: 'บิล', attachments: [{ name: 'b.pdf', mimeType: 'application/pdf', data: pdf(4) }] });
+  assert.match(over.text, /ได้อีก 2 ใบ แต่ส่งมา 4 ใบ \(PDF นับหน้าละ 1 ใบ\)/);
+  assert.equal(saves.length, 0);
+});

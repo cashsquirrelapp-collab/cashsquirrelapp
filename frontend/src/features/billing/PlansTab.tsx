@@ -465,7 +465,7 @@ function compareRows(): CompareRow[] {
   return [
     { label: tr('จดงาน รายรับ รายจ่าย'), note: tr('พิมพ์บอกเลขา หรือกรอกฟอร์ม ในแอปและ LINE'), cells: [unlimited, unlimited, unlimited] },
     { label: tr('ถามเลขาเรื่องการใช้งานและสรุปเงิน'), cells: [true, true, true] },
-    { label: tr('ส่งบิลหรือสลิปให้เลขาอ่านและเก็บ'), note: tr('ต่อเดือน รูปหรือ PDF'), cells: [count(free.billReadsPerMonth, 'ใบ'), count(plus.billReadsPerMonth, 'ใบ'), count(pro.billReadsPerMonth, 'ใบ')] },
+    { label: tr('ส่งบิลหรือสลิปให้เลขาอ่านและเก็บ'), note: tr('ต่อเดือน รูปหรือ PDF (PDF นับหน้าละ 1 ใบ)'), cells: [count(free.billReadsPerMonth, 'ใบ'), count(plus.billReadsPerMonth, 'ใบ'), count(pro.billReadsPerMonth, 'ใบ')] },
     { label: tr('ออกเอกสาร'), note: tr('ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ ต่อเดือน'), cells: [count(free.documentsPerMonth, 'ฉบับ'), count(plus.documentsPerMonth, 'ฉบับ'), count(pro.documentsPerMonth, 'ฉบับ')] },
     { label: tr('สีและโลโก้แบรนด์บนเอกสาร'), cells: [free.brandDocuments, plus.brandDocuments, pro.brandDocuments] },
     { label: tr('เอกสารไม่มีข้อความเครดิตของแอป'), cells: [false, true, true] },

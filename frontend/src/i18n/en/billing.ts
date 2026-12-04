@@ -213,7 +213,7 @@ export const billing: Record<string, string> = {
   "พิมพ์บอกเลขา หรือกรอกฟอร์ม ในแอปและ LINE": "Tell the assistant or fill in a form, in the app and LINE",
   "ถามเลขาเรื่องการใช้งานและสรุปเงิน": "Ask the assistant how to use the app and for money summaries",
   "ส่งบิลหรือสลิปให้เลขาอ่านและเก็บ": "Bills or slips read and kept by the assistant",
-  "ต่อเดือน รูปหรือ PDF": "Per month, pictures or PDF",
+  "ต่อเดือน รูปหรือ PDF (PDF นับหน้าละ 1 ใบ)": "Per month, pictures or PDF (each PDF page counts as one)",
   "ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ ต่อเดือน": "Quotations, invoices and receipts per month",
   "สีและโลโก้แบรนด์บนเอกสาร": "Your brand's colour and logo on documents",
   "พื้นที่เก็บไฟล์ ไฟล์ละไม่เกิน 10 MB": "File storage, up to 10 MB a file",

@@ -28,8 +28,10 @@ export const PLAN_NAMES: Record<PlanTier, string> = { free: 'Free', plus: 'Plus'
 export interface PlanLimits {
   /** AI allowance a month for เลขา, kept behind the scenes (Free: the server's FREE_MONTHLY_TOKENS; null here). */
   tokens: number | null;
-  /** Bills, slips and receipts (any picture or PDF) read by เลขา in a month; null = no limit shown (fair use applies). */
+  /** Bills, slips and receipts read by เลขา in a month (a picture is one, a PDF one per page); null = no limit shown (fair use applies). */
   billReadsPerMonth: number | null;
+  /** The most pages of one PDF เลขา reads (owner, 2026-12-04: "PDF ด้วยนะกันไว้หน่อย คนใช้ฟรีอาจจะใช้เยอะ"). */
+  pdfPagesPerFile: number;
   /** New documents a month; null = no limit. */
   documentsPerMonth: number | null;
   /** The vault's space in bytes (counted over every file kept). */
@@ -59,11 +61,11 @@ const MB = 1024 * 1024;
 export const PRO_BILL_READS_FAIR_USE = 300;
 
 export const PLAN_LIMITS: Readonly<Record<PlanTier, PlanLimits>> = {
-  free: { tokens: null, billReadsPerMonth: 10, documentsPerMonth: 10, vaultBytes: 100 * MB, vaultFiles: VAULT_MAX_FILES, excelImportsPerMonth: 1,
+  free: { tokens: null, billReadsPerMonth: 10, pdfPagesPerFile: 5, documentsPerMonth: 10, vaultBytes: 100 * MB, vaultFiles: VAULT_MAX_FILES, excelImportsPerMonth: 1,
     sheets: true, brandDocuments: false, dailyReminders: false, proReminders: false, taxReminder: false, taxPage: false, proPages: false },
-  plus: { tokens: 650, billReadsPerMonth: 50, documentsPerMonth: null, vaultBytes: 1024 * MB, vaultFiles: VAULT_MAX_FILES, excelImportsPerMonth: 5,
+  plus: { tokens: 650, billReadsPerMonth: 50, pdfPagesPerFile: 10, documentsPerMonth: null, vaultBytes: 1024 * MB, vaultFiles: VAULT_MAX_FILES, excelImportsPerMonth: 5,
     sheets: true, brandDocuments: true, dailyReminders: true, proReminders: true, taxReminder: false, taxPage: false, proPages: false },
-  pro: { tokens: 1650, billReadsPerMonth: null, documentsPerMonth: null, vaultBytes: 5 * 1024 * MB, vaultFiles: VAULT_MAX_FILES, excelImportsPerMonth: 20,
+  pro: { tokens: 1650, billReadsPerMonth: null, pdfPagesPerFile: 20, documentsPerMonth: null, vaultBytes: 5 * 1024 * MB, vaultFiles: VAULT_MAX_FILES, excelImportsPerMonth: 20,
     sheets: true, brandDocuments: true, dailyReminders: true, proReminders: true, taxReminder: true, taxPage: true, proPages: true },
 };
 
