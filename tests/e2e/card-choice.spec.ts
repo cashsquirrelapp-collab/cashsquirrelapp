@@ -43,6 +43,9 @@ async function openCard(page: Page) {
   });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/plans');
+  // The page opens on the year (2026-12-04, paying ahead first); this file is about the monthly card.
+  const monthly = page.getByRole('radio', { name: 'รายเดือน', exact: true });
+  if (await monthly.waitFor({ timeout: 5_000 }).then(() => true, () => false)) await monthly.click();
   await page.getByTestId('pro-card').getByRole('button', { name: /^สมัคร Pro( รายเดือน)?$/ }).click();
   const dialog = page.getByRole('dialog', { name: 'ชำระด้วยบัตร' });
   await expect(dialog.getByLabel('หมายเลขบัตรทดสอบ')).toBeVisible();

@@ -58,7 +58,11 @@ interface PlansTabProps {
 type BillingPeriod = ProPeriod;
 type LongPeriod = Exclude<BillingPeriod, 'month'>;
 // Only the periods on sale (owner, 2026-12-04: a month, 3 months, a year, for Plus and Pro alike); with one, there is no switch.
-const BILLING_PERIODS = PRO_PERIODS_ON_SALE;
+// Paying ahead first (owner, 2026-12-04: "เชียร์ 3 เดือนหรือ 1 ปี เอา 1 เดือนไว้ท้าย"): the year, then 3 months, the month last;
+// the page opens on the year when it is on sale.
+const PERIOD_ORDER: readonly BillingPeriod[] = ['year', 'quarter', 'halfYear', 'month'];
+const BILLING_PERIODS = [...PRO_PERIODS_ON_SALE].sort((a, b) => PERIOD_ORDER.indexOf(a) - PERIOD_ORDER.indexOf(b));
+const FIRST_PERIOD: BillingPeriod = BILLING_PERIODS[0] ?? 'month';
 
 export const PlansTab: React.FC<PlansTabProps> = ({
   phone = false,
@@ -81,7 +85,7 @@ export const PlansTab: React.FC<PlansTabProps> = ({
   const { t } = useLanguage();
   const reduceMotion = useReducedMotion();
   const promoRunning = useMonthPromoRunning();
-  const [period, setPeriod] = React.useState<BillingPeriod>('month');
+  const [period, setPeriod] = React.useState<BillingPeriod>(FIRST_PERIOD);
   const periodButtons = React.useRef<Record<BillingPeriod, HTMLButtonElement | null>>({ month: null, quarter: null, halfYear: null, year: null });
   // Arrow keys move between the three periods, as in any radio group.
   const onPeriodKey = (event: React.KeyboardEvent) => {
@@ -196,6 +200,7 @@ export const PlansTab: React.FC<PlansTabProps> = ({
             className={`relative flex min-h-10 items-center justify-center rounded-full px-2 text-[13.5px] font-semibold tracking-[0.01em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E65F2B] ${active ? 'text-brand-text' : 'text-brand-muted hover:text-brand-text'}`}>
             {active && <motion.span layoutId={reduceMotion ? undefined : 'period-pill'} aria-hidden="true" className="plan-switch-pill absolute inset-0 rounded-full" transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }} />}
             <span className="relative">{t(`plans.${option}SwitchLabel`)}</span>
+            {option === 'year' && BILLING_PERIODS.length > 1 && <span className="plan-switch-best" data-testid="period-best" aria-hidden="true">{t('plans.bestValueBadge')}</span>}
           </button>
         );
       })}

@@ -80,6 +80,7 @@ async function openPlans(
   packageEnabled = false,
   checkoutReady = true,
   dataExtra: Record<string, unknown> = {},
+  monthFirst = true,
 ): Promise<Request[]> {
   const billingRequests: Request[] = [];
 
@@ -136,6 +137,10 @@ async function openPlans(
     await promoClose.click();
     await expect(promoClose).toHaveCount(0);
   }
+  // The page opens on the year since 2026-12-04 (owner: paying ahead first); most tests here read the month, so they
+  // start on it. The opening period itself has its own test.
+  const monthly = page.getByRole('radio', { name: 'รายเดือน', exact: true });
+  if (monthFirst && await monthly.count()) await monthly.click();
   return billingRequests;
 }
 
@@ -333,9 +338,9 @@ test('plans page: Pro only at the owner\'s prices; squirrel and price lead; noth
   await closed();
   // Paid ahead for 3 months or a year (owner, 2026-12-04): a switch of three; the month shows no long-plan price, 6 months none at all.
   // Hidden until the owner opens them (2026-12-04: "ขึ้นแต่ซ่อนไว้ก่อน"): no switch with one period.
-  if (PRO_CHECKOUT_OPEN.quarter && PRO_CHECKOUT_OPEN.year) await expect(page.getByTestId('period-switch').getByRole('radio')).toHaveText(['รายเดือน', '3 เดือน', '1 ปี']);
+  if (PRO_CHECKOUT_OPEN.quarter && PRO_CHECKOUT_OPEN.year) await expect(page.getByTestId('period-switch').getByRole('radio')).toHaveText([/^1 ปี/, '3 เดือน', 'รายเดือน']);
   else await expect(page.getByTestId('period-switch')).toHaveCount(0);
-  await expect(page.locator('#main-content').getByText(/฿849|฿459|฿1,490|฿895|฿1,562|คุ้มที่สุด|เฉลี่ย|6 เดือน/)).toHaveCount(0);
+  await expect(page.locator('#main-content').getByText(/฿849|฿459|฿1,490|฿895|฿1,562|เฉลี่ย|6 เดือน/)).toHaveCount(0);
   // nothing was sent to checkout
   expect(requests.filter(request=>request.method()==='POST')).toEqual([]);
 
@@ -942,6 +947,8 @@ test('promotion countdown keeps ticking, survives reload and updates prices at e
   await page.clock.setFixedTime(start + 1000);
   await expect(timer.getByTestId('promo-countdown-seconds')).toHaveText('03');
   await page.reload();
+  // The page opens on the year (paying ahead first, 2026-12-04); the countdown belongs to the month.
+  if (PRO_PERIODS.filter(period => PRO_CHECKOUT_OPEN[period]).length > 1) await page.getByRole('radio', { name: 'รายเดือน', exact: true }).click();
   await expect(timer.getByTestId('promo-countdown-seconds')).toHaveText('03');
   // A suspended tab catches up to the deadline instead of decrementing a stale stored counter.
   await page.clock.setFixedTime(PRO_MONTH_REGULAR_FROM - 1000);
@@ -973,6 +980,8 @@ test('the countdown chips on a computer tick, survive reload and give way to ฿
   await page.clock.setFixedTime(start + 1000);
   await expect(timer.getByTestId('promo-countdown-seconds')).toHaveText('03');
   await page.reload();
+  // The page opens on the year (paying ahead first, 2026-12-04); the countdown belongs to the month.
+  if (PRO_PERIODS.filter(period => PRO_CHECKOUT_OPEN[period]).length > 1) await page.getByRole('radio', { name: 'รายเดือน', exact: true }).click();
   await expect(timer.getByTestId('promo-countdown-seconds')).toHaveText('03');
   await page.clock.setFixedTime(PRO_MONTH_REGULAR_FROM);
   await page.evaluate(() => window.dispatchEvent(new Event('pageshow')));
@@ -1185,6 +1194,29 @@ test('3 months and a year: price, per label and saving never run under the squir
           for (const line of lines) expect(line.right <= drawn.left || line.bottom <= drawn.top || line.top >= drawn.bottom, `${scheme} ${width} ${label} ${id}: ${line.text} line r${Math.round(line.right)} b${Math.round(line.bottom)} squirrel l${Math.round(drawn.left)} t${Math.round(drawn.top)} w${Math.round(char.width)}`).toBe(true);
         }
       }
+    }
+  }
+});
+
+// Owner, 2026-12-04: "เชียร์ 3 เดือนหรือ 1 ปี เอา 1 เดือนไว้ท้าย". The switch reads 1 ปี, 3 เดือน, รายเดือน; the page opens on
+// the year with its "คุ้มที่สุด" chip, which sits on the switch's edge and never on a label.
+test('paying ahead comes first: the year is chosen when the page opens, the month is last', async ({ page }) => {
+  test.skip(!PRO_CHECKOUT_OPEN.quarter || !PRO_CHECKOUT_OPEN.year, 'not on sale');
+  await page.clock.setFixedTime(new Date('2026-12-05T03:00:00Z'));
+  const free = { status: 'free', plan: null, current_period_end: null, cancel_at_period_end: false, stripe_status: null, has_subscription: false, intro_eligible: false, managed: false };
+  await openPlans(page, free, '', {}, false, true, { plus_on_sale: true, free_monthly_tokens: 100 }, false);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const radios = page.getByTestId('period-switch').getByRole('radio');
+    await expect(radios).toHaveText([/^1 ปี/, '3 เดือน', 'รายเดือน']);
+    await expect(radios.first()).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('pro-card')).toHaveAttribute('data-period', 'year');
+    await expect(page.getByTestId('pro-deal').first()).toHaveText('ประหยัด ฿694');
+    const chip = await page.getByTestId('period-best').boundingBox();
+    for (const label of await radios.locator('span.relative').all()) {
+      const box = (await label.boundingBox())!;
+      const apart = chip!.x + chip!.width <= box.x || box.x + box.width <= chip!.x || chip!.y + chip!.height <= box.y || box.y + box.height <= chip!.y;
+      expect(apart, `${width}: chip clear of ${await label.textContent()}`).toBe(true);
     }
   }
 });
