@@ -1131,3 +1131,25 @@ for (const width of [1440, 390]) {
     await page.screenshot({ path: `test-results/plans-bill-usage-${width}.png`, fullPage: false });
   });
 }
+
+// Owner, 2026-12-04 (an account that had subscribed before showed "กำลังเตรียมชำระ..." on every plan button): closing the
+// card window while the server has not answered gives the buttons back at once, and so does coming back to the page.
+test('closing the card window before the server answers never leaves the plan buttons on "กำลังเตรียมชำระ..."', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openPlans(page, { status: 'free', plan: null, current_period_end: null, cancel_at_period_end: false, stripe_status: null, has_subscription: false, intro_eligible: false, managed: false }, '');
+  await page.unroute('**/api/billing');
+  await page.route('**/api/billing', async route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { checkout_ready: true, subscription: { status: 'free', plan: null } } });
+    // The payment request never answers.
+  });
+  const pro = page.getByTestId('pro-actions');
+  await pro.getByRole('button', { name: 'สมัคร Pro', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'ชำระด้วยบัตร' })).toBeVisible();
+  await expect(pro.getByRole('button', { name: 'กำลังเตรียมชำระ…' }).first()).toBeDisabled();
+  await page.getByRole('dialog', { name: 'ชำระด้วยบัตร' }).getByRole('button', { name: 'ปิด' }).click();
+  await expect(pro.getByRole('button', { name: 'สมัคร Pro', exact: true })).toBeEnabled();
+  // Back from Stripe through the browser's history (the page comes back as it left): the buttons are free again.
+  await pro.getByRole('button', { name: 'สมัคร Pro', exact: true }).click();
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await expect(pro.getByRole('button', { name: 'สมัคร Pro', exact: true })).toBeEnabled();
+});

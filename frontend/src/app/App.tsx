@@ -1362,6 +1362,19 @@ export default function App() {
   const [subscription, setSubscription] = useState<BillingSubscription | null>(null);
   const [billingBusy, setBillingBusy] = useState(false);
   const [checkoutReady, setCheckoutReady] = useState(false);
+  // The plan buttons never stay on "กำลังเตรียมชำระ..." (owner, 2026-12-04, an account that had subscribed before): coming
+  // back from Stripe with the browser's Back button restores the page as it was when it left, so free them again; and a
+  // request that never answers lets go after 40 seconds (a late answer is ignored, as when the window is closed).
+  useEffect(() => {
+    const onShow = (event: PageTransitionEvent) => { if (event.persisted) { qrAttempt.current++; setPreparingCard(null); setBillingBusy(false); } };
+    window.addEventListener('pageshow', onShow);
+    return () => window.removeEventListener('pageshow', onShow);
+  }, []);
+  useEffect(() => {
+    if (!billingBusy) return;
+    const timer = window.setTimeout(() => { qrAttempt.current++; setPreparingCard(null); setBillingBusy(false); }, 40_000);
+    return () => window.clearTimeout(timer);
+  }, [billingBusy]);
   useEffect(() => {
     if (billingBusy) return;
     setCheckoutReady(false);
@@ -4268,12 +4281,12 @@ export default function App() {
         )}
         {qrPayment && <DirectQrModal period={qrPayment.period} tier={qrPayment.tier} checkout={qrPayment.checkout}
           status={qrPayment.status} error={qrPayment.error} accountId={billingUserId}
-          onClose={() => { qrAttempt.current++; setQrPayment(null); }}
+          onClose={() => { qrAttempt.current++; setQrPayment(null); setBillingBusy(false); }}
           onRetry={() => { void handleUpgrade('promptpay', qrPayment.period, undefined, false, qrPayment.tier); }} />}
         {preparingCard && !embeddedPayment && <PreparingCardModal tier={preparingCard.tier}
           amount={preparingCard.tier === 'plus' ? PLUS_PRICE.total : proPricing()[preparingCard.period].total}
           months={preparingCard.tier === 'plus' ? PLUS_PRICE.months : proPricing()[preparingCard.period].months}
-          onClose={() => { qrAttempt.current++; setPreparingCard(null); }}/>}
+          onClose={() => { qrAttempt.current++; setPreparingCard(null); setBillingBusy(false); }}/>}
         {embeddedPayment?.customCard && <CardPaymentModal checkout={embeddedPayment} busy={billingBusy}
           onOptions={options => handleUpgrade('card', embeddedPayment.period, options, true, embeddedPayment.tier ?? 'pro')}
           onClose={() => { qrAttempt.current++; setEmbeddedPayment(null); }} onComplete={handleEmbeddedComplete}/>}
