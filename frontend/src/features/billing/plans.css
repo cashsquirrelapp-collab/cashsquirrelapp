@@ -488,7 +488,7 @@
 .pf-swipe .pf-pcard.is-pro { background: linear-gradient(180deg, #24140E 0%, #170D09 100%); box-shadow: 0 22px 46px -18px rgba(194, 82, 30, 0.6), inset 0 0 0 1px rgba(255, 209, 102, 0.32); }
 
 /* The hero: the plan's gradient, name and price on the left, เลขากระรอก on the right. */
-.pf-pcard-hero { position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: 190px; overflow: hidden; padding: 16px 16px 14px; border-radius: 24px; }
+.pf-pcard-hero { position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: 168px; overflow: hidden; padding: 14px 16px 12px; border-radius: 24px; }
 .pf-pcard-hero > * { position: relative; z-index: 1; }
 .pf-pcard[data-tier="free"] .pf-pcard-hero { background: linear-gradient(150deg, #FFF8F2 0%, #FFE9DB 55%, #FBD3BC 100%); }
 .dark .pf-pcard[data-tier="free"] .pf-pcard-hero { background: linear-gradient(150deg, #3A2D27 0%, #2C221E 100%); }
@@ -499,23 +499,23 @@
 .pf-pcard.is-pro .pf-pcard-glow { background: radial-gradient(closest-side, rgba(255, 199, 92, 0.6), rgba(255, 199, 92, 0)); }
 .pf-pcard[data-tier="free"] .pf-pcard-glow { background: radial-gradient(closest-side, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0)); }
 .pf-pcard-head { display: flex; flex-direction: column; align-items: flex-start; max-width: 62%; }
-.pf-pcard-char { position: absolute !important; right: -14px; bottom: -14px; width: 150px; height: auto; pointer-events: none; filter: drop-shadow(0 12px 18px rgba(40, 14, 4, 0.35)); }
-.pf-pcard-hero:has(.pf-pcard-count) .pf-pcard-char { bottom: 46px; width: 132px; }
+.pf-pcard-char { position: absolute !important; right: -12px; bottom: -12px; width: 138px; height: auto; pointer-events: none; filter: drop-shadow(0 12px 18px rgba(40, 14, 4, 0.35)); }
+.pf-pcard-hero:has(.pf-pcard-count) .pf-pcard-char { bottom: 40px; width: 124px; }
 .pf-pcard-ribbon { padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 1.55; }
 .pf-pcard-ribbon.is-pro { background: linear-gradient(90deg, #FFE7A3, #FFC24D); color: #3A1E10; }
 .pf-pcard-ribbon.is-plus { background: rgba(255, 255, 255, 0.22); color: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45); }
 .pf-pcard-ribbon.is-free { background: #FFFFFF; color: #C24A16; }
 .dark .pf-pcard-ribbon.is-free { background: rgba(255, 255, 255, 0.1); color: #FF9A6B; }
-.pf-pcard-name { margin: 6px 0 0; color: #1C1917; font-size: 30px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; }
+.pf-pcard-name { margin: 4px 0 0; color: #1C1917; font-size: 28px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; }
 .dark .pf-pcard[data-tier="free"] .pf-pcard-name { color: #FFFFFF; }
 .pf-pcard[data-tier="plus"] .pf-pcard-name { color: #FFFFFF; }
 .pf-pcard.is-pro .pf-pcard-name { background: linear-gradient(90deg, #FFF1C9 0%, #FFC24D 60%, #FFE7A3 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .pf-pcard-for { margin: 0; color: #7A4A33; font-size: 13px; font-weight: 500; line-height: 1.5; }
 .dark .pf-pcard[data-tier="free"] .pf-pcard-for { color: #E7C9B8; }
 .pf-pcard[data-tier="plus"] .pf-pcard-for, .pf-pcard.is-pro .pf-pcard-for { color: rgba(255, 255, 255, 0.86); }
-.pf-pcard-pricebox { margin-top: 8px; }
+.pf-pcard-pricebox { margin-top: 6px; }
 .pf-pcard-price { display: flex; align-items: baseline; gap: 0 6px; margin: 0; white-space: nowrap; }
-.pf-pcard-figure { font-family: 'IBM Plex Sans', var(--font-sans); color: #1C1917; font-size: 36px; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; }
+.pf-pcard-figure { font-family: 'IBM Plex Sans', var(--font-sans); color: #1C1917; font-size: 34px; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; }
 .dark .pf-pcard[data-tier="free"] .pf-pcard-figure { color: #FFFFFF; }
 .pf-pcard[data-tier="plus"] .pf-pcard-figure, .pf-pcard.is-pro .pf-pcard-figure { color: #FFFFFF; }
 .pf-pcard .plan-per { color: #7A4A33; font-size: 14px; }
@@ -523,16 +523,19 @@
 .pf-pcard-deal { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0 0; }
 .pf-pcard .plan-was { color: rgba(255, 255, 255, 0.7); font-size: 14px; }
 .pf-pcard-save { padding: 1px 9px; border-radius: 999px; background: rgba(255, 209, 102, 0.22); color: #FFE7A3; font-size: 12px; font-weight: 600; line-height: 1.6; box-shadow: inset 0 0 0 1px rgba(255, 209, 102, 0.4); }
-.pf-pcard-count.pf-count { justify-content: space-between; margin-top: 12px; padding: 6px 8px 6px 12px; border-radius: 14px; background: rgba(20, 8, 4, 0.38); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: inset 0 0 0 1px rgba(255, 209, 102, 0.18); }
-.pf-pcard-count .pf-count-label { color: #FFE7A3; font-size: 12px; }
-.pf-pcard-count .pf-count-chip { padding: 2px 6px; background: rgba(255, 255, 255, 0.95); color: #1C1917; font-size: 14px; }
+.pf-pcard-count.pf-count { flex-wrap: wrap; justify-content: center; gap: 2px 8px; margin-top: 10px; padding: 6px 8px; border-radius: 14px; background: rgba(20, 8, 4, 0.38); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: inset 0 0 0 1px rgba(255, 209, 102, 0.18); }
+.pf-pcard-count .pf-count-label { color: #FFE7A3; font-size: 12px; white-space: nowrap; }
+.pf-pcard-count .pf-count-digits { gap: 3px; }
+.pf-pcard-count .pf-count-chip { padding: 1px 5px; background: rgba(255, 255, 255, 0.95); color: #1C1917; font-size: 14px; }
 .pf-pcard-count .pf-count-colon { color: #FFD166; }
 
 /* Body: three short points, the buttons, then the full list in a sheet. */
 .pf-pcard .pf-usage { margin: 10px 6px 0; padding: 6px 10px; background: var(--t-chip); color: var(--t-soft); font-size: 13px; }
 .pf-pcard .pf-status { margin: 10px 6px 0; }
-.pf-pcard-checks { display: grid; gap: 7px; margin: 14px 10px 0; padding: 0; list-style: none; }
-.pf-pcard-checks li { display: flex; align-items: center; gap: 10px; min-width: 0; color: #1C1917; font-size: 14px; line-height: 1.45; }
+.pf-pcard-checks { display: grid; gap: 6px; margin: 12px 10px 0; padding: 0; list-style: none; }
+.pf-pcard-checks li { display: flex; align-items: flex-start; gap: 10px; min-width: 0; color: #1C1917; font-size: 13.5px; line-height: 1.5; }
+.pf-pcard-checks li > span:first-child { margin-top: -1px; }
+.pf-pcard-line { min-width: 0; }
 .dark .pf-pcard-checks li, .pf-pcard.is-pro .pf-pcard-checks li { color: #FFFFFF; }
 .pf-pcard-checks li.is-key { font-weight: 600; }
 .pf-pcard-key-icon, .pf-pcard-tick { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; }
@@ -541,11 +544,11 @@
 .pf-pcard-tick { background: #FFEDE2; color: #E65F2B; }
 .dark .pf-pcard-tick { background: rgba(230, 95, 43, 0.18); color: #FF9A6B; }
 .pf-pcard.is-pro .pf-pcard-tick { background: rgba(255, 209, 102, 0.16); color: #FFD166; }
-.pf-pcard .pf-actions { gap: 8px; margin-top: 0; padding: 14px 6px 0; }
-.pf-pcard .pf-actions button { min-height: 48px; }
+.pf-pcard .pf-actions { gap: 8px; margin-top: 0; padding: 12px 6px 0; }
+.pf-pcard .pf-actions button { min-height: 46px; padding-top: 10px; padding-bottom: 10px; }
 .pf-pcard.is-pro .pf-actions > button:first-child, .pf-pcard[data-tier="plus"] .pf-actions > button:first-child { background: linear-gradient(135deg, #FF8A4C 0%, #E65F2B 55%, #C9461A 100%); }
 .pf-pcard .pf-tier-now { display: grid; place-items: center; min-height: 48px; border-radius: 16px; background: var(--t-chip); }
-.pf-pcard-more { display: flex; align-items: center; justify-content: center; gap: 2px; width: 100%; min-height: 42px; margin-top: 2px; border: 0; background: none; color: var(--t-soft); font: inherit; font-size: 13.5px; font-weight: 600; line-height: 1.5; cursor: pointer; }
+.pf-pcard-more { display: flex; align-items: center; justify-content: center; gap: 2px; width: 100%; min-height: 40px; margin-top: 0; border: 0; background: none; color: var(--t-soft); font: inherit; font-size: 13.5px; font-weight: 600; line-height: 1.5; cursor: pointer; }
 .pf-pcard.is-pro .pf-pcard-more { color: #FFD166; }
 .pf-pcard-more:focus-visible { outline: 2px solid #E65F2B; outline-offset: -2px; border-radius: 12px; }
 

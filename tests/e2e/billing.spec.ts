@@ -1052,7 +1052,13 @@ test('three plans side by side: short cards, the full table behind a button, no 
   await expect(dots.nth(1)).toHaveAttribute('aria-current', 'true');
   // Owner, round 2: each card fits one phone screen (over the bottom bar); the whole list opens in a sheet.
   await page.getByTestId('plus-card').evaluate(el => el.scrollIntoView({ block: 'start' }));
-  for (const id of ['pro', 'plus', 'free']) expect((await page.getByTestId(`${id}-card`).boundingBox())!.height, id).toBeLessThanOrEqual(812 - 64 - 96);
+  // The whole card shows between the app header and the bottom bar, with room to spare.
+  const room = await page.evaluate(() => {
+    const header = document.querySelector('.ksm-header')!.getBoundingClientRect();
+    const nav = document.querySelector('.ksm-nav')!.getBoundingClientRect();
+    return nav.top - header.bottom;
+  });
+  for (const id of ['pro', 'plus', 'free']) { const h = (await page.getByTestId(`${id}-card`).boundingBox())!.height; expect(h, id).toBeLessThanOrEqual(room - 80); }
   await expect(page.getByTestId('plus-details')).toHaveCount(0);
   await page.getByTestId('plus-more').click();
   const details = page.getByTestId('plus-details');
@@ -1069,9 +1075,16 @@ test('three plans side by side: short cards, the full table behind a button, no 
   await expect(phoneTable.getByRole('row', { name: /ส่งบิลหรือสลิป/ }).getByRole('cell')).toHaveText(['10 ใบ', '50 ใบ', 'ไม่จำกัด']);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   if (process.env.SHOT_DIR) for (const [index, id] of ['pro', 'plus', 'free'].entries()) {
-    await page.getByTestId('plan-tiers').evaluate(el => el.scrollIntoView({ block: 'start' }));
     await dots.nth(index).click();
     await page.waitForTimeout(900);
+    // The whole card in view: its top just under the app header.
+    await page.evaluate(() => {
+      const card = document.querySelector('.pf-swipe .pf-pcard')!;
+      let box: HTMLElement | null = card.parentElement;
+      while (box && !(box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+      (box ?? document.scrollingElement as HTMLElement).scrollBy(0, card.getBoundingClientRect().top - 60);
+    });
+    await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(process.env.SHOT_DIR, `plans-card-${id}-375.png`) });
   }
   if (process.env.SHOT_DIR) for (const scheme of ['light', 'dark'] as const) {

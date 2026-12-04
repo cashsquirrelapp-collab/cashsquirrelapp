@@ -315,8 +315,8 @@ export const PlansTab: React.FC<PlansTabProps> = ({
                     </p>
                   )}
                   <ul className="pf-pcard-checks">
-                    <li className="is-key"><span className="pf-pcard-key-icon" aria-hidden="true"><key.icon size={15} strokeWidth={2.3} /></span>{tr(key.title)}</li>
-                    {checks.map(line => <li key={line}><span className="pf-pcard-tick" aria-hidden="true"><Check size={13} strokeWidth={3} /></span>{line}</li>)}
+                    <li className="is-key"><span className="pf-pcard-key-icon" aria-hidden="true"><key.icon size={15} strokeWidth={2.3} /></span><span className="pf-pcard-line">{tr(key.title)}</span></li>
+                    {checks.map(line => <li key={line}><span className="pf-pcard-tick" aria-hidden="true"><Check size={13} strokeWidth={3} /></span><span className="pf-pcard-line">{line}</span></li>)}
                   </ul>
                   <div className="pf-actions" data-testid={`${card.id}-actions`}>
                     {card.id === 'free'
