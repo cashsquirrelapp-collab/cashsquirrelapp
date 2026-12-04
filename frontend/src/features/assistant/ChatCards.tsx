@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, ArrowDown, ArrowUp, ArrowUpRight, BarChart3, BookOpen, Briefcase, Check, CheckCircle2, ChevronRight, Copy, FileText, FolderOpen, Landmark, ListChecks, Loader2, MessageSquareText, Pencil, Send, Sparkles, Table2, UserRound, Wallet, X } from 'lucide-react';
+import { AlertCircle, ArrowDown, ArrowUp, ArrowUpRight, BarChart3, BookOpen, Briefcase, Check, CheckCircle2, ChevronRight, Copy, FileText, FolderOpen, Landmark, ListChecks, Loader2, MessageSquareText, Pencil, Send, Table2, UserRound, Wallet, X } from 'lucide-react';
 import { VAULT_KIND_LABEL } from '../../../../shared/vault';
 import { VAULT_ATTACHED_EVENT, VAULT_ATTACH_EVENT, asFile, chatFileFor, type VaultAttachRequest } from './chatFiles';
 import { saveAccountName } from './accountName';
@@ -153,11 +153,12 @@ function Sources({ card }: { card: SourcesCard }) {
 }
 
 /** A message to copy and send yourself (2026-11-02: "ช่วยทวงเงิน"): the words as they will be read, and one copy button. */
-// Past the month's count, the next plans offered right in the chat (owner, 2026-12-04: "แนะนำให้เติมโปรหรือเติมพลัสเลยในแชท"):
-// each plan its name, what it gives for this, its price and a button into the plans page with that plan chosen. Formal
-// grouped rows like the system apps; CI orange buttons, flat colours.
+// Past the month's count, the next plans offered right in the chat (owner, 2026-12-04: "แนะนำให้เติมโปรหรือเติมพลัสเลยในแชท",
+// then "แนะนำสวยๆดิ เอาการ์ดส่งการ์ดมาให้"): a small plan card each, side by side, in the looks of LINE's plan cards — Pro
+// on espresso with gold, Plus on peach — with เลขากระรอก in that plan's official outfit (scripts/line-plan-outfits, never
+// redrawn), the price, what it gives for this, and a CI orange button into the plans page with that plan chosen.
 function Upgrade({ card, onNavigate }: { card: UpgradeCard; onNavigate: (path: string) => void }) {
-  const tiers = card.tiers.filter(tier => tier === 'plus' || tier === 'pro');
+  const tiers = (['pro', 'plus'] as const).filter(tier => card.tiers.includes(tier));
   if (!tiers.length) return null;
   const give = (tier: 'plus' | 'pro') => {
     const limits = PLAN_LIMITS[tier];
@@ -166,24 +167,18 @@ function Upgrade({ card, onNavigate }: { card: UpgradeCard; onNavigate: (path: s
     return limits.billReadsPerMonth === null ? tr("ส่งบิลและสลิปได้ไม่จำกัด") : tr("ส่งบิลหรือสลิป {0} ใบ/เดือน", limits.billReadsPerMonth);
   };
   const price = (tier: 'plus' | 'pro') => (tier === 'plus' ? PLUS_PRICE.price : proPriceDetails('month').price);
-  const title = card.what === 'excel' ? tr("นำเข้าไฟล์ต่อได้ทันทีเมื่ออัปเกรด") : card.what === 'tokens' ? tr("ถามเลขาต่อได้ทันทีเมื่ออัปเกรด") : tr("ส่งบิลต่อได้ทันทีเมื่ออัปเกรด");
   return (
-    <div className="asx-upgrade" data-testid="chat-upgrade">
-      <div className="asx-upgrade-head"><span className="asx-upgrade-icon" aria-hidden="true"><Sparkles size={16} strokeWidth={2} /></span><b>{title}</b></div>
-      <ul className="asx-upgrade-list">
-        {tiers.map(tier => (
-          <li key={tier} className={`asx-upgrade-row is-${tier}`} data-tier={tier}>
-            <div className="asx-upgrade-what">
-              <b>{tier === 'pro' ? 'Pro' : 'Plus'}{tier === 'pro' && tiers.length > 1 && <span className="asx-upgrade-badge">{tr("แนะนำ")}</span>}</b>
-              <span>{give(tier)}</span>
-            </div>
-            <div className="asx-upgrade-buy">
-              <span className="asx-upgrade-price">{formatBaht(price(tier))}<small>{tr("/เดือน")}</small></span>
-              <button type="button" className="asx-pill-btn is-primary" onClick={() => onNavigate(`/plans?tier=${tier}`)}>{tier === 'pro' ? tr("สมัคร Pro") : tr("สมัคร Plus")}</button>
-            </div>
-          </li>
-        ))}
-      </ul>
+    <div className={`asx-upgrade${tiers.length === 1 ? ' is-one' : ''}`} data-testid="chat-upgrade">
+      {tiers.map(tier => (
+        <article key={tier} className={`asx-plan is-${tier}`} data-tier={tier}>
+          <img className="asx-plan-char" src={`/plans/outfit-${tier}-v1.png`} alt="" aria-hidden="true" width={520} height={515} decoding="async" />
+          {tier === 'pro' && <span className="asx-plan-badge">{tr("แนะนำ")}</span>}
+          <b className="asx-plan-name">{tier === 'pro' ? 'Pro' : 'Plus'}</b>
+          <p className="asx-plan-price">{formatBaht(price(tier))}<small>{tr("/เดือน")}</small></p>
+          <p className="asx-plan-give">{give(tier)}</p>
+          <button type="button" className="asx-plan-btn" onClick={() => onNavigate(`/plans?tier=${tier}`)}>{tier === 'pro' ? tr("สมัคร Pro") : tr("สมัคร Plus")}</button>
+        </article>
+      ))}
       <button type="button" className="asx-upgrade-all" onClick={() => onNavigate('/plans')}>{tr("ดูแพ็กเกจทั้งหมด")}<ChevronRight size={14} aria-hidden="true" /></button>
     </div>
   );
