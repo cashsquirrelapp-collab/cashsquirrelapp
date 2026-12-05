@@ -1,25 +1,28 @@
-/* The weekly connect-LINE advertisement (LineKvBanner.tsx), after the owner's reference (2026-12-06, round 5): a cream
-   ground with soft orange waves, the app's own logo on top, the headline with LINE in its green, a phone showing our
-   LINE chat, เลขากระรอก holding a big LINE logo, a white facts bar and the button, all inside one poster; ✕ on its
-   corner. One upright poster on every device, drawn at 400 x 624 and scaled to fit the screen. The same in light and
-   dark: it is an advertisement, not a page. Gradients are allowed here (owner: "พื้นหลังก็เป็น gradient แบบสวยๆ"). */
+/* The weekly connect-LINE advertisement (LineKvBanner.tsx): a poster, its button floating under it and ✕ on its corner.
+   One upright poster on every device, drawn at 400 x 592 (button included) and scaled to fit the screen. Owner's
+   materials (2026-12-06): the LINE chat itself in a phone, the card a new friend gets, a big LINE logo, and the brown
+   squirrel of the LINE cards (the orange one read "ติดส้มเกิน"). LINE green ground; the same in light and dark. */
 .lkv { position: fixed; inset: 0; z-index: 160; display: grid; place-items: center; padding: 12px; }
 .lkv-scrim { position: absolute; inset: 0; background: rgba(12, 8, 6, 0.8); animation: lkv-fade 0.3s ease both; }
 .lkv-fit { position: relative; }
-.lkv-poster { position: absolute; left: 0; top: 0; width: 400px; height: 624px; transform-origin: 0 0; color: #1C1917; animation: lkv-in 0.55s cubic-bezier(0.34, 1.4, 0.64, 1) both; }
+.lkv-poster { position: absolute; left: 0; top: 0; width: 400px; height: 592px; transform-origin: 0 0; color: #FFFFFF; animation: lkv-in 0.55s cubic-bezier(0.34, 1.4, 0.64, 1) both; }
 .lkv-poster:focus { outline: none; }
 .lkv-poster > *, .lkv-card > * { position: absolute; }
-.lkv-card { left: 0; top: 0; width: 400px; height: 624px; overflow: hidden; isolation: isolate; border-radius: 30px; background: linear-gradient(170deg, #FFFDFA 0%, #FFF3E6 55%, #FFE2CB 100%); box-shadow: 0 40px 90px rgba(0, 0, 0, 0.6); }
-.lkv-waves { left: 0; top: 0; width: 400px; height: 624px; }
-.lkv-brand { left: 0; top: 16px; width: 400px; display: flex; align-items: center; justify-content: center; gap: 8px; font-family: 'Prompt', 'IBM Plex Sans Thai', sans-serif; font-size: 19px; font-weight: 600; line-height: 1.45; white-space: nowrap; }
-.lkv-brand > b { font-weight: 600; color: #E65F2B; margin-left: -8px; }
-.lkv-kicker { left: 118px; top: 56px; width: 164px; height: 34px; display: flex; align-items: center; justify-content: center; margin: 0; border: 2px solid #E65F2B; border-radius: 999px; background: #FFFFFF; font-size: 16px; font-weight: 700; line-height: 1.45; white-space: nowrap; }
-.lkv-title { left: 0; top: 94px; width: 400px; height: 56px; margin: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 37px; font-weight: 800; line-height: 1.45; white-space: nowrap; }
-.lkv-title > b { display: flex; align-items: center; height: 46px; padding: 0 12px; border-radius: 14px; background: linear-gradient(180deg, #12D667, #05B24C); color: #FFFFFF; font-family: 'IBM Plex Sans', sans-serif; font-weight: 800; font-size: 36px; line-height: 1.2; box-shadow: 0 5px 12px rgba(5, 150, 64, 0.4); }
-.lkv-sub { left: 0; top: 152px; width: 400px; margin: 0; text-align: center; font-size: 15px; font-weight: 600; line-height: 1.5; color: #44403C; white-space: nowrap; }
+.lkv-card { left: 0; top: 0; width: 400px; height: 520px; overflow: hidden; isolation: isolate; border-radius: 30px; background: #06C755; box-shadow: 0 40px 90px rgba(0, 0, 0, 0.6); }
+.lkv-disc { left: 110px; top: 210px; width: 460px; height: 460px; border-radius: 50%; background: #05B24C; }
+.lkv-disc.is-2 { left: -120px; top: -110px; width: 260px; height: 260px; background: #1FD268; }
+.lkv-logo { left: 24px; top: 22px; display: flex; align-items: center; justify-content: center; width: 86px; height: 86px; border-radius: 24px; background: #FFFFFF; box-shadow: 0 10px 0 #04913D; rotate: -6deg; }
+.lkv-title { left: 128px; top: 18px; width: 260px; height: 100px; margin: 0; font-weight: 700; }
+.lkv-title > span { position: absolute; left: 0; white-space: nowrap; line-height: 1.45; }
+.lkv-t1 { top: 0; font-size: 17px; color: #E9FFF1; }
+.lkv-t2 { top: 22px; font-size: 34px; font-weight: 800; text-shadow: 0 3px 0 #04913D; }
+.lkv-t3 { top: 62px; font-size: 34px; font-weight: 800; text-shadow: 0 3px 0 #04913D; }
+.lkv-chips { left: 24px; top: 134px; display: flex; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.lkv-chips > li { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 11px 0 5px; border-radius: 999px; background: #FFFFFF; color: #1C1917; font-size: 14px; font-weight: 700; line-height: 1.45; white-space: nowrap; box-shadow: 0 4px 0 #04913D; }
+.lkv-chips > li > i { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: #1C1917; color: #FFFFFF; }
 
 /* The phone: our LINE chat in dark mode, as the owner's own screen shows it. A picture, so its words are small. */
-.lkv-phone { left: 12px; top: 188px; width: 216px; height: 322px; border-radius: 34px; padding: 7px; background: linear-gradient(135deg, #8E8E93 0%, #2C2C2E 30%, #1C1C1E 70%, #636366 100%); rotate: -8deg; box-shadow: 16px 24px 34px rgba(122, 44, 12, 0.35); }
+.lkv-phone { left: 26px; top: 200px; width: 222px; height: 380px; border-radius: 34px; padding: 7px; background: linear-gradient(135deg, #8E8E93 0%, #2C2C2E 30%, #1C1C1E 70%, #636366 100%); rotate: -4deg; box-shadow: 18px 22px 0 rgba(3, 90, 38, 0.45); }
 .lkv-screen { position: relative; width: 100%; height: 100%; border-radius: 27px; background: #17191C; overflow: hidden; color: #FFFFFF; }
 .lkv-screen > * { position: absolute; }
 .lkv-notch { left: 66px; top: 0; width: 70px; height: 16px; border-radius: 0 0 12px 12px; background: #050505; z-index: 2; }
@@ -34,27 +37,21 @@
 .lkv-ph-sum { font-size: 21px; font-weight: 800; line-height: 1.3; white-space: nowrap; }
 .lkv-ph-open { display: flex; align-items: center; justify-content: center; height: 28px; margin-top: 3px; border-radius: 9px; background: #F3EFEB; font-size: 12px; font-weight: 700; line-height: 1.45; white-space: nowrap; }
 
-/* เลขากระรอก holding the LINE logo: its paws rest on the tile's top edge. */
-.lkv-hold { left: 196px; top: 196px; width: 204px; height: 320px; rotate: 5deg; }
-.lkv-hold > * { position: absolute; }
-.lkv-tile { left: 14px; top: 140px; width: 176px; height: 176px; display: flex; align-items: center; justify-content: center; border-radius: 42px; background: linear-gradient(160deg, #1BE072 0%, #06C755 45%, #04A846 100%); box-shadow: 0 16px 30px rgba(4, 120, 50, 0.4), inset 0 -8px 0 rgba(0, 0, 0, 0.12), inset 0 3px 0 rgba(255, 255, 255, 0.35); }
-.lkv-tile svg { width: 124px; height: 124px; }
-.lkv-spark { color: #E65F2B; }
-.lkv-spark.is-1 { left: 216px; top: 186px; rotate: -20deg; }
-.lkv-spark.is-2 { left: 352px; top: 82px; rotate: 30deg; }
-
-.lkv-facts { left: 16px; top: 468px; width: 368px; height: 70px; display: grid; grid-template-columns: 1fr 1px 1fr; align-items: center; margin: 0; padding: 0; list-style: none; border-radius: 24px; background: #FFFFFF; box-shadow: 0 12px 30px rgba(122, 44, 12, 0.22); }
-.lkv-facts > li { display: flex; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; }
-.lkv-facts > li.is-rule { width: 1px; height: 40px; background: #E7DDD3; }
-.lkv-facts > li > svg { color: #1C1917; }
-.lkv-facts > li > span { display: flex; flex-direction: column; font-size: 14px; font-weight: 600; line-height: 1.45; }
-.lkv-facts > li > span > b { font-size: 19px; font-weight: 800; line-height: 1.3; color: #E65F2B; }
-.lkv-cta { left: 60px; top: 550px; width: 280px; height: 60px; display: flex; align-items: center; justify-content: center; gap: 10px; border: 0; border-radius: 999px; background: linear-gradient(180deg, #F47A3F 0%, #E65F2B 55%, #CF4E1D 100%); color: #FFFFFF; cursor: pointer; font: inherit; font-size: 25px; font-weight: 800; line-height: 1.45; white-space: nowrap; box-shadow: 0 10px 22px rgba(190, 70, 20, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.3); transition: transform 0.15s ease, filter 0.15s ease; }
-.lkv-cta:hover { filter: brightness(0.95); transform: translateY(-2px); }
-.lkv-cta:focus-visible, .lkv-close:focus-visible { outline: 3px solid #1C1917; outline-offset: 3px; }
+.lkv-mascot { left: 172px; top: 290px; width: 240px; height: 240px; max-width: none; filter: drop-shadow(0 14px 0 rgba(3, 90, 38, 0.4)); }
+.lkv-badge { left: 268px; top: 182px; width: 116px; height: 116px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 50%; background: #FFFFFF; color: #1C1917; rotate: 9deg; box-shadow: 0 8px 0 #04913D; margin: 0; white-space: nowrap; line-height: 1.45; gap: 3px; }
+.lkv-badge > span { font-size: 12px; font-weight: 700; }
+.lkv-badge > b { font-size: 24px; font-weight: 800; color: #06A248; line-height: 1.2; }
+.lkv-pop { display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; font-size: 14px; font-weight: 700; line-height: 1.45; white-space: nowrap; box-shadow: 0 12px 24px rgba(0, 0, 0, 0.35); animation: lkv-float 4.5s ease-in-out infinite; }
+.lkv-pop.is-1 { left: 296px; top: 464px; rotate: -6deg; border-radius: 19px 19px 19px 5px; background: #FFFFFF; color: #1C1917; }
+.lkv-pop.is-1 > svg { color: #06A248; }
+.lkv-pop.is-2 { left: -24px; top: 178px; rotate: -7deg; border-radius: 19px 19px 5px 19px; background: #6FE37B; color: #111111; animation-delay: 1.4s; }
+.lkv-cta { left: 76px; top: 530px; width: 248px; height: 62px; display: flex; align-items: center; justify-content: center; border: 3px solid #FFFFFF; border-radius: 999px; background: #E65F2B; color: #FFFFFF; cursor: pointer; font: inherit; font-size: 25px; font-weight: 800; line-height: 1.45; white-space: nowrap; box-shadow: 0 14px 30px rgba(0, 0, 0, 0.5); transition: transform 0.15s ease, background-color 0.15s ease; }
+.lkv-cta:hover { background: #D35221; transform: translateY(-2px); }
+.lkv-cta:focus-visible, .lkv-close:focus-visible { outline: 3px solid #FFFFFF; outline-offset: 3px; }
 .lkv-close { left: 370px; top: -12px; display: flex; align-items: center; justify-content: center; width: 42px; height: 42px; border: 2px solid rgba(255, 255, 255, 0.5); border-radius: 50%; background: #1C1917; color: #FFFFFF; cursor: pointer; z-index: 6; }
 .lkv-close:hover { background: #3A332E; }
 
 @keyframes lkv-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes lkv-in { from { opacity: 0; scale: 0.9; } to { opacity: 1; scale: 1; } }
-@media (prefers-reduced-motion: reduce) { .lkv-poster, .lkv-scrim { animation: none; } }
+@keyframes lkv-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
+@media (prefers-reduced-motion: reduce) { .lkv-poster, .lkv-scrim, .lkv-pop { animation: none; } }
