@@ -182,8 +182,10 @@ function pictureCard(card: typeof TOUR_V2[number], footer: unknown) {
 export function buildLineHello(options: { liffId?: string; signup: boolean; sheets?: boolean }): LineMessage[] {
   const links = connectLinks({ liffId: options.liffId, signup: options.signup });
   const { steps, existing } = connectSteps(options.signup);
+  // Owner, 2026-12-05 ("ปุ่มกดหลายปุ่ม ... เหลือไว้แค่อันเดียว"): the first card keeps only เริ่มใช้งานฟรี; มีบัญชีอยู่แล้ว is on the
+  // sign-up page itself (LineStartPage).
   const cards: unknown[] = TOUR_V2.map((card, index) => pictureCard(card, index === 0
-    ? connectFooter({ start: links.start ? { ...links.start, label: options.signup ? 'เริ่มใช้งานฟรี' : links.start.label } : undefined, existing: links.existing })
+    ? connectFooter({ start: links.start ? { ...links.start, label: options.signup ? 'เริ่มใช้งานฟรี' : links.start.label } : undefined })
     // The buttons on the first card only (owner, 2026-12-04: "หน้าที่สองจนถึงหน้าสุดท้าย ปุ่มเริ่มใช้งาน ตัดออกให้หมด").
     : undefined));
   // Without sign-up in LINE, the last card still teaches the website's way in (the 16-character code).
@@ -202,8 +204,8 @@ export function buildLineHello(options: { liffId?: string; signup: boolean; shee
     ...(sign ? { hero: { type: 'image', url: sign, size: 'full', aspectRatio: '1040:600', aspectMode: 'cover', ...(startLink ? { action: { type: 'uri', ...startLink } } : {}) } } : {}),
     body: { type: 'box', layout: 'vertical', paddingAll: '20px', spacing: 'lg', contents: [
       ...(sign ? [] : [{ type: 'text', text: 'พิมพ์มา เลขาจดให้', size: 'xl', weight: 'bold', color: C.accent, wrap: true }]),
-      { type: 'text', text: 'แค่พิมพ์ "งานถ่ายภาพ 12,000" เลขากระรอกบันทึกให้ทันที ส่งรูปสลิปมา เลขาเตรียมรายการให้กดยืนยัน และบอกยอดคงเหลือเดือนนี้ทุกครั้ง', size: 'md', color: C.text, wrap: true },
-      { type: 'text', text: 'ปัดการ์ดถัดไปดูว่าทำอะไรได้อีก สมัครจบในหน้าเดียวด้วยบัญชี LINE นี้', size: 'md', color: C.muted, wrap: true },
+      // Owner, 2026-12-05: a greeting is enough, no rules ("ข้อความทักทายก็พอ พิมพ์มาเดี๋ยวเลขาจัดให้").
+      { type: 'text', text: 'สวัสดีครับ ยินดีต้อนรับสู่กระรอกตุนเงิน พิมพ์มาได้เลย เดี๋ยวเลขาจัดให้', size: 'md', color: C.text, wrap: true },
     ] },
     ...(startLink ? { footer: { type: 'box', layout: 'vertical', paddingAll: '20px', paddingTop: '0px', contents: [
       { type: 'button', style: 'primary', color: C.accent, height: 'md', action: { type: 'uri', ...startLink } },
@@ -222,31 +224,22 @@ const bahtText = (amount: number) => `฿${amount.toLocaleString('th-TH', { mini
  * "ข้าวมันไก่ 50" is shown and kept with the sign-up, so it is saved as the first record.
  */
 export function buildConnectFirst(options: { liffId?: string; signup: boolean; tried?: TryDraft | null; use?: UseType | null }): LineMessage {
+  // Owner, 2026-12-05 ("ต้องเชื่อมต่อคือต้องเชื่อมต่ออะไร ... เอาการ์ดออก ... ตอบกลับเป็นข้อความแล้วก็มีปุ่มเริ่มใช้งาน"): a plain
+  // message, the way a person answers, and one button; the record typed before signing up is still kept and saved.
   const tried = options.signup ? options.tried ?? null : null;
   const links = connectLinks({ liffId: options.liffId, signup: options.signup, tried, use: options.use });
-  const { steps, existing } = connectSteps(options.signup);
-  const card = lineCard({
-    title: 'เชื่อมต่อบัญชีก่อนครับ', subtitle: 'LINE นี้ยังไม่ได้เชื่อมกับบัญชีกระรอกตุนเงิน', character: 'welcome',
-    altText: tried ? `เชื่อมต่อบัญชีก่อนครับ กดเริ่มใช้งานแล้ว ${tried.name} ${bahtText(tried.amount)} จะถูกบันทึกให้`
-      : 'เชื่อมต่อบัญชีก่อนครับ แล้วเลขาจะช่วยบันทึกและตอบในแชทนี้ได้',
-    body: [
-      // The record typed before connecting, in its own block: what it is, its amount, and that it is saved at sign-up.
-      ...(tried ? [{ type: 'box', layout: 'vertical', spacing: 'xs', cornerRadius: '12px', backgroundColor: C.subtle, paddingAll: '12px', contents: [
-        { type: 'text', text: tried.kind === 'income' ? 'รายรับที่พิมพ์มา' : 'รายจ่ายที่พิมพ์มา', size: 'xs', color: C.muted, wrap: true },
-        { type: 'box', layout: 'horizontal', spacing: 'md', contents: [
-          { type: 'text', text: tried.name, size: 'sm', weight: 'bold', color: C.text, wrap: true, flex: 1 },
-          { type: 'text', text: `${tried.kind === 'income' ? '+' : '−'}${bahtText(tried.amount)}`, size: 'sm', weight: 'bold', color: tried.kind === 'income' ? C.positive : C.negative, flex: 0, align: 'end' },
-        ] },
-        { type: 'text', text: 'บันทึกให้ทันทีเมื่อเริ่มใช้งานเสร็จ', size: 'xs', color: C.muted, wrap: true },
-      ] }] : []),
-      { type: 'text', text: 'เชื่อมต่อก่อน แล้วเลขาจะช่วยบันทึกรายรับ รายจ่าย งาน และตอบคำถามในแชทนี้ได้', size: 'sm', color: C.text, wrap: true, ...(tried ? { margin: 'lg' } : {}) },
-      ...steps,
-    ],
-    ...(existing ? { note: existing } : {}),
-  }) as LineMessage & { contents: Record<string, unknown> };
-  const footer = connectFooter(links);
-  if (footer) card.contents.footer = footer;
-  return card;
+  const keep = tried ? `${tried.name} ${bahtText(tried.amount)} ที่พิมพ์มา จะบันทึกให้ทันทีเมื่อสมัครเสร็จ` : '';
+  const text = options.signup
+    ? ['ขอให้สมัครใช้งานก่อนนะครับ แตะ เริ่มใช้งาน ด้านล่าง ใช้บัญชี LINE นี้สมัครได้เลย ไม่ต้องใช้อีเมล', keep].filter(Boolean).join('\n\n')
+    : 'ขอให้สมัครใช้งานบนเว็บก่อนนะครับ แล้วเชื่อม LINE ที่ ตั้งค่า › เชื่อมต่อ LINE จากนั้นพิมพ์บอกเลขาในแชทนี้ได้ทันทีครับ';
+  const start = links.start;
+  return { type: 'flex', altText: tried ? `สมัครใช้งานก่อนนะครับ ${keep}` : 'ขอให้สมัครใช้งานก่อนนะครับ แตะ เริ่มใช้งาน ด้านล่าง', contents: {
+    type: 'bubble', size: 'kilo',
+    body: { type: 'box', layout: 'vertical', paddingAll: '16px', contents: [{ type: 'text', text, size: 'md', color: C.text, wrap: true }] },
+    ...(start ? { footer: { type: 'box', layout: 'vertical', paddingAll: '16px', paddingTop: '0px', contents: [
+      { type: 'button', style: 'primary', color: C.accent, height: 'sm', action: { type: 'uri', ...start } },
+    ] } } : {}),
+  } } as LineMessage;
 }
 
 export function buildLineDisconnected(): LineMessage {

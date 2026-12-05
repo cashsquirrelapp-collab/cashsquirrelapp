@@ -50,10 +50,14 @@ function Flex({ node, row = false }: { node: Node; row?: boolean }) {
 }
 
 /** One bot card, as its Flex definition lays it out (LINE's "mega" bubble is 300px wide). */
-export function LineCard({ message, width = 300 }: { message: Node; width?: number }) {
+// Bubble widths LINE uses for each size keyword.
+const BUBBLE_WIDTH: Record<string, number> = { nano: 120, micro: 160, deca: 220, hecto: 241, kilo: 260, mega: 300, giga: 386 };
+export function LineCard({ message, width }: { message: Node; width?: number }) {
   const bubble = message.contents;
+  width = width ?? BUBBLE_WIDTH[bubble.size] ?? 300;
   return (
     <div style={{ width, borderRadius: 18, overflow: 'hidden', background: '#FFFFFF', boxShadow: '0 1px 2px rgba(0,0,0,.08)' }}>
+      {bubble.hero && <Flex node={bubble.hero} />}
       {bubble.header && <div style={{ background: bubble.styles?.header?.backgroundColor, overflow: 'hidden' }}><Flex node={bubble.header} /></div>}
       {bubble.body && <div style={{ background: bubble.styles?.body?.backgroundColor }}><Flex node={bubble.body} /></div>}
       {bubble.footer && <div style={{ background: bubble.styles?.footer?.backgroundColor }}><Flex node={bubble.footer} /></div>}

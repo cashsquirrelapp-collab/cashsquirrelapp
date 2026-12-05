@@ -42,7 +42,9 @@ test('follow: the welcome card, then the owner\'s picture cards from the design 
   assert.equal(welcome.contents.size, 'giga');
   assert.equal(welcome.contents.hero.url, 'https://staging.krarok.com/line/tour-v2/welcome-hero.jpg');
   assert.equal(welcome.contents.hero.action.uri, 'https://liff.line.me/2012039027-neCxHo9L?start=1');
-  assert.match(JSON.stringify(welcome.contents.body), /ส่งรูปสลิปมา เลขาเตรียมรายการให้กดยืนยัน/);
+  // Owner, 2026-12-05: a greeting only, no rules.
+  assert.match(JSON.stringify(welcome.contents.body), /พิมพ์มาได้เลย เดี๋ยวเลขาจัดให้/);
+  assert.equal(welcome.contents.body.contents.length, 1);
   assert.deepEqual([welcome.contents.footer.contents[0].action.label, welcome.contents.footer.contents[0].action.uri], ['เริ่มใช้งานฟรี', 'https://liff.line.me/2012039027-neCxHo9L?start=1']);
   assert.ok(existsSync('frontend/public/line/tour-v2/welcome-hero.jpg'));
   assert.equal(tour.contents.type, 'carousel');
@@ -61,8 +63,8 @@ test('follow: the welcome card, then the owner\'s picture cards from the design 
   // Buttons on the first card only; the other nine are pictures and words (owner, 2026-12-04).
   assert.deepEqual([cards[0].footer.contents[0].action.label, cards[0].footer.contents[0].action.uri], ['เริ่มใช้งานฟรี', startUri]);
   for (const card of cards.slice(1)) assert.equal(card.footer, undefined);
-  const existing = cards[0].footer.contents[1];
-  assert.deepEqual([existing.style, existing.action.label, existing.action.uri], ['secondary', 'มีบัญชีอยู่แล้ว · เข้าสู่ระบบ', 'https://liff.line.me/2012039027-neCxHo9L?start=1&link=1']);
+  // One button only (owner, 2026-12-05); มีบัญชีอยู่แล้ว is on the sign-up page.
+  assert.equal(cards[0].footer.contents.length, 1);
   assert.ok(!JSON.stringify(tour).includes('try:use:'), 'no ใช้แบบไหน question');
   // Without sign-up in LINE: the website and the 16-character code, in three steps, on a last card.
   const web = buildLineHello({ liffId: 'L', signup: false }) as any[];
@@ -75,16 +77,18 @@ test('follow: the welcome card, then the owner\'s picture cards from the design 
   }
 });
 
-test('anything before connecting: the connect-first card; a typed record rides along to be saved at sign-up', () => {
+// Owner, 2026-12-05: a plain message and one เริ่มใช้งาน button instead of a card.
+test('anything before connecting: a plain message with one button; a typed record rides along to be saved at sign-up', () => {
   process.env.APP_URL = 'https://staging.krarok.com';
   const plain = buildConnectFirst({ liffId: 'LIFF-1', signup: true }) as any;
-  const plainText = JSON.stringify(plain);
-  assert.match(plain.altText, /^เชื่อมต่อบัญชีก่อนครับ/);
-  assert.ok(plainText.includes('LINE นี้ยังไม่ได้เชื่อมกับบัญชีกระรอกตุนเงิน') && plainText.includes('กด เริ่มใช้งาน ด้านล่าง'));
-  assert.deepEqual(plain.contents.footer.contents.map((button: any) => button.action.label), ['เริ่มใช้งาน', 'มีบัญชีอยู่แล้ว · เข้าสู่ระบบ']);
+  assert.match(plain.altText, /^ขอให้สมัครใช้งานก่อนนะครับ/);
+  assert.equal(plain.contents.header, undefined);
+  assert.equal(plain.contents.hero, undefined);
+  assert.deepEqual(plain.contents.body.contents.map((item: any) => item.type), ['text']);
+  assert.ok(!JSON.stringify(plain).includes('เชื่อมต่อ'), 'no "connect" wording');
+  assert.deepEqual(plain.contents.footer.contents.map((button: any) => button.action.label), ['เริ่มใช้งาน']);
   const tried = buildConnectFirst({ liffId: 'LIFF-1', signup: true, tried: { kind: 'expense', name: 'ข้าวมันไก่', amount: 50 }, use: 'personal' }) as any;
-  const triedText = JSON.stringify(tried);
-  assert.ok(triedText.includes('รายจ่ายที่พิมพ์มา') && triedText.includes('−฿50') && triedText.includes('บันทึกให้ทันทีเมื่อเริ่มใช้งานเสร็จ'));
+  assert.ok(JSON.stringify(tried).includes('ข้าวมันไก่ ฿50 ที่พิมพ์มา จะบันทึกให้ทันทีเมื่อสมัครเสร็จ'));
   const uri = new URL(tried.contents.footer.contents[0].action.uri);
   assert.equal(uri.origin + uri.pathname, 'https://liff.line.me/LIFF-1');
   assert.equal(uri.searchParams.get('start'), '1');
@@ -92,15 +96,15 @@ test('anything before connecting: the connect-first card; a typed record rides a
   assert.deepEqual(decodeTry(uri.searchParams.get('keep')), { kind: 'expense', name: 'ข้าวมันไก่', amount: 50 });
   // Without sign-up in LINE, nothing rides along: the website and the code.
   const web = buildConnectFirst({ liffId: 'LIFF-1', signup: false, tried: { kind: 'expense', name: 'ข้าวมันไก่', amount: 50 } }) as any;
-  assert.ok(!JSON.stringify(web).includes('รายจ่ายที่พิมพ์มา'));
+  assert.ok(!JSON.stringify(web).includes('ที่พิมพ์มา'));
   assert.equal(web.contents.footer.contents[0].action.uri, 'https://staging.krarok.com/login');
   // The webhook's own choice: words, an old ใช้แบบไหน tap, a sticker (no words) all get it.
   process.env.LINE_SIGNUP = 'enabled'; process.env.LIFF_ID = 'LIFF-1';
   try {
-    assert.ok(JSON.stringify(connectFirstFor('ข้าวมันไก่ 50')).includes('−฿50'));
+    assert.ok(JSON.stringify(connectFirstFor('ข้าวมันไก่ 50')).includes('ข้าวมันไก่ ฿50'));
     assert.equal(new URL((connectFirstFor('try:use:company') as any).contents.footer.contents[0].action.uri).searchParams.get('use'), 'company');
-    assert.ok(JSON.stringify(connectFirstFor('สวัสดี')).includes('เชื่อมต่อบัญชีก่อนครับ'));
-    assert.ok(JSON.stringify(connectFirstFor(null)).includes('เชื่อมต่อบัญชีก่อนครับ'));
+    assert.ok(JSON.stringify(connectFirstFor('สวัสดี')).includes('ขอให้สมัครใช้งานก่อนนะครับ'));
+    assert.ok(JSON.stringify(connectFirstFor(null)).includes('ขอให้สมัครใช้งานก่อนนะครับ'));
   } finally { delete process.env.LINE_SIGNUP; delete process.env.LIFF_ID; }
   for (const data of ['try:use:personal', 'try:use:company']) {
     assert.ok(TRY_POSTBACK.test(data));
