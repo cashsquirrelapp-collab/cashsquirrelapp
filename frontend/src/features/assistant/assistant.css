@@ -9,8 +9,11 @@
    ทำให้อ่านยาก", like ChatGPT). The rest of the app keeps its font. */
 /* Owner, 2026-10-24: the chat reads like the Claude app. Mac, iPhone and iPad use Apple's own Thonburi for Thai and
    the system font for English (no download); other devices get Noto Sans Thai Looped, the closest free font. */
-@font-face { font-family: 'Krarok Chat Thai'; src: local('Thonburi'); unicode-range: U+0E00-0E7F; font-weight: 300 500; }
-@font-face { font-family: 'Krarok Chat Thai'; src: local('Thonburi Bold'), local('Thonburi-Bold'); unicode-range: U+0E00-0E7F; font-weight: 600 900; }
+/* 2026-12-05 (owner's screenshot of the Claude app on an iPhone: "เอาเท็กซ์ประมาณนี้เลย"): Apple's own loopless Thai,
+   Sukhumvit Set, the type iPhone apps show; other devices get IBM Plex Sans Thai, loopless too. */
+@font-face { font-family: 'Krarok Chat Thai'; src: local('Sukhumvit Set Text'), local('SukhumvitSet-Text'); unicode-range: U+0E00-0E7F; font-weight: 300 500; }
+@font-face { font-family: 'Krarok Chat Thai'; src: local('Sukhumvit Set SemiBold'), local('SukhumvitSet-SemiBold'); unicode-range: U+0E00-0E7F; font-weight: 600; }
+@font-face { font-family: 'Krarok Chat Thai'; src: local('Sukhumvit Set Bold'), local('SukhumvitSet-Bold'); unicode-range: U+0E00-0E7F; font-weight: 700 900; }
 .asx, .asx-pop, .asx-buddy, .kfw, .kfw-mini { font-family: 'Krarok Chat Thai', -apple-system, BlinkMacSystemFont, 'Noto Sans Thai Looped', var(--font-sans); font-synthesis: none; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 .asx, .asx-pop, .kfw, .kfw-mini {
   --asx-accent: #E65F2B; --asx-accent-hover: #D35221; --asx-accent-text: #C24A16; --asx-cream: #FFF1E8; --asx-media: #F1EFEC;
@@ -219,7 +222,7 @@
 /* Answers in Markdown (Markdown.tsx) */
 .asx-md { max-width: 100%; font-size: 15px; font-weight: 400; line-height: 1.7; color: var(--text); overflow-wrap: anywhere; }
 .asx-md > * + * { margin-top: 10px; }
-.asx-md strong { font-weight: 600; } /* Thonburi has no medium: bold reads as bold (2026-12-05) */
+.asx-md strong { font-weight: 600; } /* bold reads as bold in the iPhone type (2026-12-05) */
 .asx-md .asx-feature-link, .asx-feature-link { color: var(--text); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .asx-feature-link:hover { color: var(--asx-accent-text); }
 .asx-feature-link:focus-visible { outline: 2px solid var(--asx-accent-text); outline-offset: 3px; border-radius: 4px; }
@@ -681,6 +684,8 @@ body:has(.ksm-layer) .asx.is-mobile { visibility: hidden; }
 .asx.is-mobile .asx-token { justify-content: center; width: 38px; padding: 0; }
 .asx.is-mobile .asx-token span { display: none; }
 .asx.is-mobile .asx-scroll { --asx-top-fade: 28px; padding: 38px 12px calc(var(--asx-dock-h, 120px) + 14px); }
+/* The conversation sits 18px from each edge like the Claude app (owner, 2026-12-05); the welcome keeps its room. */
+.asx.is-mobile .asx-thread { padding-inline: 6px; }
 .asx.is-mobile .asx-bar-mascot { margin: -2px 0 -26px; }
 .asx.is-mobile .asx-thread { gap: 16px; }
 .asx.is-mobile .asx-msg.is-me { max-width: 86%; }
@@ -928,7 +933,7 @@ textarea.asx-q-input { resize: vertical; min-height: 60px; line-height: 1.5; }
 .asx-rcard {
   --asx-card-surface: #FFFFFF; --asx-card-well: #F4F3F1; --asx-card-divider: #E7E4E0; --asx-card-field-border: #DAD6D1;
   --asx-card-secondary: #7D7772; --asx-card-ink-2: #57524D; --asx-card-gray: #EFEEEC; --asx-card-gray-hover: #E6E4E1;
-  --asx-card-num: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Krarok Chat Thai', 'Noto Sans Thai Looped', Roboto, sans-serif;
+  --asx-card-num: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Krarok Chat Thai', 'IBM Plex Sans Thai', Roboto, sans-serif;
   width: min(400px, 100%); min-width: 0; max-width: 100%; padding: 16px; border: 0; border-radius: 20px;
   background: var(--asx-card-surface); color: var(--text);
   box-shadow: 0 1px 2px rgba(28, 25, 23, 0.05), 0 6px 20px rgba(28, 25, 23, 0.06);
@@ -1276,11 +1281,11 @@ button.asx-party-tile:hover:not(:disabled) .asx-party-copy strong { color: var(-
 .asx-rcard.is-rename .asx-edit-note { margin: 6px 2px 0; }
 
 /* เลขา's type, like the iPhone's own apps (owner, 2026-12-05: IBM Plex Sans Thai Looped "ดูการ์ตูนแล้วก็ดูติดเล่นไป ... เปลี่ยนเป็น
-   เท็กซ์ iPhone ... เหมือน GPT หรือ Claude"): Mac, iPhone and iPad use Apple's Thonburi for Thai (it keeps the heads on the
-   letters the owner asked for on 2026-10-24) and the system font for English and digits, nothing downloaded; other devices
-   get Noto Sans Thai Looped and their own system font. In the full chat, the floating window, the phone sheet, the pill,
-   the folded squirrel and their menus, on every device. */
-.asx, .asx-pop, .kfw, .kfw-mini, .asx-buddy, .asx-buddy-panel { font-family: 'Krarok Chat Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans Thai Looped', Roboto, var(--font-sans); }
+   เท็กซ์ iPhone ... เหมือน GPT หรือ Claude", then a screenshot of the Claude app): Mac, iPhone and iPad use Apple's Sukhumvit
+   Set for Thai and the system font for English and digits, nothing downloaded; other devices get IBM Plex Sans Thai
+   (loopless) and their own system font. In the full chat, the floating window, the phone sheet, the pill, the folded
+   squirrel and their menus, on every device. */
+.asx, .asx-pop, .kfw, .kfw-mini, .asx-buddy, .asx-buddy-panel { font-family: 'Krarok Chat Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'IBM Plex Sans Thai', Roboto, var(--font-sans); }
 .asx textarea, .asx button, .asx input, .asx-pop button, .asx-buddy-panel textarea, .asx-buddy-panel button { font-family: inherit; }
 
 /* The full chat on computers and iPads, the same set as the floating window (owner, 2026-10-27: "ทำให้เหมือนตัวนี้เลย
@@ -1926,7 +1931,8 @@ button.asx-party-tile:hover:not(:disabled) .asx-party-copy strong { color: var(-
 
 /* Compact chat (owner, 2026-12-03: "UI text ... แอบใหญ่จนเกินไป ... เต็มหน้าจอ"): smaller answer text, tighter fact rows
    and lower buttons, so two saved slips fit on one phone screen. Phones and computers are sized separately. */
-.asx.is-mobile .asx-md, .asx.is-mobile .asx-bubble, .asx.is-mobile .asx-bubble.is-bot .asx-md { font-size: 14px; line-height: 1.62; }
+/* Phones read like the Claude app on an iPhone (owner, 2026-12-05): 16px text with room between lines, 18px from each edge. */
+.asx.is-mobile .asx-md, .asx.is-mobile .asx-bubble, .asx.is-mobile .asx-bubble.is-bot .asx-md { font-size: 16px; line-height: 1.65; }
 .asx.is-mobile .asx-thread { gap: 14px; }
 .asx.is-mobile .asx-rcard .asx-rcard-rows { margin-top: 6px; }
 .asx.is-mobile .asx-rcard .asx-rcard-rows > div { padding: 5px 0; }
@@ -1938,7 +1944,8 @@ button.asx-party-tile:hover:not(:disabled) .asx-party-copy strong { color: var(-
 .asx.is-mobile .asx-rcard .asx-rcard-result .asx-pill-btn { min-height: 36px; padding: 6px 14px; border-radius: 10px; font-size: 13.5px; }
 .asx.is-mobile .asx-rcard .asx-rcard-result { margin-top: 8px; }
 /* Computers and iPads: the same idea one step larger (the window is wider and read from further away). */
-.asx:not(.is-mobile) .asx-md, .asx:not(.is-mobile) .asx-bubble, .asx:not(.is-mobile) .asx-bubble.is-bot .asx-md { font-size: 14.5px; line-height: 1.65; }
+/* Computers and iPads: the same type a step larger than before (2026-12-05), the 760px column keeps lines short. */
+.asx:not(.is-mobile) .asx-md, .asx:not(.is-mobile) .asx-bubble, .asx:not(.is-mobile) .asx-bubble.is-bot .asx-md { font-size: 15.5px; line-height: 1.7; }
 .asx:not(.is-mobile) .asx-rcard .asx-rcard-rows > div { padding: 6px 0; }
 .asx:not(.is-mobile) .asx-rcard .asx-rcard-rows dt { font-size: 13px; }
 .asx:not(.is-mobile) .asx-rcard .asx-rcard-rows dd { font-size: 13.5px; }
