@@ -468,3 +468,15 @@ button.tr-tick { cursor: pointer; }
   .tg-dl { display: none !important; }
 }
 @media (max-width: 743px) { .tg-head { display: none; } }
+
+/* Computers and iPads, 2026-12-06 (owner: "จัดหน้าภาษีให้มันเป็นระเบียบ ... ไม่กระจัดกระจาย"): the boxes under the answer are
+   sorted into four groups, one shown at a time. */
+.tg-tabs { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--border); border-radius: 14px; background: var(--faint); }
+.tg-tabs > button { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font: inherit; font-size: 14.5px; font-weight: 600; line-height: 1.5; white-space: nowrap; cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease; }
+.tg-tabs > button svg { flex: none; }
+.tg-tabs > button:hover { color: var(--text); }
+.tg-tabs > button.is-on { background: var(--white); color: var(--tg-orange-text); box-shadow: 0 1px 3px rgba(28, 25, 23, 0.12); }
+.tg-tabs > button:focus-visible { outline: 2px solid var(--tg-orange-text); outline-offset: 2px; }
+.tg-panel { display: flex; flex-direction: column; gap: 16px; }
+.tg-pair.is-even { align-items: stretch; }
+.tg-panel .tg-vat, .tg-panel .tg-line { align-content: start; }

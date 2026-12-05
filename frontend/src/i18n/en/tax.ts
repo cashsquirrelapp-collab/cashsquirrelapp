@@ -712,4 +712,9 @@ export const tax: Record<string, string> = {
   "เสร็จแล้ว กลับหน้าแรก": "Done, back to start",
   "ส่งบิลหรือสลิป {0} ใบ/เดือน": "{0} bills or slips a month",
   "ผู้ช่วยภาษี พาไปยื่น และถามเลขาเรื่องภาษีได้": "Tax helper: a route to filing and tax questions to your assistant",
+  "หมวดของหน้าภาษี": "Sections of the tax page",
+  "ตัวเลขของฉัน": "My numbers",
+  "เตรียมตัวและเอกสาร": "Prepare and documents",
+  "ยื่นและจ่าย": "File and pay",
+  "ความรู้ภาษี": "Tax basics",
 };

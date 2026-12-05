@@ -45,6 +45,15 @@ const ALLOWANCES = (): AllowanceItem[] => [
   { key: 'donationsDouble', label: tr("เงินบริจาคที่ลดหย่อนได้ 2 เท่า"), hint: tr("เช่น การศึกษา โรงพยาบาลรัฐ ผ่านระบบ e-Donation"), kind: 'amount' },
 ];
 
+type TaxTabId = 'numbers' | 'prepare' | 'file' | 'learn';
+// The four groups of the computer and iPad page; the phone has its own pages (TaxRoute.tsx).
+const TABS: { id: TaxTabId; label: string; icon: typeof Wallet }[] = [
+  { id: 'numbers', label: 'ตัวเลขของฉัน', icon: Wallet },
+  { id: 'prepare', label: 'เตรียมตัวและเอกสาร', icon: SquareCheckBig },
+  { id: 'file', label: 'ยื่นและจ่าย', icon: FileText },
+  { id: 'learn', label: 'ความรู้ภาษี', icon: BookOpen },
+];
+
 export function TaxGuide({ model, settings, taxYear, onUpdateSettings, onAsk, onDownload }: {
   model: TaxModel; settings: AppSettings; taxYear: number; onUpdateSettings: (settings: AppSettings) => void;
   /** ถามเลขาเรื่องนี้: hands a draft to เลขา's chat (nothing is sent until the person presses send). */
@@ -52,6 +61,7 @@ export function TaxGuide({ model, settings, taxYear, onUpdateSettings, onAsk, on
   onDownload?: () => void;
 }) {
   const phone = usePhone();
+  const [tab, setTab] = React.useState<TaxTabId>('numbers');
   const { profile, married, salary, guide, input, allowances } = model;
   // The first visit opens the questions by themselves; closed, a card offers them again.
   const [asking, setAsking] = React.useState(() => !profile);
@@ -172,98 +182,111 @@ export function TaxGuide({ model, settings, taxYear, onUpdateSettings, onAsk, on
 
         <ReturnsPanel model={model} onRefine={() => setFigure('refine')} refined={refined} />
 
-        <div className="tg-pair">
-          <IncomeCard model={model} />
-          <SettingsCard model={model} onUpdateSettings={onUpdateSettings} onSaveAllowances={saveAllowances} onAsk={() => setFigure('refine')} />
+        {/* Owner, 2026-12-06: "จัดหน้าภาษีให้มันเป็นระเบียบ ... ไม่กระจัดกระจาย ไม่ลบ". The answer (which return, how much,
+            when) stays on top; everything else is the same boxes, sorted into four groups shown one at a time. */}
+        <div className="tg-tabs" role="tablist" aria-label={tr("หมวดของหน้าภาษี")} data-testid="tax-tabs">
+          {TABS.map(({ id, label, icon: Icon }) => (
+            <button key={id} type="button" role="tab" id={`tg-tab-${id}`} aria-selected={tab === id} aria-controls="tg-panel" className={tab === id ? 'is-on' : ''} onClick={() => setTab(id)} data-testid={`tax-tab-${id}`}>
+              <Icon size={17} aria-hidden="true" />{tr(label)}
+            </button>
+          ))}
         </div>
-
-        <div className="tg-pair">
-          <div className="tg-box" data-testid="tax-guide-steps">
-            <h3 className="tg-box-title"><SquareCheckBig size={20} aria-hidden="true" />{tr("เอกสารที่ควรเตรียม")}</h3>
-            <DocsList model={model} onUpdateSettings={onUpdateSettings} onDownload={onDownload} />
+        <div className="tg-panel" id="tg-panel" role="tabpanel" aria-labelledby={`tg-tab-${tab}`}>
+          {tab === 'numbers' && (<>
+          <div className="tg-pair">
+            <IncomeCard model={model} />
+            <SettingsCard model={model} onUpdateSettings={onUpdateSettings} onSaveAllowances={saveAllowances} onAsk={() => setFigure('refine')} />
           </div>
-          <Examples model={model} />
-        </div>
-
-        <h3 className="tg-section">{tr("ยื่นจริงทำยังไง")}</h3>
-        <div className="tg-pair">
-          <div className="tg-box" data-testid="tax-guide-filing">
-            <h3 className="tg-box-title"><FileText size={20} aria-hidden="true" />{tr("ยื่นที่เว็บสรรพากร ลอกตัวเลขตามนี้")}</h3>
-            <FilingSteps model={model} />
-            <a className={`${uiPrimaryButton} tg-go`} href={E_FILING} target="_blank" rel="noopener noreferrer"><ExternalLink size={18} aria-hidden="true" />{tr("เปิดเว็บยื่นภาษี")}</a>
-          </div>
-          <div className="tg-box" data-testid="tax-guide-money">
-            <h3 className="tg-box-title"><Wallet size={20} aria-hidden="true" />{tr("จ่ายภาษี หรือรับเงินคืน")}</h3>
-            <MoneyGuide model={model} />
-          </div>
-        </div>
-        <div className="tg-pair">
-          <div className="tg-box" data-testid="tax-guide-forms">
-            <h3 className="tg-box-title"><BookOpen size={20} aria-hidden="true" />{tr("ภ.ง.ด.94 กับ 90 คืออะไร ใครต้องยื่นแบบไหน")}</h3>
-            <FormsExplainer model={model} />
-          </div>
-          <div className="tg-box">
-            <AskTax model={model} topic="all" onAsk={onAsk} testId="tax-guide-ask-box" />
-          </div>
-        </div>
-
-        <div className="tg-box tg-road-box">
-          <h3 className="tg-box-title"><FileText size={20} aria-hidden="true" />{tr("เส้นทางภาษีของปีนี้")}</h3>
-          <ol className="tg-road" aria-label={tr("เส้นทางภาษีของปีนี้")}>
-            {road.map(stop => (
-              <li key={stop.id} className={`is-${stop.state}`}>
-                <span className="tg-road-dot" aria-hidden="true">{stop.state === 'done' || (stop.id === 'record' && guide.certificates.missing === 0) ? <Check size={16} strokeWidth={3} /> : stop.n}</span>
-                <b>{stop.title}</b>
-                <span className="tg-road-when">{stop.when}</span>
-                <span className="tg-road-note">{stop.note}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-
-        <div className="tg-low">
-          <div className="tg-box tg-compare" data-testid="tax-guide-compare">
-            <h3 className="tg-box-title"><ChartColumn size={20} aria-hidden="true" />{tr("ประมาณภาษีปีนี้ เทียบกับปีที่ผ่านมา")}</h3>
-            {estimate ? (
-              <div className="tg-compare-body">
-                <div className="tg-bars" aria-hidden="true">
-                  {last && <div><b>{formatCurrency(last.tax)}</b><i style={{ height: `${Math.max(8, Math.round(last.tax / Math.max(last.tax, estimate.tax, 1) * 100))}%` }} /><span>{tr("ปี {0}", guide.be - 1)}</span></div>}
-                  <div className="is-now"><b>{formatCurrency(estimate.tax)}</b><i style={{ height: `${Math.max(8, Math.round(estimate.tax / Math.max(last?.tax ?? 0, estimate.tax, 1) * 100))}%` }} /><span>{tr("ปี {0} (ประมาณการ)", guide.be)}</span></div>
+            <div className="tg-pair is-even">
+            <div className="tg-box tg-compare" data-testid="tax-guide-compare">
+              <h3 className="tg-box-title"><ChartColumn size={20} aria-hidden="true" />{tr("ประมาณภาษีปีนี้ เทียบกับปีที่ผ่านมา")}</h3>
+              {estimate ? (
+                <div className="tg-compare-body">
+                  <div className="tg-bars" aria-hidden="true">
+                    {last && <div><b>{formatCurrency(last.tax)}</b><i style={{ height: `${Math.max(8, Math.round(last.tax / Math.max(last.tax, estimate.tax, 1) * 100))}%` }} /><span>{tr("ปี {0}", guide.be - 1)}</span></div>}
+                    <div className="is-now"><b>{formatCurrency(estimate.tax)}</b><i style={{ height: `${Math.max(8, Math.round(estimate.tax / Math.max(last?.tax ?? 0, estimate.tax, 1) * 100))}%` }} /><span>{tr("ปี {0} (ประมาณการ)", guide.be)}</span></div>
+                  </div>
+                  <p className="tg-short"><b><Lightbulb size={16} aria-hidden="true" />{tr("สรุปสั้น ๆ")}</b>
+                    {estimate.due > 0 ? tr("ภาษีทั้งปีประมาณ {0} หักที่ถูกหักไว้แล้ว น่าจะต้องจ่ายเพิ่มประมาณ {1}", formatCurrency(estimate.tax), formatCurrency(estimate.due))
+                      : estimate.refund > 0 ? tr("ภาษีทั้งปีประมาณ {0} แต่ถูกหักไว้แล้วมากกว่า น่าจะได้เงินคืนประมาณ {1}", formatCurrency(estimate.tax), formatCurrency(estimate.refund))
+                      : tr("ภาษีทั้งปีประมาณ {0} ยังไม่มีภาษีต้องจ่ายเพิ่ม", formatCurrency(estimate.tax))}
+                    {!last && <> {tr("ยังไม่มีข้อมูลของปีที่ผ่านมาให้เทียบ")}</>}</p>
                 </div>
-                <p className="tg-short"><b><Lightbulb size={16} aria-hidden="true" />{tr("สรุปสั้น ๆ")}</b>
-                  {estimate.due > 0 ? tr("ภาษีทั้งปีประมาณ {0} หักที่ถูกหักไว้แล้ว น่าจะต้องจ่ายเพิ่มประมาณ {1}", formatCurrency(estimate.tax), formatCurrency(estimate.due))
-                    : estimate.refund > 0 ? tr("ภาษีทั้งปีประมาณ {0} แต่ถูกหักไว้แล้วมากกว่า น่าจะได้เงินคืนประมาณ {1}", formatCurrency(estimate.tax), formatCurrency(estimate.refund))
-                    : tr("ภาษีทั้งปีประมาณ {0} ยังไม่มีภาษีต้องจ่ายเพิ่ม", formatCurrency(estimate.tax))}
-                  {!last && <> {tr("ยังไม่มีข้อมูลของปีที่ผ่านมาให้เทียบ")}</>}</p>
-              </div>
-            ) : <p className="tg-note">{tr("เมื่อมีเงินที่รับในปีนี้ กราฟเทียบกับปีที่ผ่านมาจะขึ้นที่นี่")}</p>}
-          </div>
-
-          <div className="tg-box tg-terms" data-testid="tax-guide-terms">
-            <h3 className="tg-box-title"><BookOpen size={20} aria-hidden="true" />{tr("คำศัพท์ภาษีที่ควรรู้")}</h3>
-            <div className="tg-term-chips" role="tablist" aria-label={tr("คำศัพท์ภาษีที่ควรรู้")}>
-              {terms.map(([name], index) => <button key={name} type="button" role="tab" aria-selected={term === index} onClick={() => setTerm(index)}>{name}</button>)}
+              ) : <p className="tg-note">{tr("เมื่อมีเงินที่รับในปีนี้ กราฟเทียบกับปีที่ผ่านมาจะขึ้นที่นี่")}</p>}
             </div>
-            <p className="tg-term-meaning" role="tabpanel">{terms[term][1]}</p>
+          <div className={`tg-box tg-vat is-${guide.vat.registered === true ? 'ok' : guide.vat.level}`} data-testid="tax-guide-vat">
+            <div className="tg-vat-top">
+              <h3 className="tg-box-title"><Percent size={20} aria-hidden="true" />{tr("ภาษีมูลค่าเพิ่ม (VAT)")}</h3>
+              <p className="tg-vat-num">{tr("{0} จาก {1}", formatCurrency(guide.vat.revenue), formatCurrency(guide.vat.threshold))}</p>
+            </div>
+            <div className="tg-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(guide.vat.share * 100))} aria-label={tr("รายรับปีนี้เทียบกับเกณฑ์จด VAT")}><i style={{ width: `${Math.min(100, Math.round(guide.vat.share * 100))}%` }} /></div>
+            <p className="tg-note">{guide.vat.registered === true ? tr("จด VAT แล้ว ยื่น ภ.พ.30 ทุกเดือน ดูกำหนดได้ที่ ปฏิทิน › ยื่นภาษี")
+              : guide.vat.level === 'over' ? tr("รายรับปีนี้เกิน 1.8 ล้านบาทแล้ว ต้องยื่นขอจดทะเบียน VAT ภายใน 30 วันนับจากวันที่เกิน")
+              : guide.vat.level === 'near' ? tr("ใกล้ถึงเกณฑ์ 1.8 ล้านบาทแล้ว ถ้าเกินต้องจดทะเบียน VAT ภายใน 30 วัน เตรียมตัวไว้ก่อน")
+              : tr("รายรับจากการขายหรือให้บริการยังไม่เกิน 1.8 ล้านบาทต่อปี ยังไม่ต้องจด VAT")}</p>
           </div>
-
-          <div className="tg-box tg-line">
-            <h3 className="tg-box-title"><BellRing size={20} aria-hidden="true" />{tr("ตั้งแจ้งเตือนภาษีทาง LINE")}</h3>
-            <p className="tg-note">{tr("รับแจ้งเตือนช่วงใกล้ยื่นภาษี และเตือนใบ 50 ทวิ ที่ยังขาด")}</p>
-            <a className={`${uiSecondaryButton} tg-line-btn`} href="/settings?view=notif">{tr("เปิดการแจ้งเตือน")}<ArrowRight size={16} aria-hidden="true" /></a>
+            </div>
+          </>)}
+          {tab === 'prepare' && (<>
+          <div className="tg-box tg-road-box">
+            <h3 className="tg-box-title"><FileText size={20} aria-hidden="true" />{tr("เส้นทางภาษีของปีนี้")}</h3>
+            <ol className="tg-road" aria-label={tr("เส้นทางภาษีของปีนี้")}>
+              {road.map(stop => (
+                <li key={stop.id} className={`is-${stop.state}`}>
+                  <span className="tg-road-dot" aria-hidden="true">{stop.state === 'done' || (stop.id === 'record' && guide.certificates.missing === 0) ? <Check size={16} strokeWidth={3} /> : stop.n}</span>
+                  <b>{stop.title}</b>
+                  <span className="tg-road-when">{stop.when}</span>
+                  <span className="tg-road-note">{stop.note}</span>
+                </li>
+              ))}
+            </ol>
           </div>
-        </div>
-
-        <div className={`tg-box tg-vat is-${guide.vat.registered === true ? 'ok' : guide.vat.level}`} data-testid="tax-guide-vat">
-          <div className="tg-vat-top">
-            <h3 className="tg-box-title"><Percent size={20} aria-hidden="true" />{tr("ภาษีมูลค่าเพิ่ม (VAT)")}</h3>
-            <p className="tg-vat-num">{tr("{0} จาก {1}", formatCurrency(guide.vat.revenue), formatCurrency(guide.vat.threshold))}</p>
-          </div>
-          <div className="tg-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(guide.vat.share * 100))} aria-label={tr("รายรับปีนี้เทียบกับเกณฑ์จด VAT")}><i style={{ width: `${Math.min(100, Math.round(guide.vat.share * 100))}%` }} /></div>
-          <p className="tg-note">{guide.vat.registered === true ? tr("จด VAT แล้ว ยื่น ภ.พ.30 ทุกเดือน ดูกำหนดได้ที่ ปฏิทิน › ยื่นภาษี")
-            : guide.vat.level === 'over' ? tr("รายรับปีนี้เกิน 1.8 ล้านบาทแล้ว ต้องยื่นขอจดทะเบียน VAT ภายใน 30 วันนับจากวันที่เกิน")
-            : guide.vat.level === 'near' ? tr("ใกล้ถึงเกณฑ์ 1.8 ล้านบาทแล้ว ถ้าเกินต้องจดทะเบียน VAT ภายใน 30 วัน เตรียมตัวไว้ก่อน")
-            : tr("รายรับจากการขายหรือให้บริการยังไม่เกิน 1.8 ล้านบาทต่อปี ยังไม่ต้องจด VAT")}</p>
+            <div className="tg-pair">
+            <div className="tg-box" data-testid="tax-guide-steps">
+              <h3 className="tg-box-title"><SquareCheckBig size={20} aria-hidden="true" />{tr("เอกสารที่ควรเตรียม")}</h3>
+              <DocsList model={model} onUpdateSettings={onUpdateSettings} onDownload={onDownload} />
+            </div>
+            <div className="tg-box tg-line">
+              <h3 className="tg-box-title"><BellRing size={20} aria-hidden="true" />{tr("ตั้งแจ้งเตือนภาษีทาง LINE")}</h3>
+              <p className="tg-note">{tr("รับแจ้งเตือนช่วงใกล้ยื่นภาษี และเตือนใบ 50 ทวิ ที่ยังขาด")}</p>
+              <a className={`${uiSecondaryButton} tg-line-btn`} href="/settings?view=notif">{tr("เปิดการแจ้งเตือน")}<ArrowRight size={16} aria-hidden="true" /></a>
+            </div>
+            </div>
+          </>)}
+          {tab === 'file' && (
+            <div className="tg-pair">
+            <div className="tg-box" data-testid="tax-guide-filing">
+              <h3 className="tg-box-title"><FileText size={20} aria-hidden="true" />{tr("ยื่นที่เว็บสรรพากร ลอกตัวเลขตามนี้")}</h3>
+              <FilingSteps model={model} />
+              <a className={`${uiPrimaryButton} tg-go`} href={E_FILING} target="_blank" rel="noopener noreferrer"><ExternalLink size={18} aria-hidden="true" />{tr("เปิดเว็บยื่นภาษี")}</a>
+            </div>
+            <div className="tg-box" data-testid="tax-guide-money">
+              <h3 className="tg-box-title"><Wallet size={20} aria-hidden="true" />{tr("จ่ายภาษี หรือรับเงินคืน")}</h3>
+              <MoneyGuide model={model} />
+            </div>
+            </div>
+          )}
+          {tab === 'learn' && (<>
+            <div className="tg-pair">
+            <div className="tg-box" data-testid="tax-guide-forms">
+              <h3 className="tg-box-title"><BookOpen size={20} aria-hidden="true" />{tr("ภ.ง.ด.94 กับ 90 คืออะไร ใครต้องยื่นแบบไหน")}</h3>
+              <FormsExplainer model={model} />
+            </div>
+            <Examples model={model} />
+            </div>
+            <div className="tg-pair is-even">
+            <div className="tg-box tg-terms" data-testid="tax-guide-terms">
+              <h3 className="tg-box-title"><BookOpen size={20} aria-hidden="true" />{tr("คำศัพท์ภาษีที่ควรรู้")}</h3>
+              <div className="tg-term-chips" role="tablist" aria-label={tr("คำศัพท์ภาษีที่ควรรู้")}>
+                {terms.map(([name], index) => <button key={name} type="button" role="tab" aria-selected={term === index} onClick={() => setTerm(index)}>{name}</button>)}
+              </div>
+              <p className="tg-term-meaning" role="tabpanel">{terms[term][1]}</p>
+            </div>
+            <div className="tg-box">
+              <AskTax model={model} topic="all" onAsk={onAsk} testId="tax-guide-ask-box" />
+            </div>
+            </div>
+          </>)}
         </div>
 
         <p className="tg-foot"><Info size={14} aria-hidden="true" />{guide.rules === 'carried'
