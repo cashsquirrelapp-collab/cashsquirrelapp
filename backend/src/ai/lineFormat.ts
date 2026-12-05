@@ -378,7 +378,8 @@ function cardMessages(cards: AssistantCard[], room: number, context: ReplyContex
 
 /** One LINE reply: the answer in at most two text bubbles, then the cards (carousels when there are several). */
 // One LINE reply the way people text (owner, 2026-11-06: "ถ้าเป็นคำถามธรรมดา ... ส่งทีละประโยค ... เพื่อความเป็นธรรมชาติ
-// ... ถ้าเป็นข้อมูลอ่ะส่งเป็นการ์ด ... ไม่ส่งเป็นข้อมูลแบบเยอะๆพูดๆไป"): everyday talk goes one sentence to a bubble;
+// ... ถ้าเป็นข้อมูลอ่ะส่งเป็นการ์ด ... ไม่ส่งเป็นข้อมูลแบบเยอะๆพูดๆไป"); since 2026-12-05 everyday talk is one bubble (and a
+// closing question in a second one) instead of one sentence to a bubble;
 // a list of records (items with an amount or details) becomes one CI card, between the sentence before it and the
 // line after it. LINE takes at most five messages in one reply.
 
@@ -507,7 +508,12 @@ function listCard(list: Extract<Segment, { kind: 'list' }>, lead: string, focus?
   });
 }
 
-/** Short messages, one sentence to a bubble; a list (steps, questions) stays whole with the line before it. */
+/**
+ * The answer the way a person texts (owner, 2026-12-05, from a LINE reply that came as five bubbles: "อยากให้มันเป็นระเบียบ
+ * มากกว่านี้ ... ไม่ให้มาเป็นก้อนๆแบบหลายก้อน"): the whole answer in one bubble, its paragraphs kept apart by a blank line and
+ * a list kept whole with the line before it; a short question or offer at the very end goes in a second bubble, the way
+ * someone sends the answer and then asks. Never more than `max` bubbles.
+ */
 function talkBubbles(lines: string[], now: Date, max: number): string[] {
   const units: string[] = [];
   const paragraphs = layoutItems(lines, now).join('\n').replace(/\n{3,}/g, '\n\n').trim().split(/\n{2,}/).filter(part => part.trim());
@@ -517,10 +523,15 @@ function talkBubbles(lines: string[], now: Date, max: number): string[] {
       // The sentence that introduces a list goes with it.
       const last = units.length && !itemMarker(rows[0]) ? null : units.pop();
       units.push([...(last ? [last] : []), paragraph].join('\n'));
-    } else units.push(...rows.map(row => row.trim()).filter(Boolean));
+    } else {
+      const text = rows.map(row => row.trim()).filter(Boolean).join('\n');
+      if (text) units.push(text);
+    }
   }
-  if (units.length <= max) return units;
-  return [...units.slice(0, Math.max(0, max - 1)), units.slice(Math.max(0, max - 1)).join('\n')];
+  if (!units.length) return [];
+  const last = units[units.length - 1];
+  const closing = units.length > 1 && max > 1 && last.length <= 120 && !last.includes('\n') && !itemMarker(last);
+  return closing ? [units.slice(0, -1).join('\n\n'), last] : [units.join('\n\n')];
 }
 
 // Several pictures read at once (owner, 2026-11-06: "ส่งหลายรูปพร้อมกันให้รวมเป็นการ์ดเดียว", then "การ์ดเดียว + บันทึก
@@ -656,12 +667,12 @@ export function shapeLineReply(text: string, cards: AssistantCard[], now = new D
     const before = textOf(segments.slice(0, recordAt));
     const after = textOf(segments.slice(recordAt + 1));
     const lead = before.join(' ').trim();
-    out.push(...talkBubbles(before, now, 2).map(part => ({ type: 'text' as const, text: part })));
+    out.push(...talkBubbles(before, now, 1).map(part => ({ type: 'text' as const, text: part })));
     out.push(listCard(segments[recordAt] as Extract<Segment, { kind: 'list' }>, lead, options.focus ?? listFocus(lead)));
     const tail = talkBubbles(after, now, 1);
     out.push(...tail.map(part => ({ type: 'text' as const, text: part })));
   } else {
-    out.push(...talkBubbles(textOf(segments), now, cards.length ? 2 : 4).map(part => ({ type: 'text' as const, text: part.slice(0, LINE_TEXT_MAX) })));
+    out.push(...talkBubbles(textOf(segments), now, 2).map(part => ({ type: 'text' as const, text: part.slice(0, LINE_TEXT_MAX) })));
   }
   const { messages: cardsOut, left } = cardMessages(cards, LINE_MAX_MESSAGES - out.length - 1, context);
   const messages: LineMessage[] = [...out, ...cardsOut];

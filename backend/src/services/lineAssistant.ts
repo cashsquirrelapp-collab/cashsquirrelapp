@@ -600,16 +600,13 @@ export function getQuickReply(): import('./line.js').LineQuickReply {
   return { items: items.slice(0, 13) };
 }
 
-// Splits a freeform reply into a few short chat bubbles on blank-line boundaries instead of one
-// long paragraph -- reads like a real person texting in short bursts rather than an AI-generated
-// wall of text. Capped so a reply can never exceed LINE's 5-messages-per-reply limit; anything
-// past the cap is folded into the last bubble rather than silently dropped.
-const MAX_BUBBLES = 3;
+// A freeform reply the way a person texts (owner, 2026-12-05: "ไม่ให้มาเป็นก้อนๆแบบหลายก้อน"): the answer in one bubble with
+// its paragraphs apart, and a short closing question or offer in a second one. Never more than two bubbles.
 function splitIntoBubbles(text: string): string[] {
   const parts = text.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
-  if (parts.length === 0) return [text.trim()];
-  if (parts.length <= MAX_BUBBLES) return parts;
-  return [...parts.slice(0, MAX_BUBBLES - 1), parts.slice(MAX_BUBBLES - 1).join('\n\n')];
+  if (parts.length <= 1) return [text.trim()];
+  const last = parts[parts.length - 1];
+  return last.length <= 120 && !last.includes('\n') ? [parts.slice(0, -1).join('\n\n'), last] : [parts.join('\n\n')];
 }
 
 function textBubbles(text: string): LineMessage[] {

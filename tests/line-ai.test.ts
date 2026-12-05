@@ -194,20 +194,22 @@ test('LINE: many confirmation cards arrive in carousels, each with its own butto
 
 // Owner, 2026-11-06: "ถ้าเป็นคำถามธรรมดา ... ส่งทีละประโยค ... เพื่อความเป็นธรรมชาติ ... ถ้าเป็นข้อมูลอ่ะส่งเป็นการ์ดเป็นอะไรก็ได้
 // ที่มันสามารถดูง่ายกว่านี้ ไม่ส่งเป็นข้อมูลแบบเยอะๆพูดๆไป".
-test('LINE replies: everyday talk one sentence to a bubble; steps and questions stay whole; at most five messages', () => {
+// Owner, 2026-12-05 (a LINE reply that came as five bubbles): "อยากให้มันเป็นระเบียบมากกว่านี้ ... ไม่ให้มาเป็นก้อนๆแบบหลายก้อน".
+test('LINE replies: the answer in one bubble, a short closing question in a second; steps stay whole; never more than two', () => {
   const now = new Date('2026-11-06T07:00:00Z');
   const texts = (reply: any[]) => reply.map(message => message.type === 'text' ? message.text : `[${message.type}]`);
-  assert.deepEqual(texts(lineAssistantReply('ดีครับปาร์ค หายไปตั้ง 5 วันแน่ะ\n\nวันนี้มีงานใหม่มาบ้างไหมครับ\n\nถ้ามีบอกได้เลย', [], now)),
-    ['ดีครับปาร์ค หายไปตั้ง 5 วันแน่ะ', 'วันนี้มีงานใหม่มาบ้างไหมครับ', 'ถ้ามีบอกได้เลย']);
-  // A long paragraph is split at its sentences.
-  assert.equal(lineAssistantReply('เดือนนี้รับเงินจริงแล้ว ฿19,000 ครับ ส่วนรายจ่ายที่บันทึกไว้อยู่ที่ ฿13,850 ทำให้กำไรสุทธิเหลือ ฿5,150 ครับ ยังมีเงินค้างรับอีก ฿16,000 จาก 2 งานครับ', [], now).length, 3);
-  // Steps keep their lead-in and stay one message.
+  assert.deepEqual(texts(lineAssistantReply('ดีครับปาร์ค หายไปตั้ง 5 วันแน่ะ\n\nวันนี้มีงานใหม่มาบ้างไหมครับ', [], now)),
+    ['ดีครับปาร์ค หายไปตั้ง 5 วันแน่ะ', 'วันนี้มีงานใหม่มาบ้างไหมครับ']);
+  // One paragraph stays one bubble, however many sentences it has.
+  assert.equal(lineAssistantReply('เดือนนี้รับเงินจริงแล้ว ฿19,000 ครับ ส่วนรายจ่ายที่บันทึกไว้อยู่ที่ ฿13,850 ทำให้กำไรสุทธิเหลือ ฿5,150 ครับ ยังมีเงินค้างรับอีก ฿16,000 จาก 2 งานครับ', [], now).length, 1);
+  // Steps keep their lead-in, the closing line on its own.
   assert.deepEqual(texts(lineAssistantReply('ทำได้แบบนี้ครับ\n\n1. กดเมนู งาน\n2. กด เพิ่มงาน\n3. กรอกชื่อและยอดเงิน\n\nลองดูนะครับ', [], now)),
     ['ทำได้แบบนี้ครับ\n1. กดเมนู งาน\n2. กด เพิ่มงาน\n3. กรอกชื่อและยอดเงิน', 'ลองดูนะครับ']);
-  // Many sentences: the first three alone, the rest together in the fourth.
-  const many = lineAssistantReply(['หนึ่ง', 'สอง', 'สาม', 'สี่', 'ห้า', 'หก'].join('\n\n'), [], now) as any[];
-  assert.equal(many.length, 4);
-  assert.equal(many[3].text, 'สี่\nห้า\nหก');
+  // The five-bubble reply the owner sent: one answer and the question.
+  const slip = lineAssistantReply(['ไฟล์นี้เป็นหนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ) ครับ', 'บริษัท คราภร กรุ๊ป หักภาษีไว้ ฿45 จากยอด ฿1,500', 'ลงวันที่ 29 ก.ค. 2569', 'ยังไม่เจองานที่ตรงกันในระบบ', 'ให้ผมผูกกับงานไหนดีครับ'].join('\n\n'), [], now) as any[];
+  assert.equal(slip.length, 2);
+  assert.equal(slip[1].text, 'ให้ผมผูกกับงานไหนดีครับ');
+  assert.match(slip[0].text, /50 ทวิ\) ครับ\n\nบริษัท คราภร กรุ๊ป[\s\S]*ยังไม่เจองานที่ตรงกันในระบบ$/);
 });
 
 test('LINE replies: a list of records becomes one CI card with its title, count, total, rows and a way into the app', () => {
@@ -228,7 +230,7 @@ test('LINE prompt: LINE TALK keeps the tone of VOICE and the user\'s profile in 
   const base = { route: 'chat' as const, plan: 'pro' as const, nowLocal: '6 พ.ย. 2569 10:00', knowledge: '-', accountContext: '{}' };
   const line = buildSystemPrompt({ ...base, channel: 'line' });
   assert.match(line, /LINE TALK: the LINE rules above decide layout and length only\. Tone comes from VOICE, COMMUNICATION PROFILE and\nMEMORY exactly as in the app/);
-  assert.match(line, /1 to 4 short messages of one sentence each/);
+  assert.match(line, /write the way a person texts, one tidy message/);
   assert.ok(line.indexOf('LINE TALK') > line.indexOf('CHANNEL: LINE'), 'after the LINE rules, which stay as they were');
   assert.doesNotMatch(buildSystemPrompt(base), /LINE TALK/);
 });
