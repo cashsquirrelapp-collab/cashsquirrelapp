@@ -25,6 +25,8 @@ export const LAB_FEATURES = [
   { id: 'templates', th: 'สร้างชีตตามประเภทธุรกิจ', desc: 'ตอบคำถาม 6 ข้อ แล้วได้ไฟล์ Excel บัญชีที่ตรงกับธุรกิจของคุณ เปิดใน Google Sheets ได้', ready: true, released: true },
   // Taken out on 2026-12-05 (owner: "เอาในส่วนของยื่นภาษีออกก่อนนะในช่องปฏิทิน ... รื้อออกทั้งหมด"): off for every account, its
   // calendar view, LINE reminders and quick answers with it, until the tax pages are redesigned (docs/PHASES.md, phase 2).
+  // Its LINE reminders came back for Pro accounts on 2026-12-06 with the new tax page (owner: "เปิดเตือนกลับ"), outside
+  // this switch (handlers/send-filing-reminder.ts). The calendar view stays out.
   { id: 'filingCalendar', th: 'ปฏิทินยื่นภาษี', desc: 'วันยื่น ภ.ง.ด. ภ.พ.30 และประกันสังคม ตามประเภทกิจการของคุณ พร้อมเตือนใน LINE', ready: false },
   { id: 'projects', th: 'โปรเจกต์และเงินทดรอง', desc: 'งบเทียบจ่ายจริงรายโปรเจกต์ เงินทดรอง และหัก ณ ที่จ่ายของทีมงาน', ready: false },
   { id: 'accountant', th: 'สำนักงานบัญชี', desc: 'ดูลูกค้าหลายรายในหน้าเดียว และรับเอกสารจากกลุ่ม LINE ของลูกค้า', ready: false },

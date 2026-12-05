@@ -17,7 +17,8 @@
 //                      promotion-month card renewals moved to ฿271 before their first December renewal
 // 08:20 Bangkok daily (owner, 2026-12-05): pictures sent in LINE whose cards were left a day without ยืนยัน or ยกเลิก leave
 // คลังเอกสาร (/api/clean-line-files), in that run alone.
-// The tax-season reminder (owner, 2026-11-02) rides on 08:02 on 2 January and 2 March: by the 2nd the profit report has
+// The tax-season reminder (owner, 2026-11-02) rides on 08:02 on 2 January and 2 March (and 2 December to prepare, owner
+// 2026-12-06): by the 2nd the profit report has
 // gone out (it only retries what the 1st missed), so the invocation has room; the hourly runs retry what 08:02 missed.
 // The filing-calendar reminder (ฟีเจอร์ทดลอง, owner, 2026-11-12; test accounts only, a few requests) rides 08:05: alone
 // beside the AI credit check on the 4th–31st, and at 17:05 on the 1st–3rd, when the 50 ทวิ reminder has had the day.
@@ -53,7 +54,7 @@ export function scheduledPaths(cron: string, scheduledTime: number): string[] {
     }
     case '0 1-10 1-3 * *': return scheduledAt.getUTCDate() <= MONTHLY_DAYS ? ['/api/send-monthly-report'] : [];
     case '2 1-10 1-3 * *': return scheduledAt.getUTCDate() <= MONTHLY_DAYS ? ['/api/send-admin-profit-report',
-      ...(scheduledAt.getUTCDate() === 2 && [0, 2].includes(scheduledAt.getUTCMonth()) ? ['/api/send-tax-season-reminder'] : [])] : [];
+      ...(scheduledAt.getUTCDate() === 2 && [0, 2, 11].includes(scheduledAt.getUTCMonth()) ? ['/api/send-tax-season-reminder'] : [])] : [];
     case '0 2 * * *': return ['/api/close-expired-accounts', '/api/setup-line-richmenu', '/api/advance-card-renewals'];
     default: return [];
   }

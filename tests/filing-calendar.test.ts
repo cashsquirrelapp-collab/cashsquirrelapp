@@ -162,6 +162,25 @@ test('LINE: the reminder goes to test accounts with the calendar on, once a day,
   const card = JSON.stringify(buildFilingMessage(filingReminders(production, '2026-11-16'), '2026-11-16'));
   assert.match(card, /วันนี้วันสุดท้ายยื่นแบบ/);
   assert.match(card, /ไม่ได้ยื่นแบบแทนคุณ/);
+  // Since 2026-12-06 the button opens the tax page (the calendar's ยื่นภาษี view was taken out), and three days ahead the
+  // card says what to get ready.
+  const saved = process.env.APP_URL; process.env.APP_URL = 'https://krarok.com';
+  try {
+    const linked = JSON.stringify(buildFilingMessage(filingReminders(production, '2026-11-16'), '2026-11-16'));
+    assert.match(linked, /krarok\.com\/tax/);
+    assert.match(linked, /เปิดหน้าภาษี/);
+    assert.doesNotMatch(linked, /view=tax/);
+  } finally { if (saved === undefined) delete process.env.APP_URL; else process.env.APP_URL = saved; }
+  const soon = filingReminders(production, '2026-11-12').filter(r => r.kind === 'soon');
+  if (soon.length) {
+    const early = JSON.stringify(buildFilingMessage(soon, '2026-11-12'));
+    assert.match(early, /เตรียมไว้/);
+    assert.ok(soon[0].item.prepare.slice(0, 1).every(text => early.includes(text)));
+  }
+});
+
+test('LINE buttons may open the tax page', () => {
+  assert.equal(safeLineDestination('/tax'), '/tax?from=line');
 });
 
 test('LINE links may open the calendar on its ยื่นภาษี view', () => {

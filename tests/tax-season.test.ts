@@ -34,6 +34,21 @@ test('tax season: 2 January opens, 2 March closes, Bangkok time; the year filed 
   assert.deepEqual(scheduledPaths('2 1-10 1-3 * *', Date.parse('2027-02-02T01:02:00Z')), ['/api/send-admin-profit-report']);
 });
 
+test('tax season: 2 December reminds to get ready for the year about to end (owner, 2026-12-06)', () => {
+  assert.equal(taxSeasonPhase(at('2027-12-02T01:00:00Z')), 'prepare');
+  assert.equal(filingYear(at('2027-12-02T01:00:00Z')), 2570, 'the year about to end');
+  assert.deepEqual(scheduledPaths('2 1-10 1-3 * *', Date.parse('2027-12-02T01:02:00Z')), ['/api/send-admin-profit-report', '/api/send-tax-season-reminder']);
+  const facts = taxSeasonFacts(jobs, at('2026-12-02T01:00:00Z'));
+  assert.equal(facts.taxYear, 2569);
+  assert.equal(facts.gross, 15000);
+  const card = JSON.stringify(buildTaxSeasonMessage(facts, 'prepare'));
+  assert.match(card, /เตรียมตัวยื่นภาษี/);
+  assert.match(card, /ใบ 50 ทวิ/);
+  assert.match(card, /31 ธันวาคม/);
+  assert.match(card, /ใบรับรองแทนใบเสร็จ/);
+  assert.match(card, /เปิดให้ยื่น 1 มกราคม 2570/);
+});
+
 const jobs = [
   { id: 'a', name: 'งาน A', client: 'ลูกค้า', value: 10000, received: 9700, pending: 0, status: 'done', paymentStatus: 'paid', payDate: '2026-05-10', whtRate: 3, whtAmount: 300, creditTerm: 0, note: '' },
   { id: 'b', name: 'งาน B', client: 'ลูกค้า', value: 5000, received: 5000, pending: 0, status: 'done', paymentStatus: 'paid', payDate: '2026-11-20', creditTerm: 0, note: '' },

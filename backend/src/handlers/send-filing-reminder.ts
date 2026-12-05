@@ -10,9 +10,11 @@ import { notificationOutcomeCounts, recordChannelOutcome } from '../services/not
 import { readBusinessProfile } from '../../../shared/businessProfile.js';
 import { filingReminders, lastDay, readFiled, type FilingItem, type ReminderKind } from '../../../shared/filingCalendar.js';
 import { labState, readLabs } from '../../../shared/labs.js';
+import { planTierOf } from '../../../shared/plans.js';
 import { sendWht50ReminderPayload, type Wht50SendOutcome } from './send-wht50-reminder.js';
 
-// ปฏิทินยื่นภาษี in LINE (ฟีเจอร์ทดลอง; owner, 2026-11-12, plan phase 1): to test accounts with the filing calendar on, LINE
+// ปฏิทินยื่นภาษี in LINE (owner, 2026-11-12, plan phase 1; opened to Pro on 2026-12-06: "เตือนในการเตรียมตัวแล้วก็เตือนใน
+// การยื่น", tax is Pro's): to Pro accounts and test accounts with the filing calendar on, LINE
 // linked and LINE notifications not turned off, three days before a return's paper date and on its last day (online
 // date when there is one), from the six business answers (settings.business). Returns marked ยื่นแล้ว (settings.filed)
 // are skipped. One card per account and day, claimed once (a refused push releases the claim, an uncertain one keeps it).
@@ -22,7 +24,7 @@ export interface FilingAccount { user_id: string; settings: { business?: unknown
 export interface FilingDependencies {
   now(): Date;
   cronSecret(): string | undefined;
-  /** Accounts whose ฟีเจอร์ทดลอง has the filing calendar on (testers, and the owner). */
+  /** Pro accounts, and accounts whose ฟีเจอร์ทดลอง has the filing calendar on (testers, and the owner). */
   listAccounts(): Promise<FilingAccount[]>;
   claim(key: string): Promise<boolean>;
   release(key: string): Promise<void>;
@@ -30,7 +32,7 @@ export interface FilingDependencies {
   log(message: string): void;
 }
 
-/** Requests one run may spend on sending (claim + push per account); the listing takes three. */
+/** Requests one run may spend on sending (claim + push per account); the listing takes four. */
 export const FILING_SEND_BUDGET = 16;
 
 const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
@@ -46,7 +48,9 @@ export function buildFilingMessage(reminders: { item: FilingItem; kind: Reminder
     { caption: kind === 'today' ? item.what : `${item.what}${item.online ? ` · ออนไลน์ได้ถึง ${thaiDate(lastDay(item))}` : ''}`, ...(kind === 'today' ? { color: '#C43A3A', bold: true } : {}) },
   ));
   const conditional = reminders.some(({ item }) => item.when);
-  const link = lineAppLink('/calendar?view=tax', 'ดูปฏิทินยื่นภาษี');
+  // What to get ready, from the soonest return three days out (the calendar view is gone; the tax page carries the rest).
+  const ahead = reminders.find(({ kind }) => kind === 'soon')?.item.prepare.slice(0, 3) ?? [];
+  const link = lineAppLink('/tax', 'เปิดหน้าภาษี');
   return lineCard({
     compact: true, character: last ? 'urgent' : 'reminder',
     title: last ? 'วันนี้วันสุดท้ายยื่นแบบ' : 'อีก 3 วันถึงกำหนดยื่นแบบ',
@@ -54,10 +58,12 @@ export function buildFilingMessage(reminders: { item: FilingItem; kind: Reminder
     altText: `${last ? 'วันนี้วันสุดท้ายยื่นแบบ' : 'ใกล้ถึงกำหนดยื่นแบบ'}: ${reminders.map(({ item }) => `${item.title} ${item.period}`).join(', ')}`,
     body: [
       ...rows,
-      ...(reminders.length > 6 ? [{ type: 'text', text: `และอีก ${reminders.length - 6} แบบ ดูในปฏิทิน`, size: 'xs', wrap: true, margin: 'md' }] : []),
+      ...(reminders.length > 6 ? [{ type: 'text', text: `และอีก ${reminders.length - 6} แบบ`, size: 'xs', wrap: true, margin: 'md' }] : []),
+      ...(ahead.length ? [{ type: 'text', text: 'เตรียมไว้', size: 'sm', weight: 'bold', wrap: true, margin: 'lg' },
+        ...ahead.map(text => ({ type: 'text', text: `• ${text}`, size: 'xs', color: '#6B645E', wrap: true, margin: 'sm' }))] : []),
       ...(conditional ? [{ type: 'text', text: 'ภ.ง.ด.1, 3, 53 ยื่นเฉพาะเดือนที่หักภาษี ณ ที่จ่ายไว้', size: 'xs', color: '#6B645E', wrap: true, margin: 'lg' }] : []),
     ],
-    note: 'ปฏิทินบอกวันและเอกสารที่ต้องเตรียม ไม่ได้ยื่นแบบแทนคุณ กด ยื่นแล้ว ในแอปเพื่อหยุดเตือนแบบนั้น',
+    note: 'บอกวันและเอกสารที่ต้องเตรียม ไม่ได้ยื่นแบบแทนคุณ',
     ...(link ? { footer: { label: link.label, uri: link.uri } } : {}),
   });
 }
@@ -66,15 +72,20 @@ const defaults: FilingDependencies = {
   now: () => new Date(), cronSecret: () => process.env.CRON_SECRET,
   listAccounts: async () => {
     const admin = getSupabaseAdmin();
-    const [labsRows, owner] = await Promise.all([
+    const [labsRows, owner, subs] = await Promise.all([
       admin.from('cashflow_private_state').select('user_id,labs:data->labs').not('data->labs', 'is', null),
       admin.from('cashflow_account_snapshot').select('user_id').eq('email', OWNER_EMAIL).maybeSingle(),
+      admin.from('subscriptions').select('user_id,status,plan,current_period_end').in('status', ['active', 'trialing']),
     ]);
     if (labsRows.error) throw labsRows.error;
+    if (subs.error) throw subs.error;
+    // Paid Pro accounts (an account in its free trial is not counted: that would need one more request per account).
+    const pro = ((subs.data || []) as { user_id: string; status: string; plan: string; current_period_end: string | null }[])
+      .filter(sub => planTierOf({ sub }) === 'pro').map(sub => sub.user_id);
     const ownerId = (owner.data as { user_id?: string } | null)?.user_id ?? null;
     const records = new Map<string, unknown>(((labsRows.data || []) as { user_id: string; labs: unknown }[]).map(row => [row.user_id, row.labs]));
     if (ownerId && !records.has(ownerId)) records.set(ownerId, null);
-    const ids = [...records].filter(([id, labs]) => labState(readLabs(labs), id === ownerId).on.includes('filingCalendar')).map(([id]) => id);
+    const ids = [...new Set([...pro, ...[...records].filter(([id, labs]) => labState(readLabs(labs), id === ownerId).on.includes('filingCalendar')).map(([id]) => id)])];
     if (!ids.length) return [];
     const { data, error } = await admin.from('cashflow_account_snapshot').select('user_id,settings,notif_settings').in('user_id', ids);
     if (error) throw error;
