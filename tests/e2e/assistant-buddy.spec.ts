@@ -889,13 +889,18 @@ test('paying: the squirrel walks out of its door at once, with no success messag
   const arrival = page.getByRole('dialog', { name: 'ยินดีต้อนรับสู่สมาชิก Pro' });
   await expect(arrival).toBeVisible();
   // Where the squirrel is when its flight to the corner ends.
-  await page.evaluate(() => document.addEventListener('transitionend', event => {
-    const el = event.target as HTMLElement;
-    if (el.classList?.contains('ma-flyer') && event.propertyName === 'transform') {
-      const r = el.querySelector('.ma-hero')!.getBoundingClientRect();
-      (window as any).__landed = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-    }
-  }));
+  // (Recorded every frame while it flies: the scene can close in the same frame its flight ends, before transitionend.)
+  await page.evaluate(() => {
+    const watch = () => {
+      const flyer = document.querySelector('.ma-flyer') as HTMLElement | null;
+      if (flyer?.style.transform) {
+        const r = flyer.querySelector('.ma-hero')!.getBoundingClientRect();
+        (window as any).__landed = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      }
+      if (flyer || !(window as any).__landed) requestAnimationFrame(watch);
+    };
+    requestAnimationFrame(watch);
+  });
   await expect(arrival.locator('.ma-card')).toContainText('PRO');
   await expect(arrival.locator('.ma-who')).toContainText('สมาชิก Pro คนแรกของกระรอกตุนเงิน');
   await expect(arrival.locator('.ma-num')).toHaveText('No. 001', { timeout: 4000 });
@@ -905,7 +910,7 @@ test('paying: the squirrel walks out of its door at once, with no success messag
   await expect(arrival.locator('.ma-hero.is-shown')).toHaveCount(1, { timeout: 8000 });
   await expect(arrival.locator('.ma-hero .mpg-headset')).toHaveCount(0);
   await expect(arrival.locator('.ma-shades')).toHaveCount(1);
-  await expect(arrival.getByRole('heading', { name: 'คุณผู้ใช้ตัวอย่าง' })).toBeVisible({ timeout: 6000 });
+  await expect(arrival.getByRole('heading', { name: 'คุณ ผู้ใช้ตัวอย่าง' })).toBeVisible({ timeout: 6000 });
   await expect(arrival.getByText('ยินดีต้อนรับสู่สมาชิก Pro', { exact: true })).toBeVisible({ timeout: 4000 });
   expect(await textOverlapIssues(page)).toEqual([]);
   await snap(page, 'arrival-1280-hello.png');

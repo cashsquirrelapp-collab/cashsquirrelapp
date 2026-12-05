@@ -19,6 +19,8 @@
 
 /* One 400×640 column, scaled down to fit short or narrow screens (--ma-fit). */
 .ma-col{position:relative;width:400px;height:640px;z-index:2;transform:scale(var(--ma-fit,1));transform-origin:50% 50%;flex:none}
+/* a scene taller or wider than the screen stays centred (its grid track would otherwise grow and push it down) */
+.ma-col{margin-block:min(0px,calc((100dvh - 640px) / 2));margin-inline:min(0px,calc((100vw - 400px) / 2))}
 .ma-pool{position:absolute;left:50%;top:63%;width:320px;height:110px;margin:-55px 0 0 -160px;border-radius:50%;opacity:0}
 .is-plus .ma-pool{background:radial-gradient(closest-side,rgba(255,200,160,.9),rgba(255,200,160,0))}
 .is-pro .ma-pool{background:radial-gradient(closest-side,rgba(255,236,150,1),rgba(255,220,120,0))}
@@ -183,10 +185,13 @@
 @keyframes maConfetti{0%{opacity:0;transform:translate(0,0) rotate(0)}8%{opacity:1}100%{opacity:.9;transform:translate(calc(var(--s) * 24px),110vh) rotate(calc(var(--s) * 240deg + 540deg))}}
 .ma-stage.is-leaving .ma-burst,.ma-stage.is-leaving .ma-confetti,.ma-stage.is-leaving .ma-rays{opacity:0;transition:opacity .4s ease}
 /* The tap to go on, once it waits */
-.ma-tap{position:absolute;left:50%;top:600px;transform:translateX(-50%);z-index:8;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;padding:5px 14px;border-radius:999px;font:600 14px/1.45 'Anuphan',system-ui,sans-serif;opacity:0;transition:opacity .6s ease;pointer-events:none}
+/* under the words, in their flow, so it never crowds them (owner, 2026-12-05: smaller, apart from the line) */
+.ma-tap{display:inline-flex;margin-top:16px;align-items:center;gap:5px;white-space:nowrap;padding:3px 11px;border-radius:999px;font:600 12px/1.45 'Anuphan',system-ui,sans-serif;opacity:0;transition:opacity .6s ease;pointer-events:none}
 .is-pro .ma-tap{color:#5A3A0C;background:rgba(255,248,226,.78);box-shadow:inset 0 0 0 1px rgba(217,161,44,.45)}
 .is-plus .ma-tap{color:#9A3A10;background:rgba(255,244,236,.8);box-shadow:inset 0 0 0 1px rgba(230,95,43,.35)}
-.ma-tap svg{width:16px;height:16px;flex:none}
+.ma-tap svg{width:13px;height:13px;flex:none}
+/* no number above (e.g. an owner preview): the stage sits higher, without the empty space the number would fill */
+.ma-stage.is-nonum .ma-col{translate:0 calc(-80px * var(--ma-fit,1))}
 .ma-stage.is-waiting{cursor:pointer}
 .ma-stage.is-waiting .ma-tap{opacity:1;animation:maTap 2.4s ease-in-out .6s infinite}
 .ma-stage.is-leaving .ma-tap,.ma-stage.is-leaving .ma-badge,.ma-stage.is-leaving .ma-giant{opacity:0!important;transition:opacity .5s ease}

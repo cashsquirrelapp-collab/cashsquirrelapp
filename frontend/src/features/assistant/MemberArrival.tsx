@@ -221,7 +221,8 @@ export default function MemberArrival({ tier, name, accountId, target, onDone, m
   }, [tier, reduce, fly, finish, ready, short]);
 
   // The greeting: the member's name letter by letter, then a shine runs across it.
-  const greetName = name ? tr('คุณ{0}', name) : '';
+  // "คุณ CEO Park", with a space (owner, 2026-12-05: "ตรงคุณน่ะควรมีเว้นวรรค").
+  const greetName = name ? tr('คุณ {0}', name) : '';
   const letters = React.useMemo(() => graphemes(greetName), [greetName]);
   React.useEffect(() => {
     if (!flags.said || reduce) return;
@@ -257,7 +258,7 @@ export default function MemberArrival({ tier, name, accountId, target, onDone, m
   const heroStyle = { '--ma-arm': `${arm.deg}deg`, '--ma-t': `${arm.t}s` } as React.CSSProperties;
 
   return (
-    <div className={`${cls(`ma-stage is-${tier}`, 'on', 'lit', 'grounded', 'said', 'done', 'leaving', 'dust', 'waiting')}${short ? ' is-short' : ''}${lucky ? ' is-lucky' : ''}`} role="dialog" aria-modal="true"
+    <div className={`${cls(`ma-stage is-${tier}`, 'on', 'lit', 'grounded', 'said', 'done', 'leaving', 'dust', 'waiting')}${short ? ' is-short' : ''}${lucky ? ' is-lucky' : ''}${memberNo ? '' : ' is-nonum'}`} role="dialog" aria-modal="true"
       aria-label={line} onClick={waiting ? fly : undefined} style={{ '--ma-fit': fit } as React.CSSProperties}>
       <div className="ma-bg" aria-hidden="true" />
       <div className="ma-beam is-l" aria-hidden="true" /><div className="ma-beam is-r" aria-hidden="true" />
@@ -275,7 +276,7 @@ export default function MemberArrival({ tier, name, accountId, target, onDone, m
         <div className={cls('ma-card', 'cardIn', 'sheen', 'lay')}>
           <div className="ma-card-row"><span>{tr('กระรอกตุนเงิน')}</span><span className="ma-chip" aria-hidden="true" /></div>
           <div className="ma-card-row"><span className="ma-tier">{tier === 'pro' ? 'PRO' : 'PLUS'}</span>{memberNo ? <span className="ma-num">No. {String(shown).padStart(3, '0')}</span> : null}</div>
-          <div className="ma-who">{memberLine}{name ? <> · {tr('คุณ{0}', name)}</> : null}</div>
+          <div className="ma-who">{memberLine}{name ? <> · {tr('คุณ {0}', name)}</> : null}</div>
         </div>
         <div className="ma-ground" aria-hidden="true" />
         <div className="ma-flyer" style={flight ? { transform: `translate(${flight.x}px, ${flight.y}px) scale(${flight.scale})`, transition: `transform ${FLY_FOR}ms cubic-bezier(.55,0,.25,1)` } : undefined}>
@@ -316,11 +317,11 @@ export default function MemberArrival({ tier, name, accountId, target, onDone, m
         <div className="ma-words" aria-live="polite">
           <span className="ma-hi">{tr('สวัสดีครับ')}</span>
           {greetName && <h2 className="ma-name" aria-label={greetName}>
-            {letters.map((letter, i) => <i key={i} aria-hidden="true" style={{ animationDelay: flags.done ? '0s, .1s' : `${0.35 + i * 0.06}s` }}>{letter}</i>)}
+            {letters.map((letter, i) => <i key={i} aria-hidden="true" style={{ animationDelay: flags.done ? '0s, .1s' : `${0.35 + i * 0.06}s` }}>{letter === ' ' ? '\u00A0' : letter}</i>)}
           </h2>}
           <span className="ma-line">{line}</span>
+          <span className="ma-tap" aria-hidden={!waiting}><Hand aria-hidden="true" />{tr('แตะหน้าจอเพื่อไปต่อ')}</span>
         </div>
-        <span className="ma-tap" aria-hidden={!waiting}><Hand aria-hidden="true" />{tr('แตะหน้าจอเพื่อไปต่อ')}</span>
       </div>
       {lucky && flags.landed && <>
         <div className="ma-flash" aria-hidden="true" />
