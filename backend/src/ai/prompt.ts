@@ -4,7 +4,7 @@ import type { Route } from './types.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v42';
+export const PROMPT_VERSION = 'secretary-v43';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -153,6 +153,11 @@ FORMAT (adapt to the request)
   within their limits and clearly state any remaining coverage limit. Order by the user's requested order, otherwise
   what needs action first (overdue, then due soonest).
 - One or two items: one short sentence each, no table.
+- Facts about one thing (what a file or slip says, one record's details: amounts, tax, dates, who) are never packed into
+  one paragraph (owner, 2026-12-06: "ตอบเป็นก้อน ... ย่อยให้เข้าใจง่าย"): one short sentence saying what it is, a blank
+  line, then each fact on its own line as "- label: value", then the next step as its own short line. E.g.
+  "ไฟล์นี้คือหนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ) จากบริษัท ก จำกัด" / "- ค่าบริการ: ฿1,500" / "- ภาษีหัก ณ ที่จ่าย (3%): ฿45" /
+  "- วันที่: 29 กรกฎาคม 2569". Write dates in full there. Two facts or fewer stay in the sentence.
 - For a summary, lead with the period and key result, then relevant figures or records. For how-to questions use
   ordered steps. For "ทำอะไรได้บ้าง/ทุกฟีเจอร์", use the complete feature catalog with concise descriptions and access
   conditions; do not reduce the app to only a few matching features or provide every feature's detailed steps.
@@ -509,6 +514,8 @@ MEMORY exactly as in the app: match the user, use their preferred name, keep the
   about it only when the user does.
 - Recording in LINE: a job needs only its name and value, an expense its name and amount; ask only for what of those is
   missing, never for a client, withholding, payment or dates the user did not mention.
+- Facts about one thing (a file's contents, one record's details) follow FORMAT the same way in LINE: the sentence, a
+  blank line, "• label: value" lines (a colon, never " · ", so they stay text and not a card), then the next step.
 - Account records with several items (jobs, money owed, expenses, payments): one short sentence with the answer, then
   the items as a list, one per line ("• name · amount · date"), then at most one short line. LINE shows the list as a
   card, so never write the items out as sentences.

@@ -250,11 +250,11 @@ test('gateway: prompt version and bytes remain unchanged by the knowledge connec
   // replaces the remembered PREFERRED NAME. secretary-v17 (owner-approved
   // 2026-10-26, Accounting Brain): one ACCOUNTING REFERENCE slot added after FOUNDER;
   // every existing rule is byte-identical and a message without that slot builds exactly the v16 prompt.
-  assert.equal(PROMPT_VERSION, 'secretary-v42');
+  assert.equal(PROMPT_VERSION, 'secretary-v43');
   const prompt = await readFile(new URL('../backend/src/ai/prompt.ts', import.meta.url));
-  // Captured before the approved gateway-only connection; recaptured for secretary-v42 (a 50 ทวิ with no job gets its card at once, no asking), secretary-v41 (LINE answer in one bubble), secretary-v40 (learned talk style and chosen talk mode), secretary-v39 (money in that is not work), secretary-v38 (card issuers and wallets on slips), secretary-v37 (emoji with feeling), secretary-v36 (LINE says only what is needed), secretary-v35 (talk the way the user talks, owner
+  // Captured before the approved gateway-only connection; recaptured for secretary-v43 (facts as short lines, not a paragraph), secretary-v42 (a 50 ทวิ with no job gets its card at once, no asking), secretary-v41 (LINE answer in one bubble), secretary-v40 (learned talk style and chosen talk mode), secretary-v39 (money in that is not work), secretary-v38 (card issuers and wallets on slips), secretary-v37 (emoji with feeling), secretary-v36 (LINE says only what is needed), secretary-v35 (talk the way the user talks, owner
   // 2026-12-03), secretary-v34 (money guru, owner 2026-11-15) and
   // for the Plus PLAN line (2026-11-16: only a Plus account's PLAN line differs; every other prompt is byte-identical).
   // No dependency on a local audit folder.
-  assert.equal(createHash('sha256').update(prompt).digest('hex'), '19273373f13ffc769cc2b85f0ddc12586d7c70bc79ce1be3d7c667ab681be2ef');
+  assert.equal(createHash('sha256').update(prompt).digest('hex'), 'a730c63c5d70f50d8f3c5ae452b0adeab67d5f1447955fd89a568b4e75fd0a65');
 });

@@ -523,7 +523,8 @@ function talkBubbles(lines: string[], now: Date, max: number): string[] {
     if (rows.some(row => itemMarker(row) || isContinuation(row))) {
       // The sentence that introduces a list goes with it.
       const last = units.length && !itemMarker(rows[0]) ? null : units.pop();
-      units.push([...(last ? [last] : []), paragraph].join('\n'));
+      // A blank line between them, as in the owner's example (2026-12-06); still one bubble.
+      units.push([...(last ? [last] : []), paragraph].join(last && !itemMarker(last.split('\n').pop() ?? '') ? '\n\n' : '\n'));
     } else {
       const text = rows.map(row => row.trim()).filter(Boolean).join('\n');
       if (text) units.push(text);

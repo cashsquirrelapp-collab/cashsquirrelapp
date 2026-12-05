@@ -204,7 +204,10 @@ test('LINE replies: the answer in one bubble, a short closing question in a seco
   assert.equal(lineAssistantReply('เดือนนี้รับเงินจริงแล้ว ฿19,000 ครับ ส่วนรายจ่ายที่บันทึกไว้อยู่ที่ ฿13,850 ทำให้กำไรสุทธิเหลือ ฿5,150 ครับ ยังมีเงินค้างรับอีก ฿16,000 จาก 2 งานครับ', [], now).length, 1);
   // Steps keep their lead-in, the closing line on its own.
   assert.deepEqual(texts(lineAssistantReply('ทำได้แบบนี้ครับ\n\n1. กดเมนู งาน\n2. กด เพิ่มงาน\n3. กรอกชื่อและยอดเงิน\n\nลองดูนะครับ', [], now)),
-    ['ทำได้แบบนี้ครับ\n1. กดเมนู งาน\n2. กด เพิ่มงาน\n3. กรอกชื่อและยอดเงิน', 'ลองดูนะครับ']);
+    ['ทำได้แบบนี้ครับ\n\n1. กดเมนู งาน\n2. กด เพิ่มงาน\n3. กรอกชื่อและยอดเงิน', 'ลองดูนะครับ']);
+  // Facts about one file as short lines (owner, 2026-12-06): stay text (not a card), a blank line after the sentence.
+  assert.deepEqual(texts(lineAssistantReply('ไฟล์นี้คือหนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ) จากบริษัท ก จำกัด\n\n- ค่าบริการ: ฿1,500\n- ภาษีหัก ณ ที่จ่าย (3%): ฿45\n- วันที่: 29 กรกฎาคม 2569\n\nการ์ดงานพร้อมให้ตรวจครับ', [], now)),
+    ['ไฟล์นี้คือหนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ) จากบริษัท ก จำกัด\n\n• ค่าบริการ: ฿1,500\n• ภาษีหัก ณ ที่จ่าย (3%): ฿45\n• วันที่: 29 กรกฎาคม 2569', 'การ์ดงานพร้อมให้ตรวจครับ']);
   // The five-bubble reply the owner sent: one answer and the question.
   const slip = lineAssistantReply(['ไฟล์นี้เป็นหนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ) ครับ', 'บริษัท คราภร กรุ๊ป หักภาษีไว้ ฿45 จากยอด ฿1,500', 'ลงวันที่ 29 ก.ค. 2569', 'ยังไม่เจองานที่ตรงกันในระบบ', 'ให้ผมผูกกับงานไหนดีครับ'].join('\n\n'), [], now) as any[];
   assert.equal(slip.length, 2);
