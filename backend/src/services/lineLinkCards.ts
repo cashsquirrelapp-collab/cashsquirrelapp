@@ -202,11 +202,11 @@ export function buildLineHello(options: { liffId?: string; signup: boolean; shee
   const welcome = { type: 'flex', altText: 'พิมพ์มา เลขาจดให้ รายรับ รายจ่าย สลิป ใบเสร็จ จบในแชท LINE นี้ ใช้ฟรี ไม่ต้องใช้อีเมล', contents: {
     type: 'bubble', size: 'giga',
     ...(sign ? { hero: { type: 'image', url: sign, size: 'full', aspectRatio: '1040:600', aspectMode: 'cover', ...(startLink ? { action: { type: 'uri', ...startLink } } : {}) } } : {}),
-    body: { type: 'box', layout: 'vertical', paddingAll: '20px', spacing: 'lg', contents: [
-      ...(sign ? [] : [{ type: 'text', text: 'พิมพ์มา เลขาจดให้', size: 'xl', weight: 'bold', color: C.accent, wrap: true }]),
-      // Owner, 2026-12-05: a greeting is enough, no rules ("ข้อความทักทายก็พอ พิมพ์มาเดี๋ยวเลขาจัดให้").
-      { type: 'text', text: 'สวัสดีครับ ยินดีต้อนรับสู่กระรอกตุนเงิน พิมพ์มาได้เลย เดี๋ยวเลขาจัดให้', size: 'md', color: C.text, wrap: true },
-    ] },
+    // The picture alone, filling the bubble like a cover (owner, 2026-12-05: "ลบข้อความสีขาวออก ... เป็นรูปสี่เหลี่ยมเต็มช่อง ...
+    // เหมือนปกพาดหัว"); words only when the picture cannot be served.
+    ...(sign ? {} : { body: { type: 'box', layout: 'vertical', paddingAll: '20px', contents: [
+      { type: 'text', text: 'พิมพ์มา เลขาจดให้', size: 'xl', weight: 'bold', color: C.accent, wrap: true },
+    ] } }),
     // No button on the welcome (owner, 2026-12-05: "ตรงที่บอกว่าพิมพ์มาเลขาจดให้ ... เอาปุ่มเริ่มต้นใช้งานฟรีออก"); the picture
     // still opens sign-up, and the first card of the tour has the button.
   } };

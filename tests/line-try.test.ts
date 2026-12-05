@@ -42,9 +42,8 @@ test('follow: the welcome card, then the owner\'s picture cards from the design 
   assert.equal(welcome.contents.size, 'giga');
   assert.equal(welcome.contents.hero.url, 'https://staging.krarok.com/line/tour-v2/welcome-hero.jpg');
   assert.equal(welcome.contents.hero.action.uri, 'https://liff.line.me/2012039027-neCxHo9L?start=1');
-  // Owner, 2026-12-05: a greeting only, no rules.
-  assert.match(JSON.stringify(welcome.contents.body), /พิมพ์มาได้เลย เดี๋ยวเลขาจัดให้/);
-  assert.equal(welcome.contents.body.contents.length, 1);
+  // Owner, 2026-12-05: the picture alone, like a cover; no words under it.
+  assert.equal(welcome.contents.body, undefined);
   assert.equal(welcome.contents.footer, undefined, 'no button on the welcome (owner, 2026-12-05)');
   assert.ok(existsSync('frontend/public/line/tour-v2/welcome-hero.jpg'));
   assert.equal(tour.contents.type, 'carousel');
