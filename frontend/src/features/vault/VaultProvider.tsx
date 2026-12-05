@@ -12,7 +12,7 @@ import { Drawer } from '../../components/ui/Drawer';
 import { Modal } from '../../components/ui/Modal';
 import { RowMenu } from '../../components/ui/RowMenu';
 import { deleteVault, listVault, updateVault, uploadVault, vaultFileUrl, type VaultMeta } from '../../services/vault';
-import { EXPENSE_DELETED_EVENT, FIXED_COST_REMOVED_EVENT, expenseFiles, isWht50Trackable, wht50Files, wht50StatusOf } from './vaultStatus';
+import { EXPENSE_DELETED_EVENT, FIXED_COST_REMOVED_EVENT, JOB_DELETED_EVENT, expenseFiles, isWht50Trackable, wht50Files, wht50StatusOf } from './vaultStatus';
 import { VAULT_ATTACHED_EVENT, VAULT_ATTACH_EVENT, type VaultAttachRequest } from '../assistant/chatFiles';
 
 import { tr } from '../../i18n/tr';
@@ -208,6 +208,26 @@ export function VaultProvider({ financeKey, available, tier, jobs, expenses, onU
     };
     window.addEventListener(EXPENSE_DELETED_EVENT, onDeleted);
     return () => window.removeEventListener(EXPENSE_DELETED_EVENT, onDeleted);
+  }, [available, financeKey]);
+
+  // A job deleted takes every file kept with it (owner, 2026-12-06: "มันไม่ลบออกพร้อมกันเอง กูต้องเข้ามาลบในคลังเองอีกรอบนึง").
+  React.useEffect(() => {
+    const onJobDeleted = (event: Event) => {
+      const ids = (event as CustomEvent<string[]>).detail;
+      if (!available || !financeKey || !Array.isArray(ids) || !ids.length) return;
+      void (async () => {
+        const list = readyRef.current ? filesRef.current : await listVault(financeKey).catch(() => [] as VaultFile[]);
+        const gone = new Set(ids);
+        for (const file of list.filter(item => item.jobId && gone.has(item.jobId))) {
+          try { await deleteVault(financeKey, file.id); setFiles(current => current.filter(item => item.id !== file.id)); }
+          catch (err) {
+            if ((err as { status?: number }).status === 404) setFiles(current => current.filter(item => item.id !== file.id));
+          }
+        }
+      })();
+    };
+    window.addEventListener(JOB_DELETED_EVENT, onJobDeleted);
+    return () => window.removeEventListener(JOB_DELETED_EVENT, onJobDeleted);
   }, [available, financeKey]);
 
   // A fixed monthly cost deleted takes its slips too (owner, 2026-12-05: "ลบสลิปรายจ่ายประจำตอนลบรายการด้วย"); a month

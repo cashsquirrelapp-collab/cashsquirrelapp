@@ -4,7 +4,7 @@ import { findUserByLineId, linePlanTier, recentChatHistory, saveChatHistory, typ
 import { checkLinkedAccountWriteAccess } from './linkedAccountAccess.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { deleteVaultFile, listVaultFiles, storeVaultFile, updateVaultFile } from './vault.js';
-import { VAULT_KIND_LABEL, VAULT_MAX_BYTES, sniffVaultMime, type VaultKind } from '../../../shared/vault.js';
+import { LINE_PENDING, VAULT_KIND_LABEL, VAULT_MAX_BYTES, sniffVaultMime, type VaultKind } from '../../../shared/vault.js';
 import { PLAN_LIMITS } from '../../../shared/plans.js';
 import { lineSignupOn } from './lineFirst.js';
 import { buildConnectFirst } from './lineLinkCards.js';
@@ -22,16 +22,20 @@ import { sheetConvertTap } from './lineSheetConvert.js';
 import { sheetsOpenFor } from './lineSheetCards.js';
 
 type AttachKind = 'wht50' | 'contract' | 'expense' | 'other';
+/** The clean-up link a held file keeps for itself (lineFileLinks.ts finds proposals by `p_` + an id of this shape). */
+const selfLink = (fileId: string) => `p_${fileId}`;
 export type VaultAction = { step: 'choose'; kind: AttachKind; fileId: string }
-  | { step: 'attach'; kind: Exclude<AttachKind, 'other'>; fileId: string; targetId: string };
+  | { step: 'attach'; kind: Exclude<AttachKind, 'other'>; fileId: string; targetId: string }
+  | { step: 'drop'; kind: 'other'; fileId: string };
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-const actionPattern = new RegExp(`^vault:(choose|attach):(wht50|contract|expense|other):(${uuid})(?::([A-Za-z0-9_-]{1,120}))?$`, 'i');
+const actionPattern = new RegExp(`^vault:(choose|attach|drop):(wht50|contract|expense|other):(${uuid})(?::([A-Za-z0-9_-]{1,120}))?$`, 'i');
 
 export function decodeVaultAction(data: string): VaultAction | null {
   const match = actionPattern.exec(data);
   if (!match) return null;
   const [, step, kind, fileId, targetId] = match;
   if (step === 'choose' && !targetId) return { step, kind: kind as AttachKind, fileId };
+  if (step === 'drop' && kind === 'other' && !targetId) return { step, kind, fileId };
   if (step === 'attach' && kind !== 'other' && targetId) return { step, kind: kind as Exclude<AttachKind, 'other'>, fileId, targetId };
   return null;
 }
@@ -104,17 +108,20 @@ export function slipFallbackCard(reason = 'ยังบันทึกจาก�
   } } as LineMessage;
 }
 
+/** A file sent in LINE is kept only when asked (owner, 2026-12-06: "ยังไม่ได้บอกให้บันทึกเลย ... มันก็ดันบันทึกเข้าคลังกู"): a type
+ *  keeps it in คลังเอกสาร, ไม่เก็บ removes it, and nothing tapped leaves it out (the morning clean-up, lineFileLinks.ts). */
 export function fileSavedCard(fileId: string, fileName: string): LineMessage {
   return lineCard({
-    compact: true, title: 'เก็บไฟล์ไว้แล้ว', subtitle: 'อยู่ในคลังเอกสารส่วนตัวของคุณ', character: 'document',
-    altText: `เก็บ ${fileName} แล้ว · เลือกประเภทและงานที่เกี่ยวข้อง`,
+    compact: true, title: 'เก็บไฟล์นี้ไว้ไหม', subtitle: 'ยังไม่ได้เก็บในคลังเอกสาร', character: 'document',
+    altText: `เก็บ ${fileName} ไว้ในคลังเอกสารไหม`,
     body: [
       { type: 'text', text: fileName.slice(0, 100), size: 'sm', weight: 'bold', color: LINE_CARD_COLORS.text, wrap: true },
-      { type: 'text', text: 'เลือกประเภทเพื่อผูกไฟล์กับงานหรือรายจ่าย', size: 'xs', color: LINE_CARD_COLORS.muted, wrap: true, margin: 'md' },
+      { type: 'text', text: 'เลือกประเภทเพื่อเก็บไฟล์และผูกกับงานหรือรายจ่าย', size: 'xs', color: LINE_CARD_COLORS.muted, wrap: true, margin: 'md' },
       choice('ใบ 50 ทวิ', 'wht50', fileId), choice('สัญญา / PO', 'contract', fileId),
       choice('บิล / สลิป', 'expense', fileId), choice('เก็บเป็นไฟล์อื่น', 'other', fileId),
+      { type: 'button', style: 'link', height: 'sm', margin: 'sm', color: LINE_CARD_COLORS.muted, action: { type: 'postback', label: 'ไม่เก็บ', data: `vault:drop:other:${fileId}` } },
     ],
-    note: 'ถ้ายังไม่เลือก ไฟล์จะอยู่ในหมวดอื่น ๆ และยังไม่ปิดรายการที่รอเอกสาร',
+    note: 'ถ้าไม่เลือก ไฟล์จะไม่ถูกเก็บ',
   });
 }
 
@@ -276,7 +283,7 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
   try {
     bytes = await (deps.read ?? readLineFile)(event.id, token);
     saved = await (deps.store ?? storeVaultFile)({ kind: 'user', id: access.user.user_id }, access.auth, bytes, {
-      kind: 'other', fileName: event.fileName || (event.type === 'image' ? 'รูปจาก LINE' : 'ไฟล์จาก LINE'),
+      kind: 'other', jobId: LINE_PENDING, fileName: event.fileName || (event.type === 'image' ? 'รูปจาก LINE' : 'ไฟล์จาก LINE'),
     }, access.maxFiles);
   } catch (error) {
     // A free vault at its file count says so, as the website does.
@@ -284,10 +291,12 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
     console.error('line-vault: upload failed', { type: error instanceof Error ? error.message : 'unknown' });
     return [{ type: 'text', text: 'ยังเก็บไฟล์ไม่สำเร็จครับ รองรับ PDF, JPG, PNG, WEBP ไม่เกิน 10 MB' }, slipFallbackCard('ส่งในแชทนี้ยังไม่สำเร็จครับ')];
   }
+  // Held out of sight until the person agrees; the morning clean-up finds it by this link if nothing is tapped.
+  await (deps.remember ?? rememberFileProposals)(access.user.user_id, saved.id, [selfLink(saved.id)]).catch(() => console.error('line-vault: a held file has no clean-up link'));
   const keep = fileSavedCard(saved.id, saved.fileName);
   const mime = sniffVaultMime(bytes.subarray(0, 16));
   if (!mime) return [keep];
-  if (bytes.length > ATTACHMENT_MAX_BYTES) return [{ type: 'text', text: 'ไฟล์ใหญ่เกิน 4 MB เลขาอ่านให้ไม่ได้ เก็บไว้ในคลังเอกสารแล้วครับ' }, keep];
+  if (bytes.length > ATTACHMENT_MAX_BYTES) return [{ type: 'text', text: 'ไฟล์ใหญ่เกิน 4 MB เลขาอ่านให้ไม่ได้ครับ' }, keep];
   try {
     await (deps.rateLimit ?? rateLimit)('assistant-file', access.user.user_id, 25, 600);
     const file = checkAttachment({ name: saved.fileName, mimeType: mime, data: bytes.toString('base64') });
@@ -319,7 +328,7 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
     }
     try { await (deps.remember ?? rememberFileProposals)(access.user.user_id, saved.id, answered.proposalIds); }
     catch { console.error('line-vault: file not linked to its cards'); }
-    const note = { type: 'text' as const, text: 'เก็บไฟล์ไว้ในคลังเอกสารแล้ว กดยืนยันแล้วผมแนบไฟล์กับรายการให้ครับ' };
+    const note = { type: 'text' as const, text: 'กดยืนยันแล้วผมเก็บไฟล์นี้ในคลังเอกสารและแนบกับรายการให้ ถ้าไม่ยืนยัน ไฟล์จะไม่ถูกเก็บครับ' };
     return answered.messages.length < 5 ? [...answered.messages, note] : answered.messages;
   } catch (error) {
     const failure = error as { status?: number; message?: string } | null;
@@ -328,8 +337,8 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
     const said = failure?.status && failure.status < 500 && failure.message ? failure.message : 'เลขาอ่านไฟล์นี้ไม่สำเร็จ';
     // A plan limit is said as it is; a breakdown points to เลขา's chat, where the same file can be sent again.
     const limit = failure?.status === 402 || failure?.status === 429;
-    return limit ? [{ type: 'text', text: `${said} เก็บไฟล์ไว้ในคลังเอกสารแล้วครับ` }, keep]
-      : [{ type: 'text', text: `${said} เก็บไฟล์ไว้ในคลังเอกสารแล้วครับ` }, keep, slipFallbackCard('ยังบันทึกจากรูปนี้ไม่สำเร็จครับ')];
+    return limit ? [{ type: 'text', text: `${said}ครับ` }, keep]
+      : [{ type: 'text', text: `${said}ครับ` }, keep, slipFallbackCard('ยังบันทึกจากรูปนี้ไม่สำเร็จครับ')];
   }
 }
 
@@ -384,7 +393,8 @@ export async function handleLineImageSetPart(lineUserId: string, event: LineFile
   try {
     if (event.fileSize && event.fileSize > VAULT_MAX_BYTES) throw new Error('too large');
     bytes = await read(event.id, token);
-    const saved = await (deps.store ?? storeVaultFile)({ kind: 'user', id: user.user_id }, access.auth, bytes, { kind: 'other', fileName: event.fileName || `รูปจาก LINE ${index}` }, access.maxFiles);
+    const saved = await (deps.store ?? storeVaultFile)({ kind: 'user', id: user.user_id }, access.auth, bytes, { kind: 'other', jobId: LINE_PENDING, fileName: event.fileName || `รูปจาก LINE ${index}` }, access.maxFiles);
+    await (deps.remember ?? rememberFileProposals)(user.user_id, saved.id, [selfLink(saved.id)]).catch(() => console.error('line-vault: a held picture has no clean-up link'));
     part.fileId = saved.id;
     part.fileName = saved.fileName;
   } catch (error) {
@@ -406,8 +416,9 @@ async function readImageSet(user: UserRow, groupId: string, index: number, bytes
   const kept = ordered.filter(([, item]) => !item.failed && item.fileId);
   // How many pictures will be attached by themselves when their records are confirmed (0 until เลขา has read them).
   const notesWith = (linked: number) => [
-    `เก็บรูปไว้ในคลังเอกสารแล้ว ${kept.length} รูปครับ`,
-    ...(linked ? [linked >= kept.length ? 'กดบันทึกแล้วผมแนบรูปกับรายการให้ครบทุกรูปครับ' : `กดบันทึกแล้วผมแนบรูปกับรายการให้ ${linked} รูป ที่เหลือแนบเองได้ในคลังเอกสารครับ`] : []),
+    `ได้รับรูปแล้ว ${kept.length} รูปครับ`,
+    ...(linked ? [linked >= kept.length ? 'กดบันทึกแล้วผมเก็บรูปในคลังเอกสารและแนบกับรายการให้ครบทุกรูปครับ' : `กดบันทึกแล้วผมเก็บรูปในคลังเอกสารและแนบกับรายการให้ ${linked} รูป`] : []),
+    'รูปที่ไม่ได้บันทึกเป็นรายการจะไม่ถูกเก็บ',
     ...(kept.length > MAX_FILES ? [`เลขาอ่านได้ครั้งละ ${MAX_FILES} รูป อีก ${kept.length - MAX_FILES} รูปส่งมาใหม่ได้เลย`] : []),
     ...(ordered.length > kept.length ? [`${ordered.length - kept.length} รูปเก็บไม่สำเร็จ กรุณาส่งรูปนั้นใหม่`] : []),
   ].join('\n');
@@ -482,13 +493,20 @@ export async function handleLineVaultAction(lineUserId: string, action: VaultAct
   if (Array.isArray(access)) return access[access.length - 1];
   if ('type' in access) return access;
   const scope = { kind: 'user' as const, id: access.user.user_id };
-  const file = (await listVaultFiles(scope)).find(item => item.id === action.fileId);
-  if (!file) return { type: 'text', text: 'ไม่พบไฟล์นี้ในบัญชีของคุณครับ' };
+  const file = (await listVaultFiles(scope, { pending: true })).find(item => item.id === action.fileId);
+  if (!file) return { type: 'text', text: action.step === 'drop' ? 'ไฟล์นี้ไม่ได้ถูกเก็บไว้ครับ' : 'ไม่พบไฟล์นี้ในบัญชีของคุณครับ' };
+  if (action.step === 'drop') {
+    if (file.jobId !== LINE_PENDING) return { type: 'text', text: 'ไฟล์นี้เก็บไว้ในคลังเอกสารแล้วครับ ลบได้ที่คลังเอกสาร' };
+    await deleteVaultFile(scope, file.id);
+    return { type: 'text', text: 'ไม่เก็บไฟล์นี้แล้วครับ' };
+  }
   if (action.step === 'choose' && action.kind === 'other') {
     await updateVaultFile(scope, { action: 'update', id: file.id, kind: 'other', jobId: null, jobName: null, client: null });
     return { type: 'text', text: 'เก็บไว้ใน “เอกสารอื่น ๆ” แล้วครับ เปิดคลังเอกสารในเว็บเพื่อจัดการภายหลังได้' };
   }
   const kind = action.kind;
+  // A type chosen is the go-ahead to keep the file: out of hiding now, under that type, before a record is picked.
+  if (file.jobId === LINE_PENDING) await updateVaultFile(scope, { action: 'update', id: file.id, kind, jobId: null, jobName: null, client: null });
   const targets = (kind === 'expense' ? access.user.expenses || [] : access.user.jobs || []) as Array<{ id?: string; name?: string; client?: string }>;
   if (action.step === 'attach') {
     const target = targets.find(item => item.id === action.targetId);

@@ -80,6 +80,8 @@ export interface AssistantDb {
   deleteSheetRows?(userId: string, rows: DeletedRecordRow[]): Promise<DeleteRowsResult | null>;
   /** An expense deleted by a confirmed card takes its slips out of คลังเอกสาร (services/vault.ts). Never costs the delete. */
   dropExpenseSlips?(userId: string, expenseId: string): Promise<number>;
+  /** Deletes the files kept with a job deleted through เลขา (owner, 2026-12-06). */
+  dropJobFiles?(userId: string, jobId: string): Promise<number>;
   /** Slips of fixed costs no longer in the list: moved or deleted (vault.ts settleFixedCostSlips). */
   settleFixedSlips?(userId: string, items: { id: string; name: string }[]): Promise<{ deleted: number; moved: number }>;
   reserve(input: { userId: string; cycle: string; requestId: string; tokens: number; tokenLimit: number | null; requestLimit: number | null; dailyCapUsd: number }): Promise<ReserveResult>;
@@ -845,6 +847,7 @@ export async function confirmProposal(db: AssistantDb, userId: string, proposalI
   const sheet = rowKind && proposal.record && db.writeSheet ? await db.writeSheet(userId, proposalId, rowKind, proposal.record).catch(() => null) : null;
   if (sheetRow && db.deleteSheetRows) await db.deleteSheetRows(userId, [sheetRow]).catch(() => null);
   if (proposal.kind === 'delete_expense' && db.dropExpenseSlips) await db.dropExpenseSlips(userId, proposal.jobId).catch(() => 0);
+  if (proposal.kind === 'delete_job' && !isDeleteAll(proposal) && db.dropJobFiles) await db.dropJobFiles(userId, proposal.jobId).catch(() => 0);
   // A fixed cost taken out of the list takes its slips with it (owner, 2026-12-05); a month already paid keeps them on its expense.
   const fixedItems = proposal.kind === 'edit_settings' ? proposal.record?.fixedExpenseItems : undefined;
   if (Array.isArray(fixedItems) && db.settleFixedSlips) {

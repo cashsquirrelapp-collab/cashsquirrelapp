@@ -105,7 +105,7 @@ const PlansTab = lazy(loadPlansTab);
 const GroupsTab = lazy(loadGroupsTab);
 import FinanceWorkspacePicker from '../features/groups/FinanceWorkspacePicker';
 import { VaultProvider } from '../features/vault/VaultProvider';
-import { EXPENSE_DELETED_EVENT, FIXED_COST_REMOVED_EVENT } from '../features/vault/vaultStatus';
+import { EXPENSE_DELETED_EVENT, FIXED_COST_REMOVED_EVENT, JOB_DELETED_EVENT } from '../features/vault/vaultStatus';
 import { financeKey, setFinanceWorkspace, assertFinanceWorkspace } from '../services/financeWorkspace';
 import { groupApi } from '../services/groups';
 import { usageAnalyticsApi } from '../services/usageAnalytics';
@@ -2762,11 +2762,12 @@ export default function App() {
     const link = target?.sheetLink && !target.sheetLink.missing ? target.sheetLink : null;
     triggerConfirm(
       tr("ยืนยันการลบงาน"),
-      link ? tr("ต้องการลบงานนี้ใช่หรือไม่ ข้อมูลรายรับที่เกี่ยวข้องจะถูกลบไปด้วย และแถวของงานนี้ในชีต (แท็บ {0} แถว {1}) จะถูกลบด้วย", link.tab, link.row)
-        : tr("ต้องการลบงานนี้ใช่หรือไม่ ข้อมูลรายรับที่เกี่ยวข้องจะถูกลบไปด้วย"),
+      link ? tr("ต้องการลบงานนี้ใช่หรือไม่ ข้อมูลรายรับและไฟล์ที่แนบกับงานนี้จะถูกลบไปด้วย และแถวของงานนี้ในชีต (แท็บ {0} แถว {1}) จะถูกลบด้วย", link.tab, link.row)
+        : tr("ต้องการลบงานนี้ใช่หรือไม่ ข้อมูลรายรับและไฟล์ที่แนบกับงานนี้จะถูกลบไปด้วย"),
       () => {
         if (target) deleteFromSheet(target, 'job', Number(target.value) || 0);
         deletedJobIdsRef.current.add(id);
+        window.dispatchEvent(new CustomEvent(JOB_DELETED_EVENT, { detail: [id] }));
         if (session?.user?.email) {
           markRecentlyDeleted(`cashflow_deleted_job_ids_${session.user.email}`, id);
         }

@@ -860,7 +860,7 @@ export function createToolbox(context: ToolContext) {
         const sheetRow = deletedRowOf('job', job);
         return prepareProposal(context, { kind: 'delete_job', id: job.id, record: sheetRow ? { sheetRow } : null, title: 'ลบงาน 1 งาน', changes: [
           { label: 'งาน', value: job.name }, { label: 'ลูกค้า', value: job.client || '-' }, { label: 'มูลค่า', value: baht(job.value || 0) },
-          { label: 'ผลกระทบ', value: sheetRow ? `งานนี้จะหายจากรายการ รายงาน และเงินค้างรับ และแถว ${sheetRow.row} ในแท็บ ${sheetRow.tab} ของชีตจะถูกลบด้วย` : 'งานนี้จะหายจากรายการ รายงาน และเงินค้างรับ' },
+          { label: 'ผลกระทบ', value: sheetRow ? `งานนี้จะหายจากรายการ รายงาน และเงินค้างรับ ไฟล์ที่แนบกับงานนี้ในคลังเอกสารจะถูกลบด้วย และแถว ${sheetRow.row} ในแท็บ ${sheetRow.tab} ของชีตจะถูกลบด้วย` : 'งานนี้จะหายจากรายการ รายงาน และเงินค้างรับ ไฟล์ที่แนบกับงานนี้ในคลังเอกสารจะถูกลบด้วย' },
         ] });
       }
       case 'propose_record_payments': {

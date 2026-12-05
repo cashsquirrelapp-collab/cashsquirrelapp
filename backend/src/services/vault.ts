@@ -7,7 +7,7 @@ import { getSupabaseAdmin } from '../config/supabase.js';
 import { HttpError } from '../http/guard.js';
 import type { VercelRequest } from '../http/types.js';
 import { stagingOwnerAccount } from '../repositories/stagingOwner.js';
-import { VAULT_DELETE_MAX, VAULT_EXT, VAULT_FREE_FILES, VAULT_KINDS, VAULT_MAX_BYTES, VAULT_MAX_FILES, cleanVaultFileName, fixedSlipSteps, sniffVaultMime, type VaultFile, type VaultKind } from '../../../shared/vault.js';
+import { LINE_PENDING, VAULT_DELETE_MAX, VAULT_EXT, VAULT_FREE_FILES, VAULT_KINDS, VAULT_MAX_BYTES, VAULT_MAX_FILES, cleanVaultFileName, fixedSlipSteps, sniffVaultMime, type VaultFile, type VaultKind } from '../../../shared/vault.js';
 
 // Document vault storage. Files sit in a private bucket under the owning workspace's folder
 // (user/<id>/… or group/<id>/…); every read and write goes through the API, which checks the
@@ -78,11 +78,12 @@ const toFile = (row: Row): VaultFile => ({
 });
 const scopeColumn = (scope: VaultScope) => (scope.kind === 'user' ? 'user_id' : 'group_id');
 
-export async function listVaultFiles(scope: VaultScope): Promise<VaultFile[]> {
+/** `pending`: also the files sent in LINE that are not agreed to be kept yet (shared/vault.ts LINE_PENDING); hidden otherwise. */
+export async function listVaultFiles(scope: VaultScope, options: { pending?: boolean } = {}): Promise<VaultFile[]> {
   const { data, error } = await getSupabaseAdmin().from('cashflow_vault_files').select(COLUMNS)
     .eq(scopeColumn(scope), scope.id).order('created_at', { ascending: false }).limit(VAULT_MAX_FILES);
   if (error) throw error;
-  return (data as Row[]).map(toFile);
+  return (data as Row[]).filter(row => options.pending || row.job_id !== LINE_PENDING).map(toFile);
 }
 
 export const vaultMetaSchema = z.object({
@@ -198,6 +199,19 @@ export async function deleteVaultFiles(scope: VaultScope, ids: string[]): Promis
 
 /** The slips kept with an expense (kind 'expense', linked by the expense id), deleted with it (owner, 2026-12-05: "ถ้ากูลบออก
  *  รูปภาพก็ต้องออกด้วย"). Returns how many went; a file that cannot be removed stays and can be deleted in คลังเอกสาร. */
+/** The files kept with a job (linked by its id), deleted with it (owner, 2026-12-06: "ถ้ากูลบ ... มันไม่ลบออกพร้อมกันเอง กูต้อง
+ *  เข้ามาลบในคลังเองอีกรอบนึง"). Returns how many went. */
+export async function deleteJobFiles(userId: string, jobId: string): Promise<number> {
+  if (!jobId || jobId === LINE_PENDING) return 0;
+  const { data, error } = await getSupabaseAdmin().from('cashflow_vault_files').select('id').eq('user_id', userId).eq('job_id', jobId);
+  if (error) throw error;
+  let removed = 0;
+  for (const row of (data ?? []) as { id: string }[]) {
+    try { await deleteVaultFile({ kind: 'user', id: userId }, row.id); removed += 1; } catch { /* stays in คลังเอกสาร */ }
+  }
+  return removed;
+}
+
 export async function deleteExpenseSlips(userId: string, expenseId: string): Promise<number> {
   if (!expenseId) return 0;
   const { data, error } = await getSupabaseAdmin().from('cashflow_vault_files').select('id').eq('user_id', userId).eq('kind', 'expense').eq('job_id', expenseId);

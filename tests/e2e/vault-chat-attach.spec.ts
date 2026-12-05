@@ -141,3 +141,19 @@ test('a fixed monthly cost taken out of the list deletes its slips; a paid month
   expect(vaultPosts).toContainEqual({ action: 'update', id: 'f0000000-0000-4000-8000-0000000000a2', jobId: 'exp-rent-prev', jobName: 'ค่าห้อง' });
   expect(vaultPosts.some(post => post.id === 'f0000000-0000-4000-8000-0000000000a3')).toBe(false);
 });
+
+// Owner, 2026-12-06: "มันไม่ลบออกพร้อมกันเอง กูต้องเข้ามาลบในคลังเองอีกรอบนึง". A job deleted on the jobs page takes its files.
+test('a job deleted on the jobs page deletes the files kept with it, and only those', async ({ page }) => {
+  const stored = (id: string, jobId: string, kind = 'wht50') => ({ id, kind, jobId, jobName: 'รีวิวสินค้า', client: 'Brand A', fileName: `${id}.pdf`, mimeType: 'application/pdf', sizeBytes: 900, createdAt: '2026-12-01T00:00:00Z' });
+  const { vaultPosts } = await open(page, { path: '/jobs', pro: true,
+    kept: [stored('f0000000-0000-4000-8000-0000000000b1', 'job-wht'), stored('f0000000-0000-4000-8000-0000000000b2', 'job-wht', 'contract'), stored('f0000000-0000-4000-8000-0000000000b3', 'job-other')] });
+  await page.getByRole('button', { name: 'ตัวเลือกของงาน รีวิวสินค้า' }).first().click({ timeout: 10_000 });
+  await page.getByRole('menuitem', { name: 'ลบงาน' }).click();
+  const dialog = page.getByRole('dialog', { name: 'ยืนยันการลบงาน' });
+  await expect(dialog).toContainText('ไฟล์ที่แนบกับงานนี้จะถูกลบไปด้วย');
+  await dialog.getByRole('button', { name: 'ยืนยัน' }).click();
+  await expect.poll(() => vaultPosts.length).toBe(2);
+  expect(vaultPosts).toContainEqual({ action: 'delete', id: 'f0000000-0000-4000-8000-0000000000b1' });
+  expect(vaultPosts).toContainEqual({ action: 'delete', id: 'f0000000-0000-4000-8000-0000000000b2' });
+  expect(vaultPosts.some(post => post.id === 'f0000000-0000-4000-8000-0000000000b3')).toBe(false);
+});

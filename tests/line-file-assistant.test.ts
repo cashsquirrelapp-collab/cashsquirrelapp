@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 // by เลขา into confirmation cards that remember the file; the earlier "what is this file" card when nothing is prepared.
 
 Object.assign(process.env, { SUPABASE_URL: 'https://linefile.supabase.co', SUPABASE_PUBLISHABLE_KEY: 'test', SUPABASE_SERVICE_ROLE_KEY: 'test-admin' });
-const { handleLineFileMessage, LINE_FILE_REQUEST } = await import('../backend/src/services/lineVaultChat');
+const { handleLineFileMessage, LINE_FILE_REQUEST, fileSavedCard, decodeVaultAction } = await import('../backend/src/services/lineVaultChat');
 const { lineAssistantAnswer } = await import('../backend/src/ai/lineBridge');
 const links = await import('../backend/src/services/lineFileLinks');
 const { HttpError } = await import('../backend/src/http/guard');
@@ -15,7 +15,7 @@ const USER = '00000000-0000-4000-8000-000000000042';
 const FILE = '11111111-2222-4333-8444-555555555555';
 const PROPOSAL = 'p_aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const jpeg = (size = 64) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(size)]);
-const isKeepCard = (message: any) => message.type === 'flex' && JSON.stringify(message).includes('เก็บไฟล์ไว้แล้ว');
+const isKeepCard = (message: any) => message.type === 'flex' && JSON.stringify(message).includes('เก็บไฟล์นี้ไว้ไหม');
 
 function deps(over: Record<string, unknown> = {}) {
   const calls: string[] = [];
@@ -39,8 +39,9 @@ test('a receipt photo: kept in the vault, read by เลขา with the same wor
   const { deps: d, calls } = deps();
   const reply = await handleLineFileMessage('Uline', { id: '123456', type: 'image' }, 'token', d) as any[];
   assert.deepEqual(reply.map(message => message.type), ['text', 'flex', 'text']);
-  assert.match(reply[2].text, /เก็บไฟล์ไว้ในคลังเอกสารแล้ว กดยืนยันแล้วผมแนบไฟล์กับรายการให้/);
-  assert.deepEqual(calls, ['store:รูปจาก LINE', 'limit:assistant-file', `answer:${LINE_FILE_REQUEST}:ใบเสร็จ.jpg|image/jpeg`,
+  assert.match(reply[2].text, /กดยืนยันแล้วผมเก็บไฟล์นี้ในคลังเอกสารและแนบกับรายการให้ ถ้าไม่ยืนยัน ไฟล์จะไม่ถูกเก็บ/);
+  // The file is held out of คลังเอกสาร under its own clean-up link until a card is confirmed (owner, 2026-12-06).
+  assert.deepEqual(calls, ['store:รูปจาก LINE', `remember:${USER}:${FILE}:p_${FILE}`, 'limit:assistant-file', `answer:${LINE_FILE_REQUEST}:ใบเสร็จ.jpg|image/jpeg`,
     'history:[ส่งไฟล์] ใบเสร็จ.jpg', `remember:${USER}:${FILE}:${PROPOSAL}`]);
 });
 
@@ -68,7 +69,7 @@ test('เลขา not on for the account, a file it cannot read, or one over 4 
 test('out of tokens or too many files: said as it is, and the file is still kept', async () => {
   const { deps: d } = deps({ answer: async () => { throw new HttpError(402, 'โทเคนเลขารอบนี้หมดแล้ว'); } });
   const reply = await handleLineFileMessage('U', { id: '1', type: 'image' }, 't', d) as any[];
-  assert.equal(reply[0].text, 'โทเคนเลขารอบนี้หมดแล้ว เก็บไฟล์ไว้ในคลังเอกสารแล้วครับ');
+  assert.equal(reply[0].text, 'โทเคนเลขารอบนี้หมดแล้วครับ');
   assert.ok(isKeepCard(reply[1]));
 });
 
@@ -176,7 +177,7 @@ test('a picture set: nothing said until it is complete, then one read of every p
   const json = JSON.stringify(reply[1]);
   for (const text of ['บันทึก 3 รายการ', 'จากรูปที่ส่งมา 3 รูป', 'ใบเสร็จ 1', '฿100.00', '5 พ.ย.', 'ยอดรวม', 'บันทึกทั้งหมด', 'ดูทีละใบ', 'ยกเลิกทั้งหมด',
     'ai:confirmall:gE005D41A7288F41B6559', 'ai:showall:gE005D41A7288F41B6559', 'ai:cancelall:gE005D41A7288F41B6559']) assert.ok(json.includes(text), text);
-  assert.match(reply[2].text, /เก็บรูปไว้ในคลังเอกสารแล้ว 3 รูป/);
+  assert.match(reply[2].text, /ได้รับรูปแล้ว 3 รูป/);
   assert.ok(calls.includes(`answer:${lineFilesRequest(3)}:3`));
   assert.ok(calls.includes('group:gE005D41A7288F41B6559:3:3'));
   assert.ok(calls.includes('drop:1,2,3') && calls.includes('finish:imageset:gE005D41A7288F41B6559'));
@@ -194,7 +195,7 @@ test('a picture set with one card or none: เลขา\'s answer as it is, with
   const { deps: d } = setDeps({ answer: async () => ({ messages: [{ type: 'text', text: 'เป็นสัญญา 2 ฉบับครับ' }], text: 'สัญญา', reply: { text: 'เป็นสัญญา 2 ฉบับครับ', cards: [] } }) });
   await handleLineImageSetPart('U', setEvent(1, 2), 't', d);
   const reply = await handleLineImageSetPart('U', setEvent(2, 2), 't', d) as any[];
-  assert.deepEqual(reply.map(message => message.text), ['เป็นสัญญา 2 ฉบับครับ', 'เก็บรูปไว้ในคลังเอกสารแล้ว 2 รูปครับ']);
+  assert.deepEqual(reply.map(message => message.text), ['เป็นสัญญา 2 ฉบับครับ', 'ได้รับรูปแล้ว 2 รูปครับ\nรูปที่ไม่ได้บันทึกเป็นรายการจะไม่ถูกเก็บ']);
 });
 
 test('the group card: no total when the cards are of different kinds', () => {
@@ -275,7 +276,7 @@ test('a picture set with attach cards: each picture remembered with its card, an
   for (const n of [1, 2]) await handleLineImageSetPart('U', setEvent(n), 't', d);
   const reply = await handleLineImageSetPart('U', setEvent(3), 't', d) as any[];
   assert.deepEqual(reply.map(message => message.type), ['flex', 'text'], 'no words and no attach card shown, never the fallback line');
-  assert.match(reply[1].text, /กดบันทึกแล้วผมแนบรูปกับรายการให้ครบทุกรูปครับ/);
+  assert.match(reply[1].text, /กดบันทึกแล้วผมเก็บรูปในคลังเอกสารและแนบกับรายการให้ครบทุกรูปครับ/);
   assert.equal(pairs.length, 3);
   for (const n of [1, 2, 3]) assert.ok(pairs.some((pair: any) => pair.proposalId === card(n).id), `card ${n}`);
 });
@@ -343,7 +344,7 @@ test('a slip photo: saved at once, "บันทึกเรียบร้อ�
   assert.match(text, /บันทึกรายจ่ายแล้ว/); assert.match(text, /"label":"แก้ไข"/); assert.match(text, /฿82\.00 · เดินทาง/);
   assert.doesNotMatch(text, /ยืนยัน/);
   assert.ok(calls.includes(`slips:${USER}:1:${FILE}`));
-  assert.ok(!calls.some(call => call.startsWith('remember')), 'nothing waits, so no card needs to remember the file');
+  assert.ok(!calls.some(call => call.startsWith('remember') && !call.endsWith(`p_${FILE}`)), 'nothing waits, so no card needs to remember the file');
   assert.ok(!calls.includes('attached'), 'not before the answer');
   await reply.after();
   assert.ok(calls.includes('attached'));
@@ -387,5 +388,15 @@ test('a picture that is not about money: the answer only, and the kept copy is d
   const reply = await handleLineFileMessage('Uline', { id: '9', type: 'image' }, 'token', d) as any[];
   assert.deepEqual(reply.map(message => message.text), ['รูปนี้ไม่ใช่สลิปหรือเอกสารการเงินครับ']);
   assert.deepEqual(dropped, [`${USER}:${FILE}`]);
-  assert.ok(!calls.some(call => call.startsWith('remember')));
+  assert.ok(!calls.some(call => call.startsWith('remember') && !call.endsWith(`p_${FILE}`)));
+});
+
+test('a held file: its card asks to keep it, with ไม่เก็บ; the drop button decodes, other shapes do not', async () => {
+  const card = JSON.stringify(fileSavedCard(FILE, 'สัญญา.pdf'));
+  assert.match(card, /เก็บไฟล์นี้ไว้ไหม/);
+  assert.match(card, new RegExp(`vault:drop:other:${FILE}`));
+  assert.match(card, /ถ้าไม่เลือก ไฟล์จะไม่ถูกเก็บ/);
+  assert.deepEqual(decodeVaultAction(`vault:drop:other:${FILE}`), { step: 'drop', kind: 'other', fileId: FILE });
+  assert.equal(decodeVaultAction(`vault:drop:wht50:${FILE}`), null);
+  assert.equal(decodeVaultAction(`vault:drop:other:${FILE}:job-1`), null);
 });

@@ -38,6 +38,11 @@ beforeEach(() => {
       assert.equal(url.searchParams.get('id'), `eq.${proposalId}`);
       return json(null);
     }
+    // A deleted job's files (owner, 2026-12-06): the owner's own rows only, none kept here.
+    if (url.pathname.endsWith('/cashflow_vault_files') && (init?.method ?? 'GET') === 'GET') {
+      assert.equal(url.searchParams.get('user_id'), `eq.${owner}`);
+      return json([]);
+    }
     unknown.push(url.pathname); throw new Error('Unexpected mocked route');
   }) as typeof fetch;
 });

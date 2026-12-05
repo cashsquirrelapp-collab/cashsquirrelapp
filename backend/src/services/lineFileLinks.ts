@@ -2,6 +2,7 @@ import { getSupabaseAdmin } from '../config/supabase.js';
 import { patchPrivate } from '../repositories/accounts.js';
 import { deleteVaultFile } from './vault.js';
 import type { AssistantCard } from '../ai/types.js';
+import { LINE_PENDING } from '../../../shared/vault.js';
 
 // A picture or PDF sent in LINE that เลขากระรอก read (owner, 2026-11-06: "ในไลน์สามารถทำให้อ่านไฟล์ PDF อ่านรูปภาพได้ไหม
 // แล้วก็แกะออกมาเพื่อบันทึกรายจ่ายหรือรายรับ ... เหมือนแบบในเลขากระรอกเลยในแอป"). The file is kept in คลังเอกสาร at once; the
@@ -82,7 +83,8 @@ export async function dropFilesOfCancelled(userId: string, proposalIds: string[]
   const links = await readLinks(userId);
   const files = new Set(Object.entries(links).filter(([id]) => ids.has(id)).map(([, link]) => link?.fileId).filter((id): id is string => typeof id === 'string' && FILE_ID.test(id)));
   if (!files.size) return 0;
-  const left = Object.fromEntries(Object.entries(links).filter(([id]) => !ids.has(id)));
+  // A held file's own clean-up link (p_<file id>) is no card: it goes with the cancelled cards and never keeps the file.
+  const left = Object.fromEntries(Object.entries(links).filter(([id, link]) => !ids.has(id) && !(id === `p_${link?.fileId}` && files.has(link?.fileId))));
   await patchPrivate(userId, { [KEY]: left });
   const stillWaiting = new Set(Object.values(left).map(link => link?.fileId));
   let removed = 0;
@@ -138,7 +140,8 @@ async function removeUnattachedFile(userId: string, fileId: string): Promise<boo
   const { data, error } = await getSupabaseAdmin().from('cashflow_vault_files').select('kind, job_id').eq('id', fileId).eq('user_id', userId).maybeSingle();
   if (error) throw error;
   const row = data as { kind?: string; job_id?: string | null } | null;
-  if (!row || row.kind !== 'other' || row.job_id) return false;
+  // Only a file still held (never agreed to, never attached): one the person kept or attached stays (owner, 2026-12-06).
+  if (!row || row.job_id !== LINE_PENDING) return false;
   await deleteVaultFile({ kind: 'user', id: userId }, fileId);
   return true;
 }

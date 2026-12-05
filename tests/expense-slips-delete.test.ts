@@ -27,3 +27,20 @@ test('a confirmed expense delete drops its slips; a vault problem never costs th
   assert.equal(broken.result.status, 'applied', 'the delete in the app stands');
   assert.equal((await run('delete_job', async () => 1)).calls.length, 0);
 });
+
+// Owner, 2026-12-06: "มันไม่ลบออกพร้อมกันเอง กูต้องเข้ามาลบในคลังเองอีกรอบนึง". A job deleted through เลขา takes its files too.
+test('a confirmed job delete drops the files kept with it', async () => {
+  const calls: string[][] = [];
+  const make = (jobId: string, record: unknown) => {
+    const proposal = { id: 'p_00000000-0000-4000-8000-000000000010', userId: USER, kind: 'delete_job', jobId, record, title: 'ลบงาน', changes: [], createdAt: Date.now(), baseVersion: 3, status: 'pending' };
+    return { proposal, db: {
+      async claimProposal() { return proposal.status === 'pending' ? (proposal.status = 'applying', proposal) : null; },
+      async finishProposal(_: string, __: string, status: string) { proposal.status = status; },
+      async applyChanges() { return true; }, async memories() { return []; }, async remember() {},
+      async dropJobFiles(userId: string, id: string) { calls.push([userId, id]); return 1; },
+    } };
+  };
+  const one = make('job-3', null);
+  assert.equal((await confirmProposal(one.db as never, USER, one.proposal.id)).status, 'applied');
+  assert.deepEqual(calls, [[USER, 'job-3']]);
+});
