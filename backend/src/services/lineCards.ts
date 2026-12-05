@@ -88,6 +88,15 @@ export function lineAppLink(path: string, label = 'ดูรายละเอ�
   } catch { return undefined; }
 }
 
+/** ดูใบรับรองแทนใบเสร็จ on a saved expense's card (owner, 2026-12-06: "แนบไปในการ์ดด้วยทุกอัน"): every expense has one, made by itself; opens the expense's
+ *  substitute receipt form in the app, filled from the expense. `expense` is its id, or the path that opens it. */
+export function lineReceiptLink(expense: string | undefined | null): { label: string; uri: string } | undefined {
+  if (!expense) return undefined;
+  const id = expense.startsWith('/') ? new URLSearchParams(expense.split('?')[1] ?? '').get('expense') : expense;
+  if (!id || !/^[A-Za-z0-9_.-]{1,128}$/.test(id)) return undefined;
+  return lineAppLink(`/incomeExpense?expense=${encodeURIComponent(id)}&receipt=1`, 'ดูใบรับรองแทนใบเสร็จ');
+}
+
 // One header per kind of event, all in the warm CI family (owner, 2026-11-14, after a first family in brick, caramel and green:
 // "หลากสีจนไม่คุมธีม"): documents and notices on a deep header that steps from CI orange to rust to espresso
 // (quotation → invoice → receipt), money in and out on a warm pastel. Flat, no gradients (2026-11-12). `amount` colours the
@@ -166,8 +175,11 @@ export function lineDoneCard(opts: {
   rows: { name: string; lines?: (string | null | undefined | false)[]; bad?: boolean }[];
   /** Figures under the records ("คงเหลือเดือนนี้"). */ extra?: { label: string; value: string; color?: string }[];
   more?: string; note?: string; footer?: { label: string; uri: string };
+  /** A second button above the footer (a saved expense's ดูใบรับรองแทนใบเสร็จ). */
+  action?: { label: string; uri: string };
 }): LineMessage {
   const color = DONE_COLOR[opts.kind];
+  const buttons = [opts.action, opts.footer].filter((item): item is { label: string; uri: string } => Boolean(item));
   const mark = opts.kind === 'cancelled' ? '✕' : '✓';
   const rows = opts.rows.flatMap((row, at) => [
     ...(at > 0 ? [{ type: 'separator', color: C.border, margin: 'md' }] : []),
@@ -181,7 +193,7 @@ export function lineDoneCard(opts: {
     type: 'bubble', size: 'mega',
     body: { type: 'box', layout: 'horizontal', paddingAll: '0px', contents: [
       { type: 'box', layout: 'vertical', width: '6px', flex: 0, backgroundColor: color, contents: [] },
-      { type: 'box', layout: 'vertical', flex: 1, paddingAll: '18px', paddingBottom: opts.footer ? '6px' : '18px', contents: [
+      { type: 'box', layout: 'vertical', flex: 1, paddingAll: '18px', paddingBottom: buttons.length ? '6px' : '18px', contents: [
         { type: 'box', layout: 'horizontal', spacing: 'sm', alignItems: 'center', contents: [
           { type: 'box', layout: 'vertical', width: '22px', height: '22px', flex: 0, cornerRadius: '999px', backgroundColor: color, justifyContent: 'center', alignItems: 'center',
             contents: [{ type: 'text', text: mark, size: 'xs', weight: 'bold', color: C.white, align: 'center' }] },
@@ -193,7 +205,7 @@ export function lineDoneCard(opts: {
         ...(opts.extra?.length ? [{ type: 'separator', color: C.border, margin: 'lg' },
           ...opts.extra.map(item => lineValueRow(item.label, item.value, { bold: true, color: item.color }))] : []),
         ...(opts.note ? [{ type: 'text', text: opts.note, size: 'xs', color: C.muted, margin: 'md', wrap: true }] : []),
-        ...(opts.footer ? [{ type: 'button', style: 'link', height: 'sm', color: C.accent, margin: 'sm', action: { type: 'uri', ...opts.footer } }] : []),
+        ...buttons.map((button, at) => ({ type: 'button', style: 'link', height: 'sm', color: C.accent, margin: at ? 'none' : 'sm', action: { type: 'uri', ...button } })),
       ] },
     ] },
     styles: { body: { backgroundColor: C.white } },

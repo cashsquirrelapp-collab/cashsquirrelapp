@@ -20,6 +20,7 @@ import type { SheetExpenseChanges } from '../labs/sheetSync';
 import { LEGACY_FIXED_NAME, buildExpenseMonth, sortExpenseRows, type ExpenseRow, type ExpenseSort } from './expenseMonth';
 import { IncomeExportDialog } from '../report/IncomeExport';
 import { ExpenseSlipMark, ExpenseSlips } from '../vault/ExpenseSlips';
+import { SubstituteReceiptDialog, SubstituteReceiptRow, downloadMonthReceipts } from './SubstituteReceipt';
 import { useVault } from '../vault/VaultProvider';
 import { AccountNamesDialog, AccountTag } from './SlipAccounts';
 import { accountKey, accountLabel, accountsInUse, recordAccount } from '../../../../shared/slipAccounts';
@@ -87,6 +88,11 @@ interface IncomeExpenseTabProps {
   onAutoOpenAddHandled?: () => void;
   scrollToExpenseId?: string | null;
   onScrollToExpenseHandled?: () => void;
+  /** Open the substitute receipt form for this expense (LINE's ทำใบรับรองแทนใบเสร็จ button). */
+  receiptForExpenseId?: string | null;
+  /** The account's own name: payer and approver on substitute receipts until other names are set. */
+  ownName?: string;
+  onReceiptForExpenseHandled?: () => void;
   /** Month to open on (YYYY-MM), e.g. from the dashboard's financial details. */
   initialMonth?: string | null;
   onInitialMonthHandled?: () => void;
@@ -194,6 +200,16 @@ export default function IncomeExpenseTab(props: IncomeExpenseTabProps) {
   // Arriving for one expense (LINE's link, or a card เลขา saved): its month, no filters, then scroll and blink. An
   // expense saved a moment ago may reach the list a little later, so this waits for it (the app stops after 10 s).
   const [spotlight, setSpotlight] = React.useState<string | null>(null);
+  const [receiptFor, setReceiptFor] = React.useState<Expense | null>(null);
+  React.useEffect(() => {
+    const id = props.receiptForExpenseId;
+    if (!id) return;
+    const target = expenses.find(e => e.id === id);
+    if (!target) return;
+    props.onReceiptForExpenseHandled?.();
+    setReceiptFor(target);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.receiptForExpenseId, expenses]);
   React.useEffect(() => {
     const id = props.scrollToExpenseId;
     if (!id) return;
@@ -258,6 +274,12 @@ export default function IncomeExpenseTab(props: IncomeExpenseTabProps) {
   const exportItems = [
     { label: tr("รายรับ {0} (Excel)", monthLabel), run: () => setIncomeExportOpen(true) },
     { label: tr("รายจ่าย {0} (CSV)", monthLabel), run: () => { if (!exportExpensesCSV(month.rows, monthKey)) triggerAlert(tr("ไม่พบข้อมูล"), tr("ยังไม่มีรายจ่ายในเดือนนี้")); } },
+    { label: tr("ใบรับรองแทนใบเสร็จ {0} (PDF)", monthLabel), run: () => {
+      const recorded = expenses.filter(e => (e.date || '').startsWith(monthKey));
+      downloadMonthReceipts(recorded, settings, props.ownName || '', monthKey)
+        .then(made => { if (!made) triggerAlert(tr("ไม่พบข้อมูล"), tr("ยังไม่มีรายจ่ายในเดือนนี้")); })
+        .catch(() => triggerAlert(tr("ทำไฟล์ไม่สำเร็จ"), tr("กรุณาลองใหม่อีกครั้ง")));
+    } },
     { label: tr("ข้อมูลงานทั้งหมด (CSV)"), run: () => { if (!exportJobsToCSV(jobs)) triggerAlert(tr("ไม่พบข้อมูล"), tr("ยังไม่มีข้อมูลงานสำหรับส่งออก")); else triggerAlert(tr("ส่งออกสำเร็จ"), tr("ดาวน์โหลดไฟล์ CSV สำหรับ Excel และ Google Sheets แล้ว")); } },
     { label: tr("สำรองข้อมูลทั้งหมด (JSON)"), run: props.onExportData },
   ];
@@ -300,7 +322,12 @@ export default function IncomeExpenseTab(props: IncomeExpenseTabProps) {
           onDelete={() => { setDetail(null); confirmDelete(detail); }}
           onRecordPaid={() => { setDetail(null); openAdd({ name: detail.name, amount: detail.amount, recurring: true }); }}
           onManage={() => { setDetail(null); setManageOpen(true); }}
+          onReceipt={(expense) => setReceiptFor(expense)}
         />
+      )}
+      {receiptFor && (
+        <SubstituteReceiptDialog expense={receiptFor} settings={settings} ownName={props.ownName || ''} onUpdateSettings={props.onUpdateSettings}
+          onClose={() => setReceiptFor(null)} triggerAlert={triggerAlert} />
       )}
       {manageOpen && <RecurringManager settings={settings} onUpdateSettings={props.onUpdateSettings} onClose={() => setManageOpen(false)} />}
       <AccountNamesDialog open={namesOpen} onClose={() => setNamesOpen(false)} accounts={accounts} names={settings.accountNames}
@@ -635,8 +662,10 @@ function SidePanel({ title, subtitle, onClose, children, footer }: { title: stri
   );
 }
 
-function ExpenseDetail({ fullFeatureAccess, accountNames, row, expense, slipExpense, slipAlsoIds, onClose, onEdit, onDelete, onRecordPaid, onManage }: {
+function ExpenseDetail({ fullFeatureAccess, accountNames, row, expense, slipExpense, slipAlsoIds, onClose, onEdit, onDelete, onRecordPaid, onManage, onReceipt }: {
   fullFeatureAccess: boolean; accountNames?: Record<string, string>; row: ExpenseRow; expense: Expense | null; onClose: () => void; onEdit: () => void; onDelete: () => void; onRecordPaid: () => void; onManage: () => void;
+  /** ใบรับรองแทนใบเสร็จ for this expense (shared/substituteReceipt.ts). */
+  onReceipt: (expense: Expense) => void;
   /** Where this row's slips are kept: the expense, or the fixed cost's month. */
   slipExpense: Expense | null; slipAlsoIds: string[];
 }) {
@@ -672,6 +701,7 @@ function ExpenseDetail({ fullFeatureAccess, accountNames, row, expense, slipExpe
         {expense && recordAccount(expense) && field(tr("บัญชี"), <AccountTag account={recordAccount(expense)!} names={accountNames} className="justify-end text-[13px]" />)}
       </dl>
       {slipExpense && <ExpenseSlips expense={slipExpense} alsoIds={slipAlsoIds} />}
+      {expense && !row.fromSettings && <SubstituteReceiptRow onOpen={() => onReceipt(expense)} />}
       {row.fromSettings && (
         <p className="mt-4 rounded-[10px] bg-brand-faint px-3 py-2.5 text-xs leading-relaxed text-brand-muted">
           {tr("ยอดนี้นับเป็นรายจ่ายของทุกเดือนอยู่แล้ว เมื่อบันทึกว่าจ่ายแล้ว รายการที่บันทึกจะแทนยอดนี้ในเดือนนั้น ไม่นับซ้ำ")}</p>

@@ -15,6 +15,8 @@ export function safeLineDestination(value: unknown): string | undefined {
   const recordId = (name: string) => { const id = url.searchParams.get(name); return id && /^[A-Za-z0-9_.-]{1,128}$/.test(id) && !['__proto__', 'constructor', 'prototype'].includes(id) ? id : null; };
   if (url.pathname === '/jobs' && recordId('job')) query.set('job', recordId('job')!);
   if (url.pathname === '/incomeExpense' && recordId('expense')) query.set('expense', recordId('expense')!);
+  // ดูใบรับรองแทนใบเสร็จ on a saved expense's card (owner, 2026-12-06): the expense's substitute receipt opens.
+  if (url.pathname === '/incomeExpense' && recordId('expense') && url.searchParams.get('receipt') === '1') query.set('receipt', '1');
   if (url.pathname === '/line-documents') {
     const view = url.searchParams.get('view');
     const file = url.searchParams.get('file');

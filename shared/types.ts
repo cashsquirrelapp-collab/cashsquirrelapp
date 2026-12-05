@@ -2,6 +2,7 @@ import type { DocumentColorKey } from './documentColors.js';
 import type { QuoteApproval, QuoteLinkRecord } from './quoteApproval.js';
 import type { OnboardingRecord } from './onboarding.js';
 import type { BusinessProfile } from './businessProfile.js';
+import type { ReceiptSigners } from './substituteReceipt.js';
 export interface StatusOption {
   id: string;
   label: string;
@@ -187,6 +188,8 @@ export interface AppSettings {
   /** Expense categories the account added itself, after the app's own (owner, 2026-11-16: "รายจ่ายให้ทุกคนสามารถเพิ่ม
    *  ประเภทได้"): offered in the expense form, its filter, LINE's questions and เลขา's cards (shared/expenseCategory.ts). */
   expenseCategories?: string[];
+  /** The business and signers last written on a substitute receipt (shared/substituteReceipt.ts). */
+  receiptSigners?: ReceiptSigners;
   /** What the app already took from the connected sheet (owner, 2026-11-17: "กูไม่ได้กรอกแล้วมันดันขึ้นมาเอง"): rows counted by
    *  tab and what they say, so a job or an expense deleted in the app is not added back from its row
    *  (frontend/src/features/labs/sheetSync.ts). */

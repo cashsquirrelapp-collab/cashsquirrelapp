@@ -29,7 +29,7 @@ import { parseLineDocumentRequest, findLineDocuments, buildLineDocumentMessages 
 import { buildLineCashSummary, lineCashPosition, type LineCashPosition } from './lineCashSummary.js';
 import { monthlyProfitSummary } from '../../../shared/monthlySummary.js';
 import type { CashOpening } from '../../../shared/cashBalance.js';
-import { type LineCardCharacter, lineCard, lineDoneCard, lineJobItem, lineValueRow, lineSection, lineDivider, lineAppLink, LINE_CARD_COLORS as C, MAX_LINE_ITEMS } from './lineCards.js';
+import { type LineCardCharacter, lineCard, lineDoneCard, lineJobItem, lineValueRow, lineSection, lineDivider, lineAppLink, lineReceiptLink, LINE_CARD_COLORS as C, MAX_LINE_ITEMS } from './lineCards.js';
 import { checkLinkedAccountWriteAccess } from './linkedAccountAccess.js';
 import { decodeDueAction, handleDueAction, handleDuePartialText } from './lineDuePayments.js';
 import { handleDueDraftText } from './lineCollectionDraft.js';
@@ -1038,6 +1038,7 @@ export function buildExpenseSavedMessage(expense: Expense, monthNet?: number): L
     kind: 'expense', status: 'บันทึกรายจ่ายแล้ว', altText: `บันทึกรายจ่าย \"${expense.name}\" สำเร็จแล้วครับ`,
     rows: [{ name: `${expense.name} · -${formatCurrency(expense.amount)}`, lines: [`หมวด ${expense.category}`] }],
     extra: monthNet != null ? [{ label: 'คงเหลือเดือนนี้', value: formatCurrency(Math.max(0, monthNet)), color: C.positive }] : undefined,
+    action: lineReceiptLink(expense.id),
     footer: lineAppLink('/incomeExpense', 'เปิดในแอป'),
   });
 }

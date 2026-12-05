@@ -1,6 +1,6 @@
 import { HttpError } from '../http/guard.js';
 import type { LineMessage } from '../services/line.js';
-import { lineAppLink, lineCard, lineDoneCard, type DoneKind } from '../services/lineCards.js';
+import { lineAppLink, lineCard, lineDoneCard, lineReceiptLink, type DoneKind } from '../services/lineCards.js';
 import type { UserRow } from '../services/lineAssistant.js';
 import { aiConfig, aiConfigFor } from './config.js';
 import { randomBytes } from 'node:crypto';
@@ -271,6 +271,7 @@ export async function lineAssistantCommand(user: UserRow, command: { action: 'co
     return [lineDoneCard({
       kind, status: label.title, altText: name ? `${label.title}: ${name}` : label.title,
       rows: [{ name: name ? (client ? `${name} · ${client}` : name) : label.title, lines: ['บันทึกในแอปแล้ว', attached ? `แนบกับ ${attached} ในคลังเอกสารแล้ว` : null, sheetLine] }],
+      action: kind === 'expense' && done.kind === 'add_expense' ? lineReceiptLink(done.path) : undefined,
       footer: lineAppLink(done.path || '/jobs', 'เปิดในแอป'),
     })];
   } catch (error) {

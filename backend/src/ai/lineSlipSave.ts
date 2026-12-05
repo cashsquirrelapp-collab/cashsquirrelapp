@@ -1,6 +1,6 @@
 import type { LineMessage } from '../services/line.js';
 import { SLIP_CHECK_LABEL } from './slipCheck.js';
-import { lineAppLink, lineDoneCard, type DoneKind } from '../services/lineCards.js';
+import { lineAppLink, lineDoneCard, lineReceiptLink, type DoneKind } from '../services/lineCards.js';
 import { attachFilesToRecords, attachFileToSaved, takeFilesForProposals } from '../services/lineFileLinks.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { confirmProposal, type ConfirmResult } from './service.js';
@@ -125,6 +125,7 @@ export function savedSlipMessages(saved: SavedSlip[]): LineMessage[] {
         [row('วันที่', 'วันที่รับเงิน'), row('บัญชี')].filter(Boolean).join(' · '),
         attached ? 'แนบรูปสลิปกับรายการนี้แล้ว' : null,
       ] }],
+      action: kind === 'expense' ? lineReceiptLink(done.path) : undefined,
       footer: lineAppLink(done.path || '/incomeExpense', 'แก้ไข'),
     }) as Extract<LineMessage, { type: 'flex' }>;
     return message;

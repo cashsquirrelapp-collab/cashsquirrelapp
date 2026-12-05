@@ -974,6 +974,8 @@ export default function App() {
     const expenseId = tab === 'incomeExpense' ? url.searchParams.get('expense') : null;
     if (expenseId) {
       url.searchParams.delete('expense');
+      if (url.searchParams.get('receipt') === '1') setReceiptForExpenseId(expenseId);
+      url.searchParams.delete('receipt');
       setScrollToExpenseId(expenseId);
       window.setTimeout(() => setScrollToExpenseId(current => (current === expenseId ? null : current)), 10000);
     }
@@ -2277,6 +2279,8 @@ export default function App() {
   const [scrollToJobId, setScrollToJobId] = useState<string | null>(null);
   const [editJobRequest, setEditJobRequest] = useState<string | null>(null);
   const [scrollToExpenseId, setScrollToExpenseId] = useState<string | null>(null);
+  // LINE's ทำใบรับรองแทนใบเสร็จ (?expense=<id>&receipt=1): the expense's substitute receipt form opens on arrival.
+  const [receiptForExpenseId, setReceiptForExpenseId] = useState<string | null>(null);
   const [autoOpenAddExpense, setAutoOpenAddExpense] = useState(false);
 
   // Deep links from the LINE assistant's Quick Reply buttons: once this user's data has loaded,
@@ -2295,6 +2299,7 @@ export default function App() {
 
     if (jobId) setScrollToJobId(jobId);
     if (expenseId) setScrollToExpenseId(expenseId);
+    if (expenseId && params.get('receipt') === '1') setReceiptForExpenseId(expenseId);
     if (openAddJob) setIsAddJobOpen(true);
     if (openAddExpense) setAutoOpenAddExpense(true);
     // Expenses are managed on the การเงิน page; jobs on the Jobs page.
@@ -2302,6 +2307,7 @@ export default function App() {
 
     params.delete('job');
     params.delete('expense');
+    params.delete('receipt');
     params.delete('openAddJob');
     params.delete('openAddExpense');
     const newSearch = params.toString();
@@ -4134,6 +4140,9 @@ export default function App() {
                   onAutoOpenAddHandled={() => setAutoOpenAddExpense(false)}
                   scrollToExpenseId={scrollToExpenseId}
                   onScrollToExpenseHandled={() => setScrollToExpenseId(null)}
+                  receiptForExpenseId={receiptForExpenseId}
+                  ownName={routeContext?.profile.displayName || session?.user?.email?.split('@')[0] || ''}
+                  onReceiptForExpenseHandled={() => setReceiptForExpenseId(null)}
                 />
               )}
               {activeTab === 'calendar' && (
