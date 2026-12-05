@@ -91,3 +91,58 @@ export function substituteReceiptFileName(receipt: Pick<SubstituteReceipt, 'deta
 
 /** A file in the vault made by this form. */
 export const isSubstituteReceiptFile = (fileName: string | null | undefined) => typeof fileName === 'string' && fileName.startsWith(SUBSTITUTE_RECEIPT_FILE_PREFIX);
+
+// Round 3 (owner, 2026-12-06: "ให้มันเก็บลงคลังเอกสารด้วย แนบไปกับรายจ่าย ... อันไหนที่มันมีใบเสร็จอยู่แล้วไม่ต้องทำ"): the app keeps
+// each receipt as a PDF with its expense in the vault (kind 'expense', the expense's id), by itself. An expense that already
+// has a receipt is left alone: a file kept with it that is not a substitute receipt, unless the expense came from a bank
+// transfer slip (slipRef), since a transfer slip is not a receipt. When a receipt is attached later, the kept substitute
+// goes. The kept file's name ends in a short mark of its contents, so an edited expense (or new signer names) gets a
+// fresh one in place of the old.
+
+type KeptFile = { id: string; kind: string; jobId: string | null; fileName: string };
+type ReceiptExpense = Pick<Expense, 'id' | 'name' | 'amount' | 'date' | 'note' | 'slipRef'>;
+
+const mark = (text: string) => {
+  let hash = 2166136261;
+  for (let at = 0; at < text.length; at += 1) { hash ^= text.charCodeAt(at); hash = Math.imul(hash, 16777619); }
+  return (hash >>> 0).toString(36).slice(-5).padStart(5, '0');
+};
+
+/** The kept file's name: what it is, its date and a mark of everything printed on it. */
+export function storedReceiptFileName(receipt: SubstituteReceipt): string {
+  const base = substituteReceiptFileName(receipt).replace(/\.pdf$/, '');
+  return `${base}-${mark([receipt.business, receipt.payee, receipt.payeeAddress, receipt.date, receipt.detail, receipt.amount.toFixed(2), receipt.payer, receipt.approver].join('|'))}.pdf`;
+}
+
+/** The expense already has a receipt of its own (so no substitute is needed). */
+export function expenseHasReceipt(expense: Pick<Expense, 'id' | 'slipRef'>, files: KeptFile[]): boolean {
+  if (expense.slipRef) return false;
+  return files.some(file => file.kind === 'expense' && file.jobId === expense.id && !isSubstituteReceiptFile(file.fileName));
+}
+
+export interface StoredReceiptPlan<E, F> {
+  /** Receipts to make and keep, newest expenses first; `replace` are the expense's older kept ones. */
+  make: { expense: E; receipt: SubstituteReceipt; fileName: string; replace: F[] }[];
+  /** Kept substitutes no longer wanted (the expense has its own receipt now). */
+  drop: F[];
+}
+
+/** What the vault should hold: one current substitute receipt for every expense since `since` that has no receipt. */
+export function planStoredReceipts<E extends ReceiptExpense, F extends KeptFile>(expenses: E[], files: F[], signers: ReceiptSigners | undefined, ownName: string, since: string): StoredReceiptPlan<E, F> {
+  const plan: StoredReceiptPlan<E, F> = { make: [], drop: [] };
+  const sorted = [...expenses].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  for (const expense of sorted) {
+    const kept = files.filter(file => file.kind === 'expense' && file.jobId === expense.id && isSubstituteReceiptFile(file.fileName));
+    if (expenseHasReceipt(expense, files)) { plan.drop.push(...kept); continue; }
+    if (!(Number(expense.amount) > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(expense.date || '') || expense.date < since) continue;
+    const receipt = substituteReceiptFromExpense(expense, signers, expense.date, ownName);
+    if (substituteReceiptMissing(receipt).length) continue;
+    const fileName = storedReceiptFileName(receipt);
+    if (kept.some(file => file.fileName === fileName)) { plan.drop.push(...kept.filter(file => file.fileName !== fileName)); continue; }
+    plan.make.push({ expense, receipt, fileName, replace: kept });
+  }
+  return plan;
+}
+
+/** From the first of January last year: the year being filed and this one. */
+export const storedReceiptsSince = (today: string) => `${Number(today.slice(0, 4)) - 1}-01-01`;

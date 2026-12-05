@@ -701,7 +701,7 @@ function ExpenseDetail({ fullFeatureAccess, accountNames, row, expense, slipExpe
         {expense && recordAccount(expense) && field(tr("บัญชี"), <AccountTag account={recordAccount(expense)!} names={accountNames} className="justify-end text-[13px]" />)}
       </dl>
       {slipExpense && <ExpenseSlips expense={slipExpense} alsoIds={slipAlsoIds} />}
-      {expense && !row.fromSettings && <SubstituteReceiptRow onOpen={() => onReceipt(expense)} />}
+      {expense && !row.fromSettings && <SubstituteReceiptRow expense={expense} onOpen={() => onReceipt(expense)} />}
       {row.fromSettings && (
         <p className="mt-4 rounded-[10px] bg-brand-faint px-3 py-2.5 text-xs leading-relaxed text-brand-muted">
           {tr("ยอดนี้นับเป็นรายจ่ายของทุกเดือนอยู่แล้ว เมื่อบันทึกว่าจ่ายแล้ว รายการที่บันทึกจะแทนยอดนี้ในเดือนนั้น ไม่นับซ้ำ")}</p>

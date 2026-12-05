@@ -39,6 +39,8 @@ const loadAssistantChat = () => import('../features/assistant/AssistantChat');
 const AssistantChat = lazy(loadAssistantChat);
 // เลขากระรอกติดตัว: the squirrel at the corner of every page for Pro accounts (owner, 2026-10-23).
 const AssistantBuddy = lazy(() => import('../features/assistant/AssistantBuddy'));
+// Keeps a substitute receipt in the vault for every expense with no receipt of its own (owner, 2026-12-06).
+const SubstituteReceiptKeeper = lazy(() => import('../features/incomeExpense/SubstituteReceipt').then(module => ({ default: module.SubstituteReceiptKeeper })));
 const FlexDisplay = lazy(() => import('../features/flex/FlexDisplay'));
 // The squirrel's arrival: only right after a payment for Pro is confirmed (owner, 2026-10-23: "ขึ้นเฉพาะตอนที่เพิ่งเติมโปรเสร็จ").
 const AssistantBirth = lazy(() => import('../features/assistant/AssistantBirth'));
@@ -3853,6 +3855,13 @@ export default function App() {
             triggerConfirm={triggerConfirm}
             triggerAlert={triggerAlert}
           >
+          {!session.isGuest && expenses.length > 0 && (
+            <Suspense fallback={null}>
+              <SubstituteReceiptKeeper expenses={expenses} settings={settings} enabled={loadedFinanceOwner === financeOwner}
+                // A shared workspace signs with the names set in it (each member's own name would remake every file in turn).
+                ownName={financeGroupId ? '' : routeContext?.profile.displayName || session?.user?.email?.split('@')[0] || ''} />
+            </Suspense>
+          )}
           {!session.isGuest && loadedFinanceOwner !== financeOwner && cloudSyncStatus !== 'failed' && activeTab !== 'feedback' && activeTab !== 'assistant'
             ? <ContentLoadingSkeleton page={activeTab} />
             : <Suspense fallback={<ContentLoadingSkeleton page={activeTab === 'feedback' || activeTab === 'assistant' ? 'settings' : activeTab} />}>

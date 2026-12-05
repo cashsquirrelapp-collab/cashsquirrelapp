@@ -15,27 +15,35 @@ const expense = { id: 'exp-1', name: 'ค่าวินมอเตอร์ไ
 const lunch = { id: 'exp-2', name: 'ข้าวกล่องทีมงาน', amount: 300, category: 'อาหาร/รับรองลูกค้า', date: today, note: '' };
 const versions = { cashflow_jobs: {}, cashflow_expenses: { 'exp-1': 1, 'exp-2': 1 }, cashflow_goals: {}, cashflow_invoices: {}, cashflow_documents: { settings: 1 } };
 
-async function open(page: Page, path: string, { width = 1280, height = 860, signers }: { width?: number; height?: number; signers?: Record<string, string> } = {}) {
+async function open(page: Page, path: string, { width = 1280, height = 860, signers, auto = false, files = [] }: { width?: number; height?: number; signers?: Record<string, string>; auto?: boolean; files?: any[] } = {}) {
   const saved: any[] = [];
+  const uploads: any[] = [];
   const settings = { monthlyExpense: 0, monthlyRevenueGoal: 20000, savingsPercentage: 40, profileSetupCompleted: true, userPersona: 'freelance', ...(signers ? { receiptSigners: signers } : {}) };
   const snapshot = { jobs: [], expenses: [expense, lunch], goals: [], invoices: [], settings, statuses: [], job_types: [], notif_settings: { enabled: true, pendingQueue: [] }, avatar_data_url: null, issuer_profile: null };
-  await page.addInitScript(() => {
+  await page.addInitScript((autoOn) => {
+    if (autoOn) localStorage.setItem('krarok.autoReceipts', '1');
     localStorage.setItem('cashflow_language', 'th'); localStorage.setItem('cashflow_dark_mode', 'false');
     localStorage.setItem('cashflow_theme_auto_period', String(Math.floor((Date.now() + 7 * 3600e3 - 6 * 3600e3) / (12 * 3600e3))));
-  });
+  }, auto);
   await page.route('**/*', route => (['127.0.0.1', 'localhost'].includes(new URL(route.request().url()).hostname) ? route.continue() : route.abort()));
   await page.route('**/api/**', route => route.fulfill({ json: {} }));
   await page.route('**/api/auth*', route => route.fulfill({ json: { session: { user } } }));
   await page.route('**/api/profile', route => route.fulfill({ json: { userId: user.id, publicId: 'SQ-1111111111', displayName: 'นภัส ตัวอย่าง' } }));
   await page.route('**/api/groups?*', route => route.fulfill({ json: { systemRole: 'user', groups: [], invitations: [], total: 0, page: 0 } }));
-  await page.route('**/api/vault', route => route.fulfill({ json: { files: [] } }));
+  await page.route('**/api/vault', route => route.fulfill({ json: { files } }));
+  await page.route('**/api/vault-upload', route => {
+    const meta = JSON.parse(decodeURIComponent(route.request().headers()['x-vault-meta']));
+    const body = route.request().postDataBuffer()!;
+    uploads.push({ ...meta, size: body.length, head: body.subarray(0, 5).toString() });
+    return route.fulfill({ status: 201, json: { file: { id: `vf-${uploads.length}`, kind: meta.kind, jobId: meta.jobId, jobName: meta.jobName, client: null, fileName: meta.fileName, mimeType: 'application/pdf', sizeBytes: body.length, createdAt: new Date().toISOString() } } });
+  });
   await page.route('**/api/data*', route => {
     if (route.request().method() === 'POST') { saved.push(...(route.request().postDataJSON().changes || [])); return route.fulfill({ json: { ok: true, versions } }); }
     return route.fulfill({ json: { snapshot, versions, subscription: { status: 'active', plan: 'pro_monthly', current_period_end: '2099-01-01T00:00:00Z' } } });
   });
   await page.setViewportSize({ width, height });
   await page.goto(path);
-  return { saved };
+  return { saved, uploads };
 }
 const dialog = (page: Page) => page.getByTestId('substitute-receipt-dialog');
 const shot = async (page: Page, name: string) => { if (process.env.SHOT_DIR) { await page.waitForTimeout(800); await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png` }); } };
@@ -102,3 +110,21 @@ for (const size of [{ name: 'ipad', width: 820, height: 1180 }, { name: 'phone',
     expect((await download).suggestedFilename()).toMatch(/\.pdf$/);
   });
 }
+
+test('the app keeps a receipt in the vault by itself for an expense without one; one with its own receipt is left alone', async ({ page }) => {
+  const bill = { id: 'vf-bill', kind: 'expense', jobId: 'exp-2', jobName: lunch.name, client: null, fileName: 'bill.jpg', mimeType: 'image/jpeg', sizeBytes: 1000, createdAt: new Date().toISOString() };
+  const { uploads } = await open(page, '/incomeExpense', { auto: true, files: [bill] });
+  await expect.poll(() => uploads.length, { timeout: 20000 }).toBe(1);
+  expect(uploads[0]).toMatchObject({ kind: 'expense', jobId: 'exp-1', jobName: 'ค่าวินมอเตอร์ไซค์', head: '%PDF-' });
+  expect(uploads[0].fileName).toMatch(/^ใบรับรองแทนใบเสร็จ-ค่าวินมอเตอร์ไซค์-ไปส่งงานลูกค้า-\d{4}-\d{2}-\d{2}-[0-9a-z]{5}\.pdf$/);
+  expect(uploads[0].size).toBeLessThan(150_000); // kept small: the plan's space is shared with everything else
+  await page.waitForTimeout(3500);
+  expect(uploads).toHaveLength(1); // exp-2 has its own receipt
+  await page.locator('table tbody tr[data-expense-id="exp-1"]').click();
+  await expect(page.getByTestId('substitute-receipt-row')).toContainText('เก็บไว้ในคลังเอกสารกับรายจ่ายนี้แล้ว');
+  await expect(page.getByTestId('expense-slips')).toContainText('ใบรับรองแทนใบเสร็จ');
+  await shot(page, 'receipt-kept-computer');
+  await page.keyboard.press('Escape');
+  await page.locator('table tbody tr[data-expense-id="exp-2"]').click();
+  await expect(page.getByTestId('substitute-receipt-row')).toContainText('มีใบเสร็จแล้ว');
+});

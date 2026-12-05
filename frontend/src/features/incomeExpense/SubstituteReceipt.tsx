@@ -5,12 +5,15 @@ import { flushSync } from 'react-dom';
 import { Download, FileSignature, PenLine, X } from 'lucide-react';
 import type { AppSettings, Expense } from '../../../../shared/types';
 import {
-  SUBSTITUTE_RECEIPT_FILE_PREFIX, SUBSTITUTE_RECEIPT_STATEMENT, SUBSTITUTE_RECEIPT_TITLE, SIGNER_MAX, receiptExpenses, signersOf,
+  SUBSTITUTE_RECEIPT_FILE_PREFIX, SUBSTITUTE_RECEIPT_STATEMENT, SUBSTITUTE_RECEIPT_TITLE, SIGNER_MAX, expenseHasReceipt, isSubstituteReceiptFile,
+  planStoredReceipts, receiptExpenses, signersOf, storedReceiptsSince,
   substituteReceiptFileName, substituteReceiptFromExpense, substituteReceiptMissing, type SubstituteReceipt,
 } from '../../../../shared/substituteReceipt';
 import { thaiBahtText } from '../invoices/documentMath';
 import { DOCUMENT_FONT_URL, A4_WIDTH_PX, A4_HEIGHT_PX } from '../invoices/DocumentA4';
 import { downloadBlob } from '../invoices/documentPdf';
+import { useVaultMaybe } from '../vault/VaultProvider';
+import { expenseFiles } from '../vault/vaultStatus';
 import { uiInput, uiPrimaryButton, uiSecondaryButton } from '../../components/ui/uiStyles';
 import { toLocalDateKey } from '../../utils';
 import { useMobileLayout } from '../mobile/useMobileLayout';
@@ -109,7 +112,7 @@ const ensureFont = () => {
 };
 
 /** The forms as one A4 PDF, a page each, drawn in the browser the same way documents are (documentPdf.tsx). */
-export async function renderSubstituteReceiptPdf(receipts: SubstituteReceipt[]): Promise<Blob> {
+export async function renderSubstituteReceiptPdf(receipts: SubstituteReceipt[], { scale = 2, quality = 0.9 }: { scale?: number; quality?: number } = {}): Promise<Blob> {
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas-pro'), import('jspdf')]);
   ensureFont();
   const host = document.createElement('div');
@@ -122,9 +125,9 @@ export async function renderSubstituteReceiptPdf(receipts: SubstituteReceipt[]):
     await document.fonts.ready;
     const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
     for (const [at, page] of Array.from(host.querySelectorAll<HTMLElement>('.sr-page')).entries()) {
-      const canvas = await html2canvas(page, { scale: 2, backgroundColor: '#ffffff', logging: false });
+      const canvas = await html2canvas(page, { scale, backgroundColor: '#ffffff', logging: false });
       if (at > 0) pdf.addPage('a4', 'portrait');
-      pdf.addImage(canvas.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+      pdf.addImage(canvas.toDataURL('image/jpeg', quality), 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
     }
     pdf.setProperties({ title: SUBSTITUTE_RECEIPT_TITLE });
     return pdf.output('blob');
@@ -282,18 +285,79 @@ export async function downloadMonthReceipts(expenses: Expense[], settings: AppSe
   return true;
 }
 
-/** The expense panel's row: every expense has its substitute receipt, made by itself. */
-export function SubstituteReceiptRow({ onOpen }: { onOpen: () => void }) {
+/** The expense panel's row: the receipt is kept in the vault by itself, or not needed when the expense has its own. */
+export function SubstituteReceiptRow({ expense, onOpen }: { expense: Expense; onOpen: () => void }) {
+  const vault = useVaultMaybe();
+  const files = vault?.available ? expenseFiles(expense, vault.files) : [];
+  const kept = files.some(file => isSubstituteReceiptFile(file.fileName));
+  const ownReceipt = vault?.available ? expenseHasReceipt(expense, files) : false;
+  const line = ownReceipt ? tr("รายจ่ายนี้มีใบเสร็จแล้ว ไม่ต้องใช้ใบรับรอง")
+    : kept ? tr("เก็บไว้ในคลังเอกสารกับรายจ่ายนี้แล้ว")
+      : tr("สร้างให้อัตโนมัติ ใช้เป็นหลักฐานเมื่อไม่มีใบเสร็จ");
   return (
     <div className="mt-4 flex items-center gap-3 rounded-2xl border border-brand-border px-4 py-3" data-testid="substitute-receipt-row">
       <FileSignature className="h-5 w-5 shrink-0 text-brand-muted" />
       <div className="min-w-0 flex-1">
         <p className="text-[13px] font-medium leading-[1.5] text-brand-text">{tr("ใบรับรองแทนใบเสร็จ")}</p>
-        <p className="text-xs leading-[1.5] text-brand-muted">{tr("สร้างให้อัตโนมัติ ใช้เป็นหลักฐานเมื่อไม่มีใบเสร็จ")}</p>
+        <p className="text-xs leading-[1.5] text-brand-muted">{line}</p>
       </div>
       <button type="button" onClick={onOpen} data-testid="substitute-receipt-open"
         className="shrink-0 rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-[#C24A16] hover:bg-[#FFF5EE] cursor-pointer dark:text-[#FF9A6B] dark:hover:bg-[#E65F2B]/10">
         {tr("ดูใบรับรอง")}</button>
     </div>
   );
+}
+
+/** Keeps the vault in step with the expenses, quietly, one file at a time (shared/substituteReceipt.ts
+ *  planStoredReceipts): a substitute receipt for every expense since January last year that has no receipt of its own,
+ *  remade when the expense or the names change, removed when a real receipt is attached. It stops for the visit when the
+ *  vault is full or a save fails. Automated browsers run it only with localStorage krarok.autoReceipts = '1'. */
+export function SubstituteReceiptKeeper({ expenses, settings, ownName, enabled }: { expenses: Expense[]; settings: AppSettings; ownName: string; enabled: boolean }) {
+  const vault = useVaultMaybe();
+  const latest = React.useRef({ expenses, settings, ownName, vault });
+  latest.current = { expenses, settings, ownName, vault };
+  const running = React.useRef(false);
+  const stopped = React.useRef(false);
+  const failed = React.useRef(new Set<string>());
+  const automated = typeof navigator !== 'undefined' && navigator.webdriver && localStorage.getItem('krarok.autoReceipts') !== '1';
+  const on = enabled && !automated && Boolean(vault?.available && vault.ready);
+
+  React.useEffect(() => {
+    if (!on || running.current || stopped.current) return;
+    const timer = window.setTimeout(async () => {
+      if (running.current) return;
+      running.current = true;
+      const pause = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms));
+      try {
+        for (let round = 0; round < 500 && !stopped.current; round += 1) {
+          const { expenses: list, settings: now, ownName: name, vault: box } = latest.current;
+          if (!box?.available || !box.ready) break;
+          const plan = planStoredReceipts(list, box.files, now.receiptSigners, name, storedReceiptsSince(toLocalDateKey()));
+          const drop = plan.drop.find(file => !failed.current.has(file.id));
+          if (drop) {
+            try { await box.removeQuietly(drop); } catch { failed.current.add(drop.id); }
+            await pause(400);
+            continue;
+          }
+          const next = plan.make.find(item => !failed.current.has(item.expense.id));
+          if (!next) break;
+          try {
+            const blob = await renderSubstituteReceiptPdf([next.receipt], { scale: 1.5, quality: 0.75 });
+            const result = await box.attachToExpense({ id: next.expense.id, name: next.expense.name }, [new File([blob], next.fileName, { type: 'application/pdf' })]);
+            if (result.proRequired) { stopped.current = true; break; }
+            if (!result.saved) { failed.current.add(next.expense.id); if (failed.current.size >= 3) { stopped.current = true; break; } continue; }
+            for (const old of next.replace) { try { await latest.current.vault?.removeQuietly(old); } catch { /* the next pass tries again */ } }
+          } catch {
+            failed.current.add(next.expense.id);
+            if (failed.current.size >= 3) { stopped.current = true; break; }
+          }
+          await pause(1200);
+        }
+      } finally {
+        running.current = false;
+      }
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, [on, expenses, settings.receiptSigners, ownName, vault?.files]);
+  return null;
 }
