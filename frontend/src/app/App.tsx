@@ -8,6 +8,7 @@ import { rememberLineContinue } from '../features/assistant/lineContinue';
 import { notePage } from '../features/assistant/greeting';
 import { CARD_CONSENT_VERSION, type CardOptions } from '../../../shared/cardConsent';
 import { PLUS_PRICES, proPricePartsForCharge, proPricing, type ProPeriod } from '../../../shared/proPricing';
+import { setAssistantOutfit } from '../components/mascot/assistantOutfit';
 import { PLAN_LIMITS, paidTierOfPlan, spaceLabel, type PaidTier, type PlanTier } from '../../../shared/plans';
 import PageHeader from '../components/ui/PageHeader';
 import { uiPrimaryButton } from '../components/ui/uiStyles';
@@ -1446,6 +1447,9 @@ export default function App() {
   const isPlus = planTier === 'plus';
   /** Plus or Pro: เลขา on a paid allowance and the 08:00 reminders. */
   const hasPaidPlan = planTier !== 'free';
+  // เลขากระรอก dresses for the plan everywhere in the app: Pro's suit, Plus's white shirt, Free the plain squirrel.
+  useEffect(() => { setAssistantOutfit(planTier === 'free' ? null : planTier); }, [planTier]);
+  useEffect(() => () => setAssistantOutfit(null), []);
   /** LINE and เลขา are open to every account while the free monthly allowance is on (owner, 2026-11-15). */
   // LINE and เลขา are open to every account (owner, 2026-12-03: "ต้องให้เขาใช้เหมือนเดิม").
   const lineOpen = true;
@@ -1645,6 +1649,9 @@ export default function App() {
     }
   };
   const [buddyArrival, setBuddyArrival] = useState(0);
+  // Which plan was just paid for: the arrival's tick says "เปิดสิทธิ์ Plus" or "เปิดสิทธิ์ Pro" (owner, 2026-12-05).
+  const [birthTier, setBirthTier] = useState<PaidTier>('pro');
+  const paidTierRef = useRef<PaidTier>('pro');
   // Only right after paying: set when the server confirms the payment, and played at once (owner, 2026-10-29: no
   // "สมัครสมาชิกสำเร็จ!" message in between). Ordinary visits, the trial and renewals never play it.
   const birthAfterPayRef = useRef(false);
@@ -1931,9 +1938,10 @@ export default function App() {
               // (the arrival effect below). A "still checking" note that is open closes first. Only when the arrival cannot
               // play here (an account or screen without the corner squirrel) does the message come, after a moment.
               birthAfterPayRef.current = true;
+              paidTierRef.current = nextSubscription.plan === 'admin_grant' ? 'pro' : paidTierOfPlan(nextSubscription.plan);
               if (pendingAlertShown) setDialog(prev => ({ ...prev, isOpen: false }));
               window.setTimeout(() => {
-                if (birthAfterPayRef.current && billingUserRef.current === userId) triggerAlert(tr("สมัครสมาชิกสำเร็จ!"), tr("เปิดสิทธิ์ Pro ให้บัญชีนี้แล้ว ขอบคุณที่สนับสนุนกระรอกตุนเงินนะครับ!"));
+                if (birthAfterPayRef.current && billingUserRef.current === userId) triggerAlert(tr("สมัครสมาชิกสำเร็จ!"), paidTierRef.current === 'plus' ? tr("เปิดสิทธิ์ Plus ให้บัญชีนี้แล้ว ขอบคุณที่สนับสนุนกระรอกตุนเงินนะครับ!") : tr("เปิดสิทธิ์ Pro ให้บัญชีนี้แล้ว ขอบคุณที่สนับสนุนกระรอกตุนเงินนะครับ!"));
               }, 2500);
               return;
             }
@@ -2302,11 +2310,13 @@ export default function App() {
     message: '',
     onConfirm: () => {}
   });
-  // Paid: the squirrel arrives straight away (once the corner squirrel can show and no other message is open).
+  // Paid: the squirrel walks out of its door straight away (once the corner squirrel can show and no other message is
+  // open), for Pro and Plus alike (owner, 2026-12-05: "ชอบอันเดินอันเก่า"). The 4-step guide no longer follows: เลขา and
+  // LINE are free for everyone now ("ไม่จำเป็นไม่ต้องสอนก็ได้").
   useEffect(() => {
     if (!birthAfterPayRef.current || dialog.isOpen || !showBuddy || birthOpen) return;
     birthAfterPayRef.current = false;
-    birthGuideRef.current = true;
+    setBirthTier(paidTierRef.current);
     setBirthPaid(true);
     setBirthOpen(true);
   }, [dialog.isOpen, showBuddy, birthOpen]);
@@ -4131,10 +4141,10 @@ export default function App() {
                   jobs={jobs}
                   expenses={expenses}
                   onMobileBack={openPhoneMenu}
-                  onPreviewAfterPay={fullFeatureAccess && showProGuide ? () => {
+                  onPreviewAfterPay={fullFeatureAccess && showProGuide ? tier => {
                     setAssistantFollowing(false);
                     navigateTab('dashboard');
-                    birthPracticeRef.current = true;
+                    setBirthTier(tier);
                     setBirthPaid(true);
                     window.setTimeout(() => setBirthOpen(true), 400);
                   } : undefined}
@@ -4248,7 +4258,7 @@ export default function App() {
         )}
         {birthOpen && (
           <Suspense fallback={null}>
-            <AssistantBirth name={routeContext?.profile.displayName || undefined} onDone={() => { setBirthPaid(false); finishBirth(); }} paid={birthPaid}
+            <AssistantBirth name={routeContext?.profile.displayName || undefined} onDone={() => { setBirthPaid(false); finishBirth(); }} paid={birthPaid} tier={birthTier} accountId={session?.user?.id || undefined}
               // It lands on the standing squirrel in the corner (the old pill's avatar is gone since 2026-10-27).
               target={() => document.querySelector('.asx-buddy-stand svg, .asx-buddy-stand, .asx-buddy-avatar')?.getBoundingClientRect() ?? null} />
           </Suspense>

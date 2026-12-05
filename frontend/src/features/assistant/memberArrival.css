@@ -1,0 +1,168 @@
+/* The Plus/Pro arrival (MemberArrival.tsx): the member card rises, lies down as a stage, the spotlight finds it and
+   เลขากระรอก arrives in the plan's clothes. Ported from the owner-approved prototype (2026-12-05). */
+
+.ma-stage{position:fixed;inset:0;z-index:1200;overflow:hidden;isolation:isolate;color:#2B1F1A;display:grid;place-items:center;opacity:0;transition:opacity .4s ease}
+.ma-stage.is-on{opacity:1}
+.ma-bg{position:absolute;inset:0;z-index:0}
+.ma-stage.is-plus .ma-bg{background:radial-gradient(60% 40% at 50% 30%,#fff 0,rgba(255,255,255,0) 70%),linear-gradient(172deg,#FFF6F0 0%,#FFE1CF 48%,#FFC3A1 82%,#FFAE85 100%)}
+.ma-stage.is-pro .ma-bg{background:radial-gradient(60% 40% at 50% 30%,#FFFBEA 0,rgba(255,251,234,0) 70%),linear-gradient(172deg,#FFF7E2 0%,#FBE3A8 40%,#F0C26E 72%,#D9955A 100%)}
+.ma-stage.is-leaving .ma-bg,.ma-stage.is-leaving .ma-beam,.ma-stage.is-leaving .ma-pool,.ma-stage.is-leaving .ma-card,
+.ma-stage.is-leaving .ma-words,.ma-stage.is-leaving .ma-ground,.ma-stage.is-leaving .ma-fx{transition:opacity .7s ease;opacity:0!important}
+
+.ma-beam{position:absolute;top:-8%;width:min(62vw,520px);height:84%;z-index:1;opacity:0;filter:blur(10px);transform-origin:50% 0;pointer-events:none}
+.ma-beam.is-l{left:calc(50% - min(62vw,520px) + 40px)}.ma-beam.is-r{right:calc(50% - min(62vw,520px) + 40px)}
+.is-plus .ma-beam{background:conic-gradient(from 166deg at 50% 0,transparent 0,rgba(255,170,120,.55) 12deg,transparent 26deg)}
+.is-pro .ma-beam{background:conic-gradient(from 166deg at 50% 0,transparent 0,rgba(255,226,110,.85) 11deg,transparent 25deg)}
+.ma-stage.is-on .ma-beam.is-l{animation:maBeamL 1.6s ease-out both}.ma-stage.is-on .ma-beam.is-r{animation:maBeamR 1.6s ease-out both}
+@keyframes maBeamL{from{opacity:0;transform:rotate(-34deg)}to{opacity:1;transform:rotate(-15deg)}}
+@keyframes maBeamR{from{opacity:0;transform:rotate(34deg)}to{opacity:1;transform:rotate(15deg)}}
+
+/* One 400×640 column, scaled down to fit short or narrow screens (--ma-fit). */
+.ma-col{position:relative;width:400px;height:640px;z-index:2;transform:scale(var(--ma-fit,1));transform-origin:50% 50%;flex:none}
+.ma-pool{position:absolute;left:50%;top:63%;width:320px;height:110px;margin:-55px 0 0 -160px;border-radius:50%;opacity:0}
+.is-plus .ma-pool{background:radial-gradient(closest-side,rgba(255,200,160,.9),rgba(255,200,160,0))}
+.is-pro .ma-pool{background:radial-gradient(closest-side,rgba(255,236,150,1),rgba(255,220,120,0))}
+.ma-stage.is-lit .ma-pool{animation:maFade 1s ease both}
+@keyframes maFade{from{opacity:0}to{opacity:1}}
+
+/* The member card */
+.ma-card{position:absolute;left:50%;top:38%;width:262px;height:165px;margin:-82px 0 0 -131px;border-radius:17px;z-index:4;opacity:0;padding:16px 18px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+.ma-card::after{content:"";position:absolute;inset:-40%;background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.6) 50%,transparent 58%);transform:translateX(-75%);pointer-events:none}
+.ma-card.is-sheen::after{animation:maSheen 1.3s ease-in-out both}
+@keyframes maSheen{to{transform:translateX(75%)}}
+.is-plus .ma-card{background:linear-gradient(135deg,#FFA36B,#E65F2B 55%,#C24A16);color:#fff;box-shadow:0 22px 44px rgba(194,74,22,.38)}
+.is-pro .ma-card{background:linear-gradient(135deg,#43312A,#1D1411 58%,#2E211B);color:#F6E7C8;box-shadow:inset 0 0 0 1px rgba(242,193,78,.65),0 24px 48px rgba(60,35,15,.5)}
+.ma-card-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font:600 13px/1.45 'Anuphan',system-ui,sans-serif}
+.ma-chip{width:36px;height:27px;border-radius:6px;background:linear-gradient(135deg,#FFEDB5,#D9A12C);flex:none}
+.ma-tier{font:800 27px/1 'Unbounded',system-ui,sans-serif;letter-spacing:.02em}
+.is-pro .ma-tier{background:linear-gradient(100deg,#E9B949,#FFF1C2 50%,#E2A93A);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ma-num{font:600 17px/1 'Unbounded',system-ui,sans-serif;letter-spacing:.06em;font-variant-numeric:tabular-nums}
+.ma-who{font:500 13px/1.45 'Anuphan',system-ui,sans-serif;opacity:.92;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.is-plus .ma-card.is-cardIn{animation:maCardSpin 1.05s cubic-bezier(.3,1.25,.5,1) both}
+.is-pro .ma-card.is-cardIn{animation:maCardRise 1.7s cubic-bezier(.22,1,.36,1) both}
+@keyframes maCardSpin{from{opacity:0;transform:perspective(800px) rotateY(-540deg) scale(.5)}to{opacity:1;transform:perspective(800px) rotateY(0) scale(1)}}
+@keyframes maCardRise{from{opacity:0;transform:perspective(800px) translateY(130px) rotateX(70deg)}to{opacity:1;transform:perspective(800px) rotateX(6deg)}}
+.ma-stage .ma-card.is-lay{animation:maCardLay 1s cubic-bezier(.4,0,.2,1) both}
+@keyframes maCardLay{from{opacity:1;transform:perspective(800px) rotateX(6deg)}to{opacity:1;transform:perspective(800px) translateY(160px) rotateX(76deg) scale(1.12)}}
+
+/* The squirrel: what is behind it, it, what is in front of it */
+.ma-flyer{position:absolute;inset:0;z-index:6;pointer-events:none;transform-origin:50% 51%}
+.ma-hero{position:absolute;left:50%;top:51%;width:210px;height:210px;margin:-105px 0 0 -105px;opacity:0}
+.ma-ground{position:absolute;left:50%;top:400px;width:132px;height:20px;margin:-10px 0 0 -66px;border-radius:50%;z-index:5;opacity:0;background:radial-gradient(closest-side,rgba(40,20,8,.42),rgba(40,20,8,0));transition:opacity .5s ease}
+.ma-stage.is-grounded .ma-ground{opacity:1}
+.ma-rig,.ma-rig>*{position:absolute;inset:0}
+.ma-layer{width:100%;height:100%;overflow:visible}
+.ma-body svg>ellipse:first-of-type{display:none}
+.ma-body .squirrel-accessory{display:none}
+.ma-body>div{width:210px!important;height:210px!important}
+.is-plus .ma-body [class*="squirrel-walk-"]{animation-duration:.36s!important}
+.is-pro .ma-body [class*="squirrel-walk-"]{animation-duration:1s!important}
+.ma-hero.is-armctl .squirrel-wave-arm{animation:none!important;transform:rotate(var(--ma-arm,0deg));transition:transform var(--ma-t,.6s) cubic-bezier(.45,0,.25,1)}
+.ma-hero.is-lift .squirrel-wave-arm{animation:maArmLift .45s cubic-bezier(.3,0,.2,1) both!important}
+.ma-hero.is-lower .squirrel-wave-arm{animation:maArmLower .4s cubic-bezier(.5,0,.7,.4) both!important}
+.ma-hero.is-lift .squirrel-rest-arm{display:inline;animation:maRestOut .3s .08s both}
+.ma-hero.is-lower .squirrel-rest-arm{display:inline;animation:maRestIn .3s .08s both}
+@keyframes maRestOut{from{opacity:1}to{opacity:0}}
+@keyframes maRestIn{from{opacity:0}to{opacity:1}}
+@keyframes maArmLift{from{opacity:0;transform:rotate(calc(var(--ma-arm) + 30deg))}35%{opacity:1}to{opacity:1;transform:rotate(var(--ma-arm))}}
+@keyframes maArmLower{from{opacity:1;transform:rotate(var(--ma-arm))}65%{opacity:1}to{opacity:0;transform:rotate(calc(var(--ma-arm) + 30deg))}}
+.ma-rig{transition:transform .45s cubic-bezier(.45,0,.25,1)}.ma-rig.is-lean{transform:rotate(7deg) translateX(-4px)}
+.ma-att,.ma-shades{transform-origin:66px 64px;transition:transform var(--ma-t,.6s) cubic-bezier(.45,0,.25,1)}
+.ma-att{transform:rotate(var(--ma-arm,0deg))}
+.ma-shades{opacity:0}
+.ma-hero.is-shades .ma-shades{opacity:1}
+.ma-hero.is-held .ma-shades{transform:rotate(calc(var(--ma-arm) + 35deg))}
+.ma-doc{opacity:0}
+.ma-hero.is-docOn .ma-doc{animation:maDocUp .5s cubic-bezier(.3,0,.2,1) both}
+.ma-hero.is-docOff .ma-doc{animation:maDocDown .45s cubic-bezier(.5,0,.7,.4) both}
+@keyframes maDocUp{from{opacity:1;transform:translate(-5px,24px)}to{opacity:1;transform:none}}
+@keyframes maDocDown{from{opacity:1;transform:none}to{opacity:1;transform:translate(-5px,24px)}}
+.ma-stamp{opacity:0;transform-origin:78px 38px}
+.ma-hero.is-stamped .ma-stamp{animation:maStamp .4s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes maStamp{from{opacity:0;transform:scale(2.2) rotate(-20deg)}to{opacity:1;transform:rotate(-12deg)}}
+.ma-kb{transform-box:fill-box;transform-origin:center;opacity:0}
+.ma-kb.is-a{animation:maKbA .5s cubic-bezier(.4,0,.2,1) both}.ma-kb.is-b{animation:maKbB .5s cubic-bezier(.4,0,.2,1) both}
+.ma-kb.is-c{animation:maKbC .45s cubic-bezier(.4,0,.2,1) both}.ma-kb.is-d{animation:maKbD .45s cubic-bezier(.4,0,.2,1) both}
+.ma-kb.is-hold{opacity:1}
+@keyframes maKbA{from{opacity:1;transform:translate(0,-14px) scale(.6)}to{opacity:1;transform:translate(36px,-8px) rotate(-14deg) scale(.9)}}
+@keyframes maKbB{from{opacity:1;transform:translate(36px,-8px) rotate(-14deg) scale(.9)}to{opacity:1;transform:none}}
+@keyframes maKbC{from{opacity:1;transform:none}to{opacity:1;transform:translate(36px,-8px) rotate(-14deg) scale(.9)}}
+@keyframes maKbD{from{opacity:1;transform:translate(36px,-8px) rotate(-14deg) scale(.9)}to{opacity:0;transform:translate(0,-14px) scale(.6)}}
+.ma-kb.is-hold .ma-key{animation:maKey .84s ease-in-out infinite}
+@keyframes maKey{50%{fill:#F4B63F}}
+.is-pro .ma-hero.is-enter{animation:maEnterPro 2.4s cubic-bezier(.25,.6,.3,1) both}
+.is-plus .ma-hero.is-enter{animation:maEnterPlus 1.05s linear both}
+.ma-hero.is-shown{opacity:1}
+@keyframes maEnterPro{from{opacity:0;transform:translateY(-80px) scale(.4);filter:brightness(1.8) blur(3px)}35%{opacity:1}to{opacity:1;transform:none;filter:none}}
+@keyframes maEnterPlus{from{opacity:1;transform:translateX(230px)}to{opacity:1;transform:none}}
+.ma-body.is-sway{animation:maSway 3s ease-in-out infinite;transform-origin:50% 88%}
+@keyframes maSway{0%,100%{transform:rotate(-1.5deg)}50%{transform:rotate(1.5deg) scale(1.015)}}
+.ma-glint{position:absolute;left:62%;top:41%;width:28px;height:28px;margin:-14px;z-index:9;opacity:0;fill:#FFF6DA;filter:drop-shadow(0 0 6px #FFD98A)}
+.ma-glint.is-glint{animation:maGlint 1s ease-out both}
+@keyframes maGlint{30%{opacity:1;transform:scale(1.3) rotate(45deg)}60%,100%{opacity:0;transform:scale(.1) rotate(90deg)}}
+
+/* The member's number, giant behind the squirrel (owner, 2026-12-05 picked C): made to be screenshotted */
+.ma-badge{position:absolute;left:0;right:0;top:40px;z-index:1;display:flex;flex-direction:column;align-items:center;text-align:center;opacity:0;transform:translateY(-10px) scale(.96);transition:opacity .5s ease,transform .6s cubic-bezier(.22,1,.36,1);pointer-events:none}
+.ma-badge.is-badge{opacity:1;transform:none}
+.ma-badge-k{display:block;font:600 14px/1.45 'Anuphan',system-ui,sans-serif;color:rgba(43,31,26,.6);letter-spacing:.02em}
+.ma-badge-first{display:block;margin:0 0 2px;font:700 14px/1.45 'Anuphan',system-ui,sans-serif;color:rgba(43,31,26,.75)}
+.ma-badge-n,.ma-giant-n{display:block;font-weight:800;font-family:'Unbounded',system-ui,sans-serif;line-height:.9;letter-spacing:-.05em;font-variant-numeric:tabular-nums;-webkit-background-clip:text;background-clip:text;color:transparent;padding:0;white-space:nowrap;padding-inline:.12em}
+.is-pro .ma-badge-n,.is-pro .ma-giant-n{background-image:linear-gradient(180deg,rgba(217,161,44,.95),rgba(217,161,44,.15) 85%)}
+.is-plus .ma-badge-n,.is-plus .ma-giant-n{background-image:linear-gradient(180deg,rgba(230,95,43,.95),rgba(230,95,43,.12) 85%)}
+.ma-badge.is-landed .ma-badge-n,.ma-giant.is-landed .ma-giant-n{animation:maLand .5s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes maLand{0%{transform:scale(1)}40%{transform:scale(1.08)}100%{transform:scale(1)}}
+.ma-giant{display:none}
+/* Computers and iPads: their own stage, not the phone's column made bigger */
+@media (min-width:744px){
+  .ma-badge{display:none}
+  /* it starts above the scaled scene; a big number reaches down behind the squirrel, a long one stays above it */
+  .ma-giant{position:absolute;left:0;right:0;top:max(24px,calc(50% - 300px * var(--ma-fit,1)));z-index:1;display:flex;flex-direction:column;align-items:center;text-align:center;opacity:0;transform:translateY(-14px);transition:opacity .7s ease,transform .8s cubic-bezier(.22,1,.36,1);pointer-events:none}
+  .ma-giant.is-badge{opacity:1;transform:none}
+  .ma-giant-k{font:600 17px/1.45 'Anuphan',system-ui,sans-serif;color:rgba(43,31,26,.62);letter-spacing:.02em}
+  .ma-giant-first{font:700 17px/1.45 'Anuphan',system-ui,sans-serif;color:rgba(43,31,26,.78)}
+  .ma-giant-n{margin-top:1vh;letter-spacing:-.06em;transform-origin:50% 60%}
+  .is-pro .ma-giant-n{background-image:linear-gradient(180deg,rgba(214,156,38,.9) 0%,rgba(226,176,70,.45) 55%,rgba(240,200,110,0) 92%)}
+  .is-plus .ma-giant-n{background-image:linear-gradient(180deg,rgba(228,90,38,.88) 0%,rgba(240,130,85,.42) 55%,rgba(255,170,130,0) 92%)}
+  .ma-beam{width:min(48vw,760px);height:100%}
+  .ma-beam.is-l{left:calc(50% - min(48vw,760px) + 60px)}.ma-beam.is-r{right:calc(50% - min(48vw,760px) + 60px)}
+  /* a stage floor the card stands on, and soft edges so the room has depth */
+  .ma-bg::before{content:"";position:absolute;left:50%;bottom:-18vh;width:120vw;height:52vh;transform:translateX(-50%);border-radius:50%;filter:blur(8px)}
+  .is-pro .ma-bg::before{background:radial-gradient(closest-side,rgba(255,236,170,.75),rgba(255,236,170,0))}
+  .is-plus .ma-bg::before{background:radial-gradient(closest-side,rgba(255,226,206,.8),rgba(255,226,206,0))}
+  .ma-bg::after{content:"";position:absolute;inset:0;pointer-events:none}
+  .is-pro .ma-bg::after{background:radial-gradient(130% 90% at 50% 40%,transparent 55%,rgba(150,90,30,.22) 100%)}
+  .is-plus .ma-bg::after{background:radial-gradient(130% 90% at 50% 40%,transparent 55%,rgba(190,80,30,.16) 100%)}
+  .ma-stage.is-leaving .ma-giant{opacity:0!important;transition:opacity .5s ease}
+}
+/* The tap to go on, once it waits */
+.ma-tap{position:absolute;left:0;right:0;top:606px;text-align:center;z-index:8;font:500 13px/1.45 'Anuphan',system-ui,sans-serif;color:rgba(43,31,26,.55);opacity:0;transition:opacity .6s ease;pointer-events:none}
+.ma-stage.is-waiting{cursor:pointer}
+.ma-stage.is-waiting .ma-tap{opacity:1;animation:maTap 2.4s ease-in-out .6s infinite}
+.ma-stage.is-leaving .ma-tap,.ma-stage.is-leaving .ma-badge,.ma-stage.is-leaving .ma-giant{opacity:0!important;transition:opacity .5s ease}
+@keyframes maTap{0%,100%{opacity:1}50%{opacity:.45}}
+
+/* The greeting */
+.ma-words{position:absolute;left:16px;right:16px;top:75.5%;text-align:center;z-index:8;opacity:0;transition:opacity .4s ease}
+.ma-stage.is-said .ma-words{opacity:1}
+.ma-hi{display:block;font:500 17px/1.45 'Anuphan',system-ui,sans-serif;color:rgba(43,31,26,.62);opacity:0;transform:translateY(6px);transition:opacity .6s ease,transform .6s cubic-bezier(.22,1,.36,1)}
+.ma-stage.is-said .ma-hi{opacity:1;transform:none}
+.ma-name{margin:2px 0 0;font:700 40px/1.3 'Anuphan',system-ui,sans-serif;padding-block:.06em;overflow-wrap:anywhere}
+.ma-name i{font-style:normal;display:inline-block;opacity:0;transform:translateY(.45em);filter:blur(6px);background-size:400% 100%;-webkit-background-clip:text;background-clip:text;color:transparent}
+.ma-stage.is-said .ma-name i{animation:maCh .7s cubic-bezier(.22,1,.36,1) both}
+.is-plus .ma-name i{background-image:linear-gradient(100deg,#B4400F 20%,#E65F2B 40%,#FF9A62 50%,#E65F2B 60%,#B4400F 80%)}
+.is-pro .ma-name i{background-image:linear-gradient(100deg,#8A5A12 18%,#D9A12C 38%,#FFF3C8 50%,#D9A12C 62%,#8A5A12 82%)}
+.ma-stage.is-done .ma-name i{animation:maCh .7s cubic-bezier(.22,1,.36,1) both,maShine 2.4s ease-in-out .2s 1 both}
+@keyframes maCh{to{opacity:1;transform:none;filter:blur(0)}}
+@keyframes maShine{from{background-position:100% 0}to{background-position:0 0}}
+.ma-line{display:block;margin-top:4px;font:500 15px/1.5 'Anuphan',system-ui,sans-serif;color:rgba(43,31,26,.66);opacity:0;transition:opacity .8s ease}
+.ma-stage.is-done .ma-line{opacity:1}
+
+.ma-fx{position:absolute;inset:0;z-index:7;pointer-events:none;overflow:hidden}
+.ma-fx i{position:absolute;top:0;width:4px;height:4px;border-radius:50%;background:#FFF0B8;box-shadow:0 0 8px #F2C14E;opacity:0;animation:maDust var(--d) linear both}
+@keyframes maDust{0%{opacity:0;transform:translateY(-20px)}15%{opacity:1}100%{opacity:0;transform:translateY(var(--y))}}
+
+@media (prefers-reduced-motion: reduce){
+  .ma-stage *,.ma-stage *::after{animation-duration:.01s!important;animation-delay:0s!important;transition-duration:.01s!important}
+  .ma-card.is-lay{transform:perspective(800px) translateY(160px) rotateX(76deg) scale(1.12);opacity:1}
+  .ma-hero{opacity:1}.ma-name i{opacity:1;transform:none;filter:none}.ma-line{opacity:1}.ma-badge,.ma-giant{opacity:1;transform:none}
+}

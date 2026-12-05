@@ -51,9 +51,9 @@ test('Pro: the squirrel stands at the corner of each page and its chat knows the
   const button = page.getByRole('button', { name: 'ถามเลขากระรอกเรื่องหน้างาน' });
   await expect(button).toBeVisible();
   // The corner squirrel wears its headset again (owner, 2026-10-29: "อยากได้น้องที่ใส่หูฟังแทน"), the headset alone.
-  await expect(button.locator('.mpg-headset')).toHaveCount(1);
+  await expect(button.locator('.mo-pro')).toHaveCount(1);
   await expect(button.locator('.mpg-back, .mpg-spark')).toHaveCount(0);
-  await expect(page.locator('aside.app-sidebar').getByRole('button', { name: 'เลขากระรอก', exact: true }).locator('.mpg-headset')).toHaveCount(1);
+  await expect(page.locator('aside.app-sidebar').getByRole('button', { name: 'เลขากระรอก', exact: true }).locator('.mo-pro')).toHaveCount(1);
   const box = (await button.boundingBox())!;
   expect(1280 - (box.x + box.width)).toBeLessThan(40);
   expect(820 - (box.y + box.height)).toBeLessThan(40);
@@ -128,7 +128,7 @@ test('computers: the squirrel stands at the corner and waves; its bubble says he
   // (2026-10-29), no ring; no words or shortcut on a pill any more.
   expect(await button.evaluate(el => getComputedStyle(el, '::after').content)).toBe('none');
   const face = button.locator('.asx-buddy-stand');
-  await expect(face.locator('.mpg-headset')).toHaveCount(1); // the headset (owner, 2026-10-29)
+  await expect(face.locator('.mo-pro')).toHaveCount(1); // Pro wears the suit, no headset (owner, 2026-12-05)
   await expect(face.locator('.mpg-back')).toHaveCount(0);
   await expect(face).toHaveAttribute('data-mood', 'wave');
   await expect(button.locator('.asx-buddy-label, kbd')).toHaveCount(0);
@@ -170,7 +170,7 @@ test('computers: the squirrel stands at the corner and waves; its bubble says he
   await page.mouse.move(400, 300);
   await expect(typed(page)).toHaveText('กำลังคิด');
   await expect(face).toHaveAttribute('data-mood', 'thinking');
-  await expect(face.locator('.mpg-headset')).toHaveCount(1);
+  await expect(face.locator('.mo-pro')).toHaveCount(1);
   // The squirrel types the answer itself; it stays while the card waits for a yes, with a checking face.
   await expect(typed(page)).toHaveText('นี่คือรายละเอียดที่จะบันทึกครับ ตรวจสอบก่อนกดยืนยันได้เลย', { timeout: 10000 });
   await expect(say(page)).toHaveAttribute('data-kind', 'awaiting');
@@ -248,7 +248,7 @@ for (const dark of [false, true]) {
     expect(perch.y).toBeGreaterThanOrEqual(0);
     // Outside the clipped glass, so nothing cuts it off; the official drawing in its headset alone (2026-10-29), no outfit, no glow.
     expect(await page.locator('.kfw-perch').evaluate(el => el.closest('.kfw-shell') === null && getComputedStyle(el.closest('.kfw')!).overflow === 'visible')).toBe(true);
-    await expect(page.locator('.kfw-perch .mpg-headset')).toHaveCount(1);
+    await expect(page.locator('.kfw-perch .mo-pro')).toHaveCount(1);
     await expect(win(page).locator('.mpg-back, .mpg-spark')).toHaveCount(0);
     await expect(page.locator('.kfw-perch [data-holo]')).toHaveCount(0);
     expect(await page.locator('.kfw-perch').evaluate(el => getComputedStyle(el).filter)).toBe('none');
@@ -870,6 +870,8 @@ test('the arrival plays only after a confirmed payment, once its success message
 test('paying: the squirrel walks out of its door at once, with no success message, and lands at its corner', async ({ page }) => {
   const paid = { checkout_ready: true, subscription: { status: 'active', plan: 'pro_monthly', current_period_end: '2099-01-01T00:00:00Z', cancel_at_period_end: false, stripe_status: 'active', has_subscription: true, intro_eligible: false, managed: false } };
   await open(page, 1280, 820, { free: true, billing: paid, path: '/plans?checkout=success&session_id=cs_test_arrival' });
+  // Registered after open(), so it wins over its catch-all; the card asks once the tick has been shown.
+  await page.route(url => url.pathname === '/api/billing' && url.searchParams.get('member') === 'pro', route => route.fulfill({ json: { member_no: 1 } }));
   // Owner, 2026-10-29: "ไม่ต้องบอกว่าสมัครสมาชิกสำเร็จ ... น้องออกมาเลย", then "ขึ้นว่าชำระสำเร็จแล้ว ... ติ๊กถูก": no message
   // box; inside the scene a tick draws itself with "ชำระเงินสำเร็จ", then the door scene starts as before.
   const stage = stageOf(page);
@@ -882,33 +884,56 @@ test('paying: the squirrel walks out of its door at once, with no success messag
   expect(await textOverlapIssues(page)).toEqual([]);
   await snap(page, 'arrival-1280-paid.png');
   await expect(paidTick).toHaveCount(0, { timeout: 3000 });
-  await expect(stage.locator('.kb-door')).toHaveCount(1);
-  // Dressed as the corner squirrel, in its headset (owner, 2026-10-29: "เวลาที่น้องเดินออกมาก็เป็นน้องใส่หูฟัง").
-  await expect(stage.locator('.kb-figure .mpg-headset')).toHaveCount(1);
-  await expect(stage.locator('.kb-figure .mpg-back')).toHaveCount(0);
-  // No skip button (owner, 2026-10-29: "เอาปุ่มกดข้ามออก ... รอให้อนิเมชันจบ"); Escape does not close it either.
-  await expect(stage.getByRole('button')).toHaveCount(0);
+  // Then the member's own card and spotlight (owner, 2026-12-05 "ใช่เอาตามนี้แหละ"): the card names the plan and the member's
+  // place, เลขากระรอก arrives on it in the Pro suit, takes its sunglasses off and on, says hello and flies to its corner.
+  const arrival = page.getByRole('dialog', { name: 'ยินดีต้อนรับสู่สมาชิก Pro' });
+  await expect(arrival).toBeVisible();
+  // Where the squirrel is when its flight to the corner ends.
+  await page.evaluate(() => document.addEventListener('transitionend', event => {
+    const el = event.target as HTMLElement;
+    if (el.classList?.contains('ma-flyer') && event.propertyName === 'transform') {
+      const r = el.querySelector('.ma-hero')!.getBoundingClientRect();
+      (window as any).__landed = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }
+  }));
+  await expect(arrival.locator('.ma-card')).toContainText('PRO');
+  await expect(arrival.locator('.ma-who')).toContainText('สมาชิก Pro คนแรกของกระรอกตุนเงิน');
+  await expect(arrival.locator('.ma-num')).toHaveText('No. 001', { timeout: 4000 });
+  await expect(arrival.getByRole('button')).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await expect(stage).toBeVisible();
-  await expect(stage.getByText(/%/)).toHaveCount(0); // no loading counter: not a game
-  await expect(stage.getByRole('heading', { name: 'สวัสดีครับ คุณผู้ใช้ตัวอย่าง' })).toBeVisible({ timeout: 5000 });
-  await expect(stage.getByText('เลขากระรอกพร้อมช่วยดูแลงาน เอกสาร และการเงินของคุณแล้ว')).toBeVisible({ timeout: 4000 });
-  await expect(stage.getByText('ผู้ช่วยส่วนตัว')).toHaveCount(0);
+  await expect(arrival).toBeVisible();
+  await expect(arrival.locator('.ma-hero.is-shown')).toHaveCount(1, { timeout: 8000 });
+  await expect(arrival.locator('.ma-hero .mpg-headset')).toHaveCount(0);
+  await expect(arrival.locator('.ma-shades')).toHaveCount(1);
+  await expect(arrival.getByRole('heading', { name: 'คุณผู้ใช้ตัวอย่าง' })).toBeVisible({ timeout: 6000 });
+  await expect(arrival.getByText('ยินดีต้อนรับสู่สมาชิก Pro', { exact: true })).toBeVisible({ timeout: 4000 });
   expect(await textOverlapIssues(page)).toEqual([]);
   await snap(page, 'arrival-1280-hello.png');
-  // The standing squirrel at the corner waits out of sight while the scene plays, then appears where the squirrel landed:
-  // the arrival's squirrel flies into its place (it used to aim at the old pill's avatar, gone since 2026-10-27, and
-  // vanished in the middle of the screen instead).
   const standing = page.locator('.asx-buddy-btn.is-stand');
   await expect(standing).toBeHidden();
-  await expect(page.locator('.kb-stage.is-fly')).toHaveCount(1, { timeout: 9000 });
+  // The member number counts up big at the top, and the squirrel stays waving until it is tapped, so people can
+  // screenshot it (owner, 2026-12-05).
+  // Computers show it as one giant number filling the stage behind the squirrel (owner picked C, 2026-12-05).
+  await expect(arrival.locator('.ma-giant-n')).toHaveText('1', { timeout: 8000 });
+  await expect(arrival.locator('.ma-giant-first')).toHaveText('คนแรกของกระรอกตุนเงิน');
+  await expect(arrival.locator('.ma-badge')).toBeHidden();
+  await expect(arrival.locator('.ma-tap')).toHaveText('แตะเพื่อไปต่อ');
+  await expect(arrival).toHaveClass(/is-waiting/, { timeout: 8000 });
+  expect(await textOverlapIssues(page)).toEqual([]);
+  await snap(page, 'arrival-1280-number.png');
+  await page.waitForTimeout(2500);
+  await expect(arrival).toBeVisible();
+  await arrival.click();
+  await expect(arrival).toHaveCount(0, { timeout: 5000 });
+  const landed = await page.evaluate(() => (window as any).__landed as { x: number; y: number } | undefined);
+  expect(landed).toBeTruthy();
   const spot = (await page.locator('.asx-buddy-stand svg').boundingBox())!;
-  await expect.poll(async () => {
-    const box = await page.locator('.kb-figure').boundingBox().catch(() => null);
-    return box ? Math.hypot(box.x + box.width / 2 - (spot.x + spot.width / 2), box.y + box.height / 2 - (spot.y + spot.height / 2)) : 0;
-  }, { timeout: 3000, intervals: [50] }).toBeLessThan(12);
+  expect(Math.hypot(landed!.x - (spot.x + spot.width / 2), landed!.y - (spot.y + spot.height / 2))).toBeLessThan(16);
   await expect(stage).toHaveCount(0, { timeout: 10000 });
   await expect(page.getByRole('heading', { name: 'สมัครสมาชิกสำเร็จ!' })).toHaveCount(0); // not afterwards either
+  // No 4-step guide after paying any more (owner, 2026-12-05: "ไม่จำเป็นไม่ต้องสอนก็ได้").
+  await page.waitForTimeout(1500);
+  await expect(page.getByTestId('pro-guide')).toHaveCount(0);
   await expect(standing).toBeVisible({ timeout: 3000 });
   await expect.poll(() => standing.evaluate(el => Number(getComputedStyle(el).opacity)), { timeout: 3000 }).toBe(1);
   await expect(page.getByRole('button', { name: /^ถามเลขากระรอกเรื่องหน้า/ })).toBeVisible();

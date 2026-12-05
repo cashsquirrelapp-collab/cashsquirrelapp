@@ -429,22 +429,31 @@ test('the replay is for admins only', async ({ page }) => {
   await expect(page.getByRole('menuitem', { name: 'ดูคู่มือเริ่มใช้ Pro อีกครั้ง' })).toHaveCount(0);
 });
 
-// ตั้งค่า › สำหรับแอดมิน › ตัวอย่างหลังชำระ Pro (owner, 2026-11-03): the paid arrival, then the guide as a practice run.
+// ตั้งค่า › สำหรับแอดมิน › ตัวอย่างหลังชำระ Pro / Plus: the walk-out arrival, its tick naming the plan (owner, 2026-12-05),
+// and no guide afterwards.
 for (const [label, width, height] of [['a computer', 1280, 820], ['a phone', 390, 844]] as const) {
-  test(`admins on ${label}: ตัวอย่างหลังชำระ Pro in ตั้งค่า plays the arrival, then the guide from step 1 as a practice run`, async ({ page }) => {
+  test(`admins on ${label}: ตัวอย่างหลังชำระ Pro and Plus in ตั้งค่า play the arrival naming the plan, and no guide follows`, async ({ page }) => {
     test.setTimeout(60_000);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openAt(page, width, height, '/settings', { admin: true, done: true });
-    const row = page.getByRole('button', { name: /ตัวอย่างหลังชำระ Pro/ });
-    await expect(row).toBeVisible();
-    await row.click();
-    await expect(page).toHaveURL(/\/dashboard/);
-    await expect(page.locator('.kb-stage').first()).toBeVisible({ timeout: 8000 });
-    await expect(card(page)).toBeVisible({ timeout: 20_000 });
-    await expect(card(page)).toHaveAttribute('data-practice', '');
-    await expect(card(page).locator('.pg-count')).toHaveText('2/4');
-    // The account's own guide stays as it was.
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('krarok.proGuide.11111111-1111-4111-8111-111111111111') || '{}').state)).toBe('off');
+    for (const tier of ['Pro', 'Plus']) {
+      if (tier === 'Plus') await page.goto('/settings');
+      const row = page.getByRole('button', { name: new RegExp(`ตัวอย่างหลังชำระ ${tier}`) });
+      await expect(row).toBeVisible();
+      await row.click();
+      await expect(page).toHaveURL(/\/dashboard/);
+      const stage = page.locator('.kb-stage').first();
+      await expect(stage).toBeVisible({ timeout: 8000 });
+      await expect(stage.getByRole('status')).toContainText(`เปิดสิทธิ์ ${tier} ให้บัญชีนี้แล้ว`);
+      // Then the member card and the greeting, which wait for a tap (owner, 2026-12-05: people screenshot it).
+      const arrival = page.locator(`.ma-stage.is-${tier.toLowerCase()}`);
+      await expect(arrival).toBeVisible({ timeout: 8000 });
+      await expect(arrival).toHaveClass(/is-waiting/, { timeout: 18000 });
+      await arrival.click();
+      await expect(page.locator('.ma-stage')).toHaveCount(0, { timeout: 5000 });
+      await page.waitForTimeout(1200);
+      await expect(card(page)).toHaveCount(0);
+    }
   });
 }
 

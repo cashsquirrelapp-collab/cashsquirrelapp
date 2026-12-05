@@ -36,14 +36,14 @@ test('the cards: drawn like the app\'s phone plan cards, the month first and the
   for (const [index, plan] of ['pro', 'plus', 'free'].entries()) {
     const text = json(bubbles.contents[index]);
     assert.match(text, /"type":"linearGradient"/, plan);
-    assert.ok(text.includes(`"url":"https://krarok.com/plans/outfit-${plan}-v1.png"`), plan);
+    assert.ok(text.includes(`"url":"https://krarok.com/plans/squirrel-${plan}-v2.png"`), plan);
     assert.ok(text.includes(`"aspectRatio":"${PLAN_OUTFIT_RATIO}"`), plan);
     // The same rows on every card, so the three compare (owner, 2026-12-05): a tick where the plan has it, a cross where not.
     for (const row of PLAN_COMPARE) assert.ok(text.includes(`"text":"${row.label}"`), `${plan}: ${row.label}`);
     const has = PLAN_COMPARE.filter(row => row.values[plan as 'pro'] !== false).length;
     assert.equal((text.match(/"text":"✓"/g) || []).length, has, plan);
     assert.equal((text.match(/"text":"✕"/g) || []).length, PLAN_COMPARE.length - has, plan);
-    const size = statSync(new URL(`../frontend/public/plans/outfit-${plan}-v1.png`, import.meta.url)).size;
+    const size = statSync(new URL(`../frontend/public/plans/squirrel-${plan}-v2.png`, import.meta.url)).size;
     assert.ok(size > 10_000 && size < 1_000_000, plan);
   }
   assert.match(json(bubbles.contents[0]), /"text":"แนะนำ"/);

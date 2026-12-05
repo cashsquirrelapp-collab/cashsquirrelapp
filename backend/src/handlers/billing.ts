@@ -10,6 +10,7 @@ import { HttpError, withGuard } from '../http/guard.js';
 import { rateLimit } from '../security/rateLimit.js';
 import { requireUser } from '../security/session.js';
 import { getStripeBillingPortalConfiguration, isStripeCustomerOwnedByUser } from '../services/stripeSubscriptions.js';
+import { memberNumber, type PaidOrderRow } from '../services/memberNumber.js';
 import { billingTimings, cancelPrepaidCheckout, prepaidEnabled, startPrepaidCheckout } from '../services/prepaidBilling.js';
 
 export default withGuard(async (req, res) => {
@@ -33,6 +34,17 @@ export default withGuard(async (req, res) => {
       res.setHeader('Cache-Control', 'private, no-store');
       res.setHeader('Content-Disposition', 'inline; filename="krarok-promptpay-qr.png"');
       res.send(Buffer.from(bytes)); return;
+    }
+    // The member card after paying: this account's place among everyone who paid for the plan (services/memberNumber.ts).
+    if (req.method === 'GET' && req.query.member !== undefined) {
+      await limit();
+      const tier = req.query.member;
+      if (tier !== 'pro' && tier !== 'plus') throw new HttpError(400, 'Invalid plan');
+      const read = await getSupabaseAdmin().from('cashflow_prepaid_orders').select('user_id,tier,paid_at')
+        .eq('status', 'paid').eq('livemode', configuredStripeLivemode()).not('paid_at', 'is', null).limit(5000);
+      if (read.error) throw read.error;
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.json({ member_no: memberNumber((read.data || []) as PaidOrderRow[], user.id, tier as PaidTier) }); return;
     }
     const admin = getSupabaseAdmin();
     const [, result] = await Promise.all([limit(), timing.measure('eligibility', () =>

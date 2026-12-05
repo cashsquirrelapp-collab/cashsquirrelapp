@@ -1,5 +1,7 @@
 import React from 'react';
 import { isChristmas } from '../../features/season/season';
+import { MascotOutfit, type MascotOutfitName } from './MascotOutfit';
+import { useAssistantOutfit } from './assistantOutfit';
 import { PRO_GEAR_CSS, ProGearBack, ProGearDefs, ProGearFront } from './MascotProGear';
 
 export type MascotMood =
@@ -61,6 +63,12 @@ interface MascotProps {
    *  'pro-front' is the same outfit without the aura and ring behind it, for the squirrel climbing out of its ring.
    *  'headset' is the headset alone at any size (no aura, ring, star or sparkles): the formal look on computers. */
   gear?: 'none' | 'pro' | 'pro-front' | 'headset';
+  /** A plan's clothes over the unchanged squirrel (MascotOutfit): Plus's shirt, glasses and tie, Pro's suit and sunglasses.
+   *  Left out, an assistant squirrel (any gear) wears the account's plan outfit. With clothes on there is no headset:
+   *  it is the plan's character from the arrival (owner, 2026-12-05: "จะใส่หูฟังทำแปะอะไร ... แว่นดำหายไปไหน"). */
+  outfit?: MascotOutfitName | 'none';
+  /** Pro's sunglasses (default on); the member arrival draws its own pair to take off once it stands still. */
+  outfitShades?: boolean;
   /** false hides the thinking face's three trailing thought dots (owner, 2026-10-27, for เลขากระรอก's window). */
   thoughtDots?: boolean;
   /** false leaves out the typing pose's little keyboard and paper (props, not the squirrel), for a screen of the page's
@@ -218,6 +226,8 @@ export function Mascot({
   size = 120,
   viewBox = '0 0 100 100',
   gear = 'none',
+  outfit,
+  outfitShades,
   typingKit = true,
   glance = false,
   thoughtDots = true,
@@ -229,6 +239,23 @@ export function Mascot({
   const fullGear = resolvedSize >= 40;
 
   const colors = mascotColors(mood);
+  const planOutfit = useAssistantOutfit();
+  const wear = outfit === 'none' ? undefined : outfit ?? (gear !== 'none' ? planOutfit ?? undefined : undefined);
+  // With a plan outfit on, the arms wear its sleeves (owner, 2026-12-05: a suit has long sleeves): Pro's dark suit,
+  // Plus's white shirt. Only the colour of the arm strokes changes; the paws stay the squirrel's own.
+  const sleeve = wear === 'pro' ? '#3A2A22' : wear === 'plus' ? '#FBF6EF' : colors.body;
+  // A sleeve has an edge, so a dark sleeve still shows over the dark jacket (owner, 2026-12-05: "แขนหาย").
+  const sleeveEdge = wear === 'pro' ? '#120C09' : wear === 'plus' ? '#D9C6B2' : undefined;
+  const arm = (d: string, width: number | string) => (
+    <>
+      {sleeveEdge && <path d={d} stroke={sleeveEdge} strokeWidth={Number(width) + 1.4} strokeLinecap="round" />}
+      <path d={d} stroke={sleeve} strokeWidth={width} strokeLinecap="round" />
+    </>
+  );
+  // With clothes on, a resting arm is a long sleeve from the shoulder down to the paw (owner, 2026-12-05: "สูทแขนยาว ...
+  // เสื้อเชิ้ตก็แขนยาว"); without, the paw alone as always.
+  const restL = <>{wear && arm('M31.2 58.2C31.4 60.4 32.4 62.2 34 63.6', 5.6)}<circle cx="34" cy="64" r="3.5" fill={colors.body} /></>;
+  const restR = <>{wear && arm('M68.8 58.2C68.6 60.4 67.6 62.2 66 63.6', 5.6)}<circle cx="66" cy="64" r="3.5" fill={colors.body} /></>;
 
   // Animation CSS injected into a local style tag to keep tail-wagging simple, performant, and reliable
   const tailAnimationClass = animated ? 'squirrel-tail-wag' : '';
@@ -289,6 +316,7 @@ export function Mascot({
         .squirrel-accessory {
           animation: floatAcc 2s ease-in-out infinite;
         }
+        .squirrel-rest-arm { display: none; }
         .squirrel-wave-arm {
           animation: squirrelWave 0.8s ease-in-out infinite;
           transform-origin: 66px 64px;
@@ -402,7 +430,7 @@ export function Mascot({
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
       >
-        {hasGear && <><ProGearDefs uid={gearUid} />{gear === 'pro' && <g className={rigClass('body')}><ProGearBack uid={gearUid} full={fullGear} /></g>}</>}
+        {hasGear && <><ProGearDefs uid={gearUid} />{gear === 'pro' && !wear && <g className={rigClass('body')}><ProGearBack uid={gearUid} full={fullGear} /></g>}</>}
         {/* Shadow */}
         <ellipse cx="50" cy="90" rx="25" ry="5" fill="black" fillOpacity="0.08" className={rigClass('shadow')} />
 
@@ -680,48 +708,51 @@ export function Mascot({
           </>
         )}
 
+        {wear && <MascotOutfit outfit={wear} uid={gearUid} shades={outfitShades !== false} />}
+
         {/* Paws */}
         {/* Left arm */}
         <g className={rigClass('arm-l')}>
         {isTypingAction ? (
           <g className={animated ? 'squirrel-type-l' : ''}>
-            <path d="M36 61C37 65 39 68 41 70" stroke={colors.body} strokeWidth="4" strokeLinecap="round" />
+            {arm("M36 61C37 65 39 68 41 70", 4)}
             <ellipse cx="41.5" cy="71" rx="3.6" ry="2.6" fill={colors.body} />
           </g>
         ) : isCelebrateAction ? (
           <>
-            <path d="M36 60C32 55 30 50 30 46" stroke={colors.body} strokeWidth="4" strokeLinecap="round" />
+            {arm("M36 60C32 55 30 50 30 46", 4)}
             <circle cx="30" cy="44" r="4" fill={colors.body} />
           </>
         ) : action === 'idle' && mood === 'proud' ? (
-          <path d="M34 62C30 63 32 68 35 66" stroke={colors.body} strokeWidth="3.5" strokeLinecap="round" />
-        ) : (
-          <circle cx="34" cy="64" r="3.5" fill={colors.body} />
-        )}
+          <>{arm("M34 62C30 63 32 68 35 66", 3.5)}</>
+        ) : restL}
         </g>
 
         {/* Right arm */}
         <g className={rigClass('arm-r')}>
         {isTypingAction ? (
           <g className={animated ? 'squirrel-type-r' : ''}>
-            <path d="M64 61C63 65 61 68 59 70" stroke={colors.body} strokeWidth="4" strokeLinecap="round" />
+            {arm("M64 61C63 65 61 68 59 70", 4)}
             <ellipse cx="58.5" cy="71" rx="3.6" ry="2.6" fill={colors.body} />
           </g>
         ) : isWaveAction ? (
+          <>
+          <g className="squirrel-rest-arm">{restR}</g>
           <g className={animated ? 'squirrel-wave-arm' : ''}>
             {/* Waving hand path */}
-            <path d="M64 62C68 56 73 49 76 46" stroke={colors.body} strokeWidth="5" strokeLinecap="round" />
+            {arm("M64 62C68 56 73 49 76 46", 5)}
             <circle cx="76" cy="46" r="4.5" fill={colors.body} />
           </g>
+          </>
         ) : isCelebrateAction ? (
           <>
-            <path d="M64 60C68 55 70 50 70 46" stroke={colors.body} strokeWidth="4" strokeLinecap="round" />
+            {arm("M64 60C68 55 70 50 70 46", 4)}
             <circle cx="70" cy="44" r="4" fill={colors.body} />
           </>
         ) : action === 'hold-baht' ? (
           <>
             {/* Same raised arm as the other hold poses, gripping a flat Thai Baht coin. */}
-            <path d="M64 60C68 55 70 50 70 46" stroke={colors.body} strokeWidth="4" strokeLinecap="round" />
+            {arm("M64 60C68 55 70 50 70 46", 4)}
             <circle cx="75.5" cy="40" r="8.5" fill="#F4B63F" stroke="#C98A0B" strokeWidth="1.2" />
             <circle cx="75.5" cy="40" r="6.2" stroke="#E2A12A" strokeWidth="0.8" />
             <path
@@ -736,7 +767,7 @@ export function Mascot({
         ) : action === 'hold-cross' ? (
           <>
             {/* The same raised arm as hold-baht, holding up a round "no" sign: red with a white cross. */}
-            <path d="M64 60C68 55 70 50 70 46" stroke={colors.body} strokeWidth="4" strokeLinecap="round" />
+            {arm("M64 60C68 55 70 50 70 46", 4)}
             <circle cx="75.5" cy="40" r="8.5" fill="#E95454" stroke="#B83434" strokeWidth="1.2" />
             <path d="M72.4 36.9l6.2 6.2M78.6 36.9l-6.2 6.2" stroke="#FFFFFF" strokeWidth="2.1" strokeLinecap="round" />
             <circle cx="70" cy="44" r="4" fill={colors.body} />
@@ -744,14 +775,14 @@ export function Mascot({
         ) : action === 'hold-check' ? (
           <>
             {/* The same raised arm as hold-cross, holding up a round "done" sign: green with a white tick. */}
-            <path d="M64 60C68 55 70 50 70 46" stroke={colors.body} strokeWidth="4" strokeLinecap="round" />
+            {arm("M64 60C68 55 70 50 70 46", 4)}
             <circle cx="75.5" cy="40" r="8.5" fill="#3E9B5A" stroke="#2A7442" strokeWidth="1.2" />
             <path d="M71.8 40.3l2.6 2.7l5-5.4" stroke="#FFFFFF" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
             <circle cx="70" cy="44" r="4" fill={colors.body} />
           </>
         ) : isHoldAction ? (
           <>
-            <path d="M64 60C68 55 70 50 70 46" stroke={colors.body} strokeWidth="4" strokeLinecap="round" />
+            {arm("M64 60C68 55 70 50 70 46", 4)}
             <circle cx="70" cy="44" r="4" fill={colors.body} />
             {action === 'hold-coin' && (
               <circle cx="70" cy="44" r="4.5" fill="#EAB308" stroke="#B45309" strokeWidth="0.8" />
@@ -773,10 +804,8 @@ export function Mascot({
             )}
           </>
         ) : action === 'idle' && mood === 'proud' ? (
-          <path d="M66 62C70 63 68 68 65 66" stroke={colors.body} strokeWidth="3.5" strokeLinecap="round" />
-        ) : (
-          <circle cx="66" cy="64" r="3.5" fill={colors.body} />
-        )}
+          <>{arm("M66 62C70 63 68 68 65 66", 3.5)}</>
+        ) : restR}
         </g>
         </g>
 
@@ -924,7 +953,7 @@ export function Mascot({
             )}
           </>
         )}
-        {hasGear && <ProGearFront uid={gearUid} full={fullGear && gear !== 'headset'} />}
+        {hasGear && !wear && <ProGearFront uid={gearUid} full={fullGear && gear !== 'headset'} />}
         {/* The Santa hat of the Christmas theme, over the unchanged squirrel like its other outfits. */}
         {santaHat && <image className="xm-mascot-hat" href="/season/hat.svg" x="27" y="3" width="52" height="40.300" transform="rotate(-4 50 34)" />}
         </g>

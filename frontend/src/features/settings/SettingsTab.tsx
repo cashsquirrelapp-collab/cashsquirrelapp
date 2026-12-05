@@ -107,7 +107,7 @@ interface SettingsTabProps {
   /** Phones: back to the menu, drawn in this page's own terracotta header. */
   onMobileBack?: () => void;
   /** Admins: what a customer sees right after paying for Pro (the arrival, then the guide as a practice run). */
-  onPreviewAfterPay?: () => void;
+  onPreviewAfterPay?: (tier: 'pro' | 'plus') => void;
   isGroupFinance?: boolean;
   // Same value passed to InvoiceTab's `ownerId` -- the business profile (logo, name, tax ID,
   // bank account) lives in the same `issuer_profile` cloud field InvoiceTab already reads when
@@ -1328,7 +1328,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   {/* Admins only (owner, 2026-11-03: "อยากเห็นพรีวิวคู่มือหลังเติมโปร ... เป็นปุ่มไว้ที่ตั้งค่า"): the same scenes a
                       customer sees after paying, with nothing charged and the account's own guide untouched. */}
                   {onPreviewAfterPay && <Section icon={Sparkles} title={tr("สำหรับแอดมิน")} id="settings-admin">
-                    <NavRow icon={Sparkles} title={tr("ตัวอย่างหลังชำระ Pro")} desc={tr("น้องเลขามาหาหลังชำระเงิน แล้วเปิดคู่มือ 4 ขั้นแบบทดลอง ไม่มีการชำระเงินจริง")} onClick={onPreviewAfterPay} />
+                    <NavRow icon={Sparkles} title={tr("ตัวอย่างหลังชำระ Pro")} desc={tr("น้องเลขาเดินออกมาหลังชำระ Pro ไม่มีการชำระเงินจริง")} onClick={() => onPreviewAfterPay('pro')} />
+                    <NavRow icon={Sparkles} title={tr("ตัวอย่างหลังชำระ Plus")} desc={tr("น้องเลขาเดินออกมาหลังชำระ Plus ไม่มีการชำระเงินจริง")} onClick={() => onPreviewAfterPay('plus')} />
                   </Section>}
 
                   {/* The sheet and tax tools, no longer experiments (owner, 2026-11-16: "เอาเรียกมันมาใช้จริงได้เลย"): every account

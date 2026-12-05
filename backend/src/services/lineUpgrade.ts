@@ -31,20 +31,20 @@ const asset = (path: string) => lineAppLink(path)?.uri;
 // อยู่ ... เปลี่ยนเป็นการ์ดใหม่เลย"; the app's cards since 2026-12-04: "พอดีจอ ... เกรเดียนได้ ... ดูมีมูลค่า"). Each card: a top in the
 // plan's colour (Pro espresso to rust, Plus orange, Free cream) with the name, who it is for, the monthly price and what a
 // year saves, beside
-// เลขากระรอก in the plan's outfit (the app's own pictures, never redrawn); then the same comparison rows on every card
+// เลขากระรอก as the app shows it on that plan (Free plain, Plus white shirt, Pro suit; owner 2026-12-05); then the same comparison rows on every card
 // (shared/planPitch.ts PLAN_COMPARE), the button (CI orange),
 // the other periods and the fee note. The plans page is the one exception to flat colours (DESIGN.md), so the tops may blend.
 type Look = { card: string; top: { angle: string; start: string; center: string; end: string }; ink: string; soft: string; ribbon: string; ribbonInk: string;
   chip: string; chipInk: string; text: string; textSoft: string; mark: string; markInk: string; line: string; outfit: string };
-/** The outfit pictures are 520 × 515, transparent (frontend/public/plans). */
-export const PLAN_OUTFIT_RATIO = '520:515';
+/** The squirrel pictures are 520 × 520, transparent: the app's own Mascot as it looks on each plan (scripts/line-plan-squirrels). */
+export const PLAN_OUTFIT_RATIO = '1:1';
 const LOOKS: Record<'pro' | 'plus' | 'free', Look> = {
   pro: { card: '#1E110C', top: { angle: '150deg', start: '#4A2416', center: '#7A3217', end: '#C9561F' }, ink: '#FFFFFF', soft: '#F3DED2', ribbon: '#FFD166', ribbonInk: '#3A1E10',
-    chip: '#5A2A17', chipInk: '#FFD166', text: '#FFFFFF', textSoft: '#E7D5CB', mark: '#3A2418', markInk: '#FFD166', line: '#3A2418', outfit: '/plans/outfit-pro-v1.png' },
+    chip: '#5A2A17', chipInk: '#FFD166', text: '#FFFFFF', textSoft: '#E7D5CB', mark: '#3A2418', markInk: '#FFD166', line: '#3A2418', outfit: '/plans/squirrel-pro-v2.png' },
   plus: { card: '#FFFFFF', top: { angle: '150deg', start: '#FFA466', center: '#F2692C', end: '#C2441A' }, ink: '#FFFFFF', soft: '#FFF1E8', ribbon: '#FFFFFF', ribbonInk: '#C24A16',
-    chip: '#B23E16', chipInk: '#FFE3D1', text: '#1C1917', textSoft: '#57534E', mark: '#FFE3D1', markInk: '#C24A16', line: '#F3E6DD', outfit: '/plans/outfit-plus-v1.png' },
+    chip: '#B23E16', chipInk: '#FFE3D1', text: '#1C1917', textSoft: '#57534E', mark: '#FFE3D1', markInk: '#C24A16', line: '#F3E6DD', outfit: '/plans/squirrel-plus-v2.png' },
   free: { card: '#FFFFFF', top: { angle: '150deg', start: '#FFF8F2', center: '#FFE9DB', end: '#FBD3BC' }, ink: '#1C1917', soft: '#6B4A3A', ribbon: '#FFFFFF', ribbonInk: '#C24A16',
-    chip: '#FFFFFF', chipInk: '#C24A16', text: '#1C1917', textSoft: '#57534E', mark: '#FFF1E8', markInk: '#C24A16', line: '#F3E6DD', outfit: '/plans/outfit-free-v1.png' },
+    chip: '#FFFFFF', chipInk: '#C24A16', text: '#1C1917', textSoft: '#57534E', mark: '#FFF1E8', markInk: '#C24A16', line: '#F3E6DD', outfit: '/plans/squirrel-free-v2.png' },
 };
 
 function planBubble(opts: {

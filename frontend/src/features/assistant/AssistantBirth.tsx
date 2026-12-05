@@ -1,10 +1,11 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Mascot } from '../../components/mascot/Mascot';
+import MemberArrival from './MemberArrival';
 import { tr } from '../../i18n/tr';
 import './assistant.css';
 
-// The squirrel's arrival (owner, 2026-10-23). It plays only right after a payment for Pro is confirmed (App.tsx),
+// The squirrel's arrival (owner, 2026-10-23). It plays only right after a payment for Pro or Plus is confirmed (App.tsx),
 // never on ordinary visits. The owner first asked for a game feel, then turned that down: it should open like
 // OpenAI's launch for dots, formal, a secretary or an accountant arriving to help ("ไม่ใช่เกม ... ต้องดูเหมือน
 // นักบัญชี หรือเลขาที่พร้อมเข้ามาช่วย UI จะต้องทางการ").
@@ -29,6 +30,10 @@ type Props = {
   target: () => DOMRect | null;
   /** Right after paying: "ชำระเงินสำเร็จ" with a tick drawing itself first, then the door (owner, 2026-10-29). */
   paid?: boolean;
+  /** The plan just paid for, named under the tick (Plus since 2026-11-16; Pro before). */
+  tier?: Tier;
+  /** The account, so the member card can ask for its member number. */
+  accountId?: string;
   onDone: () => void;
 };
 
@@ -40,6 +45,9 @@ const TIMES = { walk: 1.2, walkFor: 1.65, jump: 2850, ready: 3500, type: 3700, l
 // the words come in, it fades away, and then the door scene starts as before (its own timing unchanged).
 // The words are fully in by 1.4 s and stay a moment to be read.
 const PAID = { leave: 2000, done: 2400, calm: 1800 };
+// After paying, the plan's own arrival plays instead of the door (MemberArrival: the member card and spotlight,
+// owner-approved 2026-12-05 "ใช่เอาตามนี้แหละ").
+type Tier = 'pro' | 'plus';
 const TWINKLE = 'M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z';
 
 /** Thai letters carry vowel and tone marks; splitting by grapheme keeps each letter whole while it types. */
@@ -67,7 +75,7 @@ function useTyping(text: string, running: boolean, instant: boolean) {
   return { typed: letters.slice(0, count).join(''), rest: letters.slice(count).join(''), done: count >= letters.length };
 }
 
-export default function AssistantBirth({ name, target, onDone, paid = false }: Props) {
+export default function AssistantBirth({ name, target, onDone, paid = false, tier = 'pro', accountId }: Props) {
   const reduce = useReducedMotion();
   const [phase, setPhase] = React.useState<Phase>(paid ? 'paid' : reduce ? 'ready' : 'arrive');
   // The door scene's clock starts once the payment's tick has been shown (at once when there is none).
@@ -113,7 +121,7 @@ export default function AssistantBirth({ name, target, onDone, paid = false }: P
   // Focus moves into the dialog so screen readers announce it; nothing in it can be pressed.
   React.useEffect(() => { stageRef.current?.focus({ preventScroll: true }); }, []);
   React.useEffect(() => {
-    if (!started) return;
+    if (!started || paid) return;
     const timers = reduce
       ? [window.setTimeout(finish, 3200)]
       : [
@@ -126,12 +134,14 @@ export default function AssistantBirth({ name, target, onDone, paid = false }: P
         window.setTimeout(finish, TIMES.safety), // a safety net if the flight never reports back
       ];
     return () => { timers.forEach(timer => window.clearTimeout(timer)); };
-  }, [started, finish, fly, reduce]);
+  }, [started, finish, fly, reduce, paid]);
 
   const ready = phase === 'ready' || phase === 'leave' || phase === 'open' || phase === 'fly';
   const greeting = name ? tr("สวัสดีครับ คุณ{0}", name) : tr("สวัสดีครับ");
   const line = useTyping(greeting, typing, !!reduce);
   const showWords = phase === 'ready' || (reduce && phase !== 'fly');
+
+  if (paid && started) return <MemberArrival tier={tier} name={name} accountId={accountId} target={target} onDone={finish} />;
 
   return (
     <div ref={stageRef} tabIndex={-1} className={`kb-stage is-${phase}${reduce ? ' is-calm' : ''}`} role="dialog" aria-modal="true" aria-label={tr("เลขากระรอกพร้อมช่วยงานคุณแล้ว")}>
@@ -144,7 +154,7 @@ export default function AssistantBirth({ name, target, onDone, paid = false }: P
             <path className="kb-paid-tick" d="M29 49.5 L42 62.5 L67 35.5" pathLength={100} />
           </svg>
           <h2>{tr('ชำระเงินสำเร็จ')}</h2>
-          <p>{tr('เปิดสิทธิ์ Pro ให้บัญชีนี้แล้ว')}</p>
+          <p>{tier === 'plus' ? tr('เปิดสิทธิ์ Plus ให้บัญชีนี้แล้ว') : tr('เปิดสิทธิ์ Pro ให้บัญชีนี้แล้ว')}</p>
         </div>
       ) : (
       <div className="kb-center">
