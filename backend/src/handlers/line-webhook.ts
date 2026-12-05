@@ -213,6 +213,12 @@ async function answerFollow(event: LineEvent, accessToken: string): Promise<void
   if (!(await findUserByLineId(lineUserId))) {
     const { sheetsForNewcomers } = await import('../services/lineSheetCards.js');
     await reply(accessToken, event.replyToken, buildLineHello({ liffId: process.env.LIFF_ID, signup: lineSignupOn(), sheets: sheetsForNewcomers() }));
+  } else {
+    // A linked chat added again (owner, 2026-12-05: "เวลาแอดข้อความจะต้องขึ้นการ์ด"): its welcome card, and the members'
+    // menu again, since LINE drops a chat's own menu when it is blocked.
+    await reply(accessToken, event.replyToken, [await welcomeAfterLink(lineUserId)]);
+    forgetLineMenu(lineUserId);
+    await syncMenu(lineUserId);
   }
   await markDone(event.webhookEventId!);
 }

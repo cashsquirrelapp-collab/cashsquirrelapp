@@ -30,7 +30,9 @@ import { supportLineUrl } from '../../../shared/support.js';
 // left the menu (typing it still works) and ติดต่อซัพพอร์ต takes its whole tile, opening the support LINE account
 // (shared/support.ts); until that account is set, the tile answers in the chat. The support link is part of the name, so
 // setting it publishes the menu again.
-export const MENU_VERSION = '2026-12-04t';
+// 2026-12-05 (owner: "ให้เหลือแค่ปุ่มเดียว"): the guest menu is one tile, เริ่มใช้งาน, across the whole menu (scripts/line-menu/
+// guest.html); a new version name so LINE gets the new guest menu as its default.
+export const MENU_VERSION = '2026-12-05a';
 // With sign-up in LINE on (LINE_SIGNUP, owner 2026-11-13), a chat without an account gets its own small menu as LINE's
 // default: เริ่มใช้งาน, คุยกับเลขา (answered with the connect-first card since 2026-11-15), รู้จักกระรอก. Every linked chat then
 // gets the members' menu attached to it (its pictures unchanged). With sign-up off, nothing changes.
@@ -43,7 +45,7 @@ const CHRISTMAS_UNTIL = Date.parse('2026-12-28T00:00:00+07:00');
 export const menuSeason = (now = Date.now()): 'christmas' | '' => (now >= CHRISTMAS_FROM && now < CHRISTMAS_UNTIL ? 'christmas' : '');
 const tag = (now?: number) => `${MENU_VERSION}${supportLineUrl() ? ' s' : ''}${menuSeason(now) ? ' xmas' : ''}`;
 const nameOf = (kind: MenuKind, now?: number) => ({ everyone: `กระรอกตุนเงิน ทุกบัญชี ${tag(now)}`, admin: `กระรอกตุนเงิน แอดมิน ${tag(now)}`, guest: `กระรอกตุนเงิน ยังไม่สมัคร ${MENU_VERSION}` })[kind];
-const imageOf = (kind: MenuKind, now?: number) => (kind === 'guest' ? '/line/richmenu-guest-2026-11-13.jpg' : menuSeason(now) ? '/line/richmenu-members-xmas-2026-12-04.jpg' : '/line/richmenu-members-2026-12-04.jpg');
+const imageOf = (kind: MenuKind, now?: number) => (kind === 'guest' ? '/line/richmenu-guest-2026-12-05.jpg' : menuSeason(now) ? '/line/richmenu-members-xmas-2026-12-04.jpg' : '/line/richmenu-members-2026-12-04.jpg');
 /** The tile the guest menu's คุยกับเลขา sends (line-webhook.ts answers it with the connect-first card). */
 export const GUEST_CHAT_TEXT = 'คุยกับเลขา';
 type MenuIds = Record<'everyone' | 'admin', string> & { guest?: string };
@@ -57,9 +59,7 @@ export function menuPayload(kind: MenuKind, liffId: string) {
   if (kind === 'guest') {
     // 2500x843, LINE's compact size: the chat stays in view for someone who is only looking.
     return { size: { width: 2500, height: 843 }, selected: true, name: nameOf('guest'), chatBarText: 'เริ่มใช้งาน', areas: [
-      { bounds: { x: 0, y: 0, width: 1336, height: 843 }, action: { type: 'uri', label: 'เริ่มใช้งาน', uri: `https://liff.line.me/${liffId}?start=1` } },
-      { bounds: { x: 1336, y: 0, width: 1164, height: 421 }, action: { type: 'message', label: 'คุยกับเลขา', text: GUEST_CHAT_TEXT } },
-      { bounds: { x: 1336, y: 421, width: 1164, height: 422 }, action: { type: 'uri', label: 'รู้จักกระรอก', uri: appOrigin() } },
+      { bounds: { x: 0, y: 0, width: 2500, height: 843 }, action: { type: 'uri', label: 'เริ่มใช้งาน', uri: `https://liff.line.me/${liffId}?start=1` } },
     ] };
   }
   const liff = (path: string) => `https://liff.line.me/${liffId}?openPath=${encodeURIComponent(path)}`;
