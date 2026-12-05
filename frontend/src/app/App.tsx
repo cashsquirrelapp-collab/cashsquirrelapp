@@ -3858,8 +3858,9 @@ export default function App() {
           {!session.isGuest && expenses.length > 0 && (
             <Suspense fallback={null}>
               <SubstituteReceiptKeeper expenses={expenses} settings={settings} enabled={loadedFinanceOwner === financeOwner}
-                // A shared workspace signs with the names set in it (each member's own name would remake every file in turn).
-                ownName={financeGroupId ? '' : routeContext?.profile.displayName || session?.user?.email?.split('@')[0] || ''} />
+                // A shared workspace signs with the names set in it (each member's own name would remake every file in turn); a personal
+                // one waits for the account's real name (the e-mail name first, then the real one, made a second copy).
+                ownName={financeGroupId || routeContext?.userId !== session?.user?.id ? '' : routeContext?.profile.displayName || ''} />
             </Suspense>
           )}
           {!session.isGuest && loadedFinanceOwner !== financeOwner && cloudSyncStatus !== 'failed' && activeTab !== 'feedback' && activeTab !== 'assistant'

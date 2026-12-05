@@ -55,6 +55,8 @@ interface VaultApi {
   promptAfterPayment: (job: Job) => void;
   remove: (file: VaultFile) => void;
   /** Deletes without asking: only files the app made by itself (a substitute receipt no longer needed). */
+  /** Reads the list again from the server (another device may have added files) and returns it. */
+  reload: () => Promise<VaultFile[]>;
   removeQuietly: (file: VaultFile) => Promise<void>;
   /** Several at once after one confirm (owner, 2026-12-05); `after` runs once the deletes are done. */
   removeMany: (files: VaultFile[], after?: () => void) => void;
@@ -115,6 +117,12 @@ export function VaultProvider({ financeKey, available, tier, jobs, expenses, onU
     });
   }, [financeKey, triggerConfirm, triggerAlert]);
 
+  const reload = React.useCallback(async () => {
+    const list = await listVault(financeKey);
+    setFiles(list);
+    return list;
+  }, [financeKey]);
+
   const removeQuietly = React.useCallback(async (file: VaultFile) => {
     await deleteVault(financeKey, file.id);
     setFiles(list => list.filter(item => item.id !== file.id));
@@ -173,7 +181,7 @@ export function VaultProvider({ financeKey, available, tier, jobs, expenses, onU
     // Only worth asking when the workspace can actually keep the file.
     // 1% is e-WHT: there is no certificate to ask for (see isEWhtJob).
     promptAfterPayment: job => { if (available && freeLeft !== 0 && jobWhtAmount(job) > 0 && !isEWhtJob(job) && job.wht50NotNeeded !== true) setPaidPrompt(job); },
-    remove, removeQuietly, removeMany, update, attachToExpense,
+    remove, removeQuietly, reload, removeMany, update, attachToExpense,
   };
   // เลขา's attach card hands over the file sent in the chat (2026-10-31): open the upload window with it and its link.
   const jobsRef = React.useRef(jobs); jobsRef.current = jobs;

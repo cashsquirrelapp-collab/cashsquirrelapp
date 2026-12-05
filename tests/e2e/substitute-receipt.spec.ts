@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { textOverlapIssues } from './textOverlap';
+import { storedReceiptFileName, substituteReceiptFromExpense } from '../../shared/substituteReceipt';
 
 // ใบรับรองแทนใบเสร็จรับเงิน (owner, 2026-12-06): every expense has one made by itself ("ต้องทำให้เขาอัตโนมัติ"); the
 // account's own name is payer and approver (one person may be both); nobody has to type; plain black on white. The
@@ -43,7 +44,12 @@ async function open(page: Page, path: string, { width = 1280, height = 860, sign
   });
   await page.setViewportSize({ width, height });
   await page.goto(path);
-  return { saved, uploads };
+  const deleted: string[] = [];
+  await page.route('**/api/vault', route => {
+    if (route.request().method() === 'POST') { deleted.push(route.request().postDataJSON().id); return route.fulfill({ json: { ok: true } }); }
+    return route.fulfill({ json: { files: files.filter(file => !deleted.includes(file.id)) } });
+  });
+  return { saved, uploads, deleted };
 }
 const dialog = (page: Page) => page.getByTestId('substitute-receipt-dialog');
 const shot = async (page: Page, name: string) => { if (process.env.SHOT_DIR) { await page.waitForTimeout(800); await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png` }); } };
@@ -127,4 +133,16 @@ test('the app keeps a receipt in the vault by itself for an expense without one;
   await page.keyboard.press('Escape');
   await page.locator('table tbody tr[data-expense-id="exp-2"]').click();
   await expect(page.getByTestId('substitute-receipt-row')).toContainText('มีใบเสร็จแล้ว');
+});
+
+test('one receipt per expense: copies already kept are cleaned up to a single file, nothing new is added', async ({ page }) => {
+  const name = storedReceiptFileName(substituteReceiptFromExpense(expense, undefined, expense.date, 'นภัส ตัวอย่าง'));
+  const copy = (id: string, fileName: string) => ({ id, kind: 'expense', jobId: 'exp-1', jobName: expense.name, client: null, fileName, mimeType: 'application/pdf', sizeBytes: 90000, createdAt: new Date().toISOString() });
+  const bill = { id: 'vf-bill', kind: 'expense', jobId: 'exp-2', jobName: lunch.name, client: null, fileName: 'bill.jpg', mimeType: 'image/jpeg', sizeBytes: 1000, createdAt: new Date().toISOString() };
+  const { uploads, deleted } = await open(page, '/incomeExpense', { auto: true, files: [copy('c1', name), copy('c2', name), copy('c3', 'ใบรับรองแทนใบเสร็จ-ค่าวินมอเตอร์ไซค์-old00.pdf'), bill] });
+  await expect.poll(() => [...deleted].sort(), { timeout: 20000 }).toEqual(['c2', 'c3']);
+  await page.waitForTimeout(3500);
+  expect(uploads).toHaveLength(0);
+  await page.locator('table tbody tr[data-expense-id="exp-1"]').click();
+  await expect(page.getByTestId('expense-slips')).toContainText('สลิป / ใบเสร็จ (1)');
 });

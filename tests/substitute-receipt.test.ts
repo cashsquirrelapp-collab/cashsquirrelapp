@@ -122,3 +122,16 @@ test('the vault keeps one current receipt for every expense without a receipt of
   // No name anywhere (a shared workspace with no names set): nothing is made.
   assert.equal(planStoredReceipts(expenses, files, undefined, '', '2025-01-01').make.length, 0);
 });
+
+test('one per expense: extra copies (same receipt kept twice, or older ones) are removed, the current one stays', () => {
+  const expense = { id: 'a', name: 'ค่าวิน', amount: 40, date: '2026-12-05' };
+  const name = storedReceiptFileName(substituteReceiptFromExpense(expense, undefined, expense.date, 'นภัส'));
+  const files = [
+    { id: 'k1', kind: 'expense', jobId: 'a', fileName: name },
+    { id: 'k2', kind: 'expense', jobId: 'a', fileName: name },
+    { id: 'k3', kind: 'expense', jobId: 'a', fileName: 'ใบรับรองแทนใบเสร็จ-ค่าวิน-2026-12-05-old00.pdf' },
+  ];
+  const plan = planStoredReceipts([expense], files, undefined, 'นภัส', '2025-01-01');
+  assert.equal(plan.make.length, 0);
+  assert.deepEqual(plan.drop.map(file => file.id), ['k2', 'k3']);
+});

@@ -138,7 +138,9 @@ export function planStoredReceipts<E extends ReceiptExpense, F extends KeptFile>
     const receipt = substituteReceiptFromExpense(expense, signers, expense.date, ownName);
     if (substituteReceiptMissing(receipt).length) continue;
     const fileName = storedReceiptFileName(receipt);
-    if (kept.some(file => file.fileName === fileName)) { plan.drop.push(...kept.filter(file => file.fileName !== fileName)); continue; }
+    // One per expense (owner, 2026-12-06: "แนบแค่อันเดียวก็พอ"): the current one stays, every other copy goes.
+    const current = kept.find(file => file.fileName === fileName);
+    if (current) { plan.drop.push(...kept.filter(file => file !== current)); continue; }
     plan.make.push({ expense, receipt, fileName, replace: kept });
   }
   return plan;

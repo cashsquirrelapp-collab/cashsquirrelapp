@@ -319,6 +319,7 @@ export function SubstituteReceiptKeeper({ expenses, settings, ownName, enabled }
   const running = React.useRef(false);
   const stopped = React.useRef(false);
   const failed = React.useRef(new Set<string>());
+  const tabId = React.useRef(Math.random().toString(36).slice(2));
   const automated = typeof navigator !== 'undefined' && navigator.webdriver && localStorage.getItem('krarok.autoReceipts') !== '1';
   const on = enabled && !automated && Boolean(vault?.available && vault.ready);
 
@@ -328,11 +329,19 @@ export function SubstituteReceiptKeeper({ expenses, settings, ownName, enabled }
       if (running.current) return;
       running.current = true;
       const pause = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms));
+      // One browser tab at a time; another device is caught by reading the list again before each new file.
+      const LOCK = 'krarok.receiptKeeper';
+      const lockedElsewhere = () => { const at = Number(localStorage.getItem(LOCK) || 0); return at > Date.now() - 20_000 && localStorage.getItem(`${LOCK}.tab`) !== tabId.current; };
+      if (lockedElsewhere()) { running.current = false; return; }
+      const hold = () => { localStorage.setItem(LOCK, String(Date.now())); localStorage.setItem(`${LOCK}.tab`, tabId.current); };
       try {
+        let fresh: Awaited<ReturnType<NonNullable<typeof vault>['reload']>> | null = null;
         for (let round = 0; round < 500 && !stopped.current; round += 1) {
+          hold();
           const { expenses: list, settings: now, ownName: name, vault: box } = latest.current;
           if (!box?.available || !box.ready) break;
-          const plan = planStoredReceipts(list, box.files, now.receiptSigners, name, storedReceiptsSince(toLocalDateKey()));
+          const plan = planStoredReceipts(list, fresh ?? box.files, now.receiptSigners, name, storedReceiptsSince(toLocalDateKey()));
+          fresh = null;
           const drop = plan.drop.find(file => !failed.current.has(file.id));
           if (drop) {
             try { await box.removeQuietly(drop); } catch { failed.current.add(drop.id); }
@@ -341,6 +350,12 @@ export function SubstituteReceiptKeeper({ expenses, settings, ownName, enabled }
           }
           const next = plan.make.find(item => !failed.current.has(item.expense.id));
           if (!next) break;
+          // Read the list again first: if another device kept this receipt meanwhile, plan again instead of adding a copy.
+          try {
+            const now2 = await box.reload();
+            const again = planStoredReceipts(list, now2, now.receiptSigners, name, storedReceiptsSince(toLocalDateKey()));
+            if (!again.make.some(item => item.expense.id === next.expense.id && item.fileName === next.fileName)) { fresh = now2; continue; }
+          } catch { /* plan with what is known */ }
           try {
             const blob = await renderSubstituteReceiptPdf([next.receipt], { scale: 1.5, quality: 0.75 });
             const result = await box.attachToExpense({ id: next.expense.id, name: next.expense.name }, [new File([blob], next.fileName, { type: 'application/pdf' })]);
