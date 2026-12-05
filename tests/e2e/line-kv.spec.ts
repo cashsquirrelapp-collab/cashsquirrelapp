@@ -33,7 +33,7 @@ async function open(page: Page, path: string, { width = 1280, height = 820, pro 
 const kv = (page: Page) => page.getByTestId('line-kv');
 const shot = async (page: Page, name: string) => { if (process.env.SHOT_DIR) { await page.waitForTimeout(1200); await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png` }); } };
 
-for (const size of [{ name: 'computer', width: 1280, height: 820 }, { name: 'ipad', width: 820, height: 1180 }, { name: 'phone', width: 390, height: 844 }, { name: 'small-phone', width: 360, height: 640 }]) {
+for (const size of [{ name: 'computer', width: 1280, height: 820 }, { name: 'big-computer', width: 1920, height: 1080 }, { name: 'ipad', width: 820, height: 1180 }, { name: 'phone', width: 390, height: 844 }, { name: 'small-phone', width: 360, height: 640 }]) {
   test(`${size.name}: an account without LINE gets the invitation; it fits and no text overlaps`, async ({ page }) => {
     await open(page, '/dashboard?kv=pro', size);
     await expect(kv(page)).toBeVisible({ timeout: 8000 });
@@ -43,6 +43,8 @@ for (const size of [{ name: 'computer', width: 1280, height: 820 }, { name: 'ipa
     const box = await kv(page).boundingBox();
     expect(box!.x).toBeGreaterThanOrEqual(0); expect(box!.y).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(size.width); expect(box!.y + box!.height).toBeLessThanOrEqual(size.height);
+    // Computers: not too big (owner, 2026-12-06: "มันใหญ่ไป"), at most 70% of the screen's height.
+    if (size.width >= 1024) expect(box!.height).toBeLessThanOrEqual(size.height * 0.72);
     expect(await textOverlapIssues(page)).toEqual([]);
     await shot(page, `line-kv-${size.name}`);
   });

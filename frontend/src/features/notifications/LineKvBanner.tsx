@@ -17,7 +17,13 @@ import './lineKv.css';
 const W = 400;
 const H = 592; // the card (520) and the button under it
 const ROOM = 60; // ✕ and the floating bubbles reach past the edges
-const fitScale = () => Math.min(1.3, (window.innerWidth - ROOM) / W, (window.innerHeight - ROOM) / H);
+// Computers (a screen wider than it is tall, 1024 px and up) keep it about phone size and never more than 70% of the
+// height (owner, 2026-12-06: "UI ในคอมแบนเนอร์ที่ขึ้นมาเด้งมามันใหญ่ไป"); phones and upright iPads let it grow.
+const fitScale = () => {
+  const computer = window.innerWidth >= 1024 && window.innerWidth > window.innerHeight;
+  const max = computer ? Math.min(0.95, (window.innerHeight * 0.7) / H) : 1.3;
+  return Math.min(max, (window.innerWidth - ROOM) / W, (window.innerHeight - ROOM) / H);
+};
 
 const CHIPS = [
   { icon: Camera, text: 'ส่งสลิป' },
