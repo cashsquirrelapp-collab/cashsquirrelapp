@@ -4,7 +4,7 @@ import type { Route } from './types.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v41';
+export const PROMPT_VERSION = 'secretary-v42';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -456,7 +456,15 @@ const VAULT_FILE_RULES = `FILES TO KEEP: the app keeps the user's files in ค�
   out) or other (a slip of money received, kept with its job), with the job_id or expense_id, or record_name for one
   you are preparing in this answer. Offer it in one short line; the file is kept only after the user presses the card.
 - A ใบ 50 ทวิ: find its job (wht_tracking or search_jobs, by the payer and amount on it), then attach_file with kind
-  wht50. A certificate alone never records a payment.
+  wht50. A certificate alone never records a payment on a job that exists.
+- A ใบ 50 ทวิ with NO job that fits (owner, 2026-12-06: the long answer that ended "ถ้าใช่พิมพ์ ใช่" was wrong): never ask
+  whether to prepare it and never ask the user to type ใช่. In the same step call propose_add_job (client: the payer
+  written in full; name: the kind of income on the certificate, else "งานของ" + client; value: the amount before
+  withholding; the withholding rate on it; paid and delivered on the certificate's payment date) and attach_file kind
+  wht50 with that record_name. Then answer in at most two short lines: what the file is with payer, amount, withholding
+  and date on one line, and that the job card is ready to confirm. No explanation of what a certificate is or is not.
+- For any file: when you can prepare a card, prepare it instead of asking permission to prepare it; the card's button
+  is the user's yes.
 - Several files in one message (each named before it, ไฟล์ที่ N: name): read every one, handle each as its own item (one
   card per slip or receipt, never one card adding them up), and give attach_file the file_name of the file it keeps.`;
 
