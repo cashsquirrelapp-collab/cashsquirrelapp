@@ -53,35 +53,45 @@ for (const device of [{ name: 'computer', width: 1440, height: 900 }, { name: 'i
     const yearly = guide.getByTestId('tax-guide-pnd90');
     await expect(yearly).toContainText('ต้องยื่น');
     await expect(yearly).toContainText('ภ.ง.ด.90 (ภาษีสิ้นปี)');
-    await expect(yearly).toContainText(/เปิดให้ยื่น 1 ม\.ค\. 2570 ถึง 31 มี\.ค\. 2570/);
+    await expect(yearly).toContainText('1 ม.ค. 2570');
+    await expect(yearly).toContainText('31 มี.ค. 2570');
     await expect(yearly).toContainText('กรมสรรพากรยังไม่ประกาศ');
     await expect(guide.getByTestId('tax-guide-no-half')).toContainText('ไม่ต้องยื่น');
     // 480,000 received, 14,400 withheld: 100,000 flat and 60,000 personal leave 320,000; tax 9,500; 4,900 back.
     const estimate = guide.getByTestId('tax-guide-estimate');
-    await expect(yearly.getByTestId('tax-guide-figure')).toContainText('ได้เงินคืนโดยประมาณ');
+    await expect(yearly.getByTestId('tax-guide-figure')).toContainText('ได้คืน');
     await expect(yearly.getByTestId('tax-guide-figure')).toContainText('4,900');
     await expect(estimate).toContainText('320,000');
     await expect(estimate).toContainText('9,500');
-    // 50 ทวิ still missing for the three jobs that had tax withheld.
-    // The boxes under the answer are sorted into four groups (owner, 2026-12-06: "ไม่กระจัดกระจาย ไม่ลบ"); each is checked for overlap.
-    await expect(guide.getByTestId('tax-tabs').getByRole('tab')).toHaveText(['ตัวเลขของฉัน', 'เตรียมตัวและเอกสาร', 'ยื่นและจ่าย', 'ความรู้ภาษี']);
+    // Design C (owner, 2026-12-06: "เอาแบบ C ทำเลย"): four tiles with one number each; 50 ทวิ still missing for three jobs.
+    await expect(guide.getByTestId('tax-tile-docs')).toContainText('ขาด 3 ใบ');
     await expect(guide.getByTestId('tax-guide-vat')).toContainText('ยังไม่ต้องจด VAT');
-    await expect(guide.getByTestId('tax-guide-compare')).toContainText('ได้เงินคืนประมาณ');
-    const shotTab = async (id: string) => {
+    await expect(guide.getByTestId('tax-guide-settings')).toBeVisible();
+    const check = async (id: string) => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
       expect(await textOverlapIssues(page)).toEqual([]);
-      if (process.env.SHOT_DIR) { await page.setViewportSize({ width: device.width, height: 1800 }); await page.waitForTimeout(700); await guide.screenshot({ path: path.join(process.env.SHOT_DIR, `tax-${device.name}-${id}.png`) }); await page.setViewportSize(device); }
+      if (process.env.SHOT_DIR) { await page.setViewportSize({ width: device.width, height: 2200 }); await page.waitForTimeout(700); await guide.screenshot({ path: path.join(process.env.SHOT_DIR, `tax-${device.name}-${id}.png`) }); await page.setViewportSize(device); }
     };
-    await shotTab('numbers');
-    await guide.getByTestId('tax-tab-prepare').click();
+    await check('closed');
+    // The folded parts: each tile or the hero opens its part; nothing that was on the page is gone.
+    await guide.getByTestId('tax-tiles').getByRole('button', { name: 'ดูรายละเอียด' }).click();
+    await expect(guide.getByTestId('tax-guide-compare')).toContainText('ได้เงินคืนประมาณ');
+    await expect(guide.getByTestId('tax-guide-income')).toContainText('480,000');
+    await guide.getByTestId('tax-tile-docs').getByRole('button', { name: 'ดูใบที่ขาด' }).click();
     await expect(guide.getByTestId('tax-guide-steps')).toContainText('ยังขาด 3 ใบ');
-    await shotTab('prepare');
-    await guide.getByTestId('tax-tab-file').click();
+    await guide.getByTestId('tax-hero-filing').click();
     await expect(guide.getByTestId('tax-guide-filing').getByRole('link', { name: /เปิดเว็บยื่นภาษี/ })).toHaveAttribute('href', 'https://efiling.rd.go.th/rd-cms/');
-    await shotTab('file');
-    await guide.getByTestId('tax-tab-learn').click();
-    await shotTab('learn');
-    // The words are explained on a tap.
+    await expect(guide.getByTestId('tax-guide-money')).toBeVisible();
+    await check('open');
+    // อยากรู้เพิ่ม: one box at a time; the words are explained on a tap.
+    await guide.getByTestId('tax-learn-forms').click();
+    await expect(guide.getByTestId('tax-guide-forms')).toBeVisible();
+    await guide.getByTestId('tax-learn-examples').click();
+    await expect(guide.getByTestId('tax-guide-forms')).toHaveCount(0);
+    await expect(guide.getByTestId('tax-guide-examples')).toBeVisible();
+    await guide.getByTestId('tax-learn-terms').click();
+    await expect(guide.getByTestId('tax-guide-terms')).toBeVisible();
+    await check('learn');
     await guide.getByTestId('tax-guide-terms').getByRole('tab', { name: 'ค่าลดหย่อน' }).click();
     await expect(guide.getByTestId('tax-guide-terms')).toContainText('รายการที่กฎหมายให้นำมาหักก่อนคิดภาษี');
   });
@@ -216,7 +226,7 @@ test('the page like the owner\'s reference: ภ.ง.ด.94 and ภ.ง.ด.90 si
   await settingsCard.getByRole('menuitem', { name: /ประกันสังคม/ }).click();
   await settingsCard.getByRole('textbox', { name: 'ประกันสังคม' }).fill('9000');
   await expect.poll(() => saves.some(body => body.includes('"socialSecurity":9000'))).toBe(true);
-  await guide.getByTestId('tax-tab-learn').click();
+  await guide.getByTestId('tax-learn-examples').click();
   await expect(guide.getByTestId('tax-guide-examples')).toContainText('รายได้ครึ่งปีแรก 200,000 บาท');
   expect(await textOverlapIssues(page)).toEqual([]);
 });
@@ -266,12 +276,13 @@ test('computers: the real filing with the account\'s figures, paying or money ba
   const shop = { ...business, income: 'own_business' };
   await open(page, { width: 1440, height: 900 }, settings({ business: shop }), [job('s1', 'งานต้นปี', 1_500_000, '2026-03-10', 0), job('s2', 'งานปลายปี', 500_000, '2026-10-05', 0)]);
   const guide = page.getByTestId('tax-guide');
-  await guide.getByTestId('tax-tab-file').click();
+  await guide.getByTestId('tax-hero-filing').click();
   await expect(guide.getByTestId('tax-guide-filing')).toContainText('2,000,000');
   await expect(guide.getByTestId('tax-guide-filing')).toContainText('ใส่ภาษีที่จ่ายตอนยื่น ภ.ง.ด.94');
   await expect(guide.getByTestId('tax-guide-money')).toContainText('ผ่อนได้ 3 งวด');
-  await guide.getByTestId('tax-tab-learn').click();
+  await guide.getByTestId('tax-learn-forms').click();
   await expect(guide.getByTestId('tax-forms-mine')).toContainText('เปิดกิจการ');
+  await guide.getByTestId('tax-learn-ask').click();
   await guide.getByTestId('tax-guide-ask-box').getByRole('button', { name: 'ยื่นผิดแก้ได้ไหม' }).click();
   await expect(guide.getByTestId('tax-guide-ask-box')).toContainText('ยื่นแบบเพิ่มเติมได้');
   // Typing one's own question lands in เลขา's chat as a draft; nothing is sent.

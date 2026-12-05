@@ -471,12 +471,84 @@ button.tr-tick { cursor: pointer; }
 
 /* Computers and iPads, 2026-12-06 (owner: "จัดหน้าภาษีให้มันเป็นระเบียบ ... ไม่กระจัดกระจาย"): the boxes under the answer are
    sorted into four groups, one shown at a time. */
-.tg-tabs { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--border); border-radius: 14px; background: var(--faint); }
-.tg-tabs > button { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font: inherit; font-size: 14.5px; font-weight: 600; line-height: 1.5; white-space: nowrap; cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease; }
-.tg-tabs > button svg { flex: none; }
-.tg-tabs > button:hover { color: var(--text); }
-.tg-tabs > button.is-on { background: var(--white); color: var(--tg-orange-text); box-shadow: 0 1px 3px rgba(28, 25, 23, 0.12); }
-.tg-tabs > button:focus-visible { outline: 2px solid var(--tg-orange-text); outline-offset: 2px; }
-.tg-panel { display: flex; flex-direction: column; gap: 16px; }
+/* Design C (owner, 2026-12-06): the answer big on top, four tiles, the working beside the settings, the rest folded. */
+.tg-hero2 { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.tg-hero2-main { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 32px; align-items: center; padding: 28px 32px; }
+.tg-hero2-words { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tg-hero2-label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 13.5px; font-weight: 500; line-height: 1.6; color: var(--muted); }
+.tg-hero2-label > svg { flex: none; }
+.tg-pill.is-must { background: var(--tg-cream); color: var(--tg-rust); }
+.tg-pill.is-check { background: var(--tg-warn-bg); color: var(--tg-warn); }
+.tg-hero2-fig { display: flex; flex-direction: column; gap: 2px; }
+.tg-hero2-fig b { font-size: 52px; font-weight: 600; line-height: 1.2; letter-spacing: -0.015em; color: var(--text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tg-hero2-fig.is-good b { color: var(--tg-income); }
+.tg-hero2-fig.is-due b { color: var(--tg-expense); }
+.tg-hero2-fig span { font-size: 13px; line-height: 1.6; color: var(--muted); }
+.tg-hero2-why { margin: 0; font-size: 14px; line-height: 1.65; color: var(--muted); max-width: 72ch; }
+.tg-hero2-facts { display: flex; flex-wrap: wrap; gap: 12px 32px; margin: 8px 0 0; }
+.tg-hero2-facts > div { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.tg-hero2-facts dt { font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+.tg-hero2-facts dd { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.55; color: var(--text); font-variant-numeric: tabular-nums; }
+.tg-hero2-facts dd.is-soft { font-size: 13.5px; font-weight: 500; color: var(--muted); }
+.tg-hero2-facts dd.is-must { color: var(--tg-rust); }
+.tg-hero2-act { display: flex; flex-direction: column; gap: 10px; }
+.tg-hero2-act > button { justify-content: center; width: 100%; }
+.tg-hero2-half { display: flex; flex-direction: column; gap: 6px; padding: 18px 32px 22px; border-top: 1px solid var(--border); background: var(--faint); }
+.tg-hero2-half-body { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.tg-hero2-half .tg-fig { flex: none; min-width: 220px; padding: 10px 16px; background: var(--white); }
+.tg-hero2-half .tg-fig b { font-size: 26px; }
+
+.tg-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.tg-tile { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 18px 20px; border: 1px solid var(--border); border-radius: 20px; background: var(--white); }
+.tg-tile.is-must { border-color: rgba(230, 95, 43, 0.35); }
+.tg-tile-label { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
+.tg-tile-num { font-size: 26px; font-weight: 600; line-height: 1.3; color: var(--text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tg-tile.is-must .tg-tile-num { color: var(--tg-rust); }
+.tg-tile .tg-bar { margin: 4px 0 2px; }
+.tg-tile-more { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; margin-top: auto; padding: 6px 0 0; border: 0; background: none; color: var(--tg-orange-text); font: inherit; font-size: 13.5px; font-weight: 500; line-height: 1.6; cursor: pointer; }
+.tg-tile-more:hover { text-decoration: underline; }
+
+.tg-work { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.tg-calc2 dl { display: grid; gap: 0; margin: 0; }
+.tg-calc2 dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--faint); }
+.tg-calc2 dl > div:last-child { border-bottom: 0; }
+.tg-calc2 dt { font-size: 13.5px; line-height: 1.6; color: var(--muted); }
+.tg-calc2 dd { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tg-calc2 dd.is-good { color: var(--tg-income); }
+.tg-calc2 dl > div.is-strong { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--border); }
+.tg-calc2 dl > div.is-strong dt, .tg-calc2 dl > div.is-strong dd { color: var(--text); font-weight: 600; }
+.tg-calc2-part { display: flex; flex-direction: column; gap: 4px; }
+.tg-calc2-part + .tg-calc2-part { padding-top: 12px; border-top: 1px dashed var(--border); }
+
+.tg-more-list { display: flex; flex-direction: column; gap: 12px; }
+.tg-more { border: 1px solid var(--border); border-radius: 20px; background: var(--white); scroll-margin-top: 16px; }
+.tg-more-head { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 20px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; border-radius: 20px; }
+.tg-more-head:focus-visible { outline: 2px solid var(--tg-orange-text); outline-offset: 2px; }
+.tg-more-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 9px; background: var(--faint); color: var(--muted); }
+.tg-more-title { flex: 1 1 auto; min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.5; }
+.tg-more-aside { flex: none; max-width: 45%; font-size: 13.5px; line-height: 1.5; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.tg-more-aside.is-must { color: var(--tg-rust); font-weight: 600; }
+.tg-more-chev { flex: none; color: var(--muted); transition: transform 0.2s ease; }
+.tg-more.is-open .tg-more-chev { transform: rotate(180deg); }
+.tg-more-body { display: flex; flex-direction: column; gap: 16px; padding: 4px 16px 16px; }
 .tg-pair.is-even { align-items: stretch; }
-.tg-panel .tg-vat, .tg-panel .tg-line { align-content: start; }
+
+.tg-learn { display: flex; flex-direction: column; gap: 12px; }
+.tg-learn-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tg-learn-label { margin-right: 4px; font-size: 13px; line-height: 1.6; color: var(--muted); }
+.tg-learn-chips > button { padding: 5px 14px; border: 1px solid var(--border); border-radius: 999px; background: var(--white); color: var(--text); font: inherit; font-size: 13.5px; line-height: 1.6; cursor: pointer; }
+.tg-learn-chips > button:hover { background: var(--faint); }
+.tg-learn-chips > button[aria-selected="true"] { border-color: transparent; background: var(--tg-cream); color: var(--tg-orange-text); font-weight: 600; }
+.tg-learn-panel > .tg-box { max-width: none; }
+
+@media (max-width: 1179px) {
+  .tg-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tg-hero2-main { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .tg-hero2-act { flex-direction: row; }
+  .tg-hero2-act > button { width: auto; flex: 1 1 0; }
+}
+@media (max-width: 1079px) {
+  .tg-work { grid-template-columns: minmax(0, 1fr); }
+  .tg-hero2-half-body { flex-direction: column; align-items: stretch; }
+  .tg-hero2-half .tg-fig { min-width: 0; }
+}
