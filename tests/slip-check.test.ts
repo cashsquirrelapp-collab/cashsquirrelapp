@@ -78,6 +78,10 @@ test('level 2: a clean slip saves as before with the QR reference; a suspicious 
   const incoming = await run(read({ sender_bank: 'กสิกรไทย', receiver_name: 'สตูดิโอตัวอย่าง' }));
   assert.equal(incoming.out.reply, null);
   assert.equal(incoming.out.check?.warnings.length, 1);
+  // A paper card-machine slip (no bank app) has no bank QR: saved with no warning.
+  const card = await run(read({ bank_app: false }), picture('slip-no-qr.jpg'));
+  assert.equal(card.out.reply?.text, 'อ่านสลิปแล้ว เตรียมรายจ่ายให้ครับ');
+  assert.equal((card.out.reply!.cards[0] as { changes: unknown[] }).changes.length, 1);
 });
 
 test('LINE never saves a flagged slip by itself', async () => {

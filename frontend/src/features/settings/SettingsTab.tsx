@@ -1109,13 +1109,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
       case 'labs': return (
         <div className="max-w-2xl space-y-6">
-          <DetailHeader onBack={() => openView('home')} title={tr("Google Sheets และ Excel")} subtitle={tr("เชื่อมไฟล์บัญชีของคุณ สร้างชีตตามประเภทธุรกิจ และปฏิทินยื่นภาษี")} />
-          {isAccount ? <LabsSettings account={session.user.id} labs={labs} triggerAlert={triggerAlert} onOpen={id => {
+          <DetailHeader onBack={() => openView('home')} title={tr("Google Sheets และ Excel")} subtitle={tr("เชื่อมไฟล์บัญชี หรือสร้างชีตใหม่ตามประเภทธุรกิจ")} />
+          {isAccount ? <LabsSettings onOpen={id => {
             if (id === 'templates') { setTemplateOpen(true); return; }
-            if (id === 'sheets' || id === 'excel') { setSheetsSource(id === 'excel' ? 'excel' : 'google'); setSheetsOpen(true); return; }
-            // The calendar opens on its ยื่นภาษี view (CalendarTab reads the kept view).
-            try { localStorage.setItem('cashsquirrel_calendar_view', 'tax'); } catch { /* the calendar opens on its default view */ }
-            onSwitchTab('calendar');
+            setSheetsSource(id === 'excel' ? 'excel' : 'google'); setSheetsOpen(true);
           }} />
             : <Note>{tr("ใช้ได้กับบัญชีส่วนตัวที่เข้าสู่ระบบแล้ว")}</Note>}
           {isAccount && labs.on.includes('templates') && <TemplateDialog open={templateOpen} onClose={() => setTemplateOpen(false)} settings={settings}
@@ -1341,10 +1338,9 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     <NavRow icon={Sparkles} title={tr("ตัวอย่างหลังชำระ Plus")} desc={tr("น้องเลขาเดินออกมาหลังชำระ Plus ไม่มีการชำระเงินจริง")} onClick={() => onPreviewAfterPay('plus')} />
                   </Section>}
 
-                  {/* The sheet and tax tools, no longer experiments (owner, 2026-11-16: "เอาเรียกมันมาใช้จริงได้เลย"): every account
-                      opens them here; a test account also sees what is still being built. */}
-                  {isAccount && <Section icon={FileSpreadsheet} title={tr("ชีตและภาษี")} id="settings-labs">
-                    <NavRow icon={FileSpreadsheet} title={tr("Google Sheets และ Excel")} desc={tr("เชื่อมไฟล์บัญชีของคุณ สร้างชีตตามประเภทธุรกิจ และปฏิทินยื่นภาษี")} onClick={() => openView('labs')} />
+                  {/* The sheet tools (owner, 2026-12-05: keep Google Sheets, tidy its settings, nothing that reads like a test). */}
+                  {isAccount && <Section icon={FileSpreadsheet} title={tr("ชีต")} id="settings-labs">
+                    <NavRow icon={FileSpreadsheet} title={tr("Google Sheets และ Excel")} desc={tr("เชื่อมไฟล์บัญชี หรือสร้างชีตใหม่ตามประเภทธุรกิจ")} onClick={() => openView('labs')} />
                   </Section>}
 
                   <Section icon={Database} title={tr("ข้อมูล")} id="settings-data">

@@ -32,38 +32,34 @@ async function open(page: Page, labs: unknown, size = { width: 1440, height: 900
   return { labReads };
 }
 
-// Since 2026-11-16 (owner: "ฟีเจอร์ทดลองอ่ะไม่ต้องให้มันเป็นฟีเจอร์ทดลองละ เอาเรียกมันมาใช้จริงได้เลย") the built ones are
-// everyone's, under ตั้งค่า › ชีตและภาษี; a test account also sees the two still being built.
+// Tidied on 2026-12-05 (owner: "ทำให้มันเป็นระเบียบดีๆ ... ตัดสิ่งที่มันไม่จำเป็นออก"): three tools with one button each, no
+// ฟีเจอร์ทดลอง list, no ปฏิทินยื่นภาษี; a tester sees the same as everyone.
 for (const device of [{ name: 'computer', width: 1440, height: 900 }, { name: 'phone', width: 390, height: 844 }]) {
-  test(`every account opens Google Sheets และ Excel in Settings on the ${device.name}; a tester also sees the two still being built`, async ({ page }) => {
-    await open(page, { labs: { tester: true, on: ['sheets', 'excel', 'sheetMap', 'sheetWrite', 'sheetJobs', 'templates', 'filingCalendar'] } }, device);
+  test(`every account opens Google Sheets และ Excel in Settings on the ${device.name}: three tools, nothing being tested`, async ({ page }) => {
+    await open(page, { labs: { tester: true, on: ['sheets', 'excel', 'sheetMap', 'sheetWrite', 'sheetJobs', 'templates'] } }, device);
     const row = page.getByRole('button', { name: /^Google Sheets และ Excel/ });
     await expect(row).toBeVisible();
     expect(await textOverlapIssues(page)).toEqual([]);
     await row.click();
     const tools = page.getByTestId('tools-list');
     await expect(tools).toBeVisible();
-    for (const name of ['เชื่อม Google Sheets', 'เชื่อมไฟล์ Excel', 'สร้างชีตตามประเภทธุรกิจ', 'ปฏิทินยื่นภาษี']) await expect(tools).toContainText(name);
-    await expect(tools.getByRole('button', { name: 'เปิด' })).toHaveCount(4);
+    for (const name of ['Google Sheets', 'ไฟล์ Excel', 'สร้างชีตใหม่']) await expect(tools).toContainText(name);
+    for (const name of ['เชื่อม', 'เลือกไฟล์', 'สร้าง']) await expect(tools.getByRole('button', { name, exact: true })).toHaveCount(1);
     await expect(tools.getByRole('switch')).toHaveCount(0);
-    const list = page.getByTestId('labs-list');
-    await expect(list).toBeVisible();
-    await expect(page.getByText('เห็นเฉพาะบัญชีทดสอบ ลูกค้าทั่วไปไม่เห็น', { exact: false })).toBeVisible();
-    for (const name of ['โปรเจกต์และเงินทดรอง', 'สำนักงานบัญชี']) await expect(list).toContainText(name);
-    await expect(list.getByText('กำลังสร้าง')).toHaveCount(2);
+    await expect(page.getByTestId('labs-list')).toHaveCount(0);
+    await expect(page.getByText('ฟีเจอร์ทดลอง')).toHaveCount(0);
+    await expect(page.getByText('ปฏิทินยื่นภาษี')).toHaveCount(0);
     expect(await textOverlapIssues(page)).toEqual([]);
     await page.screenshot({ path: `test-results/labs-settings-${device.name}.png` });
   });
 }
 
-test('an ordinary account opens the same tools, without the part still being tested', async ({ page }) => {
-  const { labReads } = await open(page, { labs: { tester: false, on: ['sheets', 'excel', 'sheetMap', 'sheetWrite', 'sheetJobs', 'templates', 'filingCalendar'] } });
-  await expect(page.getByRole('button', { name: /^ความยินยอม/ })).toBeVisible();
-  await expect.poll(() => labReads.length).toBeGreaterThan(0);
-  await page.getByRole('button', { name: /^Google Sheets และ Excel/ }).click();
-  await expect(page.getByTestId('tools-list').getByRole('button', { name: 'เปิด' })).toHaveCount(4);
-  await expect(page.getByTestId('labs-list')).toHaveCount(0);
-  await expect(page.getByText('ฟีเจอร์ทดลอง')).toHaveCount(0);
+test('the calendar has no ยื่นภาษี view, even from an old kept view or link', async ({ page }) => {
+  await open(page, { labs: { tester: true, on: [] } });
+  await page.evaluate(() => localStorage.setItem('cashsquirrel_calendar_view', 'tax'));
+  await page.goto('/calendar?view=tax');
+  await expect(page.getByRole('tab', { name: /ปฏิทิน/ }).first()).toBeVisible();
+  await expect(page.getByText('ยื่นภาษี', { exact: false })).toHaveCount(0);
 });
 
 test('an answer the app cannot read opens nothing still being tested', async ({ page }) => {

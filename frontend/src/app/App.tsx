@@ -4148,8 +4148,6 @@ export default function App() {
                   initialDateKey={calendarFocusDate}
                   linkedView={calendarLinkView}
                   onInitialDateHandled={() => setCalendarFocusDate(null)}
-                  labsAccount={session && !session.isGuest && !financeGroupId ? session.user?.id : null}
-                  onUpdateSettings={handleUpdateSettings}
                 />
               )}
               {activeTab === 'plans' && (

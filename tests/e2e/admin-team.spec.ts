@@ -175,14 +175,8 @@ for (const size of [{ name: 'computer', width: 1440, height: 900 }, { name: 'iPa
     await expect(page.getByTestId('team-notice')).toContainText('ให้สิทธิ์แอดมินแก่ มินตรา ดีไซน์ แล้ว');
     expect(posts.at(-1)).toEqual({ userId: FRIEND_ID, role: 'admin' });
     await expect(page.getByTestId('team-role')).toHaveText(/ถอดสิทธิ์แอดมิน/);
-    // ฟีเจอร์ทดลอง (owner, 2026-11-12): the owner makes the account a tester from the same card.
-    await expect(card).toContainText('บัญชีทดสอบ (ฟีเจอร์ทดลอง)');
-    await page.getByTestId('team-tester').click();
-    await expect(page.getByRole('dialog')).toContainText('จะเห็นส่วนฟีเจอร์ทดลองในหน้าตั้งค่า');
-    await page.getByRole('button', { name: 'ยืนยัน', exact: true }).click();
-    await expect(page.getByTestId('team-notice')).toContainText('ตั้ง มินตรา ดีไซน์ เป็นบัญชีทดสอบแล้ว');
-    expect(posts.at(-1)).toEqual({ action: 'set-tester', userId: FRIEND_ID, on: true });
-    await expect(page.getByTestId('team-tester')).toHaveText(/เลิกเป็นบัญชีทดสอบ/);
+    // No tester switch since 2026-12-05 (ฟีเจอร์ทดลอง removed).
+    await expect(page.getByTestId('team-tester')).toHaveCount(0);
     await noOverlap(page, `owner after grant ${size.name}`);
     await page.screenshot({ path: testInfo.outputPath(`owner-team-${size.name}.png`), fullPage: true });
   });

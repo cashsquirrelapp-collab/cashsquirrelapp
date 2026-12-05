@@ -13,9 +13,9 @@ test('labs: a stored record is read strictly; unknown shapes and unknown feature
     { tester: true, on: ['sheets'], at: '2026-11-12T10:00:00.000Z' });
 });
 
-const RELEASED = ['sheets', 'excel', 'sheetMap', 'sheetWrite', 'sheetJobs', 'templates', 'filingCalendar'];
+const RELEASED = ['sheets', 'excel', 'sheetMap', 'sheetWrite', 'sheetJobs', 'templates'];
 
-test('labs: the 7 built features are released to every account; the rest open only for testers once built', () => {
+test('labs: the 6 built features are released to every account; the rest open only for testers once built', () => {
   // Released on 2026-11-16 (owner: "ฟีเจอร์ทดลองอ่ะไม่ต้องให้มันเป็นฟีเจอร์ทดลองละ เอาเรียกมันมาใช้จริงได้เลย").
   assert.deepEqual([...RELEASED_LABS], RELEASED);
   assert.deepEqual(LAB_FEATURES.filter(feature => feature.ready).map(feature => feature.id), RELEASED);
