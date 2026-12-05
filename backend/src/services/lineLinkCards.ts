@@ -202,7 +202,7 @@ export function buildLineHello(options: { liffId?: string; signup: boolean; shee
     ...(sign ? { hero: { type: 'image', url: sign, size: 'full', aspectRatio: '1040:600', aspectMode: 'cover', ...(startLink ? { action: { type: 'uri', ...startLink } } : {}) } } : {}),
     body: { type: 'box', layout: 'vertical', paddingAll: '20px', spacing: 'lg', contents: [
       ...(sign ? [] : [{ type: 'text', text: 'พิมพ์มา เลขาจดให้', size: 'xl', weight: 'bold', color: C.accent, wrap: true }]),
-      { type: 'text', text: 'แค่พิมพ์ "งานถ่ายภาพ 12,000" หรือส่งรูปสลิปมา เลขากระรอกบันทึกให้ทันที และบอกยอดคงเหลือเดือนนี้ทุกครั้ง', size: 'md', color: C.text, wrap: true },
+      { type: 'text', text: 'แค่พิมพ์ "งานถ่ายภาพ 12,000" เลขากระรอกบันทึกให้ทันที ส่งรูปสลิปมา เลขาเตรียมรายการให้กดยืนยัน และบอกยอดคงเหลือเดือนนี้ทุกครั้ง', size: 'md', color: C.text, wrap: true },
       { type: 'text', text: 'ปัดการ์ดถัดไปดูว่าทำอะไรได้อีก สมัครจบในหน้าเดียวด้วยบัญชี LINE นี้', size: 'md', color: C.muted, wrap: true },
     ] },
     ...(startLink ? { footer: { type: 'box', layout: 'vertical', paddingAll: '20px', paddingTop: '0px', contents: [

@@ -48,7 +48,9 @@ test('five triggers: the digest, the AI credit check with the 50 ทวิ remin
   for (const date of ['2026-11-01', '2026-11-04', '2027-01-02']) {
     for (const minute of ['05', '20', '35', '50']) assert.deepEqual(scheduledPaths(CREDIT, Date.parse(`${date}T01:${minute}:00Z`)).includes(PUSH), false);
     for (const minute of ['20', '35', '50']) for (const hour of ['02', '10']) assert.deepEqual(scheduledPaths(CREDIT, Date.parse(`${date}T${hour}:${minute}:00Z`)), [PUSH]);
-    for (const minute of ['20', '35', '50']) assert.deepEqual(scheduledPaths(CREDIT, Date.parse(`${date}T01:${minute}:00Z`)), []);
+    for (const minute of ['35', '50']) assert.deepEqual(scheduledPaths(CREDIT, Date.parse(`${date}T01:${minute}:00Z`)), []);
+    // 08:20: the LINE pictures left a day without ยืนยัน leave the vault, in that run alone (owner, 2026-12-05).
+    assert.deepEqual(scheduledPaths(CREDIT, Date.parse(`${date}T01:20:00Z`)), ['/api/clean-line-files']);
   }
   assert.deepEqual(scheduledPaths(PROFIT, Date.parse('2026-11-01T02:02:00Z')), ['/api/send-admin-profit-report']);
   // The owner's profit report alone at 08:02 on the 1st (2026-11-01: at 13:00 it failed sharing the monthly jobs' 50).

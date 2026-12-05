@@ -6,7 +6,9 @@ import type { AssistantCard } from '../ai/types.js';
 // A picture or PDF sent in LINE that เลขากระรอก read (owner, 2026-11-06: "ในไลน์สามารถทำให้อ่านไฟล์ PDF อ่านรูปภาพได้ไหม
 // แล้วก็แกะออกมาเพื่อบันทึกรายจ่ายหรือรายรับ ... เหมือนแบบในเลขากระรอกเลยในแอป"). The file is kept in คลังเอกสาร at once; the
 // cards เลขา prepared from it remember it, and the first one confirmed gets the file attached to its record. Kept under
-// lineFileProposals in cashflow_private_state (a table only server code reads), for a day at most, 20 cards at most.
+// lineFileProposals in cashflow_private_state (a table only server code reads); a card finds its file for a day. A link
+// older than that is kept until the morning clean-up (cleanStaleLineFiles, owner, 2026-12-05 "ข.ลบ"): a picture whose
+// cards were never confirmed nor cancelled leaves คลังเอกสาร after a day, unless it was attached to something.
 
 type Links = Record<string, { fileId: string; at: string }>;
 const KEY = 'lineFileProposals';
@@ -21,11 +23,18 @@ async function readLinks(userId: string): Promise<Links> {
   return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Links : {};
 }
 
+const wellFormed = (id: string, link: Links[string] | undefined) => PROPOSAL_ID.test(id) && Boolean(link) && typeof link!.fileId === 'string'
+  && FILE_ID.test(link!.fileId) && typeof link!.at === 'string' && Number.isFinite(Date.parse(link!.at));
 /** Only well-formed links younger than a day. */
 function fresh(links: Links, now: number): Links {
-  return Object.fromEntries(Object.entries(links).filter(([id, link]) => PROPOSAL_ID.test(id) && link && typeof link.fileId === 'string'
-    && FILE_ID.test(link.fileId) && typeof link.at === 'string' && now - Date.parse(link.at) < DAY_MS));
+  return Object.fromEntries(Object.entries(links).filter(([id, link]) => wellFormed(id, link) && now - Date.parse(link.at) < DAY_MS));
 }
+/** Well-formed links a day old or more: their cards no longer find them, the clean-up still does. */
+function stale(links: Links, now: number): Links {
+  return Object.fromEntries(Object.entries(links).filter(([id, link]) => wellFormed(id, link) && now - Date.parse(link.at) >= DAY_MS));
+}
+const KEEP_STALE = 40;
+const newest = (links: Links, count: number) => Object.fromEntries(Object.entries(links).sort((a, b) => Date.parse(b[1].at) - Date.parse(a[1].at)).slice(0, count));
 
 /** The cards เลขา prepared from this file remember it. */
 export async function rememberFileProposals(userId: string, fileId: string, proposalIds: string[], now = new Date()): Promise<void> {
@@ -36,10 +45,10 @@ export async function rememberFileProposals(userId: string, fileId: string, prop
 export async function rememberFileLinks(userId: string, pairs: { proposalId: string; fileId: string }[], now = new Date()): Promise<void> {
   const valid = pairs.filter(pair => PROPOSAL_ID.test(pair.proposalId) && FILE_ID.test(pair.fileId));
   if (!valid.length) return;
-  const links = fresh(await readLinks(userId), now.getTime());
+  const raw = await readLinks(userId);
+  const links = fresh(raw, now.getTime());
   for (const pair of valid) links[pair.proposalId] = { fileId: pair.fileId, at: now.toISOString() };
-  const kept = Object.fromEntries(Object.entries(links).sort((a, b) => Date.parse(b[1].at) - Date.parse(a[1].at)).slice(0, 20));
-  await patchPrivate(userId, { [KEY]: kept });
+  await patchPrivate(userId, { [KEY]: { ...newest(stale(raw, now.getTime()), KEEP_STALE), ...newest(links, 20) } });
 }
 
 /** The file a confirmed card came from, taken off every card of that file so it is attached once. */
@@ -52,11 +61,13 @@ export async function takeFilesForProposals(userId: string, proposalIds: string[
   const ids = proposalIds.filter(id => PROPOSAL_ID.test(id));
   const taken = new Map<string, string>();
   if (!ids.length) return taken;
-  const links = fresh(await readLinks(userId), now.getTime());
+  const raw = await readLinks(userId);
+  const links = fresh(raw, now.getTime());
   for (const id of ids) if (links[id]?.fileId) taken.set(id, links[id].fileId);
   if (!taken.size) return taken;
   const files = new Set(taken.values());
-  await patchPrivate(userId, { [KEY]: Object.fromEntries(Object.entries(links).filter(([, link]) => !files.has(link.fileId))) });
+  // Every link of a taken file goes, the old ones too: that file belongs to a record now.
+  await patchPrivate(userId, { [KEY]: Object.fromEntries(Object.entries(raw).filter(([, link]) => !files.has(link?.fileId))) });
   return taken;
 }
 
@@ -81,6 +92,46 @@ export async function dropFilesOfCancelled(userId: string, proposalIds: string[]
     catch { console.error('line-files: a cancelled card\'s file was not removed'); }
   }
   return removed;
+}
+
+/**
+ * The morning clean-up (owner, 2026-12-05, "ข.ลบ"): a picture sent in LINE whose cards waited a day without ยืนยัน or
+ * ยกเลิก leaves คลังเอกสาร, unless it was attached to a record (no longer "other", or linked). Keeps to a budget of outgoing
+ * requests (Workers Free allows 50 an invocation); what is left waits for the next morning.
+ */
+export async function cleanStaleLineFiles(options: { now?: Date; budget?: number; remove?: (userId: string, fileId: string) => Promise<boolean>;
+  rows?: () => Promise<{ user_id: string; links: unknown }[]>; patch?: typeof patchPrivate } = {}): Promise<{ users: number; removed: number; left: number }> {
+  const now = (options.now ?? new Date()).getTime();
+  let budget = (options.budget ?? 44) - 1;
+  const rows = await (options.rows ?? readAllLinkRows)();
+  let users = 0, removed = 0, left = 0;
+  for (const row of rows) {
+    const raw = row.links && typeof row.links === 'object' && !Array.isArray(row.links) ? row.links as Links : {};
+    const old = stale(raw, now);
+    if (!Object.keys(old).length) continue;
+    const waiting = new Set(Object.values(fresh(raw, now)).map(link => link.fileId));
+    const files = [...new Set(Object.values(old).map(link => link.fileId))].filter(fileId => !waiting.has(fileId));
+    if (budget < 5) { left += files.length; continue; }
+    const done = new Set<string>();
+    for (const fileId of files) {
+      if (budget < 5) { left += 1; continue; }
+      budget -= 4;
+      try { if (await (options.remove ?? removeUnattachedFile)(row.user_id, fileId)) removed += 1; done.add(fileId); }
+      catch { console.error('line-files: an old picture was not removed'); }
+    }
+    // The links of files handled (removed, or attached so kept) go; a waiting card's file is left to its card.
+    const keep = Object.fromEntries(Object.entries(raw).filter(([id, link]) => !(id in old && (done.has(link.fileId) || waiting.has(link.fileId)))));
+    budget -= 1;
+    try { await (options.patch ?? patchPrivate)(row.user_id, { [KEY]: keep }); users += 1; }
+    catch { console.error('line-files: links not tidied'); }
+  }
+  return { users, removed, left };
+}
+
+async function readAllLinkRows(): Promise<{ user_id: string; links: unknown }[]> {
+  const { data, error } = await getSupabaseAdmin().from('cashflow_private_state').select('user_id, links:data->lineFileProposals').not('data->lineFileProposals', 'is', null).limit(500);
+  if (error) throw error;
+  return (data ?? []) as { user_id: string; links: unknown }[];
 }
 
 async function removeUnattachedFile(userId: string, fileId: string): Promise<boolean> {

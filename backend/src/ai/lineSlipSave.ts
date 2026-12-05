@@ -13,6 +13,11 @@ import type { AssistantCard } from './types.js';
 // received, a new paid job). A slip the account already recorded keeps its card (สลิปซ้ำ), so nothing is saved twice
 // without a tap. Every save goes through the same confirm as the ยืนยัน button, with every check the app runs.
 
+// Owner, 2026-12-05, reversed the above: a slip waits for ยืนยัน like every other card ("อันไหนที่กูยังไม่กดยืนยันสลิปก็ห้ามยืนยัน
+// ด้วย" → "ก.2"). Off: slip cards stay cards (a slip already recorded is still withdrawn and said once). The saving path stays
+// for the day it is turned back on.
+export const SAVE_SLIPS_AT_ONCE = false;
+
 export const SLIP_SAVE_KINDS: ReadonlySet<string> = new Set(['add_expense', 'record_payment', 'add_job']);
 
 type ConfirmCard = Extract<AssistantCard, { kind: 'confirm' }>;
@@ -30,6 +35,8 @@ export interface SlipSaveDeps {
   fileId?: string;
   attachOne?: typeof attachFileToSaved;
   attach?: typeof attachFilesToRecords;
+  /** Tests: the saving path as if SAVE_SLIPS_AT_ONCE were on. */
+  atOnce?: boolean;
 }
 
 async function lookProposals(userId: string, ids: string[]): Promise<ProposalLook[]> {
@@ -52,7 +59,7 @@ export async function saveSlipCards(userId: string, allCards: AssistantCard[], d
   for (const card of repeats) await (deps.cancel ?? ((id, proposal) => supabaseAssistantDb.cancelProposal(id, proposal)))(userId, card.id).catch(() => console.error('line-slips: a repeated slip card was not withdrawn'));
   const cards = allCards.filter(card => !repeats.includes(card as ConfirmCard));
   const confirms = cards.filter((card): card is ConfirmCard => card.kind === 'confirm');
-  if (!confirms.length) return { saved: [], rest: cards, repeats };
+  if (!confirms.length || !(deps.atOnce ?? SAVE_SLIPS_AT_ONCE)) return { saved: [], rest: cards, repeats };
   // A card the short slip read made (slipFast.ts) is a new expense from a slip by construction: no lookup for it.
   const known = confirms.filter(card => (card as { fromSlip?: boolean }).fromSlip === true);
   const unknown = confirms.filter(card => !known.includes(card));

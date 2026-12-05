@@ -21,7 +21,7 @@ const looks = [
 test('slips are saved at once; a receipt and an edit keep their cards; a slip recorded before is withdrawn and said shortly', async () => {
   const confirmed: string[] = [];
   const cancelled: string[] = [];
-  const out = await saveSlipCards('u1', [expense, payment, receipt, repeat, edit, { kind: 'attach', id: 'a1' } as unknown as AssistantCard], {
+  const out = await saveSlipCards('u1', [expense, payment, receipt, repeat, edit, { kind: 'attach', id: 'a1' } as unknown as AssistantCard], { atOnce: true,
     look: async (_user, ids) => { assert.deepEqual(ids, [P(1), P(2), P(3), P(5)], 'a slip already recorded is not even looked up'); return looks.filter(row => ids.includes(row.id)); },
     confirm: async (_user, id) => { confirmed.push(id); return id === P(1) ? { status: 'applied', kind: 'add_expense', recordId: 'e1', path: '/incomeExpense?expense=e1', name: 'แกร็บแท็กซี่' } : { status: 'applied', kind: 'record_payment', jobId: 'j1', path: '/jobs?job=j1', name: 'ตัดต่อวิดีโอ', client: 'ลูกค้าตัวอย่าง' }; },
     cancel: async (_user, id) => { cancelled.push(id); },
@@ -45,16 +45,16 @@ test('slips are saved at once; a receipt and an edit keep their cards; a slip re
 });
 
 test('a save that fails leaves its card; nothing to save says nothing', async () => {
-  const out = await saveSlipCards('u1', [expense], { look: async () => [looks[0]], confirm: async () => { throw new Error('stale'); }, take: async () => new Map(), attach: async () => [] });
+  const out = await saveSlipCards('u1', [expense], { atOnce: true, look: async () => [looks[0]], confirm: async () => { throw new Error('stale'); }, take: async () => new Map(), attach: async () => [] });
   assert.equal(out.saved.length, 0);
   assert.deepEqual(out.rest, [expense]);
   assert.deepEqual(savedSlipMessages([]), []);
-  const unread = await saveSlipCards('u1', [expense], { look: async () => { throw new Error('db'); } });
+  const unread = await saveSlipCards('u1', [expense], { atOnce: true, look: async () => { throw new Error('db'); } });
   assert.deepEqual(unread, { saved: [], rest: [expense], repeats: [] });
 });
 
 test('one slip is one card, not a carousel', async () => {
-  const out = await saveSlipCards('u1', [expense], { look: async () => [looks[0]], confirm: async () => ({ status: 'applied', kind: 'add_expense', recordId: 'e1', path: '/incomeExpense?expense=e1', name: 'แกร็บแท็กซี่' }), take: async () => new Map(), attach: async () => [] });
+  const out = await saveSlipCards('u1', [expense], { atOnce: true, look: async () => [looks[0]], confirm: async () => ({ status: 'applied', kind: 'add_expense', recordId: 'e1', path: '/incomeExpense?expense=e1', name: 'แกร็บแท็กซี่' }), take: async () => new Map(), attach: async () => [] });
   const messages = savedSlipMessages(out.saved);
   assert.equal(messages.length, 1, 'one short card, no extra words');
   assert.doesNotMatch(JSON.stringify(messages[0]), /carousel/);
@@ -63,7 +63,7 @@ test('one slip is one card, not a carousel', async () => {
 
 test('one file: saved and its picture attached in one call, before the answer, and the card says so', async () => {
   const attached: string[] = [];
-  const out = await saveSlipCards('u1', [{ ...expense, fromSlip: true } as unknown as AssistantCard], { fileId: 'f9',
+  const out = await saveSlipCards('u1', [{ ...expense, fromSlip: true } as unknown as AssistantCard], { atOnce: true, fileId: 'f9',
     look: async () => { throw new Error('a card from the short slip read needs no lookup'); },
     confirm: async () => ({ status: 'applied', kind: 'add_expense', recordId: 'e1', path: '/incomeExpense?expense=e1', name: 'แกร็บแท็กซี่' }),
     take: async () => { throw new Error('no lookup for one file'); },
@@ -72,8 +72,22 @@ test('one file: saved and its picture attached in one call, before the answer, a
   assert.deepEqual(attached, ['f9>e1>แกร็บแท็กซี่']);
   assert.equal(out.after, undefined);
   assert.match(JSON.stringify(savedSlipMessages(out.saved)), /แนบรูปสลิปกับรายการนี้แล้ว/);
-  const failed = await saveSlipCards('u1', [{ ...expense, fromSlip: true } as unknown as AssistantCard], { fileId: 'f9',
+  const failed = await saveSlipCards('u1', [{ ...expense, fromSlip: true } as unknown as AssistantCard], { atOnce: true, fileId: 'f9',
     confirm: async () => ({ status: 'applied', kind: 'add_expense', recordId: 'e1', name: 'แกร็บแท็กซี่' }), attachOne: async () => false });
   assert.equal(failed.saved.length, 1, 'the save never depends on the picture');
   assert.doesNotMatch(JSON.stringify(savedSlipMessages(failed.saved)), /แนบรูปสลิป/);
+});
+
+// Owner, 2026-12-05 ("ก.2"): a slip waits for ยืนยัน; nothing is saved without a tap, a repeated slip is still withdrawn.
+test('slips are not saved at once any more: every card stays a card, a repeat is still withdrawn', async () => {
+  const { SAVE_SLIPS_AT_ONCE } = await import('../backend/src/ai/lineSlipSave');
+  assert.equal(SAVE_SLIPS_AT_ONCE, false);
+  const card = { kind: 'confirm', id: 'p_1', title: 'บันทึกรายจ่าย', changes: [], fromSlip: true } as unknown as AssistantCard;
+  const repeat = { kind: 'confirm', id: 'p_2', title: 'บันทึกรายจ่าย', changes: [{ label: 'สลิปซ้ำ', after: 'มีแล้ว' }] } as unknown as AssistantCard;
+  let confirmed = 0; const cancelled: string[] = [];
+  const out = await saveSlipCards('u1', [card, repeat], { confirm: async () => { confirmed += 1; return { status: 'applied' } as never; }, cancel: async (_u, id) => { cancelled.push(id); } });
+  assert.equal(confirmed, 0, 'nothing saved without ยืนยัน');
+  assert.deepEqual(out.saved, []);
+  assert.deepEqual(out.rest.map(item => (item as { id?: string }).id), ['p_1']);
+  assert.deepEqual(cancelled, ['p_2']);
 });

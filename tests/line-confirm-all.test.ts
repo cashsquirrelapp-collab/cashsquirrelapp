@@ -165,3 +165,23 @@ test('a job named only "คลิปที่ 1" still says which project: its c
   assert.match(tools, /const head: Proposal\['changes'\] = \[\{ label: 'งาน', value: job\.name \}, \.\.\.\(job\.client && typeof args\.client !== 'string' \? \[\{ label: 'ลูกค้า', value: job\.client \}\] : \[\]\)\];/);
   assert.match(tools, /if \(changes\.length === head\.length\) return fail\('ไม่มีอะไรให้เปลี่ยน'\);/);
 });
+
+// Owner, 2026-12-05 ("ข.ลบ"): a picture whose cards were left a day without ยืนยัน or ยกเลิก leaves the vault the next morning.
+test('the morning clean-up removes old pictures no card waits for, leaves fresh ones, and keeps to its budget', async () => {
+  const { cleanStaleLineFiles } = await import('../backend/src/services/lineFileLinks');
+  const now = new Date('2026-12-06T01:20:00Z');
+  const old = '2026-12-04T10:00:00.000Z', young = '2026-12-06T00:00:00.000Z';
+  const f = (n: number) => `f0000000-0000-4000-8000-00000000000${n}`;
+  const p = (n: number) => `p_00000000-0000-4000-8000-00000000000${n}`;
+  const rows = [
+    { user_id: 'u1', links: { [p(1)]: { fileId: f(1), at: old }, [p(2)]: { fileId: f(2), at: old }, [p(3)]: { fileId: f(2), at: young }, [p(4)]: { fileId: f(4), at: young } } },
+    { user_id: 'u2', links: {} },
+  ];
+  const removed: string[] = []; const patched: Record<string, unknown>[] = [];
+  const out = await cleanStaleLineFiles({ now, rows: async () => rows, remove: async (_u, id) => { removed.push(id); return true; }, patch: async (_u, patch) => { patched.push(patch); } });
+  assert.deepEqual(removed, [f(1)], 'f2 still has a waiting card; f4 is fresh');
+  assert.deepEqual(out, { users: 1, removed: 1, left: 0 });
+  assert.deepEqual(Object.keys((patched[0] as { lineFileProposals: object }).lineFileProposals).sort(), [p(3), p(4)]);
+  const tight = await cleanStaleLineFiles({ now, budget: 3, rows: async () => rows, remove: async () => true, patch: async () => {} });
+  assert.deepEqual(tight, { users: 0, removed: 0, left: 1 }, 'no room: left for the next morning');
+});

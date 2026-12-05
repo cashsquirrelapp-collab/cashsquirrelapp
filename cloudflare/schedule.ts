@@ -15,6 +15,8 @@
 //                      2026-11-01 it failed sharing the monthly jobs' invocation), hourly retries the same way.
 //   0 2 * * *          09:00 Bangkok daily   close expired accounts; LINE menus (admins keep แนบเอกสาร, 2026-10-24);
 //                      promotion-month card renewals moved to ฿271 before their first December renewal
+// 08:20 Bangkok daily (owner, 2026-12-05): pictures sent in LINE whose cards were left a day without ยืนยัน or ยกเลิก leave
+// คลังเอกสาร (/api/clean-line-files), in that run alone.
 // The tax-season reminder (owner, 2026-11-02) rides on 08:02 on 2 January and 2 March: by the 2nd the profit report has
 // gone out (it only retries what the 1st missed), so the invocation has room; the hourly runs retry what 08:02 missed.
 // The filing-calendar reminder (ฟีเจอร์ทดลอง, owner, 2026-11-12; test accounts only, a few requests) rides 08:05: alone
@@ -39,6 +41,8 @@ export function scheduledPaths(cron: string, scheduledTime: number): string[] {
       const hour = scheduledAt.getUTCHours(), fivePast = scheduledAt.getUTCMinutes() === 5, monthStart = scheduledAt.getUTCDate() <= MONTHLY_DAYS;
       // The 50 ทวิ reminder's run keeps its invocation to itself and the jobs named with it.
       const push = hour >= 2 && !(monthStart && fivePast) ? ['/api/send-push-reminders'] : [];
+      // 08:20 had nothing to do: the LINE pictures left without ยืนยัน for a day leave the vault here, with the run to itself.
+      if (hour === 1 && scheduledAt.getUTCMinutes() === 20) return ['/api/clean-line-files'];
       if (!fivePast) return push;
       return [
         ...(hour === 1 ? ['/api/check-ai-credit'] : []),
