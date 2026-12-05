@@ -400,3 +400,20 @@ test('a held file: its card asks to keep it, with ไม่เก็บ; the dro
   assert.equal(decodeVaultAction(`vault:drop:wht50:${FILE}`), null);
   assert.equal(decodeVaultAction(`vault:drop:other:${FILE}:job-1`), null);
 });
+
+// Owner, 2026-12-06: "มีการส่งการ์ดมาถามทั้งๆที่รู้ว่าเป็นใบ 50 ทวิ". What เลขา read decides the card.
+test('a file เลขา already knows: one button on its own to keep it as that, with its job when found; no card, no types', async () => {
+  const withJob = JSON.stringify(fileSavedCard(FILE, 'ทวิ.pdf', { fileKind: 'wht50', jobId: 'job-1', jobName: 'รีวิวสินค้า' }));
+  assert.match(withJob, new RegExp(`vault:attach:wht50:${FILE}:job-1`));
+  assert.match(withJob, /เก็บและแนบกับงานนี้/);
+  assert.equal((withJob.match(/"type":"button"/g) ?? []).length, 1);
+  assert.ok(!withJob.includes('สัญญา / PO') && !withJob.includes('vault:choose'));
+  const noJob = JSON.stringify(fileSavedCard(FILE, 'ทวิ.pdf', { fileKind: 'wht50' }));
+  assert.match(noJob, new RegExp(`vault:choose:wht50:${FILE}`));
+  assert.match(noJob, /เก็บเป็นใบ 50 ทวิ/);
+  for (const card of [withJob, noJob]) assert.ok(!card.includes('เก็บไฟล์นี้ไว้ไหม') && !card.includes('vault:drop'));
+  const { deps: d } = deps({ answer: async () => ({ messages: [{ type: 'text', text: 'ใบ 50 ทวิของงานรีวิวสินค้าครับ' }], text: 'ใบ 50 ทวิ',
+    reply: { cards: [{ kind: 'attach', id: 'at_1', fileKind: 'wht50', fileName: 'ทวิ.pdf', jobId: 'job-1', jobName: 'รีวิวสินค้า' }] } }) });
+  const reply = await handleLineFileMessage('Uline', { id: '77', type: 'file', fileName: 'ทวิ.pdf' }, 'token', d) as any[];
+  assert.match(JSON.stringify(reply[1]), new RegExp(`vault:attach:wht50:${FILE}:job-1`));
+});

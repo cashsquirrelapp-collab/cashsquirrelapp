@@ -110,7 +110,28 @@ export function slipFallbackCard(reason = 'ยังบันทึกจาก�
 
 /** A file sent in LINE is kept only when asked (owner, 2026-12-06: "ยังไม่ได้บอกให้บันทึกเลย ... มันก็ดันบันทึกเข้าคลังกู"): a type
  *  keeps it in คลังเอกสาร, ไม่เก็บ removes it, and nothing tapped leaves it out (the morning clean-up, lineFileLinks.ts). */
-export function fileSavedCard(fileId: string, fileName: string): LineMessage {
+/** `known`: what เลขา already read the file to be (its attach card). Then the card does not ask the type again (owner,
+ *  2026-12-06: "ส่งการ์ดมาถามทั้งๆที่รู้ว่าเป็นใบ 50 ทวิ"): one button keeps it as that, with its record when there is one. */
+export function fileSavedCard(fileId: string, fileName: string, known?: { fileKind: AttachKind; jobId?: string; jobName?: string; expenseId?: string; expenseName?: string }): LineMessage {
+  const drop = { type: 'button', style: 'link', height: 'sm', margin: 'sm', color: LINE_CARD_COLORS.muted, action: { type: 'postback', label: 'ไม่เก็บ', data: `vault:drop:other:${fileId}` } };
+  if (known && known.fileKind !== 'other') {
+    const kind = known.fileKind;
+    const targetId = kind === 'expense' ? known.expenseId : known.jobId;
+    const target = (kind === 'expense' ? known.expenseName : known.jobName) || '';
+    const attach = targetId && /^[A-Za-z0-9_-]{1,120}$/.test(targetId);
+    const label = VAULT_KIND_LABEL[kind];
+    // One button on its own, like เริ่มใช้งาน (owner, 2026-12-06: "ทำแค่ช่องยืนยันอันเดียวอยู่ด้านล่าง ... ไม่ต้องให้มาเป็นการ์ด"):
+    // เลขา's words above say what the file is; not tapped, the file is not kept.
+    // LINE cuts a button's words at 20 characters: fixed short ones; the record's name is in เลขา's words and the alt text.
+    const text = attach ? (kind === 'expense' ? 'เก็บและแนบกับรายจ่าย' : 'เก็บและแนบกับงานนี้') : `เก็บเป็น${label}`;
+    return { type: 'flex', altText: `${text}${attach && target ? ` ${target}` : ''} · ${fileName}`.slice(0, 300), contents: {
+      type: 'bubble', size: 'kilo',
+      body: { type: 'box', layout: 'vertical', paddingAll: '12px', contents: [
+        { type: 'button', style: 'primary', color: LINE_CARD_COLORS.accent, height: 'sm',
+          action: { type: 'postback', label: text.slice(0, 20), data: attach ? `vault:attach:${kind}:${fileId}:${targetId}` : `vault:choose:${kind}:${fileId}` } },
+      ] },
+    } } as LineMessage;
+  }
   return lineCard({
     compact: true, title: 'เก็บไฟล์นี้ไว้ไหม', subtitle: 'ยังไม่ได้เก็บในคลังเอกสาร', character: 'document',
     altText: `เก็บ ${fileName} ไว้ในคลังเอกสารไหม`,
@@ -119,7 +140,7 @@ export function fileSavedCard(fileId: string, fileName: string): LineMessage {
       { type: 'text', text: 'เลือกประเภทเพื่อเก็บไฟล์และผูกกับงานหรือรายจ่าย', size: 'xs', color: LINE_CARD_COLORS.muted, wrap: true, margin: 'md' },
       choice('ใบ 50 ทวิ', 'wht50', fileId), choice('สัญญา / PO', 'contract', fileId),
       choice('บิล / สลิป', 'expense', fileId), choice('เก็บเป็นไฟล์อื่น', 'other', fileId),
-      { type: 'button', style: 'link', height: 'sm', margin: 'sm', color: LINE_CARD_COLORS.muted, action: { type: 'postback', label: 'ไม่เก็บ', data: `vault:drop:other:${fileId}` } },
+      drop,
     ],
     note: 'ถ้าไม่เลือก ไฟล์จะไม่ถูกเก็บ',
   });
@@ -311,7 +332,11 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
     }
     try { await (deps.saveHistory ?? saveChatHistory)(access.user, `[ส่งไฟล์] ${saved.fileName}`.slice(0, 200), answered.text.slice(0, 1000)); }
     catch { console.error('line-vault: chat history not saved'); }
-    if (!answered.proposalIds?.length) return [...answered.messages.slice(0, 4), keep];
+    if (!answered.proposalIds?.length) {
+      // What เลขา read the file to be decides the card: no asking the type it already knows.
+      const read = answered.reply?.cards.find(card => card.kind === 'attach');
+      return [...answered.messages.slice(0, 4), read?.kind === 'attach' ? fileSavedCard(saved.id, saved.fileName, read) : keep];
+    }
     // A slip: saved now with this file attached, and แก้ไข under it; anything else keeps its card and remembers the file.
     if (answered.reply?.cards.length) {
       const { saved: done, rest, repeats = [], after } = await (deps.saveSlips ?? saveSlipsNow)(access.user.user_id, answered.reply.cards, saved.id).catch(() => ({ saved: [] as SavedSlip[], rest: answered.reply!.cards, repeats: [], after: undefined }));
