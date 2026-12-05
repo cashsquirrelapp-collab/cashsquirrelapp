@@ -1,22 +1,48 @@
 import React from 'react';
-import { Camera, MessageSquareText, Wallet, X } from 'lucide-react';
+import { Camera, Check, MessageSquareText, Receipt, Wallet, X } from 'lucide-react';
 import { tr } from '../../i18n/tr';
 import { MascotPeek } from '../../components/mascot/MascotPeek';
 import { LineLogo } from '../../components/ui/LineLogo';
+import './lineKv.css';
 
 // The weekly invitation to connect LINE (owner, 2026-12-06: "แบนเนอร์รอบนี้ ... อยากจะชวนทุกคนเชื่อมไลน์ก่อน เพราะว่ายังมียูเซอร์เก่า
-// ยังไม่ได้เชื่อมไลน์ ... แล้วก็ใช้ผ่านไลน์ได้"). It took the place of the Pro poster, whose artwork carried an old price.
-// Shown on the overview to an account with no LINE connected, at most once in 7 days (App keeps the date). Flat brick on
-// a neutral card, no gradients (DESIGN.md); เลขากระรอก is the app's own MascotPeek, never redrawn. เชื่อม LINE opens
-// ตั้งค่า › เชื่อมต่อ LINE; ✕ and ไว้ทีหลัง close it until next week. Only what every plan can do in LINE is promised.
+// ยังไม่ได้เชื่อมไลน์ ... แล้วก็ใช้ผ่านไลน์ได้"), drawn as an advertisement poster (owner, the same day: "แบนเนอร์มันจะต้องเป็นรูปที่
+// เหมือนแบบโฆษณา", with a bank app's pop-up as the example): the poster, one button floating under it, ✕ on its corner.
+// เลขากระรอก is the app's own MascotPeek, never redrawn, peeking out of a LINE-green box. Flat colours, no gradients
+// (DESIGN.md). It took the place of the Pro poster, whose artwork carried an old price. Shown on the overview to an
+// account with no LINE connected, at most once in 7 days (App keeps the date). เชื่อมเลย opens ตั้งค่า › เชื่อมต่อ LINE; ✕, Esc
+// and a tap outside close it until next week.
+// Two layouts: upright for phones and upright iPads, lying down for computers; each is scaled to fit the screen.
 
-const POINTS = [
-  { icon: Camera, text: 'ส่งรูปสลิปหรือบิลในแชต เลขากระรอกบันทึกเป็นรายจ่ายให้' },
-  { icon: MessageSquareText, text: 'พิมพ์บอกงานหรือรายจ่าย บันทึกให้โดยไม่ต้องเปิดแอป' },
-  { icon: Wallet, text: 'ถามยอดเงินรอรับและงานที่ค้างได้ในแชต' },
+type Layout = { wide: boolean; w: number; h: number; scale: number };
+// The size with the button under the card; `room` is the space ✕ and the floating slips need past the edges.
+const TALL = { w: 400, h: 592, room: 56, max: 1.45 };
+const WIDE = { w: 880, h: 532, room: 64, max: 1.25 };
+
+function layoutFor(width: number, height: number): Layout {
+  const wide = height / width <= 1.15;
+  const size = wide ? WIDE : TALL;
+  return { wide, w: size.w, h: size.h, scale: Math.min(size.max, (width - size.room) / size.w, (height - size.room) / size.h) };
+}
+
+function useLayout() {
+  const [layout, setLayout] = React.useState(() => layoutFor(window.innerWidth, window.innerHeight));
+  React.useEffect(() => {
+    const onResize = () => setLayout(layoutFor(window.innerWidth, window.innerHeight));
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return layout;
+}
+
+const CHIPS = [
+  { icon: Camera, text: 'ส่งสลิป' },
+  { icon: MessageSquareText, text: 'จดรายจ่าย' },
+  { icon: Wallet, text: 'ถามยอดเงิน' },
 ] as const;
 
 export default function LineKvBanner({ onClose, onConnect }: { onClose: () => void; onConnect: () => void }) {
+  const { wide, w, h, scale } = useLayout();
   const cardRef = React.useRef<HTMLElement>(null);
   React.useEffect(() => {
     cardRef.current?.focus({ preventScroll: true });
@@ -24,41 +50,48 @@ export default function LineKvBanner({ onClose, onConnect }: { onClose: () => vo
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+  // The squirrel's paws (64% down its artwork) rest on the green box's top edge.
+  const peek = wide ? 260 : 230;
+  const box = wide ? { left: 676, top: 316, width: 180 } : { left: 216, top: 428, width: 164 };
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/45" onClick={onClose} aria-hidden="true" />
-      <section ref={cardRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="line-kv-title" data-testid="line-kv"
-        className="relative w-full max-w-[400px] overflow-hidden rounded-3xl bg-brand-white text-brand-text shadow-[0_24px_60px_rgba(28,25,23,0.28)] outline-none">
-        {/* The flat brick band; the squirrel holds on to the top edge of the white part below it. */}
-        <div className="relative h-[132px] bg-[#E65F2B]">
-          <span className="absolute left-5 top-5 flex h-11 w-11 items-center justify-center rounded-2xl bg-white"><LineLogo size={30} /></span>
-          <button type="button" onClick={onClose} aria-label={tr('ปิด')}
-            className="absolute right-4 top-4 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/20 text-white transition-colors hover:bg-white/30">
-            <X size={18} strokeWidth={2.6} />
-          </button>
-        </div>
-        <div className="relative px-6 pb-6 pt-5">
-          <MascotPeek size={176} mood="happy" gear="headset" motion="peek" style={{ right: 28, bottom: 'calc(100% - 1px)' }} />
-          <h2 id="line-kv-title" className="text-[22px] font-bold leading-[1.45]">{tr('เชื่อม LINE ใช้กระรอกในแชตได้เลย')}</h2>
-          <p className="mt-1 text-[14px] leading-[1.6] text-brand-muted">{tr('บัญชีนี้ยังไม่ได้เชื่อม LINE เชื่อมครั้งเดียว ใช้เวลาไม่ถึง 1 นาที')}</p>
-          <ul className="mt-4 grid gap-3">
-            {POINTS.map(({ icon: Icon, text }) => (
-              <li key={text} className="flex items-start gap-3 text-[14px] leading-[1.6]">
-                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FFF1E8] text-[#C24A16] dark:bg-[#E65F2B]/15 dark:text-[#FFA473]" aria-hidden="true"><Icon size={16} strokeWidth={2.2} /></span>
-                <span className="min-w-0">{tr(text)}</span>
-              </li>
-            ))}
-          </ul>
-          <button type="button" onClick={onConnect}
-            className="mt-5 min-h-12 w-full cursor-pointer rounded-xl bg-[#E65F2B] px-4 text-[15px] font-semibold text-white transition-colors hover:bg-[#D35221]">
-            {tr('เชื่อม LINE')}
-          </button>
-          <button type="button" onClick={onClose}
-            className="mt-2 min-h-11 w-full cursor-pointer rounded-xl px-4 text-[14px] font-medium text-brand-muted transition-colors hover:bg-brand-faint">
-            {tr('ไว้ทีหลัง')}
-          </button>
-        </div>
-      </section>
+    <div className={`lkv ${wide ? 'is-wide' : 'is-tall'}`}>
+      <div className="lkv-scrim" onClick={onClose} aria-hidden="true" />
+      <div className="lkv-fit" style={{ width: w * scale, height: h * scale }}>
+        <section ref={cardRef} tabIndex={-1} className="lkv-poster" role="dialog" aria-modal="true" aria-labelledby="line-kv-title"
+          data-testid="line-kv" data-layout={wide ? 'wide' : 'tall'} style={{ width: w, height: h, transform: `scale(${scale})` }}>
+          <div className="lkv-card">
+            <span className="lkv-disc" aria-hidden="true" />
+            <span className="lkv-ray is-1" aria-hidden="true" />
+            <span className="lkv-ray is-2" aria-hidden="true" />
+            <span className="lkv-logo" aria-hidden="true"><LineLogo size={34} /></span>
+            <h2 id="line-kv-title" className="lkv-title">
+              <span className="lkv-t1">{tr('ไม่ต้องเปิดแอป')}</span>
+              <span className="lkv-t2">{tr('ทักกระรอกใน LINE')}</span>
+            </h2>
+            <p className="lkv-sub">{tr('พิมพ์บอกหรือส่งรูป เลขากระรอกบันทึกให้ในแชต')}</p>
+            <ul className="lkv-chips">
+              {CHIPS.map(({ icon: Icon, text }) => <li key={text}><i aria-hidden="true"><Icon size={14} strokeWidth={2.4} /></i>{tr(text)}</li>)}
+            </ul>
+            <p className="lkv-special"><span>{tr('เชื่อมครั้งเดียว')}</span><b>{tr('1 นาที')}</b><span>{tr('ใช้ได้ทุกแพ็กเกจ')}</span></p>
+            {/* A picture of a LINE chat: bars only, no words. */}
+            <span className="lkv-phone" aria-hidden="true">
+              <span className="is-bar" />
+              <span className="is-me" style={{ top: 50, width: '58%' }} />
+              <span className="is-bot" style={{ top: 86, width: '66%' }} />
+              <span className="is-me" style={{ top: 122, width: '44%' }} />
+              <span className="is-bot" style={{ top: 158, width: '54%' }} />
+            </span>
+            <MascotPeek key={peek} size={peek} mood="excited" gear="headset" motion="peek"
+              style={{ left: box.left + box.width / 2 - peek / 2, top: box.top - Math.round(peek * 0.64) + 1 }} />
+            <span className="lkv-box" aria-hidden="true"><span><LineLogo size={40} /></span></span>
+            {wide && <p className="lkv-note">{tr('เชื่อมได้ที่ ตั้งค่า › เชื่อมต่อ LINE')}</p>}
+          </div>
+          <span className="lkv-slip is-1" aria-hidden="true"><Receipt size={30} strokeWidth={2} /></span>
+          <span className="lkv-slip is-2" aria-hidden="true"><Check size={30} strokeWidth={3} /></span>
+          <button type="button" className="lkv-cta" onClick={onConnect}>{tr('เชื่อมเลย')}</button>
+          <button type="button" className="lkv-close" onClick={onClose} aria-label={tr('ปิด')}><X size={20} strokeWidth={2.8} /></button>
+        </section>
+      </div>
     </div>
   );
 }

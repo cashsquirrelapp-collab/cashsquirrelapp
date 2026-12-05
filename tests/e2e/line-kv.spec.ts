@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { textOverlapIssues } from './textOverlap';
 
 // The weekly invitation to connect LINE (owner, 2026-12-06: "ชวนทุกคนเชื่อมไลน์ก่อน เพราะว่ายังมียูเซอร์เก่ายังไม่ได้เชื่อมไลน์"):
-// an account with no LINE connected sees it on the overview once a week, whatever its plan; ✕ and ไว้ทีหลัง wait for next
-// week; เชื่อม LINE opens ตั้งค่า › เชื่อมต่อ LINE. Automated browsers see it only with ?kv=auto / ?kv=pro.
+// an account with no LINE connected sees it on the overview once a week, whatever its plan; ✕ waits for next
+// week; เชื่อมเลย opens ตั้งค่า › เชื่อมต่อ LINE. Automated browsers see it only with ?kv=auto / ?kv=pro.
 
 test.use({ serviceWorkers: 'block' });
 
@@ -37,7 +37,7 @@ for (const size of [{ name: 'computer', width: 1280, height: 820 }, { name: 'ipa
   test(`${size.name}: an account without LINE gets the invitation; it fits and no text overlaps`, async ({ page }) => {
     await open(page, '/dashboard?kv=pro', size);
     await expect(kv(page)).toBeVisible({ timeout: 8000 });
-    await expect(kv(page).getByRole('heading', { name: 'เชื่อม LINE ใช้กระรอกในแชตได้เลย' })).toBeVisible();
+    await expect(kv(page).getByRole('heading', { name: 'ไม่ต้องเปิดแอป ทักกระรอกใน LINE' })).toBeVisible();
     await expect(kv(page).getByRole('listitem')).toHaveCount(3);
     await expect(kv(page)).not.toContainText('฿');
     const box = await kv(page).boundingBox();
@@ -48,17 +48,17 @@ for (const size of [{ name: 'computer', width: 1280, height: 820 }, { name: 'ipa
   });
 }
 
-test('once a week: ไว้ทีหลัง closes it and it stays away; เชื่อม LINE opens the LINE settings', async ({ page }) => {
+test('once a week: ✕ closes it and it stays away; เชื่อม LINE opens the LINE settings', async ({ page }) => {
   test.setTimeout(60_000);
   await open(page, '/dashboard?kv=auto');
   await expect(kv(page)).toBeVisible({ timeout: 8000 });
-  await kv(page).getByRole('button', { name: 'ไว้ทีหลัง' }).click();
+  await kv(page).getByRole('button', { name: 'ปิด' }).click();
   await expect(kv(page)).toHaveCount(0);
   await page.goto('/dashboard?kv=auto');
   await page.waitForTimeout(3500);
   await expect(kv(page)).toHaveCount(0);
   await page.goto('/dashboard?kv=pro');
-  await kv(page).getByRole('button', { name: 'เชื่อม LINE', exact: true }).click({ timeout: 8000 });
+  await kv(page).getByRole('button', { name: 'เชื่อมเลย' }).click({ timeout: 8000 });
   await expect(page).toHaveURL(/\/settings/);
   await expect(kv(page)).toHaveCount(0);
 });

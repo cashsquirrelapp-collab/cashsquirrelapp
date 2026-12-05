@@ -1,0 +1,84 @@
+/* The weekly connect-LINE advertisement (LineKvBanner.tsx): a poster, its button floating under it and ✕ on its corner
+   (owner's example, 2026-12-06). Drawn at a fixed size (400 x 600 upright, 880 x 540 lying down, button included) and
+   scaled to fit the screen. Flat CI colours: brick, dark rust, gold, white; LINE's own green where LINE is shown. The
+   same in light and dark: it is an advertisement, not a page. */
+.lkv { position: fixed; inset: 0; z-index: 160; display: grid; place-items: center; padding: 12px; }
+.lkv-scrim { position: absolute; inset: 0; background: rgba(20, 14, 10, 0.76); animation: lkv-fade 0.3s ease both; }
+.lkv-fit { position: relative; }
+.lkv-poster { position: absolute; left: 0; top: 0; transform-origin: 0 0; color: #FFFFFF; animation: lkv-in 0.55s cubic-bezier(0.34, 1.4, 0.64, 1) both; }
+.lkv-poster:focus { outline: none; }
+.lkv-poster > *, .lkv-card > * { position: absolute; }
+.lkv-card { left: 0; top: 0; overflow: hidden; isolation: isolate; border-radius: 30px; background: #E65F2B; box-shadow: 0 40px 90px rgba(0, 0, 0, 0.5); }
+.lkv-disc { border-radius: 50%; background: #C94C1B; }
+.lkv-ray { background: #EE7240; transform-origin: 50% 100%; }
+.lkv-logo { display: flex; align-items: center; justify-content: center; width: 50px; height: 50px; border-radius: 50%; background: #FFFFFF; }
+.lkv-title { margin: 0; font-weight: 700; }
+.lkv-title > span { position: absolute; left: 0; width: 100%; white-space: nowrap; line-height: 1.45; }
+.lkv-t2 { color: #FFDC8C; text-shadow: 0 4px 0 #8E3313; }
+.lkv-sub { margin: 0; white-space: nowrap; line-height: 1.5; color: #FFE9DC; }
+.lkv-chips { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.lkv-chips > li { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 6px; border-radius: 999px; background: #FFFFFF; color: #1C1917; font-size: 14px; font-weight: 700; line-height: 1.45; white-space: nowrap; box-shadow: 0 4px 0 #8E3313; }
+.lkv-chips > li > i { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: #1C1917; color: #FFDC8C; }
+.lkv-special { display: flex; align-items: center; justify-content: space-between; margin: 0; padding: 0 16px 0 18px; border-radius: 999px; background: #1C1917; white-space: nowrap; line-height: 1.45; }
+.lkv-special > span { font-size: 14px; font-weight: 600; color: #FFE9DC; }
+.lkv-special > b { display: flex; align-items: center; height: 40px; padding: 0 18px; border-radius: 999px; background: #FFDC8C; color: #1C1917; font-size: 24px; font-weight: 800; }
+.lkv-phone { border-radius: 26px; background: #FFFFFF; border: 6px solid #1C1917; transform: rotate(-7deg); box-shadow: 14px 16px 0 rgba(122, 44, 12, 0.35); }
+.lkv-phone > span { position: absolute; height: 26px; border-radius: 13px; }
+.lkv-phone > .is-bar { left: 0; top: 0; width: 100%; height: 34px; border-radius: 18px 18px 0 0; background: #06C755; }
+.lkv-phone > .is-me { right: 12px; background: #06C755; border-radius: 13px 13px 4px 13px; }
+.lkv-phone > .is-bot { left: 12px; background: #EFEAE5; border-radius: 13px 13px 13px 4px; }
+.lkv-box { display: flex; align-items: flex-start; justify-content: center; padding-top: 22px; border-radius: 10px 10px 0 0; background: #06C755; box-shadow: inset 0 14px 0 #05A848; }
+.lkv-box > span { display: flex; align-items: center; justify-content: center; margin-top: 14px; width: 58px; height: 58px; border-radius: 18px; background: #FFFFFF; }
+.lkv-slip { display: flex; align-items: center; justify-content: center; width: 62px; height: 78px; border-radius: 10px; background: #FFFFFF; color: #06A248; box-shadow: 0 12px 24px rgba(0, 0, 0, 0.28); animation: lkv-float 4.5s ease-in-out infinite; }
+.lkv-slip.is-2 { animation-delay: 1.4s; color: #E65F2B; }
+.lkv-note { display: flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 999px; background: #FFFFFF; color: #1C1917; font-size: 12px; font-weight: 700; line-height: 1.45; white-space: nowrap; }
+.lkv-cta { display: flex; align-items: center; justify-content: center; border: 3px solid #FFFFFF; border-radius: 999px; background: #E65F2B; color: #FFFFFF; cursor: pointer; font: inherit; font-size: 24px; font-weight: 800; line-height: 1.45; white-space: nowrap; box-shadow: 0 14px 30px rgba(0, 0, 0, 0.4); transition: transform 0.15s ease, background-color 0.15s ease; }
+.lkv-cta:hover { background: #D35221; transform: translateY(-2px); }
+.lkv-cta:focus-visible, .lkv-close:focus-visible { outline: 3px solid #FFDC8C; outline-offset: 3px; }
+.lkv-close { display: flex; align-items: center; justify-content: center; width: 42px; height: 42px; border: 2px solid rgba(255, 255, 255, 0.5); border-radius: 50%; background: #1C1917; color: #FFFFFF; cursor: pointer; z-index: 6; }
+.lkv-close:hover { background: #3A332E; }
+
+/* upright: phones and upright iPads. Card 400 x 512, the button under it. */
+.is-tall .lkv-card { width: 400px; height: 512px; }
+.is-tall .lkv-disc { left: 20px; top: 300px; width: 420px; height: 420px; }
+.is-tall .lkv-ray.is-1 { left: 60px; top: 250px; width: 40px; height: 300px; transform: rotate(-38deg); }
+.is-tall .lkv-ray.is-2 { left: 300px; top: 240px; width: 40px; height: 300px; transform: rotate(34deg); }
+.is-tall .lkv-logo { left: 175px; top: 18px; }
+.is-tall .lkv-title { left: 0; top: 72px; width: 400px; height: 96px; text-align: center; }
+.is-tall .lkv-t1 { top: 0; font-size: 18px; }
+.is-tall .lkv-t2 { top: 26px; font-size: 38px; }
+.is-tall .lkv-sub { left: 0; top: 162px; width: 400px; text-align: center; font-size: 14px; }
+.is-tall .lkv-chips { left: 0; top: 194px; width: 400px; justify-content: center; }
+.is-tall .lkv-special { left: 24px; top: 244px; width: 352px; height: 52px; }
+.is-tall .lkv-phone { left: 52px; top: 326px; width: 140px; height: 230px; }
+.is-tall .lkv-box { left: 216px; top: 428px; width: 164px; height: 100px; }
+.is-tall .lkv-note { left: 20px; top: 470px; }
+.is-tall .lkv-slip.is-1 { left: -26px; top: 338px; rotate: -16deg; }
+.is-tall .lkv-slip.is-2 { left: 360px; top: 300px; rotate: 14deg; }
+.is-tall .lkv-cta { left: 80px; top: 530px; width: 240px; height: 62px; }
+.is-tall .lkv-close { left: 370px; top: -12px; }
+
+/* lying down: computers and iPads on their side. Card 880 x 450, the button under it. */
+.is-wide .lkv-card { width: 880px; height: 450px; }
+.is-wide .lkv-disc { left: 440px; top: 60px; width: 520px; height: 520px; }
+.is-wide .lkv-ray.is-1 { left: 640px; top: 80px; width: 50px; height: 420px; transform: rotate(-34deg); }
+.is-wide .lkv-ray.is-2 { left: 780px; top: 60px; width: 50px; height: 420px; transform: rotate(30deg); }
+.is-wide .lkv-logo { left: 56px; top: 34px; width: 56px; height: 56px; }
+.is-wide .lkv-title { left: 56px; top: 100px; width: 460px; height: 130px; }
+.is-wide .lkv-t1 { top: 0; font-size: 24px; }
+.is-wide .lkv-t2 { top: 36px; font-size: 48px; }
+.is-wide .lkv-sub { left: 56px; top: 212px; font-size: 18px; }
+.is-wide .lkv-chips { left: 56px; top: 262px; }
+.is-wide .lkv-special { left: 56px; top: 322px; width: 400px; height: 58px; }
+.is-wide .lkv-phone { left: 510px; top: 80px; width: 180px; height: 300px; }
+.is-wide .lkv-box { left: 676px; top: 316px; width: 180px; height: 150px; }
+.is-wide .lkv-note { left: 56px; top: 398px; }
+.is-wide .lkv-slip.is-1 { left: 430px; top: -20px; rotate: -14deg; }
+.is-wide .lkv-slip.is-2 { left: 838px; top: 190px; rotate: 14deg; }
+.is-wide .lkv-cta { left: 310px; top: 468px; width: 260px; height: 64px; }
+.is-wide .lkv-close { left: 850px; top: -12px; }
+
+@keyframes lkv-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lkv-in { from { opacity: 0; scale: 0.9; } to { opacity: 1; scale: 1; } }
+@keyframes lkv-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
+@media (prefers-reduced-motion: reduce) { .lkv-poster, .lkv-scrim, .lkv-slip { animation: none; } }
