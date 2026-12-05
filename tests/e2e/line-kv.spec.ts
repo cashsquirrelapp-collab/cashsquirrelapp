@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { textOverlapIssues } from './textOverlap';
 
 // The weekly invitation to connect LINE (owner, 2026-12-06: "ชวนทุกคนเชื่อมไลน์ก่อน เพราะว่ายังมียูเซอร์เก่ายังไม่ได้เชื่อมไลน์"):
-// an account with no LINE connected sees it on the overview once a week, whatever its plan; ✕ waits for next
-// week; เชื่อมเลย opens ตั้งค่า › เชื่อมต่อ LINE. Automated browsers see it only with ?kv=auto / ?kv=pro.
+// an account with no LINE connected sees it on the overview on every load of the app, whatever its plan; ✕ closes it
+// until the next refresh; เชื่อมเลย opens ตั้งค่า › เชื่อมต่อ LINE. Automated browsers see it only with ?kv=auto / ?kv=pro.
 
 test.use({ serviceWorkers: 'block' });
 
@@ -50,15 +50,19 @@ for (const size of [{ name: 'computer', width: 1280, height: 820 }, { name: 'big
   });
 }
 
-test('once a week: ✕ closes it and it stays away; เชื่อม LINE opens the LINE settings', async ({ page }) => {
+test('every refresh: ✕ closes it for this visit, a refresh brings it back; เชื่อม LINE opens the LINE settings', async ({ page }) => {
   test.setTimeout(60_000);
   await open(page, '/dashboard?kv=auto');
   await expect(kv(page)).toBeVisible({ timeout: 8000 });
   await kv(page).getByRole('button', { name: 'ปิด' }).click();
   await expect(kv(page)).toHaveCount(0);
-  await page.goto('/dashboard?kv=auto');
+  // Closed stays closed for the rest of this visit.
   await page.waitForTimeout(3500);
   await expect(kv(page)).toHaveCount(0);
+  // A refresh shows it again (owner, 2026-12-06).
+  await page.goto('/dashboard?kv=auto');
+  await expect(kv(page)).toBeVisible({ timeout: 8000 });
+  await kv(page).getByRole('button', { name: 'ปิด' }).click();
   await page.goto('/dashboard?kv=pro');
   await kv(page).getByRole('button', { name: 'เชื่อมเลย' }).click({ timeout: 8000 });
   await expect(page).toHaveURL(/\/settings/);

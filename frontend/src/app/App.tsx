@@ -3452,10 +3452,13 @@ export default function App() {
   React.useEffect(() => { if (pageReady) hideSplash(); }, [pageReady]);
 
   // The weekly Pro invitation (owner, 2026-10-29: "ขึ้นทุกอาทิตย์", design B with the character clip): accounts of their
-  // own not on Pro, on the overview once it has settled and nothing else is open; at most once in 7 days (✕ and ไว้ทีหลัง
-  // wait for next week). Automated browsers never get it unless ?kv=auto (the weekly rule) or ?kv=pro (now) asks.
+  // own not on Pro, on the overview once it has settled and nothing else is open; once per load of the app (✕ closes it until the
+  // next refresh). Automated browsers never get it unless ?kv=auto (the weekly rule) or ?kv=pro (now) asks.
   const [proKvOpen, setProKvOpen] = useState(false);
   const kvParamRef = useRef<string | null | undefined>(undefined);
+  // Owner, 2026-12-06: "แบนเนอร์เวลากด refresh ทุกครั้งสำหรับคนที่ยังไม่ได้เชื่อม LINE มันก็จะขึ้นมาทุกครั้ง": no weekly wait any
+  // more. Every load of the app (a refresh, a new visit) shows it once to an account with no LINE; ✕ closes it until the next load.
+  const kvShownRef = useRef(false);
   if (kvParamRef.current === undefined) kvParamRef.current = new URLSearchParams(window.location.search).get('kv');
   // Since 2026-12-06 the weekly poster invites an account with no LINE connected to connect it, whatever its plan (owner:
   // "ชวนทุกคนเชื่อมไลน์ก่อน"); the Pro poster with its old price is gone (LineKvBanner.tsx). The names below are kept.
@@ -3465,15 +3468,12 @@ export default function App() {
     if (!proKvEligible || proKvOpen || !session?.user?.id) return;
     const param = kvParamRef.current;
     if (navigator.webdriver && param !== 'auto' && param !== 'pro') return;
-    const key = `krarok.lineKv.${session.user.id}`;
-    let last = 0;
-    try { last = Date.parse(localStorage.getItem(key) || '') || 0; } catch { /* private window: once per visit */ }
-    if (param !== 'pro' && Date.now() - last < 7 * 86_400_000) return;
+    if (kvShownRef.current) return;
     const timer = window.setTimeout(() => {
       kvParamRef.current = null;
       const params = new URLSearchParams(window.location.search);
       if (params.has('kv')) { params.delete('kv'); window.history.replaceState(window.history.state, '', `${window.location.pathname}${params.toString() ? `?${params}` : ''}`); }
-      try { localStorage.setItem(key, new Date().toISOString()); } catch { /* shown this visit only */ }
+      kvShownRef.current = true;
       setProKvOpen(true);
     }, param === 'pro' ? 300 : 2500);
     return () => window.clearTimeout(timer);

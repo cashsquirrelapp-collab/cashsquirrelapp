@@ -9,9 +9,9 @@ import './lineKv.css';
 // ✕ on its corner. Round 4, from the owner's own materials ("ลองเอา UI แชทไปทำ ละก็เอาการ์ดที่เวลาแอดไป ... ขอโลโก้ไลน์ชัดๆ
 // ใหญ่ ละเปลี่ยนตัวละครน้องใหม่ อันนี้ติดส้มเกิน"): a phone showing the LINE chat with the card a new friend gets, a big LINE
 // logo, and the brown squirrel of the LINE cards (the existing picture files, never redrawn). It took the place of the
-// Pro poster, whose artwork carried an old price. Shown on the overview to an account with no LINE connected, at most
-// once in 7 days (App keeps the date). เชื่อมเลย opens ตั้งค่า › เชื่อมต่อ LINE; ✕, Esc and a tap outside close it until next
-// week. One upright poster on every device, scaled to fit the screen. The owner chose this green poster over the cream
+// Pro poster, whose artwork carried an old price. Shown on the overview to an account with no LINE connected, once on
+// every load of the app (owner, 2026-12-06: shows on every refresh). เชื่อมเลย opens ตั้งค่า › เชื่อมต่อ LINE; ✕, Esc and a tap outside close it until the
+// next refresh. One upright poster on every device, scaled to fit the screen. The owner chose this green poster over the cream
 // one of round 5 ("กูชอบแบบนี้มากกว่า แค่เปลี่ยนโทรศัพท์"): the phone now shows a job being saved.
 
 const W = 400;
