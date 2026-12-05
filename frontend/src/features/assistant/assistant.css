@@ -219,7 +219,7 @@
 /* Answers in Markdown (Markdown.tsx) */
 .asx-md { max-width: 100%; font-size: 15px; font-weight: 400; line-height: 1.7; color: var(--text); overflow-wrap: anywhere; }
 .asx-md > * + * { margin-top: 10px; }
-.asx-md strong { font-weight: 500; }
+.asx-md strong { font-weight: 600; } /* Thonburi has no medium: bold reads as bold (2026-12-05) */
 .asx-md .asx-feature-link, .asx-feature-link { color: var(--text); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .asx-feature-link:hover { color: var(--asx-accent-text); }
 .asx-feature-link:focus-visible { outline: 2px solid var(--asx-accent-text); outline-offset: 3px; border-radius: 4px; }
@@ -928,7 +928,7 @@ textarea.asx-q-input { resize: vertical; min-height: 60px; line-height: 1.5; }
 .asx-rcard {
   --asx-card-surface: #FFFFFF; --asx-card-well: #F4F3F1; --asx-card-divider: #E7E4E0; --asx-card-field-border: #DAD6D1;
   --asx-card-secondary: #7D7772; --asx-card-ink-2: #57524D; --asx-card-gray: #EFEEEC; --asx-card-gray-hover: #E6E4E1;
-  --asx-card-num: 'IBM Plex Sans', 'Krarok Chat Thai', -apple-system, 'IBM Plex Sans Thai', sans-serif;
+  --asx-card-num: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Krarok Chat Thai', 'Noto Sans Thai Looped', Roboto, sans-serif;
   width: min(400px, 100%); min-width: 0; max-width: 100%; padding: 16px; border: 0; border-radius: 20px;
   background: var(--asx-card-surface); color: var(--text);
   box-shadow: 0 1px 2px rgba(28, 25, 23, 0.05), 0 6px 20px rgba(28, 25, 23, 0.06);
@@ -1275,10 +1275,12 @@ button.asx-party-tile:hover:not(:disabled) .asx-party-copy strong { color: var(-
 .asx-rcard.is-rename .asx-edit-list { margin-top: 10px; }
 .asx-rcard.is-rename .asx-edit-note { margin: 6px 2px 0; }
 
-/* เลขา's type: the CI family, IBM Plex Sans Thai, in its looped cut, with heads on the Thai letters (owner, 2026-10-27:
-   "ฟอนต์ยังไม่ตรง CI", then "เปลี่ยนเป็นฟอนต์ Looped"), in the full chat, the floating window, the phone sheet, the pill,
-   the folded squirrel and their menus, on every device. Latin letters and digits stay IBM Plex Sans. */
-.asx, .asx-pop, .kfw, .kfw-mini, .asx-buddy, .asx-buddy-panel { font-family: 'IBM Plex Sans Thai Looped', 'IBM Plex Sans', var(--font-sans); }
+/* เลขา's type, like the iPhone's own apps (owner, 2026-12-05: IBM Plex Sans Thai Looped "ดูการ์ตูนแล้วก็ดูติดเล่นไป ... เปลี่ยนเป็น
+   เท็กซ์ iPhone ... เหมือน GPT หรือ Claude"): Mac, iPhone and iPad use Apple's Thonburi for Thai (it keeps the heads on the
+   letters the owner asked for on 2026-10-24) and the system font for English and digits, nothing downloaded; other devices
+   get Noto Sans Thai Looped and their own system font. In the full chat, the floating window, the phone sheet, the pill,
+   the folded squirrel and their menus, on every device. */
+.asx, .asx-pop, .kfw, .kfw-mini, .asx-buddy, .asx-buddy-panel { font-family: 'Krarok Chat Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans Thai Looped', Roboto, var(--font-sans); }
 .asx textarea, .asx button, .asx input, .asx-pop button, .asx-buddy-panel textarea, .asx-buddy-panel button { font-family: inherit; }
 
 /* The full chat on computers and iPads, the same set as the floating window (owner, 2026-10-27: "ทำให้เหมือนตัวนี้เลย
