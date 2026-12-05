@@ -19,7 +19,8 @@ import { QuoteApprovalStatus, copyQuoteLink, documentLinkLabel } from './QuoteAp
 import { newQuoteCode, quoteRevision, QUOTE_LINK_DAYS } from '../../../../shared/quoteApproval';
 import { downloadBlob, usePdfFile } from './documentPdf';
 import { DOCUMENT_WORKSPACE_TABS, getWorkspaceTab, isWorkspaceTab, isDocumentTypeAvailable, resolveDocumentWorkspaceTab, resolveDocumentSelection, mergeImportedDocuments, type DocumentWorkspaceTab } from './documentAvailability';
-import { Building2, ChevronRight, Eye, Link2, Search, ShieldCheck } from 'lucide-react';
+import { Building2, Check, ChevronRight, Eye, Link2, Search, ShieldCheck } from 'lucide-react';
+import { useMultiSelect } from '../../hooks/useMultiSelect';
 import { useMobileLayout } from '../mobile/useMobileLayout';
 import { noteIssuerSaved } from '../assistant/proGuideEvents';
 import { InvoicePhone, type InvoicePhoneModel } from './InvoicePhone';
@@ -516,6 +517,24 @@ export const InvoiceTab: React.FC<InvoiceTabProps> = ({
     );
   };
 
+  // Several documents at once (owner, 2026-12-05: "ไล่ลบเยอะๆได้"): one question, then all of them go.
+  const handleDeleteMany = (ids: string[], after?: () => void) => {
+    const targets = invoices.filter(inv => ids.includes(inv.id) && isDocumentTypeAvailable(inv.documentType, fullFeatureAccess));
+    if (!targets.length) return;
+    const gone = new Set(targets.map(inv => inv.id));
+    const issuedFromThese = invoices.filter(inv => inv.linkedFromId && gone.has(inv.linkedFromId) && !gone.has(inv.id)).length;
+    triggerConfirm(
+      tr("ลบเอกสาร {0} ใบ?", targets.length),
+      tr("เอกสารที่เลือกทั้ง {0} ใบจะถูกลบอย่างถาวร{1}", targets.length, issuedFromThese ? tr(" เอกสาร {0} ใบที่ออกต่อจากใบเหล่านี้จะยังอยู่ แต่ไม่ลิงก์กันแล้ว", issuedFromThese) : ''),
+      () => {
+        const updated = invoices.filter(inv => !gone.has(inv.id));
+        saveInvoicesToStorage(updated);
+        if (selectedInvoice && gone.has(selectedInvoice.id)) setSelectedInvoice(updated.find(inv => getWorkspaceTab(inv.documentType) === docTypeFilter) || null);
+        after?.();
+      }
+    );
+  };
+
   // Open editor with empty form for creating new invoice
   const handleOpenCreateForm = (type: DocumentType = docTypeFilter): boolean => {
     if (!isDocumentTypeAvailable(type, fullFeatureAccess)) return false;
@@ -809,6 +828,8 @@ export const InvoiceTab: React.FC<InvoiceTabProps> = ({
     setDocTypeFilter(selection.tab);
   }, [invoices, loadedOwner, ownerId, fullFeatureAccess]);
 
+  // Choosing several documents to delete together (owner, 2026-12-05): hold a row, or press เลือก.
+  const sel = useMultiSelect();
   if (ownerId && !storageReady) return storageError
     ? <div className="rounded-2xl border border-brand-border bg-brand-white p-8 text-center" role="alert">{storageError}</div>
     : <ContentLoadingSkeleton page="invoice" />;
@@ -835,6 +856,7 @@ export const InvoiceTab: React.FC<InvoiceTabProps> = ({
   const creatableTypes = DOCUMENT_TYPES.filter(type => isDocumentTypeAvailable(type, fullFeatureAccess));
   // Documents that are linked to another one (issued from it, or issued onward), and the open one's chain.
   const linkedIds = new Set(invoices.flatMap(inv => (inv.linkedFromId && invoices.some(source => source.id === inv.linkedFromId) ? [inv.id, inv.linkedFromId] : [])));
+  const chosen = sel.among(filteredInvoices.map(inv => inv.id));
   const selectedChain = selectedInvoice ? documentChain(invoices, selectedInvoice.id).filter(doc => isDocumentTypeAvailable(doc.documentType, fullFeatureAccess)) : [];
   const workspaceTabs = DOCUMENT_WORKSPACE_TABS.filter(tab => isDocumentTypeAvailable(tab.key, fullFeatureAccess));
 
@@ -893,6 +915,7 @@ export const InvoiceTab: React.FC<InvoiceTabProps> = ({
       edit: inv => handleStartEditInvoice(inv),
       duplicate: inv => handleDuplicateInvoice(inv),
       remove: (id, after) => handleDeleteInvoice(id, undefined, after),
+      removeMany: handleDeleteMany,
       pdf,
       pdfBusy,
       downloadPdf: () => void handleDownloadPdf(),
@@ -1023,10 +1046,23 @@ export const InvoiceTab: React.FC<InvoiceTabProps> = ({
         <div className={`app-subtab-enter grid grid-cols-1 gap-4 ${focusLinkedDocument ? '' : 'lg:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]'}`}>
           <section className={`${focusLinkedDocument ? 'hidden' : 'flex'} min-h-0 flex-col overflow-hidden rounded-2xl border border-brand-border bg-brand-white no-print lg:h-[calc(100vh-232px)] lg:min-h-[560px]`} aria-label={tr("รายการเอกสาร")}>
             <div className="border-b border-brand-border px-4 py-3.5">
-              <div className="flex items-baseline justify-between gap-2">
-                <h2 className="text-[15px] font-semibold text-brand-text">{activeTabLabel}</h2>
-                <p className="text-xs text-brand-muted">{tr("{0} รายการ", tabInvoices.length)}</p>
-              </div>
+              {sel.active ? (
+                <div className="flex min-h-[28px] items-center justify-between gap-2" role="toolbar" aria-label={tr("เลือกเอกสาร")}>
+                  <h2 className="text-[15px] font-semibold text-brand-text" aria-live="polite">{chosen.count ? tr("เลือกแล้ว {0} ใบ", chosen.count) : tr("คลิกเอกสารเพื่อเลือก")}</h2>
+                  <span className="flex shrink-0 items-center gap-1">
+                    <button type="button" onClick={chosen.all} className="rounded-lg px-2 py-1 text-[13px] font-medium text-[#C24A16] hover:bg-[#FFF5EE] cursor-pointer dark:text-[#FF9A6B] dark:hover:bg-[#E65F2B]/10">{chosen.allPicked ? tr("ไม่เลือกเลย") : tr("เลือกทั้งหมด")}</button>
+                    <button type="button" onClick={sel.stop} className="rounded-lg px-2 py-1 text-[13px] font-medium text-brand-muted hover:bg-brand-faint cursor-pointer">{tr("ยกเลิก")}</button>
+                  </span>
+                </div>
+              ) : (
+                <div className="flex items-baseline justify-between gap-2">
+                  <h2 className="text-[15px] font-semibold text-brand-text">{activeTabLabel}</h2>
+                  <span className="flex items-baseline gap-2">
+                    <p className="text-xs text-brand-muted">{tr("{0} รายการ", tabInvoices.length)}</p>
+                    {filteredInvoices.length > 0 && <button type="button" onClick={() => sel.start()} className="rounded-lg px-1.5 text-[13px] font-medium text-[#C24A16] hover:underline cursor-pointer dark:text-[#FF9A6B]">{tr("เลือก")}</button>}
+                  </span>
+                </div>
+              )}
               {tabInvoices.length > 0 && (
                 <div className="relative mt-3">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-muted" />
@@ -1048,27 +1084,39 @@ export const InvoiceTab: React.FC<InvoiceTabProps> = ({
             ) : (
               <ul className="min-h-0 flex-1 overflow-y-auto">
                 {filteredInvoices.map((inv) => {
-                  const isSelected = selectedInvoice?.id === inv.id;
+                  const isSelected = sel.active ? sel.picked.has(inv.id) : selectedInvoice?.id === inv.id;
                   const totals = calculateTotals(inv.items, inv.vatRate, inv.whtRate);
                   return (
                     <li key={inv.id} className={`flex items-center gap-1 border-b border-brand-border pr-2 transition-colors last:border-b-0 ${isSelected ? 'bg-[#FFF1E8] dark:bg-[#E65F2B]/12' : 'hover:bg-brand-faint/60'}`}>
-                      <button type="button" onClick={() => setSelectedInvoice(inv)} aria-current={isSelected ? 'true' : undefined} className="min-w-0 flex-1 px-4 py-3.5 text-left cursor-pointer">
+                      <button type="button" {...sel.row(inv.id, () => setSelectedInvoice(inv))} aria-current={!sel.active && isSelected ? 'true' : undefined} aria-pressed={sel.active ? isSelected : undefined}
+                        className="flex min-w-0 flex-1 select-none items-center gap-3 px-4 py-3.5 text-left cursor-pointer [-webkit-touch-callout:none]">
+                        {sel.active && <span aria-hidden="true" className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 ${isSelected ? 'border-[#E65F2B] bg-[#E65F2B] text-white' : 'border-brand-border'}`}>{isSelected && <Check className="h-3.5 w-3.5" strokeWidth={3} />}</span>}
+                        <span className="block min-w-0 flex-1">
                         <span className="flex items-baseline justify-between gap-2">
                           <span className="flex min-w-0 items-center gap-1 truncate text-[13px] font-semibold text-brand-text">{inv.documentNo}{linkedIds.has(inv.id) && <Link2 className="h-3.5 w-3.5 shrink-0 text-[#C24A16]" aria-label={tr("ลิงก์กับเอกสารอื่น")} />}</span>
                           <span className="shrink-0 font-mono text-[13px] text-brand-text">{formatCurrency(totals.grandTotal)}</span>
                         </span>
                         <span className="mt-0.5 block truncate text-xs text-brand-muted">{inv.client.name || tr("ไม่ระบุลูกค้า")} · {new Date(inv.createdDate).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: '2-digit' })}</span>
+                        </span>
                       </button>
-                      <RowMenu label={tr("ตัวเลือกของ {0}", inv.documentNo)} items={[
+                      {!sel.active && <RowMenu label={tr("ตัวเลือกของ {0}", inv.documentNo)} items={[
                         { label: tr("แก้ไข"), run: () => handleStartEditInvoice(inv) },
                         { label: tr("ทำสำเนา"), run: () => handleDuplicateInvoice(inv) },
                         ...issueMenuItems(inv),
                         { label: tr("ลบเอกสาร"), danger: true, run: () => handleDeleteInvoice(inv.id) },
-                      ]} />
+                      ]} />}
                     </li>
                   );
                 })}
               </ul>
+            )}
+            {sel.active && (
+              <div className="flex items-center justify-between gap-3 border-t border-brand-border px-4 py-3">
+                <p className="text-xs text-brand-muted">{tr("กดค้างหรือคลิกเพื่อเลือกหลายใบ")}</p>
+                <button type="button" disabled={!chosen.count} onClick={() => handleDeleteMany(chosen.ids, sel.stop)}
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-[#D93B30] px-3.5 text-[13px] font-semibold text-white hover:bg-[#C2332A] disabled:cursor-default disabled:opacity-40 cursor-pointer">
+                  <Trash2 className="h-4 w-4" />{chosen.count ? tr("ลบ {0} ใบ", chosen.count) : tr("ลบ")}</button>
+              </div>
             )}
           </section>
 

@@ -128,7 +128,9 @@ export function MascotPeek({ size = 104, className = '', mood = 'happy', gear = 
             <circle className="mascot-spark is-r" cx="66" cy={PAW_Y - 3.4} r="1" fill="#FFFFFF" />
           </g>
         )}
-        {[34, 66].map(x => (
+        {/* Waving, the right paw is up in the air (the drawing's own waving arm), so only the left one holds the edge
+            (owner, 2026-12-05: the right paw stayed on the edge while a waving arm came out too). */}
+        {(mood === 'wave' ? [34] : [34, 66]).map(x => (
           <g key={x} className={paw}>
             <ellipse cx={x} cy={PAW_Y} rx="4.4" ry="3.4" fill={fur} />
             <path d={`M${x - 1.6} ${PAW_Y + 0.6}v2.2M${x} ${PAW_Y + 1}v2.2M${x + 1.6} ${PAW_Y + 0.6}v2.2`} stroke={FUR_DARK} strokeOpacity="0.45" strokeWidth="0.7" strokeLinecap="round" />

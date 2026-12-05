@@ -105,6 +105,7 @@ const PlansTab = lazy(loadPlansTab);
 const GroupsTab = lazy(loadGroupsTab);
 import FinanceWorkspacePicker from '../features/groups/FinanceWorkspacePicker';
 import { VaultProvider } from '../features/vault/VaultProvider';
+import { EXPENSE_DELETED_EVENT } from '../features/vault/vaultStatus';
 import { financeKey, setFinanceWorkspace, assertFinanceWorkspace } from '../services/financeWorkspace';
 import { groupApi } from '../services/groups';
 import { usageAnalyticsApi } from '../services/usageAnalytics';
@@ -3041,6 +3042,7 @@ export default function App() {
     const target = expenses.find(expense => expense.id === id);
     if (target) deleteFromSheet(target, 'expense', Number(target.amount) || 0);
     deletedExpenseIdsRef.current.add(id);
+    window.dispatchEvent(new CustomEvent(EXPENSE_DELETED_EVENT, { detail: [id] }));
     if (session?.user?.email) {
       markRecentlyDeleted(`cashflow_deleted_expense_ids_${session.user.email}`, id);
     }

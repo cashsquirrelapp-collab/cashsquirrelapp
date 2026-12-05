@@ -23,6 +23,7 @@ import ItemNumberInput, { quantityValue } from './ItemNumberInput';
 import { discountTooBig, lineGross, lineNet } from './documentMath';
 import { dateLocale, formatCurrency } from '../../utils';
 import { tr, T } from '../../i18n/tr';
+import { useMultiSelect } from '../../hooks/useMultiSelect';
 import { useLanguage } from '../../i18n/LanguageContext';
 import './docPhone.css';
 
@@ -110,6 +111,8 @@ export interface InvoicePhoneModel {
   edit: (invoice: Invoice) => void;
   duplicate: (invoice: Invoice) => void;
   remove: (id: string, after: () => void) => void;
+  /** Several documents, after one question. */
+  removeMany: (ids: string[], after: () => void) => void;
   pdf: PdfFileState;
   pdfBusy: boolean;
   downloadPdf: () => void;
@@ -434,6 +437,9 @@ function ListScreen({ m, title, onOpen, onIssuer, onNew }: { m: InvoicePhoneMode
     const source = invoice.linkedFromId ? m.invoices.find(other => other.id === invoice.linkedFromId) : undefined;
     return source ? tr("ต่อจาก {0}", source.documentNo) : null;
   };
+  // Hold a row to choose several, then delete them together (owner, 2026-12-05).
+  const sel = useMultiSelect();
+  const chosen = sel.among(m.shown.map(invoice => invoice.id));
   const issuerReady = Boolean(m.issuer.name?.trim());
   const bank = [m.issuer.bankName ? tr(findThaiBank(m.issuer.bankName)?.name ?? m.issuer.bankName) : '', m.issuer.bankAccount].filter(Boolean).join(' ');
 
@@ -476,12 +482,22 @@ function ListScreen({ m, title, onOpen, onIssuer, onNew }: { m: InvoicePhoneMode
         })}
       </div>
 
-      {m.tabInvoices.length > 0 && (
-        <div className="ksm-search dp-search">
-          <KsIcon name="search" />
-          <input type="search" value={m.query} onChange={event => m.setQuery(event.target.value)} placeholder={tr("ค้นหาเลขที่ หรือชื่อลูกค้า")} aria-label={tr("ค้นหาเอกสาร")} enterKeyHint="search" />
+      {m.tabInvoices.length > 0 && (sel.active ? (
+        <div className="dp-select-bar" role="toolbar" aria-label={tr("เลือกเอกสาร")}>
+          <button type="button" className="dp-select-close" onClick={sel.stop} aria-label={tr("เลิกเลือก")}><X size={18} strokeWidth={2.4} /></button>
+          <b aria-live="polite">{chosen.count ? tr("เลือกแล้ว {0} ใบ", chosen.count) : tr("แตะเอกสารเพื่อเลือก")}</b>
+          <button type="button" className="dp-select-all" onClick={chosen.all}>{chosen.allPicked ? tr("ไม่เลือกเลย") : tr("เลือกทั้งหมด")}</button>
+          <button type="button" className="dp-select-delete" disabled={!chosen.count} onClick={() => m.removeMany(chosen.ids, sel.stop)} aria-label={tr("ลบ")}><Trash2 size={16} aria-hidden="true" /><span aria-hidden="true">{tr("ลบ")}</span></button>
         </div>
-      )}
+      ) : (
+        <div className="dp-search-row">
+          <div className="ksm-search dp-search">
+            <KsIcon name="search" />
+            <input type="search" value={m.query} onChange={event => m.setQuery(event.target.value)} placeholder={tr("ค้นหาเลขที่ หรือชื่อลูกค้า")} aria-label={tr("ค้นหาเอกสาร")} enterKeyHint="search" />
+          </div>
+          {m.shown.length > 0 && <button type="button" className="dp-select-start" onClick={() => sel.start()}>{tr("เลือก")}</button>}
+        </div>
+      ))}
 
       {m.tabInvoices.length === 0 ? (
         <div className="dp-empty">
@@ -500,14 +516,18 @@ function ListScreen({ m, title, onOpen, onIssuer, onNew }: { m: InvoicePhoneMode
               const link = linkLine(invoice);
               return (
                 <li key={invoice.id}>
-                  <button type="button" className="dp-row dp-docrow" onClick={() => onOpen(invoice)} aria-label={tr("เปิด {0} {1}", invoice.documentNo, invoice.client.name || '')}>
+                  <button type="button" className={`dp-row dp-docrow${sel.picked.has(invoice.id) ? ' is-picked' : ''}`} {...sel.row(invoice.id, () => onOpen(invoice))}
+                    aria-pressed={sel.active ? sel.picked.has(invoice.id) : undefined}
+                    aria-label={sel.active ? tr("เลือก {0} {1}", invoice.documentNo, invoice.client.name || '') : tr("เปิด {0} {1}", invoice.documentNo, invoice.client.name || '')}>
                     <TypeIcon type={invoice.documentType} size={20} />
                     <span className="dp-row-text">
                       <span className="dp-docrow-top"><b>{invoice.documentNo}</b><b className="dp-money">{formatCurrency(m.totals(invoice).grandTotal)}</b></span>
                       <span className="dp-docrow-sub"><span>{invoice.client.name || tr("ไม่ระบุลูกค้า")}</span><span>{shortDate(invoice.createdDate)}</span></span>
                       {link && <span className="dp-chip"><Link2 size={12} strokeWidth={2.4} aria-hidden="true" />{link}</span>}
                     </span>
-                    <ChevronRight size={17} className="dp-chevron" aria-hidden="true" />
+                    {sel.active
+                      ? <span className={`dp-pick${sel.picked.has(invoice.id) ? ' is-on' : ''}`} aria-hidden="true">{sel.picked.has(invoice.id) && <Check size={14} strokeWidth={3} />}</span>
+                      : <ChevronRight size={17} className="dp-chevron" aria-hidden="true" />}
                   </button>
                 </li>
               );

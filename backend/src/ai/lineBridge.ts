@@ -11,7 +11,7 @@ import { rateLimit } from '../security/rateLimit.js';
 import { confirmProposal, handleMessage, MESSAGE_RATE, thaiDay, usageStatus, type AssistantDb, type PlanInfo, type UsageStatus } from './service.js';
 import { assistantPlanForUserId, supabaseAssistantDb } from './supabaseDb.js';
 import type { AssistantCard, ChatFile, ChatTurn } from './types.js';
-import { attachFilesToRecords, attachFileToRecord, cardGroupOf, dropCardGroup, saveCardGroup, takeFileForProposal, takeFilesForProposals } from '../services/lineFileLinks.js';
+import { attachFilesToRecords, attachFileToRecord, cardGroupOf, dropCardGroup, dropFilesOfCancelled, saveCardGroup, takeFileForProposal, takeFilesForProposals } from '../services/lineFileLinks.js';
 import { lineHistoryText, type ChannelTurn } from './crossChannel.js';
 import { notifyBillingIssues } from '../services/ownerAlerts.js';
 import { hasConsent } from '../repositories/consents.js';
@@ -225,16 +225,19 @@ const DONE: Record<string, { title: string; character: 'working' | 'received' | 
 };
 
 /** The file links, replaceable for tests (lineFileLinks.ts). */
-export interface LineFileLinkDeps { take: typeof takeFileForProposal; attach: typeof attachFileToRecord }
+export interface LineFileLinkDeps { take: typeof takeFileForProposal; attach: typeof attachFileToRecord; dropFiles?: typeof dropFilesOfCancelled }
 
 /** ยืนยัน / ยกเลิก on a confirmation card in LINE. A card prepared from a file sent in LINE gets that file attached. */
 export async function lineAssistantCommand(user: UserRow, command: { action: 'confirm' | 'cancel'; proposalId: string },
   links: LineFileLinkDeps = { take: takeFileForProposal, attach: attachFileToRecord }): Promise<LineMessage[]> {
   if (command.action === 'cancel') {
     const cancelled = await supabaseAssistantDb.cancelProposal(user.user_id, command.proposalId);
+    // A card prepared from a picture sent in LINE takes its picture out of คลังเอกสาร with it.
+    const fromFile = (user.notif_settings as { lineFileProposals?: Record<string, unknown> } | undefined)?.lineFileProposals?.[command.proposalId];
+    const dropped = cancelled && fromFile ? await (links.dropFiles ?? dropFilesOfCancelled)(user.user_id, [command.proposalId]).catch(() => 0) : 0;
     return [cancelled
       ? lineDoneCard({ kind: 'cancelled', status: 'ยกเลิกรายการแล้ว', altText: 'ยกเลิกรายการแล้ว ไม่ได้บันทึก',
-        rows: [{ name: 'รายการนี้ไม่ได้ถูกบันทึก', lines: ['พิมพ์บอกเลขาใหม่ได้เลย เมื่อพร้อม'] }] })
+        rows: [{ name: 'รายการนี้ไม่ได้ถูกบันทึก', lines: [dropped ? 'ลบรูปที่ส่งมาออกจากคลังเอกสารแล้ว' : null, 'พิมพ์บอกเลขาใหม่ได้เลย เมื่อพร้อม'] }] })
       : { type: 'text', text: 'รายการนี้ยืนยันไปแล้วหรือหมดเวลาแล้วครับ' }];
   }
   try {
@@ -277,6 +280,7 @@ export interface LineGroupDeps {
   drop?: typeof dropCardGroup;
   take?: typeof takeFilesForProposals;
   attach?: typeof attachFilesToRecords;
+  dropFiles?: typeof dropFilesOfCancelled;
   now?: Date;
 }
 
@@ -297,10 +301,11 @@ export async function lineGroupCommand(user: UserRow, command: { action: 'confir
   if (command.action === 'cancel') {
     for (const card of cards) await (deps.cancel ?? ((id, proposal) => supabaseAssistantDb.cancelProposal(id, proposal)))(user.user_id, card.id).catch(() => false);
     await drop(user.user_id, command.groupId).catch(() => undefined);
+    const dropped = group.files ? await (deps.dropFiles ?? dropFilesOfCancelled)(user.user_id, cards.map(card => card.id)).catch(() => 0) : 0;
     return [lineDoneCard({ kind: 'cancelled', status: 'ยกเลิกทั้งหมดแล้ว', altText: `ยกเลิก ${cards.length} รายการแล้ว`,
       rows: cards.slice(0, 10).map(card => ({ name: cardLine(card).name, lines: ['ไม่ได้บันทึก'] })),
       ...(cards.length > 10 ? { more: `และอีก ${cards.length - 10} รายการ` } : {}),
-      note: group.files ? 'รูปยังอยู่ในคลังเอกสาร ส่งรูปใหม่หรือพิมพ์บอกเลขาได้เลย' : 'พิมพ์บอกเลขาใหม่ได้เลย เมื่อพร้อม' })];
+      note: dropped ? `ลบรูปที่ส่งมา ${dropped} รูปออกจากคลังเอกสารแล้ว ส่งรูปใหม่หรือพิมพ์บอกเลขาได้เลย` : group.files ? 'รูปยังอยู่ในคลังเอกสาร ส่งรูปใหม่หรือพิมพ์บอกเลขาได้เลย' : 'พิมพ์บอกเลขาใหม่ได้เลย เมื่อพร้อม' })];
   }
   let saved = 0;
   let already = 0;

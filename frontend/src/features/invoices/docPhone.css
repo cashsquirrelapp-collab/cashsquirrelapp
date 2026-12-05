@@ -284,3 +284,21 @@ html[data-dp-task] #main-content.ksm-home-scroller { padding-bottom: 12px; }
 .dp-colorrow .dcp-compact-label { flex-basis: 100%; margin: 0 0 -2px; font-size: 13px; }
 .dp-colorrow .dcp-compact-sep { height: 24px; }
 
+
+/* Choosing several documents (owner, 2026-12-05: hold a row, then delete many at once) */
+.dp > .dp-search-row, .dp > .dp-select-bar { margin-top: 12px; }
+.dp-search-row { display: flex; align-items: center; gap: 8px; }
+.dp-search-row > .dp-search { flex: 1; min-width: 0; margin: 0; }
+.dp-select-start { flex: none; min-height: 44px; padding: 0 12px; border-radius: 12px; font-size: 15px; font-weight: 600; line-height: 1.5; color: var(--ksm-accent-text); cursor: pointer; }
+.dp-select-bar { position: sticky; top: 8px; z-index: 5; display: flex; align-items: center; gap: 6px; min-height: 52px; padding: 4px 6px 4px 4px; border: 1px solid var(--glass-border, var(--ksm-border)); border-radius: 16px; background: var(--glass-strong, var(--ksm-surface)); box-shadow: inset 0 1px 0 var(--glass-highlight, transparent), 0 6px 20px var(--ksm-shadow-far, rgba(0,0,0,.08)); -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%); }
+.dp-select-bar > b { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dp-select-close { display: flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; color: var(--ksm-text); cursor: pointer; }
+.dp-select-all { flex: none; min-height: 40px; padding: 0 8px; font-size: 14px; font-weight: 600; line-height: 1.5; color: var(--ksm-accent-text); cursor: pointer; }
+.dp-select-delete { display: inline-flex; flex: none; align-items: center; gap: 5px; min-height: 40px; padding: 0 14px; border-radius: 12px; background: var(--ksm-error); color: #fff; font-size: 14px; font-weight: 600; line-height: 1.5; cursor: pointer; }
+.dp-select-delete:disabled { opacity: 0.4; cursor: default; }
+.dp-docrow { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.dp-docrow.is-picked { background: color-mix(in srgb, var(--ksm-accent) 10%, transparent); }
+.dp-pick { display: flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 24px; border: 2px solid var(--ksm-border); border-radius: 50%; color: #fff; }
+.dp-pick.is-on { border-color: var(--ksm-accent); background: var(--ksm-accent); }
+/* Narrow phones: the bin alone, so the count is never cut off */
+@media (max-width: 359px) { .dp-select-delete { padding: 0 11px; } .dp-select-delete > span { display: none; } .dp-select-bar { gap: 2px; } }

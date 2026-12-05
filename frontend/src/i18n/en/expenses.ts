@@ -36,6 +36,7 @@ export const expenses: Record<string, string> = {
   'ยังไม่มีรายจ่ายประจำ': 'No fixed expenses yet',
   'ยังไม่มีรายจ่ายในเดือนนี้': 'No expenses this month yet',
   'ยืนยันการลบรายจ่าย': 'Delete expense',
+  ' สลิป/ใบเสร็จที่แนบไว้ {0} ไฟล์จะถูกลบด้วย': ' Its {0} attached slips or receipts will be deleted too.',
   'ระบุหมวดหมู่เอง': 'Custom category',
   'รายจ่าย {0} (CSV)': 'Expenses {0} (CSV)',
   'รายจ่ายชื่อเดียวกันที่บันทึกแล้วในเดือน จะใช้แทนยอดตั้งไว้ ไม่บวกซ้ำ': 'An expense recorded with the same name that month replaces the planned amount, so nothing is added twice.',

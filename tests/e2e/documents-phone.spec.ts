@@ -263,6 +263,62 @@ test('phones: ⋯ on a document duplicates or deletes it', async ({ page }) => {
   await expect.poll(() => saved.some(change => change.table === 'cashflow_invoices' && change.op === 'delete' && change.id === 'd0000003-0000-4000-8000-000000000003')).toBe(true);
 });
 
+// Many at once (owner, 2026-12-05: "กดแช่แล้วก็สามารถเลือกหรือไล่ลบเยอะๆได้ ... มันต้องมาลบทีละอัน มันเหนื่อย").
+const hold = async (page: Page, name: RegExp) => {
+  const box = (await page.getByRole('button', { name }).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(700);
+  await page.mouse.up();
+};
+test('phones: holding a document starts choosing; taps pick more; one confirm deletes them all', async ({ page }) => {
+  const saved = await open(page, '/invoice?type=quotation');
+  await expect(page.locator('.dp-docrow')).toHaveCount(3);
+  await hold(page, /QT-2026-009/);
+  // Held, not opened: still the list, now choosing with that one picked.
+  expect(await screen(page)).toBe('list');
+  const bar = page.getByRole('toolbar', { name: 'เลือกเอกสาร' });
+  await expect(bar).toContainText('เลือกแล้ว 1 ใบ');
+  await page.getByRole('button', { name: /เลือก QT-2026-010/ }).click();
+  await expect(bar).toContainText('เลือกแล้ว 2 ใบ');
+  await expect(page.getByRole('button', { name: /เลือก QT-2026-010/ })).toHaveAttribute('aria-pressed', 'true');
+  expect(await noSideScroll(page)).toBe(true);
+  expect(await textOverlapIssues(page)).toEqual([]);
+  await shot(page, 'docs-choose-phone');
+  // A tap on a picked one unpicks it, and back.
+  await page.getByRole('button', { name: /เลือก QT-2026-010/ }).click();
+  await expect(bar).toContainText('เลือกแล้ว 1 ใบ');
+  await page.getByRole('button', { name: /เลือก QT-2026-010/ }).click();
+  await bar.getByRole('button', { name: 'ลบ' }).click();
+  await expect(dialog(page)).toContainText('ลบเอกสาร 2 ใบ?');
+  await dialog(page).getByRole('button').last().click();
+  await expect(page.locator('.dp-docrow')).toHaveCount(1);
+  await expect(bar).toHaveCount(0);
+  await expect.poll(() => saved.filter(change => change.table === 'cashflow_invoices' && change.op === 'delete').map(change => change.id).sort())
+    .toEqual(['d0000002-0000-4000-8000-000000000002', 'd0000003-0000-4000-8000-000000000003']);
+});
+
+test('phones: เลือก starts choosing too, เลือกทั้งหมด picks every one shown, and X stops without deleting', async ({ page }) => {
+  const saved = await open(page, '/invoice?type=quotation', { width: 320 });
+  await page.getByRole('button', { name: 'เลือก', exact: true }).click();
+  const bar = page.getByRole('toolbar', { name: 'เลือกเอกสาร' });
+  await expect(bar).toContainText('แตะเอกสารเพื่อเลือก');
+  await expect(bar.getByRole('button', { name: 'ลบ' })).toBeDisabled();
+  await bar.getByRole('button', { name: 'เลือกทั้งหมด' }).click();
+  await expect(bar).toContainText('เลือกแล้ว 3 ใบ');
+  await expect(bar.getByRole('button', { name: 'ไม่เลือกเลย' })).toBeVisible();
+  expect(await noSideScroll(page)).toBe(true);
+  expect(await textOverlapIssues(page)).toEqual([]);
+  await shot(page, 'docs-choose-phone-320');
+  await bar.getByRole('button', { name: 'เลิกเลือก' }).click();
+  await expect(bar).toHaveCount(0);
+  await expect(page.locator('.dp-docrow')).toHaveCount(3);
+  // Back to normal: a tap opens the document.
+  await page.getByRole('button', { name: /เปิด QT-2026-009/ }).click();
+  await expect.poll(() => screen(page)).toBe('document');
+  expect(saved.some(change => change.op === 'delete')).toBe(false);
+});
+
 test('phones: ข้อมูลผู้ออกเอกสาร is edited inside เอกสาร and saved as the business profile', async ({ page }) => {
   const saved = await open(page, '/invoice?type=quotation');
   await page.getByTestId('issuer-row').click();
@@ -707,4 +763,26 @@ test('phones: an ordinary visit to เอกสาร has no blinking light', as
   await open(page, '/invoice?type=quotation');
   await expect(page.locator('.ksm-nav-add')).toBeVisible();
   await expect(page.locator('.ksm-nav-add')).not.toHaveClass(/is-hint/);
+});
+
+test('computers: เลือก shows a box on every document; ลบ N ใบ deletes the chosen ones after one confirm', async ({ page }) => {
+  const saved = await open(page, '/invoice?type=quotation', { width: 1280, height: 820 });
+  await page.getByRole('button', { name: 'เลือก', exact: true }).click();
+  await expect(page.getByText('คลิกเอกสารเพื่อเลือก')).toBeVisible();
+  const rows = page.locator('li button[aria-pressed]');
+  await expect(rows).toHaveCount(3);
+  await rows.filter({ hasText: 'QT-2026-011' }).click();
+  await rows.filter({ hasText: 'QT-2026-009' }).click();
+  await expect(page.getByText('เลือกแล้ว 2 ใบ')).toBeVisible();
+  await page.waitForTimeout(300);
+  // Only the list and its bar (the A4 preview beside it is drawn small and is checked elsewhere).
+  const listText = await rows.first().locator('xpath=ancestor::ul[1]/..').innerText();
+  expect((await textOverlapIssues(page)).filter(issue => listText.includes(issue.a ?? '') && listText.includes(issue.b ?? ''))).toEqual([]);
+  await shot(page, 'docs-choose-computer');
+  await page.getByRole('button', { name: 'ลบ 2 ใบ' }).click();
+  await expect(dialog(page)).toContainText('ลบเอกสาร 2 ใบ?');
+  await dialog(page).getByRole('button').last().click();
+  await expect(page.locator('li button[aria-pressed]')).toHaveCount(0);
+  await expect.poll(() => saved.filter(change => change.table === 'cashflow_invoices' && change.op === 'delete').map(change => change.id).sort())
+    .toEqual(['d0000001-0000-4000-8000-000000000001', 'd0000003-0000-4000-8000-000000000003']);
 });

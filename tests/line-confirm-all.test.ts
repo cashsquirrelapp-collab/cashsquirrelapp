@@ -105,6 +105,14 @@ test('ยืนยันทั้งหมด confirms each card and the answer 
   const cancelled = await lineGroupCommand(user, { action: 'cancel', groupId }, { cancel: async () => true, drop: async () => undefined });
   assert.match(flat(cancelled), /พิมพ์บอกเลขาใหม่ได้เลย/);
   assert.doesNotMatch(flat(cancelled), /รูปยังอยู่ในคลังเอกสาร/);
+
+  // ยกเลิกทั้งหมด on cards from pictures takes the pictures out of คลังเอกสาร too (owner, 2026-12-05: "ถ้ากูลบออก รูปภาพก็ต้องออกด้วย").
+  const fromPictures = { user_id: USER, notif_settings: { [`lineCardGroup:${groupId}`]: { cards: CARDS, files: 2, at: new Date().toISOString() } } } as unknown as UserRow;
+  const asked: string[][] = [];
+  const gone = await lineGroupCommand(fromPictures, { action: 'cancel', groupId }, { cancel: async () => true, drop: async () => undefined, dropFiles: async (_user, ids) => { asked.push(ids); return 2; } });
+  assert.equal(asked.length, 1);
+  assert.match(flat(gone), /ลบรูปที่ส่งมา 2 รูปออกจากคลังเอกสารแล้ว/);
+  assert.doesNotMatch(flat(gone), /รูปยังอยู่ในคลังเอกสาร/);
 });
 
 test('one card confirmed in LINE names its record ("แก้ไขงานแล้ว" says which job)', async () => {

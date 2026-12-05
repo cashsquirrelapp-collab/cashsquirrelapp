@@ -1,5 +1,6 @@
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { patchPrivate } from '../repositories/accounts.js';
+import { deleteVaultFile } from './vault.js';
 import type { AssistantCard } from '../ai/types.js';
 
 // A picture or PDF sent in LINE that เลขากระรอก read (owner, 2026-11-06: "ในไลน์สามารถทำให้อ่านไฟล์ PDF อ่านรูปภาพได้ไหม
@@ -57,6 +58,38 @@ export async function takeFilesForProposals(userId: string, proposalIds: string[
   const files = new Set(taken.values());
   await patchPrivate(userId, { [KEY]: Object.fromEntries(Object.entries(links).filter(([, link]) => !files.has(link.fileId))) });
   return taken;
+}
+
+/**
+ * Cards cancelled (owner, 2026-12-05: "ถ้ากูลบออก รูปภาพก็ต้องออกด้วย"): the picture they were prepared from leaves
+ * คลังเอกสาร too, once no other card still waits for it and it was never attached to a record (still "other", no link).
+ * Returns how many files were removed.
+ */
+export async function dropFilesOfCancelled(userId: string, proposalIds: string[], remove: (userId: string, fileId: string) => Promise<boolean> = removeUnattachedFile): Promise<number> {
+  const ids = new Set(proposalIds.filter(id => PROPOSAL_ID.test(id)));
+  if (!ids.size) return 0;
+  const links = await readLinks(userId);
+  const files = new Set(Object.entries(links).filter(([id]) => ids.has(id)).map(([, link]) => link?.fileId).filter((id): id is string => typeof id === 'string' && FILE_ID.test(id)));
+  if (!files.size) return 0;
+  const left = Object.fromEntries(Object.entries(links).filter(([id]) => !ids.has(id)));
+  await patchPrivate(userId, { [KEY]: left });
+  const stillWaiting = new Set(Object.values(left).map(link => link?.fileId));
+  let removed = 0;
+  for (const fileId of files) {
+    if (stillWaiting.has(fileId)) continue;
+    try { if (await remove(userId, fileId)) removed += 1; }
+    catch { console.error('line-files: a cancelled card\'s file was not removed'); }
+  }
+  return removed;
+}
+
+async function removeUnattachedFile(userId: string, fileId: string): Promise<boolean> {
+  const { data, error } = await getSupabaseAdmin().from('cashflow_vault_files').select('kind, job_id').eq('id', fileId).eq('user_id', userId).maybeSingle();
+  if (error) throw error;
+  const row = data as { kind?: string; job_id?: string | null } | null;
+  if (!row || row.kind !== 'other' || row.job_id) return false;
+  await deleteVaultFile({ kind: 'user', id: userId }, fileId);
+  return true;
 }
 
 const EXPENSE_KINDS = new Set(['add_expense', 'edit_expense']);

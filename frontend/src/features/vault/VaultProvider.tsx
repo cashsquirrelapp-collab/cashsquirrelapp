@@ -12,7 +12,7 @@ import { Drawer } from '../../components/ui/Drawer';
 import { Modal } from '../../components/ui/Modal';
 import { RowMenu } from '../../components/ui/RowMenu';
 import { deleteVault, listVault, updateVault, uploadVault, vaultFileUrl, type VaultMeta } from '../../services/vault';
-import { isWht50Trackable, wht50Files, wht50StatusOf } from './vaultStatus';
+import { EXPENSE_DELETED_EVENT, expenseFiles, isWht50Trackable, wht50Files, wht50StatusOf } from './vaultStatus';
 import { VAULT_ATTACHED_EVENT, VAULT_ATTACH_EVENT, type VaultAttachRequest } from '../assistant/chatFiles';
 
 import { tr } from '../../i18n/tr';
@@ -166,6 +166,27 @@ export function VaultProvider({ financeKey, available, tier, jobs, expenses, onU
     window.addEventListener(VAULT_ATTACH_EVENT, onAttach);
     return () => window.removeEventListener(VAULT_ATTACH_EVENT, onAttach);
   }, [available]);
+
+  // An expense deleted takes its slips out of the vault with it (owner, 2026-12-05: "ถ้ากูลบออก รูปภาพก็ต้องออกด้วย"). The
+  // deletion itself was already confirmed, so nothing more is asked; a list not loaded yet is read first.
+  const filesRef = React.useRef(files); filesRef.current = files;
+  const readyRef = React.useRef(false); readyRef.current = api.ready;
+  React.useEffect(() => {
+    const onDeleted = (event: Event) => {
+      const ids = (event as CustomEvent<string[]>).detail;
+      if (!available || !financeKey || !Array.isArray(ids) || !ids.length) return;
+      void (async () => {
+        const list = readyRef.current ? filesRef.current : await listVault(financeKey).catch(() => [] as VaultFile[]);
+        const slips = ids.flatMap(id => expenseFiles({ id }, list));
+        for (const file of slips) {
+          try { await deleteVault(financeKey, file.id); setFiles(current => current.filter(item => item.id !== file.id)); }
+          catch { /* the file stays; it can still be deleted in คลังเอกสาร */ }
+        }
+      })();
+    };
+    window.addEventListener(EXPENSE_DELETED_EVENT, onDeleted);
+    return () => window.removeEventListener(EXPENSE_DELETED_EVENT, onDeleted);
+  }, [available, financeKey]);
 
   // App announces a job that just got fully paid; ask for its 50 ทวิ when tax was withheld.
   const promptRef = React.useRef(api.promptAfterPayment);
