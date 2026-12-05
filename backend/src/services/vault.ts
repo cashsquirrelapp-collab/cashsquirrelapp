@@ -7,7 +7,7 @@ import { getSupabaseAdmin } from '../config/supabase.js';
 import { HttpError } from '../http/guard.js';
 import type { VercelRequest } from '../http/types.js';
 import { stagingOwnerAccount } from '../repositories/stagingOwner.js';
-import { VAULT_EXT, VAULT_FREE_FILES, VAULT_KINDS, VAULT_MAX_BYTES, VAULT_MAX_FILES, cleanVaultFileName, sniffVaultMime, type VaultFile, type VaultKind } from '../../../shared/vault.js';
+import { VAULT_DELETE_MAX, VAULT_EXT, VAULT_FREE_FILES, VAULT_KINDS, VAULT_MAX_BYTES, VAULT_MAX_FILES, cleanVaultFileName, sniffVaultMime, type VaultFile, type VaultKind } from '../../../shared/vault.js';
 
 // Document vault storage. Files sit in a private bucket under the owning workspace's folder
 // (user/<id>/… or group/<id>/…); every read and write goes through the API, which checks the
@@ -174,6 +174,26 @@ export async function deleteVaultFile(scope: VaultScope, id: string): Promise<vo
   if (removed.error && String(removed.error.statusCode) !== '404') throw removed.error;
   const { error } = await admin.from('cashflow_vault_files').delete().eq('id', id).eq(scopeColumn(scope), scope.id);
   if (error) throw error;
+}
+
+/**
+ * Several files at once, from เลขา's ลบไฟล์ card (owner, 2026-12-05: "ให้เลขาลบสลิปได้เลย"): only files of this workspace,
+ * one storage call and one row delete. Files only; no job or expense is touched. Ids not found here are counted, not
+ * an error, so a second press of the same button deletes nothing more.
+ */
+export async function deleteVaultFiles(scope: VaultScope, ids: string[]): Promise<{ deleted: number; missing: number }> {
+  const wanted = [...new Set(ids.filter(id => z.uuid().safeParse(id).success))].slice(0, VAULT_DELETE_MAX);
+  if (!wanted.length) return { deleted: 0, missing: ids.length };
+  const admin = getSupabaseAdmin();
+  const { data, error } = await admin.from('cashflow_vault_files').select('id, storage_path').in('id', wanted).eq(scopeColumn(scope), scope.id);
+  if (error) throw error;
+  const rows = (data ?? []) as { id: string; storage_path: string }[];
+  if (!rows.length) return { deleted: 0, missing: wanted.length };
+  const removed = await admin.storage.from(VAULT_BUCKET).remove(rows.map(row => row.storage_path));
+  if (removed.error && String(removed.error.statusCode) !== '404') throw removed.error;
+  const gone = await admin.from('cashflow_vault_files').delete().in('id', rows.map(row => row.id)).eq(scopeColumn(scope), scope.id);
+  if (gone.error) throw gone.error;
+  return { deleted: rows.length, missing: wanted.length - rows.length };
 }
 
 /** The slips kept with an expense (kind 'expense', linked by the expense id), deleted with it (owner, 2026-12-05: "ถ้ากูลบออก

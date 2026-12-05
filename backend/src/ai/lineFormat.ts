@@ -333,6 +333,7 @@ function cardMessage(card: AssistantCard, context: ReplyContext): LineMessage | 
   if (card.kind === 'confirm') {
     return confirmationMessage(card, context);
   }
+  if (card.kind === 'vault_delete') return vaultDeleteMessage(card);
   if (card.kind === 'questions') {
     // One question at a time with taps (owner, 2026-11-14), never a numbered list: the first here, the rest asked by the
     // LINE chat as each is answered (services/lineAiQuestions.ts, kept by lineBridge.ts).
@@ -633,6 +634,35 @@ export function confirmAllMessage(groupId: string, cards: AssistantCard[]): Line
   // Two buttons of the same width: "ยกเลิกทั้งหมด" fits on one line on a phone.
   message.contents.footer = { type: 'box', layout: 'horizontal', spacing: 'sm', paddingAll: '20px', paddingTop: '0px', contents: [
     button('ยกเลิกทั้งหมด', 'cancelall', false), button('ยืนยันทั้งหมด', 'confirmall', true),
+  ] };
+  return message;
+}
+
+const VAULT_KIND_NAMES: Record<string, string> = { wht50: 'ใบ 50 ทวิ', contract: 'สัญญา / PO', expense: 'สลิปรายจ่าย', other: 'อื่น ๆ' };
+/**
+ * เลขา's ลบไฟล์ card in LINE (owner, 2026-12-05): the files, then ไม่ลบ / ลบ N ไฟล์. The ids wait in the account's private
+ * state under the card's id for a day (lineBridge.ts); the button sends only that id.
+ */
+export function vaultDeleteMessage(card: Extract<AssistantCard, { kind: 'vault_delete' }>): LineMessage {
+  const C = LINE_CARD_COLORS;
+  const shown = card.files.slice(0, 8);
+  const message = lineCard({
+    title: 'ลบไฟล์จากคลังเอกสาร', subtitle: 'ลบเฉพาะไฟล์ งานและรายจ่ายยังอยู่ครบ', tag: 'รอยืนยัน', character: 'review', compact: true,
+    metric: { label: 'จำนวนที่จะลบ', value: `${card.total} ไฟล์` },
+    altText: `ลบ ${card.total} ไฟล์จากคลังเอกสาร: ${card.files.map(file => file.fileName).join(', ')}`.slice(0, 400),
+    body: [
+      ...shown.map(file => ({ type: 'box', layout: 'vertical', spacing: 'xs', margin: 'md', contents: [
+        { type: 'text', text: (file.fileName || 'ไฟล์').slice(0, 80), size: 'sm', weight: 'bold', color: C.text, wrap: true },
+        { type: 'text', text: [VAULT_KIND_NAMES[file.fileKind] ?? 'ไฟล์', file.recordName].filter(Boolean).join(' · ').slice(0, 120), size: 'xs', color: C.muted, wrap: true },
+      ] })),
+      ...(card.files.length > shown.length ? [{ type: 'text', text: `และอีก ${card.files.length - shown.length} ไฟล์`, size: 'xs', color: C.muted, margin: 'md', wrap: true }] : []),
+    ],
+    note: 'ไฟล์ที่ลบแล้วกู้คืนไม่ได้ การ์ดหมดเวลาใน 1 วัน',
+  }) as LineMessage & { contents: Record<string, unknown> };
+  const button = (label: string, action: string, primary: boolean) => ({ type: 'button', style: primary ? 'primary' : 'secondary', height: 'sm',
+    color: primary ? C.accent : C.subtle, flex: 1, action: { type: 'postback', label, data: `ai:${action}:${card.id}`, displayText: label } });
+  message.contents.footer = { type: 'box', layout: 'horizontal', spacing: 'sm', paddingAll: '20px', paddingTop: '0px', contents: [
+    button('ไม่ลบ', 'vaultkeep', false), button(`ลบ ${card.total} ไฟล์`, 'vaultdel', true),
   ] };
   return message;
 }

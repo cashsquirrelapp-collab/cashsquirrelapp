@@ -45,6 +45,8 @@ export type OfficialLinkCard = { kind: 'official_link'; id: string; org: string;
 /** Changing the account's name (2026-10-27): typed or checked on the card and saved by the user (accountName.ts). */
 export type RenameCard = { kind: 'rename'; current: string; suggested: string };
 /** Keep the file sent in the chat in the document vault, with a job or an expense (2026-10-31). */
+export type VaultDeleteCard = { kind: 'vault_delete'; id: string; total: number;
+  files: { id: string; fileName: string; fileKind: string; recordName?: string }[] };
 export type AttachCard = { kind: 'attach'; id: string; fileKind: 'wht50' | 'contract' | 'expense' | 'other'; fileName: string;
   jobId?: string; jobName?: string; client?: string; expenseId?: string; expenseName?: string };
 /** The web pages an answer cites (2026-11-01: "แปะลิงก์อ้างอิงช่วงท้าย"), from the search provider's citations (server-checked). */
@@ -57,7 +59,7 @@ export type MessageDraftCard = { kind: 'message_draft'; id: string; title: strin
  *  stored by the server. */
 /** Past a plan's monthly count: Plus and/or Pro, each with its price and a button into the plans page (2026-12-04). */
 export type UpgradeCard = { kind: 'upgrade'; what: 'bills' | 'excel' | 'tokens'; tiers: ('plus' | 'pro')[] };
-export type ChatCard = UpgradeCard | ProjectCard | DocumentCard | SummaryCard | MoneyChartCard | ConfirmCard | LineChatCard | NavigationCard | QuestionsCard | OfficialLinkCard | RenameCard | AttachCard | SourcesCard | MessageDraftCard | SheetAskCard;
+export type ChatCard = UpgradeCard | ProjectCard | DocumentCard | SummaryCard | MoneyChartCard | ConfirmCard | LineChatCard | NavigationCard | QuestionsCard | OfficialLinkCard | RenameCard | AttachCard | VaultDeleteCard | SourcesCard | MessageDraftCard | SheetAskCard;
 
 /** `failed` + `question`: a send that did not go through, kept so it can be retried. */
 /** `attachment`: the name and kind of a file sent with the message (the file itself is not kept). */

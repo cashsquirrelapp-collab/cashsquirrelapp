@@ -119,6 +119,12 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
       try { await (deps.keepQuestions ?? keepQuestions)(user.user_id, pendingAiQuestions(asking.questions)); }
       catch { console.error('line-assistant: questions not kept'); }
     }
+    // A ลบไฟล์ card's files wait under its id for a day: the LINE button can carry only the id (lineFormat.ts).
+    for (const card of reply.cards) {
+      if (card.kind !== 'vault_delete') continue;
+      try { await (deps.saveGroup ?? saveCardGroup)(user.user_id, card.id, { cards: [card], files: 0 }); }
+      catch { console.error('line-assistant: a delete card was not kept'); }
+    }
     const shown = asking && reply.text.trim() === QUESTIONS_LEAD ? '' : reply.text;
     // The plans asked for in words only เลขา understood (owner, 2026-11-18, a screenshot: "มันขึ้นแบบนี้แทน", two "อัปเกรด Pro ·
     // เปิดหน้าในแอป" link cards under the answer): in LINE a link to the plans page becomes the Pro poster and the plan cards.
@@ -289,6 +295,22 @@ export interface LineGroupDeps {
  * ทั้งหมด"). Every card is confirmed on its own, so each keeps the app's checks; one already confirmed with ดูทีละใบ is
  * counted, not saved twice.
  */
+/** ลบ N ไฟล์ / ไม่ลบ on เลขา's ลบไฟล์ card (owner, 2026-12-05): only this account's files, the ones the card listed. */
+export async function lineVaultDeleteCommand(user: UserRow, command: { action: 'delete' | 'keep'; groupId: string },
+  deps: { now?: Date; drop?: typeof dropCardGroup; remove?: (userId: string, ids: string[]) => Promise<{ deleted: number }> } = {}): Promise<LineMessage[]> {
+  const group = cardGroupOf(user.notif_settings, command.groupId, deps.now);
+  const card = group?.cards.find((item): item is Extract<AssistantCard, { kind: 'vault_delete' }> => Boolean(item) && (item as AssistantCard).kind === 'vault_delete');
+  if (!card) return [{ type: 'text', text: 'การ์ดนี้หมดเวลาแล้ว หรือกดไปแล้วครับ พิมพ์บอกเลขาอีกครั้งได้เลย' }];
+  await (deps.drop ?? dropCardGroup)(user.user_id, command.groupId).catch(() => undefined);
+  if (command.action === 'keep') return [{ type: 'text', text: 'ไม่ได้ลบไฟล์ใดครับ ไฟล์ทั้งหมดยังอยู่ในคลังเอกสาร' }];
+  const remove = deps.remove ?? (async (userId: string, ids: string[]) => (await import('../services/vault.js')).deleteVaultFiles({ kind: 'user', id: userId }, ids));
+  const { deleted } = await remove(user.user_id, card.files.map(file => file.id));
+  return [lineDoneCard({ kind: 'cancelled', status: 'ลบแล้ว', altText: `ลบ ${deleted} ไฟล์ออกจากคลังเอกสารแล้ว`,
+    rows: card.files.slice(0, 10).map(file => ({ name: file.fileName || 'ไฟล์', lines: [file.recordName ? `เคยอยู่กับ ${file.recordName}` : 'ลบออกจากคลังเอกสารแล้ว'] })),
+    ...(card.files.length > 10 ? { more: `และอีก ${card.files.length - 10} ไฟล์` } : {}),
+    note: deleted === card.files.length ? `ลบ ${deleted} ไฟล์แล้ว งานและรายจ่ายยังอยู่ครบ` : `ลบได้ ${deleted} จาก ${card.files.length} ไฟล์ ไฟล์ที่เหลือถูกลบไปก่อนแล้ว งานและรายจ่ายยังอยู่ครบ` })];
+}
+
 export async function lineGroupCommand(user: UserRow, command: { action: 'confirm' | 'cancel' | 'show'; groupId: string; kind?: EntryKind }, deps: LineGroupDeps = {}): Promise<LineMessage[]> {
   const group = cardGroupOf(user.notif_settings, command.groupId, deps.now);
   if (!group) return [{ type: 'text', text: 'การ์ดนี้หมดเวลาแล้วครับ ส่งใหม่หรือพิมพ์บอกเลขาอีกครั้งได้เลย' }];

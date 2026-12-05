@@ -20,6 +20,8 @@ export interface VaultFile {
 
 export const VAULT_MAX_BYTES = 10 * 1024 * 1024;
 export const VAULT_MAX_FILES = 1000; // per personal account or group workspace
+/** The most files one ลบไฟล์ card from เลขา deletes (owner, 2026-12-05). */
+export const VAULT_DELETE_MAX = 50;
 /** Free accounts keep this many files in the vault; Pro has no limit (owner, 2026-10-31). */
 export const VAULT_FREE_FILES = 5;
 // HEIC (iPhone photos) is listed so pickers show it; the app turns it into a JPEG before upload (frontend/src/utils/heic.ts),

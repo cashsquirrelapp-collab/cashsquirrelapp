@@ -19,7 +19,7 @@ import { renameReply } from './rename.js';
 import type { AssistantCard, EditField, Route, ToolCall, ToolOutcome, ToolSpec } from './types.js';
 import { ACCOUNT_TOOLS, executeAccountTool, isAccountTool } from './accountQueries.js';
 import { FINANCIAL_TOOLS, executeFinancialTool, isFinancialTool } from './financialQueries.js';
-import { ATTACH_TOOL, VAULT_TOOLS, executeVaultTool, isVaultTool, type VaultLoader } from './vaultQueries.js';
+import { ATTACH_TOOL, VAULT_DELETE_TOOL, VAULT_TOOLS, executeVaultTool, isVaultTool, type VaultLoader } from './vaultQueries.js';
 import { executeAccountingTool, isAccountingTool } from './accounting/tools.js';
 import { DOCUMENT_ACTION_TOOLS, executeDocumentAction, isDocumentActionTool } from './documentActions.js';
 import { RECORD_ACTION_TOOLS, executeRecordAction, isRecordActionTool } from './recordActions.js';
@@ -180,7 +180,7 @@ const ACTION_TOOLS: ToolSpec[] = [
 // Tools for areas customers cannot see yet stay off for everyone (owner, 2026-10-24: "เอาแค่จำกัดความที่มีใน
 // เว็บไซต์"); each returns by itself the day its area joins the launch policy (shared/featureAvailability.ts).
 const HIDDEN_TOOLS = new Set([
-  ...(launched('vault') ? [] : ['search_vault', 'attach_file']),
+  ...(launched('vault') ? [] : ['search_vault', 'attach_file', 'prepare_vault_delete']),
   ...(launched('wht50') ? [] : ['wht_tracking']),
   ...(launched('tax') ? [] : ['tax_year_summary']),
   ...(launched('split') ? [] : ['propose_add_goal', 'propose_edit_goal', 'propose_delete_goal', 'propose_goal_transaction']),
@@ -208,7 +208,7 @@ const openTools = (specs: ToolSpec[]) => specs.filter(spec => !HIDDEN_TOOLS.has(
 
 export function toolsFor(route: Route): ToolSpec[] {
   const read = openTools([...READ_TOOLS, ...DOCUMENT_TOOLS, ...FINANCIAL_TOOLS, ...ACCOUNT_TOOLS, ...PAST_WORK_TOOLS, ...VAULT_TOOLS, ATTACH_TOOL, ...NAVIGATION_TOOLS]);
-  return route === 'chat' ? [...read, ...CHAT_ONLY, ...MEMORY_TOOLS, ...ASK_TOOLS] : openTools([...read, ...MEMORY_TOOLS, ...ASK_TOOLS, ...ACTION_TOOLS, ...DOCUMENT_ACTION_TOOLS, ...RECORD_ACTION_TOOLS]);
+  return route === 'chat' ? [...read, ...CHAT_ONLY, ...MEMORY_TOOLS, ...ASK_TOOLS] : openTools([...read, ...MEMORY_TOOLS, ...ASK_TOOLS, ...ACTION_TOOLS, ...DOCUMENT_ACTION_TOOLS, ...RECORD_ACTION_TOOLS, VAULT_DELETE_TOOL]);
 }
 
 /** Only coverage and freshness enter the prompt; period-specific figures are retrieved on demand. */

@@ -1,14 +1,15 @@
 import React from 'react';
-import { AlertCircle, ArrowDown, ArrowUp, ArrowUpRight, BarChart3, BookOpen, Briefcase, Check, CheckCircle2, ChevronRight, Copy, FileText, FolderOpen, Landmark, ListChecks, Loader2, MessageSquareText, Pencil, Send, Table2, UserRound, Wallet, X } from 'lucide-react';
+import { AlertCircle, ArrowDown, ArrowUp, ArrowUpRight, BarChart3, BookOpen, Briefcase, Check, CheckCircle2, ChevronRight, Copy, FileText, FolderOpen, Landmark, ListChecks, Loader2, MessageSquareText, Pencil, Send, Table2, Trash2, UserRound, Wallet, X } from 'lucide-react';
 import { VAULT_KIND_LABEL } from '../../../../shared/vault';
 import { VAULT_ATTACHED_EVENT, VAULT_ATTACH_EVENT, asFile, chatFileFor, type VaultAttachRequest } from './chatFiles';
 import { saveAccountName } from './accountName';
+import { apiJson, getCurrentAccount } from '../../services/api';
 import { tr, T } from '../../i18n/tr';
 import { partyAnswer, paymentAnswer, thaiDateAnswer, type AskQuestion, type PartyValues } from '../../../../shared/askQuestions';
 import { SheetActions, SheetDoneBlock, SheetPreviewBlock, useSheetRow, type SheetPhase } from '../labs/SheetRowCard';
 import { SheetAskCardView } from '../labs/SheetChatAsk';
 import { SheetBatchPanel } from '../labs/SheetBatchPanel';
-import { isPendingConfirm, type ChatCard, type ConfirmCard, type DocumentCard, type EditField, type MoneyChartCard, type OfficialLinkCard, type ProjectCard, type QuestionsCard, type RenameCard, type SummaryCard, type AttachCard, type SourcesCard, type MessageDraftCard, type UpgradeCard } from './assistantMock';
+import { isPendingConfirm, type ChatCard, type ConfirmCard, type DocumentCard, type EditField, type MoneyChartCard, type OfficialLinkCard, type ProjectCard, type QuestionsCard, type RenameCard, type SummaryCard, type AttachCard, type VaultDeleteCard, type SourcesCard, type MessageDraftCard, type UpgradeCard } from './assistantMock';
 import { PLAN_LIMITS } from '../../../../shared/plans';
 import { PLUS_PRICE, formatBaht, proPriceDetails } from '../../../../shared/proPricing';
 import { formatTHB } from '../../../../shared/thb';
@@ -1023,6 +1024,70 @@ function Attach({ card, onNavigate }: { card: AttachCard; onNavigate: (path: str
   );
 }
 
+const DELETED_KEY = (id: string) => `krarok.vaultDeleted.${id}`;
+const VAULT_SHOWN = 8;
+
+/**
+ * Files เลขา offers to delete from คลังเอกสาร (owner, 2026-12-05: "ให้เลขาลบสลิปได้เลย"): the list, then one ลบ button.
+ * Nothing goes until it is pressed; the server deletes only this account's own files, and never a job or an expense.
+ */
+function VaultDelete({ card, onNavigate }: { card: VaultDeleteCard; onNavigate: (path: string) => void }) {
+  const live = React.useContext(LiveContext);
+  const [state, setState] = React.useState<'pending' | 'busy' | 'done' | 'failed' | 'cancelled'>(() => {
+    try { return localStorage.getItem(DELETED_KEY(card.id)) === 'done' ? 'done' : 'pending'; } catch { return 'pending'; }
+  });
+  const [deleted, setDeleted] = React.useState(card.total);
+  const [open, setOpen] = React.useState(false);
+  const remove = async () => {
+    if (!live) { setState('done'); return; }
+    setState('busy');
+    try {
+      const account = getCurrentAccount();
+      const reply = await apiJson<{ deleted: number }>('/api/assistant', { method: 'POST', ...(account ? { headers: { 'X-Account-ID': account } } : {}),
+        body: JSON.stringify({ action: 'vault-delete', ids: card.files.map(file => file.id) }) });
+      setDeleted(reply.deleted);
+      setState('done');
+      try { localStorage.setItem(DELETED_KEY(card.id), 'done'); } catch { /* the card still shows it for this visit */ }
+    } catch { setState('failed'); }
+  };
+  const shown = open ? card.files : card.files.slice(0, VAULT_SHOWN);
+  const status: CardState = state === 'done' ? { tone: 'done', text: tr("ลบแล้ว") } : state === 'cancelled' ? { tone: 'muted', text: tr("ไม่ลบ") }
+    : state === 'busy' ? { tone: 'busy', text: tr("กำลังลบ") } : state === 'failed' ? { tone: 'failed', text: tr("ลบไม่สำเร็จ") } : { tone: 'wait', text: tr("รอยืนยัน") };
+  return (
+    <div className="asx-rcard is-vault-delete" data-testid="chat-vault-delete-card">
+      <Head icon={Trash2} title={tr("ลบ {n} ไฟล์จากคลังเอกสาร", { n: card.total.toLocaleString() })} state={status} />
+      <Rows rows={shown.map(file => ({ label: tr(VAULT_KIND_LABEL[file.fileKind as keyof typeof VAULT_KIND_LABEL] ?? 'อื่น ๆ'), value: file.recordName ? `${file.fileName} · ${file.recordName}` : file.fileName }))} />
+      {card.files.length > VAULT_SHOWN && (
+        <button type="button" className="asx-pill-btn" onClick={() => setOpen(value => !value)}>
+          {open ? tr("ย่อรายการ") : tr("ดูอีก {n} ไฟล์", { n: (card.files.length - VAULT_SHOWN).toLocaleString() })}
+        </button>
+      )}
+      {state === 'done' ? (
+        <div className="asx-rcard-result is-done" role="status">
+          <p>{tr("ลบ {n} ไฟล์ออกจากคลังเอกสารแล้ว งานและรายจ่ายยังอยู่ครบ", { n: deleted.toLocaleString() })}</p>
+          <button type="button" className="asx-pill-btn" onClick={() => onNavigate('/vault')}>{tr("ดูคลังเอกสาร")}<ArrowUpRight size={14} aria-hidden="true" /></button>
+        </div>
+      ) : state === 'cancelled' ? (
+        <div className="asx-rcard-result is-cancelled" role="status"><p>{tr("ไม่ได้ลบไฟล์ใด ไฟล์ทั้งหมดยังอยู่ในคลังเอกสาร")}</p></div>
+      ) : (
+        <>
+          {state === 'failed' && <div className="asx-rcard-result is-failed" role="alert"><p>{tr("ลบไม่สำเร็จ ลองกดอีกครั้ง")}</p></div>}
+          <p className="asx-rcard-note">{tr("ไฟล์ที่ลบแล้วกู้คืนไม่ได้ งานและรายจ่ายไม่ถูกลบ")}</p>
+          <div className="asx-rcard-actions">
+            <button type="button" className="asx-pill-btn is-primary" disabled={state === 'busy'} onClick={remove}>
+              {state === 'busy' ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Trash2 size={14} aria-hidden="true" />}
+              {tr("ลบ {n} ไฟล์", { n: card.total.toLocaleString() })}
+            </button>
+            <div className="asx-rcard-secondary">
+              <button type="button" className="asx-pill-btn" disabled={state === 'busy'} onClick={() => setState('cancelled')}>{tr("ไม่ลบ")}</button>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 /**
  * Several cards waiting in one answer: one tap confirms them all (owner, 2026-10-28: "อะไรที่มันจะเยอะสามารถบอกน้องให้
  * น้องจัดการได้ทั้งหมด"). Each card is still confirmed on its own, with its own checks and state, one after another: ten
@@ -1177,6 +1242,7 @@ function CardBody({ card, confirmState, confirmedPath, onConfirm, onCancel, onNa
     case 'message_draft': return <MessageDraft card={card} />;
     case 'rename': return <Rename card={card} />;
     case 'attach': return <Attach card={card} onNavigate={onNavigate} />;
+    case 'vault_delete': return <VaultDelete card={card} onNavigate={onNavigate} />;
     case 'sheet_ask': return <SheetAskCardView card={card} />;
   }
 }

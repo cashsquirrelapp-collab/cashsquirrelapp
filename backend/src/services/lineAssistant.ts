@@ -1432,6 +1432,16 @@ async function handleAssistantMessageInner(
       return { type: 'text', text: 'บันทึกไม่สำเร็จ ลองกดอีกครั้งนะครับ' };
     }
   }
+  // ลบ N ไฟล์ / ไม่ลบ on เลขา's ลบไฟล์ card (ai/lineFormat.ts vaultDeleteMessage).
+  const vaultMatch = /^(ลบ|เก็บ)ไฟล์เลขา (g[A-Za-z0-9]{6,40})$/.exec(trimmed);
+  if (vaultMatch) {
+    try {
+      return await (await import('../ai/lineBridge.js')).lineVaultDeleteCommand(user, { action: vaultMatch[1] === 'ลบ' ? 'delete' : 'keep', groupId: vaultMatch[2] });
+    } catch {
+      console.error('line-assistant: a delete card command failed');
+      return { type: 'text', text: 'ลบไฟล์ไม่สำเร็จ ลองกดอีกครั้งนะครับ' };
+    }
+  }
   const groupMatch = /^(บันทึก|ยกเลิก|ดู)ทั้งหมดเลขา (g[A-Za-z0-9]{6,40})$/.exec(trimmed);
   if (groupMatch) {
     try {

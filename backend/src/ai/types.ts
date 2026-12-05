@@ -92,6 +92,9 @@ export type AssistantCard =
    *  in the app when the button is pressed. */
   | { kind: 'attach'; id: string; fileKind: 'wht50' | 'contract' | 'expense' | 'other'; fileName: string;
       jobId?: string; jobName?: string; client?: string; expenseId?: string; expenseName?: string }
+  /** Files to delete from the document vault (owner, 2026-12-05: "ให้เลขาลบสลิปได้เลย"): every file is one the account has,
+   *  checked by the tool; nothing is deleted until the user presses ลบ on the card, and the server checks the ids again. */
+  | VaultDeleteCard
   /** The web pages an answer cites (owner, 2026-11-01: "แปะลิงก์อ้างอิงช่วงท้าย"): taken from the search provider's own
    *  citations, never a URL the model wrote; https/http only, at most five. */
   | SourcesCard
@@ -212,3 +215,6 @@ export const addUsage = (a: Usage, b: Usage): Usage => {
 };
 
 export type UpgradeCard = { kind: 'upgrade'; what: 'bills' | 'excel' | 'tokens'; tiers: ('plus' | 'pro')[] };
+
+export type VaultDeleteCard = { kind: 'vault_delete'; id: string; total: number;
+  files: { id: string; fileName: string; fileKind: string; recordName?: string }[] };
