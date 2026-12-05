@@ -66,3 +66,31 @@ export function formatFileSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
+
+/** A fixed monthly cost's slips are kept under "fixed-<item id>@<YYYY-MM>" (2026-10-31); "fixed-legacy" is the old lump. */
+export const FIXED_SLIP_ID = /^fixed-(.+)@(\d{4}-\d{2})$/;
+export type FixedSlipStep = { fileId: string; relink?: { jobId: string; jobName: string } };
+const sameName = (a: unknown, b: unknown) => typeof a === 'string' && typeof b === 'string' && a.trim().toLowerCase() === b.trim().toLowerCase() && a.trim() !== '';
+
+/**
+ * What happens to slips of fixed costs no longer in the list (owner, 2026-12-05: "ลบสลิปรายจ่ายประจำตอนลบรายการด้วย"):
+ * a cost still listed under the same name (its id was made again) keeps them under its new id; a month already recorded
+ * as paid moves them to that expense, which still exists; anything else is deleted. The slip's jobName ("<name> · <month>")
+ * tells the cost's name, since the removed item is gone from the settings.
+ */
+export function fixedSlipSteps(files: Pick<VaultFile, 'id' | 'kind' | 'jobId' | 'jobName'>[], items: { id: string; name: string }[],
+  expenses: { id?: string; name?: string; date?: string | null }[]): FixedSlipStep[] {
+  const kept = new Set(items.map(item => item.id));
+  const steps: FixedSlipStep[] = [];
+  for (const file of files) {
+    const match = file.kind === 'expense' && file.jobId ? FIXED_SLIP_ID.exec(file.jobId) : null;
+    if (!match || match[1] === 'legacy' || kept.has(match[1])) continue;
+    const [name] = String(file.jobName || '').split(' · ');
+    const month = match[2];
+    const item = items.find(row => sameName(row.name, name));
+    if (item) { steps.push({ fileId: file.id, relink: { jobId: `fixed-${item.id}@${month}`, jobName: file.jobName || item.name } }); continue; }
+    const paid = expenses.find(row => row.id && String(row.date || '').startsWith(month) && sameName(row.name, name));
+    steps.push(paid ? { fileId: file.id, relink: { jobId: paid.id!, jobName: paid.name! } } : { fileId: file.id });
+  }
+  return steps;
+}

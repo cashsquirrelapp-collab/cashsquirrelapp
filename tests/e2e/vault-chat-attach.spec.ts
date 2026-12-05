@@ -15,10 +15,11 @@ const versions = { cashflow_jobs: { [job.id]: 1 }, cashflow_expenses: {}, cashfl
 // A real 2×2 PNG, so the browser can decode and redraw it as the chat does.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGN4Fq8NRAwQCgArOgXBUA7+6wAAAABJRU5ErkJggg==', 'base64');
 
-async function open(page: Page, { path, pro, settings = {} }: { path: string; pro: boolean; settings?: Record<string, unknown> }) {
+async function open(page: Page, { path, pro, settings = {}, kept = [], expenses = [] }: { path: string; pro: boolean; settings?: Record<string, unknown>; kept?: unknown[]; expenses?: unknown[] }) {
   const uploads: Record<string, unknown>[] = [];
-  const files: unknown[] = [];
-  const snapshot = { jobs: [job], expenses: [], goals: [], invoices: [], statuses: [{ id: 'done', label: 'จ่ายเงินครบแล้ว', behavior: 'done' }], job_types: ['Sponsored Post'],
+  const vaultPosts: Record<string, unknown>[] = [];
+  const files: unknown[] = [...kept];
+  const snapshot = { jobs: [job], expenses, goals: [], invoices: [], statuses: [{ id: 'done', label: 'จ่ายเงินครบแล้ว', behavior: 'done' }], job_types: ['Sponsored Post'],
     settings: { monthlyExpense: 0, monthlyRevenueGoal: 20000, savingsPercentage: 40, profileSetupCompleted: true, userPersona: 'freelance', ...settings },
     notif_settings: { enabled: true, alertEmail: user.email, serviceType: 'mailto', emailjsServiceId: '', emailjsTemplateId: '', emailjsPublicKey: '', pendingQueue: [], lineUserId: null },
     avatar_data_url: null, issuer_profile: null };
@@ -35,7 +36,16 @@ async function open(page: Page, { path, pro, settings = {} }: { path: string; pr
   await page.route('**/api/groups?*', route => route.fulfill({ json: { systemRole: 'user', groups: [], invitations: [], total: 0, page: 0 } }));
   await page.route('**/api/data*', route => route.fulfill({ json: route.request().method() === 'POST' ? { ok: true, versions }
     : { snapshot, versions, subscription: pro ? { status: 'active', plan: 'pro_monthly', current_period_end: '2099-01-01T00:00:00Z' } : null } }));
-  await page.route('**/api/vault', route => route.fulfill({ json: { files } }));
+  await page.route('**/api/vault', route => {
+    if (route.request().method() !== 'POST') return route.fulfill({ json: { files } });
+    const body = route.request().postDataJSON();
+    vaultPosts.push(body);
+    const at = files.findIndex(file => (file as { id: string }).id === body.id);
+    if (body.action === 'delete') { if (at >= 0) files.splice(at, 1); return route.fulfill({ json: { ok: true } }); }
+    const moved = { ...(files[at] as object), jobId: body.jobId, jobName: body.jobName };
+    if (at >= 0) files[at] = moved;
+    return route.fulfill({ json: { file: moved } });
+  });
   await page.route('**/api/vault-upload', async route => {
     const meta = JSON.parse(decodeURIComponent(route.request().headers()['x-vault-meta'] || '{}'));
     uploads.push(meta);
@@ -55,7 +65,7 @@ async function open(page: Page, { path, pro, settings = {} }: { path: string; pr
   });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(path);
-  return { uploads };
+  return { uploads, vaultPosts };
 }
 
 test('a 50 ทวิ sent in the chat: the card opens the vault window with the file and its job, and says when it is kept', async ({ page }) => {
@@ -110,4 +120,24 @@ test('free account: a fixed monthly cost takes a slip for its month, from the ro
   await page.getByRole('menuitem', { name: 'ดูรายละเอียด' }).click();
   await expect(page.getByTestId('expense-slips')).toContainText('slip-rent.png');
   expect(await textOverlapIssues(page)).toEqual([]);
+});
+
+// Owner, 2026-12-05: "ทำให้ลบสลิปรายจ่ายประจำตอนลบรายการด้วย". A fixed cost taken out of the list takes its slips; a month
+// already recorded as paid keeps its slip on that expense.
+test('a fixed monthly cost taken out of the list deletes its slips; a paid month keeps its slip on the expense', async ({ page }) => {
+  const prev = new Date(Date.parse(`${month}-01T00:00:00Z`) - 86400e3).toISOString().slice(0, 7);
+  const stored = (id: string, jobId: string, jobName: string) => ({ id, kind: 'expense', jobId, jobName, client: null, fileName: `${id}.png`, mimeType: 'image/png', sizeBytes: 900, createdAt: '2026-12-01T00:00:00Z' });
+  const { vaultPosts } = await open(page, { path: '/incomeExpense', pro: false,
+    settings: { fixedExpenseItems: [{ id: 'rent', name: 'ค่าห้อง', amount: 5000 }, { id: 'net', name: 'ค่าเน็ต', amount: 500 }], monthlyExpense: 5500 },
+    kept: [stored('f0000000-0000-4000-8000-0000000000a1', `fixed-rent@${month}`, 'ค่าห้อง · เดือนนี้'), stored('f0000000-0000-4000-8000-0000000000a2', `fixed-rent@${prev}`, 'ค่าห้อง · เดือนก่อน'),
+      stored('f0000000-0000-4000-8000-0000000000a3', `fixed-net@${month}`, 'ค่าเน็ต · เดือนนี้')],
+    expenses: [{ id: 'exp-rent-prev', name: 'ค่าห้อง', amount: 5000, category: 'ที่พัก', date: `${prev}-03`, note: '' }] });
+  await expect(page.getByText('ค่าห้อง').first()).toBeVisible({ timeout: 10_000 });
+  await page.getByRole('button', { name: 'ตัวเลือกของรายจ่าย ค่าห้อง' }).first().click();
+  await page.getByRole('menuitem', { name: 'จัดการรายจ่ายประจำ' }).click();
+  await page.getByRole('button', { name: 'เอา ค่าห้อง ออก' }).click();
+  await expect.poll(() => vaultPosts.length).toBe(2);
+  expect(vaultPosts).toContainEqual({ action: 'delete', id: 'f0000000-0000-4000-8000-0000000000a1' });
+  expect(vaultPosts).toContainEqual({ action: 'update', id: 'f0000000-0000-4000-8000-0000000000a2', jobId: 'exp-rent-prev', jobName: 'ค่าห้อง' });
+  expect(vaultPosts.some(post => post.id === 'f0000000-0000-4000-8000-0000000000a3')).toBe(false);
 });

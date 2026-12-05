@@ -5,14 +5,14 @@ import { Camera, CheckCircle2, Download, ExternalLink, FileText, Loader2, Plus, 
 import { readableFile } from '../../utils/heic';
 import type { Expense, Job } from '../../../../shared/types';
 import { PLAN_LIMITS, spaceLabel, type PlanTier } from '../../../../shared/plans';
-import { VAULT_ACCEPT, VAULT_FREE_FILES, VAULT_KIND_LABEL, VAULT_MAX_BYTES, formatFileSize, type VaultFile, type VaultKind } from '../../../../shared/vault';
+import { VAULT_ACCEPT, VAULT_FREE_FILES, VAULT_KIND_LABEL, VAULT_MAX_BYTES, fixedSlipSteps, formatFileSize, type VaultFile, type VaultKind } from '../../../../shared/vault';
 import { isEWhtJob, jobWhtAmount, jobNetReceivable } from '../../../../shared/wht';
 import { formatCurrency, safeFormatThaiDate } from '../../utils';
 import { Drawer } from '../../components/ui/Drawer';
 import { Modal } from '../../components/ui/Modal';
 import { RowMenu } from '../../components/ui/RowMenu';
 import { deleteVault, listVault, updateVault, uploadVault, vaultFileUrl, type VaultMeta } from '../../services/vault';
-import { EXPENSE_DELETED_EVENT, expenseFiles, isWht50Trackable, wht50Files, wht50StatusOf } from './vaultStatus';
+import { EXPENSE_DELETED_EVENT, FIXED_COST_REMOVED_EVENT, expenseFiles, isWht50Trackable, wht50Files, wht50StatusOf } from './vaultStatus';
 import { VAULT_ATTACHED_EVENT, VAULT_ATTACH_EVENT, type VaultAttachRequest } from '../assistant/chatFiles';
 
 import { tr } from '../../i18n/tr';
@@ -208,6 +208,31 @@ export function VaultProvider({ financeKey, available, tier, jobs, expenses, onU
     };
     window.addEventListener(EXPENSE_DELETED_EVENT, onDeleted);
     return () => window.removeEventListener(EXPENSE_DELETED_EVENT, onDeleted);
+  }, [available, financeKey]);
+
+  // A fixed monthly cost deleted takes its slips too (owner, 2026-12-05: "ลบสลิปรายจ่ายประจำตอนลบรายการด้วย"); a month
+  // already recorded as paid keeps them on that expense (shared/vault.ts fixedSlipSteps).
+  React.useEffect(() => {
+    const onRemoved = (event: Event) => {
+      const items = (event as CustomEvent<{ id: string; name: string }[]>).detail;
+      if (!available || !financeKey || !Array.isArray(items)) return;
+      void (async () => {
+        const list = readyRef.current ? filesRef.current : await listVault(financeKey).catch(() => [] as VaultFile[]);
+        for (const step of fixedSlipSteps(list, items, expensesRef.current)) {
+          try {
+            if (step.relink) {
+              const moved = await updateVault(financeKey, step.fileId, { jobId: step.relink.jobId, jobName: step.relink.jobName });
+              setFiles(current => current.map(item => (item.id === step.fileId ? moved : item)));
+            } else {
+              await deleteVault(financeKey, step.fileId);
+              setFiles(current => current.filter(item => item.id !== step.fileId));
+            }
+          } catch { /* the file stays; it can still be handled in คลังเอกสาร */ }
+        }
+      })();
+    };
+    window.addEventListener(FIXED_COST_REMOVED_EVENT, onRemoved);
+    return () => window.removeEventListener(FIXED_COST_REMOVED_EVENT, onRemoved);
   }, [available, financeKey]);
 
   // App announces a job that just got fully paid; ask for its 50 ทวิ when tax was withheld.

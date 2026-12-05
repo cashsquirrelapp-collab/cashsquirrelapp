@@ -7,7 +7,7 @@ import { getSupabaseAdmin } from '../config/supabase.js';
 import { HttpError } from '../http/guard.js';
 import type { VercelRequest } from '../http/types.js';
 import { stagingOwnerAccount } from '../repositories/stagingOwner.js';
-import { VAULT_DELETE_MAX, VAULT_EXT, VAULT_FREE_FILES, VAULT_KINDS, VAULT_MAX_BYTES, VAULT_MAX_FILES, cleanVaultFileName, sniffVaultMime, type VaultFile, type VaultKind } from '../../../shared/vault.js';
+import { VAULT_DELETE_MAX, VAULT_EXT, VAULT_FREE_FILES, VAULT_KINDS, VAULT_MAX_BYTES, VAULT_MAX_FILES, cleanVaultFileName, fixedSlipSteps, sniffVaultMime, type VaultFile, type VaultKind } from '../../../shared/vault.js';
 
 // Document vault storage. Files sit in a private bucket under the owning workspace's folder
 // (user/<id>/… or group/<id>/…); every read and write goes through the API, which checks the
@@ -207,6 +207,28 @@ export async function deleteExpenseSlips(userId: string, expenseId: string): Pro
     try { await deleteVaultFile({ kind: 'user', id: userId }, row.id); removed += 1; } catch { /* stays in คลังเอกสาร */ }
   }
   return removed;
+}
+
+/**
+ * Slips of fixed monthly costs taken out of the list (owner, 2026-12-05: "ลบสลิปรายจ่ายประจำตอนลบรายการด้วย"), after เลขา
+ * changed the list: deleted, or moved to the month's recorded expense / the same cost's new id (shared/vault.ts).
+ */
+export async function settleFixedCostSlips(userId: string, items: { id: string; name: string }[]): Promise<{ deleted: number; moved: number }> {
+  const scope: VaultScope = { kind: 'user', id: userId };
+  const files = await listVaultFiles(scope);
+  if (!files.some(file => file.kind === 'expense' && file.jobId?.startsWith('fixed-'))) return { deleted: 0, moved: 0 };
+  const { data, error } = await getSupabaseAdmin().from('cashflow_expenses').select('data').eq('user_id', userId);
+  if (error) throw error;
+  const expenses = ((data ?? []) as { data: { id?: string; name?: string; date?: string } }[]).map(row => row.data ?? {});
+  const steps = fixedSlipSteps(files, items, expenses);
+  let moved = 0;
+  for (const step of steps) {
+    if (!step.relink) continue;
+    try { await updateVaultFile(scope, { action: 'update', id: step.fileId, jobId: step.relink.jobId, jobName: step.relink.jobName }); moved += 1; } catch { /* stays where it was */ }
+  }
+  const gone = steps.filter(step => !step.relink).map(step => step.fileId);
+  const { deleted } = gone.length ? await deleteVaultFiles(scope, gone) : { deleted: 0 };
+  return { deleted, moved };
 }
 
 /** A file the signed-in user may open: theirs, or their group's. */

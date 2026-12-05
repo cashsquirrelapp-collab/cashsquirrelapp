@@ -149,7 +149,11 @@ export async function executeRecordAction(name: string, args: Record<string, unk
     if (input.opening_cash !== undefined) { next.cashOpening = saveOpening(Number(input.opening_cash), previous.cashOpening as Parameters<typeof saveOpening>[1], context.now); changes.push({ label: 'ยอดเงินตั้งต้นที่บันทึก', value: baht(input.opening_cash) }); }
     if (input.fixed_expenses !== undefined) {
       const rows = input.fixed_expenses as { name: string; amount: number }[];
-      next.fixedExpenseItems = rows.map(row => ({ id: randomUUID(), name: row.name, amount: roundMoney(row.amount) }));
+      // A cost kept under the same name keeps its id, so its slips (fixed-<id>@<month>) stay with it.
+      const before = Array.isArray(previous.fixedExpenseItems) ? previous.fixedExpenseItems as { id?: string; name?: string }[] : [];
+      const sameId = (name: string) => before.find(item => typeof item.id === 'string' && typeof item.name === 'string' && item.name.trim().toLowerCase() === name.trim().toLowerCase())?.id;
+      const used = new Set<string>();
+      next.fixedExpenseItems = rows.map(row => { const kept = sameId(row.name); const id = kept && !used.has(kept) ? kept : randomUUID(); used.add(id); return { id, name: row.name, amount: roundMoney(row.amount) }; });
       next.monthlyExpense = roundMoney(rows.reduce((sum, row) => sum + roundMoney(row.amount), 0));
       changes.push({ label: 'รายการค่าใช้จ่ายประจำทั้งหมดหลังแก้', value: rows.map(row => `${row.name} ${baht(row.amount)}`).join('\n') || 'ไม่มีรายการ' }, { label: 'รวมต่อเดือน', value: baht(next.monthlyExpense) });
     }

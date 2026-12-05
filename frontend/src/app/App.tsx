@@ -105,7 +105,7 @@ const PlansTab = lazy(loadPlansTab);
 const GroupsTab = lazy(loadGroupsTab);
 import FinanceWorkspacePicker from '../features/groups/FinanceWorkspacePicker';
 import { VaultProvider } from '../features/vault/VaultProvider';
-import { EXPENSE_DELETED_EVENT } from '../features/vault/vaultStatus';
+import { EXPENSE_DELETED_EVENT, FIXED_COST_REMOVED_EVENT } from '../features/vault/vaultStatus';
 import { financeKey, setFinanceWorkspace, assertFinanceWorkspace } from '../services/financeWorkspace';
 import { groupApi } from '../services/groups';
 import { usageAnalyticsApi } from '../services/usageAnalytics';
@@ -3101,6 +3101,11 @@ export default function App() {
     // included in the live net-profit calculation. Retire it on the next ordinary settings write
     // so it can never become a second spendable balance again.
     setSettings({ ...newSettings, accumulatedRemainder: 0 });
+    // A fixed monthly cost taken out of the list: its slips go too (owner, 2026-12-05; VaultProvider).
+    const after = newSettings.fixedExpenseItems ?? [];
+    if ((settings.fixedExpenseItems ?? []).some(item => !after.some(next => next.id === item.id))) {
+      window.dispatchEvent(new CustomEvent(FIXED_COST_REMOVED_EVENT, { detail: after.map(item => ({ id: item.id, name: item.name })) }));
+    }
   };
 
 

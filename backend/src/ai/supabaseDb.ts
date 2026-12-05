@@ -17,7 +17,7 @@ import { loadSmartSwitch } from '../repositories/aiSwitch.js';
 import { loadLabs } from '../repositories/labs.js';
 import { labState } from '../../../shared/labs.js';
 import type { UserRow } from '../services/lineAssistant.js';
-import { deleteExpenseSlips, listVaultFiles, planTierForUser } from '../services/vault.js';
+import { deleteExpenseSlips, listVaultFiles, settleFixedCostSlips, planTierForUser } from '../services/vault.js';
 import { PLAN_LIMITS, paidTierOfPlan } from '../../../shared/plans.js';
 import type { AssistantDb, PlanInfo, StoredProposal } from './service.js';
 import { MEMORY_LIMIT, type MemoryRow } from './memory.js';
@@ -175,6 +175,7 @@ export const supabaseAssistantDb: AssistantDb = {
   },
   writeSheetEdit: (userId, kind, record) => writeEditedRecordToSheet(userId, kind, record),
   dropExpenseSlips: (userId, expenseId) => deleteExpenseSlips(userId, expenseId),
+  settleFixedSlips: (userId, items) => settleFixedCostSlips(userId, items),
   async deleteSheetRows(userId, rows) {
     const [labs, owner] = await Promise.all([loadLabs(userId), isOwnerUserId(userId)]);
     if (!labState(labs, owner).on.includes('sheetJobs')) return null;
