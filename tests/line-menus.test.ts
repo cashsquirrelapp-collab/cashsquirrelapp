@@ -169,7 +169,7 @@ test('guest menu: one เริ่มใช้งาน tile across a 2500x843 p
   assert.equal(payload.areas[0].action.uri, 'https://liff.line.me/LIFF-1?start=1');
   // The tile covers the picture exactly, with no gaps or overlaps.
   assert.equal(payload.areas.reduce((sum, area) => sum + area.bounds.width * area.bounds.height, 0), 2500 * 843);
-  const image = readFileSync(new URL('../frontend/public/line/richmenu-guest-2026-12-05.jpg', import.meta.url));
+  const image = readFileSync(new URL('../frontend/public/line/richmenu-guest-2026-12-05c.jpg', import.meta.url));
   assert.deepEqual([...image.subarray(0, 3)], [0xff, 0xd8, 0xff]);
   assert.ok(image.length < 1_000_000);
   let at = 2;
@@ -183,7 +183,7 @@ test('sign-up on: the guest menu is LINE\'s default; linked chats get the member
     const ids = await ensureLineMenus(line.deps);
     assert.ok(ids?.guest);
     assert.equal(line.defaultMenu(), ids!.guest);
-    assert.ok(line.images.includes('/line/richmenu-guest-2026-12-05.jpg'));
+    assert.ok(line.images.includes('/line/richmenu-guest-2026-12-05c.jpg'));
     await syncLineMenuFor('U-member', line.deps);
     await syncLineMenuFor('U-guest', line.deps);
     assert.equal(line.perUser['U-member'], vaultOpen ? ids!.admin : ids!.everyone, 'a member wears the members\' menu');
@@ -199,7 +199,7 @@ test('sign-up on: the guest menu is LINE\'s default; linked chats get the member
   const off = fakeLine();
   const ids = await ensureLineMenus(off.deps);
   assert.equal(ids?.guest, undefined);
-  assert.ok(!off.images.includes('/line/richmenu-guest-2026-12-05.jpg'));
+  assert.ok(!off.images.includes('/line/richmenu-guest-2026-12-05c.jpg'));
 });
 
 test('the ออกเอกสาร tile\'s hint travels with the link into the app, and nothing else rides along', async () => {

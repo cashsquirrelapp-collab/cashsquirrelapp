@@ -3,7 +3,7 @@
 import { chromium } from '@playwright/test';
 import { statSync } from 'node:fs';
 const here = new URL('.', import.meta.url).pathname;
-const out = new URL('../../frontend/public/line/richmenu-guest-2026-12-05.jpg', import.meta.url).pathname;
+const out = new URL('../../frontend/public/line/richmenu-guest-2026-12-05c.jpg', import.meta.url).pathname;
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' });
 const page = await browser.newPage({ viewport: { width: 2500, height: 843 }, deviceScaleFactor: 1 });
 await page.goto(`file://${here}guest.html`);
