@@ -331,3 +331,38 @@ test('routing V2 service: the charge is settled first, the routing log rides on 
   assert.deepEqual(slow.usage.map(row => row.status), ['released']);
   assert.deepEqual([slow.routing[0].routing.outcome, slow.routing[0].routing.error, slow.routing[0].routing.intent], ['error', 'timeout', 'read']);
 });
+
+// ---------- the plan's brain (shared/aiBrain.ts, owner 2026-12-05) ----------
+test('brain: Free and a Plus out of โหมดคิดละเอียด answer analysis on the light model; Pro and a Plus with answers left get Sonnet', async () => {
+  const ask = 'ช่วยวิเคราะห์แนวโน้มรายได้และกำไรของธุรกิจผมทั้งปี';
+  assert.equal(decideRoute({ text: ask }, 'v2').tier, 'smart', 'the question would go to Sonnet');
+  const free = providers([gText('สรุปสั้น ๆ ครับ')]);
+  const freeReply = await runAssistant({ user: account(), plan: 'trial', text: ask, brain: { tier: 'free', deepLeft: 0 } }, { config: config(), ...memoryStores(), fetchImpl: free.fetchImpl });
+  assert.deepEqual(free.asked, ['gemini']);
+  assert.deepEqual(freeReply.routing?.brain, { tier: 'free', limited: 'free' });
+
+  const plusOut = providers([gText('สรุปครับ')]);
+  const outReply = await runAssistant({ user: account(), plan: 'pro', planTier: 'plus', text: ask, brain: { tier: 'plus', deepLeft: 0 } }, { config: config(), ...memoryStores(), fetchImpl: plusOut.fetchImpl });
+  assert.deepEqual(plusOut.asked, ['gemini']);
+  assert.equal(outReply.routing?.brain?.limited, 'deep_used');
+
+  const plusLeft = providers([], [cText('วิเคราะห์ละเอียดครับ')]);
+  const leftReply = await runAssistant({ user: account(), plan: 'pro', planTier: 'plus', text: ask, brain: { tier: 'plus', deepLeft: 5 } }, { config: config(), ...memoryStores(), fetchImpl: plusLeft.fetchImpl });
+  assert.deepEqual(plusLeft.asked, ['claude']);
+  assert.deepEqual(leftReply.routing?.brain, { tier: 'plus', deep: true }, 'counted toward Plus\'s 30');
+
+  const pro = providers([], [cText('วิเคราะห์ละเอียดครับ')]);
+  await runAssistant({ user: account(), plan: 'pro', text: ask, brain: { tier: 'pro', deepLeft: null } }, { config: config(), ...memoryStores(), fetchImpl: pro.fetchImpl });
+  assert.deepEqual(pro.asked, ['claude']);
+});
+
+test('brain: recording and documents are never limited — Free still gets Sonnet for a quotation and the action tools for a job', async () => {
+  const doc = providers([], [cText('ขอรายละเอียดงานในใบเสนอราคาด้วยครับ')]);
+  const quotation = await runAssistant({ user: account(), plan: 'trial', text: 'สร้างใบเสนอราคาให้บริษัท ABC', brain: { tier: 'free', deepLeft: 0 } }, { config: config(), ...memoryStores(), fetchImpl: doc.fetchImpl });
+  assert.deepEqual(doc.asked, ['claude']);
+  assert.equal(quotation.routing?.brain?.limited, undefined);
+  const job = providers([gCall('propose_add_job', { name: 'ตัดคลิป', value: 2000, client: 'ไม่ระบุ', delivered: false, payment_status: 'unpaid', credit_term_days: 15, wht_rate: 0 }), gText('เตรียมงานไว้แล้วครับ')]);
+  const added = await runAssistant({ user: account(), plan: 'trial', text: 'เพิ่มงานตัดคลิป 2,000 บาท', brain: { tier: 'free', deepLeft: 0 } }, { config: config(), ...memoryStores(), fetchImpl: job.fetchImpl });
+  assert.equal(added.cards[0]?.kind, 'confirm');
+  assert.equal(added.routing?.brain?.limited, undefined);
+});

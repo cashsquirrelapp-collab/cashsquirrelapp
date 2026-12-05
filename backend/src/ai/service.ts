@@ -1,3 +1,4 @@
+import { AI_BRAIN, type BrainTier } from '../../../shared/aiBrain.js';
 import type { DeleteRowsResult, SheetWriteResult } from '../services/sheetWrite.js';
 import { deletedRowFromCard, type DeletedRecordRow } from '../../../shared/sheetRow.js';
 import { randomUUID } from 'node:crypto';
@@ -51,6 +52,10 @@ export type ReserveResult =
 export interface AssistantDb {
   /** How many of today's turns (Bangkok day, from `since`) the model answered for this account: the hidden daily fair use. */
   aiTurnsSince?(userId: string, since: string): Promise<number>;
+  /** โหมดคิดละเอียด answers to questions that only read since this time (routing.brain.deep; shared/aiBrain.ts). */
+  deepTurnsSince?(userId: string, since: string): Promise<number>;
+  /** True the first time it is asked on this Bangkok day (YYYY-MM-DD), then false: the line about the plans once a day. */
+  brainNoteOnce?(userId: string, day: string): Promise<boolean>;
   loadAccount(userId: string): Promise<{ user: UserRow; versions: Record<string, number>; absentRecords?: string[] }>;
   /** Read metadata only. Called lazily with the authenticated ID, never a model-supplied scope. */
   listVaultFiles?(userId: string): Promise<VaultFile[]>;
@@ -246,10 +251,30 @@ const NO_ACCESS = 'เลขากระรอกเป็นสิทธิ์�
 // the day is rules only (recording, slips within the plan, ready answers, confirming). Admins have none.
 export const DAILY_AI_TURNS = { free: 50, plus: 150, pro: 300 } as const;
 /** The heavy work a Free account leaves to Plus and Pro: analysis, research on the web, long reads, statements. */
-export const FREE_HEAVY_ROUTES = new Set(['analysis', 'web_research', 'long_context', 'statements']);
+// Analysis and web questions on Free get a short answer from the light model and one line about the plans since 2026-12-05
+// (shared/aiBrain.ts); long reads and statements still stay with Plus and Pro.
+export const FREE_HEAVY_ROUTES = new Set(['long_context', 'statements']);
 const FREE_HEAVY_TEXT = 'การวิเคราะห์หรือสรุปเชิงลึกแบบนี้ใช้ได้ในแพ็กเกจ Plus และ Pro ครับ ส่วนการบันทึกงาน รายจ่าย บิล สลิป และถามยอดง่าย ๆ ใช้ได้ตามปกติ';
 const DAILY_TEXT = 'วันนี้เลขาตอบคำถามทั่วไปครบแล้ว พรุ่งนี้ใช้ได้ตามปกติ ส่งบิล สลิป หรือพิมพ์บันทึกสั้น ๆ เช่น ค่ากาแฟ 60 ยังใช้ได้เลย';
 export const bangkokDayStart = (now: Date) => { const local = new Date(now.getTime() + BANGKOK); return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) - BANGKOK); };
+/** The plan's brain (shared/aiBrain.ts): Free accounts and a Pro that ended think as Free; Plus as Plus; Pro, admins, the
+ *  trial, testers and given tokens as Pro. */
+export function brainTierOf(value: AssistantPlan | PlanInfo): BrainTier {
+  const info = asPlan(value);
+  if (info.plan === 'admin') return 'pro';
+  if (info.plan === 'pro') return info.tier === 'plus' ? 'plus' : 'pro';
+  if (info.free || info.plan === 'lapsed') return 'free';
+  return 'pro';
+}
+const brainDay = (now: Date) => new Date(now.getTime() + BANGKOK).toISOString().slice(0, 10);
+const bangkokMonthStart = (now: Date) => { const local = new Date(now.getTime() + BANGKOK); return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) - BANGKOK); };
+/** The line under a held answer, once a day (owner-approved wording, 2026-12-05). */
+export function brainNote(limited: 'free' | 'deep_used', channel: 'app' | 'line'): string {
+  const where = channel === 'line' ? ' ดูรายละเอียดแพ็กเกจได้ในแอป' : '';
+  return limited === 'free'
+    ? `ℹ️ การวิเคราะห์แบบละเอียดและการเช็กข้อมูลล่าสุดจากเว็บ ใช้ได้ในแพ็กเกจ Plus และ Pro${where}`
+    : `ℹ️ เดือนนี้ใช้โหมดคิดละเอียดครบ ${AI_BRAIN.plus.deepPerMonth} ครั้งแล้ว ครั้งนี้เลขาตอบด้วยโหมดปกติ โหมดคิดละเอียดกลับมาวันที่ 1 หรือใช้ได้ทุกครั้งในแพ็กเกจ Pro${where}`;
+}
 function dailyTier(value: AssistantPlan | PlanInfo): keyof typeof DAILY_AI_TURNS | null {
   const info = asPlan(value);
   if (info.plan === 'admin') return null;
@@ -550,7 +575,12 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     const tokensLeft = limits.tokenLimit === null ? undefined : Math.max(0, limits.tokenLimit - reserved.usedTokens + RESERVE_TOKENS);
     // Off unless the owner pressed the button; a read error counts as off.
     const smartForLight = (await db.smartForLight?.().catch(() => false)) === true;
+    const brainTier = brainTierOf(value);
+    const deepCap = AI_BRAIN[brainTier].deepPerMonth;
+    const deepLeft = deepCap === null ? null : deepCap === 0 ? 0
+      : Math.max(0, deepCap - (await db.deepTurnsSince?.(userId, bangkokMonthStart(deps.now ?? new Date()).toISOString()).catch(() => 0) ?? 0));
     reply = await runAssistant({
+      brain: { tier: brainTier, deepLeft },
       user, plan, ...(asPlan(value).tier ? { planTier: asPlan(value).tier } : {}), text: input.text, history, pageName: input.pageName, channel: input.channel, attachments: turnFiles(input),
       // The account's name, never a remembered nickname: an old "เรียกผมว่า…" kept winning over a newer one.
       accountName: accountName ?? undefined, communicationProfile: selected.communicationProfile, memories: selected.memories,
@@ -592,6 +622,11 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   // Two bills or fewer left this month: said under the answer that read them (owner, 2026-12-04: "เดือนนี้เหลืออีก N ใบ").
   const leftLine = billsAfter !== null && fileTier ? billsLeftLine(fileTier, billsAfter) : null;
   if (leftLine) reply = { ...reply, text: reply.text.trim() ? `${reply.text.trim()}\n\n${leftLine}` : leftLine };
+  // A question held to the light model by the plan (shared/aiBrain.ts): one line about the plans under it, once a day.
+  const held = reply.routing?.brain?.limited;
+  if (held && reply.text.trim() && (await db.brainNoteOnce?.(userId, brainDay(deps.now ?? new Date())).catch(() => false))) {
+    reply = { ...reply, text: `${reply.text.trim()}\n\n${brainNote(held, channel === 'line' ? 'line' : 'app')}` };
+  }
 
   // "บันทึกให้หน่อย" (owner, 2026-10-28): the new jobs, money received and expenses this answer prepared are saved now,
   // through the same confirm as a tap, with every check it runs. A card that does not pass stays to confirm by hand.

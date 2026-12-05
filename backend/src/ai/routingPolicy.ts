@@ -319,6 +319,9 @@ export interface RoutingRecord {
   guard?: ('model' | 'internal' | 'secret')[];
   /** Web searches run for this request (decision.web), and how many pages the answer cited. */
   web?: { searches: number; sources: number };
+  /** The plan's brain (shared/aiBrain.ts): limited = a question held to the light model; deep = a โหมดคิดละเอียด answer to a
+   *  question that only reads (Plus counts 30 a month). */
+  brain?: { tier: 'free' | 'plus' | 'pro'; limited?: 'free' | 'deep_used'; deep?: true };
 }
 
 export function routingRecord(decision: RoutingDecision, extra: Partial<RoutingRecord> = {}): RoutingRecord {

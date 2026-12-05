@@ -238,6 +238,19 @@ export const supabaseAssistantDb: AssistantDb = {
     dbError(error);
     return count ?? 0;
   },
+  async deepTurnsSince(userId, since) {
+    const { count, error } = await getSupabaseAdmin().from('cashflow_ai_usage').select('request_id', { count: 'exact', head: true })
+      .eq('user_id', userId).gte('created_at', since).eq('status', 'settled').eq('routing->brain->>deep', 'true');
+    dbError(error);
+    return count ?? 0;
+  },
+  async brainNoteOnce(userId, day) {
+    const { data, error } = await getSupabaseAdmin().from('cashflow_private_state').select('day:data->>brainNoteDay').eq('user_id', userId).maybeSingle();
+    if (error) throw error;
+    if ((data as { day?: string | null } | null)?.day === day) return false;
+    await patchPrivate(userId, { brainNoteDay: day });
+    return true;
+  },
   async usage(userId, cycle) {
     const { data, error } = await getSupabaseAdmin().from('cashflow_ai_usage').select('tokens')
       .eq('user_id', userId).eq('cycle_key', cycle).in('status', ['reserved', 'settled']);

@@ -56,8 +56,25 @@ test('past the day\'s fair use an open question gets a line, no model; recording
   assert.equal(record.cards?.length, 1);
 });
 
-test('heavy analysis is Plus\'s and Pro\'s: Free gets a line, no model', async () => {
-  const store = db();
-  const reply = await handleMessage(store, { config, now: NOW, fetchImpl: (async () => { throw new Error('no model call'); }) as any }, A, FREE as any, { text: 'ช่วยวิเคราะห์แนวโน้มรายได้และกำไรของธุรกิจผมทั้งปี', channel: 'app' });
-  assert.match(reply.text, /ใช้ได้ในแพ็กเกจ Plus และ Pro/);
+// Owner, 2026-12-05 (shared/aiBrain.ts): Free gets a short answer from the light model, never Claude, and the line about the
+// plans under it once a day; a long read or a statement still stays with Plus and Pro.
+test('analysis on Free: a short light answer, never the smart model, and the plans line once a day', async () => {
+  const smartConfig = aiConfig({ AI_ENABLED: 'true', AI_ADMINS_ONLY: 'false', GEMINI_API_KEY: 'g', ANTHROPIC_API_KEY: 'a', AI_SMART_MODEL: 'claude-sonnet-5-5' });
+  const urls: string[] = []; const systems: string[] = [];
+  const fetchImpl = (async (url: string, init: RequestInit) => {
+    urls.push(String(url));
+    if (/anthropic/.test(String(url))) throw new Error('Free never reaches the smart model');
+    systems.push(JSON.stringify(JSON.parse(String(init.body)).systemInstruction ?? ''));
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'สรุปสั้น ๆ: รายได้ปีนี้ 120,000 บาท' }] } }], usageMetadata: { promptTokenCount: 900, candidatesTokenCount: 40 } }), { status: 200, headers: { 'content-type': 'application/json' } });
+  }) as typeof fetch;
+  let notes = 0;
+  const store = { ...db(), async brainNoteOnce() { notes += 1; return notes === 1; } } as AssistantDb;
+  const ask = () => handleMessage(store, { config: smartConfig, now: NOW, fetchImpl }, A, FREE as any, { text: 'ช่วยวิเคราะห์แนวโน้มรายได้และกำไรของธุรกิจผมทั้งปี', channel: 'app' });
+  const first = await ask();
+  assert.match(first.text, /รายได้ปีนี้ 120,000 บาท/);
+  assert.match(first.text, /ใช้ได้ในแพ็กเกจ Plus และ Pro/);
+  assert.ok(urls.length > 0 && urls.every(url => !/anthropic/.test(url)));
+  assert.match(systems[0], /at most 6 lines/);
+  const second = await ask();
+  assert.doesNotMatch(second.text, /แพ็กเกจ Plus และ Pro/, 'once a day');
 });

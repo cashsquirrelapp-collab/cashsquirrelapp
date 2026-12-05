@@ -1,3 +1,4 @@
+import { AI_BRAIN, FULL_FOR_RECORDS, type BrainTier } from '../../../shared/aiBrain.js';
 import { randomUUID } from 'node:crypto';
 import type { AssistantProgress } from '../../../shared/assistantProgress.js';
 import type { UserRow } from '../services/lineAssistant.js';
@@ -58,6 +59,9 @@ export interface AssistantRequest {
   plan: PromptSlots['plan'];
   /** The paid plan is Plus (shared/plans.ts): เลขา tells Plus's limits. */
   planTier?: 'plus';
+  /** How far เลขา thinks on this plan (shared/aiBrain.ts); deepLeft: โหมดคิดละเอียด answers left this month (null = no limit).
+   *  Absent: as before, no limit. Recording, documents, edits, deletes and files are never limited. */
+  brain?: { tier: BrainTier; deepLeft: number | null };
   text: string;
   /** Earlier turns of this conversation, oldest first (the gateway keeps only the most recent ones). */
   history?: ChatTurn[];
@@ -225,9 +229,9 @@ export function issuerContext(user: UserRow): string {
     branch: field('branch', 80), website: field('website'), bank_details_saved: Boolean(field('bankAccount', 80)) });
 }
 
-function trimHistory(history: ChatTurn[] = []): ChatTurn[] {
+function trimHistory(history: ChatTurn[] = [], keep = MAX_HISTORY_TURNS): ChatTurn[] {
   // An earlier message keeps the text of its spreadsheet or document (2026-11-04), never a picture or PDF.
-  return history.slice(-MAX_HISTORY_TURNS).map(turn => {
+  return history.slice(-keep).map(turn => {
     const texts = turn.role === 'user' ? turnFiles(turn).filter(isTextFile) : [];
     return { role: turn.role, text: turn.text.slice(0, MAX_TURN_CHARS), ...(texts.length ? { attachments: texts } : {}) };
   });
@@ -286,6 +290,24 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
   const ownerSwitch = Boolean(config.smartForLight && smartReady);
   let smart = smartReady && decision.tier === 'smart' && !(soft && !decision.smartRequired) ? config.smartModel : undefined;
   let required = decision.smartRequired;
+  // The plan's brain (shared/aiBrain.ts, owner 2026-12-05). A question that only reads may be held to the light model
+  // (Free always, Plus once its โหมดคิดละเอียด answers of the month are used); anything that records, changes data or comes
+  // with a file keeps today's settings on every plan, so recording income, expenses and slips is never touched.
+  const brain = request.brain;
+  const recordsWork = decision.risk === 'create' || decision.risk === 'update' || decision.risk === 'delete' || hasFile || Boolean(request.pendingConfirmation);
+  const brainSet = brain ? AI_BRAIN[brain.tier] : null;
+  let brainLimited: 'free' | 'deep_used' | null = null;
+  if (brain && smart && !decision.smartRequired && !recordsWork && brain.tier !== 'pro'
+    && (brain.tier === 'free' || (brain.deepLeft !== null && brain.deepLeft <= 0))) {
+    smart = undefined;
+    brainLimited = brain.tier === 'free' ? 'free' : 'deep_used';
+  }
+  const deepUsed = Boolean(brain && smart && !decision.smartRequired && !recordsWork);
+  const readSteps = brainSet && !recordsWork ? Math.min(brainSet.steps, 12) : config.maxToolSteps;
+  const historyKeep = brainSet ? (recordsWork ? Math.max(FULL_FOR_RECORDS.history, brainSet.history) : brainSet.history) : MAX_HISTORY_TURNS;
+  const webUses = brainSet ? Math.min(brainSet.webSearches, config.webSearchMaxUses) : config.webSearchMaxUses;
+  // A held question is answered short; the line about the plans is added after the answer (service.ts).
+  const briefStyle = brainLimited ? `\n\nPLAN: answer this in a short summary, at most 6 lines, with the account's own figures. Do not mention plans or upgrades; the app adds that line.` : '';
   // GPT-6 Luna as the light model (owner, 2026-11-18): if OpenAI turns a message down or is out (a setting it does not take,
   // an outage, a wrong key), that message is answered by Gemini 3.5 Flash-Lite instead, once, so เลขา never stops on it.
   let lightBackedUp = false;
@@ -342,6 +364,8 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
       ...(guardHits.length ? { guard: guardHits } : {}),
       ...(decision.web ? { web: { searches: sum(call => call.usage.webSearches || 0), sources: cards.filter(card => card.kind === 'sources').reduce((count, card) => count + (card.kind === 'sources' ? card.items.length : 0), 0) } } : {}),
       ...(billing.length ? { billing } : {}),
+      ...(brain ? { brain: { tier: brain.tier, ...(brainLimited ? { limited: brainLimited } : {}),
+        ...(deepUsed && calls.some(call => call.model === config.smartModel && !call.failed) ? { deep: true as const } : {}) } } : {}),
       ...(calls.some(call => call.provider === 'anthropic') ? { claude_cache: deps.claudeCache ?? request.cacheHint ?? '1h' } : {}),
     });
     return {
@@ -484,7 +508,7 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
   // With it on, the closed ภาษี page no longer means "tax is not available" (knowledge.ts).
   const knowledge = knowledgeSnippets(lookupKnowledge(request.text, 3, { ui: decision.intent === 'feature_help' || (decision.asking && decision.intent !== 'analysis'), accounting: Boolean(accounting) }));
   const context = accountContext(request.user, deps.now, request.access);
-  const turns: ChatTurn[] = [...trimHistory(request.history), { role: 'user', text: request.text.slice(0, MAX_MESSAGE_CHARS), ...(sentFiles.length ? { attachments: sentFiles } : {}) }];
+  const turns: ChatTurn[] = [...trimHistory(request.history, historyKeep), { role: 'user', text: request.text.slice(0, MAX_MESSAGE_CHARS), ...(sentFiles.length ? { attachments: sentFiles } : {}) }];
   const recentUser = (request.history ?? []).filter(turn => turn.role === 'user').slice(-4).map(turn => turn.text);
   const files = hasFile || (request.history ?? []).slice(-12).some(turn => FILE_MARK.test(turn.text))
     || decision.intent === 'payment' || [request.text, ...recentUser.slice(-2)].some(text => MONEY_IN.test(text));
@@ -585,7 +609,7 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
     const asLight = ownerSwitch && !smart;
     // Outside facts (routingPolicy.webResearch): Claude's own web search on the conversation route, one search in LINE
     // (its answer has a 20-second deadline), two in the app.
-    const web = Boolean(decision.web && route === 'chat' && name === 'anthropic' && !asLight && config.webSearchMaxUses > 0);
+    const web = Boolean(decision.web && route === 'chat' && name === 'anthropic' && !asLight && webUses > 0);
     const system = buildSystemPrompt({
       route, plan: request.plan, ...(request.planTier ? { tier: request.planTier } : {}), trialLeft: request.trialLeft, tokensLeft: request.tokensLeft,
       accountName: request.accountName, communicationProfile: request.communicationProfile, memories: request.memories,
@@ -594,7 +618,7 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
       ...(route === 'action' ? { files, documents: docs, pastWork: pastWorkFor(handoff), ...(docs ? { issuer: issuerContext(request.user) } : {}) } : {}),
       ...(short ? { shortTools: true } : {}),
       ...(web ? { web: true } : {}),
-    }) + (handoff ? `\n\nHANDOVER FROM THE CONVERSATION ASSISTANT: ${handoff}` : '') + (asLight ? `\n\n${LIGHT_STYLE}` : '');
+    }) + (handoff ? `\n\nHANDOVER FROM THE CONVERSATION ASSISTANT: ${handoff}` : '') + (asLight ? `\n\n${LIGHT_STYLE}` : '') + briefStyle;
     // Gemini Flash-Lite thinks least by default; the action model reasons a little before changing data.
     // Claude reasons more on changes (medium) and answers questions at low effort.
     const effort: Effort = name === 'anthropic' ? (asLight || route === 'chat' ? 'low' : 'medium') : route === 'chat' && name === 'gemini' ? 'minimal' : 'low';
@@ -614,9 +638,9 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
       result = await providers[name].run({
         apiKey: keys[name]!, model, system, turns, tools: availableTools,
         maxOutputTokens: config.maxOutputTokens[route], effort, execute,
-        maxSteps: config.maxToolSteps, signal, fetchImpl: deps.fetchImpl, overBudget,
+        maxSteps: readSteps, signal, fetchImpl: deps.fetchImpl, overBudget,
         onRetry: () => { providerRetries += 1; }, ...(deps.claudeCache ?? request.cacheHint ? { cacheMode: deps.claudeCache ?? request.cacheHint } : {}),
-        ...(web ? { webSearch: { maxUses: request.channel === 'line' ? 1 : config.webSearchMaxUses } } : {}),
+        ...(web ? { webSearch: { maxUses: request.channel === 'line' ? 1 : webUses } } : {}),
       });
     } catch (error) {
       // A card was prepared and saved before the provider failed (a timeout on the closing line, an outage): keep it,
@@ -687,7 +711,7 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
       smart = config.smartModel;
       result = await attempt(lastRoute, again);
     }
-  } else if (!cards.length && !smart && smartReady && !soft && !fallback && !escalations.length && !lasting && !signal.aborted && billableBefore() < ceilingUsd / 2) {
+  } else if (!cards.length && !smart && smartReady && !soft && !fallback && !brainLimited && !(brain?.tier === 'free' && !recordsWork) && !escalations.length && !lasting && !signal.aborted && billableBefore() < ceilingUsd / 2) {
     // One step up at most, only when the light model could not finish and left nothing behind: no answer, stuck in
     // tool calls, or its change kept failing the tool's checks. If Sonnet then fails, the light answer stands.
     const reason = !result.text.trim() && !result.stoppedAt ? 'empty_answer'
