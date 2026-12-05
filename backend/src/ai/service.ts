@@ -70,6 +70,8 @@ export interface AssistantDb {
   /** หน้างานและรายจ่ายจากชีต: a job or an expense deleted by a confirmed card is deleted from the connected sheet too (null: no
    *  sheet ready or the feature is off). Never throws for a sheet problem; the delete in the app stands either way. */
   deleteSheetRows?(userId: string, rows: DeletedRecordRow[]): Promise<DeleteRowsResult | null>;
+  /** An expense deleted by a confirmed card takes its slips out of คลังเอกสาร (services/vault.ts). Never costs the delete. */
+  dropExpenseSlips?(userId: string, expenseId: string): Promise<number>;
   reserve(input: { userId: string; cycle: string; requestId: string; tokens: number; tokenLimit: number | null; requestLimit: number | null; dailyCapUsd: number }): Promise<ReserveResult>;
   /**
    * Replace the reservation with what the request cost: tokens charged and the real spend (also when released, so the
@@ -762,6 +764,7 @@ export async function confirmProposal(db: AssistantDb, userId: string, proposalI
   const rowKind = proposal.kind === 'add_job' ? 'job' as const : proposal.kind === 'add_expense' ? 'expense' as const : null;
   const sheet = rowKind && proposal.record && db.writeSheet ? await db.writeSheet(userId, proposalId, rowKind, proposal.record).catch(() => null) : null;
   if (sheetRow && db.deleteSheetRows) await db.deleteSheetRows(userId, [sheetRow]).catch(() => null);
+  if (proposal.kind === 'delete_expense' && db.dropExpenseSlips) await db.dropExpenseSlips(userId, proposal.jobId).catch(() => 0);
   // A change to a record taken from the sheet (a payment, an edit): its row gets the new values (owner, 2026-11-18).
   const editKind = target.op === 'set' && !target.insert && proposal.record ? (target.table === 'cashflow_jobs' ? 'job' as const : target.table === 'cashflow_expenses' ? 'expense' as const : null) : null;
   if (editKind && db.writeSheetEdit) await db.writeSheetEdit(userId, editKind, proposal.record!).catch(() => null);

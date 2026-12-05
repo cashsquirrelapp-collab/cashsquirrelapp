@@ -176,6 +176,19 @@ export async function deleteVaultFile(scope: VaultScope, id: string): Promise<vo
   if (error) throw error;
 }
 
+/** The slips kept with an expense (kind 'expense', linked by the expense id), deleted with it (owner, 2026-12-05: "ถ้ากูลบออก
+ *  รูปภาพก็ต้องออกด้วย"). Returns how many went; a file that cannot be removed stays and can be deleted in คลังเอกสาร. */
+export async function deleteExpenseSlips(userId: string, expenseId: string): Promise<number> {
+  if (!expenseId) return 0;
+  const { data, error } = await getSupabaseAdmin().from('cashflow_vault_files').select('id').eq('user_id', userId).eq('kind', 'expense').eq('job_id', expenseId);
+  if (error) throw error;
+  let removed = 0;
+  for (const row of (data ?? []) as { id: string }[]) {
+    try { await deleteVaultFile({ kind: 'user', id: userId }, row.id); removed += 1; } catch { /* stays in คลังเอกสาร */ }
+  }
+  return removed;
+}
+
 /** A file the signed-in user may open: theirs, or their group's. */
 export async function readableVaultFile(user: User, id: string): Promise<{ row: Row; body: Buffer }> {
   if (!z.uuid().safeParse(id).success) throw new HttpError(400, 'รหัสไฟล์ไม่ถูกต้อง');

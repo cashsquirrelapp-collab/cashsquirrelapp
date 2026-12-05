@@ -198,7 +198,11 @@ export function VaultProvider({ financeKey, available, tier, jobs, expenses, onU
         const slips = ids.flatMap(id => expenseFiles({ id }, list));
         for (const file of slips) {
           try { await deleteVault(financeKey, file.id); setFiles(current => current.filter(item => item.id !== file.id)); }
-          catch { /* the file stays; it can still be deleted in คลังเอกสาร */ }
+          catch (err) {
+            // Already gone (the server deletes slips with an expense deleted through เลขา): out of the list too.
+            if ((err as { status?: number }).status === 404) setFiles(current => current.filter(item => item.id !== file.id));
+            /* otherwise the file stays; it can still be deleted in คลังเอกสาร */
+          }
         }
       })();
     };

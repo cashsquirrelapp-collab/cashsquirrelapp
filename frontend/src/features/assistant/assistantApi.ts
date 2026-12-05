@@ -1,3 +1,4 @@
+import { EXPENSE_DELETED_EVENT } from '../vault/vaultStatus';
 import { tr, trServer } from '../../i18n/tr';
 import { apiFetch, apiJson, getCurrentAccount } from '../../services/api';
 import { consentMissing } from '../../services/consent';
@@ -299,9 +300,11 @@ export function createLiveTransport(options: { account: string; status: Assistan
     async confirm(card, signal) {
       try {
         active(signal);
-        const reply = await post<{ status: string; path?: string; documentId?: string }>({ action: 'confirm', proposalId: card.id }, signal);
+        const reply = await post<{ status: string; kind?: string; recordId?: string; path?: string; documentId?: string }>({ action: 'confirm', proposalId: card.id }, signal);
         active(signal);
         options.onApplied?.();
+        // The server took the expense's slips out of คลังเอกสาร too; the open vault list follows.
+        if (reply.kind === 'delete_expense' && typeof reply.recordId === 'string') window.dispatchEvent(new CustomEvent(EXPENSE_DELETED_EVENT, { detail: [reply.recordId] }));
         return { ok: true, ...(typeof reply.path === 'string' ? { path: reply.path } : {}), ...(typeof reply.documentId === 'string' ? { documentId: reply.documentId } : {}) };
       } catch { return { ok: false }; }
     },
