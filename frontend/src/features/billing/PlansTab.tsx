@@ -497,7 +497,8 @@ function compareRows(): CompareRow[] {
     { label: tr('เชื่อม Google Sheets'), cells: [free.sheets, plus.sheets, pro.sheets] },
     { label: tr('เตือนวันรับเงินและวันส่งงานทุกเช้า'), cells: [free.dailyReminders, plus.dailyReminders, pro.dailyReminders] },
     { label: tr('สรุปรายเดือน และตามใบ 50 ทวิ'), cells: [free.proReminders, plus.proReminders, pro.proReminders] },
-    { label: tr('เตือนช่วงยื่นภาษี'), cells: [free.taxReminder, plus.taxReminder, pro.taxReminder] },
+    // Shown only while a plan has it (off for all since 2026-12-06, shared/plans.ts).
+    ...(free.taxReminder || plus.taxReminder || pro.taxReminder ? [{ label: tr('เตือนช่วงยื่นภาษี'), cells: [free.taxReminder, plus.taxReminder, pro.taxReminder] } as CompareRow] : []),
     { label: tr('หน้าภาษี'), cells: [free.taxPage, plus.taxPage, pro.taxPage] },
     { label: tr('รายงานแยกช่วงเวลา'), cells: [free.proPages, plus.proPages, pro.proPages] },
   ];

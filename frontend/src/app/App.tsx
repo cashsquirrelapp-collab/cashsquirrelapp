@@ -44,7 +44,7 @@ const FlexDisplay = lazy(() => import('../features/flex/FlexDisplay'));
 const AssistantBirth = lazy(() => import('../features/assistant/AssistantBirth'));
 const MemberArrival = lazy(() => import('../features/assistant/MemberArrival'));
 const ProGuide = lazy(() => import('../features/assistant/ProGuide'));
-const ProKvBanner = lazy(() => import('../features/billing/ProKvBanner'));
+const LineKvBanner = lazy(() => import('../features/notifications/LineKvBanner'));
 const BroadcastPrompt = lazy(() => import('../features/broadcast/BroadcastPrompt'));
 const SetupWheel = lazy(() => import('../features/setup/SetupWheel'));
 const WelcomeOnboarding = lazy(() => import('../features/onboarding/WelcomeOnboarding'));
@@ -3457,13 +3457,15 @@ export default function App() {
   const [proKvOpen, setProKvOpen] = useState(false);
   const kvParamRef = useRef<string | null | undefined>(undefined);
   if (kvParamRef.current === undefined) kvParamRef.current = new URLSearchParams(window.location.search).get('kv');
-  const proKvEligible = Boolean(session?.user?.id) && !session?.isGuest && !hasPaidPlan && !financeGroupId && cloudSyncStatus === 'synced'
+  // Since 2026-12-06 the weekly poster invites an account with no LINE connected to connect it, whatever its plan (owner:
+  // "ชวนทุกคนเชื่อมไลน์ก่อน"); the Pro poster with its old price is gone (LineKvBanner.tsx). The names below are kept.
+  const proKvEligible = Boolean(session?.user?.id) && !session?.isGuest && !notifSettings.lineUserId && isPhaseOneFeatureAvailable('line', fullFeatureAccess) && !financeGroupId && cloudSyncStatus === 'synced'
     && loadedFinanceOwner === financeOwner && !termsWaiting && !onboardingFirst && !onboardingEdit && !birthOpen && !dialog.isOpen && !isProPromoOpen && !isImportOpen && activeTab === 'dashboard';
   useEffect(() => {
     if (!proKvEligible || proKvOpen || !session?.user?.id) return;
     const param = kvParamRef.current;
     if (navigator.webdriver && param !== 'auto' && param !== 'pro') return;
-    const key = `krarok.proKv.${session.user.id}`;
+    const key = `krarok.lineKv.${session.user.id}`;
     let last = 0;
     try { last = Date.parse(localStorage.getItem(key) || '') || 0; } catch { /* private window: once per visit */ }
     if (param !== 'pro' && Date.now() - last < 7 * 86_400_000) return;
@@ -3476,7 +3478,7 @@ export default function App() {
     }, param === 'pro' ? 300 : 2500);
     return () => window.clearTimeout(timer);
   }, [proKvEligible, proKvOpen, session?.user?.id]);
-  useEffect(() => { if (hasPaidPlan && proKvOpen) setProKvOpen(false); }, [hasPaidPlan, proKvOpen]);
+  useEffect(() => { if (notifSettings.lineUserId && proKvOpen) setProKvOpen(false); }, [notifSettings.lineUserId, proKvOpen]);
 
   if (MotionStudy && pathname === '/motion-study') return <Suspense fallback={null}><MotionStudy /></Suspense>;
   if (pathname === '/connect-sheets') return loadingSession
@@ -4274,7 +4276,7 @@ export default function App() {
         )}
         {proKvOpen && (
           <Suspense fallback={null}>
-            <ProKvBanner mobile={isPhone} onClose={() => setProKvOpen(false)} onSubscribe={() => { setProKvOpen(false); navigateTab('plans'); }} />
+            <LineKvBanner onClose={() => setProKvOpen(false)} onConnect={() => { setProKvOpen(false); setSettingsEntry(entry => ({ view: 'line', n: entry.n + 1 })); navigateTab('settings'); }} />
           </Suspense>
         )}
         {showProGuide && session && (

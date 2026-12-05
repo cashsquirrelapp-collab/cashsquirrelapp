@@ -22,7 +22,9 @@ test('what each plan gives is what the owner agreed', () => {
   assert.equal(PLAN_LIMITS.pro.documentsPerMonth, null);
   assert.equal(spaceLabel(PLAN_LIMITS.pro.vaultBytes), '5 GB');
   assert.equal(spaceLabel(PLAN_LIMITS.free.vaultBytes), '100 MB');
-  assert.ok(PLAN_LIMITS.pro.dailyReminders && PLAN_LIMITS.pro.proReminders && PLAN_LIMITS.pro.proPages && PLAN_LIMITS.pro.taxPage && PLAN_LIMITS.pro.taxReminder);
+  assert.ok(PLAN_LIMITS.pro.dailyReminders && PLAN_LIMITS.pro.proReminders && PLAN_LIMITS.pro.proPages && PLAN_LIMITS.pro.taxPage);
+  // Off for every plan until the tax pages are redesigned (owner, 2026-12-06).
+  assert.equal(PLAN_LIMITS.pro.taxReminder, false);
   // ฿99 a month for the owner after the card fee: ฿115 charged.
   assert.deepEqual(PLUS_PRICE, { price: 99, fee: 16, total: 115, months: 1 });
   assert.ok(netAfterCardFee(PLUS_PRICE.total) >= PLUS_PRICE.price);

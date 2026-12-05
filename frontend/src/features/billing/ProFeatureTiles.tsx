@@ -59,7 +59,7 @@ export function ProFeatureTiles({ tokens, freeTokens = 0, stacked = false }: { t
         <ul className="pf-detail-list">
           <li><Tick tone="alerts" />{tr('เตือนวันส่งงานและวันรับเงิน ล่วงหน้า 1–2 วัน วันนี้ และเลยกำหนด')}</li>
           <li><Tick tone="alerts" />{tr('กด “ส่งแล้ว” หรือ “ได้รับแล้ว” ใน LINE บันทึกให้ทันที')}</li>
-          <li><Tick tone="alerts" />{tr('สรุปการเงินรายเดือน ติดตามใบ 50 ทวิ และเตือนช่วงยื่นภาษี มีเฉพาะ Pro')}</li>
+          <li><Tick tone="alerts" />{tr('สรุปการเงินรายเดือน และติดตามใบ 50 ทวิ มีเฉพาะ Pro')}</li>
         </ul>
       </>,
     },

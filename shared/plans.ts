@@ -66,7 +66,9 @@ export const PLAN_LIMITS: Readonly<Record<PlanTier, PlanLimits>> = {
   plus: { tokens: 650, billReadsPerMonth: 50, pdfPagesPerFile: 10, documentsPerMonth: null, vaultBytes: 1024 * MB, vaultFiles: VAULT_MAX_FILES, excelImportsPerMonth: 5,
     sheets: true, brandDocuments: true, dailyReminders: true, proReminders: true, taxReminder: false, taxPage: false, proPages: false },
   pro: { tokens: 1650, billReadsPerMonth: null, pdfPagesPerFile: 20, documentsPerMonth: null, vaultBytes: 5 * 1024 * MB, vaultFiles: VAULT_MAX_FILES, excelImportsPerMonth: 20,
-    sheets: true, brandDocuments: true, dailyReminders: true, proReminders: true, taxReminder: true, taxPage: true, proPages: true },
+    // taxReminder off for every plan since 2026-12-06 (owner: "ยังไม่ต้องแจ้งเตือน รอปรับ UI ... เสร็จก่อน"): the tax-season LINE
+    // reminder waits for the new tax pages (docs/PHASES.md, phase 2); true here turns it back on for Pro.
+    sheets: true, brandDocuments: true, dailyReminders: true, proReminders: true, taxReminder: false, taxPage: true, proPages: true },
 };
 
 /** The ceiling actually applied to bill reads this month (Pro's is the fair-use one). */
