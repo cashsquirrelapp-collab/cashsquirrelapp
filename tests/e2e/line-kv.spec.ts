@@ -37,7 +37,7 @@ for (const size of [{ name: 'computer', width: 1280, height: 820 }, { name: 'ipa
   test(`${size.name}: an account without LINE gets the invitation; it fits and no text overlaps`, async ({ page }) => {
     await open(page, '/dashboard?kv=pro', size);
     await expect(kv(page)).toBeVisible({ timeout: 8000 });
-    await expect(kv(page).getByRole('heading', { name: 'ไม่ต้องเปิดแอป ทักกระรอกใน LINE' })).toBeVisible();
+    await expect(kv(page).getByRole('heading', { name: 'ไม่ต้องเปิดแอป ทักกระรอก ใน LINE ได้เลย' })).toBeVisible();
     await expect(kv(page).getByRole('listitem')).toHaveCount(3);
     await expect(kv(page)).not.toContainText('฿');
     const box = await kv(page).boundingBox();
