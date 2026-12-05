@@ -1,7 +1,6 @@
 import { HttpError } from '../http/guard.js';
 import type { LineMessage } from '../services/line.js';
 import { lineAppLink, lineCard, lineDoneCard, lineReceiptLink, type DoneKind } from '../services/lineCards.js';
-import { receiptNamesFor, withLineReceipt } from '../services/lineReceipt.js';
 import type { UserRow } from '../services/lineAssistant.js';
 import { aiConfig, aiConfigFor } from './config.js';
 import { randomBytes } from 'node:crypto';
@@ -233,7 +232,7 @@ const DONE: Record<string, { title: string; character: 'working' | 'received' | 
 };
 
 /** The file links, replaceable for tests (lineFileLinks.ts). */
-export interface LineFileLinkDeps { take: typeof takeFileForProposal; attach: typeof attachFileToRecord; dropFiles?: typeof dropFilesOfCancelled; receiptNames?: typeof receiptNamesFor }
+export interface LineFileLinkDeps { take: typeof takeFileForProposal; attach: typeof attachFileToRecord; dropFiles?: typeof dropFilesOfCancelled }
 
 /** ยืนยัน / ยกเลิก on a confirmation card in LINE. A card prepared from a file sent in LINE gets that file attached. */
 export async function lineAssistantCommand(user: UserRow, command: { action: 'confirm' | 'cancel'; proposalId: string },
@@ -269,18 +268,12 @@ export async function lineAssistantCommand(user: UserRow, command: { action: 'co
       : /document|issuer/.test(done.kind) ? 'document' : 'job';
     const sheetLine = done.sheet?.status === 'written' ? `ลงชีต: แถว ${done.sheet.row} แท็บ ${done.sheet.tab} ใน ${done.sheet.file}`
       : done.sheet?.status === 'failed' ? `ยังไม่ได้ลงชีต: ${done.sheet.error}` : null;
-    const card = lineDoneCard({
+    return [lineDoneCard({
       kind, status: label.title, altText: name ? `${label.title}: ${name}` : label.title,
       rows: [{ name: name ? (client ? `${name} · ${client}` : name) : label.title, lines: ['บันทึกในแอปแล้ว', attached ? `แนบกับ ${attached} ในคลังเอกสารแล้ว` : null, sheetLine] }],
       action: kind === 'expense' && done.kind === 'add_expense' ? lineReceiptLink(done.path) : undefined,
       footer: lineAppLink(done.path || '/jobs', 'เปิดในแอป'),
-    });
-    // The new expense's substitute receipt beside its card (owner, 2026-12-06), unless a bill picture sent with it is its
-    // own receipt (a transfer slip is not: slipRef).
-    const saved = done.kind === 'add_expense' ? done.expense : undefined;
-    const ownReceipt = Boolean(fromFile && attached && !saved?.slipRef);
-    if (!saved || ownReceipt) return [card];
-    return [withLineReceipt(card, saved, await (links.receiptNames ?? receiptNamesFor)(user))];
+    })];
   } catch (error) {
     if (error instanceof HttpError && error.status < 500) return [{ type: 'text', text: error.message }];
     throw error;
