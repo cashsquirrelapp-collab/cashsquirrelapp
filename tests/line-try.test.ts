@@ -45,7 +45,7 @@ test('follow: the welcome card, then the owner\'s picture cards from the design 
   // Owner, 2026-12-05: a greeting only, no rules.
   assert.match(JSON.stringify(welcome.contents.body), /พิมพ์มาได้เลย เดี๋ยวเลขาจัดให้/);
   assert.equal(welcome.contents.body.contents.length, 1);
-  assert.deepEqual([welcome.contents.footer.contents[0].action.label, welcome.contents.footer.contents[0].action.uri], ['เริ่มใช้งานฟรี', 'https://liff.line.me/2012039027-neCxHo9L?start=1']);
+  assert.equal(welcome.contents.footer, undefined, 'no button on the welcome (owner, 2026-12-05)');
   assert.ok(existsSync('frontend/public/line/tour-v2/welcome-hero.jpg'));
   assert.equal(tour.contents.type, 'carousel');
   const cards = tour.contents.contents;
@@ -78,31 +78,30 @@ test('follow: the welcome card, then the owner\'s picture cards from the design 
 });
 
 // Owner, 2026-12-05: a plain message and one เริ่มใช้งาน button instead of a card.
-test('anything before connecting: a plain message with one button; a typed record rides along to be saved at sign-up', () => {
+// Owner, 2026-12-05: a plain text, then one เริ่มใช้งาน button on its own, instead of a card.
+test('anything before connecting: a text, then one button; a typed record rides along to be saved at sign-up', () => {
   process.env.APP_URL = 'https://staging.krarok.com';
-  const plain = buildConnectFirst({ liffId: 'LIFF-1', signup: true }) as any;
-  assert.match(plain.altText, /^ขอให้สมัครใช้งานก่อนนะครับ/);
-  assert.equal(plain.contents.header, undefined);
-  assert.equal(plain.contents.hero, undefined);
-  assert.deepEqual(plain.contents.body.contents.map((item: any) => item.type), ['text']);
+  const plain = buildConnectFirst({ liffId: 'LIFF-1', signup: true }) as any[];
+  assert.deepEqual(plain.map(message => message.type), ['text', 'flex']);
+  assert.match(plain[0].text, /^ขอให้สมัครใช้งานก่อนนะครับ/);
   assert.ok(!JSON.stringify(plain).includes('เชื่อมต่อ'), 'no "connect" wording');
-  assert.deepEqual(plain.contents.footer.contents.map((button: any) => button.action.label), ['เริ่มใช้งาน']);
-  const tried = buildConnectFirst({ liffId: 'LIFF-1', signup: true, tried: { kind: 'expense', name: 'ข้าวมันไก่', amount: 50 }, use: 'personal' }) as any;
-  assert.ok(JSON.stringify(tried).includes('ข้าวมันไก่ ฿50 ที่พิมพ์มา จะบันทึกให้ทันทีเมื่อสมัครเสร็จ'));
-  const uri = new URL(tried.contents.footer.contents[0].action.uri);
+  assert.deepEqual(plain[1].contents.body.contents.map((button: any) => button.action.label), ['เริ่มใช้งาน']);
+  const tried = buildConnectFirst({ liffId: 'LIFF-1', signup: true, tried: { kind: 'expense', name: 'ข้าวมันไก่', amount: 50 }, use: 'personal' }) as any[];
+  assert.ok(tried[0].text.includes('ข้าวมันไก่ ฿50 ที่พิมพ์มา จะบันทึกให้ทันทีเมื่อสมัครเสร็จ'));
+  const uri = new URL(tried[1].contents.body.contents[0].action.uri);
   assert.equal(uri.origin + uri.pathname, 'https://liff.line.me/LIFF-1');
   assert.equal(uri.searchParams.get('start'), '1');
   assert.equal(uri.searchParams.get('use'), 'personal');
   assert.deepEqual(decodeTry(uri.searchParams.get('keep')), { kind: 'expense', name: 'ข้าวมันไก่', amount: 50 });
-  // Without sign-up in LINE, nothing rides along: the website and the code.
-  const web = buildConnectFirst({ liffId: 'LIFF-1', signup: false, tried: { kind: 'expense', name: 'ข้าวมันไก่', amount: 50 } }) as any;
+  // Without sign-up in LINE, nothing rides along: the website.
+  const web = buildConnectFirst({ liffId: 'LIFF-1', signup: false, tried: { kind: 'expense', name: 'ข้าวมันไก่', amount: 50 } }) as any[];
   assert.ok(!JSON.stringify(web).includes('ที่พิมพ์มา'));
-  assert.equal(web.contents.footer.contents[0].action.uri, 'https://staging.krarok.com/login');
+  assert.equal(web[1].contents.body.contents[0].action.uri, 'https://staging.krarok.com/login');
   // The webhook's own choice: words, an old ใช้แบบไหน tap, a sticker (no words) all get it.
   process.env.LINE_SIGNUP = 'enabled'; process.env.LIFF_ID = 'LIFF-1';
   try {
     assert.ok(JSON.stringify(connectFirstFor('ข้าวมันไก่ 50')).includes('ข้าวมันไก่ ฿50'));
-    assert.equal(new URL((connectFirstFor('try:use:company') as any).contents.footer.contents[0].action.uri).searchParams.get('use'), 'company');
+    assert.equal(new URL((connectFirstFor('try:use:company') as any)[1].contents.body.contents[0].action.uri).searchParams.get('use'), 'company');
     assert.ok(JSON.stringify(connectFirstFor('สวัสดี')).includes('ขอให้สมัครใช้งานก่อนนะครับ'));
     assert.ok(JSON.stringify(connectFirstFor(null)).includes('ขอให้สมัครใช้งานก่อนนะครับ'));
   } finally { delete process.env.LINE_SIGNUP; delete process.env.LIFF_ID; }

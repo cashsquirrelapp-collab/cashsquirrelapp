@@ -195,7 +195,7 @@ async function markDone(key: string): Promise<void> {
 }
 
 /** The connect-first card for this chat (lineLinkCards.ts), with a record typed before connecting kept for the sign-up. */
-export function connectFirstFor(messageText: string | null): LineMessage {
+export function connectFirstFor(messageText: string | null): LineMessage[] {
   const text = (messageText ?? '').trim();
   const picked = TRY_POSTBACK.exec(text);
   return buildConnectFirst({ liffId: process.env.LIFF_ID, signup: lineSignupOn(), tried: picked || !text ? null : parseTry(text), use: picked ? picked[1] as UseType : null });
@@ -231,7 +231,7 @@ async function answerOtherMessage(event: LineEvent, accessToken: string): Promis
   if (await findUserByLineId(lineUserId)) return;
   if (!(await claimOnce(event.webhookEventId))) return;
   await rateLimit('line-message', lineUserId, 30, 60);
-  await reply(accessToken, event.replyToken, [connectFirstFor(null)]);
+  await reply(accessToken, event.replyToken, connectFirstFor(null));
   await markDone(event.webhookEventId!);
 }
 
@@ -409,9 +409,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // connect-first card; a typed record such as "ข้าวมันไก่ 50" rides along and is saved at sign-up. A 16-character
         // code that matched nothing still gets the code answer.
         const looksLikeCode = LINK_CODE.test(messageText.trim().toUpperCase());
-        await send([looksLikeCode
-          ? { type: 'text', text: 'ไม่พบรหัสเชื่อมต่อที่ตรงกันครับ ไปที่หน้าตั้งค่าในแอปกระรอกตุนเงิน > เชื่อมต่อ LINE เพื่อรับรหัสใหม่ แล้วส่งรหัสนั้นมาที่นี่ครับ' }
-          : connectFirstFor(messageText)]);
+        await send(looksLikeCode
+          ? [{ type: 'text', text: 'ไม่พบรหัสเชื่อมต่อที่ตรงกันครับ ไปที่หน้าตั้งค่าในแอปกระรอกตุนเงิน > เชื่อมต่อ LINE เพื่อรับรหัสใหม่ แล้วส่งรหัสนั้นมาที่นี่ครับ' }]
+          : connectFirstFor(messageText));
         await complete();
       }))
     );

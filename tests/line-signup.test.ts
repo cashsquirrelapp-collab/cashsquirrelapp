@@ -199,12 +199,14 @@ test('a welcome card that fails to send never fails the sign-up; an existing lin
   assert.equal(again.log.includes('welcome'), false);
 });
 
-test('the connect-first answer opens the sign-up page inside LINE with its one button', () => {
-  const card = buildConnectFirst({ liffId: '2012039027-neCxHo9L', signup: true }) as any;
-  assert.equal(card.contents.footer.contents[0].action.uri, 'https://liff.line.me/2012039027-neCxHo9L?start=1');
-  assert.equal(card.contents.footer.contents[0].action.label, 'เริ่มใช้งาน');
-  assert.equal(card.contents.footer.contents.length, 1);
-  assert.match(card.altText, /สมัครใช้งานก่อน/);
+test('the connect-first answer: a text, then the button that opens the sign-up page inside LINE', () => {
+  const [text, button] = buildConnectFirst({ liffId: '2012039027-neCxHo9L', signup: true }) as any[];
+  assert.equal(text.type, 'text');
+  assert.match(text.text, /สมัครใช้งานก่อน/);
+  const buttons = button.contents.body.contents;
+  assert.equal(buttons.length, 1);
+  assert.equal(buttons[0].action.uri, 'https://liff.line.me/2012039027-neCxHo9L?start=1');
+  assert.equal(buttons[0].action.label, 'เริ่มใช้งาน');
 });
 
 test('a link code sent from a chat that is already linked gets a plain answer, never a guess from เลขา', async () => {

@@ -207,9 +207,8 @@ export function buildLineHello(options: { liffId?: string; signup: boolean; shee
       // Owner, 2026-12-05: a greeting is enough, no rules ("ข้อความทักทายก็พอ พิมพ์มาเดี๋ยวเลขาจัดให้").
       { type: 'text', text: 'สวัสดีครับ ยินดีต้อนรับสู่กระรอกตุนเงิน พิมพ์มาได้เลย เดี๋ยวเลขาจัดให้', size: 'md', color: C.text, wrap: true },
     ] },
-    ...(startLink ? { footer: { type: 'box', layout: 'vertical', paddingAll: '20px', paddingTop: '0px', contents: [
-      { type: 'button', style: 'primary', color: C.accent, height: 'md', action: { type: 'uri', ...startLink } },
-    ] } } : {}),
+    // No button on the welcome (owner, 2026-12-05: "ตรงที่บอกว่าพิมพ์มาเลขาจดให้ ... เอาปุ่มเริ่มต้นใช้งานฟรีออก"); the picture
+    // still opens sign-up, and the first card of the tour has the button.
   } };
   return [
     welcome,
@@ -223,9 +222,10 @@ const bahtText = (amount: number) => `฿${amount.toLocaleString('th-TH', { mini
  * Anything from a chat without an account: connect first. No AI is called and nothing is stored; a record typed as
  * "ข้าวมันไก่ 50" is shown and kept with the sign-up, so it is saved as the first record.
  */
-export function buildConnectFirst(options: { liffId?: string; signup: boolean; tried?: TryDraft | null; use?: UseType | null }): LineMessage {
-  // Owner, 2026-12-05 ("ต้องเชื่อมต่อคือต้องเชื่อมต่ออะไร ... เอาการ์ดออก ... ตอบกลับเป็นข้อความแล้วก็มีปุ่มเริ่มใช้งาน"): a plain
-  // message, the way a person answers, and one button; the record typed before signing up is still kept and saved.
+export function buildConnectFirst(options: { liffId?: string; signup: boolean; tried?: TryDraft | null; use?: UseType | null }): LineMessage[] {
+  // Owner, 2026-12-05 ("ต้องเชื่อมต่อคือต้องเชื่อมต่ออะไร ... เอาการ์ดออก ... ตอบกลับเป็นข้อความ", then "เอาข้อความแยกกับปุ่ม"): a
+  // plain text message, the way a person answers, then the เริ่มใช้งาน button on its own; the record typed before signing up
+  // is still kept and saved.
   const tried = options.signup ? options.tried ?? null : null;
   const links = connectLinks({ liffId: options.liffId, signup: options.signup, tried, use: options.use });
   const keep = tried ? `${tried.name} ${bahtText(tried.amount)} ที่พิมพ์มา จะบันทึกให้ทันทีเมื่อสมัครเสร็จ` : '';
@@ -233,13 +233,15 @@ export function buildConnectFirst(options: { liffId?: string; signup: boolean; t
     ? ['ขอให้สมัครใช้งานก่อนนะครับ แตะ เริ่มใช้งาน ด้านล่าง ใช้บัญชี LINE นี้สมัครได้เลย ไม่ต้องใช้อีเมล', keep].filter(Boolean).join('\n\n')
     : 'ขอให้สมัครใช้งานบนเว็บก่อนนะครับ แล้วเชื่อม LINE ที่ ตั้งค่า › เชื่อมต่อ LINE จากนั้นพิมพ์บอกเลขาในแชทนี้ได้ทันทีครับ';
   const start = links.start;
-  return { type: 'flex', altText: tried ? `สมัครใช้งานก่อนนะครับ ${keep}` : 'ขอให้สมัครใช้งานก่อนนะครับ แตะ เริ่มใช้งาน ด้านล่าง', contents: {
-    type: 'bubble', size: 'kilo',
-    body: { type: 'box', layout: 'vertical', paddingAll: '16px', contents: [{ type: 'text', text, size: 'md', color: C.text, wrap: true }] },
-    ...(start ? { footer: { type: 'box', layout: 'vertical', paddingAll: '16px', paddingTop: '0px', contents: [
-      { type: 'button', style: 'primary', color: C.accent, height: 'sm', action: { type: 'uri', ...start } },
-    ] } } : {}),
-  } } as LineMessage;
+  return [
+    { type: 'text', text },
+    ...(start ? [{ type: 'flex', altText: `แตะ ${start.label} เพื่อสมัครใช้งาน`, contents: {
+      type: 'bubble', size: 'kilo',
+      body: { type: 'box', layout: 'vertical', paddingAll: '12px', contents: [
+        { type: 'button', style: 'primary', color: C.accent, height: 'sm', action: { type: 'uri', ...start } },
+      ] },
+    } }] : []),
+  ] as LineMessage[];
 }
 
 export function buildLineDisconnected(): LineMessage {

@@ -38,7 +38,7 @@ export function decodeVaultAction(data: string): VaultAction | null {
 
 export interface LineFileEvent { id?: string; type: string; fileName?: string; fileSize?: number; imageSet?: { id?: string; index?: number; total?: number } }
 
-async function owner(lineUserId: string): Promise<{ user: UserRow; auth: NonNullable<Awaited<ReturnType<ReturnType<typeof getSupabaseAdmin>['auth']['admin']['getUserById']>>['data']['user']>; maxFiles?: number } | LineMessage> {
+async function owner(lineUserId: string): Promise<{ user: UserRow; auth: NonNullable<Awaited<ReturnType<ReturnType<typeof getSupabaseAdmin>['auth']['admin']['getUserById']>>['data']['user']>; maxFiles?: number } | LineMessage | LineMessage[]> {
   const user = await findUserByLineId(lineUserId);
   // A picture or file from a chat without an account: connect first, like anything else it sends (owner, 2026-11-15).
   if (!user) return buildConnectFirst({ liffId: process.env.LIFF_ID, signup: lineSignupOn() });
@@ -263,6 +263,7 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
   if (!event.id || !/^\d{1,40}$/.test(event.id)) return [{ type: 'text', text: 'อ่านรหัสไฟล์จาก LINE ไม่ได้ กรุณาส่งใหม่ครับ' }];
   if (event.fileSize && event.fileSize > VAULT_MAX_BYTES) return [{ type: 'text', text: 'ไฟล์ใหญ่เกิน 10 MB กรุณาลดขนาดแล้วส่งใหม่ครับ' }];
   const access = await (deps.owner ?? owner)(lineUserId);
+  if (Array.isArray(access)) return access;
   if ('type' in access) return [access];
   // A spreadsheet is read into text for เลขา (the vault keeps pictures and PDFs only).
   if (event.type === 'file' && sheetFileKind(event.fileName || '')) return handleLineSheetFile(access.user, event, token, deps);
@@ -366,6 +367,7 @@ export async function handleLineImageSetPart(lineUserId: string, event: LineFile
   if (!event.id || !/^\d{1,40}$/.test(event.id)) return index === 1 ? [{ type: 'text', text: 'อ่านรหัสไฟล์จาก LINE ไม่ได้ กรุณาส่งใหม่ครับ' }] : [];
   const access = await (deps.owner ?? owner)(lineUserId);
   // Said once for the whole set, not once a picture.
+  if (Array.isArray(access)) return index === 1 ? access : [];
   if ('type' in access) return index === 1 ? [access] : [];
   const user = access.user;
   const read = deps.read ?? readLineFile;
@@ -468,6 +470,8 @@ async function readImageSet(user: UserRow, groupId: string, index: number, bytes
 
 export async function handleLineVaultAction(lineUserId: string, action: VaultAction): Promise<LineMessage> {
   const access = await owner(lineUserId);
+  // A chat without an account: its sign-up button (vault buttons only reach linked chats, so this is rare).
+  if (Array.isArray(access)) return access[access.length - 1];
   if ('type' in access) return access;
   const scope = { kind: 'user' as const, id: access.user.user_id };
   const file = (await listVaultFiles(scope)).find(item => item.id === action.fileId);
