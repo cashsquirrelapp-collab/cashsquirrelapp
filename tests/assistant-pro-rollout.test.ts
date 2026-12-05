@@ -132,6 +132,8 @@ beforeEach(() => {
     if (url.pathname.endsWith('/rpc/cashflow_ai_settle_capped')) {
       return new Response(JSON.stringify({ code: 'PGRST202', message: 'Could not find the function public.cashflow_ai_settle_capped in the schema cache' }), { status: 404, headers: { 'content-type': 'application/json' } });
     }
+    // What was learned about the way the user types (shared/talkStyle.ts), kept in the private state.
+    if (url.pathname.endsWith('/rpc/cashflow_patch_private')) return json(null);
     unexpectedRequests.push(url.pathname); throw new Error('Unexpected mocked route');
   }) as typeof fetch;
 });

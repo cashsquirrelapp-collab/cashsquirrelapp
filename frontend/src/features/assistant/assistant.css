@@ -1972,3 +1972,9 @@ button.asx-party-tile:hover:not(:disabled) .asx-party-copy strong { color: var(-
 .dark .asx-plan.is-plus .asx-plan-give { color: #CDBFB6; }
 .dark .asx-upgrade-all { color: #FF9C73; }
 @media (max-width: 359px) { .asx-upgrade { grid-template-columns: minmax(0, 1fr); } }
+
+/* Answers on computers and iPads are text only (owner, 2026-12-05: "ตอนตอบเอาตัวละครด้านซ้ายออกให้มีแค่ข้อความพอ"): no
+   squirrel beside เลขา's messages or the typing dots, in the full chat and the floating window. Phones keep theirs. */
+@media (min-width: 744px) {
+  .asx-msg.is-bot > .asx-avatar { display: none; }
+}

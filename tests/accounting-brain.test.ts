@@ -315,7 +315,8 @@ test('prompt: without the accounting slot the prompt is byte-identical to the ap
   // secretary-v37 (owner, 2026-12-03): emoji where they add feeling, one in the app and up to two in LINE.
   // Recaptured 2026-12-03 when ภาษี opened (Plus and Pro): it leaves the "not open yet" list and tax_year_summary is offered; no wording changed.
   // secretary-v39 (owner, 2026-12-04): money in that is not work ("เงินแม่โอนให้") is recorded as รายรับอื่น, never refused; action prompt recaptured.
-  const v30 = ['5b4c231964c2329f93ee93c72eaebb318a50b5a135bb67494145ed4708b0273a', '1404dc43ecb75cf9baeb3abac3a7c2b6d30755324268a321d8cc355eb93e8fa1'];
+  // secretary-v40 (owner, 2026-12-05): กู/มึง back also when the learned TALK STYLE says the user usually talks that way; a chosen TALK MODE decides instead; both prompts recaptured.
+  const v30 = ['86e55891a97ebe610c31c466a4800f2cfc2c06bb61e3c5ebd057815a4972866c', '3d8552e1f76b2ea4383c92e6384670f919e39de2365dc84ef53a6892efdbae6e'];
   slots.forEach((slot, index) => assert.equal(createHash('sha256').update(buildSystemPrompt(slot)).digest('hex'), v30[index]));
   const withAccounting = buildSystemPrompt({ ...slots[0], accounting: 'REF' });
   assert.match(withAccounting, /ACCOUNTING REFERENCE \(selected for this message; general information with sources, not a ruling\)\n\nREF\n\nACCOUNT CONTEXT/);

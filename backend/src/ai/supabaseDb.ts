@@ -160,6 +160,7 @@ export const supabaseAssistantDb: AssistantDb = {
   listVaultFiles: userId => listVaultFiles({ kind: 'user', id: userId }),
   smartForLight: async () => (await loadSmartSwitch()).on,
   saveFileReads: async (userId, reads) => { await patchPrivate(userId, { [FILE_READS_KEY]: reads }); },
+  saveTalk: async (userId, patch) => { await patchPrivate(userId, patch); },
   saveEntryBatch: async (userId, batch) => {
     await (batch ? patchPrivate(userId, { [ENTRY_BATCH_KEY]: batch }) : patchPrivate(userId, {}, [ENTRY_BATCH_KEY]));
   },

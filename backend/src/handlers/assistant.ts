@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { billUsage, FILE_READS_KEY, fileReadsRefusal, tierOfPlanInfo } from '../ai/fileReads.js';
 import { loadFileReads } from '../ai/supabaseDb.js';
 import { patchPrivate } from '../repositories/accounts.js';
+import { isTalkMode, TALK_MODES } from '../../../shared/talkStyle.js';
 import { notifyBillingIssues } from '../services/ownerAlerts.js';
 import { ATTACHMENT_MAX_BASE64, ATTACHMENT_TYPES, MAX_FILES, TEXT_ATTACHMENT_MAX_BASE64, checkAttachments, checkHistoryFiles, storedAttachment } from '../ai/attachment.js';
 import { aiConfig, aiConfigFor } from '../ai/config.js';
@@ -99,6 +100,8 @@ const actionSchema = z.discriminatedUnion('action', [
     shown: z.string().trim().min(1).max(200).optional() }).strict(),
   z.object({ action: z.literal('line-partial'), text: z.string().trim().min(1).max(200) }).strict(),
   // A quick reply (รอรับเงิน, สรุปเดือนนี้, กำลังดำเนินการ): the thread answers it at once; this keeps it.
+  // How เลขา talks to this account (Settings › วิธีพูดของเลขา, shared/talkStyle.ts).
+  z.object({ action: z.literal('talk-mode'), mode: z.enum(TALK_MODES as [string, ...string[]]) }).strict(),
   z.object({ action: z.literal('line-quick'), kind: z.enum(['unpaid', 'month', 'wip']), text: z.string().trim().min(1).max(60) }).strict(),
 ]);
 
@@ -135,6 +138,13 @@ export default withGuard(async (req, res) => {
       inboxConversationId(user.id).then(id => loadConversation(user.id, id, INBOX_MESSAGES)).catch(() => null),
     ]);
     res.json({ ...buildLineInbox(account as unknown as UserRow), history: history ?? [] });
+    return;
+  }
+  // How เลขา talks to this account: the mode chosen in Settings or in the chat (auto when none).
+  if (req.method === 'GET' && req.query.view === 'talk') {
+    await rateLimit('assistant-read', user.id, 60, 60);
+    const mode = ((await accountSnapshot(user.id)).notif_settings ?? {}).talkMode;
+    res.json({ mode: isTalkMode(mode) ? mode : 'auto' });
     return;
   }
   // The account's chat history (2026-10-24): the list, then one conversation when it is opened.
@@ -250,6 +260,12 @@ export default withGuard(async (req, res) => {
     const reply = outcome ? inboxReply(outcome) : { text: 'พิมพ์ยอดต่อท้ายข้อความ เช่น รับเงินบางส่วน #ABC123 ยอด 5000' };
     await keepInThread(user.id, body.text, reply);
     res.json(reply);
+    return;
+  }
+  if (body.action === 'talk-mode') {
+    await rateLimit('assistant-confirm', user.id, 30, 60);
+    await patchPrivate(user.id, { talkMode: body.mode });
+    res.json({ mode: body.mode });
     return;
   }
   if (body.action === 'line-quick') {

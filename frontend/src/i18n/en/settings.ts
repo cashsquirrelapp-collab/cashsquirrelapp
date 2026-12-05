@@ -318,4 +318,16 @@ export const settings: Record<string, string> = {
   "สีนี้อ่อนเกินไปสำหรับตัวหนังสือบนกระดาษขาว แอปจึงปรับให้เข้มขึ้นเล็กน้อยบนเอกสาร": "This colour is too light for text on white paper, so documents use a slightly darker shade",
   "บัตรสมาชิกของฉัน": "My member card",
   "เลขสมาชิกของคุณ เปิดดูและบันทึกภาพหน้าจอได้ทุกเมื่อ": "Your member number, to open and screenshot any time",
+  // How เลขา talks (TalkModeChoices.tsx, 2026-12-05).
+  "วิธีพูดของเลขา": "How Krarok Assistant talks",
+  "สุภาพ กันเอง กวน ๆ หรือให้เลขาเรียนจากวิธีพิมพ์ของคุณ": "Polite, casual, playful, or learned from the way you type",
+  "สุภาพ": "Polite",
+  "กันเอง": "Casual",
+  "กวน ๆ": "Playful",
+  "บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง": "Could not save. Try again",
+  "เลขาเรียนจากวิธีพิมพ์ของคุณ พิมพ์สุภาพก็ตอบสุภาพ พิมพ์เป็นกันเองก็ตอบเป็นกันเอง": "Learns from the way you type: polite when you are polite, casual when you are casual",
+  "สุภาพทุกครั้ง ใช้ ผม/ครับ ไม่ใช้คำสแลง": "Always polite, no slang",
+  "คุยสบาย ๆ เหมือนเพื่อน สั้นและเป็นกันเอง": "Relaxed like a friend, short and friendly",
+  "เป็นกันเองและกวนนิด ๆ มีมุกบ้าง เรื่องตัวเลขยังถูกต้องเหมือนเดิม": "Friendly and a little cheeky, with the odd joke; figures stay exact",
+  "ใช้ทั้งในแอปและ LINE ไม่ว่าเลือกแบบไหน เลขาจะไม่ใช้คำหยาบใส่ใคร และตอบเรื่องเงินอย่างถูกต้องเสมอ เปลี่ยนได้ด้วยการพิมพ์บอกเลขา เช่น \"พูดสุภาพหน่อย\"": "Applies in the app and in LINE. Whichever you choose, the assistant never swears at anyone and always gets money right. You can also change it by telling the assistant, e.g. \"talk politely\"",
 };

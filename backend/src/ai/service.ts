@@ -32,6 +32,7 @@ import { bulkDeleteChanges, isDeleteAll, proposalBaseVersion, proposalChanges, p
 import { documentPath } from './documentActions.js';
 import type { EntryBatch } from './batchEntries.js';
 import { activeEntryBatch, ENTRY_BATCH_KEY, entryTurn, mayBeEntryTurn, openJobsOf } from './batchTurn.js';
+import { isTalkMode, learnTalk, readLearned, talkInstruction, talkModeRequest, talkModeSetReply, type TalkLearned, type TalkMode } from '../../../shared/talkStyle.js';
 import { MEMORY_LIMIT, overLimit, replacedMemory, selectMemories, type MemoryKind, type MemoryRow } from './memory.js';
 
 // What one เลขากระรอก request does around the model: who may use it, how many Krarok Tokens are left, charging the
@@ -56,6 +57,8 @@ export interface AssistantDb {
   deepTurnsSince?(userId: string, since: string): Promise<number>;
   /** True the first time it is asked on this Bangkok day (YYYY-MM-DD), then false: the line about the plans once a day. */
   brainNoteOnce?(userId: string, day: string): Promise<boolean>;
+  /** How เลขา talks to this account (shared/talkStyle.ts): the mode chosen and what was learned, in the private state. */
+  saveTalk?(userId: string, patch: { talkMode?: TalkMode; talkLearned?: TalkLearned }): Promise<void>;
   loadAccount(userId: string): Promise<{ user: UserRow; versions: Record<string, number>; absentRecords?: string[] }>;
   /** Read metadata only. Called lazily with the authenticated ID, never a model-supplied scope. */
   listVaultFiles?(userId: string): Promise<VaultFile[]>;
@@ -372,6 +375,9 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   let paid: Awaited<ReturnType<typeof presetPayment>> = null;
   let guessUsd = 0;
   let selected: ReturnType<typeof selectMemories> | undefined;
+  // The way this user types, learned before this message (shared/talkStyle.ts); null when nothing is to be learned from it.
+  let talkBefore: TalkLearned | null = null;
+  let talkAsked: TalkMode | null = null;
   const started = Date.now();
   // The kind each card of this answer was prepared as, so what is being recorded is saved at once when the user says so.
   const preparedKinds = new Map<string, Proposal['kind']>();
@@ -456,6 +462,14 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
       },
     };
     selected = selectMemories(memories, input.text, undefined, { hasAttachment: turnFiles(input).length > 0 });
+    // How to talk to this user (owner, 2026-12-05): the mode they chose, or what was learned from the way they type.
+    const talkState = (user.notif_settings ?? {}) as Record<string, unknown>;
+    const talkMode: TalkMode = isTalkMode(talkState.talkMode) ? talkState.talkMode : 'auto';
+    const learnedTalk = readLearned(talkState.talkLearned);
+    if (!turnFiles(input).length) talkBefore = learnedTalk;
+    const talkLine = talkInstruction(talkMode, learnedTalk);
+    if (talkLine) selected = { ...selected, communicationProfile: [talkLine, selected.communicationProfile].filter(Boolean).join(' · ') };
+    talkAsked = !turnFiles(input).length && db.saveTalk ? talkModeRequest(input.text) : null;
     // Package E: a task left unfinished in the other channel continues here (crossChannel.ts).
     const lineState = user.notif_settings as { chatHistory?: { role: 'user' | 'assistant'; text: string }[]; chatHistoryUpdatedAt?: string } | undefined;
     const lineTurns = (lineState?.chatHistory ?? []).map(turn => ({ role: turn.role, text: String(turn.text || '') }));
@@ -496,6 +510,13 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
         // Plus / Pro offered right in the chat (owner, 2026-12-04); LINE shows its plan cards for it (lineBridge.ts).
         cards: fileTier === 'pro' ? [] : [{ kind: 'upgrade', what: /บิล|PDF/.test(filesRefused) ? 'bills' : 'excel', tiers: fileTier === 'free' ? ['plus', 'pro'] : ['pro'] }],
         routing: routingRecord(decideRoute({ text: input.text }, config.routingPolicy ?? 'v2'), { tier: 'direct', reason: 'file_quota', outcome: 'direct' }) };
+    } else if (talkAsked) {
+      // "พูดสุภาพหน่อย", "ขอโหมดกวน ๆ": the way of talking is set by rules, in the app and LINE, no model, no tokens.
+      await db.saveTalk!(userId, { talkMode: talkAsked });
+      talkBefore = null;
+      reply = { route: 'chat', handedOff: false, cards: [], calls: [], costUsd: 0, billableUsd: 0, overheadUsd: 0, tokens: 0, promptVersion: PROMPT_VERSION,
+        text: talkModeSetReply(talkAsked, channel),
+        routing: routingRecord(decideRoute({ text: input.text }, config.routingPolicy ?? 'v2'), { tier: 'direct', reason: 'talk_mode', outcome: 'direct' }) };
     } else if (entry) {
       const cards = 'cleared' in entry ? [] : entry.cards;
       reply = { route: 'chat', handedOff: false, cards, calls: [], costUsd: 0, billableUsd: 0, overheadUsd: 0, tokens: 0, promptVersion: PROMPT_VERSION, text: entry.text,
@@ -626,6 +647,11 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   const held = reply.routing?.brain?.limited;
   if (held && reply.text.trim() && (await db.brainNoteOnce?.(userId, brainDay(deps.now ?? new Date())).catch(() => false))) {
     reply = { ...reply, text: `${reply.text.trim()}\n\n${brainNote(held, channel === 'line' ? 'line' : 'app')}` };
+  }
+  // One more message learned from (shared/talkStyle.ts): counted by rules, nothing paid; a failure never costs the answer.
+  if (talkBefore && input.text.trim()) {
+    const after = learnTalk(talkBefore, input.text);
+    if (after.n !== talkBefore.n) await db.saveTalk?.(userId, { talkLearned: after }).catch(() => console.warn('ai: talk style not learned'));
   }
 
   // "บันทึกให้หน่อย" (owner, 2026-10-28): the new jobs, money received and expenses this answer prepared are saved now,

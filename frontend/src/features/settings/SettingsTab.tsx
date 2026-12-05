@@ -27,12 +27,14 @@ import { motion, AnimatePresence } from 'motion/react';
 import { importedLabel, type ImportBatch } from '../import/importBatches';
 import {
   ArrowLeft, Bell, Building2, FileSpreadsheet, CalendarClock, Clock3, Copy, Database, Download, ExternalLink, FileJson, FileText,
-  Globe, Link2, LogOut, Monitor, Moon, PenLine, PiggyBank, Plus, RefreshCw, ShieldCheck, Sun, Target, Trash2,
+  Globe, Link2, MessageCircleHeart, LogOut, Monitor, Moon, PenLine, PiggyBank, Plus, RefreshCw, ShieldCheck, Sun, Target, Trash2,
   Upload, User, UserRound,
   BriefcaseBusiness, Sparkles, FileCheck2, IdCard,
 } from 'lucide-react';
 import { Drawer } from '../../components/ui/Drawer';
 import { LineLogo } from '../../components/ui/LineLogo';
+import { TalkModeChoices, useTalkMode } from './TalkModeChoices';
+import { TALK_MODE_LABEL } from '../../../../shared/talkStyle';
 import { ThemeScheduleChoices } from './ThemeScheduleChoices';
 import type { ThemePreference } from '../../../../shared/themeSchedule';
 import { Choice, DetailHeader, Field, NavRow, Note, Panel, ProBadge, RowIcon, RowText, Section, SettingsHeadContext, Switch, rowShell, type SettingsHead } from './SettingsParts';
@@ -265,7 +267,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const hasExistingNotifications = !session?.isGuest && !isGroupFinance && Boolean(
     notifSettings.lineUserId || notifSettings.monthlyReportEnabled || notifSettings.dailyDigestEnabled || notifSettings.wht50ReminderEnabled || notifSettings.deliveryReminderEnabled,
   );
-  const [sheet, setSheet] = useState<null | 'language' | 'display' | 'target'>(initialSheet ?? null);
+  const [sheet, setSheet] = useState<null | 'language' | 'display' | 'target' | 'talk'>(initialSheet ?? null);
+  const talk = useTalkMode(Boolean(session && !session.isGuest));
   const [idCopied, setIdCopied] = useState(false);
   const [targetDraft, setTargetDraft] = useState('');
 
@@ -747,7 +750,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   );
 
   const goalsOn = settings.goalsFeatureEnabled !== false;
-  const sheetTitle = sheet === 'language' ? 'ภาษา' : sheet === 'display' ? 'การแสดงผล' : 'เป้ารายรับต่อเดือน';
+  const sheetTitle = sheet === 'language' ? 'ภาษา' : sheet === 'display' ? 'การแสดงผล' : sheet === 'talk' ? 'วิธีพูดของเลขา' : 'เป้ารายรับต่อเดือน';
   const detail = (() => {
     switch (view) {
       case 'profile': return (
@@ -1306,6 +1309,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     <NavRow icon={darkMode ? Moon : Sun} title={tr("การแสดงผล")} desc={tr("ธีมและการแสดงผลของแอป")}
                       value={themePref ? (themePref.mode === 'auto' ? tr("อัตโนมัติ") : themePref.mode === 'dark' ? tr("มืดตลอด") : tr("สว่างตลอด")) : darkMode ? tr("มืด") : tr("สว่าง")}
                       onClick={() => setSheet('display')} />
+                    {session && !session.isGuest && <NavRow icon={MessageCircleHeart} title={tr("วิธีพูดของเลขา")} desc={tr("สุภาพ กันเอง กวน ๆ หรือให้เลขาเรียนจากวิธีพิมพ์ของคุณ")}
+                      value={talk.mode ? tr(TALK_MODE_LABEL[talk.mode]) : undefined} onClick={() => setSheet('talk')} />}
                   </Section>
                 </div>
 
@@ -1364,6 +1369,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             <p className="pt-2 text-xs leading-relaxed text-brand-muted">{t('settings.languageDescription')}</p>
           </div>
         )}
+        {sheet === 'talk' && <TalkModeChoices mode={talk.mode} onChoose={talk.choose} error={talk.error} />}
         {sheet === 'display' && themePref && onChangeThemePref && <ThemeScheduleChoices pref={themePref} onChange={onChangeThemePref} />}
         {sheet === 'display' && !(themePref && onChangeThemePref) && (
           <div role="radiogroup" aria-label={tr("การแสดงผล")} className="space-y-2">
