@@ -46,13 +46,14 @@ export const SIGNER_MAX = 120;
 const clean = (value: unknown, max = SIGNER_MAX) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 
 /** The form for one expense: its date, name (and note), amount; the business and signers as last used, else the account's
- *  own name (`ownName`) as both payer and approver. */
+ *  own name (`ownName`: the business profile's name, the real one documents are issued under) at the top and as both payer
+ *  and approver (owner, 2026-12-06: "ชื่อด้านบนก็เป็นชื่อจริง ... ถ้ามีบริษัทอยากจะเปลี่ยนก็ค่อยให้เปลี่ยน"). */
 export function substituteReceiptFromExpense(expense: Pick<Expense, 'name' | 'amount' | 'date' | 'note'>, signers: ReceiptSigners | undefined, today: string, ownName = ''): SubstituteReceipt {
   const note = clean(expense.note, 200);
   const own = clean(ownName);
   const payer = clean(signers?.payer) || own;
   return {
-    business: clean(signers?.business),
+    business: clean(signers?.business) || own,
     payee: '',
     payeeAddress: '',
     date: /^\d{4}-\d{2}-\d{2}$/.test(expense.date || '') ? expense.date : today,

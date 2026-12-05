@@ -18,6 +18,7 @@ import '../features/goals/goalsAmber.css';
 import { AccountSwitcher } from '../components/account/AccountSwitcher';
 import { NavGlyph } from '../components/ui/NavGlyph';
 import { privateCache } from '../services/privateCache';
+import { useIssuerName } from '../features/incomeExpense/useIssuerName';
 import { validateChanges, notificationPreferences } from '../../../shared/validation';
 import { safeDocumentReturnPath } from '../../../shared/documentReturnPath';
 import { hasFullFeatureAccess, isPhaseOneFeatureAvailable, resolvePhaseOneTab } from '../../../shared/featureAvailability';
@@ -2283,6 +2284,10 @@ export default function App() {
   const [scrollToExpenseId, setScrollToExpenseId] = useState<string | null>(null);
   // LINE's ทำใบรับรองแทนใบเสร็จ (?expense=<id>&receipt=1): the expense's substitute receipt form opens on arrival.
   const [receiptForExpenseId, setReceiptForExpenseId] = useState<string | null>(null);
+  // The name on substitute receipts: the business profile's (owner, 2026-12-06: "ชื่อจริงดีกว่า"), not the display name.
+  const issuerName = useIssuerName(session && !session.isGuest ? financeOwner : '', loadedFinanceOwner === financeOwner, activeTab);
+  const receiptKeeperName = issuerName === null ? ''
+    : issuerName || (financeGroupId || routeContext?.userId !== session?.user?.id ? '' : routeContext?.profile.displayName || '');
   const [autoOpenAddExpense, setAutoOpenAddExpense] = useState(false);
 
   // Deep links from the LINE assistant's Quick Reply buttons: once this user's data has loaded,
@@ -3858,9 +3863,9 @@ export default function App() {
           {!session.isGuest && expenses.length > 0 && (
             <Suspense fallback={null}>
               <SubstituteReceiptKeeper expenses={expenses} settings={settings} enabled={loadedFinanceOwner === financeOwner}
-                // A shared workspace signs with the names set in it (each member's own name would remake every file in turn); a personal
-                // one waits for the account's real name (the e-mail name first, then the real one, made a second copy).
-                ownName={financeGroupId || routeContext?.userId !== session?.user?.id ? '' : routeContext?.profile.displayName || ''} />
+                // The business profile's name (the real one), known before anything is made so no file is made twice under two
+                // names; without one, a personal account falls back to its display name, a shared workspace to the names set in it.
+                ownName={receiptKeeperName} />
             </Suspense>
           )}
           {!session.isGuest && loadedFinanceOwner !== financeOwner && cloudSyncStatus !== 'failed' && activeTab !== 'feedback' && activeTab !== 'assistant'
@@ -4151,7 +4156,7 @@ export default function App() {
                   scrollToExpenseId={scrollToExpenseId}
                   onScrollToExpenseHandled={() => setScrollToExpenseId(null)}
                   receiptForExpenseId={receiptForExpenseId}
-                  ownName={routeContext?.profile.displayName || session?.user?.email?.split('@')[0] || ''}
+                  ownName={issuerName || routeContext?.profile.displayName || session?.user?.email?.split('@')[0] || ''}
                   onReceiptForExpenseHandled={() => setReceiptForExpenseId(null)}
                 />
               )}

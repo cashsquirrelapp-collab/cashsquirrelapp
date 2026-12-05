@@ -7,7 +7,7 @@ import type { AppSettings, Expense } from '../../../../shared/types';
 import {
   SUBSTITUTE_RECEIPT_FILE_PREFIX, SUBSTITUTE_RECEIPT_STATEMENT, SUBSTITUTE_RECEIPT_TITLE, SIGNER_MAX, expenseHasReceipt, isSubstituteReceiptFile,
   planStoredReceipts, receiptExpenses, signersOf, storedReceiptsSince,
-  substituteReceiptFileName, substituteReceiptFromExpense, substituteReceiptMissing, type SubstituteReceipt,
+  substituteReceiptFileName, substituteReceiptFromExpense, substituteReceiptMissing, type ReceiptSigners, type SubstituteReceipt,
 } from '../../../../shared/substituteReceipt';
 import { thaiBahtText } from '../invoices/documentMath';
 import { DOCUMENT_FONT_URL, A4_WIDTH_PX, A4_HEIGHT_PX } from '../invoices/DocumentA4';
@@ -180,7 +180,15 @@ export function SubstituteReceiptDialog({ expense, settings, ownName, onUpdateSe
   const missing = substituteReceiptMissing(shown);
   const set = <K extends keyof SubstituteReceipt>(key: K, value: SubstituteReceipt[K]) => setReceipt(current => ({ ...current, [key]: value }));
   const remember = () => {
-    const next = signersOf(shown);
+    // A name left as the business profile's is not kept as a name of its own, so it follows the profile when that changes.
+    const named = signersOf(shown);
+    const own = ownName.replace(/\s+/g, ' ').trim();
+    const payer = named.payer && named.payer !== own ? named.payer : undefined;
+    const next: ReceiptSigners = {
+      business: named.business && named.business !== own ? named.business : undefined,
+      payer,
+      approver: named.approver && named.approver !== (payer || own) ? named.approver : undefined,
+    };
     const before = settings.receiptSigners || {};
     if (next.business !== before.business || next.payer !== before.payer || next.approver !== before.approver) onUpdateSettings({ ...settings, receiptSigners: next });
   };

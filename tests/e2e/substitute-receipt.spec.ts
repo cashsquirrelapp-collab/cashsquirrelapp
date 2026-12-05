@@ -16,11 +16,11 @@ const expense = { id: 'exp-1', name: 'ค่าวินมอเตอร์ไ
 const lunch = { id: 'exp-2', name: 'ข้าวกล่องทีมงาน', amount: 300, category: 'อาหาร/รับรองลูกค้า', date: today, note: '' };
 const versions = { cashflow_jobs: {}, cashflow_expenses: { 'exp-1': 1, 'exp-2': 1 }, cashflow_goals: {}, cashflow_invoices: {}, cashflow_documents: { settings: 1 } };
 
-async function open(page: Page, path: string, { width = 1280, height = 860, signers, auto = false, files = [] }: { width?: number; height?: number; signers?: Record<string, string>; auto?: boolean; files?: any[] } = {}) {
+async function open(page: Page, path: string, { width = 1280, height = 860, signers, auto = false, files = [], issuer = null }: { width?: number; height?: number; signers?: Record<string, string>; auto?: boolean; files?: any[]; issuer?: Record<string, string> | null } = {}) {
   const saved: any[] = [];
   const uploads: any[] = [];
   const settings = { monthlyExpense: 0, monthlyRevenueGoal: 20000, savingsPercentage: 40, profileSetupCompleted: true, userPersona: 'freelance', ...(signers ? { receiptSigners: signers } : {}) };
-  const snapshot = { jobs: [], expenses: [expense, lunch], goals: [], invoices: [], settings, statuses: [], job_types: [], notif_settings: { enabled: true, pendingQueue: [] }, avatar_data_url: null, issuer_profile: null };
+  const snapshot = { jobs: [], expenses: [expense, lunch], goals: [], invoices: [], settings, statuses: [], job_types: [], notif_settings: { enabled: true, pendingQueue: [] }, avatar_data_url: null, issuer_profile: issuer };
   await page.addInitScript((autoOn) => {
     if (autoOn) localStorage.setItem('krarok.autoReceipts', '1');
     localStorage.setItem('cashflow_language', 'th'); localStorage.setItem('cashflow_dark_mode', 'false');
@@ -85,7 +85,19 @@ test('computer: every expense shows its receipt, made already with the account n
   expect(file.suggestedFilename()).toMatch(/^ใบรับรองแทนใบเสร็จ-ค่าวินมอเตอร์ไซค์-ไปส่งงานลูกค้า-\d{4}-\d{2}-\d{2}\.pdf$/);
   expect(readFileSync(await file.path()).subarray(0, 5).toString()).toBe('%PDF-');
   if (process.env.SHOT_DIR) await file.saveAs(`${process.env.SHOT_DIR}/ตัวอย่าง-ใบรับรองแทนใบเสร็จ.pdf`);
-  await expect.poll(() => saved.find(change => change.id === 'settings')?.data?.receiptSigners).toEqual({ payer: 'นภัส ตัวอย่าง', approver: 'สมหญิง รักงาน' });
+  await expect.poll(() => saved.find(change => change.id === 'settings')?.data?.receiptSigners).toEqual({ approver: 'สมหญิง รักงาน' }); // the payer is the profile's name: it is not kept, so it follows the profile
+});
+
+test('the real name from the business profile heads the receipt and signs it, in the panel and in the file kept', async ({ page }) => {
+  const { uploads } = await open(page, '/incomeExpense', { auto: true, issuer: { name: 'นภัส วงศ์จริง', address: '', phone: '', email: '', taxId: '', bankName: '', bankAccount: '', bankAccountName: '' } });
+  await expect.poll(() => uploads.length, { timeout: 20000 }).toBe(2);
+  await page.locator('table tbody tr[data-expense-id="exp-1"]').click();
+  await page.getByTestId('substitute-receipt-open').click();
+  const a4 = dialog(page).getByTestId('substitute-receipt-a4');
+  await expect(a4).toContainText('ชื่อกิจการ / ผู้จ่ายเงิน นภัส วงศ์จริง');
+  await expect(a4.locator('.sr-sign .name')).toHaveText(['(นภัส วงศ์จริง)', '(นภัส วงศ์จริง)']);
+  await expect(a4).not.toContainText('นภัส ตัวอย่าง');
+  await shot(page, 'receipt-real-name');
 });
 
 test('computer: the export menu downloads the month receipts in one PDF, a page per expense', async ({ page }) => {

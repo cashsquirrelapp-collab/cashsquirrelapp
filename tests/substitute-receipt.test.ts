@@ -39,6 +39,9 @@ test('first time: the account own name is both payer and approver; a note equal 
   assert.equal(receipt.date, '2026-12-06');
   assert.equal(receipt.payer, 'นภัส');
   assert.equal(receipt.approver, 'นภัส');
+  // The real name from the business profile heads the form too; a company sets its own name in the names section.
+  assert.equal(receipt.business, 'นภัส');
+  assert.equal(substituteReceiptFromExpense({ name: 'x', amount: 1, date: '2026-12-01' }, { business: 'บริษัท ก จำกัด' }, '2026-12-06', 'นภัส').business, 'บริษัท ก จำกัด');
   assert.deepEqual(substituteReceiptMissing(receipt), []);
   // A remembered payer is the approver too unless another approver was set.
   assert.equal(substituteReceiptFromExpense({ name: 'x', amount: 1, date: '2026-12-01' }, { payer: 'ก' }, '2026-12-06', 'นภัส').approver, 'ก');
