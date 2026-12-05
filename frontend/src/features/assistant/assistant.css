@@ -1985,3 +1985,7 @@ button.asx-party-tile:hover:not(:disabled) .asx-party-copy strong { color: var(-
 /* Answers are text only (owner, 2026-12-05: "ตอนตอบเอาตัวละครด้านซ้ายออกให้มีแค่ข้อความพอ", then "มือถือเอากระรอกออกด้วย"):
    no squirrel beside or above เลขา's messages or the typing dots, in the full chat and the floating window, on every device. */
 .asx-msg.is-bot > .asx-avatar { display: none; }
+
+/* Phones: เลขา's words stop short of the right edge like the Claude app (owner, 2026-12-05, a line drawn on its screenshot at
+   about 87% of the width): sentences, lists and headings keep 46px on the right; tables and cards still use the full width. */
+.asx.is-mobile .asx-msg.is-bot .asx-md > :is(p, ul, ol, h1, h2, h3, h4, h5, blockquote) { padding-inline-end: 28px; }
