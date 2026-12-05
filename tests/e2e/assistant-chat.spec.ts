@@ -79,6 +79,8 @@ for (const [label, width, height] of [['phone', 390, 844], ['iPad', 820, 1180], 
     await expect(chat.locator('.asx-rcard').filter({ hasText: 'สรุปการเงิน' })).toBeVisible({ timeout: 10000 });
     await expect(chat.locator('.asx-msg.is-bot .asx-meta').last()).toContainText('คำตอบตัวอย่าง');
     await expect(chat.locator('.asx-msg.is-me .asx-meta').last()).toContainText('อ่านแล้ว');
+    // Answers are text only on every device (owner, 2026-12-05): no squirrel beside or above them.
+    await expect(chat.locator('.asx-msg.is-bot > .asx-avatar').first()).toBeHidden();
     // No usage meter (owner, 2026-12-03: "ไม่ต้องกำหนดโทเค็นแล้ว").
     await expect(chat.locator('.asx-token')).toHaveCount(0);
     await expect(chat.locator('.asx-bar-status')).toHaveText(/พร้อมช่วยแล้ว/, { timeout: 6000 });
