@@ -1,6 +1,6 @@
 import { PLAN_LIMITS, spaceLabel } from '../../../../shared/plans';
 import React from 'react';
-import { ChevronRight, Download, ExternalLink, FileCheck2, FileSignature, Folder, FolderOpen, MoreHorizontal, Pencil, Plus, ReceiptText, Search, Trash2, Upload } from 'lucide-react';
+import { Check, ChevronRight, Download, ExternalLink, FileCheck2, FileSignature, Folder, FolderOpen, MoreHorizontal, Pencil, Plus, ReceiptText, Search, Trash2, Upload, X } from 'lucide-react';
 import { MobilePageHero } from '../mobile/MobilePageHero';
 import { MobileSheet } from '../mobile/MobileHome';
 import { KsIcon } from '../mobile/icons';
@@ -13,6 +13,7 @@ import { RowMenu } from '../../components/ui/RowMenu';
 import { vaultFileUrl } from '../../services/vault';
 import { FileThumb, useVault } from './VaultProvider';
 import { downloadVaultZip } from './zip';
+import { useMultiSelect } from '../../hooks/useMultiSelect';
 
 import { tr, T } from '../../i18n/tr';
 
@@ -51,6 +52,10 @@ export function VaultTab({ jobs, expenses, phone }: {
     (!q || [file.fileName, file.jobName, file.client].some(v => v?.toLowerCase().includes(q))));
   const count = (key: Filter) => (key === 'all' ? vault.files.length : vault.files.filter(f => f.kind === key).length);
   const opened = vault.files.find(f => f.id === openId) || null;
+  // Choosing several to delete at once (owner, 2026-12-05: "ทำหน้าคลังเอกสารให้เลือกลบหลายไฟล์ได้ด้วย").
+  const sel = useMultiSelect();
+  const chosen = sel.among(shown.map(file => file.id));
+  const deleteChosen = () => vault.removeMany(vault.files.filter(file => chosen.ids.includes(file.id)), sel.stop);
   const [zipping, setZipping] = React.useState(false);
   const [toolsOpen, setToolsOpen] = React.useState(false);
   // Drop files anywhere on the page: the upload dialog opens with them already picked.
@@ -121,10 +126,22 @@ export function VaultTab({ jobs, expenses, phone }: {
         )}
         <button type="button" className="dp-primary dp-block" onClick={() => vault.openUpload({ kind: filter === 'all' ? 'wht50' : filter })}>
           <Upload size={18} aria-hidden="true" />{tr("เพิ่มไฟล์")}</button>
-        <div className="ksm-search dp-search">
-          <KsIcon name="search" />
-          <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={tr("ค้นหาชื่อไฟล์ งาน หรือลูกค้า")} aria-label={tr("ค้นหาเอกสาร")} enterKeyHint="search" />
-        </div>
+        {sel.active ? (
+          <div className="dp-select-bar" role="toolbar" aria-label={tr("เลือกไฟล์")}>
+            <button type="button" className="dp-select-close" onClick={sel.stop} aria-label={tr("เลิกเลือก")}><X size={18} strokeWidth={2.4} /></button>
+            <b aria-live="polite">{chosen.count ? tr("เลือกแล้ว {0} ไฟล์", chosen.count) : tr("แตะไฟล์เพื่อเลือก")}</b>
+            <button type="button" className="dp-select-all" onClick={chosen.all}>{chosen.allPicked ? tr("ไม่เลือกเลย") : tr("เลือกทั้งหมด")}</button>
+            <button type="button" className="dp-select-delete" disabled={!chosen.count} onClick={deleteChosen} aria-label={tr("ลบ")}><Trash2 size={16} aria-hidden="true" /><span aria-hidden="true">{tr("ลบ")}</span></button>
+          </div>
+        ) : (
+          <div className="dp-search-row">
+            <div className="ksm-search dp-search">
+              <KsIcon name="search" />
+              <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={tr("ค้นหาชื่อไฟล์ งาน หรือลูกค้า")} aria-label={tr("ค้นหาเอกสาร")} enterKeyHint="search" />
+            </div>
+            {shown.length > 0 && vault.ready && <button type="button" className="dp-select-start" onClick={() => sel.start()}>{tr("เลือก")}</button>}
+          </div>
+        )}
         <div className="dp-folders" role="group" aria-label={tr("ประเภทไฟล์ที่จัดเก็บ")}>
           {kinds.map(kind => (
             <button key={kind.key} type="button" className="dp-card dp-folder" aria-pressed={filter === kind.key} onClick={() => setFilter(filter === kind.key ? 'all' : kind.key)}>
@@ -149,13 +166,16 @@ export function VaultTab({ jobs, expenses, phone }: {
             <ul className="dp-card">
               {shown.map(file => (
                 <li key={file.id}>
-                  <button type="button" className="dp-row dp-filerow" onClick={() => setOpenId(file.id)} aria-label={tr("เปิด {0}", file.fileName)}>
+                  <button type="button" className={`dp-row dp-filerow${sel.picked.has(file.id) ? ' is-picked' : ''}`} {...sel.row(file.id, () => setOpenId(file.id))}
+                    aria-pressed={sel.active ? sel.picked.has(file.id) : undefined}
+                    aria-label={sel.active ? tr("เลือก {0}", file.fileName) : tr("เปิด {0}", file.fileName)}>
                     <FileThumb file={file} className="dp-filethumb" />
                     <span className="dp-row-text">
                       <b className="dp-ellipsis">{file.fileName}</b>
                       <span className="dp-ellipsis">{[VAULT_KIND_LABEL[file.kind], file.jobName || file.client].filter(Boolean).join(' · ')}</span>
                     </span>
                     <span className="dp-muted dp-filedate">{safeFormatThaiDate(file.createdAt.slice(0, 10), { day: 'numeric', month: 'short' })}</span>
+                    {sel.active && <span className={`dp-pick${sel.picked.has(file.id) ? ' is-on' : ''}`} aria-hidden="true">{sel.picked.has(file.id) && <Check size={14} strokeWidth={3} />}</span>}
                   </button>
                 </li>
               ))}
@@ -266,11 +286,26 @@ export function VaultTab({ jobs, expenses, phone }: {
         </div>
       ) : (
         <section aria-label={tr("ไฟล์ในคลัง")}>
-          <p className="mb-1 text-xs font-medium text-brand-muted">{tr("ล่าสุด")}</p>
+          {sel.active ? (
+            <div className="mb-1 flex min-h-9 flex-wrap items-center justify-between gap-2" role="toolbar" aria-label={tr("เลือกไฟล์")}>
+              <p className="text-[13px] font-semibold text-brand-text" aria-live="polite">{chosen.count ? tr("เลือกแล้ว {0} ไฟล์", chosen.count) : tr("คลิกไฟล์เพื่อเลือก")}</p>
+              <div className="flex items-center gap-1">
+                <button type="button" onClick={chosen.all} className="rounded-lg px-2 py-1 text-[13px] font-medium text-[#C24A16] hover:bg-[#FFF5EE] cursor-pointer dark:text-[#FF9A6B] dark:hover:bg-[#E65F2B]/10">{chosen.allPicked ? tr("ไม่เลือกเลย") : tr("เลือกทั้งหมด")}</button>
+                <button type="button" onClick={sel.stop} className="rounded-lg px-2 py-1 text-[13px] font-medium text-brand-muted hover:bg-brand-faint cursor-pointer">{tr("ยกเลิก")}</button>
+              </div>
+            </div>
+          ) : (
+            <div className="mb-1 flex min-h-9 items-center justify-between gap-2">
+              <p className="text-xs font-medium text-brand-muted">{tr("ล่าสุด")}</p>
+              <button type="button" onClick={() => sel.start()} className="rounded-lg px-1.5 text-[13px] font-medium text-[#C24A16] hover:underline cursor-pointer dark:text-[#FF9A6B]">{tr("เลือก")}</button>
+            </div>
+          )}
           <ul className="divide-y divide-brand-border">
             {shown.map(file => (
-              <li key={file.id} className="flex items-center gap-2">
-                <button type="button" onClick={() => setOpenId(file.id)} className="flex min-w-0 flex-1 items-center gap-4 rounded-xl py-3.5 pr-2 text-left transition-colors hover:bg-brand-faint/60 cursor-pointer">
+              <li key={file.id} className={`flex items-center gap-2 rounded-xl ${sel.picked.has(file.id) ? 'bg-[#FFF1E8] dark:bg-[#E65F2B]/12' : ''}`}>
+                <button type="button" {...sel.row(file.id, () => setOpenId(file.id))} aria-pressed={sel.active ? sel.picked.has(file.id) : undefined}
+                  className="flex min-w-0 flex-1 select-none items-center gap-4 rounded-xl py-3.5 pr-2 text-left transition-colors hover:bg-brand-faint/60 cursor-pointer [-webkit-touch-callout:none]">
+                  {sel.active && <span aria-hidden="true" className={`ml-2 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 ${sel.picked.has(file.id) ? 'border-[#E65F2B] bg-[#E65F2B] text-white' : 'border-brand-border'}`}>{sel.picked.has(file.id) && <Check className="h-3.5 w-3.5" strokeWidth={3} />}</span>}
                   <FileThumb file={file} className="h-14 w-11 shrink-0 overflow-hidden rounded-lg border border-brand-border" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[14px] font-medium text-brand-text">{file.fileName}</span>
@@ -279,15 +314,23 @@ export function VaultTab({ jobs, expenses, phone }: {
                   </span>
                   <span className="hidden shrink-0 text-xs text-brand-muted sm:block">{safeFormatThaiDate(file.createdAt.slice(0, 10))}</span>
                 </button>
-                <RowMenu label={tr("ตัวเลือกของ {0}", file.fileName)} items={[
+                {!sel.active && <RowMenu label={tr("ตัวเลือกของ {0}", file.fileName)} items={[
                   { label: tr("เปิดดู"), icon: ExternalLink, run: () => window.open(vaultFileUrl(file.id), '_blank', 'noopener') },
                   { label: tr("ดาวน์โหลด"), icon: Download, run: () => { window.location.href = vaultFileUrl(file.id, true); } },
                   { label: tr("แก้ไขข้อมูล"), icon: Pencil, run: () => setOpenId(file.id) },
                   { label: tr("ลบไฟล์"), icon: Trash2, danger: true, run: () => vault.remove(file) },
-                ]} />
+                ]} />}
               </li>
             ))}
           </ul>
+          {sel.active && (
+            <div className="sticky bottom-3 z-10 mt-3 flex items-center justify-between gap-3 rounded-2xl border border-brand-border bg-brand-white px-4 py-3 shadow-lg dark:bg-[#1F2024]">
+              <p className="text-xs text-brand-muted">{tr("กดค้างหรือคลิกเพื่อเลือกหลายไฟล์")}</p>
+              <button type="button" disabled={!chosen.count} onClick={deleteChosen}
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-[#D93B30] px-3.5 text-[13px] font-semibold text-white hover:bg-[#C2332A] disabled:cursor-default disabled:opacity-40 cursor-pointer">
+                <Trash2 className="h-4 w-4" />{chosen.count ? tr("ลบ {0} ไฟล์", chosen.count) : tr("ลบ")}</button>
+            </div>
+          )}
         </section>
       )}
 

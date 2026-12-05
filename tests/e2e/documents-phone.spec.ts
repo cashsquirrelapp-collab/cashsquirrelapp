@@ -786,3 +786,58 @@ test('computers: เลือก shows a box on every document; ลบ N ใบ 
   await expect.poll(() => saved.filter(change => change.table === 'cashflow_invoices' && change.op === 'delete').map(change => change.id).sort())
     .toEqual(['d0000001-0000-4000-8000-000000000001', 'd0000003-0000-4000-8000-000000000003']);
 });
+
+// คลังเอกสาร, many at once too (owner, 2026-12-05: "ทำหน้าคลังเอกสารให้เลือกลบหลายไฟล์ได้ด้วย").
+const vaultDeletes = async (page: Page) => {
+  const ids: string[] = [];
+  await page.route('**/api/vault', route => {
+    if (route.request().method() === 'POST') { const body = route.request().postDataJSON() as { action?: string; id?: string }; if (body.action === 'delete' && body.id) ids.push(body.id); return route.fulfill({ json: { ok: true } }); }
+    return route.fulfill({ json: { files } });
+  });
+  return ids;
+};
+for (const width of [390, 320]) {
+  test(`${width}px phone: คลังเอกสาร — hold a file to choose, pick the rest, one confirm deletes them`, async ({ page }) => {
+    await open(page, '/vault', { width });
+    const deleted = await vaultDeletes(page);
+    await expect(page.locator('.dp-filerow')).toHaveCount(2);
+    await hold(page, /50ทวิ_LumiSkin/);
+    const bar = page.getByRole('toolbar', { name: 'เลือกไฟล์' });
+    await expect(bar).toContainText('เลือกแล้ว 1 ไฟล์');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.getByRole('button', { name: /เลือก สัญญาจ้าง/ }).click();
+    await expect(bar).toContainText('เลือกแล้ว 2 ไฟล์');
+    expect(await noSideScroll(page)).toBe(true);
+    await page.waitForTimeout(300);
+    expect(await textOverlapIssues(page)).toEqual([]);
+    await shot(page, `docs-vault-choose-${width}`);
+    await bar.getByRole('button', { name: 'ลบ' }).click();
+    await expect(dialog(page)).toContainText('ลบ 2 ไฟล์?');
+    await dialog(page).getByRole('button').last().click();
+    await expect(page.locator('.dp-filerow')).toHaveCount(0);
+    await expect(bar).toHaveCount(0);
+    expect(deleted.sort()).toEqual(files.map(file => file.id).sort());
+  });
+}
+
+test('computers: คลังเอกสาร — เลือก puts a box on every file; ลบ N ไฟล์ deletes the chosen ones', async ({ page }) => {
+  await open(page, '/vault', { width: 1280, height: 820 });
+  const deleted = await vaultDeletes(page);
+  await page.getByRole('button', { name: 'เลือก', exact: true }).click();
+  await expect(page.getByText('คลิกไฟล์เพื่อเลือก')).toBeVisible();
+  const rows = page.getByTestId('vault-page').locator('li button[aria-pressed]');
+  await expect(rows).toHaveCount(2);
+  await rows.filter({ hasText: 'สัญญาจ้าง' }).click();
+  await expect(page.getByText('เลือกแล้ว 1 ไฟล์')).toBeVisible();
+  await expect(page.getByRole('button', { name: /ตัวเลือกของ/ })).toHaveCount(0);
+  await page.waitForTimeout(300);
+  expect(await textOverlapIssues(page)).toEqual([]);
+  await shot(page, 'docs-vault-choose-computer');
+  // One file: the usual one-file confirm.
+  await page.getByRole('button', { name: 'ลบ 1 ไฟล์' }).click();
+  await expect(dialog(page)).toContainText('ลบไฟล์นี้?');
+  await dialog(page).getByRole('button').last().click();
+  await expect.poll(() => deleted).toEqual(['f0000000-0000-4000-8000-000000000004']);
+  await expect(page.getByTestId('vault-page').locator('li')).toHaveCount(1);
+  await expect(page.getByText('คลิกไฟล์เพื่อเลือก')).toHaveCount(0);
+});

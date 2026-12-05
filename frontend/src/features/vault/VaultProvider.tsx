@@ -54,6 +54,8 @@ interface VaultApi {
   openJob: (job: Job) => void;
   promptAfterPayment: (job: Job) => void;
   remove: (file: VaultFile) => void;
+  /** Several at once after one confirm (owner, 2026-12-05); `after` runs once the deletes are done. */
+  removeMany: (files: VaultFile[], after?: () => void) => void;
   update: (file: VaultFile, patch: Partial<VaultMeta>) => Promise<void>;
   /** Keeps slips with an expense straight from its form (admins, 2026-10-29); the expense may be seconds old. */
   attachToExpense: (expense: Pick<Expense, 'id' | 'name'>, files: File[], onProgress?: (done: number, total: number) => void) => Promise<{ saved: number; failed: string[]; proRequired: boolean }>;
@@ -111,6 +113,22 @@ export function VaultProvider({ financeKey, available, tier, jobs, expenses, onU
     });
   }, [financeKey, triggerConfirm, triggerAlert]);
 
+  const removeMany = React.useCallback((list: VaultFile[], after?: () => void) => {
+    if (!list.length) return;
+    if (list.length === 1) { remove(list[0]); after?.(); return; }
+    triggerConfirm(tr("ลบ {0} ไฟล์?", list.length), tr("ไฟล์ที่เลือกทั้ง {0} ไฟล์จะถูกลบออกจากคลังเอกสารถาวร", list.length), () => {
+      void (async () => {
+        const failed: string[] = [];
+        for (const file of list) {
+          try { await deleteVault(financeKey, file.id); setFiles(current => current.filter(item => item.id !== file.id)); }
+          catch { failed.push(file.fileName); }
+        }
+        after?.();
+        if (failed.length) triggerAlert(tr("ลบไฟล์ไม่สำเร็จ"), tr("ลบไม่ได้ {0} ไฟล์: {1} ลองอีกครั้งภายหลัง", failed.length, failed.join(', ')));
+      })();
+    });
+  }, [financeKey, remove, triggerConfirm, triggerAlert]);
+
   const update = React.useCallback(async (file: VaultFile, patch: Partial<VaultMeta>) => {
     const next = await updateVault(financeKey, file.id, patch);
     setFiles(list => list.map(item => (item.id === next.id ? next : item)));
@@ -148,7 +166,7 @@ export function VaultProvider({ financeKey, available, tier, jobs, expenses, onU
     // Only worth asking when the workspace can actually keep the file.
     // 1% is e-WHT: there is no certificate to ask for (see isEWhtJob).
     promptAfterPayment: job => { if (available && freeLeft !== 0 && jobWhtAmount(job) > 0 && !isEWhtJob(job) && job.wht50NotNeeded !== true) setPaidPrompt(job); },
-    remove, update, attachToExpense,
+    remove, removeMany, update, attachToExpense,
   };
   // เลขา's attach card hands over the file sent in the chat (2026-10-31): open the upload window with it and its link.
   const jobsRef = React.useRef(jobs); jobsRef.current = jobs;

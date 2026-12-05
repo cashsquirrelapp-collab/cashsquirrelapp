@@ -296,8 +296,8 @@ html[data-dp-task] #main-content.ksm-home-scroller { padding-bottom: 12px; }
 .dp-select-all { flex: none; min-height: 40px; padding: 0 8px; font-size: 14px; font-weight: 600; line-height: 1.5; color: var(--ksm-accent-text); cursor: pointer; }
 .dp-select-delete { display: inline-flex; flex: none; align-items: center; gap: 5px; min-height: 40px; padding: 0 14px; border-radius: 12px; background: var(--ksm-error); color: #fff; font-size: 14px; font-weight: 600; line-height: 1.5; cursor: pointer; }
 .dp-select-delete:disabled { opacity: 0.4; cursor: default; }
-.dp-docrow { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-.dp-docrow.is-picked { background: color-mix(in srgb, var(--ksm-accent) 10%, transparent); }
+.dp-docrow, .dp-filerow { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.dp-docrow.is-picked, .dp-filerow.is-picked { background: color-mix(in srgb, var(--ksm-accent) 10%, transparent); }
 .dp-pick { display: flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 24px; border: 2px solid var(--ksm-border); border-radius: 50%; color: #fff; }
 .dp-pick.is-on { border-color: var(--ksm-accent); background: var(--ksm-accent); }
 /* Narrow phones: the bin alone, so the count is never cut off */
