@@ -3,7 +3,7 @@ import { lineAppLink, lineCard, LINE_CARD_COLORS } from './lineCards.js';
 import { findUserByLineId, linePlanTier, recentChatHistory, saveChatHistory, type UserRow } from './lineAssistant.js';
 import { checkLinkedAccountWriteAccess } from './linkedAccountAccess.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
-import { listVaultFiles, storeVaultFile, updateVaultFile } from './vault.js';
+import { deleteVaultFile, listVaultFiles, storeVaultFile, updateVaultFile } from './vault.js';
 import { VAULT_KIND_LABEL, VAULT_MAX_BYTES, sniffVaultMime, type VaultKind } from '../../../shared/vault.js';
 import { PLAN_LIMITS } from '../../../shared/plans.js';
 import { lineSignupOn } from './lineFirst.js';
@@ -238,6 +238,8 @@ export interface LineFileDeps {
   owner?: typeof owner;
   read?: typeof readLineFile;
   store?: typeof storeVaultFile;
+  /** Takes a kept picture out of the vault (one that is not about money). */
+  dropFile?: (userId: string, fileId: string) => Promise<void>;
   answer?: (user: UserRow, text: string, history: { role: 'user' | 'assistant'; text: string }[], files: ChatFile[]) => Promise<LineAnswer | null>;
   remember?: typeof rememberFileProposals;
   saveHistory?: typeof saveChatHistory;
@@ -292,6 +294,12 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
     const answer = deps.answer ?? (async (user, text, history, files) => (await import('../ai/lineBridge.js')).lineAssistantAnswer(user, text, history, {}, files, { slipFast: true, limited: true }));
     const answered = await answer(access.user, LINE_FILE_REQUEST, recentChatHistory(access.user), [file]);
     if (!answered) return [keep];
+    // Not a slip nor anything about money (owner, 2026-12-05: "ถ้าสมมุติไม่ใช่สลิปเราก็จะไม่บันทึก"): said so, and the copy kept a
+    // moment ago leaves คลังเอกสาร again.
+    if (answered.notMoney) {
+      await (deps.dropFile ?? ((userId: string, id: string) => deleteVaultFile({ kind: 'user', id: userId }, id)))(access.user.user_id, saved.id).catch(() => console.error('line-vault: a picture that is not a slip stayed in the vault'));
+      return answered.messages.slice(0, 5);
+    }
     try { await (deps.saveHistory ?? saveChatHistory)(access.user, `[ส่งไฟล์] ${saved.fileName}`.slice(0, 200), answered.text.slice(0, 1000)); }
     catch { console.error('line-vault: chat history not saved'); }
     if (!answered.proposalIds?.length) return [...answered.messages.slice(0, 4), keep];

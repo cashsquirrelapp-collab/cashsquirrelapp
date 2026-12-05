@@ -1,4 +1,5 @@
 import type { LineMessage } from '../services/line.js';
+import { SLIP_CHECK_LABEL } from './slipCheck.js';
 import { lineAppLink, lineDoneCard, type DoneKind } from '../services/lineCards.js';
 import { attachFilesToRecords, attachFileToSaved, takeFilesForProposals } from '../services/lineFileLinks.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
@@ -68,10 +69,12 @@ export async function saveSlipCards(userId: string, allCards: AssistantCard[], d
     try { looks = await (deps.look ?? lookProposals)(userId, unknown.map(card => card.id)); }
     catch { console.error('line-slips: proposals not read'); if (!known.length) return { saved: [], rest: cards, repeats }; }
   }
+  // A slip the first check found something wrong with (slipCheck.ts) is never saved by itself: its card waits for the person.
+  const flagged = new Set(confirms.filter(card => card.changes.some(row => row.label === SLIP_CHECK_LABEL)).map(card => card.id));
   const eligible = new Set([...known.map(card => card.id), ...looks.filter(row => SLIP_SAVE_KINDS.has(row.kind) && (row.status === undefined || row.status === 'pending') && fromSlip(row.args)).map(row => row.id)]);
   const done: { card: ConfirmCard; done: ConfirmResult }[] = [];
   for (const card of confirms) {
-    if (!eligible.has(card.id)) continue;
+    if (!eligible.has(card.id) || flagged.has(card.id)) continue;
     try { done.push({ card, done: await (deps.confirm ?? ((id, proposal) => confirmProposal(supabaseAssistantDb, id, proposal, { channel: 'line' })))(userId, card.id) }); }
     catch { console.error('line-slips: a slip was not saved, its card stays'); }
   }

@@ -24,7 +24,7 @@ import type { PromptSlots } from './prompt.js';
 import { applyCardEdit, cardForStoredProposal, cardValue, createToolbox, EDITABLE_FIELDS, type MemoryStore, type Proposal, type ProposalStore } from './tools.js';
 import { learnedPairs, learnFromConfirmed, mergePairs, pairFromCardEdit, type CorrectionDomain, type LearnPair } from './learning.js';
 import type { KnowledgeSignal } from './signals.js';
-import { slipFast } from './slipFast.js';
+import { markSlipCard, NOT_MONEY_TEXT, slipFast, SUSPICIOUS_TEXT } from './slipFast.js';
 import { krarokTokens } from './cost.js';
 import { ProviderError, isTextFile, turnFiles, type AssistantCard, type ChatFile, type ChatTurn, type Provider, type ProviderName } from './types.js';
 import type { VaultFile } from '../../../shared/vault.js';
@@ -330,7 +330,9 @@ export interface MessageDeps {
   /** The chat's live steps (2026-11-04): what the model is doing, as it happens. */
   onProgress?: (event: AssistantProgress) => void;
 }
-export interface MessageResult extends Pick<AssistantReply, 'text' | 'cards' | 'route' | 'tokens' | 'memo'> { tokensLeft: number | null; trialLeft: number | null }
+export interface MessageResult extends Pick<AssistantReply, 'text' | 'cards' | 'route' | 'tokens' | 'memo'> { tokensLeft: number | null; trialLeft: number | null;
+  /** Every picture had nothing to do with money (slipFast.ts level 1): nothing was prepared, LINE drops the kept picture. */
+  notMoney?: true }
 
 export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: string, value: AssistantPlan | PlanInfo, input: MessageInput): Promise<MessageResult> {
   const { config } = deps;
@@ -388,6 +390,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   let fileTier: PlanTier | null = null;
   let readsBefore: FileReads | null = null;
   let billsAfter: number | null = null;
+  let notMoney = false;
   try {
     const nowMs = (deps.now ?? new Date()).getTime();
     // The short slip read: one picture in LINE, or up to five pictures in the app's chat sent with no words or with words
@@ -423,6 +426,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
         () => console.error('ai: file reads not counted'));
     }
     let slipTry: { reply: AssistantReply | null; costUsd: number } | null = null;
+    let slipWarningsOne: string[] = [];
     if (slipReady && !filesRefused) {
       const slipReads = await Promise.all(slipFiles.map(file => slipFast({ user, accountName, file, apiKey: config.anthropicKey!, model: config.smartModel!, tokenUsd: config.tokenUsd, now: deps.now ?? new Date(),
         execute: createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel }),
@@ -430,9 +434,18 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
         .catch(() => { console.warn('assistant: the short slip read failed, เลขา reads it instead'); return null; })));
       const costUsd = slipReads.reduce((sum, read) => sum + (read?.costUsd ?? 0), 0);
       const done = slipReads.every(read => read?.reply) ? slipReads.map(read => read!.reply!) : null;
+      slipWarningsOne = slipFiles.length === 1 ? slipReads[0]?.check?.warnings ?? [] : [];
+      const strays = slipReads.filter(read => read?.notMoney).length;
+      notMoney = strays > 0 && strays === slipReads.length;
+      // Pictures with nothing about money are not counted against the month's bills (owner, 2026-12-05).
+      if (notMoney && readsBefore) { await db.saveFileReads?.(userId, readsBefore).catch(() => undefined); readsBefore = null; billsAfter = null; }
+      const papers = done?.filter((_, at) => !slipReads[at]?.notMoney) ?? [];
+      const suspicious = papers.some(item => item.text === SUSPICIOUS_TEXT);
       // Every picture a slip of money paid out: their cards together. Otherwise เลขา reads them all, as before.
       slipTry = { costUsd, reply: !done ? null : done.length === 1 ? done[0] : {
-        ...done[0], text: `อ่านสลิปแล้ว ${done.length} ใบ เตรียมรายจ่ายให้ครับ`, cards: done.flatMap(item => item.cards),
+        ...done[0], text: notMoney ? NOT_MONEY_TEXT
+          : `อ่านสลิปแล้ว ${papers.length} ใบ เตรียมรายจ่ายให้ครับ${strays ? ` อีก ${strays} รูปไม่ใช่สลิปหรือเอกสารการเงิน เลยไม่ได้บันทึก` : ''}${suspicious ? ' บางใบตรวจเบื้องต้นพบจุดน่าสงสัย ตรวจบนการ์ดก่อนยืนยันนะครับ' : ''}`,
+        cards: done.flatMap(item => item.cards),
         costUsd, billableUsd: costUsd, tokens: done.reduce((sum, item) => sum + item.tokens, 0),
         routing: { ...done[0].routing!, proposal_ids: done.flatMap(item => item.routing?.proposal_ids ?? []) } as AssistantReply['routing'] } };
     }
@@ -617,6 +630,10 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     }, { config: smartForLight ? { ...config, smartForLight: true } : config, proposals, memory, providers: deps.providers, fetchImpl: deps.fetchImpl, now: deps.now, signal: deps.signal,
       loadVaultFiles: db.listVaultFiles ? () => db.listVaultFiles!(userId) : undefined, onProgress: deps.onProgress });
     if (carried && reply.routing) reply.routing = { ...reply.routing, continued_from: carried.from };
+    // The first slip check (slipCheck.ts) on what เลขา prepared from the one picture: its warnings on each card, and said.
+    if (slipWarningsOne.length && reply.cards.some(card => card.kind === 'confirm')) {
+      reply = { ...reply, cards: reply.cards.map(card => markSlipCard(card, slipWarningsOne)), text: `${reply.text.trim()}\n\nตรวจเบื้องต้นพบจุดน่าสงสัยในสลิปนี้ ตรวจรายละเอียดบนการ์ดก่อนยืนยันนะครับ`.trim() };
+    }
     // The short slip read that handed over to เลขา was still paid for.
     if (slipTry && slipTry.costUsd > 0) reply = { ...reply, costUsd: reply.costUsd + slipTry.costUsd, billableUsd: reply.billableUsd + slipTry.costUsd, tokens: reply.tokens + krarokTokens(slipTry.costUsd, config.tokenUsd) };
     }
@@ -703,7 +720,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   if (reply.signals?.length) bookkeeping.push(db.saveSignals?.(userId, reply.signals, input.channel === 'line' ? 'line' : 'app', reply.promptVersion)?.catch(() => undefined) ?? Promise.resolve());
   await Promise.all(bookkeeping);
   return {
-    text: reply.text, cards: reply.cards, route: reply.route, tokens: charged, ...(reply.memo ? { memo: reply.memo } : {}),
+    text: reply.text, cards: reply.cards, route: reply.route, tokens: charged, ...(reply.memo ? { memo: reply.memo } : {}), ...(notMoney ? { notMoney: true as const } : {}),
     tokensLeft: limits.tokenLimit === null ? null : Math.max(0, limits.tokenLimit - (reserved.usedTokens - RESERVE_TOKENS + charged)),
     trialLeft: limits.requestLimit === null ? null : Math.max(0, limits.requestLimit - reserved.usedRequests),
   };

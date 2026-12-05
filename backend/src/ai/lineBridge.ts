@@ -31,7 +31,8 @@ import { proposalBaseVersion } from './proposals.js';
 // link, its lifecycle and Pro before calling here.
 
 export interface LineAnswer { messages: LineMessage[]; text: string; /** The confirmation cards this answer prepared. */ proposalIds?: string[];
-  /** เลขา's own answer, for a reply built differently (several pictures as one card). */ reply?: { text: string; cards: AssistantCard[] } }
+  /** เลขา's own answer, for a reply built differently (several pictures as one card). */ reply?: { text: string; cards: AssistantCard[] };
+  /** The picture had nothing to do with money (slipFast.ts level 1): the kept copy can go. */ notMoney?: true }
 
 /** Replaceable parts, for tests; production uses the real database, plan lookup and rate limiter. */
 export interface LineBridgeDeps {
@@ -174,7 +175,7 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
     }
     // LINE's short history keeps the questions and any card waiting, so a follow-up here or in the app knows them.
     const proposalIds = reply.cards.flatMap(card => (card.kind === 'confirm' ? [card.id] : []));
-    return { messages, text: lineHistoryText(reply.text, reply.cards as ChannelTurn['cards']), ...(proposalIds.length ? { proposalIds } : {}), reply: { text: reply.text, cards: reply.cards } };
+    return { messages, text: lineHistoryText(reply.text, reply.cards as ChannelTurn['cards']), ...(proposalIds.length ? { proposalIds } : {}), reply: { text: reply.text, cards: reply.cards }, ...(reply.notMoney ? { notMoney: true as const } : {}) };
   } catch (error) {
     // Too slow this time: a plain line to send it again (a failed request costs no tokens).
     if (error instanceof HttpError && error.code === 'ai_provider') return { messages: [{ type: 'text', text: LINE_TOO_SLOW }], text: LINE_TOO_SLOW };

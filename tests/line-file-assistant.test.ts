@@ -377,3 +377,15 @@ test('a slip that cannot be saved points to เลขา\'s chat: the menu\'s �
   assert.match(limitReply[0].text, /ครบโควตา/);
   assert.ok(!hasFallback(limitReply));
 });
+
+// Owner, 2026-12-05: "ถ้าสมมุติไม่ใช่สลิปเราก็จะไม่บันทึก". A picture with nothing about money: said so, and the copy kept a
+// moment ago leaves คลังเอกสาร again; no card to keep it.
+test('a picture that is not about money: the answer only, and the kept copy is deleted', async () => {
+  const dropped: string[] = [];
+  const { deps: d, calls } = deps({ answer: async () => ({ messages: [{ type: 'text', text: 'รูปนี้ไม่ใช่สลิปหรือเอกสารการเงินครับ' }], text: 'ไม่ใช่สลิป', notMoney: true }),
+    dropFile: async (userId: string, fileId: string) => { dropped.push(`${userId}:${fileId}`); } });
+  const reply = await handleLineFileMessage('Uline', { id: '9', type: 'image' }, 'token', d) as any[];
+  assert.deepEqual(reply.map(message => message.text), ['รูปนี้ไม่ใช่สลิปหรือเอกสารการเงินครับ']);
+  assert.deepEqual(dropped, [`${USER}:${FILE}`]);
+  assert.ok(!calls.some(call => call.startsWith('remember')));
+});
