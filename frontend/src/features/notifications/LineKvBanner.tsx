@@ -18,7 +18,6 @@ const W = 400;
 const H = 624;
 const ROOM = 48; // ✕ reaches past the corner
 const fitScale = () => Math.min(1.3, (window.innerWidth - ROOM) / W, (window.innerHeight - ROOM) / H);
-const STEPS = ['เชื่อมบัญชี', 'บันทึกรายการแรก', 'ส่งสลิป'] as const;
 const PEEK = 204;
 
 // LINE's speech bubble with its wordmark, white, for the big tile the squirrel holds (the same drawing as LineLogo).
@@ -65,16 +64,18 @@ export default function LineKvBanner({ onClose, onConnect }: { onClose: () => vo
             <p className="lkv-sub">{tr('บันทึกงาน รายจ่าย และสลิป ได้ในแชต LINE')}</p>
             <Spark className="is-1" />
             <Spark className="is-2" />
-            {/* A picture of our chat: what LINE shows after adding the account. */}
+            {/* A picture of our chat (owner: "เหมือนมึงบันทึกงาน ... บันทึกงานตัดต่อ 3,000 บาท ซึ่งน้องก็บันทึกให้"): a job typed in, saved. */}
             <div className="lkv-phone" aria-hidden="true">
               <div className="lkv-screen">
                 <span className="lkv-notch" />
                 <div className="lkv-ph-head"><ChevronLeft size={15} strokeWidth={2.6} />{tr('กระรอก')}</div>
-                <span className="lkv-ph-me">{tr('คุยกับเลขา')}</span>
-                <span className="lkv-ph-bot">{tr('คุยได้เลยครับ เลขานั่งฟังอยู่')}</span>
+                <span className="lkv-ph-me">{tr('งานตัดต่อ 3,000 บาท')}</span>
+                <span className="lkv-ph-bot">{tr('รับทราบครับ บันทึกให้แล้ว')}</span>
                 <div className="lkv-ph-card">
-                  <header><b>{tr('เลขากระรอก')}</b><span>{tr('พร้อมใช้งานครบแล้ว')}</span><img src="/line/mascot-v6-review.png" alt="" /></header>
-                  <ul>{STEPS.map(step => <li key={step}><i><Check size={11} strokeWidth={3.4} /></i>{tr(step)}</li>)}</ul>
+                  <span className="lkv-ph-done"><i><Check size={11} strokeWidth={3.4} /></i>{tr('บันทึกงานแล้ว')}<em>{tr('งาน')}</em></span>
+                  <span className="lkv-ph-name">{tr('งานตัดต่อ')}</span>
+                  <span className="lkv-ph-sum">{tr('3,000 บาท')}</span>
+                  <span className="lkv-ph-open">{tr('เปิดในแอป')}</span>
                 </div>
               </div>
             </div>

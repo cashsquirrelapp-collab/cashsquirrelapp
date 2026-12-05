@@ -26,14 +26,13 @@
 .lkv-ph-head { left: 0; top: 0; width: 100%; height: 44px; display: flex; align-items: flex-end; gap: 6px; padding: 0 10px 5px; background: #0F1113; font-size: 13px; font-weight: 700; line-height: 1.45; }
 .lkv-ph-me { right: 10px; top: 52px; height: 26px; padding: 0 11px; display: flex; align-items: center; border-radius: 13px 13px 4px 13px; background: #6FE37B; color: #111111; font-size: 12px; font-weight: 600; line-height: 1.45; white-space: nowrap; }
 .lkv-ph-bot { left: 10px; top: 84px; height: 26px; padding: 0 11px; display: flex; align-items: center; border-radius: 13px 13px 13px 4px; background: #2B2E33; font-size: 12px; line-height: 1.45; white-space: nowrap; }
-.lkv-ph-card { left: 10px; top: 116px; width: 182px; border-radius: 14px; background: #FFFFFF; overflow: hidden; }
-.lkv-ph-card > header { position: relative; height: 74px; background: #C24A16; }
-.lkv-ph-card > header > b { position: absolute; left: 11px; top: 9px; font-size: 16px; font-weight: 800; line-height: 1.45; white-space: nowrap; }
-.lkv-ph-card > header > span { position: absolute; left: 11px; top: 36px; font-size: 11px; font-weight: 600; line-height: 1.45; white-space: nowrap; }
-.lkv-ph-card > header > img { position: absolute; right: 0; top: 6px; width: 66px; height: 66px; }
-.lkv-ph-card > ul { margin: 0; padding: 9px 11px 11px; list-style: none; display: grid; gap: 10px; }
-.lkv-ph-card > ul > li { display: flex; align-items: center; gap: 7px; color: #1C1917; font-size: 12px; font-weight: 600; line-height: 1.45; white-space: nowrap; }
-.lkv-ph-card > ul > li > i { display: flex; align-items: center; justify-content: center; width: 17px; height: 17px; border-radius: 50%; background: #1F7A45; color: #FFFFFF; }
+.lkv-ph-card { left: 10px; top: 118px; width: 182px; padding: 10px 11px 11px 13px; border-radius: 14px; border-left: 5px solid #1F7A45; background: #FFFFFF; color: #1C1917; display: grid; gap: 5px; }
+.lkv-ph-done { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; line-height: 1.45; color: #1F7A45; white-space: nowrap; }
+.lkv-ph-done > i { display: flex; align-items: center; justify-content: center; width: 17px; height: 17px; border-radius: 50%; background: #1F7A45; color: #FFFFFF; }
+.lkv-ph-done > em { margin-left: auto; font-style: normal; font-weight: 600; font-size: 11px; color: #78716C; }
+.lkv-ph-name { font-size: 14px; font-weight: 700; line-height: 1.45; white-space: nowrap; }
+.lkv-ph-sum { font-size: 21px; font-weight: 800; line-height: 1.3; white-space: nowrap; }
+.lkv-ph-open { display: flex; align-items: center; justify-content: center; height: 28px; margin-top: 3px; border-radius: 9px; background: #F3EFEB; font-size: 12px; font-weight: 700; line-height: 1.45; white-space: nowrap; }
 
 /* เลขากระรอก holding the LINE logo: its paws rest on the tile's top edge. */
 .lkv-hold { left: 196px; top: 196px; width: 204px; height: 320px; rotate: 5deg; }
