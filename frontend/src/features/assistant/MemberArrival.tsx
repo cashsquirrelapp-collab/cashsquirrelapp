@@ -1,8 +1,10 @@
 import React from 'react';
 import { useReducedMotion } from 'motion/react';
+import { Hand } from 'lucide-react';
 import { Mascot, type MascotAction } from '../../components/mascot/Mascot';
 import { apiJson } from '../../services/api';
 import { tr } from '../../i18n/tr';
+import { isLucky } from '../../../../shared/memberRound';
 import './memberArrival.css';
 
 // After paying for Plus or Pro (owner, 2026-12-05, chosen from three ideas: "เอาแบบ 3 กับแบบ 2 มารวมกัน ... ชอบที่มันเป็น
@@ -23,7 +25,17 @@ import './memberArrival.css';
 // stays until the raised one has come in, and comes back before it goes (owner: "แขนหายแขนหนึ่ง").
 
 type Tier = 'plus' | 'pro';
-type Props = { tier: Tier; name?: string; accountId?: string; target: () => DOMRect | null; onDone: () => void };
+// Short scenes (owner, 2026-12-05): a renewal plays only the ending (card down, the squirrel waving, the number, "ขอบคุณที่อยู่
+// กับเรา"); every scene waits for the member's own tap, and says so ("ให้เขาแตะเอง ... บอกเขาด้วย"); 'card' opens the member's card any
+// time (the member number, waits for a tap) so it can be screenshotted later; 'round' shows a round number the member
+// has not seen yet (an automatic card renewal), on the next opening. One number on screen at a time: a round number
+// replaces the member number in the scene (shared/memberRound.ts).
+// Lucky fireworks: [left %, top %, delay s, reach px]; they keep popping until the member taps.
+const BURSTS: [number, number, number, number][] = [[50, 10, 0, 120], [14, 22, .25, 90], [86, 18, .5, 100], [22, 52, .8, 80], [80, 48, 1.05, 95], [36, 6, 1.3, 70], [66, 30, 1.55, 85], [8, 70, 1.8, 70], [92, 72, 2.05, 75]];
+
+export type MemberInfo = { member_no: number | null; renewal?: boolean; round?: { id: string; name: string; no: number; lucky: number[] } | null };
+type Mode = 'paid' | 'card' | 'round';
+type Props = { tier: Tier; name?: string; accountId?: string; target: () => DOMRect | null; onDone: () => void; mode?: Mode; info?: MemberInfo; onShown?: (info: MemberInfo) => void };
 type Pose = 'walk' | 'jump' | 'idle' | 'arm' | 'type';
 
 const POSE_ACTION: Record<Pose, MascotAction> = { walk: 'walk', jump: 'jump', idle: 'idle', arm: 'wave', type: 'typing' };
@@ -47,14 +59,15 @@ function Keyboard() {
   );
 }
 
-export default function MemberArrival({ tier, name, accountId, target, onDone }: Props) {
+export default function MemberArrival({ tier, name, accountId, target, onDone, mode = 'paid', info: given, onShown }: Props) {
   const reduce = useReducedMotion();
   const [flags, setFlags] = React.useState<Record<string, boolean>>({});
   const [pose, setPose] = React.useState<Pose | null>(null);
   const [arm, setArmState] = React.useState<{ deg: number; t: number }>({ deg: 0, t: 0.6 });
   const [kbBack, setKbBack] = React.useState('');
   const [kbFront, setKbFront] = React.useState('');
-  const [memberNo, setMemberNo] = React.useState<number | null | undefined>(undefined);
+  const [info, setInfo] = React.useState<MemberInfo | null | undefined>(given);
+  const onShownRef = React.useRef(onShown); onShownRef.current = onShown;
   const [shown, setShown] = React.useState(0);
   const [big, setBig] = React.useState(0);
   const [flight, setFlight] = React.useState<{ x: number; y: number; scale: number } | null>(null);
@@ -85,12 +98,23 @@ export default function MemberArrival({ tier, name, accountId, target, onDone }:
 
   // The member's place among everyone on the plan; the card counts up to it once it is known (no number if unknown).
   React.useEffect(() => {
+    if (given) return;
     let alive = true;
-    void apiJson<{ member_no: number | null }>(`/api/billing?member=${tier}`, accountId ? { headers: { 'X-Account-ID': accountId } } : {})
-      .then(result => { if (alive) setMemberNo(typeof result?.member_no === 'number' ? result.member_no : null); })
-      .catch(() => { if (alive) setMemberNo(null); });
-    return () => { alive = false; };
-  }, [tier, accountId]);
+    // The scene starts once this is known (a renewal plays the short one); a slow answer starts the full scene anyway.
+    const late = window.setTimeout(() => { if (alive) setInfo(prev => (prev === undefined ? null : prev)); }, 2500);
+    void apiJson<MemberInfo>(`/api/billing?member=${tier}`, accountId ? { headers: { 'X-Account-ID': accountId } } : {})
+      .then(result => { if (alive) setInfo(prev => (prev ? prev : result && typeof result === 'object' ? result : null)); })
+      .catch(() => { if (alive) setInfo(prev => (prev === undefined ? null : prev)); });
+    return () => { alive = false; window.clearTimeout(late); };
+  }, [tier, accountId, given]);
+  const ready = info !== undefined;
+  const round = mode === 'card' ? null : info?.round ?? null;
+  const permanentNo = typeof info?.member_no === 'number' ? info.member_no : null;
+  // The one number this scene shows.
+  const memberNo = round ? round.no : permanentNo;
+  const short = mode !== 'paid' || !!info?.renewal;
+  const lucky = !!memberNo && isLucky(memberNo, round?.lucky ?? []);
+  React.useEffect(() => { if (flags.badge && info) onShownRef.current?.(info); }, [flags.badge, info]);
   React.useEffect(() => {
     if (!flags.count || !memberNo) return;
     if (reduce) { setShown(memberNo); return; }
@@ -139,13 +163,25 @@ export default function MemberArrival({ tier, name, accountId, target, onDone }:
     // The arm comes up from the resting paw only when it is used, and goes back down to it.
     const armUp = (deg: number) => { setArm(deg, 0.01); setPose('arm'); on('armctl'); on('lower', false); on('lift'); at(460, () => on('lift', false)); };
     const armDown = (rest: Pose, ms: number) => { on('lift', false); on('lower'); at(400, () => { on('lower', false); on('armctl', false); setPose(rest); }); void ms; };
+    if (!ready) return;
     if (reduce) {
       setFlags({ on: true, cardIn: true, lay: true, lit: true, shown: true, grounded: true, said: true, done: true, count: true, badge: true, shades: tier === 'pro' });
       setPose('idle');
       at(1200, () => on('waiting'));
       return () => timers.forEach(window.clearTimeout);
     }
-    on('on'); on('cardIn');
+    on('on');
+    if (short) {
+      // Only the ending: the card is already the stage, the squirrel pops onto it, waves under the number.
+      if (tier === 'pro') on('shades');
+      at(150, () => { on('lay'); on('lit'); on('count'); });
+      at(650, () => { on('shown'); on('pop'); on('grounded'); setPose('idle'); });
+      at(1000, () => { on('said'); on('badge'); if (tier === 'pro') on('dust'); });
+      at(1500, () => { armUp(0); at(480, () => on('armctl', false)); });
+      at(2300, () => { on('waiting'); if (tier === 'pro') on('glint'); });
+      return () => timers.forEach(window.clearTimeout);
+    }
+    on('cardIn');
     if (tier === 'plus') {
       at(850, () => { on('sheen'); on('count'); });
       at(2700, () => { on('lay'); on('lit'); });
@@ -182,7 +218,7 @@ export default function MemberArrival({ tier, name, accountId, target, onDone }:
       at(14400, () => { on('waiting'); on('glint'); });
     }
     return () => timers.forEach(window.clearTimeout);
-  }, [tier, reduce, fly, finish]);
+  }, [tier, reduce, fly, finish, ready, short]);
 
   // The greeting: the member's name letter by letter, then a shine runs across it.
   const greetName = name ? tr('คุณ{0}', name) : '';
@@ -203,24 +239,35 @@ export default function MemberArrival({ tier, name, accountId, target, onDone }:
   }, [waiting, fly]);
 
   const tierName = tier === 'pro' ? 'Pro' : 'Plus';
-  const memberLine = memberNo === 1 ? tr('สมาชิก {0} คนแรกของกระรอกตุนเงิน', tierName)
+  const memberLine = round ? tr('{0} · คนที่ {1}', round.name, round.no.toLocaleString('th-TH'))
+    : memberNo === 1 ? tr('สมาชิก {0} คนแรกของกระรอกตุนเงิน', tierName)
     : memberNo ? tr('สมาชิก {0} คนที่ {1}', tierName, memberNo.toLocaleString('th-TH'))
     : tr('สมาชิก {0} ของกระรอกตุนเงิน', tierName);
+  // What the scene says under the name, and what it is called.
+  const line = mode === 'card' ? tr('บัตรสมาชิก {0} ของคุณ', tierName)
+    : short ? tr('ต่ออายุสมาชิก {0} แล้ว ขอบคุณที่อยู่กับเรา', tierName)
+    : tr('ยินดีต้อนรับสู่สมาชิก {0}', tierName);
+  // Above the number: whose place it is, then "first" when it is. A lucky number says nothing more; it is told apart by the
+  // show alone (owner, 2026-12-05: "ไม่ต้องมีตัวหนังสือ ... ปิ้งปังปัง ... เอฟเฟกต์อลังการ"): a flash, a ring, rays behind the number,
+  // fireworks that keep going until the member taps and confetti, in the plan's own colours.
+  const head = round ? tr('{0} · คุณคือคนที่', round.name) : tr('คุณคือสมาชิก {0} คนที่', tierName);
+  const note = memberNo === 1 ? (round ? tr('คนแรกของรอบนี้') : tr('คนแรกของกระรอกตุนเงิน')) : '';
+  const digits = memberNo ? memberNo.toLocaleString('th-TH').length : 1;
   const cls = (base: string, ...keys: string[]) => [base, ...keys.filter(key => flags[key]).map(key => `is-${key}`)].join(' ');
   const heroStyle = { '--ma-arm': `${arm.deg}deg`, '--ma-t': `${arm.t}s` } as React.CSSProperties;
 
   return (
-    <div className={cls(`ma-stage is-${tier}`, 'on', 'lit', 'grounded', 'said', 'done', 'leaving', 'dust', 'waiting')} role="dialog" aria-modal="true"
-      aria-label={tr('ยินดีต้อนรับสู่สมาชิก {0}', tierName)} onClick={waiting ? fly : undefined} style={{ '--ma-fit': fit } as React.CSSProperties}>
+    <div className={`${cls(`ma-stage is-${tier}`, 'on', 'lit', 'grounded', 'said', 'done', 'leaving', 'dust', 'waiting')}${short ? ' is-short' : ''}${lucky ? ' is-lucky' : ''}`} role="dialog" aria-modal="true"
+      aria-label={line} onClick={waiting ? fly : undefined} style={{ '--ma-fit': fit } as React.CSSProperties}>
       <div className="ma-bg" aria-hidden="true" />
       <div className="ma-beam is-l" aria-hidden="true" /><div className="ma-beam is-r" aria-hidden="true" />
       {memberNo ? (
         // Computers and iPads: the member's number fills the stage behind the squirrel (owner, 2026-12-05 picked C).
         <div className={cls('ma-giant', 'badge', 'landed')} aria-live="polite">
-          <span className="ma-giant-k">{tr('คุณคือสมาชิก {0} คนที่', tierName)}</span>
-          {memberNo === 1 && <span className="ma-giant-first">{tr('คนแรกของกระรอกตุนเงิน')}</span>}
-          <b className="ma-giant-n" aria-label={String(memberNo)}
-            style={{ fontSize: `min(56vh, ${(92 / (0.82 * memberNo.toLocaleString('th-TH').length + 0.3)).toFixed(1)}vw)` }}>{big.toLocaleString('th-TH')}</b>
+          <span className="ma-giant-k">{head}</span>
+          {note && <span className="ma-giant-first">{note}</span>}
+          <span className="ma-nwrap" style={{ fontSize: `min(56vh, ${(92 / (0.82 * digits + 0.3)).toFixed(1)}vw)` }}>{lucky && <span className="ma-rays" aria-hidden="true" />}
+            <b className="ma-giant-n" aria-label={String(memberNo)}>{big.toLocaleString('th-TH')}</b></span>
         </div>
       ) : null}
       <div className="ma-col">
@@ -232,7 +279,7 @@ export default function MemberArrival({ tier, name, accountId, target, onDone }:
         </div>
         <div className="ma-ground" aria-hidden="true" />
         <div className="ma-flyer" style={flight ? { transform: `translate(${flight.x}px, ${flight.y}px) scale(${flight.scale})`, transition: `transform ${FLY_FOR}ms cubic-bezier(.55,0,.25,1)` } : undefined}>
-          <div ref={heroRef} className={cls('ma-hero', 'enter', 'shown', 'armctl', 'lift', 'lower', 'shades', 'held', 'docOn', 'docOff', 'stamped')} style={heroStyle} aria-hidden="true">
+          <div ref={heroRef} className={cls('ma-hero', 'enter', 'shown', 'pop', 'armctl', 'lift', 'lower', 'shades', 'held', 'docOn', 'docOff', 'stamped')} style={heroStyle} aria-hidden="true">
             <div className={cls('ma-rig', 'lean')}>
               <svg className="ma-layer" viewBox="0 0 100 100">
                 <g className="ma-att"><g className="ma-doc">
@@ -260,9 +307,10 @@ export default function MemberArrival({ tier, name, accountId, target, onDone }:
         </div>
         {memberNo ? (
           <div className={cls('ma-badge', 'badge', 'landed')} aria-live="polite">
-            <span className="ma-badge-k">{tr('คุณคือสมาชิก {0} คนที่', tierName)}</span>
-            {memberNo === 1 && <span className="ma-badge-first">{tr('คนแรกของกระรอกตุนเงิน')}</span>}
-            <b className="ma-badge-n" aria-label={String(memberNo)} style={{ fontSize: Math.min(230, Math.round(360 / (0.82 * memberNo.toLocaleString('th-TH').length + 0.3))) }}>{big.toLocaleString('th-TH')}</b>
+            <span className="ma-badge-k">{head}</span>
+            {note && <span className="ma-badge-first">{note}</span>}
+            <span className="ma-nwrap" style={{ fontSize: Math.min(230, Math.round(360 / (0.82 * digits + 0.3))) }}>{lucky && <span className="ma-rays" aria-hidden="true" />}
+              <b className="ma-badge-n" aria-label={String(memberNo)}>{big.toLocaleString('th-TH')}</b></span>
           </div>
         ) : null}
         <div className="ma-words" aria-live="polite">
@@ -270,10 +318,18 @@ export default function MemberArrival({ tier, name, accountId, target, onDone }:
           {greetName && <h2 className="ma-name" aria-label={greetName}>
             {letters.map((letter, i) => <i key={i} aria-hidden="true" style={{ animationDelay: flags.done ? '0s, .1s' : `${0.35 + i * 0.06}s` }}>{letter}</i>)}
           </h2>}
-          <span className="ma-line">{tr('ยินดีต้อนรับสู่สมาชิก {0}', tierName)}</span>
+          <span className="ma-line">{line}</span>
         </div>
-        <span className="ma-tap" aria-hidden={!waiting}>{tr('แตะเพื่อไปต่อ')}</span>
+        <span className="ma-tap" aria-hidden={!waiting}><Hand aria-hidden="true" />{tr('แตะหน้าจอเพื่อไปต่อ')}</span>
       </div>
+      {lucky && flags.landed && <>
+        <div className="ma-flash" aria-hidden="true" />
+        <div className="ma-burst" aria-hidden="true">{BURSTS.map(([x, y, d, r], b) =>
+          <span key={b} style={{ left: `${x}%`, top: `${y}%` }}>{Array.from({ length: 16 }, (_, i) =>
+            <i key={i} style={{ ['--a' as string]: `${i * 22.5}deg`, ['--r' as string]: `${r * (i % 2 ? 0.72 : 1)}px`, animationDelay: `${d}s` }} />)}</span>)}</div>
+        <div className="ma-confetti" aria-hidden="true">{Array.from({ length: 44 }, (_, i) =>
+          <i key={i} style={{ left: `${(i * 41) % 100}%`, ['--s' as string]: `${((i * 13) % 7) - 3}`, ['--d' as string]: `${3.2 + ((i * 7) % 20) / 10}s`, animationDelay: `${((i * 17) % 32) / 10}s` }} />)}</div>
+      </>}
       {flags.dust && <div className="ma-fx" aria-hidden="true">{Array.from({ length: 34 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, ['--y' as string]: `${380 + ((i * 53) % 260)}px`, ['--d' as string]: `${3 + ((i * 7) % 25) / 10}s`, animationDelay: `${((i * 11) % 30) / 10}s` }} />)}</div>}
     </div>
   );

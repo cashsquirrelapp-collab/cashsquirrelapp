@@ -134,8 +134,59 @@
   .is-plus .ma-bg::after{background:radial-gradient(130% 90% at 50% 40%,transparent 55%,rgba(190,80,30,.16) 100%)}
   .ma-stage.is-leaving .ma-giant{opacity:0!important;transition:opacity .5s ease}
 }
+/* Short scenes (a renewal, the member card any time): the card fades in already lying down, the squirrel pops onto it */
+.ma-stage.is-short .ma-card.is-lay{animation:maCardShort .6s cubic-bezier(.22,1,.36,1) both}
+@keyframes maCardShort{from{opacity:0;transform:perspective(800px) translateY(190px) rotateX(76deg) scale(1.02)}to{opacity:1;transform:perspective(800px) translateY(160px) rotateX(76deg) scale(1.12)}}
+.ma-hero.is-pop{animation:maPop .55s cubic-bezier(.3,1.5,.5,1) both}
+@keyframes maPop{from{opacity:0;transform:translateY(18px) scale(.7)}to{opacity:1;transform:none}}
+/* A lucky number (9, 99, 777, 1000 …): gold that shines across, and fireworks */
+/* each plan in its own colours (owner, 2026-12-05: Plus is never gold): Pro gold, Plus ember orange */
+.ma-stage.is-lucky .ma-badge-n,.ma-stage.is-lucky .ma-giant-n{background-size:250% 100%!important}
+.ma-stage.is-pro.is-lucky .ma-badge-n,.ma-stage.is-pro.is-lucky .ma-giant-n{background-image:linear-gradient(100deg,#9A6714 0%,#E2AE3C 22%,#FFF3C8 32%,#E2AE3C 42%,#B8801E 60%,#F6D27A 80%,#9A6714 100%)!important;filter:drop-shadow(0 3px 0 rgba(255,246,214,.8)) drop-shadow(0 10px 24px rgba(186,128,30,.35))!important}
+.ma-stage.is-plus.is-lucky .ma-badge-n,.ma-stage.is-plus.is-lucky .ma-giant-n{background-image:linear-gradient(100deg,#A9380B 0%,#E65F2B 22%,#FFE1CC 32%,#E65F2B 42%,#C24A16 60%,#FF9A62 80%,#A9380B 100%)!important;filter:drop-shadow(0 3px 0 rgba(255,240,230,.85)) drop-shadow(0 10px 24px rgba(194,74,22,.32))!important}
+@keyframes maGold{from{background-position:100% 0}to{background-position:-150% 0}}
+.ma-stage.is-lucky .ma-badge.is-landed .ma-badge-n,.ma-stage.is-lucky .ma-giant.is-landed .ma-giant-n{animation:maLuckyLand .9s cubic-bezier(.25,1.5,.45,1) both,maGold 3s linear .9s infinite}
+@keyframes maLuckyLand{0%{transform:scale(1.9);opacity:0}35%{transform:scale(.9);opacity:1}48%{transform:scale(1.08) rotate(-1.5deg)}60%{transform:scale(.98) rotate(1deg)}72%{transform:scale(1.02) rotate(-.5deg)}100%{transform:none;opacity:1}}
+/* rays turning slowly behind the number */
+.ma-nwrap{position:relative;display:block;isolation:isolate}
+.ma-nwrap>b{position:relative;z-index:1}
+.ma-rays{position:absolute;left:50%;top:48%;width:2.1em;height:2.1em;z-index:0;pointer-events:none;border-radius:50%;transform:translate(-50%,-50%);opacity:0;
+  -webkit-mask:radial-gradient(closest-side,#000 18%,rgba(0,0,0,.6) 50%,transparent 100%);mask:radial-gradient(closest-side,#000 18%,rgba(0,0,0,.6) 50%,transparent 100%);
+  animation:maRaysIn .8s ease .2s forwards,maRaysTurn 14s linear infinite}
+.is-pro .ma-rays{background:repeating-conic-gradient(rgba(255,214,110,.55) 0 9deg,rgba(255,214,110,0) 9deg 22.5deg)}
+.is-plus .ma-rays{background:repeating-conic-gradient(rgba(255,138,76,.5) 0 9deg,rgba(255,138,76,0) 9deg 22.5deg)}
+@keyframes maRaysIn{to{opacity:1}}
+@keyframes maRaysTurn{from{transform:translate(-50%,-50%) rotate(0)}to{transform:translate(-50%,-50%) rotate(360deg)}}
+/* one flash and a ring when the number lands */
+.ma-flash{position:absolute;inset:0;z-index:7;pointer-events:none;animation:maFlash .9s ease-out forwards}
+.is-pro .ma-flash{background:radial-gradient(circle at 50% 30%,rgba(255,246,210,.95),rgba(255,214,110,.35) 45%,transparent 75%)}
+.is-plus .ma-flash{background:radial-gradient(circle at 50% 30%,rgba(255,240,230,.95),rgba(255,138,76,.35) 45%,transparent 75%)}
+.ma-flash::after{content:'';position:absolute;left:50%;top:30%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;border:3px solid currentColor;animation:maRing .8s cubic-bezier(.1,.6,.3,1) forwards;box-shadow:0 0 18px currentColor}
+.is-pro .ma-flash::after{color:#F2C14E}.is-plus .ma-flash::after{color:#FF8A4C}
+@keyframes maFlash{0%{opacity:0}12%{opacity:1}100%{opacity:0}}
+@keyframes maRing{0%{transform:scale(.2);opacity:.9}100%{transform:scale(16);opacity:0;border-width:1px}}
+/* fireworks, popping again and again until the tap */
+.ma-burst{position:absolute;inset:0;z-index:0;pointer-events:none}
+.ma-burst span{position:absolute;width:0;height:0}
+.ma-burst i{position:absolute;left:-3.5px;top:-3.5px;width:7px;height:7px;border-radius:50%;opacity:0;transform:rotate(var(--a)) translateY(0);animation:maSpark 2.4s cubic-bezier(.12,.7,.3,1) infinite}
+.is-pro .ma-burst i{background:#FFE08A;box-shadow:0 0 10px 2px #F2C14E}
+.is-plus .ma-burst i{background:#FF8A4C;box-shadow:0 0 10px 2px #E65F2B}
+.is-pro .ma-burst span:nth-child(3n) i{background:#FFF6DA}.is-pro .ma-burst span:nth-child(3n+1) i:nth-child(even){background:#E2AE3C}
+.is-plus .ma-burst span:nth-child(3n) i{background:#FFD3BA}.is-plus .ma-burst span:nth-child(3n+1) i:nth-child(even){background:#C24A16}
+@keyframes maSpark{0%{opacity:0;transform:rotate(var(--a)) translateY(0) scale(1.3)}6%{opacity:1}50%{opacity:1;transform:rotate(var(--a)) translateY(calc(var(--r) * -1)) scale(.9)}62%{opacity:0;transform:rotate(var(--a)) translateY(calc(var(--r) * -1.1)) scale(.3)}100%{opacity:0;transform:rotate(var(--a)) translateY(calc(var(--r) * -1.1)) scale(.3)}}
+/* confetti */
+.ma-confetti{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.ma-confetti i{position:absolute;top:-24px;width:8px;height:14px;border-radius:2px;opacity:0;animation:maConfetti var(--d) linear infinite}
+.ma-confetti i:nth-child(3n){width:10px;height:10px;border-radius:50%}
+.is-pro .ma-confetti i{background:#E2AE3C}.is-pro .ma-confetti i:nth-child(2n){background:#FFF3C8}.is-pro .ma-confetti i:nth-child(5n){background:#3B2A22}
+.is-plus .ma-confetti i{background:#E65F2B}.is-plus .ma-confetti i:nth-child(2n){background:#FFD3BA}.is-plus .ma-confetti i:nth-child(5n){background:#A9380B}
+@keyframes maConfetti{0%{opacity:0;transform:translate(0,0) rotate(0)}8%{opacity:1}100%{opacity:.9;transform:translate(calc(var(--s) * 24px),110vh) rotate(calc(var(--s) * 240deg + 540deg))}}
+.ma-stage.is-leaving .ma-burst,.ma-stage.is-leaving .ma-confetti,.ma-stage.is-leaving .ma-rays{opacity:0;transition:opacity .4s ease}
 /* The tap to go on, once it waits */
-.ma-tap{position:absolute;left:0;right:0;top:606px;text-align:center;z-index:8;font:500 13px/1.45 'Anuphan',system-ui,sans-serif;color:rgba(43,31,26,.55);opacity:0;transition:opacity .6s ease;pointer-events:none}
+.ma-tap{position:absolute;left:50%;top:600px;transform:translateX(-50%);z-index:8;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;padding:5px 14px;border-radius:999px;font:600 14px/1.45 'Anuphan',system-ui,sans-serif;opacity:0;transition:opacity .6s ease;pointer-events:none}
+.is-pro .ma-tap{color:#5A3A0C;background:rgba(255,248,226,.78);box-shadow:inset 0 0 0 1px rgba(217,161,44,.45)}
+.is-plus .ma-tap{color:#9A3A10;background:rgba(255,244,236,.8);box-shadow:inset 0 0 0 1px rgba(230,95,43,.35)}
+.ma-tap svg{width:16px;height:16px;flex:none}
 .ma-stage.is-waiting{cursor:pointer}
 .ma-stage.is-waiting .ma-tap{opacity:1;animation:maTap 2.4s ease-in-out .6s infinite}
 .ma-stage.is-leaving .ma-tap,.ma-stage.is-leaving .ma-badge,.ma-stage.is-leaving .ma-giant{opacity:0!important;transition:opacity .5s ease}
@@ -162,6 +213,7 @@
 @keyframes maDust{0%{opacity:0;transform:translateY(-20px)}15%{opacity:1}100%{opacity:0;transform:translateY(var(--y))}}
 
 @media (prefers-reduced-motion: reduce){
+  .ma-burst,.ma-confetti,.ma-flash{display:none}.ma-rays{animation:none;opacity:1}.ma-stage.is-lucky .ma-badge-n,.ma-stage.is-lucky .ma-giant-n{animation:none!important}
   .ma-stage *,.ma-stage *::after{animation-duration:.01s!important;animation-delay:0s!important;transition-duration:.01s!important}
   .ma-card.is-lay{transform:perspective(800px) translateY(160px) rotateX(76deg) scale(1.12);opacity:1}
   .ma-hero{opacity:1}.ma-name i{opacity:1;transform:none;filter:none}.ma-line{opacity:1}.ma-badge,.ma-giant{opacity:1;transform:none}

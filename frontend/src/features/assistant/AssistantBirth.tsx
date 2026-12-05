@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Mascot } from '../../components/mascot/Mascot';
-import MemberArrival from './MemberArrival';
+import MemberArrival, { type MemberInfo } from './MemberArrival';
 import { tr } from '../../i18n/tr';
 import './assistant.css';
 
@@ -34,6 +34,8 @@ type Props = {
   tier?: Tier;
   /** The account, so the member card can ask for its member number. */
   accountId?: string;
+  /** Once the member's number is on screen (App remembers a round number as seen). */
+  onShown?: (info: MemberInfo) => void;
   onDone: () => void;
 };
 
@@ -75,7 +77,7 @@ function useTyping(text: string, running: boolean, instant: boolean) {
   return { typed: letters.slice(0, count).join(''), rest: letters.slice(count).join(''), done: count >= letters.length };
 }
 
-export default function AssistantBirth({ name, target, onDone, paid = false, tier = 'pro', accountId }: Props) {
+export default function AssistantBirth({ name, target, onDone, paid = false, tier = 'pro', accountId, onShown }: Props) {
   const reduce = useReducedMotion();
   const [phase, setPhase] = React.useState<Phase>(paid ? 'paid' : reduce ? 'ready' : 'arrive');
   // The door scene's clock starts once the payment's tick has been shown (at once when there is none).
@@ -141,7 +143,7 @@ export default function AssistantBirth({ name, target, onDone, paid = false, tie
   const line = useTyping(greeting, typing, !!reduce);
   const showWords = phase === 'ready' || (reduce && phase !== 'fly');
 
-  if (paid && started) return <MemberArrival tier={tier} name={name} accountId={accountId} target={target} onDone={finish} />;
+  if (paid && started) return <MemberArrival tier={tier} name={name} accountId={accountId} target={target} onDone={finish} onShown={onShown} />;
 
   return (
     <div ref={stageRef} tabIndex={-1} className={`kb-stage is-${phase}${reduce ? ' is-calm' : ''}`} role="dialog" aria-modal="true" aria-label={tr("เลขากระรอกพร้อมช่วยงานคุณแล้ว")}>

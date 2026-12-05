@@ -29,7 +29,7 @@ import {
   ArrowLeft, Bell, Building2, FileSpreadsheet, CalendarClock, Clock3, Copy, Database, Download, ExternalLink, FileJson, FileText,
   Globe, Link2, LogOut, Monitor, Moon, PenLine, PiggyBank, Plus, RefreshCw, ShieldCheck, Sun, Target, Trash2,
   Upload, User, UserRound,
-  BriefcaseBusiness, Sparkles, FileCheck2,
+  BriefcaseBusiness, Sparkles, FileCheck2, IdCard,
 } from 'lucide-react';
 import { Drawer } from '../../components/ui/Drawer';
 import { LineLogo } from '../../components/ui/LineLogo';
@@ -108,6 +108,8 @@ interface SettingsTabProps {
   onMobileBack?: () => void;
   /** Admins: what a customer sees right after paying for Pro (the arrival, then the guide as a practice run). */
   onPreviewAfterPay?: (tier: 'pro' | 'plus') => void;
+  /** Paid members: their member card any time, to screenshot (owner, 2026-12-05). */
+  onOpenMemberCard?: () => void;
   isGroupFinance?: boolean;
   // Same value passed to InvoiceTab's `ownerId` -- the business profile (logo, name, tax ID,
   // bank account) lives in the same `issuer_profile` cloud field InvoiceTab already reads when
@@ -176,6 +178,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   initialView = 'home',
   onMobileBack,
   onPreviewAfterPay,
+  onOpenMemberCard,
   businessProfileOwnerId,
   settings,
   onSwitchTab,
@@ -1292,6 +1295,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
                   <Section icon={UserRound} title={tr("บัญชี")} id="settings-account">
                     <NavRow icon={User} title={tr("ข้อมูลส่วนตัว")} desc={tr("ชื่อที่แสดง อีเมล และ User ID")} onClick={() => openView('profile')} />
+                    {onOpenMemberCard && <NavRow icon={IdCard} title={tr("บัตรสมาชิกของฉัน")} desc={tr("เลขสมาชิกของคุณ เปิดดูและบันทึกภาพหน้าจอได้ทุกเมื่อ")} onClick={onOpenMemberCard} />}
                     {onOpenOnboarding && <NavRow icon={BriefcaseBusiness} title={tr("เกี่ยวกับการทำงานของคุณ")} desc={tr("รูปแบบงาน สายงาน และเรื่องที่อยากให้ช่วย")} onClick={onOpenOnboarding} />}
                     <NavRow icon={ShieldCheck} title={tr("บัญชี & ความปลอดภัย")} desc={tr("อีเมลสำรอง การเข้าสู่ระบบ และการจัดการบัญชี")} onClick={() => openView('security')} />
                     {session && !session.isGuest && <NavRow icon={FileCheck2} title={tr("ความยินยอม")} desc={tr("ข้อกำหนดการใช้งาน เลขากระรอก และ LINE")} onClick={() => openView('consent')} />}

@@ -506,3 +506,101 @@ test('the one switch turns 50 ทวิ on and off with the rest, and saves it',
   await expect(toggle).toHaveAttribute('aria-checked', 'false');
   await expect.poll(() => saved.some(body => /"wht50ReminderEnabled":false/.test(body))).toBe(true);
 });
+
+// Member numbers after the first time (owner, 2026-12-05; shared/memberRound.ts): a renewal plays only the ending; every
+// scene waits for the member's own tap and says so ("ให้เขาแตะเอง ... บอกเขาด้วย"); an event round shows its own number (one
+// number on the screen), a lucky one in the plan's colours (Pro gold, Plus orange, never gold);
+// the member card opens from ตั้งค่า any time; a card renewal's round number shows on the next opening, once.
+const memberAnswer = (page: Page, json: Record<string, unknown>) => page.route('**/api/billing?member=*', route => route.fulfill({ json }));
+
+test('a renewal plays the short ending, thanks the member and waits for a tap on the screen', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openAt(page, 1280, 820, '/settings', { admin: true, done: true });
+  await memberAnswer(page, { member_no: 25, renewal: true, round: null });
+  await page.getByRole('button', { name: /ตัวอย่างหลังชำระ Pro/ }).click();
+  const arrival = page.getByRole('dialog', { name: 'ต่ออายุสมาชิก Pro แล้ว ขอบคุณที่อยู่กับเรา' });
+  await expect(arrival).toBeVisible({ timeout: 10000 });
+  await expect(arrival.locator('.ma-giant-n')).toHaveText('25');
+  await expect(arrival.locator('.ma-num')).toHaveText('No. 025');
+  expect(await textOverlapIssues(page)).toEqual([]);
+  await expect(arrival.locator('.ma-tap')).toHaveText('แตะหน้าจอเพื่อไปต่อ');
+  await page.waitForTimeout(6000);
+  await expect(arrival).toBeVisible(); // nothing closes by itself
+  await arrival.click();
+  await expect(arrival).toHaveCount(0, { timeout: 5000 });
+});
+
+test('a lucky Plus number shines in Plus orange, not gold', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openAt(page, 1280, 820, '/settings', { admin: true, done: true });
+  await memberAnswer(page, { member_no: 25, renewal: true, round: { id: 'r-newyear', name: 'รอบปีใหม่', no: 99, lucky: [] } });
+  await page.getByRole('button', { name: /ตัวอย่างหลังชำระ Plus/ }).click();
+  const arrival = page.locator('.ma-stage.is-plus');
+  await expect(arrival).toHaveClass(/is-lucky/, { timeout: 10000 });
+  const shine = await arrival.locator('.ma-giant-n').evaluate(node => getComputedStyle(node).backgroundImage);
+  expect(shine).toContain('rgb(230, 95, 43)');
+  expect(shine).not.toContain('rgb(226, 174, 60)');
+  await expect(arrival).toHaveClass(/is-waiting/, { timeout: 10000 });
+  await arrival.click();
+  await expect(page.locator('.ma-stage')).toHaveCount(0, { timeout: 5000 });
+});
+
+for (const [label, width, height] of [['a computer', 1280, 820], ['a phone', 390, 844]] as const) {
+  test(`on ${label} an event round shows only its number, a lucky one with fireworks and no words, and waits for a tap`, async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openAt(page, width, height, '/settings', { admin: true, done: true });
+    await memberAnswer(page, { member_no: 25, renewal: true, round: { id: 'r-newyear', name: 'รอบปีใหม่', no: 99, lucky: [] } });
+    await page.getByRole('button', { name: /ตัวอย่างหลังชำระ Pro/ }).click();
+    const arrival = page.locator('.ma-stage.is-pro');
+    await expect(arrival).toBeVisible({ timeout: 10000 });
+    await expect(arrival).toHaveClass(/is-lucky/);
+    const number = width >= 744 ? arrival.locator('.ma-giant') : arrival.locator('.ma-badge');
+    await expect(number.locator(width >= 744 ? '.ma-giant-n' : '.ma-badge-n')).toHaveText('99');
+    await expect(number).toContainText('รอบปีใหม่ · คุณคือคนที่');
+    await expect(number).not.toContainText('เลขสวย'); // no words: the show alone tells it apart
+    await expect(arrival.locator('.ma-burst')).toBeAttached();
+    await expect(arrival.locator('.ma-rays').first()).toBeAttached();
+    await expect(arrival.locator('.ma-num')).toHaveText('No. 099');
+    await expect(arrival).not.toContainText('025'); // one number on the screen
+    expect(await textOverlapIssues(page)).toEqual([]);
+    await page.waitForTimeout(5500);
+    await expect(arrival).toBeVisible();
+    await arrival.click();
+    await expect(page.locator('.ma-stage')).toHaveCount(0, { timeout: 5000 });
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('krarok.roundSeen.11111111-1111-4111-8111-111111111111') || '[]'))).toEqual(['r-newyear:pro']);
+  });
+}
+
+test('the member card opens from ตั้งค่า with the member number and waits for a tap', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openAt(page, 390, 844, '/settings', { done: true });
+  await memberAnswer(page, { member_no: 7, renewal: true, round: { id: 'r-newyear', name: 'รอบปีใหม่', no: 3, lucky: [] } });
+  await page.getByRole('button', { name: /บัตรสมาชิกของฉัน/ }).click();
+  const card = page.getByRole('dialog', { name: 'บัตรสมาชิก Pro ของคุณ' });
+  await expect(card).toBeVisible();
+  await expect(card.locator('.ma-badge-n')).toHaveText('7'); // the member number, not the round's
+  await expect(card.locator('.ma-num')).toHaveText('No. 007');
+  await page.waitForTimeout(4500);
+  await expect(card).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(card).toHaveCount(0, { timeout: 5000 });
+});
+
+test('a round number from an automatic renewal shows on the next opening, once', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openAt(page, 1280, 820, '/dashboard', { done: true });
+  await memberAnswer(page, { member_no: 25, renewal: true, round: { id: 'r-newyear', name: 'รอบปีใหม่', no: 12, lucky: [] } });
+  const scene = page.getByRole('dialog', { name: 'ต่ออายุสมาชิก Pro แล้ว ขอบคุณที่อยู่กับเรา' });
+  await expect(scene).toBeVisible({ timeout: 10000 });
+  await expect(scene.locator('.ma-giant-n')).toHaveText('12');
+  await expect(scene).toHaveClass(/is-waiting/, { timeout: 5000 });
+  await scene.click();
+  await expect(scene).toHaveCount(0, { timeout: 5000 });
+  await page.reload();
+  await page.waitForTimeout(5000);
+  await expect(page.locator('.ma-stage')).toHaveCount(0);
+});

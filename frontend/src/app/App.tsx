@@ -42,6 +42,7 @@ const AssistantBuddy = lazy(() => import('../features/assistant/AssistantBuddy')
 const FlexDisplay = lazy(() => import('../features/flex/FlexDisplay'));
 // The squirrel's arrival: only right after a payment for Pro is confirmed (owner, 2026-10-23: "ขึ้นเฉพาะตอนที่เพิ่งเติมโปรเสร็จ").
 const AssistantBirth = lazy(() => import('../features/assistant/AssistantBirth'));
+const MemberArrival = lazy(() => import('../features/assistant/MemberArrival'));
 const ProGuide = lazy(() => import('../features/assistant/ProGuide'));
 const ProKvBanner = lazy(() => import('../features/billing/ProKvBanner'));
 const BroadcastPrompt = lazy(() => import('../features/broadcast/BroadcastPrompt'));
@@ -109,6 +110,7 @@ import { groupApi } from '../services/groups';
 import { usageAnalyticsApi } from '../services/usageAnalytics';
 import { authClient } from '../services/auth';
 import { apiFetch, apiJson, getCurrentAccount } from '../services/api';
+import type { MemberInfo } from '../features/assistant/MemberArrival';
 import { googleApi } from '../services/google';
 import { readCloud, refreshCloud, saveCloud, saveAppCloud, clearCloud, exportCloud, flushCloud, savedRecord, type CloudState } from '../services/cloud';
 import { useLanguage } from '../i18n/LanguageContext';
@@ -1569,6 +1571,9 @@ export default function App() {
     };
   }, [assistantCheckId, assistantUserId, financeGroupId]);
   const [birthOpen, setBirthOpen] = useState(false);
+  // The member card any time (Settings) and an event round number not seen yet (owner, 2026-12-05; shared/memberRound.ts).
+  const [memberScene, setMemberScene] = useState<{ mode: 'card' | 'round'; tier: 'plus' | 'pro'; info?: MemberInfo } | null>(null);
+  const roundChecked = useRef<string | null>(null);
   // The arrival opened by a payment shows "ชำระเงินสำเร็จ" with its tick first; the team's preview does not.
   const [birthPaid, setBirthPaid] = useState(false);
   // Welcome Onboarding V1 (owner brief, 2026-10-28): the four questions after the first sign-in of a new account, once
@@ -2320,6 +2325,34 @@ export default function App() {
     setBirthPaid(true);
     setBirthOpen(true);
   }, [dialog.isOpen, showBuddy, birthOpen]);
+
+  // A paid member (not a trial or an owner's grant) whose plan renewed by card in an event round sees the round number on
+  // the next opening, once (owner, 2026-12-05). Asked once per opening, after the page has settled; seen numbers are kept
+  // on this device per account and round.
+  const memberAccount = session?.user?.id && !session.isGuest && isPaidActive && subscription?.plan !== 'admin_grant' && planTier !== 'free' ? session.user.id : null;
+  const roundSeenKey = (uid: string) => `krarok.roundSeen.${uid}`;
+  const roundSeen = (uid: string, mark: string) => { try { return (JSON.parse(localStorage.getItem(roundSeenKey(uid)) || '[]') as string[]).includes(mark); } catch { return false; } };
+  const markRoundSeen = React.useCallback((info: MemberInfo, tier: 'plus' | 'pro') => {
+    const uid = session?.user?.id; if (!uid || !info.round) return;
+    try {
+      const list = (JSON.parse(localStorage.getItem(roundSeenKey(uid)) || '[]') as string[]).filter(item => typeof item === 'string').slice(-20);
+      const mark = `${info.round.id}:${tier}`;
+      if (!list.includes(mark)) localStorage.setItem(roundSeenKey(uid), JSON.stringify([...list, mark]));
+    } catch { /* private mode: it may show again */ }
+  }, [session?.user?.id]);
+  useEffect(() => {
+    if (!memberAccount || planTier === 'free' || roundChecked.current === memberAccount || birthOpen || birthAfterPayRef.current || !showBuddy) return;
+    roundChecked.current = memberAccount;
+    const tier = planTier;
+    const timer = window.setTimeout(() => {
+      void apiJson<MemberInfo>(`/api/billing?member=${tier}`, { headers: { 'X-Account-ID': memberAccount } }).then(info => {
+        if (!info?.round || roundSeen(memberAccount, `${info.round.id}:${tier}`)) return;
+        if (getCurrentAccount() !== memberAccount) return;
+        setMemberScene(prev => prev ?? { mode: 'round', tier, info });
+      }).catch(() => { /* no round shown */ });
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, [memberAccount, planTier, birthOpen, showBuddy]);
 
   // Confirmation text and callbacks belong to the account that opened them.
   useEffect(() => {
@@ -4141,6 +4174,7 @@ export default function App() {
                   jobs={jobs}
                   expenses={expenses}
                   onMobileBack={openPhoneMenu}
+                  onOpenMemberCard={memberAccount && planTier !== 'free' ? () => setMemberScene({ mode: 'card', tier: planTier }) : undefined}
                   onPreviewAfterPay={fullFeatureAccess && showProGuide ? tier => {
                     setAssistantFollowing(false);
                     navigateTab('dashboard');
@@ -4259,7 +4293,16 @@ export default function App() {
         {birthOpen && (
           <Suspense fallback={null}>
             <AssistantBirth name={routeContext?.profile.displayName || undefined} onDone={() => { setBirthPaid(false); finishBirth(); }} paid={birthPaid} tier={birthTier} accountId={session?.user?.id || undefined}
+              onShown={info => { roundChecked.current = session?.user?.id || null; markRoundSeen(info, birthTier); }}
               // It lands on the standing squirrel in the corner (the old pill's avatar is gone since 2026-10-27).
+              target={() => document.querySelector('.asx-buddy-stand svg, .asx-buddy-stand, .asx-buddy-avatar')?.getBoundingClientRect() ?? null} />
+          </Suspense>
+        )}
+
+        {memberScene && !birthOpen && (
+          <Suspense fallback={null}>
+            <MemberArrival mode={memberScene.mode} tier={memberScene.tier} info={memberScene.info} name={routeContext?.profile.displayName || undefined}
+              accountId={session?.user?.id || undefined} onShown={info => markRoundSeen(info, memberScene.tier)} onDone={() => setMemberScene(null)}
               target={() => document.querySelector('.asx-buddy-stand svg, .asx-buddy-stand, .asx-buddy-avatar')?.getBoundingClientRect() ?? null} />
           </Suspense>
         )}

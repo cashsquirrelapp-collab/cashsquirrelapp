@@ -316,4 +316,6 @@ export const settings: Record<string, string> = {
   "สีจากโลโก้ของคุณ": "Colours from your logo",
   "สีที่เลือกเอง": "Your colour",
   "สีนี้อ่อนเกินไปสำหรับตัวหนังสือบนกระดาษขาว แอปจึงปรับให้เข้มขึ้นเล็กน้อยบนเอกสาร": "This colour is too light for text on white paper, so documents use a slightly darker shade",
+  "บัตรสมาชิกของฉัน": "My member card",
+  "เลขสมาชิกของคุณ เปิดดูและบันทึกภาพหน้าจอได้ทุกเมื่อ": "Your member number, to open and screenshot any time",
 };

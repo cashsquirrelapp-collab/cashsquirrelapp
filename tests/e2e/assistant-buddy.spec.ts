@@ -917,7 +917,7 @@ test('paying: the squirrel walks out of its door at once, with no success messag
   await expect(arrival.locator('.ma-giant-n')).toHaveText('1', { timeout: 8000 });
   await expect(arrival.locator('.ma-giant-first')).toHaveText('คนแรกของกระรอกตุนเงิน');
   await expect(arrival.locator('.ma-badge')).toBeHidden();
-  await expect(arrival.locator('.ma-tap')).toHaveText('แตะเพื่อไปต่อ');
+  await expect(arrival.locator('.ma-tap')).toHaveText('แตะหน้าจอเพื่อไปต่อ');
   await expect(arrival).toHaveClass(/is-waiting/, { timeout: 8000 });
   expect(await textOverlapIssues(page)).toEqual([]);
   await snap(page, 'arrival-1280-number.png');

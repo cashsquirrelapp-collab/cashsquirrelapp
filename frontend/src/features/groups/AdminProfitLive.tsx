@@ -9,6 +9,7 @@ import { adminProfitLiveApi } from '../../services/adminProfitLive';
 import { secondary } from './groupUi';
 import AdminUsageTable from './AdminUsageTable';
 import AdminAiCredit from './AdminAiCredit';
+import AdminMemberRounds from './AdminMemberRounds';
 
 // กำไรและต้นทุน AI (owner, 2026-10-25: "คำนวณต้นทุน AI ... แบบเรียลไทม์ ... เหมือนของ Stripe"): the monthly report's
 // engine worked out live for this month, refreshed every minute while the page is open and on screen, and at once when
@@ -157,6 +158,7 @@ export default function AdminProfitLive({ userId, accounts, appDays = 30, liveTi
     </div>
 
     <AdminAiCredit userId={userId} payingMembers={data?.metrics.members.paidAtEnd ?? null} />
+    <AdminMemberRounds userId={userId} />
 
     {loading && !data ? <div className={`${uiSurface} grid gap-4 p-5 sm:grid-cols-3 sm:p-6`} role="status" aria-label={copy('กำลังคำนวณ', 'Working it out')}>{[0, 1, 2].map(item => <div key={item}><SkeletonBlock className="h-3 w-28" /><SkeletonBlock className="mt-3 h-7 w-36" /></div>)}</div>
       : error ? <div role="alert" className="rounded-2xl border border-red-300/60 bg-red-50 p-4 text-sm text-red-700 dark:bg-red-950/20 dark:text-red-300">{copy('ยังคำนวณไม่ได้', 'Could not work it out')}: {error}</div>

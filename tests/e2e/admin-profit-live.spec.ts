@@ -60,8 +60,18 @@ const credit = (balance: number | null) => ({
   ],
 });
 
+// รอบกิจกรรมเลขสมาชิก (owner, 2026-12-05): who holds which place, lucky ones first.
+const rounds = {
+  pro: [
+    { no: 1, email: 'first@example.com', paid_at: '2027-01-01T00:05:00Z', lucky: false },
+    { no: 2, email: 'second@example.com', paid_at: '2027-01-01T03:00:00Z', lucky: false },
+    { no: 9, email: 'lucky@example.com', paid_at: '2027-01-02T03:00:00Z', lucky: true },
+  ],
+  plus: [],
+};
+
 async function open(page: Page, width: number) {
-  const server = { calls: 0, ai: 1_340, saved: [] as unknown[], balance: null as number | null };
+  const server = { calls: 0, ai: 1_340, saved: [] as unknown[], balance: null as number | null, rounds: [] as unknown[], round: null as Record<string, unknown> | null };
   await page.clock.install({ time: new Date('2026-10-22T03:00:00Z') });
   await page.addInitScript(() => { localStorage.setItem('cashflow_language', 'th'); localStorage.setItem('cashflow_dark_mode', 'false'); });
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -78,6 +88,14 @@ async function open(page: Page, width: number) {
   await page.route('**/api/admin-ai-credit', route => {
     if (route.request().method() === 'POST') { const body = route.request().postDataJSON(); server.saved.push(body); server.balance = body.balanceUsd; }
     return route.fulfill({ json: credit(server.balance) });
+  });
+  await page.route('**/api/admin-member-rounds', route => {
+    if (route.request().method() === 'POST') {
+      const body = route.request().postDataJSON() as { round: Record<string, unknown> | null };
+      server.rounds.push(body);
+      server.round = body.round ? { id: 'r-test', ...body.round } : null;
+    }
+    return route.fulfill({ json: { round: server.round, places: server.round ? rounds : { pro: [], plus: [] } } });
   });
   await page.setViewportSize({ width, height: 900 });
   await page.goto('/adminDashboard/owner');
@@ -190,4 +208,25 @@ for (const width of [1440, 820]) test(`Gemini out (${width}px): the owner switch
   await expect.poll(() => state.posts).toEqual([{ smartForLight: true }, { smartForLight: false }]);
   await expect(strip).toHaveCount(0);
   await expect(turnOn).toBeVisible();
+});
+
+test('the owner starts an event round and sees who holds which place, lucky numbers first', async ({ page }) => {
+  const server = await open(page, 1440);
+  const panel = page.getByRole('region', { name: 'รอบกิจกรรมเลขสมาชิก' });
+  await panel.scrollIntoViewIfNeeded();
+  await panel.getByLabel('ชื่อรอบ').fill('รอบปีใหม่');
+  await panel.getByLabel('เริ่ม (เวลาไทย)').fill('2027-01-01T00:00');
+  await panel.getByLabel('จบ (เวลาไทย)').fill('2027-01-15T00:00');
+  await panel.getByLabel('เลขสวยเพิ่มเติม (คั่นด้วยจุลภาค)').fill('25, 2027');
+  await panel.getByRole('button', { name: 'เริ่มรอบนี้' }).click();
+  await expect.poll(() => server.rounds.length).toBe(1);
+  expect(server.rounds[0]).toEqual({ round: { name: 'รอบปีใหม่', startsAt: '2026-12-31T17:00:00.000Z', endsAt: '2027-01-14T17:00:00.000Z', lucky: [25, 2027] } });
+  const pro = panel.getByRole('region', { name: 'Pro' });
+  await expect(pro).toContainText('3 คน');
+  await expect(pro.getByRole('list', { name: 'เลขสวย' })).toContainText('lucky@example.com');
+  await expect(pro.getByRole('list', { name: 'ทุกลำดับ' }).getByRole('listitem')).toHaveCount(3);
+  await expect(panel.getByRole('region', { name: 'Plus' })).toContainText('ยังไม่มีใครชำระในรอบนี้');
+  await expect(panel).toContainText('รอบปีใหม่');
+  expect(await textOverlapIssues(page)).toEqual([]);
+  await panel.screenshot({ path: test.info().outputPath('member-rounds-1440.png') });
 });

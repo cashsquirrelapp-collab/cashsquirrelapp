@@ -262,5 +262,10 @@ export const billing: Record<string, string> = {
   "ยินดีต้อนรับสู่สมาชิก {0}": "Welcome to {0}",
   "คุณคือสมาชิก {0} คนที่": "You are {0} member no.",
   "คนแรกของกระรอกตุนเงิน": "Krarok's very first",
-  "แตะเพื่อไปต่อ": "Tap to continue",
+  "แตะหน้าจอเพื่อไปต่อ": "Tap the screen to continue",
+  "{0} · คนที่ {1}": "{0} · no. {1}",
+  "บัตรสมาชิก {0} ของคุณ": "Your {0} member card",
+  "ต่ออายุสมาชิก {0} แล้ว ขอบคุณที่อยู่กับเรา": "{0} renewed. Thank you for staying with us",
+  "{0} · คุณคือคนที่": "{0} · you are no.",
+  "คนแรกของรอบนี้": "The first this round",
 };
