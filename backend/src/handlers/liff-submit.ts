@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { receiptNamesFor } from '../services/lineReceipt.js';
 import { isProUser } from '../services/lineAssistant.js';
 import { rateLimit } from '../security/rateLimit.js';
 import type { VercelRequest, VercelResponse } from '../http/types.js';
@@ -44,6 +45,8 @@ export interface LiffSubmitDependencies {
   persistExpense: typeof persistExpense;
   rememberOwnChoice: typeof rememberOwnChoice;
   buildExpenseSavedMessage: typeof buildExpenseSavedMessage;
+  /** The names on the saved expense's substitute receipt. */
+  receiptNames?: typeof receiptNamesFor;
   computeMonthNetForUser: typeof computeMonthNetForUser;
   sendLineMessagePayload: typeof sendLineMessagePayload;
   clearJobDraft?: typeof clearJobDraft;
@@ -299,7 +302,7 @@ async function handleDraftEditor(
     try {
       const message = kind === 'job'
         ? dependencies.buildJobSavedMessage(record as ReturnType<typeof buildJobFromDraft>, dependencies.computeMonthNetForUser(user, record as ReturnType<typeof buildJobFromDraft>))
-        : dependencies.buildExpenseSavedMessage(record as ReturnType<typeof buildExpenseFromDraft>, dependencies.computeMonthNetForUser(user, undefined, record as ReturnType<typeof buildExpenseFromDraft>));
+        : dependencies.buildExpenseSavedMessage(record as ReturnType<typeof buildExpenseFromDraft>, dependencies.computeMonthNetForUser(user, undefined, record as ReturnType<typeof buildExpenseFromDraft>), await (dependencies.receiptNames ?? receiptNamesFor)(user));
       notificationSent = await dependencies.sendLineMessagePayload(lineUserId, message);
     } catch { console.error('liff-submit: saved draft notification failed'); }
     // The account's first record: the start-steps card follows, once, with step 3 ticked (owner, 2026-12-04).
@@ -407,7 +410,7 @@ export async function handleLiffSubmit(
       }
       await dependencies.rememberOwnChoice(user.user_id, user, { category: expense.category });
       await toSheet(dependencies, user.user_id, 'expense', expense);
-      await dependencies.sendLineMessagePayload(lineUserId, dependencies.buildExpenseSavedMessage(expense, dependencies.computeMonthNetForUser(user, undefined, expense)));
+      await dependencies.sendLineMessagePayload(lineUserId, dependencies.buildExpenseSavedMessage(expense, dependencies.computeMonthNetForUser(user, undefined, expense), await (dependencies.receiptNames ?? receiptNamesFor)(user)));
       res.status(200).json({ ok: true });
       return;
     }

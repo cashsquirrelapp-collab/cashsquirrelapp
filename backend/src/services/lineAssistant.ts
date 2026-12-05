@@ -29,6 +29,7 @@ import { parseLineDocumentRequest, findLineDocuments, buildLineDocumentMessages 
 import { buildLineCashSummary, lineCashPosition, type LineCashPosition } from './lineCashSummary.js';
 import { monthlyProfitSummary } from '../../../shared/monthlySummary.js';
 import type { CashOpening } from '../../../shared/cashBalance.js';
+import { receiptNamesFor, withLineReceipt, type ReceiptNames } from './lineReceipt.js';
 import { type LineCardCharacter, lineCard, lineDoneCard, lineJobItem, lineValueRow, lineSection, lineDivider, lineAppLink, lineReceiptLink, LINE_CARD_COLORS as C, MAX_LINE_ITEMS } from './lineCards.js';
 import { checkLinkedAccountWriteAccess } from './linkedAccountAccess.js';
 import { decodeDueAction, handleDueAction, handleDuePartialText } from './lineDuePayments.js';
@@ -1032,15 +1033,17 @@ export function computeMonthNetForUser(user: UserRow, extraJob?: JobRow, extraEx
 // accent (--pink-acc in src/index.css) instead of acorn orange, so income vs expense reads apart
 // at a glance. No specific-record deep link yet (only jobs support ?job=<id> in App.tsx), so the
 // card confirms the saved expense without adding a navigation button.
-export function buildExpenseSavedMessage(expense: Expense, monthNet?: number): LineMessage {
-  // A saved expense is a slim red slip (design B, owner 2026-11-15).
-  return lineDoneCard({
+export function buildExpenseSavedMessage(expense: Expense, monthNet?: number, receiptNames?: ReceiptNames): LineMessage {
+  // A saved expense is a slim red slip (design B, owner 2026-11-15), its substitute receipt beside it (2026-12-06): typed or
+  // filled in a form, it has no receipt of its own.
+  const card = lineDoneCard({
     kind: 'expense', status: 'บันทึกรายจ่ายแล้ว', altText: `บันทึกรายจ่าย \"${expense.name}\" สำเร็จแล้วครับ`,
     rows: [{ name: `${expense.name} · -${formatCurrency(expense.amount)}`, lines: [`หมวด ${expense.category}`] }],
     extra: monthNet != null ? [{ label: 'คงเหลือเดือนนี้', value: formatCurrency(Math.max(0, monthNet)), color: C.positive }] : undefined,
     action: lineReceiptLink(expense.id),
     footer: lineAppLink('/incomeExpense', 'เปิดในแอป'),
   });
+  return receiptNames ? withLineReceipt(card, expense, receiptNames) : card;
 }
 
 // LINE can't delete/unsend a message the bot already pushed -- there's no such API. This sends
@@ -1155,6 +1158,8 @@ export function statusBehavior(statuses: StatusRow[], statusId: string): 'done' 
 // may be split into a few short bubbles by textBubbles, everything else is just one. The Quick
 // Reply shortcuts are attached to the last bubble only, so they're always one tap away.
 export interface LineAssistantDependencies {
+  /** The names on a saved expense's substitute receipt (services/lineReceipt.ts). */
+  receiptNames?: typeof receiptNamesFor;
   findUserByLineId: typeof findUserByLineId;
   checkLinkedAccountWriteAccess: typeof checkLinkedAccountWriteAccess;
   isProUser: typeof isProUser;
@@ -1346,7 +1351,7 @@ async function continueExpenseDraft(user: UserRow, merged: ExpenseDraft, fresh: 
     const expense = buildExpenseFromDraft({ ...draft, category: draft.category || 'อื่นๆ' });
     if (!(await (dependencies.persistExpense ?? persistExpense)(user, expense))) return [{ type: 'text', text: 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้งนะครับ' }, buildLineDraftReview('expense', stored)];
     try { await (dependencies.clearExpenseDraft ?? clearExpenseDraft)(user); } catch { console.error('line-assistant: saved expense draft resolution failed'); }
-    return [buildExpenseSavedMessage(expense, computeMonthNetForUser(user, undefined, expense)),
+    return [buildExpenseSavedMessage(expense, computeMonthNetForUser(user, undefined, expense), await (dependencies.receiptNames ?? receiptNamesFor)(user)),
       addMoreNote('บันทึกให้แล้วครับ ถ้าหมวดไม่ตรงหรืออยากเพิ่มหมายเหตุ กด “เพิ่มรายละเอียด” ได้เลย', `/incomeExpense?expense=${encodeURIComponent(expense.id)}`)];
   }
   const question = expenseQuestionMessage(next, draft, questionContext(user, lineDraftEditLink('expense', stored)));
@@ -1593,7 +1598,7 @@ async function handleAssistantMessageInner(
     if (!(await (dependencies.persistExpense ?? persistExpense)(user, expense))) return { type: 'text', text: 'บันทึกไม่สำเร็จ ลองยืนยันอีกครั้งนะครับ' };
     try { await (dependencies.clearExpenseDraft ?? clearExpenseDraft)(user); }
     catch { console.error('line-assistant: saved expense draft resolution failed'); }
-    return buildExpenseSavedMessage(expense, computeMonthNetForUser(user, undefined, expense));
+    return buildExpenseSavedMessage(expense, computeMonthNetForUser(user, undefined, expense), await (dependencies.receiptNames ?? receiptNamesFor)(user));
   }
 
   const existingName = user.notif_settings?.userName?.trim() || undefined;

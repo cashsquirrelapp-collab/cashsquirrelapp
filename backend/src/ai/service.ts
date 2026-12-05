@@ -773,7 +773,9 @@ export type ConfirmResult = { status: 'applied'; kind: Proposal['kind']; jobId?:
   /** Its client, so a name such as "คลิปที่ 1" still says which project. */
   client?: string;
   /** บันทึกลงชีตของคุณ (ฟีเจอร์ทดลอง sheetWrite): the same record written into the account's connected sheet. */
-  sheet?: SheetWriteResult };
+  sheet?: SheetWriteResult;
+  /** A new expense as saved: LINE draws its substitute receipt beside the card (services/lineReceipt.ts). */
+  expense?: { id: string; name: string; amount: number; date: string; note?: string; slipRef?: string } };
 
 /** Where a saved job opens: the jobs page with that job's form (a deleted one has none to open). */
 export const jobPath = (kind: Proposal['kind'], jobId: string) => (proposalTarget(kind).op === 'delete' ? '/jobs' : `/jobs?job=${encodeURIComponent(jobId)}`);
@@ -865,6 +867,9 @@ export async function confirmProposal(db: AssistantDb, userId: string, proposalI
   const path = target.table === 'cashflow_invoices' ? (target.op === 'delete' ? '/invoice' : documentPath({ id: proposal.jobId, documentType: proposal.record!.documentType as 'quotation' | 'invoice' }))
     : target.table === 'cashflow_expenses' ? (target.op === 'delete' ? '/incomeExpense' : `/incomeExpense?expense=${encodeURIComponent(proposal.jobId)}`)
     : target.table === 'cashflow_goals' ? '/split' : proposal.kind === 'edit_issuer_profile' ? '/invoice' : '/settings';
+  const savedExpense = proposal.kind === 'add_expense' && target.table === 'cashflow_expenses' && proposal.record ? proposal.record as Record<string, unknown> : null;
   return { status: 'applied', kind: proposal.kind, recordId: proposal.jobId, path,
-    ...(target.table === 'cashflow_invoices' && target.op !== 'delete' ? { documentId: proposal.jobId } : {}), ...withSheet };
+    ...(target.table === 'cashflow_invoices' && target.op !== 'delete' ? { documentId: proposal.jobId } : {}), ...withSheet,
+    ...(savedExpense ? { expense: { id: proposal.jobId, name: String(savedExpense.name ?? ''), amount: Number(savedExpense.amount) || 0, date: String(savedExpense.date ?? ''),
+      ...(typeof savedExpense.note === 'string' ? { note: savedExpense.note } : {}), ...(typeof savedExpense.slipRef === 'string' ? { slipRef: savedExpense.slipRef } : {}) } } : {}) };
 }

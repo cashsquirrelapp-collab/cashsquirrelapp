@@ -135,3 +135,29 @@ test('one per expense: extra copies (same receipt kept twice, or older ones) are
   assert.equal(plan.make.length, 0);
   assert.deepEqual(plan.drop.map(file => file.id), ['k2', 'k3']);
 });
+
+test('LINE: the receipt sits beside the saved expense card as a plain white paper card; the card loses its own receipt button', async () => {
+  const { lineReceiptBubble, withLineReceipt } = await import('../backend/src/services/lineReceipt');
+  withAppUrl(() => {
+    const expense = { id: 'exp-9', name: 'ค่าวิน', amount: 40, category: 'ค่าเดินทาง/น้ำมัน', date: '2026-12-05', note: '' };
+    const message = buildExpenseSavedMessage(expense as never, undefined, { ownName: 'นภัส' }) as any;
+    assert.equal(message.contents.type, 'carousel');
+    const [card, paper] = message.contents.contents;
+    assert.ok(!JSON.stringify(card).includes('ดูใบรับรองแทนใบเสร็จ'));
+    assert.ok(JSON.stringify(card).includes('เปิดในแอป'));
+    const text = JSON.stringify(paper);
+    for (const want of ['ใบรับรองแทนใบเสร็จรับเงิน', '5 ธันวาคม 2569', '40.00 บาท', 'สี่สิบบาทถ้วน', '(นภัส)', 'ผู้เบิกจ่าย', 'ผู้อนุมัติ', 'วันที่ 5 ธันวาคม 2569', 'ดาวน์โหลด PDF', 'expense=exp-9&receipt=1']) assert.ok(text.includes(want), want);
+    // Black on white only (the button keeps the CI colour).
+    const colours = [...text.matchAll(/"(?:color|backgroundColor|borderColor)":"(#[0-9A-Fa-f]{6})"/g)].map(m => m[1].toUpperCase());
+    assert.deepEqual([...new Set(colours)].filter(c => !['#000000', '#333333', '#FFFFFF', '#C24A16'].includes(c)), []);
+    // No name anywhere: no receipt, the card alone with its button.
+    assert.equal(lineReceiptBubble(expense, {}), null);
+    const alone = buildExpenseSavedMessage(expense as never, undefined, {}) as any;
+    assert.equal(alone.contents.type, 'bubble');
+    assert.ok(JSON.stringify(alone).includes('ดูใบรับรองแทนใบเสร็จ'));
+    // Names set in the app win; one name signs both.
+    const set = JSON.stringify(withLineReceipt(alone, expense, { signers: { payer: 'สมชาย', business: 'สตูดิโอ' }, ownName: 'นภัส' }));
+    assert.equal(set.match(/\(สมชาย\)/g)?.length, 2);
+    assert.ok(set.includes('สตูดิโอ'));
+  });
+});
