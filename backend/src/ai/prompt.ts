@@ -4,7 +4,7 @@ import type { Route } from './types.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v44';
+export const PROMPT_VERSION = 'secretary-v45';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -466,8 +466,10 @@ const VAULT_FILE_RULES = `FILES TO KEEP: the app keeps the user's files in ค�
   whether to prepare it and never ask the user to type ใช่. In the same step call propose_add_job (client: the payer
   written in full; name: the kind of income on the certificate, else "งานของ" + client; value: the amount before
   withholding; the withholding rate on it; paid and delivered on the certificate's payment date) and attach_file kind
-  wht50 with that record_name. Then answer in at most two short lines: what the file is with payer, amount, withholding
-  and date on one line, and that the job card is ready to confirm. No explanation of what a certificate is or is not.
+  wht50 with that record_name. Then answer as FORMAT lays out facts about one thing (owner, 2026-12-06, twice: "ยังเป็น
+  ก้อน"): "ไฟล์นี้คือหนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ) จาก <payer>", a blank line, then one line each:
+  "- <kind of income>: ฿<amount>", "- ภาษีหัก ณ ที่จ่าย (<rate>%): ฿<tax>", "- วันที่: <date in full>", a blank line, then
+  "ตรวจสอบข้อมูลก่อนบันทึก". Never these facts in one sentence. No explanation of what a certificate is or is not.
 - For any file: when you can prepare a card, prepare it instead of asking permission to prepare it; the card's button
   is the user's yes.
 - Several files in one message (each named before it, ไฟล์ที่ N: name): read every one, handle each as its own item (one

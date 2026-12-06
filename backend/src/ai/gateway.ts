@@ -5,6 +5,7 @@ import type { UserRow } from '../services/lineAssistant.js';
 import type { AiConfig } from './config.js';
 import { costSplit, costUsd, krarokTokens } from './cost.js';
 import { cleanAnswerText } from './moneyChart.js';
+import { wht50FactText } from './factLines.js';
 import { guardReply, type GuardHit } from './confidentiality.js';
 import { billingIssueOf, type BillingIssue } from './billing.js';
 import { confidentialAnswer, founderAnswer, founderTopic, techQuestion } from './founderKnowledge.js';
@@ -748,7 +749,7 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
   // The pages a web answer cites, under it (owner, 2026-11-01: "แปะลิงก์อ้างอิงช่วงท้าย"): the provider's own citations only.
   const sources = decision.web && config.webSearchMaxUses > 0 && finalText.trim() ? webSources(result.sources) : [];
   if (sources.length) cards.push({ kind: 'sources', items: sources });
-  const styled = styleReply(cleanAnswerText(finalText, cards), { userText: request.text, preferences: [request.communicationProfile, ...(request.memories ?? [])], channel: request.channel });
+  const styled = styleReply(cleanAnswerText(wht50FactText(finalText, cards), cards), { userText: request.text, preferences: [request.communicationProfile, ...(request.memories ?? [])], channel: request.channel });
   const checked = guardReply(styled, { userText: request.text, userData: () => JSON.stringify(request.user) });
   guardHits.push(...checked.hits);
   const answer = hideCodes(checked.text, request.text);

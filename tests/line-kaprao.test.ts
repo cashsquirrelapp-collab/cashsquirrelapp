@@ -37,3 +37,18 @@ test('a waiting card reads its date the Thai way and leaves empty rows off', () 
   assert.ok(!text.includes('2026-12-06'));
   assert.ok(!text.includes('หมายเหตุ'));
 });
+
+test('a 50 ทวิ answered as one paragraph is written as a sentence and one line per fact, from the job card (owner, 2026-12-06)', async () => {
+  const { wht50FactText } = await import('../backend/src/ai/factLines');
+  const cards: any[] = [
+    { kind: 'confirm', id: 'p1', title: 'เพิ่มงานใหม่ 1 งาน', changes: [
+      { label: 'งาน', value: 'ค่าบริการ' }, { label: 'ลูกค้า', value: 'บริษัท ครากร กรุ๊ป จำกัด' }, { label: 'มูลค่า', value: '฿1,500' },
+      { label: 'สถานะงาน', value: 'ส่งงานแล้ว 29 ก.ค. 2569' }, { label: 'การชำระ', value: 'จ่ายครบแล้ว 29 ก.ค. 2569' }, { label: 'หัก ณ ที่จ่าย', value: '3% (฿45)' }] },
+    { kind: 'attach', id: 'a1', fileKind: 'wht50', fileName: 'x.pdf' }];
+  assert.equal(wht50FactText('50 ทวิจาก บริษัท ครากร กรุ๊ป จำกัด: ค่าบริการ ฿1,500 หัก 3% ฿45 วันที่ 29 ก.ค. 2569 การ์ดงานพร้อมตรวจแล้ว', cards),
+    'ไฟล์นี้คือหนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ) จากบริษัท ครากร กรุ๊ป จำกัด\n\n- ค่าบริการ: ฿1,500\n- ภาษีหัก ณ ที่จ่าย (3%): ฿45\n- วันที่: 29 กรกฎาคม 2569\n\nตรวจสอบข้อมูลก่อนบันทึก');
+  // Already listed, or no 50 ทวิ in this turn: left as written.
+  const listed = 'ไฟล์นี้คือ 50 ทวิ\n\n- ค่าบริการ: ฿1,500\n- ภาษี: ฿45';
+  assert.equal(wht50FactText(listed, cards), listed);
+  assert.equal(wht50FactText('ค่าบริการ ฿1,500 หัก 3%', [cards[0]]), 'ค่าบริการ ฿1,500 หัก 3%');
+});
