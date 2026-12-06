@@ -129,6 +129,18 @@ for (const size of [{ name: 'ipad', width: 820, height: 1180 }, { name: 'phone',
   });
 }
 
+test('phone: a reload on the way from LINE (a newer build) still lands on the receipt, not on the list alone', async ({ page }) => {
+  // The address lost ?expense=…&receipt=1 in the reload; the tab still knows which receipt to open.
+  await page.addInitScript(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); sessionStorage.setItem('krarok:openReceipt', JSON.stringify({ id: 'exp-1', at: Date.now() })); } });
+  await open(page, '/incomeExpense', { width: 390, height: 844 });
+  await expect(dialog(page)).toBeVisible({ timeout: 10000 });
+  await expect(dialog(page).getByTestId('substitute-receipt-a4')).toContainText('ค่าวินมอเตอร์ไซค์');
+  expect(await page.evaluate(() => sessionStorage.getItem('krarok:openReceipt'))).toBeNull();
+  await page.reload();
+  await page.waitForTimeout(2500);
+  await expect(dialog(page)).toBeHidden(); // opened once only
+});
+
 test('the app keeps a receipt in the vault by itself for an expense without one; one with its own receipt is left alone', async ({ page }) => {
   const bill = { id: 'vf-bill', kind: 'expense', jobId: 'exp-2', jobName: lunch.name, client: null, fileName: 'bill.jpg', mimeType: 'image/jpeg', sizeBytes: 1000, createdAt: new Date().toISOString() };
   const { uploads } = await open(page, '/incomeExpense', { auto: true, files: [bill] });

@@ -511,6 +511,19 @@ const PHONE_PAGE_TITLES: Partial<Record<string, string>> = { plans: T("แพ็
 // ทำต่อในแอป from LINE keeps its conversation id on this tab before the address changes (assistant/lineContinue.ts).
 if (typeof window !== 'undefined') rememberLineContinue();
 
+const PENDING_RECEIPT_KEY = 'krarok:openReceipt';
+const pendingReceipt = {
+  read(): string | null {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(PENDING_RECEIPT_KEY) || 'null') as { id?: unknown; at?: unknown } | null;
+      return saved && typeof saved.id === 'string' && /^[A-Za-z0-9_.-]{1,128}$/.test(saved.id) && Date.now() - Number(saved.at) < 120_000 ? saved.id : null;
+    } catch { return null; }
+  },
+  write(id: string | null) {
+    try { if (id) sessionStorage.setItem(PENDING_RECEIPT_KEY, JSON.stringify({ id, at: Date.now() })); else sessionStorage.removeItem(PENDING_RECEIPT_KEY); } catch { /* this load only */ }
+  },
+};
+
 export default function App() {
   const { t, language, toggleLanguage } = useLanguage();
   const [pathname, setPathname] = useState(() => window.location.pathname);
@@ -628,12 +641,14 @@ export default function App() {
   const termsWaiting = termsGiven !== true;
   const termsOpen = Boolean(consentAccount) && termsGiven === false && pathname !== '/recover';
 
-  const navigateTab = (requestedTab: TabKey) => {
+  const navigateTab = (requestedTab: TabKey, keepSearch = false) => {
     const tab: TabKey = resolvePhaseOneTab(requestedTab, fullFeatureAccess, adminPageOpen);
     const workspace = parseWorkspaceRoute(window.location.pathname).workspaceSlug;
     // A newer build is out (app/appUpdate.ts): open the next page in it, as a normal page load, so the
-    // new features arrive without an error page; the person stays signed in (owner, 2026-10-22).
-    if (workspace && isUpdateReady() && reloadForUpdate(workspaceRoutePath(tab, workspace))) return;
+    // new features arrive without an error page; the person stays signed in (owner, 2026-10-22). A link that opens one
+    // record (LINE's ดูใบรับรองแทนใบเสร็จ) keeps what to open: without it the page arrived on the list alone (owner,
+    // 2026-12-06: "กดปุ๊บใบขึ้นปั๊บ").
+    if (workspace && isUpdateReady() && reloadForUpdate(`${workspaceRoutePath(tab, workspace)}${keepSearch ? window.location.search : ''}`)) return;
     prefetchFeature(tab);
     startTransition(() => setActiveTab(tab));
     if (workspace) navigatePath(workspaceRoutePath(tab, workspace));
@@ -2283,7 +2298,10 @@ export default function App() {
   const [editJobRequest, setEditJobRequest] = useState<string | null>(null);
   const [scrollToExpenseId, setScrollToExpenseId] = useState<string | null>(null);
   // LINE's ทำใบรับรองแทนใบเสร็จ (?expense=<id>&receipt=1): the expense's substitute receipt form opens on arrival.
-  const [receiptForExpenseId, setReceiptForExpenseId] = useState<string | null>(null);
+  // Kept on this tab for two minutes until it opens, so a reload on the way (a newer build, a file of the old one gone)
+  // still lands on the receipt (owner, 2026-12-06: "กดปุ๊บใบขึ้นปั๊บ"), not on the list alone.
+  const [receiptForExpenseId, setReceiptForExpenseIdState] = useState<string | null>(() => pendingReceipt.read());
+  const setReceiptForExpenseId = React.useCallback((id: string | null) => { pendingReceipt.write(id); setReceiptForExpenseIdState(id); }, []);
   // The name on substitute receipts: the business profile's (owner, 2026-12-06: "ชื่อจริงดีกว่า"), not the display name.
   const issuerName = useIssuerName(session && !session.isGuest ? financeOwner : '', loadedFinanceOwner === financeOwner, activeTab);
   const receiptKeeperName = issuerName === null ? ''
@@ -2310,7 +2328,7 @@ export default function App() {
     if (openAddJob) setIsAddJobOpen(true);
     if (openAddExpense) setAutoOpenAddExpense(true);
     // Expenses are managed on the การเงิน page; jobs on the Jobs page.
-    navigateTab(expenseId || openAddExpense ? 'incomeExpense' : 'jobs');
+    navigateTab(expenseId || openAddExpense ? 'incomeExpense' : 'jobs', true);
 
     params.delete('job');
     params.delete('expense');
