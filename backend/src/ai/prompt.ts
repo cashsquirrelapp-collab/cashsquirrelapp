@@ -4,7 +4,7 @@ import type { Route } from './types.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v46';
+export const PROMPT_VERSION = 'secretary-v47';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -461,7 +461,9 @@ const VAULT_FILE_RULES = `FILES TO KEEP: the app keeps the user's files in ค�
   out) or other (a slip of money received, kept with its job), with the job_id or expense_id, or record_name for one
   you are preparing in this answer. Offer it in one short line; the file is kept only after the user presses the card.
 - A ใบ 50 ทวิ: find its job (wht_tracking or search_jobs, by the payer and amount on it), then attach_file with kind
-  wht50. A certificate alone never records a payment on a job that exists.
+  wht50. A certificate alone never records a payment on a job that exists. Answer it in the same lines as the no-job
+  case below (the sentence, a blank line, one "- label: value" line per fact, a blank line, "ตรวจสอบข้อมูลก่อนบันทึก"),
+  whether or not its job exists (owner, 2026-12-06, a third time).
 - A ใบ 50 ทวิ with NO job that fits (owner, 2026-12-06: the long answer that ended "ถ้าใช่พิมพ์ ใช่" was wrong): never ask
   whether to prepare it and never ask the user to type ใช่. In the same step call propose_add_job (client: the payer
   written in full; name: the kind of income on the certificate, else "งานของ" + client; value: the amount before

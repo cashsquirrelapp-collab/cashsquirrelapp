@@ -52,3 +52,23 @@ test('a 50 ทวิ answered as one paragraph is written as a sentence and one 
   assert.equal(wht50FactText(listed, cards), listed);
   assert.equal(wht50FactText('ค่าบริการ ฿1,500 หัก 3%', [cards[0]]), 'ค่าบริการ ฿1,500 หัก 3%');
 });
+
+test('a 50 ทวิ for a job that already exists (file card only) is listed from the answer\'s own words (owner, 2026-12-06, third time)', async () => {
+  const { wht50FactText } = await import('../backend/src/ai/factLines');
+  const { shapeLineReply } = await import('../backend/src/ai/lineFormat');
+  const attach: any[] = [{ kind: 'attach', id: 'a1', fileKind: 'wht50', fileName: 'x.pdf' }];
+  const listed = 'ไฟล์นี้คือหนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ) จากบริษัท ครากร กรุ๊ป จำกัด\n\n- ค่าบริการ: ฿1,500\n- ภาษีหัก ณ ที่จ่าย (3%): ฿45\n- วันที่: 29 กรกฎาคม 2569\n\nตรวจสอบข้อมูลก่อนบันทึก';
+  assert.equal(wht50FactText('ไฟล์นี้คือหนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ) จากบริษัท ครากร กรุ๊ป จำกัด ค่าบริการ ฿1,500 หักภาษี 3% เป็นเงิน ฿45 ลงวันที่ 29 กรกฎาคม 2569 ตรงกับงานที่จ่ายแล้ว ตรวจสอบข้อมูลก่อนบันทึก', attach), listed);
+  assert.equal(wht50FactText('50 ทวิจาก บริษัท ครากร กรุ๊ป จำกัด: ค่าบริการ ฿1,500 หัก 3% ฿45 วันที่ 29 ก.ค. 2569 เตรียมการ์ดแนบไว้แล้วครับ', attach), listed);
+  // A person as the payer, the tax in brackets, no date.
+  assert.equal(wht50FactText('ใบ 50 ทวิ จากนายสมชาย ใจดี ค่าจ้าง 10,000 บาท หัก ณ ที่จ่าย 3% (300 บาท) แนบกับงานให้แล้ว', attach),
+    'ไฟล์นี้คือหนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ) จากนายสมชาย ใจดี\n\n- ค่าจ้าง: ฿10,000\n- ภาษีหัก ณ ที่จ่าย (3%): ฿300\n\nตรวจสอบข้อมูลก่อนบันทึก');
+  // No card made, but the message came with the file.
+  assert.equal(wht50FactText('50 ทวิจาก บริษัท ครากร กรุ๊ป จำกัด: ค่าบริการ ฿1,500 หัก 3% ฿45 วันที่ 29 ก.ค. 2569', [], true), listed);
+  // Not about a certificate, or no file in this turn: left alone.
+  assert.equal(wht50FactText('เก็บไฟล์นี้ไว้ให้แล้วครับ', attach), 'เก็บไฟล์นี้ไว้ให้แล้วครับ');
+  assert.equal(wht50FactText('หัก 3% จาก ฿1,500 คือ ฿45 ครับ', []), 'หัก 3% จาก ฿1,500 คือ ฿45 ครับ');
+  // In LINE: one bubble with the lines, then the next step.
+  const { messages } = shapeLineReply(listed, attach) as any;
+  assert.match(messages[0].text, /\n\n• ค่าบริการ: ฿1,500\n• ภาษีหัก ณ ที่จ่าย \(3%\): ฿45\n• วันที่: 29 กรกฎาคม 2569/);
+});
