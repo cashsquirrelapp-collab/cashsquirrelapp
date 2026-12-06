@@ -8,7 +8,8 @@ import { lineHelloReply } from '../backend/src/services/lineAssistant';
 
 test('each chosen mode has its own full rules: words, emoji, jokes and a sample', () => {
   assert.match(TALK_MODE_RULES.polite, /no teasing, no jokes/);
-  assert.match(TALK_MODE_RULES.polite, /Emoji: none/);
+  assert.match(TALK_MODE_RULES.polite, /Emoji: few and calm/);
+  assert.ok(TALK_MODE_RULES.playful.includes("'!!!' and '???'"));
   assert.match(TALK_MODE_RULES.casual, /เรา/);
   assert.match(TALK_MODE_RULES.playful, /almost every reply has a playful touch/);
   for (const mode of ['polite', 'casual', 'playful'] as const) {
@@ -36,4 +37,14 @@ test('the quick LINE hello follows the chosen mode', () => {
   assert.equal(lineHelloReply('สวัสดีครับ'), 'สวัสดีครับ 😊 มีอะไรให้ช่วยไหมครับ');
   assert.equal(lineHelloReply('หวัดดี'), 'หวัดดี 😆 วันนี้จดอะไรดี');
   assert.equal(talkHello('polite', true, true), 'อรุณสวัสดิ์ครับ วันนี้มีอะไรให้ผมช่วยบันทึกไหมครับ');
+});
+
+test('emoji for the thing talked about and !!! / ??? now and then are in the rules (owner, 2026-12-06)', () => {
+  for (const channel of ['app', 'line'] as const) {
+    const prompt = buildSystemPrompt({ route: 'chat', plan: 'pro', nowLocal: 'x', knowledge: '', accountContext: '', channel });
+    assert.match(prompt, /a quotation, invoice or other document 📃/);
+    assert.match(prompt, /"!!" or "!!!" for excitement/);
+    assert.match(prompt, /"\?\?\?" or "\?!"/);
+    assert.match(prompt, /At most one such mark in a reply/);
+  }
 });

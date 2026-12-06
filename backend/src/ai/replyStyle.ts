@@ -6,7 +6,8 @@
 // - เลขา never calls itself AI (owner, 2026-10-31: "แทนตัวเองว่าเลขากระรอก ... ห้ามเอ่ยตัวเองว่า AI"). The prompt says so
 //   (SELF); this catches the usual phrases a model still writes. Only self-references change: AI as a topic stays.
 
-const EMOJI = /[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\u{1F1E6}-\u{1F1FF}]\u{FE0F}?(?:\u{200D}[\p{Extended_Pictographic}]\u{FE0F}?)*/gu;
+// One emoji with its skin tone counts once (👍🏽), so the cap never leaves a bare tone behind.
+const EMOJI = /(?:\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}]?|[\u{1F3FB}-\u{1F3FF}\u{1F1E6}-\u{1F1FF}])\u{FE0F}?(?:\u{200D}\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}]?\u{FE0F}?)*/gu;
 const NO_EMOJI = /ไม่ใช้อีโมจิ|ไม่ใช้อิโมจิ|ไม่เอาอีโมจิ|no emoji/i;
 // [label](target) where the target is not a web address or a path in the app.
 const TOOL_LINK = /\[([^\]\n]{1,80})\]\((?!https?:\/\/|\/)([^)\s]{1,200})\)/g;
@@ -54,12 +55,12 @@ export function styleReply(text: string, context: { userText: string; preference
   const userEmoji = (context.userText.match(EMOJI) || []).length;
   const asked = (context.preferences ?? []).some(value => value && NO_EMOJI.test(value));
   const tidy = (value: string) => value.replace(/[ \t]+$/gm, '').replace(/[ \t]{2,}/g, ' ');
-  // Emoji where they add feeling (owner, 2026-12-03): two at most in LINE, one in the app (more only when the user used
-  // more), none when the account asked for none.
+  // Emoji where they add feeling (owner, 2026-12-03; 2026-12-06 "เพิ่มอิโมจิมากกว่านี้หน่อย"): two at most in the app and in
+  // LINE, none when the account asked for none.
   if (asked) {
     out = tidy(out.replace(EMOJI, ''));
   } else {
-    const allowed = Math.max(context.channel === 'line' ? 2 : 1, Math.min(userEmoji, 2));
+    const allowed = Math.max(2, Math.min(userEmoji, 2));
     let kept = 0;
     out = tidy(out.replace(EMOJI, match => (kept >= allowed ? '' : ((kept += 1), match))));
   }
