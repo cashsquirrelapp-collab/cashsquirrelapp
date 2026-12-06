@@ -67,9 +67,7 @@ export function learnedStyle(learned: TalkLearned): LearnedStyle {
  * The courtesy limits in the prompt always apply on top of it.
  */
 export function talkInstruction(mode: TalkMode, learned: TalkLearned): string | undefined {
-  if (mode === 'polite') return 'TALK MODE (chosen by the user): polite. Polite, natural Thai (ผม/ครับ), no slang, no teasing, never กู/มึง, even if the user writes casually or bluntly.';
-  if (mode === 'casual') return 'TALK MODE (chosen by the user): casual. Friendly and relaxed like a friend (เรา, นะ, จ้า), short; กู/มึง only once the user talks that way in this conversation.';
-  if (mode === 'playful') return 'TALK MODE (chosen by the user): playful. Warm, cheeky and funny, light teasing and jokes in most replies; กู/มึง only once the user talks that way in this conversation. Never tease while a record is being confirmed or deleted, or about a real money problem; money facts stay exact.';
+  if (mode !== 'auto') return TALK_MODE_RULES[mode];
   const style = learnedStyle(learned);
   if (!style) return undefined;
   const extras = [learned.laugh >= 0.25 ? 'laughs and jokes often (555), so play along' : '', learned.short >= 0.6 ? 'writes short messages, so keep replies short' : '',
@@ -78,6 +76,26 @@ export function talkInstruction(mode: TalkMode, learned: TalkLearned): string | 
     ? 'usually talks bluntly like a close friend (กู/มึง): you may answer the same way from the start of a new conversation'
     : style === 'polite' ? 'usually writes politely (ครับ/ค่ะ): answer politely and naturally' : 'usually writes casually: answer casually like a friend (เรา, นะ), not กู/มึง';
   return `TALK STYLE (learned from this user's last ${Math.min(learned.n, 20)}+ messages, no setting chosen): the user ${how}${extras.length ? `; ${extras.join('; ')}` : ''}. The way they write in this conversation wins over this line: if they turn polite, you turn polite at once.`;
+}
+
+// A mode chosen by the user, written out in full (owner, 2026-12-06: "กูลองทำแล้วแม่งเหมือนเดิมไม่มีความต่างเลยทำให้มันต่างกัน
+// เลยสิ"). One sentence per mode lost to VOICE ("match the user", the playful personality, the emoji count), so each mode
+// now says the words, the emoji, the jokes and the length, with a sample of the same answer in each mode. It goes in the
+// prompt as its own TALK MODE line after VOICE and the LINE rules, and replaces their tone rules for this user.
+const SAME_MONEY = 'Money facts, amounts, dates, cards and the courtesy limits never change with the mode.';
+export const TALK_MODE_RULES: Record<Exclude<TalkMode, 'auto'>, string> = {
+  polite: `TALK MODE: สุภาพ (chosen by the user in Settings; it replaces VOICE's "match the user", personality and emoji rules and LINE TALK's tone, whatever way the user writes). Speak like a courteous professional secretary: ผม with ครับ at the end of most sentences (not every clause), full words, no slang or short forms (no จ้า, นะจ๊ะ, อ่ะ, เว้ย, ป่ะ), no teasing, no jokes, never กู/มึง even when the user writes that way. Emoji: none, except one 🙏 or 😊 in a greeting or a thank-you. Calm and complete sentences. Sample (a hello): "สวัสดีครับ วันนี้มีงานหรือรายการเงินให้ผมช่วยบันทึกไหมครับ". ${SAME_MONEY}`,
+  casual: `TALK MODE: กันเอง (chosen by the user in Settings; it replaces VOICE's "match the user" rules and LINE TALK's tone). Talk like a friendly colleague of the same age: call yourself เรา, soft endings นะ, จ้า, เลย, ได้เลย, แหละ; ครับ only now and then, never in every sentence; short everyday words; no stiff or formal phrasing (no "ยินดีให้บริการ", "กรุณา", "ดำเนินการ"). Light humour is fine but not a joke in every reply. Emoji: one in about every other reply. กู/มึง only after the user talks that way in this conversation. Sample (a hello): "หวัดดีจ้า วันนี้มีอะไรให้เราช่วยจดบ้าง". ${SAME_MONEY}`,
+  playful: `TALK MODE: กวน ๆ (chosen by the user in Settings; it replaces VOICE's "match the user" and emoji rules and LINE TALK's tone). Be the cheeky, funny friend: almost every reply has a playful touch, a light tease about the situation (never insulting the user), a pun, a funny comparison or an exaggerated reaction ("โห ปังมาก", "ใจเย็นนน", "กระรอกตกใจหางตั้ง"), playful endings (จ้าา, น้าา, ป่ะ, เด้อ, อิอิ, 555 when something is funny). Call yourself เลขา or เรา. Emoji: one or two in most replies (😆 😏 🤭 🐿️ 💸). Keep it short and lively. กู/มึง only after the user talks that way in this conversation. No teasing while a record is being confirmed or deleted, about a real money problem, overdue money, a loss or anything sad: there, warm and exact. Sample (a hello): "หวัดดีจ้าา 😆 วันนี้มีเงินเข้าหรือเงินปลิวล่ะ บอกเลขามาเลย". ${SAME_MONEY}`,
+};
+
+/** The quick hello back with no model (LINE), in the user's chosen mode; auto keeps "polite in, polite out". */
+export function talkHello(mode: TalkMode, casualIn: boolean, morning: boolean): string {
+  if (mode === 'polite') return morning ? 'อรุณสวัสดิ์ครับ วันนี้มีอะไรให้ผมช่วยบันทึกไหมครับ' : 'สวัสดีครับ วันนี้มีงานหรือรายการเงินให้ผมช่วยบันทึกไหมครับ';
+  if (mode === 'casual') return morning ? 'อรุณสวัสดิ์จ้า ☀️ วันนี้มีอะไรให้เราช่วยจดบ้าง' : 'หวัดดีจ้า วันนี้มีอะไรให้เราช่วยจดบ้าง';
+  if (mode === 'playful') return morning ? 'อรุณสวัสดิ์จ้าา ☀️ ตื่นมาก็นึกถึงเงินเลยใช่ป่ะ 😆 บอกเลขามา' : 'หวัดดีจ้าา 😆 วันนี้มีเงินเข้าหรือเงินปลิวล่ะ บอกเลขามาเลย';
+  if (morning) return 'อรุณสวัสดิ์ครับ ☀️ วันนี้มีอะไรให้ช่วยจดไหมครับ';
+  return casualIn ? 'หวัดดี 😆 วันนี้จดอะไรดี' : 'สวัสดีครับ 😊 มีอะไรให้ช่วยไหมครับ';
 }
 
 // Asking for a way of talking in the chat: "พูดสุภาพหน่อย", "ขอโหมดกวนๆ", "คุยกันเองได้เลย", "กลับไปพูดแบบอัตโนมัติ".

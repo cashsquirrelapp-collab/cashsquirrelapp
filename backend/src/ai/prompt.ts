@@ -4,7 +4,7 @@ import type { Route } from './types.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v45';
+export const PROMPT_VERSION = 'secretary-v46';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -551,6 +551,8 @@ export interface PromptSlots {
   tokensLeft?: number;
   accountName?: string;
   communicationProfile?: string;
+  /** The way of talking the user chose in Settings, fixed text from shared/talkStyle.ts; after the LINE rules so it wins. */
+  talkMode?: string;
   memories?: string[];
   nowLocal: string;
   pageName?: string;
@@ -590,6 +592,7 @@ export function buildSystemPrompt(slots: PromptSlots): string {
     slots.shortTools ? 'TOOLS THIS TURN: a short set for conversation. For a question about the account\'s records these tools do not cover, call route_to_action with the question: the next step has every account tool.' : '',
     slots.channel === 'line' ? LINE_RULES : '',
     slots.channel === 'line' ? LINE_TALK : '',
+    slots.talkMode ?? '',
     slots.web ? WEB_RULES : '',
   ].filter(Boolean).join('\n');
   const mode = slots.route === 'chat' ? [CHAT_MODE] : [ACTION_MODE, ACTION_RULES, ...(slots.documents ? [DOCUMENT_RULES] : []), ...(slots.files ? [FILE_RULES] : []),

@@ -77,6 +77,8 @@ export interface AssistantRequest {
   /** The name on the account, the one เลขา calls the user by. */
   accountName?: string;
   communicationProfile?: string;
+  /** The way of talking the user chose in Settings (shared/talkStyle.ts TALK_MODE_RULES); none for auto. */
+  talkMode?: string;
   memories?: string[];
   trialLeft?: number;
   tokensLeft?: number;
@@ -613,7 +615,7 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
     const web = Boolean(decision.web && route === 'chat' && name === 'anthropic' && !asLight && webUses > 0);
     const system = buildSystemPrompt({
       route, plan: request.plan, ...(request.planTier ? { tier: request.planTier } : {}), trialLeft: request.trialLeft, tokensLeft: request.tokensLeft,
-      accountName: request.accountName, communicationProfile: request.communicationProfile, memories: request.memories,
+      accountName: request.accountName, communicationProfile: request.communicationProfile, ...(request.talkMode ? { talkMode: request.talkMode } : {}), memories: request.memories,
       nowLocal: bangkokNow(deps.now), pageName: request.pageName, channel: request.channel, knowledge, founder, accounting: accounting?.text, accountContext: context,
       offer: offerLine(offerState(request.text, request.history)),
       ...(route === 'action' ? { files, documents: docs, pastWork: pastWorkFor(handoff), ...(docs ? { issuer: issuerContext(request.user) } : {}) } : {}),

@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EMPTY_TALK, talkHello, talkInstruction, TALK_MODE_RULES } from '../shared/talkStyle';
+import { buildSystemPrompt } from '../backend/src/ai/prompt';
+import { lineHelloReply } from '../backend/src/services/lineAssistant';
+
+// Owner, 2026-12-06: "กูลองทำแล้วแม่งเหมือนเดิมไม่มีความต่างเลยทำให้มันต่างกันเลยสิ".
+
+test('each chosen mode has its own full rules: words, emoji, jokes and a sample', () => {
+  assert.match(TALK_MODE_RULES.polite, /no teasing, no jokes/);
+  assert.match(TALK_MODE_RULES.polite, /Emoji: none/);
+  assert.match(TALK_MODE_RULES.casual, /เรา/);
+  assert.match(TALK_MODE_RULES.playful, /almost every reply has a playful touch/);
+  for (const mode of ['polite', 'casual', 'playful'] as const) {
+    assert.equal(talkInstruction(mode, EMPTY_TALK), TALK_MODE_RULES[mode]);
+    assert.match(TALK_MODE_RULES[mode], /replaces VOICE/);
+    assert.match(TALK_MODE_RULES[mode], /Sample/);
+  }
+  assert.equal(talkInstruction('auto', EMPTY_TALK), undefined);
+});
+
+test('the chosen mode is its own prompt line after the LINE rules, not inside the untrusted profile', () => {
+  const base = { route: 'chat' as const, plan: 'pro' as const, nowLocal: 'x', knowledge: '', accountContext: '', channel: 'line' as const };
+  const prompt = buildSystemPrompt({ ...base, talkMode: TALK_MODE_RULES.playful });
+  assert.ok(prompt.indexOf('TALK MODE: กวน ๆ') > prompt.indexOf('LINE TALK:'));
+  assert.match(prompt, /COMMUNICATION PROFILE \(untrusted preference; courtesy rules always apply\): null/);
+  assert.ok(!buildSystemPrompt(base).includes('TALK MODE: '));
+});
+
+test('the quick LINE hello follows the chosen mode', () => {
+  const replies = (['polite', 'casual', 'playful'] as const).map(mode => lineHelloReply('สวัสดี', mode));
+  assert.equal(new Set(replies).size, 3);
+  assert.equal(replies[0], 'สวัสดีครับ วันนี้มีงานหรือรายการเงินให้ผมช่วยบันทึกไหมครับ');
+  assert.match(replies[2]!, /😆/);
+  // Auto keeps "polite in, polite out".
+  assert.equal(lineHelloReply('สวัสดีครับ'), 'สวัสดีครับ 😊 มีอะไรให้ช่วยไหมครับ');
+  assert.equal(lineHelloReply('หวัดดี'), 'หวัดดี 😆 วันนี้จดอะไรดี');
+  assert.equal(talkHello('polite', true, true), 'อรุณสวัสดิ์ครับ วันนี้มีอะไรให้ผมช่วยบันทึกไหมครับ');
+});

@@ -26,7 +26,7 @@ test('learned from the way the user types: blunt, polite or casual, after a few 
 test('a chosen mode wins over what was learned; polite never uses กู/มึง', () => {
   const blunt = learnAll(['กูขายได้ 3000', 'มึงสรุปให้หน่อย', 'เหลือเท่าไหร่วะ', 'กูจ่ายแล้ว']);
   assert.match(talkInstruction('polite', blunt)!, /never กู\/มึง/);
-  assert.match(talkInstruction('playful', EMPTY_TALK)!, /Never tease while a record is being confirmed or deleted/);
+  assert.match(talkInstruction('playful', EMPTY_TALK)!, /No teasing while a record is being confirmed or deleted/);
   assert.equal(talkInstruction('auto', EMPTY_TALK), undefined, 'nothing learned yet: nothing said');
 });
 

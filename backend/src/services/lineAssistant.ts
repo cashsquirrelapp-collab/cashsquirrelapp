@@ -1,3 +1,4 @@
+import { isTalkMode, talkHello, type TalkMode } from '../../../shared/talkStyle.js';
 import { planTierOf, type PlanTier } from '../../../shared/plans.js';
 import { guessExpenseCategory } from '../../../shared/expenseCategory.js';
 import { isPhaseOneFeatureAvailable } from '../../../shared/featureAvailability.js';
@@ -1354,14 +1355,16 @@ async function continueExpenseDraft(user: UserRow, merged: ExpenseDraft, fresh: 
 }
 
 const HELLO = /^(?:สวัสดี|หวัดดี|ดีครับ|ดีค่ะ|ดีคับ|ดีจ้า|ดีงับ|ดีจ้ะ|ดี|hello|hi|hey|ฮัลโหล|หวัด|ทัก|อรุณสวัสดิ์|ทักทาย)(?:\s*(?:ครับ|คับ|ค่ะ|คะ|จ้า|จ้ะ|งับ|ฮะ|นะ|น้า|เลขา|เลขากระรอก|น้อง|น้องกระรอก|กระรอก|ครับผม))*\s*[!！.~😊🙏👋]*$/iu;
-/** One short hello back for a message that is only a hello; null for anything else. Polite in, polite out; casual in, casual out. */
-export function lineHelloReply(text: string): string | null {
+/**
+ * One short hello back for a message that is only a hello; null for anything else. In the way of talking the user chose
+ * (Settings › วิธีพูดของเลขา, owner 2026-12-06); on auto, polite in, polite out; casual in, casual out.
+ */
+export function lineHelloReply(text: string, mode: TalkMode = 'auto'): string | null {
   const said = text.normalize('NFC').trim();
   if (!said || said.length > 40 || !HELLO.test(said)) return null;
   const morning = /อรุณ/.test(said);
   const casual = /^(?:หวัดดี|ดีจ้า|ดีงับ|ดีจ้ะ|ดี|hi|hey|หวัด)/iu.test(said) && !/ครับ|ค่ะ|คะ/u.test(said);
-  if (morning) return 'อรุณสวัสดิ์ครับ ☀️ วันนี้มีอะไรให้ช่วยจดไหมครับ';
-  return casual ? 'หวัดดี 😆 วันนี้จดอะไรดี' : 'สวัสดีครับ 😊 มีอะไรให้ช่วยไหมครับ';
+  return talkHello(mode, casual, morning);
 }
 
 /** The expense in the user's last message of the short history ("กะเพรา 50 บาท"), with its name and amount. */
@@ -1629,7 +1632,8 @@ async function handleAssistantMessageInner(
   // message that starts a new record is that record instead.
   // A hello gets one short hello back, with no model and nothing brought back from earlier (owner, 2026-12-03, a screenshot:
   // "สวัสดีครับ" answered with three bubbles about a job left half-told: "พูดมาเยอะมาก แล้วก็เลือนประเด็นอื่น").
-  const hello = lineHelloReply(trimmed);
+  const chosenMode = (user.notif_settings as { talkMode?: unknown } | undefined)?.talkMode;
+  const hello = lineHelloReply(trimmed, isTalkMode(chosenMode) ? chosenMode : 'auto');
   if (hello && !pendingDraft?.asking && !pendingExpenseDraft?.asking) {
     try { await saveChatHistory(user, trimmed.slice(0, 200), hello); } catch { console.error('line-assistant: chat history not saved'); }
     return { type: 'text', text: hello };

@@ -383,6 +383,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   let selected: ReturnType<typeof selectMemories> | undefined;
   // The way this user types, learned before this message (shared/talkStyle.ts); null when nothing is to be learned from it.
   let talkBefore: TalkLearned | null = null;
+  let chosenTalk: string | undefined;
   let talkAsked: TalkMode | null = null;
   const started = Date.now();
   // The kind each card of this answer was prepared as, so what is being recorded is saved at once when the user says so.
@@ -485,7 +486,10 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     const learnedTalk = readLearned(talkState.talkLearned);
     if (!turnFiles(input).length) talkBefore = learnedTalk;
     const talkLine = talkInstruction(talkMode, learnedTalk);
-    if (talkLine) selected = { ...selected, communicationProfile: [talkLine, selected.communicationProfile].filter(Boolean).join(' · ') };
+    // A chosen mode is its own TALK MODE line in the prompt (it replaces VOICE's tone rules); what was learned stays a hint
+    // in COMMUNICATION PROFILE (owner, 2026-12-06: the modes must sound clearly different).
+    if (talkMode !== 'auto') chosenTalk = talkLine;
+    else if (talkLine) selected = { ...selected, communicationProfile: [talkLine, selected.communicationProfile].filter(Boolean).join(' · ') };
     talkAsked = !turnFiles(input).length && db.saveTalk ? talkModeRequest(input.text) : null;
     // Package E: a task left unfinished in the other channel continues here (crossChannel.ts).
     const lineState = user.notif_settings as { chatHistory?: { role: 'user' | 'assistant'; text: string }[]; chatHistoryUpdatedAt?: string } | undefined;
@@ -621,7 +625,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
       brain: { tier: brainTier, deepLeft },
       user, plan, ...(asPlan(value).tier ? { planTier: asPlan(value).tier } : {}), text: input.text, history, pageName: input.pageName, channel: input.channel, attachments: turnFiles(input),
       // The account's name, never a remembered nickname: an old "เรียกผมว่า…" kept winning over a newer one.
-      accountName: accountName ?? undefined, communicationProfile: selected.communicationProfile, memories: selected.memories,
+      accountName: accountName ?? undefined, communicationProfile: selected.communicationProfile, ...(chosenTalk ? { talkMode: chosenTalk } : {}), memories: selected.memories,
       trialLeft: limits.requestLimit === null ? undefined : Math.max(0, limits.requestLimit - reserved.usedRequests),
       tokensLeft,
       access: { period_end: asPlan(value).periodEnd ?? null, tokens_reset_at: limits.resetsAt?.toISOString() ?? null, token_limit: limits.tokenLimit },
