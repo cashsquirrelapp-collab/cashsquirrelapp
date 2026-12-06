@@ -2647,6 +2647,13 @@ export default function App() {
       ...(lineReady && !notifSettings.lineUserId ? [{ key: 'line', tone: 'line' as const, chip: tr("ใช้ได้ทุกบัญชี"), title: tr("เชื่อม LINE ได้แล้ว"),
         text: tr("จดงาน จดรายจ่าย ส่งสลิป ได้ในแชท"), action: tr("เชื่อม LINE"), art: '/line/mascot-v6-guide.png',
         onOpen: open('settings', () => setSettingsEntry(entry => ({ view: 'line', n: entry.n + 1 }))) }] : []),
+      // Owner, 2026-12-06: the banner place is never empty. Accounts that already have Pro or LINE get a banner for
+      // what they can use now, in the same two designs.
+      ...(isPro && has('assistant') ? [{ key: 'pro-docs', tone: 'pro' as const, chip: tr("สำหรับสมาชิก Pro"), title: tr("ให้เลขาทำเอกสาร"),
+        text: tr("บอกยอด เลขาร่างให้ทันที"), action: tr("ลองเลย"), art: '/plans/squirrel-pro-v2.png', onOpen: open('assistant') }] : []),
+      ...(lineReady && notifSettings.lineUserId ? [{ key: 'line-slip', tone: 'line' as const, chip: tr("เชื่อม LINE แล้ว"), title: tr("ส่งสลิปใน LINE ได้เลย"),
+        text: tr("เลขาจดรายจ่ายให้จากรูปสลิป"), action: tr("ดูการเชื่อม LINE"), art: '/line/mascot-v6-guide.png',
+        onOpen: open('settings', () => setSettingsEntry(entry => ({ view: 'line', n: entry.n + 1 }))) }] : []),
     ];
     return banners;
   })() : [];
