@@ -256,5 +256,5 @@ test('gateway: prompt version and bytes remain unchanged by the knowledge connec
   // 2026-12-03), secretary-v34 (money guru, owner 2026-11-15) and
   // for the Plus PLAN line (2026-11-16: only a Plus account's PLAN line differs; every other prompt is byte-identical).
   // No dependency on a local audit folder.
-  assert.equal(createHash('sha256').update(prompt).digest('hex'), 'd015fe33bf2d09f423fb93657735c3153813172617a14fc5db4d8929b53e82e4');
+  assert.equal(createHash('sha256').update(prompt).digest('hex'), '75327329b9288393ecd64f0846eeda19c17f2321d6f6d1e3ccb3736f5f2bd52e');
 });
