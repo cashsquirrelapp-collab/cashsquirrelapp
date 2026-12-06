@@ -326,8 +326,9 @@ test('phone: the chat takes the whole screen, history is a drawer, and the featu
   await open(page, 390, 844);
   const chat = chatOf(page);
   await expect(chat.getByRole('heading', { name: 'เลขากระรอก', exact: true })).toBeVisible();
+  // The chat rises in softly on phones (2026-12-06), so measure once it has landed.
+  await expect.poll(async () => (await chat.boundingBox())!.y).toBeLessThanOrEqual(1);
   const area = (await chat.boundingBox())!;
-  expect(area.y).toBeLessThanOrEqual(1);
   expect(area.height).toBeGreaterThan(830);
   await chat.getByRole('button', { name: 'ประวัติและค้นหาแชต' }).click();
   await expect(chat.locator('.asx-side.is-overlay.is-open')).toBeVisible();

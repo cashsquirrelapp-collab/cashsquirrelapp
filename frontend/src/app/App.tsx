@@ -36,8 +36,16 @@ import IncomeExpenseTab from '../features/incomeExpense/IncomeExpenseTab';
 
 const loadFeedbackPage = () => import('../features/feedback/FeedbackPage');
 const FeedbackPage = lazy(loadFeedbackPage);
-const loadAssistantChat = () => import('../features/assistant/AssistantChat');
-const AssistantChat = lazy(loadAssistantChat);
+// Once fetched (the phone's หน้าแรก fetches it while idle), the chat renders straight away: React.lazy would still hold the
+// new page back ~300ms on its first show, which read as a blank flash on the way into the chat (owner, 2026-12-06).
+let LoadedAssistantChat: React.ComponentType<React.ComponentProps<typeof import('../features/assistant/AssistantChat').default>> | null = null;
+const loadAssistantChat = () => import('../features/assistant/AssistantChat').then(module => { LoadedAssistantChat = module.default; return module; });
+const LazyAssistantChat = lazy(loadAssistantChat);
+const AssistantChat = (props: React.ComponentProps<typeof LazyAssistantChat>) => {
+  // Chosen once per mount: switching component type mid-life would remount the chat and lose what is on screen.
+  const [Chat] = React.useState(() => LoadedAssistantChat ?? LazyAssistantChat);
+  return <Chat {...props} />;
+};
 // เลขากระรอกติดตัว: the squirrel at the corner of every page for Pro accounts (owner, 2026-10-23).
 const AssistantBuddy = lazy(() => import('../features/assistant/AssistantBuddy'));
 // Keeps a substitute receipt in the vault for every expense with no receipt of its own (owner, 2026-12-06).
@@ -1476,6 +1484,8 @@ export default function App() {
   const hasPaidPlan = planTier !== 'free';
   // เลขากระรอก dresses for the plan everywhere in the app: Pro's suit, Plus's white shirt, Free the plain squirrel.
   useEffect(() => { setAssistantOutfit(planTier === 'free' ? null : planTier); }, [planTier]);
+  // Phones: every page's summary card is the member card of the plan, as on การเงิน (owner, 2026-12-06; mobile.css reads it).
+  useEffect(() => { document.documentElement.dataset.plan = planTier; return () => { delete document.documentElement.dataset.plan; }; }, [planTier]);
   useEffect(() => () => setAssistantOutfit(null), []);
   /** LINE and เลขา are open to every account while the free monthly allowance is on (owner, 2026-11-15). */
   // LINE and เลขา are open to every account (owner, 2026-12-03: "ต้องให้เขาใช้เหมือนเดิม").
@@ -3893,14 +3903,14 @@ export default function App() {
             hero
             // หน้าแรก: เลขากระรอก's ask box in the header, the squirrel in the plan's outfit (owner's pick, 2026-12-06).
             ask={activeTab === 'dashboard' && phoneStart && startHas('assistant') && !isMobileMenuOpen
-              ? <AskBox outfit={planTier === 'free' ? 'none' : planTier} onOpen={startOpen('assistant')} /> : undefined}
+              ? <AskBox outfit={planTier === 'free' ? 'none' : planTier} onOpen={startOpen('assistant')} onIdle={() => prefetchFeature('assistant')} /> : undefined}
           />
         )}
 
         {/* Scrollable Container with responsive max widths */}
         <div id="main-content" tabIndex={-1} role="main" inert={switchingFinance} className={`app-content-panel min-h-0 min-w-0 flex-1 overflow-y-auto ${chatFocus ? 'px-3 pt-3 pb-0' : `px-4 sm:px-6 lg:px-8 xl:px-10 ${isPhone ? 'pt-[10px]' : 'pt-16'} pb-6 lg:pb-8`} no-scrollbar bg-brand-bg text-brand-text w-full max-w-none ${chatFocus ? '' : activeTab === 'dashboard' ? 'lg:pt-6' : 'lg:pt-8'}${isPhone ? ' ksm-home-scroller' : ''}${showBuddy && !isPhone ? ' has-buddy' : ''}`}>
           {(activeTab === 'assistant' || assistantFollowing) && <Suspense fallback={null}>
-            <div className={activeTab !== 'assistant' ? 'asx-follow-panel' : undefined}>
+            <div className={activeTab !== 'assistant' ? 'asx-follow-panel' : isPhone ? 'asx-page-enter' : undefined}>
               <AssistantChat key={financeOwner} mobile={isPhone} isPro={hasPaidPlan} accountId={!financeGroupId ? session.user.id : undefined}
                 workspaceSlug={assistantWorkspaceSlug} fullFeatureAccess={fullFeatureAccess} floating={activeTab !== 'assistant'}
                 onExpand={() => navigateTab('assistant')} onBack={() => setIsMobileMenuOpen(true)}

@@ -1537,6 +1537,7 @@ test('phones: the page under the full-screen chat is held still, and lets go whe
   await open(page, { width: 390, height: 844 });
   await expect(page.locator('.asx.is-mobile')).toBeVisible();
   await expect(page.locator('html')).toHaveClass(/asx-locked/);
+  await page.waitForFunction(() => document.querySelector('.asx.is-mobile')!.getBoundingClientRect().top === 0); // it rises in softly (2026-12-06)
   const held = await page.evaluate(() => {
     window.scrollTo(0, 400); document.body.scrollTop = 400;
     const main = document.getElementById('main-content'); if (main) main.scrollTop = 400;

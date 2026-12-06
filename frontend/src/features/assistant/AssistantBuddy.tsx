@@ -558,7 +558,7 @@ export default function AssistantBuddy({ mobile, page, pageName, userName, hidde
   const panelMotion = reduce
     ? { initial: false as const, animate: { opacity: 1 }, exit: { opacity: 0 } }
     : mobile
-      ? { initial: { y: 40, opacity: 0 }, animate: { y: 0, opacity: 1 }, exit: { y: 40, opacity: 0 }, transition: { type: 'spring' as const, stiffness: 420, damping: 36 } }
+      ? { initial: { y: '100%' }, animate: { y: 0 }, exit: { y: '100%' }, transition: { type: 'spring' as const, stiffness: 260, damping: 32, mass: 0.9 } }
       : { initial: { opacity: 0, scale: 0.92, y: 16 }, animate: { opacity: 1, scale: 1, y: 0 }, exit: { opacity: 0, scale: 0.95, y: 10 }, transition: { default: { type: 'spring' as const, stiffness: 440, damping: 32 }, opacity: { duration: 0.14 } } };
 
   const pillButton = (
@@ -769,7 +769,7 @@ export default function AssistantBuddy({ mobile, page, pageName, userName, hidde
       </div>
       {createPortal(
         <AnimatePresence>
-          {open && mobile && <motion.div key="scrim" className="asx-pop-scrim asx-buddy-scrim" aria-hidden="true" onClick={close} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} />}
+          {open && mobile && <motion.div key="scrim" className="asx-pop-scrim asx-buddy-scrim" aria-hidden="true" onClick={close} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.28 }} />}
           {open && mobile && (
             <motion.div key="panel" className="asx-pop asx-buddy-panel lg-glass is-menu is-sheet" role="dialog" aria-modal
               aria-label={tr("เลขากระรอก · หน้า{0}", pageName)} style={sheetBox} {...panelMotion}>

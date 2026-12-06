@@ -216,8 +216,12 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
    card whose clip shrinks to a 64px bar, and the month pill outside the clip. The box itself lets
    touches through to the page scrolling under it. */
 .ksm-summary { position: sticky; top: -10px; z-index: 20; margin: -10px -16px 0; pointer-events: none; }
-.ksm-hero-backdrop { position: absolute; left: 0; right: 0; top: 0; border-radius: 0 0 30px 30px;
+.ksm-hero-backdrop { position: absolute; left: 0; right: 0; top: 0;
   background: linear-gradient(180deg, var(--ksm-hero) 0%, var(--ksm-hero-mid) 100%); }
+/* No edge where the colour stops (owner, 2026-12-06: "แทนที่มันจะเป็นแรงเงาเกรเดียนแบบสวยๆ"): under the backdrop the colour
+   fades into the page, at rest and while the page scrolls under the closed bar. */
+.ksm-hero-backdrop::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 56px; pointer-events: none;
+  background: linear-gradient(180deg, var(--ksm-hero-mid) 0%, color-mix(in srgb, var(--ksm-hero-mid) 55%, var(--ksm-page)) 35%, var(--ksm-page) 100%); }
 /* One terracotta layer with the top bar (owner, 2026-10-20): the backdrop carries on upward, hidden
    above the scroll area, so a pull past the top on iOS shows more terracotta, never a light gap
    between the bar and the card. The pull itself is switched off on the overview (.ksm-home-scroller). */
@@ -1020,12 +1024,12 @@ body:has(.ksm-header.has-ask) .ksm-start:not(:has(.ksm-banners))::before { conte
    then turns back to the person with a small bounce. Every part moves on one clock so it reads as one body. */
 .ksm-ask-perch { position: absolute; left: 0; top: 0; width: 64px; height: 64px; animation: ksm-ask-rise 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.15) 0.1s both; }
 .ksm-ask-body { display: block; width: 100%; height: 100%; transform-origin: 50% 92%;
-  animation: ksm-ask-act 2s ease-in-out 0.1s both, ksm-ask-breathe 3.4s ease-in-out 2.2s infinite; }
+  animation: ksm-ask-act 2s ease-in-out 0.1s both, ksm-ask-life 11s ease-in-out 2.1s infinite; }
 .ksm-ask-body > div { width: 100% !important; height: 100% !important; }
-.ksm-ask-eyes { animation: ksm-ask-look 2s ease-in-out 0.1s both, ksm-ask-glance 9s ease-in-out 4s infinite; }
-.ksm-ask-hands { position: absolute; z-index: 2; top: 0; left: 0; right: 0; height: 0; pointer-events: none; animation: ksm-ask-lean 2s ease-in-out 0.1s both; }
+.ksm-ask-eyes { animation: ksm-ask-look 2s ease-in-out 0.1s both, ksm-ask-life-eyes 11s ease-in-out 2.1s infinite; }
+.ksm-ask-hands { position: absolute; z-index: 2; top: 0; left: 0; right: 0; height: 0; pointer-events: none; animation: ksm-ask-lean 2s ease-in-out 0.1s both, ksm-ask-life-lean 11s ease-in-out 2.1s infinite; }
 .ksm-ask-paw { position: absolute; top: -6px; line-height: 0; transform-origin: 50% 0; animation: ksm-ask-paw-in 0.26s ease-out 0.62s both; }
-.ksm-ask-paw.is-tap { right: 98px; animation: ksm-ask-paw-in 0.26s ease-out 0.68s both, ksm-ask-tap 0.32s ease-in-out 0.98s 2; }
+.ksm-ask-paw.is-tap { right: 98px; animation: ksm-ask-paw-in 0.26s ease-out 0.68s both, ksm-ask-tap 0.32s ease-in-out 0.98s 2, ksm-ask-life-tap 11s ease-in-out 2.1s infinite; }
 .ksm-ask-paw.is-hold { right: 64px; }
 .ksm-ask-paw svg { display: block; }
 @keyframes ksm-ask-rise { from { transform: translateY(100%); } to { transform: none; } }
@@ -1041,6 +1045,21 @@ body:has(.ksm-header.has-ask) .ksm-start:not(:has(.ksm-banners))::before { conte
   88% { transform: translateY(-2px) rotate(3deg); }
   100% { transform: none; }
 }
+/* After the first hello the squirrel stays alive (owner, 2026-12-06: "วนอยู่อย่างนั้นเรื่อยๆ ... เว้นจังหวะ"): one 11s round of
+   breathing, a look and a point at the box with two taps, a rest, a curious tilt the other way, and a longer rest. */
+@keyframes ksm-ask-life {
+  0%, 8%, 16% { transform: none; } 12% { transform: scale(1.012, 1.02); }
+  22% { transform: translateX(-3px) rotate(-9deg); } 26% { transform: translate(-3px, 1.5px) rotate(-6deg); }
+  30% { transform: translateX(-3px) rotate(-10deg); } 34% { transform: translate(-3px, 1.5px) rotate(-6deg); }
+  38% { transform: translateX(-3px) rotate(-9deg); } 44% { transform: translateY(-2px) rotate(2deg); } 48% { transform: none; }
+  56% { transform: scale(1.012, 1.02); } 62% { transform: none; }
+  67% { transform: translateX(2px) rotate(8deg); } 71% { transform: translateX(2px) rotate(5deg); } 75% { transform: translateX(2px) rotate(8deg); }
+  80% { transform: none; } 90% { transform: scale(1.012, 1.02); } 100% { transform: none; } }
+@keyframes ksm-ask-life-eyes { 0%, 18% { transform: none; } 22%, 40% { transform: translate(-1.6px, 1px); } 46%, 64% { transform: none; }
+  67%, 77% { transform: translate(1.4px, -0.4px); } 81%, 100% { transform: none; } }
+@keyframes ksm-ask-life-lean { 0%, 18% { transform: none; } 22%, 40% { transform: translateX(-2px); } 46%, 100% { transform: none; } }
+@keyframes ksm-ask-life-tap { 0%, 24% { transform: none; } 27% { transform: translate(-5px, 3px) rotate(14deg); } 30% { transform: none; }
+  33% { transform: translate(-5px, 3px) rotate(14deg); } 36%, 100% { transform: none; } }
 @keyframes ksm-ask-breathe { 50% { transform: scale(1.012, 1.02); } }
 @keyframes ksm-ask-look { 0%, 34% { transform: none; } 44%, 78% { transform: translate(-1.6px, 1px); } 90%, 100% { transform: none; } }
 @keyframes ksm-ask-glance { 0%, 80%, 100% { transform: none; } 84%, 92% { transform: translate(-1.4px, 0.8px); } }
@@ -1106,22 +1125,29 @@ body:has(.ksm-header.has-ask) .ksm-start:not(:has(.ksm-banners))::before { conte
    ... พลัสพิเศษขึ้นมา"; picked design 1, brushed metal): Pro brushed black metal with a gold foil edge and champagne
    figures, Plus brushed rose-gold copper, Free matte brick. A sheen crosses the metal cards like light on a real card.
    The figures, rows and behaviour are the same for every plan, in both themes. */
-.ksm-hero[class*="is-plan-"] .ksm-hero-clip { isolation: isolate; }
-.ksm-hero[class*="is-plan-"] .ksm-hero-inner { z-index: 1; }
-.ksm-hero.is-plan-pro .ksm-hero-clip::after, .ksm-hero.is-plan-plus .ksm-hero-clip::after { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; }
-.ksm-hero.is-plan-pro .ksm-hero-clip {
+:is(.ksm-hero[class*="is-plan-"], html[data-plan] .ksm-pagehero .ksm-hero) .ksm-hero-clip { isolation: isolate; }
+:is(.ksm-hero[class*="is-plan-"], html[data-plan] .ksm-pagehero .ksm-hero) .ksm-hero-inner { z-index: 1; }
+:is(.ksm-hero.is-plan-pro, html[data-plan="pro"] .ksm-pagehero .ksm-hero) .ksm-hero-clip::after, :is(.ksm-hero.is-plan-plus, html[data-plan="plus"] .ksm-pagehero .ksm-hero) .ksm-hero-clip::after { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+:is(.ksm-hero.is-plan-pro, html[data-plan="pro"] .ksm-pagehero .ksm-hero) .ksm-hero-clip {
   background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px), linear-gradient(135deg, #3A3330 0%, #1A1614 35%, #0C0A09 65%, #2A2420 100%);
   box-shadow: inset 0 0 0 1.5px rgba(232, 190, 110, 0.55), inset 0 1px 0 rgba(255, 236, 190, 0.35), 0 18px 34px rgba(10, 6, 3, 0.45); }
-.ksm-hero.is-plan-pro .ksm-hero-clip::after { background: linear-gradient(115deg, transparent 30%, rgba(255, 240, 210, 0.14) 44%, transparent 58%); }
-.ksm-hero.is-plan-pro .ksm-net strong { background: linear-gradient(180deg, #FFFFFF 0%, #F3E3C0 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.ksm-hero.is-plan-pro .ksm-hero-metrics { border-top-color: rgba(232, 190, 110, 0.28); }
-.ksm-hero.is-plan-pro .ksm-hero-metrics > button + button { border-left-color: rgba(232, 190, 110, 0.22); }
-.ksm-hero.is-plan-plus .ksm-hero-clip {
+:is(.ksm-hero.is-plan-pro, html[data-plan="pro"] .ksm-pagehero .ksm-hero) .ksm-hero-clip::after { background: linear-gradient(115deg, transparent 30%, rgba(255, 240, 210, 0.14) 44%, transparent 58%); }
+:is(.ksm-hero.is-plan-pro, html[data-plan="pro"] .ksm-pagehero .ksm-hero) .ksm-net strong { background: linear-gradient(180deg, #FFFFFF 0%, #F3E3C0 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+:is(.ksm-hero.is-plan-pro, html[data-plan="pro"] .ksm-pagehero .ksm-hero) .ksm-hero-metrics { border-top-color: rgba(232, 190, 110, 0.28); }
+:is(.ksm-hero.is-plan-pro, html[data-plan="pro"] .ksm-pagehero .ksm-hero) .ksm-hero-metrics > button + button { border-left-color: rgba(232, 190, 110, 0.22); }
+:is(.ksm-hero.is-plan-plus, html[data-plan="plus"] .ksm-pagehero .ksm-hero) .ksm-hero-clip {
   background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0 1px, transparent 1px 3px), linear-gradient(135deg, #F6A27A 0%, #E06A38 38%, #C24A16 70%, #E8875A 100%);
   box-shadow: inset 0 0 0 1.5px rgba(255, 222, 200, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 18px 34px rgba(150, 50, 12, 0.35); }
-.ksm-hero.is-plan-plus .ksm-hero-clip::after { background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.2) 44%, transparent 58%); }
-.ksm-hero.is-plan-free .ksm-hero-clip { background: linear-gradient(160deg, #A8441E, #8E3716); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 12px 26px rgba(120, 40, 12, 0.25); }
+:is(.ksm-hero.is-plan-plus, html[data-plan="plus"] .ksm-pagehero .ksm-hero) .ksm-hero-clip::after { background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.2) 44%, transparent 58%); }
+:is(.ksm-hero.is-plan-free, html[data-plan="free"] .ksm-pagehero .ksm-hero) .ksm-hero-clip { background: linear-gradient(160deg, #A8441E, #8E3716); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 12px 26px rgba(120, 40, 12, 0.25); }
 .ksm-planmark { display: inline-flex; align-items: center; flex: none; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 1; letter-spacing: 0.2px; }
 .ksm-planmark.is-pro { background: linear-gradient(135deg, #FFF0C2, #E2B05A 45%, #A8742A 70%, #F3D38C); color: #2A1A08; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4); }
 .ksm-planmark.is-plus { background: #FFFFFF; color: #C24A16; }
 .ksm-planmark.is-free { background: rgba(255, 255, 255, 0.18); color: #FFFFFF; }
+
+/* Into เลขากระรอก's chat from the phone (owner, 2026-12-06: "ค่อยๆเข้าไป ... สมูทกว่านี้"): the page rises in softly instead of
+   appearing at once. */
+/* On the chat itself, not this wrapper: a transform on the wrapper would hold the full-screen chat inside the page. */
+.asx-page-enter > * { animation: asx-page-enter 0.42s cubic-bezier(0.22, 0.8, 0.24, 1) both; }
+@keyframes asx-page-enter { from { opacity: 0; transform: translateY(28px) scale(0.985); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .asx-page-enter > * { animation: none; } }

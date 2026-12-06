@@ -8,7 +8,7 @@ import { tr } from '../../i18n/tr';
 // letter cluster at a time, the way a reply arrives in the chat. With reduced motion everything is simply there. The
 // whole box is one button into the chat.
 const PERCH = 64;
-export function AskBox({ outfit, onOpen }: { outfit: 'plus' | 'pro' | 'none'; onOpen: () => void }) {
+export function AskBox({ outfit, onOpen, onIdle }: { outfit: 'plus' | 'pro' | 'none'; onOpen: () => void; onIdle?: () => void }) {
   const greeting = tr("มีอะไรให้ช่วยไหมครับ");
   const parts = React.useMemo(() => {
     const Seg = (Intl as unknown as { Segmenter?: new (l: string, o: { granularity: 'grapheme' }) => { segment: (s: string) => Iterable<{ segment: string }> } }).Segmenter;
@@ -22,6 +22,11 @@ export function AskBox({ outfit, onOpen }: { outfit: 'plus' | 'pro' | 'none'; on
     const timer = window.setTimeout(() => setShown(count => count + 1), shown === 0 ? 2000 : 55);
     return () => window.clearTimeout(timer);
   }, [shown, parts.length, still]);
+  // The chat is fetched while the page is idle, so a tap opens it at once instead of waiting on a download.
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => onIdle?.(), 1500);
+    return () => window.clearTimeout(timer);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="ksm-ask-wrap">
       <span className="ksm-ask-peek" aria-hidden="true">
