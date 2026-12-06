@@ -1131,7 +1131,8 @@ export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = f
         <header className="asx-bar">
           <div className="asx-bar-side">
             {floating && <><button type="button" className="asx-icon-btn" onClick={onExit} aria-label={tr('ปิดแชต')}><X size={18} /></button><button type="button" className="asx-link-btn" onClick={onExpand}>{tr('แชตเต็ม')}</button></>}
-            {!floating && mobile && onBack && <button type="button" className="asx-icon-btn lg-glass" onClick={onBack} aria-label={tr("กลับไปเมนู")} title={tr("กลับไปเมนู")}><ArrowLeft size={19} /></button>}
+            {/* Phones: back to the page the chat was opened from, หน้าแรก for the ask box (owner, 2026-12-07: it opened the menu, which looked like Settings). */}
+            {!floating && mobile && onBack && <button type="button" className="asx-icon-btn lg-glass" onClick={onBack} aria-label={tr("กลับ")} title={tr("กลับ")}><ArrowLeft size={19} /></button>}
             {/* With the history hidden, the way out moves here, so the chat never traps anyone. */}
             {!floating && !mobile && onExit && (!sidebarOpen || overlaySidebar) && <button type="button" className="asx-icon-btn lg-glass" onClick={onExit} aria-label={tr("กลับ")} title={tr("ออกจากเลขากระรอก")}><ArrowLeft size={19} /></button>}
             {/* No usage meter (owner, 2026-12-03: "ไม่ต้องกำหนดโทเค็นแล้ว"): plans are told in bills, documents and space. */}

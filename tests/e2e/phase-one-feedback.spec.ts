@@ -226,20 +226,25 @@ test('บอกเรา chat: sends once, thanks only after the save, shows tea
   expect(mock.unhandledApi).toEqual([]);
 });
 
-test('บอกเรา on a 390px phone: own header, composer clear of the bottom bar, no sideways scroll', async ({ page }, testInfo) => {
+test('แจ้งปัญหา on a 390px phone: the chat alone (no top bar, no tab bar), composer at the bottom, no sideways scroll', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const mock = await setup(page, { seeded: true });
   await page.goto('/feedback/feedback-user');
   await expect(page.getByRole('heading', { name: 'แจ้งปัญหา', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'กลับไปเมนู', exact: true })).toBeVisible();
   await expect(page.getByText('ปัญหาหน้าจอเล็ก', { exact: true })).toBeVisible();
+  // Owner, 2026-12-07: "เอาแท็บ ... ออกด้วย เหลือแค่แชท".
+  await expect(page.getByRole('navigation', { name: 'เมนูหลัก' })).toHaveCount(0);
+  await expect(page.locator('.ksm-header')).toHaveCount(0);
   const composer = await page.getByLabel('ข้อความถึงทีม', { exact: true }).boundingBox();
-  const nav = await page.getByRole('navigation', { name: 'เมนูหลัก' }).boundingBox();
-  expect(composer!.y + composer!.height).toBeLessThanOrEqual(nav!.y);
+  expect(composer!.y + composer!.height).toBeLessThanOrEqual(844);
+  expect(composer!.y).toBeGreaterThan(600);
+  expect((await page.locator('.fbc-mhead').boundingBox())!.y).toBeLessThanOrEqual(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await screenshot(page, testInfo, 'feedback-chat-mobile.png');
   await page.getByRole('button', { name: 'กลับไปเมนู', exact: true }).click();
   await expect(page.getByRole('region', { name: 'เครื่องมือทั้งหมด' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'เมนูหลัก' })).toBeVisible();
   expect(mock.unhandledApi).toEqual([]);
 });
 

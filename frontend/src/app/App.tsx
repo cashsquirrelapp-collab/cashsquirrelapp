@@ -2647,6 +2647,7 @@ export default function App() {
   // หน้าแรก on phones (owner, 2026-12-06): banners and the menu grid. Only pages this account may open are listed, as in
   // the menu; a new banner (an advertisement later) is one more entry in `banners`.
   const startHas = (key: TabKey) => navItems.some(item => item.key === key);
+  const phoneFeedbackChat = isPhone && activeTab === 'feedback' && !session?.isGuest && !isMobileMenuOpen;
   const startOpen = (tab: TabKey, before?: () => void) => () => { before?.(); setIsMobileMenuOpen(false); navigateTab(tab); };
   const homeBanners: StartBanner[] = activeTab === 'dashboard' ? (() => {
     const has = startHas, open = startOpen;
@@ -3884,7 +3885,8 @@ export default function App() {
         )}
 
         {/* Phones: the top bar from the mobile design. Account and workspace controls live on the tools screen. */}
-        {isPhone && (
+        {/* แจ้งปัญหา on a phone is the chat alone, no top bar or tab bar (owner, 2026-12-07: "เหลือแค่แชท"). */}
+        {isPhone && !phoneFeedbackChat && (
           <MobileHeader
             setup={setupWheel('phone')}
             alertsAccess={notificationsAccess}
@@ -3913,7 +3915,7 @@ export default function App() {
             <div className={activeTab !== 'assistant' ? 'asx-follow-panel' : isPhone ? 'asx-page-enter' : undefined}>
               <AssistantChat key={financeOwner} mobile={isPhone} isPro={hasPaidPlan} accountId={!financeGroupId ? session.user.id : undefined}
                 workspaceSlug={assistantWorkspaceSlug} fullFeatureAccess={fullFeatureAccess} floating={activeTab !== 'assistant'}
-                onExpand={() => navigateTab('assistant')} onBack={() => setIsMobileMenuOpen(true)}
+                onExpand={() => navigateTab('assistant')} onBack={() => { setIsMobileMenuOpen(false); navigateTab(chatReturnTab.current); }}
                 onExit={() => { setAssistantFollowing(false); if (activeTab === 'assistant') navigateTab(chatReturnTab.current); }} focus={chatFocus} previewTools={fullFeatureAccess}
                 onPreviewBirth={fullFeatureAccess && isPro ? () => { setAssistantFollowing(false); navigateTab('dashboard'); window.setTimeout(() => setBirthOpen(true), 500); } : undefined}
                 onPreviewGuide={fullFeatureAccess && showProGuide ? () => { setAssistantFollowing(false); navigateTab('dashboard'); window.setTimeout(() => setProGuidePractice(value => value + 1), 300); } : undefined}
@@ -4341,7 +4343,7 @@ export default function App() {
         </div>
 
         {isPhone && isMobileMenuOpen && renderMobileMenu()}
-        {isPhone && (
+        {isPhone && !phoneFeedbackChat && (
           <MobileBottomNav
             calendarAccess={navItems.some(item => item.key === 'calendar')}
             // Pages opened from หน้าแรก's tiles and its ทั้งหมด menu belong under หน้าแรก (owner, 2026-12-06: เมนู left the bar).

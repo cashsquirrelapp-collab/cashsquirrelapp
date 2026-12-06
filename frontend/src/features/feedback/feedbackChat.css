@@ -21,6 +21,7 @@
 .fbc-head h1 { font-size: 26px; font-weight: 600; line-height: 1.3; letter-spacing: -0.4px; }
 .fbc-head p { margin-top: 4px; font-size: 14px; line-height: 1.5; color: var(--muted); }
 /* On the phone's terracotta top bar, in one piece with it (owner, 2026-10-20: every page in one mood). */
+.fbc.is-mobile .fbc-mhead { padding-top: calc(6px + env(safe-area-inset-top, 0px)); }
 .fbc-mhead { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 6px 14px 12px; border-radius: 0 0 26px 26px; background: linear-gradient(180deg, #A63F1B 0%, #C24A16 100%); color: #FFFFFF; }
 .fbc-back { display: grid; place-items: center; width: 40px; height: 40px; margin-left: -6px; border-radius: 12px; color: #FFFFFF; cursor: pointer; }
 .fbc-back:hover { background: rgba(255, 255, 255, 0.12); }

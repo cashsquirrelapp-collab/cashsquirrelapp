@@ -334,7 +334,11 @@ test('phone: the chat takes the whole screen, history is a drawer, and the featu
   await expect(chat.locator('.asx-side.is-overlay.is-open')).toBeVisible();
   await snap(page, 'assistant-390-drawer.png');
   await chat.getByRole('button', { name: 'ปิดแถบประวัติแชต' }).click({ position: { x: 370, y: 420 } }); // outside the drawer
-  await chat.getByRole('button', { name: 'กลับไปเมนู' }).click();
+  // กลับ returns to the page the chat was opened from (หน้าแรก here), never the menu (owner, 2026-12-07).
+  await chat.getByRole('button', { name: 'กลับ', exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard/);
+  await expect(page.getByRole('region', { name: 'เครื่องมือทั้งหมด' })).toHaveCount(0);
+  await openPhoneMenu(page);
   const menu = page.getByRole('region', { name: 'เครื่องมือทั้งหมด' });
   await menu.locator('summary', { hasText: 'LINE และเลขากระรอก' }).click();
   await expect(menu.getByRole('button', { name: /^เลขากระรอก/ }).locator('.ksm-row-icon.is-mark svg')).toBeVisible();
