@@ -319,7 +319,7 @@ test('prompt: without the accounting slot the prompt is byte-identical to the ap
   // secretary-v41 (owner, 2026-12-05): LINE TALK asks for one tidy message, a closing question as its own last line; LINE prompt recaptured.
   // secretary-v43 (owner, 2026-12-06): facts about one thing as a sentence then one line each, not a paragraph; both prompts recaptured.
   // secretary-v44 (owner, 2026-12-06): LINE TALK records a thing and its price at once and never writes the card mark; LINE prompt recaptured.
-  // secretary-v48 (owner, 2026-12-06): more emoji (mood and the thing talked about, 📃 for a document), !!! and ??? now and then; both prompts recaptured.
+  // secretary-v49 (owner, 2026-12-06): more emoji (mood and the thing talked about, 📃 for a document), !!! and ??? now and then; both prompts recaptured.
   const v30 = ['5ddf1cb6d1a441e0fdb15fc5b5deaf17d976c9a5e06ea5d00d7c0d9ea936deff', '29c2cc7d77f50f9dcbc7336c815e4d79c49b1f11e234534c5ff39ba20582e975'];
   slots.forEach((slot, index) => assert.equal(createHash('sha256').update(buildSystemPrompt(slot)).digest('hex'), v30[index]));
   const withAccounting = buildSystemPrompt({ ...slots[0], accounting: 'REF' });

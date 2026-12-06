@@ -107,7 +107,7 @@ test('offers: unrelated topics, a recent offer, a refusal, a request to stop and
 });
 
 test('the prompt: a money guru that answers other topics briefly and ends on money, personality and adapting, money work exact', () => {
-  assert.equal(PROMPT_VERSION, 'secretary-v48');
+  assert.equal(PROMPT_VERSION, 'secretary-v49');
   for (const route of ['chat', 'action'] as const) {
     const prompt = buildSystemPrompt({ route, plan: 'pro', nowLocal: 'x', knowledge: '-', accountContext: '-', offer: offerLine('unrelated') });
     assert.doesNotMatch(prompt, /You are not a general chatbot/, 'the line that made เลขา refuse food talk is gone');
@@ -183,4 +183,12 @@ test('a last line offering more on another topic is dropped; a money line and a 
   assert.equal(styleReply(money, { userText: 'x' }), money, 'the money line stays');
   assert.equal(styleReply(`${places}\nอยากให้ช่วยหาวิธีประหยัดค่าสมาชิกเพิ่มไหม`, { userText: 'x' }), `${places}\nอยากให้ช่วยหาวิธีประหยัดค่าสมาชิกเพิ่มไหม`, 'about money: stays');
   assert.equal(styleReply('มีอะไรให้ไปหาเพิ่มไหมครับ', { userText: 'x' }), 'มีอะไรให้ไปหาเพิ่มไหมครับ', 'never empties a reply');
+});
+
+test('doubled letters only when the user is playful, never in every reply or the formal mode (owner, 2026-12-07)', () => {
+  const prompt = buildSystemPrompt({ route: 'chat', plan: 'pro', nowLocal: 'x', knowledge: '-', accountContext: '-' });
+  assert.match(prompt, /Doubled letters/);
+  assert.match(prompt, /only when the user is playful/);
+  assert.match(prompt, /never in the formal \(สุภาพ\) mode/);
+  assert.match(prompt, /เพื่อนน/);
 });

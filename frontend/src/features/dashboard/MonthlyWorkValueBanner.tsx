@@ -16,7 +16,35 @@ const shiftMonth = (monthKey: string, delta: number) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 };
 
-export function MonthlyWorkValueBanner({ jobs, monthKey, onOpenDetails, receivablesAccess = false }: { jobs: Job[]; monthKey: string; onOpenDetails: () => void; receivablesAccess?: boolean }) {
+// The member card of the plan on computers and iPads (owner, 2026-12-07: "การ์ดมาสเตอร์การ์ด ... บนคอมยังไม่มี"), drawn for
+// the wide strip rather than copied from the phone: Pro brushed black metal with a gold foil edge, champagne figure and
+// gold bars; Plus brushed rose-gold copper; Free the rust card it always was. A light sheen crosses the metal ones.
+type Plan = 'free' | 'plus' | 'pro';
+const CARD: Record<Plan, { background: string; boxShadow: string; sheen?: string; bar: string; barDim: string; figure?: React.CSSProperties; badge?: React.CSSProperties }> = {
+  pro: {
+    background: 'repeating-linear-gradient(90deg, rgba(255,255,255,0.022) 0 1px, transparent 1px 3px), radial-gradient(520px 240px at 100% 0%, rgba(232,190,110,0.16), rgba(232,190,110,0) 70%), linear-gradient(135deg, #3A3330 0%, #1A1614 35%, #0C0A09 65%, #2A2420 100%)',
+    boxShadow: 'inset 0 0 0 1.5px rgba(232,190,110,0.55), inset 0 1px 0 rgba(255,236,190,0.3), 0 16px 34px rgba(10,6,3,0.32)',
+    sheen: 'linear-gradient(110deg, transparent 35%, rgba(255,240,210,0.10) 47%, transparent 59%)',
+    bar: '#E8C27A', barDim: 'rgba(232,194,122,0.28)',
+    figure: { background: 'linear-gradient(180deg, #FFFFFF 0%, #F3E3C0 100%)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' },
+    badge: { background: 'linear-gradient(135deg, #FFF0C2, #E2B05A 45%, #A8742A 70%, #F3D38C)', color: '#2A1A08' },
+  },
+  plus: {
+    background: 'repeating-linear-gradient(90deg, rgba(255,255,255,0.04) 0 1px, transparent 1px 3px), linear-gradient(135deg, #F6A27A 0%, #E06A38 38%, #C24A16 70%, #E8875A 100%)',
+    boxShadow: 'inset 0 0 0 1.5px rgba(255,222,200,0.55), inset 0 1px 0 rgba(255,255,255,0.4), 0 16px 34px rgba(150,50,12,0.26)',
+    sheen: 'linear-gradient(110deg, transparent 35%, rgba(255,255,255,0.16) 47%, transparent 59%)',
+    bar: '#FFFFFF', barDim: 'rgba(255,255,255,0.32)',
+    badge: { background: '#FFFFFF', color: '#C24A16' },
+  },
+  free: {
+    background: 'radial-gradient(420px 220px at 100% 0%, rgba(230, 95, 43, 0.45), rgba(230, 95, 43, 0) 70%), linear-gradient(165deg, #9C3A17 0%, #A63F1B 55%, #B4471D 100%)',
+    boxShadow: 'inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 14px 30px rgba(120, 40, 12, 0.18)',
+    bar: '#FFFFFF', barDim: 'rgba(255, 255, 255, 0.28)',
+  },
+};
+
+export function MonthlyWorkValueBanner({ jobs, monthKey, onOpenDetails, receivablesAccess = false, plan = 'free' }: { jobs: Job[]; monthKey: string; onOpenDetails: () => void; receivablesAccess?: boolean; plan?: Plan }) {
+  const card = CARD[plan];
   const [tooltipOpen, setTooltipOpen] = React.useState(false);
   const tooltipId = React.useId();
 
@@ -48,15 +76,14 @@ export function MonthlyWorkValueBanner({ jobs, monthKey, onOpenDetails, receivab
       onClick={onOpenDetails}
       // The same terracotta card as the phone overview (owner, 2026-10-20), in light and dark mode alike.
       className="xm-work relative flex cursor-pointer flex-col gap-3 rounded-2xl p-[18px] text-white sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-6"
-      style={{
-        background: 'radial-gradient(420px 220px at 100% 0%, rgba(230, 95, 43, 0.45), rgba(230, 95, 43, 0) 70%), linear-gradient(165deg, #9C3A17 0%, #A63F1B 55%, #B4471D 100%)',
-        boxShadow: 'inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 14px 30px rgba(120, 40, 12, 0.18)',
-      }}
+      data-plan={plan}
+      style={{ background: card.background, boxShadow: card.boxShadow }}
     >
       <ChristmasBanner />
       {/* The original mascot as a faint white shape on the right: decoration only. */}
       {/* Clipped in its own layer so the tooltip above the label is not cut off. */}
       <span className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl" aria-hidden="true">
+        {card.sheen && <span className="absolute inset-0" style={{ background: card.sheen }} />}
         <span className="xm-plain absolute -right-6 -top-4 opacity-[0.1] [filter:brightness(0)_invert(1)]">
           <Mascot mood="happy" action="hold-baht" animated={false} size={150} />
         </span>
@@ -68,6 +95,7 @@ export function MonthlyWorkValueBanner({ jobs, monthKey, onOpenDetails, receivab
         <div className="min-w-0">
           <div className="relative flex items-center gap-1.5">
             <p id="work-value-label" className="text-sm font-medium text-white/85">{withMonth(T("มูลค่างาน"), monthKey)}</p>
+            {card.badge && <span className="ml-1 inline-flex h-5 items-center rounded-full px-2 text-[11px] font-bold leading-none" style={card.badge}>{plan === 'pro' ? 'Pro' : 'Plus'}</span>}
             <button
               type="button"
               aria-label={tr("{0}คืออะไร", withMonth(T("มูลค่างาน"), monthKey))}
@@ -122,7 +150,7 @@ export function MonthlyWorkValueBanner({ jobs, monthKey, onOpenDetails, receivab
             aria-label={tr("ดูรายละเอียด{0} {1}", withMonth(T("มูลค่างาน"), monthKey), formatCurrency(current.value))}
             className="mt-0.5 block rounded-md text-left font-mono text-[30px] font-semibold leading-9 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white cursor-pointer"
           >
-            {formatCurrency(current.value)}
+            <span style={card.figure}>{formatCurrency(current.value)}</span>
           </button>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-4 gap-y-1">
             <p className="text-sm text-white/75">
@@ -143,7 +171,7 @@ export function MonthlyWorkValueBanner({ jobs, monthKey, onOpenDetails, receivab
                 className="w-3 rounded-t-[3px]"
                 style={{
                   height: `${Math.max(4, Math.round((point.value / maxValue) * 48))}px`,
-                  background: i === series.length - 1 ? '#FFFFFF' : 'rgba(255, 255, 255, 0.28)',
+                  background: i === series.length - 1 ? card.bar : card.barDim,
                 }}
               />
             ))}

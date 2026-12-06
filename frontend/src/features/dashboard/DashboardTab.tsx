@@ -10,7 +10,7 @@ import { motion } from 'motion/react';
 import { X } from 'lucide-react';
 import { IncomeExpenseChart } from './IncomeExpenseChart';
 import { MonthlyWorkValueBanner } from './MonthlyWorkValueBanner';
-import { OverviewBanners } from './OverviewBanners';
+import { BannerTicker } from './OverviewBanners';
 import { FinancialDetailsModal } from './FinancialDetailsModal';
 import JobPaymentDialog from '../jobs/JobPaymentDialog';
 import { useQuickUndo } from '../jobs/useQuickUndo';
@@ -892,8 +892,7 @@ export default function DashboardTab({
       {/* 1. Greeting + KPI cards -- share order-1 so this block never collides with the
           pre-existing Alert Zone below, which already owns order-2. */}
       <div className="order-1 flex flex-col gap-5">
-      {deskBanners && deskBanners.length > 0 && <OverviewBanners banners={deskBanners} />}
-      <MonthlyWorkValueBanner receivablesAccess={receivablesAccess} jobs={jobs} monthKey={selectedMonthKey} onOpenDetails={() => setBreakdownFilter('workValue')} />
+      <MonthlyWorkValueBanner receivablesAccess={receivablesAccess} jobs={jobs} monthKey={selectedMonthKey} plan={plan} onOpenDetails={() => setBreakdownFilter('workValue')} />
 
       <div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -1030,11 +1029,13 @@ export default function DashboardTab({
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.32, delay: 0.12 }}
-        className={`order-4 mt-6 grid grid-cols-1 gap-4${receivablesAccess ? ' lg:grid-cols-[1fr_320px]' : ''}`}
+        className={`order-4 mt-6 grid grid-cols-1 gap-4${receivablesAccess || deskBanners?.length ? ' lg:grid-cols-[1fr_320px]' : ''}`}
       >
         <IncomeExpenseChart jobs={jobs} expenses={expenses} settings={settings} monthKey={selectedMonthKey} />
 
-        {receivablesAccess && <div className={`${uiSurface} xm-card is-holly flex flex-col p-[18px]`}>
+        {(receivablesAccess || (deskBanners?.length)) && <div className="flex flex-col gap-4">
+        {deskBanners && deskBanners.length > 0 && <BannerTicker banners={deskBanners} />}
+        {receivablesAccess && <div className={`${uiSurface} xm-card is-holly flex flex-1 flex-col p-[18px]`}>
             <div className="mb-2.5 flex items-center gap-2.5">
               <div className="flex h-[34px] w-[34px] shrink-0 items-center justify-center" aria-hidden="true">
                 <Mascot mood="thinking" size={34} />
@@ -1117,6 +1118,7 @@ export default function DashboardTab({
                 </div>
               );
             })}
+        </div>}
         </div>}
       </motion.div>
 
