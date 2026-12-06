@@ -58,6 +58,11 @@ test('ติดต่อซัพพอร์ต (owner, 2026-12-04): the menu t
   const card = JSON.stringify(reply('ติดต่อซัพพอร์ต'));
   assert.match(card, /ติดต่อทีมงาน/);
   assert.ok(card.includes(encodeURIComponent('/feedback')), 'the button opens the แจ้งปัญหา page through LINE');
+  assert.ok(card.includes('line.me/R/ti/p/'), 'ติดต่อทีมงาน opens the support LINE account');
+  assert.match(card, /"label":"ติดต่อทีมงาน"/);
+  // Asked in a sentence (owner, 2026-12-07), it is the same small card, not an answer in words.
+  for (const text of ['ติดต่อทีมงานแจ้งปัญหายังไง', 'ติดต่อแอดมินยังไงครับ', 'อยากคุยกับทีมงาน', 'แจ้งปัญหาได้ที่ไหน', 'ขอช่องทางติดต่อทีมงานหน่อย']) assert.ok(isLineFeatureShortcut(text), text);
+  for (const text of ['ติดต่อลูกค้ายังไงดี', 'ค่าโทร 300', 'แจ้งปัญหาลูกค้าไม่จ่ายเงิน 5000 บาท ทำไงดี ทวงยังไงให้สุภาพและได้เงินเร็วที่สุด']) assert.equal(isLineFeatureShortcut(text), false, text);
   // ดูแพ็กเกจ, the tile's message, brings the plan cards in the chat.
   assert.ok(isLineFeatureShortcut('ดูแพ็กเกจ'));
   assert.ok(JSON.stringify(buildLineFeatureShortcut('ดูแพ็กเกจ', [], new Date('2026-12-04T03:00:00Z'))).includes(encodeURIComponent('/plans')), 'its buttons open the plans page');

@@ -59,7 +59,16 @@ function isPlansAsk(text: string): boolean {
   if (said.length > 60 || NOT_OUR_PLANS.test(said) || OWN_PLAN.test(said)) return false;
   return PLAN_WORD.test(said) || BARE_PLAN.test(said) || (PLAN_NAME.test(said) && PLAN_QUESTION.test(said));
 }
-const commandOf = (text: string) => (Object.prototype.hasOwnProperty.call(commands, normalize(text)) ? commands[normalize(text)] : isPlansAsk(text) ? 'plans' as const : undefined);
+// Asking how to reach the team in a sentence (owner, 2026-12-07: "ติดต่อทีมงานแจ้งปัญหายังไง" went to เลขา, which answered in
+// words; "ควรตอบให้กดแอดไลน์ซัพพอร์ต ... ช่องเล็กๆให้กด ติดต่อทีมงาน"): a short message that asks to contact a person on our side.
+const SUPPORT_WHO = /ติดต่อ(?:ทีม|แอดมิน|admin|ซัพพอร์ต|support|เจ้าหน้าที่|คน|เรา|ผู้ดูแล|ผู้พัฒนา|กระรอก)|คุยกับ(?:ทีม|แอดมิน|เจ้าหน้าที่|คน)|แจ้งปัญหา|ร้องเรียน|ซัพพอร์ต|callcenter|คอลเซ็นเตอร์/;
+const SUPPORT_HOW = /ยังไง|อย่างไร|ไง|ที่ไหน|ทางไหน|ได้ไหม|ได้มั้ย|ได้ป่ะ|ได้ปะ|ได้ยัง|หน่อย|ขอ|อยาก|ช่องทาง|เบอร์|ไลน์|line|อีเมล|email|ครับ|คับ|ค่ะ|คะ|$/;
+function isSupportAsk(text: string): boolean {
+  const said = normalize(text);
+  return said.length <= 50 && !/\d{3,}/.test(said) && SUPPORT_WHO.test(said) && SUPPORT_HOW.test(said);
+}
+const commandOf = (text: string) => (Object.prototype.hasOwnProperty.call(commands, normalize(text)) ? commands[normalize(text)] : isPlansAsk(text) ? 'plans' as const
+  : isSupportAsk(text) ? 'support' as const : undefined);
 
 const message = (label: string, text: string) => ({ type: 'action' as const, action: { type: 'message' as const, label, text } });
 
@@ -110,14 +119,20 @@ export function buildLineFeatureShortcut(
   // in the same thread (features/feedback).
   if (command === 'support') {
     const support = supportLineUrl();
+    // One short line, then a small card with one button (owner, 2026-12-07, like other LINE accounts: "ช่องเล็กๆให้กด ติดต่อทีมงาน").
+    if (support) return [
+      { type: 'text', text: 'แจ้งปัญหา สอบถาม หรือเสนอไอเดีย คุยกับทีมงานได้โดยตรงทาง LINE ซัพพอร์ตครับ กดปุ่มด้านล่างเพื่อเพิ่มเพื่อนแล้วพิมพ์ได้เลย' },
+      { type: 'flex', altText: 'ติดต่อทีมงานกระรอกตุนเงิน', contents: { type: 'bubble', size: 'kilo',
+        body: { type: 'box', layout: 'vertical', paddingAll: '12px', contents: [
+          { type: 'button', style: 'primary', color: C.accent, height: 'sm', action: { type: 'uri', label: 'ติดต่อทีมงาน', uri: support } },
+          ...secondaryLinkTo(lineAppLink('/feedback', 'แจ้งปัญหาในแอป')),
+        ] } } },
+    ];
     return lineCard({
       title: 'ติดต่อทีมงาน', subtitle: 'แจ้งปัญหา สอบถาม หรือเสนอไอเดีย', character: 'guide', altText: 'ติดต่อทีมงานซัพพอร์ต',
-      body: support
-        ? [paragraph('แตะปุ่มด้านล่างเพื่อแชทกับทีมงานซัพพอร์ตใน LINE โดยตรง'), ...secondaryLinkTo(lineAppLink('/feedback', 'แจ้งปัญหาในแอป'))]
-        : [paragraph('เล่าปัญหาหรือคำถามในหน้าแจ้งปัญหา ทีมงานจะตอบกลับในหน้าเดียวกัน'),
-          lineSection('คำถามเรื่องการใช้งานทั่วไป พิมพ์ถามเลขาในแชทนี้ได้ทันที')],
-      footer: support ? { label: 'แชทกับทีมงาน', uri: support } : lineAppLink('/feedback', 'แจ้งปัญหา'),
-      ...(support ? {} : { note: 'เปิดด้วยบัญชีที่คุณเชื่อมกับ LINE ไว้' }),
+      body: [paragraph('เล่าปัญหาหรือคำถามในหน้าแจ้งปัญหา ทีมงานจะตอบกลับในหน้าเดียวกัน'),
+        lineSection('คำถามเรื่องการใช้งานทั่วไป พิมพ์ถามเลขาในแชทนี้ได้ทันที')],
+      footer: lineAppLink('/feedback', 'แจ้งปัญหา'), note: 'เปิดด้วยบัญชีที่คุณเชื่อมกับ LINE ไว้',
     });
   }
   if (command === 'extras') {

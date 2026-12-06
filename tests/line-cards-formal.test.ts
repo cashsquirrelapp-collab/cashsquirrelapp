@@ -22,8 +22,8 @@ const cards = {
 // Finished records are slim slips (design B, owner 2026-11-15: "เอาแบบ B เลย"): no header, a colour strip for the kind.
 const slips = {
   jobSaved: A.buildJobSavedMessage({ id: 'j', name: 'งาน', client: 'ลูกค้า', value: 10000, received: 9700, status: 'done', whtRate: 3, whtAmount: 300 }, 1000),
-  expense: A.buildExpenseSavedMessage({ id: 'e', name: 'ค่าโฮสติ้ง', category: 'ค่าบริการ', amount: 850, date: '2026-10-22', note: '' }, 900),
 };
+const savedExpense = A.buildExpenseSavedMessage({ id: 'e', name: 'ค่าโฮสติ้ง', category: 'ค่าบริการ', amount: 850, date: '2026-10-22', note: '' }, 900);
 const palette = new Set(Object.values(LINE_CARD_COLORS).map(c => c.toUpperCase()));
 palette.add('#D6D3D1'); // the outline of secondary reminder buttons
 for (const theme of Object.values(LINE_CARD_THEMES)) for (const c of Object.values(theme)) palette.add(c.toUpperCase());
@@ -72,9 +72,7 @@ test('finished records are slim slips: no header, the strip red for money out an
     assert.match(json, /"text":"✓"/);
     assert.match(json, /คงเหลือเดือนนี้/);
   }
-  assert.equal(strip(slips.expense).backgroundColor, LINE_CARD_THEMES.expense.amount, 'money out: the app red');
   assert.equal(strip(slips.jobSaved).backgroundColor, LINE_CARD_THEMES.positive.amount, 'money in: the app green');
-  assert.match(JSON.stringify(slips.expense), /"text":"ค่าโฮสติ้ง · -฿ 850"/);
   assert.match(JSON.stringify(slips.jobSaved), /"text":"งาน · ลูกค้า"/, 'the job by name and client');
 });
 
@@ -99,4 +97,17 @@ test('without picture addresses the kind is written in words instead', async () 
     const card = lineCard({ title: 'บันทึกรายจ่ายแล้ว', altText: 'x', character: 'spent', body: [] }) as any;
     assert.match(JSON.stringify(card.contents.header), /"text":"รายจ่าย"/);
   } finally { process.env.APP_URL = saved; }
+});
+
+test('money cards (design B, 2026-12-07): a short red or green header saying บันทึกรายจ่าย / บันทึกรายรับ, every detail, palette colours only', () => {
+  const card = (savedExpense as any).contents;
+  const json = JSON.stringify(card);
+  assert.equal(card.header.backgroundColor, LINE_CARD_THEMES.expense.amount);
+  assert.equal(card.header.paddingTop, '10px', 'a short header');
+  assert.match(JSON.stringify(card.header), /"text":"บันทึกรายจ่าย"/);
+  assert.match(JSON.stringify(card.header), /"text":"บันทึกแล้ว"/);
+  for (const words of ['ค่าโฮสติ้ง', 'หมวดหมู่', 'ค่าบริการ', '22 ต.ค. 2569', 'คงเหลือเดือนนี้']) assert.ok(json.includes(words), words);
+  const colours = [...json.matchAll(/"(?:color|backgroundColor)":"(#[0-9A-Fa-f]{6})"/g)].map(m => m[1]);
+  for (const colour of colours) assert.ok(palette.has(colour.toUpperCase()), `${colour} is outside the palette`);
+  assert.ok(!json.includes('linearGradient'));
 });

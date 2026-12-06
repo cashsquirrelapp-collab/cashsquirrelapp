@@ -78,12 +78,12 @@ test('LINE: the receipt link opens the expense with its form, only for a safe id
   });
 });
 
-test('LINE: every saved-expense card carries ดูใบรับรองแทนใบเสร็จ above เปิดในแอป', () => {
+test('LINE: every saved-expense card carries แก้ไข and ดูใบรับรองแทนใบเสร็จ', () => {
   withAppUrl(() => {
     const message = buildExpenseSavedMessage({ id: 'exp-9', name: 'ค่าวิน', amount: 40, category: 'ค่าเดินทาง/น้ำมัน', date: '2026-12-06' } as never) as any;
     const text = JSON.stringify(message);
     assert.ok(text.includes('ดูใบรับรองแทนใบเสร็จ'));
-    assert.ok(text.indexOf('ดูใบรับรองแทนใบเสร็จ') < text.indexOf('เปิดในแอป'));
+    assert.ok(text.includes('"label":"แก้ไข"'));
     assert.ok(text.includes('expense=exp-9&receipt=1'));
     // A card without the second button looks as before.
     const plain = JSON.stringify(lineDoneCard({ kind: 'income', status: 'x', altText: 'x', rows: [{ name: 'a' }] }));

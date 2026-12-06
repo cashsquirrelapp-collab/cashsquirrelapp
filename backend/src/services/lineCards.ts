@@ -303,3 +303,61 @@ export function lineCard(opts: {
     styles: { header: { backgroundColor: theme.center }, body: { backgroundColor: C.white }, footer: { backgroundColor: C.white } },
   } };
 }
+
+/**
+ * A card for money in or out (owner, 2026-12-07, design B: "ชอบแบบ B"): a short header in the record's colour (green money in,
+ * red money out) that says what it records in words, บันทึกรายรับ / บันทึกรายจ่าย, with its status pill and the official
+ * squirrel small on the right; then the amount, the name and client, and every other detail as label · value rows ("มันต้อง
+ * รายงานทุกๆอย่าง ... หมวดหมู่"); then its buttons. The header stays small ("ไม่ต้องขอบใหญ่").
+ */
+export type MoneyKind = 'income' | 'expense';
+const MONEY = {
+  income: { color: '#12804F', words: 'บันทึกรายรับ', under: 'เงินเข้าบัญชี', pose: 'received' },
+  expense: { color: '#B3261E', words: 'บันทึกรายจ่าย', under: 'เงินออกจากบัญชี', pose: 'spent' },
+} as const;
+export type LineButton = { label: string; style: 'primary' | 'secondary'; flex?: number;
+  action: { type: 'postback'; data: string; displayText?: string } | { type: 'uri'; uri: string } | { type: 'message'; text: string } };
+export function lineMoneyCard(opts: {
+  kind: MoneyKind; tag: string; altText: string;
+  amount?: { label: string; value: string };
+  name?: string; client?: string;
+  rows: { label: string; value: string }[];
+  note?: string; buttons: LineButton[];
+  /** Buttons one under another (long labels such as ดูใบรับรองแทนใบเสร็จ). */ stack?: boolean;
+}): LineMessage {
+  const look = MONEY[opts.kind];
+  const mascot = lineAppLink(`/line/mascot-v6-${look.pose}.png`)?.uri;
+  const head = { type: 'box', layout: 'vertical', flex: 1, spacing: 'xs', justifyContent: 'center', contents: [
+    { type: 'box', layout: 'horizontal', spacing: 'sm', alignItems: 'center', contents: [
+      { type: 'text', text: look.words, size: 'md', weight: 'bold', color: C.white, flex: 0, wrap: false },
+      { type: 'box', layout: 'vertical', flex: 0, cornerRadius: '999px', backgroundColor: C.white, paddingStart: '8px', paddingEnd: '8px', paddingTop: '2px', paddingBottom: '2px',
+        contents: [{ type: 'text', text: opts.tag, size: 'xxs', weight: 'bold', color: look.color, wrap: false }] },
+    ] },
+    { type: 'text', text: look.under, size: 'xxs', color: ON_DARK.soft, wrap: false },
+  ] };
+  const rows = opts.rows.map(row => lineValueRow(row.label || 'รายละเอียด', row.value || '—', { bold: false }));
+  const named = opts.name || opts.client;
+  return { type: 'flex', altText: opts.altText.slice(0, 400), contents: {
+    type: 'bubble', size: 'mega',
+    header: { type: 'box', layout: 'horizontal', paddingStart: '18px', paddingEnd: '12px', paddingTop: '10px', paddingBottom: '10px', backgroundColor: look.color, alignItems: 'center', contents: [
+      head,
+      ...(mascot ? [{ type: 'image', url: mascot, size: '44px', aspectRatio: '1:1', aspectMode: 'fit', flex: 0 }] : []),
+    ] },
+    body: { type: 'box', layout: 'vertical', paddingAll: '18px', paddingTop: '14px', contents: [
+      ...(opts.amount ? [
+        { type: 'text', text: opts.amount.label, size: 'xs', color: C.muted, wrap: true },
+        { type: 'text', text: opts.amount.value, size: lineAmountSize(opts.amount.value), weight: 'bold', color: look.color, wrap: true },
+      ] : []),
+      ...(opts.name ? [{ type: 'text', text: excerpt(opts.name, 200), size: 'md', weight: 'bold', color: C.text, wrap: true, margin: opts.amount ? 'md' : 'none' }] : []),
+      ...(opts.client ? [{ type: 'text', text: excerpt(opts.client, 200), size: 'xs', color: C.muted, wrap: true }] : []),
+      ...((opts.amount || named) && rows.length ? [{ type: 'separator', color: C.border, margin: 'lg' }] : []),
+      ...rows,
+      ...(opts.note ? [{ type: 'separator', color: C.border, margin: 'lg' }, { type: 'text', text: opts.note, size: 'xxs', color: C.muted, wrap: true, margin: 'md' }] : []),
+    ] },
+    ...(opts.buttons.length ? { footer: { type: 'box', layout: opts.stack ? 'vertical' : 'horizontal', spacing: 'sm', paddingAll: '18px', paddingTop: '0px', contents: opts.buttons.map(button => ({
+      type: 'button', style: button.style, color: button.style === 'primary' ? C.accent : C.subtle, height: 'sm', ...(opts.stack ? {} : { flex: button.flex ?? 1 }),
+      action: { ...button.action, label: button.label },
+    })) } } : {}),
+    styles: { header: { backgroundColor: look.color }, body: { backgroundColor: C.white }, footer: { backgroundColor: C.white } },
+  } };
+}

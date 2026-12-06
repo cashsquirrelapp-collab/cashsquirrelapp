@@ -1,5 +1,5 @@
 import { aiQuestionMessage, pendingAiQuestions } from '../services/lineAiQuestions.js';
-import { documentCharacter, lineAppLink, lineCard, lineKindWords, lineValueRow, LINE_CARD_COLORS, type DoneKind, type LineCardCharacter } from '../services/lineCards.js';
+import { documentCharacter, lineAppLink, lineCard, lineKindWords, lineMoneyCard, lineValueRow, LINE_CARD_COLORS, type DoneKind, type LineCardCharacter } from '../services/lineCards.js';
 import type { LineMessage } from '../services/line.js';
 import type { AssistantCard } from './types.js';
 import { formatTHB } from './moneyChart.js';
@@ -219,7 +219,7 @@ function kindCharacter(card: { title: string }): LineCardCharacter {
   return kind === 'expense' ? 'spent' : kind === 'income' ? 'received' : kind === 'job' ? 'working' : 'review';
 }
 const NAME_LABELS = ['งาน', 'ชื่องาน', 'รายการ', 'ชื่อรายการ'];
-const AMOUNT_LABELS = ['จำนวนเงิน', 'ยอดรับ', 'ยอดเงิน'];
+const AMOUNT_LABELS = ['จำนวนเงิน', 'ยอดรับ', 'ยอดเงิน', 'รับครั้งนี้', 'รับแล้ว'];
 
 function confirmationMessage(card: ConfirmationCard, context: ReplyContext): LineMessage {
   if (!card.changes.length || card.changes.length > CONFIRM_MAX_ROWS || card.title.length > CONFIRM_MAX_TEXT
@@ -236,6 +236,26 @@ function confirmationMessage(card: ConfirmationCard, context: ReplyContext): Lin
   const others = card.changes.filter(row => row !== name && row !== client && row !== amount && !/^\s*[—–-]?\s*$/.test(row.value || ''))
     .map(row => ({ ...row, value: /^\d{4}-\d{2}-\d{2}$/.test(row.value.trim()) ? fullThaiDate(row.value) : row.value }));
   const C = LINE_CARD_COLORS;
+  // Money in or out (owner, 2026-12-07, design B): a short header saying บันทึกรายรับ / บันทึกรายจ่าย, every detail, and
+  // แก้ไข beside ยืนยัน: it opens the card in the app's chat when there is a link, otherwise asks เลขา to change it.
+  if (kind === 'expense' || kind === 'income') {
+    const label = name?.value || card.title;
+    const money = lineMoneyCard({
+      kind, tag: 'รอยืนยัน', altText: `รอยืนยัน: ${kind === 'income' ? 'บันทึกรายรับ' : 'บันทึกรายจ่าย'} ${label}${amount ? ` ${amount.value}` : ''}`,
+      ...(amount ? { amount: { label: amount.label, value: amount.value } } : {}),
+      name: name?.value, client: client?.value && client.value !== '-' ? client.value : undefined,
+      rows: [{ label: 'ประเภท', value: card.title }, ...others],
+      note: 'ยืนยันภายใน 30 นาที ถ้ารายการถูกแก้จากที่อื่นก่อน ระบบจะไม่เขียนทับ',
+      buttons: [
+        { label: 'ยกเลิก', style: 'secondary', action: { type: 'postback', data: `ai:cancel:${card.id}`, displayText: 'ยกเลิกรายการ' } },
+        { label: 'แก้ไข', style: 'secondary', action: context.continueLink
+          ? { type: 'uri', uri: context.continueLink.uri }
+          : { type: 'message', text: `ขอแก้ไขรายการ “${label.slice(0, 80)}”` } },
+        { label: 'ยืนยัน', style: 'primary', flex: 2, action: { type: 'postback', data: `ai:confirm:${card.id}`, displayText: 'ยืนยันรายการ' } },
+      ],
+    }) as Extract<LineMessage, { type: 'flex' }>;
+    return new TextEncoder().encode(JSON.stringify(money.contents)).length <= CONFIRM_MAX_BYTES ? money : confirmationPreview(card, context);
+  }
   const character = kindCharacter(card);
   const message = lineCard({
     title: lineKindWords(character), subtitle: card.title, tag: 'รอยืนยัน', character, compact: true,
@@ -544,7 +564,7 @@ function talkBubbles(lines: string[], now: Date, max: number): string[] {
 type ConfirmCardLike = Extract<AssistantCard, { kind: 'confirm' }>;
 const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 /** "2026-12-06" → "6 ธ.ค. 2569". */
-function fullThaiDate(value: string): string {
+export function fullThaiDate(value: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
   return match ? `${Number(match[3])} ${THAI_MONTHS[Number(match[2]) - 1] ?? ''} ${Number(match[1]) + 543}` : value;
 }

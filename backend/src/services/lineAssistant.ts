@@ -30,7 +30,8 @@ import { parseLineDocumentRequest, findLineDocuments, buildLineDocumentMessages 
 import { buildLineCashSummary, lineCashPosition, type LineCashPosition } from './lineCashSummary.js';
 import { monthlyProfitSummary } from '../../../shared/monthlySummary.js';
 import type { CashOpening } from '../../../shared/cashBalance.js';
-import { type LineCardCharacter, lineCard, lineDoneCard, lineJobItem, lineValueRow, lineSection, lineDivider, lineAppLink, lineReceiptLink, LINE_CARD_COLORS as C, MAX_LINE_ITEMS } from './lineCards.js';
+import { type LineCardCharacter, lineCard, lineDoneCard, lineJobItem, lineValueRow, lineSection, lineDivider, lineAppLink, lineReceiptLink, lineMoneyCard, LINE_CARD_COLORS as C, MAX_LINE_ITEMS } from './lineCards.js';
+import { fullThaiDate } from '../ai/lineFormat.js';
 import { checkLinkedAccountWriteAccess } from './linkedAccountAccess.js';
 import { decodeDueAction, handleDueAction, handleDuePartialText } from './lineDuePayments.js';
 import { handleDueDraftText } from './lineCollectionDraft.js';
@@ -1034,13 +1035,24 @@ export function computeMonthNetForUser(user: UserRow, extraJob?: JobRow, extraEx
 // at a glance. No specific-record deep link yet (only jobs support ?job=<id> in App.tsx), so the
 // card confirms the saved expense without adding a navigation button.
 export function buildExpenseSavedMessage(expense: Expense, monthNet?: number): LineMessage {
-  // A saved expense is a slim red slip (design B, owner 2026-11-15).
-  return lineDoneCard({
-    kind: 'expense', status: 'บันทึกรายจ่ายแล้ว', altText: `บันทึกรายจ่าย \"${expense.name}\" สำเร็จแล้วครับ`,
-    rows: [{ name: `${expense.name} · -${formatCurrency(expense.amount)}`, lines: [`หมวด ${expense.category}`] }],
-    extra: monthNet != null ? [{ label: 'คงเหลือเดือนนี้', value: formatCurrency(Math.max(0, monthNet)), color: C.positive }] : undefined,
-    action: lineReceiptLink(expense.id),
-    footer: lineAppLink('/incomeExpense', 'เปิดในแอป'),
+  // Design B for money (owner, 2026-12-07): บันทึกรายจ่าย with its บันทึกแล้ว pill, every detail, and แก้ไข opening it in the app.
+  const extra = expense as Expense & { account?: string };
+  const rows = [
+    { label: 'หมวดหมู่', value: expense.category || '—' },
+    ...(expense.date ? [{ label: 'วันที่', value: fullThaiDate(expense.date) }] : []),
+    ...(extra.account ? [{ label: 'จ่ายจากบัญชี', value: String(extra.account) }] : []),
+    ...(expense.note ? [{ label: 'หมายเหตุ', value: expense.note }] : []),
+    ...(monthNet != null ? [{ label: 'คงเหลือเดือนนี้', value: formatCurrency(Math.max(0, monthNet)) }] : []),
+  ];
+  const edit = expense.id ? lineAppLink(`/incomeExpense?expense=${encodeURIComponent(expense.id)}`, 'แก้ไข') : lineAppLink('/incomeExpense', 'แก้ไข');
+  const receipt = lineReceiptLink(expense.id);
+  return lineMoneyCard({
+    kind: 'expense', tag: 'บันทึกแล้ว', altText: `บันทึกรายจ่าย "${expense.name}" ${formatCurrency(expense.amount)} แล้ว`,
+    amount: { label: 'จำนวนเงิน', value: formatCurrency(expense.amount) }, name: expense.name, rows, stack: true,
+    buttons: [
+      ...(edit ? [{ label: 'แก้ไข', style: 'primary' as const, action: { type: 'uri' as const, uri: edit.uri } }] : []),
+      ...(receipt ? [{ label: receipt.label, style: 'secondary' as const, action: { type: 'uri' as const, uri: receipt.uri } }] : []),
+    ],
   });
 }
 

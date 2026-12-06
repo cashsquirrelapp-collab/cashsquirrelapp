@@ -789,14 +789,19 @@ export function createToolbox(context: ToolContext) {
           if (!Number.isFinite(amount) || amount <= 0) return fail('ต้องระบุยอดที่ได้รับ');
           if (amount >= net) return fail('ยอดนี้เท่ากับหรือเกินยอดที่ต้องรับ ให้บันทึกเป็นรับครบแทน');
           const record = { ...job, status: 'partial', received: amount, pending: roundMoney(Math.max(0, net - amount)), paymentStatus: 'partial', depositDate: date, depositAmount: amount, lastActivityAt: new Date().toISOString() };
-          return propose('record_payment', job, record, 'บันทึกรับเงินบางส่วน', [{ label: 'งาน', value: job.name }, { label: 'รับแล้ว', value: baht(amount) }, { label: 'คงเหลือ', value: baht(record.pending) }, { label: 'วันที่รับ', value: thaiDate(date) }]);
+          return propose('record_payment', job, record, 'บันทึกรับเงินบางส่วน', [{ label: 'งาน', value: job.name }, { label: 'ลูกค้า', value: job.client || '-' }, { label: 'รับแล้ว', value: baht(amount) }, { label: 'คงเหลือ', value: baht(record.pending) }, { label: 'วันที่รับ', value: thaiDate(date) },
+            { label: 'มูลค่างาน', value: baht(job.value || 0) }, { label: 'สถานะงาน', value: 'ได้รับมัดจำแล้ว' }]);
         }
         const record = { ...job, status: 'done', received: net, pending: 0, paymentStatus: 'paid', payDate: date, ...finishedStageQuietly(job, date), lastActivityAt: new Date().toISOString() };
         // The slip shows this receipt; a deposit received earlier is listed apart (2026-10-24: "ยอดรับ ฿29,100" for a ฿19,100 slip).
         const money = already > 0
           ? [{ label: 'รับครั้งนี้', value: baht(roundMoney(net - already)) }, { label: 'รับรวมทั้งงาน', value: `${baht(net)} (รับไว้ก่อน ${baht(already)})` }]
           : [{ label: 'ยอดรับ', value: baht(net) }];
-        return propose('record_payment', job, record, 'บันทึกรับเงินครบ', [{ label: 'งาน', value: job.name }, { label: 'ลูกค้า', value: job.client || '-' }, ...money, { label: 'วันที่รับ', value: thaiDate(date) }]);
+        // Every detail a money-in card reports (owner, 2026-12-07: "มันต้องรายงานทุกๆอย่าง"): the job's value and its withholding.
+        const wht = job.whtRate || 0;
+        return propose('record_payment', job, record, 'บันทึกรับเงินครบ', [{ label: 'งาน', value: job.name }, { label: 'ลูกค้า', value: job.client || '-' }, ...money, { label: 'วันที่รับ', value: thaiDate(date) },
+          { label: 'มูลค่างาน', value: baht(job.value || 0) }, { label: 'หัก ณ ที่จ่าย', value: wht ? `${wht}% (${baht(whtAmountFor(job.value || 0, wht))})` : 'ไม่มี' },
+          ...(job.type ? [{ label: 'ประเภทงาน', value: String(job.type) }] : []), { label: 'สถานะงาน', value: 'จ่ายครบแล้ว' }]);
       }
       case 'propose_edit_job': {
         const job = findJob(args.job_id);
