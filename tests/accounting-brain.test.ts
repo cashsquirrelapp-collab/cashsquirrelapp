@@ -318,7 +318,8 @@ test('prompt: without the accounting slot the prompt is byte-identical to the ap
   // secretary-v40 (owner, 2026-12-05): กู/มึง back also when the learned TALK STYLE says the user usually talks that way; a chosen TALK MODE decides instead; both prompts recaptured.
   // secretary-v41 (owner, 2026-12-05): LINE TALK asks for one tidy message, a closing question as its own last line; LINE prompt recaptured.
   // secretary-v43 (owner, 2026-12-06): facts about one thing as a sentence then one line each, not a paragraph; both prompts recaptured.
-  const v30 = ['7bcaebb3a1d16edd338d63711f46e46b0b06aed35cf853239d3b35da005a0965', '1bcb669e7e47ef53e0a09f36edf7525a2ce541fd301674ab45b70930aa2c0a42'];
+  // secretary-v44 (owner, 2026-12-06): LINE TALK records a thing and its price at once and never writes the card mark; LINE prompt recaptured.
+  const v30 = ['7bcaebb3a1d16edd338d63711f46e46b0b06aed35cf853239d3b35da005a0965', '851e8f563cb5bb4bda693bfadea5bbf73e7029686de92da3dc383a5e7337e21d'];
   slots.forEach((slot, index) => assert.equal(createHash('sha256').update(buildSystemPrompt(slot)).digest('hex'), v30[index]));
   const withAccounting = buildSystemPrompt({ ...slots[0], accounting: 'REF' });
   assert.match(withAccounting, /ACCOUNTING REFERENCE \(selected for this message; general information with sources, not a ruling\)\n\nREF\n\nACCOUNT CONTEXT/);

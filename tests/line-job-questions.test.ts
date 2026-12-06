@@ -157,3 +157,26 @@ test('the words people use for part payment and instalments are read, and an ins
   assert.deepEqual([parts.jobPaymentStatus, (parts as any).jobInstallmentCount, parts.jobValue, parts.jobName], ['installment', 3, 20000, 'ออกแบบเว็บ']);
   assert.deepEqual([parseLineJobRequest('บันทึกงาน ออกแบบเว็บ 20000 มัดจำ 5000')!.jobReceivedAmount, parseLineJobRequest('บันทึกงาน ออกแบบเว็บ 20000 มัดจำ 5000')!.jobPaymentStatus], [5000, 'partial']);
 });
+
+test('"รายจ่าย" alone after เลขา asked whether to record it uses what the user said just before (owner, 2026-12-06)', async () => {
+  const { user, say, calls } = chat();
+  user.notif_settings = { chatHistoryUpdatedAt: new Date().toISOString(), chatHistory: [
+    { role: 'user', text: 'ข้าวมันไก่ทอด 55', at: new Date().toISOString() } as any,
+    { role: 'assistant', text: 'เก็บเป็นรายจ่ายไหมครับ', at: new Date().toISOString() } as any,
+  ] } as any;
+  await say('รายจ่าย');
+  const draft = (user.notif_settings as any).pendingExpenseDraft?.draft;
+  assert.equal(draft?.name, 'ข้าวมันไก่ทอด');
+  assert.equal(draft?.amount, 55);
+  assert.equal(draft?.category, 'อาหาร/รับรองลูกค้า');
+  assert.deepEqual(calls, []);
+});
+
+test('the owner’s words straight away: "กระเพราะ 50 บาท" is the กะเพรา expense, no AI', async () => {
+  const { user, say, calls } = chat();
+  await say('กระเพราะ 50 บาท');
+  const draft = (user.notif_settings as any).pendingExpenseDraft?.draft;
+  assert.equal(draft?.name, 'กะเพรา');
+  assert.equal(draft?.amount, 50);
+  assert.deepEqual(calls, []);
+});

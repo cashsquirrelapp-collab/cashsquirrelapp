@@ -1364,6 +1364,21 @@ export function lineHelloReply(text: string): string | null {
   return casual ? 'หวัดดี 😆 วันนี้จดอะไรดี' : 'สวัสดีครับ 😊 มีอะไรให้ช่วยไหมครับ';
 }
 
+/** The expense in the user's last message of the short history ("กะเพรา 50 บาท"), with its name and amount. */
+function earlierExpense(history: { role: string; text: string }[] | undefined): Pick<ClassifyResult, 'expenseName' | 'expenseAmount' | 'expenseCategory'> | null {
+  const last = [...(history ?? [])].reverse().find(entry => entry.role === 'user')?.text?.trim();
+  if (!last || last.length > 120) return null;
+  const read = parseLineQuickDraft(last);
+  if (read?.intent === 'add_expense' && read.expenseName && read.expenseAmount) {
+    return { expenseName: read.expenseName, expenseAmount: read.expenseAmount, ...(read.expenseCategory ? { expenseCategory: read.expenseCategory } : {}) };
+  }
+  const answer = answerExpenseQuestion('name', last, {} as ExpenseDraft);
+  if (!answer?.name || !answer.amount) return null;
+  // Only a name that reads as spending: "ออกแบบโลโก้ 5000" said before is a job, not this expense.
+  const category = guessExpenseCategory(answer.name);
+  return category ? { expenseName: answer.name, expenseAmount: answer.amount, expenseCategory: category } : null;
+}
+
 export async function handleAssistantMessage(
   lineUserId: string,
   text: string,
@@ -1723,6 +1738,12 @@ async function handleAssistantMessageInner(
   }
 
   if (result.intent === 'add_expense') {
+    // "รายจ่าย" alone, answering เลขา's "เก็บเป็นรายจ่ายไหม": the expense the user told a moment ago, not an empty card
+    // (owner, 2026-12-06, a screenshot: "กระเพราะ 50 บาท" → "รายจ่าย" → a card with no name and no amount).
+    if (quickDraft.freshDraft && result.expenseName === undefined && result.expenseAmount === undefined) {
+      const said = earlierExpense(recentHistory);
+      if (said) Object.assign(result, said);
+    }
     // Same merge-onto-earlier-draft pattern as add_job above -- a field this message provides
     // always overrides the stored one, but a field it doesn't mention keeps its earlier value.
     const merged: ExpenseDraft = {

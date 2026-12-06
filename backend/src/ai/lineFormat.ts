@@ -232,7 +232,9 @@ function confirmationMessage(card: ConfirmationCard, context: ReplyContext): Lin
   const name = card.changes.find(row => NAME_LABELS.includes(row.label));
   const client = card.changes.find(row => row.label === 'ลูกค้า');
   const amount = kind === 'expense' || kind === 'income' ? card.changes.find(row => AMOUNT_LABELS.includes(row.label)) : undefined;
-  const others = card.changes.filter(row => row !== name && row !== client && row !== amount);
+  // Owner, 2026-12-06 (a screenshot: "วันที่ 2026-12-06", "หมายเหตุ —"): dates read the Thai way, empty rows are left off.
+  const others = card.changes.filter(row => row !== name && row !== client && row !== amount && !/^\s*[—–-]?\s*$/.test(row.value || ''))
+    .map(row => ({ ...row, value: /^\d{4}-\d{2}-\d{2}$/.test(row.value.trim()) ? fullThaiDate(row.value) : row.value }));
   const C = LINE_CARD_COLORS;
   const character = kindCharacter(card);
   const message = lineCard({
@@ -541,6 +543,11 @@ function talkBubbles(lines: string[], now: Date, max: number): string[] {
 // all the same kind, and three buttons: บันทึกทั้งหมด, ดูทีละใบ (the separate cards, to change one) and ยกเลิกทั้งหมด.
 type ConfirmCardLike = Extract<AssistantCard, { kind: 'confirm' }>;
 const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+/** "2026-12-06" → "6 ธ.ค. 2569". */
+function fullThaiDate(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  return match ? `${Number(match[3])} ${THAI_MONTHS[Number(match[2]) - 1] ?? ''} ${Number(match[1]) + 543}` : value;
+}
 function shortThaiDate(value: string, now: Date): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
   if (!match) return value;

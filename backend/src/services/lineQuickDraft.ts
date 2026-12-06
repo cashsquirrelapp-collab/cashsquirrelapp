@@ -4,7 +4,7 @@ import { validateChanges } from '../../../shared/validation.js';
 import { roundMoney, whtAmountFor } from '../../../shared/wht.js';
 import type { ClassifyResult, ExpenseDraft, JobDraft } from './lineAssistant.js';
 import { AMOUNT_WORD, LINE_MONEY, normalizeLineText, readMoney, splitClientWork } from './lineDocumentDraft.js';
-import { parseThaiDate } from './lineJobQuestions.js';
+import { everydayName, parseThaiDate } from './lineJobQuestions.js';
 
 export interface LineQuickDraftContext {
   // The caller supplies only drafts that have passed its existing expiry/access checks.
@@ -46,6 +46,9 @@ const expenseKeywords: Record<string, string> = Object.fromEntries([
   [['ค่าไฟ', 'ค่าน้ำ', 'ค่าเน็ต', 'ค่าอินเทอร์เน็ต', 'ค่าโทรศัพท์'], 'ค่าบริการ/สาธารณูปโภค'],
   [['จ้างงานต่อ'], 'จ้างงานต่อ (Outsource)'],
 ].flatMap(([names, category]) => (names as string[]).map(name => [name, category as string])));
+
+/** Words of work, so "รีวิวร้านอาหาร 3000" or "ถ่ายเมนูกาแฟ 5000" (a job about food) is not read as spending. */
+const WORK_WORDS = /ถ่าย|รีวิว|ออกแบบ|ตัดต่อ|งาน|สอน|โปรเจ|คลิป|ลูกค้า|ให้|ทำ|เขียน|แต่ง|ไลฟ์|โพสต์|ป้าย|เมนู|โลโก้|ร้าน|แบรนด์|คอนเทนต์|content|วิดีโอ|วีดีโอ|ภาพ|รูป|จ้าง|ขาย|รับ/i;
 
 function safeName(name: string): boolean {
   return name.length > 0 && name.length <= 500 && !/[\d.,+\-−*/฿]|ไม่|ยัง|รับเงิน|มัดจำ|จะ|รวม|เหลือ|บาท|ยอด/.test(name);
@@ -204,6 +207,17 @@ function parseUndated(input: string, context: LineQuickDraftContext): LineQuickD
   if (bare && Object.prototype.hasOwnProperty.call(expenseKeywords, bare[1].trim())) {
     const value = amount(bare[2]);
     return value === null ? null : expenseResult(bare[1].trim(), value, context);
+  }
+  // Food and fares said bare with an amount ("กะเพรา 50 บาท", "ข้าวมันไก่ 50", "แท็กซี่ 120") are spending, never a job
+  // (owner, 2026-12-06, a screenshot: "กระเพราะ 50 บาท" was chatted about, then asked "เก็บเป็นรายจ่ายไหม", then an empty
+  // card). The common misspellings of กะเพรา are written the usual way.
+  if (bare && !context.pendingJob) {
+    const name = everydayName(bare[1].trim());
+    const category = guessExpenseCategory(name);
+    const value = amount(bare[2]);
+    if (value !== null && (category === 'อาหาร/รับรองลูกค้า' || category === 'ค่าเดินทาง/น้ำมัน') && [...name].length <= 40 && !NOT_A_NAME.test(name) && !WORK_WORDS.test(name) && value <= 50_000) {
+      return expenseResult(name, value, context);
+    }
   }
   if (Object.prototype.hasOwnProperty.call(expenseKeywords, text)) return expenseResult(text, undefined, context);
   // A short answer is meaningful only with one active draft of the matching type.

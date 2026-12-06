@@ -331,10 +331,22 @@ export function nextExpenseQuestion(draft: ExpenseDraft): ExpenseQuestion | null
   return null;
 }
 
+/** "กระเพราะ", "กระเพรา", "กะเพา" → "กะเพรา"; a few particles after a short answer ("กะเพราไง") go. */
+export function everydayName(name: string): string {
+  return name.replace(/(?:กระ|กะ)เพ(?:รา|า)ะ?/g, 'กะเพรา').replace(/\s*(?:ไง|นะ|นะครับ|นะคะ|ครับ|ค่ะ|คะ|จ้า|จ้ะ|สิ|เลย)$/, '').trim();
+}
+
 export function answerExpenseQuestion(question: ExpenseQuestion, input: string, draft: ExpenseDraft, own: readonly string[] = []): Partial<ExpenseDraft> | null {
   const text = tidy(input);
   if (!text || text.length > 300) return null;
-  if (question === 'name') return plainAnswer(text, 120) ? { name: text } : null;
+  // The name and the amount said together ("กะเพรา 50 บาท") answer both, whichever was asked (owner, 2026-12-06).
+  const both = new RegExp(`^(.+?)\\s*(?:฿\\s*)?(${LINE_MONEY})\\s*(?:บาท|\\.-)?$`, 'u').exec(text);
+  const bothName = both ? everydayName(both[1]) : '';
+  const bothAmount = both ? readMoney(both[2]) : null;
+  if (both && bothAmount && bothAmount > 0 && bothName && plainAnswer(bothName, 120) && !/^(?:ยอด|จำนวน(?:เงิน)?|ราคา)$/.test(bothName)) {
+    return { name: bothName, amount: bothAmount };
+  }
+  if (question === 'name') { const name = everydayName(text); return name && plainAnswer(name, 120) ? { name } : null; }
   if (question === 'amount') {
     const match = new RegExp(`^(?:ยอด|จำนวน(?:เงิน)?|ราคา)?\\s*(?:฿\\s*)?(${LINE_MONEY})\\s*(?:บาท|\\.-)?$`, 'u').exec(text);
     const amount = match ? readMoney(match[1]) : null;
