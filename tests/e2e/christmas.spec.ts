@@ -79,7 +79,7 @@ for (const { width, height, mode } of [{ width: 390, height: 844, mode: 'light' 
     await appRoutes(page);
     await page.setViewportSize({ width, height });
     await page.goto('/dashboard');
-    await expect(page.locator('.ksm-net')).toBeVisible();
+    await expect(page.locator('.ksm-start')).toBeVisible(); // หน้าแรก since 2026-12-06
     await page.clock.runFor(3000);
     await expect(page.locator('.xm-p-santa')).toBeVisible();
     await expect(page.locator('.xm-phone')).toBeVisible();

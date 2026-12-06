@@ -1190,7 +1190,7 @@ test('mobile shell: top bar, bottom bar with the squirrel add button, tools scre
  await page.goto('/');
  const nav=page.getByRole('navigation',{name:'เมนูหลัก'});
  await expect(nav.getByRole('button')).toHaveCount(5);
- await expect(nav.getByRole('button',{name:'ภาพรวม',exact:true})).toHaveAttribute('aria-current','page');
+ await expect(nav.getByRole('button',{name:'หน้าแรก',exact:true})).toHaveAttribute('aria-current','page');
  await expect(page.getByRole('button',{name:'เปิดเมนู'})).toHaveCount(0); // the old hamburger drawer is gone on phones
  // tabs
  await nav.getByRole('button',{name:'งาน',exact:true}).click();
@@ -1201,7 +1201,10 @@ test('mobile shell: top bar, bottom bar with the squirrel add button, tools scre
  await expect(nav.getByRole('button',{name:'รอรับ',exact:true})).toHaveCount(0);
  // the menu (2026-10-23 design): the page title เมนู, a search, and only the tools this account can open; one group
  // open at a time, and every tool goes to its real page
- await nav.getByRole('button',{name:'เมนู',exact:true}).click();
+ // เมนู left the bar (owner, 2026-12-06): หน้าแรก's ทั้งหมด tile opens it
+ await expect(nav.getByRole('button',{name:'เมนู',exact:true})).toHaveCount(0);
+ await nav.getByRole('button',{name:'หน้าแรก',exact:true}).click();
+ await page.getByRole('button',{name:'ทั้งหมด',exact:true}).click();
  const tools=page.getByRole('region',{name:'เครื่องมือทั้งหมด'});
  await expect(tools.getByRole('heading',{name:'เมนู',exact:true})).toBeVisible();
  await tools.getByText('LINE และเลขากระรอก',{exact:true}).click();
@@ -1215,7 +1218,7 @@ test('mobile shell: top bar, bottom bar with the squirrel add button, tools scre
  await tools.getByPlaceholder(/ค้นหา เช่น/).fill('เอกสาร');
  await tools.getByRole('button',{name:/^เอกสาร/}).first().click();
  await expect(page.getByRole('heading',{name:'เอกสาร',exact:true})).toBeVisible();
- await expect(nav.getByRole('button',{name:'เมนู',exact:true})).toHaveAttribute('aria-current','page');
+ await expect(nav.getByRole('button',{name:'หน้าแรก',exact:true})).toHaveAttribute('aria-current','page'); // pages from the menu sit under หน้าแรก
  // on เอกสาร the centre button issues a document (owner, 2026-11-03); on every other page it adds a job
  await expect(nav.getByRole('button',{name:'ออกเอกสาร',exact:true})).toBeVisible();
  await expect(nav.getByRole('button',{name:'เพิ่มงาน',exact:true})).toHaveCount(0);
@@ -1231,7 +1234,7 @@ test('mobile shell: top bar, bottom bar with the squirrel add button, tools scre
  await expect(value).toHaveValue('1,000');
  await page.keyboard.press('Escape');
  // light / dark flips straight away, no dialog
- await nav.getByRole('button',{name:'ภาพรวม',exact:true}).click();
+ await nav.getByRole('button',{name:'หน้าแรก',exact:true}).click();
  const html=page.locator('html');
  const startedDark=await html.evaluate(el=>el.classList.contains('dark')); // the app follows the time of day until told otherwise
  const toggle=(toDark:boolean)=>page.getByRole('button',{name:toDark?'เปลี่ยนเป็นโหมดมืด':'เปลี่ยนเป็นโหมดสว่าง'});
@@ -1266,7 +1269,9 @@ test('mobile overview and add-job sheet follow the design and stay wired to the 
  await page.setViewportSize({width:390,height:844});
  await page.goto('/');
  const nav=page.getByRole('navigation',{name:'เมนูหลัก'});
- // overview: one summary card, the receivables notice, four shortcuts
+ // the figures live on การเงิน (owner, 2026-12-06); หน้าแรก has banners and the menu grid
+ await nav.getByRole('button',{name:'การเงิน',exact:true}).click();
+ await expect(nav.getByRole('button',{name:'การเงิน',exact:true})).toHaveAttribute('aria-current','page');
  const summary=page.getByRole('region',{name:'สรุปเงินของเดือน'});
  // the Bold-header layout: net profit leads; received, all expenses and work value in three columns under it
  await expect(summary.locator('.ksm-hero')).toContainText('กำไรสุทธิ');
@@ -1285,7 +1290,7 @@ test('mobile overview and add-job sheet follow the design and stay wired to the 
  await expect(summary.getByText(/^มูลค่างาน/)).toBeVisible();
  await expect(summary.getByText('ยอดเงินปัจจุบัน')).toHaveCount(0); // it closes the statement net profit opens
  await expect(page.getByRole('heading',{name:'รายการล่าสุด'})).toBeVisible();
- await expect(page.getByRole('region',{name:'ทางลัดทำรายการ'}).getByRole('button')).toHaveCount(4);
+ await expect(page.getByRole('region',{name:'ทางลัดทำรายการ'})).toHaveCount(0); // the record buttons moved to หน้าแรก
  // the month pill opens the month chooser, which drives the same month state as before
  const month=page.getByRole('button',{name:/ช่วงเวลาที่แสดง/});
  const shown=await month.innerText();
@@ -1297,14 +1302,12 @@ test('mobile overview and add-job sheet follow the design and stay wired to the 
  await month.click();
  await chooser.getByRole('button',{name:'กลับมาเดือนนี้'}).click();
  await expect(month).toHaveText(shown);
- // "เพิ่มเติม" is a sheet with its destinations and the way to every tool; savings goals are not open to every account yet
- await page.getByRole('button',{name:'เพิ่มเติม',exact:true}).click();
- const more=page.getByRole('dialog',{name:'ทำรายการเพิ่มเติม'});
- await expect(more.getByRole('button',{name:/ออกเอกสาร|ปฏิทิน/})).toHaveCount(2);
- await expect(more.getByRole('button',{name:/เป้าหมายออม/})).toHaveCount(0);
- await more.getByRole('button',{name:'เครื่องมือทั้งหมด'}).click();
+ // หน้าแรก: the two record buttons, and ทั้งหมด opens every tool
+ await nav.getByRole('button',{name:'หน้าแรก',exact:true}).click();
+ await expect(page.getByRole('region',{name:'ทางลัดทำรายการ'}).getByRole('button')).toHaveCount(2);
+ await page.getByRole('button',{name:'ทั้งหมด',exact:true}).click();
  await expect(page.getByRole('region',{name:'เครื่องมือทั้งหมด'})).toBeVisible();
- await nav.getByRole('button',{name:'ภาพรวม',exact:true}).click();
+ await nav.getByRole('button',{name:'หน้าแรก',exact:true}).click();
  await page.getByRole('button',{name:/^เงินรอรับ/}).click();
  await expect(page.getByRole('heading',{name:'เงินรอรับ',exact:true})).toBeVisible();
  // every page has the overview's terracotta bar now (owner, 2026-10-20), with the wordmark in it
@@ -1421,7 +1424,7 @@ test('mobile jobs and receivables follow the design; every job action is still r
  await expect(page.getByRole('dialog',{name:'แก้ไขงาน'})).toBeVisible();
  await page.keyboard.press('Escape');
  // receivables: month card, two scopes, one card per outstanding amount (opened from the overview's card)
- await nav.getByRole('button',{name:'ภาพรวม',exact:true}).click();
+ await nav.getByRole('button',{name:'หน้าแรก',exact:true}).click();
  await page.getByRole('button',{name:/^เงินรอรับ/}).click();
  await expect(page.getByRole('heading',{name:'เงินรอรับ',exact:true})).toBeVisible();
  await expect(page.getByRole('tablist',{name:'กรองเงินรอรับ'}).getByRole('tab')).toHaveCount(2);
@@ -1497,6 +1500,7 @@ test('phone overview: the header figures match the statements, and ยอดเ�
  await page.route('**/api/data*',route=>route.request().method()==='GET'?route.fulfill({json:{snapshot:{...snapshot,jobs:[job],expenses,settings:{...snapshot.settings,monthlyExpense:12000,fixedExpenseItems:[{id:'rent',name:'ค่าห้อง',amount:12000}]}},versions:{...versions,cashflow_jobs:{paid:1},cashflow_expenses:{e1:1}},subscription:{status:'active',plan:'pro_monthly',current_period_end:'2027-01-01T00:00:00Z'}}}):route.fulfill({json:{ok:true,versions}}));
  await page.setViewportSize({width:390,height:844});
  await page.goto('/');
+ await page.getByRole('navigation',{name:'เมนูหลัก'}).getByRole('button',{name:'การเงิน',exact:true}).click();
  const card=page.getByRole('region',{name:'สรุปเงินของเดือน'});
  await expect(card.locator('[data-metric="received"]')).toHaveText('฿5,000');
  await expect(card.locator('[data-metric="expense"]')).toHaveText('฿12,600'); // the 600 paid and the 12,000 monthly cost

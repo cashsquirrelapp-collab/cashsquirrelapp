@@ -812,7 +812,14 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
 | 3 | glass + shadow | sidebar (on the page card), menus, toasts, floating เลขา window |
 | 4 | dialog with scrim | confirmations, forms |
 
-Never stack two glass layers on content. Shadows belong to chrome; content cards stay flat.
+Never stack two glass layers on content. Level-2 cards carry exactly one shadow, `--shadow-card`, on phones and
+computers alike (owner, 2026-12-06: "เงาบางเงาไม่ตรง"); cards inside cards stay flat. Computer dark mode (Onyx) uses its
+hairline and sheen instead, by the owner's 2026-10-30 choice.
+
+Phones (2026-12-06): every page's top bar is rust with a Primary Orange glow from the top right that fades out by the
+bar's bottom edge (deep rust #3D1709 in dark mode). หน้าแรก has no profile picture in the bar; เลขากระรอก's ask box sits
+under the greeting with the plan-outfit squirrel peeking over its edge. การเงิน's card is the plan's member card:
+Pro brushed black metal with a gold edge, Plus brushed rose-gold, Free matte brick.
 
 ## 7. Do and don't
 

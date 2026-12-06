@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openPhoneMenu } from './phoneMenu';
 import { textOverlapIssues } from './textOverlap';
 
 // Phone checks from the owner's rounds of 2026-10-20:
@@ -45,6 +46,9 @@ async function open(page: Page, scale: number, subscription: Record<string, unkn
     subscription,
   } }));
   await page.goto('/dashboard/large-amounts');
+  // A phone opens on หน้าแรก (2026-12-06); the figures these checks read are on การเงิน.
+  await expect(page.locator('.ksm-start, [data-metric="work"]').first()).toBeVisible();
+  if (await page.locator('.ksm-start').count()) await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('button', { name: 'การเงิน', exact: true }).click();
   await expect(page.locator('[data-metric="work"]')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
@@ -93,7 +97,8 @@ test('390px phone: an expense in รายการล่าสุด has the fa
   const list = page.getByRole('list', { name: 'รายการล่าสุด' });
   const expense = list.locator('li.is-out', { hasText: 'ค่าอุปกรณ์' });
   await expect(expense).toBeVisible();
-  const trendDown = await page.getByRole('button', { name: 'เพิ่มรายจ่าย' }).locator('svg').innerHTML();
+  // การเงิน no longer carries the เพิ่มรายจ่าย shortcut (2026-12-06), so the falling line is the icon set's own drawing.
+  const trendDown = '<path d="M16 17h6v-6"></path><path d="m22 17-8.5-8.5-5 5L2 7"></path>';
   expect(await expense.locator('.ksm-activity-icon svg').innerHTML()).toBe(trendDown);
   for (const income of await list.locator('li.is-in .ksm-activity-icon svg').all()) expect(await income.innerHTML()).not.toBe(trendDown);
   expect(await textOverlapIssues(page)).toEqual([]);
@@ -108,7 +113,7 @@ test('390px phone: the menu\'s LINE section is for everyone, and the package liv
   await page.setViewportSize({ width: 390, height: 844 });
   // a Free account past its trial
   await open(page, 1, { status: 'inactive', plan: null, current_period_end: null });
-  await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('button', { name: 'เมนู', exact: true }).click();
+  await openPhoneMenu(page);
   const menu = page.getByRole('region', { name: 'เครื่องมือทั้งหมด' });
   await expect(menu.getByText('แพ็กเกจ Pro', { exact: true })).toHaveCount(0);
   await menu.getByText('LINE และเลขากระรอก', { exact: true }).click();
@@ -267,7 +272,7 @@ test('390px phone: the bottom bar has ปฏิทิน instead of รอรั
   await expect(page.getByRole('heading', { name: 'ปฏิทิน', exact: true })).toBeVisible();
   await expect(nav.getByRole('button', { name: 'ปฏิทิน', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('button', { name: /เครื่องมือทั้งหมด/ })).toHaveCount(0); // a bottom-bar page, not a tool page
-  await nav.getByRole('button', { name: 'เมนู', exact: true }).click();
+  await openPhoneMenu(page);
   const menu = page.getByRole('region', { name: 'เครื่องมือทั้งหมด' });
   await menu.getByRole('textbox').fill('รอรับ');
   await menu.getByRole('button', { name: /^เงินรอรับ/ }).click();
@@ -279,7 +284,7 @@ test('390px phone: the bottom bar has ปฏิทิน instead of รอรั
 test('390px phone: an ordinary account finds รายงาน in the menu under เอกสาร and opens it', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, 1);
-  await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('button', { name: 'เมนู', exact: true }).click();
+  await openPhoneMenu(page);
   const menu = page.getByRole('region', { name: 'เครื่องมือทั้งหมด' });
   await expect(menu.getByRole('button', { name: /^เงินรอรับ/ })).toBeVisible();
   await menu.locator('details', { hasText: 'ใบเสนอราคาและใบเสร็จรับเงิน' }).locator('summary').click();
@@ -371,7 +376,7 @@ test('320px phone: the calendar box keeps every digit of hundreds of millions', 
 test('390px phone: เมนู has the terracotta header with the profile box on it', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, 1);
-  await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('button', { name: 'เมนู', exact: true }).click();
+  await openPhoneMenu(page);
   const menu = page.getByRole('region', { name: 'เครื่องมือทั้งหมด' });
   await expect(menu.getByRole('heading', { name: 'เมนู', exact: true })).toBeVisible();
   await expect(page.locator('header.ksm-header')).toHaveClass(/is-hero/);
@@ -400,7 +405,7 @@ test('390px phone: the menu is reordered and every page it opens shares the terr
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, 1);
   const nav = page.getByRole('navigation', { name: 'เมนูหลัก' });
-  await nav.getByRole('button', { name: 'เมนู', exact: true }).click();
+  await openPhoneMenu(page);
   const menu = page.getByRole('region', { name: 'เครื่องมือทั้งหมด' });
   const names = await menu.locator('.ksm-groups > .ksm-group').evaluateAll(nodes => nodes.map(node => node.querySelector('b')?.textContent));
   // เครื่องมือขั้นสูง holds ภาษี since the tax page opened (2026-12-03; Pro's, others see what it gives).
@@ -408,7 +413,7 @@ test('390px phone: the menu is reordered and every page it opens shares the terr
   await expect(menu.getByText('ปฏิทินและไทม์ไลน์')).toHaveCount(0);
 
   for (const [entry, title] of [['เงินรอรับ', 'เงินรอรับ'], ['รายจ่าย', 'รายจ่าย'], ['เอกสาร', 'เอกสาร']] as const) {
-    await nav.getByRole('button', { name: 'เมนู', exact: true }).click();
+    await openPhoneMenu(page);
     // เอกสาร holds คลังเอกสาร and ติดตามใบ 50 ทวิ too since 2026-10-31, so it opens as a group first.
     if (entry === 'เอกสาร') await menu.getByText('ใบเสนอราคาและใบเสร็จรับเงิน').click();
     await menu.getByRole('button', { name: new RegExp(`^${entry}`) }).first().click();
@@ -450,7 +455,7 @@ test('390px phone: settings pages use the terracotta header, reminders are in th
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, 1);
   const nav = page.getByRole('navigation', { name: 'เมนูหลัก' });
-  await nav.getByRole('button', { name: 'เมนู', exact: true }).click();
+  await openPhoneMenu(page);
   const menu = page.getByRole('region', { name: 'เครื่องมือทั้งหมด' });
   await menu.getByText('LINE และเลขากระรอก', { exact: true }).click();
   const pro = menu.locator('details[open]');
@@ -494,7 +499,7 @@ test('390px phone: deleting a job asks in a centred card with the mascot, and th
   await expect(dialog).toHaveCount(0);
   await expect(page.locator('.ksm-jobcard')).toHaveCount(3); // nothing was deleted
 
-  await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('button', { name: 'เมนู', exact: true }).click();
+  await openPhoneMenu(page);
   const menu = page.getByRole('region', { name: 'เครื่องมือทั้งหมด' });
   await expect(menu.locator('.ksm-group-symbol.is-mark').getByRole('img', { name: 'LINE' })).toBeVisible();
 });

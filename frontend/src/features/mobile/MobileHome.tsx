@@ -51,6 +51,10 @@ export type MobileHomeNext = { day: number; month: string; caption: string; titl
 export type MobileHomeActivity = { key: string; label: string; sub: string; date: string; amount: string; isIncome: boolean };
 
 export interface MobileHomeProps {
+  /** The การเงิน tab (2026-12-06): the figures only; the shortcuts and the tools entry live on หน้าแรก. */
+  finance?: boolean;
+  /** การเงิน only: the account's plan, which colours the card as that plan's member card. */
+  plan?: 'free' | 'plus' | 'pro';
   fullFeatureAccess?: boolean;
   /** Pending money, quick pay and the receivables page. Default: fullFeatureAccess. */
   receivablesAccess?: boolean;
@@ -138,13 +142,13 @@ export function MobileHome(props: MobileHomeProps) {
   ];
   return (
     <div className="ksm ksm-home" ref={card.rootRef}>
-      <h2 id="dashboard-title" className="ksm-sr-only">{tr("ภาพรวม")}</h2>
+      <h2 id="dashboard-title" className="ksm-sr-only">{props.finance ? tr("การเงิน") : tr("ภาพรวม")}</h2>
 
       {/* Pinned under the top bar; it closes into a one-line bar as the page scrolls (useCollapsingCard). */}
       <section className="ksm-summary" aria-label={tr("สรุปเงินของเดือน")} style={card.expanded ? { height: card.expanded + 18 } : undefined}>
         {/* The terracotta of the top bar runs on behind the card's upper part, and behind all of the bar when closed. */}
         <motion.div className="ksm-hero-backdrop" aria-hidden="true" style={{ height: backdropHeight }} />
-        <div className="ksm-hero" ref={heroRef}>
+        <div className={`ksm-hero${props.plan ? ` is-plan-${props.plan}` : ''}`} ref={heroRef}>
           <motion.div className="ksm-hero-clip" style={{ height: card.expanded ? card.height : undefined, borderRadius: radius }}
             onClick={event => { if (card.progress.get() > 0.5 && !(event.target as HTMLElement).closest('button')) card.open(); }}>
             <div className="ksm-hero-inner" ref={card.innerRef}>
@@ -152,6 +156,7 @@ export function MobileHome(props: MobileHomeProps) {
                 <div className="ksm-hero-label">
                   <KsIcon name="bars" size={17} />
                   <span>{props.workLabel}</span>
+                  {props.plan && <span className={`ksm-planmark is-${props.plan}`}>{props.plan === 'pro' ? 'Pro' : props.plan === 'plus' ? 'Plus' : 'Free'}</span>}
                   <button type="button" className="ksm-eye" onClick={toggleHidden} aria-pressed={hidden}
                     aria-label={hidden ? tr("แสดงตัวเลข") : tr("ซ่อนตัวเลข")} title={hidden ? tr("แสดงตัวเลข") : tr("ซ่อนตัวเลข")}>
                     <KsIcon name={hidden ? 'eyeOff' : 'eye'} size={17} />
@@ -182,14 +187,14 @@ export function MobileHome(props: MobileHomeProps) {
         </div>
       </section>
 
-      <section className="ksm-actions" aria-label={tr("ทางลัดทำรายการ")}>
+      {!props.finance && <section className="ksm-actions" aria-label={tr("ทางลัดทำรายการ")}>
         {quick.map(action => (
           <button key={action.label} type="button" className={`ksm-quick is-${action.level}`} onClick={action.run}>
             <span className="ksm-quick-icon"><KsIcon name={action.icon} size={22} /></span>
             <span>{action.label}</span>
           </button>
         ))}
-      </section>
+      </section>}
 
 
       {receivablesAccess && <button type="button" className={`ksm-notice ${props.hasPending ? 'has-pending' : 'is-empty'}`} onClick={props.onReceivables}
@@ -233,11 +238,11 @@ export function MobileHome(props: MobileHomeProps) {
         </ul>
       ) : <p className="ksm-quiet">{tr("ยังไม่มีรายการรับเงินหรือรายจ่าย")}</p>}
 
-      <button type="button" className="ksm-tools-entry" onClick={props.onTools}>
+      {!props.finance && <button type="button" className="ksm-tools-entry" onClick={props.onTools}>
         <span><KsIcon name="grid" size={17} />{tr("เครื่องมือทั้งหมด")}</span>
         <small>{fullFeatureAccess ? tr("เอกสาร · รายงาน · ภาษี") : tr("เอกสาร · ปฏิทิน · แจ้งปัญหา")}</small>
         <KsIcon name="chevron" size={17} />
-      </button>
+      </button>}
 
       {moreOpen && (
         <MobileSheet title={tr("ทำรายการเพิ่มเติม")} onClose={closeMore}>

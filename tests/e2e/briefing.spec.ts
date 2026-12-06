@@ -61,8 +61,8 @@ test('computer: the squirrel says the most important thing once, and the panel o
 });
 
 test('phones: no briefing, no note, no showcase mode', async ({ page }) => {
-  await open(page, 390, 844, { path: '/dashboard' });
-  const button = page.getByRole('button', { name: 'ถามเลขากระรอกเรื่องหน้าภาพรวม' });
+  await open(page, 390, 844, { path: '/jobs' }); // not on หน้าแรก since 2026-12-06: the ask box is there
+  const button = page.getByRole('button', { name: 'ถามเลขากระรอกเรื่องหน้างาน' });
   await expect(button).toBeVisible();
   await page.waitForTimeout(2500);
   await expect(page.locator('.asx-brief-tip')).toHaveCount(0);

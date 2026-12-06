@@ -19,7 +19,7 @@ export type { MobileTab } from './mobileNavigation';
 
 export type MobileGreeting = { name: string; avatarUrl?: string; onOpen: () => void };
 
-export function MobileHeader({ dark, onToggleTheme, alerts, onOpenAlerts, onHome, greeting, hero = false, alertsAccess = false, setup }: {
+export function MobileHeader({ dark, onToggleTheme, alerts, onOpenAlerts, onHome, greeting, hero = false, alertsAccess = false, setup, ask }: {
   dark: boolean; onToggleTheme: () => void; alerts: number; onOpenAlerts: () => void; onHome: () => void;
   /** The overview: the bar takes the header's terracotta and adds a greeting under the logo. */
   greeting?: MobileGreeting;
@@ -29,6 +29,8 @@ export function MobileHeader({ dark, onToggleTheme, alerts, onOpenAlerts, onHome
   alertsAccess?: boolean;
   /** ตั้งค่าให้ครบ's progress wheel, first among the bar's buttons. */
   setup?: React.ReactNode;
+  /** หน้าแรก: เลขากระรอก's ask box under the greeting, on a CI gradient (owner, 2026-12-06). */
+  ask?: React.ReactNode;
 }) {
   const themeLabel = dark ? tr("เปลี่ยนเป็นโหมดสว่าง") : tr("เปลี่ยนเป็นโหมดมืด");
   const theme = (
@@ -45,9 +47,9 @@ export function MobileHeader({ dark, onToggleTheme, alerts, onOpenAlerts, onHome
   );
   const isHero = Boolean(greeting) || hero;
   return (
-    <header className={`ksm ksm-header${isHero ? ' is-hero' : ''}`}>
+    <header className={`ksm ksm-header${isHero ? ' is-hero' : ''}${ask ? ' has-ask' : ''}`}>
       {/* The overview header (owner's reference, 2026-10-20): the original mascot as a faint white shape behind the greeting. */}
-      {greeting && <span className="ksm-header-mascot" aria-hidden="true"><Mascot mood="happy" action="hold-baht" animated={false} size={124} /></span>}
+      {greeting && !ask && <span className="ksm-header-mascot" aria-hidden="true"><Mascot mood="happy" action="hold-baht" animated={false} size={124} /></span>}
       {greeting && <ChristmasPhoneTop />}
       <div className="ksm-top">
         <button type="button" className="ksm-brand" onClick={onHome} aria-label={tr("กระรอกตุนเงิน ไปหน้าภาพรวม")}>
@@ -62,9 +64,11 @@ export function MobileHeader({ dark, onToggleTheme, alerts, onOpenAlerts, onHome
       {greeting && (
         <button type="button" className="ksm-hello" onClick={greeting.onOpen} aria-label={tr("โปรไฟล์ของ {0}", greeting.name)}>
           <span className="ksm-hello-text"><small>{tr("สวัสดีอีกครั้ง")}</small><b>Hello, {greeting.name}</b></span>
-          <span className="ksm-hello-avatar">{greeting.avatarUrl ? <img src={greeting.avatarUrl} alt="" /> : <BrandLogo size={44} />}</span>
+          {/* The picture left the header when the ask box came in (owner, 2026-12-06: "โปรไฟล์เราเอาออก"). */}
+          {!ask && <span className="ksm-hello-avatar">{greeting.avatarUrl ? <img src={greeting.avatarUrl} alt="" /> : <BrandLogo size={44} />}</span>}
         </button>
       )}
+      {ask}
     </header>
   );
 }

@@ -30,6 +30,7 @@ const PATHS = {
   down: '<path d="m6 9 6 6 6-6"/>',
   left: '<path d="m15 5-7 7 7 7"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
   alert: '<path d="m12 3 10 18H2ZM12 9v5m0 3v.5"/>',
   receive: '<path d="M12 3v11m-5-5 5 5 5-5M4 14v6h16v-6"/>',

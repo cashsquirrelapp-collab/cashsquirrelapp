@@ -60,7 +60,8 @@ async function openApp(page: Page, { authFailures = 0, phone = false } = {}) {
   page.on('console', message => { if (message.text() === 'ERROR_PAGE_SHOWN') errorShown.push(page.url()); });
   if (!phone) await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
-  await expect(page.getByText('มูลค่างานเดือนนี้').first()).toBeVisible({ timeout: 15_000 });
+  // A phone opens on หน้าแรก (2026-12-06), a computer on the overview's figures.
+  await expect(page.locator(phone ? '.ksm-start' : 'text=มูลค่างานเดือนนี้').first()).toBeVisible({ timeout: 15_000 });
   await expect(page).toHaveURL(/\/dashboard\/[^/]+$/);
   return { state, errorShown, deploy: () => { state.deployed = true; } };
 }

@@ -77,7 +77,16 @@ interface MascotProps {
   /** The happy eyes look left and right now and then, as if checking something (the Credit Radar, owner 2026-10-30:
    *  "มองซ้ายมองขวาแล้วก็พิมพ์"). Only the eyes move. */
   glance?: boolean;
+  /** Chest up, for a round profile picture (owner, 2026-12-06: "เห็นน้องในระดับอก ... ใส่ชุดสูท หรือแต่งตามธีม"): the
+   *  same head, ears, face and the plan's clothes (Pro suit, Plus shirt, Free its own fur); the tail, arms, feet, shadow
+   *  and props are simply not drawn. Nothing is redrawn. Pair it with PORTRAIT_VIEWBOX. */
+  portrait?: boolean;
+  /** A class for the round eyes (happy moods), so a page can move where the squirrel looks, e.g. toward a box. */
+  eyesClassName?: string;
 }
+
+/** The crop that frames `portrait`: from the ear tips down to the chest (the tie), centred. */
+export const PORTRAIT_VIEWBOX = '22 15 56 56';
 
 const SIZE_PRESETS: Record<'sm' | 'md' | 'lg', number> = { sm: 48, md: 88, lg: 140 };
 
@@ -217,6 +226,30 @@ export function mascotColors(mood: MascotMood) {
   }
 }
 
+/** The sleeve of a plan outfit (Pro's dark suit, Plus's white shirt) or the squirrel's own fur, and its edge. */
+function sleeveColours(wear: 'plus' | 'pro' | undefined, body: string) {
+  return {
+    sleeve: wear === 'pro' ? '#3A2A22' : wear === 'plus' ? '#FBF6EF' : body,
+    sleeveEdge: wear === 'pro' ? '#120C09' : wear === 'plus' ? '#D9C6B2' : undefined,
+  };
+}
+
+/** A paw over an edge for `portrait` (owner, 2026-12-06: the squirrel peeks over the ask box and points at it): a short
+ *  sleeve (the plan's outfit, or fur) and the round paw the full drawing uses, hanging down over the edge. Drawn on its
+ *  own so it can sit in front of the box the squirrel hides behind. `unit` is px per drawing unit. */
+export function MascotPaw({ outfit = 'none', unit, mood = 'happy' }: { outfit?: 'plus' | 'pro' | 'none'; unit: number; mood?: MascotMood }) {
+  const { body } = mascotColors(mood);
+  const { sleeve, sleeveEdge } = sleeveColours(outfit === 'none' ? undefined : outfit, body);
+  const d = 'M5 1.6V6.2';
+  return (
+    <svg width={10 * unit} height={12.5 * unit} viewBox="0 0 10 12.5" fill="none" aria-hidden="true">
+      {sleeveEdge && <path d={d} stroke={sleeveEdge} strokeWidth={6.2} strokeLinecap="round" />}
+      <path d={d} stroke={sleeve} strokeWidth={4.8} strokeLinecap="round" />
+      <circle cx="5" cy="8.6" r="3.6" fill={body} />
+    </svg>
+  );
+}
+
 export function Mascot({
   mood = 'happy',
   action = 'idle',
@@ -231,6 +264,8 @@ export function Mascot({
   typingKit = true,
   glance = false,
   thoughtDots = true,
+  portrait = false,
+  eyesClassName,
 }: MascotProps) {
   const resolvedSize = typeof size === 'number' ? size : SIZE_PRESETS[size];
   // Each drawing gets its own gradient ids, so a hidden copy never breaks another one's colours.
@@ -243,9 +278,8 @@ export function Mascot({
   const wear = outfit === 'none' ? undefined : outfit ?? (gear !== 'none' ? planOutfit ?? undefined : undefined);
   // With a plan outfit on, the arms wear its sleeves (owner, 2026-12-05: a suit has long sleeves): Pro's dark suit,
   // Plus's white shirt. Only the colour of the arm strokes changes; the paws stay the squirrel's own.
-  const sleeve = wear === 'pro' ? '#3A2A22' : wear === 'plus' ? '#FBF6EF' : colors.body;
   // A sleeve has an edge, so a dark sleeve still shows over the dark jacket (owner, 2026-12-05: "แขนหาย").
-  const sleeveEdge = wear === 'pro' ? '#120C09' : wear === 'plus' ? '#D9C6B2' : undefined;
+  const { sleeve, sleeveEdge } = sleeveColours(wear, colors.body);
   const arm = (d: string, width: number | string) => (
     <>
       {sleeveEdge && <path d={d} stroke={sleeveEdge} strokeWidth={Number(width) + 1.4} strokeLinecap="round" />}
@@ -432,12 +466,12 @@ export function Mascot({
       >
         {hasGear && <><ProGearDefs uid={gearUid} />{gear === 'pro' && !wear && <g className={rigClass('body')}><ProGearBack uid={gearUid} full={fullGear} /></g>}</>}
         {/* Shadow */}
-        <ellipse cx="50" cy="90" rx="25" ry="5" fill="black" fillOpacity="0.08" className={rigClass('shadow')} />
+        {!portrait && <ellipse cx="50" cy="90" rx="25" ry="5" fill="black" fillOpacity="0.08" className={rigClass('shadow')} />}
 
         <g className={rigClass('body')}>
 
         {/* Tail */}
-        <g className={tailAnimationClass}>
+        {!portrait && <g className={tailAnimationClass}>
           {/* Big fluffy squirrel tail */}
           <path
             d="M48 76C40 76 30 72 26 65C22 58 24 45 32 38C40 31 52 28 58 35C64 42 61 54 54 62C49 68 52 73 54 75"
@@ -452,7 +486,7 @@ export function Mascot({
             strokeWidth="5"
             strokeLinecap="round"
           />
-        </g>
+        </g>}
 
         {/* Under the Santa hat the ears are tucked in: the shapes are as they were, only not shown (owner, 2026-12-02). */}
         <g className={santaHat ? 'xm-ears' : undefined}>
@@ -498,7 +532,7 @@ export function Mascot({
         {(mood === 'happy' || mood === 'wave' || mood === 'proud' || mood === 'relieved' || mood === 'received-money') && (
           <>
             {/* Bright happy curved eyes or circular eyes */}
-            <g className={glance && animated ? 'squirrel-glance' : undefined}>
+            <g className={[glance && animated ? 'squirrel-glance' : '', eyesClassName ?? ''].filter(Boolean).join(' ') || undefined}>
             <circle cx="41" cy="46" r="3" fill={colors.eyes} className={eyesAnimationClass} />
             <circle cx="59" cy="46" r="3" fill={colors.eyes} className={eyesAnimationClass} />
             {/* Eye shines */}
@@ -688,7 +722,7 @@ export function Mascot({
           <path d="M47 56Q50 57 53 56" stroke={colors.eyes} strokeWidth="1.4" fill="none" strokeLinecap="round" />
         )}
 
-        {isTypingAction && typingKit && (
+        {isTypingAction && typingKit && !portrait && (
           <>
             {/* The document being keyed in, lines appearing one after another */}
             <g className={animated ? 'squirrel-doc' : ''}>
@@ -712,7 +746,7 @@ export function Mascot({
 
         {/* Paws */}
         {/* Left arm */}
-        <g className={rigClass('arm-l')}>
+        <g className={rigClass('arm-l')} display={portrait ? 'none' : undefined}>
         {isTypingAction ? (
           <g className={animated ? 'squirrel-type-l' : ''}>
             {arm("M36 61C37 65 39 68 41 70", 4)}
@@ -729,7 +763,7 @@ export function Mascot({
         </g>
 
         {/* Right arm */}
-        <g className={rigClass('arm-r')}>
+        <g className={rigClass('arm-r')} display={portrait ? 'none' : undefined}>
         {isTypingAction ? (
           <g className={animated ? 'squirrel-type-r' : ''}>
             {arm("M64 61C63 65 61 68 59 70", 4)}
@@ -810,15 +844,15 @@ export function Mascot({
         </g>
 
         {/* Feet */}
-        <g className={rigClass('foot-l')}><ellipse cx="40" cy="85" rx="5" ry="3" fill={colors.body} /></g>
-        <g className={rigClass('foot-r')}><ellipse cx="60" cy="85" rx="5" ry="3" fill={colors.body} /></g>
+        <g className={rigClass('foot-l')} display={portrait ? 'none' : undefined}><ellipse cx="40" cy="85" rx="5" ry="3" fill={colors.body} /></g>
+        <g className={rigClass('foot-r')} display={portrait ? 'none' : undefined}><ellipse cx="60" cy="85" rx="5" ry="3" fill={colors.body} /></g>
 
         <g className={rigClass('body')}>
 
         {/* Prop overlay takes priority over the mood's default floating accessory, so a caller
             asking for a specific prop always sees it; omitting prop preserves the exact old
             per-mood accessory that existing call sites already rely on. */}
-        {prop !== 'none' ? (
+        {portrait ? null : prop !== 'none' ? (
           <g className="squirrel-accessory">
             {prop === 'coin' && (
               <>

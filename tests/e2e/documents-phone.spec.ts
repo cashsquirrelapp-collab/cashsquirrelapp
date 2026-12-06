@@ -94,7 +94,7 @@ for (const width of [390, 320]) {
     await shot(page, `docs-sheet-${width}`);
     await sheet.getByRole('button', { name: 'ปิดหน้าต่าง' }).click();
     // Elsewhere the middle button adds a job again.
-    await page.locator('.ksm-nav').getByRole('button', { name: 'ภาพรวม' }).click();
+    await page.locator('.ksm-nav').getByRole('button', { name: 'หน้าแรก' }).click();
     await expect(page.locator('.ksm-nav-add')).toHaveAttribute('aria-label', 'เพิ่มงาน');
   });
 }

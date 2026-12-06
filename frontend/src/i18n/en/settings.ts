@@ -340,4 +340,12 @@ export const settings: Record<string, string> = {
   "คุยสบาย ๆ เหมือนเพื่อน สั้นและเป็นกันเอง": "Relaxed like a friend, short and friendly",
   "เป็นกันเองและกวนนิด ๆ มีมุกบ้าง เรื่องตัวเลขยังถูกต้องเหมือนเดิม": "Friendly and a little cheeky, with the odd joke; figures stay exact",
   "ใช้ทั้งในแอปและ LINE ไม่ว่าเลือกแบบไหน เลขาจะไม่ใช้คำหยาบใส่ใคร และตอบเรื่องเงินอย่างถูกต้องเสมอ เปลี่ยนได้ด้วยการพิมพ์บอกเลขา เช่น \"พูดสุภาพหน่อย\"": "Applies in the app and in LINE. Whichever you choose, the assistant never swears at anyone and always gets money right. You can also change it by telling the assistant, e.g. \"talk politely\"",
+  "จัดรูปโปรไฟล์": "Place your picture",
+  "ลากเพื่อย้ายตำแหน่ง ซูมเพื่อขยาย": "Drag to move it, zoom to enlarge",
+  "ตำแหน่งรูป ใช้ลูกศรเพื่อย้าย": "Picture position, use the arrow keys to move",
+  "ย่อ": "Zoom out",
+  "ขยาย": "Zoom in",
+  "กลับตำแหน่งเดิม": "Reset position",
+  "ใช้รูปนี้": "Use this picture",
+  "ซูม": "Zoom",
 };

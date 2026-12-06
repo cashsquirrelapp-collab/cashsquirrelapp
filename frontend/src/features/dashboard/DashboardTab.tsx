@@ -10,6 +10,7 @@ import { motion } from 'motion/react';
 import { X } from 'lucide-react';
 import { IncomeExpenseChart } from './IncomeExpenseChart';
 import { MonthlyWorkValueBanner } from './MonthlyWorkValueBanner';
+import { OverviewBanners } from './OverviewBanners';
 import { FinancialDetailsModal } from './FinancialDetailsModal';
 import JobPaymentDialog from '../jobs/JobPaymentDialog';
 import { useQuickUndo } from '../jobs/useQuickUndo';
@@ -20,6 +21,7 @@ import { useLanguage } from '../../i18n/LanguageContext';
 import { getJobPaymentEntries, getJobPendingEntries, getJobScheduledPendingEntries, getMonthKeyFromDate, getOutstandingAmount } from '../../../../shared/installmentPayments';
 import { computeMonthlySummary, firstActivityMonth, fixedExpenseForMonth, monthlyProfitSummary, workValueForMonth, workValueRowsForMonth } from '../../../../shared/monthlySummary';
 import { MobileHome } from '../mobile/MobileHome';
+import { MobileStart, type MobileStartProps } from '../mobile/MobileStart';
 import { buildCalendarEvents, primaryCalendarEvent, type CalendarEventKind } from '../calendar/calendarEvents';
 import {
   TrendingUp,
@@ -62,6 +64,12 @@ interface DashboardTabProps {
   mobile?: boolean;
   monthPicker?: React.ReactNode;
   onOpenTools?: () => void;
+  /** Phones: หน้าแรก (banners and the menu grid) instead of the figures; the figures are the การเงิน tab. */
+  phoneStart?: Pick<MobileStartProps, 'banners' | 'tiles' | 'onFinance'>;
+  /** Phones: the plan whose member card การเงิน shows. */
+  plan?: 'free' | 'plus' | 'pro';
+  /** Computers and iPads: the same banners in one row above the overview. */
+  deskBanners?: MobileStartProps['banners'];
   fullFeatureAccess?: boolean;
   /** Money owed and recording payments (pending figures, quick pay, the receivables watchlist). Defaults to fullFeatureAccess. */
   receivablesAccess?: boolean;
@@ -96,6 +104,9 @@ export default function DashboardTab({
   mobile = false,
   monthPicker,
   onOpenTools,
+  phoneStart,
+  plan,
+  deskBanners,
   fullFeatureAccess = false,
   receivablesAccess = fullFeatureAccess,
   quotationAccess = fullFeatureAccess,
@@ -819,8 +830,29 @@ export default function DashboardTab({
       .sort((a, b) => a.date.localeCompare(b.date))[0];
     const hasPending = jobs.some(job => job.isPosted !== false && getJobPendingEntries(job)
       .some(entry => entry.amount > 0 && (!entry.dueDate || getMonthKeyFromDate(entry.dueDate) <= selectedMonthKey)));
+    const next = nextEvent ? {
+      day: Number(nextEvent.date.slice(8)),
+      month: new Date(Number(nextEvent.date.slice(0, 4)), Number(nextEvent.date.slice(5, 7)) - 1, 1).toLocaleDateString(dateLocale(), { month: 'short' }),
+      caption: nextEvent.kind === 'post' ? tr("กำหนดส่งงาน") : tr("รอรับ {0}", formatCurrency(nextEvent.amount)),
+      title: nextEvent.kind === 'post' ? nextEvent.jobName : nextEvent.client || nextEvent.jobName,
+      onOpen: () => onViewJob?.(nextEvent.jobId),
+    } : null;
+    if (phoneStart) {
+      return (
+        <MobileStart
+          {...phoneStart}
+          received={formatCurrency(totalReceived)}
+          next={next}
+          onAddIncome={() => onQuickRecord?.('income')}
+          onAddExpense={() => onQuickRecord?.('expense')}
+          onCalendar={() => (onOpenCalendar ? onOpenCalendar() : onSwitchTab('calendar'))}
+        />
+      );
+    }
     return (
       <MobileHome
+        finance
+        plan={plan}
         fullFeatureAccess={fullFeatureAccess}
         receivablesAccess={receivablesAccess}
         quotationAccess={quotationAccess}
@@ -835,13 +867,7 @@ export default function DashboardTab({
         workDetail={tr("{0} งานในเดือน", work.count)}
         hasPending={hasPending}
         recent={recentActivity.map(item => ({ ...item, date: safeFormatThaiDate(item.date, { day: 'numeric', month: 'short' }) }))}
-        next={nextEvent ? {
-          day: Number(nextEvent.date.slice(8)),
-          month: new Date(Number(nextEvent.date.slice(0, 4)), Number(nextEvent.date.slice(5, 7)) - 1, 1).toLocaleDateString(dateLocale(), { month: 'short' }),
-          caption: nextEvent.kind === 'post' ? tr("กำหนดส่งงาน") : tr("รอรับ {0}", formatCurrency(nextEvent.amount)),
-          title: nextEvent.kind === 'post' ? nextEvent.jobName : nextEvent.client || nextEvent.jobName,
-          onOpen: () => onViewJob?.(nextEvent.jobId),
-        } : null}
+        next={next}
         onNet={() => setBreakdownFilter('profit')}
         onReceived={() => setBreakdownFilter('received')}
         onExpense={() => setBreakdownFilter('expense')}
@@ -866,6 +892,7 @@ export default function DashboardTab({
       {/* 1. Greeting + KPI cards -- share order-1 so this block never collides with the
           pre-existing Alert Zone below, which already owns order-2. */}
       <div className="order-1 flex flex-col gap-5">
+      {deskBanners && deskBanners.length > 0 && <OverviewBanners banners={deskBanners} />}
       <MonthlyWorkValueBanner receivablesAccess={receivablesAccess} jobs={jobs} monthKey={selectedMonthKey} onOpenDetails={() => setBreakdownFilter('workValue')} />
 
       <div>

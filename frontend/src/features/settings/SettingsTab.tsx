@@ -47,6 +47,7 @@ import { DocumentPreview, DEFAULT_LOGO_HEIGHT, MIN_LOGO_HEIGHT, MAX_LOGO_HEIGHT 
 import { findThaiBank } from '../invoices/thaiBanks';
 import { BankPicker } from './BankPicker';
 import { PushPanel } from '../notifications/PushPanel';
+import { AvatarCropper } from './AvatarCropper';
 
 import { tr, trServer } from '../../i18n/tr';
 import { noteIssuerSaved } from '../assistant/proGuideEvents';
@@ -61,34 +62,29 @@ const LINE_LINK_RESULTS: Record<string, { ok: boolean; info?: true; text: string
 };
 const MAX_AVATAR_DATA_URL_LENGTH = 450_000;
 
-async function prepareAvatarDataUrl(file: File): Promise<string> {
+function checkAvatarFile(file: File) {
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
     throw new Error(tr("รองรับเฉพาะรูป PNG, JPG หรือ WEBP"));
   }
-  const sourceUrl = URL.createObjectURL(file);
-  try {
-    const image = new Image();
-    image.src = sourceUrl;
-    await image.decode();
-    let longestEdge = Math.min(512, Math.max(image.naturalWidth, image.naturalHeight));
-    let quality = 0.82;
-    while (longestEdge >= 96) {
-      const scale = longestEdge / Math.max(image.naturalWidth, image.naturalHeight);
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-      const context = canvas.getContext('2d');
-      if (!context) throw new Error(tr("เบราว์เซอร์ไม่รองรับการเตรียมรูปภาพ"));
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      const value = canvas.toDataURL('image/jpeg', quality);
-      if (value.length <= MAX_AVATAR_DATA_URL_LENGTH) return value;
-      longestEdge = Math.floor(longestEdge * 0.8);
-      quality = Math.max(0.55, quality - 0.08);
-    }
-    throw new Error(tr("รูปภาพยังมีขนาดใหญ่เกินไป กรุณาเลือกภาพอื่น"));
-  } finally {
-    URL.revokeObjectURL(sourceUrl);
+}
+
+/** The square placed in AvatarCropper, made small enough to keep with the account. */
+function avatarDataUrl(source: HTMLCanvasElement): string {
+  let edge = source.width;
+  let quality = 0.86;
+  while (edge >= 96) {
+    const canvas = document.createElement('canvas');
+    canvas.width = edge; canvas.height = edge;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error(tr("เบราว์เซอร์ไม่รองรับการเตรียมรูปภาพ"));
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(source, 0, 0, edge, edge);
+    const value = canvas.toDataURL('image/jpeg', quality);
+    if (value.length <= MAX_AVATAR_DATA_URL_LENGTH) return value;
+    edge = Math.floor(edge * 0.8);
+    quality = Math.max(0.55, quality - 0.08);
   }
+  throw new Error(tr("รูปภาพยังมีขนาดใหญ่เกินไป กรุณาเลือกภาพอื่น"));
 }
 
 export type SettingsView = 'home' | 'profile' | 'security' | 'business' | 'fixed' | 'notif' | 'line' | 'backup' | 'consent' | 'labs';
@@ -551,6 +547,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     onUpdateSettings({ ...settings, fixedExpenseItems: updatedItems, monthlyExpense: sumFixedExpenseItems(updatedItems) });
   };
 
+  const [cropSrc, setCropSrc] = useState<string | null>(null);
   const handleAvatarFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -560,10 +557,20 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       return;
     }
     try {
-      onUpdateUserAvatar(await prepareAvatarDataUrl(file));
+      checkAvatarFile(file);
+      setCropSrc(URL.createObjectURL(file));
     } catch (error) {
       triggerAlert(tr("ใช้รูปภาพนี้ไม่ได้"), error instanceof Error ? error.message : tr("กรุณาลองเลือกรูปอื่น"));
     }
+  };
+  const closeCropper = () => setCropSrc(current => { if (current) URL.revokeObjectURL(current); return null; });
+  const saveCrop = (canvas: HTMLCanvasElement) => {
+    try {
+      onUpdateUserAvatar(avatarDataUrl(canvas));
+    } catch (error) {
+      triggerAlert(tr("ใช้รูปภาพนี้ไม่ได้"), error instanceof Error ? error.message : tr("กรุณาลองเลือกรูปอื่น"));
+    }
+    closeCropper();
   };
 
   // Drag and drop handlers
@@ -764,6 +771,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   <label className={`${uiSecondaryButton} cursor-pointer px-3.5 text-[13px]`}>
                     <Upload className="h-4 w-4" />{tr("เปลี่ยนรูปโปรไฟล์")}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={event => void handleAvatarFile(event)} />
                   </label>
+                  {cropSrc && <AvatarCropper src={cropSrc} onCancel={closeCropper} onDone={saveCrop} />}
                   {userAvatar && <button type="button" onClick={() => onUpdateUserAvatar('')} className={`${uiSecondaryButton} px-3.5 text-[13px] text-[#C43A3A] dark:text-[#F19A9A]`}>{tr("ลบรูป")}</button>}
                 </div>
               </div>

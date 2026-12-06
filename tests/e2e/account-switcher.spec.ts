@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openPhoneMenu } from './phoneMenu';
 
 // Switch accounts like Google or Facebook (owner, 2026-10-21), from the account menu on computers and
 // iPads: a ready account switches at once and the page reloads into it; one whose session ended asks
@@ -101,7 +102,7 @@ test('iPad 1024: the switcher is in the account menu there too', async ({ page }
 
 test('phone: the profile box on เมนู opens the account sheet with switch, profile and sign out', async ({ page }) => {
   await open(page, 390, 844);
-  await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('button', { name: 'เมนู' }).click();
+  await openPhoneMenu(page);
   await page.getByRole('button', { name: /สลับบัญชีและออกจากระบบ/ }).click();
   const sheet = page.getByRole('dialog', { name: 'บัญชีของฉัน' });
   await expect(sheet.getByRole('list', { name: 'บัญชีในเบราว์เซอร์นี้' }).getByRole('listitem')).toHaveCount(3);

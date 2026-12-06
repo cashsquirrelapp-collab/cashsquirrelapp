@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openPhoneMenu } from './phoneMenu';
 import { textOverlapIssues } from './textOverlap';
 
 // เลขากระรอก chat workspace (owner's brief "KRAROK — AI SECRETARY CHAT UI BRIEF", 2026-10-23): ChatGPT/Dot-style
@@ -303,7 +304,7 @@ test('members see the chat in the sidebar and the phone menu, without the team p
   expect(await textOverlapIssues(page)).toEqual([]);
   // Phones: the entry sits in the LINE และเลขากระรอก section of เมนู (แพ็กเกจ Pro until 2026-12-04).
   await open(page, 390, 844, { role: 'user', path: '/dashboard' });
-  await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('button', { name: 'เมนู', exact: true }).click();
+  await openPhoneMenu(page);
   const tools = page.getByRole('region', { name: 'เครื่องมือทั้งหมด' });
   await tools.locator('summary', { hasText: 'LINE และเลขากระรอก' }).click();
   await tools.getByRole('button', { name: /^เลขากระรอก/ }).click();

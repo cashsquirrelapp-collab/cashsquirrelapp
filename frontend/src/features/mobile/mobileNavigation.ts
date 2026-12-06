@@ -10,7 +10,7 @@ import { tr, T } from '../../i18n/tr';
 // Releasing a feature later: add it to PHASE_ONE_FEATURES in shared/featureAvailability.ts. If it
 // belongs in one of the five sections, also move it out of ADVANCED_MOBILE_TOOLS below.
 
-export type MobileTab = 'dashboard' | 'jobs' | 'calendar' | 'incomeExpense' | 'menu';
+export type MobileTab = 'dashboard' | 'finance' | 'jobs' | 'calendar' | 'incomeExpense' | 'menu';
 
 export type MobileBottomTab = { key: MobileTab; label: string; icon: KsIconName };
 
@@ -20,16 +20,18 @@ export type MobileBottomTab = { key: MobileTab; label: string; icon: KsIconName 
  * the calendar get รับ–จ่าย. เงินรอรับ itself stays: the overview's card, the bell and the menu open it.
  */
 export function mobileBottomTabs(canOpenCalendar: boolean): { left: MobileBottomTab[]; right: MobileBottomTab[] } {
+  // Owner, 2026-12-06: หน้าแรก (banners and the menu grid) and การเงิน (the month's figures, the overview until then)
+  // on the left; งาน and ปฏิทิน on the right. เมนู left the bar: หน้าแรก's "ทั้งหมด" tile opens it.
   return {
     left: [
-      { key: 'dashboard', label: tr("ภาพรวม"), icon: 'home' },
-      { key: 'jobs', label: tr("งาน"), icon: 'briefcase' },
+      { key: 'dashboard', label: tr("หน้าแรก"), icon: 'home' },
+      { key: 'finance', label: tr("การเงิน"), icon: 'coins' },
     ],
     right: [
+      { key: 'jobs', label: tr("งาน"), icon: 'briefcase' },
       canOpenCalendar
         ? { key: 'calendar', label: tr("ปฏิทิน"), icon: 'calendar' }
         : { key: 'incomeExpense', label: tr("รับ–จ่าย"), icon: 'transfer' },
-      { key: 'menu', label: tr("เมนู"), icon: 'grid' },
     ],
   };
 }

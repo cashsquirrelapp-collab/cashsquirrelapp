@@ -46,7 +46,7 @@ test.describe('phone', () => {
     await expect(splash.locator('svg.splash-mark')).toBeVisible();
     await expect(splash).toHaveCount(0, { timeout: 8000 });
     await expect(page.locator('#root [aria-busy="true"]')).toHaveCount(0);
-    await expect(page.getByText('มูลค่างานเดือนนี้').first()).toBeVisible();
+    await expect(page.locator('.ksm-start')).toBeVisible(); // a phone opens on หน้าแรก (2026-12-06)
   });
 
   test('it stays long enough to finish its entrance even when the app is ready at once', async ({ page }) => {

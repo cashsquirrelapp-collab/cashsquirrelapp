@@ -222,7 +222,7 @@ export function VaultTab({ jobs, expenses, phone }: {
           </div>
         </div>
       )}
-      <section className="flex flex-col gap-4 rounded-2xl border border-brand-border bg-brand-white p-4 shadow-sm dark:bg-[#1F2024] sm:flex-row sm:items-center sm:justify-between sm:p-5">
+      <section className="flex flex-col gap-4 rounded-2xl border border-brand-border bg-brand-white p-4 dark:bg-[#1F2024] sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div>
           <h2 className="text-[16px] font-semibold text-brand-text">{tr("ไฟล์ที่จัดเก็บ")}</h2>
           <p className="mt-0.5 text-[13px] text-brand-muted">{vault.files.length ? tr("{0} ไฟล์ในคลัง · เลือกประเภทหรือปีที่อัปโหลดเพื่อค้นหา", vault.files.length) : tr("ใบ 50 ทวิ สัญญา PO สลิป และเอกสารอื่นที่อัปโหลดไว้")}</p>

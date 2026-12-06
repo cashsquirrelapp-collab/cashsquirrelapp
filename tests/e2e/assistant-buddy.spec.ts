@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openPhoneMenu } from './phoneMenu';
 import { textOverlapIssues } from './textOverlap';
 
 // (setup shared with assistant-chat.spec.ts) เลขากระรอก chat workspace (owner's brief "KRAROK — AI SECRETARY CHAT UI BRIEF", 2026-10-23): ChatGPT/Dot-style
@@ -789,8 +790,8 @@ test('dark mode and reduced motion: the status card and its words', async ({ pag
 
 // Owner, 2026-10-27: "ทำในมือถือด้วยเลย": phones get the standing, waving squirrel too, smaller, with the same hello.
 test('phones: the squirrel stands and waves above the bottom bar, says hello now and then, no status card', async ({ page }) => {
-  await open(page, 390, 844, { path: '/dashboard' });
-  const button = page.getByRole('button', { name: 'ถามเลขากระรอกเรื่องหน้าภาพรวม' });
+  await open(page, 390, 844, { path: '/jobs' }); // not on หน้าแรก since 2026-12-06: the ask box is there
+  const button = page.getByRole('button', { name: 'ถามเลขากระรอกเรื่องหน้างาน' });
   await expect(button.locator('.asx-buddy-stand')).toHaveAttribute('data-mood', 'wave');
   const box = (await button.boundingBox())!;
   expect([Math.round(box.width), Math.round(box.height)]).toEqual([72, 72]);
@@ -819,8 +820,8 @@ test('very wide screens: the window floats over the page, which keeps its full w
 });
 
 test('phones: the squirrel waits above the bottom bar, opens a sheet, and steps aside for เมนู', async ({ page }) => {
-  await open(page, 390, 844, { path: '/dashboard' });
-  const button = page.getByRole('button', { name: 'ถามเลขากระรอกเรื่องหน้าภาพรวม' });
+  await open(page, 390, 844, { path: '/jobs' }); // not on หน้าแรก since 2026-12-06: the ask box is there
+  const button = page.getByRole('button', { name: 'ถามเลขากระรอกเรื่องหน้างาน' });
   await expect(button).toBeVisible();
   const nav = (await page.getByRole('navigation', { name: 'เมนูหลัก' }).boundingBox())!;
   const box = (await button.boundingBox())!;
@@ -834,11 +835,11 @@ test('phones: the squirrel waits above the bottom bar, opens a sheet, and steps 
   expect(Math.round(sheetBox.width)).toBe(390);
   expect(Math.round(sheetBox.y + sheetBox.height)).toBeGreaterThanOrEqual(843);
   await sheet.getByRole('button', { name: 'หน้านี้ใช้ทำอะไร' }).click();
-  await expect(sheet.locator('.asx-md').last()).toContainText('ภาพรวมรายรับ รายจ่าย', { timeout: 10000 });
+  await expect(sheet.locator('.asx-md').last()).toContainText('งานทั้งหมด สถานะ', { timeout: 10000 });
   expect(await textOverlapIssues(page)).toEqual([]);
   await snap(page, 'buddy-390-sheet.png');
   await sheet.getByRole('button', { name: 'ปิด', exact: true }).click();
-  await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('button', { name: 'เมนู', exact: true }).click();
+  await openPhoneMenu(page);
   await expect(buddy(page)).toHaveCount(0);
 });
 
@@ -1007,8 +1008,8 @@ test('the arrival cannot be skipped and closes itself; with reduced motion it is
   await page.waitForTimeout(400);
   await expect(stage).toBeVisible();
   await expect(stage).toHaveCount(0, { timeout: 12000 }); // it closes when the squirrel has landed
-  await expect(page.getByRole('button', { name: 'ถามเลขากระรอกเรื่องหน้าภาพรวม' })).toBeVisible();
-  await expect(page.locator('.asx-buddy-tip svg.lucide-pointer')).toHaveCount(1);
+  // Phone หน้าแรก since 2026-12-06: the squirrel lives in the header's ask box, not in the corner.
+  await expect(page.getByRole('button', { name: 'ถามเลขากระรอก', exact: true })).toBeVisible();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/dashboard?hello=krarok');
   await expect(stage).toBeVisible();
@@ -1072,7 +1073,7 @@ test('computers: the standing squirrel can be dragged anywhere, stays there, and
 });
 
 test('phones: the standing squirrel stays where it is (no drag)', async ({ page }) => {
-  await open(page, 390, 844, { path: '/dashboard' });
+  await open(page, 390, 844, { path: '/jobs' }); // not on หน้าแรก since 2026-12-06: the ask box is there
   const before = await rectOf(page, '.asx-buddy-btn.is-stand');
   await page.mouse.move(before.x + before.w / 2, before.y + before.h / 2);
   await page.mouse.down();

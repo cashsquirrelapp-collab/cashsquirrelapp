@@ -83,6 +83,8 @@ import Login from '../features/auth/Login';
 import LandingPage from '../features/marketing/LandingPage';
 import { MobileBottomNav, MobileHeader, MobileMenuPage, type MobileTool, type MobileToolGroup } from '../features/mobile/MobileChrome';
 import { ADVANCED_MOBILE_TOOLS, MOBILE_MENU_SECTIONS, type MobileMenuSectionId } from '../features/mobile/mobileNavigation';
+import type { StartBanner, StartGlyph, StartTile } from '../features/mobile/MobileStart';
+import { AskBox } from '../features/mobile/MobileAskBox';
 import { VAULT_FREE_FILES } from '../../../shared/vault';
 import { useFeedbackWaiting } from '../features/feedback/useFeedbackWaiting';
 import { applyFields, carriesBatch, recentImports, undoUpdate } from '../features/import/importBatches';
@@ -581,6 +583,8 @@ export default function App() {
   // Render the safe tab immediately; async role lookup can never flash a hidden page.
   const activeTab: TabKey = resolvePhaseOneTab(requestedActiveTab, fullFeatureAccess, adminPageOpen);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  // Phones: the overview tab shows หน้าแรก (banners, menu grid) or, from the bar's การเงิน, the month's figures.
+  const [phoneFinance, setPhoneFinance] = useState(false);
   // From the LINE menu's ออกเอกสาร tile (?hint=new, shared/lineDestination.ts): a light blinks on the phone's ออกเอกสาร
   // button until it is pressed, or for 20 seconds.
   const [newDocumentHint, setNewDocumentHint] = useState(() => { try { return new URLSearchParams(window.location.search).get('hint') === 'new'; } catch { return false; } });
@@ -1487,7 +1491,11 @@ export default function App() {
     && new Date(subscription!.currentPeriodEnd!).getTime() <= Date.now();
   // Friends the owner gave trial tokens (2026-11-04) chat too, without Pro: the server says so (plan 'trial').
   const assistantLapsed = assistantTransport?.plan === 'lapsed' || assistantTransport?.plan === 'trial';
-  const showBuddy = (hasPaidPlan || assistantLapsed) && !assistantFollowing && activeTab !== 'assistant' && isPhaseOneFeatureAvailable('assistant', fullFeatureAccess) && !(isPhone && isMobileMenuOpen);
+  // เลขากระรอก is open to this account on this screen: the arrival after a payment and the renewal card wait for this.
+  const buddyAvailable = (hasPaidPlan || assistantLapsed) && !assistantFollowing && activeTab !== 'assistant' && isPhaseOneFeatureAvailable('assistant', fullFeatureAccess) && !(isPhone && isMobileMenuOpen);
+  // The corner squirrel itself is not over หน้าแรก / การเงิน on phones (owner, 2026-12-06: "เอาออกได้เลย"); there เลขา is
+  // the ask box in the header. The arrival still plays there.
+  const showBuddy = buddyAvailable && !(isPhone && activeTab === 'dashboard');
   // The post-payment guide: every screen (phones since 2026-10-29), a paying (or trial) account of its own, not a team's
   // books or the guest view; it steps aside while the phone menu is open.
   const showProGuide = !(isPhone && isMobileMenuOpen) && isPro && !isGuestProPreview && Boolean(session) && !session?.isGuest && !financeGroupId && isPhaseOneFeatureAvailable('assistant', fullFeatureAccess);
@@ -1699,7 +1707,7 @@ export default function App() {
     setProGuideStart(value => value + 1);
   }, []);
   useEffect(() => {
-    if (!showBuddy || birthOpen) return;
+    if (!buddyAvailable || birthOpen) return;
     const params = new URLSearchParams(window.location.search);
     if (params.get('hello') === 'krarok') {
       params.delete('hello');
@@ -1718,7 +1726,7 @@ export default function App() {
     };
     play();
     return () => window.clearTimeout(timer);
-  }, [showBuddy, birthOpen]);
+  }, [buddyAvailable, birthOpen]);
   const finishBirth = React.useCallback(() => {
     setBirthOpen(false);
     setBuddyArrival(value => value + 1);
@@ -2351,12 +2359,12 @@ export default function App() {
   // open), for Pro and Plus alike (owner, 2026-12-05: "ชอบอันเดินอันเก่า"). The 4-step guide no longer follows: เลขา and
   // LINE are free for everyone now ("ไม่จำเป็นไม่ต้องสอนก็ได้").
   useEffect(() => {
-    if (!birthAfterPayRef.current || dialog.isOpen || !showBuddy || birthOpen) return;
+    if (!birthAfterPayRef.current || dialog.isOpen || !buddyAvailable || birthOpen) return;
     birthAfterPayRef.current = false;
     setBirthTier(paidTierRef.current);
     setBirthPaid(true);
     setBirthOpen(true);
-  }, [dialog.isOpen, showBuddy, birthOpen]);
+  }, [dialog.isOpen, buddyAvailable, birthOpen]);
 
   // A paid member (not a trial or an owner's grant) whose plan renewed by card in an event round sees the round number on
   // the next opening, once (owner, 2026-12-05). Asked once per opening, after the page has settled; seen numbers are kept
@@ -2373,7 +2381,7 @@ export default function App() {
     } catch { /* private mode: it may show again */ }
   }, [session?.user?.id]);
   useEffect(() => {
-    if (!memberAccount || planTier === 'free' || roundChecked.current === memberAccount || birthOpen || birthAfterPayRef.current || !showBuddy) return;
+    if (!memberAccount || planTier === 'free' || roundChecked.current === memberAccount || birthOpen || birthAfterPayRef.current || !buddyAvailable) return;
     roundChecked.current = memberAccount;
     const tier = planTier;
     const timer = window.setTimeout(() => {
@@ -2384,7 +2392,7 @@ export default function App() {
       }).catch(() => { /* no round shown */ });
     }, 2500);
     return () => window.clearTimeout(timer);
-  }, [memberAccount, planTier, birthOpen, showBuddy]);
+  }, [memberAccount, planTier, birthOpen, buddyAvailable]);
 
   // Confirmation text and callbacks belong to the account that opened them.
   useEffect(() => {
@@ -2626,6 +2634,36 @@ export default function App() {
 
   // Self-reminders set from the receivables "เตือนฉัน" button: nudge once per day when opened.
   const dueReminderJobs = useMemo(() => jobs.filter(j => isReminderDue(j)), [jobs]);
+  // หน้าแรก on phones (owner, 2026-12-06): banners and the menu grid. Only pages this account may open are listed, as in
+  // the menu; a new banner (an advertisement later) is one more entry in `banners`.
+  const startHas = (key: TabKey) => navItems.some(item => item.key === key);
+  const startOpen = (tab: TabKey, before?: () => void) => () => { before?.(); setIsMobileMenuOpen(false); navigateTab(tab); };
+  const homeBanners: StartBanner[] = activeTab === 'dashboard' ? (() => {
+    const has = startHas, open = startOpen;
+    const lineReady = isPhaseOneFeatureAvailable('line', fullFeatureAccess) && has('settings') && !session?.isGuest;
+    const banners: StartBanner[] = [
+      ...(!isPro && has('plans') ? [{ key: 'pro', tone: 'pro' as const, chip: tr("แพ็กเกจ Pro"), title: tr("ให้เลขาช่วยทำงานแทน"),
+        text: tr("ออกเอกสาร สรุปภาษี ถามเรื่องเงินได้"), action: tr("ดูแพ็กเกจ"), art: '/plans/squirrel-pro-v2.png', onOpen: open('plans') }] : []),
+      ...(lineReady && !notifSettings.lineUserId ? [{ key: 'line', tone: 'line' as const, chip: tr("ใช้ได้ทุกบัญชี"), title: tr("เชื่อม LINE ได้แล้ว"),
+        text: tr("จดงาน จดรายจ่าย ส่งสลิป ได้ในแชท"), action: tr("เชื่อม LINE"), art: '/line/mascot-v6-guide.png',
+        onOpen: open('settings', () => setSettingsEntry(entry => ({ view: 'line', n: entry.n + 1 }))) }] : []),
+    ];
+    return banners;
+  })() : [];
+  const phoneStart = isPhone && !phoneFinance ? (() => {
+    const has = startHas, open = startOpen, banners = homeBanners;
+    const tile = (key: TabKey, label: string, glyph: StartGlyph, badge?: string): StartTile[] => (has(key) ? [{ key, label, glyph, badge, onOpen: open(key) }] : []);
+    const tiles: StartTile[] = [
+      ...tile('receivables', tr("เงินรอรับ"), 'wallet', dueReminderJobs.length ? String(Math.min(dueReminderJobs.length, 99)) : undefined),
+      ...tile('incomeExpense', tr("รายจ่าย"), 'expense'),
+      ...tile('invoice', tr("เอกสาร"), 'document'),
+      ...tile('report', tr("รายงาน"), 'report'),
+      ...tile('tax', tr("ภาษี"), 'tax', PLAN_LIMITS[planTier].taxPage ? undefined : 'Pro'),
+      ...tile('wht50', tr("50 ทวิ"), 'certificate'),
+      { key: 'all', label: tr("ทั้งหมด"), glyph: 'all', onOpen: () => setIsMobileMenuOpen(true) },
+    ];
+    return { banners, tiles, onFinance: () => setPhoneFinance(true) };
+  })() : undefined;
   useEffect(() => {
     if (!notificationsAccess || !(session?.user?.email && isLoadedForUser === session.user.email) || dueReminderJobs.length === 0) return;
     const shownKey = `cs_reminders_shown_${session.user.email}_${toLocalDateKey()}`;
@@ -3837,7 +3875,7 @@ export default function App() {
             onToggleTheme={toggleDarkMode}
             alerts={dueReminderJobs.length}
             onOpenAlerts={() => { setIsMobileMenuOpen(false); navigateTab('receivables'); }}
-            onHome={() => { setIsMobileMenuOpen(false); navigateTab('dashboard'); }}
+            onHome={() => { setIsMobileMenuOpen(false); setPhoneFinance(false); navigateTab('dashboard'); }}
             // On the overview the bar joins the hero below it: greeting and avatar instead of the logo.
             greeting={activeTab === 'dashboard' && !isMobileMenuOpen ? {
               name: routeContext?.profile.displayName || session?.user?.email?.split('@')[0] || tr("บัญชีของฉัน"),
@@ -3846,6 +3884,9 @@ export default function App() {
             } : undefined}
             // Every phone page has a terracotta header under the bar, like the overview (owner, 2026-10-20: one mood).
             hero
+            // หน้าแรก: เลขากระรอก's ask box in the header, the squirrel in the plan's outfit (owner's pick, 2026-12-06).
+            ask={activeTab === 'dashboard' && phoneStart && startHas('assistant') && !isMobileMenuOpen
+              ? <AskBox outfit={planTier === 'free' ? 'none' : planTier} onOpen={startOpen('assistant')} /> : undefined}
           />
         )}
 
@@ -3976,6 +4017,9 @@ export default function App() {
                   mobile={isPhone}
                   monthPicker={<DashboardPeriodPicker monthKey={dashboardMonthKey} onChange={setDashboardMonthKey} compact labelOnly />}
                   onOpenTools={() => setIsMobileMenuOpen(true)}
+                  phoneStart={phoneStart}
+                  plan={planTier}
+                  deskBanners={isPhone ? undefined : homeBanners}
                 />
               )}
 
@@ -4283,12 +4327,15 @@ export default function App() {
         {isPhone && (
           <MobileBottomNav
             calendarAccess={navItems.some(item => item.key === 'calendar')}
-            current={isMobileMenuOpen ? 'menu' : activeTab === 'dashboard' || activeTab === 'jobs' || activeTab === 'calendar' || activeTab === 'incomeExpense' ? activeTab : 'menu'}
+            // Pages opened from หน้าแรก's tiles and its ทั้งหมด menu belong under หน้าแรก (owner, 2026-12-06: เมนู left the bar).
+            current={isMobileMenuOpen ? 'dashboard' : activeTab === 'dashboard' ? (phoneFinance ? 'finance' : 'dashboard') : activeTab === 'jobs' || activeTab === 'calendar' || activeTab === 'incomeExpense' ? activeTab : 'dashboard'}
             onSelect={tab => {
               if (tab === 'menu') { setIsMobileMenuOpen(true); return; }
               // The bar's ปฏิทิน always opens the calendar view; ไทม์ไลน์ is one tap away on the page and in the menu.
               if (tab === 'calendar') { try { localStorage.setItem('cashsquirrel_calendar_view', 'calendar'); } catch { /* the calendar falls back to its default view */ } }
               setIsMobileMenuOpen(false);
+              // หน้าแรก and การเงิน are the two faces of the overview tab.
+              if (tab === 'dashboard' || tab === 'finance') { setPhoneFinance(tab === 'finance'); navigateTab('dashboard'); return; }
               navigateTab(tab);
             }}
             onAddJob={() => { setIsMobileMenuOpen(false); setIsAddJobOpen(true); navigateTab('jobs'); }}
