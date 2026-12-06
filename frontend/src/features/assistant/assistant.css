@@ -9,11 +9,10 @@
    ทำให้อ่านยาก", like ChatGPT). The rest of the app keeps its font. */
 /* Owner, 2026-10-24: the chat reads like the Claude app. Mac, iPhone and iPad use Apple's own Thonburi for Thai and
    the system font for English (no download); other devices get Noto Sans Thai Looped, the closest free font. */
-/* 2026-12-05 (owner's screenshot of the Claude app on an iPhone: "เอาเท็กซ์ประมาณนี้เลย"): Apple's own loopless Thai,
-   Sukhumvit Set, the type iPhone apps show; other devices get IBM Plex Sans Thai, loopless too. */
-@font-face { font-family: 'Krarok Chat Thai'; src: local('Sukhumvit Set Text'), local('SukhumvitSet-Text'); unicode-range: U+0E00-0E7F; font-weight: 300 500; }
-@font-face { font-family: 'Krarok Chat Thai'; src: local('Sukhumvit Set SemiBold'), local('SukhumvitSet-SemiBold'); unicode-range: U+0E00-0E7F; font-weight: 600; }
-@font-face { font-family: 'Krarok Chat Thai'; src: local('Sukhumvit Set Bold'), local('SukhumvitSet-Bold'); unicode-range: U+0E00-0E7F; font-weight: 700 900; }
+/* 2026-12-07 (owner: "เอาตัวมีหัวแล้วก็เป็นทางการ ทั้งในคอมและในมือถือ"): back to Thonburi, Apple's formal looped Thai;
+   other devices Noto Sans Thai Looped. (2026-12-05's loopless Sukhumvit Set is gone.) */
+@font-face { font-family: 'Krarok Chat Thai'; src: local('Thonburi'); unicode-range: U+0E00-0E7F; font-weight: 300 500; }
+@font-face { font-family: 'Krarok Chat Thai'; src: local('Thonburi-Bold'), local('Thonburi Bold'); unicode-range: U+0E00-0E7F; font-weight: 600 900; }
 .asx, .asx-pop, .asx-buddy, .kfw, .kfw-mini { font-family: 'Krarok Chat Thai', -apple-system, BlinkMacSystemFont, 'Noto Sans Thai Looped', var(--font-sans); font-synthesis: none; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 .asx, .asx-pop, .kfw, .kfw-mini {
   --asx-accent: #E65F2B; --asx-accent-hover: #D35221; --asx-accent-text: #C24A16; --asx-cream: #FFF1E8; --asx-media: #F1EFEC;
@@ -933,7 +932,7 @@ textarea.asx-q-input { resize: vertical; min-height: 60px; line-height: 1.5; }
 .asx-rcard {
   --asx-card-surface: #FFFFFF; --asx-card-well: #F4F3F1; --asx-card-divider: #E7E4E0; --asx-card-field-border: #DAD6D1;
   --asx-card-secondary: #7D7772; --asx-card-ink-2: #57524D; --asx-card-gray: #EFEEEC; --asx-card-gray-hover: #E6E4E1;
-  --asx-card-num: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Krarok Chat Thai', 'IBM Plex Sans Thai', Roboto, sans-serif;
+  --asx-card-num: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Krarok Chat Thai', 'Noto Sans Thai Looped', Roboto, sans-serif;
   width: min(400px, 100%); min-width: 0; max-width: 100%; padding: 16px; border: 0; border-radius: 20px;
   background: var(--asx-card-surface); color: var(--text);
   box-shadow: 0 1px 2px rgba(28, 25, 23, 0.05), 0 6px 20px rgba(28, 25, 23, 0.06);
@@ -1280,12 +1279,12 @@ button.asx-party-tile:hover:not(:disabled) .asx-party-copy strong { color: var(-
 .asx-rcard.is-rename .asx-edit-list { margin-top: 10px; }
 .asx-rcard.is-rename .asx-edit-note { margin: 6px 2px 0; }
 
-/* เลขา's type, like the iPhone's own apps (owner, 2026-12-05: IBM Plex Sans Thai Looped "ดูการ์ตูนแล้วก็ดูติดเล่นไป ... เปลี่ยนเป็น
-   เท็กซ์ iPhone ... เหมือน GPT หรือ Claude", then a screenshot of the Claude app): Mac, iPhone and iPad use Apple's Sukhumvit
-   Set for Thai and the system font for English and digits, nothing downloaded; other devices get IBM Plex Sans Thai
-   (loopless) and their own system font. In the full chat, the floating window, the phone sheet, the pill, the folded
-   squirrel and their menus, on every device. */
-.asx, .asx-pop, .kfw, .kfw-mini, .asx-buddy, .asx-buddy-panel { font-family: 'Krarok Chat Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'IBM Plex Sans Thai', Roboto, var(--font-sans); }
+/* เลขา's type: Thai with heads, formal (owner, 2026-12-07: "เอาตัวมีหัวแล้วก็เป็นทางการ", on computers and phones; before:
+   2026-12-05 Sukhumvit Set like the Claude app, loopless; 2026-10-27 IBM Plex Looped, "ดูการ์ตูน"). Mac, iPhone and iPad use
+   Apple's Thonburi, the formal looped Thai of the system, with the system font for English and digits, nothing
+   downloaded; other devices get Noto Sans Thai Looped. In the full chat, the floating window, the phone sheet, the pill,
+   the folded squirrel and their menus, on every device. */
+.asx, .asx-pop, .kfw, .kfw-mini, .asx-buddy, .asx-buddy-panel { font-family: 'Krarok Chat Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans Thai Looped', Roboto, var(--font-sans); }
 .asx textarea, .asx button, .asx input, .asx-pop button, .asx-buddy-panel textarea, .asx-buddy-panel button { font-family: inherit; }
 
 /* The full chat on computers and iPads, the same set as the floating window (owner, 2026-10-27: "ทำให้เหมือนตัวนี้เลย

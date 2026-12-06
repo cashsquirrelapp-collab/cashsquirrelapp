@@ -237,7 +237,7 @@ async function checkTopFace(page: Page) {
     const ring = (await token.boundingBox())!;
     expect(ring.x + ring.width).toBeLessThan(box.x);
   }
-  // The iPhone's own type: Sukhumvit Set for Thai and the system font (owner, 2026-12-05: Plex Looped "ดูการ์ตูน").
+  // Thai with heads, formal: Thonburi with the system font (owner, 2026-12-07).
   expect(await chat.evaluate(el => getComputedStyle(el).fontFamily)).toMatch(/^"?Krarok Chat Thai"?, -apple-system/);
 }
 
@@ -433,7 +433,7 @@ test('typography: the CI type with real weights only (400 reading, 500 emphasis,
         if (!hasText || el.closest('.asx-sr, svg')) continue;
         const c = getComputedStyle(el);
         const label = `${el.tagName.toLowerCase()}.${[...el.classList].join('.')} “${(el.textContent || '').trim().slice(0, 16)}”`;
-        // The iPhone's own type everywhere (owner, 2026-12-05): Sukhumvit Set with the system font, figures in the system font.
+        // Thonburi (Thai with heads) with the system font everywhere (owner, 2026-12-07), figures in the system font.
         if (!/^("Krarok Chat Thai"|-apple-system)/.test(c.fontFamily)) bad.push(`${label}: font ${c.fontFamily}`);
         if (!['400', '500', '600'].includes(c.fontWeight)) bad.push(`${label}: weight ${c.fontWeight}`);
         if (parseFloat(c.fontSize) < 11) bad.push(`${label}: ${c.fontSize}`);
