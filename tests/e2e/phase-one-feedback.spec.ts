@@ -238,13 +238,24 @@ test('แจ้งปัญหา on a 390px phone: the chat alone (no top bar, 
   await expect(page.locator('.ksm-header')).toHaveCount(0);
   const composer = await page.getByLabel('ข้อความถึงทีม', { exact: true }).boundingBox();
   expect(composer!.y + composer!.height).toBeLessThanOrEqual(844);
-  expect(composer!.y).toBeGreaterThan(600);
+  expect(composer!.y + composer!.height).toBeGreaterThan(744); // down at the bottom, no gap where the tab bar was
+  // Scrolling up stays where the finger left it; nothing snaps the list back to the newest message (owner, 2026-12-07).
+  const list = page.locator('.fbc-scroll');
+  await list.evaluate(el => { el.scrollTop = Math.max(0, el.scrollHeight - el.clientHeight - 300); });
+  const held = await list.evaluate(el => el.scrollTop);
+  await page.evaluate(() => { window.visualViewport?.dispatchEvent(new Event('scroll')); window.dispatchEvent(new Event('resize')); });
+  await page.waitForTimeout(500);
+  expect(Math.abs((await list.evaluate(el => el.scrollTop)) - held)).toBeLessThan(2);
   expect((await page.locator('.fbc-mhead').boundingBox())!.y).toBeLessThanOrEqual(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await screenshot(page, testInfo, 'feedback-chat-mobile.png');
   await page.getByRole('button', { name: 'กลับไปเมนู', exact: true }).click();
   await expect(page.getByRole('region', { name: 'เครื่องมือทั้งหมด' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'เมนูหลัก' })).toBeVisible();
+  // Owner, 2026-12-07 "พอกดออกละติดบั๊กอีก": the chat leaves with its header, the menu opens over หน้าแรก.
+  await expect(page.locator('.fbc')).toHaveCount(0);
+  await expect(page.getByText('ปัญหาหน้าจอเล็ก', { exact: true })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/dashboard/);
   expect(mock.unhandledApi).toEqual([]);
 });
 

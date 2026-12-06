@@ -279,6 +279,19 @@ test('390px phone: the bottom bar has ปฏิทิน instead of รอรั
   await expect(page.getByRole('heading', { name: 'เงินรอรับ', exact: true })).toBeVisible();
 });
 
+// Owner, 2026-12-07 "ด้านล่าง ... ไม่ควรดึงแบบนี้ได้": the phone app is one fixed screen; the page under it cannot be pulled.
+test('390px phone: the page itself never scrolls or bounces, only the content inside', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, 1);
+  await expect(page.locator('html')).toHaveClass(/ksm-app-locked/);
+  const css = await page.evaluate(() => ({ html: getComputedStyle(document.documentElement).overflowY, body: getComputedStyle(document.body).overflowY, bounce: getComputedStyle(document.body).overscrollBehaviorY }));
+  expect(css).toEqual({ html: 'hidden', body: 'hidden', bounce: 'none' });
+  await page.mouse.move(195, 600);
+  await page.mouse.wheel(0, 3000);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(page.getByRole('navigation', { name: 'เมนูหลัก' })).toBeInViewport();
+});
+
 // รายงาน opened to every account on 2026-11-20 (owner: "รายงาน ปล่อยให้คนธรรมดาใช้เลย"): on a phone it sits in the menu's
 // เอกสาร section, after ติดตามใบ 50 ทวิ, so เงินรอรับ and รายจ่าย still open with one tap; the admin-only tools stay hidden.
 test('390px phone: an ordinary account finds รายงาน in the menu under เอกสาร and opens it', async ({ page }) => {

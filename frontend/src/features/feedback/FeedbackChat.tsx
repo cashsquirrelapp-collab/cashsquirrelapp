@@ -58,25 +58,31 @@ async function loadThread(userId: string, thread: FeedbackThread, signal?: Abort
 }
 
 /** On phones the chat is a panel between the top bar and the bottom bar, or the keyboard when it is open. */
-function usePanelBox(mobile: boolean, ref: React.RefObject<HTMLElement | null>) {
-  const [box, setBox] = useState<React.CSSProperties>({});
+// The page alone on a phone (owner, 2026-12-07: "เหลือแค่แชท"): the whole screen down to the keyboard. It never reads the
+// app's bars, so a bar still leaving when the chat measured cannot leave a gap under the composer.
+function usePanelBox(mobile: boolean, ref: React.RefObject<HTMLElement | null>, bare = false) {
+  const [box, setBoxState] = useState<React.CSSProperties>({});
   const [keyboard, setKeyboard] = useState(false);
   useLayoutEffect(() => {
+    // A new box only when it really changed: every change pins the list to the newest message, and iOS reports viewport
+    // scrolls while a finger moves the list, which made scrolling catch (owner, 2026-12-07).
+    const same = (a: React.CSSProperties, b: React.CSSProperties) => a.position === b.position && a.top === b.top && a.height === b.height;
+    const setBox = (next: React.CSSProperties) => setBoxState(prev => (same(prev, next) ? prev : next));
     const measure = () => {
       const el = ref.current; if (!el) return;
       if (mobile) {
-        const header = document.querySelector('.ksm-header')?.getBoundingClientRect().bottom ?? 0;
-        const nav = document.querySelector('.ksm-nav')?.getBoundingClientRect().top ?? window.innerHeight;
+        const header = bare ? 0 : document.querySelector('.ksm-header')?.getBoundingClientRect().bottom ?? 0;
+        const nav = bare ? window.innerHeight : document.querySelector('.ksm-nav')?.getBoundingClientRect().top ?? window.innerHeight;
         const vv = window.visualViewport;
         const keyboardTop = vv ? vv.offsetTop + vv.height : window.innerHeight;
         const bottomEdge = Math.min(nav, keyboardTop);
         setKeyboard(keyboardTop < nav);
-        setBox({ position: 'fixed', left: 0, right: 0, top: header, height: Math.max(220, bottomEdge - header) });
+        setBox({ position: 'fixed', left: 0, right: 0, top: Math.round(header), height: Math.round(Math.max(220, bottomEdge - header)) });
       } else {
         // The page itself does not scroll: the chat fills the window below its own top edge.
         const scroller = el.closest('#main-content');
         const top = el.getBoundingClientRect().top + (scroller?.scrollTop ?? 0);
-        setBox({ height: Math.max(420, window.innerHeight - top - 24) });
+        setBox({ height: Math.round(Math.max(420, window.innerHeight - top - 24)) });
       }
     };
     measure();
@@ -86,7 +92,7 @@ function usePanelBox(mobile: boolean, ref: React.RefObject<HTMLElement | null>) 
     vv?.addEventListener('scroll', measure);
     const frame = window.setTimeout(measure, 300);
     return () => { window.removeEventListener('resize', measure); vv?.removeEventListener('resize', measure); vv?.removeEventListener('scroll', measure); window.clearTimeout(frame); };
-  }, [mobile, ref]);
+  }, [mobile, ref, bare]);
   return { box, keyboard };
 }
 
@@ -101,13 +107,13 @@ function TeamAvatar({ pop = false }: { mood?: MascotMood; action?: MascotAction;
   );
 }
 
-export default function FeedbackChat({ userId, mobile = false, onBack }: { userId: string; mobile?: boolean; onBack?: () => void }) {
+export default function FeedbackChat({ userId, mobile = false, bare = false, onBack }: { userId: string; mobile?: boolean; bare?: boolean; onBack?: () => void }) {
   const { language } = useLanguage();
   const lang: 'th' | 'en' = language === 'th' ? 'th' : 'en';
   const copy = (th: string, en: string) => (lang === 'th' ? th : en);
   const reduce = useReducedMotion();
   const rootRef = useRef<HTMLElement>(null);
-  const { box, keyboard } = usePanelBox(mobile, rootRef);
+  const { box, keyboard } = usePanelBox(mobile, rootRef, bare);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const mounted = useRef(true);

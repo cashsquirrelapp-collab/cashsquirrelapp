@@ -1151,3 +1151,5 @@ body:has(.ksm-header.has-ask) .ksm-start:not(:has(.ksm-banners))::before { conte
 .asx-page-enter > * { animation: asx-page-enter 0.42s cubic-bezier(0.22, 0.8, 0.24, 1) both; }
 @keyframes asx-page-enter { from { opacity: 0; transform: translateY(28px) scale(0.985); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .asx-page-enter > * { animation: none; } }
+/* The phone app is one fixed screen: the page under it never bounces (PhoneDocumentLock in App.tsx). */
+html.ksm-app-locked, html.ksm-app-locked body { height: 100%; overflow: hidden; overscroll-behavior: none; }

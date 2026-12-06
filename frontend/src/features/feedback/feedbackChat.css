@@ -34,6 +34,9 @@
 .fbc-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .fbc-list { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 860px; margin: 0 auto; padding: 18px 4px 12px; list-style: none; }
 .fbc.is-mobile .fbc-list { padding: 14px 12px 10px; }
+/* Only the messages scroll on a phone: the page behind the chat stays still, so a swipe never catches on it (owner, 2026-12-07:
+   "เลื่อนได้ไม่อิสระ ... เหมือนติดอะไร"). */
+body:has(.fbc.is-mobile) #main-content { overflow: hidden; overscroll-behavior: none; }
 .fbc-row { display: flex; align-items: flex-end; gap: 8px; animation: fbc-in 0.22s ease-out both; }
 .fbc-row.is-me { justify-content: flex-end; }
 .fbc-row + .fbc-row.is-me, .fbc-row + .fbc-row.is-team { margin-top: 2px; }

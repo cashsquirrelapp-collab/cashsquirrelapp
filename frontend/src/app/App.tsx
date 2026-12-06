@@ -534,6 +534,32 @@ const pendingReceipt = {
   },
 };
 
+/* On phones the app is one fixed screen (owner, 2026-12-07 "ด้านล่าง ... ไม่ควรดึงแบบนี้ได้"): the page itself never
+   rubber-bands up and shows what sits behind it; only the content area inside scrolls. A keyboard that closes leaves
+   iOS scrolled, so the page is put back at the top. */
+function PhoneDocumentLock() {
+  React.useEffect(() => {
+    const root = document.documentElement;
+    root.classList.add('ksm-app-locked');
+    let timer = 0;
+    // Only after the keyboard has gone (no field keeps the focus), so iOS can still lift a field above the keyboard.
+    const reset = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const field = document.activeElement?.closest('input, textarea, select, [contenteditable="true"]');
+        if (!field && (window.scrollY || window.scrollX)) window.scrollTo(0, 0);
+      }, 120);
+    };
+    document.addEventListener('focusout', reset);
+    return () => {
+      root.classList.remove('ksm-app-locked');
+      window.clearTimeout(timer);
+      document.removeEventListener('focusout', reset);
+    };
+  }, []);
+  return null;
+}
+
 export default function App() {
   const { t, language, toggleLanguage } = useLanguage();
   const [pathname, setPathname] = useState(() => window.location.pathname);
@@ -3652,6 +3678,7 @@ export default function App() {
 
   return (
     <div className="app-shell h-screen bg-brand-bg flex lg:flex-row flex-col overflow-hidden">
+      {isPhone && <PhoneDocumentLock />}
       <button type="button" onClick={() => { const main = document.getElementById('main-content'); main?.focus(); main?.scrollIntoView({ behavior: 'smooth' }); }} className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-100 focus:rounded-xl focus:bg-white focus:p-3 focus:text-stone-900">{tr("ข้ามไปเนื้อหา")}</button>
 
       {/* 💻 iPad / MacBook / PC Desktop Sidebar (Hidden on mobile devices) -- own scroll region so
@@ -4042,7 +4069,7 @@ export default function App() {
                 />
               )}
 
-              {activeTab === 'feedback' && <FeedbackPage userId={session.user.id} isGuest={!!session.isGuest} onSignIn={() => void handleSignOut()} mobile={isPhone} onBack={() => setIsMobileMenuOpen(true)} />}
+              {activeTab === 'feedback' && !(isPhone && isMobileMenuOpen) && <FeedbackPage userId={session.user.id} isGuest={!!session.isGuest} onSignIn={() => void handleSignOut()} mobile={isPhone} bare={phoneFeedbackChat} onBack={() => { navigateTab('dashboard'); setIsMobileMenuOpen(true); }} />}
               {activeTab === 'jobs' && (
                     <JobsTab
                       fullFeatureAccess={fullFeatureAccess}
