@@ -1,0 +1,170 @@
+/* "เลขาคนเดียว ทำได้ขนาดนี้" (Capabilities.tsx, 2026-12-07). One solid rust band (the phone headers' rust, owner: solid,
+   no gradients), white cards, each a small working picture. Everything plays once when the band comes into view
+   (.cap.is-play) and holds its last frame; with reduced motion the last frame shows at once. Thai line-height ≥ 1.45. */
+.cap { padding: 32px 16px; }
+.cap-in { max-width: 1240px; margin: 0 auto; padding: 72px 56px 40px; border-radius: 40px; background: #A63F1B; color: #FFFFFF; }
+.cap-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
+.cap-head h2 { font-size: clamp(34px, 5.2vw, 64px); font-weight: 700; line-height: 1.45; letter-spacing: -0.01em; }
+.cap-head p { max-width: 560px; margin-top: 8px; color: rgba(255, 255, 255, 0.84); font-size: 18px; line-height: 1.6; }
+.cap-mascot { flex: none; margin-bottom: -6px; }
+
+.cap-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; margin-top: 44px; }
+.cap-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border-radius: 26px; background: #FFFFFF; color: var(--ink); }
+.cap-card.is-line { grid-column: span 6; grid-row: span 2; }
+.cap-card.is-slip, .cap-card.is-voice { grid-column: span 3; }
+.cap-card.is-sheet, .cap-card.is-tax, .cap-card.is-devices { grid-column: span 6; }
+.cap-card.is-wht, .cap-card.is-report, .cap-card.is-import { grid-column: span 4; }
+.cap-visual { position: relative; display: grid; flex: 1; place-content: center; justify-items: center; gap: 12px; min-height: 172px;
+  margin: 10px 10px 0; padding: 22px 18px; border-radius: 18px; background: #FBF6F2; }
+.cap-words { padding: 16px 22px 22px; }
+.cap-words h3 { margin-top: 8px; font-size: 19px; font-weight: 600; line-height: 1.5; }
+.cap-words p { margin-top: 4px; color: var(--muted); font-size: 14.5px; line-height: 1.6; }
+.cap-plan { display: inline-block; padding: 1px 10px; border-radius: 999px; background: var(--green-bg); color: var(--green); font-size: 12px;
+  font-weight: 600; line-height: 1.7; }
+.cap-plan.is-pro { background: #2B1208; color: #F2C46B; }
+.cap-swipe { display: none; margin-top: 12px; color: rgba(255, 255, 255, 0.8); font-size: 13px; line-height: 1.6; text-align: center; }
+.cap-small { margin-top: 22px; color: rgba(255, 255, 255, 0.7); font-size: 13px; line-height: 1.6; text-align: center; }
+
+/* LINE */
+.cap-card.is-line .cap-visual { min-height: 360px; padding: 26px; }
+.cap-chat { width: min(100%, 400px); overflow: hidden; border-radius: 22px; background: #FFFFFF; box-shadow: 0 0 0 1px rgba(28, 25, 23, 0.07), 0 20px 40px -24px rgba(28, 25, 23, 0.3); }
+.cap-chat-bar { display: flex; align-items: center; gap: 8px; padding: 11px 14px; border-bottom: 1px solid #F0ECE9; }
+.cap-chat-bar b { font-size: 14px; font-weight: 600; line-height: 1.5; }
+.cap-chat-body { display: grid; gap: 10px; padding: 16px 12px; background: #EEF1F6; }
+.cap-me { justify-self: end; max-width: 86%; padding: 9px 13px; border-radius: 18px 18px 4px 18px; background: #8EE07E; color: #0A0A0A; font-size: 14px; line-height: 1.5; }
+.cap-chips { display: grid; gap: 6px; max-width: 92%; }
+.cap-chip { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 12px; background: #FFFFFF; font-size: 13.5px; line-height: 1.5; }
+.cap-chip i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: #5B3A29; }
+.cap-chip.is-in i { background: var(--green); }
+.cap-chip b { margin-left: auto; font-weight: 600; }
+.cap-chip.is-in b { color: var(--green); }
+.cap-confirm { justify-self: start; padding: 7px 16px; border-radius: 10px; background: var(--orange); color: #FFFFFF; font-size: 13px; font-weight: 600; line-height: 1.5; }
+
+/* slip */
+.cap-slip { position: relative; display: grid; justify-items: center; gap: 4px; width: 150px; padding: 16px 14px 14px; overflow: hidden;
+  border-radius: 14px; background: #FFFFFF; box-shadow: 0 0 0 1px rgba(28, 25, 23, 0.07); }
+.cap-slip-ok { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--green); color: #FFFFFF; }
+.cap-slip b { font-size: 12.5px; font-weight: 600; line-height: 1.5; }
+.cap-slip strong { font-size: 18px; font-weight: 700; line-height: 1.45; }
+.cap-slip-line { width: 100%; height: 6px; border-radius: 3px; background: #F1ECE8; }
+.cap-slip-line.is-short { width: 64%; }
+.cap-scan { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--orange); opacity: 0; }
+.cap-read { padding: 3px 12px; border-radius: 999px; background: var(--ink); color: #FFFFFF; font-size: 13px; font-weight: 600; line-height: 1.6; }
+
+/* voice */
+.cap-voice { display: flex; align-items: center; gap: 12px; }
+.cap-mic { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--orange); color: #FFFFFF; }
+.cap-wave { display: flex; align-items: center; gap: 3px; height: 40px; }
+.cap-wave i { width: 4px; border-radius: 2px; background: var(--rust); }
+.cap-heard { max-width: 220px; color: var(--ink); font-size: 14px; line-height: 1.55; text-align: center; }
+
+/* sheet */
+.cap-sheet { width: min(100%, 420px); overflow: hidden; border-radius: 12px; background: #FFFFFF; box-shadow: 0 0 0 1px #E3E8E4; }
+.cap-sheet-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) 76px; border-top: 1px solid #EDF1EE; font-size: 13px; line-height: 1.5; }
+.cap-sheet-row > span { padding: 7px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cap-sheet-row > span + span { border-left: 1px solid #EDF1EE; }
+.cap-sheet-row > span:last-child { text-align: right; }
+.cap-sheet-row.is-head { border-top: 0; background: #E8F3EC; color: #1E6B44; font-weight: 600; }
+.cap-sheet-row.is-new { background: #FFF4EC; font-weight: 600; }
+
+/* 50 ทวิ */
+.cap-list { display: grid; gap: 8px; width: min(100%, 320px); }
+.cap-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 12px; background: #FFFFFF;
+  font-size: 13px; line-height: 1.5; }
+.cap-list span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cap-list em { flex: none; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-style: normal; font-weight: 600; line-height: 1.6; }
+.cap-list .is-done { background: var(--green-bg); color: var(--green); }
+.cap-list .is-wait { background: #FFF1E0; color: var(--caramel); }
+
+/* report */
+.cap-bars { display: flex; align-items: flex-end; gap: 10px; width: min(100%, 260px); height: 110px; }
+.cap-bars i { flex: 1; height: var(--h); border-radius: 6px 6px 3px 3px; background: #F2C2A6; transform-origin: bottom; }
+.cap-bars i:last-child { background: var(--orange); }
+.cap-bars-x { display: flex; gap: 10px; width: min(100%, 260px); }
+.cap-bars-x span { flex: 1; color: var(--faint); font-size: 11.5px; line-height: 1.5; text-align: center; }
+
+/* import */
+.cap-import { display: flex; align-items: center; gap: 16px; }
+.cap-file { display: grid; justify-items: center; gap: 4px; color: #1E6B44; }
+.cap-file small { color: var(--muted); font-size: 11.5px; line-height: 1.5; }
+.cap-import ol { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.cap-import li { display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 1.5; }
+.cap-import li svg { flex: none; color: var(--green); }
+.cap-import li b { font-weight: 600; }
+
+/* tax */
+.cap-tax { display: grid; gap: 4px; width: min(100%, 320px); }
+.cap-tax small { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.cap-tax strong { font-size: 34px; font-weight: 700; line-height: 1.45; }
+.cap-meter { height: 10px; margin-top: 6px; overflow: hidden; border-radius: 5px; background: #F2E6DE; }
+.cap-meter i { display: block; width: 72%; height: 100%; border-radius: 5px; background: var(--orange); transform-origin: left; }
+.cap-tax-note { margin-top: 4px; }
+
+/* devices */
+.cap-devices { display: flex; align-items: flex-end; gap: 18px; color: var(--ink); }
+.cap-line-dot { align-self: center; }
+
+/* the one moment: when the band first comes into view */
+@media (prefers-reduced-motion: no-preference) {
+  .cap-card { opacity: 0; translate: 0 24px; }
+  .cap.is-play .cap-card { animation: cap-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .cap.is-play .cap-card:nth-child(2) { animation-delay: 0.06s; }
+  .cap.is-play .cap-card:nth-child(3) { animation-delay: 0.12s; }
+  .cap.is-play .cap-card:nth-child(4) { animation-delay: 0.18s; }
+  .cap.is-play .cap-card:nth-child(5) { animation-delay: 0.24s; }
+  .cap.is-play .cap-card:nth-child(6) { animation-delay: 0.3s; }
+  .cap.is-play .cap-card:nth-child(7) { animation-delay: 0.36s; }
+  .cap.is-play .cap-card:nth-child(8) { animation-delay: 0.42s; }
+  .cap.is-play .cap-card:nth-child(9) { animation-delay: 0.48s; }
+
+  .cap-me, .cap-chip, .cap-confirm, .cap-read, .cap-heard, .cap-sheet-row.is-new, .cap-import li { opacity: 0; }
+  .cap.is-play .cap-me { animation: cap-in 0.5s ease 0.5s both; }
+  .cap.is-play .cap-chip { animation: cap-in 0.45s ease both; }
+  .cap.is-play .cap-chip:nth-child(1) { animation-delay: 1.2s; }
+  .cap.is-play .cap-chip:nth-child(2) { animation-delay: 1.4s; }
+  .cap.is-play .cap-chip:nth-child(3) { animation-delay: 1.6s; }
+  .cap.is-play .cap-confirm { animation: cap-in 0.45s ease 1.9s both; }
+  .cap.is-play .cap-scan { animation: cap-scan 1.1s ease-in-out 0.7s both; }
+  .cap.is-play .cap-read { animation: cap-in 0.45s ease 1.8s both; }
+  .cap.is-play .cap-wave i { animation: cap-wave 0.5s ease-in-out calc(0.6s + var(--i) * 0.04s) 4 alternate both; }
+  .cap.is-play .cap-heard { animation: cap-in 0.5s ease 2.3s both; }
+  .cap.is-play .cap-sheet-row.is-new { animation: cap-row 0.6s cubic-bezier(0.22, 1, 0.36, 1) 1.2s both; }
+  .cap.is-play .cap-bars i { animation: cap-grow 0.7s cubic-bezier(0.22, 1, 0.36, 1) calc(0.7s + var(--i) * 0.08s) both; }
+  .cap.is-play .cap-import li { animation: cap-in 0.4s ease both; }
+  .cap.is-play .cap-import li:nth-child(1) { animation-delay: 0.9s; }
+  .cap.is-play .cap-import li:nth-child(2) { animation-delay: 1.3s; }
+  .cap.is-play .cap-import li:nth-child(3) { animation-delay: 1.7s; }
+  .cap.is-play .cap-meter i { animation: cap-fill 1s cubic-bezier(0.22, 1, 0.36, 1) 1s both; }
+}
+@keyframes cap-rise { to { opacity: 1; translate: 0 0; } }
+@keyframes cap-in { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+@keyframes cap-row { from { opacity: 0; translate: 0 -10px; } to { opacity: 1; translate: 0 0; } }
+@keyframes cap-scan { 0% { opacity: 1; top: 0; } 90% { opacity: 1; top: calc(100% - 3px); } 100% { opacity: 0; top: calc(100% - 3px); } }
+@keyframes cap-wave { from { scale: 1 0.35; } to { scale: 1 1; } }
+@keyframes cap-grow { from { scale: 1 0; } to { scale: 1 1; } }
+@keyframes cap-fill { from { scale: 0 1; } to { scale: 1 1; } }
+
+@media (max-width: 1023px) {
+  .cap-in { padding: 56px 32px 32px; }
+  .cap-card.is-line { grid-column: span 12; grid-row: auto; }
+  .cap-card.is-line .cap-visual { min-height: 0; }
+  .cap-card.is-slip, .cap-card.is-voice, .cap-card.is-sheet, .cap-card.is-wht, .cap-card.is-report,
+  .cap-card.is-import, .cap-card.is-tax, .cap-card.is-devices { grid-column: span 6; }
+}
+@media (max-width: 743px) {
+  .cap { padding: 16px 0; }
+  .cap-in { padding: 44px 16px 24px; border-radius: 28px; }
+  .cap-head { align-items: flex-start; }
+  .cap-head p { font-size: 16px; }
+  .cap-mascot { display: none; }
+  /* phones: the cards swipe sideways in one row (nine stacked cards were six screens tall) */
+  .cap-grid { display: flex; gap: 12px; margin: 28px -16px 0; padding: 0 16px 6px; overflow-x: auto; scroll-snap-type: x mandatory;
+    scroll-padding-inline: 16px; scrollbar-width: none; }
+  .cap-grid::-webkit-scrollbar { display: none; }
+  .cap-grid > .cap-card { flex: none; width: 84%; scroll-snap-align: start; }
+  .cap-card.is-line .cap-visual { min-height: 0; }
+  .cap-visual { min-height: 150px; padding: 18px 14px; }
+  .cap-card.is-line .cap-visual { padding: 14px 10px; }
+  .cap-swipe { display: block; }
+  .cap-words { padding: 14px 18px 18px; }
+}

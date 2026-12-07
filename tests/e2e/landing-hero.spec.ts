@@ -176,18 +176,21 @@ test('the reminder shows the real LINE and Gmail logos in its chips; on a phone 
   expect(await chat.locator('.cl-chatlive-stage').evaluate(node => getComputedStyle(node).textAlign)).toBe('left');
 });
 
-test('who it is for: "รับงานแบบไหน ก็มีเลขาช่วยได้" and the eight kinds of work, each with its icon, read out once as a list', async ({ page }) => {
-  await open(page, { width: 1440, height: 900 });
-  const jobs = page.locator('.cl-jobs');
-  await jobs.scrollIntoViewIfNeeded();
-  await expect(jobs.getByText('รับงานแบบไหน ก็มีเลขาช่วยได้', { exact: true })).toBeVisible();
-  const names = ['กราฟิกดีไซเนอร์', 'ช่างภาพ', 'คนตัดต่อ', 'ครีเอเตอร์', 'นักเขียน', 'นักพัฒนา', 'ติวเตอร์', 'คนรับงานอิสระ'];
-  await expect(jobs.getByRole('listitem')).toHaveText(names);
-  await expect(jobs.locator('.cl-ticker')).toHaveAttribute('aria-hidden', 'true');
-  // the moving strip: every name with its own icon, and no money amounts any more
-  const first = jobs.locator('.cl-ticker-set').first();
-  await expect(first.locator('.cl-tick-item')).toHaveText(names);
-  await expect(first.locator('.cl-tick-icon svg')).toHaveCount(8);
-  await expect(jobs).not.toContainText('฿');
-  expect(await textOverlapIssues(page)).toEqual([]);
+test('เลขาคนเดียว ทำได้ขนาดนี้: nine cards, each with its plan, on one rust band; the old jobs strip is gone', async ({ page }) => {
+  for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await open(page, size);
+    await expect(page.locator('.cl-jobs')).toHaveCount(0);
+    const band = page.locator('.cap');
+    await band.scrollIntoViewIfNeeded();
+    await expect(band.getByRole('heading', { level: 2 })).toHaveText('เลขาคนเดียว ทำได้ขนาดนี้');
+    await expect(band.locator('.cap-card')).toHaveCount(9);
+    await expect(band.locator('.cap-card .cap-plan')).toHaveCount(9);
+    await expect(band.locator('.cap-plan.is-pro')).toHaveCount(4);
+    expect(await band.locator('.cap-in').evaluate(node => getComputedStyle(node).backgroundColor)).toBe('rgb(166, 63, 27)');
+    await page.waitForTimeout(3200); // the one play-through ends on its last frame
+    await expect(band.locator('.cap-confirm')).toHaveCSS('opacity', '1');
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    expect(await textOverlapIssues(page)).toEqual([]);
+  }
 });

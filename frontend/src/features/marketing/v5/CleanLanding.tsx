@@ -15,7 +15,7 @@ import { DrawSVGPlugin } from 'gsap/DrawSVGPlugin';
 import { MotionPathPlugin } from 'gsap/MotionPathPlugin';
 import { Physics2DPlugin } from 'gsap/Physics2DPlugin';
 import { Draggable } from 'gsap/Draggable';
-import { Bell, BookOpen, Briefcase, FileCheck2, FolderArchive, Bug, Camera, Check, CircleHelp, Clapperboard, CodeXml, Coins, FileText, Globe, GraduationCap, Instagram, Lightbulb, Mail, Music2, NotebookPen, PenLine, PenTool, Plus, Video, Wallet } from 'lucide-react';
+import { Bell, BookOpen, FileCheck2, FolderArchive, Bug, Check, CircleHelp, Coins, FileText, Globe, Instagram, Lightbulb, Mail, Music2, NotebookPen, Plus, Wallet } from 'lucide-react';
 import { BrandLockup } from '../../../components/brand/BrandLogo';
 import { Mascot } from '../../../components/mascot/Mascot';
 import { LineLogo } from '../../../components/ui/LineLogo';
@@ -36,6 +36,8 @@ import { CalendarViews, ExpensesDemo } from './MoneyDemos';
 import { VaultStory } from './VaultStory';
 import { FounderTeaser } from './FounderStory';
 import { useLightOnly } from './lightOnly';
+import { SafeData, TryLines } from './TryLines';
+import { Capabilities } from './Capabilities';
 import { LinePhone } from './LinePhone';
 
 // The live chat and the A4 documents load only when their sections come near (they bring the app's chat and document code).
@@ -86,17 +88,6 @@ const FAQ: { q: string; a: string }[] = [
 ];
 
 /** Example events for the money ticker: what a week in the app looks like. */
-// Who it is for (owner, 2026-10-30: "รับงานแบบไหน ก็มีเลขาช่วยได้"): the kinds of work, each with a plain icon, moving past.
-const JOBS: { label: string; icon: typeof Camera }[] = [
-  { label: 'กราฟิกดีไซเนอร์', icon: PenTool },
-  { label: 'ช่างภาพ', icon: Camera },
-  { label: 'คนตัดต่อ', icon: Clapperboard },
-  { label: 'ครีเอเตอร์', icon: Video },
-  { label: 'นักเขียน', icon: PenLine },
-  { label: 'นักพัฒนา', icon: CodeXml },
-  { label: 'ติวเตอร์', icon: GraduationCap },
-  { label: 'คนรับงานอิสระ', icon: Briefcase },
-];
 
 /** Thai lines that must break where they were written; each piece stays whole. */
 const lines = (text: string) => text.split('\n').map((line, at) => <React.Fragment key={at}>{at > 0 && <br />}<span className="gl-nw">{line}</span></React.Fragment>);
@@ -526,23 +517,6 @@ export default function CleanLanding() {
         onEnter: batch => gsap.to(batch, { y: 0, opacity: 1, duration: 1, ease: 'krarok', stagger: 0.1, overwrite: 'auto' }),
       });
 
-      // 2 · the kinds of work run past on their own; scrolling speeds them up and leans them, then they ease back.
-      const track = q('.cl-ticker-track')[0];
-      if (track) {
-        const run = gsap.to(track, { xPercent: -50, duration: 46, ease: 'none', repeat: -1 });
-        const lean = gsap.quickTo(track, 'skewX', { duration: 0.5, ease: 'power3.out' });
-        let calm: gsap.core.Tween | undefined, straighten: gsap.core.Tween | undefined;
-        // Observer reads the wheel, touch and scroll speed (even at the page's ends), not just the scroll position.
-        const watch = Observer.create({ target: window, type: 'wheel,touch,scroll', onChangeY: self => {
-          const speed = self.velocityY;
-          run.timeScale(gsap.utils.clamp(1, 7, 1 + Math.abs(speed) / 260));
-          lean(gsap.utils.clamp(-7, 7, speed / -320));
-          calm?.kill(); straighten?.kill();
-          calm = gsap.to(run, { timeScale: 1, duration: 1.2, ease: 'power2.out', delay: 0.12 });
-          straighten = gsap.delayedCall(0.14, () => lean(0));
-        } });
-        off.push(() => watch.kill());
-      }
 
       // 3 · the problems: each note drifts in from outside, never across the heading, then bobs.
       q('.cl-note').forEach((note, at) => {
@@ -777,23 +751,11 @@ export default function CleanLanding() {
           </div>
         </section>
 
-        {/* who it is for: a small heading and the kinds of work moving past (six copies: half the strip is wider than a 2560px
-            screen, so the loop never shows its end) */}
-        <section className="cl-jobs" aria-labelledby="cl-jobs-title">
-          <p id="cl-jobs-title" className="cl-jobs-title">{tr('รับงานแบบไหน ก็มีเลขาช่วยได้')}</p>
-          <ul className="sr-only">{JOBS.map(job => <li key={job.label}>{trc('jobs', job.label)}</li>)}</ul>
-          <div className="cl-ticker" aria-hidden="true">
-            <div className="cl-ticker-track">
-              {[0, 1, 2, 3, 4, 5].map(copy => (
-                <span key={copy} className="cl-ticker-set">
-                  {JOBS.map(({ label, icon: Icon }) => (
-                    <span key={label} className="cl-tick-item"><span className="cl-tick-icon"><Icon size={16} strokeWidth={2} /></span>{trc('jobs', label)}</span>
-                  ))}
-                </span>
-              ))}
-            </div>
-          </div>
-        </section>
+        {/* pick your job, see one sentence and เลขา's card (owner, 2026-12-07) TryLines.tsx */}
+        <TryLines />
+
+        {/* everything it does today, one rust band (owner, 2026-12-07) Capabilities.tsx */}
+        <Capabilities />
 
         {/* 2 · the problems */}
         <section className="cl-problem" aria-labelledby="cl-problem-title">
@@ -925,6 +887,9 @@ export default function CleanLanding() {
 
         {/* the founder's story, in short, leading to /founder (owner, 2026-10-31) */}
         <FounderTeaser />
+
+        {/* three protections that are true today, then the policy (TryLines.tsx) */}
+        <SafeData />
 
         {/* 5 · questions */}
         <section id="cl-faq" className="cl-faq" aria-labelledby="cl-faq-title">

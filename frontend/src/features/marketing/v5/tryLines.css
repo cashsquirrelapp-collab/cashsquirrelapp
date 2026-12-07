@@ -1,0 +1,104 @@
+/* "พิมพ์ประโยคเดียว เลขาจดให้ครบ" and "ข้อมูลของคุณปลอดภัย" (TryLines.tsx, 2026-12-07). Flat CI colours on white, no
+   gradients on surfaces (owner, 2026-11-12); the cards' bands follow the LINE cards' design B colours by record type.
+   Thai line-height never under 1.45. One motion only: the sentence goes out, เลขา types, the card arrives. */
+.cl-try { max-width: 1160px; margin: 0 auto; padding: 96px 24px 40px; }
+.cl-try-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 34px auto 0; max-width: 900px; }
+.cl-try-tabs button { display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 8px 16px; border: 1px solid #E7E2DE;
+  border-radius: 999px; background: #FFFFFF; color: var(--ink); font: inherit; font-size: 15px; font-weight: 500; line-height: 1.5; cursor: pointer;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s; }
+.cl-try-tabs button:hover { border-color: #D8CFC8; background: #FBF8F6; }
+.cl-try-tabs button.is-on { border-color: var(--orange); background: var(--orange); color: #FFFFFF; }
+.cl-try-tabs button:focus-visible { outline: 2px solid var(--orange); outline-offset: 3px; }
+
+.cl-try-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); align-items: center; gap: 64px; margin-top: 40px;
+  padding: 44px 48px; border-radius: 32px; background: #FBF8F6; }
+.cl-try-label { color: var(--deep); font-size: 14px; font-weight: 600; line-height: 1.5; }
+.cl-try-say { margin-top: 10px; color: var(--ink); font-size: 26px; font-weight: 600; line-height: 1.55; }
+.cl-try-points { display: grid; gap: 10px; margin-top: 26px; }
+.cl-try-points li { display: flex; align-items: flex-start; gap: 10px; color: var(--ink); font-size: 16.5px; line-height: 1.55; }
+.cl-try-points svg { flex: none; margin-top: 4px; color: var(--green); }
+.cl-try-small { margin-top: 24px; color: var(--muted); font-size: 13.5px; line-height: 1.6; }
+
+/* the chat window, LINE's light look */
+.cl-try-chat { display: grid; gap: 10px; }
+.cl-try-window { overflow: hidden; border-radius: 26px; background: #FFFFFF; box-shadow: 0 0 0 1px rgba(28, 25, 23, 0.07), 0 24px 48px -26px rgba(28, 25, 23, 0.28); }
+.cl-try-bar { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #F0ECE9; }
+.cl-try-bar b { font-size: 15px; font-weight: 600; line-height: 1.5; }
+.cl-try-avatar { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--cream); }
+.cl-try-avatar img { width: 20px; height: 20px; }
+.cl-try-body { position: relative; display: grid; align-content: start; gap: 12px; min-height: 452px; padding: 18px 14px 20px; background: #EEF1F6; }
+.cl-try-me { display: flex; flex-direction: row-reverse; align-items: flex-end; gap: 6px; }
+.cl-try-me p { max-width: 78%; padding: 9px 13px; border-radius: 18px 18px 4px 18px; background: #8EE07E; color: #0A0A0A; font-size: 14.5px; line-height: 1.5; }
+.cl-try-me small { color: #8C8C8C; font-size: 11px; line-height: 1.5; }
+.cl-try-dots, .cl-try-bot { display: flex; align-items: flex-start; gap: 8px; }
+.cl-try-typing { display: inline-flex; gap: 4px; padding: 12px 14px; border-radius: 18px; background: #FFFFFF; }
+.cl-try-typing i { width: 6px; height: 6px; border-radius: 50%; background: #B9B2AC; }
+.cl-try-card { flex: 1; min-width: 0; max-width: 330px; overflow: hidden; border-radius: 16px; background: #FFFFFF; }
+.cl-try-band { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; background: var(--orange); color: #FFFFFF; }
+.cl-try-band b { font-size: 15px; font-weight: 600; line-height: 1.5; }
+.cl-try-band span { flex: none; padding: 1px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.22); font-size: 12px; font-weight: 600; line-height: 1.6; }
+.cl-try-card.is-doc .cl-try-band { background: var(--rust); }
+.cl-try-card.is-expense .cl-try-band { background: #5B3A29; }
+.cl-try-card.is-answer .cl-try-band { background: var(--deep); }
+.cl-try-card dl { display: grid; gap: 7px; margin: 0; padding: 12px 14px 4px; }
+.cl-try-card dl > div { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; line-height: 1.5; }
+.cl-try-card dt { color: var(--muted); }
+.cl-try-card dd { margin: 0; color: var(--ink); font-weight: 500; text-align: right; }
+.cl-try-card dl > .is-total { margin-top: 3px; padding-top: 9px; border-top: 1px solid #F0ECE9; }
+.cl-try-card .is-total dt { color: var(--ink); font-weight: 600; }
+.cl-try-card .is-total dd { font-size: 16px; font-weight: 700; }
+.cl-try-note { margin: 6px 14px 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.cl-try-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 14px 14px; }
+.cl-try-buttons span { display: grid; place-items: center; min-height: 36px; padding: 4px 8px; border-radius: 10px; background: #F4F1EE; color: var(--ink);
+  font-size: 13px; font-weight: 600; line-height: 1.45; text-align: center; }
+.cl-try-buttons .is-yes { background: var(--orange); color: #FFFFFF; }
+.cl-try-chat figcaption { color: var(--faint); font-size: 12.5px; line-height: 1.5; text-align: center; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .cl-try-me { animation: cl-try-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .cl-try-dots { animation: cl-try-dots 1.5s ease both; }
+  .cl-try-typing i { animation: cl-try-blink 0.9s ease-in-out infinite; }
+  .cl-try-typing i:nth-child(2) { animation-delay: 0.15s; }
+  .cl-try-typing i:nth-child(3) { animation-delay: 0.3s; }
+  .cl-try-bot { animation: cl-try-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) 1.35s both; }
+}
+@media (prefers-reduced-motion: reduce) { .cl-try-dots { display: none; } }
+/* the dots take their row while เลขา types, then fold away as the card arrives */
+@keyframes cl-try-dots { 0%, 20% { opacity: 0; max-height: 40px; } 30%, 80% { opacity: 1; max-height: 40px; } 100% { opacity: 0; max-height: 0; margin-top: -12px; } }
+@keyframes cl-try-in { from { opacity: 0; translate: 0 14px; } to { opacity: 1; translate: 0 0; } }
+@keyframes cl-try-blink { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+
+/* ข้อมูลของคุณปลอดภัย */
+.cl-safe { padding: 40px 24px 80px; }
+.cl-safe-in { max-width: 1160px; margin: 0 auto; padding: 40px 48px; border: 1px solid #EEE9E5; border-radius: 32px; }
+.cl-safe-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; }
+.cl-safe-head h2 { font-size: 30px; font-weight: 600; line-height: 1.45; }
+.cl-safe-head a { color: var(--rust); font-size: 15px; font-weight: 600; line-height: 1.5; text-decoration: underline; text-underline-offset: 3px; }
+.cl-safe ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin-top: 28px; }
+.cl-safe-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--green-bg); color: var(--green); }
+.cl-safe h3 { margin-top: 14px; font-size: 17px; font-weight: 600; line-height: 1.5; }
+.cl-safe li p { margin-top: 6px; color: var(--muted); font-size: 15px; line-height: 1.65; }
+
+@media (max-width: 959px) {
+  .cl-try-panel { grid-template-columns: minmax(0, 1fr); gap: 32px; max-width: 600px; margin-inline: auto; padding: 32px 28px; }
+  .cl-safe ul { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .cl-safe li { display: grid; grid-template-columns: 42px minmax(0, 1fr); column-gap: 14px; }
+  .cl-safe-icon { grid-row: span 2; }
+  .cl-safe h3 { margin-top: 0; }
+}
+@media (max-width: 743px) {
+  .cl-try { padding: 64px 16px 24px; }
+  /* phones: the job pills scroll sideways in one row instead of stacking three rows high */
+  .cl-try-tabs { flex-wrap: nowrap; justify-content: flex-start; margin: 24px -16px 0; padding: 2px 16px 6px; overflow-x: auto; scrollbar-width: none; }
+  .cl-try-tabs::-webkit-scrollbar { display: none; }
+  .cl-try-tabs button { flex: none; min-height: 40px; padding: 7px 14px; font-size: 14.5px; }
+  .cl-try-panel { margin-top: 18px; padding: 22px 16px; border-radius: 24px; text-align: left; }
+  /* the sentence is right there in the chat on phones */
+  .cl-try-label, .cl-try-say { display: none; }
+  .cl-try-points { margin-top: 0; }
+  .cl-try-points li { font-size: 15px; }
+  .cl-try-body { min-height: 430px; padding: 14px 10px 16px; }
+  .cl-safe { padding: 24px 16px 56px; }
+  .cl-safe-in { padding: 26px 20px; border-radius: 24px; }
+  .cl-safe-head h2 { font-size: 24px; }
+}
