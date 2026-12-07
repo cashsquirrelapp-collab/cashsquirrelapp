@@ -1008,11 +1008,12 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .dark .ksm-header.is-hero.has-ask { --ksm-ask-base: var(--ksm-hero);
   background: radial-gradient(85% 70% at 100% 0%, rgba(230, 95, 43, 0.8) 0%, rgba(194, 74, 22, 0.45) 42%, rgba(194, 74, 22, 0) 100%), var(--ksm-ask-base); }
 .ksm-header.has-ask .ksm-hello { min-height: 52px; }
-/* The header is one rounded block that ends under เลขา's box (owner, 2026-12-07: "เป็นสี่เหลี่ยมโค้ง ... หย่อนลงมาไม่เอา"): no
-   colour hanging down behind the banner or the money card, and no fade into the page. Same 30px edge as every other page. */
+/* The header is one rounded block (owner, 2026-12-07: "เป็นสี่เหลี่ยมโค้ง", no fade into the page). With a banner it reaches
+   further down and the banner sits across its rounded edge, half on the rust and half on the page ("หย่อนลงมาอีก ... แบนเนอร์
+   ขึ้นไปอีก ... เหลื่อมๆกัน"); the lower part is drawn in the page so it scrolls with the banner. Same 30px edge as every page. */
 .ksm-header.is-hero.has-ask { border-radius: 0 0 30px 30px; padding-bottom: 6px; }
-body:has(.ksm-header.has-ask) .ksm-banners { margin-top: 14px; }
-body:has(.ksm-header.has-ask) .ksm-banners::before { display: none; }
+body:has(.ksm-header.has-ask):has(.ksm-banners) .ksm-header.has-ask { border-radius: 0; }
+body:has(.ksm-header.has-ask) .ksm-banners::before { bottom: 48%; border-radius: 0 0 30px 30px; background: var(--ksm-hero); }
 
 .ksm-ask-wrap { position: relative; margin: 34px 0 12px; }
 /* The squirrel stands behind the box: only what is above its top edge shows. */
