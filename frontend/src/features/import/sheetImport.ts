@@ -249,8 +249,8 @@ export type PaymentWord = 'paid' | 'partial' | 'unpaid';
 /** waiting: the words say money is still to come ("รอรับเงิน", "Pending"), which a part already received does not contradict. */
 export interface StatusReading { payment?: PaymentWord; delivered?: boolean; waiting?: boolean }
 
-const PAID_WORDS = /(^|[^ม])จ่ายแล้ว|ได้รับแล้ว|ได้รับเงินแล้ว|รับแล้ว|รับเงินแล้ว|รับครบ|ได้เงินแล้ว|ได้แล้ว|โอนแล้ว|ชำระแล้ว|เคลียร์แล้ว|ปิดยอด|^paid|fullypaid|received|settled|^done$|^yes$|^y$|^true$|^✓|^✔|^☑|^✅|^ใช่$/
-const PARTIAL_WORDS = /มัดจำ|บางส่วน|แบ่งจ่าย|แบ่งชำระ|แบ่งงวด|partial|deposit|installment/;
+const PAID_WORDS = /(^|[^ม])จ่ายแล้ว|จ่ายครบ|จ่ายเงินครบ|ชำระครบ|ชำระเงินแล้ว|ชำระเงินครบ|ได้รับครบ|รับเงินครบ|เงินเข้าแล้ว|ได้รับแล้ว|ได้รับเงินแล้ว|รับแล้ว|รับเงินแล้ว|รับครบ|ได้เงินแล้ว|ได้แล้ว|โอนแล้ว|ชำระแล้ว|เคลียร์แล้ว|ปิดยอด|^paid|fullypaid|received|settled|^done$|^yes$|^y$|^true$|^✓|^✔|^☑|^✅|^ใช่$/
+const PARTIAL_WORDS = /มัดจำ|บางส่วน|ไม่ครบ|ยังขาด|แบ่งจ่าย|แบ่งชำระ|แบ่งงวด|partial|deposit|installment/;
 const UNPAID_WORDS = /ยังไม่|ค้าง|รอโอน|รอจ่าย|รอรับ|รอชำระ|^รอ|unpaid|notpaid|pending|outstanding|overdue|^no$|^n$|^false$|^ไม่$|^✗|^✕|^❌|^⏳|^x$/;
 const WAITING_WORDS = /ค้าง|รอโอน|รอจ่าย|รอรับ|รอชำระ|^รอ|pending|outstanding|overdue/;
 const DELIVERED_WORDS = /ส่งงานแล้ว|ส่งแล้ว|เสร็จแล้ว|ลงแล้ว|โพสต์แล้ว|delivered|posted|completed|^done$/;
@@ -693,7 +693,7 @@ export function analyzeSheet(grid: SheetGrid, override: { headerRow?: number | n
 export type IssueCode =
   | 'noName' | 'noAmount' | 'negative' | 'noDate' | 'dateFromSheet' | 'dateUnreadable' | 'amountUnreadable'
   | 'transfer' | 'merged' | 'sameNameOtherSheet' | 'monthOnly' | 'paidDateFromDate'
-  | 'valueFromParts' | 'paidWithoutDate' | 'statusConflict' | 'partialNoAmount' | 'duplicate' | 'duplicateInFile' | 'total' | 'repeatedHeader' | 'blank'
+  | 'valueFromParts' | 'paidWithoutDate' | 'statusConflict' | 'partialNoAmount' | 'duplicate' | 'duplicateInFile' | 'sameInFile' | 'total' | 'repeatedHeader' | 'blank'
   /** The amount is in another currency ($, USD, €): read as written, so it must be checked. */
   | 'foreignCurrency'
   /** The same file's same row was imported before: never imported twice. */
@@ -876,8 +876,19 @@ export function buildImportPlan(sheets: { grid: SheetGrid; analysis: SheetAnalys
   const expenseSeen = new Map<string, { sheet: string; rowNumber: number }>();
   const newJobTypes: string[] = [];
   const fileTotals: ImportPlan['fileTotals'] = {};
-  const existingJobKeys = new Set(context.existingJobs.map(jobDuplicateKey));
-  const existingExpenseKeys = new Set(context.existingExpenses.map(expenseDuplicateKey));
+  // How many of each the app already has, so the same row written twice (two bowls of noodles on one day, owner
+  // 2026-12-07: "ย้ายได้ทั้งหมด ห้ามพลาด") is imported twice the first time, and only the copies the app already holds are
+  // left out when the file comes again.
+  const countKeys = (keys: string[]) => keys.reduce((map, key) => map.set(key, (map.get(key) ?? 0) + 1), new Map<string, number>());
+  const existingJobKeys = countKeys(context.existingJobs.map(jobDuplicateKey));
+  const existingExpenseKeys = countKeys(context.existingExpenses.map(expenseDuplicateKey));
+  const fileKeyCount = new Map<string, number>();
+  /** This row's turn among the file's rows with the same key: true when the app already has that many. */
+  const alreadyHeld = (key: string, held: Map<string, number>) => {
+    const turn = fileKeyCount.get(key) ?? 0;
+    fileKeyCount.set(key, turn + 1);
+    return turn < (held.get(key.slice(2)) ?? 0);
+  };
   const fileKeys = new Set<string>();
   const knownTypes = new Map(context.jobTypes.map(type => [type.toLowerCase(), type]));
   const checks: ImportPlan['checks'] = [];
@@ -986,9 +997,12 @@ export function buildImportPlan(sheets: { grid: SheetGrid; analysis: SheetAnalys
         // The same expense in two tabs (a bank ledger and an expense list): counted once, from the first.
         const twin = expenseSeen.get(key);
         let mergedInto: string | undefined;
-        if (existingExpenseKeys.has(key)) issues.push('duplicate');
-        else if (twin && twin.sheet !== analysis.name) { issues.push('merged'); mergedInto = `${twin.sheet} ${twin.rowNumber}`; }
-        else if (twin) issues.push('duplicateInFile');
+        if (twin && twin.sheet !== analysis.name) {
+          if (existingExpenseKeys.has(key)) issues.push('duplicate');
+          else { issues.push('merged'); mergedInto = `${twin.sheet} ${twin.rowNumber}`; }
+        } else if (alreadyHeld(`e:${key}`, existingExpenseKeys)) issues.push('duplicate');
+        // Written again in the same tab: imported too (a second purchase), marked so it can be found and removed.
+        else if (twin) issues.push('sameInFile');
         if (!twin) expenseSeen.set(key, { sheet: analysis.name, rowNumber: base.rowNumber });
         // Business or personal: the Use column, or a category that only says which ("Personal").
         const use = useCell === 'business' || useCell === 'personal' ? useCell : parseUse(c.get('category'));
@@ -1098,8 +1112,8 @@ export function buildImportPlan(sheets: { grid: SheetGrid; analysis: SheetAnalys
         ...(payment === 'partial' && receivedFinal > 0 ? { depositDate: paidOn, depositAmount: roundMoney(receivedFinal) } : {}),
       };
       const key = jobDuplicateKey(job);
-      if (existingJobKeys.has(key)) issues.push('duplicate');
-      else if (fileKeys.has(`j:${key}`)) issues.push('duplicateInFile');
+      if (alreadyHeld(`j:${key}`, existingJobKeys)) issues.push('duplicate');
+      else if (fileKeys.has(`j:${key}`)) issues.push('sameInFile');
       fileKeys.add(`j:${key}`);
       // A row that is one installment of a job (our own CSV export writes one row per installment).
       const partLabel = c.text('installment');
@@ -1288,7 +1302,7 @@ function groupInstallments(rows: ImportRow[], options: ImportOptions, context: I
     anchor.mergedCount = rest.length || undefined;
     if (rest.length) anchor.mergedFrom = rest.map(r => `${r.sheet} ${r.rowNumber}`);
     anchor.link = { ...anchor.link!, part: undefined };
-    Object.assign(anchor, stateOf(anchor.issues.filter(issue => issue !== 'duplicateInFile')));
+    Object.assign(anchor, stateOf(anchor.issues.filter(issue => issue !== 'duplicateInFile' && issue !== 'sameInFile')));
     for (const r of rest) { r.state = 'skip'; r.issues = ['merged']; r.mergedInto = `${anchor.sheet} ${anchor.rowNumber}`; }
   }
 }
@@ -1302,6 +1316,16 @@ const matchKey = (name: string) => name.toLowerCase().normalize('NFC').replace(/
  * list says was received, or the unpaid invoices add up to what it says is outstanding, they are
  * folded into that one job (its payment dates, due dates and invoice notes) and left out themselves.
  */
+/** Whether two rows with one name in two tabs could be one job: the same client (or one unnamed) and dates under three
+ *  weeks apart (or one undated). A job done again each month (ดูแลเพจ ร้าน A in the ต.ค., พ.ย. and ธ.ค. tabs) or the same
+ *  kind of work for another client is a job of its own, imported without asking (owner, 2026-12-07: "ห้ามพลาด"). */
+function couldBeSameJob(a: ImportedJob, b: ImportedJob): boolean {
+  const clientA = normalizeHeader(a.client || ''); const clientB = normalizeHeader(b.client || '');
+  if (clientA && clientB && clientA !== clientB) return false;
+  const dayA = Date.parse(a.postDate || a.payDate || ''); const dayB = Date.parse(b.postDate || b.payDate || '');
+  return !Number.isFinite(dayA) || !Number.isFinite(dayB) || Math.abs(dayA - dayB) < 21 * 86_400_000;
+}
+
 function reconcileAcrossSheets(rows: ImportRow[], options: ImportOptions, context: ImportContext) {
   const groups = new Map<string, ImportRow[]>();
   for (const row of rows) if (row.job && row.link && row.link.key) (groups.get(row.link.key) ?? groups.set(row.link.key, []).get(row.link.key)!).push(row);
@@ -1314,7 +1338,7 @@ function reconcileAcrossSheets(rows: ImportRow[], options: ImportOptions, contex
       .sort((a, b) => b.job!.value - a.job!.value)[0];
     if (!anchor) continue;
     const job = anchor.job!;
-    const others = group.filter(r => r !== anchor && r.sheet !== anchor.sheet);
+    const others = group.filter(r => r !== anchor && r.sheet !== anchor.sheet && (r.link!.ledger || couldBeSameJob(anchor.job!, r.job!)));
     const payments = others.filter(r => r.link!.ledger && r.job!.paymentStatus === 'paid');
     const dues = others.filter(r => !r.link!.ledger && r.job!.paymentStatus === 'unpaid' && r.job!.value > 0);
     const sum = (list: ImportRow[]) => toBaht(list.reduce((total, r) => total + toSatang(r.job!.value), 0));
@@ -1424,7 +1448,10 @@ const SKIP_ISSUES: IssueCode[] = ['duplicate', 'alreadyImported', 'noAmount', 't
  * Issues where the app had to guess, or where money might count twice or replace something in the
  * app: the row waits for the person to tick it (owner's brief, 2026-10-22).
  */
-export const CONFIRM_ISSUES: IssueCode[] = ['foreignCurrency', 'sameNameOtherSheet', 'duplicateInFile', 'statusConflict', 'partialNoAmount', 'amountUnreadable', 'dateUnreadable', 'negative', 'paidDateFromDate', 'monthOnly', 'dateFromSheet', 'changedInFile', 'editedInApp'];
+// A date the app filled in (the row's own date as the day paid, the 1st of a month written alone, the month of the tab)
+// changes no amount: those rows go in and are marked to check, rather than waiting and being left out (owner, 2026-12-07:
+// "ย้ายได้ทั้งหมด ห้ามพลาด เพราะมันคือประสบการณ์แรก").
+export const CONFIRM_ISSUES: IssueCode[] = ['foreignCurrency', 'sameNameOtherSheet', 'duplicateInFile', 'statusConflict', 'partialNoAmount', 'amountUnreadable', 'dateUnreadable', 'negative', 'changedInFile', 'editedInApp'];
 export function stateOf(issues: IssueCode[]): { state: ImportRow['state']; issues: IssueCode[] } {
   const unique = [...new Set(issues)];
   if (unique.some(issue => SKIP_ISSUES.includes(issue))) return { state: 'skip', issues: unique };

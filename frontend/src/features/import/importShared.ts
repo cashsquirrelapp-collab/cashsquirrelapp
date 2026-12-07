@@ -43,7 +43,7 @@ export const ISSUE_LABELS: Record<IssueCode, string> = {
   dateFromSheet: T("ใช้เดือนจากชื่อแท็บ"), dateUnreadable: T("อ่านวันที่ไม่ได้"), amountUnreadable: T("อ่านยอดเงินไม่ได้"),
   valueFromParts: T("มูลค่า = รับแล้ว + ค้างรับ"), paidWithoutDate: T("รับเงินแล้วแต่ไม่มีวันที่รับ"),
   statusConflict: T("สถานะไม่ตรงกับยอดเงิน"), partialNoAmount: T("มัดจำแต่ไม่มียอดที่รับ"), duplicate: T("มีอยู่ในแอปแล้ว"),
-  duplicateInFile: T("ซ้ำกับแถวก่อนหน้าในไฟล์"), monthOnly: T("มีแค่เดือน ใช้วันที่ 1"), paidDateFromDate: T("ใช้วันที่ในไฟล์เป็นวันรับเงิน"), total: T("แถวรวมยอด"), repeatedHeader: T("หัวตารางซ้ำ"), blank: T("แถวว่าง"),
+  duplicateInFile: T("ซ้ำกับแถวก่อนหน้าในไฟล์"), sameInFile: T("เหมือนแถวก่อนหน้าในไฟล์ นำเข้าให้แล้ว"), monthOnly: T("มีแค่เดือน ใช้วันที่ 1"), paidDateFromDate: T("ใช้วันที่ในไฟล์เป็นวันรับเงิน"), total: T("แถวรวมยอด"), repeatedHeader: T("หัวตารางซ้ำ"), blank: T("แถวว่าง"),
   transfer: T("โอนระหว่างบัญชีตัวเอง ไม่ใช่รายรับหรือรายจ่าย"), merged: T("รวมเข้ากับงานในแท็บอื่นแล้ว"), sameNameOtherSheet: T("ชื่อเดียวกับงานในแท็บอื่น ตรวจว่าไม่ซ้ำ"),
   foreignCurrency: T("ยอดเงินไม่ใช่บาท ตรวจสกุลเงินก่อน"), alreadyImported: T("เคยนำเข้าแล้ว"), changedInFile: T("ไฟล์มีข้อมูลใหม่กว่า จะอัปเดตรายการเดิม"), editedInApp: T("รายการนี้สร้างหรือแก้ไขในแอป ตรวจก่อนอัปเดต"),
 };

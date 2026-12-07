@@ -259,19 +259,18 @@ test('computer: rows that need a decision are grouped with fixes; tapping one de
     ['ถ่ายสินค้า', 'ลูกค้าตัวอย่าง', 3000, 'ยังไม่ได้นัด', 'ยังไม่จ่าย'],
     ['ตัดต่อคลิป', 'ลูกค้าตัวอย่าง', 4000, '08/10/2569', 'จ่ายแล้ว'],
   ]));
-  await expect(chat.getByTestId('import-job-count')).toHaveText('1 งานที่เลือก');
-  // An unreadable date, and a paid date taken from the job's own date: two groups waiting for the person.
+  // A paid job without a day of payment goes in with its own date (owner, 2026-12-07: "ห้ามพลาด"); only the unreadable
+  // date waits for the person.
+  await expect(chat.getByTestId('import-job-count')).toHaveText('2 งานที่เลือก');
   const unreadable = chat.locator('[data-issue="dateUnreadable"]');
   await expect(unreadable).toContainText('แถว 3');
   await unreadable.getByRole('button', { name: 'ใช้วันนี้' }).click();
-  await expect(chat.getByTestId('import-job-count')).toHaveText('2 งานที่เลือก');
-  await expect(chat.locator('[data-issue="dateUnreadable"]')).toHaveCount(0);
-  await chat.locator('[data-issue="paidDateFromDate"]').getByRole('button', { name: 'นำเข้าตามที่อ่านได้' }).click();
   await expect(chat.getByTestId('import-job-count')).toHaveText('3 งานที่เลือก');
+  await expect(chat.locator('[data-issue="dateUnreadable"]')).toHaveCount(0);
   // เปลี่ยนกลับ takes the last fix back.
   await chat.getByRole('button', { name: 'เปลี่ยนกลับการแก้ล่าสุด' }).click();
   await expect(chat.getByTestId('import-job-count')).toHaveText('2 งานที่เลือก');
-  await chat.locator('[data-issue="paidDateFromDate"]').getByRole('button', { name: 'นำเข้าตามที่อ่านได้' }).click();
+  await chat.locator('[data-issue="dateUnreadable"]').getByRole('button', { name: 'ใช้วันนี้' }).click();
   await expect(chat.getByTestId('import-job-count')).toHaveText('3 งานที่เลือก');
 
   // The server refuses the first save: the chat says so and offers to try again.

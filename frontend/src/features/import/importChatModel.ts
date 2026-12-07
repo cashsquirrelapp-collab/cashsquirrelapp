@@ -80,7 +80,7 @@ export const withConfirmed = (sheet: SheetState, column: number): SheetState => 
 /** One issue per row decides its group, the most important first, so a row is counted once. */
 export const GROUP_ORDER: IssueCode[] = [
   'changedInFile', 'editedInApp', 'foreignCurrency', 'amountUnreadable', 'noAmount', 'dateUnreadable', 'noDate', 'monthOnly', 'dateFromSheet',
-  'statusConflict', 'partialNoAmount', 'paidDateFromDate', 'negative', 'duplicateInFile', 'sameNameOtherSheet', 'noName', 'paidWithoutDate', 'valueFromParts',
+  'statusConflict', 'partialNoAmount', 'paidDateFromDate', 'negative', 'duplicateInFile', 'sameInFile', 'sameNameOtherSheet', 'noName', 'paidWithoutDate', 'valueFromParts',
 ];
 const DATE_ISSUES: IssueCode[] = ['noDate', 'dateUnreadable', 'monthOnly', 'dateFromSheet'];
 

@@ -30,6 +30,7 @@ export const importing: Record<string, string> = {
   "มัดจำแต่ไม่มียอดที่รับ": "Deposit but no amount received",
   "มีอยู่ในแอปแล้ว": "Already in the app",
   "ซ้ำกับแถวก่อนหน้าในไฟล์": "Same as an earlier row in the file",
+  "เหมือนแถวก่อนหน้าในไฟล์ นำเข้าให้แล้ว": "Same as an earlier row in the file, imported too",
   "แถวรวมยอด": "Total row",
   "หัวตารางซ้ำ": "Repeated header",
   "แถวว่าง": "Blank row",

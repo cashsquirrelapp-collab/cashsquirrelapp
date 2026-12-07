@@ -13,7 +13,7 @@ import { COLUMN_FIELDS, maskColumnSamples } from './columnMapping.js';
 
 export const IMPORT_CHAT_ISSUES = [
   'changedInFile', 'editedInApp', 'foreignCurrency', 'amountUnreadable', 'noAmount', 'dateUnreadable', 'noDate', 'monthOnly', 'dateFromSheet',
-  'statusConflict', 'partialNoAmount', 'paidDateFromDate', 'negative', 'duplicateInFile', 'sameNameOtherSheet', 'noName', 'paidWithoutDate', 'valueFromParts',
+  'statusConflict', 'partialNoAmount', 'paidDateFromDate', 'negative', 'duplicateInFile', 'sameInFile', 'sameNameOtherSheet', 'noName', 'paidWithoutDate', 'valueFromParts',
 ] as const;
 export const IMPORT_CHAT_TARGETS = [...COLUMN_FIELDS, 'keep', 'ignore'] as const;
 export const IMPORT_CHAT_KINDS = ['jobs', 'expenses', 'mixed'] as const;

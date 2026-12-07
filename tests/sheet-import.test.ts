@@ -237,10 +237,10 @@ test('layout 12: jobs already in the account are left out unless the person tick
   const rows = plan([sheet], options, { ...context, existingJobs: [existing] }).rows;
   assert.equal(rows[0].state, 'skip');
   assert.deepEqual(rows[0].issues, ['duplicate']);
-  // The same job twice in one tab may be two jobs or one typed twice: it waits for the person.
+  // The same job twice in one tab is imported twice the first time (owner, 2026-12-07: "ย้ายได้ทั้งหมด ห้ามพลาด"), marked.
   const fresh = plan([sheet]).rows;
-  assert.equal(fresh[1].state, 'confirm');
-  assert.deepEqual(fresh[1].issues, ['duplicateInFile']);
+  assert.equal(fresh[1].state, 'check');
+  assert.deepEqual(fresh[1].issues, ['sameInFile']);
 });
 
 test('layout 13: a column of month-first dates is read month first', () => {

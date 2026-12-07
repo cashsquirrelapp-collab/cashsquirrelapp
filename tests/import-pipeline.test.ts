@@ -194,17 +194,18 @@ test('a column guessed from its values alone is confirmed before money is read f
   assert.equal(analyzeSheet(named).columns.some(needsConfirmation), false);
 });
 
-test('rows the app had to guess wait for confirmation and are left out until ticked', () => {
+test('rows whose amount the app could not read wait for confirmation; a date it filled in goes in, marked', () => {
   const cells = (rows: unknown[][]) => rows.map(r => r.map(v => ({ raw: v as string | number, text: String(v ?? '') })));
   const jobs: SheetGrid = { name: 'Jobs', rows: cells([['ชื่องาน', 'ราคา', 'วันที่', 'สถานะ'], ['งาน A', 5000, 'ไม่รู้วัน', 'ยังไม่จ่าย'], ['งาน B', 3000, 'ต.ค. 69', 'ยังไม่จ่าย'], ['งาน C', 2000, '05/10/2569', 'ยังไม่จ่าย']]) };
   const spend: SheetGrid = { name: 'รายจ่าย', rows: cells([['วันที่', 'รายการ', 'จำนวนเงิน'], ['01/10/2569', 'คืนเงินค่าโปรแกรม', -790]]) };
   const result = buildImportPlan([jobs, spend].map(grid => ({ grid, analysis: analyzeSheet(grid) })), { amountsAreNet: false, today }, { statuses, jobTypes: [], existingJobs: [], existingExpenses: [] });
   const byName = (name: string) => result.rows.find(r => (r.job?.name ?? r.expense?.name) === name)!;
   assert.deepEqual([byName('งาน A').state, byName('งาน A').issues.includes('dateUnreadable')], ['confirm', true]);
-  assert.deepEqual([byName('งาน B').state, byName('งาน B').issues.includes('monthOnly')], ['confirm', true]);
+  // Only a month: the 1st is used, the row goes in and is marked to check (owner, 2026-12-07: "ห้ามพลาด").
+  assert.deepEqual([byName('งาน B').state, byName('งาน B').issues.includes('monthOnly')], ['check', true]);
   assert.equal(byName('งาน C').state, 'ready');
   assert.deepEqual([byName('คืนเงินค่าโปรแกรม').state, byName('คืนเงินค่าโปรแกรม').issues.includes('negative')], ['confirm', true]);
-  assert.deepEqual(planTotals(result.rows, on), { jobs: 1, expenses: 0, value: 2000, received: 0, pending: 2000, expenseAmount: 0 });
+  assert.deepEqual(planTotals(result.rows, on), { jobs: 2, expenses: 0, value: 5000, received: 0, pending: 5000, expenseAmount: 0 });
 });
 
 test('files: only saved values are read, never formulas; renamed or binary files are refused', () => {
