@@ -40,12 +40,12 @@ test('follow: the welcome card, then the owner\'s picture cards from the design 
   // The welcome card first, in the reference layout: a wide picture, two short paragraphs, one big start button.
   assert.equal(welcome.type, 'flex');
   assert.equal(welcome.contents.size, 'giga');
-  assert.equal(welcome.contents.hero.url, 'https://staging.krarok.com/line/tour-v2/welcome-hero.jpg');
+  assert.equal(welcome.contents.hero.url, 'https://staging.krarok.com/line/tour-v3/welcome-hero.jpg');
   assert.equal(welcome.contents.hero.action.uri, 'https://liff.line.me/2012039027-neCxHo9L?start=1');
   // Owner, 2026-12-05: the picture alone, like a cover; no words under it.
   assert.equal(welcome.contents.body, undefined);
   assert.equal(welcome.contents.footer, undefined, 'no button on the welcome (owner, 2026-12-05)');
-  assert.ok(existsSync('frontend/public/line/tour-v2/welcome-hero.jpg'));
+  assert.ok(existsSync('frontend/public/line/tour-v3/welcome-hero.jpg'));
   assert.equal(tour.contents.type, 'carousel');
   const cards = tour.contents.contents;
   assert.equal(cards.length, 10, 'the welcome and nine features (a carousel holds up to 12)');
@@ -53,10 +53,10 @@ test('follow: the welcome card, then the owner\'s picture cards from the design 
   // Each card is a picture made from real screens (owner, 2026-12-04), served by the app, with its line in LINE text.
   const files = ['welcome', 'record', 'slip', 'documents', 'morning', 'sheet', 'vault', 'wht50', 'report', 'jobs'];
   cards.forEach((card: any, index: number) => {
-    assert.equal(card.hero.url, `https://staging.krarok.com/line/tour-v2/${files[index]}.jpg`);
+    assert.equal(card.hero.url, `https://staging.krarok.com/line/tour-v3/${files[index]}.jpg`);
     assert.ok(card.body.contents.some((item: any) => item.type === 'text' && item.text.length > 10));
   });
-  for (const file of files) assert.ok(existsSync(`frontend/public/line/tour-v2/${file}.jpg`), file);
+  for (const file of files) assert.ok(existsSync(`frontend/public/line/tour-v3/${file}.jpg`), file);
   // Every card can start; the first also has มีบัญชีอยู่แล้ว.
   const startUri = 'https://liff.line.me/2012039027-neCxHo9L?start=1';
   // Buttons on the first card only; the other nine are pictures and words (owner, 2026-12-04).

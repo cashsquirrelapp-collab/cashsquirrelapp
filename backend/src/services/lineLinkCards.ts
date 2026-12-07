@@ -150,7 +150,7 @@ function tourCard(look: { theme: LineCardTheme; title: LineTitleKey; pose: strin
 
 // The greeting cards since 2026-12-04 (owner: "UI ที่กูทำมาตั้งเยอะตั้งแยะ ... เอามาลง"): the pictures the owner approved on
 // the design canvas (ต้อนรับใน LINE แบบใหม่ › ชุดใช้ภาพจริง), each built from real screens of the app and LINE with sample
-// data, rendered once to /line/tour-v2/*.jpg (artifacts/line-onboarding/tour-v2). The words under each picture are LINE
+// data, rendered to /line/tour-v3/*.jpg (2026-12-07: phones show the new app screens). The words under each picture are LINE
 // text so they stay sharp; every card can start.
 const TOUR_V2: { file: string; title: string; text: string; wide?: boolean }[] = [
   { file: 'welcome', title: 'เลขาการเงินใน LINE', text: 'จดในแชต ดูสรุปในแอป ข้อมูลชุดเดียวกัน ปัดดูว่าเลขาทำอะไรได้บ้าง', wide: true },
@@ -167,7 +167,7 @@ const TOUR_V2: { file: string; title: string; text: string; wide?: boolean }[] =
 
 /** One greeting card: its picture, its line in LINE's own text, and the start button (the first also มีบัญชีอยู่แล้ว). */
 function pictureCard(card: typeof TOUR_V2[number], footer: unknown) {
-  const picture = lineAppLink(`/line/tour-v2/${card.file}.jpg`)?.uri;
+  const picture = lineAppLink(`/line/tour-v3/${card.file}.jpg`)?.uri;
   return {
     type: 'bubble', size: 'mega',
     ...(picture ? { hero: { type: 'image', url: picture, size: 'full', aspectRatio: card.wide ? '330:420' : '300:420', aspectMode: 'cover' } } : {}),
@@ -197,7 +197,7 @@ export function buildLineHello(options: { liffId?: string; signup: boolean; shee
   // The welcome card first (owner, 2026-12-04: "ป้ายใหญ่ ๆ แบบเต็ม ... ขึ้นตรงกลางเวลาแอด", then a competitor's greeting as
   // the layout: "ให้ขึ้นแบบนี้"): a full-width bubble, a wide picture of who we are (artifacts/line-onboarding/welcome-banner),
   // two short paragraphs and one big start button; the picture starts too. The ten picture cards follow.
-  const sign = lineAppLink('/line/tour-v2/welcome-hero.jpg')?.uri;
+  const sign = lineAppLink('/line/tour-v3/welcome-hero.jpg')?.uri;
   const startLink = links.start ? { ...links.start, label: options.signup ? 'เริ่มใช้งานฟรี' : links.start.label } : undefined;
   const welcome = { type: 'flex', altText: 'พิมพ์มา เลขาจดให้ รายรับ รายจ่าย สลิป ใบเสร็จ จบในแชท LINE นี้ ใช้ฟรี ไม่ต้องใช้อีเมล', contents: {
     type: 'bubble', size: 'giga',

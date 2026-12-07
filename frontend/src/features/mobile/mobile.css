@@ -216,12 +216,11 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
    card whose clip shrinks to a 64px bar, and the month pill outside the clip. The box itself lets
    touches through to the page scrolling under it. */
 .ksm-summary { position: sticky; top: -10px; z-index: 20; margin: -10px -16px 0; pointer-events: none; }
-.ksm-hero-backdrop { position: absolute; left: 0; right: 0; top: 0;
-  background: linear-gradient(180deg, var(--ksm-hero) 0%, var(--ksm-hero-mid) 100%); }
-/* No edge where the colour stops (owner, 2026-12-06: "แทนที่มันจะเป็นแรงเงาเกรเดียนแบบสวยๆ"): under the backdrop the colour
-   fades into the page, at rest and while the page scrolls under the closed bar. */
-.ksm-hero-backdrop::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 56px; pointer-events: none;
-  background: linear-gradient(180deg, var(--ksm-hero-mid) 0%, color-mix(in srgb, var(--ksm-hero-mid) 55%, var(--ksm-page)) 35%, var(--ksm-page) 100%); }
+.ksm-hero-backdrop { position: absolute; left: 0; right: 0; top: 0; border-radius: 0 0 30px 30px; background: var(--ksm-hero); }
+/* Page headers end in a solid rounded edge again (owner, 2026-12-07, photo of ติดตามใบ 50 ทวิ: the soft fade into the page
+   "มันเบลอ ไม่ค่อยสวย"). One colour with the bar above it ("ทำให้มันเชื่อมกัน ... เป็นเนื้อเดียวกัน"): the bar's glow fades
+   into the same rust this block is painted in, so there is no darker band where the two meet. The header still closes to
+   a bar as the page scrolls up and opens when pulled back down. */
 /* One terracotta layer with the top bar (owner, 2026-10-20): the backdrop carries on upward, hidden
    above the scroll area, so a pull past the top on iOS shows more terracotta, never a light gap
    between the bar and the card. The pull itself is switched off on the overview (.ksm-home-scroller). */
@@ -676,11 +675,7 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .ksm-peek-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; border-radius: 12px; background: var(--ksm-muted); font-size: 14px; font-weight: 600; color: var(--ksm-text); cursor: pointer; }
 .ksm-peek-btn.is-danger { background: var(--ksm-error-soft); color: var(--ksm-error); }
 .ksm-toolhero .ksm-yearselect { border-color: rgba(255, 255, 255, 0.6); }
-/* A page's first block starts where the header's soft edge ends, so the edge never lies over its words or figures (owner,
-   2026-12-07: "ข้างบนมันบังตัวเลข", ติดตามใบ 50 ทวิ). The edge is shorter on these pages; it still fades the page that
-   scrolls under the pinned bar. */
-.ksm-toolhero .ksm-hero-backdrop::after { height: 36px; }
-.ksm-toolhero + *, #main-content .ksm-toolhero + * { margin-top: 36px; }
+.ksm-toolhero + *, #main-content .ksm-toolhero + * { margin-top: 12px; }
 
 @media (prefers-reduced-motion: reduce) { .ksm-minisum, .ksm-minisum strong { animation: none; } }
 
