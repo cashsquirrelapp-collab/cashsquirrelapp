@@ -74,6 +74,8 @@ export function lineEventCommand(event: LineEvent): string | null {
     if (TRY_POSTBACK.test(data)) return data;
     // A welcome question answered later in the chat, or ไว้ก่อน on the sheet offer (services/lineNudges.ts).
     if (/^(ask:(use|work|occupation|goal|records):[a-z_]{2,24}|nudge:sheet:later)$/.test(data)) return data;
+    // แบ่งเข้าเป้าหมาย / ไม่ต้อง on Pro's month-end report (services/lineMonthEnd.ts).
+    if (/^monthgoal:(split|skip):\d{4}-\d{2}$/.test(data)) return data;
     // ย้ายจาก Excel / Google Sheets / ไม่มี on the start-steps card (services/lineStartSteps.ts).
     if (/^start:old:(excel|sheets|none)$/.test(data)) return data;
     // ยืนยัน / ยกเลิก on a เลขากระรอก confirmation card.
@@ -371,6 +373,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           const steps = await import('../services/lineStartSteps.js');
           const answer = event.type === 'postback' ? await steps.handleStartTap(lineUserId, messageText) : await steps.startStepsFor(lineUserId).then(card => (card ? [card] : null));
           if (answer) { await send(answer); await complete(); return; }
+        }
+        // แบ่งเข้าเป้าหมาย / ไม่ต้อง on the month-end report: rules only, no AI.
+        if (event.type === 'postback' && /^monthgoal:/.test(messageText)) {
+          const answer = await (await import('../services/lineMonthEnd.js')).handleMonthGoalTap(lineUserId, messageText);
+          if (answer) await send([answer]);
+          await complete();
+          return;
         }
         // ไม่ต้องทักนะ / ทักได้นะ under เลขาทักก่อน's message (owner, 2026-12-07).
         const stopAsking = event.type === 'message' && /^(?:ไม่ต้องทัก(?:มา)?(?:ก่อน)?(?:แล้ว)?|หยุดทัก(?:มา)?(?:ก่อน)?)(?:นะ|แล้ว)?(?:ครับ|คับ|ค่ะ|คะ|จ้า)?$/.test(messageText.trim().replace(/\s+/g, ''));

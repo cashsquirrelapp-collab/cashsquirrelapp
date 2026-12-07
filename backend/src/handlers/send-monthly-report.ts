@@ -15,6 +15,8 @@ import { sendLineMessageToEmailOutcome } from '../services/line.js';
 import { attemptDelivery, notificationOutcomeCounts, recordChannelOutcome, type DeliveryOutcome } from '../services/notificationOutcome.js';
 import type { LineMessage } from '../services/line.js';
 import { lineAppLink, LINE_CARD_COLORS, LINE_BRICK } from '../services/lineCards.js';
+import { buildMonthEndCard } from '../services/lineMonthEnd.js';
+import type { Goal } from '../../../shared/types.js';
 import { buildLineCashSummary, formatMonthlyMoney, monthlyProfitNote } from '../services/lineCashSummary.js';
 import { monthlyProfitSummary } from '../../../shared/monthlySummary.js';
 import { roundMoney } from '../../../shared/wht.js';
@@ -284,13 +286,12 @@ async function listAllAuthUsers(): Promise<Map<string, AuthAccount>> {
   return accounts;
 }
 
-function isPro(
+function tierOf(
   userId: string,
   createdAtByUserId: Map<string, string>,
   subscriptionByUserId: Map<string, { status: string; plan: string | null; current_period_end: string | null }>
-): boolean {
-  // The monthly summary is Plus's and Pro's (shared/plans.ts proReminders, owner 2026-12-03: reminders for Plus and Pro).
-  return PLAN_LIMITS[planTierOf({ sub: subscriptionByUserId.get(userId), trial: inFreeTrial(createdAtByUserId.get(userId)) })].proReminders;
+) {
+  return planTierOf({ sub: subscriptionByUserId.get(userId), trial: inFreeTrial(createdAtByUserId.get(userId)) });
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -331,7 +332,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const notifSettings: NotifSettingsRow = row.notif_settings || {};
       if (!stagingRecipientAllowed(notifSettings.alertEmail || row.email, notifSettings.lineUserId)) { skipped += 1; continue; }
 
-      if (!isPro(row.user_id, createdAtByUserId, subscriptionByUserId)) {
+      // The monthly summary is Plus's and Pro's (shared/plans.ts proReminders, owner 2026-12-03: reminders for Plus and Pro).
+      // Pro's LINE card is the profit-or-loss report with the split into goals (owner, 2026-12-07: "จะรายงานก็เฉพาะโปรดิ").
+      const tier = tierOf(row.user_id, createdAtByUserId, subscriptionByUserId);
+      if (!PLAN_LIMITS[tier].proReminders) {
         skipped += 1;
         continue;
       }
@@ -399,9 +403,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         let lineOutcome: DeliveryOutcome = 'skipped';
         if (row.email) {
           const downloadUrl = await uploadReportAndGetLink(row.user_id, monthKey, excelBase64, ensureBucket);
-          const lineMessage = downloadUrl
-            ? buildReportFlexMessage(monthLabel, summary, downloadUrl)
-            : { type: 'text' as const, text: buildReportLineText(monthLabel, summary, null, emailOutcome === 'accepted') };
+          const lineMessage = tier === 'pro'
+            ? buildMonthEndCard({ monthKey, monthLabel, summary, goals: goals as unknown as Goal[], expenses: monthExpenses,
+              report: downloadUrl?.startsWith('https://') ? { label: 'ดาวน์โหลดไฟล์ Excel', uri: downloadUrl } : lineAppLink('/report', 'ดูรายงานในแอป') })
+            : downloadUrl
+              ? buildReportFlexMessage(monthLabel, summary, downloadUrl)
+              : { type: 'text' as const, text: buildReportLineText(monthLabel, summary, null, emailOutcome === 'accepted') };
           lineOutcome = await attemptDelivery(() => sendLineMessageToEmailOutcome(row.email, lineMessage, notifSettings.lineUserId, randomUUID()));
         }
         record('line', lineOutcome);

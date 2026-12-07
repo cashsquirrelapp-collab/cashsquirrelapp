@@ -13,8 +13,7 @@ import { clientIp } from '../security/ingress.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { supabaseFetch } from '../config/supabaseFetch.js';
 import { forgetDeviceAccount, keepCurrentAside, listDeviceAccounts, rememberAccount, signOutDeviceAccounts, switchToAccount } from '../security/deviceAccounts.js';
-import { sendGmailEmail, sendSignupConfirmationEmail, sendSignupWelcomeEmail } from '../services/gmail.js';
-import { markSignupWelcomePending, sendPendingSignupWelcome } from '../services/signupWelcome.js';
+import { sendGmailEmail, sendSignupConfirmationEmail } from '../services/gmail.js';
 import { isValidPassword } from '../../../shared/passwordPolicy.js';
 import { lineLoginReady } from './line-login.js';
 import { safeDocumentReturnPath } from '../../../shared/documentReturnPath.js';
@@ -102,27 +101,8 @@ export default withGuard(async (req: VercelRequest, res: VercelResponse) => {
         await auth.auth.signOut();
         res.status(302); res.setHeader('Location',`${originFor(req)}/login?accountDeletionPending=1`); res.end(); return;
       }
-      // First sign-up through a social provider (Google or Facebook): the same welcome email as before.
-      const signupProvider = data.user?.app_metadata?.provider;
-      const socialIdentity = isOAuthProvider(signupProvider)
-        ? data.user?.identities?.find(identity => identity.provider === signupProvider) : undefined;
-      const accountCreatedAt = data.user ? Date.parse(data.user.created_at) : Number.NaN;
-      const socialIdentityCreatedAt = socialIdentity?.created_at ? Date.parse(socialIdentity.created_at) : Number.NaN;
-      const accountAgeMs = Date.now() - accountCreatedAt;
-      const firstSocialSignup = Boolean(socialIdentity)
-        && Number.isFinite(accountCreatedAt)
-        && Number.isFinite(socialIdentityCreatedAt)
-        && accountAgeMs >= 0
-        && accountAgeMs <= 10 * 60 * 1000
-        && Math.abs(accountCreatedAt - socialIdentityCreatedAt) <= 5 * 60 * 1000;
-      if (firstSocialSignup && data.user?.email) {
-        const displayName = typeof data.user.user_metadata?.full_name === 'string'
-          ? data.user.user_metadata.full_name
-          : typeof data.user.user_metadata?.name === 'string' ? data.user.user_metadata.name : undefined;
-        const welcomeEmailSent = await sendSignupWelcomeEmail(data.user.email, displayName);
-        if (!welcomeEmailSent) console.error('Social signup welcome email delivery failed', { provider: signupProvider });
-      }
-      if (data.user?.app_metadata?.provider === 'email') await sendPendingSignupWelcome(data.user);
+      // No welcome email after sign-up (owner, 2026-12-07: emails that do nothing useful are removed); the app greets
+      // new accounts itself. Security and confirmation emails stay.
       const returnTo = safeDocumentReturnPath(verifier.returnTo) || '/';
       await adoptSession(req,res,data.session,data.user); res.status(302); res.setHeader('Location',`${originFor(req)}${returnTo}`); res.end(); return;
     }
@@ -232,7 +212,6 @@ export default withGuard(async (req: VercelRequest, res: VercelResponse) => {
     }
     const resetAttempts = await admin.rpc('cashflow_reset_login_failures', { p_email_key: emailKey });
     if (resetAttempts.error) throw resetAttempts.error;
-    await sendPendingSignupWelcome(data.user);
     const user = await publicUser(data.user);
     await adoptSession(req, res, data.session, data.user);
     res.json({ session: { user }, user });
@@ -278,7 +257,6 @@ export default withGuard(async (req: VercelRequest, res: VercelResponse) => {
       await auth.auth.signOut();
       throw new HttpError(403, 'บัญชีนี้อยู่ระหว่างรอลบ หากต้องการกู้คืน โปรดขอลิงก์และรหัสกู้คืนจากผู้ดูแลระบบ แล้วใช้อีเมลสำรองที่ยืนยันไว้ภายใน 30 วัน');
     }
-    await sendPendingSignupWelcome(data.user);
     const user=await publicUser(data.user); await adoptSession(req,res,data.session,data.user); res.json({session:{user},user}); return;
   }
   if (action==='signup') {
@@ -310,14 +288,11 @@ export default withGuard(async (req: VercelRequest, res: VercelResponse) => {
     if (data.session && data.user) await adoptSession(req,res,data.session,data.user);
     const user=data.session&&data.user ? await publicUser(data.user) : null;
     let confirmationEmailSent=true;
-    let signupEmailSent=true;
+    // Kept in the answer for the login page; nothing is sent after sign-up any more.
+    const signupEmailSent=true;
     if(data.user&&!data.session&&Array.isArray(data.user.identities)&&data.user.identities.length>0){
-      await markSignupWelcomePending(data.user);
       confirmationEmailSent=await sendConfirmation(data.user.id,email,displayName);
       if(!confirmationEmailSent)console.error('Signup confirmation email delivery failed');
-    }
-    if(data.user&&data.session&&Array.isArray(data.user.identities)&&data.user.identities.length>0){
-      signupEmailSent=await sendSignupWelcomeEmail(email,displayName);
     }
     if(!data.session){await finishGenericSignup();return;}
     res.json({session:{user},user,confirmationEmailSent,signupEmailSent}); return;

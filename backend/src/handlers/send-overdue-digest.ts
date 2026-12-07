@@ -277,8 +277,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         claimed = await claimDelivery(deliveryKey);
         if (!claimed) { skipped += 1; continue; }
         const recipient = notifSettings.alertEmail || row.email;
-        // The email stays the money reminder; a morning with only เลขา's notes goes to LINE alone.
-        const emailOutcome: DeliveryOutcome = recipient && (attentionJobs.length || deliveries.length) ? await attemptDelivery(() => sendDigestEmail(recipient, attentionJobs, deliveries)) : 'skipped';
+        // The email stays the money reminder; a morning with only เลขา's notes goes to LINE alone. An account linked to
+        // LINE gets the morning there only (owner, 2026-12-07: the same reminder by email every morning was a duplicate).
+        const emailOutcome: DeliveryOutcome = recipient && !notifSettings.lineUserId && (attentionJobs.length || deliveries.length) ? await attemptDelivery(() => sendDigestEmail(recipient, attentionJobs, deliveries)) : 'skipped';
         record('email', emailOutcome);
 
         // Independent of the email outcome above -- LINE and email are separate channels, and

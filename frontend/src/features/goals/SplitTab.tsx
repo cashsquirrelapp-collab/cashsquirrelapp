@@ -14,6 +14,7 @@ import { stripEmoji, Drawer, GoalAvatar, GOAL_COLORS, goalTone, ProgressBar, goa
 import { getReceivedForMonth } from '../../../../shared/installmentPayments';
 import { fixedExpenseForMonth } from '../../../../shared/monthlySummary';
 import { canDeleteGoalTransactionHistoryOnly } from '../../../../shared/goalLedger';
+import { proportionalSplit } from '../../../../shared/goalSplit';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   PiggyBank, 
@@ -110,57 +111,8 @@ interface SplitTabProps {
   onMobileBack?: () => void;
 }
 
-/**
- * Allocate each configured percentage as an absolute share of the available money. The shares
- * are rounded to whole baht with a deterministic largest-remainder pass, so e.g. 25% + 15% of
- * ฿5,150 allocates exactly 40% (฿2,060), not the whole ฿5,150. A full goal never makes another
- * goal exceed its configured share; money that is not allocated remains available.
- */
-export function proportionalSplit(goals: Goal[], totalToSplit: number): { allocations: Record<string, number>; remainder: number } {
-  const total = Number.isFinite(totalToSplit) ? Math.max(0, totalToSplit) : 0;
-  const allocations = Object.fromEntries(goals.map(g => [g.id, 0])) as Record<string, number>;
-  const candidates = goals.map(g => ({
-    goal: g,
-    pct: Math.min(100, Math.max(0, Number(g.allocatedPercentage) || 0)),
-    capacity: Math.max(0, Number(g.target) - Number(g.current)),
-  })).filter(row => row.pct > 0 && row.capacity > 0);
-
-  const configuredPct = candidates.reduce((sum, row) => sum + row.pct, 0);
-  if (total <= 0 || configuredPct <= 0) return { allocations, remainder: total };
-
-  // The editor prevents totals over 100%; the scale is a final safety net for imported legacy
-  // data so this helper can never allocate more money than is actually available.
-  const scale = configuredPct > 100 ? 100 / configuredPct : 1;
-  const plannedTotal = Math.floor((total * Math.min(100, configuredPct)) / 100 + Number.EPSILON);
-  const shares = candidates.map(row => {
-    const exact = total * ((row.pct * scale) / 100);
-    const floored = Math.floor(exact + Number.EPSILON);
-    return { ...row, exact, floored, fraction: exact - floored };
-  });
-
-  // First place each whole-baht quota. Target caps reduce that goal only; they do not silently
-  // inflate another goal beyond its configured percentage.
-  shares.forEach(row => {
-    allocations[row.goal.id] = Math.min(row.capacity, row.floored);
-  });
-
-  // Whole-baht rounding can leave at most one baht per goal. Award those baht deterministically
-  // by fractional remainder, then percentage and id so reordering the goals cannot change money.
-  let roundingBaht = Math.max(0, plannedTotal - shares.reduce((sum, row) => sum + row.floored, 0));
-  const roundingOrder = [...shares].sort((a, b) =>
-    (b.fraction - a.fraction) || (b.pct - a.pct) || a.goal.id.localeCompare(b.goal.id)
-  );
-  for (const row of roundingOrder) {
-    if (roundingBaht <= 0) break;
-    if (row.fraction > 0 && row.capacity - allocations[row.goal.id] >= 1) {
-      allocations[row.goal.id] += 1;
-      roundingBaht -= 1;
-    }
-  }
-
-  const allocated = Object.values(allocations).reduce((sum, amount) => sum + amount, 0);
-  return { allocations, remainder: Math.max(0, total - allocated) };
-}
+// The split by percentages lives in shared/goalSplit.ts so the month-end LINE card splits money the same way (2026-12-07).
+export { proportionalSplit };
 
 /**
  * `accumulatedRemainder` used to mirror money that is now already present in live net profit.
