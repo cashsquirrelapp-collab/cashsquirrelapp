@@ -72,3 +72,9 @@
 .abc-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .abc-compose.is-mobile .abc-buttons { flex-direction: column; }
 .abc-result-actions { flex-wrap: wrap; gap: 8px; }
+
+/* ส่งทาง LINE แล้ว (owner only) */
+.abc-line-history ul { display: grid; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
+.abc-line-history li { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+.abc-line-history p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.abc-line-history small { display: block; margin-top: 4px; font-size: 12px; line-height: 1.45; color: var(--muted); }

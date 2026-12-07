@@ -4,7 +4,8 @@ import { BROADCAST_DAYS, BROADCAST_MAX, type BroadcastResult } from '../../../..
 import { BrandLogo } from '../../components/brand/BrandLogo';
 import { SkeletonBlock } from '../../components/ui/AppLoadingSkeleton';
 import { uiSurface } from '../../components/ui/uiStyles';
-import { broadcastApi } from '../../services/broadcast';
+import { broadcastApi, lineBroadcastApi, type LineBroadcastRecord } from '../../services/broadcast';
+import { LineLogo } from '../../components/ui/LineLogo';
 import { BroadcastWindow } from '../broadcast/BroadcastPrompt';
 import type { Confirm } from './groupUi';
 import './adminBroadcast.css';
@@ -70,8 +71,8 @@ function Result({ result, copy, locale, onEnd, onOpenFeedback, onPreview, mobile
   );
 }
 
-export default function AdminBroadcast({ userId, triggerConfirm, language, onOpenFeedback, mobile = false }: {
-  userId: string; triggerConfirm: Confirm; language: 'th' | 'en'; onOpenFeedback?: () => void; mobile?: boolean;
+export default function AdminBroadcast({ userId, triggerConfirm, language, onOpenFeedback, mobile = false, owner = false }: {
+  userId: string; triggerConfirm: Confirm; language: 'th' | 'en'; onOpenFeedback?: () => void; mobile?: boolean; owner?: boolean;
 }) {
   const copy: Copy = (th, en) => (language === 'th' ? th : en);
   const locale = language === 'th' ? 'th-TH' : 'en-GB';
@@ -84,6 +85,13 @@ export default function AdminBroadcast({ userId, triggerConfirm, language, onOpe
   // The real window people see, opened here (an admin account is never shown its own message).
   const [preview, setPreview] = useState<{ body: string; askRating: boolean; createdAt: string } | null>(null);
   const [previewKey, setPreviewKey] = useState(0);
+
+  // ส่งทาง LINE (owner, 2026-12-07): the same words as เลขา's chat message to every account linked to LINE, owner only.
+  const [lineSent, setLineSent] = useState<LineBroadcastRecord[]>([]);
+  const loadLine = useCallback((signal?: AbortSignal) => (owner
+    ? lineBroadcastApi.status(userId, signal).then(result => { if (!signal?.aborted) setLineSent(Array.isArray(result?.history) ? result.history : []); return Number(result?.recipients) || 0; })
+    : Promise.resolve(0)), [owner, userId]);
+  useEffect(() => { const controller = new AbortController(); loadLine(controller.signal).catch(() => undefined); return () => controller.abort(); }, [loadLine]);
 
   const load = useCallback((signal?: AbortSignal) => {
     setError('');
@@ -107,6 +115,36 @@ export default function AdminBroadcast({ userId, triggerConfirm, language, onOpe
         finally { setBusy(false); }
       });
   };
+  const sendLine = async () => {
+    if (!text || busy) return;
+    setBusy(true); setNotice(''); setError('');
+    let recipients = 0;
+    try { recipients = await loadLine(); } catch (cause) { setError((cause as Error).message); setBusy(false); return; }
+    setBusy(false);
+    if (!recipients) { setError(copy('ยังไม่มีบัญชีที่เชื่อม LINE ให้ส่งถึง', 'No account linked to LINE to send to yet.')); return; }
+    triggerConfirm(copy(`ส่งทาง LINE ถึง ${recipients.toLocaleString(locale)} คน`, `Send in LINE to ${recipients.toLocaleString(locale)} people`),
+      copy(`ข้อความนี้จะไปขึ้นในแชต LINE ของเลขากระรอกทันที ถึงทุกบัญชีที่เชื่อม LINE ไว้ (ยกเว้นคนที่ขอไม่ให้ทักก่อน) ใช้โควตาข้อความของ LINE OA ${recipients.toLocaleString(locale)} ข้อความ ส่งแล้วถอนคืนไม่ได้`,
+        `This appears in เลขากระรอก's LINE chat right away, for every account linked to LINE (except those who asked not to be messaged first). It uses ${recipients.toLocaleString(locale)} of the LINE OA's monthly messages and cannot be taken back.`),
+      async () => {
+        setBusy(true);
+        try {
+          const sent = await lineBroadcastApi.send(userId, text, recipients);
+          setBody('');
+          setNotice(copy(`ส่งทาง LINE แล้ว ถึง ${sent.delivered.toLocaleString(locale)} จาก ${sent.recipients.toLocaleString(locale)} คน`, `Sent in LINE to ${sent.delivered} of ${sent.recipients} people.`));
+          await loadLine();
+        } catch (cause) { setError((cause as Error).message); }
+        finally { setBusy(false); }
+      });
+  };
+  const when = (at: string) => new Date(at).toLocaleString(locale, { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const lineHistory = owner && lineSent.length > 0 && (
+    <div className="abc-line-history">
+      <h3 className="abc-subhead">{copy('ส่งทาง LINE แล้ว', 'Sent in LINE')}</h3>
+      <ul>{lineSent.map(item => (
+        <li key={item.id}><p>{item.body}</p><small>{when(item.at)} · {copy(`ถึง ${item.delivered.toLocaleString(locale)} จาก ${item.recipients.toLocaleString(locale)} คน`, `${item.delivered} of ${item.recipients} people`)}</small></li>
+      ))}</ul>
+    </div>
+  );
   const end = (id: string) => triggerConfirm(copy('หยุดแสดงข้อความนี้', 'Stop showing this message'), copy('คนที่ยังไม่เห็นจะไม่เห็นข้อความนี้แล้ว คำตอบที่ได้รับยังอยู่ครบ', 'People who have not seen it will not see it. The answers you have stay.'), async () => {
     setBusy(true);
     try { await broadcastApi.end(userId, id); await load(); } catch (cause) { setError((cause as Error).message); } finally { setBusy(false); }
@@ -124,10 +162,13 @@ export default function AdminBroadcast({ userId, triggerConfirm, language, onOpe
         <label className="abc-check"><input type="checkbox" checked={askRating} onChange={event => setAskRating(event.target.checked)} /><span>{copy('ขอให้ให้คะแนนแอป 1–5 ดาวด้วย', 'Also ask for a 1–5 star score')}</span></label>
         <div className="abc-buttons">
           <button type="button" className="ui-button ui-button-primary abc-send" disabled={!text || busy} onClick={send}><Send size={16} aria-hidden="true" />{copy('ส่งถึงทุกคน', 'Send to everyone')}</button>
+          {owner && <button type="button" className="ui-button ui-button-secondary abc-send" disabled={!text || busy} onClick={() => { void sendLine(); }} data-testid="admin-line-broadcast"><LineLogo size={18} />{copy('ส่งทาง LINE', 'Send in LINE')}</button>}
           <button type="button" className="ui-button ui-button-secondary abc-send" disabled={!text} onClick={() => { setPreviewKey(key => key + 1); setPreview({ body: text, askRating, createdAt: new Date().toISOString() }); }}><Eye size={16} aria-hidden="true" />{copy('ดูหน้าต่างจริง', 'Open the real window')}</button>
         </div>
         <p className="abc-hint">{copy(`ขึ้นบนหน้าจอของทุกบัญชีครั้งถัดไปที่เปิดแอปหรือกลับมาที่แอป บัญชีละครั้ง นาน ${BROADCAST_DAYS} วันหรือจนกว่าจะหยุดแสดง ส่งใหม่เมื่อใด ข้อความเดิมจะหยุดแสดง บัญชีแอดมินจะไม่เห็นข้อความของตัวเองตอนเปิดแอป กด ดูหน้าต่างจริง เพื่อดูแบบที่ผู้ใช้เห็น`, `Shows once on every account's screen the next time it opens or comes back to the app, for ${BROADCAST_DAYS} days or until you stop it. A new message replaces the one showing. Admin accounts are not shown their own message; use Open the real window to see what people see.`)}</p>
+        {owner && <p className="abc-hint">{copy('ส่งทาง LINE: ข้อความไปขึ้นในแชตของเลขากระรอกทันที ถึงทุกบัญชีที่เชื่อม LINE พร้อมปุ่ม ส่งสลิป จดรายการ และ ไม่ต้องทักนะ', 'Send in LINE: the message appears in เลขากระรอก\'s chat right away for every account linked to LINE, with ส่งสลิป, จดรายการ and ไม่ต้องทักนะ taps.')}</p>}
         {notice && <p className="abc-notice" role="status">{notice}</p>}
+        {lineHistory}
       </div>
       <div className="abc-preview" aria-label={copy('ตัวอย่างที่ผู้ใช้เห็น', 'What people see')}>
         <small className="abc-preview-label">{copy('ตัวอย่างที่ผู้ใช้เห็น', 'What people see')}</small>

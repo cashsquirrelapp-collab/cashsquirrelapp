@@ -242,6 +242,37 @@ for (const size of [{ name: 'computer', width: 1440, height: 900, mode: 'light' 
   });
 }
 
+for (const size of [{ name: 'computer', width: 1440, height: 900 }, { name: 'phone', width: 390, height: 844 }]) {
+  test(`admin ส่งทาง LINE: the number of people first, confirm, send once; what was sent stays listed (${size.name})`, async ({ page }, testInfo) => {
+    const sent: Record<string, unknown>[] = [];
+    let history: Record<string, unknown>[] = [];
+    // after sign-in: its catch-all route would otherwise answer first
+    await openAdmin(page, 'broadcast', size);
+    await page.route('**/api/line-broadcast', route => {
+      if (route.request().method() === 'POST') {
+        const body = route.request().postDataJSON() as Record<string, unknown>;
+        sent.push(body);
+        const record = { id: body.id, body: body.body, at: now.toISOString(), recipients: 12, delivered: 12 };
+        history = [record, ...history];
+        return route.fulfill({ status: 201, json: { ok: true, ...record } });
+      }
+      return route.fulfill({ json: { recipients: 12, history } });
+    });
+    await page.getByRole('textbox', { name: 'ข้อความ' }).fill('สวัสดีครับ กระรอกอัปเดตเวอร์ชันใหม่เรียบร้อยแล้วครับ');
+    await page.getByTestId('admin-line-broadcast').click();
+    await expect(page.getByText('ส่งทาง LINE ถึง 12 คน')).toBeVisible();
+    await expect(page.getByText('ส่งแล้วถอนคืนไม่ได้', { exact: false })).toBeVisible();
+    expect(sent).toEqual([]);
+    await page.getByRole('button', { name: /ยืนยัน|ตกลง/ }).last().click();
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0]).toMatchObject({ action: 'send', body: 'สวัสดีครับ กระรอกอัปเดตเวอร์ชันใหม่เรียบร้อยแล้วครับ', expected: 12 });
+    await expect(page.getByText('ส่งทาง LINE แล้ว ถึง 12 จาก 12 คน')).toBeVisible();
+    await expect(page.locator('.abc-line-history li')).toHaveCount(1);
+    expect(await textOverlapIssues(page)).toEqual([]);
+    await page.screenshot({ path: testInfo.outputPath(`admin-line-broadcast-${size.name}.png`), fullPage: true });
+  });
+}
+
 test('phone admin: ผู้ใช้งาน and ส่งข้อความถึงผู้ใช้ open as their own pages in the phone design', async ({ page }, testInfo) => {
   await openAdmin(page, 'activity', { width: 390, height: 844 }, 'dark');
   await expect(page.getByRole('heading', { name: 'ผู้ใช้งาน' })).toBeVisible();

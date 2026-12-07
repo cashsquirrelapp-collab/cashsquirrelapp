@@ -49,6 +49,7 @@ import publicStats from '../handlers/public-stats.js';
 import assistant from '../handlers/assistant.js';
 import adminActivity from '../handlers/admin-activity.js';
 import broadcast from '../handlers/broadcast.js';
+import lineBroadcast from '../handlers/line-broadcast.js';
 import consent from '../handlers/consent.js';
 import labs from '../handlers/labs.js';
 import google, { googleCallback } from '../handlers/google.js';
@@ -84,6 +85,7 @@ routes['send-filing-reminder'] = filingReminder;
 // The admin page's ผู้ใช้งาน view, and the team's message to everyone with its answers (owner, 2026-11-03).
 routes['admin-activity'] = adminActivity;
 routes.broadcast = broadcast;
+routes['line-broadcast'] = lineBroadcast;
 // What the account has agreed to (owner, 2026-11-05): the terms, เลขากระรอก, LINE.
 routes.consent = consent;
 routes.labs = labs;
@@ -110,7 +112,7 @@ export function routeHandler(route:string):Handler {
    try{req.body=raw.length?JSON.parse(raw.toString()):{};}catch{throw new HttpError(400,'Invalid JSON');}
   }
   await handler(req,res);
- },{csrf:['push','line-session','line-signup','line-handoff','auth','data','groups','profile','account','billing','recover-account','admin-users','admin-analytics','admin-stripe-finance','admin-payment-readiness','admin-profit-live','admin-ai-credit','admin-activity','broadcast','usage-analytics','line-link-code','password-reset-email','password-reset-line','notify','vault','vault-upload','feedback','feedback-public','assistant','consent','labs','google','account-email','line-login'].includes(route)});
+ },{csrf:['push','line-session','line-signup','line-handoff','auth','data','groups','profile','account','billing','recover-account','admin-users','admin-analytics','admin-stripe-finance','admin-payment-readiness','admin-profit-live','admin-ai-credit','admin-activity','broadcast','line-broadcast','usage-analytics','line-link-code','password-reset-email','password-reset-line','notify','vault','vault-upload','feedback','feedback-public','assistant','consent','labs','google','account-email','line-login'].includes(route)});
 }
 export default withGuard(async(req:VercelRequest,res:VercelResponse)=>{
  const route=req.query.route;

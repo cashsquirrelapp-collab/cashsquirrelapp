@@ -23,6 +23,17 @@ export const broadcastApi = {
   end: (account: string, id: string) => post<{ ok: true }>(account, { action: 'end', id }),
 };
 
+/** ส่งทาง LINE (owner only, backend/src/handlers/line-broadcast.ts). */
+export interface LineBroadcastRecord { id: string; body: string; at: string; recipients: number; delivered: number }
+export const lineBroadcastApi = {
+  status(account: string, signal?: AbortSignal) {
+    return apiJson<{ recipients: number; history: LineBroadcastRecord[] }>('/api/line-broadcast', { signal, headers: { 'X-Account-ID': account } });
+  },
+  send: (account: string, body: string, expected: number) => apiJson<LineBroadcastRecord & { ok: true }>('/api/line-broadcast', {
+    method: 'POST', headers: { 'X-Account-ID': account }, body: JSON.stringify({ action: 'send', id: crypto.randomUUID(), body, expected }),
+  }),
+};
+
 export const adminActivityApi = {
   /** The live sign-ups card: totals as on the landing, and the newest accounts (name and Public ID only). */
   signups(account: string, signal?: AbortSignal) {

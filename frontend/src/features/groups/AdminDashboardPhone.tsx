@@ -306,7 +306,7 @@ export default function AdminDashboardPhone({
       <>
         <MobilePageHero key="broadcast" title={copy('ส่งข้อความถึงผู้ใช้', 'Message everyone')} {...back} />
         <Suspense fallback={<SkeletonBlock className="mt-3 h-48 w-full rounded-2xl" />}>
-          <AdminBroadcast userId={userId} triggerConfirm={triggerConfirm} language={language} onOpenFeedback={() => go('feedback')} mobile />
+          <AdminBroadcast userId={userId} triggerConfirm={triggerConfirm} language={language} onOpenFeedback={() => go('feedback')} mobile owner={isOwner} />
         </Suspense>
       </>
     );
