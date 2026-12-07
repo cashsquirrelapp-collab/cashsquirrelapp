@@ -1008,12 +1008,11 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .dark .ksm-header.is-hero.has-ask { --ksm-ask-base: var(--ksm-hero);
   background: radial-gradient(85% 70% at 100% 0%, rgba(230, 95, 43, 0.8) 0%, rgba(194, 74, 22, 0.45) 42%, rgba(194, 74, 22, 0) 100%), var(--ksm-ask-base); }
 .ksm-header.has-ask .ksm-hello { min-height: 52px; }
-body:has(.ksm-header.has-ask) .ksm-banners::before { bottom: 0; background: linear-gradient(to top, var(--ksm-page) 0, var(--ksm-hero) 118px); }
-/* With no banner (owner's photo, 2026-12-06: Pro with LINE linked, Christmas red) the header must not end in a hard edge
-   either: its colour runs on under the money card and fades into the page the same way. */
-body:has(.ksm-header.has-ask) .ksm-start { position: relative; isolation: isolate; }
-body:has(.ksm-header.has-ask) .ksm-start:not(:has(.ksm-banners))::before { content: ''; position: absolute; z-index: -1; left: -16px; right: -16px; top: -10px; height: 140px;
-  background: linear-gradient(to bottom, var(--ksm-hero) 0, var(--ksm-page) 100%); pointer-events: none; }
+/* The header is one rounded block that ends under เลขา's box (owner, 2026-12-07: "เป็นสี่เหลี่ยมโค้ง ... หย่อนลงมาไม่เอา"): no
+   colour hanging down behind the banner or the money card, and no fade into the page. Same 30px edge as every other page. */
+.ksm-header.is-hero.has-ask { border-radius: 0 0 30px 30px; padding-bottom: 6px; }
+body:has(.ksm-header.has-ask) .ksm-banners { margin-top: 14px; }
+body:has(.ksm-header.has-ask) .ksm-banners::before { display: none; }
 
 .ksm-ask-wrap { position: relative; margin: 34px 0 12px; }
 /* The squirrel stands behind the box: only what is above its top edge shows. */
