@@ -1,6 +1,6 @@
 import {
   Baby, Camera, Car, Gem, Gift, GraduationCap, Guitar, Heart, Home, Laptop, LifeBuoy, PiggyBank,
-  Plane, ShoppingBag, Smartphone, Target, Tent, TrendingUp, Wallet, type LucideIcon,
+  Plane, ShoppingBag, Smartphone, Tent, TrendingUp, Wallet, type LucideIcon,
 } from 'lucide-react';
 import type { Goal } from '../../../../shared/types';
 
@@ -10,7 +10,6 @@ import { T } from '../../i18n/tr';
 // back to an icon for the goal's type. Nothing in the stored data needs to change.
 
 export const GOAL_ICONS: { key: string; label: string; Icon: LucideIcon }[] = [
-  { key: 'target', label: T("เป้าหมาย"), Icon: Target },
   { key: 'piggy', label: T("เงินออม"), Icon: PiggyBank },
   { key: 'wallet', label: T("กระเป๋าเงิน"), Icon: Wallet },
   { key: 'invest', label: T("ลงทุน"), Icon: TrendingUp },
@@ -32,6 +31,8 @@ export const GOAL_ICONS: { key: string; label: string; Icon: LucideIcon }[] = [
 ];
 
 const BY_KEY = new Map(GOAL_ICONS.map(i => [i.key, i]));
+// The bullseye left on 2026-12-07 (owner: "ไม่ค่อยชอบไอคอน"): goals saved with it (the old default) show the piggy bank.
+BY_KEY.set('target', { key: 'piggy', label: T("เงินออม"), Icon: PiggyBank });
 
 const FROM_EMOJI: Record<string, string> = {
   '🎯': 'target', '🐷': 'piggy', '💰': 'wallet', '📈': 'invest', '🚨': 'emergency', '🛟': 'emergency',
@@ -43,9 +44,11 @@ const FROM_TYPE: Record<Goal['type'], string> = { save: 'piggy', invest: 'invest
 
 /** The icon key to show for a goal: its own choice, else its old emoji's match, else its type's. */
 export function goalIconKey(goal: Pick<Goal, 'type'> & { icon?: string; emoji?: string }): string {
+  if (goal.icon === 'target') return 'piggy';
   if (goal.icon && BY_KEY.has(goal.icon)) return goal.icon;
   const fromEmoji = goal.emoji ? FROM_EMOJI[goal.emoji.trim()] : undefined;
-  return fromEmoji || FROM_TYPE[goal.type] || 'target';
+  const key = fromEmoji || FROM_TYPE[goal.type] || 'piggy';
+  return key === 'target' ? 'piggy' : key;
 }
 
-export const goalIcon = (key: string): LucideIcon => BY_KEY.get(key)?.Icon ?? Target;
+export const goalIcon = (key: string): LucideIcon => BY_KEY.get(key)?.Icon ?? PiggyBank;

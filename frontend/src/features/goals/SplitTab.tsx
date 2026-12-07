@@ -406,7 +406,7 @@ export default function SplitTab({
   const [formCurrent, setFormCurrent] = useState('');
   const [formDeadline, setFormDeadline] = useState('');
   const [formEmoji, setFormEmoji] = useState('🎯'); // kept only so editing an old goal never drops its stored emoji
-  const [formIcon, setFormIcon] = useState('target');
+  const [formIcon, setFormIcon] = useState('piggy');
   const [formBg, setFormBg] = useState<string>(GOAL_COLORS[0].bg);
   const [formAcc, setFormAcc] = useState<string>(GOAL_COLORS[0].acc);
   const [formImageUrl, setFormImageUrl] = useState('');
@@ -569,7 +569,7 @@ export default function SplitTab({
   // A fresh form every time, so values from a goal edited earlier never leak into a new one.
   const openAddGoal = () => {
     setFormName(''); setFormType('save'); setFormTarget(''); setFormCurrent(''); setFormDeadline('');
-    setFormEmoji('🎯'); setFormIcon('target'); setFormBg(GOAL_COLORS[0].bg); setFormAcc(GOAL_COLORS[0].acc); setFormImageUrl(''); setFormAllocatedPercentage('0');
+    setFormEmoji(''); setFormIcon('piggy'); setFormBg(GOAL_COLORS[0].bg); setFormAcc(GOAL_COLORS[0].acc); setFormImageUrl(''); setFormAllocatedPercentage('0');
     setFormAdvancedOpen(true); // picking an icon or photo is part of making a goal
     setIsAddGoalLocalOpen(true);
   };
@@ -1237,7 +1237,7 @@ export default function SplitTab({
           actions={<button type="button" className="ksm-toolbtn" onClick={openAddGoal} aria-label={tr("เพิ่มเป้าหมาย")}><KsIcon name="plus" /></button>}
           box={{
             label: tr("เงินพร้อมจัดสรร"),
-            icon: 'target',
+            icon: 'piggy',
             amount: formatCurrency(netProfit),
             region: tr("เงินพร้อมจัดสรร"),
             detail: <p>{tr("การแบ่งเข้ากล่องเป้าหมายไม่ใช่รายจ่าย")}</p>,

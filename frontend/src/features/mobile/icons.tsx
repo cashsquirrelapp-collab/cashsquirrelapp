@@ -21,6 +21,8 @@ const PATHS = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
   search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="m12 12 8-8M16 4h4v4"/>',
+  // เป้าหมาย (owner, 2026-12-07: the bullseye replaced by a piggy bank).
+  piggy: '<path d="M11 6h3a6 6 0 0 1 5.6 3.9H21v4h-1.7a6 6 0 0 1-2.3 2.5V20h-3v-2h-3v2H8v-3.2A6 6 0 0 1 5 11.8 6 6 0 0 1 11 6Z"/><path d="M8.5 4.5 11 6M5 12H3.5"/><circle cx="15.5" cy="10.5" r=".6"/>',
   shield: '<path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6ZM8 12l3 3 5-6"/>',
   folder: '<path d="M3 6V4h7l3 3h8v14H3Z"/>',
   users: '<circle cx="9" cy="7" r="3"/><path d="M2 21v-4a7 5 0 0 1 14 0v4M17 4a3 3 0 0 1 0 6m2 4c3 1 3 4 3 7"/>',

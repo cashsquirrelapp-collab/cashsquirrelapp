@@ -118,7 +118,7 @@ export function MobileHome(props: MobileHomeProps) {
   const more: { title: string; description: string; icon: KsIconName; run: () => void }[] = [
     { title: tr("ออกเอกสาร"), description: quotationAccess ? tr("เสนอราคา แจ้งหนี้ หรือใบเสร็จ") : tr("ใบแจ้งหนี้ ใบเสร็จ และใบกำกับภาษี"), icon: 'document', run: props.onDocuments },
     isPhaseOneFeatureAvailable('split', fullFeatureAccess)
-      ? { title: tr("เป้าหมายออม"), description: tr("แบ่งเงินและติดตามความคืบหน้า"), icon: 'target', run: props.onGoals }
+      ? { title: tr("เป้าหมายออม"), description: tr("แบ่งเงินและติดตามความคืบหน้า"), icon: 'piggy', run: props.onGoals }
       : { title: tr("แจ้งปัญหา"), description: tr("แจ้งปัญหา เสนอไอเดีย หรือติดต่อทีมงาน"), icon: 'report', run: props.onFeedback ?? props.onTools },
     { title: tr("ปฏิทิน"), description: receivablesAccess ? tr("วันส่งงานและวันครบกำหนดรับเงิน") : tr("วันส่งงานและรายการในปฏิทิน"), icon: 'calendar', run: props.onCalendar },
   ];

@@ -172,7 +172,7 @@ import {
   LayoutDashboard,
   Settings,
   Briefcase, 
-  Target,
+  PiggyBank,
   ShoppingBag,
   Sparkles,
   MoreHorizontal,
@@ -369,7 +369,7 @@ const NAV_ITEMS: { key: TabKey; labelKey: string; icon: React.ComponentType<{ cl
   { key: 'receivables', labelKey: 'nav.receivables', icon: Clock, group: 'sub', parent: 'calendar' },
   // Recording an expense is a primary action, so รายจ่าย is always in the main row.
   { key: 'incomeExpense', labelKey: 'nav.incomeExpense', icon: Receipt, group: 'core' },
-  { key: 'split', labelKey: 'nav.split', icon: Target, group: 'more' },
+  { key: 'split', labelKey: 'nav.split', icon: PiggyBank, group: 'more' },
   { key: 'report', labelKey: 'nav.report', icon: TrendingUp, group: 'more' },
   { key: 'tax', labelKey: 'nav.tax', icon: Calculator, group: 'more' },
   { key: 'invoice', labelKey: 'nav.invoice', icon: FileText, group: 'more' },
@@ -730,7 +730,7 @@ export default function App() {
       // Off the bottom bar since 2026-10-20 (owner), so it leads the menu; the page itself is unchanged.
       receivables: tool('receivables', tr("เงินรอรับ"), tr("ยอดตามวันครบกำหนด ยอดค้างจากเดือนก่อน และเตือนตามเงิน"), 'wallet', "รอรับ ค้างรับ ตามเงิน เตือน ลูกหนี้"),
       expenses: tool('incomeExpense', tr("รายจ่าย"), tr("บันทึกและดูรายการรายจ่าย"), 'expense', "ค่าใช้จ่าย บันทึก รายรับ รายการประจำ"),
-      goals: tool('split', tr("เป้าหมาย"), tr("ตั้งเป้าเก็บเงิน แบ่งเงิน และดูความคืบหน้า"), 'target', "เป้าหมาย ออม เก็บเงิน สัดส่วน จัดสรร ฝาก ถอน"),
+      goals: tool('split', tr("เป้าหมาย"), tr("ตั้งเป้าเก็บเงิน แบ่งเงิน และดูความคืบหน้า"), 'piggy', "เป้าหมาย ออม เก็บเงิน สัดส่วน จัดสรร ฝาก ถอน"),
       documents: [...tool('invoice', tr("เอกสาร"), quotationAccess ? tr("ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ ใบกำกับภาษี") : tr("ใบแจ้งหนี้ ใบเสร็จ และใบกำกับภาษี"), 'document', "invoice quotation receipt pdf ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ ใบกำกับภาษี ดาวน์โหลด"),
         // Open to everyone since 2026-10-31 (owner): under เอกสาร, as on the computer's sidebar.
         ...tool('vault', tr("คลังเอกสาร"), tr("ใบ 50 ทวิ สัญญา สลิป และหลักฐานแนบงาน"), 'folder', 'อัปโหลด รูป กล้อง คลังไฟล์ สลิป vault'),

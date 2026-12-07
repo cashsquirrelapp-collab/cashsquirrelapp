@@ -136,7 +136,7 @@ export async function executeRecordAction(name: string, args: Record<string, unk
         { label: 'ยอดหลังบันทึก', value: baht(result.goalAfter.current) }, { label: GOAL_PROGRESS_LABEL, value: goalProgressText(result.goalAfter.current, old!.target) }, { label: 'วันที่ / เหตุผล', value: `${input.date} · ${input.reason}` }, { label: 'การทำงาน', value: 'บันทึกในแอปเท่านั้น ไม่มีการโอนเงินจริง' }]);
     }
     const { goal_id: _ignored, ...fields } = input;
-    const value: Record<string, unknown> = { ...(old || { id: randomUUID(), current: 0, emoji: '', icon: 'target', bg: '#FFF1E8', acc: '#C24A16', history: [], allocatedPercentage: 0 }), ...fields };
+    const value: Record<string, unknown> = { ...(old || { id: randomUUID(), current: 0, emoji: '', icon: 'piggy', bg: '#FFF1E8', acc: '#C24A16', history: [], allocatedPercentage: 0 }), ...fields };
     return prepare(name === 'propose_add_goal' ? 'add_goal' : 'edit_goal', String(value.id), value, name === 'propose_add_goal' ? 'เพิ่มเป้าหมาย' : 'แก้ไขเป้าหมาย', [
       { label: 'เป้าหมาย', value: String(value.name) }, { label: 'ประเภท', value: ({ save: 'ออมเงิน', invest: 'ลงทุน', emergency: 'ฉุกเฉิน', buy: 'ซื้อของ' } as Record<string, string>)[String(value.type)] || String(value.type) },
       { label: 'ยอดเป้าหมาย', value: baht(value.target) }, { label: GOAL_PROGRESS_LABEL, value: goalProgressText(Number(value.current) || 0, Number(value.target) || 0) }, { label: 'กำหนด', value: String(value.deadline) }]);

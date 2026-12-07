@@ -118,7 +118,7 @@ const SOON = T("เร็ว ๆ นี้");
 const TILE: Partial<Record<KsIconName, string>> = {
   wallet: '#E65F2B', expense: '#D64545', document: '#C17817', shield: '#A63F1B', bell: '#E65F2B',
   users: '#E65F2B', sun: '#57524D', moon: '#57524D', globe: '#C17817', settings: '#8E8A85',
-  chat: '#18A66A', logout: '#D64545', target: '#18A66A', chart: '#7A5C43', receipt: '#A63F1B',
+  chat: '#18A66A', logout: '#D64545', target: '#18A66A', piggy: '#E65F2B', chart: '#7A5C43', receipt: '#A63F1B',
   folder: '#C17817', grid: '#57524D',
 };
 const tileStyle = (icon: KsIconName) => ({ '--tile': TILE[icon] || '#8E8A85' }) as React.CSSProperties;
