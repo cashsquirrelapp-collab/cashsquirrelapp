@@ -83,5 +83,7 @@
     "GOOGLE_CLIENT_ID": "875278739350-9uj1dep06e5gsp96dqpnputt1htsse0b.apps.googleusercontent.com",
     "GOOGLE_PICKER_APP_ID": "875278739350"
   },
+  // This Worker calling itself: several LINE events in one delivery each get a run of their own (cloudflare/lineSplit.ts).
+  "services": [{ "binding": "SELF", "service": "kraroktunngern" }],
   "observability": { "enabled": true }
 }

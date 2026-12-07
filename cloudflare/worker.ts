@@ -4,6 +4,7 @@ import { withCloudflareClientIp } from '../backend/src/security/requestContext.j
 import { scheduledPaths } from './schedule.js';
 import { liffPageRequest } from './liffPage.js';
 import { answerWithin } from './deferred.js';
+import { LINE_PART_HEADER, splitLineWebhook } from './lineSplit.js';
 import { runScheduledJobs } from '../migration/scheduled-runner.js';
 import { enforceHttps, toMainHost } from './transport.js';
 import { seoPage, withQuoteShareHead, withSeoPage, type QuoteShareInfo } from '../shared/seo.js';
@@ -13,7 +14,7 @@ import { seoPage, withQuoteShareHead, withSeoPage, type QuoteShareInfo } from '.
 // The test site (staging.krarok.com, wrangler.staging.jsonc) runs this same file since 2026-10-31; its safety rules are in
 // backend/src/security/staging.ts and its pages ask search engines not to list them.
 
-type Env = { ASSETS: Fetcher; APP_URL?: string; CRON_SECRET?: string; CRON_ENABLED?: string; STAGING_MODE?: string; [key: string]: unknown };
+type Env = { ASSETS: Fetcher; SELF?: Fetcher; LINE_CHANNEL_SECRET?: string; APP_URL?: string; CRON_SECRET?: string; CRON_ENABLED?: string; STAGING_MODE?: string; [key: string]: unknown };
 
 const app = createApp();
 app.listen(3000);
@@ -116,6 +117,23 @@ export default {
       // read in full first: once LINE has its answer, the request body can no longer be read (TypeError, every LINE
       // message failed on 2026-10-28 after the budget went to 100 ms).
       const body = await request.arrayBuffer();
+      // Several events in one delivery (several slips sent at once): one run each, through this Worker's own binding
+      // (cloudflare/lineSplit.ts). A part that cannot be handed over is handled here, as before.
+      const self = env.SELF;
+      const parts = self && !request.headers.has(LINE_PART_HEADER)
+        ? await splitLineWebhook(body, request.headers.get('x-line-signature'), env.LINE_CHANNEL_SECRET).catch(() => null) : null;
+      if (self && parts) {
+        const local = (part: { body: string; signature: string }) => nodeFetch(new Request(request.url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-line-signature': part.signature, [LINE_PART_HEADER]: '1' }, body: part.body }) as never, env, ctx);
+        ctx.waitUntil(Promise.all(parts.map(async part => {
+          try {
+            const answer = await self.fetch(request.url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-line-signature': part.signature, [LINE_PART_HEADER]: '1' }, body: part.body });
+            if (answer.ok) return;
+            console.error('LINE webhook part was refused by its own run', { status: answer.status });
+          } catch { console.error('LINE webhook part could not start its own run'); }
+          await Promise.resolve(local(part)).catch(() => console.error('LINE webhook part failed here too'));
+        })));
+        return finish(Response.json({ ok: true, parts: parts.length }), path, Boolean(env.STAGING_MODE));
+      }
       const buffered = new Request(request.url, { method: request.method, headers: request.headers, body });
       const work = Promise.resolve(withCloudflareClientIp(request as Request & { cf?: unknown }, () => nodeFetch(buffered as never, env, ctx)));
       const response = await answerWithin(work, LINE_WEBHOOK_BUDGET_MS, ctx,
