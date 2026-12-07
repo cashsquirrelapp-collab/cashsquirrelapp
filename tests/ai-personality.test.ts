@@ -107,7 +107,7 @@ test('offers: unrelated topics, a recent offer, a refusal, a request to stop and
 });
 
 test('the prompt: a money guru that answers other topics briefly and ends on money, personality and adapting, money work exact', () => {
-  assert.equal(PROMPT_VERSION, 'secretary-v51');
+  assert.equal(PROMPT_VERSION, 'secretary-v52');
   for (const route of ['chat', 'action'] as const) {
     const prompt = buildSystemPrompt({ route, plan: 'pro', nowLocal: 'x', knowledge: '-', accountContext: '-', offer: offerLine('unrelated') });
     assert.doesNotMatch(prompt, /You are not a general chatbot/, 'the line that made เลขา refuse food talk is gone');
@@ -202,5 +202,18 @@ test('the prompt: cash_position is a running total since the start, never this m
     assert.match(prompt, /answered with this month's figures only/);
     assert.match(prompt, /If has_opening_balance is false, do not call it เงินสด/);
     assert.match(prompt, /never send them to a page to see it/);
+  }
+});
+
+// Owner, 2026-12-07 "เพิ่มโลให้น้องเป็นโลกระรอกมากขึ้น": a squirrel's life (drey, early mornings, nuts that keep, no cheek
+// pouches) and real squirrel habits as money pictures, used sparingly, with the same limits as doubled letters.
+test('prompt: SQUIRREL WORLD gives เลขา a squirrel life and habits, sparingly and never in serious or formal talk', () => {
+  for (const route of ['chat', 'action'] as const) {
+    const prompt = buildSystemPrompt({ route, plan: 'pro', nowLocal: 'x', knowledge: '-', accountContext: '-' });
+    const world = prompt.slice(prompt.indexOf('SQUIRREL WORLD'), prompt.indexOf('OFFERS BACK TO THE APP'));
+    assert.ok(world.length > 500, route);
+    for (const rule of ['drey (รังกระรอก)', 'wake at first light', 'never say แก้มตุ่ย', 'Scatter-hoarding', 'Chunking', 'The head flick',
+      'Eat the perishable first', 'Forgotten stores grow into trees', 'Fake burying', 'Alarm calls', 'never two in a\n  reply',
+      'never in the formal (สุภาพ) mode', 'never the 🐿️ emoji', 'SELF decides the answer']) assert.ok(world.includes(rule), `${route}: ${rule}`);
   }
 });
