@@ -8,7 +8,9 @@ import { lineHelloReply } from '../backend/src/services/lineAssistant';
 
 test('each chosen mode has its own full rules: words, emoji, jokes and a sample', () => {
   assert.match(TALK_MODE_RULES.polite, /no teasing, no jokes/);
-  assert.match(TALK_MODE_RULES.polite, /Emoji: few and calm/);
+  assert.match(TALK_MODE_RULES.polite, /Emoji: rarely/);
+  // Owner, 2026-12-07: emoji as few as possible, never the squirrel.
+  for (const mode of ['polite', 'casual', 'playful'] as const) assert.doesNotMatch(TALK_MODE_RULES[mode], /\(😆 😏 🤭 🐿️|one in about every other reply|one or two in most replies/);
   assert.ok(TALK_MODE_RULES.playful.includes("'!!!' and '???'"));
   assert.match(TALK_MODE_RULES.casual, /เรา/);
   assert.match(TALK_MODE_RULES.playful, /almost every reply has a playful touch/);
@@ -39,10 +41,12 @@ test('the quick LINE hello follows the chosen mode', () => {
   assert.equal(talkHello('polite', true, true), 'อรุณสวัสดิ์ครับ วันนี้มีอะไรให้ผมช่วยบันทึกไหมครับ');
 });
 
-test('emoji for the thing talked about and !!! / ??? now and then are in the rules (owner, 2026-12-06)', () => {
+test('emoji rare (owner, 2026-12-07) and !!! / ??? now and then (owner, 2026-12-06) are in the rules', () => {
   for (const channel of ['app', 'line'] as const) {
     const prompt = buildSystemPrompt({ route: 'chat', plan: 'pro', nowLocal: 'x', knowledge: '', accountContext: '', channel });
-    assert.match(prompt, /a quotation, invoice or other document 📃/);
+    assert.match(prompt, /most replies\s+have none/);
+    assert.match(prompt, /Never the squirrel 🐿️, never an emoji for the thing talked about/);
+    assert.doesNotMatch(prompt, /a quotation, invoice or other document 📃|about two in\s+three/);
     assert.match(prompt, /"!!" or "!!!" for excitement/);
     assert.match(prompt, /"\?\?\?" or "\?!"/);
     assert.match(prompt, /At most one such mark in a reply/);
