@@ -156,7 +156,9 @@ test('the app keeps a receipt in the vault by itself for an expense without one;
   await shot(page, 'receipt-kept-computer');
   await page.keyboard.press('Escape');
   await page.locator('table tbody tr[data-expense-id="exp-2"]').click();
-  await expect(page.getByTestId('substitute-receipt-row')).toContainText('มีใบเสร็จแล้ว');
+  // Its own receipt: no substitute receipt row at all (owner, 2026-12-07).
+  await expect(page.getByTestId('expense-slips')).toBeVisible();
+  await expect(page.getByTestId('substitute-receipt-row')).toHaveCount(0);
 });
 
 test('one receipt per expense: copies already kept are cleaned up to a single file, nothing new is added', async ({ page }) => {

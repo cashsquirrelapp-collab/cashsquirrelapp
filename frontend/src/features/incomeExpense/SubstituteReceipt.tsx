@@ -299,8 +299,10 @@ export function SubstituteReceiptRow({ expense, onOpen }: { expense: Expense; on
   const files = vault?.available ? expenseFiles(expense, vault.files) : [];
   const kept = files.some(file => isSubstituteReceiptFile(file.fileName));
   const ownReceipt = vault?.available ? expenseHasReceipt(expense, files) : false;
-  const line = ownReceipt ? tr("รายจ่ายนี้มีใบเสร็จแล้ว ไม่ต้องใช้ใบรับรอง")
-    : kept ? tr("เก็บไว้ในคลังเอกสารกับรายจ่ายนี้แล้ว")
+  // An expense with its own receipt or slip shows no row at all (owner, 2026-12-07: as on LINE's card, nothing about a
+  // substitute receipt when one is not needed).
+  if (ownReceipt) return null;
+  const line = kept ? tr("เก็บไว้ในคลังเอกสารกับรายจ่ายนี้แล้ว")
       : tr("สร้างให้อัตโนมัติ ใช้เป็นหลักฐานเมื่อไม่มีใบเสร็จ");
   return (
     <div className="mt-4 flex items-center gap-3 rounded-2xl border border-brand-border px-4 py-3" data-testid="substitute-receipt-row">

@@ -111,6 +111,5 @@ export const expenses: Record<string, string> = {
   "สร้างให้อัตโนมัติ ใช้เป็นหลักฐานเมื่อไม่มีใบเสร็จ": "Made automatically, evidence when there is no receipt",
   "ดูใบรับรอง": "View receipt",
   "เช่น ร้านป้าแดง ตลาดนัด": "e.g. a market stall",
-  "รายจ่ายนี้มีใบเสร็จแล้ว ไม่ต้องใช้ใบรับรอง": "This expense has its own receipt; no certificate needed",
   "เก็บไว้ในคลังเอกสารกับรายจ่ายนี้แล้ว": "Kept in the vault with this expense",
 };
