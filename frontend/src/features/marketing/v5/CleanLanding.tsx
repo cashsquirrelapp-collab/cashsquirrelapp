@@ -34,8 +34,8 @@ import { CalendarViews } from './MoneyDemos';
 import { VaultStory } from './VaultStory';
 import { FounderTeaser } from './FounderStory';
 import { useLightOnly } from './lightOnly';
-import { SafeData, TryLines } from './TryLines';
-import { Capabilities } from './Capabilities';
+import { SafeData } from './TryLines';
+// TryLines (pick your job) and Capabilities (the rust band) were taken off on 2026-12-08: the chat stage says the same.
 import { ChatStage, Plans } from '../v6/ChatStageLanding';
 
 // The live chat and the A4 documents load only when their sections come near (they bring the app's chat and document code).
@@ -697,12 +697,6 @@ export default function CleanLanding() {
             </div>
           </div>
         </section>
-
-        {/* pick your job, see one sentence and เลขา's card (owner, 2026-12-07) TryLines.tsx */}
-        <TryLines />
-
-        {/* everything it does today, one rust band (owner, 2026-12-07) Capabilities.tsx */}
-        <Capabilities />
 
         {/* 2 · the problems */}
         <section className="cl-problem" aria-labelledby="cl-problem-title">
