@@ -15,7 +15,7 @@ import { DrawSVGPlugin } from 'gsap/DrawSVGPlugin';
 import { MotionPathPlugin } from 'gsap/MotionPathPlugin';
 import { Physics2DPlugin } from 'gsap/Physics2DPlugin';
 import { Draggable } from 'gsap/Draggable';
-import { Bell, BookOpen, FileCheck2, FolderArchive, Bug, Check, CircleHelp, Coins, FileText, Globe, Instagram, Lightbulb, Mail, Music2, NotebookPen, Plus, Wallet } from 'lucide-react';
+import { Bell, BookOpen, FileCheck2, FolderArchive, Bug, Check, CircleHelp, Coins, FileText, Instagram, Lightbulb, Mail, Music2, NotebookPen, Plus, Wallet } from 'lucide-react';
 import { BrandLockup } from '../../../components/brand/BrandLogo';
 import { Mascot } from '../../../components/mascot/Mascot';
 import { LineLogo } from '../../../components/ui/LineLogo';
@@ -24,7 +24,6 @@ import { PRO_REGULAR_MONTHLY, formatBaht, proPriceParts } from '../../../../../s
 import { monthPromoCountdown, useMonthPromoRunning } from '../../billing/promoNotice';
 import { currentLanguage } from '../../../i18n/currentLanguage';
 import { tr, trc, T } from '../../../i18n/tr';
-import { useLanguage } from '../../../i18n/LanguageContext';
 import '../v4/demos.css';
 import { HelpForm } from './HelpForm';
 import { BRAND_LINKS } from './brandLinks';
@@ -37,6 +36,7 @@ import { useLightOnly } from './lightOnly';
 import { SafeData } from './TryLines';
 // TryLines (pick your job) and Capabilities (the rust band) were taken off on 2026-12-08: the chat stage says the same.
 import { ChatStage, Plans } from '../v6/ChatStageLanding';
+import { FeatureGrid } from '../v6/FeatureGrid';
 
 // The live chat and the A4 documents load only when their sections come near (they bring the app's chat and document code).
 const DocsLive = React.lazy(() => import('./DocsLive').then(module => ({ default: module.DocsLive })));
@@ -204,20 +204,6 @@ function LaunchCountdown() {
  *  just its icon, as large as a card, with no glass around it (owner, 2026-10-29: LINE, Gmail and the document). */
 function Tile({ n, text, bare, tone = '', children }: { n: number; text?: boolean; bare?: boolean; tone?: string; children: React.ReactNode }) {
   return <span className={`cl-tile is-${n}${text ? ' has-text' : ''}${bare ? ' is-bare' : ''}`}><span className="cl-tile-float"><span className={`cl-tile-card${bare ? '' : ' cl-glass'} ${tone}`}>{bare ? <span className="cl-tile-bare">{children}</span> : children}</span></span></span>;
-}
-
-/** The language switch beside เข้าสู่ระบบ (owner, 2026-10-30: "แปลงเป็นภาษาอังกฤษ เผื่อคนต่างชาติ ... สำคัญมาก"): it shows the
- *  language it switches to, in that language ("EN" / "ไทย"); its spoken name is English both ways, for the visitor who
- *  reads English (as the app's own switch says "Switch to Thai"). The choice stays for the app and the sign-in page. */
-function LanguageSwitch() {
-  const { language, setLanguage } = useLanguage();
-  const next = language === 'th' ? 'en' : 'th';
-  return (
-    <button type="button" className="cl-lang" lang={next} onClick={() => setLanguage(next)}
-      aria-label={next === 'en' ? 'Switch to English' : 'Switch to Thai'} title={next === 'en' ? 'Switch to English' : 'Switch to Thai'}>
-      <Globe size={16} aria-hidden="true" /><span>{next === 'en' ? 'EN' : 'ไทย'}</span>
-    </button>
-  );
 }
 
 /** Which plan a feature is in (owner, 2026-10-29: "ฟีเจอร์โปร ฝากบอกด้วย"): KRAROK PRO, or what Free gives. */
@@ -631,7 +617,7 @@ export default function CleanLanding() {
         <div className="cl-bar-in">
           <a href="#top" className="cl-logo" aria-label={tr('กระรอกตุนเงิน หน้าแรก')}><BrandLockup size={28} /></a>
           <nav className="cl-links" aria-label={tr('เมนูหลัก')}><a href="#cl-features"><Roll text={tr('ฟีเจอร์')} /></a><a href="#pricing"><Roll text={tr('ราคา')} /></a><a href="#cl-faq"><Roll text={tr('คำถาม')} /></a><a href="#cl-help"><Roll text={tr('ช่วยเหลือ')} /></a></nav>
-          <span className="cl-bar-right"><a className="cl-help-link" href="#cl-help" aria-label={tr('ช่วยเหลือ')}><CircleHelp size={17} aria-hidden="true" /><span>{tr('ช่วยเหลือ')}</span></a><LanguageSwitch />
+          <span className="cl-bar-right"><a className="cl-help-link" href="#cl-help" aria-label={tr('ช่วยเหลือ')}><CircleHelp size={17} aria-hidden="true" /><span>{tr('ช่วยเหลือ')}</span></a>
             {/* The start buttons open LINE since 2026-12-08, so เข้าสู่ระบบ is back as a quiet link for accounts made on the web;
                 the bar's start button comes and goes with the page (useBarStart) */}
             <a className="cl-login-link" href={LOGIN}>{tr('เข้าสู่ระบบ')}</a>
@@ -698,50 +684,20 @@ export default function CleanLanding() {
           </div>
         </section>
 
-        {/* 2 · the problems */}
-        <section className="cl-problem" aria-labelledby="cl-problem-title">
-          <div className="cl-problem-stage">
-            <div className="cl-problem-head">
-              <span className="cl-eyebrow">{tr('เคยเป็นแบบนี้ไหม?')}</span>
-              <h2 id="cl-problem-title" data-words aria-label={`${trc('problem', 'แค่รับงาน')}${trc('problem', 'ก็เหนื่อยพอแล้ว…')}`}><span aria-hidden="true"><span className="gl-nw"><Words text={trc('problem', 'แค่รับงาน')} /></span><wbr /><span className="gl-nw"><Words text={trc('problem', 'ก็เหนื่อยพอแล้ว…')} /></span></span></h2>
-              <p>{tr('เรื่องเงินที่เหลือ ให้เลขากระรอกจัดการ')}</p>
-            </div>
-            <ul className="cl-notes">{NOTES.map(({ icon: Icon, text }, at) => (
-              <li key={text} className={`cl-note is-${at + 1}`}>
-                <span className="cl-note-in cl-glass"><span className="cl-note-icon" aria-hidden="true"><Icon size={18} /></span><span className="gl-hand">{lines(tr(text))}</span></span>
-              </li>
-            ))}</ul>
-          </div>
-        </section>
-
-        {/* 3 · the price (no comparison with hiring a person: owner, accountants will use Krarok too) */}
-        <section className="cl-pricing" aria-labelledby="cl-price-title">
-          <div className="cl-head">
-            <span className="cl-eyebrow">{trc('eyebrow', 'ราคา')}</span>
-            <h2 id="cl-price-title">{tr('เลขากระรอก')} <span className="cl-underline gl-nw">{tr('วันละไม่ถึง {0}', formatBaht(Math.ceil(price.price / 30)))}<svg viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"><path d="M3 14 C 60 4, 120 18, 180 9 S 270 6, 297 12" /></svg></span></h2>
-          </div>
-          {/* the plan cards with an example behind every line (v6/PlanCards.tsx, owner 2026-12-08) */}
-          <div id="pricing" className="cl-plans-v6"><Plans loginHref={LOGIN} /></div>
-          {/* Feedback while the app is in beta: the same form, opened at the matching kind */}
-          <div className="cl-feedback-cta">
-            <p>{tr('อยู่ในช่วงเบต้า เจอปัญหาหรืออยากให้มีอะไรเพิ่ม บอกทีมกระรอกได้เลย')}</p>
-            <span className="cl-feedback-buttons">
-              <button type="button" onClick={() => setHelp('bug')}><Bug size={16} aria-hidden="true" />{tr('แจ้งปัญหา / บั๊ก')}</button>
-              <button type="button" onClick={() => setHelp('idea')}><Lightbulb size={16} aria-hidden="true" />{tr('เสนอไอเดีย')}</button>
-            </span>
-          </div>
-        </section>
-
         {/* 4 · what it does: each feature on a page of its own (owner: "เอาไว้คนละหน้าเลย") */}
         <section id="cl-features" className="cl-features" aria-labelledby="cl-features-title">
           <div className="cl-head">
             <span className="cl-eyebrow">{tr('ฟีเจอร์')}</span>
             <h2 id="cl-features-title" data-words aria-label={tr('ครบจบในแอปเดียว')}><span aria-hidden="true"><Words text={tr('ครบจบในแอปเดียว')} /></span></h2>
             <p>{tr('ทุกเรื่องเงินของงานอิสระ ตั้งแต่จดงานจนได้รับเงิน')}</p>
+            {/* owner, 2026-12-08: "เอาไลน์แปะไว้ใหญ่ๆเลย สามารถเชื่อมไลน์ได้" */}
+            <a className="cl-line-badge" href={LINE_ADD} target="_blank" rel="noopener noreferrer"><LineLogo size={44} /><span><b>{tr('เชื่อม LINE ได้')}</b><span>{tr('คุยกับเลขากระรอกในแชต LINE ที่ใช้อยู่ทุกวัน')}</span></span></a>
           </div>
           {/* the LINE chat stage (ออก จด เตือน ตุน) in place of the chat, reminder and spending pages it repeats (owner, 2026-12-08:
               "อันไหนที่แจ้งไปแล้วรอบหนึ่ง ... เอาออกได้เลย") */}
           <ChatStage />
+          {/* every feature the app has, tap one to see it (owner, 2026-12-08: "ฟีเจอร์ยังน้อยมากเลย") */}
+          <FeatureGrid lineHref={LINE_ADD} />
         </section>
 
         {/* documents, one after another */}
@@ -778,6 +734,40 @@ export default function CleanLanding() {
             </span>
           </div>
           <div className="cl-feat-visual gl-feature-visual is-vault" data-rise><VaultStory /></div>
+        </section>
+
+        {/* the problems (after the features since 2026-12-08: features first, prices near the end) */}
+        <section className="cl-problem" aria-labelledby="cl-problem-title">
+          <div className="cl-problem-stage">
+            <div className="cl-problem-head">
+              <span className="cl-eyebrow">{tr('เคยเป็นแบบนี้ไหม?')}</span>
+              <h2 id="cl-problem-title" data-words aria-label={`${trc('problem', 'แค่รับงาน')}${trc('problem', 'ก็เหนื่อยพอแล้ว…')}`}><span aria-hidden="true"><span className="gl-nw"><Words text={trc('problem', 'แค่รับงาน')} /></span><wbr /><span className="gl-nw"><Words text={trc('problem', 'ก็เหนื่อยพอแล้ว…')} /></span></span></h2>
+              <p>{tr('เรื่องเงินที่เหลือ ให้เลขากระรอกจัดการ')}</p>
+            </div>
+            <ul className="cl-notes">{NOTES.map(({ icon: Icon, text }, at) => (
+              <li key={text} className={`cl-note is-${at + 1}`}>
+                <span className="cl-note-in cl-glass"><span className="cl-note-icon" aria-hidden="true"><Icon size={18} /></span><span className="gl-hand">{lines(tr(text))}</span></span>
+              </li>
+            ))}</ul>
+          </div>
+        </section>
+
+        {/* 3 · the price (no comparison with hiring a person: owner, accountants will use Krarok too) */}
+        <section className="cl-pricing" aria-labelledby="cl-price-title">
+          <div className="cl-head">
+            <span className="cl-eyebrow">{trc('eyebrow', 'ราคา')}</span>
+            <h2 id="cl-price-title">{tr('เลขากระรอก')} <span className="cl-underline gl-nw">{tr('วันละไม่ถึง {0}', formatBaht(Math.ceil(price.price / 30)))}<svg viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"><path d="M3 14 C 60 4, 120 18, 180 9 S 270 6, 297 12" /></svg></span></h2>
+          </div>
+          {/* the plan cards with an example behind every line (v6/PlanCards.tsx, owner 2026-12-08) */}
+          <div id="pricing" className="cl-plans-v6"><Plans loginHref={LOGIN} /></div>
+          {/* Feedback while the app is in beta: the same form, opened at the matching kind */}
+          <div className="cl-feedback-cta">
+            <p>{tr('อยู่ในช่วงเบต้า เจอปัญหาหรืออยากให้มีอะไรเพิ่ม บอกทีมกระรอกได้เลย')}</p>
+            <span className="cl-feedback-buttons">
+              <button type="button" onClick={() => setHelp('bug')}><Bug size={16} aria-hidden="true" />{tr('แจ้งปัญหา / บั๊ก')}</button>
+              <button type="button" onClick={() => setHelp('idea')}><Lightbulb size={16} aria-hidden="true" />{tr('เสนอไอเดีย')}</button>
+            </span>
+          </div>
         </section>
 
         {/* the founder's story, in short, leading to /founder (owner, 2026-10-31) */}

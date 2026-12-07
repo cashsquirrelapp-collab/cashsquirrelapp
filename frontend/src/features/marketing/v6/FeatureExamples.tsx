@@ -176,10 +176,12 @@ const TIERS: PlanTier[] = ['free', 'plus', 'pro'];
 const NAMES: Record<PlanTier, string> = { free: 'Free', plus: 'Plus', pro: 'Pro' };
 
 /** The window that opens from a plan line: what it does, which plans have it, and the example; arrows walk the plan's lines. */
-export function FeaturePeek({ tier, index, onMove, onClose, ctaHref, ctaLabel, ctaExternal }: {
-  tier: PlanTier; index: number; onMove: (index: number) => void; onClose: () => void; ctaHref: string; ctaLabel: string; ctaExternal: boolean;
+export function FeaturePeek({ tier, keys: given, index, onMove, onClose, ctaHref, ctaLabel, ctaExternal }: {
+  /** The plan whose lines are walked; without it, `keys` (the landing's feature grid) and no plan marked. */
+  tier?: PlanTier; keys?: FeatureKey[]; index: number; onMove: (index: number) => void; onClose: () => void; ctaHref: string; ctaLabel: string; ctaExternal: boolean;
 }) {
-  const keys = FEATURE_KEYS[tier];
+  const keys = given ?? FEATURE_KEYS[tier ?? 'free'];
+  const look = tier ?? 'free';
   const feature = FEATURES[keys[index]];
   const closeRef = React.useRef<HTMLButtonElement>(null);
   React.useEffect(() => {
@@ -196,10 +198,10 @@ export function FeaturePeek({ tier, index, onMove, onClose, ctaHref, ctaLabel, c
   }, [index, keys.length, onClose, onMove]);
   return (
     <div className="fx6-overlay" onClick={onClose}>
-      <div className={`fx6-panel is-${tier}`} role="dialog" aria-modal="true" aria-labelledby="fx6-title" onClick={event => event.stopPropagation()}>
+      <div className={`fx6-panel is-${look}`} role="dialog" aria-modal="true" aria-labelledby="fx6-title" onClick={event => event.stopPropagation()}>
         <button ref={closeRef} type="button" className="fx6-close" onClick={onClose} aria-label={tr('ปิด')}><X size={20} /></button>
         <div className="fx6-info">
-          <span className={`fx6-plan is-${tier}`}>{NAMES[tier]} · {index + 1}/{keys.length}</span>
+          <span className={`fx6-plan is-${look}`}>{tier ? NAMES[tier] : tr('ฟีเจอร์')} · {index + 1}/{keys.length}</span>
           <h3 id="fx6-title">{tr(feature.title)}</h3>
           <p>{tr(feature.about)}</p>
           <div className="fx6-compare" role="table" aria-label={tr('เทียบแต่ละแพ็กเกจ')}>

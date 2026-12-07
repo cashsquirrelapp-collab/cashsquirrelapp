@@ -6,8 +6,10 @@ import { useLanguage } from '../../i18n/LanguageContext';
 // Since 2026-12-08 it carries the LINE chat stage and the plan cards with examples from ./v6 (owner: the old pages stay).
 const Landing = lazy(() => import('./v5/CleanLanding'));
 export default function LandingPage(_props: { onNavigate: (path: string) => void }) {
-  // A new language draws the landing afresh (owner, 2026-10-30: the English switch beside เข้าสู่ระบบ), so its words,
-  // their motion and the pinned scene are all set up in that language rather than swapped under running animations.
-  const { language } = useLanguage();
-  return <Suspense fallback={<div aria-label={tr("กำลังเปิดกระรอกตุนเงิน")} style={{minHeight:'100svh',background:'#FAF8F5'}} />}><Landing key={language} /></Suspense>;
+  // Thai only since 2026-12-08 (owner: "เอาตัวเปลี่ยนภาษา ... ออก ตรงหน้า landing page เอาแค่ภาษาไทย"): the switch is gone and
+  // a visitor who chose English earlier sees the landing in Thai. The English words stay in i18n for the app.
+  const { language, setLanguage } = useLanguage();
+  React.useEffect(() => { if (language !== 'th') setLanguage('th'); }, [language, setLanguage]);
+  if (language !== 'th') return null;
+  return <Suspense fallback={<div aria-label={tr("กำลังเปิดกระรอกตุนเงิน")} style={{minHeight:'100svh',background:'#FAF8F5'}} />}><Landing /></Suspense>;
 }

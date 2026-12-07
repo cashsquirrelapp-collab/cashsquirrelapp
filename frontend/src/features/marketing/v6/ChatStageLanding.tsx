@@ -6,7 +6,7 @@
 // ช่วยเหลือ jump to those parts. Phones get their own layout (chat.css, below 900px): the four buttons in a 2×2 grid
 // over the chat, the cards one under another.
 import React from 'react';
-import { BookOpen, Bug, ChevronDown, CircleHelp, Instagram, Mail, Music2 } from 'lucide-react';
+import { BookOpen, Bug, ChevronDown, ChevronRight, MousePointerClick, CircleHelp, Instagram, Mail, Music2 } from 'lucide-react';
 import { BrandLockup } from '../../../components/brand/BrandLogo';
 import { LineLogo } from '../../../components/ui/LineLogo';
 import { openCookieSettings } from '../../../services/cookieConsent';
@@ -69,21 +69,53 @@ function TopicButton({ topic, on, onPick }: { topic: Topic; on: boolean; onPick:
   );
 }
 
-/** The chat stage alone, for the landing the owner keeps (v5/CleanLanding.tsx, owner 2026-12-08: the old pages stay,
- * this takes the place of the feature pages it repeats). */
+/** The chat stage alone, for the landing the owner keeps (v5/CleanLanding.tsx, owner 2026-12-08: the old pages stay).
+ * Owner, 2026-12-08: ออก จด เตือน ตุน in one column on the left, the chat on the right, and plainly something to press:
+ * each button says กดดู, and the stage moves on by itself every few seconds (a bar fills on the one showing) until the
+ * visitor presses one. */
+const ADVANCE_MS = 9000;
 export function ChatStage() {
   const [scene, setScene] = React.useState<ChatScene>('quote');
+  const [held, setHeld] = React.useState(false);
+  const [seen, setSeen] = React.useState(false);
+  const box = React.useRef<HTMLDivElement>(null);
+  const still = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  React.useEffect(() => {
+    const el = box.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(entries => setSeen(entries.some(entry => entry.isIntersecting)), { threshold: 0.35 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  React.useEffect(() => {
+    if (held || still || !seen) return;
+    const timer = window.setTimeout(() => {
+      const at = TOPICS.findIndex(item => item.id === scene);
+      setScene(TOPICS[(at + 1) % TOPICS.length].id);
+    }, ADVANCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [scene, held, still, seen]);
   const topic = TOPICS.find(item => item.id === scene)!;
-  const pick = (id: ChatScene) => () => setScene(id);
+  const running = !held && !still && seen;
   return (
-    <div className="cs6 cs6-inline">
+    <div className="cs6 cs6-inline cs6-split" ref={box}>
       <div className="cs6-stage-wrap">
         <div className="cs6-stage">
-          <div className="cs6-side is-left">{TOPICS.slice(0, 2).map(item => <TopicButton key={item.id} topic={item} on={item.id === scene} onPick={pick(item.id)} />)}</div>
+          <div className="cs6-side is-list">
+            <p className="cs6-hint"><MousePointerClick size={18} aria-hidden="true" />{tr('กดแต่ละเรื่อง ดูข้อความจริงที่ได้ในแชต')}</p>
+            {TOPICS.map(item => (
+              <button key={item.id} type="button" className={`cs6-topic${item.id === scene ? ' is-on' : ''}`} aria-pressed={item.id === scene}
+                onClick={() => { setHeld(true); setScene(item.id); }}>
+                <img src={item.pic} alt="" aria-hidden="true" width={54} height={54} />
+                <span className="cs6-topic-text"><span className="cs6-topic-word">{trc('stage', item.word)}</span><span className="cs6-topic-title">{tr(item.title)}</span></span>
+                <span className="cs6-topic-go" aria-hidden="true">{item.id === scene ? tr('กำลังดู') : tr('กดดู')}<ChevronRight size={16} strokeWidth={2.6} /></span>
+                {item.id === scene && running ? <span className="cs6-topic-bar" key={scene} style={{ animationDuration: `${ADVANCE_MS}ms` }} aria-hidden="true" /> : null}
+              </button>
+            ))}
+            <p className="cs6-note">{tr(topic.note)}</p>
+          </div>
           <div className="cs6-chat"><LineChatWindow key={scene} scene={scene} /></div>
-          <div className="cs6-side is-right">{TOPICS.slice(2).map(item => <TopicButton key={item.id} topic={item} on={item.id === scene} onPick={pick(item.id)} />)}</div>
         </div>
-        <p className="cs6-note">{tr(topic.note)}</p>
       </div>
     </div>
   );
