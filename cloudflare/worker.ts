@@ -111,6 +111,7 @@ export default {
     if (wwwResponse) return wwwResponse;
     // The LINE menu job reads its pictures from the asset store (services/lineRichMenus.ts).
     (globalThis as { __krarokAssets?: Fetcher }).__krarokAssets = env.ASSETS;
+    (globalThis as { __krarokBrowser?: unknown }).__krarokBrowser = env.BROWSER;
     const path = new URL(request.url).pathname;
     if (request.method === 'POST' && path === '/api/line-webhook') {
       // Answer LINE within its time limit; the handler keeps running and sends the reply (see deferred.ts). The body is

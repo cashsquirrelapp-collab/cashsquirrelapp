@@ -52,5 +52,7 @@
   },
   // This Worker calling itself: several LINE events in one delivery each get a run of their own (cloudflare/lineSplit.ts).
   "services": [{ "binding": "SELF", "service": "cashsquirrel-staging" }],
+  // The documents made in LINE are drawn in Cloudflare's browser and sent as pictures (services/lineDocumentPicture.ts).
+  "browser": { "binding": "BROWSER" },
   "observability": { "enabled": true }
 }

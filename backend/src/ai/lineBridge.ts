@@ -1,3 +1,4 @@
+import { documentPictureMessage } from '../services/lineDocumentPicture.js';
 import { HttpError } from '../http/guard.js';
 import type { LineMessage } from '../services/line.js';
 import { lineAppLink, lineCard, lineDoneCard, lineReceiptLink, type DoneKind } from '../services/lineCards.js';
@@ -239,7 +240,7 @@ const DONE: Record<string, { title: string; character: 'working' | 'received' | 
 };
 
 /** The file links, replaceable for tests (lineFileLinks.ts). */
-export interface LineFileLinkDeps { take: typeof takeFileForProposal; attach: typeof attachFileToRecord; dropFiles?: typeof dropFilesOfCancelled }
+export interface LineFileLinkDeps { take: typeof takeFileForProposal; attach: typeof attachFileToRecord; dropFiles?: typeof dropFilesOfCancelled; picture?: (userId: string, documentId: string) => Promise<LineMessage | null> }
 
 /** ยืนยัน / ยกเลิก on a confirmation card in LINE. A card prepared from a file sent in LINE gets that file attached. */
 export async function lineAssistantCommand(user: UserRow, command: { action: 'confirm' | 'cancel'; proposalId: string },
@@ -275,13 +276,16 @@ export async function lineAssistantCommand(user: UserRow, command: { action: 'co
       : /document|issuer/.test(done.kind) ? 'document' : 'job';
     const sheetLine = done.sheet?.status === 'written' ? `ลงชีต: แถว ${done.sheet.row} แท็บ ${done.sheet.tab} ใน ${done.sheet.file}`
       : done.sheet?.status === 'failed' ? `ยังไม่ได้ลงชีต: ${done.sheet.error}` : null;
+    // A new document made by ยืนยัน on เลขา's card arrives as its picture too (owner, 2026-12-08), after the card.
+    const documentId = done.kind === 'add_document' ? (done as { documentId?: string }).documentId : undefined;
+    const picture = documentId ? await (links.picture ?? documentPictureMessage)(user.user_id, documentId) : null;
     return [lineDoneCard({
       kind, status: label.title, altText: name ? `${label.title}: ${name}` : label.title,
       rows: [{ name: name ? (client ? `${name} · ${client}` : name) : label.title, lines: [done.goal ? goalProgressText(done.goal.current, done.goal.target) : 'บันทึกในแอปแล้ว', attached ? `แนบกับ ${attached} ในคลังเอกสารแล้ว` : null, sheetLine] }],
       ...(done.goal ? { progress: goalPercent(done.goal.current, done.goal.target) } : {}),
       action: kind === 'expense' && done.kind === 'add_expense' && !attached ? lineReceiptLink(done.path) : undefined,
       footer: lineAppLink(done.path || '/jobs', kind === 'goal' ? 'ดูเป้าหมาย' : 'เปิดในแอป'),
-    })];
+    }), ...(picture ? [picture] : [])];
   } catch (error) {
     if (error instanceof HttpError && error.status < 500) return [{ type: 'text', text: error.message }];
     throw error;
