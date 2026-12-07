@@ -324,20 +324,6 @@
 .fx6-grid .is-in { color: #1D7347; font-weight: 600; }
 .fx6-grid .is-out { color: #B3261E; font-weight: 600; }
 .fx6-caption { margin: 0; padding: 10px 14px 14px; font-size: 12px; line-height: 1.5; color: #8E8A85; }
-.fx6-docs { display: flex; gap: 14px; }
-.fx6-docs figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.fx6-docs figcaption { padding: 1px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.2); color: #FFFFFF; font-size: 12px; font-weight: 600; }
-.fx6-doc { width: 168px; padding: 14px 12px; border-radius: 6px; background: #FFFFFF; box-shadow: 0 16px 36px rgba(28, 12, 4, 0.3); font-size: 10px; line-height: 1.45; color: #1C1917; }
-.fx6-doc-head { display: flex; align-items: center; gap: 8px; }
-.fx6-doc-head div { display: flex; flex-direction: column; }
-.fx6-doc-head b { font-size: 11px; color: var(--doc); }
-.fx6-doc-head span { color: #8E8A85; }
-.fx6-logo { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 8px; background: var(--doc); color: #FFFFFF; font-size: 11px; font-weight: 700; }
-.fx6-logo.is-plain { background: #F0ECE8; }
-.fx6-doc-band { height: 4px; margin: 10px 0 8px; border-radius: 2px; background: var(--doc); }
-.fx6-doc-line { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #F0ECE8; }
-.fx6-doc-total { display: flex; justify-content: space-between; margin-top: 8px; padding: 6px 8px; border-radius: 4px; background: color-mix(in srgb, var(--doc) 10%, #FFFFFF); }
-.fx6-doc-total b { color: var(--doc); }
 
 @media (min-width: 900px) { .fx6-stage { min-height: min(626px, calc(100vh - 48px)); } .fx6-app { zoom: 1.04; } }
 @media (prefers-reduced-motion: reduce) { .fx6-overlay, .fx6-panel, .fx6-stage { animation: none; } }
@@ -352,7 +338,7 @@
   .fx6-phone { zoom: 0.62; }
   .fx6-app, .fx6-sheet { width: min(340px, 100%); }
 }
-@media (max-width: 374px) { .fx6-phone { zoom: 0.56; } .fx6-docs { gap: 8px; } .fx6-doc { width: 140px; } }
+@media (max-width: 374px) { .fx6-phone { zoom: 0.56; } .fx6-docs, .fx6-brand, .fx6-sign { zoom: 0.88; } }
 
 /* real LINE card parts (lineParts.tsx) */
 .fx6-date { align-self: center; padding: 2px 10px; border-radius: 999px; background: rgba(0, 0, 0, 0.16); color: #FFFFFF; font-size: 11px; line-height: 1.6; }
@@ -374,3 +360,76 @@
 .fx6-btn.is-grey { background: #F5F5F4; color: #1C1917; }
 .fx6-saved-body .fx6-btn { margin: 10px 0 14px; }
 .fx6-late { font-size: 13px; font-weight: 700; color: #B3261E; }
+
+/* messages arrive one after another, as in LINE (owner, 2026-12-08: "ส่งแชทแรกก่อนปุ๊บ แล้วแชทที่ 2 ก็ตามมา") */
+.lc6-thread > * { animation: lc6-arrive .42s cubic-bezier(.2, .8, .2, 1) both; }
+.lc6-thread > .fx6-me, .lc6-thread > div[style*="flex-end"] { transform-origin: bottom right; }
+.lc6-thread > :nth-child(1) { animation-delay: .1s; }
+.lc6-thread > :nth-child(2) { animation-delay: .85s; }
+.lc6-thread > :nth-child(3) { animation-delay: 1.6s; }
+.lc6-thread > :nth-child(4) { animation-delay: 2.35s; }
+.lc6-thread > :nth-child(5) { animation-delay: 3.1s; }
+.lc6-thread > :nth-child(6) { animation-delay: 3.85s; }
+.lc6-thread > :nth-child(n+7) { animation-delay: 4.6s; }
+@keyframes lc6-arrive { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .lc6-thread > * { animation: none; } }
+
+/* document examples: the app's real sheet (DocExamples.tsx) */
+.fx6-wait { width: 318px; height: 450px; border-radius: 8px; background: rgba(255, 255, 255, 0.14); }
+.fx6-sheet-win { position: relative; overflow: hidden; background: #FFFFFF; }
+.fx6-ring { position: absolute; border: 2px solid #1D7347; border-radius: 6px; animation: fx6-ring 1.4s ease-in-out 3; }
+@keyframes fx6-ring { 50% { box-shadow: 0 0 0 5px rgba(29, 115, 71, 0.22); } }
+.fx6-paper { border-radius: 6px; overflow: hidden; box-shadow: 0 18px 40px rgba(28, 12, 4, 0.32); animation: fx6-paper .35s ease both; }
+.fx6-paper.is-flat { box-shadow: none; border: 1px solid #E7E2DD; animation: none; }
+@keyframes fx6-paper { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.fx6-docs, .fx6-brand { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.fx6-seg { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(0, 0, 0, 0.22); }
+.fx6-seg button { all: unset; padding: 5px 12px; border-radius: 999px; color: rgba(255, 255, 255, 0.86); font-size: 12.5px; font-weight: 600; line-height: 1.5; cursor: pointer; }
+.fx6-seg button.is-on { background: #FFFFFF; color: #1F1B18; }
+.fx6-seg button:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
+.fx6-brand-note { margin: 0; max-width: 318px; color: rgba(255, 255, 255, 0.88); font-size: 12px; line-height: 1.5; text-align: center; }
+
+/* brand colours example: the app's eight document colours on a wheel recolour the sheet */
+.fx6-brand-top { display: flex; align-items: center; gap: 18px; }
+.fx6-wheel { position: relative; width: 132px; height: 132px; border-radius: 50%; box-shadow: 0 12px 26px rgba(28, 12, 4, 0.3), inset 0 0 0 3px rgba(255, 255, 255, 0.45); }
+.fx6-wheel::after { content: ''; position: absolute; inset: 30px; border-radius: 50%; background: #FFFFFF; box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.12); }
+.fx6-wheel-core { position: absolute; inset: 30px; z-index: 1; display: grid; place-items: center; font-size: 13px; font-weight: 700; line-height: 1.5; transition: color .35s; }
+.fx6-dot { all: unset; position: absolute; z-index: 2; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; cursor: pointer; transition: transform .2s, box-shadow .2s; }
+.fx6-dot:hover { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7); }
+.fx6-dot.is-on { transform: scale(1.12); box-shadow: 0 0 0 3px #FFFFFF, 0 3px 10px rgba(0, 0, 0, 0.35); }
+.fx6-dot:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 3px; }
+.fx6-logo-chip { display: flex; flex-direction: column; align-items: center; gap: 6px; color: rgba(255, 255, 255, 0.9); font-size: 12px; font-weight: 600; }
+.fx6-logo-chip img { width: 56px; height: 56px; padding: 8px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 8px 20px rgba(28, 12, 4, 0.25); }
+
+/* sign-off link example: the client's page (QuoteApprovalPage) played through */
+.fx6-sign { width: 318px; border-radius: 16px; overflow: hidden; background: #FFFFFF; box-shadow: 0 20px 44px rgba(28, 12, 4, 0.34); color: #1F1B18; }
+.fx6-sign-bar { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 8px 10px; background: #F3F0EC; color: #57534E; font-size: 11.5px; line-height: 1.4; }
+.fx6-sign-body { display: flex; flex-direction: column; gap: 7px; height: 474px; padding: 12px 16px 16px; animation: fx6-paper .3s ease both; }
+.fx6-sign-head { display: flex; flex-direction: column; line-height: 1.45; }
+.fx6-sign-head b { font-size: 14px; }
+.fx6-sign-head span, .fx6-sign-small { color: #78716C; font-size: 12px; line-height: 1.5; margin: 0; }
+.fx6-sign-label { margin-top: 2px; font-size: 12px; font-weight: 600; line-height: 1.45; }
+.fx6-sign-input { height: 34px; padding: 0 10px; display: flex; align-items: center; border: 1px solid #D6D3D1; border-radius: 9px; font-size: 13.5px; }
+.fx6-ph { color: #A8A29E; }
+.fx6-typed { display: inline-block; overflow: hidden; white-space: nowrap; border-right: 1.5px solid #E65F2B; animation: fx6-type 1s steps(10) both, fx6-caret .7s step-end 1s 3; padding-right: 2px; }
+@keyframes fx6-type { from { max-width: 0; } to { max-width: 12em; } }
+@keyframes fx6-caret { 50% { border-color: transparent; } }
+.fx6-sign-pad { position: relative; height: 88px; border: 1px dashed #D6D3D1; border-radius: 9px; background: #FAFAF9; }
+.fx6-sign-pad::after { content: ''; position: absolute; left: 16px; right: 16px; bottom: 18px; border-bottom: 1px solid #D6D3D1; }
+.fx6-sign-pad svg { position: absolute; inset: 4px 30px; width: calc(100% - 60px); height: calc(100% - 8px); }
+.fx6-ink { fill: none; stroke: #1F1B18; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: fx6-ink 1.2s ease-in-out forwards; }
+@keyframes fx6-ink { to { stroke-dashoffset: 0; } }
+.fx6-sign-tick { display: flex; gap: 8px; align-items: flex-start; font-size: 11.5px; line-height: 1.5; color: #44403C; }
+.fx6-sign-tick > span { flex: none; display: grid; place-items: center; width: 17px; height: 17px; margin-top: 1px; border: 1.5px solid #A8A29E; border-radius: 5px; color: #FFFFFF; transition: background-color .2s, border-color .2s; }
+.fx6-sign-tick.is-on > span { background: #E65F2B; border-color: #E65F2B; }
+.fx6-sign-btn { margin-top: auto; padding: 10px; border-radius: 11px; background: #E65F2B; color: #FFFFFF; font-size: 14px; font-weight: 700; line-height: 1.45; text-align: center; transition: transform .15s, opacity .2s; }
+.fx6-sign-btn.is-pressed { transform: scale(.97); opacity: .8; }
+.fx6-sign-body.is-done { gap: 10px; align-items: center; }
+.fx6-sign-body.is-done .fx6-sign-ok { align-self: stretch; }
+.fx6-sign-body.is-done .fx6-sign-small { text-align: center; }
+.fx6-sign-ok { display: flex; gap: 10px; align-items: center; padding: 12px; border-radius: 12px; background: #E8F3EC; color: #1D7347; line-height: 1.45; }
+.fx6-sign-ok div { display: flex; flex-direction: column; }
+.fx6-sign-ok b { font-size: 15px; }
+.fx6-sign-ok span { color: #2F5E43; font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .fx6-paper, .fx6-sign-body, .fx6-typed, .fx6-ink { animation: none; stroke-dashoffset: 0; } }
+.pc6-new { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 999px; background: #E65F2B; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 1.6; vertical-align: 1px; }

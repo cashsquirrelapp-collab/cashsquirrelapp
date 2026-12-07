@@ -4,7 +4,7 @@
 // (never redrawn), the price for the chosen period, and what the plan gives from shared/planPitch.ts. Prices come from
 // shared/proPricing.ts, so the landing never says another price than the checkout.
 import React from 'react';
-import { BarChart3, ChevronRight, BellRing, Calculator, FileSpreadsheet, FileText, FolderOpen, Infinity as InfinityIcon, Layers, MessageCircle, NotebookPen, Palette, Receipt, Send, Star } from 'lucide-react';
+import { BarChart3, ChevronRight, BellRing, Calculator, FileSpreadsheet, FileText, FolderOpen, Infinity as InfinityIcon, Layers, MessageCircle, NotebookPen, Palette, PenLine, Receipt, Send, Star } from 'lucide-react';
 import { PLAN_PITCH } from '../../../../../shared/planPitch';
 import { PLUS_CHECKOUT_OPEN, PRO_CHECKOUT_OPEN, formatBaht, planPriceDetails, type ProPeriod } from '../../../../../shared/proPricing';
 import { tr } from '../../../i18n/tr';
@@ -13,7 +13,7 @@ import { FEATURE_KEYS, FeaturePeek } from './FeatureExamples';
 type Tier = 'free' | 'plus' | 'pro';
 type Icon = React.ComponentType<{ size?: number; strokeWidth?: number }>;
 const ICONS: Record<Tier, Icon[]> = {
-  free: [MessageCircle, NotebookPen, Receipt, FileText],
+  free: [MessageCircle, NotebookPen, Receipt, FileText, PenLine],
   plus: [Layers, Palette, BellRing, Send, Receipt],
   pro: [Layers, InfinityIcon, Calculator, BarChart3, FileSpreadsheet, FolderOpen],
 };
@@ -24,10 +24,14 @@ const PERIODS: { id: ProPeriod; label: string }[] = ([
   { id: 'year', label: '1 ปี' }, { id: 'quarter', label: '3 เดือน' }, { id: 'month', label: 'รายเดือน' },
 ] as const).filter(item => PRO_CHECKOUT_OPEN[item.id]);
 
+// The landing's own extra lines after the shared pitch (owner, 2026-12-08: the client sign-off link is worth showing
+// here); the app's and LINE's plan cards stay as shared/planPitch.ts says. Each has an example (FeatureExamples.tsx).
+const EXTRA: Record<Tier, string[]> = { free: ['ส่งลิงก์ให้ลูกค้าเซ็นยืนยันใบเสนอราคาได้ทันที'], plus: [], pro: [] };
 const lines = (tier: Tier) => {
   const pitch = PLAN_PITCH[tier];
-  return [...(pitch.from ? [tr(pitch.from)] : []), ...pitch.lines.map(line => tr(line.text, ...line.args))];
+  return [...(pitch.from ? [tr(pitch.from)] : []), ...pitch.lines.map(line => tr(line.text, ...line.args)), ...EXTRA[tier].map(line => tr(line))];
 };
+const isExtra = (tier: Tier, index: number) => index >= lines(tier).length - EXTRA[tier].length;
 
 export function PlanCards({ loginHref, lineHref }: { loginHref: string; lineHref: string }) {
   const [period, setPeriod] = React.useState<ProPeriod>('month');
@@ -75,7 +79,7 @@ export function PlanCards({ loginHref, lineHref }: { loginHref: string; lineHref
                   const ItemIcon = ICONS[tier][index] ?? FileText;
                   const isFrom = index === 0 && tier !== 'free';
                   const example = isFrom ? -1 : tier === 'free' ? index : index - 1;
-                  const inner = <><span className="pc6-icon" aria-hidden="true"><ItemIcon size={16} strokeWidth={2.2} /></span><span className="pc6-text">{line}</span></>;
+                  const inner = <><span className="pc6-icon" aria-hidden="true"><ItemIcon size={16} strokeWidth={2.2} /></span><span className="pc6-text">{line}{isExtra(tier, index) ? <span className="pc6-new">{tr('ใหม่')}</span> : null}</span></>;
                   return (
                     <li key={line} className={isFrom ? 'is-lead' : undefined}>
                       {example < 0 || !FEATURE_KEYS[tier][example] ? inner : (

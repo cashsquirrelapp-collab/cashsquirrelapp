@@ -9,10 +9,11 @@ import { tr } from '../../../i18n/tr';
 import { LineChatWindow } from './LineChatWindow';
 import { Ask, Big, Bot, Btn, CI, Head, KV, Me, Rule, Saved } from './lineParts';
 
-export type FeatureKey = 'chat' | 'records' | 'slip' | 'docs' | 'brand' | 'remind' | 'chase' | 'monthly' | 'slipPro' | 'tax' | 'report' | 'import' | 'vault';
-/** The examples in the order of each plan's lines in shared/planPitch.ts (paid plans' "ทุกอย่างใน … และ" has none). */
+export type FeatureKey = 'chat' | 'records' | 'slip' | 'docs' | 'sign' | 'brand' | 'remind' | 'chase' | 'monthly' | 'slipPro' | 'tax' | 'report' | 'import' | 'vault';
+/** The examples in the order of each plan's lines in shared/planPitch.ts (paid plans' "ทุกอย่างใน … และ" has none), then
+ * the landing's own extra lines (PlanCards.tsx EXTRA). */
 export const FEATURE_KEYS: Record<PlanTier, FeatureKey[]> = {
-  free: ['chat', 'records', 'slip', 'docs'],
+  free: ['chat', 'records', 'slip', 'docs', 'sign'],
   plus: ['brand', 'remind', 'chase', 'monthly'],
   pro: ['slipPro', 'tax', 'report', 'import', 'vault'],
 };
@@ -31,20 +32,12 @@ function AppWindow({ title, children }: { title: string; children: React.ReactNo
 const Row = ({ k, v, strong, tone }: { k: string; v: string; strong?: boolean; tone?: string }) => (
   <div className={`fx6-row${strong ? ' is-strong' : ''}`}><span>{k}</span><b style={tone ? { color: tone } : undefined}>{v}</b></div>
 );
-function MiniDoc({ brand }: { brand: boolean }) {
-  const ink = brand ? '#0F766E' : '#1C1917';
-  return (
-    <div className="fx6-doc" style={{ ['--doc' as string]: ink }}>
-      <div className="fx6-doc-head">
-        {brand ? <span className="fx6-logo">PS</span> : <span className="fx6-logo is-plain" />}
-        <div><b>{brand ? 'PARK STUDIO' : 'ปาร์ค สตูดิโอ'}</b><span>{tr('ใบแจ้งหนี้')}</span></div>
-      </div>
-      <div className="fx6-doc-band" />
-      {[['รีวิวสินค้า (คลิป)', '5,000'], ['โพสต์ 2 ชิ้น', '2,500']].map(([a, b]) => <div key={a} className="fx6-doc-line"><span>{a}</span><span>{b}</span></div>)}
-      <div className="fx6-doc-total"><span>{tr('รวมทั้งสิ้น')}</span><b>฿7,500</b></div>
-    </div>
-  );
-}
+// The sheets come from the app's own document drawing, loaded only when one of these examples opens (DocExamples.tsx).
+const lazyDoc = (name: 'DocsExample' | 'BrandExample' | 'SignExample') => React.lazy(() => import('./DocExamples').then(m => ({ default: m[name] })));
+const DocsExample = lazyDoc('DocsExample');
+const BrandExample = lazyDoc('BrandExample');
+const SignExample = lazyDoc('SignExample');
+const docExample = (Example: React.ComponentType) => () => <React.Suspense fallback={<div className="fx6-wait" aria-hidden="true" />}><Example /></React.Suspense>;
 
 const chat = (thread: React.ReactNode) => () => <div className="fx6-phone"><LineChatWindow>{thread}</LineChatWindow></div>;
 const scene = (name: 'quote' | 'slip' | 'remind' | 'month') => () => <div className="fx6-phone"><LineChatWindow scene={name} /></div>;
@@ -79,13 +72,17 @@ export const FEATURES: Record<FeatureKey, Feature> = {
   },
   slip: { title: 'ส่งบิลหรือสลิปให้เลขาอ่าน', about: 'ถ่ายรูปบิลหรือส่งสลิปโอนเงินเข้ามา เลขาอ่านยอด วันที่ ธนาคาร และหมวดให้ แล้วแนบรูปไว้กับรายการ', ...billRow, example: scene('slip') },
   docs: {
-    title: 'ออกเอกสารในแชต', about: 'บอกชื่อลูกค้า งาน และยอดเงิน เลขาร่างใบเสนอราคา ใบแจ้งหนี้ หรือใบเสร็จให้ตรวจ กดสร้างแล้วได้ไฟล์ส่งลูกค้าได้เลย',
-    row: 'ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ', values: { free: count(L.free.documentsPerMonth, 'ฉบับ/เดือน'), plus: 'ไม่จำกัด', pro: 'ไม่จำกัด' }, example: scene('quote'),
+    title: 'ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ', about: 'พิมพ์บอกเลขาใน LINE หรือกรอกในแอป ได้เอกสารแบบฟอร์มมาตรฐาน คำนวณ VAT และหัก ณ ที่จ่ายให้ ส่งลูกค้าเป็นไฟล์ PDF หรือลิงก์ก็ได้',
+    row: 'ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ', values: { free: count(L.free.documentsPerMonth, 'ฉบับ/เดือน'), plus: 'ไม่จำกัด', pro: 'ไม่จำกัด' }, example: docExample(DocsExample),
+  },
+  sign: {
+    title: 'ส่งลิงก์ให้ลูกค้าเซ็นยืนยัน', about: 'ส่งลิงก์ใบเสนอราคาให้ลูกค้า ลูกค้าเปิดได้ทันทีโดยไม่ต้องสมัครหรือโหลดแอป พิมพ์ชื่อ เซ็นบนจอ แล้วกดยืนยัน ลายเซ็นขึ้นบนใบเสนอราคา และคุณเห็นในแอปทันที ใช้แทนการพิมพ์ออกมาเซ็นแล้วสแกนกลับ',
+    row: 'ลิงก์ให้ลูกค้าเซ็นยืนยันใบเสนอราคา', values: { free: true, plus: true, pro: true }, example: docExample(SignExample),
   },
   brand: {
     title: 'เอกสารใส่โลโก้และสีแบรนด์', about: 'อัปโหลดโลโก้และเลือกสีครั้งเดียว ทุกใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ ออกมาเป็นแบรนด์ของคุณ ดูเป็นมืออาชีพเวลาส่งลูกค้า',
     row: 'โลโก้และสีแบรนด์บนเอกสาร', values: { free: L.free.brandDocuments, plus: L.plus.brandDocuments, pro: L.pro.brandDocuments },
-    example: () => <div className="fx6-docs"><figure><MiniDoc brand={false} /><figcaption>Free</figcaption></figure><figure><MiniDoc brand /><figcaption>Plus · Pro</figcaption></figure></div>,
+    example: docExample(BrandExample),
   },
   remind: { title: 'เตือนทุกเช้า 8 โมง', about: 'วันไหนต้องส่งงาน วันไหนเงินควรเข้า เลขาทักใน LINE ให้เอง เงินเข้าแล้วกดปุ่มเดียว บันทึกรายรับให้ทันที', ...remindRow, example: scene('remind') },
   chase: {
