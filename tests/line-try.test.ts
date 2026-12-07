@@ -51,7 +51,7 @@ test('follow: the welcome card, then the owner\'s picture cards from the design 
   assert.equal(cards.length, 10, 'the welcome and nine features (a carousel holds up to 12)');
   assert.ok(cards.every((card: any) => card.type === 'bubble' && card.size === 'mega'), 'one width, so the cards line up');
   // Each card is a picture made from real screens (owner, 2026-12-04), served by the app, with its line in LINE text.
-  const files = ['welcome', 'record', 'slip', 'documents', 'morning', 'sheet', 'vault', 'wht50', 'report', 'jobs'];
+  const files = ['welcome-finance', 'record', 'slip', 'documents', 'morning', 'sheet', 'vault', 'wht50', 'report', 'jobs'];
   cards.forEach((card: any, index: number) => {
     assert.equal(card.hero.url, `https://staging.krarok.com/line/tour-v3/${files[index]}.jpg`);
     assert.ok(card.body.contents.some((item: any) => item.type === 'text' && item.text.length > 10));

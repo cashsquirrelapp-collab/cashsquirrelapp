@@ -153,7 +153,7 @@ function tourCard(look: { theme: LineCardTheme; title: LineTitleKey; pose: strin
 // data, rendered to /line/tour-v3/*.jpg (2026-12-07: phones show the new app screens). The words under each picture are LINE
 // text so they stay sharp; every card can start.
 const TOUR_V2: { file: string; title: string; text: string; wide?: boolean }[] = [
-  { file: 'welcome', title: 'เลขาการเงินใน LINE', text: 'จดในแชต ดูสรุปในแอป ข้อมูลชุดเดียวกัน ปัดดูว่าเลขาทำอะไรได้บ้าง', wide: true },
+  { file: 'welcome-finance', title: 'เลขาการเงินใน LINE', text: 'จดในแชต ดูสรุปในแอป ข้อมูลชุดเดียวกัน ปัดดูว่าเลขาทำอะไรได้บ้าง', wide: true },
   { file: 'record', title: 'บันทึกงาน รายรับ รายจ่าย', text: 'กดปุ่ม "บันทึก" ในเมนู ฟอร์มเดียวสลับได้ทั้งงาน/รายรับ และรายจ่าย กรอกแล้วกดบันทึกก็เสร็จ' },
   { file: 'slip', title: 'ส่งสลิป เอกสาร ผ่านเลขากระรอก', text: 'กดปุ่ม "ส่งสลิป" ในเมนู เลือกสลิปหรือ PDF ได้ครั้งละ 5 ไฟล์ เลขาอ่านแล้วตอบว่าบันทึกอะไรไปบ้าง' },
   { file: 'documents', title: 'ใบเสนอราคา ใบเสร็จ ออกในแชต', text: 'บอกชื่อลูกค้ากับยอด ได้ PDF พร้อมส่ง คิด VAT และหัก ณ ที่จ่ายให้' },
