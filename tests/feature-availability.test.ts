@@ -19,7 +19,7 @@ test('full feature access waits for the trusted role belonging to the current si
 test('a team admin opens the admin page and no other hidden page', () => {
   assert.equal(isPhaseOneFeatureAvailable('adminDashboard', false, true), true);
   assert.equal(resolvePhaseOneTab('adminDashboard', false, true), 'adminDashboard');
-  for (const tab of ['split', 'groups', 'insight']) assert.equal(resolvePhaseOneTab(tab, false, true), 'dashboard', tab);
+  for (const tab of ['groups', 'insight']) assert.equal(resolvePhaseOneTab(tab, false, true), 'dashboard', tab);
 });
 
 test('phase one keeps core pages, feedback, settings and subscription management reachable', () => {
@@ -32,7 +32,9 @@ test('phase one keeps core pages, feedback, settings and subscription management
 });
 
 test('hidden pages and legacy entry points fall back before rendering while admins retain access', () => {
-  for (const tab of ['split', 'insight', 'groups', 'adminDashboard', 'line-documents', 'unknown-future-feature']) {
+  // เป้าหมาย (split) opened to every plan on 2026-12-07.
+  assert.equal(isPhaseOneFeatureAvailable('split', false), true);
+  for (const tab of ['insight', 'groups', 'adminDashboard', 'line-documents', 'unknown-future-feature']) {
     assert.equal(isPhaseOneFeatureAvailable(tab, false), false, tab);
     assert.equal(resolvePhaseOneTab(tab, false), 'dashboard', tab);
     assert.equal(resolvePhaseOneTab(tab, true), tab);

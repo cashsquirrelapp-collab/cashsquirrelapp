@@ -8,12 +8,27 @@ import { goalIcon, goalIconKey } from './goalIcons';
 
 export { Drawer } from '../../components/ui/Drawer';
 
+/** Goal colours, all in the warm CI family (owner, 2026-11-14: card colours only in CI). The first is the default. */
+export const GOAL_COLORS = [
+  { bg: '#FFF1E8', acc: '#C24A16', name: 'Orange' },
+  { bg: '#FBEAE3', acc: '#A63F1B', name: 'Rust' },
+  { bg: '#FDF6EC', acc: '#C17817', name: 'Caramel' },
+  { bg: '#F3ECE7', acc: '#6B4A3A', name: 'Cocoa' },
+  { bg: '#F5F5F4', acc: '#57534E', name: 'Stone' },
+] as const;
+
+/** A goal's colour; one saved before the CI colours (green, blue, purple …) shows in CI orange. */
+export function goalTone(goal: Pick<Goal, 'bg' | 'acc'>): { bg: string; acc: string } {
+  return GOAL_COLORS.find(color => color.acc.toLowerCase() === String(goal.acc || '').toLowerCase()) ?? GOAL_COLORS[0];
+}
+
 /** The goal's picture: the user's own image, else its line icon in the goal's colour. */
 export function GoalAvatar({ goal, size = 44 }: { goal: Pick<Goal, 'imageUrl' | 'type' | 'bg' | 'acc'> & { icon?: string; emoji?: string }; size?: number }) {
   const Icon = goalIcon(goalIconKey(goal));
+  const tone = goalTone(goal);
   return (
     <span className="flex shrink-0 items-center justify-center overflow-hidden rounded-xl border border-brand-border/40"
-      style={{ width: size, height: size, backgroundColor: goal.imageUrl ? 'var(--faint)' : goal.bg || 'var(--faint)', color: goal.acc || '#E65F2B' }}>
+      style={{ width: size, height: size, backgroundColor: goal.imageUrl ? 'var(--faint)' : tone.bg, color: tone.acc }}>
       {goal.imageUrl
         ? <img src={goal.imageUrl} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
         : <Icon style={{ width: size * 0.5, height: size * 0.5 }} strokeWidth={1.8} aria-hidden />}

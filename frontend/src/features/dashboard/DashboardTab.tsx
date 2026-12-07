@@ -43,6 +43,7 @@ import {
 } from 'lucide-react';
 
 import { tr, T } from '../../i18n/tr';
+import { isPhaseOneFeatureAvailable } from '../../../../shared/featureAvailability';
 interface DashboardTabProps {
   jobs: Job[];
   goals: Goal[];
@@ -1003,7 +1004,7 @@ export default function DashboardTab({
           >
             {[
               { label: tr("ออกเอกสาร"), icon: IconArrowUpRight, action: () => onSwitchTab('invoice') },
-              fullFeatureAccess
+              isPhaseOneFeatureAvailable('split', fullFeatureAccess)
                 ? { label: tr("เป้าหมายออม"), icon: PiggyBank, action: () => onSwitchTab('split') }
                 : { label: tr("แจ้งปัญหา"), icon: MessageSquareWarning, action: () => onSwitchTab('feedback') },
               { label: tr("ปฏิทิน"), icon: CalendarDays, action: () => onSwitchTab('calendar') },

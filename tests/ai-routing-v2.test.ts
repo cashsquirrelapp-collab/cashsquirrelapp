@@ -117,7 +117,8 @@ test('routing V2: the exact answers need the whole message to be that question o
   assert.equal(wherePage('เมนูบอกเราอยู่ตรงไหน?'), 'feedback');
   assert.equal(wherePage('ใบเสนอราคาของร้านกาแฟอยู่ไหน'), undefined, 'a document of a client is a search, not the page');
   assert.equal(wherePage('รายจ่ายประจำอยู่ตรงไหน'), undefined, 'a part of a page needs the steps');
-  assert.equal(wherePage('เป้าหมายการเงินอยู่ไหน'), undefined, 'a page not open to everyone gets no button');
+  assert.equal(wherePage('เป้าหมายการเงินอยู่ไหน'), 'split', 'open to every plan since 2026-12-07');
+  assert.equal(wherePage('หน้าทีมอยู่ไหน'), undefined, 'a page not open to everyone gets no button');
   assert.deepEqual(clearMemoryCommand('จำไว้นะ เรียกกูว่าบอส'), { kind: 'preferred_name', value: 'บอส' });
   assert.deepEqual(clearMemoryCommand('เรียกผมว่าพี่หมีนะครับ'), { kind: 'preferred_name', value: 'พี่หมี' });
   assert.deepEqual(clearMemoryCommand('ต่อไปไม่ต้องใช้อีโมจินะ'), { kind: 'emoji', value: 'ไม่ใช้อีโมจิ' });
@@ -181,7 +182,7 @@ test('routing V2: "where is it" and "call me …" are answered without a model a
 
   // A page that is not open yet goes to the model as before (it answers "not available yet").
   const hidden = providers([gText('ยังไม่มีในแอปตอนนี้ครับ')]);
-  const notOpen = await runAssistant({ user: account(), plan: 'pro', text: 'เป้าหมายการเงินอยู่ไหน' }, { config: config(), ...memoryStores(), fetchImpl: hidden.fetchImpl });
+  const notOpen = await runAssistant({ user: account(), plan: 'pro', text: 'หน้าทีมอยู่ไหน' }, { config: config(), ...memoryStores(), fetchImpl: hidden.fetchImpl });
   assert.deepEqual(hidden.asked, ['gemini']);
   assert.equal(notOpen.cards.length, 0);
 });

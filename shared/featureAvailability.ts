@@ -22,6 +22,9 @@ const PHASE_ONE_FEATURES = new Set([
   // with พาไปยื่นภาษี on top (features/tax/TaxGuide.tsx). Everyone sees it in the menu; the page itself is Plus's and Pro's
   // (shared/plans.ts taxPage), Free reads what it is and how to get it.
   'tax',
+  // Released to every plan, Free included, on 2026-12-07 (owner: "ทำเป้าหมายให้มันเสร็จ ... ทำครบแล้วปล่อยเลย", "ทุกแพ็กเกจ
+  // รวม Free"): เป้าหมาย, the goals page, and เลขา's goal cards in the app and LINE. No AI behind the page itself.
+  'split',
 ]);
 
 /**

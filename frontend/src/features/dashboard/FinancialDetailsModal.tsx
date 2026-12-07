@@ -7,6 +7,7 @@ import { getThaiMonthName } from '../../../../shared/calendar';
 
 import { tr } from '../../i18n/tr';
 import { currentLanguage } from '../../i18n/currentLanguage';
+import { isPhaseOneFeatureAvailable } from '../../../../shared/featureAvailability';
 // Dashboard › กำไรสุทธิ › รายละเอียดการเงินเดือนนี้: a compact statement using the same
 // selected-month figures as the dashboard cards.
 
@@ -59,7 +60,9 @@ function SectionHead({ icon: Icon, title, sub }: { icon: React.ComponentType<{ c
 }
 
 export function FinancialDetailsModal(props: Props) {
-  const { fullFeatureAccess = false, monthKey, received, receivedCount, fixedExpense, variableExpense, variableExpenseCount, profit, savedThisMonth, savedCount, cashLeft, unpaidFixed, onClose } = props;
+  const { fullFeatureAccess: ownerAccess = false, monthKey, received, receivedCount, fixedExpense, variableExpense, variableExpenseCount, profit, savedThisMonth, savedCount, cashLeft, unpaidFixed, onClose } = props;
+  // Goals open to every plan since 2026-12-07: the goals wording shows to everyone it is open to.
+  const fullFeatureAccess = isPhaseOneFeatureAvailable('split', ownerAccess);
   const panelRef = React.useRef<HTMLDivElement>(null);
   const leftThisMonth = profit - savedThisMonth;
   const spentBeyondThisMonth = leftThisMonth < 0;

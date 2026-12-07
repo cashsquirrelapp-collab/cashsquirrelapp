@@ -10,7 +10,7 @@ import { Job, Goal, AppSettings, GoalTransaction, Expense } from '../../../../sh
 import { formatCurrency, getMonthKey, dateLocale, currentMonthKeyNow } from '../../utils';
 import { DashboardPeriodPicker } from '../dashboard/DashboardPeriodPicker';
 import { GOAL_ICONS, goalIconKey } from './goalIcons';
-import { stripEmoji, Drawer, GoalAvatar, ProgressBar, goalPct, pctText, field, label, primaryBtn, secondaryBtn } from './SplitParts';
+import { stripEmoji, Drawer, GoalAvatar, GOAL_COLORS, goalTone, ProgressBar, goalPct, pctText, field, label, primaryBtn, secondaryBtn } from './SplitParts';
 import { getReceivedForMonth } from '../../../../shared/installmentPayments';
 import { fixedExpenseForMonth } from '../../../../shared/monthlySummary';
 import { canDeleteGoalTransactionHistoryOnly } from '../../../../shared/goalLedger';
@@ -407,8 +407,8 @@ export default function SplitTab({
   const [formDeadline, setFormDeadline] = useState('');
   const [formEmoji, setFormEmoji] = useState('🎯'); // kept only so editing an old goal never drops its stored emoji
   const [formIcon, setFormIcon] = useState('target');
-  const [formBg, setFormBg] = useState('#ECFDF5');
-  const [formAcc, setFormAcc] = useState('#059669');
+  const [formBg, setFormBg] = useState<string>(GOAL_COLORS[0].bg);
+  const [formAcc, setFormAcc] = useState<string>(GOAL_COLORS[0].acc);
   const [formImageUrl, setFormImageUrl] = useState('');
   const [formAllocatedPercentage, setFormAllocatedPercentage] = useState('0');
 
@@ -569,7 +569,7 @@ export default function SplitTab({
   // A fresh form every time, so values from a goal edited earlier never leak into a new one.
   const openAddGoal = () => {
     setFormName(''); setFormType('save'); setFormTarget(''); setFormCurrent(''); setFormDeadline('');
-    setFormEmoji('🎯'); setFormIcon('target'); setFormBg('#ECFDF5'); setFormAcc('#059669'); setFormImageUrl(''); setFormAllocatedPercentage('0');
+    setFormEmoji('🎯'); setFormIcon('target'); setFormBg(GOAL_COLORS[0].bg); setFormAcc(GOAL_COLORS[0].acc); setFormImageUrl(''); setFormAllocatedPercentage('0');
     setFormAdvancedOpen(true); // picking an icon or photo is part of making a goal
     setIsAddGoalLocalOpen(true);
   };
@@ -582,8 +582,8 @@ export default function SplitTab({
     setFormDeadline(g.deadline || '');
     setFormEmoji(g.emoji || '🎯');
     setFormIcon(goalIconKey(g));
-    setFormBg(g.bg || '#ECFDF5');
-    setFormAcc(g.acc || '#059669');
+    setFormBg(goalTone(g).bg);
+    setFormAcc(goalTone(g).acc);
     setFormImageUrl(g.imageUrl || '');
     setFormAllocatedPercentage(String(g.allocatedPercentage || 0));
     setIsEditGoalLocalOpen(true);
@@ -618,14 +618,7 @@ export default function SplitTab({
   };
 
   // Preset arrays for targets
-  const colorPresets = [
-    { bg: '#ECFDF5', acc: '#059669', name: 'Emerald' },
-    { bg: '#EFF6FF', acc: '#2563EB', name: 'Blue' },
-    { bg: '#FEF2F2', acc: '#DC2626', name: 'Rose' },
-    { bg: '#FFFBEB', acc: '#D97706', name: 'Amber' },
-    { bg: '#FAF5FF', acc: '#7C3AED', name: 'Purple' },
-    { bg: '#F5F5F4', acc: '#57534E', name: 'Stone' },
-  ];
+  const colorPresets = GOAL_COLORS;
 
   const handleAddGoalSubmit = (e: React.FormEvent) => {
     e.preventDefault();

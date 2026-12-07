@@ -1,4 +1,5 @@
 import { deleteSheetRows, writeEditedRecordToSheet, writeRecordToSheet } from '../services/sheetWrite.js';
+import { isPhaseOneFeatureAvailable } from '../../../shared/featureAvailability.js';
 import { FILE_READS_KEY, fileReadsOf, type FileReads } from './fileReads.js';
 import { inFreeTrial } from '../../../shared/trial.js';
 import { isTesterPublicId, TESTER_BUCKET, TESTER_TOKENS } from './testers.js';
@@ -337,8 +338,8 @@ export const supabaseAssistantDb: AssistantDb = {
       claim: (owner, count, limit) => claimDocumentSlots(owner, count, new Date(), limit),
       release: releaseDocumentSlots,
       apply: async (owner, validated) => {
-        // A pending goal proposal cannot outlive the account's verified admin feature access.
-        if (validated.some(change => change.table === 'cashflow_goals') && !(await isOwnerUserId(owner))) {
+        // A pending goal proposal cannot outlive the account's access: every plan since goals opened (2026-12-07), else the owner's.
+        if (validated.some(change => change.table === 'cashflow_goals') && !isPhaseOneFeatureAvailable('split', false) && !(await isOwnerUserId(owner))) {
           throw new HttpError(403, 'ฟีเจอร์เป้าหมายยังไม่เปิดให้บัญชีนี้ใช้งาน', 'ai_feature_unavailable');
         }
         const { data, error } = await getSupabaseAdmin().rpc('cashflow_apply_changes', { p_user_id: owner, p_changes: validated });

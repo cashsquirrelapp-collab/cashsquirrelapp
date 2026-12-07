@@ -730,6 +730,7 @@ export default function App() {
       // Off the bottom bar since 2026-10-20 (owner), so it leads the menu; the page itself is unchanged.
       receivables: tool('receivables', tr("เงินรอรับ"), tr("ยอดตามวันครบกำหนด ยอดค้างจากเดือนก่อน และเตือนตามเงิน"), 'wallet', "รอรับ ค้างรับ ตามเงิน เตือน ลูกหนี้"),
       expenses: tool('incomeExpense', tr("รายจ่าย"), tr("บันทึกและดูรายการรายจ่าย"), 'expense', "ค่าใช้จ่าย บันทึก รายรับ รายการประจำ"),
+      goals: tool('split', tr("เป้าหมาย"), tr("ตั้งเป้าเก็บเงิน แบ่งเงิน และดูความคืบหน้า"), 'target', "เป้าหมาย ออม เก็บเงิน สัดส่วน จัดสรร ฝาก ถอน"),
       documents: [...tool('invoice', tr("เอกสาร"), quotationAccess ? tr("ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ ใบกำกับภาษี") : tr("ใบแจ้งหนี้ ใบเสร็จ และใบกำกับภาษี"), 'document', "invoice quotation receipt pdf ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ ใบกำกับภาษี ดาวน์โหลด"),
         // Open to everyone since 2026-10-31 (owner): under เอกสาร, as on the computer's sidebar.
         ...tool('vault', tr("คลังเอกสาร"), tr("ใบ 50 ทวิ สัญญา สลิป และหลักฐานแนบงาน"), 'folder', 'อัปโหลด รูป กล้อง คลังไฟล์ สลิป vault'),
@@ -1333,7 +1334,7 @@ export default function App() {
       // รายจ่าย · รายงาน · เอกสาร · แจ้งปัญหา. Sub-items stay under their parent. รายงาน (open to everyone since 2026-11-20) sits
       // just before เอกสาร, as in the owner's sidebar (owner: "ย้ายตำแหน่งฟีเจอร์ รายงาน ไปตำแหน่งเดียวกันกับแอดมิน"); a key left
       // out of this list would sort to the very top.
-      const order: TabKey[] = ['assistant', 'dashboard', 'adminDashboard', 'jobs', 'calendar', 'receivables', 'incomeExpense', 'report', 'tax', 'invoice', 'feedback', 'plans', 'settings'];
+      const order: TabKey[] = ['assistant', 'dashboard', 'adminDashboard', 'jobs', 'calendar', 'receivables', 'incomeExpense', 'split', 'report', 'tax', 'invoice', 'feedback', 'plans', 'settings'];
       return base.map(item => item.group === 'bottom' || item.group === 'sub' ? item : { ...item, group: 'core' as const })
         .sort((left, right) => order.indexOf(left.key) - order.indexOf(right.key));
     }

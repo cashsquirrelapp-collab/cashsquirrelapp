@@ -1325,7 +1325,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     <NavRow icon={CalendarClock} title={tr("รายจ่ายประจำ")} desc={tr("จัดการค่าใช้จ่ายที่เกิดขึ้นเป็นประจำ")} value={<span className="font-mono">{formatCurrency(ownMonthlyExpense(settings.monthlyExpense, settings.fixedExpenseItems))}</span>} onClick={() => openView('fixed')} />
                     {fullFeatureAccess && <NavRow icon={Target} title={tr("เป้ารายรับต่อเดือน")} desc={tr("ตั้งเป้ารายรับในแต่ละเดือน")} value={<span className="font-mono">{settings.monthlyRevenueGoal ? formatCurrency(settings.monthlyRevenueGoal) : tr("ยังไม่ได้ตั้ง")}</span>}
                       onClick={() => { setTargetDraft(settings.monthlyRevenueGoal ? String(settings.monthlyRevenueGoal) : ''); setSheet('target'); }} />}
-                    {fullFeatureAccess && <div className={rowShell}>
+                    {isPhaseOneFeatureAvailable('split', fullFeatureAccess) && <div className={rowShell}>
                       <RowIcon icon={PiggyBank} />
                       <RowText title={tr("เป้าหมายการเงิน & การจัดสรร")} desc={tr("เปิดใช้งานเป้าหมายการเงินและการจัดสรรกำไร")} />
                       <Switch on={goalsOn} label={tr("เป้าหมายการเงิน & การจัดสรร")} onClick={() => onUpdateSettings({ ...settings, goalsFeatureEnabled: !goalsOn })} />

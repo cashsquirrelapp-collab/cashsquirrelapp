@@ -64,7 +64,9 @@ test('notification and issuer proposals preserve permitted own fields without co
   assert.equal(issuer.name, 'ร้าน A');
 });
 
-test('public launch policy hides goal tools for every plan, including admin and spoofed account metadata', async () => {
+// Goals opened to every plan on 2026-12-07 (owner): the goal cards are offered to everyone, and still change nothing until
+// the person confirms them.
+test('goal tools are offered to every plan and prepare a card only; nothing changes before ยืนยัน', async () => {
   for (const plan of ['pro', 'trial', 'admin'] as const) {
     const f = fixture();
     // Snapshot metadata and user chat text are untrusted; neither is an administrator credential.
@@ -73,7 +75,7 @@ test('public launch policy hides goal tools for every plan, including admin and 
     let outcome: ToolOutcome | undefined;
     const provider: Provider = { name: 'gemini', async run(input) {
       for (const name of ['propose_add_goal', 'propose_edit_goal', 'propose_delete_goal', 'propose_goal_transaction']) {
-        assert.equal(input.tools.some(tool => tool.name === name), false, `${plan}: ${name} is not advertised`);
+        assert.equal(input.tools.some(tool => tool.name === name), true, `${plan}: ${name} is advertised`);
       }
       outcome = await input.execute({ id: 'goal-change', name: 'propose_add_goal', args: { name: 'ทุนใหม่', target: 1000, type: 'save', deadline: '2027-01-01' } });
       return { provider: 'gemini', model: input.model, text: 'ตรวจสอบสิทธิ์แล้ว', cards: outcome.card ? [outcome.card] : [], toolCalls: [], steps: 1,
@@ -83,11 +85,10 @@ test('public launch policy hides goal tools for every plan, including admin and 
       config: aiConfig({ AI_ENABLED: 'true', AI_ADMINS_ONLY: 'false', GEMINI_API_KEY: 'synthetic-key' }),
       proposals: stores.proposals, memory: stores.memory, providers: { gemini: provider },
     });
-    assert.equal(ok(outcome!), false, `${plan}: the model cannot call a hidden goal tool`);
-    assert.equal(outcome?.card, undefined);
-    assert.deepEqual(reply.cards, []);
-    assert.equal(stores.saved.size, 0, `${plan}: no proposal may be saved`);
-    assert.equal(goal.current, 100);
+    assert.equal(ok(outcome!), true, `${plan}: the goal card is prepared`);
+    assert.equal(outcome?.card?.kind, 'confirm');
+    assert.equal(reply.cards.length, 1);
+    assert.equal(goal.current, 100, `${plan}: the existing goal is untouched before confirmation`);
     assert.deepEqual(goal.history, []);
   }
 });

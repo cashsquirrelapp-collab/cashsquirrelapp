@@ -128,4 +128,6 @@ export const goals: Record<string, string> = {
   "ไอคอน": "Icon",
   "ไอคอน รูป และสี": "Icon, picture and colour",
   "ไอคอนเป้าหมาย": "Goal icon",
+  "ตั้งเป้าเก็บเงิน แบ่งเงิน และดูความคืบหน้า": "Set savings goals, split money and see progress",
+  "จาก {0} · {1}%": "of {0} · {1}%",
 };

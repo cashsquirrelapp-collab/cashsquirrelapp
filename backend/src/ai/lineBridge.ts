@@ -1,6 +1,7 @@
 import { HttpError } from '../http/guard.js';
 import type { LineMessage } from '../services/line.js';
 import { lineAppLink, lineCard, lineDoneCard, lineReceiptLink, type DoneKind } from '../services/lineCards.js';
+import { goalPercent, goalProgressText } from '../../../shared/goalProgress.js';
 import type { UserRow } from '../services/lineAssistant.js';
 import { aiConfig, aiConfigFor } from './config.js';
 import { randomBytes } from 'node:crypto';
@@ -229,6 +230,12 @@ const DONE: Record<string, { title: string; character: 'working' | 'received' | 
   record_payment: { title: 'บันทึกรับเงินแล้ว', character: 'received' },
   edit_job: { title: 'แก้ไขงานแล้ว', character: 'working' },
   delete_job: { title: 'ลบงานแล้ว', character: 'cancelled' },
+  // Goals, open to every plan since 2026-12-07.
+  add_goal: { title: 'ตั้งเป้าหมายแล้ว', character: 'working' },
+  edit_goal: { title: 'แก้ไขเป้าหมายแล้ว', character: 'working' },
+  delete_goal: { title: 'ลบเป้าหมายแล้ว', character: 'cancelled' },
+  goal_deposit: { title: 'บันทึกเงินเข้าเป้าหมายแล้ว', character: 'working' },
+  goal_withdraw: { title: 'บันทึกถอนจากเป้าหมายแล้ว', character: 'working' },
 };
 
 /** The file links, replaceable for tests (lineFileLinks.ts). */
@@ -264,15 +271,16 @@ export async function lineAssistantCommand(user: UserRow, command: { action: 'co
     // design B: a finished record has no big header.
     const name = (done as { name?: string }).name;
     const client = (done as { client?: string }).client;
-    const kind: DoneKind = /^delete/.test(done.kind) ? 'cancelled' : /expense/.test(done.kind) ? 'expense' : done.kind === 'record_payment' ? 'income'
+    const kind: DoneKind = /^delete/.test(done.kind) ? 'cancelled' : /goal/.test(done.kind) ? 'goal' : /expense/.test(done.kind) ? 'expense' : done.kind === 'record_payment' ? 'income'
       : /document|issuer/.test(done.kind) ? 'document' : 'job';
     const sheetLine = done.sheet?.status === 'written' ? `ลงชีต: แถว ${done.sheet.row} แท็บ ${done.sheet.tab} ใน ${done.sheet.file}`
       : done.sheet?.status === 'failed' ? `ยังไม่ได้ลงชีต: ${done.sheet.error}` : null;
     return [lineDoneCard({
       kind, status: label.title, altText: name ? `${label.title}: ${name}` : label.title,
-      rows: [{ name: name ? (client ? `${name} · ${client}` : name) : label.title, lines: ['บันทึกในแอปแล้ว', attached ? `แนบกับ ${attached} ในคลังเอกสารแล้ว` : null, sheetLine] }],
+      rows: [{ name: name ? (client ? `${name} · ${client}` : name) : label.title, lines: [done.goal ? goalProgressText(done.goal.current, done.goal.target) : 'บันทึกในแอปแล้ว', attached ? `แนบกับ ${attached} ในคลังเอกสารแล้ว` : null, sheetLine] }],
+      ...(done.goal ? { progress: goalPercent(done.goal.current, done.goal.target) } : {}),
       action: kind === 'expense' && done.kind === 'add_expense' && !attached ? lineReceiptLink(done.path) : undefined,
-      footer: lineAppLink(done.path || '/jobs', 'เปิดในแอป'),
+      footer: lineAppLink(done.path || '/jobs', kind === 'goal' ? 'ดูเป้าหมาย' : 'เปิดในแอป'),
     })];
   } catch (error) {
     if (error instanceof HttpError && error.status < 500) return [{ type: 'text', text: error.message }];

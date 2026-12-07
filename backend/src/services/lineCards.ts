@@ -167,9 +167,17 @@ const ON_LIGHT = { text: LINE_CARD_COLORS.text, soft: LINE_CARD_COLORS.muted };
  * record by name with a line or two under it. Cards still waiting for a tap keep the full header, so the chat shows at a
  * glance what is done and what is not.
  */
-export type DoneKind = 'job' | 'expense' | 'income' | 'document' | 'cancelled';
-const DONE_COLOR: Record<DoneKind, string> = { job: LINE_CARD_THEMES.brand.center, expense: LINE_CARD_THEMES.expense.amount, income: LINE_CARD_THEMES.positive.amount, document: LINE_CARD_THEMES.brand.center, cancelled: C.muted };
-const DONE_WORD: Record<DoneKind, string> = { job: 'งาน', expense: 'รายจ่าย', income: 'รายรับ', document: 'เอกสาร', cancelled: 'ยกเลิก' };
+export type DoneKind = 'job' | 'expense' | 'income' | 'document' | 'goal' | 'cancelled';
+const DONE_COLOR: Record<DoneKind, string> = { job: LINE_CARD_THEMES.brand.center, expense: LINE_CARD_THEMES.expense.amount, income: LINE_CARD_THEMES.positive.amount, document: LINE_CARD_THEMES.brand.center, goal: LINE_CARD_THEMES.brand.center, cancelled: C.muted };
+const DONE_WORD: Record<DoneKind, string> = { job: 'งาน', expense: 'รายจ่าย', income: 'รายรับ', document: 'เอกสาร', goal: 'เป้าหมาย', cancelled: 'ยกเลิก' };
+
+/** A goal's progress bar (goals open to every plan, 2026-12-07): CI orange on a hairline track, green once reached. */
+export function lineProgressBar(percent: number, margin = 'sm'): Record<string, unknown> {
+  const pct = Math.max(0, Math.min(100, Math.round(percent)));
+  return { type: 'box', layout: 'vertical', height: '6px', cornerRadius: '3px', backgroundColor: '#EFEDEA', margin, contents: [
+    { type: 'box', layout: 'vertical', height: '6px', cornerRadius: '3px', width: `${Math.max(pct > 0 ? 3 : 0, pct)}%`, backgroundColor: pct >= 100 ? C.positive : '#E65F2B', contents: [] },
+  ] };
+}
 export function lineDoneCard(opts: {
   kind: DoneKind; status: string; altText: string;
   rows: { name: string; lines?: (string | null | undefined | false)[]; bad?: boolean }[];
@@ -177,6 +185,8 @@ export function lineDoneCard(opts: {
   more?: string; note?: string; footer?: { label: string; uri: string };
   /** A second button above the footer (a saved expense's ดูใบรับรองแทนใบเสร็จ). */
   action?: { label: string; uri: string };
+  /** A saved goal's progress, a bar under its row. */
+  progress?: number;
 }): LineMessage {
   const color = DONE_COLOR[opts.kind];
   const buttons = [opts.action, opts.footer].filter((item): item is { label: string; uri: string } => Boolean(item));
@@ -201,6 +211,7 @@ export function lineDoneCard(opts: {
           { type: 'text', text: DONE_WORD[opts.kind], size: 'xs', color: C.muted, flex: 0, wrap: false },
         ] },
         ...rows,
+        ...(opts.progress !== undefined ? [lineProgressBar(opts.progress, 'md')] : []),
         ...(opts.more ? [{ type: 'text', text: opts.more, size: 'xs', color: C.muted, margin: 'md', wrap: true }] : []),
         ...(opts.extra?.length ? [{ type: 'separator', color: C.border, margin: 'lg' },
           ...opts.extra.map(item => lineValueRow(item.label, item.value, { bold: true, color: item.color }))] : []),

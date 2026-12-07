@@ -119,7 +119,7 @@ export async function saveSlipCards(userId: string, allCards: AssistantCard[], d
 
 const NAME_LABELS = ['งาน', 'ชื่องาน', 'รายการ', 'ชื่อรายการ'];
 const kindOf = (kind: string): DoneKind => kind === 'add_expense' ? 'expense' : kind === 'record_payment' ? 'income' : 'job';
-const WORDS: Record<DoneKind, string> = { expense: 'บันทึกรายจ่ายแล้ว', income: 'บันทึกรับเงินแล้ว', job: 'บันทึกงานแล้ว', document: 'บันทึกแล้ว', cancelled: 'ยกเลิกแล้ว' };
+const WORDS: Record<DoneKind, string> = { expense: 'บันทึกรายจ่ายแล้ว', income: 'บันทึกรับเงินแล้ว', job: 'บันทึกงานแล้ว', document: 'บันทึกแล้ว', goal: 'บันทึกแล้ว', cancelled: 'ยกเลิกแล้ว' };
 
 /** One short card per saved slip (owner, 2026-12-03: "น้องตอบแบบข้อความเยอะจนเกินไป"): what was saved, its name, the amount
  *  and category on one line, the date and account on the next, and แก้ไข opening that record in the app. One slip is the

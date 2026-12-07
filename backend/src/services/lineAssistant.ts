@@ -30,7 +30,8 @@ import { parseLineDocumentRequest, findLineDocuments, buildLineDocumentMessages 
 import { buildLineCashSummary, lineCashPosition, type LineCashPosition } from './lineCashSummary.js';
 import { monthlyProfitSummary } from '../../../shared/monthlySummary.js';
 import type { CashOpening } from '../../../shared/cashBalance.js';
-import { type LineCardCharacter, lineCard, lineDoneCard, lineJobItem, lineValueRow, lineSection, lineDivider, lineAppLink, lineReceiptLink, lineMoneyCard, LINE_CARD_COLORS as C, MAX_LINE_ITEMS } from './lineCards.js';
+import { type LineCardCharacter, lineCard, lineDoneCard, lineJobItem, lineValueRow, lineSection, lineDivider, lineAppLink, lineReceiptLink, lineMoneyCard, lineProgressBar, LINE_CARD_COLORS as C, MAX_LINE_ITEMS } from './lineCards.js';
+import { goalPercent } from '../../../shared/goalProgress.js';
 import { fullThaiDate } from '../ai/lineFormat.js';
 import { checkLinkedAccountWriteAccess } from './linkedAccountAccess.js';
 import { decodeDueAction, handleDueAction, handleDuePartialText } from './lineDuePayments.js';
@@ -693,7 +694,37 @@ export function buildThisMonthJobsMessage(snapshot: Pick<DataSnapshot, 'thisMont
   });
 }
 
+/** เป้าหมาย in LINE (goals open to every plan, 2026-12-07): every goal with its bar, ฿0 (no AI). */
+export function buildGoalsMessage(snapshot: Pick<DataSnapshot, 'goals'>): LineMessage {
+  const goals = snapshot.goals.filter(goal => goal && goal.name);
+  const saved = goals.reduce((sum, goal) => sum + (Number(goal.current) || 0), 0);
+  const target = goals.reduce((sum, goal) => sum + (Number(goal.target) || 0), 0);
+  const body: any[] = goals.length ? goals.slice(0, MAX_LINE_ITEMS).map((goal, at) => {
+    const pct = goalPercent(goal.current, goal.target);
+    const left = Math.max(0, (Number(goal.target) || 0) - (Number(goal.current) || 0));
+    return { type: 'box', layout: 'vertical', spacing: 'xs', margin: at ? 'lg' : 'md', contents: [
+      { type: 'box', layout: 'horizontal', contents: [
+        { type: 'text', text: goal.name.slice(0, 60), size: 'sm', weight: 'bold', color: C.text, flex: 1, wrap: true },
+        { type: 'text', text: `${pct}%`, size: 'sm', weight: 'bold', color: pct >= 100 ? C.positive : C.accent, flex: 0 },
+      ] },
+      lineProgressBar(pct, 'sm'),
+      { type: 'text', text: `${formatCurrency(goal.current || 0)} จาก ${formatCurrency(goal.target || 0)}${pct >= 100 ? ' · ถึงเป้าแล้ว' : ` · อีก ${formatCurrency(left)}`}`, size: 'xs', color: C.muted, wrap: true },
+    ] };
+  }) : [{ type: 'text', text: 'ยังไม่มีเป้าหมาย พิมพ์บอกเลขาได้เลย เช่น “ตั้งเป้าเก็บเงิน 10,000 บาท ซื้อกล้อง”', size: 'sm', color: C.muted, wrap: true, margin: 'lg' }];
+  return lineCard({
+    title: 'เป้าหมาย', subtitle: goals.length ? `${goals.length} เป้าหมาย` : 'ยังไม่มีเป้าหมาย', character: 'saving',
+    metric: goals.length ? { label: 'เก็บแล้วทั้งหมด', value: formatCurrency(saved), note: `จากเป้ารวม ${formatCurrency(target)} · ${goalPercent(saved, target)}%` } : undefined,
+    body, note: goals.length > MAX_LINE_ITEMS ? `แสดง ${MAX_LINE_ITEMS} จาก ${goals.length} เป้าหมาย · ดูที่เหลือในแอป` : undefined,
+    footer: lineAppLink('/split', goals.length ? 'ดูเป้าหมายทั้งหมด' : 'ตั้งเป้าหมายในแอป'),
+    altText: goals.length ? `เป้าหมาย ${goals.length} รายการ · เก็บแล้ว ${formatCurrency(saved)} จาก ${formatCurrency(target)}` : 'ยังไม่มีเป้าหมาย',
+  });
+}
+
 const QUICK_ACTIONS: Record<string, (snapshot: DataSnapshot) => LineMessage> = {
+  เป้าหมาย: buildGoalsMessage,
+  ดูเป้าหมาย: buildGoalsMessage,
+  เป้าหมายออม: buildGoalsMessage,
+  เป้าหมายการเงิน: buildGoalsMessage,
   รอรับเงิน: buildUnpaidJobsMessage,
   งานค้างจ่าย: buildUnpaidJobsMessage,
   สรุปเดือนนี้: buildThisMonthSummaryMessage,

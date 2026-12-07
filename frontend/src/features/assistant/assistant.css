@@ -958,6 +958,9 @@ textarea.asx-q-input { resize: vertical; min-height: 60px; line-height: 1.5; }
 /* The figure: large, digits in IBM Plex Sans; what it is under it. */
 .asx-card-preview { display: grid; gap: 4px; min-width: 0; margin: 12px 0 0; padding: 0; border: 0; background: none; box-shadow: none; }
 .asx-card-eyebrow { margin: 0; color: var(--asx-card-secondary); font-size: 12.5px; font-weight: 400; line-height: 1.5; overflow-wrap: anywhere; }
+.asx-goal-track { display: block; height: 6px; margin-top: 10px; overflow: hidden; border-radius: 999px; background: var(--faint); }
+.asx-goal-track > span { display: block; height: 100%; border-radius: inherit; background: #E65F2B; }
+.asx-goal-track > span.is-done { background: var(--asx-income); }
 .asx-card-amount { display: block; margin: 0; color: var(--text); font-family: var(--asx-card-num); font-size: 32px; font-weight: 600; line-height: 1.35; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .asx-card-subtitle { margin: 0; color: var(--asx-card-ink-2); font-size: 15px; font-weight: 400; line-height: 1.55; overflow-wrap: anywhere; }
 .asx-card-status { color: var(--asx-card-secondary); font-size: 13px; line-height: 1.5; }

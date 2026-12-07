@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { applyGoalTransaction, hasLinkedGoalTransactions } from '../../../shared/goalLedger.js';
+import { GOAL_PROGRESS_LABEL, goalProgressText } from '../../../shared/goalProgress.js';
+import { isPhaseOneFeatureAvailable } from '../../../shared/featureAvailability.js';
 import { saveOpening } from '../../../shared/cashBalance.js';
 import { roundMoney } from '../../../shared/wht.js';
 import { ownMonthlyExpense } from '../../../shared/monthlySummary.js';
@@ -113,7 +115,8 @@ export async function executeRecordAction(name: string, args: Record<string, unk
   }
 
   if (name.includes('goal')) {
-    if (!context.isAdmin) return fail('ฟีเจอร์เป้าหมายยังไม่เปิดให้บัญชีนี้ใช้งาน');
+    // Open to every plan since 2026-12-07 (shared/featureAvailability.ts); before that the owner's account only.
+    if (!context.isAdmin && !isPhaseOneFeatureAvailable('split', false)) return fail('ฟีเจอร์เป้าหมายยังไม่เปิดให้บัญชีนี้ใช้งาน');
     const goals = records(user.goals) as unknown as Goal[];
     const old = goals.find(row => row.id === input.goal_id);
     if (name !== 'propose_add_goal' && !old) return fail('ไม่พบเป้าหมายนี้ในบัญชีของคุณ');
@@ -130,13 +133,13 @@ export async function executeRecordAction(name: string, args: Record<string, unk
       if (!result.ok) return fail('ไม่สามารถเตรียมรายการนี้ได้ กรุณาตรวจยอดเงิน');
       return prepare(kind === 'deposit' ? 'goal_deposit' : 'goal_withdraw', old!.id, result.goalAfter as unknown as Record<string, unknown>, 'บันทึกเงินในเป้าหมาย', [
         { label: 'เป้าหมาย', value: old!.name }, { label: kind === 'deposit' ? 'เงินเพิ่มจากภายนอก' : 'ถอนจากยอดบันทึก', value: baht(input.amount) },
-        { label: 'ยอดหลังบันทึก', value: baht(result.goalAfter.current) }, { label: 'วันที่ / เหตุผล', value: `${input.date} · ${input.reason}` }, { label: 'การทำงาน', value: 'บันทึกในแอปเท่านั้น ไม่มีการโอนเงินจริง' }]);
+        { label: 'ยอดหลังบันทึก', value: baht(result.goalAfter.current) }, { label: GOAL_PROGRESS_LABEL, value: goalProgressText(result.goalAfter.current, old!.target) }, { label: 'วันที่ / เหตุผล', value: `${input.date} · ${input.reason}` }, { label: 'การทำงาน', value: 'บันทึกในแอปเท่านั้น ไม่มีการโอนเงินจริง' }]);
     }
     const { goal_id: _ignored, ...fields } = input;
-    const value: Record<string, unknown> = { ...(old || { id: randomUUID(), current: 0, emoji: '', icon: 'target', bg: '#fff7ed', acc: '#ea580c', history: [], allocatedPercentage: 0 }), ...fields };
+    const value: Record<string, unknown> = { ...(old || { id: randomUUID(), current: 0, emoji: '', icon: 'target', bg: '#FFF1E8', acc: '#C24A16', history: [], allocatedPercentage: 0 }), ...fields };
     return prepare(name === 'propose_add_goal' ? 'add_goal' : 'edit_goal', String(value.id), value, name === 'propose_add_goal' ? 'เพิ่มเป้าหมาย' : 'แก้ไขเป้าหมาย', [
       { label: 'เป้าหมาย', value: String(value.name) }, { label: 'ประเภท', value: ({ save: 'ออมเงิน', invest: 'ลงทุน', emergency: 'ฉุกเฉิน', buy: 'ซื้อของ' } as Record<string, string>)[String(value.type)] || String(value.type) },
-      { label: 'ยอดเป้าหมาย', value: baht(value.target) }, { label: 'กำหนด', value: String(value.deadline) }]);
+      { label: 'ยอดเป้าหมาย', value: baht(value.target) }, { label: GOAL_PROGRESS_LABEL, value: goalProgressText(Number(value.current) || 0, Number(value.target) || 0) }, { label: 'กำหนด', value: String(value.deadline) }]);
   }
 
   if (name === 'propose_update_preferences') {

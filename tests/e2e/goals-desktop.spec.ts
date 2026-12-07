@@ -117,12 +117,12 @@ test('390px phone: the goals page is the phone design as before, and its actions
   await expect(page.getByRole('dialog').filter({ hasText: 'คุณกำลังจะจัดสรร' })).toBeVisible();
 });
 
-// Goals are not released yet (owner, 2026-10-21): only accounts with the admin role see them, a Pro
-// subscription is not enough, and the page opens for everyone only when the owner launches it.
-test('1440px: a regular Pro account sees no goals page and no goals link', async ({ page }) => {
+// Goals opened to every plan on 2026-12-07 (owner: "ทำครบแล้วปล่อยเลย", "ทุกแพ็กเกจ รวม Free"): an ordinary account opens
+// the page and finds it in the sidebar, after รายจ่าย.
+test('1440px: an ordinary account opens the goals page and finds it in the sidebar', async ({ page }) => {
   await open(page, 1440, 900, 'user');
-  await expect(page.getByRole('heading', { name: 'ภาพรวม', exact: true })).toBeVisible();
-  await expect(page.locator('.ga-vault')).toHaveCount(0);
-  await expect(page.getByRole('navigation').getByRole('button', { name: 'เป้าหมาย', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('navigation').getByRole('link', { name: 'เป้าหมาย', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'เป้าหมาย', exact: true })).toBeVisible();
+  await expect(page.locator('.ga-vault')).toHaveCount(1);
+  const nav = page.getByRole('navigation').first();
+  await expect(nav.getByRole('button', { name: 'เป้าหมาย', exact: true }).or(nav.getByRole('link', { name: 'เป้าหมาย', exact: true })).first()).toBeVisible();
 });

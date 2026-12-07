@@ -14,6 +14,7 @@ import { PLAN_LIMITS } from '../../../../shared/plans';
 import { PLUS_PRICE, formatBaht, proPriceDetails } from '../../../../shared/proPricing';
 import { formatTHB } from '../../../../shared/thb';
 import { isValidWhtRate } from '../../../../shared/wht';
+import { GOAL_PROGRESS_LABEL, readGoalProgress } from '../../../../shared/goalProgress';
 import { dateLocale } from '../../utils';
 import { LineCard } from './LineCard';
 import type { LineDueAction, LineItem } from './lineMock';
@@ -370,6 +371,9 @@ function ConfirmPreview({ card, onEditParty, state }: { card: ConfirmCard; onEdi
   const isNewProject = isNewJobCard(card);
   if (isNewProject) return <JobBody card={card} />;
   if (isDocument) return <DocumentPaper card={card} onEditParty={onEditParty} state={state} />;
+  const goalRow = card.changes.find(row => row.label === GOAL_PROGRESS_LABEL);
+  const goal = goalRow ? readGoalProgress(goalRow.value) : null;
+  if (goalRow && goal) return <GoalBody card={card} goal={goal} />;
   if (!isDocument && !isNewProject) return <Rows rows={card.changes} />;
   const amount = card.changes.find(row => isDocument ? row.label === 'ยอดชำระสุทธิ' : ['มูลค่า', 'มูลค่างาน', 'ค่าจ้าง', tr("ค่าจ้าง")].includes(row.label));
   const subject = isNewProject ? card.changes.find(row => ['งาน', tr("งาน")].includes(row.label)) : undefined;
@@ -390,6 +394,22 @@ function ConfirmPreview({ card, onEditParty, state }: { card: ConfirmCard; onEdi
       <Rows rows={card.changes.filter(row => !effects.includes(row))} />
     </details>
     {effects.map((row, index) => <p key={index} className="asx-card-context"><span>{row.label}: </span>{row.value}</p>)}
+  </div>;
+}
+
+/** A goal card (goals open to every plan, 2026-12-07): what is saved so far, out of the target, with its bar. */
+function GoalBody({ card, goal }: { card: ConfirmCard; goal: { current: string; target: string; percent: number } }) {
+  const name = card.changes.find(row => row.label === 'เป้าหมาย')?.value;
+  return <div className="asx-card-review">
+    <div className="asx-card-preview">
+      <span className="asx-card-eyebrow">{tr("ความคืบหน้า")}</span>
+      <strong className="asx-card-amount"><Money value={goal.current} /></strong>
+      <p className="asx-card-subtitle">{name ? `${name} · ` : ''}{tr("จาก {0} · {1}%", goal.target, goal.percent)}</p>
+      <span className="asx-goal-track" role="progressbar" aria-valuenow={goal.percent} aria-valuemin={0} aria-valuemax={100} aria-label={tr("ความคืบหน้า")}>
+        <span className={goal.percent >= 100 ? 'is-done' : undefined} style={{ width: `${Math.max(goal.percent > 0 ? 2 : 0, goal.percent)}%` }} />
+      </span>
+    </div>
+    <Rows rows={card.changes.filter(row => row.label !== GOAL_PROGRESS_LABEL && row.label !== 'เป้าหมาย')} />
   </div>;
 }
 

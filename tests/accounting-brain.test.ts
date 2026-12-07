@@ -324,7 +324,8 @@ test('prompt: without the accounting slot the prompt is byte-identical to the ap
   // secretary-v50 (owner, 2026-12-07): cash_position is a running total since the start, never this month's money, and not
   // called เงินสด without an opening amount; both prompts recaptured.
   // secretary-v52 (owner, 2026-12-07: "เพิ่มโลให้น้องเป็นโลกระรอก"): SQUIRREL WORLD; both prompts recaptured.
-  const v30 = ['4af8fd157fe0aa15c2e372135ce4111d1e178baccb107e54bd5fd424da528572', '85c1419779b1a6b33c42a580bc0d0c4b58345b2fd38188bb888c27bc400a9f61'];
+  // Recaptured 2026-12-07 when เป้าหมาย opened to every plan: goals join what เลขา reads and changes; no wording changed.
+  const v30 = ['027147f8f48926b39abfbde70bcbf2e802be9d97777522d2a8ec4848bce7b2ba', 'e5e9a8a4744b3a24109bd48e47850a0fe0a01cc1cad373d70ff65a69819c1347'];
   slots.forEach((slot, index) => assert.equal(createHash('sha256').update(buildSystemPrompt(slot)).digest('hex'), v30[index]));
   const withAccounting = buildSystemPrompt({ ...slots[0], accounting: 'REF' });
   assert.match(withAccounting, /ACCOUNTING REFERENCE \(selected for this message; general information with sources, not a ruling\)\n\nREF\n\nACCOUNT CONTEXT/);

@@ -68,8 +68,8 @@ test('navigation accepts only exact feature enums and rejects URLs, account sele
 });
 
 test('assistant navigation follows public launch policy even for admins while open pages remain reachable', () => {
-  // ภาษี opened on 2026-12-03 (Plus and Pro inside the page).
-  for (const feature of ['split', 'insight']) {
+  // ภาษี opened on 2026-12-03 (Plus and Pro inside the page); เป้าหมาย (split) on 2026-12-07.
+  for (const feature of ['insight']) {
     const blocked = executeNavigationTool('navigate_to_feature', { feature }, context('เปิดหน้านี้', false));
     assert.equal((blocked.result as { ok: boolean }).ok, false, feature);
     assert.equal(blocked.card, undefined);
@@ -82,7 +82,8 @@ test('assistant navigation follows public launch policy even for admins while op
     assert.equal(card.path, path);
     assert.equal(card.autoOpen, true);
   }
-  assert.equal(featureNavigation('goals', context('เปิดเป้าหมาย')), undefined, 'knowledge aliases retain the same feature gate');
+  const goals = featureNavigation('goals', context('เปิดเป้าหมาย'));
+  assert.ok(goals?.kind === 'navigation' && goals.path === '/split', 'goals open to every plan since 2026-12-07');
   const ownDocuments = featureNavigation('documents', context());
   assert.ok(ownDocuments?.kind === 'navigation' && ownDocuments.path === '/invoice' && !ownDocuments.autoOpen);
 });
@@ -94,13 +95,15 @@ test('model declarations keep document actions and navigation while excluding un
   for (const name of ['propose_add_document', 'propose_edit_document', 'propose_delete_document', 'propose_add_expense', 'navigate_to_feature']) assert.ok(names.includes(name), name);
   // The vault and 50 ทวิ opened to everyone on 2026-10-31, and with them search_vault and wht_tracking.
   for (const name of ['search_vault', 'wht_tracking', 'tax_year_summary']) assert.ok(names.includes(name), name);
-  for (const name of ['propose_add_goal', 'propose_edit_goal', 'propose_delete_goal', 'propose_goal_transaction']) assert.ok(!names.includes(name), name);
+  // Goals opened to every plan on 2026-12-07: their cards are offered.
+  for (const name of ['propose_add_goal', 'propose_edit_goal', 'propose_delete_goal', 'propose_goal_transaction']) assert.ok(names.includes(name), name);
   const declaration = tools.find(tool => tool.name === 'navigate_to_feature')!;
   const features = (declaration.parameters.properties as Record<string, { enum: string[] }>).feature.enum;
-  for (const hidden of ['split', 'insight']) assert.ok(!features.includes(hidden), hidden);
+  for (const hidden of ['insight']) assert.ok(!features.includes(hidden), hidden);
+  assert.ok(features.includes('split'), 'เป้าหมาย opened on 2026-12-07');
   assert.ok(features.includes('tax'), 'ภาษี opened on 2026-12-03');
   // รายงาน opened to everyone on 2026-11-20.
   for (const open of ['invoice', 'quotation', 'jobs', 'calendar', 'settings', 'expenses', 'vault', 'wht50', 'report']) assert.ok(features.includes(open), open);
-  const blocked = await createToolbox(context('เพิ่มเป้าหมาย', true))({ id: 'hidden-goal', name: 'propose_add_goal', args: { name: 'hidden', target: 100, type: 'save', deadline: '2026-12-31' } });
-  assert.equal((blocked.result as { ok: boolean }).ok, false);
+  const unknown = await createToolbox(context('ดูลูกค้า', true))({ id: 'hidden-insight', name: 'navigate_to_feature', args: { feature: 'insight' } });
+  assert.equal((unknown.result as { ok: boolean }).ok, false);
 });

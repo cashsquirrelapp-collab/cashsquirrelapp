@@ -423,11 +423,12 @@ test('390px phone: the menu is reordered and every page it opens shares the terr
   const menu = page.getByRole('region', { name: 'เครื่องมือทั้งหมด' });
   const names = await menu.locator('.ksm-groups > .ksm-group').evaluateAll(nodes => nodes.map(node => node.querySelector('b')?.textContent));
   // No เครื่องมือขั้นสูง for an ordinary account (owner, 2026-12-07): ภาษี sits in เอกสาร beside รายงาน.
-  expect(names).toEqual(['เงินรอรับ', 'รายจ่าย', 'เอกสาร', 'LINE และเลขากระรอก', 'บัญชีและการตั้งค่า']);
+  // เป้าหมาย opened to every plan on 2026-12-07: its own section, one tap, after รายจ่าย.
+  expect(names).toEqual(['เงินรอรับ', 'รายจ่าย', 'เป้าหมาย', 'เอกสาร', 'LINE และเลขากระรอก', 'บัญชีและการตั้งค่า']);
   await expect(menu.getByText('เครื่องมือขั้นสูง')).toHaveCount(0);
   await expect(menu.getByText('ปฏิทินและไทม์ไลน์')).toHaveCount(0);
 
-  for (const [entry, title] of [['เงินรอรับ', 'เงินรอรับ'], ['รายจ่าย', 'รายจ่าย'], ['เอกสาร', 'เอกสาร']] as const) {
+  for (const [entry, title] of [['เงินรอรับ', 'เงินรอรับ'], ['รายจ่าย', 'รายจ่าย'], ['เป้าหมาย', 'เป้าหมาย'], ['เอกสาร', 'เอกสาร']] as const) {
     await openPhoneMenu(page);
     // เอกสาร holds คลังเอกสาร and ติดตามใบ 50 ทวิ too since 2026-10-31, so it opens as a group first.
     if (entry === 'เอกสาร') await menu.getByText('ใบเสนอราคาและใบเสร็จรับเงิน').click();
