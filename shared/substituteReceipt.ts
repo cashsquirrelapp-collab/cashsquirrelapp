@@ -95,9 +95,9 @@ export const isSubstituteReceiptFile = (fileName: string | null | undefined) => 
 
 // Round 3 (owner, 2026-12-06: "ให้มันเก็บลงคลังเอกสารด้วย แนบไปกับรายจ่าย ... อันไหนที่มันมีใบเสร็จอยู่แล้วไม่ต้องทำ"): the app keeps
 // each receipt as a PDF with its expense in the vault (kind 'expense', the expense's id), by itself. An expense that already
-// has a receipt is left alone: a file kept with it that is not a substitute receipt, unless the expense came from a bank
-// transfer slip (slipRef), since a transfer slip is not a receipt. When a receipt is attached later, the kept substitute
-// goes. The kept file's name ends in a short mark of its contents, so an edited expense (or new signer names) gets a
+// has a receipt is left alone: a file kept with it that is not a substitute receipt. A transfer slip kept with its expense
+// counts too (owner, 2026-12-07: "มันมีใบเสร็จอยู่แล้วไม่ต้องให้ใบรับรองก็ได้ เพราะมันเปลืองพื้นที่เก็บ"); one can still be
+// opened and downloaded by hand. When a receipt is attached later, the kept substitute goes. The kept file's name ends in a short mark of its contents, so an edited expense (or new signer names) gets a
 // fresh one in place of the old.
 
 type KeptFile = { id: string; kind: string; jobId: string | null; fileName: string };
@@ -117,7 +117,6 @@ export function storedReceiptFileName(receipt: SubstituteReceipt): string {
 
 /** The expense already has a receipt of its own (so no substitute is needed). */
 export function expenseHasReceipt(expense: Pick<Expense, 'id' | 'slipRef'>, files: KeptFile[]): boolean {
-  if (expense.slipRef) return false;
   return files.some(file => file.kind === 'expense' && file.jobId === expense.id && !isSubstituteReceiptFile(file.fileName));
 }
 

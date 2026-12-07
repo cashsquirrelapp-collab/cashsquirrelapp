@@ -104,19 +104,22 @@ test('the vault keeps one current receipt for every expense without a receipt of
     // b has a receipt picture of its own; an old substitute kept before that goes.
     { id: 'f1', kind: 'expense', jobId: 'b', fileName: 'bill.jpg' },
     { id: 'f2', kind: 'expense', jobId: 'b', fileName: 'ใบรับรองแทนใบเสร็จ-ข้าวกล่อง-2026-12-04-aaaaa.pdf' },
-    // c came from a transfer slip: the slip is not a receipt, so it still gets one.
+    // c came from a transfer slip kept with it: that is its receipt (owner, 2026-12-07), and an old substitute goes.
     { id: 'f3', kind: 'expense', jobId: 'c', fileName: 'slip.jpg' },
+    { id: 'f5', kind: 'expense', jobId: 'c', fileName: 'ใบรับรองแทนใบเสร็จ-โอนค่าจ้าง-2026-12-03-bbbbb.pdf' },
     // e was kept before the amount was edited: remade, the old one replaced.
     { id: 'f4', kind: 'expense', jobId: 'e', fileName: 'ใบรับรองแทนใบเสร็จ-แก้ยอด-2026-12-02-zzzzz.pdf' },
   ];
   const plan = planStoredReceipts(expenses, files, undefined, 'นภัส', storedReceiptsSince('2026-12-06'));
-  assert.deepEqual(plan.make.map(item => item.expense.id), ['a', 'c', 'e']); // newest first; d is before January last year
-  assert.deepEqual(plan.drop.map(file => file.id), ['f2']);
+  assert.deepEqual(plan.make.map(item => item.expense.id), ['a', 'e']); // newest first; d is before January last year
+  assert.deepEqual(plan.drop.map(file => file.id), ['f2', 'f5']);
   assert.deepEqual(plan.make.find(item => item.expense.id === 'e')!.replace.map(file => file.id), ['f4']);
   assert.equal(plan.make[0].fileName, storedReceiptFileName(receiptOf(expenses[0])));
   assert.ok(isSubstituteReceiptFile(plan.make[0].fileName));
   assert.ok(expenseHasReceipt(expenses[1], files));
-  assert.ok(!expenseHasReceipt(expenses[2], files));
+  assert.ok(expenseHasReceipt(expenses[2], files));
+  // A slip expense whose picture is not kept still gets one.
+  assert.ok(!expenseHasReceipt(expenses[2], []));
   // Once kept, nothing more to do for it.
   const kept = [...files, { id: 'k', kind: 'expense', jobId: 'a', fileName: plan.make[0].fileName }];
   assert.ok(!planStoredReceipts(expenses, kept, undefined, 'นภัส', '2025-01-01').make.some(item => item.expense.id === 'a'));

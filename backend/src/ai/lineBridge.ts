@@ -271,7 +271,7 @@ export async function lineAssistantCommand(user: UserRow, command: { action: 'co
     return [lineDoneCard({
       kind, status: label.title, altText: name ? `${label.title}: ${name}` : label.title,
       rows: [{ name: name ? (client ? `${name} · ${client}` : name) : label.title, lines: ['บันทึกในแอปแล้ว', attached ? `แนบกับ ${attached} ในคลังเอกสารแล้ว` : null, sheetLine] }],
-      action: kind === 'expense' && done.kind === 'add_expense' ? lineReceiptLink(done.path) : undefined,
+      action: kind === 'expense' && done.kind === 'add_expense' && !attached ? lineReceiptLink(done.path) : undefined,
       footer: lineAppLink(done.path || '/jobs', 'เปิดในแอป'),
     })];
   } catch (error) {
