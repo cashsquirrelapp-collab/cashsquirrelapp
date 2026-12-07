@@ -63,7 +63,7 @@ export function SignupCount() {
   if (settled && count === null) {
     return (
       <div className="cl-signups is-plain">
-        <span className="cl-signups-mark" aria-hidden="true"><img src="/kv/symbol.svg" alt="" /></span>
+        <span className="cl-signups-mark" aria-hidden="true"><img src="/landing-v6/profile.png" alt="" /></span>
         <span className="cl-signups-text"><span className="cl-signups-sub">{tr('มาเริ่มจัดการเรื่องเงินไปด้วยกัน')}</span></span>
       </div>
     );
@@ -71,7 +71,7 @@ export function SignupCount() {
   const [before, after] = tr('มีผู้สมัครแล้ว {0} คน', '\u0000').split('\u0000');
   return (
     <div className={`cl-signups${count === null ? ' is-waiting' : ''}`}>
-      <span key={changed} className={`cl-signups-mark${changed ? ' is-new' : ''}`} aria-hidden="true"><img src="/kv/symbol.svg" alt="" /></span>
+      <span key={changed} className={`cl-signups-mark${changed ? ' is-new' : ''}`} aria-hidden="true"><img src="/landing-v6/profile.png" alt="" /></span>
       <span className="cl-signups-text">
         {count === null
           ? <span className="cl-signups-count is-wait" aria-hidden="true" />

@@ -1,3 +1,5 @@
+// Said once only (owner, 2026-12-08: cut what was already told): the chat shows each topic, the plan cards compare the
+// plans, so the stage has no extra cards under it and the questions do not repeat the plans.
 // The landing, design 2 "แชตกลางเวที" (owner, 2026-12-08, picked from five on the design canvas): one LINE chat window
 // in the middle of a CI stage, the four things เลขากระรอก does (ออก จด เตือน ตุน) as buttons around it that change what
 // the chat shows, then the plans (the app's plan cards, PlanCards.tsx), questions and help. The menu's ฟีเจอร์ ราคา คำถาม
@@ -8,7 +10,7 @@ import { BookOpen, Bug, ChevronDown, CircleHelp, Instagram, Mail, Music2 } from 
 import { BrandLockup } from '../../../components/brand/BrandLogo';
 import { LineLogo } from '../../../components/ui/LineLogo';
 import { openCookieSettings } from '../../../services/cookieConsent';
-import { tr, T } from '../../../i18n/tr';
+import { tr, trc, T } from '../../../i18n/tr';
 import { HelpForm } from '../v5/HelpForm';
 import { BRAND_LINKS } from '../v5/brandLinks';
 import type { PublicFeedbackKind } from '../../../../../shared/feedbackPublic';
@@ -20,26 +22,21 @@ const LOGIN = '/login';
 /** กระรอก's LINE account (the same link as Settings › LINE). */
 const LINE_ADD = 'https://line.me/R/ti/p/@859mlugf';
 
-type Topic = { id: ChatScene; word: string; pic: string; title: string; subs: [string, string][]; note: string };
+type Topic = { id: ChatScene; word: string; pic: string; title: string; note: string };
 const TOPICS: Topic[] = [
   { id: 'quote', word: T('ออก'), pic: '/line/mascot-v6-document.png', title: T('เอกสารครบชุด ได้เป็นรูปในแชต'),
-    subs: [[T('ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ'), T('สั่งได้ทุกแบบจากแชต')], [T('แบบร่างให้ตรวจก่อน'), T('เห็นยอด ลูกค้า และรายการ ก่อนกดสร้าง')], [T('กรอกที่ขาดในฟอร์มเดียว'), T('ไม่ต้องตอบทีละข้อ')]],
     note: T('การออกเอกสารต่อกันจากงานเดียว (ใบเสนอราคา → ใบแจ้งหนี้ → ใบเสร็จ) ทำในแอป') },
   { id: 'slip', word: T('จด'), pic: '/line/mascot-v6-working.png', title: T('บันทึกรายรับรายจ่าย โดยไม่ต้องเปิดตาราง'),
-    subs: [[T('ส่งรูปสลิป บันทึกทันที'), T('อ่านยอด วันที่ และธนาคาร แล้วบันทึกเป็นรายจ่ายหรือรายรับ')], [T('ส่งหลายใบพร้อมกันได้'), T('ได้การ์ดสรุปทีละรายการในข้อความเดียว')], [T('แนบรูปสลิปไว้กับรายการ'), T('เปิดดูย้อนหลังในแอปได้')]],
     note: T('สลิปที่อ่านไม่ชัด หรือข้อมูลไม่พอ เลขาจะถามก่อนบันทึก และแก้ไขได้เสมอในแอป') },
   { id: 'remind', word: T('เตือน'), pic: '/line/mascot-v6-reminder.png', title: T('ไม่พลาดเงินที่ถึงกำหนด'),
-    subs: [[T('08:00 ทักวันครบกำหนด'), T('บอกงาน ลูกค้า และยอดที่ต้องได้')], [T('ตอบได้ในปุ่มเดียว'), T('ได้รับแล้ว · ยังไม่ได้ · ได้ไม่ครบ')], [T('รายรับบันทึกให้เลย'), T('เมื่อกดได้รับแล้ว')]],
     note: T('การแจ้งเตือน 08:00 ใช้ได้ในแพ็กเกจ Plus และ Pro') },
   { id: 'month', word: T('ตุน'), pic: '/line/mascot-v6-saving.png', title: T('รู้กำไร แล้วเก็บเข้าเป้า'),
-    subs: [[T('วันที่ 1 สรุปกำไรขาดทุน'), T('รายรับ รายจ่าย และกำไรของเดือนที่ผ่านมา')], [T('เสนอแบ่งเข้าเป้าหมาย'), T('ตามสัดส่วนที่ตั้งไว้ กดปุ่มเดียว')], [T('ไม่แบ่งก็ได้'), T('กดไม่ต้อง ไม่มีอะไรถูกบันทึก')]],
     note: T('การ์ดสรุปต้นเดือนพร้อมแบ่งเข้าเป้าหมายสำหรับแพ็กเกจ Pro') },
 ];
 
 const FAQ: [string, string][] = [
   [T('กระรอกตุนเงินเหมาะกับใคร'), T('ฟรีแลนซ์ ครีเอเตอร์ ติวเตอร์ ช่างภาพ ร้านค้าออนไลน์ และคนที่รับงานจากหลายลูกค้า แล้วอยากรู้ว่าเงินก้อนไหนเข้าแล้ว ก้อนไหนยังรอ')],
   [T('เริ่มใช้ฟรีได้ไหม'), T('ได้ เพิ่มเพื่อนกระรอกใน LINE แล้วสมัครในแชตได้เลย ไม่ต้องใช้บัตร แพ็กเกจ Free ใช้ได้ตลอดไป')],
-  [T('Free Plus Pro ต่างกันอย่างไร'), T('Free จดเงินได้ไม่จำกัด ส่งสลิปให้อ่าน 10 ใบ และออกเอกสาร 10 ฉบับต่อเดือน Plus ออกเอกสารไม่จำกัดพร้อมโลโก้ และมีเตือนทุกเช้าใน LINE ส่วน Pro เพิ่มอ่านสลิปไม่จำกัด ผู้ช่วยภาษี และรายงานกำไร')],
   [T('ราคารวมค่าธรรมเนียมแล้วหรือยัง'), T('ราคาที่แสดงยังไม่รวมค่าธรรมเนียมชำระเงิน ยอดที่ต้องจ่ายจริงแสดงให้เห็นก่อนกดจ่ายทุกครั้ง')],
   [T('ยกเลิกได้ไหม'), T('ได้ทุกเมื่อจากหน้าแพ็กเกจ ใช้ต่อได้จนถึงสิ้นรอบที่จ่ายไว้แล้ว')],
 ];
@@ -67,9 +64,34 @@ function TopicButton({ topic, on, onPick }: { topic: Topic; on: boolean; onPick:
   return (
     <button type="button" className={`cs6-topic${on ? ' is-on' : ''}`} aria-pressed={on} onClick={onPick}>
       <img src={topic.pic} alt="" aria-hidden="true" width={54} height={54} />
-      <span className="cs6-topic-text"><span className="cs6-topic-word">{tr(topic.word)}</span><span className="cs6-topic-title">{tr(topic.title)}</span></span>
+      <span className="cs6-topic-text"><span className="cs6-topic-word">{trc('stage', topic.word)}</span><span className="cs6-topic-title">{tr(topic.title)}</span></span>
     </button>
   );
+}
+
+/** The chat stage alone, for the landing the owner keeps (v5/CleanLanding.tsx, owner 2026-12-08: the old pages stay,
+ * this takes the place of the feature pages it repeats). */
+export function ChatStage() {
+  const [scene, setScene] = React.useState<ChatScene>('quote');
+  const topic = TOPICS.find(item => item.id === scene)!;
+  const pick = (id: ChatScene) => () => setScene(id);
+  return (
+    <div className="cs6 cs6-inline">
+      <div className="cs6-stage-wrap">
+        <div className="cs6-stage">
+          <div className="cs6-side is-left">{TOPICS.slice(0, 2).map(item => <TopicButton key={item.id} topic={item} on={item.id === scene} onPick={pick(item.id)} />)}</div>
+          <div className="cs6-chat"><LineChatWindow key={scene} scene={scene} /></div>
+          <div className="cs6-side is-right">{TOPICS.slice(2).map(item => <TopicButton key={item.id} topic={item} on={item.id === scene} onPick={pick(item.id)} />)}</div>
+        </div>
+        <p className="cs6-note">{tr(topic.note)}</p>
+      </div>
+    </div>
+  );
+}
+
+/** The plan cards with their examples, for the same landing's price section. */
+export function Plans({ loginHref }: { loginHref: string }) {
+  return <div className="cs6 cs6-inline"><PlanCards loginHref={loginHref} lineHref={LINE_ADD} /></div>;
 }
 
 export default function ChatStageLanding() {
@@ -105,9 +127,6 @@ export default function ChatStageLanding() {
             <div className="cs6-side is-left">{TOPICS.slice(0, 2).map(item => <TopicButton key={item.id} topic={item} on={item.id === scene} onPick={pick(item.id)} />)}</div>
             <div className="cs6-chat"><LineChatWindow scene={scene} /></div>
             <div className="cs6-side is-right">{TOPICS.slice(2).map(item => <TopicButton key={item.id} topic={item} on={item.id === scene} onPick={pick(item.id)} />)}</div>
-          </div>
-          <div className="cs6-subs">
-            {topic.subs.map(([head, body]) => <div key={head} className="cs6-sub"><h3>{tr(head)}</h3><p>{tr(body)}</p></div>)}
           </div>
           <p className="cs6-note">{tr(topic.note)}</p>
         </section>

@@ -25,23 +25,20 @@ import { monthPromoCountdown, useMonthPromoRunning } from '../../billing/promoNo
 import { currentLanguage } from '../../../i18n/currentLanguage';
 import { tr, trc, T } from '../../../i18n/tr';
 import { useLanguage } from '../../../i18n/LanguageContext';
-import { MascotSlot } from '../../assistant/MascotSlot';
-import { statusFor, type AssistantMode } from '../../assistant/assistantMock';
 import '../v4/demos.css';
 import { HelpForm } from './HelpForm';
 import { BRAND_LINKS } from './brandLinks';
 import { FULL_LAUNCH_AT } from './launch';
 import { SignupCount } from './SignupCount';
-import { CalendarViews, ExpensesDemo } from './MoneyDemos';
+import { CalendarViews } from './MoneyDemos';
 import { VaultStory } from './VaultStory';
 import { FounderTeaser } from './FounderStory';
 import { useLightOnly } from './lightOnly';
 import { SafeData, TryLines } from './TryLines';
 import { Capabilities } from './Capabilities';
-import { LinePhone } from './LinePhone';
+import { ChatStage, Plans } from '../v6/ChatStageLanding';
 
 // The live chat and the A4 documents load only when their sections come near (they bring the app's chat and document code).
-const ChatLive = React.lazy(() => import('./ChatLive'));
 const DocsLive = React.lazy(() => import('./DocsLive').then(module => ({ default: module.DocsLive })));
 import type { PublicFeedbackKind } from '../../../../../shared/feedbackPublic';
 import './clean.css';
@@ -62,6 +59,8 @@ gsap.registerPlugin(useGSAP, ScrollTrigger, ScrambleTextPlugin, DrawSVGPlugin, M
 CustomEase.create('krarok', '0.16, 1, 0.3, 1');
 // GSDevTools and MotionPathHelper are tools for building animations; GSAP advises against shipping them, so they are not here.
 
+/** กระรอก's LINE account (the same link as Settings › LINE). */
+const LINE_ADD = 'https://line.me/R/ti/p/@859mlugf';
 const LOGIN = '/login';
 /** Where the top is one pinned scene. The stylesheet uses the same query (clean.css, "pinned scene"). */
 const SCENE = '(min-width: 960px) and (min-height: 600px) and (prefers-reduced-motion: no-preference)';
@@ -241,9 +240,10 @@ function Sparkline() {
 function StartButton({ light = false }: { light?: boolean }) {
   return (
     <span className="cl-mag">
-      <a className={`cl-btn is-big${light ? ' is-light' : ''}`} href={LOGIN}>
+      {/* Owner, 2026-12-08: the start buttons add กระรอก in LINE, where signing up happens. */}
+      <a className={`cl-btn is-big${light ? ' is-light' : ''}`} href={LINE_ADD} target="_blank" rel="noopener noreferrer">
         <span className="cl-btn-bg" aria-hidden="true" />
-        <span className="cl-btn-label">{tr('เริ่มใช้ฟรี')}</span>
+        <span className="cl-btn-label cl-btn-line"><LineLogo size={24} />{tr('เพิ่มเพื่อนใน LINE')}</span>
       </a>
     </span>
   );
@@ -295,21 +295,6 @@ function useBarStart(root: React.RefObject<HTMLDivElement | null>) {
   }, [root]);
 }
 
-/** The app's window sizes the live chat is drawn at, scaled to the figure. */
-const CHAT_STAGE = { desk: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } } as const;
-
-function useMedia(query: string) {
-  const [matches, setMatches] = React.useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
-  React.useEffect(() => {
-    const list = window.matchMedia(query);
-    const change = () => setMatches(list.matches);
-    change();
-    list.addEventListener('change', change);
-    return () => list.removeEventListener('change', change);
-  }, [query]);
-  return matches;
-}
-
 /** True while the element is within `margin` of the screen (once = stays true after the first time). */
 function useNear(ref: React.RefObject<HTMLElement | null>, margin: string, once = false) {
   const [near, setNear] = React.useState(false);
@@ -324,45 +309,6 @@ function useNear(ref: React.RefObject<HTMLElement | null>, margin: string, once 
     return () => observer.disconnect();
   }, [ref, margin, once]);
   return near;
-}
-
-/** The real chat screen, live in the page (owner, 2026-10-29: sharp at any zoom), with เลขากระรอก beside it doing what
- *  the chat is doing. It runs only while it is near the screen, and from the start each time it comes back. */
-function ChatScreen() {
-  const [mode, setMode] = React.useState<AssistantMode>('awake');
-  const box = React.useRef<HTMLDivElement>(null);
-  const shot = React.useRef<HTMLDivElement>(null);
-  const near = useNear(box, '400px 0px');
-  const phone = useMedia('(max-width: 743px)');
-  const still = useMedia('(prefers-reduced-motion: reduce)');
-  const stage = phone ? CHAT_STAGE.phone : CHAT_STAGE.desk;
-  const [scale, setScale] = React.useState(0);
-  React.useLayoutEffect(() => {
-    const el = shot.current;
-    if (!el) return;
-    const fit = () => setScale(el.clientWidth / stage.width);
-    fit();
-    const observer = new ResizeObserver(fit);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [stage.width]);
-  return (
-    <div className="cl-chatwrap" ref={box}>
-      <div className={`cl-buddy cl-glass is-${mode}`} aria-hidden="true">
-        <span className="cl-buddy-face"><MascotSlot mode={mode} size={70} gear="headset" /></span>
-        <span className="cl-buddy-text"><b>{tr('เลขากระรอก')}</b><small><i />{statusFor(mode)}</small></span>
-      </div>
-      <div className={`cl-chatshot${phone ? ' is-phone' : ''}`} ref={shot} role="img" aria-label={tr('ตัวอย่าง: ถามเลขาว่าใครยังไม่จ่าย แล้วบอกงานพรุ่งนี้ให้บันทึก')}>
-        <div className="cl-chatlive" style={{ width: stage.width, height: stage.height, transform: `scale(${scale})` }}>
-          {near && scale > 0 && (
-            <React.Suspense fallback={null}>
-              <ChatLive phone={phone} still={still} width={stage.width} height={stage.height} onMode={setMode} />
-            </React.Suspense>
-          )}
-        </div>
-      </div>
-    </div>
-  );
 }
 
 /** The documents, drawn once they come near the screen (the A4 renderer loads then). */
@@ -686,9 +632,10 @@ export default function CleanLanding() {
           <a href="#top" className="cl-logo" aria-label={tr('กระรอกตุนเงิน หน้าแรก')}><BrandLockup size={28} /></a>
           <nav className="cl-links" aria-label={tr('เมนูหลัก')}><a href="#cl-features"><Roll text={tr('ฟีเจอร์')} /></a><a href="#pricing"><Roll text={tr('ราคา')} /></a><a href="#cl-faq"><Roll text={tr('คำถาม')} /></a><a href="#cl-help"><Roll text={tr('ช่วยเหลือ')} /></a></nav>
           <span className="cl-bar-right"><a className="cl-help-link" href="#cl-help" aria-label={tr('ช่วยเหลือ')}><CircleHelp size={17} aria-hidden="true" /><span>{tr('ช่วยเหลือ')}</span></a><LanguageSwitch />
-            {/* no เข้าสู่ระบบ here (owner, 2026-10-30): every start button opens the page that signs in or signs up; the bar's
-                start button comes and goes with the page (useBarStart) */}
-            <span className="cl-bar-cta"><a className="cl-btn is-small" href={LOGIN}><Roll text={tr('เริ่มใช้ฟรี')} /></a></span></span>
+            {/* The start buttons open LINE since 2026-12-08, so เข้าสู่ระบบ is back as a quiet link for accounts made on the web;
+                the bar's start button comes and goes with the page (useBarStart) */}
+            <a className="cl-login-link" href={LOGIN}>{tr('เข้าสู่ระบบ')}</a>
+            <span className="cl-bar-cta"><a className="cl-btn is-small cl-btn-line" href={LINE_ADD} target="_blank" rel="noopener noreferrer"><LineLogo size={18} /><Roll text={tr('เพิ่มเพื่อน')} /></a></span></span>
           <span className="cl-progress" aria-hidden="true" />
         </div>
       </header>
@@ -779,23 +726,8 @@ export default function CleanLanding() {
             <span className="cl-eyebrow">{trc('eyebrow', 'ราคา')}</span>
             <h2 id="cl-price-title">{tr('เลขากระรอก')} <span className="cl-underline gl-nw">{tr('วันละไม่ถึง {0}', formatBaht(Math.ceil(price.price / 30)))}<svg viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"><path d="M3 14 C 60 4, 120 18, 180 9 S 270 6, 297 12" /></svg></span></h2>
           </div>
-          <div className="cl-plans">
-            <article className="cl-plan is-free cl-glass" data-rise>
-              <span className="cl-plan-tag">Free</span>
-              <p className="gl-hand cl-zero">฿0</p>
-              <h3>{tr('เริ่มฟรี')} <span className="cl-grad">{tr('ไม่ต้องใช้บัตร')}</span></h3>
-              <p className="cl-plan-text">{tr('จดงาน รายรับรายจ่าย ปฏิทิน และออกเอกสารได้ 10 ใบต่อเดือน')}</p>
-            </article>
-            <article className="cl-plan is-pro" id="pricing" data-rise>
-              <span className="cl-plan-sheen" aria-hidden="true" />
-              <span className="cl-plan-head"><span className="cl-plan-brand"><img src="/kv/symbol.svg" alt="" />KRAROK PRO</span><span className="cl-plan-badge">{tr('แนะนำ')}</span></span>
-              <p className="cl-price">{promoRunning && <s className="cl-price-was"><span className="sr-only">{tr('ราคาปกติ')} </span>{formatBaht(PRO_REGULAR_MONTHLY)}</s>}<strong className="gl-num">{formatBaht(price.price)}</strong><span>{tr('/ เดือน')}</span></p>
-              <p className="cl-price-fee">{tr('+ ค่าธรรมเนียมชำระเงิน {0} · ยอดชำระ {1}', formatBaht(price.fee), formatBaht(price.total))}</p>
-              <h3>{trc('plan', 'อัปเกรดเป็น')} <span className="cl-grad">Pro</span> {trc('plan', 'เมื่อพร้อม')}</h3>
-              <p className="cl-plan-text">{tr('เลขากระรอก แจ้งเตือนทาง LINE และอีเมล ออกเอกสารและเก็บไฟล์ได้ไม่จำกัด')}</p>
-            </article>
-          </div>
-          <div className="cl-center"><StartButton /></div>
+          {/* the plan cards with an example behind every line (v6/PlanCards.tsx, owner 2026-12-08) */}
+          <div id="pricing" className="cl-plans-v6"><Plans loginHref={LOGIN} /></div>
           {/* Feedback while the app is in beta: the same form, opened at the matching kind */}
           <div className="cl-feedback-cta">
             <p>{tr('อยู่ในช่วงเบต้า เจอปัญหาหรืออยากให้มีอะไรเพิ่ม บอกทีมกระรอกได้เลย')}</p>
@@ -813,30 +745,9 @@ export default function CleanLanding() {
             <h2 id="cl-features-title" data-words aria-label={tr('ครบจบในแอปเดียว')}><span aria-hidden="true"><Words text={tr('ครบจบในแอปเดียว')} /></span></h2>
             <p>{tr('ทุกเรื่องเงินของงานอิสระ ตั้งแต่จดงานจนได้รับเงิน')}</p>
           </div>
-        </section>
-
-        {/* the chat with เลขา: the real screen, big */}
-        <section className="cl-feat is-chat" aria-labelledby="cl-feat-chat">
-          <div className="cl-feat-text is-center">
-            <Tier pro />
-            <FeatureTitle id="cl-feat-chat" word={tr('คุย')} rest={tr('กับเลขา\nเหมือนเพื่อนร่วมงาน')} />
-            <p>{tr('พิมพ์หรือพูดว่าวันนี้ทำงานอะไร เลขาแยกงาน รายจ่าย และการรับเงินให้ครบ ถามอะไรก็ได้ เช่น ใครยังไม่จ่าย')}</p>
-          </div>
-          <figure className="cl-feat-shot" data-rise>
-            <ChatScreen />
-            <figcaption>{tr('หน้าจอจริงในแอป ใช้ข้อมูลตัวอย่าง')}</figcaption>
-          </figure>
-        </section>
-
-        {/* the morning reminder */}
-        <section className="cl-feat is-remind" aria-labelledby="cl-feat-remind">
-          <div className="cl-feat-text">
-            <Tier pro />
-            <FeatureTitle id="cl-feat-remind" word={tr('เตือน')} rest={tr('ก่อนลืม\nทุกเช้า')} />
-            <p>{tr('ทาง LINE และอีเมล งานไหนใกล้ครบกำหนดรับเงิน และกดบันทึกรับเงินจากในแจ้งเตือนได้เลย')}</p>
-            <span className="cl-feat-apps" aria-hidden="true"><span><LineLogo size={22} />LINE</span><span><GmailLogo size={20} />{tr('อีเมล')}</span></span>
-          </div>
-          <div className="cl-feat-visual gl-feature-visual is-remind" data-rise><LinePhone /></div>
+          {/* the LINE chat stage (ออก จด เตือน ตุน) in place of the chat, reminder and spending pages it repeats (owner, 2026-12-08:
+              "อันไหนที่แจ้งไปแล้วรอบหนึ่ง ... เอาออกได้เลย") */}
+          <ChatStage />
         </section>
 
         {/* documents, one after another */}
@@ -857,16 +768,6 @@ export default function CleanLanding() {
             <p>{tr('ปฏิทินและไทม์ไลน์บอกว่างานไหนจะได้เงินวันไหน ยอดรอรับเรียงตามวันครบกำหนด รับเงินบางส่วนหรือทั้งหมดได้ทันที')}</p>
           </div>
           <div className="cl-feat-visual gl-feature-visual is-calendar" data-rise><CalendarViews /></div>
-        </section>
-
-        {/* spending, free for every account (owner, 2026-10-29: "ฟีเจอร์ฟรี ... รายจ่ายใส่เข้าไปด้วย") */}
-        <section className="cl-feat is-expense" aria-labelledby="cl-feat-expense">
-          <div className="cl-feat-visual gl-feature-visual is-expense" data-rise><ExpensesDemo /></div>
-          <div className="cl-feat-text">
-            <Tier>{tr('ใช้ฟรี')}</Tier>
-            <FeatureTitle id="cl-feat-expense" word={trc('feat', 'จด')} rest={tr('รายจ่าย\nรู้กำไรจริง')} />
-            <p>{tr('ค่าใช้จ่ายประจำตั้งไว้ครั้งเดียว ขึ้นให้ทุกเดือน รายจ่ายอื่นจดพร้อมหมวดหมู่ แล้วเห็นทันทีว่าเดือนนี้เหลือกำไรเท่าไร')}</p>
-          </div>
         </section>
 
         {/* the vault and ใบ 50 ทวิ (owner, 2026-10-31: "ไม่รู้จะเก็บไว้ที่ไหน สิ้นปีต้องมานั่งไล่หา ... เรารวมให้คุณไว้ในที่เดียว

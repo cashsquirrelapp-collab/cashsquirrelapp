@@ -1,4 +1,5 @@
 /* Landing design 2 "แชตกลางเวที" (owner, 2026-12-08). Computers and iPads first; phones below 900px have their own layout. */
+.cs6-inline.cs6 { min-height: 0; background: transparent; }
 .cs6 { min-height: 100svh; background: #FFFFFF; color: #1C1917; font-family: 'IBM Plex Sans Thai', 'Noto Sans Thai', system-ui, sans-serif; line-height: 1.6; }
 .cs6 a:focus-visible, .cs6 button:focus-visible, .cs6 summary:focus-visible { outline: 2px solid #C24A16; outline-offset: 3px; }
 .cs6-nw { white-space: nowrap; }
@@ -41,10 +42,6 @@
 .cs6-topic-word { font-family: 'Prompt', 'IBM Plex Sans Thai', sans-serif; font-size: 30px; font-weight: 700; line-height: 1.2; }
 .cs6-topic-title { font-size: 14px; line-height: 1.45; opacity: 0.88; }
 .cs6-chat { width: 400px; height: 750px; }
-.cs6-subs { margin: 40px auto 0; max-width: 1140px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.cs6-sub { padding: 20px 22px; border: 1px solid #EEEAE6; border-radius: 22px; background: #FFFFFF; }
-.cs6-sub h3 { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.45; }
-.cs6-sub p { margin: 4px 0 0; font-size: 15px; line-height: 1.55; color: #6F6964; }
 .cs6-note { max-width: 1140px; margin: 14px auto 0; font-size: 14px; color: #6F6964; }
 
 /* plans */
@@ -166,7 +163,6 @@
   .cs6-topic-title { font-size: 12.5px; }
   /* LINE draws its cards at fixed widths (a bubble is 300px), so the window keeps 400px and is zoomed to fit the phone */
   .cs6-chat { grid-column: 1 / -1; order: 5; justify-self: center; width: 400px; height: 750px; margin-top: 6px; }
-  .cs6-subs { grid-template-columns: minmax(0, 1fr); margin-top: 20px; padding: 0 8px; gap: 10px; }
   .cs6-note { padding: 0 8px; }
   .cs6-pricing { margin-top: 64px; padding: 40px 12px 8px; }
   .cs6-pricing h2, .cs6-faq h2 { font-size: 28px; }

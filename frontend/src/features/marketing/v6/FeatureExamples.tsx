@@ -7,7 +7,7 @@ import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { PLAN_LIMITS, spaceLabel, type PlanTier } from '../../../../../shared/plans';
 import { tr } from '../../../i18n/tr';
 import { LineChatWindow } from './LineChatWindow';
-import { Ask, Big, Bot, Btn, CI, Head, KV, Me, Rule, Saved } from './lineParts';
+import { Big, Bot, Btn, CI, Head, KV, Me, Rule, Saved } from './lineParts';
 
 export type FeatureKey = 'chat' | 'records' | 'slip' | 'docs' | 'sign' | 'brand' | 'remind' | 'chase' | 'monthly' | 'slipPro' | 'tax' | 'report' | 'import' | 'vault';
 /** The examples in the order of each plan's lines in shared/planPitch.ts (paid plans' "ทุกอย่างใน … และ" has none), then
@@ -92,21 +92,21 @@ export const FEATURES: Record<FeatureKey, Feature> = {
       <Bot at="08:00">
         <Head kind="แจ้งเตือน" title="เตือนรับเงิน" sub="เลยกำหนดชำระ · 8 ธ.ค. 69" pose="urgent" bg={CI.overdue} />
         <div className="fx6-pad"><Big label="ยอดเลยกำหนดที่ต้องติดตาม" value="฿ 4,500" tone={CI.overdue} note="1 รายการ · เลยนานที่สุดอยู่บน" /><Rule />
-          <div className="fx6-late">● เลยกำหนด · 1 รายการ</div>
+          <div className="fx6-late">{tr("● เลยกำหนด · 1 รายการ")}</div>
           <KV k="ถ่ายภาพสินค้า ร้านตัวอย่าง" v="฿ 4,500" strong />
-          <div className="fx6-muted">ลูกค้าตัวอย่าง A</div><div className="fx6-muted" style={{ color: CI.red }}>กำหนด 5 ธ.ค. 69 · เลย 3 วัน</div>
-          <div className="fx6-btns"><span className="is-main">ได้รับแล้ว</span><span className="is-on">ยังไม่ได้</span><span>ได้ไม่ครบ</span></div>
+          <div className="fx6-muted">{tr("ลูกค้าตัวอย่าง A")}</div><div className="fx6-muted" style={{ color: CI.red }}>{tr("กำหนด 5 ธ.ค. 69 · เลย 3 วัน")}</div>
+          <div className="fx6-btns"><span className="is-main">{tr("ได้รับแล้ว")}</span><span className="is-on">{tr("ยังไม่ได้")}</span><span>{tr("ได้ไม่ครบ")}</span></div>
         </div>
       </Bot>
-      <Me at="08:05">ร่างข้อความทวง ครับ #3F2A9C</Me>
-      <Bot at="08:05" plain><div className="fx6-says-text">{'สวัสดีครับ คุณลูกค้าตัวอย่าง A ขอตามเรื่องค่างาน "ถ่ายภาพสินค้า" 4,500 บาทหน่อยนะครับ ครบกำหนดไปเมื่อวันที่ 5 ธ.ค. 2569\nถ้าโอนแล้ว รบกวนส่งสลิปให้ด้วยนะครับ จะได้บันทึกไว้ ขอบคุณมากครับ'}</div></Bot>
+      <Me at="08:05">{tr("ร่างข้อความทวง ครับ #3F2A9C")}</Me>
+      <Bot at="08:05" plain><div className="fx6-says-text">{tr('สวัสดีครับ คุณลูกค้าตัวอย่าง A ขอตามเรื่องค่างาน "ถ่ายภาพสินค้า" 4,500 บาทหน่อยนะครับ ครบกำหนดไปเมื่อวันที่ 5 ธ.ค. 2569\nถ้าโอนแล้ว รบกวนส่งสลิปให้ด้วยนะครับ จะได้บันทึกไว้ ขอบคุณมากครับ')}</div></Bot>
     </>),
   },
   monthly: { title: 'สรุปเงินทุกเดือน', about: 'สิ้นเดือนเลขาส่งสรุปกำไรขาดทุนมาให้ใน LINE ว่าเดือนนี้เหลือเท่าไหร่ และแบ่งกำไรเข้าเป้าหมายที่ตั้งไว้ได้ในปุ่มเดียว', row: 'สรุปเงินทุกเดือน', values: { free: L.free.proReminders, plus: L.plus.proReminders, pro: L.pro.proReminders }, example: scene('month') },
   slipPro: {
     title: 'บิลและสลิปไม่จำกัด', about: 'เดือนที่งานเยอะ ส่งรูปมาทีละหลายใบได้ไม่ต้องนับ เลขาอ่านทุกใบ แยกบันทึกเป็นรายการ และแนบรูปไว้กับแต่ละรายการให้', ...billRow,
     example: chat(<>
-      <div className="fx6-me"><span className="fx6-time">อ่านแล้ว<br />21:14</span><div className="fx6-slips">{[0, 1, 2].map(i => <img key={i} src="/landing-v6/slip.jpg" alt="" />)}</div></div>
+      <div className="fx6-me"><span className="fx6-time">{tr("อ่านแล้ว")}<br />21:14</span><div className="fx6-slips">{[0, 1, 2].map(i => <img key={i} src="/landing-v6/slip.jpg" alt="" />)}</div></div>
       <Bot at="21:14"><Saved tone={CI.red} label="บันทึกรายจ่ายแล้ว" kind="รายจ่าย" title="ร้านเช่ากล้องตัวอย่าง" lines={['฿1,800 · อุปกรณ์', '2026-12-08 · กสิกรไทย ·5521', 'แนบรูปสลิปกับรายการนี้แล้ว']} button="แก้ไข" /></Bot>
       <Bot at="21:14"><Saved tone={CI.red} label="บันทึกรายจ่ายแล้ว" kind="รายจ่าย" title="ปั๊มน้ำมันตัวอย่าง" lines={['฿650 · เดินทาง', '2026-12-08 · กรุงไทย ·4402', 'แนบรูปสลิปกับรายการนี้แล้ว']} button="แก้ไข" /></Bot>
     </>),
@@ -115,15 +115,15 @@ export const FEATURES: Record<FeatureKey, Feature> = {
     title: 'ผู้ช่วยภาษี', about: 'ถึงช่วงยื่นภาษี เลขาสรุปรายรับทั้งปีและภาษีที่ถูกหักไว้มาให้ใน LINE บอกวันสุดท้ายที่ยื่นได้ พิมพ์ถามประมาณภาษีได้ แล้วกดไปยื่นออนไลน์ต่อได้เลย',
     row: 'ผู้ช่วยภาษี', values: { free: L.free.taxPage, plus: L.plus.taxPage, pro: L.pro.taxPage },
     example: chat(<>
-      <div className="fx6-date">2 ม.ค. 2570</div>
+      <div className="fx6-date">{tr("2 ม.ค. 2570")}</div>
       <Bot at="08:00">
         <Head kind="รายงาน" title="ฤดูยื่นภาษีมาแล้ว" sub="ปีภาษี 2569 · ภาษีเงินได้บุคคลธรรมดา" pose="report" />
         <div className="fx6-pad"><Big label="รายรับที่บันทึกปี 2569 (ก่อนหัก ณ ที่จ่าย)" value="฿ 420,000" note="นับตามวันที่รับเงินจริง เฉพาะที่บันทึกในแอป" /><Rule />
           <KV k="ภาษีที่ถูกหัก ณ ที่จ่าย" sub="ใช้เป็นเครดิตตอนยื่นแบบ เก็บใบ 50 ทวิไว้ให้ครบ" v="฿ 12,600" strong />
           <KV k="รายการรับเงินที่บันทึก" v="18 รายการ" strong />
-          <div className="fx6-muted">ยื่นแบบกระดาษได้ถึง 31 มีนาคม 2570 ส่วนยื่นออนไลน์ กรมสรรพากรมักประกาศขยายเวลาเพิ่ม ตรวจวันล่าสุดที่เว็บ e-Filing</div>
-          <div className="fx6-text" style={{ fontWeight: 600 }}>อยากรู้ภาษีโดยประมาณ พิมพ์ถามเลขาได้เลย เช่น "ประมาณภาษีปี 2569 ให้หน่อย" เลขาจะถามประเภทเงินได้ก่อนคำนวณ</div>
-          <Rule /><div className="fx6-muted">เป็นข้อมูลจากแอป ไม่ใช่การคำนวณภาษีจากกรมสรรพากร</div><Btn>ยื่นแบบออนไลน์ (e-Filing)</Btn>
+          <div className="fx6-muted">{tr("ยื่นแบบกระดาษได้ถึง 31 มีนาคม 2570 ส่วนยื่นออนไลน์ กรมสรรพากรมักประกาศขยายเวลาเพิ่ม ตรวจวันล่าสุดที่เว็บ e-Filing")}</div>
+          <div className="fx6-text" style={{ fontWeight: 600 }}>{tr("อยากรู้ภาษีโดยประมาณ พิมพ์ถามเลขาได้เลย เช่น \"ประมาณภาษีปี 2569 ให้หน่อย\" เลขาจะถามประเภทเงินได้ก่อนคำนวณ")}</div>
+          <Rule /><div className="fx6-muted">{tr("เป็นข้อมูลจากแอป ไม่ใช่การคำนวณภาษีจากกรมสรรพากร")}</div><Btn>{tr("ยื่นแบบออนไลน์ (e-Filing)")}</Btn>
         </div>
       </Bot>
     </>),
@@ -151,7 +151,7 @@ export const FEATURES: Record<FeatureKey, Feature> = {
     row: 'ย้ายไฟล์ Excel เข้าแอป', values: { free: `${L.free.excelImportsPerMonth} ไฟล์/เดือน`, plus: `${L.plus.excelImportsPerMonth} ไฟล์/เดือน`, pro: `${L.pro.excelImportsPerMonth} ไฟล์/เดือน` },
     example: () => (
       <AppWindow title={tr('แชตเลขากระรอก')}>
-        <div className="fx6-file"><span className="fx6-xls">XLS</span><div><b>บัญชีเก่า-2568.xlsx</b><small>{tr('218 แถว')}</small></div></div>
+        <div className="fx6-file"><span className="fx6-xls">XLS</span><div><b>{tr("บัญชีเก่า-2568.xlsx")}</b><small>{tr('218 แถว')}</small></div></div>
         <div className="fx6-steps">{['อ่านหัวคอลัมน์', 'จับคู่วันที่ รายการ และยอดเงิน', 'ตรวจรายการซ้ำ'].map(s => <span key={s}><Check size={14} strokeWidth={3} />{tr(s)}</span>)}</div>
         <div className="fx6-tiles"><div><b>126</b><span>{tr('รายรับ')}</span></div><div><b>88</b><span>{tr('รายจ่าย')}</span></div><div><b>4</b><span>{tr('ซ้ำ ข้ามไป')}</span></div></div>
         <div className="fx6-cta">{tr('ย้ายเข้าแอป 214 รายการ')}</div>

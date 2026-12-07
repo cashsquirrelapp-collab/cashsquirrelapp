@@ -674,3 +674,12 @@ a:hover > .cl-roll > span + span, a:focus-visible > .cl-roll > span + span { tra
   .cl-ticker-set + .cl-ticker-set { display: none; }
   .cl-ticker { -webkit-mask-image: none; mask-image: none; }
 }
+
+/* 2026-12-08: the start buttons add กระรอก in LINE (logo beside the words); เข้าสู่ระบบ is a quiet link in the bar */
+.cl-btn-line { display: inline-flex; align-items: center; gap: 10px; }
+.cl-bar-cta > .cl-btn.cl-btn-line { gap: 7px; }
+.cl-login-link { flex: none; padding: 0 6px; color: #57524D; font-size: 15px; font-weight: 600; line-height: 1.45; white-space: nowrap; }
+.cl-login-link:hover { color: #C24A16; }
+@media (max-width: 743px) { .cl-login-link { font-size: 14px; padding: 0 2px; } }
+.cl-plans-v6 { scroll-margin-top: 90px; margin-top: 28px; }
+.cl-signups-mark img[src*="profile"] { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
