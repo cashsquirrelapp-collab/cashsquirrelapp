@@ -164,6 +164,7 @@ a:hover > .cl-roll > span + span, a:focus-visible > .cl-roll > span + span { tra
 .cl-tile.is-bare .cl-tile-card { width: 62px; height: 62px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .cl-tile-bare { display: grid; place-items: center; width: 62px; height: 62px; flex: none; filter: drop-shadow(0 10px 14px rgba(28, 25, 23, 0.14)); }
 .cl-tile.is-bare .cl-tile-doc { width: 62px; height: 62px; border-radius: 15px; }
+.cl-tile-app { display: block; width: 62px; height: 62px; object-fit: contain; }
 .cl-tile-stat { display: flex; flex-direction: column; min-width: 158px; padding: 4px 2px; }
 .cl-tile-stat small { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; font-weight: 500; line-height: 1.45; }
 .cl-tile-stat small i { width: 8px; height: 8px; border-radius: 50%; }
@@ -472,8 +473,11 @@ a:hover > .cl-roll > span + span, a:focus-visible > .cl-roll > span + span { tra
   .cl-tile.is-8 { right: 2.5%; top: 38%; }
   .cl-tile.is-5 { right: 16%; top: 65%; }
   .cl-tile.is-2 { right: 21%; top: 83%; }
+  .cl-tile.is-9 { right: 11%; top: 17%; }
+  .cl-tile.is-10 { left: 5%; top: 30%; }
   .cl-tile.is-1 { --dx: 6; --dy: 18; } .cl-tile.is-7 { --dx: 4; --dy: 10; } .cl-tile.is-4 { --dx: 7; --dy: 22; } .cl-tile.is-3 { --dx: 5; --dy: 14; }
   .cl-tile.is-8 { --dx: 4; --dy: 12; } .cl-tile.is-5 { --dx: 7; --dy: 20; } .cl-tile.is-2 { --dx: 5; --dy: 16; }
+  .cl-tile.is-9 { --dx: 6; --dy: 18; } .cl-tile.is-10 { --dx: 6; --dy: 16; }
   .cl-problem-stage { height: 620px; }
   .cl-problem-head { position: absolute; left: 50%; top: 170px; width: 520px; margin-left: -260px; }
   .cl-notes { display: block; max-width: none; margin: 0; }
@@ -545,6 +549,8 @@ a:hover > .cl-roll > span + span, a:focus-visible > .cl-roll > span + span { tra
   .cl-tile.is-1 { left: 14px; top: calc(var(--cl-pw) * 0.38); }
   .cl-tile.is-2 { right: 6px; top: calc(var(--cl-pw) * 0.9); }
   .cl-tile.is-3 { left: 6px; top: calc(var(--cl-pw) * 1.17); }
+  .cl-tile.is-9 { left: 10px; top: calc(var(--cl-pw) * 0.88); }
+  .cl-tile.is-10 { right: 10px; top: calc(var(--cl-pw) * 0.52); }
   /* Two lines on phones (owner, 2026-10-29): the first line (about 10.6 times the type size wide) fits the screen. */
   .cl-hero h1 { font-size: min(32px, calc((100vw - 36px) / 11.4)); line-height: 1.45; }
   .cl-launch { margin-top: 16px; }

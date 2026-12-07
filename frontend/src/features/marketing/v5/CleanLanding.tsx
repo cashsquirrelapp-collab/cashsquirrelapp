@@ -650,6 +650,9 @@ export default function CleanLanding() {
                 <Tile n={3} text><span className="cl-tile-icon is-green"><Plus size={16} strokeWidth={3} /></span><span className="cl-tile-pair"><b className="gl-num is-green" data-scramble>+฿5,000</b><small>{tr('รับแล้ว')}</small></span></Tile>
                 <Tile n={4} bare><span className="cl-tile-doc"><FileText size={30} /></span></Tile>
                 <Tile n={5} bare><GmailLogo size={62} bare /></Tile>
+                {/* Google Sheets and Excel beside LINE and Gmail (owner, 2026-12-08): the sheet connects, the old Excel file moves in */}
+                <Tile n={9} bare><img className="cl-tile-app" src="/brand/partners/google-sheets.png" alt="" width={62} height={62} /></Tile>
+                <Tile n={10} bare><img className="cl-tile-app" src="/brand/partners/excel.png" alt="" width={62} height={62} /></Tile>
                 {/* no squirrel card here: เลขากระรอก stands at the end of the headline (owner, 2026-10-30: "มันซ้ำ") */}
                 <Tile n={7} text><span className="cl-tile-stat"><small><i className="is-due" />{tr('เงินรอรับ')}</small><b className="gl-num" data-scramble>฿12,500</b><em>{tr('{0} งาน', 2)}</em></span></Tile>
                 <Tile n={8} text><span className="cl-tile-stat"><small><i className="is-in" />{tr('เงินเข้าเดือนนี้')}</small><b className="gl-num" data-scramble>฿38,500</b><Sparkline /></span></Tile>
