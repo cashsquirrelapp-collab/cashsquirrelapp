@@ -1,3 +1,5 @@
+import { REENGAGE_LINES } from '../../../shared/reengage.js';
+import { buildReengageMessage } from './lineReengage.js';
 // The LINE cards a Pro account receives, built by the same code as the real ones from sample data, for the owner to see
 // in their own LINE (owner, 2026-11-03: a button on the admin page). Nothing here reads or writes an account.
 import type { Job } from '../../../shared/types.js';
@@ -70,6 +72,8 @@ export async function buildLineSampleCards(now = new Date()): Promise<LineMessag
   return [
     { type: 'text', text: LINE_SAMPLE_INTRO },
     buildLineWelcome({ pro: true }), ...morning, paid, wht50, report, tax,
+    // เลขาทักก่อน (owner, 2026-12-07): what an account away three days gets, without its taps (ไม่ต้องทักนะ would turn it off).
+    { type: 'text', text: (buildReengageMessage(REENGAGE_LINES.find(line => line.id === 's1')!, { now, streak: 1 }) as { text: string }).text },
     // While sign-up in LINE is on (services/lineFirst.ts): what a new friend without an account gets when adding the OA,
     // and when sending anything before connecting.
     ...(lineSignupOn() ? [{ type: 'text', text: 'การ์ดสำหรับคนที่แอด LINE แต่ยังไม่มีบัญชี: ตอนแอด และเมื่อพิมพ์มาก่อนเชื่อมต่อ (กดเริ่มใช้งานแล้วจะเปิดหน้าสมัคร)' } as LineMessage,

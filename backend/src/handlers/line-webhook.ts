@@ -289,6 +289,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     await Promise.all(
       // Each event's outside calls are counted and logged (security/callCount.ts): the server allows 50 for one message.
       events.map(event => countCalls(`line ${event.type}${event.message?.type ? `:${event.message.type}` : ''} of ${events.length}`, async () => {
+        // The last LINE visit, at most once a day, beside the answer: what เลขาทักก่อน reads (services/lineReengage.ts).
+        const seen = event.source?.type === 'user' && (event.type === 'message' || event.type === 'postback')
+          ? import('../services/lineReengage.js').then(module => module.stampLineSeen(event.source?.userId)).catch(() => undefined) : undefined;
+        try {
         // A new friend: what Krarok is and how to connect, once per follow; someone already linked gets nothing extra.
         if (event.type === 'follow') { await answerFollow(event, accessToken); return; }
         const messageText = lineEventCommand(event);
@@ -368,6 +372,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           const answer = event.type === 'postback' ? await steps.handleStartTap(lineUserId, messageText) : await steps.startStepsFor(lineUserId).then(card => (card ? [card] : null));
           if (answer) { await send(answer); await complete(); return; }
         }
+        // ไม่ต้องทักนะ / ทักได้นะ under เลขาทักก่อน's message (owner, 2026-12-07).
+        const stopAsking = event.type === 'message' && /^(?:ไม่ต้องทัก(?:มา)?(?:ก่อน)?(?:แล้ว)?|หยุดทัก(?:มา)?(?:ก่อน)?)(?:นะ|แล้ว)?(?:ครับ|คับ|ค่ะ|คะ|จ้า)?$/.test(messageText.trim().replace(/\s+/g, ''));
+        if ((event.type === 'postback' && /^reengage:(off|on)$/.test(messageText)) || stopAsking) {
+          const answer = await (await import('../services/lineReengage.js')).handleReengageTap(lineUserId, stopAsking ? 'reengage:off' : messageText);
+          if (answer) { await send([answer]); await complete(); return; }
+        }
         // A tap on a welcome question or on ไว้ก่อน (owner, 2026-11-13: asked one at a time in the chat, never twice).
         if (event.type === 'postback' && /^(ask:|nudge:)/.test(messageText)) {
           const answer = await (await import('../services/lineNudges.js')).handleNudgeTap(lineUserId, messageText);
@@ -416,6 +426,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           ? [{ type: 'text', text: 'ไม่พบรหัสเชื่อมต่อที่ตรงกันครับ ไปที่หน้าตั้งค่าในแอปกระรอกตุนเงิน > เชื่อมต่อ LINE เพื่อรับรหัสใหม่ แล้วส่งรหัสนั้นมาที่นี่ครับ' }]
           : connectFirstFor(messageText));
         await complete();
+        } finally { await seen; }
       }))
     );
 

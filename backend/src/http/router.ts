@@ -28,6 +28,7 @@ import digest from '../handlers/send-overdue-digest.js';
 import adminProfitReport from '../handlers/send-admin-profit-report.js';
 import advanceCardRenewals from '../handlers/advance-card-renewals.js';
 import wht50Reminder from '../handlers/send-wht50-reminder.js';
+import reengage from '../handlers/send-reengage.js';
 import taxSeasonReminder from '../handlers/send-tax-season-reminder.js';
 import filingReminder from '../handlers/send-filing-reminder.js';
 import setup from '../handlers/setup-line-richmenu.js';
@@ -77,6 +78,7 @@ routes['admin-member-rounds'] = adminMemberRounds;
 routes['check-ai-credit'] = checkAiCredit;
 routes['clean-line-files'] = cleanLineFiles;
 routes['send-wht50-reminder'] = wht50Reminder;
+routes['send-reengage'] = reengage;
 routes['send-tax-season-reminder'] = taxSeasonReminder;
 routes['send-filing-reminder'] = filingReminder;
 // The admin page's ผู้ใช้งาน view, and the team's message to everyone with its answers (owner, 2026-11-03).

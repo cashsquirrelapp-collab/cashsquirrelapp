@@ -44,6 +44,9 @@ export function scheduledPaths(cron: string, scheduledTime: number): string[] {
       const push = hour >= 2 && !(monthStart && fivePast) ? ['/api/send-push-reminders'] : [];
       // 08:20 had nothing to do: the LINE pictures left without ยืนยัน for a day leave the vault here, with the run to itself.
       if (hour === 1 && scheduledAt.getUTCMinutes() === 20) return ['/api/clean-line-files'];
+      // เลขาทักก่อน (owner, 2026-12-07): 11:20, 12:20 and 13:20, each run to itself (the web notification has the other
+      // quarter hours); accounts away three days get one short message (handlers/send-reengage.ts).
+      if (hour >= 4 && hour <= 6 && scheduledAt.getUTCMinutes() === 20) return ['/api/send-reengage'];
       if (!fivePast) return push;
       return [
         ...(hour === 1 ? ['/api/check-ai-credit'] : []),
