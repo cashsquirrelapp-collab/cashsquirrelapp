@@ -53,7 +53,7 @@ export interface LineEvent {
   webhookEventId?: string;
   replyToken?: string;
   source?: { type: string; userId?: string };
-  message?: { type: string; text?: string; id?: string; fileName?: string; fileSize?: number; imageSet?: { id?: string; index?: number; total?: number } };
+  message?: { type: string; text?: string; id?: string; fileName?: string; fileSize?: number; quoteToken?: string; imageSet?: { id?: string; index?: number; total?: number } };
   postback?: { data?: string; params?: { date?: string } };
 }
 

@@ -350,6 +350,24 @@ test('a slip photo: saved at once, "บันทึกเรียบร้อ�
   assert.ok(calls.includes('attached'));
 });
 
+// Owner, 2026-12-07 (Paypers screenshot): the answer quotes the slip itself, so with several slips each answer sits on its own picture.
+test('the answer quotes the slip: "บันทึกเรียบร้อย" when saved, a check line when a card waits', async () => {
+  process.env.APP_URL = 'https://krarok.com';
+  const card = { kind: 'confirm', id: PROPOSAL, title: 'เพิ่มรายจ่าย', changes: [{ label: 'รายการ', value: 'แกร็บแท็กซี่' }, { label: 'จำนวนเงิน', value: '฿82.00' }] };
+  const answer = async () => ({ messages: [{ type: 'flex', altText: 'รอยืนยัน', contents: {} }], text: 'เตรียมแล้ว', proposalIds: [PROPOSAL], reply: { text: 'เตรียมแล้ว', cards: [card] } });
+  const saved = deps({ answer, saveSlips: async () => ({ saved: [{ card, done: { status: 'applied', kind: 'add_expense', recordId: 'e1', path: '/incomeExpense?expense=e1', name: 'แกร็บแท็กซี่' }, attached: null }], rest: [], after: async () => {} }) });
+  const one = await handleLineFileMessage('Uline', { id: '123456', type: 'image', quoteToken: 'QuoteTok_123' }, 'token', saved.deps) as any[];
+  assert.deepEqual(one[0], { type: 'text', text: '✅ บันทึกเรียบร้อย!', quoteToken: 'QuoteTok_123' });
+  assert.equal(one[1].type, 'flex');
+  const waiting = deps({ answer, saveSlips: async () => ({ saved: [], rest: [card] }) });
+  const two = await handleLineFileMessage('Uline', { id: '123456', type: 'image', quoteToken: 'QuoteTok_123' }, 'token', waiting.deps) as any[];
+  assert.deepEqual(two[0], { type: 'text', text: 'ขอให้ช่วยตรวจรายการนี้ก่อนบันทึกครับ', quoteToken: 'QuoteTok_123' });
+  assert.ok(two.length <= 5);
+  // A token that is not LINE's shape is never sent back.
+  const three = await handleLineFileMessage('Uline', { id: '123456', type: 'image', quoteToken: 'bad token!' }, 'token', saved.deps) as any[];
+  assert.equal(three[0].type, 'flex');
+});
+
 test('a slip sent again: one short card that it is already recorded, no words around it and nothing to confirm', async () => {
   process.env.APP_URL = 'https://krarok.com';
   const card = { kind: 'confirm', id: PROPOSAL, title: 'เพิ่มรายจ่าย', changes: [{ label: 'สลิปซ้ำ', value: 'สลิปนี้บันทึกไว้แล้ว' }, { label: 'รายการ', value: 'ค่าเน็ต' }, { label: 'จำนวนเงิน', value: '฿40.00' }] };

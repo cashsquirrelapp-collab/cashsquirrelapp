@@ -7,7 +7,7 @@ process.env.APP_URL = 'https://krarok.com';
 const P = (n: number) => `p_0b9d3c1e-4f5a-4b6c-8d7e-9f0a1b2c3d4${n}`;
 const card = (n: number, title: string, rows: [string, string][]): AssistantCard => ({ kind: 'confirm', id: P(n), title, changes: rows.map(([label, value]) => ({ label, value })) });
 const expense = card(1, 'เพิ่มรายจ่าย', [['รายการ', 'แกร็บแท็กซี่'], ['จำนวนเงิน', '฿82.00'], ['หมวดหมู่', 'เดินทาง'], ['วันที่', '2026-11-27']]);
-const payment = card(2, 'บันทึกรับเงิน', [['งาน', 'ตัดต่อวิดีโอ'], ['ยอดรับ', '฿9,000.00']]);
+const payment = card(2, 'บันทึกรับเงิน', [['งาน', 'ตัดต่อวิดีโอ'], ['ยอดรับ', '฿9,000.00'], ['วันที่รับเงิน', '2026-11-28']]);
 const receipt = card(3, 'เพิ่มรายจ่าย', [['รายการ', 'ใบเสร็จร้านค้า'], ['จำนวนเงิน', '฿500.00']]);
 const repeat = card(4, 'เพิ่มรายจ่าย', [['สลิปซ้ำ', 'สลิปนี้บันทึกไว้แล้ว'], ['รายการ', 'ค่าเน็ต'], ['จำนวนเงิน', '฿28.89']]);
 const edit = card(5, 'แก้ไขงาน', [['งาน', 'งานเดิม']]);
@@ -79,15 +79,18 @@ test('one file: saved and its picture attached in one call, before the answer, a
 });
 
 // Owner, 2026-12-05 ("ก.2"): a slip waits for ยืนยัน; nothing is saved without a tap, a repeated slip is still withdrawn.
-test('slips are not saved at once any more: every card stays a card, a repeat is still withdrawn', async () => {
-  const { SAVE_SLIPS_AT_ONCE } = await import('../backend/src/ai/lineSlipSave');
-  assert.equal(SAVE_SLIPS_AT_ONCE, false);
-  const card = { kind: 'confirm', id: 'p_1', title: 'บันทึกรายจ่าย', changes: [], fromSlip: true } as unknown as AssistantCard;
+test('on by default again (owner, 2026-12-07): a sure slip is saved; one whose amount or date is unknown, or flagged, waits', async () => {
+  const { SAVE_SLIPS_AT_ONCE, enoughToSave } = await import('../backend/src/ai/lineSlipSave');
+  assert.equal(SAVE_SLIPS_AT_ONCE, true);
+  const sure = { ...expense, id: 'p_1', fromSlip: true } as unknown as AssistantCard;
+  const noDate = { kind: 'confirm', id: 'p_3', title: 'บันทึกรายจ่าย', changes: [{ label: 'จำนวนเงิน', value: 'อ่านไม่ออก' }, { label: 'วันที่', value: '2026-11-27' }], fromSlip: true } as unknown as AssistantCard;
+  const unknownDate = { kind: 'confirm', id: 'p_4', title: 'บันทึกรายจ่าย', changes: [{ label: 'จำนวนเงิน', value: '฿120.00' }, { label: 'วันที่', value: 'ไม่ทราบ' }], fromSlip: true } as unknown as AssistantCard;
+  const flagged = { kind: 'confirm', id: 'p_5', title: 'บันทึกรายจ่าย', changes: [...(expense as { changes: unknown[] }).changes, { label: 'ตรวจสลิป', value: 'QR ไม่ตรง' }], fromSlip: true } as unknown as AssistantCard;
   const repeat = { kind: 'confirm', id: 'p_2', title: 'บันทึกรายจ่าย', changes: [{ label: 'สลิปซ้ำ', after: 'มีแล้ว' }] } as unknown as AssistantCard;
-  let confirmed = 0; const cancelled: string[] = [];
-  const out = await saveSlipCards('u1', [card, repeat], { confirm: async () => { confirmed += 1; return { status: 'applied' } as never; }, cancel: async (_u, id) => { cancelled.push(id); } });
-  assert.equal(confirmed, 0, 'nothing saved without ยืนยัน');
-  assert.deepEqual(out.saved, []);
-  assert.deepEqual(out.rest.map(item => (item as { id?: string }).id), ['p_1']);
+  const confirmed: string[] = []; const cancelled: string[] = [];
+  const out = await saveSlipCards('u1', [sure, noDate, unknownDate, flagged, repeat], { confirm: async (_u, id) => { confirmed.push(id); return { status: 'applied', kind: 'add_expense', recordId: 'e1', name: 'แกร็บแท็กซี่' } as never; }, cancel: async (_u, id) => { cancelled.push(id); }, take: async () => new Map(), attach: async () => [] });
+  assert.equal(enoughToSave(noDate as never), false);
+  assert.deepEqual(confirmed, ['p_1'], 'only the sure one is saved by itself');
+  assert.deepEqual(out.rest.map(item => (item as { id?: string }).id), ['p_3', 'p_4', 'p_5']);
   assert.deepEqual(cancelled, ['p_2']);
 });

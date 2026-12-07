@@ -17,7 +17,19 @@ import type { AssistantCard } from './types.js';
 // Owner, 2026-12-05, reversed the above: a slip waits for ยืนยัน like every other card ("อันไหนที่กูยังไม่กดยืนยันสลิปก็ห้ามยืนยัน
 // ด้วย" → "ก.2"). Off: slip cards stay cards (a slip already recorded is still withdrawn and said once). The saving path stays
 // for the day it is turned back on.
-export const SAVE_SLIPS_AT_ONCE = false;
+// Owner, 2026-12-07, on again, with a condition (after showing another LINE app answer a slip by quoting it with "บันทึกเรียบร้อย!"):
+// "พยายามทำให้แม่นที่สุด แล้วก็บันทึกเลย ... จะถามก็ต่อเมื่อมันไม่ได้มีข้อมูลมากเพียงพอหรือไม่มั่นใจ ถ้ามั่นใจ 100% บันทึกเลยทันที".
+// Sure means all of: the card came from a slip, the slip check found nothing wrong (SLIP_CHECK_LABEL), it is not a slip
+// recorded before, and the card shows an amount and a date (enoughToSave). Anything less keeps its card and asks.
+export const SAVE_SLIPS_AT_ONCE = true;
+
+const UNKNOWN = /ไม่ทราบ|ไม่ระบุ|ไม่ชัด|อ่านไม่ออก|\?/;
+const MONEY_OR_DATE = /จำนวน|ยอด|มูลค่า|รับ|วันที่/;
+/** The card shows an amount in baht, and no amount or date on it is left unknown: otherwise the person is asked instead
+ *  of a guess being saved. (Cards name their rows differently by kind, so the rule reads values, not one label.) */
+export const enoughToSave = (card: { changes: { label: string; value?: string }[] }) =>
+  card.changes.some(row => /฿\s?[1-9][\d,]*(\.\d+)?|฿\s?0\.\d*[1-9]/.test(String(row.value ?? '')))
+  && !card.changes.some(row => MONEY_OR_DATE.test(row.label) && (!String(row.value ?? '').trim() || UNKNOWN.test(String(row.value))));
 
 export const SLIP_SAVE_KINDS: ReadonlySet<string> = new Set(['add_expense', 'record_payment', 'add_job']);
 
@@ -74,7 +86,7 @@ export async function saveSlipCards(userId: string, allCards: AssistantCard[], d
   const eligible = new Set([...known.map(card => card.id), ...looks.filter(row => SLIP_SAVE_KINDS.has(row.kind) && (row.status === undefined || row.status === 'pending') && fromSlip(row.args)).map(row => row.id)]);
   const done: { card: ConfirmCard; done: ConfirmResult }[] = [];
   for (const card of confirms) {
-    if (!eligible.has(card.id) || flagged.has(card.id)) continue;
+    if (!eligible.has(card.id) || flagged.has(card.id) || !enoughToSave(card)) continue;
     try { done.push({ card, done: await (deps.confirm ?? ((id, proposal) => confirmProposal(supabaseAssistantDb, id, proposal, { channel: 'line' })))(userId, card.id) }); }
     catch { console.error('line-slips: a slip was not saved, its card stays'); }
   }

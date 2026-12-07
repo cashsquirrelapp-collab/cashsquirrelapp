@@ -16,7 +16,8 @@ export interface LineQuickReply {
 // lets the LINE assistant hand back a styled Flex "card" instead of only plain text, and
 // attach tappable Quick Reply shortcuts that answer without ever calling the AI.
 export type LineMessage =
-  | { type: 'text'; text: string; quickReply?: LineQuickReply }
+  /** quoteToken: the reply shows the message it answers (a slip) above it, as LINE's own quote. Text messages only. */
+  | { type: 'text'; text: string; quickReply?: LineQuickReply; quoteToken?: string }
   | { type: 'flex'; altText: string; contents: unknown; quickReply?: LineQuickReply }
   // A picture, such as a new document's page (lineDocumentImage.ts). Both links must be HTTPS.
   | { type: 'image'; originalContentUrl: string; previewImageUrl: string; quickReply?: LineQuickReply };

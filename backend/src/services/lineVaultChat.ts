@@ -40,7 +40,7 @@ export function decodeVaultAction(data: string): VaultAction | null {
   return null;
 }
 
-export interface LineFileEvent { id?: string; type: string; fileName?: string; fileSize?: number; imageSet?: { id?: string; index?: number; total?: number } }
+export interface LineFileEvent { id?: string; type: string; fileName?: string; fileSize?: number; quoteToken?: string; imageSet?: { id?: string; index?: number; total?: number } }
 
 async function owner(lineUserId: string): Promise<{ user: UserRow; auth: NonNullable<Awaited<ReturnType<ReturnType<typeof getSupabaseAdmin>['auth']['admin']['getUserById']>>['data']['user']>; maxFiles?: number } | LineMessage | LineMessage[]> {
   const user = await findUserByLineId(lineUserId);
@@ -278,6 +278,8 @@ export interface LineFileDeps {
   saveSlips?: (userId: string, cards: AssistantCard[], fileId?: string) => Promise<{ saved: SavedSlip[]; rest: AssistantCard[]; repeats?: Extract<AssistantCard, { kind: 'confirm' }>[]; after?: () => Promise<void> }>;
 }
 
+/** A quote token LINE gave this message (an opaque string; anything odd is left out rather than refused by LINE). */
+export const validQuote = (token: unknown): token is string => typeof token === 'string' && /^[A-Za-z0-9_\-+/=.]{8,200}$/.test(token);
 const saveSlipsNow = async (userId: string, cards: AssistantCard[], fileId?: string) => (await import('../ai/lineSlipSave.js')).saveSlipCards(userId, cards, fileId ? { fileId } : {});
 const slipMessages = async (saved: SavedSlip[], repeats: Extract<AssistantCard, { kind: 'confirm' }>[] = []) => { const made = await import('../ai/lineSlipSave.js'); return [...made.savedSlipMessages(saved), ...made.repeatSlipMessages(repeats)]; };
 
@@ -348,13 +350,18 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
           catch { console.error('line-vault: file not linked to its cards'); }
         }
         // `after`: the file is attached once the answer is out (line-webhook.ts runs it after the reply).
-        return Object.assign([...await slipMessages(done, repeats), ...(left.length ? lineAssistantReply('', left).slice(0, 3) : [])].slice(0, 5), after ? { after } : {});
+        // The slip itself quoted above "บันทึกเรียบร้อย!" (owner, 2026-12-07, from another LINE app): with several slips sent at
+        // once, each answer shows which slip it is about.
+        const quoted: LineMessage[] = done.length && validQuote(event.quoteToken) ? [{ type: 'text', text: '✅ บันทึกเรียบร้อย!', quoteToken: event.quoteToken }] : [];
+        return Object.assign([...quoted, ...await slipMessages(done, repeats), ...(left.length ? lineAssistantReply('', left).slice(0, 3) : [])].slice(0, 5), after ? { after } : {});
       }
     }
     try { await (deps.remember ?? rememberFileProposals)(access.user.user_id, saved.id, answered.proposalIds); }
     catch { console.error('line-vault: file not linked to its cards'); }
     const note = { type: 'text' as const, text: 'กดยืนยันแล้วผมเก็บไฟล์นี้ในคลังเอกสารและแนบกับรายการให้ ถ้าไม่ยืนยัน ไฟล์จะไม่ถูกเก็บครับ' };
-    return answered.messages.length < 5 ? [...answered.messages, note] : answered.messages;
+    // A card that waits (not sure enough to save): the slip is quoted too, so the question shows which slip it is about.
+    const asked: LineMessage[] = validQuote(event.quoteToken) ? [{ type: 'text', text: 'ขอให้ช่วยตรวจรายการนี้ก่อนบันทึกครับ', quoteToken: event.quoteToken }] : [];
+    return [...asked, ...answered.messages, ...(answered.messages.length + asked.length < 5 ? [note] : [])].slice(0, 5);
   } catch (error) {
     const failure = error as { status?: number; message?: string } | null;
     console.error('line-vault: reading the file failed', { status: failure?.status ?? null });
