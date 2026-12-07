@@ -687,5 +687,33 @@ a:hover > .cl-roll > span + span, a:focus-visible > .cl-roll > span + span { tra
 .cl-login-link { flex: none; padding: 0 6px; color: #57524D; font-size: 15px; font-weight: 600; line-height: 1.45; white-space: nowrap; }
 .cl-login-link:hover { color: #C24A16; }
 @media (max-width: 743px) { .cl-login-link { font-size: 14px; padding: 0 2px; } }
+/* Phones under 390px: with เข้าสู่ระบบ and the LINE button both in the bar, the button's end was cut off (375px) or most of it
+   (320px). The wordmark draws a little smaller and the gaps close up; under 360px only the squirrel mark stays in the bar (the
+   link still reads กระรอกตุนเงิน หน้าแรก to screen readers, and the first screen names the brand). */
+@media (max-width: 389px) {
+  .cl-bar-in { gap: 10px; }
+  .cl-bar .cl-logo { zoom: 0.9; }
+}
+@media (max-width: 359px) { .cl-bar .krarok-brand-name { display: none; } }
 .cl-plans-v6 { scroll-margin-top: 90px; margin-top: 28px; }
 .cl-signups-mark img[src*="profile"] { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+
+/* The client's sign-off link (owner, 2026-12-08), right after the documents: the app's sign page playing (v6/DocExamples.tsx)
+   on a flat light panel, drawn a little larger than on the plan cards. The panel keeps its size while the drawing loads. */
+.cl-feat-visual.is-sign { align-self: center; padding: 48px 40px; border-radius: 36px; background: #F4F2F0; }
+.cl-sign-live { zoom: 1.18; }
+.cl-sign-live .fx6-sign { box-shadow: 0 0 0 1px rgba(28, 25, 23, 0.06), 0 34px 60px -26px rgba(28, 25, 23, 0.4); }
+.cl-sign-wait { width: 318px; height: 506px; border-radius: 16px; background: #FFFFFF; box-shadow: 0 0 0 1px rgba(28, 25, 23, 0.06); }
+/* Every feature, by topic (v6/FeatureShowcase.tsx) */
+.cl-all { position: relative; padding: 120px 0 40px; }
+@media (max-width: 1099px) {
+  .cl-feat-visual.is-sign { justify-self: center; width: min(100%, 560px); box-sizing: border-box; }
+}
+@media (max-width: 959px) {
+  .cl-all { padding: 76px 0 16px; }
+}
+@media (max-width: 743px) {
+  .cl-feat-visual.is-sign { padding: 28px 12px; border-radius: 28px; }
+  .cl-sign-live { zoom: 1; }
+}
+@media (max-width: 374px) { .cl-sign-live { zoom: 0.82; } }

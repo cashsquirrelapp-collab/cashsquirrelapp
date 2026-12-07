@@ -245,6 +245,9 @@
 .fx6-tick { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #FFFFFF; font-size: 12px; font-weight: 700; }
 .fx6-saved-title { margin-top: 10px; font-size: 14px; font-weight: 700; }
 .fx6-muted { font-size: 13px; line-height: 1.5; color: #6B6560; }
+/* two muted lines in a row: a line with a vowel below (กรุงไทย) over one with tone marks above (นี้) came 1.5px apart, under the
+   owner's no-touching rule; 2px between them keeps a clear gap at every zoom the chat is shown at */
+.fx6-muted + .fx6-muted { margin-top: 2px; }
 .fx6-link { display: flex; align-items: center; justify-content: center; height: 40px; font-size: 15px; font-weight: 600; color: #C24A16; }
 .fx6-pad { padding: 14px 18px 16px; display: flex; flex-direction: column; gap: 8px; }
 .fx6-text { font-size: 14px; line-height: 1.55; }
@@ -430,34 +433,76 @@
 @media (prefers-reduced-motion: reduce) { .fx6-paper, .fx6-sign-body, .fx6-typed, .fx6-ink { animation: none; stroke-dashoffset: 0; } }
 .pc6-new { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 999px; background: #E65F2B; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 1.6; vertical-align: 1px; }
 
-/* the stage on the kept landing (owner, 2026-12-08): ออก จด เตือน ตุน in one column on the left, the chat on the right */
+/* the stage on the kept landing (owner, 2026-12-08): ออก จด เตือน ตุน in one column on the left, the chat on the right.
+   Later the same day the column takes the room it has, and the topic showing opens to say what it is ("พื้นที่มีตั้งเยอะ
+   ขยับออกได้ ... เขียนเพิ่มเติมว่าอันนี้คืออะไร"); headings lighter (the owner's reference, fastwork.com/selling). */
 .cs6-split .cs6-stage-wrap { max-width: 1360px; padding: 28px 24px 0; }
-.cs6-split .cs6-stage { grid-template-columns: minmax(0, 1fr) 400px; gap: 72px; padding: 64px 96px 64px 72px; }
-.cs6-split .cs6-side.is-list { align-items: stretch; gap: 14px; max-width: 440px; justify-self: end; width: 100%; }
-.cs6-line-mark { display: flex; align-items: center; gap: 18px; margin: 0 0 18px; color: #FFFFFF; text-decoration: none; }
+.cs6-split .cs6-stage { grid-template-columns: minmax(0, 1fr) 400px; gap: 64px; padding: 64px 80px 64px 72px; }
+.cs6-split .cs6-side.is-list { align-items: stretch; gap: 12px; max-width: 620px; width: 100%; justify-self: center; }
+.cs6-line-mark { display: flex; align-items: center; gap: 20px; margin: 0 0 14px; color: #FFFFFF; text-decoration: none; }
 .cs6-line-mark > :first-child { flex: none; box-shadow: 0 16px 34px rgba(60, 20, 4, 0.28); }
-.cs6-line-mark span { font-family: 'Prompt', 'IBM Plex Sans Thai', sans-serif; font-size: 30px; font-weight: 700; line-height: 1.3; }
+.cs6-line-mark-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cs6-line-mark-text b { font-family: 'Prompt', 'IBM Plex Sans Thai', sans-serif; font-size: 28px; font-weight: 600; line-height: 1.35; }
+.cs6-line-mark-text small { font-size: 16px; line-height: 1.55; opacity: 0.9; }
 .cs6-line-mark:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 6px; border-radius: 26px; }
-.cs6-split .cs6-topic { position: relative; overflow: hidden; max-width: none; padding: 14px 18px 14px 14px; cursor: pointer; }
+/* a topic: the card is the item, the button is its top row, the words open under it */
+.cs6-split .cs6-item { position: relative; overflow: hidden; border-radius: 26px; border: 1px solid rgba(255, 255, 255, 0.55); background: rgba(255, 255, 255, 0.14); color: #FFFFFF;
+  box-shadow: 0 14px 30px rgba(90, 30, 8, 0.16); transition: background-color 0.25s, color 0.25s, border-color 0.25s, box-shadow 0.25s; }
+.cs6-split .cs6-item:hover { background: rgba(255, 255, 255, 0.22); }
+.cs6-split .cs6-item.is-on { background: #FFFFFF; border-color: #FFFFFF; color: #1C1917; box-shadow: 0 22px 44px rgba(90, 30, 8, 0.24); }
+.cs6-split .cs6-topic { max-width: none; padding: 14px 18px 14px 14px; border: 0; border-radius: 0; background: none; box-shadow: none; color: inherit; transform: none; cursor: pointer; }
+.cs6-split .cs6-topic:hover { background: none; }
+.cs6-split .cs6-topic:focus-visible { outline: 2px solid #FFFFFF; outline-offset: -5px; border-radius: 24px; }
+.cs6-split .cs6-item.is-on .cs6-topic:focus-visible { outline-color: #C24A16; }
 .cs6-split .cs6-topic-text { flex: 1; }
+.cs6-split .cs6-topic-word { font-size: 28px; font-weight: 600; }
+.cs6-split .cs6-topic-title { font-size: 14.5px; }
 .cs6-topic-go { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: rgba(255, 255, 255, 0.22); color: #FFFFFF; font-size: 13px; font-weight: 700; line-height: 1.4; white-space: nowrap; }
-.cs6-topic.is-on .cs6-topic-go { background: #FCE9DD; color: #C24A16; }
-.cs6-topic:hover .cs6-topic-go { background: rgba(255, 255, 255, 0.34); }
-.cs6-topic.is-on:hover .cs6-topic-go { background: #FCE9DD; }
+.cs6-topic-go svg { transition: transform 0.3s; }
+.cs6-item.is-on .cs6-topic-go { background: #F4F2F0; color: #1C1917; }
+.cs6-item.is-on .cs6-topic-go svg { transform: rotate(180deg); }
+.cs6-more { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.cs6-item.is-on .cs6-more { grid-template-rows: 1fr; }
+.cs6-more-in { min-height: 0; overflow: hidden; }
+.cs6-more-body { padding: 0 24px 22px 82px; }
+.cs6-more p, .cs6-detail p { margin: 0; color: #57524D; font-size: 15px; line-height: 1.65; }
+.cs6-more ul, .cs6-detail ul { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 10px 0 0; padding: 0; list-style: none; }
+.cs6-more li, .cs6-detail li { display: inline-flex; align-items: center; gap: 7px; color: #1C1917; font-size: 14px; font-weight: 600; line-height: 1.5; }
+.cs6-more li svg, .cs6-detail li svg { flex: none; color: #E65F2B; }
+.cs6-plan { display: inline-flex; margin-top: 12px; padding: 4px 12px; border-radius: 999px; background: #F2F1EF; color: #44403C; font-size: 13px; font-weight: 600; line-height: 1.5; }
+.cs6-detail { display: none; }
 .cs6-topic-bar { position: absolute; left: 0; bottom: 0; height: 4px; width: 100%; background: #E65F2B; transform-origin: left; animation: cs6-fill linear both; }
 @keyframes cs6-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-@media (prefers-reduced-motion: reduce) { .cs6-topic-bar { display: none; } }
+@media (prefers-reduced-motion: reduce) { .cs6-topic-bar { display: none; } .cs6-more, .cs6-topic-go svg, .cs6-split .cs6-item, .cs6-detail > div.is-on { transition: none; } }
 @media (max-width: 1099px) and (min-width: 900px) {
   .cs6-split .cs6-stage { gap: 32px; padding: 44px 36px; }
+  .cs6-line-mark { gap: 16px; }
+  .cs6-line-mark > :first-child { zoom: 0.8; }
+  .cs6-line-mark-text b { font-size: 24px; }
+  .cs6-line-mark-text small { font-size: 14.5px; }
+  .cs6-split .cs6-topic-word { font-size: 24px; }
+  .cs6-more-body { padding: 0 18px 18px 68px; }
 }
+/* phones: the four buttons 2×2, the words for the one showing under them, then the chat */
 @media (max-width: 899px) {
   .cs6-split .cs6-side.is-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-column: 1 / -1; gap: 10px; max-width: none; }
   .cs6-split .cs6-stage { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 18px 14px 20px; }
   .cs6-line-mark { grid-column: 1 / -1; justify-content: center; gap: 12px; margin: 6px 0 8px; }
   .cs6-line-mark > :first-child { zoom: 0.67; }
-  .cs6-line-mark span { font-size: 22px; }
+  .cs6-line-mark-text b { font-size: 21px; }
+  .cs6-line-mark-text small { font-size: 13.5px; line-height: 1.5; }
   .cs6-split .cs6-stage-wrap { padding: 28px 12px 0; }
-  .cs6-split .cs6-topic { padding: 10px 12px 12px; }
-  .cs6-topic-go { display: none; }
+  .cs6-split .cs6-item { border-radius: 20px; }
+  .cs6-split .cs6-topic { height: 100%; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 12px 12px; }
+  .cs6-split .cs6-topic:focus-visible { border-radius: 18px; }
+  .cs6-split .cs6-topic-word { font-size: 24px; }
+  .cs6-split .cs6-topic-title { font-size: 12.5px; }
+  .cs6-topic-go, .cs6-more { display: none; }
+  .cs6-detail { display: grid; grid-column: 1 / -1; }
+  /* the words that go leave at once and the new ones fade in, so two topics' words never show over each other */
+  .cs6-detail > div { grid-area: 1 / 1; visibility: hidden; opacity: 0; padding: 14px 16px 16px; border-radius: 20px; background: #FFFFFF; transition: none; }
+  .cs6-detail > div.is-on { visibility: visible; opacity: 1; transition: opacity 0.25s; }
+  .cs6-detail p { font-size: 14.5px; }
+  .cs6-detail li { font-size: 13.5px; }
   .cs6-split .cs6-chat { grid-column: 1 / -1; }
 }

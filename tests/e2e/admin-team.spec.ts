@@ -116,9 +116,10 @@ for (const size of [{ name: 'computer', width: 1440, height: 900 }, { name: 'iPa
     for (const name of ['ภาพรวม', 'รายได้ / Pro', 'กำไรและต้นทุน AI', 'จัดการระบบ', 'ทีมงานและโทเคน']) await expect(nav.getByRole('button', { name, exact: true })).toHaveCount(0);
     // Opens on ผู้ใช้งาน; the owner's buttons are not there.
     await expect(nav.getByRole('button', { name: 'ผู้ใช้งาน', exact: true })).toHaveAttribute('aria-current', 'page');
-    // Back office only (owner, 2026-11-04): the admin page is in the menu, unreleased pages are not.
+    // Back office only (owner, 2026-11-04): the admin page is in the menu, unreleased pages are not (เป้าหมาย is open to
+    // every plan since 2026-12-07, b0f5f8a, so it is in everyone's menu now).
     await expect(page.getByRole('button', { name: 'แดชบอร์ดแอดมิน', exact: true })).toBeVisible();
-    for (const name of ['เป้าหมาย', 'ทีม']) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+    for (const name of ['ทีม']) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
     await expect(page.getByTestId('admin-line-samples')).toHaveCount(0);
     await nav.getByRole('button', { name: 'รายบัญชี', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'พฤติกรรมรายบัญชี' })).toBeVisible();

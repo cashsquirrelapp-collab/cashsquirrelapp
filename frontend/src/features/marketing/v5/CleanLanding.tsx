@@ -15,12 +15,13 @@ import { DrawSVGPlugin } from 'gsap/DrawSVGPlugin';
 import { MotionPathPlugin } from 'gsap/MotionPathPlugin';
 import { Physics2DPlugin } from 'gsap/Physics2DPlugin';
 import { Draggable } from 'gsap/Draggable';
-import { Bell, BookOpen, FileCheck2, FolderArchive, Bug, Check, CircleHelp, Coins, FileText, Instagram, Lightbulb, Mail, Music2, NotebookPen, Plus, Wallet } from 'lucide-react';
+import { Bell, BookOpen, FileCheck2, FolderArchive, Bug, Check, CircleHelp, Coins, FileText, Instagram, Lightbulb, Mail, Music2, NotebookPen, Plus, ReceiptText, Smartphone, Wallet } from 'lucide-react';
 import { BrandLockup } from '../../../components/brand/BrandLogo';
 import { Mascot } from '../../../components/mascot/Mascot';
 import { LineLogo } from '../../../components/ui/LineLogo';
 import { GmailLogo } from '../../../components/ui/GmailLogo';
 import { PRO_REGULAR_MONTHLY, formatBaht, proPriceParts } from '../../../../../shared/proPricing';
+import { PLAN_LIMITS, spaceLabel } from '../../../../../shared/plans';
 import { monthPromoCountdown, useMonthPromoRunning } from '../../billing/promoNotice';
 import { currentLanguage } from '../../../i18n/currentLanguage';
 import { tr, trc, T } from '../../../i18n/tr';
@@ -36,9 +37,12 @@ import { useLightOnly } from './lightOnly';
 import { SafeData } from './TryLines';
 // TryLines (pick your job) and Capabilities (the rust band) were taken off on 2026-12-08: the chat stage says the same.
 import { ChatStage, Plans } from '../v6/ChatStageLanding';
+import { FeatureShowcase } from '../v6/FeatureShowcase';
 
 // The live chat and the A4 documents load only when their sections come near (they bring the app's chat and document code).
 const DocsLive = React.lazy(() => import('./DocsLive').then(module => ({ default: module.DocsLive })));
+// The client's sign-off link playing (v6/DocExamples.tsx, the app's own sign page and quotation drawing).
+const SignExample = React.lazy(() => import('../v6/DocExamples').then(module => ({ default: module.SignExample })));
 import type { PublicFeedbackKind } from '../../../../../shared/feedbackPublic';
 import './clean.css';
 
@@ -307,6 +311,20 @@ function LiveDocs() {
   );
 }
 
+/** The sign-off link playing: its drawing loads as it comes near, and it starts once it is on screen, so the visitor sees
+ * it from the first step (typing the name). */
+function LiveSign() {
+  const box = React.useRef<HTMLDivElement>(null);
+  const near = useNear(box, '600px 0px', true);
+  const seen = useNear(box, '0px 0px -25% 0px', true);
+  React.useEffect(() => { if (near) void import('../v6/DocExamples'); }, [near]);
+  return (
+    <div ref={box} className="cl-sign-live" role="img" aria-label={tr('ตัวอย่าง: ลูกค้าเปิดลิงก์ พิมพ์ชื่อ เซ็นบนจอ แล้วกดยืนยันใบเสนอราคา')}>
+      {seen ? <React.Suspense fallback={<div className="cl-sign-wait" />}><SignExample /></React.Suspense> : <div className="cl-sign-wait" />}
+    </div>
+  );
+}
+
 /** An element's place inside an ancestor, ignoring transforms (so it can be measured mid-animation). */
 function offsetIn(el: HTMLElement, root: HTMLElement) {
   let x = 0, y = 0;
@@ -407,6 +425,11 @@ export default function CleanLanding() {
         .set(q('.cl-screen.is-phone'), { opacity: 0 }, 1.2)
         .fromTo(deck, { scaleX: 0.25, autoAlpha: 0 }, { scaleX: 1, autoAlpha: 1, duration: 0.18, ease: 'power3.out' }, 1.16)
         .to({}, { duration: 0.16 }, 1.34);
+      // Leaving the pinned layout (the window made narrower or shorter): GSAP's revert leaves some values inline, the
+      // computer-sized frame and the words' -50% lift among them, which put the phone over its own words (owner's
+      // screenshot, 2026-12-08). Once the revert has run, the stacked layout gets its stylesheet values back.
+      const moved = [device, frame, deck, hero, ...q('.cl-island'), ...q('.cl-screen'), ...q('.cl-side'), ...q('.cl-side .cl-w'), ...q('.cl-tile'), ...q('.cl-notice'), ...snowfall];
+      return () => { window.requestAnimationFrame(() => gsap.set(moved, { clearProps: 'all' })); };
     });
 
     mm.add(MOTION, () => {
@@ -701,10 +724,25 @@ export default function CleanLanding() {
         <section className="cl-feat is-docs" aria-labelledby="cl-feat-docs">
           <div className="cl-feat-visual gl-feature-visual is-docs" data-rise><LiveDocs /></div>
           <div className="cl-feat-text">
-            <Tier>{tr('ฟรี 10 ใบต่อเดือน · Pro ไม่จำกัด')}</Tier>
+            <Tier>{tr('ฟรี {0} ใบต่อเดือน · Plus และ Pro ไม่จำกัด', PLAN_LIMITS.free.documentsPerMonth)}</Tier>
             <FeatureTitle id="cl-feat-docs" word={tr('ออก')} rest={tr('เอกสารต่อกัน\nได้ทันที')} />
             <p>{tr('ใบเสนอราคา → ใบแจ้งหนี้ → ใบเสร็จ จากงานเดียวกัน ข้อมูลลูกค้าเติมให้เอง')}</p>
           </div>
+        </section>
+
+        {/* the client's sign-off link, right after the documents (owner, 2026-12-08: "ส่งให้ลูกค้าแล้วก็สามารถเซ็นกลับมาได้
+            เอาแอนิเมชันนั้นมาใส่ด้วย"); free on every plan */}
+        <section className="cl-feat is-sign" aria-labelledby="cl-feat-sign">
+          <div className="cl-feat-text">
+            <Tier>{tr('ใช้ได้ทุกแพ็กเกจ')}</Tier>
+            <FeatureTitle id="cl-feat-sign" word={trc('feat', 'ส่ง')} rest={tr('ลิงก์ให้ลูกค้า\nเซ็นกลับมาได้')} />
+            <p>{tr('ลูกค้าเปิดลิงก์ได้ทันที ไม่ต้องสมัครหรือโหลดแอป พิมพ์ชื่อ เซ็นบนจอ แล้วกดยืนยัน ลายเซ็นขึ้นในใบเสนอราคา และในแอปของคุณทันที')}</p>
+            <span className="cl-feat-apps">
+              <span><Smartphone size={18} strokeWidth={2.2} aria-hidden="true" />{tr('เซ็นบนมือถือได้')}</span>
+              <span><ReceiptText size={18} strokeWidth={2.2} aria-hidden="true" />{tr('ใบแจ้งหนี้ ลูกค้ากดรับทราบได้')}</span>
+            </span>
+          </div>
+          <div className="cl-feat-visual is-sign" data-rise><LiveSign /></div>
         </section>
 
         {/* the month on a calendar, and the same money as a timeline (owner, 2026-10-29: both views) */}
@@ -721,7 +759,7 @@ export default function CleanLanding() {
             คุณก็เอาไปยื่นหรือเป็นหลักฐาน จบ"): drawn, not a screenshot */}
         <section className="cl-feat is-vault" aria-labelledby="cl-feat-vault">
           <div className="cl-feat-text">
-            <Tier>{tr('ฟรี 5 ไฟล์ · Pro ไม่จำกัด')}</Tier>
+            <Tier>{tr('พื้นที่ฟรี {0} · Plus {1} · Pro {2}', spaceLabel(PLAN_LIMITS.free.vaultBytes), spaceLabel(PLAN_LIMITS.plus.vaultBytes), spaceLabel(PLAN_LIMITS.pro.vaultBytes))}</Tier>
             <FeatureTitle id="cl-feat-vault" word={trc('feat', 'เก็บ')} rest={tr('เอกสารทั้งปี\nไว้ที่เดียว')} />
             {/* The owner's own sentence (2026-10-31). */}
             <p>{tr('ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ และสัญญา ทุกไฟล์จัดเก็บเป็นระเบียบ ผูกกับงานอัตโนมัติ ค้นหาง่าย ดาวน์โหลดพร้อมใช้ ไม่ต้องเสียเวลาตามหาเอกสารอีกต่อไป')}</p>
@@ -731,6 +769,17 @@ export default function CleanLanding() {
             </span>
           </div>
           <div className="cl-feat-visual gl-feature-visual is-vault" data-rise><VaultStory /></div>
+        </section>
+
+        {/* every feature, by topic, for visitors who want the details (owner, 2026-12-08: "ทำหมวดฟีเจอร์ต่างๆอีกมากมาย ...
+            โชว์ได้เต็มที่เลย แต่ว่าต้องทำเป็นหมวดไป") */}
+        <section id="cl-all" className="cl-all" aria-labelledby="cl-all-title">
+          <div className="cl-head">
+            <span className="cl-eyebrow">{tr('ฟีเจอร์ทั้งหมด')}</span>
+            <h2 id="cl-all-title" data-words aria-label={tr('ดูทุกอย่างที่เลขากระรอกทำได้')}><span aria-hidden="true"><Words text={tr('ดูทุกอย่างที่เลขากระรอกทำได้')} /></span></h2>
+            <p>{tr('เลือกหมวด แล้วกดแต่ละข้อเพื่อดูตัวอย่างจริง')}</p>
+          </div>
+          <FeatureShowcase />
         </section>
 
         {/* the problems (after the features since 2026-12-08: features first, prices near the end) */}

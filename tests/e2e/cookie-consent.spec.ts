@@ -39,9 +39,13 @@ for (const size of [{ name: 'computer', width: 1440, height: 900 }, { name: 'pho
   });
 }
 
+// The landing is Thai only since 2026-12-08, so the English banner is checked on the sign-in page, which follows the language.
 test('cookie banner: English when the page is in English', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('cashflow_language', 'en'));
-  await landing(page);
+  await page.route('**/*', route => (['127.0.0.1', 'localhost'].includes(new URL(route.request().url()).hostname) ? route.continue() : route.abort()));
+  await page.route('**/api/**', route => route.fulfill({ json: {} }));
+  await page.route('**/api/auth*', route => route.fulfill({ json: { session: null } }));
+  await page.goto('/login');
   const banner = page.getByRole('dialog', { name: 'This website uses cookies' });
   await expect(banner).toBeVisible();
   await expect(banner.getByRole('button', { name: 'Accept all' })).toBeVisible();

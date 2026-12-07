@@ -1,0 +1,112 @@
+import { expect, test, type Page } from '@playwright/test';
+import { PLAN_LIMITS, spaceLabel } from '../../shared/plans';
+import { textOverlapIssues } from './textOverlap';
+
+// The landing's features after the owner's review of 2026-12-08: the LINE chat stage takes its room and the topic showing
+// says in words what it is and which plans have it ("พื้นที่มีตั้งเยอะ ขยับออกได้ ... เขียนเพิ่มเติมว่าอันนี้คืออะไร"); the
+// client's sign-off link plays after the documents ("เอาแอนิเมชันนั้นมาใส่ด้วย"); and every feature, by topic, with a real
+// example ("ทำหมวดฟีเจอร์ต่างๆ ... ต้องทำเป็นหมวดไป"). What a plan gets comes from shared/plans.ts; no text is covered at any size.
+
+async function open(page: Page, width: number, height: number) {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/api/auth*', route => route.fulfill({ json: { session: null } }));
+  await page.route('**/api/public-stats', route => route.fulfill({ json: { signups: 18 } }));
+  await page.setViewportSize({ width, height });
+  await page.goto('/');
+  await page.evaluate(() => document.fonts.ready);
+}
+/** Brings a part to just under the floating bar. */
+async function bring(page: Page, selector: string, offset = 100) {
+  await page.locator(selector).first().waitFor({ state: 'attached' }); // the landing draws after its sign-in check
+  await page.evaluate(([sel, off]) => { const el = document.querySelector(sel)!; window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - Number(off)); }, [selector, offset] as const);
+  await page.waitForTimeout(500);
+}
+const fits = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+
+for (const [width, height] of [[1440, 900], [1024, 768], [768, 1024], [390, 844], [320, 568]] as const) {
+  test(`${width}×${height}: the stage says what each topic is, the chat follows the topic pressed, nothing covered`, async ({ page }) => {
+    await open(page, width, height);
+    const stage = page.locator('.cs6-split');
+    await bring(page, '.cs6-split .cs6-stage', 90);
+    await expect(stage.locator('.cs6-item')).toHaveCount(4);
+    await expect(stage.locator('.cs6-line-mark')).toContainText('เลขากระรอกใน LINE');
+    await expect(stage.locator('.cs6-line-mark')).not.toContainText('เชื่อม LINE ได้');
+    const topics = stage.locator('.cs6-topic');
+    await expect(topics.first()).toHaveAttribute('aria-expanded', 'true');
+    // computers and iPads: the words open inside the topic; phones: under the four buttons
+    const words = width >= 900 ? stage.locator('.cs6-item.is-on .cs6-more') : stage.locator('.cs6-detail > .is-on');
+    await expect(words).toBeVisible();
+    await expect(words).toContainText(`ฟรี ${PLAN_LIMITS.free.documentsPerMonth} ใบต่อเดือน · Plus และ Pro ไม่จำกัด`);
+    expect(await textOverlapIssues(page)).toEqual([]);
+    // จด: its words open, the first closes, the chat shows the slip saved
+    await topics.nth(1).click();
+    await expect(topics.nth(1)).toHaveAttribute('aria-expanded', 'true');
+    await expect(topics.first()).toHaveAttribute('aria-expanded', 'false');
+    await expect(words).toContainText(`อ่านรูปบิลหรือสลิปฟรี ${PLAN_LIMITS.free.billReadsPerMonth} ใบต่อเดือน`);
+    await expect(stage.locator('.cs6-chat')).toContainText('บันทึกรายจ่ายแล้ว');
+    expect(await textOverlapIssues(page)).toEqual([]);
+    // ตุน: the summary is Plus's and Pro's, its split into goals Pro's (send-monthly-report.ts)
+    await topics.nth(3).click();
+    await expect(words).toContainText('สรุปทุกเดือนใน Plus และ Pro · ปุ่มแบ่งเข้าเป้าหมายใน Pro');
+    await bring(page, '.cs6-split .cs6-chat', 90);
+    expect(await textOverlapIssues(page)).toEqual([]);
+    expect(await fits(page)).toBe(true);
+  });
+}
+
+for (const [width, height] of [[1440, 900], [1024, 768], [390, 844], [320, 568]] as const) {
+  test(`${width}×${height}: the sign-off link after the documents, on every plan, played to the signature, nothing covered`, async ({ page }) => {
+    await open(page, width, height);
+    const sign = page.locator('.cl-feat.is-sign');
+    await expect(sign.getByRole('heading', { level: 2 })).toHaveAccessibleName('ส่งลิงก์ให้ลูกค้าเซ็นกลับมาได้');
+    await expect(sign.locator('.cl-tier')).toHaveText('ใช้ได้ทุกแพ็กเกจ');
+    await bring(page, '.cl-feat-visual.is-sign', 110);
+    // without motion it shows its last step: the quotation signed
+    await expect(sign.locator('.fx6-sign-ok')).toContainText('ยืนยันแล้ว');
+    const panel = (await sign.locator('.cl-feat-visual').boundingBox())!, card = (await sign.locator('.fx6-sign').boundingBox())!;
+    expect(card.x >= panel.x && card.x + card.width <= panel.x + panel.width).toBe(true); // the page inside its panel
+    expect(await textOverlapIssues(page)).toEqual([]);
+    await bring(page, '.cl-feat.is-sign .cl-feat-text', 110);
+    expect(await textOverlapIssues(page)).toEqual([]);
+    expect(await fits(page)).toBe(true);
+  });
+}
+
+for (const [width, height] of [[1440, 900], [1024, 768], [390, 844], [320, 568]] as const) {
+  test(`${width}×${height}: every feature by topic, each line with its plans and a real example, nothing covered`, async ({ page }) => {
+    await open(page, width, height);
+    const all = page.locator('#cl-all');
+    await expect(all.getByRole('heading', { level: 2 })).toHaveAccessibleName('ดูทุกอย่างที่เลขากระรอกทำได้');
+    const topics = all.locator('.fs6-groups button');
+    await expect(topics).toHaveText(['จดรายรับรายจ่าย', 'เอกสาร', 'เตือนและตามเงิน', 'สรุปและภาษี']);
+    await expect(topics.first()).toHaveAttribute('aria-pressed', 'true');
+    const lines = all.locator('.fs6-list > li > button');
+    await expect(lines.first()).toHaveAttribute('aria-expanded', 'true');
+    await bring(page, '.fs6-groups', 100);
+    expect(await textOverlapIssues(page)).toEqual([]);
+    // จดรายรับรายจ่าย › the slip read: saved cards with their lines one under another
+    await lines.nth(1).click();
+    await expect(lines.nth(1)).toHaveAttribute('aria-expanded', 'true');
+    await bring(page, width >= 900 ? '.fs6-body' : '.fs6-list > li.is-on', 100);
+    expect(await textOverlapIssues(page)).toEqual([]);
+    // เอกสาร › คลังเก็บเอกสาร: each plan's space
+    await topics.nth(1).click();
+    await expect(lines).toHaveText([/ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ/, /ส่งลิงก์ให้ลูกค้าเซ็นยืนยัน/, /เอกสารใส่โลโก้และสีแบรนด์/, /คลังเก็บเอกสาร/]);
+    await lines.nth(3).click();
+    await expect(lines.nth(3)).toHaveAttribute('aria-expanded', 'true');
+    await expect(all.locator('.fs6-list > li.is-on .fs6-plans dd')).toHaveText([spaceLabel(PLAN_LIMITS.free.vaultBytes), spaceLabel(PLAN_LIMITS.plus.vaultBytes), spaceLabel(PLAN_LIMITS.pro.vaultBytes)]);
+    // the sign-off link: its example is the client's sign page
+    await lines.nth(1).click();
+    await expect(all.locator('.fx6-sign')).toBeVisible();
+    await bring(page, width >= 900 ? '.fs6-body' : '.fs6-list > li.is-on', 100);
+    expect(await textOverlapIssues(page)).toEqual([]);
+    // สรุปและภาษี › ผู้ช่วยภาษี is Pro's only
+    await topics.nth(3).click();
+    await lines.nth(2).click();
+    await expect(lines.nth(2)).toHaveAttribute('aria-expanded', 'true');
+    await expect(all.locator('.fs6-list > li.is-on .fs6-plans dl > div.is-no')).toHaveCount(2);
+    await bring(page, width >= 900 ? '.fs6-body' : '.fs6-list > li.is-on', 100);
+    expect(await textOverlapIssues(page)).toEqual([]);
+    expect(await fits(page)).toBe(true);
+  });
+}

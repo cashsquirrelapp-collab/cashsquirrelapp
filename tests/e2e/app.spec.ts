@@ -1,7 +1,7 @@
 import { test,expect } from '@playwright/test';
 import { textOverlapIssues } from './textOverlap';
 import { readFileSync } from 'node:fs';
-import { formatBaht, proPriceParts } from '../../shared/proPricing';
+import { formatBaht, plusPriceParts, proPriceParts } from '../../shared/proPricing';
 test.beforeEach(async({page})=>{
  await page.route('**/api/groups?*',route=>route.fulfill({json:{systemRole:'user',groups:[],invitations:[],total:0,page:0}}));
  // The browser suite is isolated from Supabase; profile calls must be mocked too.
@@ -40,8 +40,9 @@ test('refresh shows the branded skeleton until the account session is ready',asy
  await expect(page.locator('#app-splash .splash-mark')).toBeVisible();
  await expect(page.locator('#root [role="status"][aria-busy="true"]')).toContainText('กำลังโหลดข้อมูล กรุณารอสักครู่');
  releaseAuth();
- // the landing's start button opens /login, which signs in or signs up (no separate เข้าสู่ระบบ link since 2026-10-30)
- await expect(page.locator('.cl-hero a.cl-btn.is-big[href="/login"]')).toBeVisible();
+ // the landing's start button adds เลขากระรอก in LINE since 2026-12-08; เข้าสู่ระบบ is the bar's quiet link to /login
+ await expect(page.locator('.cl-hero a.cl-btn.is-big[href^="https://line.me/"]')).toBeVisible();
+ await expect(page.locator('.cl-bar a.cl-login-link[href="/login"]')).toBeVisible();
  await expect(page.locator('#app-splash')).toHaveCount(0,{timeout:6000});
 });
 
@@ -121,8 +122,8 @@ test('login and all feature tabs render after separation without browser errors'
  await page.route('**/api/data*',route=>route.fulfill({json:route.request().method()==='POST'?{ok:true}:{snapshot,versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2027-01-01T00:00:00Z'}}}));
  await page.route('**/api/groups?*',route=>route.fulfill({json:{systemRole:'user',groups:[],invitations:[],total:0,page:0}}));
  await page.goto('/');
- // the landing's start button goes to /login (it signs in too); the method chooser comes first, then the email form
- await page.locator('.cl-hero a.cl-btn.is-big').click();
+ // the bar's เข้าสู่ระบบ goes to /login (the start buttons open LINE since 2026-12-08); the method chooser comes first, then the email form
+ await page.locator('.cl-bar').getByRole('link',{name:'เข้าสู่ระบบ'}).click();
  await page.getByRole('button',{name:'ดำเนินการต่อด้วยอีเมล'}).click();
  await page.locator('input[type=email]').first().fill(user.email);
  await page.locator('input[type=password]').first().fill('test-password-123');
@@ -179,8 +180,9 @@ test('LIFF form loads under production CSP without inline handlers, and a draft 
 test('mobile login layout remains inside the viewport',async({page})=>{
  await page.route('**/api/auth',route=>route.fulfill({json:{session:null}}));
  await page.setViewportSize({width:390,height:844});await page.goto('/');
- // the SaaS landing (2026-10-20): its sign-up links go to /login
- const start=page.locator('.cl-hero').getByRole('link',{name:/^เริ่มใช้ฟรี/}).first();
+ // the landing's start buttons open LINE since 2026-12-08; accounts made on the web come in by the bar's เข้าสู่ระบบ
+ await expect(page.locator('.cl-hero').getByRole('link',{name:/เพิ่มเพื่อนใน LINE/}).first()).toHaveAttribute('href',/^https:\/\/line\.me\//);
+ const start=page.locator('.cl-bar').getByRole('link',{name:'เข้าสู่ระบบ'});
  await expect(start).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await start.click();
@@ -1127,8 +1129,11 @@ test('กำไรสุทธิ opens the monthly statement without the curren
 });
 
 // The landing since 2026-10-29 is the clean liquid-glass page (features/marketing/v5); the earlier pages are kept in the
-// repository but no longer shown, so these check the page people see now.
-test('landing: the hero says what the app does and starts free at once; the page reads no account data',async({page})=>{
+// repository but no longer shown, so these check the page people see now. Its parts as of 2026-12-08 (the owner took out the
+// chat, reminder, spending and profit parts and the start-free block; the stage, the sign-off link and every feature by topic
+// came in):
+const LANDING_HEADINGS=['ครบจบในแอปเดียว','ออกเอกสารต่อกัน','ส่งลิงก์ให้ลูกค้าเซ็นกลับมาได้','เงินจะเข้าเท่าไร','เก็บเอกสารทั้งปีไว้ที่เดียว','ดูทุกอย่างที่เลขากระรอกทำได้','แค่รับงานก็เหนื่อยพอแล้ว','วันละไม่ถึง','คำถามที่พบบ่อย'];
+test('landing: the hero says what the app does and opens LINE at once; the page reads no account data',async({page})=>{
  const api:string[]=[];
  page.on('request',r=>{const u=new URL(r.url());if(u.pathname.startsWith('/api/'))api.push(`${r.method()} ${u.pathname}`);});
  await page.route('**/api/auth',route=>route.fulfill({json:{session:null}}));
@@ -1136,21 +1141,24 @@ test('landing: the hero says what the app does and starts free at once; the page
  const h1=page.getByRole('heading',{level:1});
  await expect(h1).toContainText('ตั้งแต่รับงาน จนถึงรับเงิน'); // the headline since 2026-10-29
  await expect(h1).toContainText('เลขากระรอก');
- const start=page.locator('#top').getByRole('link',{name:/เริ่มใช้ฟรี/});
+ // the start button adds เลขากระรอก in LINE (2026-12-08), in a new tab
+ const start=page.locator('#top').getByRole('link',{name:/เพิ่มเพื่อนใน LINE/});
  await expect(start).toBeInViewport(); // no intro to sit through
+ await expect(start).toHaveAttribute('href',/^https:\/\/line\.me\//);
+ await expect(start).toHaveAttribute('target','_blank');
  await expect(page.getByRole('dialog')).toHaveCount(0);
- for(const name of ['แค่รับงานก็เหนื่อยพอแล้ว','วันละไม่ถึง','เริ่มฟรี','ครบจบในแอปเดียว','คุยกับเลขา','เตือนก่อนลืม','ออกเอกสารต่อกัน','เงินจะเข้าเท่าไร','รู้กำไรจริง','คำถามที่พบบ่อย'])await expect(page.getByRole('heading',{name:new RegExp(name)})).toBeVisible();
+ for(const name of LANDING_HEADINGS)await expect(page.getByRole('heading',{name:new RegExp(name)})).toBeVisible();
  // every picture is described, or marked as decoration
  expect(await page.locator('main img:not([alt])').count()).toBe(0);
- // the Pro price is the one the app sells today, with its payment fee
- const parts=proPriceParts('month');
+ // Free, Plus and Pro (since 2026-11-16) at the prices the app sells today; the payment fee is shown before paying
  const pricing=page.locator('#pricing');
- await expect(pricing).toContainText(formatBaht(parts.price));
- await expect(pricing).toContainText(`+ ค่าธรรมเนียมชำระเงิน ${formatBaht(parts.fee)} · ยอดชำระ ${formatBaht(parts.total)}`);
+ await expect(pricing).toContainText(formatBaht(proPriceParts('month').price));
+ await expect(pricing).toContainText(formatBaht(plusPriceParts('month').price));
+ await expect(pricing).toContainText('ราคายังไม่รวมค่าธรรมเนียมชำระเงิน');
  await expect(pricing).not.toContainText('฿149');
  expect(api.filter(a=>a!=='GET /api/auth'&&a!=='GET /api/public-stats')).toEqual([]); // the page reads no account data and writes nothing (the signup total is only a number)
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- await start.click();
+ await page.locator('.cl-bar').getByRole('link',{name:'เข้าสู่ระบบ'}).click();
  await expect(page).toHaveURL(/\/login$/);
  await expect(page.getByTestId('auth-method-chooser')).toBeVisible();
 });
@@ -1159,13 +1167,12 @@ test('landing without motion: every section, its pictures and the questions are 
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.route('**/api/auth',route=>route.fulfill({json:{session:null}}));
  await page.goto('/');
- for(const name of ['แค่รับงานก็เหนื่อยพอแล้ว','วันละไม่ถึง','เริ่มฟรี','ครบจบในแอปเดียว','คุยกับเลขา','เตือนก่อนลืม','ออกเอกสารต่อกัน','เงินจะเข้าเท่าไร','รู้กำไรจริง','คำถามที่พบบ่อย','ตั้งแต่วันนี้'])await expect(page.getByRole('heading',{name:new RegExp(name)})).toBeVisible();
+ for(const name of [...LANDING_HEADINGS,'ตั้งแต่วันนี้'])await expect(page.getByRole('heading',{name:new RegExp(name)})).toBeVisible();
  // the motions show where they end, each one described as a picture
- for(const name of [/ใครยังไม่จ่าย/,/แจ้งเตือนเข้า LINE/,/ใบเสนอราคา ใบแจ้งหนี้ และใบเสร็จ/,/ปฏิทินเดือนตุลาคม/,/จดรายจ่ายเดือนตุลาคม/])await expect(page.getByRole('img',{name})).toBeVisible();
- await expect(page.getByRole('img',{name:'การ์ดเตือนรับเงินใน LINE'})).toBeVisible();
+ for(const name of [/ใบเสนอราคา ใบแจ้งหนี้ และใบเสร็จ/,/ลูกค้าเปิดลิงก์ พิมพ์ชื่อ เซ็นบนจอ/,/ปฏิทินเดือนตุลาคม/,/เก็บเข้าคลังเอกสาร/])await expect(page.getByRole('img',{name})).toBeVisible();
  await expect(page.getByText('เริ่มใช้งานฟรีได้ไหม?')).toBeVisible();
  expect(await page.locator('main img').count()).toBeGreaterThan(5);
- await expect(page.locator('#top').getByRole('link',{name:/เริ่มใช้ฟรี/})).toBeVisible();
+ await expect(page.locator('#top').getByRole('link',{name:/เพิ่มเพื่อนใน LINE/})).toBeVisible();
 });
 
 test('landing on a phone: the page stays inside the screen from top to bottom',async({page})=>{
@@ -1173,7 +1180,7 @@ test('landing on a phone: the page stays inside the screen from top to bottom',a
  await page.setViewportSize({width:390,height:844});
  await page.goto('/');
  await expect(page.getByRole('heading',{level:1})).toBeInViewport();
- await expect(page.locator('#top').getByRole('link',{name:/เริ่มใช้ฟรี/})).toBeInViewport();
+ await expect(page.locator('#top').getByRole('link',{name:/เพิ่มเพื่อนใน LINE/})).toBeInViewport();
  const total=await page.evaluate(()=>document.documentElement.scrollHeight);
  for(let y=0;y<total;y+=Math.round(total/14)){
   await page.evaluate(top=>window.scrollTo(0,top),y);

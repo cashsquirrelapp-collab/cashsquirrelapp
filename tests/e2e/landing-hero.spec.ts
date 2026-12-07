@@ -49,14 +49,13 @@ test('the hero: the new headline, no copy line under it, and the launch countdow
 // Owner, 2026-12-01 (design A): once the countdown had gone the first screen looked empty. The phone now stands right
 // under the words, and the cards gather round it, clear of the words, the phone and each other, as they move.
 for (const { width, height } of [{ width: 1200, height: 700 }, { width: 1280, height: 640 }, { width: 1440, height: 800 }, { width: 1920, height: 1080 }, { width: 1024, height: 768 }, { width: 1024, height: 1366 }]) {
-  for (const english of [false, true]) test(`after the launch, ${width}×${height}${english ? ' English' : ''}: the phone right under the words, nothing covering anything`, async ({ page }) => {
+  test(`after the launch, ${width}×${height}: the phone right under the words, nothing covering anything`, async ({ page }) => {
     await page.route('**/api/auth*', route => route.fulfill({ json: { session: null } }));
     await page.route('**/api/public-stats', route => route.fulfill({ json: { signups: 68, countedAt: new Date(FULL_LAUNCH_AT).toISOString() } }));
     await page.clock.install({ time: FULL_LAUNCH_AT + 3_600_000 });
     await page.setViewportSize({ width, height });
     await page.goto('/');
     await page.locator('.cl-cta').waitFor();
-    if (english) await page.locator('.cl-lang').first().click();
     await page.clock.runFor(6000); // the arrival is over; the cards bob and the button may wiggle
     const look = await page.evaluate(() => {
       const boxes = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].map(node => ({ name: node.className, box: node.getBoundingClientRect() })).filter(item => item.box.width > 0);
@@ -126,31 +125,20 @@ test('the problems: เคยเป็นแบบนี้ไหม? and the ow
   expect(await textOverlapIssues(page)).toEqual([]);
 });
 
-test('the chat with เลขา is the app\'s own screen drawn live: the sample conversation, nothing sent anywhere', async ({ page }) => {
+// The chat, reminder and spending pages and the rust band of nine cards went on 2026-12-08 (owner: say each thing once): the
+// LINE chat stage (ออก จด เตือน ตุน) shows them, with every feature by topic further down (landing-stage.spec.ts).
+test('the features: the chat stage first, the documents as the app\'s own A4 sheets, each page with its plan; nothing sent anywhere', async ({ page }) => {
   const api: string[] = [];
   page.on('request', request => { const url = new URL(request.url()); if (url.pathname.startsWith('/api/')) api.push(`${request.method()} ${url.pathname}`); });
   await open(page, { width: 1440, height: 900 });
-  const chat = page.locator('.cl-feat.is-chat');
-  await chat.scrollIntoViewIfNeeded();
-  // without motion the whole sample conversation is there at once: three questions, three answers
-  await expect(chat.locator('.cl-chatlive .asx-msg')).toHaveCount(6);
-  await expect(chat.locator('.cl-chatlive')).toContainText('ยังไม่ได้รับ 2 งาน รวม ฿12,500 ครับ');
-  await expect(chat.locator('.cl-chatlive')).toContainText('สรุปเดือนตุลาคม 2569 ครับ');
-  // written as the real เลขา writes: bold labels, no stray asterisks
-  await expect(chat.locator('.cl-chatlive strong').first()).toHaveText('คุณเอ:');
-  await expect(chat.locator('.cl-chatlive .asx-msg')).not.toContainText(['**']);
-  await expect(chat.locator('.cl-chatlive-stage')).toHaveAttribute('inert', '');
-  await expect(chat.getByRole('img', { name: /ถามเลขาว่าใครยังไม่จ่าย/ })).toBeVisible();
-  await expect(chat.locator('video')).toHaveCount(0);
-  // the plans: Pro for the chat and the reminder, Free for documents (10 a month) and the calendar
-  await expect(chat.locator('.cl-tier')).toHaveText('KRAROK PRO');
-  await expect(page.locator('.cl-feat.is-remind .cl-tier')).toHaveText('KRAROK PRO');
-  await expect(page.locator('.cl-feat.is-docs .cl-tier')).toHaveText('ฟรี 10 ใบต่อเดือน · Pro ไม่จำกัด');
-  await expect(page.locator('.cl-feat.is-calendar .cl-tier')).toHaveText('ใช้ฟรี');
   await expect(page.getByRole('heading', { name: 'ครบจบในแอปเดียว' })).toBeVisible();
+  await expect(page.locator('#cl-features .cs6-stage')).toHaveCount(1);
+  await expect(page.locator('.cl-feat.is-chat, .cl-feat.is-remind, .cl-feat.is-expense, .cap, .cl-jobs')).toHaveCount(0);
   // no legend line under the heading (taken out, owner 2026-10-30); each feature carries its own label
   await expect(page.locator('#cl-features')).not.toContainText('คือฟีเจอร์ในแพ็กเกจ Pro');
-  await expect(page.locator('#cl-features .cl-tier')).toHaveCount(0);
+  await expect(page.locator('.cl-feat.is-docs .cl-tier')).toHaveText('ฟรี 10 ใบต่อเดือน · Plus และ Pro ไม่จำกัด');
+  await expect(page.locator('.cl-feat.is-sign .cl-tier')).toHaveText('ใช้ได้ทุกแพ็กเกจ');
+  await expect(page.locator('.cl-feat.is-calendar .cl-tier')).toHaveText('ใช้ฟรี');
   // the documents are the app's own A4 sheets, not pictures
   const docs = page.locator('.cl-feat.is-docs');
   await docs.scrollIntoViewIfNeeded();
@@ -159,38 +147,4 @@ test('the chat with เลขา is the app\'s own screen drawn live: the sample
   await expect(docs.locator('.gl-doc > img')).toHaveCount(0);
   // the page reads only who is signed in and the signup total
   expect(api.filter(call => call !== 'GET /api/auth' && call !== 'GET /api/public-stats')).toEqual([]);
-});
-
-test('the reminder shows the real LINE and Gmail logos in its chips; on a phone the chat is a phone in the page, its words where the app puts them', async ({ page }) => {
-  await open(page, { width: 390, height: 844 });
-  const chips = page.locator('.cl-feat.is-remind .cl-feat-apps');
-  await chips.scrollIntoViewIfNeeded();
-  const logos = await chips.locator('svg').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().width));
-  expect(logos).toHaveLength(2);
-  expect(logos.every(width => width >= 10)).toBe(true); // the logos themselves, not empty squares
-  const chat = page.locator('.cl-feat.is-chat');
-  await chat.scrollIntoViewIfNeeded();
-  await expect(chat.locator('.cl-chatlive .asx-msg')).toHaveCount(6);
-  const shot = (await chat.locator('.cl-chatshot').boundingBox())!;
-  expect(shot.width).toBeLessThanOrEqual(280);
-  expect(await chat.locator('.cl-chatlive-stage').evaluate(node => getComputedStyle(node).textAlign)).toBe('left');
-});
-
-test('เลขาคนเดียว ทำได้ขนาดนี้: nine cards, each with its plan, on one rust band; the old jobs strip is gone', async ({ page }) => {
-  for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
-    await open(page, size);
-    await expect(page.locator('.cl-jobs')).toHaveCount(0);
-    const band = page.locator('.cap');
-    await band.scrollIntoViewIfNeeded();
-    await expect(band.getByRole('heading', { level: 2 })).toHaveText('เลขาคนเดียว ทำได้ขนาดนี้');
-    await expect(band.locator('.cap-card')).toHaveCount(9);
-    await expect(band.locator('.cap-card .cap-plan')).toHaveCount(9);
-    await expect(band.locator('.cap-plan.is-pro')).toHaveCount(4);
-    expect(await band.locator('.cap-in').evaluate(node => getComputedStyle(node).backgroundColor)).toBe('rgb(166, 63, 27)');
-    await page.waitForTimeout(3200); // the one play-through ends on its last frame
-    await expect(band.locator('.cap-confirm')).toHaveCSS('opacity', '1');
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    expect(overflow).toBeLessThanOrEqual(0);
-    expect(await textOverlapIssues(page)).toEqual([]);
-  }
 });

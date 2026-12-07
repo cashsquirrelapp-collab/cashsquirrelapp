@@ -1,0 +1,65 @@
+/* Every feature, by topic (FeatureShowcase.tsx, owner 2026-12-08). The reference's showcase (fastwork.com/selling): plain
+   lines on the left, the chosen one larger and dark; one large example on the right, on the stage's orange. */
+.fs6 { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+.fs6-groups { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 40px auto 0; }
+.fs6-groups button { display: inline-flex; align-items: center; min-height: 46px; padding: 0 20px; border: 1px solid #E7E3DF; border-radius: 999px; background: #FFFFFF; color: #57524D;
+  font: inherit; font-size: 15.5px; font-weight: 600; line-height: 1.45; cursor: pointer; transition: background-color 0.2s, border-color 0.2s, color 0.2s; }
+.fs6-groups button:hover { border-color: #CFC8C1; color: #1C1917; }
+.fs6-groups button.is-on { border-color: #1C1917; background: #1C1917; color: #FFFFFF; }
+.fs6-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(420px, 500px); gap: 64px; align-items: start; margin-top: 44px; }
+.fs6-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid #ECE8E4; }
+.fs6-list > li { border-bottom: 1px solid #ECE8E4; }
+.fs6-list > li > button { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; padding: 22px 4px; border: 0; background: none; color: #A39D97;
+  font: inherit; font-size: 22px; font-weight: 500; line-height: 1.45; text-align: left; cursor: pointer; scroll-margin-top: 96px; transition: color 0.2s; }
+.fs6-list > li > button:hover { color: #57524D; }
+.fs6-list li.is-on > button { color: #1C1917; font-size: 26px; font-weight: 600; }
+.fs6-list > li > button svg { flex: none; color: #CFC8C1; transition: transform 0.3s, color 0.2s; }
+.fs6-list li.is-on > button svg { transform: rotate(180deg); color: #1C1917; }
+.fs6-more { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.fs6-list li.is-on .fs6-more { grid-template-rows: 1fr; }
+.fs6-more-in { min-height: 0; overflow: hidden; }
+.fs6-more-body { padding: 0 4px 26px; }
+.fs6-more-body > p { margin: 0; max-width: 540px; color: #57524D; font-size: 16.5px; line-height: 1.7; }
+.fs6-plans { margin-top: 18px; }
+.fs6-plans-label { display: block; color: #8A847E; font-size: 13px; font-weight: 600; line-height: 1.5; }
+.fs6-plans dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-width: 540px; margin: 8px 0 0; }
+.fs6-plans dl > div { min-width: 0; padding: 10px 14px; border-radius: 14px; background: #F7F6F5; }
+.fs6-plans dt { color: #8A847E; font-size: 12.5px; font-weight: 600; line-height: 1.5; }
+.fs6-plans dd { display: flex; align-items: center; gap: 5px; margin: 2px 0 0; color: #1C1917; font-size: 15px; font-weight: 600; line-height: 1.45; }
+.fs6-plans dd svg { flex: none; color: #1D7347; }
+.fs6-plans .is-no dd { color: #A8A29E; }
+.fs6-plans .is-no dd svg { color: #A8A29E; }
+.fs6-stage { display: grid; place-items: center; height: 660px; overflow: hidden; border-radius: 36px; box-shadow: 0 30px 60px rgba(176, 62, 14, 0.2);
+  background: radial-gradient(rgba(255, 255, 255, 0.13) 1.6px, transparent 1.7px) 0 0 / 22px 22px, linear-gradient(150deg, #B03E0E 0%, #C64917 50%, #E4612B 100%); animation: fs6-fade 0.3s ease-out; }
+@media (min-width: 900px) { .fs6-stage .fx6-phone { zoom: 0.8; } }
+@keyframes fs6-fade { from { opacity: 0.4; } }
+.fs6-extra { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin-top: 44px; }
+.fs6-extra-label { color: #8A847E; font-size: 14.5px; font-weight: 600; line-height: 1.5; }
+.fs6-chip { display: inline-flex; align-items: center; gap: 8px; padding: 7px 16px 7px 12px; border-radius: 999px; background: #F7F6F5; color: #1C1917; font-size: 14.5px; font-weight: 600; line-height: 1.5; }
+.fs6-chip svg { flex: none; color: #E65F2B; }
+@media (prefers-reduced-motion: reduce) { .fs6-more, .fs6-list > li > button svg { transition: none; } .fs6-stage { animation: none; } }
+@media (max-width: 1099px) and (min-width: 900px) {
+  .fs6-body { grid-template-columns: minmax(0, 1fr) 420px; gap: 36px; }
+  .fs6-list > li > button { font-size: 19px; padding: 18px 2px; }
+  .fs6-list li.is-on > button { font-size: 22px; }
+  .fs6-more-body > p { font-size: 15.5px; }
+}
+/* phones: the topics scroll sideways, the example opens under the line chosen */
+@media (max-width: 899px) {
+  .fs6 { padding: 0 16px; }
+  .fs6-groups { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; margin: 28px -16px 0; padding: 2px 16px 6px; scrollbar-width: none; }
+  .fs6-groups::-webkit-scrollbar { display: none; }
+  .fs6-groups button { flex: none; min-height: 42px; padding: 0 16px; font-size: 14.5px; }
+  .fs6-body { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 20px; }
+  .fs6-list > li > button { padding: 18px 2px; font-size: 18px; }
+  .fs6-list li.is-on > button { font-size: 20px; }
+  .fs6-more { transition: none; }
+  .fs6-more-body { padding: 0 2px 22px; }
+  .fs6-more-body > p { font-size: 15px; }
+  .fs6-plans dl > div { padding: 9px 10px; }
+  .fs6-plans dd { font-size: 13.5px; }
+  .fs6-stage.is-inline .fx6-phone { zoom: 0.74; }
+  .fs6-stage.is-inline { height: auto; min-height: 0; margin-top: 18px; padding: 24px 12px; border-radius: 26px; box-shadow: none; }
+  .fs6-extra { justify-content: flex-start; margin-top: 30px; }
+  .fs6-extra-label { width: 100%; }
+}

@@ -159,11 +159,13 @@ test('English phone: the tools menu, quick actions and sheets show no Thai', asy
   expect([...found]).toEqual([]);
 });
 
-test('English: the sign-in page and the landing page show no Thai', async ({ page }) => {
+// The landing is Thai only since 2026-12-08 (owner: "ภาษาไทยก็ได้ เอาภาษาอังกฤษออกเลย"; landing-language.spec.ts), so in English
+// only the sign-in page is checked.
+test('English: the sign-in page shows no Thai', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('cashflow_language', 'en'));
   await page.route('**/*', route => (['127.0.0.1', 'localhost'].includes(new URL(route.request().url()).hostname) ? route.continue() : route.abort()));
   await page.route('**/api/auth*', route => route.fulfill({ status: 401, json: { error: 'กรุณาเข้าสู่ระบบ' } }));
-  for (const path of ['/', '/login']) {
+  for (const path of ['/login']) {
     await page.goto(noRadar(path));
     await page.waitForTimeout(500);
     expect(await thaiLines(page), `Thai text on ${path}`).toEqual([]);

@@ -102,7 +102,7 @@ export const FEATURES: Record<FeatureKey, Feature> = {
       <Bot at="08:05" plain><div className="fx6-says-text">{tr('สวัสดีครับ คุณลูกค้าตัวอย่าง A ขอตามเรื่องค่างาน "ถ่ายภาพสินค้า" 4,500 บาทหน่อยนะครับ ครบกำหนดไปเมื่อวันที่ 5 ธ.ค. 2569\nถ้าโอนแล้ว รบกวนส่งสลิปให้ด้วยนะครับ จะได้บันทึกไว้ ขอบคุณมากครับ')}</div></Bot>
     </>),
   },
-  monthly: { title: 'สรุปเงินทุกเดือน', about: 'สิ้นเดือนเลขาส่งสรุปกำไรขาดทุนมาให้ใน LINE ว่าเดือนนี้เหลือเท่าไหร่ และแบ่งกำไรเข้าเป้าหมายที่ตั้งไว้ได้ในปุ่มเดียว', row: 'สรุปเงินทุกเดือน', values: { free: L.free.proReminders, plus: L.plus.proReminders, pro: L.pro.proReminders }, example: scene('month') },
+  monthly: { title: 'สรุปเงินทุกเดือน', about: 'ทุกต้นเดือน เลขาส่งสรุปรายรับ รายจ่าย และกำไรของเดือนที่ผ่านมาให้ใน LINE ส่วนแพ็กเกจ Pro แบ่งกำไรเข้าเป้าหมายที่ตั้งไว้ได้ในปุ่มเดียว', row: 'สรุปเงินทุกเดือน', values: { free: L.free.proReminders, plus: L.plus.proReminders, pro: L.pro.proReminders }, example: scene('month') },
   slipPro: {
     title: 'บิลและสลิปไม่จำกัด', about: 'เดือนที่งานเยอะ ส่งรูปมาทีละหลายใบได้ไม่ต้องนับ เลขาอ่านทุกใบ แยกบันทึกเป็นรายการ และแนบรูปไว้กับแต่ละรายการให้', ...billRow,
     example: chat(<>

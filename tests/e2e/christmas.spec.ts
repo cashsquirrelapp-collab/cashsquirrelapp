@@ -67,8 +67,9 @@ for (const { width, height } of [{ width: 1440, height: 800 }, { width: 1200, he
     await expect(page.locator('.xm-land')).toBeAttached();
     expect(await covered(page, '.xm-l-santa, .xm-l-gift, .xm-l-tree', '.cl-hero .cl-w, .cl-hero .cl-btn-label, .cl-signups-count')).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.locator('.cl-hero .cl-btn.is-big').click();
-    await expect(page).toHaveURL(/\/login/);
+    // the start button adds เลขากระรอก in LINE since 2026-12-08, in a new tab
+    await expect(page.locator('.cl-hero .cl-btn.is-big')).toHaveAttribute('href', /^https:\/\/line\.me\//);
+    await expect(page.locator('.cl-hero .cl-btn.is-big')).toHaveAttribute('target', '_blank');
   });
 }
 

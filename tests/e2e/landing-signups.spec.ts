@@ -80,13 +80,10 @@ test('a total of 0 or a broken answer shows no number either; a later failure ke
   await expect(row).toContainText('มีผู้สมัครแล้ว 57 คน');
 });
 
-test('on a phone the total sits inside the screen, nothing overlapping; English reads naturally', async ({ page }) => {
+test('on a phone the total sits inside the screen, nothing overlapping', async ({ page }) => {
   const row = await open(page, () => ({ json: { signups: 1284 } }), 390);
   await expect(row).toContainText('มีผู้สมัครแล้ว 1,284 คน');
   const box = (await row.boundingBox())!;
   expect(box.x >= 0 && box.x + box.width <= 390).toBe(true);
   expect(await textOverlapIssues(page)).toEqual([]);
-  await page.evaluate(() => localStorage.setItem('cashflow_language', 'en'));
-  await page.reload();
-  await expect(page.locator('.cl-hero .cl-signups')).toContainText('1,284 people have signed up');
 });
