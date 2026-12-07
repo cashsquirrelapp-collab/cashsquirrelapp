@@ -339,7 +339,7 @@
 .fx6-doc-total { display: flex; justify-content: space-between; margin-top: 8px; padding: 6px 8px; border-radius: 4px; background: color-mix(in srgb, var(--doc) 10%, #FFFFFF); }
 .fx6-doc-total b { color: var(--doc); }
 
-@media (min-width: 900px) { .fx6-stage { min-height: min(626px, calc(100vh - 48px)); } .fx6-docs, .fx6-app, .fx6-sheet { zoom: 1.12; } .fx6-docs { zoom: 1.35; } }
+@media (min-width: 900px) { .fx6-stage { min-height: min(626px, calc(100vh - 48px)); } .fx6-app { zoom: 1.04; } }
 @media (prefers-reduced-motion: reduce) { .fx6-overlay, .fx6-panel, .fx6-stage { animation: none; } }
 @media (max-width: 899px) {
   .fx6-overlay { padding: 0; place-items: end stretch; }
