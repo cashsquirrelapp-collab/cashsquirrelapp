@@ -7,6 +7,7 @@ import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { PLAN_LIMITS, spaceLabel, type PlanTier } from '../../../../../shared/plans';
 import { tr } from '../../../i18n/tr';
 import { LineChatWindow } from './LineChatWindow';
+import { Ask, Big, Bot, Btn, CI, Head, KV, Me, Rule, Saved } from './lineParts';
 
 export type FeatureKey = 'chat' | 'records' | 'slip' | 'docs' | 'brand' | 'remind' | 'chase' | 'monthly' | 'slipPro' | 'tax' | 'report' | 'import' | 'vault';
 /** The examples in the order of each plan's lines in shared/planPitch.ts (paid plans' "ทุกอย่างใน … และ" has none). */
@@ -22,28 +23,6 @@ const L = PLAN_LIMITS;
 const count = (value: number | null, unit: string): Value => (value === null ? 'ไม่จำกัด' : `${value} ${unit}`);
 const billRow = { row: 'บิลหรือสลิปที่เลขาอ่านให้', values: { free: count(L.free.billReadsPerMonth, 'ใบ/เดือน'), plus: count(L.plus.billReadsPerMonth, 'ใบ/เดือน'), pro: count(L.pro.billReadsPerMonth, 'ใบ/เดือน') } };
 const remindRow = { row: 'เตือนทุกเช้าใน LINE', values: { free: L.free.dailyReminders, plus: L.plus.dailyReminders, pro: L.pro.dailyReminders } };
-
-/* ---------- pieces drawn as LINE draws them ---------- */
-const time = (text: string) => <span className="fx6-time">{text}</span>;
-function Me({ children, at }: { children: React.ReactNode; at: string }) {
-  return <div className="fx6-me"><span className="fx6-time">{tr('อ่านแล้ว')}<br />{at}</span><div className="fx6-bubble">{children}</div></div>;
-}
-function Bot({ children, at, width = 300 }: { children: React.ReactNode; at: string; width?: number }) {
-  return <div className="fx6-bot"><img src="/landing-v6/profile.png" alt="" className="fx6-avatar" /><div className="fx6-card" style={{ width }}>{children}</div>{time(at)}</div>;
-}
-function Saved({ tone, label, kind, title, lines }: { tone: string; label: string; kind: string; title: string; lines: string[] }) {
-  return (
-    <div className="fx6-saved">
-      <div className="fx6-bar" style={{ background: tone }} />
-      <div className="fx6-saved-body">
-        <div className="fx6-saved-head"><span className="fx6-tick" style={{ background: tone }}>✓</span><b style={{ color: tone }}>{label}</b><span>{kind}</span></div>
-        <div className="fx6-saved-title">{title}</div>
-        {lines.map(text => <div key={text} className="fx6-muted">{text}</div>)}
-        <div className="fx6-link">{tr('แก้ไข')}</div>
-      </div>
-    </div>
-  );
-}
 
 /* ---------- pieces drawn after the app ---------- */
 function AppWindow({ title, children }: { title: string; children: React.ReactNode }) {
@@ -76,9 +55,9 @@ export const FEATURES: Record<FeatureKey, Feature> = {
     row: 'คุยกับเลขาใน LINE', values: { free: true, plus: true, pro: true },
     example: chat(<>
       <Me at="12:20">{tr('ค่าข้าวกับลูกค้า 240')}</Me>
-      <Bot at="12:20"><Saved tone="#B3261E" label={tr('บันทึกรายจ่ายแล้ว')} kind={tr('รายจ่าย')} title={tr('ค่าข้าวกับลูกค้า')} lines={[tr('฿240.00 · อาหาร'), tr('วันนี้')]} /></Bot>
+      <Bot at="12:20"><Saved tone={CI.red} label="บันทึกรายจ่ายแล้ว" kind="รายจ่าย" title="ค่าข้าวกับลูกค้า" lines={['฿240 · อาหาร', 'บันทึกในแอปแล้ว']} button="เปิดในแอป" /></Bot>
       <Me at="17:45">{tr('รับค่าตัดต่อคลิปจากคุณเอ 3,500')}</Me>
-      <Bot at="17:45"><Saved tone="#1D7347" label={tr('บันทึกรายรับแล้ว')} kind={tr('รายรับ')} title={tr('ตัดต่อคลิป')} lines={[tr('฿3,500.00 · คุณเอ'), tr('วันนี้')]} /></Bot>
+      <Bot at="17:45"><Saved tone={CI.green} label="บันทึกรับเงินแล้ว" kind="รายรับ" title="ตัดต่อคลิป · คุณเอ" lines={['฿3,500', 'บันทึกในแอปแล้ว']} button="เปิดในแอป" /></Bot>
     </>),
   },
   records: {
@@ -110,42 +89,47 @@ export const FEATURES: Record<FeatureKey, Feature> = {
   },
   remind: { title: 'เตือนทุกเช้า 8 โมง', about: 'วันไหนต้องส่งงาน วันไหนเงินควรเข้า เลขาทักใน LINE ให้เอง เงินเข้าแล้วกดปุ่มเดียว บันทึกรายรับให้ทันที', ...remindRow, example: scene('remind') },
   chase: {
-    title: 'ข้อความทวงเงินลูกค้า', about: 'ถ้าเงินยังไม่เข้า กดยังไม่ได้ เลขาร่างข้อความทวงแบบสุภาพพร้อมยอดและวันที่ให้ กดค้างแล้วส่งต่อให้ลูกค้าจาก LINE ของคุณได้เลย',
+    title: 'ข้อความทวงเงินลูกค้า', about: 'เงินเลยกำหนดแล้วยังไม่เข้า กดยังไม่ได้ เลขาถามว่าจะให้ร่างข้อความทวงไหม แล้วร่างให้พร้อมยอดและวันที่ตามที่บันทึกไว้ กดค้างแล้วส่งต่อให้ลูกค้าจาก LINE ของคุณได้เลย',
     ...remindRow, row: 'ข้อความทวงเงินลูกค้า',
     example: chat(<>
-      <Bot at="08:00" width={260}><div className="fx6-pad"><div className="fx6-text">{tr('คุณปาร์ค งานรีวิวสินค้า จากคุณเอ ฿5,000 เลยกำหนดมา 3 วันแล้วนะครับ')}</div><div className="fx6-btns"><span className="is-main">{tr('ได้รับแล้ว')}</span><span className="is-on">{tr('ยังไม่ได้')}</span><span>{tr('ได้ไม่ครบ')}</span></div></div></Bot>
-      <Me at="08:02">{tr('ยังไม่ได้')}</Me>
-      <Bot at="08:02">
-        <div className="fx6-head"><b>{tr('ข้อความทวงเงิน')}</b><span>{tr('คุณเอ · รีวิวสินค้า')}</span><img src="/line/mascot-v6-reminder.png" alt="" /></div>
-        <div className="fx6-pad"><div className="fx6-big">฿5,000.00</div><div className="fx6-quote">{tr('สวัสดีครับคุณเอ ขออนุญาตแจ้งยอดค่ารีวิวสินค้า 5,000 บาท ที่ครบกำหนดเมื่อวันที่ 5 ธ.ค. ครับ ถ้าโอนแล้วรบกวนส่งสลิปให้ด้วยนะครับ ขอบคุณครับ')}</div><div className="fx6-muted">{tr('กดค้างที่ข้อความ แล้วส่งต่อให้ลูกค้าได้เลย')}</div></div>
+      <Bot at="08:00">
+        <Head kind="แจ้งเตือน" title="เตือนรับเงิน" sub="เลยกำหนดชำระ · 8 ธ.ค. 69" pose="urgent" bg={CI.overdue} />
+        <div className="fx6-pad"><Big label="ยอดเลยกำหนดที่ต้องติดตาม" value="฿ 4,500" tone={CI.overdue} note="1 รายการ · เลยนานที่สุดอยู่บน" /><Rule />
+          <div className="fx6-late">● เลยกำหนด · 1 รายการ</div>
+          <KV k="ถ่ายภาพสินค้า ร้านตัวอย่าง" v="฿ 4,500" strong />
+          <div className="fx6-muted">ลูกค้าตัวอย่าง A</div><div className="fx6-muted" style={{ color: CI.red }}>กำหนด 5 ธ.ค. 69 · เลย 3 วัน</div>
+          <div className="fx6-btns"><span className="is-main">ได้รับแล้ว</span><span className="is-on">ยังไม่ได้</span><span>ได้ไม่ครบ</span></div>
+        </div>
       </Bot>
+      <Me at="08:05">ร่างข้อความทวง ครับ #3F2A9C</Me>
+      <Bot at="08:05" plain><div className="fx6-says-text">{'สวัสดีครับ คุณลูกค้าตัวอย่าง A ขอตามเรื่องค่างาน "ถ่ายภาพสินค้า" 4,500 บาทหน่อยนะครับ ครบกำหนดไปเมื่อวันที่ 5 ธ.ค. 2569\nถ้าโอนแล้ว รบกวนส่งสลิปให้ด้วยนะครับ จะได้บันทึกไว้ ขอบคุณมากครับ'}</div></Bot>
     </>),
   },
   monthly: { title: 'สรุปเงินทุกเดือน', about: 'สิ้นเดือนเลขาส่งสรุปกำไรขาดทุนมาให้ใน LINE ว่าเดือนนี้เหลือเท่าไหร่ และแบ่งกำไรเข้าเป้าหมายที่ตั้งไว้ได้ในปุ่มเดียว', row: 'สรุปเงินทุกเดือน', values: { free: L.free.proReminders, plus: L.plus.proReminders, pro: L.pro.proReminders }, example: scene('month') },
   slipPro: {
-    title: 'บิลและสลิปไม่จำกัด', about: 'เดือนที่งานเยอะ ส่งรูปมาทีละหลายใบได้ไม่ต้องนับ เลขาอ่านครบทุกใบแล้วสรุปให้ในการ์ดเดียว', ...billRow,
+    title: 'บิลและสลิปไม่จำกัด', about: 'เดือนที่งานเยอะ ส่งรูปมาทีละหลายใบได้ไม่ต้องนับ เลขาอ่านทุกใบ แยกบันทึกเป็นรายการ และแนบรูปไว้กับแต่ละรายการให้', ...billRow,
     example: chat(<>
-      <div className="fx6-me"><span className="fx6-time">{tr('อ่านแล้ว')}<br />21:14</span><div className="fx6-slips">{[0, 1, 2].map(i => <img key={i} src="/landing-v6/slip.jpg" alt="" />)}</div></div>
-      <Bot at="21:15">
-        <div className="fx6-head is-red"><b>{tr('บันทึกรายจ่าย 3 รายการแล้ว')}</b><span>{tr('จากรูปที่ส่งมา')}</span><img src="/line/mascot-v6-spent.png" alt="" /></div>
-        <div className="fx6-pad"><Row k={tr('ค่าบิลอินเทอร์เน็ต')} v="฿70.00" /><Row k={tr('ค่าเช่าอุปกรณ์ถ่ายทำ')} v="฿1,800.00" /><Row k={tr('ค่าน้ำมัน')} v="฿650.00" /><Row k={tr('รวม')} v="฿2,520.00" strong tone="#B3261E" /><div className="fx6-muted">{tr('แนบรูปไว้กับแต่ละรายการแล้ว')}</div></div>
-      </Bot>
+      <div className="fx6-me"><span className="fx6-time">อ่านแล้ว<br />21:14</span><div className="fx6-slips">{[0, 1, 2].map(i => <img key={i} src="/landing-v6/slip.jpg" alt="" />)}</div></div>
+      <Bot at="21:14"><Saved tone={CI.red} label="บันทึกรายจ่ายแล้ว" kind="รายจ่าย" title="ร้านเช่ากล้องตัวอย่าง" lines={['฿1,800 · อุปกรณ์', '2026-12-08 · กสิกรไทย ·5521', 'แนบรูปสลิปกับรายการนี้แล้ว']} button="แก้ไข" /></Bot>
+      <Bot at="21:14"><Saved tone={CI.red} label="บันทึกรายจ่ายแล้ว" kind="รายจ่าย" title="ปั๊มน้ำมันตัวอย่าง" lines={['฿650 · เดินทาง', '2026-12-08 · กรุงไทย ·4402', 'แนบรูปสลิปกับรายการนี้แล้ว']} button="แก้ไข" /></Bot>
     </>),
   },
   tax: {
-    title: 'ผู้ช่วยภาษี', about: 'เลขาคำนวณภาษีจากรายรับรายจ่ายที่จดไว้ บอกว่าต้องจ่ายเพิ่มหรือได้คืน เตือนเมื่อถึงช่วงยื่น แล้วพาไปยื่นทีละขั้น',
+    title: 'ผู้ช่วยภาษี', about: 'ถึงช่วงยื่นภาษี เลขาสรุปรายรับทั้งปีและภาษีที่ถูกหักไว้มาให้ใน LINE บอกวันสุดท้ายที่ยื่นได้ พิมพ์ถามประมาณภาษีได้ แล้วกดไปยื่นออนไลน์ต่อได้เลย',
     row: 'ผู้ช่วยภาษี', values: { free: L.free.taxPage, plus: L.plus.taxPage, pro: L.pro.taxPage },
-    example: () => (
-      <AppWindow title={tr('ภาษีปี 2569')}>
-        <div className="fx6-hero-num"><span>{tr('คาดว่าจะได้เงินคืน')}</span><b>฿4,900</b><small>{tr('ยื่น ภ.ง.ด.90 ได้ ม.ค. – มี.ค. 2570')}</small></div>
-        <Row k={tr('รายได้ค่าจ้างทั้งปี')} v="฿480,000" />
-        <Row k={tr('หักค่าใช้จ่าย 50% (ไม่เกิน 100,000)')} v="−฿100,000" />
-        <Row k={tr('ลดหย่อนส่วนตัว')} v="−฿60,000" />
-        <Row k={tr('ภาษีที่ต้องเสีย')} v="฿9,500" strong />
-        <Row k={tr('ถูกหัก ณ ที่จ่ายไว้แล้ว 3%')} v="฿14,400" tone="#1D7347" />
-        <div className="fx6-cta">{tr('พาไปยื่นทีละขั้น')}</div>
-      </AppWindow>
-    ),
+    example: chat(<>
+      <div className="fx6-date">2 ม.ค. 2570</div>
+      <Bot at="08:00">
+        <Head kind="รายงาน" title="ฤดูยื่นภาษีมาแล้ว" sub="ปีภาษี 2569 · ภาษีเงินได้บุคคลธรรมดา" pose="report" />
+        <div className="fx6-pad"><Big label="รายรับที่บันทึกปี 2569 (ก่อนหัก ณ ที่จ่าย)" value="฿ 420,000" note="นับตามวันที่รับเงินจริง เฉพาะที่บันทึกในแอป" /><Rule />
+          <KV k="ภาษีที่ถูกหัก ณ ที่จ่าย" sub="ใช้เป็นเครดิตตอนยื่นแบบ เก็บใบ 50 ทวิไว้ให้ครบ" v="฿ 12,600" strong />
+          <KV k="รายการรับเงินที่บันทึก" v="18 รายการ" strong />
+          <div className="fx6-muted">ยื่นแบบกระดาษได้ถึง 31 มีนาคม 2570 ส่วนยื่นออนไลน์ กรมสรรพากรมักประกาศขยายเวลาเพิ่ม ตรวจวันล่าสุดที่เว็บ e-Filing</div>
+          <div className="fx6-text" style={{ fontWeight: 600 }}>อยากรู้ภาษีโดยประมาณ พิมพ์ถามเลขาได้เลย เช่น "ประมาณภาษีปี 2569 ให้หน่อย" เลขาจะถามประเภทเงินได้ก่อนคำนวณ</div>
+          <Rule /><div className="fx6-muted">เป็นข้อมูลจากแอป ไม่ใช่การคำนวณภาษีจากกรมสรรพากร</div><Btn>ยื่นแบบออนไลน์ (e-Filing)</Btn>
+        </div>
+      </Bot>
+    </>),
   },
   report: {
     title: 'รายงานกำไร', about: 'ดูกำไรเป็นรายเดือน 3 เดือน หรือทั้งปี เห็นว่าเดือนไหนดี เดือนไหนจ่ายเยอะ และงานไหนทำเงินที่สุด',

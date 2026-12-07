@@ -353,3 +353,24 @@
   .fx6-app, .fx6-sheet { width: min(340px, 100%); }
 }
 @media (max-width: 374px) { .fx6-phone { zoom: 0.56; } .fx6-docs { gap: 8px; } .fx6-doc { width: 140px; } }
+
+/* real LINE card parts (lineParts.tsx) */
+.fx6-date { align-self: center; padding: 2px 10px; border-radius: 999px; background: rgba(0, 0, 0, 0.16); color: #FFFFFF; font-size: 11px; line-height: 1.6; }
+.fx6-says { flex: 0 1 auto; max-width: 272px; overflow: hidden; border-radius: 18px; background: #FFFFFF; }
+.fx6-says-text { padding: 9px 14px; font-size: 14px; line-height: 1.55; white-space: pre-line; }
+.fx6-reply { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid #EEEAE6; font-size: 12px; color: #6B6560; }
+.fx6-reply img { width: 26px; height: 26px; border-radius: 4px; object-fit: cover; object-position: top; }
+.fx6-head { padding: 14px 64px 14px 18px; gap: 1px; }
+.fx6-head b { display: flex; align-items: center; gap: 8px; font-size: 16px; line-height: 1.4; }
+.fx6-head strong { font-size: 16px; line-height: 1.4; }
+.fx6-head span { font-size: 12px; }
+.fx6-head.is-light { color: #1C1917; }
+.fx6-head.is-light > span { color: #6B6560; }
+.fx6-pill { padding: 1px 9px; border-radius: 999px; background: #12804F; color: #FFFFFF !important; font-size: 11px !important; font-weight: 700; line-height: 1.6; }
+.fx6-bigblock { display: flex; flex-direction: column; }
+.fx6-rule { height: 1px; margin: 4px 0; background: #E7E5E4; }
+.fx6-row small { display: block; font-size: 11px; line-height: 1.4; color: #6B6560; }
+.fx6-btn { display: flex; align-items: center; justify-content: center; min-height: 40px; margin-top: 4px; border-radius: 8px; background: #C24A16; color: #FFFFFF; font-size: 15px; font-weight: 600; }
+.fx6-btn.is-grey { background: #F5F5F4; color: #1C1917; }
+.fx6-saved-body .fx6-btn { margin: 10px 0 14px; }
+.fx6-late { font-size: 13px; font-weight: 700; color: #B3261E; }
