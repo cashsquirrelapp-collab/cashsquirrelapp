@@ -36,7 +36,6 @@ import { useLightOnly } from './lightOnly';
 import { SafeData } from './TryLines';
 // TryLines (pick your job) and Capabilities (the rust band) were taken off on 2026-12-08: the chat stage says the same.
 import { ChatStage, Plans } from '../v6/ChatStageLanding';
-import { FeatureGrid } from '../v6/FeatureGrid';
 
 // The live chat and the A4 documents load only when their sections come near (they bring the app's chat and document code).
 const DocsLive = React.lazy(() => import('./DocsLive').then(module => ({ default: module.DocsLive })));
@@ -689,15 +688,10 @@ export default function CleanLanding() {
           <div className="cl-head">
             <span className="cl-eyebrow">{tr('ฟีเจอร์')}</span>
             <h2 id="cl-features-title" data-words aria-label={tr('ครบจบในแอปเดียว')}><span aria-hidden="true"><Words text={tr('ครบจบในแอปเดียว')} /></span></h2>
-            <p>{tr('ทุกเรื่องเงินของงานอิสระ ตั้งแต่จดงานจนได้รับเงิน')}</p>
-            {/* owner, 2026-12-08: "เอาไลน์แปะไว้ใหญ่ๆเลย สามารถเชื่อมไลน์ได้" */}
-            <a className="cl-line-badge" href={LINE_ADD} target="_blank" rel="noopener noreferrer"><LineLogo size={44} /><span><b>{tr('เชื่อม LINE ได้')}</b><span>{tr('คุยกับเลขากระรอกในแชต LINE ที่ใช้อยู่ทุกวัน')}</span></span></a>
           </div>
           {/* the LINE chat stage (ออก จด เตือน ตุน) in place of the chat, reminder and spending pages it repeats (owner, 2026-12-08:
               "อันไหนที่แจ้งไปแล้วรอบหนึ่ง ... เอาออกได้เลย") */}
           <ChatStage />
-          {/* every feature the app has, tap one to see it (owner, 2026-12-08: "ฟีเจอร์ยังน้อยมากเลย") */}
-          <FeatureGrid lineHref={LINE_ADD} />
         </section>
 
         {/* documents, one after another */}

@@ -6,7 +6,7 @@
 // ช่วยเหลือ jump to those parts. Phones get their own layout (chat.css, below 900px): the four buttons in a 2×2 grid
 // over the chat, the cards one under another.
 import React from 'react';
-import { BookOpen, Bug, ChevronDown, ChevronRight, MousePointerClick, CircleHelp, Instagram, Mail, Music2 } from 'lucide-react';
+import { BookOpen, Bug, ChevronDown, ChevronRight, CircleHelp, Instagram, Mail, Music2 } from 'lucide-react';
 import { BrandLockup } from '../../../components/brand/BrandLogo';
 import { LineLogo } from '../../../components/ui/LineLogo';
 import { openCookieSettings } from '../../../services/cookieConsent';
@@ -95,24 +95,23 @@ export function ChatStage() {
     }, ADVANCE_MS);
     return () => window.clearTimeout(timer);
   }, [scene, held, still, seen]);
-  const topic = TOPICS.find(item => item.id === scene)!;
   const running = !held && !still && seen;
   return (
     <div className="cs6 cs6-inline cs6-split" ref={box}>
       <div className="cs6-stage-wrap">
         <div className="cs6-stage">
           <div className="cs6-side is-list">
-            <p className="cs6-hint"><MousePointerClick size={18} aria-hidden="true" />{tr('กดแต่ละเรื่อง ดูข้อความจริงที่ได้ในแชต')}</p>
+            {/* owner, 2026-12-08: the LINE logo big inside the orange frame, few words (an Apple-like page) */}
+            <a className="cs6-line-mark" href={LINE_ADD} target="_blank" rel="noopener noreferrer" aria-label={tr('เชื่อม LINE ได้')}><LineLogo size={96} /><span>{tr('เชื่อม LINE ได้')}</span></a>
             {TOPICS.map(item => (
               <button key={item.id} type="button" className={`cs6-topic${item.id === scene ? ' is-on' : ''}`} aria-pressed={item.id === scene}
                 onClick={() => { setHeld(true); setScene(item.id); }}>
                 <img src={item.pic} alt="" aria-hidden="true" width={54} height={54} />
                 <span className="cs6-topic-text"><span className="cs6-topic-word">{trc('stage', item.word)}</span><span className="cs6-topic-title">{tr(item.title)}</span></span>
-                <span className="cs6-topic-go" aria-hidden="true">{item.id === scene ? tr('กำลังดู') : tr('กดดู')}<ChevronRight size={16} strokeWidth={2.6} /></span>
+                <span className="cs6-topic-go" aria-hidden="true"><ChevronRight size={18} strokeWidth={2.6} /></span>
                 {item.id === scene && running ? <span className="cs6-topic-bar" key={scene} style={{ animationDuration: `${ADVANCE_MS}ms` }} aria-hidden="true" /> : null}
               </button>
             ))}
-            <p className="cs6-note">{tr(topic.note)}</p>
           </div>
           <div className="cs6-chat"><LineChatWindow key={scene} scene={scene} /></div>
         </div>
