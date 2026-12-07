@@ -4,10 +4,11 @@
 // (never redrawn), the price for the chosen period, and what the plan gives from shared/planPitch.ts. Prices come from
 // shared/proPricing.ts, so the landing never says another price than the checkout.
 import React from 'react';
-import { BarChart3, BellRing, Calculator, FileSpreadsheet, FileText, FolderOpen, Infinity as InfinityIcon, Layers, MessageCircle, NotebookPen, Palette, Receipt, Send, Star } from 'lucide-react';
+import { BarChart3, ChevronRight, BellRing, Calculator, FileSpreadsheet, FileText, FolderOpen, Infinity as InfinityIcon, Layers, MessageCircle, NotebookPen, Palette, Receipt, Send, Star } from 'lucide-react';
 import { PLAN_PITCH } from '../../../../../shared/planPitch';
 import { PLUS_CHECKOUT_OPEN, PRO_CHECKOUT_OPEN, formatBaht, planPriceDetails, type ProPeriod } from '../../../../../shared/proPricing';
 import { tr } from '../../../i18n/tr';
+import { FEATURE_KEYS, FeaturePeek } from './FeatureExamples';
 
 type Tier = 'free' | 'plus' | 'pro';
 type Icon = React.ComponentType<{ size?: number; strokeWidth?: number }>;
@@ -30,6 +31,9 @@ const lines = (tier: Tier) => {
 
 export function PlanCards({ loginHref, lineHref }: { loginHref: string; lineHref: string }) {
   const [period, setPeriod] = React.useState<ProPeriod>('month');
+  const [peek, setPeek] = React.useState<{ tier: Tier; index: number } | null>(null);
+  const closePeek = React.useCallback(() => setPeek(null), []);
+  const movePeek = React.useCallback((index: number) => setPeek(current => (current ? { ...current, index } : current)), []);
   const yearDeal = { plus: PLUS_CHECKOUT_OPEN.year ? planPriceDetails('plus', 'year') : undefined, pro: planPriceDetails('pro', 'year') };
   const bestPct = Math.max(yearDeal.plus?.savingPct ?? 0, yearDeal.pro?.savingPct ?? 0);
   const priceOf = (tier: 'plus' | 'pro') => {
@@ -51,6 +55,7 @@ export function PlanCards({ loginHref, lineHref }: { loginHref: string; lineHref
           ))}
         </div>
       )}
+      <p className="pc6-hint">{tr('กดที่แต่ละข้อเพื่อดูตัวอย่างว่าใช้งานจริงเป็นอย่างไร')}</p>
       <div className="pc6-cards">
         {(['free', 'plus', 'pro'] as const).map(tier => {
           const price = tier === 'free' ? { amount: 0, per: '', save: '' } : priceOf(tier);
@@ -68,7 +73,18 @@ export function PlanCards({ loginHref, lineHref }: { loginHref: string; lineHref
               <ul className="pc6-list">
                 {lines(tier).map((line, index) => {
                   const ItemIcon = ICONS[tier][index] ?? FileText;
-                  return <li key={line} className={index === 0 && tier !== 'free' ? 'is-lead' : undefined}><span className="pc6-icon" aria-hidden="true"><ItemIcon size={16} strokeWidth={2.2} /></span><span>{line}</span></li>;
+                  const isFrom = index === 0 && tier !== 'free';
+                  const example = isFrom ? -1 : tier === 'free' ? index : index - 1;
+                  const inner = <><span className="pc6-icon" aria-hidden="true"><ItemIcon size={16} strokeWidth={2.2} /></span><span className="pc6-text">{line}</span></>;
+                  return (
+                    <li key={line} className={isFrom ? 'is-lead' : undefined}>
+                      {example < 0 || !FEATURE_KEYS[tier][example] ? inner : (
+                        <button type="button" className="pc6-peek" onClick={() => setPeek({ tier, index: example })}>
+                          {inner}<span className="pc6-see"><span className="pc6-sr">{tr('ดูตัวอย่าง')}</span><ChevronRight size={14} strokeWidth={2.6} aria-hidden="true" /></span>
+                        </button>
+                      )}
+                    </li>
+                  );
                 })}
               </ul>
               <a className="pc6-cta" href={tier === 'free' ? lineHref : loginHref} {...(tier === 'free' ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
@@ -79,6 +95,11 @@ export function PlanCards({ loginHref, lineHref }: { loginHref: string; lineHref
         })}
       </div>
       <p className="pc6-note">{tr('ราคายังไม่รวมค่าธรรมเนียมชำระเงิน ยอดที่ต้องจ่ายจริงแสดงก่อนกดจ่ายทุกครั้ง')} · {tr('ยกเลิกได้ทุกเมื่อ')}</p>
+      {peek && (
+        <FeaturePeek tier={peek.tier} index={peek.index} onMove={movePeek} onClose={closePeek}
+          ctaHref={peek.tier === 'free' ? lineHref : loginHref} ctaExternal={peek.tier === 'free'}
+          ctaLabel={peek.tier === 'free' ? tr('เริ่มใช้ฟรีผ่าน LINE') : peek.tier === 'plus' ? tr('สมัคร Plus') : tr('สมัคร Pro')} />
+      )}
     </div>
   );
 }
