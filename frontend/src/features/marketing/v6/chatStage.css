@@ -434,10 +434,12 @@
 .cs6-split .cs6-stage-wrap { max-width: 1360px; padding: 28px 24px 0; }
 .cs6-split .cs6-stage { grid-template-columns: minmax(0, 1fr) 400px; gap: 72px; padding: 64px 96px 64px 72px; }
 .cs6-split .cs6-side.is-list { align-items: stretch; gap: 14px; max-width: 440px; justify-self: end; width: 100%; }
-.cs6-line-mark { display: flex; align-items: center; gap: 18px; margin: 0 0 18px; color: #FFFFFF; text-decoration: none; }
-.cs6-line-mark > :first-child { flex: none; box-shadow: 0 16px 34px rgba(60, 20, 4, 0.28); }
-.cs6-line-mark span { font-family: 'Prompt', 'IBM Plex Sans Thai', sans-serif; font-size: 30px; font-weight: 700; line-height: 1.3; }
-.cs6-line-mark:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 6px; border-radius: 26px; }
+.cs6-links { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 22px; padding: 0; }
+.cs6-links li > a, .cs6-links li { display: flex; flex-direction: column; align-items: center; gap: 10px; color: #FFFFFF; text-decoration: none; text-align: center; }
+.cs6-links li > span:last-child, .cs6-links a > span { font-size: 14px; font-weight: 600; line-height: 1.45; }
+.cs6-links a > :first-child, .cs6-app { flex: none; box-shadow: 0 16px 34px rgba(60, 20, 4, 0.28); }
+.cs6-app { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 20px; background: #FFFFFF; }
+.cs6-links a:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 6px; border-radius: 22px; }
 .cs6-split .cs6-topic { position: relative; overflow: hidden; max-width: none; padding: 14px 18px 14px 14px; cursor: pointer; }
 .cs6-split .cs6-topic-text { flex: 1; }
 .cs6-topic-go { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: rgba(255, 255, 255, 0.22); color: #FFFFFF; font-size: 13px; font-weight: 700; line-height: 1.4; white-space: nowrap; }
@@ -453,9 +455,9 @@
 @media (max-width: 899px) {
   .cs6-split .cs6-side.is-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-column: 1 / -1; gap: 10px; max-width: none; }
   .cs6-split .cs6-stage { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 18px 14px 20px; }
-  .cs6-line-mark { grid-column: 1 / -1; justify-content: center; gap: 12px; margin: 6px 0 8px; }
-  .cs6-line-mark > :first-child { zoom: 0.67; }
-  .cs6-line-mark span { font-size: 22px; }
+  .cs6-links { grid-column: 1 / -1; gap: 6px; margin: 6px 0 10px; }
+  .cs6-links a > :first-child, .cs6-app { zoom: 0.76; }
+  .cs6-links li > span:last-child, .cs6-links a > span { font-size: 12.5px; }
   .cs6-split .cs6-stage-wrap { padding: 28px 12px 0; }
   .cs6-split .cs6-topic { padding: 10px 12px 12px; }
   .cs6-topic-go { display: none; }

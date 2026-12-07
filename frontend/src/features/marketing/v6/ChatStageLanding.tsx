@@ -101,8 +101,13 @@ export function ChatStage() {
       <div className="cs6-stage-wrap">
         <div className="cs6-stage">
           <div className="cs6-side is-list">
-            {/* owner, 2026-12-08: the LINE logo big inside the orange frame, few words (an Apple-like page) */}
-            <a className="cs6-line-mark" href={LINE_ADD} target="_blank" rel="noopener noreferrer" aria-label={tr('เชื่อม LINE ได้')}><LineLogo size={96} /><span>{tr('เชื่อม LINE ได้')}</span></a>
+            {/* owner, 2026-12-08: big logos inside the orange frame, few words (an Apple-like page): LINE, Google Sheets, and the
+                old Excel file brought in */}
+            <ul className="cs6-links">
+              <li><a href={LINE_ADD} target="_blank" rel="noopener noreferrer"><LineLogo size={84} /><span>{tr('เชื่อม LINE')}</span></a></li>
+              <li><span className="cs6-app"><img src="/brand/partners/google-sheets.png" alt="" width={56} height={56} /></span><span>{tr('เชื่อม Google Sheets')}</span></li>
+              <li><span className="cs6-app"><img src="/brand/partners/excel.png" alt="" width={56} height={56} /></span><span>{tr('ย้ายไฟล์ Excel เดิม')}</span></li>
+            </ul>
             {TOPICS.map(item => (
               <button key={item.id} type="button" className={`cs6-topic${item.id === scene ? ' is-on' : ''}`} aria-pressed={item.id === scene}
                 onClick={() => { setHeld(true); setScene(item.id); }}>

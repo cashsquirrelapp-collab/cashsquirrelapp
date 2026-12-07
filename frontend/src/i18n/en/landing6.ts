@@ -244,4 +244,7 @@ export const landing6: Record<string, string> = {
   "กดไมค์แล้วเล่า เลขาฟังแล้วจดให้ ชื่อลูกค้าที่เคยบันทึกก็สะกดถูก": "Tap the mic and talk; Krarok writes it down and spells saved client names right",
   "ฟีเจอร์": "Features",
   "เชื่อม LINE ได้": "Connect LINE",
+  "เชื่อม LINE": "Connect LINE",
+  "เชื่อม Google Sheets": "Connect Google Sheets",
+  "ย้ายไฟล์ Excel เดิม": "Bring your old Excel file",
 };
