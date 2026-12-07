@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  REENGAGE_LINES, REENGAGE_OFF, REENGAGE_ON, currentStreak, kindsFor, pickLine, promoFor, reengageDue,
+  REENGAGE_LINES, REENGAGE_OFF, REENGAGE_ON, currentStreak, kindsFor, personalLine, pickLine, promoFor, reengageDue, reengageFacts,
 } from '../shared/reengage.js';
 import { GUIDES } from '../shared/guides.js';
 import { createReengageHandler, REENGAGE_ACCOUNT_RESERVE, type ReengageAccount, type ReengageDependencies } from '../backend/src/handlers/send-reengage.js';
 import { buildReengageMessage, handleReengageTap, stampLineSeen } from '../backend/src/services/lineReengage.js';
+import { acceptRewrite, reengageProfile, rewriteReengage } from '../backend/src/services/reengageWriter.js';
 import { scheduledPaths } from '../cloudflare/schedule.js';
 
 // เลขาทักก่อน (owner, 2026-12-07): three days away → one short message, never personal questions, pre-written lines.
@@ -20,15 +21,18 @@ test('due after three days away, counting LINE, the app and the start of the fea
   assert.equal(reengageDue({ lineSeenAt: days(10), reengageOff: true }, NOW), false);
 });
 
-test('one message every three days while away; after three unanswered, once a month; a visit starts again', () => {
-  assert.equal(reengageDue({ lineSeenAt: days(10), reengageSentAt: days(2), reengageStreak: 1 }, NOW), false);
-  assert.equal(reengageDue({ lineSeenAt: days(10), reengageSentAt: days(3), reengageStreak: 1 }, NOW), true);
+test('at most one message a week while away; after three unanswered, once a month; a visit starts again', () => {
+  assert.equal(reengageDue({ lineSeenAt: days(10), reengageSentAt: days(3), reengageStreak: 1 }, NOW), false);
+  assert.equal(reengageDue({ lineSeenAt: days(10), reengageSentAt: days(6), reengageStreak: 1 }, NOW), false);
+  assert.equal(reengageDue({ lineSeenAt: days(10), reengageSentAt: days(7), reengageStreak: 1 }, NOW), true);
+  // came back in between and away three days again: still not before a week since the last message
+  assert.equal(reengageDue({ lineSeenAt: days(3), reengageSentAt: days(5), reengageStreak: 1 }, NOW), false);
   const later = new Date('2027-03-16T05:20:00Z');
   const ago = (n: number) => new Date(later.getTime() - n * 86_400_000).toISOString();
   assert.equal(reengageDue({ lineSeenAt: ago(60), reengageSentAt: ago(10), reengageStreak: 3 }, later), false);
   assert.equal(reengageDue({ lineSeenAt: ago(60), reengageSentAt: ago(30), reengageStreak: 3 }, later), true);
-  // came back after the last message, then away again: the streak is 0 and three days is enough
-  const back = { lineSeenAt: days(4), reengageSentAt: days(5), reengageStreak: 3 };
+  // came back after the last message, then away again: the streak is 0 and three days away is enough (a week after the last)
+  const back = { lineSeenAt: days(4), reengageSentAt: days(8), reengageStreak: 3 };
   assert.equal(currentStreak(back), 0);
   assert.equal(reengageDue(back, NOW), true);
 });
@@ -100,6 +104,7 @@ test('the schedule: 11:20, 12:20 and 13:20 Bangkok, each run to itself', () => {
 
 function harness(accounts: ReengageAccount[], over: Partial<ReengageDependencies> = {}) {
   const calls: string[] = [];
+  const texts: string[] = [];
   const deps: ReengageDependencies = {
     now: () => NOW, cronSecret: () => 'secret',
     listAccounts: async () => accounts,
@@ -108,7 +113,9 @@ function harness(accounts: ReengageAccount[], over: Partial<ReengageDependencies
     claim: async key => { calls.push(`claim:${key}`); return true; },
     release: async key => { calls.push(`release:${key}`); },
     markSent: async (id, patch) => { calls.push(`sent:${id}:${JSON.stringify(patch)}`); },
-    send: async lineUserId => { calls.push(`send:${lineUserId}`); return 'accepted'; },
+    send: async (lineUserId, message) => { calls.push(`send:${lineUserId}`); texts.push((message as { text: string }).text); return 'accepted'; },
+    personal: async () => ({ facts: { thisMonth: 0 }, profile: null }),
+    rewrite: async () => { calls.push('rewrite'); return { text: null, costUsd: 0 }; },
     log: () => {},
     ...over,
   };
@@ -118,7 +125,7 @@ function harness(accounts: ReengageAccount[], over: Partial<ReengageDependencies
     await createReengageHandler(deps)({ method: 'GET', headers: { authorization: 'Bearer secret' } } as never, res);
     return body;
   };
-  return { calls, run };
+  return { calls, texts, run };
 }
 
 test('the job: only the away, not the off, not the recently seen in the app; one claim per day; budget kept', async () => {
@@ -146,4 +153,88 @@ test('a refused send gives the claim back; the budget defers the rest to the nex
   const body = await tight.run();
   assert.equal(body.sent, 2);
   assert.equal(body.deferred, 3);
+});
+
+// Personal (owner, 2026-12-07: "รู้ลักษณะนิสัยเขา", "อาทิตย์ละครั้ง", "คุมต้นทุนให้น้อยที่สุด").
+const JOBS = [
+  { name: 'รีวิวครีม', client: 'แบรนด์ A', pending: 12000, paymentStatus: 'unpaid', payDate: '2026-12-20', startDate: '2026-12-02' },
+  { name: 'ถ่ายรูป', client: 'ร้าน B', pending: 3000, paymentStatus: 'unpaid', payDate: '2026-12-01', startDate: '2026-11-20' },
+  { name: 'งานจบแล้ว', client: 'ร้าน C', pending: 0, paymentStatus: 'paid', payDate: '2026-12-18', startDate: '2026-12-10', lastActivityAt: '2026-12-12T03:00:00Z' },
+  { name: 'ลบแล้ว', client: 'ลบ', pending: 9999, payDate: '2026-12-17', deletedAt: '2026-12-01' },
+];
+
+test('facts from the records: money due in two weeks, late money, last client, this month', () => {
+  const facts = reengageFacts(JOBS, NOW);
+  assert.deepEqual(facts.dueSoon, { client: 'แบรนด์ A', name: 'รีวิวครีม', amount: 12000, date: '2026-12-20' });
+  assert.deepEqual(facts.late, { count: 1, total: 3000 });
+  assert.equal(facts.lastClient, 'ร้าน C');
+  assert.equal(facts.thisMonth, 2);
+  assert.deepEqual(reengageFacts('nonsense', NOW), { thisMonth: 0 });
+});
+
+test('the personal line says the real figures, and never two weeks in a row', () => {
+  const line = personalLine(reengageFacts(JOBS, NOW), [])!;
+  assert.equal(line.id, 'p-due');
+  assert.match(line.text, /฿12,000/);
+  assert.match(line.text, /แบรนด์ A/);
+  assert.match(line.text, /20 ธ\.ค\./);
+  assert.equal(personalLine(reengageFacts(JOBS, NOW), ['p-due']), null);
+  assert.equal(personalLine(reengageFacts(JOBS, NOW), ['c1', 'p-due'])?.id, 'p-due');
+  assert.equal(personalLine({ thisMonth: 0 }, []), null);
+  assert.equal(personalLine({ late: { count: 2, total: 5000 }, thisMonth: 0 }, [])?.id, 'p-late');
+  for (const id of ['p-due', 'p-late', 'p-client', 'p-month']) assert.ok(!REENGAGE_LINES.some(item => item.id === id));
+});
+
+test('the model line goes out only with the same figures, short, polite and clean', () => {
+  const base = 'มีเงิน ฿12,000 จากแบรนด์ A ครบกำหนดวันที่ 20 ธ.ค. ครับ';
+  assert.equal(acceptRewrite(base, 'คุณมิ้นครับ เงิน ฿12,000 จากแบรนด์ A จะเข้าวันที่ 20 ธ.ค. นะครับ'), 'คุณมิ้นครับ เงิน ฿12,000 จากแบรนด์ A จะเข้าวันที่ 20 ธ.ค. นะครับ');
+  assert.equal(acceptRewrite(base, 'เงิน ฿15,000 จะเข้าวันที่ 20 ธ.ค. ครับ'), null); // a figure changed
+  assert.equal(acceptRewrite(base, 'เงินจะเข้าเร็ว ๆ นี้ครับ'), null); // a figure lost
+  assert.equal(acceptRewrite(base, 'ผมเป็น AI ครับ ฿12,000 20 ธ.ค.'), null);
+  assert.equal(acceptRewrite(base, '฿12,000 20 ธ.ค. มีแฟนยังครับ'), null);
+  assert.equal(acceptRewrite(base, '฿12,000 20 ธ.ค. นะ'), null); // no ครับ
+  assert.equal(acceptRewrite(base, `฿12,000 20 ธ.ค. ครับ ${'ก'.repeat(220)}`), null);
+});
+
+test('the profile: only what helps the wording; nothing remembered means no model call', async () => {
+  assert.equal(reengageProfile([]), null);
+  assert.equal(reengageProfile([{ id: '1', kind: 'document_preference', value: 'โลโก้ซ้าย' }]), null);
+  const profile = reengageProfile([{ id: '1', kind: 'preferred_name', value: 'มิ้น' }, { id: '2', kind: 'business', value: 'ช่างภาพงานแต่ง' }])!;
+  assert.match(profile, /มิ้น/);
+  assert.match(profile, /ช่างภาพ/);
+  assert.equal(await rewriteReengage('x', profile, {}), null); // no key, no call
+  const provider = { name: 'gemini', run: async (request: { model: string; tools: unknown[]; maxOutputTokens: number }) => {
+    assert.equal(request.model, 'gemini-3.5-flash-lite');
+    assert.equal(request.tools.length, 0);
+    assert.ok(request.maxOutputTokens <= 200);
+    return { text: 'คุณมิ้นครับ แวะมาทักครับ', usage: { inputTokens: 600, cachedInputTokens: 0, outputTokens: 60, thinkingTokens: 0 } };
+  } } as never;
+  const result = await rewriteReengage('แวะมาทักครับ', profile, { apiKey: 'k', provider });
+  assert.equal(result?.text, 'คุณมิ้นครับ แวะมาทักครับ');
+  assert.ok(result!.costUsd > 0 && result!.costUsd < 0.001); // well under ฿0.04
+});
+
+test('the job: a personal line from the records, rewritten only when เลขา remembers the person', async () => {
+  const plain = harness([{ user_id: 'a', notif_settings: { lineUserId: 'U-a', lineSeenAt: days(5) } }], {
+    personal: async () => ({ facts: reengageFacts(JOBS, NOW), profile: null }),
+  });
+  const body = await plain.run();
+  assert.equal(body.personal, 1);
+  assert.match(plain.texts[0], /฿12,000/);
+  assert.ok(!plain.calls.includes('rewrite'));
+  assert.match(plain.calls.find(call => call.startsWith('sent:a:'))!, /"reengageRecent":\["p-due"/);
+
+  const known = harness([{ user_id: 'b', notif_settings: { lineUserId: 'U-b', lineSeenAt: days(5) } }], {
+    personal: async () => ({ facts: { thisMonth: 0 }, profile: '- ชื่อที่ให้เรียก: มิ้น' }),
+    rewrite: async base => ({ text: `คุณมิ้น ${base}`, costUsd: 0.0005 }),
+  });
+  const knownBody = await known.run();
+  assert.equal(knownBody.rewritten, 1);
+  assert.equal(knownBody.aiCostUsd, 0.0005);
+  assert.match(known.texts[0], /^คุณมิ้น /);
+
+  const failing = harness([{ user_id: 'c', notif_settings: { lineUserId: 'U-c', lineSeenAt: days(5) } }], {
+    personal: async () => { throw new Error('db'); },
+  });
+  assert.equal((await failing.run()).sent, 1); // records unreadable: the pre-written line still goes
 });

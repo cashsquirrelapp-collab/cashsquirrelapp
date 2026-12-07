@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { currentStreak, pickLine, reengageDue, type ReengageState } from '../../../shared/reengage.js';
+import { currentStreak, personalLine, pickLine, reengageDue, reengageFacts, type ReengageFacts, type ReengageState } from '../../../shared/reengage.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import type { Handler } from '../http/types.js';
 import { claimDelivery, releaseDelivery } from '../repositories/deliveries.js';
@@ -7,6 +7,7 @@ import { patchPrivate } from '../repositories/accounts.js';
 import { loadPresenceByUserId } from '../repositories/presence.js';
 import type { LineMessage } from '../services/line.js';
 import { buildReengageMessage } from '../services/lineReengage.js';
+import { reengageProfile, rewriteReengage, type RewriteResult } from '../services/reengageWriter.js';
 import { todayInBangkok } from '../services/lineReminders.js';
 import { checkLinkedAccountWriteAccess, type LinkedAccountWriteAccess } from '../services/linkedAccountAccess.js';
 import { neverSent, notificationOutcomeCounts, recordChannelOutcome } from '../services/notificationOutcome.js';
@@ -18,6 +19,10 @@ import { sendWht50ReminderPayload, type Wht50SendOutcome } from './send-wht50-re
 // three days get one short message. Workers Free allows 50 outgoing requests per invocation: the account list and the
 // app visits take a few, and an account is started only when its most (lifecycle 2, claim, send 2 tries, marker = 6) still
 // fits; the rest wait for the next run or the next day. One message per account and Bangkok day (its delivery claim).
+// Since 2026-12-07 (owner: "รู้ลักษณะนิสัยเขา", "อาทิตย์ละครั้ง", "คุมต้นทุนให้น้อยที่สุด"): at most once a week; every other
+// week the line comes from the person's own records (฿0), and when เลขา remembers how they like to be spoken to, the
+// cheapest model rewrites the line in their way (services/reengageWriter.ts, about ฿0.02). Reading the records and the
+// memories is 2 more requests, the rewrite at most 2 (its one retry): 10 per account.
 
 export interface ReengageAccount { user_id: string; notif_settings: (ReengageState & { lineUserId?: string | null }) | null }
 export interface ReengageDependencies {
@@ -30,12 +35,15 @@ export interface ReengageDependencies {
   release(key: string): Promise<void>;
   markSent(userId: string, patch: Record<string, unknown>): Promise<void>;
   send(lineUserId: string, message: LineMessage, retryKey: string): Promise<Wht50SendOutcome>;
+  /** The person's records and what เลขา remembers about them (profile null: nothing worth a model call). */
+  personal(userId: string): Promise<{ facts: ReengageFacts; profile: string | null }>;
+  rewrite(base: string, profile: string): Promise<RewriteResult | null>;
   log(message: string): void;
   requestBudget?: number;
 }
 
 export const REENGAGE_REQUEST_BUDGET = 44;
-export const REENGAGE_ACCOUNT_RESERVE = 6;
+export const REENGAGE_ACCOUNT_RESERVE = 10;
 const PRESENCE_CHUNK = 150;
 
 const defaults: ReengageDependencies = {
@@ -64,6 +72,16 @@ const defaults: ReengageDependencies = {
   claim: claimDelivery, release: releaseDelivery,
   markSent: (userId, patch) => patchPrivate(userId, patch),
   send: sendWht50ReminderPayload,
+  personal: async userId => {
+    const db = getSupabaseAdmin();
+    const [records, memories] = await Promise.all([
+      db.from('cashflow_account_snapshot').select('jobs').eq('user_id', userId).maybeSingle(),
+      db.from('cashflow_ai_memories').select('kind,value').eq('user_id', userId).order('updated_at', { ascending: false }).limit(30),
+    ]);
+    const jobs = records.error ? [] : (records.data as { jobs?: unknown } | null)?.jobs;
+    return { facts: reengageFacts(jobs, new Date()), profile: memories.error ? null : reengageProfile((memories.data ?? []) as never) };
+  },
+  rewrite: (base, profile) => rewriteReengage(base, profile, { apiKey: process.env.GEMINI_API_KEY?.trim() }),
   log: message => console.error(message),
 };
 
@@ -77,7 +95,7 @@ export function createReengageHandler(deps: ReengageDependencies = defaults): Ha
     const day = todayInBangkok(now);
     const outcomes = notificationOutcomeCounts();
     const budget = deps.requestBudget ?? REENGAGE_REQUEST_BUDGET;
-    let processed = 0; let sent = 0; let skipped = 0; let deferred = 0; let used = 0;
+    let processed = 0; let sent = 0; let skipped = 0; let deferred = 0; let used = 0; let personal = 0; let rewritten = 0; let aiCostUsd = 0;
     try {
       used += 1;
       const accounts = (await deps.listAccounts()).filter(account => account.notif_settings?.lineUserId && stagingLineAllowed(account.notif_settings.lineUserId));
@@ -98,7 +116,16 @@ export function createReengageHandler(deps: ReengageDependencies = defaults): Ha
           used += 1;
           if (!await deps.claim(key)) { skipped += 1; continue; }
           const streak = currentStreak(state);
-          const line = pickLine(account.user_id, settings.reengageRecent, now);
+          let line = pickLine(account.user_id, settings.reengageRecent, now);
+          used += 2;
+          const about = await deps.personal(account.user_id).catch(() => null);
+          const own = about ? personalLine(about.facts, settings.reengageRecent) : null;
+          if (own) { line = own; personal += 1; }
+          if (about?.profile) {
+            used += 2;
+            const written = await deps.rewrite(line.text, about.profile).catch(() => null);
+            if (written) { aiCostUsd += written.costUsd; if (written.text) { line = { ...line, text: written.text }; rewritten += 1; } }
+          }
           const message = buildReengageMessage(line, { now, streak });
           let outcome: Wht50SendOutcome;
           used += 2;
@@ -122,7 +149,7 @@ export function createReengageHandler(deps: ReengageDependencies = defaults): Ha
           deps.log('send-reengage: account processing failed');
         }
       }
-      res.json({ processed, sent, skipped, deferred, ...outcomes });
+      res.json({ processed, sent, skipped, deferred, personal, rewritten, aiCostUsd: Math.round(aiCostUsd * 1e6) / 1e6, ...outcomes });
     } catch {
       deps.log('send-reengage: account listing failed');
       res.status(500).json({ error: 'Reengage job failed' });

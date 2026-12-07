@@ -6,6 +6,8 @@
 
 export const REENGAGE_AWAY_DAYS = 3;
 /** Three messages in a row with no visit in between: from then on at most one a month, until the person comes back. */
+/** At most one message a week (owner, 2026-12-07: "ทักไม่ต้องบ่อย อาทิตย์ละครั้ง"), even when the person came back in between. */
+export const REENGAGE_REPEAT_DAYS = 7;
 export const REENGAGE_QUIET_AFTER = 3;
 export const REENGAGE_QUIET_DAYS = 30;
 /** Before the feature started nobody's LINE visits were recorded, so the start counts as a visit for everyone. */
@@ -51,8 +53,9 @@ export function reengageDue(state: ReengageState, now: Date): boolean {
   const seen = lastSeen(state);
   if (nowAt - seen < REENGAGE_AWAY_DAYS * DAY) return false;
   const sent = time(state.reengageSentAt);
+  if (sent && nowAt - sent < REENGAGE_REPEAT_DAYS * DAY) return false;
   if (!sent || seen > sent) return true;
-  const gap = currentStreak(state) >= REENGAGE_QUIET_AFTER ? REENGAGE_QUIET_DAYS : REENGAGE_AWAY_DAYS;
+  const gap = currentStreak(state) >= REENGAGE_QUIET_AFTER ? REENGAGE_QUIET_DAYS : REENGAGE_REPEAT_DAYS;
   return nowAt - sent >= gap * DAY;
 }
 
@@ -148,4 +151,66 @@ export function promoFor(now: Date, streak: number, promos: readonly ReengagePro
   if (streak % 2 === 1) return null;
   const day = bangkok(now).toISOString().slice(0, 10);
   return promos.find(promo => promo.from <= day && day <= promo.to) ?? null;
+}
+
+// Lines from the person's own records (owner, 2026-12-07: "รู้ลักษณะนิสัยเขา ... ทักไปในสิ่งที่เขาเป็น"), ฿0: money due in
+// the next two weeks, money already late, the last client, how much was recorded this month. Every figure comes from the
+// records as they are; nothing is guessed. They take turns with the pre-written lines (never two weeks in a row).
+
+export interface ReengageJob { name?: string; client?: string; value?: number; pending?: number; received?: number; paymentStatus?: string; payDate?: string | null; dueDate?: string | null; startDate?: string; postDate?: string; lastActivityAt?: string; deletedAt?: string | null }
+export interface ReengageFacts {
+  dueSoon?: { client: string; name: string; amount: number; date: string };
+  late?: { count: number; total: number };
+  lastClient?: string;
+  thisMonth: number;
+}
+
+const bangkokDay = (now: Date) => new Date(now.getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
+const clean = (value: unknown, max = 40) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+const owed = (job: ReengageJob) => {
+  if (job.paymentStatus === 'paid') return 0;
+  const pending = Number(job.pending);
+  return Number.isFinite(pending) && pending > 0 ? pending : 0;
+};
+
+export function reengageFacts(jobs: unknown, now: Date): ReengageFacts {
+  const list = (Array.isArray(jobs) ? jobs : []).filter((job): job is ReengageJob => !!job && typeof job === 'object' && !(job as ReengageJob).deletedAt);
+  const today = bangkokDay(now);
+  const soon = bangkokDay(new Date(now.getTime() + 14 * DAY));
+  const month = today.slice(0, 7);
+  const facts: ReengageFacts = { thisMonth: 0 };
+  let late = 0; let lateTotal = 0; let lastAt = '';
+  for (const job of list) {
+    const amount = owed(job);
+    const date = String(job.payDate || job.dueDate || '').slice(0, 10);
+    if (amount > 0 && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      if (date < today) { late += 1; lateTotal += amount; }
+      else if (date <= soon && (!facts.dueSoon || date < facts.dueSoon.date)) facts.dueSoon = { client: clean(job.client), name: clean(job.name), amount, date };
+    }
+    const started = String(job.startDate || job.postDate || '').slice(0, 10);
+    if (started.startsWith(month)) facts.thisMonth += 1;
+    const at = String(job.lastActivityAt || started);
+    if (clean(job.client) && at > lastAt) { lastAt = at; facts.lastClient = clean(job.client); }
+  }
+  if (late) facts.late = { count: late, total: Math.round(lateTotal) };
+  return facts;
+}
+
+const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+export const thaiShortDate = (iso: string) => `${Number(iso.slice(8, 10))} ${THAI_MONTHS[Number(iso.slice(5, 7)) - 1] ?? ''}`.trim();
+export const baht = (amount: number) => `฿${Math.round(amount).toLocaleString('en-US')}`;
+export const PERSONAL_IDS = ['p-due', 'p-late', 'p-client', 'p-month'] as const;
+
+/** One line from the person's records, or null when there is nothing worth saying (or last week was already personal). */
+export function personalLine(facts: ReengageFacts, recent: readonly string[] | undefined): ReengageLine | null {
+  if (recent?.[0] && (PERSONAL_IDS as readonly string[]).includes(recent[0])) return null;
+  const due = facts.dueSoon;
+  if (due) {
+    const what = due.client ? `จาก${due.client}` : due.name ? `จากงาน${due.name}` : '';
+    return { id: 'p-due', kind: 'money', text: `สวัสดีครับ แวะมาบอกว่ามีเงิน ${baht(due.amount)} ${what} ครบกำหนดรับวันที่ ${thaiShortDate(due.date)} ครับ ถ้าได้รับแล้ว ส่งสลิปมาได้เลย กระรอกจะบันทึกให้`.replace(/\s+/g, ' ') };
+  }
+  if (facts.late) return { id: 'p-late', kind: 'money', text: `สวัสดีครับ ตอนนี้มีเงินที่เลยกำหนดรับแล้ว ${facts.late.count} งาน รวม ${baht(facts.late.total)} ครับ ถ้าได้รับแล้วส่งสลิปมาได้เลย หรือถ้าอยากให้ช่วยร่างข้อความตามเงินแบบสุภาพ พิมพ์บอกกระรอกได้ครับ` };
+  if (facts.lastClient) return { id: 'p-client', kind: 'checkin', text: `สวัสดีครับ ช่วงนี้งานกับ${facts.lastClient}เป็นยังไงบ้างครับ ถ้ามีงานใหม่หรือรับเงินแล้ว บอกกระรอกประโยคเดียว เดี๋ยวจดให้ครบครับ` };
+  if (facts.thisMonth >= 2) return { id: 'p-month', kind: 'money', text: `เดือนนี้จดงานไปแล้ว ${facts.thisMonth} งานครับ เก่งมากเลย มีงานไหนยังไม่ได้จด หรือมีสลิปค้างอยู่ ส่งมาได้เลยครับ` };
+  return null;
 }
