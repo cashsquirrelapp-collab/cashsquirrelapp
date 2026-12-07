@@ -83,6 +83,8 @@ for (const { width, height, mode } of [{ width: 390, height: 844, mode: 'light' 
     await page.clock.runFor(3000);
     await expect(page.locator('.xm-p-santa')).toBeVisible();
     await expect(page.locator('.xm-phone')).toBeVisible();
+    // Measured in the app's own typeface: before the font arrives the stand-in letters are wider (2026-12-07 run).
+    await page.evaluate(() => document.fonts.ready);
     expect(await covered(page, '.xm-phone-top img', '.ksm-wordmark, .ksm-hello-text small, .ksm-hello-text b, .ksm-header .ksm-iconbtn')).toEqual([]);
     // the trees stand behind the bar, whose words lie on its own glass
     expect(await page.evaluate(() => Number(getComputedStyle(document.querySelector('.ksm-nav')!).zIndex) > Number(getComputedStyle(document.querySelector('.xm-phone')!).zIndex))).toBe(true);

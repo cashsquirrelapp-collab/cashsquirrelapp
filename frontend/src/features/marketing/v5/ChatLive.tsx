@@ -160,7 +160,7 @@ export default function ChatLive({ phone, still, width, height, onMode }: { phon
 
   return (
     <div ref={host} className={`cl-chatlive-stage${phone ? ' is-phone' : ''}`} style={{ width, height }} inert aria-hidden="true">
-      <AssistantChat key={round} mobile={phone} isPro transport={transport} onOpenNotifications={noop} onUpgrade={noop} onNavigate={noop} onAutoNavigate={noop} />
+      <AssistantChat key={round} mobile={phone} demo isPro transport={transport} onOpenNotifications={noop} onUpgrade={noop} onNavigate={noop} onAutoNavigate={noop} />
     </div>
   );
 }

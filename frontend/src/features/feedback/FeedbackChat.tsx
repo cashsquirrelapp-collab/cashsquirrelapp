@@ -74,10 +74,20 @@ function usePanelBox(mobile: boolean, ref: React.RefObject<HTMLElement | null>, 
         const header = bare ? 0 : document.querySelector('.ksm-header')?.getBoundingClientRect().bottom ?? 0;
         const nav = bare ? window.innerHeight : document.querySelector('.ksm-nav')?.getBoundingClientRect().top ?? window.innerHeight;
         const vv = window.visualViewport;
-        const keyboardTop = vv ? vv.offsetTop + vv.height : window.innerHeight;
-        const bottomEdge = Math.min(nav, keyboardTop);
-        setKeyboard(keyboardTop < nav);
-        setBox({ position: 'fixed', left: 0, right: 0, top: Math.round(header), height: Math.round(Math.max(220, bottomEdge - header)) });
+        // iPhone, keyboard open (owner, 2026-12-07: the chat and its composer vanished, only the page behind showed): iOS
+        // slides the whole page up to reach the field and the fixed chat slides away with it. The page is put back and
+        // the chat takes exactly the part of the screen above the keyboard, so the composer sits on the keyboard.
+        if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
+        const visibleTop = vv ? vv.offsetTop : 0;
+        const visibleHeight = vv ? vv.height : window.innerHeight;
+        const open = visibleHeight < window.innerHeight - 80;
+        setKeyboard(open);
+        if (open) {
+          const top = Math.max(header, visibleTop);
+          setBox({ position: 'fixed', left: 0, right: 0, top: Math.round(top), height: Math.round(Math.max(160, visibleTop + visibleHeight - top)) });
+          return;
+        }
+        setBox({ position: 'fixed', left: 0, right: 0, top: Math.round(header), height: Math.round(Math.max(220, nav - header)) });
       } else {
         // The page itself does not scroll: the chat fills the window below its own top edge.
         const scroller = el.closest('#main-content');

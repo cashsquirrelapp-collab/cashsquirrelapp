@@ -75,6 +75,8 @@ type Props = {
   onPreviewGuide?: () => void;
   /** The AI connection; defaults to the sample transport. */
   transport?: AssistantTransport;
+  /** Drawn inside another page as a sample (the landing page): the phone chat does not lock that page's scrolling. */
+  demo?: boolean;
   /** Admins only: why the real เลขา is not on for this account (shown under the composer). */
   liveNote?: string;
   /** The real notifications thread (this account's data); without it the thread is the labelled sample. */
@@ -104,7 +106,7 @@ const readSidebar = (): boolean | null => { try { const v = localStorage.getItem
 const saveSidebar = (open: boolean) => { try { localStorage.setItem(SIDEBAR_KEY, open ? 'open' : 'closed'); } catch { /* a convenience only */ } };
 
 /** Computers: fill the window under the page's top edge. Phones: the whole screen, above the keyboard. */
-function usePanelBox(mobile: boolean, ref: React.RefObject<HTMLElement | null>, bottomGap: number) {
+function usePanelBox(mobile: boolean, ref: React.RefObject<HTMLElement | null>, bottomGap: number, demo = false) {
   const [box, setBox] = React.useState<React.CSSProperties>({});
   React.useLayoutEffect(() => {
     const measure = () => {
@@ -130,12 +132,13 @@ function usePanelBox(mobile: boolean, ref: React.RefObject<HTMLElement | null>, 
   }, [mobile, ref, bottomGap]);
   // Phones: the page under the full-screen chat does not move (owner, 2026-12-03, in LINE: a finger dragged on the chat
   // pulled the page and its Christmas band down from behind it). The chat's own list still scrolls.
+  // A sample chat drawn inside another page (the landing page's phone) never locks that page: the visitor keeps scrolling.
   React.useEffect(() => {
-    if (!mobile) return;
+    if (!mobile || demo) return;
     const root = document.documentElement;
     root.classList.add('asx-locked');
     return () => root.classList.remove('asx-locked');
-  }, [mobile]);
+  }, [mobile, demo]);
   return box;
 }
 
@@ -229,7 +232,7 @@ function storedCardStates(list: ChatMessage[]): Record<string, ConfirmState> {
 // What the empty box suggests on phones, in turn: the usual question first, then things เลขา can do.
 const PHONE_HINTS = [() => tr("ถามเลขากระรอกได้เลย"), () => tr("บันทึกค่าข้าว 120 บาท"), () => tr("งานไหนยังไม่ได้รับเงิน"), () => tr("ออกใบเสนอราคาให้ลูกค้า"), () => tr("เดือนนี้รายได้เท่าไร")];
 
-export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = false, previewTools = false, onPreviewBirth, onPreviewGuide, onOpenNotifications, onUpgrade, onNavigate, transport: given, liveNote, lineInbox, accountId, workspaceSlug, fullFeatureAccess, floating = false, onExpand, onAutoNavigate, handoff, onHandoff, connecting = false, briefing }: Props) {
+export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = false, previewTools = false, onPreviewBirth, onPreviewGuide, onOpenNotifications, onUpgrade, onNavigate, transport: given, liveNote, lineInbox, accountId, workspaceSlug, fullFeatureAccess, floating = false, onExpand, onAutoNavigate, handoff, onHandoff, connecting = false, briefing, demo = false }: Props) {
   const reduce = useReducedMotion();
   const rootRef = React.useRef<HTMLElement>(null);
   const listRef = React.useRef<HTMLDivElement>(null);
@@ -239,7 +242,7 @@ export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = f
   const tokenPopRef = React.useRef<HTMLDivElement>(null);
   const menuBtnRef = React.useRef<HTMLButtonElement>(null);
   const menuPopRef = React.useRef<HTMLDivElement>(null);
-  const box = usePanelBox(mobile, rootRef, focus ? 12 : 24);
+  const box = usePanelBox(mobile, rootRef, focus ? 12 : 24, demo);
   const wide = useWide(rootRef, mobile);
 
   const [preview, setPreview] = React.useState<PreviewState>('normal');

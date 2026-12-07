@@ -259,6 +259,41 @@ test('แจ้งปัญหา on a 390px phone: the chat alone (no top bar, 
   expect(mock.unhandledApi).toEqual([]);
 });
 
+// Owner, 2026-12-07 (iPhone): tapping the composer showed only the page behind, the chat and its header gone. With the
+// keyboard open the chat fills what is left above it, header on top and composer on the keyboard; the page stays put.
+test('แจ้งปัญหา on a 390px phone: with the keyboard open the header and the composer stay on screen above it', async ({ page }) => {
+  await page.addInitScript(() => {
+    const target = new EventTarget() as EventTarget & { offsetTop: number; height: number; width: number; scale: number; offsetLeft: number; pageTop: number; pageLeft: number };
+    Object.assign(target, { offsetTop: 0, height: window.innerHeight, width: window.innerWidth, scale: 1, offsetLeft: 0, pageTop: 0, pageLeft: 0 });
+    Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => target });
+    (window as unknown as { __keyboard: (top: number, height: number) => void }).__keyboard = (top, height) => {
+      target.offsetTop = top; target.height = height; target.dispatchEvent(new Event('resize')); target.dispatchEvent(new Event('scroll'));
+    };
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mock = await setup(page, { seeded: true });
+  await page.goto('/feedback/feedback-user');
+  const heading = page.getByRole('heading', { name: 'แจ้งปัญหา', exact: true });
+  await expect(heading).toBeVisible();
+  const composer = page.getByLabel('ข้อความถึงทีม', { exact: true });
+  await composer.click();
+  // iOS slides the visible part down the page by 120px and the keyboard takes everything under 470px of it.
+  await page.evaluate(() => (window as unknown as { __keyboard: (top: number, height: number) => void }).__keyboard(120, 350));
+  await expect(page.locator('.fbc')).toHaveClass(/is-keyboard/);
+  await expect.poll(async () => (await page.locator('.fbc').boundingBox())!.y).toBe(120);
+  const head = (await heading.boundingBox())!;
+  const box = (await composer.boundingBox())!;
+  expect(head.y).toBeGreaterThanOrEqual(120);
+  expect(box.y + box.height).toBeLessThanOrEqual(470);
+  expect(box.y).toBeGreaterThan(head.y + head.height);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  // Keyboard down: the chat is the whole screen again.
+  await page.evaluate(() => (window as unknown as { __keyboard: (top: number, height: number) => void }).__keyboard(0, 844));
+  await expect(page.locator('.fbc')).not.toHaveClass(/is-keyboard/);
+  await expect.poll(async () => (await page.locator('.fbc').boundingBox())!.height).toBe(844);
+  expect(mock.unhandledApi).toEqual([]);
+});
+
 test('admin inbox: longest wait first, type filter, quick reply, send and close, the next in line', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 860 });
   const mock = await setup(page, { admin: true, inbox: true });

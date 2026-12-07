@@ -122,4 +122,6 @@ html:not([data-season="christmas"]) :is(.xm-shell, .xm-sidebar, .xm-banner, .xm-
   .dark .xm-phone::after { opacity: 0.14; } .dark .xm-phone img { opacity: 0.75; }
   body:has(.fbc.is-mobile, .asx.is-mobile) .xm-phone { display: none; }
   @media (max-width: 374px) { .xm-phone-top .xm-p-tree { display: none; } .xm-phone-top .xm-p-santa { right: 92px; width: 50px; } }
+  /* 320px phones: the first flake sat 3px over the end of the wordmark (2026-12-07); it moves into the gap before Santa. */
+  @media (max-width: 374px) { .xm-phone-top > .xm-flake:first-child { left: 52% !important; } }
 }
