@@ -736,7 +736,10 @@ export default function App() {
         ...tool('wht50', tr("ติดตามใบ 50 ทวิ"), tr("ใบรับรองหัก ณ ที่จ่ายของแต่ละงาน"), 'receipt', '50ทวิ ทวิ50 wht ใบรับรอง'),
         // รายงาน, open to everyone since 2026-11-20 (owner: "รายงาน ปล่อยให้คนธรรมดาใช้เลย"; was among the admin tools). In this
         // group so เงินรอรับ and รายจ่าย stay one tap.
-        ...tool('report', tr("รายงาน"), tr("รายรับ ลูกค้า ประเภท และจังหวะรับเงิน"), 'chart', "รายงาน วิเคราะห์ กราฟ CSV ส่งออก รายได้")],
+        ...tool('report', tr("รายงาน"), tr("รายรับ ลูกค้า ประเภท และจังหวะรับเงิน"), 'chart', "รายงาน วิเคราะห์ กราฟ CSV ส่งออก รายได้"),
+        // ภาษี, open to everyone since 2026-12-03: beside รายงาน, not in the admin-only group (owner, 2026-12-07: ordinary
+        // accounts saw เครื่องมือขั้นสูง · เฉพาะผู้ดูแล holding it).
+        ...tool('tax', tr("ภาษี"), tr("รายได้ ค่าใช้จ่าย ลดหย่อน และสรุป"), 'receipt', 'ภาษี ปี แบบประเมิน ลดหย่อน ยื่นภาษี')],
       // LINE and เลขา, open to every account (owner, 2026-12-04); the package rows are under บัญชีและการตั้งค่า.
       line: [
         // เลขากระรอก wears the squirrel itself, like LINE wears its logo.

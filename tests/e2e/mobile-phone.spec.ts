@@ -303,7 +303,8 @@ test('390px phone: an ordinary account finds รายงาน in the menu unde
   await menu.locator('details', { hasText: 'ใบเสนอราคาและใบเสร็จรับเงิน' }).locator('summary').click();
   const documents = menu.locator('details[open]');
   const rows = await documents.getByRole('button').evaluateAll(nodes => nodes.map(node => node.querySelector('b')?.textContent || ''));
-  expect(rows.at(-1)).toBe('รายงาน');
+  // ภาษี follows รายงาน since 2026-12-07 (it was in an admin-labelled group).
+  expect(rows.slice(-2)).toEqual(['รายงาน', 'ภาษี']);
   await documents.getByRole('button', { name: /^รายงาน/ }).click();
   await expect(page.getByRole('heading', { name: 'รายงาน', exact: true })).toBeVisible();
   expect(await textOverlapIssues(page)).toEqual([]);
@@ -421,8 +422,9 @@ test('390px phone: the menu is reordered and every page it opens shares the terr
   await openPhoneMenu(page);
   const menu = page.getByRole('region', { name: 'เครื่องมือทั้งหมด' });
   const names = await menu.locator('.ksm-groups > .ksm-group').evaluateAll(nodes => nodes.map(node => node.querySelector('b')?.textContent));
-  // เครื่องมือขั้นสูง holds ภาษี since the tax page opened (2026-12-03; Pro's, others see what it gives).
-  expect(names).toEqual(['เงินรอรับ', 'รายจ่าย', 'เอกสาร', 'LINE และเลขากระรอก', 'บัญชีและการตั้งค่า', 'เครื่องมือขั้นสูง']);
+  // No เครื่องมือขั้นสูง for an ordinary account (owner, 2026-12-07): ภาษี sits in เอกสาร beside รายงาน.
+  expect(names).toEqual(['เงินรอรับ', 'รายจ่าย', 'เอกสาร', 'LINE และเลขากระรอก', 'บัญชีและการตั้งค่า']);
+  await expect(menu.getByText('เครื่องมือขั้นสูง')).toHaveCount(0);
   await expect(menu.getByText('ปฏิทินและไทม์ไลน์')).toHaveCount(0);
 
   for (const [entry, title] of [['เงินรอรับ', 'เงินรอรับ'], ['รายจ่าย', 'รายจ่าย'], ['เอกสาร', 'เอกสาร']] as const) {

@@ -54,13 +54,13 @@ export const MOBILE_MENU_SECTIONS = [
 export type MobileMenuSectionId = typeof MOBILE_MENU_SECTIONS[number]['id'];
 
 /**
- * Not released to everyone yet (phase 2 and 3). The vault and 50 ทวิ moved to เอกสาร when they opened (2026-10-31).
+ * Not released to everyone yet (phase 2 and 3). The vault and 50 ทวิ moved to เอกสาร when they opened (2026-10-31), ภาษี
+ * on 2026-12-07 (open since 12-03).
  * On a phone they sit together in one admin-only group
  * instead of among the five sections; accounts the launch policy keeps them from never see the group.
  */
 export const ADVANCED_MOBILE_TOOLS = [
   { key: 'split', title: T("เป้าหมายการเงิน"), description: T("เป้าหมาย การแบ่งเงิน ฝาก ถอน โอน"), icon: 'target', search: 'ออม สัดส่วน จัดสรร' },
-  { key: 'tax', title: T("ภาษี"), description: T("รายได้ ค่าใช้จ่าย ลดหย่อน และสรุป"), icon: 'receipt', search: 'ปี แบบประเมิน' },
   { key: 'groups', title: T("ทีมและสมาชิก"), description: T("กลุ่ม คำเชิญ และบทบาท"), icon: 'users', search: 'กลุ่ม ทีม' },
   { key: 'adminDashboard', title: 'Admin Analytics', description: T("ภาพรวมผู้ใช้สำหรับผู้ดูแล"), icon: 'chart', search: 'admin' },
 ] as const satisfies readonly { key: string; title: string; description: string; icon: KsIconName; search: string }[];
