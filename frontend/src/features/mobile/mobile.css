@@ -676,7 +676,11 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .ksm-peek-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; border-radius: 12px; background: var(--ksm-muted); font-size: 14px; font-weight: 600; color: var(--ksm-text); cursor: pointer; }
 .ksm-peek-btn.is-danger { background: var(--ksm-error-soft); color: var(--ksm-error); }
 .ksm-toolhero .ksm-yearselect { border-color: rgba(255, 255, 255, 0.6); }
-.ksm-toolhero + * { margin-top: 12px; }
+/* A page's first block starts where the header's soft edge ends, so the edge never lies over its words or figures (owner,
+   2026-12-07: "ข้างบนมันบังตัวเลข", ติดตามใบ 50 ทวิ). The edge is shorter on these pages; it still fades the page that
+   scrolls under the pinned bar. */
+.ksm-toolhero .ksm-hero-backdrop::after { height: 36px; }
+.ksm-toolhero + *, #main-content .ksm-toolhero + * { margin-top: 36px; }
 
 @media (prefers-reduced-motion: reduce) { .ksm-minisum, .ksm-minisum strong { animation: none; } }
 

@@ -26,8 +26,10 @@ test('the welcome after linking promises only what the plan includes', async () 
   assert.equal(free.quickReply, undefined);
   assert.ok(JSON.stringify(free).includes('เป็นสิทธิ์ของสมาชิก Pro'));
   assert.ok(JSON.stringify(free.contents.footer).includes('/plans'));
-  // In the greeting's look (design C): the city and the mascot on the band; the sheet line only where the features are shown.
-  assert.ok(JSON.stringify(pro).includes('/line/greeting-city-v1.png'));
+  // The greeting's brick band, short like every card since 2026-12-07 (small mascot, no city picture); the sheet line only
+  // where the features are shown.
+  assert.equal(pro.contents.header.paddingTop, '10px');
+  assert.ok(JSON.stringify(pro.contents.header).includes('mascot-v6-') && !JSON.stringify(pro).includes('/line/greeting-city-v1.png'));
   assert.ok(!JSON.stringify(pro).includes('มีชีตหรือ Excel อยู่แล้ว?'));
   assert.ok(JSON.stringify(buildLineWelcome({ pro: true, sheets: true })).includes('มีชีตหรือ Excel อยู่แล้ว?'));
   assert.equal(parseLineQuickDraft(LINE_JOB_EXAMPLES[0])?.intent, 'add_job');

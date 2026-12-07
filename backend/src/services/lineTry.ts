@@ -67,27 +67,16 @@ export const greetingTile = (icon: string, title: string, detail: string) => ({ 
 ] });
 /** The greeting's band: the brick colour, office buildings along the bottom, the official mascot standing in front. */
 export function greetingHeader(title: string, subtitle: string, pose = 'review') {
-  const city = asset('/line/greeting-city-v1.png');
+  // Short like every card (owner, 2026-12-07: "ปรับการ์ดทุกการ์ด ... เอาการ์ดอันเล็กๆ"): the greeting and one line on the
+  // band's brick, the squirrel small on the right.
   const mascot = asset(`/line/mascot-v6-${pose}.png`);
-  const symbol = asset('/brand/logo01-v1/symbol-white.png');
-  const band = LINE_BRICK;
-  return { type: 'box', layout: 'vertical', backgroundColor: band, paddingAll: '20px', paddingBottom: '0px', contents: [
-      // The buildings stand along the bottom of the band, behind the words and the mascot.
-      ...(city ? [{ type: 'image', url: city, size: 'full', aspectRatio: '4:1', aspectMode: 'fit', position: 'absolute', offsetStart: '0px', offsetEnd: '0px', offsetBottom: '0px' }] : []),
-      { type: 'box', layout: 'horizontal', spacing: 'sm', alignItems: 'center', contents: [
-        ...(symbol ? [{ type: 'image', url: symbol, size: '18px', aspectRatio: '1:1', aspectMode: 'fit', flex: 0 }] : []),
-        { type: 'text', text: 'กระรอกตุนเงิน', size: 'xs', weight: 'bold', color: '#FFFFFF', flex: 1, wrap: false },
-      ] },
-      { type: 'text', text: title, size: 'lg', weight: 'bold', color: '#FFFFFF', wrap: true, margin: 'lg' },
-      { type: 'text', text: subtitle, size: 'xs', color: '#FFFFFFD9', wrap: true },
-      // Room for the city, with the mascot standing in front of it on the right.
-      { type: 'box', layout: 'horizontal', height: '84px', contents: [
-        { type: 'filler' },
-        ...(mascot ? [{ type: 'box', layout: 'vertical', width: '92px', flex: 0, justifyContent: 'flex-end', contents: [
-          { type: 'image', url: mascot, size: '92px', aspectRatio: '1:1', aspectMode: 'fit' },
-        ] }] : []),
-      ] },
-    ] };
+  return { type: 'box', layout: 'horizontal', backgroundColor: LINE_BRICK, paddingStart: '18px', paddingEnd: '12px', paddingTop: '10px', paddingBottom: '10px', alignItems: 'center', contents: [
+    { type: 'box', layout: 'vertical', flex: 1, spacing: 'xs', justifyContent: 'center', contents: [
+      { type: 'text', text: title, size: 'md', weight: 'bold', color: '#FFFFFF', wrap: true },
+      { type: 'text', text: subtitle, size: 'xxs', color: '#FFFFFFD9', wrap: true },
+    ] },
+    ...(mascot ? [{ type: 'image', url: mascot, size: '44px', aspectRatio: '1:1', aspectMode: 'fit', flex: 0 }] : []),
+  ] };
 }
 
 /** The line telling a newcomer an existing sheet or Excel file can be used (shown where the Sheets features are). */

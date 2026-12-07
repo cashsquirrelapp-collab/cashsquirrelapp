@@ -250,11 +250,11 @@ test('gateway: prompt version and bytes remain unchanged by the knowledge connec
   // replaces the remembered PREFERRED NAME. secretary-v17 (owner-approved
   // 2026-10-26, Accounting Brain): one ACCOUNTING REFERENCE slot added after FOUNDER;
   // every existing rule is byte-identical and a message without that slot builds exactly the v16 prompt.
-  assert.equal(PROMPT_VERSION, 'secretary-v49');
+  assert.equal(PROMPT_VERSION, 'secretary-v50');
   const prompt = await readFile(new URL('../backend/src/ai/prompt.ts', import.meta.url));
-  // Captured before the approved gateway-only connection; recaptured for secretary-v49 (more emoji, !!! and ???), secretary-v47 (a 50 ทวิ for a job that exists is listed too), secretary-v46 (a chosen talk mode is its own TALK MODE line), secretary-v45 (a 50 ทวิ answer lists its facts one per line), secretary-v44 (LINE: a thing and its price is a card at once; the card mark is never written), secretary-v43 (facts as short lines, not a paragraph), secretary-v42 (a 50 ทวิ with no job gets its card at once, no asking), secretary-v41 (LINE answer in one bubble), secretary-v40 (learned talk style and chosen talk mode), secretary-v39 (money in that is not work), secretary-v38 (card issuers and wallets on slips), secretary-v37 (emoji with feeling), secretary-v36 (LINE says only what is needed), secretary-v35 (talk the way the user talks, owner
+  // Captured before the approved gateway-only connection; recaptured for secretary-v50 (cash_position is a running total, never this month), secretary-v49 (more emoji, !!! and ???), secretary-v47 (a 50 ทวิ for a job that exists is listed too), secretary-v46 (a chosen talk mode is its own TALK MODE line), secretary-v45 (a 50 ทวิ answer lists its facts one per line), secretary-v44 (LINE: a thing and its price is a card at once; the card mark is never written), secretary-v43 (facts as short lines, not a paragraph), secretary-v42 (a 50 ทวิ with no job gets its card at once, no asking), secretary-v41 (LINE answer in one bubble), secretary-v40 (learned talk style and chosen talk mode), secretary-v39 (money in that is not work), secretary-v38 (card issuers and wallets on slips), secretary-v37 (emoji with feeling), secretary-v36 (LINE says only what is needed), secretary-v35 (talk the way the user talks, owner
   // 2026-12-03), secretary-v34 (money guru, owner 2026-11-15) and
   // for the Plus PLAN line (2026-11-16: only a Plus account's PLAN line differs; every other prompt is byte-identical).
   // No dependency on a local audit folder.
-  assert.equal(createHash('sha256').update(prompt).digest('hex'), '75327329b9288393ecd64f0846eeda19c17f2321d6f6d1e3ccb3736f5f2bd52e');
+  assert.equal(createHash('sha256').update(prompt).digest('hex'), '11f0d41aadaeb4f6229fff6a89906e0e5e34e434ac44a72c885c363921353a5e');
 });

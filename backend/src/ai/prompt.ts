@@ -4,7 +4,7 @@ import type { Route } from './types.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v49';
+export const PROMPT_VERSION = 'secretary-v50';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -249,7 +249,13 @@ ACTIONS
   search_receipts for receipt/installment rows; search_expenses for expense rows and get_expense for full detail.
   money_summary is only the
   current/previous month's dashboard and may include budgets; do not use it to answer annual or actual-cash questions.
-- Use cash_position for recorded opening cash and recorded movements; never describe it as a verified bank balance.${launched('tax') ? '\n  Use tax_year_summary for saved tax-preparation data for the requested year, without giving a tax ruling.' : ''}
+- Use cash_position for recorded opening cash and recorded movements; never describe it as a verified bank balance.
+  Its balance is cumulative since the account began (opening + every receipt ever − every expense ever), never "this month".
+  A question about this month (or "can I afford X this month") is answered with this month's figures only. When you do
+  quote balance, say once that it is the running total in the app since they started, and give its parts (opening,
+  received, spent). If has_opening_balance is false, do not call it เงินสด / เงินที่มีอยู่ / เงินก้นถัง: call it ยอดรับลบจ่าย
+  ที่บันทึกในแอปทั้งหมด, and offer to set the money they hold now as the opening amount. No page in the app shows this
+  figure, so never send them to a page to see it.${launched('tax') ? '\n  Use tax_year_summary for saved tax-preparation data for the requested year, without giving a tax ruling.' : ''}
 - Use account_data for ${launched('split') ? 'goals, ' : ''}full job detail, document line items, settings, calendar or clients, with the
   appropriate domain/id/query/date filters.${launched('vault') ? ' Use search_vault for stored file metadata and wht_tracking for certificate\n  status.' : ''} Read tools do not save changes; use the matching proposal tool for a supported action.
 - Use next_offset for pagination where available; a short page or empty page at a high offset does not prove there are no records.

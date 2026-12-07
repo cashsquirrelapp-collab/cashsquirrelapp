@@ -215,7 +215,11 @@ export function executeFinancialTool(name: string, args: Record<string, unknown>
       return { result: { ok: true, currency: 'THB', as_of: today,
         // Money set aside in goals counts only once goals are open to every account (owner, 2026-10-24: only open areas).
         ...currentCash({ amount: hasOpening ? settings.cashOpening!.amount : 0 }, jobs, sourceExpenses, isPhaseOneFeatureAvailable('split', false) ? user.goals ?? [] : []),
-        has_opening_balance: hasOpening, basis: 'app_recorded_balance',
+        has_opening_balance: hasOpening, basis: 'app_recorded_balance', period: 'all_time_since_account_start',
+        // Owner, 2026-12-07: เลขา called this "เงินสดก้นถัง" in a this-month answer; it is a running total, not this month.
+        meaning: hasOpening
+          ? 'ยอดคงเหลือสะสมตั้งแต่เริ่มใช้แอป = ยอดตั้งต้น + รับเงินจากงานทั้งหมด − รายจ่ายทั้งหมดที่บันทึก ไม่ใช่ยอดของเดือนนี้'
+          : 'ยังไม่มียอดตั้งต้น: ตัวเลขนี้คือรับเงินจากงานทั้งหมด − รายจ่ายทั้งหมดที่บันทึกตั้งแต่เริ่มใช้แอป ไม่ใช่เงินสดที่มีอยู่จริงและไม่ใช่ยอดของเดือนนี้',
         note: 'ยอดตามรายการทั้งหมดที่บันทึกในแอป ไม่ใช่ยอดจากธนาคารโดยตรง; รวมยอดรับที่ยังไม่มีวันที่ตามกติกาหน้าบัญชี และไม่หักงบประจำที่ยังไม่ได้จ่าย',
         undated_receipts: undatedReceipts(jobs),
         future_dated_receipts: { count: allReceipts.filter(row => row.date > today).length, ...sumIncome(allReceipts.filter(row => row.date > today)) },

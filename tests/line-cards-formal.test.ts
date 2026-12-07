@@ -30,16 +30,18 @@ for (const theme of Object.values(LINE_CARD_THEMES)) for (const c of Object.valu
 const themeColours = new Set<string>(Object.values(LINE_CARD_THEMES).map(t => t.center));
 
 for (const [name, card] of Object.entries(cards)) {
-  test(`${name}: flat CI header with brand, CI-typeface title picture and mascot, palette colours only, no gradient`, () => {
+  // Every card's header is short (owner, 2026-12-07: "ปรับการ์ดทุกการ์ด ... เอาการ์ดอันเล็กๆ"): the kind in words, a small mascot.
+  test(`${name}: a short flat CI header, the kind in words and a small mascot, palette colours only, no gradient`, () => {
     const json = JSON.stringify(card);
     const header = (card as any).contents.header;
     const pastel = header.backgroundColor === LINE_CARD_THEMES.expense.center || header.backgroundColor === LINE_CARD_THEMES.positive.center;
-    assert.ok(json.includes(pastel ? '/brand/logo01-v1/symbol-ci.png' : '/brand/logo01-v1/symbol-white.png'), 'brand symbol in the header');
-    assert.ok(json.includes('"กระรอกตุนเงิน"'), 'brand name in the header');
+    assert.equal(header.paddingTop, '10px'); assert.equal(header.paddingBottom, '10px');
+    assert.ok(!JSON.stringify(header).includes('/line/titles-v1/'), 'no big title picture');
+    assert.ok(!JSON.stringify(header).includes('"104px"'), 'no big mascot');
+    assert.equal(header.contents[0].contents[0].contents[0].color, pastel ? LINE_CARD_COLORS.text : '#FFFFFF', 'the kind in words, readable on its header');
     // The mascot appears once, standing in the header (no frame).
     assert.equal(json.match(/mascot-v6-/g)?.length, 1, 'one mascot');
-    assert.ok(JSON.stringify(header).includes('mascot-v6-'), 'the mascot is in the header');
-    assert.ok(/\/line\/titles-v1\/[a-z-]+\.png/.test(JSON.stringify(header)), 'the kind of card as a CI-typeface picture');
+    assert.ok(JSON.stringify(header).includes('mascot-v6-') && JSON.stringify(header).includes('"44px"'), 'the mascot is small in the header');
     assert.ok(themeColours.has(header.backgroundColor), 'the header uses one of the CI themes');
     assert.ok(!json.includes('linearGradient'), 'no gradient anywhere on the card');
     // Plain colours must come from the palette; translucent white/black (8-digit) only lights the band.
@@ -85,7 +87,7 @@ test('each document reads apart: quotation CI orange, invoice rust, receipt espr
   assert.deepEqual([quote, invoice, receipt].map(c => c.header.backgroundColor),
     [LINE_CARD_THEMES.brand.center, LINE_CARD_THEMES.alert.center, LINE_CARD_THEMES.espresso.center]);
   for (const [c, key] of [[quote, 'quotation'], [invoice, 'invoice'], [receipt, 'receipt']] as const) {
-    assert.match(JSON.stringify(c.header), new RegExp(`/line/titles-v1/${key}\\.png`));
+    assert.match(JSON.stringify(c.header), new RegExp(`"text":"${({ quotation: 'ใบเสนอราคา', invoice: 'ใบแจ้งหนี้', receipt: 'ใบเสร็จรับเงิน' } as const)[key]}"`));
     assert.match(JSON.stringify(c.header), /"text":"แบบร่าง"/);
   }
 });

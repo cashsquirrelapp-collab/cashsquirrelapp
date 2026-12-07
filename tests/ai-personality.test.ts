@@ -107,7 +107,7 @@ test('offers: unrelated topics, a recent offer, a refusal, a request to stop and
 });
 
 test('the prompt: a money guru that answers other topics briefly and ends on money, personality and adapting, money work exact', () => {
-  assert.equal(PROMPT_VERSION, 'secretary-v49');
+  assert.equal(PROMPT_VERSION, 'secretary-v50');
   for (const route of ['chat', 'action'] as const) {
     const prompt = buildSystemPrompt({ route, plan: 'pro', nowLocal: 'x', knowledge: '-', accountContext: '-', offer: offerLine('unrelated') });
     assert.doesNotMatch(prompt, /You are not a general chatbot/, 'the line that made เลขา refuse food talk is gone');
@@ -191,4 +191,16 @@ test('doubled letters only when the user is playful, never in every reply or the
   assert.match(prompt, /only when the user is playful/);
   assert.match(prompt, /never in the formal \(สุภาพ\) mode/);
   assert.match(prompt, /เพื่อนน/);
+});
+
+// Owner, 2026-12-07 (LINE): asked about shopping this month, เลขา called the all-time cash_position total "เงินสดก้นถัง"
+// and sent them to a page that does not show it.
+test('the prompt: cash_position is a running total since the start, never this month, and not เงินสด without an opening amount', () => {
+  for (const channel of [undefined, 'line'] as const) {
+    const prompt = buildSystemPrompt({ route: 'chat', plan: 'pro', nowLocal: 'x', knowledge: '-', accountContext: '-', ...(channel ? { channel } : {}) });
+    assert.match(prompt, /cumulative since the account began .* never "this month"/s);
+    assert.match(prompt, /answered with this month's figures only/);
+    assert.match(prompt, /If has_opening_balance is false, do not call it เงินสด/);
+    assert.match(prompt, /never send them to a page to see it/);
+  }
 });

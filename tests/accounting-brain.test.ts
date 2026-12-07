@@ -321,7 +321,9 @@ test('prompt: without the accounting slot the prompt is byte-identical to the ap
   // secretary-v44 (owner, 2026-12-06): LINE TALK records a thing and its price at once and never writes the card mark; LINE prompt recaptured.
   // secretary-v49 (owner, 2026-12-06): more emoji (mood and the thing talked about, 📃 for a document), !!! and ??? now and then; both prompts recaptured.
   // secretary-v49 (owner, 2026-12-07): doubled letters only when the user is playful; both prompts recaptured.
-  const v30 = ['d09f050049b816e4a9edf0fbf808557528789972fdfac13bf589f294badcd53e', 'e77178a91584455919e7f5e99267c7b20f2fcb81d2bcd65eac2550108ac601ae'];
+  // secretary-v50 (owner, 2026-12-07): cash_position is a running total since the start, never this month's money, and not
+  // called เงินสด without an opening amount; both prompts recaptured.
+  const v30 = ['94a7e7c2e729b987468b9eec532712c5c524251cb80a9a86691e577b32033423', 'e7be64a81f58d9c9516058fddb316227f4c17b0e67ad735797ddefcab03335aa'];
   slots.forEach((slot, index) => assert.equal(createHash('sha256').update(buildSystemPrompt(slot)).digest('hex'), v30[index]));
   const withAccounting = buildSystemPrompt({ ...slots[0], accounting: 'REF' });
   assert.match(withAccounting, /ACCOUNTING REFERENCE \(selected for this message; general information with sources, not a ruling\)\n\nREF\n\nACCOUNT CONTEXT/);

@@ -1,6 +1,6 @@
 import { safeLineDestination } from '../../../shared/lineDestination.js';
 import type { LineMessage } from './line.js';
-import { LINE_TITLE_FOLDER, LINE_TITLE_IMAGES, type LineTitleKey } from './lineTitleImages.js';
+import { LINE_TITLE_IMAGES, type LineTitleKey } from './lineTitleImages.js';
 
 // Formal statement cards (owner, 2026-10-22: "clean แล้วก็ดูเป็นทางการ ... ไม่เอาน่ารักแล้ว", then "เพิ่ม
 // ลิควิดการ์ด ... เกรเดียนต์ ... สีสันแบบทางการ", "รายจ่ายควรเป็นสีแดง", "มาสคอต ... ใช้ให้มันดูแบบคิวท์
@@ -233,41 +233,25 @@ export function lineCard(opts: {
   const theme = LINE_CARD_THEMES[themeKey];
   const pastel = PASTEL.has(themeKey);
   const ink = pastel ? ON_LIGHT : ON_DARK;
-  // The official brand symbol: white on a deep header, CI orange on a pastel one.
-  const symbol = lineAppLink(pastel ? '/brand/logo01-v1/symbol-ci.png' : '/brand/logo01-v1/symbol-white.png')?.uri;
-  // The official mascot in the pose made for this event (/line/mascot-v6-*.png, never redrawn), standing large on the
-  // header's right; the header's edge crops its feet, like a product photo.
+  // The official mascot in the pose made for this event (/line/mascot-v6-*.png, never redrawn), small on the header's right.
   const mascot = lineAppLink(`/line/mascot-v6-${category.pose || character}.png`)?.uri;
-  // The kind of card in the CI typeface, as a picture; in its words when pictures have no address (tests, local runs).
   const picture = LINE_TITLE_IMAGES[category.title];
-  const titleUrl = lineAppLink(`${LINE_TITLE_FOLDER}/${category.title}.png`)?.uri;
-  const kind = titleUrl
-    ? { type: 'image', url: titleUrl, size: `${Math.round(picture.width * 34 / 65)}px`, aspectRatio: `${picture.width}:${picture.height}`, aspectMode: 'fit', align: 'start', flex: 0 }
-    : { type: 'text', text: picture.words, size: 'xl', weight: 'bold', color: ink.text, wrap: true };
-  // A title that only repeats the picture is not written again; a status title becomes the pill.
+  // A title that only repeats the kind is not written again; a status title becomes the pill.
   const statusTag = STATUS_TAGS[opts.title];
   const tag = opts.tag || statusTag;
   const repeats = !!statusTag || category.same?.includes(opts.title) || picture.words === opts.title
     || (!!opts.tag && opts.title.includes(picture.words));
-  const brand = { type: 'box', layout: 'horizontal', spacing: 'sm', alignItems: 'center', contents: [
-    ...(symbol ? [{ type: 'image', url: symbol, size: '16px', aspectRatio: '1:1', aspectMode: 'fit', flex: 0 }] : []),
-    { type: 'text', text: 'กระรอกตุนเงิน', size: 'xxs', weight: 'bold', color: ink.soft, flex: 1, wrap: false },
+  // Every card's header is short (owner, 2026-12-07: "ปรับการ์ดทุกการ์ด ... เอาการ์ดอันเล็กๆ"), the way the รายรับ/รายจ่าย
+  // cards are: the kind in words with its status pill, the title and one quiet line under it, the squirrel small on the right.
+  const words = { type: 'box', layout: 'vertical', flex: 1, spacing: 'xs', justifyContent: 'center', contents: [
+    { type: 'box', layout: 'horizontal', spacing: 'sm', alignItems: 'center', contents: [
+      { type: 'text', text: picture.words, size: 'md', weight: 'bold', color: ink.text, flex: 0, wrap: false },
+      ...(tag ? [{ type: 'box', layout: 'vertical', flex: 0, cornerRadius: '999px', backgroundColor: theme.tagBg, paddingStart: '8px', paddingEnd: '8px', paddingTop: '2px', paddingBottom: '2px',
+        contents: [{ type: 'text', text: tag, size: 'xxs', weight: 'bold', color: theme.tagText, wrap: false }] }] : []),
+    ] },
+    ...(repeats ? [] : [{ type: 'text', text: opts.title, size: 'sm', weight: 'bold', color: ink.text, wrap: true }]),
+    ...(opts.subtitle ? [{ type: 'text', text: opts.subtitle, size: 'xxs', color: ink.soft, wrap: true }] : []),
   ] };
-  const words = { type: 'box', layout: 'vertical', flex: 1, spacing: 'sm', paddingBottom: '18px', contents: [
-    brand,
-    kind,
-    ...(repeats ? [] : [{ type: 'text', text: opts.title, size: 'md', weight: 'bold', color: ink.text, wrap: true }]),
-    ...(opts.subtitle ? [{ type: 'text', text: opts.subtitle, size: 'xs', color: ink.soft, wrap: true }] : []),
-    ...(tag ? [{ type: 'box', layout: 'horizontal', contents: [
-      { type: 'box', layout: 'vertical', flex: 0, cornerRadius: '999px', backgroundColor: theme.tagBg, paddingStart: '10px', paddingEnd: '10px', paddingTop: '3px', paddingBottom: '3px',
-        contents: [{ type: 'text', text: tag, size: 'xs', weight: 'bold', color: theme.tagText, wrap: false }] },
-    ] }] : []),
-  ] };
-  // Soft rings behind a deep header (translucent white, no gradient); kept inside the header, which crops them.
-  const rings = pastel ? [] : [
-    { type: 'box', layout: 'vertical', position: 'absolute', width: '170px', height: '170px', cornerRadius: '999px', backgroundColor: ON_DARK.ring, offsetTop: '24px', offsetStart: '56%', contents: [] },
-    { type: 'box', layout: 'vertical', position: 'absolute', width: '56px', height: '56px', cornerRadius: '999px', backgroundColor: ON_DARK.dot, offsetTop: '10px', offsetStart: '40%', contents: [] },
-  ];
   const metric = opts.metric ? [
     { type: 'box', layout: 'vertical', spacing: 'xs', contents: [
       { type: 'text', text: opts.metric.label, size: 'xs', color: C.muted, wrap: true },
@@ -280,15 +264,9 @@ export function lineCard(opts: {
   const rest = opts.body[0]?.type === 'separator' ? opts.body.slice(1) : opts.body;
   return { type: 'flex', altText: opts.altText.slice(0, 400), contents: {
     type: 'bubble', size: 'mega',
-    header: { type: 'box', layout: 'vertical', paddingAll: '18px', paddingBottom: '0px', backgroundColor: theme.center, contents: [
-      ...rings,
-      { type: 'box', layout: 'horizontal', alignItems: 'flex-end', contents: [
-        mascot ? words : { ...words, paddingBottom: '18px' },
-        ...(mascot ? [{ type: 'box', layout: 'vertical', width: '104px', height: '96px', flex: 0, contents: [
-          { type: 'box', layout: 'vertical', height: '96px', contents: [] },
-          { type: 'image', url: mascot, size: '104px', aspectRatio: '1:1', aspectMode: 'fit', position: 'absolute', offsetTop: '0px', offsetStart: '0px' },
-        ] }] : []),
-      ] },
+    header: { type: 'box', layout: 'horizontal', paddingStart: '18px', paddingEnd: '12px', paddingTop: '10px', paddingBottom: '10px', backgroundColor: theme.center, alignItems: 'center', contents: [
+      words,
+      ...(mascot ? [{ type: 'image', url: mascot, size: '44px', aspectRatio: '1:1', aspectMode: 'fit', flex: 0 }] : []),
     ] },
     body: { type: 'box', layout: 'vertical', paddingAll: '20px', paddingTop: '16px', contents: [
       ...metric,

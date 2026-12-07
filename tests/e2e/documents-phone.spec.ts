@@ -378,6 +378,19 @@ test('phones: คลังเอกสาร has one add button, four kind tiles
   await expect(page).toHaveURL(/\/wht50/);
 });
 
+// Owner, 2026-12-07 "ข้างบนมันบังตัวเลข": the header's soft edge ends before a page's first block, on every page with it.
+for (const path of ['/wht50', '/vault', '/invoice', '/receivables', '/calendar']) test(`phones: the header's soft edge never lies over the first block (${path})`, async ({ page }) => {
+  await open(page, path);
+  await expect(page.locator('.ksm-toolhero .ksm-hero-backdrop')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => {
+    const backdrop = document.querySelector('.ksm-toolhero .ksm-hero-backdrop')!;
+    const edge = backdrop.getBoundingClientRect().bottom + parseFloat(getComputedStyle(backdrop, '::after').height);
+    let next = document.querySelector('.ksm-toolhero')!.nextElementSibling;
+    while (next && next.getBoundingClientRect().height < 4) next = next.nextElementSibling;
+    return Math.round(next!.getBoundingClientRect().top - edge);
+  })).toBeGreaterThanOrEqual(0);
+});
+
 test('phones: ติดตามใบ 50 ทวิ shows one summary with a bar, a three-part switch and an attach button per job', async ({ page }) => {
   await open(page, '/wht50');
   await expect(page.getByRole('heading', { name: 'ติดตามใบ 50 ทวิ', level: 2 })).toBeVisible();
