@@ -11,16 +11,24 @@ import { leftBehindSubscription } from '../../../shared/leftBehindSubscription.j
 export function assertAutoSubscription(sub: Stripe.Subscription, order: PrepaidOrder) {
   const item = sub.items.data[0];
   const consent = order.request?.metadata ?? {};
-  if (!isAutoOrder(order) || order.method !== 'card' || !ACCEPTED_CARD_CONSENT_VERSIONS.includes(String(consent.consent_version ?? ''))
-    || sub.livemode !== order.livemode || sub.livemode !== configuredStripeLivemode()
-    || stripeId(sub.customer) !== order.customer_id || sub.collection_method !== 'charge_automatically'
-    || sub.items.has_more || sub.items.data.length !== 1 || !item || item.quantity !== 1
-    || !validReservedRecurringPrice(item.price, order)
-    || sub.discounts.length || sub.trial_start || sub.trial_end
-    || Object.entries(prepaidMetadata(order)).some(([key, value]) => sub.metadata[key] !== value)
-    || sub.metadata.auto_renew !== 'true' || sub.metadata.consent_version !== consent.consent_version
-    || sub.metadata.consent_at !== consent.consent_at)
-    throw new Error('Recurring subscription does not match explicit consent and reserved price');
+  // Each check by name, so the log says which one refused (owner, 2026-12-08: a stop on Stripe's page never reached
+  // the app, and the old single message could not say why). Names only: no amounts, ids or a person's details.
+  const failed = Object.entries({
+    order: !isAutoOrder(order) || order.method !== 'card',
+    consent_version: !ACCEPTED_CARD_CONSENT_VERSIONS.includes(String(consent.consent_version ?? '')),
+    livemode: sub.livemode !== order.livemode || sub.livemode !== configuredStripeLivemode(),
+    customer: stripeId(sub.customer) !== order.customer_id,
+    collection: sub.collection_method !== 'charge_automatically',
+    items: sub.items.has_more || sub.items.data.length !== 1 || !item || item.quantity !== 1,
+    price: !item || !validReservedRecurringPrice(item.price, order),
+    discounts: Boolean(sub.discounts.length),
+    trial: Boolean(sub.trial_start || sub.trial_end),
+    ...Object.fromEntries(Object.entries(prepaidMetadata(order)).map(([key, value]) => [`metadata_${key}`, sub.metadata[key] !== value])),
+    auto_renew: sub.metadata.auto_renew !== 'true',
+    sub_consent_version: sub.metadata.consent_version !== consent.consent_version,
+    consent_at: sub.metadata.consent_at !== consent.consent_at,
+  }).filter(([, bad]) => bad).map(([name]) => name);
+  if (failed.length) throw new Error(`Recurring subscription does not match explicit consent and reserved price (${failed.join(',')})`);
 }
 async function autoOrder(sub: Stripe.Subscription) {
   if (sub.metadata?.payment_flow !== 'custom_card' || sub.metadata.auto_renew !== 'true') return null;
