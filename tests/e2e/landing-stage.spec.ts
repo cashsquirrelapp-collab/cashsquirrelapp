@@ -110,3 +110,28 @@ for (const [width, height] of [[1440, 900], [1024, 768], [390, 844], [320, 568]]
     expect(await fits(page)).toBe(true);
   });
 }
+
+// Owner, 2026-12-08 (a laptop screenshot: "ไม่เห็นเทคด้านบนหัวข้อ ต้องเอาตัวเล็กลงอีก ให้มันเห็นครบทุกอัน ... ตรงนี้ด้วย"): on computers
+// and iPads each of the two feature parts fits one screen under the floating bar, its heading included: the stage with its
+// four topics and the whole chat; the showcase with its topics, lines and the example. Nothing covered at any of these sizes.
+for (const [width, height] of [[1470, 800], [1440, 900], [1366, 657], [1280, 720], [1024, 768]] as const) {
+  test(`${width}×${height}: each feature part fits one screen with its heading`, async ({ page }) => {
+    await open(page, width, height);
+    for (const [head, last] of [['#cl-features .cl-head', '.cs6-split .cs6-stage'], ['#cl-all .cl-head', '.fs6-stage']] as const) {
+      await page.locator(last).first().waitFor();
+      await page.evaluate(sel => {
+        const bar = document.querySelector('.cl-bar')!.getBoundingClientRect().bottom;
+        window.scrollTo(0, document.querySelector(sel)!.getBoundingClientRect().top + window.scrollY - bar - 8);
+      }, head);
+      await page.waitForTimeout(400);
+      const box = await page.evaluate(([h, l]) => ({
+        head: document.querySelector(h)!.getBoundingClientRect().top,
+        bar: document.querySelector('.cl-bar')!.getBoundingClientRect().bottom,
+        bottom: document.querySelector(l)!.getBoundingClientRect().bottom,
+      }), [head, last] as const);
+      expect(box.head).toBeGreaterThanOrEqual(box.bar);
+      expect(box.bottom, `${last} ends inside the screen`).toBeLessThanOrEqual(height);
+      expect(await textOverlapIssues(page)).toEqual([]);
+    }
+  });
+}
