@@ -8,7 +8,8 @@ import { requireUser } from '../security/session.js';
 import { makeQuoteToken, readQuoteToken } from '../services/quoteLink.js';
 import { QUOTE_CODE, documentLinkKind, quoteAcceptSchema, quoteRevision, type QuoteApproval, type QuoteLinkRecord, type QuoteView } from '../../../shared/quoteApproval.js';
 import { validateChanges } from '../../../shared/validation.js';
-import type { Invoice } from '../../../shared/types.js';
+import type { Invoice, InvoiceProfile } from '../../../shared/types.js';
+import { applyDocumentBranding } from '../../../shared/documentBranding.js';
 import { planTierForUser } from '../services/vault.js';
 
 // ลิงก์ให้ลูกค้ายืนยันใบเสนอราคา (shared/quoteApproval.ts).
@@ -66,6 +67,18 @@ async function view(token: string): Promise<Opened> {
   return { link, found };
 }
 
+/** A document เลขา made keeps the saved signature off its record (ai/documentActions.ts) and gets it where it is shown: the
+ * client's copy shows the account's current logo and signature as the app does (shared/documentBranding.ts). Since
+ * 2026-12-09 these documents come with their link from LINE and the chat, before the app has stored a branded copy. */
+async function brandedForClient(owner: string, invoice: Invoice): Promise<Invoice> {
+  if (!invoice.assistantDraft || invoice.issuerCustom) return invoice;
+  try {
+    const { data, error } = await getSupabaseAdmin().from('cashflow_documents').select('data').eq('user_id', owner).eq('id', 'issuer_profile').maybeSingle();
+    const profile = data?.data;
+    return error || !profile || typeof profile !== 'object' ? invoice : applyDocumentBranding(invoice, profile as InvoiceProfile);
+  } catch { return invoice; }
+}
+
 /** Whether the account's documents carry the Free plan's credit line (a failed lookup leaves it off). */
 async function freeAccount(owner: string): Promise<boolean> {
   try {
@@ -80,7 +93,8 @@ export default withGuard(async (req, res) => {
     const token = typeof req.query.c === 'string' ? req.query.c : typeof req.query.t === 'string' ? req.query.t : '';
     await rateLimit('quote-view-ip', clientIp(req), 60, 600);
     const { link, found } = await view(token);
-    const body: QuoteView = { invoice: publicInvoice(found.invoice), approval: found.invoice.approval ?? null, watermark: await freeAccount(link.owner) };
+    const [shown, watermark] = await Promise.all([brandedForClient(link.owner, found.invoice), freeAccount(link.owner)]);
+    const body: QuoteView = { invoice: publicInvoice(shown), approval: found.invoice.approval ?? null, watermark };
     res.setHeader('Cache-Control', 'no-store');
     res.status(200).json(body);
     return;

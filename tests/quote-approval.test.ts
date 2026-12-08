@@ -87,3 +87,25 @@ test('link preview picture names the kind of document, and every picture exists'
   assert.equal(at('somethingElse'), 'https://krarok.com/og/krarok-share.png');
   assert.match(quoteShareHead(null, 'https://krarok.com/q/x'), /krarok-share\.png/);
 });
+
+// Owner, 2026-12-09: documents เลขา makes carry their client link from the start.
+test('document links: the same code while the version stands, a new one when it changes or is about to expire', async () => {
+  const { documentLinkRecord, documentLinkIntro, documentLinkUrl, quoteRevision } = await import('../shared/quoteApproval.ts');
+  const doc = { id: 'd1', documentType: 'quotation', documentNo: 'QT-2569-1', createdDate: '2026-12-09', issuer: { name: 'ร้าน A' }, client: { name: 'ลูกค้า B' },
+    items: [{ id: 'i1', description: 'งาน', quantity: 1, price: 100 }], vatRate: 0, whtRate: 0 } as any;
+  const now = new Date('2026-12-09T00:00:00Z');
+  const first = documentLinkRecord(doc, now);
+  assert.match(first.code, /^[A-Za-z0-9]{12}$/);
+  assert.equal(first.revision, quoteRevision(doc));
+  assert.equal(Date.parse(first.expires) - now.getTime(), 60 * 86_400_000);
+  assert.deepEqual(documentLinkRecord({ ...doc, approvalLink: first }, now), first, 'kept while the version stands');
+  assert.notEqual(documentLinkRecord({ ...doc, note: 'ใหม่', approvalLink: first }, now).code, first.code, 'a changed document gets a new link');
+  assert.notEqual(documentLinkRecord({ ...doc, approvalLink: first }, new Date(Date.parse(first.expires) - 3600_000)).code, first.code, 'a link about to expire is renewed');
+  const url = documentLinkUrl('https://krarok.com/', first.code);
+  assert.equal(url, `https://krarok.com/q/${first.code}`);
+  // What the user is told before the link (owner: say which link it is, short).
+  assert.equal(documentLinkIntro(doc), 'ลิงก์ให้ลูกค้าเซ็นยืนยันใบเสนอราคา QT-2569-1 ส่งลิงก์ด้านล่างให้ลูกค้าได้เลยครับ');
+  assert.equal(documentLinkIntro({ documentType: 'invoice', documentNo: 'INV-1' }), 'ลิงก์ให้ลูกค้ากดรับทราบใบแจ้งหนี้ INV-1 ส่งลิงก์ด้านล่างให้ลูกค้าได้เลยครับ');
+  assert.equal(documentLinkIntro({ documentType: 'receipt', documentNo: 'REC-1' }), 'ลิงก์ให้ลูกค้าเปิดดูใบเสร็จรับเงิน REC-1 ส่งลิงก์ด้านล่างให้ลูกค้าได้เลยครับ');
+  assert.match(documentLinkIntro({ documentType: 'taxInvoice', documentNo: 'TX-1' }), /^ลิงก์ให้ลูกค้าเปิดดูใบกำกับภาษี TX-1 /);
+});

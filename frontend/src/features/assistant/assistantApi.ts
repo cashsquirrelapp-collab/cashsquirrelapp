@@ -1,4 +1,5 @@
 import { EXPENSE_DELETED_EVENT } from '../vault/vaultStatus';
+import { rememberClientLink } from './clientLinks';
 import { tr, trServer } from '../../i18n/tr';
 import { apiFetch, apiJson, getCurrentAccount } from '../../services/api';
 import { consentMissing } from '../../services/consent';
@@ -300,8 +301,10 @@ export function createLiveTransport(options: { account: string; status: Assistan
     async confirm(card, signal) {
       try {
         active(signal);
-        const reply = await post<{ status: string; kind?: string; recordId?: string; path?: string; documentId?: string }>({ action: 'confirm', proposalId: card.id }, signal);
+        const reply = await post<{ status: string; kind?: string; recordId?: string; path?: string; documentId?: string; clientLink?: unknown }>({ action: 'confirm', proposalId: card.id }, signal);
         active(signal);
+        // A new document's link for its client: the confirmed card shows it to copy and send on.
+        if (reply.clientLink) rememberClientLink(card.id, reply.clientLink);
         options.onApplied?.();
         // The server took the expense's slips out of คลังเอกสาร too; the open vault list follows.
         if (reply.kind === 'delete_expense' && typeof reply.recordId === 'string') window.dispatchEvent(new CustomEvent(EXPENSE_DELETED_EVENT, { detail: [reply.recordId] }));

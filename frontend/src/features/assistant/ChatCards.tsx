@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertCircle, ArrowDown, ArrowUp, ArrowUpRight, BarChart3, BookOpen, Briefcase, Check, CheckCircle2, ChevronRight, Copy, FileText, FolderOpen, Landmark, ListChecks, Loader2, MessageSquareText, Pencil, Send, Table2, Trash2, UserRound, Wallet, X } from 'lucide-react';
 import { VAULT_KIND_LABEL } from '../../../../shared/vault';
+import { clientLinkOf, type ClientLink } from './clientLinks';
 import { VAULT_ATTACHED_EVENT, VAULT_ATTACH_EVENT, asFile, chatFileFor, type VaultAttachRequest } from './chatFiles';
 import { saveAccountName } from './accountName';
 import { apiJson, getCurrentAccount } from '../../services/api';
@@ -599,6 +600,23 @@ function openLabel(path: string): string {
 /** Card or sheet: the view the person last chose in this visit (null: the card, unless the sheet has something to ask). */
 let sheetPreference: boolean | null = null;
 
+/** A new document's link for its client: what the client can do there, the address, and copy / share (phones). */
+function ClientLinkBlock({ link }: { link: ClientLink }) {
+  const [copied, setCopied] = React.useState(false);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(link.url); setCopied(true); window.setTimeout(() => setCopied(false), 2000); } catch { /* the address stays on screen to copy by hand */ }
+  };
+  return (
+    <div className="asx-client-link" data-testid="client-link">
+      <p><strong>{link.kind === 'sign' ? tr("ลิงก์ให้ลูกค้าเซ็นยืนยัน") : link.kind === 'acknowledge' ? tr("ลิงก์ให้ลูกค้ากดรับทราบ") : tr("ลิงก์ให้ลูกค้าเปิดดูเอกสาร")}</strong>{tr("ส่งลิงก์นี้ให้ลูกค้าได้เลย")}</p>
+      <a className="asx-client-link-url" href={link.url} target="_blank" rel="noreferrer">{link.url.replace(/^https?:\/\//, '')}</a>
+      <div className="asx-client-link-actions">
+        <button type="button" className="asx-pill-btn is-primary" onClick={() => void copy()}>{copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}{copied ? tr("คัดลอกแล้ว") : tr("คัดลอกลิงก์")}</button>
+      </div>
+    </div>
+  );
+}
+
 function Confirm({ card, state, onConfirm, onCancel, onAsk, confirmedPath, onNavigate, onRevise }: { card: ConfirmCard; state: ConfirmState; onConfirm: () => void; onCancel?: () => void; onAsk?: (text: string) => void; confirmedPath?: string; onNavigate: (path: string) => void; onRevise?: (card: ConfirmCard, edits: Record<string, string>) => Promise<void> }) {
   const live = React.useContext(LiveContext);
   const [editing, setEditing] = React.useState(false);
@@ -769,6 +787,8 @@ function Confirm({ card, state, onConfirm, onCancel, onAsk, confirmedPath, onNav
           {state === 'expired' && <><p>{tr("รายการนี้หมดเวลายืนยันแล้ว ขอให้เลขาเตรียมใหม่ได้")}</p>{onAsk && <button type="button" className="asx-pill-btn" onClick={() => onAsk(tr("ช่วยเตรียม \"{0}\" ใหม่อีกครั้ง", card.title))}>{tr("เตรียมใหม่")}</button>}</>}
         </div>
       )}
+      {/* A new document: its link for the client, to copy and send on (owner, 2026-12-09). */}
+      {live && state === 'done' && (() => { const link = clientLinkOf(card.id); return link ? <ClientLinkBlock link={link} /> : null; })()}
       {/* Written to the sheet with no preview on this card (an older card, or the preview did not load). */}
       {live && !sheetMode && state === 'done' && sheet.write && <SheetDoneBlock sheet={sheet} />}
       </>; return body; })()}

@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { calculateDocumentTotals } from '../../../frontend/src/features/invoices/documentMath.js';
 import type { Invoice, InvoiceProfile } from '../../../shared/types.js';
+import { documentLinkIntro, documentLinkRecord, documentLinkUrl } from '../../../shared/quoteApproval.js';
 import { patchPrivate } from '../repositories/accounts.js';
 import { lineAppLink, lineCard, lineValueRow, LINE_CARD_COLORS, documentCharacter } from './lineCards.js';
 import type { LineMessage } from './line.js';
@@ -365,6 +366,30 @@ export function buildDocumentDraftCard(stored: StoredDocumentDraft, issuer: Part
 }
 
 const thaiDay = (key: string) => new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${key}T00:00:00Z`));
+
+// The client's link comes with every document made here (owner, 2026-12-09: "ส่งเป็นลิงก์ให้กับ user เลย ... บอกให้เอาลิงก์
+// นี้ส่งให้กับลูกค้า ... ไม่ต้องเข้าไปบันทึกเอง"): the same krarok.com/q/<code> the documents page copies (shared/quoteApproval.ts),
+// kept on the document when it is saved; a quotation is signed, an invoice acknowledged, a receipt looked at and kept.
+
+/** The record with its client link, to be saved with it. */
+export function withClientLink(record: Invoice, now = new Date()): Invoice {
+  return { ...record, approvalLink: documentLinkRecord(record, now) };
+}
+
+/** The address of the record's client link on the app's own site (https only), or none. */
+export function documentClientLink(record: Pick<Invoice, 'approvalLink'>): string | undefined {
+  try {
+    const origin = new URL(process.env.APP_URL || '');
+    return origin.protocol === 'https:' && record.approvalLink?.code ? documentLinkUrl(origin.origin, record.approvalLink.code) : undefined;
+  } catch { return undefined; }
+}
+
+/** Under the document's card (owner, 2026-12-09: "ต้องบอก user ... ว่ามันคือลิงก์อะไร ... แล้วก็เอาลิงก์ให้มา"): one short line
+ * telling the user which link it is, then the link alone, so it is copied or forwarded in one tap. None without the site's address. */
+export function buildDocumentLinkMessages(record: Invoice): LineMessage[] {
+  const url = documentClientLink(record);
+  return url ? [{ type: 'text', text: documentLinkIntro(record) }, { type: 'text', text: url }] : [];
+}
 
 /** After saving: the document's number, client and total, and the way to open it (and its PDF) in the app. */
 export function buildDocumentCreatedCard(record: Invoice): LineMessage {

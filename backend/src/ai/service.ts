@@ -30,6 +30,9 @@ import { ProviderError, isTextFile, turnFiles, type AssistantCard, type ChatFile
 import type { VaultFile } from '../../../shared/vault.js';
 import { bulkDeleteChanges, isDeleteAll, proposalBaseVersion, proposalChanges, proposalTarget } from './proposals.js';
 import { documentPath } from './documentActions.js';
+import { documentLinkIntro, documentLinkKind, documentLinkRecord, documentLinkUrl, type DocumentLinkKind } from '../../../shared/quoteApproval.js';
+import { appOrigin } from '../config/env.js';
+import type { Invoice } from '../../../shared/types.js';
 import type { EntryBatch } from './batchEntries.js';
 import { activeEntryBatch, ENTRY_BATCH_KEY, entryTurn, mayBeEntryTurn, openJobsOf } from './batchTurn.js';
 import { isTalkMode, learnTalk, readLearned, talkInstruction, talkModeRequest, talkModeSetReply, type TalkLearned, type TalkMode } from '../../../shared/talkStyle.js';
@@ -804,6 +807,8 @@ export async function reviseProposal(db: AssistantDb, userId: string, proposalId
 }
 
 export type ConfirmResult = { status: 'applied'; kind: Proposal['kind']; jobId?: string; recordId?: string; documentId?: string; path?: string; allJobs?: true; count?: number;
+  /** A new document's link for its client (krarok.com/q/<code>), the line telling the user which link it is, and what the client can do. */
+  clientLink?: { url: string; intro: string; kind: DocumentLinkKind };
   /** The saved job's or expense's name, so LINE's "แก้ไขงานแล้ว" card says which one (owner, 2026-11-15). */
   name?: string;
   /** Its client, so a name such as "คลิปที่ 1" still says which project. */
@@ -855,9 +860,11 @@ export async function confirmProposal(db: AssistantDb, userId: string, proposalI
   if (!proposal) throw new HttpError(409, 'รายการนี้ยืนยันไปแล้วหรือหมดเวลา กรุณาขอให้เลขาเตรียมใหม่', 'ai_proposal_gone');
   if (proposal.userId !== userId) throw new HttpError(403, 'ข้อมูลบัญชีไม่ตรงกับผู้ใช้งาน', 'ai_account_mismatch');
   if (isDeleteAll(proposal)) return applyDeleteAll(db, userId, proposal);
+  // A new document is saved with its client link (owner, 2026-12-09: "ส่งเป็นลิงก์ให้กับ user เลย"), handed back below.
+  const clientLink = proposal.kind === 'add_document' && proposal.record ? documentLinkRecord(proposal.record as unknown as Invoice) : null;
   let changes;
   try {
-    changes = proposalChanges(proposal, proposal.baseVersion);
+    changes = proposalChanges(clientLink ? { ...proposal, record: { ...proposal.record, approvalLink: clientLink } } : proposal, proposal.baseVersion);
   } catch {
     await db.finishProposal(userId, proposalId, 'stale');
     throw new HttpError(409, 'ข้อมูลที่เตรียมไว้ไม่ผ่านการตรวจของแอป กรุณาขอให้เลขาเตรียมใหม่', 'ai_proposal_invalid');
@@ -909,5 +916,14 @@ export async function confirmProposal(db: AssistantDb, userId: string, proposalI
   const goal = target.table === 'cashflow_goals' && target.op !== 'delete' && Number(proposal.record?.target) > 0
     ? { goal: { current: Number(proposal.record?.current) || 0, target: Number(proposal.record?.target) } } : {};
   return { status: 'applied', kind: proposal.kind, recordId: proposal.jobId, path,
-    ...(target.table === 'cashflow_invoices' && target.op !== 'delete' ? { documentId: proposal.jobId } : {}), ...withSheet, ...goal };
+    ...(target.table === 'cashflow_invoices' && target.op !== 'delete' ? { documentId: proposal.jobId } : {}), ...withSheet, ...goal,
+    ...(clientLink ? clientLinkResult(proposal.record as unknown as Invoice, clientLink.code) : {}) };
+}
+
+/** The client's link of a document just saved, on the app's own site, and the line that says which link it is. */
+function clientLinkResult(record: Invoice, code: string): Pick<ConfirmResult, 'clientLink'> {
+  try {
+    const url = documentLinkUrl(appOrigin(), code);
+    return { clientLink: { url, intro: documentLinkIntro(record), kind: documentLinkKind(record.documentType) } };
+  } catch { return {}; }
 }

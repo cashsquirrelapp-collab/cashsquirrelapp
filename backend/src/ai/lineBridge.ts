@@ -282,13 +282,15 @@ export async function lineAssistantCommand(user: UserRow, command: { action: 'co
     // A new document made by ยืนยัน on เลขา's card arrives as its picture too (owner, 2026-12-08), after the card.
     const documentId = done.kind === 'add_document' ? (done as { documentId?: string }).documentId : undefined;
     const picture = documentId ? await (links.picture ?? documentPictureMessage)(user.user_id, documentId) : null;
+    // ...and its client link right under the card: a line saying which link it is, then the link alone (owner, 2026-12-09).
+    const clientLink = documentId ? (done as { clientLink?: { url: string; intro: string } }).clientLink : undefined;
     return [lineDoneCard({
       kind, status: label.title, altText: name ? `${label.title}: ${name}` : label.title,
       rows: [{ name: name ? (client ? `${name} · ${client}` : name) : label.title, lines: [done.goal ? goalProgressText(done.goal.current, done.goal.target) : 'บันทึกในแอปแล้ว', attached ? `แนบกับ ${attached} ในคลังเอกสารแล้ว` : null, sheetLine] }],
       ...(done.goal ? { progress: goalPercent(done.goal.current, done.goal.target) } : {}),
       action: kind === 'expense' && done.kind === 'add_expense' && !attached ? lineReceiptLink(done.path) : undefined,
       footer: lineAppLink(done.path || '/jobs', kind === 'goal' ? 'ดูเป้าหมาย' : 'เปิดในแอป'),
-    }), ...(picture ? [picture] : [])];
+    }), ...(clientLink ? [{ type: 'text', text: clientLink.intro }, { type: 'text', text: clientLink.url }] as LineMessage[] : []), ...(picture ? [picture] : [])];
   } catch (error) {
     if (error instanceof HttpError && error.status < 500) return [{ type: 'text', text: error.message }];
     throw error;

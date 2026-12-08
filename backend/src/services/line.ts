@@ -39,8 +39,9 @@ function getLineRecipients(): Record<string, string> {
 
 // Pushes any message (text or Flex) to a known LINE user ID directly -- use this once an account
 // has self-service linked via api/line-webhook.ts (notifSettings.lineUserId).
-export async function sendLineMessagePayload(lineUserId: string, message: LineMessage): Promise<boolean> {
-  return await sendLineMessagePayloadOutcome(lineUserId, message) === 'accepted';
+/** One message, or a few that belong together (a document's card and its client link), in one push. */
+export async function sendLineMessagePayload(lineUserId: string, message: LineMessage | LineMessage[]): Promise<boolean> {
+  return await sendLineMessagesOutcome(lineUserId, Array.isArray(message) ? message : [message]) === 'accepted';
 }
 
 export async function sendLineMessagePayloadOutcome(lineUserId: string, message: LineMessage, retryKey?: string): Promise<DeliveryOutcome> {

@@ -16,7 +16,7 @@ import { DocumentFullView } from './DocumentFullView';
 import { DocColorPicker } from './DocColorPicker';
 import { IssuerDialog } from './IssuerDialog';
 import { QuoteApprovalStatus, copyQuoteLink, documentLinkLabel } from './QuoteApprovalCard';
-import { newQuoteCode, quoteRevision, QUOTE_LINK_DAYS } from '../../../../shared/quoteApproval';
+import { documentLinkRecord } from '../../../../shared/quoteApproval';
 import { downloadBlob, usePdfFile } from './documentPdf';
 import { DOCUMENT_WORKSPACE_TABS, getWorkspaceTab, isWorkspaceTab, isDocumentTypeAvailable, resolveDocumentWorkspaceTab, resolveDocumentSelection, mergeImportedDocuments, type DocumentWorkspaceTab } from './documentAvailability';
 import { Building2, Check, ChevronRight, Eye, Link2, Search, ShieldCheck } from 'lucide-react';
@@ -698,10 +698,8 @@ export const InvoiceTab: React.FC<InvoiceTabProps> = ({
     // code again while this version is unchanged and the link has not expired.
     // The client sees the document as the app shows it: the current logo and the saved signature on it too.
     inv = withCurrentBranding(inv);
-    const revision = quoteRevision(inv);
-    const kept = inv.approvalLink && inv.approvalLink.revision === revision && Date.parse(inv.approvalLink.expires) > Date.now() + 86_400_000 ? inv.approvalLink : null;
     const now = new Date();
-    const link = kept ?? { code: newQuoteCode(), revision, expires: new Date(now.getTime() + QUOTE_LINK_DAYS * 86_400_000).toISOString() };
+    const link = documentLinkRecord(inv, now);
     const stamped = { ...inv, approvalRequestedAt: now.toISOString(), approvalLink: link };
     if (selectedInvoice?.id === inv.id) setSelectedInvoice(stamped);
     const saved = await saveInvoicesToStorage(invoices.map(item => item.id === inv.id ? stamped : item));

@@ -1,5 +1,9 @@
 // เลขากระรอก chat workspace (features/assistant): the screen preview and its labelled sample content.
 export const assistant: Record<string, string> = {
+  "ลิงก์ให้ลูกค้าเซ็นยืนยัน": "Link for your client to sign",
+  "ลิงก์ให้ลูกค้ากดรับทราบ": "Link for your client to acknowledge",
+  "ลิงก์ให้ลูกค้าเปิดดูเอกสาร": "Link for your client to view the document",
+  "ส่งลิงก์นี้ให้ลูกค้าได้เลย": "Send this link to your client.",
   "ข้อมูลผู้ออกเอกสาร": "Issuer details",
   "ผู้ออก": "Issuer",
   "ข้อมูลสำหรับเอกสารฉบับนี้": "Details for this document",

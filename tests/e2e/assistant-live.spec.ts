@@ -1057,6 +1057,34 @@ for (const [label, width, height] of [['computer', 1440, 900], ['phone', 390, 84
   await expect(card).toContainText('บันทึกแล้ว');
 });
 
+// Owner, 2026-12-09: "ส่งเป็นลิงก์ให้กับ user เลย ... ลูกค้าไม่ต้องเข้าไปบันทึกเอง" — a confirmed document shows its client link.
+const CLIENT_URL = 'https://krarok.com/q/aB3kQ9xLm2Tp';
+for (const [label, width, height] of [['computer', 1440, 900], ['phone', 390, 844]] as const) test(`${label}: a confirmed quotation shows its link for the client, to copy`, async ({ page }) => {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await open(page, { width, height, reply: body => {
+    if (body.action === 'message') return { status: 200, json: { text: 'เตรียมการ์ดใบเสนอราคาให้แล้วครับ', route: 'action', tokens: 4, tokensLeft: 990, trialLeft: null, cards: [QUOTE] } };
+    if (body.action === 'confirm') return { status: 200, json: { status: 'applied', kind: 'add_document', documentId: 'quote-new',
+      clientLink: { url: CLIENT_URL, intro: 'ลิงก์ให้ลูกค้าเซ็นยืนยันใบเสนอราคา QT-2569-TEST0001 ส่งลิงก์ด้านล่างให้ลูกค้าได้เลยครับ', kind: 'sign' } } };
+    return { status: 200, json: { cancelled: true } };
+  } });
+  await page.locator('#asx-message').fill('ทำใบเสนอราคาออกแบบโลโก้ 3000 ให้ลูกค้าตัวอย่าง');
+  await page.locator('.asx-send').click();
+  const card = page.locator('.asx-rcard.is-confirm');
+  await expect(card.getByTestId('client-link')).toHaveCount(0);
+  await card.getByRole('button', { name: 'สร้างใบเสนอราคา', exact: true }).click();
+  const link = card.getByTestId('client-link');
+  await expect(link).toContainText('ลิงก์ให้ลูกค้าเซ็นยืนยัน');
+  await expect(link).toContainText('ส่งลิงก์นี้ให้ลูกค้าได้เลย');
+  await expect(link.getByRole('button')).toHaveCount(1); // copy only, no share
+  await expect(link.getByRole('link', { name: 'krarok.com/q/aB3kQ9xLm2Tp' })).toHaveAttribute('href', CLIENT_URL);
+  await link.getByRole('button', { name: 'คัดลอกลิงก์' }).click();
+  await expect(link.getByRole('button', { name: 'คัดลอกแล้ว' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(CLIENT_URL);
+  await link.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath(`${label}-client-link.png`) });
+  expect(await textOverlapIssues(page)).toEqual([]);
+});
+
 // Owner, 2026-10-25: money over several months is a chart card from the server's figures, never ASCII bars or a table.
 const CHART = { kind: 'money_chart', title: 'รายรับ–รายจ่าย', period: 'ก.ย.–ต.ค. 2569', omitted: 0,
   months: [{ month: '2026-09', label: 'ก.ย. 2569', income: 11640, expense: 1500.25, net: 10139.75, partial: false },

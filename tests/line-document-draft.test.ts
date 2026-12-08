@@ -8,6 +8,7 @@ import { handleAssistantMessage, type LineAssistantDependencies, type UserRow } 
 import { lineEventCommand } from '../backend/src/handlers/line-webhook';
 import { createLiffSubmitHandler } from '../backend/src/handlers/liff-submit';
 import { validateChanges } from '../shared/validation';
+import { quoteRevision } from '../shared/quoteApproval';
 
 // Quotations and invoices from LINE as cards, with no model call (owner, 2026-10-30): a short request gets an empty
 // draft card at once, details typed in one message fill it, the LINE form fills the rest, and สร้างเอกสาร saves it.
@@ -294,8 +295,19 @@ test('the form saves one document for its draft, clears the draft, and sends the
   assert.deepEqual([record.client.name, record.items[0].quantity, record.items[0].price, record.paymentTerm], ['บริษัท แบรนด์เอ', 20, 300, 'เครดิต 30 วัน']);
   assert.equal(issuer, undefined, 'the saved issuer is kept as it is');
   assert.equal(calls.cleared.length, 1);
-  assert.match(calls.sent[0].altText, /สร้างใบเสนอราคาแล้ว/);
-  assert.match(JSON.stringify(calls.sent[0].contents), /"text":"ใบเสนอราคา","size":"md"/);
+  // The card, then in the same push which link it is and the link alone (owner, 2026-12-09).
+  assert.equal(calls.sent[0].length, 3);
+  const [card, intro, link] = calls.sent[0];
+  assert.match(card.altText, /สร้างใบเสนอราคาแล้ว/);
+  assert.match(JSON.stringify(card.contents), /"text":"ใบเสนอราคา","size":"md"/);
+  assert.match(record.approvalLink.code, /^[A-Za-z0-9]{12}$/, 'saved with its client link');
+  assert.equal(record.approvalLink.revision, quoteRevision(record), 'for the version saved');
+  assert.equal(intro.type, 'text');
+  assert.equal(intro.text, `ลิงก์ให้ลูกค้าเซ็นยืนยันใบเสนอราคา ${record.documentNo} ส่งลิงก์ด้านล่างให้ลูกค้าได้เลยครับ`);
+  assert.equal(link.type, 'text');
+  assert.match(link.text, new RegExp(`^https://[^/\\s]+/q/${record.approvalLink.code}$`), 'the link alone');
+  assert.match(JSON.stringify(card.contents), /ยังไม่ได้ส่งให้ลูกค้า/, 'the card itself is as before');
+  assert.doesNotMatch(JSON.stringify(card.contents), /line\.me\/R\/share/);
   assert.equal(state.body.document.id, record.id, 'the saved document goes back to be drawn as a picture');
 });
 

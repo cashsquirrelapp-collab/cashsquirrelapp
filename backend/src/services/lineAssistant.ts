@@ -26,7 +26,7 @@ import { explicitLineAiText, LINE_JOB_EXAMPLES } from './lineEntryRouting.js';
 import { isActiveLineDraft, lineDraftResolution } from './lineDraftState.js';
 import { buildLineFeatureShortcut, isLineWhtShortcut, lineShortcutArea } from './lineFeatureShortcuts.js';
 import { documentPictureMessage } from './lineDocumentPicture.js';
-import { applyDocumentFollowUp, buildDocumentCreatedCard, buildDocumentDraftCard, buildLineDocumentRecord, clearDocumentDraft, documentIdFor, documentMissing, isActiveDocumentDraft, loadDocumentAccount, newDocumentDraft, parseDocumentCommand, parseLineDocumentCreate, saveDocumentDraft, saveLineDocument, type LineDocumentDraft, type StoredDocumentDraft } from './lineDocumentDraft.js';
+import { applyDocumentFollowUp, buildDocumentCreatedCard, buildDocumentDraftCard, buildDocumentLinkMessages, withClientLink, buildLineDocumentRecord, clearDocumentDraft, documentIdFor, documentMissing, isActiveDocumentDraft, loadDocumentAccount, newDocumentDraft, parseDocumentCommand, parseLineDocumentCreate, saveDocumentDraft, saveLineDocument, type LineDocumentDraft, type StoredDocumentDraft } from './lineDocumentDraft.js';
 import { lineAreaOpen, NOT_OPEN_TEXT } from './lineLaunch.js';
 import { parseLineDocumentRequest, findLineDocuments, buildLineDocumentMessages } from './lineDocuments.js';
 import { buildLineCashSummary, lineCashPosition, type LineCashPosition } from './lineCashSummary.js';
@@ -1274,7 +1274,8 @@ const lineDocumentCommand: NonNullable<LineAssistantDependencies['documentComman
   const missing = documentMissing(stored.draft, issuer);
   if (missing.length) return [{ type: 'text', text: `ยังสร้างไม่ได้ครับ ขาด${missing.join(' และ ')} กด “กรอกข้อมูล” หรือพิมพ์มาได้เลย` }, buildDocumentDraftCard(stored, issuer)];
   const documentId = documentIdFor(stored.id);
-  const record = buildLineDocumentRecord(stored.draft, issuer, new Date(), documentId);
+  // Saved with its client link: under the card, a line saying which link it is, then the link (owner, 2026-12-09).
+  const record = withClientLink(buildLineDocumentRecord(stored.draft, issuer, new Date(), documentId));
   try {
     if (!await saveLineDocument(user.user_id, record)) return { type: 'text', text: 'เอกสารจากแบบร่างนี้สร้างไว้แล้วครับ ดูได้ที่เมนู เอกสาร ในแอป' };
   } catch (error) {
@@ -1285,7 +1286,7 @@ const lineDocumentCommand: NonNullable<LineAssistantDependencies['documentComman
   try { await clearDocumentDraft(user); } catch { console.error('line-document: saved draft not cleared'); }
   // The page itself comes with the card (owner, 2026-12-08: every document made in LINE arrives as a picture).
   const picture = await documentPictureMessage(user.user_id, documentId, record as unknown as Record<string, unknown>);
-  return picture ? [buildDocumentCreatedCard(record), picture] : buildDocumentCreatedCard(record);
+  return [buildDocumentCreatedCard(record), ...buildDocumentLinkMessages(record), ...(picture ? [picture] : [])];
 };
 
 const lineAssistantAnswer: NonNullable<LineAssistantDependencies['assistantAnswer']> = async (user, text, history) =>

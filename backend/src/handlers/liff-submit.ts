@@ -25,7 +25,7 @@ import { isActiveLineDraft } from '../services/lineDraftState.js';
 import { isValidWhtRate, roundMoney, whtAmountFor } from '../../../shared/wht.js';
 
 import { verifyLiffIdToken } from '../security/lineIdentity.js';
-import { buildDocumentCreatedCard, buildLineDocumentRecord, clearDocumentDraft, documentIdFor, isActiveDocumentDraft, isReceiptType, isTaxType, issuerMissing, ISSUER_EDITABLE, loadDocumentAccount, mergeIssuerEdits, saveLineDocument,
+import { buildDocumentCreatedCard, buildDocumentLinkMessages, buildLineDocumentRecord, withClientLink, clearDocumentDraft, documentIdFor, isActiveDocumentDraft, isReceiptType, isTaxType, issuerMissing, ISSUER_EDITABLE, loadDocumentAccount, mergeIssuerEdits, saveLineDocument,
   type LineDocumentDraft, type StoredDocumentDraft } from '../services/lineDocumentDraft.js';
 import { decodeDocumentImage, documentImageMessage, ownDocumentSummary, storeDocumentImage } from '../services/lineDocumentImage.js';
 
@@ -204,7 +204,8 @@ async function handleDocumentDraft(body: Record<string, unknown>, user: UserRow,
     ...(form.creditTerm && !isReceiptType(form.type) ? { creditTerm: form.creditTerm } : {}), ...(form.note ? { note: form.note } : {}),
     ...(isReceiptType(form.type) ? { ...(form.paidDate ? { paidDate: form.paidDate } : {}), ...(form.paymentMethod ? { paymentMethod: form.paymentMethod } : {}) } : {}),
   };
-  const record = buildLineDocumentRecord(draft, issuer, new Date(), documentIdFor(stored.id));
+  // Saved with its client link, sent right under the card for the user to send on (owner, 2026-12-09).
+  const record = withClientLink(buildLineDocumentRecord(draft, issuer, new Date(), documentIdFor(stored.id)));
   let saved: boolean;
   try {
     saved = await (dependencies.saveLineDocument ?? saveLineDocument)(user.user_id, record,
@@ -219,7 +220,9 @@ async function handleDocumentDraft(body: Record<string, unknown>, user: UserRow,
   try { await (dependencies.clearDocumentDraft ?? clearDocumentDraft)(user); }
   catch { console.error('liff-submit: saved document draft not cleared'); }
   let notificationSent = false;
-  try { notificationSent = await dependencies.sendLineMessagePayload(lineUserId, buildDocumentCreatedCard(record)); }
+  // The card, then which link it is and the link (owner, 2026-12-09): one push however many messages.
+  const link = buildDocumentLinkMessages(record);
+  try { notificationSent = await dependencies.sendLineMessagePayload(lineUserId, link.length ? [buildDocumentCreatedCard(record), ...link] : buildDocumentCreatedCard(record)); }
   catch { console.error('liff-submit: document notification failed'); }
   // The saved document goes back to the form, which draws its page as a picture for the chat (document-image below).
   res.status(200).json({ ok: true, documentNo: record.documentNo, notificationSent, document: record });

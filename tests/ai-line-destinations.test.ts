@@ -62,6 +62,31 @@ test('confirmed documents and expenses open their trusted saved-record destinati
   assert.equal(writes[1].p_changes[0].table, 'cashflow_expenses');
 });
 
+// Owner, 2026-12-09: a new document comes with its client link: under the card, which link it is, then the link alone.
+test('a confirmed new document is saved with its client link, sent under the card as a line and the link', async () => {
+  proposal = { ...proposal, kind: 'add_document', base_version: null };
+  // A new document counts against the plan's documents (documentQuota.ts): a Pro account here, so no slot is claimed.
+  const mocked = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.pathname === `/auth/v1/admin/users/${owner}`) return json({ id: owner, created_at: '2025-01-01T00:00:00Z', aud: 'authenticated' });
+    if (url.pathname.endsWith('/subscriptions')) return json({ status: 'active', plan: 'pro', current_period_end: '2099-01-01T00:00:00Z' });
+    return mocked(input, init);
+  }) as typeof fetch;
+  const picture = { type: 'image', originalContentUrl: 'https://files.example.test/a.jpg', previewImageUrl: 'https://files.example.test/a.jpg' };
+  const messages = await lineAssistantCommand(user(owner), { action: 'confirm', proposalId },
+    { take: async () => null, attach: async () => null, picture: async () => picture } as any);
+  const saved = writes[0].p_changes[0].data;
+  assert.match(saved.approvalLink.code, /^[A-Za-z0-9]{12}$/);
+  assert.equal(saved.approvalRequestedAt, undefined, 'not marked as sent: the user sends it');
+  assert.equal(messages.length, 4);
+  const [card, intro, link, image] = messages as any[];
+  assert.deepEqual(intro, { type: 'text', text: 'ลิงก์ให้ลูกค้าเซ็นยืนยันใบเสนอราคา QT-2569-1 ส่งลิงก์ด้านล่างให้ลูกค้าได้เลยครับ' });
+  assert.deepEqual(link, { type: 'text', text: `https://line-confirm.example.test/q/${saved.approvalLink.code}` });
+  assert.deepEqual(image, picture);
+  assert.ok(!uris(card).some(uri => uri.startsWith('https://line.me/R/share')), 'no share button on the card');
+});
+
 test('legacy job confirmations keep the jobs destination and foreign-owner claims never write or receive a destination', async () => {
   proposal = { ...proposal, kind: 'delete_job', job_id: 'job-a', record: null };
   const own = await lineAssistantCommand(user(owner), { action: 'confirm', proposalId });

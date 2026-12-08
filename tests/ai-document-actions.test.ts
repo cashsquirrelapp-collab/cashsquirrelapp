@@ -5,6 +5,7 @@ import { applyWithDocumentQuota } from '../backend/src/ai/documentQuota.js';
 import { proposalBaseVersion, proposalChanges, proposalVersionKey, type Proposal } from '../backend/src/ai/proposals.js';
 import { applyDocumentBranding, issuerForDocumentEdit } from '../shared/documentBranding.js';
 import { confirmProposal, type AssistantDb, type StoredProposal } from '../backend/src/ai/service.js';
+import { quoteRevision } from '../shared/quoteApproval.js';
 import type { ToolContext } from '../backend/src/ai/tools.js';
 import type { Invoice, InvoiceProfile } from '../shared/types.js';
 import { HttpError } from '../backend/src/http/guard.js';
@@ -150,6 +151,26 @@ test('confirm is owner-bound, non-replayable and returns the saved document dest
   const poisoned = { ...db, async claimProposal() { return { ...proposal, userId: other }; } };
   await assert.rejects(confirmProposal(poisoned, owner, proposal.id), errorCode('ai_account_mismatch'));
   assert.equal(writes.length, 1);
+});
+
+// Owner, 2026-12-09: "ส่งเป็นลิงก์ให้กับ user เลย" — a new document is saved with its client link and the link comes back.
+test('a confirmed new document is saved with its client link and hands it back to send on', async () => {
+  const before = process.env.APP_URL; process.env.APP_URL = 'https://krarok.example.test';
+  try {
+    const f = fixture(); await executeDocumentAction('propose_add_document', args, f.context);
+    const proposal = { ...f.saved[0], baseVersion: null } satisfies StoredProposal;
+    const writes: any[] = [];
+    const db = { async claimProposal() { return proposal; }, async finishProposal() {}, async applyChanges(_user: string, changes: unknown[]) { writes.push(changes); return true; } } as unknown as AssistantDb;
+    const done = await confirmProposal(db, owner, proposal.id);
+    const saved = writes[0][0].data;
+    assert.match(saved.approvalLink.code, /^[A-Za-z0-9]{12}$/);
+    assert.equal(saved.approvalLink.revision, quoteRevision(saved), 'the link is for the version saved');
+    assert.equal(saved.approvalRequestedAt, undefined, 'not marked as sent: the user sends it');
+    assert.equal(done.clientLink?.url, `https://krarok.example.test/q/${saved.approvalLink.code}`);
+    assert.equal(done.clientLink?.kind, 'sign');
+    assert.equal(done.clientLink?.intro, `ลิงก์ให้ลูกค้าเซ็นยืนยันใบเสนอราคา ${saved.documentNo} ส่งลิงก์ด้านล่างให้ลูกค้าได้เลยครับ`);
+    assert.equal(proposal.record?.approvalLink, undefined, 'the stored card itself is left as it was');
+  } finally { if (before === undefined) delete process.env.APP_URL; else process.env.APP_URL = before; }
 });
 
 test('stale or invalid stored proposals never overwrite a record or change their target table', async () => {

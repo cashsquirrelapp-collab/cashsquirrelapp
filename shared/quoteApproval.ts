@@ -86,3 +86,30 @@ export interface QuoteView {
 
 /** Days a link stays usable. */
 export const QUOTE_LINK_DAYS = 60;
+
+/**
+ * The link a document carries (owner, 2026-12-09: every document เลขา makes comes with its client link, "ลูกค้าไม่ต้อง
+ * เข้าไปบันทึกเอง"): the code it already has while this version is unchanged and more than a day is left, else a new one.
+ */
+export function documentLinkRecord(invoice: Invoice, now = new Date(), random?: (bytes: Uint8Array) => Uint8Array): QuoteLinkRecord {
+  const revision = quoteRevision(invoice);
+  const kept = invoice.approvalLink;
+  if (kept && kept.revision === revision && QUOTE_CODE.test(kept.code) && Date.parse(kept.expires) > now.getTime() + 86_400_000) return kept;
+  return { code: newQuoteCode(random), revision, expires: new Date(now.getTime() + QUOTE_LINK_DAYS * 86_400_000).toISOString() };
+}
+
+/** krarok.com/q/<code> on the given site. */
+export const documentLinkUrl = (origin: string, code: string) => `${origin.replace(/\/+$/, '')}/q/${code}`;
+
+const LINK_DOCUMENT_NAME: Record<string, string> = {
+  quotation: 'ใบเสนอราคา', invoice: 'ใบแจ้งหนี้', receipt: 'ใบเสร็จรับเงิน', taxInvoice: 'ใบกำกับภาษี', receiptTaxInvoice: 'ใบเสร็จรับเงิน/ใบกำกับภาษี',
+};
+
+/** What the user is told before the link (owner, 2026-12-09: "ต้องบอก user ... ว่ามันคือลิงก์อะไร", short): which link it is, for
+ * which document, and to send it on. The link itself comes on its own after this. */
+export function documentLinkIntro(invoice: Pick<Invoice, 'documentType' | 'documentNo'>): string {
+  const kind = documentLinkKind(invoice.documentType);
+  const name = LINK_DOCUMENT_NAME[invoice.documentType] ?? 'เอกสาร';
+  const what = kind === 'sign' ? `ลิงก์ให้ลูกค้าเซ็นยืนยัน${name}` : kind === 'acknowledge' ? `ลิงก์ให้ลูกค้ากดรับทราบ${name}` : `ลิงก์ให้ลูกค้าเปิดดู${name}`;
+  return `${what} ${invoice.documentNo} ส่งลิงก์ด้านล่างให้ลูกค้าได้เลยครับ`;
+}
