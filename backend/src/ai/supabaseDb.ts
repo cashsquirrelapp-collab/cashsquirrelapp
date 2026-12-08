@@ -9,6 +9,7 @@ import type { User } from '@supabase/supabase-js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { HttpError } from '../http/guard.js';
 import { accountSnapshot, patchPrivate } from '../repositories/accounts.js';
+import { SLIP_INCOME_KEY } from './slipIncomeAnswer.js';
 import { ENTRY_BATCH_KEY } from './batchTurn.js';
 import { isOwnerUserId, systemRole } from '../repositories/roles.js';
 import { isOwnerAccount } from '../security/adminAnalyticsAccess.js';
@@ -322,6 +323,11 @@ export const supabaseAssistantDb: AssistantDb = {
       .eq('id', id).eq('user_id', userId).eq('status', 'applying');
     dbError(error);
   },
+  async choiceTaken(userId, group) {
+    const { data, error } = await getSupabaseAdmin().from('cashflow_ai_proposals').select('id')
+      .eq('user_id', userId).eq('status', 'applied').eq('args->>__choice', group).limit(1);
+    dbError(error); return Boolean(data?.length); },
+  keepSlipIncome: async (userId, state) => { await (state ? patchPrivate(userId, { [SLIP_INCOME_KEY]: state }) : patchPrivate(userId, {}, [SLIP_INCOME_KEY])); },
   async cancelChoices(userId, group, exceptId) {
     const { data, error } = await getSupabaseAdmin().from('cashflow_ai_proposals').update({ status: 'cancelled' })
       .eq('user_id', userId).eq('status', 'pending').eq('args->>__choice', group).neq('id', exceptId).select('id');

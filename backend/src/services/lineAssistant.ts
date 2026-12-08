@@ -20,6 +20,7 @@ import { getLineAiPolicy, compactLineAiContext } from './lineAiPolicy.js';
 import { listVaultFiles } from './vault.js';
 import { lineDraftKey, lineDraftOperationId, buildLineDraftReview, lineDraftEditLink } from './lineDraftReview.js';
 import { activeAiQuestions, answerAiQuestion, type PendingAiQuestions } from './lineAiQuestions.js';
+import { activeSlipIncome, incomeAnswer, SLIP_INCOME_KEY } from '../ai/slipIncomeAnswer.js';
 import { answerExpenseQuestion, answerJobQuestion, essentialExpenseQuestion, essentialJobQuestion, expenseQuestionMessage, jobNameOf, jobQuestionMessage, prefillJob, thaiDayText, type ExpenseQuestion, type JobQuestion, type QuestionContext } from './lineJobQuestions.js';
 import { explicitLineAiText, LINE_JOB_EXAMPLES } from './lineEntryRouting.js';
 import { isActiveLineDraft, lineDraftResolution } from './lineDraftState.js';
@@ -1542,6 +1543,22 @@ async function handleAssistantMessageInner(
   // The payment reminder asked for under "ยังไม่ได้" (owner, 2026-11-27): written from the saved job, no model.
   const dueDraft = handleDueDraftText(user, trimmed);
   if (dueDraft) return dueDraft;
+  // The answer to a money-in slip's question ("เงินเข้า ฿… เป็นรายรับของอะไรครับ", ai/slipIncomeAnswer.ts) goes straight to
+  // เลขา's turn, where code saves it with no model: never read as a new draft or a pasted record first.
+  const slipAsk = activeSlipIncome((user.notif_settings as Record<string, unknown> | undefined)?.[SLIP_INCOME_KEY]);
+  if (slipAsk && incomeAnswer(trimmed, slipAsk.items[0])) {
+    try {
+      const answered = await (dependencies.assistantAnswer ?? lineAssistantAnswer)(user, trimmed, []);
+      if (answered) {
+        try { await saveChatHistory(user, trimmed.slice(0, 200), answered.text.slice(0, 1000)); }
+        catch { console.error('line-assistant: chat history not saved'); }
+        return answered.messages;
+      }
+    } catch {
+      console.error('line-assistant: the slip answer failed');
+      return { type: 'text', text: 'บันทึกไม่สำเร็จ ลองพิมพ์อีกครั้งนะครับ' };
+    }
+  }
   // Many records pasted at once (owner, 2026-11-16), and the answers to its questions: every line read by rules, what a line
   // does not say asked one at a time with taps, then the summary, a card per kind and ยืนยันทั้งหมด. No model, no tokens.
   try {

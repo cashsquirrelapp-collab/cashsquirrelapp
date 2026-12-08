@@ -8,7 +8,8 @@ import type { UserRow } from '../services/lineAssistant.js';
 import { lookForSlipQr, slipWarnings, SLIP_CHECK_LABEL } from './slipCheck.js';
 import { randomBytes } from 'node:crypto';
 import { slipAlreadyRecorded, slipRefOf } from '../../../shared/slipAccounts.js';
-import { sameParty, slipJobCandidates, sureMatch, type IncomeJob } from './slipIncome.js';
+import { exactMatches, nearMatches, sameParty, slipJobCandidates, sureMatch, type IncomeCandidate, type IncomeJob } from './slipIncome.js';
+import { askIncomeText, type SlipIncomeItem } from './slipIncomeAnswer.js';
 import { baht, categoryOptions, isUnpaid } from './tools.js';
 import { CHOICE_ARG } from './choices.js';
 
@@ -127,7 +128,8 @@ export type SlipCheck = { warnings: string[] };
 /** The words when a picture has nothing to do with money (level 1): nothing is saved, and เลขา is not asked. */
 export const NOT_MONEY_TEXT = 'รูปนี้ไม่ใช่สลิปหรือเอกสารการเงินครับ เลยไม่ได้บันทึกอะไร ถ้าเป็นรายการเงิน พิมพ์บอกเลขาได้เลย';
 
-export async function slipFast(input: SlipFastInput): Promise<{ reply: AssistantReply | null; costUsd: number; usage: Usage | null; model: string; check?: SlipCheck; notMoney?: boolean }> {
+export async function slipFast(input: SlipFastInput): Promise<{ reply: AssistantReply | null; costUsd: number; usage: Usage | null; model: string; check?: SlipCheck; notMoney?: boolean;
+  /** A money-in slip asked about (which job, or what the income is): kept so the typed answer is saved (slipIncomeAnswer.ts). */ pending?: SlipIncomeItem }> {
   const today = bangkokDay(input.now);
   const categories = categoryOptions('', input.user);
   const started = Date.now();
@@ -160,8 +162,9 @@ export async function slipFast(input: SlipFastInput): Promise<{ reply: Assistant
   const date = read.date && read.date <= today && read.date >= `${Number(today.slice(0, 4)) - 2}-01-01` ? read.date : null;
   if (!date) return { ...none, check };
   if (direction === 'in') {
-    const reply = await incomeReply({ read, date, reference, waiting, check, input, started });
-    return reply ? { costUsd: cost, usage: result.usage, model: result.model, check, reply: { ...reply, costUsd: cost, billableUsd: cost, overheadUsd: 0, tokens: krarokTokens(cost, input.tokenUsd) } as AssistantReply } : { ...none, check };
+    const income = await incomeReply({ read, date, reference, waiting, check, input, started });
+    return income ? { costUsd: cost, usage: result.usage, model: result.model, check, ...(income.pending ? { pending: income.pending } : {}),
+      reply: { ...income.reply, costUsd: cost, billableUsd: cost, overheadUsd: 0, tokens: krarokTokens(cost, input.tokenUsd) } as AssistantReply } : { ...none, check };
   }
   const payee = read.receiver_name || read.receiver_bank || 'โอนเงิน';
   const name = (read.memo && read.memo.length <= 60 ? `${read.memo} · ${payee}` : payee).slice(0, 120);
@@ -183,19 +186,24 @@ export async function slipFast(input: SlipFastInput): Promise<{ reply: Assistant
 
 type IncomeContext = { read: SlipRead; date: string; reference: string; waiting: IncomeJob[]; check: SlipCheck; input: SlipFastInput; started: number };
 
-/** The words above the cards of a money-in slip. */
-export const incomeText = (amount: number, count: number, sure: string | null) => sure
-  ? `อ่านสลิปแล้ว ยอด ${baht(amount)} ตรงกับงาน “${sure}” เตรียมบันทึกรับเงินให้ครับ`
-  : count ? `สลิปเงินเข้า ${baht(amount)} ใกล้กับงานที่รอรับเงิน ${count} งาน กดเลือกงานที่ใช่ได้เลยครับ ถ้าไม่ใช่งานไหน พิมพ์บอกเลขาว่าเป็นค่าอะไร`
-    : `สลิปเงินเข้า ${baht(amount)} ไม่ตรงกับงานที่รอรับเงิน เตรียมเป็นงานใหม่ที่รับเงินแล้วให้ ตรวจแล้วกดยืนยันได้เลยครับ`;
+/** The words above a money-in slip saved to its one job. */
+export const incomeSureText = (amount: number, name: string) => `อ่านสลิปแล้ว ยอด ${baht(amount)} ตรงกับงาน “${name}” บันทึกรับเงินให้ครับ`;
 export const REPEAT_INCOME_TEXT = (name: string) => `สลิปนี้บันทึกไว้แล้วในงาน “${name}” ไม่ได้บันทึกซ้ำครับ`;
+/** What a job to tap says under its name: the installment, the rest, or a part. */
+function choiceDetail(candidate: IncomeCandidate, amount: number): string {
+  if (candidate.mode === 'partial' && !candidate.exact && candidate.amount === amount) return `รับบางส่วน ${baht(amount)}`;
+  return `${candidate.mode === 'partial' ? 'งวด' : 'ค้างรับ'} ${baht(candidate.expected)}`;
+}
+
+type IncomeReply = { reply: Omit<AssistantReply, 'costUsd' | 'billableUsd' | 'overheadUsd' | 'tokens'>; pending?: SlipIncomeItem };
 
 /**
- * Money in (owner, 2026-12-08): the jobs still waiting for money the slip may be (slipIncome.ts), each as a card to pick,
- * one job to the baht as a card saved like a clear slip, none as a new job already paid. Cards to pick never save by
- * themselves and confirming one withdraws the others (`choice`). Null: เลขา reads it instead.
+ * Money in (owner, 2026-12-08, the three cases): one job to the baht → its payment, saved like a clear slip; several to the
+ * baht → which job, a tap each; none → what the income is, asked in a line (jobs that came close offered as taps), the typed
+ * answer saved by code (slipIncomeAnswer.ts). Taps never save by themselves and the one picked withdraws the others
+ * (`choice`). Null: เลขา reads it instead.
  */
-async function incomeReply(context: IncomeContext): Promise<Omit<AssistantReply, 'costUsd' | 'billableUsd' | 'overheadUsd' | 'tokens'> | null> {
+async function incomeReply(context: IncomeContext): Promise<IncomeReply | null> {
   const { read, date, reference, waiting, check, input } = context;
   const amount = read.amount!;
   const routing = (ids: string[], tools: string[], reason: string) => routingRecord(decideRoute({ text: '', hasAttachment: true }, 'v2'),
@@ -203,10 +211,12 @@ async function incomeReply(context: IncomeContext): Promise<Omit<AssistantReply,
   const base = { route: 'action' as const, handedOff: false, calls: [], promptVersion: SLIP_FAST_VERSION };
   // A slip recorded before: said once, nothing to pick.
   const repeat = slipAlreadyRecorded(slipRefOf(reference), (input.user.expenses ?? []) as never[], (input.user.jobs ?? []) as never[]);
-  if (repeat) return { ...base, text: REPEAT_INCOME_TEXT(repeat.name), cards: [], routing: routing([], [], 'slip_income_repeat') };
+  if (repeat) return { reply: { ...base, text: REPEAT_INCOME_TEXT(repeat.name), cards: [], routing: routing([], [], 'slip_income_repeat') } };
   const slip = { own_side: 'receiver', ...(read.receiver_bank ? { bank_text: read.receiver_bank } : {}), ...(read.receiver_last4 ? { account_last4: read.receiver_last4 } : {}), ...(reference ? { reference } : {}) };
   const candidates = slipJobCandidates(waiting, { amount, sender_name: read.sender_name, memo: read.memo });
   const sure = sureMatch(candidates);
+  const exact = exactMatches(candidates);
+  const offers = sure ? [sure] : exact.length >= 2 ? exact : nearMatches(candidates);
   const group = `slip_${randomBytes(9).toString('hex')}`;
   const cards: AssistantCard[] = [];
   const payer = read.sender_name || read.sender_bank;
@@ -216,7 +226,7 @@ async function incomeReply(context: IncomeContext): Promise<Omit<AssistantReply,
       ...(Math.abs(expected - amount) > 1 ? [{ label: 'ยอดในสลิป', value: baht(amount) }] : []),
       ...(payer ? [{ label: 'โอนจาก', value: payer }] : [])],
   });
-  for (const [index, candidate] of candidates.entries()) {
+  for (const [index, candidate] of offers.entries()) {
     const outcome = await input.execute({ id: `slip-in-${index}`, name: 'propose_record_payment', args: {
       job_id: candidate.jobId, mode: candidate.mode, ...(candidate.amount !== undefined ? { amount: candidate.amount } : {}), date, slip,
       ...(sure ? {} : { [CHOICE_ARG]: group }),
@@ -224,25 +234,24 @@ async function incomeReply(context: IncomeContext): Promise<Omit<AssistantReply,
     const card = outcome.card as AssistantCard | undefined;
     if (card?.kind !== 'confirm') continue;
     const marked = markSlipCard(extra(card, candidate.expected), check.warnings);
-    cards.push(sure ? { ...marked, fromSlip: true } as Confirm : { ...marked, choice: { group, of: 0 } });
+    const job = waiting.find(item => item.id === candidate.jobId);
+    const label = `${job?.name || 'งาน'}${job?.client && job.client !== 'ไม่ระบุ' ? ` · ${job.client}` : ''}`.slice(0, 120);
+    cards.push(sure ? { ...marked, fromSlip: true } as Confirm : { ...marked, choice: { group, of: 0, label, detail: choiceDetail(candidate, amount), total: amount } });
   }
   for (const card of cards) if (card.kind === 'confirm' && card.choice) card.choice.of = cards.length;
-  if (cards.length) {
-    const sureName = sure ? waiting.find(job => job.id === sure.jobId)?.name ?? 'งานนี้' : null;
-    return { ...base, text: check.warnings.length ? SUSPICIOUS_TEXT : incomeText(amount, cards.length, sureName), cards,
-      routing: routing(cards.map(card => (card as { id: string }).id), ['propose_record_payment'], sure ? 'slip_income_sure' : 'slip_income_choice') };
+  const ids = cards.map(card => (card as { id: string }).id);
+  if (sure && cards.length) {
+    const name = waiting.find(job => job.id === sure.jobId)?.name ?? 'งานนี้';
+    return { reply: { ...base, text: check.warnings.length ? SUSPICIOUS_TEXT : incomeSureText(amount, name), cards,
+      routing: routing(ids, ['propose_record_payment'], 'slip_income_sure') } };
   }
-  // No job waiting for this money: a new job already paid, from what the slip says (the person checks it; never saved by itself).
-  const client = (read.sender_name || 'ไม่ระบุ').replace(/^(นาย|นางสาว|นาง|น\.ส\.)\s*/, '').slice(0, 120) || 'ไม่ระบุ';
-  const outcome = await input.execute({ id: 'slip-in-new', name: 'propose_add_job', args: {
-    name: (read.memo && read.memo.length <= 80 ? read.memo : `รับโอนจาก ${client}`).slice(0, 120), value: amount, client,
-    delivered: true, delivery_date: date, payment_status: 'paid', paid_date: date, wht_rate: 0, slip, [CHOICE_ARG]: group,
-  } });
-  const card = outcome.card as AssistantCard | undefined;
-  if (card?.kind !== 'confirm') return null;
-  const marked = markSlipCard(card, check.warnings);
-  return { ...base, text: check.warnings.length ? SUSPICIOUS_TEXT : incomeText(amount, 0, null), cards: [{ ...marked, choice: { group, of: 1 } }],
-    routing: routing([card.id], ['propose_add_job'], 'slip_income_new') };
+  // Asked: which job (several to the baht), or what the income is. The typed answer is saved as income already received.
+  const client = (read.sender_name || '').replace(/^(นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().slice(0, 120) || 'ไม่ระบุ';
+  const memo = read.memo && [...read.memo].length <= 60 ? read.memo.trim() : '';
+  const pending: SlipIncomeItem = { group, amount, date, client, slip, ...(memo ? { memo } : {}), offered: cards.length, exact: !sure && exact.length >= 2 && cards.length >= 2 };
+  const warned = check.warnings.length ? `\n\nตรวจเบื้องต้นพบจุดน่าสงสัยในสลิปนี้: ${check.warnings.join(' ')}` : '';
+  return { pending, reply: { ...base, text: `${askIncomeText(pending)}${warned}`, cards,
+    routing: routing(ids, ids.length ? ['propose_record_payment'] : [], pending.exact ? 'slip_income_choice' : 'slip_income_ask') } };
 }
 
 /** The words under a slip the first check found something wrong with. */

@@ -37,7 +37,7 @@ export type ConfirmCard = { kind: 'confirm'; id: string; title: string; changes:
   /** Set when the app saved the card at once (the user said to save): where the saved record opens. */
   path?: string;
   /** One of several cards to pick from (a money-in slip's jobs, owner 2026-12-08): confirming one withdraws the rest. */
-  choice?: { group: string; of: number } };
+  choice?: { group: string; of: number; label?: string; detail?: string; total?: number } };
 /** A LINE notification card (LineCard.tsx), the same template the app sends to LINE. */
 export type LineChatCard = { kind: 'line'; card: LineCardData };
 /** Tap-to-answer questions from เลขา (owner, 2026-10-24: tick the answers instead of typing them). */

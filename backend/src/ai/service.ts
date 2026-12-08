@@ -34,6 +34,7 @@ import type { EntryBatch } from './batchEntries.js';
 import { activeEntryBatch, ENTRY_BATCH_KEY, entryTurn, mayBeEntryTurn, openJobsOf } from './batchTurn.js';
 import { isTalkMode, learnTalk, readLearned, talkInstruction, talkModeRequest, talkModeSetReply, type TalkLearned, type TalkMode } from '../../../shared/talkStyle.js';
 import { choiceGroupOf } from './choices.js';
+import { activeSlipIncome, answerSlipIncome, askIncomeText, SLIP_INCOME_KEY, type PendingSlipIncome } from './slipIncomeAnswer.js';
 import { MEMORY_LIMIT, overLimit, replacedMemory, selectMemories, type MemoryKind, type MemoryRow } from './memory.js';
 
 // What one เลขากระรอก request does around the model: who may use it, how many Krarok Tokens are left, charging the
@@ -99,6 +100,10 @@ export interface AssistantDb {
   cancelProposal(userId: string, id: string): Promise<boolean>;
   /** Withdraws the other cards of a group to pick from once one is confirmed (choices.ts); how many went. */
   cancelChoices?(userId: string, group: string, exceptId: string): Promise<number>;
+  /** A job of this money-in slip's group was already picked (choices.ts). */
+  choiceTaken?(userId: string, group: string): Promise<boolean>;
+  /** The money-in slip question waiting for a typed answer (slipIncomeAnswer.ts); null clears it. */
+  keepSlipIncome?(userId: string, state: PendingSlipIncome | null): Promise<void>;
   /** A pending, unexpired proposal of this user, with the tool call that prepared it (null when not editable). */
   getProposal?(userId: string, id: string): Promise<StoredProposal | null>;
   /** The app's own save (cashflow_apply_changes): false when the job changed since the version given. */
@@ -446,11 +451,14 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
       // Pictures with nothing about money are not counted against the month's bills (owner, 2026-12-05).
       if (notMoney && readsBefore) { await db.saveFileReads?.(userId, readsBefore).catch(() => undefined); readsBefore = null; billsAfter = null; }
       const papers = done?.filter((_, at) => !slipReads[at]?.notMoney) ?? [];
+      // Money-in slips asked about (which job, or what the income is): the typed answer is saved by code, one slip at a time.
+      const asks = done ? slipReads.flatMap(read => (read?.pending ? [read.pending] : [])) : [];
+      if (asks.length) await db.keepSlipIncome?.(userId, { at: new Date(nowMs).toISOString(), items: asks }).catch(() => console.error('ai: the slip question was not kept'));
       const suspicious = papers.some(item => item.text === SUSPICIOUS_TEXT);
       // Every picture a slip of money paid out: their cards together. Otherwise เลขา reads them all, as before.
       slipTry = { costUsd, reply: !done ? null : done.length === 1 ? done[0] : {
         ...done[0], text: notMoney ? NOT_MONEY_TEXT
-          : `อ่านสลิปแล้ว ${papers.length} ใบ ${papers.some(item => item.routing?.reason?.startsWith('slip_income')) ? 'เตรียมรายการให้ครับ ใบที่เป็นเงินเข้า กดเลือกงานที่ใช่ได้เลย' : 'เตรียมรายจ่ายให้ครับ'}${strays ? ` อีก ${strays} รูปไม่ใช่สลิปหรือเอกสารการเงิน เลยไม่ได้บันทึก` : ''}${suspicious ? ' บางใบตรวจเบื้องต้นพบจุดน่าสงสัย ตรวจบนการ์ดก่อนยืนยันนะครับ' : ''}`,
+          : `อ่านสลิปแล้ว ${papers.length} ใบ ${papers.some(item => item.routing?.reason?.startsWith('slip_income')) ? 'เตรียมรายการให้ครับ' : 'เตรียมรายจ่ายให้ครับ'}${strays ? ` อีก ${strays} รูปไม่ใช่สลิปหรือเอกสารการเงิน เลยไม่ได้บันทึก` : ''}${suspicious ? ' บางใบตรวจเบื้องต้นพบจุดน่าสงสัย ตรวจบนการ์ดก่อนยืนยันนะครับ' : ''}${asks.length ? `\n\n${askIncomeText(asks[0])}` : ''}`,
         cards: done.flatMap(item => item.cards),
         costUsd, billableUsd: costUsd, tokens: done.reduce((sum, item) => sum + item.tokens, 0),
         routing: { ...done[0].routing!, proposal_ids: done.flatMap(item => item.routing?.proposal_ids ?? []) } as AssistantReply['routing'] } };
@@ -529,6 +537,17 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
       const keep = entry && !('cleared' in entry) ? entry.state : null;
       await db.saveEntryBatch?.(userId, keep).catch(() => console.error('ai: the pasted records were not kept'));
     }
+    // The answer typed to a money-in slip's question ("เป็นรายรับของอะไรครับ", or which job): saved by code, no model, in the
+    // app and LINE (slipIncomeAnswer.ts). A message that is not an answer drops the question and is answered as it is.
+    const slipAsk = !turnFiles(input).length && !talkAsked && !entry
+      ? activeSlipIncome((user.notif_settings as Record<string, unknown> | undefined)?.[SLIP_INCOME_KEY], nowMs) : null;
+    const slipAnswer = slipAsk ? await answerSlipIncome(slipAsk, input.text, {
+      execute: createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel }),
+      confirm: id => confirmProposal(db, userId, id, { channel }),
+      cancelGroup: (group, exceptId) => (db.cancelChoices ? db.cancelChoices(userId, group, exceptId) : Promise.resolve(0)),
+      taken: group => (db.choiceTaken ? db.choiceTaken(userId, group) : Promise.resolve(false)),
+    }).catch(() => { console.error('ai: the slip answer was not saved'); return null; }) : null;
+    if (slipAsk) await db.keepSlipIncome?.(userId, slipAnswer ? slipAnswer.state : null).catch(() => console.error('ai: the slip question was not kept'));
     if (filesRefused) {
       reply = { route: 'chat', handedOff: false, calls: [], costUsd: 0, billableUsd: 0, overheadUsd: 0, tokens: 0, promptVersion: PROMPT_VERSION,
         text: filesRefused,
@@ -547,6 +566,11 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
       reply = { route: 'chat', handedOff: false, cards, calls: [], costUsd: 0, billableUsd: 0, overheadUsd: 0, tokens: 0, promptVersion: PROMPT_VERSION, text: entry.text,
         routing: routingRecord(decideRoute({ text: input.text }, config.routingPolicy ?? 'v2'), { tier: 'direct', reason: 'entry_batch', outcome: 'direct',
           proposal_ids: cards.flatMap(card => (card.kind === 'confirm' ? [card.id] : [])) }) };
+    } else if (slipAnswer) {
+      // LINE says it in words (its cards carry buttons); the app shows the saved card.
+      reply = { route: 'action', handedOff: false, cards: channel === 'app' ? slipAnswer.cards : [], calls: [], costUsd: 0, billableUsd: 0, overheadUsd: 0, tokens: 0, promptVersion: PROMPT_VERSION,
+        text: slipAnswer.text,
+        routing: routingRecord(decideRoute({ text: input.text }, config.routingPolicy ?? 'v2'), { tier: 'direct', reason: 'slip_income_answer', outcome: 'direct', proposal_ids: slipAnswer.savedId ? [slipAnswer.savedId] : [] }) };
     } else if (askAgain && pending?.length) {
       // "ขอการ์ดอีกรอบ", "การ์ดไม่ขึ้น": the same cards again, no model call, no tokens.
       const cards = pending.map(proposal => cardForStoredProposal(proposal, user));

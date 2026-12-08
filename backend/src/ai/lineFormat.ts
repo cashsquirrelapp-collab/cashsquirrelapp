@@ -240,17 +240,13 @@ function confirmationMessage(card: ConfirmationCard, context: ReplyContext): Lin
   // แก้ไข beside ยืนยัน: it opens the card in the app's chat when there is a link, otherwise asks เลขา to change it.
   if (kind === 'expense' || kind === 'income') {
     const label = name?.value || card.title;
-    const picking = (card.choice?.of ?? 0) >= 2;
     const money = lineMoneyCard({
-      kind, tag: picking ? 'เลือกงาน' : 'รอยืนยัน', altText: `รอยืนยัน: ${kind === 'income' ? 'บันทึกรายรับ' : 'บันทึกรายจ่าย'} ${label}${amount ? ` ${amount.value}` : ''}`,
+      kind, tag: 'รอยืนยัน', altText: `รอยืนยัน: ${kind === 'income' ? 'บันทึกรายรับ' : 'บันทึกรายจ่าย'} ${label}${amount ? ` ${amount.value}` : ''}`,
       ...(amount ? { amount: { label: amount.label, value: amount.value } } : {}),
       name: name?.value, client: client?.value && client.value !== '-' ? client.value : undefined,
       rows: [{ label: 'ประเภท', value: card.title }, ...others],
-      note: picking ? 'เลือกได้งานเดียว เลือกแล้วตัวเลือกอื่นจะยกเลิกเอง' : 'ยืนยันภายใน 30 นาที ถ้ารายการถูกแก้จากที่อื่นก่อน ระบบจะไม่เขียนทับ',
-      // One of several jobs a money-in slip may pay (owner, 2026-12-08: "เอามาให้จิ้มมาให้เลือก"): one tap picks it.
-      buttons: picking ? [
-        { label: 'เลือกงานนี้', style: 'primary', flex: 2, action: { type: 'postback', data: `ai:confirm:${card.id}`, displayText: `เลือกงาน “${label.slice(0, 60)}”` } },
-      ] : [
+      note: 'ยืนยันภายใน 30 นาที ถ้ารายการถูกแก้จากที่อื่นก่อน ระบบจะไม่เขียนทับ',
+      buttons: [
         { label: 'ยกเลิก', style: 'secondary', action: { type: 'postback', data: `ai:cancel:${card.id}`, displayText: 'ยกเลิกรายการ' } },
         { label: 'แก้ไข', style: 'secondary', action: context.continueLink
           ? { type: 'uri', uri: context.continueLink.uri }
@@ -377,8 +373,40 @@ const jsonBytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(va
  * none is lost to LINE's five-message limit (owner, 2026-10-24: one card per job for a request about many jobs).
  * Every bubble keeps its own buttons. Returns how many did not fit.
  */
+type ChoiceCard = Extract<AssistantCard, { kind: 'confirm' }> & { choice: NonNullable<Extract<AssistantCard, { kind: 'confirm' }>['choice']> };
+const isChoice = (card: AssistantCard): card is ChoiceCard => card.kind === 'confirm' && Boolean(card.choice?.group);
+const baht = (amount: number) => `฿${Number(amount || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+const clipLabel = (text: string, size: number) => ([...text].length > size ? `${[...text].slice(0, size - 1).join('')}…` : text);
+
+/**
+ * The jobs a money-in slip may pay, as ONE short card (owner, 2026-12-08: "เอามาถามเราก่อนว่าเป็นเงินของโปรเจกต์ไหน"):
+ * the slip's amount, then a button for each job; the question itself is the line above. Tapping one saves that job's
+ * payment and withdraws the others; typing what the income is saves it as new income (slipIncomeAnswer.ts).
+ */
+export function choiceMessage(cards: ChoiceCard[]): LineMessage {
+  const total = cards[0].choice.total;
+  const names = cards.map(card => card.choice.label || card.changes.find(row => NAME_LABELS.includes(row.label))?.value || card.title);
+  return lineMoneyCard({
+    kind: 'income', tag: 'เลือกงาน', altText: `เงินเข้า${total ? ` ${baht(total)}` : ''} เป็นเงินของงานไหน: ${names.join(' · ')}`,
+    ...(total ? { amount: { label: 'ยอดในสลิป', value: baht(total) } } : {}),
+    name: cards.length >= 2 ? 'เป็นเงินของงานไหน' : 'ใช่งานนี้ไหม',
+    rows: cards.map((card, at) => ({ label: names[at], value: card.choice.detail || '' })),
+    note: 'กดงานที่ใช่ได้งานเดียว ถ้าไม่ใช่งานไหน พิมพ์บอกว่าเป็นรายรับของอะไร',
+    stack: true,
+    buttons: cards.map((card, at) => ({ label: clipLabel(names[at], 40), style: 'primary' as const,
+      action: { type: 'postback' as const, data: `ai:confirm:${card.id}`, displayText: `งาน “${clipLabel(names[at], 60)}”` } })),
+  });
+}
+
 function cardMessages(cards: AssistantCard[], room: number, context: ReplyContext): { messages: LineMessage[]; left: number } {
-  const all = cards.map(card => cardMessage(card, context)).filter((message): message is LineMessage => Boolean(message));
+  // A slip's jobs to pick from go together as one card, where the first of them was.
+  const seen = new Set<string>();
+  const all = cards.flatMap(card => {
+    if (!isChoice(card)) return [cardMessage(card, context)];
+    if (seen.has(card.choice.group)) return [];
+    seen.add(card.choice.group);
+    return [choiceMessage(cards.filter((item): item is ChoiceCard => isChoice(item) && item.choice.group === card.choice.group))];
+  }).filter((message): message is LineMessage => Boolean(message));
   if (all.length <= 1) return { messages: all.slice(0, room), left: Math.max(0, all.length - room) };
   const messages: LineMessage[] = [];
   let group: Extract<LineMessage, { type: 'flex' }>[] = [];

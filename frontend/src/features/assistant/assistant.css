@@ -1670,6 +1670,10 @@ button.asx-party-tile:hover:not(:disabled) .asx-party-copy strong { color: var(-
 .asx-entry-rows li.is-done .asx-entry-state { color: var(--asx-income); }
 .asx-entry-rows li.is-failed .asx-entry-state, .asx-entry-rows li.is-expired .asx-entry-state { color: var(--asx-expense); }
 .asx-entry-rows li.is-cancelled { opacity: 0.6; }
+/* A money-in slip's jobs to pick from (PickGroup): one short block, a เลือก button per job. */
+.asx-pick .asx-entry-side { align-self: center; }
+.asx-pick-btn { min-height: 32px; padding: 4px 14px; }
+.asx-pick-note { margin: 0; padding: 0 2px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
 .asx-entry-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* Docked at the right (FloatingChat.tsx, owner 2026-11-16): the same glass window from top to bottom beside the page,

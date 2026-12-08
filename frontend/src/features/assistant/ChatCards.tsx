@@ -1153,7 +1153,17 @@ export function CardsView({ cards, live, states, renderCard, onConfirm }: {
 }) {
   const list = cards ?? [];
   const entries = list.filter((card): card is ConfirmCard => card.kind === 'confirm' && Boolean(card.entry));
-  if (entries.length < 2) return <>{list.map((card, at) => renderCard(card, at))}{live && <ConfirmAll cards={list} states={states} onConfirm={onConfirm} />}</>;
+  // A money-in slip's jobs to pick from (owner, 2026-12-08: "เป็นเงินของโปรเจกต์ไหน"): one short block where the first was.
+  const picks = (card: ChatCard): ConfirmCard[] | null => {
+    if (card.kind !== 'confirm' || !card.choice?.label) return null;
+    const group = list.filter((item): item is ConfirmCard => item.kind === 'confirm' && item.choice?.group === card.choice!.group && Boolean(item.choice?.label));
+    return group[0] === card ? group : [];
+  };
+  if (entries.length < 2) return <>{list.map((card, at) => {
+    const group = picks(card);
+    if (!group) return renderCard(card, at);
+    return group.length ? <PickGroup key={`pick-${at}`} cards={group} live={live} states={states} onConfirm={onConfirm} /> : null;
+  })}{live && <ConfirmAll cards={list} states={states} onConfirm={onConfirm} />}</>;
   const groups = (['income', 'expense', 'job'] as const).map(kind => ({ kind, cards: entries.filter(card => card.entry!.kind === kind) })).filter(group => group.cards.length);
   return (
     <>
@@ -1226,6 +1236,48 @@ function EntryGroup({ kind, cards, live, states, onConfirm, renderCard }: {
           {open ? tr("ย่อเป็นรายการ") : tr("ดูและแก้ทีละใบ")}
         </button>
       </div>
+    </section>
+  );
+}
+
+const PICK_STATE: Partial<Record<ConfirmState, string>> = { done: T("บันทึกแล้ว"), working: T("กำลังบันทึก"), failed: T("ไม่สำเร็จ"), cancelled: T("ไม่ได้เลือก"), expired: T("หมดเวลา") };
+
+/** The jobs a money-in slip may pay: tap the one it is; the others are withdrawn by the server (choices.ts). Typing what the
+ *  income is in the chat saves it as new income instead (slipIncomeAnswer.ts). */
+function PickGroup({ cards, live, states, onConfirm }: {
+  cards: ConfirmCard[]; live: boolean; states: Record<string, ConfirmState | undefined>; onConfirm: (card: ConfirmCard) => Promise<void> | void;
+}) {
+  const stateOf = (card: ConfirmCard): ConfirmState => states[card.id] ?? (card.status === 'applied' ? 'done' : card.status === 'cancelled' ? 'cancelled' : card.status === 'expired' || card.status === 'stale' ? 'expired' : 'pending');
+  const picked = cards.some(card => stateOf(card) === 'done');
+  const busy = cards.some(card => stateOf(card) === 'working');
+  const total = cards[0].choice?.total;
+  const title = cards.length >= 2 ? tr("เป็นเงินของงานไหน") : tr("ใช่งานนี้ไหม");
+  return (
+    <section className="asx-entry-group is-income asx-pick" aria-label={title} data-testid="slip-pick">
+      <header className="asx-entry-head">
+        <span className="asx-entry-dot" aria-hidden="true" />
+        <b>{title}</b>
+        {total ? <span className="asx-entry-total">{tr("ยอดในสลิป {0}", bahtText(total))}</span> : null}
+      </header>
+      <ul className="asx-entry-rows">
+        {cards.map(card => {
+          const state = stateOf(card);
+          const label = card.choice?.label || card.title;
+          return (
+            <li key={card.id} className={`is-${state}`}>
+              <span className="asx-entry-main"><b>{label}</b>{card.choice?.detail && <small>{card.choice.detail}</small>}</span>
+              <span className="asx-entry-side">
+                {live && state === 'pending' && !picked ? (
+                  <button type="button" className="asx-pill-btn is-primary asx-pick-btn" disabled={busy} aria-label={tr("เลือกงาน {0}", label)} onClick={() => void onConfirm(card)}>{tr("เลือก")}</button>
+                ) : PICK_STATE[state] ? (
+                  <small className="asx-entry-state">{state === 'done' && <Check size={12} aria-hidden="true" />}{tr(PICK_STATE[state]!)}</small>
+                ) : null}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="asx-pick-note">{picked ? tr("บันทึกรับเงินแล้ว") : tr("กดงานที่ใช่ได้งานเดียว ถ้าไม่ใช่งานไหน พิมพ์บอกว่าเป็นรายรับของอะไร")}</p>
     </section>
   );
 }

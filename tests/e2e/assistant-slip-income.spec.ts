@@ -2,9 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { textOverlapIssues } from './textOverlap';
 import { loadLayoutFonts } from './testFonts';
 
-// A slip of money that came in, near more than one job waiting for money (owner, 2026-12-08: "หายอดที่ใกล้เคียงกันแล้วก็
-// เอามาให้จิ้มมาให้เลือก"): each job is a card with one button, เลือกงานนี้; never ยืนยันทั้งหมด; picking one saves it and the
-// others turn to ไม่ได้เลือก (the server withdrew them). The backend is mocked; no AI is called.
+// A slip of money that came in matching two jobs to the baht (owner, 2026-12-08: "เอาโปรเจกต์ C กับโปรเจกต์ B มาถามเราก่อนว่า
+// เป็นเงินของโปรเจกต์ไหน"): the question, then ONE short block with a เลือก button per job; never ยืนยันทั้งหมด; picking one
+// saves it and the others turn to ไม่ได้เลือก (the server withdrew them). The backend is mocked; no AI is called.
 
 test.use({ serviceWorkers: 'block' });
 
@@ -15,14 +15,14 @@ const versions = { cashflow_jobs: {}, cashflow_expenses: {}, cashflow_goals: {},
 const P = (n: number) => `p_0b9d3c1e-4f5a-4b6c-8d7e-${String(n).padStart(12, '0')}`;
 const group = 'slip_0123456789abcdef01';
 const CARDS = [
-  { kind: 'confirm', id: P(1), title: 'บันทึกรับเงิน', choice: { group, of: 2 }, changes: [
-    { label: 'งาน', value: 'แก้ดราฟ 4' }, { label: 'ยอดรับ', value: '฿300.00' }, { label: 'วันที่รับเงิน', value: '8 ธ.ค. 2569' }, { label: 'โอนจาก', value: 'ลูกค้าตัวอย่าง' },
+  { kind: 'confirm', id: P(1), title: 'บันทึกรับเงินครบ', choice: { group, of: 2, label: 'ตัดต่อ B · คุณบี', detail: 'ค้างรับ ฿1,000', total: 1000 }, changes: [
+    { label: 'งาน', value: 'ตัดต่อ B' }, { label: 'ยอดรับ', value: '฿1,000.00' }, { label: 'วันที่รับเงิน', value: '8 ธ.ค. 2569' }, { label: 'โอนจาก', value: 'ลูกค้าตัวอย่าง' },
   ] },
-  { kind: 'confirm', id: P(2), title: 'บันทึกรับเงิน', choice: { group, of: 2 }, changes: [
-    { label: 'งาน', value: 'ออกแบบโลโก้ร้านกาแฟ' }, { label: 'ยอดรับ', value: '฿320.00' }, { label: 'ยอดในสลิป', value: '฿300.00' }, { label: 'วันที่รับเงิน', value: '8 ธ.ค. 2569' }, { label: 'โอนจาก', value: 'ลูกค้าตัวอย่าง' },
+  { kind: 'confirm', id: P(2), title: 'บันทึกรับเงินครบ', choice: { group, of: 2, label: 'ตัดต่อคลิปรีวิวสินค้าแบรนด์เครื่องสำอางตอนที่ 12 · บริษัท ตัวอย่างการตลาด จำกัด', detail: 'งวด ฿1,000', total: 1000 }, changes: [
+    { label: 'งาน', value: 'ตัดต่อ C' }, { label: 'ยอดรับ', value: '฿1,000.00' }, { label: 'วันที่รับเงิน', value: '8 ธ.ค. 2569' },
   ] },
 ];
-const TEXT = 'สลิปเงินเข้า ฿300 ใกล้กับงานที่รอรับเงิน 2 งาน กดเลือกงานที่ใช่ได้เลยครับ ถ้าไม่ใช่งานไหน พิมพ์บอกเลขาว่าเป็นค่าอะไร';
+const TEXT = 'ยอด ฿1,000 ตรงกับ 2 งาน เป็นเงินของงานไหนครับ';
 
 async function open(page: Page, size: { width: number; height: number }) {
   const confirms: string[] = [];
@@ -56,27 +56,29 @@ async function open(page: Page, size: { width: number; height: number }) {
 }
 
 for (const device of [{ name: 'computer', width: 1440, height: 900 }, { name: 'phone', width: 390, height: 844 }]) {
-  test(`a money-in slip near two jobs on the ${device.name}: เลือกงานนี้ on each, no ยืนยันทั้งหมด, the one not picked says ไม่ได้เลือก`, async ({ page }, info) => {
+  test(`a money-in slip matching two jobs on the ${device.name}: one block, เลือก on each, no ยืนยันทั้งหมด, the other says ไม่ได้เลือก`, async ({ page }, info) => {
     const mock = await open(page, device);
     await page.locator('#asx-message').fill('สลิปลูกค้าโอนมา');
     await page.locator('.asx-send').click();
     await expect(page.getByText(TEXT)).toBeVisible();
-    const cards = page.locator('.asx-rcard.is-confirm');
-    await expect(cards).toHaveCount(2);
-    await expect(page.getByRole('button', { name: 'เลือกงานนี้' })).toHaveCount(2);
+    const block = page.getByTestId('slip-pick');
+    await expect(block).toHaveCount(1);
+    await expect(block.locator('.asx-entry-head')).toHaveText(/เป็นเงินของงานไหน\s*ยอดในสลิป ฿1,000/);
+    await expect(block.locator('.asx-entry-rows li')).toHaveCount(2);
+    await expect(page.locator('.asx-rcard.is-confirm')).toHaveCount(0);
     await expect(page.locator('.asx-confirm-all')).toHaveCount(0);
-    await expect(cards.nth(0)).toContainText('เลือกได้งานเดียว');
-    await expect(cards.nth(1)).toContainText('ยอดในสลิป');
+    await expect(block).toContainText('ค้างรับ ฿1,000');
+    await expect(block).toContainText('กดงานที่ใช่ได้งานเดียว ถ้าไม่ใช่งานไหน พิมพ์บอกว่าเป็นรายรับของอะไร');
     expect(await textOverlapIssues(page)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     await page.screenshot({ path: info.outputPath(`slip-income-choices-${device.name}.png`) });
 
-    await cards.nth(0).getByRole('button', { name: 'เลือกงานนี้' }).click();
+    await block.getByRole('button', { name: 'เลือกงาน ตัดต่อ B · คุณบี' }).click();
     await expect.poll(() => mock.confirms).toEqual([P(1)]);
-    await expect(cards.nth(0)).toContainText('บันทึกแล้ว');
-    await expect(cards.nth(1)).toContainText('ไม่ได้เลือก');
-    await expect(cards.nth(1)).toContainText('เลือกงานอื่นแล้ว ไม่ได้บันทึกงานนี้');
-    await expect(cards.nth(1).getByRole('button', { name: 'เลือกงานนี้' })).toHaveCount(0);
+    await expect(block.locator('li').nth(0)).toContainText('บันทึกแล้ว');
+    await expect(block.locator('li').nth(1)).toContainText('ไม่ได้เลือก');
+    await expect(block.getByRole('button', { name: /^เลือกงาน/ })).toHaveCount(0);
+    await expect(block).toContainText('บันทึกรับเงินแล้ว');
     expect(await textOverlapIssues(page)).toEqual([]);
     await page.screenshot({ path: info.outputPath(`slip-income-picked-${device.name}.png`) });
   });

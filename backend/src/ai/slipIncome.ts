@@ -1,13 +1,14 @@
 import { roundMoney } from '../../../shared/wht.js';
 import { nameKey } from './slipFast.js';
 
-// A slip of money that came IN (owner, 2026-12-08: "ลูกค้าโอนตังมาให้แล้วลูกค้าก็ส่งสลิปมาให้แล้ว ... เลขากระรอกก็จะ ... หายอดที่
-// ใกล้เคียงหรือโปรเจกต์ที่ใกล้เคียงยอดนั้นเพื่อที่จะบันทึกงานให้เราอัตโนมัติ ... บันทึกให้เลยถ้าส่งสลิปไปแล้ว หรือหายอดที่ใกล้เคียงกัน
-// แล้วก็เอามาให้จิ้มมาให้เลือก"). Which jobs still waiting for money it may be, by code, never by a model: the amount left to
-// receive, an installment not yet received, or the job's full value (a client who did not withhold); a slip a little off
-// (a fee, a rounding) still counts; the payer's name matching the job's client and the slip's note matching the job's name
-// lift a job up. One job that matches to the baht and nothing else close: saved like a clear expense slip. Otherwise up
-// to three to pick from.
+// A slip of money that came IN (owner, 2026-12-08, then the same day the three cases: "มีโปรเจกต์ไหนบ้างที่บันทึกไว้ 1,000 บาท
+// ก็จะล็อกโปรเจกต์นั้น แต่ถ้ามีโปรเจกต์ C ที่เป็น 1,000 บาทเหมือนกัน ... เอามาถามเราก่อน ... ถ้าไม่พบว่าเป็นของโปรเจกต์ไหนทั้งนั้น
+// ก็ให้ถาม ... เป็นรายรับของอะไรครับ"). Which jobs still waiting for money it is, by code, never by a model: the amount left
+// to receive, an installment not yet received, or the job's full value (a client who did not withhold).
+// - one job to the baht: saved (`sureMatch`), whatever else is merely close;
+// - several to the baht: which one, a tap each (`exactMatches`);
+// - none to the baht: what the income is, asked; jobs that came close (a fee, a rounding; the payer's name or the slip's
+//   note pointing at a job) are offered as taps beside it (`nearMatches`).
 
 export interface IncomeJob {
   id: string; name?: string; client?: string; value?: number; pending?: number; received?: number; whtRate?: number;
@@ -26,10 +27,12 @@ export interface IncomeCandidate {
   score: number;
 }
 
-/** Close enough to offer: within 10% (or ฿1), within 30% when the payer is the job's client. */
+/** Close enough to offer when nothing matches to the baht: within 10%, within 30% when the payer is the job's client. */
 export const NEAR_SHARE = 0.1;
 export const NAMED_SHARE = 0.3;
-export const MAX_CHOICES = 3;
+/** At most this many jobs to tap: all that match to the baht (rarely more than two), a few that came close. */
+export const MAX_EXACT = 5;
+export const MAX_NEAR = 3;
 
 const words = (text: string) => text.normalize('NFC').toLowerCase().split(/[\s,.;:()\-–—/#]+/).filter(word => word.length >= 3 && !/^\d+$/.test(word));
 
@@ -49,7 +52,7 @@ export function noteNamesJob(memo: string | undefined, name: string | undefined)
   return words(note).some(word => job.includes(word)) || words(job).some(word => note.toLowerCase().includes(word));
 }
 
-export function slipJobCandidates(jobs: IncomeJob[], slip: IncomeSlip, limit = MAX_CHOICES): IncomeCandidate[] {
+export function slipJobCandidates(jobs: IncomeJob[], slip: IncomeSlip, limit = MAX_EXACT + MAX_NEAR): IncomeCandidate[] {
   const amount = roundMoney(slip.amount);
   if (!(amount > 0)) return [];
   const best = new Map<string, IncomeCandidate>();
@@ -88,8 +91,12 @@ export function slipJobCandidates(jobs: IncomeJob[], slip: IncomeSlip, limit = M
   return [...best.values()].sort((x, y) => x.score - y.score).slice(0, limit);
 }
 
-/** One job to the baht, and no other job close: sure enough to save as a clear slip is saved. */
+/** The jobs that match the slip to the baht (ten satang or a baht off still counts), best first. */
+export const exactMatches = (candidates: IncomeCandidate[]) => candidates.filter(candidate => candidate.exact).slice(0, MAX_EXACT);
+/** One job to the baht: that is the job, saved like a clear slip. Two or more: asked which. */
 export function sureMatch(candidates: IncomeCandidate[]): IncomeCandidate | null {
-  const exact = candidates.filter(candidate => candidate.exact);
-  return exact.length === 1 && candidates.length === 1 ? exact[0] : null;
+  const exact = exactMatches(candidates);
+  return exact.length === 1 ? exact[0] : null;
 }
+/** Nothing to the baht: the jobs that came close, offered beside the question. */
+export const nearMatches = (candidates: IncomeCandidate[]) => candidates.filter(candidate => !candidate.exact).slice(0, MAX_NEAR);

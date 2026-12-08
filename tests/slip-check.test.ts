@@ -74,13 +74,13 @@ test('level 2: a clean slip saves as before with the QR reference; a suspicious 
   assert.equal((other.out.reply!.cards[0] as { changes: { label: string }[] }).changes[0].label, 'ตรวจสลิป');
   const none = await run(read(), picture('slip-no-qr.jpg'));
   assert.match((none.out.reply!.cards[0] as { changes: { value: string }[] }).changes[0].value, /ไม่พบ QR/);
-  // Money in has its own path now (slip-income): the check still marks its card and is said, and it never saves by itself.
+  // Money in has its own path now (slip-income): with no job to match it is asked about, and the check is said under the
+  // question; nothing is saved by itself.
   const incoming = await run(read({ sender_bank: 'กสิกรไทย', receiver_name: 'สตูดิโอตัวอย่าง' }));
-  assert.equal(incoming.out.reply?.text, SUSPICIOUS_TEXT);
+  assert.match(incoming.out.reply!.text, /^เงินเข้า ฿500 เป็นรายรับของอะไรครับ[\s\S]*ตรวจเบื้องต้นพบจุดน่าสงสัยในสลิปนี้: ธนาคารใน QR ตรวจสอบ/);
   assert.equal(incoming.out.check?.warnings.length, 1);
-  const incomingCard = incoming.out.reply!.cards[0] as { changes: { label: string }[]; fromSlip?: boolean };
-  assert.equal(incomingCard.changes[0].label, 'ตรวจสลิป');
-  assert.notEqual(incomingCard.fromSlip, true);
+  assert.deepEqual(incoming.out.reply!.cards, []);
+  assert.equal(incoming.calls.length, 0);
   // A paper card-machine slip (no bank app) has no bank QR: saved with no warning.
   const card = await run(read({ bank_app: false }), picture('slip-no-qr.jpg'));
   assert.equal(card.out.reply?.text, 'อ่านสลิปแล้ว เตรียมรายจ่ายให้ครับ');
