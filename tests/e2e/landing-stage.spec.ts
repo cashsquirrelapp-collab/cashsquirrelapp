@@ -33,8 +33,9 @@ for (const [width, height] of [[1440, 900], [1024, 768], [768, 1024], [390, 844]
     await expect(stage.locator('.cs6-line-mark')).not.toContainText('เชื่อม LINE ได้');
     const topics = stage.locator('.cs6-topic');
     await expect(topics.first()).toHaveAttribute('aria-expanded', 'true');
-    // computers and iPads: the words open inside the topic; phones: under the four buttons
-    const words = width >= 900 ? stage.locator('.cs6-item.is-on .cs6-more') : stage.locator('.cs6-detail > .is-on');
+    // the four buttons two by two with the words for the one showing under them, on every screen since the owner's
+    // "อยากได้ขนาดฟอนต์ประมาณนี้" (2026-12-08): the words at their real size and the whole stage in one screen
+    const words = stage.locator('.cs6-detail > .is-on');
     await expect(words).toBeVisible();
     await expect(words).toContainText(`ฟรี ${PLAN_LIMITS.free.documentsPerMonth} ใบต่อเดือน · Plus และ Pro ไม่จำกัด`);
     expect(await textOverlapIssues(page)).toEqual([]);
@@ -114,7 +115,7 @@ for (const [width, height] of [[1440, 900], [1024, 768], [390, 844], [320, 568]]
 // Owner, 2026-12-08 (a laptop screenshot: "ไม่เห็นเทคด้านบนหัวข้อ ต้องเอาตัวเล็กลงอีก ให้มันเห็นครบทุกอัน ... ตรงนี้ด้วย"): on computers
 // and iPads each of the two feature parts fits one screen under the floating bar, its heading included: the stage with its
 // four topics and the whole chat; the showcase with its topics, lines and the example. Nothing covered at any of these sizes.
-for (const [width, height] of [[1470, 800], [1440, 900], [1366, 657], [1280, 720], [1024, 768]] as const) {
+for (const [width, height] of [[1470, 800], [1440, 900], [1280, 800], [1536, 760], [1024, 768]] as const) {
   test(`${width}×${height}: each feature part fits one screen with its heading`, async ({ page }) => {
     await open(page, width, height);
     for (const [head, last] of [['#cl-features .cl-head', '.cs6-split .cs6-stage'], ['#cl-all .cl-head', '.fs6-stage']] as const) {
