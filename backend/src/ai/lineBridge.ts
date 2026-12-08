@@ -6,6 +6,7 @@ import { goalPercent, goalProgressText } from '../../../shared/goalProgress.js';
 import type { UserRow } from '../services/lineAssistant.js';
 import { aiConfig, aiConfigFor } from './config.js';
 import { randomBytes } from 'node:crypto';
+import { isChoiceCard } from './choices.js';
 import { cardKind, cardLine, confirmAllMessage, lineAssistantReply, listFocus, shapeLineReply } from './lineFormat.js';
 import { continueTurns, continueWhy, keepForApp } from './lineContinue.js';
 import { LINE_CARD_COLORS } from '../services/lineCards.js';
@@ -148,7 +149,8 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
     let messages = shaped.messages;
     // ยืนยันทั้งหมด (owner, 2026-11-15): several cards LINE shows in full get one card that confirms them all. It takes the
     // last place, before ทำต่อในแอป for analysis; cards LINE could not show in full go on in the app instead.
-    const confirms = reply.cards.filter(card => card.kind === 'confirm');
+    // Cards to pick one of (a money-in slip's jobs, choices.ts) are never confirmed together.
+    const confirms = reply.cards.filter(card => card.kind === 'confirm' && !isChoiceCard(card));
     if (!asking && confirms.length >= 2 && shaped.left === 0 && !shaped.oversized) {
       try {
         const groupId = `g${randomBytes(12).toString('hex')}`;

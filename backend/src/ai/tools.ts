@@ -28,6 +28,7 @@ import { ALL_JOBS, prepareProposal, type Proposal, type ProposalKind } from './p
 import { deletedRowOf } from '../../../shared/sheetRow.js';
 import { calculateJobFinancialEdit } from './jobFinancialEdit.js';
 import { SLIP_PARAMETER, duplicateNote, slipCard, slipFacts } from './slipProposal.js';
+import { CHOICE_ARG, choiceGroupOf } from './choices.js';
 import type { AskKind, AskQuestion } from '../../../shared/askQuestions.js';
 import { CREDIT_TERM_PRESETS } from '../../../shared/creditTerms.js';
 export type { Proposal, ProposalKind } from './proposals.js';
@@ -65,7 +66,7 @@ function behavior(user: UserRow, statusId: string): 'done' | 'partial' | 'pendin
   return (user.statuses || []).find(status => status.id === statusId)?.behavior || 'pending';
 }
 const isWorking = (job: Job) => job.isPosted === false;
-const isUnpaid = (user: UserRow, job: Job) => (job.pending || 0) > 0 && behavior(user, job.status || '') !== 'done';
+export const isUnpaid = (user: UserRow, job: Job) => (job.pending || 0) > 0 && behavior(user, job.status || '') !== 'done';
 const netOf = (job: Job) => roundMoney((job.value || 0) - whtAmountFor(job.value || 0, job.whtRate || 0));
 
 /** A job as the models see it: enough to answer and to pick the right one, nothing more. */
@@ -228,6 +229,8 @@ export function accountContext(user: UserRow, now = new Date(), access?: { perio
 }
 
 export interface ToolContext { user: UserRow; proposals: ProposalStore; memory: MemoryStore; loadVaultFiles?: VaultLoader; now?: Date; isAdmin?: boolean; requestText?: string; hasAttachment?: boolean;
+  /** The slip reader's own toolbox (slipFast.ts): its calls may group cards to pick from (choices.ts). Never a model's. */
+  choices?: boolean;
   /** The name of the file in the chat (this message's, else the latest one): the attach card shows it. */
   attachmentName?: string;
   /** Every file of this message (several since 2026-10-31): attach_file names one of them. */
@@ -420,10 +423,12 @@ export function createToolbox(context: ToolContext) {
 
   const execute = async (call: ToolCall): Promise<ToolOutcome> => {
     // Lessons are put on a card only here, from the server's own comparison; a model's arguments never carry them.
-    const { __learn: _fromModel, ...plain } = (call.args || {}) as Record<string, unknown>;
+    // A group of cards to pick from (choices.ts) likewise: kept on the proposal only from the slip reader's own toolbox.
+    const { __learn: _fromModel, [CHOICE_ARG]: choiceArg, ...plain } = (call.args || {}) as Record<string, unknown>;
     void _fromModel;
+    const choice = context.choices ? choiceGroupOf({ [CHOICE_ARG]: choiceArg }) : null;
     const lessons = mergePairs(context.learn ?? [], pairsFromEdit(call.name, plain, user));
-    current = { name: call.name, args: { ...plain, ...(lessons.length ? { __learn: lessons } : {}) } };
+    current = { name: call.name, args: { ...plain, ...(lessons.length ? { __learn: lessons } : {}), ...(choice ? { [CHOICE_ARG]: choice } : {}) } };
     lastSaved = null;
     const outcome = await run({ ...call, args: plain });
     const card = outcome.card;

@@ -8,7 +8,7 @@ import { tr, trc } from '../../i18n/tr';
 import { dateLocale } from '../../utils';
 import { AssistantRequestError, createSampleTransport, splitMemo, tokenLevel, type AssistantTransport } from './assistantApi';
 import { LINE_QUICK_REPLIES, arrivingNotice, dueDisplayText, laterReply, partialPrompt, receiptCard, type LineDueAction, type LineItem } from './lineMock';
-import { LINE_THREAD_ID, NAP_AFTER_MS, PREVIEW_STATES, SAMPLE_TOKENS, SUGGESTIONS, afterReply, sampleConversations, isPendingConfirm, poseFor, statusFor, type AssistantMode, type ChatGroup, type ChatMessage, type ConfirmCard, type Conversation, type LineChatCard, type PreviewState, type SuggestionIcon, type TokenBalance } from './assistantMock';
+import { LINE_THREAD_ID, NAP_AFTER_MS, PREVIEW_STATES, SAMPLE_TOKENS, SUGGESTIONS, afterReply, sampleConversations, isPendingConfirm, choiceSiblings, poseFor, statusFor, type AssistantMode, type ChatGroup, type ChatMessage, type ConfirmCard, type Conversation, type LineChatCard, type PreviewState, type SuggestionIcon, type TokenBalance } from './assistantMock';
 import { CardsView, ChatCardView, type ConfirmState } from './ChatCards';
 import { MascotSlot } from './MascotSlot';
 import { Markdown } from './Markdown';
@@ -708,6 +708,9 @@ export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = f
       const result = await transport.confirm(card, controller.signal);
       if (controller.signal.aborted || navigationRef.current.transport !== transport || navigationRef.current.navigationContext.accountId !== accountId) return;
       setConfirmStates(states => ({ ...states, [card.id]: result.ok ? 'done' : 'failed' }));
+      // One picked among several (a money-in slip's jobs): the server withdrew the others; the chat shows them so.
+      const others = result.ok ? choiceSiblings(messages, card) : [];
+      if (others.length) setConfirmStates(states => ({ ...states, ...Object.fromEntries(others.filter(other => states[other] !== 'done').map(other => [other, 'cancelled' as const])) }));
       settled(result.ok);
       const path = result.ok ? safeAssistantPath(result.path, navigationRef.current.navigationContext) : null;
       if (path) {

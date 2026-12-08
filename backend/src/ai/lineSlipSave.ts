@@ -1,5 +1,6 @@
 import type { LineMessage } from '../services/line.js';
 import { SLIP_CHECK_LABEL } from './slipCheck.js';
+import { isChoiceCard } from './choices.js';
 import { lineAppLink, lineDoneCard, type DoneKind } from '../services/lineCards.js';
 import { attachFilesToRecords, attachFileToSaved, takeFilesForProposals } from '../services/lineFileLinks.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
@@ -86,7 +87,8 @@ export async function saveSlipCards(userId: string, allCards: AssistantCard[], d
   const eligible = new Set([...known.map(card => card.id), ...looks.filter(row => SLIP_SAVE_KINDS.has(row.kind) && (row.status === undefined || row.status === 'pending') && fromSlip(row.args)).map(row => row.id)]);
   const done: { card: ConfirmCard; done: ConfirmResult }[] = [];
   for (const card of confirms) {
-    if (!eligible.has(card.id) || flagged.has(card.id) || !enoughToSave(card)) continue;
+    // One of several jobs a money-in slip may pay (choices.ts): the person picks; never saved by itself.
+    if (!eligible.has(card.id) || flagged.has(card.id) || isChoiceCard(card) || !enoughToSave(card)) continue;
     try { done.push({ card, done: await (deps.confirm ?? ((id, proposal) => confirmProposal(supabaseAssistantDb, id, proposal, { channel: 'line' })))(userId, card.id) }); }
     catch { console.error('line-slips: a slip was not saved, its card stays'); }
   }

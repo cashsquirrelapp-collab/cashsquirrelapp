@@ -240,13 +240,17 @@ function confirmationMessage(card: ConfirmationCard, context: ReplyContext): Lin
   // แก้ไข beside ยืนยัน: it opens the card in the app's chat when there is a link, otherwise asks เลขา to change it.
   if (kind === 'expense' || kind === 'income') {
     const label = name?.value || card.title;
+    const picking = (card.choice?.of ?? 0) >= 2;
     const money = lineMoneyCard({
-      kind, tag: 'รอยืนยัน', altText: `รอยืนยัน: ${kind === 'income' ? 'บันทึกรายรับ' : 'บันทึกรายจ่าย'} ${label}${amount ? ` ${amount.value}` : ''}`,
+      kind, tag: picking ? 'เลือกงาน' : 'รอยืนยัน', altText: `รอยืนยัน: ${kind === 'income' ? 'บันทึกรายรับ' : 'บันทึกรายจ่าย'} ${label}${amount ? ` ${amount.value}` : ''}`,
       ...(amount ? { amount: { label: amount.label, value: amount.value } } : {}),
       name: name?.value, client: client?.value && client.value !== '-' ? client.value : undefined,
       rows: [{ label: 'ประเภท', value: card.title }, ...others],
-      note: 'ยืนยันภายใน 30 นาที ถ้ารายการถูกแก้จากที่อื่นก่อน ระบบจะไม่เขียนทับ',
-      buttons: [
+      note: picking ? 'เลือกได้งานเดียว เลือกแล้วตัวเลือกอื่นจะยกเลิกเอง' : 'ยืนยันภายใน 30 นาที ถ้ารายการถูกแก้จากที่อื่นก่อน ระบบจะไม่เขียนทับ',
+      // One of several jobs a money-in slip may pay (owner, 2026-12-08: "เอามาให้จิ้มมาให้เลือก"): one tap picks it.
+      buttons: picking ? [
+        { label: 'เลือกงานนี้', style: 'primary', flex: 2, action: { type: 'postback', data: `ai:confirm:${card.id}`, displayText: `เลือกงาน “${label.slice(0, 60)}”` } },
+      ] : [
         { label: 'ยกเลิก', style: 'secondary', action: { type: 'postback', data: `ai:cancel:${card.id}`, displayText: 'ยกเลิกรายการ' } },
         { label: 'แก้ไข', style: 'secondary', action: context.continueLink
           ? { type: 'uri', uri: context.continueLink.uri }

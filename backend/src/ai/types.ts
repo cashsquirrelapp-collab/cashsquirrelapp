@@ -75,7 +75,9 @@ export type AssistantCard =
        * of the proposal since. */
       status?: 'pending' | 'applied' | 'cancelled' | 'stale' | 'expired';
       /** Where the saved record opens in the app (a saved job opens in its form). */
-      path?: string }
+      path?: string;
+      /** One of several cards to pick from (choices.ts): confirming one withdraws the rest of its group. */
+      choice?: { group: string; of: number } }
   /** Tap-to-answer questions (owner, 2026-10-24: tick the answers instead of typing them), with a calendar, when the
    * client pays and a party's details where needed (shared/askQuestions.ts, 2026-10-25). */
   | { kind: 'questions'; id: string; questions: AskQuestion[] }

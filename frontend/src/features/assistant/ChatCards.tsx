@@ -9,7 +9,7 @@ import { partyAnswer, paymentAnswer, thaiDateAnswer, type AskQuestion, type Part
 import { SheetActions, SheetDoneBlock, SheetPreviewBlock, useSheetRow, type SheetPhase } from '../labs/SheetRowCard';
 import { SheetAskCardView } from '../labs/SheetChatAsk';
 import { SheetBatchPanel } from '../labs/SheetBatchPanel';
-import { isPendingConfirm, type ChatCard, type ConfirmCard, type DocumentCard, type EditField, type MoneyChartCard, type OfficialLinkCard, type ProjectCard, type QuestionsCard, type RenameCard, type SummaryCard, type AttachCard, type VaultDeleteCard, type SourcesCard, type MessageDraftCard, type UpgradeCard } from './assistantMock';
+import { isPendingConfirm, isPicking, type ChatCard, type ConfirmCard, type DocumentCard, type EditField, type MoneyChartCard, type OfficialLinkCard, type ProjectCard, type QuestionsCard, type RenameCard, type SummaryCard, type AttachCard, type VaultDeleteCard, type SourcesCard, type MessageDraftCard, type UpgradeCard } from './assistantMock';
 import { PLAN_LIMITS } from '../../../../shared/plans';
 import { PLUS_PRICE, formatBaht, proPriceDetails } from '../../../../shared/proPricing';
 import { formatTHB } from '../../../../shared/thb';
@@ -576,6 +576,8 @@ const PARTY_EDIT_LABELS: Record<string, string> = { name: T("ชื่อ / บ�
  */
 function primaryAction(card: ConfirmCard): { label: string; danger: boolean } {
   const title = card.title;
+  // One of the jobs a money-in slip may pay (owner, 2026-12-08: "เอามาให้จิ้มมาให้เลือก").
+  if (isPicking(card)) return { label: tr("เลือกงานนี้"), danger: false };
   if (title.startsWith('เพิ่มงานใหม่')) return { label: tr("บันทึกงาน"), danger: false };
   const doc = card.changes.find(row => row.label === 'เอกสาร')?.value.split(' ')[0];
   if (title.startsWith('สร้าง') && doc) return { label: tr("สร้าง{0}", tr(doc)), danger: false };
@@ -657,8 +659,8 @@ function Confirm({ card, state, onConfirm, onCancel, onAsk, confirmedPath, onNav
   };
   const changeValue = (field: string, value: string) => setValues(current => ({ ...current, [field]: value }));
   const stateText: Record<ConfirmState, string> = {
-    pending: tr("รอยืนยัน"), working: tr("กำลังบันทึก"), done: live ? tr("บันทึกแล้ว") : tr("ยืนยันแล้ว"),
-    failed: tr("ไม่สำเร็จ"), cancelled: tr("ยกเลิกแล้ว"), expired: tr("หมดเวลา"),
+    pending: isPicking(card) ? tr("เลือกได้งานเดียว") : tr("รอยืนยัน"), working: tr("กำลังบันทึก"), done: live ? tr("บันทึกแล้ว") : tr("ยืนยันแล้ว"),
+    failed: tr("ไม่สำเร็จ"), cancelled: card.choice ? tr("ไม่ได้เลือก") : tr("ยกเลิกแล้ว"), expired: tr("หมดเวลา"),
   };
   const kindIcon = card.changes.some(row => row.label === 'เอกสาร') ? FileText : card.title.startsWith('เพิ่มงาน') ? Briefcase : ListChecks;
   // Owner's card designs (2026-11-26): a new job on an orange top, a document as a paper slip on peach.
@@ -763,7 +765,7 @@ function Confirm({ card, state, onConfirm, onCancel, onAsk, confirmedPath, onNav
         <div className={`asx-rcard-result is-${state}`} role="status">
           {state === 'done' && <>{!live && <p>{tr("ยืนยันแล้ว (ตัวอย่าง) · ยังไม่มีการเปลี่ยนแปลงข้อมูลจริง")}</p>}{confirmedPath && <button type="button" className="asx-pill-btn" onClick={() => onNavigate(confirmedPath)}>{openLabel(confirmedPath)}</button>}</>}
           {state === 'failed' && <><p>{tr("ทำรายการไม่สำเร็จ")}</p><button type="button" className="asx-pill-btn is-primary" onClick={() => onConfirm()}>{tr("ลองอีกครั้ง")}</button></>}
-          {state === 'cancelled' && <p>{tr("ยกเลิกรายการนี้แล้ว")}</p>}
+          {state === 'cancelled' && <p>{card.choice ? tr("เลือกงานอื่นแล้ว ไม่ได้บันทึกงานนี้") : tr("ยกเลิกรายการนี้แล้ว")}</p>}
           {state === 'expired' && <><p>{tr("รายการนี้หมดเวลายืนยันแล้ว ขอให้เลขาเตรียมใหม่ได้")}</p>{onAsk && <button type="button" className="asx-pill-btn" onClick={() => onAsk(tr("ช่วยเตรียม \"{0}\" ใหม่อีกครั้ง", card.title))}>{tr("เตรียมใหม่")}</button>}</>}
         </div>
       )}
@@ -1115,7 +1117,8 @@ function VaultDelete({ card, onNavigate }: { card: VaultDeleteCard; onNavigate: 
  */
 export function ConfirmAll({ cards, states, onConfirm }: { cards?: ChatCard[]; states: Record<string, ConfirmState | undefined>; onConfirm: (card: ConfirmCard) => Promise<void> | void }) {
   const [busy, setBusy] = React.useState(false);
-  const waiting = (cards ?? []).filter((card): card is ConfirmCard => isPendingConfirm(card, states[card.kind === 'confirm' ? card.id : ''] ?? 'pending'));
+  // Cards to pick one of (a money-in slip's jobs) are never confirmed together.
+  const waiting = (cards ?? []).filter((card): card is ConfirmCard => isPendingConfirm(card, states[card.kind === 'confirm' ? card.id : ''] ?? 'pending') && !card.choice);
   if (waiting.length < 2 && !busy) return null;
   return (
     <button type="button" className="asx-pill-btn is-primary asx-confirm-all" disabled={busy} onClick={() => void inTurn(waiting, onConfirm, setBusy)}>

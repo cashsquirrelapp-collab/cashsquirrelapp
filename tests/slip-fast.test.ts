@@ -40,9 +40,8 @@ test('the memo names the expense, and an unknown category is worked out from the
   assert.equal(other.calls[0].args.category, 'อื่นๆ');
 });
 
-test('not for the short path: money in, own to own, not a slip, no amount, a date ahead, an answer that is not JSON', async () => {
+test('not for the short path (money in has its own path, see slip-income): own to own, not a slip, no amount, a date ahead, an answer that is not JSON', async () => {
   for (const text of [
-    read({ sender_name: 'บริษัท ลูกค้า จำกัด', sender_last4: '1111', receiver_name: 'นาย สมชาย ใจดี', receiver_last4: '7890' }),
     read({ receiver_name: 'นาย สมชาย จ***', receiver_last4: '0000' }),
     read({ receiver_name: 'ร้านค้า', receiver_last4: '7890' }),
     read({ is_slip: false }), read({ amount: null }), read({ date: '2026-12-25' }), read({ date: '2569-11-27' }), 'ขออภัย อ่านไม่ได้',

@@ -33,6 +33,7 @@ import { documentPath } from './documentActions.js';
 import type { EntryBatch } from './batchEntries.js';
 import { activeEntryBatch, ENTRY_BATCH_KEY, entryTurn, mayBeEntryTurn, openJobsOf } from './batchTurn.js';
 import { isTalkMode, learnTalk, readLearned, talkInstruction, talkModeRequest, talkModeSetReply, type TalkLearned, type TalkMode } from '../../../shared/talkStyle.js';
+import { choiceGroupOf } from './choices.js';
 import { MEMORY_LIMIT, overLimit, replacedMemory, selectMemories, type MemoryKind, type MemoryRow } from './memory.js';
 
 // What one เลขากระรอก request does around the model: who may use it, how many Krarok Tokens are left, charging the
@@ -96,6 +97,8 @@ export interface AssistantDb {
   claimProposal(userId: string, id: string): Promise<StoredProposal | null>;
   finishProposal(userId: string, id: string, status: 'applied' | 'pending' | 'cancelled' | 'stale'): Promise<void>;
   cancelProposal(userId: string, id: string): Promise<boolean>;
+  /** Withdraws the other cards of a group to pick from once one is confirmed (choices.ts); how many went. */
+  cancelChoices?(userId: string, group: string, exceptId: string): Promise<number>;
   /** A pending, unexpired proposal of this user, with the tool call that prepared it (null when not editable). */
   getProposal?(userId: string, id: string): Promise<StoredProposal | null>;
   /** The app's own save (cashflow_apply_changes): false when the job changed since the version given. */
@@ -432,7 +435,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     let slipWarningsOne: string[] = [];
     if (slipReady && !filesRefused) {
       const slipReads = await Promise.all(slipFiles.map(file => slipFast({ user, accountName, file, apiKey: config.anthropicKey!, model: config.smartModel!, tokenUsd: config.tokenUsd, now: deps.now ?? new Date(),
-        execute: createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel }),
+        execute: createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel, choices: true }),
         provider: deps.providers?.anthropic, fetchImpl: deps.fetchImpl, signal: deps.signal })
         .catch(() => { console.warn('assistant: the short slip read failed, เลขา reads it instead'); return null; })));
       const costUsd = slipReads.reduce((sum, read) => sum + (read?.costUsd ?? 0), 0);
@@ -447,7 +450,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
       // Every picture a slip of money paid out: their cards together. Otherwise เลขา reads them all, as before.
       slipTry = { costUsd, reply: !done ? null : done.length === 1 ? done[0] : {
         ...done[0], text: notMoney ? NOT_MONEY_TEXT
-          : `อ่านสลิปแล้ว ${papers.length} ใบ เตรียมรายจ่ายให้ครับ${strays ? ` อีก ${strays} รูปไม่ใช่สลิปหรือเอกสารการเงิน เลยไม่ได้บันทึก` : ''}${suspicious ? ' บางใบตรวจเบื้องต้นพบจุดน่าสงสัย ตรวจบนการ์ดก่อนยืนยันนะครับ' : ''}`,
+          : `อ่านสลิปแล้ว ${papers.length} ใบ ${papers.some(item => item.routing?.reason?.startsWith('slip_income')) ? 'เตรียมรายการให้ครับ ใบที่เป็นเงินเข้า กดเลือกงานที่ใช่ได้เลย' : 'เตรียมรายจ่ายให้ครับ'}${strays ? ` อีก ${strays} รูปไม่ใช่สลิปหรือเอกสารการเงิน เลยไม่ได้บันทึก` : ''}${suspicious ? ' บางใบตรวจเบื้องต้นพบจุดน่าสงสัย ตรวจบนการ์ดก่อนยืนยันนะครับ' : ''}`,
         cards: done.flatMap(item => item.cards),
         costUsd, billableUsd: costUsd, tokens: done.reduce((sum, item) => sum + item.tokens, 0),
         routing: { ...done[0].routing!, proposal_ids: done.flatMap(item => item.routing?.proposal_ids ?? []) } as AssistantReply['routing'] } };
@@ -511,7 +514,8 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     const lastSeen = carried ? carried.last : ownLast ? { role: 'assistant' as const, text: ownLast.text } : undefined;
     // A confirm in so many words always applies (owner, 2026-10-28: "ไม่ใช่มาถามกูหรือวนมาถามกูอีกรอบ"); a bare "ใช่" or
     // "ได้เลย" only when เลขา's last word was not a question.
-    const waiting = goAhead && pending?.length && (EXPLICIT_GO_AHEAD.test(input.text.trim()) || goAheadFits(lastSeen)) ? pending : [];
+    // Cards to pick from are never confirmed together by a typed go-ahead (choices.ts): each is tapped.
+    const waiting = goAhead && pending?.length && (EXPLICIT_GO_AHEAD.test(input.text.trim()) || goAheadFits(lastSeen)) ? pending.filter(proposal => !choiceGroupOf(proposal.args)) : [];
     // Many records pasted at once, and the answers to its questions (batchTurn.ts, owner 2026-11-16): every line read by rules,
     // what a line does not say asked first, then a card per line from the same tools. No model call, no tokens. LINE runs the
     // same turn from its own handler, with taps.
@@ -845,6 +849,9 @@ export async function confirmProposal(db: AssistantDb, userId: string, proposalI
     throw new HttpError(409, 'รายการนี้ถูกแก้ไขจากอีกช่องทางหลังเลขาเตรียมไว้ กรุณาขอให้เลขาเตรียมใหม่', 'ai_proposal_stale');
   }
   await db.finishProposal(userId, proposalId, 'applied');
+  // One of several cards to pick from (a money-in slip's jobs, choices.ts): the others go, so the slip is recorded once.
+  const group = choiceGroupOf(proposal.args);
+  if (group && db.cancelChoices) await db.cancelChoices(userId, group, proposalId).catch(() => console.error('assistant: the other choices were not withdrawn'));
   // A confirmed correction becomes this account's rule (package B); learning never costs the confirmation.
   await learnFromConfirmed(db, userId, proposal, options.channel ?? 'app').catch(() => console.warn('assistant: correction not learned'));
   const target = proposalTarget(proposal.kind);

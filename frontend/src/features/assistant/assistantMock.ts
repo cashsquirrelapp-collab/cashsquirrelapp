@@ -35,7 +35,9 @@ export type ConfirmCard = { kind: 'confirm'; id: string; title: string; changes:
   /** From a paste of many records: the line it came from and its kind, so the chat groups the cards (รายรับ · รายจ่าย · งาน). */
   entry?: { line: number; kind: 'income' | 'expense' | 'job' };
   /** Set when the app saved the card at once (the user said to save): where the saved record opens. */
-  path?: string };
+  path?: string;
+  /** One of several cards to pick from (a money-in slip's jobs, owner 2026-12-08): confirming one withdraws the rest. */
+  choice?: { group: string; of: number } };
 /** A LINE notification card (LineCard.tsx), the same template the app sends to LINE. */
 export type LineChatCard = { kind: 'line'; card: LineCardData };
 /** Tap-to-answer questions from เลขา (owner, 2026-10-24: tick the answers instead of typing them). */
@@ -131,6 +133,16 @@ export function statusFor(mode: AssistantMode): string {
 export function isPendingConfirm(card: ChatCard, state?: string): card is ConfirmCard {
   return card.kind === 'confirm' && (!card.status || card.status === 'pending') && (!state || state === 'pending');
 }
+
+/** The other cards of the group a picked card belongs to (choices to pick one of): withdrawn by the server once one is
+ *  confirmed, so the chat shows them cancelled. */
+export function choiceSiblings(messages: { cards?: ChatCard[] }[], card: ConfirmCard): string[] {
+  const group = card.choice?.group;
+  if (!group) return [];
+  return messages.flatMap(message => (message.cards ?? []).flatMap(item => (item.kind === 'confirm' && item.id !== card.id && item.choice?.group === group ? [item.id] : [])));
+}
+/** A card picked among several (two or more in its group). */
+export const isPicking = (card: ConfirmCard) => (card.choice?.of ?? 0) >= 2;
 
 /** The squirrel's mode once an answer has arrived: waiting for a yes when the answer brought a card to confirm. */
 export function afterReply(cards?: ChatCard[]): AssistantMode {

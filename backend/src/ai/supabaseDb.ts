@@ -322,6 +322,12 @@ export const supabaseAssistantDb: AssistantDb = {
       .eq('id', id).eq('user_id', userId).eq('status', 'applying');
     dbError(error);
   },
+  async cancelChoices(userId, group, exceptId) {
+    const { data, error } = await getSupabaseAdmin().from('cashflow_ai_proposals').update({ status: 'cancelled' })
+      .eq('user_id', userId).eq('status', 'pending').eq('args->>__choice', group).neq('id', exceptId).select('id');
+    dbError(error);
+    return data?.length ?? 0;
+  },
   async cancelProposal(userId, id) {
     const { data, error } = await getSupabaseAdmin().from('cashflow_ai_proposals').update({ status: 'cancelled' })
       .eq('id', id).eq('user_id', userId).eq('status', 'pending').select('id');

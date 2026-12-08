@@ -7,7 +7,7 @@ import { Modal } from '../../components/ui/Modal';
 import { tr, T } from '../../i18n/tr';
 import { createSampleTransport, tokenLevel, type AssistantTransport } from './assistantApi';
 import { TokenRing } from './TokenRing';
-import { PAGE_HELP, SAMPLE_TOKENS, afterReply, buddyPrompts, isPendingConfirm, poseFor, type AssistantMode, type ChatMessage, type ConfirmCard, type TokenBalance } from './assistantMock';
+import { PAGE_HELP, SAMPLE_TOKENS, afterReply, buddyPrompts, isPendingConfirm, choiceSiblings, poseFor, type AssistantMode, type ChatMessage, type ConfirmCard, type TokenBalance } from './assistantMock';
 import { cardSpeech, climbFor, graphemes, speechPreview, type BuddyNews, type Climb } from './buddyClimb';
 import { CardsView, ChatCardView, type ConfirmState } from './ChatCards';
 import { BriefingCard, briefingText } from './BriefingCard';
@@ -459,6 +459,9 @@ export default function AssistantBuddy({ mobile, page, pageName, userName, hidde
       const result = await transport.confirm(card, controller.signal);
       if (controller.signal.aborted || scopeRef.current.accountId !== accountId || scopeRef.current.transport !== transport) return;
       setConfirmStates(states => ({ ...states, [card.id]: result.ok ? 'done' : 'failed' }));
+      // One picked among several (a money-in slip's jobs): the server withdrew the others; the chat shows them so.
+      const others = result.ok ? choiceSiblings(messages, card) : [];
+      if (others.length) setConfirmStates(states => ({ ...states, ...Object.fromEntries(others.filter(other => states[other] !== 'done').map(other => [other, 'cancelled' as const])) }));
       // The proud squirrel only after the server says it saved.
       if (result.ok) { setMode('done'); window.setTimeout(() => setMode(m => (m === 'done' ? 'awake' : m)), 1600); }
       if (!openRef.current) setNews(result.ok ? 'done' : 'failed');
