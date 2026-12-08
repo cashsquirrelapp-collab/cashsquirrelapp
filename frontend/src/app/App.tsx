@@ -1829,7 +1829,7 @@ export default function App() {
       if (billingUserRef.current !== userId) return;
       setSubscription(billingSubscription(state.subscription, false));
       // Only an account with paid time hears that its Pro runs on (owner, 2026-12-08: "ทั้งบัญชีนี้ไม่มีโปรเลย").
-      triggerAlert(tr("ปิดการต่ออายุแล้ว"), isPaidActive ? tr("สิทธิ์ Pro ยังใช้ได้ถึงวันหมดอายุของรอบที่ชำระแล้ว") : tr("จะไม่มีการตัดเงินรอบถัดไป"));
+      triggerAlert(tr("ปิดการต่ออายุแล้ว"), isPaidActive ? tr("สิทธิ์ Pro ยังใช้ได้ถึงวันหมดอายุของรอบที่ชำระแล้ว") : tr("ระบบจะไม่ตัดเงินจากบัตรอัตโนมัติอีก"));
     } catch (error: any) { if (billingUserRef.current === userId) triggerAlert(tr("ยังปิดการต่ออายุไม่สำเร็จ"), formatError(error)); }
     finally { if (billingUserRef.current === userId) setBillingBusy(false); }
   };

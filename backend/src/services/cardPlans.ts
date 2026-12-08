@@ -57,6 +57,35 @@ export function validReservedRecurringPrice(price: Stripe.Price, order: PrepaidO
     && price.recurring.usage_type === 'licensed' && price.recurring.trial_period_days == null
     && (typeof price.product === 'string' ? price.product : price.product.id) === recurringProductId(tier);
 }
+/**
+ * Which parts of validReservedRecurringPrice a price fails, by name only, for the log (owner, 2026-12-08: a renewal's
+ * price was refused and the log could not say why). Mirrors it; validReservedRecurringPrice still decides.
+ */
+export function reservedPriceProblems(price: Stripe.Price, order: PrepaidOrder): string[] {
+  const product = typeof price.product === 'string' ? price.product : price.product?.id;
+  const recurring = (p: Stripe.Price, period: ProPeriod, now: number, tier: PaidTier, months: number | undefined, total: number | undefined) => ({
+    plan: months == null || total == null, livemode: p.livemode !== order.livemode, currency: p.currency !== 'thb',
+    amount: total != null && p.unit_amount !== total * 100, type: p.type !== 'recurring',
+    scheme: p.billing_scheme !== 'per_unit' || !!p.transform_quantity || !!p.custom_unit_amount,
+    interval: !((p.recurring?.interval === 'month' && p.recurring.interval_count === months)
+      || (months === 12 && p.recurring?.interval === 'year' && p.recurring.interval_count === 1)),
+    usage: p.recurring?.usage_type !== 'licensed' || p.recurring?.trial_period_days != null,
+    lookup: p.lookup_key !== recurringLookup(period, now, tier), product: product !== recurringProductId(tier),
+  });
+  const names = (checks: Record<string, boolean>, prefix: string) => Object.entries(checks).filter(([, bad]) => bad).map(([name]) => prefix + name);
+  const step = renewalStepOf(order);
+  if (step && price.id !== order.price_id) {
+    const plan = planPriceAt('pro', 'month', step.from);
+    return names({ moved_step_amount: price.unit_amount !== step.total * 100 }, '')
+      .concat(names(recurring(price, 'month', step.from, 'pro', plan?.months, plan?.total), 'moved_'));
+  }
+  const tier = orderTier(order);
+  const plan = planPriceAt(tier, order.period);
+  const soldAt = (tier === 'plus' ? PLUS_SOLD_AT[order.period] : PRO_SOLD_AT[order.period]) ?? [];
+  const checks = recurring(price, order.period, Date.now(), tier, plan?.months, order.amount / 100);
+  delete (checks as Partial<typeof checks>).lookup; // the order's own price keeps the lookup key it was sold with
+  return names({ ...checks, id: price.id !== order.price_id, sold: !soldAt.some(baht => baht * 100 === order.amount), step_kept: Boolean(step) }, 'kept_');
+}
 export function customCardCheckout(order: PrepaidOrder, base: Stripe.Checkout.SessionCreateParams, options: CardOptions, now: Date | number = Date.now()) {
   if (options.consentVersion !== CARD_CONSENT_VERSION || (options.autoRenew && !options.saveCard))
     throw new Error('Invalid card consent');

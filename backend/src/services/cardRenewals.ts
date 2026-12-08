@@ -3,12 +3,16 @@ import { stripe, configuredStripeLivemode } from '../config/stripe.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { HttpError } from '../http/guard.js';
 import { assertPrepaidSession, prepaidMetadata, stripeId, type PrepaidOrder } from './prepaidPlans.js';
-import { isAutoOrder, renewalStepOf, validReservedRecurringPrice } from './cardPlans.js';
+import { isAutoOrder, renewalStepOf, reservedPriceProblems, validReservedRecurringPrice } from './cardPlans.js';
 import { orderById, rpc } from './prepaidBilling.js';
 import { ACCEPTED_CARD_CONSENT_VERSIONS } from '../../../shared/cardConsent.js';
 import { leftBehindSubscription } from '../../../shared/leftBehindSubscription.js';
 
-export function assertAutoSubscription(sub: Stripe.Subscription, order: PrepaidOrder) {
+/**
+ * `price: false` is for recording a subscription's state (renews, stopping, stopped), which never grants anything: the
+ * price is checked where a payment is recorded (applyAutoInvoice) and before the app moves a renewal's price.
+ */
+export function assertAutoSubscription(sub: Stripe.Subscription, order: PrepaidOrder, check: { price?: boolean } = {}) {
   const item = sub.items.data[0];
   const consent = order.request?.metadata ?? {};
   // Each check by name, so the log says which one refused (owner, 2026-12-08: a stop on Stripe's page never reached
@@ -20,20 +24,20 @@ export function assertAutoSubscription(sub: Stripe.Subscription, order: PrepaidO
     customer: stripeId(sub.customer) !== order.customer_id,
     collection: sub.collection_method !== 'charge_automatically',
     items: sub.items.has_more || sub.items.data.length !== 1 || !item || item.quantity !== 1,
-    price: !item || !validReservedRecurringPrice(item.price, order),
+    price: check.price !== false && (!item || !validReservedRecurringPrice(item.price, order)),
     discounts: Boolean(sub.discounts.length),
     trial: Boolean(sub.trial_start || sub.trial_end),
     ...Object.fromEntries(Object.entries(prepaidMetadata(order)).map(([key, value]) => [`metadata_${key}`, sub.metadata[key] !== value])),
     auto_renew: sub.metadata.auto_renew !== 'true',
     sub_consent_version: sub.metadata.consent_version !== consent.consent_version,
     consent_at: sub.metadata.consent_at !== consent.consent_at,
-  }).filter(([, bad]) => bad).map(([name]) => name);
+  }).filter(([, bad]) => bad).map(([name]) => (name === 'price' && item ? `price:${reservedPriceProblems(item.price, order).join('+') || 'unknown'}` : name));
   if (failed.length) throw new Error(`Recurring subscription does not match explicit consent and reserved price (${failed.join(',')})`);
 }
-async function autoOrder(sub: Stripe.Subscription) {
+async function autoOrder(sub: Stripe.Subscription, check: { price?: boolean } = {}) {
   if (sub.metadata?.payment_flow !== 'custom_card' || sub.metadata.auto_renew !== 'true') return null;
   const order = await orderById(sub.metadata.checkout_reservation_id || '');
-  assertAutoSubscription(sub, order);
+  assertAutoSubscription(sub, order, check);
   const sessions = order.session_id ? null : await stripe.checkout.sessions.list({ subscription: sub.id, limit: 2 });
   const session = order.session_id ? await stripe.checkout.sessions.retrieve(order.session_id) : sessions?.data[0];
   if (!session || sessions?.has_more || (sessions && sessions.data.length !== 1)
@@ -65,8 +69,12 @@ export function syncFailureReason(error: unknown): string {
 export async function syncAutoSubscription(subscriptionId: string): Promise<boolean> {
   try {
     const sub = await stripe.subscriptions.retrieve(subscriptionId);
-    const order = await autoOrder(sub);
+    // Owner, 2026-12-08: a renewal stopped on Stripe's page never reached the app because its price was refused here.
+    const order = await autoOrder(sub, { price: false });
     if (!order) return false;
+    const item = sub.items.data[0];
+    if (item && !validReservedRecurringPrice(item.price, order))
+      console.warn('card_subscription_price_refused', { problems: reservedPriceProblems(item.price, order).join('+') || 'unknown' });
     await recordState(sub, order);
     return true;
   } catch (error) {

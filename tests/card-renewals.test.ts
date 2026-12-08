@@ -166,6 +166,13 @@ test('the step: ฿188 accepted only from a period starting 1 Dec, only for an o
   assert.throws(() => assertAutoSubscription(subWith(plain, regularPrice, dec), plain));
   assert.throws(() => validateAutoInvoiceCharge(renewal(plain, 'price_regular', 18800, dec), subWith(plain, regularPrice, dec), plain, at));
   assert.throws(() => assertAutoSubscription(subWith(order, { ...regularPrice, lookup_key: 'something_else' }, dec), order), 'only the regular price itself');
+  // Owner, 2026-12-08: the log names which part of the price was refused; recording a renewal's state (renews, stopping,
+  // stopped) does not depend on the price, which is checked where a payment is recorded.
+  const odd = subWith(v4, { ...regularPrice, unit_amount: 27100 }, dec);
+  assert.throws(() => assertAutoSubscription(odd, v4), /\(price:moved_step_amount\+moved_amount\)/);
+  assert.doesNotThrow(() => assertAutoSubscription(odd, v4, { price: false }));
+  assert.throws(() => assertAutoSubscription({ ...odd, customer: 'cus_other' } as any, v4, { price: false }), /\(customer\)/);
+  assert.throws(() => assertAutoSubscription(subWith(order, { ...promoPrice, unit_amount: 1 }, dec), order), /price:kept_amount/);
 });
 
 test('the daily job moves a promotion month to ฿188 before its first renewal on or after 1 Dec; nothing else', async () => {

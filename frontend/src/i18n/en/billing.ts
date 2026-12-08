@@ -39,7 +39,7 @@ export const billing: Record<string, string> = {
   'ทักทายน้องกระรอก Pro': 'Say hi to the Pro squirrel',
   'ปิดการต่ออายุอัตโนมัติ': 'Turn off automatic renewal',
   'ปิดการต่ออายุแล้ว จะไม่ตัดเงินรอบถัดไป': 'Automatic renewal is off. The next period will not be charged.',
-  'จะไม่มีการตัดเงินรอบถัดไป': 'The next period will not be charged.',
+  'ระบบจะไม่ตัดเงินจากบัตรอัตโนมัติอีก': 'Your card will not be charged automatically again.',
   'ยอดชำระวันนี้': 'Due today',
   'ยังเตรียมรายการไม่สำเร็จ ตัวเลือกของคุณยังอยู่ กรุณาลองอีกครั้ง': 'Could not prepare your order. Your choices are kept. Please try again.',
   'ยืนยันการชำระไม่สำเร็จ กรุณาตรวจข้อมูลแล้วลองอีกครั้ง': 'Could not confirm the payment. Please check the details and try again.',
