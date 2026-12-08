@@ -438,6 +438,9 @@
    ขยับออกได้ ... เขียนเพิ่มเติมว่าอันนี้คืออะไร"); headings lighter (the owner's reference, fastwork.com/selling). */
 .cs6-split .cs6-stage-wrap { max-width: 1360px; padding: 28px 24px 0; }
 .cs6-split .cs6-stage { grid-template-columns: minmax(0, 1fr) 400px; gap: 64px; padding: 64px 80px 64px 72px; }
+/* computers and iPads (owner, 2026-12-08, an iPad screenshot: "ใหญ่ไป ลดให้เล็กลงอีก"): the whole stage drawn smaller, so the
+   orange frame and the chat window fit one screen; phones keep their own sizes below */
+@media (min-width: 900px) { .cs6-split .cs6-stage { zoom: 0.8; } .cs6-split .cs6-topic-text { gap: 2px; } }
 .cs6-split .cs6-side.is-list { align-items: stretch; gap: 12px; max-width: 620px; width: 100%; justify-self: center; }
 .cs6-line-mark { display: flex; align-items: center; gap: 20px; margin: 0 0 14px; color: #FFFFFF; text-decoration: none; }
 .cs6-line-mark > :first-child { flex: none; box-shadow: 0 16px 34px rgba(60, 20, 4, 0.28); }
