@@ -132,7 +132,7 @@ test('the features: the chat stage first, the documents as the app\'s own A4 she
   page.on('request', request => { const url = new URL(request.url()); if (url.pathname.startsWith('/api/')) api.push(`${request.method()} ${url.pathname}`); });
   await open(page, { width: 1440, height: 900 });
   await expect(page.getByRole('heading', { name: 'ครบจบในแอปเดียว' })).toBeVisible();
-  await expect(page.locator('#cl-features .cs6-stage')).toHaveCount(1);
+  await expect(page.locator('#cl-features .cs6v-panel .cs6-chat')).toHaveCount(1);
   await expect(page.locator('.cl-feat.is-chat, .cl-feat.is-remind, .cl-feat.is-expense, .cap, .cl-jobs')).toHaveCount(0);
   // no legend line under the heading (taken out, owner 2026-10-30); each feature carries its own label
   await expect(page.locator('#cl-features')).not.toContainText('คือฟีเจอร์ในแพ็กเกจ Pro');

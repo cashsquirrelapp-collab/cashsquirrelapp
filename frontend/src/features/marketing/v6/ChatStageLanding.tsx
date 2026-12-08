@@ -16,6 +16,7 @@ import { BRAND_LINKS } from '../v5/brandLinks';
 import type { PublicFeedbackKind } from '../../../../../shared/feedbackPublic';
 import { PLAN_LIMITS } from '../../../../../shared/plans';
 import { LineChatWindow, type ChatScene } from './LineChatWindow';
+import { useMedia } from './useMedia';
 import { PlanCards } from './PlanCards';
 import './chatStage.css';
 
@@ -26,22 +27,22 @@ const LINE_ADD = 'https://line.me/R/ti/p/@859mlugf';
 // What each topic is, in words, under its button (owner, 2026-12-08: "เขียนเพิ่มเติม ... ว่าอันนี้คืออะไร"). The plan line
 // comes from shared/plans.ts, so it never says more than a plan gives: the monthly summary is Plus's and Pro's, and its
 // split into goals is Pro's (send-monthly-report.ts).
-type Topic = { id: ChatScene; word: string; pic: string; title: string; about: string; points: string[]; plan: () => string };
+type Topic = { id: ChatScene; word: string; pic: string; title: string; head: string; about: string; points: string[]; plan: () => string };
 const L = PLAN_LIMITS;
 const TOPICS: Topic[] = [
-  { id: 'quote', word: T('ออก'), pic: '/line/mascot-v6-document.png', title: T('เอกสารครบชุด ได้เป็นรูปในแชต'),
+  { id: 'quote', word: T('ออก'), pic: '/line/mascot-v6-document.png', title: T('เอกสารครบชุด ได้เป็นรูปในแชต'), head: T('เอกสารครบชุด\nได้เป็นรูปในแชต'),
     about: T('พิมพ์ชื่อลูกค้า งาน และยอดเงิน เลขาเตรียมแบบร่างให้ตรวจ กดสร้างแล้วได้ใบเสนอราคาเป็นรูปในแชต ส่งต่อให้ลูกค้าได้ทันที'),
     points: [T('ใบเสนอราคา ใบแจ้งหนี้ และใบเสร็จ'), T('คิด VAT และหัก ณ ที่จ่ายให้')],
     plan: () => tr('ฟรี {0} ใบต่อเดือน · Plus และ Pro ไม่จำกัด', L.free.documentsPerMonth) },
-  { id: 'slip', word: T('จด'), pic: '/line/mascot-v6-working.png', title: T('บันทึกรายรับรายจ่าย โดยไม่ต้องเปิดตาราง'),
+  { id: 'slip', word: T('จด'), pic: '/line/mascot-v6-working.png', title: T('บันทึกรายรับรายจ่าย โดยไม่ต้องเปิดตาราง'), head: T('รายรับรายจ่าย\nไม่ต้องเปิดตาราง'),
     about: T('พิมพ์เหมือนคุยกับเพื่อน เช่น ค่ากาแฟ 60 หรือส่งรูปสลิปเข้ามา เลขาอ่านยอด แยกหมวด แล้วบันทึกให้ ถ้าข้อมูลไม่พอจะถามก่อนบันทึกเสมอ'),
     points: [T('อ่านยอดจากรูปสลิปและบิล'), T('แก้ไขได้ทุกเมื่อในแอป')],
     plan: () => tr('จดด้วยการพิมพ์ได้ไม่จำกัด · อ่านรูปบิลหรือสลิปฟรี {0} ใบต่อเดือน', L.free.billReadsPerMonth) },
-  { id: 'remind', word: T('เตือน'), pic: '/line/mascot-v6-reminder.png', title: T('ไม่พลาดเงินที่ถึงกำหนด'),
+  { id: 'remind', word: T('เตือน'), pic: '/line/mascot-v6-reminder.png', title: T('ไม่พลาดเงินที่ถึงกำหนด'), head: T('ทุกเช้า\nงานไหนส่ง เงินไหนเข้า'),
     about: T('ทุกเช้า 8 โมง เลขาทักใน LINE ว่าวันนี้ต้องส่งงานอะไร เงินก้อนไหนถึงกำหนด เงินเข้าแล้วกดปุ่มเดียว บันทึกรายรับให้ทันที'),
     points: [T('เตือนวันส่งงานและวันรับเงิน'), T('เงินยังไม่เข้า เลขาช่วยร่างข้อความทวง')],
     plan: () => tr('ใช้ได้ในแพ็กเกจ Plus และ Pro') },
-  { id: 'month', word: T('ตุน'), pic: '/line/mascot-v6-saving.png', title: T('รู้กำไร แล้วเก็บเข้าเป้า'),
+  { id: 'month', word: T('ตุน'), pic: '/line/mascot-v6-saving.png', title: T('รู้กำไร แล้วเก็บเข้าเป้า'), head: T('กำไร\nเข้าเป้าหมายทุกเดือน'),
     about: T('ทุกต้นเดือน เลขาส่งสรุปรายรับ รายจ่าย และกำไรของเดือนที่ผ่านมาให้ใน LINE รู้ทันทีว่าเหลือเท่าไร แล้วแบ่งกำไรเข้าเป้าหมายที่ตั้งไว้'),
     points: [T('สรุปกำไรขาดทุนใน LINE'), T('แบ่งเข้าเป้าหมายตามสัดส่วนที่ตั้งไว้')],
     plan: () => tr('สรุปทุกเดือนใน Plus และ Pro · ปุ่มแบ่งเข้าเป้าหมายใน Pro') },
@@ -94,13 +95,14 @@ function TopicMore({ topic }: { topic: Topic }) {
 }
 
 /** The chat stage alone, for the landing the owner keeps (v5/CleanLanding.tsx, owner 2026-12-08: the old pages stay).
- * Owner, 2026-12-08: ออก จด เตือน ตุน in one column on the left, the chat on the right, and plainly something to press;
- * the stage moves on by itself every few seconds (a bar fills on the one showing) until the visitor presses one, and
- * waits while the mouse is over it. Later the same day: the column takes the room it has, and the topic showing opens
- * to say in words what it is ("พื้นที่มีตั้งเยอะ ขยับออกได้ ... เขียนเพิ่มเติมว่าอันนี้คืออะไร"). Phones keep the 2×2
- * buttons, with the words for the topic showing under them. */
+ * Owner, 2026-12-08: ออก จด เตือน ตุน plainly something to press; the stage moves on by itself every few seconds (a bar
+ * fills on the one showing) until the visitor presses one, and waits while the mouse is over it or it is off screen.
+ * Computers and iPads, the owner's last round that day ("ทำแบบเหมือนเอกสารเก็บทั้งปี ... ตัวหนังสือขนาดพอๆกันเอาไว้ด้านซ้าย
+ * แล้วก็พรีวิว ... เอาไว้ด้านขวาใหญ่ๆ"): laid out as the vault part below it, the words for the topic showing large on
+ * the left, the chat large on the right with the four topics as pills under it. Phones keep the 2×2 buttons with the words
+ * for the topic showing under them, then the chat. */
 const ADVANCE_MS = 9000;
-export function ChatStage() {
+function useStage() {
   const [scene, setScene] = React.useState<ChatScene>('quote');
   const [held, setHeld] = React.useState(false);
   const [seen, setSeen] = React.useState(false);
@@ -123,10 +125,83 @@ export function ChatStage() {
     }, ADVANCE_MS);
     return () => window.clearTimeout(timer);
   }, [scene, running]);
+  const pick = (id: ChatScene) => { setHeld(true); setScene(id); };
+  const hoverProps = {
+    onPointerEnter: (event: React.PointerEvent) => { if (event.pointerType === 'mouse') setHover(true); },
+    onPointerLeave: () => setHover(false),
+  };
+  return { scene, pick, running, box, hoverProps };
+}
+
+export function ChatStage() {
+  const wide = useMedia('(min-width: 900px)');
+  return wide ? <WideStage /> : <PhoneStage />;
+}
+
+/** A topic's headline: its word in CI colour, then the rest, each line kept whole (as the feature headings above it). */
+function TopicHead({ topic }: { topic: Topic }) {
+  const lines = tr(topic.head).split('\n');
+  return (
+    <h3 className="cs6v-title">
+      {lines.map((line, at) => (
+        <React.Fragment key={at}>{at > 0 && <br />}<span className="cs6v-nw">{at === 0 && <span className="cs6v-word cl-grad">{trc('stage', topic.word)}</span>}{line}</span></React.Fragment>
+      ))}
+    </h3>
+  );
+}
+
+function WideStage() {
+  const { scene, pick, running, box, hoverProps } = useStage();
+  return (
+    <div className="cs6 cs6-inline cs6v" ref={box}>
+      <div className="cs6v-grid" {...hoverProps}>
+        {/* all four topics' words share one place, the one showing fades in, so the chat beside them never moves */}
+        <div className="cs6v-side">
+        <div className="cs6v-text">
+          {TOPICS.map(item => {
+            const on = item.id === scene;
+            return (
+              <div key={item.id} className={`cs6v-topic${on ? ' is-on' : ''}`} id={`cs6v-${item.id}`} aria-hidden={!on}>
+                <span className="cs6v-tier">{item.plan()}</span>
+                <TopicHead topic={item} />
+                <p>{tr(item.about)}</p>
+                <span className="cs6v-points">{item.points.map(point => <span key={point}><Check size={17} strokeWidth={2.8} aria-hidden="true" />{tr(point)}</span>)}</span>
+              </div>
+            );
+          })}
+        </div>
+          {/* what it is, in words (owner, 2026-12-08: "เชื่อม LINE ได้" read as an advert) */}
+          <a className="cs6-line-mark cs6v-line" href={LINE_ADD} target="_blank" rel="noopener noreferrer">
+            <LineLogo size={52} />
+            <span className="cs6-line-mark-text"><b>{tr('เลขากระรอกใน LINE')}</b><small>{tr('ไม่ต้องโหลดแอปเพิ่ม พิมพ์คุยในแชตที่ใช้อยู่ทุกวัน')}</small></span>
+          </a>
+        </div>
+        <div className="cs6v-visual">
+          <div className="cs6v-panel"><div className="cs6-chat"><LineChatWindow key={scene} scene={scene} /></div></div>
+          <div className="cs6v-pills" role="group" aria-label={tr('สิ่งที่กระรอกทำให้')}>
+            {TOPICS.map(item => {
+              const on = item.id === scene;
+              return (
+                <button key={item.id} type="button" className="cs6v-pill" aria-pressed={on} aria-controls={`cs6v-${item.id}`} onClick={() => pick(item.id)}>
+                  <i><img src={item.pic} alt="" aria-hidden="true" width={30} height={30} /></i>
+                  {trc('stage', item.word)}
+                  {on && running ? <span className="cs6-topic-bar" key={scene} style={{ animationDuration: `${ADVANCE_MS}ms` }} aria-hidden="true" /> : null}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PhoneStage() {
+  const { scene, pick, running, box, hoverProps } = useStage();
   return (
     <div className="cs6 cs6-inline cs6-split" ref={box}>
       <div className="cs6-stage-wrap">
-        <div className="cs6-stage" onPointerEnter={event => { if (event.pointerType === 'mouse') setHover(true); }} onPointerLeave={() => setHover(false)}>
+        <div className="cs6-stage" {...hoverProps}>
           <div className="cs6-side is-list">
             {/* owner, 2026-12-08: the LINE logo big inside the orange frame, few words (an Apple-like page); later the same day
                 the words "เชื่อม LINE ได้" read as an advert ("ดูไก่อาราเล่"): they say what it is instead */}
@@ -138,7 +213,7 @@ export function ChatStage() {
               const on = item.id === scene;
               return (
                 <div key={item.id} className={`cs6-item${on ? ' is-on' : ''}`}>
-                  <button type="button" className="cs6-topic" aria-expanded={on} aria-controls={`cs6-more-${item.id}`} onClick={() => { setHeld(true); setScene(item.id); }}>
+                  <button type="button" className="cs6-topic" aria-expanded={on} aria-controls={`cs6-more-${item.id}`} onClick={() => pick(item.id)}>
                     <img src={item.pic} alt="" aria-hidden="true" width={54} height={54} />
                     <span className="cs6-topic-text"><span className="cs6-topic-word">{trc('stage', item.word)}</span><span className="cs6-topic-title">{tr(item.title)}</span></span>
                     <span className="cs6-topic-go" aria-hidden="true"><ChevronDown size={18} strokeWidth={2.6} /></span>
@@ -150,8 +225,8 @@ export function ChatStage() {
                 </div>
               );
             })}
-            {/* phones: the words for the topic showing, under the 2×2 buttons; all four share one place so the chat under
-                them never jumps as the topics change */}
+            {/* the words for the topic showing, under the 2×2 buttons; all four share one place so the chat under them never
+                jumps as the topics change */}
             <div className="cs6-detail">
               {TOPICS.map(item => <div key={item.id} className={item.id === scene ? 'is-on' : undefined}><TopicMore topic={item} /></div>)}
             </div>

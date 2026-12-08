@@ -440,33 +440,6 @@ button.fx6-go { border: 0; padding: 0 16px; font-family: inherit; line-height: 1
    ขยับออกได้ ... เขียนเพิ่มเติมว่าอันนี้คืออะไร"); headings lighter (the owner's reference, fastwork.com/selling). */
 .cs6-split .cs6-stage-wrap { max-width: 1360px; padding: 28px 24px 0; }
 .cs6-split .cs6-stage { grid-template-columns: minmax(0, 1fr) 400px; gap: 64px; padding: 64px 80px 64px 72px; }
-/* computers and iPads, the owner's three rounds of 2026-12-08: "ใหญ่ไป ลดให้เล็กลงอีก" (an iPad), then the heading above, the
-   four topics and the whole chat in one screen ("ให้มันเห็นครบทุกอัน"), then "อยากได้ขนาดฟอนต์ประมาณนี้ ... กะระยะดีๆ" with the
-   closing card as the example of a good look. So the words keep their real size: the four topics sit two by two with the
-   words for the one showing under them (the room four stacked rows took), and only the chat window, a picture, is drawn
-   smaller as the screen gets shorter, the frame's padding with it. */
-@media (min-width: 900px) {
-  .cs6-split .cs6-stage { grid-template-columns: minmax(0, 1fr) auto; gap: 56px; padding: var(--cs6-pad, 48px) 64px; align-items: center; }
-  .cs6-split .cs6-side.is-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-content: center; max-width: 640px; }
-  .cs6-line-mark { grid-column: 1 / -1; gap: 16px; margin: 0 0 8px; }
-  .cs6-line-mark > :first-child { zoom: 0.72; }
-  .cs6-line-mark-text b { font-size: 26px; }
-  .cs6-split .cs6-topic { height: 100%; padding: 14px 16px 14px 12px; }
-  .cs6-split .cs6-topic img { width: 50px; height: 50px; }
-  .cs6-split .cs6-topic-text { gap: 2px; }
-  .cs6-split .cs6-topic-go, .cs6-split .cs6-more { display: none; }
-  .cs6-split .cs6-detail { display: grid; grid-column: 1 / -1; margin-top: 4px; }
-  /* the words that go leave at once and the new ones fade in, so two topics' words never show over each other */
-  .cs6-detail > div { grid-area: 1 / 1; visibility: hidden; opacity: 0; padding: 20px 24px 22px; border-radius: 24px; background: #FFFFFF; box-shadow: 0 22px 44px rgba(90, 30, 8, 0.24); transition: none; }
-  .cs6-detail > div.is-on { visibility: visible; opacity: 1; transition: opacity 0.25s; }
-  .cs6-detail p { font-size: 16px; }
-  .cs6-detail li { font-size: 14.5px; }
-  .cs6-split .cs6-chat { zoom: var(--cs6-chat, 0.8); }
-}
-@media (min-width: 900px) and (max-height: 959px) { .cs6-split { --cs6-chat: 0.72; --cs6-pad: 40px; } }
-@media (min-width: 900px) and (max-height: 859px) { .cs6-split { --cs6-chat: 0.66; --cs6-pad: 32px; } }
-@media (min-width: 900px) and (max-height: 779px) { .cs6-split { --cs6-chat: 0.56; --cs6-pad: 22px; } .cs6-line-mark > :first-child { zoom: 0.6; } .cs6-line-mark-text b { font-size: 23px; } }
-@media (prefers-reduced-motion: reduce) { .cs6-detail > div.is-on { transition: none; } }
 .cs6-split .cs6-side.is-list { align-items: stretch; gap: 12px; max-width: 620px; width: 100%; justify-self: center; }
 .cs6-line-mark { display: flex; align-items: center; gap: 20px; margin: 0 0 14px; color: #FFFFFF; text-decoration: none; }
 .cs6-line-mark > :first-child { flex: none; box-shadow: 0 16px 34px rgba(60, 20, 4, 0.28); }
@@ -503,15 +476,6 @@ button.fx6-go { border: 0; padding: 0 16px; font-family: inherit; line-height: 1
 .cs6-topic-bar { position: absolute; left: 0; bottom: 0; height: 4px; width: 100%; background: #E65F2B; transform-origin: left; animation: cs6-fill linear both; }
 @keyframes cs6-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) { .cs6-topic-bar { display: none; } .cs6-more, .cs6-topic-go svg, .cs6-split .cs6-item, .cs6-detail > div.is-on { transition: none; } }
-@media (max-width: 1099px) and (min-width: 900px) {
-  .cs6-split .cs6-stage { gap: 32px; padding: var(--cs6-pad, 44px) 32px; }
-  .cs6-line-mark { gap: 16px; }
-  .cs6-line-mark > :first-child { zoom: 0.6; }
-  .cs6-line-mark-text b { font-size: 24px; }
-  .cs6-line-mark-text small { font-size: 14.5px; }
-  .cs6-split .cs6-topic-word { font-size: 24px; }
-  .cs6-more-body { padding: 0 18px 18px 68px; }
-}
 /* phones: the four buttons 2×2, the words for the one showing under them, then the chat */
 @media (max-width: 899px) {
   .cs6-split .cs6-side.is-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-column: 1 / -1; gap: 10px; max-width: none; }
@@ -535,3 +499,54 @@ button.fx6-go { border: 0; padding: 0 16px; font-family: inherit; line-height: 1
   .cs6-detail li { font-size: 13.5px; }
   .cs6-split .cs6-chat { grid-column: 1 / -1; }
 }
+
+/* computers and iPads, the owner's last round of 2026-12-08 ("ทำแบบเหมือนเอกสารเก็บทั้งปี ... ตัวหนังสือขนาดพอๆกันเอาไว้ด้านซ้าย
+   แล้วก็พรีวิว ... เอาไว้ด้านขวาใหญ่ๆ"): the vault part's layout and type (v5/clean.css .cl-feat), the words for the topic
+   showing on the left, the chat large in the orange frame on the right with the four topics as pills under it (vault.css
+   .gl-vault-steps). The chat, a picture, is drawn smaller only as the screen gets shorter, so the frame and its pills fit
+   one screen under the floating bar. */
+.cs6v { --cs6v-chat: 0.86; --cs6v-pad: 30px; font-family: inherit; color: #1C1917; }
+.cs6v-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 72px; max-width: 1200px; margin: 0 auto; padding: 48px 24px 64px; }
+.cs6v-side { display: flex; flex-direction: column; gap: 36px; min-width: 0; }
+.cs6v-text { display: grid; }
+/* all four share one place: the one going leaves at once and the new one fades in, so two never show over each other */
+.cs6v-topic { grid-area: 1 / 1; align-self: center; visibility: hidden; opacity: 0; }
+.cs6v-topic.is-on { visibility: visible; opacity: 1; transition: opacity 0.35s; }
+.cs6v-tier { display: inline-flex; padding: 4px 14px; border-radius: 999px; background: #F2F1EF; color: #1C1917; font-size: 13.5px; font-weight: 600; line-height: 1.5; }
+.cs6v-title { margin: 14px 0 0; font-size: 54px; font-weight: 600; line-height: 1.45; }
+.cs6v-nw { white-space: nowrap; }
+.cs6v-topic p { margin: 16px 0 0; max-width: 520px; color: #6B645F; font-size: 18.5px; line-height: 1.7; }
+.cs6v-points { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+.cs6v-points > span { display: inline-flex; align-items: center; gap: 8px; padding: 7px 16px 7px 10px; border-radius: 999px; background: #F7F6F5; font-size: 14.5px; font-weight: 600; line-height: 1.5; }
+.cs6v-points svg { flex: none; color: #E65F2B; }
+.cs6v-line { margin: 0; gap: 14px; color: #1C1917; }
+.cs6v-line > :first-child { box-shadow: 0 10px 22px rgba(6, 150, 70, 0.22); }
+.cs6v-line .cs6-line-mark-text b { font-size: 18px; }
+.cs6v-line .cs6-line-mark-text small { font-size: 14.5px; color: #6B645F; opacity: 1; }
+.cs6v-line:focus-visible { outline-color: #C24A16; }
+.cs6v-visual { display: flex; flex-direction: column; align-items: center; gap: 18px; min-width: 0; }
+.cs6v-panel { width: 100%; box-sizing: border-box; display: grid; place-items: center; padding: var(--cs6v-pad) 24px; border-radius: 36px;
+  background: radial-gradient(rgba(255, 255, 255, 0.13) 1.6px, transparent 1.7px) 0 0 / 22px 22px, linear-gradient(150deg, #B03E0E 0%, #C64917 50%, #E4612B 100%); box-shadow: 0 30px 60px rgba(176, 62, 14, 0.22); }
+.cs6v .cs6-chat { zoom: var(--cs6v-chat); }
+.cs6v-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.cs6v-pill { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px 0 6px; border: 0; border-radius: 999px; background: #F7F6F5; color: #44403C;
+  font: inherit; font-size: 16px; font-weight: 600; line-height: 1.45; cursor: pointer; transition: background-color 0.2s, color 0.2s; }
+.cs6v-pill:hover { background: #F0EDEA; }
+.cs6v-pill i { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #FFFFFF; transition: box-shadow 0.2s; }
+.cs6v-pill img { width: 28px; height: 28px; object-fit: contain; }
+.cs6v-pill[aria-pressed='true'] { background: #FFF1E8; color: #A63F1B; }
+.cs6v-pill[aria-pressed='true'] i { box-shadow: 0 0 0 2px #E65F2B; }
+.cs6v-pill .cs6-topic-bar { height: 3px; }
+@media (min-width: 900px) and (max-height: 959px) { .cs6v { --cs6v-chat: 0.82; } }
+@media (min-width: 900px) and (max-height: 879px) { .cs6v { --cs6v-chat: 0.76; --cs6v-pad: 26px; } }
+@media (min-width: 900px) and (max-height: 799px) { .cs6v { --cs6v-chat: 0.72; --cs6v-pad: 22px; } }
+@media (min-width: 900px) and (max-height: 759px) { .cs6v { --cs6v-chat: 0.66; } }
+@media (min-width: 900px) and (max-height: 699px) { .cs6v { --cs6v-chat: 0.58; } }
+/* iPads: the frame as wide as the chat, so the words keep the vault heading's size beside it (the vault part itself stacks
+   here, which would push the chat out of the screen) */
+@media (max-width: 1099px) and (min-width: 900px) {
+  .cs6v-grid { grid-template-columns: minmax(0, 1fr) auto; gap: 32px; }
+  .cs6v-topic p { font-size: 17px; }
+}
+@media (max-width: 959px) and (min-width: 900px) { .cs6v-title { font-size: 42px; } }
+@media (prefers-reduced-motion: reduce) { .cs6v-topic.is-on, .cs6v-pill, .cs6v-pill i { transition: none; } }

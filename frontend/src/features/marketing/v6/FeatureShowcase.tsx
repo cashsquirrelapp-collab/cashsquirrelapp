@@ -4,6 +4,7 @@
 // thing on the right. The examples and what each plan gets are the plan cards' (FeatureExamples.tsx, from shared/plans.ts),
 // so this part never says more than a plan gives. Phones: the example opens under the line chosen.
 import React from 'react';
+import { useMedia } from './useMedia';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { CalendarDays, Check, ChevronDown, HandCoins, MonitorSmartphone, PiggyBank, X } from 'lucide-react';
 import type { PlanTier } from '../../../../../shared/plans';
@@ -26,18 +27,6 @@ const EXTRAS = [
 ];
 const TIERS: [PlanTier, string][] = [['free', 'Free'], ['plus', 'Plus'], ['pro', 'Pro']];
 const WIDE = '(min-width: 900px)';
-
-function useMedia(query: string) {
-  const [match, setMatch] = React.useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(query).matches);
-  React.useEffect(() => {
-    const list = window.matchMedia(query);
-    const change = () => setMatch(list.matches);
-    change();
-    list.addEventListener('change', change);
-    return () => list.removeEventListener('change', change);
-  }, [query]);
-  return match;
-}
 
 /** Which plans have it, as on the plan cards' example window. */
 function PlanValues({ feature }: { feature: (typeof FEATURES)[FeatureKey] }) {

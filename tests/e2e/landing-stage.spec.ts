@@ -23,7 +23,50 @@ async function bring(page: Page, selector: string, offset = 100) {
 }
 const fits = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
-for (const [width, height] of [[1440, 900], [1024, 768], [768, 1024], [390, 844], [320, 568]] as const) {
+// Computers and iPads, the owner's last round of 2026-12-08 ("ทำแบบเหมือนเอกสารเก็บทั้งปี ... ตัวหนังสือขนาดพอๆกันเอาไว้ด้านซ้าย
+// แล้วก็พรีวิว ... เอาไว้ด้านขวาใหญ่ๆ"): laid out as the vault part, the words for the topic showing large on the left (its
+// headline at the vault heading's size), the chat large on the right with ออก จด เตือน ตุน as pills under it.
+for (const [width, height] of [[1440, 900], [1024, 768], [1470, 800]] as const) {
+  test(`${width}×${height}: the stage as the vault part, words left at the vault's size, the chat large right, nothing covered`, async ({ page }) => {
+    await open(page, width, height);
+    const stage = page.locator('.cs6v');
+    await bring(page, '.cs6v-grid', 90);
+    await expect(page.locator('.cs6-split')).toHaveCount(0);
+    const pills = stage.locator('.cs6v-pill');
+    await expect(pills).toHaveText(['ออก', 'จด', 'เตือน', 'ตุน']);
+    await expect(pills.first()).toHaveAttribute('aria-pressed', 'true');
+    await expect(stage.locator('.cs6-line-mark')).toContainText('เลขากระรอกใน LINE');
+    const words = stage.locator('.cs6v-topic.is-on');
+    await expect(words.getByRole('heading', { level: 3 })).toHaveText('ออกเอกสารครบชุดได้เป็นรูปในแชต');
+    await expect(words.locator('.cs6v-tier')).toHaveText(`ฟรี ${PLAN_LIMITS.free.documentsPerMonth} ใบต่อเดือน · Plus และ Pro ไม่จำกัด`);
+    // the headline at the vault heading's size, the chat on the right half, larger than it was (0.66 to 0.8 of its size)
+    const size = (sel: string) => page.locator(sel).first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+    expect(await size('.cs6v-topic.is-on h3')).toBe(await size('.cl-feat.is-vault h2'));
+    const chat = (await stage.locator('.cs6-chat').boundingBox())!, text = (await stage.locator('.cs6v-text').boundingBox())!;
+    expect(chat.x).toBeGreaterThan(text.x + text.width);
+    expect(chat.height).toBeGreaterThanOrEqual(750 * 0.72 - 1);
+    expect(await textOverlapIssues(page)).toEqual([]);
+    // จด: its words take the place, the first's go, the chat shows the slip saved
+    await pills.nth(1).click();
+    await expect(pills.nth(1)).toHaveAttribute('aria-pressed', 'true');
+    await expect(pills.first()).toHaveAttribute('aria-pressed', 'false');
+    await expect(words).toHaveCount(1);
+    await expect(words.locator('.cs6v-tier')).toContainText(`อ่านรูปบิลหรือสลิปฟรี ${PLAN_LIMITS.free.billReadsPerMonth} ใบต่อเดือน`);
+    await expect(stage.locator('.cs6-chat')).toContainText('บันทึกรายจ่ายแล้ว');
+    expect(await textOverlapIssues(page)).toEqual([]);
+    // เตือน and ตุน: their plans as shared/plans.ts and send-monthly-report.ts give them
+    await pills.nth(2).click();
+    await expect(words.locator('.cs6v-tier')).toHaveText('ใช้ได้ในแพ็กเกจ Plus และ Pro');
+    expect(await textOverlapIssues(page)).toEqual([]);
+    await pills.nth(3).click();
+    await expect(words.locator('.cs6v-tier')).toHaveText('สรุปทุกเดือนใน Plus และ Pro · ปุ่มแบ่งเข้าเป้าหมายใน Pro');
+    expect(await textOverlapIssues(page)).toEqual([]);
+    expect(await fits(page)).toBe(true);
+  });
+}
+
+// Phones keep their layout: the four buttons 2×2, the words for the one showing under them, then the chat.
+for (const [width, height] of [[390, 844], [320, 568]] as const) {
   test(`${width}×${height}: the stage says what each topic is, the chat follows the topic pressed, nothing covered`, async ({ page }) => {
     await open(page, width, height);
     const stage = page.locator('.cs6-split');
@@ -33,8 +76,6 @@ for (const [width, height] of [[1440, 900], [1024, 768], [768, 1024], [390, 844]
     await expect(stage.locator('.cs6-line-mark')).not.toContainText('เชื่อม LINE ได้');
     const topics = stage.locator('.cs6-topic');
     await expect(topics.first()).toHaveAttribute('aria-expanded', 'true');
-    // the four buttons two by two with the words for the one showing under them, on every screen since the owner's
-    // "อยากได้ขนาดฟอนต์ประมาณนี้" (2026-12-08): the words at their real size and the whole stage in one screen
     const words = stage.locator('.cs6-detail > .is-on');
     await expect(words).toBeVisible();
     await expect(words).toContainText(`ฟรี ${PLAN_LIMITS.free.documentsPerMonth} ใบต่อเดือน · Plus และ Pro ไม่จำกัด`);
@@ -113,12 +154,13 @@ for (const [width, height] of [[1440, 900], [1024, 768], [390, 844], [320, 568]]
 }
 
 // Owner, 2026-12-08 (a laptop screenshot: "ไม่เห็นเทคด้านบนหัวข้อ ต้องเอาตัวเล็กลงอีก ให้มันเห็นครบทุกอัน ... ตรงนี้ด้วย"): on computers
-// and iPads each of the two feature parts fits one screen under the floating bar, its heading included: the stage with its
-// four topics and the whole chat; the showcase with its topics, lines and the example. Nothing covered at any of these sizes.
+// and iPads each feature part fits one screen under the floating bar: the showcase with its heading, topics, lines and the
+// example; the stage, made large in the owner's last round that day ("พรีวิว ... ใหญ่ๆ"), its words and the whole chat frame
+// with its pills, the heading just above. Nothing covered at any of these sizes.
 for (const [width, height] of [[1470, 800], [1440, 900], [1280, 800], [1536, 760], [1024, 768]] as const) {
   test(`${width}×${height}: each feature part fits one screen with its heading`, async ({ page }) => {
     await open(page, width, height);
-    for (const [head, last] of [['#cl-features .cl-head', '.cs6-split .cs6-stage'], ['#cl-all .cl-head', '.fs6-stage']] as const) {
+    for (const [head, last] of [['.cs6v-visual', '.cs6v-pills'], ['#cl-all .cl-head', '.fs6-stage']] as const) {
       await page.locator(last).first().waitFor();
       await page.evaluate(sel => {
         const bar = document.querySelector('.cl-bar')!.getBoundingClientRect().bottom;
