@@ -96,17 +96,20 @@ export function AiCreditBanner({ userId, onOpen }: { userId: string; onOpen: () 
 function sourceLine(status: CreditStatus, copy: Copy, money: ReturnType<typeof useMoney>): string {
   const source = status.source;
   if (!source) return '';
+  const who = status.provider === 'google' ? 'Google' : 'Anthropic';
   if (source.kind === 'provider') {
     const through = source.through ? money.time(source.through) : null;
     const app = source.appSameWindowMicro !== null && source.appSameWindowMicro !== undefined
       ? copy(` · ช่วงเดียวกันแอปนับได้ ${money.usd(source.appSameWindowMicro)}`, ` · the app counted ${money.usd(source.appSameWindowMicro)} for the same hours`) : '';
     return through
-      ? copy(`ค่าใช้จ่ายจริงจาก Anthropic ถึง ${through} รวมกับที่แอปนับหลังจากนั้น ${money.usd(source.gapMicro)}${app}`, `Anthropic's own figures to ${through}, plus ${money.usd(source.gapMicro)} the app counted after${app}`)
-      : copy('Anthropic ยังไม่ส่งยอดของช่วงนี้มา ระหว่างนี้ใช้ตัวเลขที่แอปนับ', 'Anthropic has no figures for this period yet; the app’s count is used meanwhile');
+      ? copy(`ค่าใช้จ่ายจริงจาก ${who} ถึง ${through} รวมกับที่แอปนับหลังจากนั้น ${money.usd(source.gapMicro)}${app}`, `${who}'s own figures to ${through}, plus ${money.usd(source.gapMicro)} the app counted after${app}`)
+      : copy(`${who} ยังไม่ส่งยอดของช่วงนี้มา ระหว่างนี้ใช้ตัวเลขที่แอปนับ`, `${who} has no figures for this period yet; the app’s count is used meanwhile`);
   }
   if (source.reason === 'no_api') return copy('Google ไม่มีช่องให้แอปอ่านยอดจริง จึงใช้ตัวเลขที่แอปนับจากจำนวนโทเคนที่ Google ส่งกลับมา', 'Google offers no way to read the real figure, so this uses the app’s count from the tokens Google reports');
-  if (source.reason === 'no_key') return copy('ตอนนี้ใช้ตัวเลขที่แอปนับเอง เมื่อตั้งคีย์แอดมินของ Anthropic แล้ว ระบบจะดึงค่าใช้จ่ายจริงมาเอง', 'Using the app’s own count; once the Anthropic admin key is set, the real spend is read by itself');
-  return copy('ดึงค่าใช้จ่ายจริงจาก Anthropic ไม่ได้ในตอนนี้ จึงใช้ตัวเลขที่แอปนับแทน', 'Anthropic’s figures could not be read just now; the app’s count is used instead');
+  if (source.reason === 'no_key') return status.provider === 'google'
+    ? copy('ตอนนี้ใช้ตัวเลขที่แอปนับเอง เมื่อเชื่อมข้อมูลบิลของ Google (BigQuery) แล้ว ระบบจะดึงค่าใช้จ่ายจริงมาเอง', 'Using the app’s own count; once Google’s billing export (BigQuery) is connected, the real spend is read by itself')
+    : copy('ตอนนี้ใช้ตัวเลขที่แอปนับเอง เมื่อตั้งคีย์แอดมินของ Anthropic แล้ว ระบบจะดึงค่าใช้จ่ายจริงมาเอง', 'Using the app’s own count; once the Anthropic admin key is set, the real spend is read by itself');
+  return copy(`ดึงค่าใช้จ่ายจริงจาก ${who} ไม่ได้ในตอนนี้ จึงใช้ตัวเลขที่แอปนับแทน`, `${who}’s figures could not be read just now; the app’s count is used instead`);
 }
 
 const dollars = (value: string) => Number(value.replace(/[,$\s]/g, ''));
@@ -213,7 +216,7 @@ export default function AdminAiCredit({ userId, payingMembers }: { userId: strin
   return <section className={`${uiSurface} grid gap-4 p-5 sm:p-6`} aria-labelledby="ai-credit-title">
     <div className="min-w-0">
       <h3 id="ai-credit-title" className="text-[15px] font-semibold">{copy('เครดิต AI และเงินสำรอง', 'AI credit and reserve')}</h3>
-      <p className="mt-1 text-xs leading-relaxed text-brand-muted">{copy('ยอดคงเหลือ คือยอดหลังเติมครั้งล่าสุด ลบค่าใช้จ่ายตั้งแต่นั้น (Claude ใช้ยอดจริงจาก Anthropic เมื่อตั้งคีย์แอดมินแล้ว) · LINE จะเตือนตอน 08:00 เมื่อเหลือใช้ไม่ถึง 7 วัน และเตือนทันทีถ้าผู้ให้บริการแจ้งว่าเครดิตหรือโควตาหมด', 'Credit left is the balance after the latest top-up minus the spend since (Claude uses Anthropic’s own figures once the admin key is set) · LINE warns at 08:00 when under 7 days are left, and at once when a provider says the credit or quota is out')}</p>
+      <p className="mt-1 text-xs leading-relaxed text-brand-muted">{copy('ยอดคงเหลือ คือยอดหลังเติมครั้งล่าสุด ลบค่าใช้จ่ายตั้งแต่นั้น (Claude ใช้ยอดจริงจาก Anthropic เมื่อตั้งคีย์แอดมินแล้ว และ Gemini ใช้ยอดจริงจาก Google เมื่อเชื่อมข้อมูลบิลแล้ว) · LINE จะเตือนตอน 08:00 เมื่อเหลือใช้ไม่ถึง 7 วัน และเตือนทันทีถ้าผู้ให้บริการแจ้งว่าเครดิตหรือโควตาหมด', 'Credit left is the balance after the latest top-up minus the spend since (Claude uses Anthropic’s own figures once the admin key is set, and Gemini uses Google’s once its billing export is connected) · LINE warns at 08:00 when under 7 days are left, and at once when a provider says the credit or quota is out')}</p>
     </div>
     <div className="grid gap-3 lg:grid-cols-2">{snapshot.providers.map(status => <ProviderCard key={status.provider} status={status} copy={copy} money={money} onTopUp={topUp} onCorrect={correct} />)}</div>
     <p className="rounded-xl bg-brand-bg/60 px-4 py-3 text-[13px] leading-relaxed">

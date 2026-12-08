@@ -109,7 +109,7 @@ test('a top-up is only the amount added: the server adds it to what is left and 
   const claude = body.providers.find((p: any) => p.provider === 'anthropic');
   assert.deepEqual(claude.topUps.map((round: any) => [round.addedMicro, round.balanceMicro]), [[100_000_000, 148_000_000], [50_000_000, 50_000_000]]);
   assert.deepEqual(claude.source, { kind: 'app', reason: 'no_key' }, 'without the admin key the app’s own count is used, and the page says so');
-  assert.deepEqual(body.providers.find((p: any) => p.provider === 'google').source, { kind: 'app', reason: 'no_api' });
+  assert.deepEqual(body.providers.find((p: any) => p.provider === 'google').source, { kind: 'app', reason: 'no_key' });
   for (const bad of [{ provider: 'anthropic', topUpUsd: 0 }, { provider: 'anthropic', topUpUsd: -5 }, { provider: 'anthropic', topUpUsd: 100_000 }, { provider: 'anthropic', topUpUsd: 10, note: 'x' }]) {
     assert.equal((await realFetch(`${origin}/api/admin-ai-credit`, { method: 'POST', headers: post, body: JSON.stringify(bad) })).status, 400, JSON.stringify(bad));
   }

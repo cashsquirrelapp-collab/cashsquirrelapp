@@ -75,4 +75,6 @@ export interface AdminProfitLive {
    * the profit. app = no report to compare with (no_key: the admin key is not set; failed: it could not be read now). */
   realAi?: { kind: 'provider'; through: string | null; reportedMicro: number; appMicro: number; differenceMicro: number }
     | { kind: 'app'; reason: 'no_key' | 'failed' };
+  /** The same for Gemini, from Google's Cloud Billing export in BigQuery (no_key: the export is not connected yet). */
+  realAiGoogle?: AdminProfitLive['realAi'];
 }

@@ -8,8 +8,8 @@ import { spendBetween, spendByBangkokDay, type ProviderSpend } from './anthropic
 // AI credit and reserve (owner, 2026-10-25: "แจ้งเตือนกูด้วยว่าถ้าโทเค็น AI ตัวไหนกำลังจะหมดแล้วให้กูเติม ... ต้องมีเงิน
 // สำรองประมาณนี้ ... ไม่ใช่ว่าหมดแล้วค่อยเติม แล้วคนใช้อาจจะงง"). Neither provider lets the app read the credit left, so:
 // - the owner records a top-up (the amount added) or, once, the balance the console shows; the app takes off the spend
-//   since then: Anthropic's own cost report when the admin key is set (anthropicCost.ts, 2026-12-08), otherwise what the
-//   app measured (Google offers no such report);
+//   since then: each provider's own figures when connected (Anthropic's cost report with the admin key, anthropicCost.ts;
+//   Google's Cloud Billing export in BigQuery, geminiCost.ts; both 2026-12-08), otherwise what the app measured;
 // - the pace of the last 7 days (or today's, when higher) gives the days left and the reserve for 30 days;
 // - a provider that answers "out of credit" or "over quota" is an alert at once, whatever was recorded.
 // Money: millionths of a dollar (integers). Nothing here changes prices, quotas or what users are charged.
@@ -122,7 +122,9 @@ export async function measuredSpend(db: Db, from: Date, to: Date, provider: Cred
 /** Everything the admin page and the 08:00 check need, read on request. */
 export async function loadCreditSnapshot(db: Db, now: Date, extra: { rate4: number | null; dailyCapUsd: number; payingMembers: number | null; proTokens: number; tokenUsd: number;
   /** Anthropic's own cost report, when the admin key is set (anthropicCost.ts cachedProviderSpend). */
-  anthropicSpend?: ((from: Date, to: Date) => Promise<ProviderSpend>) | null }): Promise<AiCreditSnapshot> {
+  anthropicSpend?: ((from: Date, to: Date) => Promise<ProviderSpend>) | null;
+  /** Google's billing export for Gemini, when the owner connected it (geminiCost.ts googleSpendReader). */
+  googleSpend?: ((from: Date, to: Date) => Promise<ProviderSpend>) | null }): Promise<AiCreditSnapshot> {
   const [records, recent, issuesRead] = await Promise.all([
     db.from('cashflow_admin_ai_credit').select('provider,balance_usd,recorded_at,note').order('recorded_at', { ascending: false }).limit(50),
     spend(db, new Date(now.getTime() - 31 * DAY_MS), now),
@@ -142,9 +144,10 @@ export async function loadCreditSnapshot(db: Db, now: Date, extra: { rate4: numb
     const since = record ? new Date(record.recorded_at) : null;
     const measuredRows = since ? (await spend(db, since, now)) : [];
     const sum = (rows: SpendRow[]) => rows.filter(row => row.provider === provider).reduce((total, row) => total + microUsd(row.usd), 0);
-    if (provider === 'anthropic' && extra.anthropicSpend) {
+    const reader = provider === 'anthropic' ? extra.anthropicSpend : extra.googleSpend;
+    if (reader) {
       try {
-        const reported = await extra.anthropicSpend(new Date(Math.min(since?.getTime() ?? Infinity, now.getTime() - 31 * DAY_MS)), now);
+        const reported = await reader(new Date(Math.min(since?.getTime() ?? Infinity, now.getTime() - 31 * DAY_MS)), now);
         const through = reportEnd(reported, now);
         const split = since && through && through > since;
         const [gapRows, windowRows] = split ? await Promise.all([spend(db, through, now), spend(db, since, through)]) : [measuredRows, null];
@@ -157,7 +160,7 @@ export async function loadCreditSnapshot(db: Db, now: Date, extra: { rate4: numb
       }
     }
     providers.push(creditStatus({ provider, now, record, spentSinceMicro: since ? sum(measuredRows) : null, days: measuredDays, issues, topUps,
-      source: { kind: 'app', reason: provider === 'google' ? 'no_api' : 'no_key' } }));
+      source: { kind: 'app', reason: 'no_key' } }));
   }
   const worstMonthlyMicro = extra.payingMembers === null ? null : Math.round(extra.payingMembers * extra.proTokens * extra.tokenUsd * 1_000_000);
   return { generatedAt: now.toISOString(), rate4: extra.rate4, dailyCapUsd: extra.dailyCapUsd, providers,

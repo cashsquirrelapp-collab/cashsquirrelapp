@@ -226,6 +226,46 @@ test('AI credit and profit from Anthropic’s own figures: the real balance, the
   await page.screenshot({ path: test.info().outputPath('ai-credit-real.png'), fullPage: true });
 });
 
+// Gemini from Google's billing export in BigQuery (owner, 2026-12-08: "ทั้ง Gemini แล้วก็ทั้ง Anthropic ... ดึงมาโดยอัตโนมัติ"):
+// until it is connected the page says so and the cost is not called real; once both are, every part is real.
+test('Gemini’s real cost from Google’s billing export: not connected says how, connected joins Claude’s in the real profit', async ({ page }) => {
+  const server = await open(page, 1440);
+  let gemini: Record<string, unknown> = { kind: 'app', reason: 'no_key' };
+  let googleSource: Record<string, unknown> = { kind: 'app', reason: 'no_key' };
+  const claudeReal = { kind: 'provider', through: '2026-10-21T20:00:00Z', reportedMicro: 330_000, appMicro: 230_000, differenceMicro: 100_000 };
+  await page.route('**/api/admin-ai-credit', route => {
+    const base = credit(null);
+    return route.fulfill({ json: { ...base, providers: [
+      { ...base.providers[0], source: { kind: 'provider', through: '2026-10-21T20:00:00Z', gapMicro: 0, appSameWindowMicro: 0 } },
+      { ...base.providers[1], source: googleSource },
+    ] } });
+  });
+  await page.route('**/api/admin-profit-live?*', route => { server.calls++; return route.fulfill({ json: { ...profit(server.ai), realAi: claudeReal, realAiGoogle: gemini } }); });
+  await page.reload();
+  await page.getByTestId('admin-group-money').click();
+  await page.getByRole('navigation', { name: 'หัวข้อย่อย' }).getByRole('button', { name: 'กำไรและต้นทุน AI' }).click();
+  const panel = page.getByRole('region', { name: 'กำไรและต้นทุน AI' });
+  await expect(page.getByTestId('credit-source-google')).toContainText('เมื่อเชื่อมข้อมูลบิลของ Google (BigQuery) แล้ว ระบบจะดึงค่าใช้จ่ายจริงมาเอง');
+  await expect(panel).toContainText('Gemini: ตัวเลขที่แอปนับ · เชื่อมข้อมูลบิลของ Google (BigQuery) แล้วจะใช้ยอดจริง');
+  await expect(panel).toContainText('ค่า Claude จริงจาก Anthropic ถึง');
+  await expect(panel).toContainText('กำไรประมาณ');
+  await expect(panel).not.toContainText('ค่า AI จริง');
+  // Connected: Google says Gemini cost $0.06 more than the app counted; with Claude's $0.10 that is ฿5.36 at 33.50.
+  gemini = { kind: 'provider', through: '2026-10-21T18:00:00Z', reportedMicro: 130_000, appMicro: 70_000, differenceMicro: 60_000 };
+  googleSource = { kind: 'provider', through: '2026-10-21T18:00:00Z', gapMicro: 30_000, appSameWindowMicro: 70_000 };
+  await page.reload();
+  await page.getByTestId('admin-group-money').click();
+  await page.getByRole('navigation', { name: 'หัวข้อย่อย' }).getByRole('button', { name: 'กำไรและต้นทุน AI' }).click();
+  await expect(panel).toContainText('ค่า AI จริง');
+  await expect(panel).toContainText('กำไรจริง');
+  await expect(panel).toContainText('ค่า Gemini จริงจาก Google ถึง');
+  await expect(panel.getByText('฿18.76', { exact: true }).first()).toBeVisible(); // ฿13.40 + ฿5.36
+  await expect(page.getByTestId('credit-source-google')).toContainText('ค่าใช้จ่ายจริงจาก Google ถึง');
+  await expect(page.getByTestId('credit-source-google')).toContainText('รวมกับที่แอปนับหลังจากนั้น $0.03');
+  expect(await textOverlapIssues(page)).toEqual([]);
+  await page.screenshot({ path: test.info().outputPath('ai-credit-gemini-real.png'), fullPage: true });
+});
+
 // The owner's button (2026-11-12: "ถ้ากูไม่กด มึงห้ามสลับนะ แต่ถ้ากูกด มึงสามารถสลับต่อเนื่องได้เลย"): Gemini out, the
 // owner switches เลขา to Claude from the strip, and back. Nothing is sent until a button is pressed.
 for (const width of [1440, 820]) test(`Gemini out (${width}px): the owner switches เลขา to Claude and back; nothing switches by itself`, async ({ page }) => {

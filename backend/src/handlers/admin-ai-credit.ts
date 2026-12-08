@@ -9,6 +9,7 @@ import { requireUser } from '../security/session.js';
 import { loadCostSettings } from '../services/adminProfitReportRun.js';
 import { balanceAfterTopUp, loadCreditSnapshot, topUpNote } from '../services/aiCredit.js';
 import { anthropicSpendReader } from '../services/anthropicCost.js';
+import { googleSpendReader } from '../services/geminiCost.js';
 import { loadSmartSwitch, saveSmartSwitch } from '../repositories/aiSwitch.js';
 import { proTokenLimits } from '../services/proTokens.js';
 
@@ -38,7 +39,7 @@ export default withGuard(async (req, res) => {
   const smartReady = Boolean(settings.smartModel && settings.anthropicKey);
   const turned = req.method === 'POST' ? switchSchema.safeParse(req.body) : null;
   const toppedUp = req.method === 'POST' && !turned?.success ? topUpSchema.safeParse(req.body) : null;
-  const snapshotExtra = { dailyCapUsd: settings.dailyCostCapUsd, payingMembers: null, proTokens: settings.proTokensPerCycle, tokenUsd: settings.tokenUsd, anthropicSpend: anthropicSpendReader() };
+  const snapshotExtra = { dailyCapUsd: settings.dailyCostCapUsd, payingMembers: null, proTokens: settings.proTokensPerCycle, tokenUsd: settings.tokenUsd, anthropicSpend: anthropicSpendReader(), googleSpend: googleSpendReader() };
   if (toppedUp?.success) {
     // What is left now (from the real spend where it can be read), plus the amount added.
     let remainingMicro: number | null = null;

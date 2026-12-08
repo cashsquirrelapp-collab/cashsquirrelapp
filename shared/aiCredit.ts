@@ -28,8 +28,8 @@ export interface CreditStatus {
   issues: { issue: string; times: number; lastAt: string }[];
   /** Where the spend comes from (owner, 2026-12-08: real figures, not the app's estimate). provider = the provider's own
    * cost report up to `through`, then the app's measured spend for the hours after it (`gapMicro`); app = the app's
-   * measured spend only, with the reason: no_api (the provider offers none: Google), no_key (the admin key is not set),
-   * failed (the report could not be read just now). */
+   * measured spend only, with the reason: no_key (not connected yet: Anthropic's admin key, or Google's billing export
+   * in BigQuery), failed (the figures could not be read just now); no_api is what older servers said for Google. */
   source?: { kind: 'provider'; through: string | null; gapMicro: number; appSameWindowMicro: number | null }
     | { kind: 'app'; reason: 'no_api' | 'no_key' | 'failed' };
   /** Each top-up recorded, newest first: when, how much was added, and the balance right after it. */

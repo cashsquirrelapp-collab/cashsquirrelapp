@@ -136,19 +136,29 @@ export default function AdminProfitLive({ userId, accounts, appDays = 30, liveTi
   const status = m ? STATUS[m.status] : null;
   const todayShare = data?.today && data.today.capUsd > 0 ? Math.min(100, (data.today.usdMicro / 1_000_000 / data.today.capUsd) * 100) : null;
   const notes = m ? [...m.sections.revenue.notes, ...m.sections.ai.notes, ...m.sections.profit.notes, ...m.sections.comparison.notes] : [];
-  // The real AI cost (owner, 2026-12-08): Anthropic's own figure replaces the app's count of Claude for the hours it covers.
-  const real = data?.realAi?.kind === 'provider' ? data.realAi : null;
+  // The real AI cost (owner, 2026-12-08): each provider's own figure (Anthropic's cost report for Claude, Google's billing
+  // export in BigQuery for Gemini) replaces the app's count of it for the hours it covers. Called real only when every part
+  // is (a server that sends nothing for Gemini is not counted against it).
+  const realClaude = data?.realAi?.kind === 'provider' ? data.realAi : null;
+  const realGemini = data?.realAiGoogle?.kind === 'provider' ? data.realAiGoogle : null;
+  const real = Boolean(realClaude && (realGemini || !data?.realAiGoogle));
+  const differenceMicro = (realClaude?.differenceMicro ?? 0) + (realGemini?.differenceMicro ?? 0);
   const rate4 = data?.settings.rate4 ?? null;
-  const diff = real && rate4 !== null ? Math.round((real.differenceMicro / 1_000_000) * (rate4 / 10_000) * 100) : 0;
+  const diff = rate4 !== null ? Math.round((differenceMicro / 1_000_000) * (rate4 / 10_000) * 100) : 0;
   const plus = (value: number | null | undefined) => value === null || value === undefined ? null : value + diff;
   const minus = (value: number | null | undefined) => value === null || value === undefined ? null : value - diff;
-  const aiDetail = real
-    ? (real.through
-      ? copy(`ค่า Claude จริงจาก Anthropic ถึง ${f.time(real.through)}: ${f.usd(real.reportedMicro)} (แอปนับได้ ${f.usd(real.appMicro)})`, `Claude's real cost from Anthropic to ${f.time(real.through)}: ${f.usd(real.reportedMicro)} (the app counted ${f.usd(real.appMicro)})`)
-      : copy('Anthropic ยังไม่ส่งยอดของเดือนนี้มา ใช้ตัวเลขที่แอปนับไปก่อน', 'Anthropic has no figures for this month yet; the app’s count meanwhile'))
-    : data?.realAi?.kind === 'app' && data.realAi.reason === 'no_key'
-      ? copy('ตัวเลขที่แอปนับ · ตั้งคีย์แอดมินของ Anthropic แล้วจะใช้ยอดจริง', 'The app’s count · set the Anthropic admin key to use real figures')
-      : data?.realAi?.kind === 'app' ? copy('ดึงยอดจริงไม่ได้ตอนนี้ ใช้ตัวเลขที่แอปนับ', 'Real figures unavailable now; the app’s count') : null;
+  const sourceOf = (name: string, who: string, value: ProfitData['realAi'], setUp: [string, string]) => !value ? null
+    : value.kind === 'provider'
+      ? (value.through
+        ? copy(`ค่า ${name} จริงจาก ${who} ถึง ${f.time(value.through)}: ${f.usd(value.reportedMicro)} (แอปนับได้ ${f.usd(value.appMicro)})`, `${name}'s real cost from ${who} to ${f.time(value.through)}: ${f.usd(value.reportedMicro)} (the app counted ${f.usd(value.appMicro)})`)
+        : copy(`${who} ยังไม่ส่งยอด ${name} ของเดือนนี้มา ใช้ตัวเลขที่แอปนับไปก่อน`, `${who} has no ${name} figures for this month yet; the app’s count meanwhile`))
+      : value.reason === 'no_key'
+        ? copy(`${name}: ตัวเลขที่แอปนับ · ${setUp[0]}แล้วจะใช้ยอดจริง`, `${name}: the app’s count · ${setUp[1]} to use real figures`)
+        : copy(`${name}: ดึงยอดจริงจาก ${who} ไม่ได้ตอนนี้ ใช้ตัวเลขที่แอปนับ`, `${name}: ${who}’s figures unavailable now; the app’s count`);
+  const aiDetail = [
+    sourceOf('Claude', 'Anthropic', data?.realAi, ['ตั้งคีย์แอดมินของ Anthropic ', 'set the Anthropic admin key']),
+    sourceOf('Gemini', 'Google', data?.realAiGoogle, ['เชื่อมข้อมูลบิลของ Google (BigQuery) ', 'connect Google’s billing export (BigQuery)']),
+  ].filter(Boolean).join('\n') || null;
 
   return <section aria-labelledby="profit-live-title" className="space-y-4">
     <div className={`${uiSurface} flex flex-wrap items-start justify-between gap-4 p-5 sm:p-6`}>
@@ -181,7 +191,7 @@ export default function AdminProfitLive({ userId, accounts, appDays = 30, liveTi
               change={<ChangeChip item={m.comparison.gross} copy={copy} percent={f.percent} />} />
             <Tile label={copy('ค่าธรรมเนียม Stripe', 'Stripe fees')} value={f.money(m.revenue.fees)} detail={m.revenue.feesSource === 'estimate' ? copy('ประมาณจากอัตราบัตรไทย', 'Estimated from the Thai card rate') : copy(`รับสุทธิ ${f.money(m.revenue.net)}`, `Net ${f.money(m.revenue.net)}`)} />
             <Tile label={real ? copy('ค่า AI จริง', 'Real AI cost') : copy('ค่า AI', 'AI cost')} value={f.money(plus(m.ai.thb?.total))}
-              detail={`${copy(`${f.usd(m.ai.usd.total + m.ai.usd.reportNotes + (real?.differenceMicro ?? 0))} · ${f.count(m.ai.requests)} ข้อความ`, `${f.usd(m.ai.usd.total + m.ai.usd.reportNotes + (real?.differenceMicro ?? 0))} · ${f.count(m.ai.requests)} requests`)}${aiDetail ? `\n${aiDetail}` : ''}`}
+              detail={`${copy(`${f.usd(m.ai.usd.total + m.ai.usd.reportNotes + differenceMicro)} · ${f.count(m.ai.requests)} ข้อความ`, `${f.usd(m.ai.usd.total + m.ai.usd.reportNotes + differenceMicro)} · ${f.count(m.ai.requests)} requests`)}${aiDetail ? `\n${aiDetail}` : ''}`}
               change={<ChangeChip item={m.comparison.aiThb} copy={copy} percent={f.percent} />} />
             <Tile label={copy('กำไรก่อนค่าใช้จ่ายคงที่', 'Contribution')} value={f.money(minus(m.profit.contribution))} detail={copy('รับสุทธิ − ค่าธรรมเนียม − ค่า AI', 'Net − fees − AI')}
               change={<ChangeChip item={m.comparison.contribution} copy={copy} percent={f.percent} />} />
