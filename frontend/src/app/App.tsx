@@ -7,6 +7,7 @@ import type { ChatHandoff } from '../features/assistant/chatHandoff';
 import { rememberLineContinue } from '../features/assistant/lineContinue';
 import { notePage } from '../features/assistant/greeting';
 import { CARD_CONSENT_VERSION, type CardOptions } from '../../../shared/cardConsent';
+import { leftBehindSubscription } from '../../../shared/leftBehindSubscription';
 import { PLUS_PRICES, proPricePartsForCharge, proPricing, type ProPeriod } from '../../../shared/proPricing';
 import { setAssistantOutfit } from '../components/mascot/assistantOutfit';
 import { PLAN_LIMITS, paidTierOfPlan, spaceLabel, type PaidTier, type PlanTier } from '../../../shared/plans';
@@ -1497,9 +1498,11 @@ export default function App() {
     subscription.plan === 'admin_grant' ||
     (!!subscription.currentPeriodEnd && new Date(subscription.currentPeriodEnd).getTime() > Date.now())
   );
+  // A subscription left behind (not renewing, no paid time) sells like none: card and QR again, not Stripe's page.
   const hasOpenStripeSubscription = Boolean(
     subscription?.hasSubscription
-    && !['canceled', 'incomplete_expired'].includes(subscription.stripeStatus ?? ''),
+    && !['canceled', 'incomplete_expired'].includes(subscription.stripeStatus ?? '')
+    && !leftBehindSubscription({ paid: isPaidActive, stripeStatus: subscription.stripeStatus, cancelAtPeriodEnd: subscription.cancelAtPeriodEnd }),
   );
 
   // Guest mode previews local Pro tools with sample data. Server-side Pro access

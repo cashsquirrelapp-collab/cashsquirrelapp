@@ -9,6 +9,7 @@ import { useLanguage } from '../../i18n/LanguageContext';
 import { PLUS_CHECKOUT_OPEN, PLUS_PRICE, PRO_CHECKOUT_OPEN, PRO_PERIODS_ON_SALE, formatBaht, planPriceDetails, proPriceDetails, type ProPeriod } from '../../../../shared/proPricing';
 import { PLAN_LIMITS, paidTierOfPlan, spaceLabel, type PaidTier } from '../../../../shared/plans';
 import { PLAN_PITCH } from '../../../../shared/planPitch';
+import { leftBehindSubscription } from '../../../../shared/leftBehindSubscription';
 import { PromoCountdownChips, useMonthPromoRunning } from './promoNotice';
 import { MobileSheet } from '../mobile/MobileHome';
 
@@ -104,9 +105,12 @@ export const PlansTab: React.FC<PlansTabProps> = ({
 
   const isProBanned = subscription?.plan === 'admin_revoked';
   const isAdminGrant = subscription?.plan === 'admin_grant';
+  // Owner, 2026-12-08: a subscription left behind (not renewing, no paid time) sells like none, card and QR again,
+  // instead of จัดการการสมัครสมาชิก opening Stripe's Reactivate plan page (shared/leftBehindSubscription.ts).
   const hasOpenManagedSubscription = Boolean(
     subscription?.hasSubscription
-    && !['canceled', 'incomplete_expired'].includes(subscription.stripeStatus ?? ''),
+    && !['canceled', 'incomplete_expired'].includes(subscription.stripeStatus ?? '')
+    && !leftBehindSubscription({ paid: isPaidActive, stripeStatus: subscription.stripeStatus, cancelAtPeriodEnd: subscription.cancelAtPeriodEnd }),
   );
   const hasTerminalManagedSubscription = Boolean(
     subscription?.hasSubscription

@@ -27,6 +27,7 @@ const realFetch=globalThis.fetch;
 let server:Server, origin:string, order:any, session:any, creates=0, fulfilled:any[]=[], finished:any[]=[], expires=0, expirationFails=false;
 let banned=false; let intent:any=null, intentCreates=0, qrCancelFails=false; let unknownQr=false; let qrBodies:any[]=[];
 let cardCycles:any[]=[], cardStates:any[]=[], cardSubscription:any=null;
+let subscriptionRow:any=null;
 const rateKeys: Array<{p_key:string;p_limit:number}>=[];
 // Owner, 2026-10-25: only the month is on sale for now. These tests check the 6-month and yearly flows for when they
 // reopen (and for orders already made), so they open every period; the closed-period test closes them again.
@@ -44,7 +45,7 @@ before(async()=>{
     if(url.includes('/cashflow_card_subscriptions')) return json(cardSubscription?{subscription_id:cardSubscription.id,user_id:user.id}:null);
     if(url.includes('/cashflow_sync_card_subscription')) {cardStates.push(JSON.parse(String(init?.body)));return json(null);}
     if(url.includes('/cashflow_record_card_cycle')) {cardCycles.push(JSON.parse(String(init?.body)));return json(null);}
-    if(url.includes('/subscriptions')) return json(banned?{plan:'admin_revoked',status:'canceled'}:null);
+    if(url.includes('/subscriptions')) return json(banned?{plan:'admin_revoked',status:'canceled'}:subscriptionRow);
     if(url.includes('/rest/v1/cashflow_prepaid_orders')) return json(url.includes('status=in.')?(order && ['reserved','open'].includes(order.status)?[order]:[]):order);
     const args=JSON.parse(String(init?.body||'{}'));
     if(url.includes('/cashflow_reserve_prepaid_checkout')) {
@@ -377,6 +378,42 @@ test('signed recurring invoice checks card payment evidence; failed renewal neve
   stripe.subscriptions.cancel=(async(id:string,args:any)=>{assert.equal(id,'sub_card');assert.deepEqual(args,{invoice_now:false,prorate:false});cancels++;cardSubscription.status='canceled';return cardSubscription;}) as any;
   assert.equal((await checkout({action:'stop_auto_renewal'})).status,200);assert.equal(cancels,1);assert.equal(updates,1);assert.equal(cardCycles.length,cycleCount);
  }finally{delete process.env.KRAROK_CUSTOM_CARD_ENABLED;stripe.subscriptions.retrieve=originals.subRetrieve;stripe.subscriptions.update=originals.subUpdate;stripe.subscriptions.cancel=originals.subCancel;stripe.invoices.retrieve=originals.invoiceRetrieve;stripe.invoicePayments.list=originals.paymentsList;stripe.paymentIntents.retrieve=originals.piRetrieve;}
+});
+
+// Owner, 2026-12-08: someone whose card plan was not renewed pays again like anyone else. A subscription left behind
+// (renewal turned off or failed, no paid time) is closed before the new payment, so the old card is never charged beside
+// it; one that still renews, or any while paid time runs, is never touched.
+test('a subscription left behind is closed before the new payment; a renewing one or one with paid time is not',async()=>{
+ order=null;session=null;expirationFails=false;
+ delete process.env.KRAROK_CUSTOM_CARD_ENABLED;delete process.env.KRAROK_DIRECT_QR_ENABLED;
+ const originals={list:stripe.subscriptions.list,retrieve:stripe.subscriptions.retrieve,cancel:stripe.subscriptions.cancel};
+ const sub:any={id:'sub_old',customer:'cus_prepaid',livemode:false,status:'active',cancel_at_period_end:true,metadata:{app_user_id:user.id}};
+ const other:any={id:'sub_someone',customer:'cus_prepaid',livemode:false,status:'past_due',cancel_at_period_end:false,metadata:{app_user_id:'22222222-2222-4222-8222-222222222222'}};
+ const cancels:any[]=[];
+ try {
+  subscriptionRow={status:'canceled',plan:'pro_prepaid',current_period_end:null,cancel_at_period_end:true,
+   stripe_customer_id:'cus_prepaid',stripe_subscription_id:'sub_old',stripe_subscription_status:'active'};
+  stripe.subscriptions.list=((params:any)=>{assert.equal(params.customer,'cus_prepaid');
+   return Object.assign(Promise.resolve({data:[sub,other],has_more:false}),{autoPagingToArray:async()=>[sub]});}) as any;
+  stripe.subscriptions.retrieve=(async()=>sub) as any;
+  stripe.subscriptions.cancel=(async(id:string,args:any)=>{cancels.push([id,args]);sub.status='canceled';
+   subscriptionRow={...subscriptionRow,stripe_subscription_status:'canceled'};return sub;}) as any;
+  const r=await checkout({action:'promptpay_checkout',period:'month'});
+  assert.equal(r.status,200,await r.clone().text());
+  // Only this account's own, closed at once with nothing charged or refunded.
+  assert.deepEqual(cancels,[['sub_old',{invoice_now:false,prorate:false}]]);
+  // Still renewing: left alone, and the checkout refuses as before.
+  order=null;session=null;sub.status='active';sub.cancel_at_period_end=false;
+  subscriptionRow={...subscriptionRow,stripe_subscription_status:'active',cancel_at_period_end:false};
+  assert.equal((await checkout({action:'promptpay_checkout',period:'month'})).status,409);assert.equal(cancels.length,1);
+  // A failed renewal while paid time still runs: left alone too.
+  order=null;session=null;sub.status='past_due';
+  subscriptionRow={...subscriptionRow,status:'active',current_period_end:new Date(Date.now()+86400_000).toISOString(),stripe_subscription_status:'past_due'};
+  assert.equal((await checkout({action:'promptpay_checkout',period:'month'})).status,409);assert.equal(cancels.length,1);
+ } finally {
+  stripe.subscriptions.list=originals.list;stripe.subscriptions.retrieve=originals.retrieve;stripe.subscriptions.cancel=originals.cancel;
+  subscriptionRow=null;order=null;session=null;
+ }
 });
 
 test('existing customer checks overlap without creating a checkout before both checks pass', async()=>{

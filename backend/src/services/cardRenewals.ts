@@ -6,6 +6,7 @@ import { assertPrepaidSession, prepaidMetadata, stripeId, type PrepaidOrder } fr
 import { isAutoOrder, renewalStepOf, validReservedRecurringPrice } from './cardPlans.js';
 import { orderById, rpc } from './prepaidBilling.js';
 import { ACCEPTED_CARD_CONSENT_VERSIONS } from '../../../shared/cardConsent.js';
+import { leftBehindSubscription } from '../../../shared/leftBehindSubscription.js';
 
 export function assertAutoSubscription(sub: Stripe.Subscription, order: PrepaidOrder) {
   const item = sub.items.data[0];
@@ -178,4 +179,36 @@ export async function stopAutoRenewal(userId: string) {
   }
   await syncAutoSubscription(sub.id);
   return { canceled: true };
+}
+/**
+ * Before a new checkout for an account with no paid time (handlers/billing.ts): its subscriptions left behind
+ * (shared/leftBehindSubscription.ts: renewal turned off, or the renewal payment failed) are closed at once, as
+ * stopAutoRenewal closes a failed renewal: nothing charged, nothing refunded, and Stripe stops collecting their open
+ * invoices, so the old card is never charged beside the new payment. Read from Stripe itself, never from the request;
+ * one that still renews is left alone and the checkout refuses as before.
+ */
+export async function closeLeftBehindSubscriptions(userId: string, customerId: string): Promise<void> {
+  const listed = await stripe.subscriptions.list({ customer: customerId, status: 'all', limit: 20 });
+  let waitForWebhook: string | null = null;
+  for (const sub of listed.data) {
+    if (['canceled', 'incomplete_expired'].includes(sub.status)) continue;
+    if (stripeId(sub.customer) !== customerId || sub.metadata?.app_user_id !== userId || sub.livemode !== configuredStripeLivemode()) continue;
+    if (!leftBehindSubscription({ paid: false, stripeStatus: sub.status, cancelAtPeriodEnd: sub.cancel_at_period_end })) continue;
+    await stripe.subscriptions.cancel(sub.id, { invoice_now: false, prorate: false });
+    // Card plans record the cancellation here; the first monthly plans (before 21 Oct 2569) through their webhook.
+    const synced = await syncAutoSubscription(sub.id).catch(error => {
+      console.warn('left_behind_sync_failed', error instanceof Error ? error.message : 'unknown');
+      return false;
+    });
+    if (!synced) waitForWebhook = sub.id;
+  }
+  if (!waitForWebhook) return;
+  for (let tries = 0; tries < 4; tries++) {
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    const row = await getSupabaseAdmin().from('subscriptions').select('stripe_subscription_id,stripe_subscription_status').eq('user_id', userId).maybeSingle();
+    if (row.error) throw row.error;
+    if (!row.data || row.data.stripe_subscription_id !== waitForWebhook
+      || ['canceled', 'incomplete_expired'].includes(row.data.stripe_subscription_status ?? '')) return;
+  }
+  throw new HttpError(409, 'กำลังปิดการต่ออายุเดิม กรุณากดชำระอีกครั้งในอีกสักครู่');
 }

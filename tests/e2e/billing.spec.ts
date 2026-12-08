@@ -284,27 +284,27 @@ test('PromptPay opens inside the site with its exact price and one-time payment 
   await expect(page).toHaveURL(/\/plans/);
 });
 
-test('a managed nonterminal subscription chooses the Stripe Billing Portal', async ({ page }) => {
-  const stripeUrl = 'https://billing.stripe.com/p/session/cs_test_managed';
-  const requests = await openPlans(page, {
-    status: 'past_due',
-    plan: 'pro_monthly',
-    current_period_end: null,
-    cancel_at_period_end: false,
-    stripe_status: 'past_due',
-    has_subscription: true,
-    intro_eligible: false,
-    managed: true,
-  }, stripeUrl);
-
-  await page.locator('#main-content').getByRole('button', { name: 'จัดการการสมัครสมาชิก', exact: true }).click();
-
-  await expect.poll(() => requests.length).toBe(1);
-  expect(requests[0].method()).toBe('POST');
-  expect(requests[0].headers()['x-csrf-protection']).toBe('1');
-  expect(requests[0].postDataJSON()).toEqual({ action: 'portal' });
-  await expect(page).toHaveURL(stripeUrl);
-});
+// Owner, 2026-12-08: someone whose card plan was not renewed (the renewal failed, or renewal was turned off and the paid
+// time is over) pays again with the same card and QR buttons as anyone else, not จัดการการสมัครสมาชิก opening Stripe's
+// Reactivate plan page. The server closes the old subscription before the new payment (tests/prepaid-http.test.ts).
+for (const [name, left] of [
+  ['a failed renewal', { status: 'past_due', stripe_status: 'past_due', cancel_at_period_end: false }],
+  ['renewal turned off, paid time over', { status: 'canceled', stripe_status: 'active', cancel_at_period_end: true }],
+] as const) {
+  test(`${name} with no paid time sells card and QR again, not Stripe's page`, async ({ page }) => {
+    const requests = await openPlans(page, {
+      ...left, plan: 'pro_prepaid', current_period_end: null,
+      has_subscription: true, intro_eligible: false, managed: true, custom_card_subscription: true,
+    }, 'https://billing.stripe.com/p/session/cs_test_left_behind');
+    const main = page.locator('#main-content');
+    await expect(main.getByRole('button', { name: 'จัดการการสมัครสมาชิก', exact: true })).toHaveCount(0);
+    const pro = page.getByTestId('pro-card');
+    await expect(pro.getByRole('button', { name: 'สมัคร Pro', exact: true })).toBeVisible();
+    await pro.getByRole('button', { name: 'จ่ายครั้งเดียวด้วยพร้อมเพย์ QR', exact: true }).click();
+    await expect.poll(() => requests.length).toBe(1);
+    expect(requests[0].postDataJSON()).toMatchObject({ action: 'promptpay_checkout', period: 'month' });
+  });
+}
 
 // The petting squirrel on the Pro card left with design F (owner, 2026-10-29: no squirrel on the plans page, phones too).
 

@@ -51,7 +51,7 @@ export default withGuard(
       // does not pay for two cross-region round trips during initial loading.
       const subscriptionRequest = admin
         .from("subscriptions")
-        .select("status,plan,current_period_end,cancel_at_period_end,stripe_customer_id,stripe_subscription_id,stripe_subscription_status,stripe_intro_paid_cycles")
+        .select("status,plan,current_period_end,cancel_at_period_end,stripe_customer_id,stripe_subscription_id,stripe_subscription_status,stripe_intro_paid_cycles,card_subscription_id")
         .eq("user_id", user.id)
         .maybeSingle();
       const groupFinanceRequest = groupId
@@ -96,7 +96,7 @@ export default withGuard(
       }
       // The owner's unlocked test account on staging reads as an admin-given Pro (security/stagingUnlock.ts).
       const row = await stagingOwnerAccount(user.id)
-        ? { cancel_at_period_end: false, stripe_customer_id: null, stripe_subscription_id: null, stripe_subscription_status: null, stripe_intro_paid_cycles: 0, ...STAGING_PRO }
+        ? { cancel_at_period_end: false, stripe_customer_id: null, stripe_subscription_id: null, stripe_subscription_status: null, stripe_intro_paid_cycles: 0, card_subscription_id: null, ...STAGING_PRO }
         : subscription.data;
       const publicSubscription = row ? {
         status: row.status,
@@ -108,6 +108,8 @@ export default withGuard(
         intro_eligible: row.stripe_intro_paid_cycles < 3,
         intro_paid_cycles: row.stripe_intro_paid_cycles,
         managed: Boolean(row.stripe_customer_id && row.stripe_subscription_id),
+        // As /api/billing says it: without it, the live refresh hid the plans page's ปิดการต่ออายุอัตโนมัติ (2026-12-08).
+        custom_card_subscription: row.card_subscription_id != null,
       } : null;
       const result = {
         ...finance,

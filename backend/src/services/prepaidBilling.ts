@@ -140,7 +140,9 @@ async function cancelOwnedCheckout(order: PrepaidOrder) {
   return { canceled: true };
 }
 /** `origin`: the address the customer pays from, where the payment comes back to (env.ts originFor); else the app's own. */
-export async function startPrepaidCheckout(user: User, periodValue: unknown, method: PaymentMethod, cardOptions?: CardOptions, timing: BillingTimings = billingTimings(), origin: string = appOrigin(), tier: PaidTier = 'pro') {
+/** `beforeReserve`: runs once the request is a valid sale, before anything is reserved (billing.ts closes a subscription
+ * left behind there). */
+export async function startPrepaidCheckout(user: User, periodValue: unknown, method: PaymentMethod, cardOptions?: CardOptions, timing: BillingTimings = billingTimings(), origin: string = appOrigin(), tier: PaidTier = 'pro', beforeReserve?: () => Promise<void>) {
   if (!prepaidEnabled()) throw new HttpError(503, 'ระบบชำระเงินกำลังเตรียมเปิดให้บริการ');
   if (!isProPeriod(periodValue)) throw new HttpError(400, 'กรุณาเลือกแพ็กเกจรายเดือน 3 เดือน หรือ 1 ปี');
   const period: ProPeriod = periodValue;
@@ -155,6 +157,7 @@ export async function startPrepaidCheckout(user: User, periodValue: unknown, met
   const livemode = configuredStripeLivemode();
   const publishableKey = process.env.STRIPE_PUBLISHABLE_KEY || '';
   if (!publishableKey.startsWith(livemode ? 'pk_live_' : 'pk_test_')) throw new HttpError(503, 'หน้าชำระเงินยังไม่พร้อม กรุณาลองใหม่ภายหลัง');
+  if (beforeReserve) await timing.measure('left_behind', beforeReserve);
   // One moment for the price looked up and checked: on 1 Dec 2569 the monthly price changes at midnight.
   const pricedAt = Date.now();
   const [prices, configuration, pending] = await Promise.all([
