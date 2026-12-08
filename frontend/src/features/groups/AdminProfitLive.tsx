@@ -57,7 +57,7 @@ function Tile({ label, value, detail, change }: { label: string; value: string; 
   return <div className="min-w-0 rounded-xl border border-brand-border/70 bg-brand-bg/50 p-4">
     <p className="text-xs leading-relaxed text-brand-muted">{label}</p>
     <p className="mt-2 break-words text-xl font-semibold tabular-nums tracking-tight sm:text-2xl">{value}</p>
-    {detail && <p className="mt-1 text-[11px] leading-relaxed text-brand-muted">{detail}</p>}
+    {detail && <p className="mt-1 whitespace-pre-line text-[11px] leading-relaxed text-brand-muted">{detail}</p>}
     {change && <div className="mt-1.5">{change}</div>}
   </div>;
 }
@@ -136,6 +136,19 @@ export default function AdminProfitLive({ userId, accounts, appDays = 30, liveTi
   const status = m ? STATUS[m.status] : null;
   const todayShare = data?.today && data.today.capUsd > 0 ? Math.min(100, (data.today.usdMicro / 1_000_000 / data.today.capUsd) * 100) : null;
   const notes = m ? [...m.sections.revenue.notes, ...m.sections.ai.notes, ...m.sections.profit.notes, ...m.sections.comparison.notes] : [];
+  // The real AI cost (owner, 2026-12-08): Anthropic's own figure replaces the app's count of Claude for the hours it covers.
+  const real = data?.realAi?.kind === 'provider' ? data.realAi : null;
+  const rate4 = data?.settings.rate4 ?? null;
+  const diff = real && rate4 !== null ? Math.round((real.differenceMicro / 1_000_000) * (rate4 / 10_000) * 100) : 0;
+  const plus = (value: number | null | undefined) => value === null || value === undefined ? null : value + diff;
+  const minus = (value: number | null | undefined) => value === null || value === undefined ? null : value - diff;
+  const aiDetail = real
+    ? (real.through
+      ? copy(`ค่า Claude จริงจาก Anthropic ถึง ${f.time(real.through)}: ${f.usd(real.reportedMicro)} (แอปนับได้ ${f.usd(real.appMicro)})`, `Claude's real cost from Anthropic to ${f.time(real.through)}: ${f.usd(real.reportedMicro)} (the app counted ${f.usd(real.appMicro)})`)
+      : copy('Anthropic ยังไม่ส่งยอดของเดือนนี้มา ใช้ตัวเลขที่แอปนับไปก่อน', 'Anthropic has no figures for this month yet; the app’s count meanwhile'))
+    : data?.realAi?.kind === 'app' && data.realAi.reason === 'no_key'
+      ? copy('ตัวเลขที่แอปนับ · ตั้งคีย์แอดมินของ Anthropic แล้วจะใช้ยอดจริง', 'The app’s count · set the Anthropic admin key to use real figures')
+      : data?.realAi?.kind === 'app' ? copy('ดึงยอดจริงไม่ได้ตอนนี้ ใช้ตัวเลขที่แอปนับ', 'Real figures unavailable now; the app’s count') : null;
 
   return <section aria-labelledby="profit-live-title" className="space-y-4">
     <div className={`${uiSurface} flex flex-wrap items-start justify-between gap-4 p-5 sm:p-6`}>
@@ -167,11 +180,12 @@ export default function AdminProfitLive({ userId, accounts, appDays = 30, liveTi
             <Tile label={copy('รับชำระ', 'Payments received')} value={f.money(m.revenue.gross)} detail={copy(`${f.count(m.revenue.payments)} รายการ · คืนเงิน ${f.money(m.revenue.refunds)}`, `${f.count(m.revenue.payments)} payments · refunds ${f.money(m.revenue.refunds)}`)}
               change={<ChangeChip item={m.comparison.gross} copy={copy} percent={f.percent} />} />
             <Tile label={copy('ค่าธรรมเนียม Stripe', 'Stripe fees')} value={f.money(m.revenue.fees)} detail={m.revenue.feesSource === 'estimate' ? copy('ประมาณจากอัตราบัตรไทย', 'Estimated from the Thai card rate') : copy(`รับสุทธิ ${f.money(m.revenue.net)}`, `Net ${f.money(m.revenue.net)}`)} />
-            <Tile label={copy('ค่า AI', 'AI cost')} value={f.money(m.ai.thb?.total)} detail={copy(`${f.usd(m.ai.usd.total + m.ai.usd.reportNotes)} · ${f.count(m.ai.requests)} ข้อความ`, `${f.usd(m.ai.usd.total + m.ai.usd.reportNotes)} · ${f.count(m.ai.requests)} requests`)}
+            <Tile label={real ? copy('ค่า AI จริง', 'Real AI cost') : copy('ค่า AI', 'AI cost')} value={f.money(plus(m.ai.thb?.total))}
+              detail={`${copy(`${f.usd(m.ai.usd.total + m.ai.usd.reportNotes + (real?.differenceMicro ?? 0))} · ${f.count(m.ai.requests)} ข้อความ`, `${f.usd(m.ai.usd.total + m.ai.usd.reportNotes + (real?.differenceMicro ?? 0))} · ${f.count(m.ai.requests)} requests`)}${aiDetail ? `\n${aiDetail}` : ''}`}
               change={<ChangeChip item={m.comparison.aiThb} copy={copy} percent={f.percent} />} />
-            <Tile label={copy('กำไรก่อนค่าใช้จ่ายคงที่', 'Contribution')} value={f.money(m.profit.contribution)} detail={copy('รับสุทธิ − ค่าธรรมเนียม − ค่า AI', 'Net − fees − AI')}
+            <Tile label={copy('กำไรก่อนค่าใช้จ่ายคงที่', 'Contribution')} value={f.money(minus(m.profit.contribution))} detail={copy('รับสุทธิ − ค่าธรรมเนียม − ค่า AI', 'Net − fees − AI')}
               change={<ChangeChip item={m.comparison.contribution} copy={copy} percent={f.percent} />} />
-            <Tile label={copy('กำไรประมาณ', 'Estimated profit')} value={f.money(m.profit.operating)}
+            <Tile label={real ? copy('กำไรจริง', 'Real profit') : copy('กำไรประมาณ', 'Estimated profit')} value={f.money(minus(m.profit.operating))}
               detail={copy(`อัตรากำไร ${f.percent(m.profit.marginBp)} · คุ้มทุนที่สมาชิก ${m.profit.breakEvenMembers === null ? f.unknown : `${f.count(m.profit.breakEvenMembers)} คน`}`, `Margin ${f.percent(m.profit.marginBp)} · break-even at ${m.profit.breakEvenMembers === null ? f.unknown : `${f.count(m.profit.breakEvenMembers)} members`}`)}
               change={<ChangeChip item={m.comparison.operating} copy={copy} percent={f.percent} />} />
           </div>

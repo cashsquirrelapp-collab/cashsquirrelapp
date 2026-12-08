@@ -26,6 +26,14 @@ export interface CreditStatus {
   status: 'ok' | 'watch' | 'low' | 'out' | 'unknown';
   /** Billing answers from this provider in the last 24 hours. */
   issues: { issue: string; times: number; lastAt: string }[];
+  /** Where the spend comes from (owner, 2026-12-08: real figures, not the app's estimate). provider = the provider's own
+   * cost report up to `through`, then the app's measured spend for the hours after it (`gapMicro`); app = the app's
+   * measured spend only, with the reason: no_api (the provider offers none: Google), no_key (the admin key is not set),
+   * failed (the report could not be read just now). */
+  source?: { kind: 'provider'; through: string | null; gapMicro: number; appSameWindowMicro: number | null }
+    | { kind: 'app'; reason: 'no_api' | 'no_key' | 'failed' };
+  /** Each top-up recorded, newest first: when, how much was added, and the balance right after it. */
+  topUps?: { at: string; addedMicro: number; balanceMicro: number }[];
 }
 export interface AiCreditSnapshot {
   generatedAt: string;

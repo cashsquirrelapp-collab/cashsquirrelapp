@@ -7,6 +7,7 @@ import { loadCostSettings } from '../services/adminProfitReportRun.js';
 import { issueAlerts, loadCreditSnapshot, lowAlerts, type BillingIssue } from '../services/aiCredit.js';
 import { ownerDeliveryDeps } from '../services/ownerAlerts.js';
 import { sendCreditAlerts } from '../services/aiCredit.js';
+import { anthropicSpendReader } from '../services/anthropicCost.js';
 
 // Every day at 08:00 Bangkok (owner, 2026-10-25: warn before the AI credit runs out, not after): a provider with less than
 // a week left at the recent pace, past its recorded balance, or that answered with a billing problem in the last 24 hours
@@ -23,7 +24,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const rate4 = (await loadCostSettings(db).catch(() => null))?.settings.rate4 ?? null;
   let snapshot;
   try {
-    snapshot = await loadCreditSnapshot(db, now, { rate4, dailyCapUsd: settings.dailyCostCapUsd, payingMembers: null, proTokens: settings.proTokensPerCycle, tokenUsd: settings.tokenUsd });
+    snapshot = await loadCreditSnapshot(db, now, { rate4, dailyCapUsd: settings.dailyCostCapUsd, payingMembers: null, proTokens: settings.proTokensPerCycle, tokenUsd: settings.tokenUsd, anthropicSpend: anthropicSpendReader() });
   } catch (error) {
     // Before its SQL runs there is nothing to check: skipped, not failed.
     res.json({ reason: (error as Error).message, skipped: 1 });

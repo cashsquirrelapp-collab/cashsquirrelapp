@@ -27,7 +27,7 @@ test('levels: the owner by verified email and admin role; any other admin is the
   assert.equal(isOwnerAccount({ email: OWNER_EMAIL, email_confirmed_at: confirmed }), true);
   // The team's sections never include money, rights or tokens.
   for (const view of ['overview', 'revenue', 'profit', 'operations', 'team']) assert.equal((TEAM_ADMIN_VIEWS as readonly string[]).includes(view), false, view);
-  assert.deepEqual([...TEAM_ADMIN_VIEWS], ['activity', 'product', 'customers', 'onboarding', 'feedback', 'broadcast']);
+  assert.deepEqual([...TEAM_ADMIN_VIEWS], ['activity', 'line', 'product', 'customers', 'onboarding', 'feedback', 'broadcast']);
 });
 
 test('withoutMoney: every money figure goes, counts and plans stay', () => {

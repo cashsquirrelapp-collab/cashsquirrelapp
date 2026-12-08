@@ -13,6 +13,10 @@ export const adminAiCreditApi = {
   save(account: string, body: { provider: CreditProvider; balanceUsd: number; note?: string }) {
     return apiJson<AiCreditSnapshot>('/api/admin-ai-credit', { method: 'POST', body: JSON.stringify(body), headers: { 'X-Account-ID': account } }).then(checked);
   },
+  /** A top-up: only the amount added (dollars); the server adds it to what is left now. */
+  topUp(account: string, body: { provider: CreditProvider; topUpUsd: number }) {
+    return apiJson<AiCreditSnapshot>('/api/admin-ai-credit', { method: 'POST', body: JSON.stringify(body), headers: { 'X-Account-ID': account } }).then(checked);
+  },
   /** The owner's button: Claude answers every เลขา message instead of Gemini (on), or Gemini again (off). */
   setSmartForLight(account: string, on: boolean) {
     return apiJson<AiCreditSnapshot>('/api/admin-ai-credit', { method: 'POST', body: JSON.stringify({ smartForLight: on }), headers: { 'X-Account-ID': account } }).then(checked);

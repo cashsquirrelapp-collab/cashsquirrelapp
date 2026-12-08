@@ -14,7 +14,7 @@ const snapshot = { jobs: [], expenses: [], goals: [], invoices: [], settings: { 
 const versions = { cashflow_jobs: {}, cashflow_expenses: {}, cashflow_goals: {}, cashflow_invoices: {}, cashflow_documents: { settings: 1 } };
 const analytics = {
   range: 30, fromDate: '2026-09-23', toDate: '2026-10-22', generatedAt: '2026-10-22T03:00:00Z', liveSignature: 'one',
-  totals: { accounts: 12, newAccounts: 5, activeUsers: 6, previousActiveUsers: 4, pageViews: 300, proAccounts: 2, paidProAccounts: 1, trialAccounts: 3, freeAccounts: 7, revenue: 17700, previousRevenue: 0, payments: 1 },
+  totals: { accounts: 12, newAccounts: 5, activeUsers: 6, previousActiveUsers: 4, pageViews: 300, proAccounts: 2, paidProAccounts: 1, trialAccounts: 3, freeAccounts: 7, revenue: 17700, previousRevenue: 0, payments: 1, paymentCount: 1, conversionRate: 1 / 12, averageRevenuePerPayer: 17700 },
   daily: [], features: [], personas: [], payments: [],
   accounts: [
     { userId: member, publicId: 'SQ-0000000002', displayName: 'ลูกค้าตัวอย่าง', createdAt: '2026-09-01T00:00:00Z', persona: 'freelance', jobTypes: [], planStatus: 'pro', plan: 'pro_monthly', currentPeriodEnd: null, totalSpent: 17700, paymentCount: 1, lastPaymentAt: null, activeDays: 12, pageViews: 240, lastSeenAt: '2026-10-21T03:00:00Z', topFeatures: [] },
@@ -86,7 +86,8 @@ async function open(page: Page, width: number) {
   await page.route('**/api/admin-profit-live?*', route => { server.calls++; return route.fulfill({ json: profit(server.ai) }); });
   // Registered last: Playwright asks the newest route first.
   await page.route('**/api/admin-ai-credit', route => {
-    if (route.request().method() === 'POST') { const body = route.request().postDataJSON(); server.saved.push(body); server.balance = body.balanceUsd; }
+    // A top-up adds to the $5 left (owner, 2026-12-08); a correction sets the balance.
+    if (route.request().method() === 'POST') { const body = route.request().postDataJSON(); server.saved.push(body); server.balance = body.balanceUsd ?? 5 + body.topUpUsd; }
     return route.fulfill({ json: credit(server.balance) });
   });
   await page.route('**/api/admin-member-rounds', route => {
@@ -172,12 +173,57 @@ test('AI credit: days left and what to top up per provider; a recorded balance c
   await expect(creditPart).toContainText('ถ้าสมาชิกที่จ่ายเงินทั้ง 1 คนใช้เต็มโควตา: $2.50 (฿84)');
   expect(await textOverlapIssues(page)).toEqual([]);
   await page.screenshot({ path: test.info().outputPath('ai-credit.png') });
-  await claude.getByLabel('บันทึกยอดคงเหลือจากหน้า console (ดอลลาร์)').fill('40');
-  await claude.getByLabel('หมายเหตุ').fill('เติม $35');
-  await claude.getByRole('button', { name: 'บันทึก' }).click();
+  // Only the amount added is typed (owner, 2026-12-08: "ไม่ต้องมาให้กูกรอกเอง"): the server adds it to what is left.
+  await claude.getByLabel('เติมเงินแล้ว บันทึกยอดที่เติม (ดอลลาร์)').fill('35');
+  await claude.getByRole('button', { name: 'บันทึกยอดที่เติม' }).click();
   await expect(claude).toContainText('พอใช้');
-  expect(server.saved).toEqual([{ provider: 'anthropic', balanceUsd: 40, note: 'เติม $35' }]);
+  await expect(claude.getByRole('status')).toHaveText('บันทึกยอดที่เติม $35.00 แล้ว');
+  expect(server.saved).toEqual([{ provider: 'anthropic', topUpUsd: 35 }]);
+  // A wrong-looking balance can still be corrected by hand, tucked away under the top-up.
+  await claude.getByText('ยอดไม่ตรงกับหน้า console แก้ยอดคงเหลือ').click();
+  await claude.getByLabel('ยอดคงเหลือในหน้า console (ดอลลาร์)').fill('38');
+  await claude.getByRole('button', { name: 'แก้ยอด', exact: true }).click();
+  await expect(claude.getByRole('status')).toHaveText('แก้ยอดคงเหลือแล้ว');
+  expect(server.saved).toEqual([{ provider: 'anthropic', topUpUsd: 35 }, { provider: 'anthropic', balanceUsd: 38, note: 'แก้ยอดตามหน้า console' }]);
+  await claude.getByLabel('เติมเงินแล้ว บันทึกยอดที่เติม (ดอลลาร์)').fill('0');
+  await claude.getByRole('button', { name: 'บันทึกยอดที่เติม' }).click();
+  await expect(claude.getByRole('alert')).toHaveText('กรอกยอดที่เติมเป็นดอลลาร์ เช่น 25');
+  expect(server.saved).toHaveLength(2);
   await expect(page.getByRole('alert').filter({ hasText: 'เหลือใช้ได้อีกราว' })).toHaveCount(1, { timeout: 1000 }).catch(() => undefined);
+});
+
+test('AI credit and profit from Anthropic’s own figures: the real balance, the rounds and the real profit', async ({ page }) => {
+  const server = await open(page, 1440);
+  const real = () => {
+    const base = credit(null);
+    return { ...base, providers: [
+      { ...base.providers[0], status: 'ok', remainingMicro: 899_000_000, runwayDays: 60, topUpMicro: 0, recorded: { balanceMicro: 900_000_000, at: '2026-10-20T03:00:00Z', note: 'topup:900.0000' }, spentSinceMicro: 1_000_000,
+        topUps: [{ at: '2026-10-20T03:00:00Z', addedMicro: 900_000_000, balanceMicro: 900_000_000 }],
+        source: { kind: 'provider', through: '2026-10-21T20:00:00Z', gapMicro: 250_000, appSameWindowMicro: 700_000 } },
+      { ...base.providers[1], source: { kind: 'app', reason: 'no_api' } },
+    ] };
+  };
+  await page.route('**/api/admin-ai-credit', route => route.fulfill({ json: real() }));
+  // Anthropic says Claude cost $0.10 more than the app counted this month: ฿3.35 at 33.50.
+  await page.route('**/api/admin-profit-live?*', route => { server.calls++; return route.fulfill({ json: { ...profit(server.ai), realAi: { kind: 'provider', through: '2026-10-21T20:00:00Z', reportedMicro: 330_000, appMicro: 230_000, differenceMicro: 100_000 } } }); });
+  await page.reload();
+  await page.getByTestId('admin-group-money').click();
+  await page.getByRole('navigation', { name: 'หัวข้อย่อย' }).getByRole('button', { name: 'กำไรและต้นทุน AI' }).click();
+  const claude = page.getByTestId('credit-anthropic');
+  await expect(claude).toContainText('เครดิตคงเหลือ');
+  await expect(claude).not.toContainText('โดยประมาณ');
+  await expect(claude).toContainText('$899.00');
+  await expect(page.getByTestId('credit-source-anthropic')).toContainText('ค่าใช้จ่ายจริงจาก Anthropic ถึง');
+  await expect(page.getByTestId('credit-source-anthropic')).toContainText('รวมกับที่แอปนับหลังจากนั้น $0.25 · ช่วงเดียวกันแอปนับได้ $0.70');
+  await expect(claude.getByRole('list', { name: 'รอบที่เติม' })).toContainText('เติม $900.00 · ยอดหลังเติม $900.00');
+  await expect(page.getByTestId('credit-source-google')).toContainText('Google ไม่มีช่องให้แอปอ่านยอดจริง');
+  const panel = page.getByRole('region', { name: 'กำไรและต้นทุน AI' });
+  await expect(panel).toContainText('ค่า AI จริง');
+  await expect(panel.getByText('฿16.75', { exact: true }).first()).toBeVisible(); // ฿13.40 + ฿3.35
+  await expect(panel).toContainText('ค่า Claude จริงจาก Anthropic ถึง');
+  await expect(panel).toContainText('กำไรจริง');
+  expect(await textOverlapIssues(page)).toEqual([]);
+  await page.screenshot({ path: test.info().outputPath('ai-credit-real.png'), fullPage: true });
 });
 
 // The owner's button (2026-11-12: "ถ้ากูไม่กด มึงห้ามสลับนะ แต่ถ้ากูกด มึงสามารถสลับต่อเนื่องได้เลย"): Gemini out, the

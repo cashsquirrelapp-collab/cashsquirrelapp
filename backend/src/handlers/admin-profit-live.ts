@@ -10,6 +10,8 @@ import { requireUser } from '../security/session.js';
 import { bangkokMonth, microUsd } from '../services/adminProfitReport.js';
 import { buildReport } from '../services/adminProfitReportRun.js';
 import type { AdminProfitLive } from '../../../shared/adminProfit.js';
+import { measuredSpend, reportEnd } from '../services/aiCredit.js';
+import { anthropicSpendReader, spendBetween } from '../services/anthropicCost.js';
 
 // The admin page's live profit and AI cost (owner, 2026-10-25: "คำนวณต้นทุน AI ... แบบเรียลไทม์ ... เหมือนของ
 // Stripe"). The same engine as the monthly LINE report (adminProfitReport.ts), worked out on request for this
@@ -33,6 +35,25 @@ export async function loadTodayAi(db: Db, now: Date, capUsd: number): Promise<Ad
   return null;
 }
 
+/** Anthropic's own figure for the month so far against the app's count for Claude over the same hours. */
+export async function loadRealAi(db: Db, month: string, now: Date, read = anthropicSpendReader()): Promise<NonNullable<AdminProfitLive['realAi']>> {
+  if (!read) return { kind: 'app', reason: 'no_key' };
+  const start = new Date(`${month}-01T00:00:00+07:00`);
+  const [year, number] = month.split('-').map(Number);
+  const next = new Date(`${number === 12 ? year + 1 : year}-${String(number === 12 ? 1 : number + 1).padStart(2, '0')}-01T00:00:00+07:00`);
+  const end = new Date(Math.min(next.getTime(), now.getTime()));
+  try {
+    const reported = await read(start, end);
+    const through = reportEnd(reported, end);
+    if (!through || through <= start) return { kind: 'provider', through: null, reportedMicro: 0, appMicro: 0, differenceMicro: 0 };
+    const reportedMicro = spendBetween(reported, start, through);
+    const appMicro = await measuredSpend(db, start, through, 'anthropic');
+    return { kind: 'provider', through: through.toISOString(), reportedMicro, appMicro, differenceMicro: reportedMicro - appMicro };
+  } catch {
+    return { kind: 'app', reason: 'failed' };
+  }
+}
+
 export default withGuard(async (req, res) => {
   if (req.method !== 'GET') throw new HttpError(405, 'Method not allowed');
   const user = await requireUser(req, res);
@@ -53,6 +74,7 @@ export default withGuard(async (req, res) => {
   const body: AdminProfitLive = {
     month, live, generatedAt: now.toISOString(), metrics: built.metrics, accounts: built.accounts, settings: built.settings,
     today: live ? await loadTodayAi(db, now, settings.dailyCostCapUsd).catch(() => null) : null,
+    realAi: await loadRealAi(db, month, now),
   };
   res.setHeader('Cache-Control', 'no-store');
   res.status(200).json(body);

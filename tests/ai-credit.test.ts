@@ -63,7 +63,7 @@ test('the owner hears once a day per problem; the messages are formal and say wh
   assert.match(pushed[0], /^แจ้งเตือนเครดิต AI\nClaude \(Anthropic\) แจ้งว่าเครดิตไม่พอแล้ว/);
   assert.match(issueAlertText('gemini_quota'), /ใช้เกินโควตาของบัญชีแล้ว/);
   const low = creditStatus({ provider: 'anthropic', now: NOW, record: record('20'), spentSinceMicro: 15_000_000, days: days(1_000_000), issues: [] });
-  assert.equal(lowAlertText(low, 335_000), 'แจ้งเตือนเครดิต AI\nClaude (Anthropic) เหลือประมาณ $5.00 (฿168) ใช้ได้อีกราว 5 วัน (ถึงประมาณ 30 ต.ค. 2569)\nควรเติมอย่างน้อย $34.00 (฿1,139) เพื่อให้พอใช้ 30 วัน\nเติมได้ที่ console.anthropic.com แล้วบันทึกยอดใหม่ในหน้าแอดมิน');
+  assert.equal(lowAlertText(low, 335_000), 'แจ้งเตือนเครดิต AI\nClaude (Anthropic) เหลือประมาณ $5.00 (฿168) ใช้ได้อีกราว 5 วัน (ถึงประมาณ 30 ต.ค. 2569)\nควรเติมอย่างน้อย $34.00 (฿1,139) เพื่อให้พอใช้ 30 วัน\nเติมได้ที่ console.anthropic.com แล้วบันทึกยอดที่เติมในหน้าแอดมิน');
   assert.equal(lowAlertText({ ...low, status: 'watch' }, 335_000), null, 'two weeks left: no message yet');
   for (const text of pushed) assert.doesNotMatch(text, /ค้าบ|นะคะ|จ้า/);
 });

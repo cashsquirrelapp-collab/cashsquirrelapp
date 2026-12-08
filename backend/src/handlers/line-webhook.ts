@@ -294,6 +294,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // The last LINE visit, at most once a day, beside the answer: what เลขาทักก่อน reads (services/lineReengage.ts).
         const seen = event.source?.type === 'user' && (event.type === 'message' || event.type === 'postback')
           ? import('../services/lineReengage.js').then(module => module.stampLineSeen(event.source?.userId)).catch(() => undefined) : undefined;
+        // One row per message, tap, follow or unfollow for the admin's LINE view (services/lineActivity.ts), beside the answer.
+        const counted = import('../services/lineActivity.js').then(module => module.recordLineEvent(event)).catch(() => undefined);
         try {
         // A new friend: what Krarok is and how to connect, once per follow; someone already linked gets nothing extra.
         if (event.type === 'follow') { await answerFollow(event, accessToken); return; }
@@ -435,7 +437,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           ? [{ type: 'text', text: 'ไม่พบรหัสเชื่อมต่อที่ตรงกันครับ ไปที่หน้าตั้งค่าในแอปกระรอกตุนเงิน > เชื่อมต่อ LINE เพื่อรับรหัสใหม่ แล้วส่งรหัสนั้นมาที่นี่ครับ' }]
           : connectFirstFor(messageText));
         await complete();
-        } finally { await seen; }
+        } finally { await Promise.all([seen, counted]); }
       }))
     );
 

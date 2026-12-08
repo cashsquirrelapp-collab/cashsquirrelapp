@@ -156,7 +156,7 @@ function AccountDetail({ account, data, copy, lang, locale, now }: { account: Ac
 
 
 /** The Google profile picture an account signed in with; the first letter of its name when there is none or it fails. */
-function Avatar({ name, url, className }: { name: string; url?: string | null; className: string }) {
+export function Avatar({ name, url, className }: { name: string; url?: string | null; className: string }) {
   const [broken, setBroken] = useState(false);
   useEffect(() => setBroken(false), [url]);
   return (

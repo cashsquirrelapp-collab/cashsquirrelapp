@@ -1,6 +1,7 @@
 import type { AdminBroadcastResponse, BroadcastNotice } from '../../../shared/broadcast';
 import type { AdminActivitySummary } from '../../../shared/userActivity';
 import type { SignupFeed } from '../../../shared/signupFeed';
+import type { LineActivitySummary } from '../../../shared/lineActivity';
 import type { AnalyticsRange } from '../../../shared/adminAnalytics';
 import { apiJson } from './api';
 
@@ -41,5 +42,9 @@ export const adminActivityApi = {
   },
   summary(account: string, range: AnalyticsRange, signal?: AbortSignal) {
     return apiJson<AdminActivitySummary>(`/api/admin-activity?range=${range}`, { signal, headers: { 'X-Account-ID': account } });
+  },
+  /** ผู้ใช้ LINE: who uses กระรอก in LINE, how much and what they send (counts only, never the words). */
+  line(account: string, range: AnalyticsRange, signal?: AbortSignal) {
+    return apiJson<LineActivitySummary>(`/api/admin-activity?line=1&range=${range}`, { signal, headers: { 'X-Account-ID': account } });
   },
 };

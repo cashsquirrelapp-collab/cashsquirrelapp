@@ -56,16 +56,28 @@ const AdminDashboardPhone = lazy(() => import('./AdminDashboardPhone'));
 const AdminPaymentReadiness = lazy(() => import('./AdminPaymentReadiness'));
 const AdminActivity = lazy(() => import('./AdminActivity'));
 const AdminRegulars = lazy(() => import('./AdminRegulars'));
+const AdminLineActivity = lazy(() => import('./AdminLineActivity'));
 const AdminBroadcast = lazy(() => import('./AdminBroadcast'));
 const AdminTeamTokens = lazy(() => import('./AdminTeamTokens'));
 
-type View = 'overview' | 'activity' | 'regulars' | 'product' | 'revenue' | 'profit' | 'customers' | 'onboarding' | 'feedback' | 'broadcast' | 'operations' | 'team';
+type View = 'overview' | 'activity' | 'line' | 'regulars' | 'product' | 'revenue' | 'profit' | 'customers' | 'onboarding' | 'feedback' | 'broadcast' | 'operations' | 'team';
 /** What each level opens (owner, 2026-11-04): a team admin never sees revenue, profit and AI cost, or the overview. */
 export const viewsFor = (level: 'owner' | 'admin'): readonly View[] => level === 'owner'
-  ? ['overview', 'activity', 'regulars', 'product', 'revenue', 'profit', 'customers', 'onboarding', 'feedback', 'broadcast', 'team', 'operations']
+  ? ['overview', 'activity', 'line', 'regulars', 'onboarding', 'product', 'revenue', 'profit', 'feedback', 'broadcast', 'customers', 'team', 'operations']
   : TEAM_ADMIN_VIEWS;
 /** ?view= opens a section straight away: the LINE alerts link to feedback and broadcast (owner, 2026-10-27 and 2026-11-03). */
-const LINKED_VIEWS: View[] = ['feedback', 'broadcast', 'activity'];
+const LINKED_VIEWS: View[] = ['feedback', 'broadcast', 'activity', 'line'];
+/** Five groups, each with its own sections (owner, 2026-12-08: "หลังบ้านกูรู้สึกว่ามันรก ... ตรงไหนที่มันสามารถอยู่รวมกันได้
+ *  ก็ให้มันอยู่"). A group shows only the sections the level opens; one with a single section has no second row. */
+type Group = 'overview' | 'users' | 'money' | 'messages' | 'accounts';
+const GROUPS: { key: Group; views: View[] }[] = [
+  { key: 'overview', views: ['overview'] },
+  { key: 'users', views: ['activity', 'line', 'regulars', 'onboarding', 'product'] },
+  { key: 'money', views: ['revenue', 'profit'] },
+  { key: 'messages', views: ['feedback', 'broadcast'] },
+  { key: 'accounts', views: ['customers', 'team', 'operations'] },
+];
+const groupOf = (view: View): Group => GROUPS.find(group => group.views.includes(view))?.key ?? 'overview';
 type OperationsPanel = 'users' | 'groups' | null;
 
 const surface = uiSurface;
@@ -347,6 +359,8 @@ export default function AdminDashboard({ userId, level = 'owner', triggerConfirm
   const allViews: { key: View; label: string; icon: LucideIcon }[] = [
     { key: 'overview', label: copy('ภาพรวม', 'Overview'), icon: BarChart3 },
     { key: 'activity', label: copy('ผู้ใช้งาน', 'User activity'), icon: UserRoundCheck },
+    // ผู้ใช้ LINE (owner, 2026-12-08): each person in LINE, how often and what they send.
+    { key: 'line', label: copy('ผู้ใช้ LINE', 'LINE users'), icon: MessageSquare },
     // ผู้ใช้ประจำ (owner, 2026-11-10): who keeps coming back, with their email; the owner only.
     { key: 'regulars', label: copy('ผู้ใช้ประจำ', 'Regulars'), icon: Repeat },
     { key: 'product', label: copy('การใช้ฟีเจอร์', 'Product usage'), icon: Activity },
@@ -360,6 +374,38 @@ export default function AdminDashboard({ userId, level = 'owner', triggerConfirm
     { key: 'operations', label: copy('จัดการระบบ', 'Operations'), icon: BriefcaseBusiness },
   ];
   const views = allowedViews.map(key => allViews.find(item => item.key === key)!).filter(Boolean);
+  const groupLabels: Record<Group, string> = {
+    overview: copy('ภาพรวม', 'Overview'), users: copy('ผู้ใช้', 'Users'), money: copy('เงินและ AI', 'Money and AI'),
+    messages: copy('ข้อความ', 'Messages'), accounts: copy('บัญชีและทีม', 'Accounts and team'),
+  };
+  const groups = GROUPS.map(group => ({ ...group, views: group.views.filter(key => allowedViews.includes(key)) })).filter(group => group.views.length);
+  const currentGroup = groups.find(group => group.key === groupOf(view)) ?? groups[0];
+  const subViews = views.filter(item => currentGroup.views.includes(item.key));
+  // Each group reopens on the section last used in it.
+  const [lastIn, setLastIn] = useState<Partial<Record<Group, View>>>({});
+  const openGroup = (key: Group) => {
+    const group = groups.find(item => item.key === key);
+    if (!group) return;
+    const last = lastIn[key];
+    setView(last && group.views.includes(last) ? last : group.views[0]);
+  };
+  useEffect(() => { setLastIn(current => current[groupOf(view)] === view ? current : { ...current, [groupOf(view)]: view }); }, [view]);
+  const waitingBadge = !!feedbackWaiting && (
+    <span className="ml-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#E65F2B] px-1 text-[10.5px] font-bold leading-none text-white" aria-hidden="true"
+      title={copy(`รอตอบ ${feedbackWaiting} เรื่อง`, `${feedbackWaiting} waiting`)}>{feedbackWaiting > 99 ? '99+' : feedbackWaiting}</span>
+  );
+  const ownerTools = isOwner && (
+    <section className={`${surface} p-5`} aria-label={copy('เครื่องมือทดสอบ', 'Test tools')}>
+      <h2 className="text-[15px] font-semibold">{copy('เครื่องมือทดสอบ', 'Test tools')}</h2>
+      <p className="mt-1 text-xs leading-relaxed text-brand-muted">{copy('ดูสิ่งที่ลูกค้าเห็น โดยไม่เปลี่ยนข้อมูลจริง', 'See what customers see, without changing real data')}</p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {onPreviewGuide && <button type="button" className={secondary} onClick={onPreviewGuide} data-testid="admin-guide-preview"><ListChecks size={16} />{copy('ดูคู่มือเริ่มใช้ Pro', 'Replay the Pro guide')}</button>}
+        <button type="button" className={secondary} onClick={sendSamples} disabled={samplesBusy} data-testid="admin-line-samples"
+          title={copy('ข้อความตัวอย่างที่ลูกค้า Pro ได้รับ จากข้อมูลตัวอย่าง ส่งเข้า LINE ที่เชื่อมกับบัญชีนี้', 'The messages a Pro customer receives, from sample data, to the LINE linked to this account')}>
+          <Send size={16} />{samplesBusy ? copy('กำลังส่ง…', 'Sending…') : copy('ส่งการ์ด LINE ตัวอย่าง', 'Send sample LINE cards')}</button>
+      </div>
+    </section>
+  );
 
   const bestFeature = data?.features.find(feature => feature.activeUsers > 0);
   const upgradeFeature = data?.features.filter(feature => feature.key !== 'plans' && feature.freeUsers > 0).sort((a, b) => b.freeUsers - a.freeUsers)[0];
@@ -380,10 +426,8 @@ export default function AdminDashboard({ userId, level = 'owner', triggerConfirm
       {/* keepTitle: on iPads the owner's buttons used to squeeze the title into one letter a line; now they move under it. */}
       <PageHeader page="adminDashboard" id="admin-dashboard-title" keepTitle>
         <div className="flex flex-wrap items-center justify-end gap-2">
-        {onPreviewGuide && <button type="button" className={secondary} onClick={onPreviewGuide} data-testid="admin-guide-preview"><ListChecks size={16} />{copy('ดูคู่มือเริ่มใช้ Pro', 'Replay the Pro guide')}</button>}
-        {isOwner && <button type="button" className={secondary} onClick={sendSamples} disabled={samplesBusy} data-testid="admin-line-samples"
-          title={copy('ข้อความตัวอย่างที่ลูกค้า Pro ได้รับ จากข้อมูลตัวอย่าง ส่งเข้า LINE ที่เชื่อมกับบัญชีนี้', 'The messages a Pro customer receives, from sample data, to the LINE linked to this account')}>
-          <Send size={16} />{samplesBusy ? copy('กำลังส่ง…', 'Sending…') : copy('ส่งการ์ด LINE ตัวอย่าง', 'Send sample LINE cards')}</button>}
+        {/* The owner's test buttons live in บัญชีและทีม › จัดการระบบ; a team admin keeps the guide here. */}
+        {!isOwner && onPreviewGuide && <button type="button" className={secondary} onClick={onPreviewGuide} data-testid="admin-guide-preview"><ListChecks size={16} />{copy('ดูคู่มือเริ่มใช้ Pro', 'Replay the Pro guide')}</button>}
         {view !== 'feedback' && view !== 'profit' && view !== 'broadcast' && view !== 'team' && <div className="flex flex-wrap items-center gap-2">
           <select className="ui-input !w-auto" aria-label={copy('เลือกช่วงเวลา', 'Select date range')} value={range} onChange={event => setRange(Number(event.target.value) as AnalyticsRange)}>
             {([7, 30, 90] as AnalyticsRange[]).map(days => <option key={days} value={days}>{copy(`${days} วันล่าสุด`, `Last ${days} days`)}</option>)}
@@ -398,23 +442,30 @@ export default function AdminDashboard({ userId, level = 'owner', triggerConfirm
 
       <div className="overflow-x-auto border-b border-brand-border">
         <nav className="flex min-w-max gap-1" aria-label={copy('หมวดการวิเคราะห์', 'Analytics sections')}>
-          {views.map(item => <button key={item.key} type="button" onClick={() => setView(item.key)} className={`${tabButton} ${view === item.key ? 'border-brand-blue-acc text-brand-blue-acc' : 'border-transparent text-brand-muted hover:text-brand-text'}`} aria-current={view === item.key ? 'page' : undefined}>{item.label}{item.key === 'feedback' && !!feedbackWaiting && (
-            <span className="ml-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#E65F2B] px-1 text-[10.5px] font-bold leading-none text-white" aria-hidden="true"
-              title={copy(`รอตอบ ${feedbackWaiting} เรื่อง`, `${feedbackWaiting} waiting`)}>{feedbackWaiting > 99 ? '99+' : feedbackWaiting}</span>
-          )}</button>)}
+          {groups.map(group => <button key={group.key} type="button" onClick={() => openGroup(group.key)} data-testid={`admin-group-${group.key}`}
+            className={`${tabButton} ${currentGroup.key === group.key ? 'border-brand-blue-acc text-brand-blue-acc' : 'border-transparent text-brand-muted hover:text-brand-text'}`}
+            aria-current={currentGroup.key === group.key ? 'true' : undefined}>{groupLabels[group.key]}{group.key === 'messages' && waitingBadge}</button>)}
         </nav>
       </div>
+      {subViews.length > 1 && (
+        <nav className="-mt-2 flex flex-wrap gap-1.5" aria-label={copy('หัวข้อย่อย', 'Sub-sections')}>
+          {subViews.map(item => <button key={item.key} type="button" onClick={() => setView(item.key)} aria-current={view === item.key ? 'page' : undefined}
+            className={`inline-flex items-center rounded-full px-3.5 py-1.5 text-[13px] font-medium leading-[1.45] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue-acc ${view === item.key ? 'bg-brand-text text-brand-white' : 'bg-brand-faint text-brand-muted hover:text-brand-text'}`}>
+            {item.label}{item.key === 'feedback' && waitingBadge}</button>)}
+        </nav>
+      )}
 
       {view === 'team' && isOwner && <Suspense fallback={<div className={`${surface} p-6`}><SkeletonBlock className="h-5 w-48" /><SkeletonBlock className="mt-5 h-44 w-full" /></div>}><AdminTeamTokens userId={userId} triggerConfirm={triggerConfirm} language={language} /></Suspense>}
       {(view === 'overview' || view === 'revenue') && <Suspense fallback={null}><AdminPaymentReadiness userId={userId} triggerConfirm={triggerConfirm} /></Suspense>}
       {(view === 'overview' || view === 'revenue') && <Suspense fallback={null}><AdminStripeFinance userId={userId} range={range} revision={revision} liveTick={liveTick} detailed={view === 'revenue'} onViewDetails={() => setView('revenue')} /></Suspense>}
       {view === 'feedback' && <Suspense fallback={<div className={`${surface} p-6`}><SkeletonBlock className="h-5 w-48" /><SkeletonBlock className="mt-5 h-44 w-full" /></div>}><AdminFeedbackInbox userId={userId} /></Suspense>}
       {view === 'activity' && <Suspense fallback={<div className={`${surface} p-6`}><SkeletonBlock className="h-5 w-48" /><SkeletonBlock className="mt-5 h-44 w-full" /></div>}><AdminActivity userId={userId} range={range} revision={revision} language={language} /></Suspense>}
+      {view === 'line' && <Suspense fallback={<div className={`${surface} p-6`}><SkeletonBlock className="h-5 w-48" /><SkeletonBlock className="mt-5 h-44 w-full" /></div>}><AdminLineActivity userId={userId} range={range} revision={revision} language={language} /></Suspense>}
       {view === 'regulars' && isOwner && <Suspense fallback={<div className={`${surface} p-6`}><SkeletonBlock className="h-5 w-48" /><SkeletonBlock className="mt-5 h-44 w-full" /></div>}><AdminRegulars userId={userId} range={range} accounts={data?.accounts} revision={revision} language={language} /></Suspense>}
       {view === 'broadcast' && <Suspense fallback={<div className={`${surface} p-6`}><SkeletonBlock className="h-5 w-48" /><SkeletonBlock className="mt-5 h-44 w-full" /></div>}><AdminBroadcast userId={userId} triggerConfirm={triggerConfirm} language={language} onOpenFeedback={() => setView('feedback')} owner={isOwner} /></Suspense>}
       {view === 'profit' && <Suspense fallback={null}><AdminProfitLive userId={userId} accounts={data?.accounts} appDays={range} liveTick={liveTick} revision={revision} /></Suspense>}
-      {!['feedback', 'profit', 'activity', 'broadcast', 'team'].includes(view) && error && <div role="alert" className="rounded-2xl border border-red-300/60 bg-red-50 p-4 text-sm text-red-700 dark:bg-red-950/20 dark:text-red-300">{error}</div>}
-      {!['feedback', 'profit', 'activity', 'broadcast', 'team', 'regulars'].includes(view) && (loading && !data ? <AnalyticsSkeleton /> : data && (
+      {!['feedback', 'profit', 'activity', 'line', 'broadcast', 'team'].includes(view) && error && <div role="alert" className="rounded-2xl border border-red-300/60 bg-red-50 p-4 text-sm text-red-700 dark:bg-red-950/20 dark:text-red-300">{error}</div>}
+      {!['feedback', 'profit', 'activity', 'line', 'broadcast', 'team', 'regulars'].includes(view) && (loading && !data ? <AnalyticsSkeleton /> : data && (
         <>
           {view === 'overview' && (
             <div className="space-y-4">
@@ -496,6 +547,7 @@ export default function AdminDashboard({ userId, level = 'owner', triggerConfirm
 
           {view === 'operations' && (
             <div className="space-y-4">
+              {ownerTools}
               <div className="grid gap-4 md:grid-cols-2"><button type="button" onClick={() => setOperationsPanel('users')} className={`${surface} p-6 text-left transition hover:border-brand-blue-acc/60 hover:bg-brand-faint/30`}><div className="flex items-start justify-between gap-4"><span className="grid size-11 place-items-center rounded-xl bg-brand-faint text-brand-muted"><UsersRound size={21} /></span><ArrowRight size={18} className="text-brand-muted" /></div><h2 className="mt-5 text-[15px] font-semibold">{copy('จัดการผู้ใช้', 'Manage users')}</h2><p className="mt-1 text-sm leading-relaxed text-brand-muted">{copy('ค้นหาบัญชี เปลี่ยนสิทธิ์ Admin ให้หรือยกเลิก Pro', 'Search accounts, change admin roles, grant or revoke Pro')}</p></button><button type="button" onClick={() => setOperationsPanel('groups')} className={`${surface} p-6 text-left transition hover:border-brand-blue-acc/60 hover:bg-brand-faint/30`}><div className="flex items-start justify-between gap-4"><span className="grid size-11 place-items-center rounded-xl bg-brand-blue-bg text-brand-blue-acc"><BriefcaseBusiness size={21} /></span><ArrowRight size={18} className="text-brand-muted" /></div><h2 className="mt-5 text-[15px] font-semibold">{copy('จัดการทีม', 'Manage groups')}</h2><p className="mt-1 text-sm leading-relaxed text-brand-muted">{copy('ดูทีม สมาชิก คำเชิญ และบทบาทภายในทีม', 'Review groups, members, invitations, and team roles')}</p></button></div>
               {operationsPanel && <section className="space-y-3"><div className="flex items-center justify-between gap-3"><h2 className="text-base font-semibold">{operationsPanel === 'users' ? copy('จัดการผู้ใช้', 'Manage users') : copy('จัดการทุกทีม', 'Manage all groups')}</h2><button type="button" className={secondary} onClick={() => setOperationsPanel(null)}><X size={16} />{copy('ปิด', 'Close')}</button></div>{operationsPanel === 'users' ? <Suspense fallback={<AdminUsersLoadingSkeleton />}><AdminUsersPanel userId={userId} triggerConfirm={triggerConfirm} onRoleChanged={async () => setRevision(value => value + 1)} /></Suspense> : <Suspense fallback={<GroupsLoadingSkeleton />}><GroupsTab userId={userId} isGuest={false} triggerConfirm={triggerConfirm} initialScope="all" embedded /></Suspense>}</section>}
             </div>

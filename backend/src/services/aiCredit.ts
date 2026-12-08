@@ -3,10 +3,13 @@ import { adminRecipients, retryKey, type DeliveryDeps } from './adminProfitRepor
 import { microUsd } from './adminProfitReport.js';
 import type { AiCreditSnapshot, CreditProvider, CreditStatus } from '../../../shared/aiCredit.js';
 import type { getSupabaseAdmin } from '../config/supabase.js';
+import { spendBetween, spendByBangkokDay, type ProviderSpend } from './anthropicCost.js';
 
 // AI credit and reserve (owner, 2026-10-25: "แจ้งเตือนกูด้วยว่าถ้าโทเค็น AI ตัวไหนกำลังจะหมดแล้วให้กูเติม ... ต้องมีเงิน
 // สำรองประมาณนี้ ... ไม่ใช่ว่าหมดแล้วค่อยเติม แล้วคนใช้อาจจะงง"). Neither provider lets the app read the credit left, so:
-// - the owner records the balance their console shows; the app takes off what it measured since then;
+// - the owner records a top-up (the amount added) or, once, the balance the console shows; the app takes off the spend
+//   since then: Anthropic's own cost report when the admin key is set (anthropicCost.ts, 2026-12-08), otherwise what the
+//   app measured (Google offers no such report);
 // - the pace of the last 7 days (or today's, when higher) gives the days left and the reserve for 30 days;
 // - a provider that answers "out of credit" or "over quota" is an alert at once, whatever was recorded.
 // Money: millionths of a dollar (integers). Nothing here changes prices, quotas or what users are charged.
@@ -32,6 +35,7 @@ const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00
 export function creditStatus(input: {
   provider: CreditProvider; now: Date; record: CreditRow | null; spentSinceMicro: number | null;
   days: { day: string; usdMicro: number; requests: number }[]; issues: IssueRow[];
+  source?: CreditStatus['source']; topUps?: CreditStatus['topUps'];
 }): CreditStatus {
   const today = bangkokDay(input.now);
   const byDay = new Map(input.days.map(row => [row.day, row]));
@@ -60,8 +64,47 @@ export function creditStatus(input: {
     runwayDays, runOutOn: runwayDays === null ? null : addDays(today, runwayDays), reserve30Micro,
     topUpMicro: remainingMicro === null ? null : Math.max(0, reserve30Micro - Math.max(0, remainingMicro)),
     status, issues: issues.map(row => ({ issue: row.issue, times: Number(row.times || 0), lastAt: row.last_at })),
+    ...(input.source ? { source: input.source } : {}), ...(input.topUps ? { topUps: input.topUps } : {}),
   };
 }
+
+// ---------- top-ups ----------
+/** A top-up is saved as the balance right after it, with the amount added in its note (topup:<dollars>). */
+export const TOP_UP_NOTE = /^topup:(\d+(?:\.\d+)?)$/;
+export const topUpNote = (addedUsd: number) => `topup:${addedUsd.toFixed(4)}`;
+export function topUpsOf(rows: CreditRow[], provider: CreditProvider): NonNullable<CreditStatus['topUps']> {
+  return rows.filter(row => row.provider === provider && TOP_UP_NOTE.test(row.note ?? ''))
+    .map(row => ({ at: row.recorded_at, addedMicro: microUsd(TOP_UP_NOTE.exec(row.note ?? '')![1]), balanceMicro: microUsd(row.balance_usd) }))
+    .sort((a, b) => b.at.localeCompare(a.at));
+}
+/** The balance to save after adding `addedUsd`: what is left now (never below 0) plus the top-up. */
+export function balanceAfterTopUp(remainingMicro: number | null, addedUsd: number): number {
+  return Math.max(0, remainingMicro ?? 0) / 1_000_000 + addedUsd;
+}
+
+/**
+ * Anthropic's spend from its own cost report (anthropicCost.ts) up to where its data ends, then the app's measured spend
+ * for the hours after: since the latest record, and per Bangkok day for the pace. Also the app's measured spend over the
+ * same window as the report, so the page can say how far the app's own count is off.
+ */
+export function blendProviderSpend(input: {
+  provider: ProviderSpend; now: Date; since: Date | null;
+  /** The app's measured spend from max(since, the report's end) to now, and from since to the report's end. */
+  gapMicro: number; appSameWindowMicro: number | null;
+  measuredDays: { day: string; usdMicro: number; requests: number }[];
+}): { spentSinceMicro: number | null; days: { day: string; usdMicro: number; requests: number }[]; source: NonNullable<CreditStatus['source']> } {
+  const through = reportEnd(input.provider, input.now);
+  const reported = input.since && through && through > input.since ? spendBetween(input.provider, input.since, through) : 0;
+  const spentSinceMicro = input.since ? reported + input.gapMicro : null;
+  const cutDay = bangkokDay(through ?? input.now);
+  const byDay = new Map(input.measuredDays.map(row => [row.day, row]));
+  for (const [day, usdMicro] of spendByBangkokDay(input.provider)) if (day < cutDay) byDay.set(day, { day, usdMicro, requests: byDay.get(day)?.requests ?? 0 });
+  return { spentSinceMicro, days: [...byDay.values()],
+    source: { kind: 'provider', through: through?.toISOString() ?? null, gapMicro: input.since ? input.gapMicro : 0, appSameWindowMicro: input.appSameWindowMicro } };
+}
+/** Where the report's complete data ends, never later than now (null when none has landed). */
+export const reportEnd = (spend: ProviderSpend, now: Date) => spend.refreshedAt && Number.isFinite(Date.parse(spend.refreshedAt))
+  ? new Date(Math.min(Date.parse(spend.refreshedAt), now.getTime())) : null;
 
 // ---------- reading ----------
 async function spend(db: Db, from: Date, to: Date): Promise<SpendRow[]> {
@@ -70,8 +113,16 @@ async function spend(db: Db, from: Date, to: Date): Promise<SpendRow[]> {
   return (result.data ?? []) as SpendRow[];
 }
 
+/** The app's measured spend at one provider between two moments. */
+export async function measuredSpend(db: Db, from: Date, to: Date, provider: CreditProvider): Promise<number> {
+  if (from >= to) return 0;
+  return (await spend(db, from, to)).filter(row => row.provider === provider).reduce((total, row) => total + microUsd(row.usd), 0);
+}
+
 /** Everything the admin page and the 08:00 check need, read on request. */
-export async function loadCreditSnapshot(db: Db, now: Date, extra: { rate4: number | null; dailyCapUsd: number; payingMembers: number | null; proTokens: number; tokenUsd: number }): Promise<AiCreditSnapshot> {
+export async function loadCreditSnapshot(db: Db, now: Date, extra: { rate4: number | null; dailyCapUsd: number; payingMembers: number | null; proTokens: number; tokenUsd: number;
+  /** Anthropic's own cost report, when the admin key is set (anthropicCost.ts cachedProviderSpend). */
+  anthropicSpend?: ((from: Date, to: Date) => Promise<ProviderSpend>) | null }): Promise<AiCreditSnapshot> {
   const [records, recent, issuesRead] = await Promise.all([
     db.from('cashflow_admin_ai_credit').select('provider,balance_usd,recorded_at,note').order('recorded_at', { ascending: false }).limit(50),
     spend(db, new Date(now.getTime() - 31 * DAY_MS), now),
@@ -82,15 +133,31 @@ export async function loadCreditSnapshot(db: Db, now: Date, extra: { rate4: numb
   for (const row of (records.data ?? []) as CreditRow[]) if (!latest.has(row.provider)) latest.set(row.provider, row);
   const issues = issuesRead.error ? [] : (issuesRead.data ?? []) as IssueRow[];
   const providers: CreditStatus[] = [];
+  const allRecords = (records.data ?? []) as CreditRow[];
   for (const provider of PROVIDERS) {
     const record = latest.get(provider) ?? null;
-    let spentSinceMicro: number | null = null;
-    if (record) {
-      const rows = await spend(db, new Date(record.recorded_at), now);
-      spentSinceMicro = rows.filter(row => row.provider === provider).reduce((sum, row) => sum + microUsd(row.usd), 0);
+    const measuredDays = recent.filter(row => row.provider === provider).map(row => ({ day: String(row.day).slice(0, 10), usdMicro: microUsd(row.usd), requests: Number(row.requests || 0) }));
+    const topUps = topUpsOf(allRecords, provider);
+    // The app's measured spend since the latest record (one read for the whole span).
+    const since = record ? new Date(record.recorded_at) : null;
+    const measuredRows = since ? (await spend(db, since, now)) : [];
+    const sum = (rows: SpendRow[]) => rows.filter(row => row.provider === provider).reduce((total, row) => total + microUsd(row.usd), 0);
+    if (provider === 'anthropic' && extra.anthropicSpend) {
+      try {
+        const reported = await extra.anthropicSpend(new Date(Math.min(since?.getTime() ?? Infinity, now.getTime() - 31 * DAY_MS)), now);
+        const through = reportEnd(reported, now);
+        const split = since && through && through > since;
+        const [gapRows, windowRows] = split ? await Promise.all([spend(db, through, now), spend(db, since, through)]) : [measuredRows, null];
+        const blended = blendProviderSpend({ provider: reported, now, since, measuredDays, gapMicro: sum(gapRows), appSameWindowMicro: windowRows ? sum(windowRows) : null });
+        providers.push(creditStatus({ provider, now, record, spentSinceMicro: blended.spentSinceMicro, days: blended.days, issues, source: blended.source, topUps }));
+        continue;
+      } catch {
+        providers.push(creditStatus({ provider, now, record, spentSinceMicro: since ? sum(measuredRows) : null, days: measuredDays, issues, source: { kind: 'app', reason: 'failed' }, topUps }));
+        continue;
+      }
     }
-    const days = recent.filter(row => row.provider === provider).map(row => ({ day: String(row.day).slice(0, 10), usdMicro: microUsd(row.usd), requests: Number(row.requests || 0) }));
-    providers.push(creditStatus({ provider, now, record, spentSinceMicro, days, issues }));
+    providers.push(creditStatus({ provider, now, record, spentSinceMicro: since ? sum(measuredRows) : null, days: measuredDays, issues, topUps,
+      source: { kind: 'app', reason: provider === 'google' ? 'no_api' : 'no_key' } }));
   }
   const worstMonthlyMicro = extra.payingMembers === null ? null : Math.round(extra.payingMembers * extra.proTokens * extra.tokenUsd * 1_000_000);
   return { generatedAt: now.toISOString(), rate4: extra.rate4, dailyCapUsd: extra.dailyCapUsd, providers,
@@ -112,7 +179,7 @@ const WHERE: Record<CreditProvider, string> = { anthropic: 'console.anthropic.co
 /** The owner's LINE message for a provider that answered with a billing problem (sent once a day per problem). */
 export function issueAlertText(issue: BillingIssue): string {
   const head = 'แจ้งเตือนเครดิต AI';
-  if (issue === 'anthropic_credit') return `${head}\nClaude (Anthropic) แจ้งว่าเครดิตไม่พอแล้ว งานเอกสาร งานลบ และงานแก้ไขสำคัญจะหยุดชั่วคราว คำถามทั่วไปยังตอบด้วย Gemini ได้\nเติมเครดิตได้ที่ ${WHERE.anthropic} แล้วบันทึกยอดใหม่ในหน้าแอดมิน แท็บ “กำไรและต้นทุน AI”`;
+  if (issue === 'anthropic_credit') return `${head}\nClaude (Anthropic) แจ้งว่าเครดิตไม่พอแล้ว งานเอกสาร งานลบ และงานแก้ไขสำคัญจะหยุดชั่วคราว คำถามทั่วไปยังตอบด้วย Gemini ได้\nเติมเครดิตได้ที่ ${WHERE.anthropic} แล้วบันทึกยอดที่เติมในหน้าแอดมิน หมวด “เงินและ AI”`;
   if (issue === 'gemini_billing') return `${head}\nGemini (Google) แจ้งว่าการเรียกเก็บเงินมีปัญหา เลขาอาจตอบลูกค้าไม่ได้\nตรวจบัตรหรือเครดิตได้ที่ ${WHERE.google}`;
   return `${head}\nGemini (Google) แจ้งว่าใช้เกินโควตาของบัญชีแล้ว เลขาอาจตอบลูกค้าไม่ได้ชั่วคราว\nตรวจโควตาหรือเพิ่มระดับบัญชีได้ที่ ${WHERE.google}`;
 }
@@ -126,7 +193,7 @@ export function lowAlertText(status: CreditStatus, rate4: number | null): string
     ? `${name} เครดิตน่าจะหมดแล้ว (ใช้ไปเกินยอดที่บันทึกไว้ ${usd(-status.remainingMicro)})`
     : `${name} เหลือประมาณ ${usd(status.remainingMicro)}${thb(status.remainingMicro, rate4)} ใช้ได้อีกราว ${status.runwayDays} วัน${status.runOutOn ? ` (ถึงประมาณ ${thaiDate(status.runOutOn)})` : ''}`;
   const top = status.topUpMicro ? `\nควรเติมอย่างน้อย ${usd(status.topUpMicro)}${thb(status.topUpMicro, rate4)} เพื่อให้พอใช้ 30 วัน` : '';
-  return `แจ้งเตือนเครดิต AI\n${left}${top}\nเติมได้ที่ ${WHERE[status.provider]} แล้วบันทึกยอดใหม่ในหน้าแอดมิน`;
+  return `แจ้งเตือนเครดิต AI\n${left}${top}\nเติมได้ที่ ${WHERE[status.provider]} แล้วบันทึกยอดที่เติมในหน้าแอดมิน`;
 }
 
 /** Sends each alert to the system admins who linked LINE, once per key (a Bangkok day goes into every key). */

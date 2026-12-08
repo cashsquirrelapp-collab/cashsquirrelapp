@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { RefreshCw } from 'lucide-react';
 import type { AccountPersona, AccountPlanStatus, AdminAnalyticsAccount, AdminAnalyticsSummary, AnalyticsRange } from '../../../../shared/adminAnalytics';
 import { MobilePageHero } from '../mobile/MobilePageHero';
@@ -21,13 +21,16 @@ const AdminActivity = lazy(() => import('./AdminActivity'));
 const AdminBroadcast = lazy(() => import('./AdminBroadcast'));
 const AdminTeamTokens = lazy(() => import('./AdminTeamTokens'));
 const AdminRegulars = lazy(() => import('./AdminRegulars'));
+const AdminLineActivity = lazy(() => import('./AdminLineActivity'));
 import AdminOnboarding from './AdminOnboarding';
 import { sendLineSamplesToMe } from './lineSamples';
 
-type Page = 'payments' | 'accounts' | 'features' | 'onboarding' | 'feedback' | 'users' | 'groups' | 'activity' | 'regulars' | 'broadcast' | 'team';
+type Page = 'payments' | 'accounts' | 'features' | 'onboarding' | 'feedback' | 'users' | 'groups' | 'activity' | 'line' | 'regulars' | 'broadcast' | 'team';
+/** The menu in the same groups as on computers (owner, 2026-12-08: "จัดข้อมูลหลังบ้านดีๆ ... ตรงไหนที่มันสามารถอยู่รวมกันได้ก็ให้มันอยู่"). */
+type ToolGroup = 'users' | 'money' | 'messages' | 'accounts';
 /** The owner's pages alone (owner, 2026-11-04): money, account rights and tokens, every team and its members. */
 const OWNER_PAGES: Page[] = ['payments', 'users', 'groups', 'team', 'regulars'];
-const LINKED_PAGES: Page[] = ['feedback', 'broadcast', 'activity'];
+const LINKED_PAGES: Page[] = ['feedback', 'broadcast', 'activity', 'line'];
 type Copy = (th: string, en: string) => string;
 
 const baht = (minor: number) => formatCurrency(minor / 100);
@@ -290,6 +293,17 @@ export default function AdminDashboardPhone({
         </Suspense>
       </>
     );
+  } else if (page === 'line') {
+    // ผู้ใช้ LINE (owner, 2026-12-08): each person in LINE, how often and what they send.
+    body = (
+      <>
+        <MobilePageHero key="line" title={copy('ผู้ใช้ LINE', 'LINE users')} {...back} />
+        {rangeSwitch}
+        <Suspense fallback={<SkeletonBlock className="mt-3 h-48 w-full rounded-2xl" />}>
+          <AdminLineActivity userId={userId} range={range} language={language} mobile />
+        </Suspense>
+      </>
+    );
   } else if (page === 'regulars' && isOwner) {
     // ผู้ใช้ประจำ (owner, 2026-11-10): who keeps coming back, with their email.
     body = (
@@ -344,18 +358,23 @@ export default function AdminDashboardPhone({
     const bestFeature = data?.features.find(feature => feature.activeUsers > 0);
     const upgradeFeature = data?.features.filter(feature => feature.key !== 'plans' && feature.freeUsers > 0).sort((a, b) => b.freeUsers - a.freeUsers)[0];
     const strongestPersona = data?.personas.filter(item => item.accounts > 0).sort((a, b) => (b.proAccounts / b.accounts) - (a.proAccounts / a.accounts))[0];
-    const tools: { key: Page; icon: KsIconName; title: string; sub: string; needsData?: boolean }[] = [
-      { key: 'payments', icon: 'receive', title: copy('รายได้และการชำระเงิน', 'Revenue and payments'), sub: copy('รายได้รายวัน · ประวัติการเติม Pro', 'Daily revenue · Pro payments'), needsData: true },
-      { key: 'accounts', icon: 'users', title: copy('รายบัญชี', 'Accounts'), sub: totals ? copy(`${totals.accounts} บัญชี · ค้นหาและกรอง`, `${totals.accounts} accounts · search and filter`) : copy('ค้นหาและกรอง', 'Search and filter'), needsData: true },
-      { key: 'features', icon: 'chart', title: copy('การใช้ฟีเจอร์', 'Feature usage'), sub: bestFeature ? copy(`${featureLabels[bestFeature.key][0]} ใช้มากสุด ${bestFeature.activeUsers} คน`, `${featureLabels[bestFeature.key][1]} leads with ${bestFeature.activeUsers}`) : copy('Free และ Pro ใช้อะไร', 'What Free and Pro use'), needsData: true },
-      { key: 'onboarding', icon: 'target', title: copy('ผู้ใช้ใหม่', 'New users'), sub: data?.onboarding ? copy(`ตอบแบบสอบถาม ${data.onboarding.completed + data.onboarding.skipped} บัญชี · กลุ่มอาชีพและสิ่งที่ใช้จริง`, `${data.onboarding.completed + data.onboarding.skipped} answered · groups and what they use`) : copy('กลุ่มอาชีพและสิ่งที่ใช้จริง', 'Groups and what they use'), needsData: true },
-      { key: 'activity', icon: 'users', title: copy('ผู้ใช้งาน', 'User activity'), sub: copy('ใครออนไลน์ ใครหายไปนาน ช่วงเวลาที่คนเข้าใช้', 'Who is on, who has gone quiet, when people use the app') },
-      { key: 'regulars', icon: 'users', title: copy('ผู้ใช้ประจำ', 'Regulars'), sub: copy('ใครกลับมาใช้บ่อย อีเมล เป็นใคร ใช้อะไรมากที่สุด', 'Who comes back, their email, who they are, what they use'), needsData: true },
-      { key: 'broadcast', icon: 'bell', title: copy('ส่งข้อความถึงผู้ใช้', 'Message everyone'), sub: copy('ข้อความขึ้นบนหน้าจอทุกคน พร้อมคะแนนและคำตอบ', 'A message on everyone’s screen, with scores and answers') },
-      { key: 'feedback', icon: 'chat', title: copy('ข้อความจากผู้ใช้', 'User feedback'), sub: feedbackWaiting ? copy(`รอตอบ ${feedbackWaiting} เรื่อง · อ่านและตอบได้ที่นี่`, `${feedbackWaiting} waiting · read and answer here`) : copy('อ่านและตอบเรื่องที่ผู้ใช้ส่งมา', 'Read and answer what users sent') },
-      { key: 'team', icon: 'coins', title: copy('ทีมงานและโทเคน', 'Team and tokens'), sub: copy('ให้สิทธิ์แอดมิน · แจกโทเคนตาม UID', 'Admin rights · give tokens by UID') },
-      { key: 'users', icon: 'shield', title: copy('จัดการผู้ใช้', 'Manage users'), sub: copy('สิทธิ์แอดมิน · ให้หรือยกเลิก Pro', 'Admin roles · grant or revoke Pro') },
-      { key: 'groups', icon: 'briefcase', title: copy('จัดการทีม', 'Manage groups'), sub: copy('ทีม สมาชิก คำเชิญ และบทบาท', 'Groups, members, invitations, roles') },
+    const tools: { key: Page; group: ToolGroup; icon: KsIconName; title: string; sub: string; needsData?: boolean }[] = [
+      { key: 'payments', group: 'money', icon: 'receive', title: copy('รายได้และการชำระเงิน', 'Revenue and payments'), sub: copy('รายได้รายวัน · ประวัติการเติม Pro', 'Daily revenue · Pro payments'), needsData: true },
+      { key: 'accounts', group: 'accounts', icon: 'users', title: copy('รายบัญชี', 'Accounts'), sub: totals ? copy(`${totals.accounts} บัญชี · ค้นหาและกรอง`, `${totals.accounts} accounts · search and filter`) : copy('ค้นหาและกรอง', 'Search and filter'), needsData: true },
+      { key: 'features', group: 'users', icon: 'chart', title: copy('การใช้ฟีเจอร์', 'Feature usage'), sub: bestFeature ? copy(`${featureLabels[bestFeature.key][0]} ใช้มากสุด ${bestFeature.activeUsers} คน`, `${featureLabels[bestFeature.key][1]} leads with ${bestFeature.activeUsers}`) : copy('Free และ Pro ใช้อะไร', 'What Free and Pro use'), needsData: true },
+      { key: 'onboarding', group: 'users', icon: 'target', title: copy('ผู้ใช้ใหม่', 'New users'), sub: data?.onboarding ? copy(`ตอบแบบสอบถาม ${data.onboarding.completed + data.onboarding.skipped} บัญชี · กลุ่มอาชีพและสิ่งที่ใช้จริง`, `${data.onboarding.completed + data.onboarding.skipped} answered · groups and what they use`) : copy('กลุ่มอาชีพและสิ่งที่ใช้จริง', 'Groups and what they use'), needsData: true },
+      { key: 'activity', group: 'users', icon: 'users', title: copy('ผู้ใช้งาน', 'User activity'), sub: copy('ใครออนไลน์ ใครหายไปนาน ช่วงเวลาที่คนเข้าใช้', 'Who is on, who has gone quiet, when people use the app') },
+      { key: 'line', group: 'users', icon: 'chat', title: copy('ผู้ใช้ LINE', 'LINE users'), sub: copy('ใครใช้ใน LINE บ้าง พิมพ์กี่ข้อความ หายไปนานแค่ไหน', 'Who uses LINE, how much they type, who has gone quiet') },
+      { key: 'regulars', group: 'users', icon: 'users', title: copy('ผู้ใช้ประจำ', 'Regulars'), sub: copy('ใครกลับมาใช้บ่อย อีเมล เป็นใคร ใช้อะไรมากที่สุด', 'Who comes back, their email, who they are, what they use'), needsData: true },
+      { key: 'broadcast', group: 'messages', icon: 'bell', title: copy('ส่งข้อความถึงผู้ใช้', 'Message everyone'), sub: copy('ข้อความขึ้นบนหน้าจอทุกคน พร้อมคะแนนและคำตอบ', 'A message on everyone’s screen, with scores and answers') },
+      { key: 'feedback', group: 'messages', icon: 'chat', title: copy('ข้อความจากผู้ใช้', 'User feedback'), sub: feedbackWaiting ? copy(`รอตอบ ${feedbackWaiting} เรื่อง · อ่านและตอบได้ที่นี่`, `${feedbackWaiting} waiting · read and answer here`) : copy('อ่านและตอบเรื่องที่ผู้ใช้ส่งมา', 'Read and answer what users sent') },
+      { key: 'team', group: 'accounts', icon: 'coins', title: copy('ทีมงานและโทเคน', 'Team and tokens'), sub: copy('ให้สิทธิ์แอดมิน · แจกโทเคนตาม UID', 'Admin rights · give tokens by UID') },
+      { key: 'users', group: 'accounts', icon: 'shield', title: copy('จัดการผู้ใช้', 'Manage users'), sub: copy('สิทธิ์แอดมิน · ให้หรือยกเลิก Pro', 'Admin roles · grant or revoke Pro') },
+      { key: 'groups', group: 'accounts', icon: 'briefcase', title: copy('จัดการทีม', 'Manage groups'), sub: copy('ทีม สมาชิก คำเชิญ และบทบาท', 'Groups, members, invitations, roles') },
+    ];
+    const groups: { key: ToolGroup; title: string }[] = [
+      { key: 'users', title: copy('ผู้ใช้', 'Users') }, { key: 'money', title: copy('เงินและรายได้', 'Money') },
+      { key: 'messages', title: copy('ข้อความ', 'Messages') }, { key: 'accounts', title: copy('บัญชีและทีม', 'Accounts and team') },
     ];
     body = (
       <>
@@ -387,28 +406,41 @@ export default function AdminDashboardPhone({
               : <div className="ksm-empty" style={{ marginTop: 0 }}><h3>{copy('ยังไม่มีการชำระเงิน', 'No payments yet')}</h3><p>{copy('เมื่อมีคนชำระ รายการจะขึ้นที่นี่เอง', 'Payments appear here by themselves')}</p></div>}
           </>
         )}
-        <div className="ksm-group-title"><h3>{copy('เครื่องมือแอดมิน', 'Admin tools')}</h3></div>
-        <div className="ksm-list" style={{ marginTop: 0 }}>
-          {tools.filter(tool => (!tool.needsData || data) && (isOwner || !OWNER_PAGES.includes(tool.key))).map(tool => (
-            <button key={tool.key} type="button" onClick={() => go(tool.key)} aria-label={tool.title}>
-              <span className="ksm-list-icon"><KsIcon name={tool.icon} /></span>
-              <span className="ksm-grow"><b>{tool.title}</b><p>{tool.sub}</p></span>
-              <KsIcon name="chevron" size={16} />
-            </button>
-          ))}
-          {onPreviewGuide && (
-            <button type="button" onClick={onPreviewGuide} aria-label={copy('ดูคู่มือเริ่มใช้ Pro', 'Replay the Pro guide')} data-testid="admin-guide-preview">
-              <span className="ksm-list-icon"><KsIcon name="check" /></span>
-              <span className="ksm-grow"><b>{copy('ดูคู่มือเริ่มใช้ Pro', 'Replay the Pro guide')}</b><p>{copy('เล่นคู่มือ 4 ขั้นหลังจ่ายเงินแบบทดลอง ความคืบหน้าจริงไม่เปลี่ยน', 'The 4-step guide after paying, as a practice run; real progress stays')}</p></span>
-              <KsIcon name="chevron" size={16} />
-            </button>
-          )}
-          {isOwner && <button type="button" onClick={sendSamples} disabled={samplesBusy} aria-label={copy('ส่งการ์ด LINE ตัวอย่าง', 'Send sample LINE cards')} data-testid="admin-line-samples">
-            <span className="ksm-list-icon"><KsIcon name="chat" /></span>
-            <span className="ksm-grow"><b>{samplesBusy ? copy('กำลังส่ง…', 'Sending…') : copy('ส่งการ์ด LINE ตัวอย่าง', 'Send sample LINE cards')}</b><p>{copy('ข้อความตัวอย่างที่ลูกค้า Pro ได้รับ ส่งเข้า LINE ของบัญชีนี้ ใช้ข้อมูลตัวอย่าง', 'The messages a Pro customer receives, to this account’s LINE, with sample data')}</p></span>
-            <KsIcon name="chevron" size={16} />
-          </button>}
-        </div>
+        {groups.map(group => {
+          const items = tools.filter(tool => tool.group === group.key && (!tool.needsData || data) && (isOwner || !OWNER_PAGES.includes(tool.key)));
+          const withTools = group.key === 'accounts' && (!!onPreviewGuide || isOwner);
+          if (!items.length && !withTools) return null;
+          return (
+            <Fragment key={group.key}>
+              <div className="ksm-group-title"><h3>{group.title}</h3></div>
+              <div className="ksm-list" style={{ marginTop: 0 }}>
+                {items.map(tool => (
+                  <button key={tool.key} type="button" onClick={() => go(tool.key)} aria-label={tool.title}>
+                    <span className="ksm-list-icon"><KsIcon name={tool.icon} /></span>
+                    <span className="ksm-grow"><b>{tool.title}</b><p>{tool.sub}</p></span>
+                    <KsIcon name="chevron" size={16} />
+                  </button>
+                ))}
+                {group.key === 'accounts' && (
+                  <>
+                    {onPreviewGuide && (
+                      <button type="button" onClick={onPreviewGuide} aria-label={copy('ดูคู่มือเริ่มใช้ Pro', 'Replay the Pro guide')} data-testid="admin-guide-preview">
+                        <span className="ksm-list-icon"><KsIcon name="check" /></span>
+                        <span className="ksm-grow"><b>{copy('ดูคู่มือเริ่มใช้ Pro', 'Replay the Pro guide')}</b><p>{copy('เล่นคู่มือ 4 ขั้นหลังจ่ายเงินแบบทดลอง ความคืบหน้าจริงไม่เปลี่ยน', 'The 4-step guide after paying, as a practice run; real progress stays')}</p></span>
+                        <KsIcon name="chevron" size={16} />
+                      </button>
+                    )}
+                    {isOwner && <button type="button" onClick={sendSamples} disabled={samplesBusy} aria-label={copy('ส่งการ์ด LINE ตัวอย่าง', 'Send sample LINE cards')} data-testid="admin-line-samples">
+                      <span className="ksm-list-icon"><KsIcon name="chat" /></span>
+                      <span className="ksm-grow"><b>{samplesBusy ? copy('กำลังส่ง…', 'Sending…') : copy('ส่งการ์ด LINE ตัวอย่าง', 'Send sample LINE cards')}</b><p>{copy('ข้อความตัวอย่างที่ลูกค้า Pro ได้รับ ส่งเข้า LINE ของบัญชีนี้ ใช้ข้อมูลตัวอย่าง', 'The messages a Pro customer receives, to this account’s LINE, with sample data')}</p></span>
+                      <KsIcon name="chevron" size={16} />
+                    </button>}
+                  </>
+                )}
+              </div>
+            </Fragment>
+          );
+        })}
         {data && (
           <>
             <div className="ksm-group-title"><h3>{copy('สิ่งที่ควรทำต่อ', 'What to do next')}</h3></div>

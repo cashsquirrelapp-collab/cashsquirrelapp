@@ -76,11 +76,14 @@ test('admin analytics supports product, revenue, and account drill-down', async 
     await page.screenshot({ path: process.env.ADMIN_ANALYTICS_SCREENSHOT, fullPage: true, animations: 'disabled' });
   }
 
-  await page.getByRole('button', { name: 'การใช้ฟีเจอร์' }).click();
+  // Five groups with their own sections (owner, 2026-12-08).
+  await page.getByTestId('admin-group-users').click();
+  await page.getByRole('navigation', { name: 'หัวข้อย่อย' }).getByRole('button', { name: 'การใช้ฟีเจอร์' }).click();
   await expect(page.getByRole('heading', { name: 'ฟีเจอร์ไหนถูกใช้ และใครเป็นคนใช้' })).toBeVisible();
   await expect(page.getByText('โอกาสวางจุดอัปเกรด').first()).toBeVisible();
 
-  await page.getByRole('button', { name: 'รายบัญชี' }).click();
+  await page.getByTestId('admin-group-accounts').click();
+  await expect(page.getByRole('navigation', { name: 'หัวข้อย่อย' }).getByRole('button', { name: 'รายบัญชี' })).toHaveAttribute('aria-current', 'page');
   await page.getByText('มินตรา ดีไซน์').click();
   await expect(page.getByRole('dialog')).toContainText('ยอดเติมสะสม');
   await expect(page.getByRole('dialog')).toContainText('฿447.00');
@@ -192,10 +195,18 @@ test('Stripe payout estimate stays distinct from settlement and fits the narrowe
   }
 });
 
-// The post-payment guide's practice run from the admin page header (owner, 2026-11-03: "เพิ่มปุ่มในหน้าแอดมินเลย").
-test('the admin page header has ดูคู่มือเริ่มใช้ Pro, which opens the guide from step 1 as a practice run', async ({ page }) => {
+// The post-payment guide's practice run (owner, 2026-11-03: "เพิ่มปุ่มในหน้าแอดมินเลย"); since 2026-12-08 the owner's test
+// buttons sit in บัญชีและทีม › จัดการระบบ, out of the header.
+const openOwnerTools = async (page: import('@playwright/test').Page) => {
+  await page.getByTestId('admin-group-accounts').click();
+  await page.getByRole('navigation', { name: 'หัวข้อย่อย' }).getByRole('button', { name: 'จัดการระบบ' }).click();
+  await expect(page.getByRole('region', { name: 'เครื่องมือทดสอบ' })).toBeVisible();
+};
+test('จัดการระบบ has ดูคู่มือเริ่มใช้ Pro, which opens the guide from step 1 as a practice run', async ({ page }) => {
   await page.goto('/adminDashboard/ceo-park');
   await expect(page.getByRole('heading', { name: 'แดชบอร์ดแอดมิน' })).toBeVisible();
+  await expect(page.getByTestId('admin-guide-preview')).toHaveCount(0);
+  await openOwnerTools(page);
   await page.getByTestId('admin-guide-preview').click();
   await expect(page).toHaveURL(/\/dashboard/);
   await expect(page.getByTestId('pro-guide')).toHaveAttribute('data-practice', '');
@@ -211,6 +222,7 @@ test('ส่งการ์ด LINE ตัวอย่าง asks the server for
   });
   await page.goto('/adminDashboard/ceo-park');
   await expect(page.getByRole('heading', { name: 'แดชบอร์ดแอดมิน' })).toBeVisible();
+  await openOwnerTools(page);
   await page.getByTestId('admin-line-samples').click();
   await expect(page.getByText('ส่งการ์ดตัวอย่างแล้ว')).toBeVisible();
   expect(sent).toEqual([{ event: 'admin-line-samples' }]);

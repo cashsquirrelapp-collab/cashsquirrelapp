@@ -97,3 +97,21 @@ test('bad amounts are refused; another account and a non-admin get nothing and w
   assert.deepEqual(inserted, []);
   assert.deepEqual(reads, [], 'nothing about credit was read for them');
 });
+
+test('a top-up is only the amount added: the server adds it to what is left and lists the round (owner, 2026-12-08)', async () => {
+  delete process.env.ANTHROPIC_ADMIN_KEY;
+  records = [{ provider: 'anthropic', balance_usd: '50.0000', recorded_at: new Date(Date.now() - 2 * 86_400_000).toISOString(), note: 'topup:50.0000' }];
+  // The fake spend says $2.00 was used since then, so $48 is left; adding $100 makes $148.
+  const saved = await realFetch(`${origin}/api/admin-ai-credit`, { method: 'POST', headers: post, body: JSON.stringify({ provider: 'anthropic', topUpUsd: 100 }) });
+  assert.equal(saved.status, 200);
+  assert.deepEqual(inserted, [{ provider: 'anthropic', balance_usd: '148.0000', note: 'topup:100.0000', created_by: user.id }]);
+  const body = await saved.json() as any;
+  const claude = body.providers.find((p: any) => p.provider === 'anthropic');
+  assert.deepEqual(claude.topUps.map((round: any) => [round.addedMicro, round.balanceMicro]), [[100_000_000, 148_000_000], [50_000_000, 50_000_000]]);
+  assert.deepEqual(claude.source, { kind: 'app', reason: 'no_key' }, 'without the admin key the app’s own count is used, and the page says so');
+  assert.deepEqual(body.providers.find((p: any) => p.provider === 'google').source, { kind: 'app', reason: 'no_api' });
+  for (const bad of [{ provider: 'anthropic', topUpUsd: 0 }, { provider: 'anthropic', topUpUsd: -5 }, { provider: 'anthropic', topUpUsd: 100_000 }, { provider: 'anthropic', topUpUsd: 10, note: 'x' }]) {
+    assert.equal((await realFetch(`${origin}/api/admin-ai-credit`, { method: 'POST', headers: post, body: JSON.stringify(bad) })).status, 400, JSON.stringify(bad));
+  }
+  assert.equal(inserted.length, 1);
+});

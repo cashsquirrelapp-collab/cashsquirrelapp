@@ -163,6 +163,9 @@ let privateState: Map<string, Record<string, unknown>>;
 let presence: Map<string, string>;
 let feedbackCreates: { actor: string; input: any }[];
 let failFeedback = false;
+let lineLinks: { user_id: string; line_user_id: string }[] = [];
+let claims: { key: string; created_at: string }[] = [];
+let claimDeletes = 0;
 
 const cookieFor = (id: string) => {
   const jwt = `e30.${Buffer.from(JSON.stringify({ sub: id, session_id: id })).toString('base64url')}.test`;
@@ -229,13 +232,18 @@ before(async () => {
       if (method === 'POST') { presence.set(body.user_id, body.last_seen_at); return json(null, 201); }
       return rows([...presence].map(([user_id, last_seen_at]) => ({ user_id, last_seen_at })));
     }
+    if (url.pathname.endsWith('/cashflow_line_links')) return rows(lineLinks);
+    if (url.pathname.endsWith('/cashflow_delivery_claims')) {
+      if (method === 'DELETE') { claimDeletes++; return new Response(null, { status: 204 }); }
+      return rows(claims);
+    }
     if (url.pathname.endsWith('/cashflow_profiles')) return rows([OWNER, MEMBER].map((id, index) => ({ user_id: id, public_id: `SQ-${index}`, display_name: id === OWNER ? 'เจ้าของ' : 'สมาชิก', created_at: created[id] })));
     return json([]);
   };
   server = await new Promise<Server>(resolve => { const instance = createApp().listen(0, '127.0.0.1', () => resolve(instance)); });
   origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
 });
-beforeEach(() => { privateState = new Map(); presence = new Map(); feedbackCreates = []; failFeedback = false; });
+beforeEach(() => { privateState = new Map(); presence = new Map(); feedbackCreates = []; failFeedback = false; lineLinks = []; claims = []; claimDeletes = 0; });
 after(async () => { globalThis.fetch = realFetch; await new Promise<void>((resolve, reject) => server.close(error => (error ? reject(error) : resolve()))); });
 
 test('the heartbeat keeps a visit; essential cookies only removes the visits and marks the account', async () => {
@@ -320,4 +328,29 @@ test('the ผู้ใช้งาน view is for the owner only and reads prese
   const member = summary.accounts.find(account => account.userId === MEMBER)!;
   assert.deepEqual([member.status, member.visits, member.minutes], ['online', 1, 25]);
   assert.equal((await get('/api/admin-activity?range=12', OWNER)).status, 400);
+});
+
+test('the ผู้ใช้ LINE view: what each linked person sent, counts only; a member gets nothing (owner, 2026-12-08)', async () => {
+  const { lineActivityKey, bangkokDay } = await import('../shared/lineActivity.js');
+  const { lineKeyOf } = await import('../backend/src/services/lineActivity.js');
+  const lineMember = `U${'1'.repeat(32)}`;
+  const today = bangkokDay(Date.now());
+  const now = new Date().toISOString();
+  lineLinks = [{ user_id: MEMBER, line_user_id: lineMember }];
+  claims = [
+    { key: lineActivityKey(today, 'text', lineKeyOf(lineMember), 'e1'), created_at: now },
+    { key: lineActivityKey(today, 'image', lineKeyOf(lineMember), 'e2'), created_at: now },
+    { key: lineActivityKey(today, 'tap', lineKeyOf(lineMember), 'e3'), created_at: now },
+    { key: `line-seen:${lineMember}:${today}`, created_at: now },
+  ];
+  assert.equal((await get('/api/admin-activity?line=1&range=30', MEMBER)).status, 403);
+  const response = await get('/api/admin-activity?line=1&range=30', OWNER);
+  assert.equal(response.status, 200);
+  const text = await response.text();
+  assert.equal(text.includes(lineMember), false, 'the LINE user id never leaves the server');
+  const summary = JSON.parse(text) as { totals: { linked: number; activeToday: number; sent: number; taps: number }; users: { userId: string; status: string; activeDays: number; counts: { typed: number; pictures: number; taps: number } }[] };
+  assert.deepEqual([summary.totals.linked, summary.totals.activeToday, summary.totals.sent, summary.totals.taps], [1, 1, 2, 1]);
+  assert.deepEqual(summary.users.map(user => [user.userId, user.status, user.activeDays, user.counts.typed, user.counts.pictures, user.counts.taps]), [[MEMBER, 'today', 1, 1, 1, 1]]);
+  assert.equal(claimDeletes, 1, 'rows older than the keeping period are cleared on the way');
+  assert.equal((await get('/api/admin-activity?line=1&range=12', OWNER)).status, 400);
 });

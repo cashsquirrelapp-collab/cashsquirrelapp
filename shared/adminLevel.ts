@@ -6,4 +6,4 @@
 export type AdminLevel = 'owner' | 'admin' | null;
 
 /** The admin page's sections a team admin opens. The rest are the owner's alone. */
-export const TEAM_ADMIN_VIEWS = ['activity', 'product', 'customers', 'onboarding', 'feedback', 'broadcast'] as const;
+export const TEAM_ADMIN_VIEWS = ['activity', 'line', 'product', 'customers', 'onboarding', 'feedback', 'broadcast'] as const;

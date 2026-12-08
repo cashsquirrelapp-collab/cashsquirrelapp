@@ -70,7 +70,8 @@ test('computer: a new payment updates revenue by itself and announces who paid',
   await expect(page.getByText('+฿849')).toBeVisible();
   await expect(page.getByText('฿1,008.00', { exact: true }).first()).toBeVisible(); // revenue card, no reload of the page
   await expect.poll(() => server.snapshots).toBe(2);
-  await page.getByRole('button', { name: 'รายได้ / Pro' }).click();
+  await page.getByTestId('admin-group-money').click(); // เงินและ AI opens on รายได้ / Pro
+  await expect(page.getByRole('navigation', { name: 'หัวข้อย่อย' }).getByRole('button', { name: 'รายได้ / Pro' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByText('สตูดิโอตัวอย่าง').first()).toBeVisible();
 });
 

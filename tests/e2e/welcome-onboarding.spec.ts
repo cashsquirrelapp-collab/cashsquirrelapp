@@ -394,12 +394,14 @@ const ANALYTICS = {
 };
 test('admin: the new users tab shows the groups and what they did, on the computer and the phone', async ({ page }, info) => {
   await open(page, { user: OLD_USER, admin: true, analytics: ANALYTICS, path: '/adminDashboard' });
-  await page.getByRole('button', { name: 'ผู้ใช้ใหม่', exact: true }).click();
+  const tabs = page.getByRole('navigation', { name: 'หมวดการวิเคราะห์' });
+  const sub = page.getByRole('navigation', { name: 'หัวข้อย่อย' });
+  await tabs.getByRole('button', { name: 'ผู้ใช้', exact: true }).click();
+  await sub.getByRole('button', { name: 'ผู้ใช้ใหม่', exact: true }).click();
   const view = page.getByTestId('admin-onboarding');
   await expect(view).toBeVisible();
-  const tabs = page.getByRole('navigation', { name: 'หมวดการวิเคราะห์' });
-  await expect(tabs.getByRole('button', { name: 'ผู้ใช้ใหม่', exact: true })).toHaveAttribute('aria-current', 'page');
-  await expect(tabs.getByRole('button', { name: 'ภาพรวม', exact: true })).not.toHaveAttribute('aria-current', 'page');
+  await expect(sub.getByRole('button', { name: 'ผู้ใช้ใหม่', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(tabs.getByRole('button', { name: 'ภาพรวม', exact: true })).not.toHaveAttribute('aria-current', 'true');
   await expect(view.getByText('ตอบครบ')).toBeVisible();
   const work = view.getByRole('region', { name: 'รูปแบบการทำงาน' });
   await expect(work.locator('tbody tr').first()).toContainText('ฟรีแลนซ์ / อาชีพอิสระ');

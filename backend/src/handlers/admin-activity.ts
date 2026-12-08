@@ -11,6 +11,8 @@ import { requireUser } from '../security/session.js';
 import { adminLevel } from '../security/adminAnalyticsAccess.js';
 import { planStatusOf } from './admin-analytics.js';
 import { personOf, signupFeed } from '../services/signupFeed.js';
+import { lineKeyOf } from '../services/lineActivity.js';
+import { LINE_ACTIVITY_END, LINE_ACTIVITY_KEEP_DAYS, LINE_ACTIVITY_PREFIX, LINE_SEEN_PREFIX, LINE_SPARK_DAYS, summarizeLineActivity } from '../../../shared/lineActivity.js';
 
 // The admin page's ผู้ใช้งาน view (owner, 2026-11-03): for every account, when it was last active, how long it has been
 // away, how often and at what time of day it uses the app. The owner and team admins (2026-11-04). Read from
@@ -49,6 +51,41 @@ async function lastSignIns(db: Db, withEmail: boolean): Promise<{ signIns: Map<s
   return { signIns, people };
 }
 
+/** The LINE view (shared/lineActivity.ts): the linked accounts, every counted event of the range (and the last 14 days for
+ *  each person's chart), the once-a-day marks from before counting began, and เลขา's model answers in LINE. */
+async function lineActivity(db: Db, range: AnalyticsRange, withEmail: boolean) {
+  const now = new Date();
+  const today = bangkokDate(now.getTime());
+  const back = (days: number) => { const day = new Date(`${today}T00:00:00Z`); day.setUTCDate(day.getUTCDate() - days); return day.toISOString().slice(0, 10); };
+  const fromDate = back(Math.max(range, LINE_SPARK_DAYS) - 1);
+  // Older rows go (best effort): LINE_ACTIVITY_KEEP_DAYS days are kept.
+  void Promise.resolve(db.from('cashflow_delivery_claims').delete().gte('key', LINE_ACTIVITY_PREFIX).lt('key', `${LINE_ACTIVITY_PREFIX}${back(LINE_ACTIVITY_KEEP_DAYS)}`)).catch(() => undefined);
+  const fromIso = new Date(Date.parse(`${fromDate}T00:00:00Z`) - 7 * 3600_000).toISOString();
+  type Profile = { user_id: string; public_id: string; display_name: string; created_at: string };
+  type Subscription = { user_id: string; status: string; plan: string | null; current_period_end: string | null };
+  const [links, events, seen, ai, profiles, subscriptions, states, auth] = await Promise.all([
+    loadAll<{ user_id: string; line_user_id: string }>((a, b) => db.from('cashflow_line_links').select('user_id,line_user_id').order('user_id').range(a, b) as never),
+    loadAll<{ key: string; created_at: string }>((a, b) => db.from('cashflow_delivery_claims').select('key,created_at').gte('key', `${LINE_ACTIVITY_PREFIX}${fromDate}`).lt('key', LINE_ACTIVITY_END).order('key').range(a, b) as never),
+    loadAll<{ key: string; created_at: string }>((a, b) => db.from('cashflow_delivery_claims').select('key,created_at').gte('key', LINE_SEEN_PREFIX).lt('key', 'line-seen;').order('key').range(a, b) as never),
+    loadAll<{ user_id: string; tokens: number | null; created_at: string }>((a, b) => db.from('cashflow_ai_usage').select('user_id,tokens,created_at').eq('status', 'settled').eq('routing->>channel', 'line').gte('created_at', fromIso).order('created_at').range(a, b) as never)
+      .catch(() => [] as { user_id: string; tokens: number | null; created_at: string }[]),
+    loadAll<Profile>((a, b) => db.from('cashflow_profiles').select('user_id,public_id,display_name,created_at').order('created_at', { ascending: false }).range(a, b) as never),
+    loadAll<Subscription>((a, b) => db.from('subscriptions').select('user_id,status,plan,current_period_end').order('updated_at', { ascending: false }).range(a, b) as never),
+    loadAll<{ user_id: string; lineSeenAt: unknown }>((a, b) => db.from('cashflow_private_state').select('user_id,lineSeenAt:data->lineSeenAt').order('user_id').range(a, b) as never),
+    lastSignIns(db, withEmail).catch(() => ({ signIns: new Map<string, string>(), people: new Map<string, { avatarUrl: string | null; email: string | null }>() })),
+  ]);
+  const subscriptionBy = new Map<string, Subscription>();
+  for (const row of subscriptions) if (!subscriptionBy.has(row.user_id)) subscriptionBy.set(row.user_id, row);
+  const lineSeenAt = new Map<string, string>();
+  for (const row of states) if (typeof row.lineSeenAt === 'string' && Number.isFinite(Date.parse(row.lineSeenAt))) lineSeenAt.set(row.user_id, row.lineSeenAt);
+  const keys = new Map<string, string>();
+  return summarizeLineActivity({
+    links, events, seen, ai, profiles, lineSeenAt, people: auth.people, range, now,
+    lineKeyOf: id => { let key = keys.get(id); if (!key) { key = lineKeyOf(id); keys.set(id, key); } return key; },
+    plans: new Map(profiles.map(profile => [profile.user_id, planStatusOf(profile, subscriptionBy.get(profile.user_id), now.getTime())] as const)),
+  });
+}
+
 export default withGuard(async (req, res) => {
   if (req.method !== 'GET') throw new HttpError(405, 'Method not allowed');
   const user = await requireUser(req, res);
@@ -63,6 +100,15 @@ export default withGuard(async (req, res) => {
     await rateLimit('admin-signups', user.id, 20, 60);
     res.setHeader('Cache-Control', 'private, no-store');
     res.json(await signupFeed(undefined, undefined, withEmail));
+    return;
+  }
+  // GET ?line=1: who uses กระรอก in LINE, and how much (owner, 2026-12-08). No money here either.
+  if (req.query.line !== undefined) {
+    await rateLimit('admin-line-activity', user.id, 30, 60);
+    const parsedLine = querySchema.safeParse(req.query);
+    if (!parsedLine.success) throw new HttpError(400, 'ช่วงเวลาสถิติไม่ถูกต้อง');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json(await lineActivity(getSupabaseAdmin(), parsedLine.data.range as AnalyticsRange, withEmail));
     return;
   }
   await rateLimit('admin-activity', user.id, 30, 60);

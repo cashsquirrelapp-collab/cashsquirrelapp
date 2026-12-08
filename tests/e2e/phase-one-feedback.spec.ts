@@ -299,7 +299,7 @@ test('admin inbox: longest wait first, type filter, quick reply, send and close,
   const mock = await setup(page, { admin: true, inbox: true });
   await page.goto('/adminDashboard/feedback-admin');
   await expect(page.getByRole('alert').filter({ hasText: 'Analytics is temporarily unavailable' })).toBeVisible();
-  await page.getByRole('button', { name: 'ข้อความจากผู้ใช้', exact: true }).click();
+  await page.getByTestId('admin-group-messages').click(); // ข้อความ opens on ข้อความจากผู้ใช้
   await expect(page.getByRole('heading', { name: 'กล่องข้อความจากผู้ใช้' })).toBeVisible();
   await expect(page.getByText('Analytics is temporarily unavailable')).toHaveCount(0);
   const boxes = page.getByRole('group', { name: 'แท็บกล่องข้อความ' });
@@ -502,7 +502,7 @@ test('the team sees the user’s new message arrive in the open conversation and
   await page.setViewportSize({ width: 1280, height: 860 });
   const mock = await setup(page, { admin: true, inbox: true });
   await page.goto('/adminDashboard/feedback-admin');
-  await page.getByRole('button', { name: 'ข้อความจากผู้ใช้', exact: true }).click();
+  await page.getByTestId('admin-group-messages').click(); // ข้อความ opens on ข้อความจากผู้ใช้
   const conversation = page.getByRole('region', { name: 'บทสนทนา' });
   await expect(conversation.getByText('ปัญหาหน้าจอเล็ก', { exact: true })).toBeVisible();
   write(mock, threadId, 'user', 'ยังเป็นอยู่เลยครับ ลองบนมือถือแล้ว');

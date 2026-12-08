@@ -70,4 +70,9 @@ export interface AdminProfitLive {
   settings: { items: { key: string; label: string; kind: string; monthlySatang: number }[]; rate4: number | null; fixedMonthlySatang: number };
   /** Today's AI spend in Bangkok against the app's daily cap (current month only); null when it could not be read. */
   today: { usdMicro: number; capUsd: number; requests: number } | null;
+  /** The real AI cost (owner, 2026-12-08): Anthropic's own cost report for the month up to where its data ends, against
+   * what the app counted for Claude over the same hours. The page adds the difference to the AI cost and takes it off
+   * the profit. app = no report to compare with (no_key: the admin key is not set; failed: it could not be read now). */
+  realAi?: { kind: 'provider'; through: string | null; reportedMicro: number; appMicro: number; differenceMicro: number }
+    | { kind: 'app'; reason: 'no_key' | 'failed' };
 }

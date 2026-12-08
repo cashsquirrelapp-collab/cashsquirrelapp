@@ -80,7 +80,8 @@ for (const size of [{ name: 'computer', width: 1440, height: 900 }, { name: 'iPa
   test(`the owner sees who comes back, with email, who they are and what they use (${size.name})`, async ({ page }, testInfo) => {
     await open(page, owner, size);
     const nav = page.getByRole('navigation', { name: 'หมวดการวิเคราะห์' });
-    await nav.getByRole('button', { name: 'ผู้ใช้ประจำ', exact: true }).click();
+    await nav.getByRole('button', { name: 'ผู้ใช้', exact: true }).click();
+    await page.getByRole('navigation', { name: 'หัวข้อย่อย' }).getByRole('button', { name: 'ผู้ใช้ประจำ', exact: true }).click();
     const rows = page.getByTestId('regular-row');
     await expect(rows).toHaveCount(3);
     // Most days first; the account that came once is left out.
@@ -133,9 +134,9 @@ for (const size of [{ name: 'computer', width: 1440, height: 900 }, { name: 'iPa
 
 test('a team admin never sees ผู้ใช้ประจำ, and the page never asks for emails', async ({ page }) => {
   const mock = await open(page, teamAdmin);
-  const nav = page.getByRole('navigation', { name: 'หมวดการวิเคราะห์' });
-  await expect(nav.getByRole('button', { name: 'ผู้ใช้งาน', exact: true })).toBeVisible();
-  await expect(nav.getByRole('button', { name: 'ผู้ใช้ประจำ', exact: true })).toHaveCount(0);
+  const sub = page.getByRole('navigation', { name: 'หัวข้อย่อย' });
+  await expect(sub.getByRole('button', { name: 'ผู้ใช้งาน', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'ผู้ใช้ประจำ', exact: true })).toHaveCount(0);
   expect(mock.asked).not.toContain('regulars');
 });
 

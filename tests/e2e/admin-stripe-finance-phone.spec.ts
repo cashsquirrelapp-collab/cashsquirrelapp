@@ -54,7 +54,7 @@ test('computer: a payment in a payout shows its bank date; one not yet in a payo
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page);
   await expect(page.getByText('จะเข้าธนาคารประมาณ 23 ต.ค. 2569').first()).toBeVisible(); // latest payment, overview
-  await page.getByRole('button', { name: 'รายได้ / Pro' }).click();
+  await page.getByTestId('admin-group-money').click(); // เงินและ AI opens on รายได้ / Pro
   const list = page.getByRole('region', { name: 'รายการรับชำระล่าสุด' });
   await expect(list.getByRole('article')).toHaveCount(2);
   await expect(list.getByRole('article').nth(0)).toContainText('จะเข้าธนาคารประมาณ 23 ต.ค. 2569');
