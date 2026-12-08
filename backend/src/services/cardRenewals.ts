@@ -104,20 +104,23 @@ export async function applyAutoSession(session: Stripe.Checkout.Session): Promis
  * to the step, the regular monthly price for a period from 1 Dec 2569 on (once the app moved the subscription to it).
  * If the move did not happen in time, the old amount is still accepted: the customer is never refused for paying less.
  */
-function allowedCharges(order: PrepaidOrder, sub: Stripe.Subscription, periodStart: number): { amount: number; price: string }[] {
+function allowedCharges(order: PrepaidOrder, sub: Stripe.Subscription, periodStart: number, linePrice?: Stripe.Price): { amount: number; price: string }[] {
   const charges = [{ amount: order.amount, price: order.price_id }];
   const step = renewalStepOf(order);
-  const item = sub.items.data[0];
-  if (step && periodStart * 1000 >= step.from && item && item.price.id !== order.price_id && validReservedRecurringPrice(item.price, order)) {
-    charges.push({ amount: step.total * 100, price: item.price.id });
+  if (!step || periodStart * 1000 < step.from) return charges;
+  // The price the subscription runs on now, and the one the invoice was made with (a December renewal charged at the
+  // old ฿271 before the job moved its subscription to ฿188: cardPlans.legacyStepPrice). Each at its own amount.
+  for (const price of [sub.items.data[0]?.price, linePrice]) {
+    if (price && price.id !== order.price_id && price.unit_amount != null && validReservedRecurringPrice(price, order)
+      && !charges.some(charge => charge.price === price.id)) charges.push({ amount: price.unit_amount, price: price.id });
   }
   return charges;
 }
 /** The invoice's period and the amount it rightly charges, or an error when it is not this order's renewal. */
-export function validateAutoInvoiceCharge(invoice: Stripe.Invoice, sub: Stripe.Subscription, order: PrepaidOrder, now: number = Date.now()): { period: { start: number; end: number }; amount: number } {
+export function validateAutoInvoiceCharge(invoice: Stripe.Invoice, sub: Stripe.Subscription, order: PrepaidOrder, now: number = Date.now(), linePrice?: Stripe.Price): { period: { start: number; end: number }; amount: number } {
   const line = invoice.lines.data[0];
   const charge = line && Number.isSafeInteger(line.period?.start)
-    ? allowedCharges(order, sub, line.period.start).find(item => item.price === stripeId(line.pricing?.price_details?.price)
+    ? allowedCharges(order, sub, line.period.start, linePrice).find(item => item.price === stripeId(line.pricing?.price_details?.price)
       && item.amount === line.amount && item.amount === invoice.total && item.amount === invoice.amount_due) : undefined;
   if (invoice.livemode !== order.livemode || stripeId(invoice.customer) !== order.customer_id
     || stripeId(invoice.parent?.subscription_details?.subscription) !== sub.id
@@ -140,7 +143,16 @@ export function validateAutoInvoiceCharge(invoice: Stripe.Invoice, sub: Stripe.S
 export function validateAutoInvoice(invoice: Stripe.Invoice, sub: Stripe.Subscription, order: PrepaidOrder) {
   return validateAutoInvoiceCharge(invoice, sub, order).period;
 }
+/** Records a paid renewal; a refusal is logged with its reason (the shared error handler keeps only the error's type). */
 export async function applyAutoInvoice(invoiceId: string): Promise<boolean> {
+  try {
+    return await recordAutoInvoice(invoiceId);
+  } catch (error) {
+    console.warn('card_invoice_record_failed', { reason: syncFailureReason(error) });
+    throw error;
+  }
+}
+async function recordAutoInvoice(invoiceId: string): Promise<boolean> {
   const invoice = await stripe.invoices.retrieve(invoiceId, { expand: ['amount_paid_off_stripe'] });
   const subId = stripeId(invoice.parent?.subscription_details?.subscription);
   if (!subId) return false;
@@ -148,7 +160,11 @@ export async function applyAutoInvoice(invoiceId: string): Promise<boolean> {
   const order = await autoOrder(sub);
   if (!order) return false;
   await recordState(sub, order);
-  const { period, amount } = validateAutoInvoiceCharge(invoice, sub, order);
+  // The invoice's own price when the subscription has since moved off it (a ฿271 December renewal, then moved to ฿188).
+  const linePriceId = stripeId(invoice.lines.data[0]?.pricing?.price_details?.price);
+  const linePrice = linePriceId && linePriceId !== order.price_id && linePriceId !== sub.items.data[0]?.price.id
+    ? await stripe.prices.retrieve(linePriceId) : undefined;
+  const { period, amount } = validateAutoInvoiceCharge(invoice, sub, order, Date.now(), linePrice);
   if (invoice.status !== 'paid') return true; // Failed/SCA-required renewal never extends paid access.
   if (invoice.amount_paid !== amount || invoice.amount_remaining !== 0 || invoice.amount_paid_off_stripe !== 0)
     throw new Error('Invoice has not been fully paid through Stripe');
@@ -224,6 +240,26 @@ export async function stopAutoRenewal(userId: string) {
   }
   const synced = await Promise.all(subs.map(sub => syncAutoSubscription(sub.id).catch(() => false)));
   return { canceled: true, synced: synced.every(Boolean) };
+}
+/**
+ * เปิดการต่ออายุอีกครั้ง. Owner, 2026-12-08: "ถ้าเขาอยากจะสมัครใหม่ทันทีก็ให้เขาสามารถสมัครใหม่ได้ทันที". Someone who turned
+ * renewal off while paid time still runs turns it back on: nothing is charged now, the subscription renews at the end
+ * of the paid period as before. Only their own subscription whose turn-off is still pending (active, period not over).
+ * An account with no paid time buys again instead (shared/leftBehindSubscription.ts).
+ */
+export async function resumeAutoRenewal(userId: string) {
+  const admin = getSupabaseAdmin();
+  const account = await admin.from('subscriptions').select('card_subscription_id,stripe_subscription_status').eq('user_id', userId).maybeSingle();
+  if (account.error) throw account.error;
+  const id = account.data?.card_subscription_id;
+  if (!id || TERMINAL.includes(account.data?.stripe_subscription_status ?? '')) throw new HttpError(409, 'ไม่มีการสมัครที่เปิดต่ออายุได้');
+  const sub = await stripe.subscriptions.retrieve(id);
+  if (sub.metadata?.app_user_id !== userId || sub.livemode !== configuredStripeLivemode()) throw new Error('Subscription ownership mismatch');
+  const periodEnd = (sub.items.data[0]?.current_period_end ?? 0) * 1000;
+  if (!['active', 'trialing'].includes(sub.status) || periodEnd <= Date.now()) throw new HttpError(409, 'ไม่มีการสมัครที่เปิดต่ออายุได้');
+  if (sub.cancel_at_period_end) await stripe.subscriptions.update(sub.id, { cancel_at_period_end: false });
+  const synced = await syncAutoSubscription(sub.id).catch(() => false);
+  return { resumed: true, synced };
 }
 /**
  * When the plans page opens for an account with no paid time whose copy of its card renewal still looks open: the copy

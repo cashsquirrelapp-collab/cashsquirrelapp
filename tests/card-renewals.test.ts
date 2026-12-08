@@ -127,6 +127,8 @@ const monthPrice = (id: string, amount: number, lookup: string): any => ({ id, p
   unit_amount:amount, lookup_key:lookup, recurring:{ interval:'month', interval_count:1, usage_type:'licensed' }, metadata:{ offer:'card' } });
 const promoPrice = monthPrice('price_promo', 17700, recurringLookup('month', NOV));
 const regularPrice = monthPrice('price_regular', 18800, recurringLookup('month', PRO_MONTH_REGULAR_FROM));
+// The ฿271 regular month of v4, whose lookup key moved to the ฿188 price on 16 Nov.
+const legacyPrice = monthPrice('price_old271', 27100, null as any);
 const subWith = (order: PrepaidOrder, price: any, periodEnd: number, over: any = {}): any => ({ id:'sub_card', livemode:false, customer:'cus_owner', collection_method:'charge_automatically', discounts:[],
   status:'active', cancel_at_period_end:false, metadata:order.request!.metadata, items:{ has_more:false, data:[{ id:'si_1', quantity:1, price, current_period_end:Math.floor(periodEnd/1000) }] }, ...over });
 const renewal = (order: PrepaidOrder, price: string, amount: number, start: number): any => ({ id:'in_card', livemode:false, customer:'cus_owner', currency:'thb', collection_method:'charge_automatically',
@@ -156,7 +158,14 @@ test('the step: ฿188 accepted only from a period starting 1 Dec, only for an o
   assert.deepEqual(validateAutoInvoiceCharge(renewal(order, 'price_regular', 18800, dec), subWith(order, regularPrice, dec + 30 * 86400_000), order, at).amount, 18800);
   const v4 = { ...order, request: { ...order.request!, metadata: { ...order.request!.metadata, renewal_step_amount: '27100' } } } as PrepaidOrder;
   assert.equal(validateAutoInvoiceCharge(renewal(v4, 'price_regular', 18800, dec), subWith(v4, regularPrice, dec + 30 * 86400_000), v4, at).amount, 18800, 'v4 pays ฿188, not the ฿271 it agreed');
-  assert.throws(() => validateAutoInvoiceCharge(renewal(v4, 'price_regular', 27100, dec), subWith(v4, { ...regularPrice, unit_amount: 27100 }, dec), v4, at), 'never ฿271 any more');
+  // Owner, 2026-12-08: a v4 renewal moved to the old ฿271 price before 16 Nov and charged ฿271 is recorded (the customer
+  // paid and gets Pro); the daily job moves it to ฿188 for the next round. Never for an order that agreed to ฿188 only.
+  assert.equal(validateAutoInvoiceCharge(renewal(v4, 'price_old271', 27100, dec), subWith(v4, legacyPrice, dec + 30 * 86400_000), v4, at).amount, 27100);
+  assert.throws(() => validateAutoInvoiceCharge(renewal(order, 'price_old271', 27100, dec), subWith(order, legacyPrice, dec + 30 * 86400_000), order, at), 'v5 agreed to ฿188 only');
+  // Already moved to ฿188 when the ฿271 invoice is recorded: the invoice's own price is looked at, not only today's.
+  assert.equal(validateAutoInvoiceCharge(renewal(v4, 'price_old271', 27100, dec), subWith(v4, regularPrice, dec + 30 * 86400_000), v4, at, legacyPrice).amount, 27100);
+  assert.throws(() => validateAutoInvoiceCharge(renewal(v4, 'price_old271', 27100, dec), subWith(v4, regularPrice, dec + 30 * 86400_000), v4, at));
+  assert.throws(() => validateAutoInvoiceCharge(renewal(v4, 'price_old271', 27100, NOV), subWith(v4, legacyPrice, dec), v4, at, legacyPrice), 'never for a November period');
   // Not moved in time: the old ฿177 is still accepted for December.
   assert.equal(validateAutoInvoiceCharge(renewal(order, 'price_promo', 17700, dec), subWith(order, promoPrice, dec + 30 * 86400_000), order, at).amount, 17700);
   // Never ฿188 for a November period, never another amount, never without the agreement.
@@ -168,10 +177,14 @@ test('the step: ฿188 accepted only from a period starting 1 Dec, only for an o
   assert.throws(() => assertAutoSubscription(subWith(order, { ...regularPrice, lookup_key: 'something_else' }, dec), order), 'only the regular price itself');
   // Owner, 2026-12-08: the log names which part of the price was refused; recording a renewal's state (renews, stopping,
   // stopped) does not depend on the price, which is checked where a payment is recorded.
-  const odd = subWith(v4, { ...regularPrice, unit_amount: 27100 }, dec);
-  assert.throws(() => assertAutoSubscription(odd, v4), /\(price:moved_step_amount\+moved_amount\)/);
-  assert.doesNotThrow(() => assertAutoSubscription(odd, v4, { price: false }));
-  assert.throws(() => assertAutoSubscription({ ...odd, customer: 'cus_other' } as any, v4, { price: false }), /\(customer\)/);
+  const odd = subWith(order, { ...regularPrice, unit_amount: 27100 }, dec);
+  assert.throws(() => assertAutoSubscription(odd, order), /\(price:moved_step_amount\+moved_amount\)/);
+  assert.doesNotThrow(() => assertAutoSubscription(odd, order, { price: false }));
+  assert.throws(() => assertAutoSubscription({ ...odd, customer: 'cus_other' } as any, order, { price: false }), /\(customer\)/);
+  // The old ฿271 price belongs only to an order that agreed to ฿271 (v4), and only as Pro's own monthly price.
+  assert.doesNotThrow(() => assertAutoSubscription(subWith(v4, legacyPrice, dec), v4));
+  assert.throws(() => assertAutoSubscription(subWith(v4, { ...legacyPrice, product: 'prod_other' }, dec), v4));
+  assert.throws(() => assertAutoSubscription(subWith(v4, { ...legacyPrice, recurring: { ...legacyPrice.recurring, interval_count: 3 } }, dec), v4));
   assert.throws(() => assertAutoSubscription(subWith(order, { ...promoPrice, unit_amount: 1 }, dec), order), /price:kept_amount/);
 });
 
@@ -180,6 +193,8 @@ test('the daily job moves a promotion month to ฿188 before its first renewal o
   const second = promoMonth(NOV, 'order2');
   const third = promoMonth(NOV, 'order3');
   const plain = { ...third, request: { ...third.request!, metadata: { ...third.request!.metadata, renewal_step_amount: undefined } } } as unknown as PrepaidOrder;
+  const asV4 = (o: PrepaidOrder) => ({ ...o, request: { ...o.request!, metadata: { ...o.request!.metadata, renewal_step_amount: '27100' } } }) as PrepaidOrder;
+  const v4a = asV4(promoMonth(NOV, 'order4')), v4b = asV4(promoMonth(NOV, 'order5'));
   // Renewals agreed during the promotion step on 1 Dec, even though the sale itself ended on 16 Nov (owner, 2026-11-16).
   const dec1 = PRO_MONTH_RENEWAL_STEP.from;
   const subs: Record<string, any> = {
@@ -188,11 +203,19 @@ test('the daily job moves a promotion month to ฿188 before its first renewal o
     sub_plain: subWith(plain, promoPrice, dec1 + 86400_000, { id: 'sub_plain' }),
     sub_stop: subWith(second, promoPrice, dec1 + 86400_000, { id: 'sub_stop', cancel_at_period_end: true }),
     sub_moved: subWith(order, regularPrice, dec1 + 86400_000, { id: 'sub_moved' }),
+    // Owner, 2026-12-08: moved to ฿271 before 16 Nov and charged ฿271 on renewal. Recorded, then moved to ฿188; one turned
+    // off is recorded (it was paid) but never moved or turned back on.
+    sub_legacy: subWith(v4a, legacyPrice, dec1 + 20 * 86400_000, { id: 'sub_legacy' }),
+    sub_legacy_stop: subWith(v4b, legacyPrice, dec1 + 25 * 86400_000, { id: 'sub_legacy_stop', cancel_at_period_end: true }),
   };
+  const paidInvoices: Record<string, any[]> = { sub_legacy: [{ id: 'in_l1', total: 27100 }], sub_legacy_stop: [{ id: 'in_l2', total: 27100 }, { id: 'in_x', total: 18800 }] };
+  const recorded: string[] = [];
+  const recordInvoice = async (id: string) => { recorded.push(id); return true; };
   const updates: any[] = [];
   const stripe: any = {
     prices: { list: async () => ({ data: [regularPrice] }) },
     subscriptions: { retrieve: async (id: string) => subs[id], update: async (id: string, params: any, options: any) => { updates.push([id, params, options.idempotencyKey]); return subs[id]; } },
+    invoices: { list: async (params: any) => { assert.equal(params.status, 'paid'); return { data: paidInvoices[params.subscription] ?? [] }; } },
   };
   const rows = [
     { subscription_id: 'sub_due', status: 'active', cashflow_prepaid_orders: order },
@@ -201,14 +224,31 @@ test('the daily job moves a promotion month to ฿188 before its first renewal o
     { subscription_id: 'sub_stop', status: 'active', cashflow_prepaid_orders: second },
     { subscription_id: 'sub_moved', status: 'active', cashflow_prepaid_orders: order },
     { subscription_id: 'sub_gone', status: 'canceled', cashflow_prepaid_orders: order },
+    { subscription_id: 'sub_legacy', status: 'active', cashflow_prepaid_orders: v4a },
+    { subscription_id: 'sub_legacy_stop', status: 'active', cashflow_prepaid_orders: v4b },
   ];
-  const result = await advanceCardRenewals({ rows: async () => rows, stripe, livemode: false, dryRun: false });
-  assert.deepEqual(updates, [['sub_due', { items: [{ id: 'si_1', price: 'price_regular' }], proration_behavior: 'none' }, 'krarok-month-step-20261201:sub_due']]);
-  assert.deepEqual([result.processed, result.sent, result.skipped, result.failed], [4, 1, 3, 0], 'the plain one is not in the list; the cancelled one is not processed');
+  const result = await advanceCardRenewals({ rows: async () => rows, stripe, livemode: false, dryRun: false, recordInvoice });
+  assert.deepEqual(updates, [
+    ['sub_due', { items: [{ id: 'si_1', price: 'price_regular' }], proration_behavior: 'none' }, 'krarok-month-step-20261201:sub_due'],
+    ['sub_legacy', { items: [{ id: 'si_1', price: 'price_regular' }], proration_behavior: 'none' }, 'krarok-month-step-188-from-271:sub_legacy'],
+  ]);
+  assert.deepEqual([result.processed, result.sent, result.skipped, result.failed, result.recorded], [6, 2, 4, 0, 2], 'the plain one is not in the list; the cancelled one is not processed');
+  assert.deepEqual(recorded, ['in_l1', 'in_l2'], 'only the ฿271 renewals already paid');
   // Staging never changes Stripe; without the ฿188 price in Stripe, nothing moves and the job says so.
-  updates.length = 0;
-  assert.equal((await advanceCardRenewals({ rows: async () => rows, stripe, livemode: false, dryRun: true })).sent, 1);
-  assert.equal(updates.length, 0);
+  updates.length = 0; recorded.length = 0;
+  assert.equal((await advanceCardRenewals({ rows: async () => rows, stripe, livemode: false, dryRun: true, recordInvoice })).sent, 2);
+  assert.deepEqual([updates.length, recorded.length], [0, 0]);
+  // A full run leaves a ฿271 one where it is (not moved) until its paid renewals are checked the next day.
+  updates.length = 0; recorded.length = 0;
+  const full = await advanceCardRenewals({ rows: async () => rows, stripe, livemode: false, dryRun: false, recordInvoice: async (id: string) => { recorded.push(id); return true; } });
+  assert.equal(full.recorded, 2);
+  paidInvoices.sub_legacy = [{ id: 'in_a', total: 27100 }, { id: 'in_b', total: 27100 }, { id: 'in_c', total: 27100 }];
+  subs.sub_legacy_stop.cancel_at_period_end = false; // still renewing, so only the cap holds it back
+  updates.length = 0; recorded.length = 0;
+  const capped = await advanceCardRenewals({ rows: async () => rows, stripe, livemode: false, dryRun: false, recordInvoice });
+  assert.deepEqual([capped.recorded, recorded], [3, ['in_a', 'in_b', 'in_c']]);
+  assert.deepEqual(updates.map(update => update[0]), ['sub_due', 'sub_legacy'], 'the one checked is moved; the one left for tomorrow is not');
+  subs.sub_legacy_stop.cancel_at_period_end = true; updates.length = 0;
   const missing = await advanceCardRenewals({ rows: async () => rows, stripe: { ...stripe, prices: { list: async () => ({ data: [] }) } }, livemode: false, dryRun: false });
-  assert.deepEqual([missing.failed, missing.reason, updates.length], [4, 'regular_price_missing', 0]);
+  assert.deepEqual([missing.failed, missing.reason, updates.length], [6, 'regular_price_missing', 0]);
 });

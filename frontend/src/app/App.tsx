@@ -1812,6 +1812,21 @@ export default function App() {
     }
   }, [availableMonthKeys, selectedMonthKey, currentMonthKey]);
 
+  // เปิดการต่ออายุอีกครั้ง (owner, 2026-12-08): renewal turned off while paid time runs is turned back on; nothing is charged now.
+  const handleResumeRenewal = async () => {
+    if (billingBusy || !session?.user) return;
+    const userId = session.user.id;
+    setBillingBusy(true);
+    try {
+      await apiJson('/api/billing', { method: 'POST', headers: { 'X-Account-ID': userId }, body: JSON.stringify({ action: 'resume_auto_renewal' }) });
+      const state = await apiJson<any>('/api/billing', { headers: { 'X-Account-ID': userId } });
+      if (billingUserRef.current !== userId) return;
+      setSubscription(billingSubscription(state.subscription, false));
+      triggerAlert(tr("เปิดการต่ออายุแล้ว"), tr("ระบบจะต่ออายุและตัดเงินเมื่อครบรอบที่ชำระแล้ว"));
+    } catch (error: any) { if (billingUserRef.current === userId) triggerAlert(tr("ยังเปิดการต่ออายุไม่สำเร็จ"), formatError(error)); }
+    finally { if (billingUserRef.current === userId) setBillingBusy(false); }
+  };
+
   // Format generic error helper
   const formatError = (err: any): string => {
     if (!err) return 'Unknown error';
@@ -4306,6 +4321,7 @@ export default function App() {
                   onUpgrade={handleUpgrade}
                   onPromptPay={() => void handleUpgrade('promptpay')}
                   onStopAutoRenewal={() => void handleStopRenewal()}
+                  onResumeAutoRenewal={() => void handleResumeRenewal()}
                   onSubscribePeriod={(period, method) => void handleUpgrade(method, period)}
                   onSubscribePlus={(method, period = 'month') => void handleUpgrade(method, period, undefined, false, 'plus')}
                   plusOnSale={plusOnSale}

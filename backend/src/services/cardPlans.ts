@@ -44,7 +44,8 @@ export function renewalStepOf(order: PrepaidOrder): typeof PRO_MONTH_RENEWAL_STE
 export function validReservedRecurringPrice(price: Stripe.Price, order: PrepaidOrder): boolean {
   const step = renewalStepOf(order);
   if (step && price.id !== order.price_id) {
-    return price.unit_amount === step.total * 100 && validRecurringPrice({ ...price, active: true }, 'month', order.livemode, step.from);
+    return (price.unit_amount === step.total * 100 && validRecurringPrice({ ...price, active: true }, 'month', order.livemode, step.from))
+      || legacyStepPrice(price, order);
   }
   const tier = orderTier(order);
   const plan = planPriceAt(tier, order.period);
@@ -56,6 +57,24 @@ export function validReservedRecurringPrice(price: Stripe.Price, order: PrepaidO
       || (plan.months === 12 && price.recurring?.interval === 'year' && price.recurring.interval_count === 1))
     && price.recurring.usage_type === 'licensed' && price.recurring.trial_period_days == null
     && (typeof price.product === 'string' ? price.product : price.product.id) === recurringProductId(tier);
+}
+/**
+ * The ฿271 regular month of consent v4 (2026-10-25). The daily job moved promotion months to it from late October once
+ * their next renewal fell on or after 1 Dec; on 16 Nov the regular month became ฿188 and its lookup key moved to the ฿188
+ * price, so those subscriptions stayed on ฿271, were charged ฿271 in December and the app refused the payment
+ * (owner, 2026-12-08, ตัวทดลอง A). Only an order that agreed to ฿271 owns such a price: its renewals are recorded and the
+ * job moves it to ฿188 (handlers/advance-card-renewals.ts). Its lookup key is gone, so the price is known by the rest.
+ */
+export const LEGACY_STEP_AMOUNT = 27100;
+export function legacyStepPrice(price: Stripe.Price, order: PrepaidOrder): boolean {
+  const step = renewalStepOf(order);
+  const metadata = order.request?.metadata as Record<string, string | undefined> | undefined;
+  return Boolean(step) && price.id !== order.price_id && metadata?.renewal_step_amount === String(LEGACY_STEP_AMOUNT)
+    && price.unit_amount === LEGACY_STEP_AMOUNT && price.livemode === order.livemode && price.currency === 'thb'
+    && price.type === 'recurring' && price.billing_scheme === 'per_unit' && !price.transform_quantity && !price.custom_unit_amount
+    && price.recurring?.interval === 'month' && price.recurring.interval_count === 1
+    && price.recurring.usage_type === 'licensed' && price.recurring.trial_period_days == null
+    && (typeof price.product === 'string' ? price.product : price.product?.id) === recurringProductId('pro');
 }
 /**
  * Which parts of validReservedRecurringPrice a price fails, by name only, for the log (owner, 2026-12-08: a renewal's

@@ -353,6 +353,7 @@ test('custom card options default to no auto renewal; retries preserve consent; 
 test('signed recurring invoice checks card payment evidence; failed renewal never grants; refunds and owner cancellation use the same subscription',async()=>{
  process.env.KRAROK_CUSTOM_CARD_ENABLED='true'; order=null;session=null;cardCycles=[];cardStates=[];
  const originals={subRetrieve:stripe.subscriptions.retrieve,subUpdate:stripe.subscriptions.update,subCancel:stripe.subscriptions.cancel,invoiceRetrieve:stripe.invoices.retrieve,paymentsList:stripe.invoicePayments.list,piRetrieve:stripe.paymentIntents.retrieve};
+ const savedRow=subscriptionRow;
  try {
   const r=await checkout({action:'checkout',period:'halfYear',autoRenew:true,saveCard:true,consentVersion:CARD_CONSENT_VERSION});assert.equal(r.status,200,await r.clone().text());
   const start=Math.floor(Date.now()/1000),end=start+183*86400;
@@ -395,7 +396,26 @@ test('signed recurring invoice checks card payment evidence; failed renewal neve
   assert.deepEqual(touched.sort(),['sub_card','sub_card_2']);assert.deepEqual(await stopped.json(),{canceled:true,synced:false});
   second.cancel_at_period_end=false;second.metadata={...second.metadata,app_user_id:'someone-else'};touched.length=0;
   stopped=await checkout({action:'stop_auto_renewal'});assert.equal(stopped.status,500);assert.deepEqual(touched,[]);
- }finally{delete process.env.KRAROK_CUSTOM_CARD_ENABLED;stripe.subscriptions.retrieve=originals.subRetrieve;stripe.subscriptions.update=originals.subUpdate;stripe.subscriptions.cancel=originals.subCancel;stripe.invoices.retrieve=originals.invoiceRetrieve;stripe.invoicePayments.list=originals.paymentsList;stripe.paymentIntents.retrieve=originals.piRetrieve;extraCardRows=[];cardSyncRefused=false;}
+  // Owner, 2026-12-08: "ถ้าเขาอยากจะสมัครใหม่ทันทีก็ให้เขาสามารถสมัครใหม่ได้ทันที". With paid time left, the renewal turned
+  // off turns back on at once (nothing charged now; the card is charged when the paid time ends). Only the account's own
+  // subscription, only one that is still running.
+  extraCardRows=[];cardSyncRefused=false;cardSubscription.cancel_at_period_end=true;
+  subscriptionRow={...(subscriptionRow??{}),card_subscription_id:'sub_card',stripe_subscription_status:'active'};
+  const resumed:any[]=[];
+  stripe.subscriptions.retrieve=(async()=>cardSubscription) as any;
+  stripe.subscriptions.update=(async(id:string,args:any)=>{resumed.push([id,args]);cardSubscription.cancel_at_period_end=args.cancel_at_period_end;return cardSubscription;}) as any;
+  assert.equal((await checkout({action:'resume_auto_renewal',user_id:'other'})).status,400);assert.equal(resumed.length,0);
+  let back=await checkout({action:'resume_auto_renewal'});assert.equal(back.status,200,await back.clone().text());
+  assert.deepEqual(await back.json(),{resumed:true,synced:true});assert.deepEqual(resumed,[['sub_card',{cancel_at_period_end:false}]]);
+  assert.equal(cardStates.at(-1).p_cancel,false);
+  assert.equal((await checkout({action:'resume_auto_renewal'})).status,200);assert.equal(resumed.length,1,'already on: Stripe is not changed again');
+  cardSubscription.cancel_at_period_end=true;cardSubscription.metadata={...cardSubscription.metadata,app_user_id:'someone-else'};
+  assert.equal((await checkout({action:'resume_auto_renewal'})).status,500);assert.equal(resumed.length,1);
+  cardSubscription.metadata={...cardSubscription.metadata,app_user_id:user.id};cardSubscription.status='canceled';
+  assert.equal((await checkout({action:'resume_auto_renewal'})).status,409);assert.equal(resumed.length,1,'an ended subscription is bought again, not turned back on');
+  cardSubscription.status='active';subscriptionRow={...subscriptionRow,card_subscription_id:null};
+  assert.equal((await checkout({action:'resume_auto_renewal'})).status,409);assert.equal(resumed.length,1);
+ }finally{subscriptionRow=savedRow;delete process.env.KRAROK_CUSTOM_CARD_ENABLED;stripe.subscriptions.retrieve=originals.subRetrieve;stripe.subscriptions.update=originals.subUpdate;stripe.subscriptions.cancel=originals.subCancel;stripe.invoices.retrieve=originals.invoiceRetrieve;stripe.invoicePayments.list=originals.paymentsList;stripe.paymentIntents.retrieve=originals.piRetrieve;extraCardRows=[];cardSyncRefused=false;}
 });
 
 // Owner, 2026-12-08: someone whose card plan was not renewed pays again like anyone else. A subscription left behind

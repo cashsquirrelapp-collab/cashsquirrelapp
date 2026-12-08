@@ -632,12 +632,22 @@ test('our cancel-renewal control keeps the already-paid end date and confirms ca
  const writes:any[]=[];
  await page.route('**/api/billing',route=>{
   if(route.request().method()==='GET')return route.fulfill({json:{checkout_ready:true,subscription}});
-  writes.push(route.request().postDataJSON());subscription.cancel_at_period_end=true;return route.fulfill({json:{canceled:true}});
+  const body=route.request().postDataJSON();writes.push(body);
+  subscription.cancel_at_period_end=body.action==='stop_auto_renewal';
+  return route.fulfill({json:body.action==='stop_auto_renewal'?{canceled:true}:{resumed:true,synced:true}});
  });
  await page.getByRole('button',{name:'ปิดการต่ออายุอัตโนมัติ',exact:true}).click();
  await expect(page.getByText('ปิดการต่ออายุแล้ว จะไม่ตัดเงินรอบถัดไป')).toBeVisible();
  expect(writes).toEqual([{action:'stop_auto_renewal'}]);
  expect(subscription.current_period_end).toBe('2099-01-01T00:00:00Z');
+ // Owner, 2026-12-08: changed their mind → turn it back on at once, without paying again before the paid time ends.
+ await page.getByRole('dialog',{name:'ปิดการต่ออายุแล้ว'}).getByRole('button',{name:'ตกลง'}).click();
+ await page.getByRole('button',{name:'เปิดการต่ออายุอีกครั้ง',exact:true}).click();
+ await expect(page.getByRole('dialog',{name:'เปิดการต่ออายุแล้ว'})).toContainText('ระบบจะต่ออายุและตัดเงินเมื่อครบรอบที่ชำระแล้ว');
+ await page.getByRole('dialog',{name:'เปิดการต่ออายุแล้ว'}).getByRole('button',{name:'ตกลง'}).click();
+ await expect(page.getByRole('button',{name:'ปิดการต่ออายุอัตโนมัติ',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'เปิดการต่ออายุอีกครั้ง',exact:true})).toHaveCount(0);
+ expect(writes).toEqual([{action:'stop_auto_renewal'},{action:'resume_auto_renewal'}]);
 });
 
 

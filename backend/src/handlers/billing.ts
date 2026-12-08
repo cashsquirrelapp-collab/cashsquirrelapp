@@ -1,7 +1,7 @@
 import { CARD_CONSENT_VERSION } from '../../../shared/cardConsent.js';
 import { isPaidTier, type PaidTier } from '../../../shared/plans.js';
 import { freeMonthlyTokens } from '../services/lineFirst.js';
-import { closeLeftBehindSubscriptions, refreshCardRenewalCopy, stopAutoRenewal, syncFailureReason } from '../services/cardRenewals.js';
+import { closeLeftBehindSubscriptions, refreshCardRenewalCopy, resumeAutoRenewal, stopAutoRenewal, syncFailureReason } from '../services/cardRenewals.js';
 import { directQrImage, directQrStatus } from '../services/directPromptPay.js';
 import { originFor } from '../config/env.js';
 import { configuredStripeLivemode, stripe } from '../config/stripe.js';
@@ -101,6 +101,10 @@ export default withGuard(async (req, res) => {
     if (req.body?.action === 'stop_auto_renewal') {
       if (Object.keys(req.body).some(key => key !== 'action')) throw new HttpError(400, 'Invalid fields');
       res.json(await stopAutoRenewal(user.id)); return;
+    }
+    if (req.body?.action === 'resume_auto_renewal') {
+      if (Object.keys(req.body).some(key => key !== 'action')) throw new HttpError(400, 'Invalid fields');
+      res.json(await resumeAutoRenewal(user.id)); return;
     }
     if (req.body?.action === 'portal') {
       if (!row?.stripe_customer_id) throw new HttpError(409, 'ยังไม่มีบัญชีลูกค้า Stripe');

@@ -45,6 +45,7 @@ interface PlansTabProps {
   onUpgrade: () => void;
   onPromptPay: () => void;
   onStopAutoRenewal?: () => void;
+  onResumeAutoRenewal?: () => void;
   billingBusy: boolean;
   checkoutReady?: boolean;
   /** Checkout for 6 months and 1 year, once it exists. A period can be paid only when this is wired
@@ -80,6 +81,7 @@ export const PlansTab: React.FC<PlansTabProps> = ({
   onUpgrade,
   onPromptPay,
   onStopAutoRenewal,
+  onResumeAutoRenewal,
   billingBusy,
   checkoutReady = false,
   onSubscribePeriod,
@@ -169,6 +171,8 @@ export const PlansTab: React.FC<PlansTabProps> = ({
       <button type="button" onClick={onUpgrade} disabled={billingBusy} className={primary}>{billingBusy ? t('plans.loadingCta') : t('plans.renewCta')}</button>
       {subscription?.customCardSubscription && !subscription.cancelAtPeriodEnd && onStopAutoRenewal && <button type="button" onClick={onStopAutoRenewal} disabled={billingBusy} className="w-full rounded-xl border border-brand-border p-3 text-sm text-brand-muted">{tr("ปิดการต่ออายุอัตโนมัติ")}</button>}
       {subscription?.customCardSubscription && subscription.cancelAtPeriodEnd && <p className="text-sm text-brand-muted">{tr("ปิดการต่ออายุแล้ว จะไม่ตัดเงินรอบถัดไป")}</p>}
+      {/* Owner, 2026-12-08: someone who turned renewal off can subscribe again at once; nothing is charged until the paid period ends. */}
+      {subscription?.customCardSubscription && subscription.cancelAtPeriodEnd && isPaidActive && onResumeAutoRenewal && <button type="button" onClick={onResumeAutoRenewal} disabled={billingBusy} className="w-full rounded-xl border border-brand-border p-3 text-sm text-brand-muted">{tr("เปิดการต่ออายุอีกครั้ง")}</button>}
     </div>;
     if (isGuestPreview) return <button type="button" onClick={onUpgrade} disabled={billingBusy} className={primary}>{t('plans.guestCreateAccountCta')}</button>;
     if (tier === 'plus') {
