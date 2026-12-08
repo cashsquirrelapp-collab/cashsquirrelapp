@@ -74,6 +74,10 @@ interface MascotProps {
   /** false leaves out the typing pose's little keyboard and paper (props, not the squirrel), for a screen of the page's
    *  own in front of it: the Credit Radar's hologram (owner, 2026-10-30). */
   typingKit?: boolean;
+  /** For 'wave' and 'typing': how far the arm has come from resting (0) to the pose (1), so a scene can move it there
+   *  smoothly instead of switching (owner, 2026-12-09: "อยู่เฉยก็ยกแขนขึ้นมาแบบรวดเร็ว ... ต้องมีมูฟเมนต์ที่ดี"). Nothing new
+   *  is drawn: the frames in between blend the resting arm into the pose's own arm. Left out, the pose as always. */
+  armBlend?: number;
   /** The happy eyes look left and right now and then, as if checking something (the Credit Radar, owner 2026-10-30:
    *  "มองซ้ายมองขวาแล้วก็พิมพ์"). Only the eyes move. */
   glance?: boolean;
@@ -234,6 +238,47 @@ function sleeveColours(wear: 'plus' | 'pro' | undefined, body: string) {
   };
 }
 
+/** An arm as one curve (start at the shoulder, two controls, the end at the paw), its width and its paw (centre, radii). */
+type ArmShape = { c: number[]; w: number; paw: [number, number, number, number] };
+// The resting arms in a plan outfit: a long sleeve from inside the shoulder down to the paw, kept inside the body's
+// outline, and the paw the squirrel always had (34,64 / 66,64). The poses' own arms, as drawn below.
+const REST_L: ArmShape = { c: [32.7, 58.8, 33.1, 60.4, 33.6, 61.8, 34.2, 63.4], w: 4.8, paw: [34, 64, 3.5, 3.5] };
+const REST_R: ArmShape = { c: [67.3, 58.8, 66.9, 60.4, 66.4, 61.8, 65.8, 63.4], w: 4.8, paw: [66, 64, 3.5, 3.5] };
+const WAVE_R: ArmShape = { c: [64, 62, 68, 56, 73, 49, 76, 46], w: 5, paw: [76, 46, 4.5, 4.5] };
+const TYPE_L: ArmShape = { c: [36, 61, 37, 65, 39, 68, 41, 70], w: 4, paw: [41.5, 71, 3.6, 2.6] };
+const TYPE_R: ArmShape = { c: [64, 61, 63, 65, 61, 68, 59, 70], w: 4, paw: [58.5, 71, 3.6, 2.6] };
+const armPath = (c: number[]) => `M${c[0]} ${c[1]}C${c[2]} ${c[3]} ${c[4]} ${c[5]} ${c[6]} ${c[7]}`;
+
+/** The arm part way (t: 0..1) from `a` to `b`: the paw goes round the shoulder the short way, and the curve keeps its
+ *  shape along the way. `swing`: the arm turns out first and reaches after, so a raised paw rises in one arc from the
+ *  side instead of dipping. */
+function blendArm(a: ArmShape, b: ArmShape, t: number, swing = false): ArmShape {
+  if (t <= 0) return a;
+  if (t >= 1) return b;
+  const lerp = (x: number, y: number) => x + (y - x) * t;
+  // each shape in its own frame: along the shoulder-to-paw line (u) and across it (v), as fractions of its length
+  const frame = (s: ArmShape) => {
+    const [sx, sy] = s.c, dx = s.c[6] - sx, dy = s.c[7] - sy, len = Math.hypot(dx, dy) || 1;
+    const local = (x: number, y: number) => [((x - sx) * dx + (y - sy) * dy) / (len * len), ((y - sy) * dx - (x - sx) * dy) / (len * len)];
+    return { sx, sy, len, angle: Math.atan2(dy, dx), c1: local(s.c[2], s.c[3]), c2: local(s.c[4], s.c[5]), paw: local(s.paw[0], s.paw[1]) };
+  };
+  const fa = frame(a), fb = frame(b);
+  let turn = fb.angle - fa.angle;
+  if (turn > Math.PI) turn -= 2 * Math.PI;
+  if (turn < -Math.PI) turn += 2 * Math.PI;
+  const turned = swing ? 1 - (1 - t) * (1 - t) : t, reached = swing ? t * t : t;
+  const angle = fa.angle + turn * turned, len = fa.len + (fb.len - fa.len) * reached, sx = lerp(fa.sx, fb.sx), sy = lerp(fa.sy, fb.sy);
+  const dx = Math.cos(angle) * len, dy = Math.sin(angle) * len;
+  const place = (p: number[], q: number[]) => { const u = lerp(p[0], q[0]), v = lerp(p[1], q[1]); return [sx + u * dx - v * dy, sy + u * dy + v * dx]; };
+  const round = (n: number) => Math.round(n * 100) / 100;
+  const [c1x, c1y] = place(fa.c1, fb.c1), [c2x, c2y] = place(fa.c2, fb.c2), [px, py] = place(fa.paw, fb.paw);
+  return {
+    c: [sx, sy, c1x, c1y, c2x, c2y, sx + dx, sy + dy].map(round),
+    w: round(lerp(a.w, b.w)),
+    paw: [round(px), round(py), round(lerp(a.paw[2], b.paw[2])), round(lerp(a.paw[3], b.paw[3]))],
+  };
+}
+
 /** A paw over an edge for `portrait` (owner, 2026-12-06: the squirrel peeks over the ask box and points at it): a short
  *  sleeve (the plan's outfit, or fur) and the round paw the full drawing uses, hanging down over the edge. Drawn on its
  *  own so it can sit in front of the box the squirrel hides behind. `unit` is px per drawing unit. */
@@ -262,6 +307,7 @@ export function Mascot({
   outfit,
   outfitShades,
   typingKit = true,
+  armBlend,
   glance = false,
   thoughtDots = true,
   portrait = false,
@@ -280,16 +326,6 @@ export function Mascot({
   // Plus's white shirt. Only the colour of the arm strokes changes; the paws stay the squirrel's own.
   // A sleeve has an edge, so a dark sleeve still shows over the dark jacket (owner, 2026-12-05: "แขนหาย").
   const { sleeve, sleeveEdge } = sleeveColours(wear, colors.body);
-  const arm = (d: string, width: number | string) => (
-    <>
-      {sleeveEdge && <path d={d} stroke={sleeveEdge} strokeWidth={Number(width) + 1.4} strokeLinecap="round" />}
-      <path d={d} stroke={sleeve} strokeWidth={width} strokeLinecap="round" />
-    </>
-  );
-  // With clothes on, a resting arm is a long sleeve from the shoulder down to the paw (owner, 2026-12-05: "สูทแขนยาว ...
-  // เสื้อเชิ้ตก็แขนยาว"); without, the paw alone as always.
-  const restL = <>{wear && arm('M31.2 58.2C31.4 60.4 32.4 62.2 34 63.6', 5.6)}<circle cx="34" cy="64" r="3.5" fill={colors.body} /></>;
-  const restR = <>{wear && arm('M68.8 58.2C68.6 60.4 67.6 62.2 66 63.6', 5.6)}<circle cx="66" cy="64" r="3.5" fill={colors.body} /></>;
 
   // Animation CSS injected into a local style tag to keep tail-wagging simple, performant, and reliable
   const tailAnimationClass = animated ? 'squirrel-tail-wag' : '';
@@ -302,9 +338,56 @@ export function Mascot({
   // each foot, each paw and the shadow. Nothing is redrawn.
   const rig = animated && (action === 'walk' || action === 'jump') ? action : null;
   const rigClass = (part: string) => (rig ? `squirrel-${rig}-${part}` : undefined);
+  // the body group keeps a name of its own when it is not walking or jumping, so a scene can ease it (MemberArrival)
+  const bodyClass = rigClass('body') ?? 'squirrel-body';
   // Holding the ฿ coin (the logo pose) fills the paw, so the mood's floating accessory is dropped.
   const santaHat = resolvedSize >= 28 && viewBox === '0 0 100 100' && isChristmas();
   const showMoodAccessory = action !== 'hold-baht' && action !== 'hold-check' && !isTypingAction;
+
+  // The sleeves grow out of the clothes (owner, 2026-12-09: "แขนตัวทุกอย่างต้องเชื่อมกันไม่ตัด"). An arm that comes out of
+  // the jacket or shirt (resting, raised, waving) has its edge drawn under the clothes, so the edge shows only where the
+  // sleeve is over fur or in the air and the sleeve runs on from the clothes with no seam. An arm in front of the clothes
+  // (typing, hands on the hips) keeps its edge on top so it still shows, minus the rounded end at the shoulder.
+  // A pose's arm part way from resting (armBlend), for a scene that moves it there.
+  const blend = armBlend === undefined ? 1 : Math.max(0, Math.min(1, armBlend));
+  const proudIdle = action === 'idle' && mood === 'proud';
+  const raisedR = isCelebrateAction || isHoldAction || action === 'hold-cross' || action === 'hold-check';
+  const typeL = isTypingAction ? blendArm(REST_L, TYPE_L, blend) : null;
+  const typeR = isTypingAction ? blendArm(REST_R, TYPE_R, blend) : null;
+  const waveR = isWaveAction ? blendArm(REST_R, WAVE_R, blend, true) : null;
+  // [path, width, edge on top (0..1)] of the sleeve on each side
+  const sleeveL: [string, number, number] = typeL ? [armPath(typeL.c), typeL.w, blend] : isCelebrateAction ? ['M36 60C32 55 30 50 30 46', 4, 0]
+    : proudIdle ? ['M34 62C30 63 32 68 35 66', 3.5, 1] : [armPath(REST_L.c), REST_L.w, 0];
+  const sleeveR: [string, number, number] = typeR ? [armPath(typeR.c), typeR.w, blend] : waveR ? [armPath(waveR.c), waveR.w, 0]
+    : raisedR ? ['M64 60C68 55 70 50 70 46', 4, 0] : proudIdle ? ['M66 62C70 63 68 68 65 66', 3.5, 1] : [armPath(REST_R.c), REST_R.w, 0];
+  const tapClass = (side: 'l' | 'r') => (animated && isTypingAction && blend >= 1 ? `squirrel-type-${side}` : '');
+  const sleeveFill = ([d, width]: [string, number, number]) => <path d={d} stroke={sleeve} strokeWidth={width} strokeLinecap="round" />;
+  // The edge on top of the clothes, without its rounded end at the shoulder (a circle a little behind that end takes it).
+  const sleeveTopEdge = ([d, width, show]: [string, number, number], slot: string) => {
+    if (!sleeveEdge || show <= 0) return null;
+    const [x0, y0, x1, y1] = (d.match(/-?\d*\.?\d+/g) ?? []).map(Number);
+    const along = Math.hypot(x1 - x0, y1 - y0) || 1, half = width / 2, id = `${gearUid}-join-${slot}`;
+    const cx = x0 - ((x1 - x0) / along) * half * 0.5, cy = y0 - ((y1 - y0) / along) * half * 0.5;
+    return (
+      <>
+        <mask id={id} maskUnits="userSpaceOnUse" x="-60" y="-60" width="220" height="220">
+          <rect x="-60" y="-60" width="220" height="220" fill="#fff" /><circle cx={cx} cy={cy} r={half * 1.5 + 0.9} fill="#000" />
+        </mask>
+        <path d={d} stroke={sleeveEdge} strokeWidth={width + 1.4} strokeLinecap="round" mask={`url(#${id})`} opacity={show < 1 ? show : undefined} />
+      </>
+    );
+  };
+  // The sleeve over the clothes: its top edge if it has one, then the sleeve. Without clothes, the fur arm as always.
+  const arm = (side: 'l' | 'r') => {
+    const s = side === 'l' ? sleeveL : sleeveR;
+    return <>{sleeveTopEdge(s, side)}{sleeveFill(s)}</>;
+  };
+  const paw = (shape: ArmShape) => <ellipse cx={shape.paw[0]} cy={shape.paw[1]} rx={shape.paw[2]} ry={shape.paw[3]} fill={colors.body} />;
+  // With clothes on, a resting arm is a long sleeve from the shoulder down to the paw (owner, 2026-12-05: "สูทแขนยาว ...
+  // เสื้อเชิ้ตก็แขนยาว"); without, the paw alone as always.
+  const restL = <>{wear && sleeveFill([armPath(REST_L.c), REST_L.w, 0])}{paw(REST_L)}</>;
+  const restR = <>{wear && sleeveFill([armPath(REST_R.c), REST_R.w, 0])}{paw(REST_R)}</>;
+  const armGroupR = waveR && animated ? 'squirrel-wave-arm' : tapClass('r');
 
   return (
     <div
@@ -468,7 +551,7 @@ export function Mascot({
         {/* Shadow */}
         {!portrait && <ellipse cx="50" cy="90" rx="25" ry="5" fill="black" fillOpacity="0.08" className={rigClass('shadow')} />}
 
-        <g className={rigClass('body')}>
+        <g className={bodyClass}>
 
         {/* Tail */}
         {!portrait && <g className={tailAnimationClass}>
@@ -742,51 +825,52 @@ export function Mascot({
           </>
         )}
 
-        {wear && <MascotOutfit outfit={wear} uid={gearUid} shades={outfitShades !== false} />}
+        {/* The sleeves' edges under the clothes: they show only where a sleeve is over fur or in the air (see sleeveL). */}
+        {wear && sleeveEdge && !portrait && (['l', 'r'] as const).map(side => {
+          const [d, width] = side === 'l' ? sleeveL : sleeveR;
+          return (
+            <g key={side} className={rigClass(`arm-${side}`)}>
+              <g className={side === 'r' ? armGroupR : tapClass('l')}><path d={d} stroke={sleeveEdge} strokeWidth={width + 1.4} strokeLinecap="round" /></g>
+            </g>
+          );
+        })}
+        {wear && <MascotOutfit outfit={wear} uid={gearUid} shades={outfitShades !== false} shoulders={!portrait} />}
 
         {/* Paws */}
         {/* Left arm */}
         <g className={rigClass('arm-l')} display={portrait ? 'none' : undefined}>
         {isTypingAction ? (
-          <g className={animated ? 'squirrel-type-l' : ''}>
-            {arm("M36 61C37 65 39 68 41 70", 4)}
-            <ellipse cx="41.5" cy="71" rx="3.6" ry="2.6" fill={colors.body} />
-          </g>
+          // tapping starts once the paws are on the keys (armBlend)
+          <g className={tapClass('l')}>{arm('l')}{paw(typeL!)}</g>
         ) : isCelebrateAction ? (
           <>
-            {arm("M36 60C32 55 30 50 30 46", 4)}
+            {arm('l')}
             <circle cx="30" cy="44" r="4" fill={colors.body} />
           </>
         ) : action === 'idle' && mood === 'proud' ? (
-          <>{arm("M34 62C30 63 32 68 35 66", 3.5)}</>
+          <>{arm('l')}</>
         ) : restL}
         </g>
 
         {/* Right arm */}
         <g className={rigClass('arm-r')} display={portrait ? 'none' : undefined}>
         {isTypingAction ? (
-          <g className={animated ? 'squirrel-type-r' : ''}>
-            {arm("M64 61C63 65 61 68 59 70", 4)}
-            <ellipse cx="58.5" cy="71" rx="3.6" ry="2.6" fill={colors.body} />
-          </g>
+          <g className={armGroupR}>{arm('r')}{paw(typeR!)}</g>
         ) : isWaveAction ? (
           <>
-          <g className="squirrel-rest-arm">{restR}</g>
-          <g className={animated ? 'squirrel-wave-arm' : ''}>
-            {/* Waving hand path */}
-            {arm("M64 62C68 56 73 49 76 46", 5)}
-            <circle cx="76" cy="46" r="4.5" fill={colors.body} />
-          </g>
+          {armBlend === undefined && <g className="squirrel-rest-arm">{restR}</g>}
+          {/* Waving hand; with armBlend, the resting arm on its way up to it */}
+          <g className={armGroupR}>{arm('r')}{paw(waveR!)}</g>
           </>
         ) : isCelebrateAction ? (
           <>
-            {arm("M64 60C68 55 70 50 70 46", 4)}
+            {arm('r')}
             <circle cx="70" cy="44" r="4" fill={colors.body} />
           </>
         ) : action === 'hold-baht' ? (
           <>
             {/* Same raised arm as the other hold poses, gripping a flat Thai Baht coin. */}
-            {arm("M64 60C68 55 70 50 70 46", 4)}
+            {arm('r')}
             <circle cx="75.5" cy="40" r="8.5" fill="#F4B63F" stroke="#C98A0B" strokeWidth="1.2" />
             <circle cx="75.5" cy="40" r="6.2" stroke="#E2A12A" strokeWidth="0.8" />
             <path
@@ -801,7 +885,7 @@ export function Mascot({
         ) : action === 'hold-cross' ? (
           <>
             {/* The same raised arm as hold-baht, holding up a round "no" sign: red with a white cross. */}
-            {arm("M64 60C68 55 70 50 70 46", 4)}
+            {arm('r')}
             <circle cx="75.5" cy="40" r="8.5" fill="#E95454" stroke="#B83434" strokeWidth="1.2" />
             <path d="M72.4 36.9l6.2 6.2M78.6 36.9l-6.2 6.2" stroke="#FFFFFF" strokeWidth="2.1" strokeLinecap="round" />
             <circle cx="70" cy="44" r="4" fill={colors.body} />
@@ -809,14 +893,14 @@ export function Mascot({
         ) : action === 'hold-check' ? (
           <>
             {/* The same raised arm as hold-cross, holding up a round "done" sign: green with a white tick. */}
-            {arm("M64 60C68 55 70 50 70 46", 4)}
+            {arm('r')}
             <circle cx="75.5" cy="40" r="8.5" fill="#3E9B5A" stroke="#2A7442" strokeWidth="1.2" />
             <path d="M71.8 40.3l2.6 2.7l5-5.4" stroke="#FFFFFF" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
             <circle cx="70" cy="44" r="4" fill={colors.body} />
           </>
         ) : isHoldAction ? (
           <>
-            {arm("M64 60C68 55 70 50 70 46", 4)}
+            {arm('r')}
             <circle cx="70" cy="44" r="4" fill={colors.body} />
             {action === 'hold-coin' && (
               <circle cx="70" cy="44" r="4.5" fill="#EAB308" stroke="#B45309" strokeWidth="0.8" />
@@ -838,7 +922,7 @@ export function Mascot({
             )}
           </>
         ) : action === 'idle' && mood === 'proud' ? (
-          <>{arm("M66 62C70 63 68 68 65 66", 3.5)}</>
+          <>{arm('r')}</>
         ) : restR}
         </g>
         </g>
@@ -847,7 +931,7 @@ export function Mascot({
         <g className={rigClass('foot-l')} display={portrait ? 'none' : undefined}><ellipse cx="40" cy="85" rx="5" ry="3" fill={colors.body} /></g>
         <g className={rigClass('foot-r')} display={portrait ? 'none' : undefined}><ellipse cx="60" cy="85" rx="5" ry="3" fill={colors.body} /></g>
 
-        <g className={rigClass('body')}>
+        <g className={bodyClass}>
 
         {/* Prop overlay takes priority over the mood's default floating accessory, so a caller
             asking for a specific prop always sees it; omitting prop preserves the exact old

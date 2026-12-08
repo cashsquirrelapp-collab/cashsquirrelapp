@@ -21,8 +21,10 @@ import './memberArrival.css';
 // เก็บก็เอาซ่อนเข้าไปข้างหลัง"). Then "สวัสดีครับ คุณ{name}" and it flies to the corner squirrel, as the door scene did.
 // The squirrel is never redrawn: the poses are its own, the clothes are drawn over it (MascotOutfit). Pro wears its
 // sunglasses from the first step (owner, 2026-12-05: "มันต้องมีแว่นตั้งแต่แรก"): its own pair while it walks, swapped for
-// this scene's pair (same place) once it stands, so the paw can take them off. An arm never vanishes: the resting arm
-// stays until the raised one has come in, and comes back before it goes (owner: "แขนหายแขนหนึ่ง").
+// this scene's pair (same place) once it stands, so the paw can take them off. An arm never vanishes or jumps: the resting
+// arm itself swings up into the raised one and back down, and the paws go to the keyboard and back the same way (owner,
+// 2026-12-09: "อยู่เฉยก็ยกแขนขึ้นมาแบบรวดเร็ว ไม่มีมูฟเมนต์ ... ต้องมีมูฟเมนต์ที่ดี"; Mascot armBlend). Walking and the hop end
+// on a whole step, with both feet down, so standing still never snaps.
 
 type Tier = 'plus' | 'pro';
 // Short scenes (owner, 2026-12-05): a renewal plays only the ending (card down, the squirrel waving, the number, "ขอบคุณที่อยู่
@@ -41,6 +43,21 @@ type Pose = 'walk' | 'jump' | 'idle' | 'arm' | 'type';
 const POSE_ACTION: Record<Pose, MascotAction> = { walk: 'walk', jump: 'jump', idle: 'idle', arm: 'wave', type: 'typing' };
 const TWINKLE = 'M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z';
 const FLY_FOR = 1100;
+// How long the arm takes to come up from resting, or go back down (ms), and the paws to the keyboard and back.
+const ARM_UP = 560, ARM_DOWN = 480, TO_KEYS = 480, FROM_KEYS = 440;
+
+/** CSS cubic-bezier(x1, y1, x2, y2) as a function of progress, so a move driven frame by frame eases like the CSS ones. */
+function cubicBezier(x1: number, y1: number, x2: number, y2: number) {
+  const at = (a: number, b: number, s: number) => 3 * a * s * (1 - s) * (1 - s) + 3 * b * s * s * (1 - s) + s * s * s;
+  return (p: number) => {
+    if (p <= 0) return 0;
+    if (p >= 1) return 1;
+    let lo = 0, hi = 1, s = p;
+    for (let i = 0; i < 24; i += 1) { s = (lo + hi) / 2; if (at(x1, x2, s) < p) lo = s; else hi = s; }
+    return at(y1, y2, s);
+  };
+}
+const armEase = cubicBezier(0.45, 0, 0.25, 1); // the arm's own curve in memberArrival.css
 
 function graphemes(text: string): string[] {
   const Segmenter = (Intl as any).Segmenter;
@@ -64,6 +81,8 @@ export default function MemberArrival({ tier, name, accountId, target, onDone, m
   const [flags, setFlags] = React.useState<Record<string, boolean>>({});
   const [pose, setPose] = React.useState<Pose | null>(null);
   const [arm, setArmState] = React.useState<{ deg: number; t: number }>({ deg: 0, t: 0.6 });
+  // How far the arm (pose 'arm') or the paws (pose 'type') have come from resting: 0..1, moved frame by frame.
+  const [lift, setLift] = React.useState(0);
   const [kbBack, setKbBack] = React.useState('');
   const [kbFront, setKbFront] = React.useState('');
   const [info, setInfo] = React.useState<MemberInfo | null | undefined>(given);
@@ -158,17 +177,43 @@ export default function MemberArrival({ tier, name, accountId, target, onDone, m
 
   React.useEffect(() => {
     const timers: number[] = [];
+    const frames = { arm: 0 };
     const at = (ms: number, fn: () => void) => timers.push(window.setTimeout(fn, ms));
-    const setArm = (deg: number, t = 0.6) => setArmState({ deg, t });
-    // The arm comes up from the resting paw only when it is used, and goes back down to it.
-    const armUp = (deg: number) => { setArm(deg, 0.01); setPose('arm'); on('armctl'); on('lower', false); on('lift'); at(460, () => on('lift', false)); };
-    const armDown = (rest: Pose, ms: number) => { on('lift', false); on('lower'); at(400, () => { on('lower', false); on('armctl', false); setPose(rest); }); void ms; };
+    let armDeg = 0;
+    const setArm = (deg: number, t = 0.6) => { armDeg = deg; setArmState({ deg, t }); };
+    // One move of the arm or the paws, frame by frame: `lift` from..to and the arm's turn with it, eased like the CSS.
+    const move = (from: number, to: number, ms: number, degFrom: number, degTo: number, done?: () => void) => {
+      cancelAnimationFrame(frames.arm);
+      const t0 = performance.now();
+      const step = (now: number) => {
+        const p = Math.min(1, (now - t0) / ms), e = armEase(p);
+        setLift(from + (to - from) * e);
+        if (degFrom !== degTo || p === 0) setArm(degFrom + (degTo - degFrom) * e, 0);
+        if (p < 1) frames.arm = requestAnimationFrame(step); else done?.();
+      };
+      frames.arm = requestAnimationFrame(step);
+    };
+    // The resting arm swings up into the raised one (turned to `deg`); `then` runs once it is there.
+    const armUp = (deg: number, then?: () => void) => {
+      setLift(0); setArm(0, 0); setPose('arm'); on('armctl');
+      move(0, 1, ARM_UP, 0, deg, then);
+    };
+    // ...and back down to resting, then the resting pose.
+    const armDown = (rest: Pose) => {
+      move(1, 0, ARM_DOWN, armDeg, 0, () => { on('armctl', false); setPose(rest); setLift(0); });
+    };
+    // The paws go from resting to the keyboard and start typing; and back.
+    const toKeys = () => { setLift(0); setPose('type'); move(0, 1, TO_KEYS, 0, 0); };
+    const fromKeys = (rest: Pose) => move(1, 0, FROM_KEYS, 0, 0, () => { setPose(rest); setLift(0); });
+    // Waving: once the arm is up, its own wave takes over from the same place.
+    const wave = () => armUp(0, () => on('armctl', false));
+    const stop = () => { timers.forEach(window.clearTimeout); cancelAnimationFrame(frames.arm); };
     if (!ready) return;
     if (reduce) {
       setFlags({ on: true, cardIn: true, lay: true, lit: true, shown: true, grounded: true, said: true, done: true, count: true, badge: true, shades: tier === 'pro' });
       setPose('idle');
       at(1200, () => on('waiting'));
-      return () => timers.forEach(window.clearTimeout);
+      return stop;
     }
     on('on');
     if (short) {
@@ -177,47 +222,53 @@ export default function MemberArrival({ tier, name, accountId, target, onDone, m
       at(150, () => { on('lay'); on('lit'); on('count'); });
       at(650, () => { on('shown'); on('pop'); on('grounded'); setPose('idle'); });
       at(1000, () => { on('said'); on('badge'); if (tier === 'pro') on('dust'); });
-      at(1500, () => { armUp(0); at(480, () => on('armctl', false)); });
+      at(1500, wave);
       at(2300, () => { on('waiting'); if (tier === 'pro') on('glint'); });
-      return () => timers.forEach(window.clearTimeout);
+      return stop;
     }
     on('cardIn');
     if (tier === 'plus') {
       at(850, () => { on('sheen'); on('count'); });
       at(2700, () => { on('lay'); on('lit'); });
-      at(3500, () => { setPose('walk'); on('enter'); });
+      // The walk starts a moment before it shows, so the hop comes after three whole steps (0.36 s each), feet down.
+      at(3470, () => setPose('walk'));
+      at(3500, () => on('enter'));
       at(4550, () => setPose('jump'));
       at(5200, () => { on('enter', false); on('shown'); on('grounded'); setPose('idle'); });
       at(5500, () => on('lean'));
       at(5800, () => setKbBack('a'));
       at(6300, () => { setKbBack(''); setKbFront('b'); on('lean', false); });
-      at(6800, () => { setKbFront('hold'); setPose('type'); on('sway'); });
-      at(8600, () => { on('sway', false); setPose('idle'); on('lean'); setKbFront('c'); });
+      at(6800, () => { setKbFront('hold'); toKeys(); on('sway'); });
+      at(8600, () => { on('sway', false); fromKeys('idle'); on('lean'); setKbFront('c'); });
       at(9050, () => { setKbFront(''); setKbBack('d'); });
       at(9500, () => { setKbBack(''); on('lean', false); });
       at(9900, () => { armUp(0); on('docOn'); });
       at(10600, () => { on('stamped'); on('said'); });
-      at(12300, () => { on('docOn', false); on('docOff'); armDown('idle', 0); });
+      at(12300, () => { on('docOn', false); on('docOff'); armDown('idle'); });
       at(12800, () => { on('docOff', false); on('stamped', false); });
       at(12000, () => on('badge'));
-      at(13200, () => { armUp(0); at(480, () => on('armctl', false)); });
+      at(13200, wave);
       at(14600, () => on('waiting'));
     } else {
       at(1500, () => { on('sheen'); on('count'); });
       at(3500, () => { on('lay'); on('lit'); });
-      at(4300, () => { setPose('walk'); on('enter'); });
+      // The walk starts a moment before it shows, so it stops after two and a half steps (1 s each), feet down.
+      at(4200, () => setPose('walk'));
+      at(4300, () => on('enter'));
       at(5600, () => on('grounded'));
-      at(6700, () => { on('enter', false); on('shown'); on('shades'); setPose('idle'); });
+      // ...and the body comes up the last pixel of the step instead of jumping to standing
+      at(6700, () => { on('enter', false); on('shown'); on('shades'); setPose('idle'); on('settle'); });
+      at(7100, () => on('settle', false));
       at(7100, () => armUp(-35));
       at(7700, () => { on('held'); setArm(6, 0.8); });
       at(9500, () => setArm(-35, 0.8));
-      at(10350, () => { on('held', false); armDown('idle', 0); on('glint'); });
+      at(10350, () => { on('held', false); armDown('idle'); on('glint'); });
       at(10900, () => { on('said'); on('dust'); on('sway'); on('glint', false); });
       at(12200, () => { on('badge'); on('glint', false); });
-      at(13000, () => { on('sway', false); armUp(0); at(480, () => on('armctl', false)); });
+      at(13000, () => { on('sway', false); wave(); });
       at(14400, () => { on('waiting'); on('glint'); });
     }
-    return () => timers.forEach(window.clearTimeout);
+    return stop;
   }, [tier, reduce, fly, finish, ready, short]);
 
   // The greeting: the member's name letter by letter, then a shine runs across it.
@@ -280,7 +331,7 @@ export default function MemberArrival({ tier, name, accountId, target, onDone, m
         </div>
         <div className="ma-ground" aria-hidden="true" />
         <div className="ma-flyer" style={flight ? { transform: `translate(${flight.x}px, ${flight.y}px) scale(${flight.scale})`, transition: `transform ${FLY_FOR}ms cubic-bezier(.55,0,.25,1)` } : undefined}>
-          <div ref={heroRef} className={cls('ma-hero', 'enter', 'shown', 'pop', 'armctl', 'lift', 'lower', 'shades', 'held', 'docOn', 'docOff', 'stamped')} style={heroStyle} aria-hidden="true">
+          <div ref={heroRef} className={cls('ma-hero', 'enter', 'shown', 'pop', 'armctl', 'shades', 'held', 'docOn', 'docOff', 'stamped', 'settle')} style={heroStyle} aria-hidden="true">
             <div className={cls('ma-rig', 'lean')}>
               <svg className="ma-layer" viewBox="0 0 100 100">
                 <g className="ma-att"><g className="ma-doc">
@@ -292,7 +343,8 @@ export default function MemberArrival({ tier, name, accountId, target, onDone, m
                 <g className={`ma-kb ${kbBack ? `is-${kbBack}` : ''}`}><Keyboard /></g>
               </svg>
               <div className={cls('ma-body', 'sway')}>
-                {pose && <Mascot outfit={tier} outfitShades={tier === 'pro' && !flags.shades} mood="happy" action={POSE_ACTION[pose]} typingKit={false} size={210} />}
+                {pose && <Mascot outfit={tier} outfitShades={tier === 'pro' && !flags.shades} mood="happy" action={POSE_ACTION[pose]} typingKit={false} size={210}
+                  armBlend={pose === 'arm' || pose === 'type' ? lift : undefined} />}
               </div>
               <svg className="ma-layer" viewBox="0 0 100 100">
                 <g className={`ma-kb ${kbFront ? `is-${kbFront}` : ''}`}><Keyboard /></g>

@@ -59,15 +59,11 @@
 .ma-body>div{width:210px!important;height:210px!important}
 .is-plus .ma-body [class*="squirrel-walk-"]{animation-duration:.36s!important}
 .is-pro .ma-body [class*="squirrel-walk-"]{animation-duration:1s!important}
+/* the arm is moved by the scene (MemberArrival: up from resting, to the sunglasses and back); its own wave when free */
 .ma-hero.is-armctl .squirrel-wave-arm{animation:none!important;transform:rotate(var(--ma-arm,0deg));transition:transform var(--ma-t,.6s) cubic-bezier(.45,0,.25,1)}
-.ma-hero.is-lift .squirrel-wave-arm{animation:maArmLift .45s cubic-bezier(.3,0,.2,1) both!important}
-.ma-hero.is-lower .squirrel-wave-arm{animation:maArmLower .4s cubic-bezier(.5,0,.7,.4) both!important}
-.ma-hero.is-lift .squirrel-rest-arm{display:inline;animation:maRestOut .3s .08s both}
-.ma-hero.is-lower .squirrel-rest-arm{display:inline;animation:maRestIn .3s .08s both}
-@keyframes maRestOut{from{opacity:1}to{opacity:0}}
-@keyframes maRestIn{from{opacity:0}to{opacity:1}}
-@keyframes maArmLift{from{opacity:0;transform:rotate(calc(var(--ma-arm) + 30deg))}35%{opacity:1}to{opacity:1;transform:rotate(var(--ma-arm))}}
-@keyframes maArmLower{from{opacity:1;transform:rotate(var(--ma-arm))}65%{opacity:1}to{opacity:0;transform:rotate(calc(var(--ma-arm) + 30deg))}}
+/* a walk's steps end with the body one unit low: it rises to standing instead of jumping there */
+.ma-hero.is-settle .squirrel-body{animation:maSettle .35s cubic-bezier(.3,0,.3,1) both}
+@keyframes maSettle{from{transform:translate(0px,1px)}to{transform:none}}
 .ma-rig{transition:transform .45s cubic-bezier(.45,0,.25,1)}.ma-rig.is-lean{transform:rotate(7deg) translateX(-4px)}
 .ma-att,.ma-shades{transform-origin:66px 64px;transition:transform var(--ma-t,.6s) cubic-bezier(.45,0,.25,1)}
 .ma-att{transform:rotate(var(--ma-arm,0deg))}

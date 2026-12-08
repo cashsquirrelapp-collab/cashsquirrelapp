@@ -7,17 +7,23 @@ import React from 'react';
 //  pro:  dark sunglasses, a dark suit with a gold tie and a gold pocket square.
 export type MascotOutfitName = 'plus' | 'pro';
 
-/** shades: Pro's sunglasses, always on (owner, 2026-12-05: "แว่นดำหายไปไหน"); off only while the arrival holds its own pair. */
-export function MascotOutfit({ outfit, uid, shades = true }: { outfit: MascotOutfitName; uid: string; shades?: boolean }) {
+// The top edge of the shirt and the jacket: a round shoulder at each side of the body, so the sleeves start inside the
+// clothes (owner, 2026-12-09: "แขนตัวทุกอย่างต้องเชื่อมกันไม่ตัด"), and under the cheeks to the collar.
+const NECKLINE = 'M26 58.4C27.6 56.4 29.2 54.6 31.2 54.6C33 54.6 34.4 56.2 35.6 57.3C36.8 58.2 38.4 58.1 40.4 57.9Q50 56.4 59.6 57.9C61.6 58.1 63.2 58.2 64.4 57.3C65.6 56.2 67 54.6 68.8 54.6C70.8 54.6 72.4 56.4 74 58.4';
+
+/** shades: Pro's sunglasses, always on (owner, 2026-12-05: "แว่นดำหายไปไหน"); off only while the arrival holds its own pair.
+ *  shoulders: the round shoulders the sleeves grow from; false keeps the straight edge, for a chest-up picture with no
+ *  arms (the phone's ask box, unchanged). */
+export function MascotOutfit({ outfit, uid, shades = true, shoulders = true }: { outfit: MascotOutfitName; uid: string; shades?: boolean; shoulders?: boolean }) {
   if (outfit === 'plus') {
     const shirt = `${uid}-shirt`;
     return (
       <g className="mo-outfit mo-plus">
-        {/* White shirt over the lower body, cut to the body's own outline, so the white sleeves join it */}
+        {/* White shirt over the lower body and the shoulders, cut to the body's own outline, so the white sleeves join it */}
         <defs><clipPath id={shirt}><circle cx="50" cy="52" r="22" /></clipPath></defs>
         <g clipPath={`url(#${shirt})`}>
-          <path d="M26 59 Q50 55.5 74 59 L74 80 L26 80 Z" fill="#FFF8F0" />
-          <path d="M26 59 Q50 55.5 74 59" stroke="#EADBCB" strokeWidth="0.7" fill="none" />
+          <path d={`${shoulders ? NECKLINE : 'M26 59 Q50 55.5 74 59'}L74 80L26 80Z`} fill="#FFF8F0" />
+          <path d={shoulders ? NECKLINE : 'M26 59 Q50 55.5 74 59'} stroke="#EADBCB" strokeWidth="0.7" fill="none" />
           <path d="M50 72 L50 80" stroke="#EADBCB" strokeWidth="0.6" />
           <circle cx="50" cy="74.6" r="0.6" fill="#D9C6B2" /><circle cx="50" cy="77.4" r="0.6" fill="#D9C6B2" />
         </g>
@@ -43,9 +49,9 @@ export function MascotOutfit({ outfit, uid, shades = true }: { outfit: MascotOut
   return (
     <g className="mo-outfit mo-pro">
       <defs><clipPath id={clip}><circle cx="50" cy="52" r="22" /></clipPath></defs>
-      {/* Suit jacket over the lower body, cut to the body's own outline */}
+      {/* Suit jacket over the lower body and the shoulders, cut to the body's own outline */}
       <g clipPath={`url(#${clip})`}>
-        <path d="M26 59 Q50 55 74 59 L74 80 L26 80 Z" fill="#3A2A22" />
+        <path d={`${shoulders ? NECKLINE : 'M26 59 Q50 55 74 59'}L74 80L26 80Z`} fill="#3A2A22" />
         <path d="M44.4 57.6 L50 70.4 L55.6 57.6 Z" fill="#FFF7EC" />
         <path d="M44.4 57.6 L50 70.4 L42.2 64.4 Z" fill="#2A1D17" />
         <path d="M55.6 57.6 L50 70.4 L57.8 64.4 Z" fill="#2A1D17" />
