@@ -14,6 +14,7 @@ import type { SavedSlip } from '../ai/lineSlipSave.js';
 import type { LineAnswer } from '../ai/lineBridge.js';
 import { dropImageParts, groupIdFor, linkCardsToFiles, noteImagePart, rememberFileLinks, rememberFileProposals, saveCardGroup, type ImagePart } from './lineFileLinks.js';
 import { cardGroupMessage, lineAssistantReply } from '../ai/lineFormat.js';
+import { isChoiceCard } from '../ai/choices.js';
 import { rateLimit } from '../security/rateLimit.js';
 import { lineAreaOpen } from './lineLaunch.js';
 import { SheetFileError, sheetFileKind, spreadsheetText } from '../../../shared/sheetFileText.js';
@@ -358,6 +359,13 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
     }
     try { await (deps.remember ?? rememberFileProposals)(access.user.user_id, saved.id, answered.proposalIds); }
     catch { console.error('line-vault: file not linked to its cards'); }
+    // A money-in slip with jobs to pick (owner, 2026-12-08: "ถ้ามี 2 ตัวก็จะเอา 2 ตัวมาเสนอเรา"): the question quoted on the slip,
+    // then the one card of its jobs; the picture is attached to the job picked.
+    if (answered.reply?.cards.some(card => isChoiceCard(card))) {
+      const [first, ...rest] = answered.messages;
+      const quoted = first?.type === 'text' && validQuote(event.quoteToken) ? [{ ...first, quoteToken: event.quoteToken }, ...rest] : answered.messages;
+      return quoted.slice(0, 5);
+    }
     const note = { type: 'text' as const, text: 'กดยืนยันแล้วผมเก็บไฟล์นี้ในคลังเอกสารและแนบกับรายการให้ ถ้าไม่ยืนยัน ไฟล์จะไม่ถูกเก็บครับ' };
     // A card that waits (not sure enough to save): the slip is quoted too, so the question shows which slip it is about.
     const asked: LineMessage[] = validQuote(event.quoteToken) ? [{ type: 'text', text: 'ขอให้ช่วยตรวจรายการนี้ก่อนบันทึกครับ', quoteToken: event.quoteToken }] : [];
@@ -471,7 +479,9 @@ async function readImageSet(user: UserRow, groupId: string, index: number, bytes
   try {
     for (let at = 0; at < files.length; at += 1) await (deps.rateLimit ?? rateLimit)('assistant-file', user.user_id, 25, 600);
     const checked = checkAttachments(files);
-    const answer = deps.answer ?? (async (who, text, history, list) => (await import('../ai/lineBridge.js')).lineAssistantAnswer(who, text, history, {}, list));
+    // Each slip of the set is read the short way (owner, 2026-12-08: a client's slip finds its job in LINE too); a set the
+    // short read does not take (not slips, a PDF, a read that fails) goes to เลขา with the request below, as before.
+    const answer = deps.answer ?? (async (who, text, history, list) => (await import('../ai/lineBridge.js')).lineAssistantAnswer(who, text, history, {}, list, { slipFast: true }));
     const answered = await answer(user, lineFilesRequest(checked.length), recentChatHistory(user), checked);
     if (!answered) return [{ type: 'text', text: notes }];
     try { await (deps.saveHistory ?? saveChatHistory)(user, `[ส่งรูป ${checked.length} รูป]`, answered.text.slice(0, 1000)); }
@@ -479,7 +489,15 @@ async function readImageSet(user: UserRow, groupId: string, index: number, bytes
     const cards = answered.reply?.cards ?? [];
     // Each picture with the card เลขา said it belongs to (owner, 2026-11-06: "ทำให้ส่งหลายรูปแล้วผูกบิลอัตโนมัติด้วย"):
     // attached when that card is confirmed, by บันทึกทั้งหมด or on its own (lineBridge.ts).
-    const pairs = linkCardsToFiles(cards, checked.map((file, at) => ({ name: file.name, fileId: fileIds[at] })));
+    // Cards the slip reader made say which picture they came from (all the jobs a slip may pay share its picture).
+    const bySlip = cards.flatMap(card => {
+      const at = (card as { slipFileAt?: unknown }).slipFileAt;
+      return card.kind === 'confirm' && typeof at === 'number' && fileIds[at] ? [{ proposalId: card.id, fileId: fileIds[at] }] : [];
+    });
+    const pairs = bySlip.length ? bySlip : linkCardsToFiles(cards, checked.map((file, at) => ({ name: file.name, fileId: fileIds[at] })));
+    // A money-in slip that waits: its jobs to pick (one card a slip) under the question, never inside บันทึกทั้งหมด.
+    const ask = answered.reply?.slipAsk;
+    const asking = (picks: AssistantCard[]) => (ask || picks.length ? lineAssistantReply(ask ?? '', picks).slice(0, 2) : []);
     let linked = 0;
     if (pairs.length) {
       try { await (deps.link ?? rememberFileLinks)(user.user_id, pairs); linked = pairs.length; }
@@ -489,7 +507,9 @@ async function readImageSet(user: UserRow, groupId: string, index: number, bytes
     const slips = await (deps.saveSlips ?? saveSlipsNow)(user.user_id, cards).catch(() => ({ saved: [] as SavedSlip[], rest: cards, repeats: [] }));
     if (slips.saved.length || slips.repeats?.length) {
       const left = slips.rest.filter(card => card.kind !== 'attach');
-      const leftConfirms = left.filter(card => card.kind === 'confirm');
+      const picks = left.filter(card => isChoiceCard(card));
+      const others = left.filter(card => !isChoiceCard(card));
+      const leftConfirms = others.filter(card => card.kind === 'confirm');
       const extra = [
         ...(ordered.length > kept.length ? [`${ordered.length - kept.length} รูปเก็บไม่สำเร็จ กรุณาส่งรูปนั้นใหม่`] : []),
         ...(kept.length > MAX_FILES ? [`เลขาอ่านได้ครั้งละ ${MAX_FILES} รูป อีก ${kept.length - MAX_FILES} รูปส่งมาใหม่ได้เลย`] : []),
@@ -498,18 +518,21 @@ async function readImageSet(user: UserRow, groupId: string, index: number, bytes
       if (leftConfirms.length >= 2) {
         await (deps.saveGroup ?? saveCardGroup)(user.user_id, groupId, { cards: leftConfirms, files: checked.length });
         after = [cardGroupMessage(groupId, leftConfirms, checked.length)];
-      } else if (left.length) after = lineAssistantReply(answered.reply?.text && leftConfirms.length === 0 ? answered.reply.text : '', left).slice(0, 2);
-      return [...await slipMessages(slips.saved, slips.repeats ?? []), ...after, ...(extra.length ? [{ type: 'text' as const, text: extra.join('\n') }] : [])].slice(0, 5);
+      } else if (others.length) after = lineAssistantReply(!ask && answered.reply?.text && leftConfirms.length === 0 ? answered.reply.text : '', others).slice(0, 2);
+      return [...await slipMessages(slips.saved, slips.repeats ?? []), ...after, ...asking(picks), ...(extra.length ? [{ type: 'text' as const, text: extra.join('\n') }] : [])].slice(0, 5);
     }
     const said = { type: 'text' as const, text: notesWith(linked) };
-    const confirms = cards.filter(card => card.kind === 'confirm');
+    const picks = cards.filter(card => isChoiceCard(card));
+    const confirms = cards.filter(card => card.kind === 'confirm' && !isChoiceCard(card));
     if (confirms.length >= 2) {
       await (deps.saveGroup ?? saveCardGroup)(user.user_id, groupId, { cards: confirms, files: checked.length });
       // Attach cards are not shown in LINE: their pictures are linked above.
       const others = cards.filter(card => card.kind !== 'confirm' && card.kind !== 'attach');
-      const words = answered.reply?.text.trim() || others.length ? lineAssistantReply(answered.reply?.text ?? '', others) : [];
-      return [...words.slice(0, 2), cardGroupMessage(groupId, confirms, checked.length), said];
+      const words = !picks.length && (answered.reply?.text.trim() || others.length) ? lineAssistantReply(answered.reply?.text ?? '', others) : [];
+      return [...words.slice(0, 2), cardGroupMessage(groupId, confirms, checked.length), ...asking(picks), said].slice(0, 5);
     }
+    // Only slips that wait for a pick or a name: the answer is the question and its jobs; the picture goes with what is picked.
+    if (ask || picks.length) return [...answered.messages.slice(0, 4), ...(ordered.length > kept.length ? [{ type: 'text' as const, text: `${ordered.length - kept.length} รูปเก็บไม่สำเร็จ กรุณาส่งรูปนั้นใหม่` }] : [])].slice(0, 5);
     return [...answered.messages.slice(0, 4), said];
   } catch (error) {
     const failure = error as { status?: number; message?: string } | null;

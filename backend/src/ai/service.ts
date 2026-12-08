@@ -340,7 +340,7 @@ export interface MessageDeps {
   /** The chat's live steps (2026-11-04): what the model is doing, as it happens. */
   onProgress?: (event: AssistantProgress) => void;
 }
-export interface MessageResult extends Pick<AssistantReply, 'text' | 'cards' | 'route' | 'tokens' | 'memo'> { tokensLeft: number | null; trialLeft: number | null;
+export interface MessageResult extends Pick<AssistantReply, 'text' | 'cards' | 'route' | 'tokens' | 'memo' | 'slipAsk'> { tokensLeft: number | null; trialLeft: number | null;
   /** Every picture had nothing to do with money (slipFast.ts level 1): nothing was prepared, LINE drops the kept picture. */
   notMoney?: true }
 
@@ -409,7 +409,9 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     const turnPictures = turnFiles(input);
     const appSlips = channel === 'app' && turnPictures.length > 0 && turnPictures.length <= 5 && turnPictures.every(file => !isTextFile(file))
       && (!input.text.trim() || APP_SLIP_WORDS.test(input.text));
-    const slipFiles = input.slipFast && channel === 'line' && turnPictures.length === 1 ? turnPictures : appSlips ? turnPictures : [];
+    // LINE: one picture, or a set of up to five sent at once (owner, 2026-12-08: a client's slip finds its job in LINE too,
+    // "ต้องทำในไลน์ด้วย"), each read the short way like the app's.
+    const slipFiles = input.slipFast && channel === 'line' && turnPictures.length >= 1 && turnPictures.length <= 5 ? turnPictures : appSlips ? turnPictures : [];
     const slipReady = Boolean(slipFiles.length && slipFiles.every(file => !isTextFile(file)) && config.anthropicKey && config.smartModel && /^claude/i.test(config.smartModel));
     const recentTurns = () => (db.recentAppTurns ? db.recentAppTurns(userId, new Date(nowMs - CONTINUE_WINDOW_MS).toISOString()).catch(() => undefined) : Promise.resolve(undefined));
     const [{ user, versions, absentRecords }, accountName, ...early] = await Promise.all([db.loadAccount(userId),
@@ -459,7 +461,9 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
       slipTry = { costUsd, reply: !done ? null : done.length === 1 ? done[0] : {
         ...done[0], text: notMoney ? NOT_MONEY_TEXT
           : `อ่านสลิปแล้ว ${papers.length} ใบ ${papers.some(item => item.routing?.reason?.startsWith('slip_income')) ? 'เตรียมรายการให้ครับ' : 'เตรียมรายจ่ายให้ครับ'}${strays ? ` อีก ${strays} รูปไม่ใช่สลิปหรือเอกสารการเงิน เลยไม่ได้บันทึก` : ''}${suspicious ? ' บางใบตรวจเบื้องต้นพบจุดน่าสงสัย ตรวจบนการ์ดก่อนยืนยันนะครับ' : ''}${asks.length ? `\n\n${askIncomeText(asks[0])}` : ''}`,
-        cards: done.flatMap(item => item.cards),
+        // LINE keeps each card with the picture it was read from, to attach that picture when it is saved (lineVaultChat.ts).
+        cards: done.flatMap((item, at) => (channel === 'line' ? item.cards.map(card => ({ ...card, slipFileAt: at })) : item.cards)),
+        ...(channel === 'line' && asks.length ? { slipAsk: askIncomeText(asks[0]) } : {}),
         costUsd, billableUsd: costUsd, tokens: done.reduce((sum, item) => sum + item.tokens, 0),
         routing: { ...done[0].routing!, proposal_ids: done.flatMap(item => item.routing?.proposal_ids ?? []) } as AssistantReply['routing'] } };
     }
@@ -754,7 +758,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   if (reply.signals?.length) bookkeeping.push(db.saveSignals?.(userId, reply.signals, input.channel === 'line' ? 'line' : 'app', reply.promptVersion)?.catch(() => undefined) ?? Promise.resolve());
   await Promise.all(bookkeeping);
   return {
-    text: reply.text, cards: reply.cards, route: reply.route, tokens: charged, ...(reply.memo ? { memo: reply.memo } : {}), ...(notMoney ? { notMoney: true as const } : {}),
+    text: reply.text, cards: reply.cards, route: reply.route, tokens: charged, ...(reply.memo ? { memo: reply.memo } : {}), ...(reply.slipAsk ? { slipAsk: reply.slipAsk } : {}), ...(notMoney ? { notMoney: true as const } : {}),
     tokensLeft: limits.tokenLimit === null ? null : Math.max(0, limits.tokenLimit - (reserved.usedTokens - RESERVE_TOKENS + charged)),
     trialLeft: limits.requestLimit === null ? null : Math.max(0, limits.requestLimit - reserved.usedRequests),
   };

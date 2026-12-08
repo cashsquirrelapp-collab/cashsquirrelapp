@@ -148,6 +148,8 @@ export interface AssistantReply {
   signals?: KnowledgeSignal[];
   /** Why this model, what each model cost, escalations and the outcome (cashflow_ai_usage.routing); no user words. */
   routing?: RoutingRecord;
+  /** Several slips read at once: the question for the first money-in slip that waits (which job, or what income). */
+  slipAsk?: string;
 }
 
 /** Answers a message when the OpenAI light model fails (gateway attempt). */
