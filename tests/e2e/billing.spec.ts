@@ -1298,3 +1298,26 @@ for (const size of [{ width: 1280, height: 860 }, { width: 390, height: 844 }]) 
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 }
+
+// Owner, 2026-12-08: on phones the card's "ดูรายละเอียดเพิ่มเติม" has the examples too: every line of the plan, each opening
+// its example over the sheet, which is still there when the example closes; the full table follows.
+test('plans page on a phone: the details sheet lists every line with its example, above the full table', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openPlans(page, { status: 'free', plan: null, current_period_end: null, cancel_at_period_end: false, stripe_status: null, has_subscription: false, intro_eligible: true, managed: false }, 'https://checkout.stripe.com/c/pay/cs_test_sheet');
+  const { textOverlapIssues } = await import('./textOverlap');
+  await page.getByTestId('pro-more').click();
+  const sheet = page.getByRole('dialog', { name: 'แพ็กเกจ Pro ได้อะไรบ้าง' });
+  const lines = sheet.getByTestId('pro-examples').locator('li');
+  await expect(lines).toHaveCount(6); // "ทุกอย่างใน Plus และ" and Pro's five lines
+  await expect(lines.first().getByRole('button')).toHaveCount(0);
+  await expect(sheet.locator('[data-peek^="pro-"]')).toHaveCount(5);
+  await expect(sheet.getByTestId('pro-details')).toBeVisible();
+  expect(await textOverlapIssues(page)).toEqual([]);
+  await sheet.locator('[data-peek="pro-4"]').click();
+  const peek = page.getByRole('dialog', { name: 'คลังเก็บเอกสาร' });
+  await expect(peek).toBeVisible();
+  await expect(peek.locator('.fx6-compare-row.is-here')).toContainText('Pro');
+  await peek.getByRole('button', { name: 'ปิด', exact: true }).click();
+  await expect(peek).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+});

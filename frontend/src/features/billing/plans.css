@@ -702,3 +702,13 @@
 .pf-tier.is-pro .pf-see, .pf-pcard.is-pro .pf-see { color: #FFD166; background: rgba(255, 209, 102, 0.14); }
 .pf-pcard-checks .pf-see { width: 22px; height: 22px; }
 .pf-peek-layer .fx6-overlay { z-index: 500; }
+/* the phone sheet "ดูรายละเอียดเพิ่มเติม": the plan's lines, each opening its example, above the full table */
+.pf-sheet-label { margin: 0 0 8px; color: var(--muted); font-size: 13px; font-weight: 600; line-height: 1.5; }
+.pf-sheet-lines + .pf-sheet-label { margin-top: 18px; }
+.pf-sheet-lines { display: grid; margin: 0; padding: 4px 14px; list-style: none; border-radius: 18px; background: color-mix(in srgb, var(--text) 4%, transparent); }
+.pf-sheet-lines li { display: flex; align-items: center; gap: 12px; padding: 9px 0; color: var(--text); font-size: 14px; line-height: 1.5; }
+.pf-sheet-lines li + li { border-top: 1px solid color-mix(in srgb, var(--text) 9%, transparent); }
+.pf-sheet-lines li.is-lead { font-weight: 600; }
+.pf-sheet-lines .pf-tier-icon { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: #FFEDE2; color: #E65F2B; }
+.dark .pf-sheet-lines .pf-tier-icon { background: rgba(230, 95, 43, 0.18); color: #FF9A6B; }
+.pf-sheet-lines li.is-lead .pf-tier-icon { background: linear-gradient(150deg, #FF8A4C, #E65F2B); color: #FFFFFF; }

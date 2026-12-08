@@ -176,6 +176,8 @@ export const billing: Record<string, string> = {
   "ยอดนิยม": "Popular",
   "ดูรายละเอียดเพิ่มเติม": "See more details",
   "เลือกแพ็กเกจ {0}": "Choose {0}",
+  "กดแต่ละข้อเพื่อดูตัวอย่าง": "Tap a line to see an example",
+  "เทียบทุกข้อ": "Compare everything",
   "แพ็กเกจ {0} ได้อะไรบ้าง": "What {0} includes",
   "เริ่มต้น": "Starter",
   "ฟรี": "Free",

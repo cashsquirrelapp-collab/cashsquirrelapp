@@ -369,6 +369,20 @@ export const PlansTab: React.FC<PlansTabProps> = ({
           {tierCards.filter(card => openDetails[card.id]).map(card => (
             <MobileSheet key={card.id} title={tr('แพ็กเกจ {0} ได้อะไรบ้าง', card.name)} onClose={() => setOpenDetails({})}>
               <div className={`pf-sheet is-${card.id}`}>
+                {/* Each line with its example here too (owner, 2026-12-08: "ทำให้ดูรายละเอียดเพิ่มเติมมีตัวอย่างด้วย"); the example window
+                    opens over the sheet and closes back to it. The full table follows. */}
+                <p className="pf-sheet-label">{tr('กดแต่ละข้อเพื่อดูตัวอย่าง')}</p>
+                <ul className="pf-sheet-lines" data-testid={`${card.id}-examples`}>
+                  {card.lines.map((line, index) => {
+                    const Icon = TIER_ICONS[card.id][index] ?? Check;
+                    return (
+                      <li key={line} className={index === 0 && card.id !== 'free' ? 'is-lead' : undefined}>
+                        {peekButton(card.id, index, <><span className="pf-tier-icon" aria-hidden="true"><Icon size={16} strokeWidth={2.2} /></span><span className="pf-peek-text">{line}</span></>, 'pf-peek')}
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className="pf-sheet-label">{tr('เทียบทุกข้อ')}</p>
                 <dl className="pf-pcard-all" data-testid={`${card.id}-details`}>
                   {compareRows().map(row => {
                     const value = row.cells[PLAN_INDEX[card.id]];
