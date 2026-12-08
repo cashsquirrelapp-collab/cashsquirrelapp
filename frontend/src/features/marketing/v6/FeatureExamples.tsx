@@ -176,9 +176,11 @@ const TIERS: PlanTier[] = ['free', 'plus', 'pro'];
 const NAMES: Record<PlanTier, string> = { free: 'Free', plus: 'Plus', pro: 'Pro' };
 
 /** The window that opens from a plan line: what it does, which plans have it, and the example; arrows walk the plan's lines. */
-export function FeaturePeek({ tier, keys: given, index, onMove, onClose, ctaHref, ctaLabel, ctaExternal }: {
+export function FeaturePeek({ tier, keys: given, index, onMove, onClose, ctaHref, ctaLabel, ctaExternal, onCta }: {
   /** The plan whose lines are walked; without it, `keys` (the landing's feature grid) and no plan marked. */
-  tier?: PlanTier; keys?: FeatureKey[]; index: number; onMove: (index: number) => void; onClose: () => void; ctaHref: string; ctaLabel: string; ctaExternal: boolean;
+  tier?: PlanTier; keys?: FeatureKey[]; index: number; onMove: (index: number) => void; onClose: () => void;
+  /** The landing links to LINE or sign-in; the app plans page passes onCta (back to the plan's buttons) or no button at all. */
+  ctaHref?: string; ctaLabel?: string; ctaExternal?: boolean; onCta?: () => void;
 }) {
   const keys = given ?? FEATURE_KEYS[tier ?? 'free'];
   const look = tier ?? 'free';
@@ -219,7 +221,9 @@ export function FeaturePeek({ tier, keys: given, index, onMove, onClose, ctaHref
           <div className="fx6-nav">
             <button type="button" onClick={() => onMove(index - 1)} disabled={index === 0} aria-label={tr('ตัวอย่างก่อนหน้า')}><ChevronLeft size={18} /></button>
             <button type="button" onClick={() => onMove(index + 1)} disabled={index === keys.length - 1} aria-label={tr('ตัวอย่างถัดไป')}><ChevronRight size={18} /></button>
-            <a className="fx6-go" href={ctaHref} {...(ctaExternal ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{ctaLabel}</a>
+            {ctaLabel && (onCta
+              ? <button type="button" className="fx6-go" onClick={onCta}>{ctaLabel}</button>
+              : ctaHref && <a className="fx6-go" href={ctaHref} {...(ctaExternal ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{ctaLabel}</a>)}
           </div>
         </div>
         <div className="fx6-stage" key={keys[index]}>{feature.example()}</div>

@@ -687,3 +687,18 @@
 }
 /* "คุ้มสุด" on the year (owner, 2026-12-04): a small CI chip on the switch's top edge, above the label, never on it. */
 .plan-switch-best { position: absolute; top: -9px; right: 10px; z-index: 2; padding: 0 7px; border-radius: 999px; background: #E65F2B; color: #FFFFFF; font-size: 10.5px; font-weight: 700; line-height: 1.6; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 6px rgba(230, 95, 43, 0.35); }
+
+/* Every line a plan gives opens its example (owner, 2026-12-08, as on the landing's plan cards): the line is a button
+   with a small arrow; "ทุกอย่างใน … และ" stays plain. The window (PlanFeaturePeek.tsx) sits above the app's sheets. */
+.pf-peek { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; margin: -4px -6px; padding: 4px 6px; border-radius: 12px; cursor: pointer; transition: background-color .15s; }
+.pf-pcard-checks .pf-peek { align-items: flex-start; gap: 10px; }
+.pf-peek:hover { background: rgba(230, 95, 43, 0.07); }
+.pf-tier.is-pro .pf-peek:hover, .pf-pcard.is-pro .pf-peek:hover { background: rgba(255, 209, 102, 0.08); }
+.pf-peek:focus-visible { outline: 2px solid #E65F2B; outline-offset: 1px; }
+.pf-peek-text, .pf-peek .pf-pcard-line { flex: 1; min-width: 0; }
+.pf-see { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: #C24A16; background: #FFF1E8; }
+.pf-see svg { margin: 0 !important; color: inherit !important; }
+.dark .pf-see { color: #FF9A6B; background: rgba(230, 95, 43, 0.18); }
+.pf-tier.is-pro .pf-see, .pf-pcard.is-pro .pf-see { color: #FFD166; background: rgba(255, 209, 102, 0.14); }
+.pf-pcard-checks .pf-see { width: 22px; height: 22px; }
+.pf-peek-layer .fx6-overlay { z-index: 500; }

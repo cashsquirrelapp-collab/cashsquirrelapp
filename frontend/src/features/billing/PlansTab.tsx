@@ -13,6 +13,8 @@ import { PromoCountdownChips, useMonthPromoRunning } from './promoNotice';
 import { MobileSheet } from '../mobile/MobileHome';
 
 import { tr } from '../../i18n/tr';
+// The example window for a plan line, loaded on the first press (it carries the landing's example pictures).
+const PlanFeaturePeek = React.lazy(() => import('./PlanFeaturePeek'));
 // The membership page (owner's briefs, 2026-10-20): one price card at the owner's prices (shared/proPricing.ts).
 // Since 2026-11-15 (owner: Free / Plus / Pro) the card switches between Plus and Pro, and a table under it compares the
 // three plans, read from shared/plans.ts so the page always says what the server allows.
@@ -249,6 +251,21 @@ export const PlansTab: React.FC<PlansTabProps> = ({
   const swipeRef = React.useRef<HTMLDivElement | null>(null);
   const [shownCard, setShownCard] = React.useState(0);
   const [openDetails, setOpenDetails] = React.useState<Record<string, boolean>>({});
+  // Every line a plan gives opens its example (owner, 2026-12-08, as on the landing's plan cards); "ทุกอย่างใน … และ" has none.
+  const [peek, setPeek] = React.useState<{ tier: 'free' | PaidTier; index: number } | null>(null);
+  const closePeek = React.useCallback(() => setPeek(null), []);
+  const movePeek = React.useCallback((index: number) => setPeek(current => (current ? { ...current, index } : current)), []);
+  /** The example a card line opens: a paid plan's first line is "ทุกอย่างใน … และ" (none); the rest follow shared/planPitch.ts. */
+  const exampleOf = (tier: 'free' | PaidTier, line: number) => (tier === 'free' ? line : line - 1);
+  const peekButton = (tier: 'free' | PaidTier, line: number, inner: React.ReactNode, className: string) => {
+    const example = exampleOf(tier, line);
+    if (example < 0) return inner;
+    return (
+      <button type="button" className={className} aria-haspopup="dialog" data-peek={`${tier}-${example}`} onClick={() => setPeek({ tier, index: example })}>
+        {inner}<span className="pf-see"><span className="sr-only">{tr('ดูตัวอย่าง')}</span><ChevronRight size={14} strokeWidth={2.6} aria-hidden /></span>
+      </button>
+    );
+  };
   const openPro = checkoutReady && PRO_CHECKOUT_OPEN[period] && (period === 'month' || Boolean(onSubscribePeriod));
   const openPlus = checkoutReady && plusSold;
   const currentTier: 'free' | PaidTier | null = memberTier ?? (isInFreeTrial || isGuestPreview ? null : 'free');
@@ -333,8 +350,8 @@ export const PlansTab: React.FC<PlansTabProps> = ({
                     </p>
                   )}
                   <ul className="pf-pcard-checks">
-                    <li className="is-key"><span className="pf-pcard-key-icon" aria-hidden="true"><key.icon size={15} strokeWidth={2.3} /></span><span className="pf-pcard-line">{tr(key.title)}</span></li>
-                    {checks.map(line => <li key={line}><span className="pf-pcard-tick" aria-hidden="true"><Check size={13} strokeWidth={3} /></span><span className="pf-pcard-line">{line}</span></li>)}
+                    <li className="is-key">{peekButton(card.id, card.lines.indexOf(tr(key.title)), <><span className="pf-pcard-key-icon" aria-hidden="true"><key.icon size={15} strokeWidth={2.3} /></span><span className="pf-pcard-line">{tr(key.title)}</span></>, 'pf-peek')}</li>
+                    {checks.map(line => <li key={line}>{peekButton(card.id, card.lines.indexOf(line), <><span className="pf-pcard-tick" aria-hidden="true"><Check size={13} strokeWidth={3} /></span><span className="pf-pcard-line">{line}</span></>, 'pf-peek')}</li>)}
                   </ul>
                   <div className="pf-actions" data-testid={`${card.id}-actions`}>
                     {card.id === 'free'
@@ -417,8 +434,7 @@ export const PlansTab: React.FC<PlansTabProps> = ({
                 const Icon = TIER_ICONS[card.id][index] ?? Check;
                 return (
                   <li key={line} className={index === 0 && card.id !== 'free' ? 'is-lead' : undefined}>
-                    <span className="pf-tier-icon" aria-hidden="true"><Icon size={16} strokeWidth={2.2} /></span>
-                    <span>{line}</span>
+                    {peekButton(card.id, index, <><span className="pf-tier-icon" aria-hidden="true"><Icon size={16} strokeWidth={2.2} /></span><span className="pf-peek-text">{line}</span></>, 'pf-peek')}
                   </li>
                 );
               })}
@@ -450,6 +466,16 @@ export const PlansTab: React.FC<PlansTabProps> = ({
       </div>}
       {(compareOpen || phone) && <div id="pf-compare-body"><PlanCompare phone={phone} current={memberTier ?? (isInFreeTrial || isGuestPreview ? null : 'free')} chosen={memberTier ?? 'pro'}
         proPrice={proPriceDetails('month').price} /></div>}
+      {peek && (
+        <React.Suspense fallback={null}>
+          <PlanFeaturePeek tier={peek.tier} index={peek.index} onMove={movePeek} onClose={closePeek}
+            {...(peek.tier !== 'free' && peek.tier !== currentTier && tierCards.some(card => card.id === peek.tier) ? {
+              ctaLabel: tr('เลือกแพ็กเกจ {0}', peek.tier === 'pro' ? 'Pro' : 'Plus'),
+              // back to that plan's own buttons (period, card or QR are chosen there)
+              onCta: () => { const tier = peek.tier; setPeek(null); requestAnimationFrame(() => { const actions = document.querySelector<HTMLElement>(`[data-testid="${tier}-actions"]`); actions?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center', inline: 'center' }); actions?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true }); }); },
+            } : {})} />
+        </React.Suspense>
+      )}
     </div>
   );
 };

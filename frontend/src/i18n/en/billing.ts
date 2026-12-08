@@ -175,6 +175,7 @@ export const billing: Record<string, string> = {
   "เชื่อมเลย": "Connect now",
   "ยอดนิยม": "Popular",
   "ดูรายละเอียดเพิ่มเติม": "See more details",
+  "เลือกแพ็กเกจ {0}": "Choose {0}",
   "แพ็กเกจ {0} ได้อะไรบ้าง": "What {0} includes",
   "เริ่มต้น": "Starter",
   "ฟรี": "Free",

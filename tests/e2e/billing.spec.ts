@@ -1254,3 +1254,47 @@ test('the plans hero: its lines never overlap on phones and computers', async ({
     if (width === 390 || width === 1280) await hero.screenshot({ path: `test-results/hero-${width}.png` });
   }
 });
+
+// Owner, 2026-12-08 (after the landing's plan cards): in the app too, every line a plan gives opens its example, what it
+// does, what each plan gets and a picture of it in use; "ทุกอย่างใน … และ" has none. A plan not yet held offers its
+// buttons; nothing on the page or in the window overlaps.
+for (const size of [{ width: 1280, height: 860 }, { width: 390, height: 844 }]) {
+  test(`plans page ${size.width}px: each plan line opens its example, and the window leads back to the plan's buttons`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await openPlans(page, { status: 'free', plan: null, current_period_end: null, cancel_at_period_end: false, stripe_status: null, has_subscription: false, intro_eligible: true, managed: false }, 'https://checkout.stripe.com/c/pay/cs_test_peek');
+    const { textOverlapIssues } = await import('./textOverlap');
+    const pro = page.getByTestId('pro-card');
+    await pro.scrollIntoViewIfNeeded();
+    // "ทุกอย่างใน Plus และ" is not a button
+    await expect(pro.getByRole('button', { name: /ทุกอย่างใน Plus และ/ })).toHaveCount(0);
+    const line = pro.locator('[data-peek="pro-0"]');
+    await expect(line).toContainText('ส่งบิลหรือสลิปให้เลขาอ่านไม่จำกัด');
+    expect(await textOverlapIssues(page)).toEqual([]);
+    await line.click();
+    const dialog = page.getByRole('dialog', { name: 'บิลและสลิปไม่จำกัด' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('.fx6-compare-row.is-here')).toContainText('Pro');
+    const box = (await dialog.boundingBox())!;
+    expect(box.x >= 0 && box.x + box.width <= size.width + 0.5).toBe(true);
+    expect(await textOverlapIssues(page)).toEqual([]);
+    // the arrows walk Pro's lines: the tax helper is Pro's only
+    const peekWindow = page.getByRole('dialog');
+    await peekWindow.getByRole('button', { name: 'ตัวอย่างถัดไป' }).click();
+    await expect(peekWindow.locator('#fx6-title')).toHaveText('ผู้ช่วยภาษี');
+    await expect(peekWindow.locator('.fx6-compare-row.is-no')).toHaveCount(2);
+    expect(await textOverlapIssues(page)).toEqual([]);
+    // the button reads on one line, as wide as the room beside the arrows
+    expect(await peekWindow.locator('.fx6-go').evaluate(node => node.getBoundingClientRect().height < 60 && node.getBoundingClientRect().width > 140)).toBe(true);
+    await peekWindow.getByRole('button', { name: 'เลือกแพ็กเกจ Pro' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByTestId('pro-actions').getByRole('button').first()).toBeFocused();
+    // Free's lines open too, with no button to buy
+    const free = page.getByTestId('free-card');
+    await free.scrollIntoViewIfNeeded();
+    await free.locator('[data-peek="free-0"]').click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByRole('dialog').locator('.fx6-go')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+}
