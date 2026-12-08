@@ -1,8 +1,7 @@
 import { CARD_CONSENT_VERSION } from '../../../shared/cardConsent.js';
 import { isPaidTier, type PaidTier } from '../../../shared/plans.js';
 import { freeMonthlyTokens } from '../services/lineFirst.js';
-import { closeLeftBehindSubscriptions, stopAutoRenewal } from '../services/cardRenewals.js';
-import { leftBehindSubscription } from '../../../shared/leftBehindSubscription.js';
+import { closeLeftBehindSubscriptions, refreshCardRenewalCopy, stopAutoRenewal, syncFailureReason } from '../services/cardRenewals.js';
 import { directQrImage, directQrStatus } from '../services/directPromptPay.js';
 import { originFor } from '../config/env.js';
 import { configuredStripeLivemode, stripe } from '../config/stripe.js';
@@ -60,8 +59,23 @@ export default withGuard(async (req, res) => {
     const [, result] = await Promise.all([limit(), timing.measure('eligibility', () =>
       admin.from('subscriptions').select('*').eq('user_id', user.id).maybeSingle())]);
     if (result.error) throw result.error;
-    const row = result.data;
+    let row = result.data;
+    // Paid time now, and whether the app's copy of a Stripe subscription still looks open (not canceled or expired).
+    const paidNow = Boolean(row && ['active', 'trialing'].includes(row.status)
+      && (row.plan === 'admin_grant' || Date.parse(row.current_period_end ?? '') > Date.now()));
+    const copyOpen = Boolean(row?.stripe_subscription_id && !['canceled', 'incomplete_expired'].includes(row.stripe_subscription_status ?? ''));
     if (req.method === 'GET') {
+      // Owner, 2026-12-08: a renewal stopped on Stripe's own page still showed จัดการการสมัครสมาชิก and
+      // ปิดการต่ออายุอัตโนมัติ here. With no paid time and an open-looking card renewal, its copy is checked with Stripe.
+      if (row?.card_subscription_id && !paidNow && copyOpen) {
+        const copy = { status: row.stripe_subscription_status ?? null, cancelAtPeriodEnd: row.cancel_at_period_end ?? null };
+        const refreshed = await timing.measure('renewal_copy', () => refreshCardRenewalCopy(row.card_subscription_id, copy))
+          .catch(error => { console.warn('renewal_copy_check_failed', { reason: syncFailureReason(error) }); return false; });
+        if (refreshed) {
+          const again = await admin.from('subscriptions').select('*').eq('user_id', user.id).maybeSingle();
+          if (!again.error && again.data) row = again.data;
+        }
+      }
       // Read only authoritative database state; a success query string never grants access.
       // free_monthly_tokens: what an account without a paid plan gets from เลขา each month (services/lineFirst.ts; 0 = off),
       // so the plans page and Settings can say so.
@@ -112,12 +126,11 @@ export default withGuard(async (req, res) => {
     if (customCard && (typeof req.body.autoRenew !== 'boolean' || typeof req.body.saveCard !== 'boolean'
       || req.body.consentVersion !== CARD_CONSENT_VERSION || (req.body.autoRenew && !req.body.saveCard))) throw new HttpError(400, 'กรุณายืนยันตัวเลือกบัตรอีกครั้ง');
     // Someone whose card plan was not renewed pays again like anyone else (owner, 2026-12-08): a subscription left behind
-    // is closed first, never charged beside the new payment (shared/leftBehindSubscription.ts).
-    const paidNow = Boolean(row && ['active', 'trialing'].includes(row.status)
-      && (row.plan === 'admin_grant' || Date.parse(row.current_period_end ?? '') > Date.now()));
+    // is closed first, never charged beside the new payment (shared/leftBehindSubscription.ts). Which ones are left
+    // behind is read from Stripe, not the app's copy, which can lag (a cancel on Stripe's own page); one that still
+    // renews is left alone and the checkout refuses as before.
     const customerId: string | null = row?.stripe_customer_id ?? null;
-    const closeLeftBehind = customerId && row.stripe_subscription_id
-      && leftBehindSubscription({ paid: paidNow, stripeStatus: row.stripe_subscription_status, cancelAtPeriodEnd: row.cancel_at_period_end })
+    const closeLeftBehind = customerId && !paidNow && copyOpen
       ? () => closeLeftBehindSubscriptions(user.id, customerId) : undefined;
     res.json(await startPrepaidCheckout(user, req.body.period, req.body.action === 'promptpay_checkout' ? 'promptpay' : 'card', customCard ? { autoRenew: req.body.autoRenew, saveCard: req.body.saveCard, consentVersion: req.body.consentVersion } : undefined, timing, originFor(req), tier, closeLeftBehind));
   } finally {

@@ -44,13 +44,27 @@ async function recordState(sub: Stripe.Subscription, order: PrepaidOrder) {
     p_status: sub.status, p_created: sub.created, p_cancel: sub.cancel_at_period_end,
     p_period_end: new Date(sub.items.data[0].current_period_end * 1000).toISOString() });
 }
+/**
+ * Why a sync failed, for the log: our own check's words, the database's exception name or Stripe's error. Never a
+ * person's details (the shared error handler keeps only the error's type, which could not tell these apart).
+ */
+export function syncFailureReason(error: unknown): string {
+  const value = error as { code?: unknown; message?: unknown } | null;
+  const message = typeof value?.message === 'string' ? value.message.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[email]') : 'unknown';
+  return `${typeof value?.code === 'string' ? `${value.code} ` : ''}${message}`.slice(0, 160);
+}
 /** Never grants access from a subscription's `active` status alone. */
 export async function syncAutoSubscription(subscriptionId: string): Promise<boolean> {
-  const sub = await stripe.subscriptions.retrieve(subscriptionId);
-  const order = await autoOrder(sub);
-  if (!order) return false;
-  await recordState(sub, order);
-  return true;
+  try {
+    const sub = await stripe.subscriptions.retrieve(subscriptionId);
+    const order = await autoOrder(sub);
+    if (!order) return false;
+    await recordState(sub, order);
+    return true;
+  } catch (error) {
+    console.warn('card_subscription_sync_failed', { reason: syncFailureReason(error) });
+    throw error;
+  }
 }
 export async function applyAutoSession(session: Stripe.Checkout.Session): Promise<boolean> {
   if (session.metadata?.payment_flow !== 'custom_card' || session.metadata.auto_renew !== 'true') return false;
@@ -159,26 +173,51 @@ export async function applyAutoPayment(paymentIntentId: string): Promise<boolean
   }
   return false;
 }
+const TERMINAL = ['canceled', 'incomplete_expired'];
+/**
+ * ปิดการต่ออายุอัตโนมัติ. Owner, 2026-12-08: "จะยกเลิกก็ไม่ได้ ... กดแล้วก็ปิดไม่ได้". Every renewal the account has is
+ * stopped, not only one database row (two open rows used to make this refuse). Stopping gives nothing, so whose
+ * subscription it is comes from Stripe's own record (the app_user_id our checkout wrote, live or test mode as this
+ * server), not the full consent and price check a paid round needs. The app's copy is then refreshed from Stripe; if
+ * that refresh is refused, the stop still stands in Stripe and the reason is logged.
+ */
 export async function stopAutoRenewal(userId: string) {
-  const result = await getSupabaseAdmin().from('cashflow_card_subscriptions').select('*')
-    .eq('user_id', userId).not('status', 'in', '(canceled,incomplete_expired)').maybeSingle();
-  if (result.error) throw result.error;
-  if (!result.data) throw new HttpError(409, 'ไม่มีการต่ออายุอัตโนมัติที่เปิดอยู่');
-  const sub = await stripe.subscriptions.retrieve(result.data.subscription_id);
-  const order = await autoOrder(sub);
-  if (!order || order.user_id !== userId) throw new Error('Subscription ownership mismatch');
-  if (!['canceled','incomplete_expired'].includes(sub.status)) {
+  const admin = getSupabaseAdmin();
+  const [rows, account] = await Promise.all([
+    admin.from('cashflow_card_subscriptions').select('subscription_id').eq('user_id', userId).not('status', 'in', '(canceled,incomplete_expired)'),
+    admin.from('subscriptions').select('card_subscription_id,stripe_subscription_status').eq('user_id', userId).maybeSingle(),
+  ]);
+  if (rows.error) throw rows.error;
+  if (account.error) throw account.error;
+  const ids = new Set<string>((rows.data ?? []).map(row => String(row.subscription_id)));
+  if (account.data?.card_subscription_id && !TERMINAL.includes(account.data.stripe_subscription_status ?? '')) ids.add(account.data.card_subscription_id);
+  if (!ids.size) throw new HttpError(409, 'ไม่มีการต่ออายุอัตโนมัติที่เปิดอยู่');
+  const subs = await Promise.all([...ids].map(id => stripe.subscriptions.retrieve(id)));
+  if (subs.some(sub => sub.metadata?.app_user_id !== userId || sub.livemode !== configuredStripeLivemode()))
+    throw new Error('Subscription ownership mismatch');
+  for (const sub of subs) {
+    if (TERMINAL.includes(sub.status)) continue;
     if (['past_due','unpaid','incomplete','paused'].includes(sub.status)) {
       // Stop retries of an unpaid renewal too. Paid invoice periods remain in our ledger.
       await stripe.subscriptions.cancel(sub.id, { invoice_now: false, prorate: false });
-    } else {
+    } else if (!sub.cancel_at_period_end) {
       // Setting a boolean is naturally idempotent. Do not reuse a 24h key across
       // cancel -> customer Portal resume -> cancel, which could return an old response.
       await stripe.subscriptions.update(sub.id, { cancel_at_period_end: true });
     }
   }
-  await syncAutoSubscription(sub.id);
-  return { canceled: true };
+  const synced = await Promise.all(subs.map(sub => syncAutoSubscription(sub.id).catch(() => false)));
+  return { canceled: true, synced: synced.every(Boolean) };
+}
+/**
+ * When the plans page opens for an account with no paid time whose copy of its card renewal still looks open: the copy
+ * is compared with Stripe and refreshed if they differ (a cancel made on Stripe's own page whose notice did not land).
+ * One Stripe read, only in that state; nothing is charged or changed in Stripe.
+ */
+export async function refreshCardRenewalCopy(subscriptionId: string, copy: { status: string | null; cancelAtPeriodEnd: boolean | null }): Promise<boolean> {
+  const sub = await stripe.subscriptions.retrieve(subscriptionId);
+  if (sub.status === copy.status && sub.cancel_at_period_end === copy.cancelAtPeriodEnd) return false;
+  return syncAutoSubscription(sub.id).catch(() => false);
 }
 /**
  * Before a new checkout for an account with no paid time (handlers/billing.ts): its subscriptions left behind
@@ -191,7 +230,7 @@ export async function closeLeftBehindSubscriptions(userId: string, customerId: s
   const listed = await stripe.subscriptions.list({ customer: customerId, status: 'all', limit: 20 });
   let waitForWebhook: string | null = null;
   for (const sub of listed.data) {
-    if (['canceled', 'incomplete_expired'].includes(sub.status)) continue;
+    if (TERMINAL.includes(sub.status)) continue;
     if (stripeId(sub.customer) !== customerId || sub.metadata?.app_user_id !== userId || sub.livemode !== configuredStripeLivemode()) continue;
     if (!leftBehindSubscription({ paid: false, stripeStatus: sub.status, cancelAtPeriodEnd: sub.cancel_at_period_end })) continue;
     await stripe.subscriptions.cancel(sub.id, { invoice_now: false, prorate: false });
