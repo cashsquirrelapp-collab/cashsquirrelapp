@@ -15,7 +15,7 @@ import { DrawSVGPlugin } from 'gsap/DrawSVGPlugin';
 import { MotionPathPlugin } from 'gsap/MotionPathPlugin';
 import { Physics2DPlugin } from 'gsap/Physics2DPlugin';
 import { Draggable } from 'gsap/Draggable';
-import { Bell, BookOpen, FileCheck2, FolderArchive, Bug, Check, CircleHelp, Coins, FileText, Instagram, Lightbulb, Mail, Music2, NotebookPen, Plus, ReceiptText, Smartphone, Wallet } from 'lucide-react';
+import { Bell, BookOpen, FileCheck2, FolderArchive, Bug, Check, CircleHelp, Coins, FileText, Instagram, Mail, Music2, NotebookPen, Plus, ReceiptText, Smartphone, Wallet } from 'lucide-react';
 import { BrandLockup } from '../../../components/brand/BrandLogo';
 import { Mascot } from '../../../components/mascot/Mascot';
 import { LineLogo } from '../../../components/ui/LineLogo';
@@ -806,14 +806,6 @@ export default function CleanLanding() {
           </div>
           {/* the plan cards with an example behind every line (v6/PlanCards.tsx, owner 2026-12-08) */}
           <div id="pricing" className="cl-plans-v6"><Plans loginHref={LOGIN} /></div>
-          {/* Feedback while the app is in beta: the same form, opened at the matching kind */}
-          <div className="cl-feedback-cta">
-            <p>{tr('อยู่ในช่วงเบต้า เจอปัญหาหรืออยากให้มีอะไรเพิ่ม บอกทีมกระรอกได้เลย')}</p>
-            <span className="cl-feedback-buttons">
-              <button type="button" onClick={() => setHelp('bug')}><Bug size={16} aria-hidden="true" />{tr('แจ้งปัญหา / บั๊ก')}</button>
-              <button type="button" onClick={() => setHelp('idea')}><Lightbulb size={16} aria-hidden="true" />{tr('เสนอไอเดีย')}</button>
-            </span>
-          </div>
         </section>
 
         {/* the founder's story, in short, leading to /founder (owner, 2026-10-31) */}

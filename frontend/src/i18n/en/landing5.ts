@@ -118,7 +118,6 @@ export const landing5: Record<string, string> = {
   'หน้าจอจริงในแอป ใช้ข้อมูลตัวอย่าง': 'The real app screen, with example data',
   // Contact, following and reports (2026-10-29)
   'ช่วยเหลือ': 'Help',
-  'อยู่ในช่วงเบต้า เจอปัญหาหรืออยากให้มีอะไรเพิ่ม บอกทีมกระรอกได้เลย': 'We’re in beta. Found a problem or want something added? Tell the Krarok team.',
   'แจ้งปัญหา / บั๊ก': 'Report a problem / bug',
   'เสนอไอเดีย': 'Suggest an idea',
   'ติดตามและติดต่อ': 'Follow and contact',

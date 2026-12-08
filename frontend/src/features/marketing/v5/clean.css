@@ -392,12 +392,6 @@ a:hover > .cl-roll > span + span, a:focus-visible > .cl-roll > span + span { tra
 .cl-help-link:hover { color: var(--deep); }
 
 /* Under the price: feedback while the app is in beta */
-.cl-feedback-cta { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 18px; max-width: 680px; margin: 30px auto 0; padding: 18px 20px 18px 24px; border-radius: 24px; background: #F7F6F5; }
-.cl-feedback-cta p { flex: 1 1 260px; color: var(--muted); font-size: 15px; line-height: 1.6; }
-.cl-feedback-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
-.cl-feedback-buttons button { display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 0 16px; border: 1px solid rgba(28, 25, 23, 0.12); border-radius: 999px; background: #FFFFFF; color: var(--ink); font: inherit; font-size: 14.5px; font-weight: 600; line-height: 1.45; cursor: pointer; transition: border-color 0.2s ease, color 0.2s ease; }
-.cl-feedback-buttons button:hover { border-color: var(--orange); color: var(--deep); }
-.cl-feedback-buttons button:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 
 /* The report form */
 .cl-help-scrim { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; background: rgba(28, 25, 23, 0.38); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
@@ -634,9 +628,6 @@ a:hover > .cl-roll > span + span, a:focus-visible > .cl-roll > span + span { tra
   .cl-bar .cl-btn.is-small { padding: 0 14px; }
   .cl-bar-in { padding-left: 12px; }
   .cl.is-en .cl-bar .cl-btn.is-small { padding: 0 12px; font-size: 14px; } /* the English wordmark is wider */
-  .cl-feedback-cta { margin-top: 24px; padding: 16px; border-radius: 20px; }
-  .cl-feedback-buttons { width: 100%; }
-  .cl-feedback-buttons button { flex: 1 1 140px; justify-content: center; }
   .cl-help-scrim { place-items: end stretch; padding: 0; }
   .cl-help-dialog { width: 100%; max-height: 94svh; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; }
   .cl-help-actions { display: grid; grid-template-columns: 1fr 1.4fr; }
