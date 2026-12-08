@@ -6,8 +6,8 @@ import { encodeTry, greetingHeader, greetingTile, SHEETS_TILE, type TryDraft, ty
 
 // Cards for connecting and disconnecting LINE (owner, 2026-10-22): a warm welcome in the voice of the
 // squirrel secretary, and a clear notice when the connection ends. Every line states what is true for
-// this account: LINE recording and reminders are Pro features (free trial included), and the 08:00
-// reminder also needs its switch on in Settings.
+// this account: every account records in LINE (since 2026-12-03), and the 08:00 reminder also needs its
+// switch on in Settings. No plans on it (owner, 2026-12-08: no Pro offer in the first days).
 
 /** A feature with its one-line explanation, stacked so neither is squeezed. */
 function feature(title: string, detail: string) {
@@ -22,19 +22,17 @@ function feature(title: string, detail: string) {
  * what to do with its icons, the sheet line where the Sheets features are shown, and the plan's button.
  */
 export function buildLineWelcome(options: { pro: boolean; sheets?: boolean; quickReply?: LineQuickReply }): LineMessage {
-  const footer = options.pro ? lineAppLink('/jobs?openAddJob=1', 'เพิ่มงานในแอป') : lineAppLink('/plans', 'ดูแพ็กเกจ Pro');
+  // `pro`: the account was read (every account chats since 2026-12-03); if not, the same card without the quick replies.
+  const footer = lineAppLink('/jobs?openAddJob=1', 'เพิ่มงานในแอป');
   const card: LineMessage = { type: 'flex', altText: 'ยินดีต้อนรับครับ เชื่อมต่อ LINE กับกระรอกตุนเงินเรียบร้อยแล้ว', contents: {
     type: 'bubble', size: 'mega', styles: { body: { backgroundColor: '#FFFFFF' }, footer: { backgroundColor: '#FFFFFF' } },
     header: greetingHeader('ยินดีต้อนรับครับ', 'เชื่อมต่อ LINE เรียบร้อยแล้ว', 'guide'),
     body: { type: 'box', layout: 'vertical', paddingAll: '20px', paddingTop: '10px', contents: [
-      { type: 'text', text: options.pro
-        ? 'ผมคือเลขากระรอก ผู้ช่วยดูแลงานและรายรับของคุณ มีอะไรให้ช่วย พิมพ์บอกได้เลยครับ'
-        : 'ผมคือเลขากระรอก ผู้ช่วยดูแลงานและรายรับของคุณครับ', size: 'sm', color: C.text, wrap: true, margin: 'md' },
+      { type: 'text', text: 'ผมคือเลขากระรอก ผู้ช่วยดูแลงานและรายรับของคุณ มีอะไรให้ช่วย พิมพ์บอกได้เลยครับ', size: 'sm', color: C.text, wrap: true, margin: 'md' },
       greetingTile('working', 'บันทึกงาน', `พิมพ์ “${LINE_JOB_EXAMPLES[0]}” แล้วตรวจก่อนบันทึก`),
       greetingTile('reminder', 'เตือนรับเงิน', 'แจ้งเวลา 08:00 เมื่อมีงานใกล้ถึงกำหนดรับเงิน เปิดได้ในหน้าตั้งค่า'),
       greetingTile('report', 'ดูภาพรวม', 'พิมพ์ “สรุปเดือนนี้” หรือ “รอรับเงิน”'),
       ...(options.sheets ? [SHEETS_TILE()] : []),
-      ...(options.pro ? [] : [{ type: 'separator', color: C.border, margin: 'xl' }, { type: 'text', text: 'การบันทึกงานและแจ้งเตือนผ่าน LINE เป็นสิทธิ์ของสมาชิก Pro', size: 'xs', color: C.muted, wrap: true, margin: 'lg' }]),
     ] },
     ...(footer ? { footer: { type: 'box', layout: 'vertical', paddingAll: '20px', paddingTop: '0px', contents: [
       { type: 'button', style: 'primary', color: C.accent, height: 'sm', action: { type: 'uri', ...footer } },

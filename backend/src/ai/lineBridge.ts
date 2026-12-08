@@ -55,7 +55,7 @@ export interface LineBridgeDeps {
   /** Keeps several cards as one group for ยืนยันทั้งหมด (services/lineFileLinks.ts); tests stand in for it. */
   saveGroup?: typeof saveCardGroup;
   /** The Plus / Pro card under an answer, at most once a week (services/lineUpgrade.ts); tests stand in for it. */
-  upgradeDue?: (userId: string, now: Date) => Promise<boolean>;
+  upgradeDue?: (userId: string, now: Date, reason: 'low' | 'weekly') => Promise<boolean>;
   markUpgrade?: (userId: string, now: Date) => Promise<void>;
 }
 
@@ -164,12 +164,13 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
     // No usage line under answers (owner, 2026-12-03: "ไม่ต้องกำหนดโทเค็นแล้ว"): plans are told in bills and documents.
     const limit = plan.plan === 'trial' ? config.trialTokens : plan.tokens ?? config.proTokensPerCycle;
     // Plus / Pro (owner, 2026-11-16): under an answer to an account without a paid plan when its tokens run low, or once a
-    // week anyway; never under a question, never past LINE's five messages, never more than once a week.
+    // week anyway; never under a question, never past LINE's five messages, never more than once a week. Never in the first
+    // days unless the allowance is nearly used up (owner, 2026-12-08; services/lineUpgrade.ts upgradeDecision).
     const low = reply.tokensLeft !== null && reply.tokensLeft <= Math.max(5, Math.round(limit * 0.1));
     if (unpaid(plan) && !asking && !plansLink && messages.length < 5) {
       const now = deps.now ?? new Date();
       try {
-        if (await (deps.upgradeDue ?? upgradeCardDue)(user.user_id, now)) {
+        if (await (deps.upgradeDue ?? upgradeCardDue)(user.user_id, now, low ? 'low' : 'weekly')) {
           messages = [...messages, ...buildLineUpgradeMessages(low ? 'low' : 'weekly', now, 5 - messages.length)];
           await (deps.markUpgrade ?? markUpgradeCardShown)(user.user_id, now);
         }

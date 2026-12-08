@@ -1,5 +1,6 @@
 import type { PaidTier } from '../../../shared/plans.js';
 import { PLAN_COMPARE, PLAN_PITCH, type CompareValue } from '../../../shared/planPitch.js';
+import { todayInBangkok } from '../../../shared/dueJobs.js';
 import { PLUS_CHECKOUT_OPEN, PRO_CHECKOUT_OPEN, planPriceDetails, proPriceDetails } from '../../../shared/proPricing.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { patchPrivate } from '../repositories/accounts.js';
@@ -185,13 +186,46 @@ export function buildLineUpgradeMessages(reason: UpgradeReason, now: Date = new 
   return poster ? [poster, plans] : [plans];
 }
 
-/** Whether the card under an answer may come again for this account. A read error counts as no (never every message). */
-export async function upgradeCardDue(userId: string, now: Date = new Date()): Promise<boolean> {
+// No plans in the first days (owner, 2026-12-08: "อย่าเพิ่งไปแนะนำโปรช่วงแรกเพราะว่ามันจะทำให้คนไม่อยากคุยอะไรต่อ ... จะแนะนำโปร
+// ก็ต่อเมื่อแบบใช้ไปในระยะหนึ่งหรือเขาใช้บ่อยหรือใกล้แบบถึงลิมิตแล้ว"). The card under an answer comes only once the account has
+// chatted with เลขา for two weeks, or on five different days, or when its allowance is nearly used up ('low'); still at most
+// once a week. Out of allowance and asking for the plans are unchanged (services/lineFeatureShortcuts.ts, ai/lineBridge.ts).
+/** "ใช้ไปในระยะหนึ่ง": this long after the first chat. */
+export const UPGRADE_SETTLE_MS = 14 * 86_400_000;
+/** "ใช้บ่อย": chatted on this many different days. */
+export const UPGRADE_OFTEN_DAYS = 5;
+export interface UpgradeUse { shownAt?: unknown; since?: unknown; days?: unknown }
+
+/**
+ * Whether the card may come under this answer, and what to keep about this day's use. `since`: the first chat (a card shown
+ * earlier also proves the account chatted by then); `days`: the different days it chatted, the last ten.
+ */
+export function upgradeDecision(use: UpgradeUse | null, now: Date, reason: 'low' | 'weekly' = 'weekly'): { due: boolean; keep: { lineUseSince?: string; lineUseDays?: string[] } | null } {
+  const time = (value: unknown) => { const at = Date.parse(String(value ?? '')); return Number.isFinite(at) ? at : null; };
+  const shownAt = time(use?.shownAt);
+  const days = Array.isArray(use?.days) ? use!.days.filter((day): day is string => typeof day === 'string') : [];
+  const today = todayInBangkok(now);
+  const sinceAt = time(use?.since);
+  const keep = sinceAt === null || !days.includes(today)
+    ? { ...(sinceAt === null ? { lineUseSince: now.toISOString() } : {}), ...(!days.includes(today) ? { lineUseDays: [...days, today].slice(-10) } : {}) }
+    : null;
+  if (shownAt !== null && now.getTime() - shownAt < UPGRADE_EVERY_MS) return { due: false, keep };
+  if (reason === 'low') return { due: true, keep };
+  const first = Math.min(sinceAt ?? now.getTime(), shownAt ?? now.getTime());
+  const usedDays = new Set([...days, today]).size;
+  return { due: now.getTime() - first >= UPGRADE_SETTLE_MS || usedDays >= UPGRADE_OFTEN_DAYS, keep };
+}
+
+/** Whether the card under an answer may come for this account (upgradeDecision). A read error counts as no (never every message). */
+export async function upgradeCardDue(userId: string, now: Date = new Date(), reason: 'low' | 'weekly' = 'weekly'): Promise<boolean> {
   try {
-    const { data, error } = await getSupabaseAdmin().from('cashflow_private_state').select('at:data->lineUpgradeShownAt').eq('user_id', userId).maybeSingle();
+    const { data, error } = await getSupabaseAdmin().from('cashflow_private_state')
+      .select('shownAt:data->lineUpgradeShownAt,since:data->lineUseSince,days:data->lineUseDays').eq('user_id', userId).maybeSingle();
     if (error) return false;
-    const at = Date.parse(String((data as { at?: unknown } | null)?.at ?? ''));
-    return !Number.isFinite(at) || now.getTime() - at >= UPGRADE_EVERY_MS;
+    const { due, keep } = upgradeDecision(data as UpgradeUse | null, now, reason);
+    // At most one write a day, only to remember the first chat and the day.
+    if (keep) await patchPrivate(userId, keep).catch(() => undefined);
+    return due;
   } catch { return false; }
 }
 

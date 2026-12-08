@@ -24,8 +24,9 @@ test('the welcome after linking promises only what the plan includes', async () 
   assert.deepEqual(pro.quickReply, quickReply);
   assert.ok(pro.contents.footer && JSON.stringify(pro.contents.footer).includes('openAddJob'));
   assert.equal(free.quickReply, undefined);
-  assert.ok(JSON.stringify(free).includes('เป็นสิทธิ์ของสมาชิก Pro'));
-  assert.ok(JSON.stringify(free.contents.footer).includes('/plans'));
+  // No plans on the welcome (owner, 2026-12-08: no Pro offer in the first days), even when the account could not be read.
+  assert.doesNotMatch(JSON.stringify(free), /Pro|\/plans|แพ็กเกจ/);
+  assert.ok(JSON.stringify(free.contents.footer).includes('openAddJob'));
   // The greeting's brick band, short like every card since 2026-12-07 (small mascot, no city picture); the sheet line only
   // where the features are shown.
   assert.equal(pro.contents.header.paddingTop, '10px');
