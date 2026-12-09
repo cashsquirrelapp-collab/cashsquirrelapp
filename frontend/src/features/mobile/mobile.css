@@ -83,14 +83,14 @@ html[lang="en"] .ksm-header.is-hero .ksm-wordmark { font-size: 15px; }
 .ksm-hello-avatar img { width: 100%; height: 100%; object-fit: cover; }
 
 /* Bottom bar */
-.ksm-nav { position: relative; z-index: 50; flex-shrink: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; height: 68px; min-height: 68px; margin: calc(-84px - env(safe-area-inset-bottom, 0px)) 12px calc(16px + env(safe-area-inset-bottom, 0px)); padding: 0 6px; overflow: visible; border-radius: 34px; }
+.ksm-nav { position: relative; z-index: 50; flex-shrink: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; height: 68px; min-height: 68px; margin: calc(-84px - var(--ksm-sab)) 12px calc(16px + var(--ksm-sab)); padding: 0 6px; overflow: visible; border-radius: 34px; }
 /* The bar floats as a glass capsule over the page (owner, 2026-10-23); pages scroll under it, so
    the page scrollers below leave room for it at the bottom. The open tab is a soft pill with a filled icon. */
 .ksm-nav-item { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 54px; margin: 0 2px; border-radius: 27px; font-size: 11px; line-height: 1.5; color: var(--ksm-secondary); cursor: pointer; }
 .ksm-nav-icon { display: grid; place-items: center; width: 44px; min-width: 44px; height: 26px; }
 .ksm-nav-item[aria-current="page"] { background: var(--glass-active); color: var(--ksm-accent-text); font-weight: 600; }
 /* iOS-style edge: the page fades out under the floating bar, so text never sits half-visible behind it. */
-.ksm-nav-fade { position: fixed; left: 0; right: 0; bottom: 0; z-index: 49; height: calc(150px + env(safe-area-inset-bottom, 0px)); pointer-events: none; background: radial-gradient(64px 46px at 50% calc(100% - 98px - env(safe-area-inset-bottom, 0px)), var(--ksm-page) 58%, color-mix(in srgb, var(--ksm-page) 0%, transparent) 100%), linear-gradient(to bottom, color-mix(in srgb, var(--ksm-page) 0%, transparent) 0%, color-mix(in srgb, var(--ksm-page) 80%, transparent) 20%, color-mix(in srgb, var(--ksm-page) 97%, transparent) 38%, var(--ksm-page) 60%); }
+.ksm-nav-fade { position: fixed; left: 0; right: 0; bottom: 0; z-index: 49; height: calc(150px + var(--ksm-sab)); pointer-events: none; background: radial-gradient(64px 46px at 50% calc(100% - 98px - var(--ksm-sab)), var(--ksm-page) 58%, color-mix(in srgb, var(--ksm-page) 0%, transparent) 100%), linear-gradient(to bottom, color-mix(in srgb, var(--ksm-page) 0%, transparent) 0%, color-mix(in srgb, var(--ksm-page) 80%, transparent) 20%, color-mix(in srgb, var(--ksm-page) 97%, transparent) 38%, var(--ksm-page) 60%); }
 /* (the soft round patch under the squirrel's ears keeps any text out from behind them) */
 /* Chats draw their own panel down to the bar (บอกเรา, น้องกระรอก AI): no fade over their message box. */
 body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
@@ -115,7 +115,7 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .ksm-nav-add > span:last-child { margin: 0 0 6px; font-size: 11px; font-weight: 600; color: var(--ksm-accent-text); }
 
 /* The tools screen behind the "เมนู" tab */
-.ksm-layer { position: absolute; z-index: 40; left: 0; right: 0; top: calc(max(10px, env(safe-area-inset-top, 0px)) + 48px); bottom: 0; overflow-y: auto; overscroll-behavior-y: contain; padding: 10px 16px calc(140px + env(safe-area-inset-bottom, 0px)); background: var(--ksm-page); color: var(--ksm-text); font-size: 15px; line-height: 1.5; }
+.ksm-layer { position: absolute; z-index: 40; left: 0; right: 0; top: calc(max(10px, env(safe-area-inset-top, 0px)) + 48px); bottom: 0; overflow-y: auto; overscroll-behavior-y: contain; padding: 10px 16px calc(140px + var(--ksm-sab)); background: var(--ksm-page); color: var(--ksm-text); font-size: 15px; line-height: 1.5; }
 .ksm-page { animation: ksm-page-in 0.22s ease-out; }
 .ksm-page > * + * { margin-top: 12px; }
 @keyframes ksm-page-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
@@ -227,7 +227,7 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .ksm-hero-backdrop::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 100vh; background: var(--ksm-hero); }
 .ksm-home-scroller { overscroll-behavior-y: none; }
 /* Room under the last card for the floating bottom bar (68px + 16px gap + a little air). */
-#main-content.ksm-home-scroller { padding-bottom: calc(140px + env(safe-area-inset-bottom, 0px)); }
+#main-content.ksm-home-scroller { padding-bottom: calc(140px + var(--ksm-sab)); }
 .ksm-hero { position: absolute; top: 8px; left: 16px; right: 16px; color: #FFFFFF; text-align: left; pointer-events: auto; animation: ksm-hero-in 0.34s ease-out 40ms both;
   /* Normal sizes; useFitFigures sets --ksm-figure-size / --ksm-metric-size when a large amount needs less. */
   --ksm-figure-base: 42px; --ksm-metric-base: 19px; --ksm-metric-pad: 10px; }
@@ -328,7 +328,7 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .ksm-sheet-header h2 { min-width: 0; font-size: 22px; font-weight: 600; line-height: 1.36; outline: none; }
 .ksm-sheet-close { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; border-radius: 12px; color: var(--ksm-text); cursor: pointer; }
 .ksm-sheet-close:hover { background: var(--ksm-muted); }
-.ksm-sheet-content { min-height: 0; padding: 0 18px calc(18px + env(safe-area-inset-bottom, 0px)); overflow-y: auto; overscroll-behavior: contain; }
+.ksm-sheet-content { min-height: 0; padding: 0 18px calc(18px + var(--ksm-sab)); overflow-y: auto; overscroll-behavior: contain; }
 .ksm-sheet-intro { margin: 15px 0 12px; font-size: 12px; line-height: 1.7; color: var(--ksm-secondary); }
 .ksm-list { border: 1px solid var(--ksm-border); border-radius: 16px; background: var(--ksm-surface); overflow: hidden; }
 .ksm-list > button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 77px; padding: 14px; border-bottom: 1px solid var(--ksm-border); color: var(--ksm-text); text-align: left; cursor: pointer; }
@@ -416,7 +416,7 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .ksm-jobpanel > * + * { margin-top: 16px; }
 .ksm-net-review { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: var(--ksm-muted); font-size: 12px; }
 .ksm-net-review b { font-size: 15px; font-weight: 600; white-space: nowrap; color: var(--ksm-accent-text); }
-.ksm-jobform-footer { flex: none; padding: 12px 20px calc(16px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--ksm-border); background: var(--ksm-surface); }
+.ksm-jobform-footer { flex: none; padding: 12px 20px calc(16px + var(--ksm-sab)); border-top: 1px solid var(--ksm-border); background: var(--ksm-surface); }
 .ksm-primary { display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: 100%; min-height: 48px; padding: 10px 15px; border-radius: 12px; background: var(--ksm-accent); color: #1C1917; font-size: 16px; font-weight: 600; line-height: 24px; cursor: pointer; }
 .ksm-primary:hover { background: #D35221; }
 .dark .ksm-primary:hover { background: #FFA473; filter: brightness(1.05); }
@@ -639,7 +639,7 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .ksm-confirm-actions.is-single { grid-template-columns: 1fr; }
 .ksm-confirm-actions > .ui-button { min-height: 46px; border-radius: 14px; font-size: 14.5px; }
 /* A job opened from the timeline, on phones (JobPeekSheet): a plain sheet set like a statement. */
-.ksm-peek { position: relative; max-height: 86vh; overflow-y: auto; padding: 8px 20px max(18px, env(safe-area-inset-bottom, 0px)); border-radius: 26px 26px 0 0; background: var(--ksm-surface); color: var(--ksm-text); box-shadow: 0 -12px 40px rgba(48, 32, 24, 0.18); }
+.ksm-peek { position: relative; max-height: 86vh; overflow-y: auto; padding: 8px 20px max(18px, var(--ksm-sab)); border-radius: 26px 26px 0 0; background: var(--ksm-surface); color: var(--ksm-text); box-shadow: 0 -12px 40px rgba(48, 32, 24, 0.18); }
 .ksm-peek-grip { display: block; width: 40px; height: 4px; margin: 0 auto 14px; border-radius: 999px; background: var(--ksm-border); }
 .ksm-peek-meta { font-size: 12px; line-height: 1.5; color: var(--ksm-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ksm-peek-titlerow { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-top: 2px; }
@@ -733,7 +733,7 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 /* Tool pages on phones: the design's back link and plain page title (shared PageHeader), and
    dialogs that open centred on wider screens come up as bottom sheets. 743px = useMobileLayout. */
 .ksm-back { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; margin: -4px 0 12px; font-size: 12px; font-weight: 500; color: var(--ksm-secondary); cursor: pointer; }
-.ksm-actionsheet { position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 150; padding: 0 18px 10px; border: 1px solid var(--glass-border); border-radius: 28px; background: var(--glass-strong); color: var(--ksm-text); box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow-menu); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%); backdrop-filter: blur(var(--glass-blur)) saturate(180%); animation: ksm-sheet-in 0.22s ease-out; }
+.ksm-actionsheet { position: fixed; left: 8px; right: 8px; bottom: calc(8px + var(--ksm-sab)); z-index: 150; padding: 0 18px 10px; border: 1px solid var(--glass-border); border-radius: 28px; background: var(--glass-strong); color: var(--ksm-text); box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow-menu); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%); backdrop-filter: blur(var(--glass-blur)) saturate(180%); animation: ksm-sheet-in 0.22s ease-out; }
 .ksm-actionsheet-title { padding: 10px 0 8px; font-size: 14px; font-weight: 600; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ksm-actionsheet > p:not(.ksm-actionsheet-title) { padding: 0 0 6px; font-size: 12px; color: var(--ksm-secondary); }
 .ksm-actionsheet > button { display: flex; align-items: center; width: 100%; min-height: 52px; padding: 0; border-top: 1px solid color-mix(in srgb, var(--ksm-text) 9%, transparent); border-radius: 0; font-size: 15px; text-align: left; }

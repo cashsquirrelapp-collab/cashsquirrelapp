@@ -8,6 +8,7 @@ import './index.css';
 import { startSeason } from './features/season/season';
 import { clearLegacyFinancialCache } from './services/privateCache';
 import { startUpdateWatch } from './app/appUpdate';
+import { markLineBottomBar } from './app/lineBottomBar';
 
 // Remove old financial browser caches before authentication finishes.
 clearLegacyFinancialCache();
@@ -18,6 +19,9 @@ if ((import.meta as any).env?.PROD) startUpdateWatch();
 // iPhone Safari ignores user-scalable=no for pinching, so the pinch itself is stopped (owner, 2026-11-22: lock the UI like
 // an app, the job sheet zoomed and slid sideways).
 for (const name of ['gesturestart', 'gesturechange'] as const) document.addEventListener(name, event => event.preventDefault(), { passive: false });
+
+// Inside LINE on an iPhone the bottom strip is covered by LINE's bar; the phone layout keeps clear of it.
+markLineBottomBar();
 
 // The Christmas theme, on and off by its dates.
 startSeason();

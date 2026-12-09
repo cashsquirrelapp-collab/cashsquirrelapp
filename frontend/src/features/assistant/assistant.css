@@ -488,7 +488,7 @@
 .asx-buddy.is-pill::before { inset: auto -34px -28px -34px; height: calc(52px + 56px); border-radius: 60px; }
 /* While the "แตะผมได้ทุกหน้า" note shows, the patch grows to sit under it too. */
 .asx-buddy.has-tip::before, .asx-buddy.is-pill.has-tip::before { inset: -40px -44px -30px -44px; height: auto; border-radius: 48px; }
-.asx-buddy.is-mobile { right: 14px; bottom: calc(98px + env(safe-area-inset-bottom, 0px)); z-index: 50; }
+.asx-buddy.is-mobile { right: 14px; bottom: calc(98px + var(--ksm-sab)); z-index: 50; }
 .asx-buddy.is-open, .asx-buddy.is-waiting { visibility: hidden; }
 .asx-buddy-btn { position: relative; display: grid; place-items: end center; width: 64px; height: 64px; padding-bottom: 3px; border-radius: 50%; overflow: visible; cursor: pointer; transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1); }
 .asx-buddy-btn:hover { transform: translateY(-2px) scale(1.03); }
@@ -575,7 +575,7 @@
 .asx-buddy-composer textarea { flex: 1 1 auto; min-width: 0; min-height: 36px; max-height: 120px; padding: 7px 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 15px; font-weight: 400; line-height: 1.5; resize: none; outline: none; }
 .asx-buddy-composer textarea::placeholder { color: var(--muted); }
 .asx-buddy-panel .asx-hint { flex: none; margin: 6px 12px 10px; }
-.asx-buddy-panel.is-sheet .asx-hint { margin-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+.asx-buddy-panel.is-sheet .asx-hint { margin-bottom: calc(10px + var(--ksm-sab)); }
 /* Computers and iPads: each page leaves room at its foot so its last lines can scroll clear of the squirrel. */
 #main-content.has-buddy { padding-bottom: 112px; }
 
@@ -674,7 +674,7 @@
    no scrolling and no pull past its edges, so a drag on the chat never brings the page into view (2026-12-03). */
 html.asx-locked, html.asx-locked body { overflow: hidden; overscroll-behavior: none; height: 100%; }
 html.asx-locked #main-content { overflow: hidden; overscroll-behavior: none; }
-.asx.is-mobile { overscroll-behavior: none; z-index: 60; padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); background: var(--bg); }
+.asx.is-mobile { overscroll-behavior: none; z-index: 60; padding: env(safe-area-inset-top, 0px) 0 var(--ksm-sab); background: var(--bg); }
 /* Back to เมนู: the menu screen opens over the app, so the full-screen chat steps aside (and keeps its state). */
 body:has(.ksm-layer) .asx.is-mobile { visibility: hidden; }
 .asx.is-mobile .asx-chat { border-radius: 0; }
@@ -1481,7 +1481,7 @@ button.asx-party-tile:hover:not(:disabled) .asx-party-copy strong { color: var(-
 /* Phones (owner, 2026-10-27: "ทำในมือถือด้วยเลย"): the same standing squirrel, smaller, above the bottom bar, with its
    hello bubble at its left; no patch of page colour behind it. */
 .asx-buddy.is-stand::before, .asx-buddy.is-stand.has-tip::before { display: none; }
-.asx-buddy.is-mobile.is-stand { right: 10px; bottom: calc(90px + env(safe-area-inset-bottom, 0px)); }
+.asx-buddy.is-mobile.is-stand { right: 10px; bottom: calc(90px + var(--ksm-sab)); }
 .asx-buddy.is-mobile.is-stand .asx-buddy-btn.is-stand { display: grid; place-items: end center; width: 72px; height: 72px; padding: 0; border: 0; border-radius: 18px;
   background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .asx-buddy.is-mobile.is-stand .asx-buddy-btn.is-stand::before, .asx-buddy.is-mobile.is-stand .asx-buddy-btn.is-stand::after { display: none; }

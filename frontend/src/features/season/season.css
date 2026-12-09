@@ -114,10 +114,10 @@ html:not([data-season="christmas"]) :is(.xm-shell, .xm-sidebar, .xm-banner, .xm-
   html[data-season="christmas"] .ksm-squirrel::after { content: ''; position: absolute; left: 3px; top: -13px; width: 56px; height: 43px; background: url(/season/hat.svg) center / contain no-repeat; transform: rotate(-4deg); pointer-events: none; }
   html[data-season="christmas"] .ksm-nav-add > span:last-child { color: #C9281B; }
   html[data-season="christmas"].dark .ksm-nav-add > span:last-child { color: #FF9D8C; }
-  .xm-phone { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 49; height: calc(96px + env(safe-area-inset-bottom, 0px)); pointer-events: none; overflow: visible; }
-  .xm-phone::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(62px + env(safe-area-inset-bottom, 0px)); background: url(/season/ground.svg) center bottom / 170% 100% no-repeat; }
-  .xm-phone img { position: absolute; bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }
-  .xm-phone img { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+  .xm-phone { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 49; height: calc(96px + var(--ksm-sab)); pointer-events: none; overflow: visible; }
+  .xm-phone::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(62px + var(--ksm-sab)); background: url(/season/ground.svg) center bottom / 170% 100% no-repeat; }
+  .xm-phone img { position: absolute; bottom: calc(40px + var(--ksm-sab)); }
+  .xm-phone img { bottom: calc(16px + var(--ksm-sab)); }
   .xm-phone .xm-p-left { left: -22px; width: 54px; } .xm-phone .xm-p-left2 { left: 16px; width: 36px; } .xm-phone .xm-p-gift { display: none; } .xm-phone .xm-p-right { right: -24px; width: 54px; }
   .dark .xm-phone::after { opacity: 0.14; } .dark .xm-phone img { opacity: 0.75; }
   body:has(.fbc.is-mobile, .asx.is-mobile) .xm-phone { display: none; }

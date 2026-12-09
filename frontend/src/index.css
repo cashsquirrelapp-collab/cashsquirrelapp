@@ -83,6 +83,13 @@
 }
 
 :root {
+  /* The bottom safe area the phone layout keeps clear (app/lineBottomBar.ts): the iPhone home bar, and inside LINE's own
+     browser on iPhones the strip LINE covers with its white bar. */
+  --ksm-sab: env(safe-area-inset-bottom, 0px);
+}
+html.in-line-ios { --ksm-sab: max(34px, env(safe-area-inset-bottom, 0px)); }
+
+:root {
   /* The app manages its own light/dark theme via the .dark class below, never the browser's
      native one -- without declaring color-scheme, a browser/OS set to dark can still apply its
      own auto-dark heuristic to sparse, mostly-empty screens (like the full-page loader) even
