@@ -11,6 +11,7 @@ import { requireUser } from '../security/session.js';
 import { adminLevel } from '../security/adminAnalyticsAccess.js';
 import { planStatusOf } from './admin-analytics.js';
 import { personOf, signupFeed } from '../services/signupFeed.js';
+import { fillLinePictures, type PictureUser } from '../services/linePictures.js';
 import { lineKeyOf } from '../services/lineActivity.js';
 import { LINE_ACTIVITY_END, LINE_ACTIVITY_KEEP_DAYS, LINE_ACTIVITY_PREFIX, LINE_SEEN_PREFIX, LINE_SPARK_DAYS, summarizeLineActivity } from '../../../shared/lineActivity.js';
 
@@ -34,19 +35,25 @@ async function loadAll<T>(fetchPage: (from: number, to: number) => PromiseLike<{
   throw new Error('Activity data exceeds the complete-report limit');
 }
 
-/** The last sign-in, and who each account is: the Google picture, and the sign-in address for the owner only. */
+/** The last sign-in, and who each account is: the picture (Google's, else LINE's: linePictures.ts), and the sign-in
+ *  address for the owner only. */
 async function lastSignIns(db: Db, withEmail: boolean): Promise<{ signIns: Map<string, string>; people: Map<string, { avatarUrl: string | null; email: string | null }> }> {
   const signIns = new Map<string, string>();
   const people = new Map<string, { avatarUrl: string | null; email: string | null }>();
+  const users: (PictureUser & { last_sign_in_at?: string | null })[] = [];
   for (let page = 1; page <= 10; page += 1) {
     const { data, error } = await db.auth.admin.listUsers({ page, perPage: 1000 });
     if (error) throw error;
-    for (const user of data.users) {
-      if (user.last_sign_in_at) signIns.set(user.id, user.last_sign_in_at);
-      const person = personOf(user as Parameters<typeof personOf>[0], withEmail);
-      if (person.avatarUrl || person.email) people.set(user.id, person);
-    }
+    users.push(...(data.users as (PictureUser & { last_sign_in_at?: string | null })[]));
     if (data.users.length < 1000) break;
+  }
+  // Accounts opened or linked through LINE get their LINE picture, asked once a week at most (best effort).
+  const links = await loadAll<{ user_id: string; line_user_id: string }>((a, b) => db.from('cashflow_line_links').select('user_id,line_user_id').order('user_id').range(a, b) as never).catch(() => []);
+  if (links.length) await fillLinePictures(users, new Map(links.map(row => [row.user_id, row.line_user_id] as const))).catch(() => undefined);
+  for (const user of users) {
+    if (user.last_sign_in_at) signIns.set(user.id, user.last_sign_in_at);
+    const person = personOf(user as Parameters<typeof personOf>[0], withEmail);
+    if (person.avatarUrl || person.email) people.set(user.id, person);
   }
   return { signIns, people };
 }

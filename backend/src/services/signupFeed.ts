@@ -1,7 +1,8 @@
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { countsAsSignup, isTestEmail, listedExclusions } from './signupCount.js';
-import { safeAvatarUrl, type SignupFeed, type SignupFeedItem, type SignupVia } from '../../../shared/signupFeed.js';
+import { type SignupFeed, type SignupFeedItem, type SignupVia } from '../../../shared/signupFeed.js';
 import { LINE_ONLY_DOMAIN } from '../../../shared/lineAccount.js';
+import { fillLinePictures, pictureOf } from './linePictures.js';
 
 // The admin page's live sign-ups (owner, 2026-11-28: "เห็นผู้สมัครเข้ามาแบบ real time เหมือนด้านหน้า landing page"). The
 // total and today's count follow the landing's rule (services/signupCount.ts), so the two numbers agree. The list shows
@@ -12,15 +13,16 @@ import { LINE_ONLY_DOMAIN } from '../../../shared/lineAccount.js';
 type AuthUser = {
   id: string; email?: string | null; created_at?: string; is_anonymous?: boolean | null;
   email_confirmed_at?: string | null; confirmed_at?: string | null;
-  app_metadata?: { provider?: string; signup_channel?: string } | null;
+  app_metadata?: { provider?: string; signup_channel?: string; [key: string]: unknown } | null;
   user_metadata?: { avatar_url?: unknown; picture?: unknown } | null;
 };
 
-/** The Google picture and the sign-in address of an auth user (the address only when asked for, never a LINE inner one). */
+/** The picture (Google's, else the LINE one kept by linePictures.ts) and the sign-in address of an auth user (the address
+ *  only when asked for, never a LINE inner one). */
 export function personOf(user: AuthUser, withEmail: boolean): { avatarUrl: string | null; email: string | null } {
   const email = (user.email || '').trim().toLowerCase();
   return {
-    avatarUrl: safeAvatarUrl(user.user_metadata?.avatar_url) ?? safeAvatarUrl(user.user_metadata?.picture),
+    avatarUrl: pictureOf(user),
     email: withEmail && email && !email.endsWith(`@${LINE_ONLY_DOMAIN}`) ? email : null,
   };
 }
@@ -79,6 +81,14 @@ export async function signupFeed(db = getSupabaseAdmin(), now = new Date(), with
   }
   const summary = summarizeSignups(users, excluded, now, 8, withEmail);
   const ids = summary.latest.map(item => item.userId);
+  // The newest LINE sign-ups get their LINE picture (linePictures.ts); asked once a week at most, best effort.
+  const links = ids.length ? await db.from('cashflow_line_links').select('user_id,line_user_id').in('user_id', ids) : { data: [], error: null };
+  if (!links.error && links.data?.length) {
+    const lineOf = new Map((links.data as { user_id: string; line_user_id: string }[]).map(row => [String(row.user_id).toLowerCase(), row.line_user_id] as const));
+    const shownUsers = users.filter(user => lineOf.has(String(user.id).toLowerCase())).map(user => ({ ...user, id: String(user.id).toLowerCase() }));
+    const found = await fillLinePictures(shownUsers, lineOf).catch(() => new Map<string, string>());
+    summary.latest = summary.latest.map(item => (item.avatarUrl || !found.has(item.userId) ? item : { ...item, avatarUrl: found.get(item.userId)! }));
+  }
   const profiles = ids.length
     ? await db.from('cashflow_profiles').select('user_id,public_id,display_name').in('user_id', ids)
     : { data: [], error: null };
