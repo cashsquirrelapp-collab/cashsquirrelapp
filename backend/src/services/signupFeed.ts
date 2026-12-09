@@ -86,7 +86,7 @@ export async function signupFeed(db = getSupabaseAdmin(), now = new Date(), with
   if (!links.error && links.data?.length) {
     const lineOf = new Map((links.data as { user_id: string; line_user_id: string }[]).map(row => [String(row.user_id).toLowerCase(), row.line_user_id] as const));
     const shownUsers = users.filter(user => lineOf.has(String(user.id).toLowerCase())).map(user => ({ ...user, id: String(user.id).toLowerCase() }));
-    const found = await fillLinePictures(shownUsers, lineOf).catch(() => new Map<string, string>());
+    const found = await fillLinePictures(shownUsers, lineOf, undefined, undefined, 8).catch(() => new Map<string, string>());
     summary.latest = summary.latest.map(item => (item.avatarUrl || !found.has(item.userId) ? item : { ...item, avatarUrl: found.get(item.userId)! }));
   }
   const profiles = ids.length

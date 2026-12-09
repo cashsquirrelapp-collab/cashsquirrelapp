@@ -10,8 +10,10 @@ import { safeAvatarUrl } from '../../../shared/signupFeed.js';
 export const LINE_PICTURE_URL = 'line_picture_url';
 export const LINE_PICTURE_AT = 'line_picture_at';
 const WEEK_MS = 7 * 24 * 3600_000;
-/** At most this many people are asked of LINE per page load, and the page waits at most this long for them. */
-export const LINE_PICTURES_PER_LOAD = 30;
+/** At most this many people are asked of LINE per page load, and the page waits at most this long for them. Workers Free
+ *  allows 50 outside calls per request and each person costs two (LINE, then the save), so the admin page's own reads keep
+ *  their room; the rest fill on the next loads (the live sign-ups card asks every 15 seconds). */
+export const LINE_PICTURES_PER_LOAD = 10;
 const BUDGET_MS = 3000;
 
 export type PictureUser = {
@@ -44,35 +46,42 @@ export interface LinePictureDeps {
   /** The picture LINE gives: an address, null when there is none (no picture, or the person blocked the account), or
    *  undefined when LINE could not be asked (then nothing is written and the next load asks again). */
   ask(lineUserId: string): Promise<string | null | undefined>;
-  save(userId: string, url: string | null, at: string): Promise<void>;
+  /** Keeps the picture on the account: one call, on top of the app_metadata the page just read. */
+  save(user: PictureUser, url: string | null, at: string): Promise<void>;
   now(): number;
 }
 
 /** Asks LINE for the pictures that are due, keeps them, and writes them onto the users given (so this load shows them).
  *  Best effort: anything slower than the budget waits for the next load. Returns the pictures found now. */
-export async function fillLinePictures(users: PictureUser[], lineOf: ReadonlyMap<string, string>, deps: LinePictureDeps = linePictureDeps, budgetMs = BUDGET_MS): Promise<Map<string, string>> {
+export async function fillLinePictures(users: PictureUser[], lineOf: ReadonlyMap<string, string>, deps: LinePictureDeps = linePictureDeps, budgetMs = BUDGET_MS, limit = LINE_PICTURES_PER_LOAD): Promise<Map<string, string>> {
   const found = new Map<string, string>();
-  const due = picturesToAsk(users, lineOf, deps.now());
+  const due = picturesToAsk(users, lineOf, deps.now(), limit);
   if (!due.length) return found;
   const byId = new Map(users.map(user => [user.id, user] as const));
   const at = new Date(deps.now()).toISOString();
+  const tally = { asked: due.length, pictures: 0, none: 0, unanswered: 0, failed: 0, error: '' };
   const work = Promise.all(due.map(async ({ userId, lineUserId }) => {
+    const user = byId.get(userId);
+    if (!user) return;
     try {
       const url = await deps.ask(lineUserId);
-      if (url === undefined) return;
-      await deps.save(userId, url, at);
-      const user = byId.get(userId);
-      if (user) {
-        const meta: Record<string, unknown> = { ...(user.app_metadata || {}), [LINE_PICTURE_AT]: at };
-        if (url) meta[LINE_PICTURE_URL] = url; else delete meta[LINE_PICTURE_URL];
-        user.app_metadata = meta;
-      }
-      if (url) found.set(userId, url);
-    } catch { /* one person's picture never stops the page */ }
+      if (url === undefined) { tally.unanswered += 1; return; }
+      await deps.save(user, url, at);
+      const meta: Record<string, unknown> = { ...(user.app_metadata || {}), [LINE_PICTURE_AT]: at };
+      if (url) meta[LINE_PICTURE_URL] = url; else delete meta[LINE_PICTURE_URL];
+      user.app_metadata = meta;
+      if (url) { found.set(userId, url); tally.pictures += 1; } else tally.none += 1;
+    } catch (error) {
+      // One person's picture never stops the page.
+      tally.failed += 1;
+      tally.error ||= String((error as { message?: unknown })?.message ?? error).replace(/[^\w .:-]/g, '').slice(0, 80);
+    }
   }));
   let timer: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([work, new Promise<void>(resolve => { timer = setTimeout(resolve, budgetMs); })]);
+  const finished = await Promise.race([work.then(() => true), new Promise<boolean>(resolve => { timer = setTimeout(() => resolve(false), budgetMs); })]);
   if (timer) clearTimeout(timer);
+  // Counts only, for the logs: never an id, a name or a picture address.
+  console.log(`line-pictures: asked ${tally.asked}, pictures ${tally.pictures}, none ${tally.none}, unanswered ${tally.unanswered}, failed ${tally.failed}${finished ? '' : ', budget ran out'}${tally.error ? ` (${tally.error})` : ''}`);
   return found;
 }
 
@@ -85,20 +94,17 @@ async function askLine(lineUserId: string): Promise<string | null | undefined> {
   });
   // 404: not a friend any more (blocked), or no such person; kept as "no picture" until next week.
   if (response.status === 404) return null;
-  if (!response.ok) return undefined;
+  if (!response.ok) { console.error('line-pictures: LINE answered', response.status); return undefined; }
   const profile = (await response.json()) as { pictureUrl?: unknown };
   return safeAvatarUrl(profile.pictureUrl);
 }
 
 export const linePictureDeps: LinePictureDeps = {
   ask: askLine,
-  async save(userId, url, at) {
-    // Read just before writing and keep everything already there (the pause and closure marks live here too), as the
-    // other writers do (handlers/account.ts, recover-account.ts).
-    const admin = getSupabaseAdmin();
-    const current = await admin.auth.admin.getUserById(userId);
-    if (current.error || !current.data.user) throw current.error ?? new Error('no such account');
-    const { error } = await admin.auth.admin.updateUserById(userId, { app_metadata: { ...current.data.user.app_metadata, [LINE_PICTURE_URL]: url, [LINE_PICTURE_AT]: at } });
+  async save(user, url, at) {
+    // Everything already there stays (the pause and closure marks live here too), as the other writers do
+    // (handlers/account.ts, recover-account.ts); read by this same page a moment before.
+    const { error } = await getSupabaseAdmin().auth.admin.updateUserById(user.id, { app_metadata: { ...(user.app_metadata || {}), [LINE_PICTURE_URL]: url, [LINE_PICTURE_AT]: at } });
     if (error) throw error;
   },
   now: () => Date.now(),

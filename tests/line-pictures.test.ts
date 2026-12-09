@@ -38,7 +38,7 @@ test('keeps what LINE gives, shows it on this load, and asks again next load whe
   const answers: Record<string, string | null | undefined | Error> = { [line(1)]: pic('a'), [line(2)]: null, [line(3)]: undefined, [line(4)]: new Error('LINE down') };
   const deps: LinePictureDeps = {
     async ask(id) { const answer = answers[id]; if (answer instanceof Error) throw answer; return answer; },
-    async save(userId, url) { saved.push([userId, url]); },
+    async save(user, url) { saved.push([user.id, url]); },
     now: () => NOW,
   };
   const found = await fillLinePictures(users, lineOf, deps);
