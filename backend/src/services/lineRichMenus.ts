@@ -32,7 +32,9 @@ import { supportLineUrl } from '../../../shared/support.js';
 // setting it publishes the menu again.
 // 2026-12-05 (owner: "ให้เหลือแค่ปุ่มเดียว"): the guest menu is one tile, เริ่มใช้งาน, across the whole menu (scripts/line-menu/
 // guest.html, design C picked by the owner); a new version name so LINE gets the new guest menu as its default.
-export const MENU_VERSION = '2026-12-05c';
+// 2026-12-09 (owner: "ปุ่มเปิดแอปในเมนู ... เอาโลโก้เราใส่ ... โลโก้แอป"): เปิดแอป wears the home-screen app icon; a new version
+// name so LINE gets the new picture.
+export const MENU_VERSION = '2026-12-09';
 // With sign-up in LINE on (LINE_SIGNUP, owner 2026-11-13), a chat without an account gets its own small menu as LINE's
 // default: เริ่มใช้งาน, คุยกับเลขา (answered with the connect-first card since 2026-11-15), รู้จักกระรอก. Every linked chat then
 // gets the members' menu attached to it (its pictures unchanged). With sign-up off, nothing changes.
@@ -45,7 +47,7 @@ const CHRISTMAS_UNTIL = Date.parse('2026-12-28T00:00:00+07:00');
 export const menuSeason = (now = Date.now()): 'christmas' | '' => (now >= CHRISTMAS_FROM && now < CHRISTMAS_UNTIL ? 'christmas' : '');
 const tag = (now?: number) => `${MENU_VERSION}${supportLineUrl() ? ' s' : ''}${menuSeason(now) ? ' xmas' : ''}`;
 const nameOf = (kind: MenuKind, now?: number) => ({ everyone: `กระรอกตุนเงิน ทุกบัญชี ${tag(now)}`, admin: `กระรอกตุนเงิน แอดมิน ${tag(now)}`, guest: `กระรอกตุนเงิน ยังไม่สมัคร ${MENU_VERSION}` })[kind];
-const imageOf = (kind: MenuKind, now?: number) => (kind === 'guest' ? '/line/richmenu-guest-2026-12-05c.jpg' : menuSeason(now) ? '/line/richmenu-members-xmas-2026-12-04.jpg' : '/line/richmenu-members-2026-12-04.jpg');
+const imageOf = (kind: MenuKind, now?: number) => (kind === 'guest' ? '/line/richmenu-guest-2026-12-05c.jpg' : menuSeason(now) ? '/line/richmenu-members-xmas-2026-12-09.jpg' : '/line/richmenu-members-2026-12-09.jpg');
 /** The tile the guest menu's คุยกับเลขา sends (line-webhook.ts answers it with the connect-first card). */
 export const GUEST_CHAT_TEXT = 'คุยกับเลขา';
 type MenuIds = Record<'everyone' | 'admin', string> & { guest?: string };

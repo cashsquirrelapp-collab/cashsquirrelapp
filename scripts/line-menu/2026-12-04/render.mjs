@@ -15,7 +15,7 @@ for (const xmas of [false, true]) {
   }, [note, `file://${pub}season/`]);
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(800);
-  const out = `${pub}line/${xmas ? 'richmenu-members-xmas-2026-12-04.jpg' : 'richmenu-members-2026-12-04.jpg'}`;
+  const out = `${pub}line/${xmas ? 'richmenu-members-xmas-2026-12-09.jpg' : 'richmenu-members-2026-12-09.jpg'}`;
   writeFileSync(out, await page.screenshot({ type: 'jpeg', quality: 88 }));
   console.log(out, statSync(out).size, 'bytes');
 }
