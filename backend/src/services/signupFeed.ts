@@ -3,6 +3,7 @@ import { countsAsSignup, isTestEmail, listedExclusions } from './signupCount.js'
 import { type SignupFeed, type SignupFeedItem, type SignupVia } from '../../../shared/signupFeed.js';
 import { LINE_ONLY_DOMAIN } from '../../../shared/lineAccount.js';
 import { fillLinePictures, pictureOf } from './linePictures.js';
+import { cleanSignupSource } from '../../../shared/signupSource.js';
 
 // The admin page's live sign-ups (owner, 2026-11-28: "เห็นผู้สมัครเข้ามาแบบ real time เหมือนด้านหน้า landing page"). The
 // total and today's count follow the landing's rule (services/signupCount.ts), so the two numbers agree. The list shows
@@ -29,6 +30,9 @@ export function personOf(user: AuthUser, withEmail: boolean): { avatarUrl: strin
 
 const bangkokDay = (ms: number) => new Date(ms + 7 * 3600_000).toISOString().slice(0, 10);
 
+/** The campaign an account came with (handlers/signup-source.ts), or null. */
+export const signupSourceOf = (user: AuthUser): string | null => cleanSignupSource(user.app_metadata?.signup_source)?.source ?? null;
+
 export function signupVia(user: AuthUser): SignupVia {
   if (user.app_metadata?.signup_channel === 'line') return 'line';
   const provider = user.app_metadata?.provider;
@@ -40,20 +44,28 @@ export function summarizeSignups(users: AuthUser[], excluded: ReadonlySet<string
   const today = bangkokDay(now.getTime());
   let total = 0; let todayCount = 0;
   const shown: AuthUser[] = [];
+  const sources = new Map<string, { total: number; today: number }>();
   for (const raw of users) {
     const user = { ...raw, id: String(raw.id).toLowerCase() };
     if (user.is_anonymous || isTestEmail(user.email) || excluded.has(user.id) || excluded.has((user.email || '').trim().toLowerCase())) continue;
     const created = Date.parse(user.created_at || '');
     if (!Number.isFinite(created)) continue;
     shown.push(user);
-    if (countsAsSignup(user, excluded)) { total += 1; if (bangkokDay(created) === today) todayCount += 1; }
+    if (countsAsSignup(user, excluded)) {
+      const isToday = bangkokDay(created) === today;
+      total += 1; if (isToday) todayCount += 1;
+      const source = signupSourceOf(user);
+      if (source) { const count = sources.get(source) ?? { total: 0, today: 0 }; count.total += 1; if (isToday) count.today += 1; sources.set(source, count); }
+    }
   }
   shown.sort((a, b) => Date.parse(b.created_at!) - Date.parse(a.created_at!));
   return {
     total, today: todayCount, at: now.toISOString(),
+    bySource: [...sources].map(([source, count]) => ({ source, ...count })).sort((a, b) => b.total - a.total || a.source.localeCompare(b.source)),
     latest: shown.slice(0, limit).map(user => ({
       userId: user.id, createdAt: new Date(Date.parse(user.created_at!)).toISOString(), via: signupVia(user),
       confirmed: Boolean(user.email_confirmed_at || user.confirmed_at),
+      source: signupSourceOf(user),
       ...personOf(user, withEmail),
     })),
   };

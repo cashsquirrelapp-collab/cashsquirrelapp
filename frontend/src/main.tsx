@@ -9,9 +9,13 @@ import { startSeason } from './features/season/season';
 import { clearLegacyFinancialCache } from './services/privateCache';
 import { startUpdateWatch } from './app/appUpdate';
 import { markLineBottomBar } from './app/lineBottomBar';
+import { keepSignupSource } from './services/signupSource';
 
 // Remove old financial browser caches before authentication finishes.
 clearLegacyFinancialCache();
+
+// An ad's campaign tag in the address (?utm_source=facebook) is kept, so a sign-up here can say where it came from.
+keepSignupSource();
 
 // New builds open without an error page or a new sign-in (app/appUpdate.ts). Production only.
 if ((import.meta as any).env?.PROD) startUpdateWatch();

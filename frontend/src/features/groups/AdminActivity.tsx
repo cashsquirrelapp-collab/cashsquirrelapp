@@ -6,6 +6,7 @@ import { SkeletonBlock } from '../../components/ui/AppLoadingSkeleton';
 import { uiSurface } from '../../components/ui/uiStyles';
 import { adminActivityApi } from '../../services/broadcast';
 import type { SignupFeed, SignupVia } from '../../../../shared/signupFeed';
+import { signupSourceLabel } from '../../../../shared/signupSource';
 import { Odometer } from '../marketing/v5/SignupCount';
 import { MobileSheet } from '../mobile/MobileHome';
 import { KsIcon } from '../mobile/icons';
@@ -229,6 +230,15 @@ function LiveSignups({ userId, copy, locale, mobile }: { userId: string; copy: C
         )}
         {feed && big && <Suspense fallback={null}><AdminSignupsBig feed={feed} failed={failed} copy={copy} locale={locale} onClose={closeBig} /></Suspense>}
       </div>
+      {/* Sign-ups that arrived through a campaign link, e.g. the Facebook ads (shared/signupSource.ts). */}
+      {feed?.bySource?.length ? (
+        <p className="aact-live-sources" data-testid="signup-sources">
+          {copy('มาจากลิงก์แคมเปญ', 'From campaign links')}
+          {feed.bySource.map(count => (
+            <span key={count.source}>{signupSourceLabel(count.source)} {count.total}{count.today ? copy(` (วันนี้ +${count.today})`, ` (today +${count.today})`) : ''}</span>
+          ))}
+        </p>
+      ) : null}
       {!feed && !failed && <SkeletonBlock className="mt-4 h-24 w-full rounded-xl" />}
       {feed && (feed.latest.length ? (
         <ol className="aact-live-list">
@@ -240,7 +250,7 @@ function LiveSignups({ userId, copy, locale, mobile }: { userId: string; copy: C
               <li key={item.userId} className={isNew ? 'is-new' : ''}>
                 <Avatar name={name} url={item.avatarUrl} className="aact-live-initial" />
                 <span className="aact-live-who">
-                  <b>{name}{isNew && <em>{copy('ใหม่', 'New')}</em>}</b>
+                  <b>{item.source ? <span className="aact-live-name">{name}</span> : name}{isNew && <em>{copy('ใหม่', 'New')}</em>}{item.source && <i className="aact-live-src" title={copy('มาจากลิงก์แคมเปญ', 'From a campaign link')}>{copy(`จาก ${signupSourceLabel(item.source)}`, `from ${signupSourceLabel(item.source)}`)}</i>}</b>
                   <small>{[item.email || item.publicId, via ? copy(...via) : null, item.confirmed ? null : copy('ยังไม่ยืนยันอีเมล', 'Email not confirmed')].filter(Boolean).join(' · ')}</small>
                 </span>
                 <time dateTime={item.createdAt} title={new Date(item.createdAt).toLocaleString(locale, { timeZone: 'Asia/Bangkok' })}>{relative(item.createdAt, now, copy, locale)}</time>

@@ -6,8 +6,12 @@ export interface SignupFeedItem {
   avatarUrl?: string | null;
   /** The sign-in address: for the owner only, never for team admins; none for accounts opened through LINE. */
   email?: string | null;
+  /** The campaign that brought it (shared/signupSource.ts), e.g. "facebook"; none for most. */
+  source?: string | null;
 }
-export interface SignupFeed { total: number; today: number; latest: SignupFeedItem[]; at: string }
+/** Sign-ups that came with a campaign tag, per source: all of them and today's. */
+export interface SignupSourceCount { source: string; total: number; today: number }
+export interface SignupFeed { total: number; today: number; latest: SignupFeedItem[]; at: string; bySource?: SignupSourceCount[] }
 
 /** LINE's picture hosts (profile pictures come from any of these; the page's img-src allows them). */
 export const LINE_PICTURE_HOSTS: readonly string[] = ['profile.line-scdn.net', 'sprofile.line-scdn.net', 'obs.line-scdn.net'];

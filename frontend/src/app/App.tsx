@@ -141,6 +141,7 @@ import { useConsents } from '../services/consent';
 import { asksTerms } from '../../../shared/consents';
 import { usageStatsAllowed, readCookieConsent, COOKIE_CHOICE_EVENT } from '../services/cookieConsent';
 import { trackAdEvent, trackNewAccount } from '../services/metaPixel';
+import { reportSignupSource } from '../services/signupSource';
 import { buildBriefing } from '../../../shared/briefing';
 import { currentCash } from '../../../shared/cashBalance';
 import { Mascot } from '../components/mascot/Mascot';
@@ -1487,7 +1488,10 @@ export default function App() {
   // Facebook ads (shared/ads.ts): an account made in the last 30 minutes is told once, when ad cookies are allowed.
   React.useEffect(() => {
     const user = session?.user;
-    if (user?.id && !session?.isGuest) trackNewAccount({ id: user.id, created_at: user.created_at });
+    if (!user?.id || session?.isGuest) return;
+    trackNewAccount({ id: user.id, created_at: user.created_at });
+    // The campaign that brought a new account (shared/signupSource.ts), for the team's sign-ups list.
+    void reportSignupSource({ id: user.id, created_at: user.created_at });
   }, [session?.user?.id, session?.user?.created_at, session?.isGuest]);
 
   // The free trial after signup (shared/trial.ts: 3 days for accounts created from 25 Oct 2569, 14 before), based on
