@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Maximize2, Search, X } from 'lucide-react';
 import type { AnalyticsRange } from '../../../../shared/adminAnalytics';
 import { type ActivityAccount, type ActivityStatus, type AdminActivitySummary, type DayBand } from '../../../../shared/userActivity';
 import { SkeletonBlock } from '../../components/ui/AppLoadingSkeleton';
@@ -11,6 +11,8 @@ import { MobileSheet } from '../mobile/MobileHome';
 import { KsIcon } from '../mobile/icons';
 import { planLabels } from './adminLabels';
 import './adminActivity.css';
+
+const AdminSignupsBig = lazy(() => import('./AdminSignupsBig'));
 
 // The admin page's ผู้ใช้งาน view (owner, 2026-11-03: "ดู user active ... คนนึงเขาไม่ active นานแค่ไหน ... คนมา on กี่ช่วงไหนบ้าง").
 // Who is on now, how long each account has been away, and when people use the app, by day of the week and hour.
@@ -177,6 +179,9 @@ function LiveSignups({ userId, copy, locale, mobile }: { userId: string; copy: C
   const [now, setNow] = useState(() => Date.now());
   const seen = useRef<Set<string> | null>(null);
   const [fresh, setFresh] = useState<Set<string>>(() => new Set());
+  // The total alone, full screen, for a photo that shows nobody (owner, 2026-12-09): AdminSignupsBig.tsx.
+  const [big, setBig] = useState(false);
+  const closeBig = useCallback(() => setBig(false), []);
   useEffect(() => {
     let alive = true; let last = 0; let busy = false;
     const load = async () => {
@@ -217,8 +222,12 @@ function LiveSignups({ userId, copy, locale, mobile }: { userId: string; copy: C
             <span className="aact-live-count" aria-label={copy(`สมัครแล้ว ${feed.total} บัญชี`, `${feed.total} accounts`)}><Odometer value={feed.total} /></span>
             <span className="aact-live-unit">{copy('บัญชี', 'accounts')}</span>
             <span className={`aact-live-today${feed.today ? '' : ' is-zero'}`}>{copy(`วันนี้ +${feed.today}`, `Today +${feed.today}`)}</span>
+            <button type="button" className="aact-live-big" onClick={() => setBig(true)} aria-haspopup="dialog" data-testid="signups-big-open">
+              <Maximize2 size={14} aria-hidden="true" />{copy('แสดงเต็มจอ', 'Full screen')}
+            </button>
           </div>
         )}
+        {feed && big && <Suspense fallback={null}><AdminSignupsBig feed={feed} failed={failed} copy={copy} locale={locale} onClose={closeBig} /></Suspense>}
       </div>
       {!feed && !failed && <SkeletonBlock className="mt-4 h-24 w-full rounded-xl" />}
       {feed && (feed.latest.length ? (

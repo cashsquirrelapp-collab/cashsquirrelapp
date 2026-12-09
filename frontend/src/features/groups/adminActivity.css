@@ -104,6 +104,27 @@
 .dark .aact-live-today:not(.is-zero) { background: rgba(230, 95, 43, .16); color: #FFB48A; }
 .dark .aact-live-list li.is-new { background: rgba(230, 95, 43, .1); border-color: rgba(243, 176, 140, .45); }
 @media (prefers-reduced-motion: reduce) { .aact-live-dot::after, .aact-live-list li.is-new { animation: none; } }
+.aact-live-big { display: inline-flex; align-self: center; align-items: center; gap: 6px; min-height: 32px; margin-left: 4px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--white); color: var(--text); font-size: 12.5px; font-weight: 500; line-height: 1.5; white-space: nowrap; cursor: pointer; }
+.aact-live-big:hover { background: var(--faint); }
+.aact-live-big:focus-visible { outline: 2px solid #E65F2B; outline-offset: 2px; }
+.aact-live.is-mobile .aact-live-big { min-height: 36px; }
+
+/* The total alone, full screen (owner, 2026-12-09: "ย้ายเป็นเลขตัวใหญ่ๆ โดยที่ไม่เห็นข้อมูลของผู้ใช้ ... เอาไว้ถ่ายรูป"):
+   the brand, one label, the number on the landing's rolling digits, today's new accounts and when it was read. Nothing about
+   anyone. Above every floating window, so a photo of the screen holds only this. */
+.asb { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; background: var(--bg); color: var(--text); }
+.asb-close { position: absolute; top: max(16px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 50%; background: var(--white); color: var(--text); cursor: pointer; }
+.asb-close:hover { background: var(--faint); }
+.asb-close:focus-visible { outline: 2px solid #E65F2B; outline-offset: 2px; }
+.asb-body { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; padding: 72px 24px 24px; text-align: center; }
+.asb-label { margin: clamp(32px, 6vh, 64px) 0 0; font-size: clamp(17px, 2vw, 22px); font-weight: 500; line-height: 1.5; color: var(--muted); }
+.asb-count { margin: 4px 0 0; font-size: clamp(104px, 21vw, 280px); font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; color: var(--text); font-variant-numeric: tabular-nums; }
+.asb-count .cl-odo { font-size: inherit; }
+.asb-today { margin: clamp(12px, 2.5vh, 24px) 0 0; padding: 6px 18px; border-radius: 999px; background: #FFF1E8; color: #C24A16; font-size: clamp(16px, 1.7vw, 20px); font-weight: 600; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.asb-today.is-zero { background: var(--faint); color: var(--muted); font-weight: 500; }
+.asb-foot { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 0 24px max(28px, env(safe-area-inset-bottom)); font-size: 13px; line-height: 1.5; color: var(--muted); }
+.asb-foot .aact-live-dot { margin-top: 0; }
+.dark .asb-today:not(.is-zero) { background: rgba(230, 95, 43, .16); color: #FFB48A; }
 
 /* Profile pictures (owner, 2026-11-28: "โปรไฟล์ Gmail ... ดูง่ายกว่าว่าเป็นใคร"): the Google picture, else the first letter. */
 .aact-avatar { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; overflow: hidden; border-radius: 50%; background: #FFF1E8; color: #C24A16; font-size: 13px; font-weight: 600; line-height: 1; }
