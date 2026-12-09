@@ -131,3 +131,17 @@ test('CSP lets the Pixel load and report in every copy, and still no inline scri
   }
 });
 
+
+test('the LINE button: every add-friend link on the public pages is caught as a Lead, other links are not', async () => {
+  const { lineAddLinkOf } = await import('../frontend/src/services/metaPixel');
+  // A tap inside the button (its logo or label) still finds the link through closest().
+  const tapOn = (href: string) => ({ closest: (selector: string) => (selector === 'a[href^="https://line.me/"]' && href.startsWith('https://line.me/') ? { href } : null) });
+  assert.ok(lineAddLinkOf(tapOn('https://line.me/R/ti/p/@859mlugf') as never));
+  assert.equal(lineAddLinkOf(tapOn('https://krarok.com/app') as never), null);
+  assert.equal(lineAddLinkOf(null), null);
+  assert.equal(lineAddLinkOf({} as never), null);
+  // The live landing (v5) and the plan cards it borrows (v6) point their LINE buttons at line.me, so the one listener sees them all.
+  for (const file of ['../frontend/src/features/marketing/v5/CleanLanding.tsx', '../frontend/src/features/marketing/v6/ChatStageLanding.tsx']) {
+    assert.match(readFileSync(new URL(file, import.meta.url), 'utf8'), /const LINE_ADD = 'https:\/\/line\.me\//, file);
+  }
+});

@@ -11,7 +11,8 @@ import type { PaidTier } from './plans.js';
 /** The Pixel's ID. Empty: no Pixel, no ad cookies, and the cookie banner keeps its words. */
 export const META_PIXEL_ID = '';
 
-/** The two moments Meta is told about: an account made, and a plan paid. */
+/** The two moments the server also tells Meta about: an account made, and a plan paid. (The landing's LINE button sends
+ *  a browser-only Lead, frontend/src/services/metaPixel.ts.) */
 export const AD_EVENTS = ['CompleteRegistration', 'Subscribe'] as const;
 export type AdEvent = typeof AD_EVENTS[number];
 
