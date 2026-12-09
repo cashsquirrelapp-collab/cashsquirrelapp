@@ -42,7 +42,7 @@ test('390px phone: หน้าแรก slides the three ฤดูตุน pic
   await open(page);
   const rail = page.locator('.ksm-banner-rail');
   await expect(rail).toBeVisible();
-  expect(await pictureSources(page, '.ksm-banner-rail')).toEqual(['/banners/ruedutun-v1-1.jpg', '/banners/ruedutun-v1-2.jpg', '/banners/ruedutun-v1-3.jpg']);
+  expect(await pictureSources(page, '.ksm-banner-rail')).toEqual(['/banners/ruedutun-v2-1.jpg', '/banners/ruedutun-v2-2.jpg', '/banners/ruedutun-v2-3.jpg']);
   await expect(rail.locator('.ksm-banner')).toHaveCount(4);
   await expect(rail.locator('.ksm-banner').nth(3)).toHaveClass(/is-pro/);
   await expect(page.locator('.ksm-banner-dots i')).toHaveCount(4);
@@ -61,7 +61,7 @@ for (const width of [1280, 768]) test(`${width}px: the overview's right-column b
   await open(page);
   const ticker = page.locator('[data-banner-ticker]');
   await expect(ticker).toBeVisible();
-  expect(await pictureSources(page, '[data-banner-ticker]')).toEqual(['/banners/ruedutun-v1-1.jpg', '/banners/ruedutun-v1-2.jpg', '/banners/ruedutun-v1-3.jpg']);
+  expect(await pictureSources(page, '[data-banner-ticker]')).toEqual(['/banners/ruedutun-v2-1.jpg', '/banners/ruedutun-v2-2.jpg', '/banners/ruedutun-v2-3.jpg']);
   await expect(ticker).toHaveAttribute('data-banner', 'season-hoard');
   const dots = ticker.locator('span.absolute button');
   await expect(dots).toHaveCount(4);

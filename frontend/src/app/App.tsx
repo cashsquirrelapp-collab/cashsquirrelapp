@@ -2705,7 +2705,7 @@ export default function App() {
     // The ฤดูตุน story banners (owner, 2026-12-09): three finished pictures that slide, first in line. The LINE picture
     // opens the same LINE settings the LINE banners opened (connect when not linked yet), so it stands in for them.
     // The pictures are drawn in Thai: in English the same entries show as worded cards.
-    const season = (n: 1 | 2 | 3) => language === 'th' ? { phone: `/banners/ruedutun-v1-${n}.jpg`, desk: `/banners/ruedutun-v1-${n}.jpg` } : undefined;
+    const season = (n: 1 | 2 | 3) => language === 'th' ? { phone: `/banners/ruedutun-v2-${n}.jpg`, desk: `/banners/ruedutun-v2-${n}.jpg` } : undefined;
     const banners: StartBanner[] = [
       ...(has('vault') || has('wht50') ? [{ key: 'season-hoard', tone: 'pro' as const, chip: tr("ฤดูตุน"), title: tr("ฤดูตุน ตุนเอกสารไว้ก่อนหน้าภาษี"),
         text: tr("เก็บสลิป ใบเสร็จ และใบ 50 ทวิ ไว้ให้ครบทั้งปี"), action: has('vault') ? tr("เปิดคลังเอกสาร") : tr("ดูใบ 50 ทวิ"), art: '/line/mascot-v6-document.png',
