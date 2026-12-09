@@ -42,8 +42,20 @@ export function justSavedRecord(history: { role: string; text: string }[] | unde
 
 // "อันนี้", "รายการนี้", "สลิปเมื่อกี้", "ที่เพิ่งส่ง": the thing just sent. "ตามที่เห็น", "ตามสลิป", "นี่ไง": what the slip shows.
 const SEES_SLIP = /ตามที่เห็น|ตามที่เห้น|ตามรูป|ตามสลิป|ในรูป|ในสลิป|ดูในรูป|ดูจากรูป|ดูจากสลิป|^นี่\s*(?:ไง|แหละ|ไงล่ะ)?\s*$|^(?:อัน|ตัว)?นี้\s*(?:ไง|แหละ)\s*$/u;
-const POINTS_BACK = /(?:อัน|ตัว|รายการ|สลิป|บิล|ใบ)\s*(?:นี้|นั้น|เมื่อกี้|เมื่อกี๊|ล่าสุด|ที่ส่ง|ที่เพิ่งส่ง)|เมื่อกี้|เมื่อกี๊|ที่เพิ่งส่ง|ที่ส่งไป|^นี่\s*(?:คือ|เป็น|ค่า)/u;
+const POINTS_BACK = /(?:อัน|ตัว|รายการ|สลิป|บิล|ใบ)\s*(?:นี้|นั้น|เมื่อกี้|เมื่อกี๊|ล่าสุด|ที่ส่ง|ที่เพิ่งส่ง)|เมื่อกี้|เมื่อกี๊|ที่เพิ่งส่ง|ที่ส่งไป|^นี่\s*(?:คือ|เป็น|ค่า)|^(?:เปลี่ยน|แก้|ย้าย)(?:เป็น|ไป)?\s*หมวด|^เปลี่ยนเป็น/u;
+// A question about it, never a word of what it was (owner, 2026-12-10: "ยังความจำไม่ได้นะ"; "อันนี้ค่าอะไร" had been read as
+// naming a category, and the light guess set one). Answered with its figures; nothing is changed.
+const ASKING = /อะไร|ค่าไร|ไร\s*(?:นะ|วะ|อะ|ครับ|คะ|ล่ะ)?\s*$|ไหม|มั้ย|ป่าว|เปล่า|เท่าไหร่|เท่าไร|กี่บาท|ยังไง|อย่างไร|ยัง\s*$|รึยัง|หรือยัง|จำได้|\?|？/u;
+// Words of another subject: "เดือนนี้ใช้ไปเท่าไหร่" is not about the slip.
+const OTHER_TOPIC = /เดือน|วันนี้|เมื่อวาน|สัปดาห์|อาทิตย์|ปีนี้|ทั้งหมด|สรุป|ภาษี|รายรับ|รายได้|งาน|ลูกค้า|ค้าง|เป้า|เอกสาร|ใบเสนอ|ใบแจ้ง|ใบเสร็จ|ใบกำกับ/u;
 
+/** The message asks something ("อันนี้ค่าอะไร", "เท่าไหร่", "บันทึกยัง"). */
+export const asksAboutIt = (text: string) => ASKING.test(text.normalize('NFC').trim());
+/** A short question just after a record, with no pointing word and no other subject: "ค่าอะไร", "เท่าไหร่", "บันทึกยัง". */
+export const shortQuestion = (text: string) => {
+  const said = text.normalize('NFC').trim();
+  return said.length <= 20 && ASKING.test(said) && !OTHER_TOPIC.test(said) && !/[\d๐-๙]/u.test(said);
+};
 /** The message says what the slip shows ("ตามที่เห็น", "นี่ไง") and nothing more. */
 export const seesSlip = (text: string) => SEES_SLIP.test(text.normalize('NFC').trim());
 /** The message points back at what was just sent ("อันนี้…", "สลิปเมื่อกี้…", "ตามที่เห็น"). */

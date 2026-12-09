@@ -205,3 +205,27 @@ test('LINE: a card no longer waiting goes to เลขา with what it said, nev
   assert.deepEqual(chat.calls.drafts, []);
   assert.deepEqual(chat.calls.persisted, []);
 });
+
+// Owner, 2026-12-10: "ยังความจำไม่ได้นะ". A question about the slip just saved ("อันนี้ค่าอะไร") had been read as naming
+// its category: the light guess named one and the record was edited. A question gets the figures and changes nothing.
+test('LINE: a question about the slip just saved gets its figures and changes nothing; "เปลี่ยนเป็นหมวด…" changes it', async () => {
+  for (const asked of ['อันนี้ค่าอะไร', 'อันนี้ค่าไรรู้ป่าว', 'ค่าอะไร', 'เท่าไหร่', 'สลิปเมื่อกี้เท่าไหร่', 'บันทึกยัง', 'จำได้ไหม']) {
+    const chat = lineChat('อื่นๆ');
+    const said = textOf(await handleAssistantMessage('Uline', asked, `op-q-${asked}`, chat.deps));
+    assert.match(said, /รายการนี้บันทึกไว้แล้วครับ\nรายการ: ร้านข้าวตัวอย่าง\nยอด: ฿35\nหมวด: อื่นๆ/, asked);
+    assert.deepEqual([chat.calls.edited, chat.calls.guessed, chat.calls.asked, chat.calls.drafts], [[], [], [], []], asked);
+  }
+  // A category asked about says how to change it; saying so changes it.
+  const food = lineChat('อื่นๆ');
+  assert.match(textOf(await handleAssistantMessage('Uline', 'อันนี้ค่าอาหารใช่ไหม', 'op-q-food', food.deps)), /ถ้าจะเปลี่ยนเป็นหมวด อาหาร\/รับรองลูกค้า พิมพ์ว่า เปลี่ยนเป็นหมวดอาหาร/);
+  assert.deepEqual(food.calls.edited, []);
+  const change = lineChat('อื่นๆ');
+  await handleAssistantMessage('Uline', 'เปลี่ยนเป็นหมวดอาหาร', 'op-q-change', change.deps);
+  assert.deepEqual(change.calls.edited, [{ id: SLIP_ID, category: 'อาหาร/รับรองลูกค้า' }]);
+  // Another subject is not about the slip.
+  const month = lineChat();
+  await handleAssistantMessage('Uline', 'เดือนนี้ใช้ไปเท่าไหร่', 'op-q-month', month.deps);
+  assert.deepEqual(month.calls.asked, ['เดือนนี้ใช้ไปเท่าไหร่']);
+  // The same short questions about a card still waiting get what it says.
+  assert.match(textOf(await handleAssistantMessage('Uline', 'เท่าไหร่', 'op-q-wait', waitingChat().deps)), /ยังรอยืนยันอยู่ครับ[\s\S]*ยอด: ฿28\.89/);
+});

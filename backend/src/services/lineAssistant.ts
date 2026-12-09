@@ -1,7 +1,7 @@
 import { isTalkMode, talkHello, type TalkMode } from '../../../shared/talkStyle.js';
 import { planTierOf, type PlanTier } from '../../../shared/plans.js';
 import { allExpenseCategories, guessExpenseCategory } from '../../../shared/expenseCategory.js';
-import { categorySaid, justSavedRecord, justWaitingCard, pointsBack, saidAboutIt, seesSlip, type SavedRef, type WaitingCard } from './lineSavedRecord.js';
+import { asksAboutIt, categorySaid, justSavedRecord, justWaitingCard, pointsBack, saidAboutIt, seesSlip, shortQuestion, type SavedRef, type WaitingCard } from './lineSavedRecord.js';
 import { savedMark } from '../ai/crossChannel.js';
 import { rememberOwnChoice } from './lineOwnChoices.js';
 import { isPhaseOneFeatureAvailable } from '../../../shared/featureAvailability.js';
@@ -1438,9 +1438,6 @@ async function savedRecordTurn(user: UserRow, text: string, saved: SavedRef, dra
   const record = (user.expenses || []).find(expense => (expense as { id?: unknown }).id === saved.id) as { id: string; name?: string; amount?: number; category?: string } | undefined;
   if (!record) return null;
   const said = saidAboutIt(text);
-  let category = categorySaid(text) ?? (draft?.name ? guessExpenseCategory(draft.name) : null);
-  if (!category && !seesSlip(text) && said.length >= 2) category = await (dependencies.guessCategory ?? guessLineCategory)(user, said);
-  if (category === 'อื่นๆ') category = null;
   const was = record.category || 'อื่นๆ';
   const facts = [`รายการ: ${record.name || '—'}`, `ยอด: ${bahtText(record.amount)}`];
   // The record is named again in the history, so the next word about it still finds it.
@@ -1449,6 +1446,15 @@ async function savedRecordTurn(user: UserRow, text: string, saved: SavedRef, dra
     const body = [lead, ...lines].join('\n');
     return { messages: [addMoreNote(body, `/incomeExpense?expense=${encodeURIComponent(record.id)}`)], text: `${body}\n${mark}` };
   };
+  // A question about it ("อันนี้ค่าอะไร", "สลิปเมื่อกี้เท่าไหร่") gets its figures; nothing is changed or guessed.
+  if (asksAboutIt(text)) {
+    const named = categorySaid(text);
+    const change = named && named !== was ? [`ถ้าจะเปลี่ยนเป็นหมวด ${named} พิมพ์ว่า เปลี่ยนเป็นหมวด${named.split('/')[0]} ได้เลยครับ`] : [];
+    return answer('รายการนี้บันทึกไว้แล้วครับ', [...facts, `หมวด: ${was}`, ...change]);
+  }
+  let category = categorySaid(text) ?? (draft?.name ? guessExpenseCategory(draft.name) : null);
+  if (!category && !seesSlip(text) && said.length >= 2) category = await (dependencies.guessCategory ?? guessLineCategory)(user, said);
+  if (category === 'อื่นๆ') category = null;
   if (!category) return seesSlip(text) ? answer('สลิปนี้บันทึกไว้แล้วครับ', [...facts, `หมวด: ${was}`]) : null;
   if (category === record.category) return answer('รายการนี้อยู่ในหมวดนี้แล้วครับ', [...facts, `หมวด: ${was}`]);
   const edit = dependencies.editSavedExpense ?? (async (u: UserRow, id: string, fields: { category: string }) => (await import('../ai/lineBridge.js')).lineEditSavedExpense(u, id, fields));
@@ -1778,7 +1784,7 @@ async function handleAssistantMessageInner(
   // expense's amount: the slip's own figure, saved already.
   const savedRef = justSavedRecord(recentHistory);
   const draftAsking = Boolean(pendingDraft?.asking || pendingExpenseDraft?.asking);
-  const aboutSaved = Boolean(savedRef && pointsBack(trimmed)
+  const aboutSaved = Boolean(savedRef && (pointsBack(trimmed) || shortQuestion(trimmed))
     && (!draftAsking || (seesSlip(trimmed) && pendingExpenseDraft?.asking === 'amount' && !pendingDraft?.asking)));
   if (savedRef && aboutSaved) {
     // An expense begun from a misread pointing word ("อันนี้ … ค่าอาหาร" with no amount) is dropped.
@@ -1796,7 +1802,7 @@ async function handleAssistantMessageInner(
   }
   // The same about a card just shown and still waiting: what it says, never a new record.
   const waitingCard = savedRef ? null : justWaitingCard(recentHistory);
-  const aboutWaiting = Boolean(waitingCard && !draftAsking && pointsBack(trimmed));
+  const aboutWaiting = Boolean(waitingCard && !draftAsking && (pointsBack(trimmed) || shortQuestion(trimmed)));
   if (waitingCard && aboutWaiting) {
     const still = await (dependencies.cardWaiting ?? (async (u: UserRow, id: string) => (await import('../ai/lineBridge.js')).lineCardWaiting(u, id)))(user, waitingCard.id)
       .catch(() => { console.error('line-assistant: a waiting card was not checked'); return false; });
