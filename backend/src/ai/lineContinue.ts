@@ -32,8 +32,9 @@ export function continueWhy(input: { text: string; history: ChatTurn[]; asking: 
   return assessMessage({ text: input.text, history: input.history }).intent === 'analysis' ? 'detail' : null;
 }
 
-// LINE's history marks a waiting card in words for the model ("[การ์ดรอยืนยัน: …]"); the app shows real cards instead.
-const withoutCardMarks = (text: string) => text.replace(/\n?\[การ์ดรอยืนยัน:[^\]]*\]/g, '').trim();
+// LINE's history marks a waiting card in words for the model ("[การ์ดรอยืนยัน: …]", and "[บันทึกแล้ว: …]" for a record
+// saved); the app shows real cards instead.
+const withoutCardMarks = (text: string) => text.replace(/\n?\[(?:การ์ดรอยืนยัน|บันทึกแล้ว):[^\]]*\]/g, '').trim();
 
 /** The turns the app's chat opens with: LINE's earlier ones (text), then this message and เลขา's whole answer with its cards. */
 export function continueTurns(history: ChatTurn[], said: string, files: { name: string; mimeType: string }[], reply: { text: string; cards: AssistantCard[] }): StoredTurn[] {

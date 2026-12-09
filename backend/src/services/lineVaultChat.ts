@@ -14,6 +14,7 @@ import type { SavedSlip } from '../ai/lineSlipSave.js';
 import type { LineAnswer } from '../ai/lineBridge.js';
 import { dropImageParts, groupIdFor, linkCardsToFiles, noteImagePart, rememberFileLinks, rememberFileProposals, saveCardGroup, type ImagePart } from './lineFileLinks.js';
 import { cardGroupMessage, lineAssistantReply } from '../ai/lineFormat.js';
+import { lineSavedHistoryText, type ChannelTurn } from '../ai/crossChannel.js';
 import { isChoiceCard } from '../ai/choices.js';
 import { rateLimit } from '../security/rateLimit.js';
 import { lineAreaOpen } from './lineLaunch.js';
@@ -333,9 +334,13 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
       await (deps.dropFile ?? ((userId: string, id: string) => deleteVaultFile({ kind: 'user', id: userId }, id)))(access.user.user_id, saved.id).catch(() => console.error('line-vault: a picture that is not a slip stayed in the vault'));
       return answered.messages.slice(0, 5);
     }
-    try { await (deps.saveHistory ?? saveChatHistory)(access.user, `[ส่งไฟล์] ${saved.fileName}`.slice(0, 200), answered.text.slice(0, 1000)); }
-    catch { console.error('line-vault: chat history not saved'); }
+    // Kept once what happened to its cards is known: a slip saved at once is marked saved, not waiting (crossChannel.ts).
+    const keepHistory = async (text: string) => {
+      try { await (deps.saveHistory ?? saveChatHistory)(access.user, `[ส่งไฟล์] ${saved.fileName}`.slice(0, 200), text.slice(0, 1000)); }
+      catch { console.error('line-vault: chat history not saved'); }
+    };
     if (!answered.proposalIds?.length) {
+      await keepHistory(answered.text);
       // What เลขา read the file to be decides the card: no asking the type it already knows.
       const read = answered.reply?.cards.find(card => card.kind === 'attach');
       return [...answered.messages.slice(0, 4), read?.kind === 'attach' ? fileSavedCard(saved.id, saved.fileName, read) : keep];
@@ -345,6 +350,8 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
       const { saved: done, rest, repeats = [], after } = await (deps.saveSlips ?? saveSlipsNow)(access.user.user_id, answered.reply.cards, saved.id).catch(() => ({ saved: [] as SavedSlip[], rest: answered.reply!.cards, repeats: [], after: undefined }));
       if (done.length || repeats.length) {
         const left = rest.filter(card => card.kind !== 'attach');
+        await keepHistory(lineSavedHistoryText(answered.reply.text, left as ChannelTurn['cards'], done.map(({ card, done: result }) => ({
+          title: card.title, name: [result.name, result.client].filter(Boolean).join(' · ') || null }))));
         const waiting = left.flatMap(card => (card.kind === 'confirm' ? [card.id] : []));
         if (waiting.length) {
           try { await (deps.remember ?? rememberFileProposals)(access.user.user_id, saved.id, waiting); }
@@ -357,6 +364,7 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
         return Object.assign([...quoted, ...await slipMessages(done, repeats), ...(left.length ? lineAssistantReply('', left).slice(0, 3) : [])].slice(0, 5), after ? { after } : {});
       }
     }
+    await keepHistory(answered.text);
     try { await (deps.remember ?? rememberFileProposals)(access.user.user_id, saved.id, answered.proposalIds); }
     catch { console.error('line-vault: file not linked to its cards'); }
     // A money-in slip with jobs to pick (owner, 2026-12-08: "ถ้ามี 2 ตัวก็จะเอา 2 ตัวมาเสนอเรา"): the question quoted on the slip,

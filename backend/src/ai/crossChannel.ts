@@ -47,6 +47,16 @@ export function lineHistoryText(text: string, cards: ChannelTurn['cards'] = []):
   return turnText({ role: 'assistant', text, cards: cards.filter(card => card.kind === 'questions' || card.kind === 'confirm') });
 }
 
+// A record already saved, marked in LINE's short history (owner, 2026-12-09, a screenshot: a slip answered "บันทึกเรียบร้อย!"
+// with its saved card, then "บันทึกงยัง" answered "กดบันทึกรับเงินได้เลยนะ"). The slip's turn was kept with its card marked
+// as waiting ([การ์ดรอยืนยัน: …]) although it had been saved at once, and a card confirmed by a tap left no word at all, so
+// เลขา told the person to press save on something already saved. Saved records carry this mark instead (prompt.ts).
+/** The mark of one saved record: what was saved and, when known, which record. */
+export const savedMark = (title: string, name?: string | null) => `[บันทึกแล้ว: ${[title, name].filter(Boolean).join(' · ').replace(/[\[\]\n]/g, ' ').slice(0, 160)}]`;
+/** LINE's history of an answer whose slip cards were saved at once: the cards left waiting, then a mark per saved record. */
+export function lineSavedHistoryText(text: string, waiting: ChannelTurn['cards'], saved: { title: string; name?: string | null }[]): string {
+  return [lineHistoryText(text, waiting), ...saved.map(item => savedMark(item.title, item.name))].join('\n');
+}
 /** The turn shows a confirmation card (as a card, or as LINE's mark of one). */
 export function mentionsCard(turn: ChannelTurn | undefined): boolean {
   return Boolean(turn && turn.role === 'assistant' && ((turn.cards ?? []).some(card => card.kind === 'confirm') || CARD_MARK.test(turn.text)));

@@ -70,14 +70,32 @@ test('one slip in LINE, two jobs to the baht: the question quoted on the slip, t
 
 test('one slip in LINE, one job to the baht: saved at once, "บันทึกเรียบร้อย!" on the slip and a done card', async () => {
   const card = sure(1);
+  const kept: string[] = [];
   const { deps } = lineDeps({
-    answer: async () => ({ messages: [], text: 'ตรงกับงานเดียว', proposalIds: [card.id], reply: { text: 'ตรงกับงานเดียว', cards: [card] } }),
+    answer: async () => ({ messages: [], text: 'ตรงกับงานเดียว\n[การ์ดรอยืนยัน: บันทึกรับเงินครบ]', proposalIds: [card.id], reply: { text: 'ตรงกับงานเดียว', cards: [card] } }),
     saveSlips: async () => ({ saved: [doneOf(card)], rest: [], repeats: [] }),
+    saveHistory: async (_u: unknown, _said: string, text: string) => { kept.push(text); },
   });
   const reply = await handleLineFileMessage('Uline', { id: '123456', type: 'image', quoteToken: 'QuoteTok_123' }, 'token', deps) as any[];
   assert.deepEqual(reply[0], { type: 'text', text: '✅ บันทึกเรียบร้อย!', quoteToken: 'QuoteTok_123' });
   assert.match(JSON.stringify(reply[1]), /บันทึกรับเงินแล้ว/);
   assert.match(JSON.stringify(reply[1]), /ตัดต่อคลิปรีวิว/);
+  // Owner, 2026-12-09: "มันขึ้นว่าบันทึกแล้ว ... ก็ต้องทวนมันอีก". LINE's short history says it was saved, so "บันทึกยัง" is not
+  // answered with "กดบันทึกรับเงินได้เลย": no card left waiting in it.
+  assert.deepEqual(kept, ['ตรงกับงานเดียว\n[บันทึกแล้ว: บันทึกรับเงินครบ · ตัดต่อคลิปรีวิว]']);
+});
+
+test('a slip card that waits (not sure enough) stays marked as waiting in LINE\'s short history', async () => {
+  const card = { ...sure(1), fromSlip: undefined };
+  const kept: string[] = [];
+  const text = 'ตรวจรายการนี้ก่อนนะครับ\n[การ์ดรอยืนยัน: บันทึกรับเงินครบ]';
+  const { deps } = lineDeps({
+    answer: async () => ({ messages: lineAssistantReply('ตรวจรายการนี้ก่อนนะครับ', [card] as never), text, proposalIds: [card.id], reply: { text: 'ตรวจรายการนี้ก่อนนะครับ', cards: [card] } }),
+    saveSlips: async (_u: string, all: unknown[]) => ({ saved: [], rest: all, repeats: [] }),
+    saveHistory: async (_u: unknown, _said: string, said: string) => { kept.push(said); },
+  });
+  await handleLineFileMessage('Uline', { id: '123456', type: 'image' }, 'token', deps);
+  assert.deepEqual(kept, [text]);
 });
 
 const setEvent = (index: number, total = 3) => ({ id: String(100 + index), type: 'image', imageSet: { id: 'E005D41A7288F41B6559', index, total } });

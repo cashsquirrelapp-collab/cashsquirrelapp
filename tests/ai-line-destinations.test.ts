@@ -15,11 +15,12 @@ const realFetch = globalThis.fetch;
 let proposal: Record<string, unknown>;
 let writes: any[];
 let unknown: string[];
+let notes: any[];
 const user = (id: string): UserRow => ({ user_id: id, jobs: [], expenses: [], goals: [], settings: {} });
 const profile = { name: 'ร้าน A', address: '', phone: '', email: '', taxId: '', bankName: '', bankAccount: '', bankAccountName: '' };
 const json = (value: unknown) => new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } });
 beforeEach(() => {
-  writes = []; unknown = [];
+  writes = []; unknown = []; notes = [];
   proposal = { id: proposalId, user_id: owner, kind: 'edit_document', job_id: 'document-a', base_version: 2,
     record: { id: 'document-a', documentType: 'quotation', documentNo: 'QT-2569-1', createdDate: '2026-10-24', issuer: profile, client: profile,
       items: [{ id: 'line-a', description: 'ออกแบบ', quantity: 1, price: 100 }], vatRate: 0, whtRate: 0 },
@@ -33,6 +34,8 @@ beforeEach(() => {
       return json(body.p_user_id === owner ? [proposal] : []);
     }
     if (url.pathname.endsWith('/rpc/cashflow_apply_changes')) { assert.equal(body.p_user_id, owner); writes.push(body); return json(true); }
+    // The confirmed card noted in LINE's short history (owner, 2026-12-09: "บันทึกงยัง" was answered as if it waited).
+    if (url.pathname.endsWith('/rpc/cashflow_patch_private')) { assert.equal(body.p_user_id, owner); notes.push(body.p_patch); return json(null); }
     if (url.pathname.endsWith('/cashflow_ai_proposals') && init?.method === 'PATCH') {
       assert.equal(url.searchParams.get('user_id'), `eq.${owner}`);
       assert.equal(url.searchParams.get('id'), `eq.${proposalId}`);
@@ -54,6 +57,10 @@ test('confirmed documents and expenses open their trusted saved-record destinati
   const document = await lineAssistantCommand(user(owner), { action: 'confirm', proposalId });
   assert.ok(uris(document).includes('https://line-confirm.example.test/invoice?type=quotation&document=document-a'));
   assert.equal(writes[0].p_changes[0].table, 'cashflow_invoices');
+  // เลขา asked later knows it was saved: the history ends with the tap and the saved record, not a card waiting.
+  const history = notes.at(-1)?.chatHistory as { role: string; text: string }[];
+  assert.deepEqual(history.slice(-2).map(turn => turn.role), ['user', 'assistant']);
+  assert.match(history.at(-1)!.text, /^\[บันทึกแล้ว: /);
   proposal = { ...proposal, kind: 'edit_expense', job_id: 'expense-a', record: { id: 'expense-a', name: 'เดินทาง', amount: 100, category: 'เดินทาง', date: '2026-10-24' } };
   const expense = await lineAssistantCommand(user(owner), { action: 'confirm', proposalId });
   // The saved expense opens in its month, blinking (owner, 2026-10-28), through the app's existing ?expense= link.

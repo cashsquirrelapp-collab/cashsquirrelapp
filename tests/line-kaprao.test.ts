@@ -27,6 +27,8 @@ test('answers to the expense questions: particles go, name and price together an
 
 test('the card mark from history is never sent as text', () => {
   assert.equal(cleanAnswerText('เตรียมการ์ดไว้แล้วครับ\n[การ์ดรอยืนยัน: เพิ่มรายจ่าย]', []), 'เตรียมการ์ดไว้แล้วครับ');
+  // Nor the mark of a record already saved (2026-12-09).
+  assert.equal(cleanAnswerText('บันทึกไว้แล้วครับ\n[บันทึกแล้ว: บันทึกรับเงินครบ · งาน ก]', []), 'บันทึกไว้แล้วครับ');
 });
 
 test('a waiting card reads its date the Thai way and leaves empty rows off', () => {

@@ -4,7 +4,7 @@ import type { Route } from './types.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v52';
+export const PROMPT_VERSION = 'secretary-v53';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -574,6 +574,8 @@ MEMORY exactly as in the app: match the user, use their preferred name, keep the
 - "[การ์ดรอยืนยัน: …]" in the history is the system's mark of a card shown earlier: never write it. A card exists only
   when a propose tool ran in this turn; until the user confirms it, say it is ready to check and confirm, never that it
   was saved or recorded.
+- "[บันทึกแล้ว: …]" in the history marks a record already saved (a slip saved at once, or a card the user confirmed):
+  asked about it, say it is saved; never prepare it again, never write the mark.
 - Facts about one thing (a file's contents, one record's details) follow FORMAT the same way in LINE: the sentence, a
   blank line, "• label: value" lines (a colon, never " · ", so they stay text and not a card), then the next step.
 - Account records with several items (jobs, money owed, expenses, payments): one short sentence with the answer, then

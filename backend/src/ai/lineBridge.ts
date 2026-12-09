@@ -15,7 +15,7 @@ import { confirmProposal, handleMessage, MESSAGE_RATE, thaiDay, usageStatus, typ
 import { assistantPlanForUserId, supabaseAssistantDb } from './supabaseDb.js';
 import type { AssistantCard, ChatFile, ChatTurn } from './types.js';
 import { attachFilesToRecords, attachFileToRecord, cardGroupOf, dropCardGroup, dropFilesOfCancelled, saveCardGroup, takeFileForProposal, takeFilesForProposals } from '../services/lineFileLinks.js';
-import { lineHistoryText, type ChannelTurn } from './crossChannel.js';
+import { lineHistoryText, savedMark, type ChannelTurn } from './crossChannel.js';
 import { notifyBillingIssues } from '../services/ownerAlerts.js';
 import { hasConsent } from '../repositories/consents.js';
 import { appOrigin } from '../config/env.js';
@@ -243,7 +243,13 @@ const DONE: Record<string, { title: string; character: 'working' | 'received' | 
 };
 
 /** The file links, replaceable for tests (lineFileLinks.ts). */
-export interface LineFileLinkDeps { take: typeof takeFileForProposal; attach: typeof attachFileToRecord; dropFiles?: typeof dropFilesOfCancelled; picture?: (userId: string, documentId: string) => Promise<LineMessage | null> }
+export interface LineFileLinkDeps { take: typeof takeFileForProposal; attach: typeof attachFileToRecord; dropFiles?: typeof dropFilesOfCancelled; picture?: (userId: string, documentId: string) => Promise<LineMessage | null>;
+  /** Writes the saved record into LINE's short history (tests replace it). */
+  keepHistory?: (user: UserRow, mark: string) => Promise<void> }
+
+/** A card confirmed by a tap, said in LINE's short history: เลขา asked later ("บันทึกยัง") knows it was saved (crossChannel.ts). */
+const keepSavedInHistory = async (user: UserRow, mark: string) =>
+  (await import('../services/lineAssistant.js')).saveChatHistory(user, '[กดยืนยันบนการ์ด]', mark);
 
 /** ยืนยัน / ยกเลิก on a confirmation card in LINE. A card prepared from a file sent in LINE gets that file attached. */
 export async function lineAssistantCommand(user: UserRow, command: { action: 'confirm' | 'cancel'; proposalId: string },
@@ -275,6 +281,8 @@ export async function lineAssistantCommand(user: UserRow, command: { action: 'co
     // design B: a finished record has no big header.
     const name = (done as { name?: string }).name;
     const client = (done as { client?: string }).client;
+    await (links.keepHistory ?? keepSavedInHistory)(user, savedMark(label.title, name ? (client ? `${name} · ${client}` : name) : null))
+      .catch(() => console.error('line-assistant: the confirmed card was not noted in the chat history'));
     const kind: DoneKind = /^delete/.test(done.kind) ? 'cancelled' : /goal/.test(done.kind) ? 'goal' : /expense/.test(done.kind) ? 'expense' : done.kind === 'record_payment' ? 'income'
       : /document|issuer/.test(done.kind) ? 'document' : 'job';
     const sheetLine = done.sheet?.status === 'written' ? `ลงชีต: แถว ${done.sheet.row} แท็บ ${done.sheet.tab} ใน ${done.sheet.file}`
