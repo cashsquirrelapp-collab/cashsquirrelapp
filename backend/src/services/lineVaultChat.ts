@@ -350,8 +350,11 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
       const { saved: done, rest, repeats = [], after } = await (deps.saveSlips ?? saveSlipsNow)(access.user.user_id, answered.reply.cards, saved.id).catch(() => ({ saved: [] as SavedSlip[], rest: answered.reply!.cards, repeats: [], after: undefined }));
       if (done.length || repeats.length) {
         const left = rest.filter(card => card.kind !== 'attach');
+        // With the amount and category the card showed, so เลขา asked "ตามที่เห็น" later knows the figure (owner, 2026-12-10).
+        const shown = (card: AssistantCard, label: string) => (card.kind === 'confirm' ? card.changes.find(change => change.label === label)?.value : undefined);
         await keepHistory(lineSavedHistoryText(answered.reply.text, left as ChannelTurn['cards'], done.map(({ card, done: result }) => ({
-          title: card.title, name: [result.name, result.client].filter(Boolean).join(' · ') || null, ref: recordRef(result) })),
+          title: card.title, name: [result.name, result.client, /expense/.test(result.kind) ? shown(card, 'จำนวนเงิน') : undefined,
+            /expense/.test(result.kind) ? shown(card, 'หมวดหมู่') : undefined].filter(Boolean).join(' · ') || null, ref: recordRef(result) })),
           repeats.flatMap(card => (card.repeatOf ? [card.repeatOf] : []))));
         const waiting = left.flatMap(card => (card.kind === 'confirm' ? [card.id] : []));
         if (waiting.length) {

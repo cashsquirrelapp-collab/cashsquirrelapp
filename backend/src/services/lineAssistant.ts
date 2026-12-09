@@ -1,6 +1,8 @@
 import { isTalkMode, talkHello, type TalkMode } from '../../../shared/talkStyle.js';
 import { planTierOf, type PlanTier } from '../../../shared/plans.js';
 import { allExpenseCategories, guessExpenseCategory } from '../../../shared/expenseCategory.js';
+import { categorySaid, justSavedRecord, pointsBack, saidAboutIt, seesSlip, type SavedRef } from './lineSavedRecord.js';
+import { savedMark } from '../ai/crossChannel.js';
 import { rememberOwnChoice } from './lineOwnChoices.js';
 import { isPhaseOneFeatureAvailable } from '../../../shared/featureAvailability.js';
 import { inFreeTrial } from '../../../shared/trial.js';
@@ -1217,6 +1219,8 @@ export interface LineAssistantDependencies {
   guessCategory?: (user: UserRow, name: string) => Promise<string | null>;
   /** Keeps a category of the account's own so the app and LINE offer it from then on (tests replace it). */
   rememberOwnChoice?: typeof rememberOwnChoice;
+  /** Sets the category of an expense just saved (ai/lineBridge.ts lineEditSavedExpense); tests replace it. */
+  editSavedExpense?: (user: UserRow, expenseId: string, fields: { category: string }) => Promise<unknown | null>;
   classifyMessage?: typeof classifyMessage;
   listVaultFiles?: typeof listVaultFiles;
   findLineDocuments?: typeof findLineDocuments;
@@ -1419,6 +1423,35 @@ async function continueExpenseDraft(user: UserRow, merged: ExpenseDraft, fresh: 
   }
   const question = expenseQuestionMessage(next, draft, questionContext(user, lineDraftEditLink('expense', stored)));
   return fresh && !draft.name && !draft.amount ? [buildLineDraftReview('expense', stored), question] : question;
+}
+
+const bahtText = (value: unknown) => `฿${(Number(value) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+/**
+ * What the person says about the expense LINE has just saved (lineSavedRecord.ts, owner 2026-12-10): the category it
+ * names is set at once, or said to be the one it already has, or "ตามที่เห็น" gets the slip's figures back. Rules and the
+ * light guess only. Null when they cannot tell: เลขา answers then, with the record's id in the history.
+ */
+async function savedRecordTurn(user: UserRow, text: string, saved: SavedRef, draft: ExpenseDraft | undefined, dependencies: LineAssistantDependencies): Promise<{ messages: LineMessage[]; text: string } | null> {
+  if (saved.kind !== 'expense' || /[\d๐-๙]/u.test(text)) return null;
+  const record = (user.expenses || []).find(expense => (expense as { id?: unknown }).id === saved.id) as { id: string; name?: string; amount?: number; category?: string } | undefined;
+  if (!record) return null;
+  const said = saidAboutIt(text);
+  let category = categorySaid(text) ?? (draft?.name ? guessExpenseCategory(draft.name) : null);
+  if (!category && !seesSlip(text) && said.length >= 2) category = await (dependencies.guessCategory ?? guessLineCategory)(user, said);
+  if (category === 'อื่นๆ') category = null;
+  const was = record.category || 'อื่นๆ';
+  const facts = [`รายการ: ${record.name || '—'}`, `ยอด: ${bahtText(record.amount)}`];
+  // The record is named again in the history, so the next word about it still finds it.
+  const mark = savedMark('รายจ่าย', record.name || null, `expense_id=${record.id}`);
+  const answer = (lead: string, lines: string[]) => {
+    const body = [lead, ...lines].join('\n');
+    return { messages: [addMoreNote(body, `/incomeExpense?expense=${encodeURIComponent(record.id)}`)], text: `${body}\n${mark}` };
+  };
+  if (!category) return seesSlip(text) ? answer('สลิปนี้บันทึกไว้แล้วครับ', [...facts, `หมวด: ${was}`]) : null;
+  if (category === record.category) return answer('รายการนี้อยู่ในหมวดนี้แล้วครับ', [...facts, `หมวด: ${was}`]);
+  const edit = dependencies.editSavedExpense ?? (async (u: UserRow, id: string, fields: { category: string }) => (await import('../ai/lineBridge.js')).lineEditSavedExpense(u, id, fields));
+  if (!(await edit(user, record.id, { category }))) return null;
+  return answer('แก้หมวดให้แล้วครับ', [...facts, `หมวด: ${was} → ${category}`]);
 }
 
 const HELLO = /^(?:สวัสดี|หวัดดี|ดีครับ|ดีค่ะ|ดีคับ|ดีจ้า|ดีงับ|ดีจ้ะ|ดี|hello|hi|hey|ฮัลโหล|หวัด|ทัก|อรุณสวัสดิ์|ทักทาย)(?:\s*(?:ครับ|คับ|ค่ะ|คะ|จ้า|จ้ะ|งับ|ฮะ|นะ|น้า|เลขา|เลขากระรอก|น้อง|น้องกระรอก|กระรอก|ครับผม))*\s*[!！.~😊🙏👋]*$/iu;
@@ -1721,18 +1754,40 @@ async function handleAssistantMessageInner(
     try { await saveChatHistory(user, trimmed.slice(0, 200), hello); } catch { console.error('line-assistant: chat history not saved'); }
     return { type: 'text', text: hello };
   }
+  // A word about the record just saved ("อันนี้กูไปตลาดมาจ่ายค่าอาหารไป" right after a slip, owner 2026-12-10) is about that
+  // record, never a new one (lineSavedRecord.ts). Not while a draft waits for its answer, unless the answer is "ตามที่เห็น" to an
+  // expense's amount: the slip's own figure, saved already.
+  const savedRef = justSavedRecord(recentHistory);
+  const draftAsking = Boolean(pendingDraft?.asking || pendingExpenseDraft?.asking);
+  const aboutSaved = Boolean(savedRef && pointsBack(trimmed)
+    && (!draftAsking || (seesSlip(trimmed) && pendingExpenseDraft?.asking === 'amount' && !pendingDraft?.asking)));
+  if (savedRef && aboutSaved) {
+    // An expense begun from a misread pointing word ("อันนี้ … ค่าอาหาร" with no amount) is dropped.
+    if (pendingExpenseDraft && !pendingExpenseDraft.amount) {
+      try { await (dependencies.clearExpenseDraft ?? clearExpenseDraft)(user); }
+      catch { console.error('line-assistant: a misread expense draft was not cleared'); }
+    }
+    const settled = await savedRecordTurn(user, trimmed, savedRef, pendingExpenseDraft, dependencies)
+      .catch(() => { console.error('line-assistant: the word about a saved record was not settled'); return null; });
+    if (settled) {
+      try { await saveChatHistory(user, trimmed.slice(0, 200), settled.text.slice(0, 1000)); }
+      catch { console.error('line-assistant: chat history not saved'); }
+      return settled.messages;
+    }
+  }
   const freshRecord = parseLineQuickDraft(trimmed) ?? parseLineJobRequest(trimmed);
   const questions = questionContext(user);
   const jobNewest = !storedExpenseDraft || !pendingExpenseDraft || (storedDraft?.createdAt || '') >= (storedExpenseDraft.createdAt || '');
-  if (!freshRecord?.freshDraft && pendingDraft?.asking && jobNewest) {
+  if (!aboutSaved && !freshRecord?.freshDraft && pendingDraft?.asking && jobNewest) {
     const answer = answerJobQuestion(pendingDraft.asking as JobQuestion, trimmed, pendingDraft, questions);
     if (answer) return continueJobDraft(user, { ...pendingDraft, ...answer }, false, dependencies);
   }
-  if (!freshRecord?.freshDraft && pendingExpenseDraft?.asking && (!pendingDraft || !jobNewest)) {
+  if (!aboutSaved && !freshRecord?.freshDraft && pendingExpenseDraft?.asking && (!pendingDraft || !jobNewest)) {
     const answer = answerExpenseQuestion(pendingExpenseDraft.asking as ExpenseQuestion, trimmed, pendingExpenseDraft, ownCategories(user.settings));
     if (answer) return continueExpenseDraft(user, { ...pendingExpenseDraft, ...answer }, false, dependencies);
   }
-  const quickDraft = parseLineQuickDraft(trimmed, { pendingJob: pendingDraft, pendingExpense: pendingExpenseDraft }) ?? parseLineJobRequest(trimmed);
+  // About the record just saved and not settled above: เลขา answers it, with that record's id in the history.
+  const quickDraft = aboutSaved ? null : parseLineQuickDraft(trimmed, { pendingJob: pendingDraft, pendingExpense: pendingExpenseDraft }) ?? parseLineJobRequest(trimmed);
   if (!quickDraft) {
     let question = explicitLineAiText(trimmed) ?? trimmed;
     // เลขา's questions, asked one at a time (lineAiQuestions.ts): the next one with no model; after the last, all the

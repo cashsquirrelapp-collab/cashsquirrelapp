@@ -11,7 +11,7 @@ import { cardKind, cardLine, confirmAllMessage, lineAssistantReply, listFocus, s
 import { continueTurns, continueWhy, keepForApp } from './lineContinue.js';
 import { LINE_CARD_COLORS } from '../services/lineCards.js';
 import { rateLimit } from '../security/rateLimit.js';
-import { confirmProposal, handleMessage, MESSAGE_RATE, thaiDay, usageStatus, type AssistantDb, type PlanInfo, type UsageStatus } from './service.js';
+import { confirmProposal, handleMessage, MESSAGE_RATE, thaiDay, usageStatus, type AssistantDb, type ConfirmResult, type PlanInfo, type UsageStatus } from './service.js';
 import { assistantPlanForUserId, supabaseAssistantDb } from './supabaseDb.js';
 import type { AssistantCard, ChatFile, ChatTurn } from './types.js';
 import { attachFilesToRecords, attachFileToRecord, cardGroupOf, dropCardGroup, dropFilesOfCancelled, saveCardGroup, takeFileForProposal, takeFilesForProposals } from '../services/lineFileLinks.js';
@@ -196,6 +196,22 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
     if (error instanceof HttpError && error.status !== 500) return { messages: [{ type: 'text', text: error.message }], text: error.message };
     throw error;
   }
+}
+
+/**
+ * The category of an expense LINE has just saved, set from what the person says it was (owner, 2026-12-10: "อันนี้กูไป
+ * ตลาดมาจ่ายค่าอาหารไป" about a slip saved a moment ago). The same edit tool and checks as เลขา's edit card, confirmed at once
+ * by code: no model, no tokens. A category of the account's own is kept by confirmProposal. Null when the tool refuses.
+ */
+export async function lineEditSavedExpense(user: UserRow, expenseId: string, fields: { category: string }, deps: { db?: AssistantDb } = {}): Promise<ConfirmResult | null> {
+  const db = deps.db ?? supabaseAssistantDb;
+  const { user: account, versions, absentRecords } = await db.loadAccount(user.user_id);
+  if (account.user_id !== user.user_id) return null;
+  const proposals = { save: (proposal: Parameters<AssistantDb['saveProposal']>[0]) => db.saveProposal({ ...proposal, baseVersion: proposalBaseVersion(proposal, versions, absentRecords) }) };
+  const run = createToolbox({ user: account, proposals, memory: { remember: async () => undefined }, channel: 'line' });
+  const outcome = await run({ id: 'line-saved-record', name: 'propose_edit_expense', args: { expense_id: expenseId, category: fields.category } });
+  if (outcome.card?.kind !== 'confirm') return null;
+  return confirmProposal(db, user.user_id, outcome.card.id, { channel: 'line' });
 }
 
 /**
