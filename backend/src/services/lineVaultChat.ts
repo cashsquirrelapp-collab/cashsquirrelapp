@@ -14,7 +14,7 @@ import type { SavedSlip } from '../ai/lineSlipSave.js';
 import type { LineAnswer } from '../ai/lineBridge.js';
 import { dropImageParts, groupIdFor, linkCardsToFiles, noteImagePart, rememberFileLinks, rememberFileProposals, saveCardGroup, type ImagePart } from './lineFileLinks.js';
 import { cardGroupMessage, lineAssistantReply } from '../ai/lineFormat.js';
-import { lineSavedHistoryText, type ChannelTurn } from '../ai/crossChannel.js';
+import { lineSavedHistoryText, recordRef, type ChannelTurn } from '../ai/crossChannel.js';
 import { isChoiceCard } from '../ai/choices.js';
 import { rateLimit } from '../security/rateLimit.js';
 import { lineAreaOpen } from './lineLaunch.js';
@@ -351,7 +351,8 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
       if (done.length || repeats.length) {
         const left = rest.filter(card => card.kind !== 'attach');
         await keepHistory(lineSavedHistoryText(answered.reply.text, left as ChannelTurn['cards'], done.map(({ card, done: result }) => ({
-          title: card.title, name: [result.name, result.client].filter(Boolean).join(' · ') || null }))));
+          title: card.title, name: [result.name, result.client].filter(Boolean).join(' · ') || null, ref: recordRef(result) })),
+          repeats.flatMap(card => (card.repeatOf ? [card.repeatOf] : []))));
         const waiting = left.flatMap(card => (card.kind === 'confirm' ? [card.id] : []));
         if (waiting.length) {
           try { await (deps.remember ?? rememberFileProposals)(access.user.user_id, saved.id, waiting); }

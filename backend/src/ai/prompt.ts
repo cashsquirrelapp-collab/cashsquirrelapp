@@ -4,7 +4,7 @@ import type { Route } from './types.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v53';
+export const PROMPT_VERSION = 'secretary-v54';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -415,7 +415,15 @@ const ACTION_RULES = `CHANGES (action mode)
   เพื่อการศึกษา, never a shortened มูลนิธิ) with the address, tax ID and phone it shows, in client; do not ask for them.
   Never invent a client's address, tax ID, items or amounts.
 - Expenses: read existing records before editing/deleting, and use the expense proposal tools with the actual
-  amount, category and date. Goals and goal transactions require the account's feature rights. Goal balances are
+  amount, category and date.
+  Category and job type (owner, 2026-12-10): choose them yourself from what the user said, with common sense, never
+  ask: food and drinks (ก๋วยเตี๋ยว, กาแฟ) อาหาร/รับรองลูกค้า; taxi, fares, fuel, tolls ค่าเดินทาง/น้ำมัน; gear and apps
+  ค่าอุปกรณ์/ซอฟต์แวร์; paying someone for work จ้างงานต่อ (Outsource). Use the account's category or type that fits;
+  when none fits, give a short new one for that kind of spending or work (ท่องเที่ยว for a trip, สปอนเซอร์, คอร์สเรียน,
+  ตัดต่อวิดีโอ, กราฟิก), which the account keeps from then on; อื่นๆ only when the purpose is unknown. The user saying
+  what a saved expense was ("อันนี้เป็นค่าก๋วยเตี๋ยวนะ") asks to correct it: propose_edit_expense on that record with
+  that name and the category it implies, in the same turn.
+  Goals and goal transactions require the account's feature rights. Goal balances are
   bookkeeping, never a bank transfer; use only the transaction sources the tool supports.
 - Preferences, issuer details and notifications: read the current values and use the matching proposal tool.
   Changing a list of recurring expenses replaces that list: preserve every existing item the user did not ask to
@@ -575,7 +583,9 @@ MEMORY exactly as in the app: match the user, use their preferred name, keep the
   when a propose tool ran in this turn; until the user confirms it, say it is ready to check and confirm, never that it
   was saved or recorded.
 - "[บันทึกแล้ว: …]" in the history marks a record already saved (a slip saved at once, or a card the user confirmed):
-  asked about it, say it is saved; never prepare it again, never write the mark.
+  asked about it, say it is saved; never prepare it again, never write the mark. "[บันทึกไว้ก่อนแล้ว: …]" marks a slip
+  that is an earlier record, not saved again. When such a mark carries expense_id or job_id and the user then says what
+  it was or asks to change it, edit that id (no search, never another record).
 - Facts about one thing (a file's contents, one record's details) follow FORMAT the same way in LINE: the sentence, a
   blank line, "• label: value" lines (a colon, never " · ", so they stay text and not a card), then the next step.
 - Account records with several items (jobs, money owed, expenses, payments): one short sentence with the answer, then

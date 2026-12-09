@@ -15,7 +15,7 @@ import { confirmProposal, handleMessage, MESSAGE_RATE, thaiDay, usageStatus, typ
 import { assistantPlanForUserId, supabaseAssistantDb } from './supabaseDb.js';
 import type { AssistantCard, ChatFile, ChatTurn } from './types.js';
 import { attachFilesToRecords, attachFileToRecord, cardGroupOf, dropCardGroup, dropFilesOfCancelled, saveCardGroup, takeFileForProposal, takeFilesForProposals } from '../services/lineFileLinks.js';
-import { lineHistoryText, savedMark, type ChannelTurn } from './crossChannel.js';
+import { lineHistoryText, recordRef, savedMark, type ChannelTurn } from './crossChannel.js';
 import { notifyBillingIssues } from '../services/ownerAlerts.js';
 import { hasConsent } from '../repositories/consents.js';
 import { appOrigin } from '../config/env.js';
@@ -281,7 +281,7 @@ export async function lineAssistantCommand(user: UserRow, command: { action: 'co
     // design B: a finished record has no big header.
     const name = (done as { name?: string }).name;
     const client = (done as { client?: string }).client;
-    await (links.keepHistory ?? keepSavedInHistory)(user, savedMark(label.title, name ? (client ? `${name} · ${client}` : name) : null))
+    await (links.keepHistory ?? keepSavedInHistory)(user, savedMark(label.title, name ? (client ? `${name} · ${client}` : name) : null, recordRef(done)))
       .catch(() => console.error('line-assistant: the confirmed card was not noted in the chat history'));
     const kind: DoneKind = /^delete/.test(done.kind) ? 'cancelled' : /goal/.test(done.kind) ? 'goal' : /expense/.test(done.kind) ? 'expense' : done.kind === 'record_payment' ? 'income'
       : /document|issuer/.test(done.kind) ? 'document' : 'job';

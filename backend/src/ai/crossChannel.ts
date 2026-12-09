@@ -51,11 +51,29 @@ export function lineHistoryText(text: string, cards: ChannelTurn['cards'] = []):
 // with its saved card, then "บันทึกงยัง" answered "กดบันทึกรับเงินได้เลยนะ"). The slip's turn was kept with its card marked
 // as waiting ([การ์ดรอยืนยัน: …]) although it had been saved at once, and a card confirmed by a tap left no word at all, so
 // เลขา told the person to press save on something already saved. Saved records carry this mark instead (prompt.ts).
+// Which record, by its id (owner, 2026-12-10, a screenshot: a slip answered "สลิปนี้บันทึกไว้แล้ว", then "อันนี้เป็นค่าก๋วยเตี๋ยวนะ"
+// answered as if done, then "เปลี่ยนเป็นหมวดการกิน" made an edit card for another expense of ฿59). The history said only
+// "อ่านสลิปแล้ว", so เลขา had nothing to go on; the id lets it edit that record and no other (prompt.ts LINE TALK).
+/** `expense_id=…` or `job_id=…` of a saved record, as the edit tools take it; null when the result names none. */
+export function recordRef(done: { kind?: string; recordId?: string; jobId?: string }): string | null {
+  const safe = (id: string | undefined) => (id && /^[\w-]{1,128}$/.test(id) ? id : null);
+  if (/expense/.test(done.kind ?? '')) { const id = safe(done.recordId); return id ? `expense_id=${id}` : null; }
+  if (done.kind === 'add_job' || done.kind === 'edit_job' || done.kind === 'record_payment') { const id = safe(done.jobId); return id ? `job_id=${id}` : null; }
+  return null;
+}
+const markText = (text: string) => text.replace(/[\[\]\n]/g, ' ').slice(0, 160);
 /** The mark of one saved record: what was saved and, when known, which record. */
-export const savedMark = (title: string, name?: string | null) => `[บันทึกแล้ว: ${[title, name].filter(Boolean).join(' · ').replace(/[\[\]\n]/g, ' ').slice(0, 160)}]`;
-/** LINE's history of an answer whose slip cards were saved at once: the cards left waiting, then a mark per saved record. */
-export function lineSavedHistoryText(text: string, waiting: ChannelTurn['cards'], saved: { title: string; name?: string | null }[]): string {
-  return [lineHistoryText(text, waiting), ...saved.map(item => savedMark(item.title, item.name))].join('\n');
+export const savedMark = (title: string, name?: string | null, ref?: string | null) => `[บันทึกแล้ว: ${markText([title, name].filter(Boolean).join(' · '))}${ref ? ` · ${ref}` : ''}]`;
+/** The mark of a slip recorded before: not saved again; it is that record. */
+export function repeatMark(repeat: { kind: 'expense' | 'job'; id: string; name: string }): string {
+  const ref = recordRef(repeat.kind === 'job' ? { kind: 'edit_job', jobId: repeat.id } : { kind: 'edit_expense', recordId: repeat.id });
+  return `[บันทึกไว้ก่อนแล้ว: ${markText(`สลิปนี้คือ${repeat.kind === 'job' ? 'งาน' : 'รายจ่าย'} “${repeat.name}” ไม่ได้บันทึกซ้ำ`)}${ref ? ` · ${ref}` : ''}]`;
+}
+/** LINE's history of an answer whose slip cards were saved at once: the cards left waiting, then a mark per saved record
+ *  and per slip recorded before. */
+export function lineSavedHistoryText(text: string, waiting: ChannelTurn['cards'], saved: { title: string; name?: string | null; ref?: string | null }[],
+  repeated: { kind: 'expense' | 'job'; id: string; name: string }[] = []): string {
+  return [lineHistoryText(text, waiting), ...saved.map(item => savedMark(item.title, item.name, item.ref)), ...repeated.map(repeatMark)].join('\n');
 }
 /** The turn shows a confirmation card (as a card, or as LINE's mark of one). */
 export function mentionsCard(turn: ChannelTurn | undefined): boolean {

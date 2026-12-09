@@ -67,3 +67,15 @@ export function withCategory(settings: unknown, name: string): string[] {
   if (!next || (APP_EXPENSE_CATEGORIES as readonly string[]).includes(next) || own.some(item => item.toLowerCase() === next.toLowerCase())) return own;
   return [...own, next].slice(0, MAX_OWN_CATEGORIES);
 }
+
+/**
+ * A category เลขา made up itself (owner, 2026-12-10: "มึงสามารถสร้างหมวดหมู่ขึ้นมาได้เองโดยที่ไม่จำเป็นต้องกำหนดหมวดหมู่แค่ในตัวที่มัน
+ * กำหนดให้"): a short name for a kind of spending or work (ท่องเที่ยว, คอร์สเรียน, สปอนเซอร์), never an amount, a date, a link
+ * or someone's contact; null for anything else. A name the account already has comes back as the account spells it.
+ */
+export function madeUpCategory(raw: unknown, known: readonly string[] = []): string | null {
+  if (typeof raw !== 'string') return null;
+  const name = tidyName(raw).replace(/^หมวด(?:หมู่)?\s*/, '').trim();
+  if (!name || name.length > 24 || name === 'อื่นๆ' || /[\d@#฿$%:\\<>{}[\]"|]|https?|www\./i.test(name)) return null;
+  return known.find(item => item.toLowerCase() === name.toLowerCase()) ?? name;
+}

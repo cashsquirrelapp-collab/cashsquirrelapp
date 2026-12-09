@@ -151,7 +151,7 @@ const ACTION_TOOLS: ToolSpec[] = [
     wht_rate: numArg('Withholding tax percent (หัก ณ ที่จ่าย), usually 0, 1, 3 or 5; 0 if the user says there is none'),
     installments: { type: 'array', maxItems: 24, description: 'Payment in installments (งวด), as the app job form does: one entry per installment in order. Leave amount out when the user did not say it: the unpaid rest is split equally. With installments, payment_status, credit term and pay_date are not needed.',
       items: { type: 'object', properties: { amount: numArg('Baht for this installment (after withholding, optional)'), due_date: str('YYYY-MM-DD the installment is due'), paid: { type: 'boolean', description: 'true = already received' }, paid_date: str('YYYY-MM-DD it was received (paid ones; default today)') } } },
-    type: str('Job type (optional)'), note: str('Note (optional)'),
+    type: str('Kind of work in a few words, from what the user said (Sponsored Post, Video Production, ตัดต่อวิดีโอ, กราฟิก); optional'), note: str('Note (optional)'),
     slip: SLIP_PARAMETER,
   }, ['name', 'value']) },
   { name: 'propose_record_payment', description: 'Prepare recording money received for a job: in full, or a partial amount. For a job paid in installments (งวด), partial with the installment\'s amount ticks that installment as received, and full ticks every one left. Needs job_id (from search_jobs). Nothing is saved until the user confirms.', parameters: obj({
@@ -418,7 +418,9 @@ export function createToolbox(context: ToolContext) {
       }
     }
     const outcome = await prepareProposal(context, { kind, id: job.id, record, title, changes });
-    return duplicate && outcome.result && typeof outcome.result === 'object' ? { ...outcome, result: { ...outcome.result as Record<string, unknown>, ...duplicateNote(duplicate) } } : outcome;
+    if (!duplicate) return outcome;
+    const marked = outcome.card?.kind === 'confirm' ? { ...outcome, card: { ...outcome.card, repeatOf: duplicate } } : outcome;
+    return marked.result && typeof marked.result === 'object' ? { ...marked, result: { ...marked.result as Record<string, unknown>, ...duplicateNote(duplicate) } } : marked;
   };
 
   const execute = async (call: ToolCall): Promise<ToolOutcome> => {
@@ -745,7 +747,7 @@ export function createToolbox(context: ToolContext) {
         return propose('add_job', job, job as unknown as Record<string, unknown>, 'เพิ่มงานใหม่ 1 งาน', [
           ...(args.type === OTHER_INCOME_TYPE
             ? [{ label: 'รายรับ', value: name }, { label: 'ได้จาก', value: client }, { label: 'ประเภท', value: 'รายรับอื่น (ไม่ใช่ค่างาน)' }, { label: 'จำนวนเงิน', value: baht(value) }]
-            : [{ label: 'งาน', value: name }, { label: 'ลูกค้า', value: client }, { label: 'มูลค่า', value: baht(value) }]),
+            : [{ label: 'งาน', value: name }, { label: 'ลูกค้า', value: client }, ...(job.type && job.type !== 'ยังไม่ระบุ' ? [{ label: 'ประเภทงาน', value: String(job.type) }] : []), { label: 'มูลค่า', value: baht(value) }]),
           ...(args.type === OTHER_INCOME_TYPE ? [] : [{ label: 'สถานะงาน', value: delivered ? `ส่งงานแล้ว ${thaiDate(postDate)}` : postDate ? `กำลังทำ · จะส่ง ${thaiDate(postDate)}` : 'กำลังทำ' }]),
           { label: 'การชำระ', value: payment === 'installment' ? `แบ่ง ${installments.length} งวด · รับแล้ว ${baht(received)} · ค้าง ${baht(net - received)}` : payment === 'paid' ? `จ่ายครบแล้ว ${thaiDate(payDate)}` : payment === 'partial' ? `รับแล้ว ${baht(received)} · ค้าง ${baht(net - received)}` : 'ยังไม่จ่าย' },
           ...installments.map(row => ({ label: row.label, value: `${baht(row.amount)} · ${row.status === 'paid' ? `รับแล้ว ${thaiDate(row.paidAt)}` : row.dueDate ? `ครบกำหนด ${thaiDate(row.dueDate)}` : 'ยังไม่กำหนดวัน'}` })),

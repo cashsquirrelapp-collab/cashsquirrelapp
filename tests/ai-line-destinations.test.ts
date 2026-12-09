@@ -16,11 +16,12 @@ let proposal: Record<string, unknown>;
 let writes: any[];
 let unknown: string[];
 let notes: any[];
+let kept: string[];
 const user = (id: string): UserRow => ({ user_id: id, jobs: [], expenses: [], goals: [], settings: {} });
 const profile = { name: 'ร้าน A', address: '', phone: '', email: '', taxId: '', bankName: '', bankAccount: '', bankAccountName: '' };
 const json = (value: unknown) => new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } });
 beforeEach(() => {
-  writes = []; unknown = []; notes = [];
+  writes = []; unknown = []; notes = []; kept = [];
   proposal = { id: proposalId, user_id: owner, kind: 'edit_document', job_id: 'document-a', base_version: 2,
     record: { id: 'document-a', documentType: 'quotation', documentNo: 'QT-2569-1', createdDate: '2026-10-24', issuer: profile, client: profile,
       items: [{ id: 'line-a', description: 'ออกแบบ', quantity: 1, price: 100 }], vatRate: 0, whtRate: 0 },
@@ -40,6 +41,12 @@ beforeEach(() => {
       assert.equal(url.searchParams.get('user_id'), `eq.${owner}`);
       assert.equal(url.searchParams.get('id'), `eq.${proposalId}`);
       return json(null);
+    }
+    // A category or job type of its own on a confirmed card is kept (owner, 2026-12-10): the owner's settings and job types.
+    if (url.pathname.endsWith('/cashflow_documents') && (init?.method ?? 'GET') === 'GET') {
+      assert.equal(url.searchParams.get('user_id'), `eq.${owner}`);
+      kept.push(url.searchParams.get('id') ?? '');
+      return json([]);
     }
     // A deleted job's files (owner, 2026-12-06): the owner's own rows only, none kept here.
     if (url.pathname.endsWith('/cashflow_vault_files') && (init?.method ?? 'GET') === 'GET') {

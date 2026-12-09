@@ -1,6 +1,7 @@
 import { isTalkMode, talkHello, type TalkMode } from '../../../shared/talkStyle.js';
 import { planTierOf, type PlanTier } from '../../../shared/plans.js';
-import { guessExpenseCategory } from '../../../shared/expenseCategory.js';
+import { allExpenseCategories, guessExpenseCategory } from '../../../shared/expenseCategory.js';
+import { rememberOwnChoice } from './lineOwnChoices.js';
 import { isPhaseOneFeatureAvailable } from '../../../shared/featureAvailability.js';
 import { inFreeTrial } from '../../../shared/trial.js';
 import { randomUUID, createHash } from 'node:crypto';
@@ -1212,6 +1213,10 @@ export interface LineAssistantDependencies {
   clearExpenseDraft?: typeof clearExpenseDraft;
   persistJob?: typeof persistJob;
   persistExpense?: typeof persistExpense;
+  /** The light model's short guess of a category no rule knows (tests replace it); null when it cannot tell. */
+  guessCategory?: (user: UserRow, name: string) => Promise<string | null>;
+  /** Keeps a category of the account's own so the app and LINE offer it from then on (tests replace it). */
+  rememberOwnChoice?: typeof rememberOwnChoice;
   classifyMessage?: typeof classifyMessage;
   listVaultFiles?: typeof listVaultFiles;
   findLineDocuments?: typeof findLineDocuments;
@@ -1382,6 +1387,16 @@ async function continueJobDraft(user: UserRow, merged: JobDraft, fresh: boolean,
   return fresh && !draft.name && !draft.value ? [buildLineDraftReview('job', stored), question] : question;
 }
 
+/** The light model's guess (ai/guessCategory.ts, about USD 0.0002) for an account that agreed to เลขา; null otherwise. */
+async function guessLineCategory(user: UserRow, name: string): Promise<string | null> {
+  try {
+    const [{ aiConfig }, { guessCategory }, { hasConsent }] = await Promise.all([import('../ai/config.js'), import('../ai/guessCategory.js'), import('../repositories/consents.js')]);
+    const config = aiConfig();
+    if (!config.geminiKey || !(await hasConsent(user.user_id, 'ai'))) return null;
+    return (await guessCategory(config, name, allExpenseCategories(user.settings))).choice;
+  } catch { return null; }
+}
+
 async function continueExpenseDraft(user: UserRow, merged: ExpenseDraft, fresh: boolean, dependencies: LineAssistantDependencies): Promise<LineMessage | LineMessage[]> {
   const draft: ExpenseDraft = { ...merged };
   // The category an everyday name already says (owner, 2026-11-15: "กะเพรา" is food, not a question); the card shows it.
@@ -1391,10 +1406,13 @@ async function continueExpenseDraft(user: UserRow, merged: ExpenseDraft, fresh: 
   await (dependencies.saveExpenseDraft ?? saveExpenseDraft)(user, draft, fresh);
   const stored = user.notif_settings!.pendingExpenseDraft!;
   if (!next) {
-    // Saved at once; a name no rule knows goes under อื่นๆ instead of a question (owner, 2026-12-03).
+    // Saved at once, never a question (owner, 2026-12-03). A name no rule knows gets the light model's guess, which may be a
+    // short category of its own (owner, 2026-12-10: "ไปเที่ยวที่ประเทศจีน ... หมวดหมู่ท่องเที่ยว"); none, and it goes under อื่นๆ.
+    if (!draft.category && draft.name) draft.category = (await (dependencies.guessCategory ?? guessLineCategory)(user, draft.name)) ?? undefined;
     user.operationId = lineDraftOperationId('expense', stored);
     const expense = buildExpenseFromDraft({ ...draft, category: draft.category || 'อื่นๆ' });
     if (!(await (dependencies.persistExpense ?? persistExpense)(user, expense))) return [{ type: 'text', text: 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้งนะครับ' }, buildLineDraftReview('expense', stored)];
+    if (!allExpenseCategories(user.settings).includes(expense.category)) await (dependencies.rememberOwnChoice ?? rememberOwnChoice)(user.user_id, user as never, { category: expense.category });
     try { await (dependencies.clearExpenseDraft ?? clearExpenseDraft)(user); } catch { console.error('line-assistant: saved expense draft resolution failed'); }
     return [buildExpenseSavedMessage(expense, computeMonthNetForUser(user, undefined, expense)),
       addMoreNote('บันทึกให้แล้วครับ ถ้าหมวดไม่ตรงหรืออยากเพิ่มหมายเหตุ กด “เพิ่มรายละเอียด” ได้เลย', `/incomeExpense?expense=${encodeURIComponent(expense.id)}`)];

@@ -81,8 +81,9 @@ test('one slip in LINE, one job to the baht: saved at once, "บันทึก�
   assert.match(JSON.stringify(reply[1]), /บันทึกรับเงินแล้ว/);
   assert.match(JSON.stringify(reply[1]), /ตัดต่อคลิปรีวิว/);
   // Owner, 2026-12-09: "มันขึ้นว่าบันทึกแล้ว ... ก็ต้องทวนมันอีก". LINE's short history says it was saved, so "บันทึกยัง" is not
-  // answered with "กดบันทึกรับเงินได้เลย": no card left waiting in it.
-  assert.deepEqual(kept, ['ตรงกับงานเดียว\n[บันทึกแล้ว: บันทึกรับเงินครบ · ตัดต่อคลิปรีวิว]']);
+  // answered with "กดบันทึกรับเงินได้เลย": no card left waiting in it. Which job, by its id (owner, 2026-12-10), so a change
+  // asked next is made to it.
+  assert.deepEqual(kept, ['ตรงกับงานเดียว\n[บันทึกแล้ว: บันทึกรับเงินครบ · ตัดต่อคลิปรีวิว · job_id=j1]']);
 });
 
 test('a slip card that waits (not sure enough) stays marked as waiting in LINE\'s short history', async () => {

@@ -16,7 +16,7 @@ import { presetAnswer } from './presetAnswers.js';
 import { billsLeftLine, countTurnFiles, fileReadsOf, fileReadsRefusal, pdfPagesRefusal, tierOfPlanInfo, type FileReads } from './fileReads.js';
 import { presetPayment, presetRecord } from './presetRecord.js';
 import { guessCategory } from './guessCategory.js';
-import { APP_EXPENSE_CATEGORIES } from '../../../shared/expenseCategory.js';
+import { allExpenseCategories } from '../../../shared/expenseCategory.js';
 import { featureNavigation } from './navigation.js';
 import type { LabFeatureId } from '../../../shared/labs.js';
 import { SAVE_AT_ONCE, autoSaveCards, autoSaveText, wantsSaveNow } from './autoSave.js';
@@ -85,6 +85,8 @@ export interface AssistantDb {
   deleteSheetRows?(userId: string, rows: DeletedRecordRow[]): Promise<DeleteRowsResult | null>;
   /** An expense deleted by a confirmed card takes its slips out of คลังเอกสาร (services/vault.ts). Never costs the delete. */
   dropExpenseSlips?(userId: string, expenseId: string): Promise<number>;
+  /** Keeps a category or job type a confirmed card made up, so the app, LINE and เลขา offer it from then on. Never fails. */
+  keepOwnChoice?(userId: string, choice: { category?: string; jobType?: string }): Promise<void>;
   /** Deletes the files kept with a job deleted through เลขา (owner, 2026-12-06). */
   dropJobFiles?(userId: string, jobId: string): Promise<number>;
   /** Slips of fixed costs no longer in the list: moved or deleted (vault.ts settleFixedCostSlips). */
@@ -635,7 +637,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
         routing: routingRecord(decideRoute({ text: input.text }, config.routingPolicy ?? 'v2'), { tier: 'direct', reason: 'preset_payment', outcome: 'direct', proposal_ids: paid.card ? [(paid.card as { id: string }).id] : [] }) };
     } else if (channel === 'app' && !turnFiles(input).length && !waiting.length && !(askAgain && pending?.length)
       && (record = await presetRecord(input.text, createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel }), undefined,
-        dailyOver ? undefined : async name => { const guessed = await guessCategory(config, name, APP_EXPENSE_CATEGORIES, { fetchImpl: deps.fetchImpl, signal: deps.signal }); guessUsd += guessed.costUsd; return guessed.choice; }))) {
+        dailyOver ? undefined : async name => { const guessed = await guessCategory(config, name, allExpenseCategories(user.settings), { fetchImpl: deps.fetchImpl, signal: deps.signal }); guessUsd += guessed.costUsd; return guessed.choice; }))) {
       // One clear record typed in the chat ("บันทึกงานตัดต่อ 3000", "ค่ากาแฟ 60"): the card from the rules, no model (owner,
       // 2026-12-03); a category the rules could not tell is the light model's short guess (guessCategory.ts).
       reply = { route: 'action', handedOff: false, cards: [record.card], calls: [], costUsd: guessUsd, billableUsd: 0, overheadUsd: 0, tokens: 0, promptVersion: PROMPT_VERSION,
@@ -895,6 +897,13 @@ export async function confirmProposal(db: AssistantDb, userId: string, proposalI
   const sheet = rowKind && proposal.record && db.writeSheet ? await db.writeSheet(userId, proposalId, rowKind, proposal.record).catch(() => null) : null;
   if (sheetRow && db.deleteSheetRows) await db.deleteSheetRows(userId, [sheetRow]).catch(() => null);
   if (proposal.kind === 'delete_expense' && db.dropExpenseSlips) await db.dropExpenseSlips(userId, proposal.jobId).catch(() => 0);
+  // A category or job type of เลขา's own on the card (owner, 2026-12-10: "มึงสามารถสร้างหมวดหมู่ขึ้นมาได้เอง"): the account keeps it.
+  const ownChoice = proposal.kind === 'add_expense' || proposal.kind === 'edit_expense' ? { category: proposal.record?.category }
+    : proposal.kind === 'add_job' || proposal.kind === 'edit_job' ? { jobType: proposal.record?.type } : null;
+  if (ownChoice && db.keepOwnChoice) {
+    const choice = Object.fromEntries(Object.entries(ownChoice).filter(([, value]) => typeof value === 'string' && value.trim())) as { category?: string; jobType?: string };
+    if (Object.keys(choice).length) await db.keepOwnChoice(userId, choice).catch(() => undefined);
+  }
   if (proposal.kind === 'delete_job' && !isDeleteAll(proposal) && db.dropJobFiles) await db.dropJobFiles(userId, proposal.jobId).catch(() => 0);
   // A fixed cost taken out of the list takes its slips with it (owner, 2026-12-05); a month already paid keeps them on its expense.
   const fixedItems = proposal.kind === 'edit_settings' ? proposal.record?.fixedExpenseItems : undefined;

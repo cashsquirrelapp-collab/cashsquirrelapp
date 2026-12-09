@@ -111,7 +111,9 @@ export async function executeRecordAction(name: string, args: Record<string, unk
       { label: 'รายการ', value: String(value.name) }, { label: 'จำนวนเงิน', value: baht(value.amount) },
       { label: 'หมวดหมู่', value: String(value.category) }, { label: 'วันที่', value: String(value.date) }, { label: 'หมายเหตุ', value: String(value.note) || '—' },
       ...slip.last]);
-    return slip.duplicate && outcome.result && typeof outcome.result === 'object' ? { ...outcome, result: { ...outcome.result as Record<string, unknown>, ...duplicateNote(slip.duplicate) } } : outcome;
+    if (!slip.duplicate) return outcome;
+    const marked = outcome.card?.kind === 'confirm' ? { ...outcome, card: { ...outcome.card, repeatOf: slip.duplicate } } : outcome;
+    return marked.result && typeof marked.result === 'object' ? { ...marked, result: { ...marked.result as Record<string, unknown>, ...duplicateNote(slip.duplicate) } } : marked;
   }
 
   if (name.includes('goal')) {

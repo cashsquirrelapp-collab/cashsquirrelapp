@@ -1,3 +1,5 @@
+import { rememberOwnChoice } from '../services/lineOwnChoices.js';
+import { OTHER_INCOME_TYPE } from '../../../shared/jobTypes.js';
 import { deleteSheetRows, writeEditedRecordToSheet, writeRecordToSheet } from '../services/sheetWrite.js';
 import { isPhaseOneFeatureAvailable } from '../../../shared/featureAvailability.js';
 import { FILE_READS_KEY, fileReadsOf, type FileReads } from './fileReads.js';
@@ -177,6 +179,8 @@ export const supabaseAssistantDb: AssistantDb = {
   },
   writeSheetEdit: (userId, kind, record) => writeEditedRecordToSheet(userId, kind, record),
   dropExpenseSlips: (userId, expenseId) => deleteExpenseSlips(userId, expenseId),
+  // Money in that is not work keeps its own type (shared/jobTypes.ts), never a job type to pick.
+  keepOwnChoice: (userId, choice) => rememberOwnChoice(userId, {}, choice.jobType === OTHER_INCOME_TYPE ? { category: choice.category } : choice),
   dropJobFiles: (userId, jobId) => deleteJobFiles(userId, jobId),
   settleFixedSlips: (userId, items) => settleFixedCostSlips(userId, items),
   async deleteSheetRows(userId, rows) {
