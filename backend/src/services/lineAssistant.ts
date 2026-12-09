@@ -1,7 +1,7 @@
 import { isTalkMode, talkHello, type TalkMode } from '../../../shared/talkStyle.js';
 import { planTierOf, type PlanTier } from '../../../shared/plans.js';
 import { allExpenseCategories, guessExpenseCategory } from '../../../shared/expenseCategory.js';
-import { categorySaid, justSavedRecord, pointsBack, saidAboutIt, seesSlip, type SavedRef } from './lineSavedRecord.js';
+import { categorySaid, justSavedRecord, justWaitingCard, pointsBack, saidAboutIt, seesSlip, type SavedRef, type WaitingCard } from './lineSavedRecord.js';
 import { savedMark } from '../ai/crossChannel.js';
 import { rememberOwnChoice } from './lineOwnChoices.js';
 import { isPhaseOneFeatureAvailable } from '../../../shared/featureAvailability.js';
@@ -1221,6 +1221,8 @@ export interface LineAssistantDependencies {
   rememberOwnChoice?: typeof rememberOwnChoice;
   /** Sets the category of an expense just saved (ai/lineBridge.ts lineEditSavedExpense); tests replace it. */
   editSavedExpense?: (user: UserRow, expenseId: string, fields: { category: string }) => Promise<unknown | null>;
+  /** Whether a card shown earlier still waits (ai/lineBridge.ts lineCardWaiting); tests replace it. */
+  cardWaiting?: (user: UserRow, cardId: string) => Promise<boolean>;
   classifyMessage?: typeof classifyMessage;
   listVaultFiles?: typeof listVaultFiles;
   findLineDocuments?: typeof findLineDocuments;
@@ -1452,6 +1454,23 @@ async function savedRecordTurn(user: UserRow, text: string, saved: SavedRef, dra
   const edit = dependencies.editSavedExpense ?? (async (u: UserRow, id: string, fields: { category: string }) => (await import('../ai/lineBridge.js')).lineEditSavedExpense(u, id, fields));
   if (!(await edit(user, record.id, { category }))) return null;
   return answer('แก้หมวดให้แล้วครับ', [...facts, `หมวด: ${was} → ${category}`]);
+}
+
+/**
+ * A word about the card just shown and still waiting ("อันนี้ค่าไรรู้ป่าว" after a slip with no bank QR, owner 2026-12-10):
+ * what the card says, that it is not saved yet, and which button does what. Rules only; nothing is changed.
+ */
+function waitingCardTurn(text: string, card: WaitingCard): { messages: LineMessage[]; text: string } {
+  const name = card.facts['รายการ'] ?? card.facts['งาน'] ?? card.facts['รายรับ'];
+  const amount = card.facts['จำนวนเงิน'] ?? card.facts['มูลค่า'] ?? card.facts['รับแล้ว'];
+  const was = card.facts['หมวดหมู่'];
+  const facts = [name ? `รายการ: ${name}` : null, amount ? `ยอด: ${amount}` : null, was ? `หมวด: ${was}` : null].filter(Boolean);
+  const named = categorySaid(text);
+  const next = named && was && named !== was
+    ? `ถ้าจะเปลี่ยนเป็นหมวด ${named} กด แก้ไข บนการ์ดแล้วเลือกหมวดนี้ได้เลยครับ`
+    : 'ถ้าถูกต้อง กด ยืนยัน บนการ์ดได้เลยครับ ถ้าต้องเปลี่ยนยอดหรือหมวด กด แก้ไข';
+  const body = ['รายการนี้ยังรอยืนยันอยู่ครับ ยังไม่ได้บันทึก', ...facts, next].join('\n');
+  return { messages: [{ type: 'text', text: body } as LineMessage], text: `${body}\n${card.mark}` };
 }
 
 const HELLO = /^(?:สวัสดี|หวัดดี|ดีครับ|ดีค่ะ|ดีคับ|ดีจ้า|ดีงับ|ดีจ้ะ|ดี|hello|hi|hey|ฮัลโหล|หวัด|ทัก|อรุณสวัสดิ์|ทักทาย)(?:\s*(?:ครับ|คับ|ค่ะ|คะ|จ้า|จ้ะ|งับ|ฮะ|นะ|น้า|เลขา|เลขากระรอก|น้อง|น้องกระรอก|กระรอก|ครับผม))*\s*[!！.~😊🙏👋]*$/iu;
@@ -1775,6 +1794,19 @@ async function handleAssistantMessageInner(
       return settled.messages;
     }
   }
+  // The same about a card just shown and still waiting: what it says, never a new record.
+  const waitingCard = savedRef ? null : justWaitingCard(recentHistory);
+  const aboutWaiting = Boolean(waitingCard && !draftAsking && pointsBack(trimmed));
+  if (waitingCard && aboutWaiting) {
+    const still = await (dependencies.cardWaiting ?? (async (u: UserRow, id: string) => (await import('../ai/lineBridge.js')).lineCardWaiting(u, id)))(user, waitingCard.id)
+      .catch(() => { console.error('line-assistant: a waiting card was not checked'); return false; });
+    if (still) {
+      const told = waitingCardTurn(trimmed, waitingCard);
+      try { await saveChatHistory(user, trimmed.slice(0, 200), told.text.slice(0, 1000)); }
+      catch { console.error('line-assistant: chat history not saved'); }
+      return told.messages;
+    }
+  }
   const freshRecord = parseLineQuickDraft(trimmed) ?? parseLineJobRequest(trimmed);
   const questions = questionContext(user);
   const jobNewest = !storedExpenseDraft || !pendingExpenseDraft || (storedDraft?.createdAt || '') >= (storedExpenseDraft.createdAt || '');
@@ -1787,7 +1819,7 @@ async function handleAssistantMessageInner(
     if (answer) return continueExpenseDraft(user, { ...pendingExpenseDraft, ...answer }, false, dependencies);
   }
   // About the record just saved and not settled above: เลขา answers it, with that record's id in the history.
-  const quickDraft = aboutSaved ? null : parseLineQuickDraft(trimmed, { pendingJob: pendingDraft, pendingExpense: pendingExpenseDraft }) ?? parseLineJobRequest(trimmed);
+  const quickDraft = aboutSaved || aboutWaiting ? null : parseLineQuickDraft(trimmed, { pendingJob: pendingDraft, pendingExpense: pendingExpenseDraft }) ?? parseLineJobRequest(trimmed);
   if (!quickDraft) {
     let question = explicitLineAiText(trimmed) ?? trimmed;
     // เลขา's questions, asked one at a time (lineAiQuestions.ts): the next one with no model; after the last, all the

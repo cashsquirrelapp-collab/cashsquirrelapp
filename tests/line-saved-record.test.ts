@@ -1,7 +1,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { categorySaid, justSavedRecord, pointsBack, saidAboutIt, seesSlip } from '../backend/src/services/lineSavedRecord';
-import { lineSavedHistoryText, savedMark } from '../backend/src/ai/crossChannel';
+import { categorySaid, justSavedRecord, justWaitingCard, pointsBack, saidAboutIt, seesSlip } from '../backend/src/services/lineSavedRecord';
+import { lineHistoryText, lineSavedHistoryText, savedMark } from '../backend/src/ai/crossChannel';
 import { handleAssistantMessage, type LineAssistantDependencies, type UserRow } from '../backend/src/services/lineAssistant';
 
 // Owner, 2026-12-10, LINE screenshots: a slip of ฿35 was saved as อาหาร, then "อันนี้กูไปตลาดมาจ่ายค่าอาหารไป" was read as a new
@@ -150,4 +150,58 @@ test('the edit runs เลขา\'s own edit tool and confirms it at once: only 
   assert.deepEqual(kept, [{ category: 'คอร์สเรียน' }]);
   // Another account's record is never touched.
   assert.equal(await lineEditSavedExpense({ user_id: 'someone-else' } as UserRow, SLIP_ID, { category: 'อาหาร/รับรองลูกค้า' }, { db }), null);
+});
+
+// Owner, 2026-12-10, the next screenshot: a slip with no bank QR left its card waiting (฿28.89, ค่าบริการ/สาธารณูปโภค), then
+// "อันนี้ค่าไรรู้ป่าว" was answered "รูปปลิวซะงั้น ... เลขาไม่เห็นรูป". The history's mark said only "บันทึกรายจ่าย".
+const slipCard = { kind: 'confirm', id: 'p-wait-1', title: 'เพิ่มรายจ่าย', changes: [
+  { label: 'รายการ', value: 'แพ็กเกจเน็ตตัวอย่าง' }, { label: 'จำนวนเงิน', value: '฿28.89' }, { label: 'ตรวจสลิป', value: 'ไม่พบ QR ตรวจสอบ' },
+  { label: 'หมวดหมู่', value: 'ค่าบริการ/สาธารณูปโภค' }, { label: 'วันที่', value: '9 ธ.ค. 2569' }] };
+const waitingTurn = lineHistoryText('อ่านสลิปแล้ว แต่ตรวจเบื้องต้นพบจุดน่าสงสัย ตรวจรายละเอียดบนการ์ดก่อนยืนยันนะครับ', [slipCard]);
+
+test('LINE keeps what a waiting card says and its id, and finds the one card the last answer left waiting', () => {
+  assert.match(waitingTurn, /\n\[การ์ดรอยืนยัน: เพิ่มรายจ่าย · รายการ: แพ็กเกจเน็ตตัวอย่าง · จำนวนเงิน: ฿28\.89 · หมวดหมู่: ค่าบริการ\/สาธารณูปโภค · card_id=p-wait-1\]$/);
+  assert.doesNotMatch(waitingTurn, /ตรวจสลิป|วันที่/);
+  const found = justWaitingCard([{ role: 'user', text: '[ส่งไฟล์] รูปจาก LINE' }, { role: 'assistant', text: waitingTurn }]);
+  assert.equal(found?.id, 'p-wait-1');
+  assert.equal(found?.facts['จำนวนเงิน'], '฿28.89');
+  // Two cards, a saved record beside it, or a later word: none.
+  assert.equal(justWaitingCard([{ role: 'assistant', text: lineHistoryText('สองใบ', [slipCard, { ...slipCard, id: 'p-wait-2' }]) }]), null);
+  assert.equal(justWaitingCard([{ role: 'assistant', text: `${waitingTurn}\n${slipTurn()}` }]), null);
+  assert.equal(justSavedRecord([{ role: 'assistant', text: `${waitingTurn}\n${slipTurn()}` }]), null);
+  assert.equal(justWaitingCard([{ role: 'assistant', text: waitingTurn }, { role: 'user', text: 'โอเค' }]), null);
+});
+
+function waitingChat(still = true) {
+  const chat = lineChat();
+  (chat.user.notif_settings as any).chatHistory = [{ role: 'user', text: '[ส่งไฟล์] รูปจาก LINE' }, { role: 'assistant', text: waitingTurn }];
+  const checked: string[] = [];
+  const deps = { ...chat.deps, async cardWaiting(_u: UserRow, id: string) { checked.push(id); return still; } } as LineAssistantDependencies;
+  return { ...chat, deps, checked };
+}
+
+test('LINE: "อันนี้ค่าไรรู้ป่าว" about a card still waiting gets what it says and which button does what; nothing saved', async () => {
+  const chat = waitingChat();
+  const said = textOf(await handleAssistantMessage('Uline', 'อันนี้ค่าไรรู้ป่าว', 'op-w1', chat.deps));
+  assert.match(said, /รายการนี้ยังรอยืนยันอยู่ครับ ยังไม่ได้บันทึก/);
+  assert.match(said, /รายการ: แพ็กเกจเน็ตตัวอย่าง\nยอด: ฿28\.89\nหมวด: ค่าบริการ\/สาธารณูปโภค/);
+  assert.match(said, /กด ยืนยัน บนการ์ด/);
+  assert.doesNotMatch(said, /ไม่เห็นรูป|เท่าไหร่|กี่บาท/);
+  assert.deepEqual(chat.checked, ['p-wait-1']);
+  assert.deepEqual(chat.calls.asked, []);
+  assert.deepEqual(chat.calls.drafts, []);
+  assert.deepEqual(chat.calls.persisted, []);
+  // A category named for it says how to change it on the card; "นี่ไง" gets the same facts.
+  const food = waitingChat();
+  assert.match(textOf(await handleAssistantMessage('Uline', 'อันนี้ค่าอาหารนะ', 'op-w2', food.deps)), /ถ้าจะเปลี่ยนเป็นหมวด อาหาร\/รับรองลูกค้า กด แก้ไข บนการ์ด/);
+  assert.deepEqual(food.calls.edited, []);
+  assert.match(textOf(await handleAssistantMessage('Uline', 'นี่ไง', 'op-w3', waitingChat().deps)), /ยอด: ฿28\.89/);
+});
+
+test('LINE: a card no longer waiting goes to เลขา with what it said, never a new expense', async () => {
+  const chat = waitingChat(false);
+  await handleAssistantMessage('Uline', 'อันนี้ค่าอาหารนะ', 'op-w4', chat.deps);
+  assert.deepEqual(chat.calls.asked, ['อันนี้ค่าอาหารนะ']);
+  assert.deepEqual(chat.calls.drafts, []);
+  assert.deepEqual(chat.calls.persisted, []);
 });

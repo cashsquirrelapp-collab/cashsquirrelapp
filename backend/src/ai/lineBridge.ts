@@ -198,6 +198,12 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
   }
 }
 
+/** The card is still waiting for this account (not confirmed, cancelled or expired). */
+export async function lineCardWaiting(user: UserRow, cardId: string, deps: { db?: AssistantDb } = {}): Promise<boolean> {
+  const db = deps.db ?? supabaseAssistantDb;
+  return Boolean(await db.getProposal?.(user.user_id, cardId));
+}
+
 /**
  * The category of an expense LINE has just saved, set from what the person says it was (owner, 2026-12-10: "อันนี้กูไป
  * ตลาดมาจ่ายค่าอาหารไป" about a slip saved a moment ago). The same edit tool and checks as เลขา's edit card, confirmed at once

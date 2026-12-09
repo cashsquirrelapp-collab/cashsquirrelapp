@@ -14,7 +14,7 @@ const MAX_TURN_CHARS = 600;
 export interface ChannelTurn {
   role: 'user' | 'assistant';
   text: string;
-  cards?: { kind: string; id?: string; title?: string; text?: string; questions?: { text: string }[] }[];
+  cards?: { kind: string; id?: string; title?: string; text?: string; questions?: { text: string }[]; changes?: { label: string; value: string }[] }[];
   attachment?: { name: string; files?: { name: string }[] } | null;
 }
 
@@ -42,9 +42,23 @@ export function turnText(turn: ChannelTurn): string {
   return `${memo ? `[อ่านจากไฟล์ที่แนบ: ${memo}]\n` : ''}${turn.text}${file}${asked}${cards}`;
 }
 
+// What a waiting card says, in LINE's mark of it (owner, 2026-12-10, a screenshot: a slip with no bank QR left its card
+// waiting, then "อันนี้ค่าไรรู้ป่าว" was answered "รูปปลิวซะงั้น ... เลขาไม่เห็นรูป": the mark said only "บันทึกรายจ่าย").
+const CARD_FACTS = ['รายการ', 'งาน', 'รายรับ', 'จำนวนเงิน', 'มูลค่า', 'รับแล้ว', 'หมวดหมู่'];
+const markPart = (text: string) => text.replace(/[\[\]\n·=]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+/** LINE's mark of a card shown and waiting: its title, what it says (รายการ, จำนวนเงิน, หมวดหมู่) and its id. */
+export function waitingMark(card: NonNullable<ChannelTurn['cards']>[number]): string {
+  const facts = CARD_FACTS.flatMap(label => {
+    const value = card.changes?.find(change => change.label === label)?.value;
+    return value ? [`${label}: ${markPart(value)}`] : [];
+  });
+  const id = card.id && /^[\w-]{1,128}$/.test(card.id) ? `card_id=${card.id}` : null;
+  return `[การ์ดรอยืนยัน: ${[markPart(card.title ?? 'รายการ'), ...facts, id].filter(Boolean).join(' · ')}]`;
+}
 /** What LINE keeps of an answer in its short history: the text, its questions and any card waiting there. */
 export function lineHistoryText(text: string, cards: ChannelTurn['cards'] = []): string {
-  return turnText({ role: 'assistant', text, cards: cards.filter(card => card.kind === 'questions' || card.kind === 'confirm') });
+  const waiting = cards.filter(card => card.kind === 'confirm').map(card => `\n${waitingMark(card)}`).join('');
+  return `${turnText({ role: 'assistant', text, cards: cards.filter(card => card.kind === 'questions') })}${waiting}`;
 }
 
 // A record already saved, marked in LINE's short history (owner, 2026-12-09, a screenshot: a slip answered "บันทึกเรียบร้อย!"

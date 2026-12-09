@@ -66,7 +66,7 @@ test('cross-channel: a card counts only while it still waits; LINE keeps its mar
   assert.match(carried!.turns[1].text, /\n\[การ์ดรอยืนยัน: เพิ่มงาน ตัดคลิป\]$/);
   // LINE's short history is text only: the mark has no id, so any card still waiting for the account counts.
   const line = [{ role: 'user' as const, text: 'เพิ่มงานตัดคลิป 2,000' }, { role: 'assistant' as const, text: lineHistoryText(card.text, card.cards) }];
-  assert.equal(line[1].text, 'เตรียมรายการไว้แล้วครับ หากต้องการแก้ไขแจ้งได้เลย\n[การ์ดรอยืนยัน: เพิ่มงาน ตัดคลิป]');
+  assert.equal(line[1].text, 'เตรียมรายการไว้แล้วครับ หากต้องการแก้ไขแจ้งได้เลย\n[การ์ดรอยืนยัน: เพิ่มงาน ตัดคลิป · card_id=p_1]');
   assert.equal(leftUnfinished(line, new Set()), false);
   assert.equal(leftUnfinished(line, new Set(['p_1'])), true);
 });

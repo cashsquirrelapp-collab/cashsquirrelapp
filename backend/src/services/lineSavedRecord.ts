@@ -9,11 +9,33 @@ import { guessExpenseCategory } from '../../../shared/expenseCategory.js';
 export type SavedRef = { kind: 'expense' | 'job'; id: string };
 
 const MARK = /\[(?:บันทึกแล้ว|บันทึกไว้ก่อนแล้ว):[^\]]*?(expense_id|job_id)=([\w-]{1,128})\]/g;
+const WAITING = /\[การ์ดรอยืนยัน: [^\]]*\]/;
+const SAVED = /\[(?:บันทึกแล้ว|บันทึกไว้ก่อนแล้ว):/;
+
+// A card shown and still waiting (owner, 2026-12-10, a screenshot: a slip with no bank QR left its card waiting, then
+// "อันนี้ค่าไรรู้ป่าว" was answered "รูปปลิวซะงั้น ... เลขาไม่เห็นรูป"). LINE's mark of it carries what it says (crossChannel.ts
+// waitingMark): "[การ์ดรอยืนยัน: เพิ่มรายจ่าย · รายการ: … · จำนวนเงิน: ฿28.89 · หมวดหมู่: … · card_id=…]".
+export type WaitingCard = { id: string; title: string; facts: Record<string, string>; mark: string };
+
+/** The one card the last answer in the short history left waiting, or null when it left none, several, or saved one too. */
+export function justWaitingCard(history: { role: string; text: string }[] | undefined): WaitingCard | null {
+  const last = history?.at(-1);
+  if (!last || last.role !== 'assistant' || typeof last.text !== 'string' || SAVED.test(last.text)) return null;
+  const marks = [...last.text.matchAll(new RegExp(WAITING.source, 'g'))].map(match => match[0]);
+  if (marks.length !== 1) return null;
+  const [title, ...parts] = marks[0].slice('[การ์ดรอยืนยัน: '.length, -1).split(' · ');
+  const id = parts.find(part => part.startsWith('card_id='))?.slice('card_id='.length);
+  if (!id || !/^[\w-]{1,128}$/.test(id)) return null;
+  const facts: Record<string, string> = {};
+  for (const part of parts) { const at = part.indexOf(': '); if (at > 0) facts[part.slice(0, at)] = part.slice(at + 2); }
+  return { id, title, facts, mark: marks[0] };
+}
 
 /** The one record the last answer in the short history saved, or found saved before; null when it saved none or several. */
 export function justSavedRecord(history: { role: string; text: string }[] | undefined): SavedRef | null {
   const last = history?.at(-1);
-  if (!last || last.role !== 'assistant' || typeof last.text !== 'string') return null;
+  // A card left waiting beside it makes "อันนี้" either one: not settled here.
+  if (!last || last.role !== 'assistant' || typeof last.text !== 'string' || WAITING.test(last.text)) return null;
   const found = [...last.text.matchAll(MARK)].map(match => ({ kind: match[1] === 'job_id' ? 'job' as const : 'expense' as const, id: match[2] }));
   return new Set(found.map(ref => `${ref.kind}:${ref.id}`)).size === 1 ? found[0] : null;
 }
