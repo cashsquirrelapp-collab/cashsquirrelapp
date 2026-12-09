@@ -7,7 +7,7 @@ import { KsIcon, type KsIconName } from '../mobile/icons';
 import { SkeletonBlock } from '../../components/ui/AppLoadingSkeleton';
 import { formatCurrency } from '../../utils';
 import { billingPeriodChips, billingPeriodLabels, featureLabels, personaLabels, planLabels } from './adminLabels';
-import { payersIn, shownBillingPeriods } from './adminBillingPeriodList';
+import { payersIn, percentOf, shownBillingPeriods } from './adminBillingPeriodList';
 import type { Confirm } from './groupUi';
 
 // The admin dashboard on phones, in the phone app's own design (owner, 2026-10-22: "อิงตามแบบมือถือ
@@ -398,16 +398,19 @@ export default function AdminDashboardPhone({
           // Paying members by the round they pay in (owner, 2026-12-09); tap a round to see who.
           const counts = totals.billingPeriods;
           const people = period ? payersIn(data.accounts, period) : [];
+          const paying = shownBillingPeriods(counts).reduce((sum, key) => sum + counts[key].pro + counts[key].plus, 0);
           return (
             <>
               <div className="ksm-group-title"><h3>{copy('สมาชิกที่จ่ายเงิน แยกตามรอบ', 'Paying members by period')}</h3></div>
+              <p className="ksm-count ksm-admin-count" data-testid="billing-periods-summary">{copy(`จ่ายอยู่ ${paying.toLocaleString(locale)} คน จาก ${totals.accounts.toLocaleString(locale)} บัญชีที่สมัคร (${percentOf(paying, totals.accounts, locale)})`, `${paying} paying of ${totals.accounts} signed up (${percentOf(paying, totals.accounts, locale)})`)}</p>
               <div className="ksm-panel ksm-admin-personas" data-testid="admin-billing-periods">
                 {shownBillingPeriods(counts).map(key => {
                   const count = counts[key].pro + counts[key].plus;
                   return (
                     <button key={key} type="button" aria-expanded={period === key} data-testid={`billing-period-${key}`} onClick={() => setPeriod(period === key ? null : key)}
                       aria-label={`${billingPeriodLabels[key][lang]} ${count} ${copy('คน', 'members')}`}>
-                      <span className="ksm-grow"><b>{billingPeriodLabels[key][lang]}</b><small>Pro {counts[key].pro.toLocaleString(locale)} · Plus {counts[key].plus.toLocaleString(locale)}</small></span>
+                      <span className="ksm-grow"><b>{billingPeriodLabels[key][lang]}</b><small>Pro {counts[key].pro.toLocaleString(locale)} · Plus {counts[key].plus.toLocaleString(locale)}</small>
+                        <small data-testid={`billing-period-${key}-share`} style={{ display: 'block', marginTop: 2 }}>{copy(`${percentOf(count, paying, locale)} ของคนที่จ่าย · ${percentOf(count, totals.accounts, locale)} ของคนที่สมัคร`, `${percentOf(count, paying, locale)} of payers · ${percentOf(count, totals.accounts, locale)} of sign-ups`)}</small></span>
                       <span className="ksm-admin-side"><strong>{count.toLocaleString(locale)}</strong><small>{copy('คน', 'members')}</small></span>
                       <span aria-hidden="true" style={{ display: 'inline-flex', transform: period === key ? 'rotate(90deg)' : undefined, transition: 'transform .2s' }}><KsIcon name="chevron" size={16} /></span>
                     </button>

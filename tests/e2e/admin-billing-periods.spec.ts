@@ -23,7 +23,7 @@ const person = (n: number, name: string, planStatus: AdminAnalyticsAccount['plan
 const analytics: AdminAnalyticsSummary = {
   range: 30, fromDate: '2026-11-10', toDate: '2026-12-09', generatedAt: '2026-12-09T04:00:00Z',
   totals: {
-    accounts: 6, newAccounts: 6, activeUsers: 6, previousActiveUsers: 0, pageViews: 120, proAccounts: 4, paidProAccounts: 4, trialAccounts: 0,
+    accounts: 75, newAccounts: 6, activeUsers: 6, previousActiveUsers: 0, pageViews: 120, proAccounts: 4, paidProAccounts: 4, trialAccounts: 0,
     freeAccounts: 1, revenue: 0, previousRevenue: 0, paymentCount: 0, conversionRate: 0, averageRevenuePerPayer: 0,
     billingPeriods: { month: { pro: 1, plus: 1 }, quarter: { pro: 0, plus: 1 }, halfYear: { pro: 0, plus: 0 }, year: { pro: 2, plus: 0 }, other: { pro: 0, plus: 0 } },
   },
@@ -63,7 +63,13 @@ test('computers: the overview counts monthly, 3-month and yearly payers, lists w
   const panel = page.getByTestId('admin-billing-periods');
   await expect(panel).toBeVisible();
   await expect(panel.getByRole('heading', { name: 'สมาชิกที่จ่ายเงิน แยกตามรอบที่จ่าย' })).toBeVisible();
-  await expect(panel).toContainText('ตอนนี้ 5 คน');
+  // Against everyone who pays and everyone who signed up (owner: "75 คน มีคนสมัคร 1 คน คิดเป็นกี่เปอร์เซ็นต์ใน 75 คน").
+  await expect(panel.getByTestId('billing-periods-summary')).toContainText('จ่ายอยู่ 5 คน จาก 75 บัญชีที่สมัคร (6.7%)');
+  await expect(panel.getByTestId('billing-period-month-share')).toContainText('40% ของคนที่จ่าย');
+  await expect(panel.getByTestId('billing-period-month-share')).toContainText('2.7% ของคนที่สมัคร (75 บัญชี)');
+  await expect(panel.getByTestId('billing-period-quarter-share')).toContainText('20% ของคนที่จ่าย');
+  await expect(panel.getByTestId('billing-period-quarter-share')).toContainText('1.3% ของคนที่สมัคร');
+  await expect(panel.getByTestId('billing-period-year-share')).toContainText('40% ของคนที่จ่าย');
   await expect(panel.getByTestId('billing-period-month')).toContainText('รายเดือน');
   await expect(panel.getByTestId('billing-period-month')).toContainText('2 คน');
   await expect(panel.getByTestId('billing-period-month')).toContainText('Pro 1 · Plus 1');
@@ -111,6 +117,9 @@ test('phones: the same counts in the phone design, a tap lists who, and the acco
   await expect(panel.getByTestId('billing-period-quarter')).toContainText('1');
   await expect(panel.getByTestId('billing-period-year')).toContainText('2');
   await expect(panel.getByTestId('billing-period-other')).toHaveCount(0);
+  await expect(page.getByTestId('billing-periods-summary')).toContainText('จ่ายอยู่ 5 คน จาก 75 บัญชีที่สมัคร (6.7%)');
+  await expect(panel.getByTestId('billing-period-month-share')).toContainText('40% ของคนที่จ่าย · 2.7% ของคนที่สมัคร');
+  await expect(panel.getByTestId('billing-period-quarter-share')).toContainText('20% ของคนที่จ่าย · 1.3% ของคนที่สมัคร');
 
   await panel.getByTestId('billing-period-month').click();
   await expect(panel.getByTestId('billing-period-month')).toHaveAttribute('aria-expanded', 'true');
@@ -118,7 +127,15 @@ test('phones: the same counts in the phone design, a tap lists who, and the acco
   await expect(ton).toBeVisible();
   await expect(page.getByRole('button', { name: /เปิดรายละเอียดบัญชี แพร คอนเทนต์/ })).toBeVisible();
   await hideTips(page);
+  // Checked at rest at the top: the header card folds as the page scrolls, and words pass under it while it moves.
+  await page.evaluate(() => document.getElementById('main-content')?.scrollTo({ top: 0 }));
+  await page.waitForTimeout(400);
   expect(await textOverlapIssues(page)).toEqual([]);
+  // And with the panel in the middle of the screen, at rest. The folded header card then sits over the figures above, as
+  // it always has; only that card is left out.
+  await page.evaluate(() => document.querySelector('[data-testid=admin-billing-periods]')?.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(600);
+  expect((await textOverlapIssues(page)).filter(issue => !issue.a.startsWith('รายได้ Pro ·'))).toEqual([]);
   const widths = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, viewport: innerWidth }));
   expect(widths.page).toBeLessThanOrEqual(widths.viewport);
   await panel.scrollIntoViewIfNeeded();

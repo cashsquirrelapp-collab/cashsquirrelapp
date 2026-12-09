@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { billingPeriodsOf, type PeriodAccount, type PeriodCycleRow, type PeriodOrderRow } from '../backend/src/services/adminBillingPeriods.js';
-import { payersIn, shownBillingPeriods } from '../frontend/src/features/groups/adminBillingPeriodList.js';
+import { payersIn, percentOf, shownBillingPeriods } from '../frontend/src/features/groups/adminBillingPeriodList.js';
 import type { AdminAnalyticsAccount } from '../shared/adminAnalytics.js';
 
 // Paying members by round (owner, 2026-12-09: "ใครจ่ายรายปีกี่คน จ่ายรายเดือนกี่คน จ่าย 3 เดือนกี่คน").
@@ -81,4 +81,13 @@ test('the page always shows a month, 3 months and a year, and 6 months or an adm
     ({ userId, displayName: userId, billingPeriod, currentPeriodEnd }) as AdminAnalyticsAccount;
   const people = payersIn([account('b', 'year', later(200)), account('a', 'year', later(20)), account('c', 'month', later(5))], 'year');
   assert.deepEqual(people.map(item => item.userId), ['a', 'b']);
+});
+
+test('each round reads as a percent of everyone who pays and of everyone who signed up', () => {
+  assert.equal(percentOf(1, 75), '1.3%');
+  assert.equal(percentOf(2, 75), '2.7%');
+  assert.equal(percentOf(2, 5), '40%');
+  assert.equal(percentOf(5, 5), '100%');
+  assert.equal(percentOf(0, 75), '0%');
+  assert.equal(percentOf(3, 0), '0%');
 });

@@ -475,7 +475,7 @@ export default function AdminDashboard({ userId, level = 'owner', triggerConfirm
                 <KpiCard label={copy('สมาชิก Pro', 'Pro members')} value={data.totals.proAccounts.toLocaleString(locale)} detail={copy(`${data.totals.paidProAccounts} จ่ายเอง · ${data.totals.proAccounts - data.totals.paidProAccounts} แอดมินให้`, `${data.totals.paidProAccounts} paid · ${data.totals.proAccounts - data.totals.paidProAccounts} granted`)} />
                 <KpiCard label={copy('สมัครใหม่ในช่วงนี้', 'New registrations')} value={data.totals.newAccounts.toLocaleString(locale)} detail={copy(`${range} วันล่าสุด · ${data.totals.trialAccounts} บัญชีกำลังทดลอง`, `Last ${range} days · ${data.totals.trialAccounts} in trial`)} />
               </div>
-              {data.totals.billingPeriods && <AdminBillingPeriods counts={data.totals.billingPeriods} accounts={data.accounts} language={language} />}
+              {data.totals.billingPeriods && <AdminBillingPeriods counts={data.totals.billingPeriods} accounts={data.accounts} registered={data.totals.accounts} language={language} />}
 
               <div className="grid gap-4 xl:grid-cols-[1.55fr_0.85fr]">
                 <section className={`${surface} p-5 sm:p-6`}>
