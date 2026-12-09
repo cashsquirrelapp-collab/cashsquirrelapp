@@ -28,14 +28,14 @@ for (const size of [{ name: 'computer', width: 1440, height: 900 }, { name: 'pho
 
     await banner.getByRole('button', { name: 'เฉพาะที่จำเป็น' }).click();
     await expect(banner).toHaveCount(0);
-    expect(JSON.parse((await page.evaluate(() => localStorage.getItem('krarok_cookie_consent')))!)).toMatchObject({ v: 1, stats: false });
+    expect(JSON.parse((await page.evaluate(() => localStorage.getItem('krarok_cookie_consent')))!)).toMatchObject({ v: 2, stats: false, ads: false });
     await page.reload();
     await expect(page.locator('.ck-banner')).toHaveCount(0);
 
     await page.getByRole('button', { name: 'ตั้งค่าคุกกี้' }).click();
     await expect(page.getByRole('dialog', { name: 'เว็บไซต์นี้ใช้คุกกี้' })).toBeVisible();
     await page.getByRole('button', { name: 'ยอมรับทั้งหมด' }).click();
-    expect(JSON.parse((await page.evaluate(() => localStorage.getItem('krarok_cookie_consent')))!)).toMatchObject({ v: 1, stats: true });
+    expect(JSON.parse((await page.evaluate(() => localStorage.getItem('krarok_cookie_consent')))!)).toMatchObject({ v: 2, stats: true, ads: true });
   });
 }
 

@@ -140,6 +140,7 @@ import { TermsGate } from './TermsGate';
 import { useConsents } from '../services/consent';
 import { asksTerms } from '../../../shared/consents';
 import { usageStatsAllowed, readCookieConsent, COOKIE_CHOICE_EVENT } from '../services/cookieConsent';
+import { trackAdEvent, trackNewAccount } from '../services/metaPixel';
 import { buildBriefing } from '../../../shared/briefing';
 import { currentCash } from '../../../shared/cashBalance';
 import { Mascot } from '../components/mascot/Mascot';
@@ -1483,6 +1484,12 @@ export default function App() {
     setIsProPromoOpen(false);
   }, [billingUserId]);
 
+  // Facebook ads (shared/ads.ts): an account made in the last 30 minutes is told once, when ad cookies are allowed.
+  React.useEffect(() => {
+    const user = session?.user;
+    if (user?.id && !session?.isGuest) trackNewAccount({ id: user.id, created_at: user.created_at });
+  }, [session?.user?.id, session?.user?.created_at, session?.isGuest]);
+
   // The free trial after signup (shared/trial.ts: 3 days for accounts created from 25 Oct 2569, 14 before), based on
   // the account's real creation date from Supabase Auth (not something the client can fake). No Stripe needed.
   const trialEndsAt = React.useMemo(() => {
@@ -2032,6 +2039,8 @@ export default function App() {
               // play here (an account or screen without the corner squirrel) does the message come, after a moment.
               birthAfterPayRef.current = true;
               paidTierRef.current = nextSubscription.plan === 'admin_grant' ? 'pro' : paidTierOfPlan(nextSubscription.plan);
+              // Facebook ads (shared/ads.ts): a plan paid here, once ad cookies are allowed; the server checks it is paid.
+              if (nextSubscription.plan !== 'admin_grant') void trackAdEvent('Subscribe', userId, paidTierRef.current);
               if (pendingAlertShown) setDialog(prev => ({ ...prev, isOpen: false }));
               window.setTimeout(() => {
                 if (birthAfterPayRef.current && billingUserRef.current === userId) triggerAlert(tr("สมัครสมาชิกสำเร็จ!"), paidTierRef.current === 'plus' ? tr("เปิดสิทธิ์ Plus ให้บัญชีนี้แล้ว ขอบคุณที่สนับสนุนกระรอกตุนเงินนะครับ!") : tr("เปิดสิทธิ์ Pro ให้บัญชีนี้แล้ว ขอบคุณที่สนับสนุนกระรอกตุนเงินนะครับ!"));
