@@ -8,8 +8,9 @@ import type { PaidTier } from './plans.js';
 // The Pixel ID is not a secret: every page that loads the Pixel shows it. The Conversions API token is one (the Worker
 // secret META_CAPI_TOKEN, set by the owner); without it only the browser sends.
 
-/** The Pixel's ID. Empty: no Pixel, no ad cookies, and the cookie banner keeps its words. */
-export const META_PIXEL_ID = '';
+/** The Pixel's ID: the Pixel "krarok.com" made in the owner's Meta Events Manager, switched on 2026-12-10 (owner:
+ *  "เชื่อมทุกอย่าง ... เซตค่าให้มันหมด"). Empty would mean no Pixel, no ad cookies, and the cookie banner's old words. */
+export const META_PIXEL_ID = '1135732102628587';
 
 /** The two moments the server also tells Meta about: an account made, and a plan paid. (The landing's LINE button sends
  *  a browser-only Lead, frontend/src/services/metaPixel.ts.) */

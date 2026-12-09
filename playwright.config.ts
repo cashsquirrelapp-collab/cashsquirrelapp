@@ -15,7 +15,9 @@ export default defineConfig({
  // Every test starts with the cookie choice made (tests/e2e/cookie-consent.spec.ts clears it to test the banner).
  use:{baseURL,viewport:{width:1365,height:900},trace:'retain-on-failure',launchOptions:executablePath?{executablePath}:undefined,
   storageState:{cookies:[],origins:[{origin:baseURL,localStorage:[
-   {name:'krarok_cookie_consent',value:JSON.stringify({v:1,stats:true,at:'2026-11-02T00:00:00.000Z'})},
+   // Version 2 since the Pixel went on (2026-12-10): statistics on, Meta's ad cookies off, so no test loads the Pixel and
+   // the landing does not ask again (it asks version-1 choices again, features/marketing/LandingPage.tsx).
+   {name:'krarok_cookie_consent',value:JSON.stringify({v:2,stats:true,ads:false,at:'2026-12-10T00:00:00.000Z'})},
    {name:'krarok_consent',value:JSON.stringify(agreed)},
   ]}]}},
  webServer:{command:'npm start',url:baseURL,reuseExistingServer:!process.env.CI,env:{APP_URL:'https://cash-squirrel.test',PORT:port,HOST:'127.0.0.1'}},

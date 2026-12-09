@@ -19,7 +19,9 @@ for (const size of [{ name: 'computer', width: 1440, height: 900 }, { name: 'pho
     await landing(page);
     const banner = page.getByRole('dialog', { name: 'เว็บไซต์นี้ใช้คุกกี้' });
     await expect(banner).toBeVisible();
-    await expect(banner).toContainText('ไม่มีคุกกี้โฆษณาหรือการติดตามข้ามเว็บไซต์');
+    // The Facebook Pixel is on since 2026-12-10: the banner names Meta's cookies, only with "ยอมรับทั้งหมด".
+    await expect(banner).toContainText('ข้อมูลการเงินในแอปไม่ถูกส่งให้ผู้ให้บริการโฆษณา');
+    await expect(banner).toContainText('ใช้คุกกี้ของ Meta เพื่อวัดผลโฆษณาของเราบน Facebook เฉพาะเมื่อคุณเลือก “ยอมรับทั้งหมด”');
     await expect(banner.getByRole('link', { name: 'นโยบายความเป็นส่วนตัว' })).toHaveAttribute('href', '/privacy');
     const box = await banner.boundingBox();
     expect(box && box.x >= 0 && box.x + box.width <= size.width && box.y + box.height <= size.height).toBeTruthy();

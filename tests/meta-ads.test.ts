@@ -17,14 +17,21 @@ const USER = '00000000-0000-4000-8000-0000000000ad';
 const EVENT = 'CompleteRegistration-0b9d3c1e-4f5a-4b6c-8d7e-9f0a1b2c3d4e';
 const NOW = Date.parse('2026-12-09T12:00:00Z');
 
-test('off by default: no Pixel ID in the repository yet, and the privacy page still says no ad cookies', () => {
-  assert.equal(META_PIXEL_ID, '');
-  assert.equal(pixelOn(), false);
-  assert.equal(pixelOn('1234567890123456'), true);
-  // Turning the Pixel on must come with the privacy page naming Meta's ad cookies (owner rule: legal pages follow what is in effect).
+test('on since 2026-12-10: the owner\'s Pixel, and the privacy page names Meta\'s ad cookies in both languages', () => {
+  assert.equal(META_PIXEL_ID, '1135732102628587');
+  assert.equal(pixelOn(), true);
+  assert.equal(pixelOn(''), false);
+  assert.equal(pixelOn('not-a-number'), false);
+  // The Pixel on must come with the privacy page naming Meta's ad cookies (owner rule: legal pages follow what is in effect).
   const privacy = readFileSync(new URL('../frontend/public/privacy.html', import.meta.url), 'utf8');
   if (!pixelOn()) assert.match(privacy, /เราไม่ใช้คุกกี้เพื่อการโฆษณา/);
-  else assert.match(privacy, /คุกกี้ของ Meta/);
+  else {
+    assert.match(privacy, /คุกกี้ของ Meta/);
+    assert.match(privacy, /Meta&rsquo;s cookies \(the Meta Pixel\)/);
+    assert.doesNotMatch(privacy, /เราไม่ใช้คุกกี้เพื่อการโฆษณา|We do not use advertising/);
+    // Only with "ยอมรับทั้งหมด", and financial data never goes to Meta.
+    assert.match(privacy, /ข้อมูลการเงินในแอปไม่ถูกส่งให้ Meta/);
+  }
 });
 
 test('the server copy: hashed email and account id, page path only, value in baht, token in the body', () => {
