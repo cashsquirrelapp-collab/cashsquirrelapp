@@ -1,4 +1,4 @@
-import type { AccountPersona, AccountPlanStatus } from '../../../../shared/adminAnalytics';
+import type { AccountPersona, AccountPlanStatus, BillingPeriodKey } from '../../../../shared/adminAnalytics';
 import type { UsageFeatureKey } from '../../../../shared/usageAnalytics';
 
 // Labels shared by the admin dashboard's computer/iPad and phone layouts: [Thai, English].
@@ -35,4 +35,21 @@ export const planLabels: Record<AccountPlanStatus, [string, string]> = {
   trial: ['กำลังทดลอง', 'Trial'],
   free: ['Free', 'Free'],
   expired: ['Pro หมดอายุ', 'Expired Pro'],
+};
+
+export const billingPeriodLabels: Record<BillingPeriodKey, [string, string]> = {
+  month: ['รายเดือน', 'Monthly'],
+  quarter: ['3 เดือน', '3 months'],
+  halfYear: ['6 เดือน', '6 months'],
+  year: ['รายปี', 'Yearly'],
+  other: ['แอดมินกำหนดวันหมดอายุ', 'End date set by an admin'],
+};
+
+/** One account's round, as a short line beside its plan. */
+export const billingPeriodChips: Record<BillingPeriodKey, [string, string]> = {
+  month: ['จ่ายรายเดือน', 'Pays monthly'],
+  quarter: ['จ่ายครั้งละ 3 เดือน', 'Pays every 3 months'],
+  halfYear: ['จ่ายครั้งละ 6 เดือน', 'Pays every 6 months'],
+  year: ['จ่ายรายปี', 'Pays yearly'],
+  other: ['แอดมินกำหนดวันหมดอายุ', 'End date set by an admin'],
 };

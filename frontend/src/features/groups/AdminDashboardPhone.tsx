@@ -1,12 +1,13 @@
 import { Fragment, lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { RefreshCw } from 'lucide-react';
-import type { AccountPersona, AccountPlanStatus, AdminAnalyticsAccount, AdminAnalyticsSummary, AnalyticsRange } from '../../../../shared/adminAnalytics';
+import type { AccountPersona, AccountPlanStatus, AdminAnalyticsAccount, AdminAnalyticsSummary, AnalyticsRange, BillingPeriodKey } from '../../../../shared/adminAnalytics';
 import { MobilePageHero } from '../mobile/MobilePageHero';
 import { MobileSheet } from '../mobile/MobileHome';
 import { KsIcon, type KsIconName } from '../mobile/icons';
 import { SkeletonBlock } from '../../components/ui/AppLoadingSkeleton';
 import { formatCurrency } from '../../utils';
-import { featureLabels, personaLabels, planLabels } from './adminLabels';
+import { billingPeriodChips, billingPeriodLabels, featureLabels, personaLabels, planLabels } from './adminLabels';
+import { payersIn, shownBillingPeriods } from './adminBillingPeriodList';
 import type { Confirm } from './groupUi';
 
 // The admin dashboard on phones, in the phone app's own design (owner, 2026-10-22: "อิงตามแบบมือถือ
@@ -98,6 +99,7 @@ export default function AdminDashboardPhone({
   const [query, setQuery] = useState('');
   const [plan, setPlan] = useState<AccountPlanStatus | 'all'>('all');
   const [persona, setPersona] = useState<AccountPersona | 'all'>('all');
+  const [period, setPeriod] = useState<BillingPeriodKey | null>(null);
 
   const go = (next: Page | null) => {
     setPage(next && !isOwner && OWNER_PAGES.includes(next) ? null : next);
@@ -392,6 +394,38 @@ export default function AdminDashboardPhone({
             <div className="ksm-metric"><small>{copy('อัตราเปลี่ยนเป็น Pro', 'Paid conversion')}</small><b>{percent(totals.conversionRate)}</b><p>{copy(`กำลังทดลอง ${totals.trialAccounts} บัญชี`, `${totals.trialAccounts} in trial`)}</p></div>
           </section>
         )}
+        {data && totals?.billingPeriods && (() => {
+          // Paying members by the round they pay in (owner, 2026-12-09); tap a round to see who.
+          const counts = totals.billingPeriods;
+          const people = period ? payersIn(data.accounts, period) : [];
+          return (
+            <>
+              <div className="ksm-group-title"><h3>{copy('สมาชิกที่จ่ายเงิน แยกตามรอบ', 'Paying members by period')}</h3></div>
+              <div className="ksm-panel ksm-admin-personas" data-testid="admin-billing-periods">
+                {shownBillingPeriods(counts).map(key => {
+                  const count = counts[key].pro + counts[key].plus;
+                  return (
+                    <button key={key} type="button" aria-expanded={period === key} data-testid={`billing-period-${key}`} onClick={() => setPeriod(period === key ? null : key)}
+                      aria-label={`${billingPeriodLabels[key][lang]} ${count} ${copy('คน', 'members')}`}>
+                      <span className="ksm-grow"><b>{billingPeriodLabels[key][lang]}</b><small>Pro {counts[key].pro.toLocaleString(locale)} · Plus {counts[key].plus.toLocaleString(locale)}</small></span>
+                      <span className="ksm-admin-side"><strong>{count.toLocaleString(locale)}</strong><small>{copy('คน', 'members')}</small></span>
+                      <span aria-hidden="true" style={{ display: 'inline-flex', transform: period === key ? 'rotate(90deg)' : undefined, transition: 'transform .2s' }}><KsIcon name="chevron" size={16} /></span>
+                    </button>
+                  );
+                })}
+              </div>
+              {period && (people.length
+                ? <div className="ksm-list ksm-moneylist" style={{ marginTop: 8 }}>{people.map(item => (
+                  <button key={item.userId} type="button" onClick={() => setAccount(item)} aria-label={`${copy('เปิดรายละเอียดบัญชี', 'Open account')} ${item.displayName}`}>
+                    <span className="ksm-list-icon ksm-admin-initial" aria-hidden="true">{item.displayName.slice(0, 1).toUpperCase()}</span>
+                    <span className="ksm-grow"><b>{item.displayName}</b><p>{item.planStatus === 'plus' ? 'Plus' : 'Pro'} · {item.publicId}</p></span>
+                    <span className="ksm-admin-side"><small>{copy('ถึง', 'Until')} {day(item.currentPeriodEnd)}</small></span>
+                  </button>
+                ))}</div>
+                : <div className="ksm-empty" style={{ marginTop: 8 }}><h3>{copy('ยังไม่มีสมาชิกที่จ่ายรอบนี้', 'No one pays in this period yet')}</h3></div>)}
+            </>
+          );
+        })()}
         {data && (
           <section className="ksm-panel ksm-admin-card" aria-label={copy('ผู้ใช้งานรายวัน', 'Daily active users')}>
             <div className="ksm-admin-cardhead"><b>{copy('ผู้ใช้งานรายวัน', 'Daily active users')}</b><small>{day(data.fromDate)} – {day(data.toDate)}</small></div>
@@ -486,6 +520,7 @@ export default function AdminDashboardPhone({
             <div><dt>{copy('สมัครเมื่อ', 'Joined')}</dt><dd>{day(account.createdAt)}</dd></div>
             <div><dt>{copy('ใช้งานล่าสุด', 'Last active')}</dt><dd>{day(account.lastSeenAt)}</dd></div>
             <div><dt>{copy('Pro ถึง', 'Pro until')}</dt><dd>{day(account.currentPeriodEnd)}</dd></div>
+            {account.billingPeriod && <div><dt>{copy('รอบที่จ่าย', 'Billing period')}</dt><dd>{billingPeriodChips[account.billingPeriod][lang]}</dd></div>}
             <div><dt>{copy('ประเภทงาน', 'Work type')}</dt><dd>{account.jobTypes.length ? account.jobTypes.join(', ') : '—'}</dd></div>
           </dl>
           <div className="ksm-group-title"><h3>{copy('ฟีเจอร์ที่ใช้บ่อย', 'Most-used features')}</h3></div>

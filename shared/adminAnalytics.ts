@@ -4,6 +4,11 @@ import type { OnboardingAnalytics } from './onboarding.js';
 export type AnalyticsRange = 7 | 30 | 90;
 export type AccountPlanStatus = 'pro' | 'plus' | 'admin' | 'trial' | 'free' | 'expired';
 export type AccountPersona = 'school' | 'university' | 'freelance' | 'employee' | 'unknown';
+/** The round a paying member pays in (owner, 2026-12-09: "ใครจ่ายรายปีกี่คน จ่ายรายเดือนกี่คน จ่าย 3 เดือนกี่คน"): the period of
+ *  the paid order that covers today. 'other' = paid, but no paid order covers today (an end date an admin set by hand). */
+export type BillingPeriodKey = 'month' | 'quarter' | 'halfYear' | 'year' | 'other';
+export const BILLING_PERIOD_KEYS: readonly BillingPeriodKey[] = ['month', 'quarter', 'halfYear', 'year', 'other'];
+export type BillingPeriodCounts = Record<BillingPeriodKey, { pro: number; plus: number }>;
 
 export interface AdminAnalyticsSummary {
   range: AnalyticsRange;
@@ -27,6 +32,8 @@ export interface AdminAnalyticsSummary {
     paymentCount: number;
     conversionRate: number;
     averageRevenuePerPayer: number;
+    /** Paying Pro and Plus members now, by the round they pay in. */
+    billingPeriods?: BillingPeriodCounts;
   };
   daily: {
     date: string;
@@ -69,6 +76,8 @@ export interface AdminAnalyticsAccount {
   planStatus: AccountPlanStatus;
   plan: string | null;
   currentPeriodEnd: string | null;
+  /** Set for paying Pro and Plus members only. */
+  billingPeriod?: BillingPeriodKey | null;
   totalSpent: number;
   paymentCount: number;
   lastPaymentAt: string | null;

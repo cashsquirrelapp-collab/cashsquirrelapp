@@ -25,6 +25,7 @@ import {
   analyticsPayments, type AnalyticsPaymentRow, type AnalyticsPromptPayRow, type AnalyticsInvoiceEvent,
   type AnalyticsBillingAccount, type AnalyticsPrepaidOrderRow, type AnalyticsCardCycleRow,
 } from '../services/adminAnalyticsPayments.js';
+import { billingPeriodsOf, type PeriodCycleRow, type PeriodOrderRow } from '../services/adminBillingPeriods.js';
 
 const querySchema = z.object({ range: z.coerce.number().pipe(z.union([z.literal(7), z.literal(30), z.literal(90)])).default(30) });
 const DAY_MS = 86_400_000;
@@ -118,8 +119,8 @@ export default withGuard(async (req, res) => {
     loadAll<SettingsRow>((from, to) => db.from('cashflow_documents').select('user_id,data').eq('id', 'settings').range(from, to) as never),
     loadAll<AnalyticsPromptPayRow>((from, to) => db.from('cashflow_promptpay_payments').select('payment_intent_id,user_id,amount,currency,paid_at,refunded,livemode').eq('livemode', true).order('paid_at', { ascending: false }).range(from, to) as never),
     loadAll<AnalyticsInvoiceEvent>((from, to) => db.from('cashflow_stripe_events').select('object_id,livemode').eq('object_kind', 'invoice').eq('event_type', 'invoice.paid').eq('livemode', true).order('event_created', { ascending: false }).range(from, to) as never),
-    loadAll<AnalyticsPrepaidOrderRow>((from, to) => db.from('cashflow_prepaid_orders').select('payment_id,user_id,amount,paid_at,status,livemode').eq('livemode', true).in('status', ['paid', 'refunded']).order('paid_at', { ascending: false }).range(from, to) as never),
-    loadAll<AnalyticsCardCycleRow>((from, to) => db.from('cashflow_card_cycles').select('invoice_id,payment_id,user_id,refunded,cashflow_prepaid_orders!inner(livemode)').eq('cashflow_prepaid_orders.livemode', true).order('period_start', { ascending: false }).range(from, to) as never),
+    loadAll<AnalyticsPrepaidOrderRow & PeriodOrderRow>((from, to) => db.from('cashflow_prepaid_orders').select('payment_id,user_id,amount,paid_at,status,livemode,period,entitled_until').eq('livemode', true).in('status', ['paid', 'refunded']).order('paid_at', { ascending: false }).range(from, to) as never),
+    loadAll<AnalyticsCardCycleRow & PeriodCycleRow>((from, to) => db.from('cashflow_card_cycles').select('invoice_id,payment_id,user_id,refunded,period_start,period_end,cashflow_prepaid_orders!inner(livemode,period)').eq('cashflow_prepaid_orders.livemode', true).order('period_start', { ascending: false }).range(from, to) as never),
   ]);
   const payments = await analyticsPayments(legacyPayments, promptPayPayments, invoiceEvents, subscriptions, { prepaid, cardCycles });
   // Welcome Onboarding V1 (2026-10-28): what each account really did, counted from its own records (who made a job,
@@ -144,6 +145,10 @@ export default withGuard(async (req, res) => {
   const settingsById = new Map(settings.map(setting => [setting.user_id, setting.data] as const));
   const statusById = new Map(profiles.map(profile => [profile.user_id, planStatusOf(profile, subscriptionById.get(profile.user_id), now)] as const));
   const isPro = (userId: string) => ['pro', 'admin'].includes(statusById.get(userId) || 'free');
+  // Which round each paying member pays in: a month, 3 months or a year (owner, 2026-12-09).
+  const periods = billingPeriodsOf(profiles.map(profile => ({
+    userId: profile.user_id, planStatus: statusById.get(profile.user_id) || 'free', plan: subscriptionById.get(profile.user_id)?.plan || null,
+  })), prepaid, cardCycles, now);
   const currentUsage = usage.filter(row => row.usage_date >= fromDate && row.usage_date <= today);
   const previousUsage = usage.filter(row => row.usage_date >= previousFrom && row.usage_date <= previousTo);
   const paymentDate = (row: PaymentRow) => bangkokDate(new Date(row.paid_at));
@@ -184,6 +189,7 @@ export default withGuard(async (req, res) => {
       planStatus: statusById.get(profile.user_id) || 'free',
       plan: subscription?.plan || null,
       currentPeriodEnd: subscription?.current_period_end || null,
+      billingPeriod: periods.byUser.get(profile.user_id) ?? null,
       totalSpent: paid.reduce((sum, payment) => sum + Number(payment.amount), 0),
       paymentCount: paid.length,
       lastPaymentAt: paid[0]?.paid_at || null,
@@ -282,6 +288,7 @@ export default withGuard(async (req, res) => {
       paymentCount: currentPayments.length,
       conversionRate: accounts.length ? paidProAccounts / accounts.length : 0,
       averageRevenuePerPayer: currentPayerIds.size ? revenue / currentPayerIds.size : 0,
+      billingPeriods: periods.counts,
     },
     daily, features, personas, accounts, payments: paymentHistory,
     onboarding: onboardingAnalytics(accounts.map(account => ({

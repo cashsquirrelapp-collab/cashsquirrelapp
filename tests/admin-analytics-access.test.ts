@@ -56,7 +56,8 @@ before(async () => {
     }
     if (url.pathname.endsWith('/cashflow_card_cycles')) {
       assert.equal(url.searchParams.get('cashflow_prepaid_orders.livemode'), 'eq.true');
-      assert.ok(url.searchParams.get('select')?.includes('cashflow_prepaid_orders!inner(livemode)'));
+      // The order's period too: which round a card that renews by itself pays in (owner, 2026-12-09).
+      assert.ok(url.searchParams.get('select')?.includes('cashflow_prepaid_orders!inner(livemode,period)'));
       return json([]);
     }
     if (['subscriptions', 'cashflow_usage_daily', 'cashflow_documents', 'cashflow_promptpay_payments', 'cashflow_stripe_events'].some(table => url.pathname.endsWith(`/${table}`))) return json([]);
