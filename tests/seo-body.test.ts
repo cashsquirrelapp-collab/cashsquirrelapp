@@ -26,8 +26,9 @@ test('the home page arrives with its heading, the owner\'s description, what the
 
 test('what the home block says the app does is what the landing says', () => {
   const landing = fs.readFileSync('frontend/src/features/marketing/v5/CleanLanding.tsx', 'utf8');
-  for (const said of ['ใบกำกับภาษี', 'ไม่ต้องใช้บัตร', 'สมัครด้วย Google, Facebook หรืออีเมล', 'ฟรีแลนซ์ ครีเอเตอร์ ติวเตอร์ และคนที่รับงานจากหลายลูกค้า',
-    'ใช้ผู้ช่วยใน LINE และรับแจ้งเตือนทาง LINE หรืออีเมล', 'เห็นเงิน', 'ผูกกับงานอัตโนมัติ ค้นหาง่าย ดาวน์โหลดพร้อมใช้']) {
+  // The questions were brought up to date on 2026-12-09 (three plans, LINE sign-up, every document's client link).
+  for (const said of ['ใบกำกับภาษี', 'ไม่ต้องใช้บัตร', 'สมัครด้วย LINE, Google, Facebook หรืออีเมล', 'ฟรีแลนซ์ ครีเอเตอร์ ติวเตอร์ และคนที่รับงานจากหลายลูกค้า',
+    'ใช้เลขากระรอกใน LINE ได้', 'เลขาเตือนส่งงานและเงินเข้าทุกเช้า', 'ทุกฉบับมีลิงก์ให้ลูกค้าเปิดดูหรือเซ็นยืนยันได้ทันที', 'เห็นเงิน', 'ผูกกับงานอัตโนมัติ ค้นหาง่าย ดาวน์โหลดพร้อมใช้']) {
     assert.ok(landing.includes(said), `the landing says: ${said}`);
   }
 });

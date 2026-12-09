@@ -174,6 +174,13 @@ export const extra: Record<string, string> = {
   "เริ่มใช้งานฟรีได้ไหม?": "Can I start for free?",
   "ได้ สมัครด้วย Google, Facebook หรืออีเมล ไม่ต้องใช้บัตร": "Yes. Sign up with Google, Facebook or email. No card needed.",
   "Pro ต่างจาก Free อย่างไร?": "How is Pro different from Free?",
+  "ได้ สมัครด้วย LINE, Google, Facebook หรืออีเมล ไม่ต้องใช้บัตร": "Yes. Sign up with LINE, Google, Facebook or email. No card needed.",
+  "Free, Plus และ Pro ต่างกันอย่างไร?": "How are Free, Plus and Pro different?",
+  "Free ใช้เลขากระรอกใน LINE ได้ ส่งบิลหรือสลิปให้เลขาอ่าน {0} ใบต่อเดือน ออกเอกสาร {1} ฉบับต่อเดือน พื้นที่เก็บไฟล์ {2}\nPlus ออกเอกสารได้ไม่จำกัด ไม่มีลายน้ำ ใส่โลโก้และสีแบรนด์ได้ เลขาเตือนส่งงานและเงินเข้าทุกเช้า อ่านบิล {3} ใบต่อเดือน พื้นที่ {4}\nPro ได้ทุกอย่างใน Plus อ่านบิลได้ไม่จำกัด มีผู้ช่วยภาษีและรายงานกำไร พื้นที่ {5}":
+    "Free: the assistant in LINE, {0} bills or slips read a month, {1} documents a month and {2} of file space.\nPlus: unlimited documents with no watermark, your logo and brand colours, a reminder every morning for work due and money coming in, {3} bills read a month and {4} of space.\nPro: everything in Plus, unlimited bill reading, the tax assistant and profit reports, and {5} of space.",
+  "ได้ทุกแพ็กเกจ พร้อมใบแจ้งหนี้ ใบเสร็จ ใบกำกับภาษี และดาวน์โหลด PDF ทุกฉบับมีลิงก์ให้ลูกค้าเปิดดูหรือเซ็นยืนยันได้ทันที ไม่ต้องสมัคร": "Yes, on every plan, along with invoices, receipts, tax invoices and PDF downloads. Every document has a link your client can open or sign right away, with no account.",
+  "ยกเลิก Plus หรือ Pro ได้ไหม?": "Can I cancel Plus or Pro?",
+  "ได้ทุกเมื่อ ปิดการต่ออายุได้ที่หน้าแพ็กเกจ และใช้งานต่อได้จนถึงสิ้นรอบที่ชำระแล้ว": "Yes, any time. Turn off renewal on the plans page and keep using it until the end of the period you paid for.",
   "Pro ออกเอกสารได้ไม่จำกัดและไม่มีลายน้ำ ใช้ผู้ช่วยใน LINE และรับแจ้งเตือนทาง LINE หรืออีเมลได้ ส่วน Free ออกเอกสารใหม่ได้ 10 ใบต่อเดือน": "Pro has unlimited documents with no watermark, the LINE assistant, and reminders by LINE or email. Free includes 10 new documents a month.",
   "ออกใบเสนอราคาได้ไหม?": "Can I issue quotations?",
   "ได้ทั้ง Free และ Pro พร้อมใบแจ้งหนี้ ใบเสร็จ ใบกำกับภาษี และดาวน์โหลด PDF": "Yes, on both Free and Pro, along with invoices, receipts, tax invoices and PDF downloads.",

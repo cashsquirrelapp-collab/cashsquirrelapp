@@ -80,13 +80,19 @@ const NOTES = [
   { icon: CircleHelp, text: T('ทำงานมาตั้งเยอะ\nตกลงเหลือกำไรเท่าไรกันแน่') },
 ];
 
-const FAQ: { q: string; a: string }[] = [
+// Updated 2026-12-09 (owner: "อัปเดตข้อมูลในตรงคำถามที่พบบ่อยด้วย"): the three plans as they are now, their figures from
+// shared/plans.ts so the answers move with them; sign-up with LINE; every document's client link. A line break starts a new
+// line; with `named`, each line opens with a plan's name, in bold, so each plan is easy to find.
+const free = PLAN_LIMITS.free, plus = PLAN_LIMITS.plus, pro = PLAN_LIMITS.pro;
+const FAQ: { q: string; a: string; args?: (string | number)[]; named?: true }[] = [
   { q: T('กระรอกตุนเงินเหมาะกับใคร?'), a: T('ฟรีแลนซ์ ครีเอเตอร์ ติวเตอร์ และคนที่รับงานจากหลายลูกค้า แล้วอยากเห็นว่าเงินก้อนไหนเข้าแล้ว ก้อนไหนยังรอ') },
-  { q: T('เริ่มใช้งานฟรีได้ไหม?'), a: T('ได้ สมัครด้วย Google, Facebook หรืออีเมล ไม่ต้องใช้บัตร') },
-  { q: T('Pro ต่างจาก Free อย่างไร?'), a: T('Pro ออกเอกสารได้ไม่จำกัดและไม่มีลายน้ำ เก็บไฟล์ในคลังเอกสารได้ไม่จำกัด ใช้ผู้ช่วยใน LINE และรับแจ้งเตือนทาง LINE หรืออีเมลได้ ส่วน Free ออกเอกสารใหม่ได้ 10 ใบต่อเดือน และเก็บไฟล์ได้ 5 ไฟล์') },
-  { q: T('ออกใบเสนอราคาได้ไหม?'), a: T('ได้ทั้ง Free และ Pro พร้อมใบแจ้งหนี้ ใบเสร็จ ใบกำกับภาษี และดาวน์โหลด PDF') },
+  { q: T('เริ่มใช้งานฟรีได้ไหม?'), a: T('ได้ สมัครด้วย LINE, Google, Facebook หรืออีเมล ไม่ต้องใช้บัตร') },
+  { q: T('Free, Plus และ Pro ต่างกันอย่างไร?'),
+    a: T('Free ใช้เลขากระรอกใน LINE ได้ ส่งบิลหรือสลิปให้เลขาอ่าน {0} ใบต่อเดือน ออกเอกสาร {1} ฉบับต่อเดือน พื้นที่เก็บไฟล์ {2}\nPlus ออกเอกสารได้ไม่จำกัด ไม่มีลายน้ำ ใส่โลโก้และสีแบรนด์ได้ เลขาเตือนส่งงานและเงินเข้าทุกเช้า อ่านบิล {3} ใบต่อเดือน พื้นที่ {4}\nPro ได้ทุกอย่างใน Plus อ่านบิลได้ไม่จำกัด มีผู้ช่วยภาษีและรายงานกำไร พื้นที่ {5}'),
+    args: [free.billReadsPerMonth ?? 0, free.documentsPerMonth ?? 0, spaceLabel(free.vaultBytes), plus.billReadsPerMonth ?? 0, spaceLabel(plus.vaultBytes), spaceLabel(pro.vaultBytes)], named: true },
+  { q: T('ออกใบเสนอราคาได้ไหม?'), a: T('ได้ทุกแพ็กเกจ พร้อมใบแจ้งหนี้ ใบเสร็จ ใบกำกับภาษี และดาวน์โหลด PDF ทุกฉบับมีลิงก์ให้ลูกค้าเปิดดูหรือเซ็นยืนยันได้ทันที ไม่ต้องสมัคร') },
   { q: T('เชื่อมต่อ LINE อย่างไร?'), a: T('ใช้ได้ทุกบัญชี แอด LINE กระรอกตุนเงินแล้วกด เริ่มใช้งานฟรี สมัครในแชทได้เลย หรือถ้ามีบัญชีบนเว็บอยู่แล้ว ไปที่ ตั้งค่า > LINE แล้วกดเชื่อมต่อ') },
-  { q: T('ยกเลิก Pro ได้ไหม?'), a: T('ได้ทุกเมื่อจากหน้าแพ็กเกจ สิทธิ์ใช้ต่อได้ถึงสิ้นรอบที่ชำระแล้ว') },
+  { q: T('ยกเลิก Plus หรือ Pro ได้ไหม?'), a: T('ได้ทุกเมื่อ ปิดการต่ออายุได้ที่หน้าแพ็กเกจ และใช้งานต่อได้จนถึงสิ้นรอบที่ชำระแล้ว') },
 ];
 
 /** Example events for the money ticker: what a week in the app looks like. */
@@ -822,7 +828,10 @@ export default function CleanLanding() {
             <p>{tr('ทุกอย่างที่ควรรู้ก่อนเริ่มใช้')}</p>
           </div>
           <div className="cl-faq-list">{FAQ.map(item => (
-            <details key={item.q} className="cl-glass"><summary>{tr(item.q)}<span aria-hidden="true"><Plus size={18} /></span></summary><div className="cl-faq-a"><p>{tr(item.a)}</p></div></details>
+            <details key={item.q} className="cl-glass"><summary>{tr(item.q)}<span aria-hidden="true"><Plus size={18} /></span></summary><div className="cl-faq-a"><p>{tr(item.a, ...(item.args ?? [])).split('\n').map((line, at) => {
+              const space = line.indexOf(' ');
+              return <span key={at} className="cl-faq-line">{item.named && space > 0 ? <><b>{line.slice(0, space)}</b>{line.slice(space)}</> : line}</span>;
+            })}</p></div></details>
           ))}</div>
         </section>
 
