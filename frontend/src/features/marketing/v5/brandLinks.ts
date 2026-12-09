@@ -5,3 +5,11 @@ export const BRAND_LINKS: { instagram: string | null; tiktok: string | null; ema
   tiktok: 'https://www.tiktok.com/@krarok.official',
   email: 'cashsquirrelapp@gmail.com',
 };
+
+// Who runs the service, shown in the landing's footer and the legal pages (owner, 2026-12-09: LINE turned down the
+// verified badge because the site did not say who runs it; the site shows the district and province only).
+export const OPERATOR = {
+  name: 'กระรอกตุนเงิน',
+  address: 'อ.โพนพิสัย จ.หนองคาย',
+  line: '@krarok',
+} as const;

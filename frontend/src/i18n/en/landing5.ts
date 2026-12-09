@@ -121,6 +121,7 @@ export const landing5: Record<string, string> = {
   'แจ้งปัญหา / บั๊ก': 'Report a problem / bug',
   'เสนอไอเดีย': 'Suggest an idea',
   'ติดตามและติดต่อ': 'Follow and contact',
+  'ผู้ให้บริการ: {0}': 'Operator: {0}',
   'ติดตามบน Instagram': 'Follow on Instagram',
   'Instagram — เร็ว ๆ นี้': 'Instagram — coming soon',
   'ติดตามบน TikTok': 'Follow on TikTok',

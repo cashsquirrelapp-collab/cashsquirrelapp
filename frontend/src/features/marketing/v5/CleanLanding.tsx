@@ -27,7 +27,7 @@ import { currentLanguage } from '../../../i18n/currentLanguage';
 import { tr, trc, T } from '../../../i18n/tr';
 import '../v4/demos.css';
 import { HelpForm } from './HelpForm';
-import { BRAND_LINKS } from './brandLinks';
+import { BRAND_LINKS, OPERATOR } from './brandLinks';
 import { FULL_LAUNCH_AT } from './launch';
 import { SignupCount } from './SignupCount';
 import { CalendarViews } from './MoneyDemos';
@@ -855,7 +855,13 @@ export default function CleanLanding() {
       {/* The footer: where to follow and reach the team, and the way to the report form (the menu's ช่วยเหลือ lands here). */}
       <footer id="cl-help" className="cl-foot">
         <div className="cl-foot-grid">
-          <div className="cl-foot-brand"><BrandLockup size={26} /></div>
+          <div className="cl-foot-brand"><BrandLockup size={26} />
+            <address className="cl-foot-operator">
+              <span>{tr('ผู้ให้บริการ: {0}', OPERATOR.name)}</span>
+              <span>{OPERATOR.address}</span>
+              <span>LINE {OPERATOR.line}</span>
+            </address>
+          </div>
           <div className="cl-foot-col">
             <h2>{tr('ติดตามและติดต่อ')}</h2>
             <ul>

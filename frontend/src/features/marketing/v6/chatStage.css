@@ -1,5 +1,6 @@
 /* Landing design 2 "แชตกลางเวที" (owner, 2026-12-08). Computers and iPads first; phones below 900px have their own layout. */
 .cs6-inline.cs6 { min-height: 0; background: transparent; }
+.cs6-pay-note { margin: 2px auto 0; color: #6B6560; font-size: 13.5px; line-height: 1.6; text-align: center; }
 .cs6 { min-height: 100svh; background: #FFFFFF; color: #1C1917; font-family: 'IBM Plex Sans Thai', 'Noto Sans Thai', system-ui, sans-serif; line-height: 1.6; }
 .cs6 a:focus-visible, .cs6 button:focus-visible, .cs6 summary:focus-visible { outline: 2px solid #C24A16; outline-offset: 3px; }
 .cs6-nw { white-space: nowrap; }

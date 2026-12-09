@@ -37,6 +37,7 @@ export const landing6: Record<string, string> = {
   "สิ่งที่กระรอกทำให้": "What Krarok does for you",
   "เริ่มฟรี แล้วค่อยเพิ่มเมื่องานเยอะขึ้น": "Start free, add more as work grows",
   "จ่ายล่วงหน้า 3 เดือนหรือ 1 ปี ได้ราคาถูกลง": "Pay for 3 months or a year ahead for a lower price",
+  "ชำระเงินผ่าน Stripe รองรับบัตรเครดิต/เดบิต และพร้อมเพย์": "Pay through Stripe by credit or debit card, or PromptPay",
   "สิ่งที่ควรรู้ก่อนเริ่มใช้": "What to know before you start",
   "เพิ่มเพื่อนกระรอก แล้วพิมพ์งานแรกได้เลย": "Add Krarok, then type your first job",
   "สมัครในแชต LINE ไม่ต้องโหลดแอป ไม่ต้องใส่บัตร": "Sign up in the LINE chat. No app to download, no card",

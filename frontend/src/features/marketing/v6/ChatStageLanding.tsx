@@ -240,7 +240,8 @@ function PhoneStage() {
 
 /** The plan cards with their examples, for the same landing's price section. */
 export function Plans({ loginHref }: { loginHref: string }) {
-  return <div className="cs6 cs6-inline"><PlanCards loginHref={loginHref} lineHref={LINE_ADD} /></div>;
+  // How paying works, said where a visitor (and LINE's badge review, 2026-12-09) sees the prices: Stripe, card or PromptPay.
+  return <div className="cs6 cs6-inline"><PlanCards loginHref={loginHref} lineHref={LINE_ADD} /><p className="cs6-pay-note">{tr('ชำระเงินผ่าน Stripe รองรับบัตรเครดิต/เดบิต และพร้อมเพย์')}</p></div>;
 }
 
 export default function ChatStageLanding() {
