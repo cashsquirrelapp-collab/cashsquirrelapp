@@ -32,5 +32,8 @@ test('Facebook switched off: the button fades once, and a refresh starts faded i
   await expect(facebookButton(page)).toBeDisabled();
   await expect.poll(() => facebookButton(page).evaluate(el => getComputedStyle(el).transitionProperty)).toContain('opacity');
   await page.reload();
+  // The sign-in page is its own download since 2026-12-09 (the landing loads without it): from the moment the buttons
+  // are drawn, Facebook's is already faded.
+  await page.getByRole('button', { name: 'ดำเนินการต่อด้วย Google' }).waitFor();
   await expect(facebookButton(page)).toBeDisabled({ timeout: 200 });
 });

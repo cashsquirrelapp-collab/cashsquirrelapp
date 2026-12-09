@@ -31,14 +31,15 @@ export function Saved({ tone, label, kind, title, lines, button }: { tone: strin
   );
 }
 
-/** The cards with a head (reports, reminders, documents, saved from a reminder button). */
+/** The cards with a head (reports, reminders, documents, saved from a reminder button). The pose is one of the small copies
+ *  in /landing-v6/mascot (the official pictures shrunk for the 44 px corner; add a copy there before using a new pose). */
 export function Head({ kind, title, sub, pose, bg = CI.rust, light, pill }: { kind: string; title?: string; sub?: string; pose: string; bg?: string; light?: boolean; pill?: string }) {
   return (
     <div className={`fx6-head${light ? ' is-light' : ''}`} style={{ background: bg }}>
       <b>{t(kind)}{pill && <span className="fx6-pill">{t(pill)}</span>}</b>
       {title && <strong>{t(title)}</strong>}
       {sub && <span>{t(sub)}</span>}
-      <img src={`/line/mascot-v6-${pose}.png`} alt="" />
+      <img src={`/landing-v6/mascot/${pose}.webp`} alt="" decoding="async" />
     </div>
   );
 }

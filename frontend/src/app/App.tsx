@@ -142,6 +142,7 @@ import { asksTerms } from '../../../shared/consents';
 import { usageStatsAllowed, readCookieConsent, COOKIE_CHOICE_EVENT } from '../services/cookieConsent';
 import { trackAdEvent, trackNewAccount } from '../services/metaPixel';
 import { reportSignupSource } from '../services/signupSource';
+import { SIGNED_IN_HINT } from './landingFirst';
 import { buildBriefing } from '../../../shared/briefing';
 import { currentCash } from '../../../shared/cashBalance';
 import { Mascot } from '../components/mascot/Mascot';
@@ -317,7 +318,6 @@ function workspaceRoutePath(tab: TabKey, slug: string): string {
 
 // Set while a real (non-guest) session is open, so the next page load can show the app's skeleton
 // before the session check finishes. Holds no account data; index.html reads it too.
-const SIGNED_IN_HINT = 'cashflow_signed_in';
 function hadSessionBefore(): boolean {
   try { return localStorage.getItem(SIGNED_IN_HINT) === '1'; } catch { return false; }
 }

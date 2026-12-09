@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
 import { Language, translations } from './translations';
 import { setCurrentLanguage } from './currentLanguage';
+import { englishLoaded, loadEnglish } from './tr';
 
 const STORAGE_KEY = 'cashflow_language';
 
@@ -22,8 +23,19 @@ function readStoredLanguage(): Language {
   }
 }
 
-export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [language, setLanguageState] = useState<Language>(readStoredLanguage);
+/** `initial` starts in a language without saving it: the landing, Thai only, opens in Thai and leaves a saved English
+ *  choice for the app (main.tsx). */
+export function LanguageProvider({ children, initial }: { children: React.ReactNode; initial?: Language }) {
+  const [language, setLanguageState] = useState<Language>(() => initial ?? readStoredLanguage());
+  // English is drawn only once its sentences have arrived (tr.ts); a failed download stays in Thai for this visit.
+  const [englishReadyNow, setEnglishReadyNow] = useState(englishLoaded);
+  const ready = language === 'th' || englishReadyNow;
+  useEffect(() => {
+    if (ready) return;
+    let alive = true;
+    loadEnglish().then(() => { if (alive) setEnglishReadyNow(true); }, () => { if (alive) setLanguageState('th'); });
+    return () => { alive = false; };
+  }, [ready]);
   // A handful of plain (non-component) helpers in utils.ts -- getRelativeDaysText,
   // formatMonthKey, safeFormatThaiDate, dateLocale -- need to know the current language too, but
   // can't call useLanguage() since they're not hooks. currentLanguage.ts's module-level mirror
@@ -38,13 +50,18 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   }, [language]);
 
   const setLanguage = useCallback((lang: Language) => {
-    setLanguageState(lang);
-    try {
-      localStorage.setItem(STORAGE_KEY, lang);
-    } catch {
-      // Best-effort -- a private-browsing/storage-blocked session just won't remember the
-      // choice across reloads, which is a minor inconvenience, not a broken feature.
-    }
+    const apply = () => {
+      setLanguageState(lang);
+      try {
+        localStorage.setItem(STORAGE_KEY, lang);
+      } catch {
+        // Best-effort -- a private-browsing/storage-blocked session just won't remember the
+        // choice across reloads, which is a minor inconvenience, not a broken feature.
+      }
+    };
+    // Switching to English waits for its sentences, so the page never shows half in each language.
+    if (lang === 'en' && !englishLoaded()) loadEnglish().then(() => { setEnglishReadyNow(true); apply(); }, () => { /* stays in Thai */ });
+    else apply();
   }, []);
 
   const toggleLanguage = useCallback(() => {
@@ -67,7 +84,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo(() => ({ language, setLanguage, toggleLanguage, t }), [language, setLanguage, toggleLanguage, t]);
 
-  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
+  return <LanguageContext.Provider value={value}>{ready ? children : null}</LanguageContext.Provider>;
 }
 
 export function useLanguage(): LanguageContextValue {

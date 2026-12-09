@@ -27,22 +27,24 @@ const LINE_ADD = 'https://line.me/R/ti/p/@859mlugf';
 // What each topic is, in words, under its button (owner, 2026-12-08: "เขียนเพิ่มเติม ... ว่าอันนี้คืออะไร"). The plan line
 // comes from shared/plans.ts, so it never says more than a plan gives: the monthly summary is Plus's and Pro's, and its
 // split into goals is Pro's (send-monthly-report.ts).
+// The official mascot poses (the 1024 px pictures in public/line, about 540 KB each) shrunk to 162 px for the 54 px buttons:
+// the same pictures, about 8 KB each, so the landing no longer downloads 2 MB of them first (2026-12-09).
 type Topic = { id: ChatScene; word: string; pic: string; title: string; head: string; about: string; points: string[]; plan: () => string };
 const L = PLAN_LIMITS;
 const TOPICS: Topic[] = [
-  { id: 'quote', word: T('ออก'), pic: '/line/mascot-v6-document.png', title: T('เอกสารครบชุด ได้เป็นรูปในแชต'), head: T('เอกสารครบชุด\nได้เป็นรูปในแชต'),
+  { id: 'quote', word: T('ออก'), pic: '/landing-v6/mascot/document.webp', title: T('เอกสารครบชุด ได้เป็นรูปในแชต'), head: T('เอกสารครบชุด\nได้เป็นรูปในแชต'),
     about: T('พิมพ์ชื่อลูกค้า งาน และยอดเงิน เลขาเตรียมแบบร่างให้ตรวจ กดสร้างแล้วได้ใบเสนอราคาเป็นรูปในแชต ส่งต่อให้ลูกค้าได้ทันที'),
     points: [T('ใบเสนอราคา ใบแจ้งหนี้ และใบเสร็จ'), T('คิด VAT และหัก ณ ที่จ่ายให้')],
     plan: () => tr('ฟรี {0} ใบต่อเดือน · Plus และ Pro ไม่จำกัด', L.free.documentsPerMonth) },
-  { id: 'slip', word: T('จด'), pic: '/line/mascot-v6-working.png', title: T('บันทึกรายรับรายจ่าย โดยไม่ต้องเปิดตาราง'), head: T('รายรับรายจ่าย\nไม่ต้องเปิดตาราง'),
+  { id: 'slip', word: T('จด'), pic: '/landing-v6/mascot/working.webp', title: T('บันทึกรายรับรายจ่าย โดยไม่ต้องเปิดตาราง'), head: T('รายรับรายจ่าย\nไม่ต้องเปิดตาราง'),
     about: T('พิมพ์เหมือนคุยกับเพื่อน เช่น ค่ากาแฟ 60 หรือส่งรูปสลิปเข้ามา เลขาอ่านยอด แยกหมวด แล้วบันทึกให้ ถ้าข้อมูลไม่พอจะถามก่อนบันทึกเสมอ'),
     points: [T('อ่านยอดจากรูปสลิปและบิล'), T('แก้ไขได้ทุกเมื่อในแอป')],
     plan: () => tr('จดด้วยการพิมพ์ได้ไม่จำกัด · อ่านรูปบิลหรือสลิปฟรี {0} ใบต่อเดือน', L.free.billReadsPerMonth) },
-  { id: 'remind', word: T('เตือน'), pic: '/line/mascot-v6-reminder.png', title: T('ไม่พลาดเงินที่ถึงกำหนด'), head: T('ทุกเช้า\nงานไหนส่ง เงินไหนเข้า'),
+  { id: 'remind', word: T('เตือน'), pic: '/landing-v6/mascot/reminder.webp', title: T('ไม่พลาดเงินที่ถึงกำหนด'), head: T('ทุกเช้า\nงานไหนส่ง เงินไหนเข้า'),
     about: T('ทุกเช้า 8 โมง เลขาทักใน LINE ว่าวันนี้ต้องส่งงานอะไร เงินก้อนไหนถึงกำหนด เงินเข้าแล้วกดปุ่มเดียว บันทึกรายรับให้ทันที'),
     points: [T('เตือนวันส่งงานและวันรับเงิน'), T('เงินยังไม่เข้า เลขาช่วยร่างข้อความทวง')],
     plan: () => tr('ใช้ได้ในแพ็กเกจ Plus และ Pro') },
-  { id: 'month', word: T('ตุน'), pic: '/line/mascot-v6-saving.png', title: T('รู้กำไร แล้วเก็บเข้าเป้า'), head: T('กำไร\nเข้าเป้าหมายทุกเดือน'),
+  { id: 'month', word: T('ตุน'), pic: '/landing-v6/mascot/saving.webp', title: T('รู้กำไร แล้วเก็บเข้าเป้า'), head: T('กำไร\nเข้าเป้าหมายทุกเดือน'),
     about: T('ทุกต้นเดือน เลขาส่งสรุปรายรับ รายจ่าย และกำไรของเดือนที่ผ่านมาให้ใน LINE รู้ทันทีว่าเหลือเท่าไร แล้วแบ่งกำไรเข้าเป้าหมายที่ตั้งไว้'),
     points: [T('สรุปกำไรขาดทุนใน LINE'), T('แบ่งเข้าเป้าหมายตามสัดส่วนที่ตั้งไว้')],
     plan: () => tr('สรุปทุกเดือนใน Plus และ Pro · ปุ่มแบ่งเข้าเป้าหมายใน Pro') },
@@ -77,7 +79,7 @@ function LineButton({ big = false, light = false }: { big?: boolean; light?: boo
 function TopicButton({ topic, on, onPick }: { topic: Topic; on: boolean; onPick: () => void }) {
   return (
     <button type="button" className={`cs6-topic${on ? ' is-on' : ''}`} aria-pressed={on} onClick={onPick}>
-      <img src={topic.pic} alt="" aria-hidden="true" width={54} height={54} />
+      <img src={topic.pic} alt="" aria-hidden="true" width={54} height={54} decoding="async" />
       <span className="cs6-topic-text"><span className="cs6-topic-word">{trc('stage', topic.word)}</span><span className="cs6-topic-title">{tr(topic.title)}</span></span>
     </button>
   );
@@ -297,7 +299,7 @@ export default function ChatStageLanding() {
         </section>
 
         <section className="cs6-close" aria-labelledby="cs6-close-title">
-          <img src="/line/mascot-v6-guide.png" alt="" aria-hidden="true" width={120} height={120} />
+          <img src="/landing-v6/mascot/guide.webp" alt="" aria-hidden="true" width={120} height={120} loading="lazy" decoding="async" />
           <div><h2 id="cs6-close-title">{tr('เพิ่มเพื่อนกระรอก แล้วพิมพ์งานแรกได้เลย')}</h2><p>{tr('สมัครในแชต LINE ไม่ต้องโหลดแอป ไม่ต้องใส่บัตร')}</p></div>
           <LineButton />
         </section>

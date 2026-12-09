@@ -1,15 +1,14 @@
-import { ErrorBoundary } from './components/ui/ErrorBoundary';
-import {StrictMode} from 'react';
-import {createRoot} from 'react-dom/client';
-import App from './app/App.tsx';
-import { LanguageProvider } from './i18n/LanguageContext';
-import { CookieConsent } from './components/consent/CookieConsent';
 import './index.css';
 import { startSeason } from './features/season/season';
 import { clearLegacyFinancialCache } from './services/privateCache';
 import { startUpdateWatch } from './app/appUpdate';
 import { markLineBottomBar } from './app/lineBottomBar';
 import { keepSignupSource } from './services/signupSource';
+import { landingFirst, sessionOpen } from './app/landingFirst';
+import { start } from './app/boot';
+
+// Since 2026-12-09 (owner: "เอาเลย แก้ความเร็วหน้าแรก") the app is its own download: this file does the start-up work
+// below, decides whether this visit opens on the landing (app/landingFirst.ts) and draws the page (app/boot.tsx).
 
 // Remove old financial browser caches before authentication finishes.
 clearLegacyFinancialCache();
@@ -43,11 +42,11 @@ if ('serviceWorker' in navigator && (import.meta as any).env?.PROD) {
   });
 }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ErrorBoundary><LanguageProvider>
-      <App />
-      <CookieConsent />
-    </LanguageProvider></ErrorBoundary>
-  </StrictMode>,
-);
+const onLanding = landingFirst();
+// The session check starts now, beside the page's download, not after it.
+const session = onLanding ? sessionOpen() : null;
+// A visitor's landing page starts downloading now, beside the session check. (Tried 2026-12-09: making this file tiny
+// and fetching everything in one batch was slower on a slow phone connection, 6.4 s against 5.1 s to the LINE button,
+// because this file's own download then waited for the stylesheets.)
+if (onLanding) void import('./features/marketing/v5/CleanLanding').catch(() => { /* LandingPage asks again and shows the error */ });
+start({ onLanding, session });

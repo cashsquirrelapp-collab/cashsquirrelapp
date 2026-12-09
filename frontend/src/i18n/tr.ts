@@ -1,5 +1,18 @@
 import { currentLanguage } from './currentLanguage';
-import { EN } from './en';
+
+// The English sentences (i18n/en, the biggest part of the site's first download) are their own file since 2026-12-09
+// (owner: "เอาเลย แก้ความเร็วหน้าแรก"): Thai visitors, the landing's whole audience, never fetch them. LanguageProvider
+// loads them before anything is drawn in English; until then tr() gives the Thai.
+let EN: Readonly<Record<string, string>> = {};
+let english: Promise<void> | null = null;
+let englishReady = false;
+
+/** Fetches the English sentences once; later calls share the same download. */
+export function loadEnglish(): Promise<void> {
+  english ??= import('./en').then(module => { EN = module.EN; englishReady = true; }, error => { english = null; throw error; });
+  return english;
+}
+export const englishLoaded = (): boolean => englishReady;
 
 // Translate by the Thai sentence itself (owner, 2026-10-22: English and Thai complete in every
 // feature). In Thai the Thai text is returned unchanged, so Thai screens stay exactly as they were;

@@ -1,10 +1,6 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=Noto+Sans+Thai+Looped:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
-/* เลขากระรอก's type (owner, 2026-10-27: "เปลี่ยนเป็นฟอนต์ Looped"): the CI family with heads on the Thai letters. */
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600&display=swap');
-/* Logo wordmark only: Prompt 600 subset to the letters of กระรอกตุนเงิน (a few KB). */
-/* Prompt, the CI typeface, for the floating เลขากระรอก window (2026-10-27). */
-@import url('https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Prompt:wght@600&text=%E0%B8%81%E0%B8%A3%E0%B8%B0%E0%B8%A3%E0%B8%AD%E0%B8%81%E0%B8%95%E0%B8%B8%E0%B8%99%E0%B9%80%E0%B8%87%E0%B8%B4%E0%B8%99&display=swap');
+/* The typefaces (Google Fonts) are linked from index.html since 2026-12-09, so they download beside this file instead of
+   after it: IBM Plex Sans Thai + Looped (the CI family with heads on the Thai letters, owner 2026-10-27), and Prompt for
+   the floating เลขากระรอก window and the logo wordmark (subset to the letters of กระรอกตุนเงิน). */
 @import "tailwindcss";
 
 @variant dark (&:where(.dark, .dark *));

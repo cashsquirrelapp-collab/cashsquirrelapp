@@ -61,6 +61,8 @@ test('the block is hidden at first and only shows when the app never starts; oth
   for (const path of ['/login', '/dashboard', '/app']) assert.equal(seoBody(path), '');
   assert.equal(withSeoPage(indexHtml, '/dashboard'), indexHtml);
   assert.ok(!withSeoPage(indexHtml, '/login').includes('id="ssr"'));
-  // The app mounts with createRoot, which clears whatever is inside #root on its first render.
-  assert.match(fs.readFileSync('frontend/src/main.tsx', 'utf8'), /createRoot\(document\.getElementById\('root'\)!\)\.render\(/);
+  // The app mounts with createRoot, which clears whatever is inside #root on its first render (app/boot.tsx, started by
+  // main.tsx as the page loads).
+  assert.match(fs.readFileSync('frontend/src/app/boot.tsx', 'utf8'), /createRoot\(document\.getElementById\('root'\)!\)\.render\(/);
+  assert.match(fs.readFileSync('frontend/src/main.tsx', 'utf8'), /^start\(\{ onLanding, session \}\);$/m);
 });
