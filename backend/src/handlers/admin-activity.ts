@@ -11,7 +11,7 @@ import { requireUser } from '../security/session.js';
 import { adminLevel } from '../security/adminAnalyticsAccess.js';
 import { planStatusOf } from './admin-analytics.js';
 import { personOf, signupFeed } from '../services/signupFeed.js';
-import { fillLinePictures, type PictureUser } from '../services/linePictures.js';
+import { fillLinePictures, lineCensus, type PictureUser } from '../services/linePictures.js';
 import { lineKeyOf } from '../services/lineActivity.js';
 import { LINE_ACTIVITY_END, LINE_ACTIVITY_KEEP_DAYS, LINE_ACTIVITY_PREFIX, LINE_SEEN_PREFIX, LINE_SPARK_DAYS, summarizeLineActivity } from '../../../shared/lineActivity.js';
 
@@ -49,7 +49,11 @@ async function lastSignIns(db: Db, withEmail: boolean): Promise<{ signIns: Map<s
   }
   // Accounts opened or linked through LINE get their LINE picture, asked once a week at most (best effort).
   const links = await loadAll<{ user_id: string; line_user_id: string }>((a, b) => db.from('cashflow_line_links').select('user_id,line_user_id').order('user_id').range(a, b) as never).catch(() => []);
-  if (links.length) await fillLinePictures(users, new Map(links.map(row => [row.user_id, row.line_user_id] as const))).catch(() => undefined);
+  const lineOf = new Map(links.map(row => [row.user_id, row.line_user_id] as const));
+  if (links.length) {
+    await fillLinePictures(users, lineOf).catch(error => console.error('line-pictures: fill stopped', String((error as { message?: unknown })?.message ?? '').slice(0, 80)));
+    console.log(lineCensus(users, lineOf, Date.now()));
+  } else console.log('line-pictures census: no linked accounts read');
   for (const user of users) {
     if (user.last_sign_in_at) signIns.set(user.id, user.last_sign_in_at);
     const person = personOf(user as Parameters<typeof personOf>[0], withEmail);

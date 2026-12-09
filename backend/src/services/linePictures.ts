@@ -8,7 +8,10 @@ import { safeAvatarUrl } from '../../../shared/signupFeed.js';
 // when there is one, still comes first. Nothing is asked of LINE outside the admin pages, and no picture is shown to customers.
 
 export const LINE_PICTURE_URL = 'line_picture_url';
-export const LINE_PICTURE_AT = 'line_picture_at';
+/** When LINE was last asked. (The first try, 2026-12-09, wrote 'line_picture_at' and kept LINE's pictures as "none";
+ *  those accounts are asked again under this key, and the old key is removed on the next save.) */
+export const LINE_PICTURE_AT = 'line_picture_checked_at';
+const OLD_PICTURE_AT = 'line_picture_at';
 const WEEK_MS = 7 * 24 * 3600_000;
 /** At most this many people are asked of LINE per page load, and the page waits at most this long for them. Workers Free
  *  allows 50 outside calls per request and each person costs two (LINE, then the save), so the admin page's own reads keep
@@ -68,6 +71,7 @@ export async function fillLinePictures(users: PictureUser[], lineOf: ReadonlyMap
       if (url === undefined) { tally.unanswered += 1; return; }
       await deps.save(user, url, at);
       const meta: Record<string, unknown> = { ...(user.app_metadata || {}), [LINE_PICTURE_AT]: at };
+      delete meta[OLD_PICTURE_AT];
       if (url) meta[LINE_PICTURE_URL] = url; else delete meta[LINE_PICTURE_URL];
       user.app_metadata = meta;
       if (url) { found.set(userId, url); tally.pictures += 1; } else tally.none += 1;
@@ -96,7 +100,38 @@ async function askLine(lineUserId: string): Promise<string | null | undefined> {
   if (response.status === 404) return null;
   if (!response.ok) { console.error('line-pictures: LINE answered', response.status); return undefined; }
   const profile = (await response.json()) as { pictureUrl?: unknown };
-  return safeAvatarUrl(profile.pictureUrl);
+  return lineAddress(profile.pictureUrl);
+}
+
+/** Any https address on LINE's own domains is kept (the page shows only LINE_PICTURE_HOSTS); another host is logged by
+ *  name only, so it can be allowed later without asking LINE again. */
+export function lineAddress(value: unknown): string | null {
+  if (typeof value !== 'string' || !value || value.length > 1000) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol === 'https:' && (url.hostname.endsWith('.line-scdn.net') || url.hostname.endsWith('.line-apps.com'))) return url.toString();
+    console.error('line-pictures: picture on another host', url.protocol, url.hostname.replace(/[^\w.-]/g, '').slice(0, 60));
+  } catch { console.error('line-pictures: picture address unreadable'); }
+  return null;
+}
+
+/** Counts only, for the logs (never an id, a name or an address): how the linked accounts' pictures stand. */
+export function lineCensus(users: PictureUser[], lineOf: ReadonlyMap<string, string>, now: number): string {
+  let linked = 0; let google = 0; let shown = 0; let none = 0; let never = 0;
+  const hidden = new Map<string, number>();
+  for (const user of users) {
+    if (!lineOf.has(user.id)) continue;
+    linked += 1;
+    if (safeAvatarUrl(user.user_metadata?.avatar_url) || safeAvatarUrl(user.user_metadata?.picture)) { google += 1; continue; }
+    const kept = user.app_metadata?.[LINE_PICTURE_URL];
+    if (safeAvatarUrl(kept)) shown += 1;
+    else if (typeof kept === 'string' && kept) { let host = 'unreadable'; try { host = new URL(kept).hostname; } catch { /* kept as unreadable */ } hidden.set(host, (hidden.get(host) ?? 0) + 1); }
+    else if (user.app_metadata?.[LINE_PICTURE_AT]) none += 1;
+    else never += 1;
+  }
+  const due = picturesToAsk(users, lineOf, now, Number.MAX_SAFE_INTEGER).length;
+  const hosts = [...hidden].map(([host, count]) => `${host.replace(/[^\w.-]/g, '').slice(0, 60)} ${count}`).join(', ');
+  return `line-pictures census: linked ${linked}, google ${google}, LINE picture shown ${shown}, no picture ${none}, never asked ${never}, due ${due}${hosts ? `, kept but not shown: ${hosts}` : ''}`;
 }
 
 export const linePictureDeps: LinePictureDeps = {
@@ -104,7 +139,7 @@ export const linePictureDeps: LinePictureDeps = {
   async save(user, url, at) {
     // Everything already there stays (the pause and closure marks live here too), as the other writers do
     // (handlers/account.ts, recover-account.ts); read by this same page a moment before.
-    const { error } = await getSupabaseAdmin().auth.admin.updateUserById(user.id, { app_metadata: { ...(user.app_metadata || {}), [LINE_PICTURE_URL]: url, [LINE_PICTURE_AT]: at } });
+    const { error } = await getSupabaseAdmin().auth.admin.updateUserById(user.id, { app_metadata: { ...(user.app_metadata || {}), [LINE_PICTURE_URL]: url, [LINE_PICTURE_AT]: at, [OLD_PICTURE_AT]: null } });
     if (error) throw error;
   },
   now: () => Date.now(),

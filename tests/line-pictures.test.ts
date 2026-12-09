@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fillLinePictures, LINE_PICTURE_AT, LINE_PICTURE_URL, pictureOf, picturesToAsk, type LinePictureDeps, type PictureUser } from '../backend/src/services/linePictures.js';
+import { fillLinePictures, LINE_PICTURE_AT, LINE_PICTURE_URL, lineAddress, lineCensus, pictureOf, picturesToAsk, type LinePictureDeps, type PictureUser } from '../backend/src/services/linePictures.js';
 import { personOf } from '../backend/src/services/signupFeed.js';
 
 // Owner, 2026-12-09: "คนที่สมัครในไลน์ทำให้เห็นโปรไฟล์ได้ด้วย". Made-up people and LINE ids only.
@@ -61,4 +61,33 @@ test('a slow LINE never holds the page past the budget', async () => {
   }, 50);
   assert.equal(found.size, 0);
   assert.ok(Date.now() - started < 1000);
+});
+
+test('LINE pictures on any of its picture hosts are kept and shown; other hosts never', () => {
+  for (const host of ['profile.line-scdn.net', 'sprofile.line-scdn.net', 'obs.line-scdn.net']) {
+    assert.equal(lineAddress(`https://${host}/0hExample`), `https://${host}/0hExample`);
+    assert.equal(pictureOf({ id: 'x', app_metadata: { [LINE_PICTURE_URL]: `https://${host}/0hExample` } }), `https://${host}/0hExample`);
+  }
+  assert.equal(lineAddress('https://cdn.line-apps.com/p'), 'https://cdn.line-apps.com/p', 'kept, so it can be allowed later without asking LINE again');
+  assert.equal(pictureOf({ id: 'y', app_metadata: { [LINE_PICTURE_URL]: 'https://cdn.line-apps.com/p' } }), null);
+  assert.equal(lineAddress('https://example.com/p.png'), null);
+  assert.equal(lineAddress('http://profile.line-scdn.net/p'), null);
+});
+
+test('accounts the first try marked with the old key are asked again', () => {
+  const users: PictureUser[] = [{ id: 'old-try', app_metadata: { line_picture_at: new Date(NOW - day).toISOString() } }];
+  assert.deepEqual(picturesToAsk(users, new Map([['old-try', line(5)]]), NOW), [{ userId: 'old-try', lineUserId: line(5) }]);
+});
+
+test('the census counts how linked accounts stand, never naming anyone', () => {
+  const users: PictureUser[] = [
+    { id: 'g', user_metadata: { avatar_url: google } },
+    { id: 's', app_metadata: { [LINE_PICTURE_URL]: pic('s'), [LINE_PICTURE_AT]: new Date(NOW).toISOString() } },
+    { id: 'h', app_metadata: { [LINE_PICTURE_URL]: 'https://cdn.line-apps.com/p', [LINE_PICTURE_AT]: new Date(NOW).toISOString() } },
+    { id: 'n', app_metadata: { [LINE_PICTURE_AT]: new Date(NOW).toISOString() } },
+    { id: 'v' },
+    { id: 'not-linked' },
+  ];
+  const lineOf = new Map(['g', 's', 'h', 'n', 'v'].map((id, n) => [id, line(n + 10)] as const));
+  assert.equal(lineCensus(users, lineOf, NOW), 'line-pictures census: linked 5, google 1, LINE picture shown 1, no picture 1, never asked 1, due 1, kept but not shown: cdn.line-apps.com 1');
 });

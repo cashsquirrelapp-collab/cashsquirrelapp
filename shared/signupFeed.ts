@@ -9,11 +9,14 @@ export interface SignupFeedItem {
 }
 export interface SignupFeed { total: number; today: number; latest: SignupFeedItem[]; at: string }
 
+/** LINE's picture hosts (profile pictures come from any of these; the page's img-src allows them). */
+export const LINE_PICTURE_HOSTS: readonly string[] = ['profile.line-scdn.net', 'sprofile.line-scdn.net', 'obs.line-scdn.net'];
+
 /** A picture address the page may show: https on Google's or LINE's picture hosts (the page's img-src allows these). */
 export function safeAvatarUrl(value: unknown): string | null {
   if (typeof value !== 'string' || value.length > 1000) return null;
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' && (url.hostname.endsWith('.googleusercontent.com') || url.hostname === 'profile.line-scdn.net') ? url.toString() : null;
+    return url.protocol === 'https:' && (url.hostname.endsWith('.googleusercontent.com') || LINE_PICTURE_HOSTS.includes(url.hostname)) ? url.toString() : null;
   } catch { return null; }
 }
