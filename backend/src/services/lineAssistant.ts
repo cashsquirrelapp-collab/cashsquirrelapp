@@ -1,6 +1,6 @@
 import { isTalkMode, talkHello, type TalkMode } from '../../../shared/talkStyle.js';
 import { planTierOf, type PlanTier } from '../../../shared/plans.js';
-import { allExpenseCategories, guessExpenseCategory } from '../../../shared/expenseCategory.js';
+import { allExpenseCategories, fitCategory, guessExpenseCategory } from '../../../shared/expenseCategory.js';
 import { asksAboutIt, categorySaid, justSavedRecord, justWaitingCard, pointsBack, saidAboutIt, seesSlip, shortQuestion, type SavedRef, type WaitingCard } from './lineSavedRecord.js';
 import { savedMark } from '../ai/crossChannel.js';
 import { rememberOwnChoice } from './lineOwnChoices.js';
@@ -1399,14 +1399,15 @@ async function guessLineCategory(user: UserRow, name: string): Promise<string | 
     const [{ aiConfig }, { guessCategory }, { hasConsent }] = await Promise.all([import('../ai/config.js'), import('../ai/guessCategory.js'), import('../repositories/consents.js')]);
     const config = aiConfig();
     if (!config.geminiKey || !(await hasConsent(user.user_id, 'ai'))) return null;
-    return (await guessCategory(config, name, allExpenseCategories(user.settings))).choice;
+    // The light guess picks a list item over a name of its own: food with friends comes back as food for a client (fitCategory).
+    return fitCategory((await guessCategory(config, name, allExpenseCategories(user.settings))).choice, name, user.settings);
   } catch { return null; }
 }
 
 async function continueExpenseDraft(user: UserRow, merged: ExpenseDraft, fresh: boolean, dependencies: LineAssistantDependencies): Promise<LineMessage | LineMessage[]> {
   const draft: ExpenseDraft = { ...merged };
   // The category an everyday name already says (owner, 2026-11-15: "กะเพรา" is food, not a question); the card shows it.
-  if (!draft.category && draft.name) { const guessed = guessExpenseCategory(draft.name); if (guessed) draft.category = guessed; }
+  if (!draft.category && draft.name) { const guessed = fitCategory(guessExpenseCategory(draft.name), draft.name, user.settings); if (guessed) draft.category = guessed; }
   const next = essentialExpenseQuestion(draft);
   if (next) draft.asking = next; else delete draft.asking;
   await (dependencies.saveExpenseDraft ?? saveExpenseDraft)(user, draft, fresh);
@@ -1448,13 +1449,14 @@ async function savedRecordTurn(user: UserRow, text: string, saved: SavedRef, dra
   };
   // A question about it ("อันนี้ค่าอะไร", "สลิปเมื่อกี้เท่าไหร่") gets its figures; nothing is changed or guessed.
   if (asksAboutIt(text)) {
-    const named = categorySaid(text);
+    const named = fitCategory(categorySaid(text), said, user.settings);
     const change = named && named !== was ? [`ถ้าจะเปลี่ยนเป็นหมวด ${named} พิมพ์ว่า เปลี่ยนเป็นหมวด${named.split('/')[0]} ได้เลยครับ`] : [];
     return answer('รายการนี้บันทึกไว้แล้วครับ', [...facts, `หมวด: ${was}`, ...change]);
   }
   let category = categorySaid(text) ?? (draft?.name ? guessExpenseCategory(draft.name) : null);
   if (!category && !seesSlip(text) && said.length >= 2) category = await (dependencies.guessCategory ?? guessLineCategory)(user, said);
   if (category === 'อื่นๆ') category = null;
+  category = fitCategory(category, said, user.settings);
   if (!category) return seesSlip(text) ? answer('สลิปนี้บันทึกไว้แล้วครับ', [...facts, `หมวด: ${was}`]) : null;
   if (category === record.category) return answer('รายการนี้อยู่ในหมวดนี้แล้วครับ', [...facts, `หมวด: ${was}`]);
   const edit = dependencies.editSavedExpense ?? (async (u: UserRow, id: string, fields: { category: string }) => (await import('../ai/lineBridge.js')).lineEditSavedExpense(u, id, fields));
@@ -1471,7 +1473,7 @@ function waitingCardTurn(text: string, card: WaitingCard): { messages: LineMessa
   const amount = card.facts['จำนวนเงิน'] ?? card.facts['มูลค่า'] ?? card.facts['รับแล้ว'];
   const was = card.facts['หมวดหมู่'];
   const facts = [name ? `รายการ: ${name}` : null, amount ? `ยอด: ${amount}` : null, was ? `หมวด: ${was}` : null].filter(Boolean);
-  const named = categorySaid(text);
+  const named = fitCategory(categorySaid(text), saidAboutIt(text));
   const next = named && was && named !== was
     ? `ถ้าจะเปลี่ยนเป็นหมวด ${named} กด แก้ไข บนการ์ดแล้วเลือกหมวดนี้ได้เลยครับ`
     : 'ถ้าถูกต้อง กด ยืนยัน บนการ์ดได้เลยครับ ถ้าต้องเปลี่ยนยอดหรือหมวด กด แก้ไข';
@@ -1503,7 +1505,7 @@ function earlierExpense(history: { role: string; text: string }[] | undefined): 
   const answer = answerExpenseQuestion('name', last, {} as ExpenseDraft);
   if (!answer?.name || !answer.amount) return null;
   // Only a name that reads as spending: "ออกแบบโลโก้ 5000" said before is a job, not this expense.
-  const category = guessExpenseCategory(answer.name);
+  const category = fitCategory(guessExpenseCategory(answer.name), answer.name);
   return category ? { expenseName: answer.name, expenseAmount: answer.amount, expenseCategory: category } : null;
 }
 

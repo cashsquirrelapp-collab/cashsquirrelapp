@@ -4,7 +4,7 @@ import type { Route } from './types.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v54';
+export const PROMPT_VERSION = 'secretary-v55';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -417,8 +417,10 @@ const ACTION_RULES = `CHANGES (action mode)
 - Expenses: read existing records before editing/deleting, and use the expense proposal tools with the actual
   amount, category and date.
   Category and job type (owner, 2026-12-10): choose them yourself from what the user said, with common sense, never
-  ask: food and drinks (ก๋วยเตี๋ยว, กาแฟ) อาหาร/รับรองลูกค้า; taxi, fares, fuel, tolls ค่าเดินทาง/น้ำมัน; gear and apps
-  ค่าอุปกรณ์/ซอฟต์แวร์; paying someone for work จ้างงานต่อ (Outsource). Use the account's category or type that fits;
+  ask: food and drinks for oneself, family or friends (ก๋วยเตี๋ยว, กาแฟ, ค่ากินกับเพื่อน) อาหาร, and อาหาร/รับรองลูกค้า only
+  for a meal with or for a client; taxi, fares, fuel, tolls ค่าเดินทาง/น้ำมัน; gear and apps ค่าอุปกรณ์/ซอฟต์แวร์; paying
+  someone for work จ้างงานต่อ (Outsource). The category that fits closest, never a wider one that says more than the
+  user did (owner, 2026-12-10: "ให้มันสอดคล้องมากที่สุด"). Use the account's category or type that fits;
   when none fits, give a short new one for that kind of spending or work (ท่องเที่ยว for a trip, สปอนเซอร์, คอร์สเรียน,
   ตัดต่อวิดีโอ, กราฟิก), which the account keeps from then on; อื่นๆ only when the purpose is unknown. The user saying
   what a saved expense was ("อันนี้เป็นค่าก๋วยเตี๋ยวนะ") asks to correct it: propose_edit_expense on that record with

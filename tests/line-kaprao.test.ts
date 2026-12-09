@@ -11,7 +11,7 @@ import { cleanAnswerText } from '../backend/src/ai/moneyChart';
 test('a thing bought and its price is an expense card at once; misspelt กะเพรา is written the usual way', () => {
   for (const said of ['กระเพราะ 50 บาท', 'กะเพรา 50 บาท', 'กระเพรา 50']) {
     assert.deepEqual(parseLineQuickDraft(said, { today: '2026-12-06' }),
-      { intent: 'add_expense', expenseName: 'กะเพรา', expenseAmount: 50, expenseCategory: 'อาหาร/รับรองลูกค้า', freshDraft: true }, said);
+      { intent: 'add_expense', expenseName: 'กะเพรา', expenseAmount: 50, expenseCategory: 'อาหาร', freshDraft: true }, said);
   }
   assert.equal(parseLineQuickDraft('แท็กซี่ 120')?.expenseCategory, 'ค่าเดินทาง/น้ำมัน');
   // A job about food is not spending: it goes to เลขา as before.

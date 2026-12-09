@@ -1,4 +1,4 @@
-import { guessExpenseCategory } from '../../../shared/expenseCategory.js';
+import { fitCategory, guessExpenseCategory } from '../../../shared/expenseCategory.js';
 import { OTHER_INCOME_TYPE } from '../../../shared/jobTypes.js';
 import { validateChanges } from '../../../shared/validation.js';
 import { roundMoney, whtAmountFor } from '../../../shared/wht.js';
@@ -57,7 +57,8 @@ function safeName(name: string): boolean {
 function expenseResult(name: string, value: number | undefined, context: LineQuickDraftContext): LineQuickDraftResult | null {
   if (!safeName(name)) return null;
   // An everyday name says its category ("กะเพรา" is food, owner 2026-11-15); a name no rule knows is still asked about.
-  const category = (Object.prototype.hasOwnProperty.call(expenseKeywords, name) ? expenseKeywords[name] : undefined) ?? guessExpenseCategory(name) ?? undefined;
+  // Everyday food is อาหาร, food for a client อาหาร/รับรองลูกค้า (fitCategory, owner 2026-12-10).
+  const category = fitCategory((Object.prototype.hasOwnProperty.call(expenseKeywords, name) ? expenseKeywords[name] : undefined) ?? guessExpenseCategory(name), name) ?? undefined;
   return validated({ intent: 'add_expense', expenseName: name,
     ...(value !== undefined ? { expenseAmount: value } : {}),
     ...(category ? { expenseCategory: category } : {}), freshDraft: true }, context);

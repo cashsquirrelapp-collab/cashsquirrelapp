@@ -1,4 +1,4 @@
-import { guessExpenseCategory } from '../../../shared/expenseCategory.js';
+import { fitCategory, guessExpenseCategory } from '../../../shared/expenseCategory.js';
 import { addDays, EXPENSE_CATEGORIES, parseThaiDate, thaiDayText } from '../services/lineJobQuestions.js';
 
 // Many records pasted at once (owner, 2026-11-16: "ถ้าสมมติบันทึกประมาณ 10 ถึง 20 ถึง 30 งาน ... ยังไม่แม่นยำ ... มันนับเอาแค่อันที่
@@ -243,7 +243,7 @@ export function readEntry(raw: string, line: number, today: string, headingDay: 
   }
   if (kind === 'expense') name = clean(name.replace(/^ค่า\s*$/, ''));
   if (!name) name = clean(rest) || text;
-  const category = kind === 'expense' ? guessExpenseCategory(name) : null;
+  const category = kind === 'expense' ? fitCategory(guessExpenseCategory(name), name) : null;
   if (kind !== 'expense' && !client) assumed.push('ไม่ระบุลูกค้า');
   if (kind !== 'expense' && !wht) assumed.push('ไม่หัก ณ ที่จ่าย');
   return { line, text, kind, name: name.slice(0, 200), amount, date, client: client.slice(0, 200), creditDays, whtRate, deposit, total: null,
@@ -467,7 +467,9 @@ export function answerQuestion(batch: EntryBatch, question: EntryQuestion, input
       const category = categories.find(item => item === said) ?? categories.find(item => item.includes(said) || said.includes(item.split('/')[0]))
         ?? guessExpenseCategory(said);
       if (!category) return null;
-      targets.forEach(entry => { entry.category = category; });
+      // "อาหาร" said is everyday food, not food for a client (fitCategory, owner 2026-12-10).
+      const fitted = fitCategory(category, said) ?? category;
+      targets.forEach(entry => { entry.category = fitted; });
       return next;
     }
   }

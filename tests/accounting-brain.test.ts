@@ -328,7 +328,9 @@ test('prompt: without the accounting slot the prompt is byte-identical to the ap
   // secretary-v53 (owner, 2026-12-09: a saved slip answered "กดบันทึกรับเงินได้เลย"): LINE's "[บันทึกแล้ว: …]" mark; the LINE prompt recaptured.
   // secretary-v54 (owner, 2026-12-10: "มันควรมี common sense ไว้ในการจัดหมวดหมู่"): categories and job types by common sense, a
   // new one when none fits, and a saved mark's id edits that record; the action prompt recaptured.
-  const v30 = ['027147f8f48926b39abfbde70bcbf2e802be9d97777522d2a8ec4848bce7b2ba', '296247d5ad5724e1d25f37d5eb3459e86afe28f0c2365e854e5b8a6e2390e366'];
+  // secretary-v55 (owner, 2026-12-10: "ทำไมไม่เป็นหมวดหมู่อาหารอย่างเดียว"): everyday food อาหาร, a meal with a client
+  // อาหาร/รับรองลูกค้า, the closest category; the action prompt recaptured.
+  const v30 = ['027147f8f48926b39abfbde70bcbf2e802be9d97777522d2a8ec4848bce7b2ba', 'da328a0b03402a314b8d8048840a6f28ff5128f0ee9b8e4ca9d95bc815ec10a5'];
   slots.forEach((slot, index) => assert.equal(createHash('sha256').update(buildSystemPrompt(slot)).digest('hex'), v30[index]));
   const withAccounting = buildSystemPrompt({ ...slots[0], accounting: 'REF' });
   assert.match(withAccounting, /ACCOUNTING REFERENCE \(selected for this message; general information with sources, not a ruling\)\n\nREF\n\nACCOUNT CONTEXT/);

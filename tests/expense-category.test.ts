@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { EXPENSE_CATEGORY, guessExpenseCategory } from '../shared/expenseCategory';
+import { EVERYDAY_FOOD, EXPENSE_CATEGORY, fitCategory, guessExpenseCategory } from '../shared/expenseCategory';
 import { parseLineQuickDraft } from '../backend/src/services/lineQuickDraft';
 
 // Owner, 2026-11-15: "จ่ายกะเพรา 50 บาท มันก็มีคำถามมาว่ากะเพราอยู่หมวดไหนครับ ... มันเป็นความรู้พื้นฐานไหมที่มึงต้องรู้ว่าอะไร
@@ -23,8 +23,8 @@ test('everyday names say their category, by the words in them', () => {
 });
 
 test('LINE: "จ่ายกะเพรา 50 บาท" is food at once, no question about its category', () => {
-  assert.equal(parseLineQuickDraft('จ่ายกะเพรา 50 บาท')?.expenseCategory, EXPENSE_CATEGORY.food);
-  assert.equal(parseLineQuickDraft('จ่ายค่าข้าวมันไก่ 60')?.expenseCategory, EXPENSE_CATEGORY.food);
+  assert.equal(parseLineQuickDraft('จ่ายกะเพรา 50 บาท')?.expenseCategory, EVERYDAY_FOOD);
+  assert.equal(parseLineQuickDraft('จ่ายค่าข้าวมันไก่ 60')?.expenseCategory, EVERYDAY_FOOD);
   assert.equal(parseLineQuickDraft('ค่าแท็กซี่ 120')?.expenseCategory, EXPENSE_CATEGORY.travel);
   // A name no rule knows: no category, so LINE asks as before.
   const unknown = parseLineQuickDraft('จ่ายของขวัญ 300 บาท');
@@ -32,5 +32,18 @@ test('LINE: "จ่ายกะเพรา 50 บาท" is food at once, no qu
   assert.equal(unknown?.expenseCategory, undefined);
   // A name answered later (the "จ่ายค่าอะไรครับ" question) is read the same way before the category is asked.
   assert.match(readFileSync(new URL('../backend/src/services/lineAssistant.ts', import.meta.url), 'utf8'),
-    /if \(!draft\.category && draft\.name\) \{ const guessed = guessExpenseCategory\(draft\.name\); if \(guessed\) draft\.category = guessed; \}/);
+    /if \(!draft\.category && draft\.name\) \{ const guessed = fitCategory\(guessExpenseCategory\(draft\.name\), draft\.name, user\.settings\); if \(guessed\) draft\.category = guessed; \}/);
+});
+
+// Owner, 2026-12-10: "อันนี้เป็นโอนให้เพื่อนค่ากิน" became อาหาร/รับรองลูกค้า: "ทำไมไม่เป็นหมวดหมู่อาหารอย่างเดียว ... ให้สามารถ
+// ปรับหมวดหมู่ได้ให้มันสอดคล้องมากที่สุด". Everyday food is อาหาร; อาหาร/รับรองลูกค้า only with a client in it.
+test('food is everyday food unless a client is in it; the account\'s own food category wins; others stay', () => {
+  assert.equal(guessExpenseCategory('โอนให้เพื่อนค่ากิน'), EXPENSE_CATEGORY.food);
+  assert.equal(fitCategory(EXPENSE_CATEGORY.food, 'โอนให้เพื่อนค่ากิน'), EVERYDAY_FOOD);
+  assert.equal(fitCategory(EXPENSE_CATEGORY.food, 'กะเพรา'), 'อาหาร');
+  for (const client of ['เลี้ยงข้าวลูกค้า', 'กาแฟประชุมกับลูกค้า', 'ค่ารับรอง', 'dinner with client']) assert.equal(fitCategory(EXPENSE_CATEGORY.food, client), EXPENSE_CATEGORY.food, client);
+  assert.equal(fitCategory(EVERYDAY_FOOD, 'ข้าวกับลูกค้า'), EXPENSE_CATEGORY.food);
+  assert.equal(fitCategory(EXPENSE_CATEGORY.food, 'ข้าวมันไก่', { expenseCategories: ['ค่ากิน', 'ท่องเที่ยว'] }), 'ค่ากิน');
+  assert.equal(fitCategory(EXPENSE_CATEGORY.travel, 'แท็กซี่'), EXPENSE_CATEGORY.travel);
+  assert.equal(fitCategory(null, 'อะไรสักอย่าง'), null);
 });

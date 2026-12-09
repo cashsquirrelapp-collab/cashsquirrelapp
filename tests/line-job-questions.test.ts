@@ -168,7 +168,7 @@ test('"รายจ่าย" alone after เลขา asked whether to record i
   const draft = (user.notif_settings as any).pendingExpenseDraft?.draft;
   assert.equal(draft?.name, 'ข้าวมันไก่ทอด');
   assert.equal(draft?.amount, 55);
-  assert.equal(draft?.category, 'อาหาร/รับรองลูกค้า');
+  assert.equal(draft?.category, 'อาหาร');
   assert.deepEqual(calls, []);
 });
 

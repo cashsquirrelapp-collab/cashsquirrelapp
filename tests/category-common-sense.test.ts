@@ -105,7 +105,9 @@ test('a confirmed card keeps its made-up category or job type for the account; a
 
 test('the action prompt asks for categories by common sense, a new one when none fits, and an edit of the marked record', () => {
   const prompt = buildSystemPrompt({ route: 'action', plan: 'pro', nowLocal: '10 ธ.ค. 2569 10:00', knowledge: 'K', accountContext: '{}', channel: 'line' });
-  assert.match(prompt, /ก๋วยเตี๋ยว, กาแฟ\) อาหาร\/รับรองลูกค้า/);
+  // secretary-v55 (owner, 2026-12-10: "ทำไมไม่เป็นหมวดหมู่อาหารอย่างเดียว"): everyday food อาหาร, a meal with a client อาหาร/รับรองลูกค้า.
+  assert.match(prompt, /ก๋วยเตี๋ยว, กาแฟ, ค่ากินกับเพื่อน\) อาหาร, and อาหาร\/รับรองลูกค้า only\s+for a meal with or for a client/);
+  assert.match(prompt, /never a wider one that says more than the\s+user did/);
   assert.match(prompt, /ท่องเที่ยว for a trip/);
   assert.match(prompt, /"อันนี้เป็นค่าก๋วยเตี๋ยวนะ"\) asks to correct it: propose_edit_expense/);
   assert.match(prompt, /carries expense_id or job_id[\s\S]{0,120}edit that id \(no search, never another record\)/);
@@ -139,8 +141,9 @@ test('LINE: a quick expense no rule knows gets the short guess, and a made-up ca
   const food = lineChat();
   await handleAssistantMessage('Uline', 'กะเพรา 50 บาท', 'op-2', { ...food.deps, guessCategory: async () => { food.guessed.push('x'); return 'x'; } } as LineAssistantDependencies);
   assert.deepEqual(food.guessed, []);
-  assert.equal(food.persisted[0].category, 'อาหาร/รับรองลูกค้า');
-  assert.deepEqual(food.remembered, []);
+  // Everyday food is อาหาร (secretary-v55), which the account keeps the first time so the app offers it too.
+  assert.equal(food.persisted[0].category, 'อาหาร');
+  assert.deepEqual(food.remembered, [{ category: 'อาหาร' }]);
   const none = lineChat();
   await handleAssistantMessage('Uline', 'จ่ายค่าคอร์สเรียน 3000', 'op-3', { ...none.deps, guessCategory: async () => null } as LineAssistantDependencies);
   assert.equal(none.persisted[0].category, 'อื่นๆ');

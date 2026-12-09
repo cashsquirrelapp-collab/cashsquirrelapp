@@ -1,4 +1,4 @@
-import { guessExpenseCategory } from '../../../shared/expenseCategory.js';
+import { fitCategory, guessExpenseCategory } from '../../../shared/expenseCategory.js';
 import { OTHER_INCOME_TYPE } from '../../../shared/jobTypes.js';
 import { parseLineJobRequest, parseLineQuickDraft, parseOtherIncome } from '../services/lineQuickDraft.js';
 import type { AssistantCard, ToolCall, ToolOutcome } from './types.js';
@@ -18,7 +18,7 @@ export function presetRecordCall(text: string, today = todayBangkok()): ToolCall
   const read = parseLineQuickDraft(said, { today }) ?? parseLineJobRequest(said);
   if (!read) return null;
   if (read.intent === 'add_expense' && read.expenseName && Number(read.expenseAmount) > 0) {
-    const category = read.expenseCategory || guessExpenseCategory(read.expenseName) || 'อื่นๆ';
+    const category = read.expenseCategory || fitCategory(guessExpenseCategory(read.expenseName), String(read.expenseName ?? '')) || 'อื่นๆ';
     return { id: 'preset-record', name: 'propose_add_expense', args: { name: read.expenseName, amount: Number(read.expenseAmount), category, date: read.expenseDate || today } };
   }
   if (read.intent !== 'add_job' || !read.jobName || !(Number(read.jobValue) > 0)) return null;

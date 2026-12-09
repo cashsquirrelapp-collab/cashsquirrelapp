@@ -1,4 +1,4 @@
-import { guessExpenseCategory } from '../../../shared/expenseCategory.js';
+import { fitCategory, guessExpenseCategory } from '../../../shared/expenseCategory.js';
 import { costUsd, krarokTokens } from './cost.js';
 import type { AssistantReply } from './gateway.js';
 import { anthropicProvider } from './providers/anthropic.js';
@@ -168,7 +168,8 @@ export async function slipFast(input: SlipFastInput): Promise<{ reply: Assistant
   }
   const payee = read.receiver_name || read.receiver_bank || 'โอนเงิน';
   const name = (read.memo && read.memo.length <= 60 ? `${read.memo} · ${payee}` : payee).slice(0, 120);
-  const category = categories.includes(read.category) && read.category !== 'อื่นๆ' ? read.category : guessExpenseCategory(`${read.memo} ${payee}`) ?? 'อื่นๆ';
+  // A slip shows no client: food on it is everyday food unless its memo names one (fitCategory, owner 2026-12-10).
+  const category = fitCategory(categories.includes(read.category) && read.category !== 'อื่นๆ' ? read.category : guessExpenseCategory(`${read.memo} ${payee}`), `${read.memo ?? ''}`, input.user.settings) ?? 'อื่นๆ';
   const outcome = await input.execute({ id: 'slip-fast', name: 'propose_add_expense', args: {
     name, amount: read.amount, category, date, ...(read.memo ? { note: read.memo } : {}),
     slip: { own_side: 'sender', ...(read.sender_bank ? { bank_text: read.sender_bank } : {}), ...(read.sender_last4 ? { account_last4: read.sender_last4 } : {}), ...(reference ? { reference } : {}) },

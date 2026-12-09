@@ -531,7 +531,7 @@ test('a job or expense missing its name or amount asks only that; the typed answ
   const spent = await handleAssistantMessage('Uline', 'บันทึกรายจ่าย ค่ากาแฟ', 'op-ask-5', deps) as any[];
   assert.match(spent[0].text, /^“ค่ากาแฟ” จ่ายไปเท่าไรครับ/);
   const card = await handleAssistantMessage('Uline', '120', 'op-ask-6', deps) as any[];
-  assert.deepEqual([persisted.at(-1).name, persisted.at(-1).amount, persisted.at(-1).category], ['ค่ากาแฟ', 120, 'อาหาร/รับรองลูกค้า']);
+  assert.deepEqual([persisted.at(-1).name, persisted.at(-1).amount, persisted.at(-1).category], ['ค่ากาแฟ', 120, 'อาหาร']);
   assert.equal(card[0].type, 'flex');
   user.notif_settings = {};
   await handleAssistantMessage('Uline', 'ซื้อของขวัญ 2500', 'op-ask-7', deps);

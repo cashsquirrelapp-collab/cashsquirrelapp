@@ -39,7 +39,7 @@ test('pointing back at what was just sent, and what the message says about it', 
   assert.equal(categorySaid('ตามที่เห็น'), null);
 });
 
-function lineChat(category = 'อาหาร/รับรองลูกค้า', extra: Partial<UserRow['notif_settings']> = {}) {
+function lineChat(category = 'อาหาร', extra: Partial<UserRow['notif_settings']> = {}) {
   const user: UserRow = {
     user_id: USER, jobs: [], goals: [], settings: {}, statuses: [],
     expenses: [{ id: SLIP_ID, name: 'ร้านข้าวตัวอย่าง', amount: 35, category, date: '2026-12-09' } as any],
@@ -68,7 +68,7 @@ test('LINE: "อันนี้…ค่าอาหาร" right after a slip s
   assert.match(said, /รายการนี้อยู่ในหมวดนี้แล้วครับ/);
   assert.match(said, /รายการ: ร้านข้าวตัวอย่าง/);
   assert.match(said, /ยอด: ฿35/);
-  assert.match(said, /หมวด: อาหาร\/รับรองลูกค้า/);
+  assert.match(said, /หมวด: อาหาร$/m);
   assert.doesNotMatch(said, /เท่าไหร่|กี่บาท/);
   assert.deepEqual(chat.calls.drafts, []);
   assert.deepEqual(chat.calls.persisted, []);
@@ -79,8 +79,8 @@ test('LINE: "อันนี้…ค่าอาหาร" right after a slip s
 test('LINE: what the person says the slip was sets its category at once, with a tap to open it', async () => {
   const chat = lineChat('อื่นๆ');
   const reply = await handleAssistantMessage('Uline', 'อันนี้เป็นค่าก๋วยเตี๋ยวนะ', 'op-2', chat.deps);
-  assert.deepEqual(chat.calls.edited, [{ id: SLIP_ID, category: 'อาหาร/รับรองลูกค้า' }]);
-  assert.match(textOf(reply), /แก้หมวดให้แล้วครับ[\s\S]*หมวด: อื่นๆ → อาหาร\/รับรองลูกค้า/);
+  assert.deepEqual(chat.calls.edited, [{ id: SLIP_ID, category: 'อาหาร' }]);
+  assert.match(textOf(reply), /แก้หมวดให้แล้วครับ[\s\S]*หมวด: อื่นๆ → อาหาร$/m);
   assert.match(JSON.stringify(reply), /incomeExpense%3Fexpense%3De-slip-1/);
   // A kind no rule knows gets the light guess, which may be a category of its own.
   const course = lineChat('อื่นๆ');
@@ -90,7 +90,7 @@ test('LINE: what the person says the slip was sets its category at once, with a 
 });
 
 test('LINE: "ตามที่เห็น" or "นี่ไง" about the slip gets its figures back, and drops an amount question begun by mistake', async () => {
-  const chat = lineChat('อาหาร/รับรองลูกค้า', { pendingExpenseDraft: { createdAt: new Date().toISOString(), draft: { name: 'ค่าอาหาร', asking: 'amount' } } } as any);
+  const chat = lineChat('อาหาร', { pendingExpenseDraft: { createdAt: new Date().toISOString(), draft: { name: 'ค่าอาหาร', asking: 'amount' } } } as any);
   const reply = await handleAssistantMessage('Uline', 'ตามที่เห้น', 'op-4', chat.deps);
   assert.match(textOf(reply), /รายการนี้อยู่ในหมวดนี้แล้วครับ[\s\S]*ยอด: ฿35/);
   assert.equal((chat.user.notif_settings as any).pendingExpenseDraft, undefined);
@@ -193,7 +193,7 @@ test('LINE: "อันนี้ค่าไรรู้ป่าว" about a car
   assert.deepEqual(chat.calls.persisted, []);
   // A category named for it says how to change it on the card; "นี่ไง" gets the same facts.
   const food = waitingChat();
-  assert.match(textOf(await handleAssistantMessage('Uline', 'อันนี้ค่าอาหารนะ', 'op-w2', food.deps)), /ถ้าจะเปลี่ยนเป็นหมวด อาหาร\/รับรองลูกค้า กด แก้ไข บนการ์ด/);
+  assert.match(textOf(await handleAssistantMessage('Uline', 'อันนี้ค่าอาหารนะ', 'op-w2', food.deps)), /ถ้าจะเปลี่ยนเป็นหมวด อาหาร กด แก้ไข บนการ์ด/);
   assert.deepEqual(food.calls.edited, []);
   assert.match(textOf(await handleAssistantMessage('Uline', 'นี่ไง', 'op-w3', waitingChat().deps)), /ยอด: ฿28\.89/);
 });
@@ -217,15 +217,29 @@ test('LINE: a question about the slip just saved gets its figures and changes no
   }
   // A category asked about says how to change it; saying so changes it.
   const food = lineChat('อื่นๆ');
-  assert.match(textOf(await handleAssistantMessage('Uline', 'อันนี้ค่าอาหารใช่ไหม', 'op-q-food', food.deps)), /ถ้าจะเปลี่ยนเป็นหมวด อาหาร\/รับรองลูกค้า พิมพ์ว่า เปลี่ยนเป็นหมวดอาหาร/);
+  assert.match(textOf(await handleAssistantMessage('Uline', 'อันนี้ค่าอาหารใช่ไหม', 'op-q-food', food.deps)), /ถ้าจะเปลี่ยนเป็นหมวด อาหาร พิมพ์ว่า เปลี่ยนเป็นหมวดอาหาร/);
   assert.deepEqual(food.calls.edited, []);
   const change = lineChat('อื่นๆ');
   await handleAssistantMessage('Uline', 'เปลี่ยนเป็นหมวดอาหาร', 'op-q-change', change.deps);
-  assert.deepEqual(change.calls.edited, [{ id: SLIP_ID, category: 'อาหาร/รับรองลูกค้า' }]);
+  assert.deepEqual(change.calls.edited, [{ id: SLIP_ID, category: 'อาหาร' }]);
   // Another subject is not about the slip.
   const month = lineChat();
   await handleAssistantMessage('Uline', 'เดือนนี้ใช้ไปเท่าไหร่', 'op-q-month', month.deps);
   assert.deepEqual(month.calls.asked, ['เดือนนี้ใช้ไปเท่าไหร่']);
   // The same short questions about a card still waiting get what it says.
   assert.match(textOf(await handleAssistantMessage('Uline', 'เท่าไหร่', 'op-q-wait', waitingChat().deps)), /ยังรอยืนยันอยู่ครับ[\s\S]*ยอด: ฿28\.89/);
+});
+
+test('LINE: "อันนี้เป็นโอนให้เพื่อนค่ากิน" sets อาหาร, a meal with a client sets อาหาร/รับรองลูกค้า', async () => {
+  const friend = lineChat('อื่นๆ');
+  assert.match(textOf(await handleAssistantMessage('Uline', 'อันนี้เป็นโอนให้เพื่อนค่ากิน', 'op-f1', friend.deps)), /หมวด: อื่นๆ → อาหาร$/m);
+  assert.deepEqual(friend.calls.edited, [{ id: SLIP_ID, category: 'อาหาร' }]);
+  assert.deepEqual(friend.calls.guessed, []);
+  const client = lineChat('อาหาร');
+  await handleAssistantMessage('Uline', 'อันนี้เลี้ยงข้าวลูกค้านะ', 'op-f2', client.deps);
+  assert.deepEqual(client.calls.edited, [{ id: SLIP_ID, category: 'อาหาร/รับรองลูกค้า' }]);
+  // The light guess's food-for-a-client is everyday food when no client was said.
+  const guessed = lineChat('อื่นๆ');
+  await handleAssistantMessage('Uline', 'สลิปเมื่อกี้เป็นค่าปาร์ตี้วันเกิดเพื่อน', 'op-f3', { ...guessed.deps, async guessCategory() { return 'อาหาร/รับรองลูกค้า'; } } as LineAssistantDependencies);
+  assert.deepEqual(guessed.calls.edited, [{ id: SLIP_ID, category: 'อาหาร' }]);
 });

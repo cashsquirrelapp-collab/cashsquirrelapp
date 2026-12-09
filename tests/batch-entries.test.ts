@@ -48,7 +48,7 @@ test('the owner\'s paste: every one of the ten lines is a record, "วันน�
   ]);
   assert.equal(batch.entries[3].deposit, true, 'มัดจำ');
   assert.equal(batch.entries[8].creditDays, 30);
-  assert.equal(batch.entries[1].category, 'อาหาร/รับรองลูกค้า');
+  assert.equal(batch.entries[1].category, 'อาหาร');
   assert.equal(batch.entries[9].category, null, 'a name no rule knows is asked, never guessed');
   // Only what the lines do not say is asked: the deposit's job value, whether the job is delivered, the fitness category.
   assert.deepEqual(batch.entries.map(entry => missingOf(entry)).filter(list => list.length), [['deposit'], ['delivered'], ['category']]);
@@ -69,7 +69,7 @@ test('the app\'s card asks them all at once; LINE asks one; the answers fill the
   assert.equal(done.entries[9].category, 'อื่นๆ');
   assert.deepEqual(entryCall(done.entries[0]), { name: 'propose_add_job', args: { name: 'ค่าตัดต่อคลิป', value: 3500, client: 'ไม่ระบุ', delivered: true, delivery_date: '2026-11-16',
     payment_status: 'paid', paid_date: '2026-11-16', start_date: '2026-11-16', wht_rate: 0 } });
-  assert.deepEqual(entryCall(done.entries[1]), { name: 'propose_add_expense', args: { name: 'ค่าอาหาร', amount: 120, category: 'อาหาร/รับรองลูกค้า', date: '2026-11-15' } });
+  assert.deepEqual(entryCall(done.entries[1]), { name: 'propose_add_expense', args: { name: 'ค่าอาหาร', amount: 120, category: 'อาหาร', date: '2026-11-15' } });
   assert.deepEqual(entryCall(done.entries[3])?.args, { name: 'งานตัดต่อ', value: 10000, client: 'ไม่ระบุ', delivered: false, payment_status: 'partial', received_amount: 2000,
     paid_date: '2026-11-14', start_date: '2026-11-14', credit_term_days: 0, wht_rate: 0 });
   assert.deepEqual(entryCall(done.entries[8])?.args, { name: 'ตัดต่อ 5 คลิป', value: 3500, client: 'ไม่ระบุ', delivered: false, payment_status: 'unpaid', credit_term_days: 30,

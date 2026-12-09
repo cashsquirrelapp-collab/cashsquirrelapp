@@ -31,7 +31,7 @@ test('one clear record becomes เลขา\'s own tool call with the LINE defau
     { name: 'ตัดต่อ', value: 3000, client: 'ไม่ระบุ', wht_rate: 0, delivered: false, payment_status: 'unpaid', credit_term_days: 0, start_date: '2026-12-03' });
   const coffee = presetRecordCall('เมื่อวาน ค่ากาแฟ 60', '2026-12-03');
   assert.equal(coffee?.name, 'propose_add_expense');
-  assert.deepEqual(coffee?.args, { name: 'ค่ากาแฟ', amount: 60, category: 'อาหาร/รับรองลูกค้า', date: '2026-12-02' });
+  assert.deepEqual(coffee?.args, { name: 'ค่ากาแฟ', amount: 60, category: 'อาหาร', date: '2026-12-02' });
 });
 
 test('unclear records, instalments and questions are left to เลขา', () => {
