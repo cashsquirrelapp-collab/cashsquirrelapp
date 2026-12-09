@@ -2701,19 +2701,26 @@ export default function App() {
   const homeBanners: StartBanner[] = activeTab === 'dashboard' ? (() => {
     const has = startHas, open = startOpen;
     const lineReady = isPhaseOneFeatureAvailable('line', fullFeatureAccess) && has('settings') && !session?.isGuest;
+    const openLine = open('settings', () => setSettingsEntry(entry => ({ view: 'line', n: entry.n + 1 })));
+    // The ฤดูตุน story banners (owner, 2026-12-09): three finished pictures that slide, first in line. The LINE picture
+    // opens the same LINE settings the LINE banners opened (connect when not linked yet), so it stands in for them.
+    // The pictures are drawn in Thai: in English the same entries show as worded cards.
+    const season = (n: 1 | 2 | 3) => language === 'th' ? { phone: `/banners/ruedutun-v1-${n}.jpg`, desk: `/banners/ruedutun-v1-${n}.jpg` } : undefined;
     const banners: StartBanner[] = [
+      ...(has('vault') || has('wht50') ? [{ key: 'season-hoard', tone: 'pro' as const, chip: tr("ฤดูตุน"), title: tr("ฤดูตุน ตุนเอกสารไว้ก่อนหน้าภาษี"),
+        text: tr("เก็บสลิป ใบเสร็จ และใบ 50 ทวิ ไว้ให้ครบทั้งปี"), action: has('vault') ? tr("เปิดคลังเอกสาร") : tr("ดูใบ 50 ทวิ"), art: '/line/mascot-v6-document.png',
+        picture: season(1), onOpen: open(has('vault') ? 'vault' : 'wht50') }] : []),
+      ...(lineReady ? [{ key: 'season-line', tone: 'line' as const, chip: tr("ฤดูตุน"), title: tr("ส่งสลิปเข้าแชท LINE จดให้ทันที"),
+        text: tr("เลขาจดรายจ่ายให้จากรูปสลิป"), action: notifSettings.lineUserId ? tr("ดูการเชื่อม LINE") : tr("เชื่อม LINE"), art: '/line/mascot-v6-guide.png',
+        picture: season(2), onOpen: openLine }] : []),
+      ...(has('wht50') ? [{ key: 'season-wht50', tone: 'pro' as const, chip: tr("ฤดูตุน"), title: tr("ตุนใบ 50 ทวิ ให้ครบก่อนยื่นภาษี"),
+        text: tr("ลูกค้าเจ้าไหนยังไม่ส่ง เห็นทันที"), action: tr("ดูใบ 50 ทวิ"), art: '/line/mascot-v6-review.png', picture: season(3), onOpen: open('wht50') }] : []),
       ...(!isPro && has('plans') ? [{ key: 'pro', tone: 'pro' as const, chip: tr("แพ็กเกจ Pro"), title: tr("ให้เลขาช่วยทำงานแทน"),
         text: tr("ออกเอกสาร สรุปภาษี ถามเรื่องเงินได้"), action: tr("ดูแพ็กเกจ"), art: '/plans/squirrel-pro-v2.png', onOpen: open('plans') }] : []),
-      ...(lineReady && !notifSettings.lineUserId ? [{ key: 'line', tone: 'line' as const, chip: tr("ใช้ได้ทุกบัญชี"), title: tr("เชื่อม LINE ได้แล้ว"),
-        text: tr("จดงาน จดรายจ่าย ส่งสลิป ได้ในแชท"), action: tr("เชื่อม LINE"), art: '/line/mascot-v6-guide.png',
-        onOpen: open('settings', () => setSettingsEntry(entry => ({ view: 'line', n: entry.n + 1 }))) }] : []),
-      // Owner, 2026-12-06: the banner place is never empty. Accounts that already have Pro or LINE get a banner for
-      // what they can use now, in the same two designs.
+      // Owner, 2026-12-06: the banner place is never empty. Accounts that already have Pro get a banner for what they
+      // can use now.
       ...(isPro && has('assistant') ? [{ key: 'pro-docs', tone: 'pro' as const, chip: tr("สำหรับสมาชิก Pro"), title: tr("ให้เลขาทำเอกสาร"),
         text: tr("บอกยอด เลขาร่างให้ทันที"), action: tr("ลองเลย"), art: '/plans/squirrel-pro-v2.png', onOpen: open('assistant') }] : []),
-      ...(lineReady && notifSettings.lineUserId ? [{ key: 'line-slip', tone: 'line' as const, chip: tr("เชื่อม LINE แล้ว"), title: tr("ส่งสลิปใน LINE ได้เลย"),
-        text: tr("เลขาจดรายจ่ายให้จากรูปสลิป"), action: tr("ดูการเชื่อม LINE"), art: '/line/mascot-v6-guide.png',
-        onOpen: open('settings', () => setSettingsEntry(entry => ({ view: 'line', n: entry.n + 1 }))) }] : []),
     ];
     return banners;
   })() : [];
