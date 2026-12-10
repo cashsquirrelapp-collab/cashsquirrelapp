@@ -5,12 +5,12 @@
 export type ClientLink = { url: string; kind: 'sign' | 'acknowledge' | 'view' };
 
 const links = new Map<string, ClientLink>();
-const LINK = /^https?:\/\/[^/\s]+\/q\/[A-Za-z0-9]{12}$/;
+export const CLIENT_LINK = /^https?:\/\/[^/\s]+\/q\/[A-Za-z0-9]{12}$/;
 
 /** Keeps what the server sent for this card, only when it is a client link. */
 export function rememberClientLink(cardId: string, value: unknown): void {
   const link = value as Partial<ClientLink> | null | undefined;
-  if (!link || typeof link.url !== 'string' || !LINK.test(link.url)) return;
+  if (!link || typeof link.url !== 'string' || !CLIENT_LINK.test(link.url)) return;
   const kind = link.kind === 'sign' || link.kind === 'acknowledge' ? link.kind : 'view';
   links.set(cardId, { url: link.url, kind });
 }

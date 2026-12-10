@@ -17,6 +17,7 @@ import { executePastWork, isPastWorkTool, PAST_WORK_TOOLS } from './pastWork.js'
 import { checkMemory, isMemoryKind, MEMORY_KINDS, MEMORY_LIMIT, memoryRefs, USER_KINDS, type MemoryRow } from './memory.js';
 import { renameReply } from './rename.js';
 import type { AssistantCard, EditField, Route, ToolCall, ToolOutcome, ToolSpec } from './types.js';
+import type { DocumentLinkReply } from '../services/documentClientLink.js';
 import { ACCOUNT_TOOLS, executeAccountTool, isAccountTool } from './accountQueries.js';
 import { FINANCIAL_TOOLS, executeFinancialTool, isFinancialTool } from './financialQueries.js';
 import { ATTACH_TOOL, VAULT_DELETE_TOOL, VAULT_TOOLS, executeVaultTool, isVaultTool, type VaultLoader } from './vaultQueries.js';
@@ -104,6 +105,7 @@ const DOCUMENT_TOOLS: ToolSpec[] = [
     query: str('Client name or document number (optional)'),
     type: { type: 'string', enum: ['all', 'quotation', 'invoice', 'receipt', 'taxInvoice', 'receiptTaxInvoice'], description: 'quotation = ใบเสนอราคา, invoice = ใบแจ้งหนี้, receipt = ใบเสร็จ, taxInvoice = ใบกำกับภาษี, receiptTaxInvoice = ใบเสร็จ/ใบกำกับภาษี' },
     start_date: str('Optional created-date range start YYYY-MM-DD'), end_date: str('Optional created-date range end YYYY-MM-DD'), ...pageArgs,
+    client_link: { type: 'boolean', description: 'true when the user wants a document\'s link to send to the client (ลิงก์ใบเสนอราคา, ลิงก์ให้ลูกค้าเซ็น): the first match gets its client link, shown under your answer. Narrow query to the document meant.' },
   }) },
 ];
 const CHAT_ONLY: ToolSpec[] = [
@@ -238,7 +240,9 @@ export interface ToolContext { user: UserRow; proposals: ProposalStore; memory: 
   /** The name on the account (the rename card shows it); the channel, since LINE has no form. */
   accountName?: string; channel?: 'app' | 'line';
   /** Lessons from fields the user changed on a card (reviseProposal only); saved with the card, learned on confirm. */
-  learn?: LearnPair[] }
+  learn?: LearnPair[];
+  /** Makes a saved document's client link for the signed-in account (services/documentClientLink.ts); absent: not offered. */
+  clientLink?: (documentId: string) => Promise<DocumentLinkReply | null> }
 
 const fail = (message: string): ToolOutcome => ({ result: { ok: false, error: message } });
 /** Payments one propose_record_payments call prepares at most (the rest in the next answer). */
@@ -587,6 +591,21 @@ export function createToolbox(context: ToolContext) {
           return { kind: 'document', docType: LABEL[doc.documentType], number: doc.documentNo || '-', client: doc.client?.name || '-', amount: baht(totalOf(doc)), path: `/invoice?${new URLSearchParams({ type: tab, document: doc.id })}` };
         });
         const result = { ...capped(rows, args), cards_shown: cards.length, note: cards.length ? 'The first matches on this page are shown as document cards under your answer. Use account_data domain documents with document_id as id for items and details.' : docs.length ? 'No rows on this page; use a smaller offset.' : 'No matching document.' };
+        // The client's link of the first match (owner, 2026-12-10: "ถ้ากูขอต้องทำให้กูได้นะ ไอ้ส่งลิงก์ไว้เสนอราคามา"): made on the
+        // server for this account, shown as its own card (the app: copy button; LINE: the link alone). Never a URL the model writes.
+        const linked = args.client_link === true ? docs[offset] : undefined;
+        if (linked) {
+          const several = docs.length > 1;
+          const number = linked.documentNo || '-';
+          const client = linked.client?.name || '-';
+          const made = context.clientLink ? await context.clientLink(linked.id).catch(() => null) : null;
+          if (!made) return { result: { ...result, client_link: 'not_made', note: 'The client link could not be made now. Say so in one line: the document page has แชร์ให้ลูกค้า to copy it.' }, ...(cards[0] ? { card: cards[0] } : {}) } as ToolOutcome;
+          const tab = linked.documentType === 'receiptTaxInvoice' ? 'taxInvoice' : linked.documentType;
+          const card: AssistantCard = { kind: 'client_link', url: made.url, intro: made.intro, linkKind: made.kind, docType: LABEL[linked.documentType], number, client,
+            amount: baht(totalOf(linked)), path: `/invoice?${new URLSearchParams({ type: tab, document: linked.id })}` };
+          return { result: { ...result, cards_shown: 1, client_link: { document_id: linked.id, number, client, shown: true },
+            note: `The client link of ${number} (${client}) is shown under your answer with the document. Never write the link yourself. Say in one short line which document it is for${several ? ', and that the user can name another number or client if it is not this one' : ''}.` }, card } as ToolOutcome;
+        }
         // One card per document; the gateway shows all cards from a request, so hand back the first and keep the rest on the result.
         return { result, ...(cards[0] ? { card: cards[0] } : {}), ...(cards.length > 1 ? { extraCards: cards.slice(1) } : {}) } as ToolOutcome;
       }

@@ -32,6 +32,7 @@ import { bulkDeleteChanges, isDeleteAll, proposalBaseVersion, proposalChanges, p
 import { documentPath } from './documentActions.js';
 import { documentLinkIntro, documentLinkKind, documentLinkRecord, documentLinkUrl, type DocumentLinkKind } from '../../../shared/quoteApproval.js';
 import { appOrigin } from '../config/env.js';
+import type { DocumentLinkReply } from '../services/documentClientLink.js';
 import type { Invoice } from '../../../shared/types.js';
 import type { EntryBatch } from './batchEntries.js';
 import { activeEntryBatch, ENTRY_BATCH_KEY, entryTurn, mayBeEntryTurn, openJobsOf } from './batchTurn.js';
@@ -65,6 +66,8 @@ export interface AssistantDb {
   /** How เลขา talks to this account (shared/talkStyle.ts): the mode chosen and what was learned, in the private state. */
   saveTalk?(userId: string, patch: { talkMode?: TalkMode; talkLearned?: TalkLearned }): Promise<void>;
   loadAccount(userId: string): Promise<{ user: UserRow; versions: Record<string, number>; absentRecords?: string[] }>;
+  /** A saved document's client link, stamped on it when it has none that works (services/documentClientLink.ts). */
+  documentClientLink?(userId: string, documentId: string): Promise<DocumentLinkReply | null>;
   /** Read metadata only. Called lazily with the authenticated ID, never a model-supplied scope. */
   listVaultFiles?(userId: string): Promise<VaultFile[]>;
   /** The owner's button: Claude answers every message instead of Gemini (repositories/aiSwitch.ts). Absent means off. */
@@ -671,7 +674,8 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
       // 2026-10-25): the last hour's count picks it; while Sonnet is quiet, the 5-minute cache costs less.
       ...(reserved.smartLastHour !== undefined ? { cacheHint: reserved.smartLastHour >= 2 ? '1h' as const : '5m' as const } : {}),
     }, { config: smartForLight ? { ...config, smartForLight: true } : config, proposals, memory, providers: deps.providers, fetchImpl: deps.fetchImpl, now: deps.now, signal: deps.signal,
-      loadVaultFiles: db.listVaultFiles ? () => db.listVaultFiles!(userId) : undefined, onProgress: deps.onProgress });
+      loadVaultFiles: db.listVaultFiles ? () => db.listVaultFiles!(userId) : undefined, onProgress: deps.onProgress,
+      clientLink: db.documentClientLink ? documentId => db.documentClientLink!(userId, documentId) : undefined });
     if (carried && reply.routing) reply.routing = { ...reply.routing, continued_from: carried.from };
     // The first slip check (slipCheck.ts) on what เลขา prepared from the one picture: its warnings on each card, and said.
     if (slipWarningsOne.length && reply.cards.some(card => card.kind === 'confirm')) {

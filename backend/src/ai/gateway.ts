@@ -22,7 +22,7 @@ import { anthropicProvider } from './providers/anthropic.js';
 import { featureNavigation } from './navigation.js';
 import { clearMemoryCommand, decideRoute, routingRecord, wherePage, type Direct, type RoutingOutcome, type RoutingRecord } from './routingPolicy.js';
 import { renameReply, renameRequest } from './rename.js';
-import { accountContext, createToolbox, toolsFor, type MemoryStore, type ProposalStore } from './tools.js';
+import { accountContext, createToolbox, toolsFor, type MemoryStore, type ProposalStore, type ToolContext } from './tools.js';
 import { emptyUsage, isTextFile, isVaultFileName, partialUsageOf, ProviderError, subtractUsage, turnFiles, withPartialUsage, type AssistantCard, type ChatFile, type ChatTurn, type Effort, type Provider, type ProviderName, type ProviderResult, type Route, type ToolCall, type ToolOutcome, type ToolSpec, type Usage, type WebSource } from './types.js';
 import type { VaultLoader } from './vaultQueries.js';
 import { offerLine, offerState } from './bridge.js';
@@ -107,6 +107,8 @@ export interface AssistantDependencies {
   claudeCache?: '1h' | '5m' | 'auto' | 'off';
   /** What it is doing, as it happens, for the chat's live steps (2026-11-04); never blocks or fails the request. */
   onProgress?: (event: AssistantProgress) => void;
+  /** A saved document's client link for this account (search_documents client_link; services/documentClientLink.ts). */
+  clientLink?: ToolContext['clientLink'];
 }
 
 export interface ModelCall {
@@ -334,7 +336,7 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
   const attachmentName = attachmentNames[0] || '';
   const toolbox = createToolbox({ user: request.user, proposals: deps.proposals, memory: deps.memory, loadVaultFiles: deps.loadVaultFiles, now: deps.now,
     isAdmin: request.plan === 'admin', requestText: request.text, hasAttachment: sentFiles.length > 0, accountName: request.accountName, channel: request.channel,
-    attachmentName, attachmentNames });
+    attachmentName, attachmentNames, clientLink: deps.clientLink });
   const memos: string[] = [];
   const signals: KnowledgeSignal[] = detectSignals(request.text, request.history);
   const calls: ModelCall[] = [];

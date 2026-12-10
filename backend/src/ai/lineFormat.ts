@@ -398,10 +398,19 @@ export function choiceMessage(cards: ChoiceCard[]): LineMessage {
   });
 }
 
+/** A saved document's client link (owner, 2026-12-10): the line saying which link it is and for whom, then the link alone, as
+ * a document เลขา makes gets it (lineDocumentDraft.ts buildDocumentLinkMessages). Only the app's own /q/ address is sent. */
+function clientLinkMessages(card: Extract<AssistantCard, { kind: 'client_link' }>): LineMessage[] {
+  if (!/^https:\/\/[^/\s]+\/q\/[A-Za-z0-9]{12}$/.test(card.url)) return [];
+  const intro = [card.intro, ...(card.client && card.client !== '-' ? [`ลูกค้า: ${card.client}`] : [])].join('\n').slice(0, LINE_TEXT_MAX);
+  return [{ type: 'text', text: intro }, { type: 'text', text: card.url }];
+}
+
 function cardMessages(cards: AssistantCard[], room: number, context: ReplyContext): { messages: LineMessage[]; left: number } {
   // A slip's jobs to pick from go together as one card, where the first of them was.
   const seen = new Set<string>();
   const all = cards.flatMap(card => {
+    if (card.kind === 'client_link') return clientLinkMessages(card);
     if (!isChoice(card)) return [cardMessage(card, context)];
     if (seen.has(card.choice.group)) return [];
     seen.add(card.choice.group);

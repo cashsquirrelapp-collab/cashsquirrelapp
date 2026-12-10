@@ -1085,6 +1085,31 @@ for (const [label, width, height] of [['computer', 1440, 900], ['phone', 390, 84
   expect(await textOverlapIssues(page)).toEqual([]);
 });
 
+// Owner, 2026-12-10: "ถ้ากูขอต้องทำให้กูได้นะ ไอ้ส่งลิงก์ไว้เสนอราคามา" — a saved quotation's link on request: the document, then its link.
+const LINK_CARD = { kind: 'client_link', url: CLIENT_URL, intro: 'ลิงก์ให้ลูกค้าเซ็นยืนยันใบเสนอราคา QT-2569-007 ส่งลิงก์ด้านล่างให้ลูกค้าได้เลยครับ', linkKind: 'sign',
+  docType: 'ใบเสนอราคา', number: 'QT-2569-007', client: 'บริษัท ตัวอย่างโปรดักชัน จำกัด', amount: '฿10,000', path: '/invoice?type=quotation&document=quote-7' };
+for (const [label, width, height] of [['computer', 1440, 900], ['phone', 390, 844]] as const) test(`${label}: a saved quotation asked for by its link shows the document and the link to copy`, async ({ page }) => {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await open(page, { width, height, reply: body => body.action === 'message'
+    ? { status: 200, json: { text: 'ลิงก์ของใบเสนอราคา QT-2569-007 ครับ', route: 'chat', tokens: 2, tokensLeft: 990, trialLeft: null, cards: [LINK_CARD, { ...LINK_CARD, url: 'https://evil.example/q/aB3kQ9xLm2Tp/x' }] } }
+    : { status: 200, json: { cancelled: true } } });
+  await page.locator('#asx-message').fill('ลิงก์ใบเสนอราคา');
+  await page.locator('.asx-send').click();
+  const documents = page.locator('.asx-rcard.is-document');
+  await expect(documents).toHaveCount(1); // the card with an address that is not the app's /q/ page is not shown
+  await expect(documents.first()).toContainText('QT-2569-007');
+  await expect(documents.first()).toContainText('บริษัท ตัวอย่างโปรดักชัน จำกัด');
+  const link = page.getByTestId('client-link');
+  await expect(link).toHaveCount(1);
+  await expect(link).toContainText('ลิงก์ให้ลูกค้าเซ็นยืนยัน');
+  await expect(link.getByRole('link', { name: 'krarok.com/q/aB3kQ9xLm2Tp' })).toHaveAttribute('href', CLIENT_URL);
+  await link.getByRole('button', { name: 'คัดลอกลิงก์' }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(CLIENT_URL);
+  await link.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath(`${label}-saved-document-link.png`) });
+  expect(await textOverlapIssues(page)).toEqual([]);
+});
+
 // Owner, 2026-10-25: money over several months is a chart card from the server's figures, never ASCII bars or a table.
 const CHART = { kind: 'money_chart', title: 'รายรับ–รายจ่าย', period: 'ก.ย.–ต.ค. 2569', omitted: 0,
   months: [{ month: '2026-09', label: 'ก.ย. 2569', income: 11640, expense: 1500.25, net: 10139.75, partial: false },

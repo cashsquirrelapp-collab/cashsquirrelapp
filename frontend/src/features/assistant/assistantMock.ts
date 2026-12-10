@@ -19,6 +19,9 @@ export type AssistantMode = 'greeting' | 'awake' | 'sleeping' | 'listening' | 't
 
 export type ProjectCard = { kind: 'project'; name: string; client: string; amount: string; status: string };
 export type DocumentCard = { kind: 'document'; docType: string; number: string; client: string; amount: string; path: string };
+/** A saved document's client link (owner, 2026-12-10: "ถ้ากูขอต้องทำให้กูได้นะ"): the document and its krarok.com/q/<code>, made
+ *  on the server (search_documents client_link). */
+export type ClientLinkCard = { kind: 'client_link'; url: string; intro: string; linkKind: 'sign' | 'acknowledge' | 'view'; docType: string; number: string; client: string; amount: string; path: string };
 export type SummaryCard = { kind: 'summary'; period: string; income: string; expense: string; balance: string;
   /** The money left against last month (this month only), and the part of the income spent (design A, 2026-10-27). */
   previous?: { change: string; direction: 'up' | 'down' | 'same'; balance?: string; label?: string; current?: string }; spentShare?: number;
@@ -61,7 +64,7 @@ export type MessageDraftCard = { kind: 'message_draft'; id: string; title: strin
  *  stored by the server. */
 /** Past a plan's monthly count: Plus and/or Pro, each with its price and a button into the plans page (2026-12-04). */
 export type UpgradeCard = { kind: 'upgrade'; what: 'bills' | 'excel' | 'tokens'; tiers: ('plus' | 'pro')[] };
-export type ChatCard = UpgradeCard | ProjectCard | DocumentCard | SummaryCard | MoneyChartCard | ConfirmCard | LineChatCard | NavigationCard | QuestionsCard | OfficialLinkCard | RenameCard | AttachCard | VaultDeleteCard | SourcesCard | MessageDraftCard | SheetAskCard;
+export type ChatCard = UpgradeCard | ProjectCard | DocumentCard | ClientLinkCard | SummaryCard | MoneyChartCard | ConfirmCard | LineChatCard | NavigationCard | QuestionsCard | OfficialLinkCard | RenameCard | AttachCard | VaultDeleteCard | SourcesCard | MessageDraftCard | SheetAskCard;
 
 /** `failed` + `question`: a send that did not go through, kept so it can be retried. */
 /** `attachment`: the name and kind of a file sent with the message (the file itself is not kept). */

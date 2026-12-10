@@ -68,6 +68,7 @@ export function cardSpeech(cards?: ChatCard[]): string {
     case 'summary': return tr("{0} รายรับ {1} รายจ่าย {2} คงเหลือ {3}", card.period, card.income, card.expense, card.balance);
     case 'money_chart': return card.title;
     case 'document': return [card.docType, card.number, card.client].filter(Boolean).join(' · ');
+    case 'client_link': return tr("ลิงก์ให้ลูกค้า {0}", card.number);
     case 'project': return [card.name, card.client].filter(Boolean).join(' · ');
     case 'confirm': return card.title;
     case 'questions': return card.questions[0]?.text ?? '';

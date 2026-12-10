@@ -4,6 +4,7 @@ export const assistant: Record<string, string> = {
   "ลิงก์ให้ลูกค้ากดรับทราบ": "Link for your client to acknowledge",
   "ลิงก์ให้ลูกค้าเปิดดูเอกสาร": "Link for your client to view the document",
   "ส่งลิงก์นี้ให้ลูกค้าได้เลย": "Send this link to your client.",
+  "ลิงก์ให้ลูกค้า {0}": "Client link {0}",
   "ข้อมูลผู้ออกเอกสาร": "Issuer details",
   "ผู้ออก": "Issuer",
   "ข้อมูลสำหรับเอกสารฉบับนี้": "Details for this document",

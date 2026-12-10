@@ -32,6 +32,7 @@ import { documentPictureMessage } from './lineDocumentPicture.js';
 import { applyDocumentFollowUp, buildDocumentCreatedCard, buildDocumentDraftCard, buildDocumentLinkMessages, withClientLink, buildLineDocumentRecord, clearDocumentDraft, documentIdFor, documentMissing, isActiveDocumentDraft, loadDocumentAccount, newDocumentDraft, parseDocumentCommand, parseLineDocumentCreate, saveDocumentDraft, saveLineDocument, type LineDocumentDraft, type StoredDocumentDraft } from './lineDocumentDraft.js';
 import { lineAreaOpen, NOT_OPEN_TEXT } from './lineLaunch.js';
 import { parseLineDocumentRequest, findLineDocuments, buildLineDocumentMessages } from './lineDocuments.js';
+import { lineDocumentLinkReply, parseDocumentLinkRequest } from './documentClientLink.js';
 import { buildLineCashSummary, lineCashPosition, type LineCashPosition } from './lineCashSummary.js';
 import { monthlyProfitSummary } from '../../../shared/monthlySummary.js';
 import type { CashOpening } from '../../../shared/cashBalance.js';
@@ -1226,6 +1227,8 @@ export interface LineAssistantDependencies {
   classifyMessage?: typeof classifyMessage;
   listVaultFiles?: typeof listVaultFiles;
   findLineDocuments?: typeof findLineDocuments;
+  /** A saved document's client link (documentClientLink.ts); tests replace it. */
+  documentLink?: (ownerId: string, request: NonNullable<ReturnType<typeof parseDocumentLinkRequest>>) => Promise<LineMessage[] | null>;
   handleDueAction?: typeof handleDueAction;
   handleDeliverAction?: typeof handleDeliverAction;
   handleWht50Action?: typeof handleWht50Action;
@@ -1656,6 +1659,18 @@ async function handleAssistantMessageInner(
   // card, its form fills what is missing, and สร้างเอกสาร saves it. A lookup ("ขอใบเสนอราคา คุณเอ") still searches below.
   const documentCommand = parseDocumentCommand(trimmed);
   if (documentCommand) return await (dependencies.documentCommand ?? lineDocumentCommand)(user, documentCommand);
+  // A saved document's client link (owner, 2026-12-10: "ถ้ากูขอต้องทำให้กูได้นะ"): "ลิงก์ใบเสนอราคา คุณเอ" answers with no model.
+  // With no document named and several saved, เลขา answers below: the conversation says which one.
+  const linkRequest = parseDocumentLinkRequest(trimmed);
+  if (linkRequest) {
+    try {
+      const linked = await (dependencies.documentLink ?? lineDocumentLinkReply)(user.user_id, linkRequest);
+      if (linked) return linked;
+    } catch {
+      console.error('line-document-link: unavailable');
+      return { type: 'text', text: 'ตอนนี้ทำลิงก์ให้ลูกค้าไม่สำเร็จครับ ลองขออีกครั้ง หรือเปิดเอกสารในแอปแล้วกด แชร์ให้ลูกค้า' };
+    }
+  }
   const documentCreate = parseLineDocumentCreate(trimmed);
   if (documentCreate) return await (dependencies.startDocument ?? startLineDocument)(user, documentCreate);
   // A detail typed while a document draft is the latest one open fills it and shows the card again.

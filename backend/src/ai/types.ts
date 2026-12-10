@@ -64,6 +64,9 @@ export type AssistantCard =
       pending?: string; ifPaid?: string }
   | { kind: 'project'; name: string; client: string; amount: string; status: string }
   | { kind: 'document'; docType: string; number: string; client: string; amount: string; path: string }
+  /** A saved document's client link (owner, 2026-12-10: "ถ้ากูขอต้องทำให้กูได้นะ"): the document, and its krarok.com/q/<code>
+   *  made on the server (services/documentClientLink.ts), never a URL from a model. LINE: the intro, then the link alone. */
+  | { kind: 'client_link'; url: string; intro: string; linkKind: 'sign' | 'acknowledge' | 'view'; docType: string; number: string; client: string; amount: string; path: string }
   | { kind: 'navigation'; label: string; path: string; autoOpen: boolean }
   /** Past a plan's monthly count (owner, 2026-12-04: "แนะนำให้เติมโปรหรือเติมพลัสเลยในแชท"): Plus and/or Pro with their
    * price and a button each into the plans page. LINE shows its own plan cards instead (lineBridge.ts). */

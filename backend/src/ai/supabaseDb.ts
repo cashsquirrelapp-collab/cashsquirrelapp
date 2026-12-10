@@ -28,6 +28,7 @@ import { MEMORY_LIMIT, type MemoryRow } from './memory.js';
 import { claimDocumentSlots, releaseDocumentSlots } from '../services/documentQuota.js';
 import { proTokenLimits } from '../services/proTokens.js';
 import { applyWithDocumentQuota } from './documentQuota.js';
+import { ensureDocumentClientLink } from '../services/documentClientLink.js';
 import { inboxConversationId } from './conversations.js';
 import type { ChannelTurn } from './crossChannel.js';
 
@@ -344,6 +345,7 @@ export const supabaseAssistantDb: AssistantDb = {
     dbError(error);
     return Boolean(data?.length);
   },
+  documentClientLink: (userId, documentId) => ensureDocumentClientLink(userId, documentId),
   async applyChanges(userId, changes) {
     return applyWithDocumentQuota(userId, changes, {
       limit: async owner => {

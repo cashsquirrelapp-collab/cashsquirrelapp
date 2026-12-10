@@ -1,7 +1,7 @@
 import React from 'react';
 import { AlertCircle, ArrowDown, ArrowUp, ArrowUpRight, BarChart3, BookOpen, Briefcase, Check, CheckCircle2, ChevronRight, Copy, FileText, FolderOpen, Landmark, ListChecks, Loader2, MessageSquareText, Pencil, Send, Table2, Trash2, UserRound, Wallet, X } from 'lucide-react';
 import { VAULT_KIND_LABEL } from '../../../../shared/vault';
-import { clientLinkOf, type ClientLink } from './clientLinks';
+import { CLIENT_LINK, clientLinkOf, type ClientLink } from './clientLinks';
 import { VAULT_ATTACHED_EVENT, VAULT_ATTACH_EVENT, asFile, chatFileFor, type VaultAttachRequest } from './chatFiles';
 import { saveAccountName } from './accountName';
 import { apiJson, getCurrentAccount } from '../../services/api';
@@ -10,7 +10,7 @@ import { partyAnswer, paymentAnswer, thaiDateAnswer, type AskQuestion, type Part
 import { SheetActions, SheetDoneBlock, SheetPreviewBlock, useSheetRow, type SheetPhase } from '../labs/SheetRowCard';
 import { SheetAskCardView } from '../labs/SheetChatAsk';
 import { SheetBatchPanel } from '../labs/SheetBatchPanel';
-import { isPendingConfirm, isPicking, type ChatCard, type ConfirmCard, type DocumentCard, type EditField, type MoneyChartCard, type OfficialLinkCard, type ProjectCard, type QuestionsCard, type RenameCard, type SummaryCard, type AttachCard, type VaultDeleteCard, type SourcesCard, type MessageDraftCard, type UpgradeCard } from './assistantMock';
+import { isPendingConfirm, isPicking, type ChatCard, type ConfirmCard, type DocumentCard, type ClientLinkCard, type EditField, type MoneyChartCard, type OfficialLinkCard, type ProjectCard, type QuestionsCard, type RenameCard, type SummaryCard, type AttachCard, type VaultDeleteCard, type SourcesCard, type MessageDraftCard, type UpgradeCard } from './assistantMock';
 import { PLAN_LIMITS } from '../../../../shared/plans';
 import { PLUS_PRICE, formatBaht, proPriceDetails } from '../../../../shared/proPricing';
 import { formatTHB } from '../../../../shared/thb';
@@ -614,6 +614,18 @@ function ClientLinkBlock({ link }: { link: ClientLink }) {
         <button type="button" className="asx-pill-btn is-primary" onClick={() => void copy()}>{copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}{copied ? tr("คัดลอกแล้ว") : tr("คัดลอกลิงก์")}</button>
       </div>
     </div>
+  );
+}
+
+/** A saved document's client link (owner, 2026-12-10: "ถ้ากูขอต้องทำให้กูได้นะ"): the document's card, then the link to copy. */
+function DocumentClientLink({ card, onNavigate }: { card: ClientLinkCard; onNavigate: (path: string) => void }) {
+  // Only the app's own /q/ page: anything else is not a link the server made, so the card is not shown at all.
+  if (!CLIENT_LINK.test(card.url)) return null;
+  return (
+    <>
+      <Document card={{ kind: 'document', docType: card.docType, number: card.number, client: card.client, amount: card.amount, path: card.path }} onNavigate={onNavigate} />
+      <ClientLinkBlock link={{ url: card.url, kind: card.linkKind }} />
+    </>
   );
 }
 
@@ -1327,6 +1339,7 @@ function CardBody({ card, confirmState, confirmedPath, onConfirm, onCancel, onNa
     case 'navigation': return <button type="button" className="asx-pill-btn asx-feature-link" onClick={() => onNavigate(card.path)}>{card.label}<ArrowUpRight size={14} aria-hidden="true" /></button>;
     case 'project': return <Project card={card} onNavigate={onNavigate} />;
     case 'document': return <Document card={card} onNavigate={onNavigate} />;
+    case 'client_link': return <DocumentClientLink card={card} onNavigate={onNavigate} />;
     case 'summary': return <Summary card={card} />;
     case 'money_chart': return <MoneyChart card={card} />;
     case 'confirm': return <Confirm key={card.id} card={card} state={confirmState ?? 'pending'} onConfirm={() => onConfirm(card)} onCancel={() => onCancel(card)} onAsk={onAsk} confirmedPath={confirmedPath} onNavigate={onNavigate} onRevise={onRevise} />;
