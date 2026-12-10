@@ -18,7 +18,7 @@ import type { SheetAskCard } from '../labs/sheetAsk';
 export type AssistantMode = 'greeting' | 'awake' | 'sleeping' | 'listening' | 'thinking' | 'working' | 'answered' | 'awaiting' | 'done' | 'failed';
 
 export type ProjectCard = { kind: 'project'; name: string; client: string; amount: string; status: string };
-export type DocumentCard = { kind: 'document'; docType: string; number: string; client: string; amount: string; path: string };
+export type DocumentCard = { kind: 'document'; docType: string; number: string; client: string; amount: string; path: string; status?: string };
 /** A saved document's client link (owner, 2026-12-10: "ถ้ากูขอต้องทำให้กูได้นะ"): the document and its krarok.com/q/<code>, made
  *  on the server (search_documents client_link). */
 export type ClientLinkCard = { kind: 'client_link'; url: string; intro: string; linkKind: 'sign' | 'acknowledge' | 'view'; docType: string; number: string; client: string; amount: string; path: string };

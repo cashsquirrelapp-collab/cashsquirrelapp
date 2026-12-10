@@ -332,7 +332,9 @@ test('prompt: without the accounting slot the prompt is byte-identical to the ap
   // อาหาร/รับรองลูกค้า, the closest category; the action prompt recaptured.
   // secretary-v56 (owner, 2026-12-10: "ถ้ากูขอต้องทำให้กูได้นะ ไอ้ส่งลิงก์ไว้เสนอราคามา"): a link for the client is search_documents
   // with client_link, never "cannot send a link"; both prompts recaptured.
-  const v30 = ['39119666b8500d6a06daca984bea7da8fc7ef1718131d6e79b18aa8918fec16b', 'd22f914437c0dcf6201a61e994bee5e6c211b9da1ab80938a4a357c679ba4804'];
+  // secretary-v57 (owner, 2026-12-10: a signed quotation called unsigned, "มึงต้องบอกว่าโอเคใบเสนอราคานี้เซ็นแล้ว"): a signature
+  // question is answered from client_status, never guessed; both prompts recaptured.
+  const v30 = ['fdc361053a533f822e5127c302cc0efb97ecdfdbcf5aad4f19e3a996fcfca020', '1ecdd3a3869f050e40d73935148ddcce2fbe1ec3344ffe53b685553b0760f301'];
   slots.forEach((slot, index) => assert.equal(createHash('sha256').update(buildSystemPrompt(slot)).digest('hex'), v30[index]));
   const withAccounting = buildSystemPrompt({ ...slots[0], accounting: 'REF' });
   assert.match(withAccounting, /ACCOUNTING REFERENCE \(selected for this message; general information with sources, not a ruling\)\n\nREF\n\nACCOUNT CONTEXT/);

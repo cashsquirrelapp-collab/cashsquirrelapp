@@ -3,7 +3,8 @@ import { calculateDocumentTotals } from '../../../frontend/src/features/invoices
 import { getJobPaymentEntries, getJobScheduledPendingEntries } from '../../../shared/installmentPayments.js';
 import { isValidDateKey } from '../../../shared/incomeExport.js';
 import { ownMonthlyExpense } from '../../../shared/monthlySummary.js';
-import type { InvoiceItem, Job } from '../../../shared/types.js';
+import type { Invoice, InvoiceItem, Job } from '../../../shared/types.js';
+import { clientResponseText } from '../../../shared/quoteApproval.js';
 import { roundMoney } from '../../../shared/wht.js';
 import type { UserRow } from '../services/lineAssistant.js';
 import { deliveryReminderOn, wht50ReminderOn } from '../../../shared/notifDefaults.js';
@@ -82,9 +83,11 @@ function documentItems(row: Row): InvoiceItem[] {
     price: number(item.price), discount: number(item.discount), unit: text(item.unit, 80), detail: text(item.detail, 600) }));
 }
 function documentSummary(row: Row) {
+  // Whether the client signed or acknowledged it (owner, 2026-12-10: "ถ้ากูถาม ... มึงต้องบอกว่าโอเคใบเสนอราคานี้เซ็นแล้ว").
+  const response = clientResponseText(row as unknown as Invoice);
   return { id: text(row.id), type: text(row.documentType), number: text(row.documentNo), client: text(record(row.client).name),
     created_date: date(row.createdDate), due_date: date(row.dueDate), vat_rate: number(row.vatRate), wht_rate: number(row.whtRate),
-    totals: calculateDocumentTotals(documentItems(row), number(row.vatRate), number(row.whtRate)) };
+    totals: calculateDocumentTotals(documentItems(row), number(row.vatRate), number(row.whtRate)), ...(response ? { client_status: response } : {}) };
 }
 
 export function executeAccountTool(name: string, args: Record<string, unknown>, user: UserRow, now = new Date()): ToolOutcome {

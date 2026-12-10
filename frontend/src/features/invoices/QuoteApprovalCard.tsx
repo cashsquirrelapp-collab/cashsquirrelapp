@@ -1,6 +1,6 @@
 import { CheckCircle2 } from 'lucide-react';
 import type { Invoice } from '../../../../shared/types';
-import { documentLinkKind, quoteRevision } from '../../../../shared/quoteApproval';
+import { documentLinkKind, quoteApprovalState } from '../../../../shared/quoteApproval';
 import { tr } from '../../i18n/tr';
 import './quoteApprovalCard.css';
 
@@ -10,11 +10,7 @@ import './quoteApprovalCard.css';
 
 const thaiDateTime = (iso: string) => new Date(iso).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' });
 
-export function quoteApprovalState(invoice: Invoice): 'confirmed' | 'stale' | 'waiting' | null {
-  if (documentLinkKind(invoice.documentType) === 'view') return null;
-  if (invoice.approval) return invoice.approval.revision === quoteRevision(invoice) ? 'confirmed' : 'stale';
-  return invoice.approvalRequestedAt ? 'waiting' : null;
-}
+export { quoteApprovalState };
 
 /** รอลูกค้ายืนยัน / ลูกค้ายืนยันแล้ว · name · time / แก้ไขหลังลูกค้ายืนยัน, or nothing. */
 export function QuoteApprovalStatus({ invoice }: { invoice: Invoice }) {

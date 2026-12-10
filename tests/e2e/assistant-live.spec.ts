@@ -1110,6 +1110,23 @@ for (const [label, width, height] of [['computer', 1440, 900], ['phone', 390, 84
   expect(await textOverlapIssues(page)).toEqual([]);
 });
 
+// Owner, 2026-12-10: "ถ้ากูถามก็คือมึงต้องบอกว่าโอเคใบเสนอราคานี้เซ็นแล้ว" — the document card says the client signed, with who and when.
+const SIGNED_CARD = { kind: 'document', docType: 'ใบเสนอราคา', number: 'QT-2569-0001', client: 'บริษัท ตัวอย่างโปรดักชัน', amount: '฿9,000',
+  path: '/invoice?type=quotation&document=q1', status: 'ลูกค้าเซ็นยืนยันแล้ว โดย คุณผู้เซ็นตัวอย่าง เมื่อ 10 ธ.ค. 69 12:28' };
+for (const [label, width, height] of [['computer', 1440, 900], ['phone', 390, 844]] as const) test(`${label}: a signed quotation's card says the client signed`, async ({ page }) => {
+  await open(page, { width, height, reply: body => body.action === 'message'
+    ? { status: 200, json: { text: 'ใบเสนอราคา QT-2569-0001 ลูกค้าเซ็นยืนยันแล้วครับ', route: 'chat', tokens: 2, tokensLeft: 990, trialLeft: null, cards: [SIGNED_CARD] } }
+    : { status: 200, json: { cancelled: true } } });
+  await page.locator('#asx-message').fill('ลูกค้าเซ็นยัง');
+  await page.locator('.asx-send').click();
+  const card = page.locator('.asx-rcard.is-document');
+  await expect(card).toContainText('สถานะ');
+  await expect(card).toContainText('ลูกค้าเซ็นยืนยันแล้ว โดย คุณผู้เซ็นตัวอย่าง เมื่อ 10 ธ.ค. 69 12:28');
+  await card.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath(`${label}-signed-status.png`) });
+  expect(await textOverlapIssues(page)).toEqual([]);
+});
+
 // Owner, 2026-10-25: money over several months is a chart card from the server's figures, never ASCII bars or a table.
 const CHART = { kind: 'money_chart', title: 'รายรับ–รายจ่าย', period: 'ก.ย.–ต.ค. 2569', omitted: 0,
   months: [{ month: '2026-09', label: 'ก.ย. 2569', income: 11640, expense: 1500.25, net: 10139.75, partial: false },

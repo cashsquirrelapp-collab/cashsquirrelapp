@@ -87,7 +87,7 @@ function Document({ card, onNavigate }: { card: DocumentCard; onNavigate: (path:
         <span className="asx-card-eyebrow">{tr("ยอดเงิน")}</span><strong className="asx-card-amount"><Money value={card.amount} /></strong>
         <p className="asx-card-subtitle">{card.number}</p>
       </div>
-      <Rows rows={[{ label: tr("ลูกค้า"), value: card.client }]} />
+      <Rows rows={[{ label: tr("ลูกค้า"), value: card.client }, ...(card.status ? [{ label: tr("สถานะ"), value: card.status }] : [])]} />
     </div>
   );
 }

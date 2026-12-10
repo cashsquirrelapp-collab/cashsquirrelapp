@@ -39,7 +39,7 @@ export function weekPlan(user: UserRow, options: { next?: boolean; now?: Date } 
   const late = options.next ? [] : owed.filter(job => (job.daysLate ?? 0) > 0).sort((a, b) => b.daysLate! - a.daysLate!);
   const bill = options.next ? [] : deliveredNotInvoiced(jobs, invoices, today);
   const answered = new Set(invoices.map(doc => doc.linkedFromId).filter(Boolean));
-  const quotes = options.next ? [] : invoices.filter(doc => doc.documentType === 'quotation' && !doc.responseDate && !answered.has(doc.id) && isDay(doc.createdDate))
+  const quotes = options.next ? [] : invoices.filter(doc => doc.documentType === 'quotation' && !doc.responseDate && !doc.approval && !answered.has(doc.id) && isDay(doc.createdDate))
     .map(doc => ({ number: doc.documentNo || '-', client: doc.client?.name || '', days: Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${doc.createdDate}T00:00:00Z`)) / dayMs) }))
     .filter(doc => doc.days >= 7 && doc.days <= 90).sort((a, b) => b.days - a.days);
   return { start, end, next: Boolean(options.next), deliver, bill, money, late, quotes };

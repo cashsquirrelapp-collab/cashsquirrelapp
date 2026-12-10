@@ -4,7 +4,7 @@ import type { Route } from './types.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v56';
+export const PROMPT_VERSION = 'secretary-v57';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -300,6 +300,8 @@ ACTIONS
   the เอกสาร menu only for a general how-to question. If several match, show the newest and ask which one.
 - A link for the client (ลิงก์ใบเสนอราคา, ส่งลิงก์ให้ลูกค้า, ลิงก์ให้ลูกค้าเซ็น): call search_documents with client_link true,
   query narrowed to the document this chat is about; the link card shows the link. Never say a link cannot be sent.
+- Whether the client signed or acknowledged a document (เซ็นยัง, ยืนยันยัง, รับทราบยัง): call search_documents and say its
+  client_status as written, signer and time included. Without client_status, never say it is unsigned or waiting.
 - If search_jobs finds nothing, try once more with a shorter keyword; if there is still nothing, say so and ask.
   Never repeat the same search.
 - Questions: whenever you need answers from the user, use ask_user with tap options; never type the questions as a

@@ -63,7 +63,8 @@ export type AssistantCard =
       /** Still to come this month, and the money left if it all comes (owner's card design, 2026-11-26). */
       pending?: string; ifPaid?: string }
   | { kind: 'project'; name: string; client: string; amount: string; status: string }
-  | { kind: 'document'; docType: string; number: string; client: string; amount: string; path: string }
+  /** status: whether the client signed or acknowledged it (shared/quoteApproval.ts clientResponseText), when it has a client page. */
+  | { kind: 'document'; docType: string; number: string; client: string; amount: string; path: string; status?: string }
   /** A saved document's client link (owner, 2026-12-10: "ถ้ากูขอต้องทำให้กูได้นะ"): the document, and its krarok.com/q/<code>
    *  made on the server (services/documentClientLink.ts), never a URL from a model. LINE: the intro, then the link alone. */
   | { kind: 'client_link'; url: string; intro: string; linkKind: 'sign' | 'acknowledge' | 'view'; docType: string; number: string; client: string; amount: string; path: string }

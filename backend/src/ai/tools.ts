@@ -32,6 +32,8 @@ import { SLIP_PARAMETER, duplicateNote, slipCard, slipFacts } from './slipPropos
 import { CHOICE_ARG, choiceGroupOf } from './choices.js';
 import type { AskKind, AskQuestion } from '../../../shared/askQuestions.js';
 import { CREDIT_TERM_PRESETS } from '../../../shared/creditTerms.js';
+import { clientResponseText } from '../../../shared/quoteApproval.js';
+import type { Invoice } from '../../../shared/types.js';
 export type { Proposal, ProposalKind } from './proposals.js';
 
 // The tools the models may call. Reads come from the account's own data through the same calculations the app
@@ -584,13 +586,18 @@ export function createToolbox(context: ToolContext) {
             && (!args.end_date || (validDate(doc.createdDate) && doc.createdDate <= String(args.end_date)))
             && (!query || `${doc.documentNo || ''} ${doc.client?.name || ''}`.toLowerCase().includes(query)))
           .sort((a, b) => String(b.createdDate || '').localeCompare(String(a.createdDate || '')));
-        const rows = docs.map(doc => ({ document_id: doc.id, type: LABEL[doc.documentType], number: doc.documentNo || '-', client: doc.client?.name || '-', date: thaiDate(doc.createdDate), amount: baht(totalOf(doc)), ...(doc.dueDate ? { due: thaiDate(doc.dueDate) } : {}) }));
+        // Whether the client signed or acknowledged it (owner, 2026-12-10: เลขา said a signed quotation was unsigned): from the
+        // document itself, never guessed (shared/quoteApproval.ts clientResponseText).
+        const statusOf = (doc: Doc) => clientResponseText(doc as unknown as Invoice) ?? undefined;
+        const rows = docs.map(doc => { const status = statusOf(doc); return { document_id: doc.id, type: LABEL[doc.documentType], number: doc.documentNo || '-', client: doc.client?.name || '-', date: thaiDate(doc.createdDate), amount: baht(totalOf(doc)), ...(doc.dueDate ? { due: thaiDate(doc.dueDate) } : {}), ...(status ? { client_status: status } : {}) }; });
         const offset = Number(args.offset || 0);
         const cards: AssistantCard[] = docs.slice(offset, offset + Math.min(3, Number(args.limit || MAX_ROWS))).map(doc => {
           const tab = doc.documentType === 'receiptTaxInvoice' ? 'taxInvoice' : doc.documentType;
-          return { kind: 'document', docType: LABEL[doc.documentType], number: doc.documentNo || '-', client: doc.client?.name || '-', amount: baht(totalOf(doc)), path: `/invoice?${new URLSearchParams({ type: tab, document: doc.id })}` };
+          // On the card only once a link went out or the client answered: "not sent yet" on every card would be noise.
+          const status = clientResponseText(doc as unknown as Invoice, { sentOnly: true }) ?? undefined;
+          return { kind: 'document', docType: LABEL[doc.documentType], number: doc.documentNo || '-', client: doc.client?.name || '-', amount: baht(totalOf(doc)), path: `/invoice?${new URLSearchParams({ type: tab, document: doc.id })}`, ...(status ? { status } : {}) };
         });
-        const result = { ...capped(rows, args), cards_shown: cards.length, note: cards.length ? 'The first matches on this page are shown as document cards under your answer. Use account_data domain documents with document_id as id for items and details.' : docs.length ? 'No rows on this page; use a smaller offset.' : 'No matching document.' };
+        const result = { ...capped(rows, args), cards_shown: cards.length, note: `${cards.length ? 'The first matches on this page are shown as document cards under your answer. Use account_data domain documents with document_id as id for items and details.' : docs.length ? 'No rows on this page; use a smaller offset.' : 'No matching document.'}${rows.some(row => row.client_status) ? ' client_status is whether the client signed or acknowledged it: say it as it is written.' : ''}` };
         // The client's link of the first match (owner, 2026-12-10: "ถ้ากูขอต้องทำให้กูได้นะ ไอ้ส่งลิงก์ไว้เสนอราคามา"): made on the
         // server for this account, shown as its own card (the app: copy button; LINE: the link alone). Never a URL the model writes.
         const linked = args.client_link === true ? docs[offset] : undefined;

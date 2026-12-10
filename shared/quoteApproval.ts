@@ -113,3 +113,43 @@ export function documentLinkIntro(invoice: Pick<Invoice, 'documentType' | 'docum
   const what = kind === 'sign' ? `ลิงก์ให้ลูกค้าเซ็นยืนยัน${name}` : kind === 'acknowledge' ? `ลิงก์ให้ลูกค้ากดรับทราบ${name}` : `ลิงก์ให้ลูกค้าเปิดดู${name}`;
   return `${what} ${invoice.documentNo} ส่งลิงก์ด้านล่างให้ลูกค้าได้เลยครับ`;
 }
+
+/**
+ * Where the client's answer stands, as the documents page shows it (QuoteApprovalCard): confirmed (this version), stale
+ * (confirmed, then edited), waiting (a link sent from the documents page), or nothing to say. A receipt or a tax invoice is
+ * only looked at, so it has none.
+ */
+export function quoteApprovalState(invoice: Pick<Invoice, 'documentType' | 'approval' | 'approvalRequestedAt'> & Parameters<typeof quoteRevision>[0]): 'confirmed' | 'stale' | 'waiting' | null {
+  if (documentLinkKind(invoice.documentType) === 'view') return null;
+  if (invoice.approval) return invoice.approval.revision === quoteRevision(invoice) ? 'confirmed' : 'stale';
+  return invoice.approvalRequestedAt ? 'waiting' : null;
+}
+
+const SHORT_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+/** 10 ธ.ค. 69 12:28 in Bangkok time, as the documents page writes it; written out by hand so the server needs no Thai locale. */
+export function thaiShortDateTime(iso: string): string {
+  const at = Date.parse(iso);
+  if (!Number.isFinite(at)) return '';
+  const bangkok = new Date(at + 7 * 3600_000);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${bangkok.getUTCDate()} ${SHORT_MONTHS[bangkok.getUTCMonth()]} ${String(bangkok.getUTCFullYear() + 543).slice(-2)} ${pad(bangkok.getUTCHours())}:${pad(bangkok.getUTCMinutes())}`;
+}
+
+/**
+ * The client's answer in words for เลขา and its cards (owner, 2026-12-10: เลขา said a signed quotation was not signed, "ถ้า
+ * กูถามก็คือมึงต้องบอกว่าโอเคใบเสนอราคานี้เซ็นแล้ว"). A link from เลขา or LINE counts as sent: the user sends it themselves.
+ * null for a receipt or a tax invoice, and with sentOnly (a card's status row) while no link has gone out.
+ */
+export function clientResponseText(invoice: Pick<Invoice, 'documentType' | 'approval' | 'approvalRequestedAt' | 'approvalLink'> & Parameters<typeof quoteRevision>[0], options: { sentOnly?: boolean } = {}): string | null {
+  const kind = documentLinkKind(invoice.documentType);
+  if (kind === 'view') return null;
+  const done = kind === 'sign' ? 'เซ็นยืนยัน' : 'กดรับทราบ';
+  const state = quoteApprovalState(invoice) ?? (invoice.approvalLink ? 'waiting' : null);
+  if (state === 'confirmed') {
+    const when = thaiShortDateTime(invoice.approval!.at);
+    return `ลูกค้า${done}แล้ว${invoice.approval!.name ? ` โดย ${invoice.approval!.name}` : ''}${when ? ` เมื่อ ${when}` : ''}`;
+  }
+  if (state === 'stale') return `ลูกค้า${done}แล้ว แต่เอกสารถูกแก้ไขหลังจากนั้น ต้องส่งลิงก์ใหม่`;
+  if (state === 'waiting') return `ส่งลิงก์แล้ว รอลูกค้า${done}`;
+  return options.sentOnly ? null : `ยังไม่ได้ส่งลิงก์ให้ลูกค้า${done}`;
+}

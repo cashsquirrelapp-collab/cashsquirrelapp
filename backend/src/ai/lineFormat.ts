@@ -347,8 +347,9 @@ function cardMessage(card: AssistantCard, context: ReplyContext): LineMessage | 
     const link = `${card.path}${card.path.includes('?') ? '&' : '?'}from=line`;
     return lineCard({
       title: card.docType, subtitle: card.number, character: 'document', compact: true,
-      body: [lineValueRow('ลูกค้า', card.client, { bold: false }), lineValueRow('ยอดเงิน', card.amount)],
-      altText: `${card.docType} ${card.number} · ${card.client} · ${card.amount}`,
+      body: [lineValueRow('ลูกค้า', card.client, { bold: false }), lineValueRow('ยอดเงิน', card.amount),
+        ...(card.status ? [lineValueRow('สถานะ', card.status, { bold: false, ...(card.status.startsWith('ลูกค้า') && !card.status.includes('แก้ไข') ? { color: LINE_CARD_COLORS.positive } : {}) })] : [])],
+      altText: `${card.docType} ${card.number} · ${card.client} · ${card.amount}${card.status ? ` · ${card.status}` : ''}`,
       footer: lineAppLink(link, 'เปิดเอกสาร / PDF'),
     });
   }
