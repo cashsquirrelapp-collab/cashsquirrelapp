@@ -1,0 +1,128 @@
+import React from 'react';
+import { BellRing, CalendarDays, Clock } from 'lucide-react';
+import type { PlanTier } from '../../../../shared/plans';
+import { REMIND_TIME_PATTERN, TIMED_REMINDER_LIMITS } from '../../../../shared/jobReminders';
+import { tr } from '../../i18n/tr';
+
+// เตือนใน LINE in the job form (owner, 2026-12-11: "ตั้งเตือนในแอปได้ด้วย แบบในเว็บ แล้วมันก็จะแจ้งเตือนใน LINE สำหรับคนที่
+// เชื่อม LINE"): the same reminder เลขา sets in LINE (shared/jobReminders.ts), a day and a time; at that time เลขา sends a
+// LINE message (backend handlers/send-job-reminders.ts). Free sets two a month, Plus twenty, Pro no limit; the month is
+// the reminder's own. An account without LINE linked can set it, and is shown how to link LINE so it arrives.
+
+export interface ReminderAccess {
+  tier: PlanTier;
+  lineLinked: boolean;
+  /** Settings › LINE. */
+  onConnectLine?: () => void;
+}
+
+interface Props {
+  date: string;
+  time: string;
+  onDate: (date: string) => void;
+  onTime: (time: string) => void;
+  onClear: () => void;
+  access: ReminderAccess;
+  /** Timed reminders of the other jobs in the month of `date` (or this month). */
+  usedThisMonth: number;
+  /** The job's delivery date, offered as a quick pick while the work is in progress. */
+  deliveryDate?: string;
+  error?: string;
+  today: string;
+  tomorrow: string;
+  inputClass: (error?: string) => string;
+}
+
+export function reminderLimitText(tier: PlanTier): string | null {
+  const limit = TIMED_REMINDER_LIMITS[tier];
+  if (limit === null) return null;
+  return tier === 'free' ? tr("บัญชีฟรีตั้งเตือนใน LINE ได้เดือนละ {0} งาน", limit) : tr("แพ็กเกจ Plus ตั้งเตือนใน LINE ได้เดือนละ {0} งาน", limit);
+}
+
+/** Why the reminder cannot be saved as it is, or null. `now` is a Bangkok "YYYY-MM-DD HH:MM". */
+export function reminderError(input: { date: string; time: string; now: string; tier: PlanTier; usedThisMonth: number }): string | null {
+  if (!input.date && !input.time) return null;
+  if (!input.date) return tr("เลือกวันที่เตือน");
+  if (input.time && !REMIND_TIME_PATTERN.test(input.time)) return tr("ใส่เวลาแบบ 24 ชั่วโมง เช่น 14:10");
+  if (!input.time) return null;
+  if (`${input.date} ${input.time}` <= input.now) return tr("วันและเวลานี้ผ่านไปแล้ว เลือกเวลาที่ยังมาไม่ถึง");
+  const limit = TIMED_REMINDER_LIMITS[input.tier];
+  if (limit !== null && input.usedThisMonth >= limit) return tr("{0} เดือนนี้ครบแล้ว", reminderLimitText(input.tier) ?? '');
+  return null;
+}
+
+export default function JobReminderField({ date, time, onDate, onTime, onClear, access, usedThisMonth, deliveryDate, error, today, tomorrow, inputClass }: Props) {
+  const [open, setOpen] = React.useState(Boolean(date || time));
+  React.useEffect(() => { if (date || time) setOpen(true); }, [date, time]);
+  const limit = TIMED_REMINDER_LIMITS[access.tier];
+  const chips = [
+    { label: tr("วันนี้"), date: today },
+    { label: tr("พรุ่งนี้"), date: tomorrow },
+    ...(deliveryDate && deliveryDate > today && deliveryDate !== tomorrow ? [{ label: tr("วันส่งงาน"), date: deliveryDate }] : []),
+  ];
+  const chip = (active: boolean) => `h-8 rounded-full border px-3 text-xs transition-colors cursor-pointer ${active
+    ? 'border-[#F3B08C] bg-[#FFF1E8] font-semibold text-[#C24A16] dark:border-orange-400/40 dark:bg-orange-500/10 dark:text-orange-300'
+    : 'border-brand-border bg-brand-white text-brand-text hover:bg-brand-faint dark:bg-neutral-950'}`;
+
+  return (
+    <div id="job-form-remind" className="space-y-2.5" role="group" aria-labelledby="job-form-remind-title">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p id="job-form-remind-title" className="text-[13px] font-medium text-brand-text">{tr("เตือนใน LINE")}</p>
+          <p className="mt-0.5 text-xs text-brand-muted">{tr("ถึงเวลาแล้ว เลขาจะส่งข้อความเตือนงานนี้ใน LINE")}</p>
+        </div>
+        {open && (
+          <button type="button" onClick={() => { onClear(); setOpen(false); }} className="shrink-0 h-8 px-1 text-xs text-brand-muted hover:text-brand-text cursor-pointer">
+            {tr("ไม่ต้องเตือน")}</button>
+        )}
+      </div>
+
+      {!open ? (
+        <button
+          type="button"
+          onClick={() => { setOpen(true); if (!date) onDate(today); }}
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-[10px] border border-dashed border-brand-border bg-brand-white text-[13px] font-medium text-brand-text transition-colors hover:bg-brand-faint cursor-pointer dark:bg-neutral-950"
+        >
+          <BellRing className="h-4 w-4 text-brand-muted" aria-hidden="true" />
+          {tr("ตั้งเตือน")}</button>
+      ) : (
+        <>
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,8.5rem)] gap-2">
+            <div className="relative min-w-0">
+              <label htmlFor="job-form-remind-date" className="sr-only">{tr("วันที่เตือน")}</label>
+              <CalendarDays className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-muted" />
+              <input id="job-form-remind-date" type="date" value={date} min={today} onChange={e => onDate(e.target.value)}
+                aria-invalid={Boolean(error)} className={`${inputClass(error)} block min-w-0 pl-9`} />
+            </div>
+            <div className="relative min-w-0">
+              <label htmlFor="job-form-remind-time" className="sr-only">{tr("เวลาเตือน")}</label>
+              <Clock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-muted" />
+              <input id="job-form-remind-time" type="time" step={60} value={time} onChange={e => onTime(e.target.value)}
+                aria-invalid={Boolean(error)} className={`${inputClass(error)} block min-w-0 pl-9`} />
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {chips.map(item => (
+              <button key={item.label} type="button" onClick={() => onDate(item.date)} className={chip(date === item.date)}>{item.label}</button>
+            ))}
+          </div>
+          {error ? <p className="text-xs text-[#C43A3A] dark:text-rose-300">{error}</p>
+            : !time ? <p className="text-xs text-brand-muted">{tr("ใส่เวลาด้วย เลขาจะส่งข้อความตามเวลานั้น")}</p>
+            : null}
+          {!access.lineLinked && (
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[10px] bg-brand-faint px-3 py-2">
+              <p className="min-w-0 text-xs text-brand-text">{tr("บัญชีนี้ยังไม่ได้เชื่อม LINE เชื่อมก่อนจึงจะได้รับข้อความเตือน")}</p>
+              {access.onConnectLine && (
+                <button type="button" onClick={access.onConnectLine} className="shrink-0 h-8 text-xs font-semibold text-[#C24A16] hover:underline cursor-pointer dark:text-orange-300">
+                  {tr("เชื่อม LINE")}</button>
+              )}
+            </div>
+          )}
+          {limit !== null && (
+            <p className="text-xs text-brand-muted">{tr("{0} · เดือนนี้ใช้ไปแล้ว {1} งาน", reminderLimitText(access.tier) ?? '', Math.min(usedThisMonth, limit))}</p>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

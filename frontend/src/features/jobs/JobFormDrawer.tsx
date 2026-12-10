@@ -11,15 +11,17 @@ import { KsIcon } from '../mobile/icons';
 import { useMobileLayout } from '../mobile/useMobileLayout';
 import { WHT_PRESET_RATES, isEWhtJob, isValidWhtRate, whtAmountFor, roundMoney } from '../../../../shared/wht';
 import { CREDIT_TERM_PRESETS } from '../../../../shared/creditTerms';
+import { timedReminderCount } from '../../../../shared/jobReminders';
+import JobReminderField, { reminderError, type ReminderAccess } from './JobReminderField';
 
 import { SheetRowLine } from '../labs/SheetSource';
 import { tr, T } from '../../i18n/tr';
 type Payment = 'unpaid' | 'paid' | 'partial' | 'installment';
-type FieldKey = 'name' | 'value' | 'postDate' | 'received' | 'installments' | 'type' | 'wht';
+type FieldKey = 'name' | 'value' | 'postDate' | 'received' | 'installments' | 'type' | 'wht' | 'remind';
 // Phones: the tabs behind "รายละเอียดเพิ่มเติม", and the tab each validated field lives in.
 type ExtraTab = 'schedule' | 'payment' | 'other';
 const EXTRA_TABS: { key: ExtraTab; label: string }[] = [{ key: 'schedule', label: T("สถานะงาน") }, { key: 'payment', label: T("สถานะรับเงิน") }, { key: 'other', label: T("ข้อมูลเพิ่มเติม") }];
-const FIELD_TAB: Partial<Record<FieldKey, ExtraTab>> = { postDate: 'schedule', received: 'payment', installments: 'payment', type: 'other', wht: 'other' };
+const FIELD_TAB: Partial<Record<FieldKey, ExtraTab>> = { postDate: 'schedule', remind: 'schedule', received: 'payment', installments: 'payment', type: 'other', wht: 'other' };
 
 const PAYMENT_OPTIONS: { key: Payment; label: string }[] = [
   { key: 'unpaid', label: T("ยังไม่จ่าย") },
@@ -36,6 +38,8 @@ const todayStr = (offsetDays = 0) => {
   d.setDate(d.getDate() + offsetDays);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
+/** "YYYY-MM-DD HH:MM" in Bangkok, for the reminder's time. */
+const bangkokNow = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 16).replace('T', ' ');
 /** Calendar days from one YYYY-MM-DD to another. */
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 
@@ -76,9 +80,11 @@ interface JobFormDrawerProps {
   onClose: () => void;
   onAdd: (job: Omit<Job, 'id'>) => void;
   onEdit: (id: string, updated: Partial<Job>) => void;
+  /** เตือนใน LINE (JobReminderField): the plan and the LINE link; absent (a guest, a shared group), not offered. */
+  reminderAccess?: ReminderAccess;
 }
 
-export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTypes, jobs, onRenameJobType, onClose, onAdd, onEdit }: JobFormDrawerProps) {
+export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTypes, jobs, onRenameJobType, onClose, onAdd, onEdit, reminderAccess }: JobFormDrawerProps) {
   const isEdit = Boolean(job);
   const [name, setName] = React.useState('');
   const [client, setClient] = React.useState('');
@@ -106,6 +112,10 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
   const [type, setType] = React.useState('ยังไม่ระบุ');
   const [customType, setCustomType] = React.useState('');
   const [note, setNote] = React.useState('');
+  // เตือนใน LINE: written only when changed, so a job saved for something else keeps the reminder it had.
+  const [remindDate, setRemindDate] = React.useState('');
+  const [remindTime, setRemindTime] = React.useState('');
+  const savedRemind = React.useRef({ date: '', time: '' });
   const [advancedOpen, setAdvancedOpen] = React.useState(false);
   const [creditOptionsOpen, setCreditOptionsOpen] = React.useState(false);
   const [errors, setErrors] = React.useState<Partial<Record<FieldKey, string>>>({});
@@ -148,6 +158,11 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
     setType(job?.type || 'ยังไม่ระบุ');
     setCustomType('');
     setNote(job?.note ?? '');
+    const savedDate = typeof job?.remindAt === 'string' && /^\d{4}-\d{2}-\d{2}/.test(job.remindAt) ? job.remindAt.slice(0, 10) : '';
+    const savedTime = savedDate && typeof job?.remindTime === 'string' ? job.remindTime : '';
+    savedRemind.current = { date: savedDate, time: savedTime };
+    setRemindDate(savedDate);
+    setRemindTime(savedTime);
     setErrors({});
     setAdvancedOpen(false);
     setMoreOpen(false);
@@ -260,8 +275,12 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
     const finalType = type === CUSTOM_TYPE ? customType.trim() : type;
     if (type === CUSTOM_TYPE && !finalType) next.type = tr("กรุณาระบุชื่อประเภทงาน");
     if (whtCustom !== null && !customRateValid) next.wht = tr("ใส่อัตรา 0–100% ทศนิยมไม่เกิน 2 ตำแหน่ง");
+    if (reminderAccess && remindChanged) {
+      const problem = reminderError({ date: remindDate, time: remindTime, now: bangkokNow(), tier: reminderAccess.tier, usedThisMonth: remindUsed });
+      if (problem) next.remind = problem;
+    }
     setErrors(next);
-    const firstInvalid = (['name', 'value', 'postDate', 'received', 'installments', 'type', 'wht'] as FieldKey[]).find(key => next[key]);
+    const firstInvalid = (['name', 'value', 'postDate', 'received', 'installments', 'type', 'wht', 'remind'] as FieldKey[]).find(key => next[key]);
     if (firstInvalid) {
       if (firstInvalid === 'wht') setAdvancedOpen(true);
       const tab = FIELD_TAB[firstInvalid];
@@ -319,6 +338,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
       whtAmount,
       excludeHolidays: savedExcludeHolidays,
       installments: normalizedInstallments,
+      ...(reminderAccess && remindChanged ? { remindAt: remindDate || null, remindTime: remindDate && remindTime ? remindTime : null } : {}),
     };
 
     if (job) {
@@ -518,6 +538,25 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
       </div>
   );
 
+  const remindChanged = remindDate !== savedRemind.current.date || remindTime !== savedRemind.current.time;
+  const remindUsed = timedReminderCount(jobs, (remindDate || todayStr()).slice(0, 7), job?.id);
+  const reminderBlock = reminderAccess ? (
+    <JobReminderField
+      date={remindDate}
+      time={remindTime}
+      onDate={value => { setRemindDate(value); clearError('remind'); }}
+      onTime={value => { setRemindTime(value); clearError('remind'); }}
+      onClear={() => { setRemindDate(''); setRemindTime(''); clearError('remind'); }}
+      access={reminderAccess}
+      usedThisMonth={remindUsed}
+      deliveryDate={!isPosted ? postDate : undefined}
+      error={errors.remind}
+      today={todayStr()}
+      tomorrow={todayStr(1)}
+      inputClass={inputClass}
+    />
+  ) : null;
+
   const statusSection = (
     <section className="space-y-4" aria-label={tr("สถานะงาน")}>
       <div>
@@ -560,6 +599,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
       {/* Phones: the delivery date for both. Computers (owner, 2026-10-30: "ติ๊กกำลังทำ ปฏิทินย้ายมาไว้ด้านบน ถ้าติ๊กส่งแล้ว
           ไม่ต้องขึ้นปฏิทิน"): right under the choice, and only while the work is still in progress. */}
       {mobile ? postDateField : !isPosted && postDateField}
+      {reminderBlock}
     </section>
   );
 

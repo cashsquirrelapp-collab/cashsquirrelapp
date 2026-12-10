@@ -11,6 +11,7 @@ import { motion, AnimatePresence, useTransform } from 'motion/react';
 import { Mascot } from '../../components/mascot/Mascot';
 import { useLanguage } from '../../i18n/LanguageContext';
 import JobFormDrawer from './JobFormDrawer';
+import type { ReminderAccess } from './JobReminderField';
 import { KsIcon } from '../mobile/icons';
 import { useMobileLayout } from '../mobile/useMobileLayout';
 import { useFitFigures } from '../mobile/useFitFigures';
@@ -64,6 +65,8 @@ const SORT_OPTIONS: { key: JobSort; label: string; waitingLabel?: string }[] = [
 
 interface JobsTabProps {
   jobs: Job[];
+  /** เตือนใน LINE in the job form (JobReminderField); absent, not offered. */
+  reminderAccess?: ReminderAccess;
   /** หน้างานจากชีต (ฟีเจอร์ทดลอง): what reading the connected sheet changes in the jobs, saved in one go. */
   onSheetSync?: (changes: SheetSyncChanges) => void;
   /** settings.sheetSeen: what the app already took from the sheet, so a job deleted here is not taken again. */
@@ -110,6 +113,7 @@ interface JobsTabProps {
 
 export default function JobsTab({
   jobs,
+  reminderAccess,
   onSheetSync,
   sheetSeen,
   onSheetSend,
@@ -1434,6 +1438,7 @@ export default function JobsTab({
         onClose={closeJobForm}
         onAdd={job => { const id = onAddJob(job); if (id) spotlightSaved(id); }}
         onEdit={(id, updated) => { onEditJob(id, updated); spotlightSaved(id); }}
+        reminderAccess={reminderAccess}
       />
 
       {/* Delivery-date / credit-term prompt for marking a WIP job as delivered when it has no

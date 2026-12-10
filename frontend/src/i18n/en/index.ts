@@ -38,6 +38,7 @@ import { documentsPhone } from './documentsPhone';
 import { consent } from './consent';
 import { labs } from './labs';
 import { push } from './push';
+import { jobReminder } from './jobReminder';
 
 export const EN: Record<string, string> = {
   // first, so the app's own wording wins wherever the landing's examples share a Thai word
@@ -46,6 +47,7 @@ export const EN: Record<string, string> = {
   ...consent,
   ...labs,
   ...push,
+  ...jobReminder,
   ...admin,
   ...assistant,
   ...briefing,

@@ -4102,6 +4102,10 @@ export default function App() {
                     <JobsTab
                       fullFeatureAccess={fullFeatureAccess}
                       jobs={jobs}
+                      reminderAccess={session?.isGuest || financeGroupId ? undefined : {
+                        tier: planTier, lineLinked: Boolean(notifSettings.lineUserId),
+                        onConnectLine: () => { setSettingsEntry(entry => ({ view: 'line', n: entry.n + 1 })); navigateTab('settings'); },
+                      }}
                       onSheetSync={handleSheetSync}
                       sheetSeen={settings.sheetSeen}
                       onSheetSend={financeGroupId ? undefined : records => sendRecordsToSheet('job', records, true)}
