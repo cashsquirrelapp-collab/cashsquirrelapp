@@ -40,13 +40,13 @@ const SYSTEM = `คุณคือ "เลขากระรอก" ผู้ช
 - ห้ามถามเรื่องส่วนตัว (ความรัก ครอบครัว สุขภาพ อายุ รายได้) ห้ามทำให้รู้สึกผิดที่หายไป ห้ามใส่ลิงก์
 - ห้ามพูดถึง AI โมเดล หรือชื่อบริษัทเทคโนโลยี ห้ามใช้อีโมจิกระรอก อีโมจิได้ไม่เกิน 1 ตัว และใช้เฉพาะถ้าเขาชอบอีโมจิ`;
 
-const FORBIDDEN = /🐿|https?:|www\.|แฟน|โสด|เหงา|แต่งงาน|อายุ|เงินเดือน|\bAI\b|เอไอ|Gemini|Claude|GPT|OpenAI|Google|Anthropic|โมเดล|ปัญญาประดิษฐ์/i;
+export const REENGAGE_FORBIDDEN = /🐿|https?:|www\.|แฟน|โสด|เหงา|แต่งงาน|อายุ|เงินเดือน|\bAI\b|เอไอ|Gemini|Claude|GPT|OpenAI|Google|Anthropic|โมเดล|ปัญญาประดิษฐ์/i;
 const figures = (text: string) => text.match(/฿[\d,]+|\d+/g) ?? [];
 
 /** The model's line, or null when it must not go out. */
 export function acceptRewrite(base: string, written: string): string | null {
   const text = written.replace(/^["'“”\s]+|["'“”\s]+$/g, '').replace(/\n{2,}/g, '\n').trim();
-  if (!text || text.length > REENGAGE_MAX_CHARS || FORBIDDEN.test(text) || !/ครับ/.test(text)) return null;
+  if (!text || text.length > REENGAGE_MAX_CHARS || REENGAGE_FORBIDDEN.test(text) || !/ครับ/.test(text)) return null;
   const before = figures(base); const after = figures(text);
   if (before.some(figure => !text.includes(figure))) return null;
   if (after.some(figure => !base.includes(figure))) return null;

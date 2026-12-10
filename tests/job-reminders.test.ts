@@ -6,6 +6,9 @@ import { jobReminderMessages, sendJobReminders, type JobReminderDependencies, ty
 import { reminderTier } from '../backend/src/services/reminderPlan.js';
 import type { PlanTier } from '../shared/plans.js';
 import type { LineMessage } from '../backend/src/services/line.js';
+import { plainReminderLine, thaiClock } from '../shared/jobReminderWords.js';
+import { acceptReminderLine, parseReminderLines, writeReminderLines, writerFacts } from '../backend/src/services/jobReminderWriter.js';
+import type { Provider, ProviderRequest } from '../backend/src/ai/types.js';
 
 // 2026-12-11 10:00 Bangkok.
 const NOW = new Date('2026-12-11T03:00:00Z');
@@ -126,7 +129,7 @@ test('at the time set, one LINE message per job, once a day', async () => {
   assert.equal(sent[0].messages.length, 2);
   const first = sent[0].messages[0] as { type: string; altText: string; contents: unknown };
   assert.equal(first.type, 'flex', 'a job not delivered yet comes with ส่งแล้ว / ยังไม่ส่ง');
-  assert.equal(first.altText, 'คุณมด ถึงเวลาที่ให้เตือนแล้วครับ\nงาน: งาน b\nลูกค้า: ลูกค้า ก\nส่งงาน: 14 ธ.ค. 2569\nเวลาเตือน: 15:15 น.');
+  assert.equal(first.altText, 'คุณมด บ่าย 3 โมง 15 นาทีแล้วนะครับ งาน “งาน b” ส่งพรุ่งนี้แล้ว อย่าลืมนะครับ', 'spoken, not label lines; no client');
   assert.match(JSON.stringify(first.contents), /deliver:done:b/);
   assert.match(JSON.stringify(first.contents), /ยังไม่ส่ง/);
   const again = await sendJobReminders(d);
@@ -179,4 +182,86 @@ test('more jobs than one push holds: four, then a line counting the rest', () =>
   assert.equal(messages.length, 5);
   assert.equal((messages[4] as { text: string }).text, 'และอีก 3 งานที่ให้เตือนตอนนี้ครับ ดูได้ในแอป');
   assert.deepEqual([...sendableReminders([timedJob('late', '2026-12-30'), timedJob('first', '2026-12-02'), timedJob('mid', '2026-12-10')], '2026-12', 2)], ['first', 'mid']);
+});
+
+test('the time said the way people say it', () => {
+  const said = Object.fromEntries(['00:00', '01:00', '01:30', '06:00', '09:15', '12:00', '12:30', '13:00', '14:10', '15:30', '18:00', '18:45', '19:00', '20:30', '23:05']
+    .map(time => [time, thaiClock(time)]));
+  assert.deepEqual(said, {
+    '00:00': 'เที่ยงคืน', '01:00': 'ตี 1', '01:30': 'ตี 1 ครึ่ง', '06:00': '6 โมงเช้า', '09:15': '9 โมง 15 นาที', '12:00': 'เที่ยง',
+    '12:30': 'เที่ยงครึ่ง', '13:00': 'บ่ายโมง', '14:10': 'บ่าย 2 โมง 10 นาที', '15:30': 'บ่าย 3 โมงครึ่ง', '18:00': '6 โมงเย็น',
+    '18:45': '6 โมง 45 นาที', '19:00': '1 ทุ่ม', '20:30': '2 ทุ่มครึ่ง', '23:05': '5 ทุ่ม 5 นาที',
+  });
+});
+
+test('without the writer, the reminder is still spoken: the time, then what to do', () => {
+  const job = { name: 'โปรเจกต์ A', remindAt: '2026-12-11', remindTime: '18:00', isPosted: false };
+  assert.equal(plainReminderLine({ ...job, postDate: '2026-12-11' }), '6 โมงเย็นแล้วนะครับ อย่าลืมส่งงาน “โปรเจกต์ A” วันนี้นะครับ');
+  assert.equal(plainReminderLine({ ...job, postDate: '2026-12-12' }), '6 โมงเย็นแล้วนะครับ งาน “โปรเจกต์ A” ส่งพรุ่งนี้แล้ว อย่าลืมนะครับ');
+  assert.equal(plainReminderLine({ ...job, postDate: '2026-12-09' }), '6 โมงเย็นแล้วนะครับ งาน “โปรเจกต์ A” เลยวันส่งมา 2 วันแล้ว อย่าลืมส่งนะครับ');
+  assert.equal(plainReminderLine({ ...job, isPosted: true, postDate: '2026-12-11' }), '6 โมงเย็นแล้วนะครับ ถึงเวลาที่ให้เตือนงาน “โปรเจกต์ A” แล้วครับ');
+  assert.equal(plainReminderLine({ ...job, postDate: '2026-12-20' }), '6 โมงเย็นแล้วนะครับ ถึงเวลาที่ให้เตือนงาน “โปรเจกต์ A” แล้วครับ');
+});
+
+const trip = { id: 't', name: 'บินไปพิชชิ่งงานที่ญี่ปุ่น', client: 'ลูกค้า ก', type: 'ประชุม', note: 'โทร 081-234-5678 ก่อนขึ้นเครื่อง', remindAt: '2026-12-11', remindTime: '15:00', isPosted: false, postDate: '2026-12-11' };
+
+test('เลขา is told the time, the job and its note, masked; never the client or a name the mask would change', () => {
+  const facts = writerFacts(trip)!;
+  assert.match(facts, /เวลา: บ่าย 3 โมง/);
+  assert.match(facts, /ชื่องาน: บินไปพิชชิ่งงานที่ญี่ปุ่น/);
+  assert.match(facts, /สถานะ: ยังไม่ส่ง กำหนดส่งวันนี้/);
+  assert.doesNotMatch(facts, /ลูกค้า ก|081/, 'no client, the phone number masked');
+  assert.equal(writerFacts({ ...trip, name: 'ถ่ายงาน คุณสมชาย ใจดี' }), null, 'a name with a person in it is not sent');
+  assert.equal(writerFacts({ ...trip, name: '' }), null);
+});
+
+test('a written line goes out only with the job name, ครับ, and no number that was not given', () => {
+  const good = 'บ่าย 3 โมงแล้วนะครับ ถึงเวลาเดินทางไป “บินไปพิชชิ่งงานที่ญี่ปุ่น” แล้ว ขอให้เดินทางปลอดภัย เที่ยวให้สนุกด้วยนะครับ';
+  assert.equal(acceptReminderLine(good, trip), good);
+  assert.equal(acceptReminderLine('บ่าย 3 โมงแล้วนะครับ อย่าลืมงานนะครับ', trip), null, 'the job must be named');
+  assert.equal(acceptReminderLine(`${good} บินไฟลต์ 7 โมง`, trip), null, 'a number not given');
+  assert.equal(acceptReminderLine('บ่าย 3 โมงแล้วนะ “บินไปพิชชิ่งงานที่ญี่ปุ่น” มึงอย่าลืม', trip), null);
+  assert.equal(acceptReminderLine(`${good} AI ช่วยเตือนครับ`, trip), null);
+  assert.equal(acceptReminderLine(`บ่าย 3 โมงแล้วนะครับ “บินไปพิชชิ่งงานที่ญี่ปุ่น” ${'ก'.repeat(200)}ครับ`, trip), null, 'too long');
+  assert.deepEqual(parseReminderLines('1| แรกครับ\n2) สองครับ\nอื่นๆ', 3), ['แรกครับ', 'สองครับ', null]);
+  assert.deepEqual(parseReminderLines('6 โมงเย็นแล้วนะครับ', 1), ['6 โมงเย็นแล้วนะครับ']);
+});
+
+function fakeProvider(text: string, seen: ProviderRequest[]): Provider {
+  return {
+    name: 'gemini',
+    run: async request => {
+      seen.push(request);
+      return { provider: 'gemini', model: request.model, text, usage: { inputTokens: 600, cachedInputTokens: 0, outputTokens: 120, thinkingTokens: 0 }, toolCalls: [], cards: [], steps: 1 };
+    },
+  };
+}
+
+test("one call for an account's jobs; a line that fails the checks gets the plain words", async () => {
+  const edit = { id: 'e', name: 'ตัดต่อคลิปรีวิวสินค้า', type: 'ตัดต่อ', remindAt: '2026-12-11', remindTime: '18:00', isPosted: false, postDate: '2026-12-11' };
+  const seen: ProviderRequest[] = [];
+  const written = await writeReminderLines([trip, edit], {
+    apiKey: 'test', provider: fakeProvider('1| บ่าย 3 โมงแล้วนะครับ ถึงเวลาไป “บินไปพิชชิ่งงานที่ญี่ปุ่น” แล้ว เที่ยวให้สนุกด้วยนะครับ\n2| อย่าลืมส่งนะครับ', seen),
+  });
+  assert.equal(seen.length, 1);
+  assert.doesNotMatch(seen[0].turns[0].text, /ลูกค้า ก|081|มด/);
+  assert.equal(written?.lines[0], 'บ่าย 3 โมงแล้วนะครับ ถึงเวลาไป “บินไปพิชชิ่งงานที่ญี่ปุ่น” แล้ว เที่ยวให้สนุกด้วยนะครับ');
+  assert.equal(written?.lines[1], null, 'no job name: the plain words instead');
+  assert.ok((written?.costUsd ?? 0) > 0 && (written?.costUsd ?? 1) < 0.001, 'well under ฿0.03');
+  assert.equal(await writeReminderLines([trip], { apiKey: undefined }), null, 'no key, no call');
+  const broken: Provider = { name: 'gemini', run: async () => { throw new Error('down'); } };
+  assert.equal(await writeReminderLines([trip], { apiKey: 'test', provider: broken }), null);
+});
+
+test("the sender uses เลขา's line, and the plain words when the writer has none", async () => {
+  const line = 'บ่าย 3 โมงครึ่งแล้วนะครับ อย่าลืมงาน “งาน a” นะครับ ขอให้ลื่นไหลครับ';
+  const withWriter = deps({ due: [due('u1', 'a')], write: async jobs => ({ lines: jobs.map(() => line), costUsd: 0.0005 }) });
+  const result = await sendJobReminders(withWriter.deps);
+  assert.equal(result.written, 1);
+  assert.equal(result.aiCostUsd, 0.0005);
+  assert.equal((withWriter.sent[0].messages[0] as { altText: string }).altText, `คุณมด ${line}`);
+  assert.equal(result.requests, 4 + 1 + 1 + 2 + 1, 'the writer counts two requests');
+  const failing = deps({ due: [due('u1', 'a')], write: async () => { throw new Error('down'); } });
+  assert.equal((await sendJobReminders(failing.deps)).sent, 1);
+  assert.equal((failing.sent[0].messages[0] as { altText: string }).altText, 'คุณมด บ่าย 3 โมงครึ่งแล้วนะครับ งาน “งาน a” ส่งพรุ่งนี้แล้ว อย่าลืมนะครับ');
 });

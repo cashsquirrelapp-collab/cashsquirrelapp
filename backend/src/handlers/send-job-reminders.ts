@@ -6,10 +6,12 @@ import { stagingRecipientAllowed } from '../security/staging.js';
 import { sendLineMessagesOutcome, type LineMessage } from '../services/line.js';
 import { attemptDelivery, type DeliveryOutcome } from '../services/notificationOutcome.js';
 import { jobReminderBubble } from '../services/lineReminders.js';
+import { writeReminderLines, type WrittenReminders } from '../services/jobReminderWriter.js';
 import { reminderTier, type ReminderSubscription } from '../services/reminderPlan.js';
 import { todayInBangkok } from '../../../shared/dueJobs.js';
 import { inWindow } from '../../../shared/deliveryTime.js';
 import { minuteWindow, sendableReminders, TIMED_REMINDER_LIMITS, type TimedReminderJob } from '../../../shared/jobReminders.js';
+import { plainReminderLine } from '../../../shared/jobReminderWords.js';
 
 // เตือนงานตามวันและเวลา (owner, 2026-12-11: a LINE card for "แจ้งเตือนกูประมาณ 15:30" showed only the date, "ในการ์ดไม่มี
 // เวลาบอก"; shared/jobReminders.ts). At the time set on a job's reminder date, one LINE message per job from เลขา.
@@ -18,6 +20,9 @@ import { minuteWindow, sendableReminders, TIMED_REMINDER_LIMITS, type TimedRemin
 // schedule.ts), alone, or first in the quarter hours' delivery reminders run (send-delivery-reminders.ts), which keeps what
 // this leaves of the invocation's outgoing requests; a quiet run costs one request. A minute whose run has other jobs, or
 // a busy run, leaves its reminders to the next minutes (the 45 before each run are still sent). Once per job and day.
+// The words are spoken, with a joke that fits the job (owner, 2026-12-11: "ต้องตอบเป็นธรรมชาติสิ ... 6 โมงแล้วนะครับ อย่าลืม
+// ส่งงานโปรเจกต์ A นะครับ"): services/jobReminderWriter.ts, one cheap model call per account; shared/jobReminderWords.ts
+// without it.
 
 /** Beside the delivery reminders; alone, a run has DELIVERY_SEND_BUDGET's 45. */
 export const JOB_REMINDER_BUDGET = 22;
@@ -25,7 +30,7 @@ export const JOB_REMINDER_ALONE_BUDGET = 45;
 /** One LINE push holds five messages. */
 const PER_PUSH = 5;
 
-export interface ReminderJob extends TimedReminderJob { name?: string; client?: string; postDate?: string | null; isPosted?: boolean }
+export interface ReminderJob extends TimedReminderJob { name?: string; client?: string; type?: string; note?: string; postDate?: string | null; isPosted?: boolean }
 export interface ReminderAccount { email: string | null; lineUserId?: string | null; userName?: string; alertEmail?: string }
 export interface JobReminderDependencies {
   now(): Date;
@@ -43,27 +48,17 @@ export interface JobReminderDependencies {
   claim(key: string): Promise<boolean>;
   release(key: string): Promise<void>;
   sendLine(lineUserId: string, messages: LineMessage[]): Promise<DeliveryOutcome>;
+  /** เลขา's words for the jobs (at most two requests); none: the plain words. */
+  write?(jobs: ReminderJob[]): Promise<WrittenReminders | null>;
 }
 
-const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-const thaiDate = (iso: string) => {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
-  return match ? `${Number(match[3])} ${MONTHS[Number(match[2]) - 1]} ${Number(match[1]) + 543}` : iso;
-};
-const clip = (value: string, max = 80) => (value.length > max ? `${value.slice(0, max - 1)}…` : value);
-
-/** เลขา's words: a sentence, then one "label: value" line per fact (feedback: facts as lines), with ส่งแล้ว / ยังไม่ส่ง under a
- *  job not delivered yet (lineReminders.ts jobReminderBubble). The first calls the person by the name they gave เลขา. More
- *  jobs than one push holds: the last message counts the rest. */
-export function jobReminderMessages(jobs: ReminderJob[], name?: string, buttons = true): LineMessage[] {
+/** เลขา's words, spoken (shared/jobReminderWords.ts; lines[i] from the writer when it gave one), with ส่งแล้ว / ยังไม่ส่ง
+ *  under a job not delivered yet (lineReminders.ts jobReminderBubble). The first calls the person by the name they gave
+ *  เลขา. More jobs than one push holds: the last message counts the rest. */
+export function jobReminderMessages(jobs: ReminderJob[], name?: string, buttons = true, lines: readonly (string | null)[] = []): LineMessage[] {
   const call = name?.trim() ? `คุณ${name.trim().slice(0, 40)} ` : '';
-  const one = (job: ReminderJob, index: number): LineMessage => jobReminderBubble([
-    `${index === 0 ? call : ''}ถึงเวลาที่ให้เตือนแล้วครับ`,
-    `งาน: ${clip(job.name || 'งาน')}`,
-    ...(job.client ? [`ลูกค้า: ${clip(job.client, 40)}`] : []),
-    ...(job.isPosted === false && job.postDate ? [`ส่งงาน: ${thaiDate(job.postDate)}`] : []),
-    ...(job.remindTime ? [`เวลาเตือน: ${job.remindTime} น.`] : []),
-  ].join('\n'), job, buttons);
+  const one = (job: ReminderJob, index: number): LineMessage =>
+    jobReminderBubble(`${index === 0 ? call : ''}${lines[index] ?? plainReminderLine(job)}`, job, buttons);
   if (jobs.length <= PER_PUSH) return jobs.map(one);
   return [...jobs.slice(0, PER_PUSH - 1).map(one), { type: 'text', text: `และอีก ${jobs.length - (PER_PUSH - 1)} งานที่ให้เตือนตอนนี้ครับ ดูได้ในแอป` }];
 }
@@ -72,7 +67,7 @@ export async function sendJobReminders(deps: JobReminderDependencies, budget = J
   const now = deps.now();
   const day = todayInBangkok(now);
   const window = minuteWindow(now);
-  const result = { processed: 0, sent: 0, failed: 0, uncertain: 0, skipped: 0, left: 0, requests: 1 };
+  const result = { processed: 0, sent: 0, failed: 0, uncertain: 0, skipped: 0, left: 0, written: 0, aiCostUsd: 0, requests: 1 };
   const due = (await deps.jobsAt(day, window.from, window.to))
     .filter(item => item.job.remindAt?.slice(0, 10) === day && typeof item.job.remindTime === 'string' && inWindow(item.job.remindTime, window));
   if (!due.length) return result;
@@ -89,7 +84,7 @@ export async function sendJobReminders(deps: JobReminderDependencies, budget = J
     result.processed += jobs.length;
     const account = accounts.get(userId);
     if (!account?.lineUserId) { result.skipped += jobs.length; continue; }
-    const cost = 3 + 2 * jobs.length;
+    const cost = 3 + 2 * jobs.length + (deps.write ? 2 : 0);
     if (used + cost > budget && used > 4) { result.left += jobs.length; continue; }
     const claimed: string[] = [];
     try {
@@ -106,10 +101,16 @@ export async function sendJobReminders(deps: JobReminderDependencies, budget = J
         if (await deps.claim(key)) { claimed.push(key); sendable.push(job); } else result.skipped += 1;
       }
       if (!sendable.length) continue;
+      let lines: readonly (string | null)[] = [];
+      if (deps.write) {
+        used += 2;
+        const written = await deps.write(sendable.length <= PER_PUSH ? sendable : sendable.slice(0, PER_PUSH - 1)).catch(() => null);
+        if (written) { result.aiCostUsd += written.costUsd; lines = written.lines; result.written += written.lines.filter(Boolean).length; }
+      }
       used += 1;
-      let outcome = await deps.sendLine(account.lineUserId, jobReminderMessages(sendable, account.userName));
+      let outcome = await deps.sendLine(account.lineUserId, jobReminderMessages(sendable, account.userName, true, lines));
       // LINE refused the message with buttons: the words alone, once.
-      if (outcome === 'rejected') { used += 1; outcome = await deps.sendLine(account.lineUserId, jobReminderMessages(sendable, account.userName, false)); }
+      if (outcome === 'rejected') { used += 1; outcome = await deps.sendLine(account.lineUserId, jobReminderMessages(sendable, account.userName, false, lines)); }
       if (outcome === 'accepted') result.sent += sendable.length;
       // It may have arrived: the claims stay, so nothing comes twice.
       else if (outcome === 'unknown') result.uncertain += sendable.length;
@@ -124,6 +125,7 @@ export async function sendJobReminders(deps: JobReminderDependencies, budget = J
     }
   }
   result.requests = used;
+  result.aiCostUsd = Math.round(result.aiCostUsd * 1e6) / 1e6;
   return result;
 }
 
@@ -170,6 +172,7 @@ export const jobReminderDatabase: JobReminderDependencies = {
   claim: claimDelivery,
   release: releaseDelivery,
   sendLine: (lineUserId, messages) => attemptDelivery(() => sendLineMessagesOutcome(lineUserId, messages, randomUUID())),
+  write: jobs => writeReminderLines(jobs, { apiKey: process.env.GEMINI_API_KEY?.trim() }),
 };
 
 export default withGuard(async (req, res) => {
