@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { textOverlapIssues } from './textOverlap';
 
 // Light and dark by the clock or by hand, chosen per account (owner, 2026-10-30): accounts from before keep 18:00 / 06:00,
-// a new account stays light all night until it chooses, and from 18:00 it gets one tip, asked once for the account.
+// a new account stays light all night until it chooses in ตั้งค่า › การแสดงผล; nothing asks it (owner, 2026-12-10).
 
 test.use({ serviceWorkers: 'block' });
 
@@ -13,7 +13,7 @@ const bangkok = (time: string) => new Date(`2026-10-30T${time}:00+07:00`);
 async function open(page: Page, options: { createdAt: string; at: Date; width?: number; height?: number; theme?: Record<string, unknown>; device?: Record<string, string> }) {
   const user = { id: '11111111-1111-4111-8111-111111111111', email: 'theme@example.test', role: 'user', created_at: options.createdAt, user_metadata: {} };
   const settings: Record<string, unknown> = { monthlyExpense: 0, monthlyRevenueGoal: 20_000, savingsPercentage: 40, profileSetupCompleted: true, userPersona: 'freelance',
-    // the welcome questions are answered, so they do not cover the tip
+    // the welcome questions are answered, so they do not cover the page
     onboarding: { status: 'COMPLETED', work_type: 'freelance', occupations: [], goals: [], updated_at: NEW, completed_at: NEW },
     ...(options.theme ? { theme: options.theme } : {}) };
   const saved: Record<string, unknown>[] = [];
@@ -52,45 +52,38 @@ async function open(page: Page, options: { createdAt: string; at: Date; width?: 
   return { saved, settings };
 }
 const isDark = (page: Page) => page.evaluate(() => document.documentElement.classList.contains('dark'));
-const tip = (page: Page) => page.getByRole('dialog', { name: 'ตั้งเวลาโหมดมืดได้' });
+// The evening tip was taken out (owner, 2026-12-10: "ไม่ต้องไปแนะนำเขาแล้วตัดออก ... เขาจะปรับยังไงก็เรื่องของเขา"):
+// light and dark are chosen in ตั้งค่า › การแสดงผล only. Its words must never come back.
+const TIP_WORDS = ['ตั้งเวลาโหมดมืดได้', 'ใช้โหมดมืดตอนกลางคืน', 'ใช้โหมดสว่างต่อ'];
+const noTip = async (page: Page) => { for (const words of TIP_WORDS) await expect(page.getByText(words)).toHaveCount(0); };
 
-test('a new account stays light at night, and from 18:00 gets the tip once: dark at night is kept for the account', async ({ page }) => {
-  const mock = await open(page, { createdAt: NEW, at: bangkok('19:30') });
-  await expect(tip(page)).toBeVisible();
+test('a new account stays light at night and is never asked about dark mode', async ({ page }) => {
+  await open(page, { createdAt: NEW, at: bangkok('19:30') });
+  await page.waitForTimeout(800);
+  await noTip(page);
   expect(await isDark(page)).toBe(false); // light all night until it chooses
   expect(await textOverlapIssues(page)).toEqual([]);
-  await tip(page).getByRole('button', { name: 'ใช้โหมดมืดตอนกลางคืน' }).click();
-  await expect(tip(page)).toHaveCount(0);
-  await expect.poll(() => isDark(page)).toBe(true);
-  await expect.poll(() => mock.saved.at(-1)?.theme).toEqual({ mode: 'auto', darkFrom: '18:00', lightFrom: '06:00', asked: true });
-  // the next evening, on this device or another: never asked again
-  await page.reload();
-  await expect(page.getByText('มูลค่างานเดือนนี้').first()).toBeVisible();
-  await page.waitForTimeout(800);
-  await expect(tip(page)).toHaveCount(0);
-  expect(await isDark(page)).toBe(true);
 });
 
-test('before 18:00 there is no tip; an account from before gets none and keeps the 18:00 / 06:00 clock', async ({ page }) => {
+test('before 18:00 nothing changes; an account from before keeps the 18:00 / 06:00 clock', async ({ page }) => {
   await open(page, { createdAt: NEW, at: bangkok('17:40') });
   await page.waitForTimeout(800);
-  await expect(tip(page)).toHaveCount(0);
+  await noTip(page);
   await page.close();
   const other = await page.context().newPage();
   await open(other, { createdAt: OLD, at: bangkok('19:30') });
   await other.waitForTimeout(800);
-  await expect(tip(other)).toHaveCount(0);
+  await noTip(other);
   await expect.poll(() => isDark(other)).toBe(true); // the usual evening switch, as before
 });
 
-test('"ตั้งเวลาเอง" opens the display sheet; the chosen times are saved and followed', async ({ page }) => {
+test('ตั้งค่า › การแสดงผล: the chosen times are saved and followed', async ({ page }) => {
   const mock = await open(page, { createdAt: NEW, at: bangkok('19:30') });
-  await tip(page).getByRole('button', { name: 'ตั้งเวลาเอง' }).click();
-  await expect(tip(page)).toHaveCount(0);
+  await page.goto('/settings');
+  await page.getByRole('button', { name: /การแสดงผล/ }).first().click();
   const sheet = page.getByRole('radiogroup', { name: 'การแสดงผล' });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole('radio', { name: /สว่างตลอด/ })).toHaveAttribute('aria-checked', 'true');
-  await expect.poll(() => (mock.saved.at(-1)?.theme as { asked?: boolean } | undefined)?.asked).toBe(true);
   await sheet.getByRole('radio', { name: /อัตโนมัติตามเวลา/ }).click();
   await page.getByLabel('เริ่มโหมดมืด').fill('21:00');
   await page.getByLabel('กลับเป็นโหมดสว่าง').fill('07:00');
@@ -110,20 +103,11 @@ test('by hand: always dark stays dark in the morning; the sun / moon button chan
   await expect.poll(() => (mock.saved.at(-1)?.theme as { mode?: string } | undefined)?.mode).toBe('light');
 });
 
-test('phone: the tip sits at the top, clear of the bottom bar and the squirrel; nothing covers its text', async ({ page }) => {
+test('phone: a new account at night gets no dark-mode question; nothing covers the page', async ({ page }) => {
   await open(page, { createdAt: NEW, at: bangkok('20:00'), width: 390, height: 844 });
-  await expect(tip(page)).toBeVisible();
-  const box = (await tip(page).boundingBox())!;
-  expect(box.x).toBeGreaterThanOrEqual(15);
-  expect(box.x + box.width).toBeLessThanOrEqual(390 - 15);
-  expect(box.y).toBeLessThan(40);
-  expect(box.y + box.height).toBeLessThanOrEqual(844 / 2);
-  // The tip floats over the top of the page like a toast; หน้าแรก's banner (2026-12-06) can sit half under it. What
-  // must stay whole is the tip's own words and everything outside it.
-  const tipText = await tip(page).innerText();
-  expect((await textOverlapIssues(page)).filter(issue => issue.kind !== 'PEEK' || tipText.includes(issue.a))).toEqual([]);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await tip(page).getByRole('button', { name: 'ใช้โหมดสว่างต่อ' }).click();
-  await expect(tip(page)).toHaveCount(0);
+  await page.waitForTimeout(800);
+  await noTip(page);
   expect(await isDark(page)).toBe(false);
+  expect(await textOverlapIssues(page)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

@@ -199,7 +199,7 @@ test('ข้ามก่อน in LINE keeps what was picked, goes to the agreem
 // One tap on ?quick=1 (the website's full welcome is the default in LINE again, owner 2026-11-13: "กูชอบธีมเดิม").
 const KEEP = Buffer.from(JSON.stringify({ k: 'e', n: 'ข้าวมันไก่', a: 50 })).toString('base64url');
 for (const device of [{ name: 'phone', width: 390 }, { name: 'iPad', width: 768 }]) {
-  test(`one tap: the LINE name in, ใช้แบบไหน picked, the tried record kept as the first (${device.name})`, async ({ page }) => {
+  test(`one tap: the LINE name in, only the name asked, the tried record kept as the first (${device.name})`, async ({ page }) => {
     const sent = await open(page, { width: device.width, query: `?start=1&use=personal&keep=${KEEP}` });
     await expect(page).toHaveURL(/\/line-start$/);
     // The website's full welcome is the default again (owner, 2026-11-13); the one-tap screen is on ?quick=1.
@@ -207,7 +207,9 @@ for (const device of [{ name: 'phone', width: 390 }, { name: 'iPad', width: 768 
     await page.goto('/line-start?quick=1');
     const screen = page.getByTestId('line-quick-start');
     await expect(screen.locator('#lq-name')).toHaveValue('Park LINE');
-    await expect(screen.getByRole('radio', { name: 'ใช้ส่วนตัว' })).toHaveAttribute('aria-checked', 'true');
+    // Only the name (owner, 2026-12-10): the three ใช้แบบไหน buttons are gone; a choice from the greeting card still goes along.
+    await expect(screen.getByRole('radio')).toHaveCount(0);
+    for (const words of ['ใช้ส่วนตัว', 'ฟรีแลนซ์ / ร้านค้า', 'บริษัท / สำนักงาน']) await expect(screen.getByText(words)).toHaveCount(0);
     await expect(screen.getByTestId('line-quick-keep')).toContainText('ข้าวมันไก่');
     await expect(screen.getByTestId('line-quick-keep')).toContainText('−฿50');
     await page.waitForTimeout(1600);
@@ -221,7 +223,7 @@ for (const device of [{ name: 'phone', width: 390 }, { name: 'iPad', width: 768 
   });
 }
 
-test('one tap asks for a name of two letters, and works without a pick or a tried record', async ({ page }) => {
+test('one tap asks for a name of two letters, and works without a greeting choice or a tried record', async ({ page }) => {
   const sent = await open(page);
   await page.goto('/line-start?quick=1');
   const screen = page.getByTestId('line-quick-start');
@@ -230,10 +232,9 @@ test('one tap asks for a name of two letters, and works without a pick or a trie
   await screen.getByRole('button', { name: 'ยอมรับและเริ่มใช้งาน' }).click();
   await expect(screen.locator('.wob-error')).toHaveText('กรุณาใส่ชื่ออย่างน้อย 2 ตัวอักษร');
   await screen.locator('#lq-name').fill('ปาร์ค');
-  await screen.getByRole('radio', { name: 'บริษัท / สำนักงาน' }).click();
   await screen.getByRole('button', { name: 'ยอมรับและเริ่มใช้งาน' }).click();
   await page.waitForURL(/liff-add\.html\?done=1/, { timeout: 15_000 });
-  expect(sent.find(item => item.url === 'line-signup')?.body).toEqual({ idToken: 'token', name: 'ปาร์ค', skippedAtStep: 2, agreed: true, use: 'company' });
+  expect(sent.find(item => item.url === 'line-signup')?.body).toEqual({ idToken: 'token', name: 'ปาร์ค', skippedAtStep: 2, agreed: true });
 });
 
 for (const device of [{ name: 'phone', width: 390 }, { name: 'iPad', width: 768 }]) {

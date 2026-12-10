@@ -23,7 +23,8 @@ export function startSteps(state: StartState): StartStep[] {
   return [
     { id: 'linked', title: 'เชื่อมบัญชี', detail: 'LINE นี้ใช้บัญชีเดียวกับแอปแล้ว', done: true },
     { id: 'old', title: 'ย้ายข้อมูลเก่ามาไว้ที่นี่', detail: state.old === 'none' ? 'เริ่มใหม่ ไม่มีข้อมูลเก่า' : state.old ? 'บอกเลขาแล้ว' : 'อยู่โปรแกรมไหนก็ได้ Export ออกมาเป็นไฟล์แล้วย้ายมาได้', done: state.old !== null },
-    { id: 'record', title: 'ลองบันทึกรายการแรก', detail: 'กดบันทึกในเมนู หรือพิมพ์ เช่น ค่ากาแฟ 60', done: state.records > 0 },
+    // Typed in the chat, no form to open (owner, 2026-12-10: "ไม่ต้องให้เขากดไปบันทึกงาน ... ให้เขาพิมพ์อะไรก็ได้ใน LINE เลย").
+    { id: 'record', title: 'ลองพิมพ์รายการแรกในแชทนี้', detail: 'พิมพ์อะไรก็ได้ เช่น “งานตัดต่อ 3000” หรือ “ค่ากาแฟ 60” เลขาบันทึกให้', done: state.records > 0 },
     { id: 'slip', title: 'ลองส่งสลิป', detail: 'ส่งได้ครั้งละหลายใบ เลขาอ่านยอดให้', done: state.slips > 0 },
   ];
 }
@@ -59,10 +60,8 @@ function nextButtons(step: StartStep | undefined, liffId: string | undefined): u
     primary('มีใน Google Sheets', { type: 'postback', data: 'start:old:sheets', displayText: 'ย้ายข้อมูลจาก Google Sheets' }),
     secondary('ไม่มี เริ่มใหม่', { type: 'postback', data: 'start:old:none', displayText: 'ไม่มีข้อมูลเก่า เริ่มใหม่' }),
   ];
-  if (step.id === 'record') {
-    const form = liffLink(liffId, 'form=job');
-    return form ? [primary('บันทึกรายการแรก', { type: 'uri', uri: form })] : [];
-  }
+  // Step 3 has no button: the card says what to type, and typing it in this chat is the step.
+  if (step.id === 'record') return [];
   if (step.id === 'slip') {
     const chat = appPath(liffId, '/assistant?attach=slips');
     return chat ? [primary('เลือกรูปสลิป', { type: 'uri', uri: chat })] : [];
@@ -99,7 +98,7 @@ const EXCEL_TEXT = 'ข้อมูลเดิมอยู่โปรแกร
 export function oldAnswer(place: OldPlace, tier: PlanTier, connectSheet: () => LineMessage): LineMessage[] {
   if (place === 'excel') return [{ type: 'text', text: EXCEL_TEXT }];
   if (place === 'sheets') return [connectSheet()];
-  return [{ type: 'text', text: 'ได้ครับ เริ่มใหม่กันเลย ลองบันทึกรายการแรกได้ที่ขั้นถัดไป' }];
+  return [{ type: 'text', text: 'ได้ครับ เริ่มใหม่กันเลย พิมพ์รายการแรกในแชทนี้ได้เลย เช่น “ค่ากาแฟ 60”' }];
 }
 
 export interface StartDeps {

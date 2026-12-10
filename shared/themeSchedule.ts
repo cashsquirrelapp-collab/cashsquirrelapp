@@ -9,16 +9,15 @@ export interface ThemePreference {
   /** When the automatic schedule turns dark, and when it turns light again ("HH:MM", Bangkok). */
   darkFrom: string;
   lightFrom: string;
-  /** The one-time evening tip for new accounts has been answered (never shown again). */
+  /** Kept from the evening tip taken out on 2026-12-10: an account that answered it. Nothing reads it now. */
   asked?: boolean;
 }
 
 export const DEFAULT_DARK_FROM = '18:00';
 export const DEFAULT_LIGHT_FROM = '06:00';
-/** Accounts created from this moment are "new": light all night until they choose, and they get the evening tip once. */
+/** Accounts created from this moment are "new": light all night until they choose (the evening tip that asked them was
+ *  taken out, owner 2026-12-10). */
 export const THEME_DEFAULTS_ROLLOUT_AT = Date.parse('2026-10-30T00:00:00+07:00');
-/** The tip is offered from this time in the evening until the morning. */
-export const THEME_TIP_FROM = '18:00';
 
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 export const isClockTime = (value: unknown): value is string => typeof value === 'string' && TIME.test(value);
@@ -72,12 +71,6 @@ export const isNewThemeAccount = (createdAt: string | null | undefined) => {
 export function effectiveThemePreference(saved: ThemePreference | null, account: { createdAt?: string | null } | null): ThemePreference {
   if (saved) return saved;
   return { mode: account && isNewThemeAccount(account.createdAt) ? 'light' : 'auto', darkFrom: DEFAULT_DARK_FROM, lightFrom: DEFAULT_LIGHT_FROM };
-}
-
-/** The one-time evening tip: a new account that has not answered it, from 18:00 until the morning switch to light. */
-export function shouldOfferThemeTip(input: { saved: ThemePreference | null; createdAt?: string | null; guest?: boolean; groupWorkspace?: boolean; now: Date }): boolean {
-  if (input.guest || input.groupWorkspace || input.saved?.asked || !isNewThemeAccount(input.createdAt)) return false;
-  return scheduleIsDark({ darkFrom: THEME_TIP_FROM, lightFrom: DEFAULT_LIGHT_FROM }, input.now);
 }
 
 /** "สลับเป็นโหมดสว่างตอน 06:00" — what the schedule does next, for the settings sheet. */

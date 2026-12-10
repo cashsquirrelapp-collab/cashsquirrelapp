@@ -134,8 +134,7 @@ import { useLanguage } from '../i18n/LanguageContext';
 // it, and calling the shadowed string as a function is exactly the "Je is not a function" bug
 // that made the LINE-notify balance figure fail (found via a decoded production sourcemap).
 import { nowInBangkok } from '../../../shared/monthlySummary';
-import { DEFAULT_DARK_FROM, DEFAULT_LIGHT_FROM, effectiveThemePreference, readThemePreference, scheduleIsDark, schedulePeriod, shouldOfferThemeTip, type ThemePreference } from '../../../shared/themeSchedule';
-import { ThemeTip, type ThemeTipChoice } from './ThemeTip';
+import { effectiveThemePreference, readThemePreference, scheduleIsDark, schedulePeriod, type ThemePreference } from '../../../shared/themeSchedule';
 import { TermsGate } from './TermsGate';
 import { useConsents } from '../services/consent';
 import { asksTerms } from '../../../shared/consents';
@@ -163,6 +162,8 @@ const Guides = lazy(() => import('../features/marketing/v5/Guides'));
 const LineStartPage = lazy(() => import('../features/onboarding/LineStartPage'));
 // เชื่อมชีตจาก LINE: the page the one-use link opens in the phone's own browser (2026-11-13).
 const ConnectSheetsPage = lazy(() => import('../features/labs/ConnectSheetsPage'));
+/** The phone layout's height: what is really visible (app/visibleHeight.ts), 100dvh until it is measured. */
+const PHONE_HEIGHT: React.CSSProperties = { height: 'var(--ksm-vh, 100dvh)' };
 import { fireMascot } from '../mascotBus';
 import { leafBus } from '../leafBus';
 import { DashboardPeriodPicker } from '../features/dashboard/DashboardPeriodPicker';
@@ -1722,20 +1723,6 @@ export default function App() {
     setDarkMode(next);
     if (themeForced) saveThemePref({ ...themePref, mode: next ? 'dark' : 'light' });
   };
-  // The evening tip is looked at again every minute, so it appears when 18:00 comes while the app is open.
-  const [themeTipClock, setThemeTipClock] = useState(() => Date.now());
-  useEffect(() => { const timer = setInterval(() => setThemeTipClock(Date.now()), 60 * 1000); return () => clearInterval(timer); }, []);
-  const answerThemeTip = (choice: ThemeTipChoice) => {
-    const usual = { darkFrom: DEFAULT_DARK_FROM, lightFrom: DEFAULT_LIGHT_FROM, asked: true };
-    if (choice === 'auto') saveThemePref({ mode: 'auto', ...usual });
-    else if (choice === 'light') saveThemePref({ mode: 'light', ...usual });
-    else {
-      // Their own times: answered, still light for now; the display sheet opens to set them.
-      saveThemePref({ ...themePref, asked: true });
-      setSettingsEntry(entry => ({ view: 'home', n: entry.n + 1, sheet: 'display' }));
-      navigateTab('settings');
-    }
-  };
   const [buddyArrival, setBuddyArrival] = useState(0);
   // Which plan was just paid for: the arrival's tick says "เปิดสิทธิ์ Plus" or "เปิดสิทธิ์ Pro" (owner, 2026-12-05).
   const [birthTier, setBirthTier] = useState<PaidTier>('pro');
@@ -3226,9 +3213,6 @@ export default function App() {
 
   const onboardingFirst = Boolean(session?.user?.id) && cloudSyncStatus === 'synced' && loadedFinanceOwner === financeOwner && !onboardingDone && !birthOpen && !termsWaiting
     && shouldShowOnboarding({ createdAt: session?.user?.created_at, onboarding: settings.onboarding, guest: session?.isGuest === true, groupWorkspace: Boolean(financeGroupId) });
-  // The one-time evening tip for a new account, once its own settings have loaded, never over the first questions.
-  const showThemeTip = accountLoaded && !termsWaiting && !onboardingFirst && !onboardingEdit && !birthOpen && !isImportOpen
-    && shouldOfferThemeTip({ saved: accountThemePref, createdAt: session?.user?.created_at, guest: session?.isGuest === true, groupWorkspace: Boolean(financeGroupId), now: new Date(themeTipClock) });
   /** Keeps the answers in the account's settings (and the name as the account's name, the one เลขา uses), and lets
    *  them do what the old setup did: the work type sets the menu's default grouping, the occupations add job types. */
   const saveOnboarding = async (result: OnboardingResult, status: OnboardingStatus) => {
@@ -3720,7 +3704,8 @@ export default function App() {
   }
 
   return (
-    <div className="app-shell h-screen bg-brand-bg flex lg:flex-row flex-col overflow-hidden">
+    // Phones take the height that is really visible (app/visibleHeight.ts): a browser toolbar drawn over the page hid the tab bar.
+    <div className={`app-shell ${isPhone ? '' : 'h-screen '}bg-brand-bg flex lg:flex-row flex-col overflow-hidden`} style={isPhone ? PHONE_HEIGHT : undefined}>
       {isPhone && <PhoneDocumentLock />}
       <button type="button" onClick={() => { const main = document.getElementById('main-content'); main?.focus(); main?.scrollIntoView({ behavior: 'smooth' }); }} className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-100 focus:rounded-xl focus:bg-white focus:p-3 focus:text-stone-900">{tr("ข้ามไปเนื้อหา")}</button>
 
@@ -3917,7 +3902,7 @@ export default function App() {
       </AnimatePresence>
 
       {/* 📱 / 💻 Main Section: Handles responsive paddings & maximum constraints */}
-      <div className={`asx-panel-host flex-1 flex flex-col min-h-0 min-w-0 relative overflow-hidden bg-brand-bg ${isPhone ? 'h-[100dvh]' : chatFocus ? 'h-screen pb-3' : 'h-screen pb-6 lg:pb-6'}${chatFocus ? ' is-chat-focus' : ''}`}>
+      <div className={`asx-panel-host flex-1 flex flex-col min-h-0 min-w-0 relative overflow-hidden bg-brand-bg ${isPhone ? '' : chatFocus ? 'h-screen pb-3' : 'h-screen pb-6 lg:pb-6'}${chatFocus ? ' is-chat-focus' : ''}`} style={isPhone ? PHONE_HEIGHT : undefined}>
         
         <ChristmasShell />
         {/* Floating menu + account controls for screens without the sidebar. */}
@@ -4444,13 +4429,12 @@ export default function App() {
               carried={buddyCarry} onCarried={() => setBuddyCarry(null)} />
           </Suspense>
         )}
-        {showThemeTip && !proKvOpen && <ThemeTip phone={isPhone} onChoose={answerThemeTip} />}
         {/* The team's message to everyone (owner, 2026-11-03): once the account has loaded and nothing else is open. */}
         {session && !session.isGuest && !financeGroupId && (
           <Suspense fallback={null}>
             <BroadcastPrompt key={session.user.id} accountId={session.user.id}
               ready={accountLoaded && !termsWaiting && !onboardingFirst && !onboardingEdit && !birthOpen && !dialog.isOpen && !proKvOpen && !isImportOpen
-                && !showThemeTip && !isProPromoOpen && !accountSwitcherOpen && !isMobileMenuOpen} />
+                && !isProPromoOpen && !accountSwitcherOpen && !isMobileMenuOpen} />
           </Suspense>
         )}
         {proKvOpen && (

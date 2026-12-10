@@ -235,12 +235,7 @@ export const settings: Record<string, string> = {
   'ไม่สลับเอง': 'No automatic switch',
   'ใช้กับทุกเครื่องที่เข้าบัญชีนี้': 'Applies on every device signed in to this account',
   'อัตโนมัติ': 'Automatic',
-  // The one-time evening tip for new accounts.
-  'ตั้งเวลาโหมดมืดได้': 'Set when dark mode comes on',
-  'ให้แอปสลับเป็นโหมดมืดตอน 18:00 และกลับเป็นโหมดสว่างตอน 06:00 หรือกำหนดเวลาเอง เปลี่ยนภายหลังได้ที่ ตั้งค่า › การแสดงผล': 'Let the app switch to dark at 18:00 and back to light at 06:00, or set your own times. You can change this later in Settings › Display.',
-  'ใช้โหมดมืดตอนกลางคืน': 'Use dark mode at night',
   'ตั้งเวลาเอง': 'Set my own times',
-  'ใช้โหมดสว่างต่อ': 'Keep light mode',
   // ฟีเจอร์ทดลอง (shared/labs.ts)
   'ฟีเจอร์ทดลอง': 'Experimental features',
   'ลองฟีเจอร์ใหม่ก่อนเปิดให้ทุกคน': 'Try new features before everyone else',

@@ -292,6 +292,45 @@ test('390px phone: the page itself never scrolls or bounces, only the content in
   await expect(page.getByRole('navigation', { name: 'เมนูหลัก' })).toBeInViewport();
 });
 
+// Owner, 2026-12-10, a screenshot from a phone browser: the bottom bar sat behind the browser's own toolbar. That browser
+// draws its toolbar over the page while 100dvh still counts the strip under it; only pinned pieces stayed in view. The
+// phone layout now takes the height a pinned box gets (app/visibleHeight.ts). Here the pinned box is made 70px shorter
+// than the window, as that browser does, and the whole bottom bar must stay above the covered strip.
+test('390px phone: a browser toolbar over the bottom of the page never hides the bottom bar', async ({ page }) => {
+  const covered = 70;
+  await page.addInitScript(strip => {
+    const read = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      const box = read.call(this);
+      const style = (this as HTMLElement).style;
+      if (style?.position === 'fixed' && style.top === '0px' && style.bottom === '0px' && style.width === '0px') return new DOMRect(box.x, box.y, box.width, window.innerHeight - strip);
+      return box;
+    };
+  }, covered);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, 1);
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ksm-vh').trim())).toBe(`${844 - covered}px`);
+  const nav = page.getByRole('navigation', { name: 'เมนูหลัก' });
+  await expect(nav).toBeVisible();
+  const box = (await nav.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(844 - covered);
+  expect(box.y + box.height).toBeGreaterThan(844 - covered - 40); // still at the bottom, just above the toolbar
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test('390px phone: where 100dvh is right, the bottom bar stays exactly where it was', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, 1);
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ksm-vh').trim())).toBe('844px');
+  const box = (await page.getByRole('navigation', { name: 'เมนูหลัก' }).boundingBox())!;
+  // 68px tall, 16px above the bottom (no home-bar inset in this browser).
+  expect(Math.round(box.y + box.height)).toBe(844 - 16);
+  // Turning the phone or a toolbar sliding away resizes the window: the layout follows.
+  await page.setViewportSize({ width: 390, height: 700 });
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ksm-vh').trim())).toBe('700px');
+  await expect.poll(async () => Math.round(((await page.getByRole('navigation', { name: 'เมนูหลัก' }).boundingBox())!).y + 68)).toBe(700 - 16);
+});
+
 // รายงาน opened to every account on 2026-11-20 (owner: "รายงาน ปล่อยให้คนธรรมดาใช้เลย"): on a phone it sits in the menu's
 // เอกสาร section, after ติดตามใบ 50 ทวิ, so เงินรอรับ and รายจ่าย still open with one tap; the admin-only tools stay hidden.
 test('390px phone: an ordinary account finds รายงาน in the menu under เอกสาร and opens it', async ({ page }) => {

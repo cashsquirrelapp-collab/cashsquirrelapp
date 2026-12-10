@@ -3,6 +3,7 @@ import { startSeason } from './features/season/season';
 import { clearLegacyFinancialCache } from './services/privateCache';
 import { startUpdateWatch } from './app/appUpdate';
 import { markLineBottomBar } from './app/lineBottomBar';
+import { watchVisibleHeight } from './app/visibleHeight';
 import { keepSignupSource } from './services/signupSource';
 import { landingFirst, sessionOpen } from './app/landingFirst';
 import { start } from './app/boot';
@@ -25,6 +26,8 @@ for (const name of ['gesturestart', 'gesturechange'] as const) document.addEvent
 
 // Inside LINE on an iPhone the bottom strip is covered by LINE's bar; the phone layout keeps clear of it.
 markLineBottomBar();
+// The phone layout's height from what is really visible, for browsers whose toolbar covers part of 100dvh (app/visibleHeight.ts).
+watchVisibleHeight();
 
 // The Christmas theme, on and off by its dates.
 startSeason();

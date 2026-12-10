@@ -24,7 +24,12 @@ test('a new account: 1 of 4 done, and step 2 offers Excel, Google Sheets or a fr
 test('steps tick themselves from the records: the next step brings its own button', () => {
   const record = buildStartSteps({ old: 'none', records: 0, slips: 0 }, LIFF) as any;
   assert.match(record.altText, /ทำแล้ว 2 จาก 4/);
-  assert.ok(footer(record)[0].action.uri.includes('form=job'));
+  // Step 3 is typed in the chat (owner, 2026-12-10): no button, no form to open, an example to type.
+  assert.equal(record.contents.footer, undefined);
+  assert.ok(!json(record).includes('form=job'));
+  assert.match(json(record), /ลองพิมพ์รายการแรกในแชทนี้/);
+  assert.match(json(record), /พิมพ์อะไรก็ได้ เช่น “งานตัดต่อ 3000” หรือ “ค่ากาแฟ 60”/);
+  assert.match((oldAnswer('none', 'free', () => ({ type: 'text', text: '' }) as any)[0] as any).text, /พิมพ์รายการแรกในแชทนี้ได้เลย/);
   const slip = buildStartSteps({ old: 'excel', records: 3, slips: 0 }, LIFF) as any;
   assert.ok(decodeURIComponent(footer(slip)[0].action.uri).includes('/assistant?attach=slips'));
   const all = buildStartSteps({ old: 'sheets', records: 3, slips: 1 }, LIFF) as any;

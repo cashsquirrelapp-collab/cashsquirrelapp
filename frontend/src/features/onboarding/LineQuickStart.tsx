@@ -7,14 +7,13 @@ import { OnboardingBackdrop } from './OnboardingBackdrop';
 import './onboarding.css';
 
 // Signing up in LINE in one tap (owner, 2026-11-13: "ใช้ง่าย เข้าใจได้รวดเร็ว สะดวก", and unlike the competitor's forms):
-// the website's welcome look on one screen — the LINE name already in, ใช้แบบไหน, and one button that agrees and starts.
+// the website's welcome look on one screen — the LINE name already in and one button that agrees and starts. Only the
+// name is asked (owner, 2026-12-10: the three ใช้แบบไหน buttons were taken out, "ให้ตั้งแค่ชื่อ"); a choice already made
+// on an older greeting card still goes along with the sign-up.
 // A record tried in the chat before is shown and kept as the first one. The rest of the welcome questions come later,
 // one at a time in the chat.
 
 export type QuickUse = 'personal' | 'business' | 'company';
-const USES: { id: QuickUse; label: string }[] = [
-  { id: 'personal', label: 'ใช้ส่วนตัว' }, { id: 'business', label: 'ฟรีแลนซ์ / ร้านค้า' }, { id: 'company', label: 'บริษัท / สำนักงาน' },
-];
 export interface QuickKeep { kind: 'expense' | 'income'; name: string; amount: number }
 
 /** The tried record from the sign-up link (made by the server, services/lineTry.ts), for showing only. */
@@ -40,7 +39,6 @@ export default function LineQuickStart({ mobile, initialName, initialUse, keep, 
 }) {
   const reduce = useReducedMotion() ?? false;
   const [name, setName] = React.useState(initialName);
-  const [use, setUse] = React.useState<QuickUse | null>(initialUse);
   const [busy, setBusy] = React.useState(false);
   const [done, setDone] = React.useState(false);
   const [error, setError] = React.useState('');
@@ -52,7 +50,7 @@ export default function LineQuickStart({ mobile, initialName, initialUse, keep, 
     if (trimmed.length < 2) { setError(tr("กรุณาใส่ชื่ออย่างน้อย 2 ตัวอักษร")); return; }
     setBusy(true); setError(''); setDone(true);
     await new Promise(resolve => window.setTimeout(resolve, reduce ? 500 : 1300));
-    try { await onStart({ name: trimmed, use }); }
+    try { await onStart({ name: trimmed, use: initialUse }); }
     catch (failure) { setDone(false); setError(failure instanceof Error && failure.message ? failure.message : tr("เริ่มใช้งานไม่สำเร็จ กรุณาลองอีกครั้ง")); }
     finally { setBusy(false); }
   };
@@ -74,12 +72,6 @@ export default function LineQuickStart({ mobile, initialName, initialUse, keep, 
               <label className="lq-label" htmlFor="lq-name">{tr("ให้เลขาเรียกคุณว่า")}</label>
               <input id="lq-name" className="wob-field lq-name" value={name} maxLength={60} autoComplete="nickname" placeholder={tr("เช่น ปาร์ค, มายด์, บอส")}
                 onChange={event => { setName(event.target.value); setError(''); }} />
-              <div className="lq-uses" role="radiogroup" aria-label={tr("ใช้แบบไหน")}>
-                {USES.map(item => (
-                  <button key={item.id} type="button" role="radio" aria-checked={use === item.id} className={`lq-use${use === item.id ? ' is-on' : ''}`}
-                    onClick={() => setUse(current => (current === item.id ? null : item.id))}>{tr(item.label)}</button>
-                ))}
-              </div>
               {keep && (
                 <div className="lq-keep" data-testid="line-quick-keep">
                   <span>{tr("จะเก็บเป็นรายการแรก")}</span>

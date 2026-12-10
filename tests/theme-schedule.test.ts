@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  bangkokMinutes, effectiveThemePreference, nextSwitchText, readThemePreference, schedulePeriod, scheduleIsDark, shouldOfferThemeTip,
+  bangkokMinutes, effectiveThemePreference, nextSwitchText, readThemePreference, schedulePeriod, scheduleIsDark,
 } from '../shared/themeSchedule';
 
 // Light and dark by the clock or by hand, chosen per account (owner, 2026-10-30). Times are Bangkok wall-clock times.
@@ -42,15 +42,3 @@ test('saved choices are checked; accounts from before keep 18:00 / 06:00, new on
   assert.equal(effectiveThemePreference({ mode: 'dark', darkFrom: '18:00', lightFrom: '06:00' }, { createdAt: '2026-10-30T12:00:00+07:00' }).mode, 'dark');
 });
 
-test('the evening tip: new accounts only, from 18:00 until morning, never again once answered', () => {
-  const fresh = '2026-10-30T10:00:00+07:00';
-  assert.equal(shouldOfferThemeTip({ saved: null, createdAt: fresh, now: at('2026-10-30T18:05:00') }), true);
-  assert.equal(shouldOfferThemeTip({ saved: null, createdAt: fresh, now: at('2026-10-31T01:00:00') }), true);
-  assert.equal(shouldOfferThemeTip({ saved: null, createdAt: fresh, now: at('2026-10-30T17:55:00') }), false);
-  assert.equal(shouldOfferThemeTip({ saved: null, createdAt: fresh, now: at('2026-10-31T06:10:00') }), false);
-  assert.equal(shouldOfferThemeTip({ saved: { mode: 'light', darkFrom: '18:00', lightFrom: '06:00', asked: true }, createdAt: fresh, now: at('2026-10-31T19:00:00') }), false);
-  assert.equal(shouldOfferThemeTip({ saved: { mode: 'dark', darkFrom: '18:00', lightFrom: '06:00' }, createdAt: fresh, now: at('2026-10-31T19:00:00') }), true, 'a quick toggle is not an answer');
-  assert.equal(shouldOfferThemeTip({ saved: null, createdAt: '2026-01-01T00:00:00Z', now: at('2026-10-30T19:00:00') }), false, 'accounts from before');
-  assert.equal(shouldOfferThemeTip({ saved: null, createdAt: fresh, guest: true, now: at('2026-10-30T19:00:00') }), false);
-  assert.equal(shouldOfferThemeTip({ saved: null, createdAt: fresh, groupWorkspace: true, now: at('2026-10-30T19:00:00') }), false);
-});

@@ -288,10 +288,6 @@
 .lq-label { align-self: flex-start; margin: 22px 0 8px; color: var(--wob-muted); font-size: 13.5px; font-weight: 500; line-height: 1.5; }
 .lq-name { box-shadow: 0 0 0 1px rgba(28, 25, 23, 0.1), 0 14px 30px -20px rgba(28, 25, 23, 0.25); }
 .lq-name:focus { box-shadow: 0 0 0 1.5px var(--wob-orange), 0 14px 30px -20px rgba(230, 95, 43, 0.4); }
-.lq-uses { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; width: 100%; margin-top: 14px; }
-.lq-use { min-height: 44px; padding: 0 16px; border: 1px solid rgba(28, 25, 23, 0.12); border-radius: 999px; background: #FFFFFF; color: var(--wob-ink);
-  font: inherit; font-size: 14.5px; font-weight: 500; line-height: 1.45; cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease; }
-.lq-use.is-on { border-color: var(--wob-orange); background: var(--wob-cream); color: var(--wob-rust); }
 .lq-keep { display: flex; flex-direction: column; gap: 2px; width: 100%; margin-top: 16px; padding: 12px 16px; border-radius: 16px; background: #FFFFFF;
   box-shadow: 0 0 0 1px rgba(28, 25, 23, 0.08); text-align: left; }
 .lq-keep span { color: var(--wob-muted); font-size: 12.5px; line-height: 1.5; }
