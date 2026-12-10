@@ -72,20 +72,26 @@ test('any minute is taken; impossible times, times already past and accounts wit
   assert.equal(inLine.card?.kind, 'confirm', 'a message from LINE is from a linked account');
 });
 
-test('Free sets two timed reminders a month, Plus twenty, Pro and the trial no limit', async () => {
-  assert.deepEqual(TIMED_REMINDER_LIMITS, { free: 2, plus: 20, pro: null });
-  const two = [timedJob('a', '2026-12-02'), timedJob('b', '2026-12-20')];
-  const free = await fixture({ tier: 'free', jobs: two }).run({ remind_date: '2026-12-13', remind_time: '15:30' });
-  assert.match(errorOf(free), /บัญชีฟรี.*เดือนละ 2 งาน/);
-  const nextMonth = await fixture({ tier: 'free', jobs: two }).run({ remind_date: '2027-01-05', remind_time: '15:30' });
+test('Free sets five timed reminders a month, Plus twenty, Pro and the trial no limit; the card says how many are left', async () => {
+  assert.deepEqual(TIMED_REMINDER_LIMITS, { free: 5, plus: 20, pro: null });
+  const five = ['02', '05', '08', '15', '20'].map((day, index) => timedJob(`f${index}`, `2026-12-${day}`));
+  const free = await fixture({ tier: 'free', jobs: five }).run({ remind_date: '2026-12-13', remind_time: '15:30' });
+  assert.match(errorOf(free), /บัญชีฟรี.*เดือนละ 5 ครั้ง/);
+  const nextMonth = await fixture({ tier: 'free', jobs: five }).run({ remind_date: '2027-01-05', remind_time: '15:30' });
   assert.equal(nextMonth.card?.kind, 'confirm', 'a new month starts a new count');
-  const oneLeft = await fixture({ tier: 'free', jobs: two.slice(0, 1) }).run({ remind_date: '2026-12-13', remind_time: '15:30' });
-  assert.equal(oneLeft.card?.kind, 'confirm');
+  const lastOne = fixture({ tier: 'free', jobs: five.slice(0, 4) });
+  assert.equal((await lastOne.run({ remind_date: '2026-12-13', remind_time: '15:30' })).card?.kind, 'confirm');
+  assert.ok(lastOne.saved[0].changes.some(change => change.label === 'เหลือโควต้าเตือน' && change.value === '0 จาก 5 ครั้ง (เดือน ธ.ค.)'));
+  const oneUsed = fixture({ tier: 'free', jobs: five.slice(0, 1) });
+  await oneUsed.run({ remind_date: '2026-12-13', remind_time: '15:30' });
+  assert.ok(oneUsed.saved[0].changes.some(change => change.label === 'เหลือโควต้าเตือน' && change.value === '3 จาก 5 ครั้ง (เดือน ธ.ค.)'));
   const twenty = Array.from({ length: 20 }, (_, index) => timedJob(`p${index}`, '2026-12-25'));
   const plus = await fixture({ tier: 'plus', jobs: twenty }).run({ remind_date: '2026-12-13', remind_time: '15:30' });
-  assert.match(errorOf(plus), /Plus.*เดือนละ 20 งาน/);
-  const pro = await fixture({ tier: 'pro', jobs: [...twenty, ...twenty.map(job => ({ ...job, id: `${job.id}x` }))] }).run({ remind_date: '2026-12-13', remind_time: '15:30' });
+  assert.match(errorOf(plus), /Plus.*เดือนละ 20 ครั้ง/);
+  const proFixture = fixture({ tier: 'pro', jobs: [...twenty, ...twenty.map(job => ({ ...job, id: `${job.id}x` }))] });
+  const pro = await proFixture.run({ remind_date: '2026-12-13', remind_time: '15:30' });
   assert.equal(pro.card?.kind, 'confirm');
+  assert.ok(!proFixture.saved[0].changes.some(change => change.label === 'เหลือโควต้าเตือน'), 'no limit, no count');
   // Changing the time of a reminder already counted does not count it twice.
   const again = await fixture({ tier: 'free', jobs: [timedJob('a', '2026-12-02')] }).run({ remind_date: '2026-12-13', remind_time: '16:00' });
   assert.equal(again.card?.kind, 'confirm');
@@ -130,7 +136,7 @@ test('at the time set, one LINE message per job, once a day', async () => {
   assert.equal(sent[0].messages.length, 2);
   const first = sent[0].messages[0] as { type: string; altText: string; contents: unknown };
   assert.equal(first.type, 'flex', 'a job not delivered yet comes with ส่งแล้ว / ยังไม่ส่ง');
-  assert.equal(first.altText, 'คุณมด บ่าย 3 โมง 15 นาทีแล้วนะครับ งาน “งาน b” ส่งพรุ่งนี้แล้ว อย่าลืมนะครับ', 'spoken, not label lines; no client');
+  assert.equal(first.altText, 'คุณมด ถึงเวลาส่งงาน “งาน b” ให้ลูกค้าแล้วนะครับ', 'spoken, not label lines; no clock, no client');
   assert.match(JSON.stringify(first.contents), /deliver:done:b/);
   assert.match(JSON.stringify(first.contents), /ยังไม่ส่ง/);
   const again = await sendJobReminders(d);
@@ -138,9 +144,9 @@ test('at the time set, one LINE message per job, once a day', async () => {
   assert.equal(sent.length, 1);
 });
 
-test('a Free account past its two gets nothing more; a rejected push can be retried', async () => {
+test('a Free account past its five gets nothing more; a rejected push can be retried', async () => {
   const month = new Map([['u1', [
-    { id: 'early1', remindAt: '2026-12-01', remindTime: '09:00' }, { id: 'early2', remindAt: '2026-12-05', remindTime: '09:00' },
+    ...[1, 2, 3, 4, 5].map(day => ({ id: `early${day}`, remindAt: `2026-12-0${day}`, remindTime: '09:00' })),
     { id: 'a', remindAt: '2026-12-13', remindTime: '15:30' }]]]);
   const free = deps({ due: [due('u1', 'a')], person: async () => ({ createdAt: '2026-01-01T00:00:00Z', paused: false }), monthReminders: async () => month });
   const result = await sendJobReminders(free.deps);
@@ -195,30 +201,33 @@ test('the time said the way people say it', () => {
   });
 });
 
-test('without the writer, the reminder is still spoken: the time, then what to do', () => {
-  const job = { name: 'โปรเจกต์ A', remindAt: '2026-12-11', remindTime: '18:00', isPosted: false };
-  assert.equal(plainReminderLine({ ...job, postDate: '2026-12-11' }), '6 โมงเย็นแล้วนะครับ อย่าลืมส่งงาน “โปรเจกต์ A” วันนี้นะครับ');
-  assert.equal(plainReminderLine({ ...job, postDate: '2026-12-12' }), '6 โมงเย็นแล้วนะครับ งาน “โปรเจกต์ A” ส่งพรุ่งนี้แล้ว อย่าลืมนะครับ');
-  assert.equal(plainReminderLine({ ...job, postDate: '2026-12-09' }), '6 โมงเย็นแล้วนะครับ งาน “โปรเจกต์ A” เลยวันส่งมา 2 วันแล้ว อย่าลืมส่งนะครับ');
-  assert.equal(plainReminderLine({ ...job, isPosted: true, postDate: '2026-12-11' }), '6 โมงเย็นแล้วนะครับ ถึงเวลาที่ให้เตือนงาน “โปรเจกต์ A” แล้วครับ');
-  assert.equal(plainReminderLine({ ...job, postDate: '2026-12-20' }), '6 โมงเย็นแล้วนะครับ อย่าลืมส่งงาน “โปรเจกต์ A” นะครับ');
+test('without the writer, the reminder is still spoken, without the clock: ถึงเวลา… (owner, 2026-12-11: "ไม่ต้องรายงานเวลา")', () => {
+  const job = { name: 'โปรเจกต์ A', remindAt: '2026-12-11', remindTime: '04:06', isPosted: false };
+  for (const postDate of ['2026-12-11', '2026-12-12', '2026-12-09', '2026-12-20', null])
+    assert.equal(plainReminderLine({ ...job, postDate }), 'ถึงเวลาส่งงาน “โปรเจกต์ A” ให้ลูกค้าแล้วนะครับ');
+  assert.equal(plainReminderLine({ ...job, isPosted: true, postDate: '2026-12-11' }), 'ถึงเวลาที่ให้เตือนงาน “โปรเจกต์ A” แล้วนะครับ');
 });
+
 
 const trip = { id: 't', name: 'บินไปพิชชิ่งงานที่ญี่ปุ่น', client: 'ลูกค้า ก', type: 'ประชุม', note: 'โทร 081-234-5678 ก่อนขึ้นเครื่อง', remindAt: '2026-12-11', remindTime: '15:00', isPosted: false, postDate: '2026-12-11' };
 
-test('เลขา is told the time, the job and its note, masked; never the client or a name the mask would change', () => {
+test('เลขา is told the job and its note, masked, never the time; never the client or a name the mask would change', () => {
   const facts = writerFacts(trip)!;
-  assert.match(facts, /เวลา: บ่าย 3 โมง/);
+  assert.doesNotMatch(facts, /เวลา:|โมง|15/);
   assert.match(facts, /ชื่องาน: บินไปพิชชิ่งงานที่ญี่ปุ่น/);
-  assert.match(facts, /สถานะ: ยังไม่ส่ง กำหนดส่งวันนี้/);
+  assert.match(facts, /สถานะ: ยังไม่ส่ง/);
   assert.doesNotMatch(facts, /ลูกค้า ก|081/, 'no client, the phone number masked');
   assert.equal(writerFacts({ ...trip, name: 'ถ่ายงาน คุณสมชาย ใจดี' }), null, 'a name with a person in it is not sent');
   assert.equal(writerFacts({ ...trip, name: '' }), null);
 });
 
 test('a written line goes out only with the job name, ครับ, and no number that was not given', () => {
-  const good = 'บ่าย 3 โมงแล้วนะครับ ถึงเวลาเดินทางไป “บินไปพิชชิ่งงานที่ญี่ปุ่น” แล้ว ขอให้เดินทางปลอดภัย เที่ยวให้สนุกด้วยนะครับ';
+  const good = 'ถึงเวลาเดินทางไป “บินไปพิชชิ่งงานที่ญี่ปุ่น” แล้วนะครับ ขอให้เดินทางปลอดภัย เที่ยวให้สนุกด้วยนะครับ';
   assert.equal(acceptReminderLine(good, trip), good);
+  // No clock, in words or figures (owner, 2026-12-11: "ไม่ต้องรายงานเวลา"); a time inside the job's own name may stay.
+  for (const clocked of [`บ่าย 3 โมงแล้วนะครับ ${good}`, `${good} ตอนนี้ 15:00`, `${good} ตี 4 แล้ว`, `2 ทุ่มแล้ว ${good}`]) assert.equal(acceptReminderLine(clocked, trip), null, clocked);
+  const meeting = { ...trip, name: 'ประชุม 10 โมง' };
+  assert.ok(acceptReminderLine('ถึงเวลาเข้า “ประชุม 10 โมง” แล้วนะครับ', meeting));
   assert.equal(acceptReminderLine('บ่าย 3 โมงแล้วนะครับ อย่าลืมงานนะครับ', trip), null, 'the job must be named');
   assert.equal(acceptReminderLine(`${good} บินไฟลต์ 7 โมง`, trip), null, 'a number not given');
   assert.equal(acceptReminderLine('บ่าย 3 โมงแล้วนะ “บินไปพิชชิ่งงานที่ญี่ปุ่น” มึงอย่าลืม', trip), null);
@@ -242,11 +251,11 @@ test("one call for an account's jobs; a line that fails the checks gets the plai
   const edit = { id: 'e', name: 'ตัดต่อคลิปรีวิวสินค้า', type: 'ตัดต่อ', remindAt: '2026-12-11', remindTime: '18:00', isPosted: false, postDate: '2026-12-11' };
   const seen: ProviderRequest[] = [];
   const written = await writeReminderLines([trip, edit], {
-    apiKey: 'test', provider: fakeProvider('1| บ่าย 3 โมงแล้วนะครับ ถึงเวลาไป “บินไปพิชชิ่งงานที่ญี่ปุ่น” แล้ว เที่ยวให้สนุกด้วยนะครับ\n2| อย่าลืมส่งนะครับ', seen),
+    apiKey: 'test', provider: fakeProvider('1| ถึงเวลาไป “บินไปพิชชิ่งงานที่ญี่ปุ่น” แล้วนะครับ เที่ยวให้สนุกด้วยนะครับ\n2| อย่าลืมส่งนะครับ', seen),
   });
   assert.equal(seen.length, 1);
   assert.doesNotMatch(seen[0].turns[0].text, /ลูกค้า ก|081|มด/);
-  assert.equal(written?.lines[0], 'บ่าย 3 โมงแล้วนะครับ ถึงเวลาไป “บินไปพิชชิ่งงานที่ญี่ปุ่น” แล้ว เที่ยวให้สนุกด้วยนะครับ');
+  assert.equal(written?.lines[0], 'ถึงเวลาไป “บินไปพิชชิ่งงานที่ญี่ปุ่น” แล้วนะครับ เที่ยวให้สนุกด้วยนะครับ');
   assert.equal(written?.lines[1], null, 'no job name: the plain words instead');
   assert.ok((written?.costUsd ?? 0) > 0 && (written?.costUsd ?? 1) < 0.001, 'well under ฿0.03');
   assert.equal(await writeReminderLines([trip], { apiKey: undefined }), null, 'no key, no call');
@@ -255,7 +264,7 @@ test("one call for an account's jobs; a line that fails the checks gets the plai
 });
 
 test("the sender uses เลขา's line, and the plain words when the writer has none", async () => {
-  const line = 'บ่าย 3 โมงครึ่งแล้วนะครับ อย่าลืมงาน “งาน a” นะครับ ขอให้ลื่นไหลครับ';
+  const line = 'ถึงเวลาส่งงาน “งาน a” แล้วนะครับ ขอให้ลื่นไหลครับ';
   const withWriter = deps({ due: [due('u1', 'a')], write: async jobs => ({ lines: jobs.map(() => line), costUsd: 0.0005 }) });
   const result = await sendJobReminders(withWriter.deps);
   assert.equal(result.written, 1);
@@ -264,7 +273,7 @@ test("the sender uses เลขา's line, and the plain words when the writer h
   assert.equal(result.requests, 4 + 1 + 1 + 2 + 1, 'the writer counts two requests');
   const failing = deps({ due: [due('u1', 'a')], write: async () => { throw new Error('down'); } });
   assert.equal((await sendJobReminders(failing.deps)).sent, 1);
-  assert.equal((failing.sent[0].messages[0] as { altText: string }).altText, 'คุณมด บ่าย 3 โมงครึ่งแล้วนะครับ งาน “งาน a” ส่งพรุ่งนี้แล้ว อย่าลืมนะครับ');
+  assert.equal((failing.sent[0].messages[0] as { altText: string }).altText, 'คุณมด ถึงเวลาส่งงาน “งาน a” ให้ลูกค้าแล้วนะครับ');
 });
 
 test("a reminder moved to another minute the same day is sent again (owner, 2026-12-11: \"มันแจ้งแค่รอบเดียว\")", async () => {
@@ -307,16 +316,16 @@ test('a reminder says what it is about: the work, the client\'s money, or the pe
   assert.deepEqual([reminderKindWords('deliver'), reminderKindWords('payment'), reminderKindWords('other', 'โทรหาลูกค้า'), reminderKindWords('other')],
     ['ส่งงาน', 'ลูกค้าชำระเงิน', 'โทรหาลูกค้า', 'เรื่องอื่น']);
   const job = { name: 'ตัดต่อคลิปรีวิวสินค้า', remindAt: '2026-12-11', remindTime: '10:00', isPosted: true, pending: 5000 };
-  assert.equal(plainReminderLine({ ...job, remindKind: 'payment' }), '10 โมงเช้าแล้วนะครับ อย่าลืมตามเงินค่างาน “ตัดต่อคลิปรีวิวสินค้า” ยอดค้างรับ ฿5,000 จากลูกค้านะครับ');
-  assert.equal(plainReminderLine({ ...job, remindKind: 'other', remindNote: 'อย่าลืมโทรหาลูกค้าด้วย' }), '10 โมงเช้าแล้วนะครับ อย่าลืมโทรหาลูกค้านะครับ (งาน “ตัดต่อคลิปรีวิวสินค้า”)');
-  assert.equal(plainReminderLine({ ...job, remindKind: 'other' }), '10 โมงเช้าแล้วนะครับ ถึงเวลาที่ให้เตือนงาน “ตัดต่อคลิปรีวิวสินค้า” แล้วครับ');
-  assert.equal(plainReminderLine({ ...job, isPosted: false, postDate: '2026-12-11', remindKind: 'deliver' }), '10 โมงเช้าแล้วนะครับ อย่าลืมส่งงาน “ตัดต่อคลิปรีวิวสินค้า” วันนี้นะครับ');
+  assert.equal(plainReminderLine({ ...job, remindKind: 'payment' }), 'ถึงเวลาที่ลูกค้าต้องชำระค่างาน “ตัดต่อคลิปรีวิวสินค้า” แล้วนะครับ ยอดค้างรับ ฿5,000');
+  assert.equal(plainReminderLine({ ...job, remindKind: 'other', remindNote: 'อย่าลืมโทรหาลูกค้าด้วย' }), 'ถึงเวลาโทรหาลูกค้าแล้วนะครับ (งาน “ตัดต่อคลิปรีวิวสินค้า”)');
+  assert.equal(plainReminderLine({ ...job, remindKind: 'other' }), 'ถึงเวลาที่ให้เตือนงาน “ตัดต่อคลิปรีวิวสินค้า” แล้วนะครับ');
+  assert.equal(plainReminderLine({ ...job, isPosted: false, postDate: '2026-12-11', remindKind: 'deliver' }), 'ถึงเวลาส่งงาน “ตัดต่อคลิปรีวิวสินค้า” ให้ลูกค้าแล้วนะครับ');
   // เลขา's writer is told what it is about; the person's own words may carry their numbers.
   assert.match(writerFacts({ ...job, remindKind: 'payment' })!, /เรื่องที่ให้เตือน: ตามเงินจากลูกค้า/);
   assert.match(writerFacts({ ...job, remindKind: 'other', remindNote: 'เตรียมกล้อง 2 ตัว' })!, /เรื่องที่ให้เตือน: เรื่องอื่น: เตรียมกล้อง 2 ตัว/);
   const own = { ...job, remindKind: 'other', remindNote: 'เตรียมกล้อง 2 ตัว' };
-  assert.ok(acceptReminderLine('10 โมงเช้าแล้วนะครับ อย่าลืมเตรียมกล้อง 2 ตัวสำหรับงาน ตัดต่อคลิปรีวิวสินค้า นะครับ', own));
-  assert.equal(acceptReminderLine('10 โมงเช้าแล้วนะครับ อย่าลืมเตรียมกล้อง 3 ตัวสำหรับงาน ตัดต่อคลิปรีวิวสินค้า นะครับ', own), null);
+  assert.ok(acceptReminderLine('ถึงเวลาเตรียมกล้อง 2 ตัวสำหรับงาน ตัดต่อคลิปรีวิวสินค้า แล้วนะครับ', own));
+  assert.equal(acceptReminderLine('ถึงเวลาเตรียมกล้อง 3 ตัวสำหรับงาน ตัดต่อคลิปรีวิวสินค้า แล้วนะครับ', own), null);
 });
 
 test('each kind has its own LINE buttons: ส่งแล้ว for the work, ได้รับแล้ว for the money (the next installment), none for the rest', () => {

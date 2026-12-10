@@ -21,7 +21,7 @@ type FieldKey = 'name' | 'value' | 'postDate' | 'received' | 'installments' | 't
 // Phones: the tabs behind "รายละเอียดเพิ่มเติม", and the tab each validated field lives in.
 type ExtraTab = 'schedule' | 'payment' | 'other';
 const EXTRA_TABS: { key: ExtraTab; label: string }[] = [{ key: 'schedule', label: T("สถานะงาน") }, { key: 'payment', label: T("สถานะรับเงิน") }, { key: 'other', label: T("ข้อมูลเพิ่มเติม") }];
-const FIELD_TAB: Partial<Record<FieldKey, ExtraTab>> = { postDate: 'schedule', remind: 'schedule', received: 'payment', installments: 'payment', type: 'other', wht: 'other' };
+const FIELD_TAB: Partial<Record<FieldKey, ExtraTab>> = { postDate: 'schedule', received: 'payment', installments: 'payment', type: 'other', wht: 'other' };
 
 const PAYMENT_OPTIONS: { key: Payment; label: string }[] = [
   { key: 'unpaid', label: T("ยังไม่จ่าย") },
@@ -388,7 +388,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
         type="date"
         value={dateValue}
         onChange={(e) => onChange(e.target.value)}
-        className={`${inputClass(error)} block min-w-0 pl-9`}
+        className={`${inputClass(error)} date-box block min-w-0 pl-9`}
       />
     </div>
   );
@@ -567,6 +567,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
       access={reminderAccess}
       usedThisMonth={remindUsed}
       deliveryDate={!isPosted ? postDate : undefined}
+      stacked={mobile}
       error={errors.remind}
       today={todayStr()}
       tomorrow={todayStr(1)}
@@ -616,7 +617,6 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
       {/* Phones: the delivery date for both. Computers (owner, 2026-10-30: "ติ๊กกำลังทำ ปฏิทินย้ายมาไว้ด้านบน ถ้าติ๊กส่งแล้ว
           ไม่ต้องขึ้นปฏิทิน"): right under the choice, and only while the work is still in progress. */}
       {mobile ? postDateField : !isPosted && postDateField}
-      {reminderBlock}
     </section>
   );
 
@@ -872,6 +872,8 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
             </div>
           </div>
         </details>
+        {/* ตั้งเตือนใน LINE: its own block, out of the tabs (owner, 2026-12-11: "ทำช่องตั้งเวลาต่างหาก"). */}
+        {reminderBlock && <div className="ksm-jobremind">{reminderBlock}</div>}
         {effectiveWhtRate > 0 && gross > 0 && (
           <div className="ksm-net-review"><span>{tr("หลังหัก ณ ที่จ่าย {0}%", effectiveWhtRate)}</span><b>{formatMoney(net)}</b></div>
         )}
@@ -983,6 +985,9 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
               {statusSection}
 
               <div className="border-t border-brand-border" />
+
+              {/* B2. ตั้งเตือนใน LINE, its own section (owner, 2026-12-11: "ทำช่องตั้งเวลาต่างหาก") */}
+              {reminderBlock && <>{reminderBlock}<div className="border-t border-brand-border" /></>}
 
               {/* C. การรับเงิน */}
               {paymentSection}

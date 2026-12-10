@@ -2,7 +2,7 @@
 // ไม่มีเวลาบอก"). A job's reminder date (remindAt) can carry a time (remindTime, any minute, Bangkok; "แจ้งเตือน 2:10"): at that
 // time on that day เลขา sends a LINE message (backend handlers/send-job-reminders.ts). A date alone is still only the
 // app's own nudge on รอรับเงิน, as before. Every account has it, counted by the reminders' month (owner, 2026-12-11):
-// Free two ("แบบฟรีตั้งเตือนได้แค่ 2 ครั้ง"), Plus twenty ("ไม่เกิน 20 ครั้งหรือเท่าไหร่ดี"), Pro and the trial no limit
+// Free two ("แบบฟรีตั้งเตือนได้แค่ 2 ครั้ง"; five from the same evening: "ฟรีจำกัดแค่ 5 ครั้ง"), Plus twenty ("ไม่เกิน 20 ครั้งหรือเท่าไหร่ดี"), Pro and the trial no limit
 // ("โปรก็สามารถตั้งได้ไม่จำกัด").
 
 import type { PlanTier } from './plans.js';
@@ -19,7 +19,12 @@ export function minuteWindow(now: Date): { from: string; to: string } {
 }
 
 /** Timed reminders a month, by plan (null: no limit). */
-export const TIMED_REMINDER_LIMITS: Readonly<Record<PlanTier, number | null>> = { free: 2, plus: 20, pro: null };
+export const TIMED_REMINDER_LIMITS: Readonly<Record<PlanTier, number | null>> = { free: 5, plus: 20, pro: null };
+
+/** How many timed reminders are left in the month: what the others use, and this one once it has a day and a time there. */
+export function remindersLeft(limit: number, usedByOthers: number, thisOneCounts: boolean): number {
+  return Math.max(0, limit - usedByOthers - (thisOneCounts ? 1 : 0));
+}
 
 export interface TimedReminderJob { id: string; remindAt?: string | null; remindTime?: string | null }
 

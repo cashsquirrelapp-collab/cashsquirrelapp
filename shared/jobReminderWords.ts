@@ -1,5 +1,5 @@
 // เลขา's words when a job's reminder time comes (owner, 2026-12-11: "ต้องตอบเป็นธรรมชาติสิ แบบถึงเวลาส่งงานแล้วนะครับ
-// อย่าลืมส่งงานนะ ... 6 โมงแล้วนะครับ อย่าลืมส่งงานโปรเจกต์ A นะครับ"). Spoken, not "label: value" lines. These are the
+// อย่าลืมส่งงานนะ"; later the same day: no clock in them, "ไม่ต้องรายงานเวลา"). Spoken, not "label: value" lines. These are the
 // words without a model (฿0); backend/src/services/jobReminderWriter.ts has เลขา write them with a joke that fits the job,
 // and falls back to these.
 
@@ -54,22 +54,19 @@ export function reminderNoteWords(note?: string | null): string {
   return (note ?? '').replace(/\s+/g, ' ').trim().replace(/^(?:อย่าลืม|เตือน(?:ให้)?|ให้)\s*/, '').replace(/\s*(?:ด้วย|นะ|ครับ|ค่ะ)+$/, '').slice(0, 80);
 }
 
-/** The reminder said plainly: the time, then what it is about (shared/jobReminders.ts reminderKindOf). */
+/** The reminder said plainly, without the clock (owner, 2026-12-11: "ไม่ต้องรายงานเวลา ... ตั้ง 4:06 ก็แค่แจ้งเตือน ณ 4:06 ว่า
+ *  ถึงเวลาที่จะต้องส่งงานลูกค้าแล้วนะครับ หรือถึงเวลาที่จะต้องชำระ หรือไปทำอะไรแล้วนะครับ"): ถึงเวลา… what it is about
+ *  (shared/jobReminders.ts reminderKindOf). */
 export function plainReminderLine(job: ReminderWordsJob): string {
-  const clock = job.remindTime ? `${thaiClock(job.remindTime)}แล้วนะครับ ` : '';
   const name = `“${clip(job.name?.trim() || 'งานนี้')}”`;
   const kind = reminderKindOf(job);
   if (kind === 'payment') {
     const owed = Number(job.pending) > 0 ? ` ยอดค้างรับ ${baht(Number(job.pending))}` : '';
-    return `${clock}อย่าลืมตามเงินค่างาน ${name}${owed} จากลูกค้านะครับ`;
+    return `ถึงเวลาที่ลูกค้าต้องชำระค่างาน ${name} แล้วนะครับ${owed}`;
   }
   if (kind === 'other') {
     const said = reminderNoteWords(job.remindNote);
-    return said ? `${clock}อย่าลืม${said}นะครับ (งาน ${name})` : `${clock}ถึงเวลาที่ให้เตือนงาน ${name} แล้วครับ`;
+    return said ? `ถึงเวลา${said}แล้วนะครับ (งาน ${name})` : `ถึงเวลาที่ให้เตือนงาน ${name} แล้วนะครับ`;
   }
-  const days = job.isPosted === false ? daysToDelivery(job) : null;
-  if (days === 0) return `${clock}อย่าลืมส่งงาน ${name} วันนี้นะครับ`;
-  if (days === 1) return `${clock}งาน ${name} ส่งพรุ่งนี้แล้ว อย่าลืมนะครับ`;
-  if (days !== null && days < 0) return `${clock}งาน ${name} เลยวันส่งมา ${-days} วันแล้ว อย่าลืมส่งนะครับ`;
-  return job.isPosted === true ? `${clock}ถึงเวลาที่ให้เตือนงาน ${name} แล้วครับ` : `${clock}อย่าลืมส่งงาน ${name} นะครับ`;
+  return `ถึงเวลาส่งงาน ${name} ให้ลูกค้าแล้วนะครับ`;
 }

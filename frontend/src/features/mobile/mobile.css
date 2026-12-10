@@ -410,6 +410,8 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .ksm-jobmore > summary > svg { flex: none; color: var(--ksm-accent-text); transition: transform 0.15s; }
 .ksm-jobmore[open] > summary > svg { transform: rotate(180deg); }
 .ksm-jobmore-body { padding: 0 0 12px; }
+/* ตั้งเตือนใน LINE in the job form, its own block under the details (JobReminderField.tsx). */
+.ksm-jobremind { padding: 16px 0 12px; border-top: 1px solid var(--ksm-border); }
 .ksm-segments { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-bottom: 14px; padding: 4px; border-radius: 12px; background: var(--ksm-muted); }
 .ksm-segments > button { min-height: 40px; padding: 8px 3px; border-radius: 8px; font-size: 12px; font-weight: 500; line-height: 1.5; color: var(--ksm-secondary); text-align: center; cursor: pointer; }
 .ksm-segments > button[aria-selected="true"] { background: var(--ksm-surface); color: var(--ksm-accent-text); box-shadow: 0 1px 3px var(--ksm-shadow-near); }

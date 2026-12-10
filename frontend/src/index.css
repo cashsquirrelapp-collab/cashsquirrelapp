@@ -1376,3 +1376,9 @@ svg.lucide[stroke-width="2"] { stroke-width: 1.7; }
   .dark .app-shell > .asx-panel-host.is-chat-focus .asx-chat { border-color: rgba(255, 255, 255, 0.07); box-shadow: none; }
 }
 
+/* iPhone draws a date or a time at the top of a fixed-height box, off the middle beside its icon (owner's screenshot,
+   2026-12-11: "ตัวเลขมันแหว่ง", the job form's จะส่งงานวันไหน / เตือนใน LINE / วันที่เริ่มงาน). A line as tall as the
+   2.75rem box (less its border) puts it in the middle, on every browser. Outside the layers, so text-sm's line height
+   does not win. */
+input.date-box { padding-top: 0; padding-bottom: 0; line-height: calc(2.75rem - 2px); }
+input.date-box::-webkit-date-and-time-value { margin: 0; min-height: calc(2.75rem - 2px); line-height: calc(2.75rem - 2px); }

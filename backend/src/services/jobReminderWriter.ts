@@ -2,14 +2,14 @@ import { costUsd } from '../ai/cost.js';
 import { geminiProvider } from '../ai/providers/gemini.js';
 import type { Provider } from '../ai/types.js';
 import { maskPersonalText } from '../../../shared/privacyMask.js';
-import { daysToDelivery, deliveryWords, reminderNoteWords, thaiClock, type ReminderWordsJob } from '../../../shared/jobReminderWords.js';
+import { reminderNoteWords, type ReminderWordsJob } from '../../../shared/jobReminderWords.js';
 import { reminderKindOf } from '../../../shared/jobReminders.js';
 import { REENGAGE_FORBIDDEN, REENGAGE_MODEL } from './reengageWriter.js';
 
 // เลขา writes the reminder in its own words (owner, 2026-12-11: "ต้องตอบเป็นธรรมชาติสิ ... 6 โมงแล้วนะครับ อย่าลืมส่งงาน
 // โปรเจกต์ A นะครับ แล้วก็เล่นมุกกับหยอดอะไรไปก็ว่ากันไปตามเนื้องาน ... ไปพิชชิ่งที่ต่างประเทศ ... ขอให้เที่ยวให้สนุกด้วยนะครับ").
 // One call to the cheapest model per account and run (every job due for them in one call), no tools, minimal thinking;
-// about ฿0.02. Sent: the time in words, the job's name, its type, whether it is delivered and when it is due, what the reminder is about
+// about ฿0.02. Sent: the job's name, its type, whether it is delivered, what the reminder is about
 // (ส่งงาน / ตามเงิน / the person's own words), and its note,
 // each masked (shared/privacyMask.ts); never the client, the amount or the person's name. A job whose name the mask would
 // change is not sent at all. Any doubt about a line (no key, an error, too long, the job's name missing, a number that was
@@ -24,14 +24,14 @@ const SYSTEM = `คุณคือ "เลขากระรอก" เลขา
 กฎ:
 - ตอบบรรทัดละงาน ขึ้นต้นด้วยเลขงานตามด้วย | เช่น "1| ข้อความ" ไม่มีอย่างอื่น
 - งานละ 1-2 ประโยค ไม่เกิน 150 ตัวอักษร ภาษาไทยพูดเป็นธรรมชาติ สุภาพ ลงท้ายด้วย "ครับ" ไม่มีหัวข้อ ไม่มีรายการ
-- เริ่มด้วยเวลาที่ให้มา เช่น "6 โมงเย็นแล้วนะครับ" แล้วบอกว่าต้องทำอะไร ใส่ชื่องานตรงตามที่ให้มาทุกตัวอักษร ในเครื่องหมาย “ ”
-- ทำตาม "เรื่องที่ให้เตือน": ส่งงาน = เตือนให้ส่งหรือทำให้ทัน; ตามเงินจากลูกค้า = เตือนให้เช็กว่าลูกค้าโอนหรือยัง หรือทักไปตามเงินอย่างสุภาพ (ไม่ต้องบอกยอด); เรื่องอื่น = เตือนตามคำที่เขาเขียนไว้ตรงตัว ถ้าไม่มีคำ บอกว่าถึงเวลาที่ให้เตือนเรื่องนี้แล้ว อ่านจากชื่องานว่าต้องทำอะไร เช่น เดินทาง ประชุม ถ่ายงาน
+- ห้ามบอกเวลา ชั่วโมง นาที หรือวันที่ (ข้อความส่งตรงเวลาที่เขาตั้งไว้อยู่แล้ว) ขึ้นต้นด้วย "ถึงเวลา…แล้วนะครับ" บอกว่าถึงเวลาทำอะไร ใส่ชื่องานตรงตามที่ให้มาทุกตัวอักษร ในเครื่องหมาย “ ”
+- ทำตาม "เรื่องที่ให้เตือน": ส่งงาน = ถึงเวลาส่งงานให้ลูกค้าแล้ว; ตามเงินจากลูกค้า = ถึงเวลาที่ลูกค้าต้องชำระค่างานแล้ว (ไม่ต้องบอกยอด); เรื่องอื่น = ถึงเวลาทำตามคำที่เขาเขียนไว้ตรงตัว ถ้าไม่มีคำ บอกว่าถึงเวลาที่ให้เตือนงานนี้แล้ว อ่านจากชื่องานว่าต้องทำอะไร เช่น เดินทาง ประชุม ถ่ายงาน
 - หยอดมุกเบาๆ หรืออวยพรสั้นๆ ให้เข้ากับเนื้องาน เช่น เดินทางไปคุยงานต่างประเทศ: ขอให้เดินทางปลอดภัย เที่ยวให้สนุก งานตัดต่อ: ขอให้เรนเดอร์ไม่ค้าง งานถ่าย: ขอให้แสงสวย ถ้าไม่แน่ใจไม่ต้องมีมุก
 - ห้ามแต่งข้อเท็จจริงที่ไม่ได้ให้มา (ชื่อคน สถานที่ จำนวนเงิน วันที่) ห้ามใส่ตัวเลขอื่นนอกจากที่อยู่ในข้อมูล
 - ห้ามคำหยาบ ห้ามใช้ กู มึง ห้ามพูดถึง AI โมเดล หรือชื่อบริษัทเทคโนโลยี ห้ามลิงก์ อีโมจิได้ไม่เกิน 1 ตัว ห้ามอีโมจิกระรอก
 ตัวอย่าง:
-1| 6 โมงเย็นแล้วนะครับ อย่าลืมส่งงาน “โปรเจกต์ A” วันนี้นะครับ ส่งเสร็จแล้วพักสายตาหน่อยนะครับ
-2| บ่าย 3 โมงแล้วนะครับ ถึงเวลาเดินทางไปคุยงาน “พิชชิ่งงานที่ต่างประเทศ” แล้ว ขอให้เดินทางปลอดภัย เที่ยวให้สนุกด้วยนะครับ`;
+1| ถึงเวลาส่งงาน “โปรเจกต์ A” ให้ลูกค้าแล้วนะครับ ส่งเสร็จแล้วพักสายตาหน่อยนะครับ
+2| ถึงเวลาเดินทางไปคุยงาน “พิชชิ่งงานที่ต่างประเทศ” แล้วนะครับ ขอให้เดินทางปลอดภัย เที่ยวให้สนุกด้วยนะครับ`;
 
 const clip = (value: string, max: number) => (value.length > max ? `${value.slice(0, max - 1)}…` : value);
 const oneLine = (value: string) => value.replace(/\s+/g, ' ').trim();
@@ -40,25 +40,25 @@ const oneLine = (value: string) => value.replace(/\s+/g, ' ').trim();
 export function writerFacts(job: WriterJob): string | null {
   const name = oneLine(job.name ?? '');
   if (!name || name.length > MAX_NAME || maskPersonalText(name) !== name || !job.remindTime) return null;
-  const days = job.isPosted === false ? daysToDelivery(job) : null;
-  const status = job.isPosted === true ? 'ส่งงานแล้ว'
-    : days === null ? 'ยังไม่ส่ง ไม่ได้กำหนดวันส่ง'
-    : days < 0 ? `ยังไม่ส่ง ${deliveryWords(days)}จากวันส่งแล้ว` : `ยังไม่ส่ง กำหนดส่ง${deliveryWords(days)}`;
+  const status = job.isPosted === true ? 'ส่งงานแล้ว' : 'ยังไม่ส่ง';
   const type = oneLine(maskPersonalText(job.type ?? '')).slice(0, 40);
   const note = clip(oneLine(maskPersonalText(job.note ?? '')), MAX_NOTE);
   const kind = reminderKindOf(job);
   const said = kind === 'other' ? oneLine(maskPersonalText(reminderNoteWords(job.remindNote))) : '';
   const about = kind === 'deliver' ? 'ส่งงาน' : kind === 'payment' ? 'ตามเงินจากลูกค้า' : said ? `เรื่องอื่น: ${said}` : 'เรื่องอื่น';
-  return [`เวลา: ${thaiClock(job.remindTime)}`, `ชื่องาน: ${name}`, `เรื่องที่ให้เตือน: ${about}`, ...(type ? [`ประเภทงาน: ${type}`] : []), `สถานะ: ${status}`, ...(note ? [`โน้ต: ${note}`] : [])].join('\n');
+  return [`ชื่องาน: ${name}`, `เรื่องที่ให้เตือน: ${about}`, ...(type ? [`ประเภทงาน: ${type}`] : []), `สถานะ: ${status}`, ...(note ? [`โน้ต: ${note}`] : [])].join('\n');
 }
 
-/** The numbers a line may carry: those of the time, the name, the due date and the person's own reminder words, nothing from the note. */
+/** The person's own reminder words, for 'other'. */
+const ownWords = (job: WriterJob) => (reminderKindOf(job) === 'other' ? reminderNoteWords(job.remindNote) : '');
+
+/** The numbers a line may carry: those of the name and the person's own reminder words; nothing of the time, the note or a date. */
 function allowedFigures(job: WriterJob): Set<string> {
-  const days = job.isPosted === false ? daysToDelivery(job) : null;
-  const own = reminderKindOf(job) === 'other' ? reminderNoteWords(job.remindNote) : '';
-  const given = `${job.remindTime ?? ''} ${thaiClock(job.remindTime ?? '')} ${job.name ?? ''} ${days === null ? '' : deliveryWords(days)} ${own}`;
-  return new Set(given.match(/\d+/g) ?? []);
+  return new Set(`${job.name ?? ''} ${ownWords(job)}`.match(/\d+/g) ?? []);
 }
+
+/** The clock said in words or figures (owner, 2026-12-11: "ไม่ต้องรายงานเวลา"). */
+const CLOCK_WORDS = /\d{1,2}\s*[:.]\s*\d{2}|โมง|ทุ่ม|เที่ยงคืน|เที่ยงวัน|เที่ยงแล้ว|ตี\s*\d|นาฬิกา/;
 
 /** The model's line for a job, or null when it must not go out. */
 export function acceptReminderLine(written: string, job: WriterJob): string | null {
@@ -66,6 +66,9 @@ export function acceptReminderLine(written: string, job: WriterJob): string | nu
   const name = oneLine(job.name ?? '');
   if (!text || !name || text.length > JOB_REMINDER_LINE_MAX || !/ครับ/.test(text) || !text.includes(name)) return null;
   if (REENGAGE_FORBIDDEN.test(text) || /กู|มึง|\[/.test(text)) return null;
+  // The job's name and the person's own words may say a time ("ประชุม 10 โมง"); the rest may not.
+  const rest = [name, ownWords(job)].filter(Boolean).reduce((left, given) => left.split(given).join(' '), text);
+  if (CLOCK_WORDS.test(rest)) return null;
   const allowed = allowedFigures(job);
   return (text.match(/\d+/g) ?? []).every(figure => allowed.has(figure)) ? text : null;
 }

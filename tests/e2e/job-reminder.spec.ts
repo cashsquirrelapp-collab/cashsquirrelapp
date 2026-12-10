@@ -73,12 +73,27 @@ const sizes = [
 for (const size of sizes) {
   test(`${size.name}: a day and a time on the job, saved for the LINE reminder`, async ({ page }) => {
     const { posts, field } = await open(page, size, { lineUserId: 'U-test' });
+    // Its own block with how many are left this month (owner, 2026-12-11: "ทำช่องตั้งเวลาต่างหาก ... เหลือโควต้ากี่อัน").
+    await expect(field.locator('#job-form-remind-quota')).toContainText('เหลือโควต้าเดือนนี้5/5 ครั้ง');
     await field.getByRole('button', { name: 'ตั้งเตือน' }).click();
     await expect(field.locator('#job-form-remind-date')).toHaveValue('2026-12-11');
     // What it is about: the work is not delivered yet, so ส่งงาน until another is chosen.
     await expect(field.getByRole('radio', { name: 'ส่งงาน' })).toHaveAttribute('aria-checked', 'true');
     await field.locator('#job-form-remind-time').fill('14:10');
-    await expect(field).toContainText('บัญชีฟรีตั้งเตือนใน LINE ได้เดือนละ 2 งาน · เดือนนี้ใช้ไปแล้ว 0 งาน');
+    await expect(field.locator('#job-form-remind-quota')).toContainText('4/5 ครั้ง');
+    await expect(field).toContainText('บัญชีฟรีตั้งเตือนใน LINE ได้เดือนละ 5 ครั้ง');
+    // Phones: the day and the time each take the full width, so no figure is cut.
+    if (size.width < 744) {
+      const [day, clock] = await Promise.all(['#job-form-remind-date', '#job-form-remind-time'].map(id => field.locator(id).boundingBox()));
+      const box = await field.boundingBox();
+      expect(day!.width).toBeGreaterThan(box!.width - 2);
+      expect(clock!.width).toBeGreaterThan(box!.width - 2);
+      expect(clock!.y).toBeGreaterThan(day!.y + day!.height);
+    }
+    // iPhone put the date and the time at the top of the box ("ตัวเลขมันแหว่ง", owner's screenshot): a line as tall as the box.
+    for (const id of ['#job-form-remind-date', '#job-form-remind-time', '#job-form-postDate-input', '#job-form-startDate'])
+      if (await page.locator(id).filter({ visible: true }).count())
+        expect(await page.locator(id).filter({ visible: true }).first().evaluate(el => getComputedStyle(el).lineHeight), id).toBe('42px');
     await expect(field).not.toContainText('ยังไม่ได้เชื่อม LINE');
     await page.waitForTimeout(400);
     expect(await textOverlapIssues(page)).toEqual([]);
@@ -126,15 +141,17 @@ test('phone: an account without LINE is shown how to link it; a time already pas
   expect(savedJob(posts)).toBeNull();
 });
 
-test('computer: a Free account with two reminders this month cannot set a third; another month it can', async ({ page }) => {
-  const { posts, field } = await open(page, sizes[2], { lineUserId: 'U-test', jobs: [used('old-1', '2026-12-02'), used('old-2', '2026-12-05')] });
+test('computer: a Free account with five reminders this month cannot set a sixth; another month it can', async ({ page }) => {
+  const five = [2, 4, 5, 7, 9].map(day => used(`old-${day}`, `2026-12-0${day}`));
+  const { posts, field } = await open(page, sizes[2], { lineUserId: 'U-test', jobs: five });
+  await expect(field.locator('#job-form-remind-quota')).toContainText('0/5 ครั้ง');
   await field.getByRole('button', { name: 'ตั้งเตือน' }).click();
   await field.locator('#job-form-remind-time').fill('14:10');
-  await expect(field).toContainText('เดือนนี้ใช้ไปแล้ว 2 งาน');
   await page.getByRole('button', { name: 'บันทึกงาน' }).filter({ visible: true }).first().click();
-  await expect(field).toContainText('บัญชีฟรีตั้งเตือนใน LINE ได้เดือนละ 2 งาน เดือนนี้ครบแล้ว');
+  await expect(field).toContainText('บัญชีฟรีตั้งเตือนใน LINE ได้เดือนละ 5 ครั้ง เดือนนี้ครบแล้ว');
   expect(savedJob(posts)).toBeNull();
   await field.locator('#job-form-remind-date').fill('2027-01-05');
+  await expect(field.locator('#job-form-remind-quota')).toContainText('เหลือโควต้าเดือนที่เตือน4/5 ครั้ง');
   await page.getByRole('button', { name: 'บันทึกงาน' }).filter({ visible: true }).first().click();
   await expect.poll(() => savedJob(posts)?.remindAt).toBe('2027-01-05');
 });

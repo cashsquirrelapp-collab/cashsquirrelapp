@@ -35,7 +35,7 @@ import type { AskKind, AskQuestion } from '../../../shared/askQuestions.js';
 import { CREDIT_TERM_PRESETS } from '../../../shared/creditTerms.js';
 import { clientResponseText } from '../../../shared/quoteApproval.js';
 import type { Invoice } from '../../../shared/types.js';
-import { REMIND_NOTE_MAX, REMIND_TIME_PATTERN, REMINDER_KINDS, TIMED_REMINDER_LIMITS, reminderKindOf, reminderKindWords, timedReminderCount, type ReminderKind } from '../../../shared/jobReminders.js';
+import { REMIND_NOTE_MAX, REMIND_TIME_PATTERN, REMINDER_KINDS, TIMED_REMINDER_LIMITS, reminderKindOf, reminderKindWords, remindersLeft, timedReminderCount, type ReminderKind } from '../../../shared/jobReminders.js';
 import { bangkokMinutes, clock } from '../../../shared/deliveryTime.js';
 import type { PlanTier } from '../../../shared/plans.js';
 export type { Proposal, ProposalKind } from './proposals.js';
@@ -65,6 +65,8 @@ export const thaiDate = (iso?: string | null) => {
   return match ? `${Number(match[3])} ${MONTHS[Number(match[2]) - 1]} ${Number(match[1]) + 543}` : '-';
 };
 const todayBangkok = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+/** "เดือน ธ.ค." for 2026-12-11. */
+const thaiMonth = (iso: string) => `เดือน ${MONTHS[Number(iso.slice(5, 7)) - 1] ?? ''}`;
 
 type Job = NonNullable<UserRow['jobs']>[number] & Record<string, any>;
 
@@ -409,7 +411,8 @@ async function applyJobReminder(args: Record<string, unknown>, record: Record<st
     changes.push({ label: 'วันที่เตือนติดตาม', value: args.remind_date ? thaiDate(String(args.remind_date)) : 'ล้างวันที่เตือน' });
   }
   // A time on the reminder (owner, 2026-12-11: "ในการ์ดไม่มีเวลาบอก"): เลขา sends a LINE message then, and the card says
-  // the day and the time. Free two a month, Plus twenty, Pro and the trial no limit (shared/jobReminders.ts).
+  // the day and the time. Free five a month, Plus twenty, Pro and the trial no limit (shared/jobReminders.ts); the card
+  // says how many are left (owner, 2026-12-11: "ทำช่องด้วยว่าเหลือโควต้ากี่อัน").
   if (args.remind_time !== undefined && args.remind_date !== '') {
     if (args.remind_time === '') {
       record.remindTime = null; record.remindKind = null; record.remindNote = null;
@@ -426,13 +429,15 @@ async function applyJobReminder(args: Record<string, unknown>, record: Record<st
       if (day < today || (day === today && time <= clock(bangkokMinutes(now)))) return ('วันและเวลาเตือนนี้ผ่านไปแล้ว ระบุเวลาที่ยังมาไม่ถึง');
       const tier = context.reminderTier ? await context.reminderTier() : 'pro';
       const limit = TIMED_REMINDER_LIMITS[tier];
-      if (limit !== null && timedReminderCount(user.jobs || [], day.slice(0, 7), jobId) >= limit) {
-        return (`${tier === 'free' ? 'บัญชีฟรี' : 'แพ็กเกจ Plus'}ตั้งเตือนเข้า LINE แบบระบุเวลาได้เดือนละ ${limit} งาน เดือนนี้ตั้งครบแล้ว ยังตั้งวันที่เตือนในแอปได้ตามเดิม`);
+      const usedByOthers = timedReminderCount(user.jobs || [], day.slice(0, 7), jobId);
+      if (limit !== null && usedByOthers >= limit) {
+        return (`${tier === 'free' ? 'บัญชีฟรี' : 'แพ็กเกจ Plus'}ตั้งเตือนเข้า LINE แบบระบุเวลาได้เดือนละ ${limit} ครั้ง เดือนนี้ตั้งครบแล้ว ยังตั้งวันที่เตือนในแอปได้ตามเดิม`);
       }
       record.remindTime = time;
       const line = { label: 'เตือนใน LINE', value: `${thaiDate(day)} เวลา ${time} น.` };
       const dated = changes.findIndex(change => change.label === 'วันที่เตือนติดตาม');
       if (dated >= 0) changes[dated] = line; else changes.push(line);
+      if (limit !== null) changes.push({ label: 'เหลือโควต้าเตือน', value: `${remindersLeft(limit, usedByOthers, true)} จาก ${limit} ครั้ง (${thaiMonth(day)})` });
     }
   }
   // What the reminder is about (owner, 2026-12-11: "ตั้งได้ว่าจะเตือนให้ส่งงาน หรือ…"): ส่งงาน, ลูกค้าชำระเงิน, or the person's
