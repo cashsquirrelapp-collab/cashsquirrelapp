@@ -251,8 +251,11 @@ const ICON_PATHS: Record<IconName, React.ReactNode> = {
   landmark: <path d="M3 22h18M6 18v-7M10 18v-7M14 18v-7M18 18v-7M12 2 3 8h18z" />
 };
 
+// The size and outline are on the icon itself as well as in .da4-ico: the LINE picture copies the page's styles onto
+// each icon, and an icon left with no size grew to fill its column as a solid black shape, pushing the rest of the
+// page off the picture (owner's LINE quotation, 2026-12-10).
 const Ico: React.FC<{ name: IconName }> = ({ name }) => (
-  <svg className="da4-ico" viewBox="0 0 24 24" aria-hidden="true">{ICON_PATHS[name]}</svg>
+  <svg className="da4-ico" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICON_PATHS[name]}</svg>
 );
 
 /** Small credit line at the foot of every page of a Free account's documents. */
