@@ -1,4 +1,5 @@
 import { finishedStageQuietly } from '../../../shared/jobStage.js';
+import { looselyIncludes } from '../../../shared/looseName.js';
 import { OTHER_INCOME_TYPE } from '../../../shared/jobTypes.js';
 import { clientStandings, collectionDraft } from './collections.js';
 import { weekPlan, weekPlanFacts } from './weekPlan.js';
@@ -158,6 +159,8 @@ const ACTION_TOOLS: ToolSpec[] = [
     wht_rate: numArg('Withholding tax percent (หัก ณ ที่จ่าย), usually 0, 1, 3 or 5; 0 if the user says there is none'),
     installments: { type: 'array', maxItems: 24, description: 'Payment in installments (งวด), as the app job form does: one entry per installment in order. Leave amount out when the user did not say it: the unpaid rest is split equally. With installments, payment_status, credit term and pay_date are not needed.',
       items: { type: 'object', properties: { amount: numArg('Baht for this installment (after withholding, optional)'), due_date: str('YYYY-MM-DD the installment is due'), paid: { type: 'boolean', description: 'true = already received' }, paid_date: str('YYYY-MM-DD it was received (paid ones; default today)') } } },
+    remind_date: str('Reminder day YYYY-MM-DD when the user asks for a reminder with the new job (default today when only a time is given)'),
+    remind_time: str('Reminder time HH:MM, any minute, 24-hour Bangkok time, when the user asks for a reminder with the new job ("แจ้งเตือนด้วยตี 03:20" is 03:20): เลขา sends a LINE message then'),
     type: str('Kind of work in a few words, from what the user said (Sponsored Post, Video Production, ตัดต่อวิดีโอ, กราฟิก); optional'), note: str('Note (optional)'),
     slip: SLIP_PARAMETER,
   }, ['name', 'value']) },
@@ -388,6 +391,47 @@ function editFields(tool: string, args: Record<string, unknown>, record: Record<
   return undefined;
 }
 
+/** A job's reminder from remind_date and remind_time, the same checks for a new job and an edit (owner, 2026-12-11: a new
+ *  job asked "แจ้งเตือนด้วยตี 03:20" in the same message). Fills `record` and `changes`; the refusal's words, or null. */
+async function applyJobReminder(args: Record<string, unknown>, record: Record<string, unknown>, changes: Proposal['changes'], user: ToolContext['user'],
+  context: ToolContext, jobId: string | undefined): Promise<string | null> {
+  if (args.remind_date !== undefined) {
+    if (args.remind_date !== '' && !validDate(args.remind_date)) return ('วันที่เตือนต้องเป็นวันที่จริง YYYY-MM-DD');
+    record.remindAt = args.remind_date || null;
+    // Clearing the date clears its time.
+    if (!args.remind_date) record.remindTime = null;
+    changes.push({ label: 'วันที่เตือนติดตาม', value: args.remind_date ? thaiDate(String(args.remind_date)) : 'ล้างวันที่เตือน' });
+  }
+  // A time on the reminder (owner, 2026-12-11: "ในการ์ดไม่มีเวลาบอก"): เลขา sends a LINE message then, and the card says
+  // the day and the time. Free two a month, Plus twenty, Pro and the trial no limit (shared/jobReminders.ts).
+  if (args.remind_time !== undefined && args.remind_date !== '') {
+    if (args.remind_time === '') {
+      record.remindTime = null;
+      changes.push({ label: 'เวลาเตือนใน LINE', value: 'ล้างเวลาเตือน' });
+    } else {
+      const time = typeof args.remind_time === 'string' ? args.remind_time.trim() : '';
+      if (!REMIND_TIME_PATTERN.test(time)) return ('เวลาเตือนต้องเป็นรูปแบบ 24 ชั่วโมง HH:MM เช่น 14:10');
+      const day = typeof record.remindAt === 'string' ? record.remindAt.slice(0, 10) : '';
+      if (!validDate(day)) return ('ระบุวันที่เตือน (remind_date) พร้อมเวลา');
+      // The reminder comes as a LINE message: an account without LINE linked would never get it.
+      if (context.channel !== 'line' && !user.notif_settings?.lineUserId) return ('บัญชีนี้ยังไม่ได้เชื่อม LINE การเตือนตามเวลาส่งเป็นข้อความใน LINE เชื่อมได้ที่หน้าตั้งค่า ส่วนวันที่เตือนในแอปตั้งได้ตามเดิม');
+      const now = context.now ?? new Date();
+      const today = new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
+      if (day < today || (day === today && time <= clock(bangkokMinutes(now)))) return ('วันและเวลาเตือนนี้ผ่านไปแล้ว ระบุเวลาที่ยังมาไม่ถึง');
+      const tier = context.reminderTier ? await context.reminderTier() : 'pro';
+      const limit = TIMED_REMINDER_LIMITS[tier];
+      if (limit !== null && timedReminderCount(user.jobs || [], day.slice(0, 7), jobId) >= limit) {
+        return (`${tier === 'free' ? 'บัญชีฟรี' : 'แพ็กเกจ Plus'}ตั้งเตือนเข้า LINE แบบระบุเวลาได้เดือนละ ${limit} งาน เดือนนี้ตั้งครบแล้ว ยังตั้งวันที่เตือนในแอปได้ตามเดิม`);
+      }
+      record.remindTime = time;
+      const line = { label: 'เตือนใน LINE', value: `${thaiDate(day)} เวลา ${time} น.` };
+      const dated = changes.findIndex(change => change.label === 'วันที่เตือนติดตาม');
+      if (dated >= 0) changes[dated] = line; else changes.push(line);
+    }
+  }
+  return null;
+}
+
 export function createToolbox(context: ToolContext) {
   // Each saved proposal keeps the call that prepared it (tool and arguments), so its card can be edited later.
   let current: { name: string; args: Record<string, unknown> } | null = null;
@@ -561,7 +605,8 @@ export function createToolbox(context: ToolContext) {
         const months = year !== undefined ? Array.from({ length: 12 }, (_, index) => `${year}-${String(index + 1).padStart(2, '0')}`) : monthKey ? [monthKey] : [];
         const inMonth = months.length ? new Set(months.flatMap(month => jobsInMonth(jobs() as any, month).map(job => job.id))) : null;
         const rows = jobs().filter(job => (!inMonth || inMonth.has(job.id)) &&
-          (!query || `${job.name} ${job.client || ''} ${job.type || ''}`.toLowerCase().includes(query))
+          // Spelt another way still finds it: อีเวนต์ finds อิเวนต์ (shared/looseName.ts, owner 2026-12-11).
+          (!query || looselyIncludes(`${job.name} ${job.client || ''} ${job.type || ''}`, query))
           && (status === 'all' || (status === 'working' && isWorking(job)) || (status === 'unpaid' && isUnpaid(user, job))
             || (status === 'closed' && !isWorking(job) && !isUnpaid(user, job))));
         return { result: {
@@ -776,6 +821,13 @@ export function createToolbox(context: ToolContext) {
           paymentStatus: payment === 'paid' || (payment === 'installment' && received >= net) ? 'paid' : payment === 'partial' || (payment === 'installment' && received > 0) ? 'partial' : 'unpaid',
           ...(payment === 'partial' ? { depositDate: isDate(args.paid_date) ? String(args.paid_date) : today, depositAmount: received } : {}),
         } as unknown as Job;
+        // A reminder asked with the new job ("บันทึกงานออกอีเว้น … แจ้งเตือนด้วยตี 03:20", owner 2026-12-11): on its card.
+        const reminderLines: Proposal['changes'] = [];
+        if ((args.remind_date !== undefined && args.remind_date !== '') || (args.remind_time !== undefined && args.remind_time !== '')) {
+          const asked = { remind_date: args.remind_date === undefined || args.remind_date === '' ? today : args.remind_date, remind_time: args.remind_time };
+          const reminderRefused = await applyJobReminder(asked, job as unknown as Record<string, unknown>, reminderLines, user, context, job.id);
+          if (reminderRefused) return fail(reminderRefused);
+        }
         return propose('add_job', job, job as unknown as Record<string, unknown>, 'เพิ่มงานใหม่ 1 งาน', [
           ...(args.type === OTHER_INCOME_TYPE
             ? [{ label: 'รายรับ', value: name }, { label: 'ได้จาก', value: client }, { label: 'ประเภท', value: 'รายรับอื่น (ไม่ใช่ค่างาน)' }, { label: 'จำนวนเงิน', value: baht(value) }]
@@ -787,6 +839,7 @@ export function createToolbox(context: ToolContext) {
           { label: 'หัก ณ ที่จ่าย', value: wht ? `${wht}% (${baht(whtAmount)})` : 'ไม่มี' },
           // What actually comes in after withholding (the card's ยอดรับจริง row, owner's design 2026-11-26).
           ...(wht ? [{ label: 'รับจริง', value: baht(net) }] : []),
+          ...reminderLines,
         ]);
       }
       case 'propose_record_payment': {
@@ -875,40 +928,8 @@ export function createToolbox(context: ToolContext) {
           record.isPosted = args.delivered; record.stageByHand = true;
           changes.push({ label: 'สถานะงาน', value: args.delivered ? 'ส่งงานแล้ว' : 'กำลังทำ' });
         }
-        if (args.remind_date !== undefined) {
-          if (args.remind_date !== '' && !validDate(args.remind_date)) return fail('วันที่เตือนต้องเป็นวันที่จริง YYYY-MM-DD');
-          record.remindAt = args.remind_date || null;
-          // Clearing the date clears its time.
-          if (!args.remind_date) record.remindTime = null;
-          changes.push({ label: 'วันที่เตือนติดตาม', value: args.remind_date ? thaiDate(String(args.remind_date)) : 'ล้างวันที่เตือน' });
-        }
-        // A time on the reminder (owner, 2026-12-11: "ในการ์ดไม่มีเวลาบอก"): เลขา sends a LINE message then, and the card says
-        // the day and the time. Free two a month, Plus twenty, Pro and the trial no limit (shared/jobReminders.ts).
-        if (args.remind_time !== undefined && args.remind_date !== '') {
-          if (args.remind_time === '') {
-            record.remindTime = null;
-            changes.push({ label: 'เวลาเตือนใน LINE', value: 'ล้างเวลาเตือน' });
-          } else {
-            const time = typeof args.remind_time === 'string' ? args.remind_time.trim() : '';
-            if (!REMIND_TIME_PATTERN.test(time)) return fail('เวลาเตือนต้องเป็นรูปแบบ 24 ชั่วโมง HH:MM เช่น 14:10');
-            const day = typeof record.remindAt === 'string' ? record.remindAt.slice(0, 10) : '';
-            if (!validDate(day)) return fail('ระบุวันที่เตือน (remind_date) พร้อมเวลา');
-            // The reminder comes as a LINE message: an account without LINE linked would never get it.
-            if (context.channel !== 'line' && !user.notif_settings?.lineUserId) return fail('บัญชีนี้ยังไม่ได้เชื่อม LINE การเตือนตามเวลาส่งเป็นข้อความใน LINE เชื่อมได้ที่หน้าตั้งค่า ส่วนวันที่เตือนในแอปตั้งได้ตามเดิม');
-            const now = context.now ?? new Date();
-            const today = new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
-            if (day < today || (day === today && time <= clock(bangkokMinutes(now)))) return fail('วันและเวลาเตือนนี้ผ่านไปแล้ว ระบุเวลาที่ยังมาไม่ถึง');
-            const tier = context.reminderTier ? await context.reminderTier() : 'pro';
-            const limit = TIMED_REMINDER_LIMITS[tier];
-            if (limit !== null && timedReminderCount(user.jobs || [], day.slice(0, 7), job.id) >= limit) {
-              return fail(`${tier === 'free' ? 'บัญชีฟรี' : 'แพ็กเกจ Plus'}ตั้งเตือนเข้า LINE แบบระบุเวลาได้เดือนละ ${limit} งาน เดือนนี้ตั้งครบแล้ว ยังตั้งวันที่เตือนในแอปได้ตามเดิม`);
-            }
-            record.remindTime = time;
-            const line = { label: 'เตือนใน LINE', value: `${thaiDate(day)} เวลา ${time} น.` };
-            const dated = changes.findIndex(change => change.label === 'วันที่เตือนติดตาม');
-            if (dated >= 0) changes[dated] = line; else changes.push(line);
-          }
-        }
+        const reminderRefused = await applyJobReminder(args, record, changes, user, context, job.id);
+        if (reminderRefused) return fail(reminderRefused);
         if (args.type !== undefined) {
           if (typeof args.type !== 'string' || !args.type.trim()) return fail('ระบุประเภทงาน');
           record.type = args.type.trim(); changes.push({ label: 'ประเภทงาน', value: record.type as string });

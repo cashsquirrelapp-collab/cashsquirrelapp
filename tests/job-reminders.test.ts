@@ -24,7 +24,7 @@ function fixture(options: { tier?: PlanTier; jobs?: Record<string, unknown>[]; l
     reminderTier: async () => options.tier ?? 'pro',
   };
   const run = (args: Record<string, unknown>) => createToolbox(context)({ id: 'call', name: 'propose_edit_job', args: { job_id: 'job', ...args } });
-  return { run, saved };
+  return { run, saved, context };
 }
 
 const errorOf = (reply: { result: unknown }) => String((reply.result as { error?: unknown }).error);
@@ -264,4 +264,34 @@ test("the sender uses เลขา's line, and the plain words when the writer h
   const failing = deps({ due: [due('u1', 'a')], write: async () => { throw new Error('down'); } });
   assert.equal((await sendJobReminders(failing.deps)).sent, 1);
   assert.equal((failing.sent[0].messages[0] as { altText: string }).altText, 'คุณมด บ่าย 3 โมงครึ่งแล้วนะครับ งาน “งาน a” ส่งพรุ่งนี้แล้ว อย่าลืมนะครับ');
+});
+
+test("a reminder moved to another minute the same day is sent again (owner, 2026-12-11: \"มันแจ้งแค่รอบเดียว\")", async () => {
+  let time = '03:21';
+  const claims = new Set<string>();
+  const sent: LineMessage[][] = [];
+  const at = (iso: string) => deps({ due: [], now: () => new Date(iso), jobsAt: async () => [due('u1', 'e', time, '2026-12-11')],
+    claim: async key => (claims.has(key) ? false : (claims.add(key), true)), sendLine: async (_, messages) => (sent.push(messages), 'accepted') });
+  assert.equal((await sendJobReminders(at('2026-12-10T20:21:00Z').deps)).sent, 1, '03:21');
+  assert.equal((await sendJobReminders(at('2026-12-10T20:22:00Z').deps)).sent, 0, 'the same time is not sent twice');
+  time = '03:26';
+  assert.equal((await sendJobReminders(at('2026-12-10T20:26:00Z').deps)).sent, 1, 'moved to 03:26: sent at 03:26');
+  assert.equal(sent.length, 2);
+});
+
+test('a new job can carry its reminder on the same card; a job spelt another way is found', async () => {
+  const f = fixture({ jobs: [{ ...timedJob('ev', '2026-12-30'), name: 'อิเวนต์' }] });
+  const add = (args: Record<string, unknown>) => createToolbox(f.context)({ id: 'call', name: 'propose_add_job', args: { name: 'ออกอีเว้น', value: 1000, client: 'ไม่ระบุ',
+    delivered: true, delivery_date: '2026-12-11', payment_status: 'paid', paid_date: '2026-12-11', wht_rate: 0, ...args } });
+  const reply = await add({ remind_time: '15:20' });
+  assert.equal(reply.card?.kind, 'confirm');
+  const proposal = f.saved.at(-1)!;
+  assert.deepEqual([proposal.record?.remindAt, proposal.record?.remindTime], ['2026-12-11', '15:20'], 'a time alone is today');
+  assert.ok(proposal.changes.some(change => change.label === 'เตือนใน LINE' && change.value === '11 ธ.ค. 2569 เวลา 15:20 น.'));
+  assert.match(errorOf(await add({ remind_time: '09:00' })), /ผ่านไปแล้ว/, '09:00 has passed at 10:00');
+  const noReminder = await add({});
+  assert.equal(noReminder.card?.kind, 'confirm');
+  assert.equal(f.saved.at(-1)!.record?.remindTime, undefined);
+  const found = await createToolbox(f.context)({ id: 'call', name: 'search_jobs', args: { query: 'อีเวนต์' } });
+  assert.equal(JSON.stringify(found.result).includes('อิเวนต์'), true, JSON.stringify(found.result).slice(0, 200));
 });

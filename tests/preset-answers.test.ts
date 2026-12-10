@@ -65,3 +65,15 @@ test('two jobs owed the same amount are listed back; expenses, questions and unk
   for (const q of ['จ่ายค่าน้ำ 600', 'ลูกค้าชำระหรือยัง 600', 'ยอด 999 ลูกค้าชำระแล้ว', 'ร้านเอโอนมา 5000'])
     assert.equal(matchPayment(q, OPEN, '2026-12-03'), null, q);
 });
+
+test('a new job, a reminder, or a name of no job here is never money for a job owed the same amount (owner, 2026-12-11)', () => {
+  const owedThousand = [...OPEN, { id: 'd', name: 'ตัดต่อคลิปรีวิวสินค้า', client: 'สตูดิโอใบเตย', pending: 1000 }];
+  for (const said of ['บันทึกงานออกอีเว้น 1000 บาท ชำระวันนี้ แจ้งเตือนด้วยตี 03:20', 'บันทึกงานอีเว้น 1000 ชำระแล้ว', 'เพิ่มงานถ่ายรูป 1000 จ่ายแล้ว',
+    'งานใหม่ 1000 โอนมาแล้ว', 'อีเว้นจ่ายแล้ว 1000', 'ลูกค้าชำระ 1000 เตือนพรุ่งนี้ด้วย'])
+    assert.equal(matchPayment(said, owedThousand, '2026-12-11'), null, said);
+  // Still found: the job's own name spelt another way, and no name at all with the one amount owed.
+  const spelt = matchPayment('ตัดต่อคลิปรีวิวสินค้าโอนมาแล้ว 1000', owedThousand, '2026-12-11');
+  assert.ok(spelt && 'call' in spelt && spelt.job.id === 'd');
+  const plain = matchPayment('ลูกค้าโอนมาให้แล้ว 1000 วันนี้', owedThousand, '2026-12-11');
+  assert.ok(plain && 'call' in plain && plain.job.id === 'd');
+});

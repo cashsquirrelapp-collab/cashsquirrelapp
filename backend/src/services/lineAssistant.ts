@@ -1216,6 +1216,8 @@ export interface LineAssistantDependencies {
   clearJobDraft?: typeof clearJobDraft;
   clearExpenseDraft?: typeof clearExpenseDraft;
   persistJob?: typeof persistJob;
+  /** เลขา's short history (saveChatHistory), for a turn the rules answered. */
+  saveHistory?: typeof saveChatHistory;
   persistExpense?: typeof persistExpense;
   /** The light model's short guess of a category no rule knows (tests replace it); null when it cannot tell. */
   guessCategory?: (user: UserRow, name: string) => Promise<string | null>;
@@ -1374,7 +1376,7 @@ function addMoreNote(text: string, path: string): LineMessage {
 }
 
 /** Saves the job draft, then asks what is still essential, or saves the job at once when nothing essential is missing. */
-async function continueJobDraft(user: UserRow, merged: JobDraft, fresh: boolean, dependencies: LineAssistantDependencies): Promise<LineMessage | LineMessage[]> {
+async function continueJobDraft(user: UserRow, merged: JobDraft, fresh: boolean, dependencies: LineAssistantDependencies, said = ''): Promise<LineMessage | LineMessage[]> {
   const opening = fresh || !merged.asking;
   const draft: JobDraft = prefillJob({ ...merged }, questionContext(user));
   if (draft.name) draft.name = jobNameOf(draft.name);
@@ -1390,6 +1392,13 @@ async function continueJobDraft(user: UserRow, merged: JobDraft, fresh: boolean,
       ...(draft.workStatus || (draft.paymentStatus && draft.paymentStatus !== 'pending') ? {} : { workStatus: 'wip' as const }) });
     if (!(await (dependencies.persistJob ?? persistJob)(user, job))) return [{ type: 'text', text: 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้งนะครับ' }, buildLineDraftReview('job', stored)];
     try { await (dependencies.clearJobDraft ?? clearJobDraft)(user); } catch { console.error('line-assistant: saved job draft resolution failed'); }
+    // เลขา's short history learns the job just saved, by its id (owner, 2026-12-11, a screenshot: "บันทึกงานอิเวนต์" saved
+    // here, then "ตั้งการแจ้งเตือนด้วย…" set the reminder on an older job, and "เตือนงานอิเวนต์สิ" found nothing: this turn
+    // never reached the history). The mark is the one a confirmed card leaves (crossChannel.ts savedMark).
+    try {
+      const named = job.name ? (job.client && job.client !== 'ไม่ระบุ' ? `${job.name} · ${job.client}` : job.name) : null;
+      await (dependencies.saveHistory ?? saveChatHistory)(user, said.slice(0, 200), `บันทึกงาน “${job.name || 'งาน'}” แล้วครับ\n${savedMark('เพิ่มงานแล้ว', named, `job_id=${job.id}`)}`.slice(0, 1000));
+    } catch { console.error('line-assistant: chat history not saved'); }
     return [buildJobSavedMessage(job, computeMonthNetForUser(user, job)),
       addMoreNote('บันทึกให้แล้วครับ ถ้ามีลูกค้า หัก ณ ที่จ่าย หรือวันรับเงิน พิมพ์บอกเพิ่ม หรือกด “เพิ่มรายละเอียด” ได้เลย', `/jobs?job=${encodeURIComponent(job.id)}`)];
   }
@@ -1841,7 +1850,7 @@ async function handleAssistantMessageInner(
   const jobNewest = !storedExpenseDraft || !pendingExpenseDraft || (storedDraft?.createdAt || '') >= (storedExpenseDraft.createdAt || '');
   if (!aboutSaved && !freshRecord?.freshDraft && pendingDraft?.asking && jobNewest) {
     const answer = answerJobQuestion(pendingDraft.asking as JobQuestion, trimmed, pendingDraft, questions);
-    if (answer) return continueJobDraft(user, { ...pendingDraft, ...answer }, false, dependencies);
+    if (answer) return continueJobDraft(user, { ...pendingDraft, ...answer }, false, dependencies, trimmed);
   }
   if (!aboutSaved && !freshRecord?.freshDraft && pendingExpenseDraft?.asking && (!pendingDraft || !jobNewest)) {
     const answer = answerExpenseQuestion(pendingExpenseDraft.asking as ExpenseQuestion, trimmed, pendingExpenseDraft, ownCategories(user.settings));
@@ -1937,7 +1946,7 @@ async function handleAssistantMessageInner(
 
     // What is still missing is asked one short question at a time with taps, and the card comes once it is all there
     // (owner, 2026-11-14), the same questions as the app's job form (lineJobQuestions.ts).
-    return continueJobDraft(user, merged, quickDraft?.freshDraft || false, dependencies);
+    return continueJobDraft(user, merged, quickDraft?.freshDraft || false, dependencies, trimmed);
   }
 
   if (result.intent === 'add_expense') {

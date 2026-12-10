@@ -19,7 +19,7 @@ import { plainReminderLine } from '../../../shared/jobReminderWords.js';
 // count nothing is sent (the card already refused it). Any minute ("แจ้งเตือน 2:10"): run every minute (cloudflare/
 // schedule.ts), alone, or first in the quarter hours' delivery reminders run (send-delivery-reminders.ts), which keeps what
 // this leaves of the invocation's outgoing requests; a quiet run costs one request. A minute whose run has other jobs, or
-// a busy run, leaves its reminders to the next minutes (the 45 before each run are still sent). Once per job and day.
+// a busy run, leaves its reminders to the next minutes (the 45 before each run are still sent). Once per job, day and time.
 // The words are spoken, with a joke that fits the job (owner, 2026-12-11: "ต้องตอบเป็นธรรมชาติสิ ... 6 โมงแล้วนะครับ อย่าลืม
 // ส่งงานโปรเจกต์ A นะครับ"): services/jobReminderWriter.ts, one cheap model call per account; shared/jobReminderWords.ts
 // without it.
@@ -96,7 +96,9 @@ export async function sendJobReminders(deps: JobReminderDependencies, budget = J
       const sendable: ReminderJob[] = [];
       for (const job of jobs) {
         if (allowed && !allowed.has(job.id)) { result.skipped += 1; continue; }
-        const key = `jobremind:${userId}:${job.id}:${day}`;
+        // Once per job, day and time: a reminder moved to another minute the same day ("ตั้ง 26 นาทีให้หน่อย" after 03:21 went)
+        // is a new one (owner, 2026-12-11: "มันแจ้งแค่รอบเดียว แล้วที่เหลือมันไม่แจ้ง").
+        const key = `jobremind:${userId}:${job.id}:${day}:${job.remindTime}`;
         used += 1;
         if (await deps.claim(key)) { claimed.push(key); sendable.push(job); } else result.skipped += 1;
       }

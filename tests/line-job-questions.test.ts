@@ -180,3 +180,16 @@ test('the owner’s words straight away: "กระเพราะ 50 บาท"
   assert.equal(draft?.amount, 50);
   assert.deepEqual(calls, []);
 });
+
+test('a job saved by the questions is in เลขา\'s short history by its id, so the next words are about it (owner, 2026-12-11)', async () => {
+  const persisted: any[] = [];
+  const history: { user: string; assistant: string }[] = [];
+  const { user } = chat();
+  const deps = { ...chatDeps(user), persistJob: async (_u: UserRow, job: any) => { persisted.push(job); return true; },
+    saveHistory: async (_u: UserRow, said: string, answer: string) => { history.push({ user: said, assistant: answer }); } } as any;
+  await handleAssistantMessage('Uline', 'บันทึกงาน ออกแบบโลโก้ ให้ร้านบี 5000 หัก 3% รับเงินแล้ว', 'op-h1', deps);
+  assert.equal(history.length, 1);
+  assert.match(history[0].assistant, new RegExp(`\\[บันทึกแล้ว: เพิ่มงานแล้ว · ออกแบบโลโก้ · ร้านบี · job_id=${persisted[0].id}\\]`));
+  const { justSavedRecord } = await import('../backend/src/services/lineSavedRecord.js');
+  assert.deepEqual(justSavedRecord([{ role: 'user', text: history[0].user }, { role: 'assistant', text: history[0].assistant }]), { kind: 'job', id: persisted[0].id });
+});

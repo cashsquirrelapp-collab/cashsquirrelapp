@@ -2,6 +2,7 @@ import { fitCategory, guessExpenseCategory } from '../../../shared/expenseCatego
 import { OTHER_INCOME_TYPE } from '../../../shared/jobTypes.js';
 import { parseLineJobRequest, parseLineQuickDraft, parseOtherIncome } from '../services/lineQuickDraft.js';
 import type { AssistantCard, ToolCall, ToolOutcome } from './types.js';
+import { looselyIncludes } from '../../../shared/looseName.js';
 
 // One clear record typed in the app's chat ("บันทึกงานตัดต่อ 3000", "ค่ากาแฟ 60", "รายรับ สอนพิเศษ 1500 รับแล้ว"): the
 // same rule reader LINE uses and เลขา's own tool, so the card is the one เลขา would make, with no model and no tokens
@@ -69,6 +70,14 @@ export async function presetRecord(text: string, execute: (call: ToolCall) => Pr
 // few matches are listed back to say which one; none (or anything unclear) goes to เลขา as before.
 const PAID_WORDS = /ลูกค้า.{0,12}(?:ชำระ|จ่าย|โอน)|ชำระ(?:แล้ว|ละ|เงิน|มา|ครบ)?|โอน(?:มา|แล้ว|ละ|เข้า)|จ่าย(?:มา|แล้ว|ละ|ครบ)|ได้รับ(?:เงิน|แล้ว|ละ)?|รับเงิน|เงินเข้า|เข้าแล้ว|ได้เงิน/;
 const NOT_PAYMENT = /จ่ายค่า|ซื้อ|เติม|ค่าใช้จ่าย|รายจ่าย|ไหม|มั้ย|หรือยัง|หรือเปล่า|เท่าไร|เท่าไหร่|ยังไง|[?？]/;
+// A new record ("บันทึกงานออกอีเว้น 1000 บาท ชำระวันนี้") or one with a reminder asked is never money for a job already here
+// (owner, 2026-12-11, a LINE screenshot: that message became ฿1,000 received on another job owed ฿1,000: "กูบอกว่าบันทึก
+// งานอิเวนต์ มันดันขึ้นงาน… ทำไม แค่ยอดเหมือนกันงี้หรอ"). เลขา reads those.
+const NEW_RECORD = /^(?:ช่วย|ขอ|กู|ผม|หนู|ฉัน|เรา)?\s*(?:บันทึก|เพิ่ม|จด|ลง|สร้าง)\s*(?:งาน|รายรับ|รายได้|รายการ)|งานใหม่|รับงาน|เตือน/;
+// Words that say when or how, not which job: left out before the rest is read as a name.
+const NOT_A_NAME = /ยอด|เงิน|แล้ว|ละ|นะ|ครับ|ค่ะ|คะ|จ้า|งาน|ลูกค้า|ทั้งหมด|ครบ|วันนี้|เมื่อวานนี้|เมื่อวาน|เมื่อกี้|เมื่อกี๊|ตะกี้|เมื่อเช้า|เช้านี้|บ่ายนี้|เย็นนี้|คืนนี้|เพิ่ง|พึ่ง|เรียบร้อย|ขอบคุณ/g;
+// Short words that only join the sentence ("โอนมาให้แล้ว"): a word made of nothing else is not a name.
+const FILLER_ONLY = /^(?:มา|ให้|ด้วย|เลย|หน่อย|จาก|ของ|ไป|ที่|นี้|น้า|นะ|จ้ะ|ค่ะ|ครับ)+$/;
 const AMOUNT = /(?:฿\s*)?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?\s*(?:บาท|บ\.)?/;
 
 export interface OpenJobLike { id: string; name: string; client?: string; pending: number }
@@ -76,7 +85,7 @@ export type PaymentMatch = { call: ToolCall; job: OpenJobLike; mode: 'full' | 'p
 
 export function matchPayment(text: string, jobs: OpenJobLike[], today = todayBangkok()): PaymentMatch {
   const said = text.normalize('NFC').replace(/\s+/g, ' ').trim();
-  if (!said || said.includes('\n') || [...said].length > 120 || !PAID_WORDS.test(said) || NOT_PAYMENT.test(said)) return null;
+  if (!said || said.includes('\n') || [...said].length > 120 || !PAID_WORDS.test(said) || NOT_PAYMENT.test(said) || NEW_RECORD.test(said)) return null;
   // "แม่โอนมา 3000" is money from family, not a client paying a job that happens to owe 3,000.
   if (parseOtherIncome(said, today)) return null;
   const found = AMOUNT.exec(said);
@@ -84,10 +93,12 @@ export function matchPayment(text: string, jobs: OpenJobLike[], today = todayBan
   const amount = Number(found[1].replace(/,/g, '')) + (found[2] ? Number(`0.${found[2]}`) : 0);
   if (!(amount > 0)) return null;
   // The words left once the amount and the payment words are gone: a job's or a client's name, if any was said.
-  const rest = said.replace(found[0], ' ').replace(PAID_WORDS, ' ').replace(/ยอด|เงิน|แล้ว|ละ|นะ|ครับ|ค่ะ|คะ|จ้า|งาน|ลูกค้า|ทั้งหมด|ครบ|วันนี้/g, ' ');
-  const words = rest.split(/[\s,()/]+/).filter(word => [...word].length >= 3);
+  const rest = said.replace(found[0], ' ').replace(PAID_WORDS, ' ').replace(/\d{1,2}[:.]\d{2}/g, ' ').replace(NOT_A_NAME, ' ');
+  const words = rest.split(/[\s,()/]+/).filter(word => [...word].length >= 3 && !FILLER_ONLY.test(word));
   const owed = jobs.filter(job => job.pending > 0);
-  const named = words.length ? owed.filter(job => words.some(word => `${job.name} ${job.client ?? ''}`.toLowerCase().includes(word.toLowerCase()))) : [];
+  const named = words.length ? owed.filter(job => words.some(word => looselyIncludes(`${job.name} ${job.client ?? ''}`, word))) : [];
+  // A name was said and it is none of these jobs: not one of them, whatever it owes (เลขา reads it).
+  if (words.length && !named.length) return null;
   const exact = (list: OpenJobLike[]) => list.filter(job => Math.abs(job.pending - amount) < 0.01);
   let pool = named.length ? (exact(named).length ? exact(named) : named) : exact(owed);
   pool = pool.filter(job => amount <= job.pending + 0.01);
