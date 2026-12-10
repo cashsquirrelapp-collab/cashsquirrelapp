@@ -7,7 +7,7 @@ import { GUIDES } from '../shared/guides.js';
 import { createReengageHandler, REENGAGE_ACCOUNT_RESERVE, type ReengageAccount, type ReengageDependencies } from '../backend/src/handlers/send-reengage.js';
 import { buildReengageMessage, handleReengageTap, stampLineSeen } from '../backend/src/services/lineReengage.js';
 import { acceptRewrite, reengageProfile, rewriteReengage } from '../backend/src/services/reengageWriter.js';
-import { QUARTER_HOURS, scheduledPaths } from '../cloudflare/schedule.js';
+import { EVERY_MINUTE, scheduledPaths } from '../cloudflare/schedule.js';
 
 // เลขาทักก่อน (owner, 2026-12-07): three days away → one short message, never personal questions, pre-written lines.
 const NOW = new Date('2026-12-16T05:20:00Z'); // Wednesday 12:20 Bangkok
@@ -98,8 +98,8 @@ test('the LINE visit is stamped once a day per LINE user', async () => {
 });
 
 test('the schedule: 11:20, 12:20 and 13:20 Bangkok, each run to itself', () => {
-  for (const hour of ['04', '05', '06']) assert.deepEqual(scheduledPaths(QUARTER_HOURS, Date.parse(`2026-12-16T${hour}:20:00Z`)), ['/api/send-reengage']);
-  for (const hour of ['03', '07']) assert.deepEqual(scheduledPaths(QUARTER_HOURS, Date.parse(`2026-12-16T${hour}:20:00Z`)), ['/api/send-push-reminders']);
+  for (const hour of ['04', '05', '06']) assert.deepEqual(scheduledPaths(EVERY_MINUTE, Date.parse(`2026-12-16T${hour}:20:00Z`)), ['/api/send-reengage']);
+  for (const hour of ['03', '07']) assert.deepEqual(scheduledPaths(EVERY_MINUTE, Date.parse(`2026-12-16T${hour}:20:00Z`)), ['/api/send-push-reminders']);
 });
 
 function harness(accounts: ReengageAccount[], over: Partial<ReengageDependencies> = {}) {

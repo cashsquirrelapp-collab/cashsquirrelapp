@@ -11,7 +11,7 @@ const MONTHLY_JOBS = ['/api/send-monthly-report'];
 const PROFIT = '2 1-10 1-3 * *';
 // 2026-11-03: the 50 ทวิ reminder is on by default, so it left the monthly report's invocation for one of its own beside
 // the light AI credit check (08:05 daily), hourly to 17:05 on the 1st–3rd.
-const CREDIT = '0,5,15,20,30,35,45,50 * * * *';
+const CREDIT = '* * * * *';
 const CREDIT_AND_WHT50 = ['/api/check-ai-credit', '/api/send-wht50-reminder'];
 // 2026-12-02: the morning web notification from 09:00; this trigger runs every quarter hour for it.
 const PUSH = '/api/send-push-reminders';
@@ -48,7 +48,8 @@ test('five triggers: the digest, the AI credit check with the 50 ทวิ remin
   for (const date of ['2026-11-01', '2026-11-04', '2027-01-02']) {
     for (const minute of ['05', '20', '35', '50']) assert.deepEqual(scheduledPaths(CREDIT, Date.parse(`${date}T01:${minute}:00Z`)).includes(PUSH), false);
     for (const minute of ['20', '35', '50']) for (const hour of ['02', '10']) assert.deepEqual(scheduledPaths(CREDIT, Date.parse(`${date}T${hour}:${minute}:00Z`)), [PUSH]);
-    for (const minute of ['35', '50']) assert.deepEqual(scheduledPaths(CREDIT, Date.parse(`${date}T01:${minute}:00Z`)), []);
+    // Nothing else to do there: the job reminders' minute (2026-12-11).
+    for (const minute of ['35', '50']) assert.deepEqual(scheduledPaths(CREDIT, Date.parse(`${date}T01:${minute}:00Z`)), ['/api/send-job-reminders']);
     // 08:20: the LINE pictures left a day without ยืนยัน leave the vault, in that run alone (owner, 2026-12-05).
     assert.deepEqual(scheduledPaths(CREDIT, Date.parse(`${date}T01:20:00Z`)), ['/api/clean-line-files']);
   }
@@ -89,7 +90,7 @@ test('every quarter hour of the day has a delivery reminder run of its own; the 
         assert.deepEqual(scheduledPaths(CREDIT, Date.parse(`${date}T${String(hour).padStart(2, '0')}:${minute}:00Z`)), DELIVERY);
   for (const hour of ['00', '11', '15', '17', '23'])
     for (const minute of ['05', '20', '35', '50'])
-      for (const date of ['2026-11-01', '2026-12-11']) assert.deepEqual(scheduledPaths(CREDIT, Date.parse(`${date}T${hour}:${minute}:00Z`)), []);
+      for (const date of ['2026-11-01', '2026-12-11']) assert.deepEqual(scheduledPaths(CREDIT, Date.parse(`${date}T${hour}:${minute}:00Z`)), ['/api/send-job-reminders']);
   // 08:00 Bangkok: the morning reminder and the delivery reminders are two triggers, two invocations.
   assert.deepEqual(['0 1 * * *', CREDIT].flatMap(cron => scheduledPaths(cron, Date.parse('2026-12-11T01:00:00Z'))), ['/api/send-overdue-digest', '/api/send-delivery-reminders']);
 });
@@ -117,3 +118,19 @@ test('a request refused for the allowance counts as not sent', async () => {
   assert.equal(await attemptDelivery(async () => { throw new Error('socket hang up'); }), 'unknown');
 });
 
+// 2026-12-11: เตือนงานตามวันและเวลา at any minute (owner: "แจ้งเตือน 2:10"). The trigger runs every minute; the minutes that
+// did not run before send the job reminders alone, never the web notifications or the other jobs.
+test('every other minute of the day sends the job reminders alone', () => {
+  const JOBS = ['/api/send-job-reminders'];
+  for (let hour = 0; hour < 24; hour += 1)
+    for (let minute = 0; minute < 60; minute += 1) {
+      if (minute % 15 === 0 || [5, 20, 35, 50].includes(minute)) continue;
+      assert.deepEqual(scheduledPaths(CREDIT, Date.parse(`2026-12-11T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00Z`)), JOBS);
+    }
+  // 14:10 Bangkok.
+  assert.deepEqual(scheduledPaths(CREDIT, Date.parse('2026-12-11T07:10:00Z')), JOBS);
+  // A :35 with nothing else to do (08:35 Bangkok, before the web notifications start) sends them too.
+  assert.deepEqual(scheduledPaths(CREDIT, Date.parse('2026-12-11T01:35:00Z')), JOBS);
+  // The :05 runs keep their jobs.
+  assert.equal(scheduledPaths(CREDIT, Date.parse('2026-12-11T03:05:00Z')).includes('/api/send-push-reminders'), true);
+});

@@ -32,9 +32,13 @@
 // the day, so that trigger now runs all day and also on the hour and at :15, :30 and :45: those runs send the delivery
 // reminders alone, at the very time chosen. The :05, :20, :35 and :50 runs keep their jobs, still only 08:05–17:50 Bangkok
 // (01:00–10:59 UTC, where the Bangkok date agrees with the UTC date); outside those hours they do nothing.
-export const QUARTER_HOURS = '0,5,15,20,30,35,45,50 * * * *';
-export const CRONS = ['0 1 * * *', QUARTER_HOURS, '0 1-10 1-3 * *', '2 1-10 1-3 * *', '0 2 * * *'] as const;
+// เตือนงานตามวันและเวลา at any minute (owner, 2026-12-11: "แจ้งเตือน 2:10"; handlers/send-job-reminders.ts): the same trigger
+// runs every minute since. A minute with nothing else to do sends the job reminders alone; the quarter hours send them
+// with the delivery reminders; a minute whose run has other jobs leaves them to the next minute.
+export const EVERY_MINUTE = '* * * * *';
+export const CRONS = ['0 1 * * *', EVERY_MINUTE, '0 1-10 1-3 * *', '2 1-10 1-3 * *', '0 2 * * *'] as const;
 const MONTHLY_DAYS = 3;
+const JOB_REMINDERS = ['/api/send-job-reminders'];
 
 export function scheduledPaths(cron: string, scheduledTime: number): string[] {
   // Use the event's intended time, not execution time: delayed events must still make the same decision. Between 01:00
@@ -43,10 +47,12 @@ export function scheduledPaths(cron: string, scheduledTime: number): string[] {
   if (!Number.isFinite(scheduledAt.getTime())) throw new Error('Invalid scheduled event time');
   switch (cron) {
     case '0 1 * * *': return ['/api/send-overdue-digest'];
-    case QUARTER_HOURS: {
+    case EVERY_MINUTE: {
       const hour = scheduledAt.getUTCHours(), fivePast = scheduledAt.getUTCMinutes() === 5, monthStart = scheduledAt.getUTCDate() <= MONTHLY_DAYS;
-      if (scheduledAt.getUTCMinutes() % 15 === 0) return ['/api/send-delivery-reminders'];
-      if (hour < 1 || hour > 10) return [];
+      const minute = scheduledAt.getUTCMinutes();
+      if (minute % 15 === 0) return ['/api/send-delivery-reminders'];
+      // The other minutes did not run before: only the job reminders' (and :05, :20, :35, :50 when they have nothing).
+      if (![5, 20, 35, 50].includes(minute) || hour < 1 || hour > 10) return JOB_REMINDERS;
       // The 50 ทวิ reminder's run keeps its invocation to itself and the jobs named with it.
       const push = hour >= 2 && !(monthStart && fivePast) ? ['/api/send-push-reminders'] : [];
       // 08:20 had nothing to do: the LINE pictures left without ยืนยัน for a day leave the vault here, with the run to itself.
@@ -54,7 +60,7 @@ export function scheduledPaths(cron: string, scheduledTime: number): string[] {
       // เลขาทักก่อน (owner, 2026-12-07): 11:20, 12:20 and 13:20, each run to itself (the web notification has the other
       // quarter hours); accounts away three days get one short message (handlers/send-reengage.ts).
       if (hour >= 4 && hour <= 6 && scheduledAt.getUTCMinutes() === 20) return ['/api/send-reengage'];
-      if (!fivePast) return push;
+      if (!fivePast) return push.length ? push : JOB_REMINDERS;
       return [
         ...(hour === 1 ? ['/api/check-ai-credit'] : []),
         ...(monthStart ? ['/api/send-wht50-reminder'] : []),

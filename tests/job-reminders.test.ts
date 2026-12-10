@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createToolbox, type Proposal, type ToolContext } from '../backend/src/ai/tools.js';
-import { sendableReminders, TIMED_REMINDER_LIMITS, timedReminderCount } from '../shared/jobReminders.js';
+import { minuteWindow, sendableReminders, TIMED_REMINDER_LIMITS, timedReminderCount } from '../shared/jobReminders.js';
 import { jobReminderMessages, sendJobReminders, type JobReminderDependencies, type ReminderJob } from '../backend/src/handlers/send-job-reminders.js';
 import { reminderTier } from '../backend/src/services/reminderPlan.js';
 import type { PlanTier } from '../shared/plans.js';
@@ -52,9 +52,12 @@ test('a date alone stays a date; clearing the date clears its time', async () =>
   assert.equal(cleared.saved[0].record!.remindTime, null);
 });
 
-test('times off the quarter hour, times already past and accounts without LINE are refused', async () => {
-  const odd = await fixture().run({ remind_date: '2026-12-13', remind_time: '15:20' });
-  assert.equal(okOf(odd), false);
+test('any minute is taken; impossible times, times already past and accounts without LINE are refused', async () => {
+  const tenPast = fixture();
+  await tenPast.run({ remind_date: '2026-12-11', remind_time: '14:10' });
+  assert.equal(tenPast.saved[0].record!.remindTime, '14:10');
+  assert.equal(tenPast.saved[0].changes.find(change => change.label === 'เตือนใน LINE')?.value, '11 ธ.ค. 2569 เวลา 14:10 น.');
+  for (const bad of ['25:00', '14:7', '2:10']) assert.equal(okOf(await fixture().run({ remind_date: '2026-12-13', remind_time: bad })), false, bad);
   const past = await fixture().run({ remind_date: '2026-12-11', remind_time: '09:45' });
   assert.match(errorOf(past), /ผ่านไปแล้ว/);
   const noDate = await fixture().run({ remind_time: '15:30' });
@@ -121,7 +124,11 @@ test('at the time set, one LINE message per job, once a day', async () => {
   assert.equal(sent.length, 1);
   assert.equal(sent[0].to, 'L-u1');
   assert.equal(sent[0].messages.length, 2);
-  assert.match((sent[0].messages[0] as { text: string }).text, /^คุณมด ถึงเวลาที่ให้เตือนแล้วครับ\nงาน: งาน b\nลูกค้า: ลูกค้า ก\nส่งงาน: 14 ธ.ค. 2569\nเวลาเตือน: 15:15 น\.$/);
+  const first = sent[0].messages[0] as { type: string; altText: string; contents: unknown };
+  assert.equal(first.type, 'flex', 'a job not delivered yet comes with ส่งแล้ว / ยังไม่ส่ง');
+  assert.equal(first.altText, 'คุณมด ถึงเวลาที่ให้เตือนแล้วครับ\nงาน: งาน b\nลูกค้า: ลูกค้า ก\nส่งงาน: 14 ธ.ค. 2569\nเวลาเตือน: 15:15 น.');
+  assert.match(JSON.stringify(first.contents), /deliver:done:b/);
+  assert.match(JSON.stringify(first.contents), /ยังไม่ส่ง/);
   const again = await sendJobReminders(d);
   assert.equal(again.sent, 0, 'the next run does not send the same reminder again');
   assert.equal(sent.length, 1);
@@ -135,8 +142,14 @@ test('a Free account past its two gets nothing more; a rejected push can be retr
   const result = await sendJobReminders(free.deps);
   assert.equal(result.sent, 0);
   assert.equal(result.skipped, 1);
+  // LINE refuses the buttons: the words alone go at once.
+  const tries: LineMessage[][] = [];
+  const noButtons = deps({ due: [due('u1', 'a')], sendLine: async (_, messages) => (tries.push(messages), tries.length === 1 ? 'rejected' : 'accepted') });
+  assert.equal((await sendJobReminders(noButtons.deps)).sent, 1);
+  assert.equal(tries[1][0].type, 'text');
+  // Refused both ways: the claim is released, so the next run tries again.
   let calls = 0;
-  const flaky = deps({ due: [due('u1', 'a')], sendLine: async () => (++calls === 1 ? 'rejected' : 'accepted') });
+  const flaky = deps({ due: [due('u1', 'a')], sendLine: async () => (++calls <= 2 ? 'rejected' : 'accepted') });
   assert.equal((await sendJobReminders(flaky.deps)).failed, 1);
   assert.equal((await sendJobReminders(flaky.deps)).sent, 1, 'the claim was released, so the next run sends it');
 });
@@ -147,6 +160,17 @@ test('a quiet run costs one request; accounts without LINE or paused get nothing
   assert.equal((await sendJobReminders(noLine.deps)).skipped, 1);
   const paused = deps({ due: [due('u1', 'a')], person: async () => ({ paused: true }) });
   assert.equal((await sendJobReminders(paused.deps)).sent, 0);
+});
+
+test('a run sends this minute and the 45 before it; 14:10 goes at 14:10', async () => {
+  assert.deepEqual(minuteWindow(new Date('2026-12-11T07:10:00Z')), { from: '13:25', to: '14:10' });
+  assert.deepEqual(minuteWindow(new Date('2026-12-10T17:20:00Z')), { from: '00:00', to: '00:20' });
+  const { deps: d, sent } = deps({ due: [due('u1', 'a', '14:10', '2026-12-11'), due('u1', 'b', '14:11', '2026-12-11')], now: () => new Date('2026-12-11T07:10:30Z') });
+  assert.equal((await sendJobReminders(d)).sent, 1);
+  assert.match((sent[0].messages[0] as { altText: string }).altText, /งาน a/);
+  // A delivered job's reminder has no buttons.
+  const done = jobReminderMessages([{ id: 'x', name: 'งาน x', isPosted: true, remindAt: '2026-12-11', remindTime: '14:10' }]);
+  assert.equal(done[0].type, 'text');
 });
 
 test('more jobs than one push holds: four, then a line counting the rest', () => {

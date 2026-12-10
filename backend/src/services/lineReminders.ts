@@ -68,6 +68,13 @@ function deliverButtons(item: DeliveryDue) {
   ] };
 }
 
+/** เตือนงานตามวันและเวลา (send-job-reminders.ts): เลขา's words in the 08:00 messages' bubble, with ส่งแล้ว / ยังไม่ส่ง under a
+ *  job not delivered yet. `buttons: false` is the fallback if LINE refuses them. */
+export function jobReminderBubble(sentence: string, job: { id: string; name?: string; isPosted?: boolean }, buttons = true): LineMessage {
+  const taps = buttons && job.isPosted === false ? deliverButtons({ id: job.id, name: job.name || 'งาน' } as DeliveryDue) : null;
+  return wordsBubble(sentence, taps);
+}
+
 function deliverySentence(d: DeliveryDue, call: string): string {
   const what = `${clip(d.name || 'งาน')}${d.client ? ` ให้${clip(d.client, 40)}` : ''}`;
   return d.diffDays < 0 ? `${call}${what} เลยกำหนดส่งมา ${-d.diffDays} วันแล้วนะครับ`

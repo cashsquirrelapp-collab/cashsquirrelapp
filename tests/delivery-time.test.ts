@@ -163,3 +163,10 @@ test('a busy run sends what fits and leaves the rest to the next quarter hours; 
   assert.deepEqual(later.calls.window, ['19:15-20:00']);
   assert.equal(later.calls.line.length, 0);
 });
+
+// 2026-12-11: "แจ้งเตือน 2:10 วันนี้" is one job's reminder (เลขา's card), never the daily delivery time.
+test('one job’s words today never change the daily delivery time', () => {
+  for (const text of ['เตือนส่งงานนี้ตอน 14:10 วันนี้', 'เตือนส่งงานวันนี้ 2:10', 'งานนี้แจ้งเตือนส่งงานตอนเย็นนี้ 6 โมง', 'เตือนกำหนดส่งคืนนี้ 3 ทุ่ม'])
+    assert.equal(deliveryTimeRequest(text), null, text);
+  assert.equal(deliveryTimeRequest('เตือนส่งงานตอน 1 ทุ่ม')?.kind, 'set');
+});

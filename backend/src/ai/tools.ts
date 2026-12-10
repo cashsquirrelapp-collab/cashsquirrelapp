@@ -34,8 +34,8 @@ import type { AskKind, AskQuestion } from '../../../shared/askQuestions.js';
 import { CREDIT_TERM_PRESETS } from '../../../shared/creditTerms.js';
 import { clientResponseText } from '../../../shared/quoteApproval.js';
 import type { Invoice } from '../../../shared/types.js';
-import { TIMED_REMINDER_LIMITS, timedReminderCount } from '../../../shared/jobReminders.js';
-import { bangkokMinutes, clock, DELIVERY_TIME_PATTERN } from '../../../shared/deliveryTime.js';
+import { REMIND_TIME_PATTERN, TIMED_REMINDER_LIMITS, timedReminderCount } from '../../../shared/jobReminders.js';
+import { bangkokMinutes, clock } from '../../../shared/deliveryTime.js';
 import type { PlanTier } from '../../../shared/plans.js';
 export type { Proposal, ProposalKind } from './proposals.js';
 
@@ -177,7 +177,7 @@ const ACTION_TOOLS: ToolSpec[] = [
     received_amount: numArg('Cumulative amount actually received, only for payment_status partial; not an additional payment'),
     paid_date: str('Actual receipt date YYYY-MM-DD; preserve known dates, default today only for a newly recorded receipt'),
     delivery_date: str('Delivery/planned delivery date YYYY-MM-DD'), remind_date: str('Reminder YYYY-MM-DD, or empty string to clear. A date alone only marks the job in the app that day; nothing is sent to LINE'),
-    remind_time: str('Reminder time HH:MM on the quarter hour (00, 15, 30, 45), Bangkok: at that time on remind_date เลขา sends a LINE message. Pass it whenever the user gives a time; empty string clears it'),
+    remind_time: str('Reminder time HH:MM, any minute, 24-hour Bangkok time: at that time on remind_date เลขา sends a LINE message. Pass it whenever the user gives a time; empty string clears it'),
     delivered: { type: 'boolean', description: 'Whether the job has actually been delivered; true requires a known delivery date' },
     type: str('Job type'), credit_term_days: { type: 'integer', minimum: 0, maximum: 3650, description: 'Credit days from delivery; recalculates the unpaid due date using the existing holiday preference' },
     slip: SLIP_PARAMETER,
@@ -890,7 +890,7 @@ export function createToolbox(context: ToolContext) {
             changes.push({ label: 'เวลาเตือนใน LINE', value: 'ล้างเวลาเตือน' });
           } else {
             const time = typeof args.remind_time === 'string' ? args.remind_time.trim() : '';
-            if (!DELIVERY_TIME_PATTERN.test(time)) return fail('เวลาเตือนต้องเป็นทุก 15 นาที รูปแบบ HH:MM เช่น 15:30');
+            if (!REMIND_TIME_PATTERN.test(time)) return fail('เวลาเตือนต้องเป็นรูปแบบ 24 ชั่วโมง HH:MM เช่น 14:10');
             const day = typeof record.remindAt === 'string' ? record.remindAt.slice(0, 10) : '';
             if (!validDate(day)) return fail('ระบุวันที่เตือน (remind_date) พร้อมเวลา');
             // The reminder comes as a LINE message: an account without LINE linked would never get it.

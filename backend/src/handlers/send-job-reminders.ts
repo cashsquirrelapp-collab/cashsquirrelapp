@@ -1,22 +1,27 @@
 import { randomUUID } from 'node:crypto';
 import { getSupabaseAdmin } from '../config/supabase.js';
+import { withGuard, HttpError } from '../http/guard.js';
 import { claimDelivery, releaseDelivery } from '../repositories/deliveries.js';
 import { stagingRecipientAllowed } from '../security/staging.js';
 import { sendLineMessagesOutcome, type LineMessage } from '../services/line.js';
 import { attemptDelivery, type DeliveryOutcome } from '../services/notificationOutcome.js';
+import { jobReminderBubble } from '../services/lineReminders.js';
 import { reminderTier, type ReminderSubscription } from '../services/reminderPlan.js';
 import { todayInBangkok } from '../../../shared/dueJobs.js';
-import { dueWindow, inWindow } from '../../../shared/deliveryTime.js';
-import { sendableReminders, TIMED_REMINDER_LIMITS, type TimedReminderJob } from '../../../shared/jobReminders.js';
+import { inWindow } from '../../../shared/deliveryTime.js';
+import { minuteWindow, sendableReminders, TIMED_REMINDER_LIMITS, type TimedReminderJob } from '../../../shared/jobReminders.js';
 
 // เตือนงานตามวันและเวลา (owner, 2026-12-11: a LINE card for "แจ้งเตือนกูประมาณ 15:30" showed only the date, "ในการ์ดไม่มี
 // เวลาบอก"; shared/jobReminders.ts). At the time set on a job's reminder date, one LINE message per job from เลขา.
 // LINE only: the reminder is asked for in the chat. Free two a month, Plus twenty, Pro and the trial no limit; past the
-// count nothing is sent (the card already refused it). Run first in every quarter hour's delivery reminders run (send-
-// delivery-reminders.ts), which keeps what this leaves of the invocation's outgoing requests: a quiet run costs one. A
-// reminder a busy run had no room for is sent by the next runs within the hour (dueWindow). Once per job and day.
+// count nothing is sent (the card already refused it). Any minute ("แจ้งเตือน 2:10"): run every minute (cloudflare/
+// schedule.ts), alone, or first in the quarter hours' delivery reminders run (send-delivery-reminders.ts), which keeps what
+// this leaves of the invocation's outgoing requests; a quiet run costs one request. A minute whose run has other jobs, or
+// a busy run, leaves its reminders to the next minutes (the 45 before each run are still sent). Once per job and day.
 
+/** Beside the delivery reminders; alone, a run has DELIVERY_SEND_BUDGET's 45. */
 export const JOB_REMINDER_BUDGET = 22;
+export const JOB_REMINDER_ALONE_BUDGET = 45;
 /** One LINE push holds five messages. */
 const PER_PUSH = 5;
 
@@ -47,17 +52,18 @@ const thaiDate = (iso: string) => {
 };
 const clip = (value: string, max = 80) => (value.length > max ? `${value.slice(0, max - 1)}…` : value);
 
-/** เลขา's words: a sentence, then one "label: value" line per fact (feedback: facts as lines). The first calls the person by
- *  the name they gave เลขา. More jobs than one push holds: the last message counts the rest. */
-export function jobReminderMessages(jobs: ReminderJob[], name?: string): LineMessage[] {
+/** เลขา's words: a sentence, then one "label: value" line per fact (feedback: facts as lines), with ส่งแล้ว / ยังไม่ส่ง under a
+ *  job not delivered yet (lineReminders.ts jobReminderBubble). The first calls the person by the name they gave เลขา. More
+ *  jobs than one push holds: the last message counts the rest. */
+export function jobReminderMessages(jobs: ReminderJob[], name?: string, buttons = true): LineMessage[] {
   const call = name?.trim() ? `คุณ${name.trim().slice(0, 40)} ` : '';
-  const one = (job: ReminderJob, index: number): LineMessage => ({ type: 'text', text: [
+  const one = (job: ReminderJob, index: number): LineMessage => jobReminderBubble([
     `${index === 0 ? call : ''}ถึงเวลาที่ให้เตือนแล้วครับ`,
     `งาน: ${clip(job.name || 'งาน')}`,
     ...(job.client ? [`ลูกค้า: ${clip(job.client, 40)}`] : []),
     ...(job.isPosted === false && job.postDate ? [`ส่งงาน: ${thaiDate(job.postDate)}`] : []),
     ...(job.remindTime ? [`เวลาเตือน: ${job.remindTime} น.`] : []),
-  ].join('\n') });
+  ].join('\n'), job, buttons);
   if (jobs.length <= PER_PUSH) return jobs.map(one);
   return [...jobs.slice(0, PER_PUSH - 1).map(one), { type: 'text', text: `และอีก ${jobs.length - (PER_PUSH - 1)} งานที่ให้เตือนตอนนี้ครับ ดูได้ในแอป` }];
 }
@@ -65,7 +71,7 @@ export function jobReminderMessages(jobs: ReminderJob[], name?: string): LineMes
 export async function sendJobReminders(deps: JobReminderDependencies, budget = JOB_REMINDER_BUDGET) {
   const now = deps.now();
   const day = todayInBangkok(now);
-  const window = dueWindow(now);
+  const window = minuteWindow(now);
   const result = { processed: 0, sent: 0, failed: 0, uncertain: 0, skipped: 0, left: 0, requests: 1 };
   const due = (await deps.jobsAt(day, window.from, window.to))
     .filter(item => item.job.remindAt?.slice(0, 10) === day && typeof item.job.remindTime === 'string' && inWindow(item.job.remindTime, window));
@@ -83,7 +89,7 @@ export async function sendJobReminders(deps: JobReminderDependencies, budget = J
     result.processed += jobs.length;
     const account = accounts.get(userId);
     if (!account?.lineUserId) { result.skipped += jobs.length; continue; }
-    const cost = 2 + 2 * jobs.length;
+    const cost = 3 + 2 * jobs.length;
     if (used + cost > budget && used > 4) { result.left += jobs.length; continue; }
     const claimed: string[] = [];
     try {
@@ -101,7 +107,9 @@ export async function sendJobReminders(deps: JobReminderDependencies, budget = J
       }
       if (!sendable.length) continue;
       used += 1;
-      const outcome = await deps.sendLine(account.lineUserId, jobReminderMessages(sendable, account.userName));
+      let outcome = await deps.sendLine(account.lineUserId, jobReminderMessages(sendable, account.userName));
+      // LINE refused the message with buttons: the words alone, once.
+      if (outcome === 'rejected') { used += 1; outcome = await deps.sendLine(account.lineUserId, jobReminderMessages(sendable, account.userName, false)); }
       if (outcome === 'accepted') result.sent += sendable.length;
       // It may have arrived: the claims stay, so nothing comes twice.
       else if (outcome === 'unknown') result.uncertain += sendable.length;
@@ -163,3 +171,10 @@ export const jobReminderDatabase: JobReminderDependencies = {
   release: releaseDelivery,
   sendLine: (lineUserId, messages) => attemptDelivery(() => sendLineMessagesOutcome(lineUserId, messages, randomUUID())),
 };
+
+export default withGuard(async (req, res) => {
+  if (req.method !== 'GET') throw new HttpError(405, 'Method not allowed');
+  const secret = jobReminderDatabase.cronSecret();
+  if (!secret || req.headers.authorization !== `Bearer ${secret}`) throw new HttpError(401, 'Unauthorized');
+  res.json(await sendJobReminders(jobReminderDatabase, JOB_REMINDER_ALONE_BUDGET));
+});
