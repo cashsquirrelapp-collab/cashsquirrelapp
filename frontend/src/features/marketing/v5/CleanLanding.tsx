@@ -15,7 +15,7 @@ import { DrawSVGPlugin } from 'gsap/DrawSVGPlugin';
 import { MotionPathPlugin } from 'gsap/MotionPathPlugin';
 import { Physics2DPlugin } from 'gsap/Physics2DPlugin';
 import { Draggable } from 'gsap/Draggable';
-import { Bell, BookOpen, FileCheck2, FolderArchive, Bug, Check, CircleHelp, Coins, FileText, Instagram, Mail, Music2, NotebookPen, Plus, ReceiptText, Smartphone, Wallet } from 'lucide-react';
+import { Bell, BookOpen, FileCheck2, FolderArchive, Bug, Check, CircleHelp, Coins, Facebook, FileText, Instagram, Mail, Music2, NotebookPen, Plus, ReceiptText, Smartphone, Wallet } from 'lucide-react';
 import { BrandLockup } from '../../../components/brand/BrandLogo';
 import { Mascot } from '../../../components/mascot/Mascot';
 import { LineLogo } from '../../../components/ui/LineLogo';
@@ -859,19 +859,23 @@ export default function CleanLanding() {
             <address className="cl-foot-operator">
               <span>{tr('ผู้ให้บริการ: {0}', OPERATOR.name)}</span>
               <span>{OPERATOR.address}</span>
-              <span>LINE {OPERATOR.line}</span>
+              <span>LINE Official Account <a href={LINE_ADD} target="_blank" rel="noopener noreferrer">{OPERATOR.line}</a></span>
             </address>
           </div>
           <div className="cl-foot-col">
             <h2>{tr('ติดตามและติดต่อ')}</h2>
+            {/* The LINE account and the contact email in full, the same as on the Facebook page (owner, 2026-12-10: LINE's
+                verified-badge review found the site's email did not match, and wants the LINE account on the site). */}
             <ul>
+              <li><a href={LINE_ADD} target="_blank" rel="noopener noreferrer"><LineLogo size={16} />LINE {OPERATOR.line}</a></li>
               <li>{BRAND_LINKS.instagram
                 ? <a href={BRAND_LINKS.instagram} target="_blank" rel="noopener noreferrer"><Instagram size={16} aria-hidden="true" />{tr('ติดตามบน Instagram')}</a>
                 : <span className="cl-foot-soon"><Instagram size={16} aria-hidden="true" />{tr('Instagram — เร็ว ๆ นี้')}</span>}</li>
               <li>{BRAND_LINKS.tiktok
                 ? <a href={BRAND_LINKS.tiktok} target="_blank" rel="noopener noreferrer"><Music2 size={16} aria-hidden="true" />{tr('ติดตามบน TikTok')}</a>
                 : <span className="cl-foot-soon"><Music2 size={16} aria-hidden="true" />{tr('TikTok — เร็ว ๆ นี้')}</span>}</li>
-              <li><a href={`mailto:${BRAND_LINKS.email}`}><Mail size={16} aria-hidden="true" />{tr('อีเมลหาเรา')}</a></li>
+              {BRAND_LINKS.facebook && <li><a href={BRAND_LINKS.facebook} target="_blank" rel="noopener noreferrer"><Facebook size={16} aria-hidden="true" />{tr('ติดตามบน Facebook')}</a></li>}
+              <li><a className="cl-foot-mail" href={`mailto:${BRAND_LINKS.email}`} aria-label={`${tr('อีเมลหาเรา')} ${BRAND_LINKS.email}`}><Mail size={16} aria-hidden="true" />{BRAND_LINKS.email}</a></li>
             </ul>
           </div>
           <div className="cl-foot-col">

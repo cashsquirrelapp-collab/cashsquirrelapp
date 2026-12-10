@@ -31,7 +31,7 @@ export const FOUNDER = {
 const FOUNDER_SHARE_IMAGE: ShareImage = { url: `${SITE_URL}/og/founder-share.jpg`, width: 1200, height: 630,
   alt: 'นพรัตน์ นาวะบุตร (ปาร์ค) ผู้ก่อตั้ง Krarok กระรอกตุนเงิน' };
 /** The brand's own channels (frontend/src/features/marketing/v5/brandLinks.ts), so search engines tie them to the site. */
-const BRAND_PROFILES = ['https://www.instagram.com/kraroktunngern/', 'https://www.tiktok.com/@krarok.official'];
+const BRAND_PROFILES = ['https://www.instagram.com/kraroktunngern/', 'https://www.tiktok.com/@krarok.official', 'https://www.facebook.com/kraroktunngern'];
 
 const HOME_DESCRIPTION = 'จัดการงานและการเงินอย่างชาญฉลาด พร้อมเลขากระรอก ผู้ช่วยส่วนตัวที่ช่วยทำงานแทนคุณ ติดตามเงินค้างรับ แจ้งเตือนเครดิตเทอมอัตโนมัติ และออกเอกสารได้ง่ายในที่เดียว';
 

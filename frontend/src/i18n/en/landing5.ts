@@ -125,6 +125,7 @@ export const landing5: Record<string, string> = {
   'ติดตามบน Instagram': 'Follow on Instagram',
   'Instagram — เร็ว ๆ นี้': 'Instagram — coming soon',
   'ติดตามบน TikTok': 'Follow on TikTok',
+  'ติดตามบน Facebook': 'Follow on Facebook',
   'TikTok — เร็ว ๆ นี้': 'TikTok — coming soon',
   'อีเมลหาเรา': 'Email us',
   'แจ้งปัญหา / เสนอไอเดีย': 'Report a problem / suggest an idea',

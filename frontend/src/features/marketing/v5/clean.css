@@ -380,6 +380,9 @@ a:hover > .cl-roll > span + span, a:focus-visible > .cl-roll > span + span { tra
 .cl-foot { max-width: 1240px; margin: 0 auto; padding: 44px 24px 36px; color: var(--muted); font-size: 14.5px; line-height: 1.6; scroll-margin-top: var(--bar); }
 .cl-foot-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 32px; padding-bottom: 28px; border-bottom: 1px solid rgba(28, 25, 23, 0.08); }
 .cl-foot-operator { display: flex; flex-direction: column; gap: 2px; margin-top: 16px; color: var(--muted); font-size: 13.5px; font-style: normal; line-height: 1.6; }
+.cl-foot-operator a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.cl-foot-operator a:hover { color: var(--deep); }
+.cl-foot-col a.cl-foot-mail { overflow-wrap: anywhere; }
 .cl-foot-col h2 { color: var(--ink); font-size: 15px; font-weight: 600; line-height: 1.5; }
 .cl-foot-col ul { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
 .cl-foot-col a, .cl-foot-col button, .cl-foot-soon { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; line-height: 1.6; text-align: left; text-decoration: none; cursor: pointer; }
