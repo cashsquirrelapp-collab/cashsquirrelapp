@@ -8,6 +8,7 @@ import { costUsd } from '../ai/cost.js';
 import { geminiModelOf, type AiConfig } from '../ai/config.js';
 import { summarizeStripeTransactions } from './adminStripeFinance.js';
 import { proTokenLimits } from './proTokens.js';
+import { freeMonthlyTokens } from './lineFirst.js';
 import {
   analyticsPayments, type AnalyticsCardCycleRow, type AnalyticsInvoiceEvent, type AnalyticsPaymentRow,
   type AnalyticsPrepaidOrderRow, type AnalyticsPromptPayRow,
@@ -229,7 +230,7 @@ export async function buildReport(month: string, deps: ReportDeps, options: { no
   const notesUsd = notesRead?.error ? 0 : ((notesRead?.data ?? []) as { note_cost_usd: string }[]).reduce((sum, row) => sum + microUsd(row.note_cost_usd), 0);
   const { metrics, accounts } = computeReport({
     window, settings, stripe, generatedAt: now, reportNotesUsd: notesUsd, previous: previous?.metrics ?? null, confidentialBlocked,
-    tokenLimits, trialTokens: deps.ai.trialTokens,
+    tokenLimits, trialTokens: deps.ai.trialTokens, freeTokens: freeMonthlyTokens(),
     ai: 'error' in aiRead ? null : aiRead, aiError: 'error' in aiRead ? reason(aiRead.error) : undefined,
     periods: 'error' in paidRead ? null : paidRead.periods, paymentsError: 'error' in paidRead ? reason(paidRead.error) : undefined,
     members: { ...members, inTrial: (createdAt, at) => inFreeTrial(createdAt, at) },

@@ -149,6 +149,9 @@ export interface ReportInput {
   tokenLimits?: Map<string, number>;
   /** The trial's allowance, so a trial cycle is never given a plan's. */
   trialTokens?: number;
+  /** The Free plan's monthly allowance (FREE_MONTHLY_TOKENS), for accounts that never paid and are not in a trial; the
+   * database gives every cycle Pro's, so a Free account showed 2% used when it had used a third of its month. */
+  freeTokens?: number;
 }
 
 // ---------- output ----------
@@ -179,6 +182,7 @@ export function computeReport(input: ReportInput): { metrics: ReportMetrics; acc
   const admins = new Set(members.admins);
   const granted = new Set(members.granted);
   const valid = (periods ?? []).filter(period => !period.refunded);
+  const everPaid = new Set((periods ?? []).map(period => period.userId));
   const covers = (period: PaidPeriod, at: number) => Date.parse(period.start) <= at && at < Date.parse(period.end);
   const paidAtEnd = new Set(valid.filter(period => covers(period, end - 1)).map(period => period.userId));
   const firstPaid = new Map<string, number>();
@@ -283,8 +287,12 @@ export function computeReport(input: ReportInput): { metrics: ReportMetrics; acc
     const contribution = directAi === null ? null : cashRevenue - refundsOwn - fee - directAi;
     // The allowance of the plan paid for (a trial cycle keeps the trial's); the database only knows the default one.
     const planLimit = input.tokenLimits?.get(userId);
+    // A Free account that never paid chats on the Free allowance (owner, 2026-12-10: the admin page said 2% for a friend
+    // who had used about a third of it). Only when the payments were read, so an ended Pro is never taken for one.
+    const freeLimit = input.freeTokens && periods && planOf(userId) === 'free' && !everPaid.has(userId) ? input.freeTokens : undefined;
     // Admins have the default Pro allowance since 2026-10-27 (ai/service.ts allowance), so their tokens left show too.
     const limit = row?.latest_cycle_limit === null || row?.latest_cycle_limit === undefined ? null
+      : freeLimit !== undefined ? freeLimit
       : planLimit !== undefined && row.latest_cycle_limit !== input.trialTokens ? planLimit : row.latest_cycle_limit;
     const left = limit === null ? null : Math.max(0, limit - (row?.latest_cycle_used ?? 0));
     const usedUp = (row?.tokens_used_up ?? false) || (limit !== null && (row?.latest_cycle_used ?? 0) >= limit);

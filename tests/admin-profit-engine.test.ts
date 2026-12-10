@@ -82,6 +82,24 @@ test('0, 5, 10, 15, 30 and 100 paying members: totals, profit and break-even wor
   }
 });
 
+test('a Free account is measured against the Free allowance, not Pro\'s; an ended Pro and unread payments keep the old limit', () => {
+  const [free, ended, paid] = [11, 12, 13].map(user);
+  // The database gives every non-trial cycle Pro's 2,500 here; the Free month is 100 tokens.
+  const rows = [aiRow(free, 130_000, { latest_cycle_used: 33, krarok_tokens: 33 }), aiRow(ended, 50_000, { latest_cycle_used: 40 }),
+    aiRow(paid, 50_000, { latest_cycle_used: 40 })];
+  const periods = [period(ended, 17_700, '2026-09-01T00:00:00Z', '2026-10-01T00:00:00Z'), period(paid, 17_700, '2026-10-04T17:00:00Z', '2026-11-04T17:00:00Z')];
+  const run = (over: Partial<ReportInput>) => Object.fromEntries(computeReport(input({ periods, stripe: stripeReady(periods), ai: aiMonth(rows), ...over }))
+    .accounts.map(a => [a.userId, a]));
+  const by = run({ freeTokens: 100 });
+  assert.deepEqual([by[free].plan, by[free].krarokTokensLeft, by[free].tokensUsedUp], ['free', 67, false]);
+  assert.deepEqual([by[ended].plan, by[ended].krarokTokensLeft], ['free', 2460], 'an ended Pro keeps its paid allowance');
+  assert.deepEqual([by[paid].plan, by[paid].krarokTokensLeft], ['paid', 2460]);
+  assert.equal(run({ freeTokens: 100, periods: null })[free].krarokTokensLeft, 2467, 'payments unread: no guess');
+  assert.equal(run({})[free].krarokTokensLeft, 2467, 'Free allowance off: as before');
+  const usedUp = Object.fromEntries(computeReport(input({ periods, ai: aiMonth([aiRow(free, 130_000, { latest_cycle_used: 100 })]), freeTokens: 100 })).accounts.map(a => [a.userId, a]));
+  assert.equal(usedUp[free].tokensUsedUp, true, 'the whole Free month used is used up');
+});
+
 test('light, heavy and no-AI members: own use per account, the shared cost split only among paying members, never counted twice', () => {
   const [light, heavy, none, trial, admin] = [1, 2, 3, 4, 5].map(user);
   const periods = [light, heavy, none].map(id => period(id, 17_700, '2026-10-04T17:00:00Z', '2026-11-04T17:00:00Z'));
