@@ -109,6 +109,8 @@ export interface AssistantDependencies {
   onProgress?: (event: AssistantProgress) => void;
   /** A saved document's client link for this account (search_documents client_link; services/documentClientLink.ts). */
   clientLink?: ToolContext['clientLink'];
+  /** The plan for the timed job reminders' monthly count (shared/jobReminders.ts). */
+  reminderTier?: ToolContext['reminderTier'];
 }
 
 export interface ModelCall {
@@ -336,7 +338,7 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
   const attachmentName = attachmentNames[0] || '';
   const toolbox = createToolbox({ user: request.user, proposals: deps.proposals, memory: deps.memory, loadVaultFiles: deps.loadVaultFiles, now: deps.now,
     isAdmin: request.plan === 'admin', requestText: request.text, hasAttachment: sentFiles.length > 0, accountName: request.accountName, channel: request.channel,
-    attachmentName, attachmentNames, clientLink: deps.clientLink });
+    attachmentName, attachmentNames, clientLink: deps.clientLink, reminderTier: deps.reminderTier });
   const memos: string[] = [];
   const signals: KnowledgeSignal[] = detectSignals(request.text, request.history);
   const calls: ModelCall[] = [];

@@ -12,6 +12,7 @@ import { findDeliveriesDue, todayInBangkok, type DeliveryDue, type JobRow } from
 import { deliveryReminderOn } from '../../../shared/notifDefaults.js';
 import { deliveryAtMorning, deliveryTime, dueWindow, inWindow } from '../../../shared/deliveryTime.js';
 import { sendDigestEmail } from './send-overdue-digest.js';
+import { jobReminderDatabase, sendJobReminders } from './send-job-reminders.js';
 
 // เตือนส่งงาน at the time the person chose (owner, 2026-12-11: "ไม่จำเป็นต้องแจ้ง 8 โมงเช้า ... ก่อนส่งงาน ... สามารถปรับได้
 // เป็นอิสระ"; set in ตั้งค่า › การแจ้งเตือน or by telling เลขา in LINE, shared/deliveryTime.ts). The same messages as the
@@ -161,5 +162,13 @@ export default withGuard(async (req, res) => {
   if (req.method !== 'GET') throw new HttpError(405, 'Method not allowed');
   const secret = database.cronSecret();
   if (!secret || req.headers.authorization !== `Bearer ${secret}`) throw new HttpError(401, 'Unauthorized');
-  res.json(await sendDeliveryReminders(database));
+  // เตือนงานตามวันและเวลา first (send-job-reminders.ts): what it leaves of the budget is the delivery reminders'. A failure in
+  // one never stops the other.
+  let jobs: Awaited<ReturnType<typeof sendJobReminders>> | null = null;
+  try { jobs = await sendJobReminders(jobReminderDatabase); } catch { console.error('Job reminders failed'); }
+  const deliveries = await sendDeliveryReminders(database, DELIVERY_SEND_BUDGET - (jobs ? jobs.requests : 1));
+  // The scheduled log reads the top-level counts (both together); each part is beside them.
+  const sum = (key: 'processed' | 'sent' | 'failed' | 'uncertain' | 'skipped') => deliveries[key] + (jobs ? jobs[key] : 0);
+  res.json({ processed: sum('processed'), sent: sum('sent'), failed: sum('failed') + (jobs ? 0 : 1), uncertain: sum('uncertain'),
+    skipped: sum('skipped'), markerFailed: deliveries.markerFailed, deliveries, jobs });
 });

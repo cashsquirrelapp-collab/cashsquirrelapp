@@ -1,0 +1,165 @@
+import { randomUUID } from 'node:crypto';
+import { getSupabaseAdmin } from '../config/supabase.js';
+import { claimDelivery, releaseDelivery } from '../repositories/deliveries.js';
+import { stagingRecipientAllowed } from '../security/staging.js';
+import { sendLineMessagesOutcome, type LineMessage } from '../services/line.js';
+import { attemptDelivery, type DeliveryOutcome } from '../services/notificationOutcome.js';
+import { reminderTier, type ReminderSubscription } from '../services/reminderPlan.js';
+import { todayInBangkok } from '../../../shared/dueJobs.js';
+import { dueWindow, inWindow } from '../../../shared/deliveryTime.js';
+import { sendableReminders, TIMED_REMINDER_LIMITS, type TimedReminderJob } from '../../../shared/jobReminders.js';
+
+// เตือนงานตามวันและเวลา (owner, 2026-12-11: a LINE card for "แจ้งเตือนกูประมาณ 15:30" showed only the date, "ในการ์ดไม่มี
+// เวลาบอก"; shared/jobReminders.ts). At the time set on a job's reminder date, one LINE message per job from เลขา.
+// LINE only: the reminder is asked for in the chat. Free two a month, Plus twenty, Pro and the trial no limit; past the
+// count nothing is sent (the card already refused it). Run first in every quarter hour's delivery reminders run (send-
+// delivery-reminders.ts), which keeps what this leaves of the invocation's outgoing requests: a quiet run costs one. A
+// reminder a busy run had no room for is sent by the next runs within the hour (dueWindow). Once per job and day.
+
+export const JOB_REMINDER_BUDGET = 22;
+/** One LINE push holds five messages. */
+const PER_PUSH = 5;
+
+export interface ReminderJob extends TimedReminderJob { name?: string; client?: string; postDate?: string | null; isPosted?: boolean }
+export interface ReminderAccount { email: string | null; lineUserId?: string | null; userName?: string; alertEmail?: string }
+export interface JobReminderDependencies {
+  now(): Date;
+  cronSecret(): string | undefined;
+  /** Jobs whose reminder is on `day` at a time between `from` and `to` (one request). */
+  jobsAt(day: string, from: string, to: string): Promise<{ userId: string; job: ReminderJob }[]>;
+  /** The accounts' LINE and name (one request). */
+  accounts(userIds: string[]): Promise<Map<string, ReminderAccount>>;
+  /** Their subscriptions (one request). */
+  plans(userIds: string[]): Promise<Map<string, ReminderSubscription>>;
+  /** Every timed reminder of theirs in the month, for the plans with a count (one request). */
+  monthReminders(userIds: string[], month: string): Promise<Map<string, TimedReminderJob[]>>;
+  /** When the account was made, and whether it is paused (one request). */
+  person(userId: string): Promise<{ createdAt?: string; paused: boolean }>;
+  claim(key: string): Promise<boolean>;
+  release(key: string): Promise<void>;
+  sendLine(lineUserId: string, messages: LineMessage[]): Promise<DeliveryOutcome>;
+}
+
+const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+const thaiDate = (iso: string) => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  return match ? `${Number(match[3])} ${MONTHS[Number(match[2]) - 1]} ${Number(match[1]) + 543}` : iso;
+};
+const clip = (value: string, max = 80) => (value.length > max ? `${value.slice(0, max - 1)}…` : value);
+
+/** เลขา's words: a sentence, then one "label: value" line per fact (feedback: facts as lines). The first calls the person by
+ *  the name they gave เลขา. More jobs than one push holds: the last message counts the rest. */
+export function jobReminderMessages(jobs: ReminderJob[], name?: string): LineMessage[] {
+  const call = name?.trim() ? `คุณ${name.trim().slice(0, 40)} ` : '';
+  const one = (job: ReminderJob, index: number): LineMessage => ({ type: 'text', text: [
+    `${index === 0 ? call : ''}ถึงเวลาที่ให้เตือนแล้วครับ`,
+    `งาน: ${clip(job.name || 'งาน')}`,
+    ...(job.client ? [`ลูกค้า: ${clip(job.client, 40)}`] : []),
+    ...(job.isPosted === false && job.postDate ? [`ส่งงาน: ${thaiDate(job.postDate)}`] : []),
+    ...(job.remindTime ? [`เวลาเตือน: ${job.remindTime} น.`] : []),
+  ].join('\n') });
+  if (jobs.length <= PER_PUSH) return jobs.map(one);
+  return [...jobs.slice(0, PER_PUSH - 1).map(one), { type: 'text', text: `และอีก ${jobs.length - (PER_PUSH - 1)} งานที่ให้เตือนตอนนี้ครับ ดูได้ในแอป` }];
+}
+
+export async function sendJobReminders(deps: JobReminderDependencies, budget = JOB_REMINDER_BUDGET) {
+  const now = deps.now();
+  const day = todayInBangkok(now);
+  const window = dueWindow(now);
+  const result = { processed: 0, sent: 0, failed: 0, uncertain: 0, skipped: 0, left: 0, requests: 1 };
+  const due = (await deps.jobsAt(day, window.from, window.to))
+    .filter(item => item.job.remindAt?.slice(0, 10) === day && typeof item.job.remindTime === 'string' && inWindow(item.job.remindTime, window));
+  if (!due.length) return result;
+  const byUser = new Map<string, ReminderJob[]>();
+  for (const { userId, job } of due) byUser.set(userId, [...(byUser.get(userId) ?? []), job]);
+  const userIds = [...byUser.keys()];
+  const [accounts, plans, month] = await Promise.all([deps.accounts(userIds), deps.plans(userIds), deps.monthReminders(userIds, day.slice(0, 7))]);
+  let used = 4;
+  // The earliest time first: whoever a busy run had no room for goes first in the next.
+  const order = userIds.sort((a, b) => Math.min(...byUser.get(a)!.map(job => Number(job.remindTime!.replace(':', ''))))
+    - Math.min(...byUser.get(b)!.map(job => Number(job.remindTime!.replace(':', '')))));
+  for (const userId of order) {
+    const jobs = byUser.get(userId)!.sort((a, b) => String(a.remindTime).localeCompare(String(b.remindTime)));
+    result.processed += jobs.length;
+    const account = accounts.get(userId);
+    if (!account?.lineUserId) { result.skipped += jobs.length; continue; }
+    const cost = 2 + 2 * jobs.length;
+    if (used + cost > budget && used > 4) { result.left += jobs.length; continue; }
+    const claimed: string[] = [];
+    try {
+      used += 1;
+      const person = await deps.person(userId);
+      if (person.paused) { result.skipped += jobs.length; continue; }
+      const limit = TIMED_REMINDER_LIMITS[reminderTier(plans.get(userId), person.createdAt, now.getTime())];
+      const allowed = limit === null ? null : sendableReminders(month.get(userId) ?? jobs, day.slice(0, 7), limit);
+      const sendable: ReminderJob[] = [];
+      for (const job of jobs) {
+        if (allowed && !allowed.has(job.id)) { result.skipped += 1; continue; }
+        const key = `jobremind:${userId}:${job.id}:${day}`;
+        used += 1;
+        if (await deps.claim(key)) { claimed.push(key); sendable.push(job); } else result.skipped += 1;
+      }
+      if (!sendable.length) continue;
+      used += 1;
+      const outcome = await deps.sendLine(account.lineUserId, jobReminderMessages(sendable, account.userName));
+      if (outcome === 'accepted') result.sent += sendable.length;
+      // It may have arrived: the claims stay, so nothing comes twice.
+      else if (outcome === 'unknown') result.uncertain += sendable.length;
+      else {
+        if (outcome === 'rejected') result.failed += sendable.length; else result.skipped += sendable.length;
+        for (const key of claimed) { used += 1; await deps.release(key); }
+      }
+    } catch {
+      result.failed += 1;
+      for (const key of claimed) { used += 1; try { await deps.release(key); } catch { console.error('Job reminder claim release failed'); } }
+      console.error('Job reminder account failed');
+    }
+  }
+  result.requests = used;
+  return result;
+}
+
+interface JobRowData { data: ReminderJob; user_id: string }
+
+export const jobReminderDatabase: JobReminderDependencies = {
+  now: () => new Date(),
+  cronSecret: () => process.env.CRON_SECRET,
+  async jobsAt(day, from, to) {
+    const found = await getSupabaseAdmin().from('cashflow_jobs').select('user_id,data')
+      .eq('data->>remindAt', day).gte('data->>remindTime', from).lte('data->>remindTime', to).limit(300);
+    if (found.error) throw found.error;
+    return ((found.data || []) as JobRowData[]).map(row => ({ userId: String(row.user_id), job: row.data }));
+  },
+  async accounts(userIds) {
+    const found = await getSupabaseAdmin().from('cashflow_account_snapshot').select('user_id,email,notif_settings').in('user_id', userIds.slice(0, 200));
+    if (found.error) throw found.error;
+    const out = new Map<string, ReminderAccount>();
+    for (const row of (found.data || []) as { user_id: string; email: string | null; notif_settings: ReminderAccount | null }[]) {
+      const notif = row.notif_settings ?? { email: null };
+      if (!stagingRecipientAllowed(notif.alertEmail || row.email || '', notif.lineUserId)) continue;
+      out.set(row.user_id, { email: row.email, lineUserId: notif.lineUserId, userName: notif.userName });
+    }
+    return out;
+  },
+  async plans(userIds) {
+    const found = await getSupabaseAdmin().from('subscriptions').select('user_id,status,plan,current_period_end').in('user_id', userIds);
+    if (found.error) throw found.error;
+    return new Map((found.data || []).map(row => [String(row.user_id), { status: row.status, plan: row.plan, current_period_end: row.current_period_end }] as const));
+  },
+  async monthReminders(userIds, month) {
+    const found = await getSupabaseAdmin().from('cashflow_jobs').select('user_id,data').in('user_id', userIds)
+      .like('data->>remindAt', `${month}-%`).not('data->>remindTime', 'is', null).limit(2000);
+    if (found.error) throw found.error;
+    const out = new Map<string, TimedReminderJob[]>();
+    for (const row of (found.data || []) as JobRowData[]) out.set(String(row.user_id), [...(out.get(String(row.user_id)) ?? []), row.data]);
+    return out;
+  },
+  async person(userId) {
+    const account = await getSupabaseAdmin().auth.admin.getUserById(userId);
+    if (account.error) throw account.error;
+    return { createdAt: account.data.user?.created_at, paused: account.data.user?.app_metadata?.account_paused === true };
+  },
+  claim: claimDelivery,
+  release: releaseDelivery,
+  sendLine: (lineUserId, messages) => attemptDelivery(() => sendLineMessagesOutcome(lineUserId, messages, randomUUID())),
+};

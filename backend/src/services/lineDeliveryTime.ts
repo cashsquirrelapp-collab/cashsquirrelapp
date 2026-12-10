@@ -2,7 +2,7 @@ import { validateChanges } from '../../../shared/validation.js';
 import { deliveryTime, MORNING_TIME, parseThaiClock, timeLabel } from '../../../shared/deliveryTime.js';
 import { deliveryReminderOn } from '../../../shared/notifDefaults.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
-import { remindersAllowed, type ReminderSubscription } from './reminderPlan.js';
+import { remindersAllowedFor } from './reminderPlan.js';
 import type { LineMessage } from './line.js';
 
 // เวลาเตือนส่งงาน told to เลขา in LINE (owner, 2026-12-11: "สามารถบอกน้องใน LINE หรือจะปรับเวลาเองก็ได้"): "เตือนส่งงานตอน
@@ -59,17 +59,6 @@ export interface DeliveryTimeDependencies {
   save(userId: string, time: string): Promise<void>;
 }
 
-async function reminderPlanOf(userId: string): Promise<boolean> {
-  const db = getSupabaseAdmin();
-  const [sub, account] = await Promise.all([
-    db.from('subscriptions').select('status,plan,current_period_end').eq('user_id', userId).maybeSingle(),
-    db.auth.admin.getUserById(userId),
-  ]);
-  if (sub.error) throw sub.error;
-  if (account.error) throw account.error;
-  return remindersAllowed((sub.data ?? undefined) as ReminderSubscription | undefined, account.data.user?.created_at);
-}
-
 /** The same versioned write the app makes (lineOwnChoices.ts keep), retried once when the document moved meanwhile. */
 async function saveDeliveryTime(userId: string, time: string): Promise<void> {
   const db = getSupabaseAdmin();
@@ -85,7 +74,7 @@ async function saveDeliveryTime(userId: string, time: string): Promise<void> {
   }
 }
 
-const database: DeliveryTimeDependencies = { allowed: reminderPlanOf, save: saveDeliveryTime };
+const database: DeliveryTimeDependencies = { allowed: remindersAllowedFor, save: saveDeliveryTime };
 
 /** เลขา's answer to a message about the delivery reminder's time, or null when the message is about something else. */
 export async function handleDeliveryTimeText(user: DeliveryTimeUser, text: string, deps: DeliveryTimeDependencies = database): Promise<LineMessage | null> {

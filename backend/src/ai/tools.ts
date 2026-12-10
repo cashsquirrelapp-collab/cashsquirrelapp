@@ -34,6 +34,9 @@ import type { AskKind, AskQuestion } from '../../../shared/askQuestions.js';
 import { CREDIT_TERM_PRESETS } from '../../../shared/creditTerms.js';
 import { clientResponseText } from '../../../shared/quoteApproval.js';
 import type { Invoice } from '../../../shared/types.js';
+import { TIMED_REMINDER_LIMITS, timedReminderCount } from '../../../shared/jobReminders.js';
+import { bangkokMinutes, clock, DELIVERY_TIME_PATTERN } from '../../../shared/deliveryTime.js';
+import type { PlanTier } from '../../../shared/plans.js';
 export type { Proposal, ProposalKind } from './proposals.js';
 
 // The tools the models may call. Reads come from the account's own data through the same calculations the app
@@ -173,7 +176,8 @@ const ACTION_TOOLS: ToolSpec[] = [
     payment_status: { type: 'string', enum: ['unpaid', 'partial', 'paid'], description: 'Only if the user explicitly changes payment status. paid = fully received after the requested value/withholding changes; does not mean the work was delivered.' },
     received_amount: numArg('Cumulative amount actually received, only for payment_status partial; not an additional payment'),
     paid_date: str('Actual receipt date YYYY-MM-DD; preserve known dates, default today only for a newly recorded receipt'),
-    delivery_date: str('Delivery/planned delivery date YYYY-MM-DD'), remind_date: str('Reminder YYYY-MM-DD, or empty string to clear'),
+    delivery_date: str('Delivery/planned delivery date YYYY-MM-DD'), remind_date: str('Reminder YYYY-MM-DD, or empty string to clear. A date alone only marks the job in the app that day; nothing is sent to LINE'),
+    remind_time: str('Reminder time HH:MM on the quarter hour (00, 15, 30, 45), Bangkok: at that time on remind_date เลขา sends a LINE message. Pass it whenever the user gives a time; empty string clears it'),
     delivered: { type: 'boolean', description: 'Whether the job has actually been delivered; true requires a known delivery date' },
     type: str('Job type'), credit_term_days: { type: 'integer', minimum: 0, maximum: 3650, description: 'Credit days from delivery; recalculates the unpaid due date using the existing holiday preference' },
     slip: SLIP_PARAMETER,
@@ -244,7 +248,9 @@ export interface ToolContext { user: UserRow; proposals: ProposalStore; memory: 
   /** Lessons from fields the user changed on a card (reviseProposal only); saved with the card, learned on confirm. */
   learn?: LearnPair[];
   /** Makes a saved document's client link for the signed-in account (services/documentClientLink.ts); absent: not offered. */
-  clientLink?: (documentId: string) => Promise<DocumentLinkReply | null> }
+  clientLink?: (documentId: string) => Promise<DocumentLinkReply | null>;
+  /** The account's plan for the timed job reminders' monthly count (shared/jobReminders.ts); absent: not counted here. */
+  reminderTier?: () => Promise<PlanTier> }
 
 const fail = (message: string): ToolOutcome => ({ result: { ok: false, error: message } });
 /** Payments one propose_record_payments call prepares at most (the rest in the next answer). */
@@ -872,7 +878,36 @@ export function createToolbox(context: ToolContext) {
         if (args.remind_date !== undefined) {
           if (args.remind_date !== '' && !validDate(args.remind_date)) return fail('วันที่เตือนต้องเป็นวันที่จริง YYYY-MM-DD');
           record.remindAt = args.remind_date || null;
+          // Clearing the date clears its time.
+          if (!args.remind_date) record.remindTime = null;
           changes.push({ label: 'วันที่เตือนติดตาม', value: args.remind_date ? thaiDate(String(args.remind_date)) : 'ล้างวันที่เตือน' });
+        }
+        // A time on the reminder (owner, 2026-12-11: "ในการ์ดไม่มีเวลาบอก"): เลขา sends a LINE message then, and the card says
+        // the day and the time. Free two a month, Plus twenty, Pro and the trial no limit (shared/jobReminders.ts).
+        if (args.remind_time !== undefined && args.remind_date !== '') {
+          if (args.remind_time === '') {
+            record.remindTime = null;
+            changes.push({ label: 'เวลาเตือนใน LINE', value: 'ล้างเวลาเตือน' });
+          } else {
+            const time = typeof args.remind_time === 'string' ? args.remind_time.trim() : '';
+            if (!DELIVERY_TIME_PATTERN.test(time)) return fail('เวลาเตือนต้องเป็นทุก 15 นาที รูปแบบ HH:MM เช่น 15:30');
+            const day = typeof record.remindAt === 'string' ? record.remindAt.slice(0, 10) : '';
+            if (!validDate(day)) return fail('ระบุวันที่เตือน (remind_date) พร้อมเวลา');
+            // The reminder comes as a LINE message: an account without LINE linked would never get it.
+            if (context.channel !== 'line' && !user.notif_settings?.lineUserId) return fail('บัญชีนี้ยังไม่ได้เชื่อม LINE การเตือนตามเวลาส่งเป็นข้อความใน LINE เชื่อมได้ที่หน้าตั้งค่า ส่วนวันที่เตือนในแอปตั้งได้ตามเดิม');
+            const now = context.now ?? new Date();
+            const today = new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
+            if (day < today || (day === today && time <= clock(bangkokMinutes(now)))) return fail('วันและเวลาเตือนนี้ผ่านไปแล้ว ระบุเวลาที่ยังมาไม่ถึง');
+            const tier = context.reminderTier ? await context.reminderTier() : 'pro';
+            const limit = TIMED_REMINDER_LIMITS[tier];
+            if (limit !== null && timedReminderCount(user.jobs || [], day.slice(0, 7), job.id) >= limit) {
+              return fail(`${tier === 'free' ? 'บัญชีฟรี' : 'แพ็กเกจ Plus'}ตั้งเตือนเข้า LINE แบบระบุเวลาได้เดือนละ ${limit} งาน เดือนนี้ตั้งครบแล้ว ยังตั้งวันที่เตือนในแอปได้ตามเดิม`);
+            }
+            record.remindTime = time;
+            const line = { label: 'เตือนใน LINE', value: `${thaiDate(day)} เวลา ${time} น.` };
+            const dated = changes.findIndex(change => change.label === 'วันที่เตือนติดตาม');
+            if (dated >= 0) changes[dated] = line; else changes.push(line);
+          }
         }
         if (args.type !== undefined) {
           if (typeof args.type !== 'string' || !args.type.trim()) return fail('ระบุประเภทงาน');

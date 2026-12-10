@@ -1,0 +1,158 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createToolbox, type Proposal, type ToolContext } from '../backend/src/ai/tools.js';
+import { sendableReminders, TIMED_REMINDER_LIMITS, timedReminderCount } from '../shared/jobReminders.js';
+import { jobReminderMessages, sendJobReminders, type JobReminderDependencies, type ReminderJob } from '../backend/src/handlers/send-job-reminders.js';
+import { reminderTier } from '../backend/src/services/reminderPlan.js';
+import type { PlanTier } from '../shared/plans.js';
+import type { LineMessage } from '../backend/src/services/line.js';
+
+// 2026-12-11 10:00 Bangkok.
+const NOW = new Date('2026-12-11T03:00:00Z');
+
+function fixture(options: { tier?: PlanTier; jobs?: Record<string, unknown>[]; lineUserId?: string | null; channel?: 'app' | 'line' } = {}) {
+  const saved: Proposal[] = [];
+  const job = { id: 'job', name: 'ตัดต่อคลิป', value: 5000, received: 0, pending: 5000, client: 'ลูกค้า ก', type: 'บริการ', status: 'pending', creditTerm: 7,
+    postDate: '2026-12-13', payDate: '2026-12-20', isPosted: false, note: '', whtRate: 0 };
+  const context: ToolContext = {
+    user: { user_id: 'owner', jobs: [job, ...(options.jobs ?? [])], statuses: [{ id: 'pending', label: 'รอ', behavior: 'pending' }],
+      notif_settings: options.lineUserId === null ? {} : { lineUserId: options.lineUserId ?? 'U1' } } as ToolContext['user'],
+    proposals: { async save(proposal) { saved.push(proposal); } }, memory: { async remember() {} }, now: NOW, channel: options.channel ?? 'app',
+    reminderTier: async () => options.tier ?? 'pro',
+  };
+  const run = (args: Record<string, unknown>) => createToolbox(context)({ id: 'call', name: 'propose_edit_job', args: { job_id: 'job', ...args } });
+  return { run, saved };
+}
+
+const errorOf = (reply: { result: unknown }) => String((reply.result as { error?: unknown }).error);
+const okOf = (reply: { result: unknown }) => (reply.result as { ok?: boolean }).ok;
+
+const timedJob = (id: string, remindAt: string, remindTime = '09:00') => ({ id, name: id, value: 1, received: 0, pending: 1, client: '', type: '', status: 'pending',
+  creditTerm: 0, postDate: '2026-12-01', payDate: '2026-12-01', isPosted: false, note: '', whtRate: 0, remindAt, remindTime });
+
+test('the card shows the day and the time of a timed reminder, and saves both', async () => {
+  const f = fixture();
+  const reply = await f.run({ remind_date: '2026-12-13', remind_time: '15:30' });
+  assert.equal(reply.card?.kind, 'confirm');
+  const changes = f.saved[0].changes;
+  assert.deepEqual(changes.find(change => change.label === 'เตือนใน LINE'), { label: 'เตือนใน LINE', value: '13 ธ.ค. 2569 เวลา 15:30 น.' });
+  assert.equal(changes.some(change => change.label === 'วันที่เตือนติดตาม'), false, 'one line says the day and the time');
+  assert.equal(f.saved[0].record!.remindAt, '2026-12-13');
+  assert.equal(f.saved[0].record!.remindTime, '15:30');
+});
+
+test('a date alone stays a date; clearing the date clears its time', async () => {
+  const dated = fixture();
+  await dated.run({ remind_date: '2026-12-13' });
+  assert.equal(dated.saved[0].changes.find(change => change.label === 'วันที่เตือนติดตาม')?.value, '13 ธ.ค. 2569');
+  assert.equal(dated.saved[0].record!.remindTime, undefined);
+  const cleared = fixture();
+  await cleared.run({ remind_date: '', remind_time: '15:30' });
+  assert.equal(cleared.saved[0].record!.remindAt, null);
+  assert.equal(cleared.saved[0].record!.remindTime, null);
+});
+
+test('times off the quarter hour, times already past and accounts without LINE are refused', async () => {
+  const odd = await fixture().run({ remind_date: '2026-12-13', remind_time: '15:20' });
+  assert.equal(okOf(odd), false);
+  const past = await fixture().run({ remind_date: '2026-12-11', remind_time: '09:45' });
+  assert.match(errorOf(past), /ผ่านไปแล้ว/);
+  const noDate = await fixture().run({ remind_time: '15:30' });
+  assert.match(errorOf(noDate), /วันที่เตือน/);
+  const unlinked = await fixture({ lineUserId: null }).run({ remind_date: '2026-12-13', remind_time: '15:30' });
+  assert.match(errorOf(unlinked), /ยังไม่ได้เชื่อม LINE/);
+  const inLine = await fixture({ lineUserId: null, channel: 'line' }).run({ remind_date: '2026-12-13', remind_time: '15:30' });
+  assert.equal(inLine.card?.kind, 'confirm', 'a message from LINE is from a linked account');
+});
+
+test('Free sets two timed reminders a month, Plus twenty, Pro and the trial no limit', async () => {
+  assert.deepEqual(TIMED_REMINDER_LIMITS, { free: 2, plus: 20, pro: null });
+  const two = [timedJob('a', '2026-12-02'), timedJob('b', '2026-12-20')];
+  const free = await fixture({ tier: 'free', jobs: two }).run({ remind_date: '2026-12-13', remind_time: '15:30' });
+  assert.match(errorOf(free), /บัญชีฟรี.*เดือนละ 2 งาน/);
+  const nextMonth = await fixture({ tier: 'free', jobs: two }).run({ remind_date: '2027-01-05', remind_time: '15:30' });
+  assert.equal(nextMonth.card?.kind, 'confirm', 'a new month starts a new count');
+  const oneLeft = await fixture({ tier: 'free', jobs: two.slice(0, 1) }).run({ remind_date: '2026-12-13', remind_time: '15:30' });
+  assert.equal(oneLeft.card?.kind, 'confirm');
+  const twenty = Array.from({ length: 20 }, (_, index) => timedJob(`p${index}`, '2026-12-25'));
+  const plus = await fixture({ tier: 'plus', jobs: twenty }).run({ remind_date: '2026-12-13', remind_time: '15:30' });
+  assert.match(errorOf(plus), /Plus.*เดือนละ 20 งาน/);
+  const pro = await fixture({ tier: 'pro', jobs: [...twenty, ...twenty.map(job => ({ ...job, id: `${job.id}x` }))] }).run({ remind_date: '2026-12-13', remind_time: '15:30' });
+  assert.equal(pro.card?.kind, 'confirm');
+  // Changing the time of a reminder already counted does not count it twice.
+  const again = await fixture({ tier: 'free', jobs: [timedJob('a', '2026-12-02')] }).run({ remind_date: '2026-12-13', remind_time: '16:00' });
+  assert.equal(again.card?.kind, 'confirm');
+  assert.equal(timedReminderCount([timedJob('job', '2026-12-13'), timedJob('a', '2026-12-02')], '2026-12', 'job'), 1);
+});
+
+test('the trial counts as Pro; a lapsed account as Free', () => {
+  const now = NOW.getTime();
+  // An account from the 3-day trial days (2026-10-25 to 10-30), a day after it was made.
+  assert.equal(reminderTier(undefined, '2026-10-26T00:00:00Z', Date.parse('2026-10-27T00:00:00Z')), 'pro');
+  assert.equal(reminderTier(undefined, '2026-01-01T00:00:00Z', now), 'free');
+  assert.equal(reminderTier({ status: 'active', plan: 'plus_monthly', current_period_end: '2027-01-01T00:00:00Z' }, '2026-01-01T00:00:00Z', now), 'plus');
+});
+
+function deps(overrides: Partial<JobReminderDependencies> & { due: { userId: string; job: ReminderJob }[] }) {
+  const sent: { to: string; messages: LineMessage[] }[] = [];
+  const claims = new Set<string>();
+  const base: JobReminderDependencies = {
+    now: () => new Date('2026-12-13T08:30:00Z'), // 15:30 Bangkok
+    cronSecret: () => 'x',
+    jobsAt: async () => overrides.due,
+    accounts: async ids => new Map(ids.map(id => [id, { email: null, lineUserId: `L-${id}`, userName: 'มด' }])),
+    plans: async () => new Map(),
+    monthReminders: async () => new Map(),
+    person: async () => ({ createdAt: '2026-12-10T00:00:00Z', paused: false }),
+    claim: async key => (claims.has(key) ? false : (claims.add(key), true)),
+    release: async key => { claims.delete(key); },
+    sendLine: async (to, messages) => { sent.push({ to, messages }); return 'accepted'; },
+  };
+  return { deps: { ...base, ...overrides }, sent, claims };
+}
+
+const due = (userId: string, id: string, remindTime = '15:30', remindAt = '2026-12-13') =>
+  ({ userId, job: { id, name: `งาน ${id}`, client: 'ลูกค้า ก', postDate: '2026-12-14', isPosted: false, remindAt, remindTime } });
+
+test('at the time set, one LINE message per job, once a day', async () => {
+  const { deps: d, sent } = deps({ due: [due('u1', 'a'), due('u1', 'b', '15:15'), due('u2', 'c', '15:45')] });
+  const result = await sendJobReminders(d);
+  assert.equal(result.sent, 2, '15:45 is not due yet at 15:30');
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].to, 'L-u1');
+  assert.equal(sent[0].messages.length, 2);
+  assert.match((sent[0].messages[0] as { text: string }).text, /^คุณมด ถึงเวลาที่ให้เตือนแล้วครับ\nงาน: งาน b\nลูกค้า: ลูกค้า ก\nส่งงาน: 14 ธ.ค. 2569\nเวลาเตือน: 15:15 น\.$/);
+  const again = await sendJobReminders(d);
+  assert.equal(again.sent, 0, 'the next run does not send the same reminder again');
+  assert.equal(sent.length, 1);
+});
+
+test('a Free account past its two gets nothing more; a rejected push can be retried', async () => {
+  const month = new Map([['u1', [
+    { id: 'early1', remindAt: '2026-12-01', remindTime: '09:00' }, { id: 'early2', remindAt: '2026-12-05', remindTime: '09:00' },
+    { id: 'a', remindAt: '2026-12-13', remindTime: '15:30' }]]]);
+  const free = deps({ due: [due('u1', 'a')], person: async () => ({ createdAt: '2026-01-01T00:00:00Z', paused: false }), monthReminders: async () => month });
+  const result = await sendJobReminders(free.deps);
+  assert.equal(result.sent, 0);
+  assert.equal(result.skipped, 1);
+  let calls = 0;
+  const flaky = deps({ due: [due('u1', 'a')], sendLine: async () => (++calls === 1 ? 'rejected' : 'accepted') });
+  assert.equal((await sendJobReminders(flaky.deps)).failed, 1);
+  assert.equal((await sendJobReminders(flaky.deps)).sent, 1, 'the claim was released, so the next run sends it');
+});
+
+test('a quiet run costs one request; accounts without LINE or paused get nothing', async () => {
+  assert.equal((await sendJobReminders(deps({ due: [] }).deps)).requests, 1);
+  const noLine = deps({ due: [due('u1', 'a')], accounts: async () => new Map([['u1', { email: 'x', lineUserId: null }]]) });
+  assert.equal((await sendJobReminders(noLine.deps)).skipped, 1);
+  const paused = deps({ due: [due('u1', 'a')], person: async () => ({ paused: true }) });
+  assert.equal((await sendJobReminders(paused.deps)).sent, 0);
+});
+
+test('more jobs than one push holds: four, then a line counting the rest', () => {
+  const jobs = Array.from({ length: 7 }, (_, index) => ({ id: `j${index}`, name: `งาน ${index}`, remindAt: '2026-12-13', remindTime: '15:30' }));
+  const messages = jobReminderMessages(jobs);
+  assert.equal(messages.length, 5);
+  assert.equal((messages[4] as { text: string }).text, 'และอีก 3 งานที่ให้เตือนตอนนี้ครับ ดูได้ในแอป');
+  assert.deepEqual([...sendableReminders([timedJob('late', '2026-12-30'), timedJob('first', '2026-12-02'), timedJob('mid', '2026-12-10')], '2026-12', 2)], ['first', 'mid']);
+});

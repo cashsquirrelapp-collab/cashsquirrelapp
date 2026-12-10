@@ -68,6 +68,8 @@ export interface AssistantDb {
   loadAccount(userId: string): Promise<{ user: UserRow; versions: Record<string, number>; absentRecords?: string[] }>;
   /** A saved document's client link, stamped on it when it has none that works (services/documentClientLink.ts). */
   documentClientLink?(userId: string, documentId: string): Promise<DocumentLinkReply | null>;
+  /** The plan for the timed job reminders' monthly count (services/reminderPlan.ts reminderTierFor). */
+  reminderTier?(userId: string): Promise<import('../../../shared/plans.js').PlanTier>;
   /** Read metadata only. Called lazily with the authenticated ID, never a model-supplied scope. */
   listVaultFiles?(userId: string): Promise<VaultFile[]>;
   /** The owner's button: Claude answers every message instead of Gemini (repositories/aiSwitch.ts). Absent means off. */
@@ -675,7 +677,8 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
       ...(reserved.smartLastHour !== undefined ? { cacheHint: reserved.smartLastHour >= 2 ? '1h' as const : '5m' as const } : {}),
     }, { config: smartForLight ? { ...config, smartForLight: true } : config, proposals, memory, providers: deps.providers, fetchImpl: deps.fetchImpl, now: deps.now, signal: deps.signal,
       loadVaultFiles: db.listVaultFiles ? () => db.listVaultFiles!(userId) : undefined, onProgress: deps.onProgress,
-      clientLink: db.documentClientLink ? documentId => db.documentClientLink!(userId, documentId) : undefined });
+      clientLink: db.documentClientLink ? documentId => db.documentClientLink!(userId, documentId) : undefined,
+      reminderTier: db.reminderTier ? () => db.reminderTier!(userId) : undefined });
     if (carried && reply.routing) reply.routing = { ...reply.routing, continued_from: carried.from };
     // The first slip check (slipCheck.ts) on what เลขา prepared from the one picture: its warnings on each card, and said.
     if (slipWarningsOne.length && reply.cards.some(card => card.kind === 'confirm')) {
