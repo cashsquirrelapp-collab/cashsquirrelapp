@@ -4,6 +4,7 @@ import type { Job } from '../../../shared/types.js';
 import { jobNetReceivable, roundMoney } from '../../../shared/wht.js';
 import { validateChanges } from '../../../shared/validation.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
+import { remindersAllowedFor } from './reminderPlan.js';
 import type { LineMessage } from './line.js';
 import { LINE_CARD_COLORS as C, lineAppLink, lineCard, lineValueRow } from './lineCards.js';
 
@@ -111,6 +112,8 @@ export interface DuePaymentDependencies {
   saveJob(userId: string, jobId: string, version: number, data: Job): Promise<boolean>;
   today(): string;
   now(): Date;
+  /** Whether the account gets the 08:00 reminders (reminderPlan.ts): only then does ยังไม่ได้ promise one tomorrow. */
+  remindersAllowed?(userId: string): Promise<boolean>;
 }
 
 function bangkokToday(now: Date): string {
@@ -118,6 +121,7 @@ function bangkokToday(now: Date): string {
 }
 
 export const duePaymentDependencies: DuePaymentDependencies = {
+  remindersAllowed: remindersAllowedFor,
   async loadJob(userId, jobId) {
     const result = await getSupabaseAdmin().from('cashflow_jobs').select('data,version').eq('user_id', userId).eq('id', jobId).maybeSingle();
     if (result.error) throw result.error;
@@ -222,7 +226,10 @@ export async function dueActionOutcome(user: { user_id: string }, action: DueAct
     // Owner, 2026-11-27 ("ร่างข้อความทวงแล้วถามเราก่อน ... ส่งให้ลูกค้า", step 1): money not in yet, so เลขา offers to write the
     // reminder; nothing is sent to the client by the app -- the person forwards it from their own LINE.
     const offer = row && (row.data.pending || 0) > 0 && row.data.client ? dueShortRef({ jobId: action.ref.jobId }) : undefined;
-    return { kind: 'text', text: `รับทราบครับ ยังไม่บันทึกรับเงิน "${name}" ถ้ายังไม่ได้รับ พรุ่งนี้ 08:00 กระรอกจะเตือนอีกครั้ง${offer ? `\nให้ผมร่างข้อความทวง${row!.data.client}ไว้ส่งต่อให้ไหมครับ` : ''}`, ...(offer ? { offerDraft: offer } : {}) };
+    // A timed reminder's buttons reach Free accounts too, which get no 08:00 reminder: no promise of one (owner, 2026-12-11).
+    const morning = deps.remindersAllowed ? await deps.remindersAllowed(user.user_id).catch(() => false) : false;
+    const next = morning ? 'ถ้ายังไม่ได้รับ พรุ่งนี้ 08:00 กระรอกจะเตือนอีกครั้ง' : 'ได้รับเมื่อไหร่ บอกผมใน LINE หรือบันทึกในแอปได้เลยครับ';
+    return { kind: 'text', text: `รับทราบครับ ยังไม่บันทึกรับเงิน "${name}" ${next}${offer ? `\nให้ผมร่างข้อความทวง${row!.data.client}ไว้ส่งต่อให้ไหมครับ` : ''}`, ...(offer ? { offerDraft: offer } : {}) };
   }
   if (action.kind === 'partial') {
     if (action.ref.installmentId) return { kind: 'text', text: 'งานแบ่งงวดบันทึกทีละงวดครับ กด "ได้รับแล้ว" ของงวดนั้น หรือแก้ยอดในแอป' };

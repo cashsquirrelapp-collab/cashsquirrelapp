@@ -1,13 +1,15 @@
 import React from 'react';
 import { BellRing, CalendarDays, Clock } from 'lucide-react';
 import type { PlanTier } from '../../../../shared/plans';
-import { REMIND_TIME_PATTERN, TIMED_REMINDER_LIMITS } from '../../../../shared/jobReminders';
+import { REMIND_NOTE_MAX, REMIND_TIME_PATTERN, TIMED_REMINDER_LIMITS, type ReminderKind } from '../../../../shared/jobReminders';
 import { tr } from '../../i18n/tr';
 
 // เตือนใน LINE in the job form (owner, 2026-12-11: "ตั้งเตือนในแอปได้ด้วย แบบในเว็บ แล้วมันก็จะแจ้งเตือนใน LINE สำหรับคนที่
 // เชื่อม LINE"): the same reminder เลขา sets in LINE (shared/jobReminders.ts), a day and a time; at that time เลขา sends a
 // LINE message (backend handlers/send-job-reminders.ts). Free sets two a month, Plus twenty, Pro no limit; the month is
 // the reminder's own. An account without LINE linked can set it, and is shown how to link LINE so it arrives.
+// What it is about is chosen too (owner, 2026-12-11: "ตั้งได้ว่าจะเตือนให้ส่งงาน หรือ…"): ส่งงาน, ลูกค้าชำระเงิน, or something
+// else in the person's own words; LINE's message and its buttons follow it (shared/jobReminderWords.ts, lineReminders.ts).
 
 export interface ReminderAccess {
   tier: PlanTier;
@@ -21,6 +23,11 @@ interface Props {
   time: string;
   onDate: (date: string) => void;
   onTime: (time: string) => void;
+  /** What the reminder is about, and the words for 'other'. */
+  kind: ReminderKind;
+  note: string;
+  onKind: (kind: ReminderKind) => void;
+  onNote: (note: string) => void;
   onClear: () => void;
   access: ReminderAccess;
   /** Timed reminders of the other jobs in the month of `date` (or this month). */
@@ -51,7 +58,7 @@ export function reminderError(input: { date: string; time: string; now: string; 
   return null;
 }
 
-export default function JobReminderField({ date, time, onDate, onTime, onClear, access, usedThisMonth, deliveryDate, error, today, tomorrow, inputClass }: Props) {
+export default function JobReminderField({ date, time, onDate, onTime, kind, note, onKind, onNote, onClear, access, usedThisMonth, deliveryDate, error, today, tomorrow, inputClass }: Props) {
   const [open, setOpen] = React.useState(Boolean(date || time));
   React.useEffect(() => { if (date || time) setOpen(true); }, [date, time]);
   const limit = TIMED_REMINDER_LIMITS[access.tier];
@@ -59,6 +66,11 @@ export default function JobReminderField({ date, time, onDate, onTime, onClear, 
     { label: tr("วันนี้"), date: today },
     { label: tr("พรุ่งนี้"), date: tomorrow },
     ...(deliveryDate && deliveryDate > today && deliveryDate !== tomorrow ? [{ label: tr("วันส่งงาน"), date: deliveryDate }] : []),
+  ];
+  const kinds: { kind: ReminderKind; label: string }[] = [
+    { kind: 'deliver', label: tr("ส่งงาน") },
+    { kind: 'payment', label: tr("ลูกค้าชำระเงิน") },
+    { kind: 'other', label: tr("เรื่องอื่น") },
   ];
   const chip = (active: boolean) => `h-8 rounded-full border px-3 text-xs transition-colors cursor-pointer ${active
     ? 'border-[#F3B08C] bg-[#FFF1E8] font-semibold text-[#C24A16] dark:border-orange-400/40 dark:bg-orange-500/10 dark:text-orange-300'
@@ -87,6 +99,22 @@ export default function JobReminderField({ date, time, onDate, onTime, onClear, 
           {tr("ตั้งเตือน")}</button>
       ) : (
         <>
+          <div className="space-y-1.5">
+            <p id="job-form-remind-kind-label" className="text-xs text-brand-muted">{tr("เตือนเรื่อง")}</p>
+            <div id="job-form-remind-kind" role="radiogroup" aria-labelledby="job-form-remind-kind-label" className="flex flex-wrap gap-1.5">
+              {kinds.map(item => (
+                <button key={item.kind} type="button" role="radio" aria-checked={kind === item.kind} onClick={() => onKind(item.kind)} className={chip(kind === item.kind)}>
+                  {item.label}</button>
+              ))}
+            </div>
+            {kind === 'other' && (
+              <div>
+                <label htmlFor="job-form-remind-note" className="sr-only">{tr("เตือนเรื่องอะไร")}</label>
+                <input id="job-form-remind-note" type="text" value={note} maxLength={REMIND_NOTE_MAX} onChange={e => onNote(e.target.value)}
+                  placeholder={tr("เช่น โทรหาลูกค้า เตรียมอุปกรณ์")} className={`${inputClass()} block w-full min-w-0`} />
+              </div>
+            )}
+          </div>
           <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,8.5rem)] gap-2">
             <div className="relative min-w-0">
               <label htmlFor="job-form-remind-date" className="sr-only">{tr("วันที่เตือน")}</label>

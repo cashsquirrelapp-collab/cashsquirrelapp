@@ -75,6 +75,8 @@ for (const size of sizes) {
     const { posts, field } = await open(page, size, { lineUserId: 'U-test' });
     await field.getByRole('button', { name: 'ตั้งเตือน' }).click();
     await expect(field.locator('#job-form-remind-date')).toHaveValue('2026-12-11');
+    // What it is about: the work is not delivered yet, so ส่งงาน until another is chosen.
+    await expect(field.getByRole('radio', { name: 'ส่งงาน' })).toHaveAttribute('aria-checked', 'true');
     await field.locator('#job-form-remind-time').fill('14:10');
     await expect(field).toContainText('บัญชีฟรีตั้งเตือนใน LINE ได้เดือนละ 2 งาน · เดือนนี้ใช้ไปแล้ว 0 งาน');
     await expect(field).not.toContainText('ยังไม่ได้เชื่อม LINE');
@@ -85,7 +87,28 @@ for (const size of sizes) {
     await page.screenshot({ path: `test-results/job-reminder-${size.name}.png` });
     await page.getByRole('button', { name: 'บันทึกงาน' }).filter({ visible: true }).first().click();
     await expect.poll(() => savedJob(posts)?.remindTime).toBe('14:10');
-    expect(savedJob(posts)).toMatchObject({ id: 'job-a', remindAt: '2026-12-11', remindTime: '14:10', name: workJob.name });
+    expect(savedJob(posts)).toMatchObject({ id: 'job-a', remindAt: '2026-12-11', remindTime: '14:10', remindKind: 'deliver', remindNote: null, name: workJob.name });
+  });
+
+  test(`${size.name}: เตือนเรื่อง ลูกค้าชำระเงิน or the person's own words`, async ({ page }) => {
+    const { posts, field } = await open(page, size, { lineUserId: 'U-test' });
+    await field.getByRole('button', { name: 'ตั้งเตือน' }).click();
+    await field.locator('#job-form-remind-time').fill('15:20');
+    await field.getByRole('radio', { name: 'เรื่องอื่น' }).click();
+    await expect(field.getByRole('radio', { name: 'เรื่องอื่น' })).toHaveAttribute('aria-checked', 'true');
+    await field.locator('#job-form-remind-note').fill('โทรหาลูกค้า');
+    await page.waitForTimeout(300);
+    expect(await textOverlapIssues(page)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    await field.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `test-results/job-reminder-kind-${size.name}.png` });
+    await field.getByRole('radio', { name: 'ลูกค้าชำระเงิน' }).click();
+    await expect(field.locator('#job-form-remind-note')).toHaveCount(0);
+    await field.getByRole('radio', { name: 'เรื่องอื่น' }).click();
+    await expect(field.locator('#job-form-remind-note')).toHaveValue('โทรหาลูกค้า');
+    await page.getByRole('button', { name: 'บันทึกงาน' }).filter({ visible: true }).first().click();
+    await expect.poll(() => savedJob(posts)?.remindTime).toBe('15:20');
+    expect(savedJob(posts)).toMatchObject({ remindKind: 'other', remindNote: 'โทรหาลูกค้า' });
   });
 }
 

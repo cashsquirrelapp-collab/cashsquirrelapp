@@ -130,7 +130,14 @@ test('a tap saves through the versioned save, retries once if another device sav
 
 test('ยังไม่ได้ saves nothing; ได้ไม่ครบ asks for the amount; sample cards never touch data', async () => {
   const { state, deps } = fakeStore(job());
-  assert.match(json(await handleDueAction({ user_id: 'u1' }, { kind: 'later', ref: { jobId: JOB } }, deps)), /พรุ่งนี้ 08:00/);
+  // The 08:00 reminder is promised only to an account that gets it; a Free account (or one the check cannot read) is told
+  // to say so in LINE or in the app (owner, 2026-12-11).
+  assert.match(json(await handleDueAction({ user_id: 'u1' }, { kind: 'later', ref: { jobId: JOB } }, { ...deps, remindersAllowed: async () => true })), /พรุ่งนี้ 08:00/);
+  for (const remindersAllowed of [async () => false, async () => { throw new Error('down'); }, undefined]) {
+    const reply = json(await handleDueAction({ user_id: 'u1' }, { kind: 'later', ref: { jobId: JOB } }, { ...deps, remindersAllowed }));
+    assert.doesNotMatch(reply, /08:00/);
+    assert.match(reply, /ได้รับเมื่อไหร่ บอกผมใน LINE หรือบันทึกในแอปได้เลยครับ/);
+  }
   assert.match(json(await handleDueAction({ user_id: 'u1' }, { kind: 'partial', ref: { jobId: JOB } }, deps)), new RegExp(`#${dueShortRef({ jobId: JOB })}`));
   assert.match(json(await handleDueAction({ user_id: 'u1' }, { kind: 'paid', ref: { jobId: 'demo-today' } }, deps)), /ตัวอย่าง/);
   assert.equal(state.saves.length, 0);

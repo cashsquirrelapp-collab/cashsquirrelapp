@@ -35,7 +35,7 @@ import type { AskKind, AskQuestion } from '../../../shared/askQuestions.js';
 import { CREDIT_TERM_PRESETS } from '../../../shared/creditTerms.js';
 import { clientResponseText } from '../../../shared/quoteApproval.js';
 import type { Invoice } from '../../../shared/types.js';
-import { REMIND_TIME_PATTERN, TIMED_REMINDER_LIMITS, timedReminderCount } from '../../../shared/jobReminders.js';
+import { REMIND_NOTE_MAX, REMIND_TIME_PATTERN, REMINDER_KINDS, TIMED_REMINDER_LIMITS, reminderKindOf, reminderKindWords, timedReminderCount, type ReminderKind } from '../../../shared/jobReminders.js';
 import { bangkokMinutes, clock } from '../../../shared/deliveryTime.js';
 import type { PlanTier } from '../../../shared/plans.js';
 export type { Proposal, ProposalKind } from './proposals.js';
@@ -144,6 +144,10 @@ const MEMORY_TOOLS: ToolSpec[] = [
     all: { type: 'boolean', description: 'Forget everything; only after the user picked "ใช่ ลบทั้งหมด"' },
   }) },
 ];
+/** What a timed reminder is about (shared/jobReminders.ts REMINDER_KINDS). */
+const REMIND_KIND_PARAMETER = { type: 'string', enum: ['deliver', 'payment', 'other'], description: 'What the timed reminder is about: deliver = send the work (เตือนส่งงาน), payment = the client paying / follow up the money (เตือนลูกค้าชำระ, ตามเงิน), other = something else in the user\'s words (give remind_note). Leave out when the user did not say: not delivered means deliver, delivered with money owed means payment' };
+const REMIND_NOTE_PARAMETER = str('For remind_kind other: what to remind, in the user\'s own short words ("โทรหาลูกค้า", "เตรียมกล้อง"), at most 80 characters');
+
 const ACTION_TOOLS: ToolSpec[] = [
   { name: 'propose_add_job', description: 'Prepare a new job for the user to confirm, with the same details as the job form in the app. Pass what the message clearly implies (who paid is the client; money already received means paid today; no withholding mentioned means 0; fully paid means delivered today) and tell the user those assumptions; never invent an amount or a name. Money in that is not pay for work (a parent or friend transferring money, a gift, a refund, bank interest) is recorded with this tool too, never refused: type "รายรับอื่น", client = who gave it (or "ไม่ระบุ"), paid on the day said, delivered that day, wht_rate 0. If something needed is still missing the tool answers ok:false with `missing`, and you ask the user for all of it in one short message. Nothing is saved until the user confirms the card.', parameters: obj({
     name: str('Job name'), value: numArg('Job value in baht, before withholding tax'),
@@ -161,6 +165,7 @@ const ACTION_TOOLS: ToolSpec[] = [
       items: { type: 'object', properties: { amount: numArg('Baht for this installment (after withholding, optional)'), due_date: str('YYYY-MM-DD the installment is due'), paid: { type: 'boolean', description: 'true = already received' }, paid_date: str('YYYY-MM-DD it was received (paid ones; default today)') } } },
     remind_date: str('Reminder day YYYY-MM-DD when the user asks for a reminder with the new job (default today when only a time is given)'),
     remind_time: str('Reminder time HH:MM, any minute, 24-hour Bangkok time, when the user asks for a reminder with the new job ("แจ้งเตือนด้วยตี 03:20" is 03:20): เลขา sends a LINE message then'),
+    remind_kind: REMIND_KIND_PARAMETER, remind_note: REMIND_NOTE_PARAMETER,
     type: str('Kind of work in a few words, from what the user said (Sponsored Post, Video Production, ตัดต่อวิดีโอ, กราฟิก); optional'), note: str('Note (optional)'),
     slip: SLIP_PARAMETER,
   }, ['name', 'value']) },
@@ -181,6 +186,7 @@ const ACTION_TOOLS: ToolSpec[] = [
     paid_date: str('Actual receipt date YYYY-MM-DD; preserve known dates, default today only for a newly recorded receipt'),
     delivery_date: str('Delivery/planned delivery date YYYY-MM-DD'), remind_date: str('Reminder YYYY-MM-DD, or empty string to clear. A date alone only marks the job in the app that day; nothing is sent to LINE'),
     remind_time: str('Reminder time HH:MM, any minute, 24-hour Bangkok time: at that time on remind_date เลขา sends a LINE message. Pass it whenever the user gives a time; empty string clears it'),
+    remind_kind: REMIND_KIND_PARAMETER, remind_note: REMIND_NOTE_PARAMETER,
     delivered: { type: 'boolean', description: 'Whether the job has actually been delivered; true requires a known delivery date' },
     type: str('Job type'), credit_term_days: { type: 'integer', minimum: 0, maximum: 3650, description: 'Credit days from delivery; recalculates the unpaid due date using the existing holiday preference' },
     slip: SLIP_PARAMETER,
@@ -399,14 +405,14 @@ async function applyJobReminder(args: Record<string, unknown>, record: Record<st
     if (args.remind_date !== '' && !validDate(args.remind_date)) return ('วันที่เตือนต้องเป็นวันที่จริง YYYY-MM-DD');
     record.remindAt = args.remind_date || null;
     // Clearing the date clears its time.
-    if (!args.remind_date) record.remindTime = null;
+    if (!args.remind_date) { record.remindTime = null; record.remindKind = null; record.remindNote = null; }
     changes.push({ label: 'วันที่เตือนติดตาม', value: args.remind_date ? thaiDate(String(args.remind_date)) : 'ล้างวันที่เตือน' });
   }
   // A time on the reminder (owner, 2026-12-11: "ในการ์ดไม่มีเวลาบอก"): เลขา sends a LINE message then, and the card says
   // the day and the time. Free two a month, Plus twenty, Pro and the trial no limit (shared/jobReminders.ts).
   if (args.remind_time !== undefined && args.remind_date !== '') {
     if (args.remind_time === '') {
-      record.remindTime = null;
+      record.remindTime = null; record.remindKind = null; record.remindNote = null;
       changes.push({ label: 'เวลาเตือนใน LINE', value: 'ล้างเวลาเตือน' });
     } else {
       const time = typeof args.remind_time === 'string' ? args.remind_time.trim() : '';
@@ -427,6 +433,20 @@ async function applyJobReminder(args: Record<string, unknown>, record: Record<st
       const line = { label: 'เตือนใน LINE', value: `${thaiDate(day)} เวลา ${time} น.` };
       const dated = changes.findIndex(change => change.label === 'วันที่เตือนติดตาม');
       if (dated >= 0) changes[dated] = line; else changes.push(line);
+    }
+  }
+  // What the reminder is about (owner, 2026-12-11: "ตั้งได้ว่าจะเตือนให้ส่งงาน หรือ…"): ส่งงาน, ลูกค้าชำระเงิน, or the person's
+  // own words. Unsaid: the work while it is not delivered, then its money (reminderKindOf). Only on a timed reminder.
+  if (record.remindTime && (args.remind_time !== undefined || args.remind_kind !== undefined || args.remind_note !== undefined)) {
+    const asked = args.remind_kind === undefined || args.remind_kind === null || args.remind_kind === '' ? null : String(args.remind_kind);
+    if (asked !== null && !(REMINDER_KINDS as readonly string[]).includes(asked)) return 'เรื่องที่เตือนต้องเป็น deliver, payment หรือ other';
+    const note = typeof args.remind_note === 'string' ? args.remind_note.replace(/\s+/g, ' ').trim().slice(0, REMIND_NOTE_MAX) : '';
+    const kind: ReminderKind = (asked as ReminderKind | null) ?? (note ? 'other' : reminderKindOf(record as { remindKind?: string; isPosted?: boolean; pending?: number }));
+    const before = String(record.remindKind ?? '');
+    record.remindKind = kind;
+    record.remindNote = kind === 'other' ? (note || (typeof record.remindNote === 'string' ? record.remindNote : '') || null) : null;
+    if (args.remind_time !== undefined || asked !== null || note || before !== kind) {
+      changes.push({ label: 'เตือนเรื่อง', value: reminderKindWords(kind, record.remindNote as string | null) });
     }
   }
   return null;
@@ -824,7 +844,8 @@ export function createToolbox(context: ToolContext) {
         // A reminder asked with the new job ("บันทึกงานออกอีเว้น … แจ้งเตือนด้วยตี 03:20", owner 2026-12-11): on its card.
         const reminderLines: Proposal['changes'] = [];
         if ((args.remind_date !== undefined && args.remind_date !== '') || (args.remind_time !== undefined && args.remind_time !== '')) {
-          const asked = { remind_date: args.remind_date === undefined || args.remind_date === '' ? today : args.remind_date, remind_time: args.remind_time };
+          const asked = { remind_date: args.remind_date === undefined || args.remind_date === '' ? today : args.remind_date, remind_time: args.remind_time,
+            remind_kind: args.remind_kind, remind_note: args.remind_note };
           const reminderRefused = await applyJobReminder(asked, job as unknown as Record<string, unknown>, reminderLines, user, context, job.id);
           if (reminderRefused) return fail(reminderRefused);
         }

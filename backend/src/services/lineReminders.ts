@@ -3,6 +3,7 @@ import { LINE_CARD_COLORS as C, lineAppLink, lineCard, lineJobItem } from './lin
 import { dueRefFromDigestId, encodeDueAction, partialPrompt } from './lineDuePayments.js';
 import { encodeDeliverAction } from './lineDeliveryActions.js';
 import type { MorningInsight } from './morningInsights.js';
+import { reminderKindOf } from '../../../shared/jobReminders.js';
 
 /**
  * A rounded tap target under เลขา's message (a Flex box with a postback or link action). Owner, 2026-10-27 (chat cards direction A,
@@ -68,10 +69,23 @@ function deliverButtons(item: DeliveryDue) {
   ] };
 }
 
-/** เตือนงานตามวันและเวลา (send-job-reminders.ts): เลขา's words in the 08:00 messages' bubble, with ส่งแล้ว / ยังไม่ส่ง under a
- *  job not delivered yet. `buttons: false` is the fallback if LINE refuses them. */
-export function jobReminderBubble(sentence: string, job: { id: string; name?: string; isPosted?: boolean }, buttons = true): LineMessage {
-  const taps = buttons && job.isPosted === false ? deliverButtons({ id: job.id, name: job.name || 'งาน' } as DeliveryDue) : null;
+export interface ReminderBubbleJob { id: string; name?: string; isPosted?: boolean; pending?: number; remindKind?: string | null;
+  installments?: { id: string; status?: string; dueDate?: string | null }[] }
+
+/** เตือนงานตามวันและเวลา (send-job-reminders.ts): เลขา's words in the 08:00 messages' bubble, with the taps of what it is about
+ *  (shared/jobReminders.ts reminderKindOf): ส่งแล้ว / ยังไม่ส่ง under the work not delivered yet, ได้รับแล้ว / ยังไม่ได้ under
+ *  money still owed (the next installment of a job paid in installments), none for anything else. `buttons: false` is the
+ *  fallback if LINE refuses them. */
+export function jobReminderBubble(sentence: string, job: ReminderBubbleJob, buttons = true): LineMessage {
+  const kind = reminderKindOf(job);
+  let taps: Record<string, unknown> | null = null;
+  if (buttons && kind === 'deliver' && job.isPosted === false) taps = deliverButtons({ id: job.id, name: job.name || 'งาน' } as DeliveryDue);
+  if (buttons && kind === 'payment' && Number(job.pending) > 0) {
+    const next = job.installments?.length
+      ? job.installments.filter(row => row.status !== 'paid').sort((a, b) => String(a.dueDate || '9999').localeCompare(String(b.dueDate || '9999')))[0]
+      : null;
+    if (!job.installments?.length || next) taps = dueButtons({ id: next ? `${job.id}:${next.id}` : job.id, name: job.name || 'งาน' } as JobWithDiff);
+  }
   return wordsBubble(sentence, taps);
 }
 

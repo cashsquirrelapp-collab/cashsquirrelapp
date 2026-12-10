@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createToolbox, type Proposal, type ToolContext } from '../backend/src/ai/tools.js';
-import { minuteWindow, sendableReminders, TIMED_REMINDER_LIMITS, timedReminderCount } from '../shared/jobReminders.js';
+import { minuteWindow, reminderKindOf, reminderKindWords, sendableReminders, TIMED_REMINDER_LIMITS, timedReminderCount } from '../shared/jobReminders.js';
+import { jobReminderBubble } from '../backend/src/services/lineReminders.js';
 import { jobReminderMessages, sendJobReminders, type JobReminderDependencies, type ReminderJob } from '../backend/src/handlers/send-job-reminders.js';
 import { reminderTier } from '../backend/src/services/reminderPlan.js';
 import type { PlanTier } from '../shared/plans.js';
@@ -200,7 +201,7 @@ test('without the writer, the reminder is still spoken: the time, then what to d
   assert.equal(plainReminderLine({ ...job, postDate: '2026-12-12' }), '6 โมงเย็นแล้วนะครับ งาน “โปรเจกต์ A” ส่งพรุ่งนี้แล้ว อย่าลืมนะครับ');
   assert.equal(plainReminderLine({ ...job, postDate: '2026-12-09' }), '6 โมงเย็นแล้วนะครับ งาน “โปรเจกต์ A” เลยวันส่งมา 2 วันแล้ว อย่าลืมส่งนะครับ');
   assert.equal(plainReminderLine({ ...job, isPosted: true, postDate: '2026-12-11' }), '6 โมงเย็นแล้วนะครับ ถึงเวลาที่ให้เตือนงาน “โปรเจกต์ A” แล้วครับ');
-  assert.equal(plainReminderLine({ ...job, postDate: '2026-12-20' }), '6 โมงเย็นแล้วนะครับ ถึงเวลาที่ให้เตือนงาน “โปรเจกต์ A” แล้วครับ');
+  assert.equal(plainReminderLine({ ...job, postDate: '2026-12-20' }), '6 โมงเย็นแล้วนะครับ อย่าลืมส่งงาน “โปรเจกต์ A” นะครับ');
 });
 
 const trip = { id: 't', name: 'บินไปพิชชิ่งงานที่ญี่ปุ่น', client: 'ลูกค้า ก', type: 'ประชุม', note: 'โทร 081-234-5678 ก่อนขึ้นเครื่อง', remindAt: '2026-12-11', remindTime: '15:00', isPosted: false, postDate: '2026-12-11' };
@@ -294,4 +295,71 @@ test('a new job can carry its reminder on the same card; a job spelt another way
   assert.equal(f.saved.at(-1)!.record?.remindTime, undefined);
   const found = await createToolbox(f.context)({ id: 'call', name: 'search_jobs', args: { query: 'อีเวนต์' } });
   assert.equal(JSON.stringify(found.result).includes('อิเวนต์'), true, JSON.stringify(found.result).slice(0, 200));
+});
+
+test('a reminder says what it is about: the work, the client\'s money, or the person\'s own words (owner, 2026-12-11)', () => {
+  // Unchosen (set before there was a choice): the work while it is not delivered, then its money.
+  assert.equal(reminderKindOf({ isPosted: false, pending: 5000 }), 'deliver');
+  assert.equal(reminderKindOf({ isPosted: true, pending: 5000 }), 'payment');
+  assert.equal(reminderKindOf({ isPosted: true, pending: 0 }), 'other');
+  assert.equal(reminderKindOf({ remindKind: 'payment', isPosted: false }), 'payment');
+  assert.equal(reminderKindOf({ remindKind: 'nonsense', isPosted: false }), 'deliver');
+  assert.deepEqual([reminderKindWords('deliver'), reminderKindWords('payment'), reminderKindWords('other', 'โทรหาลูกค้า'), reminderKindWords('other')],
+    ['ส่งงาน', 'ลูกค้าชำระเงิน', 'โทรหาลูกค้า', 'เรื่องอื่น']);
+  const job = { name: 'ตัดต่อคลิปรีวิวสินค้า', remindAt: '2026-12-11', remindTime: '10:00', isPosted: true, pending: 5000 };
+  assert.equal(plainReminderLine({ ...job, remindKind: 'payment' }), '10 โมงเช้าแล้วนะครับ อย่าลืมตามเงินค่างาน “ตัดต่อคลิปรีวิวสินค้า” ยอดค้างรับ ฿5,000 จากลูกค้านะครับ');
+  assert.equal(plainReminderLine({ ...job, remindKind: 'other', remindNote: 'อย่าลืมโทรหาลูกค้าด้วย' }), '10 โมงเช้าแล้วนะครับ อย่าลืมโทรหาลูกค้านะครับ (งาน “ตัดต่อคลิปรีวิวสินค้า”)');
+  assert.equal(plainReminderLine({ ...job, remindKind: 'other' }), '10 โมงเช้าแล้วนะครับ ถึงเวลาที่ให้เตือนงาน “ตัดต่อคลิปรีวิวสินค้า” แล้วครับ');
+  assert.equal(plainReminderLine({ ...job, isPosted: false, postDate: '2026-12-11', remindKind: 'deliver' }), '10 โมงเช้าแล้วนะครับ อย่าลืมส่งงาน “ตัดต่อคลิปรีวิวสินค้า” วันนี้นะครับ');
+  // เลขา's writer is told what it is about; the person's own words may carry their numbers.
+  assert.match(writerFacts({ ...job, remindKind: 'payment' })!, /เรื่องที่ให้เตือน: ตามเงินจากลูกค้า/);
+  assert.match(writerFacts({ ...job, remindKind: 'other', remindNote: 'เตรียมกล้อง 2 ตัว' })!, /เรื่องที่ให้เตือน: เรื่องอื่น: เตรียมกล้อง 2 ตัว/);
+  const own = { ...job, remindKind: 'other', remindNote: 'เตรียมกล้อง 2 ตัว' };
+  assert.ok(acceptReminderLine('10 โมงเช้าแล้วนะครับ อย่าลืมเตรียมกล้อง 2 ตัวสำหรับงาน ตัดต่อคลิปรีวิวสินค้า นะครับ', own));
+  assert.equal(acceptReminderLine('10 โมงเช้าแล้วนะครับ อย่าลืมเตรียมกล้อง 3 ตัวสำหรับงาน ตัดต่อคลิปรีวิวสินค้า นะครับ', own), null);
+});
+
+test('each kind has its own LINE buttons: ส่งแล้ว for the work, ได้รับแล้ว for the money (the next installment), none for the rest', () => {
+  const data = (message: LineMessage): string[] => JSON.stringify(message).match(/"data":"[^"]+"/g) ?? [];
+  const work = jobReminderBubble('x', { id: 'j1', name: 'งาน', isPosted: false, pending: 1000, remindKind: 'deliver' });
+  assert.ok(data(work).some(item => item.includes('deliver')), JSON.stringify(work).slice(0, 300));
+  const money = jobReminderBubble('x', { id: 'j1', name: 'งาน', isPosted: true, pending: 1000, remindKind: 'payment' });
+  assert.ok(data(money).includes('"data":"due:paid:j1"'), JSON.stringify(data(money)));
+  const split = jobReminderBubble('x', { id: 'j1', name: 'งาน', isPosted: true, pending: 1000, remindKind: 'payment',
+    installments: [{ id: 'i1', status: 'paid', dueDate: '2026-12-01' }, { id: 'i3', status: 'pending', dueDate: '2026-12-30' }, { id: 'i2', status: 'pending', dueDate: '2026-12-15' }] });
+  assert.ok(data(split).includes('"data":"due:paid:j1:i2"'), JSON.stringify(data(split)));
+  assert.equal(jobReminderBubble('x', { id: 'j1', name: 'งาน', isPosted: true, pending: 0, remindKind: 'payment' }).type, 'text', 'paid already: words only');
+  assert.equal(jobReminderBubble('x', { id: 'j1', name: 'งาน', isPosted: false, pending: 1000, remindKind: 'other' }).type, 'text');
+  assert.equal(jobReminderBubble('x', { id: 'j1', name: 'งาน', isPosted: true, pending: 1000, remindKind: 'payment' }, false).type, 'text', 'LINE refused buttons');
+});
+
+test('เลขา sets what a reminder is about on the card, keeps it with the time, and clears it with the time', async () => {
+  const f = fixture();
+  const edit = (args: Record<string, unknown>) => createToolbox(f.context)({ id: 'call', name: 'propose_edit_job', args: { job_id: 'job', ...args } });
+  await edit({ remind_date: '2026-12-13', remind_time: '15:30', remind_kind: 'payment' });
+  let proposal = f.saved.at(-1)!;
+  assert.deepEqual([proposal.record?.remindKind, proposal.record?.remindNote], ['payment', null]);
+  assert.ok(proposal.changes.some(change => change.label === 'เตือนเรื่อง' && change.value === 'ลูกค้าชำระเงิน'));
+  // Words alone mean "something else".
+  await edit({ remind_date: '2026-12-13', remind_time: '15:30', remind_note: 'โทรหาลูกค้า' });
+  proposal = f.saved.at(-1)!;
+  assert.deepEqual([proposal.record?.remindKind, proposal.record?.remindNote], ['other', 'โทรหาลูกค้า']);
+  assert.ok(proposal.changes.some(change => change.label === 'เตือนเรื่อง' && change.value === 'โทรหาลูกค้า'));
+  // Unsaid: the job is not delivered, so the work.
+  await edit({ remind_date: '2026-12-13', remind_time: '15:30' });
+  assert.equal(f.saved.at(-1)!.record?.remindKind, 'deliver');
+  assert.match(errorOf(await edit({ remind_date: '2026-12-13', remind_time: '15:30', remind_kind: 'lunch' })), /deliver, payment หรือ other/);
+  // Only the kind, on a job whose reminder is already timed.
+  const timed = fixture({ jobs: [] });
+  const first = (timed.context.user.jobs as unknown as Record<string, unknown>[])[0];
+  first.remindAt = '2026-12-13';
+  first.remindTime = '15:30';
+  await createToolbox(timed.context)({ id: 'call', name: 'propose_edit_job', args: { job_id: 'job', remind_kind: 'payment' } });
+  assert.deepEqual([timed.saved.at(-1)!.record?.remindTime, timed.saved.at(-1)!.record?.remindKind], ['15:30', 'payment']);
+  await createToolbox(timed.context)({ id: 'call', name: 'propose_edit_job', args: { job_id: 'job', remind_time: '' } });
+  assert.deepEqual([timed.saved.at(-1)!.record?.remindTime, timed.saved.at(-1)!.record?.remindKind, timed.saved.at(-1)!.record?.remindNote], [null, null, null]);
+  // A new job's reminder can say it too.
+  await createToolbox(f.context)({ id: 'call', name: 'propose_add_job', args: { name: 'ถ่ายรูปสินค้า', value: 3000, client: 'ไม่ระบุ', delivered: true,
+    delivery_date: '2026-12-11', payment_status: 'unpaid', credit_term_days: 0, wht_rate: 0, remind_time: '15:20', remind_kind: 'payment' } });
+  assert.deepEqual([f.saved.at(-1)!.record?.remindTime, f.saved.at(-1)!.record?.remindKind], ['15:20', 'payment']);
 });

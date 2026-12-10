@@ -55,6 +55,8 @@ export interface Job {
   depositAmount?: number; // ยอดมัดจำที่รับ ณ depositDate
   remindAt?: string | null; // วันที่ให้แอปเตือนตัวเองให้ตามเงินงานนี้ (YYYY-MM-DD)
   remindTime?: string | null; // 'HH:MM' on the quarter hour: เลขา sends a LINE message at this time on remindAt (shared/jobReminders.ts)
+  remindKind?: 'deliver' | 'payment' | 'other' | null; // what the timed reminder is about (shared/jobReminders.ts reminderKindOf)
+  remindNote?: string | null; // the person's own words for an 'other' reminder ("โทรหาลูกค้า")
   installments?: JobInstallment[]; // ตารางรับเงินแต่ละงวด (มีเฉพาะงานที่แบ่งชำระ)
   lastActivityAt?: string; // ISO time of the last add/edit (e.g. recording a payment); orders same-day jobs
   /** Where the job sits in the account's connected sheet (หน้างานจากชีต, ฟีเจอร์ทดลอง; shared/googleSheets.ts SheetLink). */

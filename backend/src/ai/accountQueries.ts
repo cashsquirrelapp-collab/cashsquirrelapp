@@ -10,6 +10,7 @@ import type { UserRow } from '../services/lineAssistant.js';
 import { deliveryReminderOn, wht50ReminderOn } from '../../../shared/notifDefaults.js';
 import { deliveryTime } from '../../../shared/deliveryTime.js';
 import type { ToolOutcome, ToolSpec } from './types.js';
+import { reminderKindOf } from '../../../shared/jobReminders.js';
 
 // These reads only use the already authenticated account snapshot. Model arguments cannot select an owner,
 // table, SQL, URL or filesystem path. Never serialize the snapshot: it also contains private notification state.
@@ -129,7 +130,8 @@ export function executeAccountTool(name: string, args: Record<string, unknown>, 
     return ok({ job: { ...jobSummary(job, user), note: text(job.note, 1200), start_date: date(job.startDate), credit_term_days: number(job.creditTerm),
       exclude_holidays: job.excludeHolidays === true, wht_rate: number(job.whtRate), wht_amount: optionalNumber(job.whtAmount), wht_document_id: text(job.whtDocId), hours_spent: optionalNumber(job.hoursSpent),
       payment_status: text(job.paymentStatus), deposit_date: date(job.depositDate), deposit_amount: optionalNumber(job.depositAmount),
-      remind_at: dateOrTimestamp(job.remindAt), remind_time: typeof job.remindTime === 'string' ? job.remindTime : null, follow_up_count: number(job.followUpCount), last_follow_up_date: date(job.lastFollowUpDate),
+      remind_at: dateOrTimestamp(job.remindAt), remind_time: typeof job.remindTime === 'string' ? job.remindTime : null,
+      remind_kind: typeof job.remindTime === 'string' ? reminderKindOf(job) : null, remind_note: text(job.remindNote, 80) || null, follow_up_count: number(job.followUpCount), last_follow_up_date: date(job.lastFollowUpDate),
       last_activity_at: dateOrTimestamp(job.lastActivityAt) },
       installments: page(installments, input), received_entries: page(receipts, input),
       undated_received_amount: roundMoney(receipts.filter(row => !row.date).reduce((sum, row) => sum + row.amount, 0)),

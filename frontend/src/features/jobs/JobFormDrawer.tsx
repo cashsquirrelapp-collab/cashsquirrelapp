@@ -11,7 +11,7 @@ import { KsIcon } from '../mobile/icons';
 import { useMobileLayout } from '../mobile/useMobileLayout';
 import { WHT_PRESET_RATES, isEWhtJob, isValidWhtRate, whtAmountFor, roundMoney } from '../../../../shared/wht';
 import { CREDIT_TERM_PRESETS } from '../../../../shared/creditTerms';
-import { timedReminderCount } from '../../../../shared/jobReminders';
+import { reminderKindOf, timedReminderCount, type ReminderKind } from '../../../../shared/jobReminders';
 import JobReminderField, { reminderError, type ReminderAccess } from './JobReminderField';
 
 import { SheetRowLine } from '../labs/SheetSource';
@@ -115,7 +115,10 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
   // เตือนใน LINE: written only when changed, so a job saved for something else keeps the reminder it had.
   const [remindDate, setRemindDate] = React.useState('');
   const [remindTime, setRemindTime] = React.useState('');
-  const savedRemind = React.useRef({ date: '', time: '' });
+  // What it is about: '' until chosen, then the work while it is not delivered, then its money (reminderKindOf).
+  const [remindKind, setRemindKind] = React.useState<ReminderKind | ''>('');
+  const [remindNote, setRemindNote] = React.useState('');
+  const savedRemind = React.useRef({ date: '', time: '', kind: '' as ReminderKind | '', note: '' });
   const [advancedOpen, setAdvancedOpen] = React.useState(false);
   const [creditOptionsOpen, setCreditOptionsOpen] = React.useState(false);
   const [errors, setErrors] = React.useState<Partial<Record<FieldKey, string>>>({});
@@ -160,9 +163,13 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
     setNote(job?.note ?? '');
     const savedDate = typeof job?.remindAt === 'string' && /^\d{4}-\d{2}-\d{2}/.test(job.remindAt) ? job.remindAt.slice(0, 10) : '';
     const savedTime = savedDate && typeof job?.remindTime === 'string' ? job.remindTime : '';
-    savedRemind.current = { date: savedDate, time: savedTime };
+    const savedKind: ReminderKind | '' = savedTime && job?.remindKind ? reminderKindOf(job) : '';
+    const savedNote = savedKind === 'other' && typeof job?.remindNote === 'string' ? job.remindNote : '';
+    savedRemind.current = { date: savedDate, time: savedTime, kind: savedKind, note: savedNote };
     setRemindDate(savedDate);
     setRemindTime(savedTime);
+    setRemindKind(savedKind);
+    setRemindNote(savedNote);
     setErrors({});
     setAdvancedOpen(false);
     setMoreOpen(false);
@@ -338,7 +345,11 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
       whtAmount,
       excludeHolidays: savedExcludeHolidays,
       installments: normalizedInstallments,
-      ...(reminderAccess && remindChanged ? { remindAt: remindDate || null, remindTime: remindDate && remindTime ? remindTime : null } : {}),
+      ...(reminderAccess && remindChanged ? (() => {
+        const timed = Boolean(remindDate && remindTime);
+        return { remindAt: remindDate || null, remindTime: timed ? remindTime : null, remindKind: timed ? shownKind : null,
+          remindNote: timed && shownKind === 'other' ? remindNote.trim() || null : null };
+      })() : {}),
     };
 
     if (job) {
@@ -538,7 +549,9 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
       </div>
   );
 
-  const remindChanged = remindDate !== savedRemind.current.date || remindTime !== savedRemind.current.time;
+  const shownKind: ReminderKind = remindKind || reminderKindOf({ isPosted, pending: payment === 'paid' ? 0 : 1 });
+  const remindChanged = remindDate !== savedRemind.current.date || remindTime !== savedRemind.current.time
+    || remindKind !== savedRemind.current.kind || (remindKind === 'other' && remindNote.trim() !== savedRemind.current.note);
   const remindUsed = timedReminderCount(jobs, (remindDate || todayStr()).slice(0, 7), job?.id);
   const reminderBlock = reminderAccess ? (
     <JobReminderField
@@ -546,7 +559,11 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
       time={remindTime}
       onDate={value => { setRemindDate(value); clearError('remind'); }}
       onTime={value => { setRemindTime(value); clearError('remind'); }}
-      onClear={() => { setRemindDate(''); setRemindTime(''); clearError('remind'); }}
+      kind={shownKind}
+      note={remindNote}
+      onKind={setRemindKind}
+      onNote={setRemindNote}
+      onClear={() => { setRemindDate(''); setRemindTime(''); setRemindKind(''); setRemindNote(''); clearError('remind'); }}
       access={reminderAccess}
       usedThisMonth={remindUsed}
       deliveryDate={!isPosted ? postDate : undefined}

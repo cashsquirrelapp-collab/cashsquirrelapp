@@ -30,7 +30,8 @@ export const JOB_REMINDER_ALONE_BUDGET = 45;
 /** One LINE push holds five messages. */
 const PER_PUSH = 5;
 
-export interface ReminderJob extends TimedReminderJob { name?: string; client?: string; type?: string; note?: string; postDate?: string | null; isPosted?: boolean }
+export interface ReminderJob extends TimedReminderJob { name?: string; client?: string; type?: string; note?: string; postDate?: string | null; isPosted?: boolean;
+  pending?: number; remindKind?: string | null; remindNote?: string | null; installments?: { id: string; status?: string; dueDate?: string | null }[] }
 export interface ReminderAccount { email: string | null; lineUserId?: string | null; userName?: string; alertEmail?: string }
 export interface JobReminderDependencies {
   now(): Date;
@@ -52,8 +53,8 @@ export interface JobReminderDependencies {
   write?(jobs: ReminderJob[]): Promise<WrittenReminders | null>;
 }
 
-/** เลขา's words, spoken (shared/jobReminderWords.ts; lines[i] from the writer when it gave one), with ส่งแล้ว / ยังไม่ส่ง
- *  under a job not delivered yet (lineReminders.ts jobReminderBubble). The first calls the person by the name they gave
+/** เลขา's words, spoken (shared/jobReminderWords.ts; lines[i] from the writer when it gave one), with the taps of what the
+ *  reminder is about (lineReminders.ts jobReminderBubble). The first calls the person by the name they gave
  *  เลขา. More jobs than one push holds: the last message counts the rest. */
 export function jobReminderMessages(jobs: ReminderJob[], name?: string, buttons = true, lines: readonly (string | null)[] = []): LineMessage[] {
   const call = name?.trim() ? `คุณ${name.trim().slice(0, 40)} ` : '';
