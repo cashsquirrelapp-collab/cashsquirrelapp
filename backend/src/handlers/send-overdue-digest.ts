@@ -1,4 +1,3 @@
-import { inFreeTrial } from '../../../shared/trial.js';
 import { stagingRecipientAllowed } from '../security/staging.js';
 import { randomUUID } from 'node:crypto';
 import { claimDelivery, releaseDelivery } from '../repositories/deliveries.js';
@@ -10,6 +9,8 @@ import { sendLineMessagesToEmailOutcome } from '../services/line.js';
 import { attemptDelivery, notificationOutcomeCounts, recordChannelOutcome, type DeliveryOutcome } from '../services/notificationOutcome.js';
 import { buildMorningMessages, findDeliveriesDue, findJobsNeedingAttention, todayInBangkok, type DeliveryDue, type JobRow, type JobWithDiff } from '../services/lineReminders.js';
 import { deliveryReminderOn } from '../../../shared/notifDefaults.js';
+import { deliveryAtMorning } from '../../../shared/deliveryTime.js';
+import { remindersAllowed } from '../services/reminderPlan.js';
 import { mergeTold, morningInsights, type MorningInsight, type MorningInsights } from '../services/morningInsights.js';
 import type { Expense, Invoice, Job } from '../../../shared/types.js';
 
@@ -19,6 +20,8 @@ interface NotifSettingsRow {
   alertEmail?: string;
   dailyDigestEnabled?: boolean;
   deliveryReminderEnabled?: boolean;
+  /** เวลาเตือนส่งงาน (shared/deliveryTime.ts): another time than 08:00 sends the work due then (send-delivery-reminders.ts). */
+  deliveryReminderTime?: string;
   /** The name the person gave เลขา in LINE (lineAssistant.ts saveUserName); เตือนส่งงาน calls them by it. */
   userName?: string;
   lastDigestSentDate?: string;
@@ -148,7 +151,7 @@ export function digestSubject(jobs: JobWithDiff[], deliveries: DeliveryDue[] = [
   return late > 0 ? `งานเลยกำหนดส่ง ${late} งาน - กระรอกตุนเงิน` : `งานที่ต้องส่งเร็ว ๆ นี้ ${deliveries.length} งาน - กระรอกตุนเงิน`;
 }
 
-async function sendDigestEmail(to: string, jobs: JobWithDiff[], deliveries: DeliveryDue[]): Promise<DeliveryOutcome> {
+export async function sendDigestEmail(to: string, jobs: JobWithDiff[], deliveries: DeliveryDue[]): Promise<DeliveryOutcome> {
   return sendGmailEmailOutcome(to, digestSubject(jobs, deliveries), buildDigestHtml(jobs, deliveries));
 }
 
@@ -169,21 +172,13 @@ async function listAllAuthUsers(): Promise<Map<string, string>> {
   return createdAtByUserId;
 }
 
-/** A paid plan or the trial: the 08:00 reminders are Plus's as well as Pro's (shared/plans.ts PLAN_LIMITS.dailyReminders). */
+/** A paid plan or the trial: the 08:00 reminders are Plus's as well as Pro's (services/reminderPlan.ts). */
 function isPro(
   userId: string,
   createdAtByUserId: Map<string, string>,
   subscriptionByUserId: Map<string, { status: string; plan: string | null; current_period_end: string | null }>
 ): boolean {
-  const sub = subscriptionByUserId.get(userId);
-  if (['admin_revoked', 'admin_removed'].includes(sub?.plan || '')) return false;
-  const createdAt = createdAtByUserId.get(userId);
-  const isInFreeTrial = inFreeTrial(createdAt);
-
-  const isAdminGrant = sub?.status === 'active' && sub.plan === 'admin_grant';
-  const isPaidActive = sub?.status === 'active' && !!sub.current_period_end && new Date(sub.current_period_end).getTime() > Date.now();
-
-  return isInFreeTrial || isAdminGrant || isPaidActive;
+  return remindersAllowed(subscriptionByUserId.get(userId), createdAtByUserId.get(userId));
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -227,8 +222,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // explicit `dailyDigestEnabled`. Supporting both connects existing users to the Gmail
       // delivery without forcing them to re-enter notification settings.
       const digestEnabled = notifSettings.dailyDigestEnabled ?? notifSettings.enabled ?? false;
-      // เตือนส่งงาน has its own switch (owner, 2026-11-15); until set, it follows the payment reminder.
-      const deliveriesEnabled = deliveryReminderOn(notifSettings);
+      // เตือนส่งงาน has its own switch (owner, 2026-11-15); until set, it follows the payment reminder. At a time of the
+      // person's own (owner, 2026-12-11) it goes then, alone (send-delivery-reminders.ts), and this morning keeps the rest.
+      const deliveriesEnabled = deliveryReminderOn(notifSettings) && deliveryAtMorning(notifSettings);
       if (!digestEnabled && !deliveriesEnabled) {
         skipped += 1;
         continue;

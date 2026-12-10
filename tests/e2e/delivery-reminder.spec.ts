@@ -65,3 +65,29 @@ for (const size of [{ name: 'computer', width: 1440, height: 900 }, { name: 'pho
     for (const key of ['dailyDigestEnabled', 'deliveryReminderEnabled', 'monthlyReportEnabled', 'wht50ReminderEnabled']) await expect.poll(() => posts.some(body => body.includes(`"${key}":false`))).toBe(true);
   });
 }
+
+// 2026-12-11 (owner: "ไม่จำเป็นต้องแจ้ง 8 โมงเช้า ... หรือจะปรับเวลาเองก็ได้"): เตือนส่งงาน at a time of the person's own,
+// the money reminder still at 08:00. Choosing a time saves it and turns เตือนส่งงาน on, the list says the new time, and LINE is
+// named as the other way to set it. Computer, iPad and phone, nothing overlapping.
+for (const size of [{ name: 'computer', width: 1440, height: 900 }, { name: 'ipad', width: 820, height: 1180 }, { name: 'phone', width: 390, height: 844 }]) {
+  test(`${size.name}: the delivery reminder's time is chosen apart from the 08:00 money reminder`, async ({ page }) => {
+    const { posts } = await open(page, size);
+    const panel = page.getByTestId('push-panel');
+    const time = page.getByLabel('เวลาเตือนส่งงาน');
+    await expect(time).toHaveValue('08:00');
+    await expect(panel).toContainText('เครดิตเทอม ทางอีเมลและ LINE ประมาณ 08:00 น.');
+    await expect(panel).toContainText('วันส่งงาน ทางอีเมลและ LINE ประมาณ 08:00 น.');
+    await expect(panel).toContainText('บอกเลขาใน LINE ก็ได้ เช่น “เตือนส่งงานตอน 1 ทุ่ม”');
+    expect(await time.locator('option').count()).toBe(96);
+    await time.selectOption('19:30');
+    await expect(time).toHaveValue('19:30');
+    await expect(panel).toContainText('วันส่งงาน ทางอีเมลและ LINE เวลา 19:30 น.');
+    await expect(panel).toContainText('เครดิตเทอม ทางอีเมลและ LINE ประมาณ 08:00 น.');
+    await expect.poll(() => posts.some(body => body.includes('"deliveryReminderTime":"19:30"') && body.includes('"deliveryReminderEnabled":true'))).toBe(true);
+    await page.addStyleTag({ content: '.asx-hello-say, .asx-buddy-tip, .asx-brief-tip { display: none !important; }' });
+    await page.waitForTimeout(400);
+    expect(await textOverlapIssues(page)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    await panel.screenshot({ path: `test-results/delivery-time-${size.name}.png` });
+  });
+}

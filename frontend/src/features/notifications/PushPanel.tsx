@@ -4,25 +4,31 @@ import { pushDetail, setPushDetail, testPush, usePush } from '../../services/pus
 import { uiSecondaryButton, uiSurface } from '../../components/ui/uiStyles';
 import { ProBadge, Switch } from '../settings/SettingsParts';
 import { NOTICE_KEYS, noticeKeys, noticeOn, noticePatch, type NoticeFlags, type NoticeKey } from '../../../../shared/notifDefaults';
+import { DELIVERY_TIMES, MORNING_TIME, deliveryTime, timeLabel } from '../../../../shared/deliveryTime';
 import { PushHelp } from './PushHelp';
 import { BellTile } from './BellTile';
 import './push.css';
 
+/** What this panel changes: the switches, and เวลาเตือนส่งงาน (shared/deliveryTime.ts). */
+export type NoticePatch = Partial<Record<NoticeKey, boolean>> & { deliveryReminderTime?: string };
+
 interface Props {
   account: string;
-  settings: NoticeFlags;
+  settings: NoticeFlags & { deliveryReminderTime?: string };
   pro: boolean;
   paid: boolean;
   /** The 50 ทวิ reminder exists for this account. */
   wht50: boolean;
-  onChange: (patch: Partial<Record<NoticeKey, boolean>>) => void;
+  onChange: (patch: NoticePatch) => void;
   onUpgrade: () => void;
 }
 
 /**
  * ตั้งค่า › การแจ้งเตือน (owner, 2026-12-02: one switch, "ไม่ต้องมีเปิดหลายสวิตช์"): it turns on this device's notifications and
  * every reminder and report the plan has, and off turns them all off. What is included is listed, without switches; what
- * a paid plan would add stands apart in its own box (owner: "ของพวกโปรก็แยกไว้ต่างหาก").
+ * a paid plan would add stands apart in its own box (owner: "ของพวกโปรก็แยกไว้ต่างหาก"). เตือนส่งงาน has a time of its own
+ * (owner, 2026-12-11: "ไม่จำเป็นต้องแจ้ง 8 โมงเช้า ... หรือจะปรับเวลาเองก็ได้"); choosing one also turns it on, as telling
+ * เลขา in LINE does.
  */
 export function PushPanel({ account, settings, pro, paid, wht50, onChange, onUpgrade }: Props) {
   const push = usePush(account);
@@ -61,9 +67,13 @@ export function PushPanel({ account, settings, pro, paid, wht50, onChange, onUpg
     catch (failure) { setTest((failure as Error).message); }
   };
 
+  const time = deliveryTime(settings);
   const items: { text: string; need: 'Plus' | 'Pro' | null }[] = [
     { text: tr("วันส่งงานและวันรับเงิน บนเครื่องนี้ ช่วงเช้า"), need: null },
-    { text: tr("เครดิตเทอมและวันส่งงาน ทางอีเมลและ LINE ประมาณ 08:00 น."), need: paid ? null : 'Plus' },
+    ...(paid ? [
+      { text: tr("เครดิตเทอม ทางอีเมลและ LINE ประมาณ 08:00 น."), need: null },
+      { text: time === MORNING_TIME ? tr("วันส่งงาน ทางอีเมลและ LINE ประมาณ 08:00 น.") : tr("วันส่งงาน ทางอีเมลและ LINE เวลา {0}", timeLabel(time)), need: null },
+    ] : [{ text: tr("เครดิตเทอมและวันส่งงาน ทางอีเมลและ LINE ประมาณ 08:00 น."), need: 'Plus' as const }]),
     { text: tr("สรุปการเงินรายเดือน ทุกวันที่ 1"), need: pro ? null : 'Pro' },
     ...(wht50 ? [{ text: tr("งานที่ยังรอใบ 50 ทวิ ทาง LINE ทุกวันที่ 1"), need: pro ? null : 'Pro' as const }] : []),
   ];
@@ -85,6 +95,16 @@ export function PushPanel({ account, settings, pro, paid, wht50, onChange, onUpg
       <ul className="push-items">
         {mine.map(item => <li key={item.text}><span>{item.text}</span></li>)}
       </ul>
+      {paid && (
+        <div className="push-time">
+          <label htmlFor="push-delivery-time">{tr("เวลาเตือนส่งงาน")}</label>
+          <select id="push-delivery-time" className="push-time-select" value={time}
+            onChange={event => { setTest('idle'); onChange({ deliveryReminderTime: event.target.value, deliveryReminderEnabled: true }); }}>
+            {DELIVERY_TIMES.map(option => <option key={option} value={option}>{timeLabel(option)}</option>)}
+          </select>
+          <p className="push-note">{tr("บอกเลขาใน LINE ก็ได้ เช่น “เตือนส่งงานตอน 1 ทุ่ม”")}</p>
+        </div>
+      )}
       {push.error !== null && <p role="alert" className="push-note is-red">{push.error || tr("เปิดการแจ้งเตือนไม่สำเร็จ กรุณาลองอีกครั้ง")}</p>}
       {push.status !== 'loading' && !deviceCounts && <PushHelp status={push.status} />}
       {push.status === 'on' && (

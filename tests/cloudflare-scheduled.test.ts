@@ -11,7 +11,7 @@ const MONTHLY_JOBS = ['/api/send-monthly-report'];
 const PROFIT = '2 1-10 1-3 * *';
 // 2026-11-03: the 50 ทวิ reminder is on by default, so it left the monthly report's invocation for one of its own beside
 // the light AI credit check (08:05 daily), hourly to 17:05 on the 1st–3rd.
-const CREDIT = '5,20,35,50 1-10 * * *';
+const CREDIT = '0,5,15,20,30,35,45,50 * * * *';
 const CREDIT_AND_WHT50 = ['/api/check-ai-credit', '/api/send-wht50-reminder'];
 // 2026-12-02: the morning web notification from 09:00; this trigger runs every quarter hour for it.
 const PUSH = '/api/send-push-reminders';
@@ -76,6 +76,22 @@ test('five triggers: the digest, the AI credit check with the 50 ทวิ remin
   assert.throws(() => scheduledPaths('0 1 * * *', Number.NaN), /Invalid scheduled event time/);
   assert.deepEqual(scheduledPaths('0 1 1 * *', Date.parse('2026-11-01T01:00:00Z')), [], 'A retired trigger runs nothing');
   assert.deepEqual(scheduledPaths('5 1 * * *', Date.parse('2026-11-01T01:05:00Z')), [], 'The old 08:05 trigger runs nothing');
+});
+
+// 2026-12-11: เตือนส่งงาน at the time the person chose (owner: "ไม่จำเป็นต้องแจ้ง 8 โมงเช้า"). The quarter-hour trigger runs all
+// day; on the hour and at :15, :30 and :45 it runs the delivery reminders alone, and the :05/:20/:35/:50 runs do what they
+// did between 08:05 and 17:50 Bangkok and nothing outside it.
+test('every quarter hour of the day has a delivery reminder run of its own; the other quarter-hour jobs keep their hours', () => {
+  const DELIVERY = ['/api/send-delivery-reminders'];
+  for (const date of ['2026-11-01', '2026-12-11'])
+    for (let hour = 0; hour < 24; hour += 1)
+      for (const minute of ['00', '15', '30', '45'])
+        assert.deepEqual(scheduledPaths(CREDIT, Date.parse(`${date}T${String(hour).padStart(2, '0')}:${minute}:00Z`)), DELIVERY);
+  for (const hour of ['00', '11', '15', '17', '23'])
+    for (const minute of ['05', '20', '35', '50'])
+      for (const date of ['2026-11-01', '2026-12-11']) assert.deepEqual(scheduledPaths(CREDIT, Date.parse(`${date}T${hour}:${minute}:00Z`)), []);
+  // 08:00 Bangkok: the morning reminder and the delivery reminders are two triggers, two invocations.
+  assert.deepEqual(['0 1 * * *', CREDIT].flatMap(cron => scheduledPaths(cron, Date.parse('2026-12-11T01:00:00Z'))), ['/api/send-overdue-digest', '/api/send-delivery-reminders']);
 });
 
 test('uncertain delivery and account-reminder failures fail scheduled executions', async () => {

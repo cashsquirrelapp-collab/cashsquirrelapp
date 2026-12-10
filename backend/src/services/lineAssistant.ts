@@ -43,6 +43,7 @@ import { checkLinkedAccountWriteAccess } from './linkedAccountAccess.js';
 import { decodeDueAction, handleDueAction, handleDuePartialText } from './lineDuePayments.js';
 import { handleDueDraftText } from './lineCollectionDraft.js';
 import { decodeDeliverAction, handleDeliverAction } from './lineDeliveryActions.js';
+import { handleDeliveryTimeText } from './lineDeliveryTime.js';
 import { decodeWht50Action, handleWht50Action } from './lineWht50Reminders.js';
 import { stagingOwnerAccount } from '../repositories/stagingOwner.js';
 import {
@@ -1231,6 +1232,7 @@ export interface LineAssistantDependencies {
   documentLink?: (ownerId: string, request: NonNullable<ReturnType<typeof parseDocumentLinkRequest>>) => Promise<LineMessage[] | null>;
   handleDueAction?: typeof handleDueAction;
   handleDeliverAction?: typeof handleDeliverAction;
+  handleDeliveryTimeText?: (user: UserRow, text: string) => Promise<LineMessage | null>;
   handleWht50Action?: typeof handleWht50Action;
   handleDuePartialText?: typeof handleDuePartialText;
   /** Whether a not-yet-launched area (document vault, 50 ทวิ) is open to this account in LINE; tests replace it. */
@@ -1625,6 +1627,10 @@ async function handleAssistantMessageInner(
   // The payment reminder asked for under "ยังไม่ได้" (owner, 2026-11-27): written from the saved job, no model.
   const dueDraft = handleDueDraftText(user, trimmed);
   if (dueDraft) return dueDraft;
+  // เวลาเตือนส่งงาน (owner, 2026-12-11: "สามารถบอกน้องใน LINE"): "เตือนส่งงานตอน 1 ทุ่ม" is saved by rules, no model
+  // (lineDeliveryTime.ts); anything about one job or turning it off goes on to เลขา.
+  const deliveryTimeAnswer = await (dependencies.handleDeliveryTimeText ?? handleDeliveryTimeText)(user, trimmed);
+  if (deliveryTimeAnswer) return deliveryTimeAnswer;
   // The answer to a money-in slip's question ("เงินเข้า ฿… เป็นรายรับของอะไรครับ", ai/slipIncomeAnswer.ts) goes straight to
   // เลขา's turn, where code saves it with no model: never read as a new draft or a pasted record first.
   const slipAsk = activeSlipIncome((user.notif_settings as Record<string, unknown> | undefined)?.[SLIP_INCOME_KEY]);

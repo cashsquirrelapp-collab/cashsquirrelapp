@@ -11,6 +11,12 @@ export const push: Record<string, string> = {
   'ปิดทั้งหมด': 'Turn all off',
   'วันส่งงานและวันรับเงิน บนเครื่องนี้ ช่วงเช้า': 'Delivery and payment dates on this device, in the morning',
   'เครดิตเทอมและวันส่งงาน ทางอีเมลและ LINE ประมาณ 08:00 น.': 'Credit terms and delivery dates by email and LINE, about 08:00',
+  // เวลาเตือนส่งงาน (2026-12-11).
+  'เครดิตเทอม ทางอีเมลและ LINE ประมาณ 08:00 น.': 'Credit terms by email and LINE at about 08:00',
+  'วันส่งงาน ทางอีเมลและ LINE ประมาณ 08:00 น.': 'Delivery dates by email and LINE at about 08:00',
+  'วันส่งงาน ทางอีเมลและ LINE เวลา {0}': 'Delivery dates by email and LINE at {0}',
+  'เวลาเตือนส่งงาน': 'Delivery reminder time',
+  'บอกเลขาใน LINE ก็ได้ เช่น “เตือนส่งงานตอน 1 ทุ่ม”': 'You can also tell your assistant in LINE, for example “remind me of deliveries at 7 pm”',
   'สรุปการเงินรายเดือน ทุกวันที่ 1': 'Monthly money summary, on the 1st',
   'งานที่ยังรอใบ 50 ทวิ ทาง LINE ทุกวันที่ 1': 'Jobs still waiting for a 50 Tawi, in LINE on the 1st',
   'บนเครื่องนี้แจ้งทีละรายการ พร้อมชื่อลูกค้าและยอดเงิน': 'This device gets one notification per item, with client names and amounts',

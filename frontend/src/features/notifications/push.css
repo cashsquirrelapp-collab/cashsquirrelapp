@@ -22,6 +22,12 @@
 .push-items.is-locked { color: var(--muted); }
 .push-items.is-locked li::before { background: var(--border); }
 .push-upgrade { justify-self: start; }
+.push-time { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+.push-time label { flex: 1 1 140px; min-width: 0; font-size: 13px; font-weight: 600; line-height: 1.6; color: var(--text); }
+.push-time-select { flex: none; min-height: 40px; min-width: 112px; padding: 0 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--white); font-size: 14px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.push-time-select:focus-visible { outline: 2px solid #E65F2B; outline-offset: 2px; }
+.dark .push-time-select { background: transparent; }
+.push-time .push-note { flex-basis: 100%; }
 .push-link { justify-self: start; min-height: 32px; padding: 0; border: 0; background: none; font-size: 12.5px; font-weight: 600; line-height: 1.6; color: #C24A16; text-align: left; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .dark .push-link { color: #FFA473; }
 .push-link:disabled { opacity: 0.6; cursor: default; }

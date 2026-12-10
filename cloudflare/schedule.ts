@@ -28,7 +28,12 @@
 // five-past trigger runs every quarter hour since then (still one trigger of the five), and the added runs do nothing but
 // notify: 09:05–17:50 on the 4th–31st; on the 1st–3rd at :20, :35 and :50 from 09:20, since :05 is the 50 ทวิ
 // reminder's. Each run keeps to its own request budget.
-export const CRONS = ['0 1 * * *', '5,20,35,50 1-10 * * *', '0 1-10 1-3 * *', '2 1-10 1-3 * *', '0 2 * * *'] as const;
+// เตือนส่งงาน at the person's own time (owner, 2026-12-11; handlers/send-delivery-reminders.ts) needs every quarter hour of
+// the day, so that trigger now runs all day and also on the hour and at :15, :30 and :45: those runs send the delivery
+// reminders alone, at the very time chosen. The :05, :20, :35 and :50 runs keep their jobs, still only 08:05–17:50 Bangkok
+// (01:00–10:59 UTC, where the Bangkok date agrees with the UTC date); outside those hours they do nothing.
+export const QUARTER_HOURS = '0,5,15,20,30,35,45,50 * * * *';
+export const CRONS = ['0 1 * * *', QUARTER_HOURS, '0 1-10 1-3 * *', '2 1-10 1-3 * *', '0 2 * * *'] as const;
 const MONTHLY_DAYS = 3;
 
 export function scheduledPaths(cron: string, scheduledTime: number): string[] {
@@ -38,8 +43,10 @@ export function scheduledPaths(cron: string, scheduledTime: number): string[] {
   if (!Number.isFinite(scheduledAt.getTime())) throw new Error('Invalid scheduled event time');
   switch (cron) {
     case '0 1 * * *': return ['/api/send-overdue-digest'];
-    case '5,20,35,50 1-10 * * *': {
+    case QUARTER_HOURS: {
       const hour = scheduledAt.getUTCHours(), fivePast = scheduledAt.getUTCMinutes() === 5, monthStart = scheduledAt.getUTCDate() <= MONTHLY_DAYS;
+      if (scheduledAt.getUTCMinutes() % 15 === 0) return ['/api/send-delivery-reminders'];
+      if (hour < 1 || hour > 10) return [];
       // The 50 ทวิ reminder's run keeps its invocation to itself and the jobs named with it.
       const push = hour >= 2 && !(monthStart && fivePast) ? ['/api/send-push-reminders'] : [];
       // 08:20 had nothing to do: the LINE pictures left without ยืนยัน for a day leave the vault here, with the run to itself.

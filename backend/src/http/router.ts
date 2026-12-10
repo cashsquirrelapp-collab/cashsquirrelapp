@@ -60,6 +60,7 @@ import lineLogin from '../handlers/line-login.js';
 import quoteApproval from '../handlers/quote-approval.js';
 import push from '../handlers/push.js';
 import pushReminders from '../handlers/send-push-reminders.js';
+import deliveryReminders from '../handlers/send-delivery-reminders.js';
 const routes:Record<string,Handler>={auth,data,groups,profile,account,billing,'recover-account':recoverAccount,'close-expired-accounts':closeExpiredAccounts,'admin-users':adminUsers,'admin-analytics':adminAnalytics,'confirm-email':confirmEmail,'usage-analytics':usageAnalytics,vault,'vault-upload':vaultUpload,'vault-file':vaultFile,'download-report':download,'line-session':lineSession,'liff-config':liffConfig,'liff-submit':liffSubmit,'line-link-code':lineLink,'line-signup':lineSignup,'line-handoff':lineHandoff,'line-webhook':lineWebhook,notify,'password-reset-email':reset,'password-reset-line':reset,'send-monthly-report':report,'send-overdue-digest':digest,'send-admin-profit-report':adminProfitReport,'advance-card-renewals':advanceCardRenewals,'setup-line-richmenu':setup,'stripe-webhook':stripe};
 /** The largest JSON body each route takes; most need very little. quote-approval carries the client's drawn signature
  * (a PNG up to QUOTE_SIGNATURE_MAX characters; 16 KB refused real signatures on 2026-11-22). */
@@ -100,6 +101,7 @@ routes.google = google;
 // Web notifications: turning a device on or off, and the morning send (owner, 2026-12-02).
 routes.push = push;
 routes['send-push-reminders'] = pushReminders;
+routes['send-delivery-reminders'] = deliveryReminders;
 routes['google/callback'] = googleCallback;
 // An account made in LINE adds an email and a password for the website (owner, 2026-11-14).
 routes['account-email'] = accountEmail;
