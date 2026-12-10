@@ -2,6 +2,7 @@ import type { Job } from '../../../shared/types.js';
 import { jobNetReceivable, roundMoney } from '../../../shared/wht.js';
 import type { LineMessage } from './line.js';
 import { duePaymentDependencies, type DuePaymentDependencies } from './lineDuePayments.js';
+import { remindersAllowedFor } from './reminderPlan.js';
 
 // ส่งแล้ว / ยังไม่ส่ง under each เตือนส่งงาน message (owner, 2026-11-15: "ส่งแล้วก็แค่ให้กูทักไปบอกมึงให้มึงเปลี่ยนให้ หรือแบบว่าให้มี
 // ปุ่มกดยืนยัน"). ส่งแล้ว does what the Jobs page's ส่งงานแล้ว does (JobsTab markPosted): the job is delivered on its own
@@ -36,10 +37,22 @@ export function applyDelivered(job: Job, nowIso: string): Job | Refused {
 const baht = (amount: number) => `฿${amount.toLocaleString('th-TH', { minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2 })}`;
 const text = (value: string): LineMessage => ({ type: 'text', text: value });
 
-/** What a ส่งแล้ว / ยังไม่ส่ง button did, as เลขา's short reply. */
-export async function handleDeliverAction(user: { user_id: string }, action: DeliverAction, deps: DuePaymentDependencies = duePaymentDependencies): Promise<LineMessage> {
+/** Whether the account gets the 08:00 reminders (Plus, Pro, the trial); unknown: no (nothing promised). */
+export interface DeliverDependencies extends DuePaymentDependencies { remindersAllowed?(userId: string): Promise<boolean> }
+const deliverDependencies: DeliverDependencies = { ...duePaymentDependencies, remindersAllowed: remindersAllowedFor };
+const morningReminders = (deps: DeliverDependencies, userId: string) =>
+  (deps.remindersAllowed ? deps.remindersAllowed(userId).catch(() => false) : Promise.resolve(false));
+
+/** What a ส่งแล้ว / ยังไม่ส่ง button did, as เลขา's short reply. The buttons also come under a timed job reminder, which a
+ *  Free account gets too (shared/jobReminders.ts), so the 08:00 delivery and payment-day reminders are promised only to
+ *  the accounts that get them (owner, 2026-12-11: fix the Free replies). */
+export async function handleDeliverAction(user: { user_id: string }, action: DeliverAction, deps: DeliverDependencies = deliverDependencies): Promise<LineMessage> {
   if (action.jobId.startsWith('demo-')) return text('นี่คือแจ้งเตือนตัวอย่างครับ ในแจ้งเตือนจริง ปุ่มนี้จะเปลี่ยนงานเป็นส่งแล้วให้ทันที');
-  if (action.kind === 'later') return text('รับทราบครับ ถ้ายังไม่ได้ส่ง พรุ่งนี้ 08:00 ผมจะเตือนอีกครั้ง');
+  if (action.kind === 'later') {
+    return text(await morningReminders(deps, user.user_id)
+      ? 'รับทราบครับ ถ้ายังไม่ได้ส่ง พรุ่งนี้ 08:00 ผมจะเตือนอีกครั้ง'
+      : 'รับทราบครับ ส่งเสร็จเมื่อไหร่ บอกผมใน LINE หรือเปลี่ยนเป็นส่งแล้วในแอปได้เลยครับ');
+  }
   const nowIso = deps.now().toISOString();
   for (let attempt = 0; attempt < 2; attempt++) {
     const row = await deps.loadJob(user.user_id, action.jobId);
@@ -48,7 +61,9 @@ export async function handleDeliverAction(user: { user_id: string }, action: Del
     const result = applyDelivered(row.data, nowIso);
     if ('error' in result) return text(`"${name}" เปลี่ยนเป็นส่งแล้วไว้ก่อนแล้วครับ`);
     if (await deps.saveJob(user.user_id, action.jobId, row.version, result)) {
-      return text(`เรียบร้อยครับ เปลี่ยน "${name}" เป็นส่งแล้ว${result.pending > 0 ? `\nยอดรอรับ ${baht(result.pending)} ถึงวันรับเงินแล้วผมจะเตือนให้ครับ` : ''}`);
+      if (result.pending <= 0) return text(`เรียบร้อยครับ เปลี่ยน "${name}" เป็นส่งแล้ว`);
+      const promise = await morningReminders(deps, user.user_id) ? 'ถึงวันรับเงินแล้วผมจะเตือนให้ครับ' : 'ดูวันรับเงินได้ในแอปครับ';
+      return text(`เรียบร้อยครับ เปลี่ยน "${name}" เป็นส่งแล้ว\nยอดรอรับ ${baht(result.pending)} ${promise}`);
     }
   }
   return text('งานนี้เพิ่งถูกแก้จากอีกเครื่องครับ กรุณากดอีกครั้ง หรือเปลี่ยนในแอป');

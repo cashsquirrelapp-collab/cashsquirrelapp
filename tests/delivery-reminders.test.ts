@@ -100,15 +100,26 @@ test('ส่งแล้ว marks the job delivered as the Jobs page does; ย�
   const deps = {
     async loadJob() { return { data: working as never, version }; },
     async saveJob(_u: string, _id: string, v: number, data: unknown) { if (v !== 4) { version = 4; return false; } saved.push(data); return true; },
-    today: () => '2026-11-16', now: () => new Date('2026-11-16T01:00:00Z'),
+    today: () => '2026-11-16', now: () => new Date('2026-11-16T01:00:00Z'), remindersAllowed: async () => true,
   };
   const reply = await handleDeliverAction({ user_id: 'u1' }, { kind: 'done', jobId: 'job-1' }, deps as never) as { text: string };
   assert.equal(reply.text, 'เรียบร้อยครับ เปลี่ยน "ถ่ายภาพเมนูใหม่" เป็นส่งแล้ว\nยอดรอรับ ฿9,700 ถึงวันรับเงินแล้วผมจะเตือนให้ครับ');
   assert.equal(saved.length, 1, 'saved on the second try, after another device saved first');
-  const untouched = { async loadJob() { throw new Error('nothing is read'); }, async saveJob() { throw new Error('nothing is saved'); }, today: () => '', now: () => new Date() };
+  const untouched = { async loadJob() { throw new Error('nothing is read'); }, async saveJob() { throw new Error('nothing is saved'); }, today: () => '', now: () => new Date(), remindersAllowed: async () => true };
   assert.match((await handleDeliverAction({ user_id: 'u1' }, { kind: 'later', jobId: 'job-1' }, untouched as never) as { text: string }).text, /พรุ่งนี้ 08:00 ผมจะเตือนอีกครั้ง/);
   assert.match((await handleDeliverAction({ user_id: 'u1' }, { kind: 'done', jobId: 'demo-late' }, untouched as never) as { text: string }).text, /แจ้งเตือนตัวอย่าง/);
   const already = { ...deps, async loadJob() { return { data: { ...working, isPosted: true } as never, version: 1 }; } };
+  // A Free account (its buttons come under a timed job reminder): no 08:00 promise, and none when the plan cannot be read.
+  const free = { ...untouched, remindersAllowed: async () => false };
+  assert.equal((await handleDeliverAction({ user_id: 'u1' }, { kind: 'later', jobId: 'job-1' }, free as never) as { text: string }).text,
+    'รับทราบครับ ส่งเสร็จเมื่อไหร่ บอกผมใน LINE หรือเปลี่ยนเป็นส่งแล้วในแอปได้เลยครับ');
+  const unreadable = { ...untouched, remindersAllowed: async () => { throw new Error('down'); } };
+  assert.doesNotMatch((await handleDeliverAction({ user_id: 'u1' }, { kind: 'later', jobId: 'job-1' }, unreadable as never) as { text: string }).text, /08:00/);
+  let freeVersion = 3;
+  const freeDone = { ...deps, remindersAllowed: async () => false, async loadJob() { return { data: working as never, version: freeVersion }; },
+    async saveJob(_u: string, _id: string, v: number) { freeVersion = v; return true; } };
+  assert.equal((await handleDeliverAction({ user_id: 'u1' }, { kind: 'done', jobId: 'job-1' }, freeDone as never) as { text: string }).text,
+    'เรียบร้อยครับ เปลี่ยน "ถ่ายภาพเมนูใหม่" เป็นส่งแล้ว\nยอดรอรับ ฿9,700 ดูวันรับเงินได้ในแอปครับ');
   assert.equal((await handleDeliverAction({ user_id: 'u1' }, { kind: 'done', jobId: 'job-1' }, already as never) as { text: string }).text, '"ถ่ายภาพเมนูใหม่" เปลี่ยนเป็นส่งแล้วไว้ก่อนแล้วครับ');
 });
 
