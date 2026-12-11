@@ -1,3 +1,4 @@
+import { feedbackStep, feedbackWaiting } from '../../../shared/lineFeedback.js';
 import { stagingLineAllowed } from '../security/staging.js';
 import { readRawBody } from '../http/guard.js';
 import { rateLimit, challengeHash } from '../security/rateLimit.js';
@@ -78,6 +79,9 @@ export function lineEventCommand(event: LineEvent): string | null {
     if (/^monthgoal:(split|skip):\d{4}-\d{2}$/.test(data)) return data;
     // ย้ายจาก Excel / Google Sheets / ไม่มี on the start-steps card (services/lineStartSteps.ts).
     if (/^start:old:(excel|sheets|none)$/.test(data)) return data;
+    // ไม่ต้องทักนะ / ทักได้นะ (services/lineReengage.ts) and เสนอฟีเจอร์ / ยกเลิก (services/lineFeedback.ts). Without this
+    // line LINE's tap reached nobody: the stop under เลขาทักก่อน and the broadcasts did nothing (found 2026-12-11).
+    if (/^(reengage:(off|on)|feedback:(ask|cancel))$/.test(data)) return data;
     // ยืนยัน / ยกเลิก on a เลขากระรอก confirmation card.
     const ai = /^ai:(confirm|cancel):(p_[0-9a-f-]{36})$/.exec(data);
     if (ai) return `${ai[1] === 'confirm' ? 'ยืนยัน' : 'ยกเลิก'}รายการเลขา ${ai[2]}`;
@@ -388,6 +392,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if ((event.type === 'postback' && /^reengage:(off|on)$/.test(messageText)) || stopAsking) {
           const answer = await (await import('../services/lineReengage.js')).handleReengageTap(lineUserId, stopAsking ? 'reengage:off' : messageText);
           if (answer) { await send([answer]); await complete(); return; }
+        }
+        // เสนอฟีเจอร์ (owner, 2026-12-11: "อยากให้เพิ่มอะไรอีกสามารถบอกได้ ... ผ่านไลน์ ... แล้วก็ส่งมาให้กู"): the tap, the typed
+        // words, or the message after the tap goes to the แจ้งปัญหา inbox and the admins' alert. Rules only, no model.
+        if (linkedContext && (event.type === 'postback' ? /^feedback:/.test(messageText) : event.message?.type === 'text')) {
+          const context = await linkedContext;
+          const settings = context.user.status === 'fulfilled' ? context.user.value?.notif_settings as Record<string, unknown> | undefined : undefined;
+          const step = feedbackStep({ postback: event.type === 'postback' ? messageText : null, text: event.type === 'message' ? messageText : null, waiting: feedbackWaiting(settings) });
+          if (step) {
+            const answer = await (await import('../services/lineFeedback.js')).answerLineFeedback(step, context);
+            if (answer) { await send([answer]); await complete(); return; }
+          }
         }
         // A tap on a welcome question or on ไว้ก่อน (owner, 2026-11-13: asked one at a time in the chat, never twice).
         if (event.type === 'postback' && /^(ask:|nudge:)/.test(messageText)) {

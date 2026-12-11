@@ -17,6 +17,8 @@ export interface FeedbackAlert {
   category?: FeedbackCategory;
   /** Written from an admin account: the inbox files it under ตอบแล้ว, not รอตอบ (the database's rule). */
   fromAdmin: boolean;
+  /** Sent from เสนอฟีเจอร์ in LINE (services/lineFeedback.ts), not the app's chat. */
+  viaLine?: boolean;
   now?: Date;
 }
 
@@ -24,7 +26,7 @@ export function feedbackAlertText(alert: FeedbackAlert, origin: string): string 
   const said = alert.body.replace(/\s+/g, ' ').trim();
   const preview = said.length > PREVIEW ? `${said.slice(0, PREVIEW)}…` : said;
   return [
-    alert.action === 'create' ? `แจ้งปัญหา · เรื่องใหม่${alert.category ? ` (${CATEGORY[alert.category]})` : ''}` : 'แจ้งปัญหา · ผู้ใช้ตอบกลับในเรื่องเดิม',
+    alert.action === 'create' ? `แจ้งปัญหา · เรื่องใหม่${alert.category ? ` (${CATEGORY[alert.category]})` : ''}${alert.viaLine ? ' · ส่งทาง LINE' : ''}` : 'แจ้งปัญหา · ผู้ใช้ตอบกลับในเรื่องเดิม',
     `“${preview}”`,
     alert.fromAdmin ? 'ส่งจากบัญชีแอดมิน จึงอยู่ในกล่อง ตอบแล้ว' : 'อ่านและตอบได้ที่ แอดมิน › ข้อความจากผู้ใช้ › รอตอบ',
     `${origin}/adminDashboard?view=feedback`,

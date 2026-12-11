@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { FEEDBACK_ASK } from '../../../shared/lineFeedback.js';
 import { REENGAGE_OFF } from '../../../shared/reengage.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { HttpError, withGuard } from '../http/guard.js';
@@ -42,6 +43,8 @@ function broadcastTaps(): LineQuickReply {
   return { items: [
     { type: 'action', action: { type: 'message', label: 'ส่งสลิป', text: 'ส่งสลิป' } },
     { type: 'action', action: { type: 'message', label: 'จดรายการ', text: 'บันทึก' } },
+    // เสนอฟีเจอร์ (owner, 2026-12-11): the next message typed goes to the แจ้งปัญหา inbox (services/lineFeedback.ts).
+    { type: 'action', action: { type: 'postback', label: 'เสนอฟีเจอร์', data: FEEDBACK_ASK, displayText: 'อยากเสนอฟีเจอร์' } },
     { type: 'action', action: { type: 'postback', label: 'ไม่ต้องทักนะ', data: REENGAGE_OFF, displayText: 'ไม่ต้องทักมาก่อนนะ' } },
   ] };
 }
