@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { noRadar } from './radarVisit';
 import { textOverlapIssues } from './textOverlap';
 
@@ -862,15 +862,25 @@ test('computers: คลังเอกสาร — เลือก puts a box o
 const sampleMobile = '081-234-5678';
 const billAmount = 15600; // 12,000 + 2 × 1,500, plus 7% VAT, less 3% withheld on 15,000
 
-/** Reads the QR an <svg> draws (one square per "M x y h1v1h-1z") back into its text. */
-async function qrText(path: string): Promise<string | null> {
-  const { default: jsQR } = await import('jsqr');
-  const squares = [...path.matchAll(/M(\d+) (\d+)h1v1h-1z/g)].map(match => [Number(match[1]), Number(match[2])]);
-  const cells = Math.max(...squares.flat()) + 3;
-  const scale = 4; const side = cells * scale;
-  const pixels = new Uint8ClampedArray(side * side * 4).fill(255);
-  for (const [col, row] of squares) for (let y = row * scale; y < (row + 1) * scale; y += 1) for (let x = col * scale; x < (col + 1) * scale; x += 1) pixels.fill(0, (y * side + x) * 4, (y * side + x) * 4 + 3);
-  return jsQR(pixels, side, side)?.data ?? null;
+/** Reads a QR back into its text the way a camera would: the picture drawn on a canvas in a blank page, then jsQR. */
+async function scanned(page: Page, picture: { svg?: Locator; png?: Buffer }): Promise<string | null> {
+  const source = picture.svg
+    ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(await picture.svg.evaluate(node => new XMLSerializer().serializeToString(node)))
+    : 'data:image/png;base64,' + picture.png!.toString('base64');
+  const scratch = await page.context().newPage();
+  try {
+    await scratch.setContent('<!doctype html><body></body>');
+    await scratch.addScriptTag({ path: 'node_modules/jsqr/dist/jsQR.js' });
+    return await scratch.evaluate(async src => {
+      const image = new Image(); image.src = src; await image.decode();
+      const width = 520, height = Math.round(image.height * width / image.width), pad = 24;
+      const canvas = document.createElement('canvas'); canvas.width = width + pad * 2; canvas.height = height + pad * 2;
+      const context = canvas.getContext('2d')!;
+      context.fillStyle = '#fff'; context.fillRect(0, 0, canvas.width, canvas.height); context.drawImage(image, pad, pad, width, height);
+      const read = (window as unknown as { jsQR: (data: Uint8ClampedArray, w: number, h: number) => { data: string } | null }).jsQR;
+      return read(context.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height)?.data ?? null;
+    }, source);
+  } finally { await scratch.close(); }
 }
 
 test('phones: the business profile takes a PromptPay number, says whether it works, and saves it', async ({ page }) => {
@@ -910,7 +920,7 @@ test('computers: ข้อมูลผู้ออกเอกสาร takes a 
   const qr = page.getByTestId('document-promptpay').first();
   await expect(qr).toBeVisible();
   await expect(qr).toContainText('สแกนจ่ายด้วยพร้อมเพย์');
-  const text = await qrText(await qr.locator('path').getAttribute('d') ?? '');
+  const text = await scanned(page, { svg: qr.locator('svg') });
   expect(text).toContain('01130066812345678');
   expect(text).toContain(`5408${billAmount}.00`);
   await qr.scrollIntoViewIfNeeded();
@@ -928,14 +938,21 @@ for (const device of [{ name: 'phone', width: 390, height: 844 }, { name: 'compu
     await expect(card).toContainText('฿15,600.00');
     await expect(card).toContainText('สตูดิโอกระรอก');
     await expect(card).toContainText('081-xxx-5678');
-    const text = await qrText(await card.locator('svg.qa-pay-qr path').getAttribute('d') ?? '');
+    await expect(card).toContainText('INV-2026-006');
+    const text = await scanned(page, { svg: card.locator('svg.qa-pay-qr') });
     expect(text).toMatch(/^000201010212/);
     expect(text).toContain(`5408${billAmount}.00`);
     // The paper below carries the same QR.
-    await expect(page.locator('.qa-paper').getByTestId('document-promptpay')).toBeVisible();
+    expect(await scanned(page, { svg: page.locator('.qa-paper').getByTestId('document-promptpay').locator('svg') })).toBe(text);
+    // The picture to keep scans to the same payment.
     const download = page.waitForEvent('download');
     await card.getByRole('button', { name: 'บันทึกรูป QR' }).click();
-    expect((await download).suggestedFilename()).toBe('QR-INV-2026-006.png');
+    const saved = await download;
+    expect(saved.suggestedFilename()).toBe('QR-INV-2026-006.png');
+    const { readFile } = await import('node:fs/promises');
+    const png = await readFile((await saved.path())!);
+    expect(await scanned(page, { png })).toBe(text);
+    if (process.env.SHOT_DIR) await saved.saveAs(`${process.env.SHOT_DIR}/promptpay-picture.png`);
     await page.waitForTimeout(300);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     const cardText = await card.innerText();

@@ -2,21 +2,33 @@ import React, { useMemo } from 'react';
 import { maskedPromptPay, promptPayOf, promptPayPayload, readPromptPay, type PromptPayTarget } from '../../../../shared/promptPay';
 import { tr } from '../../i18n/tr';
 import type { Invoice } from '../../../../shared/types';
-import { billPromptPay, qrSquares } from './billPromptPay';
+import { billPromptPay, qrDrawing } from './billPromptPay';
+import { LOGO_MARK } from '../../components/brand/logoMark';
 
 export { billPromptPay };
 
-// The PromptPay QR drawn as plain SVG squares (shared/promptPay.ts makes the text inside it). One path, no image
-// requests, so it prints, turns into a PDF and is photographed for LINE exactly like the rest of the document.
+// The PromptPay QR as inline SVG (shared/promptPay.ts makes the text inside it; billPromptPay.ts the shapes). Paths
+// only, no image requests, so it prints, turns into a PDF and is photographed for LINE exactly like the rest of the page.
+const INK = '#1C1917';
+const ORANGE = '#E65F2B';
 
-export function PromptPayQr({ target, amount, size, className, title }: { target: PromptPayTarget; amount: number; size: number; className?: string; title: string }) {
-  const { size: cells, path } = useMemo(() => qrSquares(promptPayPayload(target, amount)), [target.kind, target.value, amount]);
+export function PromptPayQr({ target, amount, size, margin, className, title }: { target: PromptPayTarget; amount: number; size: number; margin?: number; className?: string; title: string }) {
+  const drawing = useMemo(() => qrDrawing(promptPayPayload(target, amount), margin), [target.kind, target.value, amount, margin]);
+  const { mark } = drawing;
   return (
-    <svg className={className} width={size} height={size} viewBox={`0 0 ${cells} ${cells}`} role="img" aria-label={title} shapeRendering="crispEdges">
-      <rect width={cells} height={cells} fill="#fff" />
-      <path d={path} fill="#000" />
+    <svg className={className} width={size} height={size} viewBox={`0 0 ${drawing.size} ${drawing.size}`} role="img" aria-label={title}>
+      <rect width={drawing.size} height={drawing.size} fill="#fff" />
+      <path d={drawing.modules} fill={INK} />
+      <path d={drawing.eyes} fill={INK} fillRule="evenodd" />
+      <path d={drawing.badge} fill={ORANGE} />
+      <path d={LOGO_MARK} fill="#fff" fillRule="evenodd" transform={`translate(${mark.x} ${mark.y}) scale(${mark.scale})`} />
     </svg>
   );
+}
+
+/** The brand mark on its own, orange, for the heading above a QR. */
+export function PromptPayMark({ size }: { size: number }) {
+  return <svg width={size} height={size} viewBox="0 0 1000 1000" aria-hidden="true" focusable="false"><path d={LOGO_MARK} fill={ORANGE} fillRule="evenodd" /></svg>;
 }
 
 /** The line under the PromptPay field: whether the number makes a QR, which number a bill will use, or what to type. */
@@ -47,26 +59,41 @@ export function PromptPayHintText({ issuer }: { issuer: Parameters<typeof prompt
   return <span className={hint.tone === 'error' ? 'text-[#C43A3A] dark:text-[#F19A9A]' : 'text-brand-muted'} role={hint.tone === 'error' ? 'alert' : undefined} data-testid="promptpay-hint"><HintWords hint={hint} /></span>;
 }
 
-/** The QR as a picture to keep (PNG): the QR big enough to scan from a photo, with the amount, the account name and the
- * bill number under it, so the client can pick it in their bank app and still see what it pays. */
+/** The QR as a picture to keep (PNG), laid out like the card on the client's page: the mark and title, the QR big
+ * enough to scan from a photo, the amount, who it pays and the bill number, so the client can pick it in their bank
+ * app and still see what it pays. */
 export async function promptPayPicture(bill: { target: PromptPayTarget; amount: number }, words: { title: string; amount: string; payee: string; document: string }): Promise<Blob> {
-  const { size, path } = qrSquares(promptPayPayload(bill.target, bill.amount), 3);
-  const cell = Math.floor(640 / size);
-  const qrSide = cell * size;
-  const width = qrSide + 96;
-  const height = qrSide + 300;
+  const drawing = qrDrawing(promptPayPayload(bill.target, bill.amount));
+  const font = '"IBM Plex Sans Thai", "Noto Sans Thai", sans-serif';
+  await Promise.all([`600 32px ${font}`, `700 64px ${font}`, `500 28px ${font}`].map(spec => document.fonts?.load(spec).catch(() => undefined)));
+  const width = 720, side = 600, left = (width - side) / 2, qrTop = 128;
+  const amountY = qrTop + side + 84, payeeY = amountY + 54, ruleY = payeeY + 36, documentY = ruleY + 52;
+  const height = documentY + 52;
   const canvas = document.createElement('canvas');
   canvas.width = width; canvas.height = height;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('canvas');
   context.fillStyle = '#FFFFFF'; context.fillRect(0, 0, width, height);
-  const font = '"IBM Plex Sans Thai", "Noto Sans Thai", sans-serif';
-  context.fillStyle = '#1C1917'; context.textAlign = 'center';
-  context.font = `600 34px ${font}`; context.fillText(words.title, width / 2, 70);
-  context.save(); context.translate(48, 104); context.scale(cell, cell); context.fill(new Path2D(path)); context.restore();
-  context.font = `700 40px ${font}`; context.fillText(words.amount, width / 2, 104 + qrSide + 70);
-  context.font = `500 28px ${font}`; context.fillStyle = '#57534E';
-  context.fillText(words.payee, width / 2, 104 + qrSide + 122, width - 48);
-  if (words.document) context.fillText(words.document, width / 2, 104 + qrSide + 166, width - 48);
+  // The mark and the title, centred as one line.
+  context.font = `600 32px ${font}`;
+  const markSide = 40, gap = 14;
+  const titleWidth = context.measureText(words.title).width;
+  const lineLeft = (width - markSide - gap - titleWidth) / 2;
+  context.save(); context.translate(lineLeft, 46); context.scale(markSide / 1000, markSide / 1000);
+  context.fillStyle = ORANGE; context.fill(new Path2D(LOGO_MARK), 'evenodd'); context.restore();
+  context.fillStyle = INK; context.textAlign = 'left'; context.textBaseline = 'alphabetic';
+  context.fillText(words.title, lineLeft + markSide + gap, 78);
+  // The QR, drawn from the same shapes as the SVG.
+  context.save(); context.translate(left, qrTop); context.scale(side / drawing.size, side / drawing.size);
+  context.fillStyle = INK; context.fill(new Path2D(drawing.modules)); context.fill(new Path2D(drawing.eyes), 'evenodd');
+  context.fillStyle = ORANGE; context.fill(new Path2D(drawing.badge));
+  context.translate(drawing.mark.x, drawing.mark.y); context.scale(drawing.mark.scale, drawing.mark.scale);
+  context.fillStyle = '#FFFFFF'; context.fill(new Path2D(LOGO_MARK), 'evenodd');
+  context.restore();
+  context.textAlign = 'center';
+  context.fillStyle = INK; context.font = `700 64px ${font}`; context.fillText(words.amount, width / 2, amountY, width - 64);
+  context.fillStyle = '#57534E'; context.font = `500 28px ${font}`; context.fillText(words.payee, width / 2, payeeY, width - 64);
+  context.fillStyle = '#EEE9E3'; context.fillRect(left, ruleY, side, 2);
+  if (words.document) { context.fillStyle = '#78716C'; context.font = `500 26px ${font}`; context.fillText(words.document, width / 2, documentY, width - 64); }
   return await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('png')), 'image/png'));
 }

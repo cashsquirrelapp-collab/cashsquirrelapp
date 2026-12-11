@@ -105,8 +105,8 @@ const firstHeadHeight = (invoice: Invoice): number => {
 };
 
 const footerHeight = (invoice: Invoice, meta: DocumentMeta): number => {
-  // A bill with a PromptPay QR has a taller payment row (the QR and its caption).
-  const payment = meta.isQuotation ? 0 : billPromptPay(invoice) ? 112 : 70;
+  // A bill with a PromptPay QR has a taller payment row: the 96px QR and its caption measure 131px, against 54px without.
+  const payment = meta.isQuotation ? 0 : billPromptPay(invoice) ? 148 : 70;
   const remark = 32 + 14 * Math.max(1, lineCount(invoice.note, 90));
   return 118 + payment + remark + 128;
 };
@@ -208,8 +208,8 @@ export const DOCUMENT_CSS = `
 .da4-bankinfo{display:grid;row-gap:4px;line-height:1.35}
 .da4-bankline{display:flex;flex-wrap:wrap;column-gap:18px;row-gap:2px}
 .da4-bankname{color:#57534e}
-.da4-ppqr{display:grid;justify-items:center;row-gap:3px;align-content:start}
-.da4-ppqr svg{display:block;width:78px;height:78px}
+.da4-ppqr{display:grid;justify-items:center;row-gap:4px;align-content:start}
+.da4-ppqr svg{display:block;width:96px;height:96px}
 .da4-ppqr span{font-size:8.5px;font-weight:600;color:#57534e;white-space:nowrap}
 .da4-remark{min-height:26px;font-size:10.5px;white-space:pre-line;word-break:break-word}
 .da4-sig{display:grid;grid-template-columns:repeat(5,1fr);column-gap:8px;font-size:9.5px;text-align:center}
@@ -475,7 +475,7 @@ export const DocumentA4: React.FC<DocumentA4Props> = ({ invoice, print, watermar
                       </div>
                       {promptPay ? (
                         <div className="da4-ppqr" data-testid="document-promptpay">
-                          <PromptPayQr target={promptPay.target} amount={promptPay.amount} size={78} title={tr("QR พร้อมเพย์ {0} บาท", formatMoney(promptPay.amount))} />
+                          <PromptPayQr target={promptPay.target} amount={promptPay.amount} size={96} margin={2} title={tr("QR พร้อมเพย์ {0} บาท", formatMoney(promptPay.amount))} />
                           <span>{tr("สแกนจ่ายด้วยพร้อมเพย์")}</span>
                         </div>
                       ) : <div />}

@@ -4,7 +4,7 @@ import jsQR from 'jsqr';
 import { crc16, maskedPromptPay, promptPayOf, promptPayPayload, readPromptPay, validThaiId } from '../shared/promptPay.js';
 import { applyDocumentBranding, documentIssuerFor, profilePromptPay } from '../shared/documentBranding.js';
 import { validateChanges } from '../shared/validation.js';
-import { billPromptPay, qrSquares } from '../frontend/src/features/invoices/billPromptPay.js';
+import { billPromptPay, qrDrawing } from '../frontend/src/features/invoices/billPromptPay.js';
 import type { Invoice, InvoiceProfile } from '../shared/types.js';
 
 // Made-up numbers only (the repo is public): 081-234-5678 is a sample mobile, 1234567890121 a sample ID whose check digit
@@ -58,16 +58,23 @@ test('the QR text follows the Thai QR payment layout, with the amount when there
   assert.ok(promptPayPayload(readPromptPay('123456789012345')!).includes('0315' + '123456789012345'));
 });
 
-test('the drawn QR reads back as the same text', () => {
+test('the drawn QR reads back as the same text, with the middle left for the logo', () => {
   const text = promptPayPayload(readPromptPay('0812345678')!, 14550);
-  const { size, path } = qrSquares(text, 4);
-  const scale = 4;
-  const side = size * scale;
+  const drawing = qrDrawing(text, 4);
+  const count = drawing.dark.length;
+  assert.equal(drawing.size, count + 8);
+  // The hole for the mark is light, in the middle, and small next to the 30% the code can lose.
+  const middle = Math.floor(count / 2);
+  assert.equal(drawing.dark[middle][middle], false);
+  const hidden = drawing.dark.flat().filter((shown, i) => !shown && Math.abs(Math.floor(i / count) - middle) <= 3 && Math.abs((i % count) - middle) <= 3).length;
+  assert.equal(hidden, 49);
+  assert.ok(drawing.modules.length > 0 && drawing.eyes.length > 0 && drawing.badge.startsWith('M'));
+  const scale = 4, margin = 4, side = (count + margin * 2) * scale;
   const pixels = new Uint8ClampedArray(side * side * 4).fill(255);
-  for (const square of path.matchAll(/M(\d+) (\d+)h1v1h-1z/g)) {
-    const col = Number(square[1]); const row = Number(square[2]);
-    for (let y = row * scale; y < (row + 1) * scale; y += 1) for (let x = col * scale; x < (col + 1) * scale; x += 1) pixels.fill(0, (y * side + x) * 4, (y * side + x) * 4 + 3);
-  }
+  drawing.dark.forEach((cells, row) => cells.forEach((shown, col) => {
+    if (!shown) return;
+    for (let y = (row + margin) * scale; y < (row + margin + 1) * scale; y += 1) for (let x = (col + margin) * scale; x < (col + margin + 1) * scale; x += 1) pixels.fill(0, (y * side + x) * 4, (y * side + x) * 4 + 3);
+  }));
   assert.equal(jsQR(pixels, side, side)?.data, text);
 });
 
