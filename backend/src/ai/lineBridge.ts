@@ -28,6 +28,8 @@ import { KIND_WORDS, type EntryKind } from './batchEntries.js';
 import { entryQuestionMessages, entryReviewMessages } from './lineEntries.js';
 import { createToolbox } from './tools.js';
 import { proposalBaseVersion } from './proposals.js';
+import { asksForTable, lineSheetCard } from '../services/lineSheetCard.js';
+import { loadGoogle } from '../repositories/google.js';
 
 // LINE talks to the same เลขากระรอก as the app: the same Gemini, rules, tools and Krarok Tokens (one pool per
 // account), with answers shaped for LINE (lineFormat.ts). The LINE handler has already checked the account
@@ -58,6 +60,8 @@ export interface LineBridgeDeps {
   /** The Plus / Pro card under an answer, at most once a week (services/lineUpgrade.ts); tests stand in for it. */
   upgradeDue?: (userId: string, now: Date, reason: 'low' | 'weekly') => Promise<boolean>;
   markUpgrade?: (userId: string, now: Date) => Promise<void>;
+  /** The account's Google connection, for the เปิด Google Sheet card (repositories/google.ts); tests stand in for it. */
+  loadGoogle?: typeof loadGoogle;
 }
 
 /** An account without a paid plan: free tokens, a gift, given tokens, or a paid plan that has ended. */
@@ -158,6 +162,14 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
         const base = why === 'detail' ? shapeLineReply(shown, cards, undefined, { focus }).messages : messages;
         messages = [...base.slice(0, 4), confirmAllMessage(groupId, confirms)];
       } catch { console.error('line-assistant: the cards were not grouped'); }
+    }
+    // Asked for a table (owner, 2026-12-11: "ขอตารางค่าใช้จ่าย ... ส่ง Google Sheet ... ที่เป็นไฟล์ของเขา"): the answer stays,
+    // and the person's own sheet comes under it, or the way to make one (services/lineSheetCard.ts).
+    if (!asking && messages.length < 5 && asksForTable(text)) {
+      try {
+        const card = lineSheetCard(await (deps.loadGoogle ?? loadGoogle)(user.user_id));
+        if (card) messages = [...messages, card];
+      } catch { console.error('line-assistant: the sheet card was not added'); }
     }
     if (plansLink) {
       const now = deps.now ?? new Date();
