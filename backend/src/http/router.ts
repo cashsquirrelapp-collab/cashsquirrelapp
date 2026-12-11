@@ -65,9 +65,9 @@ import jobReminders from '../handlers/send-job-reminders.js';
 const routes:Record<string,Handler>={auth,data,groups,profile,account,billing,'recover-account':recoverAccount,'close-expired-accounts':closeExpiredAccounts,'admin-users':adminUsers,'admin-analytics':adminAnalytics,'confirm-email':confirmEmail,'usage-analytics':usageAnalytics,vault,'vault-upload':vaultUpload,'vault-file':vaultFile,'download-report':download,'line-session':lineSession,'liff-config':liffConfig,'liff-submit':liffSubmit,'line-link-code':lineLink,'line-signup':lineSignup,'line-handoff':lineHandoff,'line-webhook':lineWebhook,notify,'password-reset-email':reset,'password-reset-line':reset,'send-monthly-report':report,'send-overdue-digest':digest,'send-admin-profit-report':adminProfitReport,'advance-card-renewals':advanceCardRenewals,'setup-line-richmenu':setup,'stripe-webhook':stripe};
 /** The largest JSON body each route takes; most need very little. quote-approval carries the client's drawn signature
  * (a PNG up to QUOTE_SIGNATURE_MAX characters; 16 KB refused real signatures on 2026-11-22). line-broadcast may carry
- * the owner's picture for LINE (a JPEG up to 1 MB, as base64). */
+ * the owner's pictures for LINE (up to four JPEGs of 1 MB each, as base64). */
 export function bodyLimit(route: string): number {
-  return route==='data'?4*1024*1024:route==='notify'?128*1024:route==='assistant'?12*1024*1024:route==='feedback-public'?3*1024*1024:route==='liff-submit'||route==='line-broadcast'?1536*1024:route==='google'?2560*1024:route==='quote-approval'?300*1024:16*1024;
+  return route==='data'?4*1024*1024:route==='notify'?128*1024:route==='assistant'?12*1024*1024:route==='feedback-public'?3*1024*1024:route==='liff-submit'?1536*1024:route==='line-broadcast'?6*1024*1024:route==='google'?2560*1024:route==='quote-approval'?300*1024:16*1024;
 }
 const rawRoutes=new Set(['stripe-webhook','line-webhook','vault-upload']);
 routes.feedback = feedback;

@@ -23,20 +23,39 @@ import { toneLineMessages } from '../services/lineTone.js';
 // A picture (owner, 2026-12-11: "ส่งรูปภาพได้ด้วย ... ป้ายแบนเนอร์ป้ายโฆษณา"): the admin page shrinks it to a JPEG of at most
 // 1 MB (LINE's preview limit), it is kept beside the LINE document pictures, and it goes out first with the words under it,
 // in the same multicast, so it still counts as one message per person.
+// Several pictures (owner, 2026-12-11: "เพิ่มได้แค่รูปเดียว ... อยากให้มันเพิ่มได้หลายรูป"): up to four, in the order chosen, then
+// the words; LINE takes five bubbles per send, and the five still count as one message per person.
+// A time to send (owner, 2026-12-11: "ตั้งเวลาลงได้ ... ลงโพสต์กูตั้งไว้ก่อน"): the pictures are kept at once and the post waits in
+// the owner's private state (lineBroadcastQueue, no SQL); the minute run (send-job-reminders.ts) sends it when its time
+// comes, to whoever is linked then, with the same once-only claim.
 
 export const LINE_BROADCAST_MAX = 1000;
+/** Pictures in one send: LINE takes five bubbles, and the words need one. */
+export const LINE_BROADCAST_PICTURES = 4;
+/** How far ahead a send may be set, and how many may wait. */
+export const LINE_BROADCAST_AHEAD_DAYS = 60;
+const QUEUE_MAX = 20;
 const MULTICAST = 500;
 const HISTORY = 20;
 /** The small copy of the picture kept in the history, so the admin page can show what went out (a data: JPEG). */
 export const LINE_BROADCAST_THUMB_MAX = 12_000;
+const imageSchema = z.string().max(Math.ceil(MAX_DOCUMENT_IMAGE_BYTES / 3) * 4);
 const sendSchema = z.object({
   action: z.literal('send'), id: z.uuid(), body: z.string().trim().max(LINE_BROADCAST_MAX),
-  image: z.string().max(Math.ceil(MAX_DOCUMENT_IMAGE_BYTES / 3) * 4).optional(),
+  /** One picture: the admin page before several were allowed. */
+  image: imageSchema.optional(),
+  images: z.array(imageSchema).min(1).max(LINE_BROADCAST_PICTURES).optional(),
   thumb: z.string().max(LINE_BROADCAST_THUMB_MAX).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/).optional(),
   expected: z.number().int().min(0),
+  /** When to send (ISO); absent: now. */
+  sendAt: z.iso.datetime({ offset: true }).optional(),
 }).strict();
+const cancelSchema = z.object({ action: z.literal('cancel'), id: z.uuid() }).strict();
 
-export interface LineBroadcastRecord { id: string; body: string; at: string; recipients: number; delivered: number; picture?: boolean; thumb?: string }
+export interface LineBroadcastRecord { id: string; body: string; at: string; recipients: number; delivered: number; picture?: boolean; pictures?: number;
+  thumb?: string; scheduledFor?: string }
+/** A send waiting for its time; the pictures are already kept (signed links). */
+export interface LineBroadcastScheduled { id: string; body: string; sendAt: string; imageUrls: string[]; thumb?: string; createdAt: string }
 
 /** The taps under a message from the team: they need no model, and one stops these messages. */
 function broadcastTaps(): LineQuickReply {
@@ -53,12 +72,12 @@ export function buildLineBroadcastMessage(body: string): LineMessage {
   return { type: 'text', text: body, quickReply: broadcastTaps() };
 }
 
-/** What goes out: the picture first, then the words; the taps sit on the last bubble (LINE shows them only there). */
-export function lineBroadcastMessages(body: string, imageUrl?: string): LineMessage[] {
-  const text = body ? buildLineBroadcastMessage(body) : null;
-  if (!imageUrl) return text ? [text] : [];
-  const image = { type: 'image' as const, originalContentUrl: imageUrl, previewImageUrl: imageUrl };
-  return text ? [image, text] : [{ ...image, quickReply: broadcastTaps() }];
+/** What goes out: the pictures first, in order, then the words; the taps sit on the last bubble (LINE shows them only there). */
+export function lineBroadcastMessages(body: string, imageUrls: string | readonly string[] = []): LineMessage[] {
+  const urls = (typeof imageUrls === 'string' ? [imageUrls] : [...imageUrls]).slice(0, LINE_BROADCAST_PICTURES);
+  const images: LineMessage[] = urls.map(url => ({ type: 'image' as const, originalContentUrl: url, previewImageUrl: url }));
+  if (body) return [...images, buildLineBroadcastMessage(body)];
+  return images.map((image, index) => (index === images.length - 1 ? { ...image, quickReply: broadcastTaps() } : image));
 }
 
 type Db = ReturnType<typeof getSupabaseAdmin>;
@@ -105,47 +124,26 @@ async function history(db: Db, userId: string): Promise<LineBroadcastRecord[]> {
   return Array.isArray(value) ? (value as LineBroadcastRecord[]).filter(item => item && typeof item.id === 'string').slice(0, HISTORY) : [];
 }
 
-export default withGuard(async (req, res) => {
-  if (!['GET', 'POST'].includes(req.method || '')) throw new HttpError(405, 'Method not allowed');
-  const user = await requireUser(req, res);
-  if (req.headers['x-account-id'] !== user.id) throw new HttpError(401, 'บัญชีเปลี่ยน กรุณาโหลดหน้าใหม่');
-  if (!canViewAdminAnalytics(user, await systemRole(user.id))) throw new HttpError(403, 'ส่งทาง LINE ได้เฉพาะเจ้าของระบบเท่านั้น');
-  const db = getSupabaseAdmin();
+const queueOf = (value: unknown): LineBroadcastScheduled[] => (Array.isArray(value)
+  ? (value as LineBroadcastScheduled[]).filter(item => item && typeof item.id === 'string' && typeof item.sendAt === 'string' && Array.isArray(item.imageUrls))
+  : []);
 
-  if (req.method === 'GET') {
-    await rateLimit('line-broadcast-read', user.id, 30, 60);
-    const [recipients, sent] = await Promise.all([lineBroadcastRecipients(db), history(db, user.id)]);
-    res.json({ recipients: recipients.length, history: sent });
-    return;
-  }
+async function queue(db: Db, userId: string): Promise<LineBroadcastScheduled[]> {
+  const result = await db.from('cashflow_private_state').select('value:data->lineBroadcastQueue').eq('user_id', userId).maybeSingle();
+  if (result.error) throw result.error;
+  return queueOf((result.data as { value?: unknown } | null)?.value).sort((a, b) => a.sendAt.localeCompare(b.sendAt));
+}
 
-  const parsed = sendSchema.safeParse(req.body);
-  if (!parsed.success) {
-    const wrongPicture = parsed.error.issues.some(issue => issue.path[0] === 'image' || issue.path[0] === 'thumb');
-    throw new HttpError(400, wrongPicture ? 'รูปภาพต้องเป็นไฟล์ JPEG ขนาดไม่เกิน 1 MB กรุณาเลือกรูปใหม่' : `กรุณาพิมพ์ข้อความไม่เกิน ${LINE_BROADCAST_MAX.toLocaleString('th-TH')} ตัวอักษร`);
-  }
-  // A picture must be a real JPEG within LINE's limit, checked before anything is claimed or sent.
-  const picture = parsed.data.image === undefined ? null : decodeDocumentImage(parsed.data.image);
-  if (parsed.data.image !== undefined && !picture) throw new HttpError(400, 'รูปภาพต้องเป็นไฟล์ JPEG ขนาดไม่เกิน 1 MB กรุณาเลือกรูปใหม่');
-  if (!parsed.data.body && !picture) throw new HttpError(400, 'กรุณาพิมพ์ข้อความหรือเลือกรูปภาพก่อนส่ง');
-  const token = process.env.LINE_CHANNEL_ACCESS_TOKEN;
-  if (!token) throw new HttpError(503, 'ยังไม่ได้ตั้งค่า LINE');
-  await rateLimit('line-broadcast-send', user.id, 5, 3600);
-  const recipients = await lineBroadcastRecipients(db);
-  // The number the owner confirmed must still be right: if many more joined since, show the new number first.
-  if (recipients.length > parsed.data.expected + 5) throw new HttpError(409, `จำนวนผู้รับเปลี่ยนเป็น ${recipients.length} คน กรุณากดส่งอีกครั้ง`);
-  // The same send (a double tap, a retried request) goes out once.
-  const claimKey = `line-broadcast:${parsed.data.id}`;
-  if (!await claimDelivery(claimKey)) throw new HttpError(409, 'ข้อความนี้ส่งไปแล้ว');
-  let imageUrl: string | undefined;
-  if (picture) {
-    try { imageUrl = await storeDocumentImage(user.id, `broadcast-${parsed.data.id}`, picture); }
-    catch {
-      await releaseDelivery(claimKey).catch(() => undefined);
-      throw new HttpError(502, 'บันทึกรูปภาพไม่สำเร็จ ยังไม่ได้ส่งข้อความ กรุณาลองใหม่อีกครั้ง');
-    }
-  }
-  const messages = lineBroadcastMessages(parsed.data.body, imageUrl);
+/** The queue without `id`, read again just before writing so a send set meanwhile is kept; the key goes when it is empty. */
+async function dropFromQueue(db: Db, userId: string, id: string): Promise<void> {
+  const rest = (await queue(db, userId)).filter(item => item.id !== id);
+  await patchPrivate(userId, rest.length ? { lineBroadcastQueue: rest } : {}, rest.length ? [] : ['lineBroadcastQueue']);
+}
+
+/** One send to every LINE user linked now: claimed once by its id, in parts of 500, then kept in the history. Throws HttpError. */
+async function deliver(db: Db, userId: string, send: { id: string; body: string; imageUrls: string[]; thumb?: string; scheduledFor?: string },
+  token: string, recipients: string[], claimKey: string): Promise<LineBroadcastRecord> {
+  const messages = lineBroadcastMessages(send.body, send.imageUrls);
   let delivered = 0;
   for (let at = 0; at < recipients.length; at += MULTICAST) {
     const part = recipients.slice(at, at + MULTICAST);
@@ -155,11 +153,127 @@ export default withGuard(async (req, res) => {
     await releaseDelivery(claimKey).catch(() => undefined);
     throw new HttpError(502, 'LINE ไม่รับข้อความ กรุณาลองใหม่อีกครั้ง หรือตรวจโควตาข้อความใน LINE OA Manager');
   }
+  const pictures = send.imageUrls.length;
   const record: LineBroadcastRecord = {
-    id: parsed.data.id, body: parsed.data.body, at: new Date().toISOString(), recipients: recipients.length, delivered,
-    ...(picture ? { picture: true, ...(parsed.data.thumb ? { thumb: parsed.data.thumb } : {}) } : {}),
+    id: send.id, body: send.body, at: new Date().toISOString(), recipients: recipients.length, delivered,
+    ...(pictures ? { picture: true, pictures, ...(send.thumb ? { thumb: send.thumb } : {}) } : {}),
+    ...(send.scheduledFor ? { scheduledFor: send.scheduledFor } : {}),
   };
-  try { await patchPrivate(user.id, { lineBroadcasts: [record, ...(await history(db, user.id))].slice(0, HISTORY) }); }
+  try { await patchPrivate(userId, { lineBroadcasts: [record, ...(await history(db, userId))].slice(0, HISTORY) }); }
   catch { console.error('line-broadcast: sent, but the history could not be saved'); }
+  return record;
+}
+
+/** The minute run (send-job-reminders.ts): the earliest send whose time has come, at most one a run (one request when
+ *  none waits). Sent to whoever is linked then; a send already claimed only leaves the queue; one LINE refused is kept in
+ *  the history as reaching nobody, so the owner sees it, and is not tried every minute. */
+export async function sendDueLineBroadcasts(now = new Date()): Promise<{ due: number; sent: number; delivered: number }> {
+  const db = getSupabaseAdmin();
+  const found = await db.from('cashflow_private_state').select('user_id,value:data->lineBroadcastQueue').not('data->lineBroadcastQueue', 'is', null).limit(20);
+  if (found.error) throw found.error;
+  const due = ((found.data ?? []) as { user_id: string; value: unknown }[])
+    .flatMap(row => queueOf(row.value).filter(item => Date.parse(item.sendAt) <= now.getTime()).map(item => ({ userId: String(row.user_id), item })))
+    .sort((a, b) => a.item.sendAt.localeCompare(b.item.sendAt));
+  const result = { due: due.length, sent: 0, delivered: 0 };
+  const next = due[0];
+  if (!next) return result;
+  const token = process.env.LINE_CHANNEL_ACCESS_TOKEN;
+  if (!token) { console.error('line-broadcast: a send is due but LINE is not set up'); return result; }
+  const claimKey = `line-broadcast:${next.item.id}`;
+  if (!await claimDelivery(claimKey)) { await dropFromQueue(db, next.userId, next.item.id); return result; }
+  let recipients: string[];
+  try { recipients = await lineBroadcastRecipients(db); }
+  catch (error) { await releaseDelivery(claimKey).catch(() => undefined); throw error; }
+  try {
+    const record = await deliver(db, next.userId, { ...next.item, scheduledFor: next.item.sendAt }, token, recipients, claimKey);
+    result.sent = 1; result.delivered = record.delivered;
+  } catch {
+    console.error('line-broadcast: the timed send was refused by LINE');
+    const failed: LineBroadcastRecord = { id: next.item.id, body: next.item.body, at: new Date().toISOString(), recipients: recipients.length, delivered: 0,
+      ...(next.item.imageUrls.length ? { picture: true, pictures: next.item.imageUrls.length, ...(next.item.thumb ? { thumb: next.item.thumb } : {}) } : {}),
+      scheduledFor: next.item.sendAt };
+    try { await patchPrivate(next.userId, { lineBroadcasts: [failed, ...(await history(db, next.userId))].slice(0, HISTORY) }); }
+    catch { console.error('line-broadcast: the refused send could not be kept in the history'); }
+  }
+  await dropFromQueue(db, next.userId, next.item.id);
+  return result;
+}
+
+export default withGuard(async (req, res) => {
+  if (!['GET', 'POST'].includes(req.method || '')) throw new HttpError(405, 'Method not allowed');
+  const user = await requireUser(req, res);
+  if (req.headers['x-account-id'] !== user.id) throw new HttpError(401, 'บัญชีเปลี่ยน กรุณาโหลดหน้าใหม่');
+  if (!canViewAdminAnalytics(user, await systemRole(user.id))) throw new HttpError(403, 'ส่งทาง LINE ได้เฉพาะเจ้าของระบบเท่านั้น');
+  const db = getSupabaseAdmin();
+
+  if (req.method === 'GET') {
+    await rateLimit('line-broadcast-read', user.id, 30, 60);
+    const [recipients, sent, waiting] = await Promise.all([lineBroadcastRecipients(db), history(db, user.id), queue(db, user.id)]);
+    res.json({ recipients: recipients.length, history: sent,
+      scheduled: waiting.map(({ id, body, sendAt, imageUrls, thumb }) => ({ id, body, sendAt, pictures: imageUrls.length, ...(thumb ? { thumb } : {}) })) });
+    return;
+  }
+
+  // A timed send taken back before its time.
+  const cancel = cancelSchema.safeParse(req.body);
+  if (cancel.success) {
+    if (!(await queue(db, user.id)).some(item => item.id === cancel.data.id)) throw new HttpError(404, 'ไม่พบข้อความที่ตั้งเวลาไว้ อาจส่งไปแล้ว');
+    await dropFromQueue(db, user.id, cancel.data.id);
+    res.json({ ok: true });
+    return;
+  }
+
+  const parsed = sendSchema.safeParse(req.body);
+  if (!parsed.success) {
+    const wrongPicture = parsed.error.issues.some(issue => issue.path[0] === 'image' || issue.path[0] === 'images' || issue.path[0] === 'thumb');
+    const wrongTime = parsed.error.issues.some(issue => issue.path[0] === 'sendAt');
+    if (wrongTime) throw new HttpError(400, 'เวลาส่งไม่ถูกต้อง กรุณาเลือกวันและเวลาใหม่');
+    throw new HttpError(400, wrongPicture ? 'รูปภาพต้องเป็นไฟล์ JPEG ขนาดไม่เกิน 1 MB กรุณาเลือกรูปใหม่' : `กรุณาพิมพ์ข้อความไม่เกิน ${LINE_BROADCAST_MAX.toLocaleString('th-TH')} ตัวอักษร`);
+  }
+  // Every picture must be a real JPEG within LINE's limit, checked before anything is claimed, kept or sent.
+  const sources = parsed.data.images ?? (parsed.data.image !== undefined ? [parsed.data.image] : []);
+  const pictures = sources.map(decodeDocumentImage);
+  if (pictures.some(picture => !picture)) throw new HttpError(400, 'รูปภาพต้องเป็นไฟล์ JPEG ขนาดไม่เกิน 1 MB กรุณาเลือกรูปใหม่');
+  if (!parsed.data.body && !pictures.length) throw new HttpError(400, 'กรุณาพิมพ์ข้อความหรือเลือกรูปภาพก่อนส่ง');
+  const token = process.env.LINE_CHANNEL_ACCESS_TOKEN;
+  if (!token) throw new HttpError(503, 'ยังไม่ได้ตั้งค่า LINE');
+  await rateLimit('line-broadcast-send', user.id, 5, 3600);
+  const keep = async () => {
+    const urls: string[] = [];
+    for (const [index, picture] of pictures.entries()) urls.push(await storeDocumentImage(user.id, `broadcast-${parsed.data.id}${index ? `-${index + 1}` : ''}`, picture!));
+    return urls;
+  };
+
+  // A time to send: the pictures are kept now, the send waits for the minute run.
+  if (parsed.data.sendAt) {
+    const sendAt = new Date(parsed.data.sendAt);
+    if (sendAt.getTime() < Date.now() + 60_000) throw new HttpError(400, 'เวลาส่งต้องอยู่ในอนาคตอย่างน้อย 1 นาที');
+    if (sendAt.getTime() > Date.now() + LINE_BROADCAST_AHEAD_DAYS * 86_400_000) throw new HttpError(400, `ตั้งเวลาส่งล่วงหน้าได้ไม่เกิน ${LINE_BROADCAST_AHEAD_DAYS} วัน`);
+    const waiting = await queue(db, user.id);
+    if (waiting.some(item => item.id === parsed.data.id)) throw new HttpError(409, 'ตั้งเวลาข้อความนี้ไว้แล้ว');
+    if (waiting.length >= QUEUE_MAX) throw new HttpError(409, `ตั้งเวลาไว้ได้ไม่เกิน ${QUEUE_MAX} ข้อความ กรุณายกเลิกข้อความที่ไม่ใช้ก่อน`);
+    let imageUrls: string[];
+    try { imageUrls = await keep(); }
+    catch { throw new HttpError(502, 'บันทึกรูปภาพไม่สำเร็จ ยังไม่ได้ตั้งเวลา กรุณาลองใหม่อีกครั้ง'); }
+    const item: LineBroadcastScheduled = { id: parsed.data.id, body: parsed.data.body, sendAt: sendAt.toISOString(), imageUrls,
+      ...(parsed.data.thumb && imageUrls.length ? { thumb: parsed.data.thumb } : {}), createdAt: new Date().toISOString() };
+    await patchPrivate(user.id, { lineBroadcastQueue: [...(await queue(db, user.id)), item].sort((a, b) => a.sendAt.localeCompare(b.sendAt)) });
+    res.status(201).json({ ok: true, scheduled: true, id: item.id, sendAt: item.sendAt, pictures: imageUrls.length });
+    return;
+  }
+
+  const recipients = await lineBroadcastRecipients(db);
+  // The number the owner confirmed must still be right: if many more joined since, show the new number first.
+  if (recipients.length > parsed.data.expected + 5) throw new HttpError(409, `จำนวนผู้รับเปลี่ยนเป็น ${recipients.length} คน กรุณากดส่งอีกครั้ง`);
+  // The same send (a double tap, a retried request) goes out once.
+  const claimKey = `line-broadcast:${parsed.data.id}`;
+  if (!await claimDelivery(claimKey)) throw new HttpError(409, 'ข้อความนี้ส่งไปแล้ว');
+  let imageUrls: string[] = [];
+  try { imageUrls = await keep(); }
+  catch {
+    await releaseDelivery(claimKey).catch(() => undefined);
+    throw new HttpError(502, 'บันทึกรูปภาพไม่สำเร็จ ยังไม่ได้ส่งข้อความ กรุณาลองใหม่อีกครั้ง');
+  }
+  const record = await deliver(db, user.id, { id: parsed.data.id, body: parsed.data.body, imageUrls, thumb: parsed.data.thumb }, token, recipients, claimKey);
   res.status(201).json({ ok: true, ...record });
 }, { csrf: true });

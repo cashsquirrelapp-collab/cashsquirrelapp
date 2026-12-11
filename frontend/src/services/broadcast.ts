@@ -25,15 +25,24 @@ export const broadcastApi = {
 };
 
 /** ส่งทาง LINE (owner only, backend/src/handlers/line-broadcast.ts). */
-export interface LineBroadcastRecord { id: string; body: string; at: string; recipients: number; delivered: number; picture?: boolean; thumb?: string }
+export interface LineBroadcastRecord { id: string; body: string; at: string; recipients: number; delivered: number; picture?: boolean; pictures?: number;
+  thumb?: string; scheduledFor?: string }
+/** A post set for a time, waiting. */
+export interface LineBroadcastScheduled { id: string; body: string; sendAt: string; pictures: number; thumb?: string }
 export const lineBroadcastApi = {
   status(account: string, signal?: AbortSignal) {
-    return apiJson<{ recipients: number; history: LineBroadcastRecord[] }>('/api/line-broadcast', { signal, headers: { 'X-Account-ID': account } });
+    return apiJson<{ recipients: number; history: LineBroadcastRecord[]; scheduled?: LineBroadcastScheduled[] }>('/api/line-broadcast', { signal, headers: { 'X-Account-ID': account } });
   },
-  /** picture: a JPEG of at most 1 MB as base64 (features/groups/broadcastPicture.ts) and its small copy for the list. */
-  send: (account: string, body: string, expected: number, picture?: { image: string; thumb?: string }) => apiJson<LineBroadcastRecord & { ok: true }>('/api/line-broadcast', {
-    method: 'POST', headers: { 'X-Account-ID': account },
-    body: JSON.stringify({ action: 'send', id: crypto.randomUUID(), body, expected, ...(picture ? { image: picture.image, ...(picture.thumb ? { thumb: picture.thumb } : {}) } : {}) }),
+  /** pictures: JPEGs of at most 1 MB as base64 (features/groups/broadcastPicture.ts), in order; thumb: the first one's small
+   *  copy for the list. sendAt: an ISO time to send later; absent, now. */
+  send: (account: string, body: string, expected: number, pictures: { image: string }[] = [], thumb?: string, sendAt?: string) =>
+    apiJson<LineBroadcastRecord & { ok: true; scheduled?: boolean; sendAt?: string }>('/api/line-broadcast', {
+      method: 'POST', headers: { 'X-Account-ID': account },
+      body: JSON.stringify({ action: 'send', id: crypto.randomUUID(), body, expected, ...(pictures.length ? { images: pictures.map(picture => picture.image), ...(thumb ? { thumb } : {}) } : {}),
+        ...(sendAt ? { sendAt } : {}) }),
+    }),
+  cancel: (account: string, id: string) => apiJson<{ ok: true }>('/api/line-broadcast', {
+    method: 'POST', headers: { 'X-Account-ID': account }, body: JSON.stringify({ action: 'cancel', id }),
   }),
 };
 

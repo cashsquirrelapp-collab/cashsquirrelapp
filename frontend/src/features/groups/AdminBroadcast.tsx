@@ -4,12 +4,27 @@ import { BROADCAST_DAYS, BROADCAST_MAX, type BroadcastResult } from '../../../..
 import { BrandLogo } from '../../components/brand/BrandLogo';
 import { SkeletonBlock } from '../../components/ui/AppLoadingSkeleton';
 import { uiSurface } from '../../components/ui/uiStyles';
-import { broadcastApi, lineBroadcastApi, type LineBroadcastRecord } from '../../services/broadcast';
+import { broadcastApi, lineBroadcastApi, type LineBroadcastRecord, type LineBroadcastScheduled } from '../../services/broadcast';
 import { LineLogo } from '../../components/ui/LineLogo';
 import { BroadcastWindow } from '../broadcast/BroadcastPrompt';
 import type { Confirm } from './groupUi';
 import { LINE_PICTURE_ACCEPT, PictureError, prepareBroadcastPicture, type BroadcastPicture } from './broadcastPicture';
 import './adminBroadcast.css';
+
+/** Pictures in one LINE send (backend/src/handlers/line-broadcast.ts LINE_BROADCAST_PICTURES). */
+const LINE_PICTURES = 4;
+const AHEAD_DAYS = 60;
+/** A time as a datetime-local field holds it, in the computer's own zone (Bangkok for the owner). */
+function localInput(date: Date): string {
+  const two = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}T${two(date.getHours())}:${two(date.getMinutes())}`;
+}
+/** An hour from now, on the next five minutes. */
+function defaultSendAt(): string {
+  const at = new Date(Date.now() + 60 * 60_000);
+  at.setMinutes(Math.ceil(at.getMinutes() / 5) * 5, 0, 0);
+  return localInput(at);
+}
 
 // ส่งข้อความถึงผู้ใช้ (owner, 2026-11-03: "พิมพ์ไปหา user ทุกคนได้ ... ขึ้นหน้าจอในเว็บเขา ... ให้เขาตอบกลับเราได้ด้วย"). The owner
 // writes one message; every account that existed when it was sent sees it once, the next time it opens the app, and can
@@ -89,24 +104,38 @@ export default function AdminBroadcast({ userId, triggerConfirm, language, onOpe
 
   // ส่งทาง LINE (owner, 2026-12-07): the same words as เลขา's chat message to every account linked to LINE, owner only.
   const [lineSent, setLineSent] = useState<LineBroadcastRecord[]>([]);
+  const [lineWaiting, setLineWaiting] = useState<LineBroadcastScheduled[]>([]);
   const loadLine = useCallback((signal?: AbortSignal) => (owner
-    ? lineBroadcastApi.status(userId, signal).then(result => { if (!signal?.aborted) setLineSent(Array.isArray(result?.history) ? result.history : []); return Number(result?.recipients) || 0; })
+    ? lineBroadcastApi.status(userId, signal).then(result => {
+      if (!signal?.aborted) { setLineSent(Array.isArray(result?.history) ? result.history : []); setLineWaiting(Array.isArray(result?.scheduled) ? result.scheduled : []); }
+      return Number(result?.recipients) || 0;
+    })
     : Promise.resolve(0)), [owner, userId]);
   useEffect(() => { const controller = new AbortController(); loadLine(controller.signal).catch(() => undefined); return () => controller.abort(); }, [loadLine]);
-  // A picture for LINE only (owner, 2026-12-11: banners and ads): shrunk here to a JPEG LINE accepts, sent above the words.
-  const [picture, setPicture] = useState<BroadcastPicture | null>(null);
+  // Pictures for LINE only (owner, 2026-12-11: banners and ads, then "อยากให้มันเพิ่มได้หลายรูป"): up to four, each shrunk here
+  // to a JPEG LINE accepts, sent above the words in the order chosen.
+  const [pictures, setPictures] = useState<BroadcastPicture[]>([]);
   const [pictureBusy, setPictureBusy] = useState(false);
   const [pictureError, setPictureError] = useState('');
   const pictureInput = useRef<HTMLInputElement>(null);
   const choosePicture = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+    const files = Array.from(event.target.files ?? []);
     event.target.value = '';
-    if (!file) return;
-    setPictureError(''); setPictureBusy(true);
-    try { setPicture(await prepareBroadcastPicture(file)); }
-    catch (cause) { setPictureError(cause instanceof PictureError ? copy(cause.message, cause.en) : copy('เตรียมรูปไม่สำเร็จ กรุณาเลือกรูปใหม่', 'The picture could not be prepared. Please choose another.')); }
+    if (!files.length) return;
+    const room = LINE_PICTURES - pictures.length;
+    setPictureError(files.length > room ? copy(`เลือกได้อีก ${room} รูป (สูงสุด ${LINE_PICTURES} รูป) ใช้ ${room} รูปแรกที่เลือก`, `${room} more fit (at most ${LINE_PICTURES}); the first ${room} chosen are used.`) : '');
+    setPictureBusy(true);
+    try {
+      for (const file of files.slice(0, Math.max(0, room))) {
+        const prepared = await prepareBroadcastPicture(file);
+        setPictures(current => (current.length < LINE_PICTURES ? [...current, prepared] : current));
+      }
+    } catch (cause) { setPictureError(cause instanceof PictureError ? copy(cause.message, cause.en) : copy('เตรียมรูปไม่สำเร็จ กรุณาเลือกรูปใหม่', 'The picture could not be prepared. Please choose another.')); }
     finally { setPictureBusy(false); }
   };
+  // A time to send (owner, 2026-12-11: "ตั้งเวลาลงได้ ... ลงโพสต์กูตั้งไว้ก่อน").
+  const [scheduleOn, setScheduleOn] = useState(false);
+  const [sendAt, setSendAt] = useState('');
 
   const load = useCallback((signal?: AbortSignal) => {
     setError('');
@@ -131,34 +160,72 @@ export default function AdminBroadcast({ userId, triggerConfirm, language, onOpe
       });
   };
   const sendLine = async () => {
-    if ((!text && !picture) || busy || pictureBusy) return;
-    setBusy(true); setNotice(''); setError('');
+    if ((!text && !pictures.length) || busy || pictureBusy) return;
+    setNotice(''); setError('');
+    const at = scheduleOn ? new Date(sendAt) : null;
+    if (at && (!sendAt || Number.isNaN(at.getTime()) || at.getTime() < Date.now() + 2 * 60_000)) {
+      setError(copy('เลือกเวลาส่งที่ยังไม่ถึง อย่างน้อย 2 นาทีจากนี้', 'Choose a time at least 2 minutes from now.')); return;
+    }
+    if (at && at.getTime() > Date.now() + AHEAD_DAYS * 86_400_000) { setError(copy(`ตั้งเวลาล่วงหน้าได้ไม่เกิน ${AHEAD_DAYS} วัน`, `At most ${AHEAD_DAYS} days ahead.`)); return; }
+    setBusy(true);
     let recipients = 0;
     try { recipients = await loadLine(); } catch (cause) { setError((cause as Error).message); setBusy(false); return; }
     setBusy(false);
-    if (!recipients) { setError(copy('ยังไม่มีบัญชีที่เชื่อม LINE ให้ส่งถึง', 'No account linked to LINE to send to yet.')); return; }
-    triggerConfirm(copy(`ส่งทาง LINE ถึง ${recipients.toLocaleString(locale)} คน`, `Send in LINE to ${recipients.toLocaleString(locale)} people`),
-      copy(`${picture ? (text ? 'รูปและข้อความนี้' : 'รูปนี้') : 'ข้อความนี้'}จะไปขึ้นในแชต LINE ของเลขากระรอกทันที ถึงทุกบัญชีที่เชื่อม LINE ไว้ (ยกเว้นคนที่ขอไม่ให้ทักก่อน) ใช้โควตาข้อความของ LINE OA ${recipients.toLocaleString(locale)} ข้อความ ส่งแล้วถอนคืนไม่ได้`,
-        `${picture ? (text ? 'This picture and message appear' : 'This picture appears') : 'This appears'} in เลขากระรอก's LINE chat right away, for every account linked to LINE (except those who asked not to be messaged first). It uses ${recipients.toLocaleString(locale)} of the LINE OA's monthly messages and cannot be taken back.`),
+    if (!recipients && !at) { setError(copy('ยังไม่มีบัญชีที่เชื่อม LINE ให้ส่งถึง', 'No account linked to LINE to send to yet.')); return; }
+    const count = pictures.length;
+    const what = count ? (text ? `รูป ${count} รูปและข้อความนี้` : `รูป ${count} รูปนี้`) : 'ข้อความนี้';
+    const whatEn = count ? (text ? `These ${count} picture(s) and the message` : `These ${count} picture(s)`) : 'This message';
+    const people = recipients.toLocaleString(locale);
+    const time = at ? when(at.toISOString()) : '';
+    triggerConfirm(at ? copy(`ตั้งเวลาส่งทาง LINE ${time}`, `Send in LINE at ${time}`) : copy(`ส่งทาง LINE ถึง ${people} คน`, `Send in LINE to ${people} people`),
+      at ? copy(`${what}จะไปขึ้นในแชต LINE ของเลขากระรอก ${time} ถึงทุกบัญชีที่เชื่อม LINE ในเวลานั้น (ตอนนี้ ${people} คน) ยกเว้นคนที่ขอไม่ให้ทักก่อน ใช้โควตาข้อความของ LINE OA คนละ 1 ข้อความ ยกเลิกได้ในรายการ รอส่งตามเวลา ก่อนถึงเวลา`,
+        `${whatEn} will appear in เลขากระรอก's LINE chat at ${time}, for every account linked to LINE then (${people} now), except those who asked not to be messaged first. It uses one of the LINE OA's monthly messages per person. You can cancel it under Waiting to send before then.`)
+        : copy(`${what}จะไปขึ้นในแชต LINE ของเลขากระรอกทันที ถึงทุกบัญชีที่เชื่อม LINE ไว้ (ยกเว้นคนที่ขอไม่ให้ทักก่อน) ใช้โควตาข้อความของ LINE OA ${people} ข้อความ ส่งแล้วถอนคืนไม่ได้`,
+          `${whatEn} will appear in เลขากระรอก's LINE chat right away, for every account linked to LINE (except those who asked not to be messaged first). It uses ${people} of the LINE OA's monthly messages and cannot be taken back.`),
       async () => {
         setBusy(true);
         try {
-          const sent = await lineBroadcastApi.send(userId, text, recipients, picture ?? undefined);
-          setBody(''); setPicture(null);
-          setNotice(copy(`ส่งทาง LINE แล้ว ถึง ${sent.delivered.toLocaleString(locale)} จาก ${sent.recipients.toLocaleString(locale)} คน`, `Sent in LINE to ${sent.delivered} of ${sent.recipients} people.`));
+          const sent = await lineBroadcastApi.send(userId, text, recipients, pictures, pictures[0]?.thumb || undefined, at?.toISOString());
+          setBody(''); setPictures([]); setPictureError(''); setScheduleOn(false); setSendAt('');
+          setNotice(sent.scheduled
+            ? copy(`ตั้งเวลาส่งทาง LINE แล้ว ${when(sent.sendAt ?? at!.toISOString())} ยกเลิกได้ในรายการ รอส่งตามเวลา`, `Set to send in LINE at ${when(sent.sendAt ?? at!.toISOString())}. You can cancel it under Waiting to send.`)
+            : copy(`ส่งทาง LINE แล้ว ถึง ${sent.delivered.toLocaleString(locale)} จาก ${sent.recipients.toLocaleString(locale)} คน`, `Sent in LINE to ${sent.delivered} of ${sent.recipients} people.`));
           await loadLine();
         } catch (cause) { setError((cause as Error).message); }
         finally { setBusy(false); }
       });
   };
+  const cancelLine = (item: LineBroadcastScheduled) => triggerConfirm(copy('ยกเลิกการส่งตามเวลา', 'Cancel the timed send'),
+    copy(`ข้อความที่ตั้งเวลาไว้ ${when(item.sendAt)} จะไม่ถูกส่งทาง LINE`, `The post set for ${when(item.sendAt)} will not be sent in LINE.`), async () => {
+      setBusy(true); setNotice(''); setError('');
+      try { await lineBroadcastApi.cancel(userId, item.id); setNotice(copy('ยกเลิกการส่งตามเวลาแล้ว', 'The timed send is cancelled.')); await loadLine(); }
+      catch (cause) { setError((cause as Error).message); }
+      finally { setBusy(false); }
+    });
   const when = (at: string) => new Date(at).toLocaleString(locale, { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const pictureCount = (item: LineBroadcastRecord) => item.pictures ?? (item.picture ? 1 : 0);
   const lineHistory = owner && lineSent.length > 0 && (
     <div className="abc-line-history">
       <h3 className="abc-subhead">{copy('ส่งทาง LINE แล้ว', 'Sent in LINE')}</h3>
       <ul>{lineSent.map(item => (
         <li key={item.id} className={item.thumb ? 'has-thumb' : undefined}>
           {item.thumb && <img className="abc-line-thumb" src={item.thumb} alt={copy('รูปที่ส่ง', 'Picture sent')} />}
-          <div>{item.body ? <p>{item.body}</p> : <p className="is-muted">{copy('ส่งเฉพาะรูป', 'Picture only')}</p>}{item.picture && !item.thumb && item.body && <p className="is-muted">{copy('พร้อมรูป 1 รูป', 'With 1 picture')}</p>}<small>{when(item.at)} · {copy(`ถึง ${item.delivered.toLocaleString(locale)} จาก ${item.recipients.toLocaleString(locale)} คน`, `${item.delivered} of ${item.recipients} people`)}</small></div></li>
+          <div>{item.body ? <p>{item.body}</p> : <p className="is-muted">{copy('ส่งเฉพาะรูป', 'Picture only')}</p>}<small>{when(item.at)}{pictureCount(item) ? copy(` · รูป ${pictureCount(item)} รูป`, ` · ${pictureCount(item)} picture(s)`) : ''}{item.scheduledFor ? copy(' · ส่งตามเวลาที่ตั้ง', ' · timed') : ''} · {copy(`ถึง ${item.delivered.toLocaleString(locale)} จาก ${item.recipients.toLocaleString(locale)} คน`, `${item.delivered} of ${item.recipients} people`)}</small></div></li>
+      ))}</ul>
+    </div>
+  );
+  const lineWaitingList = owner && lineWaiting.length > 0 && (
+    <div className="abc-line-history abc-line-waiting" data-testid="admin-line-waiting">
+      <h3 className="abc-subhead">{copy('รอส่งตามเวลา', 'Waiting to send')}</h3>
+      <ul>{lineWaiting.map(item => (
+        <li key={item.id} className={item.thumb ? 'has-thumb' : undefined}>
+          {item.thumb && <img className="abc-line-thumb" src={item.thumb} alt={copy('รูปที่จะส่ง', 'Picture to send')} />}
+          <div>
+            {item.body ? <p>{item.body}</p> : <p className="is-muted">{copy('ส่งเฉพาะรูป', 'Picture only')}</p>}
+            <small>{copy(`ส่ง ${when(item.sendAt)}`, `Sends ${when(item.sendAt)}`)}{item.pictures ? copy(` · รูป ${item.pictures} รูป`, ` · ${item.pictures} picture(s)`) : ''}</small>
+            <button type="button" className="ui-button ui-button-secondary abc-line-cancel" disabled={busy} onClick={() => cancelLine(item)}><X size={15} aria-hidden="true" />{copy('ยกเลิกการส่ง', 'Cancel')}</button>
+          </div>
+        </li>
       ))}</ul>
     </div>
   );
@@ -178,33 +245,54 @@ export default function AdminBroadcast({ userId, triggerConfirm, language, onOpe
         </label>
         {owner && (
           <div className="abc-picture">
-            <span className="abc-picture-label">{copy('รูปภาพสำหรับ LINE (ไม่บังคับ)', 'Picture for LINE (optional)')}</span>
-            {picture ? (
-              <figure className="abc-picture-card">
-                <img src={picture.preview} alt={copy('รูปที่จะส่งทาง LINE', 'The picture to send in LINE')} />
-                <figcaption>
-                  <small>{`${picture.width.toLocaleString(locale)} × ${picture.height.toLocaleString(locale)} px · ${Math.max(1, Math.round(picture.bytes / 1024)).toLocaleString(locale)} KB`}</small>
-                  <button type="button" className="ui-button ui-button-secondary abc-picture-button" disabled={busy} onClick={() => { setPicture(null); setPictureError(''); }}><X size={16} aria-hidden="true" />{copy('เอารูปออก', 'Remove picture')}</button>
-                </figcaption>
-              </figure>
-            ) : (
+            <span className="abc-picture-label">{copy(`รูปภาพสำหรับ LINE (ไม่บังคับ สูงสุด ${LINE_PICTURES} รูป ส่งตามลำดับ)`, `Pictures for LINE (optional, up to ${LINE_PICTURES}, sent in order)`)}</span>
+            {pictures.length > 0 && (
+              <ol className="abc-picture-grid" data-testid="admin-line-pictures">
+                {pictures.map((picture, index) => (
+                  <li key={`${index}-${picture.bytes}-${picture.width}`} className="abc-picture-tile">
+                    <div className="abc-picture-frame">
+                      <img src={picture.preview} alt={copy(`รูปที่ ${index + 1} ที่จะส่งทาง LINE`, `Picture ${index + 1} to send in LINE`)} />
+                      <span className="abc-picture-no" aria-hidden="true">{index + 1}</span>
+                      <button type="button" className="abc-picture-remove" disabled={busy} aria-label={copy(`เอารูปที่ ${index + 1} ออก`, `Remove picture ${index + 1}`)}
+                        onClick={() => { setPictures(current => current.filter((_, at) => at !== index)); setPictureError(''); }}><X size={15} aria-hidden="true" /></button>
+                    </div>
+                    <small>{`${picture.width.toLocaleString(locale)} × ${picture.height.toLocaleString(locale)} px`}<br />{`${Math.max(1, Math.round(picture.bytes / 1024)).toLocaleString(locale)} KB`}</small>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {pictures.length < LINE_PICTURES && (
               <button type="button" className="ui-button ui-button-secondary abc-picture-button" disabled={busy || pictureBusy} onClick={() => pictureInput.current?.click()} data-testid="admin-line-picture-pick">
-                <ImagePlus size={16} aria-hidden="true" />{pictureBusy ? copy('กำลังเตรียมรูป…', 'Preparing the picture…') : copy('เลือกรูป', 'Choose a picture')}
+                <ImagePlus size={16} aria-hidden="true" />{pictureBusy ? copy('กำลังเตรียมรูป…', 'Preparing the picture…') : pictures.length ? copy(`เพิ่มรูป (อีก ${LINE_PICTURES - pictures.length} รูป)`, `Add pictures (${LINE_PICTURES - pictures.length} more)`) : copy('เลือกรูป', 'Choose pictures')}
               </button>
             )}
-            <input ref={pictureInput} type="file" accept={LINE_PICTURE_ACCEPT} hidden onChange={event => { void choosePicture(event); }} data-testid="admin-line-picture" />
+            <input ref={pictureInput} type="file" accept={LINE_PICTURE_ACCEPT} multiple hidden onChange={event => { void choosePicture(event); }} data-testid="admin-line-picture" />
             {pictureError && <p className="abc-picture-error" role="alert">{pictureError}</p>}
+          </div>
+        )}
+        {owner && (
+          <div className="abc-schedule">
+            <label className="abc-check"><input type="checkbox" checked={scheduleOn} disabled={busy} data-testid="admin-line-schedule"
+              onChange={event => { setScheduleOn(event.target.checked); if (event.target.checked && !sendAt) setSendAt(defaultSendAt()); }} /><span>{copy('ตั้งเวลาส่งทาง LINE', 'Set a time to send in LINE')}</span></label>
+            {scheduleOn && (
+              <label className="abc-field abc-schedule-time">
+                <span>{copy('วันและเวลาที่จะส่ง', 'Date and time to send')}</span>
+                <input type="datetime-local" className="ui-input" value={sendAt} step={300} min={localInput(new Date(Date.now() + 2 * 60_000))}
+                  max={localInput(new Date(Date.now() + AHEAD_DAYS * 86_400_000))} onChange={event => setSendAt(event.target.value)} data-testid="admin-line-send-at" />
+              </label>
+            )}
           </div>
         )}
         <label className="abc-check"><input type="checkbox" checked={askRating} onChange={event => setAskRating(event.target.checked)} /><span>{copy('ขอให้ให้คะแนนแอป 1–5 ดาวด้วย', 'Also ask for a 1–5 star score')}</span></label>
         <div className="abc-buttons">
           <button type="button" className="ui-button ui-button-primary abc-send" disabled={!text || busy} onClick={send}><Send size={16} aria-hidden="true" />{copy('ส่งถึงทุกคน', 'Send to everyone')}</button>
-          {owner && <button type="button" className="ui-button ui-button-secondary abc-send" disabled={(!text && !picture) || busy || pictureBusy} onClick={() => { void sendLine(); }} data-testid="admin-line-broadcast"><LineLogo size={18} />{copy('ส่งทาง LINE', 'Send in LINE')}</button>}
+          {owner && <button type="button" className="ui-button ui-button-secondary abc-send" disabled={(!text && !pictures.length) || busy || pictureBusy} onClick={() => { void sendLine(); }} data-testid="admin-line-broadcast"><LineLogo size={18} />{scheduleOn ? copy('ตั้งเวลาส่งทาง LINE', 'Send in LINE later') : copy('ส่งทาง LINE', 'Send in LINE')}</button>}
           <button type="button" className="ui-button ui-button-secondary abc-send" disabled={!text} onClick={() => { setPreviewKey(key => key + 1); setPreview({ body: text, askRating, createdAt: new Date().toISOString() }); }}><Eye size={16} aria-hidden="true" />{copy('ดูหน้าต่างจริง', 'Open the real window')}</button>
         </div>
         <p className="abc-hint">{copy(`ขึ้นบนหน้าจอของทุกบัญชีครั้งถัดไปที่เปิดแอปหรือกลับมาที่แอป บัญชีละครั้ง นาน ${BROADCAST_DAYS} วันหรือจนกว่าจะหยุดแสดง ส่งใหม่เมื่อใด ข้อความเดิมจะหยุดแสดง บัญชีแอดมินจะไม่เห็นข้อความของตัวเองตอนเปิดแอป กด ดูหน้าต่างจริง เพื่อดูแบบที่ผู้ใช้เห็น`, `Shows once on every account's screen the next time it opens or comes back to the app, for ${BROADCAST_DAYS} days or until you stop it. A new message replaces the one showing. Admin accounts are not shown their own message; use Open the real window to see what people see.`)}</p>
-        {owner && <p className="abc-hint">{copy('ส่งทาง LINE: ข้อความไปขึ้นในแชตของเลขากระรอกทันที ถึงทุกบัญชีที่เชื่อม LINE พร้อมปุ่ม ส่งสลิป จดรายการ เสนอฟีเจอร์ และ ไม่ต้องทักนะ (ข้อเสนอที่พิมพ์มาเข้ากล่องแจ้งปัญหา) รูปภาพส่งเฉพาะทาง LINE โดยขึ้นก่อนข้อความ และไม่แสดงในหน้าต่างข้อความในแอป', 'Send in LINE: the message appears in เลขากระรอก\'s chat right away for every account linked to LINE, with ส่งสลิป, จดรายการ, เสนอฟีเจอร์ and ไม่ต้องทักนะ taps (suggestions typed after เสนอฟีเจอร์ arrive in the แจ้งปัญหา inbox). A picture goes in LINE only, above the message; it is not shown in the in-app window.')}</p>}
+        {owner && <p className="abc-hint">{copy('ส่งทาง LINE: ข้อความไปขึ้นในแชตของเลขากระรอกทันที ถึงทุกบัญชีที่เชื่อม LINE พร้อมปุ่ม ส่งสลิป จดรายการ เสนอฟีเจอร์ และ ไม่ต้องทักนะ (ข้อเสนอที่พิมพ์มาเข้ากล่องแจ้งปัญหา) รูปภาพส่งเฉพาะทาง LINE ได้สูงสุด 4 รูป ขึ้นก่อนข้อความตามลำดับ และไม่แสดงในหน้าต่างข้อความในแอป ตั้งเวลาส่งล่วงหน้าได้ไม่เกิน 60 วัน ระบบส่งภายในประมาณ 1 นาทีหลังเวลาที่ตั้ง', 'Send in LINE: the message appears in เลขากระรอก\'s chat right away for every account linked to LINE, with ส่งสลิป, จดรายการ, เสนอฟีเจอร์ and ไม่ต้องทักนะ taps (suggestions typed after เสนอฟีเจอร์ arrive in the แจ้งปัญหา inbox). Up to 4 pictures go in LINE only, above the message in order; they are not shown in the in-app window. A send can be set up to 60 days ahead and goes out within about a minute of its time.')}</p>}
         {notice && <p className="abc-notice" role="status">{notice}</p>}
+        {lineWaitingList}
         {lineHistory}
       </div>
       <div className="abc-preview" aria-label={copy('ตัวอย่างที่ผู้ใช้เห็น', 'What people see')}>

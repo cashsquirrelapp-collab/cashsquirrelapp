@@ -7,6 +7,7 @@ import { sendLineMessagesOutcome, type LineMessage } from '../services/line.js';
 import { attemptDelivery, type DeliveryOutcome } from '../services/notificationOutcome.js';
 import { jobReminderBubble } from '../services/lineReminders.js';
 import { writeReminderLines, type WrittenReminders } from '../services/jobReminderWriter.js';
+import { sendDueLineBroadcasts } from './line-broadcast.js';
 import { reminderTier, type ReminderSubscription } from '../services/reminderPlan.js';
 import { todayInBangkok } from '../../../shared/dueJobs.js';
 import { inWindow } from '../../../shared/deliveryTime.js';
@@ -182,5 +183,9 @@ export default withGuard(async (req, res) => {
   if (req.method !== 'GET') throw new HttpError(405, 'Method not allowed');
   const secret = jobReminderDatabase.cronSecret();
   if (!secret || req.headers.authorization !== `Bearer ${secret}`) throw new HttpError(401, 'Unauthorized');
-  res.json(await sendJobReminders(jobReminderDatabase, JOB_REMINDER_ALONE_BUDGET));
+  // A LINE post set for a time (handlers/line-broadcast.ts) goes first, one request when none waits. A minute that sends
+  // one leaves the job reminders to the next minute, which still sends the 45 before it.
+  const broadcast = await sendDueLineBroadcasts().catch(() => { console.error('Timed LINE post check failed'); return { due: 0, sent: 0, delivered: 0 }; });
+  if (broadcast.sent) { res.json({ broadcast }); return; }
+  res.json({ ...(await sendJobReminders(jobReminderDatabase, JOB_REMINDER_ALONE_BUDGET - 1)), broadcast });
 });

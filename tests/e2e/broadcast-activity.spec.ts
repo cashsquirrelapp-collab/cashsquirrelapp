@@ -246,17 +246,24 @@ for (const size of [{ name: 'computer', width: 1440, height: 900 }, { name: 'pho
   test(`admin ส่งทาง LINE: the number of people first, confirm, send once; what was sent stays listed (${size.name})`, async ({ page }, testInfo) => {
     const sent: Record<string, unknown>[] = [];
     let history: Record<string, unknown>[] = [];
+    let scheduled: Record<string, unknown>[] = [];
     // after sign-in: its catch-all route would otherwise answer first
     await openAdmin(page, 'broadcast', size);
     await page.route('**/api/line-broadcast', route => {
       if (route.request().method() === 'POST') {
         const body = route.request().postDataJSON() as Record<string, unknown>;
         sent.push(body);
-        const record = { id: body.id, body: body.body, at: now.toISOString(), recipients: 12, delivered: 12, ...(body.image ? { picture: true, thumb: body.thumb } : {}) };
+        if (body.action === 'cancel') { scheduled = scheduled.filter(item => item.id !== body.id); return route.fulfill({ json: { ok: true } }); }
+        const pictures = Array.isArray(body.images) ? body.images.length : 0;
+        if (body.sendAt) {
+          scheduled = [...scheduled, { id: body.id, body: body.body, sendAt: body.sendAt, pictures, ...(body.thumb ? { thumb: body.thumb } : {}) }];
+          return route.fulfill({ status: 201, json: { ok: true, scheduled: true, id: body.id, sendAt: body.sendAt, pictures } });
+        }
+        const record = { id: body.id, body: body.body, at: now.toISOString(), recipients: 12, delivered: 12, ...(pictures ? { picture: true, pictures, thumb: body.thumb } : {}) };
         history = [record, ...history];
         return route.fulfill({ status: 201, json: { ok: true, ...record } });
       }
-      return route.fulfill({ json: { recipients: 12, history } });
+      return route.fulfill({ json: { recipients: 12, history, scheduled } });
     });
     await page.getByRole('textbox', { name: 'ข้อความ' }).fill('สวัสดีครับ กระรอกอัปเดตเวอร์ชันใหม่เรียบร้อยแล้วครับ');
     await page.getByTestId('admin-line-broadcast').click();
@@ -271,31 +278,67 @@ for (const size of [{ name: 'computer', width: 1440, height: 900 }, { name: 'pho
     expect(await textOverlapIssues(page)).toEqual([]);
     await page.screenshot({ path: testInfo.outputPath(`admin-line-broadcast-${size.name}.png`), fullPage: true });
 
-    // A banner (owner, 2026-12-11): a wide picture is shrunk to one JPEG of at most 1 MB, shown before it goes, and sent
-    // with the words; a picture alone may go too. It stays listed with its small copy.
-    await page.getByTestId('admin-line-picture').setInputFiles('frontend/public/line/richmenu-guest-2026-11-13.jpg');
-    const chosen = page.getByRole('img', { name: 'รูปที่จะส่งทาง LINE' });
-    await expect(chosen).toBeVisible();
-    await expect(page.getByText(/2,000 × 674 px · [\d,]+ KB/)).toBeVisible();
+    // Banners (owner, 2026-12-11: "อยากให้มันเพิ่มได้หลายรูป"): up to four pictures, chosen together, each shrunk to one JPEG of
+    // at most 1 MB and shown in order before it goes; pictures alone may go too. They stay listed with the first one's small copy.
+    await page.getByTestId('admin-line-picture').setInputFiles(['frontend/public/line/richmenu-guest-2026-11-13.jpg', 'frontend/public/line/pro-kv-v1.jpg']);
+    const first = page.getByRole('img', { name: 'รูปที่ 1 ที่จะส่งทาง LINE' });
+    const second = page.getByRole('img', { name: 'รูปที่ 2 ที่จะส่งทาง LINE' });
+    await expect(first).toBeVisible();
+    await expect(second).toBeVisible();
+    await expect(page.getByTestId('admin-line-pictures').getByText('2,000 × 674 px')).toBeVisible();
+    await expect(page.getByTestId('admin-line-picture-pick')).toContainText('เพิ่มรูป (อีก 2 รูป)');
     await expect(page.getByTestId('admin-line-broadcast')).toBeEnabled();
     expect(await textOverlapIssues(page)).toEqual([]);
     await page.screenshot({ path: testInfo.outputPath(`admin-line-broadcast-picture-${size.name}.png`), fullPage: true });
     await page.getByTestId('admin-line-broadcast').click();
-    await expect(page.getByText('รูปนี้จะไปขึ้นในแชต LINE', { exact: false })).toBeVisible();
+    await expect(page.getByText('รูป 2 รูปนี้จะไปขึ้นในแชต LINE', { exact: false })).toBeVisible();
     await page.getByRole('button', { name: /ยืนยัน|ตกลง/ }).last().click();
     await expect.poll(() => sent.length).toBe(2);
     expect(sent[1]).toMatchObject({ action: 'send', body: '', expected: 12 });
-    const image = String(sent[1].image);
-    expect(image.startsWith('/9j/')).toBe(true);
-    expect(Buffer.from(image, 'base64').length).toBeLessThanOrEqual(1_000_000);
+    expect(sent[1].image).toBeUndefined();
+    const images = sent[1].images as string[];
+    expect(images).toHaveLength(2);
+    for (const image of images) {
+      expect(image.startsWith('/9j/')).toBe(true);
+      expect(Buffer.from(image, 'base64').length).toBeLessThanOrEqual(1_000_000);
+    }
     expect(String(sent[1].thumb)).toMatch(/^data:image\/jpeg;base64,/);
     expect(String(sent[1].thumb).length).toBeLessThanOrEqual(12_000);
-    await expect(chosen).toHaveCount(0);
-    await expect(page.locator('.abc-line-history li')).toHaveCount(2);
-    await expect(page.locator('.abc-line-history li').first().locator('img.abc-line-thumb')).toBeVisible();
-    await expect(page.locator('.abc-line-history li').first()).toContainText('ส่งเฉพาะรูป');
+    await expect(first).toHaveCount(0);
+    await expect(page.locator('.abc-line-history:not(.abc-line-waiting) li')).toHaveCount(2);
+    const latest = page.locator('.abc-line-history:not(.abc-line-waiting) li').first();
+    await expect(latest.locator('img.abc-line-thumb')).toBeVisible();
+    await expect(latest).toContainText('ส่งเฉพาะรูป');
+    await expect(latest).toContainText('รูป 2 รูป');
     expect(await textOverlapIssues(page)).toEqual([]);
     await page.screenshot({ path: testInfo.outputPath(`admin-line-broadcast-sent-picture-${size.name}.png`), fullPage: true });
+
+    // A time to send (owner, 2026-12-11: "ตั้งเวลาลงได้"): it waits in รอส่งตามเวลา and can be cancelled before its time.
+    const later = new Date(Date.now() + 26 * 3600_000);
+    const two = (value: number) => String(value).padStart(2, '0');
+    const laterInput = `${later.getFullYear()}-${two(later.getMonth() + 1)}-${two(later.getDate())}T${two(later.getHours())}:00`;
+    await page.getByRole('textbox', { name: 'ข้อความ' }).fill('พรุ่งนี้กระรอกมีฟีเจอร์ใหม่ครับ');
+    await page.getByTestId('admin-line-schedule').check();
+    await page.getByTestId('admin-line-send-at').fill(laterInput);
+    await expect(page.getByTestId('admin-line-broadcast')).toContainText('ตั้งเวลาส่งทาง LINE');
+    await page.getByTestId('admin-line-broadcast').click();
+    await expect(page.getByText('ยกเลิกได้ในรายการ รอส่งตามเวลา ก่อนถึงเวลา', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: /ยืนยัน|ตกลง/ }).last().click();
+    await expect.poll(() => sent.length).toBe(3);
+    expect(sent[2]).toMatchObject({ action: 'send', body: 'พรุ่งนี้กระรอกมีฟีเจอร์ใหม่ครับ' });
+    expect(Date.parse(String(sent[2].sendAt))).toBe(new Date(laterInput).getTime());
+    await expect(page.getByText('ตั้งเวลาส่งทาง LINE แล้ว', { exact: false })).toBeVisible();
+    const waiting = page.getByTestId('admin-line-waiting');
+    await expect(waiting.locator('li')).toHaveCount(1);
+    await expect(waiting).toContainText('พรุ่งนี้กระรอกมีฟีเจอร์ใหม่ครับ');
+    expect(await textOverlapIssues(page)).toEqual([]);
+    await waiting.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath(`admin-line-broadcast-scheduled-${size.name}.png`) });
+    await waiting.getByRole('button', { name: 'ยกเลิกการส่ง' }).click();
+    await page.getByRole('button', { name: /ยืนยัน|ตกลง/ }).last().click();
+    await expect.poll(() => sent.length).toBe(4);
+    expect(sent[3]).toEqual({ action: 'cancel', id: sent[2].id });
+    await expect(waiting).toHaveCount(0);
   });
 }
 
