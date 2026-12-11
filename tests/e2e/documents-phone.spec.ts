@@ -691,7 +691,12 @@ test('the client acknowledges an invoice from its link, without a signature, and
   const sent = await clientPage(page, invoices[0]);
   await expect(page.getByText('ใบแจ้งหนี้จาก สตูดิโอกระรอก')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'รับทราบใบแจ้งหนี้' })).toBeVisible();
-  await expect(page.getByText('ลายเซ็น (ไม่บังคับ)')).toBeVisible();
+  // A bill carries the issuer's signature only (owner, 2026-12-11): no pad on the link, no client boxes on the paper.
+  await expect(page.locator('.qa-form canvas')).toHaveCount(0);
+  await expect(page.locator('.qa-form').getByText('ลายเซ็น')).toHaveCount(0);
+  await expect(page.locator('.qa-paper .da4-sig')).toContainText('ผู้ออกเอกสาร (ผู้ขาย)');
+  await expect(page.locator('.qa-paper .da4-sig')).not.toContainText('(ลูกค้า)');
+  if (process.env.SHOT_DIR) await page.locator('.qa-paper .da4-sig').screenshot({ path: `${process.env.SHOT_DIR}/sign-row-invoice.png` });
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'ดาวน์โหลด PDF' }).click();
   expect((await download).suggestedFilename()).toMatch(/INV-2026-006.*\.pdf$/);
@@ -972,11 +977,16 @@ test('a quotation carries the QR for its full amount beside the sign form; a rec
   expect(text).toContain(`5408${billAmount}.00`);
   expect(await scanned(page, { svg: page.locator('.qa-paper').getByTestId('document-promptpay').locator('svg') })).toBe(text);
   await expect(page.getByRole('heading', { name: 'ยืนยันใบเสนอราคา' })).toBeVisible();
+  await expect(page.locator('.qa-form canvas')).toHaveCount(1);
+  await expect(page.locator('.qa-paper .da4-sig')).toContainText('ผู้สั่งซื้อ (ลูกค้า)');
+  if (process.env.SHOT_DIR) await page.locator('.qa-paper .da4-sig').screenshot({ path: `${process.env.SHOT_DIR}/sign-row-quotation.png` });
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   await clientPage(page, { ...invoices[0], documentType: 'receipt', documentNo: 'REC-2026-003', paidDate: '2026-11-20', issuer: { ...issuer, promptPayId: sampleMobile } });
   await expect(page.getByRole('heading', { name: 'REC-2026-003' })).toBeVisible();
   await expect(page.getByTestId('client-promptpay')).toHaveCount(0);
   await expect(page.getByTestId('document-promptpay')).toHaveCount(0);
+  await expect(page.locator('.qa-paper .da4-sig')).toContainText('ผู้รับเงิน (ผู้ขาย)');
+  await expect(page.locator('.qa-paper .da4-sig')).not.toContainText('(ลูกค้า)');
 });
 
 test('a bill without a PromptPay number shows no QR', async ({ page }) => {

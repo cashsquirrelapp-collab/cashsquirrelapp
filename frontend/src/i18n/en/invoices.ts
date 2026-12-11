@@ -335,7 +335,6 @@ export const invoices: Record<string, string> = {
   "ดู{0}เต็มจอ": "View the {0} full screen",
   "รับทราบใบแจ้งหนี้": "Acknowledge invoice",
   "ชื่อผู้รับเอกสาร": "Recipient's name",
-  "ลายเซ็น (ไม่บังคับ)": "Signature (optional)",
   "ข้าพเจ้าได้รับใบแจ้งหนี้ฉบับนี้แล้ว": "I have received this invoice",
   "เมื่อกดรับทราบ ระบบบันทึกชื่อและเวลาที่ได้รับใบแจ้งหนี้ฉบับนี้ ผู้ออกเอกสารจะเห็นในแอป": "When you acknowledge, your name and the time you received this invoice are kept, and the issuer sees it in their app",
   // PromptPay QR on bills (2026-12-11)

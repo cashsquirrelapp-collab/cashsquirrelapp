@@ -526,17 +526,23 @@ export const DocumentA4: React.FC<DocumentA4Props> = ({ invoice, print, watermar
                       <div className="role">{tr("ตราประทับ (ผู้ขาย)")}</div>
                       <div className="area noline">{issuer.logoUrl ? <img src={issuer.logoUrl} alt="" /> : null}</div>
                     </div>
-                    <div>
-                      <div className="role">{tr("{0} (ลูกค้า)", tr(meta.signatures[2]))}</div>
-                      {/* What the client signed through the confirmation link (shared/quoteApproval.ts). */}
-                      <div className="area">{approval?.signatureUrl ? <img src={approval.signatureUrl} alt="" /> : null}</div>
-                      <div className="under b">{approval ? approval.name : client.name}</div>
-                      {approval ? <div className="under">{formatDocDate(new Date(Date.parse(approval.at) + 7 * 3600_000).toISOString().slice(0, 10))}</div> : null}
-                    </div>
-                    <div>
-                      <div className="role">{tr("ตราประทับ (ลูกค้า)")}</div>
-                      <div className="area box" />
-                    </div>
+                    {/* Only a quotation asks the client to sign (owner, 2026-12-11: "ใบแจ้งหนี้ไม่ควรมีลายเซ็น เราแค่เป็นลายเซ็นของเรา
+                        ก็พอ ... ใบเสร็จไม่ต้องมีลายเซ็น มีแค่ใบเสนอราคา"); bills, receipts and tax invoices carry ours alone. */}
+                    {meta.isQuotation ? (
+                      <>
+                        <div>
+                          <div className="role">{tr("{0} (ลูกค้า)", tr(meta.signatures[2]))}</div>
+                          {/* What the client signed through the confirmation link (shared/quoteApproval.ts). */}
+                          <div className="area">{approval?.signatureUrl ? <img src={approval.signatureUrl} alt="" /> : null}</div>
+                          <div className="under b">{approval ? approval.name : client.name}</div>
+                          {approval ? <div className="under">{formatDocDate(new Date(Date.parse(approval.at) + 7 * 3600_000).toISOString().slice(0, 10))}</div> : null}
+                        </div>
+                        <div>
+                          <div className="role">{tr("ตราประทับ (ลูกค้า)")}</div>
+                          <div className="area box" />
+                        </div>
+                      </>
+                    ) : null}
                   </div>
                 </div>
               </div>

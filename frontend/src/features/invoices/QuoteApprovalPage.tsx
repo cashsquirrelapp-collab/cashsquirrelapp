@@ -191,8 +191,11 @@ export default function QuoteApprovalPage({ token }: { token: string }) {
             <h2 id="qa-form-title">{kind === 'sign' ? tr("ยืนยันใบเสนอราคา") : tr("รับทราบใบแจ้งหนี้")}</h2>
             <label className="qa-label" htmlFor="qa-name">{kind === 'sign' ? tr("ชื่อผู้อนุมัติ") : tr("ชื่อผู้รับเอกสาร")}</label>
             <input id="qa-name" type="text" value={name} onChange={event => { setName(event.target.value); setProblem(''); }} placeholder={tr("ชื่อ-นามสกุล หรือชื่อบริษัท")} autoComplete="name" maxLength={120} />
-            <span className="qa-label">{kind === 'sign' ? tr("ลายเซ็น") : tr("ลายเซ็น (ไม่บังคับ)")}</span>
-            <SignaturePad onChange={value => { setSignature(value); setProblem(''); }} />
+            {/* The client signs a quotation only; a bill is acknowledged by name (owner, 2026-12-11: ใบแจ้งหนี้ไม่ควรมีลายเซ็นลูกค้า). */}
+            {kind === 'sign' && <>
+              <span className="qa-label">{tr("ลายเซ็น")}</span>
+              <SignaturePad onChange={value => { setSignature(value); setProblem(''); }} />
+            </>}
             <label className="qa-check"><input type="checkbox" checked={agree} onChange={event => { setAgree(event.target.checked); setProblem(''); }} />
               <span>{kind === 'sign' ? tr("ข้าพเจ้าตรวจรายการและยอดเงินในใบเสนอราคานี้แล้ว และยืนยันการสั่งซื้อหรือว่าจ้างตามใบเสนอราคานี้") : tr("ข้าพเจ้าได้รับใบแจ้งหนี้ฉบับนี้แล้ว")}</span></label>
             {problem && <p className="qa-problem" role="alert">{problem}</p>}
