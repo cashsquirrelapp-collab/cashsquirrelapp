@@ -21,5 +21,5 @@ export default function LandingPage(_props: { onNavigate: (path: string) => void
     return startPublicPixel();
   }, []);
   if (language !== 'th') return null;
-  return <Suspense fallback={<div aria-label={tr("กำลังเปิดกระรอกตุนเงิน")} style={{minHeight:'100svh',background:'#FAF8F5'}} />}><Landing /></Suspense>;
+  return <Suspense fallback={<div aria-label={tr("กำลังเปิด Krarok")} style={{minHeight:'100svh',background:'#FAF8F5'}} />}><Landing /></Suspense>;
 }

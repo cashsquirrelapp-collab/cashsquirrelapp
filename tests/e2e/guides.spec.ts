@@ -28,7 +28,7 @@ for (const [width, height] of [[1440, 900], [1024, 768], [390, 844]] as const) {
     await open(page, '/guides', { width, height });
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('ความรู้เรื่องงานและเงิน สำหรับฟรีแลนซ์และธุรกิจเล็ก');
     await expect(page.locator('.gd-cards .gd-card')).toHaveCount(GUIDES.length);
-    await expect(page).toHaveTitle('ความรู้เรื่องงานและเงิน สำหรับฟรีแลนซ์ | กระรอกตุนเงิน');
+    await expect(page).toHaveTitle('ความรู้เรื่องงานและเงิน สำหรับฟรีแลนซ์ | Krarok');
     await noOverlapWhileScrolling(page);
     await page.locator('.gd-card', { hasText: '50 ทวิ' }).click();
     await expect(page).toHaveURL(/\/guides\/wht-50-tawi$/);

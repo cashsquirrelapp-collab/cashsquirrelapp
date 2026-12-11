@@ -152,11 +152,11 @@ test('the email: work to deliver above the money due; a morning with only delive
   assert.ok(only.includes('เลยกำหนดส่ง 2 วัน'));
   assert.ok(only.includes('ตัดต่อ &lt;คลิป&gt;'), 'names are escaped');
   assert.ok(!only.includes('OVERDUE CREDIT ALERT'));
-  assert.equal(digestSubject([], deliveries), 'งานเลยกำหนดส่ง 1 งาน - กระรอกตุนเงิน');
-  assert.equal(digestSubject([], findDeliveriesDue([job('s', { isPosted: false, postDate: '2026-11-17' })], now)), 'งานที่ต้องส่งเร็ว ๆ นี้ 1 งาน - กระรอกตุนเงิน');
+  assert.equal(digestSubject([], deliveries), 'งานเลยกำหนดส่ง 1 งาน - Krarok');
+  assert.equal(digestSubject([], findDeliveriesDue([job('s', { isPosted: false, postDate: '2026-11-17' })], now)), 'งานที่ต้องส่งเร็ว ๆ นี้ 1 งาน - Krarok');
   const money = [{ ...job('pay', { payDate: '2026-11-15' }), diffDays: -1 }];
   const both = buildDigestHtml(money, deliveries);
   assert.ok(both.includes('OVERDUE CREDIT ALERT'));
   assert.ok(both.indexOf('งานที่ต้องส่ง') < both.indexOf('เกินกำหนดชำระเงินแล้ว'), 'deliveries come first');
-  assert.equal(digestSubject(money, deliveries), 'สรุปงานค้างชำระเลยกำหนด 1 รายการ - กระรอกตุนเงิน');
+  assert.equal(digestSubject(money, deliveries), 'สรุปงานค้างชำระเลยกำหนด 1 รายการ - Krarok');
 });

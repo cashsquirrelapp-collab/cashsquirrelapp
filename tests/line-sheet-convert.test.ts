@@ -81,7 +81,7 @@ test('closed feature, unlinked chat, or an expired LINE file each say so plainly
   const [closed] = await convertLineSheet('U', { messageId: '9', name: 'a.xlsx', kind: 'sheet' as const }, 't', deps({ sheetsOpen: async () => false }).deps) as any[];
   assert.match(closed.text, /ยังเปิดไฟล์ใน Google Sheets จากแชทไม่ได้/);
   const [unlinked] = await convertLineSheet('U', { messageId: '9', name: 'a.xlsx', kind: 'sheet' as const }, 't', deps({ findUser: async () => null }).deps) as any[];
-  assert.match(unlinked.text, /เชื่อมบัญชีกระรอกตุนเงินกับ LINE ก่อน/);
+  assert.match(unlinked.text, /เชื่อมบัญชี Krarok กับ LINE ก่อน/);
   const [expired] = await convertLineSheet('U', { messageId: '9', name: 'a.xlsx', kind: 'sheet' as const }, 't', deps({ read: async () => { throw new Error('gone'); } }).deps) as any[];
   assert.match(expired.text, /หมดอายุในแชทแล้ว/);
 });

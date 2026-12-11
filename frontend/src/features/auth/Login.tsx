@@ -67,7 +67,7 @@ function AuthStorySlider() {
 
   return (
     <aside
-      aria-label={tr("เรื่องเล่ากระรอกตุนเงิน")}
+      aria-label={tr("เรื่องเล่า Krarok")}
       className="auth-story-panel"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
@@ -140,14 +140,14 @@ function AuthWelcome({ onContinue }: { onContinue: () => void }) {
   const story = AUTH_STORIES[activeIndex];
 
   return (
-    <section className="auth-welcome" aria-label={tr("ยินดีต้อนรับสู่กระรอกตุนเงิน")}>
+    <section className="auth-welcome" aria-label={tr("ยินดีต้อนรับสู่ Krarok")}>
       <div className="auth-welcome-ambient auth-welcome-ambient-one" aria-hidden="true" />
       <div className="auth-welcome-ambient auth-welcome-ambient-two" aria-hidden="true" />
       <div className="auth-welcome-inner">
         <div className="auth-welcome-copy">
           <span className="auth-welcome-brand">CASH SQUIRREL</span>
           <p className="mt-7 text-sm font-bold text-[#A65F32]">{tr("วางแผนเงินอย่างสบายใจ")}</p>
-          <h1 className="mt-3 font-display text-4xl font-black tracking-tight text-brand-text sm:text-6xl">{tr("กระรอกตุนเงิน")}</h1>
+          <h1 className="mt-3 font-display text-4xl font-black tracking-tight text-brand-text sm:text-6xl">{tr("Krarok")}</h1>
           <p className="mt-4 max-w-md text-base leading-7 text-brand-muted sm:text-lg">{tr("จัดรายรับ รายจ่าย เป้าหมาย และเงินของกลุ่มไว้ในที่เดียว")}</p>
           <AnimatePresence mode="wait">
             <motion.div
@@ -166,7 +166,7 @@ function AuthWelcome({ onContinue }: { onContinue: () => void }) {
             </motion.div>
           </AnimatePresence>
           <button type="button" onClick={onContinue} className="auth-welcome-cta mt-8">
-            {tr("Go to กระรอกตุนเงิน")}<ArrowRight className="h-4 w-4" />
+            {tr("Go to Krarok")}<ArrowRight className="h-4 w-4" />
           </button>
         </div>
 
@@ -702,7 +702,7 @@ export default function Login({ darkMode, setDarkMode, onGuestLogin, addAccount 
         >
           {authMethod === 'choose' && !isForgotPassword && !isAccountRecovery ? (
             <div data-testid="auth-method-chooser">
-              <h2 className="auth-title">{trc("login", "ยินดีต้อนรับสู่กระรอกตุนเงิน")}</h2>
+              <h2 className="auth-title">{trc("login", "ยินดีต้อนรับสู่ Krarok")}</h2>
               <p className="mt-1.5 text-[13px] text-brand-muted">{tr("เข้าสู่ระบบหรือสร้างบัญชีเพื่อดำเนินการต่อ")}</p>
               {error && (
                 <div role="alert" className="mt-4 p-3.5 rounded-2xl bg-pink-bg border border-pink-acc/10 text-pink-acc text-xs font-medium flex items-start gap-2.5">

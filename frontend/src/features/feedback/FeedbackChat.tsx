@@ -41,7 +41,7 @@ const STATUS_TEXT: Record<FeedbackThread['status'], [string, string]> = {
   resolved: ['ดำเนินการแล้ว', 'Done'],
 };
 const ACK: Record<'bug' | 'idea' | 'general', { title?: [string, string]; text: [string, string]; mood: MascotMood; action: MascotAction }> = {
-  idea: { title: ['รับไอเดียแล้วครับ! 🧡', 'Idea received! 🧡'], text: ['ขอบคุณที่ช่วยให้กระรอกตุนเงินดีขึ้นนะครับ เราได้รับข้อเสนอแนะของคุณแล้ว', 'Thank you for helping make Kraroktunngern better. We have your suggestion.'], mood: 'celebrate', action: 'celebrate' },
+  idea: { title: ['รับไอเดียแล้วครับ! 🧡', 'Idea received! 🧡'], text: ['ขอบคุณที่ช่วยให้ Krarok ดีขึ้นนะครับ เราได้รับข้อเสนอแนะของคุณแล้ว', 'Thank you for helping make Krarok better. We have your suggestion.'], mood: 'celebrate', action: 'celebrate' },
   bug: { title: ['รับแจ้งปัญหาแล้วครับ! 🛠️', 'Problem received! 🛠️'], text: ['ขอบคุณที่แจ้งเข้ามานะครับ ทีมจะตรวจสอบรายละเอียดให้นะครับ', 'Thank you for letting us know. The team will look into the details.'], mood: 'checking', action: 'hold-document' },
   general: { text: ['ขอบคุณที่แวะมาบอกเรานะครับ ทุกความคิดเห็นมีความหมายกับทีมมากเลย 🧡', 'Thank you for telling us. Every message matters to the team. 🧡'], mood: 'happy', action: 'wave' },
 };
@@ -306,7 +306,7 @@ export default function FeedbackChat({ userId, mobile = false, bare = false, onB
         <header className="fbc-mhead">
           {onBack && <button type="button" className="fbc-back" onClick={onBack} aria-label={copy('กลับไปเมนู', 'Back to menu')}><ArrowLeft size={20} /></button>}
           <span className="fbc-mhead-logo" aria-hidden="true"><BrandLogo size={30} /></span>
-          <span className="fbc-mhead-text"><h1 id="fbc-title">{copy('แจ้งปัญหา', 'Report a problem')}</h1><small>{copy('ทีมกระรอกตุนเงิน', 'The Kraroktunngern team')}</small></span>
+          <span className="fbc-mhead-text"><h1 id="fbc-title">{copy('แจ้งปัญหา', 'Report a problem')}</h1><small>{copy('ทีม Krarok', 'The Krarok team')}</small></span>
         </header>
       ) : (
         <header className="fbc-head">
@@ -316,14 +316,14 @@ export default function FeedbackChat({ userId, mobile = false, bare = false, onB
       )}
 
       <div ref={listRef} className="fbc-scroll" onScroll={onScroll}>
-        <ol className="fbc-list" aria-label={copy('บทสนทนากับทีมกระรอกตุนเงิน', 'Conversation with the team')}>
+        <ol className="fbc-list" aria-label={copy('บทสนทนากับทีม Krarok', 'Conversation with the team')}>
           {hasOlder && !loading && <li className="fbc-older"><button type="button" onClick={() => void loadOlder()}>{copy('ดูข้อความก่อนหน้า', 'Earlier messages')}</button></li>}
           {loading && <li className="fbc-state" role="status"><LoaderCircle size={18} className="animate-spin" />{copy('กำลังโหลดข้อความ…', 'Loading messages…')}</li>}
           {loadError && <li className="fbc-state is-error" role="alert">{loadError}<button type="button" onClick={() => { setLoading(true); setLoadError(''); refresh().catch(cause => setLoadError(feedbackError(cause, lang))).finally(() => setLoading(false)); }}>{copy('ลองอีกครั้ง', 'Try again')}</button></li>}
           {empty && (
             <li className="fbc-row is-team">
               <TeamAvatar mood="wave" action="wave" />
-              <div className="fbc-stack"><span className="fbc-name">{copy('ทีมกระรอกตุนเงิน', 'Kraroktunngern team')}</span>
+              <div className="fbc-stack"><span className="fbc-name">{copy('ทีม Krarok', 'Krarok team')}</span>
                 <p className="fbc-bubble">{copy('สวัสดีครับ 👋 มีอะไรอยากบอกเราไหม? แจ้งปัญหาหรือเสนอไอเดียได้เลยนะครับ', 'Hi 👋 Anything you would like to tell us? Report a problem or share an idea.')}</p></div>
             </li>
           )}
@@ -342,7 +342,7 @@ export default function FeedbackChat({ userId, mobile = false, bare = false, onB
                     <motion.li key={message.id} className={`fbc-row ${team ? 'is-team' : 'is-me'}`} initial={justSent && !reduce ? { opacity: 0.6, y: 4 } : false} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
                       {team && (firstOfRun ? <TeamAvatar /> : <span className="fbc-avatar is-spacer" aria-hidden="true" />)}
                       <div className="fbc-stack">
-                        {team && firstOfRun && <span className="fbc-name">{copy('ทีมกระรอกตุนเงิน', 'Kraroktunngern team')}</span>}
+                        {team && firstOfRun && <span className="fbc-name">{copy('ทีม Krarok', 'Krarok team')}</span>}
                         <p className="fbc-bubble">{message.body}</p>
                         <span className="fbc-meta"><time dateTime={message.createdAt}>{time(message.createdAt, lang)}</time>
                           {!team && isLastMine && <span className="fbc-sent">{justSent ? <motion.i initial={reduce ? false : { scale: 0 }} animate={{ scale: 1 }} transition={{ duration: 0.2 }}><Check size={12} strokeWidth={3} /></motion.i> : <Check size={12} strokeWidth={3} />}{copy('ส่งแล้ว', 'Sent')}</span>}
@@ -359,7 +359,7 @@ export default function FeedbackChat({ userId, mobile = false, bare = false, onB
                       <motion.li className="fbc-row is-team is-ack" initial={fresh && !reduce ? { opacity: 0, y: 8 } : false} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.26, delay: fresh ? 0.28 : 0, ease: [0.22, 1, 0.36, 1] }}>
                         <TeamAvatar mood={kind.mood} action={kind.action} pop={fresh} />
                         <div className="fbc-stack">
-                          <span className="fbc-name">{copy('ทีมกระรอกตุนเงิน', 'Kraroktunngern team')} <em>{copy('ตอบรับอัตโนมัติ', 'Automatic reply')}</em></span>
+                          <span className="fbc-name">{copy('ทีม Krarok', 'Krarok team')} <em>{copy('ตอบรับอัตโนมัติ', 'Automatic reply')}</em></span>
                           <p className="fbc-bubble">{kind.title && <b>{kind.title[lang === 'th' ? 0 : 1]}</b>}{kind.text[lang === 'th' ? 0 : 1]}</p>
                         </div>
                       </motion.li>

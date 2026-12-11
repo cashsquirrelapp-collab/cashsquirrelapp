@@ -121,7 +121,7 @@ export function LineScreen({ p }: { p: MotionValue<number> }) {
         <img src={menu.file} alt="" width={390} height={Math.round(menuHeight)} loading="lazy" decoding="async" draggable={false} className="block w-full" style={{ height: menuHeight }} />
         <motion.span className="absolute rounded-[14px] border-[3px] border-[#E65F2B] bg-[#E65F2B]/15" style={{ left: `${l * 100}%`, top: t * menuHeight, width: `${(r - l) * 100}%`, height: (b - t) * menuHeight, opacity: tap, scale: press }} />
       </motion.div>
-      <div className="flex h-[44px] shrink-0 items-center justify-center bg-[#111113] text-[14px] font-medium text-[#E8E8EA]">เมนูตุนเงิน ▾</div>
+      <div className="flex h-[44px] shrink-0 items-center justify-center bg-[#111113] text-[14px] font-medium text-[#E8E8EA]">เลขาการเงิน ▾</div>
       {/* The notice as it shows at the top of the phone: the message's own summary line. */}
       <motion.div className="absolute inset-x-2 top-2 flex items-center gap-3 rounded-2xl bg-[#2C2C2E] px-3 py-2.5 shadow-xl" style={{ y: banner }}>
         <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[9px] bg-[#FDF6EC]"><img src="/line/mascot-peek-v1.png" alt="" width={36} height={36} loading="lazy" className="h-full w-full object-cover" /></span>

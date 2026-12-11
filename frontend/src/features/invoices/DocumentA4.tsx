@@ -266,7 +266,7 @@ const Ico: React.FC<{ name: IconName }> = ({ name }) => (
 
 /** Small credit line at the foot of every page of a Free account's documents. */
 // Just the romanised brand and the .com domain the owner is buying (2026-10-15).
-export const FREE_DOCUMENT_WATERMARK = 'Kraroktunngern.com';
+export const FREE_DOCUMENT_WATERMARK = 'Krarok.com';
 
 interface DocumentA4Props {
   invoice: Invoice;

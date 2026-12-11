@@ -120,7 +120,7 @@ export const importing: Record<string, string> = {
   "วันที่ใช้ได้ทั้ง วว/ดด/ปปปป แบบ พ.ศ. หรือ ค.ศ. เช่น 15/10/2567 หรือ 15/10/2024": "Dates can be dd/mm/yyyy in the Thai or Western calendar, e.g. 15/10/2567 or 15/10/2024.",
   "สถานะ: จ่ายแล้ว / มัดจำ / ยังไม่จ่าย ถ้ามีมัดจำ ใส่ยอดที่รับแล้วด้วย": "Status: Paid / Deposit / Unpaid. For a deposit, also enter the amount received.",
   "มูลค่างานคือยอดก่อนหัก ณ ที่จ่าย แอปคำนวณยอดหักให้จากเปอร์เซ็นต์": "The job value is before withholding tax; the app works out the amount withheld from the percentage.",
-  "ไฟล์ตัวอย่างนำเข้า_กระรอกตุนเงิน.xlsx": "krarok-tunngern_import-template.xlsx",
+  "ไฟล์ตัวอย่างนำเข้า_Krarok.xlsx": "krarok-tunngern_import-template.xlsx",
   "นำเข้าจาก Excel / CSV": "Import from Excel / CSV",
   "งานและรายจ่ายที่เคยจดไว้ใน Excel หรือ Google Sheets ระบบจับคู่คอลัมน์ให้ แล้วให้ตรวจทุกแถวก่อนนำเข้า": "Jobs and expenses you kept in Excel or Google Sheets. Columns are matched for you, and you check every row before importing.",
   "การนำเข้าล่าสุด": "Recent imports",

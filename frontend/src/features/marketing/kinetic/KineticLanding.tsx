@@ -5,9 +5,9 @@ import './kinetic.css';
 
 type Props = { onNavigate?: (path: string) => void; loginHref?: string };
 const screens = [
-  { en: 'Overview', th: 'ภาพรวม', title: 'เห็นเงินชัด ก่อนตัดสินใจ', description: 'แยกมูลค่างาน เงินที่รับแล้ว ยอดที่ยังรอ และรายจ่าย ดูภาพรวมได้โดยไม่ต้องรวมเลขเอง', file: '/landing/dashboard.webp', alt: 'หน้าภาพรวมจริงของกระรอกตุนเงิน แสดงมูลค่างาน เงินรับจริง รอรับเงิน รายจ่าย และกำไรสุทธิ', note: 'เงินที่รับแล้ว ≠ มูลค่างานทั้งหมด', number: '01' },
-  { en: 'Jobs', th: 'งาน', title: 'หลายงาน ก็จัดการไหว', description: 'เก็บลูกค้า มูลค่างาน สถานะ และกำหนดรับเงินไว้ด้วยกัน กลับมาดูเมื่อไหร่ก็รู้ว่างานไหนถึงขั้นตอนไหน', file: '/landing/jobs.webp', alt: 'หน้างานจริงของกระรอกตุนเงิน แสดงรายการงาน ลูกค้า ยอดเงิน และสถานะ', note: 'ทุกงาน ทุกลูกค้า อยู่ในที่เดียว', number: '02' },
-  { en: 'Calendar', th: 'ปฏิทิน', title: 'วันส่งงาน กับวันเงินเข้า', description: 'เห็นกำหนดของแต่ละงานบนปฏิทิน วางแผนเวลาและเงินล่วงหน้าได้ แม้ลูกค้าจะจ่ายคนละวัน', file: '/landing/calendar.webp', alt: 'หน้าปฏิทินจริงของกระรอกตุนเงิน พร้อมกำหนดงานและวันรับเงิน', note: 'วางแผนวันนี้ มองเห็นวันถัดไป', number: '03' },
+  { en: 'Overview', th: 'ภาพรวม', title: 'เห็นเงินชัด ก่อนตัดสินใจ', description: 'แยกมูลค่างาน เงินที่รับแล้ว ยอดที่ยังรอ และรายจ่าย ดูภาพรวมได้โดยไม่ต้องรวมเลขเอง', file: '/landing/dashboard.webp', alt: 'หน้าภาพรวมจริงของ Krarok แสดงมูลค่างาน เงินรับจริง รอรับเงิน รายจ่าย และกำไรสุทธิ', note: 'เงินที่รับแล้ว ≠ มูลค่างานทั้งหมด', number: '01' },
+  { en: 'Jobs', th: 'งาน', title: 'หลายงาน ก็จัดการไหว', description: 'เก็บลูกค้า มูลค่างาน สถานะ และกำหนดรับเงินไว้ด้วยกัน กลับมาดูเมื่อไหร่ก็รู้ว่างานไหนถึงขั้นตอนไหน', file: '/landing/jobs.webp', alt: 'หน้างานจริงของ Krarok แสดงรายการงาน ลูกค้า ยอดเงิน และสถานะ', note: 'ทุกงาน ทุกลูกค้า อยู่ในที่เดียว', number: '02' },
+  { en: 'Calendar', th: 'ปฏิทิน', title: 'วันส่งงาน กับวันเงินเข้า', description: 'เห็นกำหนดของแต่ละงานบนปฏิทิน วางแผนเวลาและเงินล่วงหน้าได้ แม้ลูกค้าจะจ่ายคนละวัน', file: '/landing/calendar.webp', alt: 'หน้าปฏิทินจริงของ Krarok พร้อมกำหนดงานและวันรับเงิน', note: 'วางแผนวันนี้ มองเห็นวันถัดไป', number: '03' },
   { en: 'Expenses', th: 'รายจ่ายรวม', title: 'รู้ว่าเงินออกไปกับอะไร', description: 'บันทึกรายจ่าย แล้วดูยอดรวมเทียบกับเงินที่รับจริงในหน้าภาพรวม เห็นว่าเดือนนี้เหลือเท่าไหร่', file: '/landing/dashboard.webp', alt: 'หน้าภาพรวมจริง แสดงยอดรายจ่ายรวมและกำไรสุทธิของเดือน จากข้อมูลตัวอย่าง', note: 'ยอดรายจ่ายรวมในหน้าภาพรวม', number: '04' },
 ];
 const people = [
@@ -17,7 +17,7 @@ const people = [
   { en: 'Students', th: 'นักศึกษารับงาน', text: 'เรียนไป รับงานไป เริ่มจัดการเงินของตัวเอง', image: 'student' },
 ];
 const questions = [
-  ['กระรอกตุนเงินช่วยอะไรบ้าง?', 'ช่วยรวมข้อมูลงานและเงินของคุณ ตั้งแต่บันทึกงาน ดูวันส่งงานและวันรับเงิน จดรายจ่าย ไปจนถึงดูภาพรวมว่าได้เงินแล้วเท่าไหร่ ยังรอเท่าไหร่ และเหลือจริงเท่าไหร่'],
+  ['Krarok ช่วยอะไรบ้าง?', 'ช่วยรวมข้อมูลงานและเงินของคุณ ตั้งแต่บันทึกงาน ดูวันส่งงานและวันรับเงิน จดรายจ่าย ไปจนถึงดูภาพรวมว่าได้เงินแล้วเท่าไหร่ ยังรอเท่าไหร่ และเหลือจริงเท่าไหร่'],
   ['ต่างจากแอปจดรายรับ–รายจ่ายยังไง?', 'เริ่มได้ตั้งแต่ตอนรับงาน ก่อนเงินจะเข้าบัญชี คุณจึงเห็นทั้งมูลค่างาน ยอดที่รอรับ และวันรับเงิน พร้อมดูรายจ่ายและเงินที่รับแล้วในภาพเดียวกัน'],
   ['ต้องมีความรู้บัญชีก่อนไหม?', 'ไม่จำเป็นครับ เริ่มจากข้อมูลที่รู้ เช่น ชื่องาน ลูกค้า จำนวนเงิน และกำหนดรับเงิน แล้วค่อยอัปเดตเมื่อมีการรับเงินหรือรายจ่ายเกิดขึ้น'],
   ['ใช้บนมือถือได้ไหม?', 'ได้ครับ เปิดผ่านเว็บเบราว์เซอร์บนมือถือ แท็บเล็ต หรือคอมพิวเตอร์ได้ โดยหน้าแอปจะปรับตามขนาดหน้าจอ'],
@@ -78,7 +78,7 @@ export default function KineticLanding({ onNavigate, loginHref = '/login' }: Pro
   return <div ref={root} className={`ks-landing ${stopMotion ? 'ks-paused' : ''}`}>
     <a className="ks-skip" href="#ks-main">ข้ามไปเนื้อหา</a>
     <header className="ks-header">
-      <a href="#ks-top" onClick={event => jump('ks-top', event)} aria-label="กระรอกตุนเงิน หน้าแรก"><Brand /></a>
+      <a href="#ks-top" onClick={event => jump('ks-top', event)} aria-label="Krarok หน้าแรก"><Brand /></a>
       <nav className="ks-desktop-nav" aria-label="เมนูหลัก"><a href="#ks-product" onClick={event => jump('ks-product', event)}>รู้จักกระรอก</a><a href="#ks-audience" onClick={event => jump('ks-audience', event)}>เหมาะกับใคร</a><a href="#ks-faq" onClick={event => jump('ks-faq', event)}>คำถามที่พบบ่อย</a></nav>
       <div className="ks-header-actions"><a className="ks-login" href={loginHref} onClick={start}>เข้าสู่ระบบ</a>{cta('เริ่มใช้ฟรี', 'ks-button ks-button-small')}<button className="ks-menu-button" id="ks-menu-toggle" aria-label={menu ? 'ปิดเมนู' : 'เปิดเมนู'} aria-expanded={menu} aria-controls="ks-mobile-nav" onClick={() => setMenu(!menu)}>{menu ? <X /> : <Menu />}</button></div>
       {menu && <nav id="ks-mobile-nav" className="ks-mobile-nav" aria-label="เมนูมือถือ">{[['ks-product','รู้จักกระรอก'],['ks-audience','เหมาะกับใคร'],['ks-faq','คำถามที่พบบ่อย']].map(([id,label]) => <a key={id} href={`#${id}`} onClick={event => jump(id,event)}>{label}<ArrowUpRight size={18}/></a>)}<a href={loginHref} onClick={start}>เข้าสู่ระบบ<ArrowUpRight size={18}/></a></nav>}
@@ -96,7 +96,7 @@ export default function KineticLanding({ onNavigate, loginHref = '/login' }: Pro
         </div>
         <figure className="ks-orbit-card ks-orbit-left" aria-label="ตัวอย่างหน้าจองาน"><div className="ks-orbit-image"><img src="/landing/jobs.webp" alt="หน้ารายการงานจริง ข้อมูลตัวอย่าง" width="1996" height="1248" /></div><figcaption><span>Everything in its place</span><small>หน้าจอจริง · ข้อมูลตัวอย่าง</small></figcaption></figure>
         <figure className="ks-orbit-card ks-orbit-right" aria-label="ตัวอย่างหน้าจอปฏิทิน"><div className="ks-orbit-image"><img src="/landing/calendar.webp" alt="หน้าปฏิทินจริง ข้อมูลตัวอย่าง" width="1996" height="1248" /></div><figcaption><span>Good things, on schedule</span><small>หน้าจอจริง · ข้อมูลตัวอย่าง</small></figcaption></figure>
-        <div className="ks-hero-bottom"><span className="ks-hand-note">เรื่องเงิน<br/>ให้น้องช่วยจำ <svg viewBox="0 0 90 45" aria-hidden="true"><path d="M5 5Q10 40 73 26M61 18l14 8-10 11"/></svg></span><img className="ks-hero-mascot" src="/line/mascot-v6-guide.png" alt="น้องกระรอกตุนเงินถือเหรียญ สวมแว่นกันแดด" width="1024" height="1024"/><a href="#ks-product" className="ks-scroll-cue" onClick={event => jump('ks-product', event)}>MEET YOUR MONEY SIDEKICK<ArrowDown size={18}/></a></div>
+        <div className="ks-hero-bottom"><span className="ks-hand-note">เรื่องเงิน<br/>ให้น้องช่วยจำ <svg viewBox="0 0 90 45" aria-hidden="true"><path d="M5 5Q10 40 73 26M61 18l14 8-10 11"/></svg></span><img className="ks-hero-mascot" src="/line/mascot-v6-guide.png" alt="น้อง Krarok ถือเหรียญ สวมแว่นกันแดด" width="1024" height="1024"/><a href="#ks-product" className="ks-scroll-cue" onClick={event => jump('ks-product', event)}>MEET YOUR MONEY SIDEKICK<ArrowDown size={18}/></a></div>
         <Star className="ks-star ks-star-one"/><Star className="ks-star ks-star-two"/>
       </section>
 

@@ -234,7 +234,7 @@ function GoogleSource({ open, account, mapOn, writeOn = false, result, onCreateT
   const forget = () => run('forget', async () => { setStatus(await googleApi.forget(account)); setNotice(null); });
   const disconnect = () => run('disconnect', async () => {
     setStatus(await googleApi.disconnect(account));
-    setNotice({ tone: 'plain', text: tr("ยกเลิกการเชื่อม Google แล้ว กระรอกตุนเงินเข้าถึงไฟล์ของคุณไม่ได้อีก") });
+    setNotice({ tone: 'plain', text: tr("ยกเลิกการเชื่อม Google แล้ว Krarok เข้าถึงไฟล์ของคุณไม่ได้อีก") });
   });
   const save = () => run('save', async () => {
     if (!fileId) return;
@@ -262,7 +262,7 @@ function GoogleSource({ open, account, mapOn, writeOn = false, result, onCreateT
       <div className="lab-gs-connect">
         <p className="lab-gs-lead">{tr("เลือกไฟล์บัญชีใน Google Drive ของคุณ ให้เลขากระรอกอ่าน บอกว่าแต่ละคอลัมน์คืออะไร และสรุปตัวเลขให้")}</p>
         <ul className="lab-gs-promises">
-          <li><ShieldCheck className="h-4 w-4" aria-hidden="true" /><span>{tr("เข้าถึงเฉพาะไฟล์ที่คุณเลือกเอง หรือไฟล์ที่ให้กระรอกตุนเงินสร้างให้เท่านั้น")}</span></li>
+          <li><ShieldCheck className="h-4 w-4" aria-hidden="true" /><span>{tr("เข้าถึงเฉพาะไฟล์ที่คุณเลือกเอง หรือไฟล์ที่ให้ Krarok สร้างให้เท่านั้น")}</span></li>
           <li><Lock className="h-4 w-4" aria-hidden="true" /><span>{writeOn
             ? tr("เขียนเฉพาะแถวที่คุณกดยืนยันในการ์ด และย้อนกลับได้ภายใน 30 นาที")
             : tr("ตอนนี้อ่านอย่างเดียว ยังไม่เขียนอะไรลงชีตของคุณ")}</span></li>

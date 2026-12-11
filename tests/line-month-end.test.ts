@@ -110,7 +110,7 @@ test('emails: the 08:00 reminder goes by email only to accounts without LINE, an
   assert.match(digest, /recipient && !notifSettings\.lineUserId && \(attentionJobs\.length \|\| deliveries\.length\)/);
   const gmail = readFileSync(new URL('../backend/src/services/gmail.ts', import.meta.url), 'utf8');
   const auth = readFileSync(new URL('../backend/src/handlers/auth.ts', import.meta.url), 'utf8');
-  assert.doesNotMatch(gmail + auth, /SignupWelcome|ยินดีต้อนรับสู่กระรอกตุนเงิน/);
+  assert.doesNotMatch(gmail + auth, /SignupWelcome|ยินดีต้อนรับสู่(?:กระรอกตุนเงิน| Krarok)/);
   // Confirmation and security emails stay.
   assert.match(gmail, /sendSignupConfirmationEmail/);
   assert.match(auth, /รหัสยืนยันการเข้าสู่ระบบ/);

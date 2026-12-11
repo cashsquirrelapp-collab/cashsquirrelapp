@@ -350,7 +350,7 @@ export async function handleLiffSubmit(
     return;
   }
   if (!user) {
-    res.status(404).json({ error: 'บัญชี LINE นี้ยังไม่ได้เชื่อมต่อกับแอปกระรอกตุนเงิน กรุณาเชื่อมต่อในแอปก่อน' });
+    res.status(404).json({ error: 'บัญชี LINE นี้ยังไม่ได้เชื่อมต่อกับแอป Krarok กรุณาเชื่อมต่อในแอปก่อน' });
     return;
   }
 

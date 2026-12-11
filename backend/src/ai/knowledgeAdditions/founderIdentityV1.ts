@@ -30,8 +30,8 @@ export interface FounderIdentityEntryV1 {
 export const FOUNDER_ENTRIES_V1: readonly FounderIdentityEntryV1[] = [
   {
     id: 'identity', status: 'public_fact',
-    text_th: 'Krarok (กระรอกตุนเงิน) สร้างโดยนพรัตน์ นาวะบุตร ชื่อเล่นปาร์ค (Park) บทบาทของเขาคือ Founder of Krarok, Content Creator, Creative Entrepreneur และ Product Builder โดย Krarok เป็นผลิตภัณฑ์จัดการงานและการเงิน',
-    text_en: 'Krarok (กระรอกตุนเงิน) was created by นพรัตน์ นาวะบุตร, nicknamed ปาร์ค (Park). His roles are Founder of Krarok, Content Creator, Creative Entrepreneur and Product Builder. Krarok is a product for managing work and finances.',
+    text_th: 'Krarok สร้างโดยนพรัตน์ นาวะบุตร ชื่อเล่นปาร์ค (Park) บทบาทของเขาคือ Founder of Krarok, Content Creator, Creative Entrepreneur และ Product Builder โดย Krarok เป็นผลิตภัณฑ์จัดการงานและการเงิน',
+    text_en: 'Krarok was created by นพรัตน์ นาวะบุตร, nicknamed ปาร์ค (Park). His roles are Founder of Krarok, Content Creator, Creative Entrepreneur and Product Builder. Krarok is a product for managing work and finances.',
   },
   {
     id: 'background', status: 'public_fact',

@@ -503,7 +503,7 @@ export const tax: Record<string, string> = {
   "ครึ่งปี (ภ.ง.ด.94)": "Half year (PND 94)",
   "ไฟล์สรุปปีภาษี {0} อยู่ในโฟลเดอร์ดาวน์โหลดแล้ว ตัวเลขเป็นการประมาณการ ไม่ใช่คำปรึกษาทางภาษี": "The summary for tax year {0} is in your downloads. The figures are estimates, not tax advice",
   "สรุปภาษีโดยประมาณ ปีภาษี {0}": "Estimated tax summary, tax year {0}",
-  "จัดทำจากข้อมูลในแอปกระรอกตุนเงิน วันที่ {0}": "Made from the data in Krarok on {0}",
+  "จัดทำจากข้อมูลในแอป Krarok วันที่ {0}": "Made from the data in Krarok on {0}",
   "ตัวเลขทั้งหมดเป็นการประมาณการเบื้องต้น ไม่ใช่คำปรึกษาทางภาษี ตรวจกับเอกสารจริงหรือสำนักงานบัญชีก่อนยื่น ยื่นแบบได้ที่ efiling.rd.go.th": "All figures are first estimates, not tax advice. Check with your documents or an accounting office before filing. File at efiling.rd.go.th",
   "บันทึกเป็น PDF": "Save as PDF",
   "รายได้จากงานที่บันทึกในแอป": "Income from jobs recorded in the app",

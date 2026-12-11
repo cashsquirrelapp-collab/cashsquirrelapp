@@ -12,7 +12,6 @@ export const common: Record<string, string> = {
   '{0} รายการ': '{0} items',
   '{0} วัน': '{0} days',
   'กระรอก': 'Krarok',
-  'ตุนเงิน': 'Tunngern',
   'การดำเนินการ': 'Actions',
   'การแจ้งเตือน': 'Notifications',
   'การแจ้งเตือน: ถึงเวลาตามเงิน {0} รายการ': 'Notifications: {0} payments to follow up',

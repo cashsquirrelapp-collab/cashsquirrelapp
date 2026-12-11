@@ -24,7 +24,7 @@ function feature(title: string, detail: string) {
 export function buildLineWelcome(options: { pro: boolean; sheets?: boolean; quickReply?: LineQuickReply }): LineMessage {
   // `pro`: the account was read (every account chats since 2026-12-03); if not, the same card without the quick replies.
   const footer = lineAppLink('/jobs?openAddJob=1', 'เพิ่มงานในแอป');
-  const card: LineMessage = { type: 'flex', altText: 'ยินดีต้อนรับครับ เชื่อมต่อ LINE กับกระรอกตุนเงินเรียบร้อยแล้ว', contents: {
+  const card: LineMessage = { type: 'flex', altText: 'ยินดีต้อนรับครับ เชื่อมต่อ LINE กับ Krarok เรียบร้อยแล้ว', contents: {
     type: 'bubble', size: 'mega', styles: { body: { backgroundColor: '#FFFFFF' }, footer: { backgroundColor: '#FFFFFF' } },
     header: greetingHeader('ยินดีต้อนรับครับ', 'เชื่อมต่อ LINE เรียบร้อยแล้ว', 'guide'),
     body: { type: 'box', layout: 'vertical', paddingAll: '20px', paddingTop: '10px', contents: [
@@ -81,7 +81,7 @@ function connectSteps(signup: boolean) {
     existing: 'มีบัญชีบนเว็บอยู่แล้ว กด มีบัญชีอยู่แล้ว แล้วเข้าสู่ระบบด้วยอีเมลและรหัสผ่านเดิม ถ้าสมัครด้วย Google ให้ขอรหัส 16 ตัวที่ ตั้งค่า › เชื่อมต่อ LINE บนเว็บ แล้วส่งมาที่แชทนี้',
   } : {
     steps: [
-      connectStep(1, 'สมัครหรือเข้าสู่ระบบบนเว็บ', 'กดปุ่มด้านล่างเพื่อเปิดเว็บกระรอกตุนเงิน'),
+      connectStep(1, 'สมัครหรือเข้าสู่ระบบบนเว็บ', 'กดปุ่มด้านล่างเพื่อเปิดเว็บ Krarok'),
       connectStep(2, 'ไปที่ ตั้งค่า › เชื่อมต่อ LINE', 'กดขอรหัสเชื่อมต่อ จะได้รหัส 16 ตัว'),
       connectStep(3, 'ส่งรหัสมาที่แชทนี้', 'เชื่อมต่อเสร็จแล้วพิมพ์บอกเลขาได้เลย'),
     ],
@@ -148,7 +148,7 @@ function tourCard(look: { theme: LineCardTheme; title: LineTitleKey; pose: strin
 
 // The greeting cards since 2026-12-04 (owner: "UI ที่กูทำมาตั้งเยอะตั้งแยะ ... เอามาลง"): the pictures the owner approved on
 // the design canvas (ต้อนรับใน LINE แบบใหม่ › ชุดใช้ภาพจริง), each built from real screens of the app and LINE with sample
-// data, rendered to /line/tour-v3/*.jpg (2026-12-07: phones show the new app screens). The words under each picture are LINE
+// data, rendered to /line/tour-v4/*.jpg (2026-12-07: phones show the new app screens; v4 2026-12-11: the name reads Krarok, a new folder so LINE does not keep the old copies). The words under each picture are LINE
 // text so they stay sharp; every card can start.
 const TOUR_V2: { file: string; title: string; text: string; wide?: boolean }[] = [
   { file: 'welcome-finance', title: 'เลขาการเงินใน LINE', text: 'จดในแชต ดูสรุปในแอป ข้อมูลชุดเดียวกัน ปัดดูว่าเลขาทำอะไรได้บ้าง', wide: true },
@@ -165,7 +165,7 @@ const TOUR_V2: { file: string; title: string; text: string; wide?: boolean }[] =
 
 /** One greeting card: its picture, its line in LINE's own text, and the start button (the first also มีบัญชีอยู่แล้ว). */
 function pictureCard(card: typeof TOUR_V2[number], footer: unknown) {
-  const picture = lineAppLink(`/line/tour-v3/${card.file}.jpg`)?.uri;
+  const picture = lineAppLink(`/line/tour-v4/${card.file}.jpg`)?.uri;
   return {
     type: 'bubble', size: 'mega',
     ...(picture ? { hero: { type: 'image', url: picture, size: 'full', aspectRatio: card.wide ? '330:420' : '300:420', aspectMode: 'cover' } } : {}),
@@ -195,7 +195,7 @@ export function buildLineHello(options: { liffId?: string; signup: boolean; shee
   // The welcome card first (owner, 2026-12-04: "ป้ายใหญ่ ๆ แบบเต็ม ... ขึ้นตรงกลางเวลาแอด", then a competitor's greeting as
   // the layout: "ให้ขึ้นแบบนี้"): a full-width bubble, a wide picture of who we are (artifacts/line-onboarding/welcome-banner),
   // two short paragraphs and one big start button; the picture starts too. The ten picture cards follow.
-  const sign = lineAppLink('/line/tour-v3/welcome-hero.jpg')?.uri;
+  const sign = lineAppLink('/line/tour-v4/welcome-hero.jpg')?.uri;
   const startLink = links.start ? { ...links.start, label: options.signup ? 'เริ่มใช้งานฟรี' : links.start.label } : undefined;
   const welcome = { type: 'flex', altText: 'พิมพ์มา เลขาจดให้ รายรับ รายจ่าย สลิป ใบเสร็จ จบในแชท LINE นี้ ใช้ฟรี ไม่ต้องใช้อีเมล', contents: {
     type: 'bubble', size: 'giga',
@@ -245,7 +245,7 @@ export function buildConnectFirst(options: { liffId?: string; signup: boolean; t
 export function buildLineDisconnected(): LineMessage {
   return lineCard({
     title: 'ยกเลิกการเชื่อมต่อแล้ว', subtitle: 'LINE นี้ไม่ได้เชื่อมกับบัญชีแล้ว', character: 'disconnected',
-    altText: 'ยกเลิกการเชื่อมต่อ LINE กับกระรอกตุนเงินแล้ว',
+    altText: 'ยกเลิกการเชื่อมต่อ LINE กับ Krarok แล้ว',
     body: [
       { type: 'text', text: 'ขอบคุณที่ให้เลขากระรอกได้ดูแลครับ', size: 'sm', color: C.text, wrap: true },
       lineValueRow('การแจ้งเตือน', 'หยุดส่งทาง LINE แล้ว', { bold: false }),

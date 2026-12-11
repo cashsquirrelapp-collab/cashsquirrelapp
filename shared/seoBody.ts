@@ -17,8 +17,8 @@ const STYLE = '<style>#ssr{max-width:760px;margin:0 auto;padding:40px 20px 64px;
   + '#ssr p,#ssr li{line-height:1.75}#ssr p,#ssr figure,#ssr ul,#ssr ol,#ssr table,#ssr blockquote{margin:10px 0}#ssr ul,#ssr ol{padding-left:1.4em}#ssr a{color:#C24A16}#ssr table{border-collapse:collapse}#ssr td,#ssr th{padding:6px 12px;border-bottom:1px solid #EEE4DD;text-align:left}'
   + '@keyframes ssr-show{to{opacity:1}}</style>';
 
-const nav = '<nav><a href="/">กระรอกตุนเงิน</a> · <a href="/guides">ความรู้เรื่องงานและเงิน</a> · <a href="/founder">เรื่องราวจากผู้ก่อตั้ง</a> · <a href="/login">เริ่มใช้ฟรี</a></nav>';
-const foot = '<footer><p><a href="/privacy">นโยบายความเป็นส่วนตัว</a> · <a href="/terms">ข้อกำหนดการใช้งาน</a> · © 2026 Krarok กระรอกตุนเงิน</p></footer>';
+const nav = '<nav><a href="/">Krarok</a> · <a href="/guides">ความรู้เรื่องงานและเงิน</a> · <a href="/founder">เรื่องราวจากผู้ก่อตั้ง</a> · <a href="/login">เริ่มใช้ฟรี</a></nav>';
+const foot = '<footer><p><a href="/privacy">นโยบายความเป็นส่วนตัว</a> · <a href="/terms">ข้อกำหนดการใช้งาน</a> · © 2026 Krarok</p></footer>';
 const guideLinks = (guides: Guide[]) => `<ul>${guides.map(guide => `<li><a href="${guide.path}">${esc(guide.title)}</a> ${esc(guide.summary)}</li>`).join('')}</ul>`;
 
 function block(item: GuideBlock): string {
@@ -28,7 +28,7 @@ function block(item: GuideBlock): string {
     case 'table': return `<table><thead><tr><th>${esc(item.head[0])}</th><th>${esc(item.head[1])}</th></tr></thead><tbody>`
       + `${item.rows.map(([name, value]) => `<tr><td>${esc(name)}</td><td>${esc(value)}</td></tr>`).join('')}</tbody></table>${item.note ? `<p>${esc(item.note)}</p>` : ''}`;
     case 'example': return `<figure><figcaption>${esc(item.title)}</figcaption>${item.lines.map(line => `<p>${esc(line)}</p>`).join('')}</figure>`;
-    case 'krarok': return `<aside><p><strong>ทำได้ในกระรอกตุนเงิน</strong></p><ul>${item.items.map(text => `<li>${rich(text)}</li>`).join('')}</ul></aside>`;
+    case 'krarok': return `<aside><p><strong>ทำได้ใน Krarok</strong></p><ul>${item.items.map(text => `<li>${rich(text)}</li>`).join('')}</ul></aside>`;
     case 'note': return `<p>${esc(item.text)}</p>`;
   }
 }
@@ -59,8 +59,8 @@ const HOME_FEATURES = [
 ];
 
 function homePage(description: string): string {
-  return '<h1>ตั้งแต่รับงาน จนถึงรับเงิน ให้เลขากระรอกดูแล</h1><p><strong>Krarok กระรอกตุนเงิน</strong> สำหรับฟรีแลนซ์ ครีเอเตอร์ ติวเตอร์ และคนที่รับงานจากหลายลูกค้า</p>'
-    + `<p>${esc(description)}</p><h2>กระรอกตุนเงินช่วยอะไรได้บ้าง</h2><ul>${HOME_FEATURES.map(text => `<li>${esc(text)}</li>`).join('')}</ul>`
+  return '<h1>ตั้งแต่รับงาน จนถึงรับเงิน ให้เลขากระรอกดูแล</h1><p><strong>Krarok</strong> สำหรับฟรีแลนซ์ ครีเอเตอร์ ติวเตอร์ และคนที่รับงานจากหลายลูกค้า</p>'
+    + `<p>${esc(description)}</p><h2>Krarok ช่วยอะไรได้บ้าง</h2><ul>${HOME_FEATURES.map(text => `<li>${esc(text)}</li>`).join('')}</ul>`
     + '<p><a href="/login">เริ่มใช้ฟรี</a> สมัครด้วย LINE, Google, Facebook หรืออีเมล ไม่ต้องใช้บัตร</p>'
     + `<h2>ความรู้เรื่องงานและเงิน</h2>${guideLinks(GUIDES)}<h2>เรื่องราวจากผู้ก่อตั้ง</h2><p>${esc(HERO.lead.th)} <a href="/founder">อ่านเรื่องราวจากผู้ก่อตั้ง</a></p>`;
 }

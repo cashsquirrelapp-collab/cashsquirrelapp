@@ -142,7 +142,7 @@ export default function FounderStory() {
         </article>
 
         <section className="fs-cta" aria-labelledby="fs-cta-title" data-reveal>
-          <h2 id="fs-cta-title">{tr('ลองใช้กระรอกตุนเงิน แล้วบอกเราว่าอะไรช่วยคุณได้')}</h2>
+          <h2 id="fs-cta-title">{tr('ลองใช้ Krarok แล้วบอกเราว่าอะไรช่วยคุณได้')}</h2>
           <div className="fs-cta-actions">
             <a href="/login" className="fs-start is-big">{tr('เริ่มใช้ฟรี')}<ArrowRight size={18} strokeWidth={2.4} aria-hidden="true" /></a>
             <a href="/#cl-help" className="fs-ghost"><MessageCircleHeart size={18} strokeWidth={2.2} aria-hidden="true" />{tr('ส่งความคิดเห็นถึงเรา')}</a>

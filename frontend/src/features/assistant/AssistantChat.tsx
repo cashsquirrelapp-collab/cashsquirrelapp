@@ -1214,7 +1214,7 @@ export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = f
                 transition={{ type: 'spring', stiffness: 420, damping: 32 }}>
                 <span className="asx-push-icon" aria-hidden="true"><img src="/brand/logo01-v1/symbol-white.png" alt="" width={22} height={22} /></span>
                 <span className="asx-push-text">
-                  <span className="asx-push-head"><span className="asx-push-app">กระรอกตุนเงิน</span><span>{tr("ตอนนี้")}</span></span>
+                  <span className="asx-push-head"><span className="asx-push-app">Krarok</span><span>{tr("ตอนนี้")}</span></span>
                   <span className="asx-push-body">{push.alt}</span>
                 </span>
               </motion.button>

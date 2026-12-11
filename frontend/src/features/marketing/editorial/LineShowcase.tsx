@@ -5,7 +5,7 @@ import './line-showcase.css';
 
 type View = 'home' | 'entry' | 'draft' | 'saved' | 'cancelled' | 'month' | 'reminder' | 'unpaid' | 'summary' | 'wip' | 'app';
 const CARDS: Partial<Record<View, { file: string; alt: string; command?: string }>> = {
-  entry: { file: 'entry-help.png', alt: 'วิธีเพิ่มรายการจากการ์ดทางการของกระรอกตุนเงิน', command: 'เพิ่มรายการ' },
+  entry: { file: 'entry-help.png', alt: 'วิธีเพิ่มรายการจากการ์ดทางการของ Krarok', command: 'เพิ่มรายการ' },
   draft: { file: 'draft-expense-complete.webp', alt: 'ตรวจรายจ่ายกาแฟ 80 บาท ก่อนยืนยันบันทึก', command: 'กาแฟ80' },
   saved: { file: 'saved-expense.webp', alt: 'บันทึกตัวอย่างรายจ่ายกาแฟ 80 บาทแล้ว คงเหลือในตัวอย่าง 14,920 บาท', command: 'กาแฟ80' },
   reminder: { file: 'reminder-combined.webp', alt: 'การ์ดแจ้งเตือนงานเลยกำหนด วันนี้ และใกล้ครบกำหนด' },
@@ -102,11 +102,11 @@ export default function LineShowcase() {
     </div>
     <div className="phone-presentation" ref={stage}>
       <div className="phone-aura" aria-hidden="true"/><div className="phone-ground" aria-hidden="true"/>
-      <div className="line-phone" aria-label="มือถือสาธิตการใช้งานกระรอกตุนเงินผ่าน LINE">
+      <div className="line-phone" aria-label="มือถือสาธิตการใช้งาน Krarok ผ่าน LINE">
         <div className="phone-side side-left"/><div className="phone-side side-right"/>
         <div className="phone-screen">
           <div className="phone-status" aria-hidden="true"><span>9:41</span><i/><span><Signal size={13}/><Wifi size={13}/><BatteryFull size={17}/></span></div>
-          <div className="phone-chat-header"><button type="button" aria-label="กลับเมนู LINE" onClick={() => choose('home')}><ChevronLeft size={23}/></button><img src="/brand/logo01-v1/symbol-ci.svg" width="26" height="26" alt=""/><div>กระรอกตุนเงิน<small>{view === 'app' ? 'แอปตัวอย่าง' : 'LINE Official Account'}</small></div><button type="button" aria-label="เปิดเมนูในมือถือ" aria-expanded={menuOpen} onClick={() => { stop(); if(view === 'app') setView('home'); setMenuOpen(v=>!v); }}><Menu size={19}/></button></div>
+          <div className="phone-chat-header"><button type="button" aria-label="กลับเมนู LINE" onClick={() => choose('home')}><ChevronLeft size={23}/></button><img src="/brand/logo01-v1/symbol-ci.svg" width="26" height="26" alt=""/><div>Krarok<small>{view === 'app' ? 'แอปตัวอย่าง' : 'LINE Official Account'}</small></div><button type="button" aria-label="เปิดเมนูในมือถือ" aria-expanded={menuOpen} onClick={() => { stop(); if(view === 'app') setView('home'); setMenuOpen(v=>!v); }}><Menu size={19}/></button></div>
           <>
             <div className="phone-chat" ref={chat}>
               <span className="chat-day">วันนี้</span>
@@ -120,14 +120,14 @@ export default function LineShowcase() {
               {view === 'saved' && <div className="phone-demo-success"><Check size={13}/>บันทึกตัวอย่างแล้ว</div>}
               {notice && <p className="phone-input-hint" role="status">{notice}</p>}
             </div>
-            {menuOpen && <div className="phone-rich-menu"><img src="/line-source/rich-menu.webp" width="2500" height="1686" alt="เมนูทางการของกระรอกตุนเงิน"/>{MENU.map(item=><button key={item.id} type="button" className={`${item.className} ${tap === item.id ? 'tap-active' : ''}`} aria-label={`${item.label} ในมือถือ`} onClick={()=>choose(item.id)}><span className="tap-ring"/></button>)}</div>}
+            {menuOpen && <div className="phone-rich-menu"><img src="/line-source/rich-menu.webp" width="2500" height="1686" alt="เมนูทางการของ Krarok"/>{MENU.map(item=><button key={item.id} type="button" className={`${item.className} ${tap === item.id ? 'tap-active' : ''}`} aria-label={`${item.label} ในมือถือ`} onClick={()=>choose(item.id)}><span className="tap-ring"/></button>)}</div>}
             <form className="phone-composer" onSubmit={e=>{e.preventDefault();send();}}><button type="button" aria-label={menuOpen?'ซ่อนเมนูในมือถือ':'แสดงเมนูในมือถือ'} aria-expanded={menuOpen} onClick={()=>{stop();setMenuOpen(v=>!v);}}><Menu size={19}/></button><button type="button" aria-label="เพิ่มรายการในมือถือ" onClick={()=>choose('entry')}><Plus size={19}/></button><input ref={inputRef} value={input} onChange={e=>{stop();setInput(e.target.value);}} onFocus={()=>{stop();setMenuOpen(false);}} placeholder="ลองพิมพ์ กาแฟ80" aria-label="ข้อความทดลองส่งถึงกระรอก"/><button type="submit" aria-label="ส่งข้อความในเดโม" disabled={!input.trim()} className={tap === 'send'?'tap-active':''}><Send size={17}/><span className="tap-ring"/></button></form>
           </>
           <div className="phone-home-bar" aria-hidden="true"><i/></div>
         </div>
       </div>
       <div className="phone-caption"><span aria-live="polite">{currentCaption}</span><button type="button" aria-label={playing?'หยุดสาธิตมือถือ':'เล่นสาธิตมือถือ'} onClick={()=>playing?stop():startTour()}>{playing?<Pause size={14}/>:<RotateCcw size={14}/>}</button></div>
-      <p className="line-showcase-provenance">ม็อคอัพโต้ตอบ · การ์ดและเมนูจากชุด LINE ของกระรอกตุนเงิน</p>
+      <p className="line-showcase-provenance">ม็อคอัพโต้ตอบ · การ์ดและเมนูจากชุด LINE ของ Krarok</p>
     </div>
   </div></section>;
 }

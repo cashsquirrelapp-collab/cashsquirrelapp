@@ -92,7 +92,7 @@ export function buildReportHtml(monthLabel: string, s: MonthlySummary): string {
       <td bgcolor="${band}" style="padding:20px 20px 0;background-color:${band};color:${onBand};">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
           <tr>
-            <td bgcolor="${band}" style="font-size:13px;line-height:1.5;font-weight:700;color:${onBand};background-color:${band};">${symbol}กระรอกตุนเงิน</td>
+            <td bgcolor="${band}" style="font-size:13px;line-height:1.5;font-weight:700;color:${onBand};background-color:${band};">${symbol}Krarok</td>
             <td align="right" bgcolor="${band}" style="background-color:${band};"><span style="display:inline-block;padding:3px 10px;border-radius:10px;border:1px solid ${onBandSoft};font-size:11px;line-height:1.5;font-weight:700;color:${onBand};">รายงาน</span></td>
           </tr>
         </table>
@@ -252,11 +252,11 @@ async function sendReportEmail(
 ): Promise<DeliveryOutcome> {
   return sendGmailEmailOutcome(
     to,
-    `[กระรอกตุนเงิน] สรุปการเงินประจำเดือน ${monthLabel}`,
+    `[Krarok] สรุปการเงินประจำเดือน ${monthLabel}`,
     buildReportHtml(monthLabel, summary),
     [
       {
-        filename: `บัญชีเดือน_${monthLabel.replace(/\s+/g, '_')}_กระรอกตุนเงิน.xlsx`,
+        filename: `บัญชีเดือน_${monthLabel.replace(/\s+/g, '_')}_Krarok.xlsx`,
         content: excelBase64,
       },
     ]

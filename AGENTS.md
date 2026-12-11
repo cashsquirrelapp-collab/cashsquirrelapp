@@ -1,4 +1,4 @@
-# กระรอกตุนเงิน (Krarok)
+# Krarok
 
 Before any change people can see, read [DESIGN.md](DESIGN.md): colours and their roles, type, the chat card anatomy,
 layout rules and the owner's standing rules (phones unchanged unless asked, desktop parity, no overlapping text,

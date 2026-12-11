@@ -54,7 +54,7 @@ import { tr, trServer } from '../../i18n/tr';
 import { noteIssuerSaved } from '../assistant/proGuideEvents';
 // What LINE's sign-in came back with after เชื่อม LINE (/settings?line=…; handlers/line-login.ts).
 const LINE_LINK_RESULTS: Record<string, { ok: boolean; info?: true; text: string }> = {
-  linked: { ok: true, text: "เชื่อม LINE แล้ว เปิดแชทกระรอกตุนเงินใน LINE แล้วพิมพ์บอกเลขาได้เลย" },
+  linked: { ok: true, text: "เชื่อม LINE แล้ว เปิดแชท Krarok ใน LINE แล้วพิมพ์บอกเลขาได้เลย" },
   taken: { ok: false, text: "LINE นี้เชื่อมกับอีกบัญชีหนึ่งอยู่ ยกเลิกการเชื่อมต่อในบัญชีนั้นก่อน แล้วลองอีกครั้ง" },
   other: { ok: false, text: "บัญชีนี้เชื่อมกับ LINE อื่นอยู่แล้ว ยกเลิกการเชื่อมต่อก่อน แล้วลองอีกครั้ง" },
   failed: { ok: false, text: "เชื่อม LINE ไม่สำเร็จ กรุณาลองอีกครั้ง" },
@@ -1116,7 +1116,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               <button type="button" onClick={handleTestReminder} disabled={reminderTestBusy} className={`${uiSecondaryButton} min-h-11 px-4 text-[13px] disabled:opacity-50`}>
                 <Bell className="h-4 w-4" />{reminderTestBusy ? tr("กำลังส่ง…") : tr("ทดสอบแจ้งเตือนเข้า LINE")}
               </button>
-              {reminderTestSent && <p role="status" className="text-[13px] text-brand-green-acc">{tr("LINE รับคำขอส่งแล้ว ลองเปิดแชทกระรอกตุนเงินเพื่อตรวจข้อความทดสอบ")}</p>}
+              {reminderTestSent && <p role="status" className="text-[13px] text-brand-green-acc">{tr("LINE รับคำขอส่งแล้ว ลองเปิดแชท Krarok เพื่อตรวจข้อความทดสอบ")}</p>}
             </Panel>}
           </>)}
         </div>

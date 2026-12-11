@@ -19,7 +19,7 @@ for (const [label, width, height] of [['computer', 1440, 900], ['phone', 390, 84
   const faq = page.locator('#cl-faq');
   const item = (q: string) => faq.locator('details').filter({ has: page.locator('summary', { hasText: q }) });
   await expect(faq.locator('summary')).toHaveText([
-    'กระรอกตุนเงินเหมาะกับใคร?', 'เริ่มใช้งานฟรีได้ไหม?', 'Free, Plus และ Pro ต่างกันอย่างไร?', 'ออกใบเสนอราคาได้ไหม?', 'เชื่อมต่อ LINE อย่างไร?', 'ยกเลิก Plus หรือ Pro ได้ไหม?',
+    'Krarok เหมาะกับใคร?', 'เริ่มใช้งานฟรีได้ไหม?', 'Free, Plus และ Pro ต่างกันอย่างไร?', 'ออกใบเสนอราคาได้ไหม?', 'เชื่อมต่อ LINE อย่างไร?', 'ยกเลิก Plus หรือ Pro ได้ไหม?',
   ]);
   for (const summary of await faq.locator('summary').all()) await summary.click();
   await expect(item('เริ่มใช้งานฟรีได้ไหม?')).toContainText('สมัครด้วย LINE, Google, Facebook หรืออีเมล');

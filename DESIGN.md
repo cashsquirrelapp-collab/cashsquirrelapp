@@ -1,6 +1,6 @@
 ---
 version: 1
-name: Krarok (กระรอกตุนเงิน) design system
+name: Krarok design system
 description: >-
   A calm, formal finance assistant for Thai freelancers, business owners and their accountants: a warm near-white
   canvas, white content cards with hairline borders, charcoal type in IBM Plex Sans Thai, and one CI orange reserved

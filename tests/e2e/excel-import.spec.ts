@@ -144,7 +144,7 @@ test('computer: the chat reads the file, says what matched and what has no field
 
 test('settings: one import takes Excel and the .json backup, which still asks before replacing data', async ({ page }) => {
   await open(page, 1280, '/settings');
-  await expect(page).toHaveTitle('Krarok Tunngern');
+  await expect(page).toHaveTitle('Krarok');
   await page.getByRole('button', { name: /สำรอง & นำเข้าข้อมูล/ }).click();
   await expect(page.getByTestId('settings-import-button')).toBeVisible();
   await expect(page.locator('#json-settings-uploader')).toHaveCount(0);

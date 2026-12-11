@@ -42,7 +42,7 @@ const results = [{
     { userId: 'a', name: 'มินตรา ดีไซน์', publicId: 'SQ-0000000128', rating: 5, reply: 'ใช้ง่ายมากครับ ชอบหน้าปฏิทินที่สุด อยากให้มีแจ้งเตือนวันเกิดลูกค้าด้วย', at: '2026-11-03T05:10:00Z', threadId: '99999999-9999-4999-8999-999999999999' },
     { userId: 'b', name: 'Than Studio', publicId: 'SQ-0000000217', rating: 3, reply: null, at: '2026-11-03T04:40:00Z', threadId: null },
   ],
-}, { id: '55555555-5555-4555-8555-555555555555', body: 'ขอบคุณที่ใช้กระรอกตุนเงินครับ', askRating: false, createdAt: '2026-10-20T03:00:00Z', endedAt: '2026-11-03T03:00:00Z', audience: 30, seen: 18, answered: 2, dismissed: 10, ratings: [0, 0, 0, 0, 0], average: null, replies: [] }];
+}, { id: '55555555-5555-4555-8555-555555555555', body: 'ขอบคุณที่ใช้ Krarok ครับ', askRating: false, createdAt: '2026-10-20T03:00:00Z', endedAt: '2026-11-03T03:00:00Z', audience: 30, seen: 18, answered: 2, dismissed: 10, ratings: [0, 0, 0, 0, 0], average: null, replies: [] }];
 
 const now = new Date('2026-11-03T13:00:00Z');
 const minute = (iso: string) => Math.floor(Date.parse(iso) / 60_000);

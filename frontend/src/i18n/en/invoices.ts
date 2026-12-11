@@ -301,7 +301,7 @@ export const invoices: Record<string, string> = {
   "ข้าพเจ้าตรวจรายการและยอดเงินในใบเสนอราคานี้แล้ว และยืนยันการสั่งซื้อหรือว่าจ้างตามใบเสนอราคานี้": "I have reviewed the items and amounts in this quotation and confirm the order or engagement as quoted",
   "กำลังยืนยัน…": "Confirming…",
   "เมื่อกดยืนยัน ระบบบันทึกชื่อ ลายเซ็น และเวลาที่ยืนยันไว้กับใบเสนอราคาฉบับนี้ ผู้ออกเอกสารจะเห็นในแอป": "When you confirm, your name, signature and the time are kept with this version of the quotation, and the issuer sees it in their app",
-  "ส่งผ่านกระรอกตุนเงิน": "Sent with Krarok",
+  "ส่งผ่าน Krarok": "Sent with Krarok",
   "ใบเสนอราคา {0}": "Quotation {0}",
   "คัดลอกลิงก์ให้ลูกค้าเซ็นยืนยัน": "Copy a link for the client to sign and confirm",
   "ส่งลิงก์นี้ให้ลูกค้าทางแชทหรืออีเมล ลูกค้าเปิดแล้วเซ็นยืนยันใบเสนอราคาได้เลย": "Send this link to your client by chat or email; they open it and sign to confirm the quotation",

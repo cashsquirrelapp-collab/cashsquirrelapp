@@ -122,7 +122,7 @@ export function buildLineFeatureShortcut(
     // One short line, then a small card with one button (owner, 2026-12-07, like other LINE accounts: "ช่องเล็กๆให้กด ติดต่อทีมงาน").
     if (support) return [
       { type: 'text', text: 'แจ้งปัญหา สอบถาม หรือเสนอไอเดีย คุยกับทีมงานได้โดยตรงทาง LINE ซัพพอร์ตครับ กดปุ่มด้านล่างเพื่อเพิ่มเพื่อนแล้วพิมพ์ได้เลย' },
-      { type: 'flex', altText: 'ติดต่อทีมงานกระรอกตุนเงิน', contents: { type: 'bubble', size: 'kilo',
+      { type: 'flex', altText: 'ติดต่อทีมงาน Krarok', contents: { type: 'bubble', size: 'kilo',
         body: { type: 'box', layout: 'vertical', paddingAll: '12px', contents: [
           { type: 'button', style: 'primary', color: C.accent, height: 'sm', action: { type: 'uri', label: 'ติดต่อทีมงาน', uri: support } },
           ...secondaryLinkTo(lineAppLink('/feedback', 'แจ้งปัญหาในแอป')),

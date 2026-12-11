@@ -196,7 +196,7 @@ test('390px phone: the whole screen, step 1 as few things as possible, ถัด
   expect(arrow.y + arrow.height).toBeLessThan(500);
   await expect(step(page)).toHaveCount(0);
   await expect(box.getByRole('button', { name: 'ข้ามก่อน' })).toHaveCount(0);
-  await expect(box.getByText('ยินดีต้อนรับสู่กระรอกตุนเงิน')).toHaveCount(0);
+  await expect(box.getByText('ยินดีต้อนรับสู่ Krarok')).toHaveCount(0);
   expect(await textOverlapIssues(page)).toEqual([]);
   await page.screenshot({ path: info.outputPath('onboarding-390-step1.png') });
   await box.getByLabel('ชื่อที่ให้เลขากระรอกเรียก').fill('บอส');

@@ -46,7 +46,7 @@ const CHRISTMAS_FROM = Date.parse('2026-12-01T00:00:00+07:00');
 const CHRISTMAS_UNTIL = Date.parse('2026-12-28T00:00:00+07:00');
 export const menuSeason = (now = Date.now()): 'christmas' | '' => (now >= CHRISTMAS_FROM && now < CHRISTMAS_UNTIL ? 'christmas' : '');
 const tag = (now?: number) => `${MENU_VERSION}${supportLineUrl() ? ' s' : ''}${menuSeason(now) ? ' xmas' : ''}`;
-const nameOf = (kind: MenuKind, now?: number) => ({ everyone: `กระรอกตุนเงิน ทุกบัญชี ${tag(now)}`, admin: `กระรอกตุนเงิน แอดมิน ${tag(now)}`, guest: `กระรอกตุนเงิน ยังไม่สมัคร ${MENU_VERSION}` })[kind];
+const nameOf = (kind: MenuKind, now?: number) => ({ everyone: `Krarok ทุกบัญชี ${tag(now)}`, admin: `Krarok แอดมิน ${tag(now)}`, guest: `Krarok ยังไม่สมัคร ${MENU_VERSION}` })[kind];
 const imageOf = (kind: MenuKind, now?: number) => (kind === 'guest' ? '/line/richmenu-guest-2026-12-05c.jpg' : menuSeason(now) ? '/line/richmenu-members-xmas-2026-12-09.jpg' : '/line/richmenu-members-2026-12-09.jpg');
 /** The tile the guest menu's คุยกับเลขา sends (line-webhook.ts answers it with the connect-first card). */
 export const GUEST_CHAT_TEXT = 'คุยกับเลขา';

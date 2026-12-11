@@ -360,14 +360,14 @@ function AlertScreen({ step }: ScreenProps) {
       </div>
       <div className="relative h-[560px] w-[290px] shrink-0 overflow-hidden rounded-[40px] border-[7px] border-[#1C1917] bg-[#8CABD9]">
         <div className="flex items-center gap-2 bg-[#273246] px-4 pb-2.5 pt-7 text-white">
-          <span className="text-[13px] font-semibold">กระรอกตุนเงิน</span>
+          <span className="text-[13px] font-semibold">Krarok</span>
         </div>
         <AnimatePresence>
           {banner && (
             <motion.div key="push" initial={{ y: -90 }} animate={{ y: 0 }} exit={{ y: -90, opacity: 0 }} transition={{ duration: 0.5, ease: EASE }}
               className="absolute inset-x-2 top-2 z-10 rounded-2xl bg-white/95 px-3 py-2.5 shadow-lg">
               <p className="flex items-center justify-between text-[10px] text-[#77716B]"><span className="font-semibold text-[#06C755]">LINE</span>ตอนนี้</p>
-              <p className="mt-0.5 text-[12px] font-semibold text-[#1C1917]">กระรอกตุนเงิน</p>
+              <p className="mt-0.5 text-[12px] font-semibold text-[#1C1917]">Krarok</p>
               <p className="text-[12px] text-[#1C1917]">แจ้งเตือนดีลค้างชำระเลยกำหนด 1 รายการ</p>
             </motion.div>
           )}

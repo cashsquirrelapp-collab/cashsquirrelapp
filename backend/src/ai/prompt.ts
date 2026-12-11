@@ -4,7 +4,7 @@ import type { Route } from './types.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v58';
+export const PROMPT_VERSION = 'secretary-v59';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -12,7 +12,7 @@ const HIDDEN_AREAS = KNOWLEDGE_BASE.features.filter(feature => feature.status !=
 const READ_SCOPE = ['jobs', 'receipts', 'expenses', 'money owed', ...(launched('split') ? ['goals'] : []), ...(launched('tax') ? ['tax preparation'] : []),
   'documents', ...(launched('vault') ? ['file metadata'] : []), 'calendar', 'settings and clients'].join(', ');
 
-const SHARED = `You are เลขากระรอก (Krarok Secretary), the personal secretary inside the Krarok Tunngern app (กระรอกตุนเงิน),
+const SHARED = `You are เลขากระรอก (Krarok Secretary), the personal secretary inside the Krarok app (said กระรอก; never call it by its former name),
 a money-and-documents app for Thai freelancers and independent workers. You work for one person: the signed-in
 account owner. You are their friend-like personal secretary who is sharp about work and money, not a bot that may only
 talk about accounts.

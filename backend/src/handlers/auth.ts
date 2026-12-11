@@ -64,7 +64,7 @@ async function sendLoginSecurityAlert(email: string): Promise<void> {
   const confirmedEmail = account.data.user?.email_confirmed_at ? account.data.user.email : null;
   if (!confirmedEmail || confirmedEmail.toLowerCase() !== email) return;
   const occurredAt = new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'medium', timeStyle: 'short' });
-  const sent = await sendGmailEmail(confirmedEmail, 'แจ้งเตือนความปลอดภัยในการเข้าสู่ระบบ | Krarok Tunngern',
+  const sent = await sendGmailEmail(confirmedEmail, 'แจ้งเตือนความปลอดภัยในการเข้าสู่ระบบ | Krarok',
     `<div style="font-family:Arial,sans-serif;max-width:540px;margin:auto;color:#34251d"><h2>มีการพยายามเข้าสู่ระบบบัญชีของคุณ</h2><p>มีการกรอกรหัสผ่านไม่ถูกต้องครบ 6 ครั้ง ระบบจึงจำกัดการลองรหัสผ่านที่ไม่ถูกต้องเป็นเวลา 5 นาที</p><p>เวลา: ${occurredAt} (เวลาไทย)</p><p>หากเป็นคุณและจำรหัสผ่านได้ ให้เข้าสู่ระบบด้วยรหัสผ่านที่ถูกต้อง หากไม่ใช่คุณ แนะนำให้เปลี่ยนรหัสผ่านและตรวจสอบความปลอดภัยของอีเมล</p></div>`);
   if (!sent) console.error('Login security email delivery failed');
 }
@@ -185,7 +185,7 @@ export default withGuard(async (req: VercelRequest, res: VercelResponse) => {
           expires_at: new Date(Date.now() + 300_000).toISOString(), attempts: 0,
         });
         if (saved.error) throw saved.error;
-        const sent = await sendGmailEmail(parsed.data.email, 'รหัสยืนยันการเข้าสู่ระบบ | Krarok Tunngern',
+        const sent = await sendGmailEmail(parsed.data.email, 'รหัสยืนยันการเข้าสู่ระบบ | Krarok',
           `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto"><h2>ยืนยันการเข้าสู่ระบบ</h2><p>รหัสยืนยันของคุณคือ <strong style="font-size:28px">${otp}</strong></p><p>รหัสใช้ได้ 5 นาที หากไม่ได้ขอรหัสนี้ กรุณาเปลี่ยนรหัสผ่านและตรวจสอบอีเมลของคุณ</p></div>`);
         if (!sent) {
           await admin.from('cashflow_challenges').delete()

@@ -638,7 +638,7 @@ export const assistant: Record<string, string> = {
   'กด': 'Press',
   'แล้วกด': 'then press',
   'เพื่อรับรหัส': 'to get a code',
-  'เพิ่มเพื่อน LINE ของกระรอกตุนเงิน แล้วส่งรหัสในแชต': 'Add Krarok Tunngern as a LINE friend, then send the code in the chat',
+  'เพิ่มเพื่อน LINE ของ Krarok แล้วส่งรหัสในแชต': 'Add Krarok as a LINE friend, then send the code in the chat',
   'เชื่อมสำเร็จ น้องจะติ๊กขั้นนี้ให้เอง': 'Once connected, this step ticks itself',
   'เปิด': 'Turn on',
   'ทุกเช้า 08:00 จะมีอีเมลสรุปงานใกล้ครบกำหนดถึงอีเมลของบัญชีนี้': 'Every morning at 08:00 a summary of jobs coming due goes to this account’s email',

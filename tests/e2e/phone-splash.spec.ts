@@ -41,7 +41,7 @@ test.describe('phone', () => {
     await open(page);
     const splash = page.locator('#app-splash');
     await expect(splash).toBeVisible();
-    await expect(splash).toHaveAttribute('aria-label', 'กำลังเปิดกระรอกตุนเงิน');
+    await expect(splash).toHaveAttribute('aria-label', 'กำลังเปิด Krarok');
     await expect(page.locator('#root .boot')).toHaveCount(0); // phones get the logo, not the grey skeleton
     await expect(splash.locator('svg.splash-mark')).toBeVisible();
     await expect(splash).toHaveCount(0, { timeout: 8000 });

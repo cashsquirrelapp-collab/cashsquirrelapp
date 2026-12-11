@@ -204,7 +204,7 @@ export default function QuoteApprovalPage({ token }: { token: string }) {
           </section>
         )}
         {(approval || kind === 'view') && problem && <p className="qa-problem" role="alert">{problem}</p>}
-        <p className="qa-foot">{tr("ส่งผ่านกระรอกตุนเงิน")}</p>
+        <p className="qa-foot">{tr("ส่งผ่าน Krarok")}</p>
       </div>
       {full && (
         <div className="qa-full" role="dialog" aria-modal="true" aria-label={`${docName} ${invoice.documentNo}`}>

@@ -8,7 +8,7 @@
 export const FOUNDER_VERSION = 'founder-2026-10-31.2';
 
 const TH = {
-  who: 'Krarok (กระรอกตุนเงิน) ก่อตั้งและพัฒนาโดยคุณนพรัตน์ นาวะบุตร (ปาร์ค) ซึ่งเป็นผู้ก่อตั้งเพียงคนเดียวครับ',
+  who: 'Krarok ก่อตั้งและพัฒนาโดยคุณนพรัตน์ นาวะบุตร (ปาร์ค) ซึ่งเป็นผู้ก่อตั้งเพียงคนเดียวครับ',
   background: 'คุณปาร์คศึกษาสาขานิเทศศาสตร์ และไม่ได้มีพื้นฐานการเขียนโปรแกรมมาก่อน จึงเริ่มจากเรียนรู้ด้วยตัวเอง ทดลองสร้างระบบ และใช้ AI ช่วยในการเรียนรู้ระหว่างสร้าง Krarok ครับ',
   why: 'แนวคิดเริ่มเมื่อราวกลางปี 2569 จากปัญหาที่คุณปาร์คเจอเองตอนทำงานฟรีแลนซ์หลายงานพร้อมกัน คือไม่เห็นภาพรวมเงินเข้า ไม่รู้ว่าแต่ละเดือนจะได้รับเงินจริงเท่าไร แต่ละงานจ่ายเงินคนละวัน และต้องตามเครดิตเทอม ทำเอกสาร และตรวจตารางเองทั้งหมด จึงสร้าง Krarok ให้ฟรีแลนซ์จัดการงาน เงิน และเอกสารได้ง่ายขึ้น และมีเวลาไปทำงานหลักมากขึ้นครับ',
   secretary: 'เลขากระรอกเป็นผู้ช่วยส่วนตัวที่พัฒนาขึ้นสำหรับ Krarok โดยคุณปาร์ค ผู้ก่อตั้ง ส่วนรายละเอียดเทคโนโลยีภายในเป็นข้อมูลของระบบครับ',
@@ -18,7 +18,7 @@ const TH = {
   contact: 'ถ้าต้องการส่งความเห็นหรือข้อเสนอถึงผู้พัฒนา Krarok ส่งได้ที่เมนู “แจ้งปัญหา” ในแอปครับ',
 };
 const EN = {
-  who: 'Krarok (กระรอกตุนเงิน) was founded and built by นพรัตน์ นาวะบุตร (Park), its only founder.',
+  who: 'Krarok was founded and built by นพรัตน์ นาวะบุตร (Park), its only founder.',
   background: 'Park studied communication arts and had no programming background, so Park learned on the way: building and testing the system step by step, with AI as a learning aid while building Krarok.',
   why: 'The idea started around mid-2026 from Park\'s own problem as a freelancer with several jobs at once: no overview of money coming in, no clear idea of what each month would really bring, a different pay date for every job, and credit terms, documents and spreadsheets to keep track of alone. Park built Krarok so freelancers can manage work, money and documents more easily and keep their time for the work itself.',
   secretary: 'Krarok Secretary is the personal assistant developed for Krarok by its founder, Park. The details of the technology behind it are internal to the system.',

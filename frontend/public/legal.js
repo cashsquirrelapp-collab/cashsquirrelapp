@@ -8,7 +8,7 @@
     var button = document.getElementById('lang-toggle');
     if (button) { button.textContent = lang === 'en' ? 'ไทย' : 'EN'; button.setAttribute('aria-label', lang === 'en' ? 'Switch to Thai' : 'เปลี่ยนเป็นภาษาอังกฤษ'); }
     var title = document.querySelector('h1 [lang="' + lang + '"]');
-    if (title) document.title = title.textContent + (lang === 'en' ? ' - Krarok Tunngern' : ' - กระรอกตุนเงิน');
+    if (title) document.title = title.textContent + ' - Krarok';
   }
   var query = new URLSearchParams(location.search).get('lang');
   var lang = query === 'en' || query === 'th' ? query : stored() === 'en' ? 'en' : 'th';

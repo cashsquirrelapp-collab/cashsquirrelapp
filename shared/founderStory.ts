@@ -86,7 +86,7 @@ export const HERO = {
   eyebrow: 'BEHIND KRAROK · A STORY FROM THE FOUNDER',
   title: { th: 'จากปัญหาที่ผมเคยเจอ สู่สิ่งที่อยากสร้างให้ทุกคน', en: 'From a problem I once had, to something I want to build for everyone' },
   lead: { th: 'ผมเริ่มสร้าง Krarok เพราะอยากแก้ปัญหาของตัวเอง แต่วันนี้ผมอยากให้มันช่วยแก้ปัญหาให้คนอื่นได้ด้วย', en: 'I started building Krarok to solve my own problem. Today I want it to solve other people’s problems too.' },
-  hello: { th: 'สวัสดีครับ ผมปาร์ค นพรัตน์ นาวะบุตร ผู้ก่อตั้งกระรอกตุนเงิน (Krarok)', en: 'Hello, I’m Park, Noppharat Navabut, the founder of Krarok (กระรอกตุนเงิน).' },
+  hello: { th: 'สวัสดีครับ ผมปาร์ค นพรัตน์ นาวะบุตร ผู้ก่อตั้ง Krarok', en: 'Hello, I’m Park, Noppharat Navabut, the founder of Krarok.' },
 } as const;
 
 export const SECTIONS: Section[] = [
@@ -114,7 +114,7 @@ export const SECTIONS: Section[] = [
     { kind: 'p', text: { th: 'จนผมเริ่มตั้งคำถามว่า', en: 'Until I started to ask myself:' } },
     { kind: 'quote', text: { th: 'ทำไมการทำบัญชีด้วยตัวเองถึงต้องยุ่งยากขนาดนี้ แล้วถ้ามีผู้ช่วยคอยจัดการเรื่องเหล่านี้ให้จะดีแค่ไหน?',
       en: 'Why does doing your own books have to be this hard? And how good would it be to have an assistant take care of all this?' } },
-    { kind: 'p', text: { th: 'คำถามนี้เองที่กลายเป็นจุดเริ่มต้นของ **กระรอกตุนเงิน (Krarok)**', en: 'That question became the beginning of **Krarok (กระรอกตุนเงิน)**.' } },
+    { kind: 'p', text: { th: 'คำถามนี้เองที่กลายเป็นจุดเริ่มต้นของ **Krarok**', en: 'That question became the beginning of **Krarok**.' } },
   ] },
   { n: '03', title: { th: '5 เดือนแห่งการลงมือสร้าง', en: 'Five months of building' }, blocks: [
     { kind: 'p', text: { th: 'ในปี 2026 ผมตัดสินใจเริ่มต้นทำสิ่งที่ไม่เคยทำมาก่อน นั่นคือการสร้างแอปพลิเคชันของตัวเองขึ้นมาจากศูนย์',
@@ -198,7 +198,7 @@ export const SECTIONS: Section[] = [
     { kind: 'p', text: { th: 'แต่หาก Krarok ช่วยให้ใครสักคนจัดการบัญชีได้ง่ายขึ้น ไม่ต้องกังวลกับเอกสาร หรือมีเวลาไปทำสิ่งที่รักมากขึ้น',
       en: 'But if Krarok helps someone manage their books more easily, stop worrying about paperwork, or find more time for what they love,' } },
     { kind: 'p', text: { th: 'สำหรับผม นั่นก็เป็นความสำเร็จที่มีความหมายมากแล้วครับ', en: 'then to me, that is already a success that means a great deal.' } },
-    { kind: 'p', text: { th: 'หากคุณกำลังเหนื่อยกับการจัดการบัญชีด้วยตัวเอง ผมอยากชวนให้ลองใช้กระรอกตุนเงิน แล้วบอกเราว่าสิ่งไหนช่วยคุณได้ และสิ่งไหนที่เราควรทำให้ดีขึ้น',
+    { kind: 'p', text: { th: 'หากคุณกำลังเหนื่อยกับการจัดการบัญชีด้วยตัวเอง ผมอยากชวนให้ลองใช้ Krarok แล้วบอกเราว่าสิ่งไหนช่วยคุณได้ และสิ่งไหนที่เราควรทำให้ดีขึ้น',
       en: 'If you are tired of doing your books alone, I’d like to invite you to try Krarok, and tell us what helps you and what we should do better.' } },
     { kind: 'p', text: { th: 'ผมไม่ได้อยากให้ Krarok เป็นเพียงแอปที่คุณเปิดขึ้นมาใช้งาน แต่อยากให้มันเป็นผู้ช่วยที่คุณเชื่อมั่น และเติบโตไปพร้อมกับคุณในระยะยาว',
       en: 'I don’t want Krarok to be just an app you open. I want it to be an assistant you trust, one that grows with you for the long run.' } },

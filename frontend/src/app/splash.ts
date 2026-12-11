@@ -12,7 +12,7 @@ const SETTLED_MIN_MS = 300;
 
 // The logo mark, the same drawing boot-skeleton.js uses (public/kv/symbol.svg).
 const MARK = LOGO_MARK;
-const NAME_FONT = 'https://fonts.googleapis.com/css2?family=Prompt:wght@600&text=%E0%B8%81%E0%B8%A3%E0%B8%B0%E0%B8%A3%E0%B8%AD%E0%B8%81%E0%B8%95%E0%B8%B8%E0%B8%99%E0%B9%80%E0%B8%87%E0%B8%B4%E0%B8%99&display=swap';
+const NAME_FONT = 'https://fonts.googleapis.com/css2?family=Prompt:wght@600&text=%E0%B8%81%E0%B8%A3%E0%B8%B0%E0%B8%A3%E0%B8%AD%E0%B8%81%E0%B8%95%E0%B8%B8%E0%B8%99%E0%B9%80%E0%B8%87%E0%B8%B4%E0%B8%99Krarok&display=swap';
 
 /**
  * The same logo on every device whenever the app has to wait (owner, 2026-11-02: the waiting squirrel "ไม่เข้าทีม" ...
@@ -44,11 +44,11 @@ export function showSplash(options: { caption?: string; label?: string } = {}): 
   el.className = `splash${dark ? ' dark' : ''}${settled ? ' is-settled has-name' : ''}`;
   if (settled) el.dataset.settled = '1';
   el.setAttribute('role', 'status');
-  el.setAttribute('aria-label', options.label || 'กำลังเปิดกระรอกตุนเงิน');
+  el.setAttribute('aria-label', options.label || 'กำลังเปิด Krarok');
   el.dataset.shownAt = String(Date.now());
   el.innerHTML = '<div class="splash-stage" aria-hidden="true"><span class="splash-glow"></span><span class="splash-ring"></span><span class="splash-ring is-late"></span>'
     + `<svg class="splash-mark" viewBox="0 0 1000 1000"><path fill="#E65F2B" fill-rule="evenodd" d="${MARK}"/></svg></div>`
-    + '<div class="splash-name" aria-hidden="true">กระรอก<em>ตุนเงิน</em></div>'
+    + '<div class="splash-name" aria-hidden="true">Krarok</div>'
     + '<div class="splash-dots" aria-hidden="true"><i></i><i></i><i></i></div>';
   setCaption(el, options.caption);
   document.body.appendChild(el);
@@ -59,7 +59,7 @@ export function showSplash(options: { caption?: string; label?: string } = {}): 
     document.head.appendChild(font);
   }
   const name = () => el.classList.add('has-name');
-  if (document.fonts?.load) document.fonts.load('600 24px Prompt', 'กระรอกตุนเงิน').then(name, name);
+  if (document.fonts?.load) document.fonts.load('600 24px Prompt', 'Krarok').then(name, name);
   window.setTimeout(name, 1400);
 }
 

@@ -19,7 +19,9 @@ test('the home page arrives with its heading, the owner\'s description, what the
   const words = text(html);
   assert.ok(words.includes('ตั้งแต่รับงาน จนถึงรับเงิน ให้เลขากระรอกดูแล'));
   assert.ok(words.includes(SEO_PAGES['/'].description));
-  assert.ok(words.includes('Krarok กระรอกตุนเงิน'));
+  // The page itself says Krarok only (owner, 2026-12-11); the old name stays only in the search data's alternateName.
+  const page = text(html.slice(html.indexOf('<div id="root">')).replace(/<script[\s\S]*?<\/script>/g, ''));
+  assert.ok(page.includes('Krarok') && !page.includes('กระรอกตุนเงิน'));
   for (const guide of GUIDES) assert.ok(html.includes(`<a href="${guide.path}">`), guide.path);
   assert.ok(html.includes('<a href="/founder">'));
 });

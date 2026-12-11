@@ -91,5 +91,5 @@ test('Settings › LINE connects in one click after the consent, the code stays 
 
 test('Settings › LINE after LINE linked it says so', async ({ page }) => {
   await open(page, '/settings?line=linked', { signedIn: true });
-  await expect(page.getByTestId('line-link-result')).toHaveText('เชื่อม LINE แล้ว เปิดแชทกระรอกตุนเงินใน LINE แล้วพิมพ์บอกเลขาได้เลย');
+  await expect(page.getByTestId('line-link-result')).toHaveText('เชื่อม LINE แล้ว เปิดแชท Krarok ใน LINE แล้วพิมพ์บอกเลขาได้เลย');
 });

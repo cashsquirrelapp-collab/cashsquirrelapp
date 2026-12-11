@@ -292,9 +292,9 @@ export default function MemberArrival({ tier, name, accountId, target, onDone, m
 
   const tierName = tier === 'pro' ? 'Pro' : 'Plus';
   const memberLine = round ? tr('{0} · คนที่ {1}', round.name, round.no.toLocaleString('th-TH'))
-    : memberNo === 1 ? tr('สมาชิก {0} คนแรกของกระรอกตุนเงิน', tierName)
+    : memberNo === 1 ? tr('สมาชิก {0} คนแรกของ Krarok', tierName)
     : memberNo ? tr('สมาชิก {0} คนที่ {1}', tierName, memberNo.toLocaleString('th-TH'))
-    : tr('สมาชิก {0} ของกระรอกตุนเงิน', tierName);
+    : tr('สมาชิก {0} ของ Krarok', tierName);
   // What the scene says under the name, and what it is called.
   const line = mode === 'card' ? tr('บัตรสมาชิก {0} ของคุณ', tierName)
     : short ? tr('ต่ออายุสมาชิก {0} แล้ว ขอบคุณที่อยู่กับเรา', tierName)
@@ -303,7 +303,7 @@ export default function MemberArrival({ tier, name, accountId, target, onDone, m
   // show alone (owner, 2026-12-05: "ไม่ต้องมีตัวหนังสือ ... ปิ้งปังปัง ... เอฟเฟกต์อลังการ"): a flash, a ring, rays behind the number,
   // fireworks that keep going until the member taps and confetti, in the plan's own colours.
   const head = round ? tr('{0} · คุณคือคนที่', round.name) : tr('คุณคือสมาชิก {0} คนที่', tierName);
-  const note = memberNo === 1 ? (round ? tr('คนแรกของรอบนี้') : tr('คนแรกของกระรอกตุนเงิน')) : '';
+  const note = memberNo === 1 ? (round ? tr('คนแรกของรอบนี้') : tr('คนแรกของ Krarok')) : '';
   const digits = memberNo ? memberNo.toLocaleString('th-TH').length : 1;
   const cls = (base: string, ...keys: string[]) => [base, ...keys.filter(key => flags[key]).map(key => `is-${key}`)].join(' ');
   const heroStyle = { '--ma-arm': `${arm.deg}deg`, '--ma-t': `${arm.t}s` } as React.CSSProperties;
@@ -325,7 +325,7 @@ export default function MemberArrival({ tier, name, accountId, target, onDone, m
       <div className="ma-col">
         <div className="ma-pool" aria-hidden="true" />
         <div className={cls('ma-card', 'cardIn', 'sheen', 'lay')}>
-          <div className="ma-card-row"><span>{tr('กระรอกตุนเงิน')}</span><span className="ma-chip" aria-hidden="true" /></div>
+          <div className="ma-card-row"><span>{tr('Krarok')}</span><span className="ma-chip" aria-hidden="true" /></div>
           <div className="ma-card-row"><span className="ma-tier">{tier === 'pro' ? 'PRO' : 'PLUS'}</span>{memberNo ? <span className="ma-num">No. {String(shown).padStart(3, '0')}</span> : null}</div>
           <div className="ma-who">{memberLine}{name ? <> · {tr('คุณ {0}', name)}</> : null}</div>
         </div>

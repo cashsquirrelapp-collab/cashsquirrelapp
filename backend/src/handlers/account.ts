@@ -42,7 +42,7 @@ export default withGuard(async (req: VercelRequest, res: VercelResponse) => {
       ? await admin.from('cashflow_backup_emails').update(pending).eq('user_id', user.id)
       : await admin.from('cashflow_backup_emails').insert({ user_id: user.id, ...pending });
     if (saved.error) throw saved.error;
-    const sent = await sendGmailEmail(email, 'ยืนยันอีเมลสำรอง | Krarok Tunngern',
+    const sent = await sendGmailEmail(email, 'ยืนยันอีเมลสำรอง | Krarok',
       `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto"><h2>ยืนยันอีเมลสำรอง</h2><p>รหัสยืนยันของคุณคือ <strong style="font-size:28px">${otp}</strong></p><p>ใช้ได้ 5 นาที หากไม่ได้ทำรายการนี้ให้ละเว้นอีเมล</p></div>`);
     if (!sent) throw new HttpError(503, 'ส่งรหัสไม่สำเร็จ กรุณาลองใหม่');
     res.json({ ok: true }); return;
@@ -119,8 +119,8 @@ export default withGuard(async (req: VercelRequest, res: VercelResponse) => {
     if (!backup.data?.verified_email) throw new HttpError(409, 'กรุณาเพิ่มและยืนยันอีเมลสำรองในหน้าตั้งค่าก่อนลบบัญชี');
     if (!user.email || !user.email_confirmed_at) throw new HttpError(400, 'กรุณายืนยันอีเมลของบัญชีก่อนลบบัญชี');
     const otp = String(randomInt(100000, 1000000));
-    const sent = await sendGmailEmail(user.email, 'รหัสยืนยันลบบัญชีถาวร | Krarok Tunngern',
-      `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#34251d"><h2>ยืนยันการปิดบัญชีถาวร</h2><p>รหัสสำหรับปิดบัญชี Krarok Tunngern ของคุณคือ</p><p style="font-size:32px;font-weight:bold;letter-spacing:8px">${otp}</p><p>บัญชีจะถูกปิดทันทีและข้อมูลจะถูกลบหลัง 30 วัน หากต้องการกู้คืนภายในช่วงนี้ ให้ติดต่อผู้ดูแลเพื่อขอลิงก์ แล้วใช้ลิงก์กับอีเมลสำรองที่ยืนยันไว้ รหัสนี้ใช้ได้ 5 นาที</p></div>`);
+    const sent = await sendGmailEmail(user.email, 'รหัสยืนยันลบบัญชีถาวร | Krarok',
+      `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#34251d"><h2>ยืนยันการปิดบัญชีถาวร</h2><p>รหัสสำหรับปิดบัญชี Krarok ของคุณคือ</p><p style="font-size:32px;font-weight:bold;letter-spacing:8px">${otp}</p><p>บัญชีจะถูกปิดทันทีและข้อมูลจะถูกลบหลัง 30 วัน หากต้องการกู้คืนภายในช่วงนี้ ให้ติดต่อผู้ดูแลเพื่อขอลิงก์ แล้วใช้ลิงก์กับอีเมลสำรองที่ยืนยันไว้ รหัสนี้ใช้ได้ 5 นาที</p></div>`);
     if (!sent) throw new HttpError(503, 'ส่งรหัสยืนยันไม่สำเร็จ กรุณาลองอีกครั้ง');
     writeCookie(res, { userId: user.id, hash: challengeHash(`${user.id}:${otp}`), expires: Date.now() + 300_000 } satisfies DeleteChallenge, 'account-delete', 300);
     res.json({ ok: true });

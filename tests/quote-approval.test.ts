@@ -78,14 +78,14 @@ test('link preview picture names the kind of document, and every picture exists'
   const { quoteShareHead } = await import('../shared/seo.js');
   const { existsSync } = await import('node:fs');
   const at = (documentType?: string) => quoteShareHead({ issuer: 'Pp', documentNo: 'X-1', documentType }, 'https://krarok.com/q/x').match(/og:image" content="([^"]+)"/)?.[1];
-  assert.equal(at(), 'https://krarok.com/og/doc-quotation-v1.png');
+  assert.equal(at(), 'https://krarok.com/og/doc-quotation-v2.png');
   for (const type of ['quotation', 'invoice', 'taxInvoice', 'receipt', 'receiptTaxInvoice']) {
     const url = at(type)!;
-    assert.match(url, new RegExp(`/og/doc-${type}-v1\\.png$`));
+    assert.match(url, new RegExp(`/og/doc-${type}-v2\\.png$`));
     assert.ok(existsSync(`frontend/public${new URL(url).pathname}`), url);
   }
-  assert.equal(at('somethingElse'), 'https://krarok.com/og/krarok-share.png');
-  assert.match(quoteShareHead(null, 'https://krarok.com/q/x'), /krarok-share\.png/);
+  assert.equal(at('somethingElse'), 'https://krarok.com/og/krarok-share-v2.png');
+  assert.match(quoteShareHead(null, 'https://krarok.com/q/x'), /krarok-share-v2\.png/);
 });
 
 // Owner, 2026-12-09: documents เลขา makes carry their client link from the start.

@@ -167,7 +167,7 @@ function howTo(info: { title: string; who: string }, tabs: string[], lines: stri
   const section = (title: string) => { add([null], 14); add([{ v: title, s: 'section' }, { v: '', s: 'section' }, { v: '', s: 'section' }], 28); add([null], 8); };
   add([{ v: '', s: 'bar' }, { v: '', s: 'bar' }, { v: '', s: 'bar' }], 5);
   add([null], 14);
-  add([{ v: 'กระรอกตุนเงิน · ชีตบัญชี', s: 'kicker' }], 18);
+  add([{ v: 'Krarok · ชีตบัญชี', s: 'kicker' }], 18);
   add([{ v: info.title, s: 'title' }], 36);
   add([{ v: `สำหรับ${info.who}`, s: 'subtitle' }], 20);
   add([{ f: `"${yearLabel} "&${q('ตั้งค่า')}!$B$3`, s: 'subtitle' }], 20);
@@ -188,7 +188,7 @@ function howTo(info: { title: string; who: string }, tabs: string[], lines: stri
   add([null], 18);
   const disclaimer = 'ชีตนี้ช่วยจดและสรุปตัวเลข ไม่ได้ยื่นแบบแทนคุณ ตัวเลขภาษีเป็นประมาณการ ตรวจกับนักบัญชีหรือกรมสรรพากรก่อนยื่นจริง';
   add([null, { v: disclaimer, s: 'note' }], tall(disclaimer, 62, 15));
-  add([null, { v: 'สร้างโดยกระรอกตุนเงิน · krarok.com', s: 'note' }], 18);
+  add([null, { v: 'สร้างโดย Krarok · krarok.com', s: 'note' }], 18);
   return { name: 'วิธีใช้', widths: [20, 62, 22], tabColor: TAB.start, gridlines: false, heights, defaultHeight: 21, rows, print: {} };
 }
 

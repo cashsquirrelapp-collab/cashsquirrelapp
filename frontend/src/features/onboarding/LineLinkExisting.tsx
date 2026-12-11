@@ -58,7 +58,7 @@ export default function LineLinkExisting({ mobile, onLink, onBack }: {
                 {tr("ยกเลิกการเชื่อมต่อได้ทุกเมื่อที่หน้าตั้งค่า")}
               </p>
               {error && <p className="wob-error" role="alert"><AlertCircle size={15} aria-hidden="true" />{error}</p>}
-              <p className="lq-consent">{tr("สมัครด้วย Google ไว้? เปิดเว็บกระรอกตุนเงินแล้วเข้าสู่ระบบ ไปที่ ตั้งค่า › เชื่อมต่อ LINE เพื่อเชื่อมบัญชีแทน")}</p>
+              <p className="lq-consent">{tr("สมัครด้วย Google ไว้? เปิดเว็บ Krarok แล้วเข้าสู่ระบบ ไปที่ ตั้งค่า › เชื่อมต่อ LINE เพื่อเชื่อมบัญชีแทน")}</p>
             </form>
           </div>
         </div>

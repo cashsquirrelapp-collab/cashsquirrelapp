@@ -688,7 +688,7 @@ a:hover > .cl-roll > span + span, a:focus-visible > .cl-roll > span + span { tra
 @media (max-width: 743px) { .cl-login-link { font-size: 14px; padding: 0 2px; } }
 /* Phones under 390px: with เข้าสู่ระบบ and the LINE button both in the bar, the button's end was cut off (375px) or most of it
    (320px). The wordmark draws a little smaller and the gaps close up; under 360px only the squirrel mark stays in the bar (the
-   link still reads กระรอกตุนเงิน หน้าแรก to screen readers, and the first screen names the brand). */
+   link still reads Krarok หน้าแรก to screen readers, and the first screen names the brand). */
 @media (max-width: 389px) {
   .cl-bar-in { gap: 10px; }
   .cl-bar .cl-logo { zoom: 0.9; }

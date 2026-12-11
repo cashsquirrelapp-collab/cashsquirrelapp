@@ -54,13 +54,13 @@ export function PhoneDemo() {
         <div className="gl-lock" aria-hidden="true">
           <p className="gl-lock-date">{tr('วันพฤหัสบดีที่ 30 ตุลาคม')}</p>
           <p className="gl-lock-time gl-num">08:00</p>
-          <div className="gl-notif is-n1"><span className="gl-notif-app"><LineLogo size={26} /></span><span className="gl-notif-text"><b>{tr('กระรอกตุนเงิน')}<small>{tr('ตอนนี้')}</small></b>{tr('เตือนรับเงิน 2 รายการ รวม {0}', '฿12,500')}</span></div>
+          <div className="gl-notif is-n1"><span className="gl-notif-app"><LineLogo size={26} /></span><span className="gl-notif-text"><b>{tr('Krarok')}<small>{tr('ตอนนี้')}</small></b>{tr('เตือนรับเงิน 2 รายการ รวม {0}', '฿12,500')}</span></div>
           <div className="gl-notif is-n2"><span className="gl-notif-app"><GmailLogo size={24} /></span><span className="gl-notif-text"><b>{tr('สรุปงานวันนี้')}<small>{tr('ตอนนี้')}</small></b>{tr('ครบกำหนดวันนี้ 1 งาน')}</span></div>
           <span className="gl-ting" aria-hidden="true"><Bell size={16} /></span>
           <span className="gl-tap is-tap1" />
         </div>
         <div className="gl-linechat">
-          <div className="gl-line-bar" aria-hidden="true"><span>‹</span><b>{tr('กระรอกตุนเงิน')}</b><span /></div>
+          <div className="gl-line-bar" aria-hidden="true"><span>‹</span><b>{tr('Krarok')}</b><span /></div>
           <div className="gl-line-scroll">
             <img className="gl-line-card" src="/landing-v4/line-reminder.webp" alt={tr('การ์ดเตือนรับเงินใน LINE')} />
             <img className="gl-line-card is-received" src="/landing-v4/line-received.webp" alt="" aria-hidden="true" />

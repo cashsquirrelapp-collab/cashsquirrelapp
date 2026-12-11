@@ -55,7 +55,7 @@ export function LinePhone() {
           <div className="gl-lock" aria-hidden="true">
             <p className="gl-lock-date">{tr('วันพฤหัสบดีที่ 30 ตุลาคม')}</p>
             <p className="gl-lock-time gl-num">08:00</p>
-            <div className="gl-notif is-n1"><span className="gl-notif-app"><LineLogo size={26} /></span><span className="gl-notif-text"><b>{tr('กระรอกตุนเงิน')}<small>{tr('ตอนนี้')}</small></b>{tr('เตือนรับเงิน 2 รายการ รวม {0}', '฿12,500')}</span></div>
+            <div className="gl-notif is-n1"><span className="gl-notif-app"><LineLogo size={26} /></span><span className="gl-notif-text"><b>{tr('Krarok')}<small>{tr('ตอนนี้')}</small></b>{tr('เตือนรับเงิน 2 รายการ รวม {0}', '฿12,500')}</span></div>
             <div className="gl-notif is-n2"><span className="gl-notif-app"><GmailLogo size={24} /></span><span className="gl-notif-text"><b>{tr('สรุปงานวันนี้')}<small>{tr('ตอนนี้')}</small></b>{tr('ครบกำหนดวันนี้ 1 งาน')}</span></div>
             <span className="gl-ting" aria-hidden="true"><Bell size={16} /></span>
             <span className="gl-tap is-tap1" />
@@ -63,7 +63,7 @@ export function LinePhone() {
           <div className="gl-linechat lp-chat" ref={chat}>
             <div className="lp-bar" aria-hidden="true">
               <ChevronLeft size={20} strokeWidth={2.2} />
-              <b>{tr('กระรอกตุนเงิน')}</b>
+              <b>{tr('Krarok')}</b>
               <span className="lp-bar-icons"><Search size={15} strokeWidth={2.2} /><Menu size={16} strokeWidth={2.2} /></span>
             </div>
             <div className="lp-area" ref={area}>

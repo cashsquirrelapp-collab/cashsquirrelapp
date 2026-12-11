@@ -8,7 +8,7 @@ import { chromium } from 'playwright';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
-const VERSION = 'v1';
+const VERSION = 'v2'; // v2: the brand is Krarok (owner, 2026-12-11)
 const THEMES = { orange: '#C24A16', rust: '#8A3315', espresso: '#4E2A1C' };
 const GREEN = '#12804F';
 
@@ -62,7 +62,7 @@ h1{margin:20px 0 0;font:700 ${two ? 74 : 104}px/${two ? 1.22 : 1.18} 'Prompt';le
 .mascot{position:absolute;right:300px;bottom:-26px;width:250px;height:250px;object-fit:contain}
 </style></head><body>
 <div class="left">
-  <div class="brand"><img src="${symbol}" alt=""><div>กระรอกตุนเงิน<small>KRAROK</small></div></div>
+  <div class="brand"><img src="${symbol}" alt=""><div>Krarok</div></div>
   <div class="mid">
     <div class="pill">${svg('doc', 24)}เอกสารส่งถึงคุณ</div>
     <h1>${lines.map(esc).join('<br>')}</h1>

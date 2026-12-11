@@ -65,7 +65,7 @@ function coachTitle(target: string) {
 function coachSteps(step: ProGuideStep, target: string): React.ReactNode[] {
   if (step === 'line') return [
     <>{tr('กด')} <b>LINE</b> {tr('แล้วกด')} <b>{tr('เชื่อมต่อ LINE')}</b> {tr('เพื่อรับรหัส')}</>,
-    tr('เพิ่มเพื่อน LINE ของกระรอกตุนเงิน แล้วส่งรหัสในแชต'),
+    tr('เพิ่มเพื่อน LINE ของ Krarok แล้วส่งรหัสในแชต'),
     tr('เชื่อมสำเร็จ น้องจะติ๊กขั้นนี้ให้เอง'),
   ];
   if (step === 'email') return [

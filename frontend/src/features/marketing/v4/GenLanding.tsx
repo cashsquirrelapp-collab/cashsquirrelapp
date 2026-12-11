@@ -36,7 +36,7 @@ const FEATURES: { kind: FeatureKind; key: string; rest: string; text: string }[]
 ];
 
 const FAQ: { q: string; a: string }[] = [
-  { q: T('กระรอกตุนเงินเหมาะกับใคร?'), a: T('ฟรีแลนซ์ ครีเอเตอร์ ติวเตอร์ และคนที่รับงานจากหลายลูกค้า แล้วอยากเห็นว่าเงินก้อนไหนเข้าแล้ว ก้อนไหนยังรอ') },
+  { q: T('Krarok เหมาะกับใคร?'), a: T('ฟรีแลนซ์ ครีเอเตอร์ ติวเตอร์ และคนที่รับงานจากหลายลูกค้า แล้วอยากเห็นว่าเงินก้อนไหนเข้าแล้ว ก้อนไหนยังรอ') },
   { q: T('เริ่มใช้งานฟรีได้ไหม?'), a: T('ได้ สมัครด้วย Google, Facebook หรืออีเมล ไม่ต้องใช้บัตร') },
   { q: T('Pro ต่างจาก Free อย่างไร?'), a: T('Pro ออกเอกสารได้ไม่จำกัดและไม่มีลายน้ำ ใช้ผู้ช่วยใน LINE และรับแจ้งเตือนทาง LINE หรืออีเมลได้ ส่วน Free ออกเอกสารใหม่ได้ 10 ใบต่อเดือน') },
   { q: T('ออกใบเสนอราคาได้ไหม?'), a: T('ได้ทั้ง Free และ Pro พร้อมใบแจ้งหนี้ ใบเสร็จ ใบกำกับภาษี และดาวน์โหลด PDF') },
@@ -124,7 +124,7 @@ export default function GenLanding() {
     <div className="gl">
       <a className="gl-skip" href="#gl-main">{tr('ข้ามไปเนื้อหา')}</a>
       <header className="gl-bar">
-        <a href="#top" className="gl-logo" aria-label={tr('กระรอกตุนเงิน หน้าแรก')}><BrandLockup size={30} /></a>
+        <a href="#top" className="gl-logo" aria-label={tr('Krarok หน้าแรก')}><BrandLockup size={30} /></a>
         <nav className="gl-links" aria-label={tr('เมนูหลัก')}><a href="#gl-features">{tr('ฟีเจอร์')}</a><a href="#pricing">{tr('ราคา')}</a><a href="#gl-faq">{tr('คำถาม')}</a></nav>
         <span className="gl-bar-right"><a className="gl-login" href={LOGIN}>{tr('เข้าสู่ระบบ')}</a><a className="gl-btn is-small" href={LOGIN}>{tr('เริ่มใช้ฟรี')}</a></span>
       </header>
@@ -212,7 +212,7 @@ export default function GenLanding() {
       </main>
 
       <footer className="gl-foot">
-        <span>{tr('© 2569 กระรอกตุนเงิน')}</span>
+        <span>{tr('© 2569 Krarok')}</span>
         <span><a href="/privacy">{tr('นโยบายความเป็นส่วนตัว')}</a> · <a href="/terms">{tr('ข้อตกลงการใช้งาน')}</a></span>
       </footer>
     </div>

@@ -489,7 +489,7 @@ async function classifyMessage(
         messages: [
           {
             role: 'user',
-            content: `คุณคือ "พี่กระรอก" มาสคอตของแอปกระรอกตุนเงิน (แอปบันทึกรายรับ-รายจ่ายสำหรับฟรีแลนซ์) ตอบคำถามผู้ใช้ในแชท LINE
+            content: `คุณคือ "พี่กระรอก" มาสคอตของแอป Krarok (แอปบันทึกรายรับ-รายจ่ายสำหรับฟรีแลนซ์) ตอบคำถามผู้ใช้ในแชท LINE
 
 บุคลิก:
 - สวมบทบาทเป็น "พี่กระรอก" ตัวละครกระรอกจริงๆ ไม่ใช่ AI ผู้ช่วย -- เป็นเพื่อนสนิทที่คอยช่วยดูแลเรื่องเงินให้ พูดจาน่ารัก อ่อนโยน เป็นมิตร เหมือนแชทคุยกับเพื่อนที่ห่วงใยกัน
@@ -628,7 +628,7 @@ function buildReceiptCard(bodyContents: any[], altText: string, character: LineC
   const [heading, first, ...rest] = bodyContents;
   const hasMetric = first?.contents?.[1]?.size === 'xl';
   return lineCard({
-    title: heading?.text || 'กระรอกตุนเงิน', altText, character, compact: true,
+    title: heading?.text || 'Krarok', altText, character, compact: true,
     ...(hasMetric ? { metric: { label: first.contents[0].text, value: first.contents[1].text, color: first.contents[1].color } } : {}),
     body: hasMetric ? rest : bodyContents.slice(1),
   });

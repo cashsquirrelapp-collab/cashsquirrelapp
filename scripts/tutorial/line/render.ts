@@ -28,7 +28,7 @@ copy('frontend/public/icons/app-icon-192-v4.png', 'icons/app-icon-192-v4.png');
 copy('frontend/public/landing/line-menu.webp', 'landing/line-menu.webp');
 const cards = fs.readFileSync(path.join(OUT, 'cards.json'), 'utf8');
 const pictures = [...new Set([...cards.matchAll(/"url":\s*"\/([^"]+)"/g)].map(m => m[1])), ...fs.readdirSync(path.join(SITE, 'shots')).filter(f => !f.startsWith('_')).map(f => `shots/${f}`), 'icons/app-icon-192-v4.png', 'landing/line-menu.webp'];
-fs.writeFileSync(path.join(SITE, 'index.html'), `<!doctype html><html lang="th"><head><meta charset="utf-8"><title>เชื่อมต่อ LINE กับกระรอกตุนเงิน</title>
+fs.writeFileSync(path.join(SITE, 'index.html'), `<!doctype html><html lang="th"><head><meta charset="utf-8"><title>เชื่อมต่อ LINE กับ Krarok</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Prompt:wght@600&display=block">
 <style>html,body{margin:0;background:#FAFAF9}h1,p{margin:0}#preload{position:absolute;width:0;height:0;overflow:hidden}</style></head>

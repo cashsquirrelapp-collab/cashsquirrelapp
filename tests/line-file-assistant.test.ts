@@ -74,8 +74,8 @@ test('out of tokens or too many files: said as it is, and the file is still kept
 });
 
 test('an account LINE cannot keep files for gets the reason, and nothing is read', async () => {
-  const { deps: d, calls } = deps({ owner: async () => ({ type: 'text', text: 'เชื่อมบัญชีกระรอกตุนเงินกับ LINE ก่อน' }) });
-  assert.deepEqual(await handleLineFileMessage('U', { id: '1', type: 'image' }, 't', d), [{ type: 'text', text: 'เชื่อมบัญชีกระรอกตุนเงินกับ LINE ก่อน' }]);
+  const { deps: d, calls } = deps({ owner: async () => ({ type: 'text', text: 'เชื่อมบัญชี Krarok กับ LINE ก่อน' }) });
+  assert.deepEqual(await handleLineFileMessage('U', { id: '1', type: 'image' }, 't', d), [{ type: 'text', text: 'เชื่อมบัญชี Krarok กับ LINE ก่อน' }]);
   assert.deepEqual(calls, []);
 });
 

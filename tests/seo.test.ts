@@ -8,15 +8,15 @@ import { FOUNDER, SEO_PAGES, seoHead, withSeoHead } from '../shared/seo.js';
 
 const indexHtml = fs.readFileSync('frontend/index.html', 'utf8');
 
-test('the home page carries the owner\'s title and description, word for word', () => {
-  assert.equal(SEO_PAGES['/'].title, 'Krarok กระรอกตุนเงิน | ให้ทุกเรื่องงานและเงิน ง่ายขึ้นในที่เดียว');
+test('the home page carries the owner\'s title (Krarok alone since 2026-12-11) and description, word for word', () => {
+  assert.equal(SEO_PAGES['/'].title, 'Krarok | ให้ทุกเรื่องงานและเงิน ง่ายขึ้นในที่เดียว');
   assert.equal(SEO_PAGES['/'].description, 'จัดการงานและการเงินอย่างชาญฉลาด พร้อมเลขากระรอก ผู้ช่วยส่วนตัวที่ช่วยทำงานแทนคุณ ติดตามเงินค้างรับ แจ้งเตือนเครดิตเทอมอัตโนมัติ และออกเอกสารได้ง่ายในที่เดียว');
   const html = withSeoHead(indexHtml, '/');
-  assert.match(html, /<title>Krarok กระรอกตุนเงิน \| ให้ทุกเรื่องงานและเงิน ง่ายขึ้นในที่เดียว<\/title>/);
+  assert.match(html, /<title>Krarok \| ให้ทุกเรื่องงานและเงิน ง่ายขึ้นในที่เดียว<\/title>/);
   assert.equal((html.match(/<title>/g) || []).length, 1);
   assert.match(html, /<meta name="description" content="จัดการงานและการเงินอย่างชาญฉลาด/);
   assert.match(html, /<link rel="canonical" href="https:\/\/krarok\.com\/" \/>/);
-  assert.match(html, /<meta property="og:title" content="Krarok กระรอกตุนเงิน \| ให้ทุกเรื่องงานและเงิน/);
+  assert.match(html, /<meta property="og:title" content="Krarok \| ให้ทุกเรื่องงานและเงิน/);
 });
 
 test('the home page tells search engines the site\'s name and logo', () => {
@@ -70,16 +70,16 @@ test('the Worker writes the head for listed pages and the founder tab uses the s
 // shares as a card with their photo and name, and tells search engines who they are and what they founded.
 test('the founder page is found by the founder\'s name and shares as their own card', () => {
   const html = withSeoHead(indexHtml, '/founder');
-  assert.match(html, /<title>นพรัตน์ นาวะบุตร \(ปาร์ค\) ผู้ก่อตั้ง Krarok กระรอกตุนเงิน \| เรื่องราวจากผู้ก่อตั้ง<\/title>/);
-  assert.match(html, /<meta name="description" content="เรื่องราวของนพรัตน์ นาวะบุตร \(ปาร์ค\) ผู้ก่อตั้ง Krarok กระรอกตุนเงิน/);
+  assert.match(html, /<title>นพรัตน์ นาวะบุตร \(ปาร์ค\) ผู้ก่อตั้ง Krarok \| เรื่องราวจากผู้ก่อตั้ง<\/title>/);
+  assert.match(html, /<meta name="description" content="เรื่องราวของนพรัตน์ นาวะบุตร \(ปาร์ค\) ผู้ก่อตั้ง Krarok จากฟรีแลนซ์/);
   assert.match(html, /<link rel="canonical" href="https:\/\/krarok\.com\/founder" \/>/);
   assert.match(html, /<meta property="og:type" content="profile" \/>/);
-  assert.match(html, /<meta property="og:image" content="https:\/\/krarok\.com\/og\/founder-share\.jpg" \/>/);
+  assert.match(html, /<meta property="og:image" content="https:\/\/krarok\.com\/og\/founder-share-v2\.jpg" \/>/);
   assert.match(html, /<meta property="og:image:alt" content="นพรัตน์ นาวะบุตร/);
   assert.match(html, /<meta property="profile:first_name" content="นพรัตน์" \/>/);
   // Every other page keeps the site's own share picture.
-  assert.match(withSeoHead(indexHtml, '/login'), /og\/krarok-share\.png/);
-  for (const file of ['og/founder-share.jpg', 'landing-v5/founder/portrait.webp']) assert.ok(fs.existsSync(`frontend/public/${file}`), file);
+  assert.match(withSeoHead(indexHtml, '/login'), /og\/krarok-share-v2\.png/);
+  for (const file of ['og/founder-share-v2.jpg', 'landing-v5/founder/portrait.webp']) assert.ok(fs.existsSync(`frontend/public/${file}`), file);
 });
 
 test('search engines learn who the founder is, from the founder page and from the home page', () => {

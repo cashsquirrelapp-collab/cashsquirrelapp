@@ -45,12 +45,8 @@
 .ksm-header { flex-shrink: 0; padding: max(10px, env(safe-area-inset-top, 0px)) 16px 2px; background: var(--ksm-page); }
 .ksm-top { display: flex; align-items: center; gap: 3px; min-height: 46px; }
 .ksm-brand { display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0; }
-.ksm-wordmark { font-family: "Prompt", "IBM Plex Sans Thai", sans-serif; font-synthesis: none; font-size: 19px; font-weight: 600; line-height: 1.5; letter-spacing: -0.3px; color: var(--ksm-text); white-space: nowrap; }
-.ksm-wordmark > span { color: var(--ksm-accent); }
-/* English name (owner, 2026-10-22): a step smaller and tighter than the Thai, narrow gap between the words. */
-html[lang="en"] .ksm-wordmark { font-size: 16px; letter-spacing: -0.2px; }
-html[lang="en"] .ksm-wordmark > span { margin-left: 0.22em; }
-html[lang="en"] .ksm-header.is-hero .ksm-wordmark { font-size: 15px; }
+.ksm-wordmark { font-family: "Prompt", "IBM Plex Sans Thai", sans-serif; font-synthesis: none; font-size: 19px; font-weight: 600; line-height: 1.5; letter-spacing: -0.2px; color: var(--ksm-text); white-space: nowrap; }
+/* One word, Krarok, in every language (owner, 2026-12-11). */
 .ksm-spacer { flex: 1; min-width: 0; }
 .ksm-iconbtn { position: relative; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 40px; min-width: 40px; height: 44px; border-radius: 12px; color: var(--ksm-secondary); cursor: pointer; }
 .ksm-iconbtn:hover { background: var(--ksm-muted); }
@@ -71,7 +67,6 @@ html[lang="en"] .ksm-header.is-hero .ksm-wordmark { font-size: 15px; }
 /* The mark as drawn (no disc behind it); on terracotta "ตุนเงิน" takes the CI peach, since the orange would vanish. */
 .ksm-header.is-hero .ksm-brand-mark { display: inline-flex; }
 .ksm-header.is-hero .ksm-wordmark { font-size: 17px; color: #FFFFFF; }
-.ksm-header.is-hero .ksm-wordmark > span { color: #F3B08C; }
 .ksm-header.is-hero .ksm-iconbtn { width: 42px; min-width: 42px; height: 44px; color: #FFFFFF; }
 .ksm-header.is-hero .ksm-iconbtn:hover { background: rgba(255, 255, 255, 0.12); }
 .ksm-header.is-hero .ksm-dot { top: 10px; right: 10px; background: #FFFFFF; box-shadow: 0 0 0 2px var(--ksm-hero); }

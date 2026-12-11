@@ -1,7 +1,7 @@
 // Phone layout: tools menu, quick actions and page headers.
 export const mobile: Record<string, string> = {
   "{0} {1} · ดูที่มา": "{0} {1} · see breakdown",
-  "กระรอกตุนเงิน ไปหน้าภาพรวม": "Krarok Tunngern, go to overview",
+  "Krarok ไปหน้าภาพรวม": "Krarok, go to overview",
   "สลับบัญชีและออกจากระบบ": "Switch account or sign out",
   "กลับไปที่{0}": "Back to {0}",
   "กลุ่ม คำเชิญ และบทบาท": "Groups, invitations and roles",

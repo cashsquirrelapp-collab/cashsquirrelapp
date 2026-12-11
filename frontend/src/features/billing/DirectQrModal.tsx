@@ -57,7 +57,7 @@ export function DirectQrModal({ period, tier = 'pro', checkout, status, error, o
       // If the picture can't be drawn on this device, the plain QR from the bank is still worth saving.
       const picture = await qrPicture(raw, {
         title: tr("สแกนจ่ายด้วยแอปธนาคาร"),
-        plan: `${plus ? tr("กระรอกตุนเงิน · แพ็กเกจ Plus") : tr("กระรอกตุนเงิน · แพ็กเกจ Pro")} ${plan.months === 12 ? tr("1 ปี") : tr("{0} เดือน", plan.months)}`,
+        plan: `${plus ? tr("Krarok · แพ็กเกจ Plus") : tr("Krarok · แพ็กเกจ Pro")} ${plan.months === 12 ? tr("1 ปี") : tr("{0} เดือน", plan.months)}`,
         amount: tr("฿{0}", parts.total.toLocaleString('th-TH')),
         until: Number.isNaN(until.getTime()) ? '' : tr("ใช้ได้ถึง {0} น.", until.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' })),
       }).catch(() => raw);

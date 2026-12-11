@@ -61,7 +61,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     if (event === 'reminder-test') {
       const sent = await sendLineMessagesOutcome(lineUserId, buildReminderTestMessages()) === 'accepted';
-      res.status(sent ? 200 : 502).json(sent ? { ok: true, test: true } : { error: 'ส่งไม่สำเร็จ กรุณาตรวจว่าเพิ่มเพื่อนและไม่ได้บล็อก LINE กระรอกตุนเงิน' });
+      res.status(sent ? 200 : 502).json(sent ? { ok: true, test: true } : { error: 'ส่งไม่สำเร็จ กรุณาตรวจว่าเพิ่มเพื่อนและไม่ได้บล็อก LINE Krarok' });
       return;
     }
 
@@ -76,7 +76,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const pushes = Math.ceil(messages.length / 5);
       res.status(delivered === pushes ? 200 : 502).json(delivered === pushes
         ? { ok: true, cards: messages.length - 1 }
-        : { error: delivered ? 'ส่งได้บางส่วน กรุณาลองใหม่อีกครั้ง' : 'ส่งไม่สำเร็จ กรุณาตรวจว่าเพิ่มเพื่อนและไม่ได้บล็อก LINE กระรอกตุนเงิน' });
+        : { error: delivered ? 'ส่งได้บางส่วน กรุณาลองใหม่อีกครั้ง' : 'ส่งไม่สำเร็จ กรุณาตรวจว่าเพิ่มเพื่อนและไม่ได้บล็อก LINE Krarok' });
       return;
     }
 

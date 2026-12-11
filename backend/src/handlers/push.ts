@@ -60,7 +60,7 @@ export default withGuard(async (req, res) => {
   await rateLimit('push-test', user.id, 5, 600);
   // A sample that looks like the morning's, in the way this device shows them.
   const outcome = await sendPush(device, device.detail === false
-    ? { title: 'กระรอกตุนเงิน', body: 'เปิดการแจ้งเตือนบนเครื่องนี้เรียบร้อยแล้ว', url: '/dashboard', tag: 'test' }
+    ? { title: 'Krarok', body: 'เปิดการแจ้งเตือนบนเครื่องนี้เรียบร้อยแล้ว', url: '/dashboard', tag: 'test' }
     : { title: 'ครบกำหนดรับเงินวันนี้ (ตัวอย่าง)', body: 'ลูกค้าตัวอย่าง · ตัดต่อคลิป · ฿5,000', url: '/dashboard', tag: 'test' });
   if (outcome === 'gone') await saveDevices(user.id, devices.filter(item => item.endpoint !== address));
   if (outcome !== 'sent') throw new HttpError(502, 'ส่งการแจ้งเตือนทดสอบไม่สำเร็จ กรุณาลองเปิดใหม่อีกครั้ง');

@@ -44,7 +44,7 @@ export const landing5: Record<string, string> = {
   'พื้นที่สำหรับรูปที่ {0}: {1}': 'Space for photo {0}: {1}',
   'รูปที่ {0}': 'Photo {0}',
   'กลับหน้าแรก': 'Back to home',
-  'ลองใช้กระรอกตุนเงิน แล้วบอกเราว่าอะไรช่วยคุณได้': 'Try Krarok, and tell us what helps you',
+  'ลองใช้ Krarok แล้วบอกเราว่าอะไรช่วยคุณได้': 'Try Krarok, and tell us what helps you',
   'ส่งความคิดเห็นถึงเรา': 'Send us your thoughts',
   'อ่านเรื่องราวจากผู้ก่อตั้ง': 'Read the founder’s story',
   // The vault and ใบ 50 ทวิ section (2026-10-31).
@@ -160,7 +160,8 @@ export const landing5: Record<string, string> = {
   'ไฟล์นี้ไม่ใช่ภาพ PNG, JPG หรือ WebP': 'This file is not a PNG, JPG or WebP picture.',
   // guides (/guides, 2026-10-31)
   'ความรู้เรื่องงานและเงิน': 'Guides to work and money',
-  'ทำได้ในกระรอกตุนเงิน': 'What you can do in Krarok',
+  'ทำได้ใน Krarok': 'What you can do in Krarok',
+  '© 2569 Krarok': '© 2026 Krarok',
   'อ่านบทความ': 'Read the guide',
   'อ่านต่อ': 'Read next',
   'อัปเดตล่าสุด {0}': 'Last updated {0}',

@@ -64,7 +64,7 @@ export function LineCard({ card, onDue, onOpen }: Props) {
       <header className={`lnc-band${card.metric ? ' has-metric' : ''}`} style={band}>
         <div className="lnc-brand">
           <img src="/brand/logo01-v1/symbol-white.png" alt="" width={18} height={18} />
-          <span className="lnc-brand-name">กระรอกตุนเงิน</span>
+          <span className="lnc-brand-name">Krarok</span>
           <span className="lnc-chip"><img src={`/line/icons/${category.icon}.png`} alt="" width={12} height={12} />{tr(category.label)}</span>
         </div>
         {card.metric ? (

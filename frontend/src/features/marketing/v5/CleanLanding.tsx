@@ -85,13 +85,13 @@ const NOTES = [
 // line; with `named`, each line opens with a plan's name, in bold, so each plan is easy to find.
 const free = PLAN_LIMITS.free, plus = PLAN_LIMITS.plus, pro = PLAN_LIMITS.pro;
 const FAQ: { q: string; a: string; args?: (string | number)[]; named?: true }[] = [
-  { q: T('กระรอกตุนเงินเหมาะกับใคร?'), a: T('ฟรีแลนซ์ ครีเอเตอร์ ติวเตอร์ และคนที่รับงานจากหลายลูกค้า แล้วอยากเห็นว่าเงินก้อนไหนเข้าแล้ว ก้อนไหนยังรอ') },
+  { q: T('Krarok เหมาะกับใคร?'), a: T('ฟรีแลนซ์ ครีเอเตอร์ ติวเตอร์ และคนที่รับงานจากหลายลูกค้า แล้วอยากเห็นว่าเงินก้อนไหนเข้าแล้ว ก้อนไหนยังรอ') },
   { q: T('เริ่มใช้งานฟรีได้ไหม?'), a: T('ได้ สมัครด้วย LINE, Google, Facebook หรืออีเมล ไม่ต้องใช้บัตร') },
   { q: T('Free, Plus และ Pro ต่างกันอย่างไร?'),
     a: T('Free ใช้เลขากระรอกใน LINE ได้ ส่งบิลหรือสลิปให้เลขาอ่าน {0} ใบต่อเดือน ออกเอกสาร {1} ฉบับต่อเดือน พื้นที่เก็บไฟล์ {2}\nPlus ออกเอกสารได้ไม่จำกัด ไม่มีลายน้ำ ใส่โลโก้และสีแบรนด์ได้ เลขาเตือนส่งงานและเงินเข้าทุกเช้า อ่านบิล {3} ใบต่อเดือน พื้นที่ {4}\nPro ได้ทุกอย่างใน Plus อ่านบิลได้ไม่จำกัด มีผู้ช่วยภาษีและรายงานกำไร พื้นที่ {5}'),
     args: [free.billReadsPerMonth ?? 0, free.documentsPerMonth ?? 0, spaceLabel(free.vaultBytes), plus.billReadsPerMonth ?? 0, spaceLabel(plus.vaultBytes), spaceLabel(pro.vaultBytes)], named: true },
   { q: T('ออกใบเสนอราคาได้ไหม?'), a: T('ได้ทุกแพ็กเกจ พร้อมใบแจ้งหนี้ ใบเสร็จ ใบกำกับภาษี และดาวน์โหลด PDF ทุกฉบับมีลิงก์ให้ลูกค้าเปิดดูหรือเซ็นยืนยันได้ทันที ไม่ต้องสมัคร') },
-  { q: T('เชื่อมต่อ LINE อย่างไร?'), a: T('ใช้ได้ทุกบัญชี แอด LINE กระรอกตุนเงินแล้วกด เริ่มใช้งานฟรี สมัครในแชทได้เลย หรือถ้ามีบัญชีบนเว็บอยู่แล้ว ไปที่ ตั้งค่า > LINE แล้วกดเชื่อมต่อ') },
+  { q: T('เชื่อมต่อ LINE อย่างไร?'), a: T('ใช้ได้ทุกบัญชี แอด LINE Krarok แล้วกด เริ่มใช้งานฟรี สมัครในแชทได้เลย หรือถ้ามีบัญชีบนเว็บอยู่แล้ว ไปที่ ตั้งค่า > LINE แล้วกดเชื่อมต่อ') },
   { q: T('ยกเลิก Plus หรือ Pro ได้ไหม?'), a: T('ได้ทุกเมื่อ ปิดการต่ออายุได้ที่หน้าแพ็กเกจ และใช้งานต่อได้จนถึงสิ้นรอบที่ชำระแล้ว') },
 ];
 
@@ -643,7 +643,7 @@ export default function CleanLanding() {
       {/* The top bar: a floating liquid glass capsule (owner: "โค้งๆมนๆกลมๆ ไม่เป็นเหลี่ยม") */}
       <header className="cl-bar">
         <div className="cl-bar-in">
-          <a href="#top" className="cl-logo" aria-label={tr('กระรอกตุนเงิน หน้าแรก')}><BrandLockup size={28} /></a>
+          <a href="#top" className="cl-logo" aria-label={tr('Krarok หน้าแรก')}><BrandLockup size={28} /></a>
           <nav className="cl-links" aria-label={tr('เมนูหลัก')}><a href="#cl-features"><Roll text={tr('ฟีเจอร์')} /></a><a href="#pricing"><Roll text={tr('ราคา')} /></a><a href="#cl-faq"><Roll text={tr('คำถาม')} /></a><a href="#cl-help"><Roll text={tr('ช่วยเหลือ')} /></a></nav>
           <span className="cl-bar-right"><a className="cl-help-link" href="#cl-help" aria-label={tr('ช่วยเหลือ')}><CircleHelp size={17} aria-hidden="true" /><span>{tr('ช่วยเหลือ')}</span></a>
             {/* The start buttons open LINE since 2026-12-08, so เข้าสู่ระบบ is back as a quiet link for accounts made on the web;
@@ -697,8 +697,8 @@ export default function CleanLanding() {
               <div className="cl-device">
                 <div className="cl-device-frame">
                   <span className="cl-island" aria-hidden="true" />
-                  <img className="cl-screen is-phone" src="/landing-v5/overview-phone.webp" width={1170} height={2532} loading="lazy" decoding="async" alt={tr('หน้าภาพรวมของแอปบนมือถือ')} />
-                  <img className="cl-screen is-desk" src="/landing-v5/overview-desktop.webp" width={2400} height={1500} loading="lazy" decoding="async" alt={tr('หน้าภาพรวมของแอปบนคอม')} />
+                  <img className="cl-screen is-phone" src="/landing-v5/overview-phone-v2.webp" width={1170} height={2532} loading="lazy" decoding="async" alt={tr('หน้าภาพรวมของแอปบนมือถือ')} />
+                  <img className="cl-screen is-desk" src="/landing-v5/overview-desktop-v2.webp" width={2400} height={1500} loading="lazy" decoding="async" alt={tr('หน้าภาพรวมของแอปบนคอม')} />
                 </div>
                 <span className="cl-deck" aria-hidden="true" />
                 <span className="cl-lw-probe" aria-hidden="true" />
@@ -890,7 +890,7 @@ export default function CleanLanding() {
         <div className="cl-foot-legal">
           <span className="cl-foot-links"><a href="/privacy">{tr('นโยบายความเป็นส่วนตัว')}</a><a href="/terms">{tr('ข้อตกลงการใช้งาน')}</a>
             <button type="button" onClick={openCookieSettings}>{tr('ตั้งค่าคุกกี้')}</button></span>
-          <span className="cl-foot-copy">{tr('© 2569 กระรอกตุนเงิน')}</span>
+          <span className="cl-foot-copy">{tr('© 2569 Krarok')}</span>
         </div>
       </footer>
       {help && <HelpForm kind={help} onClose={closeHelp} />}

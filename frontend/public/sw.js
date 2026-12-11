@@ -10,7 +10,7 @@ self.addEventListener('activate', event => event.waitUntil((async () => {
 self.addEventListener('push', event => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { /* an empty push still shows the app's name */ }
-  event.waitUntil(self.registration.showNotification(data.title || 'กระรอกตุนเงิน', {
+  event.waitUntil(self.registration.showNotification(data.title || 'Krarok', {
     body: data.body || '', icon: '/icons/app-icon-192-v4.png', tag: data.tag || 'krarok', data: { url: typeof data.url === 'string' && /^\/(?![\/\\])/.test(data.url) ? data.url : '/' },
   }));
 });

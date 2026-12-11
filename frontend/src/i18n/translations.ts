@@ -151,7 +151,7 @@ export const translations: Record<Language, Record<string, string>> = {
     'dash.noJobsThisCategory': 'ยังไม่มีงานในหมวดนี้สำหรับเดือนนี้',
 
     // Login page
-    'login.brandName': 'กระรอกตุนเงิน',
+    'login.brandName': 'Krarok',
     'login.tagline': 'คลังกระรอกตุนเสบียง ระบบติดตามกระแสเงินสด',
     'login.tabSignIn': 'เข้าสู่ระบบ',
     'login.tabSignUp': 'สมัครสมาชิก',
@@ -576,7 +576,7 @@ export const translations: Record<Language, Record<string, string>> = {
     'plans.freeDocumentsAvailable': 'ออกเอกสารใหม่ 10 ฉบับ/เดือน แก้ไขและดาวน์โหลดซ้ำไม่นับเพิ่ม',
     'plans.freeDocumentsForthcoming': 'เร็ว ๆ นี้: ออกเอกสารใหม่ 10 ฉบับ/เดือน',
     'plans.packageDetails': 'สถานะสิทธิ์และโควตา',
-    'plans.localQuotasAvailable': 'พร้อมใช้: Free ออกเอกสารใหม่ 10 ฉบับ/เดือนปฏิทิน (เวลาไทย) นับทุกประเภทตอนสร้างสำเร็จ ลบเอกสารแล้วไม่คืนโควตา และมีข้อความ “Kraroktunngern.com” เล็ก ๆ ท้ายกระดาษ • Pro และช่วงทดลองใช้ ออกเอกสารไม่จำกัดและไม่มีข้อความท้ายกระดาษ • กำลังเตรียม: โควตา LINE ของ Pro 100 รายการทั่วไปที่บันทึกสำเร็จ กับ 300 คำตอบสำเร็จ/เดือน ยังไม่เปิดใช้',
+    'plans.localQuotasAvailable': 'พร้อมใช้: Free ออกเอกสารใหม่ 10 ฉบับ/เดือนปฏิทิน (เวลาไทย) นับทุกประเภทตอนสร้างสำเร็จ ลบเอกสารแล้วไม่คืนโควตา และมีข้อความ “Krarok.com” เล็ก ๆ ท้ายกระดาษ • Pro และช่วงทดลองใช้ ออกเอกสารไม่จำกัดและไม่มีข้อความท้ายกระดาษ • กำลังเตรียม: โควตา LINE ของ Pro 100 รายการทั่วไปที่บันทึกสำเร็จ กับ 300 คำตอบสำเร็จ/เดือน ยังไม่เปิดใช้',
     'plans.localQuotasForthcoming': 'กำลังเตรียม: Free 10 เอกสารใหม่/เดือน และโควตา LINE ของ Pro 100 รายการทั่วไปที่บันทึกสำเร็จ กับ 300 คำตอบสำเร็จ/เดือน ยังไม่เปิดใช้ชุดโควตาใหม่นี้',
     'plans.mediaForthcoming': 'ยังไม่พร้อมใช้: อ่านบิล 100 หน้า/เดือน และเสียง 60 นาที/เดือน • เป้าหมายคลัง 300 ไฟล์ต่อบัญชี รอยืนยันความจุรวมก่อนเปิดสิทธิ์ใหม่ ไม่รวมในสิทธิ์ที่ขายขณะนี้',
     'plans.pro1': 'ทุกอย่างใน Free',
@@ -936,7 +936,7 @@ export const translations: Record<Language, Record<string, string>> = {
     'dash.noClientListed': 'No client listed',
     'dash.noJobsThisCategory': 'No jobs in this category for this month yet',
 
-    'login.brandName': 'Krarok Tunngern',
+    'login.brandName': 'Krarok',
     'login.tagline': 'Your squirrel stash of cash flow tracking',
     'login.tabSignIn': 'Sign In',
     'login.tabSignUp': 'Sign Up',
@@ -1360,7 +1360,7 @@ export const translations: Record<Language, Record<string, string>> = {
     'plans.freeDocumentsAvailable': '10 new documents/month; edits and repeat downloads do not count',
     'plans.freeDocumentsForthcoming': 'Coming soon: 10 new documents/month',
     'plans.packageDetails': 'Feature and quota availability',
-    'plans.localQuotasAvailable': 'Available: Free gets 10 new documents per calendar month (Bangkok time), counting every type when it is created; deleting a document does not give it back, and each page carries a small “Kraroktunngern.com” credit line. Pro and trial accounts create unlimited documents without that line. In preparation: Pro LINE quotas of 100 successful general entries and 300 successful replies a month are not active yet.',
+    'plans.localQuotasAvailable': 'Available: Free gets 10 new documents per calendar month (Bangkok time), counting every type when it is created; deleting a document does not give it back, and each page carries a small “Krarok.com” credit line. Pro and trial accounts create unlimited documents without that line. In preparation: Pro LINE quotas of 100 successful general entries and 300 successful replies a month are not active yet.',
     'plans.localQuotasForthcoming': 'In preparation: 10 new Free documents/month, plus 100 successful general LINE entries and 300 successful Pro chat replies/month. These new quotas are not enabled yet.',
     'plans.mediaForthcoming': 'Not available yet: 100 bill pages and 60 voice minutes/month. The 300-file-per-account storage target awaits a verified byte budget. These forthcoming benefits are not currently sold.',
     'plans.pro1': 'Everything in Free',

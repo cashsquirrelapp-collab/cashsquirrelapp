@@ -22,7 +22,7 @@ const EASE = [0.22, 1, 0.36, 1] as const;
 
 type ShowcaseKey = 'overview' | 'jobs' | 'receivables' | 'expenses' | 'calendar' | 'documents';
 const SHOWCASE: { key: ShowcaseKey; tab: string; title: string; text: string; image: string; alt: string }[] = [
-  { key: 'overview', tab: T("ภาพรวม"), title: T("เห็นเงินทั้งเดือนในหน้าเดียว"), text: T("มูลค่างาน เงินที่รับจริง รายจ่าย และกำไรสุทธิ"), image: 'desktop-overview', alt: T("หน้าภาพรวมของกระรอกตุนเงิน") },
+  { key: 'overview', tab: T("ภาพรวม"), title: T("เห็นเงินทั้งเดือนในหน้าเดียว"), text: T("มูลค่างาน เงินที่รับจริง รายจ่าย และกำไรสุทธิ"), image: 'desktop-overview', alt: T("หน้าภาพรวมของ Krarok") },
   { key: 'jobs', tab: T("งาน"), title: T("ทุกงาน ทุกลูกค้า อยู่ในรายการเดียว"), text: T("สถานะงาน การรับเงิน และเครดิตเทอมของแต่ละงาน"), image: 'desktop-jobs', alt: T("หน้ารายการงาน") },
   { key: 'receivables', tab: T("เงินรอรับ"), title: T("รู้ว่าเงินก้อนไหนยังไม่เข้า"), text: T("เรียงตามวันครบกำหนด รับเงินบางส่วนหรือทั้งหมดได้ทันที"), image: 'desktop-receivables', alt: T("หน้าเงินรอรับ") },
   { key: 'expenses', tab: T("รายจ่าย"), title: T("จดรายจ่ายตามหมวด"), text: T("ดูรายจ่ายทั้งเดือน รวมรายการประจำ"), image: 'desktop-expenses', alt: T("หน้ารายจ่าย") },
@@ -78,7 +78,7 @@ const PRO: { text: string; soon?: boolean }[] = [
 ];
 
 const FAQ: { q: string; a: string }[] = [
-  { q: T("กระรอกตุนเงินเหมาะกับใคร?"), a: T("ฟรีแลนซ์ ครีเอเตอร์ ติวเตอร์ และคนที่รับงานจากหลายลูกค้า แล้วอยากเห็นว่าเงินก้อนไหนเข้าแล้ว ก้อนไหนยังรอ") },
+  { q: T("Krarok เหมาะกับใคร?"), a: T("ฟรีแลนซ์ ครีเอเตอร์ ติวเตอร์ และคนที่รับงานจากหลายลูกค้า แล้วอยากเห็นว่าเงินก้อนไหนเข้าแล้ว ก้อนไหนยังรอ") },
   { q: T("เริ่มใช้งานฟรีได้ไหม?"), a: T("ได้ สมัครด้วย Google, Facebook หรืออีเมล ไม่ต้องใช้บัตร") },
   { q: T("Pro ต่างจาก Free อย่างไร?"), a: T("Pro ออกเอกสารได้ไม่จำกัดและไม่มีลายน้ำ ใช้ผู้ช่วยใน LINE และรับแจ้งเตือนทาง LINE หรืออีเมลได้ ส่วน Free ออกเอกสารใหม่ได้ 10 ใบต่อเดือน") },
   { q: T("ออกใบเสนอราคาได้ไหม?"), a: T("ได้ทั้ง Free และ Pro พร้อมใบแจ้งหนี้ ใบเสร็จ ใบกำกับภาษี และดาวน์โหลด PDF") },
@@ -147,7 +147,7 @@ export default function SaasLanding() {
       <a className="sl-skip" href="#sl-main">{tr("ข้ามไปเนื้อหา")}</a>
       <header className={`sl-nav${scrolled ? ' is-scrolled' : ''}`}>
         <div className="sl-wrap sl-nav-row">
-          <a href="#top" className="sl-logo" aria-label={tr("กระรอกตุนเงิน หน้าแรก")}><BrandLockup size={30} /></a>
+          <a href="#top" className="sl-logo" aria-label={tr("Krarok หน้าแรก")}><BrandLockup size={30} /></a>
           <nav className="sl-nav-links" aria-label={tr("เมนูหลัก")}>{nav.map(n => <a key={n.href} href={n.href}>{n.text}</a>)}</nav>
           <div className="sl-nav-actions">
             <a className="sl-login" href={LOGIN}>{tr("เข้าสู่ระบบ")}</a>

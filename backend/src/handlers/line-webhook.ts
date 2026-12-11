@@ -434,7 +434,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // code that matched nothing still gets the code answer.
         const looksLikeCode = LINK_CODE.test(messageText.trim().toUpperCase());
         await send(looksLikeCode
-          ? [{ type: 'text', text: 'ไม่พบรหัสเชื่อมต่อที่ตรงกันครับ ไปที่หน้าตั้งค่าในแอปกระรอกตุนเงิน > เชื่อมต่อ LINE เพื่อรับรหัสใหม่ แล้วส่งรหัสนั้นมาที่นี่ครับ' }]
+          ? [{ type: 'text', text: 'ไม่พบรหัสเชื่อมต่อที่ตรงกันครับ ไปที่หน้าตั้งค่าในแอป Krarok > เชื่อมต่อ LINE เพื่อรับรหัสใหม่ แล้วส่งรหัสนั้นมาที่นี่ครับ' }]
           : connectFirstFor(messageText));
         await complete();
         } finally { await Promise.all([seen, counted]); }

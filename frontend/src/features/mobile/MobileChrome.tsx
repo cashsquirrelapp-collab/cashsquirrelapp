@@ -52,9 +52,9 @@ export function MobileHeader({ dark, onToggleTheme, alerts, onOpenAlerts, onHome
       {greeting && !ask && <span className="ksm-header-mascot" aria-hidden="true"><Mascot mood="happy" action="hold-baht" animated={false} size={124} /></span>}
       {greeting && <ChristmasPhoneTop />}
       <div className="ksm-top">
-        <button type="button" className="ksm-brand" onClick={onHome} aria-label={tr("กระรอกตุนเงิน ไปหน้าภาพรวม")}>
+        <button type="button" className="ksm-brand" onClick={onHome} aria-label={tr("Krarok ไปหน้าภาพรวม")}>
           <span className="ksm-brand-mark"><BrandLogo size={greeting ? 34 : 36} inverse={isHero} /></span>
-          <span className="ksm-wordmark" aria-hidden="true">{tr("กระรอก")}<span>{tr("ตุนเงิน")}</span></span>
+          <span className="ksm-wordmark" aria-hidden="true">Krarok</span>
         </button>
         <span className="ksm-spacer" />
         {setup}

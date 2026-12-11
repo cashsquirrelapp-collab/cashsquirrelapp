@@ -903,7 +903,7 @@ test('paying: the squirrel walks out of its door at once, with no success messag
     requestAnimationFrame(watch);
   });
   await expect(arrival.locator('.ma-card')).toContainText('PRO');
-  await expect(arrival.locator('.ma-who')).toContainText('สมาชิก Pro คนแรกของกระรอกตุนเงิน');
+  await expect(arrival.locator('.ma-who')).toContainText('สมาชิก Pro คนแรกของ Krarok');
   await expect(arrival.locator('.ma-num')).toHaveText('No. 001', { timeout: 4000 });
   await expect(arrival.getByRole('button')).toHaveCount(0);
   await page.keyboard.press('Escape');
@@ -921,7 +921,7 @@ test('paying: the squirrel walks out of its door at once, with no success messag
   // screenshot it (owner, 2026-12-05).
   // Computers show it as one giant number filling the stage behind the squirrel (owner picked C, 2026-12-05).
   await expect(arrival.locator('.ma-giant-n')).toHaveText('1', { timeout: 8000 });
-  await expect(arrival.locator('.ma-giant-first')).toHaveText('คนแรกของกระรอกตุนเงิน');
+  await expect(arrival.locator('.ma-giant-first')).toHaveText('คนแรกของ Krarok');
   await expect(arrival.locator('.ma-badge')).toBeHidden();
   await expect(arrival.locator('.ma-tap')).toHaveText('แตะหน้าจอเพื่อไปต่อ');
   await expect(arrival).toHaveClass(/is-waiting/, { timeout: 8000 });

@@ -47,7 +47,7 @@ export const landing4: Record<string, string> = {
   'ชั่วโมง': 'hours',
   'นาที': 'minutes',
   'วินาที': 'seconds',
-  '© 2569 กระรอกตุนเงิน': '© 2026 Krarok Tunngern',
+  '© 2569 Krarok': '© 2026 Krarok',
   'ข้อตกลงการใช้งาน': 'Terms of Use',
   'ตัวอย่าง: ถามเลขาว่าใครยังไม่จ่าย แล้วบอกงานพรุ่งนี้ให้บันทึก': 'Example: asking who hasn’t paid, then telling it tomorrow’s jobs to save',
   'พร้อมช่วย': 'Ready to help',

@@ -1,6 +1,6 @@
 /* The typefaces (Google Fonts) are linked from index.html since 2026-12-09, so they download beside this file instead of
    after it: IBM Plex Sans Thai + Looped (the CI family with heads on the Thai letters, owner 2026-10-27), and Prompt for
-   the floating เลขากระรอก window and the logo wordmark (subset to the letters of กระรอกตุนเงิน). */
+   the floating เลขากระรอก window and the logo wordmark (subset to the letters of Krarok and the Thai กระรอก). */
 @import "tailwindcss";
 
 @variant dark (&:where(.dark, .dark *));

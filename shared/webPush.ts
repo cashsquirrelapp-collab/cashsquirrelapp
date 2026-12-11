@@ -39,7 +39,7 @@ export function morningPush(money: { diffDays: number }[], work: { diffDays: num
   if (soonWork) parts.push(`ใกล้ส่งงาน ${soonWork} งาน`);
   if (soonMoney) parts.push(`ใกล้รับเงิน ${soonMoney} รายการ`);
   if (!parts.length) return null;
-  return { title: 'กระรอกตุนเงิน', body: parts.join(' · '), url: work.length && !money.length ? '/jobs' : '/dashboard', tag: `morning-${day}` };
+  return { title: 'Krarok', body: parts.join(' · '), url: work.length && !money.length ? '/jobs' : '/dashboard', tag: `morning-${day}` };
 }
 
 /** Things told one by one in a morning; past this, the rest share one message. */
@@ -74,7 +74,7 @@ export function itemPushes(money: DueMoney[], work: DueThing[], day: string): Pu
       tag: `due-${day}-${rank === 0 || rank === 3 || rank === 4 ? 'work' : 'money'}-${item.id}`,
     };
   });
-  if (things.length > alone) messages.push({ title: 'กระรอกตุนเงิน', body: `และอีก ${things.length - alone} รายการที่ใกล้หรือเลยกำหนด แตะเพื่อดูในแอป`, url: '/dashboard', tag: `due-${day}-rest` });
+  if (things.length > alone) messages.push({ title: 'Krarok', body: `และอีก ${things.length - alone} รายการที่ใกล้หรือเลยกำหนด แตะเพื่อดูในแอป`, url: '/dashboard', tag: `due-${day}-rest` });
   return messages.reverse();
 }
 

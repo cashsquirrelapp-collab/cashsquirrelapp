@@ -125,7 +125,7 @@ export default function LineStartPage() {
       <main style={{ minHeight: '100svh', display: 'grid', placeItems: 'center', padding: 24, background: '#FFFFFF', color: '#1C1917', textAlign: 'center' }}>
         <div>
           <h1 style={{ fontSize: 22, fontWeight: 600, lineHeight: 1.45, margin: '0 0 8px' }}>{tr("เปิดหน้านี้จากแชท LINE")}</h1>
-          <p style={{ fontSize: 15, lineHeight: 1.6, color: '#6B645F', margin: 0 }}>{tr("กดปุ่มเริ่มใช้งานในแชทกระรอกตุนเงินอีกครั้งครับ")}</p>
+          <p style={{ fontSize: 15, lineHeight: 1.6, color: '#6B645F', margin: 0 }}>{tr("กดปุ่มเริ่มใช้งานในแชท Krarok อีกครั้งครับ")}</p>
         </div>
       </main>
     );

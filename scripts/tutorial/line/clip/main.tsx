@@ -35,7 +35,7 @@ function Wordmark({ size = 30 }: { size?: number }) {
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: size * 0.26 }}>
       <Mascot mood="happy" action="hold-baht" animated={false} size={size} viewBox={MARK_VIEWBOX} />
-      <span style={{ fontFamily: "'Prompt', 'IBM Plex Sans Thai', sans-serif", fontWeight: 600, fontSize: size * 0.56, color: C.text, whiteSpace: 'nowrap', lineHeight: 1 }}>กระรอก<span style={{ color: C.primary }}>ตุนเงิน</span></span>
+      <span style={{ fontFamily: "'Prompt', 'IBM Plex Sans Thai', sans-serif", fontWeight: 600, fontSize: size * 0.56, color: C.text, whiteSpace: 'nowrap', lineHeight: 1 }}>Krarok</span>
     </span>
   );
 }
@@ -113,7 +113,7 @@ function Chat({ t, messages, quick = [], quickTap, quickScroll, menu, banner }: 
       <div style={{ flex: 'none', height: 92, paddingTop: 40, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 10, paddingLeft: 14, background: '#FFFFFF', borderBottom: '1px solid #E3E6EB' }}>
         <span style={{ fontSize: 26, lineHeight: 1, color: '#111', marginTop: -3 }}>‹</span>
         <img src={AVATAR} alt="" style={{ width: 36, height: 36, borderRadius: '50%', background: '#FDF6EC' }} />
-        <span style={{ fontSize: 17, fontWeight: 600, color: '#111' }}>กระรอกตุนเงิน</span>
+        <span style={{ fontSize: 17, fontWeight: 600, color: '#111' }}>Krarok</span>
       </div>
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: '10px 12px 6px', overflow: 'hidden' }}>
         {messages.map((m, i) => {
@@ -171,7 +171,7 @@ function Chat({ t, messages, quick = [], quickTap, quickScroll, menu, banner }: 
       {banner && (
         <div style={{ position: 'absolute', left: 10, right: 10, top: 44, display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 16, background: 'rgba(250,250,250,.97)', boxShadow: '0 8px 24px rgba(0,0,0,.18)', transform: `translateY(${(1 - span(t, banner.at, banner.until, 0.3)) * -120}px)` }}>
           <img src={AVATAR} alt="" style={{ width: 36, height: 36, borderRadius: 9, background: '#FDF6EC' }} />
-          <div style={{ minWidth: 0 }}><div style={{ fontSize: 13.5, fontWeight: 600, color: '#111' }}>กระรอกตุนเงิน</div><div style={{ fontSize: 13, color: '#4B5563', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{banner.text}</div></div>
+          <div style={{ minWidth: 0 }}><div style={{ fontSize: 13.5, fontWeight: 600, color: '#111' }}>Krarok</div><div style={{ fontSize: 13, color: '#4B5563', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{banner.text}</div></div>
         </div>
       )}
     </div>
@@ -230,7 +230,7 @@ function Title({ t }: { t: number }) {
     <div style={{ position: 'absolute', inset: 0, opacity: on, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
       <div style={{ marginTop: 150, ...rise(t, 0.1, 0.6, 24) }}><Mascot mood="happy" action="hold-baht" animated={false} size={210} /></div>
       <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 12, ...rise(t, 0.35) }}><Wordmark size={34} /><span style={{ fontSize: 24, color: C.sub }}>×</span><LineBadge size={42} /></div>
-      <h1 style={{ margin: '34px 36px 0', fontSize: 42, lineHeight: 1.22, fontWeight: 700, letterSpacing: -0.8, color: C.text, ...rise(t, 0.55) }}>เชื่อมต่อ LINE<br />กับกระรอกตุนเงิน</h1>
+      <h1 style={{ margin: '34px 36px 0', fontSize: 42, lineHeight: 1.22, fontWeight: 700, letterSpacing: -0.8, color: C.text, ...rise(t, 0.55) }}>เชื่อมต่อ LINE<br />กับ Krarok</h1>
       <p style={{ margin: '16px 48px 0', fontSize: 19, lineHeight: 1.5, color: C.sub, ...rise(t, 0.8) }}>รับแจ้งเตือนเรื่องเงิน และบันทึกรายการได้จากแชท</p>
       <div style={{ marginTop: 30, display: 'flex', gap: 8, ...rise(t, 1.1) }}>
         {['เชื่อมต่ออย่างไร', 'ทำงานอย่างไร', 'ทำอะไรได้บ้าง'].map((label, i) => <span key={label} style={{ padding: '8px 14px', borderRadius: 999, border: `1px solid ${C.border}`, background: C.white, fontSize: 14.5, color: C.text, ...rise(t, 1.1 + i * 0.14) }}>{label}</span>)}
@@ -260,7 +260,7 @@ function Connect({ t }: { t: number }) {
         <div style={{ position: 'absolute', inset: 0, opacity: fadeIn(t, 11, 0.35) * (1 - fadeIn(t, 14.4, 0.35)), background: '#FFFFFF', display: 'flex', flexDirection: 'column', alignItems: 'center', fontFamily: FONT }}>
           <div style={{ width: '100%', height: 250, background: 'linear-gradient(160deg,#FFF8F3,#EAC9A7)' }} />
           <img src={AVATAR} alt="" style={{ width: 132, height: 132, borderRadius: '50%', marginTop: -66, border: '5px solid #fff', background: '#FDF6EC' }} />
-          <p style={{ margin: '16px 0 0', fontSize: 24, fontWeight: 600, color: '#111' }}>กระรอกตุนเงิน</p>
+          <p style={{ margin: '16px 0 0', fontSize: 24, fontWeight: 600, color: '#111' }}>Krarok</p>
           <p style={{ margin: '4px 0 0', fontSize: 16, color: '#6B7280', fontFamily: "'IBM Plex Sans', sans-serif" }}>@859mlugf</p>
           <div style={{ position: 'relative', marginTop: 34, width: 300, height: 54 }}>
             <div style={{ width: 300, height: 54, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, fontWeight: 600, background: t < 13.15 ? C.line : '#EEF0F3', color: t < 13.15 ? '#fff' : '#111' }}>
@@ -274,7 +274,7 @@ function Connect({ t }: { t: number }) {
           <Chat t={t} messages={[
             { at: 16.1, from: 'me', text: SAMPLE_CODE, typeFrom: 14.9 },
             { at: 16.4, until: 17.2, from: 'typing' },
-            { at: 17.2, from: 'bot', text: '✅ เชื่อมต่อบัญชีสำเร็จแล้วครับ!\nตอนนี้คุณจะได้รับแจ้งเตือนจากกระรอกตุนเงินผ่าน LINE นี้ รวมถึงพิมพ์เพิ่มงานหรือถามข้อมูลได้เลยครับ' },
+            { at: 17.2, from: 'bot', text: '✅ เชื่อมต่อบัญชีสำเร็จแล้วครับ!\nตอนนี้คุณจะได้รับแจ้งเตือนจาก Krarok ผ่าน LINE นี้ รวมถึงพิมพ์เพิ่มงานหรือถามข้อมูลได้เลยครับ' },
           ]} />
         </div>
         <div style={{ position: 'absolute', inset: 0, opacity: fadeIn(t, 18.6, 0.35) }}>

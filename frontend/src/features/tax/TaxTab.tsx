@@ -66,7 +66,7 @@ export default function TaxTab({ jobs, expenses = [], settings, onUpdateSettings
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([[tr("สรุปภาษีโดยประมาณ"), tr("ครึ่งปี (ภ.ง.ด.94)"), tr("ทั้งปี (ภ.ง.ด.90)")], ...summaryRows(model)]), tr("สรุปภาษี"));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([incomeHeaders, ...incomeRows]), tr("รายรับ"));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([expenseHeaders, ...expenseRows]), tr("รายจ่าย"));
-    XLSX.writeFile(wb, tr("บัญชีภาษี_{0}_กระรอกตุนเงิน.xlsx", taxYear));
+    XLSX.writeFile(wb, tr("บัญชีภาษี_{0}_Krarok.xlsx", taxYear));
     triggerAlert(tr("ดาวน์โหลด Excel สำเร็จ"), tr("ไฟล์สรุปปี {0} รวมเฉพาะรายรับที่รับจริงและรายจ่ายในปีที่เลือก กรุณาตรวจทานกับเอกสารก่อนใช้ยื่นภาษี", taxYear));
   };
 
@@ -91,7 +91,7 @@ export default function TaxTab({ jobs, expenses = [], settings, onUpdateSettings
           <div className="tg-print print-area" data-testid="tax-print">
             <button type="button" className="tg-print-close print:hidden" onClick={() => setPrinting(false)} aria-label={tr("ปิด")}><X size={18} /></button>
             <h1 id="tg-print-title">{tr("สรุปภาษีโดยประมาณ ปีภาษี {0}", model.guide.be)}</h1>
-            <p className="tg-print-sub">{tr("จัดทำจากข้อมูลในแอปกระรอกตุนเงิน วันที่ {0}", new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' }))}</p>
+            <p className="tg-print-sub">{tr("จัดทำจากข้อมูลในแอป Krarok วันที่ {0}", new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' }))}</p>
             <table>
               <thead><tr><th>{tr("รายการ")}</th><th>{tr("ครึ่งปี (ภ.ง.ด.94)")}</th><th>{tr("ทั้งปี (ภ.ง.ด.90)")}</th></tr></thead>
               <tbody>{summaryRows(model).slice(1).map(([name, half, year]) => (

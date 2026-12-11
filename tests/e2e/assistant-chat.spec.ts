@@ -540,7 +540,7 @@ test('LINE: a notification arriving shows the LINE banner; there is no rich menu
   await page.getByRole('menuitem', { name: 'จำลองแจ้งเตือนเข้า' }).click();
   const banner = chat.locator('.asx-push');
   await expect(banner).toBeVisible({ timeout: 5000 });
-  await expect(banner).toContainText('กระรอกตุนเงิน');
+  await expect(banner).toContainText('Krarok');
   await expect(banner).toContainText('เตือนรับเงิน: เลยกำหนด 1');
   await expect(bar.getByRole('button', { name: 'แจ้งเตือนอัตโนมัติ · ยังไม่อ่าน 2' })).toBeVisible();
   await snap(page, 'assistant-line-banner.png');

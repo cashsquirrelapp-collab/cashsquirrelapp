@@ -86,7 +86,7 @@ export const server: Record<string, string> = {
   "ไม่สามารถตรวจสอบสถานะบัญชีได้ กรุณาลองใหม่อีกครั้ง": "Could not check the account status. Please try again.",
   "การแจ้งเตือนเป็นฟีเจอร์สำหรับสมาชิก Pro": "Notifications are a Pro feature",
   "กรุณาเชื่อมต่อ LINE ของบัญชีนี้ก่อนทดสอบ": "Please connect LINE for this account before testing",
-  "ส่งไม่สำเร็จ กรุณาตรวจว่าเพิ่มเพื่อนและไม่ได้บล็อก LINE กระรอกตุนเงิน": "Could not send. Please check that you have added Krarok Tunngern on LINE and have not blocked it.",
+  "ส่งไม่สำเร็จ กรุณาตรวจว่าเพิ่มเพื่อนและไม่ได้บล็อก LINE Krarok": "Could not send. Please check that you have added Krarok on LINE and have not blocked it.",
   "แจ้งเตือนไม่สำเร็จ กรุณาลองใหม่": "Could not send the notification. Please try again.",
   "ไม่พบโปรไฟล์": "Profile not found",
   "ชื่อต้องมี 2–60 ตัวอักษร": "Names must be 2–60 characters",

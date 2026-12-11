@@ -162,7 +162,7 @@
   function closeLiff() {
     try { if (window.liff && liff.isInClient()) { liff.closeWindow(); return; } } catch (error) {}
     // A normal browser tab may refuse window.close(); leave clear instructions visible.
-    showStatus('กลับไปที่แชท LINE', 'กลับไปที่แอป LINE แล้วเปิดแชทกระรอกตุนเงินได้เลยครับ', false);
+    showStatus('กลับไปที่แชท LINE', 'กลับไปที่แอป LINE แล้วเปิดแชท Krarok ได้เลยครับ', false);
     try { window.close(); } catch (error) {}
   }
   function blockDraft(message, again) {
@@ -398,7 +398,7 @@
       var message = data.duplicate === true ? 'รายการนี้บันทึกไว้แล้ว ไม่มีการสร้างรายการซ้ำครับ' : 'รายการนี้บันทึกเข้าบัญชีแล้วครับ';
       if (data.notificationSent === true) message += '\nส่งการ์ดสรุปกลับไปในแชทแล้ว';
       else if (data.notificationSent === false) message += '\nยังส่งการ์ดเข้าแชทไม่สำเร็จ แต่ข้อมูลบันทึกแล้ว ไม่ต้องบันทึกซ้ำ';
-      else message += '\nดูรายการได้ในแอปกระรอกตุนเงิน';
+      else message += '\nดูรายการได้ในแอป Krarok';
       // A saved job is not necessarily paid. Only show the money-received pose for an actual paid/deposit state.
       var successPose = kind === 'expense' ? 'spent' : payload.paymentStatus === 'paid' || payload.paymentStatus === 'partial' || payload.installmentFirstPaid === true ? 'received' : 'review';
       showStatus(data.duplicate === true ? 'บันทึกไว้แล้ว' : 'บันทึกสำเร็จ', message, true, successPose);
@@ -480,7 +480,7 @@
     } catch (error) { /* it plays as usual */ }
     var named = false;
     var name = function () { if (!named) { named = true; view.classList.add('has-name'); } };
-    if (document.fonts && document.fonts.load) document.fonts.load('600 24px Prompt', 'กระรอกตุนเงิน').then(name, name);
+    if (document.fonts && document.fonts.load) document.fonts.load('600 24px Prompt', 'Krarok').then(name, name);
     setTimeout(name, 1400);
   })();
   // LINE opens this page with what to do in liff.state ("?openPath=/app"), and liff.init() then loads the page a second

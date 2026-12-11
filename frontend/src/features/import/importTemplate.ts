@@ -38,5 +38,5 @@ export async function downloadImportTemplate(): Promise<void> {
   XLSX.utils.book_append_sheet(book, jobSheet, tr("งาน"));
   XLSX.utils.book_append_sheet(book, expenseSheet, tr("รายจ่าย"));
   XLSX.utils.book_append_sheet(book, helpSheet, tr("วิธีกรอก"));
-  XLSX.writeFile(book, tr("ไฟล์ตัวอย่างนำเข้า_กระรอกตุนเงิน.xlsx"));
+  XLSX.writeFile(book, tr("ไฟล์ตัวอย่างนำเข้า_Krarok.xlsx"));
 }

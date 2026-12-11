@@ -64,7 +64,7 @@ function Canvas({ children, className = '', height = 460, label }: { children: R
   return <div ref={ref} className={`graphic-canvas ${className}`} style={{ aspectRatio: `600 / ${height}` }} role="img" aria-label={label}><div className="graphic-stage" style={{ width: 600, height, transform: `scale(${scale})` }} aria-hidden="true">{children}</div></div>;
 }
 function Paper({ kind, title, sub, className = '' }: { kind: 'wht' | 'receipt' | 'bill' | 'job'; title: string; sub: string; className?: string }) {
-  return <div className={`story-paper paper-${kind} ${className}`}><div className="paper-top"><span>กระรอกตุนเงิน</span><FileText size={16} /></div><div className="paper-title">{title}</div><div className="paper-sub">{sub}</div><div className="paper-lines"><i /><i /><i /></div><div className="paper-bottom"><span>{kind === 'wht' ? 'WITHHOLDING TAX' : kind === 'receipt' ? 'RECEIPT' : kind === 'job' ? 'PROJECT' : 'EXPENSE'}</span><span>2569</span></div></div>;
+  return <div className={`story-paper paper-${kind} ${className}`}><div className="paper-top"><span>Krarok</span><FileText size={16} /></div><div className="paper-title">{title}</div><div className="paper-sub">{sub}</div><div className="paper-lines"><i /><i /><i /></div><div className="paper-bottom"><span>{kind === 'wht' ? 'WITHHOLDING TAX' : kind === 'receipt' ? 'RECEIPT' : kind === 'job' ? 'PROJECT' : 'EXPENSE'}</span><span>2569</span></div></div>;
 }
 
 export function PaymentStory() {

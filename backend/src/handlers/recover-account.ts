@@ -86,7 +86,7 @@ export default withGuard(async (req: VercelRequest, res: VercelResponse) => {
       console.error('Could not create account recovery challenge', { type: saved.error.name });
       await respondToRequest(); return;
     }
-    const sent = await sendGmailEmail(email, 'รหัสยืนยันการกู้คืนบัญชี | Krarok Tunngern',
+    const sent = await sendGmailEmail(email, 'รหัสยืนยันการกู้คืนบัญชี | Krarok',
       `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto"><h2>ยืนยันการกู้คืนบัญชี</h2><p>รหัสยืนยัน 6 หลักของคุณคือ <strong style="font-size:28px">${otp}</strong></p><p>รหัสใช้ได้ 5 นาที หากไม่ได้ทำรายการนี้ให้ละเว้นอีเมล</p></div>`);
     if (!sent) {
       await admin.from('cashflow_challenges').delete().eq('user_id', userId).eq('purpose', 'account-recover')

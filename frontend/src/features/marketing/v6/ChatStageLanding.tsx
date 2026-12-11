@@ -51,7 +51,7 @@ const TOPICS: Topic[] = [
 ];
 
 const FAQ: [string, string][] = [
-  [T('กระรอกตุนเงินเหมาะกับใคร'), T('ฟรีแลนซ์ ครีเอเตอร์ ติวเตอร์ ช่างภาพ ร้านค้าออนไลน์ และคนที่รับงานจากหลายลูกค้า แล้วอยากรู้ว่าเงินก้อนไหนเข้าแล้ว ก้อนไหนยังรอ')],
+  [T('Krarok เหมาะกับใคร'), T('ฟรีแลนซ์ ครีเอเตอร์ ติวเตอร์ ช่างภาพ ร้านค้าออนไลน์ และคนที่รับงานจากหลายลูกค้า แล้วอยากรู้ว่าเงินก้อนไหนเข้าแล้ว ก้อนไหนยังรอ')],
   [T('เริ่มใช้ฟรีได้ไหม'), T('ได้ เพิ่มเพื่อนกระรอกใน LINE แล้วสมัครในแชตได้เลย ไม่ต้องใช้บัตร แพ็กเกจ Free ใช้ได้ตลอดไป')],
   [T('ราคารวมค่าธรรมเนียมแล้วหรือยัง'), T('ราคาที่แสดงยังไม่รวมค่าธรรมเนียมชำระเงิน ยอดที่ต้องจ่ายจริงแสดงให้เห็นก่อนกดจ่ายทุกครั้ง')],
   [T('ยกเลิกได้ไหม'), T('ได้ทุกเมื่อจากหน้าแพ็กเกจ ใช้ต่อได้จนถึงสิ้นรอบที่จ่ายไว้แล้ว')],
@@ -255,7 +255,7 @@ export default function ChatStageLanding() {
     <div className="cs6">
       <header className="cs6-bar">
         <div className="cs6-bar-in">
-          <a href="/" className="cs6-brand" aria-label={tr('กระรอกตุนเงิน หน้าแรก')}><BrandLockup size={28} /></a>
+          <a href="/" className="cs6-brand" aria-label={tr('Krarok หน้าแรก')}><BrandLockup size={28} /></a>
           <nav className="cs6-nav" aria-label={tr('เมนูหลัก')}>
             {NAV.map(([label, id]) => <a key={id} href={`#${id}`} onClick={event => jump(id, event)}>{tr(label)}</a>)}
           </nav>
@@ -331,7 +331,7 @@ export default function ChatStageLanding() {
         </div>
         <div className="cs6-legal">
           <span><a href="/privacy">{tr('นโยบายความเป็นส่วนตัว')}</a><a href="/terms">{tr('ข้อตกลงการใช้งาน')}</a><button type="button" onClick={openCookieSettings}>{tr('ตั้งค่าคุกกี้')}</button></span>
-          <span>{tr('© 2569 กระรอกตุนเงิน')}</span>
+          <span>{tr('© 2569 Krarok')}</span>
         </div>
       </footer>
       {help && <HelpForm kind={help} onClose={() => setHelp(null)} />}

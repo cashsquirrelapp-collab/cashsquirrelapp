@@ -16,7 +16,7 @@ import './guides.css';
 const ICONS: Record<string, typeof FileText> = { quotation: FileText, 'wht-50-tawi': Percent, receivables: CalendarClock };
 
 // Words the browser's Thai dictionary does not know, so it would break them in the middle ("ฟรีแลน|ซ์").
-const WHOLE_WORDS = ['ฟรีแลนซ์', 'เครดิตเทอม', 'กระรอกตุนเงิน', 'เลขากระรอก', 'คอมพิวเตอร์', 'e-Withholding'];
+const WHOLE_WORDS = ['ฟรีแลนซ์', 'เครดิตเทอม', 'Krarok', 'เลขากระรอก', 'คอมพิวเตอร์', 'e-Withholding'];
 const WHOLE = new RegExp(`(${WHOLE_WORDS.map(word => word.replace(/[-]/g, '\\$&')).join('|')})`, 'g');
 
 /** Text with those words kept whole. */
@@ -57,8 +57,8 @@ function Block({ block }: { block: GuideBlock }) {
       </figure>
     );
     case 'krarok': return (
-      <aside className="gd-krarok" aria-label={tr('ทำได้ในกระรอกตุนเงิน')}>
-        <p className="gd-krarok-head"><BrandLogo size={24} />{tr('ทำได้ในกระรอกตุนเงิน')}</p>
+      <aside className="gd-krarok" aria-label={tr('ทำได้ใน Krarok')}>
+        <p className="gd-krarok-head"><BrandLogo size={24} />{tr('ทำได้ใน Krarok')}</p>
         <ul>{block.items.map((item, at) => <li key={at}><Check size={18} strokeWidth={2.6} aria-hidden="true" /><span><Rich text={item} /></span></li>)}</ul>
       </aside>
     );
@@ -93,7 +93,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         {language === 'en' && <p className="gd-en">{tr('คู่มือเหล่านี้เขียนสำหรับประเทศไทย จึงเป็นภาษาไทย')}</p>}
         {children}
         <section className="fs-cta" aria-labelledby="gd-cta-title">
-          <h2 id="gd-cta-title">{tr('ลองใช้กระรอกตุนเงิน แล้วบอกเราว่าอะไรช่วยคุณได้')}</h2>
+          <h2 id="gd-cta-title">{tr('ลองใช้ Krarok แล้วบอกเราว่าอะไรช่วยคุณได้')}</h2>
           <div className="fs-cta-actions">
             <a href="/login" className="fs-start is-big">{tr('เริ่มใช้ฟรี')}<ArrowRight size={18} strokeWidth={2.4} aria-hidden="true" /></a>
             <a href="/#cl-help" className="fs-ghost"><MessageCircleHeart size={18} strokeWidth={2.2} aria-hidden="true" />{tr('ส่งความคิดเห็นถึงเรา')}</a>

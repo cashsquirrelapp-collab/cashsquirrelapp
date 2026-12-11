@@ -30,7 +30,7 @@ function CardHeader({ duration, tier = 'pro' }: { duration: string; tier?: PaidT
   return <div className="flex items-center gap-3.5">
     <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#FFF1E8] text-[#C24A16] dark:bg-[#E65F2B]/15 dark:text-[#FFA473]"><CreditCard size={21} strokeWidth={1.8}/></span>
     <div className="min-w-0"><h2 className="text-[18px] font-semibold leading-snug text-brand-text dark:text-white">{tr("ชำระด้วยบัตร")}</h2>
-      <p className="mt-0.5 text-[13px] text-brand-muted">{tr("กระรอกตุนเงิน · {0} {1}", PLAN_NAMES[tier], duration)}</p></div>
+      <p className="mt-0.5 text-[13px] text-brand-muted">{tr("Krarok · {0} {1}", PLAN_NAMES[tier], duration)}</p></div>
   </div>;
 }
 // What the amount is made of (owner, 2026-10-25): the membership and the payment fee, shown before paying.

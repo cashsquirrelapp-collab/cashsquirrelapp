@@ -43,13 +43,13 @@ const browser = () => {
 test('a sent message is signed for that push service and readable only by that device', async () => {
   const { receiver, auth, device } = browser();
   let seen: { url: string; init: RequestInit } | undefined;
-  const outcome = await sendPush(device, { title: 'กระรอกตุนเงิน', body: 'ส่งงานวันนี้ 1 งาน', url: '/jobs', tag: 't' }, (async (url: string, init: RequestInit) => { seen = { url, init }; return new Response(null, { status: 201 }); }) as typeof fetch);
+  const outcome = await sendPush(device, { title: 'Krarok', body: 'ส่งงานวันนี้ 1 งาน', url: '/jobs', tag: 't' }, (async (url: string, init: RequestInit) => { seen = { url, init }; return new Response(null, { status: 201 }); }) as typeof fetch);
   assert.equal(outcome, 'sent');
   assert.equal(seen!.url, device.endpoint);
   assert.equal(seen!.init.redirect, 'manual');
   const headers = seen!.init.headers as Record<string, string>;
   assert.equal(headers['Content-Encoding'], 'aes128gcm');
-  assert.deepEqual(JSON.parse(open(Buffer.from(seen!.init.body as Uint8Array), receiver, auth)), { title: 'กระรอกตุนเงิน', body: 'ส่งงานวันนี้ 1 งาน', url: '/jobs', tag: 't' });
+  assert.deepEqual(JSON.parse(open(Buffer.from(seen!.init.body as Uint8Array), receiver, auth)), { title: 'Krarok', body: 'ส่งงานวันนี้ 1 งาน', url: '/jobs', tag: 't' });
   const [, token, key] = /^vapid t=([^,]+), k=(.+)$/.exec(headers.Authorization)!;
   const [head, claims, signature] = token.split('.');
   const point = un64(key);

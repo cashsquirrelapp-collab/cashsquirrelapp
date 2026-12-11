@@ -108,7 +108,7 @@ export async function convertLineSheet(lineUserId: string, convert: SheetConvert
   const kind = convert.kind ?? 'sheet';
   const app = KINDS[kind].app;
   const user = await (deps.findUser ?? findUserByLineId)(lineUserId);
-  if (!user) return [{ type: 'text', text: `เชื่อมบัญชีกระรอกตุนเงินกับ LINE ก่อน จึงจะเปิดไฟล์ใน ${app} ได้ครับ` }];
+  if (!user) return [{ type: 'text', text: `เชื่อมบัญชี Krarok กับ LINE ก่อน จึงจะเปิดไฟล์ใน ${app} ได้ครับ` }];
   const access = await (deps.writeAccess ?? checkLinkedAccountWriteAccess)(user.user_id);
   if (!access.allowed) return [{ type: 'text', text: access.error }];
   if (!await (deps.sheetsOpen ?? sheetsOpenFor)(user.user_id)) return [{ type: 'text', text: `ตอนนี้ยังเปิดไฟล์ใน ${app} จากแชทไม่ได้ครับ` }];

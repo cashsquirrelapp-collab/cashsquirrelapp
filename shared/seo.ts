@@ -13,7 +13,7 @@ export const SITE_NAME = 'Krarok';
 export const SITE_ALTERNATE_NAMES = ['กระรอกตุนเงิน', 'Krarok Tunngern', 'กระรอก ตุนเงิน', 'Krarok Tun Ngern', 'Kra Rok Tun Ngoen', 'แอปกระรอก'];
 const LOGO = `${SITE_URL}/brand/home-v2/home-icon-512.png`;
 /** The picture LINE, Facebook and others show with a shared link (1200×630, the logo, the owner's line and the mascot). */
-export const SHARE_IMAGE = { url: `${SITE_URL}/og/krarok-share.png`, width: 1200, height: 630 };
+export const SHARE_IMAGE = { url: `${SITE_URL}/og/krarok-share-v2.png`, width: 1200, height: 630 };
 type ShareImage = { url: string; width: number; height: number; alt?: string };
 
 /** The founder, as search engines should know them (owner, 2026-11-01: "เสิร์ชให้เจอกูง่าย ๆ"). The names are the ones
@@ -23,13 +23,13 @@ export const FOUNDER = {
   givenName: 'นพรัตน์',
   familyName: 'นาวะบุตร',
   alternateNames: ['ปาร์ค', 'Park', 'Noppharat Navabut', 'Park Noppharat Navabut', 'ปาร์ค นพรัตน์'],
-  jobTitle: 'ผู้ก่อตั้ง Krarok (กระรอกตุนเงิน)',
+  jobTitle: 'ผู้ก่อตั้ง Krarok',
   url: `${SITE_URL}/founder`,
   image: `${SITE_URL}/landing-v5/founder/portrait.webp`,
 } as const;
 /** The founder's link preview: their photo, name and first words (1200×630; source in artifacts/founder-share/). */
-const FOUNDER_SHARE_IMAGE: ShareImage = { url: `${SITE_URL}/og/founder-share.jpg`, width: 1200, height: 630,
-  alt: 'นพรัตน์ นาวะบุตร (ปาร์ค) ผู้ก่อตั้ง Krarok กระรอกตุนเงิน' };
+const FOUNDER_SHARE_IMAGE: ShareImage = { url: `${SITE_URL}/og/founder-share-v2.jpg`, width: 1200, height: 630,
+  alt: 'นพรัตน์ นาวะบุตร (ปาร์ค) ผู้ก่อตั้ง Krarok' };
 /** The brand's own channels (frontend/src/features/marketing/v5/brandLinks.ts), so search engines tie them to the site. */
 const BRAND_PROFILES = ['https://www.instagram.com/kraroktunngern/', 'https://www.tiktok.com/@krarok.official', 'https://www.facebook.com/kraroktunngern'];
 
@@ -37,12 +37,13 @@ const HOME_DESCRIPTION = 'จัดการงานและการเงิ
 
 export type SeoPage = { title: string; description: string; image?: ShareImage; type?: 'website' | 'profile' };
 export const SEO_PAGES: Record<string, SeoPage> = {
-  // Both names in the title (owner, 2026-10-31: "ได้เลย"), so the page is found by the Thai name and the English one.
-  '/': { title: 'Krarok กระรอกตุนเงิน | ให้ทุกเรื่องงานและเงิน ง่ายขึ้นในที่เดียว', description: HOME_DESCRIPTION },
+  // Krarok alone since the rename (owner, 2026-12-11); the old Thai name stays findable only through
+  // SITE_ALTERNATE_NAMES (search data; the page itself says Krarok).
+  '/': { title: 'Krarok | ให้ทุกเรื่องงานและเงิน ง่ายขึ้นในที่เดียว', description: HOME_DESCRIPTION },
   // The founder's name leads, so a search for it finds this page (owner, 2026-11-01).
   '/founder': {
-    title: 'นพรัตน์ นาวะบุตร (ปาร์ค) ผู้ก่อตั้ง Krarok กระรอกตุนเงิน | เรื่องราวจากผู้ก่อตั้ง',
-    description: 'เรื่องราวของนพรัตน์ นาวะบุตร (ปาร์ค) ผู้ก่อตั้ง Krarok กระรอกตุนเงิน จากฟรีแลนซ์ตัดต่อวิดีโอที่ต้องทำบัญชีและเอกสารเองจนล้นมือ สู่แอปที่อยากช่วยให้เรื่องงานและเงินง่ายขึ้นสำหรับทุกคน',
+    title: 'นพรัตน์ นาวะบุตร (ปาร์ค) ผู้ก่อตั้ง Krarok | เรื่องราวจากผู้ก่อตั้ง',
+    description: 'เรื่องราวของนพรัตน์ นาวะบุตร (ปาร์ค) ผู้ก่อตั้ง Krarok จากฟรีแลนซ์ตัดต่อวิดีโอที่ต้องทำบัญชีและเอกสารเองจนล้นมือ สู่แอปที่อยากช่วยให้เรื่องงานและเงินง่ายขึ้นสำหรับทุกคน',
     image: FOUNDER_SHARE_IMAGE, type: 'profile',
   },
   '/login': { title: 'เข้าสู่ระบบ | Krarok', description: HOME_DESCRIPTION },
@@ -128,24 +129,24 @@ const SHARE_DOC_NAMES: Record<string, string> = { quotation: 'ใบเสนอ
 
 /** Each kind of document has its own preview picture, its name written large (owner, 2026-12-02; scripts/render-doc-share.mjs). */
 export const shareImageFor = (type: string): string =>
-  Object.prototype.hasOwnProperty.call(SHARE_DOC_NAMES, type) ? `${SITE_URL}/og/doc-${type}-v1.png` : SHARE_IMAGE.url;
+  Object.prototype.hasOwnProperty.call(SHARE_DOC_NAMES, type) ? `${SITE_URL}/og/doc-${type}-v2.png` : SHARE_IMAGE.url;
 
 export function quoteShareHead(info: QuoteShareInfo | null, url: string): string {
   const type = info?.documentType ?? 'quotation';
   const image = info ? shareImageFor(type) : SHARE_IMAGE.url;
   const name = SHARE_DOC_NAMES[type] ?? 'เอกสาร';
   const sender = info?.issuer || 'ผู้ออกเอกสาร';
-  const title = info ? `${name} ${info.documentNo} จาก ${sender}` : 'เอกสารจาก Krarok กระรอกตุนเงิน';
+  const title = info ? `${name} ${info.documentNo} จาก ${sender}` : 'เอกสารจาก Krarok';
   const action = type === 'quotation' ? 'ตรวจและเซ็นยืนยันออนไลน์' : type === 'invoice' ? 'ตรวจ กดรับทราบ และดาวน์โหลดเก็บไว้' : 'เปิดดูและดาวน์โหลดเก็บไว้';
   const description = info
-    ? `${sender} ส่ง${name}ให้คุณ${action} ผ่าน Krarok กระรอกตุนเงิน`
-    : 'เปิดเพื่อดูเอกสารที่ส่งถึงคุณ ผ่าน Krarok กระรอกตุนเงิน';
+    ? `${sender} ส่ง${name}ให้คุณ${action} ผ่าน Krarok`
+    : 'เปิดเพื่อดูเอกสารที่ส่งถึงคุณ ผ่าน Krarok';
   return [
     `<title>${escape(title)}</title>`,
     `<meta name="description" content="${escape(description)}" />`,
     '<meta name="robots" content="noindex, nofollow" />',
     '<meta property="og:type" content="website" />',
-    `<meta property="og:site_name" content="${SITE_NAME} กระรอกตุนเงิน" />`,
+    `<meta property="og:site_name" content="${SITE_NAME}" />`,
     `<meta property="og:title" content="${escape(title)}" />`,
     `<meta property="og:description" content="${escape(description)}" />`,
     `<meta property="og:url" content="${escape(url)}" />`,
@@ -153,7 +154,7 @@ export function quoteShareHead(info: QuoteShareInfo | null, url: string): string
     `<meta property="og:image" content="${image}" />`,
     `<meta property="og:image:width" content="${SHARE_IMAGE.width}" />`,
     `<meta property="og:image:height" content="${SHARE_IMAGE.height}" />`,
-    `<meta property="og:image:alt" content="${escape(info ? name : 'Krarok กระรอกตุนเงิน')}" />`,
+    `<meta property="og:image:alt" content="${escape(info ? name : 'Krarok')}" />`,
     '<meta name="twitter:card" content="summary_large_image" />',
   ].join('\n    ');
 }

@@ -19,7 +19,7 @@ export const landing6: Record<string, string> = {
   "ตุน": "Save",
   "รู้กำไร แล้วเก็บเข้าเป้า": "Know your profit, then put it towards your goals",
   "การ์ดสรุปต้นเดือนพร้อมแบ่งเข้าเป้าหมายสำหรับแพ็กเกจ Pro": "The start-of-month summary with a goal split is for Pro",
-  "กระรอกตุนเงินเหมาะกับใคร": "Who is Krarok for?",
+  "Krarok เหมาะกับใคร": "Who is Krarok for?",
   "ฟรีแลนซ์ ครีเอเตอร์ ติวเตอร์ ช่างภาพ ร้านค้าออนไลน์ และคนที่รับงานจากหลายลูกค้า แล้วอยากรู้ว่าเงินก้อนไหนเข้าแล้ว ก้อนไหนยังรอ": "Freelancers, creators, tutors, photographers, online shops and anyone working for several clients who wants to know which payments are in and which are still to come",
   "เริ่มใช้ฟรีได้ไหม": "Can I start for free?",
   "ได้ เพิ่มเพื่อนกระรอกใน LINE แล้วสมัครในแชตได้เลย ไม่ต้องใช้บัตร แพ็กเกจ Free ใช้ได้ตลอดไป": "Yes. Add Krarok as a friend in LINE and sign up in the chat. No card needed, and the Free plan is free forever",

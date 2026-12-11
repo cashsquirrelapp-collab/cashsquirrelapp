@@ -33,7 +33,7 @@
   }
   function close() {
     try { if (window.liff && liff.isInClient()) { liff.closeWindow(); return; } } catch (error) {}
-    status('กลับไปที่แชท LINE', 'กลับไปที่แอป LINE แล้วเปิดแชทกระรอกตุนเงินได้เลยครับ', 'guide', false);
+    status('กลับไปที่แชท LINE', 'กลับไปที่แอป LINE แล้วเปิดแชท Krarok ได้เลยครับ', 'guide', false);
   }
   function showError(message, focusId) {
     var box = field('document-error-box'); box.textContent = message; box.style.display = 'block';
@@ -211,7 +211,7 @@
     var name = NAMES[state.type];
     field('document-title').textContent = name;
     field('document-submit-btn').textContent = 'สร้าง' + name;
-    document.title = name + ' · Krarok Tunngern';
+    document.title = name + ' · Krarok';
     if (draft.heard) { field('document-heard-text').textContent = 'จากข้อความของคุณ: “' + draft.heard + '”'; field('document-heard').classList.remove('hidden'); }
     fillIssuer(issuer);
     ['name', 'address', 'taxId', 'phone'].forEach(function (key) { field('doc-client-' + key).value = client[key] || ''; });

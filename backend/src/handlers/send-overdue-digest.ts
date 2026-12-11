@@ -135,7 +135,7 @@ export function buildDigestHtml(jobs: JobWithDiff[], deliveries: DeliveryDue[] =
       </ol>
     </div>` : `<p style="font-size:12px;color:#7A5C43;margin-top:24px;">ส่งงานแล้ว เปลี่ยนสถานะงานในแอป ระบบจะหยุดเตือนงานนั้น</p>`}
 
-    <p style="color:#7A5C43;font-size:12px;margin-top:24px;">อีเมลนี้ส่งอัตโนมัติจากกระรอกตุนเงิน ปิดการแจ้งเตือนได้ที่หน้าตั้งค่าระบบในแอป</p>
+    <p style="color:#7A5C43;font-size:12px;margin-top:24px;">อีเมลนี้ส่งอัตโนมัติจาก Krarok ปิดการแจ้งเตือนได้ที่หน้าตั้งค่าระบบในแอป</p>
   </div>`;
 }
 
@@ -145,10 +145,10 @@ function escapeHtml(s: string): string {
 
 export function digestSubject(jobs: JobWithDiff[], deliveries: DeliveryDue[] = []): string {
   const overdueCount = jobs.filter((j) => j.diffDays < 0).length;
-  if (overdueCount > 0) return `สรุปงานค้างชำระเลยกำหนด ${overdueCount} รายการ - กระรอกตุนเงิน`;
-  if (jobs.length > 0) return `สรุปดีลงานที่ใกล้ครบกำหนดชำระเงิน ${jobs.length} รายการ - กระรอกตุนเงิน`;
+  if (overdueCount > 0) return `สรุปงานค้างชำระเลยกำหนด ${overdueCount} รายการ - Krarok`;
+  if (jobs.length > 0) return `สรุปดีลงานที่ใกล้ครบกำหนดชำระเงิน ${jobs.length} รายการ - Krarok`;
   const late = deliveries.filter((d) => d.diffDays < 0).length;
-  return late > 0 ? `งานเลยกำหนดส่ง ${late} งาน - กระรอกตุนเงิน` : `งานที่ต้องส่งเร็ว ๆ นี้ ${deliveries.length} งาน - กระรอกตุนเงิน`;
+  return late > 0 ? `งานเลยกำหนดส่ง ${late} งาน - Krarok` : `งานที่ต้องส่งเร็ว ๆ นี้ ${deliveries.length} งาน - Krarok`;
 }
 
 export async function sendDigestEmail(to: string, jobs: JobWithDiff[], deliveries: DeliveryDue[]): Promise<DeliveryOutcome> {

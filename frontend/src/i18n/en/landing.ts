@@ -1,14 +1,17 @@
 // Public landing page (marketing/saas). Headlines are split into lines with <br />, so each line is
 // translated to read naturally on its own line.
 export const landing: Record<string, string> = {
+  // The earlier landings (saas, v4) say Krarok too (owner, 2026-12-11).
+  "Krarok": "Krarok",
+  "Krarok เหมาะกับใคร?": "Who is Krarok for?",
   "/ เดือน": "/ month",
   "14 ต.ค.": "14 Oct",
   "กระรอกช่วยเตือน": "Krarok reminds you",
-  "กระรอกตุนเงิน หน้าแรก": "Krarok Tunngern home",
+  "Krarok หน้าแรก": "Krarok home",
   "การ์ด LINE จริง · ข้อมูลตัวอย่าง": "Real LINE cards · sample data",
   "การ์ดตรวจรายการก่อนบันทึกใน LINE": "Review card before saving in LINE",
   "การ์ดเตือนรับเงินใน LINE": "Payment reminder card in LINE",
-  "กำลังเปิดกระรอกตุนเงิน": "Opening Krarok Tunngern",
+  "กำลังเปิด Krarok": "Opening Krarok",
   "ข้อกำหนดการใช้งาน": "Terms of Service",
   "คำถามที่พบบ่อย": "FAQ",
   "คุยกับน้องกระรอกตุน บันทึกงาน": "Chat with Krarok to record jobs",
@@ -66,7 +69,7 @@ export const landing: Record<string, string> = {
   "สร้างและดาวน์โหลดเป็น PDF": "Create and download as PDF",
   "สำหรับ Pro หรือช่วงทดลองใช้ และบัญชีที่เชื่อม LINE แล้ว": "For Pro or trial accounts with LINE linked",
   "หน้าปฏิทิน": "Calendar page",
-  "หน้าภาพรวมของกระรอกตุนเงิน": "Krarok Tunngern overview page",
+  "หน้าภาพรวมของ Krarok": "Krarok overview page",
   "หน้าภาพรวมบนคอมพิวเตอร์": "Overview on a computer",
   "หน้าภาพรวมบนมือถือ": "Overview on a phone",
   "หน้ารายการงาน": "Jobs page",

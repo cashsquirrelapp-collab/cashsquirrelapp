@@ -2034,7 +2034,7 @@ export default function App() {
               if (nextSubscription.plan !== 'admin_grant') void trackAdEvent('Subscribe', userId, paidTierRef.current);
               if (pendingAlertShown) setDialog(prev => ({ ...prev, isOpen: false }));
               window.setTimeout(() => {
-                if (birthAfterPayRef.current && billingUserRef.current === userId) triggerAlert(tr("สมัครสมาชิกสำเร็จ!"), paidTierRef.current === 'plus' ? tr("เปิดสิทธิ์ Plus ให้บัญชีนี้แล้ว ขอบคุณที่สนับสนุนกระรอกตุนเงินนะครับ!") : tr("เปิดสิทธิ์ Pro ให้บัญชีนี้แล้ว ขอบคุณที่สนับสนุนกระรอกตุนเงินนะครับ!"));
+                if (birthAfterPayRef.current && billingUserRef.current === userId) triggerAlert(tr("สมัครสมาชิกสำเร็จ!"), paidTierRef.current === 'plus' ? tr("เปิดสิทธิ์ Plus ให้บัญชีนี้แล้ว ขอบคุณที่สนับสนุน Krarok นะครับ!") : tr("เปิดสิทธิ์ Pro ให้บัญชีนี้แล้ว ขอบคุณที่สนับสนุน Krarok นะครับ!"));
               }, 2500);
               return;
             }
@@ -4609,7 +4609,7 @@ export default function App() {
                   )}
 
                   <p>
-                    {tr("ยินดีต้อนรับสู่ระบบ")}{' '}<strong className="text-brand-text">{tr("กระรอกตุนเงิน Cloud Sync")}</strong>{tr("! ข้อมูลทั้งหมดของคุณจะถูกบันทึกและซิงค์อย่างปลอดภัยโดยอัตโนมัติบนระบบคลาวด์แบบ Realtime เพื่อให้คุณสามารถใช้งานแอปพลิเคชันจากหลายอุปกรณ์พร้อมกันได้ทันทีอย่างไร้รอยต่อ")}</p>
+                    {tr("ยินดีต้อนรับสู่ระบบ")}{' '}<strong className="text-brand-text">{tr("Krarok Cloud Sync")}</strong>{tr("! ข้อมูลทั้งหมดของคุณจะถูกบันทึกและซิงค์อย่างปลอดภัยโดยอัตโนมัติบนระบบคลาวด์แบบ Realtime เพื่อให้คุณสามารถใช้งานแอปพลิเคชันจากหลายอุปกรณ์พร้อมกันได้ทันทีอย่างไร้รอยต่อ")}</p>
 
                   <div className="bg-brand-faint p-4 rounded-2xl border border-brand-border/30 space-y-3">
                     <h4 className="font-extrabold text-brand-text flex items-center gap-1.5">

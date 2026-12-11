@@ -162,7 +162,7 @@ function PhaseOneDocuments() {
         })}
       </div>
       <p className="phase-one-document-source">ตัวอย่างใบแจ้งหนี้และใบเสร็จจากแอปจริง · ข้อมูลตัวอย่าง</p>
-      <p className="phase-one-document-access">Free สร้างเอกสารใหม่ได้ 10 ใบต่อเดือน พร้อม PDF ที่มีเครดิตกระรอกตุนเงิน<br />Pro สร้างได้ไม่จำกัด พร้อม PDF ที่ไม่มีลายน้ำเครดิต</p>
+      <p className="phase-one-document-access">Free สร้างเอกสารใหม่ได้ 10 ใบต่อเดือน พร้อม PDF ที่มีเครดิต Krarok<br />Pro สร้างได้ไม่จำกัด พร้อม PDF ที่ไม่มีลายน้ำเครดิต</p>
     </div>
   </section>;
 }

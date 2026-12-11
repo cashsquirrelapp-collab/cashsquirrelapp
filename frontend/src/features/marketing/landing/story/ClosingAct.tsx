@@ -45,7 +45,7 @@ export function ClosingAct({ onStart, onLogin }: { onStart: () => void; onLogin:
             <a href="/privacy.html" className={link}>Privacy</a>
             <a href="/terms.html" className={link}>Terms</a>
           </nav>
-          <p className="text-[13.5px] text-[#B8AEA4]">© {new Date().getFullYear()} กระรอกตุนเงิน</p>
+          <p className="text-[13.5px] text-[#B8AEA4]">© {new Date().getFullYear()} Krarok</p>
         </div>
       </div>
     </footer>
