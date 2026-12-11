@@ -39,6 +39,11 @@ test('the person\'s own sheet opens outside LINE, with the Google account half h
   assert.ok(none.includes('https://krarok.example/connect-sheets?openExternalBrowser=1'));
   assert.match(flat(lineSheetCard(record({ file: null }))), /ยังไม่ได้เลือกชีต/);
   assert.equal(lineSheetCard(record({ file: { id: 'bad id!', name: 'x', url: 'https://evil.example' } })), null);
+  // The Google Sheets logo beside the file's name (owner, 2026-12-11: "เอาให้ใส่โลโก้ กูเกิ้ลชีตเลย"), from the site itself.
+  for (const card of [own, none]) assert.ok(card.includes('"url":"https://krarok.example/brand/partners/google-sheets.png"'), 'the logo is on the card');
+  assert.match(own, /"text":"ชีตบัญชี_ตัวอย่าง"[^}]*"weight":"bold"/);
+  assert.equal((own.match(/ชีตบัญชี_ตัวอย่าง/g) ?? []).length, 2, 'the name once on the card (and once in the alt text)');
+  assert.match(none, /"text":"ยังไม่ได้เชื่อม"/);
   assert.equal(maskEmail('a@b.com'), 'a***@b.com');
   assert.equal(maskEmail('nope'), '');
 });

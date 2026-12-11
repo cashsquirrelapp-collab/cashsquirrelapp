@@ -27,6 +27,23 @@ export function outsideLine(uri: string): string {
   return url.href;
 }
 
+/** The Google Sheets logo (the same file the app shows beside Google Sheets) beside the file's name and the word Google Sheets,
+ *  the way a shared file looks (owner, 2026-12-11: "เอาให้ใส่โลโก้ กูเกิ้ลชีตเลย"). */
+export const SHEETS_LOGO_PATH = '/brand/partners/google-sheets.png';
+function sheetChip(name: string, under: string): Record<string, unknown> | null {
+  const C = LINE_CARD_COLORS;
+  const logo = lineAppLink(SHEETS_LOGO_PATH)?.uri;
+  if (!logo || !logo.endsWith(SHEETS_LOGO_PATH)) return null;
+  return { type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', backgroundColor: C.subtle, cornerRadius: '12px',
+    paddingAll: '12px', contents: [
+      { type: 'image', url: logo, size: '36px', aspectRatio: '1:1', aspectMode: 'fit', flex: 0 },
+      { type: 'box', layout: 'vertical', flex: 1, spacing: 'xs', contents: [
+        { type: 'text', text: name, size: 'sm', weight: 'bold', color: C.text, wrap: true, maxLines: 2 },
+        { type: 'text', text: under, size: 'xxs', color: C.muted, wrap: true },
+      ] },
+    ] };
+}
+
 export function lineSheetCard(record: GoogleRecord | null): LineMessage | null {
   const C = LINE_CARD_COLORS;
   const file = record?.file;
@@ -35,11 +52,13 @@ export function lineSheetCard(record: GoogleRecord | null): LineMessage | null {
     const name = (file.name || 'Google Sheet').slice(0, 60);
     const syncing = record.map?.fileId === file.id;
     const email = maskEmail(record.email);
+    const chip = sheetChip(name, 'Google Sheets');
     return lineCard({
-      title: 'Google Sheet ของคุณ', subtitle: name, character: 'report', compact: true,
+      title: 'Google Sheet ของคุณ', ...(chip ? {} : { subtitle: name }), character: 'report', compact: true,
       altText: `Google Sheet ของคุณ: ${name}`,
       body: [
-        { type: 'text', text: syncing ? 'ตารางรายรับรายจ่ายในบัญชี Google ของคุณ รายการที่บันทึกในแอปและ LINE จะลงในชีตนี้ด้วย'
+        ...(chip ? [chip] : []),
+        { type: 'text', ...(chip ? { margin: 'lg' } : {}), text: syncing ? 'ตารางรายรับรายจ่ายในบัญชี Google ของคุณ รายการที่บันทึกในแอปและ LINE จะลงในชีตนี้ด้วย'
           : 'ตารางรายรับรายจ่ายในบัญชี Google ของคุณ', size: 'sm', color: C.text, wrap: true },
         ...(email ? [{ type: 'text', text: `เปิดด้วยบัญชี Google ที่เชื่อมไว้ (${email})`, size: 'xs', color: C.muted, wrap: true, margin: 'md' }] : []),
       ],
@@ -49,11 +68,14 @@ export function lineSheetCard(record: GoogleRecord | null): LineMessage | null {
   // Not connected, or connected with no sheet chosen yet: the same page picks or makes one.
   const link = lineAppLink('/connect-sheets', 'สร้าง Google Sheet');
   if (!link) return null;
+  const status = record ? 'ยังไม่ได้เลือกชีต' : 'ยังไม่ได้เชื่อม';
+  const chip = sheetChip('Google Sheets', status);
   return lineCard({
-    title: 'Google Sheet', subtitle: record ? 'ยังไม่ได้เลือกชีต' : 'ยังไม่ได้เชื่อม', character: 'report', compact: true,
+    title: 'Google Sheet', ...(chip ? {} : { subtitle: status }), character: 'report', compact: true,
     altText: 'สร้าง Google Sheet ตารางรายรับรายจ่ายของคุณ',
     body: [
-      { type: 'text', text: 'สร้างตารางรายรับรายจ่ายใน Google Sheet ของคุณได้ รายการที่บันทึกในแอปและ LINE จะลงในชีตให้เอง', size: 'sm', color: C.text, wrap: true },
+      ...(chip ? [chip] : []),
+      { type: 'text', ...(chip ? { margin: 'lg' } : {}), text: 'สร้างตารางรายรับรายจ่ายใน Google Sheet ของคุณได้ รายการที่บันทึกในแอปและ LINE จะลงในชีตให้เอง', size: 'sm', color: C.text, wrap: true },
     ],
     footer: { label: link.label, uri: outsideLine(link.uri) },
   });
