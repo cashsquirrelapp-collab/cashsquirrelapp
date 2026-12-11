@@ -10,31 +10,52 @@ import { canViewAdminAnalytics } from '../security/adminAnalyticsAccess.js';
 import { rateLimit } from '../security/rateLimit.js';
 import { requireUser } from '../security/session.js';
 import { stagingLineAllowed } from '../security/staging.js';
-import type { LineMessage } from '../services/line.js';
-import { toneLineMessage } from '../services/lineTone.js';
+import type { LineMessage, LineQuickReply } from '../services/line.js';
+import { decodeDocumentImage, MAX_DOCUMENT_IMAGE_BYTES, storeDocumentImage } from '../services/lineDocumentImage.js';
+import { toneLineMessages } from '../services/lineTone.js';
 
 // ส่งทาง LINE (owner, 2026-12-07: "พิมพ์ข้อความผ่านตรงแอดมินแล้วก็ส่งผ่านไลน์ได้อัตโนมัติ"): the owner types one message on the
 // admin page and it goes to every account linked to LINE, as เลขา's own message. GET: how many would get it, and what was
 // sent before. POST: send, after the page showed that number and the owner confirmed. Owner only (every message costs the
 // OA's monthly allowance and cannot be taken back). Accounts paused or closing, and those that said ไม่ต้องทัก, are left out.
 // LINE takes up to 500 people per multicast, so a few requests reach everyone.
+// A picture (owner, 2026-12-11: "ส่งรูปภาพได้ด้วย ... ป้ายแบนเนอร์ป้ายโฆษณา"): the admin page shrinks it to a JPEG of at most
+// 1 MB (LINE's preview limit), it is kept beside the LINE document pictures, and it goes out first with the words under it,
+// in the same multicast, so it still counts as one message per person.
 
 export const LINE_BROADCAST_MAX = 1000;
 const MULTICAST = 500;
 const HISTORY = 20;
-const sendSchema = z.object({ action: z.literal('send'), id: z.uuid(), body: z.string().trim().min(1).max(LINE_BROADCAST_MAX), expected: z.number().int().min(0) }).strict();
+/** The small copy of the picture kept in the history, so the admin page can show what went out (a data: JPEG). */
+export const LINE_BROADCAST_THUMB_MAX = 12_000;
+const sendSchema = z.object({
+  action: z.literal('send'), id: z.uuid(), body: z.string().trim().max(LINE_BROADCAST_MAX),
+  image: z.string().max(Math.ceil(MAX_DOCUMENT_IMAGE_BYTES / 3) * 4).optional(),
+  thumb: z.string().max(LINE_BROADCAST_THUMB_MAX).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/).optional(),
+  expected: z.number().int().min(0),
+}).strict();
 
-export interface LineBroadcastRecord { id: string; body: string; at: string; recipients: number; delivered: number }
+export interface LineBroadcastRecord { id: string; body: string; at: string; recipients: number; delivered: number; picture?: boolean; thumb?: string }
+
+/** The taps under a message from the team: they need no model, and one stops these messages. */
+function broadcastTaps(): LineQuickReply {
+  return { items: [
+    { type: 'action', action: { type: 'message', label: 'ส่งสลิป', text: 'ส่งสลิป' } },
+    { type: 'action', action: { type: 'message', label: 'จดรายการ', text: 'บันทึก' } },
+    { type: 'action', action: { type: 'postback', label: 'ไม่ต้องทักนะ', data: REENGAGE_OFF, displayText: 'ไม่ต้องทักมาก่อนนะ' } },
+  ] };
+}
 
 export function buildLineBroadcastMessage(body: string): LineMessage {
-  return {
-    type: 'text', text: body,
-    quickReply: { items: [
-      { type: 'action', action: { type: 'message', label: 'ส่งสลิป', text: 'ส่งสลิป' } },
-      { type: 'action', action: { type: 'message', label: 'จดรายการ', text: 'บันทึก' } },
-      { type: 'action', action: { type: 'postback', label: 'ไม่ต้องทักนะ', data: REENGAGE_OFF, displayText: 'ไม่ต้องทักมาก่อนนะ' } },
-    ] },
-  };
+  return { type: 'text', text: body, quickReply: broadcastTaps() };
+}
+
+/** What goes out: the picture first, then the words; the taps sit on the last bubble (LINE shows them only there). */
+export function lineBroadcastMessages(body: string, imageUrl?: string): LineMessage[] {
+  const text = body ? buildLineBroadcastMessage(body) : null;
+  if (!imageUrl) return text ? [text] : [];
+  const image = { type: 'image' as const, originalContentUrl: imageUrl, previewImageUrl: imageUrl };
+  return text ? [image, text] : [{ ...image, quickReply: broadcastTaps() }];
 }
 
 type Db = ReturnType<typeof getSupabaseAdmin>;
@@ -58,9 +79,9 @@ export async function lineBroadcastRecipients(db: Db): Promise<string[]> {
 }
 
 /** One multicast, tried twice with the same retry key (LINE then never sends it twice). */
-async function multicast(to: string[], message: LineMessage, token: string, fetcher: typeof fetch = fetch): Promise<boolean> {
+async function multicast(to: string[], messages: LineMessage[], token: string, fetcher: typeof fetch = fetch): Promise<boolean> {
   const key = randomUUID();
-  const body = JSON.stringify({ to, messages: [toneLineMessage(message)] });
+  const body = JSON.stringify({ to, messages: toneLineMessages(messages) });
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       const response = await fetcher('https://api.line.me/v2/bot/message/multicast', {
@@ -96,7 +117,14 @@ export default withGuard(async (req, res) => {
   }
 
   const parsed = sendSchema.safeParse(req.body);
-  if (!parsed.success) throw new HttpError(400, `กรุณาพิมพ์ข้อความไม่เกิน ${LINE_BROADCAST_MAX.toLocaleString('th-TH')} ตัวอักษร`);
+  if (!parsed.success) {
+    const wrongPicture = parsed.error.issues.some(issue => issue.path[0] === 'image' || issue.path[0] === 'thumb');
+    throw new HttpError(400, wrongPicture ? 'รูปภาพต้องเป็นไฟล์ JPEG ขนาดไม่เกิน 1 MB กรุณาเลือกรูปใหม่' : `กรุณาพิมพ์ข้อความไม่เกิน ${LINE_BROADCAST_MAX.toLocaleString('th-TH')} ตัวอักษร`);
+  }
+  // A picture must be a real JPEG within LINE's limit, checked before anything is claimed or sent.
+  const picture = parsed.data.image === undefined ? null : decodeDocumentImage(parsed.data.image);
+  if (parsed.data.image !== undefined && !picture) throw new HttpError(400, 'รูปภาพต้องเป็นไฟล์ JPEG ขนาดไม่เกิน 1 MB กรุณาเลือกรูปใหม่');
+  if (!parsed.data.body && !picture) throw new HttpError(400, 'กรุณาพิมพ์ข้อความหรือเลือกรูปภาพก่อนส่ง');
   const token = process.env.LINE_CHANNEL_ACCESS_TOKEN;
   if (!token) throw new HttpError(503, 'ยังไม่ได้ตั้งค่า LINE');
   await rateLimit('line-broadcast-send', user.id, 5, 3600);
@@ -106,17 +134,28 @@ export default withGuard(async (req, res) => {
   // The same send (a double tap, a retried request) goes out once.
   const claimKey = `line-broadcast:${parsed.data.id}`;
   if (!await claimDelivery(claimKey)) throw new HttpError(409, 'ข้อความนี้ส่งไปแล้ว');
-  const message = buildLineBroadcastMessage(parsed.data.body);
+  let imageUrl: string | undefined;
+  if (picture) {
+    try { imageUrl = await storeDocumentImage(user.id, `broadcast-${parsed.data.id}`, picture); }
+    catch {
+      await releaseDelivery(claimKey).catch(() => undefined);
+      throw new HttpError(502, 'บันทึกรูปภาพไม่สำเร็จ ยังไม่ได้ส่งข้อความ กรุณาลองใหม่อีกครั้ง');
+    }
+  }
+  const messages = lineBroadcastMessages(parsed.data.body, imageUrl);
   let delivered = 0;
   for (let at = 0; at < recipients.length; at += MULTICAST) {
     const part = recipients.slice(at, at + MULTICAST);
-    if (await multicast(part, message, token)) delivered += part.length;
+    if (await multicast(part, messages, token)) delivered += part.length;
   }
   if (recipients.length && !delivered) {
     await releaseDelivery(claimKey).catch(() => undefined);
     throw new HttpError(502, 'LINE ไม่รับข้อความ กรุณาลองใหม่อีกครั้ง หรือตรวจโควตาข้อความใน LINE OA Manager');
   }
-  const record: LineBroadcastRecord = { id: parsed.data.id, body: parsed.data.body, at: new Date().toISOString(), recipients: recipients.length, delivered };
+  const record: LineBroadcastRecord = {
+    id: parsed.data.id, body: parsed.data.body, at: new Date().toISOString(), recipients: recipients.length, delivered,
+    ...(picture ? { picture: true, ...(parsed.data.thumb ? { thumb: parsed.data.thumb } : {}) } : {}),
+  };
   try { await patchPrivate(user.id, { lineBroadcasts: [record, ...(await history(db, user.id))].slice(0, HISTORY) }); }
   catch { console.error('line-broadcast: sent, but the history could not be saved'); }
   res.status(201).json({ ok: true, ...record });

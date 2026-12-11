@@ -252,7 +252,7 @@ for (const size of [{ name: 'computer', width: 1440, height: 900 }, { name: 'pho
       if (route.request().method() === 'POST') {
         const body = route.request().postDataJSON() as Record<string, unknown>;
         sent.push(body);
-        const record = { id: body.id, body: body.body, at: now.toISOString(), recipients: 12, delivered: 12 };
+        const record = { id: body.id, body: body.body, at: now.toISOString(), recipients: 12, delivered: 12, ...(body.image ? { picture: true, thumb: body.thumb } : {}) };
         history = [record, ...history];
         return route.fulfill({ status: 201, json: { ok: true, ...record } });
       }
@@ -270,6 +270,32 @@ for (const size of [{ name: 'computer', width: 1440, height: 900 }, { name: 'pho
     await expect(page.locator('.abc-line-history li')).toHaveCount(1);
     expect(await textOverlapIssues(page)).toEqual([]);
     await page.screenshot({ path: testInfo.outputPath(`admin-line-broadcast-${size.name}.png`), fullPage: true });
+
+    // A banner (owner, 2026-12-11): a wide picture is shrunk to one JPEG of at most 1 MB, shown before it goes, and sent
+    // with the words; a picture alone may go too. It stays listed with its small copy.
+    await page.getByTestId('admin-line-picture').setInputFiles('frontend/public/line/richmenu-guest-2026-11-13.jpg');
+    const chosen = page.getByRole('img', { name: 'รูปที่จะส่งทาง LINE' });
+    await expect(chosen).toBeVisible();
+    await expect(page.getByText(/2,000 × 674 px · [\d,]+ KB/)).toBeVisible();
+    await expect(page.getByTestId('admin-line-broadcast')).toBeEnabled();
+    expect(await textOverlapIssues(page)).toEqual([]);
+    await page.screenshot({ path: testInfo.outputPath(`admin-line-broadcast-picture-${size.name}.png`), fullPage: true });
+    await page.getByTestId('admin-line-broadcast').click();
+    await expect(page.getByText('รูปนี้จะไปขึ้นในแชต LINE', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: /ยืนยัน|ตกลง/ }).last().click();
+    await expect.poll(() => sent.length).toBe(2);
+    expect(sent[1]).toMatchObject({ action: 'send', body: '', expected: 12 });
+    const image = String(sent[1].image);
+    expect(image.startsWith('/9j/')).toBe(true);
+    expect(Buffer.from(image, 'base64').length).toBeLessThanOrEqual(1_000_000);
+    expect(String(sent[1].thumb)).toMatch(/^data:image\/jpeg;base64,/);
+    expect(String(sent[1].thumb).length).toBeLessThanOrEqual(12_000);
+    await expect(chosen).toHaveCount(0);
+    await expect(page.locator('.abc-line-history li')).toHaveCount(2);
+    await expect(page.locator('.abc-line-history li').first().locator('img.abc-line-thumb')).toBeVisible();
+    await expect(page.locator('.abc-line-history li').first()).toContainText('ส่งเฉพาะรูป');
+    expect(await textOverlapIssues(page)).toEqual([]);
+    await page.screenshot({ path: testInfo.outputPath(`admin-line-broadcast-sent-picture-${size.name}.png`), fullPage: true });
   });
 }
 

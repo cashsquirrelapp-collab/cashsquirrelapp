@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Eye, MessageSquare, Send, Star } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { Eye, ImagePlus, MessageSquare, Send, Star, X } from 'lucide-react';
 import { BROADCAST_DAYS, BROADCAST_MAX, type BroadcastResult } from '../../../../shared/broadcast';
 import { BrandLogo } from '../../components/brand/BrandLogo';
 import { SkeletonBlock } from '../../components/ui/AppLoadingSkeleton';
@@ -8,6 +8,7 @@ import { broadcastApi, lineBroadcastApi, type LineBroadcastRecord } from '../../
 import { LineLogo } from '../../components/ui/LineLogo';
 import { BroadcastWindow } from '../broadcast/BroadcastPrompt';
 import type { Confirm } from './groupUi';
+import { LINE_PICTURE_ACCEPT, PictureError, prepareBroadcastPicture, type BroadcastPicture } from './broadcastPicture';
 import './adminBroadcast.css';
 
 // ส่งข้อความถึงผู้ใช้ (owner, 2026-11-03: "พิมพ์ไปหา user ทุกคนได้ ... ขึ้นหน้าจอในเว็บเขา ... ให้เขาตอบกลับเราได้ด้วย"). The owner
@@ -92,6 +93,20 @@ export default function AdminBroadcast({ userId, triggerConfirm, language, onOpe
     ? lineBroadcastApi.status(userId, signal).then(result => { if (!signal?.aborted) setLineSent(Array.isArray(result?.history) ? result.history : []); return Number(result?.recipients) || 0; })
     : Promise.resolve(0)), [owner, userId]);
   useEffect(() => { const controller = new AbortController(); loadLine(controller.signal).catch(() => undefined); return () => controller.abort(); }, [loadLine]);
+  // A picture for LINE only (owner, 2026-12-11: banners and ads): shrunk here to a JPEG LINE accepts, sent above the words.
+  const [picture, setPicture] = useState<BroadcastPicture | null>(null);
+  const [pictureBusy, setPictureBusy] = useState(false);
+  const [pictureError, setPictureError] = useState('');
+  const pictureInput = useRef<HTMLInputElement>(null);
+  const choosePicture = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setPictureError(''); setPictureBusy(true);
+    try { setPicture(await prepareBroadcastPicture(file)); }
+    catch (cause) { setPictureError(cause instanceof PictureError ? copy(cause.message, cause.en) : copy('เตรียมรูปไม่สำเร็จ กรุณาเลือกรูปใหม่', 'The picture could not be prepared. Please choose another.')); }
+    finally { setPictureBusy(false); }
+  };
 
   const load = useCallback((signal?: AbortSignal) => {
     setError('');
@@ -116,20 +131,20 @@ export default function AdminBroadcast({ userId, triggerConfirm, language, onOpe
       });
   };
   const sendLine = async () => {
-    if (!text || busy) return;
+    if ((!text && !picture) || busy || pictureBusy) return;
     setBusy(true); setNotice(''); setError('');
     let recipients = 0;
     try { recipients = await loadLine(); } catch (cause) { setError((cause as Error).message); setBusy(false); return; }
     setBusy(false);
     if (!recipients) { setError(copy('ยังไม่มีบัญชีที่เชื่อม LINE ให้ส่งถึง', 'No account linked to LINE to send to yet.')); return; }
     triggerConfirm(copy(`ส่งทาง LINE ถึง ${recipients.toLocaleString(locale)} คน`, `Send in LINE to ${recipients.toLocaleString(locale)} people`),
-      copy(`ข้อความนี้จะไปขึ้นในแชต LINE ของเลขากระรอกทันที ถึงทุกบัญชีที่เชื่อม LINE ไว้ (ยกเว้นคนที่ขอไม่ให้ทักก่อน) ใช้โควตาข้อความของ LINE OA ${recipients.toLocaleString(locale)} ข้อความ ส่งแล้วถอนคืนไม่ได้`,
-        `This appears in เลขากระรอก's LINE chat right away, for every account linked to LINE (except those who asked not to be messaged first). It uses ${recipients.toLocaleString(locale)} of the LINE OA's monthly messages and cannot be taken back.`),
+      copy(`${picture ? (text ? 'รูปและข้อความนี้' : 'รูปนี้') : 'ข้อความนี้'}จะไปขึ้นในแชต LINE ของเลขากระรอกทันที ถึงทุกบัญชีที่เชื่อม LINE ไว้ (ยกเว้นคนที่ขอไม่ให้ทักก่อน) ใช้โควตาข้อความของ LINE OA ${recipients.toLocaleString(locale)} ข้อความ ส่งแล้วถอนคืนไม่ได้`,
+        `${picture ? (text ? 'This picture and message appear' : 'This picture appears') : 'This appears'} in เลขากระรอก's LINE chat right away, for every account linked to LINE (except those who asked not to be messaged first). It uses ${recipients.toLocaleString(locale)} of the LINE OA's monthly messages and cannot be taken back.`),
       async () => {
         setBusy(true);
         try {
-          const sent = await lineBroadcastApi.send(userId, text, recipients);
-          setBody('');
+          const sent = await lineBroadcastApi.send(userId, text, recipients, picture ?? undefined);
+          setBody(''); setPicture(null);
           setNotice(copy(`ส่งทาง LINE แล้ว ถึง ${sent.delivered.toLocaleString(locale)} จาก ${sent.recipients.toLocaleString(locale)} คน`, `Sent in LINE to ${sent.delivered} of ${sent.recipients} people.`));
           await loadLine();
         } catch (cause) { setError((cause as Error).message); }
@@ -141,7 +156,9 @@ export default function AdminBroadcast({ userId, triggerConfirm, language, onOpe
     <div className="abc-line-history">
       <h3 className="abc-subhead">{copy('ส่งทาง LINE แล้ว', 'Sent in LINE')}</h3>
       <ul>{lineSent.map(item => (
-        <li key={item.id}><p>{item.body}</p><small>{when(item.at)} · {copy(`ถึง ${item.delivered.toLocaleString(locale)} จาก ${item.recipients.toLocaleString(locale)} คน`, `${item.delivered} of ${item.recipients} people`)}</small></li>
+        <li key={item.id} className={item.thumb ? 'has-thumb' : undefined}>
+          {item.thumb && <img className="abc-line-thumb" src={item.thumb} alt={copy('รูปที่ส่ง', 'Picture sent')} />}
+          <div>{item.body ? <p>{item.body}</p> : <p className="is-muted">{copy('ส่งเฉพาะรูป', 'Picture only')}</p>}{item.picture && !item.thumb && item.body && <p className="is-muted">{copy('พร้อมรูป 1 รูป', 'With 1 picture')}</p>}<small>{when(item.at)} · {copy(`ถึง ${item.delivered.toLocaleString(locale)} จาก ${item.recipients.toLocaleString(locale)} คน`, `${item.delivered} of ${item.recipients} people`)}</small></div></li>
       ))}</ul>
     </div>
   );
@@ -159,14 +176,34 @@ export default function AdminBroadcast({ userId, triggerConfirm, language, onOpe
             placeholder={copy('เช่น สวัสดีครับ ช่วงนี้ใช้แอปเป็นอย่างไรบ้างครับ มีอะไรอยากให้เราปรับไหมครับ', 'e.g. Hello! How is the app working for you? Anything you would like us to improve?')} />
           <small className="abc-count">{body.length.toLocaleString(locale)}/{BROADCAST_MAX.toLocaleString(locale)}</small>
         </label>
+        {owner && (
+          <div className="abc-picture">
+            <span className="abc-picture-label">{copy('รูปภาพสำหรับ LINE (ไม่บังคับ)', 'Picture for LINE (optional)')}</span>
+            {picture ? (
+              <figure className="abc-picture-card">
+                <img src={picture.preview} alt={copy('รูปที่จะส่งทาง LINE', 'The picture to send in LINE')} />
+                <figcaption>
+                  <small>{`${picture.width.toLocaleString(locale)} × ${picture.height.toLocaleString(locale)} px · ${Math.max(1, Math.round(picture.bytes / 1024)).toLocaleString(locale)} KB`}</small>
+                  <button type="button" className="ui-button ui-button-secondary abc-picture-button" disabled={busy} onClick={() => { setPicture(null); setPictureError(''); }}><X size={16} aria-hidden="true" />{copy('เอารูปออก', 'Remove picture')}</button>
+                </figcaption>
+              </figure>
+            ) : (
+              <button type="button" className="ui-button ui-button-secondary abc-picture-button" disabled={busy || pictureBusy} onClick={() => pictureInput.current?.click()} data-testid="admin-line-picture-pick">
+                <ImagePlus size={16} aria-hidden="true" />{pictureBusy ? copy('กำลังเตรียมรูป…', 'Preparing the picture…') : copy('เลือกรูป', 'Choose a picture')}
+              </button>
+            )}
+            <input ref={pictureInput} type="file" accept={LINE_PICTURE_ACCEPT} hidden onChange={event => { void choosePicture(event); }} data-testid="admin-line-picture" />
+            {pictureError && <p className="abc-picture-error" role="alert">{pictureError}</p>}
+          </div>
+        )}
         <label className="abc-check"><input type="checkbox" checked={askRating} onChange={event => setAskRating(event.target.checked)} /><span>{copy('ขอให้ให้คะแนนแอป 1–5 ดาวด้วย', 'Also ask for a 1–5 star score')}</span></label>
         <div className="abc-buttons">
           <button type="button" className="ui-button ui-button-primary abc-send" disabled={!text || busy} onClick={send}><Send size={16} aria-hidden="true" />{copy('ส่งถึงทุกคน', 'Send to everyone')}</button>
-          {owner && <button type="button" className="ui-button ui-button-secondary abc-send" disabled={!text || busy} onClick={() => { void sendLine(); }} data-testid="admin-line-broadcast"><LineLogo size={18} />{copy('ส่งทาง LINE', 'Send in LINE')}</button>}
+          {owner && <button type="button" className="ui-button ui-button-secondary abc-send" disabled={(!text && !picture) || busy || pictureBusy} onClick={() => { void sendLine(); }} data-testid="admin-line-broadcast"><LineLogo size={18} />{copy('ส่งทาง LINE', 'Send in LINE')}</button>}
           <button type="button" className="ui-button ui-button-secondary abc-send" disabled={!text} onClick={() => { setPreviewKey(key => key + 1); setPreview({ body: text, askRating, createdAt: new Date().toISOString() }); }}><Eye size={16} aria-hidden="true" />{copy('ดูหน้าต่างจริง', 'Open the real window')}</button>
         </div>
         <p className="abc-hint">{copy(`ขึ้นบนหน้าจอของทุกบัญชีครั้งถัดไปที่เปิดแอปหรือกลับมาที่แอป บัญชีละครั้ง นาน ${BROADCAST_DAYS} วันหรือจนกว่าจะหยุดแสดง ส่งใหม่เมื่อใด ข้อความเดิมจะหยุดแสดง บัญชีแอดมินจะไม่เห็นข้อความของตัวเองตอนเปิดแอป กด ดูหน้าต่างจริง เพื่อดูแบบที่ผู้ใช้เห็น`, `Shows once on every account's screen the next time it opens or comes back to the app, for ${BROADCAST_DAYS} days or until you stop it. A new message replaces the one showing. Admin accounts are not shown their own message; use Open the real window to see what people see.`)}</p>
-        {owner && <p className="abc-hint">{copy('ส่งทาง LINE: ข้อความไปขึ้นในแชตของเลขากระรอกทันที ถึงทุกบัญชีที่เชื่อม LINE พร้อมปุ่ม ส่งสลิป จดรายการ และ ไม่ต้องทักนะ', 'Send in LINE: the message appears in เลขากระรอก\'s chat right away for every account linked to LINE, with ส่งสลิป, จดรายการ and ไม่ต้องทักนะ taps.')}</p>}
+        {owner && <p className="abc-hint">{copy('ส่งทาง LINE: ข้อความไปขึ้นในแชตของเลขากระรอกทันที ถึงทุกบัญชีที่เชื่อม LINE พร้อมปุ่ม ส่งสลิป จดรายการ และ ไม่ต้องทักนะ รูปภาพส่งเฉพาะทาง LINE โดยขึ้นก่อนข้อความ และไม่แสดงในหน้าต่างข้อความในแอป', 'Send in LINE: the message appears in เลขากระรอก\'s chat right away for every account linked to LINE, with ส่งสลิป, จดรายการ and ไม่ต้องทักนะ taps. A picture goes in LINE only, above the message; it is not shown in the in-app window.')}</p>}
         {notice && <p className="abc-notice" role="status">{notice}</p>}
         {lineHistory}
       </div>
