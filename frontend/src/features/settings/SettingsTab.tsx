@@ -1019,7 +1019,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               </Field>
               {/* PromptPay for the QR on invoices (owner, 2026-12-11). */}
               <div className="sm:col-span-3">
-                <Field label={tr("พร้อมเพย์สำหรับ QR บนใบแจ้งหนี้")} htmlFor="biz-promptpay" hint={<PromptPayHintText issuer={issuerProfile} />}>
+                <Field label={tr("พร้อมเพย์สำหรับ QR รับเงิน")} htmlFor="biz-promptpay" hint={<PromptPayHintText issuer={issuerProfile} />}>
                   <input id="biz-promptpay" type="text" inputMode="numeric" autoComplete="off" value={issuerProfile.promptPayId || ''} onChange={(e) => setIssuerProfile({ ...issuerProfile, promptPayId: e.target.value })} placeholder={tr("เบอร์มือถือ หรือเลข 13 หลัก")} className={`${uiInput} font-mono sm:max-w-[320px]`} />
                 </Field>
               </div>

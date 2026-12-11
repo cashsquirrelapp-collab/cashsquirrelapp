@@ -73,8 +73,9 @@ async function view(token: string): Promise<Opened> {
 async function brandedForClient(owner: string, invoice: Invoice): Promise<Invoice> {
   if (invoice.issuerCustom) return invoice;
   const branding = Boolean(invoice.assistantDraft);
-  // A bill saved before its owner added a PromptPay number gets the QR too (shared/documentBranding.ts profilePromptPay).
-  const promptPay = invoice.documentType === 'invoice' && !invoice.issuer.promptPayId;
+  // A bill or quotation saved before its owner added a PromptPay number gets the QR too (shared/documentBranding.ts
+  // profilePromptPay; frontend billPromptPay says which documents show one).
+  const promptPay = (invoice.documentType === 'invoice' || invoice.documentType === 'quotation') && !invoice.issuer.promptPayId;
   if (!branding && !promptPay) return invoice;
   try {
     const { data, error } = await getSupabaseAdmin().from('cashflow_documents').select('data').eq('user_id', owner).eq('id', 'issuer_profile').maybeSingle();

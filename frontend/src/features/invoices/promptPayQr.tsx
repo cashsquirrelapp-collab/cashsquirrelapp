@@ -37,13 +37,13 @@ export function promptPayHint(issuer: Pick<Invoice['issuer'], 'bankName' | 'bank
   if (typed) {
     const target = readPromptPay(typed);
     return target
-      ? { tone: 'ok', text: tr("ใบแจ้งหนี้จะมี QR พร้อมเพย์ {0} ให้ลูกค้าสแกนจ่าย", maskedPromptPay(target)), empty: false, number: maskedPromptPay(target) }
+      ? { tone: 'ok', text: tr("ใบเสนอราคาและใบแจ้งหนี้จะมี QR พร้อมเพย์ {0} ให้ลูกค้าสแกนจ่าย", maskedPromptPay(target)), empty: false, number: maskedPromptPay(target) }
       : { tone: 'error', text: tr("ยังใช้ทำ QR ไม่ได้ กรุณาใส่เบอร์มือถือ 10 หลัก หรือเลขบัตรประชาชน/เลขผู้เสียภาษี 13 หลัก"), empty: false };
   }
   const fromAccount = promptPayOf(issuer);
   return fromAccount
-    ? { tone: 'ok', text: tr("ตอนนี้ใช้เลขพร้อมเพย์ในช่องเลขที่บัญชีทำ QR บนใบแจ้งหนี้"), empty: false }
-    : { tone: 'muted', text: tr("ไม่บังคับ ใส่แล้วใบแจ้งหนี้จะมี QR ให้ลูกค้าสแกนจ่ายได้ทันที"), empty: true };
+    ? { tone: 'ok', text: tr("ตอนนี้ใช้เลขพร้อมเพย์ในช่องเลขที่บัญชีทำ QR บนใบเสนอราคาและใบแจ้งหนี้"), empty: false }
+    : { tone: 'muted', text: tr("ไม่บังคับ ใส่แล้วใบเสนอราคาและใบแจ้งหนี้จะมี QR ให้ลูกค้าสแกนจ่ายได้ทันที"), empty: true };
 }
 
 /** The hint's words, keeping the masked number on one line (it broke at its dashes on phones). */

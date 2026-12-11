@@ -962,6 +962,23 @@ for (const device of [{ name: 'phone', width: 390, height: 844 }, { name: 'compu
   });
 }
 
+// Clients often pay straight from a quotation (owner, 2026-12-11: "ปกติก็ส่งใบเสนอราคาให้ลูกค้าก็โอนตามเลย"), so a
+// quotation carries the QR for its full amount; a receipt records money already paid and carries none.
+test('a quotation carries the QR for its full amount beside the sign form; a receipt carries none', async ({ page }) => {
+  await clientPage(page, { ...invoices[1], issuer: { ...issuer, promptPayId: sampleMobile } });
+  const card = page.getByTestId('client-promptpay');
+  await expect(card).toContainText('QT-2026-011');
+  const text = await scanned(page, { svg: card.locator('svg.qa-pay-qr') });
+  expect(text).toContain(`5408${billAmount}.00`);
+  expect(await scanned(page, { svg: page.locator('.qa-paper').getByTestId('document-promptpay').locator('svg') })).toBe(text);
+  await expect(page.getByRole('heading', { name: 'ยืนยันใบเสนอราคา' })).toBeVisible();
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await clientPage(page, { ...invoices[0], documentType: 'receipt', documentNo: 'REC-2026-003', paidDate: '2026-11-20', issuer: { ...issuer, promptPayId: sampleMobile } });
+  await expect(page.getByRole('heading', { name: 'REC-2026-003' })).toBeVisible();
+  await expect(page.getByTestId('client-promptpay')).toHaveCount(0);
+  await expect(page.getByTestId('document-promptpay')).toHaveCount(0);
+});
+
 test('a bill without a PromptPay number shows no QR', async ({ page }) => {
   await clientPage(page, invoices[0]);
   await expect(page.getByText('ใบแจ้งหนี้จาก สตูดิโอกระรอก')).toBeVisible();

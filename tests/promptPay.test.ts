@@ -86,11 +86,13 @@ test('the PromptPay number a bill uses: the saved one, else a "พร้อม�
   assert.equal(promptPayOf(profile({ bankName: 'พร้อมเพย์', bankAccount: '0812345678', promptPayId: '12345' })), null, 'a saved number that is wrong is not replaced by a guess');
 });
 
-test('only an invoice with something to pay gets a QR, for the amount after tax withheld', () => {
+test('an invoice or quotation with something to pay gets a QR, for the amount after tax withheld; paid documents do not', () => {
   const issuer = profile({ promptPayId: '0812345678' });
   assert.deepEqual(billPromptPay(bill(issuer)), { target: { kind: 'phone', value: '0812345678' }, amount: 14550 });
-  assert.equal(billPromptPay(bill(issuer, { documentType: 'quotation' })), null);
+  assert.deepEqual(billPromptPay(bill(issuer, { documentType: 'quotation' })), { target: { kind: 'phone', value: '0812345678' }, amount: 14550 }, 'clients pay from quotations too');
   assert.equal(billPromptPay(bill(issuer, { documentType: 'receipt' })), null);
+  assert.equal(billPromptPay(bill(issuer, { documentType: 'taxInvoice' })), null);
+  assert.equal(billPromptPay(bill(issuer, { documentType: 'receiptTaxInvoice' })), null);
   assert.equal(billPromptPay(bill(issuer, { items: [] })), null);
   assert.equal(billPromptPay(bill(profile())), null);
   const vat = billPromptPay(bill(issuer, { vatRate: 7, whtRate: 3 }));

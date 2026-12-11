@@ -105,8 +105,9 @@ const firstHeadHeight = (invoice: Invoice): number => {
 };
 
 const footerHeight = (invoice: Invoice, meta: DocumentMeta): number => {
-  // A bill with a PromptPay QR has a taller payment row: the 96px QR and its caption measure 131px, against 54px without.
-  const payment = meta.isQuotation ? 0 : billPromptPay(invoice) ? 148 : 70;
+  // A document with a PromptPay QR has a taller payment row: the 96px QR and its caption measure 131px, against 54px
+  // without.
+  const payment = billPromptPay(invoice) ? 148 : meta.isQuotation ? 0 : 70;
   const remark = 32 + 14 * Math.max(1, lineCount(invoice.note, 90));
   return 118 + payment + remark + 128;
 };

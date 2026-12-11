@@ -59,10 +59,11 @@ export function qrDrawing(text: string, margin = 3): QrDrawing {
   return { size: count + margin * 2, modules, eyes, badge, mark: { x: num(at + 1.6), y: num(at + 1.6), scale: num(markSide / 1000) }, dark };
 }
 
-/** The QR a document shows: invoices only (a bill waiting to be paid), when the issuer's PromptPay number reads as one
- * and there is something to pay. The amount is what the client transfers: the total after tax withheld. */
+/** The QR a document shows: invoices, and quotations since clients often pay straight from one (owner, 2026-12-11:
+ * "ปกติก็ส่งใบเสนอราคาให้ลูกค้าก็โอนตามเลย"); never receipts or tax invoices, which record money already paid. Only when
+ * the issuer's PromptPay number reads as one and there is something to pay. The amount is what the client transfers: the total after tax withheld. */
 export function billPromptPay(invoice: Invoice): { target: PromptPayTarget; amount: number } | null {
-  if (invoice.documentType !== 'invoice') return null;
+  if (invoice.documentType !== 'invoice' && invoice.documentType !== 'quotation') return null;
   const target = promptPayOf(invoice.issuer);
   if (!target) return null;
   const amount = Math.round(calculateDocumentTotals(invoice.items, invoice.vatRate, invoice.whtRate).payable * 100) / 100;

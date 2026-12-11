@@ -1371,7 +1371,7 @@ export const InvoiceTab: React.FC<InvoiceTabProps> = ({
                     <input id="doc-issuer-account-name" type="text" value={customIssuer.bankAccountName} onChange={(e) => setCustomIssuerField('bankAccountName', e.target.value)} className={formInput} />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className={formLabel} htmlFor="doc-issuer-promptpay">{tr("พร้อมเพย์สำหรับ QR บนใบแจ้งหนี้")}</label>
+                    <label className={formLabel} htmlFor="doc-issuer-promptpay">{tr("พร้อมเพย์สำหรับ QR รับเงิน")}</label>
                     <input id="doc-issuer-promptpay" type="text" inputMode="numeric" autoComplete="off" value={customIssuer.promptPayId || ''} onChange={(e) => setCustomIssuerField('promptPayId', e.target.value)} placeholder={tr("เบอร์มือถือ หรือเลข 13 หลัก")} className={`${formInput} font-mono`} />
                     <p className="mt-1.5 text-xs leading-relaxed"><PromptPayHintText issuer={customIssuer} /></p>
                   </div>
