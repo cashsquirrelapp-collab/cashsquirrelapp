@@ -1,18 +1,18 @@
-// The logo shown while the app opens (phones since 2026-10-22, computers and iPads since 2026-11-11; look A was tried
-// and taken back the same day: "เอาอันเดิมกลับมา"). boot-skeleton.js draws it before the app's code arrives; the app calls hideSplash() once the page under it is ready.
+// The logo shown while the app opens (phones since 2026-10-22, computers and iPads since 2026-11-11). Since 2026-12-11
+// (owner picked it from five: "ขอแบบ 2") dots gather into the mark, which shrinks into the o of Krar●k; its pieces and
+// movement are public/splash-logo.js and public/splash-logo.css, shared with boot-skeleton.js and LINE's page.
+// boot-skeleton.js draws it before the app's code arrives; the app calls hideSplash() once the page under it is ready.
 // - It stays long enough for its entrance to finish (MIN_VISIBLE_MS), so it never just flickers.
 // - It waits for the page's own loading placeholders (aria-busy) to go, for at most MAX_WAIT_MS more,
 //   so the logo hands over to real content rather than to a skeleton.
-import { LOGO_MARK } from '../components/brand/logoMark';
 
-const MIN_VISIBLE_MS = 1100;
+const MIN_VISIBLE_MS = 1800;
 const MAX_WAIT_MS = 2500;
 const LEAVE_MS = 450;
 const SETTLED_MIN_MS = 300;
 
-// The logo mark, the same drawing boot-skeleton.js uses (public/kv/symbol.svg).
-const MARK = LOGO_MARK;
-const NAME_FONT = 'https://fonts.googleapis.com/css2?family=Prompt:wght@600&text=%E0%B8%81%E0%B8%A3%E0%B8%B0%E0%B8%A3%E0%B8%AD%E0%B8%81%E0%B8%95%E0%B8%B8%E0%B8%99%E0%B9%80%E0%B8%87%E0%B8%B4%E0%B8%99Krarok&display=swap';
+interface SplashKit { markup(): string; play(el: HTMLElement): void }
+const kit = (): SplashKit | undefined => (window as unknown as { KrarokSplash?: SplashKit }).KrarokSplash;
 
 /**
  * The same logo on every device whenever the app has to wait (owner, 2026-11-02: the waiting squirrel "ไม่เข้าทีม" ...
@@ -21,7 +21,8 @@ const NAME_FONT = 'https://fonts.googleapis.com/css2?family=Prompt:wght@600&text
  * simply the app opening. Already on screen (the phone's opening logo): kept, so it never starts over.
  */
 export function showSplash(options: { caption?: string; label?: string } = {}): void {
-  if (typeof document === 'undefined') return;
+  const splashKit = typeof document === 'undefined' ? undefined : kit();
+  if (!splashKit) return; // public/splash-logo.js did not load: the page shows its own placeholders
   const current = document.getElementById('app-splash');
   // Still on screen, or on its way out: kept as it is (owner, 2026-11-14: the logo came up three times on opening).
   if (current) {
@@ -41,26 +42,15 @@ export function showSplash(options: { caption?: string; label?: string } = {}): 
   markShown();
   const el = document.createElement('div');
   el.id = 'app-splash';
-  el.className = `splash${dark ? ' dark' : ''}${settled ? ' is-settled has-name' : ''}`;
+  el.className = `splash${dark ? ' dark' : ''}${settled ? ' is-settled' : ''}`;
   if (settled) el.dataset.settled = '1';
   el.setAttribute('role', 'status');
   el.setAttribute('aria-label', options.label || 'กำลังเปิด Krarok');
   el.dataset.shownAt = String(Date.now());
-  el.innerHTML = '<div class="splash-stage" aria-hidden="true"><span class="splash-glow"></span><span class="splash-ring"></span><span class="splash-ring is-late"></span>'
-    + `<svg class="splash-mark" viewBox="0 0 1000 1000"><path fill="#E65F2B" fill-rule="evenodd" d="${MARK}"/></svg></div>`
-    + '<div class="splash-name" aria-hidden="true">Krarok</div>'
-    + '<div class="splash-dots" aria-hidden="true"><i></i><i></i><i></i></div>';
+  el.innerHTML = splashKit.markup();
   setCaption(el, options.caption);
   document.body.appendChild(el);
-  if (!document.querySelector(`link[href="${NAME_FONT}"]`)) {
-    const font = document.createElement('link');
-    font.rel = 'stylesheet';
-    font.href = NAME_FONT;
-    document.head.appendChild(font);
-  }
-  const name = () => el.classList.add('has-name');
-  if (document.fonts?.load) document.fonts.load('600 24px Prompt', 'Krarok').then(name, name);
-  window.setTimeout(name, 1400);
+  splashKit.play(el);
 }
 
 function setCaption(el: HTMLElement, caption?: string): void {

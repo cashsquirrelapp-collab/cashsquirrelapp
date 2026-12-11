@@ -1,0 +1,53 @@
+/* The opening logo (owner, 2026-12-11, picked from five: "ขอแบบ 2"): dots gather into the mark, which then shrinks into
+   the o of Krar●k while the letters slide out on both sides; a thin line runs under the word while the page loads.
+   One stylesheet for the app (index.html, boot-skeleton.js, src/app/splash.ts) and LINE's page (liff-add.html); the
+   pieces are drawn by splash-logo.js. Flat brick red, no glow; only transform and opacity move. */
+.splash{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:6vh;background:#FAFAF9;transition:opacity .45s ease,visibility .45s}
+.splash.dark{background:#17181B}
+.splash-stage{display:flex;flex-direction:column;align-items:center;transition:transform .45s cubic-bezier(.4,0,.2,1)}
+.splash-name{position:relative;display:flex;align-items:baseline;font:700 48px/1 'Prompt','IBM Plex Sans Thai',sans-serif;letter-spacing:-.025em;color:#1C1917;white-space:nowrap}
+.splash.dark .splash-name{color:#F5F5F4}
+.splash-clip{display:block;overflow:hidden;padding:4px 0 8px}
+.splash-clip.is-end{padding-right:2px}
+.splash-l,.splash-r{display:block}
+.splash-l{transform:translateX(102%)}
+.splash-r{transform:translateX(-104%)}
+.splash-slot{position:relative;width:32px;height:32px;margin:0 1px 0 -2px;transform:translateY(1px)}
+.splash-o{display:block;width:32px;height:32px;opacity:0}
+/* The big mark sits over the word until it shrinks into the o (splash-logo.js measures where the o is). */
+.splash-big{position:absolute;left:50%;top:50%;width:96px;height:96px;margin:-48px 0 0 -48px;transform:translateY(-32px)}
+.splash-big .splash-mark{position:absolute;inset:0;width:100%;height:100%;opacity:0;animation:splashMarkIn .3s ease .82s both}
+.splash-dots{position:absolute;inset:0;animation:splashOff .3s ease .92s forwards}
+.splash-dots i{position:absolute;border-radius:50%;background:#E65F2B;animation:splashDotIn .62s cubic-bezier(.22,1,.36,1) var(--d) both}
+.splash-bar{width:56px;height:2px;margin-top:26px;border-radius:2px;overflow:hidden;background:rgba(28,25,23,.09);opacity:0}
+.splash.dark .splash-bar{background:rgba(245,245,244,.14)}
+.splash-bar i{display:block;width:40%;height:100%;border-radius:2px;background:#E65F2B;animation:splashSlide 1.2s cubic-bezier(.65,0,.35,1) infinite}
+.splash-caption{margin:18px 0 0;padding:0 24px;font:500 14px/1.5 'IBM Plex Sans Thai',sans-serif;color:#78716C;text-align:center;opacity:0;animation:splashOn .4s ease .6s forwards}
+.splash.dark .splash-caption{color:#A8A29E}
+.splash-caption:empty{display:none}
+/* The mark has reached the o: the letters slide out, the line comes in. */
+.splash.is-word .splash-l,.splash.is-word .splash-r{animation:splashHome .55s cubic-bezier(.22,1,.36,1) .27s both}
+.splash.is-word .splash-o{animation:splashOn 0s linear .6s both}
+.splash.is-word .splash-big{animation:splashOff 0s linear .62s both}
+.splash.is-word .splash-bar{animation:splashOn .3s ease .85s both}
+/* Already on screen once in this visit (LINE's page before the app, or an earlier wait): the logo as its entrance ends,
+   never the entrance again (owner, 2026-11-14: "เด้งหน้าโหลดประมาณ 3 หน้า ... เอาหน้าเดียวไปเลย");
+   is-done: the same, once its own entrance has finished. */
+.splash.is-settled .splash-big,.splash.is-done .splash-big{display:none}
+.splash.is-settled .splash-o,.splash.is-settled .splash-bar,.splash.is-settled .splash-caption,.splash.is-done .splash-o,.splash.is-done .splash-bar,.splash.is-done .splash-caption{opacity:1;animation:none}
+.splash.is-settled .splash-l,.splash.is-settled .splash-r,.splash.is-done .splash-l,.splash.is-done .splash-r{transform:none;animation:none}
+.splash.is-leaving{opacity:0;visibility:hidden}
+.splash.is-leaving .splash-stage{transform:scale(1.04)}
+@keyframes splashDotIn{from{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.3)}to{opacity:1;transform:none}}
+@keyframes splashMarkIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+@keyframes splashHome{to{transform:none}}
+@keyframes splashOn{to{opacity:1}}
+@keyframes splashOff{to{opacity:0}}
+@keyframes splashSlide{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+@media (prefers-reduced-motion:reduce){
+  .splash-big{display:none}
+  .splash-o,.splash-bar{opacity:1;animation:none}
+  .splash-l,.splash-r{transform:none;animation:none}
+  .splash-bar i{animation:none;transform:translateX(75%)}
+  .splash.is-leaving .splash-stage{transform:none}
+}

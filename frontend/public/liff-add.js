@@ -468,21 +468,8 @@
   setPick('job-wht-pick', '0'); setPick('job-status-pick', ''); setPick('job-installment-pick', ''); setPick('job-type-pick', 'ยังไม่ระบุ'); setPick('job-credit-pick', '0'); setPick('expense-category-pick', 'อื่นๆ');
   updateReceipt(); updateExpenseSummary();
 
-  (function splash() {
-    // The opening logo as the app shows it: dark when the app is dark, the name once its typeface is in.
-    var view = field('loading-view');
-    try { if (localStorage.getItem('cashflow_dark_mode') === 'true') view.classList.add('dark'); } catch (error) {}
-    // On screen moments ago in this tab (the app before this page): carry on as it ends, never the entrance again.
-    try {
-      var last = Number(sessionStorage.getItem('krarok:splash')) || 0;
-      if (last && Date.now() - last < 20000) view.classList.add('is-settled', 'has-name');
-      sessionStorage.setItem('krarok:splash', String(Date.now()));
-    } catch (error) { /* it plays as usual */ }
-    var named = false;
-    var name = function () { if (!named) { named = true; view.classList.add('has-name'); } };
-    if (document.fonts && document.fonts.load) document.fonts.load('600 24px Prompt', 'Krarok').then(name, name);
-    setTimeout(name, 1400);
-  })();
+  // The opening logo in #loading-view is drawn and played by splash-logo.js (dark like the app, carried on when it was on
+  // screen moments ago in this tab).
   // LINE opens this page with what to do in liff.state ("?openPath=/app"), and liff.init() then loads the page a second
   // time at that address: the opening logo came up three times on the way into the app (owner, 2026-11-14: "หน้าโหลด
   // 3 ชั้น ... ทำแค่หน้าเดียวไม่ได้เหรอ"). The query is ours, so it is put on this address first (LINE's sign-in data in the

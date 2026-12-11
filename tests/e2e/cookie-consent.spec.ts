@@ -97,7 +97,7 @@ test('a slow start shows the logo, not the waiting squirrel, and it fades into t
   await page.goto('/dashboard');
   const splash = page.locator('#app-splash');
   await expect(splash).toBeVisible({ timeout: 4000 });
-  await expect(splash.locator('.splash-mark')).toBeVisible();
+  await expect(splash.locator('.splash-o')).toBeVisible();
   await expect(page.getByText('กำลังโหลดข้อมูล กรุณารอสักครู่', { exact: true })).toHaveCount(0);
   await expect(splash).toHaveCount(0, { timeout: 10000 });
 });

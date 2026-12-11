@@ -43,19 +43,40 @@ test.describe('phone', () => {
     await expect(splash).toBeVisible();
     await expect(splash).toHaveAttribute('aria-label', 'กำลังเปิด Krarok');
     await expect(page.locator('#root .boot')).toHaveCount(0); // phones get the logo, not the grey skeleton
-    await expect(splash.locator('svg.splash-mark')).toBeVisible();
+    await expect(splash.locator('svg.splash-o')).toBeVisible();
     await expect(splash).toHaveCount(0, { timeout: 8000 });
     await expect(page.locator('#root [aria-busy="true"]')).toHaveCount(0);
     await expect(page.locator('.ksm-start')).toBeVisible(); // a phone opens on หน้าแรก (2026-12-06)
   });
 
-  test('it stays long enough to finish its entrance even when the app is ready at once', async ({ page }) => {
+  test('it stays long enough to finish its entrance even when the app is ready at once (1.8 s since 2026-12-11)', async ({ page }) => {
     await open(page, { dataDelay: 0 });
     const splash = page.locator('#app-splash');
     const shownAt = Number(await splash.getAttribute('data-shown-at'));
     await expect(splash).toHaveCount(0, { timeout: 8000 });
     const gone = await page.evaluate(() => Date.now());
-    expect(gone - shownAt).toBeGreaterThanOrEqual(1100);
+    expect(gone - shownAt).toBeGreaterThanOrEqual(1800);
+  });
+
+  // Owner, 2026-12-11, picked from five ("ขอแบบ 2"): dots gather into the mark, the mark shrinks into the o of Krar●k and
+  // the letters slide out on both sides. Played with motion on, then it rests as the finished word.
+  test('the dots gather into the mark, which becomes the o of Krar●k', async ({ page }) => {
+    await open(page, { dataDelay: 6000 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.evaluate(() => sessionStorage.removeItem('krarok:splash')); // a fresh opening, not one seen moments ago
+    await page.reload();
+    const splash = page.locator('#app-splash');
+    await expect(splash.locator('.splash-dots i').first()).toBeAttached();
+    expect(await splash.locator('.splash-dots i').count()).toBeGreaterThan(60);
+    await expect(splash).toHaveClass(/is-word/, { timeout: 3000 });
+    await expect(splash).toHaveClass(/is-done/, { timeout: 4000 });
+    await expect(splash.locator('.splash-big')).toBeHidden();
+    await expect(splash.locator('svg.splash-o')).toHaveCSS('opacity', '1');
+    await expect(splash.locator('.splash-name')).toHaveText('Krark'); // the o is the mark
+    const [l, o, r] = await Promise.all(['.splash-l', '.splash-slot', '.splash-r'].map(sel => splash.locator(sel).boundingBox()));
+    // Krar | mark | k side by side; the mark tucks 2px into the r's own empty edge (splash-logo.css .splash-slot), no more.
+    expect(l!.x + l!.width).toBeLessThanOrEqual(o!.x + 3);
+    expect(o!.x + o!.width).toBeLessThanOrEqual(r!.x + 3);
   });
 
   test('no logo on the sign-in page, or for someone who never signed in here', async ({ page }) => {
@@ -71,7 +92,7 @@ for (const [label, width, height] of [['computer', 1280, 800], ['iPad', 1024, 76
     const splash = page.locator('#app-splash');
     await expect(splash).toBeVisible();
     await expect(page.locator('#root .boot')).toHaveCount(0);
-    await expect(splash.locator('svg.splash-mark')).toBeVisible();
+    await expect(splash.locator('svg.splash-o')).toBeVisible();
     await expect(splash).toHaveCount(0, { timeout: 8000 });
     await expect(page.getByText('มูลค่างานเดือนนี้').first()).toBeVisible();
   });
@@ -88,7 +109,7 @@ test.describe('one logo', () => {
     const splash = page.locator('#app-splash');
     await expect(splash).toHaveClass(/is-settled/);
     await expect(splash).toHaveAttribute('data-settled', '1');
-    await expect(splash.locator('.splash-name')).toHaveCSS('opacity', '1');
+    await expect(splash.locator('svg.splash-o')).toHaveCSS('opacity', '1'); // the mark already in the o of Krar●k
     await expect(splash).toHaveCount(0, { timeout: 8000 });
     // The time it was last on screen is kept for the next page in this tab.
     expect(await page.evaluate(() => Date.now() - Number(sessionStorage.getItem('krarok:splash')))).toBeLessThan(20000);

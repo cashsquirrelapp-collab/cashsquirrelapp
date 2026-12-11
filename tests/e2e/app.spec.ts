@@ -37,7 +37,7 @@ test('refresh shows the branded skeleton until the account session is ready',asy
  });
  await page.goto('/',{waitUntil:'domcontentloaded'});
  // The logo, as on phones (owner, 2026-11-02: not the waiting squirrel), and the wait said to screen readers.
- await expect(page.locator('#app-splash .splash-mark')).toBeVisible();
+ await expect(page.locator('#app-splash .splash-o')).toBeVisible();
  await expect(page.locator('#root [role="status"][aria-busy="true"]')).toContainText('กำลังโหลดข้อมูล กรุณารอสักครู่');
  releaseAuth();
  // the landing's start button adds เลขากระรอก in LINE since 2026-12-08; เข้าสู่ระบบ is the bar's quiet link to /login
