@@ -21,11 +21,23 @@ export function applyDocumentBranding(invoice: Invoice, profile: InvoiceProfile)
     docColor: profile.docColor || invoice.issuer.docColor,
     signatureUrl: profile.signatureUrl || invoice.issuer.signatureUrl,
     ...(invoice.issuer.bankAccount ? {} : { bankName: profile.bankName, bankAccount: profile.bankAccount, bankAccountName: profile.bankAccountName }),
+    ...profilePromptPay(invoice.issuer, profile),
   } };
 }
 
+const accountDigits = (value: string | undefined) => (value || '').replace(/[^0-9]/g, '');
+
+/** The saved PromptPay number for a document that has none of its own (owner, 2026-12-11: QR on bills), when the money
+ * goes to the same place: the document shows no bank account, or the profile's own. A bill made out to another
+ * account never gets a QR that pays someone else. */
+export function profilePromptPay(issuer: InvoiceProfile, profile: InvoiceProfile): { promptPayId?: string } {
+  if (issuer.promptPayId || !profile.promptPayId?.trim()) return {};
+  const own = accountDigits(issuer.bankAccount);
+  return !own || own === accountDigits(profile.bankAccount) ? { promptPayId: profile.promptPayId } : {};
+}
+
 /** The details a person types for one document's issuer (owner, 2026-11-22: "อยากกรอกเป็นคนอื่น ไม่ใช่กูเอง"). */
-export const ISSUER_TEXT_FIELDS = ['name', 'taxId', 'address', 'phone', 'email', 'website', 'bankName', 'bankAccount', 'bankAccountName'] as const;
+export const ISSUER_TEXT_FIELDS = ['name', 'taxId', 'address', 'phone', 'email', 'website', 'bankName', 'bankAccount', 'bankAccountName', 'promptPayId'] as const;
 export type IssuerUse = { logo: boolean; signature: boolean };
 
 /** One document's own issuer: the typed details, plus the saved logo, signature and colour only where asked for. */

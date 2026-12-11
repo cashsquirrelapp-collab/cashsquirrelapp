@@ -29,6 +29,9 @@
 .dp-note { margin: 10px 2px 0; font-size: 12.5px; line-height: 1.6; color: var(--ksm-secondary); }
 .dp-note.is-banner { margin-left: 0; margin-right: 0; padding: 10px 14px; border-radius: 14px; background: var(--dp-q-bg); color: var(--dp-q-fg); font-size: 13px; }
 .dp-hint { font-size: 12.5px; line-height: 1.55; color: var(--ksm-secondary); }
+.dp-pp-hint { display: block; margin: 4px 0 10px; }
+.dp-hint.is-error { color: #C43A3A; }
+.dark .dp-hint.is-error { color: #F19A9A; }
 .dp-error { margin: 0; padding: 0 14px 10px; font-size: 13px; line-height: 1.5; color: var(--ksm-error); }
 
 /* Cards and rows: one white surface with hairlines between rows. */

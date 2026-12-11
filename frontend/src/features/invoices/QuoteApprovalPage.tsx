@@ -1,11 +1,13 @@
 import React from 'react';
-import { CheckCircle2, Download, Eraser, Maximize2, X } from 'lucide-react';
+import { CheckCircle2, Download, Eraser, ImageDown, Maximize2, X } from 'lucide-react';
 import { cleanSignerName, documentLinkKind, type QuoteApproval, type QuoteView } from '../../../../shared/quoteApproval';
 import { apiJson } from '../../services/api';
 import { BrandLockup } from '../../components/brand/BrandLogo';
 import { A4_WIDTH_PX, DocumentPreview, getDocumentMeta } from './DocumentA4';
 import { documentPdfName, downloadBlob, renderDocumentPdf } from './documentPdf';
 import { calculateDocumentTotals, formatMoney } from './documentMath';
+import { billPromptPay, PromptPayQr, promptPayPicture } from './promptPayQr';
+import { maskedPromptPay } from '../../../../shared/promptPay';
 import { tr } from '../../i18n/tr';
 import './quoteApproval.css';
 
@@ -131,6 +133,21 @@ export default function QuoteApprovalPage({ token }: { token: string }) {
     finally { setDownloading(false); }
   };
   const doneTitle = kind === 'sign' ? tr("ยืนยันแล้ว") : tr("รับทราบแล้ว");
+  // How to pay a bill (owner, 2026-12-11: QR on bills): the issuer's PromptPay QR with the amount. A client reading this on
+  // the phone that would scan it saves the picture and picks it in the bank app.
+  const promptPay = billPromptPay(invoice);
+  const payee = invoice.issuer.bankAccountName?.trim() || invoice.issuer.name || '-';
+  const saveQr = async () => {
+    if (!promptPay) return;
+    try {
+      const picture = await promptPayPicture(promptPay, { title: tr("สแกนจ่ายด้วยพร้อมเพย์"), amount: tr("ยอดชำระ ฿{0}", formatMoney(promptPay.amount)), payee: tr("ชื่อบัญชี {0}", payee), document: invoice.documentNo });
+      const fileName = `QR-${invoice.documentNo || 'bill'}.png`.replace(/[^\w.\-ก-๙]+/g, '-');
+      const file = new File([picture], fileName, { type: 'image/png' });
+      // Phones get the share sheet (บันทึกรูปภาพ puts it in Photos for the bank app); computers download the file.
+      if (window.matchMedia?.('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] }).catch(() => undefined);
+      else downloadBlob(picture, fileName);
+    } catch { setProblem(tr("บันทึกรูป QR ไม่สำเร็จ กรุณาลองใหม่")); }
+  };
 
   return (
     <main className="qa">
@@ -149,6 +166,22 @@ export default function QuoteApprovalPage({ token }: { token: string }) {
               : <p className="qa-muted">{invoice.documentType === 'receipt' ? tr("สำเนาเอกสารสำหรับเก็บไว้ ดาวน์โหลดเป็น PDF ได้") : tr("สำเนาเอกสารสำหรับเก็บไว้ ดาวน์โหลดเป็น PDF ได้ ใบกำกับภาษีฉบับที่ใช้ขอคืนภาษี ให้ใช้ฉบับที่ผู้ออกเอกสารส่งให้ตามระบบของกรมสรรพากร")}</p>}
           <button type="button" className="qa-download" onClick={() => void download()} disabled={downloading}><Download size={17} aria-hidden="true" />{downloading ? tr("กำลังสร้างไฟล์…") : tr("ดาวน์โหลด PDF")}</button>
         </section>
+
+        {promptPay && (
+          <section className="qa-card qa-pay" aria-labelledby="qa-pay-title" data-testid="client-promptpay">
+            <h2 id="qa-pay-title">{tr("ชำระเงินด้วยพร้อมเพย์")}</h2>
+            <div className="qa-pay-body">
+              <PromptPayQr target={promptPay.target} amount={promptPay.amount} size={184} className="qa-pay-qr" title={tr("QR พร้อมเพย์ {0} บาท", formatMoney(promptPay.amount))} />
+              <dl className="qa-pay-info">
+                <dt>{tr("ยอดชำระ")}</dt><dd className="is-amount">฿{formatMoney(promptPay.amount)}</dd>
+                <dt>{tr("ชื่อบัญชี")}</dt><dd>{payee}</dd>
+                <dt>{tr("พร้อมเพย์")}</dt><dd className="is-number">{maskedPromptPay(promptPay.target)}</dd>
+              </dl>
+            </div>
+            <p className="qa-muted">{tr("เปิดแอปธนาคารแล้วสแกน QR ยอดเงินจะขึ้นตรงตามบิล หากเปิดหน้านี้บนมือถือ ให้บันทึกรูป QR แล้วเลือกรูปจากแอปธนาคาร")}</p>
+            <button type="button" className="qa-download" onClick={() => void saveQr()}><ImageDown size={17} aria-hidden="true" />{tr("บันทึกรูป QR")}</button>
+          </section>
+        )}
 
         <button type="button" className="qa-paper" onClick={() => setFull(true)} aria-label={tr("ดู{0}เต็มจอ", docName)}>
           <DocumentPreview invoice={shown} scale={scale} watermark={watermark} />

@@ -856,3 +856,98 @@ test('computers: คลังเอกสาร — เลือก puts a box o
   await expect(page.getByTestId('vault-page').locator('li')).toHaveCount(1);
   await expect(page.getByText('คลิกไฟล์เพื่อเลือก')).toHaveCount(0);
 });
+
+// PromptPay QR on bills (owner, 2026-12-11: "เพิ่ม QR code ใส่ก็ดีนะ"). The business profile takes a PromptPay number; an
+// invoice then carries a QR with its amount after tax withheld, on the paper and as its own card on the client's page.
+const sampleMobile = '081-234-5678';
+const billAmount = 15600; // 12,000 + 2 × 1,500, plus 7% VAT, less 3% withheld on 15,000
+
+/** Reads the QR an <svg> draws (one square per "M x y h1v1h-1z") back into its text. */
+async function qrText(path: string): Promise<string | null> {
+  const { default: jsQR } = await import('jsqr');
+  const squares = [...path.matchAll(/M(\d+) (\d+)h1v1h-1z/g)].map(match => [Number(match[1]), Number(match[2])]);
+  const cells = Math.max(...squares.flat()) + 3;
+  const scale = 4; const side = cells * scale;
+  const pixels = new Uint8ClampedArray(side * side * 4).fill(255);
+  for (const [col, row] of squares) for (let y = row * scale; y < (row + 1) * scale; y += 1) for (let x = col * scale; x < (col + 1) * scale; x += 1) pixels.fill(0, (y * side + x) * 4, (y * side + x) * 4 + 3);
+  return jsQR(pixels, side, side)?.data ?? null;
+}
+
+test('phones: the business profile takes a PromptPay number, says whether it works, and saves it', async ({ page }) => {
+  const saved = await open(page, '/invoice?type=quotation');
+  await page.getByTestId('issuer-row').click();
+  const field = page.locator('#dp-biz-promptpay');
+  await field.scrollIntoViewIfNeeded();
+  await field.fill('12345');
+  await expect(page.getByRole('alert')).toContainText('ยังใช้ทำ QR ไม่ได้');
+  await field.fill(sampleMobile);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.locator('.dp-pp-hint')).toContainText('081-xxx-5678');
+  await field.evaluate(node => node.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(300);
+  expect(await textOverlapIssues(page)).toEqual([]);
+  expect(await noSideScroll(page)).toBe(true);
+  await shot(page, 'promptpay-profile-phone');
+  await page.locator('.dp-bar').getByRole('button', { name: 'บันทึก' }).click();
+  await expect(dialog(page)).toContainText('บันทึกโปรไฟล์ธุรกิจแล้ว');
+  await dialog(page).getByRole('button').last().click();
+  await expect.poll(() => saved.find(change => change.table === 'cashflow_documents' && change.id === 'issuer_profile')?.data).toMatchObject({ promptPayId: sampleMobile });
+});
+
+test('computers: ข้อมูลผู้ออกเอกสาร takes a PromptPay number and the invoice shows its QR', async ({ page }) => {
+  const saved = await open(page, '/invoice?type=invoice', { width: 1280, height: 860 });
+  await page.getByTestId('issuer-button').click();
+  const issuerDialog = page.getByTestId('issuer-dialog');
+  await issuerDialog.locator('#issuer-dialog-promptpay').fill(sampleMobile);
+  await expect(issuerDialog.getByTestId('promptpay-hint')).toContainText('081-xxx-5678');
+  await issuerDialog.getByTestId('promptpay-hint').evaluate(node => node.scrollIntoView({ block: 'center' }));
+  await shot(page, 'promptpay-issuer-dialog-computer');
+  await issuerDialog.getByRole('button', { name: 'บันทึก', exact: true }).click();
+  await expect(issuerDialog).toHaveCount(0);
+  await expect.poll(() => saved.find(change => change.table === 'cashflow_documents' && change.id === 'issuer_profile')?.data).toMatchObject({ promptPayId: sampleMobile });
+  await page.locator('.ksm-modal').getByRole('button').last().click();
+  // The invoice was saved before the number: it pays the same account, so it gets the QR too.
+  const qr = page.getByTestId('document-promptpay').first();
+  await expect(qr).toBeVisible();
+  await expect(qr).toContainText('สแกนจ่ายด้วยพร้อมเพย์');
+  const text = await qrText(await qr.locator('path').getAttribute('d') ?? '');
+  expect(text).toContain('01130066812345678');
+  expect(text).toContain(`5408${billAmount}.00`);
+  await qr.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  await shot(page, 'promptpay-invoice-computer');
+  if (process.env.SHOT_DIR) await qr.locator('xpath=ancestor::div[contains(@class,"da4-sec")][1]').screenshot({ path: `${process.env.SHOT_DIR}/promptpay-invoice-row.png` });
+});
+
+for (const device of [{ name: 'phone', width: 390, height: 844 }, { name: 'computer', width: 1280, height: 860 }]) {
+  test(`the client pays a bill by its PromptPay QR (${device.name})`, async ({ page }) => {
+    await clientPage(page, { ...invoices[0], issuer: { ...issuer, promptPayId: sampleMobile } });
+    await page.setViewportSize({ width: device.width, height: device.height });
+    const card = page.getByTestId('client-promptpay');
+    await expect(card.getByRole('heading', { name: 'ชำระเงินด้วยพร้อมเพย์' })).toBeVisible();
+    await expect(card).toContainText('฿15,600.00');
+    await expect(card).toContainText('สตูดิโอกระรอก');
+    await expect(card).toContainText('081-xxx-5678');
+    const text = await qrText(await card.locator('svg.qa-pay-qr path').getAttribute('d') ?? '');
+    expect(text).toMatch(/^000201010212/);
+    expect(text).toContain(`5408${billAmount}.00`);
+    // The paper below carries the same QR.
+    await expect(page.locator('.qa-paper').getByTestId('document-promptpay')).toBeVisible();
+    const download = page.waitForEvent('download');
+    await card.getByRole('button', { name: 'บันทึกรูป QR' }).click();
+    expect((await download).suggestedFilename()).toBe('QR-INV-2026-006.png');
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    const cardText = await card.innerText();
+    expect((await textOverlapIssues(page)).filter(issue => cardText.includes(issue.a ?? '') || cardText.includes(issue.b ?? ''))).toEqual([]);
+    await card.scrollIntoViewIfNeeded();
+    await shot(page, `promptpay-client-${device.name}`);
+  });
+}
+
+test('a bill without a PromptPay number shows no QR', async ({ page }) => {
+  await clientPage(page, invoices[0]);
+  await expect(page.getByText('ใบแจ้งหนี้จาก สตูดิโอกระรอก')).toBeVisible();
+  await expect(page.getByTestId('client-promptpay')).toHaveCount(0);
+  await expect(page.getByTestId('document-promptpay')).toHaveCount(0);
+});

@@ -6,6 +6,7 @@ import { documentColorOf } from '../../../../shared/documentColors';
 import { quoteRevision } from '../../../../shared/quoteApproval';
 import { findThaiBank, thaiBankLogo } from './thaiBanks';
 import { amountInWords, calculateDocumentTotals, formatDocDate, formatMoney, lineDiscount, lineNet, thaiBahtText } from './documentMath';
+import { billPromptPay, PromptPayQr } from './promptPayQr';
 
 import { tr, T } from '../../i18n/tr';
 export { calculateDocumentTotals, formatDocDate, formatMoney, thaiBahtText };
@@ -104,7 +105,8 @@ const firstHeadHeight = (invoice: Invoice): number => {
 };
 
 const footerHeight = (invoice: Invoice, meta: DocumentMeta): number => {
-  const payment = meta.isQuotation ? 0 : 70;
+  // A bill with a PromptPay QR has a taller payment row (the QR and its caption).
+  const payment = meta.isQuotation ? 0 : billPromptPay(invoice) ? 112 : 70;
   const remark = 32 + 14 * Math.max(1, lineCount(invoice.note, 90));
   return 118 + payment + remark + 128;
 };
@@ -206,6 +208,9 @@ export const DOCUMENT_CSS = `
 .da4-bankinfo{display:grid;row-gap:4px;line-height:1.35}
 .da4-bankline{display:flex;flex-wrap:wrap;column-gap:18px;row-gap:2px}
 .da4-bankname{color:#57534e}
+.da4-ppqr{display:grid;justify-items:center;row-gap:3px;align-content:start}
+.da4-ppqr svg{display:block;width:78px;height:78px}
+.da4-ppqr span{font-size:8.5px;font-weight:600;color:#57534e;white-space:nowrap}
 .da4-remark{min-height:26px;font-size:10.5px;white-space:pre-line;word-break:break-word}
 .da4-sig{display:grid;grid-template-columns:repeat(5,1fr);column-gap:8px;font-size:9.5px;text-align:center}
 .da4-sig .role{font-weight:600;font-size:9.5px;line-height:1.3;min-height:26px}
@@ -283,6 +288,8 @@ export const DocumentA4: React.FC<DocumentA4Props> = ({ invoice, print, watermar
   // How to pay (bank account) on quotations, invoices and tax invoices; a receipt records money
   // already received, so it has no payment section.
   const showPayment = !meta.isReceipt;
+  // A bill carries a PromptPay QR with its amount when the issuer has a PromptPay number (shared/promptPay.ts).
+  const promptPay = billPromptPay(invoice);
   const withheld = totals.whtAmount > 0;
   const isLastPage = (index: number) => index === totalPages - 1;
   const startNo = (index: number) => pages.slice(0, index).reduce((sum, rows) => sum + rows.length, 0);
@@ -466,7 +473,12 @@ export const DocumentA4: React.FC<DocumentA4Props> = ({ invoice, print, watermar
                           </div>
                         ) : null}
                       </div>
-                      <div />
+                      {promptPay ? (
+                        <div className="da4-ppqr" data-testid="document-promptpay">
+                          <PromptPayQr target={promptPay.target} amount={promptPay.amount} size={78} title={tr("QR พร้อมเพย์ {0} บาท", formatMoney(promptPay.amount))} />
+                          <span>{tr("สแกนจ่ายด้วยพร้อมเพย์")}</span>
+                        </div>
+                      ) : <div />}
                     </div>
                   </div>
                 ) : null}

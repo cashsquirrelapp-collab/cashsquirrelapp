@@ -51,6 +51,7 @@ import {
 import { tr } from '../../i18n/tr';
 import { BankPicker } from '../settings/BankPicker';
 import { findThaiBank } from './thaiBanks';
+import { PromptPayHintText } from './promptPayQr';
 import { currentLanguage } from '../../i18n/currentLanguage';
 // Editor form styles: one surface, sections split by a hairline, same-size fields everywhere.
 const formSection = 'space-y-4 border-b border-brand-border px-5 py-6 last-of-type:border-b-0 sm:px-6';
@@ -1368,6 +1369,11 @@ export const InvoiceTab: React.FC<InvoiceTabProps> = ({
                   <div className="sm:col-span-2">
                     <label className={formLabel} htmlFor="doc-issuer-account-name">{tr("ชื่อบัญชี")}</label>
                     <input id="doc-issuer-account-name" type="text" value={customIssuer.bankAccountName} onChange={(e) => setCustomIssuerField('bankAccountName', e.target.value)} className={formInput} />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className={formLabel} htmlFor="doc-issuer-promptpay">{tr("พร้อมเพย์สำหรับ QR บนใบแจ้งหนี้")}</label>
+                    <input id="doc-issuer-promptpay" type="text" inputMode="numeric" autoComplete="off" value={customIssuer.promptPayId || ''} onChange={(e) => setCustomIssuerField('promptPayId', e.target.value)} placeholder={tr("เบอร์มือถือ หรือเลข 13 หลัก")} className={`${formInput} font-mono`} />
+                    <p className="mt-1.5 text-xs leading-relaxed"><PromptPayHintText issuer={customIssuer} /></p>
                   </div>
                 </div>
                 <div className="space-y-2.5">

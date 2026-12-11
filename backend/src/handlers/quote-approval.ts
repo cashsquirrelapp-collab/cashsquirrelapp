@@ -9,7 +9,7 @@ import { makeQuoteToken, readQuoteToken } from '../services/quoteLink.js';
 import { QUOTE_CODE, documentLinkKind, quoteAcceptSchema, quoteRevision, type QuoteApproval, type QuoteLinkRecord, type QuoteView } from '../../../shared/quoteApproval.js';
 import { validateChanges } from '../../../shared/validation.js';
 import type { Invoice, InvoiceProfile } from '../../../shared/types.js';
-import { applyDocumentBranding } from '../../../shared/documentBranding.js';
+import { applyDocumentBranding, profilePromptPay } from '../../../shared/documentBranding.js';
 import { planTierForUser } from '../services/vault.js';
 
 // ลิงก์ให้ลูกค้ายืนยันใบเสนอราคา (shared/quoteApproval.ts).
@@ -71,11 +71,18 @@ async function view(token: string): Promise<Opened> {
  * client's copy shows the account's current logo and signature as the app does (shared/documentBranding.ts). Since
  * 2026-12-09 these documents come with their link from LINE and the chat, before the app has stored a branded copy. */
 async function brandedForClient(owner: string, invoice: Invoice): Promise<Invoice> {
-  if (!invoice.assistantDraft || invoice.issuerCustom) return invoice;
+  if (invoice.issuerCustom) return invoice;
+  const branding = Boolean(invoice.assistantDraft);
+  // A bill saved before its owner added a PromptPay number gets the QR too (shared/documentBranding.ts profilePromptPay).
+  const promptPay = invoice.documentType === 'invoice' && !invoice.issuer.promptPayId;
+  if (!branding && !promptPay) return invoice;
   try {
     const { data, error } = await getSupabaseAdmin().from('cashflow_documents').select('data').eq('user_id', owner).eq('id', 'issuer_profile').maybeSingle();
     const profile = data?.data;
-    return error || !profile || typeof profile !== 'object' ? invoice : applyDocumentBranding(invoice, profile as InvoiceProfile);
+    if (error || !profile || typeof profile !== 'object') return invoice;
+    if (branding) return applyDocumentBranding(invoice, profile as InvoiceProfile);
+    const extra = profilePromptPay(invoice.issuer, profile as InvoiceProfile);
+    return extra.promptPayId ? { ...invoice, issuer: { ...invoice.issuer, ...extra } } : invoice;
   } catch { return invoice; }
 }
 
