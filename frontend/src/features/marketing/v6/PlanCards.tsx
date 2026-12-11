@@ -4,7 +4,7 @@
 // (never redrawn), the price for the chosen period, and what the plan gives from shared/planPitch.ts. Prices come from
 // shared/proPricing.ts, so the landing never says another price than the checkout.
 import React from 'react';
-import { BarChart3, ChevronRight, BellRing, Calculator, FileSpreadsheet, FileText, FolderOpen, Infinity as InfinityIcon, Layers, MessageCircle, NotebookPen, Palette, PenLine, Receipt, Send, Star } from 'lucide-react';
+import { AlarmClock, BarChart3, ChevronRight, BellRing, Calculator, FileSpreadsheet, FileText, FolderOpen, Infinity as InfinityIcon, Layers, MessageCircle, NotebookPen, Palette, PenLine, Receipt, Send, Star } from 'lucide-react';
 import { PLAN_PITCH } from '../../../../../shared/planPitch';
 import { PLUS_CHECKOUT_OPEN, PRO_CHECKOUT_OPEN, formatBaht, planPriceDetails, type ProPeriod } from '../../../../../shared/proPricing';
 import { tr } from '../../../i18n/tr';
@@ -13,9 +13,9 @@ import { FEATURE_KEYS, FeaturePeek } from './FeatureExamples';
 type Tier = 'free' | 'plus' | 'pro';
 type Icon = React.ComponentType<{ size?: number; strokeWidth?: number }>;
 const ICONS: Record<Tier, Icon[]> = {
-  free: [MessageCircle, NotebookPen, Receipt, FileText, PenLine],
-  plus: [Layers, Palette, BellRing, Send, Receipt],
-  pro: [Layers, InfinityIcon, Calculator, BarChart3, FileSpreadsheet, FolderOpen],
+  free: [MessageCircle, NotebookPen, Receipt, FileText, AlarmClock, PenLine],
+  plus: [Layers, Palette, BellRing, Send, Receipt, AlarmClock],
+  pro: [Layers, InfinityIcon, Calculator, BarChart3, FileSpreadsheet, FolderOpen, AlarmClock],
 };
 const BADGE: Record<Tier, string> = { free: 'เริ่มต้น', plus: 'ยอดนิยม', pro: 'แนะนำ' };
 const PER: Record<ProPeriod, string> = { month: '/ เดือน', quarter: '/ 3 เดือน', halfYear: '/ 6 เดือน', year: '/ ปี' };

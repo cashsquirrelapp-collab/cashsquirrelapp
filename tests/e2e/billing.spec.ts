@@ -1318,9 +1318,9 @@ test('plans page on a phone: the details sheet lists every line with its example
   await page.getByTestId('pro-more').click();
   const sheet = page.getByRole('dialog', { name: 'แพ็กเกจ Pro ได้อะไรบ้าง' });
   const lines = sheet.getByTestId('pro-examples').locator('li');
-  await expect(lines).toHaveCount(6); // "ทุกอย่างใน Plus และ" and Pro's five lines
+  await expect(lines).toHaveCount(7); // "ทุกอย่างใน Plus และ" and Pro's six lines
   await expect(lines.first().getByRole('button')).toHaveCount(0);
-  await expect(sheet.locator('[data-peek^="pro-"]')).toHaveCount(5);
+  await expect(sheet.locator('[data-peek^="pro-"]')).toHaveCount(6);
   await expect(sheet.getByTestId('pro-details')).toBeVisible();
   expect(await textOverlapIssues(page)).toEqual([]);
   await sheet.locator('[data-peek="pro-4"]').click();
@@ -1329,5 +1329,13 @@ test('plans page on a phone: the details sheet lists every line with its example
   await expect(peek.locator('.fx6-compare-row.is-here')).toContainText('Pro');
   await peek.getByRole('button', { name: 'ปิด', exact: true }).click();
   await expect(peek).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+  // LINE reminders at a time picked: Free 5, Plus 20, Pro no limit (owner, 2026-12-11).
+  await sheet.locator('[data-peek="pro-5"]').click();
+  const alarm = page.getByRole('dialog', { name: 'ตั้งเตือนใน LINE ตามเวลาที่เลือก' });
+  await expect(alarm.locator('.fx6-compare')).toContainText('5 ครั้ง/เดือน');
+  await expect(alarm.locator('.fx6-compare-row.is-here')).toContainText('ไม่จำกัด');
+  await page.screenshot({ path: 'test-results/plans-phone-reminders.png' });
+  await alarm.getByRole('button', { name: 'ปิด', exact: true }).click();
   await expect(sheet).toBeVisible();
 });

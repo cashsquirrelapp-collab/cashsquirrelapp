@@ -2,7 +2,7 @@ import { uiPrimaryButton } from '../../components/ui/uiStyles';
 import PageHeader from '../../components/ui/PageHeader';
 import React from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { BarChart3, BellRing, Calculator, Check, ChevronDown, ChevronRight, Clock3, Coffee, FileSpreadsheet, FileText, FolderOpen, Infinity, MessageCircle, Minus, NotebookPen, Palette, QrCode, Receipt, Layers, Send } from 'lucide-react';
+import { AlarmClock, BarChart3, BellRing, Calculator, Check, ChevronDown, ChevronRight, Clock3, Coffee, FileSpreadsheet, FileText, FolderOpen, Infinity, MessageCircle, Minus, NotebookPen, Palette, QrCode, Receipt, Layers, Send } from 'lucide-react';
 import './plans.css';
 import { dateLocale } from '../../utils';
 import { useLanguage } from '../../i18n/LanguageContext';
@@ -517,10 +517,10 @@ const PHONE_KEY: Record<'free' | PaidTier, { icon: React.ComponentType<{ size?: 
 
 /** The picture beside each line of a plan card, in the order of its lines (PlansTab tierCards). */
 const TIER_ICONS: Record<'free' | PaidTier, React.ComponentType<{ size?: number; strokeWidth?: number }>[]> = {
-  free: [MessageCircle, NotebookPen, Receipt, FileText],
+  free: [MessageCircle, NotebookPen, Receipt, FileText, AlarmClock],
   // "ทุกอย่างใน … และ" is a stack of what the plan below gives (owner, 2026-12-04: the star looked like an AI icon).
-  plus: [Layers, Palette, BellRing, Send, Receipt],
-  pro: [Layers, Infinity, Calculator, BarChart3, FileSpreadsheet, FolderOpen],
+  plus: [Layers, Palette, BellRing, Send, Receipt, AlarmClock],
+  pro: [Layers, Infinity, Calculator, BarChart3, FileSpreadsheet, FolderOpen, AlarmClock],
 };
 
 type CompareCell = string | boolean;
@@ -530,8 +530,8 @@ const PLAN_INDEX = { free: 0, plus: 1, pro: 2 } as const;
 function compareRows(): CompareRow[] {
   const unlimited = tr('ไม่จำกัด');
   const [free, plus, pro] = [PLAN_LIMITS.free, PLAN_LIMITS.plus, PLAN_LIMITS.pro];
-  const count = (value: number | null, unit: 'ใบ' | 'ฉบับ' | 'ไฟล์'): CompareCell => (value === null ? unlimited
-    : unit === 'ใบ' ? tr('{0} ใบ', value) : unit === 'ฉบับ' ? tr('{0} ฉบับ', value) : tr('{0} ไฟล์', value));
+  const count = (value: number | null, unit: 'ใบ' | 'ฉบับ' | 'ไฟล์' | 'ครั้ง'): CompareCell => (value === null ? unlimited
+    : unit === 'ใบ' ? tr('{0} ใบ', value) : unit === 'ฉบับ' ? tr('{0} ฉบับ', value) : unit === 'ครั้ง' ? tr('{0} ครั้ง', value) : tr('{0} ไฟล์', value));
   // Each row in the customer's words, every figure from shared/plans.ts (owner, 2026-12-03: never tokens).
   return [
     { label: tr('จดงาน รายรับ รายจ่าย'), note: tr('พิมพ์บอกเลขา หรือกรอกฟอร์ม ในแอปและ LINE'), cells: [unlimited, unlimited, unlimited] },
@@ -544,6 +544,8 @@ function compareRows(): CompareRow[] {
     { label: tr('ย้ายบัญชีเก่าจากไฟล์ Excel เข้าแอป'), note: tr('เลขาอ่านไฟล์ให้ ต่อเดือน'), cells: [count(free.excelImportsPerMonth, 'ไฟล์'), count(plus.excelImportsPerMonth, 'ไฟล์'), count(pro.excelImportsPerMonth, 'ไฟล์')] },
     { label: tr('เชื่อม Google Sheets'), cells: [free.sheets, plus.sheets, pro.sheets] },
     { label: tr('เตือนวันรับเงินและวันส่งงานทุกเช้า'), cells: [free.dailyReminders, plus.dailyReminders, pro.dailyReminders] },
+    // Owner, 2026-12-11: "ฟรีเตือนได้แค่ 5 ครั้ง ... โปรเตือนได้ไม่จำกัด ... พลัสเตือนได้ 20 ครั้ง".
+    { label: tr('ตั้งเตือนใน LINE ตามเวลาที่เลือก'), note: tr('ต่อเดือน เตือนส่งงาน ลูกค้าชำระเงิน หรือเรื่องอื่น'), cells: [count(free.timedRemindersPerMonth, 'ครั้ง'), count(plus.timedRemindersPerMonth, 'ครั้ง'), count(pro.timedRemindersPerMonth, 'ครั้ง')] },
     { label: tr('สรุปรายเดือน และตามใบ 50 ทวิ'), cells: [free.proReminders, plus.proReminders, pro.proReminders] },
     // Shown only while a plan has it (Pro since 2026-12-06, shared/plans.ts).
     ...(free.taxReminder || plus.taxReminder || pro.taxReminder ? [{ label: tr('เตือนช่วงยื่นภาษี'), cells: [free.taxReminder, plus.taxReminder, pro.taxReminder] } as CompareRow] : []),

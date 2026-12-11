@@ -284,4 +284,7 @@ export const landing6: Record<string, string> = {
   "หมวดฟีเจอร์": "Feature topics",
   "และยังมี": "And also",
   "ทุกต้นเดือน เลขาส่งสรุปรายรับ รายจ่าย และกำไรของเดือนที่ผ่านมาให้ใน LINE ส่วนแพ็กเกจ Pro แบ่งกำไรเข้าเป้าหมายที่ตั้งไว้ได้ในปุ่มเดียว": "At the start of every month, Krarok sends last month's income, spending and profit in LINE; on Pro, one tap splits the profit into the goals you set",
+  "บอกเลขาใน LINE หรือตั้งในหน้างานว่าให้เตือนวันไหน กี่โมง เรื่องอะไร ถึงเวลาเลขาทักให้เองว่าถึงเวลาทำอะไรแล้ว ส่งงานแล้วกดปุ่มเดียว บันทึกให้ทันที": "Tell the assistant in LINE, or set it on the job: which day, what time and what about. When the time comes, the assistant tells you what is due now. Delivered? One tap records it.",
+  "เตือนส่งงานตัดต่อคลิปรีวิวสินค้า วันนี้ 16:30 ด้วยนะ": "Remind me to deliver the product review edit today at 16:30",
+  "ถึงเวลาส่งงาน “ตัดต่อคลิปรีวิวสินค้า” ให้ลูกค้าแล้วนะครับ": "Time to deliver “Product review edit” to the client",
 };

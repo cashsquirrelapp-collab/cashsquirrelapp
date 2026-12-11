@@ -12,6 +12,8 @@
 //          clients. No tax page and no tax-season reminder (2026-12-04, owner: "Plus อะเตือนภาษีไม่มี").
 //   Pro    ฿169 a month (charged ฿188): everything in Plus, bills without limit (a fair-use ceiling no one doing real work
 //          meets, PRO_BILL_READS_FAIR_USE), 5 GB, Excel 20 a month, reports, the tax page and the tax-season reminder.
+// Reminders at a time the person picks (เตือนใน LINE, shared/jobReminders.ts), a month (owner, 2026-12-11: "ฟังก์ชันฟรีเตือนได้
+// แค่ 5 ครั้ง ... โปรเตือนได้ไม่จำกัด ... พลัสเตือนได้ 20 ครั้ง"): Free 5, Plus 20, Pro no limit.
 // เลขา's chat still runs on a monthly AI allowance (tokens) behind the scenes, so the AI bill has a ceiling; customers are
 // never told the word. A trial, an owner's grant and the staging owner count as Pro, as before.
 
@@ -38,6 +40,8 @@ export interface PlanLimits {
   vaultBytes: number;
   /** Files kept in the vault: the same ceiling for every plan now that space is what is counted. */
   vaultFiles: number;
+  /** LINE reminders at a time the person picks, a month (counted by the reminder's month); null = no limit. */
+  timedRemindersPerMonth: number | null;
   /** Excel/CSV files brought in a month (the import window). */
   excelImportsPerMonth: number;
   /** Google Sheets connected both ways. */
@@ -61,11 +65,11 @@ const MB = 1024 * 1024;
 export const PRO_BILL_READS_FAIR_USE = 300;
 
 export const PLAN_LIMITS: Readonly<Record<PlanTier, PlanLimits>> = {
-  free: { tokens: null, billReadsPerMonth: 10, pdfPagesPerFile: 5, documentsPerMonth: 10, vaultBytes: 100 * MB, vaultFiles: VAULT_MAX_FILES, excelImportsPerMonth: 1,
+  free: { tokens: null, billReadsPerMonth: 10, pdfPagesPerFile: 5, documentsPerMonth: 10, vaultBytes: 100 * MB, vaultFiles: VAULT_MAX_FILES, timedRemindersPerMonth: 5, excelImportsPerMonth: 1,
     sheets: true, brandDocuments: false, dailyReminders: false, proReminders: false, taxReminder: false, taxPage: false, proPages: false },
-  plus: { tokens: 650, billReadsPerMonth: 50, pdfPagesPerFile: 10, documentsPerMonth: null, vaultBytes: 1024 * MB, vaultFiles: VAULT_MAX_FILES, excelImportsPerMonth: 5,
+  plus: { tokens: 650, billReadsPerMonth: 50, pdfPagesPerFile: 10, documentsPerMonth: null, vaultBytes: 1024 * MB, vaultFiles: VAULT_MAX_FILES, timedRemindersPerMonth: 20, excelImportsPerMonth: 5,
     sheets: true, brandDocuments: true, dailyReminders: true, proReminders: true, taxReminder: false, taxPage: false, proPages: false },
-  pro: { tokens: 1650, billReadsPerMonth: null, pdfPagesPerFile: 20, documentsPerMonth: null, vaultBytes: 5 * 1024 * MB, vaultFiles: VAULT_MAX_FILES, excelImportsPerMonth: 20,
+  pro: { tokens: 1650, billReadsPerMonth: null, pdfPagesPerFile: 20, documentsPerMonth: null, vaultBytes: 5 * 1024 * MB, vaultFiles: VAULT_MAX_FILES, timedRemindersPerMonth: null, excelImportsPerMonth: 20,
     // taxReminder back on for Pro on 2026-12-06 once the new tax page was live (owner chose "เปิดเตือนกลับ"): 2 December to
     // prepare, 2 January when filing opens, 2 March before the deadline (services/taxSeason.ts).
     sheets: true, brandDocuments: true, dailyReminders: true, proReminders: true, taxReminder: true, taxPage: true, proPages: true },

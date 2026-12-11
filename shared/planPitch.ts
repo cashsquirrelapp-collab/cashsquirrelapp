@@ -17,12 +17,14 @@ export const PLAN_PITCH: Readonly<Record<PlanTier, PlanPitch>> = {
     line('จดงาน รายรับ รายจ่าย ไม่จำกัด เชื่อม Google Sheets ได้'),
     line('ส่งบิลหรือสลิปให้เลขาอ่าน {0} ใบ/เดือน', free.billReadsPerMonth!),
     line('ออกใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ {0} ฉบับ/เดือน', free.documentsPerMonth!),
+    line('ตั้งเตือนใน LINE ตามเวลาที่เลือก {0} ครั้ง/เดือน', free.timedRemindersPerMonth!),
   ] },
   plus: { lead: 'ทำงานกับลูกค้าได้คล่อง', from: 'ทุกอย่างใน Free และ', lines: [
     line('ออกใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ ไม่จำกัด ใส่โลโก้และสีแบรนด์'),
     line('เลขาเตือนทุกเช้าใน LINE วันไหนต้องส่งงาน วันไหนเงินเข้า'),
     line('มีข้อความทวงเงินลูกค้า กดส่งต่อได้เลย'),
     line('ส่งบิลหรือสลิปให้เลขาอ่าน {0} ใบ/เดือน และสรุปเงินทุกเดือน', plus.billReadsPerMonth!),
+    line('ตั้งเตือนใน LINE ตามเวลาที่เลือก {0} ครั้ง/เดือน', plus.timedRemindersPerMonth!),
   ] },
   pro: { lead: 'สำหรับธุรกิจเต็มตัว', from: 'ทุกอย่างใน Plus และ', lines: [
     line('ส่งบิลหรือสลิปให้เลขาอ่านไม่จำกัด'),
@@ -30,6 +32,7 @@ export const PLAN_PITCH: Readonly<Record<PlanTier, PlanPitch>> = {
     line('รายงานกำไร เลือกดูเป็นช่วงเวลาหรือทั้งปี'),
     line('ย้ายบัญชีเก่าจากไฟล์ Excel เข้าแอป {0} ไฟล์/เดือน', pro.excelImportsPerMonth),
     line('คลังเก็บเอกสาร {0}', spaceLabel(pro.vaultBytes)),
+    line('ตั้งเตือนใน LINE ตามเวลาที่เลือกไม่จำกัด'),
   ] },
 };
 
@@ -46,6 +49,7 @@ export const PLAN_COMPARE: readonly CompareRow[] = [
   { label: 'เลขากระรอกใน LINE พิมพ์บอกก็จดให้', values: { free: true, plus: true, pro: true } },
   { label: 'ส่งบิลหรือสลิปให้เลขาอ่าน', values: { free: each('free', free.billReadsPerMonth, 'ใบ/เดือน'), plus: each('plus', plus.billReadsPerMonth, 'ใบ/เดือน'), pro: each('pro', pro.billReadsPerMonth, 'ใบ/เดือน') } },
   { label: 'ออกใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ', values: { free: each('free', free.documentsPerMonth, 'ฉบับ/เดือน'), plus: each('plus', plus.documentsPerMonth, 'ฉบับ/เดือน'), pro: each('pro', pro.documentsPerMonth, 'ฉบับ/เดือน') } },
+  { label: 'ตั้งเตือนใน LINE ตามเวลาที่เลือก', values: { free: each('free', free.timedRemindersPerMonth, 'ครั้ง/เดือน'), plus: each('plus', plus.timedRemindersPerMonth, 'ครั้ง/เดือน'), pro: each('pro', pro.timedRemindersPerMonth, 'ครั้ง/เดือน') } },
   { label: 'ใส่โลโก้และสีแบรนด์บนเอกสาร', values: { free: free.brandDocuments, plus: plus.brandDocuments, pro: pro.brandDocuments } },
   { label: 'เตือนส่งงานและเงินเข้าทุกเช้า พร้อมข้อความทวงเงินลูกค้า', values: { free: free.dailyReminders, plus: plus.dailyReminders, pro: pro.dailyReminders } },
   { label: 'ผู้ช่วยภาษี คำนวณ เตือน และพาไปยื่น', values: { free: free.taxPage, plus: plus.taxPage, pro: pro.taxPage } },

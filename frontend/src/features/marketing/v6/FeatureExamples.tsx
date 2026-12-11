@@ -7,15 +7,15 @@ import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { PLAN_LIMITS, spaceLabel, type PlanTier } from '../../../../../shared/plans';
 import { tr } from '../../../i18n/tr';
 import { LineChatWindow } from './LineChatWindow';
-import { Big, Bot, Btn, CI, Head, KV, Me, Rule, Saved } from './lineParts';
+import { Ask, Big, Bot, Btn, CI, Head, KV, Me, Rule, Saved } from './lineParts';
 
-export type FeatureKey = 'chat' | 'records' | 'slip' | 'docs' | 'sign' | 'brand' | 'remind' | 'chase' | 'monthly' | 'slipPro' | 'tax' | 'report' | 'import' | 'vault';
+export type FeatureKey = 'chat' | 'records' | 'slip' | 'docs' | 'sign' | 'brand' | 'remind' | 'chase' | 'monthly' | 'slipPro' | 'tax' | 'report' | 'import' | 'vault' | 'alarm';
 /** The examples in the order of each plan's lines in shared/planPitch.ts (paid plans' "ทุกอย่างใน … และ" has none), then
  * the landing's own extra lines (PlanCards.tsx EXTRA). */
 export const FEATURE_KEYS: Record<PlanTier, FeatureKey[]> = {
-  free: ['chat', 'records', 'slip', 'docs', 'sign'],
-  plus: ['brand', 'remind', 'chase', 'monthly'],
-  pro: ['slipPro', 'tax', 'report', 'import', 'vault'],
+  free: ['chat', 'records', 'slip', 'docs', 'alarm', 'sign'],
+  plus: ['brand', 'remind', 'chase', 'monthly', 'alarm'],
+  pro: ['slipPro', 'tax', 'report', 'import', 'vault', 'alarm'],
 };
 
 type Value = string | boolean;
@@ -83,6 +83,15 @@ export const FEATURES: Record<FeatureKey, Feature> = {
     title: 'เอกสารใส่โลโก้และสีแบรนด์', about: 'อัปโหลดโลโก้และเลือกสีครั้งเดียว ทุกใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ ออกมาเป็นแบรนด์ของคุณ ดูเป็นมืออาชีพเวลาส่งลูกค้า',
     row: 'โลโก้และสีแบรนด์บนเอกสาร', values: { free: L.free.brandDocuments, plus: L.plus.brandDocuments, pro: L.pro.brandDocuments },
     example: docExample(BrandExample),
+  },
+  // Owner, 2026-12-11: Free 5 a month, Plus 20, Pro no limit; the words say what is due now, never the clock.
+  alarm: {
+    title: 'ตั้งเตือนใน LINE ตามเวลาที่เลือก', about: 'บอกเลขาใน LINE หรือตั้งในหน้างานว่าให้เตือนวันไหน กี่โมง เรื่องอะไร ถึงเวลาเลขาทักให้เองว่าถึงเวลาทำอะไรแล้ว ส่งงานแล้วกดปุ่มเดียว บันทึกให้ทันที',
+    row: 'ตั้งเตือนใน LINE ตามเวลาที่เลือก', values: { free: count(L.free.timedRemindersPerMonth, 'ครั้ง/เดือน'), plus: count(L.plus.timedRemindersPerMonth, 'ครั้ง/เดือน'), pro: count(L.pro.timedRemindersPerMonth, 'ครั้ง/เดือน') },
+    example: chat(<>
+      <Me at="09:12">{tr('เตือนส่งงานตัดต่อคลิปรีวิวสินค้า วันนี้ 16:30 ด้วยนะ')}</Me>
+      <Ask at="16:30" text="ถึงเวลาส่งงาน “ตัดต่อคลิปรีวิวสินค้า” ให้ลูกค้าแล้วนะครับ" buttons={['ส่งแล้ว', 'ยังไม่ส่ง']} />
+    </>),
   },
   remind: { title: 'เตือนทุกเช้า 8 โมง', about: 'วันไหนต้องส่งงาน วันไหนเงินควรเข้า เลขาทักใน LINE ให้เอง เงินเข้าแล้วกดปุ่มเดียว บันทึกรายรับให้ทันที', ...remindRow, example: scene('remind') },
   chase: {

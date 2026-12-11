@@ -5,7 +5,7 @@
 // Free two ("แบบฟรีตั้งเตือนได้แค่ 2 ครั้ง"; five from the same evening: "ฟรีจำกัดแค่ 5 ครั้ง"), Plus twenty ("ไม่เกิน 20 ครั้งหรือเท่าไหร่ดี"), Pro and the trial no limit
 // ("โปรก็สามารถตั้งได้ไม่จำกัด").
 
-import type { PlanTier } from './plans.js';
+import { PLAN_LIMITS, type PlanTier } from './plans.js';
 import { bangkokMinutes, clock } from './deliveryTime.js';
 
 /** 'HH:MM', any minute of the day. */
@@ -18,8 +18,10 @@ export function minuteWindow(now: Date): { from: string; to: string } {
   return { from: clock(Math.max(0, minute - 45)), to: clock(minute) };
 }
 
-/** Timed reminders a month, by plan (null: no limit). */
-export const TIMED_REMINDER_LIMITS: Readonly<Record<PlanTier, number | null>> = { free: 5, plus: 20, pro: null };
+/** Timed reminders a month, by plan (null: no limit): shared/plans.ts, so the plan cards say the same. */
+export const TIMED_REMINDER_LIMITS: Readonly<Record<PlanTier, number | null>> = {
+  free: PLAN_LIMITS.free.timedRemindersPerMonth, plus: PLAN_LIMITS.plus.timedRemindersPerMonth, pro: PLAN_LIMITS.pro.timedRemindersPerMonth,
+};
 
 /** How many timed reminders are left in the month: what the others use, and this one once it has a day and a time there. */
 export function remindersLeft(limit: number, usedByOthers: number, thisOneCounts: boolean): number {

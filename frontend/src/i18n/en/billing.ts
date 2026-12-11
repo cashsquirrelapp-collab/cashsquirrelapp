@@ -298,4 +298,10 @@ export const billing: Record<string, string> = {
   "ต่ออายุสมาชิก {0} แล้ว ขอบคุณที่อยู่กับเรา": "{0} renewed. Thank you for staying with us",
   "{0} · คุณคือคนที่": "{0} · you are no.",
   "คนแรกของรอบนี้": "The first this round",
+  "ตั้งเตือนใน LINE ตามเวลาที่เลือก {0} ครั้ง/เดือน": "{0} LINE reminders at a time you pick, a month",
+  "ตั้งเตือนใน LINE ตามเวลาที่เลือกไม่จำกัด": "Unlimited LINE reminders at a time you pick",
+  "ตั้งเตือนใน LINE ตามเวลาที่เลือก": "LINE reminders at a time you pick",
+  "ต่อเดือน เตือนส่งงาน ลูกค้าชำระเงิน หรือเรื่องอื่น": "a month: delivering work, a client’s payment or anything else",
+  "{0} ครั้ง": "{0} times",
+  "ตั้งเตือนใน LINE ตามเวลาที่เลือกได้ไม่จำกัด (Plus {0} ครั้ง · Free {1} ครั้งต่อเดือน)": "Unlimited LINE reminders at a time you pick (Plus {0}, Free {1} a month)",
 };
