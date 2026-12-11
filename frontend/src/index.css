@@ -79,11 +79,10 @@
 }
 
 :root {
-  /* The bottom safe area the phone layout keeps clear (app/lineBottomBar.ts): the iPhone home bar, and inside LINE's own
-     browser on iPhones the strip LINE covers with its white bar. */
+  /* The bottom safe area the phone layout keeps clear: the iPhone home bar wherever the page is drawn under it (inside
+     LINE's own browser on iPhones, app/lineBottomBar.ts). 0 where the browser ends the page above it. */
   --ksm-sab: env(safe-area-inset-bottom, 0px);
 }
-html.in-line-ios { --ksm-sab: max(34px, env(safe-area-inset-bottom, 0px)); }
 
 :root {
   /* The app manages its own light/dark theme via the .dark class below, never the browser's

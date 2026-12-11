@@ -1,19 +1,50 @@
-// LINE's own browser on iPhones with a home bar lays the page out to the bottom of the screen but covers the last
-// strip with its white bar, so the phone's tab bar sank under it (owner, 2026-12-09, a screenshot from LINE: "ปุ่มแท็บ
-// ด้านล่างเอาขึ้นมาอีกได้ปะ เพราะว่ามันโดนบัง"). There the page reserves that strip: the phone styles read
-// --ksm-sab (index.css) instead of the safe-area inset, which LINE leaves at 0. Phones without a home bar (iPhone SE,
-// 8) and every other browser are left as they are.
-
-/** The height of the iPhone home-bar strip, in CSS pixels. */
-export const LINE_HOME_BAR = 34;
+// LINE's own browser on iPhones with a home bar ends the page above the home-bar strip and fills that strip with white.
+// On 2026-12-09 the phone's 100dvh layout ran into the strip and the tab bar was cut off (owner: "ปุ่มแท็บด้านล่างเอาขึ้นมา
+// อีกได้ปะ เพราะว่ามันโดนบัง"), so the bottom pieces were lifted a fixed 34px there. Since 2026-12-11 the layout takes its
+// height from what is really visible (visibleHeight.ts), and the two lifts stacked: the tab bar floated 84px up over a
+// wide band of snow and LINE's white strip (owner, 2026-12-11, a screenshot from LINE: "แท็บด้านล่าง ... มันขาว").
+//
+// Now the page asks LINE to let it draw into the strip (viewport-fit=cover, only here) and lifts the bottom pieces by the
+// real inset, env(safe-area-inset-bottom), read through --ksm-sab (index.css). If LINE draws the page there, the strip
+// shows the page and the tab bar sits clear of the home bar. If LINE ignores the request, the inset stays 0 and the tab
+// bar sits just above LINE's strip. If drawing to the edges ever put the page under LINE's own header or the notch (a
+// top or side inset appears), the page takes the request back. Phones without a home bar (iPhone SE, 8), Safari and
+// Android are left as they are.
 
 export function isLineOnHomeBarIphone(agent: string, screenLongSide: number): boolean {
   return /\bLine\//.test(agent) && /\biPhone\b/.test(agent) && screenLongSide >= 812;
 }
 
+/** The viewport meta's content asking to draw to the screen's edges; unchanged when it already names a fit. */
+export function withViewportCover(content: string): string {
+  if (/viewport-fit\s*=/.test(content)) return content;
+  const rest = content.trim().replace(/,\s*$/, '');
+  return rest ? `${rest}, viewport-fit=cover` : 'viewport-fit=cover';
+}
+
 export function markLineBottomBar(): void {
-  if (typeof window === 'undefined') return;
-  if (isLineOnHomeBarIphone(navigator.userAgent, Math.max(window.screen.width, window.screen.height))) {
-    document.documentElement.classList.add('in-line-ios');
-  }
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  if (!isLineOnHomeBarIphone(navigator.userAgent, Math.max(window.screen.width, window.screen.height))) return;
+  document.documentElement.classList.add('in-line-ios');
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+  if (!meta || !document.body) return;
+  const before = meta.content;
+  const cover = withViewportCover(before);
+  if (cover === before) return;
+  meta.content = cover;
+  // The insets change once LINE has applied the request, which resizes the page: check then, and once now.
+  const probe = document.createElement('div');
+  probe.setAttribute('aria-hidden', 'true');
+  probe.style.cssText = 'position:fixed;top:0;left:0;visibility:hidden;pointer-events:none;z-index:-1;'
+    + 'height:env(safe-area-inset-top, 0px);width:calc(env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px))';
+  document.body.appendChild(probe);
+  const check = () => {
+    const { width, height } = probe.getBoundingClientRect();
+    if (width < 1 && height < 1) return;
+    meta.content = before;
+    window.removeEventListener('resize', check);
+    probe.remove();
+  };
+  window.addEventListener('resize', check);
+  check();
 }

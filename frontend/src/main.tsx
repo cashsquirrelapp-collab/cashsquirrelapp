@@ -24,7 +24,7 @@ if ((import.meta as any).env?.PROD) startUpdateWatch();
 // an app, the job sheet zoomed and slid sideways).
 for (const name of ['gesturestart', 'gesturechange'] as const) document.addEventListener(name, event => event.preventDefault(), { passive: false });
 
-// Inside LINE on an iPhone the bottom strip is covered by LINE's bar; the phone layout keeps clear of it.
+// Inside LINE on an iPhone the page draws into the home-bar strip and keeps its tab bar clear of it (app/lineBottomBar.ts).
 markLineBottomBar();
 // The phone layout's height from what is really visible, for browsers whose toolbar covers part of 100dvh (app/visibleHeight.ts).
 watchVisibleHeight();

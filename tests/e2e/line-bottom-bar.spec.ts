@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { textOverlapIssues } from './textOverlap';
 
-// Inside LINE on an iPhone with a home bar, LINE covers the last 34px of the page with its white bar, so the phone's tab
-// bar, its fade and the page's bottom room move up by that strip (owner, 2026-12-09: the tab bar was cut off in LINE).
-// Safari and LINE on phones without a home bar are unchanged.
+// Inside LINE on an iPhone with a home bar, the page asks to draw into the home-bar strip (viewport-fit=cover) and lifts
+// its tab bar, fade and bottom room by the real inset (owner, 2026-12-09: the tab bar was cut off in LINE; 2026-12-11: a
+// fixed 34px lift on top of the visible-height layout left it floating over a white band). Where the inset is 0 the tab
+// bar keeps its usual 16px. Safari and LINE on phones without a home bar never ask.
 
 const LINE_IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari Line/14.20.0';
 const SAFARI_IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
@@ -46,11 +47,14 @@ for (const [name, agent, height, lifted] of [
   ['Safari on an iPhone', SAFARI_IPHONE, 844, false],
 ] as const) test.describe(name, () => {
   test.use({ userAgent: agent, viewport: { width: 390, height }, contextOptions: { screen: { width: 390, height } } });
-  test(`the tab bar ${lifted ? 'sits 34px higher, clear of LINE\'s bar' : 'keeps its place'}`, async ({ page }) => {
+  test(`the tab bar keeps its 16px${lifted ? ' and the page asks to draw into the home-bar strip' : ''}`, async ({ page }) => {
     await open(page);
     await expect(page.locator('nav.ksm-nav')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.classList.contains('in-line-ios'))).toBe(lifted);
-    expect(Math.round(await navGap(page))).toBe(lifted ? 16 + 34 : 16);
+    const viewport = await page.locator('meta[name="viewport"]').getAttribute('content');
+    expect(viewport).toContain('user-scalable=no');
+    expect(viewport?.includes('viewport-fit=cover')).toBe(lifted);
+    expect(Math.round(await navGap(page))).toBe(16);
     expect(await textOverlapIssues(page)).toEqual([]);
   });
 });
