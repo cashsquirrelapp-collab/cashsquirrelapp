@@ -2,75 +2,55 @@ import { costUsd } from '../ai/cost.js';
 import { geminiProvider } from '../ai/providers/gemini.js';
 import type { Provider } from '../ai/types.js';
 import { maskPersonalText } from '../../../shared/privacyMask.js';
-import { reminderNoteWords, type ReminderWordsJob } from '../../../shared/jobReminderWords.js';
-import { reminderKindOf } from '../../../shared/jobReminders.js';
+import { plainReminderLine, type ReminderWordsJob } from '../../../shared/jobReminderWords.js';
 import { REENGAGE_FORBIDDEN, REENGAGE_MODEL } from './reengageWriter.js';
 
-// เลขา writes the reminder in its own words (owner, 2026-12-11: "ต้องตอบเป็นธรรมชาติสิ ... 6 โมงแล้วนะครับ อย่าลืมส่งงาน
-// โปรเจกต์ A นะครับ แล้วก็เล่นมุกกับหยอดอะไรไปก็ว่ากันไปตามเนื้องาน ... ไปพิชชิ่งที่ต่างประเทศ ... ขอให้เที่ยวให้สนุกด้วยนะครับ").
-// One call to the cheapest model per account and run (every job due for them in one call), no tools, minimal thinking;
-// about ฿0.02. Sent: the job's name, its type, whether it is delivered, what the reminder is about
-// (ส่งงาน / ตามเงิน / the person's own words), and its note,
-// each masked (shared/privacyMask.ts); never the client, the amount or the person's name. A job whose name the mask would
-// change is not sent at all. Any doubt about a line (no key, an error, too long, the job's name missing, a number that was
-// not given, a forbidden word) and that job gets shared/jobReminderWords.ts's plain line instead.
+// เลขา's reminder = the plain line, exactly what it was set for (shared/jobReminderWords.ts plainReminderLine), then a short
+// friendly joke that fits it (owner, 2026-12-11: "ถึงเวลาทิ้งขยะแล้วนะครับ ... ต้องสั้นๆ อย่ายาว แล้วก็เป็นกันเองกวนๆ ด้วย").
+// Before, the model wrote the whole line and it came out long and off ("ถึงเวลาทำตามคำขอที่ให้เตือนงานแล้ว ... ขอให้เรนเดอร์
+// ไม่มีงานค้าง"); now it writes only the joke, so what to do is always said right. One call to the cheapest model per
+// account and run (every job due for them in one call), no tools, minimal thinking; about ฿0.01. Sent: the plain line
+// without the money, and the job's type, masked (shared/privacyMask.ts); never the client, the amount or the person's
+// name. A line the mask would change is not sent at all. Any doubt about a joke (no key, an error, too long, a number, the
+// clock, a forbidden word) and that job gets the plain line alone.
 
 export interface WriterJob extends ReminderWordsJob { type?: string; note?: string }
-export const JOB_REMINDER_LINE_MAX = 200;
-const MAX_NAME = 80;
-const MAX_NOTE = 120;
+export const JOB_REMINDER_JOKE_MAX = 36;
 
-const SYSTEM = `คุณคือ "เลขากระรอก" เลขาใน LINE ของคนทำงานอิสระ งานเดียวของคุณ: เขียนข้อความเตือนงานที่เขาตั้งเวลาไว้ ให้เหมือนเลขาตัวจริงทักมาเตือนตอนถึงเวลา
+const SYSTEM = `คุณคือ "เลขากระรอก" เลขาใน LINE ข้อความเตือนหลักเขียนไว้แล้ว งานของคุณ: ต่อท้ายด้วยคำแซวสั้นๆ แบบเป็นกันเอง กวนๆ ขำๆ ให้เข้ากับเรื่องที่เตือน
 กฎ:
-- ตอบบรรทัดละงาน ขึ้นต้นด้วยเลขงานตามด้วย | เช่น "1| ข้อความ" ไม่มีอย่างอื่น
-- งานละ 1-2 ประโยค ไม่เกิน 150 ตัวอักษร ภาษาไทยพูดเป็นธรรมชาติ สุภาพ ลงท้ายด้วย "ครับ" ไม่มีหัวข้อ ไม่มีรายการ
-- ห้ามบอกเวลา ชั่วโมง นาที หรือวันที่ (ข้อความส่งตรงเวลาที่เขาตั้งไว้อยู่แล้ว) ขึ้นต้นด้วย "ถึงเวลา…แล้วนะครับ" บอกว่าถึงเวลาทำอะไร ใส่ชื่องานตรงตามที่ให้มาทุกตัวอักษร ในเครื่องหมาย “ ”
-- ทำตาม "เรื่องที่ให้เตือน": ส่งงาน = ถึงเวลาส่งงานให้ลูกค้าแล้ว; ตามเงินจากลูกค้า = ถึงเวลาที่ลูกค้าต้องชำระค่างานแล้ว (ไม่ต้องบอกยอด); เรื่องอื่น = ถึงเวลาทำตามคำที่เขาเขียนไว้ตรงตัว ถ้าไม่มีคำ บอกว่าถึงเวลาที่ให้เตือนงานนี้แล้ว อ่านจากชื่องานว่าต้องทำอะไร เช่น เดินทาง ประชุม ถ่ายงาน
-- หยอดมุกเบาๆ หรืออวยพรสั้นๆ ให้เข้ากับเนื้องาน เช่น เดินทางไปคุยงานต่างประเทศ: ขอให้เดินทางปลอดภัย เที่ยวให้สนุก งานตัดต่อ: ขอให้เรนเดอร์ไม่ค้าง งานถ่าย: ขอให้แสงสวย ถ้าไม่แน่ใจไม่ต้องมีมุก
-- ห้ามแต่งข้อเท็จจริงที่ไม่ได้ให้มา (ชื่อคน สถานที่ จำนวนเงิน วันที่) ห้ามใส่ตัวเลขอื่นนอกจากที่อยู่ในข้อมูล
-- ห้ามคำหยาบ ห้ามใช้ กู มึง ห้ามพูดถึง AI โมเดล หรือชื่อบริษัทเทคโนโลยี ห้ามลิงก์ อีโมจิได้ไม่เกิน 1 ตัว ห้ามอีโมจิกระรอก
-ตัวอย่าง:
-1| ถึงเวลาส่งงาน “โปรเจกต์ A” ให้ลูกค้าแล้วนะครับ ส่งเสร็จแล้วพักสายตาหน่อยนะครับ
-2| ถึงเวลาเดินทางไปคุยงาน “พิชชิ่งงานที่ต่างประเทศ” แล้วนะครับ ขอให้เดินทางปลอดภัย เที่ยวให้สนุกด้วยนะครับ`;
+- ตอบบรรทัดละเรื่อง ขึ้นต้นด้วยเลขตามด้วย | เช่น "1| คำแซว" ไม่มีอย่างอื่น ถ้านึกไม่ออกตอบ "1| -"
+- คำแซวสั้นมาก ไม่เกิน 30 ตัวอักษร วลีเดียว ห้ามพูดซ้ำข้อความหลัก ห้ามขึ้นต้นด้วย "ถึงเวลา"
+- เป็นกันเองแต่สุภาพ ลงท้าย "ครับ" ได้ อีโมจิได้ไม่เกิน 1 ตัว ห้ามอีโมจิกระรอก
+- ห้ามตัวเลข เวลา วันที่ ชื่อคน สถานที่ จำนวนเงิน ห้ามแต่งเรื่องที่ไม่ได้ให้มา ห้ามใช้คำว่า ทวง
+- ห้ามคำหยาบ ห้ามใช้ กู มึง ห้ามพูดถึง AI โมเดล หรือชื่อบริษัทเทคโนโลยี ห้ามลิงก์
+ตัวอย่าง (เรื่องที่ 1-3):
+ข้อความหลัก: ถึงเวลาส่งงานตัดต่อคลิปให้ลูกค้าแล้วนะครับ → 1| เรนเดอร์ทันใช่ไหมครับ 😏
+ข้อความหลัก: ถึงเวลาตามเงินค่างานถ่ายรูปแล้วนะครับ → 2| เงินไม่เดินมาเองนะครับ 😆
+ข้อความหลัก: ถึงเวลาทิ้งขยะแล้วนะครับ → 3| ก่อนรถขยะจะไม่รอครับ`;
 
-const clip = (value: string, max: number) => (value.length > max ? `${value.slice(0, max - 1)}…` : value);
 const oneLine = (value: string) => value.replace(/\s+/g, ' ').trim();
 
-/** What the model is told about one job; null when the job must not be sent (no name, a long one, or one the mask changes). */
+/** What the model is told about one job; null when the job must not be sent (no time set, or a line the mask changes). */
 export function writerFacts(job: WriterJob): string | null {
-  const name = oneLine(job.name ?? '');
-  if (!name || name.length > MAX_NAME || maskPersonalText(name) !== name || !job.remindTime) return null;
-  const status = job.isPosted === true ? 'ส่งงานแล้ว' : 'ยังไม่ส่ง';
+  if (!job.remindTime) return null;
+  const line = plainReminderLine(job, false);
+  if (maskPersonalText(line) !== line) return null;
   const type = oneLine(maskPersonalText(job.type ?? '')).slice(0, 40);
-  const note = clip(oneLine(maskPersonalText(job.note ?? '')), MAX_NOTE);
-  const kind = reminderKindOf(job);
-  const said = kind === 'other' ? oneLine(maskPersonalText(reminderNoteWords(job.remindNote))) : '';
-  const about = kind === 'deliver' ? 'ส่งงาน' : kind === 'payment' ? 'ตามเงินจากลูกค้า' : said ? `เรื่องอื่น: ${said}` : 'เรื่องอื่น';
-  return [`ชื่องาน: ${name}`, `เรื่องที่ให้เตือน: ${about}`, ...(type ? [`ประเภทงาน: ${type}`] : []), `สถานะ: ${status}`, ...(note ? [`โน้ต: ${note}`] : [])].join('\n');
-}
-
-/** The person's own reminder words, for 'other'. */
-const ownWords = (job: WriterJob) => (reminderKindOf(job) === 'other' ? reminderNoteWords(job.remindNote) : '');
-
-/** The numbers a line may carry: those of the name and the person's own reminder words; nothing of the time, the note or a date. */
-function allowedFigures(job: WriterJob): Set<string> {
-  return new Set(`${job.name ?? ''} ${ownWords(job)}`.match(/\d+/g) ?? []);
+  return [`ข้อความหลัก: ${line}`, ...(type ? [`ประเภทงาน: ${type}`] : [])].join('\n');
 }
 
 /** The clock said in words or figures (owner, 2026-12-11: "ไม่ต้องรายงานเวลา"). */
-const CLOCK_WORDS = /\d{1,2}\s*[:.]\s*\d{2}|โมง|ทุ่ม|เที่ยงคืน|เที่ยงวัน|เที่ยงแล้ว|ตี\s*\d|นาฬิกา/;
+const CLOCK_WORDS = /โมง|ทุ่ม|เที่ยงคืน|เที่ยงวัน|เที่ยงแล้ว|ตี\s*\d|นาฬิกา|นาที/;
+const EMOJI = /\p{Extended_Pictographic}/gu;
 
-/** The model's line for a job, or null when it must not go out. */
-export function acceptReminderLine(written: string, job: WriterJob): string | null {
-  const text = oneLine(written.replace(/^["'\s]+|["'\s]+$/g, ''));
-  const name = oneLine(job.name ?? '');
-  if (!text || !name || text.length > JOB_REMINDER_LINE_MAX || !/ครับ/.test(text) || !text.includes(name)) return null;
-  if (REENGAGE_FORBIDDEN.test(text) || /กู|มึง|\[/.test(text)) return null;
-  // The job's name and the person's own words may say a time ("ประชุม 10 โมง"); the rest may not.
-  const rest = [name, ownWords(job)].filter(Boolean).reduce((left, given) => left.split(given).join(' '), text);
-  if (CLOCK_WORDS.test(rest)) return null;
-  const allowed = allowedFigures(job);
-  return (text.match(/\d+/g) ?? []).every(figure => allowed.has(figure)) ? text : null;
+/** The model's joke, or null when it must not go out: short, no figures, no clock, nothing forbidden, never the main line again. */
+export function acceptReminderJoke(written: string): string | null {
+  const text = oneLine(written.replace(/^["'“”\s]+|["'“”\s]+$/g, ''));
+  if (!text || text === '-' || text.length > JOB_REMINDER_JOKE_MAX || /^ถึงเวลา/.test(text)) return null;
+  if (/[0-9๐-๙]/.test(text) || CLOCK_WORDS.test(text) || (text.match(EMOJI) ?? []).length > 1) return null;
+  if (REENGAGE_FORBIDDEN.test(text) || /กู|มึง|ทวง|\[|\n/.test(text)) return null;
+  return text;
 }
 
 /** "1| ...", one per line, in order; a single job may come back without its number. */
@@ -86,7 +66,7 @@ export function parseReminderLines(text: string, count: number): (string | null)
   return out;
 }
 
-/** lines[i] null: that job gets the plain line. null: no call made, or it failed (every job gets the plain line). */
+/** lines[i]: the plain line and its joke; null: that job gets the plain line alone. null: no call made, or it failed (every job gets the plain line). */
 export interface WrittenReminders { lines: (string | null)[]; costUsd: number }
 
 export async function writeReminderLines(jobs: WriterJob[], options: { apiKey?: string; provider?: Provider; fetchImpl?: typeof fetch }): Promise<WrittenReminders | null> {
@@ -97,12 +77,15 @@ export async function writeReminderLines(jobs: WriterJob[], options: { apiKey?: 
     const result = await (options.provider ?? geminiProvider).run({
       apiKey: options.apiKey, model: REENGAGE_MODEL, system: SYSTEM,
       turns: [{ role: 'user', text: asked.map((index, n) => `งาน ${n + 1}\n${facts[index]}`).join('\n\n') }],
-      tools: [], maxOutputTokens: 120 + 160 * asked.length, effort: 'minimal', maxSteps: 1, stallMs: 8000,
+      tools: [], maxOutputTokens: 80 + 60 * asked.length, effort: 'minimal', maxSteps: 1, stallMs: 8000,
       execute: async () => ({ ok: false, error: 'no tools' }) as never, fetchImpl: options.fetchImpl,
     });
     const parsed = parseReminderLines(result.text || '', asked.length);
     const lines: (string | null)[] = jobs.map(() => null);
-    asked.forEach((index, n) => { const line = parsed[n]; lines[index] = line ? acceptReminderLine(line, jobs[index]) : null; });
+    asked.forEach((index, n) => {
+      const joke = parsed[n] ? acceptReminderJoke(parsed[n]!) : null;
+      lines[index] = joke ? `${plainReminderLine(jobs[index])} ${joke}` : null;
+    });
     return { lines, costUsd: costUsd('gemini', REENGAGE_MODEL, result.usage) };
   } catch {
     return null;

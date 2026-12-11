@@ -1,7 +1,7 @@
 // เลขา's words when a job's reminder time comes (owner, 2026-12-11: "ต้องตอบเป็นธรรมชาติสิ แบบถึงเวลาส่งงานแล้วนะครับ
-// อย่าลืมส่งงานนะ"; later the same day: no clock in them, "ไม่ต้องรายงานเวลา"). Spoken, not "label: value" lines. These are the
-// words without a model (฿0); backend/src/services/jobReminderWriter.ts has เลขา write them with a joke that fits the job,
-// and falls back to these.
+// อย่าลืมส่งงานนะ"; later the same day: no clock in them, "ไม่ต้องรายงานเวลา"; then short, exactly what was asked). Spoken,
+// not "label: value" lines. These words always go out as they are (฿0); backend/src/services/jobReminderWriter.ts may add
+// a short joke after them.
 
 import { reminderKindOf } from './jobReminders.js';
 
@@ -49,24 +49,41 @@ const clip = (value: string, max = 80) => (value.length > max ? `${value.slice(0
 
 const baht = (amount: number) => `฿${amount.toLocaleString('th-TH', { maximumFractionDigits: 2 })}`;
 
-/** The person's words for an 'other' reminder, as said after "อย่าลืม" ("อย่าลืมโทรหาลูกค้า" → "โทรหาลูกค้า"). */
+/** The person's words for an 'other' reminder, as said after "อย่าลืม" ("อย่าลืมโทรหาลูกค้า" → "โทรหาลูกค้า",
+ *  "ถึงเวลาทิ้งขยะแล้ว" → "ทิ้งขยะ"). */
 export function reminderNoteWords(note?: string | null): string {
-  return (note ?? '').replace(/\s+/g, ' ').trim().replace(/^(?:อย่าลืม|เตือน(?:ให้)?|ให้)\s*/, '').replace(/\s*(?:ด้วย|นะ|ครับ|ค่ะ)+$/, '').slice(0, 80);
+  return (note ?? '').replace(/\s+/g, ' ').trim()
+    .replace(/^(?:ถึงเวลา|อย่าลืม|เตือน(?:ให้)?|ให้)\s*/, '')
+    .replace(/\s*(?:แล้ว|ด้วย|นะ|ครับ|ค่ะ|คะ)+$/, '').slice(0, 80);
 }
 
-/** The reminder said plainly, without the clock (owner, 2026-12-11: "ไม่ต้องรายงานเวลา ... ตั้ง 4:06 ก็แค่แจ้งเตือน ณ 4:06 ว่า
- *  ถึงเวลาที่จะต้องส่งงานลูกค้าแล้วนะครับ หรือถึงเวลาที่จะต้องชำระ หรือไปทำอะไรแล้วนะครับ"): ถึงเวลา… what it is about
- *  (shared/jobReminders.ts reminderKindOf). */
-export function plainReminderLine(job: ReminderWordsJob): string {
-  const name = `“${clip(job.name?.trim() || 'งานนี้')}”`;
+/** Thai runs into Thai with no space; a Latin letter or a digit at the seam gets one ("ส่งงาน Project A ให้ลูกค้า"). */
+const LATIN_EDGE = /[A-Za-z0-9]/;
+function joinWords(...parts: string[]): string {
+  return parts.filter(Boolean).reduce((out, part) => (!out ? part
+    : LATIN_EDGE.test(out[out.length - 1]) || LATIN_EDGE.test(part[0]) ? `${out} ${part}` : `${out}${part}`), '');
+}
+
+/** The job as said after a verb: "ตัดต่อคลิป" → "งานตัดต่อคลิป"; "งานตัดต่อ", "โปรเจกต์ A" stay as they are. */
+export function jobPhrase(name?: string | null): string {
+  const said = clip((name ?? '').replace(/\s+/g, ' ').trim(), 60);
+  if (!said) return 'งานนี้';
+  return /^(?:งาน|โปรเจ[กค]|project|job)/i.test(said) ? said : joinWords('งาน', said);
+}
+
+/** The reminder said plainly and short, exactly what it was set for, never the clock (owner, 2026-12-11: "ตั้งเวลาเตือนทิ้งขยะ
+ *  ... 1 ทุ่ม มึงก็ต้องตอบมาว่า ... ถึงเวลาทิ้งขยะแล้วนะครับ ... ถึงเวลาส่งงานตัดต่อให้ลูกค้าแล้วนะครับ ... ต้องสั้นๆ อย่ายาว"):
+ *  ส่งงาน, ตามเงิน (never ทวง) or the person's own words (shared/jobReminders.ts reminderKindOf). `withAmount` false: the
+ *  line เลขา's writer is shown, without the money. */
+export function plainReminderLine(job: ReminderWordsJob, withAmount = true): string {
   const kind = reminderKindOf(job);
   if (kind === 'payment') {
-    const owed = Number(job.pending) > 0 ? ` ยอดค้างรับ ${baht(Number(job.pending))}` : '';
-    return `ถึงเวลาที่ลูกค้าต้องชำระค่างาน ${name} แล้วนะครับ${owed}`;
+    const owed = withAmount && Number(job.pending) > 0 ? ` ยอดค้างรับ ${baht(Number(job.pending))}` : '';
+    return `${joinWords('ถึงเวลาตามเงินค่า', jobPhrase(job.name), 'แล้วนะครับ')}${owed}`;
   }
   if (kind === 'other') {
     const said = reminderNoteWords(job.remindNote);
-    return said ? `ถึงเวลา${said}แล้วนะครับ (งาน ${name})` : `ถึงเวลาที่ให้เตือนงาน ${name} แล้วนะครับ`;
+    return joinWords('ถึงเวลา', said || jobPhrase(job.name), 'แล้วนะครับ');
   }
-  return `ถึงเวลาส่งงาน ${name} ให้ลูกค้าแล้วนะครับ`;
+  return joinWords('ถึงเวลาส่ง', jobPhrase(job.name), 'ให้ลูกค้าแล้วนะครับ');
 }

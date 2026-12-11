@@ -8,7 +8,7 @@ import { reminderTier } from '../backend/src/services/reminderPlan.js';
 import type { PlanTier } from '../shared/plans.js';
 import type { LineMessage } from '../backend/src/services/line.js';
 import { plainReminderLine, thaiClock } from '../shared/jobReminderWords.js';
-import { acceptReminderLine, parseReminderLines, writeReminderLines, writerFacts } from '../backend/src/services/jobReminderWriter.js';
+import { acceptReminderJoke, parseReminderLines, writeReminderLines, writerFacts } from '../backend/src/services/jobReminderWriter.js';
 import type { Provider, ProviderRequest } from '../backend/src/ai/types.js';
 
 // 2026-12-11 10:00 Bangkok.
@@ -136,7 +136,7 @@ test('at the time set, one LINE message per job, once a day', async () => {
   assert.equal(sent[0].messages.length, 2);
   const first = sent[0].messages[0] as { type: string; altText: string; contents: unknown };
   assert.equal(first.type, 'flex', 'a job not delivered yet comes with ส่งแล้ว / ยังไม่ส่ง');
-  assert.equal(first.altText, 'คุณมด ถึงเวลาส่งงาน “งาน b” ให้ลูกค้าแล้วนะครับ', 'spoken, not label lines; no clock, no client');
+  assert.equal(first.altText, 'คุณมด ถึงเวลาส่งงาน b ให้ลูกค้าแล้วนะครับ', 'spoken, not label lines; no clock, no client');
   assert.match(JSON.stringify(first.contents), /deliver:done:b/);
   assert.match(JSON.stringify(first.contents), /ยังไม่ส่ง/);
   const again = await sendJobReminders(d);
@@ -201,40 +201,44 @@ test('the time said the way people say it', () => {
   });
 });
 
-test('without the writer, the reminder is still spoken, without the clock: ถึงเวลา… (owner, 2026-12-11: "ไม่ต้องรายงานเวลา")', () => {
+test('the reminder says exactly what it was set for, short, without the clock (owner, 2026-12-11: "ถึงเวลาทิ้งขยะแล้วนะครับ ... ต้องสั้นๆ")', () => {
   const job = { name: 'โปรเจกต์ A', remindAt: '2026-12-11', remindTime: '04:06', isPosted: false };
   for (const postDate of ['2026-12-11', '2026-12-12', '2026-12-09', '2026-12-20', null])
-    assert.equal(plainReminderLine({ ...job, postDate }), 'ถึงเวลาส่งงาน “โปรเจกต์ A” ให้ลูกค้าแล้วนะครับ');
-  assert.equal(plainReminderLine({ ...job, isPosted: true, postDate: '2026-12-11' }), 'ถึงเวลาที่ให้เตือนงาน “โปรเจกต์ A” แล้วนะครับ');
+    assert.equal(plainReminderLine({ ...job, postDate }), 'ถึงเวลาส่งโปรเจกต์ A ให้ลูกค้าแล้วนะครับ');
+  assert.equal(plainReminderLine({ ...job, name: 'ตัดต่อคลิปร้านกาแฟ' }), 'ถึงเวลาส่งงานตัดต่อคลิปร้านกาแฟให้ลูกค้าแล้วนะครับ');
+  assert.equal(plainReminderLine({ ...job, name: 'งานตัดต่อ' }), 'ถึงเวลาส่งงานตัดต่อให้ลูกค้าแล้วนะครับ', 'งาน is not said twice');
+  assert.equal(plainReminderLine({ ...job, name: 'Brand film' }), 'ถึงเวลาส่งงาน Brand film ให้ลูกค้าแล้วนะครับ');
+  assert.equal(plainReminderLine({ ...job, remindKind: 'other', remindNote: 'ทิ้งขยะ' }), 'ถึงเวลาทิ้งขยะแล้วนะครับ');
+  assert.equal(plainReminderLine({ ...job, remindKind: 'other', remindNote: 'เตือนให้ทิ้งขยะด้วยนะ' }), 'ถึงเวลาทิ้งขยะแล้วนะครับ');
+  assert.equal(plainReminderLine({ ...job, remindKind: 'other', remindNote: 'ถึงเวลาทิ้งขยะแล้ว' }), 'ถึงเวลาทิ้งขยะแล้วนะครับ');
+  assert.equal(plainReminderLine({ ...job, isPosted: true, postDate: '2026-12-11' }), 'ถึงเวลาโปรเจกต์ A แล้วนะครับ');
+  for (const kind of ['deliver', 'payment', 'other']) {
+    const line = plainReminderLine({ ...job, name: 'ตัดต่อคลิปรีวิวสินค้าสำหรับร้านกาแฟ', remindKind: kind, remindNote: 'โทรหาลูกค้า', pending: 8000 });
+    assert.ok(line.length <= 90, line);
+    assert.doesNotMatch(line, /ทวง|“|\(|โมง|04/, line);
+  }
 });
-
 
 const trip = { id: 't', name: 'บินไปพิชชิ่งงานที่ญี่ปุ่น', client: 'ลูกค้า ก', type: 'ประชุม', note: 'โทร 081-234-5678 ก่อนขึ้นเครื่อง', remindAt: '2026-12-11', remindTime: '15:00', isPosted: false, postDate: '2026-12-11' };
 
-test('เลขา is told the job and its note, masked, never the time; never the client or a name the mask would change', () => {
+test('เลขา is told the plain line and the job type, masked, never the time, the client, the amount or a person', () => {
   const facts = writerFacts(trip)!;
-  assert.doesNotMatch(facts, /เวลา:|โมง|15/);
-  assert.match(facts, /ชื่องาน: บินไปพิชชิ่งงานที่ญี่ปุ่น/);
-  assert.match(facts, /สถานะ: ยังไม่ส่ง/);
-  assert.doesNotMatch(facts, /ลูกค้า ก|081/, 'no client, the phone number masked');
+  assert.equal(facts, 'ข้อความหลัก: ถึงเวลาส่งงานบินไปพิชชิ่งงานที่ญี่ปุ่นให้ลูกค้าแล้วนะครับ\nประเภทงาน: ประชุม');
+  assert.doesNotMatch(facts, /โมง|15|ลูกค้า ก|081/);
   assert.equal(writerFacts({ ...trip, name: 'ถ่ายงาน คุณสมชาย ใจดี' }), null, 'a name with a person in it is not sent');
-  assert.equal(writerFacts({ ...trip, name: '' }), null);
+  assert.doesNotMatch(writerFacts({ ...trip, isPosted: true, pending: 8000, remindKind: 'payment' })!, /8,000|฿/, 'no amount');
+  assert.equal(writerFacts({ ...trip, remindTime: null }), null);
 });
 
-test('a written line goes out only with the job name, ครับ, and no number that was not given', () => {
-  const good = 'ถึงเวลาเดินทางไป “บินไปพิชชิ่งงานที่ญี่ปุ่น” แล้วนะครับ ขอให้เดินทางปลอดภัย เที่ยวให้สนุกด้วยนะครับ';
-  assert.equal(acceptReminderLine(good, trip), good);
-  // No clock, in words or figures (owner, 2026-12-11: "ไม่ต้องรายงานเวลา"); a time inside the job's own name may stay.
-  for (const clocked of [`บ่าย 3 โมงแล้วนะครับ ${good}`, `${good} ตอนนี้ 15:00`, `${good} ตี 4 แล้ว`, `2 ทุ่มแล้ว ${good}`]) assert.equal(acceptReminderLine(clocked, trip), null, clocked);
-  const meeting = { ...trip, name: 'ประชุม 10 โมง' };
-  assert.ok(acceptReminderLine('ถึงเวลาเข้า “ประชุม 10 โมง” แล้วนะครับ', meeting));
-  assert.equal(acceptReminderLine('บ่าย 3 โมงแล้วนะครับ อย่าลืมงานนะครับ', trip), null, 'the job must be named');
-  assert.equal(acceptReminderLine(`${good} บินไฟลต์ 7 โมง`, trip), null, 'a number not given');
-  assert.equal(acceptReminderLine('บ่าย 3 โมงแล้วนะ “บินไปพิชชิ่งงานที่ญี่ปุ่น” มึงอย่าลืม', trip), null);
-  assert.equal(acceptReminderLine(`${good} AI ช่วยเตือนครับ`, trip), null);
-  assert.equal(acceptReminderLine(`บ่าย 3 โมงแล้วนะครับ “บินไปพิชชิ่งงานที่ญี่ปุ่น” ${'ก'.repeat(200)}ครับ`, trip), null, 'too long');
+test('a joke goes out only short, with no figures, no clock and nothing forbidden', () => {
+  for (const good of ['เรนเดอร์ทันใช่ไหมครับ 😏', 'เงินไม่เดินมาเองนะครับ', '“ขยะไม่เดินไปเองครับ”'])
+    assert.ok(acceptReminderJoke(good), good);
+  assert.equal(acceptReminderJoke('“ขยะไม่เดินไปเองครับ”'), 'ขยะไม่เดินไปเองครับ');
+  for (const bad of ['-', '', 'ถึงเวลาส่งงานแล้วนะครับ', 'อีก 2 ชั่วโมงครับ', 'บ่ายโมงแล้วครับ', 'ไปทวงเลยครับ', 'มึงอย่าลืม', 'AI ช่วยเตือนครับ',
+    'ส่งเลยครับ 😆😆', `ขอให้${'สนุก'.repeat(10)}ครับ`])
+    assert.equal(acceptReminderJoke(bad), null, bad);
   assert.deepEqual(parseReminderLines('1| แรกครับ\n2) สองครับ\nอื่นๆ', 3), ['แรกครับ', 'สองครับ', null]);
-  assert.deepEqual(parseReminderLines('6 โมงเย็นแล้วนะครับ', 1), ['6 โมงเย็นแล้วนะครับ']);
+  assert.deepEqual(parseReminderLines('ส่งเลยครับ', 1), ['ส่งเลยครับ']);
 });
 
 function fakeProvider(text: string, seen: ProviderRequest[]): Provider {
@@ -247,16 +251,16 @@ function fakeProvider(text: string, seen: ProviderRequest[]): Provider {
   };
 }
 
-test("one call for an account's jobs; a line that fails the checks gets the plain words", async () => {
+test("one call for an account's jobs: the plain line, then the joke; a joke that fails the checks leaves the plain line alone", async () => {
   const edit = { id: 'e', name: 'ตัดต่อคลิปรีวิวสินค้า', type: 'ตัดต่อ', remindAt: '2026-12-11', remindTime: '18:00', isPosted: false, postDate: '2026-12-11' };
   const seen: ProviderRequest[] = [];
   const written = await writeReminderLines([trip, edit], {
-    apiKey: 'test', provider: fakeProvider('1| ถึงเวลาไป “บินไปพิชชิ่งงานที่ญี่ปุ่น” แล้วนะครับ เที่ยวให้สนุกด้วยนะครับ\n2| อย่าลืมส่งนะครับ', seen),
+    apiKey: 'test', provider: fakeProvider('1| เดินทางปลอดภัยนะครับ ✈️\n2| เรนเดอร์ 2 รอบครับ', seen),
   });
   assert.equal(seen.length, 1);
   assert.doesNotMatch(seen[0].turns[0].text, /ลูกค้า ก|081|มด/);
-  assert.equal(written?.lines[0], 'ถึงเวลาไป “บินไปพิชชิ่งงานที่ญี่ปุ่น” แล้วนะครับ เที่ยวให้สนุกด้วยนะครับ');
-  assert.equal(written?.lines[1], null, 'no job name: the plain words instead');
+  assert.equal(written?.lines[0], 'ถึงเวลาส่งงานบินไปพิชชิ่งงานที่ญี่ปุ่นให้ลูกค้าแล้วนะครับ เดินทางปลอดภัยนะครับ ✈️');
+  assert.equal(written?.lines[1], null, 'a number in the joke: the plain line alone');
   assert.ok((written?.costUsd ?? 0) > 0 && (written?.costUsd ?? 1) < 0.001, 'well under ฿0.03');
   assert.equal(await writeReminderLines([trip], { apiKey: undefined }), null, 'no key, no call');
   const broken: Provider = { name: 'gemini', run: async () => { throw new Error('down'); } };
@@ -264,7 +268,7 @@ test("one call for an account's jobs; a line that fails the checks gets the plai
 });
 
 test("the sender uses เลขา's line, and the plain words when the writer has none", async () => {
-  const line = 'ถึงเวลาส่งงาน “งาน a” แล้วนะครับ ขอให้ลื่นไหลครับ';
+  const line = 'ถึงเวลาส่งงาน a ให้ลูกค้าแล้วนะครับ ขอให้ลื่นไหลครับ';
   const withWriter = deps({ due: [due('u1', 'a')], write: async jobs => ({ lines: jobs.map(() => line), costUsd: 0.0005 }) });
   const result = await sendJobReminders(withWriter.deps);
   assert.equal(result.written, 1);
@@ -273,7 +277,7 @@ test("the sender uses เลขา's line, and the plain words when the writer h
   assert.equal(result.requests, 4 + 1 + 1 + 2 + 1, 'the writer counts two requests');
   const failing = deps({ due: [due('u1', 'a')], write: async () => { throw new Error('down'); } });
   assert.equal((await sendJobReminders(failing.deps)).sent, 1);
-  assert.equal((failing.sent[0].messages[0] as { altText: string }).altText, 'คุณมด ถึงเวลาส่งงาน “งาน a” ให้ลูกค้าแล้วนะครับ');
+  assert.equal((failing.sent[0].messages[0] as { altText: string }).altText, 'คุณมด ถึงเวลาส่งงาน a ให้ลูกค้าแล้วนะครับ');
 });
 
 test("a reminder moved to another minute the same day is sent again (owner, 2026-12-11: \"มันแจ้งแค่รอบเดียว\")", async () => {
@@ -316,16 +320,12 @@ test('a reminder says what it is about: the work, the client\'s money, or the pe
   assert.deepEqual([reminderKindWords('deliver'), reminderKindWords('payment'), reminderKindWords('other', 'โทรหาลูกค้า'), reminderKindWords('other')],
     ['ส่งงาน', 'ลูกค้าชำระเงิน', 'โทรหาลูกค้า', 'เรื่องอื่น']);
   const job = { name: 'ตัดต่อคลิปรีวิวสินค้า', remindAt: '2026-12-11', remindTime: '10:00', isPosted: true, pending: 5000 };
-  assert.equal(plainReminderLine({ ...job, remindKind: 'payment' }), 'ถึงเวลาที่ลูกค้าต้องชำระค่างาน “ตัดต่อคลิปรีวิวสินค้า” แล้วนะครับ ยอดค้างรับ ฿5,000');
-  assert.equal(plainReminderLine({ ...job, remindKind: 'other', remindNote: 'อย่าลืมโทรหาลูกค้าด้วย' }), 'ถึงเวลาโทรหาลูกค้าแล้วนะครับ (งาน “ตัดต่อคลิปรีวิวสินค้า”)');
-  assert.equal(plainReminderLine({ ...job, remindKind: 'other' }), 'ถึงเวลาที่ให้เตือนงาน “ตัดต่อคลิปรีวิวสินค้า” แล้วนะครับ');
-  assert.equal(plainReminderLine({ ...job, isPosted: false, postDate: '2026-12-11', remindKind: 'deliver' }), 'ถึงเวลาส่งงาน “ตัดต่อคลิปรีวิวสินค้า” ให้ลูกค้าแล้วนะครับ');
-  // เลขา's writer is told what it is about; the person's own words may carry their numbers.
-  assert.match(writerFacts({ ...job, remindKind: 'payment' })!, /เรื่องที่ให้เตือน: ตามเงินจากลูกค้า/);
-  assert.match(writerFacts({ ...job, remindKind: 'other', remindNote: 'เตรียมกล้อง 2 ตัว' })!, /เรื่องที่ให้เตือน: เรื่องอื่น: เตรียมกล้อง 2 ตัว/);
-  const own = { ...job, remindKind: 'other', remindNote: 'เตรียมกล้อง 2 ตัว' };
-  assert.ok(acceptReminderLine('ถึงเวลาเตรียมกล้อง 2 ตัวสำหรับงาน ตัดต่อคลิปรีวิวสินค้า แล้วนะครับ', own));
-  assert.equal(acceptReminderLine('ถึงเวลาเตรียมกล้อง 3 ตัวสำหรับงาน ตัดต่อคลิปรีวิวสินค้า แล้วนะครับ', own), null);
+  assert.equal(plainReminderLine({ ...job, remindKind: 'payment' }), 'ถึงเวลาตามเงินค่างานตัดต่อคลิปรีวิวสินค้าแล้วนะครับ ยอดค้างรับ ฿5,000');
+  assert.equal(plainReminderLine({ ...job, remindKind: 'other', remindNote: 'อย่าลืมโทรหาลูกค้าด้วย' }), 'ถึงเวลาโทรหาลูกค้าแล้วนะครับ');
+  assert.equal(plainReminderLine({ ...job, remindKind: 'other' }), 'ถึงเวลางานตัดต่อคลิปรีวิวสินค้าแล้วนะครับ');
+  assert.equal(plainReminderLine({ ...job, isPosted: false, postDate: '2026-12-11', remindKind: 'deliver' }), 'ถึงเวลาส่งงานตัดต่อคลิปรีวิวสินค้าให้ลูกค้าแล้วนะครับ');
+  // เลขา's writer is shown the line itself, the person's own words in it.
+  assert.match(writerFacts({ ...job, remindKind: 'other', remindNote: 'เตรียมกล้อง 2 ตัว' })!, /ข้อความหลัก: ถึงเวลาเตรียมกล้อง 2 ตัวแล้วนะครับ/);
 });
 
 test('each kind has its own LINE buttons: ส่งแล้ว for the work, ได้รับแล้ว for the money (the next installment), none for the rest', () => {
@@ -358,6 +358,10 @@ test('เลขา sets what a reminder is about on the card, keeps it with the 
   await edit({ remind_date: '2026-12-13', remind_time: '15:30' });
   assert.equal(f.saved.at(-1)!.record?.remindKind, 'deliver');
   assert.match(errorOf(await edit({ remind_date: '2026-12-13', remind_time: '15:30', remind_kind: 'lunch' })), /deliver, payment หรือ other/);
+  // "other" with nothing said is refused: the words are what the reminder says (owner, 2026-12-11).
+  const before = f.saved.length;
+  assert.match(errorOf(await edit({ remind_date: '2026-12-13', remind_time: '15:30', remind_kind: 'other' })), /remind_note/);
+  assert.equal(f.saved.length, before, 'no card');
   // Only the kind, on a job whose reminder is already timed.
   const timed = fixture({ jobs: [] });
   const first = (timed.context.user.jobs as unknown as Record<string, unknown>[])[0];

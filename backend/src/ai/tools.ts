@@ -148,7 +148,7 @@ const MEMORY_TOOLS: ToolSpec[] = [
 ];
 /** What a timed reminder is about (shared/jobReminders.ts REMINDER_KINDS). */
 const REMIND_KIND_PARAMETER = { type: 'string', enum: ['deliver', 'payment', 'other'], description: 'What the timed reminder is about: deliver = send the work (เตือนส่งงาน), payment = the client paying / follow up the money (เตือนลูกค้าชำระ, ตามเงิน), other = something else in the user\'s words (give remind_note). Leave out when the user did not say: not delivered means deliver, delivered with money owed means payment' };
-const REMIND_NOTE_PARAMETER = str('For remind_kind other: what to remind, in the user\'s own short words ("โทรหาลูกค้า", "เตรียมกล้อง"), at most 80 characters');
+const REMIND_NOTE_PARAMETER = str('Required for remind_kind other: the thing to do, in the user\'s own short words without อย่าลืม/เตือน ("โทรหาลูกค้า", "เตรียมกล้อง"), at most 80 characters. The reminder then says "ถึงเวลา<these words>แล้วนะครับ"');
 
 const ACTION_TOOLS: ToolSpec[] = [
   { name: 'propose_add_job', description: 'Prepare a new job for the user to confirm, with the same details as the job form in the app. Pass what the message clearly implies (who paid is the client; money already received means paid today; no withholding mentioned means 0; fully paid means delivered today) and tell the user those assumptions; never invent an amount or a name. Money in that is not pay for work (a parent or friend transferring money, a gift, a refund, bank interest) is recorded with this tool too, never refused: type "รายรับอื่น", client = who gave it (or "ไม่ระบุ"), paid on the day said, delivered that day, wht_rate 0. If something needed is still missing the tool answers ok:false with `missing`, and you ask the user for all of it in one short message. Nothing is saved until the user confirms the card.', parameters: obj({
@@ -450,6 +450,8 @@ async function applyJobReminder(args: Record<string, unknown>, record: Record<st
     const before = String(record.remindKind ?? '');
     record.remindKind = kind;
     record.remindNote = kind === 'other' ? (note || (typeof record.remindNote === 'string' ? record.remindNote : '') || null) : null;
+    // "other" with nothing said made the reminder "ถึงเวลาที่ให้เตือนงาน…" (owner, 2026-12-11): the words are what it says.
+    if (asked === 'other' && !record.remindNote) return 'เตือนเรื่องอื่นต้องมี remind_note: สิ่งที่ผู้ใช้ให้เตือน เป็นคำของเขาสั้นๆ เช่น "โทรหาลูกค้า" ถ้าไม่ได้บอกให้ถามก่อน ถ้าเตือนส่งงานใช้ deliver ถ้าเตือนลูกค้าชำระเงินใช้ payment';
     if (args.remind_time !== undefined || asked !== null || note || before !== kind) {
       changes.push({ label: 'เตือนเรื่อง', value: reminderKindWords(kind, record.remindNote as string | null) });
     }
