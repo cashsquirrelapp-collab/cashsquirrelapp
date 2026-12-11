@@ -145,6 +145,6 @@ test('the features: the chat stage first, the documents as the app\'s own A4 she
   await expect(docs.locator('.da4-page')).toHaveCount(3);
   await expect(docs).toContainText('QT-2569-001');
   await expect(docs.locator('.gl-doc > img')).toHaveCount(0);
-  // the page reads only who is signed in and the signup total
-  expect(api.filter(call => call !== 'GET /api/auth' && call !== 'GET /api/public-stats')).toEqual([]);
+  // the page reads only who is signed in, the signup total and the owner's banners for the website
+  expect(api.filter(call => call !== 'GET /api/auth' && call !== 'GET /api/public-stats' && call !== 'GET /api/popup-banners')).toEqual([]);
 });

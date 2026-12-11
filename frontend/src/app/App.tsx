@@ -2,6 +2,8 @@ import { trialEndsAt as trialEndsOn } from '../../../shared/trial';
 import { CardPaymentModal, PreparingCardModal } from '../features/billing/CardPaymentModal';
 import type { AssistantTransport } from '../features/assistant/assistantApi';
 import { safeAssistantPath } from '../features/assistant/assistantNavigation';
+import { LandingPopups } from '../features/popups/LandingPopups';
+import { popupPlanOf, type PopupViewer } from '../../../shared/popupBanners';
 import type { LineInboxApi } from '../features/assistant/lineInbox';
 import type { ChatHandoff } from '../features/assistant/chatHandoff';
 import { rememberLineContinue } from '../features/assistant/lineContinue';
@@ -58,6 +60,7 @@ const MemberArrival = lazy(() => import('../features/assistant/MemberArrival'));
 const ProGuide = lazy(() => import('../features/assistant/ProGuide'));
 const LineKvBanner = lazy(() => import('../features/notifications/LineKvBanner'));
 const BroadcastPrompt = lazy(() => import('../features/broadcast/BroadcastPrompt'));
+const PopupBanners = lazy(() => import('../features/popups/PopupBanners'));
 const SetupWheel = lazy(() => import('../features/setup/SetupWheel'));
 const WelcomeOnboarding = lazy(() => import('../features/onboarding/WelcomeOnboarding'));
 import type { OnboardingResult } from '../features/onboarding/WelcomeOnboarding';
@@ -3595,6 +3598,8 @@ export default function App() {
   // own not on Pro, on the overview once it has settled and nothing else is open; once per load of the app (✕ closes it until the
   // next refresh). Automated browsers never get it unless ?kv=auto (the weekly rule) or ?kv=pro (now) asks.
   const [proKvOpen, setProKvOpen] = useState(false);
+  // แบนเนอร์/โฆษณา the owner made (features/popups, owner 2026-12-11): open, so nothing else opens over it.
+  const [popupOpen, setPopupOpen] = useState(false);
   const kvParamRef = useRef<string | null | undefined>(undefined);
   // Owner, 2026-12-06: "แบนเนอร์เวลากด refresh ทุกครั้งสำหรับคนที่ยังไม่ได้เชื่อม LINE มันก็จะขึ้นมาทุกครั้ง": no weekly wait any
   // more. Every load of the app (a refresh, a new visit) shows it once to an account with no LINE; ✕ closes it until the next load.
@@ -3603,7 +3608,8 @@ export default function App() {
   // Since 2026-12-06 the weekly poster invites an account with no LINE connected to connect it, whatever its plan (owner:
   // "ชวนทุกคนเชื่อมไลน์ก่อน"); the Pro poster with its old price is gone (LineKvBanner.tsx). The names below are kept.
   const proKvEligible = Boolean(session?.user?.id) && !session?.isGuest && !notifSettings.lineUserId && isPhaseOneFeatureAvailable('line', fullFeatureAccess) && !financeGroupId && cloudSyncStatus === 'synced'
-    && loadedFinanceOwner === financeOwner && !termsWaiting && !onboardingFirst && !onboardingEdit && !birthOpen && !dialog.isOpen && !isProPromoOpen && !isImportOpen && activeTab === 'dashboard';
+    && loadedFinanceOwner === financeOwner && !termsWaiting && !onboardingFirst && !onboardingEdit && !birthOpen && !dialog.isOpen && !isProPromoOpen && !isImportOpen && activeTab === 'dashboard'
+    && !popupOpen;
   useEffect(() => {
     if (!proKvEligible || proKvOpen || !session?.user?.id) return;
     const param = kvParamRef.current;
@@ -3619,6 +3625,12 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [proKvEligible, proKvOpen, session?.user?.id]);
   useEffect(() => { if (notifSettings.lineUserId && proKvOpen) setProKvOpen(false); }, [notifSettings.lineUserId, proKvOpen]);
+  // The LINE poster keeps its turn: an owner's banner waits until it has been shown and closed on this load.
+  const kvWaiting = proKvEligible && !kvShownRef.current && !(navigator.webdriver && kvParamRef.current !== 'auto' && kvParamRef.current !== 'pro');
+  const popupViewer: PopupViewer | null = session?.user?.id && !session.isGuest ? {
+    plan: popupPlanOf({ trial: isInFreeTrial, paidTier: isPaidActive ? (subscription!.plan === 'admin_grant' ? 'pro' : paidTierOfPlan(subscription!.plan)) : null }),
+    lineLinked: Boolean(notifSettings.lineUserId), createdAt: session.user.created_at ?? null,
+  } : null;
 
   if (MotionStudy && pathname === '/motion-study') return <Suspense fallback={null}><MotionStudy /></Suspense>;
   if (pathname === '/connect-sheets') return loadingSession
@@ -3673,7 +3685,7 @@ export default function App() {
   if (!session) {
     const rootSegments = pathname.split('/').filter(Boolean);
     if (rootSegments.length === 0) {
-      return <LandingPage onNavigate={(path) => navigatePath(path)} />;
+      return <><LandingPage onNavigate={(path) => navigatePath(path)} /><LandingPopups onNavigate={path => { window.location.assign(path); }} /></>;
     }
     return (
       <>
@@ -4438,7 +4450,19 @@ export default function App() {
           <Suspense fallback={null}>
             <BroadcastPrompt key={session.user.id} accountId={session.user.id}
               ready={accountLoaded && !termsWaiting && !onboardingFirst && !onboardingEdit && !birthOpen && !dialog.isOpen && !proKvOpen && !isImportOpen
-                && !isProPromoOpen && !accountSwitcherOpen && !isMobileMenuOpen} />
+                && !isProPromoOpen && !accountSwitcherOpen && !isMobileMenuOpen && !popupOpen} />
+          </Suspense>
+        )}
+        {/* The owner's banners (owner, 2026-12-11): the same quiet moment as the team's message, never on the plans and payment page. */}
+        {session && !session.isGuest && !financeGroupId && popupViewer && (
+          <Suspense fallback={null}>
+            <PopupBanners key={session.user.id} place="app" viewer={popupViewer} onOpenChange={setPopupOpen}
+              ready={accountLoaded && !termsWaiting && !onboardingFirst && !onboardingEdit && !birthOpen && !dialog.isOpen && !proKvOpen && !kvWaiting && !isImportOpen
+                && !isProPromoOpen && !accountSwitcherOpen && !isMobileMenuOpen && activeTab !== 'plans'}
+              onNavigate={path => {
+                if (assistantWorkspaceSlug && safeAssistantPath(path, { accountId: session.user.id, workspaceSlug: assistantWorkspaceSlug, fullFeatureAccess }, true)) navigateAssistant(path);
+                else window.location.assign(path);
+              }} />
           </Suspense>
         )}
         {proKvOpen && (

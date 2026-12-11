@@ -721,6 +721,24 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
   it is open), asks again when an app left open comes back on screen, and the admin page opens it as a preview
   (ดูหน้าต่างจริง) because an admin account is never shown its own message.
 
+### Admin: แบนเนอร์/โฆษณา (owner, 2026-12-11: "แนบรูปภาพแล้วก็ขึ้นได้เลย แล้วกำหนดได้เลยว่าจะขึ้นอะไรยังไงกี่วัน หรือสำหรับยูเซอร์คนไหน")
+- The owner only (the same rule as ส่งทาง LINE): a tab after ส่งข้อความถึงผู้ใช้ on computers and iPads, a tool in ข้อความ on
+  the phone admin page. Data: `shared/popupBanners.ts`, the list in the owner's private state, the picture shrunk in the
+  browser (`groups/popupPicture.ts`, ≤1280 px, about 450 KB) and served from `/api/popup-banners?picture=` (same site).
+- The form (`groups/AdminPopupBanners.tsx`) beside the real card on a dim stage (under it on phones): picture, optional
+  title / text / button words + link (an app page such as /plans, or https:// in a new tab), แสดงที่ ในแอป / หน้าเว็บไซต์ /
+  ทั้งสองที่ as chips, start and end in Thai time with 1/3/7/14/30-day chips, ความถี่ ครั้งเดียวต่อคน / วันละครั้ง /
+  ทุกครั้งที่เปิด, who sees it in the app (plan chips Free / ทดลองใช้ฟรี / Plus / Pro, LINE, account age) and ความสำคัญ.
+  ดูหน้าต่างจริง opens the real window. Below, every banner: picture, status chip with its words, place, dates, audience,
+  and devices that saw it / tapped / closed it; แก้ไข, หยุดชั่วคราว / แสดงต่อ, ดูหน้าต่างจริง, ลบ.
+- The window people see (`popups/PopupBanners.tsx`): one centred card on every device (phones too, not the sheet), the
+  picture on top at its own shape, the title, the text and one orange button; ✕ is a dark round button on the picture's
+  corner; the scrim, Esc and ✕ close it. The card is as wide as fits the screen's width and height (at most 420 px).
+  One banner at a time (highest priority, then newest). In the app it waits like the team's message (welcome questions,
+  guides, the LINE poster first, any open window) and never opens on แพ็กเกจ; on the website it comes 2.5 s after the
+  page has loaded, as its own download. Never on sign-in, the client page /q/ or LINE forms. The cookie banner steps
+  aside while it is open.
+
 ### Admin: ผู้ใช้ประจำ (owner, 2026-11-10: "ดูได้หน่อยว่าใครแม่งกลับมาใช้ซ้ำบ่อยเป็นอีเมลอะไรชื่ออะไร ... เผื่อแบบบางทีกูส่งข้อมูลส่งอีเมลไปทางอีเมลของคนคนนั้นได้ จะได้เห็นตัวตนด้วยว่าเขาใช้เขาเป็นคนประเภทไหนใช้อะไรมากที่สุด")
 
 - The owner only (emails): a tab after ผู้ใช้งาน on computers and iPads, a tool on the phone admin page. Team admins never

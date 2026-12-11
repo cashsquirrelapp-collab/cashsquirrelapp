@@ -43,6 +43,7 @@ const policies: Record<string, { group: string; limit: number }> = {
   'recover-account': { group: 'reset', limit: 10 },
   'feedback-public': { group: 'feedback-public', limit: 10 },
   'public-stats': { group: 'public-stats', limit: 30 },
+  'popup-banners': { group: 'popup-banners', limit: 60 },
   'line-session': { group: 'line-session', limit: 20 },
   'line-signup': { group: 'line-signup', limit: 10 },
   'line-handoff': { group: 'line-handoff', limit: 20 },
@@ -66,6 +67,8 @@ export async function ingressLimit(req: VercelRequest, route: string): Promise<v
   // The landing's signup total is a kept number read by every visitor: its limit stays in memory, so reading it never
   // reaches the database (owner, 2026-10-29: the cached total keeps visitors off the database).
   if (route === 'public-stats') return;
+  // The banners showing and their pictures (handlers/popup-banners.ts) are read by every visitor too, and kept the same way.
+  if (route === 'popup-banners' && ['GET', 'HEAD'].includes(req.method || '')) return;
   if (configured || process.env.NODE_ENV === 'production') {
     await rateLimit('ingress-global', policy.group, policy.group.includes('webhook') ? 3000 : 6000, 60);
     await rateLimit(`ingress-${policy.group}`, identity, policy.limit, 60);

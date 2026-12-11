@@ -141,6 +141,9 @@ export const common: Record<string, string> = {
   'ไม่พบข้อมูล': 'No data found',
   'ไม่พบงานที่ค้นหา': 'No matching jobs',
   'ไม่ระบุลูกค้า': 'No client',
+  // The owner's banners (features/popups/PopupBanners.tsx).
+  'ประกาศจากทีมกระรอก': 'News from the Krarok team',
+  'รูปแบนเนอร์จะแสดงตรงนี้': 'The banner picture shows here',
   // The team's message to everyone (features/broadcast/BroadcastPrompt.tsx).
   'ข้อความจากทีมกระรอก': 'A message from the Krarok team',
   'ส่งคำตอบไม่สำเร็จ กรุณาลองใหม่': 'Could not send your answer. Please try again.',

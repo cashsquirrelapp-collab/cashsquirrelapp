@@ -5,6 +5,7 @@ import { LanguageProvider, useLanguage } from '../i18n/LanguageContext';
 import { CookieConsent } from '../components/consent/CookieConsent';
 import LandingPage from '../features/marketing/LandingPage';
 import { FullPageLoader } from '../components/ui/FullPageLoader';
+import { LandingPopups } from '../features/popups/LandingPopups';
 import { useDelayedLoader } from '../hooks/useDelayedLoader';
 import { hideSplash } from './splash';
 
@@ -42,7 +43,8 @@ function Root({ onLanding, session }: Start) {
   const slowCheck = useDelayedLoader(mode === 'checking');
   if (mode === 'app') return <Suspense fallback={null}><App /></Suspense>;
   if (mode === 'checking') return slowCheck ? <FullPageLoader /> : null;
-  return <LandingPage onNavigate={path => { window.location.assign(path); }} />;
+  // The owner's banners for the website (owner, 2026-12-11), a while after the page has loaded.
+  return <><LandingPage onNavigate={path => { window.location.assign(path); }} /><LandingPopups onNavigate={path => { window.location.assign(path); }} /></>;
 }
 
 export function start({ onLanding, session }: Start): void {

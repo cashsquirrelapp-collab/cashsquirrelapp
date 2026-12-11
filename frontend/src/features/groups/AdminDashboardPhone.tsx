@@ -20,18 +20,19 @@ const GroupsTab = lazy(() => import('./GroupsTab'));
 const AdminFeedbackInbox = lazy(() => import('../feedback/AdminFeedbackInbox'));
 const AdminActivity = lazy(() => import('./AdminActivity'));
 const AdminBroadcast = lazy(() => import('./AdminBroadcast'));
+const AdminPopupBanners = lazy(() => import('./AdminPopupBanners'));
 const AdminTeamTokens = lazy(() => import('./AdminTeamTokens'));
 const AdminRegulars = lazy(() => import('./AdminRegulars'));
 const AdminLineActivity = lazy(() => import('./AdminLineActivity'));
 import AdminOnboarding from './AdminOnboarding';
 import { sendLineSamplesToMe } from './lineSamples';
 
-type Page = 'payments' | 'accounts' | 'features' | 'onboarding' | 'feedback' | 'users' | 'groups' | 'activity' | 'line' | 'regulars' | 'broadcast' | 'team';
+type Page = 'payments' | 'accounts' | 'features' | 'onboarding' | 'feedback' | 'users' | 'groups' | 'activity' | 'line' | 'regulars' | 'broadcast' | 'banners' | 'team';
 /** The menu in the same groups as on computers (owner, 2026-12-08: "จัดข้อมูลหลังบ้านดีๆ ... ตรงไหนที่มันสามารถอยู่รวมกันได้ก็ให้มันอยู่"). */
 type ToolGroup = 'users' | 'money' | 'messages' | 'accounts';
 /** The owner's pages alone (owner, 2026-11-04): money, account rights and tokens, every team and its members. */
-const OWNER_PAGES: Page[] = ['payments', 'users', 'groups', 'team', 'regulars'];
-const LINKED_PAGES: Page[] = ['feedback', 'broadcast', 'activity', 'line'];
+const OWNER_PAGES: Page[] = ['payments', 'users', 'groups', 'team', 'regulars', 'banners'];
+const LINKED_PAGES: Page[] = ['feedback', 'broadcast', 'activity', 'line', 'banners'];
 type Copy = (th: string, en: string) => string;
 
 const baht = (minor: number) => formatCurrency(minor / 100);
@@ -326,6 +327,16 @@ export default function AdminDashboardPhone({
         </Suspense>
       </>
     );
+  } else if (page === 'banners' && isOwner) {
+    // แบนเนอร์/โฆษณา (owner, 2026-12-11): the owner's picture windows for the app and the website.
+    body = (
+      <>
+        <MobilePageHero key="banners" title={copy('แบนเนอร์/โฆษณา', 'Banners and ads')} {...back} />
+        <Suspense fallback={<SkeletonBlock className="mt-3 h-48 w-full rounded-2xl" />}>
+          <AdminPopupBanners userId={userId} triggerConfirm={triggerConfirm} language={language} mobile />
+        </Suspense>
+      </>
+    );
   } else if (page === 'team' && isOwner) {
     // The owner's tools (2026-11-04): admin rights for the team and tokens by UID.
     body = (
@@ -369,6 +380,7 @@ export default function AdminDashboardPhone({
       { key: 'line', group: 'users', icon: 'chat', title: copy('ผู้ใช้ LINE', 'LINE users'), sub: copy('ใครใช้ใน LINE บ้าง พิมพ์กี่ข้อความ หายไปนานแค่ไหน', 'Who uses LINE, how much they type, who has gone quiet') },
       { key: 'regulars', group: 'users', icon: 'users', title: copy('ผู้ใช้ประจำ', 'Regulars'), sub: copy('ใครกลับมาใช้บ่อย อีเมล เป็นใคร ใช้อะไรมากที่สุด', 'Who comes back, their email, who they are, what they use'), needsData: true },
       { key: 'broadcast', group: 'messages', icon: 'bell', title: copy('ส่งข้อความถึงผู้ใช้', 'Message everyone'), sub: copy('ข้อความขึ้นบนหน้าจอทุกคน พร้อมคะแนนและคำตอบ', 'A message on everyone’s screen, with scores and answers') },
+      { key: 'banners', group: 'messages', icon: 'grid', title: copy('แบนเนอร์/โฆษณา', 'Banners and ads'), sub: copy('รูปขึ้นเป็นหน้าต่างเมื่อเปิดแอปหรือเว็บไซต์', 'A picture window when the app or website opens') },
       { key: 'feedback', group: 'messages', icon: 'chat', title: copy('ข้อความจากผู้ใช้', 'User feedback'), sub: feedbackWaiting ? copy(`รอตอบ ${feedbackWaiting} เรื่อง · อ่านและตอบได้ที่นี่`, `${feedbackWaiting} waiting · read and answer here`) : copy('อ่านและตอบเรื่องที่ผู้ใช้ส่งมา', 'Read and answer what users sent') },
       { key: 'team', group: 'accounts', icon: 'coins', title: copy('ทีมงานและโทเคน', 'Team and tokens'), sub: copy('ให้สิทธิ์แอดมิน · แจกโทเคนตาม UID', 'Admin rights · give tokens by UID') },
       { key: 'users', group: 'accounts', icon: 'shield', title: copy('จัดการผู้ใช้', 'Manage users'), sub: copy('สิทธิ์แอดมิน · ให้หรือยกเลิก Pro', 'Admin roles · grant or revoke Pro') },

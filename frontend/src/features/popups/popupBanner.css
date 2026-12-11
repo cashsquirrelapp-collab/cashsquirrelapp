@@ -1,0 +1,52 @@
+/* แบนเนอร์/โฆษณา (PopupBanners.tsx): one centred card on every device, the owner's picture on top, words and one button
+   under it. The card is as wide as fits both the screen's width and its height (the picture keeps its own shape). */
+.pop-layer { position: fixed; inset: 0; z-index: 230; display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top, 0px)) 16px max(16px, env(safe-area-inset-bottom, 0px)); }
+.pop-scrim { position: absolute; inset: 0; background: rgba(28, 25, 23, 0.55); }
+.pop-box { position: relative; outline: none; }
+
+.pop-card {
+  --pop-text-room: 0px;
+  position: relative; display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box;
+  width: min(420px, calc(100vw - 32px), calc((100dvh - 64px - var(--pop-text-room)) * var(--pop-ratio, 1)));
+  min-width: min(240px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; border-radius: 20px; background: #FFFFFF; color: #1C1917;
+  box-shadow: 0 24px 60px -20px rgba(28, 25, 23, 0.45);
+}
+.pop-card.has-text { --pop-text-room: 200px; }
+.pop-picture { position: relative; flex-shrink: 0; width: 100%; background: #F5F4F2; }
+.pop-picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pop-picture-link { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.pop-picture-empty { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; text-align: center; font-size: 13px; line-height: 1.5; color: #7D7772; }
+.pop-text { flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; padding: 16px 18px 18px; }
+.pop-title { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.pop-body { margin: 0; font-size: 15px; font-weight: 400; line-height: 1.55; color: #44403C; white-space: pre-line; overflow-wrap: anywhere; }
+.pop-cta {
+  display: flex; align-items: center; justify-content: center; min-height: 46px; margin-top: 6px; padding: 10px 16px; border: 0;
+  border-radius: 10px; background: #E65F2B; font: inherit; font-size: 16px; font-weight: 600; line-height: 1.45; color: #FFFFFF;
+  text-align: center; overflow-wrap: anywhere; cursor: pointer;
+}
+.pop-cta:hover { background: #D8551F; }
+.pop-cta:focus-visible, .pop-close:focus-visible { outline: 3px solid rgba(230, 95, 43, 0.45); outline-offset: 2px; }
+.pop-close {
+  position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 34px; height: 34px; padding: 0;
+  border: 0; border-radius: 50%; background: rgba(28, 25, 23, 0.62); color: #FFFFFF; cursor: pointer;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.pop-close:hover { background: rgba(28, 25, 23, 0.78); }
+
+/* The admin page's preview: drawn in its column, never wider than a phone. */
+.pop-card.is-preview { width: min(100%, 360px); min-width: 0; box-shadow: 0 12px 32px rgba(28, 25, 23, 0.12); border: 1px solid #E5E3DF; }
+
+.dark .pop-card { background: #1B1C20; color: #F5F5F4; }
+.dark .pop-card.is-preview { border-color: #34353A; }
+.dark .pop-picture { background: #26272B; }
+.dark .pop-body { color: #D6D3D1; }
+
+/* The cookie banner steps aside while the window is open, and comes back after it. */
+body[data-popup-open] .ck-banner { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .pop-scrim { animation: pop-fade 0.18s ease-out both; }
+  .pop-box { animation: pop-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
+}
+@keyframes pop-fade { from { opacity: 0; } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } }

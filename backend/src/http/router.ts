@@ -46,6 +46,7 @@ import vaultFile from '../handlers/vault-file.js';
 import feedback from '../handlers/feedback.js';
 import feedbackPublic from '../handlers/feedback-public.js';
 import publicStats from '../handlers/public-stats.js';
+import popupBanners from '../handlers/popup-banners.js';
 import assistant from '../handlers/assistant.js';
 import adminActivity from '../handlers/admin-activity.js';
 import broadcast from '../handlers/broadcast.js';
@@ -65,9 +66,10 @@ import jobReminders from '../handlers/send-job-reminders.js';
 const routes:Record<string,Handler>={auth,data,groups,profile,account,billing,'recover-account':recoverAccount,'close-expired-accounts':closeExpiredAccounts,'admin-users':adminUsers,'admin-analytics':adminAnalytics,'confirm-email':confirmEmail,'usage-analytics':usageAnalytics,vault,'vault-upload':vaultUpload,'vault-file':vaultFile,'download-report':download,'line-session':lineSession,'liff-config':liffConfig,'liff-submit':liffSubmit,'line-link-code':lineLink,'line-signup':lineSignup,'line-handoff':lineHandoff,'line-webhook':lineWebhook,notify,'password-reset-email':reset,'password-reset-line':reset,'send-monthly-report':report,'send-overdue-digest':digest,'send-admin-profit-report':adminProfitReport,'advance-card-renewals':advanceCardRenewals,'setup-line-richmenu':setup,'stripe-webhook':stripe};
 /** The largest JSON body each route takes; most need very little. quote-approval carries the client's drawn signature
  * (a PNG up to QUOTE_SIGNATURE_MAX characters; 16 KB refused real signatures on 2026-11-22). line-broadcast may carry
- * the owner's pictures for LINE (up to four JPEGs of 1 MB each, as base64). */
+ * the owner's pictures for LINE (up to four JPEGs of 1 MB each, as base64), and popup-banners the picture of a banner (one
+ * JPEG up to 1 MB). */
 export function bodyLimit(route: string): number {
-  return route==='data'?4*1024*1024:route==='notify'?128*1024:route==='assistant'?12*1024*1024:route==='feedback-public'?3*1024*1024:route==='liff-submit'?1536*1024:route==='line-broadcast'?6*1024*1024:route==='google'?2560*1024:route==='quote-approval'?300*1024:16*1024;
+  return route==='data'?4*1024*1024:route==='notify'?128*1024:route==='assistant'?12*1024*1024:route==='feedback-public'?3*1024*1024:route==='liff-submit'||route==='popup-banners'?1536*1024:route==='line-broadcast'?6*1024*1024:route==='google'?2560*1024:route==='quote-approval'?300*1024:16*1024;
 }
 const rawRoutes=new Set(['stripe-webhook','line-webhook','vault-upload']);
 routes.feedback = feedback;
@@ -91,6 +93,8 @@ routes['send-filing-reminder'] = filingReminder;
 routes['admin-activity'] = adminActivity;
 routes.broadcast = broadcast;
 routes['line-broadcast'] = lineBroadcast;
+// แบนเนอร์/โฆษณา (owner, 2026-12-11): the window that opens with the app or the website; the owner makes them.
+routes['popup-banners'] = popupBanners;
 // What the account has agreed to (owner, 2026-11-05): the terms, เลขากระรอก, LINE.
 routes.consent = consent;
 // Facebook ads: an account made or a plan paid, told to Meta once checked (shared/ads.ts, owner 2026-12-09).
@@ -122,7 +126,7 @@ export function routeHandler(route:string):Handler {
    try{req.body=raw.length?JSON.parse(raw.toString()):{};}catch{throw new HttpError(400,'Invalid JSON');}
   }
   await handler(req,res);
- },{csrf:['push','line-session','line-signup','line-handoff','auth','data','groups','profile','account','billing','recover-account','admin-users','admin-analytics','admin-stripe-finance','admin-payment-readiness','admin-profit-live','admin-ai-credit','admin-activity','broadcast','line-broadcast','usage-analytics','line-link-code','password-reset-email','password-reset-line','notify','vault','vault-upload','feedback','feedback-public','assistant','consent','ads-event','signup-source','labs','google','account-email','line-login'].includes(route)});
+ },{csrf:['push','line-session','line-signup','line-handoff','auth','data','groups','profile','account','billing','recover-account','admin-users','admin-analytics','admin-stripe-finance','admin-payment-readiness','admin-profit-live','admin-ai-credit','admin-activity','broadcast','line-broadcast','popup-banners','usage-analytics','line-link-code','password-reset-email','password-reset-line','notify','vault','vault-upload','feedback','feedback-public','assistant','consent','ads-event','signup-source','labs','google','account-email','line-login'].includes(route)});
 }
 export default withGuard(async(req:VercelRequest,res:VercelResponse)=>{
  const route=req.query.route;

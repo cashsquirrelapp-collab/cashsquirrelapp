@@ -1156,7 +1156,7 @@ test('landing: the hero says what the app does and opens LINE at once; the page 
  await expect(pricing).toContainText(formatBaht(plusPriceParts('month').price));
  await expect(pricing).toContainText('ราคายังไม่รวมค่าธรรมเนียมชำระเงิน');
  await expect(pricing).not.toContainText('฿149');
- expect(api.filter(a=>a!=='GET /api/auth'&&a!=='GET /api/public-stats')).toEqual([]); // the page reads no account data and writes nothing (the signup total is only a number)
+ expect(api.filter(a=>a!=='GET /api/auth'&&a!=='GET /api/public-stats'&&a!=='GET /api/popup-banners')).toEqual([]); // the page reads no account data and writes nothing (the signup total is only a number; the owner's banners are public)
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.locator('.cl-bar').getByRole('link',{name:'เข้าสู่ระบบ'}).click();
  await expect(page).toHaveURL(/\/login$/);
