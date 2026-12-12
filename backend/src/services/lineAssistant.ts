@@ -27,7 +27,7 @@ import { activeSlipIncome, incomeAnswer, SLIP_INCOME_KEY } from '../ai/slipIncom
 import { answerExpenseQuestion, answerJobQuestion, essentialExpenseQuestion, essentialJobQuestion, expenseQuestionMessage, jobNameOf, jobQuestionMessage, prefillJob, thaiDayText, type ExpenseQuestion, type JobQuestion, type QuestionContext } from './lineJobQuestions.js';
 import { explicitLineAiText, LINE_JOB_EXAMPLES } from './lineEntryRouting.js';
 import { isActiveLineDraft, lineDraftResolution } from './lineDraftState.js';
-import { buildLineFeatureShortcut, isLineWhtShortcut, lineShortcutArea } from './lineFeatureShortcuts.js';
+import { REMINDER_ASK_TEXT, buildLineFeatureShortcut, isLineReminderShortcut, isLineWhtShortcut, lineShortcutArea } from './lineFeatureShortcuts.js';
 import { documentPictureMessage } from './lineDocumentPicture.js';
 import { applyDocumentFollowUp, buildDocumentCreatedCard, buildDocumentDraftCard, buildDocumentLinkMessages, withClientLink, buildLineDocumentRecord, clearDocumentDraft, documentIdFor, documentMissing, isActiveDocumentDraft, loadDocumentAccount, newDocumentDraft, parseDocumentCommand, parseLineDocumentCreate, saveDocumentDraft, saveLineDocument, type LineDocumentDraft, type StoredDocumentDraft } from './lineDocumentDraft.js';
 import { lineAreaOpen, NOT_OPEN_TEXT } from './lineLaunch.js';
@@ -1731,6 +1731,9 @@ async function handleAssistantMessageInner(
     catch { console.error('LINE WHT metadata unavailable'); }
   }
   const shortcut = buildLineFeatureShortcut(trimmed, user.jobs || [], new Date(), { vaultFiles, vaultOpen });
+  if (shortcut && isLineReminderShortcut(trimmed)) {
+    try { await saveChatHistory(user, trimmed, REMINDER_ASK_TEXT); } catch { console.error('line-assistant: chat history not saved'); }
+  }
   if (shortcut) return shortcut;
 
   if (QUICK_ACTIONS[trimmed]) {

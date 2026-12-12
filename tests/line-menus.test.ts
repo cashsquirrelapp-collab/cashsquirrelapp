@@ -57,7 +57,7 @@ function fakeLine(over: { claim?: string; imageFails?: boolean; menus?: { richMe
 
 beforeEach(() => clearLineMenuCache());
 
-test('members\' menu (2026-12-04t): บันทึก · ส่งสลิป · แชทกับเลขากระรอก · รอรับเงิน · เปิดแอป · ออกเอกสาร · ติดต่อซัพพอร์ต · ดูแพ็กเกจ, the same for every linked chat', () => {
+test('members\' menu (2026-12-13): บันทึก · ตั้งแจ้งเตือน · ดูแพ็กเกจ · รอรับเงิน · เปิดแอป · ออกเอกสาร · ติดต่อซัพพอร์ต · ดูแพ็กเกจ, the same for every linked chat', () => {
   // Owner, 2026-12-03: a tile opens its function straight away; only รอรับเงิน and สรุปเดือนนี้ send a message that is answered.
   // เลขากระรอก is new: the full chat in the app.
   const liff = (path: string) => `https://liff.line.me/${LIFF}?openPath=${encodeURIComponent(path)}`;
@@ -66,15 +66,15 @@ test('members\' menu (2026-12-04t): บันทึก · ส่งสลิป 
   assert.deepEqual(everyone.areas, admin.areas, 'one set of tiles for every linked chat');
   assert.deepEqual(everyone.areas.map(area => area.action), [
     { type: 'uri', label: 'บันทึก', uri: `https://liff.line.me/${LIFF}?form=job` },
-    { type: 'uri', label: 'ส่งสลิป', uri: liff('/assistant?attach=slips') },
-    { type: 'uri', label: 'แชทกับเลขากระรอก', uri: liff('/assistant') },
+    { type: 'message', label: 'ตั้งแจ้งเตือน', text: 'ตั้งแจ้งเตือน' },
+    { type: 'message', label: 'ดูแพ็กเกจ', text: 'ดูแพ็กเกจ' },
     { type: 'message', label: 'รอรับเงิน', text: 'รอรับเงิน' },
     { type: 'uri', label: 'เปิดแอป', uri: liff('/app') },
     { type: 'uri', label: 'ออกเอกสาร', uri: liff('/invoice?hint=new') },
     // Owner, 2026-12-04: ติดต่อซัพพอร์ต replaces สรุปเดือนนี้ (the support LINE account once set, the chat card until then),
     // and the plans are answered in the chat (their buttons open the website).
     supportLineUrl() ? { type: 'uri', label: 'ติดต่อซัพพอร์ต', uri: supportLineUrl() } : { type: 'message', label: 'ติดต่อซัพพอร์ต', text: 'ติดต่อซัพพอร์ต' },
-    { type: 'message', label: 'ดูแพ็กเกจ', text: 'ดูแพ็กเกจ' },
+    { type: 'uri', label: 'ปฏิทิน', uri: liff('/calendar') },
   ]);
   // The tiles cover the picture exactly, where the picture draws them.
   assert.deepEqual(everyone.areas.map(area => [area.bounds.x, area.bounds.y, area.bounds.width, area.bounds.height]), [
@@ -86,7 +86,7 @@ test('members\' menu (2026-12-04t): บันทึก · ส่งสลิป 
 });
 
 test('the members\' picture (scripts/line-menu/render-members.mjs) is a 2500x1686 JPEG under LINE\'s 1 MB limit', () => {
-  for (const name of ['richmenu-members-2026-12-09.jpg', 'richmenu-members-xmas-2026-12-09.jpg']) {
+  for (const name of ['richmenu-members-2026-12-13.jpg', 'richmenu-members-xmas-2026-12-13.jpg']) {
     const image = readFileSync(new URL(`../frontend/public/line/${name}`, import.meta.url));
     assert.deepEqual([...image.subarray(0, 3)], [0xff, 0xd8, 0xff]);
     assert.ok(image.length < 1_000_000);
@@ -103,7 +103,7 @@ test('publishing: both menus once, the 5-tile one becomes the default, then noth
   assert.ok(ids);
   assert.deepEqual(line.calls.filter(call => call === 'POST richmenu').length, 2);
   // The Christmas picture while the app's theme is on (1–27 December 2026), the plain one otherwise.
-  const picture = menuSeason() ? '/line/richmenu-members-xmas-2026-12-09.jpg' : '/line/richmenu-members-2026-12-09.jpg';
+  const picture = menuSeason() ? '/line/richmenu-members-xmas-2026-12-13.jpg' : '/line/richmenu-members-2026-12-13.jpg';
   assert.deepEqual(line.images, [picture, picture]);
   assert.equal(line.defaultMenu(), vaultOpen ? ids!.admin : ids!.everyone);
   assert.equal(line.done.length, 1);
@@ -235,4 +235,13 @@ test('the support LINE link: a basic ID becomes the LINE add-friend link, anythi
   assert.equal(supportLineUrl('@krarok-support'), 'https://line.me/R/ti/p/%40krarok-support');
   assert.equal(supportLineUrl('krarok'), 'https://line.me/R/ti/p/%40krarok');
   for (const bad of ['', ' ', '@a', 'https://evil.example', '@x y', '@'.padEnd(50, 'a')]) assert.equal(supportLineUrl(bad), null, bad);
+});
+
+// Owner, 2026-12-13: the ตั้งแจ้งเตือน tile is answered by rules (no model, ฿0) with what to say next.
+test('the ตั้งแจ้งเตือน tile asks what, when and what time, by rules', async () => {
+  const { buildLineFeatureShortcut, isLineReminderShortcut, REMINDER_ASK_TEXT } = await import('../backend/src/services/lineFeatureShortcuts');
+  assert.deepEqual(buildLineFeatureShortcut('ตั้งแจ้งเตือน', []), { type: 'text', text: REMINDER_ASK_TEXT });
+  assert.equal(isLineReminderShortcut('ตั้งเตือน'), true);
+  assert.equal(isLineReminderShortcut('แจ้งเตือนกูด้วย'), false, 'a sentence still goes to เลขา');
+  assert.match(REMINDER_ASK_TEXT, /เรื่องอะไร วันไหน กี่โมง/);
 });

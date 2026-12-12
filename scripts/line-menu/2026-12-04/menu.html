@@ -9,6 +9,9 @@ body{width:2500px;height:1686px;position:relative;overflow:hidden;background:url
 .chat .ring{position:absolute;left:-110px;top:50%;transform:translateY(-50%);width:520px;height:520px;border-radius:50%;background:#633825}
 .chat img.m{position:relative;height:500px;margin:34px 0 0 -8px;flex-shrink:0}
 .chat .txt{position:relative;margin-left:8px}
+.chat .ph{position:relative;width:500px;height:526px;overflow:hidden;flex-shrink:0;-webkit-mask-image:linear-gradient(to right,#000 78%,transparent);mask-image:linear-gradient(to right,#000 78%,transparent)}
+.chat .ph img{height:560px;margin:-14px 0 0 -160px}
+.pill.gold2{background:#F3C14B;letter-spacing:.14em;font-weight:700}
 .pill{display:inline-block;background:#FFD166;color:#4E2A1C;font:600 28px/1.45 'Prompt';padding:3px 22px;border-radius:999px}
 .chat h2{font:700 74px/1.18 'Prompt';margin-top:12px;letter-spacing:-.005em}
 .chat p{font:500 31px/1.45 'Prompt';color:#F5D9C8;margin-top:8px}
@@ -48,7 +51,8 @@ body{width:2500px;height:1686px;position:relative;overflow:hidden;background:url
 .slipt p{font:600 40px/1.45 'Prompt';color:#FFE2CC;margin-top:8px}
 .slipt .go{background:#FFF3E6;color:#C24A16;margin-top:22px;font-size:34px;padding:14px 30px}
 .slipt .go path{stroke:#C24A16}
-.slipt img{filter:drop-shadow(0 10px 18px rgba(80,30,10,.25))}
+.slipt img,.slipt svg.clock{filter:drop-shadow(0 10px 18px rgba(80,30,10,.25));flex-shrink:0}
+.slipt h2{font-size:104px}
 /* 2026-12-04 (owner: "ปุ่มเมนูมีแบบช่องติดต่อซัพพอร์ตด้วย"): สรุปเดือนนี้'s tile split in two, ติดต่อซัพพอร์ต under it; then (same day: "เอาปุ่มสรุป...ออก ... เอาติดต่อซัพพอร์ตมาแทน") support takes the whole tile. */
 .mini{position:absolute;left:1469px;width:489px;height:248px;border-radius:32px;display:flex;align-items:center;gap:20px;padding:0 24px 0 30px;color:#4A2B1D}
 .mini img,.mini svg{flex-shrink:0}
@@ -63,23 +67,22 @@ body.xmas .x{display:block}
 body.xmas .chat img.m{height:520px;margin:20px 0 0 -4px}
 </style>
 <div class="cover"></div>
-<div class="chat"><span class="ring"></span><img class="m" id="mascot" src="mascot-crop.png">
-  <div class="txt"><span class="pill">แนะนำ</span><h2>แชทกับ<br>เลขากระรอก</h2><p>ถาม สั่งงาน ส่งสลิปทีละหลายใบ</p>
-    <span class="go"><svg width="40" height="40" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>เปิดแชท</span></div></div>
+<!-- 2026-12-13 (owner: "ปุ่มแชทกับเลขากระรอกขอเป็นปุ่มแพ็กเกจ ... ใช้ในนี้ก็ได้"): the plans take the chat tile, with the
+     official Pro picture; ส่งสลิป became ตั้งแจ้งเตือน, and the small plans tile became ปฏิทิน. -->
+<div class="chat"><div class="ph"><img src="../../../frontend/public/line/plan-hero-pro-v1.jpg" alt=""></div>
+  <div class="txt"><span class="pill gold2">PRO</span><h2>ดูแพ็กเกจ</h2><p>Free · Plus · Pro เทียบกันได้เลย</p>
+    <span class="go">ดูราคา</span></div></div>
 <div class="coverl"></div>
 <div class="card"><span class="cut"></span>
 <div class="half rec"><span class="ring"></span><div class="note" id="note"></div>
   <div class="txt"><h2>บันทึก</h2><p>จดงาน · รายรับ · รายจ่าย</p></div>
   <span class="plus"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16" stroke="#C24A16" stroke-width="3" stroke-linecap="round"/></svg></span></div>
-<div class="half slipt"><img src="slip.png" style="height:330px"><div><h2>ส่งสลิป</h2><p>ส่งทีละหลายใบ เลขาบันทึกให้</p>
-  <span class="go"><svg width="34" height="34" viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3v12H4z M12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>เลือกรูปสลิป</span></div></div></div>
+<div class="half slipt"><svg class="clock" width="300" height="300" viewBox="0 0 120 120"><circle cx="60" cy="60" r="58" fill="#F3B27A"/><circle cx="60" cy="60" r="31" fill="none" stroke="#4E2A1C" stroke-width="7"/><path d="M60 42 V60 L73 68" fill="none" stroke="#4E2A1C" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><div><h2>ตั้งแจ้งเตือน</h2><p>บอกวัน เวลา เลขาทักเตือนใน LINE</p>
+  <span class="go"><svg width="34" height="34" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z M10 20.5a2 2 0 0 0 4 0" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>ตั้งเตือน</span></div></div></div>
 <div class="wide" style="left:17px;background:#FFE9DC"><img src="../../../frontend/public/brand/home-v2/home-icon.svg" style="width:216px;height:216px;border-radius:48px;box-shadow:0 3px 6px rgba(120,48,18,.16),0 16px 30px rgba(120,48,18,.24)"><div><h2>เปิดแอป</h2><p>ดูภาพรวมทั้งหมด</p></div></div>
 <div class="wide" style="left:743px;background:#FBE4D6"><img src="doc.png" style="height:220px"><div><h2>ออกเอกสาร</h2><p>ใบเสนอราคา · ใบแจ้งหนี้</p></div></div>
 <div class="tile" style="left:1469px;width:489px;background:#FFF1E8"><svg class="icon" style="top:70px" width="230" height="230" viewBox="0 0 48 48" fill="none" stroke="#A4532F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 27v-4a15 15 0 0 1 30 0v4"/><rect x="6" y="26" width="8" height="12" rx="3" fill="#E65F2B" stroke="#E65F2B"/><rect x="34" y="26" width="8" height="12" rx="3" fill="#E65F2B" stroke="#E65F2B"/><path d="M38 38c0 4-4 6-10 6h-3"/><circle cx="23" cy="44" r="2.2" fill="#A4532F" stroke="none"/></svg><h2 style="font-size:50px">ติดต่อซัพพอร์ต</h2><p>แชทกับทีมงานใน LINE</p></div>
-<div class="tile pro" style="left:1994px;width:488px">
-  <img class="hero" src="../../../frontend/public/line/plan-hero-pro-v1.jpg" alt="">
-  <div class="band"><span class="gold">PRO</span><h2>ดูแพ็กเกจ</h2></div>
-</div>
+<div class="tile" style="left:1994px;width:488px;background:#FBE4D6"><svg class="icon" style="top:72px" width="220" height="220" viewBox="0 0 48 48" fill="none" stroke="#A4532F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="10" width="34" height="31" rx="5"/><path d="M7 19h34" /><path d="M16 6v8M32 6v8"/><rect x="14" y="25" width="7" height="6" rx="1.5" fill="#E65F2B" stroke="#E65F2B"/><path d="M27 28h7M14 35h20"/></svg><h2>ปฏิทิน</h2><p>นัด · วันส่งงาน</p></div>
 
 <img class="x snow" src="season/snowcap.svg" style="left:1489px;top:571px;width:973px">
 <img class="x snow" src="season/snowcap.svg" style="left:37px;top:1132px;width:650px"><img class="x snow" src="season/snowcap.svg" style="left:763px;top:1132px;width:650px">
@@ -90,5 +93,5 @@ body.xmas .chat img.m{height:520px;margin:20px 0 0 -4px}
 <img class="x" src="season/gift-red.svg" style="position:absolute;left:1180px;top:930px;width:150px;z-index:3"><img class="x" src="season/gift-gold.svg" style="position:absolute;left:1310px;top:975px;width:112px;z-index:3">
 <img class="x" src="season/holly.svg" style="position:absolute;left:2330px;top:455px;width:130px;z-index:4">
 <script>
-  if (location.search.includes('xmas')) { document.body.classList.add('xmas'); document.getElementById('mascot').src = 'mascot-xmas-crop.png'; }
+  if (location.search.includes('xmas')) document.body.classList.add('xmas');
 </script>

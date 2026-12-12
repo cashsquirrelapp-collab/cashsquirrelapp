@@ -14,7 +14,7 @@ export interface LineFeatureContext {
 }
 
 const normalize = (text: string) => text.normalize('NFKC').trim().replace(/\s+/g, '').toLocaleLowerCase();
-const commands: Record<string, 'vault' | 'wht50' | 'extras' | 'help' | 'invoice' | 'calendar' | 'upload' | 'record' | 'slip' | 'plans' | 'support'> = {
+const commands: Record<string, 'vault' | 'wht50' | 'extras' | 'help' | 'invoice' | 'calendar' | 'upload' | 'record' | 'slip' | 'plans' | 'support' | 'reminder'> = {
   คลังเอกสาร: 'vault', เอกสารของฉัน: 'vault',
   '50ทวิ': 'wht50', ใบ50ทวิ: 'wht50', ติดตาม50ทวิ: 'wht50',
   เมนูเพิ่มเติม: 'extras', เมนูอื่นๆ: 'extras',
@@ -25,6 +25,8 @@ const commands: Record<string, 'vault' | 'wht50' | 'extras' | 'help' | 'invoice'
   // The LINE menu's บันทึก and ส่งสลิป tiles (owner, 2026-11-14; lineRichMenus.ts 2026-11-14m).
   บันทึก: 'record', บันทึกรายการ: 'record',
   ส่งสลิป: 'slip', 'ส่งสลิป/ใบเสร็จ': 'slip', ส่งใบเสร็จ: 'slip',
+  // The LINE menu's ตั้งแจ้งเตือน tile (owner, 2026-12-13: "เปลี่ยนปุ่มส่งสลิปกลายเป็นปุ่มตั้งแจ้งเตือน").
+  ตั้งแจ้งเตือน: 'reminder', ตั้งเตือน: 'reminder', แจ้งเตือน: 'reminder', ตั้งการแจ้งเตือน: 'reminder',
   // The LINE menu's ติดต่อซัพพอร์ต tile (owner, 2026-12-04: "ช่องติดต่อซัพพอร์ตด้วยเวลาจะแจ้งปัญหา").
   ติดต่อซัพพอร์ต: 'support', ซัพพอร์ต: 'support', ติดต่อทีมงาน: 'support', ติดต่อเรา: 'support', ติดต่อแอดมิน: 'support',
   แจ้งปัญหา: 'support', แจ้งปัญหาการใช้งาน: 'support', ติดต่อ: 'support',
@@ -72,6 +74,11 @@ const commandOf = (text: string) => (Object.prototype.hasOwnProperty.call(comman
 
 const message = (label: string, text: string) => ({ type: 'action' as const, action: { type: 'message' as const, label, text } });
 
+/** What ตั้งแจ้งเตือน answers, by rules (no model): what to say next. Kept in the chat history, so the next message ("พรุ่งนี้
+ *  10 โมง ประชุมลูกค้า") goes to the route that saves it (routingPolicy.ts, a question about something to save). */
+export const REMINDER_ASK_TEXT = 'จะให้เลขาเตือนเรื่องอะไร วันไหน กี่โมงครับ พิมพ์บอกได้เลย เช่น “พรุ่งนี้ 10 โมง ประชุมลูกค้า” ถ้าไม่บอกเวลา เลขาตั้ง 10:00 น. ไว้ก่อน';
+export const isLineReminderShortcut = (text: string) => commandOf(text) === 'reminder';
+
 export function isLineFeatureShortcut(text: string): boolean {
   return commandOf(text) !== undefined;
 }
@@ -115,6 +122,7 @@ export function buildLineFeatureShortcut(
   if (!command) return null;
   // The Pro poster, then the plans side by side (owner, 2026-11-16).
   if (command === 'plans') return buildLineUpgradeMessages('menu', now);
+  if (command === 'reminder') return { type: 'text', text: REMINDER_ASK_TEXT };
   // ติดต่อซัพพอร์ต: the support LINE account when it is set (shared/support.ts), else the แจ้งปัญหา page, where the team answers
   // in the same thread (features/feedback).
   if (command === 'support') {
