@@ -1,3 +1,4 @@
+import { callsSoFar } from '../security/callCount.js';
 import { AI_BRAIN, FULL_FOR_RECORDS, type BrainTier } from '../../../shared/aiBrain.js';
 import { randomUUID } from 'node:crypto';
 import type { AssistantProgress } from '../../../shared/assistantProgress.js';
@@ -180,6 +181,11 @@ const LASTING = /^(?:propose_|remember$|forget_memory$)/;
 /** Words that say a change was made or a reminder will come: never true of an answer from the conversation route. */
 const CLAIMS_DONE = /(?:ลง(?:ปฏิทิน|นัด)|ตั้ง(?:เตือน|เวลาเตือน)|จดนัด|จัดลง|เพิ่มนัด)[^\n]{0,30}?(?:แล้ว|เรียบร้อย)|บันทึก(?:ให้)?(?:แล้ว|เรียบร้อย)|จะ[^\n]{0,20}?เตือน(?:ให้|คุณ|นะ)|(?:เตือน|แจ้ง)ให้(?:แล้ว|เรียบร้อย)|การ์ด[^\n]{0,40}?(?:ไว้ให้|ให้แล้ว|เรียบร้อย)|(?:เตรียม|ทำ)[^\n]{0,30}?ไว้ให้(?:แล้ว)?|จัดการ(?:ให้)?(?:เรียบร้อย)?แล้ว|นี่ไง\s*การ์ด/;
 export const claimsDone = (text: string) => CLAIMS_DONE.test(text.normalize('NFC'));
+/** Workers Free cuts a run off at 50 outside calls, and then nothing is sent at all (owner, 2026-12-13: "พอใช้น้องเยอะๆ ...
+ *  เงียบหรือหายไปเลย"). Past this many, no further model round or second attempt starts: what is ready is answered, and
+ *  the save, the sheet hand-off and LINE's reply still have room. Outside counted work (tests, Node) it never stops. */
+export const CALL_STOP = 34;
+const nearCallLimit = () => (callsSoFar() ?? 0) >= CALL_STOP;
 /** Told to the action model when its answer said a card was ready or something saved, and no tool ran. */
 export const NO_CARD_YET = 'SYSTEM CHECK: your last draft told the user a card was ready or something was saved or set, but no tool was called, so nothing exists and the user sees no card. Earlier assistant lines in the history that say a card is ready are wrong in the same way. Call the right propose_ tool now in this turn (a day with no pay is propose_add_appointment; a job with pay is propose_add_job), then answer in one short line. Never say a card exists unless a tool made it in this answer.';
 
@@ -645,7 +651,7 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
       previous = usage;
       const next = costUsd(name, model, { ...last, cachedInputTokens: last.cachedInputTokens + (last.cacheWriteTokens || 0), cacheWriteTokens: 0, cacheWrite1hTokens: 0 });
       const now = costSplit(name, model, usage);
-      return billableBefore() + now.billable + next > ceilingUsd || actualBefore() + now.actual + next > (config.requestCostLimitUsd ?? 0.3);
+      return billableBefore() + now.billable + next > ceilingUsd || actualBefore() + now.actual + next > (config.requestCostLimitUsd ?? 0.3) || nearCallLimit();
     };
     progress({ kind: 'model', route, round: modelRounds++, files: sentFiles.length, web });
     let result: ProviderResult;
@@ -719,7 +725,7 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
   // The conversation route has no tool that saves (owner, 2026-12-13: "ลงปฏิทินเรียบร้อย ... อันนี้คือคำโกหก น้องไม่ได้ลงจริงๆ"):
   // when its answer says something was saved, set, put on the calendar or will be reminded, the action model takes the
   // message once, with every tool, instead of that answer reaching the person.
-  if (firstRoute === 'chat' && !handedOff && !decision.asking && !cards.some(card => card.kind === 'confirm') && claimsDone(result.text) && !signal.aborted) {
+  if (firstRoute === 'chat' && !handedOff && !decision.asking && !cards.some(card => card.kind === 'confirm') && claimsDone(result.text) && !signal.aborted && !nearCallLimit()) {
     handedOff = true;
     escalations.push('claimed_done');
     result = await attempt('action', request.text);
@@ -727,7 +733,7 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
   // The action route can say the same with no tool called (owner, 2026-12-13, a LINE screenshot: "เตรียมการ์ดนัดหมายไว้ให้
   // แล้ว" twice and no card; "บั๊กอีกแล้วไม่ขึ้นการ์ดแจ้งเตือนให้"): once more, told plainly that nothing exists yet, on the
   // smart model when it is there, so the card is really made in this turn.
-  if ((firstRoute === 'action' || handedOff) && !decision.asking && !cards.length && claimsDone(result.text) && !signal.aborted) {
+  if ((firstRoute === 'action' || handedOff) && !decision.asking && !cards.length && claimsDone(result.text) && !signal.aborted && !nearCallLimit()) {
     escalations.push('claimed_done_action');
     handedOff = true;
     if (!smart && smartReady && !soft) smart = config.smartModel;
@@ -738,12 +744,12 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
   if (policy === 'v1') {
     // The light model sometimes ends with no text and no card. While time is left, the smart model answers once more
     // instead of the user seeing "ตอนนี้ยังตอบไม่ได้".
-    if (!result.text.trim() && !cards.length && !result.stoppedAt && !smart && smartReady && !soft && !signal.aborted) {
+    if (!result.text.trim() && !cards.length && !result.stoppedAt && !smart && smartReady && !soft && !signal.aborted && !nearCallLimit()) {
       escalations.push('empty_answer');
       smart = config.smartModel;
       result = await attempt(lastRoute, again);
     }
-  } else if (!cards.length && !smart && smartReady && !soft && !fallback && !brainLimited && !(brain?.tier === 'free' && !recordsWork) && !escalations.length && !lasting && !signal.aborted && billableBefore() < ceilingUsd / 2) {
+  } else if (!cards.length && !smart && smartReady && !soft && !fallback && !brainLimited && !(brain?.tier === 'free' && !recordsWork) && !escalations.length && !lasting && !signal.aborted && !nearCallLimit() && billableBefore() < ceilingUsd / 2) {
     // One step up at most, only when the light model could not finish and left nothing behind: no answer, stuck in
     // tool calls, or its change kept failing the tool's checks. If Sonnet then fails, the light answer stands.
     const reason = !result.text.trim() && !result.stoppedAt ? 'empty_answer'
