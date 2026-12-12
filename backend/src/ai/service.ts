@@ -20,7 +20,9 @@ import { guessCategory } from './guessCategory.js';
 import { allExpenseCategories } from '../../../shared/expenseCategory.js';
 import { featureNavigation } from './navigation.js';
 import type { LabFeatureId } from '../../../shared/labs.js';
-import { SAVE_AT_ONCE, autoSaveCards, autoSaveText, wantsSaveNow } from './autoSave.js';
+import { MONEY_AT_ONCE, SAVE_AT_ONCE, autoSaveCards, autoSaveText, enoughToSave, moneySavedText, recordsMoney, wantsSaveNow } from './autoSave.js';
+import { recordRef } from './crossChannel.js';
+import { SLIP_CHECK_LABEL } from './slipCheck.js';
 import type { PromptSlots } from './prompt.js';
 import { applyCardEdit, cardForStoredProposal, cardValue, createToolbox, EDITABLE_FIELDS, type MemoryStore, type Proposal, type ProposalStore } from './tools.js';
 import { learnedPairs, learnFromConfirmed, mergePairs, pairFromCardEdit, type CorrectionDomain, type LearnPair } from './learning.js';
@@ -38,7 +40,7 @@ import type { Invoice } from '../../../shared/types.js';
 import type { EntryBatch } from './batchEntries.js';
 import { activeEntryBatch, ENTRY_BATCH_KEY, entryTurn, mayBeEntryTurn, openJobsOf } from './batchTurn.js';
 import { isTalkMode, learnTalk, readLearned, talkInstruction, talkModeRequest, talkModeSetReply, type TalkLearned, type TalkMode } from '../../../shared/talkStyle.js';
-import { choiceGroupOf } from './choices.js';
+import { choiceGroupOf, isChoiceCard } from './choices.js';
 import { activeSlipIncome, answerSlipIncome, askIncomeText, SLIP_INCOME_KEY, type PendingSlipIncome } from './slipIncomeAnswer.js';
 import { MEMORY_LIMIT, overLimit, replacedMemory, selectMemories, type MemoryKind, type MemoryRow } from './memory.js';
 
@@ -407,6 +409,8 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   const started = Date.now();
   // The kind each card of this answer was prepared as, so what is being recorded is saved at once when the user says so.
   const preparedKinds = new Map<string, Proposal['kind']>();
+  // ...and its record, to tell money (saved at once, autoSave.ts) from the rest.
+  const preparedRecords = new Map<string, Record<string, unknown> | null>();
   const channel = input.channel === 'line' ? 'line' as const : 'app' as const;
   // This turn's files as counted (fileReads.ts): the count before, to give back if the read breaks, and the bills after.
   let fileTier: PlanTier | null = null;
@@ -431,6 +435,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     if (user.user_id !== userId) throw new HttpError(403, 'ข้อมูลบัญชีไม่ตรงกับผู้ใช้งาน', 'ai_account_mismatch');
     const proposals: ProposalStore = { save: proposal => {
       preparedKinds.set(proposal.id, proposal.kind);
+      preparedRecords.set(proposal.id, proposal.record ?? null);
       return db.saveProposal({ ...proposal, baseVersion: proposalBaseVersion(proposal, versions, absentRecords) });
     } };
     // One picture sent in LINE (owner, 2026-12-03: slips must be saved faster and for sure): read once into fixed fields,
@@ -727,6 +732,25 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   // "บันทึกให้หน่อย" (owner, 2026-10-28): the new jobs, money received and expenses this answer prepared are saved now,
   // through the same confirm as a tap, with every check it runs. A card that does not pass stays to confirm by hand.
   // Off since 2026-11-04 (SAVE_AT_ONCE): the cards wait for แก้ไข / บันทึกงาน, or a typed บันทึกทั้งหมด.
+  // Money in and out (owner, 2026-12-12: "บันทึกได้เลยไม่ต้องกดยืนยัน"), both channels: saved now through the same confirm as
+  // a tap; a card that is not sure, or fails a check, keeps its button. Files go the slip way (LINE: lineSlipSave.ts).
+  const asked = reply.cards?.some(card => card.kind === 'questions');
+  if (MONEY_AT_ONCE && reply.cards?.length && !asked && !turnFiles(input).length) {
+    const confirms = reply.cards.filter((card): card is Extract<AssistantCard, { kind: 'confirm' }> => card.kind === 'confirm');
+    const sure = confirms.filter(card => (!card.status || card.status === 'pending') && recordsMoney(preparedKinds.get(card.id), preparedRecords.get(card.id)) && !isChoiceCard(card) && enoughToSave(card)
+      && !card.changes.some(row => row.label === SLIP_CHECK_LABEL || row.label === 'สลิปซ้ำ'));
+    let saved = 0;
+    for (const card of sure) {
+      try {
+        const done = await confirmProposal(db, userId, card.id, { channel });
+        card.status = 'applied';
+        if (done.path) card.path = done.path;
+        card.saved = { kind: done.kind, ...(done.name ? { name: done.name } : {}), ...(done.client ? { client: done.client } : {}), ref: recordRef(done) };
+        saved += 1;
+      } catch { console.error('ai: money was not saved at once, its card stays'); }
+    }
+    if (saved) reply = { ...reply, text: moneySavedText(saved, confirms.filter(card => card.status !== 'applied').length) };
+  }
   if (SAVE_AT_ONCE && channel === 'app' && reply.cards?.length && wantsSaveNow(input.text, input.history)) {
     const { save, others } = autoSaveCards(reply.cards, preparedKinds);
     let saved = 0;

@@ -183,23 +183,32 @@ test('the daily safety cap stops every request for the day', async () => {
   await assert.rejects(handleMessage(fake.db, { config: config(), fetchImpl: geminiReplies(text('-')) }, USER, 'admin', { text: 'สวัสดี' }), rejectsWith(503, 'ai_daily_cap'));
 });
 
-test('a proposal records the version the AI read; confirm applies it once through the app save', async () => {
+test('money received is saved at once with the version the AI read, through the app save, once (owner, 2026-12-12: "บันทึกได้เลยไม่ต้องกดยืนยัน")', async () => {
   const fake = fakeDb();
   const reply = await handleMessage(fake.db, {
     config: config(),
     fetchImpl: geminiReplies(call('propose_record_payment', { job_id: 'job-logo', mode: 'full', date: '2026-10-24' }), text('เตรียมไว้แล้ว กดยืนยันบนการ์ดได้เลยครับ')),
   }, USER, 'pro', { text: 'งานโลโก้ได้เงินครบแล้ว' });
-  const card = reply.cards.find(item => item.kind === 'confirm') as { id: string };
+  const card = reply.cards.find(item => item.kind === 'confirm') as { id: string; status?: string; path?: string; saved?: Record<string, unknown> };
   assert.ok(card);
   assert.equal(fake.proposals.get(card.id)!.baseVersion, 7);
-  assert.equal(fake.applied.length, 0, 'nothing written before confirm');
-
-  const done = await confirmProposal(fake.db, USER, card.id);
-  assert.deepEqual(done, { status: 'applied', kind: 'record_payment', jobId: 'job-logo', path: '/jobs?job=job-logo', name: 'ออกแบบโลโก้', client: 'ร้านตัวอย่าง' });
+  assert.equal(card.status, 'applied', 'saved without a tap');
+  assert.equal(card.path, '/jobs?job=job-logo');
+  assert.deepEqual(card.saved, { kind: 'record_payment', name: 'ออกแบบโลโก้', client: 'ร้านตัวอย่าง', ref: 'job_id=job-logo' });
+  assert.equal(reply.text, 'บันทึกให้แล้วครับ ถ้าต้องแก้ไข กดที่การ์ดได้เลย', 'never says to press confirm');
   const [change] = fake.applied[0] as any[];
   assert.deepEqual([change.table, change.id, change.op, change.version, change.data.status, change.data.pending], ['cashflow_jobs', 'job-logo', 'set', 7, 'done', 0]);
   await assert.rejects(confirmProposal(fake.db, USER, card.id), rejectsWith(409, 'ai_proposal_gone'));
-  assert.equal(fake.applied.length, 1, 'a second tap applies nothing');
+  assert.equal(fake.applied.length, 1, 'a later tap applies nothing');
+});
+
+test('a new unpaid job still waits for its card; nothing is written before the tap', async () => {
+  const fake = fakeDb();
+  const reply = await handleMessage(fake.db, { config: config(), fetchImpl: geminiReplies(call('propose_add_job', { name: 'แปลเอกสาร', value: 4000, client: 'ลูกค้าตัวอย่าง', delivered: true, delivery_date: '2026-10-24', payment_status: 'unpaid', credit_term_days: 30, wht_rate: 0 }), text('เตรียมไว้แล้ว')) }, USER, 'pro', { text: 'เพิ่มงานแปลเอกสาร 4000' });
+  const card = reply.cards.find(item => item.kind === 'confirm') as { id: string; status?: string };
+  assert.notEqual(card.status, 'applied');
+  assert.equal(fake.applied.length, 0, 'nothing written before confirm');
+  assert.equal((await confirmProposal(fake.db, USER, card.id)).status, 'applied');
 });
 
 test('confirm: another account cannot apply it, a changed job is refused, a failed save can be retried', async () => {

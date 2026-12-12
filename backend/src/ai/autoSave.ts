@@ -1,4 +1,5 @@
 import type { ProposalKind } from './proposals.js';
+import { OTHER_INCOME_TYPE } from '../../../shared/jobTypes.js';
 import type { AssistantCard, ChatTurn } from './types.js';
 
 // Saving at once when the user says so (owner, 2026-10-28: "ถ้ากูพิมพ์ว่ามึงบันทึกให้หน่อยมันก็จะทำการบันทึกเลย ...
@@ -12,6 +13,36 @@ import type { AssistantCard, ChatTurn } from './types.js';
  *  user, who can change it with แก้ไข and save it with บันทึกงาน, or save every waiting card at once by typing
  *  บันทึกทั้งหมด (the typed go-ahead). The rules below stay, so turning this back on is one line. */
 export const SAVE_AT_ONCE = false;
+
+// Money in and out is saved at once (owner, 2026-12-12: "เวลาที่บันทึกรายรับรายจ่ายอะกูอยากให้แบบมันบันทึกได้เลยไม่ต้องกดยืนยัน
+// เพราะว่ามันจะหลายขั้นตอนเกินไป"), in the app's chat and in LINE: a new expense, money received on a job, and a new job that
+// came in already paid (or รายรับอื่น). The card is prepared with every check as before and saved through the same confirm
+// as the button; it then shows as saved with แก้ไข. A card that is not sure keeps its button: one of several jobs to pick
+// from, a slip the check flagged or recorded before, an amount or date left unknown, or a turn where เลขา still asks.
+// New unpaid jobs, edits, documents and deletes keep their card. A turn with files goes the slip way (lineSlipSave.ts).
+export const MONEY_AT_ONCE = true;
+export const MONEY_KINDS: ReadonlySet<ProposalKind> = new Set<ProposalKind>(['add_expense', 'record_payment', 'add_job']);
+
+/** The proposal records money in or out: an expense, a payment, or a new job already paid (or รายรับอื่น). */
+export function recordsMoney(kind: ProposalKind | undefined, record: Record<string, unknown> | null | undefined): boolean {
+  if (!kind || !MONEY_KINDS.has(kind)) return false;
+  if (kind !== 'add_job') return true;
+  return Number(record?.received) > 0 || record?.type === OTHER_INCOME_TYPE;
+}
+
+const UNKNOWN = /ไม่ทราบ|ไม่ระบุ|ไม่ชัด|อ่านไม่ออก|\?/;
+const MONEY_OR_DATE = /จำนวน|ยอด|มูลค่า|รับ|วันที่/;
+/** The card shows an amount in baht, and no amount or date on it is left unknown: otherwise the person is asked instead
+ *  of a guess being saved. (Cards name their rows differently by kind, so the rule reads values, not one label.) */
+export const enoughToSave = (card: { changes: { label: string; value?: string }[] }) =>
+  card.changes.some(row => /฿\s?[1-9][\d,]*(\.\d+)?|฿\s?0\.\d*[1-9]/.test(String(row.value ?? '')))
+  && !card.changes.some(row => MONEY_OR_DATE.test(row.label) && (!String(row.value ?? '').trim() || UNKNOWN.test(String(row.value))));
+
+/** What เลขา says after money was saved at once; each card opens its record to change it (แก้ไข in LINE). */
+export function moneySavedText(saved: number, waiting: number): string {
+  const head = saved === 1 ? 'บันทึกให้แล้วครับ' : `บันทึกให้แล้ว ${saved} รายการครับ`;
+  return [`${head} ถ้าต้องแก้ไข กดที่การ์ดได้เลย`, waiting ? 'ส่วนรายการอื่นยังรอให้กดยืนยันบนการ์ดครับ' : ''].filter(Boolean).join(' ');
+}
 
 /** Recording, saved at once when the user says so; everything else waits for one go-ahead. */
 export const AUTO_SAVE_KINDS: ReadonlySet<ProposalKind> = new Set<ProposalKind>(['add_job', 'record_payment', 'add_expense']);

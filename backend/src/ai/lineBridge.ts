@@ -15,7 +15,7 @@ import { confirmProposal, handleMessage, MESSAGE_RATE, thaiDay, usageStatus, typ
 import { assistantPlanForUserId, supabaseAssistantDb } from './supabaseDb.js';
 import type { AssistantCard, ChatFile, ChatTurn } from './types.js';
 import { attachFilesToRecords, attachFileToRecord, cardGroupOf, dropCardGroup, dropFilesOfCancelled, saveCardGroup, takeFileForProposal, takeFilesForProposals } from '../services/lineFileLinks.js';
-import { lineHistoryText, recordRef, savedMark, type ChannelTurn } from './crossChannel.js';
+import { lineHistoryText, lineSavedHistoryText, recordRef, savedMark, type ChannelTurn } from './crossChannel.js';
 import { notifyBillingIssues } from '../services/ownerAlerts.js';
 import { hasConsent } from '../repositories/consents.js';
 import { appOrigin } from '../config/env.js';
@@ -137,7 +137,10 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
     // The plans asked for in words only เลขา understood (owner, 2026-11-18, a screenshot: "มันขึ้นแบบนี้แทน", two "อัปเกรด Pro ·
     // เปิดหน้าในแอป" link cards under the answer): in LINE a link to the plans page becomes the Pro poster and the plan cards.
     const plansLink = reply.cards.some(isPlansLink);
-    const cards = plansLink ? reply.cards.filter(card => !isPlansLink(card)) : reply.cards;
+    // Money saved at once (autoSave.ts, owner 2026-12-12: "บันทึกได้เลยไม่ต้องกดยืนยัน"): each a done slip with แก้ไข, under the
+    // words; the rest of the answer as before.
+    const savedNow = reply.cards.filter((card): card is ConfirmCard => card.kind === 'confirm' && card.status === 'applied' && Boolean(card.saved));
+    const cards = reply.cards.filter(card => !isPlansLink(card) && !savedNow.includes(card as ConfirmCard));
     // What the question is about stands out in a list of records (the delivery date, the payment date or the amount).
     const focus = listFocus(text);
     let shaped = shapeLineReply(shown, cards, undefined, { focus });
@@ -151,16 +154,21 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
       } catch { console.error('line-assistant: the conversation was not kept for the app'); }
     }
     let messages = shaped.messages;
+    if (savedNow.length) {
+      const done = savedMoneyMessage(savedNow);
+      const lead = messages[0]?.type === 'text' ? 1 : 0;
+      messages = [...messages.slice(0, lead), done, ...messages.slice(lead)].slice(0, 5);
+    }
     // ยืนยันทั้งหมด (owner, 2026-11-15): several cards LINE shows in full get one card that confirms them all. It takes the
     // last place, before ทำต่อในแอป for analysis; cards LINE could not show in full go on in the app instead.
     // Cards to pick one of (a money-in slip's jobs, choices.ts) are never confirmed together.
-    const confirms = reply.cards.filter(card => card.kind === 'confirm' && !isChoiceCard(card));
+    const confirms = cards.filter(card => card.kind === 'confirm' && !isChoiceCard(card));
     if (!asking && confirms.length >= 2 && shaped.left === 0 && !shaped.oversized) {
       try {
         const groupId = `g${randomBytes(12).toString('hex')}`;
         await (deps.saveGroup ?? saveCardGroup)(user.user_id, groupId, { cards: confirms, files: 0 });
         const base = why === 'detail' ? shapeLineReply(shown, cards, undefined, { focus }).messages : messages;
-        messages = [...base.slice(0, 4), confirmAllMessage(groupId, confirms)];
+        messages = [...base.slice(0, 4), confirmAllMessage(groupId, confirms as ConfirmCard[])];
       } catch { console.error('line-assistant: the cards were not grouped'); }
     }
     // Asked for a table (owner, 2026-12-11: "ขอตารางค่าใช้จ่าย ... ส่ง Google Sheet ... ที่เป็นไฟล์ของเขา"): the answer stays,
@@ -191,8 +199,11 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
       } catch { console.error('line-assistant: the plans card was not added'); }
     }
     // LINE's short history keeps the questions and any card waiting, so a follow-up here or in the app knows them.
-    const proposalIds = reply.cards.flatMap(card => (card.kind === 'confirm' ? [card.id] : []));
-    return { messages, text: lineHistoryText(reply.text, reply.cards as ChannelTurn['cards']), ...(proposalIds.length ? { proposalIds } : {}), reply: { text: reply.text, cards: reply.cards, ...(reply.slipAsk ? { slipAsk: reply.slipAsk } : {}) }, ...(reply.notMoney ? { notMoney: true as const } : {}) };
+    const proposalIds = cards.flatMap(card => (card.kind === 'confirm' ? [card.id] : []));
+    const historyText = savedNow.length
+      ? lineSavedHistoryText(reply.text, cards as ChannelTurn['cards'], savedNow.map(card => ({ title: DONE[card.saved!.kind]?.title ?? 'บันทึกแล้ว', name: card.saved!.name, ref: card.saved!.ref })))
+      : lineHistoryText(reply.text, reply.cards as ChannelTurn['cards']);
+    return { messages, text: historyText, ...(proposalIds.length ? { proposalIds } : {}), reply: { text: reply.text, cards: reply.cards, ...(reply.slipAsk ? { slipAsk: reply.slipAsk } : {}) }, ...(reply.notMoney ? { notMoney: true as const } : {}) };
   } catch (error) {
     // Too slow this time: a plain line to send it again (a failed request costs no tokens).
     if (error instanceof HttpError && error.code === 'ai_provider') return { messages: [{ type: 'text', text: LINE_TOO_SLOW }], text: LINE_TOO_SLOW };
@@ -275,6 +286,31 @@ const DONE: Record<string, { title: string; character: 'working' | 'received' | 
   goal_deposit: { title: 'บันทึกเงินเข้าเป้าหมายแล้ว', character: 'working' },
   goal_withdraw: { title: 'บันทึกถอนจากเป้าหมายแล้ว', character: 'working' },
 };
+
+type ConfirmCard = Extract<AssistantCard, { kind: 'confirm' }>;
+const MONEY_WORDS = ['จำนวนเงิน', 'ยอดรับ', 'ยอดเงิน', 'มูลค่างาน', 'มูลค่า'];
+/** Money saved at once, said in LINE: one slim done slip per record (the slip a saved expense or income has everywhere), side
+ *  by side when several; แก้ไข opens it, and an expense also has ดูใบรับรองแทนใบเสร็จ. */
+export function savedMoneyMessage(saved: ConfirmCard[]): LineMessage {
+  const bubbles = saved.slice(0, 10).map(card => {
+    const kind: DoneKind = card.saved!.kind === 'add_expense' ? 'expense' : 'income';
+    const row = (...labels: string[]) => card.changes.find(item => labels.includes(item.label) && item.value && item.value !== '—')?.value;
+    const name = card.saved!.name || row('งาน', 'ชื่องาน', 'รายการ', 'ชื่อรายการ') || card.title;
+    const client = card.saved!.client && card.saved!.client !== 'ไม่ระบุ' ? card.saved!.client : null;
+    const message = lineDoneCard({
+      kind, status: DONE[card.saved!.kind]?.title ?? 'บันทึกแล้ว', altText: `${DONE[card.saved!.kind]?.title ?? 'บันทึกแล้ว'}: ${name}`,
+      rows: [{ name: client ? `${name} · ${client}` : name, lines: [
+        [row(...MONEY_WORDS), row('หมวดหมู่', 'หมวด')].filter(Boolean).join(' · '),
+        [row('วันที่', 'วันที่รับเงิน', 'วันที่จ่าย'), row('บัญชี', 'จ่ายจากบัญชี')].filter(Boolean).join(' · '),
+      ] }],
+      action: kind === 'expense' ? lineReceiptLink(card.path) : undefined,
+      footer: lineAppLink(card.path || (kind === 'expense' ? '/incomeExpense' : '/jobs'), 'แก้ไข'),
+    }) as Extract<LineMessage, { type: 'flex' }>;
+    return message;
+  });
+  if (bubbles.length === 1) return bubbles[0];
+  return { type: 'flex', altText: `บันทึกแล้ว ${saved.length} รายการ`, contents: { type: 'carousel', contents: bubbles.map(message => message.contents) } } as LineMessage;
+}
 
 /** The file links, replaceable for tests (lineFileLinks.ts). */
 export interface LineFileLinkDeps { take: typeof takeFileForProposal; attach: typeof attachFileToRecord; dropFiles?: typeof dropFilesOfCancelled; picture?: (userId: string, documentId: string) => Promise<LineMessage | null>;

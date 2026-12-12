@@ -24,13 +24,9 @@ import type { AssistantCard } from './types.js';
 // recorded before, and the card shows an amount and a date (enoughToSave). Anything less keeps its card and asks.
 export const SAVE_SLIPS_AT_ONCE = true;
 
-const UNKNOWN = /ไม่ทราบ|ไม่ระบุ|ไม่ชัด|อ่านไม่ออก|\?/;
-const MONEY_OR_DATE = /จำนวน|ยอด|มูลค่า|รับ|วันที่/;
-/** The card shows an amount in baht, and no amount or date on it is left unknown: otherwise the person is asked instead
- *  of a guess being saved. (Cards name their rows differently by kind, so the rule reads values, not one label.) */
-export const enoughToSave = (card: { changes: { label: string; value?: string }[] }) =>
-  card.changes.some(row => /฿\s?[1-9][\d,]*(\.\d+)?|฿\s?0\.\d*[1-9]/.test(String(row.value ?? '')))
-  && !card.changes.some(row => MONEY_OR_DATE.test(row.label) && (!String(row.value ?? '').trim() || UNKNOWN.test(String(row.value))));
+// The sureness rule is shared with money typed to เลขา (autoSave.ts).
+import { enoughToSave } from './autoSave.js';
+export { enoughToSave };
 
 export const SLIP_SAVE_KINDS: ReadonlySet<string> = new Set(['add_expense', 'record_payment', 'add_job']);
 
