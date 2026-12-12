@@ -102,12 +102,13 @@ test('offers: unrelated topics, a recent offer, a refusal, a request to stop and
   for (const text of ['แม่ป่วยเข้าโรงพยาบาล', 'เครียดเรื่องงานมาก', 'รู้สึกเหงา ๆ', 'ไม่อยากอยู่แล้ว']) assert.equal(offerState(text), 'sensitive', text);
   assert.match(offerLine('allowed'), /At most one short line/);
   assert.match(offerLine('sensitive'), /listen and support, no app offers and no money line/);
-  // Every other state still comes back to money (owner, 2026-11-15), without pushing an app task.
-  for (const state of ['unrelated', 'recent', 'declined', 'off'] as const) assert.match(offerLine(state), /money/, state);
+  // Owner, 2026-12-13: no state asks for a closing money line any more; the answer stops when it is answered.
+  for (const state of ['unrelated', 'recent', 'declined', 'off'] as const) assert.doesNotMatch(offerLine(state), /end with one line|comes back to money|money-minded/, state);
+  assert.match(offerLine('unrelated'), /one or two short sentences in character and stop/);
 });
 
 test('the prompt: a money guru that answers other topics briefly and ends on money, personality and adapting, money work exact', () => {
-  assert.equal(PROMPT_VERSION, 'secretary-v65');
+  assert.equal(PROMPT_VERSION, 'secretary-v66');
   for (const route of ['chat', 'action'] as const) {
     const prompt = buildSystemPrompt({ route, plan: 'pro', nowLocal: 'x', knowledge: '-', accountContext: '-', offer: offerLine('unrelated') });
     assert.doesNotMatch(prompt, /You are not a general chatbot/, 'the line that made เลขา refuse food talk is gone');
@@ -116,9 +117,9 @@ test('the prompt: a money guru that answers other topics briefly and ends on mon
     assert.match(prompt, /You are a money guru first/);
     assert.match(prompt, /are never refused, but get a short\s+answer/);
     assert.match(prompt, /at most three places or options and no\s+long list/);
-    assert.match(prompt, /end EVERY such reply \(other topics only; never a question about the user's own schedule, records or the app\)\s+with one short line that brings the talk back to money/);
+    assert.match(prompt, /A money angle \(owner, 2026-12-13[\s\S]*never as an extra line, question or invitation/);
     assert.match(prompt, /a fitness\s+place → the monthly membership fee/);
-    assert.match(prompt, /The money line is the last\s+line of the reply/);
+    assert.doesNotMatch(prompt, /The money line is the last/);
     assert.match(prompt, /Never end by offering more help on the other topic/);
     assert.match(prompt, /มีอะไรให้ไปหาเพิ่มไหม/);
     assert.match(prompt, /never invent prices you are not sure of/);
@@ -138,7 +139,7 @@ test('the prompt: a money guru that answers other topics briefly and ends on mon
     assert.match(prompt, /An offer states no amounts, job status or records/);
     assert.match(prompt, /Humour never changes a figure, a date, a status or a confirmation step/);
     assert.match(prompt, /สายด่วนสุขภาพจิต 1323/);
-    assert.match(prompt, /OFFER THIS TURN: none\. This message is not about the user's work or money: answer briefly, then end with one line that brings the talk back to money/);
+    assert.match(prompt, /OFFER THIS TURN: none\. This message is not about the user's work or money: answer it in one or two short sentences in character and stop/);
     // Still no provider names anywhere (confidentiality).
     assert.doesNotMatch(prompt, /gemini|claude|anthropic|openai|sonnet|gpt/i);
   }

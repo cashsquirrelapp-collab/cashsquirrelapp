@@ -26,7 +26,7 @@ import { accountContext, createToolbox, toolsFor, type MemoryStore, type Proposa
 import { emptyUsage, isTextFile, isVaultFileName, partialUsageOf, ProviderError, subtractUsage, turnFiles, withPartialUsage, type AssistantCard, type ChatFile, type ChatTurn, type Effort, type Provider, type ProviderName, type ProviderResult, type Route, type ToolCall, type ToolOutcome, type ToolSpec, type Usage, type WebSource } from './types.js';
 import type { VaultLoader } from './vaultQueries.js';
 import { offerLine, offerState } from './bridge.js';
-import { styleReply } from './replyStyle.js';
+import { dropInvitation, styleReply } from './replyStyle.js';
 import { accountingEnabled, autoOfficialLinks, selectAccountingReference } from './accounting/reference.js';
 import { OFFICIAL_LINKS } from './accounting/officialLinks.js';
 import { ACCOUNTING_TOOLS } from './accounting/tools.js';
@@ -769,7 +769,9 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
   // The pages a web answer cites, under it (owner, 2026-11-01: "แปะลิงก์อ้างอิงช่วงท้าย"): the provider's own citations only.
   const sources = decision.web && config.webSearchMaxUses > 0 && finalText.trim() ? webSources(result.sources) : [];
   if (sources.length) cards.push({ kind: 'sources', items: sources });
-  const styled = styleReply(cleanAnswerText(wht50FactText(finalText, cards, Boolean(request.hasAttachment || request.attachments?.length)), cards), { userText: request.text, preferences: [request.communicationProfile, ...(request.memories ?? [])], channel: request.channel });
+  // The conversation route saved nothing: a closing paragraph that only invites more is dropped (replyStyle.ts).
+  const spoken = lastRoute === 'chat' && !cards.length ? dropInvitation(finalText) : finalText;
+  const styled = styleReply(cleanAnswerText(wht50FactText(spoken, cards, Boolean(request.hasAttachment || request.attachments?.length)), cards), { userText: request.text, preferences: [request.communicationProfile, ...(request.memories ?? [])], channel: request.channel });
   const checked = guardReply(styled, { userText: request.text, userData: () => JSON.stringify(request.user) });
   guardHits.push(...checked.hits);
   const answer = hideCodes(checked.text, request.text);

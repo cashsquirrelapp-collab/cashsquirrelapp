@@ -167,8 +167,22 @@ test('routing: a short answer to เลขา\'s question about a job, an appoin
 test('prompt: short replies, no money line after a question about one\'s own schedule, and every offer kept', async () => {
   const { buildSystemPrompt } = await import('../backend/src/ai/prompt');
   const system = buildSystemPrompt({} as never);
-  assert.match(system, /at most 4 short lines in at most 2 messages/);
-  assert.match(system, /never a question about the user's own schedule, records or the app/);
+  assert.match(system, /At most 4 short lines in at most 2\s+messages/);
+  assert.match(system, /never after small talk, a greeting, a\s+feeling or a question about the user's own schedule, records or the app/);
   assert.match(system, /use exactly that and prepare or save\s+the card in the same turn/);
   assert.match(system, /NEW USERS/);
+  assert.match(system, /Never add a second paragraph that invites more/);
+  assert.doesNotMatch(system, /The money line is the last/);
+});
+
+// Owner, 2026-12-13 (a LINE screenshot): the second paragraph of "ทำไร" and "ทำรายได้" only invited more and was "ไร้ค่า".
+test('a closing paragraph that only invites more is dropped; the answer and its figures stay', async () => {
+  const { dropInvitation } = await import('../backend/src/ai/replyStyle');
+  assert.equal(dropInvitation('นั่งนับถั่วรอรับทรัพย์อยู่จ้า 😆\n\nว่าแต่ช่วงนี้งานเข้าเยอะไหม หรือกำลังแพลนจะช้อปอะไรอยู่ ปรึกษาเรื่องกระเป๋าเงินกับเลขาได้ตลอดนะ'),
+    'นั่งนับถั่วรอรับทรัพย์อยู่จ้า 😆');
+  assert.equal(dropInvitation('เดือนนี้รับมาแล้ว ฿3,600 จ้า แต่รายจ่ายแซงไปอยู่ที่ ฿16,040 ซะแล้ว 😅\n\nช่วงนี้รายจ่ายนำโด่งเลย ลองเช็กดูหน่อยไหมว่าเงินรั่วไหลไปกับค่าอะไรบ้าง'),
+    'เดือนนี้รับมาแล้ว ฿3,600 จ้า แต่รายจ่ายแซงไปอยู่ที่ ฿16,040 ซะแล้ว 😅');
+  const kept = 'เดือนนี้รับมาแล้ว ฿3,600\n\nรายจ่าย ฿16,040 ลองเช็กดูไหม';
+  assert.equal(dropInvitation(kept), kept, 'a paragraph with a figure stays');
+  assert.equal(dropInvitation('ง่วงตอนตีสี่ ไปพักก่อนนะครับ'), 'ง่วงตอนตีสี่ ไปพักก่อนนะครับ');
 });
