@@ -235,3 +235,32 @@ test('gateway: an action answer that says a card is ready with no tool called ru
   assert.doesNotMatch(reply.text, /เตรียมการ์ด/);
   assert.match(NO_CARD_YET, /propose_add_appointment/);
 });
+
+// Owner, 2026-12-13 (LINE, Sun 13 Dec): "มีไปออกงานวันจันทร์บ่ายสอง" was set for Tue 15 Dec: "กูบอกว่าวันจันทร์ทำไมมันเตือนให้กู
+// วันอังคาร". A day said by its weekday is counted by rules, and the prompt lists the next two weeks.
+test('a day said by its weekday is the right day, whatever the model counted', async () => {
+  const { spokenWeekdayDate } = await import('../shared/spokenWeekday');
+  const sunday = '2026-12-13';
+  assert.equal(spokenWeekdayDate('มีไปออกงานวันจันทร์บ่ายสอง', sunday), '2026-12-14');
+  assert.equal(spokenWeekdayDate('ประชุมวันศุกร์', sunday), '2026-12-18');
+  assert.equal(spokenWeekdayDate('วันพฤหัสบดี 10 โมง', sunday), '2026-12-17');
+  assert.equal(spokenWeekdayDate('จันทร์นี้', '2026-12-14'), '2026-12-14');
+  assert.equal(spokenWeekdayDate('วันจันทร์', '2026-12-14'), '2026-12-21');
+  assert.equal(spokenWeekdayDate('ศุกร์หน้า', '2026-12-16'), '2026-12-25');
+  for (const text of ['อาทิตย์หน้ามีประชุม', 'ประชุมวันจันทร์ ส่งงานวันศุกร์', 'พรุ่งนี้วันจันทร์', 'ทุกวันจันทร์', 'สวัสดี'])
+    assert.equal(spokenWeekdayDate(text, sunday), null, text);
+
+  const { createToolbox } = await import('../backend/src/ai/tools');
+  const { memoryStores } = await import('../backend/src/ai/gateway');
+  const user = { user_id: '77777777-7777-4777-8777-777777777779', statuses: [], goals: [], expenses: [], jobs: [],
+    settings: { monthlyExpense: 0, monthlyRevenueGoal: 0, savingsPercentage: 0 }, notif_settings: { lineUserId: 'U1' } } as unknown as UserRow;
+  const execute = createToolbox({ user, ...memoryStores(), now: new Date('2026-12-12T22:13:00Z'), requestText: 'มีไปออกงานวันจันทร์บ่ายสอง', channel: 'line' } as never);
+  const outcome = await execute({ id: 'a1', name: 'propose_add_appointment', args: { title: 'ไปออกงาน', date: '2026-12-15', start: '14:00' } });
+  const card = outcome.card as { appointment?: { date: string } } | undefined;
+  assert.equal(card?.appointment?.date, '2026-12-14', JSON.stringify(card?.appointment));
+
+  const { daysAheadLine, buildSystemPrompt } = await import('../backend/src/ai/prompt');
+  const line = daysAheadLine(new Date('2026-12-12T22:13:00Z'));
+  assert.match(line, /^อา\. 13 ธ\.ค\. 2026-12-13 \(today\); จ\. 14 ธ\.ค\. 2026-12-14; อ\. 15 ธ\.ค\./);
+  assert.match(buildSystemPrompt({ nowLocal: 'x', daysAhead: line } as never), /DAYS AHEAD \(use these for a day said by its weekday/);
+});

@@ -14,7 +14,7 @@ import { selectFounderIdentityV1 } from './knowledgeAdditions/founderIdentityV1C
 import { founderStoryLine, founderStoryReference } from './knowledgeAdditions/founderStoryWeb.js';
 import { detectSignals, lookupSignal, type KnowledgeSignal } from './signals.js';
 import { knowledgeSnippets, lookupKnowledge } from './knowledge.js';
-import { PROMPT_VERSION, bangkokNow, buildSystemPrompt, type PromptSlots } from './prompt.js';
+import { PROMPT_VERSION, bangkokNow, buildSystemPrompt, daysAheadLine, type PromptSlots } from './prompt.js';
 import { LIGHT_STYLE } from './lightStyle.js';
 import { geminiProvider } from './providers/gemini.js';
 import { openaiProvider } from './providers/openai.js';
@@ -628,7 +628,7 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
     const system = buildSystemPrompt({
       route, plan: request.plan, ...(request.planTier ? { tier: request.planTier } : {}), trialLeft: request.trialLeft, tokensLeft: request.tokensLeft,
       accountName: request.accountName, communicationProfile: request.communicationProfile, ...(request.talkMode ? { talkMode: request.talkMode } : {}), memories: request.memories,
-      nowLocal: bangkokNow(deps.now), pageName: request.pageName, channel: request.channel, knowledge, founder, accounting: accounting?.text, accountContext: context,
+      nowLocal: bangkokNow(deps.now), daysAhead: daysAheadLine(deps.now), pageName: request.pageName, channel: request.channel, knowledge, founder, accounting: accounting?.text, accountContext: context,
       offer: offerLine(offerState(request.text, request.history)),
       ...(route === 'action' ? { files, documents: docs, pastWork: pastWorkFor(handoff), ...(docs ? { issuer: issuerContext(request.user) } : {}) } : {}),
       ...(short ? { shortTools: true } : {}),

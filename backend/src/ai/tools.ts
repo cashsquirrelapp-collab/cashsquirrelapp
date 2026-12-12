@@ -1,3 +1,4 @@
+import { spokenWeekdayDate } from '../../../shared/spokenWeekday.js';
 import { finishedStageQuietly } from '../../../shared/jobStage.js';
 import { looselyIncludes } from '../../../shared/looseName.js';
 import { OTHER_INCOME_TYPE } from '../../../shared/jobTypes.js';
@@ -557,6 +558,16 @@ export function createToolbox(context: ToolContext) {
     if (isPastWorkTool(call.name)) return executePastWork(args, user);
     if (isDocumentActionTool(call.name)) return executeDocumentAction(call.name, args, context);
     if (isRecordActionTool(call.name)) return executeRecordAction(call.name, args, context);
+    // A job day named by its weekday ("ส่งงานวันศุกร์") is counted by rules when the model's day is a few days off it
+    // (owner, 2026-12-13: "กูบอกว่าวันจันทร์ทำไมมันเตือนให้กูวันอังคาร"); a day further away meant something else.
+    if ((call.name === 'propose_add_job' || call.name === 'propose_edit_job') && context.requestText) {
+      const named = spokenWeekdayDate(context.requestText, todayBangkok(context.now ?? new Date()));
+      if (named) for (const field of ['post_date', 'delivery_date', 'remind_date'] as const) {
+        const said = args[field];
+        if (typeof said === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(said) && said !== named
+          && Math.abs(Date.parse(`${said}T00:00:00Z`) - Date.parse(`${named}T00:00:00Z`)) <= 3 * 86_400_000) args[field] = named;
+      }
+    }
     if (isAppointmentTool(call.name)) return executeAppointmentTool(call.name, args, context);
     if (isNavigationTool(call.name)) return executeNavigationTool(call.name, args, context);
     if (['search_jobs', 'search_documents', 'receivables'].includes(call.name) &&

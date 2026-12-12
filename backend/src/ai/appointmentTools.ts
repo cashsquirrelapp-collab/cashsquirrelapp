@@ -4,6 +4,7 @@
 // as an edit_settings card the person confirms, the same no-SQL path as the other settings changes. A LINE reminder on an
 // appointment shares the job reminders' monthly count.
 
+import { spokenWeekdayDate } from '../../../shared/spokenWeekday.js';
 import { appointmentReminderLine, appointmentsOf, appointmentTimeShort, cleanAppointment, daySchedule, REMIND_BEFORE_CHOICES,
   remindChoiceWords, UNTIMED_START, upsertAppointment, type Appointment } from '../../../shared/appointments.js';
 import { REMIND_TIME_PATTERN, remindersLeft, TIMED_REMINDER_LIMITS, timedReminderCount } from '../../../shared/jobReminders.js';
@@ -69,6 +70,8 @@ function appointmentRows(a: Appointment): { label: string; value: string }[] {
   ];
 }
 
+const bangkokDayOf = (now: Date) => new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
+
 export async function executeAppointmentTool(name: string, args: Record<string, unknown>, context: ToolContext): Promise<ToolOutcome> {
   const user = context.user;
   const now = context.now ?? new Date();
@@ -118,6 +121,9 @@ export async function executeAppointmentTool(name: string, args: Record<string, 
   const remind = args.remind_before_minutes;
   const merged: Record<string, unknown> = { ...(old ?? {}) };
   for (const field of ['title', 'date', 'place', 'note'] as const) if (typeof args[field] === 'string') merged[field] = args[field];
+  // A day named by its weekday is counted here, not by the model (owner, 2026-12-13: "กูบอกว่าวันจันทร์ทำไมมันเตือนให้กูวันอังคาร").
+  const named = typeof merged.date === 'string' && context.requestText ? spokenWeekdayDate(context.requestText, bangkokDayOf(now)) : null;
+  if (named && (!old || typeof args.date === 'string')) merged.date = named;
   for (const field of ['start', 'end'] as const) if (typeof args[field] === 'string') merged[field] = args[field] || null;
   // A new one with a day and no time (owner, 2026-12-12): 10:00, when people are awake and holding their phone; the card's
   // แก้ไขเวลา moves it.
