@@ -21,6 +21,8 @@ function readOnceKey(input: unknown, init?: { method?: string }): string | null 
   } catch { return null; }
 }
 const counting = new AsyncLocalStorage<Count>();
+/** Outside calls this piece of work has made so far; null outside counted work. */
+export const callsSoFar = (): number | null => counting.getStore()?.total ?? null;
 let installed = false;
 
 /** Where a call went, without anything that identifies a person or a record. */

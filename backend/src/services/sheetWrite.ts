@@ -265,9 +265,36 @@ const ERRORS: Record<GoogleError['code'], string> = {
   failed: 'Google ไม่ตอบกลับ',
 };
 
+// One LINE message that saves a record also asks the model, reads the account and replies, and Workers Free allows 50
+// outside calls a run (owner, 2026-12-13: "บันทึกรายรับ 5000 บาท" got no answer: "Too many subrequests", 49 calls, 8 of
+// them the sheet). The sheet write, about 9 calls, runs as a run of its own through the Worker's own binding (SELF, the
+// same way lineSplit.ts splits LINE deliveries), guarded by the cron secret; it costs this run one call and still returns
+// what the card shows. Undefined: no binding here (Node, tests), written in this run as before.
+type SelfBinding = { fetch(input: string, init?: RequestInit): Promise<Response> };
+const selfBinding = () => (globalThis as { __krarokSelf?: SelfBinding }).__krarokSelf;
+export const SHEET_WRITE_PATH = '/api/sheet-write';
+async function sheetWriteElsewhere(userId: string, proposalId: string, kind: RowKind, record: Record<string, unknown>): Promise<SheetWriteResult | null | undefined> {
+  const self = selfBinding();
+  const secret = process.env.CRON_SECRET;
+  const base = process.env.APP_URL?.replace(/\/$/, '');
+  if (!self || !secret || !base) return undefined;
+  try {
+    const answer = await self.fetch(base + SHEET_WRITE_PATH, { method: 'POST', headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ userId, proposalId, kind, record }) });
+    if (!answer.ok) return { status: 'failed', error: ERRORS.failed };
+    return ((await answer.json()) as { result: SheetWriteResult | null }).result;
+  } catch {
+    return { status: 'failed', error: ERRORS.failed };
+  }
+}
+
 /** Called after the app saved a confirmed job or expense: writes the same record into the sheet, keeps what was written
  *  for the card and for undo. Null when the account has no sheet ready (nothing is said then). */
-export async function writeRecordToSheet(userId: string, proposalId: string, kind: RowKind, record: Record<string, unknown>, now = new Date()): Promise<SheetWriteResult | null> {
+export async function writeRecordToSheet(userId: string, proposalId: string, kind: RowKind, record: Record<string, unknown>, now = new Date(), inline = false): Promise<SheetWriteResult | null> {
+  if (!inline) {
+    const elsewhere = await sheetWriteElsewhere(userId, proposalId, kind, record);
+    if (elsewhere !== undefined) return elsewhere;
+  }
   let context: Awaited<ReturnType<typeof sheetContext>>;
   try {
     const known = await loadGoogle(userId);

@@ -112,6 +112,8 @@ export default {
     // The LINE menu job reads its pictures from the asset store (services/lineRichMenus.ts).
     (globalThis as { __krarokAssets?: Fetcher }).__krarokAssets = env.ASSETS;
     (globalThis as { __krarokBrowser?: unknown }).__krarokBrowser = env.BROWSER;
+    // The sheet write after a save runs as a run of its own (backend/src/services/sheetWrite.ts, sheetWriteElsewhere).
+    (globalThis as { __krarokSelf?: Fetcher }).__krarokSelf = env.SELF;
     const path = new URL(request.url).pathname;
     if (request.method === 'POST' && path === '/api/line-webhook') {
       // Answer LINE within its time limit; the handler keeps running and sends the reply (see deferred.ts). The body is
