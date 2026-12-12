@@ -30,6 +30,7 @@ import { createToolbox } from './tools.js';
 import { proposalBaseVersion } from './proposals.js';
 import { asksForTable, lineSheetCard } from '../services/lineSheetCard.js';
 import { loadGoogle } from '../repositories/google.js';
+import { appointmentSetMessage } from './lineAppointmentCard.js';
 
 // LINE talks to the same เลขากระรอก as the app: the same Gemini, rules, tools and Krarok Tokens (one pool per
 // account), with answers shaped for LINE (lineFormat.ts). The LINE handler has already checked the account
@@ -155,9 +156,12 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
     }
     let messages = shaped.messages;
     if (savedNow.length) {
-      const done = savedMoneyMessage(savedNow);
+      // Reminders on the calendar get their own card with แก้ไขเวลา (lineAppointmentCard.ts); money its done slip.
+      const reminders = savedNow.filter(card => card.appointment && card.saved?.kind === 'appointment');
+      const money = savedNow.filter(card => !reminders.includes(card));
+      const done = [...(money.length ? [savedMoneyMessage(money)] : []), ...(reminders.length ? [appointmentSetMessage(reminders.map(card => card.appointment!))] : [])];
       const lead = messages[0]?.type === 'text' ? 1 : 0;
-      messages = [...messages.slice(0, lead), done, ...messages.slice(lead)].slice(0, 5);
+      messages = [...messages.slice(0, lead), ...done, ...messages.slice(lead)].slice(0, 5);
     }
     // ยืนยันทั้งหมด (owner, 2026-11-15): several cards LINE shows in full get one card that confirms them all. It takes the
     // last place, before ทำต่อในแอป for analysis; cards LINE could not show in full go on in the app instead.
@@ -201,7 +205,7 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
     // LINE's short history keeps the questions and any card waiting, so a follow-up here or in the app knows them.
     const proposalIds = cards.flatMap(card => (card.kind === 'confirm' ? [card.id] : []));
     const historyText = savedNow.length
-      ? lineSavedHistoryText(reply.text, cards as ChannelTurn['cards'], savedNow.map(card => ({ title: DONE[card.saved!.kind]?.title ?? 'บันทึกแล้ว', name: card.saved!.name, ref: card.saved!.ref })))
+      ? lineSavedHistoryText(reply.text, cards as ChannelTurn['cards'], savedNow.map(card => ({ title: card.saved!.kind === 'appointment' ? 'ตั้งเตือนแล้ว' : DONE[card.saved!.kind]?.title ?? 'บันทึกแล้ว', name: card.saved!.name, ref: card.saved!.ref })))
       : lineHistoryText(reply.text, reply.cards as ChannelTurn['cards']);
     return { messages, text: historyText, ...(proposalIds.length ? { proposalIds } : {}), reply: { text: reply.text, cards: reply.cards, ...(reply.slipAsk ? { slipAsk: reply.slipAsk } : {}) }, ...(reply.notMoney ? { notMoney: true as const } : {}) };
   } catch (error) {

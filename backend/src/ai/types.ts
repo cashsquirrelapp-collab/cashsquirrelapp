@@ -54,6 +54,19 @@ export interface ToolOutcome {
 
 /** A field the user may change on a confirmation card before confirming (owner, 2026-10-24: "แก้ไขยอดได้ในแชทเลย"). */
 export interface EditField { field: string; label: string; type: 'text' | 'money' | 'date' | 'choice'; value: string; options?: string[] }
+/** What LINE's reminder card shows of an appointment (lineAppointmentCard.ts). */
+export interface AppointmentCardInfo {
+  id: string; title: string; date: string; start: string | null;
+  /** When the LINE reminder comes (Bangkok); null when it has none. */
+  remindAt: string | null; remindTime: string | null;
+  /** No time was given, so เลขา set UNTIMED_START (shared/appointments.ts). */
+  timeSetForYou?: boolean;
+  /** Why it has no reminder, when one was asked for and could not be set. */
+  noReminder?: string;
+  /** A change to one already on the calendar. */
+  edited?: boolean;
+}
+
 export type AssistantCard =
   | { kind: 'summary'; period: string; income: string; expense: string; balance: string;
       /** The money left against the month before (this month only): "+฿2,100 จากเดือนก่อน" (owner's design A, 2026-10-27). */
@@ -82,6 +95,9 @@ export type AssistantCard =
       path?: string;
       /** Saved at once (money in or out, autoSave.ts): what was saved, for LINE's done card and its short history. */
       saved?: { kind: string; name?: string; client?: string; ref?: string | null };
+      /** An appointment's card (appointmentTools.ts): the appointment as it will be saved, for LINE's reminder card
+       * (lineAppointmentCard.ts) once it is saved at once. */
+      appointment?: AppointmentCardInfo;
       /** One of several cards to pick from (choices.ts): confirming one withdraws the rest of its group. */
       choice?: { group: string; of: number; label?: string; detail?: string; total?: number };
       /** A slip recorded before (same reference): the record it already is, so LINE's history can name it (crossChannel.ts). */

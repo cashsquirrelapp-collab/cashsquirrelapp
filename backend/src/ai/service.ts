@@ -20,7 +20,7 @@ import { guessCategory } from './guessCategory.js';
 import { allExpenseCategories } from '../../../shared/expenseCategory.js';
 import { featureNavigation } from './navigation.js';
 import type { LabFeatureId } from '../../../shared/labs.js';
-import { MONEY_AT_ONCE, SAVE_AT_ONCE, autoSaveCards, autoSaveText, enoughToSave, moneySavedText, recordsMoney, wantsSaveNow } from './autoSave.js';
+import { APPOINTMENT_AT_ONCE, appointmentSavedText, MONEY_AT_ONCE, SAVE_AT_ONCE, autoSaveCards, autoSaveText, enoughToSave, moneySavedText, recordsMoney, wantsSaveNow } from './autoSave.js';
 import { recordRef } from './crossChannel.js';
 import { SLIP_CHECK_LABEL } from './slipCheck.js';
 import type { PromptSlots } from './prompt.js';
@@ -749,7 +749,28 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
         saved += 1;
       } catch { console.error('ai: money was not saved at once, its card stays'); }
     }
-    if (saved) reply = { ...reply, text: moneySavedText(saved, confirms.filter(card => card.status !== 'applied').length) };
+    if (saved) reply = { ...reply, text: moneySavedText(saved, confirms.filter(card => card.status !== 'applied' && !(APPOINTMENT_AT_ONCE && card.appointment && /^(เพิ่มนัด|แก้ไขนัด)/.test(card.title))).length) };
+  }
+  // A reminder on the calendar (owner, 2026-12-12: "ทำการ์ดเวลาตั้งเตือนขึ้นมาต่างหาก"): saved at once in both channels, with
+  // its time changeable from LINE's card; deleting one keeps its card.
+  if (APPOINTMENT_AT_ONCE && reply.cards?.length && !asked) {
+    const confirms = reply.cards.filter((card): card is Extract<AssistantCard, { kind: 'confirm' }> => card.kind === 'confirm');
+    const ready = confirms.filter(card => (!card.status || card.status === 'pending') && card.appointment && /^(เพิ่มนัด|แก้ไขนัด)/.test(card.title));
+    const done: NonNullable<Extract<AssistantCard, { kind: 'confirm' }>['appointment']>[] = [];
+    for (const card of ready) {
+      try {
+        const result = await confirmProposal(db, userId, card.id, { channel });
+        card.status = 'applied';
+        card.path = result.path || '/calendar';
+        card.saved = { kind: 'appointment', name: card.appointment!.title, ref: null };
+        done.push(card.appointment!);
+      } catch { console.error('ai: the appointment was not saved at once, its card stays'); }
+    }
+    if (done.length) {
+      const money = confirms.some(card => card.status === 'applied' && card.saved && card.saved.kind !== 'appointment');
+      const words = appointmentSavedText(done);
+      reply = { ...reply, text: money ? `${reply.text} ${words}` : words };
+    }
   }
   if (SAVE_AT_ONCE && channel === 'app' && reply.cards?.length && wantsSaveNow(input.text, input.history)) {
     const { save, others } = autoSaveCards(reply.cards, preparedKinds);

@@ -39,6 +39,9 @@ export const APPOINTMENTS_MAX = 300;
 export const APPOINTMENT_PAST_DAYS = 120;
 /** The start an all-day appointment's reminder counts back from. */
 export const ALL_DAY_REMIND_FROM = '08:00';
+/** The time เลขา gives something with a day but no time (owner, 2026-12-12: "ถ้าเขาไม่ได้บอกเวลาเอา 10 โมงเลย เพราะ 10 โมงเป็น
+ *  เวลาที่คนกำลังตื่นกำลังจับโทรศัพท์"): its reminder comes then, and the person can move it from the card. */
+export const UNTIMED_START = '10:00';
 /** The choices offered for the reminder, in minutes before the start. */
 export const REMIND_BEFORE_CHOICES = [0, 15, 30, 60, 120, 1440] as const;
 

@@ -5,11 +5,11 @@
 // appointment shares the job reminders' monthly count.
 
 import { appointmentReminderLine, appointmentsOf, appointmentTimeShort, cleanAppointment, daySchedule, REMIND_BEFORE_CHOICES,
-  remindChoiceWords, upsertAppointment, type Appointment } from '../../../shared/appointments.js';
+  remindChoiceWords, UNTIMED_START, upsertAppointment, type Appointment } from '../../../shared/appointments.js';
 import { REMIND_TIME_PATTERN, remindersLeft, TIMED_REMINDER_LIMITS, timedReminderCount } from '../../../shared/jobReminders.js';
 import { bangkokMinutes, clock } from '../../../shared/deliveryTime.js';
 import type { ToolContext } from './tools.js';
-import type { ToolOutcome, ToolSpec } from './types.js';
+import type { AppointmentCardInfo, ToolOutcome, ToolSpec } from './types.js';
 import { prepareProposal } from './proposals.js';
 
 const obj = (properties: Record<string, unknown>, required: string[] = []): ToolSpec['parameters'] => ({ type: 'object', properties, ...(required.length ? { required } : {}) });
@@ -19,7 +19,7 @@ const fail = (error: string): ToolOutcome => ({ result: { ok: false, error } });
 const FIELDS = {
   title: str('What the appointment is, in the user\'s short words ("ประชุมลูกค้าแบรนด์เอ", "ถ่ายงานรีวิว", "หาหมอฟัน")'),
   date: str('Day YYYY-MM-DD (Bangkok)'),
-  start: str('Start HH:MM, 24-hour Bangkok time ("บ่ายสอง" is 14:00); leave out for an all-day appointment'),
+  start: str('Start HH:MM, 24-hour Bangkok time ("บ่ายสอง" is 14:00, "เที่ยงคืนนี้" is 00:00 of the next day); leave out when the user gave no time: a new one is then set at 10:00 and they can change it on the card'),
   end: str('End HH:MM, if the user said'),
   place: str('Where, if the user said'),
   note: str('The brief or details inside the appointment (what to prepare, the client\'s brief), if the user gave any; up to 2000 characters'),
@@ -36,7 +36,7 @@ export const APPOINTMENT_READ_TOOLS: ToolSpec[] = [
 ];
 
 export const APPOINTMENT_ACTION_TOOLS: ToolSpec[] = [
-  { name: 'propose_add_appointment', description: 'Prepare a new appointment (นัดหมาย: a meeting, shoot, call, client visit, or anything personal) on the user\'s calendar, with an optional LINE reminder before it. Never invent a day or time: ask for the day if it is missing; no time means all day. Not for a job\'s delivery or payment (those belong to the job). Nothing is saved until the user confirms the card.', parameters: obj(FIELDS, ['title', 'date']) },
+  { name: 'propose_add_appointment', description: 'Put something with a day on the user\'s calendar with a LINE reminder (นัดหมาย / ตั้งเตือน): a meeting, shoot, call, client visit, anything personal, and anything dated that is not paid work kept as a job: school or university work to hand in, a live stream, an edit to finish, a talk. Never ask a price or a client for it. Never invent a day: ask for the day if it is missing. No time given: leave start out (10:00 is set and the user can change it on the card). Not for a saved job\'s delivery or payment (those belong to the job). Saved at once; the card shows it with a button to change the time.', parameters: obj(FIELDS, ['title', 'date']) },
   { name: 'propose_edit_appointment', description: 'Prepare changes to one appointment (move the day or time, rename, change the place or the reminder) in one card. Needs appointment_id from check_schedule. Pass only what changes; remind_before_minutes -1 removes the reminder.', parameters: obj({
     appointment_id: str('appointment_id from check_schedule'), ...FIELDS,
     remind_before_minutes: { type: 'integer', minimum: -1, maximum: 10080, description: 'New reminder minutes before the start; -1 removes it' },
@@ -119,6 +119,10 @@ export async function executeAppointmentTool(name: string, args: Record<string, 
   const merged: Record<string, unknown> = { ...(old ?? {}) };
   for (const field of ['title', 'date', 'place', 'note'] as const) if (typeof args[field] === 'string') merged[field] = args[field];
   for (const field of ['start', 'end'] as const) if (typeof args[field] === 'string') merged[field] = args[field] || null;
+  // A new one with a day and no time (owner, 2026-12-12): 10:00, when people are awake and holding their phone; the card's
+  // แก้ไขเวลา moves it.
+  const timeSetForYou = !old && !(typeof args.start === 'string' && args.start);
+  if (timeSetForYou) { merged.start = UNTIMED_START; merged.end = null; }
   if (typeof args.job_id === 'string') merged.jobId = args.job_id || null;
   if (typeof remind === 'number') merged.remindBefore = remind < 0 ? null : remind;
   // A new appointment is always reminded (owner, 2026-12-12: "ถ้าตั้งไปแล้วต้องเตือน ... ขอตั้งเตือนบางทีมันก็ไม่เตือน"): at its
@@ -143,7 +147,7 @@ export async function executeAppointmentTool(name: string, args: Record<string, 
   };
   if (reminderSet) {
     const past = next.remindAt! < today || (next.remindAt === today && next.remindTime! <= clock(bangkokMinutes(now)));
-    if (past && defaulted) dropReminder('ถึงเวลานัดแล้ว');
+    if (past && defaulted) dropReminder(timeSetForYou ? `เลย ${UNTIMED_START} น. ของวันนี้แล้ว` : 'ถึงเวลานัดแล้ว');
     else if (past) {
       return fail('เวลาเตือนของนัดนี้ผ่านไปแล้ว เลือกเตือนให้ใกล้เวลานัดขึ้น หรือไม่ต้องเตือน');
     }
@@ -156,7 +160,21 @@ export async function executeAppointmentTool(name: string, args: Record<string, 
     else if (limit !== null && used >= limit) dropReminder(`${tier === 'free' ? 'บัญชีฟรี' : 'แพ็กเกจ Plus'}เตือนได้เดือนละ ${limit} ครั้ง เดือนนี้ครบแล้ว`);
     else if (limit !== null) changes.push({ label: 'เหลือโควต้าเตือน', value: `${remindersLeft(limit, used, true)} จาก ${limit} ครั้ง` });
   }
+  if (timeSetForYou) {
+    const row = changes.find(change => change.label === 'เวลา');
+    if (row) row.value = `${UNTIMED_START} น. (ไม่ได้ระบุเวลา ตั้งให้ก่อน)`;
+  }
   const outcome = await save(upsertAppointment(list, next, today), old ? 'แก้ไขนัด' : 'เพิ่มนัด 1 นัด', changes);
+  // What LINE's reminder card shows once it is saved at once (service.ts, lineAppointmentCard.ts).
+  if (outcome.card?.kind === 'confirm') {
+    const info: AppointmentCardInfo = { id: next.id, title: next.title, date: next.date, start: next.start ?? null,
+      remindAt: next.remindAt ?? null, remindTime: next.remindTime ?? null,
+      ...(timeSetForYou ? { timeSetForYou: true } : {}), ...(reminderDropped ? { noReminder: reminderDropped } : {}), ...(old ? { edited: true } : {}) };
+    outcome.card.appointment = info;
+  }
+  if (timeSetForYou && (outcome.result as { ok?: boolean })?.ok) {
+    (outcome.result as Record<string, unknown>).time_set_for_you = `No time was given, so it is set at ${UNTIMED_START}; say so in a few words, and that the card's แก้ไขเวลา changes it.`;
+  }
   if (next.remindBefore !== null && next.remindBefore !== undefined && (outcome.result as { ok?: boolean })?.ok) {
     (outcome.result as Record<string, unknown>).reminder_will_say = appointmentReminderLine(next);
   }

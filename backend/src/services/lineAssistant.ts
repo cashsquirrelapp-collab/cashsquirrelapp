@@ -1608,6 +1608,16 @@ async function handleAssistantMessageInner(
       return { type: 'text', text: 'บันทึกไม่สำเร็จ ลองกดอีกครั้งนะครับ' };
     }
   }
+  // แก้ไขเวลา on เลขา's reminder card (ai/lineAppointmentCard.ts): rules only, no model.
+  const timeMatch = /^เปลี่ยนเวลานัดเลขา (apt-[a-z0-9]{4,40}) (\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/.exec(trimmed);
+  if (timeMatch) {
+    try {
+      return await (await import('../ai/lineAppointmentCard.js')).lineAppointmentTimeCommand(user, { id: timeMatch[1]!, date: timeMatch[2]!, time: timeMatch[3]! });
+    } catch {
+      console.error('line-assistant: an appointment time was not changed');
+      return { type: 'text', text: 'เปลี่ยนเวลาไม่สำเร็จ ลองกดแก้ไขเวลาอีกครั้งนะครับ' };
+    }
+  }
   // ยืนยัน / ยกเลิก on a เลขากระรอก confirmation card (the postback ai:confirm|cancel:<id>).
   const aiCommand = LINE_AI_COMMAND.exec(trimmed);
   if (aiCommand) {

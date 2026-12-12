@@ -55,7 +55,7 @@ export interface LineEvent {
   replyToken?: string;
   source?: { type: string; userId?: string };
   message?: { type: string; text?: string; id?: string; fileName?: string; fileSize?: number; quoteToken?: string; imageSet?: { id?: string; index?: number; total?: number } };
-  postback?: { data?: string; params?: { date?: string } };
+  postback?: { data?: string; params?: { date?: string; datetime?: string } };
 }
 
 export function lineEventCommand(event: LineEvent): string | null {
@@ -70,6 +70,12 @@ export function lineEventCommand(event: LineEvent): string | null {
     if (data === QUESTION_DATE_DATA) {
       const day = event.postback?.params?.date;
       return day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? `วันที่ ${day}` : null;
+    }
+    // แก้ไขเวลา on เลขา's reminder card (ai/lineAppointmentCard.ts): the day and time picked in LINE's own picker.
+    const appointment = /^apt:time:(apt-[a-z0-9]{4,40})$/.exec(data);
+    if (appointment) {
+      const moment = event.postback?.params?.datetime;
+      return moment && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(moment) ? `เปลี่ยนเวลานัดเลขา ${appointment[1]} ${moment}` : null;
     }
     // ใช้แบบไหน on a greeting card sent before 2026-11-15 (services/lineTry.ts): answered with the connect-first card.
     if (TRY_POSTBACK.test(data)) return data;

@@ -101,7 +101,7 @@ test('เพิ่มนัด prepares one settings card that keeps every other
   assert.match(String(reply.reminder_will_say), /อีก 30 นาที/);
 });
 
-test('a new appointment is always reminded: at its time, 08:00 when all day; -1 only when told not to (owner, 2026-12-12)', async () => {
+test('a new appointment is always reminded: at its time, 10:00 when no time was said; -1 only when told not to (owner, 2026-12-12)', async () => {
   const added = async (args: Record<string, unknown>) => {
     const f = fixture();
     const reply = result(await f.run('propose_add_appointment', { title: 'x', ...args }));
@@ -110,8 +110,11 @@ test('a new appointment is always reminded: at its time, 08:00 when all day; -1 
   const timed = await added({ date: '2026-12-15', start: '14:00' });
   assert.deepEqual([timed.saved?.remindBefore, timed.saved?.remindAt, timed.saved?.remindTime], [0, '2026-12-15', '14:00']);
   assert.equal(timed.changes?.find(change => change.label === 'เตือนใน LINE')?.value, 'ตรงเวลานัด');
-  const allDay = await added({ date: '2026-12-15' });
-  assert.deepEqual([allDay.saved?.remindAt, allDay.saved?.remindTime], ['2026-12-15', '08:00']);
+  // No time said (owner, 2026-12-12: "ถ้าเขาไม่ได้บอกเวลาเอา 10 โมงเลย"): set at 10:00 and reminded then.
+  const untimed = await added({ date: '2026-12-15' });
+  assert.deepEqual([untimed.saved?.start, untimed.saved?.remindAt, untimed.saved?.remindTime], ['10:00', '2026-12-15', '10:00']);
+  assert.match(String(untimed.reply.time_set_for_you), /10:00/);
+  assert.equal(untimed.changes?.find(change => change.label === 'เวลา')?.value, '10:00 น. (ไม่ได้ระบุเวลา ตั้งให้ก่อน)');
   const told = await added({ date: '2026-12-15', start: '14:00', remind_before_minutes: -1 });
   assert.equal(told.saved?.remindTime, null);
   // 10:00 Bangkok now: one written down afterwards is kept, without a reminder, instead of refused.

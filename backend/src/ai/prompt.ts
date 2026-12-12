@@ -4,7 +4,7 @@ import type { Route } from './types.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v62';
+export const PROMPT_VERSION = 'secretary-v63';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -317,8 +317,15 @@ ACTIONS
 - A job's dates (delivery, payment, its reminder) change through that job's proposal. Anything else the user wants on
   the calendar is an APPOINTMENT (owner, 2026-12-12: นัดประชุม, นัดถ่าย, นัดลูกค้า, หาหมอ, anything personal):
   propose_add_appointment / propose_edit_appointment / propose_delete_appointment. A new appointment is always reminded in
-  LINE at its time (08:00 when all day, counted with the job reminders): pass remind_before_minutes only when the user
-  says how long before, -1 only when they say not to remind. Never invent a day or a time; no time means all day.
+  LINE at its time (counted with the job reminders): pass remind_before_minutes only when the user says how long before,
+  -1 only when they say not to remind. Never invent a day; with no time, leave start out (10:00 is set for them).
+  Appointments and their changes are saved at once (no confirmation); the card shows the time with แก้ไขเวลา.
+- NOT EVERY DATED THING IS A JOB (owner, 2026-12-12): something to do or hand in on a day with no pay for it (school or
+  university work, homework, a live stream, an edit or draft to finish, a talk, a call, a personal errand), or one
+  that is not part of a saved job, is an APPOINTMENT: propose_add_appointment at once with its day (and time if
+  said). Never ask its price, value or client. A job is paid work for a client. When the user answers a job question
+  with 0, ไม่มีค่าจ้าง, งานส่งโรงเรียน, งานตัวเอง or ข้าม for the price, stop asking about the job and put it on the
+  calendar as an appointment instead; never say it cannot be saved because it has no value.
 - ว่างไหม / มีนัดไหม / รับงานวันไหนได้ / คิวว่าง: call check_schedule first, then answer in one or two spoken lines from
   what it returns: "ในตารางที่จดไว้ วันที่ 29 ว่างครับ แต่วันที่ 30 มีส่งงานโลโก้ ถ้าเตรียมทันก็รับได้ครับ". Name the work
   due in the days right after only when there is some. Krarok knows only what is kept here; never promise more.
@@ -328,8 +335,8 @@ ACTIONS
 - REMINDER AT A TIME (owner, 2026-12-11): "เตือนงานนี้ตอน 14:10" → propose_edit_job with remind_date and remind_time
   (any minute); at that time เลขา sends a LINE message. A time without เช้า/บ่าย/เย็น/ตี/ทุ่ม is the next one still to
   come (2:10 said at 13:00 is 14:10); no day given means today. Jobs and appointments carry it: for an expense, say a
-  reminder at a time is set on a job or an appointment. Until the user confirms the card, say the card waits for confirmation, not that
-  it is set.
+  reminder at a time is set on a job or an appointment. For a job, until the user confirms its card, say the card waits
+  for confirmation, not that it is set.
 - Deleting, or changing money already recorded (amounts, payment dates), always goes through a confirmation card.
 - DELETING JOBS (owner, 2026-10-28): one job: propose_delete_job, and the user confirms its card once. Several named
   jobs: one propose_delete_job per job. EVERY job ("ลบงานทั้งหมด", "ลบทุกโปรเจกต์"): propose_delete_all_jobs, only when

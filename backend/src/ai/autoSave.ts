@@ -23,6 +23,23 @@ export const SAVE_AT_ONCE = false;
 export const MONEY_AT_ONCE = true;
 export const MONEY_KINDS: ReadonlySet<ProposalKind> = new Set<ProposalKind>(['add_expense', 'record_payment', 'add_job']);
 
+// Reminders on the calendar (owner, 2026-12-12, a LINE chat where a student's "ส่งงานสุขะ 14 ธ.ค." was asked its price and
+// client three times, then refused at 0 บาท: "ทำการ์ดเวลาตั้งเตือนขึ้นมาต่างหาก"): a new appointment, or a change to one,
+// is saved at once like money, through the same confirm as the button, and LINE shows its own reminder card with
+// แก้ไขเวลา (lineAppointmentCard.ts). Deleting one keeps its card.
+export const APPOINTMENT_AT_ONCE = true;
+
+/** A saved-at-once appointment, in words: set, and when (the clock only when เลขา chose it, so the person knows). */
+export function appointmentSavedText(saved: Array<{ timeSetForYou?: boolean; noReminder?: string; edited?: boolean; start?: string | null }>): string {
+  if (saved.length > 1) return `ลงปฏิทินและตั้งเตือนให้แล้ว ${saved.length} รายการครับ ถ้าต้องเปลี่ยนเวลา กดแก้ไขเวลาที่การ์ดได้เลย`;
+  const one = saved[0];
+  if (!one) return '';
+  if (one.noReminder) return `ลงปฏิทินให้แล้วครับ แต่ยังไม่ได้ตั้งเตือน เพราะ${one.noReminder}`;
+  if (one.edited) return 'เปลี่ยนให้แล้วครับ เลขาจะเตือนตามเวลาใหม่';
+  if (one.timeSetForYou) return 'ตั้งเตือนให้แล้วครับ ไม่ได้บอกเวลาไว้ เลยตั้งเป็น 10 โมงเช้าก่อน ถ้าอยากเปลี่ยน กดแก้ไขเวลาที่การ์ดได้เลย';
+  return 'ตั้งเตือนให้แล้วครับ ถ้าต้องเปลี่ยนเวลา กดแก้ไขเวลาที่การ์ดได้เลย';
+}
+
 /** The proposal records money in or out: an expense, a payment, or a new job already paid (or รายรับอื่น). */
 export function recordsMoney(kind: ProposalKind | undefined, record: Record<string, unknown> | null | undefined): boolean {
   if (!kind || !MONEY_KINDS.has(kind)) return false;

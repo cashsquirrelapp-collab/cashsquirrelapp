@@ -1,0 +1,113 @@
+import type { LineMessage } from '../services/line.js';
+import { LINE_CARD_COLORS, lineAppLink } from '../services/lineCards.js';
+import type { UserRow } from '../services/lineAssistant.js';
+import { UNTIMED_START } from '../../../shared/appointments.js';
+import { thaiDay } from './appointmentTools.js';
+import type { AppointmentCardInfo } from './types.js';
+
+// The reminder card (owner, 2026-12-12: "การ์ดกูว่าควรที่จะสร้างขึ้นมาใหม่ ... ถ้ามันไม่ได้อยู่ในโปรเจกต์ของในงานที่เราบันทึก
+// ไว้ ทำการ์ดเวลาตั้งเตือนขึ้นมาต่างหาก", and "ถ้ามีการ์ดขึ้นมาเกี่ยวกับพวกเวลา ก็สามารถที่จะเข้าไปแก้ไขเรื่องเวลาได้ เผื่อคนไม่รู้แล้ว
+// อยากตั้งเวลาทีหลัง"): something put on the calendar from the LINE chat (school work, a live stream, a talk, a meeting)
+// shows as its own card, the time large, with แก้ไขเวลา. That button is LINE's own date-and-time picker: the time picked
+// comes back as a postback and is saved by rules, with the same checks as a card (no model, no tokens).
+
+const C = LINE_CARD_COLORS;
+const clip = (text: string, size: number) => ([...text].length > size ? `${[...text].slice(0, size - 1).join('')}…` : text);
+
+/** The postback of แก้ไขเวลา; the webhook adds the picked moment (line-webhook.ts). */
+export const APPOINTMENT_TIME_DATA = /^apt:time:(apt-[a-z0-9]{4,40})$/;
+/** The command the webhook turns that postback into. */
+export const APPOINTMENT_TIME_COMMAND = /^เปลี่ยนเวลานัดเลขา (apt-[a-z0-9]{4,40}) (\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/;
+export const appointmentTimeCommand = (id: string, datetime: string) => `เปลี่ยนเวลานัดเลขา ${id} ${datetime.slice(0, 16)}`;
+
+/** One appointment as LINE's reminder card. */
+function appointmentBubble(info: AppointmentCardInfo): Record<string, unknown> {
+  const reminded = Boolean(info.remindAt && info.remindTime);
+  const status = info.edited ? 'เปลี่ยนเวลาแล้ว' : reminded ? 'ตั้งเตือนแล้ว' : 'ลงปฏิทินแล้ว';
+  const time = info.start ? `${info.start} น.` : 'ทั้งวัน';
+  const when = !reminded ? null
+    : info.remindAt === info.date ? `เลขาจะทักเตือนใน LINE ตอน ${info.remindTime} น.`
+      : `เลขาจะทักเตือนใน LINE ${thaiDay(info.remindAt!)} ${info.remindTime} น.`;
+  const notes = [
+    info.noReminder ? { text: `ยังไม่ได้ตั้งเตือน: ${info.noReminder}`, color: C.warning } : null,
+    info.timeSetForYou ? { text: `ไม่ได้ระบุเวลา เลยตั้ง ${UNTIMED_START} น. ไว้ก่อน`, color: C.muted } : null,
+  ].filter((note): note is { text: string; color: string } => Boolean(note));
+  const calendar = lineAppLink('/calendar', 'เปิดปฏิทิน');
+  // LINE's picker opens at the appointment's own day and time.
+  const initial = `${info.date}T${info.start || UNTIMED_START}`;
+  return {
+    type: 'bubble', size: 'mega',
+    body: { type: 'box', layout: 'horizontal', paddingAll: '0px', contents: [
+      { type: 'box', layout: 'vertical', width: '6px', flex: 0, backgroundColor: C.accent, contents: [] },
+      { type: 'box', layout: 'vertical', flex: 1, paddingAll: '18px', paddingBottom: '12px', contents: [
+        { type: 'box', layout: 'horizontal', spacing: 'sm', alignItems: 'center', contents: [
+          { type: 'box', layout: 'vertical', width: '22px', height: '22px', flex: 0, cornerRadius: '999px', backgroundColor: C.accent, justifyContent: 'center', alignItems: 'center',
+            contents: [{ type: 'text', text: '✓', size: 'xs', weight: 'bold', color: C.white, align: 'center' }] },
+          { type: 'text', text: status, size: 'sm', weight: 'bold', color: C.accent, flex: 1, wrap: true },
+          { type: 'text', text: 'เตือน', size: 'xs', color: C.muted, flex: 0, wrap: false },
+        ] },
+        { type: 'text', text: clip(info.title, 120), size: 'md', weight: 'bold', color: C.text, wrap: true, margin: 'lg' },
+        { type: 'text', text: time, size: 'xxl', weight: 'bold', color: C.text, margin: 'md' },
+        { type: 'text', text: thaiDay(info.date), size: 'sm', color: C.muted, wrap: true },
+        ...(when ? [{ type: 'text', text: when, size: 'xs', color: C.muted, wrap: true, margin: 'md' }] : []),
+        ...notes.map(note => ({ type: 'text', text: note.text, size: 'xs', color: note.color, wrap: true, margin: 'sm' })),
+        { type: 'button', style: 'primary', height: 'sm', color: C.accent, margin: 'lg',
+          action: { type: 'datetimepicker', label: 'แก้ไขเวลา', data: `apt:time:${info.id}`, mode: 'datetime', initial } },
+        ...(calendar ? [{ type: 'button', style: 'link', height: 'sm', color: C.accent, action: { type: 'uri', ...calendar } }] : []),
+      ] },
+    ] },
+    styles: { body: { backgroundColor: C.white } },
+  };
+}
+
+/** Saved appointments, one card each, side by side when several. */
+export function appointmentSetMessage(saved: AppointmentCardInfo[]): LineMessage {
+  const list = saved.slice(0, 10);
+  const first = list[0]!;
+  const alt = list.length === 1
+    ? `${first.edited ? 'เปลี่ยนเวลาแล้ว' : 'ตั้งเตือนแล้ว'}: ${first.title} ${thaiDay(first.date)}${first.start ? ` ${first.start} น.` : ''}`
+    : `ตั้งเตือนแล้ว ${list.length} รายการ`;
+  return { type: 'flex', altText: alt.slice(0, 400),
+    contents: list.length === 1 ? appointmentBubble(first) : { type: 'carousel', contents: list.map(appointmentBubble) } } as LineMessage;
+}
+
+/** Replaceable parts, for tests. */
+export interface AppointmentTimeDeps {
+  /** Moves the appointment to the picked day and time: the edit card's tool and confirm, as if the person had typed it. */
+  move?: (user: UserRow, id: string, date: string, time: string) => Promise<AppointmentCardInfo | { error: string }>;
+}
+
+/** แก้ไขเวลา on the reminder card: the picked day and time, saved by rules, then the card again with the new time. */
+export async function lineAppointmentTimeCommand(user: UserRow, command: { id: string; date: string; time: string }, deps: AppointmentTimeDeps = {}): Promise<LineMessage> {
+  const moved = await (deps.move ?? moveAppointmentTime)(user, command.id, command.date, command.time);
+  if ('error' in moved) return { type: 'text', text: moved.error };
+  return appointmentSetMessage([{ ...moved, edited: true, timeSetForYou: false }]);
+}
+
+/** The edit goes through propose_edit_appointment and its confirm: the reminder's quota, LINE link and past-time checks
+ *  are the same as a card's. One that had no reminder gets one back at its new time when the month still allows it. */
+async function moveAppointmentTime(user: UserRow, id: string, date: string, time: string): Promise<AppointmentCardInfo | { error: string }> {
+  const [{ supabaseAssistantDb }, { proposalBaseVersion }, { executeAppointmentTool }, { confirmProposal }, { appointmentsOf }] = await Promise.all([
+    import('./supabaseDb.js'), import('./proposals.js'), import('./appointmentTools.js'), import('./service.js'), import('../../../shared/appointments.js')]);
+  const userId = user.user_id;
+  const { user: account, versions, absentRecords } = await supabaseAssistantDb.loadAccount(userId);
+  if (account.user_id !== userId) return { error: 'ข้อมูลบัญชีไม่ตรงกับผู้ใช้งาน' };
+  const old = appointmentsOf(account.settings).find(item => item.id === id);
+  if (!old) return { error: 'ไม่พบรายการนี้ในปฏิทินแล้วครับ อาจถูกลบไปแล้ว' };
+  const now = new Date();
+  const today = new Date(now.getTime() + 7 * 3600_000).toISOString();
+  if (`${date}T${time}` <= today.slice(0, 16)) return { error: 'เวลานี้ผ่านไปแล้วครับ กดแก้ไขเวลาแล้วเลือกเวลาที่ยังมาไม่ถึงได้เลย' };
+  let proposalId: string | null = null;
+  const outcome = await executeAppointmentTool('propose_edit_appointment', {
+    appointment_id: id, date, start: time, end: '',
+    ...(old.remindBefore === null || old.remindBefore === undefined ? { remind_before_minutes: 0 } : {}),
+  }, {
+    user: account, now, channel: 'line', memory: { remember: async () => undefined },
+    reminderTier: supabaseAssistantDb.reminderTier ? () => supabaseAssistantDb.reminderTier!(userId) : undefined,
+    proposals: { save: async proposal => { proposalId = proposal.id; await supabaseAssistantDb.saveProposal({ ...proposal, baseVersion: proposalBaseVersion(proposal, versions, absentRecords) }); } },
+  });
+  const card = outcome.card?.kind === 'confirm' ? outcome.card : null;
+  if (!card?.appointment || !proposalId) return { error: (outcome.result as { error?: string } | null)?.error || 'เปลี่ยนเวลาไม่สำเร็จ ลองกดอีกครั้งนะครับ' };
+  await confirmProposal(supabaseAssistantDb, userId, proposalId, { channel: 'line' });
+  return card.appointment;
+}
