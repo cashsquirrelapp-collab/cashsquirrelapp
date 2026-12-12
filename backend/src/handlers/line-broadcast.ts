@@ -24,13 +24,16 @@ import { toneLineMessages } from '../services/lineTone.js';
 // 1 MB (LINE's preview limit), it is kept beside the LINE document pictures, and it goes out first with the words under it,
 // in the same multicast, so it still counts as one message per person.
 // Several pictures (owner, 2026-12-11: "เพิ่มได้แค่รูปเดียว ... อยากให้มันเพิ่มได้หลายรูป"): up to four, in the order chosen, then
-// the words; LINE takes five bubbles per send, and the five still count as one message per person.
+// the words, still one message per person.
 // A time to send (owner, 2026-12-11: "ตั้งเวลาลงได้ ... ลงโพสต์กูตั้งไว้ก่อน"): the pictures are kept at once and the post waits in
 // the owner's private state (lineBroadcastQueue, no SQL); the minute run (send-job-reminders.ts) sends it when its time
 // comes, to whoever is linked then, with the same once-only claim.
+// Pictures as cards to swipe (owner, 2026-12-12: "ปัดขวาเพื่อดูรูปภาพ ... ไม่ส่งแบบรูปแบบมา ทำให้ดูเป็นมืออาชีพ"): two or
+// more go out as one carousel of picture cards, all the shape of the first picture, then the words under it. One picture
+// stays a plain LINE picture (it opens full size and can be saved).
 
 export const LINE_BROADCAST_MAX = 1000;
-/** Pictures in one send: LINE takes five bubbles, and the words need one. */
+/** Pictures in one send (shown as cards to swipe when there are two or more). */
 export const LINE_BROADCAST_PICTURES = 4;
 /** How far ahead a send may be set, and how many may wait. */
 export const LINE_BROADCAST_AHEAD_DAYS = 60;
@@ -55,7 +58,9 @@ const cancelSchema = z.object({ action: z.literal('cancel'), id: z.uuid() }).str
 export interface LineBroadcastRecord { id: string; body: string; at: string; recipients: number; delivered: number; picture?: boolean; pictures?: number;
   thumb?: string; scheduledFor?: string }
 /** A send waiting for its time; the pictures are already kept (signed links). */
-export interface LineBroadcastScheduled { id: string; body: string; sendAt: string; imageUrls: string[]; thumb?: string; createdAt: string }
+export interface LineBroadcastScheduled { id: string; body: string; sendAt: string; imageUrls: string[]; thumb?: string; createdAt: string;
+  /** The cards' shape (width:height) when there are two or more pictures; older items have none and use a square. */
+  ratio?: string }
 
 /** The taps under a message from the team: they need no model, and one stops these messages. */
 function broadcastTaps(): LineQuickReply {
@@ -72,10 +77,48 @@ export function buildLineBroadcastMessage(body: string): LineMessage {
   return { type: 'text', text: body, quickReply: broadcastTaps() };
 }
 
+/** Width and height of a JPEG, from its frame header; null when it cannot be read. */
+export function jpegSize(bytes: Uint8Array): { width: number; height: number } | null {
+  let at = 2;
+  while (at + 9 < bytes.length) {
+    if (bytes[at] !== 0xff) return null;
+    const marker = bytes[at + 1]!;
+    if (marker === 0xff) { at += 1; continue; }
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) { at += 2; continue; }
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      const height = (bytes[at + 5]! << 8) | bytes[at + 6]!;
+      const width = (bytes[at + 7]! << 8) | bytes[at + 8]!;
+      return width && height ? { width, height } : null;
+    }
+    at += 2 + ((bytes[at + 2]! << 8) | bytes[at + 3]!);
+  }
+  return null;
+}
+
+/** The cards' shape for LINE ("width:height"): the first picture's, at most three times as tall as wide; square if unknown. */
+export function lineCardRatio(size: { width: number; height: number } | null): string {
+  if (!size) return '1:1';
+  return `1000:${Math.min(3000, Math.max(1, Math.round((1000 * size.height) / size.width)))}`;
+}
+
+/** Two or more pictures as one row of cards to swipe; a tap opens the picture full size. */
+function pictureCarousel(urls: string[], ratio: string): LineMessage {
+  return {
+    type: 'flex', altText: `รูปภาพ ${urls.length} รูป (ปัดเพื่อดูรูปถัดไป)`,
+    contents: { type: 'carousel', contents: urls.map(url => ({
+      type: 'bubble', size: 'giga',
+      body: { type: 'box', layout: 'vertical', paddingAll: '0px', contents: [
+        { type: 'image', url, size: 'full', aspectRatio: ratio, aspectMode: 'cover', action: { type: 'uri', label: 'ดูรูป', uri: url } },
+      ] },
+    })) },
+  };
+}
+
 /** What goes out: the pictures first, in order, then the words; the taps sit on the last bubble (LINE shows them only there). */
-export function lineBroadcastMessages(body: string, imageUrls: string | readonly string[] = []): LineMessage[] {
+export function lineBroadcastMessages(body: string, imageUrls: string | readonly string[] = [], ratio = '1:1'): LineMessage[] {
   const urls = (typeof imageUrls === 'string' ? [imageUrls] : [...imageUrls]).slice(0, LINE_BROADCAST_PICTURES);
-  const images: LineMessage[] = urls.map(url => ({ type: 'image' as const, originalContentUrl: url, previewImageUrl: url }));
+  const images: LineMessage[] = urls.length > 1 ? [pictureCarousel(urls, ratio)]
+    : urls.map(url => ({ type: 'image' as const, originalContentUrl: url, previewImageUrl: url }));
   if (body) return [...images, buildLineBroadcastMessage(body)];
   return images.map((image, index) => (index === images.length - 1 ? { ...image, quickReply: broadcastTaps() } : image));
 }
@@ -141,9 +184,9 @@ async function dropFromQueue(db: Db, userId: string, id: string): Promise<void> 
 }
 
 /** One send to every LINE user linked now: claimed once by its id, in parts of 500, then kept in the history. Throws HttpError. */
-async function deliver(db: Db, userId: string, send: { id: string; body: string; imageUrls: string[]; thumb?: string; scheduledFor?: string },
+async function deliver(db: Db, userId: string, send: { id: string; body: string; imageUrls: string[]; thumb?: string; scheduledFor?: string; ratio?: string },
   token: string, recipients: string[], claimKey: string): Promise<LineBroadcastRecord> {
-  const messages = lineBroadcastMessages(send.body, send.imageUrls);
+  const messages = lineBroadcastMessages(send.body, send.imageUrls, send.ratio);
   let delivered = 0;
   for (let at = 0; at < recipients.length; at += MULTICAST) {
     const part = recipients.slice(at, at + MULTICAST);
@@ -235,6 +278,7 @@ export default withGuard(async (req, res) => {
   const pictures = sources.map(decodeDocumentImage);
   if (pictures.some(picture => !picture)) throw new HttpError(400, 'รูปภาพต้องเป็นไฟล์ JPEG ขนาดไม่เกิน 1 MB กรุณาเลือกรูปใหม่');
   if (!parsed.data.body && !pictures.length) throw new HttpError(400, 'กรุณาพิมพ์ข้อความหรือเลือกรูปภาพก่อนส่ง');
+  const ratio = pictures.length > 1 ? lineCardRatio(jpegSize(pictures[0]!)) : undefined;
   const token = process.env.LINE_CHANNEL_ACCESS_TOKEN;
   if (!token) throw new HttpError(503, 'ยังไม่ได้ตั้งค่า LINE');
   await rateLimit('line-broadcast-send', user.id, 5, 3600);
@@ -256,7 +300,7 @@ export default withGuard(async (req, res) => {
     try { imageUrls = await keep(); }
     catch { throw new HttpError(502, 'บันทึกรูปภาพไม่สำเร็จ ยังไม่ได้ตั้งเวลา กรุณาลองใหม่อีกครั้ง'); }
     const item: LineBroadcastScheduled = { id: parsed.data.id, body: parsed.data.body, sendAt: sendAt.toISOString(), imageUrls,
-      ...(parsed.data.thumb && imageUrls.length ? { thumb: parsed.data.thumb } : {}), createdAt: new Date().toISOString() };
+      ...(parsed.data.thumb && imageUrls.length ? { thumb: parsed.data.thumb } : {}), ...(ratio ? { ratio } : {}), createdAt: new Date().toISOString() };
     await patchPrivate(user.id, { lineBroadcastQueue: [...(await queue(db, user.id)), item].sort((a, b) => a.sendAt.localeCompare(b.sendAt)) });
     res.status(201).json({ ok: true, scheduled: true, id: item.id, sendAt: item.sendAt, pictures: imageUrls.length });
     return;
@@ -274,6 +318,6 @@ export default withGuard(async (req, res) => {
     await releaseDelivery(claimKey).catch(() => undefined);
     throw new HttpError(502, 'บันทึกรูปภาพไม่สำเร็จ ยังไม่ได้ส่งข้อความ กรุณาลองใหม่อีกครั้ง');
   }
-  const record = await deliver(db, user.id, { id: parsed.data.id, body: parsed.data.body, imageUrls, thumb: parsed.data.thumb }, token, recipients, claimKey);
+  const record = await deliver(db, user.id, { id: parsed.data.id, body: parsed.data.body, imageUrls, thumb: parsed.data.thumb, ratio }, token, recipients, claimKey);
   res.status(201).json({ ok: true, ...record });
 }, { csrf: true });

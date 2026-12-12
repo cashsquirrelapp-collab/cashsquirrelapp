@@ -245,7 +245,7 @@ export default function AdminBroadcast({ userId, triggerConfirm, language, onOpe
         </label>
         {owner && (
           <div className="abc-picture">
-            <span className="abc-picture-label">{copy(`รูปภาพสำหรับ LINE (ไม่บังคับ สูงสุด ${LINE_PICTURES} รูป ส่งตามลำดับ)`, `Pictures for LINE (optional, up to ${LINE_PICTURES}, sent in order)`)}</span>
+            <span className="abc-picture-label">{copy(`รูปภาพสำหรับ LINE (ไม่บังคับ สูงสุด ${LINE_PICTURES} รูป ตั้งแต่ 2 รูปขึ้นไปจะแสดงเป็นการ์ดให้ปัดดูตามลำดับ)`, `Pictures for LINE (optional, up to ${LINE_PICTURES}; two or more show as cards to swipe, in order)`)}</span>
             {pictures.length > 0 && (
               <ol className="abc-picture-grid" data-testid="admin-line-pictures">
                 {pictures.map((picture, index) => (

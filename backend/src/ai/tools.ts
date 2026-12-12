@@ -64,7 +64,7 @@ export const thaiDate = (iso?: string | null) => {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
   return match ? `${Number(match[3])} ${MONTHS[Number(match[2]) - 1]} ${Number(match[1]) + 543}` : '-';
 };
-const todayBangkok = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+const todayBangkok = (now: Date = new Date()) => new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
 /** "เดือน ธ.ค." for 2026-12-11. */
 const thaiMonth = (iso: string) => `เดือน ${MONTHS[Number(iso.slice(5, 7)) - 1] ?? ''}`;
 
@@ -805,7 +805,8 @@ export function createToolbox(context: ToolContext) {
         }
         const wht = Number(args.wht_rate);
         if (!isValidWhtRate(wht)) return fail('อัตราหัก ณ ที่จ่ายไม่ถูกต้อง');
-        const today = todayBangkok();
+        // The same clock as the reminder check (context.now), so a reminder with a time only lands on that day.
+        const today = todayBangkok(context.now ?? new Date());
         const postDate = isDate(args.delivery_date) ? String(args.delivery_date) : '';
         let creditTerm = hasTerm ? Math.max(0, Math.round(Number(args.credit_term_days))) : 0;
         if (!hasTerm && isDate(args.pay_date) && postDate) creditTerm = Math.max(0, Math.round((Date.parse(String(args.pay_date)) - Date.parse(postDate)) / 86400000));

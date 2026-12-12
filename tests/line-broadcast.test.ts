@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildLineBroadcastMessage, LINE_BROADCAST_AHEAD_DAYS, LINE_BROADCAST_PICTURES, lineBroadcastMessages, lineBroadcastRecipients } from '../backend/src/handlers/line-broadcast.js';
+import { buildLineBroadcastMessage, LINE_BROADCAST_AHEAD_DAYS, LINE_BROADCAST_PICTURES, jpegSize, lineBroadcastMessages, lineBroadcastRecipients, lineCardRatio } from '../backend/src/handlers/line-broadcast.js';
 
 // ส่งทาง LINE (owner, 2026-12-07): the owner types a message on the admin page and it goes to every account linked to LINE.
 const U = (n: number) => `U${String(n).padStart(32, '0')}`;
@@ -58,16 +58,37 @@ test('pictures (owner, 2026-12-11): they go first in order, the words under them
   assert.deepEqual(only.map(message => message.type), ['image']);
   assert.deepEqual(only[0].quickReply?.items.map(item => item.action.label), ['ส่งสลิป', 'จดรายการ', 'เสนอฟีเจอร์', 'ไม่ต้องทักนะ']);
   assert.deepEqual(lineBroadcastMessages('สวัสดีครับ'), [buildLineBroadcastMessage('สวัสดีครับ')]);
-  // "อยากให้มันเพิ่มได้หลายรูป": four pictures and the words make LINE's five bubbles, still one message per person.
+  // "อยากให้มันเพิ่มได้หลายรูป", then "ปัดขวาเพื่อดูรูปภาพ" (2026-12-12): two to four pictures are one row of cards to swipe,
+  // the shape of the first picture, then the words; still one message per person.
   const urls = ['a', 'b', 'c', 'd', 'e'].map(name => `https://storage.example.test/${name}.jpg`);
-  const four = lineBroadcastMessages('อัปเดตใหญ่', urls) as { type: string; originalContentUrl?: string; quickReply?: unknown }[];
+  type Card = { size: string; body: { paddingAll: string; contents: { type: string; url: string; aspectRatio: string; aspectMode: string; action: { uri: string } }[] } };
+  const four = lineBroadcastMessages('อัปเดตใหญ่', urls, '1000:900') as { type: string; altText?: string; contents?: { type: string; contents: Card[] }; quickReply?: unknown }[];
   assert.equal(LINE_BROADCAST_PICTURES, 4);
-  assert.deepEqual(four.map(message => message.type), ['image', 'image', 'image', 'image', 'text']);
-  assert.deepEqual(four.slice(0, 4).map(message => message.originalContentUrl), urls.slice(0, 4));
-  assert.ok(four.slice(0, 4).every(message => message.quickReply === undefined));
-  assert.ok(four[4].quickReply);
-  const pictures = lineBroadcastMessages('', urls.slice(0, 3)) as { type: string; quickReply?: unknown }[];
-  assert.deepEqual(pictures.map(message => message.quickReply !== undefined), [false, false, true]);
+  assert.deepEqual(four.map(message => message.type), ['flex', 'text']);
+  assert.equal(four[0].contents?.type, 'carousel');
+  const cards = four[0].contents!.contents;
+  assert.deepEqual(cards.map(card => card.body.contents[0].url), urls.slice(0, 4));
+  assert.ok(cards.every(card => card.size === 'giga' && card.body.paddingAll === '0px'));
+  assert.ok(cards.every(card => card.body.contents[0].aspectRatio === '1000:900' && card.body.contents[0].aspectMode === 'cover'));
+  assert.ok(cards.every(card => card.body.contents[0].action.uri === card.body.contents[0].url));
+  assert.equal(four[0].altText, 'รูปภาพ 4 รูป (ปัดเพื่อดูรูปถัดไป)');
+  assert.equal(four[0].quickReply, undefined);
+  assert.ok(four[1].quickReply);
+  const pictures = lineBroadcastMessages('', urls.slice(0, 3)) as { type: string; quickReply?: unknown; contents?: { contents: Card[] } }[];
+  assert.deepEqual(pictures.map(message => message.type), ['flex']);
+  assert.ok(pictures[0].quickReply);
+  assert.equal(pictures[0].contents!.contents[0].body.contents[0].aspectRatio, '1:1');
+});
+
+test('the cards take the first picture\'s shape, read from the JPEG, at most three times as tall as wide', () => {
+  // SOI, an APP0 segment, then a baseline frame header 1080 wide and 1350 tall.
+  const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x00, 0x00, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x05, 0x46, 0x04, 0x38, 0x03, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(jpegSize(jpeg), { width: 1080, height: 1350 });
+  assert.equal(lineCardRatio(jpegSize(jpeg)), '1000:1250');
+  assert.equal(lineCardRatio({ width: 100, height: 900 }), '1000:3000');
+  assert.equal(lineCardRatio({ width: 2000, height: 500 }), '1000:250');
+  assert.equal(lineCardRatio(null), '1:1');
+  assert.equal(jpegSize(Uint8Array.from([0xff, 0xd8, 0x00, 0x00, 0, 0, 0, 0, 0, 0, 0, 0])), null);
 });
 
 test('every picture is checked as a real JPEG of at most 1 MB before the send is claimed or kept, and the route takes four', async () => {
