@@ -22,6 +22,7 @@ import { featureNavigation } from './navigation.js';
 import type { LabFeatureId } from '../../../shared/labs.js';
 import { APPOINTMENT_AT_ONCE, appointmentSavedText, MONEY_AT_ONCE, SAVE_AT_ONCE, autoSaveCards, autoSaveText, enoughToSave, moneySavedText, recordsMoney, wantsSaveNow } from './autoSave.js';
 import { recordRef } from './crossChannel.js';
+import { reminderKindOf, reminderKindWords } from '../../../shared/jobReminders.js';
 import { SLIP_CHECK_LABEL } from './slipCheck.js';
 import type { PromptSlots } from './prompt.js';
 import { applyCardEdit, cardForStoredProposal, cardValue, createToolbox, EDITABLE_FIELDS, type MemoryStore, type Proposal, type ProposalStore } from './tools.js';
@@ -749,25 +750,40 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
         saved += 1;
       } catch { console.error('ai: money was not saved at once, its card stays'); }
     }
-    if (saved) reply = { ...reply, text: moneySavedText(saved, confirms.filter(card => card.status !== 'applied' && !(APPOINTMENT_AT_ONCE && card.appointment && /^(เพิ่มนัด|แก้ไขนัด)/.test(card.title))).length) };
+    if (saved) reply = { ...reply, text: moneySavedText(saved, confirms.filter(card => card.status !== 'applied' && !(APPOINTMENT_AT_ONCE && (card.appointment && /^(เพิ่มนัด|แก้ไขนัด)/.test(card.title) || isReminderOnlyEdit(card, preparedKinds.get(card.id))))).length) };
   }
   // A reminder on the calendar (owner, 2026-12-12: "ทำการ์ดเวลาตั้งเตือนขึ้นมาต่างหาก"): saved at once in both channels, with
   // its time changeable from LINE's card; deleting one keeps its card.
   if (APPOINTMENT_AT_ONCE && reply.cards?.length && !asked) {
     const confirms = reply.cards.filter((card): card is Extract<AssistantCard, { kind: 'confirm' }> => card.kind === 'confirm');
-    const ready = confirms.filter(card => (!card.status || card.status === 'pending') && card.appointment && /^(เพิ่มนัด|แก้ไขนัด)/.test(card.title));
+    const pending = (card: Extract<AssistantCard, { kind: 'confirm' }>) => !card.status || card.status === 'pending';
+    // A job's reminder set or moved by itself ("ฝากเตือนส่งงานด้วยนะ", owner 2026-12-13: the reply said it was set while its
+    // card still waited) is saved the same way and shows the same reminder card.
+    for (const card of confirms) {
+      const record = preparedRecords.get(card.id);
+      if (!pending(card) || card.appointment || preparedKinds.get(card.id) !== 'edit_job' || !record) continue;
+      if (!card.changes.some(row => row.label === 'เตือนใน LINE') || !card.changes.every(row => JOB_REMINDER_ROWS.has(row.label))) continue;
+      if (typeof record.remindAt !== 'string' || typeof record.remindTime !== 'string' || !record.remindTime) continue;
+      card.appointment = { id: String(record.id ?? ''), jobId: String(record.id ?? ''), title: String(record.name || 'งาน'), date: record.remindAt.slice(0, 10), start: record.remindTime,
+        remindAt: record.remindAt.slice(0, 10), remindTime: record.remindTime,
+        about: reminderKindWords(reminderKindOf(record as { remindKind?: string; isPosted?: boolean; pending?: number }), (record.remindNote as string | null) ?? null) };
+    }
+    const ready = confirms.filter(card => pending(card) && card.appointment && (card.appointment.jobId ? true : /^(เพิ่มนัด|แก้ไขนัด)/.test(card.title)));
     const done: NonNullable<Extract<AssistantCard, { kind: 'confirm' }>['appointment']>[] = [];
     for (const card of ready) {
       try {
         const result = await confirmProposal(db, userId, card.id, { channel });
         card.status = 'applied';
-        card.path = result.path || '/calendar';
-        card.saved = { kind: 'appointment', name: card.appointment!.title, ref: null };
+        card.path = result.path || (card.appointment!.jobId ? '/jobs' : '/calendar');
+        card.saved = { kind: card.appointment!.jobId ? 'reminder' : 'appointment', name: card.appointment!.title, ref: card.appointment!.jobId ? recordRef(result) : null };
         done.push(card.appointment!);
-      } catch { console.error('ai: the appointment was not saved at once, its card stays'); }
+      } catch {
+        if (card.appointment?.jobId) delete card.appointment;
+        console.error('ai: the reminder was not saved at once, its card stays');
+      }
     }
     if (done.length) {
-      const money = confirms.some(card => card.status === 'applied' && card.saved && card.saved.kind !== 'appointment');
+      const money = confirms.some(card => card.status === 'applied' && card.saved && card.saved.kind !== 'appointment' && card.saved.kind !== 'reminder');
       const words = appointmentSavedText(done);
       reply = { ...reply, text: money ? `${reply.text} ${words}` : words };
     }
@@ -868,6 +884,8 @@ export type ConfirmResult = { status: 'applied'; kind: Proposal['kind']; jobId?:
   name?: string;
   /** Its client, so a name such as "คลิปที่ 1" still says which project. */
   client?: string;
+  /** A job's LINE reminder as saved (Bangkok day and time). */
+  reminder?: { at: string; time: string };
   /** บันทึกลงชีตของคุณ (ฟีเจอร์ทดลอง sheetWrite): the same record written into the account's connected sheet. */
   sheet?: SheetWriteResult;
   /** A saved goal's figures, for LINE's progress bar (goals open to all, 2026-12-07). */
@@ -912,6 +930,11 @@ async function applyDeleteAll(db: AssistantDb, userId: string, proposal: StoredP
 }
 
 /** Apply a proposal the user confirmed, through the app's own save with the version the AI read. */
+/** The rows of a job edit that only sets or moves its LINE reminder (tools.ts applyJobReminder): saved at once. */
+const JOB_REMINDER_ROWS = new Set(['งาน', 'ลูกค้า', 'วันที่เตือนติดตาม', 'เตือนใน LINE', 'เตือนเรื่อง', 'เหลือโควต้าเตือน']);
+const isReminderOnlyEdit = (card: Extract<AssistantCard, { kind: 'confirm' }>, kind: Proposal['kind'] | undefined) =>
+  kind === 'edit_job' && card.changes.some(row => row.label === 'เตือนใน LINE') && card.changes.every(row => JOB_REMINDER_ROWS.has(row.label));
+
 export async function confirmProposal(db: AssistantDb, userId: string, proposalId: string, options: { channel?: 'app' | 'line' } = {}): Promise<ConfirmResult> {
   const proposal = await db.claimProposal(userId, proposalId);
   if (!proposal) throw new HttpError(409, 'รายการนี้ยืนยันไปแล้วหรือหมดเวลา กรุณาขอให้เลขาเตรียมใหม่', 'ai_proposal_gone');
@@ -975,7 +998,11 @@ export async function confirmProposal(db: AssistantDb, userId: string, proposalI
   };
   const appointmentName = appointment ? proposal.changes.find(change => change.label === 'นัด')?.value : undefined;
   const withSheet = { ...(sheet ? { sheet } : {}), ...named, ...(appointment ? { title: proposal.title, ...(appointmentName ? { name: appointmentName } : {}) } : {}) };
-  if (target.table === 'cashflow_jobs') return { status: 'applied', kind: proposal.kind, jobId: proposal.jobId, path: jobPath(proposal.kind, proposal.jobId), ...withSheet };
+  // The job's LINE reminder as saved, so LINE's done card says when it comes (owner, 2026-12-13).
+  const reminderAt = proposal.record?.remindAt, reminderTime = proposal.record?.remindTime;
+  const reminder = target.table === 'cashflow_jobs' && typeof reminderAt === 'string' && typeof reminderTime === 'string' && reminderTime
+    ? { reminder: { at: reminderAt.slice(0, 10), time: reminderTime } } : {};
+  if (target.table === 'cashflow_jobs') return { status: 'applied', kind: proposal.kind, jobId: proposal.jobId, path: jobPath(proposal.kind, proposal.jobId), ...withSheet, ...reminder };
   const path = target.table === 'cashflow_invoices' ? (target.op === 'delete' ? '/invoice' : documentPath({ id: proposal.jobId, documentType: proposal.record!.documentType as 'quotation' | 'invoice' }))
     : target.table === 'cashflow_expenses' ? (target.op === 'delete' ? '/incomeExpense' : `/incomeExpense?expense=${encodeURIComponent(proposal.jobId)}`)
     : target.table === 'cashflow_goals' ? '/split' : proposal.kind === 'edit_issuer_profile' ? '/invoice' : appointment ? '/calendar' : '/settings';

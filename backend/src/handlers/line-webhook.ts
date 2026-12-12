@@ -73,9 +73,11 @@ export function lineEventCommand(event: LineEvent): string | null {
     }
     // แก้ไขเวลา on เลขา's reminder card (ai/lineAppointmentCard.ts): the day and time picked in LINE's own picker.
     const appointment = /^apt:time:(apt-[a-z0-9]{4,40})$/.exec(data);
-    if (appointment) {
+    const jobReminder = /^jrem:time:([A-Za-z0-9_-]{1,80})$/.exec(data);
+    if (appointment || jobReminder) {
       const moment = event.postback?.params?.datetime;
-      return moment && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(moment) ? `เปลี่ยนเวลานัดเลขา ${appointment[1]} ${moment}` : null;
+      if (!moment || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(moment)) return null;
+      return appointment ? `เปลี่ยนเวลานัดเลขา ${appointment[1]} ${moment}` : `เปลี่ยนเวลาเตือนงานเลขา ${jobReminder![1]} ${moment}`;
     }
     // ใช้แบบไหน on a greeting card sent before 2026-11-15 (services/lineTry.ts): answered with the connect-first card.
     if (TRY_POSTBACK.test(data)) return data;

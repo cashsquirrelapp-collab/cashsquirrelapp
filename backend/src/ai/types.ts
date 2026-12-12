@@ -65,6 +65,10 @@ export interface AppointmentCardInfo {
   noReminder?: string;
   /** A change to one already on the calendar. */
   edited?: boolean;
+  /** Set when this is a job's reminder, not an appointment's: แก้ไขเวลา then moves the job's reminder. */
+  jobId?: string;
+  /** What a job's reminder is about ("ส่งงาน", "ลูกค้าชำระเงิน"). */
+  about?: string;
 }
 
 export type AssistantCard =

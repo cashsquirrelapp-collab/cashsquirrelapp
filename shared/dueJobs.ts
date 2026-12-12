@@ -99,6 +99,9 @@ export function findDeliveriesDue(jobs: JobRow[], now = new Date()): DeliveryDue
       if (j.isPosted !== false || !j.postDate) return [];
       const diffDays = diffDaysFromToday(j.postDate, today);
       if (!Number.isFinite(diffDays) || diffDays > 2 || diffDays < -DELIVERY_LATE_DAYS) return [];
+      // Its own timed reminder to deliver today (shared/jobReminders.ts, 09:00 by default) says it then: not twice.
+      const timed = j as { remindAt?: string | null; remindTime?: string | null; remindKind?: string | null };
+      if (diffDays === 0 && timed.remindKind === 'deliver' && timed.remindTime && timed.remindAt?.slice(0, 10) === today) return [];
       return [{ id: j.id, name: j.name, client: j.client, value: Number(j.value) || 0, postDate: j.postDate, diffDays }];
     })
     .sort((a, b) => a.diffDays - b.diffDays || a.name.localeCompare(b.name, 'th'));

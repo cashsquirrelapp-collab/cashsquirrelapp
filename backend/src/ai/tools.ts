@@ -37,7 +37,7 @@ import type { AskKind, AskQuestion } from '../../../shared/askQuestions.js';
 import { CREDIT_TERM_PRESETS } from '../../../shared/creditTerms.js';
 import { clientResponseText } from '../../../shared/quoteApproval.js';
 import type { Invoice } from '../../../shared/types.js';
-import { REMIND_NOTE_MAX, REMIND_TIME_PATTERN, REMINDER_KINDS, TIMED_REMINDER_LIMITS, reminderKindOf, reminderKindWords, remindersLeft, timedReminderCount, type ReminderKind } from '../../../shared/jobReminders.js';
+import { DELIVERY_REMIND_TIME, REMIND_NOTE_MAX, REMIND_TIME_PATTERN, REMINDER_KINDS, TIMED_REMINDER_LIMITS, reminderKindOf, reminderKindWords, remindersLeft, timedReminderCount, type ReminderKind, type ReminderKindJob } from '../../../shared/jobReminders.js';
 import { bangkokMinutes, clock } from '../../../shared/deliveryTime.js';
 import type { PlanTier } from '../../../shared/plans.js';
 export type { Proposal, ProposalKind } from './proposals.js';
@@ -860,8 +860,21 @@ export function createToolbox(context: ToolContext) {
             remind_kind: args.remind_kind, remind_note: args.remind_note };
           const reminderRefused = await applyJobReminder(asked, job as unknown as Record<string, unknown>, reminderLines, user, context, job.id);
           if (reminderRefused) return fail(reminderRefused);
+        } else if (!delivered && postDate && args.type !== OTHER_INCOME_TYPE) {
+          // Not asked (owner, 2026-12-13: "ยูเซอร์ทั่วไปไม่รู้หรอกว่ามันจะแจ้งเตือนหรือไม่"): reminded on the delivery day at 09:00,
+          // with the same checks; one that cannot be set leaves the job as it was and says why on the card.
+          const trial = { ...(job as unknown as Record<string, unknown>) };
+          const lines: Proposal['changes'] = [];
+          const refused = await applyJobReminder({ remind_date: postDate, remind_time: DELIVERY_REMIND_TIME, remind_kind: 'deliver' }, trial, lines, user, context, job.id);
+          if (!refused) {
+            Object.assign(job as unknown as Record<string, unknown>, trial);
+            reminderLines.push(...lines.map(line => (line.label === 'เตือนใน LINE' ? { label: 'เตือนส่งงานใน LINE', value: `${line.value} (ตั้งให้อัตโนมัติ)` } : line))
+              .filter(line => line.label !== 'เตือนเรื่อง'));
+          } else if (/ยังไม่ได้เชื่อม LINE/.test(refused)) reminderLines.push({ label: 'เตือนส่งงานใน LINE', value: 'ไม่ได้ตั้ง (บัญชียังไม่ได้เชื่อม LINE)' });
+          else if (/เดือนละ/.test(refused)) reminderLines.push({ label: 'เตือนส่งงานใน LINE', value: 'ไม่ได้ตั้ง (โควต้าเตือนเดือนนี้ครบ)' });
         }
-        return propose('add_job', job, job as unknown as Record<string, unknown>, 'เพิ่มงานใหม่ 1 งาน', [
+        const autoReminder = reminderLines.find(line => line.label === 'เตือนส่งงานใน LINE');
+        const added = await propose('add_job', job, job as unknown as Record<string, unknown>, 'เพิ่มงานใหม่ 1 งาน', [
           ...(args.type === OTHER_INCOME_TYPE
             ? [{ label: 'รายรับ', value: name }, { label: 'ได้จาก', value: client }, { label: 'ประเภท', value: 'รายรับอื่น (ไม่ใช่ค่างาน)' }, { label: 'จำนวนเงิน', value: baht(value) }]
             : [{ label: 'งาน', value: name }, { label: 'ลูกค้า', value: client }, ...(job.type && job.type !== 'ยังไม่ระบุ' ? [{ label: 'ประเภทงาน', value: String(job.type) }] : []), { label: 'มูลค่า', value: baht(value) }]),
@@ -874,6 +887,12 @@ export function createToolbox(context: ToolContext) {
           ...(wht ? [{ label: 'รับจริง', value: baht(net) }] : []),
           ...reminderLines,
         ]);
+        if (autoReminder && (added.result as { ok?: boolean } | null)?.ok) {
+          (added.result as Record<string, unknown>).delivery_reminder = /^ไม่ได้ตั้ง/.test(autoReminder.value)
+            ? `No delivery reminder: ${autoReminder.value}. Say so in a few words.`
+            : `A LINE reminder to deliver is set automatically on the delivery day at ${DELIVERY_REMIND_TIME}; say so in a few words, and that the user can tell you another time.`;
+        }
+        return added;
       }
       case 'propose_record_payment': {
         const job = findJob(args.job_id);
@@ -961,7 +980,11 @@ export function createToolbox(context: ToolContext) {
           record.isPosted = args.delivered; record.stageByHand = true;
           changes.push({ label: 'สถานะงาน', value: args.delivered ? 'ส่งงานแล้ว' : 'กำลังทำ' });
         }
-        const reminderRefused = await applyJobReminder(args, record, changes, user, context, job.id);
+        // A reminder to deliver on the old delivery day moves with it (the automatic 09:00 one, owner 2026-12-13).
+        const followsDelivery = args.delivery_date !== undefined && args.remind_date === undefined && args.remind_time === undefined
+          && Boolean(job.remindTime) && job.remindAt?.slice(0, 10) === job.postDate?.slice(0, 10) && reminderKindOf(job as unknown as ReminderKindJob) === 'deliver';
+        const reminderArgs = followsDelivery ? { ...args, remind_date: args.delivery_date, remind_time: job.remindTime, remind_kind: 'deliver' } : args;
+        const reminderRefused = await applyJobReminder(reminderArgs, record, changes, user, context, job.id);
         if (reminderRefused) return fail(reminderRefused);
         if (args.type !== undefined) {
           if (typeof args.type !== 'string' || !args.type.trim()) return fail('ระบุประเภทงาน');

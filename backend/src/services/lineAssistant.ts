@@ -1618,6 +1618,15 @@ async function handleAssistantMessageInner(
       return { type: 'text', text: 'เปลี่ยนเวลาไม่สำเร็จ ลองกดแก้ไขเวลาอีกครั้งนะครับ' };
     }
   }
+  const jobTimeMatch = /^เปลี่ยนเวลาเตือนงานเลขา ([A-Za-z0-9_-]{1,80}) (\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/.exec(trimmed);
+  if (jobTimeMatch) {
+    try {
+      return await (await import('../ai/lineAppointmentCard.js')).lineJobReminderTimeCommand(user, { jobId: jobTimeMatch[1]!, date: jobTimeMatch[2]!, time: jobTimeMatch[3]! });
+    } catch {
+      console.error('line-assistant: a job reminder time was not changed');
+      return { type: 'text', text: 'เปลี่ยนเวลาไม่สำเร็จ ลองกดแก้ไขเวลาอีกครั้งนะครับ' };
+    }
+  }
   // ยืนยัน / ยกเลิก on a เลขากระรอก confirmation card (the postback ai:confirm|cancel:<id>).
   const aiCommand = LINE_AI_COMMAND.exec(trimmed);
   if (aiCommand) {

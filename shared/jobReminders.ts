@@ -32,6 +32,10 @@ export interface TimedReminderJob { id: string; remindAt?: string | null; remind
 
 /** What the reminder is about (owner, 2026-12-11: "ตั้งได้ว่าจะเตือนให้ส่งงาน หรือ…", three to choose from): sending the work,
  *  the client's payment, or something else in the person's own words (remindNote). */
+/** A new job with a delivery day is reminded that day at this time without being asked (owner, 2026-12-13: "เวลาที่กูยืนยันงาน
+ *  ไปสักงานหนึ่ง มึงควรแจ้งกูไปเบสิกเลย ... ถ้าไม่ตั้งก็เตือนในวันที่ต้องส่งงานจริงๆ เป็นเวลา 9 โมง"); the person can move it by
+ *  telling เลขา or from the reminder card. */
+export const DELIVERY_REMIND_TIME = '09:00';
 export const REMINDER_KINDS = ['deliver', 'payment', 'other'] as const;
 export type ReminderKind = typeof REMINDER_KINDS[number];
 export const REMIND_NOTE_MAX = 80;

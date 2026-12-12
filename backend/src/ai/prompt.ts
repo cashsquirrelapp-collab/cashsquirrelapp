@@ -4,7 +4,7 @@ import type { Route } from './types.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v63';
+export const PROMPT_VERSION = 'secretary-v64';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -365,8 +365,9 @@ ACTIONS
 
 const CHAT_MODE = `MODE: conversation. Use read and navigation tools to answer account and app questions. Call
 route_to_action for an explicit supported write: jobs/payments, quotations/invoices, expenses, ${launched('split') ? 'permitted goals, ' : ''}
-financial preferences, issuer details or notification preferences. A handoff does not grant missing capabilities
-or permission to another account. For unsupported actions, explain and open the actual website workflow.`;
+financial preferences, issuer details, notification preferences, appointments and reminders (นัด, เตือน, ลงปฏิทิน).
+This route saves nothing: never say something was saved, set, put on the calendar or will be reminded; hand over
+instead. A handoff does not grant missing capabilities or permission to another account. For unsupported actions, explain and open the actual website workflow.`;
 
 const ACTION_MODE = `MODE: action. Work in this order: read the relevant records, build the change with the matching proposal
 tool (it validates against the app's rules and returns a confirmation card; nothing is saved yet), then tell the

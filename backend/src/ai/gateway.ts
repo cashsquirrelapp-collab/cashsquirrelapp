@@ -177,6 +177,10 @@ export const QUESTIONS_LEAD = FALLBACK_TEXT.questions;
 const LASTING = /^(?:propose_|remember$|forget_memory$)/;
 
 // Fewer tokens without dropping a rule (owner, 2026-10-28: "ความฉลาดยังจะคงไว้"): what each request needs only.
+/** Words that say a change was made or a reminder will come: never true of an answer from the conversation route. */
+const CLAIMS_DONE = /(?:ลง(?:ปฏิทิน|นัด)|ตั้ง(?:เตือน|เวลาเตือน)|จดนัด|จัดลง|เพิ่มนัด)[^\n]{0,30}?(?:แล้ว|เรียบร้อย)|บันทึก(?:ให้)?(?:แล้ว|เรียบร้อย)|จะ[^\n]{0,20}?เตือน(?:ให้|คุณ|นะ)|(?:เตือน|แจ้ง)ให้(?:แล้ว|เรียบร้อย)/;
+export const claimsDone = (text: string) => CLAIMS_DONE.test(text.normalize('NFC'));
+
 /** Everyday talk on the conversation route gets these tools; anything else hands over (route_to_action) with every tool. */
 const SHORT_CHAT_TOOLS = new Set(['remember', 'recall_memories', 'forget_memory', 'feature_lookup', 'navigate_to_feature', 'route_to_action', 'ask_user',
   'money_summary', 'receivables', 'search_jobs', 'financial_summary']);
@@ -709,6 +713,14 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
       }
     }
     result = await attempt('action', summary);
+  }
+  // The conversation route has no tool that saves (owner, 2026-12-13: "ลงปฏิทินเรียบร้อย ... อันนี้คือคำโกหก น้องไม่ได้ลงจริงๆ"):
+  // when its answer says something was saved, set, put on the calendar or will be reminded, the action model takes the
+  // message once, with every tool, instead of that answer reaching the person.
+  if (firstRoute === 'chat' && !handedOff && !decision.asking && !cards.some(card => card.kind === 'confirm') && claimsDone(result.text) && !signal.aborted) {
+    handedOff = true;
+    escalations.push('claimed_done');
+    result = await attempt('action', request.text);
   }
   const lastRoute: Route = handedOff ? 'action' : firstRoute;
   const again = handedOff ? request.text : undefined;

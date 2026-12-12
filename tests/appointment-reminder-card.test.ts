@@ -98,3 +98,51 @@ test('ตั้งเตือน… goes straight to the route that can write i
   assert.equal(decideRoute({ text: 'ตั้งเตือนส่งงานสุขะวันที่ 14 ให้หน่อย' }).tools, 'action');
   assert.equal(decideRoute({ text: 'ตั้งเตือนยังไง' }).tools, 'chat', 'a how-to question stays on chat');
 });
+
+// Owner, 2026-12-13: "วันจันทร์มีนัดไปเที่ยวกับเพื่อน บ่าย 2" got "จัดลงปฏิทินเรียบร้อยแล้วจ้า" and "แจ้งเตือนกูด้วย" got "จะสะบัดหาง
+// เตือนให้ก่อนถึงเวลานัดแน่นอน", with nothing saved: "อันนี้คือคำโกหก".
+test('routing: a stated appointment and "เตือน…ด้วย" go to the route that can save them; questions stay on chat', async () => {
+  const { decideRoute } = await import('../backend/src/ai/routingPolicy');
+  const { routeMessage } = await import('../backend/src/ai/router');
+  for (const text of ['วันจันทร์มีนัดไปเที่ยวกับเพื่อน บ่าย 2', 'แจ้งเตือนกูด้วย', 'ฝากเตือนส่งงานด้วยนะ', 'เตือนให้หน่อยพรุ่งนี้ 10 โมงประชุม']) {
+    assert.equal(decideRoute({ text }).tools, 'action', text);
+    assert.equal(routeMessage({ text }), 'action', text);
+  }
+  for (const text of ['พรุ่งนี้มีนัดไหม', 'วันที่ 29 ว่างไหม', 'แจ้งเตือนตั้งยังไง', 'สวัสดี']) assert.equal(decideRoute({ text }).tools, 'chat', text);
+});
+
+test('the conversation route never claims a save: words that say it was put on the calendar or will be reminded are caught', async () => {
+  const { claimsDone } = await import('../backend/src/ai/gateway');
+  for (const text of ['นัดเที่ยวกับเพื่อนวันจันทร์ บ่ายสอง จัดลงปฏิทินเรียบร้อยแล้วจ้า 😆', 'จัดไปจ้า จะสะบัดหางเตือนให้ก่อนถึงเวลานัดแน่นอน', 'ตั้งเตือนให้แล้วครับ', 'บันทึกให้แล้วครับ', 'ลงนัดไว้เรียบร้อย'])
+    assert.equal(claimsDone(text), true, text);
+  for (const text of ['สวัสดีครับ วันนี้มีอะไรให้ช่วยไหม', 'เดือนนี้มีงานรอรับเงิน 3 งาน', 'วันที่ 29 ว่างครับ']) assert.equal(claimsDone(text), false, text);
+});
+
+test('gateway: a conversation answer that claims a save is replaced by the action model\'s real card', async () => {
+  const { memoryStores, runAssistant } = await import('../backend/src/ai/gateway');
+  const { aiConfig } = await import('../backend/src/ai/config');
+  const { emptyUsage } = await import('../backend/src/ai/types');
+  const routes: string[] = [];
+  const provider = (name: 'gemini' | 'anthropic' | 'openai') => ({ name, async run(request: any) {
+    const canSave = request.tools.some((tool: { name: string }) => tool.name === 'propose_add_appointment');
+    routes.push(canSave ? 'action' : 'chat');
+    const cards: unknown[] = [];
+    if (canSave) {
+      const outcome = await request.execute({ id: 'a1', name: 'propose_add_appointment', args: { title: 'เที่ยวกับเพื่อน', date: '2026-12-14', start: '14:00' } });
+      assert.equal(outcome.result.ok, true, JSON.stringify(outcome.result));
+      if (outcome.card) cards.push(outcome.card);
+    }
+    return { provider: name, model: request.model, text: canSave ? 'ลงปฏิทินให้แล้วครับ' : 'จัดลงปฏิทินเรียบร้อยแล้วจ้า', usage: emptyUsage(), toolCalls: [], cards, steps: 1 };
+  } });
+  const user = { user_id: '77777777-7777-4777-8777-777777777777', statuses: [], goals: [], expenses: [], jobs: [],
+    settings: { monthlyExpense: 0, monthlyRevenueGoal: 0, savingsPercentage: 0 }, notif_settings: { lineUserId: 'U1' } } as unknown as UserRow;
+  const reply = await runAssistant({ user, plan: 'pro', text: 'ไปเที่ยวกับเพื่อนวันจันทร์บ่ายสองนะ', channel: 'line' } as never, {
+    config: aiConfig({ AI_ENABLED: 'true', GEMINI_API_KEY: 'offline-gemini', AI_CHAT_MODEL: 'gemini-3.5-flash-lite', AI_ACTION_MODEL: 'gemini-3.5-flash-lite' }),
+    ...memoryStores(), now: new Date('2026-12-12T20:00:00Z'),
+    providers: { gemini: provider('gemini'), anthropic: provider('anthropic'), openai: provider('openai') } as never,
+    fetchImpl: async () => { throw new Error('network access forbidden'); },
+  });
+  assert.deepEqual(routes, ['chat', 'action']);
+  assert.ok(reply.cards.some(card => card.kind === 'confirm'), 'a real appointment card');
+  assert.doesNotMatch(reply.text, /จัดลงปฏิทินเรียบร้อย/);
+});

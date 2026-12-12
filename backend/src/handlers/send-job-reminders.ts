@@ -83,7 +83,9 @@ export async function sendJobReminders(deps: JobReminderDependencies, budget = J
     deps.appointmentsAt ? deps.appointmentsAt(day).catch(() => { console.error('job-reminders: appointments could not be read'); return []; }) : []]);
   if (deps.appointmentsAt) result.requests += 1;
   const due = [...jobsDue, ...appointmentsDue.map(({ userId, appointment }) => ({ userId, job: appointmentAsReminder(appointment) }))]
-    .filter(item => item.job.remindAt?.slice(0, 10) === day && typeof item.job.remindTime === 'string' && inWindow(item.job.remindTime, window));
+    .filter(item => item.job.remindAt?.slice(0, 10) === day && typeof item.job.remindTime === 'string' && inWindow(item.job.remindTime, window))
+    // A reminder to deliver work already delivered says nothing new (the automatic 09:00 one, owner 2026-12-13).
+    .filter(item => !((item.job as { remindKind?: string | null }).remindKind === 'deliver' && item.job.isPosted === true));
   if (!due.length) return result;
   const byUser = new Map<string, ReminderJob[]>();
   for (const { userId, job } of due) byUser.set(userId, [...(byUser.get(userId) ?? []), job]);

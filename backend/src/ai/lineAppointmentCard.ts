@@ -19,6 +19,9 @@ export const APPOINTMENT_TIME_DATA = /^apt:time:(apt-[a-z0-9]{4,40})$/;
 /** The command the webhook turns that postback into. */
 export const APPOINTMENT_TIME_COMMAND = /^เปลี่ยนเวลานัดเลขา (apt-[a-z0-9]{4,40}) (\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/;
 export const appointmentTimeCommand = (id: string, datetime: string) => `เปลี่ยนเวลานัดเลขา ${id} ${datetime.slice(0, 16)}`;
+/** แก้ไขเวลา on a job's reminder card: the postback, and the command it becomes. */
+export const JOB_REMINDER_TIME_DATA = /^jrem:time:([A-Za-z0-9_-]{1,80})$/;
+export const JOB_REMINDER_TIME_COMMAND = /^เปลี่ยนเวลาเตือนงานเลขา ([A-Za-z0-9_-]{1,80}) (\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/;
 
 /** One appointment as LINE's reminder card. */
 function appointmentBubble(info: AppointmentCardInfo): Record<string, unknown> {
@@ -31,8 +34,9 @@ function appointmentBubble(info: AppointmentCardInfo): Record<string, unknown> {
   const notes = [
     info.noReminder ? { text: `ยังไม่ได้ตั้งเตือน: ${info.noReminder}`, color: C.warning } : null,
     info.timeSetForYou ? { text: `ไม่ได้ระบุเวลา เลยตั้ง ${UNTIMED_START} น. ไว้ก่อน`, color: C.muted } : null,
+    info.about ? { text: `เตือนเรื่อง: ${info.about}`, color: C.muted } : null,
   ].filter((note): note is { text: string; color: string } => Boolean(note));
-  const calendar = lineAppLink('/calendar', 'เปิดปฏิทิน');
+  const calendar = info.jobId ? lineAppLink(`/jobs?job=${encodeURIComponent(info.jobId)}`, 'เปิดงาน') : lineAppLink('/calendar', 'เปิดปฏิทิน');
   // LINE's picker opens at the appointment's own day and time.
   const initial = `${info.date}T${info.start || UNTIMED_START}`;
   return {
@@ -52,7 +56,7 @@ function appointmentBubble(info: AppointmentCardInfo): Record<string, unknown> {
         ...(when ? [{ type: 'text', text: when, size: 'xs', color: C.muted, wrap: true, margin: 'md' }] : []),
         ...notes.map(note => ({ type: 'text', text: note.text, size: 'xs', color: note.color, wrap: true, margin: 'sm' })),
         { type: 'button', style: 'primary', height: 'sm', color: C.accent, margin: 'lg',
-          action: { type: 'datetimepicker', label: 'แก้ไขเวลา', data: `apt:time:${info.id}`, mode: 'datetime', initial } },
+          action: { type: 'datetimepicker', label: 'แก้ไขเวลา', data: info.jobId ? `jrem:time:${info.jobId}` : `apt:time:${info.id}`, mode: 'datetime', initial } },
         ...(calendar ? [{ type: 'button', style: 'link', height: 'sm', color: C.accent, action: { type: 'uri', ...calendar } }] : []),
       ] },
     ] },
@@ -110,4 +114,34 @@ async function moveAppointmentTime(user: UserRow, id: string, date: string, time
   if (!card?.appointment || !proposalId) return { error: (outcome.result as { error?: string } | null)?.error || 'เปลี่ยนเวลาไม่สำเร็จ ลองกดอีกครั้งนะครับ' };
   await confirmProposal(supabaseAssistantDb, userId, proposalId, { channel: 'line' });
   return card.appointment;
+}
+
+/** แก้ไขเวลา on a job's reminder card: the picked day and time through propose_edit_job and its confirm (same checks). */
+export async function lineJobReminderTimeCommand(user: UserRow, command: { jobId: string; date: string; time: string }, deps: AppointmentTimeDeps = {}): Promise<LineMessage> {
+  const moved = await (deps.move ?? moveJobReminderTime)(user, command.jobId, command.date, command.time);
+  if ('error' in moved) return { type: 'text', text: moved.error };
+  return appointmentSetMessage([{ ...moved, edited: true }]);
+}
+
+async function moveJobReminderTime(user: UserRow, jobId: string, date: string, time: string): Promise<AppointmentCardInfo | { error: string }> {
+  const [{ supabaseAssistantDb }, { proposalBaseVersion }, { createToolbox }, { confirmProposal }, { reminderKindOf, reminderKindWords }] = await Promise.all([
+    import('./supabaseDb.js'), import('./proposals.js'), import('./tools.js'), import('./service.js'), import('../../../shared/jobReminders.js')]);
+  const userId = user.user_id;
+  const { user: account, versions, absentRecords } = await supabaseAssistantDb.loadAccount(userId);
+  if (account.user_id !== userId) return { error: 'ข้อมูลบัญชีไม่ตรงกับผู้ใช้งาน' };
+  const job = (account.jobs || []).find(item => item.id === jobId) as ({ id: string; name?: string; remindKind?: string | null; remindNote?: string | null; isPosted?: boolean; pending?: number } | undefined);
+  if (!job) return { error: 'ไม่พบงานนี้แล้วครับ อาจถูกลบไปแล้ว' };
+  const now = new Date();
+  if (`${date}T${time}` <= new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 16)) return { error: 'เวลานี้ผ่านไปแล้วครับ กดแก้ไขเวลาแล้วเลือกเวลาที่ยังมาไม่ถึงได้เลย' };
+  let proposalId: string | null = null;
+  const toolbox = createToolbox({
+    user: account, now, channel: 'line', memory: { remember: async () => undefined },
+    reminderTier: supabaseAssistantDb.reminderTier ? () => supabaseAssistantDb.reminderTier!(userId) : undefined,
+    proposals: { save: async proposal => { proposalId = proposal.id; await supabaseAssistantDb.saveProposal({ ...proposal, baseVersion: proposalBaseVersion(proposal, versions, absentRecords) }); } },
+  });
+  const outcome = await toolbox({ id: 'jrem', name: 'propose_edit_job', args: { job_id: jobId, remind_date: date, remind_time: time } });
+  if (outcome.card?.kind !== 'confirm' || !proposalId) return { error: (outcome.result as { error?: string } | null)?.error || 'เปลี่ยนเวลาไม่สำเร็จ ลองกดอีกครั้งนะครับ' };
+  await confirmProposal(supabaseAssistantDb, userId, proposalId, { channel: 'line' });
+  return { id: jobId, jobId, title: job.name || 'งาน', date, start: time, remindAt: date, remindTime: time,
+    about: reminderKindWords(reminderKindOf(job), job.remindNote ?? null) };
 }

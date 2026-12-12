@@ -31,6 +31,7 @@ import { proposalBaseVersion } from './proposals.js';
 import { asksForTable, lineSheetCard } from '../services/lineSheetCard.js';
 import { loadGoogle } from '../repositories/google.js';
 import { appointmentSetMessage } from './lineAppointmentCard.js';
+import { thaiDay as reminderDayWords } from './appointmentTools.js';
 
 // LINE talks to the same เลขากระรอก as the app: the same Gemini, rules, tools and Krarok Tokens (one pool per
 // account), with answers shaped for LINE (lineFormat.ts). The LINE handler has already checked the account
@@ -157,7 +158,7 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
     let messages = shaped.messages;
     if (savedNow.length) {
       // Reminders on the calendar get their own card with แก้ไขเวลา (lineAppointmentCard.ts); money its done slip.
-      const reminders = savedNow.filter(card => card.appointment && card.saved?.kind === 'appointment');
+      const reminders = savedNow.filter(card => card.appointment && (card.saved?.kind === 'appointment' || card.saved?.kind === 'reminder'));
       const money = savedNow.filter(card => !reminders.includes(card));
       const done = [...(money.length ? [savedMoneyMessage(money)] : []), ...(reminders.length ? [appointmentSetMessage(reminders.map(card => card.appointment!))] : [])];
       const lead = messages[0]?.type === 'text' ? 1 : 0;
@@ -205,7 +206,7 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
     // LINE's short history keeps the questions and any card waiting, so a follow-up here or in the app knows them.
     const proposalIds = cards.flatMap(card => (card.kind === 'confirm' ? [card.id] : []));
     const historyText = savedNow.length
-      ? lineSavedHistoryText(reply.text, cards as ChannelTurn['cards'], savedNow.map(card => ({ title: card.saved!.kind === 'appointment' ? 'ตั้งเตือนแล้ว' : DONE[card.saved!.kind]?.title ?? 'บันทึกแล้ว', name: card.saved!.name, ref: card.saved!.ref })))
+      ? lineSavedHistoryText(reply.text, cards as ChannelTurn['cards'], savedNow.map(card => ({ title: card.saved!.kind === 'appointment' || card.saved!.kind === 'reminder' ? 'ตั้งเตือนแล้ว' : DONE[card.saved!.kind]?.title ?? 'บันทึกแล้ว', name: card.saved!.name, ref: card.saved!.ref })))
       : lineHistoryText(reply.text, reply.cards as ChannelTurn['cards']);
     return { messages, text: historyText, ...(proposalIds.length ? { proposalIds } : {}), reply: { text: reply.text, cards: reply.cards, ...(reply.slipAsk ? { slipAsk: reply.slipAsk } : {}) }, ...(reply.notMoney ? { notMoney: true as const } : {}) };
   } catch (error) {
@@ -371,7 +372,9 @@ export async function lineAssistantCommand(user: UserRow, command: { action: 'co
     const clientLink = documentId ? (done as { clientLink?: { url: string; intro: string } }).clientLink : undefined;
     return [lineDoneCard({
       kind, status: label.title, altText: name ? `${label.title}: ${name}` : label.title,
-      rows: [{ name: name ? (client ? `${name} · ${client}` : name) : label.title, lines: [done.goal ? goalProgressText(done.goal.current, done.goal.target) : 'บันทึกในแอปแล้ว', attached ? `แนบกับ ${attached} ในคลังเอกสารแล้ว` : null, sheetLine] }],
+      rows: [{ name: name ? (client ? `${name} · ${client}` : name) : label.title, lines: [done.goal ? goalProgressText(done.goal.current, done.goal.target) : 'บันทึกในแอปแล้ว', attached ? `แนบกับ ${attached} ในคลังเอกสารแล้ว` : null, sheetLine,
+        // When เลขา reminds about it (owner, 2026-12-13: a saved job is reminded on its delivery day without being asked).
+        done.reminder && kind === 'job' ? `เตือนใน LINE: ${reminderDayWords(done.reminder.at)} ${done.reminder.time} น.` : null] }],
       ...(done.goal ? { progress: goalPercent(done.goal.current, done.goal.target) } : {}),
       action: kind === 'expense' && done.kind === 'add_expense' && !attached ? lineReceiptLink(done.path) : undefined,
       footer: lineAppLink(done.path || '/jobs', kind === 'goal' ? 'ดูเป้าหมาย' : appointment ? 'เปิดปฏิทิน' : 'เปิดในแอป'),
