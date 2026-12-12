@@ -101,6 +101,26 @@ test('เพิ่มนัด prepares one settings card that keeps every other
   assert.match(String(reply.reminder_will_say), /อีก 30 นาที/);
 });
 
+test('a new appointment is always reminded: at its time, 08:00 when all day; -1 only when told not to (owner, 2026-12-12)', async () => {
+  const added = async (args: Record<string, unknown>) => {
+    const f = fixture();
+    const reply = result(await f.run('propose_add_appointment', { title: 'x', ...args }));
+    return { reply, saved: (f.saved[0]?.record as { appointments: Appointment[] } | undefined)?.appointments.find(item => item.title === 'x'), changes: f.saved[0]?.changes };
+  };
+  const timed = await added({ date: '2026-12-15', start: '14:00' });
+  assert.deepEqual([timed.saved?.remindBefore, timed.saved?.remindAt, timed.saved?.remindTime], [0, '2026-12-15', '14:00']);
+  assert.equal(timed.changes?.find(change => change.label === 'เตือนใน LINE')?.value, 'ตรงเวลานัด');
+  const allDay = await added({ date: '2026-12-15' });
+  assert.deepEqual([allDay.saved?.remindAt, allDay.saved?.remindTime], ['2026-12-15', '08:00']);
+  const told = await added({ date: '2026-12-15', start: '14:00', remind_before_minutes: -1 });
+  assert.equal(told.saved?.remindTime, null);
+  // 10:00 Bangkok now: one written down afterwards is kept, without a reminder, instead of refused.
+  const past = await added({ date: '2026-12-12', start: '09:00' });
+  assert.equal(past.reply.ok, true);
+  assert.equal(past.saved?.remindTime, null);
+  assert.match(String(past.reply.reminder_not_set), /ถึงเวลานัดแล้ว/);
+});
+
 test('the calendar is never limited: without LINE or past the month\'s count an appointment is saved without its reminder (owner, 2026-12-12)', async () => {
   const noLine = fixture({ lineUserId: null });
   const unlinked = result(await noLine.run('propose_add_appointment', { title: 'x', date: '2026-12-15', start: '14:00', remind_before_minutes: 30 }));

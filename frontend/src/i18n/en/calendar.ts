@@ -132,4 +132,6 @@ export const calendar: Record<string, string> = {
   'ใส่เวลานัด หรือเลือกทั้งวัน': 'Enter a time, or choose all day',
   '08:00 น. วันก่อนนัด': '8:00 the day before',
   'นัดทั้งวันไม่มีเวลาเริ่ม เลขาจะส่งข้อความเตือนตอน 08:00 น.': 'An all-day appointment has no start time; the reminder comes at 8:00.',
+  'เวลาเตือนนี้ผ่านไปแล้ว เลือกเตือนให้ใกล้เวลานัดขึ้น': 'That reminder time has passed. Choose one closer to the appointment.',
+  'ลงปฏิทินแล้ว ไม่แจ้งเตือนเพราะเวลานัดผ่านไปแล้ว': 'Added to the calendar, without a reminder: its time has passed',
 };

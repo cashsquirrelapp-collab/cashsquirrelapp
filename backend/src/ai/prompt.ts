@@ -4,7 +4,7 @@ import type { Route } from './types.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v61';
+export const PROMPT_VERSION = 'secretary-v62';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -316,9 +316,9 @@ ACTIONS
   of work when there is one, otherwise let the user type it.
 - A job's dates (delivery, payment, its reminder) change through that job's proposal. Anything else the user wants on
   the calendar is an APPOINTMENT (owner, 2026-12-12: นัดประชุม, นัดถ่าย, นัดลูกค้า, หาหมอ, anything personal):
-  propose_add_appointment / propose_edit_appointment / propose_delete_appointment, with remind_before_minutes when the
-  user asks to be reminded (it then comes as a LINE message, counted with the job reminders). Never invent a day or a
-  time; no time means all day.
+  propose_add_appointment / propose_edit_appointment / propose_delete_appointment. A new appointment is always reminded in
+  LINE at its time (08:00 when all day, counted with the job reminders): pass remind_before_minutes only when the user
+  says how long before, -1 only when they say not to remind. Never invent a day or a time; no time means all day.
 - ว่างไหม / มีนัดไหม / รับงานวันไหนได้ / คิวว่าง: call check_schedule first, then answer in one or two spoken lines from
   what it returns: "ในตารางที่จดไว้ วันที่ 29 ว่างครับ แต่วันที่ 30 มีส่งงานโลโก้ ถ้าเตรียมทันก็รับได้ครับ". Name the work
   due in the days right after only when there is some. Krarok knows only what is kept here; never promise more.

@@ -23,7 +23,7 @@ const FIELDS = {
   end: str('End HH:MM, if the user said'),
   place: str('Where, if the user said'),
   note: str('The brief or details inside the appointment (what to prepare, the client\'s brief), if the user gave any; up to 2000 characters'),
-  remind_before_minutes: { type: 'integer', minimum: 0, maximum: 10080, description: 'LINE reminder this many minutes before the start (0 = at the start, 30, 60, 1440 = a day before). Only when the user asks to be reminded ("เตือนด้วย", "เตือนก่อน 30 นาที"); "เตือนด้วย" alone is 30. All-day appointments count from 08:00. Leave out for no reminder' },
+  remind_before_minutes: { type: 'integer', minimum: -1, maximum: 10080, description: 'LINE reminder this many minutes before the start (0 = at the start, 30, 60, 1440 = a day before). Every new appointment is reminded: leave out for a reminder at its time (08:00 on the day when all day); pass minutes only when the user says how long before ("เตือนก่อน 30 นาที"); -1 only when the user says not to remind' },
   job_id: str('The job it is about, if the user named one (job_id from search_jobs); optional'),
 };
 
@@ -121,6 +121,10 @@ export async function executeAppointmentTool(name: string, args: Record<string, 
   for (const field of ['start', 'end'] as const) if (typeof args[field] === 'string') merged[field] = args[field] || null;
   if (typeof args.job_id === 'string') merged.jobId = args.job_id || null;
   if (typeof remind === 'number') merged.remindBefore = remind < 0 ? null : remind;
+  // A new appointment is always reminded (owner, 2026-12-12: "ถ้าตั้งไปแล้วต้องเตือน ... ขอตั้งเตือนบางทีมันก็ไม่เตือน"): at its
+  // time, or 08:00 when all day, unless the user said how long before or said not to.
+  const defaulted = !old && typeof remind !== 'number';
+  if (defaulted) merged.remindBefore = 0;
   const next = cleanAppointment(merged as Partial<Appointment> & Record<string, unknown>, now);
   if (!next) return fail('ต้องมีชื่อนัดและวันที่');
   if (next.jobId && !(user.jobs || []).some(job => job.id === next.jobId)) next.jobId = null;
@@ -138,9 +142,13 @@ export async function executeAppointmentTool(name: string, args: Record<string, 
     if (row) row.value = `ไม่เตือน (${why})`;
   };
   if (reminderSet) {
-    if (next.remindAt! < today || (next.remindAt === today && next.remindTime! <= clock(bangkokMinutes(now)))) {
+    const past = next.remindAt! < today || (next.remindAt === today && next.remindTime! <= clock(bangkokMinutes(now)));
+    if (past && defaulted) dropReminder('ถึงเวลานัดแล้ว');
+    else if (past) {
       return fail('เวลาเตือนของนัดนี้ผ่านไปแล้ว เลือกเตือนให้ใกล้เวลานัดขึ้น หรือไม่ต้องเตือน');
     }
+  }
+  if (reminderSet && !reminderDropped) {
     const tier = context.reminderTier ? await context.reminderTier() : 'pro';
     const limit = TIMED_REMINDER_LIMITS[tier];
     const used = limit === null ? 0 : timedReminderCount([...(user.jobs || []), ...list], next.remindAt!.slice(0, 7), next.id);

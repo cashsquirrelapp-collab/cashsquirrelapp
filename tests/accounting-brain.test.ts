@@ -339,8 +339,10 @@ test('prompt: without the accounting slot the prompt is byte-identical to the ap
   // secretary-v59 (owner, 2026-12-11: "ตรงไหนที่มีคำว่ากระรอกตุนเงิน เปลี่ยนให้ครบทุกอัน"): the app is called Krarok, never by its
   // former name; both prompts recaptured, no rule changed.
   // secretary-v61 (owner, 2026-12-12: "แจ้งเตือน Calendar นัดประชุม ... ดูคิวว่างของเราได้ด้วย"): appointments with their own
-  // tools and check_schedule for ว่างไหม; both prompts recaptured.
-  const v30 = ['1c86ad52256fd773dd190b03009dfd08d62cb6948066dd3c9484761dae94bc73', 'ceff7ee48c05502a04f08fc53aa1d3d53eb59c00d2e1e097c8729705cb060fa0'];
+  // tools and check_schedule for ว่างไหม; both prompts recaptured (as secretary-v61).
+  // secretary-v62 (owner, 2026-12-12: "ถ้าตั้งไปแล้วต้องเตือน ... บางทีมันก็ไม่เตือน"): a new appointment is always reminded at
+  // its time unless the user says otherwise; both prompts recaptured.
+  const v30 = ['6c5aea75d2f6cb4f3f00a3a0ca5c56ed1b82fae22ae3e7dbcfa5ab78badaf5be', '1dfe0f4ea99e8f54e54897bc4d7be7c59679a144d1f413baddb0e68bf7013b55'];
   slots.forEach((slot, index) => assert.equal(createHash('sha256').update(buildSystemPrompt(slot)).digest('hex'), v30[index]));
   const withAccounting = buildSystemPrompt({ ...slots[0], accounting: 'REF' });
   assert.match(withAccounting, /ACCOUNTING REFERENCE \(selected for this message; general information with sources, not a ruling\)\n\nREF\n\nACCOUNT CONTEXT/);

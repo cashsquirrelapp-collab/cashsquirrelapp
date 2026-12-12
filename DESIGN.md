@@ -532,6 +532,10 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
 - Under the grid: the chosen day's list (appointments first) and เงินเข้าเดือนนี้ side by side.
 - Phones keep their calendar: appointments are added to the day list (ink dot, "นัดหมาย · เวลา"), with เพิ่มนัด beside the
   count; the dialog is the shared bottom sheet.
+- A time is always reminded (owner, 2026-12-12: "ถ้าตั้งไปแล้วต้องเตือน ... ไม่จำเป็นต้องมีไม่เตือน"): one time per appointment
+  (no "ถึง"), the reminder starts at ตรงเวลานัด and there is no ไม่เตือน choice; all day offers 08:00 น. วันนัด / วันก่อนนัด.
+  เลขา reminds a new appointment at its time unless told how long before or told not to. One written down after its time
+  is kept without a reminder.
 - Putting things on the calendar is never limited on any plan; only the LINE reminder counts (owner, 2026-12-12: "เอาลงได้
   ทั้งฟรีแบบไม่จำกัด ... แค่ว่าจะไม่แจ้งเตือน"). With the month used up, the reminder choices are disabled with a note and the
   appointment is saved without one; เลขา does the same (the card says ไม่เตือน and why) instead of refusing.

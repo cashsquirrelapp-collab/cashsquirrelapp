@@ -86,16 +86,40 @@ test('computer: one time per appointment; all day offers only 08:00 on the day o
  const dialog=page.getByTestId('appointment-dialog');
  await expect(dialog.locator('#apt-start')).toBeVisible();
  await expect(dialog.locator('#apt-end')).toHaveCount(0);
+ // a time is always reminded (owner, 2026-12-12): no ไม่เตือน, at the time unless another is picked
+ await expect(dialog.getByRole('radio')).toHaveText(['ตรงเวลานัด','ก่อน 15 นาที','ก่อน 30 นาที','ก่อน 1 ชั่วโมง','ก่อน 2 ชั่วโมง','ก่อน 1 วัน']);
+ await expect(dialog.getByRole('radio',{name:'ตรงเวลานัด'})).toHaveAttribute('aria-checked','true');
  await expect(dialog.getByText('ถึง',{exact:true})).toHaveCount(0);
  await dialog.locator('#apt-title').fill('ถ่ายงานนอกสถานที่');
  await dialog.getByRole('radio',{name:'ก่อน 1 ชั่วโมง'}).click();
  await dialog.getByRole('button',{name:'ทั้งวัน'}).click();
- await expect(dialog.getByRole('radio')).toHaveText(['ไม่เตือน','08:00 น. วันนัด','08:00 น. วันก่อนนัด']);
+ await expect(dialog.getByRole('radio')).toHaveText(['08:00 น. วันนัด','08:00 น. วันก่อนนัด']);
  await expect(dialog.getByRole('radio',{name:'08:00 น. วันนัด'})).toHaveAttribute('aria-checked','true');
  await dialog.getByRole('radio',{name:'08:00 น. วันก่อนนัด'}).click();
  expect(await textOverlapIssues(page)).toEqual([]);
  await dialog.getByRole('button',{name:'บันทึกนัด'}).click();
  await expect.poll(()=>lastSettings(saved)?.appointments?.[0]).toMatchObject({title:'ถ่ายงานนอกสถานที่',start:null,end:null,remindAt:'2026-12-25',remindTime:'08:00'});
+});
+
+test('computer: an appointment written down after its time is kept without a reminder; a too-early choice asks for a closer one',async({page})=>{
+ const saved=await open(page,1365,900,[]); // 12:00 Bangkok
+ await page.getByRole('button',{name:'เพิ่มนัด'}).first().click();
+ const dialog=page.getByTestId('appointment-dialog');
+ await dialog.locator('#apt-title').fill('คุยงานเมื่อเช้า');
+ await dialog.locator('#apt-date').fill('2026-12-12');
+ await dialog.locator('#apt-start').fill('09:00');
+ await dialog.getByRole('button',{name:'บันทึกนัด'}).click();
+ await expect.poll(()=>lastSettings(saved)?.appointments?.[0]).toMatchObject({title:'คุยงานเมื่อเช้า',start:'09:00',remindTime:null});
+ await page.getByRole('button',{name:'เพิ่มนัด'}).first().click();
+ await dialog.locator('#apt-title').fill('ประชุมบ่าย');
+ await dialog.locator('#apt-date').fill('2026-12-12');
+ await dialog.locator('#apt-start').fill('13:00');
+ await dialog.getByRole('radio',{name:'ก่อน 2 ชั่วโมง'}).click();
+ await dialog.getByRole('button',{name:'บันทึกนัด'}).click();
+ await expect(dialog.getByRole('alert')).toHaveText('เวลาเตือนนี้ผ่านไปแล้ว เลือกเตือนให้ใกล้เวลานัดขึ้น');
+ await dialog.getByRole('radio',{name:'ตรงเวลานัด'}).click();
+ await dialog.getByRole('button',{name:'บันทึกนัด'}).click();
+ await expect.poll(()=>lastSettings(saved)?.appointments?.find((a:any)=>a.title==='ประชุมบ่าย')).toMatchObject({remindAt:'2026-12-12',remindTime:'13:00'});
 });
 
 test('computer: a job card opens as a page with its brief, written and saved there',async({page})=>{
@@ -123,7 +147,8 @@ test('computer: Free with its five reminders used still puts appointments on the
  const dialog=page.getByTestId('appointment-dialog');
  await expect(dialog.getByTestId('reminder-full')).toContainText('ครบ 5 ครั้งแล้ว');
  await expect(dialog.getByRole('radio',{name:'ก่อน 30 นาที'})).toBeDisabled();
- await expect(dialog.getByRole('radio',{name:'ไม่เตือน'})).toHaveAttribute('aria-checked','true');
+ await expect(dialog.getByRole('radio',{name:'ตรงเวลานัด'})).toBeDisabled();
+ await expect(dialog.getByRole('radio',{checked:true})).toHaveCount(0);
  await dialog.locator('#apt-title').fill('คุยงานลูกค้าใหม่');
  await dialog.locator('#apt-start').fill('11:00');
  await dialog.getByRole('button',{name:'บันทึกนัด'}).click();
