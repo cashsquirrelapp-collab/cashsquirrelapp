@@ -101,14 +101,24 @@ test('เพิ่มนัด prepares one settings card that keeps every other
   assert.match(String(reply.reminder_will_say), /อีก 30 นาที/);
 });
 
-test('an appointment reminder needs LINE, a time still to come, and room in the month shared with job reminders', async () => {
-  assert.match(String(result(await fixture({ lineUserId: null }).run('propose_add_appointment', { title: 'x', date: '2026-12-15', start: '14:00', remind_before_minutes: 30 })).error), /เชื่อม LINE/);
+test('the calendar is never limited: without LINE or past the month\'s count an appointment is saved without its reminder (owner, 2026-12-12)', async () => {
+  const noLine = fixture({ lineUserId: null });
+  const unlinked = result(await noLine.run('propose_add_appointment', { title: 'x', date: '2026-12-15', start: '14:00', remind_before_minutes: 30 }));
+  assert.equal(unlinked.ok, true);
+  assert.match(String(unlinked.reminder_not_set), /LINE/);
+  assert.equal((noLine.saved[0].record as { appointments: Appointment[] }).appointments[0].remindTime, null);
   assert.match(String(result(await fixture().run('propose_add_appointment', { title: 'x', date: '2026-12-12', start: '10:10', remind_before_minutes: 30 })).error), /ผ่านไปแล้ว/);
   const timedJobs = Array.from({ length: 3 }, (_, i) => ({ ...job({ id: `t${i}` }), remindAt: '2026-12-20', remindTime: '09:00' }) as unknown as Record<string, unknown>);
   const appointments = [apt({ date: '2026-12-21', start: '10:00', remindBefore: 0 }), apt({ date: '2026-12-22', start: '10:00', remindBefore: 0 })];
   const full = fixture({ tier: 'free', jobs: timedJobs, appointments });
-  assert.match(String(result(await full.run('propose_add_appointment', { title: 'x', date: '2026-12-15', start: '14:00', remind_before_minutes: 30 })).error), /5 ครั้ง \(นับรวมเตือนงานและนัด\)/);
-  assert.equal(result(await full.run('propose_add_appointment', { title: 'x', date: '2026-12-15', start: '14:00' })).ok, true, 'without a reminder it is still saved');
+  const over = result(await full.run('propose_add_appointment', { title: 'x', date: '2026-12-15', start: '14:00', remind_before_minutes: 30 }));
+  assert.equal(over.ok, true, 'still saved');
+  assert.equal(full.saved[0].changes.find(change => change.label === 'เตือนใน LINE')?.value, 'ไม่เตือน (บัญชีฟรีเตือนได้เดือนละ 5 ครั้ง เดือนนี้ครบแล้ว)');
+  const saved = (full.saved[0].record as { appointments: Appointment[] }).appointments.find(item => item.title === 'x')!;
+  assert.deepEqual([saved.remindBefore, saved.remindAt, saved.remindTime], [null, null, null]);
+  const roomy = fixture({ tier: 'plus', jobs: timedJobs, appointments });
+  await roomy.run('propose_add_appointment', { title: 'x', date: '2026-12-15', start: '14:00', remind_before_minutes: 30 });
+  assert.equal(roomy.saved[0].changes.find(change => change.label === 'เหลือโควต้าเตือน')?.value, '14 จาก 20 ครั้ง');
   const job5 = fixture({ tier: 'free', jobs: [...timedJobs, job({ id: 'j1' }) as unknown as Record<string, unknown>], appointments });
   assert.match(String(result(await job5.run('propose_edit_job', { job_id: 'j1', remind_date: '2026-12-25', remind_time: '09:00' })).error), /เดือนละ 5 ครั้ง/, 'a job reminder counts the appointments too');
 });

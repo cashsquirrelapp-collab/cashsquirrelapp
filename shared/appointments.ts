@@ -32,6 +32,8 @@ export interface Appointment {
 
 export const APPOINTMENT_TITLE_MAX = 120;
 export const APPOINTMENT_TEXT_MAX = 300;
+/** The brief inside an appointment (owner, 2026-12-12: "กดเข้าไปดูเนื้อหางาน ... ดูบรีฟได้ข้างใน", like a Notion page). */
+export const APPOINTMENT_BRIEF_MAX = 2000;
 /** Upcoming appointments kept at most; past ones older than this many days drop off when the list is saved. */
 export const APPOINTMENTS_MAX = 300;
 export const APPOINTMENT_PAST_DAYS = 120;
@@ -86,7 +88,7 @@ export function cleanAppointment(input: Partial<Appointment> & Record<string, un
     id: typeof input.id === 'string' && /^apt-[a-z0-9]{4,40}$/.test(input.id) ? input.id : newAppointmentId(),
     title, date: input.date, start, end,
     place: text(input.place, APPOINTMENT_TEXT_MAX) || null,
-    note: text(input.note, APPOINTMENT_TEXT_MAX) || null,
+    note: text(input.note, APPOINTMENT_BRIEF_MAX) || null,
     jobId: typeof input.jobId === 'string' && input.jobId ? input.jobId.slice(0, 80) : null,
     remindBefore: before,
     createdAt: typeof input.createdAt === 'string' ? input.createdAt : now.toISOString(),

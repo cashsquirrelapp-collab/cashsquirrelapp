@@ -22,7 +22,7 @@ const FIELDS = {
   start: str('Start HH:MM, 24-hour Bangkok time ("บ่ายสอง" is 14:00); leave out for an all-day appointment'),
   end: str('End HH:MM, if the user said'),
   place: str('Where, if the user said'),
-  note: str('A short note, if the user gave one'),
+  note: str('The brief or details inside the appointment (what to prepare, the client\'s brief), if the user gave any; up to 2000 characters'),
   remind_before_minutes: { type: 'integer', minimum: 0, maximum: 10080, description: 'LINE reminder this many minutes before the start (0 = at the start, 30, 60, 1440 = a day before). Only when the user asks to be reminded ("เตือนด้วย", "เตือนก่อน 30 นาที"); "เตือนด้วย" alone is 30. All-day appointments count from 08:00. Leave out for no reminder' },
   job_id: str('The job it is about, if the user named one (job_id from search_jobs); optional'),
 };
@@ -128,22 +128,32 @@ export async function executeAppointmentTool(name: string, args: Record<string, 
 
   // A LINE reminder: LINE linked, still to come, and inside the month's count shared with the job reminders.
   const reminderSet = Boolean(next.remindAt && next.remindTime) && (!old || next.remindAt !== old.remindAt || next.remindTime !== old.remindTime);
+  // Putting it on the calendar is never limited (owner, 2026-12-12: "เอาลงได้ทั้งฟรีแบบไม่จำกัด ... แค่ว่าจะไม่แจ้งเตือน"): without
+  // LINE or past the month's count it is saved without its reminder, and the card says why.
+  let reminderDropped: string | null = null;
+  const dropReminder = (why: string) => {
+    reminderDropped = why;
+    next.remindBefore = null; next.remindAt = null; next.remindTime = null;
+    const row = changes.find(change => change.label === 'เตือนใน LINE');
+    if (row) row.value = `ไม่เตือน (${why})`;
+  };
   if (reminderSet) {
-    if (context.channel !== 'line' && !user.notif_settings?.lineUserId) return fail('บัญชีนี้ยังไม่ได้เชื่อม LINE การเตือนนัดส่งเป็นข้อความใน LINE เชื่อมได้ที่หน้าตั้งค่า หรือบันทึกนัดโดยไม่เตือนก็ได้');
     if (next.remindAt! < today || (next.remindAt === today && next.remindTime! <= clock(bangkokMinutes(now)))) {
       return fail('เวลาเตือนของนัดนี้ผ่านไปแล้ว เลือกเตือนให้ใกล้เวลานัดขึ้น หรือไม่ต้องเตือน');
     }
     const tier = context.reminderTier ? await context.reminderTier() : 'pro';
     const limit = TIMED_REMINDER_LIMITS[tier];
-    if (limit !== null) {
-      const used = timedReminderCount([...(user.jobs || []), ...list], next.remindAt!.slice(0, 7), next.id);
-      if (used >= limit) return fail(`${tier === 'free' ? 'บัญชีฟรี' : 'แพ็กเกจ Plus'}ตั้งเตือนเข้า LINE ได้เดือนละ ${limit} ครั้ง (นับรวมเตือนงานและนัด) เดือนนี้ครบแล้ว บันทึกนัดโดยไม่เตือนได้`);
-      changes.push({ label: 'เหลือโควต้าเตือน', value: `${remindersLeft(limit, used, true)} จาก ${limit} ครั้ง` });
-    }
+    const used = limit === null ? 0 : timedReminderCount([...(user.jobs || []), ...list], next.remindAt!.slice(0, 7), next.id);
+    if (context.channel !== 'line' && !user.notif_settings?.lineUserId) dropReminder('บัญชียังไม่ได้เชื่อม LINE');
+    else if (limit !== null && used >= limit) dropReminder(`${tier === 'free' ? 'บัญชีฟรี' : 'แพ็กเกจ Plus'}เตือนได้เดือนละ ${limit} ครั้ง เดือนนี้ครบแล้ว`);
+    else if (limit !== null) changes.push({ label: 'เหลือโควต้าเตือน', value: `${remindersLeft(limit, used, true)} จาก ${limit} ครั้ง` });
   }
   const outcome = await save(upsertAppointment(list, next, today), old ? 'แก้ไขนัด' : 'เพิ่มนัด 1 นัด', changes);
   if (next.remindBefore !== null && next.remindBefore !== undefined && (outcome.result as { ok?: boolean })?.ok) {
     (outcome.result as Record<string, unknown>).reminder_will_say = appointmentReminderLine(next);
+  }
+  if (reminderDropped && (outcome.result as { ok?: boolean })?.ok) {
+    (outcome.result as Record<string, unknown>).reminder_not_set = `Saved on the calendar without a LINE reminder: ${reminderDropped}. Say so in one line; the appointment itself is kept.`;
   }
   return outcome;
 }

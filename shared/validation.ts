@@ -30,7 +30,7 @@ const settings=z.object({monthlyExpense:money,monthlyRevenueGoal:money,savingsPe
  // นัดหมาย (shared/appointments.ts, 2026-12-12): what, which day, an optional time and LINE reminder.
  appointments:z.array(z.object({id:z.string().regex(/^apt-[a-z0-9]{4,40}$/),title:z.string().trim().min(1).max(120),date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   start:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),end:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),
-  place:z.string().max(300).nullable().optional(),note:z.string().max(300).nullable().optional(),jobId:z.string().max(80).nullable().optional(),
+  place:z.string().max(300).nullable().optional(),note:z.string().max(2000).nullable().optional(),jobId:z.string().max(80).nullable().optional(),
   remindBefore:z.number().int().min(0).max(10080).nullable().optional(),remindAt:z.string().max(10).nullable().optional(),
   remindTime:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional()}).passthrough()).max(300).optional()}).passthrough();
 const documentSchemas:Record<string,z.ZodType>={

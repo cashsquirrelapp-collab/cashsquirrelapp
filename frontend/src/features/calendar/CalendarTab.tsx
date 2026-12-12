@@ -4,9 +4,10 @@ import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AppSettings, Expense, Job } from '../../../../shared/types';
 import { dateLocale, formatCurrency } from '../../utils';
-import { CalendarDays, ChevronLeft, ChevronRight, Clock, List, MapPin, Plus } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, List, MapPin, Plus } from 'lucide-react';
 import { appointmentsOf, appointmentTimeShort, moveAppointment, type Appointment } from '../../../../shared/appointments';
 import { AppointmentDialog } from './AppointmentDialog';
+import { CalendarJobPeek } from './CalendarJobPeek';
 import { canMoveJobEvent, jobMoveFor } from './calendarMoves';
 import type { ReminderAccess } from '../jobs/JobReminderField';
 import { TimelineView } from './TimelineView';
@@ -133,7 +134,8 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
   }, [appointments]);
   const canAppoint = Boolean(onChangeAppointments);
   const [dialog, setDialog] = useState<{ appointment: Appointment | null; date: string } | null>(null);
-  const [plusFor, setPlusFor] = useState<string | null>(null);
+  // A job opened as a page on computers (owner, 2026-12-12: "กดเข้าไปดูเนื้อหางาน ... ดูบรีฟได้ข้างใน").
+  const [peekJobId, setPeekJobId] = useState<string | null>(null);
   const [dropOn, setDropOn] = useState<string | null>(null);
   const dragged = React.useRef<{ type: 'appointment'; id: string } | { type: 'job'; event: CalendarDayEvent } | null>(null);
   const dayWords = (key: string) => fromDateKey(key).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
@@ -142,14 +144,17 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
   const chipText = (e: CalendarDayEvent) => e.kind === 'post' ? e.jobName
     : e.kind === 'paid' ? `+${formatCurrency(e.amount)} · ${e.client || e.jobName}` : `${formatCurrency(e.amount)} · ${e.jobName}`;
 
-  const saveAppointment = (next: Appointment) => {
+  const saveAppointment = (next: Appointment, note?: string) => {
     const before = appointments.find(item => item.id === next.id);
     setDialog(null);
     onChangeAppointments?.(list => [...list.filter(item => item.id !== next.id), next], {
       title: before ? tr("บันทึกการแก้ไขนัดแล้ว") : tr("บันทึกนัดแล้ว"),
-      message: `${next.title} · ${dayWords(next.date)}${next.start ? ` ${appointmentTimeShort(next)} น.` : ''}`,
+      message: note ?? `${next.title} · ${dayWords(next.date)}${next.start ? ` ${appointmentTimeShort(next)} ${tr("น.")}` : ''}`,
     });
   };
+  const peekJob = peekJobId ? jobs.find(job => job.id === peekJobId) ?? null : null;
+  // Computers open the job as a page on the calendar; phones keep opening it in งาน.
+  const openJob = (jobId: string) => { if (mobile) onViewJob(jobId); else setPeekJobId(jobId); };
   const deleteAppointment = (item: Appointment) => {
     setDialog(null);
     onChangeAppointments?.(list => list.filter(other => other.id !== item.id), {
@@ -184,16 +189,6 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       action: undo(() => onMoveJob(job.id, before, { title: tr("ย้ายกลับแล้ว"), message: job.name })),
     });
   };
-  // The + menu closes on Escape or a click elsewhere.
-  React.useEffect(() => {
-    if (!plusFor) return;
-    const close = (event: Event) => {
-      if (event instanceof KeyboardEvent ? event.key === 'Escape' : !(event.target as HTMLElement).closest?.('[data-plus-menu]')) setPlusFor(null);
-    };
-    document.addEventListener('keydown', close);
-    document.addEventListener('mousedown', close);
-    return () => { document.removeEventListener('keydown', close); document.removeEventListener('mousedown', close); };
-  }, [plusFor]);
 
   const gridDays = useMemo(() => {
     if (calendarView === 'week') {
@@ -265,7 +260,8 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
 
   const appointmentDialog = (
     <AppointmentDialog open={Boolean(dialog)} appointment={dialog?.appointment ?? null} date={dialog?.date ?? selectedKey} appointments={appointments} jobs={jobs}
-      reminderAccess={reminderAccess} onClose={() => setDialog(null)} onSave={saveAppointment} onDelete={deleteAppointment} />
+      reminderAccess={reminderAccess} onClose={() => setDialog(null)} onSave={saveAppointment} onDelete={deleteAppointment}
+      onPickJob={onAddJobOn ? date => { setDialog(null); onAddJobOn(date); } : undefined} />
   );
 
   // Phones: the mobile design's calendar and timeline. Both read the same events as the desktop
@@ -506,7 +502,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
             </span>
           ))}
         </div>
-        {canAppoint && <p className="text-[11px] text-brand-muted">{tr("กด + ในช่องวันเพื่อเพิ่ม · ลากการ์ดเพื่อย้ายวัน")}</p>}
+        {canAppoint && <p className="text-[11px] text-brand-muted">{tr("ชี้ที่วันแล้วกด + เพื่อเพิ่ม · กดการ์ดเพื่อดูรายละเอียด · ลากการ์ดเพื่อย้ายวัน")}</p>}
       </div>
 
       {/* A month like Notion's (owner, 2026-12-12): one table, the day's cards inside its cell, + to add, drag to move. */}
@@ -546,28 +542,13 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
                     {date.getDate()}
                   </button>
                   {(canAppoint || onAddJobOn) && (
-                    <button type="button" data-plus-menu aria-label={tr("เพิ่มรายการวันที่ {0}", fullLabel)} aria-expanded={plusFor === key} aria-haspopup="menu"
-                      onClick={event => { event.stopPropagation(); setSelectedKey(key); setPlusFor(current => current === key ? null : key); }}
-                      className={`flex h-6 w-6 items-center justify-center rounded-md text-brand-muted transition-opacity hover:bg-brand-border/60 hover:text-brand-text focus-visible:opacity-100 cursor-pointer ${plusFor === key ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
+                    <button type="button" aria-label={tr("เพิ่มรายการวันที่ {0}", fullLabel)}
+                      onClick={event => { event.stopPropagation(); setSelectedKey(key); if (canAppoint) setDialog({ appointment: null, date: key }); else onAddJobOn?.(key); }}
+                      className="flex h-6 w-6 items-center justify-center rounded-md text-brand-muted opacity-0 transition-opacity hover:bg-brand-border/60 hover:text-brand-text focus-visible:opacity-100 group-hover:opacity-100 cursor-pointer">
                       <Plus className="h-4 w-4" />
                     </button>
                   )}
                 </div>
-                {plusFor === key && (
-                  <div role="menu" data-plus-menu aria-label={tr("เพิ่มรายการวันที่ {0}", fullLabel)} onClick={event => event.stopPropagation()}
-                    className={`lg-glass is-menu absolute top-8 z-30 w-44 overflow-hidden rounded-[12px] p-1 text-[13px] shadow-lg ${index % 7 >= 5 ? 'right-1.5' : 'left-1.5'}`}>
-                    {canAppoint && (
-                      <button type="button" role="menuitem" onClick={() => { setPlusFor(null); setDialog({ appointment: null, date: key }); }}
-                        className="flex w-full items-center gap-2 rounded-[8px] px-2.5 py-2 text-left text-brand-text hover:bg-brand-faint cursor-pointer">
-                        <Clock className="h-4 w-4 text-brand-muted" aria-hidden="true" />{tr("เพิ่มนัด")}</button>
-                    )}
-                    {onAddJobOn && (
-                      <button type="button" role="menuitem" onClick={() => { setPlusFor(null); onAddJobOn(key); }}
-                        className="flex w-full items-center gap-2 rounded-[8px] px-2.5 py-2 text-left text-brand-text hover:bg-brand-faint cursor-pointer">
-                        <CalendarDays className="h-4 w-4 text-brand-muted" aria-hidden="true" />{tr("เพิ่มงานส่งวันนี้")}</button>
-                    )}
-                  </div>
-                )}
                 <div className="flex min-w-0 flex-col gap-1">
                   {shownAppointments.map(item => (
                     <button key={item.id} type="button" draggable data-testid="calendar-appointment"
@@ -589,7 +570,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
                         draggable={movable}
                         onDragStart={movable ? event => { dragged.current = { type: 'job', event: e }; event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', e.jobName); } : undefined}
                         onDragEnd={() => { dragged.current = null; setDropOn(null); }}
-                        onClick={event => { event.stopPropagation(); onViewJob(e.jobId); }}
+                        onClick={event => { event.stopPropagation(); openJob(e.jobId); }}
                         title={tr(e.label)}
                         className={`block w-full min-w-0 truncate rounded-[6px] px-1.5 py-[3px] text-left text-[11.5px] leading-[1.45] ${movable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}`}
                         style={{ background: EVENT_STYLES[e.kind].bg, color: EVENT_STYLES[e.kind].text }}
@@ -637,7 +618,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
                 <button
                   key={e.id}
                   type="button"
-                  onClick={() => onViewJob(e.jobId)}
+                  onClick={() => openJob(e.jobId)}
                   className="flex w-full items-start gap-2 border-t border-brand-border py-2 text-left first:border-t-0 cursor-pointer"
                 >
                   <span className="mt-[5px] inline-block h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: EVENT_STYLES[e.kind].dot }} />
@@ -658,6 +639,10 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       )}
       </AnimatePresence>
       {appointmentDialog}
+      <CalendarJobPeek job={peekJob} onClose={() => setPeekJobId(null)}
+        onOpenInJobs={job => { setPeekJobId(null); onViewJob(job.id); }}
+        onEdit={job => { setPeekJobId(null); onEditJob(job.id); }}
+        onSaveNote={(job, note) => onMoveJob?.(job.id, { note }, { title: tr("บันทึกบรีฟแล้ว"), message: job.name })} />
     </div>
   );
 }

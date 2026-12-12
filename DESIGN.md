@@ -517,8 +517,13 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
 ### Calendar and appointments (owner, 2026-12-12: Notion's calendar as the reference, "ปุ่มบวก ... เพิ่มงานได้ ... โยกวันได้")
 
 - Computers/iPads: the month (or week) is one bordered table, hairline lines between days, the day's cards inside its cell
-  (three, then "อีก N รายการ"). The + of a day shows on hover/focus and opens a small menu anchored to it: เพิ่มนัด,
-  เพิ่มงานส่งวันนี้ (the job form with that day as the planned delivery). The one orange primary is เพิ่มนัด in the header.
+  (three, then "อีก N รายการ"). The + of a day shows on hover/focus and opens the new appointment's page at once (owner,
+  2026-12-12: "กดบวกได้เลย"); a นัดหมาย / งาน (วันส่งงาน) switch on that page turns it into the job form with that day as
+  the planned delivery. The one orange primary is เพิ่มนัด in the header.
+- Pressing a card opens it as a page in Notion's side peek (`SidePeek.tsx`): a 520px panel from the right, the calendar
+  still visible, Esc/✕/clicking the calendar closes it. Title large, properties as icon + label rows, then the brief
+  (บรีฟ: an appointment's note up to 2,000 characters; a job's หมายเหตุ, saved with บันทึกบรีฟ). Phones keep the bottom
+  sheet and open jobs in งาน as before.
 - Appointments (`settings.appointments`, shared/appointments.ts) are white cards with a hairline border and the time in
   muted digits; job events keep the five legend colours and show the work and its money (full words on hover).
 - Drag a card to another day: an appointment (its LINE reminder moves too), a job's planned delivery (its due day follows
@@ -527,6 +532,9 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
 - Under the grid: the chosen day's list (appointments first) and เงินเข้าเดือนนี้ side by side.
 - Phones keep their calendar: appointments are added to the day list (ink dot, "นัดหมาย · เวลา"), with เพิ่มนัด beside the
   count; the dialog is the shared bottom sheet.
+- Putting things on the calendar is never limited on any plan; only the LINE reminder counts (owner, 2026-12-12: "เอาลงได้
+  ทั้งฟรีแบบไม่จำกัด ... แค่ว่าจะไม่แจ้งเตือน"). With the month used up, the reminder choices are disabled with a note and the
+  appointment is saved without one; เลขา does the same (the card says ไม่เตือน and why) instead of refusing.
 - An appointment reminder shares the month's count with job reminders (Free 5, Plus 20, Pro unlimited) and is one spoken
   line in LINE ("อีก 30 นาที มีนัด … นะครับ"). เลขา answers ว่างไหม from check_schedule and prepares เพิ่มนัด / แก้ไขนัด / ลบนัด
   as confirm cards (บันทึกนัด, เปิดปฏิทิน).

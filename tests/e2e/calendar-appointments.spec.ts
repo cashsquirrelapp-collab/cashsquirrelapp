@@ -7,18 +7,18 @@ const user={adminLevel:'owner' as const,id:'11111111-1111-4111-8111-111111111111
 const job=(id:string,name:string,post:string,pay:string,posted:boolean)=>({id,name,value:5000,received:0,pending:5000,client:'แบรนด์ บี',type:'Sponsored Post',status:'pending',paymentStatus:'unpaid',creditTerm:7,note:'',postDate:post,payDate:pay,dueDate:pay,isPosted:posted});
 const meeting={id:'apt-meet01',title:'ประชุมลูกค้าแบรนด์เอ',date:'2026-12-15',start:'14:00',end:'15:00',place:'สยาม',remindBefore:30,remindAt:'2026-12-15',remindTime:'13:30'};
 
-async function open(page:Page,width:number,height:number,appointments:unknown[]=[meeting]){
+async function open(page:Page,width:number,height:number,appointments:unknown[]=[meeting],extraJobs:unknown[]=[],free=false){
  await page.clock.install({time:new Date('2026-12-12T05:00:00Z')});
  for(const [p,j] of [['**/api/groups?*',{systemRole:'user',groups:[],invitations:[],total:0,page:0}],['**/api/profile',{userId:user.id,publicId:'SQ-1111111111',displayName:'Test user'}],['**/api/vault',{files:[]}],['**/api/usage-analytics',{ok:true}],['**/api/account',{backupEmail:null}],['**/api/auth',{session:{user}}]] as const) await page.route(p,r=>r.fulfill({json:j}));
  const saved:any[]=[];
  await page.route('**/api/data*',async r=>{
   if(r.request().method()==='POST'){saved.push(...r.request().postDataJSON().changes);return r.fulfill({json:{ok:true}});}
-  return r.fulfill({json:{snapshot:{jobs:[job('j1','คลิปรีวิวสกินแคร์','2026-12-16','2026-12-23',false)],expenses:[],goals:[],invoices:[],
+  return r.fulfill({json:{snapshot:{jobs:[{...job('j1','คลิปรีวิวสกินแคร์','2026-12-16','2026-12-23',false),note:'บรีฟ: คลิป 60 วิ เน้นเนื้อครีม'},...extraJobs],expenses:[],goals:[],invoices:[],
    settings:{monthlyExpense:0,monthlyRevenueGoal:20000,savingsPercentage:40,profileSetupCompleted:true,userPersona:'freelance',appointments},
    statuses:[{id:'done',label:'จ่ายเงินครบแล้ว',behavior:'done'},{id:'pending',label:'ยังไม่จ่าย',behavior:'pending'}],job_types:['Sponsored Post'],
    notif_settings:{enabled:true,alertEmail:user.email,serviceType:'mailto',pendingQueue:[],lineUserId:'U1'},avatar_data_url:null,issuer_profile:null},
    versions:{cashflow_jobs:{j1:1},cashflow_expenses:{},cashflow_goals:{},cashflow_invoices:{},cashflow_documents:{settings:1,statuses:1,job_types:1,notif_settings:1}},
-   subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}});
+   subscription:free?null:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}});
  });
  await page.addInitScript(email=>{sessionStorage.setItem(`cashflow_queue_checked_${email}_2026-12-12`,'1');},user.email);
  await page.setViewportSize({width,height});
@@ -33,21 +33,21 @@ test('computer: + in a day adds an appointment with a LINE reminder; it shows in
  const day=page.locator('[data-day="2026-12-18"]');
  await day.hover();
  await day.getByRole('button',{name:/^เพิ่มรายการวันที่/}).click();
- const menu=page.getByRole('menu');
- await expect(menu.getByRole('menuitem')).toHaveText(['เพิ่มนัด','เพิ่มงานส่งวันนี้']);
- await menu.getByRole('menuitem',{name:'เพิ่มนัด'}).click();
+ // + opens the new appointment's page at once (owner, 2026-12-12: "กดบวกได้เลย"), from the right like Notion
  const dialog=page.getByTestId('appointment-dialog');
+ await expect(dialog.getByRole('button',{name:'งาน (วันส่งงาน)'})).toBeVisible();
  await expect(dialog.locator('#apt-date')).toHaveValue('2026-12-18');
  await dialog.getByRole('button',{name:'บันทึกนัด'}).click();
  await expect(dialog.getByRole('alert')).toHaveText('ใส่ชื่อนัด');
  await dialog.locator('#apt-title').fill('ถ่ายรีวิวกล้อง');
  await dialog.locator('#apt-start').fill('10:00');
+ await dialog.locator('#apt-note').fill('บรีฟ: รีวิวกล้องรุ่นใหม่ 3 มุม\nเตรียมไฟ 2 ดวง');
  await dialog.getByRole('radio',{name:'ก่อน 1 ชั่วโมง'}).click();
  expect(await textOverlapIssues(page)).toEqual([]);
  await dialog.getByRole('button',{name:'บันทึกนัด'}).click();
  await expect(page.getByTestId('appointment-dialog')).toHaveCount(0);
  await expect(page.locator('[data-day="2026-12-18"]').getByTestId('calendar-appointment')).toContainText('ถ่ายรีวิวกล้อง');
- await expect.poll(()=>lastSettings(saved)?.appointments?.find((a:any)=>a.title==='ถ่ายรีวิวกล้อง')).toMatchObject({date:'2026-12-18',start:'10:00',remindAt:'2026-12-18',remindTime:'09:00'});
+ await expect.poll(()=>lastSettings(saved)?.appointments?.find((a:any)=>a.title==='ถ่ายรีวิวกล้อง')).toMatchObject({date:'2026-12-18',start:'10:00',remindAt:'2026-12-18',remindTime:'09:00',note:'บรีฟ: รีวิวกล้องรุ่นใหม่ 3 มุม\nเตรียมไฟ 2 ดวง'});
  expect(lastSettings(saved).monthlyRevenueGoal).toBe(20000);
  await expect(page.locator('#calendar-day-panel')).toContainText('ถ่ายรีวิวกล้อง');
 });
@@ -78,12 +78,45 @@ test('computer: an appointment opens to edit and can be deleted, with เลิ�
  await expect(page.getByTestId('calendar-appointment')).toHaveCount(1);
 });
 
+test('computer: a job card opens as a page with its brief, written and saved there',async({page})=>{
+ const saved=await open(page,1365,900);
+ await page.locator('[data-day="2026-12-16"]').getByRole('button',{name:'คลิปรีวิวสกินแคร์'}).click();
+ const peek=page.getByTestId('calendar-job-peek');
+ await expect(peek.getByRole('heading',{name:'คลิปรีวิวสกินแคร์'})).toBeVisible();
+ await expect(peek).toContainText('แบรนด์ บี');
+ await expect(peek.locator('#job-peek-note')).toHaveValue('บรีฟ: คลิป 60 วิ เน้นเนื้อครีม');
+ await peek.locator('#job-peek-note').fill('บรีฟ: คลิป 60 วิ เน้นเนื้อครีม\nส่งไฟล์ทาง Drive');
+ await peek.getByRole('button',{name:'บันทึกบรีฟ'}).click();
+ await expect.poll(()=>saved.filter(c=>c.table==='cashflow_jobs').at(-1)?.data?.note).toBe('บรีฟ: คลิป 60 วิ เน้นเนื้อครีม\nส่งไฟล์ทาง Drive');
+ expect(await textOverlapIssues(page)).toEqual([]);
+ await page.keyboard.press('Escape');
+ await expect(peek).toHaveCount(0);
+ await expect(page.getByRole('heading',{name:'ปฏิทิน',level:1})).toBeVisible(); // still on the calendar
+});
+
+test('computer: Free with its five reminders used still puts appointments on the calendar, without a reminder',async({page})=>{
+ const used=Array.from({length:5},(_,i)=>({...job(`r${i}`,`งานเตือน ${i}`,'2026-12-05','2026-12-05',true),remindAt:'2026-12-20',remindTime:'09:00'}));
+ const saved=await open(page,1365,900,[],used,true);
+ const day=page.locator('[data-day="2026-12-24"]');
+ await day.hover();
+ await day.getByRole('button',{name:/^เพิ่มรายการวันที่/}).click();
+ const dialog=page.getByTestId('appointment-dialog');
+ await expect(dialog.getByTestId('reminder-full')).toContainText('ครบ 5 ครั้งแล้ว');
+ await expect(dialog.getByRole('radio',{name:'ก่อน 30 นาที'})).toBeDisabled();
+ await expect(dialog.getByRole('radio',{name:'ไม่เตือน'})).toHaveAttribute('aria-checked','true');
+ await dialog.locator('#apt-title').fill('คุยงานลูกค้าใหม่');
+ await dialog.locator('#apt-start').fill('11:00');
+ await dialog.getByRole('button',{name:'บันทึกนัด'}).click();
+ await expect(page.locator('[data-day="2026-12-24"]').getByTestId('calendar-appointment')).toContainText('คุยงานลูกค้าใหม่');
+ await expect.poll(()=>lastSettings(saved)?.appointments?.[0]).toMatchObject({title:'คุยงานลูกค้าใหม่',remindAt:null,remindTime:null});
+});
+
 test('computer: + เพิ่มงานส่งวันนี้ opens the job form with that day as the planned delivery',async({page})=>{
  await open(page,1365,900);
  const day=page.locator('[data-day="2026-12-22"]');
  await day.hover();
  await day.getByRole('button',{name:/^เพิ่มรายการวันที่/}).click();
- await page.getByRole('menuitem',{name:'เพิ่มงานส่งวันนี้'}).click();
+ await page.getByTestId('appointment-dialog').getByRole('button',{name:'งาน (วันส่งงาน)'}).click();
  await expect(page.locator('#job-form-postDate-input')).toHaveValue('2026-12-22');
 });
 
