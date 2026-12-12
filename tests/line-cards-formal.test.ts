@@ -101,15 +101,17 @@ test('without picture addresses the kind is written in words instead', async () 
   } finally { process.env.APP_URL = saved; }
 });
 
-test('money cards (design B, 2026-12-07): a short red or green header saying บันทึกรายจ่าย / บันทึกรายรับ, every detail, palette colours only', () => {
+test('a saved expense is the same slim slip as a saved income (owner, 2026-12-12: "ขึ้นการ์ดแบบเดียวกันกับรายรับ")', () => {
   const card = (savedExpense as any).contents;
+  const income = (slips.jobSaved as any).contents;
   const json = JSON.stringify(card);
-  assert.equal(card.header.backgroundColor, LINE_CARD_THEMES.expense.amount);
-  assert.equal(card.header.paddingTop, '10px', 'a short header');
-  assert.match(JSON.stringify(card.header), /"text":"บันทึกรายจ่าย"/);
-  assert.match(JSON.stringify(card.header), /"text":"บันทึกแล้ว"/);
-  for (const words of ['ค่าโฮสติ้ง', 'หมวดหมู่', 'ค่าบริการ', '22 ต.ค. 2569', 'คงเหลือเดือนนี้']) assert.ok(json.includes(words), words);
+  assert.equal(card.header, undefined, 'no header, like the income slip');
+  assert.equal(income.header, undefined);
+  const stripe = (bubble: any) => bubble.body.contents[0];
+  assert.equal(stripe(card).width, stripe(income).width, 'the same colour strip');
+  assert.equal(stripe(card).backgroundColor, LINE_CARD_THEMES.expense.amount);
+  assert.equal(stripe(income).backgroundColor, LINE_CARD_THEMES.positive.amount);
+  for (const words of ['บันทึกรายจ่ายแล้ว', 'รายจ่าย', 'ค่าโฮสติ้ง', 'จ่าย ฿ 850 · ค่าบริการ', '22 ต.ค. 2569', 'คงเหลือเดือนนี้', 'แก้ไข', 'ดูใบรับรองแทนใบเสร็จ']) assert.ok(json.includes(words), words);
   const colours = [...json.matchAll(/"(?:color|backgroundColor)":"(#[0-9A-Fa-f]{6})"/g)].map(m => m[1]);
   for (const colour of colours) assert.ok(palette.has(colour.toUpperCase()), `${colour} is outside the palette`);
-  assert.ok(!json.includes('linearGradient'));
 });

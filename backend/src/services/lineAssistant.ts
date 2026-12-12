@@ -1073,24 +1073,21 @@ export function computeMonthNetForUser(user: UserRow, extraJob?: JobRow, extraEx
 // at a glance. No specific-record deep link yet (only jobs support ?job=<id> in App.tsx), so the
 // card confirms the saved expense without adding a navigation button.
 export function buildExpenseSavedMessage(expense: Expense, monthNet?: number): LineMessage {
-  // Design B for money (owner, 2026-12-07): บันทึกรายจ่าย with its บันทึกแล้ว pill, every detail, and แก้ไข opening it in the app.
+  // The same slim slip as a saved income (owner, 2026-12-12, a screenshot of the big บันทึกรายจ่าย card: "มันต้องขึ้นการ์ด
+  // แบบเดียวกันกับรายรับ"): a brick stripe and ✓ บันทึกรายจ่ายแล้ว, the expense by name, what was paid and under which
+  // category, its day and account, the month's balance, then ดูใบรับรองแทนใบเสร็จ and แก้ไข opening it in the app.
   const extra = expense as Expense & { account?: string };
-  const rows = [
-    { label: 'หมวดหมู่', value: expense.category || '—' },
-    ...(expense.date ? [{ label: 'วันที่', value: fullThaiDate(expense.date) }] : []),
-    ...(extra.account ? [{ label: 'จ่ายจากบัญชี', value: String(extra.account) }] : []),
-    ...(expense.note ? [{ label: 'หมายเหตุ', value: expense.note }] : []),
-    ...(monthNet != null ? [{ label: 'คงเหลือเดือนนี้', value: formatCurrency(Math.max(0, monthNet)) }] : []),
-  ];
   const edit = expense.id ? lineAppLink(`/incomeExpense?expense=${encodeURIComponent(expense.id)}`, 'แก้ไข') : lineAppLink('/incomeExpense', 'แก้ไข');
-  const receipt = lineReceiptLink(expense.id);
-  return lineMoneyCard({
-    kind: 'expense', tag: 'บันทึกแล้ว', altText: `บันทึกรายจ่าย "${expense.name}" ${formatCurrency(expense.amount)} แล้ว`,
-    amount: { label: 'จำนวนเงิน', value: formatCurrency(expense.amount) }, name: expense.name, rows, stack: true,
-    buttons: [
-      ...(edit ? [{ label: 'แก้ไข', style: 'primary' as const, action: { type: 'uri' as const, uri: edit.uri } }] : []),
-      ...(receipt ? [{ label: receipt.label, style: 'secondary' as const, action: { type: 'uri' as const, uri: receipt.uri } }] : []),
-    ],
+  return lineDoneCard({
+    kind: 'expense', status: 'บันทึกรายจ่ายแล้ว', altText: `บันทึกรายจ่าย "${expense.name}" ${formatCurrency(expense.amount)} แล้ว`,
+    rows: [{ name: expense.name, lines: [
+      [`จ่าย ${formatCurrency(expense.amount)}`, expense.category].filter(Boolean).join(' · '),
+      [expense.date ? fullThaiDate(expense.date) : null, extra.account ? `จากบัญชี ${extra.account}` : null].filter(Boolean).join(' · '),
+      expense.note ? `หมายเหตุ ${expense.note}` : null,
+    ] }],
+    extra: monthNet != null ? [{ label: 'คงเหลือเดือนนี้', value: formatCurrency(Math.max(0, monthNet)), color: C.positive }] : undefined,
+    action: lineReceiptLink(expense.id),
+    footer: edit,
   });
 }
 
