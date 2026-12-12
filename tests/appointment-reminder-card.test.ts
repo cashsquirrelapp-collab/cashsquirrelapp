@@ -200,3 +200,38 @@ test('a short warm question back stays; a push to check money still goes', async
   assert.match(system, /ONE short warm question about them/);
   assert.match(offerLine('unrelated'), /warm question back/);
 });
+
+// Owner, 2026-12-13 (a LINE screenshot: ตั้งแจ้งเตือน, then "พรุ่งนี้มีตัดคลิป…", answered "เตรียมการ์ดนัดหมายไว้ให้แล้ว" twice
+// with no card): "บั๊กอีกแล้วไม่ขึ้นการ์ดแจ้งเตือนให้". The action route that answers in words with no tool runs once more.
+test('gateway: an action answer that says a card is ready with no tool called runs again and makes the card', async () => {
+  const { memoryStores, runAssistant, claimsDone, NO_CARD_YET } = await import('../backend/src/ai/gateway');
+  const { aiConfig } = await import('../backend/src/ai/config');
+  const { emptyUsage } = await import('../backend/src/ai/types');
+  const { REMINDER_ASK_TEXT } = await import('../backend/src/services/lineFeatureShortcuts');
+  for (const text of ['เตรียมการ์ดนัดหมายไว้ให้แล้ว กดบันทึกในแอปได้เลยน้าา', 'นี่ไง การ์ดนัดหมายตัดคลิปพรุ่งนี้ จัดการให้เรียบร้อยแล้ว'])
+    assert.equal(claimsDone(text), true, text);
+  const seen: boolean[] = [];
+  const provider = (name: 'gemini' | 'anthropic' | 'openai') => ({ name, async run(request: any) {
+    const told = JSON.stringify(request).includes('SYSTEM CHECK');
+    seen.push(told);
+    const cards: unknown[] = [];
+    if (told) {
+      const outcome = await request.execute({ id: 'a1', name: 'propose_add_appointment', args: { title: 'ตัดคลิปช่องพี่ปาร์ค 2 คลิป', date: '2026-12-14' } });
+      if (outcome.card) cards.push(outcome.card);
+    }
+    return { provider: name, model: request.model, text: told ? 'ตั้งเตือนพรุ่งนี้ 10:00 ให้แล้วครับ' : 'จัดให้เลยจ้าา\n\nเตรียมการ์ดนัดหมายไว้ให้แล้ว กดบันทึกในแอปได้เลยน้าา', usage: emptyUsage(), toolCalls: [], cards, steps: 1 };
+  } });
+  const user = { user_id: '77777777-7777-4777-8777-777777777778', statuses: [], goals: [], expenses: [], jobs: [],
+    settings: { monthlyExpense: 0, monthlyRevenueGoal: 0, savingsPercentage: 0 }, notif_settings: { lineUserId: 'U1' } } as unknown as UserRow;
+  const reply = await runAssistant({ user, plan: 'pro', text: 'พรุ่งนี้มีตัดคลิปช่องพี่ปาร์คเอง ต้องตัดให้ได้อย่างน้อยสองคลิปอ่ะ', channel: 'line',
+    history: [{ role: 'user', text: 'ตั้งแจ้งเตือน' }, { role: 'assistant', text: REMINDER_ASK_TEXT }] } as never, {
+    config: aiConfig({ AI_ENABLED: 'true', GEMINI_API_KEY: 'offline-gemini', AI_CHAT_MODEL: 'gemini-3.5-flash-lite', AI_ACTION_MODEL: 'gemini-3.5-flash-lite' }),
+    ...memoryStores(), now: new Date('2026-12-13T21:00:00Z'),
+    providers: { gemini: provider('gemini'), anthropic: provider('anthropic'), openai: provider('openai') } as never,
+    fetchImpl: async () => { throw new Error('network access forbidden'); },
+  });
+  assert.deepEqual(seen, [false, true]);
+  assert.ok(reply.cards.some(card => card.kind === 'confirm'), 'a real appointment card');
+  assert.doesNotMatch(reply.text, /เตรียมการ์ด/);
+  assert.match(NO_CARD_YET, /propose_add_appointment/);
+});

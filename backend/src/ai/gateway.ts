@@ -178,8 +178,10 @@ const LASTING = /^(?:propose_|remember$|forget_memory$)/;
 
 // Fewer tokens without dropping a rule (owner, 2026-10-28: "ความฉลาดยังจะคงไว้"): what each request needs only.
 /** Words that say a change was made or a reminder will come: never true of an answer from the conversation route. */
-const CLAIMS_DONE = /(?:ลง(?:ปฏิทิน|นัด)|ตั้ง(?:เตือน|เวลาเตือน)|จดนัด|จัดลง|เพิ่มนัด)[^\n]{0,30}?(?:แล้ว|เรียบร้อย)|บันทึก(?:ให้)?(?:แล้ว|เรียบร้อย)|จะ[^\n]{0,20}?เตือน(?:ให้|คุณ|นะ)|(?:เตือน|แจ้ง)ให้(?:แล้ว|เรียบร้อย)/;
+const CLAIMS_DONE = /(?:ลง(?:ปฏิทิน|นัด)|ตั้ง(?:เตือน|เวลาเตือน)|จดนัด|จัดลง|เพิ่มนัด)[^\n]{0,30}?(?:แล้ว|เรียบร้อย)|บันทึก(?:ให้)?(?:แล้ว|เรียบร้อย)|จะ[^\n]{0,20}?เตือน(?:ให้|คุณ|นะ)|(?:เตือน|แจ้ง)ให้(?:แล้ว|เรียบร้อย)|การ์ด[^\n]{0,40}?(?:ไว้ให้|ให้แล้ว|เรียบร้อย)|(?:เตรียม|ทำ)[^\n]{0,30}?ไว้ให้(?:แล้ว)?|จัดการ(?:ให้)?(?:เรียบร้อย)?แล้ว|นี่ไง\s*การ์ด/;
 export const claimsDone = (text: string) => CLAIMS_DONE.test(text.normalize('NFC'));
+/** Told to the action model when its answer said a card was ready or something saved, and no tool ran. */
+export const NO_CARD_YET = 'SYSTEM CHECK: your last draft told the user a card was ready or something was saved or set, but no tool was called, so nothing exists and the user sees no card. Earlier assistant lines in the history that say a card is ready are wrong in the same way. Call the right propose_ tool now in this turn (a day with no pay is propose_add_appointment; a job with pay is propose_add_job), then answer in one short line. Never say a card exists unless a tool made it in this answer.';
 
 /** Everyday talk on the conversation route gets these tools; anything else hands over (route_to_action) with every tool. */
 const SHORT_CHAT_TOOLS = new Set(['remember', 'recall_memories', 'forget_memory', 'feature_lookup', 'navigate_to_feature', 'route_to_action', 'ask_user',
@@ -721,6 +723,15 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
     handedOff = true;
     escalations.push('claimed_done');
     result = await attempt('action', request.text);
+  }
+  // The action route can say the same with no tool called (owner, 2026-12-13, a LINE screenshot: "เตรียมการ์ดนัดหมายไว้ให้
+  // แล้ว" twice and no card; "บั๊กอีกแล้วไม่ขึ้นการ์ดแจ้งเตือนให้"): once more, told plainly that nothing exists yet, on the
+  // smart model when it is there, so the card is really made in this turn.
+  if ((firstRoute === 'action' || handedOff) && !decision.asking && !cards.length && claimsDone(result.text) && !signal.aborted) {
+    escalations.push('claimed_done_action');
+    handedOff = true;
+    if (!smart && smartReady && !soft) smart = config.smartModel;
+    result = await attempt('action', `${request.text}\n${NO_CARD_YET}`);
   }
   const lastRoute: Route = handedOff ? 'action' : firstRoute;
   const again = handedOff ? request.text : undefined;
