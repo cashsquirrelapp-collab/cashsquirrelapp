@@ -167,11 +167,11 @@ test('routing: a short answer to เลขา\'s question about a job, an appoin
 test('prompt: short replies, no money line after a question about one\'s own schedule, and every offer kept', async () => {
   const { buildSystemPrompt } = await import('../backend/src/ai/prompt');
   const system = buildSystemPrompt({} as never);
-  assert.match(system, /At most 4 short lines in at most 2\s+messages/);
+  assert.match(system, /At most 4 short lines in at most 2 messages/);
   assert.match(system, /never after small talk, a greeting, a\s+feeling or a question about the user's own schedule, records or the app/);
   assert.match(system, /use exactly that and prepare or save\s+the card in the same turn/);
   assert.match(system, /NEW USERS/);
-  assert.match(system, /Never add a second paragraph that invites more/);
+  assert.match(system, /Never push them to check or plan their money/);
   assert.doesNotMatch(system, /The money line is the last/);
 });
 
@@ -185,4 +185,18 @@ test('a closing paragraph that only invites more is dropped; the answer and its 
   const kept = 'เดือนนี้รับมาแล้ว ฿3,600\n\nรายจ่าย ฿16,040 ลองเช็กดูไหม';
   assert.equal(dropInvitation(kept), kept, 'a paragraph with a figure stays');
   assert.equal(dropInvitation('ง่วงตอนตีสี่ ไปพักก่อนนะครับ'), 'ง่วงตอนตีสี่ ไปพักก่อนนะครับ');
+});
+
+// Owner, later on 2026-12-13: "ถามกลับ ... แล้วพี่ปาร์คกินหรือยัง ... วันนี้มีอะไรให้เลขากระรอกช่วยไหม ... อ้อนเขาบ้าง".
+test('a short warm question back stays; a push to check money still goes', async () => {
+  const { dropInvitation } = await import('../backend/src/ai/replyStyle');
+  const { buildSystemPrompt } = await import('../backend/src/ai/prompt');
+  const { offerLine } = await import('../backend/src/ai/bridge');
+  for (const text of ['กินเกาลัดตุนไว้เต็มโพรงแล้วล่ะ 🌰\n\nแล้วพี่ปาร์คกินอะไรยังครับ', 'ยังไม่นอนเลยครับ\n\nวันนี้มีอะไรให้เลขาช่วยไหมครับ', 'ดึกแล้วนะ\n\nให้เลขาตั้งเตือนให้ไหม'])
+    assert.equal(dropInvitation(text), text, text);
+  assert.equal(dropInvitation('ยังไม่นอนเลยครับ\n\nลองเช็กดูไหมว่าเงินรั่วไปไหน'), 'ยังไม่นอนเลยครับ');
+  const system = buildSystemPrompt({} as never);
+  assert.match(system, /ASK BACK \(owner, 2026-12-13/);
+  assert.match(system, /ONE short warm question about them/);
+  assert.match(offerLine('unrelated'), /warm question back/);
 });

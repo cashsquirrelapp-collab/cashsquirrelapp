@@ -53,12 +53,17 @@ export function dropOffTopicCloser(text: string): string {
 // A last paragraph that only invites more (owner, 2026-12-13, on "ลองเช็กดูหน่อยไหมว่าเงินรั่วไหลไปกับค่าอะไรบ้าง" and
 // "ปรึกษาเรื่องกระเป๋าเงินกับเลขาได้ตลอดนะ": "ไม่จำเป็นต้องตอบ ... ตอบแค่บรรทัดแรกก็ได้"): dropped from an answer that saved
 // nothing and has no card. Its first paragraph stays whole; a paragraph that carries a figure is never dropped.
-const INVITES = /(ลองเช็[กค]|ลองดู(?:หน่อย)?(?:ไหม|มั้ย)|ปรึกษา|บอกเลขา(?:มา)?(?:ได้)?(?:เลย|ตลอด)|มีอะไรให้(?:เลขา)?ช่วย|ว่าแต่|อยากให้(?:เลขา)?(?:ช่วย)?[^\n]{0,40}(?:ไหม|มั้ย)|ถ้าอยาก[^\n]{0,40}บอก|สนใจ[^\n]{0,30}(?:ไหม|มั้ย))/;
+// Owner, later that day ("ถามกลับ ... อ้อนเขาบ้าง"): a short warm question back ("แล้วพี่ปาร์คกินยังครับ", "วันนี้มีอะไรให้เลขาช่วย
+// ไหม") stays; only a push to check or consult about money, or a long inviting paragraph, is dropped.
+const PUSHES = /(ลองเช็[กค]|ลองดู(?:หน่อย)?(?:ไหม|มั้ย)|ปรึกษา|บอกเลขา(?:มา)?(?:ได้)?ตลอด|เงิน(?:รั่ว|ไหล)|กระเป๋าเงิน)/;
+const INVITES = /(ว่าแต่|มีอะไรให้(?:เลขา)?ช่วย|อยากให้(?:เลขา)?(?:ช่วย)?[^\n]{0,40}(?:ไหม|มั้ย)|ถ้าอยาก[^\n]{0,40}บอก|สนใจ[^\n]{0,30}(?:ไหม|มั้ย))/;
+const LONG_INVITE = 60;
 export function dropInvitation(text: string): string {
   const parts = text.trim().split(/\n\s*\n/);
   if (parts.length < 2) return text;
   const last = parts.at(-1)!;
-  if (!INVITES.test(last) || /[฿\d]/.test(last)) return text;
+  if (/[฿\d]/.test(last)) return text;
+  if (!PUSHES.test(last) && !(INVITES.test(last) && [...last].length > LONG_INVITE)) return text;
   return parts.slice(0, -1).join('\n\n');
 }
 

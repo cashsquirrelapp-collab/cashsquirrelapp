@@ -104,11 +104,11 @@ test('offers: unrelated topics, a recent offer, a refusal, a request to stop and
   assert.match(offerLine('sensitive'), /listen and support, no app offers and no money line/);
   // Owner, 2026-12-13: no state asks for a closing money line any more; the answer stops when it is answered.
   for (const state of ['unrelated', 'recent', 'declined', 'off'] as const) assert.doesNotMatch(offerLine(state), /end with one line|comes back to money|money-minded/, state);
-  assert.match(offerLine('unrelated'), /one or two short sentences in character and stop/);
+  assert.match(offerLine('unrelated'), /one or two short sentences in character, often with one short warm question back/);
 });
 
 test('the prompt: a money guru that answers other topics briefly and ends on money, personality and adapting, money work exact', () => {
-  assert.equal(PROMPT_VERSION, 'secretary-v66');
+  assert.equal(PROMPT_VERSION, 'secretary-v67');
   for (const route of ['chat', 'action'] as const) {
     const prompt = buildSystemPrompt({ route, plan: 'pro', nowLocal: 'x', knowledge: '-', accountContext: '-', offer: offerLine('unrelated') });
     assert.doesNotMatch(prompt, /You are not a general chatbot/, 'the line that made เลขา refuse food talk is gone');
@@ -139,7 +139,7 @@ test('the prompt: a money guru that answers other topics briefly and ends on mon
     assert.match(prompt, /An offer states no amounts, job status or records/);
     assert.match(prompt, /Humour never changes a figure, a date, a status or a confirmation step/);
     assert.match(prompt, /สายด่วนสุขภาพจิต 1323/);
-    assert.match(prompt, /OFFER THIS TURN: none\. This message is not about the user's work or money: answer it in one or two short sentences in character and stop/);
+    assert.match(prompt, /OFFER THIS TURN: none\. This message is not about the user's work or money: answer it in one or two short sentences in character, often with one short warm question back/);
     // Still no provider names anywhere (confidentiality).
     assert.doesNotMatch(prompt, /gemini|claude|anthropic|openai|sonnet|gpt/i);
   }

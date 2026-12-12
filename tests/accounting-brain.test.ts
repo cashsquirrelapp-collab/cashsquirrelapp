@@ -342,9 +342,9 @@ test('prompt: without the accounting slot the prompt is byte-identical to the ap
   // tools and check_schedule for ว่างไหม; both prompts recaptured (as secretary-v61).
   // secretary-v62 (owner, 2026-12-12: "ถ้าตั้งไปแล้วต้องเตือน ... บางทีมันก็ไม่เตือน"): a new appointment is always reminded at
   // its time unless the user says otherwise; both prompts recaptured.
-  // secretary-v66 (owner, 2026-12-12: a student's school work asked its price three times, then refused at 0 บาท): a dated
+  // secretary-v67 (owner, 2026-12-12: a student's school work asked its price three times, then refused at 0 บาท): a dated
   // thing with no pay is an appointment, never asked a price or client; no time means 10:00; saved at once; both recaptured.
-  const v30 = ['c833bd6005ae17d8a7c4caf94568112ca35c9fde2e08028472ca502e4efd0452', '6a6ec76e764c7e7ef2167307326668f3db6e3bfd52d0f2aa0ffcd79ced6f26e3'];
+  const v30 = ['bf56648c96fa77c4ef4acd6f954e06b986c8f9715397d21d9ad8d70494317d16', '39777a0e22fa33b3e17996a5a3823af455f6a2dba22efe12e0239f6c65874ef1'];
   slots.forEach((slot, index) => assert.equal(createHash('sha256').update(buildSystemPrompt(slot)).digest('hex'), v30[index]));
   const withAccounting = buildSystemPrompt({ ...slots[0], accounting: 'REF' });
   assert.match(withAccounting, /ACCOUNTING REFERENCE \(selected for this message; general information with sources, not a ruling\)\n\nREF\n\nACCOUNT CONTEXT/);

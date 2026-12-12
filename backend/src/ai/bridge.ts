@@ -43,9 +43,9 @@ export function offerLine(state: OfferState): string {
   switch (state) {
     case 'allowed': return 'OFFER THIS TURN: allowed. At most one short line, only if it really fits what the user just said; most messages need none.';
     // Owner, 2026-12-13: the money line after small talk ("ว่าแต่ช่วงนี้งานเข้าเยอะไหม ... ปรึกษาเลขาได้ตลอดนะ") was "ไร้ค่า".
-    case 'unrelated': return `${none} This message is not about the user's work or money: answer it in one or two short sentences in character and stop; a money angle only inside that answer when it fits naturally, never an extra line or question (MONEY GURU).`;
-    case 'recent': return `${none} You offered an app task a moment ago: none now; answer and stop.`;
-    case 'declined': return `${none} The user turned down your last offer: do not offer it again in this chat; answer and stop.`;
+    case 'unrelated': return `${none} This message is not about the user's work or money: answer it in one or two short sentences in character, often with one short warm question back (VOICE ASK BACK); a money angle only inside that answer when it fits naturally, never a push to check money (MONEY GURU).`;
+    case 'recent': return `${none} You offered an app task a moment ago: none now; a warm question back about them is still fine.`;
+    case 'declined': return `${none} The user turned down your last offer: do not offer it again in this chat; a warm question back about them is still fine.`;
     case 'sensitive': return `${none} The user is sharing something personal or hard: listen and support, no app offers and no money line.`;
     case 'off': return `${none} The user asked you to stop offering: suggest app tasks only when they ask; never ask them to do anything.`;
   }
