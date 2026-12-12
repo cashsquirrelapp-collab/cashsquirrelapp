@@ -31,7 +31,6 @@ import { proposalBaseVersion } from './proposals.js';
 import { asksForTable, lineSheetCard } from '../services/lineSheetCard.js';
 import { loadGoogle } from '../repositories/google.js';
 import { appointmentSetMessage } from './lineAppointmentCard.js';
-import { thaiDay as reminderDayWords } from './appointmentTools.js';
 
 // LINE talks to the same เลขากระรอก as the app: the same Gemini, rules, tools and Krarok Tokens (one pool per
 // account), with answers shaped for LINE (lineFormat.ts). The LINE handler has already checked the account
@@ -372,13 +371,15 @@ export async function lineAssistantCommand(user: UserRow, command: { action: 'co
     const clientLink = documentId ? (done as { clientLink?: { url: string; intro: string } }).clientLink : undefined;
     return [lineDoneCard({
       kind, status: label.title, altText: name ? `${label.title}: ${name}` : label.title,
-      rows: [{ name: name ? (client ? `${name} · ${client}` : name) : label.title, lines: [done.goal ? goalProgressText(done.goal.current, done.goal.target) : 'บันทึกในแอปแล้ว', attached ? `แนบกับ ${attached} ในคลังเอกสารแล้ว` : null, sheetLine,
-        // When เลขา reminds about it (owner, 2026-12-13: a saved job is reminded on its delivery day without being asked).
-        done.reminder && kind === 'job' ? `เตือนใน LINE: ${reminderDayWords(done.reminder.at)} ${done.reminder.time} น.` : null] }],
+      rows: [{ name: name ? (client ? `${name} · ${client}` : name) : label.title, lines: [done.goal ? goalProgressText(done.goal.current, done.goal.target) : 'บันทึกในแอปแล้ว', attached ? `แนบกับ ${attached} ในคลังเอกสารแล้ว` : null, sheetLine] }],
       ...(done.goal ? { progress: goalPercent(done.goal.current, done.goal.target) } : {}),
       action: kind === 'expense' && done.kind === 'add_expense' && !attached ? lineReceiptLink(done.path) : undefined,
       footer: lineAppLink(done.path || '/jobs', kind === 'goal' ? 'ดูเป้าหมาย' : appointment ? 'เปิดปฏิทิน' : 'เปิดในแอป'),
-    }), ...(clientLink ? [{ type: 'text', text: clientLink.intro }, { type: 'text', text: clientLink.url }] as LineMessage[] : []), ...(picture ? [picture] : [])];
+    }), ...(clientLink ? [{ type: 'text', text: clientLink.intro }, { type: 'text', text: clientLink.url }] as LineMessage[] : []), ...(picture ? [picture] : []),
+      // When เลขา reminds about the job, as the reminder capsule with แก้ไขเวลา (owner, 2026-12-13: a saved job is reminded on
+      // its delivery day without being asked; "ก็โอเค" to both cards, เพิ่มงานแล้ว then the capsule).
+      ...(done.reminder && kind === 'job' && done.jobId ? [appointmentSetMessage([{ id: done.jobId, jobId: done.jobId, title: name || 'งาน', date: done.reminder.at,
+        start: done.reminder.time, remindAt: done.reminder.at, remindTime: done.reminder.time, ...(done.reminder.about ? { about: done.reminder.about } : {}) }])] : [])];
   } catch (error) {
     if (error instanceof HttpError && error.status < 500) return [{ type: 'text', text: error.message }];
     throw error;

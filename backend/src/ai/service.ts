@@ -885,7 +885,7 @@ export type ConfirmResult = { status: 'applied'; kind: Proposal['kind']; jobId?:
   /** Its client, so a name such as "คลิปที่ 1" still says which project. */
   client?: string;
   /** A job's LINE reminder as saved (Bangkok day and time). */
-  reminder?: { at: string; time: string };
+  reminder?: { at: string; time: string; about?: string };
   /** บันทึกลงชีตของคุณ (ฟีเจอร์ทดลอง sheetWrite): the same record written into the account's connected sheet. */
   sheet?: SheetWriteResult;
   /** A saved goal's figures, for LINE's progress bar (goals open to all, 2026-12-07). */
@@ -1000,8 +1000,11 @@ export async function confirmProposal(db: AssistantDb, userId: string, proposalI
   const withSheet = { ...(sheet ? { sheet } : {}), ...named, ...(appointment ? { title: proposal.title, ...(appointmentName ? { name: appointmentName } : {}) } : {}) };
   // The job's LINE reminder as saved, so LINE's done card says when it comes (owner, 2026-12-13).
   const reminderAt = proposal.record?.remindAt, reminderTime = proposal.record?.remindTime;
-  const reminder = target.table === 'cashflow_jobs' && typeof reminderAt === 'string' && typeof reminderTime === 'string' && reminderTime
-    ? { reminder: { at: reminderAt.slice(0, 10), time: reminderTime } } : {};
+  // Only a new job, or an edit that set or moved the reminder, shows it again (owner, 2026-12-13: the capsule under เพิ่มงานแล้ว).
+  const reminderShown = proposal.kind === 'add_job' || proposal.changes.some(change => change.label === 'เตือนใน LINE');
+  const reminder = target.table === 'cashflow_jobs' && reminderShown && typeof reminderAt === 'string' && typeof reminderTime === 'string' && reminderTime
+    ? { reminder: { at: reminderAt.slice(0, 10), time: reminderTime,
+      about: reminderKindWords(reminderKindOf(proposal.record as { remindKind?: string; isPosted?: boolean; pending?: number }), (proposal.record?.remindNote as string | null) ?? null) } } : {};
   if (target.table === 'cashflow_jobs') return { status: 'applied', kind: proposal.kind, jobId: proposal.jobId, path: jobPath(proposal.kind, proposal.jobId), ...withSheet, ...reminder };
   const path = target.table === 'cashflow_invoices' ? (target.op === 'delete' ? '/invoice' : documentPath({ id: proposal.jobId, documentType: proposal.record!.documentType as 'quotation' | 'invoice' }))
     : target.table === 'cashflow_expenses' ? (target.op === 'delete' ? '/incomeExpense' : `/incomeExpense?expense=${encodeURIComponent(proposal.jobId)}`)

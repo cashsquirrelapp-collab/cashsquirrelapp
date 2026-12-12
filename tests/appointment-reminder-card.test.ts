@@ -23,9 +23,13 @@ test('the reminder card: the time large, the day, when เลขา will remind,
   assert.equal(message.type, 'flex');
   assert.equal((message.contents as { type: string }).type, 'bubble');
   assert.match(message.altText, /^ตั้งเตือนแล้ว: ส่งงานสุขะ/);
-  assert.match(all, /"text":"10:00 น\."/);
-  assert.match(all, /จันทร์ 14 ธ\.ค\. 2569/);
-  assert.match(all, /เลขาจะทักเตือนใน LINE ตอน 10:00 น\./);
+  // Design C (owner, 2026-12-13, "แบบ C"): small, espresso, a clock icon, the time first and the short day beside it.
+  assert.equal((message.contents as { size: string }).size, 'kilo');
+  assert.match(all, /"backgroundColor":"#4E2A1C"/);
+  assert.match(all, /\/line\/reminder-clock-v1\.png/);
+  assert.match(all, /"text":"10:00","size":"xl"/);
+  assert.match(all, /"text":"จ\. 14 ธ\.ค\."/);
+  assert.doesNotMatch(all, /"text":"เตือน /, 'reminded at the time shown, so no second time');
   assert.match(all, /ไม่ได้ระบุเวลา เลยตั้ง 10:00 น\. ไว้ก่อน/);
   assert.match(all, /"type":"datetimepicker","label":"แก้ไขเวลา","data":"apt:time:apt-abc12345","mode":"datetime","initial":"2026-12-14T10:00"/);
   assert.match(all, /เปิดปฏิทิน/);
@@ -57,7 +61,7 @@ test('แก้ไขเวลา: the new time comes back as the card, said as 
   assert.deepEqual(asked, [['apt-abc12345', '2026-12-14', '15:30']]);
   const all = JSON.stringify(moved);
   assert.match(all, /เปลี่ยนเวลาแล้ว/);
-  assert.match(all, /"text":"15:30 น\."/);
+  assert.match(all, /"text":"15:30","size":"xl"/);
   assert.doesNotMatch(all, /ไม่ได้ระบุเวลา/, 'the time is the person\'s own now');
   const refused = await lineAppointmentTimeCommand(user, { id: 'apt-abc12345', date: '2026-12-01', time: '09:00' }, { move: async () => ({ error: 'เวลานี้ผ่านไปแล้วครับ' }) });
   assert.deepEqual(refused, { type: 'text', text: 'เวลานี้ผ่านไปแล้วครับ' });
@@ -145,4 +149,26 @@ test('gateway: a conversation answer that claims a save is replaced by the actio
   assert.deepEqual(routes, ['chat', 'action']);
   assert.ok(reply.cards.some(card => card.kind === 'confirm'), 'a real appointment card');
   assert.doesNotMatch(reply.text, /จัดลงปฏิทินเรียบร้อย/);
+});
+
+// Owner, 2026-12-13: "บอกว่านัด 9 โมงครับ มึงก็บันทึกให้ 9 โมงเลย ... ลูกค้าชื่อสมชาย มึงก็บันทึกสมชาย มึงห้ามหลอน": the answer to
+// เลขา's own question about something to save goes where it can be saved, not to talk.
+test('routing: a short answer to เลขา\'s question about a job, an appointment or a reminder goes to the route that saves', async () => {
+  const { decideRoute } = await import('../backend/src/ai/routingPolicy');
+  const after = (user: string, assistant: string, text: string) =>
+    decideRoute({ text, history: [{ role: 'user', text: user }, { role: 'assistant', text: assistant }] as never }).tools;
+  assert.equal(after('จดนัดคุยงานพรุ่งนี้', 'นัดกี่โมงดีครับ', '9 โมงครับ'), 'action');
+  assert.equal(after('เพิ่มงานตัดคลิป 3000', 'ลูกค้าชื่ออะไรครับ', 'สมชาย'), 'action');
+  assert.equal(after('พรุ่งนี้มีอะไรบ้าง', 'พรุ่งนี้มีส่งงานตัดต่อครับ ถ้ามีนัดอื่นบอกเวลาได้เลย จะลงปฏิทินให้ไหม', 'พรุ่งนี้ 9 โมง ประชุม'), 'action');
+  assert.equal(after('สวัสดี', 'สวัสดีครับ วันนี้เป็นไงบ้าง', 'เหนื่อยมาก'), 'chat');
+  assert.equal(after('หิวข้าว', 'กินอะไรดีล่ะ ข้าวมันไก่ไหม', 'ก็ดีนะ'), 'chat');
+});
+
+test('prompt: short replies, no money line after a question about one\'s own schedule, and every offer kept', async () => {
+  const { buildSystemPrompt } = await import('../backend/src/ai/prompt');
+  const system = buildSystemPrompt({} as never);
+  assert.match(system, /at most 4 short lines in at most 2 messages/);
+  assert.match(system, /never a question about the user's own schedule, records or the app/);
+  assert.match(system, /use exactly that and prepare or save\s+the card in the same turn/);
+  assert.match(system, /NEW USERS/);
 });

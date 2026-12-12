@@ -129,3 +129,30 @@ test('a card prepared from a file sent in LINE gets the file attached when confi
   await lineAssistantCommand(user(owner), { action: 'confirm', proposalId }, links as any);
   assert.deepEqual(calls, []);
 });
+
+// Owner, 2026-12-13: a confirmed job is reminded on its delivery day without being asked, and "ก็โอเค" to two cards:
+// เพิ่มงานแล้ว, then the reminder capsule (design C) with แก้ไขเวลา; the done card no longer repeats the reminder line.
+test('a confirmed new job with a reminder comes as เพิ่มงานแล้ว, then the reminder capsule with แก้ไขเวลา', async () => {
+  const job = { id: 'job-orn', name: 'ORN Thngthai', client: 'ปล่อยจอย', type: 'ตัดต่อ', value: 1500, received: 0, pending: 1500, status: 'pending', creditTerm: 0,
+    postDate: '2026-12-15', startDate: '2026-12-13', isPosted: false, payDate: '2026-12-15', note: '', whtRate: 0, whtAmount: 0, excludeHolidays: false, installments: [],
+    paymentStatus: 'unpaid', remindAt: '2026-12-15', remindTime: '09:00', remindKind: 'deliver' };
+  proposal = { ...proposal, kind: 'add_job', job_id: 'job-orn', base_version: null, record: job, title: 'เพิ่มงานใหม่ 1 งาน',
+    changes: [{ label: 'งาน', value: 'ORN Thngthai' }, { label: 'เตือนส่งงานใน LINE', value: '15 ธ.ค. 2569 เวลา 09:00 น. (ตั้งให้อัตโนมัติ)' }] };
+  // A job's confirm also looks for the account's Google sheet (none here) and its role.
+  const mocked = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.pathname.endsWith('/cashflow_private_state') || url.pathname.endsWith('/cashflow_user_roles')) return json([]);
+    return mocked(input, init);
+  }) as typeof fetch;
+  const messages = await lineAssistantCommand(user(owner), { action: 'confirm', proposalId }) as any[];
+  assert.equal(messages.length, 2);
+  const [done, capsule] = messages.map(message => JSON.stringify(message));
+  assert.doesNotMatch(done, /เตือนใน LINE/, 'the reminder is the capsule\'s, not a line on the done card');
+  assert.match(capsule, /"data":"jrem:time:job-orn"/);
+  assert.match(capsule, /"text":"09:00","size":"xl"/);
+  assert.match(capsule, /เตือนส่งงาน ORN Thngthai/);
+  // An edit that does not touch the reminder gets the done card alone.
+  proposal = { ...proposal, kind: 'edit_job', base_version: 1, title: 'แก้ไขงาน', changes: [{ label: 'งาน', value: 'ORN Thngthai' }, { label: 'ชื่อใหม่', value: 'ORN' }] };
+  assert.equal((await lineAssistantCommand(user(owner), { action: 'confirm', proposalId })).length, 1);
+});

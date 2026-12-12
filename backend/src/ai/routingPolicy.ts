@@ -210,7 +210,7 @@ export function clearMemoryCommand(text: string): { kind: 'preferred_name' | 'em
 
 // ---------- continuing earlier work ----------
 // A questions card reaches the history as "- question" lines after เลขา's text (assistantApi).
-const ASKS = /(\?|ไหม|มั้ย|หรือเปล่า|หรือไม่|รบกวน|ขอ(?:ข้อมูล|ชื่อ|วันที่|รายละเอียด)|ระบุ|แจ้ง|\n- )/;
+const ASKS = /(\?|ไหม|มั้ย|หรือเปล่า|หรือไม่|รบกวน|ขอ(?:ข้อมูล|ชื่อ|วันที่|รายละเอียด)|ระบุ|แจ้ง|\n- |อะไร|กี่|ไหน|เท่าไ[หร]|ใคร|หรือยัง|รึยัง|บอก(?:ได้|เลย|มา))/;
 /** A file was sent earlier in the chat (assistantApi marks it, and puts what was read from it before เลขา's answer). */
 export const FILE_MARK = /\[(?:แนบไฟล์|อ่านจากไฟล์ที่แนบ)/;
 const MAX_LOOKBACK = 12;
@@ -222,11 +222,17 @@ const MAX_LOOKBACK = 12;
  */
 function startedWork(history: ChatTurn[] = [], smartFor: (text: string) => boolean): { smart: boolean; write: boolean; required: boolean } | undefined {
   let asked = false;
+  // A plain change in progress (owner, 2026-12-13: "บอกว่านัด 9 โมง มึงก็บันทึก 9 โมงเลย ... ลูกค้าชื่อสมชาย มึงก็บันทึกสมชาย"):
+  // the answer to เลขา's question about a job, an appointment or a reminder goes where it can be saved, not to talk.
+  let write = false;
+  const plain = () => (write ? { smart: false, write: true, required: false } : undefined);
   for (let index = history.length - 1; index >= Math.max(0, history.length - MAX_LOOKBACK); index--) {
     const turn = history[index];
     if (turn.role === 'assistant') {
-      if (!ASKS.test(turn.text.replace(/^\[อ่านจากไฟล์ที่แนบ:[\s\S]*?\]\n/, ''))) return undefined;
+      const said = turn.text.replace(/^\[อ่านจากไฟล์ที่แนบ:[\s\S]*?\]\n/, '');
+      if (!ASKS.test(said)) return plain();
       if (FILE_MARK.test(turn.text)) return { smart: true, write: true, required: false };
+      if (!asked && WRITE_ASK.test(said)) write = true;
       asked = true;
     } else if (asked) {
       if (FILE_MARK.test(turn.text)) return { smart: true, write: true, required: false };
@@ -234,14 +240,17 @@ function startedWork(history: ChatTurn[] = [], smartFor: (text: string) => boole
         const earlier = decide({ text: turn.text }, 'v2');
         return { smart: true, write: WRITES.has(earlier.intent), required: earlier.smartRequired };
       }
+      if (WRITES.has(decide({ text: turn.text }, 'v2').intent)) write = true;
     }
   }
-  return undefined;
+  return plain();
 }
+/** เลขา's question asks for a detail of something to save: a time, a day, a client, a price, or whether to save it. */
+const WRITE_ASK = /(บันทึก|ลง(?:ปฏิทิน|นัด|งาน|ให้)|เพิ่ม(?:งาน|นัด)|ตั้งเตือน|เตือน|จด|นัด|ชื่อลูกค้า|ลูกค้าชื่อ|ลูกค้า(?:คือ)?ใคร|กี่โมง|เวลาไหน|เวลาอะไร|วันไหน|วันที่เท่าไหร่|ส่งวัน|ราคา|ค่าจ้าง|ยอด|กี่บาท|เท่าไหร่)/;
 
 /** Version 1 (2026-10-24): kept so AI_ROUTING_POLICY=v1 brings back exactly the earlier choice. */
 export function continuesSmartWorkV1(history: ChatTurn[] = []): boolean {
-  return Boolean(startedWork(history, text => needsSmartModel(text)));
+  return startedWork(history, text => needsSmartModel(text))?.smart === true;
 }
 
 // ---------- the decision ----------
@@ -286,6 +295,7 @@ function decide(input: RouteInput, policy: RoutingPolicy, withHistory = false): 
     if (earlier?.smart) {
       return { ...base, tier: 'smart', tools: earlier.write ? 'action' : tools, smartRequired: earlier.required, reason: 'continues_smart_work' };
     }
+    if (earlier?.write && !write) return { ...base, tier: 'light', tools: 'action', smartRequired: false, reason: 'continues_change' };
   }
   return make('light', write ? 'plain_change' : 'everyday');
 }

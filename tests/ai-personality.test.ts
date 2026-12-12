@@ -107,7 +107,7 @@ test('offers: unrelated topics, a recent offer, a refusal, a request to stop and
 });
 
 test('the prompt: a money guru that answers other topics briefly and ends on money, personality and adapting, money work exact', () => {
-  assert.equal(PROMPT_VERSION, 'secretary-v64');
+  assert.equal(PROMPT_VERSION, 'secretary-v65');
   for (const route of ['chat', 'action'] as const) {
     const prompt = buildSystemPrompt({ route, plan: 'pro', nowLocal: 'x', knowledge: '-', accountContext: '-', offer: offerLine('unrelated') });
     assert.doesNotMatch(prompt, /You are not a general chatbot/, 'the line that made เลขา refuse food talk is gone');
@@ -116,7 +116,7 @@ test('the prompt: a money guru that answers other topics briefly and ends on mon
     assert.match(prompt, /You are a money guru first/);
     assert.match(prompt, /are never refused, but get a short\s+answer/);
     assert.match(prompt, /at most three places or options and no\s+long list/);
-    assert.match(prompt, /end EVERY such reply with one short line that brings the talk back to money/);
+    assert.match(prompt, /end EVERY such reply \(other topics only; never a question about the user's own schedule, records or the app\)\s+with one short line that brings the talk back to money/);
     assert.match(prompt, /a fitness\s+place → the monthly membership fee/);
     assert.match(prompt, /The money line is the last\s+line of the reply/);
     assert.match(prompt, /Never end by offering more help on the other topic/);

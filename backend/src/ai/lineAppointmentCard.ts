@@ -23,44 +23,58 @@ export const appointmentTimeCommand = (id: string, datetime: string) => `เป�
 export const JOB_REMINDER_TIME_DATA = /^jrem:time:([A-Za-z0-9_-]{1,80})$/;
 export const JOB_REMINDER_TIME_COMMAND = /^เปลี่ยนเวลาเตือนงานเลขา ([A-Za-z0-9_-]{1,80}) (\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/;
 
-/** One appointment as LINE's reminder card. */
+// Design C, the espresso capsule (owner, 2026-12-13: "การ์ดการแจ้งเตือนเวลาควรทำให้มันเล็กๆ และมีไอคอนเวลา ... ไม่ต้องทำไอคอน
+// เหมือนการ์ดการเงิน ... ให้มันดูมีเอกลักษณ์ของมันเอง", picked "แบบ C"): small, a clock on a peach circle, the time first.
+const CAPSULE: Readonly<Record<'base' | 'soft' | 'text' | 'warn' | 'pill', string>> = { base: '#4E2A1C', soft: '#E9CDB9', text: '#F6E7DC', warn: '#F3B27A', pill: '#FFFFFF1F' };
+const SHORT_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+const SHORT_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+/** "อ. 15 ธ.ค." */
+export const shortDay = (key: string) => `${SHORT_DAYS[new Date(`${key}T00:00:00Z`).getUTCDay()]} ${Number(key.slice(8, 10))} ${SHORT_MONTHS[Number(key.slice(5, 7)) - 1]}`;
+
+/** One reminder (an appointment, or a job's reminder) as LINE's capsule card. */
 function appointmentBubble(info: AppointmentCardInfo): Record<string, unknown> {
   const reminded = Boolean(info.remindAt && info.remindTime);
-  const status = info.edited ? 'เปลี่ยนเวลาแล้ว' : reminded ? 'ตั้งเตือนแล้ว' : 'ลงปฏิทินแล้ว';
-  const time = info.start ? `${info.start} น.` : 'ทั้งวัน';
-  const when = !reminded ? null
-    : info.remindAt === info.date ? `เลขาจะทักเตือนใน LINE ตอน ${info.remindTime} น.`
-      : `เลขาจะทักเตือนใน LINE ${thaiDay(info.remindAt!)} ${info.remindTime} น.`;
+  const heading = info.start || 'ทั้งวัน';
+  const what = info.jobId && info.about ? `เตือน${info.about} ${info.title}` : info.title;
+  // When the reminder comes, only when that is not the time shown (an appointment reminded before it starts).
+  const when = reminded && (info.remindAt !== info.date || info.remindTime !== info.start)
+    ? `เตือน ${info.remindAt === info.date ? '' : `${shortDay(info.remindAt!)} `}${info.remindTime} น.` : null;
   const notes = [
-    info.noReminder ? { text: `ยังไม่ได้ตั้งเตือน: ${info.noReminder}`, color: C.warning } : null,
-    info.timeSetForYou ? { text: `ไม่ได้ระบุเวลา เลยตั้ง ${UNTIMED_START} น. ไว้ก่อน`, color: C.muted } : null,
-    info.about ? { text: `เตือนเรื่อง: ${info.about}`, color: C.muted } : null,
+    info.edited ? { text: 'เปลี่ยนเวลาแล้ว', color: CAPSULE.soft } : null,
+    info.noReminder ? { text: `ยังไม่ได้ตั้งเตือน: ${info.noReminder}`, color: CAPSULE.warn } : null,
+    info.timeSetForYou ? { text: `ไม่ได้ระบุเวลา เลยตั้ง ${UNTIMED_START} น. ไว้ก่อน`, color: CAPSULE.soft } : null,
+    when ? { text: when, color: CAPSULE.soft } : null,
   ].filter((note): note is { text: string; color: string } => Boolean(note));
-  const calendar = info.jobId ? lineAppLink(`/jobs?job=${encodeURIComponent(info.jobId)}`, 'เปิดงาน') : lineAppLink('/calendar', 'เปิดปฏิทิน');
-  // LINE's picker opens at the appointment's own day and time.
-  const initial = `${info.date}T${info.start || UNTIMED_START}`;
+  const open = info.jobId ? lineAppLink(`/jobs?job=${encodeURIComponent(info.jobId)}`, 'เปิดงาน') : lineAppLink('/calendar', 'เปิดปฏิทิน');
+  const clock = lineAppLink('/line/reminder-clock-v1.png')?.uri;
+  // LINE's picker opens at the reminder's own day and time.
+  const initial = `${info.jobId ? (info.remindAt || info.date) : info.date}T${(info.jobId ? info.remindTime : info.start) || UNTIMED_START}`;
+  const pill = (label: string, action: Record<string, unknown>, primary: boolean) => ({
+    type: 'box', layout: 'vertical', flex: 0, cornerRadius: '999px', paddingStart: '14px', paddingEnd: '14px', paddingTop: '6px', paddingBottom: '6px',
+    backgroundColor: primary ? C.white : CAPSULE.pill, action,
+    contents: [{ type: 'text', text: label, size: 'sm', weight: primary ? 'bold' : 'regular', color: primary ? CAPSULE.base : C.white, align: 'center' }],
+  });
   return {
-    type: 'bubble', size: 'mega',
-    body: { type: 'box', layout: 'horizontal', paddingAll: '0px', contents: [
-      { type: 'box', layout: 'vertical', width: '6px', flex: 0, backgroundColor: C.accent, contents: [] },
-      { type: 'box', layout: 'vertical', flex: 1, paddingAll: '18px', paddingBottom: '12px', contents: [
-        { type: 'box', layout: 'horizontal', spacing: 'sm', alignItems: 'center', contents: [
-          { type: 'box', layout: 'vertical', width: '22px', height: '22px', flex: 0, cornerRadius: '999px', backgroundColor: C.accent, justifyContent: 'center', alignItems: 'center',
-            contents: [{ type: 'text', text: '✓', size: 'xs', weight: 'bold', color: C.white, align: 'center' }] },
-          { type: 'text', text: status, size: 'sm', weight: 'bold', color: C.accent, flex: 1, wrap: true },
-          { type: 'text', text: 'เตือน', size: 'xs', color: C.muted, flex: 0, wrap: false },
+    type: 'bubble', size: 'kilo',
+    body: { type: 'box', layout: 'vertical', paddingAll: '14px', spacing: 'md', backgroundColor: CAPSULE.base, contents: [
+      { type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', contents: [
+        ...(clock ? [{ type: 'image', url: clock, size: '40px', aspectMode: 'fit', aspectRatio: '1:1', flex: 0 }] : []),
+        { type: 'box', layout: 'vertical', flex: 1, contents: [
+          { type: 'box', layout: 'baseline', spacing: 'sm', contents: [
+            { type: 'text', text: heading, size: 'xl', weight: 'bold', color: C.white, flex: 0 },
+            { type: 'text', text: shortDay(info.date), size: 'sm', color: CAPSULE.soft, flex: 1, wrap: false },
+          ] },
+          { type: 'text', text: clip(what, 80), size: 'sm', color: CAPSULE.text, wrap: true },
         ] },
-        { type: 'text', text: clip(info.title, 120), size: 'md', weight: 'bold', color: C.text, wrap: true, margin: 'lg' },
-        { type: 'text', text: time, size: 'xxl', weight: 'bold', color: C.text, margin: 'md' },
-        { type: 'text', text: thaiDay(info.date), size: 'sm', color: C.muted, wrap: true },
-        ...(when ? [{ type: 'text', text: when, size: 'xs', color: C.muted, wrap: true, margin: 'md' }] : []),
-        ...notes.map(note => ({ type: 'text', text: note.text, size: 'xs', color: note.color, wrap: true, margin: 'sm' })),
-        { type: 'button', style: 'primary', height: 'sm', color: C.accent, margin: 'lg',
-          action: { type: 'datetimepicker', label: 'แก้ไขเวลา', data: info.jobId ? `jrem:time:${info.jobId}` : `apt:time:${info.id}`, mode: 'datetime', initial } },
-        ...(calendar ? [{ type: 'button', style: 'link', height: 'sm', color: C.accent, action: { type: 'uri', ...calendar } }] : []),
+      ] },
+      ...notes.map(note => ({ type: 'text', text: note.text, size: 'xs', color: note.color, wrap: true })),
+      { type: 'box', layout: 'horizontal', spacing: 'sm', contents: [
+        pill('แก้ไขเวลา', { type: 'datetimepicker', label: 'แก้ไขเวลา', data: info.jobId ? `jrem:time:${info.jobId}` : `apt:time:${info.id}`, mode: 'datetime', initial }, true),
+        ...(open ? [pill(open.label, { type: 'uri', ...open }, false)] : []),
+        { type: 'filler' },
       ] },
     ] },
-    styles: { body: { backgroundColor: C.white } },
+    styles: { body: { backgroundColor: CAPSULE.base } },
   };
 }
 
@@ -69,7 +83,7 @@ export function appointmentSetMessage(saved: AppointmentCardInfo[]): LineMessage
   const list = saved.slice(0, 10);
   const first = list[0]!;
   const alt = list.length === 1
-    ? `${first.edited ? 'เปลี่ยนเวลาแล้ว' : 'ตั้งเตือนแล้ว'}: ${first.title} ${thaiDay(first.date)}${first.start ? ` ${first.start} น.` : ''}`
+    ? `${first.edited ? 'เปลี่ยนเวลาแล้ว' : first.remindAt && first.remindTime ? 'ตั้งเตือนแล้ว' : 'ลงปฏิทินแล้ว'}: ${first.title} ${thaiDay(first.date)}${first.start ? ` ${first.start} น.` : ''}`
     : `ตั้งเตือนแล้ว ${list.length} รายการ`;
   return { type: 'flex', altText: alt.slice(0, 400),
     contents: list.length === 1 ? appointmentBubble(first) : { type: 'carousel', contents: list.map(appointmentBubble) } } as LineMessage;
