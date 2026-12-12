@@ -25,6 +25,8 @@ import { ATTACH_TOOL, VAULT_DELETE_TOOL, VAULT_TOOLS, executeVaultTool, isVaultT
 import { executeAccountingTool, isAccountingTool } from './accounting/tools.js';
 import { DOCUMENT_ACTION_TOOLS, executeDocumentAction, isDocumentActionTool } from './documentActions.js';
 import { RECORD_ACTION_TOOLS, executeRecordAction, isRecordActionTool } from './recordActions.js';
+import { APPOINTMENT_ACTION_TOOLS, APPOINTMENT_READ_TOOLS, executeAppointmentTool, isAppointmentTool } from './appointmentTools.js';
+import { appointmentsOf } from '../../../shared/appointments.js';
 import { NAVIGATION_TOOLS, executeNavigationTool, isNavigationTool, featureNavigation } from './navigation.js';
 import { ALL_JOBS, prepareProposal, type Proposal, type ProposalKind } from './proposals.js';
 import { deletedRowOf } from '../../../shared/sheetRow.js';
@@ -227,8 +229,8 @@ function openSpec(spec: ToolSpec): ToolSpec {
 const openTools = (specs: ToolSpec[]) => specs.filter(spec => !HIDDEN_TOOLS.has(spec.name)).map(openSpec);
 
 export function toolsFor(route: Route): ToolSpec[] {
-  const read = openTools([...READ_TOOLS, ...DOCUMENT_TOOLS, ...FINANCIAL_TOOLS, ...ACCOUNT_TOOLS, ...PAST_WORK_TOOLS, ...VAULT_TOOLS, ATTACH_TOOL, ...NAVIGATION_TOOLS]);
-  return route === 'chat' ? [...read, ...CHAT_ONLY, ...MEMORY_TOOLS, ...ASK_TOOLS] : openTools([...read, ...MEMORY_TOOLS, ...ASK_TOOLS, ...ACTION_TOOLS, ...DOCUMENT_ACTION_TOOLS, ...RECORD_ACTION_TOOLS, VAULT_DELETE_TOOL]);
+  const read = openTools([...READ_TOOLS, ...APPOINTMENT_READ_TOOLS, ...DOCUMENT_TOOLS, ...FINANCIAL_TOOLS, ...ACCOUNT_TOOLS, ...PAST_WORK_TOOLS, ...VAULT_TOOLS, ATTACH_TOOL, ...NAVIGATION_TOOLS]);
+  return route === 'chat' ? [...read, ...CHAT_ONLY, ...MEMORY_TOOLS, ...ASK_TOOLS] : openTools([...read, ...MEMORY_TOOLS, ...ASK_TOOLS, ...ACTION_TOOLS, ...APPOINTMENT_ACTION_TOOLS, ...DOCUMENT_ACTION_TOOLS, ...RECORD_ACTION_TOOLS, VAULT_DELETE_TOOL]);
 }
 
 /** Only coverage and freshness enter the prompt; period-specific figures are retrieved on demand. */
@@ -429,7 +431,8 @@ async function applyJobReminder(args: Record<string, unknown>, record: Record<st
       if (day < today || (day === today && time <= clock(bangkokMinutes(now)))) return ('วันและเวลาเตือนนี้ผ่านไปแล้ว ระบุเวลาที่ยังมาไม่ถึง');
       const tier = context.reminderTier ? await context.reminderTier() : 'pro';
       const limit = TIMED_REMINDER_LIMITS[tier];
-      const usedByOthers = timedReminderCount(user.jobs || [], day.slice(0, 7), jobId);
+      // One count for job and appointment reminders (owner, 2026-12-12).
+      const usedByOthers = timedReminderCount([...(user.jobs || []), ...appointmentsOf(user.settings)], day.slice(0, 7), jobId);
       if (limit !== null && usedByOthers >= limit) {
         return (`${tier === 'free' ? 'บัญชีฟรี' : 'แพ็กเกจ Plus'}ตั้งเตือนเข้า LINE แบบระบุเวลาได้เดือนละ ${limit} ครั้ง เดือนนี้ตั้งครบแล้ว ยังตั้งวันที่เตือนในแอปได้ตามเดิม`);
       }
@@ -554,6 +557,7 @@ export function createToolbox(context: ToolContext) {
     if (isPastWorkTool(call.name)) return executePastWork(args, user);
     if (isDocumentActionTool(call.name)) return executeDocumentAction(call.name, args, context);
     if (isRecordActionTool(call.name)) return executeRecordAction(call.name, args, context);
+    if (isAppointmentTool(call.name)) return executeAppointmentTool(call.name, args, context);
     if (isNavigationTool(call.name)) return executeNavigationTool(call.name, args, context);
     if (['search_jobs', 'search_documents', 'receivables'].includes(call.name) &&
       ((args.offset !== undefined && (!Number.isInteger(args.offset) || Number(args.offset) < 0 || Number(args.offset) > 100_000)) ||

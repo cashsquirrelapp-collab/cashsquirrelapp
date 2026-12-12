@@ -1,0 +1,99 @@
+import { test, expect, type Page } from '@playwright/test';
+import { textOverlapIssues } from './textOverlap';
+
+// นัดหมาย on the calendar (owner, 2026-12-12: Notion's calendar, "ปุ่มบวก ... เพิ่มงานได้ ... โยกวันได้"): + in a day,
+// the appointment dialog with its LINE reminder, dragging cards between days with เลิกทำ, and the phone day list.
+const user={adminLevel:'owner' as const,id:'11111111-1111-4111-8111-111111111111',email:'test@example.com',role:'user',created_at:'2026-01-01T00:00:00Z',user_metadata:{}};
+const job=(id:string,name:string,post:string,pay:string,posted:boolean)=>({id,name,value:5000,received:0,pending:5000,client:'แบรนด์ บี',type:'Sponsored Post',status:'pending',paymentStatus:'unpaid',creditTerm:7,note:'',postDate:post,payDate:pay,dueDate:pay,isPosted:posted});
+const meeting={id:'apt-meet01',title:'ประชุมลูกค้าแบรนด์เอ',date:'2026-12-15',start:'14:00',end:'15:00',place:'สยาม',remindBefore:30,remindAt:'2026-12-15',remindTime:'13:30'};
+
+async function open(page:Page,width:number,height:number,appointments:unknown[]=[meeting]){
+ await page.clock.install({time:new Date('2026-12-12T05:00:00Z')});
+ for(const [p,j] of [['**/api/groups?*',{systemRole:'user',groups:[],invitations:[],total:0,page:0}],['**/api/profile',{userId:user.id,publicId:'SQ-1111111111',displayName:'Test user'}],['**/api/vault',{files:[]}],['**/api/usage-analytics',{ok:true}],['**/api/account',{backupEmail:null}],['**/api/auth',{session:{user}}]] as const) await page.route(p,r=>r.fulfill({json:j}));
+ const saved:any[]=[];
+ await page.route('**/api/data*',async r=>{
+  if(r.request().method()==='POST'){saved.push(...r.request().postDataJSON().changes);return r.fulfill({json:{ok:true}});}
+  return r.fulfill({json:{snapshot:{jobs:[job('j1','คลิปรีวิวสกินแคร์','2026-12-16','2026-12-23',false)],expenses:[],goals:[],invoices:[],
+   settings:{monthlyExpense:0,monthlyRevenueGoal:20000,savingsPercentage:40,profileSetupCompleted:true,userPersona:'freelance',appointments},
+   statuses:[{id:'done',label:'จ่ายเงินครบแล้ว',behavior:'done'},{id:'pending',label:'ยังไม่จ่าย',behavior:'pending'}],job_types:['Sponsored Post'],
+   notif_settings:{enabled:true,alertEmail:user.email,serviceType:'mailto',pendingQueue:[],lineUserId:'U1'},avatar_data_url:null,issuer_profile:null},
+   versions:{cashflow_jobs:{j1:1},cashflow_expenses:{},cashflow_goals:{},cashflow_invoices:{},cashflow_documents:{settings:1,statuses:1,job_types:1,notif_settings:1}},
+   subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}});
+ });
+ await page.addInitScript(email=>{sessionStorage.setItem(`cashflow_queue_checked_${email}_2026-12-12`,'1');},user.email);
+ await page.setViewportSize({width,height});
+ await page.goto('/calendar?view=calendar');
+ return saved;
+}
+const lastSettings=(saved:any[])=>saved.filter(c=>c.table==='cashflow_documents'&&c.id==='settings').at(-1)?.data;
+
+test('computer: + in a day adds an appointment with a LINE reminder; it shows in the cell and the day list',async({page})=>{
+ const saved=await open(page,1365,900);
+ await expect(page.getByTestId('calendar-appointment').filter({hasText:'ประชุมลูกค้าแบรนด์เอ'})).toContainText('14:00');
+ const day=page.locator('[data-day="2026-12-18"]');
+ await day.hover();
+ await day.getByRole('button',{name:/^เพิ่มรายการวันที่/}).click();
+ const menu=page.getByRole('menu');
+ await expect(menu.getByRole('menuitem')).toHaveText(['เพิ่มนัด','เพิ่มงานส่งวันนี้']);
+ await menu.getByRole('menuitem',{name:'เพิ่มนัด'}).click();
+ const dialog=page.getByTestId('appointment-dialog');
+ await expect(dialog.locator('#apt-date')).toHaveValue('2026-12-18');
+ await dialog.getByRole('button',{name:'บันทึกนัด'}).click();
+ await expect(dialog.getByRole('alert')).toHaveText('ใส่ชื่อนัด');
+ await dialog.locator('#apt-title').fill('ถ่ายรีวิวกล้อง');
+ await dialog.locator('#apt-start').fill('10:00');
+ await dialog.getByRole('radio',{name:'ก่อน 1 ชั่วโมง'}).click();
+ expect(await textOverlapIssues(page)).toEqual([]);
+ await dialog.getByRole('button',{name:'บันทึกนัด'}).click();
+ await expect(page.getByTestId('appointment-dialog')).toHaveCount(0);
+ await expect(page.locator('[data-day="2026-12-18"]').getByTestId('calendar-appointment')).toContainText('ถ่ายรีวิวกล้อง');
+ await expect.poll(()=>lastSettings(saved)?.appointments?.find((a:any)=>a.title==='ถ่ายรีวิวกล้อง')).toMatchObject({date:'2026-12-18',start:'10:00',remindAt:'2026-12-18',remindTime:'09:00'});
+ expect(lastSettings(saved).monthlyRevenueGoal).toBe(20000);
+ await expect(page.locator('#calendar-day-panel')).toContainText('ถ่ายรีวิวกล้อง');
+});
+
+test('computer: dragging an appointment moves it and its reminder; เลิกทำ brings it back; a planned delivery moves its due day',async({page})=>{
+ const saved=await open(page,1365,900);
+ await page.getByTestId('calendar-appointment').filter({hasText:'ประชุม'}).dragTo(page.locator('[data-day="2026-12-17"]'));
+ await expect(page.locator('[data-day="2026-12-17"]').getByTestId('calendar-appointment')).toContainText('ประชุมลูกค้าแบรนด์เอ');
+ await expect.poll(()=>lastSettings(saved)?.appointments?.[0]).toMatchObject({date:'2026-12-17',remindAt:'2026-12-17',remindTime:'13:30'});
+ await page.getByTestId('toast-action').filter({hasText:'เลิกทำ'}).click();
+ await expect(page.locator('[data-day="2026-12-15"]').getByTestId('calendar-appointment')).toContainText('ประชุม');
+ await expect.poll(()=>lastSettings(saved)?.appointments?.[0]?.date).toBe('2026-12-15');
+ await page.locator('[data-day="2026-12-16"]').getByRole('button',{name:'คลิปรีวิวสกินแคร์'}).dragTo(page.locator('[data-day="2026-12-19"]'));
+ await expect(page.locator('[data-day="2026-12-19"]')).toContainText('คลิปรีวิวสกินแคร์');
+ await expect.poll(()=>saved.filter(c=>c.table==='cashflow_jobs').at(-1)?.data).toMatchObject({postDate:'2026-12-19',payDate:'2026-12-26'});
+});
+
+test('computer: an appointment opens to edit and can be deleted, with เลิกทำ',async({page})=>{
+ const saved=await open(page,1365,900);
+ await page.getByTestId('calendar-appointment').filter({hasText:'ประชุม'}).click();
+ const dialog=page.getByTestId('appointment-dialog');
+ await expect(dialog.locator('#apt-place')).toHaveValue('สยาม');
+ await expect(dialog.getByRole('radio',{name:'ก่อน 30 นาที'})).toHaveAttribute('aria-checked','true');
+ await dialog.getByRole('button',{name:'ลบนัด'}).click();
+ await expect(page.getByTestId('calendar-appointment')).toHaveCount(0);
+ await expect.poll(()=>lastSettings(saved)?.appointments).toEqual([]);
+ await page.getByTestId('toast-action').filter({hasText:'เลิกทำ'}).click();
+ await expect(page.getByTestId('calendar-appointment')).toHaveCount(1);
+});
+
+test('computer: + เพิ่มงานส่งวันนี้ opens the job form with that day as the planned delivery',async({page})=>{
+ await open(page,1365,900);
+ const day=page.locator('[data-day="2026-12-22"]');
+ await day.hover();
+ await day.getByRole('button',{name:/^เพิ่มรายการวันที่/}).click();
+ await page.getByRole('menuitem',{name:'เพิ่มงานส่งวันนี้'}).click();
+ await expect(page.locator('#job-form-postDate-input')).toHaveValue('2026-12-22');
+});
+
+test('phone: the day list shows appointments, and เพิ่มนัด opens the sheet',async({page})=>{
+ await open(page,390,844);
+ await page.getByRole('button',{name:/^15 ธ\.ค\. 2569/}).click();
+ const card=page.locator('.ksm-tl-event.is-appointment');
+ await expect(card).toContainText('ประชุมลูกค้าแบรนด์เอ');
+ await expect(card).toContainText('14:00–15:00');
+ await page.locator('.ksm-daytitle').getByRole('button',{name:'เพิ่มนัด'}).click();
+ await expect(page.getByTestId('appointment-dialog').locator('#apt-date')).toHaveValue('2026-12-15');
+ expect(await textOverlapIssues(page)).toEqual([]);
+});

@@ -773,6 +773,10 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .ksm-daytitle h3 { font-size: 18px; font-weight: 600; line-height: 1.45; color: var(--ksm-accent-text); }
 .ksm-daytitle small { font-size: 12px; line-height: 1.5; color: var(--ksm-secondary); }
 .ksm-daytitle + .ksm-empty { margin-top: 12px; }
+/* นัดหมาย on the phone calendar (owner, 2026-12-12): the count and เพิ่มนัด side by side; an appointment in ink. */
+.ksm-daytitle-side { display: flex; align-items: center; gap: 12px; }
+.ksm-tl-event.is-appointment .ksm-tl-kind { color: var(--ksm-text); }
+.ksm-daydots i.is-appointment, .ksm-legend i.is-appointment { background: var(--ksm-text); }
 .ksm-empty h3 { font-size: 16px; line-height: 1.45; }
 .ksm-empty p { margin-top: 6px; }
 .ksm-info { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; padding: 12px; border: 1px solid var(--ksm-border); border-radius: 12px; background: #FDF6EC; font-size: 12px; line-height: 1.65; color: var(--ksm-text); }

@@ -77,7 +77,7 @@ export function buildCalendarEvents(jobs: Job[], todayKey: string): Map<string, 
         client: job.client || '',
         amount: job.value,
         kind: 'post',
-        label: tr("ส่งงาน/นัดหมาย {0}", job.name),
+        label: tr("ส่งงาน · {0}", job.name),
       });
     }
 

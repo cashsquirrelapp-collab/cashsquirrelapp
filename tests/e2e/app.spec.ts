@@ -81,7 +81,8 @@ test('retired duplicate finance tabs resolve to the current calendar and income 
  const monthHeading=await calendarHeading.textContent();
  await page.getByRole('button',{name:'สัปดาห์',exact:true}).click();
  await expect(page.locator('[data-calendar-view="week"]')).toBeVisible();
- await expect(page.locator('[data-calendar-view="week"] button[aria-label]')).toHaveCount(7);
+ // seven days, each with its + (calendar redesign, 2026-12-12)
+ await expect(page.locator('[data-calendar-view="week"] [data-day]')).toHaveCount(7);
  await expect(page.getByRole('button',{name:'สัปดาห์',exact:true})).toHaveAttribute('aria-pressed','true');
  const weekHeading=await calendarHeading.textContent();
  expect(weekHeading).not.toBe(monthHeading);

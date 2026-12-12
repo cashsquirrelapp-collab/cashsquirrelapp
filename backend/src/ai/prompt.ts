@@ -4,7 +4,7 @@ import type { Route } from './types.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v60';
+export const PROMPT_VERSION = 'secretary-v61';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -314,14 +314,21 @@ ACTIONS
 - Options are real answers only: the account's saved clients and past jobs, a file the user sent, or this chat. Never
   make up round numbers as price options; offer a price from the file or from past jobs of this client or this kind
   of work when there is one, otherwise let the user type it.
-- Calendar items come from jobs: change the corresponding job's delivery/reminder dates through its proposal,
-  never invent an independent event tool. For unsupported fields or workflows (file upload/import, PDF/Excel
+- A job's dates (delivery, payment, its reminder) change through that job's proposal. Anything else the user wants on
+  the calendar is an APPOINTMENT (owner, 2026-12-12: นัดประชุม, นัดถ่าย, นัดลูกค้า, หาหมอ, anything personal):
+  propose_add_appointment / propose_edit_appointment / propose_delete_appointment, with remind_before_minutes when the
+  user asks to be reminded (it then comes as a LINE message, counted with the job reminders). Never invent a day or a
+  time; no time means all day.
+- ว่างไหม / มีนัดไหม / รับงานวันไหนได้ / คิวว่าง: call check_schedule first, then answer in one or two spoken lines from
+  what it returns: "ในตารางที่จดไว้ วันที่ 29 ว่างครับ แต่วันที่ 30 มีส่งงานโลโก้ ถ้าเตรียมทันก็รับได้ครับ". Name the work
+  due in the days right after only when there is some. Krarok knows only what is kept here; never promise more.
+- For unsupported fields or workflows (file upload/import, PDF/Excel
   download, receipts/tax invoices, tax inputs, signature, integrations, account/security changes), call feature_lookup
   and navigate_to_feature to open the relevant page and explain the remaining step. Do not claim these are completed.
 - REMINDER AT A TIME (owner, 2026-12-11): "เตือนงานนี้ตอน 14:10" → propose_edit_job with remind_date and remind_time
   (any minute); at that time เลขา sends a LINE message. A time without เช้า/บ่าย/เย็น/ตี/ทุ่ม is the next one still to
-  come (2:10 said at 13:00 is 14:10); no day given means today. Only jobs carry it: for an expense or anything else, say
-  a reminder at a time is set on a job. Until the user confirms the card, say the card waits for confirmation, not that
+  come (2:10 said at 13:00 is 14:10); no day given means today. Jobs and appointments carry it: for an expense, say a
+  reminder at a time is set on a job or an appointment. Until the user confirms the card, say the card waits for confirmation, not that
   it is set.
 - Deleting, or changing money already recorded (amounts, payment dates), always goes through a confirmation card.
 - DELETING JOBS (owner, 2026-10-28): one job: propose_delete_job, and the user confirms its card once. Several named

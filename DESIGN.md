@@ -514,6 +514,23 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
   has no calendar and counts as delivered today (a planned future date is set aside and comes back on กำลังทำ). Phones are
   unchanged (the date in the status section for both).
 
+### Calendar and appointments (owner, 2026-12-12: Notion's calendar as the reference, "ปุ่มบวก ... เพิ่มงานได้ ... โยกวันได้")
+
+- Computers/iPads: the month (or week) is one bordered table, hairline lines between days, the day's cards inside its cell
+  (three, then "อีก N รายการ"). The + of a day shows on hover/focus and opens a small menu anchored to it: เพิ่มนัด,
+  เพิ่มงานส่งวันนี้ (the job form with that day as the planned delivery). The one orange primary is เพิ่มนัด in the header.
+- Appointments (`settings.appointments`, shared/appointments.ts) are white cards with a hairline border and the time in
+  muted digits; job events keep the five legend colours and show the work and its money (full words on hover).
+- Drag a card to another day: an appointment (its LINE reminder moves too), a job's planned delivery (its due day follows
+  the credit term), money still to come on a one-payment job. Money received, delivered work and installments stay. Every
+  move or delete shows a notification with เลิกทำ.
+- Under the grid: the chosen day's list (appointments first) and เงินเข้าเดือนนี้ side by side.
+- Phones keep their calendar: appointments are added to the day list (ink dot, "นัดหมาย · เวลา"), with เพิ่มนัด beside the
+  count; the dialog is the shared bottom sheet.
+- An appointment reminder shares the month's count with job reminders (Free 5, Plus 20, Pro unlimited) and is one spoken
+  line in LINE ("อีก 30 นาที มีนัด … นะครับ"). เลขา answers ว่างไหม from check_schedule and prepares เพิ่มนัด / แก้ไขนัด / ลบนัด
+  as confirm cards (บันทึกนัด, เปิดปฏิทิน).
+
 ### Import: เลขากระรอก suggests unknown columns (owner, 2026-10-30)
 - People moving from another app bring files whose columns are not named like ours. The import's own rules run first
   (header words in Thai and English, the values); the columns they cannot name are sent to เลขากระรอก automatically,

@@ -1,0 +1,152 @@
+// นัดหมายและ "ว่างไหม" for เลขา (owner, 2026-12-12: "ถามว่าวันที่ 29 ว่างไหม ... ว่างค่ะ แต่ว่าวันที่ 30 คุณต้องมีงานที่ต้องส่งนะ",
+// "พิมพ์บอกน้องกระรอกให้บันทึกเข้าปฏิทินไว้ให้แล้วก็แจ้งเตือนเรา"). check_schedule reads a day (or a range) from the jobs and the
+// appointments kept with Krarok; propose_*_appointment prepares a change to settings.appointments (shared/appointments.ts)
+// as an edit_settings card the person confirms, the same no-SQL path as the other settings changes. A LINE reminder on an
+// appointment shares the job reminders' monthly count.
+
+import { appointmentReminderLine, appointmentsOf, appointmentTimeShort, cleanAppointment, daySchedule, REMIND_BEFORE_CHOICES,
+  remindChoiceWords, upsertAppointment, type Appointment } from '../../../shared/appointments.js';
+import { REMIND_TIME_PATTERN, remindersLeft, TIMED_REMINDER_LIMITS, timedReminderCount } from '../../../shared/jobReminders.js';
+import { bangkokMinutes, clock } from '../../../shared/deliveryTime.js';
+import type { ToolContext } from './tools.js';
+import type { ToolOutcome, ToolSpec } from './types.js';
+import { prepareProposal } from './proposals.js';
+
+const obj = (properties: Record<string, unknown>, required: string[] = []): ToolSpec['parameters'] => ({ type: 'object', properties, ...(required.length ? { required } : {}) });
+const str = (description: string) => ({ type: 'string', description });
+const fail = (error: string): ToolOutcome => ({ result: { ok: false, error } });
+
+const FIELDS = {
+  title: str('What the appointment is, in the user\'s short words ("ประชุมลูกค้าแบรนด์เอ", "ถ่ายงานรีวิว", "หาหมอฟัน")'),
+  date: str('Day YYYY-MM-DD (Bangkok)'),
+  start: str('Start HH:MM, 24-hour Bangkok time ("บ่ายสอง" is 14:00); leave out for an all-day appointment'),
+  end: str('End HH:MM, if the user said'),
+  place: str('Where, if the user said'),
+  note: str('A short note, if the user gave one'),
+  remind_before_minutes: { type: 'integer', minimum: 0, maximum: 10080, description: 'LINE reminder this many minutes before the start (0 = at the start, 30, 60, 1440 = a day before). Only when the user asks to be reminded ("เตือนด้วย", "เตือนก่อน 30 นาที"); "เตือนด้วย" alone is 30. All-day appointments count from 08:00. Leave out for no reminder' },
+  job_id: str('The job it is about, if the user named one (job_id from search_jobs); optional'),
+};
+
+export const APPOINTMENT_READ_TOOLS: ToolSpec[] = [
+  { name: 'check_schedule', description: 'Whether the user is free on a day, and what is on it, from what they keep with Krarok: their appointments (นัดหมาย), jobs to deliver that day, client payments due that day, and work still to deliver in the next look_ahead_days days. With end_date, every appointment and delivery in that range (สัปดาห์นี้มีนัดอะไรบ้าง). Use for ว่างไหม, มีนัดไหม, คิวว่าง, รับงานวันไหนได้. Returns appointment_id values for edits. Free means nothing is kept for that day in Krarok only: say "ในตารางที่จดไว้" and never claim more.', parameters: obj({
+    date: str('Day YYYY-MM-DD (Bangkok)'),
+    end_date: str('Optional last day YYYY-MM-DD for a range (at most 31 days)'),
+    look_ahead_days: { type: 'integer', minimum: 0, maximum: 7, description: 'Days after date to check for work due (default 3)' },
+  }, ['date']) },
+];
+
+export const APPOINTMENT_ACTION_TOOLS: ToolSpec[] = [
+  { name: 'propose_add_appointment', description: 'Prepare a new appointment (นัดหมาย: a meeting, shoot, call, client visit, or anything personal) on the user\'s calendar, with an optional LINE reminder before it. Never invent a day or time: ask for the day if it is missing; no time means all day. Not for a job\'s delivery or payment (those belong to the job). Nothing is saved until the user confirms the card.', parameters: obj(FIELDS, ['title', 'date']) },
+  { name: 'propose_edit_appointment', description: 'Prepare changes to one appointment (move the day or time, rename, change the place or the reminder) in one card. Needs appointment_id from check_schedule. Pass only what changes; remind_before_minutes -1 removes the reminder.', parameters: obj({
+    appointment_id: str('appointment_id from check_schedule'), ...FIELDS,
+    remind_before_minutes: { type: 'integer', minimum: -1, maximum: 10080, description: 'New reminder minutes before the start; -1 removes it' },
+  }, ['appointment_id']) },
+  { name: 'propose_delete_appointment', description: 'Prepare deleting one appointment. Needs appointment_id from check_schedule. Nothing is deleted until the user confirms.', parameters: obj({ appointment_id: str('appointment_id from check_schedule') }, ['appointment_id']) },
+];
+
+const NAMES = new Set([...APPOINTMENT_READ_TOOLS, ...APPOINTMENT_ACTION_TOOLS].map(tool => tool.name));
+export const isAppointmentTool = (name: string) => NAMES.has(name);
+export const APPOINTMENT_PROPOSAL_TOOLS = new Set(APPOINTMENT_ACTION_TOOLS.map(tool => tool.name));
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const validDate = (value: unknown): value is string => typeof value === 'string' && DATE.test(value) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+const DAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+/** "อังคาร 29 ธ.ค. 2569". */
+export const thaiDay = (key: string) => `${DAYS[new Date(`${key}T00:00:00Z`).getUTCDay()]} ${Number(key.slice(8, 10))} ${MONTHS[Number(key.slice(5, 7)) - 1]} ${Number(key.slice(0, 4)) + 543}`;
+const todayOf = (now: Date) => new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
+const addDays = (key: string, days: number) => new Date(Date.parse(`${key}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+/** The rows of an appointment card: what, when, where, the reminder (and the quota left when the plan counts). */
+function appointmentRows(a: Appointment): { label: string; value: string }[] {
+  return [
+    { label: 'นัด', value: a.title },
+    { label: 'วัน', value: thaiDay(a.date) },
+    { label: 'เวลา', value: a.start ? `${appointmentTimeShort(a)} น.` : 'ทั้งวัน' },
+    ...(a.place ? [{ label: 'สถานที่', value: a.place }] : []),
+    ...(a.note ? [{ label: 'โน้ต', value: a.note }] : []),
+    { label: 'เตือนใน LINE', value: remindChoiceWords(a.remindBefore) },
+  ];
+}
+
+export async function executeAppointmentTool(name: string, args: Record<string, unknown>, context: ToolContext): Promise<ToolOutcome> {
+  const user = context.user;
+  const now = context.now ?? new Date();
+  const today = todayOf(now);
+  const list = appointmentsOf(user.settings);
+
+  if (name === 'check_schedule') {
+    if (!validDate(args.date)) return fail('ระบุวันที่เป็น YYYY-MM-DD');
+    const jobs = (user.jobs || []) as Parameters<typeof daySchedule>[1];
+    if (args.end_date !== undefined && args.end_date !== '') {
+      if (!validDate(args.end_date) || args.end_date < args.date) return fail('วันสุดท้ายต้องเป็น YYYY-MM-DD และไม่ก่อนวันเริ่ม');
+      const days: ReturnType<typeof daySchedule>[] = [];
+      for (let key = args.date; key <= args.end_date && days.length < 31; key = addDays(key, 1)) days.push(daySchedule(key, jobs, list, 0));
+      const busy = days.filter(day => !day.free || day.paymentsDue.length);
+      return { result: { ok: true, from: args.date, to: days.at(-1)?.date, today,
+        days: busy.map(day => ({ date: day.date, day: thaiDay(day.date), appointments: day.appointments.map(({ id, ...rest }) => ({ appointment_id: id, ...rest })),
+          deliveries: day.deliveries.map(job => ({ name: job.name, client: job.client })), payments_due: day.paymentsDue.map(job => ({ name: job.name, client: job.client, amount: job.amount })) })),
+        free_days: days.filter(day => day.free).map(day => day.date),
+        note: 'Only what is kept in Krarok. List the busy days briefly, one line each; no IDs.' } };
+    }
+    const lookAhead = Number.isInteger(args.look_ahead_days) ? Math.max(0, Math.min(7, Number(args.look_ahead_days))) : 3;
+    const day = daySchedule(args.date, jobs, list, lookAhead);
+    return { result: { ok: true, date: day.date, day: thaiDay(day.date), today, past: day.date < today, free: day.free,
+      appointments: day.appointments.map(({ id, ...rest }) => ({ appointment_id: id, ...rest })),
+      deliveries: day.deliveries.map(job => ({ name: job.name, client: job.client })),
+      payments_due: day.paymentsDue.map(job => ({ name: job.name, client: job.client, amount: job.amount })),
+      work_due_soon_after: day.soonAfter.map(job => ({ name: job.name, client: job.client, date: job.date, day: thaiDay(job.date), days_after: job.daysAfter })),
+      note: 'Answer in one or two spoken lines. Free: "ในตารางที่จดไว้ วันที่ … ว่างครับ". If work_due_soon_after has items, add that the work is due on that day, so they can take the new job if it still leaves time. Payments due do not make a day busy; mention them only if useful. Never claim the user is free outside what Krarok keeps.' } };
+  }
+
+  // Changes: the card copies the settings with the new list, saved only when the person confirms.
+  const settings = (user.settings && typeof user.settings === 'object' ? user.settings : {}) as Record<string, unknown>;
+  const old = typeof args.appointment_id === 'string' ? list.find(item => item.id === args.appointment_id) : undefined;
+  if (name !== 'propose_add_appointment' && !old) return fail('ไม่พบนัดนี้ในปฏิทิน ใช้ check_schedule เพื่อหา appointment_id');
+  const save = (next: Appointment[], title: string, changes: { label: string; value: string }[]) =>
+    prepareProposal(context, { kind: 'edit_settings', id: 'settings', record: { ...settings, appointments: next }, title, changes });
+
+  if (name === 'propose_delete_appointment') {
+    return save(list.filter(item => item.id !== old!.id), 'ลบนัด', appointmentRows(old!).filter(row => row.label !== 'เตือนใน LINE'));
+  }
+
+  // New or edited: the fields asked for over what was there.
+  for (const field of ['start', 'end'] as const) {
+    if (typeof args[field] === 'string' && args[field] !== '' && !REMIND_TIME_PATTERN.test(String(args[field]))) return fail('เวลาต้องเป็นรูปแบบ 24 ชั่วโมง HH:MM เช่น 14:00');
+  }
+  if (args.date !== undefined && !validDate(args.date)) return fail('ระบุวันที่เป็น YYYY-MM-DD');
+  const remind = args.remind_before_minutes;
+  const merged: Record<string, unknown> = { ...(old ?? {}) };
+  for (const field of ['title', 'date', 'place', 'note'] as const) if (typeof args[field] === 'string') merged[field] = args[field];
+  for (const field of ['start', 'end'] as const) if (typeof args[field] === 'string') merged[field] = args[field] || null;
+  if (typeof args.job_id === 'string') merged.jobId = args.job_id || null;
+  if (typeof remind === 'number') merged.remindBefore = remind < 0 ? null : remind;
+  const next = cleanAppointment(merged as Partial<Appointment> & Record<string, unknown>, now);
+  if (!next) return fail('ต้องมีชื่อนัดและวันที่');
+  if (next.jobId && !(user.jobs || []).some(job => job.id === next.jobId)) next.jobId = null;
+  const changes = appointmentRows(next);
+
+  // A LINE reminder: LINE linked, still to come, and inside the month's count shared with the job reminders.
+  const reminderSet = Boolean(next.remindAt && next.remindTime) && (!old || next.remindAt !== old.remindAt || next.remindTime !== old.remindTime);
+  if (reminderSet) {
+    if (context.channel !== 'line' && !user.notif_settings?.lineUserId) return fail('บัญชีนี้ยังไม่ได้เชื่อม LINE การเตือนนัดส่งเป็นข้อความใน LINE เชื่อมได้ที่หน้าตั้งค่า หรือบันทึกนัดโดยไม่เตือนก็ได้');
+    if (next.remindAt! < today || (next.remindAt === today && next.remindTime! <= clock(bangkokMinutes(now)))) {
+      return fail('เวลาเตือนของนัดนี้ผ่านไปแล้ว เลือกเตือนให้ใกล้เวลานัดขึ้น หรือไม่ต้องเตือน');
+    }
+    const tier = context.reminderTier ? await context.reminderTier() : 'pro';
+    const limit = TIMED_REMINDER_LIMITS[tier];
+    if (limit !== null) {
+      const used = timedReminderCount([...(user.jobs || []), ...list], next.remindAt!.slice(0, 7), next.id);
+      if (used >= limit) return fail(`${tier === 'free' ? 'บัญชีฟรี' : 'แพ็กเกจ Plus'}ตั้งเตือนเข้า LINE ได้เดือนละ ${limit} ครั้ง (นับรวมเตือนงานและนัด) เดือนนี้ครบแล้ว บันทึกนัดโดยไม่เตือนได้`);
+      changes.push({ label: 'เหลือโควต้าเตือน', value: `${remindersLeft(limit, used, true)} จาก ${limit} ครั้ง` });
+    }
+  }
+  const outcome = await save(upsertAppointment(list, next, today), old ? 'แก้ไขนัด' : 'เพิ่มนัด 1 นัด', changes);
+  if (next.remindBefore !== null && next.remindBefore !== undefined && (outcome.result as { ok?: boolean })?.ok) {
+    (outcome.result as Record<string, unknown>).reminder_will_say = appointmentReminderLine(next);
+  }
+  return outcome;
+}
+
+/** The choices the form offers, for tests and the prompt. */
+export const APPOINTMENT_REMIND_CHOICES = REMIND_BEFORE_CHOICES;

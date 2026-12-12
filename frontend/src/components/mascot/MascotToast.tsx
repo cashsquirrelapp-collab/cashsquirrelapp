@@ -70,6 +70,10 @@ export function MascotToast() {
                 {toast.amount !== undefined && (
                   <p className="mt-1 font-mono text-sm font-semibold text-[#18A66A] dark:text-[#4ADE80]">+{formatCurrency(toast.amount)}</p>
                 )}
+                {toast.action && (
+                  <button type="button" data-testid="toast-action" onClick={() => { toast.action!.onClick(); removeToast(toast.id); }}
+                    className="mt-1.5 rounded-[10px] bg-brand-faint px-3 py-1 text-[13px] font-semibold text-brand-text transition-colors hover:bg-brand-border cursor-pointer">{toast.action.label}</button>
+                )}
               </div>
               <button
                 type="button"

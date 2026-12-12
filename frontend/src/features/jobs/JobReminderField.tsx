@@ -18,6 +18,8 @@ export interface ReminderAccess {
   lineLinked: boolean;
   /** Settings › LINE. */
   onConnectLine?: () => void;
+  /** Appointment reminders (settings.appointments): they share the month's count with the job reminders (owner, 2026-12-12). */
+  others?: ReadonlyArray<{ id: string; remindAt?: string | null; remindTime?: string | null }>;
 }
 
 interface Props {

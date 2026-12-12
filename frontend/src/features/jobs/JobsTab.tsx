@@ -81,6 +81,8 @@ interface JobsTabProps {
   onEditJob: (id: string, updated: Partial<Job>) => void;
   onDeleteJob: (id: string) => void;
   isAddJobOpen: boolean;
+  /** The calendar day a new job was opened from (its + button), its planned delivery. */
+  addJobDate?: string | null;
   onOpenAddJob: () => void;
   onCloseAddJob: () => void;
   statuses: StatusOption[];
@@ -123,6 +125,7 @@ export default function JobsTab({
   onEditJob,
   onDeleteJob,
   isAddJobOpen,
+  addJobDate,
   onOpenAddJob,
   onCloseAddJob,
   statuses,
@@ -1439,6 +1442,7 @@ export default function JobsTab({
         onAdd={job => { const id = onAddJob(job); if (id) spotlightSaved(id); }}
         onEdit={(id, updated) => { onEditJob(id, updated); spotlightSaved(id); }}
         reminderAccess={reminderAccess}
+        presetPostDate={editingJob ? null : addJobDate}
       />
 
       {/* Delivery-date / credit-term prompt for marking a WIP job as delivered when it has no

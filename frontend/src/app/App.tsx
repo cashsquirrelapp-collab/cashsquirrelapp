@@ -167,6 +167,7 @@ const LineStartPage = lazy(() => import('../features/onboarding/LineStartPage'))
 const ConnectSheetsPage = lazy(() => import('../features/labs/ConnectSheetsPage'));
 /** The phone layout's height: what is really visible (app/visibleHeight.ts), 100dvh until it is measured. */
 const PHONE_HEIGHT: React.CSSProperties = { height: 'var(--ksm-vh, 100dvh)' };
+import { appointmentsOf, tidyAppointments, type Appointment } from '../../../shared/appointments';
 import { fireMascot } from '../mascotBus';
 import { leafBus } from '../leafBus';
 import { DashboardPeriodPicker } from '../features/dashboard/DashboardPeriodPicker';
@@ -2342,6 +2343,8 @@ export default function App() {
 
   // Modal Control States
   const [isAddJobOpen, setIsAddJobOpen] = useState(false);
+  // The calendar day a new job was opened from (its + button, owner 2026-12-12), else none.
+  const [addJobDate, setAddJobDate] = useState<string | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
   // A file the เลขากระรอก chat checked, opened in the import window by its "บันทึกทั้งหมด" (2026-11-04).
   const [importFile, setImportFile] = useState<File | null>(null);
@@ -2829,7 +2832,7 @@ export default function App() {
 
   /** `notice` replaces the generic "saved" toast when the caller knows better what happened
    * (e.g. a reminder was set), so one toast says it instead of a toast plus a dialog. */
-  const handleEditJob = (id: string, updated: Partial<Job>, notice?: { title: string; message: string }) => {
+  const handleEditJob = (id: string, updated: Partial<Job>, notice?: { title: string; message: string; action?: { label: string; onClick: () => void } }) => {
     // Use the latest state for local save feedback and preserve the existing payment transitions.
     let oldJob: Job | undefined;
     const stamped = { ...updated, lastActivityAt: new Date().toISOString() };
@@ -2882,6 +2885,7 @@ export default function App() {
         title: notice?.title ?? tr("บันทึกการแก้ไขแล้ว"),
         message: notice?.message ?? tr("ข้อมูลงานได้รับการปรับปรุงเรียบร้อย"),
         duration: notice ? 6000 : undefined,
+        action: notice?.action,
       });
 
     }
@@ -3238,6 +3242,14 @@ export default function App() {
     // The last first-run question (owner, 2026-11-04): มี opens the import at once. It is asked only there (owner,
     // 2026-11-05: "มันควรถามตั้งแต่ตอนที่เราเพิ่งสมัครบัญชีใหม่"); the overview has no card for it, and the Jobs page and
     // Settings keep the import.
+  };
+
+  // นัดหมาย on the calendar (owner, 2026-12-12), kept in settings.appointments: each change works on the latest list, so a
+  // เลิกทำ pressed after another change still undoes only its own.
+  const updateAppointments = (change: (list: Appointment[]) => Appointment[], notice?: { title: string; message: string; action?: { label: string; onClick: () => void } }) => {
+    const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+    setSettings(prev => ({ ...prev, appointments: tidyAppointments(change(appointmentsOf(prev)), today) }));
+    if (notice) fireMascot({ mood: 'happy', title: notice.title, message: notice.message, action: notice.action, duration: notice.action ? 6000 : undefined });
   };
 
   const handleUpdateSettings = (newSettings: AppSettings) => {
@@ -4115,7 +4127,7 @@ export default function App() {
                       fullFeatureAccess={fullFeatureAccess}
                       jobs={jobs}
                       reminderAccess={session?.isGuest || financeGroupId ? undefined : {
-                        tier: planTier, lineLinked: Boolean(notifSettings.lineUserId),
+                        tier: planTier, lineLinked: Boolean(notifSettings.lineUserId), others: settings.appointments ?? [],
                         onConnectLine: () => { setSettingsEntry(entry => ({ view: 'line', n: entry.n + 1 })); navigateTab('settings'); },
                       }}
                       onSheetSync={handleSheetSync}
@@ -4126,8 +4138,9 @@ export default function App() {
                       onEditJob={handleEditJob}
                       onDeleteJob={handleDeleteJob}
                       isAddJobOpen={isAddJobOpen}
-                      onOpenAddJob={() => setIsAddJobOpen(true)}
-                      onCloseAddJob={() => setIsAddJobOpen(false)}
+                      addJobDate={addJobDate}
+                      onOpenAddJob={() => { setAddJobDate(null); setIsAddJobOpen(true); }}
+                      onCloseAddJob={() => { setIsAddJobOpen(false); setAddJobDate(null); }}
                       statuses={statuses}
                       setStatuses={setStatuses}
                       jobTypes={jobTypes}
@@ -4322,7 +4335,14 @@ export default function App() {
                   onViewJob={handleViewJob}
                   onEditJob={(id: string) => { setEditJobRequest(id); navigateTab('jobs'); }}
                   onDeleteJob={handleDeleteJob}
-                  onAddJob={() => { setIsAddJobOpen(true); navigateTab('jobs'); }}
+                  onAddJob={() => { setAddJobDate(null); setIsAddJobOpen(true); navigateTab('jobs'); }}
+                  onAddJobOn={(date: string) => { setAddJobDate(date); setIsAddJobOpen(true); navigateTab('jobs'); }}
+                  onMoveJob={(id, patch, notice) => handleEditJob(id, patch, notice)}
+                  onChangeAppointments={updateAppointments}
+                  reminderAccess={session?.isGuest || financeGroupId ? undefined : {
+                    tier: planTier, lineLinked: Boolean(notifSettings.lineUserId), others: settings.appointments ?? [],
+                    onConnectLine: () => { setSettingsEntry(entry => ({ view: 'line', n: entry.n + 1 })); navigateTab('settings'); },
+                  }}
                   onSwitchTab={(id: string) => { if (NAV_ITEMS.some(item => item.key === id)) navigateTab(id as TabKey); }}
                   initialDateKey={calendarFocusDate}
                   linkedView={calendarLinkView}

@@ -580,6 +580,8 @@ function primaryAction(card: ConfirmCard): { label: string; danger: boolean } {
   // One of the jobs a money-in slip may pay (owner, 2026-12-08: "เอามาให้จิ้มมาให้เลือก").
   if (isPicking(card)) return { label: tr("เลือกงานนี้"), danger: false };
   if (title.startsWith('เพิ่มงานใหม่')) return { label: tr("บันทึกงาน"), danger: false };
+  if (title.startsWith('เพิ่มนัด')) return { label: tr("บันทึกนัด"), danger: false };
+  if (title.startsWith('ลบนัด')) return { label: tr("ลบนัดนี้"), danger: true };
   const doc = card.changes.find(row => row.label === 'เอกสาร')?.value.split(' ')[0];
   if (title.startsWith('สร้าง') && doc) return { label: tr("สร้าง{0}", tr(doc)), danger: false };
   if (title.startsWith('ลบงานทั้งหมด')) return { label: tr("ลบงานทั้งหมด"), danger: true };
@@ -594,6 +596,7 @@ function openLabel(path: string): string {
   if (page === 'incomeExpense') return tr("เปิดดูรายการ");
   if (page === 'split') return tr("เปิดดูเป้าหมาย");
   if (page === 'settings') return tr("เปิดการตั้งค่า");
+  if (page === 'calendar') return tr("เปิดปฏิทิน");
   return tr("เปิดเอกสาร");
 }
 

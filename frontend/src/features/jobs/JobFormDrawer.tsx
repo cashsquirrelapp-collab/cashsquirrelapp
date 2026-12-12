@@ -82,9 +82,11 @@ interface JobFormDrawerProps {
   onEdit: (id: string, updated: Partial<Job>) => void;
   /** เตือนใน LINE (JobReminderField): the plan and the LINE link; absent (a guest, a shared group), not offered. */
   reminderAccess?: ReminderAccess;
+  /** A new job opened from a day of the calendar (its + button): that day is the planned delivery. */
+  presetPostDate?: string | null;
 }
 
-export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTypes, jobs, onRenameJobType, onClose, onAdd, onEdit, reminderAccess }: JobFormDrawerProps) {
+export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTypes, jobs, onRenameJobType, onClose, onAdd, onEdit, reminderAccess, presetPostDate }: JobFormDrawerProps) {
   const isEdit = Boolean(job);
   const [name, setName] = React.useState('');
   const [client, setClient] = React.useState('');
@@ -140,7 +142,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
     setName(job?.name ?? '');
     setClient(job?.client ?? '');
     setValue(job ? String(job.value) : '');
-    setPostDate(job?.postDate ?? '');
+    setPostDate(job?.postDate ?? presetPostDate ?? '');
     setPayment(job ? paymentOf(job.status, statuses) : 'unpaid');
     setOriginalStatus(job ? status : null);
     setReceived(job && job.received ? String(job.received) : '');
@@ -552,7 +554,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
   const shownKind: ReminderKind = remindKind || reminderKindOf({ isPosted, pending: payment === 'paid' ? 0 : 1 });
   const remindChanged = remindDate !== savedRemind.current.date || remindTime !== savedRemind.current.time
     || remindKind !== savedRemind.current.kind || (remindKind === 'other' && remindNote.trim() !== savedRemind.current.note);
-  const remindUsed = timedReminderCount(jobs, (remindDate || todayStr()).slice(0, 7), job?.id);
+  const remindUsed = timedReminderCount([...jobs, ...(reminderAccess?.others ?? [])], (remindDate || todayStr()).slice(0, 7), job?.id);
   const reminderBlock = reminderAccess ? (
     <JobReminderField
       date={remindDate}

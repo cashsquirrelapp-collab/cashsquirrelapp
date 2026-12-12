@@ -4,7 +4,8 @@ import type { Route } from './types.js';
 // changes data, builds documents, imports files and does detailed analysis. Plain rules, no model call; anything
 // unclear starts on the light model, which can hand over with route_to_action.
 
-const WRITE = /(เพิ่ม|บันทึก|ลบ|ลบทิ้ง|แก้|แก้ไข|เปลี่ยน|ฝาก|ถอน|ย้าย|ยกเลิก|ปิดงาน|ส่งงานแล้ว|รับเงิน(?:ครบ|แล้ว|บางส่วน)|ได้เงิน(?:ครบ|แล้ว)|ได้รับเงิน|จ่ายแล้ว|ออก(?:ใบ|เอกสาร|บิล)|สร้าง(?:ใบ|เอกสาร|งาน|บิล)|ทำ(?:ใบ|บิล)|นำเข้า|อิมพอร์ต|\bimport\b|\badd\b|\bdelete\b|\bremove\b|\bedit\b|\bupdate\b|\bcreate\b|\bissue\b|\bdeposit\b|\bwithdraw\b)/i;
+// นัด (owner, 2026-12-12): "นัดประชุมลูกค้าพรุ่งนี้บ่ายสอง", "จดนัด", "ลงปฏิทิน", "เตือนก่อน 30 นาที" change the calendar.
+const WRITE = /(จดนัด|ลงนัด|ลงปฏิทิน|นัด(?:ประชุม|ลูกค้า|ถ่าย|คุย|หมอ|เจอ|กิน|ส่ง)|เตือน(?:ด้วย|ก่อน|หน่อย|ที|กู|ผม|ฉัน|เรา)|เพิ่ม|บันทึก|ลบ|ลบทิ้ง|แก้|แก้ไข|เปลี่ยน|ฝาก|ถอน|ย้าย|ยกเลิก|ปิดงาน|ส่งงานแล้ว|รับเงิน(?:ครบ|แล้ว|บางส่วน)|ได้เงิน(?:ครบ|แล้ว)|ได้รับเงิน|จ่ายแล้ว|ออก(?:ใบ|เอกสาร|บิล)|สร้าง(?:ใบ|เอกสาร|งาน|บิล)|ทำ(?:ใบ|บิล)|นำเข้า|อิมพอร์ต|\bimport\b|\badd\b|\bdelete\b|\bremove\b|\bedit\b|\bupdate\b|\bcreate\b|\bissue\b|\bdeposit\b|\bwithdraw\b)/i;
 const DOCUMENT = /(ใบเสนอราคา|ใบแจ้งหนี้|ใบเสร็จ|ใบกำกับ|ใบวางบิล|quotation|invoice|receipt)/i;
 // How / where / can-it questions are about the app, not a request to act.
 const QUESTION = /(ตรงไหน|ที่ไหน|อยู่ไหน|ยังไง|อย่างไร|ทำไง|ได้ไหม|ได้มั้ย|ได้ป่าว|ได้ปะ|มีไหม|มีมั้ย|คืออะไร|วิธี|ได้กี่|กี่(?:ใบ|ครั้ง|ฉบับ|บาท|วัน|งาน)|หรือเปล่า|รึเปล่า|(?:ไหม|มั้ย)\s*[?？]?\s*$|how\b|where\b|what is|can i\b|is there)/i;

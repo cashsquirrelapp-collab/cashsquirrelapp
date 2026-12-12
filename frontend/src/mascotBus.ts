@@ -14,10 +14,12 @@ export interface MascotToastEvent {
   duration?: number;
   /** Set for a payment-received moment: the amount is shown on its own line. */
   amount?: number;
+  /** One button under the line, e.g. เลิกทำ after a calendar move (owner, 2026-12-12). */
+  action?: { label: string; onClick: () => void };
 }
 
 type MascotBusListener = (event: MascotToastEvent) => void;
-type FireOptions = { mood: MascotMood; title?: string; message: string; tone?: ToastTone; duration?: number; amount?: number };
+type FireOptions = { mood: MascotMood; title?: string; message: string; tone?: ToastTone; duration?: number; amount?: number; action?: MascotToastEvent['action'] };
 
 class MascotBus {
   private listeners: Set<MascotBusListener> = new Set();
@@ -29,7 +31,7 @@ class MascotBus {
     };
   }
 
-  fire({ mood, title, message, tone, duration = 4000, amount }: FireOptions) {
+  fire({ mood, title, message, tone, duration = 4000, amount, action }: FireOptions) {
     const event: MascotToastEvent = {
       id: Math.random().toString(36).substring(2, 9),
       mood,
@@ -38,6 +40,7 @@ class MascotBus {
       tone,
       duration,
       amount,
+      action,
     };
     this.listeners.forEach((listener) => listener(event));
   }

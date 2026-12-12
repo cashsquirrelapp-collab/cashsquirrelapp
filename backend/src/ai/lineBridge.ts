@@ -300,7 +300,10 @@ export async function lineAssistantCommand(user: UserRow, command: { action: 'co
   }
   try {
     const done = await confirmProposal(supabaseAssistantDb, user.user_id, command.proposalId, { channel: 'line' });
-    const label = DONE[done.kind] ?? { title: 'บันทึกแล้ว', character: 'working' as const };
+    // An appointment (settings.appointments, owner 2026-12-12) is saved as a settings change that opens the calendar.
+    const appointment = done.path === '/calendar';
+    const label = appointment ? { title: /^ลบ/.test(done.title ?? '') ? 'ลบนัดแล้ว' : 'บันทึกนัดแล้ว', character: 'working' as const }
+      : DONE[done.kind] ?? { title: 'บันทึกแล้ว', character: 'working' as const };
     // Saved already: attaching the file never costs the confirmation.
     // Only a card prepared from a file sent in LINE looks for it (the account's private state comes with notif_settings).
     let attached: string | null = null;
@@ -331,7 +334,7 @@ export async function lineAssistantCommand(user: UserRow, command: { action: 'co
       rows: [{ name: name ? (client ? `${name} · ${client}` : name) : label.title, lines: [done.goal ? goalProgressText(done.goal.current, done.goal.target) : 'บันทึกในแอปแล้ว', attached ? `แนบกับ ${attached} ในคลังเอกสารแล้ว` : null, sheetLine] }],
       ...(done.goal ? { progress: goalPercent(done.goal.current, done.goal.target) } : {}),
       action: kind === 'expense' && done.kind === 'add_expense' && !attached ? lineReceiptLink(done.path) : undefined,
-      footer: lineAppLink(done.path || '/jobs', kind === 'goal' ? 'ดูเป้าหมาย' : 'เปิดในแอป'),
+      footer: lineAppLink(done.path || '/jobs', kind === 'goal' ? 'ดูเป้าหมาย' : appointment ? 'เปิดปฏิทิน' : 'เปิดในแอป'),
     }), ...(clientLink ? [{ type: 'text', text: clientLink.intro }, { type: 'text', text: clientLink.url }] as LineMessage[] : []), ...(picture ? [picture] : [])];
   } catch (error) {
     if (error instanceof HttpError && error.status < 500) return [{ type: 'text', text: error.message }];

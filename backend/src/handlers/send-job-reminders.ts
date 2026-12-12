@@ -13,6 +13,7 @@ import { todayInBangkok } from '../../../shared/dueJobs.js';
 import { inWindow } from '../../../shared/deliveryTime.js';
 import { minuteWindow, sendableReminders, TIMED_REMINDER_LIMITS, type TimedReminderJob } from '../../../shared/jobReminders.js';
 import { plainReminderLine } from '../../../shared/jobReminderWords.js';
+import { appointmentReminderLine, appointmentsOf, type Appointment } from '../../../shared/appointments.js';
 
 // เตือนงานตามวันและเวลา (owner, 2026-12-11: a LINE card for "แจ้งเตือนกูประมาณ 15:30" showed only the date, "ในการ์ดไม่มี
 // เวลาบอก"; shared/jobReminders.ts). At the time set on a job's reminder date, one LINE message per job from เลขา.
@@ -24,6 +25,8 @@ import { plainReminderLine } from '../../../shared/jobReminderWords.js';
 // The words are spoken, with a joke that fits the job (owner, 2026-12-11: "ต้องตอบเป็นธรรมชาติสิ ... 6 โมงแล้วนะครับ อย่าลืม
 // ส่งงานโปรเจกต์ A นะครับ"): services/jobReminderWriter.ts, one cheap model call per account; shared/jobReminderWords.ts
 // without it.
+// นัดหมาย (owner, 2026-12-12; shared/appointments.ts): an appointment's reminder rides the same run, claim and monthly count
+// as a job's (one quota for both); its words are the plain spoken line, no model call and no taps.
 
 /** Beside the delivery reminders; alone, a run has DELIVERY_SEND_BUDGET's 45. */
 export const JOB_REMINDER_BUDGET = 22;
@@ -32,13 +35,17 @@ export const JOB_REMINDER_ALONE_BUDGET = 45;
 const PER_PUSH = 5;
 
 export interface ReminderJob extends TimedReminderJob { name?: string; client?: string; type?: string; note?: string; postDate?: string | null; isPosted?: boolean;
-  pending?: number; remindKind?: string | null; remindNote?: string | null; installments?: { id: string; status?: string; dueDate?: string | null }[] }
+  pending?: number; remindKind?: string | null; remindNote?: string | null; installments?: { id: string; status?: string; dueDate?: string | null }[];
+  /** Set when this is an appointment's reminder, not a job's. */
+  appointment?: Appointment }
 export interface ReminderAccount { email: string | null; lineUserId?: string | null; userName?: string; alertEmail?: string }
 export interface JobReminderDependencies {
   now(): Date;
   cronSecret(): string | undefined;
   /** Jobs whose reminder is on `day` at a time between `from` and `to` (one request). */
   jobsAt(day: string, from: string, to: string): Promise<{ userId: string; job: ReminderJob }[]>;
+  /** Appointments whose reminder is on `day` (one request); the run keeps those inside the minute window. */
+  appointmentsAt?(day: string): Promise<{ userId: string; appointment: Appointment }[]>;
   /** The accounts' LINE and name (one request). */
   accounts(userIds: string[]): Promise<Map<string, ReminderAccount>>;
   /** Their subscriptions (one request). */
@@ -59,8 +66,9 @@ export interface JobReminderDependencies {
  *  เลขา. More jobs than one push holds: the last message counts the rest. */
 export function jobReminderMessages(jobs: ReminderJob[], name?: string, buttons = true, lines: readonly (string | null)[] = []): LineMessage[] {
   const call = name?.trim() ? `คุณ${name.trim().slice(0, 40)} ` : '';
-  const one = (job: ReminderJob, index: number): LineMessage =>
-    jobReminderBubble(`${index === 0 ? call : ''}${lines[index] ?? plainReminderLine(job)}`, job, buttons);
+  const one = (job: ReminderJob, index: number): LineMessage => (job.appointment
+    ? { type: 'text', text: `${index === 0 ? call : ''}${appointmentReminderLine(job.appointment)}` }
+    : jobReminderBubble(`${index === 0 ? call : ''}${lines[index] ?? plainReminderLine(job)}`, job, buttons));
   if (jobs.length <= PER_PUSH) return jobs.map(one);
   return [...jobs.slice(0, PER_PUSH - 1).map(one), { type: 'text', text: `และอีก ${jobs.length - (PER_PUSH - 1)} งานที่ให้เตือนตอนนี้ครับ ดูได้ในแอป` }];
 }
@@ -70,14 +78,18 @@ export async function sendJobReminders(deps: JobReminderDependencies, budget = J
   const day = todayInBangkok(now);
   const window = minuteWindow(now);
   const result = { processed: 0, sent: 0, failed: 0, uncertain: 0, skipped: 0, left: 0, written: 0, aiCostUsd: 0, requests: 1 };
-  const due = (await deps.jobsAt(day, window.from, window.to))
+  // Appointments never hold up the job reminders: a failed read sends the jobs alone and is logged.
+  const [jobsDue, appointmentsDue] = await Promise.all([deps.jobsAt(day, window.from, window.to),
+    deps.appointmentsAt ? deps.appointmentsAt(day).catch(() => { console.error('job-reminders: appointments could not be read'); return []; }) : []]);
+  if (deps.appointmentsAt) result.requests += 1;
+  const due = [...jobsDue, ...appointmentsDue.map(({ userId, appointment }) => ({ userId, job: appointmentAsReminder(appointment) }))]
     .filter(item => item.job.remindAt?.slice(0, 10) === day && typeof item.job.remindTime === 'string' && inWindow(item.job.remindTime, window));
   if (!due.length) return result;
   const byUser = new Map<string, ReminderJob[]>();
   for (const { userId, job } of due) byUser.set(userId, [...(byUser.get(userId) ?? []), job]);
   const userIds = [...byUser.keys()];
   const [accounts, plans, month] = await Promise.all([deps.accounts(userIds), deps.plans(userIds), deps.monthReminders(userIds, day.slice(0, 7))]);
-  let used = 4;
+  let used = 4 + (deps.appointmentsAt ? 1 : 0);
   // The earliest time first: whoever a busy run had no room for goes first in the next.
   const order = userIds.sort((a, b) => Math.min(...byUser.get(a)!.map(job => Number(job.remindTime!.replace(':', ''))))
     - Math.min(...byUser.get(b)!.map(job => Number(job.remindTime!.replace(':', '')))));
@@ -106,10 +118,17 @@ export async function sendJobReminders(deps: JobReminderDependencies, budget = J
       }
       if (!sendable.length) continue;
       let lines: readonly (string | null)[] = [];
-      if (deps.write) {
+      const shown = sendable.length <= PER_PUSH ? sendable : sendable.slice(0, PER_PUSH - 1);
+      const forWriter = shown.filter(job => !job.appointment);
+      if (deps.write && forWriter.length) {
         used += 2;
-        const written = await deps.write(sendable.length <= PER_PUSH ? sendable : sendable.slice(0, PER_PUSH - 1)).catch(() => null);
-        if (written) { result.aiCostUsd += written.costUsd; lines = written.lines; result.written += written.lines.filter(Boolean).length; }
+        const written = await deps.write(forWriter).catch(() => null);
+        if (written) {
+          result.aiCostUsd += written.costUsd; result.written += written.lines.filter(Boolean).length;
+          // The writer's lines follow the jobs it was given; appointments keep their own words.
+          let next = 0;
+          lines = shown.map(job => (job.appointment ? null : written.lines[next++] ?? null));
+        }
       }
       used += 1;
       let outcome = await deps.sendLine(account.lineUserId, jobReminderMessages(sendable, account.userName, true, lines));
@@ -135,6 +154,23 @@ export async function sendJobReminders(deps: JobReminderDependencies, budget = J
 
 interface JobRowData { data: ReminderJob; user_id: string }
 
+/** An appointment in the shape the run sends and counts (its id never matches a job's). */
+export function appointmentAsReminder(appointment: Appointment): ReminderJob {
+  return { id: appointment.id, name: appointment.title, remindAt: appointment.remindAt ?? null, remindTime: appointment.remindTime ?? null, appointment };
+}
+
+/** Accounts' appointments with a reminder on `day`, or in `month` (YYYY-MM), read from their settings documents. */
+async function settingsAppointments(filter: { day?: string; userIds?: string[] }): Promise<{ userId: string; appointment: Appointment }[]> {
+  let query = getSupabaseAdmin().from('cashflow_documents').select('user_id,appointments:data->appointments').eq('id', 'settings')
+    .not('data->appointments', 'is', null);
+  if (filter.userIds) query = query.in('user_id', filter.userIds.slice(0, 200));
+  if (filter.day) query = query.contains('data->appointments', JSON.stringify([{ remindAt: filter.day }]));
+  const found = await query.limit(500);
+  if (found.error) throw found.error;
+  return ((found.data || []) as { user_id: string; appointments: unknown }[])
+    .flatMap(row => appointmentsOf({ appointments: row.appointments }).map(appointment => ({ userId: String(row.user_id), appointment })));
+}
+
 export const jobReminderDatabase: JobReminderDependencies = {
   now: () => new Date(),
   cronSecret: () => process.env.CRON_SECRET,
@@ -144,6 +180,7 @@ export const jobReminderDatabase: JobReminderDependencies = {
     if (found.error) throw found.error;
     return ((found.data || []) as JobRowData[]).map(row => ({ userId: String(row.user_id), job: row.data }));
   },
+  appointmentsAt: day => settingsAppointments({ day }),
   async accounts(userIds) {
     const found = await getSupabaseAdmin().from('cashflow_account_snapshot').select('user_id,email,notif_settings').in('user_id', userIds.slice(0, 200));
     if (found.error) throw found.error;
@@ -166,6 +203,11 @@ export const jobReminderDatabase: JobReminderDependencies = {
     if (found.error) throw found.error;
     const out = new Map<string, TimedReminderJob[]>();
     for (const row of (found.data || []) as JobRowData[]) out.set(String(row.user_id), [...(out.get(String(row.user_id)) ?? []), row.data]);
+    // Appointments share the count (owner, 2026-12-12).
+    const appointments = await settingsAppointments({ userIds }).catch(() => { console.error('job-reminders: appointments could not be counted'); return []; });
+    for (const { userId, appointment } of appointments) {
+      if (appointment.remindTime && appointment.remindAt?.startsWith(month)) out.set(userId, [...(out.get(userId) ?? []), appointmentAsReminder(appointment)]);
+    }
     return out;
   },
   async person(userId) {

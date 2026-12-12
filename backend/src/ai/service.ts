@@ -1,4 +1,5 @@
 import { AI_BRAIN, type BrainTier } from '../../../shared/aiBrain.js';
+import { APPOINTMENT_CARD_TITLE } from '../../../shared/appointments.js';
 import type { DeleteRowsResult, SheetWriteResult } from '../services/sheetWrite.js';
 import { deletedRowFromCard, type DeletedRecordRow } from '../../../shared/sheetRow.js';
 import { randomUUID } from 'node:crypto';
@@ -825,7 +826,9 @@ export type ConfirmResult = { status: 'applied'; kind: Proposal['kind']; jobId?:
   /** บันทึกลงชีตของคุณ (ฟีเจอร์ทดลอง sheetWrite): the same record written into the account's connected sheet. */
   sheet?: SheetWriteResult;
   /** A saved goal's figures, for LINE's progress bar (goals open to all, 2026-12-07). */
-  goal?: { current: number; target: number } };
+  goal?: { current: number; target: number };
+  /** The card's own title, for an appointment (เพิ่มนัด / แก้ไขนัด / ลบนัด), so LINE says which was done. */
+  title?: string };
 
 /** Where a saved job opens: the jobs page with that job's form (a deleted one has none to open). */
 export const jobPath = (kind: Proposal['kind'], jobId: string) => (proposalTarget(kind).op === 'delete' ? '/jobs' : `/jobs?job=${encodeURIComponent(jobId)}`);
@@ -913,7 +916,8 @@ export async function confirmProposal(db: AssistantDb, userId: string, proposalI
   }
   if (proposal.kind === 'delete_job' && !isDeleteAll(proposal) && db.dropJobFiles) await db.dropJobFiles(userId, proposal.jobId).catch(() => 0);
   // A fixed cost taken out of the list takes its slips with it (owner, 2026-12-05); a month already paid keeps them on its expense.
-  const fixedItems = proposal.kind === 'edit_settings' ? proposal.record?.fixedExpenseItems : undefined;
+  const appointment = proposal.kind === 'edit_settings' && APPOINTMENT_CARD_TITLE.test(proposal.title);
+  const fixedItems = proposal.kind === 'edit_settings' && !appointment ? proposal.record?.fixedExpenseItems : undefined;
   if (Array.isArray(fixedItems) && db.settleFixedSlips) {
     await db.settleFixedSlips(userId, fixedItems.filter((item): item is { id: string; name: string } => typeof item?.id === 'string' && typeof item?.name === 'string')).catch(() => null);
   }
@@ -924,11 +928,12 @@ export async function confirmProposal(db: AssistantDb, userId: string, proposalI
     ...(typeof proposal.record?.name === 'string' && proposal.record.name.trim() ? { name: proposal.record.name.trim().slice(0, 120) } : {}),
     ...(typeof proposal.record?.client === 'string' && proposal.record.client.trim() ? { client: proposal.record.client.trim().slice(0, 120) } : {}),
   };
-  const withSheet = { ...(sheet ? { sheet } : {}), ...named };
+  const appointmentName = appointment ? proposal.changes.find(change => change.label === 'นัด')?.value : undefined;
+  const withSheet = { ...(sheet ? { sheet } : {}), ...named, ...(appointment ? { title: proposal.title, ...(appointmentName ? { name: appointmentName } : {}) } : {}) };
   if (target.table === 'cashflow_jobs') return { status: 'applied', kind: proposal.kind, jobId: proposal.jobId, path: jobPath(proposal.kind, proposal.jobId), ...withSheet };
   const path = target.table === 'cashflow_invoices' ? (target.op === 'delete' ? '/invoice' : documentPath({ id: proposal.jobId, documentType: proposal.record!.documentType as 'quotation' | 'invoice' }))
     : target.table === 'cashflow_expenses' ? (target.op === 'delete' ? '/incomeExpense' : `/incomeExpense?expense=${encodeURIComponent(proposal.jobId)}`)
-    : target.table === 'cashflow_goals' ? '/split' : proposal.kind === 'edit_issuer_profile' ? '/invoice' : '/settings';
+    : target.table === 'cashflow_goals' ? '/split' : proposal.kind === 'edit_issuer_profile' ? '/invoice' : appointment ? '/calendar' : '/settings';
   const goal = target.table === 'cashflow_goals' && target.op !== 'delete' && Number(proposal.record?.target) > 0
     ? { goal: { current: Number(proposal.record?.current) || 0, target: Number(proposal.record?.target) } } : {};
   return { status: 'applied', kind: proposal.kind, recordId: proposal.jobId, path,

@@ -191,6 +191,8 @@ export interface AppSettings {
   /** Expense categories the account added itself, after the app's own (owner, 2026-11-16: "รายจ่ายให้ทุกคนสามารถเพิ่ม
    *  ประเภทได้"): offered in the expense form, its filter, LINE's questions and เลขา's cards (shared/expenseCategory.ts). */
   expenseCategories?: string[];
+  /** นัดหมาย (owner, 2026-12-12): the person's own appointments, with an optional LINE reminder (shared/appointments.ts). */
+  appointments?: import('./appointments.js').Appointment[];
   /** The business and signers last written on a substitute receipt (shared/substituteReceipt.ts). */
   receiptSigners?: ReceiptSigners;
   /** What the app already took from the connected sheet (owner, 2026-11-17: "กูไม่ได้กรอกแล้วมันดันขึ้นมาเอง"): rows counted by

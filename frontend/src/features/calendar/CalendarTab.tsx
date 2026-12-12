@@ -1,10 +1,14 @@
-import { uiSurface } from '../../components/ui/uiStyles';
+import { uiPrimaryButton, uiSurface } from '../../components/ui/uiStyles';
 import PageHeader from '../../components/ui/PageHeader';
 import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AppSettings, Expense, Job } from '../../../../shared/types';
 import { dateLocale, formatCurrency } from '../../utils';
-import { CalendarDays, ChevronLeft, ChevronRight, List } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Clock, List, MapPin, Plus } from 'lucide-react';
+import { appointmentsOf, appointmentTimeShort, moveAppointment, type Appointment } from '../../../../shared/appointments';
+import { AppointmentDialog } from './AppointmentDialog';
+import { canMoveJobEvent, jobMoveFor } from './calendarMoves';
+import type { ReminderAccess } from '../jobs/JobReminderField';
 import { TimelineView } from './TimelineView';
 import { MonthMoneySummary } from './MonthMoneySummary';
 import { buildCalendarEvents, type CalendarDayEvent, type CalendarEventKind } from './calendarEvents';
@@ -49,6 +53,14 @@ interface CalendarTabProps {
   onInitialDateHandled?: () => void;
   /** View requested by the link the app was opened with (e.g. the retired /timeline URL). */
   linkedView?: PageView | null;
+  /** A new job whose planned delivery is that day (the + of a day). */
+  onAddJobOn?: (date: string) => void;
+  /** A job dragged to another day (calendarMoves.ts); the notice carries its เลิกทำ. */
+  onMoveJob?: (jobId: string, patch: Partial<Job>, notice: { title: string; message: string; action?: { label: string; onClick: () => void } }) => void;
+  /** Add, change, move or delete appointments (settings.appointments), on the latest list. */
+  onChangeAppointments?: (change: (list: Appointment[]) => Appointment[], notice?: { title: string; message: string; action?: { label: string; onClick: () => void } }) => void;
+  /** LINE reminders on appointments: the plan, the LINE link and the month's count. */
+  reminderAccess?: ReminderAccess;
 }
 
 type CalendarView = 'month' | 'week';
@@ -64,7 +76,7 @@ const EVENT_STYLES: Record<CalendarEventKind, { dot: string; text: string; bg: s
 };
 
 const EVENT_LEGEND: { kind: CalendarEventKind; label: string }[] = [
-  { kind: 'post', label: T("งาน/นัดหมาย") },
+  { kind: 'post', label: T("ส่งงาน") },
   { kind: 'creditTerm', label: T("ครบกำหนดชำระ") },
   { kind: 'dueSoon', label: T("ใกล้ครบกำหนดชำระ") },
   { kind: 'paid', label: T("ได้รับเงินแล้ว") },
@@ -90,7 +102,7 @@ function addDays(date: Date, amount: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + amount);
 }
 
-export default function CalendarTab({ fullFeatureAccess = false, receivablesAccess = fullFeatureAccess, jobs, expenses, settings, onSwitchTab, onViewJob, onEditJob, onDeleteJob, onAddJob, initialDateKey, onInitialDateHandled, linkedView }: CalendarTabProps) {
+export default function CalendarTab({ fullFeatureAccess = false, receivablesAccess = fullFeatureAccess, jobs, expenses, settings, onSwitchTab, onViewJob, onEditJob, onDeleteJob, onAddJob, initialDateKey, onInitialDateHandled, linkedView, onAddJobOn, onMoveJob, onChangeAppointments, reminderAccess }: CalendarTabProps) {
   const startKey = initialDateKey && /^\d{4}-\d{2}-\d{2}$/.test(initialDateKey) ? initialDateKey : null;
   // A specific day was requested (dashboard mini calendar), so that always opens the calendar.
   const [pageView, setPageView] = useState<PageView>(() => initialPageView(Boolean(startKey), linkedView));
@@ -112,6 +124,76 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
   const [peekId, setPeekId] = useState<string | null>(null);
   const todayKey = toDateKey(new Date());
   const eventsByDay = useMemo(() => buildCalendarEvents(jobs, todayKey), [jobs, todayKey]);
+  // นัดหมาย (owner, 2026-12-12): the person's own appointments beside the jobs, all-day ones first, then by time.
+  const appointments = useMemo(() => appointmentsOf(settings), [settings]);
+  const appointmentsByDay = useMemo(() => {
+    const map = new Map<string, Appointment[]>();
+    for (const item of [...appointments].sort((a, b) => (a.start ?? '').localeCompare(b.start ?? ''))) map.set(item.date, [...(map.get(item.date) ?? []), item]);
+    return map;
+  }, [appointments]);
+  const canAppoint = Boolean(onChangeAppointments);
+  const [dialog, setDialog] = useState<{ appointment: Appointment | null; date: string } | null>(null);
+  const [plusFor, setPlusFor] = useState<string | null>(null);
+  const [dropOn, setDropOn] = useState<string | null>(null);
+  const dragged = React.useRef<{ type: 'appointment'; id: string } | { type: 'job'; event: CalendarDayEvent } | null>(null);
+  const dayWords = (key: string) => fromDateKey(key).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
+  const undo = (run: () => void) => ({ label: tr("เลิกทำ"), onClick: run });
+  // In a day's cell the colour says the kind (the legend), so a card shows the work and its money (the full words on hover).
+  const chipText = (e: CalendarDayEvent) => e.kind === 'post' ? e.jobName
+    : e.kind === 'paid' ? `+${formatCurrency(e.amount)} · ${e.client || e.jobName}` : `${formatCurrency(e.amount)} · ${e.jobName}`;
+
+  const saveAppointment = (next: Appointment) => {
+    const before = appointments.find(item => item.id === next.id);
+    setDialog(null);
+    onChangeAppointments?.(list => [...list.filter(item => item.id !== next.id), next], {
+      title: before ? tr("บันทึกการแก้ไขนัดแล้ว") : tr("บันทึกนัดแล้ว"),
+      message: `${next.title} · ${dayWords(next.date)}${next.start ? ` ${appointmentTimeShort(next)} น.` : ''}`,
+    });
+  };
+  const deleteAppointment = (item: Appointment) => {
+    setDialog(null);
+    onChangeAppointments?.(list => list.filter(other => other.id !== item.id), {
+      title: tr("ลบนัดแล้ว"), message: item.title,
+      action: undo(() => onChangeAppointments?.(list => [...list.filter(other => other.id !== item.id), item], { title: tr("นำนัดกลับมาแล้ว"), message: item.title })),
+    });
+  };
+  // A card dropped on another day (owner, 2026-12-12: "โยกวันได้").
+  const dropOnDay = (date: string) => {
+    const what = dragged.current;
+    dragged.current = null;
+    setDropOn(null);
+    if (!what) return;
+    if (what.type === 'appointment') {
+      const item = appointments.find(other => other.id === what.id);
+      if (!item || item.date === date) return;
+      const moved = moveAppointment(item, date);
+      onChangeAppointments?.(list => list.map(other => other.id === item.id ? moved : other), {
+        title: tr("ย้ายนัดแล้ว"), message: tr("{0} ไปวันที่ {1}", item.title, dayWords(date)),
+        action: undo(() => onChangeAppointments?.(list => list.map(other => other.id === item.id ? moveAppointment(other, item.date) : other), { title: tr("ย้ายนัดกลับแล้ว"), message: item.title })),
+      });
+      return;
+    }
+    const job = jobs.find(other => other.id === what.event.jobId);
+    const patch = jobMoveFor(what.event, job, date);
+    if (!job || !patch || !onMoveJob) return;
+    const before = Object.fromEntries(Object.keys(patch).map(key => [key, job[key as keyof Job] ?? null])) as Partial<Job>;
+    const delivery = what.event.kind === 'post';
+    onMoveJob(job.id, patch, {
+      title: delivery ? tr("ย้ายวันส่งงานแล้ว") : tr("ย้ายวันครบกำหนดรับเงินแล้ว"),
+      message: tr("{0} ไปวันที่ {1}", job.name, dayWords(date)),
+      action: undo(() => onMoveJob(job.id, before, { title: tr("ย้ายกลับแล้ว"), message: job.name })),
+    });
+  };
+  // The + menu closes on Escape or a click elsewhere.
+  React.useEffect(() => {
+    if (!plusFor) return;
+    const close = (event: Event) => {
+      if (event instanceof KeyboardEvent ? event.key === 'Escape' : !(event.target as HTMLElement).closest?.('[data-plus-menu]')) setPlusFor(null);
+    };
+    document.addEventListener('keydown', close);
+    document.addEventListener('mousedown', close);
+    return () => { document.removeEventListener('keydown', close); document.removeEventListener('mousedown', close); };
+  }, [plusFor]);
 
   const gridDays = useMemo(() => {
     if (calendarView === 'week') {
@@ -142,6 +224,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
   }, [calendarView, viewDate]);
 
   const selectedEvents = eventsByDay.get(selectedKey) || [];
+  const selectedAppointments = canAppoint ? appointmentsByDay.get(selectedKey) || [] : [];
   const monthLabel = viewDate.toLocaleDateString(dateLocale(), { month: 'long', year: 'numeric' });
   const selectedDateLabel = fromDateKey(selectedKey).toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
   const weekStart = startOfWeek(viewDate);
@@ -179,6 +262,11 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
     .flatMap(([, list]) => list)
     .filter(event => event.kind === 'creditTerm' || event.kind === 'dueSoon' || event.kind === 'overdue')
     .reduce((sum, event) => sum + event.amount, 0), [eventsByDay, mobileMonthKey]);
+
+  const appointmentDialog = (
+    <AppointmentDialog open={Boolean(dialog)} appointment={dialog?.appointment ?? null} date={dialog?.date ?? selectedKey} appointments={appointments} jobs={jobs}
+      reminderAccess={reminderAccess} onClose={() => setDialog(null)} onSave={saveAppointment} onDelete={deleteAppointment} />
+  );
 
   // Phones: the mobile design's calendar and timeline. Both read the same events as the desktop
   // views (buildCalendarEvents), so a date shows the same jobs and amounts everywhere.
@@ -258,17 +346,18 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
                   const key = `${monthKey}-${String(i + 1).padStart(2, '0')}`;
                   const events = eventsByDay.get(key) || [];
                   const hasOverdue = events.some(event => event.kind === 'overdue');
+                  const appointed = canAppoint ? (appointmentsByDay.get(key) || []).length : 0;
                   return (
                     <button
                       key={key}
                       type="button"
                       onClick={() => setSelectedKey(key)}
                       aria-pressed={key === selectedKey}
-                      aria-label={tr("{0} {1} รายการ{2}", shortDate(key), events.length, hasOverdue ? tr(" มีเงินเกินกำหนด") : '')}
+                      aria-label={tr("{0} {1} รายการ{2}", shortDate(key), events.length + appointed, hasOverdue ? tr(" มีเงินเกินกำหนด") : '')}
                       className={`${key === selectedKey ? 'is-selected' : ''} ${key === todayKey ? 'is-today' : ''} ${hasOverdue ? 'has-overdue' : ''}`}
                     >
                       {i + 1}
-                      <span className="ksm-daydots">{events.slice(0, 3).map(event => <i key={event.id} className={`is-${tone(event)}`} />)}</span>
+                      <span className="ksm-daydots">{appointed > 0 && <i className="is-appointment" />}{events.slice(0, appointed > 0 ? 2 : 3).map(event => <i key={event.id} className={`is-${tone(event)}`} />)}</span>
                     </button>
                   );
                 })}
@@ -278,10 +367,29 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
               <span><i className="is-neutral" />{tr("งาน / กำหนดรับ")}</span>
               <span><i className="is-overdue" />{tr("เกินกำหนด")}</span>
               <span><i className="is-paid" />{tr("รับแล้ว")}</span>
+              {canAppoint && <span><i className="is-appointment" />{tr("นัดหมาย")}</span>}
             </div>
-            <div className="ksm-daytitle"><h3>{shortDate(selectedKey)}</h3><small>{tr("{0} รายการ", selectedEvents.length)}</small></div>
-            {selectedEvents.length > 0 ? (
-              <div className="ksm-tl-events ksm-daylist">{selectedEvents.map(event => eventCard(event, () => onViewJob(event.jobId)))}</div>
+            <div className="ksm-daytitle"><h3>{shortDate(selectedKey)}</h3>
+              {canAppoint
+                ? <span className="ksm-daytitle-side"><small>{tr("{0} รายการ", selectedEvents.length + selectedAppointments.length)}</small>
+                  <button type="button" className="ksm-link" onClick={() => setDialog({ appointment: null, date: selectedKey })}><Plus size={15} aria-hidden="true" />{tr("เพิ่มนัด")}</button></span>
+                : <small>{tr("{0} รายการ", selectedEvents.length)}</small>}
+            </div>
+            {selectedEvents.length + selectedAppointments.length > 0 ? (
+              <div className="ksm-tl-events ksm-daylist">
+                {selectedAppointments.map(item => (
+                  <button key={item.id} type="button" className="ksm-tl-event is-appointment" onClick={() => setDialog({ appointment: item, date: item.date })}
+                    aria-label={`${tr("นัดหมาย")} ${item.title} ${item.start ? appointmentTimeShort(item) : tr("ทั้งวัน")}`}>
+                    <span className="ksm-grow">
+                      <span className="ksm-tl-kind"><i aria-hidden="true" />{tr("นัดหมาย")} · {item.start ? `${appointmentTimeShort(item)} ${tr("น.")}` : tr("ทั้งวัน")}</span>
+                      <b>{item.title}</b>
+                      {item.place && <p>{item.place}</p>}
+                    </span>
+                    <KsIcon name="chevron" size={16} />
+                  </button>
+                ))}
+                {selectedEvents.map(event => eventCard(event, () => onViewJob(event.jobId)))}
+              </div>
             ) : (
               <div className="ksm-empty"><h3>{tr("วันนี้ไม่มีรายการ")}</h3><p>{tr("แตะวันที่ที่มีจุด เพื่อดูรายการ")}</p></div>
             )}
@@ -315,6 +423,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
             />
           </>
         )}
+        {appointmentDialog}
       </div>
     );
   }
@@ -339,7 +448,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       <motion.div key="calendar" className="space-y-4" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: 0.18 }}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-[19px] font-semibold text-brand-text">{headingLabel}</h2>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -378,95 +487,177 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
               className="ios-seg-item h-8 px-3.5 text-xs"
             >{tr("สัปดาห์")}</button>
           </div>
+          {canAppoint && (
+            <button type="button" onClick={() => setDialog({ appointment: null, date: selectedKey })} className={`${uiPrimaryButton} h-9 gap-1.5 px-3.5 text-[13px]`}>
+              <Plus className="h-4 w-4" aria-hidden="true" />{tr("เพิ่มนัด")}</button>
+          )}
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-3.5 text-[11px] text-brand-muted">
-        {EVENT_LEGEND.map(({ kind, label }) => (
-          <span key={kind} className="inline-flex items-center gap-1">
-            <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: EVENT_STYLES[kind].dot }} />
-            {tr(label)}
-          </span>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+        <div className="flex flex-wrap gap-3.5 text-[11px] text-brand-muted">
+          {canAppoint && (
+            <span className="inline-flex items-center gap-1"><span className="inline-block h-1.5 w-1.5 rounded-full bg-brand-text" />{tr("นัดหมาย")}</span>
+          )}
+          {EVENT_LEGEND.map(({ kind, label }) => (
+            <span key={kind} className="inline-flex items-center gap-1">
+              <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: EVENT_STYLES[kind].dot }} />
+              {tr(label)}
+            </span>
+          ))}
+        </div>
+        {canAppoint && <p className="text-[11px] text-brand-muted">{tr("กด + ในช่องวันเพื่อเพิ่ม · ลากการ์ดเพื่อย้ายวัน")}</p>}
       </div>
 
-      {/* Desktop: calendar on the left, month money + selected day on the right.
-          Phones: month money first, then the calendar, then the day. */}
-      <div className="grid gap-4 lg:grid-cols-[1fr_280px] lg:grid-rows-[auto_1fr]">
+      {/* A month like Notion's (owner, 2026-12-12): one table, the day's cards inside its cell, + to add, drag to move. */}
+      <div className="overflow-x-auto pb-1">
+        <div className={`${calendarView === 'week' ? 'min-w-[760px]' : 'min-w-[720px]'} overflow-hidden rounded-[14px] border border-brand-border bg-brand-white dark:bg-[#1B1C20]`} data-calendar-view={calendarView}>
+          <div className="grid grid-cols-7 border-b border-brand-border text-[11px] text-brand-muted">
+            {WEEKDAYS_TH.map(w => <div key={w} className="px-2.5 py-2">{tr(w)}</div>)}
+          </div>
+          <div className="grid grid-cols-7">
+          {gridDays.map(({ date, inMonth }, index) => {
+            const key = toDateKey(date);
+            const events = eventsByDay.get(key) || [];
+            const dayAppointments = canAppoint ? appointmentsByDay.get(key) || [] : [];
+            const isSelected = key === selectedKey;
+            const isToday = key === todayKey;
+            const limit = calendarView === 'week' ? 12 : 3;
+            const shownAppointments = dayAppointments.slice(0, limit);
+            const shownEvents = events.slice(0, Math.max(0, limit - shownAppointments.length));
+            const hidden = dayAppointments.length + events.length - shownAppointments.length - shownEvents.length;
+            const lastColumn = index % 7 === 6;
+            const fullLabel = date.toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+            return (
+              <div
+                key={key}
+                data-day={key}
+                onClick={() => setSelectedKey(key)}
+                onDragOver={event => { if (dragged.current) { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; if (dropOn !== key) setDropOn(key); } }}
+                onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDropOn(current => current === key ? null : current); }}
+                onDrop={event => { event.preventDefault(); dropOnDay(key); }}
+                className={`group relative flex min-w-0 flex-col gap-1 p-1.5 transition-colors ${calendarView === 'week' ? 'min-h-[420px]' : 'min-h-[124px]'} ${
+                  lastColumn ? '' : 'border-r'} ${index < gridDays.length - 7 ? 'border-b' : ''} border-brand-border ${
+                  dropOn === key ? 'bg-[#FFF1E8] dark:bg-orange-500/10' : isSelected ? 'bg-brand-faint' : 'hover:bg-brand-faint/60'} ${!inMonth ? 'text-brand-muted' : ''}`}
+              >
+                <div className="flex items-center justify-between">
+                  <button type="button" onClick={event => { event.stopPropagation(); setSelectedKey(key); }} aria-label={fullLabel} aria-pressed={isSelected}
+                    className={`flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[12px] font-medium tabular-nums cursor-pointer ${isToday ? 'bg-[#E65F2B] text-white' : inMonth ? 'text-brand-text' : 'text-brand-muted/60'}`}>
+                    {date.getDate()}
+                  </button>
+                  {(canAppoint || onAddJobOn) && (
+                    <button type="button" data-plus-menu aria-label={tr("เพิ่มรายการวันที่ {0}", fullLabel)} aria-expanded={plusFor === key} aria-haspopup="menu"
+                      onClick={event => { event.stopPropagation(); setSelectedKey(key); setPlusFor(current => current === key ? null : key); }}
+                      className={`flex h-6 w-6 items-center justify-center rounded-md text-brand-muted transition-opacity hover:bg-brand-border/60 hover:text-brand-text focus-visible:opacity-100 cursor-pointer ${plusFor === key ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
+                      <Plus className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+                {plusFor === key && (
+                  <div role="menu" data-plus-menu aria-label={tr("เพิ่มรายการวันที่ {0}", fullLabel)} onClick={event => event.stopPropagation()}
+                    className={`lg-glass is-menu absolute top-8 z-30 w-44 overflow-hidden rounded-[12px] p-1 text-[13px] shadow-lg ${index % 7 >= 5 ? 'right-1.5' : 'left-1.5'}`}>
+                    {canAppoint && (
+                      <button type="button" role="menuitem" onClick={() => { setPlusFor(null); setDialog({ appointment: null, date: key }); }}
+                        className="flex w-full items-center gap-2 rounded-[8px] px-2.5 py-2 text-left text-brand-text hover:bg-brand-faint cursor-pointer">
+                        <Clock className="h-4 w-4 text-brand-muted" aria-hidden="true" />{tr("เพิ่มนัด")}</button>
+                    )}
+                    {onAddJobOn && (
+                      <button type="button" role="menuitem" onClick={() => { setPlusFor(null); onAddJobOn(key); }}
+                        className="flex w-full items-center gap-2 rounded-[8px] px-2.5 py-2 text-left text-brand-text hover:bg-brand-faint cursor-pointer">
+                        <CalendarDays className="h-4 w-4 text-brand-muted" aria-hidden="true" />{tr("เพิ่มงานส่งวันนี้")}</button>
+                    )}
+                  </div>
+                )}
+                <div className="flex min-w-0 flex-col gap-1">
+                  {shownAppointments.map(item => (
+                    <button key={item.id} type="button" draggable data-testid="calendar-appointment"
+                      onDragStart={event => { dragged.current = { type: 'appointment', id: item.id }; event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', item.title); }}
+                      onDragEnd={() => { dragged.current = null; setDropOn(null); }}
+                      onClick={event => { event.stopPropagation(); setDialog({ appointment: item, date: item.date }); }}
+                      title={`${item.title}${item.place ? ` · ${item.place}` : ''}`}
+                      className="flex w-full min-w-0 items-center gap-1.5 rounded-[8px] border border-brand-border bg-brand-white px-1.5 py-1 text-left text-[12px] leading-[1.45] text-brand-text shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-shadow hover:shadow-md cursor-grab active:cursor-grabbing dark:bg-neutral-900">
+                      <span className="shrink-0 tabular-nums text-[11px] text-brand-muted">{item.start ?? tr("ทั้งวัน")}</span>
+                      <span className="min-w-0 truncate font-medium">{item.title}</span>
+                    </button>
+                  ))}
+                  {shownEvents.map(e => {
+                    const movable = Boolean(onMoveJob) && canMoveJobEvent(e, jobs.find(job => job.id === e.jobId));
+                    return (
+                      <button
+                        key={e.id}
+                        type="button"
+                        draggable={movable}
+                        onDragStart={movable ? event => { dragged.current = { type: 'job', event: e }; event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', e.jobName); } : undefined}
+                        onDragEnd={() => { dragged.current = null; setDropOn(null); }}
+                        onClick={event => { event.stopPropagation(); onViewJob(e.jobId); }}
+                        title={tr(e.label)}
+                        className={`block w-full min-w-0 truncate rounded-[6px] px-1.5 py-[3px] text-left text-[11.5px] leading-[1.45] ${movable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}`}
+                        style={{ background: EVENT_STYLES[e.kind].bg, color: EVENT_STYLES[e.kind].text }}
+                      >
+                        {chipText(e)}
+                      </button>
+                    );
+                  })}
+                  {hidden > 0 && (
+                    <button type="button" onClick={event => { event.stopPropagation(); setSelectedKey(key); document.getElementById('calendar-day-panel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }}
+                      className="w-fit rounded px-1 text-left text-[11px] text-brand-muted hover:text-brand-text cursor-pointer">{tr("อีก {0} รายการ", hidden)}</button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+          </div>
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div id="calendar-day-panel" className={`${uiSurface} self-start p-[18px]`}>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-[13px] font-medium text-brand-text">{tr("รายการ{0}", selectedDateLabel)}</h4>
+            {canAppoint && (
+              <button type="button" onClick={() => setDialog({ appointment: null, date: selectedKey })} className="inline-flex h-8 items-center gap-1 text-[12px] font-semibold text-[#C24A16] hover:underline cursor-pointer dark:text-orange-300">
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />{tr("เพิ่มนัดวันนี้")}</button>
+            )}
+          </div>
+          {selectedEvents.length === 0 && selectedAppointments.length === 0 ? (
+            <p className="py-6 text-center text-xs text-brand-muted">{tr("ไม่มีรายการในวันนี้")}</p>
+          ) : (
+            <>
+              {selectedAppointments.map(item => (
+                <button key={item.id} type="button" onClick={() => setDialog({ appointment: item, date: item.date })}
+                  className="flex w-full items-start gap-2 border-t border-brand-border py-2 text-left first:border-t-0 cursor-pointer">
+                  <span className="mt-[5px] inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-brand-text" />
+                  <span className="min-w-0 text-xs leading-5 text-brand-text">
+                    <span className="font-medium">{item.title}</span>
+                    <span className="block text-brand-muted">{item.start ? `${appointmentTimeShort(item)} ${tr("น.")}` : tr("ทั้งวัน")}{item.place ? <> · <MapPin className="inline h-3 w-3 align-[-1px]" aria-hidden="true" /> {item.place}</> : null}{item.remindBefore !== null && item.remindBefore !== undefined ? ` · ${tr("เตือนใน LINE")}` : ''}</span>
+                  </span>
+                </button>
+              ))}
+              {selectedEvents.map((e) => (
+                <button
+                  key={e.id}
+                  type="button"
+                  onClick={() => onViewJob(e.jobId)}
+                  className="flex w-full items-start gap-2 border-t border-brand-border py-2 text-left first:border-t-0 cursor-pointer"
+                >
+                  <span className="mt-[5px] inline-block h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: EVENT_STYLES[e.kind].dot }} />
+                  <span className="text-xs text-brand-text">{tr(e.label)}</span>
+                </button>
+              ))}
+            </>
+          )}
+        </div>
         <MonthMoneySummary
           jobs={jobs}
           monthKey={toDateKey(viewDate).slice(0, 7)}
           onOpenTimeline={() => { setTimelineMonth(toDateKey(viewDate).slice(0, 7)); switchView('timeline'); }}
-          className="lg:col-start-2 lg:row-start-1"
+          className="self-start"
         />
-        <div className="overflow-x-auto pb-1 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-          <div className={calendarView === 'week' ? 'min-w-[680px]' : ''} data-calendar-view={calendarView}>
-            <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] text-brand-muted mb-1.5">
-              {WEEKDAYS_TH.map(w => <div key={w}>{tr(w)}</div>)}
-            </div>
-            <div className="grid grid-cols-7 gap-1.5">
-            {gridDays.map(({ date, inMonth }) => {
-              const key = toDateKey(date);
-              const events = eventsByDay.get(key) || [];
-              const isSelected = key === selectedKey;
-              const isToday = key === todayKey;
-              const visibleEventLimit = calendarView === 'week' ? 6 : 2;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setSelectedKey(key)}
-                  aria-label={date.toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-                  className={`flex flex-col items-start gap-0.5 rounded-[10px] border bg-brand-white p-1.5 text-left transition-colors cursor-pointer ${calendarView === 'week' ? 'min-h-[240px]' : 'min-h-[78px]'} ${
-                    isSelected ? 'border-[#F36A2D]' : 'border-brand-border hover:bg-brand-faint'
-                  } ${!inMonth ? 'opacity-35' : ''}`}
-                >
-                  <span className={`text-[11px] font-medium ${isToday ? 'flex h-5 w-5 items-center justify-center rounded-full bg-[#E65F2B] text-white' : 'text-brand-text'}`}>
-                    {date.getDate()}
-                  </span>
-                  <div className="flex w-full flex-col gap-0.5">
-                    {events.slice(0, visibleEventLimit).map((e) => (
-                      <span
-                        key={e.id}
-                        className="block w-full truncate rounded px-1 py-0.5 text-[9px]"
-                        style={{ background: EVENT_STYLES[e.kind].bg, color: EVENT_STYLES[e.kind].text }}
-                      >
-                        {tr(e.label)}
-                      </span>
-                    ))}
-                    {events.length > visibleEventLimit && (
-                      <span className="text-[9px] text-brand-muted">+{events.length - visibleEventLimit}</span>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
-            </div>
-          </div>
-        </div>
-
-        <div className={`${uiSurface} self-start p-[18px] lg:col-start-2 lg:row-start-2`}>
-          <h4 className="mb-3 text-[13px] font-medium text-brand-text">{tr("รายการ{0}", selectedDateLabel)}</h4>
-          {selectedEvents.length === 0 ? (
-            <p className="py-6 text-center text-xs text-brand-muted">{tr("ไม่มีรายการในวันนี้")}</p>
-          ) : (
-            selectedEvents.map((e) => (
-              <button
-                key={e.id}
-                type="button"
-                onClick={() => onViewJob(e.jobId)}
-                className="flex w-full items-start gap-2 border-t border-brand-border py-2 text-left first:border-t-0 cursor-pointer"
-              >
-                <span className="mt-[5px] inline-block h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: EVENT_STYLES[e.kind].dot }} />
-                <span className="text-xs text-brand-text">{tr(e.label)}</span>
-              </button>
-            ))
-          )}
-        </div>
       </div>
       </motion.div>
       )}
       </AnimatePresence>
+      {appointmentDialog}
     </div>
   );
 }
