@@ -78,6 +78,26 @@ test('computer: an appointment opens to edit and can be deleted, with เลิ�
  await expect(page.getByTestId('calendar-appointment')).toHaveCount(1);
 });
 
+test('computer: one time per appointment; all day offers only 08:00 on the day or the day before (owner, 2026-12-12)',async({page})=>{
+ const saved=await open(page,1365,900,[]);
+ const day=page.locator('[data-day="2026-12-26"]');
+ await day.hover();
+ await day.getByRole('button',{name:/^เพิ่มรายการวันที่/}).click();
+ const dialog=page.getByTestId('appointment-dialog');
+ await expect(dialog.locator('#apt-start')).toBeVisible();
+ await expect(dialog.locator('#apt-end')).toHaveCount(0);
+ await expect(dialog.getByText('ถึง',{exact:true})).toHaveCount(0);
+ await dialog.locator('#apt-title').fill('ถ่ายงานนอกสถานที่');
+ await dialog.getByRole('radio',{name:'ก่อน 1 ชั่วโมง'}).click();
+ await dialog.getByRole('button',{name:'ทั้งวัน'}).click();
+ await expect(dialog.getByRole('radio')).toHaveText(['ไม่เตือน','08:00 น. วันนัด','08:00 น. วันก่อนนัด']);
+ await expect(dialog.getByRole('radio',{name:'08:00 น. วันนัด'})).toHaveAttribute('aria-checked','true');
+ await dialog.getByRole('radio',{name:'08:00 น. วันก่อนนัด'}).click();
+ expect(await textOverlapIssues(page)).toEqual([]);
+ await dialog.getByRole('button',{name:'บันทึกนัด'}).click();
+ await expect.poll(()=>lastSettings(saved)?.appointments?.[0]).toMatchObject({title:'ถ่ายงานนอกสถานที่',start:null,end:null,remindAt:'2026-12-25',remindTime:'08:00'});
+});
+
 test('computer: a job card opens as a page with its brief, written and saved there',async({page})=>{
  const saved=await open(page,1365,900);
  await page.locator('[data-day="2026-12-16"]').getByRole('button',{name:'คลิปรีวิวสกินแคร์'}).click();

@@ -16,6 +16,7 @@ import { tr } from '../../i18n/tr';
 // reminder counts (Free 5, Plus 20 a month, with the job reminders) and past the count it is saved without one.
 
 const bangkokNow = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 16).replace('T', ' ');
+const ALL_DAY_REMIND_CHOICES = [0, 1440];
 const field = (error?: boolean) =>
   `h-10 w-full rounded-[10px] border bg-brand-white px-3 text-sm text-brand-text placeholder:text-brand-muted outline-none transition-colors focus:border-[#E65F2B] dark:bg-neutral-950 ${error ? 'border-[#E95454]' : 'border-brand-border'}`;
 const chip = (active: boolean) => `h-8 rounded-full border px-3 text-xs transition-colors ${active
@@ -44,7 +45,6 @@ export function AppointmentDialog({ open, appointment, date, appointments, jobs,
   const [day, setDay] = React.useState(date);
   const [allDay, setAllDay] = React.useState(false);
   const [start, setStart] = React.useState('');
-  const [end, setEnd] = React.useState('');
   const [place, setPlace] = React.useState('');
   const [note, setNote] = React.useState('');
   const [remind, setRemind] = React.useState<number | null>(null);
@@ -56,26 +56,28 @@ export function AppointmentDialog({ open, appointment, date, appointments, jobs,
     setDay(appointment?.date ?? date);
     setAllDay(appointment ? !appointment.start : false);
     setStart(appointment?.start ?? '');
-    setEnd(appointment?.end ?? '');
     setPlace(appointment?.place ?? '');
     setNote(appointment?.note ?? '');
     setRemind(appointment ? appointment.remindBefore ?? null : null);
     setError(null);
   }, [open, appointment, date]);
 
-  const draft = cleanAppointment({ ...(appointment ?? {}), title: title || '-', date: day, start: allDay ? null : start || null, end: allDay ? null : end || null, remindBefore: remind ?? 30 });
+  const draft = cleanAppointment({ ...(appointment ?? {}), title: title || '-', date: day, start: allDay ? null : start || null, end: null, remindBefore: remind ?? 30 });
   const month = (draft?.remindAt ?? day).slice(0, 7);
   const used = timedReminderCount([...jobs, ...appointments], month, appointment?.id);
   const limit = reminderAccess ? TIMED_REMINDER_LIMITS[reminderAccess.tier] : null;
   // The month's reminders are used up, and this appointment does not already hold one of them.
   const holdsOne = Boolean(appointment?.remindAt && appointment.remindTime && appointment.remindAt.slice(0, 7) === month);
   const full = limit !== null && used >= limit && !holdsOne;
+  // An all-day appointment has no start to count back from (owner, 2026-12-12: "มันจะแจ้งเตือนกี่โมง"): it offers 08:00 on the
+  // day or 08:00 the day before, nothing in minutes.
+  const choices = allDay ? ALL_DAY_REMIND_CHOICES : REMIND_BEFORE_CHOICES;
   const remindNow = full ? null : remind;
 
   const save = () => {
     if (!title.trim()) { setError({ field: 'title', text: tr("ใส่ชื่อนัด") }); return; }
-    if (!allDay && !start) { setError({ field: 'start', text: tr("ใส่เวลาเริ่ม หรือเลือกทั้งวัน") }); return; }
-    const next = cleanAppointment({ ...(appointment ?? {}), title, date: day, start: allDay ? null : start, end: allDay ? null : end || null, place, note, remindBefore: remindNow });
+    if (!allDay && !start) { setError({ field: 'start', text: tr("ใส่เวลานัด หรือเลือกทั้งวัน") }); return; }
+    const next = cleanAppointment({ ...(appointment ?? {}), title, date: day, start: allDay ? null : start, end: null, place, note, remindBefore: remindNow });
     if (!next) { setError({ field: 'title', text: tr("ใส่ชื่อนัดและวันที่") }); return; }
     const changed = !appointment || next.remindAt !== appointment.remindAt || next.remindTime !== appointment.remindTime;
     if (next.remindAt && next.remindTime && changed && `${next.remindAt} ${next.remindTime}` <= bangkokNow()) {
@@ -108,15 +110,11 @@ export function AppointmentDialog({ open, appointment, date, appointments, jobs,
             <div className="space-y-2">
               <div className="ios-seg flex w-fit items-center" role="group" aria-label={tr("เวลา")}>
                 <button type="button" aria-pressed={!allDay} onClick={() => setAllDay(false)} className="ios-seg-item h-8 px-3 text-xs">{tr("ระบุเวลา")}</button>
-                <button type="button" aria-pressed={allDay} onClick={() => { setAllDay(true); setError(null); }} className="ios-seg-item h-8 px-3 text-xs">{tr("ทั้งวัน")}</button>
+                <button type="button" aria-pressed={allDay} onClick={() => { setAllDay(true); setError(null); if (remind !== null && !ALL_DAY_REMIND_CHOICES.includes(remind)) setRemind(0); }} className="ios-seg-item h-8 px-3 text-xs">{tr("ทั้งวัน")}</button>
               </div>
               {!allDay && (
-                <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
-                  <input id="apt-start" type="time" step={60} value={start} aria-label={tr("เริ่ม")} onChange={e => { setStart(e.target.value); setError(null); }}
-                    aria-invalid={error?.field === 'start'} className={`${field(error?.field === 'start')} date-box tabular-nums`} />
-                  <span className="text-xs text-brand-muted">{tr("ถึง")}</span>
-                  <input id="apt-end" type="time" step={60} value={end} aria-label={tr("ถึง (ไม่บังคับ)")} onChange={e => setEnd(e.target.value)} className={`${field()} date-box tabular-nums`} />
-                </div>
+                <input id="apt-start" type="time" step={60} value={start} aria-label={tr("เวลานัด")} onChange={e => { setStart(e.target.value); setError(null); }}
+                  aria-invalid={error?.field === 'start'} className={`${field(error?.field === 'start')} date-box max-w-[180px] tabular-nums`} />
               )}
             </div>
           </PeekRow>
@@ -127,10 +125,10 @@ export function AppointmentDialog({ open, appointment, date, appointments, jobs,
             <PeekRow icon={BellRing} label={tr("เตือนใน LINE")}>
               <div className="space-y-2 pt-1">
                 <div role="radiogroup" aria-label={tr("เตือนใน LINE")} className="flex flex-wrap gap-1.5">
-                  {[null, ...REMIND_BEFORE_CHOICES].map(choice => (
+                  {[null, ...choices].map(choice => (
                     <button key={String(choice)} type="button" role="radio" aria-checked={remindNow === choice} disabled={full && choice !== null}
                       onClick={() => { setRemind(choice); setError(null); }} className={chip(remindNow === choice)}>
-                      {choice === 0 && allDay ? tr("08:00 น. วันนัด") : tr(remindChoiceWords(choice))}</button>
+                      {allDay && choice === 0 ? tr("08:00 น. วันนัด") : allDay && choice === 1440 ? tr("08:00 น. วันก่อนนัด") : tr(remindChoiceWords(choice))}</button>
                   ))}
                 </div>
                 {full ? (
@@ -138,7 +136,7 @@ export function AppointmentDialog({ open, appointment, date, appointments, jobs,
                     {tr("เดือนนี้ตั้งเตือนใน LINE ครบ {0} ครั้งแล้ว (นับรวมงานและนัด) นัดนี้ยังลงปฏิทินได้ตามปกติ แต่จะไม่แจ้งเตือน", limit ?? 0)}</p>
                 ) : (
                   <p className="text-xs leading-5 text-brand-muted">
-                    {allDay ? tr("นัดทั้งวันนับจาก 08:00 น.") : tr("เลขาส่งข้อความเตือนก่อนถึงเวลานัด")}
+                    {allDay ? tr("นัดทั้งวันไม่มีเวลาเริ่ม เลขาจะส่งข้อความเตือนตอน 08:00 น.") : tr("เลขาส่งข้อความเตือนก่อนถึงเวลานัด")}
                     {left !== null && <> · {tr("เหลือโควต้าเตือน {0} จาก {1} ครั้ง", left, limit ?? 0)}</>}
                   </p>
                 )}

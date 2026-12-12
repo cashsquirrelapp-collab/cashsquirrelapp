@@ -128,4 +128,8 @@ export const calendar: Record<string, string> = {
   'ไม่ได้ตั้ง': 'Not set',
   'ชี้ที่วันแล้วกด + เพื่อเพิ่ม · กดการ์ดเพื่อดูรายละเอียด · ลากการ์ดเพื่อย้ายวัน': 'Point at a day and press + to add · press a card for details · drag a card to move it',
   'บันทึกบรีฟแล้ว': 'Brief saved',
+  'เวลานัด': 'Time',
+  'ใส่เวลานัด หรือเลือกทั้งวัน': 'Enter a time, or choose all day',
+  '08:00 น. วันก่อนนัด': '8:00 the day before',
+  'นัดทั้งวันไม่มีเวลาเริ่ม เลขาจะส่งข้อความเตือนตอน 08:00 น.': 'An all-day appointment has no start time; the reminder comes at 8:00.',
 };
