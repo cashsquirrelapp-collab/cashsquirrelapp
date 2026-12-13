@@ -22,7 +22,7 @@ export const PLAN_PITCH: Readonly<Record<PlanTier, PlanPitch>> = {
   plus: { lead: 'ทำงานกับลูกค้าได้คล่อง', from: 'ทุกอย่างใน Free และ', lines: [
     line('ออกใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ ไม่จำกัด ใส่โลโก้และสีแบรนด์'),
     line('เลขาเตือนทุกเช้าใน LINE วันไหนต้องส่งงาน วันไหนเงินเข้า'),
-    line('มีข้อความทวงเงินลูกค้า กดส่งต่อได้เลย'),
+    line('มีข้อความตามเงินลูกค้า กดส่งต่อได้เลย'),
     line('ส่งบิลหรือสลิปให้เลขาอ่าน {0} ใบ/เดือน และสรุปเงินทุกเดือน', plus.billReadsPerMonth!),
     line('ตั้งเตือนใน LINE ตามเวลาที่เลือก {0} ครั้ง/เดือน', plus.timedRemindersPerMonth!),
   ] },
@@ -40,20 +40,31 @@ export const PLAN_PITCH: Readonly<Record<PlanTier, PlanPitch>> = {
 export const pitchText = ({ text, args }: PitchLine) => text.replace(/\{(\d+)\}/g, (_, i) => String(args[Number(i)] ?? ''));
 
 // The same rows on every plan card, so the cards compare (owner, 2026-12-05: "เอามาเปรียบเทียบว่าพลัสจะได้แค่เท่านี้ แต่โปร
-// จะได้เท่านี้ และฟรีไม่ได้เลย"). A value is what the plan gets ("10 ใบ/เดือน", "ไม่จำกัด"), true for included, false for
-// not included (shown crossed out). Most telling rows first.
+// จะได้เท่านี้ และฟรีไม่ได้เลย"). Then 2026-12-13: "การ์ดมันไม่ค่อยเป็นระเบียบ ... ยังไม่ได้เพิ่ม ... การตั้งเวลา ... เขียนให้มันกระชับ
+// ลงหน่อย ... ตั้งเตือนโควต้าฟรีได้เท่าไหร่ พลัสได้เท่าไหร่ โปรได้เท่าไหร่": short labels that fit one line, the amounts first
+// (counted a month, said once above them), then what a plan has or not. A value is what the plan gets ("10 ใบ", "ไม่จำกัด"),
+// true for included, false for not included (shown crossed out).
 export type CompareValue = string | boolean;
-export type CompareRow = { label: string; values: Record<PlanTier, CompareValue> };
-const each = (_tier: PlanTier, value: number | null, unit: string): CompareValue => (value === null ? 'ไม่จำกัด' : `${value} ${unit}`);
+export type CompareRow = { label: string; values: Record<PlanTier, CompareValue>; group: 'amount' | 'feature' };
+const each = (value: number | null, unit: string): CompareValue => (value === null ? 'ไม่จำกัด' : `${value} ${unit}`);
+const amount = (label: string, pick: (tier: typeof free) => number | null, unit: string): CompareRow =>
+  ({ label, group: 'amount', values: { free: each(pick(free), unit), plus: each(pick(plus), unit), pro: each(pick(pro), unit) } });
+const feature = (label: string, pick: (tier: typeof free) => boolean): CompareRow =>
+  ({ label, group: 'feature', values: { free: pick(free), plus: pick(plus), pro: pick(pro) } });
 export const PLAN_COMPARE: readonly CompareRow[] = [
-  { label: 'เลขากระรอกใน LINE พิมพ์บอกก็จดให้', values: { free: true, plus: true, pro: true } },
-  { label: 'ส่งบิลหรือสลิปให้เลขาอ่าน', values: { free: each('free', free.billReadsPerMonth, 'ใบ/เดือน'), plus: each('plus', plus.billReadsPerMonth, 'ใบ/เดือน'), pro: each('pro', pro.billReadsPerMonth, 'ใบ/เดือน') } },
-  { label: 'ออกใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ', values: { free: each('free', free.documentsPerMonth, 'ฉบับ/เดือน'), plus: each('plus', plus.documentsPerMonth, 'ฉบับ/เดือน'), pro: each('pro', pro.documentsPerMonth, 'ฉบับ/เดือน') } },
-  { label: 'ตั้งเตือนใน LINE ตามเวลาที่เลือก', values: { free: each('free', free.timedRemindersPerMonth, 'ครั้ง/เดือน'), plus: each('plus', plus.timedRemindersPerMonth, 'ครั้ง/เดือน'), pro: each('pro', pro.timedRemindersPerMonth, 'ครั้ง/เดือน') } },
-  { label: 'ใส่โลโก้และสีแบรนด์บนเอกสาร', values: { free: free.brandDocuments, plus: plus.brandDocuments, pro: pro.brandDocuments } },
-  { label: 'เตือนส่งงานและเงินเข้าทุกเช้า พร้อมข้อความทวงเงินลูกค้า', values: { free: free.dailyReminders, plus: plus.dailyReminders, pro: pro.dailyReminders } },
-  { label: 'ผู้ช่วยภาษี คำนวณ เตือน และพาไปยื่น', values: { free: free.taxPage, plus: plus.taxPage, pro: pro.taxPage } },
-  { label: 'รายงานกำไร เลือกช่วงเวลาได้', values: { free: free.proPages, plus: plus.proPages, pro: pro.proPages } },
-  { label: 'ย้ายบัญชีเก่าจากไฟล์ Excel เข้าแอป', values: { free: `${free.excelImportsPerMonth} ไฟล์/เดือน`, plus: `${plus.excelImportsPerMonth} ไฟล์/เดือน`, pro: `${pro.excelImportsPerMonth} ไฟล์/เดือน` } },
-  { label: 'คลังเก็บเอกสาร', values: { free: spaceLabel(free.vaultBytes), plus: spaceLabel(plus.vaultBytes), pro: spaceLabel(pro.vaultBytes) } },
+  amount('ตั้งเตือนใน LINE', tier => tier.timedRemindersPerMonth, 'ครั้ง'),
+  amount('อ่านบิลและสลิป', tier => tier.billReadsPerMonth, 'ใบ'),
+  amount('ออกเอกสารให้ลูกค้า', tier => tier.documentsPerMonth, 'ฉบับ'),
+  // "นำเข้า Excel ... ไม่เข้าใจ" (owner, 2026-12-05): say what it is for.
+  amount('ย้ายบัญชีเก่าจาก Excel', tier => tier.excelImportsPerMonth, 'ไฟล์'),
+  // Below the line: not counted a month. Putting things on the calendar is unlimited on every plan; only the LINE reminders
+  // above count (owner, 2026-12-12). The vault is space kept, not a month's.
+  { label: 'ลงปฏิทินและนัดหมาย', group: 'feature', values: { free: 'ไม่จำกัด', plus: 'ไม่จำกัด', pro: 'ไม่จำกัด' } },
+  { label: 'คลังเก็บเอกสาร', group: 'feature', values: { free: spaceLabel(free.vaultBytes), plus: spaceLabel(plus.vaultBytes), pro: spaceLabel(pro.vaultBytes) } },
+  feature('เลขาจดให้ใน LINE', () => true),
+  feature('โลโก้แบรนด์บนเอกสาร', tier => tier.brandDocuments),
+  feature('สรุปงานและเงินทุกเช้า', tier => tier.dailyReminders),
+  feature('ข้อความตามเงินลูกค้า', tier => tier.dailyReminders),
+  feature('ผู้ช่วยภาษี', tier => tier.taxPage),
+  feature('รายงานกำไรตามช่วงเวลา', tier => tier.proPages),
 ];

@@ -52,10 +52,14 @@ test('the cards: drawn like the app\'s phone plan cards, the month first and the
   // Never tokens; told in bills, documents and space (owner, 2026-12-03).
   assert.doesNotMatch(json(card), /โทเคน/);
   // Free has เลขากระรอก too; bills 10 / 50 / unlimited; tax only on Pro; the Excel row says what it is for.
-  assert.match(json(bubbles.contents[2]), /"text":"เลขากระรอกใน LINE พิมพ์บอกก็จดให้"/);
-  assert.deepEqual(bubbles.contents.map(bubble => (json(bubble).match(/"text":"ส่งบิลหรือสลิปให้เลขาอ่าน"[^}]*\},\{"type":"text","text":"([^"]+)"/) || [])[1]), ['ไม่จำกัด', '50 ใบ/เดือน', '10 ใบ/เดือน']);
+  assert.match(json(bubbles.contents[2]), /"text":"เลขาจดให้ใน LINE"/);
+  assert.match(json(bubbles.contents[2]), /"text":"ต่อเดือน"/);
+  assert.ok(!/ทวง/.test(json(bubbles)), 'ตามเงิน, never ทวง');
+  assert.deepEqual(bubbles.contents.map(bubble => (json(bubble).match(/"text":"อ่านบิลและสลิป"[^}]*\},\{"type":"text","text":"([^"]+)"/) || [])[1]), ['ไม่จำกัด', '50 ใบ', '10 ใบ']);
+  assert.deepEqual(bubbles.contents.map(bubble => (json(bubble).match(/"text":"ตั้งเตือนใน LINE"[^}]*\},\{"type":"text","text":"([^"]+)"/) || [])[1]), ['ไม่จำกัด', '20 ครั้ง', '5 ครั้ง']);
   assert.deepEqual(PLAN_COMPARE.find(row => row.label.startsWith('ผู้ช่วยภาษี'))!.values, { free: false, plus: false, pro: true });
-  assert.match(json(bubbles.contents[0]), /"text":"ย้ายบัญชีเก่าจากไฟล์ Excel เข้าแอป"[^}]*\},\{"type":"text","text":"20 ไฟล์\/เดือน"/);
+  assert.match(json(bubbles.contents[0]), /"text":"ย้ายบัญชีเก่าจาก Excel"[^}]*\},\{"type":"text","text":"20 ไฟล์"/);
+  assert.doesNotMatch(json(card), /นำเข้า/);
   assert.doesNotMatch(json(card), /นำเข้า Excel/);
   assert.match(json(card), /ราคายังไม่รวมค่าธรรมเนียมชำระเงิน/);
   const link = (label: string) => buttons(card).find(([name]) => name === label)?.[1].replace(/^https:\/\/liff\.line\.me\/[^?]+\?openPath=/, '');

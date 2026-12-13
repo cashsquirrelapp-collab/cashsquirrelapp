@@ -50,7 +50,7 @@ const LOOKS: Record<'pro' | 'plus' | 'free', Look> = {
 
 function planBubble(opts: {
   look: Look; ribbon: string; name: string; lead: string; price: string; per?: string; was?: string; saving?: string;
-  rows: { label: string; value: CompareValue }[]; others?: string; note: string; button: { label: string; path: string };
+  rows: { label: string; value: CompareValue; group: 'amount' | 'feature' }[]; others?: string; note: string; button: { label: string; path: string };
 }) {
   const { look } = opts;
   const outfit = asset(look.outfit);
@@ -85,12 +85,14 @@ function planBubble(opts: {
   // The same rows on every card, so the three compare (owner, 2026-12-05): a tick and what the plan gets ("50 ใบ/เดือน",
   // "ไม่จำกัด"), or a grey cross and the words in grey where the plan does not have it.
   const off = look === LOOKS.pro ? '#7A5A4C' : '#B8B0AA';
+  // Owner, 2026-12-13 ("ไม่ค่อยเป็นระเบียบ ... กระชับ"): one line a row, the label never wraps, the amount at the right in its
+  // own width; the amounts first under "ต่อเดือน", a thin line, then what the plan has.
   const row = ({ label, value }: { label: string; value: CompareValue }, index: number) => ({ type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', margin: index ? 'md' : 'none', contents: [
     { type: 'box', layout: 'vertical', flex: 0, width: '20px', height: '20px', cornerRadius: '999px', backgroundColor: value === false ? '#00000000' : look.mark, justifyContent: 'center', alignItems: 'center',
       ...(value === false ? { borderWidth: '1px', borderColor: off } : {}),
       contents: [{ type: 'text', text: value === false ? '✕' : '✓', size: 'xxs', weight: 'bold', color: value === false ? off : look.markInk, align: 'center' }] },
-    { type: 'text', text: label, size: 'xs', color: value === false ? off : look.text, wrap: true, flex: 6 },
-    ...(typeof value === 'string' ? [{ type: 'text', text: value, size: 'xs', weight: 'bold', color: value === 'ไม่จำกัด' ? (look === LOOKS.pro ? '#FFD166' : C.accent) : look.text, wrap: true, flex: 4, align: 'end' }] : []),
+    { type: 'text', text: label, size: 'sm', color: value === false ? off : look.text, wrap: false, flex: 1 },
+    ...(typeof value === 'string' ? [{ type: 'text', text: value, size: 'sm', weight: 'bold', color: value === 'ไม่จำกัด' ? (look === LOOKS.pro ? '#FFD166' : C.accent) : look.text, wrap: false, flex: 0, align: 'end' }] : []),
   ] });
   return {
     type: 'bubble', size: 'mega',
@@ -98,7 +100,12 @@ function planBubble(opts: {
       type: 'box', layout: 'vertical', backgroundColor: look.card, paddingAll: '8px', paddingBottom: '14px', spacing: 'none',
       contents: [
         top,
-        { type: 'box', layout: 'vertical', paddingStart: '10px', paddingEnd: '10px', paddingTop: '16px', contents: opts.rows.map(row) },
+        { type: 'box', layout: 'vertical', paddingStart: '10px', paddingEnd: '10px', paddingTop: '14px', contents: [
+          { type: 'text', text: 'ต่อเดือน', size: 'xxs', weight: 'bold', color: look.textSoft, margin: 'none' },
+          { type: 'box', layout: 'vertical', margin: 'sm', contents: opts.rows.filter(item => item.group === 'amount').map(row) },
+          { type: 'separator', margin: 'lg', color: look.line },
+          { type: 'box', layout: 'vertical', margin: 'lg', contents: opts.rows.filter(item => item.group === 'feature').map(row) },
+        ] },
         ...(link ? [{ type: 'box', layout: 'vertical', paddingStart: '4px', paddingEnd: '4px', margin: 'lg', contents: [
           { type: 'button', style: 'primary', height: 'md', color: C.accent, action: { type: 'uri', ...link } },
         ] }] : []),
@@ -132,14 +139,14 @@ export function buildLineUpgradeCard(reason: UpgradeReason, now: Date = new Date
   const bubbles = [
     planBubble({ look: LOOKS.pro, ribbon: 'แนะนำ', name: 'Pro', lead: PLAN_PITCH.pro.lead, price: p.price, per: p.per,
       ...(p.was ? { was: p.was } : {}), ...(p.saving ? { saving: p.saving } : {}), ...(p.others ? { others: p.others } : {}),
-      rows: PLAN_COMPARE.map(compare => ({ label: compare.label, value: compare.values.pro })),
+      rows: PLAN_COMPARE.map(compare => ({ label: compare.label, group: compare.group, value: compare.values.pro })),
       note: fee, button: { label: `สมัคร Pro${p.length}`, path: '/plans?tier=pro' } }),
     planBubble({ look: LOOKS.plus, ribbon: 'ยอดนิยม', name: 'Plus', lead: PLAN_PITCH.plus.lead, price: q.price, per: q.per,
       ...(q.saving ? { saving: q.saving } : {}), ...(q.others ? { others: q.others } : {}),
-      rows: PLAN_COMPARE.map(compare => ({ label: compare.label, value: compare.values.plus })),
+      rows: PLAN_COMPARE.map(compare => ({ label: compare.label, group: compare.group, value: compare.values.plus })),
       note: fee, button: { label: `สมัคร Plus${q.length}`, path: '/plans?tier=plus' } }),
     planBubble({ look: LOOKS.free, ribbon: 'เริ่มต้น', name: 'Free', lead: PLAN_PITCH.free.lead, price: 'ฟรี',
-      rows: PLAN_COMPARE.map(compare => ({ label: compare.label, value: compare.values.free })),
+      rows: PLAN_COMPARE.map(compare => ({ label: compare.label, group: compare.group, value: compare.values.free })),
       note: 'ใช้ได้เลย ไม่ต้องผูกบัตร', button: { label: 'ดูแพ็กเกจทั้งหมด', path: '/plans' } }),
   ];
   return {

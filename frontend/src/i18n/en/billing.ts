@@ -136,7 +136,7 @@ export const billing: Record<string, string> = {
   "ออกใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ {0} ฉบับ/เดือน": "{0} quotes, invoices or receipts a month",
   "ออกใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ ไม่จำกัด ใส่โลโก้และสีแบรนด์": "Unlimited quotes, invoices and receipts with your logo and colours",
   "เลขาเตือนทุกเช้าใน LINE วันไหนต้องส่งงาน วันไหนเงินเข้า": "A reminder in LINE every morning: what to deliver, what money comes in",
-  "มีข้อความทวงเงินลูกค้า กดส่งต่อได้เลย": "Payment reminders for clients, ready to forward",
+  "มีข้อความตามเงินลูกค้า กดส่งต่อได้เลย": "Payment reminders for clients, ready to forward",
   "ส่งบิลหรือสลิปให้เลขาอ่าน {0} ใบ/เดือน และสรุปเงินทุกเดือน": "{0} bills or slips read a month, and a monthly money summary",
   "ส่งบิลหรือสลิปให้เลขาอ่านไม่จำกัด": "Unlimited bills and slips read",
   "ผู้ช่วยภาษี คำนวณภาษีให้ เตือนช่วงยื่น และพาไปยื่น": "Tax helper: works out your tax, reminds you at filing time and walks you through filing",

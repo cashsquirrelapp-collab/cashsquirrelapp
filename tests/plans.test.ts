@@ -63,8 +63,11 @@ test('Pro reaches everything Plus has; Plus does not reach Pro', () => {
 
 test('every plan card says how many LINE reminders at a set time it gives: Free 5, Plus 20, Pro no limit (owner, 2026-12-11)', () => {
   assert.deepEqual(TIMED_REMINDER_LIMITS, { free: 5, plus: 20, pro: null }, 'the limit the reminders keep is the one the cards tell');
-  const row = PLAN_COMPARE.find(each => each.label === 'ตั้งเตือนใน LINE ตามเวลาที่เลือก');
-  assert.deepEqual(row?.values, { free: '5 ครั้ง/เดือน', plus: '20 ครั้ง/เดือน', pro: 'ไม่จำกัด' });
+  const row = PLAN_COMPARE.find(each => each.label === 'ตั้งเตือนใน LINE');
+  assert.deepEqual(row?.values, { free: '5 ครั้ง', plus: '20 ครั้ง', pro: 'ไม่จำกัด' });
+  assert.equal(PLAN_COMPARE[0], row, 'the reminders lead the card (owner, 2026-12-13)');
+  assert.deepEqual(PLAN_COMPARE.find(each => each.label === 'ลงปฏิทินและนัดหมาย')?.values, { free: 'ไม่จำกัด', plus: 'ไม่จำกัด', pro: 'ไม่จำกัด' });
+  assert.ok(PLAN_COMPARE.every(each => each.label.length <= 22), 'every label fits one line');
   assert.ok(PLAN_PITCH.free.lines.map(pitchText).includes('ตั้งเตือนใน LINE ตามเวลาที่เลือก 5 ครั้ง/เดือน'));
   assert.ok(PLAN_PITCH.plus.lines.map(pitchText).includes('ตั้งเตือนใน LINE ตามเวลาที่เลือก 20 ครั้ง/เดือน'));
   assert.ok(PLAN_PITCH.pro.lines.map(pitchText).includes('ตั้งเตือนใน LINE ตามเวลาที่เลือกไม่จำกัด'));
