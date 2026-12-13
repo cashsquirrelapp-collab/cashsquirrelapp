@@ -320,7 +320,10 @@ export const PlansTab: React.FC<PlansTabProps> = ({
               const key = PHONE_KEY[card.id];
               // The headline line has its own row, then the next two with a tick (owner, 2026-12-05: say what it gives); one card
               // still fits one phone screen (2026-12-04), the rest is behind the card's details button.
-              const checks = card.lines.filter((line, index) => !(index === 0 && card.id !== 'free') && line !== tr(key.title)).slice(0, 2);
+              // Owner, 2026-12-13: every card also says its LINE reminders (Free 5, Plus 20, Pro no limit), so the second tick is
+              // the reminder line, the last of each plan's lines.
+              const alarm = card.lines[card.lines.length - 1];
+              const checks = [...card.lines.filter((line, index) => !(index === 0 && card.id !== 'free') && line !== tr(key.title) && line !== alarm).slice(0, 1), alarm];
               return (
                 <article key={card.id} className={`pf-tier pf-pcard${card.id === 'pro' ? ' is-pro' : ''}${card.current ? ' is-current' : ''}`} data-testid={`${card.id}-card`} data-tier={card.id} data-period={periodOf(card.id)}>
                   {/* Owner, 2026-12-04 round 2: "พอดีจอ ... เกรเดียนได้ ... ดูมีมูลค่า ไฮโซ เจนซี", details behind a button. One phone screen

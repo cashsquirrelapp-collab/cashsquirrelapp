@@ -200,7 +200,7 @@
 .pc6-card.is-pro .pc6-see { color: #FFD166; background: rgba(255, 209, 102, 0.14); }
 .pc6-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-.fx6-overlay { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 24px; background: rgba(28, 18, 12, 0.5); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: fx6-fade .18s ease-out; }
+.fx6-overlay { color: #1C1917; color-scheme: light; position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 24px; background: rgba(28, 18, 12, 0.5); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: fx6-fade .18s ease-out; }
 .fx6-panel { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 400px; width: min(960px, 100%); max-height: calc(100vh - 48px); overflow: hidden; border-radius: 28px; background: #FFFFFF; box-shadow: 0 40px 90px -30px rgba(40, 16, 6, 0.55); animation: fx6-rise .22s cubic-bezier(.2, .8, .2, 1); }
 @keyframes fx6-fade { from { opacity: 0; } }
 @keyframes fx6-rise { from { opacity: 0; transform: translateY(14px) scale(.985); } }
@@ -551,3 +551,25 @@ button.fx6-go { border: 0; padding: 0 16px; font-family: inherit; line-height: 1
 }
 @media (max-width: 959px) and (min-width: 900px) { .cs6v-title { font-size: 42px; } }
 @media (prefers-reduced-motion: reduce) { .cs6v-topic.is-on, .cs6v-pill, .cs6v-pill i { transition: none; } }
+
+/* The examples never take the app's dark text (owner, 2026-12-13: words on the white LINE bubbles were white in dark mode). */
+.fx6-overlay .lc6-win, .fx6-overlay .fx6-card, .fx6-overlay .fx6-says, .fx6-overlay .fx6-app, .fx6-overlay .fx6-sheet { color: #1C1917; }
+
+/* the reminder, played step by step (FeatureExamples.tsx AlarmExample) */
+.fx6-alarm-set { display: flex; align-items: center; gap: 10px; }
+.fx6-alarm-set > div { display: flex; min-width: 0; flex-direction: column; }
+.fx6-alarm-set b { font-size: 15px; color: #C24A16; }
+.fx6-alarm-set span { font-size: 12px; line-height: 1.45; color: #6B6560; }
+.fx6-alarm-ic { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 999px; background: #FDEEE6; color: #C24A16; }
+.fx6-quota { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: #F7F4F1; }
+.fx6-quota-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; color: #6B6560; }
+.fx6-quota-top b { font-size: 13px; color: #1C1917; white-space: nowrap; }
+.fx6-quota-bar { overflow: hidden; height: 8px; margin-top: 8px; border-radius: 999px; background: #E7E2DD; }
+.fx6-quota-bar i { display: block; width: var(--to); height: 100%; border-radius: inherit; background: #C24A16; transform-origin: left; animation: fx6-quota .9s cubic-bezier(.2, .8, .2, 1) 1.5s both; }
+.fx6-quota-bar.is-open i { background: linear-gradient(90deg, #C24A16, #E8793F, #C24A16); background-size: 200% 100%; animation: fx6-quota .9s cubic-bezier(.2, .8, .2, 1) 1.5s both, fx6-flow 2.4s linear 2.4s infinite; }
+@keyframes fx6-quota { from { transform: scaleX(0); } }
+@keyframes fx6-flow { to { background-position: -200% 0; } }
+.fx6-clock { display: flex; align-self: center; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; background: rgba(28, 25, 23, 0.32); color: #FFFFFF; font-size: 12px; font-weight: 700; }
+.fx6-clock svg { animation: fx6-shake .5s ease-in-out 2.9s 2; }
+@keyframes fx6-shake { 25% { transform: rotate(-14deg); } 75% { transform: rotate(14deg); } }
+@media (prefers-reduced-motion: reduce) { .fx6-quota-bar i, .fx6-quota-bar.is-open i, .fx6-clock svg { animation: none; } }

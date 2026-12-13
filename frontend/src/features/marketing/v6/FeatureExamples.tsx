@@ -3,7 +3,7 @@
 // LineChatWindow), the app pieces are drawn after the app's own pages. Figures are made up and marked as an example; what
 // each plan gets comes from shared/plans.ts, so the comparison never says more than the plan gives.
 import React from 'react';
-import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { AlarmClock, Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { PLAN_LIMITS, spaceLabel, type PlanTier } from '../../../../../shared/plans';
 import { tr } from '../../../i18n/tr';
 import { LineChatWindow } from './LineChatWindow';
@@ -19,8 +19,10 @@ export const FEATURE_KEYS: Record<PlanTier, FeatureKey[]> = {
 };
 
 type Value = string | boolean;
-type Feature = { title: string; about: string; row: string; values: Record<PlanTier, Value>; example: () => React.ReactNode };
+type Feature = { title: string; about: string; row: string; values: Record<PlanTier, Value>; example: (tier?: PlanTier) => React.ReactNode };
 const L = PLAN_LIMITS;
+const TIERS: PlanTier[] = ['free', 'plus', 'pro'];
+const NAMES: Record<PlanTier, string> = { free: 'Free', plus: 'Plus', pro: 'Pro' };
 const count = (value: number | null, unit: string): Value => (value === null ? 'ไม่จำกัด' : `${value} ${unit}`);
 const billRow = { row: 'บิลหรือสลิปที่เลขาอ่านให้', values: { free: count(L.free.billReadsPerMonth, 'ใบ/เดือน'), plus: count(L.plus.billReadsPerMonth, 'ใบ/เดือน'), pro: count(L.pro.billReadsPerMonth, 'ใบ/เดือน') } };
 const remindRow = { row: 'เตือนทุกเช้าใน LINE', values: { free: L.free.dailyReminders, plus: L.plus.dailyReminders, pro: L.pro.dailyReminders } };
@@ -41,6 +43,33 @@ const docExample = (Example: React.ComponentType) => () => <React.Suspense fallb
 
 const chat = (thread: React.ReactNode) => () => <div className="fx6-phone"><LineChatWindow>{thread}</LineChatWindow></div>;
 const scene = (name: 'quote' | 'slip' | 'remind' | 'month') => () => <div className="fx6-phone"><LineChatWindow scene={name} /></div>;
+
+/* ---------- the reminder, played step by step ---------- */
+// Owner, 2026-12-13: "ทำ motion สำหรับฟังก์ชัน Pro หรือ Plus หรือฟรีของการแจ้งเตือน มีภาพกราฟิกอธิบาย". One LINE chat, each
+// message arriving in turn: the ask, the reminder set with this plan's month (Free 5, Plus 20, Pro no limit, shared/plans.ts)
+// filling its bar, the time coming, เลขา's reminder and its ส่งแล้ว, then the job saved as delivered. Still with reduced motion.
+function AlarmExample({ tier }: { tier: PlanTier }) {
+  const limit = L[tier].timedRemindersPerMonth;
+  const share = limit === null ? 100 : Math.max(6, Math.round(100 / limit));
+  return (
+    <div className="fx6-phone"><LineChatWindow>
+      <Me at="09:12">{tr('เตือนส่งงานตัดต่อคลิปรีวิวสินค้า วันนี้ 16:30 ด้วยนะ')}</Me>
+      <Bot at="09:12" width={280}>
+        <div className="fx6-pad">
+          <div className="fx6-alarm-set"><span className="fx6-alarm-ic"><AlarmClock size={18} strokeWidth={2.4} /></span>
+            <div><b>{tr('ตั้งเตือนแล้ว')}</b><span>{tr('วันนี้ 16:30 · ส่งงานตัดต่อคลิปรีวิวสินค้า')}</span></div></div>
+          <div className="fx6-quota">
+            <div className="fx6-quota-top"><span>{tr('ตั้งเตือนเดือนนี้')} · {NAMES[tier]}</span><b>{limit === null ? tr('ไม่จำกัด') : tr('ใช้ไป 1 จาก {0} ครั้ง', limit)}</b></div>
+            <div className={`fx6-quota-bar${limit === null ? ' is-open' : ''}`}><i style={{ '--to': `${share}%` } as React.CSSProperties} /></div>
+          </div>
+        </div>
+      </Bot>
+      <div className="fx6-clock"><AlarmClock size={15} strokeWidth={2.4} aria-hidden="true" /><span>{tr('ถึงเวลา 16:30')}</span></div>
+      <Ask at="16:30" text="ถึงเวลาส่งงาน “ตัดต่อคลิปรีวิวสินค้า” ให้ลูกค้าแล้วนะครับ" buttons={['ส่งแล้ว', 'ยังไม่ส่ง']} pressed={0} />
+      <Bot at="16:31"><Saved tone={CI.rust} label="ส่งงานแล้ว" kind="งาน" title="ตัดต่อคลิปรีวิวสินค้า" lines={['วันที่ส่งงาน 13 ธ.ค. 69']} button="แก้ไข" /></Bot>
+    </LineChatWindow></div>
+  );
+}
 
 export const FEATURES: Record<FeatureKey, Feature> = {
   chat: {
@@ -88,15 +117,12 @@ export const FEATURES: Record<FeatureKey, Feature> = {
   alarm: {
     title: 'ตั้งเตือนใน LINE ตามเวลาที่เลือก', about: 'บอกเลขาใน LINE หรือตั้งในหน้างานว่าให้เตือนวันไหน กี่โมง เรื่องอะไร ถึงเวลาเลขาทักให้เองว่าถึงเวลาทำอะไรแล้ว ส่งงานแล้วกดปุ่มเดียว บันทึกให้ทันที',
     row: 'ตั้งเตือนใน LINE ตามเวลาที่เลือก', values: { free: count(L.free.timedRemindersPerMonth, 'ครั้ง/เดือน'), plus: count(L.plus.timedRemindersPerMonth, 'ครั้ง/เดือน'), pro: count(L.pro.timedRemindersPerMonth, 'ครั้ง/เดือน') },
-    example: chat(<>
-      <Me at="09:12">{tr('เตือนส่งงานตัดต่อคลิปรีวิวสินค้า วันนี้ 16:30 ด้วยนะ')}</Me>
-      <Ask at="16:30" text="ถึงเวลาส่งงาน “ตัดต่อคลิปรีวิวสินค้า” ให้ลูกค้าแล้วนะครับ" buttons={['ส่งแล้ว', 'ยังไม่ส่ง']} />
-    </>),
+    example: tier => <AlarmExample tier={tier ?? 'free'} />,
   },
   remind: { title: 'เตือนทุกเช้า 8 โมง', about: 'วันไหนต้องส่งงาน วันไหนเงินควรเข้า เลขาทักใน LINE ให้เอง เงินเข้าแล้วกดปุ่มเดียว บันทึกรายรับให้ทันที', ...remindRow, example: scene('remind') },
   chase: {
-    title: 'ข้อความทวงเงินลูกค้า', about: 'เงินเลยกำหนดแล้วยังไม่เข้า กดยังไม่ได้ เลขาถามว่าจะให้ร่างข้อความทวงไหม แล้วร่างให้พร้อมยอดและวันที่ตามที่บันทึกไว้ กดค้างแล้วส่งต่อให้ลูกค้าจาก LINE ของคุณได้เลย',
-    ...remindRow, row: 'ข้อความทวงเงินลูกค้า',
+    title: 'ข้อความตามเงินลูกค้า', about: 'เงินเลยกำหนดแล้วยังไม่เข้า กดยังไม่ได้ เลขาถามว่าจะให้ร่างข้อความตามเงินไหม แล้วร่างให้พร้อมยอดและวันที่ตามที่บันทึกไว้ กดค้างแล้วส่งต่อให้ลูกค้าจาก LINE ของคุณได้เลย',
+    ...remindRow, row: 'ข้อความตามเงินลูกค้า',
     example: chat(<>
       <Bot at="08:00">
         <Head kind="แจ้งเตือน" title="เตือนรับเงิน" sub="เลยกำหนดชำระ · 8 ธ.ค. 69" pose="urgent" bg={CI.overdue} />
@@ -181,8 +207,6 @@ export const FEATURES: Record<FeatureKey, Feature> = {
   },
 };
 
-const TIERS: PlanTier[] = ['free', 'plus', 'pro'];
-const NAMES: Record<PlanTier, string> = { free: 'Free', plus: 'Plus', pro: 'Pro' };
 
 /** The window that opens from a plan line: what it does, which plans have it, and the example; arrows walk the plan's lines. */
 export function FeaturePeek({ tier, keys: given, index, onMove, onClose, ctaHref, ctaLabel, ctaExternal, onCta }: {
@@ -235,7 +259,7 @@ export function FeaturePeek({ tier, keys: given, index, onMove, onClose, ctaHref
               : ctaHref && <a className="fx6-go" href={ctaHref} {...(ctaExternal ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{ctaLabel}</a>)}
           </div>
         </div>
-        <div className="fx6-stage" key={keys[index]}>{feature.example()}</div>
+        <div className="fx6-stage" key={keys[index]}>{feature.example(tier)}</div>
       </div>
     </div>
   );
