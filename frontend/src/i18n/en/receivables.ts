@@ -75,7 +75,7 @@ export const receivables: Record<string, string> = {
   'รับเงินรายงวด': 'Installment payments',
   'อีก 3 วัน': 'Next 3 days',
   'เงินค้างรับทั้งหมด': 'Total receivables',
-  'เงินที่ยังไม่ได้รับของงานส่งแล้ว · นับตามวันครบกำหนดรับเงิน ไม่ใช่วันส่งงาน': 'Unpaid money from delivered jobs · counted by payment due date, not delivery date',
+  'เงินที่ยังไม่ได้รับของทุกงาน · นับตามวันครบกำหนดรับเงิน ไม่ใช่วันส่งงาน': 'Unpaid money from every job · counted by payment due date, not delivery date',
   'เงินรอรับของเดือน': 'Receivables for the month',
   'เดือนนี้ไม่มีเงินรอรับ': 'No receivables this month',
   'เตือน {0}': 'Reminder {0}',

@@ -40,7 +40,9 @@ const GROUP_ORDER: GroupKey[] = ['overdue', 'dueToday', 'dueSoon', 'normal'];
 
 export default function ReceivablesTab({ jobs, onEditJob, onViewJob, triggerConfirm, onMobileBack, onOpenRadar }: ReceivablesTabProps) {
   const { language } = useLanguage();
-  const unpaidJobs = useMemo(() => jobs.filter(j => j.pending > 0 && j.isPosted !== false), [jobs]);
+  // Every job still owed money, delivered or not (owner, 2026-12-13: the overdue notice counted two or three jobs of the month,
+  // and this page, which listed delivered jobs only, opened empty). A job not delivered yet says so on its card.
+  const unpaidJobs = useMemo(() => jobs.filter(j => j.pending > 0), [jobs]);
 
   const groups = useMemo(() => {
     const buckets: Record<GroupKey, Job[]> = { overdue: [], dueToday: [], dueSoon: [], normal: [] };
@@ -129,7 +131,7 @@ export default function ReceivablesTab({ jobs, onEditJob, onViewJob, triggerConf
         <article key={key} className={`ksm-due ${late ? 'is-overdue' : soon ? 'is-soon' : ''}`}>
           <button type="button" className="ksm-due-body" onClick={() => onViewJob(job.id)}>
             <div className="ksm-grow">
-              <p className="ksm-jobclient">{job.client || tr("ไม่ระบุลูกค้า")}</p>
+              <p className="ksm-jobclient">{job.client || tr("ไม่ระบุลูกค้า")}{job.isPosted === false && ` · ${tr("ยังไม่ส่งงาน")}`}</p>
               <h3>{job.name}</h3>
               {entry.kind === 'installment' && entry.label && <p className="ksm-due-part">{installmentLabel(entry.label)}</p>}
             </div>
@@ -201,7 +203,7 @@ export default function ReceivablesTab({ jobs, onEditJob, onViewJob, triggerConf
             <div className="ksm-duelist" style={{ marginTop: 0 }}>{undated.map(card)}</div>
           </>
         )}
-        <p className="ksm-micro">{tr("เงินที่ยังไม่ได้รับของงานส่งแล้ว · นับตามวันครบกำหนดรับเงิน ไม่ใช่วันส่งงาน")}</p>
+        <p className="ksm-micro">{tr("เงินที่ยังไม่ได้รับของทุกงาน · นับตามวันครบกำหนดรับเงิน ไม่ใช่วันส่งงาน")}</p>
       </div>
     );
   }
@@ -259,7 +261,7 @@ export default function ReceivablesTab({ jobs, onEditJob, onViewJob, triggerConf
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <p className="text-[13px] font-medium text-brand-text">{j.name}</p>
-                          <p className="mt-0.5 text-[11px] text-brand-muted">{j.client || tr("ไม่ระบุลูกค้า")}</p>
+                          <p className="mt-0.5 text-[11px] text-brand-muted">{j.client || tr("ไม่ระบุลูกค้า")}{j.isPosted === false && ` · ${tr("ยังไม่ส่งงาน")}`}</p>
                         </div>
                         <p className="whitespace-nowrap text-[15px] font-semibold text-brand-text">{formatCurrency(j.pending)}</p>
                       </div>
