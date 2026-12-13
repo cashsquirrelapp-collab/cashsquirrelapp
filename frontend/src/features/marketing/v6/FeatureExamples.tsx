@@ -3,7 +3,7 @@
 // LineChatWindow), the app pieces are drawn after the app's own pages. Figures are made up and marked as an example; what
 // each plan gets comes from shared/plans.ts, so the comparison never says more than the plan gives.
 import React from 'react';
-import { AlarmClock, Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { PLAN_LIMITS, spaceLabel, type PlanTier } from '../../../../../shared/plans';
 import { tr } from '../../../i18n/tr';
 import { LineChatWindow } from './LineChatWindow';
@@ -44,29 +44,31 @@ const docExample = (Example: React.ComponentType) => () => <React.Suspense fallb
 const chat = (thread: React.ReactNode) => () => <div className="fx6-phone"><LineChatWindow>{thread}</LineChatWindow></div>;
 const scene = (name: 'quote' | 'slip' | 'remind' | 'month') => () => <div className="fx6-phone"><LineChatWindow scene={name} /></div>;
 
-/* ---------- the reminder, played step by step ---------- */
-// Owner, 2026-12-13: "ทำ motion สำหรับฟังก์ชัน Pro หรือ Plus หรือฟรีของการแจ้งเตือน มีภาพกราฟิกอธิบาย". One LINE chat, each
-// message arriving in turn: the ask, the reminder set with this plan's month (Free 5, Plus 20, Pro no limit, shared/plans.ts)
-// filling its bar, the time coming, เลขา's reminder and its ส่งแล้ว, then the job saved as delivered. Still with reduced motion.
+/* ---------- the reminder, as LINE really shows it ---------- */
+// Owner, 2026-12-13: "ทำ motion สำหรับฟังก์ชัน Pro หรือ Plus หรือฟรีของการแจ้งเตือน", then "UI ตั้งเตือนทำให้มันเหมือน": the
+// messages LINE really gets, arriving in turn. The reminder capsule (ai/lineAppointmentCard.ts appointmentBubble, design C)
+// with แก้ไขเวลา, เลขา's words when the time comes with ส่งแล้ว / ยังไม่ส่ง (services/lineReminders.ts jobReminderBubble,
+// shared/jobReminderWords.ts and a short joke), the tap's own words, then the reply (services/lineDeliveryActions.ts),
+// which promises the payment-day reminder only to the plans that get it.
+const ALARM_JOB = 'ตัดต่อคลิปรีวิวสินค้า';
+function Capsule({ time, day, what }: { time: string; day: string; what: string }) {
+  return (
+    <div className="fx6-capsule">
+      <div className="fx6-capsule-top"><img src="/line/reminder-clock-v1.png" alt="" />
+        <div><p><b>{time}</b><span>{tr(day)}</span></p><span>{tr(what)}</span></div></div>
+      <div className="fx6-capsule-pills"><span className="is-main">{tr('แก้ไขเวลา')}</span><span>{tr('เปิดงาน')}</span></div>
+    </div>
+  );
+}
 function AlarmExample({ tier }: { tier: PlanTier }) {
-  const limit = L[tier].timedRemindersPerMonth;
-  const share = limit === null ? 100 : Math.max(6, Math.round(100 / limit));
+  const promise = L[tier].dailyReminders ? 'ถึงวันรับเงินแล้วผมจะเตือนให้ครับ' : 'ดูวันรับเงินได้ในแอปครับ';
   return (
     <div className="fx6-phone"><LineChatWindow>
       <Me at="09:12">{tr('เตือนส่งงานตัดต่อคลิปรีวิวสินค้า วันนี้ 16:30 ด้วยนะ')}</Me>
-      <Bot at="09:12" width={280}>
-        <div className="fx6-pad">
-          <div className="fx6-alarm-set"><span className="fx6-alarm-ic"><AlarmClock size={18} strokeWidth={2.4} /></span>
-            <div><b>{tr('ตั้งเตือนแล้ว')}</b><span>{tr('วันนี้ 16:30 · ส่งงานตัดต่อคลิปรีวิวสินค้า')}</span></div></div>
-          <div className="fx6-quota">
-            <div className="fx6-quota-top"><span>{tr('ตั้งเตือนเดือนนี้')} · {NAMES[tier]}</span><b>{limit === null ? tr('ไม่จำกัด') : tr('ใช้ไป 1 จาก {0} ครั้ง', limit)}</b></div>
-            <div className={`fx6-quota-bar${limit === null ? ' is-open' : ''}`}><i style={{ '--to': `${share}%` } as React.CSSProperties} /></div>
-          </div>
-        </div>
-      </Bot>
-      <div className="fx6-clock"><AlarmClock size={15} strokeWidth={2.4} aria-hidden="true" /><span>{tr('ถึงเวลา 16:30')}</span></div>
-      <Ask at="16:30" text="ถึงเวลาส่งงาน “ตัดต่อคลิปรีวิวสินค้า” ให้ลูกค้าแล้วนะครับ" buttons={['ส่งแล้ว', 'ยังไม่ส่ง']} pressed={0} />
-      <Bot at="16:31"><Saved tone={CI.rust} label="ส่งงานแล้ว" kind="งาน" title="ตัดต่อคลิปรีวิวสินค้า" lines={['วันที่ส่งงาน 13 ธ.ค. 69']} button="แก้ไข" /></Bot>
+      <Bot at="09:12" width={260}><Capsule time="16:30" day="อา. 13 ธ.ค." what={`เตือนส่งงาน ${ALARM_JOB}`} /></Bot>
+      <Ask at="16:30" text={`ถึงเวลาส่งงาน${ALARM_JOB}ให้ลูกค้าแล้วนะครับ เรนเดอร์ทันใช่ไหมครับ 😏`} buttons={['ส่งแล้ว', 'ยังไม่ส่ง']} />
+      <Me at="16:31">{tr('ส่งงานแล้ว · {0}', tr(ALARM_JOB))}</Me>
+      <Bot at="16:31" plain><div className="fx6-says-text">{tr('เรียบร้อยครับ เปลี่ยน "{0}" เป็นส่งแล้ว', tr(ALARM_JOB))}{'\n'}{tr('ยอดรอรับ ฿3,500')} {tr(promise)}</div></Bot>
     </LineChatWindow></div>
   );
 }
