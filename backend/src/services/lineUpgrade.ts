@@ -75,8 +75,7 @@ function planBubble(opts: PlanCardFacts) {
   const hero = {
     type: 'box', layout: 'vertical', height: '132px', paddingAll: '16px', paddingTop: '14px', ...tap,
     contents: [
-      // เลขากระรอก on a soft round glow at the right; the words keep to the left 62%.
-      { type: 'box', layout: 'vertical', position: 'absolute', width: '112px', height: '112px', cornerRadius: '999px', backgroundColor: look.glow, offsetEnd: '10px', offsetTop: '12px', contents: [] },
+      // เลขากระรอก at the right, no ring behind (owner, 2026-12-14); the words keep to the left 62%.
       ...(outfit ? [{ type: 'image', url: outfit, size: '128px', aspectRatio: PLAN_OUTFIT_RATIO, aspectMode: 'fit', position: 'absolute', offsetEnd: '2px', offsetTop: '4px' }] : []),
       { type: 'box', layout: 'vertical', width: '62%', contents: [
         { type: 'box', layout: 'horizontal', contents: [pill(opts.ribbon, look.ribbon, look.ribbonInk)] },

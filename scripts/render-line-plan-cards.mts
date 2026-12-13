@@ -19,15 +19,15 @@ const { renderToStaticMarkup } = await import('react-dom/server');
 const icons = await import('lucide-react');
 
 // Icons from the app's own set (lucide-react), drawn in the words' colour.
-type IconName = 'Crown' | 'Flame' | 'Sprout' | 'Coffee' | 'BadgeCheck' | 'Sparkles' | 'AlarmClock' | 'ReceiptText' | 'FileText' | 'Archive';
+type IconName = 'ThumbsUp' | 'Flame' | 'Sprout' | 'Coffee' | 'BadgeCheck' | 'AlarmClock' | 'ReceiptText' | 'FileText' | 'Archive';
 const icon = (name: IconName, size: number, stroke = 2) =>
   renderToStaticMarkup(createElement((icons as unknown as Record<string, React.FC<Record<string, unknown>>>)[name], { size, strokeWidth: stroke, 'aria-hidden': true }));
-const RIBBON_ICON: Record<'pro' | 'plus' | 'free', IconName> = { pro: 'Crown', plus: 'Flame', free: 'Sprout' };
+const RIBBON_ICON: Record<'pro' | 'plus' | 'free', IconName> = { pro: 'ThumbsUp', plus: 'Flame', free: 'Sprout' };
 const ROW_ICON: IconName[] = ['AlarmClock', 'ReceiptText', 'FileText', 'Archive'];
 
 const FOLDER = '/line/plan-cards';
 // Bump when the look changes without the words changing, so LINE fetches the new pictures.
-const LOOK = 3;
+const LOOK = 4;
 const WIDTH = 300; // a mega bubble's width in LINE
 const SCALE = 3;
 const out = resolve('frontend/public', FOLDER.slice(1));
@@ -54,7 +54,6 @@ html,body{background:transparent}
 .top{position:relative;padding:8px 8px 12px}
 .frame{border:1px solid ${look.frame};border-radius:18px;padding-bottom:6px;${dark ? 'box-shadow:inset 0 0 0 3px #FFD1660F;' : ''}}
 .hero{position:relative;height:138px;padding:16px 16px 0}
-.glow{position:absolute;right:12px;top:12px;width:108px;height:108px;border-radius:50%;background:${look.glow}}
 .hero img{position:absolute;right:4px;top:4px;width:124px;height:124px;object-fit:contain}
 .words{position:relative;width:60%}
 .ribbon{display:inline-flex;align-items:center;gap:5px;padding:4px 14px 5px 11px;border-radius:999px;background:${look.ribbon};color:${look.ribbonInk};font-weight:600;font-size:15px;line-height:1.3;letter-spacing:.2px}
@@ -88,10 +87,10 @@ svg{display:block;flex:none}
 .note{margin-top:9px;text-align:center;font-size:9.5px;color:${look.soft};font-weight:300}
 </style></head><body><div id="card">
 <div class="top"><div class="frame">
-  <div class="hero"><div class="glow"></div><img src="${outfit}" alt="">
+  <div class="hero"><img src="${outfit}" alt="">
     <div class="words"><span class="ribbon">${icon(RIBBON_ICON[facts.tier], 15, 2.2)}${esc(facts.ribbon)}</span><div class="lead">${esc(PLAN_PITCH[facts.tier].lead)}</div><div class="name">${esc(facts.name)}</div></div>
   </div>
-  <div class="box"><h3>${icon('Sparkles', 15, 2)}${esc(special.title)}</h3><p>${esc(special.lines)}</p></div>
+  <div class="box"><h3>${esc(special.title)}</h3><p>${esc(special.lines)}</p></div>
   <div class="rows">${rows}</div>
 </div></div>
 <div class="panel">
