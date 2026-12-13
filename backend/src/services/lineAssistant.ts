@@ -1603,7 +1603,7 @@ async function handleAssistantMessageInner(
   const deleteMatch = /^(ลบ|ยืนยันลบ|ไม่ลบ)รายการเลขา (g[A-Za-z0-9]{6,40}) (\d{1,2}|all)$/.exec(trimmed);
   if (deleteMatch) {
     try {
-      return await (await import('../ai/lineEntryDelete.js')).lineDeleteSaved(user, { action: deleteMatch[1] === 'ลบ' ? 'ask' : deleteMatch[1] === 'ยืนยันลบ' ? 'yes' : 'no', groupId: deleteMatch[2], which: deleteMatch[3] });
+      return await (await import('../ai/lineEntryDelete.js')).lineDeleteSaved(user, { action: deleteMatch[1] === 'ไม่ลบ' ? 'no' : 'yes', groupId: deleteMatch[2], which: deleteMatch[3] });
     } catch {
       console.error('line-assistant: deleting pasted records failed');
       return { type: 'text', text: 'ลบไม่สำเร็จ ลองกดอีกครั้งนะครับ' };

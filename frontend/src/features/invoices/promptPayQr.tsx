@@ -63,37 +63,49 @@ export function PromptPayHintText({ issuer }: { issuer: Parameters<typeof prompt
  * enough to scan from a photo, the amount, who it pays and the bill number, so the client can pick it in their bank
  * app and still see what it pays. */
 export async function promptPayPicture(bill: { target: PromptPayTarget; amount: number }, words: { title: string; amount: string; payee: string; document: string }): Promise<Blob> {
-  const drawing = qrDrawing(promptPayPayload(bill.target, bill.amount));
+  // No margin inside the drawing: the QR fills its square exactly, so its edges line up with the rule and the text under it
+  // (owner, 2026-12-13: "ไม่ค่อยเต็ม เหมือนมันแค่ซูม"). The white around it is the quiet zone bank apps need (over 4 modules).
+  const drawing = qrDrawing(promptPayPayload(bill.target, bill.amount), 0);
   const font = '"IBM Plex Sans Thai", "Noto Sans Thai", sans-serif';
-  await Promise.all([`600 32px ${font}`, `700 64px ${font}`, `500 28px ${font}`].map(spec => document.fonts?.load(spec).catch(() => undefined)));
-  const width = 720, side = 600, left = (width - side) / 2, qrTop = 128;
-  const amountY = qrTop + side + 84, payeeY = amountY + 54, ruleY = payeeY + 36, documentY = ruleY + 52;
-  const height = documentY + 52;
+  await Promise.all([`600 32px ${font}`, `700 76px ${font}`, `500 28px ${font}`].map(spec => document.fonts?.load(spec).catch(() => undefined)));
+  const width = 720, pad = 60, side = width - pad * 2, qrTop = 132;
+  const amountY = qrTop + side + 104, payeeY = amountY + 56, ruleY = payeeY + 40, documentY = ruleY + 56;
+  const height = documentY + 56;
   const canvas = document.createElement('canvas');
   canvas.width = width; canvas.height = height;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('canvas');
   context.fillStyle = '#FFFFFF'; context.fillRect(0, 0, width, height);
+  context.textAlign = 'left'; context.textBaseline = 'alphabetic';
+  // Every line centred by measuring it, never with textAlign 'center' and a max width: Safari and LINE's browser drew those
+  // from the middle to the right edge, cutting off the amount and the payee (owner's screenshot, 2026-12-13). A line wider
+  // than the QR gets a smaller font instead.
+  const centred = (text: string, weight: number, size: number, y: number, color: string) => {
+    context.font = `${weight} ${size}px ${font}`;
+    const measured = context.measureText(text).width;
+    const fit = measured > side ? Math.floor(size * side / measured) : size;
+    context.font = `${weight} ${fit}px ${font}`;
+    context.fillStyle = color;
+    context.fillText(text, Math.round((width - context.measureText(text).width) / 2), y);
+  };
   // The mark and the title, centred as one line.
   context.font = `600 32px ${font}`;
   const markSide = 40, gap = 14;
   const titleWidth = context.measureText(words.title).width;
-  const lineLeft = (width - markSide - gap - titleWidth) / 2;
-  context.save(); context.translate(lineLeft, 46); context.scale(markSide / 1000, markSide / 1000);
+  const lineLeft = Math.round((width - markSide - gap - titleWidth) / 2);
+  context.save(); context.translate(lineLeft, 48); context.scale(markSide / 1000, markSide / 1000);
   context.fillStyle = ORANGE; context.fill(new Path2D(LOGO_MARK), 'evenodd'); context.restore();
-  context.fillStyle = INK; context.textAlign = 'left'; context.textBaseline = 'alphabetic';
-  context.fillText(words.title, lineLeft + markSide + gap, 78);
+  context.fillStyle = INK; context.fillText(words.title, lineLeft + markSide + gap, 80);
   // The QR, drawn from the same shapes as the SVG.
-  context.save(); context.translate(left, qrTop); context.scale(side / drawing.size, side / drawing.size);
+  context.save(); context.translate(pad, qrTop); context.scale(side / drawing.size, side / drawing.size);
   context.fillStyle = INK; context.fill(new Path2D(drawing.modules)); context.fill(new Path2D(drawing.eyes), 'evenodd');
   context.fillStyle = ORANGE; context.fill(new Path2D(drawing.badge));
   context.translate(drawing.mark.x, drawing.mark.y); context.scale(drawing.mark.scale, drawing.mark.scale);
   context.fillStyle = '#FFFFFF'; context.fill(new Path2D(LOGO_MARK), 'evenodd');
   context.restore();
-  context.textAlign = 'center';
-  context.fillStyle = INK; context.font = `700 64px ${font}`; context.fillText(words.amount, width / 2, amountY, width - 64);
-  context.fillStyle = '#57534E'; context.font = `500 28px ${font}`; context.fillText(words.payee, width / 2, payeeY, width - 64);
-  context.fillStyle = '#EEE9E3'; context.fillRect(left, ruleY, side, 2);
-  if (words.document) { context.fillStyle = '#78716C'; context.font = `500 26px ${font}`; context.fillText(words.document, width / 2, documentY, width - 64); }
+  centred(words.amount, 700, 76, amountY, INK);
+  centred(words.payee, 500, 28, payeeY, '#57534E');
+  context.fillStyle = '#EEE9E3'; context.fillRect(pad, ruleY, side, 2);
+  if (words.document) centred(words.document, 500, 26, documentY, '#78716C');
   return await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('png')), 'image/png'));
 }

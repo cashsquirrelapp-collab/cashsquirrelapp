@@ -886,6 +886,8 @@ export type ConfirmResult = { status: 'applied'; kind: Proposal['kind']; jobId?:
   clientLink?: { url: string; intro: string; kind: DocumentLinkKind };
   /** The saved job's or expense's name, so LINE's "แก้ไขงานแล้ว" card says which one (owner, 2026-11-15). */
   name?: string;
+  /** Confirmed with `sheet: false`: the row still to write in the sheet. */
+  sheetLater?: { kind: 'job' | 'expense'; record: Record<string, unknown> };
   /** Its client, so a name such as "คลิปที่ 1" still says which project. */
   client?: string;
   /** A job's LINE reminder as saved (Bangkok day and time). */
@@ -939,7 +941,9 @@ const JOB_REMINDER_ROWS = new Set(['งาน', 'ลูกค้า', 'วัน
 const isReminderOnlyEdit = (card: Extract<AssistantCard, { kind: 'confirm' }>, kind: Proposal['kind'] | undefined) =>
   kind === 'edit_job' && card.changes.some(row => row.label === 'เตือนใน LINE') && card.changes.every(row => JOB_REMINDER_ROWS.has(row.label));
 
-export async function confirmProposal(db: AssistantDb, userId: string, proposalId: string, options: { channel?: 'app' | 'line' } = {}): Promise<ConfirmResult> {
+/** `sheet: false`: the sheet row is not written here; the result hands back what to write (`sheetLater`), so many pasted
+ *  records go into the sheet in one go afterwards (entrySave.ts) instead of one slow write each. */
+export async function confirmProposal(db: AssistantDb, userId: string, proposalId: string, options: { channel?: 'app' | 'line'; sheet?: boolean } = {}): Promise<ConfirmResult> {
   const proposal = await db.claimProposal(userId, proposalId);
   if (!proposal) throw new HttpError(409, 'รายการนี้ยืนยันไปแล้วหรือหมดเวลา กรุณาขอให้เลขาเตรียมใหม่', 'ai_proposal_gone');
   if (proposal.userId !== userId) throw new HttpError(403, 'ข้อมูลบัญชีไม่ตรงกับผู้ใช้งาน', 'ai_account_mismatch');
@@ -976,7 +980,8 @@ export async function confirmProposal(db: AssistantDb, userId: string, proposalI
   const target = proposalTarget(proposal.kind);
   // The customer's sheet too (owner, 2026-11-12: "ลงชีต + ในแอปด้วย"): saved in the app already, so the sheet never costs it.
   const rowKind = proposal.kind === 'add_job' ? 'job' as const : proposal.kind === 'add_expense' ? 'expense' as const : null;
-  const sheet = rowKind && proposal.record && db.writeSheet ? await db.writeSheet(userId, proposalId, rowKind, proposal.record).catch(() => null) : null;
+  const later = options.sheet === false && rowKind && proposal.record ? { sheetLater: { kind: rowKind, record: proposal.record } } : {};
+  const sheet = rowKind && proposal.record && db.writeSheet && options.sheet !== false ? await db.writeSheet(userId, proposalId, rowKind, proposal.record).catch(() => null) : null;
   if (sheetRow && db.deleteSheetRows) await db.deleteSheetRows(userId, [sheetRow]).catch(() => null);
   if (proposal.kind === 'delete_expense' && db.dropExpenseSlips) await db.dropExpenseSlips(userId, proposal.jobId).catch(() => 0);
   // A category or job type of เลขา's own on the card (owner, 2026-12-10: "มึงสามารถสร้างหมวดหมู่ขึ้นมาได้เอง"): the account keeps it.
@@ -1001,7 +1006,7 @@ export async function confirmProposal(db: AssistantDb, userId: string, proposalI
     ...(typeof proposal.record?.client === 'string' && proposal.record.client.trim() ? { client: proposal.record.client.trim().slice(0, 120) } : {}),
   };
   const appointmentName = appointment ? proposal.changes.find(change => change.label === 'นัด')?.value : undefined;
-  const withSheet = { ...(sheet ? { sheet } : {}), ...named, ...(appointment ? { title: proposal.title, ...(appointmentName ? { name: appointmentName } : {}) } : {}) };
+  const withSheet = { ...(sheet ? { sheet } : {}), ...later, ...named, ...(appointment ? { title: proposal.title, ...(appointmentName ? { name: appointmentName } : {}) } : {}) };
   // The job's LINE reminder as saved, so LINE's done card says when it comes (owner, 2026-12-13).
   const reminderAt = proposal.record?.remindAt, reminderTime = proposal.record?.remindTime;
   // Only a new job, or an edit that set or moved the reminder, shows it again (owner, 2026-12-13: the capsule under เพิ่มงานแล้ว).

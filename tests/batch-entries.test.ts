@@ -223,7 +223,7 @@ test('LINE: the owner\'s paste is saved at once as one card: tags, categories, s
   assert.ok(Buffer.byteLength(card) < 30_000, 'under LINE\'s size limit');
 });
 
-test('LINE: 🗑 and ลบทั้งหมด on the saved card ask first, then remove only what this paste made', async () => {
+test('LINE: 🗑 and ลบทั้งหมด delete at once, from the app and the sheet, only what this paste made', async () => {
   const { lineEntryTurn } = await import('../backend/src/ai/lineBridge');
   const { lineDeleteSaved } = await import('../backend/src/ai/lineEntryDelete');
   const groups: { id: string; group: { cards: unknown[]; files: number } }[] = [];
@@ -231,7 +231,7 @@ test('LINE: 🗑 and ลบทั้งหมด on the saved card ask first, th
   let n = 0;
   const turn = (await lineEntryTurn(userWith(), 'ค่าวิน 40\nค่าผ้า 50\nรับเงินค่าตัดต่อ 5000', { db, now: NOW, guess: async () => null,
     saveGroup: async (_user: string, id: string, group: { cards: unknown[]; files: number }) => { groups.push({ id, group }); },
-    confirm: async () => { n += 1; return n === 3 ? { kind: 'record_payment', jobId: 'old-job', path: '/jobs' } : { kind: 'add_expense', recordId: `e${n}`, path: `/incomeExpense?expense=e${n}` }; } }))!;
+    confirm: async () => { n += 1; return n === 3 ? { kind: 'record_payment', jobId: 'old-job', path: '/jobs' } : { kind: 'add_expense', recordId: `e${n}`, path: `/incomeExpense?expense=e${n}`, sheetRow: { fileId: 'f1', tab: 'รายจ่าย', row: 40 + n } }; } }))!;
   const card = JSON.stringify(turn.messages[1]);
   assert.equal(groups.length, 1);
   const { id, group } = groups[0];
@@ -240,21 +240,41 @@ test('LINE: 🗑 and ลบทั้งหมด on the saved card ask first, th
   assert.ok(card.includes(`"data":"ai:del:${id}:0"`));
   assert.ok(card.includes(`"data":"ai:del:${id}:all"`));
   const owner = { ...userWith(), notif_settings: { [`lineCardGroup:${id}`]: { ...group, at: NOW.toISOString() } } } as never;
-  const ask = JSON.stringify(await lineDeleteSaved(owner, { action: 'ask', groupId: id, which: 'all' }, { now: NOW }));
-  assert.match(ask, /ลบแล้วกู้คืนไม่ได้/);
-  assert.ok(ask.includes(`"data":"ai:delyes:${id}:all"`) && ask.includes(`"data":"ai:delno:${id}:all"`));
   assert.match(JSON.stringify(await lineDeleteSaved(owner, { action: 'no', groupId: id, which: '1' }, { now: NOW })), /ไม่ได้ลบครับ ค่าผ้า ยังอยู่/);
   const asked: string[] = [];
   const account = { ...userWith(), expenses: [{ id: 'e1', name: 'ค่าวิน', amount: 40, category: 'ค่าเดินทาง/น้ำมัน', date: '2026-11-15' }, { id: 'e2', name: 'ค่าผ้า', amount: 50, category: 'อื่นๆ', date: '2026-11-15' }] };
   let dropped = '';
+  const sheetRows: unknown[] = [];
   const { proposalVersionKey } = await import('../backend/src/ai/proposals');
   const versions = { [proposalVersionKey('delete_expense', 'e1')]: 1, [proposalVersionKey('delete_expense', 'e2')]: 1 };
   const done = JSON.stringify(await lineDeleteSaved(owner, { action: 'yes', groupId: id, which: 'all' }, { now: NOW,
     db: { loadAccount: async () => ({ user: account, versions, absentRecords: [] }), saveProposal: async (proposal: { kind: string; jobId: string }) => { asked.push(`${proposal.kind}:${proposal.jobId}`); } } as never,
-    saveMany: async ids => new Map(ids.map(item => [item, { kind: 'delete_expense' }])), drop: async (_user, groupId) => { dropped = groupId; } }));
+    saveMany: async ids => new Map(ids.map(item => [item, { kind: 'delete_expense' }])), drop: async (_user, groupId) => { dropped = groupId; },
+    deleteRows: async (_user, rows) => { sheetRows.push(...rows); return { deleted: rows.length }; } }));
   assert.deepEqual(asked, ['delete_expense:e1', 'delete_expense:e2'], 'through เลขา\'s own delete cards');
   assert.match(done, /ลบแล้ว 2 รายการ/);
+  assert.deepEqual(sheetRows, [{ kind: 'expense', fileId: 'f1', tab: 'รายจ่าย', row: 41, name: 'ค่าวิน', amount: 40 }, { kind: 'expense', fileId: 'f1', tab: 'รายจ่าย', row: 42, name: 'ค่าผ้า', amount: 50 }], 'their sheet rows go too');
+  assert.match(done, /ลบออกจากแอปและชีตแล้ว \(2 แถว\)/);
   assert.equal(dropped, id, 'nothing left to delete: the card\'s records are forgotten');
+});
+
+test('one run saves five without a sheet write each, then writes their rows in one go', async () => {
+  const { writeRoundToSheet } = await import('../backend/src/ai/entrySave');
+  const writes: [string, number][] = [];
+  const saved = [
+    { id: 'a', done: { kind: 'add_expense', sheetLater: { kind: 'expense' as const, record: { name: 'ข้าว' } } } },
+    { id: 'b', done: { kind: 'add_job', sheetLater: { kind: 'job' as const, record: { name: 'ตัดต่อ' } } } },
+    { id: 'c', done: { kind: 'add_expense', sheetLater: { kind: 'expense' as const, record: { name: 'กาแฟ' } } } },
+  ];
+  await writeRoundToSheet(USER, saved, { on: async () => true,
+    write: async (_user, kind, records) => { writes.push([kind, records.length]); return { status: 'written', fileId: 'f', tab: kind === 'job' ? 'งาน' : 'รายจ่าย', rows: records.map((_, at) => 10 + at) }; } });
+  assert.deepEqual(writes, [['expense', 2], ['job', 1]], 'one write per kind');
+  assert.deepEqual(saved.map(item => item.done), [
+    { kind: 'add_expense', sheetRow: { fileId: 'f', tab: 'รายจ่าย', row: 10 } }, { kind: 'add_job', sheetRow: { fileId: 'f', tab: 'งาน', row: 10 } },
+    { kind: 'add_expense', sheetRow: { fileId: 'f', tab: 'รายจ่าย', row: 11 } }]);
+  const off = [{ id: 'd', done: { kind: 'add_expense', sheetLater: { kind: 'expense' as const, record: {} } } }];
+  await writeRoundToSheet(USER, off, { on: async () => false, write: async () => { throw new Error('not without the sheet on'); } });
+  assert.deepEqual(off[0].done, { kind: 'add_expense' });
 });
 
 test('LINE webhook: 🗑, ลบทั้งหมด, ลบ and ไม่ลบ reach เลขา as commands', async () => {
@@ -277,7 +297,7 @@ test('pasted records are saved in runs of their own, each going on from where th
   try {
     const { saveEntries } = await import('../backend/src/ai/entrySave');
     const done = await saveEntries(['a', 'b', 'c', 'd', 'e'], { userId: USER, channel: 'line', confirm: async () => { throw new Error('not here'); } });
-    assert.deepEqual(sent, [['a', 'b', 'c', 'd', 'e'], ['c', 'd', 'e'], ['e']]);
+    assert.deepEqual(sent, [['a', 'b', 'c', 'd', 'e'], ['c', 'd', 'e'], ['e']], 'five at most a run, each going on from where the last stopped');
     assert.deepEqual([...done.keys()], ['a', 'c', 'd', 'e'], 'b failed: its card stays');
   } finally {
     delete (globalThis as { __krarokSelf?: unknown }).__krarokSelf;

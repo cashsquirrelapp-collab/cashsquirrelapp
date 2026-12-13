@@ -98,7 +98,7 @@ export type AssistantCard =
       /** Where the saved record opens in the app (a saved job opens in its form). */
       path?: string;
       /** Saved at once (money in or out, autoSave.ts): what was saved, for LINE's done card and its short history. */
-      saved?: { kind: string; name?: string; client?: string; ref?: string | null };
+      saved?: { kind: string; name?: string; client?: string; ref?: string | null; sheetRow?: { fileId: string; tab: string; row: number } };
       /** An appointment's card (appointmentTools.ts): the appointment as it will be saved, for LINE's reminder card
        * (lineAppointmentCard.ts) once it is saved at once. */
       appointment?: AppointmentCardInfo;

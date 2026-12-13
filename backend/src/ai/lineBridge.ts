@@ -297,7 +297,7 @@ export async function lineEntryTurn(user: UserRow, text: string, deps: { db?: As
     const saved = byId.get(item.proposalId!)!.saved;
     const id = /^(expense|job)_id=([\w-]{1,128})$/.exec(saved?.ref ?? '');
     const table = saved?.kind === 'add_expense' ? 'expense' : saved?.kind === 'add_job' ? 'job' : null;
-    return id && table && id[1] === table ? [{ kind: 'saved_record', table, id: id[2], name: saved?.name || item.entry.name, amount: item.entry.amount!, at }] : [];
+    return id && table && id[1] === table ? [{ kind: 'saved_record', table, id: id[2], name: saved?.name || item.entry.name, amount: item.entry.amount!, at, ...(saved?.sheetRow ? { sheetRow: saved.sheetRow } : {}) }] : [];
   });
   const deleteGroup = `g${randomBytes(12).toString('hex')}`;
   const kept = refs.length ? await (deps.saveGroup ?? saveCardGroup)(user.user_id, deleteGroup, { cards: refs, files: 0 }).then(() => true, () => false) : false;

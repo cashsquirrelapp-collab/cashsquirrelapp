@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { withGuard, HttpError } from '../http/guard.js';
 import { countCalls } from '../security/callCount.js';
-import { saveHere } from '../ai/entrySave.js';
+import { saveHere, writeRoundToSheet, ROUND_SIZE, type EntryDone } from '../ai/entrySave.js';
+import { saveAppRecords } from '../services/sheetWrite.js';
 import { confirmProposal } from '../ai/service.js';
 import { supabaseAssistantDb } from '../ai/supabaseDb.js';
 
@@ -10,7 +11,7 @@ import { supabaseAssistantDb } from '../ai/supabaseDb.js';
 const bodySchema = z.object({
   userId: z.string().uuid(),
   channel: z.enum(['app', 'line']),
-  ids: z.array(z.string().min(1).max(200)).min(1).max(40),
+  ids: z.array(z.string().min(1).max(200)).min(1).max(ROUND_SIZE),
 });
 
 export default withGuard(async (req, res) => {
@@ -20,5 +21,10 @@ export default withGuard(async (req, res) => {
   const parsed = bodySchema.safeParse(req.body);
   if (!parsed.success) throw new HttpError(400, 'Invalid body');
   const { userId, channel, ids } = parsed.data;
-  res.json(await countCalls(`entry-save ${ids.length}`, () => saveHere(ids, id => confirmProposal(supabaseAssistantDb, userId, id, { channel }))));
+  // Saved without a sheet write each, then their rows written in one go (entrySave.ts writeRoundToSheet).
+  res.json(await countCalls(`entry-save ${ids.length}`, async () => {
+    const round = await saveHere(ids, async id => (await confirmProposal(supabaseAssistantDb, userId, id, { channel, sheet: false })) as EntryDone);
+    await writeRoundToSheet(userId, round.saved, { on: async () => Boolean(await supabaseAssistantDb.labOn?.(userId, 'sheetWrite')), write: saveAppRecords });
+    return round;
+  }));
 });

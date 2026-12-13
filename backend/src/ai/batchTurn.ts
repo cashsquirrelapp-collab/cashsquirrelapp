@@ -166,7 +166,7 @@ export async function entryTurn(input: {
     if (!one) continue;
     card.status = 'applied';
     if (one.path) card.path = one.path;
-    card.saved = { kind: one.kind, ...(one.name ? { name: one.name } : {}), ...(one.client ? { client: one.client } : {}), ref: recordRef(one) };
+    card.saved = { kind: one.kind, ...(one.name ? { name: one.name } : {}), ...(one.client ? { client: one.client } : {}), ref: recordRef(one), ...(one.sheetRow ? { sheetRow: one.sheetRow } : {}) };
     const item = prepared.find(row => row.proposalId === card.id);
     if (item) item.saved = true;
     saved.push(card);
