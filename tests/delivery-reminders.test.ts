@@ -13,7 +13,7 @@ after(() => { if (previousAppUrl === undefined) delete process.env.APP_URL; else
 const now = new Date('2026-11-16T01:00:00Z'); // 08:00 in Bangkok
 const job = (id: string, over: Partial<JobRow>): JobRow => ({ id, name: `งาน ${id}`, client: `ลูกค้า ${id}`, status: 'pending', pending: 5000, payDate: null, value: 5000, ...over });
 
-test('which work is due: still being worked on, late up to 7 days, today or within 2 days; most urgent first', () => {
+test('which work is due: still being worked on, late up to 7 days or today, never days ahead (owner, 2026-12-13); most urgent first', () => {
   const jobs = [
     job('soon', { isPosted: false, postDate: '2026-11-18' }),
     job('today', { isPosted: false, postDate: '2026-11-16' }),
@@ -26,7 +26,7 @@ test('which work is due: still being worked on, late up to 7 days, today or with
     job('bad-date', { isPosted: false, postDate: '2026-02-30' }),
   ];
   const due = findDeliveriesDue(jobs, now);
-  assert.deepEqual(due.map(d => [d.id, d.diffDays]), [['late', -3], ['today', 0], ['soon', 2]]);
+  assert.deepEqual(due.map(d => [d.id, d.diffDays]), [['late', -3], ['today', 0]]);
   assert.deepEqual(due[0], { id: 'late', name: 'งาน late', client: 'ลูกค้า late', value: 5000, postDate: '2026-11-13', diffDays: -3 });
   assert.equal(DELIVERY_LATE_DAYS, 7);
   assert.deepEqual(findDeliveriesDue([job('edge', { isPosted: false, postDate: '2026-11-09' })], now).map(d => d.diffDays), [-7]);
@@ -48,8 +48,10 @@ test('the LINE messages: one per job from เลขา (owner: "ส่งมา�
   const words = (messages: { type: string; altText?: string; text?: string }[]) => messages.map(message => message.altText ?? message.text);
   const at = (postDate: string, over: Partial<JobRow> = {}) => findDeliveriesDue([job('x', { isPosted: false, postDate, name: 'ถ่ายภาพเมนูใหม่', client: 'ร้านตัวอย่าง', ...over })], now);
   assert.deepEqual(words(say(at('2026-11-16'), 'ปาร์ค')), ['คุณปาร์ค วันนี้ต้องส่ง ถ่ายภาพเมนูใหม่ ให้ร้านตัวอย่าง นะครับ']);
-  assert.deepEqual(words(say(at('2026-11-17'))), ['พรุ่งนี้ต้องส่ง ถ่ายภาพเมนูใหม่ ให้ร้านตัวอย่าง นะครับ']);
-  assert.deepEqual(words(say(at('2026-11-18', { client: '' }), '  ')), ['อีก 2 วันต้องส่ง ถ่ายภาพเมนูใหม่ นะครับ']);
+  // Owner, 2026-12-13: "ให้แจ้งเตือนวันนั้นเลย ก็คือวันที่เป็นเดดไลน์": nothing the days before.
+  assert.deepEqual(words(say(at('2026-11-17'))), []);
+  assert.deepEqual(words(say(at('2026-11-18', { client: '' }), '  ')), []);
+  assert.deepEqual(words(say(at('2026-11-16', { client: '' }), '  ')), ['วันนี้ต้องส่ง ถ่ายภาพเมนูใหม่ นะครับ']);
   assert.deepEqual(words(say(at('2026-11-14'), 'ปาร์ค')), ['คุณปาร์ค ถ่ายภาพเมนูใหม่ ให้ร้านตัวอย่าง เลยกำหนดส่งมา 2 วันแล้วนะครับ']);
   // The message itself: the words in a plain bubble, ส่งแล้ว (CI orange) and ยังไม่ส่ง as buttons for this job; no card.
   const [one] = say(at('2026-11-16'));
@@ -69,10 +71,9 @@ test('the LINE messages: one per job from เลขา (owner: "ส่งมา�
   assert.deepEqual(words(say(many, 'ปาร์ค')), [
     'คุณปาร์ค ตัดต่อคลิปรีวิว ให้ลูกค้า D เลยกำหนดส่งมา 1 วันแล้วนะครับ',
     'วันนี้ต้องส่ง ถ่ายภาพเมนูใหม่ ให้ลูกค้า E นะครับ',
-    'อีก 2 วันต้องส่ง ออกแบบโปสเตอร์ ให้ลูกค้า F นะครับ',
   ]);
   // A push holds 5 messages: past that, the last one counts the rest.
-  const seven = findDeliveriesDue(Array.from({ length: 7 }, (_, i) => job(`j${i}`, { isPosted: false, postDate: '2026-11-17', name: i === 0 ? 'ก'.repeat(80) : `งาน ${i}`, client: '' })), now);
+  const seven = findDeliveriesDue(Array.from({ length: 7 }, (_, i) => job(`j${i}`, { isPosted: false, postDate: '2026-11-16', name: i === 0 ? 'ก'.repeat(80) : `งาน ${i}`, client: '' })), now);
   const out = words(say(seven));
   assert.equal(out.length, 5);
   assert.equal(out[4], 'และยังมีงานที่ต้องส่งอีก 3 งาน ดูในแอปได้ครับ');
@@ -153,7 +154,7 @@ test('the email: work to deliver above the money due; a morning with only delive
   assert.ok(only.includes('ตัดต่อ &lt;คลิป&gt;'), 'names are escaped');
   assert.ok(!only.includes('OVERDUE CREDIT ALERT'));
   assert.equal(digestSubject([], deliveries), 'งานเลยกำหนดส่ง 1 งาน - Krarok');
-  assert.equal(digestSubject([], findDeliveriesDue([job('s', { isPosted: false, postDate: '2026-11-17' })], now)), 'งานที่ต้องส่งเร็ว ๆ นี้ 1 งาน - Krarok');
+  assert.equal(digestSubject([], findDeliveriesDue([job('s', { isPosted: false, postDate: '2026-11-16' })], now)), 'งานที่ต้องส่งวันนี้ 1 งาน - Krarok');
   const money = [{ ...job('pay', { payDate: '2026-11-15' }), diffDays: -1 }];
   const both = buildDigestHtml(money, deliveries);
   assert.ok(both.includes('OVERDUE CREDIT ALERT'));

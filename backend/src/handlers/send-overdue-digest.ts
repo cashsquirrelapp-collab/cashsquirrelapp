@@ -113,9 +113,9 @@ export function buildDigestHtml(jobs: JobWithDiff[], deliveries: DeliveryDue[] =
   const head = jobs.length
     ? `<span style="display:inline-block;background:#FEF2F2;color:#DC2626;font-size:11px;font-weight:bold;padding:4px 10px;border-radius:6px;">OVERDUE CREDIT ALERT</span>
     <h2 style="color:#E65F2B;margin:12px 0 4px;">🚨 สรุปดีลงานที่ต้องติดตามเครดิตเทอม</h2>
-    <p style="margin-top:0;">ระบบตรวจพบดีลงานที่เลยกำหนด ครบกำหนดวันนี้ หรือใกล้ครบกำหนดใน 1-2 วัน ลองติดต่อทวงถามลูกค้าล่วงหน้าได้เลยครับ</p>`
+    <p style="margin-top:0;">งานที่ครบกำหนดรับเงินวันนี้ หรือเลยกำหนดแล้ว ติดต่อตามเงินจากลูกค้าได้เลยครับ</p>`
     : `<h2 style="color:#E65F2B;margin:12px 0 4px;">📝 งานที่ต้องส่งลูกค้า</h2>
-    <p style="margin-top:0;">งานที่ยังไม่ได้ส่ง เลยกำหนด ส่งวันนี้ หรือใกล้ถึงวันส่งใน 1-2 วัน</p>`;
+    <p style="margin-top:0;">งานที่ยังไม่ได้ส่ง ที่ต้องส่งวันนี้ หรือเลยกำหนดส่งแล้ว</p>`;
 
   return `
   <div style="font-family:sans-serif;max-width:560px;margin:0 auto;color:#3D2314;">
@@ -146,9 +146,9 @@ function escapeHtml(s: string): string {
 export function digestSubject(jobs: JobWithDiff[], deliveries: DeliveryDue[] = []): string {
   const overdueCount = jobs.filter((j) => j.diffDays < 0).length;
   if (overdueCount > 0) return `สรุปงานค้างชำระเลยกำหนด ${overdueCount} รายการ - Krarok`;
-  if (jobs.length > 0) return `สรุปดีลงานที่ใกล้ครบกำหนดชำระเงิน ${jobs.length} รายการ - Krarok`;
+  if (jobs.length > 0) return `ครบกำหนดรับเงินวันนี้ ${jobs.length} รายการ - Krarok`;
   const late = deliveries.filter((d) => d.diffDays < 0).length;
-  return late > 0 ? `งานเลยกำหนดส่ง ${late} งาน - Krarok` : `งานที่ต้องส่งเร็ว ๆ นี้ ${deliveries.length} งาน - Krarok`;
+  return late > 0 ? `งานเลยกำหนดส่ง ${late} งาน - Krarok` : `งานที่ต้องส่งวันนี้ ${deliveries.length} งาน - Krarok`;
 }
 
 export async function sendDigestEmail(to: string, jobs: JobWithDiff[], deliveries: DeliveryDue[]): Promise<DeliveryOutcome> {

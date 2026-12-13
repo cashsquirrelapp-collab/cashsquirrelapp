@@ -85,11 +85,11 @@ test('the server only ever calls a browser maker\'s push service', async () => {
 
 const NOW = new Date('2026-12-10T02:05:00Z');
 const job = (extra: Partial<JobRow>): JobRow => ({ id: 'j', name: 'ตัดต่อคลิป', client: 'ร้านกาแฟ', status: 'รอจ่าย', pending: 0, payDate: null, ...extra });
-const JOBS = [job({ id: 'a', pending: 5000, dueDate: '2026-12-10' }), job({ id: 'b', isPosted: false, postDate: '2026-12-11' }), job({ id: 'c', pending: 900, dueDate: '2026-12-01' })];
+const JOBS = [job({ id: 'a', pending: 5000, dueDate: '2026-12-10' }), job({ id: 'b', isPosted: false, postDate: '2026-12-10' }), job({ id: 'c', pending: 900, dueDate: '2026-12-01' })];
 
 test('the notification says how many, never who or how much', () => {
   const message = morningPush(findJobsNeedingAttention(JOBS, NOW), findDeliveriesDue(JOBS, NOW), '2026-12-10')!;
-  assert.equal(message.body, 'ครบกำหนดรับเงินวันนี้ 1 รายการ · เลยกำหนดรับเงิน 1 รายการ · ใกล้ส่งงาน 1 งาน');
+  assert.equal(message.body, 'ส่งงานวันนี้ 1 งาน · ครบกำหนดรับเงินวันนี้ 1 รายการ · เลยกำหนดรับเงิน 1 รายการ');
   assert.doesNotMatch(JSON.stringify(message), /ร้านกาแฟ|ตัดต่อ|5,?000|900/);
   assert.equal(message.url, '/dashboard');
   assert.equal(morningPush([], [{ diffDays: 0 }], 'd')!.url, '/jobs');
@@ -100,9 +100,9 @@ test('one notification for each thing, saying who and how much, opening that job
   const messages = itemPushes(findJobsNeedingAttention(JOBS, NOW), findDeliveriesDue(JOBS, NOW), '2026-12-10');
   // the most urgent last, so it lies on top
   assert.deepEqual(messages.map(m => [m.title, m.body, m.url]).reverse(), [
+    ['ส่งงานวันนี้', 'ร้านกาแฟ · ตัดต่อคลิป', '/jobs?job=b'],
     ['ครบกำหนดรับเงินวันนี้', 'ร้านกาแฟ · ตัดต่อคลิป · ฿5,000', '/jobs?job=a'],
     ['เลยกำหนดรับเงิน 9 วัน', 'ร้านกาแฟ · ตัดต่อคลิป · ฿900', '/jobs?job=c'],
-    ['อีก 1 วันถึงกำหนดส่งงาน', 'ร้านกาแฟ · ตัดต่อคลิป', '/jobs?job=b'],
   ]);
   assert.equal(new Set(messages.map(m => m.tag)).size, 3);
   // an instalment opens its job

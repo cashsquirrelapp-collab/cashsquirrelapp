@@ -89,8 +89,7 @@ export const DELIVERY_LATE_DAYS = 7;
 
 /**
  * The work to deliver (owner, 2026-11-15: "แจ้งเตือนเดดไลน์ในการส่งงาน"): jobs still being worked on (isPosted false) whose
- * delivery date is within the next 2 days, today, or up to DELIVERY_LATE_DAYS late. The same 2-day window as money due,
- * so the 08:00 reminder tells both together. The latest delivery first, then today, then the coming days.
+ * delivery date is today or up to DELIVERY_LATE_DAYS late; never days ahead (owner, 2026-12-13). The latest delivery first.
  */
 export function findDeliveriesDue(jobs: JobRow[], now = new Date()): DeliveryDue[] {
   const today = todayInBangkok(now);
@@ -98,7 +97,9 @@ export function findDeliveriesDue(jobs: JobRow[], now = new Date()): DeliveryDue
     .flatMap((j) => {
       if (j.isPosted !== false || !j.postDate) return [];
       const diffDays = diffDaysFromToday(j.postDate, today);
-      if (!Number.isFinite(diffDays) || diffDays > 2 || diffDays < -DELIVERY_LATE_DAYS) return [];
+      // Owner, 2026-12-13: what nobody asked to hear about days ahead is reminded on its deadline ("ให้แจ้งเตือนวันนั้นเลย
+      // ก็คือวันที่เป็นเดดไลน์"); a reminder the person set for an earlier day is their own job reminder.
+      if (!Number.isFinite(diffDays) || diffDays > 0 || diffDays < -DELIVERY_LATE_DAYS) return [];
       // Its own timed reminder to deliver today (shared/jobReminders.ts, 09:00 by default) says it then: not twice.
       const timed = j as { remindAt?: string | null; remindTime?: string | null; remindKind?: string | null };
       if (diffDays === 0 && timed.remindKind === 'deliver' && timed.remindTime && timed.remindAt?.slice(0, 10) === today) return [];
