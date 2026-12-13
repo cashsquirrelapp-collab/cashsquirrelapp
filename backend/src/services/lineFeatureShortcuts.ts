@@ -76,7 +76,8 @@ const message = (label: string, text: string) => ({ type: 'action' as const, act
 
 /** What ตั้งแจ้งเตือน answers, by rules (no model): what to say next. Kept in the chat history, so the next message ("พรุ่งนี้
  *  10 โมง ประชุมลูกค้า") goes to the route that saves it (routingPolicy.ts, a question about something to save). */
-export const REMINDER_ASK_TEXT = 'จะให้เลขาเตือนเรื่องอะไร วันไหน กี่โมงครับ พิมพ์บอกได้เลย เช่น “พรุ่งนี้ 10 โมง ประชุมลูกค้า” ถ้าไม่บอกเวลา เลขาตั้ง 10:00 น. ไว้ก่อน';
+// Short, the way a person types (owner, 2026-12-13: "พิมพ์ให้สั้นลง ... ไม่ต้องตัวอย่าง ... คนขี้เกียจอ่าน").
+export const REMINDER_ASK_TEXT = 'จะให้เลขาเตือนเรื่องอะไร วันไหน กี่โมงดีครับ พิมพ์บอกมาได้เลยนะครับ';
 export const isLineReminderShortcut = (text: string) => commandOf(text) === 'reminder';
 
 export function isLineFeatureShortcut(text: string): boolean {

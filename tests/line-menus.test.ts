@@ -244,4 +244,6 @@ test('the ตั้งแจ้งเตือน tile asks what, when and what 
   assert.equal(isLineReminderShortcut('ตั้งเตือน'), true);
   assert.equal(isLineReminderShortcut('แจ้งเตือนกูด้วย'), false, 'a sentence still goes to เลขา');
   assert.match(REMINDER_ASK_TEXT, /เรื่องอะไร วันไหน กี่โมง/);
+  assert.doesNotMatch(REMINDER_ASK_TEXT, /เช่น|“/, 'no example: short, like a person types (owner, 2026-12-13)');
+  assert.ok(REMINDER_ASK_TEXT.length <= 70);
 });
