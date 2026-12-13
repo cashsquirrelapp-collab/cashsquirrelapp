@@ -83,6 +83,8 @@ export default function JobReminderField({ date, time, onDate, onTime, kind, not
     : 'border-brand-border bg-brand-white text-brand-text hover:bg-brand-faint dark:bg-neutral-950'}`;
 
   const left = limit === null ? null : remindersLeft(limit, usedThisMonth, Boolean(date && REMIND_TIME_PATTERN.test(time)));
+  const countsThisReminder = Boolean(date && REMIND_TIME_PATTERN.test(time));
+  const used = usedThisMonth + (countsThisReminder ? 1 : 0);
   const otherMonth = Boolean(date) && date.slice(0, 7) !== today.slice(0, 7);
   const label = 'mb-1 block text-xs text-brand-muted';
 
@@ -95,12 +97,12 @@ export default function JobReminderField({ date, time, onDate, onTime, kind, not
         </div>
         <div id="job-form-remind-quota" className={`shrink-0 rounded-[10px] border px-3 py-1.5 text-right ${left === 0
           ? 'border-[#F2B8B8] bg-[#FFF1F1] dark:border-rose-400/40 dark:bg-rose-500/10' : 'border-brand-border bg-brand-faint'}`}>
-          <p className="whitespace-nowrap text-[11px] leading-4 text-brand-muted">{otherMonth ? tr("เหลือโควต้าเดือนที่เตือน") : tr("เหลือโควต้าเดือนนี้")}</p>
+          <p className="whitespace-nowrap text-[11px] leading-4 text-brand-muted">{otherMonth ? tr("ใช้ไปแล้วในเดือนที่เตือน") : tr("ใช้ไปแล้วเดือนนี้")}</p>
           {left === null ? (
             <p className="whitespace-nowrap text-[15px] font-semibold leading-6 text-brand-text">{tr("ไม่จำกัด")}</p>
           ) : (
             <p className={`whitespace-nowrap text-[15px] font-semibold leading-6 tabular-nums ${left === 0 ? 'text-[#C43A3A] dark:text-rose-300' : 'text-brand-text'}`}>
-              {tr("{0}/{1} ครั้ง", left, limit ?? 0)}</p>
+              {tr("{0}/{1} ครั้ง", used, limit ?? 0)}</p>
           )}
         </div>
       </div>
