@@ -9,18 +9,17 @@ process.env.APP_URL ??= 'https://krarok.example.test';
 test('the intro and the samples (the 08:00 push as one message per job), in three pushes, each card within LINE’s size limit', async () => {
   const { buildLineSampleCards, LINE_SAMPLE_INTRO } = await import('../backend/src/services/lineSampleCards.js');
   const messages = await buildLineSampleCards(new Date('2026-11-04T01:00:00Z'));
-  assert.equal(messages.length, 12); // the intro, the welcome, 5 morning messages, the payment reply, 3 cards and เลขาทักก่อน
-  assert.match((messages[11] as { text: string }).text, /ไก่โห่/);
+  assert.equal(messages.length, 11); // the intro, the welcome, 4 morning messages (money as one card), the payment reply, 3 cards and เลขาทักก่อน
+  assert.match((messages[10] as { text: string }).text, /ไก่โห่/);
   assert.deepEqual(messages[0], { type: 'text', text: LINE_SAMPLE_INTRO });
-  assert.deepEqual(messages.slice(2, 7).map(message => (message as { altText: string }).altText.split('\n')[0]), [
+  assert.deepEqual(messages.slice(2, 6).map(message => (message as { altText: string }).altText.split('\n')[0]), [
     'คุณปาร์ค ตัดต่อคลิปรีวิว ร้านตัวอย่าง ให้ลูกค้าตัวอย่าง D เลยกำหนดส่งมา 1 วันแล้วนะครับ',
     'วันนี้ต้องส่ง ถ่ายภาพเมนูใหม่ ให้ลูกค้าตัวอย่าง E นะครับ',
-    'เงินเลยกำหนด 1 รายการ รวม ฿4,500',
-    'วันนี้ครบกำหนดรับเงิน ออกแบบโลโก้ ร้านตัวอย่าง จากลูกค้าตัวอย่าง B ฿9,700 นะครับ',
+    'เงินที่ต้องตาม 2 รายการ รวม ฿14,200',
     'เลขาชวนดูครับ งานส่งแล้ว 1 งาน ยังไม่ได้ออกใบแจ้งหนี้',
   ]);
   assert.ok(JSON.stringify(messages).includes('"data":"deliver:done:demo-late"'), 'ส่งแล้ว on the sample, which only answers that it is a sample');
-  for (const message of messages.slice(1, 11)) {
+  for (const message of messages.slice(1, 10)) {
     assert.equal(message.type, 'flex');
     assert.ok(Buffer.byteLength(JSON.stringify(message)) < 30_000, 'LINE refuses a bubble over 30 KB');
   }

@@ -7,7 +7,7 @@ import { supabaseAdmin } from '../config/supabase.js';
 import { sendGmailEmailOutcome } from '../services/gmail.js';
 import { sendLineMessagesToEmailOutcome } from '../services/line.js';
 import { attemptDelivery, notificationOutcomeCounts, recordChannelOutcome, type DeliveryOutcome } from '../services/notificationOutcome.js';
-import { buildMorningMessages, findDeliveriesDue, findJobsNeedingAttention, todayInBangkok, type DeliveryDue, type JobRow, type JobWithDiff } from '../services/lineReminders.js';
+import { buildMorningMessages, findDeliveriesDue, findJobsNeedingAttention, paymentsToRemind, todayInBangkok, type DeliveryDue, type JobRow, type JobWithDiff } from '../services/lineReminders.js';
 import { deliveryReminderOn } from '../../../shared/notifDefaults.js';
 import { deliveryAtMorning } from '../../../shared/deliveryTime.js';
 import { remindersAllowed } from '../services/reminderPlan.js';
@@ -251,7 +251,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (account.error) throw account.error;
         if (account.data.user?.app_metadata?.account_paused === true) { skipped += 1; continue; }
         const jobs: JobRow[] = row.jobs || [];
-        const attentionJobs = digestEnabled ? findJobsNeedingAttention(jobs) : [];
+        const attentionJobs = digestEnabled ? paymentsToRemind(findJobsNeedingAttention(jobs)) : [];
         const deliveries = deliveriesEnabled ? findDeliveriesDue(jobs) : [];
         // What เลขา noticed besides money due (owner, 2026-11-02): LINE only, each thing at most once a week. A rule that
         // fails to compute never stops the reminder itself.

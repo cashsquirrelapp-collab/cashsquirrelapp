@@ -106,3 +106,9 @@ export function findDeliveriesDue(jobs: JobRow[], now = new Date()): DeliveryDue
     })
     .sort((a, b) => a.diffDays - b.diffDays || a.name.localeCompare(b.name, 'th'));
 }
+
+/** Money reminded without being asked (08:00 LINE and email, phone notifications): due today or late, never days ahead
+ *  (owner, 2026-12-13: "อย่าให้แจ้งเตือนก่อนล่วงหน้า ... เปลี่ยนให้ไปตั้งวันที่ต้องชำระ"). Asking เลขา still shows what is coming. */
+export function paymentsToRemind<T extends { diffDays: number }>(jobs: T[]): T[] {
+  return jobs.filter(job => job.diffDays <= 0);
+}

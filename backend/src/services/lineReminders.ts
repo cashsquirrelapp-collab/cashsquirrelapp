@@ -37,8 +37,8 @@ function dueButtons(job: JobWithDiff) {
   };
 }
 
-export { findDeliveriesDue, findJobsNeedingAttention, todayInBangkok, type DeliveryDue, type JobRow, type JobWithDiff } from '../../../shared/dueJobs.js';
-import { findJobsNeedingAttention, todayInBangkok, type DeliveryDue, type JobRow, type JobWithDiff } from '../../../shared/dueJobs.js';
+export { findDeliveriesDue, findJobsNeedingAttention, paymentsToRemind, todayInBangkok, type DeliveryDue, type JobRow, type JobWithDiff } from '../../../shared/dueJobs.js';
+import { findJobsNeedingAttention, paymentsToRemind, todayInBangkok, type DeliveryDue, type JobRow, type JobWithDiff } from '../../../shared/dueJobs.js';
 
 /** LINE takes 5 messages in one push and counts the push once: the morning never needs more than one. */
 const PUSH_LIMIT = 5;
@@ -114,47 +114,56 @@ function insightBubble(insight: MorningInsight): LineMessage {
   ] } : null);
 }
 
-const MAX_CARD_ROWS = 3;
+const MAX_CARD_ROWS = 5;
 function shortDate(date: string): string {
   return new Date(date + 'T00:00:00Z').toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'Asia/Bangkok' });
 }
 
 /**
- * เงินเลยกำหนด as one card (owner, 2026-11-15, choice 2 of 3: "เลยกำหนดเป็นการ์ด"): the total late on the coloured band,
- * the jobs most late first with ได้รับแล้ว / ยังไม่ได้ / ได้ไม่ครบ under each, up to 3 shown and the rest counted.
+ * เงินที่ต้องตามวันนี้ as one card. Owner, 2026-11-15 ("เลยกำหนดเป็นการ์ด") for the money already late; 2026-12-13 ("ถ้ามันจะเยอะ
+ * ... ทำเป็นการ์ดมาเลย แบบว่า 1234"): money due today joins the same card when there is more than one thing to chase, numbered
+ * 1, 2, 3 … across both groups (due today first, then the most late), ได้รับแล้ว / ยังไม่ได้ / ได้ไม่ครบ under each, up to 5
+ * shown and the rest counted. Money not due yet is never here (paymentsToRemind).
  */
 export function buildOverdueCard(jobs: JobWithDiff[], options: { test?: boolean; now?: Date; buttons?: boolean } = {}): LineMessage {
-  const late = [...jobs].filter(job => job.diffDays < 0).sort((a, b) => a.diffDays - b.diffDays || (a.dueDate || a.payDate || '').localeCompare(b.dueDate || b.payDate || ''));
-  const shown = late.slice(0, MAX_CARD_ROWS);
-  const total = late.reduce((sum, job) => sum + job.pending, 0);
+  const byDate = (a: JobWithDiff, b: JobWithDiff) => (a.dueDate || a.payDate || '').localeCompare(b.dueDate || b.payDate || '');
+  const today = jobs.filter(job => job.diffDays === 0).sort(byDate);
+  const late = jobs.filter(job => job.diffDays < 0).sort((a, b) => a.diffDays - b.diffDays || byDate(a, b));
+  const all = [...today, ...late];
+  const total = all.reduce((sum, job) => sum + job.pending, 0);
   let hasButtons = false;
-  const rows = shown.map(job => {
-    const date = job.dueDate || job.payDate;
-    const row = lineJobItem({
-      name: job.name, client: job.client, amount: `฿ ${job.pending.toLocaleString('th-TH')}`,
-      meta: `${date ? `กำหนด ${shortDate(date)} · ` : ''}เลย ${-job.diffDays} วัน`, metaColor: C.negative,
+  let number = 0;
+  const section = (list: JobWithDiff[], heading: string, color: string, meta: (job: JobWithDiff) => string) => {
+    const shown = list.slice(0, Math.max(0, MAX_CARD_ROWS - number));
+    if (!shown.length) return null;
+    const rows = shown.map(job => {
+      number += 1;
+      const row = lineJobItem({ name: `${number}. ${job.name || 'งาน'}`, client: job.client, amount: `฿ ${job.pending.toLocaleString('th-TH')}`, meta: meta(job), metaColor: color });
+      const buttons = options.buttons !== false ? dueButtons(job) : null;
+      if (buttons) hasButtons = true;
+      return buttons ? { type: 'box', layout: 'vertical', margin: 'md', contents: [{ ...row, margin: 'none' }, buttons] } : { ...row, margin: 'md' };
     });
-    const buttons = options.buttons !== false ? dueButtons(job) : null;
-    if (buttons) hasButtons = true;
-    return buttons ? { type: 'box', layout: 'vertical', margin: 'md', contents: [{ ...row, margin: 'none' }, buttons] } : { ...row, margin: 'md' };
-  });
-  const body: any[] = [{
-    type: 'box', layout: 'vertical', margin: 'md', contents: [
+    return { type: 'box', layout: 'vertical', margin: 'lg', contents: [
       { type: 'box', layout: 'horizontal', spacing: 'sm', alignItems: 'center', contents: [
-        { type: 'box', layout: 'vertical', width: '8px', height: '8px', cornerRadius: '4px', backgroundColor: C.negative, flex: 0, contents: [] },
-        { type: 'text', text: `เลยกำหนด · ${late.length} รายการ`, size: 'xs', weight: 'bold', color: C.negative, wrap: true, flex: 1 },
+        { type: 'box', layout: 'vertical', width: '8px', height: '8px', cornerRadius: '4px', backgroundColor: color, flex: 0, contents: [] },
+        { type: 'text', text: `${heading} · ${list.length} รายการ`, size: 'xs', weight: 'bold', color, wrap: true, flex: 1 },
       ] },
       ...rows,
-    ],
-  }];
-  const hidden = late.length - shown.length;
+    ] };
+  };
+  const body: any[] = [
+    section(today, 'ครบกำหนดวันนี้', C.accent, () => ''),
+    section(late, 'เลยกำหนด', C.negative, job => { const date = job.dueDate || job.payDate; return `${date ? `กำหนด ${shortDate(date)} · ` : ''}เลย ${-job.diffDays} วัน`; }),
+  ].filter(Boolean);
+  const hidden = all.length - number;
   const note = options.test ? 'ข้อมูลตัวอย่างสำหรับทดสอบเท่านั้น\nไม่มีการเพิ่มงานหรือเปลี่ยนยอดเงินจริง'
-    : `${hidden > 0 ? `แสดง ${shown.length} จาก ${late.length} รายการ · อีก ${hidden} รายการดูในแอป\n` : ''}${hasButtons ? 'รับเงินแล้ว? กดปุ่มใต้รายการ บันทึกให้ทันที' : 'รับเงินแล้ว? อัปเดตสถานะในแอปได้เลย'}`;
+    : `${hidden > 0 ? `แสดง ${number} จาก ${all.length} รายการ · อีก ${hidden} รายการดูในแอป\n` : ''}${hasButtons ? 'รับเงินแล้ว? กดปุ่มใต้รายการ บันทึกให้ทันที' : 'รับเงินแล้ว? อัปเดตสถานะในแอปได้เลย'}`;
+  const parts = [today.length ? `ครบกำหนดวันนี้ ${today.length}` : '', late.length ? `เลยกำหนด ${late.length}` : ''].filter(Boolean).join(' · ');
   return lineCard({
-    compact: true, character: 'urgent', title: options.test ? 'ทดสอบแจ้งเตือน' : 'เตือนรับเงิน',
-    subtitle: `เลยกำหนดชำระ · ${shortDate(todayInBangkok(options.now))}`,
-    altText: `${options.test ? '[ทดสอบ] ' : ''}เงินเลยกำหนด ${late.length} รายการ รวม ฿${total.toLocaleString('th-TH')}`,
-    metric: { label: options.test ? 'ยอดตัวอย่าง · ไม่ใช่ยอดจริง' : 'ยอดเลยกำหนดที่ต้องติดตาม', value: `฿ ${total.toLocaleString('th-TH')}`, note: `${late.length} รายการ · เลยนานที่สุดอยู่บน` },
+    compact: true, character: late.length ? 'urgent' : 'reminder', title: options.test ? 'ทดสอบแจ้งเตือน' : 'เตือนรับเงิน',
+    subtitle: `${late.length ? 'ครบกำหนดและเลยกำหนดชำระ' : 'ครบกำหนดชำระวันนี้'} · ${shortDate(todayInBangkok(options.now))}`,
+    altText: `${options.test ? '[ทดสอบ] ' : ''}เงินที่ต้องตาม ${all.length} รายการ รวม ฿${total.toLocaleString('th-TH')}`,
+    metric: { label: options.test ? 'ยอดตัวอย่าง · ไม่ใช่ยอดจริง' : 'ยอดที่ต้องตามวันนี้', value: `฿ ${total.toLocaleString('th-TH')}`, note: `${all.length} รายการ · ${parts}` },
     body, note, footer: lineAppLink('/receivables', 'ดูรายการรอรับเงิน'),
     footerStyle: hasButtons ? 'secondary' : 'primary',
   });
@@ -176,8 +185,12 @@ export function buildMorningMessages(input: {
 }): MorningMessages {
   const deliveries = input.deliveries ?? [];
   const sorted = [...(input.payments ?? [])].sort((a, b) => a.diffDays - b.diffDays || (a.dueDate || a.payDate || '').localeCompare(b.dueDate || b.payDate || ''));
-  const late = sorted.filter(job => job.diffDays < 0);
-  const payments = sorted.filter(job => job.diffDays >= 0);
+  // Owner, 2026-12-13: money is reminded on its due day and after it, never days ahead ("ถ้ามันหลายโปรเจกต์มันจะต้องแจ้งเตือน
+  // ประมาณสามรอบ"). One thing due today stays เลขา's own message; more than one, or anything late, is one numbered card.
+  const owed = paymentsToRemind(sorted);
+  const carded = owed.length > 1 || owed.some(job => job.diffDays < 0);
+  const late = carded ? owed : [];
+  const payments = carded ? [] : owed;
   const buttons = input.buttons !== false;
   const name = input.name?.trim().slice(0, 40);
   const room = PUSH_LIMIT - (input.intro ? 1 : 0) - (late.length ? 1 : 0);
@@ -214,7 +227,7 @@ export function buildReminderTestMessages(now = new Date()): LineMessage[] {
   const samples: JobRow[] = [
     { id: 'demo-overdue', name: 'ออกแบบแพ็กเกจ', client: 'ลูกค้าตัวอย่าง A', status: 'pending', pending: 4500, payDate: new Date(today - 3 * 86400000).toISOString().slice(0, 10) },
     { id: 'demo-today', name: 'ถ่ายภาพสินค้า', client: 'ลูกค้าตัวอย่าง B', status: 'pending', pending: 3000, payDate: new Date(today).toISOString().slice(0, 10) },
-    { id: 'demo-soon', name: 'ตัดต่อวิดีโอ', client: 'ลูกค้าตัวอย่าง C', status: 'pending', pending: 2500, payDate: new Date(today + 2 * 86400000).toISOString().slice(0, 10) },
+    { id: 'demo-today-2', name: 'ตัดต่อวิดีโอ', client: 'ลูกค้าตัวอย่าง C', status: 'pending', pending: 2500, payDate: new Date(today).toISOString().slice(0, 10) },
   ];
   return buildMorningMessages({ payments: findJobsNeedingAttention(samples, now), test: true, now,
     intro: 'ข้อความทดสอบครับ แจ้งเตือนจริงหน้าตาแบบนี้ ข้อมูลเป็นตัวอย่าง กดปุ่มแล้วไม่บันทึกอะไร' }).messages;

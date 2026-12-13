@@ -4,7 +4,7 @@ import { claimDelivery, releaseDelivery } from '../repositories/deliveries.js';
 import { saveDevices } from '../repositories/push.js';
 import { stagingRecipientAllowed } from '../security/staging.js';
 import { sendPush, type PushOutcome } from '../services/webPush.js';
-import { findDeliveriesDue, findJobsNeedingAttention, todayInBangkok, type JobRow } from '../../../shared/dueJobs.js';
+import { findDeliveriesDue, findJobsNeedingAttention, paymentsToRemind, todayInBangkok, type JobRow } from '../../../shared/dueJobs.js';
 import { messagesFor, readDevices, type PushDevice, type PushMessage } from '../../../shared/webPush.js';
 
 // The morning web notification (owner, 2026-12-02: free accounts too): money due and work to deliver, to every device that
@@ -41,7 +41,7 @@ export async function sendPushReminders(deps: PushDependencies, budget = PUSH_SE
     // A job added or changed today after 08:00 is news to nobody: the person just typed it.
     const since = Date.parse(`${day}T08:00:00+07:00`);
     const own = (jobs.get(account.userId) || []).filter(job => !(Date.parse((job as { lastActivityAt?: string }).lastActivityAt || '') >= since));
-    const money = findJobsNeedingAttention(own, deps.now()), work = findDeliveriesDue(own, deps.now());
+    const money = paymentsToRemind(findJobsNeedingAttention(own, deps.now())), work = findDeliveriesDue(own, deps.now());
     const plan = account.devices.map(device => ({ device, messages: messagesFor(device, money, work, day) }));
     result.processed += 1;
     const sends = plan.reduce((sum, item) => sum + item.messages.length, 0);
