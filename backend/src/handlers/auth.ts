@@ -229,7 +229,14 @@ export default withGuard(async (req: VercelRequest, res: VercelResponse) => {
     if (error?.code==='email_not_confirmed') {
       const admin=getSupabaseAdmin();
       const found=await admin.from('cashflow_account_snapshot').select('user_id').eq('email',parsed.data.email).maybeSingle();
-      if(found.data?.user_id)await sendConfirmation(found.data.user_id,parsed.data.email);
+      if(found.data?.user_id) {
+        try {
+          await rateLimit('confirm-email-resend', loginEmailKey(parsed.data.email), 2, 900);
+          await sendConfirmation(found.data.user_id,parsed.data.email);
+        } catch (cause) {
+          if (!(cause instanceof HttpError) || cause.status !== 429) throw cause;
+        }
+      }
       throw new HttpError(403,'บัญชียังไม่ได้ยืนยันอีเมล ระบบส่งลิงก์ยืนยันฉบับใหม่ให้แล้ว กรุณาตรวจสอบกล่องจดหมายและสแปม');
     }
     const credentialsRejected = Boolean(error && (error.code === 'invalid_credentials' || error.code === 'user_not_found' || error.status === 400));

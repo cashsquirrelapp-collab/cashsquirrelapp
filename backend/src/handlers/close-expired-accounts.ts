@@ -2,6 +2,7 @@ import { isStaging } from '../security/staging.js';
 import type { VercelRequest, VercelResponse } from '../http/types.js';
 import { HttpError } from '../http/guard.js';
 import { required } from '../config/env.js';
+import { assertCronAuthorized } from '../security/cronAuth.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { deleteAccountPermanently } from '../services/accountDeletion.js';
 import { bangkokDayKey, bangkokDayNumber, sendAccountPauseReminder } from '../services/accountReminder.js';
@@ -11,7 +12,7 @@ type DueAccount = { user_id: string; state: 'paused' | 'deleting' };
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET') throw new HttpError(405, 'Method not allowed');
-  if (req.headers.authorization !== `Bearer ${required('CRON_SECRET')}`) throw new HttpError(401, 'Unauthorized');
+  assertCronAuthorized(req, required('CRON_SECRET'));
   const admin = getSupabaseAdmin();
   const runAt = new Date();
   const now = runAt.toISOString();

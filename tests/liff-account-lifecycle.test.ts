@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { HttpError } from '../backend/src/http/guard';
 import { createLiffSubmitHandler } from '../backend/src/handlers/liff-submit';
 import {
   checkLinkedAccountWriteAccess,
@@ -166,3 +167,31 @@ for (const kind of ['job', 'expense'] as const) {
     assert.equal(blocked.length, 0);
   });
 }
+
+test('LIFF preserves HttpError status (429) and keeps committed save when LINE push fails', async () => {
+  const throttled = createLiffSubmitHandler({
+    verifyLiffIdToken: async () => 'U-line-user',
+    findUserByLineId: async () => ({ user_id: userId, jobs: [], goals: [], settings: {}, expenses: [], statuses: [] }),
+    checkLinkedAccountWriteAccess: id => checkLinkedAccountWriteAccess(id, lifecycle()),
+    rateLimit: async () => { throw new HttpError(429, 'ทำรายการบ่อยเกินไป'); },
+  });
+  const t = response();
+  await throttled(request('job'), t.res);
+  assert.equal(t.state.status, 429);
+  assert.equal(t.state.headers['Retry-After'], '60');
+
+  const pushDown = createLiffSubmitHandler({
+    verifyLiffIdToken: async () => 'U-line-user',
+    findUserByLineId: async () => ({ user_id: userId, jobs: [], goals: [], settings: {}, expenses: [], statuses: [] }),
+    checkLinkedAccountWriteAccess: id => checkLinkedAccountWriteAccess(id, lifecycle()),
+    rateLimit: async () => undefined,
+    isProUser: async () => true,
+    persistJob: async () => true,
+    computeMonthNetForUser: () => 0,
+    sendLineMessagePayload: async () => { throw new Error('line down'); },
+  });
+  const p = response();
+  await pushDown(request('job'), p.res);
+  assert.equal(p.state.status, 200);
+  assert.deepEqual(p.state.body, { ok: true });
+});

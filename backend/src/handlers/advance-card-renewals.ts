@@ -2,6 +2,7 @@ import type Stripe from 'stripe';
 import type { VercelRequest, VercelResponse } from '../http/types.js';
 import { HttpError } from '../http/guard.js';
 import { required } from '../config/env.js';
+import { assertCronAuthorized } from '../security/cronAuth.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { configuredStripeLivemode, stripe } from '../config/stripe.js';
 import { isStaging } from '../security/staging.js';
@@ -72,7 +73,7 @@ export async function advanceCardRenewals(deps: AdvanceDeps) {
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET') throw new HttpError(405, 'Method not allowed');
-  if (req.headers.authorization !== `Bearer ${required('CRON_SECRET')}`) throw new HttpError(401, 'Unauthorized');
+  assertCronAuthorized(req, required('CRON_SECRET'));
   res.setHeader('Cache-Control', 'no-store');
   const admin = getSupabaseAdmin();
   const result = await advanceCardRenewals({

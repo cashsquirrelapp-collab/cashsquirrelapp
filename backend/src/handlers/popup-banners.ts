@@ -11,6 +11,7 @@ import { patchPrivate } from '../repositories/accounts.js';
 import { claimDelivery } from '../repositories/deliveries.js';
 import { systemRole } from '../repositories/roles.js';
 import { canViewAdminAnalytics } from '../security/adminAnalyticsAccess.js';
+import { clientIp } from '../security/ingress.js';
 import { rateLimit } from '../security/rateLimit.js';
 import { requireUser } from '../security/session.js';
 import { decodeDocumentImage, DOCUMENT_IMAGES_BUCKET, storeDocumentImage } from '../services/lineDocumentImage.js';
@@ -27,6 +28,8 @@ type Held = { owner: string; banner: PopupBanner };
 
 let cached: { at: number; list: Held[] } | null = null;
 const CACHE_MS = 30_000;
+const MISS_REFRESH_MS = 10_000;
+let lastMissRefresh = 0;
 const pictures = new Map<string, Uint8Array>();
 const KEEP_PICTURES = 6;
 
@@ -75,7 +78,11 @@ async function adminList(db: Db, userId: string): Promise<{ banners: AdminPopupB
 
 async function sendPicture(db: Db, res: VercelResponse, id: string): Promise<void> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(404, 'ไม่พบรูปนี้');
-  const held = (await heldBanners(db)).find(item => item.banner.id === id) ?? (await heldBanners(db, true)).find(item => item.banner.id === id);
+  let held = (await heldBanners(db)).find(item => item.banner.id === id);
+  if (!held && Date.now() - lastMissRefresh >= MISS_REFRESH_MS) {
+    lastMissRefresh = Date.now();
+    held = (await heldBanners(db, true)).find(item => item.banner.id === id);
+  }
   if (!held) throw new HttpError(404, 'ไม่พบรูปนี้');
   const key = `${id}:${held.banner.pictureAt}`;
   let bytes = pictures.get(key);
@@ -118,6 +125,8 @@ export default withGuard(async (req, res) => {
 
   const body = (req.body ?? {}) as { action?: unknown };
   if (body.action === 'event') {
+    await rateLimit('popup-event-ip', clientIp(req), 15, 60);
+    await rateLimit('popup-event-all', 'all', 600, 60);
     const parsed = popupEventSchema.safeParse(req.body);
     if (!parsed.success) throw new HttpError(400, 'ข้อมูลไม่ถูกต้อง');
     const { id, device, event } = parsed.data;

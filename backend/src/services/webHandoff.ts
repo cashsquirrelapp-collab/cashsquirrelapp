@@ -1,6 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { patchPrivate } from '../repositories/accounts.js';
+import { claimDelivery } from '../repositories/deliveries.js';
 
 // From LINE to the phone's own browser, signed in (owner, 2026-11-13: เชื่อมชีตจาก LINE). Google refuses sign-in inside
 // LINE's browser, so the LINE page asks for a link the phone's Safari or Chrome opens: one use, five minutes, for one
@@ -16,6 +17,7 @@ export interface HandoffDeps {
   load(userId: string): Promise<unknown>;
   save(userId: string, value: Stored): Promise<void>;
   clear(userId: string): Promise<void>;
+  claim?: (key: string) => Promise<boolean>;
   now(): number;
 }
 
@@ -39,6 +41,10 @@ export async function consumeHandoff(token: unknown, purpose: HandoffPurpose, de
   const kept = Buffer.from(stored.hash, 'hex');
   // A wrong secret changes nothing (a guess cannot cancel the person's real link); the right one is used up at once.
   if (given.length !== kept.length || !timingSafeEqual(given, kept)) return null;
+  if (deps.claim && !(await deps.claim(`handoff:${stored.hash}`))) {
+    await deps.clear(userId).catch(() => undefined);
+    return null;
+  }
   await deps.clear(userId);
   return stored.exp > deps.now() ? userId : null;
 }
@@ -51,5 +57,6 @@ export const handoffDeps: HandoffDeps = {
   },
   save: (userId, value) => patchPrivate(userId, { handoff: value }),
   clear: userId => patchPrivate(userId, {}, ['handoff']),
+  claim: claimDelivery,
   now: () => Date.now(),
 };

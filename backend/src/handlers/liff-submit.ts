@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { HttpError } from '../http/guard.js';
 import { isProUser } from '../services/lineAssistant.js';
 import { rateLimit } from '../security/rateLimit.js';
 import type { VercelRequest, VercelResponse } from '../http/types.js';
@@ -345,7 +346,7 @@ export async function handleLiffSubmit(
   try {
     user = await dependencies.findUserByLineId(lineUserId);
   } catch (err) {
-    console.error('liff-submit: findUserByLineId failed:', err);
+    console.error('liff-submit: findUserByLineId failed', { type: err instanceof Error ? err.name : 'UnknownError' });
     res.status(500).json({ error: 'ระบบมีปัญหาชั่วคราว ลองใหม่อีกครั้งครับ' });
     return;
   }
@@ -361,7 +362,7 @@ export async function handleLiffSubmit(
       return;
     }
   } catch (err) {
-    console.error('liff-submit: account lifecycle lookup failed:', err);
+    console.error('liff-submit: account lifecycle lookup failed', { type: err instanceof Error ? err.name : 'UnknownError' });
     res.status(503).json({ error: 'ไม่สามารถตรวจสอบสถานะบัญชีได้ กรุณาลองใหม่อีกครั้ง' });
     return;
   }
@@ -410,7 +411,9 @@ export async function handleLiffSubmit(
       }
       await dependencies.rememberOwnChoice(user.user_id, user, { category: expense.category });
       await toSheet(dependencies, user.user_id, 'expense', expense);
-      await dependencies.sendLineMessagePayload(lineUserId, dependencies.buildExpenseSavedMessage(expense, dependencies.computeMonthNetForUser(user, undefined, expense)));
+      try {
+        await dependencies.sendLineMessagePayload(lineUserId, dependencies.buildExpenseSavedMessage(expense, dependencies.computeMonthNetForUser(user, undefined, expense)));
+      } catch { console.error('liff-submit: saved expense notification failed'); }
       res.status(200).json({ ok: true });
       return;
     }
@@ -439,10 +442,17 @@ export async function handleLiffSubmit(
     }
     await dependencies.rememberOwnChoice(user.user_id, user, { jobType: draft.type });
     await toSheet(dependencies, user.user_id, 'job', job);
-    await dependencies.sendLineMessagePayload(lineUserId, dependencies.buildJobSavedMessage(job, dependencies.computeMonthNetForUser(user, job)));
+    try {
+      await dependencies.sendLineMessagePayload(lineUserId, dependencies.buildJobSavedMessage(job, dependencies.computeMonthNetForUser(user, job)));
+    } catch { console.error('liff-submit: saved job notification failed'); }
     res.status(200).json({ ok: true });
   } catch (err) {
-    console.error('liff-submit handler error:', err);
+    if (err instanceof HttpError) {
+      if (err.status === 429 && (typeof res.hasHeader !== 'function' || !res.hasHeader('Retry-After'))) res.setHeader('Retry-After', '60');
+      res.status(err.status).json({ error: err.message, ...(err.code ? { code: err.code } : {}) });
+      return;
+    }
+    console.error('liff-submit handler error', { type: err instanceof Error ? err.name : 'UnknownError' });
     res.status(500).json({ error: 'เกิดข้อผิดพลาด ลองใหม่อีกครั้งครับ' });
   }
 }

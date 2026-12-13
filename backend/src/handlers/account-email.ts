@@ -1,8 +1,10 @@
+import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import type { Handler } from '../http/types.js';
 import { HttpError, withGuard } from '../http/guard.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { appOrigin } from '../config/env.js';
+import { patchPrivate } from '../repositories/accounts.js';
 import { seal, unseal } from '../security/cookies.js';
 import { requireUser } from '../security/session.js';
 import { rateLimit } from '../security/rateLimit.js';
@@ -16,7 +18,8 @@ import { isValidPassword } from '../../../shared/passwordPolicy.js';
 // the address becomes the account's only after that link is opened (GET), so nobody can take an address that is not
 // theirs, and the LINE sign-in (which needs a confirmed address) keeps working until then.
 
-type Pending = { purpose: 'add-login-email'; userId: string; email: string; expires: number };
+type Pending = { purpose: 'add-login-email'; userId: string; email: string; expires: number; nonce?: string };
+type StoredPending = { nonce: string; email: string; expires: number };
 const DAY = 86_400_000;
 const bodySchema = z.object({ email: z.string().trim().toLowerCase().email().max(254), password: z.string().max(128) }).strict();
 
@@ -31,6 +34,9 @@ export interface AccountEmailDeps {
   current: (userId: string) => Promise<string | null>;
   /** Makes the address the account's sign-in email, confirmed; false when another account took it meanwhile. */
   setEmail: (userId: string, email: string) => Promise<boolean>;
+  savePending?: (userId: string, pending: StoredPending) => Promise<void>;
+  loadPending?: (userId: string) => Promise<StoredPending | null>;
+  clearPending?: (userId: string) => Promise<void>;
   now: () => number;
 }
 
@@ -62,6 +68,19 @@ const defaults: AccountEmailDeps = {
     if (error) throw error;
     return true;
   },
+  async savePending(userId, pending) {
+    await patchPrivate(userId, { pendingLoginEmail: pending });
+  },
+  async loadPending(userId) {
+    const { data, error } = await getSupabaseAdmin().from('cashflow_private_state').select('pending:data->pendingLoginEmail').eq('user_id', userId).maybeSingle();
+    if (error) throw error;
+    const raw = (data as { pending?: unknown } | null)?.pending as Partial<StoredPending> | null | undefined;
+    if (!raw || typeof raw.nonce !== 'string' || typeof raw.email !== 'string' || typeof raw.expires !== 'number') return null;
+    return { nonce: raw.nonce, email: raw.email, expires: raw.expires };
+  },
+  async clearPending(userId) {
+    await patchPrivate(userId, {}, ['pendingLoginEmail']);
+  },
   now: () => Date.now(),
 };
 
@@ -75,7 +94,16 @@ export function createAccountEmailHandler(deps: AccountEmailDeps = defaults): Ha
       if (email?.toLowerCase() === pending.email) { back('added'); return; }
       // Only an account still signing in through LINE alone: an address added since (another link) is never replaced.
       if (!isLineOnlyEmail(email)) { back('expired'); return; }
-      back(await deps.setEmail(pending.userId, pending.email) ? 'added' : 'taken');
+      if (deps.loadPending) {
+        const active = await deps.loadPending(pending.userId);
+        if (!active || !pending.nonce || active.nonce !== pending.nonce || active.email !== pending.email || active.expires < deps.now()) {
+          back('expired');
+          return;
+        }
+      }
+      const ok = await deps.setEmail(pending.userId, pending.email);
+      if (ok) await deps.clearPending?.(pending.userId).catch(() => undefined);
+      back(ok ? 'added' : 'taken');
       return;
     }
     if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
@@ -91,12 +119,18 @@ export function createAccountEmailHandler(deps: AccountEmailDeps = defaults): Ha
     await deps.limit('add-login-email', user.id, 5, 3600);
     const holder = await deps.holder(email);
     if (holder && holder !== user.id) throw new HttpError(409, 'อีเมลนี้ใช้กับบัญชีอื่นอยู่แล้ว ถ้าเป็นบัญชีของคุณ ให้เข้าสู่ระบบด้วยอีเมลนั้น แล้วเชื่อม LINE ที่หน้าตั้งค่าแทน');
+    const nonce = randomBytes(16).toString('hex');
+    const expires = deps.now() + DAY;
+    await deps.savePending?.(user.id, { nonce, email, expires });
     await deps.setPassword(user.id, password);
-    const token = seal({ purpose: 'add-login-email', userId: user.id, email, expires: deps.now() + DAY } satisfies Pending);
+    const token = seal({ purpose: 'add-login-email', userId: user.id, email, expires, nonce } satisfies Pending);
     const meta = user.user_metadata || {};
     const name = [meta.display_name, meta.full_name, meta.name].find((value): value is string => typeof value === 'string' && value.trim().length > 0);
     const sent = await deps.send(email, name, `${appOrigin()}/api/account-email?token=${encodeURIComponent(token)}`);
-    if (!sent) throw new HttpError(503, 'ส่งอีเมลยืนยันไม่สำเร็จ กรุณาลองอีกครั้ง');
+    if (!sent) {
+      await deps.clearPending?.(user.id).catch(() => undefined);
+      throw new HttpError(503, 'ส่งอีเมลยืนยันไม่สำเร็จ กรุณาลองอีกครั้ง');
+    }
     res.json({ ok: true });
   }, { csrf: true });
 }

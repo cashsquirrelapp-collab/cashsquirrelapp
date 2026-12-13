@@ -12,6 +12,7 @@ export default withGuard(async(req,res)=>{
  const user=await requireUser(req,res);
  if(req.headers['x-account-id']!==user.id)throw new HttpError(401,'Account mismatch'); const admin=getSupabaseAdmin();
  if(req.body?.action==='disconnect') {
+  await rateLimit('line-disconnect',user.id,5,900);
   // Read which LINE chat was linked before removing it, so that chat can be told it is no longer
   // connected (owner, 2026-10-22). The removal never waits on LINE and never fails because of it.
   const link=await admin.from('cashflow_line_links').select('line_user_id').eq('user_id',user.id).maybeSingle();if(link.error)throw link.error;

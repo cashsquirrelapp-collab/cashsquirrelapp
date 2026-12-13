@@ -47,6 +47,25 @@ test('a guess or a changed link opens nothing and does not cancel the real one; 
   assert.equal(await consumeHandoff(second, 'sheets', deps), USER, 'the guesses did not cancel it');
 });
 
+test('concurrent consumeHandoff calls with the same token only allow one to succeed', async () => {
+  const claims = new Set<string>();
+  const { deps } = memory();
+  const atomicDeps: HandoffDeps = {
+    ...deps,
+    claim: async key => {
+      if (claims.has(key)) return false;
+      claims.add(key);
+      return true;
+    },
+  };
+  const token = await createHandoff(USER, 'sheets', atomicDeps);
+  const [first, second] = await Promise.all([
+    consumeHandoff(token, 'sheets', atomicDeps),
+    consumeHandoff(token, 'sheets', atomicDeps),
+  ]);
+  assert.deepEqual([first, second].filter(Boolean), [USER]);
+});
+
 function response() {
   const res: any = { statusCode: 200, headers: {} as Record<string, unknown>, body: undefined as unknown };
   res.status = (code: number) => { res.statusCode = code; return res; };

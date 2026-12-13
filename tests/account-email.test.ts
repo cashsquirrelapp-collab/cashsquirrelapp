@@ -26,6 +26,7 @@ function setup(over: Partial<Deps> = {}) {
   const log: string[] = [];
   let email = LINE_EMAIL;
   let link = '';
+  let pending: { nonce: string; email: string; expires: number } | null = null;
   const deps: Deps = {
     user: async () => ({ id: 'user-1', email, user_metadata: { display_name: 'ปาร์ค' } }),
     limit: async () => undefined,
@@ -35,6 +36,9 @@ function setup(over: Partial<Deps> = {}) {
     send: async (to, _name, url) => { log.push(`send:${to}`); link = url; return true; },
     current: async () => email,
     setEmail: async (_id, address) => { if (address === 'raced@example.com') return false; email = address; log.push(`email:${address}`); return true; },
+    savePending: async (_id, next) => { pending = next; },
+    loadPending: async () => pending,
+    clearPending: async () => { pending = null; },
     now: () => Date.parse('2026-11-14T08:00:00Z'),
     ...over,
   };
@@ -97,4 +101,22 @@ test('add email: a stale, forged or overtaken link changes nothing', async () =>
   await createAccountEmailHandler({ ...late.deps, now: () => Date.parse('2026-11-16T08:00:00Z') })(get(late.token()), lateRes);
   assert.equal(lateRes.headers.location, 'https://staging.krarok.com/settings?loginEmail=expired');
   assert.equal(late.email(), LINE_EMAIL);
+});
+
+test('add email: requesting a newer address invalidates the earlier confirmation link', async () => {
+  const run = setup();
+  await createAccountEmailHandler(run.deps)(post({ email: 'wrong@example.com', password: 'krarok2569' }), fakeResponse());
+  const firstToken = run.token();
+  await createAccountEmailHandler(run.deps)(post({ email: 'right@example.com', password: 'krarok2569' }), fakeResponse());
+  const secondToken = run.token();
+
+  const stale = fakeResponse();
+  await createAccountEmailHandler(run.deps)(get(firstToken), stale);
+  assert.equal(stale.headers.location, 'https://staging.krarok.com/settings?loginEmail=expired');
+  assert.equal(run.email(), LINE_EMAIL);
+
+  const valid = fakeResponse();
+  await createAccountEmailHandler(run.deps)(get(secondToken), valid);
+  assert.equal(valid.headers.location, 'https://staging.krarok.com/settings?loginEmail=added');
+  assert.equal(run.email(), 'right@example.com');
 });

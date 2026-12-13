@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { withGuard, HttpError } from '../http/guard.js';
+import { assertCronAuthorized } from '../security/cronAuth.js';
 import { writeRecordToSheet } from '../services/sheetWrite.js';
 
 // The sheet write after a save, as a run of its own (services/sheetWrite.ts, sheetWriteElsewhere): only this Worker calls
@@ -13,8 +14,7 @@ const bodySchema = z.object({
 
 export default withGuard(async (req, res) => {
   if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
-  const secret = process.env.CRON_SECRET;
-  if (!secret || req.headers.authorization !== `Bearer ${secret}`) throw new HttpError(401, 'Unauthorized');
+  assertCronAuthorized(req);
   const parsed = bodySchema.safeParse(req.body);
   if (!parsed.success) throw new HttpError(400, 'Invalid body');
   const { userId, proposalId, kind, record } = parsed.data;

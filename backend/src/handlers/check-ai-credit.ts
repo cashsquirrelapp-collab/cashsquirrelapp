@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '../http/types.js';
 import { HttpError } from '../http/guard.js';
 import { required } from '../config/env.js';
+import { assertCronAuthorized } from '../security/cronAuth.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { aiConfig } from '../ai/config.js';
 import { loadCostSettings } from '../services/adminProfitReportRun.js';
@@ -17,7 +18,7 @@ const KNOWN: BillingIssue[] = ['anthropic_credit', 'gemini_billing', 'gemini_quo
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET') throw new HttpError(405, 'Method not allowed');
-  if (req.headers.authorization !== `Bearer ${required('CRON_SECRET')}`) throw new HttpError(401, 'Unauthorized');
+  assertCronAuthorized(req, required('CRON_SECRET'));
   res.setHeader('Cache-Control', 'no-store');
   const now = new Date();
   const db = getSupabaseAdmin();

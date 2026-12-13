@@ -64,4 +64,4 @@ export default withGuard(async (req, res) => {
   }
   res.setHeader('Cache-Control', 'no-store');
   res.status(200).json({ round, places });
-});
+}, { csrf: true });
