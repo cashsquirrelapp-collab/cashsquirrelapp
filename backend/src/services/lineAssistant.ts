@@ -1239,6 +1239,8 @@ export interface LineAssistantDependencies {
   /** เลขากระรอก (ai/lineBridge.ts); tests replace it. null = the real เลขา is not on for this account. */
   assistantAnswer?: (user: UserRow, text: string, history: { role: 'user' | 'assistant'; text: string }[]) => Promise<{ messages: LineMessage[]; text: string } | null>;
   assistantCommand?: (user: UserRow, command: { action: 'confirm' | 'cancel'; proposalId: string }) => Promise<LineMessage[]>;
+  /** "ส่งงาน … แล้ว": the closest work marked delivered at once (ai/lineDelivered.ts); null when the words are not that. */
+  deliveredTurn?: (user: UserRow, text: string) => Promise<{ messages: LineMessage[]; text: string } | null>;
   /** A paste of many records and the answers to its questions (ai/batchTurn.ts); null when the message is neither. */
   entryTurn?: (user: UserRow, text: string) => Promise<{ messages: LineMessage[]; text: string } | null>;
   /** A new quotation or invoice draft card (tests replace the account reads and writes). */
@@ -1308,6 +1310,8 @@ const lineAssistantAnswer: NonNullable<LineAssistantDependencies['assistantAnswe
   (await import('../ai/lineBridge.js')).lineAssistantAnswer(user, text, history);
 const lineAssistantCommand: NonNullable<LineAssistantDependencies['assistantCommand']> = async (user, command) =>
   (await import('../ai/lineBridge.js')).lineAssistantCommand(user, command);
+const lineDeliveredTurn: NonNullable<LineAssistantDependencies['deliveredTurn']> = async (user, text) =>
+  (await import('../ai/lineDelivered.js')).lineDeliveredTurn(user, text);
 const lineEntryTurn: NonNullable<LineAssistantDependencies['entryTurn']> = async (user, text) =>
   (await import('../ai/lineBridge.js')).lineEntryTurn(user, text);
 const LINE_AI_COMMAND = /^(ยืนยัน|ยกเลิก)รายการเลขา (p_[0-9a-f-]{36})$/;
@@ -1681,6 +1685,18 @@ async function handleAssistantMessageInner(
       console.error('line-assistant: the slip answer failed');
       return { type: 'text', text: 'บันทึกไม่สำเร็จ ลองพิมพ์อีกครั้งนะครับ' };
     }
+  }
+  // "ส่งงาน … แล้ว" (owner, 2026-12-13: "หาชื่อที่ใกล้เคียงและปรับสถานะให้เลย"): the closest work not yet delivered is marked
+  // delivered at once; several close names are asked with a tap each (ai/lineDelivered.ts). Rules only, no model.
+  try {
+    const delivered = await (dependencies.deliveredTurn ?? lineDeliveredTurn)(user, trimmed);
+    if (delivered) {
+      try { await saveChatHistory(user, trimmed.slice(0, 200), delivered.text.slice(0, 1000)); }
+      catch { console.error('line-assistant: chat history not saved'); }
+      return delivered.messages;
+    }
+  } catch {
+    console.error('line-assistant: marking work delivered failed');
   }
   // Many records pasted at once (owner, 2026-11-16), and the answers to its questions: every line read by rules, what a line
   // does not say asked one at a time with taps, then the summary, a card per kind and ยืนยันทั้งหมด. No model, no tokens.
