@@ -1,12 +1,11 @@
 import type { AskQuestion } from '../../../shared/askQuestions.js';
 import { allExpenseCategories, fitCategory, guessExpenseCategory } from '../../../shared/expenseCategory.js';
-import { callsSoFar } from '../security/callCount.js';
 import { enoughToSave } from './autoSave.js';
 import { recordRef } from './crossChannel.js';
-import { CALL_STOP } from './gateway.js';
+import { saveHere, type EntryDone } from './entrySave.js';
 import type { UserRow } from '../services/lineAssistant.js';
 import {
-  answerQuestions, entryCall, entrySummary, parseEntries, questionsFor, questionsLeft, STOP_WORD,
+  answerQuestions, entryCall, entrySummary, parseEntries, questionsFor, questionsLeft, settleEntries, STOP_WORD,
   type EntryBatch, type EntryKind, type EntryQuestion, type OpenJob, type PreparedEntry,
 } from './batchEntries.js';
 import type { AssistantCard, ToolCall, ToolOutcome } from './types.js';
@@ -77,7 +76,9 @@ export async function entryTurn(input: {
   text: string; user: UserRow; now: Date; channel: 'app' | 'line';
   execute: (call: ToolCall) => Promise<ToolOutcome>;
   /** Saves a prepared card, as its button does: income and expenses are saved at once (owner, 2026-12-13). */
-  confirm?: (proposalId: string) => Promise<{ kind: string; path?: string; name?: string; client?: string; recordId?: string; jobId?: string }>;
+  confirm?: (proposalId: string) => Promise<EntryDone>;
+  /** Saves many prepared cards at once (entrySave.ts, in runs of their own); what it leaves out keeps its card. */
+  saveMany?: (proposalIds: string[]) => Promise<Map<string, EntryDone>>;
   /** A category for an expense the rules cannot place (the light model, for an account that agreed); null leaves อื่นๆ. */
   guess?: (name: string) => Promise<string | null>;
 }): Promise<EntryTurn | { cleared: true; text: string } | null> {
@@ -112,6 +113,7 @@ export async function entryTurn(input: {
     }
   }
   if (!batch) return null;
+  settleEntries(batch, jobs);
   const questions = questionsFor(batch, jobs, channel === 'app' ? 5 : 1, categories);
   if (questions.length) {
     const left = questionsLeft(batch, jobs);
@@ -151,24 +153,23 @@ export async function entryTurn(input: {
       prepared.push({ entry, proposalId: null, problem: 'เตรียมการ์ดไม่สำเร็จ ลองส่งใหม่อีกครั้ง' });
     }
   }
-  // Income and expenses are saved now (owner, 2026-12-13: "มึงควรที่จะบันทึกให้เค้าเลยโดยที่ไม่ต้องถาม"), one after another
-  // (one sheet row each), through the same confirm as the button. Unpaid work keeps its card; so does anything left once
-  // this run is near Workers' outside-call limit (gateway.ts CALL_STOP), for ยืนยันทั้งหมด.
+  // Every line is saved now (owner, 2026-12-13: "มึงควรที่จะบันทึกให้เค้าเลยโดยที่ไม่ต้องถาม"), one after another (one sheet
+  // row each), through the same confirm as the button. What could not be saved keeps its card, for ยืนยันทั้งหมด.
+  // New work too (owner, 2026-12-13: "ที่กูส่งให้แล้วแม่งมึงบันทึกเลย"), not delivered and no credit unless the line said so.
   const saved: AssistantCard[] = [];
-  if (input.confirm) {
-    for (const card of cards) {
-      if (card.kind !== 'confirm' || !card.entry || card.entry.kind === 'job' || !enoughToSave(card)) continue;
-      if ((callsSoFar() ?? 0) >= CALL_STOP) break;
-      try {
-        const done = await input.confirm(card.id);
-        card.status = 'applied';
-        if (done.path) card.path = done.path;
-        card.saved = { kind: done.kind, ...(done.name ? { name: done.name } : {}), ...(done.client ? { client: done.client } : {}), ref: recordRef(done) };
-        const item = prepared.find(row => row.proposalId === card.id);
-        if (item) item.saved = true;
-        saved.push(card);
-      } catch { console.error('ai: a pasted record was not saved at once, its card stays'); }
-    }
+  const ready = cards.filter((card): card is Extract<AssistantCard, { kind: 'confirm' }> => card.kind === 'confirm' && Boolean(card.entry) && enoughToSave(card));
+  const confirm = input.confirm;
+  const done = input.saveMany ? await input.saveMany(ready.map(card => card.id)).catch(() => new Map<string, EntryDone>())
+    : confirm ? new Map((await saveHere(ready.map(card => card.id), confirm)).saved.map(row => [row.id, row.done])) : new Map<string, EntryDone>();
+  for (const card of ready) {
+    const one = done.get(card.id);
+    if (!one) continue;
+    card.status = 'applied';
+    if (one.path) card.path = one.path;
+    card.saved = { kind: one.kind, ...(one.name ? { name: one.name } : {}), ...(one.client ? { client: one.client } : {}), ref: recordRef(one) };
+    const item = prepared.find(row => row.proposalId === card.id);
+    if (item) item.saved = true;
+    saved.push(card);
   }
   return { text: entrySummary(batch, prepared), cards, questions: [], left: 0, prepared, saved, batch, state: null };
 }

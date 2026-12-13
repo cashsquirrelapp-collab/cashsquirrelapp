@@ -64,6 +64,7 @@ import pushReminders from '../handlers/send-push-reminders.js';
 import deliveryReminders from '../handlers/send-delivery-reminders.js';
 import jobReminders from '../handlers/send-job-reminders.js';
 import sheetWrite from '../handlers/sheet-write.js';
+import entrySave from '../handlers/entry-save.js';
 const routes:Record<string,Handler>={auth,data,groups,profile,account,billing,'recover-account':recoverAccount,'close-expired-accounts':closeExpiredAccounts,'admin-users':adminUsers,'admin-analytics':adminAnalytics,'confirm-email':confirmEmail,'usage-analytics':usageAnalytics,vault,'vault-upload':vaultUpload,'vault-file':vaultFile,'download-report':download,'line-session':lineSession,'liff-config':liffConfig,'liff-submit':liffSubmit,'line-link-code':lineLink,'line-signup':lineSignup,'line-handoff':lineHandoff,'line-webhook':lineWebhook,notify,'password-reset-email':reset,'password-reset-line':reset,'send-monthly-report':report,'send-overdue-digest':digest,'send-admin-profit-report':adminProfitReport,'advance-card-renewals':advanceCardRenewals,'setup-line-richmenu':setup,'stripe-webhook':stripe};
 /** The largest JSON body each route takes; most need very little. quote-approval carries the client's drawn signature
  * (a PNG up to QUOTE_SIGNATURE_MAX characters; 16 KB refused real signatures on 2026-11-22). line-broadcast may carry
@@ -112,6 +113,8 @@ routes['send-delivery-reminders'] = deliveryReminders;
 routes['send-job-reminders'] = jobReminders;
 // The sheet write after a save, as a run of its own (Workers Free's 50 calls a run; services/sheetWrite.ts).
 routes['sheet-write'] = sheetWrite;
+// Pasted records saved in runs of their own (ai/entrySave.ts).
+routes['entry-save'] = entrySave;
 routes['google/callback'] = googleCallback;
 // An account made in LINE adds an email and a password for the website (owner, 2026-11-14).
 routes['account-email'] = accountEmail;

@@ -1,6 +1,8 @@
 import { documentPictureMessage } from '../services/lineDocumentPicture.js';
 import { HttpError } from '../http/guard.js';
 import type { LineMessage } from '../services/line.js';
+import { saveEntries } from './entrySave.js';
+import { savedEntriesMessage, type SavedEntryRow } from './lineEntrySaved.js';
 import { lineAppLink, lineCard, lineDoneCard, lineReceiptLink, type DoneKind } from '../services/lineCards.js';
 import { goalPercent, goalProgressText } from '../../../shared/goalProgress.js';
 import type { UserRow } from '../services/lineAssistant.js';
@@ -265,6 +267,8 @@ export async function lineEntryTurn(user: UserRow, text: string, deps: { db?: As
   const turn = await entryTurn({ text, user: reader, now, channel: 'line',
     execute: createToolbox({ user: reader, proposals, memory: { remember: async () => undefined }, now, channel: 'line' }),
     confirm: deps.confirm ?? (id => confirmProposal(db, user.user_id, id, { channel: 'line' })),
+    // In runs of their own (entrySave.ts), so a paste of ten still fits Workers Free's 50 calls a run.
+    ...(deps.confirm ? {} : { saveMany: (ids: string[]) => saveEntries(ids, { userId: user.user_id, channel: 'line', confirm: id => confirmProposal(db, user.user_id, id, { channel: 'line' }) }) }),
     guess: deps.guess ?? (name => guessEntryCategory(reader, name)) });
   const keep = turn && !('cleared' in turn) ? turn.state : null;
   if (turn || activeEntryBatch(state, now)) await db.saveEntryBatch?.(user.user_id, keep).catch(() => console.error('line-assistant: the pasted records were not kept'));
@@ -284,7 +288,11 @@ export async function lineEntryTurn(user: UserRow, text: string, deps: { db?: As
   const waiting = { ...turn, prepared: (turn.prepared ?? []).filter(item => !item.saved) };
   const rest = confirms.length ? entryReviewMessages(groupId, waiting).slice(1) : [];
   const marks = savedCards.map(card => card.saved?.ref).filter(Boolean).join(' · ');
-  return { messages: [{ type: 'text', text: turn.text.slice(0, 4800) }, savedListMessage(savedCards), ...rest].slice(0, 5) as LineMessage[],
+  const byId = new Map(savedCards.map(card => [card.id, card]));
+  const rows = (turn.prepared ?? []).filter(item => item.saved && item.proposalId && byId.has(item.proposalId) && item.entry.kind && item.entry.amount !== null && item.entry.date)
+    .map((item): SavedEntryRow => ({ kind: item.entry.kind!, name: byId.get(item.proposalId!)!.saved?.name || item.entry.name, amount: item.entry.amount!, date: item.entry.date!, category: item.entry.category,
+      client: item.entry.client, path: byId.get(item.proposalId!)!.path }));
+  return { messages: [{ type: 'text', text: turn.text.slice(0, 4800) }, rows.length ? savedEntriesMessage(rows, turn.batch.today) : savedListMessage(savedCards), ...rest].slice(0, 5) as LineMessage[],
     text: `${turn.text}${marks ? `\n[บันทึกแล้ว: ${marks}]` : ''}` };
 }
 

@@ -17,6 +17,7 @@ import { presetAnswer } from './presetAnswers.js';
 import { billsLeftLine, countTurnFiles, fileReadsOf, fileReadsRefusal, pdfPagesRefusal, tierOfPlanInfo, type FileReads } from './fileReads.js';
 import { presetPayment, presetRecord } from './presetRecord.js';
 import { guessCategory } from './guessCategory.js';
+import { saveEntries } from './entrySave.js';
 import { allExpenseCategories } from '../../../shared/expenseCategory.js';
 import { featureNavigation } from './navigation.js';
 import type { LabFeatureId } from '../../../shared/labs.js';
@@ -553,6 +554,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
       ? await entryTurn({ text: input.text, user, now: deps.now ?? new Date(), channel,
         execute: createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel }),
         confirm: id => confirmProposal(db, userId, id, { channel }),
+        saveMany: ids => saveEntries(ids, { userId, channel, confirm: id => confirmProposal(db, userId, id, { channel }) }),
         guess: dailyOver ? undefined : async name => { const guessed = await guessCategory(config, name, allExpenseCategories(user.settings), { fetchImpl: deps.fetchImpl, signal: deps.signal }); guessUsd += guessed.costUsd; return guessed.choice; } })
       : null;
     if (entry || activeEntryBatch(batchState, deps.now)) {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
-import { answerQuestions, DATE_TODAY, entryCall, missingOf, parseEntries, questionsFor, takeAmount, takeDate } from '../backend/src/ai/batchEntries';
+import { DATE_TODAY, entryCall, KIND_EXPENSE, missingOf, parseEntries, questionsFor, settleEntries, takeAmount, takeDate } from '../backend/src/ai/batchEntries';
 import { entryTurn, ENTRY_BATCH_KEY } from '../backend/src/ai/batchTurn';
 import type { AssistantCard, ToolCall } from '../backend/src/ai/types';
 import type { UserRow } from '../backend/src/services/lineAssistant';
@@ -50,30 +50,30 @@ test('the owner\'s paste: every one of the ten lines is a record, "วันน�
   assert.equal(batch.entries[8].creditDays, 30);
   assert.equal(batch.entries[1].category, 'อาหาร');
   assert.equal(batch.entries[9].category, null, 'a name no rule knows is left to entryTurn (a guess, else อื่นๆ)');
-  // Only what the lines do not say is asked: the deposit's job value and whether the job is delivered. A category is
-  // never asked (owner, 2026-12-13: "เรื่องหมวดหมู่พวกเนี่ยมึงไม่ควรถามเว้ยมึงควรคิดเอง").
-  assert.deepEqual(batch.entries.map(entry => missingOf(entry)).filter(list => list.length), [['deposit'], ['delivered']]);
+  // Nothing is asked (owner, 2026-12-13: "ที่กูส่งให้แล้วแม่งมึงบันทึกเลย"): the deposit with no job value is income, the
+  // job is not delivered yet; a category is never asked ("มึงควรคิดเอง").
+  assert.deepEqual(batch.entries.flatMap(entry => missingOf(entry)), []);
+  settleEntries(batch, []);
+  assert.equal(batch.entries[3].deposit, false, 'no job value: recorded as the money received');
+  assert.deepEqual([batch.entries[8].delivered, batch.entries[8].creditDays], [false, 30]);
 });
 
-test('the app\'s card asks them all at once; LINE asks one; the answers fill the lines and every line gets its tool', () => {
-  const batch = parseEntries(PASTE, TODAY, NOW)!;
-  assert.equal(questionsFor(batch, [], 1).length, 1);
-  const asked = questionsFor(batch, [], 5);
-  assert.deepEqual(asked.map(question => [question.field, question.lines]), [['deposit', [4]], ['delivered', [9]]]);
-  for (const question of asked) assert.doesNotMatch(question.label, /[:\n]/, 'one line without a colon: the app sends "<label>: <answer>"');
-  // The app's question card answers on one line each.
-  const typed = [`${asked[0].label}: 10000`, `${asked[1].label}: ยังทำอยู่`].join('\n');
-  const done = answerQuestions(batch, asked, typed)!;
-  assert.deepEqual(done.entries.flatMap(entry => missingOf(entry)), []);
-  assert.equal(done.entries[3].total, 10000);
-  assert.equal(done.entries[8].delivered, false);
+test('every line gets its tool without a question: kinds, deposit, delivery and credit settled', () => {
+  const done = parseEntries(PASTE, TODAY, NOW)!;
+  settleEntries(done, []);
+  assert.deepEqual(questionsFor(done, [], 5), []);
   assert.deepEqual(entryCall(done.entries[0]), { name: 'propose_add_job', args: { name: 'ค่าตัดต่อคลิป', value: 3500, client: 'ไม่ระบุ', delivered: true, delivery_date: '2026-11-16',
     payment_status: 'paid', paid_date: '2026-11-16', start_date: '2026-11-16', wht_rate: 0 } });
   assert.deepEqual(entryCall(done.entries[1]), { name: 'propose_add_expense', args: { name: 'ค่าอาหาร', amount: 120, category: 'อาหาร', date: '2026-11-15' } });
-  assert.deepEqual(entryCall(done.entries[3])?.args, { name: 'งานตัดต่อ', value: 10000, client: 'ไม่ระบุ', delivered: false, payment_status: 'partial', received_amount: 2000,
-    paid_date: '2026-11-14', start_date: '2026-11-14', credit_term_days: 0, wht_rate: 0 });
+  assert.deepEqual(entryCall(done.entries[3])?.args, { name: 'งานตัดต่อ', value: 2000, client: 'ไม่ระบุ', delivered: true, delivery_date: '2026-11-14', payment_status: 'paid',
+    paid_date: '2026-11-14', start_date: '2026-11-14', wht_rate: 0 });
   assert.deepEqual(entryCall(done.entries[8])?.args, { name: 'ตัดต่อ 5 คลิป', value: 3500, client: 'ไม่ระบุ', delivered: false, payment_status: 'unpaid', credit_term_days: 30,
     start_date: '2026-11-11', wht_rate: 0 });
+  // A line that says neither in nor out is an expense ("ค่าผ้า 50"), said in its notes.
+  const plain = parseEntries('ค่าผ้า 50\nเสื้อ 300', TODAY, NOW)!;
+  settleEntries(plain, []);
+  assert.deepEqual(plain.entries.map(entry => entry.kind), ['expense', 'expense']);
+  assert.ok(plain.entries[1].assumed.includes(KIND_EXPENSE));
 });
 
 test('lines without a day are saved on today, never asked (owner, 2026-12-13); a day on each line is kept, backdated too', () => {
@@ -114,18 +114,13 @@ test('only pastes of records: a question, a document, an edit or one line goes o
   assert.equal(takeDate('วันที่ 20 จ่ายค่าเช่า', TODAY).date, '2026-10-20', 'a day of the month ahead is last month\'s');
 });
 
-test('money for a job already waiting is asked about, then recorded on that job (in part when it is less)', () => {
+test('money for a job already waiting: the same amount and a shared name pay that job; anything else is new income, never asked', () => {
   const jobs = [{ id: 'job-a', name: 'ตัดต่อคลิปรีวิว', client: 'คุณบี', pending: 5000, value: 5000 }];
-  const batch = parseEntries('วันนี้รับเงินค่าตัดต่อคลิปรีวิว 3000\nเมื่อวานซื้อกาแฟ 60', TODAY, NOW)!;
-  const [question] = questionsFor(batch, jobs, 5);
-  assert.equal(question.field, 'match');
-  assert.match(question.text, /ตัดต่อคลิปรีวิว · คุณบี ค้าง ฿5,000/);
-  const matched = answerQuestions(batch, [question], `${question.options[0]}`, jobs)!;
-  assert.equal(matched.entries[0].jobId, 'job-a');
-  assert.deepEqual(entryCall(matched.entries[0], jobs), { name: 'propose_record_payment', args: { job_id: 'job-a', mode: 'partial', amount: 3000, date: '2026-11-16' } });
-  const fresh = answerQuestions(batch, [question], 'เป็นรายรับใหม่', jobs)!;
-  assert.deepEqual(missingOf(fresh.entries[0], jobs), []);
-  assert.equal(entryCall(fresh.entries[0], jobs)?.name, 'propose_add_job');
+  const batch = parseEntries('วันนี้รับเงินค่าตัดต่อคลิปรีวิว 5000\nวันนี้รับเงินค่าตัดต่อคลิปรีวิว 3000\nเมื่อวานซื้อกาแฟ 60', TODAY, NOW)!;
+  settleEntries(batch, jobs);
+  assert.deepEqual(questionsFor(batch, jobs, 5), []);
+  assert.deepEqual(entryCall(batch.entries[0], jobs), { name: 'propose_record_payment', args: { job_id: 'job-a', mode: 'full', date: '2026-11-16' } });
+  assert.equal(entryCall(batch.entries[1], jobs)?.name, 'propose_add_job', 'a different amount is new income (owner answered "เป็นรายรับใหม่")');
 });
 
 function userWith(state?: unknown): UserRow {
@@ -133,54 +128,41 @@ function userWith(state?: unknown): UserRow {
 }
 const card = (call: ToolCall, n: number): AssistantCard => ({ kind: 'confirm', id: `p_${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`, title: call.name, changes: [{ label: 'จำนวนเงิน', value: '฿1' }] });
 
-test('the turn: questions first, then a card per line tagged with its kind, and a summary that counts every line', async () => {
+test('the turn: no questions, a card per line tagged with its kind, saved at once when it can be', async () => {
   const calls: ToolCall[] = [];
   const execute = async (call: ToolCall) => { calls.push(call); return { result: { ok: true }, card: card(call, calls.length) }; };
   const first = await entryTurn({ text: PASTE, user: userWith(), now: NOW, channel: 'app', execute });
   assert.ok(first && !('cleared' in first));
-  assert.match(first.text, /อ่านได้ 10 รายการครับ ก่อนเตรียมการ์ดขอถาม 2 ข้อ/);
-  assert.equal(first.cards[0].kind, 'questions');
-  assert.equal(calls.length, 0, 'no card before the questions are answered');
-  const questions = (first.cards[0] as Extract<AssistantCard, { kind: 'questions' }>).questions;
-  const answer = [`${questions[0].text}: บันทึกเป็นรายรับอย่างเดียว`, `${questions[1].text}: ยังทำอยู่`].join('\n');
-  const second = await entryTurn({ text: answer, user: userWith(first.state), now: NOW, channel: 'app', execute });
-  assert.ok(second && !('cleared' in second));
-  assert.equal(second.state, null);
-  assert.equal(calls.length, 10, 'a card for every line');
-  assert.deepEqual(second.cards.map(item => (item as { entry?: { kind: string } }).entry?.kind),
+  assert.equal(first.state, null, 'nothing waits');
+  assert.equal(calls.length, 10, 'a card for every line at once');
+  assert.deepEqual(first.cards.map(item => (item as { entry?: { kind: string } }).entry?.kind),
     ['income', 'expense', 'expense', 'income', 'expense', 'expense', 'income', 'expense', 'job', 'expense']);
-  assert.match(second.text, /^อ่านครบ 10 จาก 10 รายการครับ/);
-  assert.match(second.text, /รายรับ 3 รายการ รวม ฿10,000/);
-  assert.match(second.text, /รายจ่าย 6 รายการ รวม ฿2,954/);
-  assert.match(second.text, /งานรอรับเงิน 1 รายการ รวม ฿3,500/);
-  assert.match(second.text, /ไม่ได้บอกชื่อลูกค้า/);
-  assert.equal(second.batch.entries[9].category, 'อื่นๆ', 'fitness: no rule and no guess, so อื่นๆ, never a question');
-  // Saved at once (owner, 2026-12-13): income and expenses through the same confirm as the button; the unpaid job waits.
-  const confirmed: string[] = [];
-  const saving = await entryTurn({ text: answer, user: userWith(first.state), now: NOW, channel: 'app', execute,
-    confirm: async id => { confirmed.push(id); return { kind: 'add_expense', name: 'x' }; }, guess: async () => 'สุขภาพ' });
+  assert.match(first.text, /^อ่านครบ 10 จาก 10 รายการครับ/, 'nothing to save with: the cards wait');
+  assert.match(first.text, /รายรับ 3 รายการ รวม ฿10,000/);
+  assert.equal(first.batch.entries[9].category, 'อื่นๆ', 'fitness: no rule and no guess, so อื่นๆ, never a question');
+  // Saved at once (owner, 2026-12-13), the new job too, through one saving step for the whole paste.
+  const asked: string[][] = [];
+  const saving = await entryTurn({ text: PASTE, user: userWith(), now: NOW, channel: 'app', execute, guess: async () => 'สุขภาพ',
+    saveMany: async ids => { asked.push(ids); return new Map(ids.slice(0, 8).map(id => [id, { kind: 'add_expense', name: 'x' }])); } });
   assert.ok(saving && !('cleared' in saving));
-  assert.equal(confirmed.length, 9, 'everything but the unpaid job');
-  assert.equal(saving.saved?.length, 9);
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0].length, 10, 'every line, the job included');
+  assert.equal(saving.saved?.length, 8);
   assert.equal(saving.batch.entries[9].category, 'สุขภาพ', 'the light guess when no rule knows');
-  assert.equal(saving.cards.filter(item => item.kind === 'confirm' && item.status === 'applied').length, 9);
-  assert.match(saving.text, /^บันทึกให้แล้ว 9 รายการครับ/);
-  assert.match(saving.text, /อีก 1 รายการรอกดยืนยันในการ์ดด้านล่างครับ/);
+  assert.equal(saving.text, 'บันทึกให้แล้ว 8 รายการครับ\nอีก 2 รายการยังบันทึกไม่ได้ กดยืนยันในการ์ดด้านล่างได้เลย');
   // A line a tool refuses is said, never dropped.
   let n = 0;
   const refusing = async (call: ToolCall) => (++n === 2 ? { result: { ok: false, error: 'ข้อมูลไม่ผ่านการตรวจของแอป' } } : { result: { ok: true }, card: card(call, n) });
-  const third = await entryTurn({ text: answer, user: userWith(first.state), now: NOW, channel: 'app', execute: refusing });
+  const third = await entryTurn({ text: PASTE, user: userWith(), now: NOW, channel: 'app', execute: refusing });
   assert.ok(third && !('cleared' in third));
   assert.match(third.text, /^เตรียมได้ 9 จาก 10 รายการครับ/);
   assert.match(third.text, /ข้อ 2 ยังเตรียมไม่ได้: ข้อมูลไม่ผ่านการตรวจของแอป/);
-  // ยกเลิกทั้งหมด drops it; a message that is not an answer goes on to เลขา.
-  assert.deepEqual(await entryTurn({ text: 'ยกเลิกทั้งหมด', user: userWith(first.state), now: NOW, channel: 'app', execute }), { cleared: true, text: 'ยกเลิกรายการที่วางมาแล้วครับ ยังไม่ได้บันทึกอะไร' });
-  assert.equal(await entryTurn({ text: 'สรุปเดือนนี้ให้หน่อย', user: userWith(first.state), now: NOW, channel: 'app', execute }), null);
+  assert.equal(await entryTurn({ text: 'สรุปเดือนนี้ให้หน่อย', user: userWith(), now: NOW, channel: 'app', execute }), null);
 });
 
-test('LINE: one question at a time with taps; when saving fails, the summary, one card per kind with its own ยืนยัน, and ยืนยันทั้งหมด', async () => {
+test('LINE: nothing asked; when saving fails, the summary, one card per kind with its own ยืนยัน, and ยืนยันทั้งหมด', async () => {
   const { lineEntryTurn } = await import('../backend/src/ai/lineBridge');
-  let state: unknown = null;
+  let state: unknown = 'untouched';
   const groups: { id: string; group: { cards: unknown[]; kinds?: Record<string, string> } }[] = [];
   let saved = 0;
   const db = {
@@ -189,20 +171,8 @@ test('LINE: one question at a time with taps; when saving fails, the summary, on
     saveEntryBatch: async (_user: string, batch: unknown) => { state = batch; },
   } as never;
   const deps = { db, now: NOW, guess: async () => null, confirm: async () => { throw new Error('gone'); }, saveGroup: async (_user: string, id: string, group: { cards: unknown[]; kinds?: Record<string, string> }) => { groups.push({ id, group }); } };
-  const first = (await lineEntryTurn(userWith(), PASTE, deps))!;
-  assert.equal(first.messages.length, 2);
-  assert.match(JSON.stringify(first.messages[0]), /อ่านได้ 10 รายการครับ ขอถาม 2 ข้อก่อนเตรียมการ์ด/);
-  const ask = first.messages[1] as { text: string; quickReply: { items: { action: { label: string; text?: string; type: string } }[] } };
-  assert.match(ask.text, /ข้อ 4/);
-  assert.ok(ask.quickReply.items.every(item => item.action.label.length <= 20), 'LINE takes labels of 20 characters at most');
-  assert.ok(ask.quickReply.items.some(item => item.action.text === 'ยกเลิกทั้งหมด'));
-  assert.ok(state, 'the batch waits for the answer');
-  const second = (await lineEntryTurn(userWith(state), 'บันทึกเป็นรายรับอย่างเดียว', deps))!;
-  const delivered = second.messages.at(-1) as { text: string; quickReply: { items: { action: { type: string } }[] } };
-  assert.match(delivered.text, /ข้อ 9[\s\S]*ส่งงานแล้วหรือยัง/);
-  assert.ok(delivered.quickReply.items.some(item => item.action.type === 'datetimepicker'), 'a calendar for the day it was delivered');
-  const last = (await lineEntryTurn(userWith(state), 'ยังทำอยู่', deps))!;
-  assert.equal(state, null, 'answered: nothing waits any more');
+  const last = (await lineEntryTurn(userWith(), PASTE, deps))!;
+  assert.equal(state, null, 'nothing waits for an answer');
   assert.equal(saved, 10, 'a waiting card for every line');
   assert.equal(last.messages.length, 3, 'a save that fails keeps every card: the summary, the cards by kind, ยืนยันทั้งหมด');
   assert.match(JSON.stringify(last.messages[0]), /อ่านครบ 10 จาก 10 รายการครับ/);
@@ -222,22 +192,54 @@ test('LINE: one question at a time with taps; when saving fails, the summary, on
   assert.match(fs.readFileSync(new URL('../backend/src/handlers/line-webhook.ts', import.meta.url), 'utf8'), /ai:confirmkind:\(g\[A-Za-z0-9\]\{6,40\}\):\(income\|expense\|job\)/);
 });
 
-test('LINE: income and expenses saved at once as one numbered card; the unpaid job keeps its card', async () => {
+test('LINE: the owner\'s paste is saved at once as one card: tags, categories, signed amounts, days, แก้ไข on each, a total', async () => {
   const { lineEntryTurn } = await import('../backend/src/ai/lineBridge');
   const db = { loadAccount: async () => ({ user: userWith(), versions: {}, absentRecords: [] }), saveProposal: async () => undefined, saveEntryBatch: async () => undefined } as never;
   const groups: unknown[] = [];
-  const paste = 'รับจากแม่ 3000 บาท\nจ่ายค่าวิน 30 บาท\nจ่ายค่าผ้า 50 บาท\nวันที่ 12 พ.ย. ลูกค้าจ้างตัดต่อ 3500 บาท เครดิต 30 วัน ยังไม่ส่ง';
-  const turn = (await lineEntryTurn(userWith(), paste, { db, now: NOW, guess: async () => null, saveGroup: async (...args: unknown[]) => { groups.push(args); },
-    confirm: async () => ({ kind: 'add_expense', name: 'รายการ' }) }))!;
-  const text = JSON.stringify(turn.messages);
-  assert.match(JSON.stringify(turn.messages[0]), /บันทึกให้แล้ว 3 รายการครับ/);
-  assert.match(JSON.stringify(turn.messages[0]), /ข้อ 1, 2, 3 ไม่ได้บอกวัน เลยลงเป็นวันนี้/);
-  assert.match(JSON.stringify(turn.messages[1]), /บันทึกแล้ว 3 รายการ/);
-  assert.match(JSON.stringify(turn.messages[1]), /"text":"1\. รายการ"[\s\S]*"text":"3\. รายการ"/, 'numbered 1 2 3');
-  assert.match(JSON.stringify(turn.messages[1]), /แก้ไข/);
-  assert.equal(groups.length, 1, 'the job waits in its group');
-  assert.match(text, /ยืนยันงานรอรับเงิน|งานรอรับเงิน/);
-  assert.doesNotMatch(text, /ai:confirmall:/, 'one card waiting: no ยืนยันทั้งหมด');
+  const paste = 'วันที่ 5 จ่ายค่าเช่า 3000\nวันที่ 12 พ.ย. รับเงินค่าตัดต่อ 5000\n20/10 ซื้อกาแฟ 60\nเมื่อวาน ค่าวิน 40\nค่าผ้า 50';
+  let n = 0;
+  const turn = (await lineEntryTurn(userWith(), paste, { db, now: NOW, guess: async () => 'เสื้อผ้า', saveGroup: async (...args: unknown[]) => { groups.push(args); },
+    confirm: async () => ({ kind: 'add_expense', path: `/incomeExpense?expense=e${++n}` }) }))!;
+  assert.equal(turn.messages.length, 2, 'one line and one card, nothing to confirm');
+  assert.deepEqual(turn.messages[0], { type: 'text', text: 'บันทึกให้แล้ว 5 รายการครับ' });
+  const card = JSON.stringify(turn.messages[1]);
+  assert.match(card, /บันทึกแล้ว 5 รายการ/);
+  for (const [at, name] of ['ค่าเช่า', 'ค่าตัดต่อ', 'กาแฟ', 'ค่าวิน', 'ค่าผ้า'].entries()) assert.ok(card.includes(`"${at + 1}. ${name}"`), name);
+  assert.match(card, /"text":"−฿3,000"/);
+  assert.match(card, /"text":"\+฿5,000"/);
+  assert.match(card, /"text":"5 พ.ย."/, 'Thai days, no year this year');
+  assert.match(card, /"text":"20 ต.ค."/);
+  assert.match(card, /"text":"เมื่อวาน"/);
+  assert.match(card, /"text":"วันนี้"/);
+  assert.match(card, /"text":"เสื้อผ้า"/, 'the category เลขา chose for ค่าผ้า');
+  assert.match(card, /"text":"รายรับ"[\s\S]*"text":"รายจ่าย"/);
+  assert.equal((card.match(/"label":"แก้ไข"/g) ?? []).length, 5, 'แก้ไข on every record');
+  assert.match(card, /incomeExpense%3Fexpense%3De1|incomeExpense\?expense=e1/);
+  assert.match(card, /รวม 5 รายการ/);
+  assert.match(card, /\+฿5,000 · −฿3,150/);
+  assert.equal(groups.length, 0, 'nothing waits');
+  assert.ok(Buffer.byteLength(card) < 30_000, 'under LINE\'s size limit');
+});
+
+test('pasted records are saved in runs of their own, each going on from where the last stopped', async () => {
+  const saved = { CRON_SECRET: process.env.CRON_SECRET };
+  process.env.CRON_SECRET = 'z'.repeat(40);
+  const sent: string[][] = [];
+  (globalThis as { __krarokSelf?: unknown }).__krarokSelf = { async fetch(_url: string, init: RequestInit) {
+    const ids = (JSON.parse(String(init.body)) as { ids: string[] }).ids;
+    sent.push(ids);
+    const tried = ids.slice(0, 2);
+    return new Response(JSON.stringify({ tried, saved: tried.filter(id => id !== 'b').map(id => ({ id, done: { kind: 'add_expense' } })) }), { status: 200 });
+  } };
+  try {
+    const { saveEntries } = await import('../backend/src/ai/entrySave');
+    const done = await saveEntries(['a', 'b', 'c', 'd', 'e'], { userId: USER, channel: 'line', confirm: async () => { throw new Error('not here'); } });
+    assert.deepEqual(sent, [['a', 'b', 'c', 'd', 'e'], ['c', 'd', 'e'], ['e']]);
+    assert.deepEqual([...done.keys()], ['a', 'c', 'd', 'e'], 'b failed: its card stays');
+  } finally {
+    delete (globalThis as { __krarokSelf?: unknown }).__krarokSelf;
+    if (saved.CRON_SECRET === undefined) delete process.env.CRON_SECRET; else process.env.CRON_SECRET = saved.CRON_SECRET;
+  }
 });
 
 test('LINE: ยืนยันรายรับ saves only that kind and keeps the rest waiting; the answer says the rows in the sheet and opens them selected', async () => {

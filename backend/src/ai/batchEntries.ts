@@ -308,20 +308,31 @@ export function openJobsFor(entry: Entry, jobs: OpenJob[]): OpenJob[] {
     || words.some(word => `${job.name} ${job.client ?? ''}`.includes(word)))).slice(0, 3);
 }
 
+/** What เลขา settles without asking (owner, 2026-12-13): a line with no kind is an expense; money that names exactly one job
+ *  still owed that same amount is that job's payment, otherwise new income; a deposit with no job value is income; new work
+ *  is not delivered yet, with no credit. The person corrects anything with แก้ไข. */
+export const KIND_EXPENSE = 'ไม่บอกว่ารับหรือจ่าย ลงเป็นรายจ่าย';
+export function settleEntries(batch: EntryBatch, jobs: OpenJob[]): void {
+  for (const entry of batch.entries) {
+    if (entry.skip) continue;
+    if (!entry.kind) { entry.kind = 'expense'; entry.assumed.push(KIND_EXPENSE); }
+    if (entry.kind === 'income' && !entry.jobId && !entry.deposit && entry.amount !== null) {
+      const named = namedJobsFor(entry, jobs);
+      if (named.length === 1 && Math.abs(named[0].pending - entry.amount) < 0.01) entry.jobId = named[0].id;
+    }
+    if (entry.kind === 'income' && entry.deposit && entry.total === null && !entry.jobId) entry.deposit = false;
+    if (entry.kind === 'job') { entry.delivered ??= false; entry.creditDays ??= 0; }
+  }
+}
+
 /** What still has to be asked about one line, in the order asked. */
-export function missingOf(entry: Entry, jobs: OpenJob[] = []): EntryField[] {
+export function missingOf(entry: Entry, _jobs: OpenJob[] = []): EntryField[] {
   if (entry.skip) return [];
   const out: EntryField[] = [];
-  const open = (field: EntryField) => !entry.settled.includes(field);
-  if (!entry.kind) out.push('kind');
+  // Only an amount is asked (owner, 2026-12-13: "ที่กูส่งให้แล้วแม่งมึงบันทึกเลย"); everything else is settled by
+  // settleEntries: the kind, the job it pays, a deposit, delivery and credit; a day is today and a category เลขา's own pick.
   if (entry.amount === null) out.push('amount');
-  if (entry.kind === 'income' && open('match') && !entry.jobId && namedJobsFor(entry, jobs).length) out.push('match');
-  if (entry.kind === 'income' && entry.deposit && entry.total === null && open('deposit') && !entry.jobId) out.push('deposit');
-  // A day and an expense category are never asked (owner, 2026-12-13): today, and เลขา's own pick ("มึงควรคิดเอง
-  // เดี๋ยวถ้ามันไม่ถูกต้อง เดี๋ยวเค้าก็บอกให้มึงแก้เอง"), filled in by entryTurn before the cards.
   if (!entry.date) out.push('date');
-  if (entry.kind === 'job' && entry.delivered === null) out.push('delivered');
-  if (entry.kind === 'job' && entry.creditDays === null) out.push('credit');
   return out;
 }
 
@@ -568,16 +579,20 @@ export function entrySummary(batch: EntryBatch, prepared: PreparedEntry[]): stri
   const failed = prepared.filter(item => !item.proposalId && !item.entry.skip);
   const saved = ready.filter(item => item.saved);
   const waiting = ready.filter(item => !item.saved);
-  const lines = [saved.length ? `บันทึกให้แล้ว ${saved.length} รายการครับ` : ready.length === total ? `อ่านครบ ${total} จาก ${total} รายการครับ` : `เตรียมได้ ${ready.length} จาก ${total} รายการครับ`];
-  for (const row of entryTotals(saved.length ? saved : prepared)) lines.push(`• ${KIND_WORDS[row.kind]} ${row.count} รายการ รวม ${baht(row.total)}`);
+  // Saved at once: one short line, the card shows the rest (owner, 2026-12-13, a competitor's card with no words at all).
+  if (saved.length) {
+    return [`บันทึกให้แล้ว ${saved.length} รายการครับ`,
+      ...(waiting.length ? [`อีก ${waiting.length} รายการยังบันทึกไม่ได้ กดยืนยันในการ์ดด้านล่างได้เลย`] : []),
+      ...failed.map(item => `ข้อ ${item.entry.line} บันทึกไม่ได้: ${item.problem ?? 'ข้อมูลไม่ครบ'}`)].join('\n');
+  }
+  const lines = [ready.length === total ? `อ่านครบ ${total} จาก ${total} รายการครับ` : `เตรียมได้ ${ready.length} จาก ${total} รายการครับ`];
+  for (const row of entryTotals(prepared)) lines.push(`• ${KIND_WORDS[row.kind]} ${row.count} รายการ รวม ${baht(row.total)}`);
   const unnamed = ready.filter(item => item.entry.kind !== 'expense' && !item.entry.client && !item.entry.jobId).map(item => item.entry.line);
   if (unnamed.length) lines.push(`ข้อ ${unnamed.join(', ')} ไม่ได้บอกชื่อลูกค้า จะบันทึกเป็น “ไม่ระบุ”`);
   if (skipped.length) lines.push(`ไม่บันทึกตามที่เลือก: ข้อ ${skipped.map(entry => entry.line).join(', ')}`);
   for (const item of failed) lines.push(`ข้อ ${item.entry.line} ยังเตรียมไม่ได้: ${item.problem ?? 'ข้อมูลไม่ครบ'}`);
   const today = ready.filter(item => item.entry.assumed.includes(DATE_TODAY)).map(item => item.entry.line);
   if (today.length) lines.push(today.length === ready.length ? 'ไม่ได้บอกวัน เลยลงเป็นวันนี้ทั้งหมด' : `ข้อ ${today.join(', ')} ไม่ได้บอกวัน เลยลงเป็นวันนี้`);
-  if (saved.length && waiting.length) lines.push(`อีก ${waiting.length} รายการรอกดยืนยันในการ์ดด้านล่างครับ`);
-  else if (saved.length) lines.push('ถ้ามีอะไรผิด พิมพ์บอกเลขาให้แก้ได้เลยครับ');
-  else lines.push(ready.length ? 'ยังไม่ได้บันทึกนะครับ ตรวจในการ์ดด้านล่าง แล้วกดยืนยันทีละกลุ่มหรือยืนยันทั้งหมด' : 'ยังไม่มีรายการที่พร้อมบันทึกครับ');
+  lines.push(ready.length ? 'ยังไม่ได้บันทึกนะครับ ตรวจในการ์ดด้านล่าง แล้วกดยืนยันทีละกลุ่มหรือยืนยันทั้งหมด' : 'ยังไม่มีรายการที่พร้อมบันทึกครับ');
   return lines.join('\n');
 }
