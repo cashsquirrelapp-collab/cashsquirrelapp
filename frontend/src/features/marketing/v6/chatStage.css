@@ -568,3 +568,14 @@ button.fx6-go { border: 0; padding: 0 16px; font-family: inherit; line-height: 1
 .fx6-capsule-pills { display: flex; gap: 8px; }
 .fx6-capsule-pills span { padding: 6px 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); font-size: 14px; color: #FFFFFF; }
 .fx6-capsule-pills .is-main { background: #FFFFFF; color: #4E2A1C; font-weight: 700; }
+.fx6-capsule-note { margin-top: -4px; font-size: 13px; color: #E9CDB9; }
+/* three reminder chats, switched by chips over the phone (FeatureExamples.tsx AlarmExample) */
+.fx6-alarm { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.fx6-alarm .fx6-phone { zoom: 0.7; }
+.fx6-alarm-chips { display: flex; gap: 6px; padding: 4px; border-radius: 999px; background: rgba(28, 12, 4, 0.22); }
+.fx6-alarm-chips button { padding: 6px 14px; border: 0; border-radius: 999px; background: transparent; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; transition: background-color .2s, color .2s; }
+.fx6-alarm-chips button.is-on { background: #FFFFFF; color: #C24A16; }
+.fx6-alarm-chips button:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
+@media (max-width: 899px) { .fx6-alarm .fx6-phone { zoom: 0.58; } }
+@media (max-width: 374px) { .fx6-alarm .fx6-phone { zoom: 0.52; } }
+@media (prefers-reduced-motion: reduce) { .fx6-alarm-chips button { transition: none; } }

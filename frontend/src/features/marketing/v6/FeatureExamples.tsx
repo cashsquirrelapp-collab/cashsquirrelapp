@@ -51,25 +51,63 @@ const scene = (name: 'quote' | 'slip' | 'remind' | 'month') => () => <div classN
 // shared/jobReminderWords.ts and a short joke), the tap's own words, then the reply (services/lineDeliveryActions.ts),
 // which promises the payment-day reminder only to the plans that get it.
 const ALARM_JOB = 'ตัดต่อคลิปรีวิวสินค้า';
-function Capsule({ time, day, what }: { time: string; day: string; what: string }) {
+function Capsule({ time, day, what, note, open = 'เปิดงาน' }: { time: string; day: string; what: string; note?: string; open?: string }) {
   return (
     <div className="fx6-capsule">
       <div className="fx6-capsule-top"><img src="/line/reminder-clock-v1.png" alt="" />
         <div><p><b>{time}</b><span>{tr(day)}</span></p><span>{tr(what)}</span></div></div>
-      <div className="fx6-capsule-pills"><span className="is-main">{tr('แก้ไขเวลา')}</span><span>{tr('เปิดงาน')}</span></div>
+      {note && <span className="fx6-capsule-note">{tr(note)}</span>}
+      <div className="fx6-capsule-pills"><span className="is-main">{tr('แก้ไขเวลา')}</span><span>{tr(open)}</span></div>
     </div>
   );
 }
-function AlarmExample({ tier }: { tier: PlanTier }) {
+// Owner, 2026-12-13: "ทำอันอื่นให้ดูด้วย แบบว่าตั้งเตือนแบบไปประชุมงาน ไปนู่นนี่นั่น เดี๋ยวเขาจะเข้าใจว่ามันตั้งได้แค่โปรเจกต์". Three
+// chats, switched by the chips or in turn: a job's delivery, a meeting reminded 30 minutes before, and an errand of one's own.
+// A meeting or an errand is put on the calendar (ai/appointmentTools.ts): the same capsule with เปิดปฏิทิน, and at the time
+// shared/appointments.ts appointmentReminderLine's words, plain text with no buttons.
+type AlarmScene = 'job' | 'meeting' | 'errand';
+const ALARM_SCENES: { key: AlarmScene; label: string }[] = [{ key: 'job', label: 'ส่งงาน' }, { key: 'meeting', label: 'นัดประชุม' }, { key: 'errand', label: 'ธุระส่วนตัว' }];
+function alarmThread(scene: AlarmScene, tier: PlanTier) {
+  if (scene === 'meeting') return <>
+    <Me at="10:05">{tr('นัดประชุมลูกค้าพรุ่งนี้บ่ายสอง เตือนก่อน 30 นาที')}</Me>
+    <Bot at="10:05" width={260}><Capsule time="14:00" day="จ. 14 ธ.ค." what="ประชุมลูกค้า" note="เตือน 13:30 น." open="เปิดปฏิทิน" /></Bot>
+    <div className="fx6-date">{tr('14 ธ.ค. 2569')}</div>
+    <Bot at="13:30" plain><div className="fx6-says-text">{tr('อีก 30 นาที มีนัด ประชุมลูกค้า นะครับ')}</div></Bot>
+  </>;
+  if (scene === 'errand') return <>
+    <Me at="21:40">{tr('พรุ่งนี้ 9 โมงเตือนไปธนาคารด้วย')}</Me>
+    <Bot at="21:40" width={260}><Capsule time="09:00" day="จ. 14 ธ.ค." what="ไปธนาคาร" open="เปิดปฏิทิน" /></Bot>
+    <div className="fx6-date">{tr('14 ธ.ค. 2569')}</div>
+    <Bot at="09:00" plain><div className="fx6-says-text">{tr('ถึงเวลานัด ไปธนาคาร แล้วนะครับ')}</div></Bot>
+  </>;
   const promise = L[tier].dailyReminders ? 'ถึงวันรับเงินแล้วผมจะเตือนให้ครับ' : 'ดูวันรับเงินได้ในแอปครับ';
+  return <>
+    <Me at="09:12">{tr('เตือนส่งงานตัดต่อคลิปรีวิวสินค้า วันนี้ 16:30 ด้วยนะ')}</Me>
+    <Bot at="09:12" width={260}><Capsule time="16:30" day="อา. 13 ธ.ค." what={`เตือนส่งงาน ${ALARM_JOB}`} /></Bot>
+    <Ask at="16:30" text={`ถึงเวลาส่งงาน${ALARM_JOB}ให้ลูกค้าแล้วนะครับ เรนเดอร์ทันใช่ไหมครับ 😏`} buttons={['ส่งแล้ว', 'ยังไม่ส่ง']} />
+    <Me at="16:31">{tr('ส่งงานแล้ว · {0}', tr(ALARM_JOB))}</Me>
+    <Bot at="16:31" plain><div className="fx6-says-text">{tr('เรียบร้อยครับ เปลี่ยน "{0}" เป็นส่งแล้ว', tr(ALARM_JOB))}{'\n'}{tr('ยอดรอรับ ฿3,500')} {tr(promise)}</div></Bot>
+  </>;
+}
+function AlarmExample({ tier }: { tier: PlanTier }) {
+  const [scene, setScene] = React.useState<AlarmScene>('job');
+  const [picked, setPicked] = React.useState(false);
+  // Each chat plays, rests a moment, then the next one starts, until a chip is pressed (never with reduced motion).
+  React.useEffect(() => {
+    if (picked || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = window.setTimeout(() => setScene(now => ALARM_SCENES[(ALARM_SCENES.findIndex(item => item.key === now) + 1) % ALARM_SCENES.length].key), scene === 'job' ? 9000 : 6500);
+    return () => window.clearTimeout(timer);
+  }, [scene, picked]);
   return (
-    <div className="fx6-phone"><LineChatWindow>
-      <Me at="09:12">{tr('เตือนส่งงานตัดต่อคลิปรีวิวสินค้า วันนี้ 16:30 ด้วยนะ')}</Me>
-      <Bot at="09:12" width={260}><Capsule time="16:30" day="อา. 13 ธ.ค." what={`เตือนส่งงาน ${ALARM_JOB}`} /></Bot>
-      <Ask at="16:30" text={`ถึงเวลาส่งงาน${ALARM_JOB}ให้ลูกค้าแล้วนะครับ เรนเดอร์ทันใช่ไหมครับ 😏`} buttons={['ส่งแล้ว', 'ยังไม่ส่ง']} />
-      <Me at="16:31">{tr('ส่งงานแล้ว · {0}', tr(ALARM_JOB))}</Me>
-      <Bot at="16:31" plain><div className="fx6-says-text">{tr('เรียบร้อยครับ เปลี่ยน "{0}" เป็นส่งแล้ว', tr(ALARM_JOB))}{'\n'}{tr('ยอดรอรับ ฿3,500')} {tr(promise)}</div></Bot>
-    </LineChatWindow></div>
+    <div className="fx6-alarm">
+      <div className="fx6-alarm-chips" role="tablist" aria-label={tr('ตัวอย่างการตั้งเตือน')}>
+        {ALARM_SCENES.map(item => (
+          <button key={item.key} type="button" role="tab" aria-selected={scene === item.key} className={scene === item.key ? 'is-on' : undefined}
+            onClick={() => { setPicked(true); setScene(item.key); }}>{tr(item.label)}</button>
+        ))}
+      </div>
+      <div className="fx6-phone"><LineChatWindow key={scene}>{alarmThread(scene, tier)}</LineChatWindow></div>
+    </div>
   );
 }
 
@@ -117,7 +155,7 @@ export const FEATURES: Record<FeatureKey, Feature> = {
   },
   // Owner, 2026-12-11: Free 5 a month, Plus 20, Pro no limit; the words say what is due now, never the clock.
   alarm: {
-    title: 'ตั้งเตือนใน LINE ตามเวลาที่เลือก', about: 'บอกเลขาใน LINE หรือตั้งในหน้างานว่าให้เตือนวันไหน กี่โมง เรื่องอะไร ถึงเวลาเลขาทักให้เองว่าถึงเวลาทำอะไรแล้ว ส่งงานแล้วกดปุ่มเดียว บันทึกให้ทันที',
+    title: 'ตั้งเตือนใน LINE ตามเวลาที่เลือก', about: 'บอกเลขาใน LINE ว่าให้เตือนวันไหน กี่โมง เรื่องอะไร ไม่ใช่แค่งานลูกค้า นัดประชุม ไปธนาคาร หรือธุระส่วนตัวก็ตั้งได้ ถึงเวลาเลขาทักให้เอง ส่วนงานที่ต้องส่ง กดส่งแล้วปุ่มเดียว บันทึกให้ทันที',
     row: 'ตั้งเตือนใน LINE ตามเวลาที่เลือก', values: { free: count(L.free.timedRemindersPerMonth, 'ครั้ง/เดือน'), plus: count(L.plus.timedRemindersPerMonth, 'ครั้ง/เดือน'), pro: count(L.pro.timedRemindersPerMonth, 'ครั้ง/เดือน') },
     example: tier => <AlarmExample tier={tier ?? 'free'} />,
   },
