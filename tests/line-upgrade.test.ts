@@ -5,7 +5,8 @@ import { HttpError } from '../backend/src/http/guard';
 import { lineAssistantAnswer } from '../backend/src/ai/lineBridge';
 import type { AssistantDb, handleMessage } from '../backend/src/ai/service';
 import { buildLineFeatureShortcut, isLineFeatureShortcut } from '../backend/src/services/lineFeatureShortcuts';
-import { buildLineProPoster, buildLineUpgradeCard, buildLineUpgradeMessages, PLAN_OUTFIT_RATIO, POSTER_ON, PRO_POSTER, UPGRADE_EVERY_MS, UPGRADE_OFTEN_DAYS, UPGRADE_SETTLE_MS, upgradeDecision } from '../backend/src/services/lineUpgrade';
+import { LINE_PLAN_CARD_FOLDER, LINE_PLAN_CARD_IMAGES } from '../backend/src/services/linePlanCardImages';
+import { buildLineProPoster, buildLineUpgradeCard, buildLineUpgradeMessages, PLAN_OUTFIT_RATIO, planCardFacts, planCardWords, POSTER_ON, PRO_POSTER, UPGRADE_EVERY_MS, UPGRADE_OFTEN_DAYS, UPGRADE_SETTLE_MS, upgradeDecision } from '../backend/src/services/lineUpgrade';
 import { PRO_CHECKOUT_OPEN } from '../shared/proPricing';
 import type { UserRow } from '../backend/src/services/lineAssistant';
 import { safeLineDestination } from '../shared/lineDestination';
@@ -23,7 +24,8 @@ const json = (message: unknown) => JSON.stringify(message);
 const buttons = (message: unknown) => [...json(message).matchAll(/"label":"((?:สมัคร|ดูแพ็กเกจ)[^"]*)","uri":"([^"]+)"/g)].map(m => [m[1], decodeURIComponent(m[2])]);
 
 test('the cards (owner, 2026-12-14: tidy, a few special things, the price told well): who, name and squirrel; one special box; four rows; the price panel', () => {
-  const card = buildLineUpgradeCard('menu', NOW);
+  // LINE's own words: what goes out when the pictures no longer say the same (below).
+  const card = buildLineUpgradeCard('menu', NOW, { pictures: false });
   assert.equal((card as { type: string }).type, 'flex');
   // Three cards side by side, Pro first.
   const bubbles = (card as unknown as { contents: { type: string; contents: { size: string; body: unknown }[] } }).contents;
@@ -81,6 +83,37 @@ test('the cards (owner, 2026-12-14: tidy, a few special things, the price told w
   // The plans page is a LINE destination, with only plus or pro kept.
   assert.equal(safeLineDestination('/plans?tier=plus'), '/plans?tier=plus&from=line');
   assert.equal(safeLineDestination('/plans?tier=gold'), '/plans?from=line');
+});
+
+// Owner, 2026-12-14: "อยากได้ฟอนต์ของเรา ... เรียบหรูมากกว่า". LINE writes words in the phone's font, so each card is a picture
+// in the CI typeface (scripts/render-line-plan-cards.mts) made from exactly the words above.
+test('the cards are pictures in our typeface, saying today\'s prices and limits; the whole picture opens the plans page', () => {
+  const now = new Date();
+  const facts = planCardFacts(now);
+  for (const fact of facts) {
+    const picture = LINE_PLAN_CARD_IMAGES[fact.tier];
+    // Fails when a price, limit or word changed: run scripts/render-line-plan-cards.mts (LINE's words go out meanwhile).
+    assert.equal(picture.words, planCardWords(fact), `${fact.tier}: the picture is stale, run npx tsx scripts/render-line-plan-cards.mts`);
+    const size = statSync(new URL(`../frontend/public${LINE_PLAN_CARD_FOLDER}/${picture.file}`, import.meta.url)).size;
+    assert.ok(size > 20_000 && size < 1_000_000, fact.tier);
+    assert.ok(picture.width === 900 && picture.height <= picture.width * 3, fact.tier);
+  }
+  // Every card as tall as the others, so they line up.
+  assert.equal(new Set(Object.values(LINE_PLAN_CARD_IMAGES).map(picture => picture.height)).size, 1);
+  const card = buildLineUpgradeCard('menu', now);
+  const bubbles = (card as unknown as { contents: { contents: { size: string; hero: { url: string; aspectRatio: string; action: { uri: string } }; body?: unknown }[] } }).contents.contents;
+  assert.deepEqual(bubbles.map(bubble => bubble.hero.url), facts.map(fact => `https://krarok.com${LINE_PLAN_CARD_FOLDER}/${LINE_PLAN_CARD_IMAGES[fact.tier].file}`));
+  assert.ok(bubbles.every(bubble => bubble.size === 'mega' && !bubble.body));
+  assert.deepEqual(bubbles.map(bubble => decodeURIComponent(bubble.hero.action.uri).replace(/^https:\/\/liff\.line\.me\/[^?]+\?openPath=/, '')),
+    ['/plans?tier=pro&from=line', '/plans?tier=plus&from=line', '/plans?from=line']);
+  assert.equal(bubbles[0].hero.aspectRatio, `900:${LINE_PLAN_CARD_IMAGES.pro.height}`);
+  // The words still reach the chat list and notifications.
+  assert.match((card as { altText: string }).altText, /Plus ฿99\/เดือน หรือ Pro ฿169\/เดือน/);
+  // A picture that says something else is never sent: LINE's own words go instead.
+  const stale = buildLineUpgradeCard('menu', new Date('2026-11-01T05:00:00Z'));
+  if (planCardWords(planCardFacts(new Date('2026-11-01T05:00:00Z'))[0]) !== LINE_PLAN_CARD_IMAGES.pro.words) {
+    assert.match(json(stale), /"text":"ตั้งเตือนใน LINE"/);
+  }
 });
 
 test('typing แพ็กเกจ (or pressing it in เมนูเพิ่มเติม) shows the card; เมนูเพิ่มเติม has the button', () => {

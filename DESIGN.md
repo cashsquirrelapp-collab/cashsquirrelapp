@@ -190,7 +190,8 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
   and have no gradients. Each card carries:
   - the brand symbol and name;
   - the kind of card as a picture in the CI typeface (Prompt 700, `scripts/render-line-titles.mjs` →
-    `/line/titles-v1/`), because LINE writes words in the phone's font;
+    `/line/titles-v1/`), because LINE writes words in the phone's font; the plan cards (แพ็กเกจ) are whole pictures the same way
+    (`scripts/render-line-plan-cards.mts` → `/line/plan-cards/`, Prompt; owner 2026-12-14), redrawn whenever a price or limit changes;
   - a status pill (แบบร่าง, สร้างแล้ว, บันทึกแล้ว);
   - the official mascot standing large on the right;
   - the key amount at the top of the body in the card's colour.
