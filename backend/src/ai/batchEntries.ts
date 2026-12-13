@@ -1,3 +1,4 @@
+import { OTHER_INCOME_TYPE } from '../../../shared/jobTypes.js';
 import { fitCategory, guessExpenseCategory } from '../../../shared/expenseCategory.js';
 import { addDays, EXPENSE_CATEGORIES, parseThaiDate, thaiDayText } from '../services/lineJobQuestions.js';
 
@@ -60,6 +61,8 @@ export interface EntryBatch {
 export interface OpenJob { id: string; name: string; client?: string; pending: number; value: number }
 
 export const MAX_ENTRIES = 40;
+/** What the summary says about a line saved on today's date because none was given. */
+export const DATE_TODAY = 'ไม่บอกวัน ใช้วันนี้';
 export const KIND_WORDS: Record<EntryKind, string> = { income: 'รายรับ', expense: 'รายจ่าย', job: 'งานรอรับเงิน' };
 
 const THAI_DIGIT = /[๐-๙]/g;
@@ -154,12 +157,12 @@ export function takeAmount(text: string): { amount: number | null; rest: string 
 }
 
 const EXPENSE_START = /^(?:จ่าย|ซื้อ|เสีย|โอนให้|โอนค่า|ชำระค่า|เติม|ผ่อน|สั่งซื้อ|สั่ง|จ้างงานต่อ|จ้างฟรีแลนซ์|จ้างช่าง|จ้างคน)/;
-const INCOME_START = /^(?:รับเงิน|ได้รับเงิน|ได้รับ|ได้เงิน|เงินเข้า|รับโอน|โอนเข้า|รับค่า|รับมัดจำ|รับชำระ|ขายได้|ขาย)/;
+const INCOME_START = /^(?:รับเงิน|ได้รับเงิน|ได้รับ|ได้เงิน|เงินเข้า|รับโอน|โอนเข้า|รับค่า|รับมัดจำ|รับชำระ|รับจาก|ขายได้|ขาย)/;
 const PAYER = /^(ลูกค้า\S*?|คุณ\S+|พี่\S+|น้อง\S+|บริษัท\s?\S+|บจก\.?\s?\S+|หจก\.?\s?\S+|ร้าน\S+)\s*(?:โอน(?:เงิน)?(?:มา|ให้)?|จ่าย(?:เงิน)?(?:มา|ให้)?|ชำระ(?:เงิน)?)(?:แล้ว)?/;
 const UNPAID = /ยังไม่(?:ได้)?(?:จ่าย|โอน|ชำระ|รับเงิน)|ค้าง(?:จ่าย|รับ|ชำระ)|รอรับเงิน|รอโอน|วางบิล|เครดิต/;
 const HIRED = /^(.*?)(?:จ้าง|ว่าจ้าง)(?!งานต่อ)\s*(.*)$/;
 const GOT_JOB = /^(?:ได้งาน|รับงาน|รับจ้าง|งานใหม่)\s*/;
-const INCOME_ANY = /รับเงิน|ได้รับ|ได้เงิน|เงินเข้า|รายรับ|รายได้|รับโอน|โอนเข้า|มัดจำ|รับชำระ|ขายได้/;
+const INCOME_ANY = /รับเงิน|ได้รับ|ได้เงิน|เงินเข้า|รายรับ|รายได้|รับโอน|โอนเข้า|มัดจำ|รับชำระ|รับจาก|ขายได้|ดอกเบี้ย|ปันผล|อั่งเปา|แต๊ะเอีย|เงินคืน/;
 const EXPENSE_ANY = /จ่าย|ซื้อ|เสียค่า|รายจ่าย/;
 const DELIVERED = /ส่งงานแล้ว|ส่งแล้ว|เสร็จแล้ว|ปิดงานแล้ว|ทำเสร็จแล้ว/;
 const NOT_DELIVERED = /กำลังทำ|ยังไม่ส่ง|ยังทำอยู่|ยังไม่เสร็จ|จะส่ง/;
@@ -285,7 +288,16 @@ export function parseEntries(input: string, today: string, now = new Date()): En
     entries.push(readEntry(text, entries.length + 1, today, heading));
   });
   if (entries.length < 2) return null;
+  // No day said (owner, 2026-12-13: "ถ้าเค้าไม่ได้แจ้งวัน ... บันทึกให้เค้าในนี้อัตโนมัติโดยไม่ต้องถาม"): today, said in the summary.
+  for (const entry of entries) if (!entry.date) { entry.date = today; entry.assumed.push(DATE_TODAY); }
   return { id: `b${now.getTime().toString(36)}${Math.random().toString(36).slice(2, 8)}`, createdAt: now.toISOString(), today, entries: entries.slice(0, MAX_ENTRIES), ignored };
+}
+
+/** Unpaid jobs whose name or client shares a word with this money: asked about; the same amount alone is not enough to ask. */
+export function namedJobsFor(entry: Entry, jobs: OpenJob[]): OpenJob[] {
+  if (entry.kind !== 'income' || entry.amount === null || entry.deposit) return [];
+  const words = `${entry.name} ${entry.client}`.split(/\s+/).map(word => word.replace(/^(?:งาน|ค่า)/, '')).filter(word => word.length >= 3);
+  return jobs.filter(job => job.pending > 0 && words.some(word => `${job.name} ${job.client ?? ''}`.includes(word))).slice(0, 3);
 }
 
 /** Unpaid jobs this money may be for: the same amount still owed, or a name that shares a word. At most three. */
@@ -303,12 +315,13 @@ export function missingOf(entry: Entry, jobs: OpenJob[] = []): EntryField[] {
   const open = (field: EntryField) => !entry.settled.includes(field);
   if (!entry.kind) out.push('kind');
   if (entry.amount === null) out.push('amount');
-  if (entry.kind === 'income' && open('match') && !entry.jobId && openJobsFor(entry, jobs).length) out.push('match');
+  if (entry.kind === 'income' && open('match') && !entry.jobId && namedJobsFor(entry, jobs).length) out.push('match');
   if (entry.kind === 'income' && entry.deposit && entry.total === null && open('deposit') && !entry.jobId) out.push('deposit');
+  // A day and an expense category are never asked (owner, 2026-12-13): today, and เลขา's own pick ("มึงควรคิดเอง
+  // เดี๋ยวถ้ามันไม่ถูกต้อง เดี๋ยวเค้าก็บอกให้มึงแก้เอง"), filled in by entryTurn before the cards.
   if (!entry.date) out.push('date');
   if (entry.kind === 'job' && entry.delivered === null) out.push('delivered');
   if (entry.kind === 'job' && entry.creditDays === null) out.push('credit');
-  if (entry.kind === 'expense' && !entry.category) out.push('category');
   return out;
 }
 
@@ -512,6 +525,12 @@ export function entryCall(entry: Entry, jobs: OpenJob[] = []): { name: string; a
     return { name: 'propose_add_job', args: { name: entry.name, value: entry.total, client, delivered: false, payment_status: 'partial', received_amount: entry.amount,
       paid_date: entry.date, start_date: entry.date, credit_term_days: 0, wht_rate: entry.whtRate } };
   }
+  // Money from family or a friend, a gift or interest ("รับจากแม่ 3000"): รายรับอื่น, not a job's pay.
+  const giver = personalGiver(entry);
+  if (entry.kind === 'income' && giver !== null) {
+    return { name: 'propose_add_job', args: { name: giver ? `เงินจาก${giver}` : entry.name, value: entry.amount, client: giver || client, type: OTHER_INCOME_TYPE,
+      delivered: true, delivery_date: entry.date, payment_status: 'paid', paid_date: entry.date, start_date: entry.date, wht_rate: 0 } };
+  }
   if (entry.kind === 'income') {
     return { name: 'propose_add_job', args: { name: entry.name, value: entry.amount, client, delivered: true, delivery_date: entry.date, payment_status: 'paid',
       paid_date: entry.date, start_date: entry.date, wht_rate: entry.whtRate } };
@@ -521,8 +540,17 @@ export function entryCall(entry: Entry, jobs: OpenJob[] = []): { name: string; a
     start_date: entry.date, wht_rate: entry.whtRate } };
 }
 
+const FAMILY = /^(?:คุณ)?(?:แม่|พ่อ|ป้า|ลุง|น้า|อา|ยาย|ตา|ปู่|ย่า|ญาติ|แฟน|สามี|ภรรยา|เพื่อน|พี่สาว|พี่ชาย|น้องสาว|น้องชาย)\S{0,12}$/;
+const GIFT = /ของขวัญ|อั่งเปา|แต๊ะเอีย|ดอกเบี้ย|ปันผล|เงินคืน|คืนเงิน|ถูกหวย|ถูกรางวัล/;
+/** Income from family, a friend, a gift or interest: the giver ('' when none is named), or null for work income. */
+export function personalGiver(entry: Pick<Entry, 'name' | 'client'>): string | null {
+  const from = /(?:^|\s)(?:รับ|ได้)?(?:เงิน)?จาก\s*(\S+)$/.exec(entry.name.trim())?.[1] ?? '';
+  for (const who of [entry.client, from, entry.name]) if (who && FAMILY.test(who.trim())) return who.trim();
+  return GIFT.test(entry.name) ? '' : null;
+}
+
 /** One line's place in the summary: its kind, what the card shows and what the rules filled in. */
-export interface PreparedEntry { entry: Entry; proposalId: string | null; problem: string | null }
+export interface PreparedEntry { entry: Entry; proposalId: string | null; problem: string | null; /** Saved at once. */ saved?: boolean }
 
 /** The totals for the summary above the cards: how the paste was read, by kind. */
 export function entryTotals(prepared: PreparedEntry[]) {
@@ -538,12 +566,18 @@ export function entrySummary(batch: EntryBatch, prepared: PreparedEntry[]): stri
   const ready = prepared.filter(item => item.proposalId);
   const skipped = batch.entries.filter(entry => entry.skip);
   const failed = prepared.filter(item => !item.proposalId && !item.entry.skip);
-  const lines = [ready.length === total ? `อ่านครบ ${total} จาก ${total} รายการครับ` : `เตรียมได้ ${ready.length} จาก ${total} รายการครับ`];
-  for (const row of entryTotals(prepared)) lines.push(`• ${KIND_WORDS[row.kind]} ${row.count} รายการ รวม ${baht(row.total)}`);
+  const saved = ready.filter(item => item.saved);
+  const waiting = ready.filter(item => !item.saved);
+  const lines = [saved.length ? `บันทึกให้แล้ว ${saved.length} รายการครับ` : ready.length === total ? `อ่านครบ ${total} จาก ${total} รายการครับ` : `เตรียมได้ ${ready.length} จาก ${total} รายการครับ`];
+  for (const row of entryTotals(saved.length ? saved : prepared)) lines.push(`• ${KIND_WORDS[row.kind]} ${row.count} รายการ รวม ${baht(row.total)}`);
   const unnamed = ready.filter(item => item.entry.kind !== 'expense' && !item.entry.client && !item.entry.jobId).map(item => item.entry.line);
   if (unnamed.length) lines.push(`ข้อ ${unnamed.join(', ')} ไม่ได้บอกชื่อลูกค้า จะบันทึกเป็น “ไม่ระบุ”`);
   if (skipped.length) lines.push(`ไม่บันทึกตามที่เลือก: ข้อ ${skipped.map(entry => entry.line).join(', ')}`);
   for (const item of failed) lines.push(`ข้อ ${item.entry.line} ยังเตรียมไม่ได้: ${item.problem ?? 'ข้อมูลไม่ครบ'}`);
-  lines.push(ready.length ? 'ยังไม่ได้บันทึกนะครับ ตรวจในการ์ดด้านล่าง แล้วกดยืนยันทีละกลุ่มหรือยืนยันทั้งหมด' : 'ยังไม่มีรายการที่พร้อมบันทึกครับ');
+  const today = ready.filter(item => item.entry.assumed.includes(DATE_TODAY)).map(item => item.entry.line);
+  if (today.length) lines.push(today.length === ready.length ? 'ไม่ได้บอกวัน เลยลงเป็นวันนี้ทั้งหมด' : `ข้อ ${today.join(', ')} ไม่ได้บอกวัน เลยลงเป็นวันนี้`);
+  if (saved.length && waiting.length) lines.push(`อีก ${waiting.length} รายการรอกดยืนยันในการ์ดด้านล่างครับ`);
+  else if (saved.length) lines.push('ถ้ามีอะไรผิด พิมพ์บอกเลขาให้แก้ได้เลยครับ');
+  else lines.push(ready.length ? 'ยังไม่ได้บันทึกนะครับ ตรวจในการ์ดด้านล่าง แล้วกดยืนยันทีละกลุ่มหรือยืนยันทั้งหมด' : 'ยังไม่มีรายการที่พร้อมบันทึกครับ');
   return lines.join('\n');
 }

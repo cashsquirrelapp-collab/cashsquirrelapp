@@ -551,7 +551,9 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     const batchState = (user.notif_settings as Record<string, unknown> | undefined)?.[ENTRY_BATCH_KEY];
     const entry = channel === 'app' && !turnFiles(input).length && !(askAgain && pending?.length) && !waiting.length && mayBeEntryTurn(input.text, batchState, deps.now)
       ? await entryTurn({ text: input.text, user, now: deps.now ?? new Date(), channel,
-        execute: createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel }) })
+        execute: createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel }),
+        confirm: id => confirmProposal(db, userId, id, { channel }),
+        guess: dailyOver ? undefined : async name => { const guessed = await guessCategory(config, name, allExpenseCategories(user.settings), { fetchImpl: deps.fetchImpl, signal: deps.signal }); guessUsd += guessed.costUsd; return guessed.choice; } })
       : null;
     if (entry || activeEntryBatch(batchState, deps.now)) {
       // A message that is not an answer drops the questions and is answered as it is.
@@ -584,7 +586,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
         routing: routingRecord(decideRoute({ text: input.text }, config.routingPolicy ?? 'v2'), { tier: 'direct', reason: 'talk_mode', outcome: 'direct' }) };
     } else if (entry) {
       const cards = 'cleared' in entry ? [] : entry.cards;
-      reply = { route: 'chat', handedOff: false, cards, calls: [], costUsd: 0, billableUsd: 0, overheadUsd: 0, tokens: 0, promptVersion: PROMPT_VERSION, text: entry.text,
+      reply = { route: 'chat', handedOff: false, cards, calls: [], costUsd: guessUsd, billableUsd: 0, overheadUsd: 0, tokens: 0, promptVersion: PROMPT_VERSION, text: entry.text,
         routing: routingRecord(decideRoute({ text: input.text }, config.routingPolicy ?? 'v2'), { tier: 'direct', reason: 'entry_batch', outcome: 'direct',
           proposal_ids: cards.flatMap(card => (card.kind === 'confirm' ? [card.id] : [])) }) };
     } else if (slipAnswer) {

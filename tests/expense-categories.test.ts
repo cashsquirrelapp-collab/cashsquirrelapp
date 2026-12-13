@@ -3,7 +3,6 @@ import test from 'node:test';
 import { allExpenseCategories, APP_EXPENSE_CATEGORIES, ownCategories, withCategory } from '../shared/expenseCategory';
 import { EXPENSE_CATEGORIES, answerExpenseQuestion, expenseQuestionMessage } from '../backend/src/services/lineJobQuestions';
 import { categoryOptions } from '../backend/src/ai/tools';
-import { answerQuestions, parseEntries, questionsFor } from '../backend/src/ai/batchEntries';
 import { entryTurn } from '../backend/src/ai/batchTurn';
 import { validateChanges } from '../shared/validation';
 import type { UserRow } from '../backend/src/services/lineAssistant';
@@ -47,13 +46,10 @@ test('LINE asks with the account\'s own categories as taps too, and takes one as
 test('เลขา\'s expense card offers them, and a paste puts a matching expense in one without asking', async () => {
   const user = { user_id: 'u', settings, expenses: [], jobs: [], notif_settings: {} } as unknown as UserRow;
   assert.ok(categoryOptions('', user).includes('ฟิตเนส'));
-  const batch = parseEntries('วันนี้จ่ายค่าฟิตเนส 1200\nวันนี้ซื้อของขวัญ 500', '2026-11-16', new Date('2026-11-16T05:00:00Z'))!;
-  const [question] = questionsFor(batch, [], 5, allExpenseCategories(settings));
-  assert.ok(question.options.includes('ค่าดูแลสัตว์เลี้ยง'));
-  assert.equal(answerQuestions(batch, [question], 'ค่าดูแลสัตว์เลี้ยง', [], allExpenseCategories(settings))!.entries[0].category, 'ค่าดูแลสัตว์เลี้ยง');
   const turn = await entryTurn({ text: 'วันนี้จ่ายค่าฟิตเนส 1200\nวันนี้ซื้อของขวัญ 500', user, now: new Date('2026-11-16T05:00:00Z'), channel: 'app',
     execute: async () => ({ result: { ok: true } }) });
   assert.ok(turn && !('cleared' in turn));
   assert.equal(turn.batch.entries[0].category, 'ฟิตเนส', '"ค่าฟิตเนส" goes to the account\'s "ฟิตเนส"');
-  assert.deepEqual(turn.questions.map(item => item.lines), [[2]], 'only the gift is asked about');
+  assert.deepEqual(turn.questions, [], 'nothing is asked: a category is never a question (owner, 2026-12-13)');
+  assert.equal(turn.batch.entries[1].category, 'อื่นๆ', 'the gift: no rule, no guess here, so อื่นๆ');
 });

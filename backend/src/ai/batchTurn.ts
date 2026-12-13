@@ -1,5 +1,9 @@
 import type { AskQuestion } from '../../../shared/askQuestions.js';
-import { allExpenseCategories } from '../../../shared/expenseCategory.js';
+import { allExpenseCategories, fitCategory, guessExpenseCategory } from '../../../shared/expenseCategory.js';
+import { callsSoFar } from '../security/callCount.js';
+import { enoughToSave } from './autoSave.js';
+import { recordRef } from './crossChannel.js';
+import { CALL_STOP } from './gateway.js';
 import type { UserRow } from '../services/lineAssistant.js';
 import {
   answerQuestions, entryCall, entrySummary, parseEntries, questionsFor, questionsLeft, STOP_WORD,
@@ -15,6 +19,8 @@ export const ENTRY_BATCH_KEY = 'entryBatch';
 const ACTIVE_MS = 2 * 3600_000;
 /** The app's own categories before the account's in allExpenseCategories ("อื่นๆ" is last). */
 const EXPENSE_CATEGORIES_COUNT = 7;
+/** Light guesses one paste may make (each is an outside call). */
+const MAX_GUESSES = 3;
 const bangkokToday = (now: Date) => new Date(now.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
 
 /** The batch still waiting for answers, or null. */
@@ -47,6 +53,8 @@ export interface EntryTurn {
   left: number;
   /** Every line and what became of it, once the cards are made. */
   prepared?: PreparedEntry[];
+  /** The money records saved at once (their cards are marked applied), in line order. */
+  saved?: AssistantCard[];
   batch: EntryBatch;
   /** What to keep for the next answer: the batch while asking, null to clear it. */
   state: EntryBatch | null;
@@ -68,6 +76,10 @@ export function entryQuestionCard(batch: EntryBatch, questions: EntryQuestion[])
 export async function entryTurn(input: {
   text: string; user: UserRow; now: Date; channel: 'app' | 'line';
   execute: (call: ToolCall) => Promise<ToolOutcome>;
+  /** Saves a prepared card, as its button does: income and expenses are saved at once (owner, 2026-12-13). */
+  confirm?: (proposalId: string) => Promise<{ kind: string; path?: string; name?: string; client?: string; recordId?: string; jobId?: string }>;
+  /** A category for an expense the rules cannot place (the light model, for an account that agreed); null leaves อื่นๆ. */
+  guess?: (name: string) => Promise<string | null>;
 }): Promise<EntryTurn | { cleared: true; text: string } | null> {
   const { text, user, now, channel } = input;
   const today = bangkokToday(now);
@@ -111,6 +123,15 @@ export async function entryTurn(input: {
     return { text: lead,
       cards: channel === 'app' ? [entryQuestionCard(batch, questions)] : [], questions, left, batch, state };
   }
+  // An expense category is never asked (owner, 2026-12-13: "มึงควรคิดเอง เดี๋ยวถ้ามันไม่ถูกต้อง เดี๋ยวเค้าก็บอกให้มึงแก้เอง"):
+  // the rules first, then the light guess for at most a few lines, else อื่นๆ.
+  let guesses = 0;
+  for (const entry of batch.entries) {
+    if (entry.skip || entry.kind !== 'expense' || entry.category) continue;
+    let picked = fitCategory(guessExpenseCategory(entry.name), entry.name, user.settings);
+    if (!picked && input.guess && guesses < MAX_GUESSES) { guesses += 1; picked = await input.guess(entry.name).catch(() => null); }
+    entry.category = picked || 'อื่นๆ';
+  }
   // Every line complete: a card for each, prepared by เลขา's own tools with every usual check.
   const prepared: PreparedEntry[] = [];
   const cards: AssistantCard[] = [];
@@ -130,5 +151,24 @@ export async function entryTurn(input: {
       prepared.push({ entry, proposalId: null, problem: 'เตรียมการ์ดไม่สำเร็จ ลองส่งใหม่อีกครั้ง' });
     }
   }
-  return { text: entrySummary(batch, prepared), cards, questions: [], left: 0, prepared, batch, state: null };
+  // Income and expenses are saved now (owner, 2026-12-13: "มึงควรที่จะบันทึกให้เค้าเลยโดยที่ไม่ต้องถาม"), one after another
+  // (one sheet row each), through the same confirm as the button. Unpaid work keeps its card; so does anything left once
+  // this run is near Workers' outside-call limit (gateway.ts CALL_STOP), for ยืนยันทั้งหมด.
+  const saved: AssistantCard[] = [];
+  if (input.confirm) {
+    for (const card of cards) {
+      if (card.kind !== 'confirm' || !card.entry || card.entry.kind === 'job' || !enoughToSave(card)) continue;
+      if ((callsSoFar() ?? 0) >= CALL_STOP) break;
+      try {
+        const done = await input.confirm(card.id);
+        card.status = 'applied';
+        if (done.path) card.path = done.path;
+        card.saved = { kind: done.kind, ...(done.name ? { name: done.name } : {}), ...(done.client ? { client: done.client } : {}), ref: recordRef(done) };
+        const item = prepared.find(row => row.proposalId === card.id);
+        if (item) item.saved = true;
+        saved.push(card);
+      } catch { console.error('ai: a pasted record was not saved at once, its card stays'); }
+    }
+  }
+  return { text: entrySummary(batch, prepared), cards, questions: [], left: 0, prepared, saved, batch, state: null };
 }

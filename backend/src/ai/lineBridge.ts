@@ -252,7 +252,8 @@ export async function lineEditSavedExpense(user: UserRow, expenseId: string, fie
  * rules, what a line does not say asked one at a time with taps, then the summary, a card per kind and ยืนยันทั้งหมด. No
  * model, no tokens. Null when the message is neither (it goes on as before; a batch that was waiting is dropped).
  */
-export async function lineEntryTurn(user: UserRow, text: string, deps: { db?: AssistantDb; now?: Date; saveGroup?: typeof saveCardGroup } = {}): Promise<{ messages: LineMessage[]; text: string } | null> {
+export async function lineEntryTurn(user: UserRow, text: string, deps: { db?: AssistantDb; now?: Date; saveGroup?: typeof saveCardGroup; guess?: (name: string) => Promise<string | null>;
+  confirm?: (proposalId: string) => Promise<{ kind: string; path?: string; name?: string; client?: string; recordId?: string; jobId?: string }> } = {}): Promise<{ messages: LineMessage[]; text: string } | null> {
   const now = deps.now ?? new Date();
   const state = (user.notif_settings as Record<string, unknown> | undefined)?.[ENTRY_BATCH_KEY];
   if (!mayBeEntryTurn(text, state, now)) return null;
@@ -262,19 +263,65 @@ export async function lineEntryTurn(user: UserRow, text: string, deps: { db?: As
   const reader = { ...account, notif_settings: { ...(account.notif_settings ?? {}), ...(user.notif_settings ?? {}) } } as UserRow;
   const proposals = { save: (proposal: Parameters<AssistantDb['saveProposal']>[0]) => db.saveProposal({ ...proposal, baseVersion: proposalBaseVersion(proposal, versions, absentRecords) }) };
   const turn = await entryTurn({ text, user: reader, now, channel: 'line',
-    execute: createToolbox({ user: reader, proposals, memory: { remember: async () => undefined }, now, channel: 'line' }) });
+    execute: createToolbox({ user: reader, proposals, memory: { remember: async () => undefined }, now, channel: 'line' }),
+    confirm: deps.confirm ?? (id => confirmProposal(db, user.user_id, id, { channel: 'line' })),
+    guess: deps.guess ?? (name => guessEntryCategory(reader, name)) });
   const keep = turn && !('cleared' in turn) ? turn.state : null;
   if (turn || activeEntryBatch(state, now)) await db.saveEntryBatch?.(user.user_id, keep).catch(() => console.error('line-assistant: the pasted records were not kept'));
   if (!turn) return null;
   if ('cleared' in turn) return { messages: [{ type: 'text', text: turn.text }], text: turn.text };
   if (turn.questions.length) return { messages: entryQuestionMessages(turn), text: [turn.text, turn.questions[0].text].filter(Boolean).join('\n') };
-  const confirms = turn.cards.filter((card): card is Extract<AssistantCard, { kind: 'confirm' }> => card.kind === 'confirm');
+  // Saved at once (owner, 2026-12-13): one numbered card of what was saved; what still waits (unpaid work) keeps its cards
+  // and ยืนยันทั้งหมด as before.
+  const savedCards = (turn.saved ?? []) as ConfirmCard[];
+  const confirms = turn.cards.filter((card): card is Extract<AssistantCard, { kind: 'confirm' }> => card.kind === 'confirm' && card.status !== 'applied');
   const groupId = `g${randomBytes(12).toString('hex')}`;
   if (confirms.length) {
     const kinds = Object.fromEntries(confirms.flatMap(card => (card.entry ? [[card.id, card.entry.kind]] : [])));
     await (deps.saveGroup ?? saveCardGroup)(user.user_id, groupId, { cards: confirms, files: 0, kinds });
   }
-  return { messages: entryReviewMessages(groupId, turn), text: turn.text };
+  if (!savedCards.length) return { messages: entryReviewMessages(groupId, turn), text: turn.text };
+  const waiting = { ...turn, prepared: (turn.prepared ?? []).filter(item => !item.saved) };
+  const rest = confirms.length ? entryReviewMessages(groupId, waiting).slice(1) : [];
+  const marks = savedCards.map(card => card.saved?.ref).filter(Boolean).join(' · ');
+  return { messages: [{ type: 'text', text: turn.text.slice(0, 4800) }, savedListMessage(savedCards), ...rest].slice(0, 5) as LineMessage[],
+    text: `${turn.text}${marks ? `\n[บันทึกแล้ว: ${marks}]` : ''}` };
+}
+
+/** The light model's category guess for an account that agreed to เลขา (guessCategory.ts, about USD 0.0002); null otherwise. */
+async function guessEntryCategory(user: UserRow, name: string): Promise<string | null> {
+  try {
+    const [{ aiConfig }, { guessCategory }, { hasConsent }, { allExpenseCategories, fitCategory }] = await Promise.all([
+      import('./config.js'), import('./guessCategory.js'), import('../repositories/consents.js'), import('../../../shared/expenseCategory.js')]);
+    const config = aiConfig();
+    if (!config.geminiKey || !(await hasConsent(user.user_id, 'ai'))) return null;
+    return fitCategory((await guessCategory(config, name, allExpenseCategories(user.settings))).choice, name, user.settings);
+  } catch { return null; }
+}
+
+/**
+ * Several records saved at once, as one card numbered 1, 2, 3 … (owner, 2026-12-13: "ถ้ามันจะเยอะ ... ทำเป็นการ์ดมาเลย แบบว่า
+ * 1234"): each row its amount, category and day; แก้ไข opens the records. One record is its own done slip.
+ */
+export function savedListMessage(saved: ConfirmCard[]): LineMessage {
+  if (saved.length === 1) return savedMoneyMessage(saved);
+  const shown = saved.slice(0, 12);
+  const row = (card: ConfirmCard, ...labels: string[]) => card.changes.find(item => labels.includes(item.label) && item.value && item.value !== '—')?.value;
+  const allExpense = saved.every(card => card.saved?.kind === 'add_expense');
+  const allIncome = saved.every(card => card.saved?.kind !== 'add_expense');
+  return lineDoneCard({
+    kind: allExpense ? 'expense' : 'income', status: `บันทึกแล้ว ${saved.length} รายการ`, altText: `บันทึกแล้ว ${saved.length} รายการ`,
+    rows: shown.map((card, at) => {
+      const expense = card.saved?.kind === 'add_expense';
+      const name = card.saved?.name || row(card, 'งาน', 'ชื่องาน', 'รายการ', 'ชื่อรายการ') || card.title;
+      return { name: `${at + 1}. ${name}`, lines: [
+        [row(card, ...MONEY_WORDS), expense ? row(card, 'หมวดหมู่', 'หมวด') : (allIncome ? null : 'รายรับ')].filter(Boolean).join(' · '),
+        row(card, 'วันที่', 'วันที่รับเงิน', 'วันที่จ่าย'),
+      ] };
+    }),
+    more: saved.length > shown.length ? `อีก ${saved.length - shown.length} รายการ ดูในแอป` : undefined,
+    footer: lineAppLink(allExpense ? '/incomeExpense' : allIncome ? '/jobs' : '/incomeExpense', 'แก้ไข'),
+  });
 }
 
 const DONE: Record<string, { title: string; character: 'working' | 'received' | 'cancelled' | 'spent' }> = {
