@@ -16,6 +16,8 @@ const { PLAN_CARD_HIGHLIGHT, PLAN_CARD_LOOKS, planCardFacts, planCardWords } = a
 const { PLAN_PITCH } = await import('../shared/planPitch.ts');
 
 const FOLDER = '/line/plan-cards';
+// Bump when the look changes without the words changing, so LINE fetches the new pictures.
+const LOOK = 2;
 const WIDTH = 300; // a mega bubble's width in LINE
 const SCALE = 3;
 const out = resolve('frontend/public', FOLDER.slice(1));
@@ -41,12 +43,12 @@ html,body{background:transparent}
   background-image:radial-gradient(${dark ? '#FFD166' : '#C24A16'} .7px,transparent .8px);background-size:9px 9px}
 .top{position:relative;padding:8px 8px 12px}
 .frame{border:1px solid ${look.frame};border-radius:18px;padding-bottom:6px;${dark ? 'box-shadow:inset 0 0 0 3px #FFD1660F;' : ''}}
-.hero{position:relative;height:128px;padding:16px 16px 0}
+.hero{position:relative;height:138px;padding:16px 16px 0}
 .glow{position:absolute;right:12px;top:12px;width:108px;height:108px;border-radius:50%;background:${look.glow}}
 .hero img{position:absolute;right:4px;top:4px;width:124px;height:124px;object-fit:contain}
 .words{position:relative;width:60%}
-.ribbon{display:inline-block;padding:2px 10px 3px;border-radius:999px;background:${look.ribbon};color:${look.ribbonInk};font-weight:600;font-size:10.5px;letter-spacing:.2px}
-.lead{margin-top:8px;font-size:11.5px;font-weight:500;color:${look.accent};line-height:1.35}
+.ribbon{display:inline-block;padding:4px 14px 5px;border-radius:999px;background:${look.ribbon};color:${look.ribbonInk};font-weight:600;font-size:15px;line-height:1.3;letter-spacing:.2px}
+.lead{margin-top:9px;font-size:11.5px;font-weight:500;color:${look.accent};line-height:1.35}
 .name{font-size:38px;font-weight:600;letter-spacing:-.5px;line-height:1.1;margin-top:2px}
 .box{margin:0 12px;border-radius:14px;background:${look.box};border:1px solid ${look.boxLine};padding:11px 12px 12px}
 .box h3{font-size:13.5px;font-weight:600;line-height:1.35}
@@ -61,8 +63,8 @@ html,body{background:transparent}
 .panel>.button,.panel>.note{align-self:stretch}
 .panel>.button{margin-top:auto}
 .panel>:nth-last-child(3){margin-bottom:14px}
-.chip{display:inline-block;padding:3px 10px 4px;border-radius:999px;background:${look.chip};color:${look.chipInk};font-size:11px;font-weight:500}
-.price{display:flex;align-items:baseline;gap:6px;margin-top:8px}
+.chip{display:inline-block;padding:5px 15px 6px;border-radius:999px;background:${look.chip};color:${look.chipInk};font-size:16px;line-height:1.3;font-weight:600}
+.price{display:flex;align-items:baseline;gap:6px;margin-top:10px}
 .price .was{font-size:14px;color:${look.soft};text-decoration:line-through;font-weight:300}
 .price .now{font-size:40px;font-weight:600;letter-spacing:-.8px;line-height:1}
 .price .per{font-size:13px;color:${look.soft};font-weight:300}
@@ -107,7 +109,7 @@ try {
     await tab.evaluate(() => document.fonts.ready);
     if (!await tab.evaluate(() => document.fonts.check("600 20px 'Prompt'", 'ก'))) throw new Error('Prompt did not load');
     const words = planCardWords(facts);
-    const file = `${facts.tier}-${createHash('sha256').update(words).digest('hex').slice(0, 10)}.png`;
+    const file = `${facts.tier}-${createHash('sha256').update(`${LOOK}:${words}`).digest('hex').slice(0, 10)}.png`;
     const card = (await tab.$('#card'))!;
     await card.screenshot({ path: resolve(out, file) });
     const box = (await card.boundingBox())!;
