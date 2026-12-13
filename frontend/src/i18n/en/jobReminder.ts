@@ -13,6 +13,8 @@ export const jobReminder: Record<string, string> = {
   'ตั้งเตือนใน LINE': 'LINE reminder',
   'เหลือโควต้าเดือนนี้': 'Left this month',
   'เหลือโควต้าเดือนที่เตือน': 'Left that month',
+  'ใช้ไปแล้วเดือนนี้': 'Used this month',
+  'ใช้ไปแล้วในเดือนที่เตือน': 'Used that month',
   'ไม่จำกัด': 'Unlimited',
   '{0}/{1} ครั้ง': '{0}/{1}',
   'ตั้งเตือนใน LINE ได้ไม่จำกัด': 'Unlimited LINE reminders',
