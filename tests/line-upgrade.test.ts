@@ -7,7 +7,6 @@ import type { AssistantDb, handleMessage } from '../backend/src/ai/service';
 import { buildLineFeatureShortcut, isLineFeatureShortcut } from '../backend/src/services/lineFeatureShortcuts';
 import { buildLineProPoster, buildLineUpgradeCard, buildLineUpgradeMessages, PLAN_OUTFIT_RATIO, POSTER_ON, PRO_POSTER, UPGRADE_EVERY_MS, UPGRADE_OFTEN_DAYS, UPGRADE_SETTLE_MS, upgradeDecision } from '../backend/src/services/lineUpgrade';
 import { PRO_CHECKOUT_OPEN } from '../shared/proPricing';
-import { PLAN_COMPARE } from '../shared/planPitch';
 import type { UserRow } from '../backend/src/services/lineAssistant';
 import { safeLineDestination } from '../shared/lineDestination';
 
@@ -23,7 +22,7 @@ const env = { AI_ENABLED: 'true', AI_ADMINS_ONLY: 'false', GEMINI_API_KEY: 'g' }
 const json = (message: unknown) => JSON.stringify(message);
 const buttons = (message: unknown) => [...json(message).matchAll(/"label":"((?:สมัคร|ดูแพ็กเกจ)[^"]*)","uri":"([^"]+)"/g)].map(m => [m[1], decodeURIComponent(m[2])]);
 
-test('the cards: drawn like the app\'s phone plan cards, the month first and the year cheered, a button each into the plans page in LINE', () => {
+test('the cards (owner, 2026-12-14: tidy, a few special things, the price told well): who, name and squirrel; one special box; four rows; the price panel', () => {
   const card = buildLineUpgradeCard('menu', NOW);
   assert.equal((card as { type: string }).type, 'flex');
   // Three cards side by side, Pro first.
@@ -31,51 +30,52 @@ test('the cards: drawn like the app\'s phone plan cards, the month first and the
   assert.equal(bubbles.type, 'carousel');
   assert.deepEqual(bubbles.contents.map(bubble => (json(bubble).match(/"text":"(Pro|Plus|Free)"/) || [])[1]), ['Pro', 'Plus', 'Free']);
   assert.ok(bubbles.contents.every(bubble => bubble.size === 'mega'));
-  // Owner, 2026-12-05 ("ยังขึ้น UI เก่า ... เปลี่ยนเป็นการ์ดใหม่"): a blended top in the plan's colour with เลขากระรอก in its outfit
-  // (the app's own pictures), the ribbon, the price of the period the page leads with and what it saves; three points.
+  const value = (bubble: unknown, label: string) => (json(bubble).match(new RegExp(`"text":"${label}"[^}]*\\},\\{"type":"text","text":"([^"]+)"`)) || [])[1];
   for (const [index, plan] of ['pro', 'plus', 'free'].entries()) {
     const text = json(bubbles.contents[index]);
+    // The plan's colour, เลขากระรอก in its outfit (the app's own pictures, never redrawn).
     assert.match(text, /"type":"linearGradient"/, plan);
     assert.ok(text.includes(`"url":"https://krarok.com/plans/squirrel-${plan}-v2.png"`), plan);
     assert.ok(text.includes(`"aspectRatio":"${PLAN_OUTFIT_RATIO}"`), plan);
-    // The same rows on every card, so the three compare (owner, 2026-12-05): a tick where the plan has it, a cross where not.
-    for (const row of PLAN_COMPARE) assert.ok(text.includes(`"text":"${row.label}"`), `${plan}: ${row.label}`);
-    const has = PLAN_COMPARE.filter(row => row.values[plan as 'pro'] !== false).length;
-    assert.equal((text.match(/"text":"✓"/g) || []).length, has, plan);
-    assert.equal((text.match(/"text":"✕"/g) || []).length, PLAN_COMPARE.length - has, plan);
     const size = statSync(new URL(`../frontend/public/plans/squirrel-${plan}-v2.png`, import.meta.url)).size;
     assert.ok(size > 10_000 && size < 1_000_000, plan);
+    // Only four rows, the same on every card, so they compare; no long tick list any more.
+    for (const label of ['ตั้งเตือนใน LINE', 'อ่านบิลและสลิป', 'ออกเอกสารให้ลูกค้า', 'คลังเก็บเอกสาร']) assert.ok(text.includes(`"text":"${label}"`), `${plan}: ${label}`);
+    assert.doesNotMatch(text, /"text":"[✓✕]"/, plan);
+    assert.doesNotMatch(text, /ย้ายบัญชีเก่าจาก Excel/, plan);
   }
+  assert.deepEqual(bubbles.contents.map(bubble => value(bubble, 'ตั้งเตือนใน LINE')), ['ไม่จำกัด', '20 ครั้ง/เดือน', '5 ครั้ง/เดือน']);
+  assert.deepEqual(bubbles.contents.map(bubble => value(bubble, 'อ่านบิลและสลิป')), ['ไม่จำกัด', '50 ใบ/เดือน', '10 ใบ/เดือน']);
+  assert.deepEqual(bubbles.contents.map(bubble => value(bubble, 'คลังเก็บเอกสาร')), ['5 GB', '1 GB', '100 MB']);
+  // One box with what is special about each plan.
+  assert.match(json(bubbles.contents[0]), /"text":"เลขาดูแลครบ ไม่ต้องนับโควต้า"/);
+  assert.match(json(bubbles.contents[0]), /ผู้ช่วยภาษี/);
+  assert.match(json(bubbles.contents[1]), /"text":"เลขาทักทุกเช้า 8 โมง"/);
+  assert.match(json(bubbles.contents[1]), /ข้อความตามเงินลูกค้า/);
+  assert.match(json(bubbles.contents[2]), /"text":"จดเงินใน LINE ได้ไม่จำกัด"/);
   assert.match(json(bubbles.contents[0]), /"text":"แนะนำ"/);
   assert.match(json(bubbles.contents[1]), /"text":"ยอดนิยม"/);
   assert.match(json(bubbles.contents[2]), /"text":"เริ่มต้น"/);
-  // Never tokens; told in bills, documents and space (owner, 2026-12-03).
-  assert.doesNotMatch(json(card), /โทเคน/);
-  // Free has เลขากระรอก too; bills 10 / 50 / unlimited; tax only on Pro; the Excel row says what it is for.
-  assert.match(json(bubbles.contents[2]), /"text":"เลขาจดให้ใน LINE"/);
-  assert.match(json(bubbles.contents[2]), /"text":"ต่อเดือน"/);
-  assert.ok(!/ทวง/.test(json(bubbles)), 'ตามเงิน, never ทวง');
-  assert.deepEqual(bubbles.contents.map(bubble => (json(bubble).match(/"text":"อ่านบิลและสลิป"[^}]*\},\{"type":"text","text":"([^"]+)"/) || [])[1]), ['ไม่จำกัด', '50 ใบ', '10 ใบ']);
-  assert.deepEqual(bubbles.contents.map(bubble => (json(bubble).match(/"text":"ตั้งเตือนใน LINE"[^}]*\},\{"type":"text","text":"([^"]+)"/) || [])[1]), ['ไม่จำกัด', '20 ครั้ง', '5 ครั้ง']);
-  assert.deepEqual(PLAN_COMPARE.find(row => row.label.startsWith('ผู้ช่วยภาษี'))!.values, { free: false, plus: false, pro: true });
-  assert.match(json(bubbles.contents[0]), /"text":"ย้ายบัญชีเก่าจาก Excel"[^}]*\},\{"type":"text","text":"20 ไฟล์"/);
-  assert.doesNotMatch(json(card), /นำเข้า/);
-  assert.doesNotMatch(json(card), /นำเข้า Excel/);
+  // Never tokens, never ทวง, never นำเข้า.
+  assert.doesNotMatch(json(card), /โทเคน|ทวง|นำเข้า/);
   assert.match(json(card), /ราคายังไม่รวมค่าธรรมเนียมชำระเงิน/);
-  const link = (label: string) => buttons(card).find(([name]) => name === label)?.[1].replace(/^https:\/\/liff\.line\.me\/[^?]+\?openPath=/, '');
-  // The month leads (owner, 2026-12-05: "impression แรกคือตัวเลขที่น้อย"); the year is cheered on the chip and under the button.
+  // The price told well: the month (the smallest figure) with what it comes to a day, the year as what it comes to a month;
+  // nothing crossed out unless the month is really on sale.
   assert.match(json(bubbles.contents[0]), /"text":"฿169"/);
   assert.match(json(bubbles.contents[0]), /"text":"\/เดือน"/);
+  assert.match(json(bubbles.contents[0]), /"text":"ตกวันละไม่ถึง ฿6"/);
   assert.match(json(bubbles.contents[1]), /"text":"฿99"/);
+  assert.match(json(bubbles.contents[1]), /"text":"ตกวันละไม่ถึง ฿4"/);
+  assert.doesNotMatch(json(card), /line-through/);
+  assert.match(json(bubbles.contents[2]), /"text":"฿0"/);
+  if (PRO_CHECKOUT_OPEN.year) {
+    assert.match(json(bubbles.contents[0]), /"text":"จ่ายรายปี เดือนละไม่ถึง ฿125 · ประหยัด ฿694"/);
+    assert.match(json(bubbles.contents[1]), /"text":"จ่ายรายปี เดือนละไม่ถึง ฿75 · ประหยัด ฿442"/);
+  }
+  const link = (label: string) => buttons(card).find(([name]) => name === label)?.[1].replace(/^https:\/\/liff\.line\.me\/[^?]+\?openPath=/, '');
   assert.equal(link('สมัคร Pro'), '/plans?tier=pro&from=line');
   assert.equal(link('สมัคร Plus'), '/plans?tier=plus&from=line');
-  if (PRO_CHECKOUT_OPEN.year) {
-    assert.match(json(bubbles.contents[0]), /"text":"1 ปี ประหยัด ฿694"/);
-    assert.match(json(bubbles.contents[0]), /"text":"หรือ 1 ปี ฿1,490 · 3 เดือน ฿459"/);
-    assert.match(json(bubbles.contents[1]), /"text":"1 ปี ประหยัด ฿442"/);
-    assert.match(json(bubbles.contents[1]), /"text":"หรือ 1 ปี ฿890 · 3 เดือน ฿269"/);
-  }
-  // The blended top opens the same page as its button.
+  // The top opens the same page as its button.
   const topLink = (json(bubbles.contents[0]).match(/"action":\{"type":"uri","label":"สมัคร Pro[^"]*","uri":"([^"]+)"\}/) || [])[1] ?? '';
   assert.match(decodeURIComponent(topLink), /openPath=\/plans\?tier=pro&from=line$/);
   // The plans page is a LINE destination, with only plus or pro kept.
