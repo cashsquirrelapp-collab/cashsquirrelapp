@@ -3,6 +3,7 @@ import { HttpError } from '../http/guard.js';
 import type { LineMessage } from '../services/line.js';
 import { saveEntries } from './entrySave.js';
 import { savedEntriesMessage, type SavedEntryRow } from './lineEntrySaved.js';
+import type { SavedRecordRef } from './lineEntryDelete.js';
 import { lineAppLink, lineCard, lineDoneCard, lineReceiptLink, type DoneKind } from '../services/lineCards.js';
 import { goalPercent, goalProgressText } from '../../../shared/goalProgress.js';
 import type { UserRow } from '../services/lineAssistant.js';
@@ -289,10 +290,21 @@ export async function lineEntryTurn(user: UserRow, text: string, deps: { db?: As
   const rest = confirms.length ? entryReviewMessages(groupId, waiting).slice(1) : [];
   const marks = savedCards.map(card => card.saved?.ref).filter(Boolean).join(' · ');
   const byId = new Map(savedCards.map(card => [card.id, card]));
-  const rows = (turn.prepared ?? []).filter(item => item.saved && item.proposalId && byId.has(item.proposalId) && item.entry.kind && item.entry.amount !== null && item.entry.date)
-    .map((item): SavedEntryRow => ({ kind: item.entry.kind!, name: byId.get(item.proposalId!)!.saved?.name || item.entry.name, amount: item.entry.amount!, date: item.entry.date!, category: item.entry.category,
-      client: item.entry.client, path: byId.get(item.proposalId!)!.path }));
-  return { messages: [{ type: 'text', text: turn.text.slice(0, 4800) }, rows.length ? savedEntriesMessage(rows, turn.batch.today) : savedListMessage(savedCards), ...rest].slice(0, 5) as LineMessage[],
+  const savedItems = (turn.prepared ?? []).filter(item => item.saved && item.proposalId && byId.has(item.proposalId) && item.entry.kind && item.entry.amount !== null && item.entry.date);
+  // Each record this paste made, kept a day with the card for 🗑 and ลบทั้งหมด (lineEntryDelete.ts); a payment on older work
+  // is not one of them, so its job is never removed from here.
+  const refs = savedItems.flatMap((item, at): SavedRecordRef[] => {
+    const saved = byId.get(item.proposalId!)!.saved;
+    const id = /^(expense|job)_id=([\w-]{1,128})$/.exec(saved?.ref ?? '');
+    const table = saved?.kind === 'add_expense' ? 'expense' : saved?.kind === 'add_job' ? 'job' : null;
+    return id && table && id[1] === table ? [{ kind: 'saved_record', table, id: id[2], name: saved?.name || item.entry.name, amount: item.entry.amount!, at }] : [];
+  });
+  const deleteGroup = `g${randomBytes(12).toString('hex')}`;
+  const kept = refs.length ? await (deps.saveGroup ?? saveCardGroup)(user.user_id, deleteGroup, { cards: refs, files: 0 }).then(() => true, () => false) : false;
+  const deletable = new Set(kept ? refs.map(ref => ref.at) : []);
+  const rows = savedItems.map((item, at): SavedEntryRow => ({ kind: item.entry.kind!, name: byId.get(item.proposalId!)!.saved?.name || item.entry.name, amount: item.entry.amount!, date: item.entry.date!, category: item.entry.category,
+    client: item.entry.client, path: byId.get(item.proposalId!)!.path, deletable: deletable.has(at) }));
+  return { messages: [{ type: 'text', text: turn.text.slice(0, 4800) }, rows.length ? savedEntriesMessage(rows, turn.batch.today, kept ? deleteGroup : undefined) : savedListMessage(savedCards), ...rest].slice(0, 5) as LineMessage[],
     text: `${turn.text}${marks ? `\n[บันทึกแล้ว: ${marks}]` : ''}` };
 }
 

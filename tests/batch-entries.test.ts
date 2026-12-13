@@ -199,24 +199,69 @@ test('LINE: the owner\'s paste is saved at once as one card: tags, categories, s
   const paste = 'วันที่ 5 จ่ายค่าเช่า 3000\nวันที่ 12 พ.ย. รับเงินค่าตัดต่อ 5000\n20/10 ซื้อกาแฟ 60\nเมื่อวาน ค่าวิน 40\nค่าผ้า 50';
   let n = 0;
   const turn = (await lineEntryTurn(userWith(), paste, { db, now: NOW, guess: async () => 'เสื้อผ้า', saveGroup: async (...args: unknown[]) => { groups.push(args); },
-    confirm: async () => ({ kind: 'add_expense', path: `/incomeExpense?expense=e${++n}` }) }))!;
+    confirm: async () => { const id = `e${++n}`; return { kind: 'add_expense', recordId: id, path: `/incomeExpense?expense=${id}` }; } }))!;
   assert.equal(turn.messages.length, 2, 'one line and one card, nothing to confirm');
   assert.deepEqual(turn.messages[0], { type: 'text', text: 'บันทึกให้แล้ว 5 รายการครับ' });
   const card = JSON.stringify(turn.messages[1]);
-  assert.match(card, /"text":"บันทึกแล้ว"[\s\S]*"text":"5 รายการ"/, 'the CI header with its pill');
-  assert.match(card, /mascot-v6-guide\.png/, 'an official squirrel, never redrawn');
+  assert.match(card, /"text":"บันทึกแล้ว 5 รายการ"/, 'the CI header with its pill');
+  assert.match(card, /mascot-v6-received\.png/, 'the official squirrel with its coins, never redrawn');
   for (const name of ['ค่าเช่า', 'ค่าตัดต่อ', 'กาแฟ', 'ค่าวิน', 'ค่าผ้า']) assert.ok(card.includes(`"text":"${name}"`), name);
-  assert.match(card, /"text":"รับเข้า"[\s\S]*"text":"\+฿5,000"[\s\S]*"text":"จ่ายออก"[\s\S]*"text":"−฿3,150"/, 'in and out on top');
+  assert.equal((card.match(/"text":"รายจ่าย"/g) ?? []).length, 4, 'a kind pill on each record, no icon');
+  assert.equal((card.match(/"text":"รายรับ"/g) ?? []).length, 1);
   assert.match(card, /"text":"−฿3,000"/);
-  assert.match(card, /"text":"5 พ.ย. · /, 'Thai days, no year this year');
-  assert.match(card, /"text":"20 ต.ค. · อาหาร"/);
-  assert.match(card, /"text":"เมื่อวาน · /);
-  assert.match(card, /"text":"วันนี้ · เสื้อผ้า"/, 'the category เลขา chose for ค่าผ้า');
-  assert.equal((card.match(/"label":"แก้ไข"/g) ?? []).length, 5, 'แก้ไข on every record');
+  assert.match(card, /"text":"\+฿5,000"/);
+  assert.match(card, /"text":"5 พ.ย."/, 'Thai days, no year this year');
+  assert.match(card, /"text":"20 ต.ค."/);
+  assert.match(card, /"text":"เมื่อวาน"/);
+  assert.match(card, /"text":"วันนี้"/);
+  assert.match(card, /"text":"เสื้อผ้า"/, 'the category เลขา chose for ค่าผ้า');
+  assert.equal((card.match(/"text":"✏️"/g) ?? []).length, 5, '✏️ on every record');
   assert.match(card, /incomeExpense%3Fexpense%3De1|incomeExpense\?expense=e1/);
-  assert.match(card, /"text":"สุทธิ 5 รายการ"[\s\S]*"text":"\+฿1,850"/);
-  assert.equal(groups.length, 0, 'nothing waits');
+  assert.match(card, /"text":"รวม 5 รายการ"/);
+  assert.match(card, /"label":"ลบทั้งหมด"/);
+  assert.equal(groups.length, 1, 'the records kept for 🗑 and ลบทั้งหมด');
   assert.ok(Buffer.byteLength(card) < 30_000, 'under LINE\'s size limit');
+});
+
+test('LINE: 🗑 and ลบทั้งหมด on the saved card ask first, then remove only what this paste made', async () => {
+  const { lineEntryTurn } = await import('../backend/src/ai/lineBridge');
+  const { lineDeleteSaved } = await import('../backend/src/ai/lineEntryDelete');
+  const groups: { id: string; group: { cards: unknown[]; files: number } }[] = [];
+  const db = { loadAccount: async () => ({ user: userWith(), versions: {}, absentRecords: [] }), saveProposal: async () => undefined, saveEntryBatch: async () => undefined } as never;
+  let n = 0;
+  const turn = (await lineEntryTurn(userWith(), 'ค่าวิน 40\nค่าผ้า 50\nรับเงินค่าตัดต่อ 5000', { db, now: NOW, guess: async () => null,
+    saveGroup: async (_user: string, id: string, group: { cards: unknown[]; files: number }) => { groups.push({ id, group }); },
+    confirm: async () => { n += 1; return n === 3 ? { kind: 'record_payment', jobId: 'old-job', path: '/jobs' } : { kind: 'add_expense', recordId: `e${n}`, path: `/incomeExpense?expense=e${n}` }; } }))!;
+  const card = JSON.stringify(turn.messages[1]);
+  assert.equal(groups.length, 1);
+  const { id, group } = groups[0];
+  assert.deepEqual(group.cards.map(ref => (ref as { id: string }).id), ['e1', 'e2'], 'a payment on older work is not kept, so its job is never deleted');
+  assert.equal((card.match(/"text":"🗑"/g) ?? []).length, 2);
+  assert.ok(card.includes(`"data":"ai:del:${id}:0"`));
+  assert.ok(card.includes(`"data":"ai:del:${id}:all"`));
+  const owner = { ...userWith(), notif_settings: { [`lineCardGroup:${id}`]: { ...group, at: NOW.toISOString() } } } as never;
+  const ask = JSON.stringify(await lineDeleteSaved(owner, { action: 'ask', groupId: id, which: 'all' }, { now: NOW }));
+  assert.match(ask, /ลบแล้วกู้คืนไม่ได้/);
+  assert.ok(ask.includes(`"data":"ai:delyes:${id}:all"`) && ask.includes(`"data":"ai:delno:${id}:all"`));
+  assert.match(JSON.stringify(await lineDeleteSaved(owner, { action: 'no', groupId: id, which: '1' }, { now: NOW })), /ไม่ได้ลบครับ ค่าผ้า ยังอยู่/);
+  const asked: string[] = [];
+  const account = { ...userWith(), expenses: [{ id: 'e1', name: 'ค่าวิน', amount: 40, category: 'ค่าเดินทาง/น้ำมัน', date: '2026-11-15' }, { id: 'e2', name: 'ค่าผ้า', amount: 50, category: 'อื่นๆ', date: '2026-11-15' }] };
+  let dropped = '';
+  const { proposalVersionKey } = await import('../backend/src/ai/proposals');
+  const versions = { [proposalVersionKey('delete_expense', 'e1')]: 1, [proposalVersionKey('delete_expense', 'e2')]: 1 };
+  const done = JSON.stringify(await lineDeleteSaved(owner, { action: 'yes', groupId: id, which: 'all' }, { now: NOW,
+    db: { loadAccount: async () => ({ user: account, versions, absentRecords: [] }), saveProposal: async (proposal: { kind: string; jobId: string }) => { asked.push(`${proposal.kind}:${proposal.jobId}`); } } as never,
+    saveMany: async ids => new Map(ids.map(item => [item, { kind: 'delete_expense' }])), drop: async (_user, groupId) => { dropped = groupId; } }));
+  assert.deepEqual(asked, ['delete_expense:e1', 'delete_expense:e2'], 'through เลขา\'s own delete cards');
+  assert.match(done, /ลบแล้ว 2 รายการ/);
+  assert.equal(dropped, id, 'nothing left to delete: the card\'s records are forgotten');
+});
+
+test('LINE webhook: 🗑, ลบทั้งหมด, ลบ and ไม่ลบ reach เลขา as commands', async () => {
+  const { DELETE_COMMAND } = await import('../backend/src/ai/lineEntryDelete');
+  for (const text of ['ลบรายการเลขา gabcdef12 0', 'ยืนยันลบรายการเลขา gabcdef12 all', 'ไม่ลบรายการเลขา gabcdef12 3']) assert.match(text, DELETE_COMMAND);
+  const source = (await import('node:fs')).readFileSync(new URL('../backend/src/handlers/line-webhook.ts', import.meta.url), 'utf8');
+  assert.match(source, /ai:\(del\|delyes\|delno\)/);
 });
 
 test('pasted records are saved in runs of their own, each going on from where the last stopped', async () => {

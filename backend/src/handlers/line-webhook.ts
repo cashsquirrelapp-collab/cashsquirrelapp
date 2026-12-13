@@ -99,6 +99,9 @@ export function lineEventCommand(event: LineEvent): string | null {
     // ลบ N ไฟล์ / ไม่ลบ on เลขา's ลบไฟล์ card (lineFormat.ts vaultDeleteMessage).
     const vault = /^ai:(vaultdel|vaultkeep):(g[A-Za-z0-9]{6,40})$/.exec(data);
     if (vault) return `${vault[1] === 'vaultdel' ? 'ลบ' : 'เก็บ'}ไฟล์เลขา ${vault[2]}`;
+    // 🗑 / ลบทั้งหมด on the card of pasted records, then ลบ / ไม่ลบ on the card that asks (ai/lineEntryDelete.ts).
+    const del = /^ai:(del|delyes|delno):(g[A-Za-z0-9]{6,40}):(\d{1,2}|all)$/.exec(data);
+    if (del) return `${del[1] === 'del' ? 'ลบ' : del[1] === 'delyes' ? 'ยืนยันลบ' : 'ไม่ลบ'}รายการเลขา ${del[2]} ${del[3]}`;
     // ยืนยันรายรับ / รายจ่าย / งาน on the cards of a paste of many records (ai/lineEntries.ts).
     const kind = /^ai:confirmkind:(g[A-Za-z0-9]{6,40}):(income|expense|job)$/.exec(data);
     if (kind) return `บันทึกกลุ่มเลขา ${kind[2]} ${kind[1]}`;
