@@ -194,7 +194,11 @@ test('เลขา: "เดือนนี้ต้องยื่นอะไ�
   const user = { user_id: 'u', settings: { business: production } } as any;
   const reply = quickAnswer('filing', user, new Date('2026-11-01T02:00:00Z'));
   assert.match(reply, /\*\*ภ\.ง\.ด\.3\*\* งวด ต\.ค\. 2569 — กระดาษ 9 พ\.ย\. · ออนไลน์ 16 พ\.ย\./);
-  assert.match(reply, /\(\/calendar\?view=tax\)/);
-  assert.match(quickAnswer('filing', { user_id: 'u', settings: {} } as any), /ตอบ 6 ข้อ/);
+  // The calendar's ยื่นภาษี view is gone (2026-12-05): no answer points there; the six questions are on the tax page.
+  assert.doesNotMatch(reply, /calendar|ปฏิทิน ›/);
+  assert.match(reply, /ไม่ได้ยื่นแทน/);
+  const noProfile = quickAnswer('filing', { user_id: 'u', settings: {} } as any);
+  assert.match(noProfile, /ตอบ 6 ข้อที่ \[หน้าภาษี\]\(\/tax\)/);
+  assert.doesNotMatch(noProfile, /calendar/);
   assert.equal(lastDay(filingsForMonth(production, 2026, 11)[0]) >= '2026-11-09', true);
 });

@@ -159,7 +159,7 @@ export function TaxGuide({ model, settings, taxYear, onUpdateSettings, onAsk, on
       {guide.status === 'juristic' && !asking && (
         <div className={`${uiSurface} tg-empty`}>
           <p className="tg-card-title">{tr("ส่วนนี้สำหรับบุคคลธรรมดา")}</p>
-          <p className="tg-note">{tr("บัญชีนี้ตั้งเป็นนิติบุคคล กำหนดยื่นของบริษัทและห้างหุ้นส่วนดูได้ที่ ปฏิทิน › ยื่นภาษี")}</p>
+          <p className="tg-note">{tr("บัญชีนี้ตั้งเป็นนิติบุคคล ใช้แบบของบริษัทและห้างหุ้นส่วน คือ ภ.ง.ด.50 ประจำปี และ ภ.ง.ด.51 ครึ่งปี")}</p>
           <button type="button" className={uiSecondaryButton} onClick={() => setAsking(true)}>{tr("ตอบใหม่")}</button>
         </div>
       )}
@@ -406,7 +406,7 @@ function Tiles({ model, onOpen }: { model: TaxModel; onOpen: (id: MoreId) => voi
         <b className="tg-tile-num">{guide.vat.registered === true ? tr("จดแล้ว") : `${share}%`}</b>
         <div className="tg-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={share} aria-label={tr("รายรับปีนี้เทียบกับเกณฑ์จด VAT")}><i style={{ width: `${share}%` }} /></div>
         <p className="tg-note">{tr("{0} จาก {1}", formatCurrency(guide.vat.revenue), formatCurrency(guide.vat.threshold))}</p>
-        <p className="tg-note">{guide.vat.registered === true ? tr("จด VAT แล้ว ยื่น ภ.พ.30 ทุกเดือน ดูกำหนดได้ที่ ปฏิทิน › ยื่นภาษี")
+        <p className="tg-note">{guide.vat.registered === true ? tr("จด VAT แล้ว ยื่น ภ.พ.30 ทุกเดือน")
           : guide.vat.level === 'over' ? tr("รายรับปีนี้เกิน 1.8 ล้านบาทแล้ว ต้องยื่นขอจดทะเบียน VAT ภายใน 30 วันนับจากวันที่เกิน")
           : guide.vat.level === 'near' ? tr("ใกล้ถึงเกณฑ์ 1.8 ล้านบาทแล้ว ถ้าเกินต้องจดทะเบียน VAT ภายใน 30 วัน เตรียมตัวไว้ก่อน")
           : tr("รายรับจากการขายหรือให้บริการยังไม่เกิน 1.8 ล้านบาทต่อปี ยังไม่ต้องจด VAT")}</p>

@@ -46,20 +46,22 @@ export function quickKind(text: string, history: ChatTurn[] = []): QuickKind | n
 const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const thaiDate = (key: string) => { const [, m, d] = key.split('-').map(Number); return `${d} ${THAI_MONTHS[m - 1]}`; };
 
-/** The next 30 days of the filing calendar, from the six business answers. */
+/** The next 30 days of the filing calendar, from the six business answers. Since 2026-12-15 it no longer sends people to
+ *  the calendar's ยื่นภาษี view (taken out on 2026-12-05): the six questions are on the tax page, and no page lists other
+ *  months or has a ยื่นแล้ว button any more, so those two pointers were dropped. */
 export function filingAnswer(user: UserRow, now = new Date()): string {
   const profile = readBusinessProfile((user.settings as { business?: unknown } | undefined)?.business);
-  if (!profile) return 'ยังไม่มีคำตอบเรื่องธุรกิจของคุณครับ ตอบ 6 ข้อที่ [ปฏิทิน › ยื่นภาษี](/calendar?view=tax) แล้วเลขาจะบอกได้ว่าต้องยื่นแบบอะไร วันไหน';
+  if (!profile) return 'ยังไม่มีคำตอบเรื่องธุรกิจของคุณครับ ตอบ 6 ข้อที่ [หน้าภาษี](/tax) แล้วเลขาจะบอกได้ว่าต้องยื่นแบบอะไร วันไหน';
   const today = new Date(now.getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
   const filed = readFiled((user.settings as { filed?: unknown } | undefined)?.filed);
   const items: FilingItem[] = filingsBetween(profile, today, addDays(today, 30)).filter(item => !filed[item.key] && lastDay(item) >= today);
-  if (!items.length) return 'ใน 30 วันข้างหน้าไม่มีแบบที่ต้องยื่นครับ ดูเดือนอื่นได้ที่ [ปฏิทิน › ยื่นภาษี](/calendar?view=tax)';
+  if (!items.length) return 'ใน 30 วันข้างหน้าไม่มีแบบที่ต้องยื่นครับ';
   const lines = items.slice(0, MAX_LISTED).map((item, index) => `${index + 1}. **${item.title}** ${item.period} — กระดาษ ${thaiDate(item.paper)}${item.online ? ` · ออนไลน์ ${thaiDate(item.online)}` : ''}`);
   return [
     `ใน 30 วันข้างหน้ามีแบบที่ต้องยื่น **${items.length} แบบ** ครับ`, '',
     ...lines,
     ...(items.some(item => item.when) ? ['', 'ภ.ง.ด.1, 3, 53 ยื่นเฉพาะเดือนที่หักภาษี ณ ที่จ่ายไว้'] : []), '',
-    'ดูสิ่งที่ต้องเตรียมและกด ยื่นแล้ว ได้ที่ [ปฏิทิน › ยื่นภาษี](/calendar?view=tax) (เลขาบอกวัน ไม่ได้ยื่นแทนนะครับ)',
+    'เลขาบอกวัน ไม่ได้ยื่นแทนนะครับ',
   ].join('\n');
 }
 
