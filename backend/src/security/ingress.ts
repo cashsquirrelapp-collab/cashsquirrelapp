@@ -69,6 +69,8 @@ export async function ingressLimit(req: VercelRequest, route: string): Promise<v
   if (route === 'public-stats') return;
   // The banners showing and their pictures (handlers/popup-banners.ts) are read by every visitor too, and kept the same way.
   if (route === 'popup-banners' && ['GET', 'HEAD'].includes(req.method || '')) return;
+  // Sealed QR pictures for LINE (handlers/qr-picture.ts) are immutable and fetched by LINE's shared proxies.
+  if (route === 'qr-picture' && ['GET', 'HEAD'].includes(req.method || '')) return;
   if (configured || process.env.NODE_ENV === 'production') {
     await rateLimit('ingress-global', policy.group, policy.group.includes('webhook') ? 3000 : 6000, 60);
     await rateLimit(`ingress-${policy.group}`, identity, policy.limit, 60);

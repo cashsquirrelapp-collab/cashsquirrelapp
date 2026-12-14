@@ -48,7 +48,8 @@ function finish(response: Response, path: string, staging = false): Response {
     for (const cookie of cookies) headers.append('Set-Cookie', cookie);
   }
   for (const [name, value] of Object.entries(SITE_HEADERS)) if (!headers.has(name)) headers.set(name, value);
-  if (NO_STORE.test(path)) headers.set('Cache-Control', 'no-store');
+  const immutablePublic = response.status === 200 && (headers.get('Cache-Control') || '').includes('immutable');
+  if (NO_STORE.test(path) && !immutablePublic) headers.set('Cache-Control', 'no-store');
   // A quotation's confirmation page (/q/<link>) is private to whoever holds the link.
   if (path.startsWith('/q/')) { headers.set('X-Robots-Tag', 'noindex, nofollow'); headers.set('Cache-Control', 'no-store'); }
   // The test site is never shown in search results.

@@ -136,7 +136,7 @@ export function parseLineQrRequest(input: string, jobs: readonly QrJob[] = []): 
 }
 
 let sealing: Promise<CryptoKey> | null = null;
-const key = () => (sealing ??= crypto.subtle.importKey('raw', createHmac('sha256', sessionSecret()).update('qr-picture').digest(), 'AES-GCM', false, ['encrypt', 'decrypt']));
+const key = () => (sealing ??= crypto.subtle.importKey('raw', createHmac('sha256', sessionSecret()).update('qr-picture').digest(), 'AES-GCM', false, ['encrypt', 'decrypt']).catch(error => { sealing = null; throw error; }));
 const toBase64Url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const fromBase64Url = (text: string) => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), ch => ch.charCodeAt(0));
 

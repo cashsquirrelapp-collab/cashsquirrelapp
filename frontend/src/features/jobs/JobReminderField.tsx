@@ -84,7 +84,7 @@ export default function JobReminderField({ date, time, onDate, onTime, kind, not
 
   const left = limit === null ? null : remindersLeft(limit, usedThisMonth, Boolean(date && REMIND_TIME_PATTERN.test(time)));
   const countsThisReminder = Boolean(date && REMIND_TIME_PATTERN.test(time));
-  const used = usedThisMonth + (countsThisReminder ? 1 : 0);
+  const used = limit === null ? usedThisMonth : Math.min(limit, usedThisMonth + (countsThisReminder ? 1 : 0));
   const otherMonth = Boolean(date) && date.slice(0, 7) !== today.slice(0, 7);
   const label = 'mb-1 block text-xs text-brand-muted';
 
