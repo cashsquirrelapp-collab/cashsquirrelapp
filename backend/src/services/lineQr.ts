@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { appOrigin, sessionSecret } from '../config/env.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
-import { bankQrProblem, maskedPromptPay, promptPayOf, promptPayPayload, promptPayProblem, type PromptPayTarget } from '../../../shared/promptPay.js';
+import { usesBankQr, bankQrProblem, maskedPromptPay, promptPayOf, promptPayPayload, promptPayProblem, type PromptPayTarget } from '../../../shared/promptPay.js';
 import type { InvoiceProfile } from '../../../shared/types.js';
 import { documentIssuer } from './lineDocumentDraft.js';
 import { qrAmountText } from './qrPicture.js';
@@ -150,11 +150,11 @@ export async function loadQrProfile(userId: string): Promise<InvoiceProfile> {
   return documentIssuer((data as { data?: unknown } | null)?.data);
 }
 
-const SET_UP = 'ไปที่ ตั้งค่า > โปรไฟล์ธุรกิจ > QR รับเงินเข้าทาง เลือกพร้อมเพย์หรือบัญชีธนาคาร แล้วพิมพ์ “ขอ QR 300” ได้เลยครับ';
+const SET_UP = 'ไปที่ ตั้งค่า > โปรไฟล์ธุรกิจ > พร้อมเพย์สำหรับ QR รับเงิน ใส่เบอร์มือถือหรือเลขบัตรประชาชนที่ผูกพร้อมเพย์ไว้ แล้วพิมพ์ “ขอ QR 300” ได้เลยครับ';
 
 /** Why this profile cannot make a QR yet, in เลขา's words. */
 function notReady(profile: InvoiceProfile): string {
-  if (profile.qrSource === 'bank') {
+  if (usesBankQr(profile)) {
     const problem = bankQrProblem(profile.bankName, profile.bankAccount);
     const why = problem === 'bank_unsupported' ? 'ธนาคารที่บันทึกไว้ยังทำ QR ไม่ได้' : problem === 'account_length' ? 'เลขที่บัญชีที่บันทึกไว้มีจำนวนหลักไม่ถูกต้อง' : 'ยังไม่ได้ใส่ธนาคารหรือเลขที่บัญชี';
     return `ยังทำ QR ไม่ได้ครับ ${why}\n${SET_UP}`;

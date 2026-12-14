@@ -1,5 +1,5 @@
 import type { Invoice, InvoiceProfile } from './types.js';
-import { bankQrTarget } from './promptPay.js';
+import { bankQrTarget, usesBankQr } from './promptPay.js';
 
 /** Editing an assistant draft preserves the explicitly supplied issuer instead of replacing it with profile defaults. The
  *  account's saved signature goes on it like on any of its documents (owner, 2026-12-02: "ใส่ลายเซ็นลงไปแล้ว ลายเซ็นก็
@@ -36,7 +36,7 @@ export function profilePromptPay(issuer: InvoiceProfile, profile: InvoiceProfile
   const own = accountDigits(issuer.bankAccount);
   if (own && own !== accountDigits(profile.bankAccount)) return {};
   // The bank account chosen for the QR (owner, 2026-12-14): the document pays the account it prints, the profile's own.
-  if (profile.qrSource === 'bank') return bankQrTarget(profile.bankName, profile.bankAccount) ? { qrSource: 'bank' } : {};
+  if (usesBankQr(profile)) return bankQrTarget(profile.bankName, profile.bankAccount) ? { qrSource: 'bank' } : {};
   return profile.promptPayId?.trim() ? { promptPayId: profile.promptPayId } : {};
 }
 

@@ -9,6 +9,7 @@ import { DEFAULT_LOGO_HEIGHT, DocumentPreview, MAX_LOGO_HEIGHT, MIN_LOGO_HEIGHT 
 import type { Invoice } from '../../../../shared/types';
 import { tr } from '../../i18n/tr';
 import { PromptPayHintText, QrCheck, QrSourceSwitch } from './promptPayQr';
+import { BANK_QR_ON, usesBankQr } from '../../../../shared/promptPay';
 import './qrCheck.css';
 
 // ข้อมูลผู้ออกเอกสาร edited on the documents page itself on computers and iPads (owner, 2026-11-22: "ไม่ต้องไปโหมดตั้งค่า
@@ -105,10 +106,10 @@ export function IssuerDialog({ profile, onSave, onClose, onError }: {
               {field('issuer-dialog-account', tr("เลขที่บัญชี"), 'bankAccount', { inputMode: 'numeric', placeholder: tr("เช่น 123-4-56789-0") })}
               <div className="sm:col-span-2">{field('issuer-dialog-account-name', tr("ชื่อบัญชีโอนรับเงิน"), 'bankAccountName', { placeholder: tr("เช่น นายออมสิน ดีแท้") })}</div>
               <div className="sm:col-span-2">
-                <span className={label}>{tr("QR รับเงินเข้าทาง")}</span>
+                {BANK_QR_ON && <span className={label}>{tr("QR รับเงินเข้าทาง")}</span>}
                 <QrSourceSwitch value={draft.qrSource} onChange={qrSource => setDraft(current => ({ ...current, qrSource }))} />
-                <div className="mt-3">
-                  {draft.qrSource === 'bank' ? null : field('issuer-dialog-promptpay', tr("พร้อมเพย์สำหรับ QR รับเงิน"), 'promptPayId', { inputMode: 'numeric', autoComplete: 'off', placeholder: tr("เบอร์มือถือ หรือเลข 13 หลัก") })}
+                <div className={BANK_QR_ON ? 'mt-3' : ''}>
+                  {usesBankQr(draft) ? null : field('issuer-dialog-promptpay', tr("พร้อมเพย์สำหรับ QR รับเงิน"), 'promptPayId', { inputMode: 'numeric', autoComplete: 'off', placeholder: tr("เบอร์มือถือ หรือเลข 13 หลัก") })}
                   <p className="mt-1.5 text-xs leading-relaxed"><PromptPayHintText issuer={draft} /></p>
                 </div>
                 <QrCheck issuer={draft} />

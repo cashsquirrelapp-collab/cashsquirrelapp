@@ -13,6 +13,11 @@ export type PromptPayKind = 'phone' | 'id' | 'ewallet' | 'bank';
 export interface PromptPayTarget { kind: PromptPayKind; value: string }
 export type QrSource = 'promptpay' | 'bank';
 
+/** Off (owner, 2026-12-14, after scanning it: "ยอดธนาคารโอนไม่ได้นะ"): bank apps do not pay a bank-account QR, so the choice
+ * is hidden and a saved 'bank' is read as PromptPay. Bills never carry a QR that cannot be paid. */
+export const BANK_QR_ON = false;
+export const usesBankQr = (issuer: { qrSource?: QrSource } | null | undefined) => BANK_QR_ON && issuer?.qrSource === 'bank';
+
 /** The Bank of Thailand's three-digit code of each Thai bank in the app's bank list. A bank not here gets no QR. */
 export const BANK_QR_CODES: Readonly<Record<string, string>> = {
   BBL: '002', KBANK: '004', KTB: '006', TTB: '011', SCB: '014', SCBT: '020', CIMB: '022', UOB: '024', BAY: '025',
@@ -76,7 +81,7 @@ export function bankQrProblem(bankName: string | null | undefined, bankAccount: 
 export function promptPayOf(issuer: Pick<InvoiceProfile, 'bankName' | 'bankAccount'> & { promptPayId?: string; qrSource?: QrSource } | null | undefined): PromptPayTarget | null {
   if (!issuer) return null;
   // The bank account, when chosen, is the only target: a PromptPay number typed earlier is not used.
-  if (issuer.qrSource === 'bank') return bankQrTarget(issuer.bankName, issuer.bankAccount);
+  if (usesBankQr(issuer)) return bankQrTarget(issuer.bankName, issuer.bankAccount);
   if (issuer.promptPayId?.trim()) return readPromptPay(issuer.promptPayId);
   return /พร้อมเพย์|prompt\s*pay/i.test(issuer.bankName || '') ? readPromptPay(issuer.bankAccount) : null;
 }

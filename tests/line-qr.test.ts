@@ -5,7 +5,7 @@ import jsQR from 'jsqr';
 import { lineQrMessages, openQr, parseLineQrRequest, sealQr, QR_MAX_AMOUNT } from '../backend/src/services/lineQr';
 import { qrAmountText, qrPicturePng } from '../backend/src/services/qrPicture';
 import { handleAssistantMessage, type LineAssistantDependencies, type UserRow } from '../backend/src/services/lineAssistant';
-import { bankQrProblem, bankQrTarget, maskedPromptPay, promptPayOf, promptPayPayload, promptPayProblem, readPromptPay } from '../shared/promptPay';
+import { BANK_QR_ON, bankQrProblem, bankQrTarget, maskedPromptPay, promptPayOf, promptPayPayload, promptPayProblem, readPromptPay } from '../shared/promptPay';
 import { applyDocumentBranding, profilePromptPay } from '../shared/documentBranding';
 import { validateChanges } from '../shared/validation';
 import type { Invoice, InvoiceProfile } from '../shared/types';
@@ -58,23 +58,19 @@ test('a bank account makes the Thai QR bank-account transfer: the bank code, the
   assert.equal(bankQrProblem(KBANK.bankName, '12345'), 'account_length');
 });
 
-test('the QR source: the bank only when chosen, and then only the bank', () => {
-  assert.equal(promptPayOf(profile(KBANK)), null, 'a bank account alone still gives no QR');
-  assert.deepEqual(promptPayOf(profile({ ...KBANK, qrSource: 'bank', promptPayId: '0812345678' })), { kind: 'bank', value: '0041234567890' });
-  assert.deepEqual(promptPayOf(profile({ ...KBANK, qrSource: 'promptpay', promptPayId: '0812345678' })), { kind: 'phone', value: '0812345678' });
-  assert.equal(promptPayOf(profile({ bankName: KBANK.bankName, bankAccount: '12', qrSource: 'bank' })), null);
-  assert.ok(validateChanges([{ table: 'cashflow_documents', id: 'issuer_profile', op: 'set', version: null, data: { ...profile(KBANK), qrSource: 'bank' } }]).length);
-});
-
-test('a document pays the bank account it prints, never another', () => {
-  const own = profile({ ...KBANK, qrSource: 'bank' });
-  assert.deepEqual(profilePromptPay(profile(), own), { qrSource: 'bank' });
-  assert.deepEqual(profilePromptPay(profile({ bankAccount: '1234567890' }), own), { qrSource: 'bank' });
-  assert.deepEqual(profilePromptPay(profile({ bankName: 'ธนาคารกรุงไทย', bankAccount: '9999999999' }), own), {}, 'another account on the bill');
+// Off since the owner scanned one (2026-12-14: "ยอดธนาคารโอนไม่ได้นะ"): a saved 'bank' choice is read as PromptPay, so no bill
+// or LINE reply ever carries a bank-account QR that cannot be paid.
+test('the bank-account QR is off: a saved bank choice makes no bank QR, PromptPay still works', () => {
+  assert.equal(BANK_QR_ON, false);
+  assert.equal(promptPayOf(profile({ ...KBANK, qrSource: 'bank' })), null);
+  assert.deepEqual(promptPayOf(profile({ ...KBANK, qrSource: 'bank', promptPayId: '0812345678' })), { kind: 'phone', value: '0812345678' });
+  assert.deepEqual(profilePromptPay(profile(), profile({ ...KBANK, qrSource: 'bank' })), {});
+  assert.deepEqual(profilePromptPay(profile(), profile({ ...KBANK, qrSource: 'bank', promptPayId: '0812345678' })), { promptPayId: '0812345678' });
   const bill = { id: 'b', documentType: 'invoice', documentNo: 'INV-1', createdDate: '2026-12-14', issuer: profile(), client: { name: 'ลูกค้า', address: '', phone: '', email: '', taxId: '' },
     items: [{ id: 'i', description: 'งาน', quantity: 1, price: 1000 }], vatRate: 0, whtRate: 0, note: '' } as unknown as Invoice;
-  const branded = applyDocumentBranding(bill, own);
-  assert.deepEqual(promptPayOf(branded.issuer), { kind: 'bank', value: '0041234567890' });
+  assert.equal(promptPayOf(applyDocumentBranding(bill, profile({ ...KBANK, qrSource: 'bank' })).issuer), null);
+  assert.equal(promptPayOf({ ...profile(KBANK), qrSource: 'bank' }), null, 'a bill saved with the bank choice shows no QR');
+  assert.ok(validateChanges([{ table: 'cashflow_documents', id: 'issuer_profile', op: 'set', version: null, data: { ...profile(KBANK), qrSource: 'bank' } }]).length, 'old saved profiles still save');
 });
 
 test('a wrong PromptPay number is refused with the reason', () => {
@@ -146,13 +142,15 @@ test('the LINE picture is the minimal QR with the amount, and reads back as the 
 });
 
 test('the reply: the picture and facts as lines, or how to set it up', async () => {
-  const ready = await lineQrMessages(profile({ ...KBANK, qrSource: 'bank', bankAccountName: 'นายตัวอย่าง ใจดี' }), 5000);
+  const ready = await lineQrMessages(profile({ ...KBANK, promptPayId: '0812345678', bankAccountName: 'นายตัวอย่าง ใจดี' }), 5000);
   const [picture, facts] = ready.messages as any[];
   assert.equal(picture.type, 'image');
   assert.match(picture.originalContentUrl, /^https:\/\/preview\.example\.test\/api\/qr-picture\?t=[A-Za-z0-9_-]+$/);
   assert.equal(picture.previewImageUrl, picture.originalContentUrl);
-  assert.equal(facts.text, ['QR รับเงินพร้อมแล้วครับ กดค้างที่รูปแล้วเลือกส่งต่อให้ลูกค้าได้เลย', 'ยอด: ฿5,000', 'เข้า: ธนาคารกสิกรไทย xxx-x-x7890 (นายตัวอย่าง ใจดี)', 'ก่อนส่งครั้งแรก ลองสแกนเองแล้วดูว่าชื่อผู้รับเป็นชื่อคุณนะครับ'].join('\n'));
-  assert.deepEqual(await openQr(new URL(picture.originalContentUrl).searchParams.get('t')), { payload: promptPayPayload(bankQrTarget(KBANK.bankName, KBANK.bankAccount)!, 5000), amount: 5000 });
+  assert.equal(facts.text, ['QR รับเงินพร้อมแล้วครับ กดค้างที่รูปแล้วเลือกส่งต่อให้ลูกค้าได้เลย', 'ยอด: ฿5,000', 'เข้า: พร้อมเพย์ 081-xxx-5678 (นายตัวอย่าง ใจดี)', 'ก่อนส่งครั้งแรก ลองสแกนเองแล้วดูว่าชื่อผู้รับเป็นชื่อคุณนะครับ'].join('\n'));
+  assert.deepEqual(await openQr(new URL(picture.originalContentUrl).searchParams.get('t')), { payload: promptPayPayload(readPromptPay('0812345678')!, 5000), amount: 5000 });
+  const bankOnly = await lineQrMessages(profile({ ...KBANK, qrSource: 'bank' }), 300);
+  assert.match((bankOnly.messages[0] as any).text, /^ยังไม่ได้ตั้งค่า QR รับเงินครับ\nไปที่ ตั้งค่า > โปรไฟล์ธุรกิจ > พร้อมเพย์สำหรับ QR รับเงิน/);
 
   const none = await lineQrMessages(profile(), 300);
   assert.match((none.messages[0] as any).text, /^ยังไม่ได้ตั้งค่า QR รับเงินครับ\nไปที่ ตั้งค่า > โปรไฟล์ธุรกิจ/);

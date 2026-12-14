@@ -27,6 +27,7 @@ import { useMultiSelect } from '../../hooks/useMultiSelect';
 import { useLanguage } from '../../i18n/LanguageContext';
 import './docPhone.css';
 import { HintWords, promptPayHint, QrCheck, QrSourceSwitch } from './promptPayQr';
+import { BANK_QR_ON, usesBankQr } from '../../../../shared/promptPay';
 import './qrCheck.css';
 
 // เอกสาร on phones (owner, 2026-11-03: "มันแอบเหมือนคอม ... ใช้ยาก"; the preview canvas 1AELuDw5eab1Kk1hPNrwUm, "โอเค
@@ -992,8 +993,8 @@ function IssuerScreen({ m, backLabel, onBack }: { m: InvoicePhoneModel; backLabe
       {/* The QR on bills (owner, 2026-12-14): PromptPay or the bank account above, with a test QR to check the name. */}
       <p className="dp-label">{tr("QR รับเงิน")}</p>
       <div className="dp-card dp-form dp-qr">
-        <div className="dp-qr-switch"><QrSourceSwitch phone value={profile.qrSource} onChange={qrSource => setProfile(current => ({ ...current, qrSource }))} /></div>
-        {profile.qrSource === 'bank'
+        {BANK_QR_ON && <div className="dp-qr-switch"><QrSourceSwitch phone value={profile.qrSource} onChange={qrSource => setProfile(current => ({ ...current, qrSource }))} /></div>}
+        {usesBankQr(profile)
           ? <div className="dp-qr-hint"><PhonePromptPayHint issuer={profile} always /></div>
           : <Field label={tr("พร้อมเพย์")} htmlFor="dp-biz-promptpay"><input id="dp-biz-promptpay" type="text" inputMode="numeric" autoComplete="off" value={profile.promptPayId || ''} onChange={event => set('promptPayId', event.target.value)} placeholder={tr("เบอร์มือถือ หรือเลข 13 หลัก")} /><PhonePromptPayHint issuer={profile} /></Field>}
         <div className="dp-qr-check"><QrCheck phone issuer={profile} /></div>

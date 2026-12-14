@@ -897,6 +897,8 @@ test('phones: the business profile takes a PromptPay number, says whether it wor
   await expect(page.getByRole('alert')).toContainText('ปฏิเสธ');
   await expect(page.getByRole('alert')).toContainText('เบอร์มือถือ 10 หลัก');
   await expect(page.getByTestId('qr-check')).toHaveCount(0);
+  // The bank-account QR is off (owner, 2026-12-14: "ยอดธนาคารโอนไม่ได้นะ"): PromptPay only, no switch.
+  await expect(page.getByRole('radio', { name: 'บัญชีธนาคาร' })).toHaveCount(0);
   await field.fill(sampleMobile);
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.locator('.dp-pp-hint')).toContainText('081-xxx-5678');
@@ -910,73 +912,6 @@ test('phones: the business profile takes a PromptPay number, says whether it wor
   await expect(dialog(page)).toContainText('บันทึกโปรไฟล์ธุรกิจแล้ว');
   await dialog(page).getByRole('button').last().click();
   await expect.poll(() => saved.find(change => change.table === 'cashflow_documents' && change.id === 'issuer_profile')?.data).toMatchObject({ promptPayId: sampleMobile });
-});
-
-// The QR from a bank account (owner, 2026-12-14: "ทำฝั่งธนาคารให้กูก่อนเลย"), refused with the reason while it cannot work,
-// and a test QR to scan for the receiver's name before real use. Made-up account numbers.
-test('phones: the QR can pay into the bank account, refused until the account is right, with a test QR', async ({ page }) => {
-  const saved = await open(page, '/invoice?type=quotation');
-  await page.getByTestId('issuer-row').click();
-  const bankSwitch = page.getByRole('radio', { name: 'บัญชีธนาคาร' });
-  await bankSwitch.scrollIntoViewIfNeeded();
-  await bankSwitch.click();
-  await expect(page.locator('#dp-biz-promptpay')).toHaveCount(0);
-  await page.locator('#dp-biz-account').fill('12345');
-  await expect(page.getByRole('alert').first()).toContainText('ปฏิเสธ');
-  await page.locator('#dp-biz-account').fill('123-4-56789-0');
-  const hint = page.locator('.dp-qr-hint');
-  if (await hint.getByRole('alert').count()) {
-    // No bank chosen yet in this profile: pick one.
-    await page.locator('.dp-bankrow').click();
-    await page.getByRole('dialog').getByText('ธนาคารกสิกรไทย').first().click();
-  }
-  await expect(hint).toContainText('xxx-x-x7890');
-  const check = page.getByTestId('qr-check');
-  await expect(check).toContainText('บันทึกรูป QR นี้');
-  const text = await scanned(page, { svg: check.locator('svg.qr-check-code') });
-  expect(text).toContain('04130041234567890');
-  await check.evaluate(node => node.scrollIntoView({ block: 'center' }));
-  await page.waitForTimeout(300);
-  expect(await textOverlapIssues(page)).toEqual([]);
-  expect(await noSideScroll(page)).toBe(true);
-  await shot(page, 'qr-bank-profile-phone');
-  await page.locator('.dp-bar').getByRole('button', { name: 'บันทึก' }).click();
-  await expect(dialog(page)).toContainText('บันทึกโปรไฟล์ธุรกิจแล้ว');
-  await dialog(page).getByRole('button').last().click();
-  await expect.poll(() => saved.find(change => change.table === 'cashflow_documents' && change.id === 'issuer_profile')?.data).toMatchObject({ qrSource: 'bank', bankAccount: '123-4-56789-0' });
-});
-
-test('computers: ข้อมูลผู้ออกเอกสาร switches the QR to the bank account and the invoice pays it', async ({ page }) => {
-  const saved = await open(page, '/invoice?type=invoice', { width: 1280, height: 860 });
-  await page.getByTestId('issuer-button').click();
-  const issuerDialog = page.getByTestId('issuer-dialog');
-  await issuerDialog.locator('#issuer-dialog-account').fill('123-4-56789-0');
-  await issuerDialog.getByRole('radio', { name: 'บัญชีธนาคาร' }).click();
-  const hint = issuerDialog.getByTestId('promptpay-hint');
-  if (!(await hint.textContent())?.includes('xxx-x-x7890')) {
-    await issuerDialog.getByText('ชื่อธนาคาร').locator('xpath=..').getByRole('button').first().click();
-    await page.getByText('ธนาคารกสิกรไทย').first().click();
-  }
-  await expect(hint).toContainText('xxx-x-x7890');
-  await expect(issuerDialog.getByTestId('qr-check')).toContainText('สแกน QR นี้ด้วยแอปธนาคารของคุณ');
-  // Under the dialog's sticky preview: the whole QR block, switch to test QR, above the save bar.
-  await issuerDialog.getByTestId('qr-check').evaluate(node => node.scrollIntoView({ block: 'end' }));
-  await page.waitForTimeout(300);
-  await shot(page, 'qr-bank-issuer-dialog-computer');
-  await issuerDialog.getByRole('button', { name: 'บันทึก', exact: true }).click();
-  await expect(issuerDialog).toHaveCount(0);
-  await expect.poll(() => saved.find(change => change.table === 'cashflow_documents' && change.id === 'issuer_profile')?.data).toMatchObject({ qrSource: 'bank' });
-  await page.locator('.ksm-modal').getByRole('button').last().click();
-  const qr = page.getByTestId('document-promptpay').first();
-  await expect(qr).toBeVisible();
-  await expect(qr).toContainText('สแกนจ่ายด้วยแอปธนาคาร');
-  const text = await scanned(page, { svg: qr.locator('svg') });
-  expect(text).toContain('0041234567890');
-  expect(text).toContain(`5408${billAmount}.00`);
-  await qr.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(300);
-  expect(await textOverlapIssues(page)).toEqual([]);
-  await shot(page, 'qr-bank-invoice-computer');
 });
 
 test('computers: ข้อมูลผู้ออกเอกสาร takes a PromptPay number and the invoice shows its QR', async ({ page }) => {

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ImageDown, ScanLine, XCircle } from 'lucide-react';
-import { bankQrProblem, bankQrTarget, maskedPromptPay, promptPayOf, promptPayPayload, promptPayProblem, readPromptPay, type PromptPayTarget, type QrProblem } from '../../../../shared/promptPay';
+import { BANK_QR_ON, usesBankQr, bankQrProblem, bankQrTarget, maskedPromptPay, promptPayOf, promptPayPayload, promptPayProblem, readPromptPay, type PromptPayTarget, type QrProblem } from '../../../../shared/promptPay';
 import { tr } from '../../i18n/tr';
 import type { Invoice } from '../../../../shared/types';
 import { billPromptPay, qrDrawing } from './billPromptPay';
@@ -51,7 +51,7 @@ function problemWords(problem: QrProblem): string {
 
 /** The line under the QR field: the QR is ready (and where it pays), refused with how to fix it, or what to type. */
 export function promptPayHint(issuer: HintIssuer): QrHint {
-  if (issuer.qrSource === 'bank') {
+  if (usesBankQr(issuer)) {
     const problem = bankQrProblem(issuer.bankName, issuer.bankAccount);
     if (problem) return { tone: 'error', text: problemWords(problem), empty: false };
     const target = bankQrTarget(issuer.bankName, issuer.bankAccount)!;
@@ -87,6 +87,7 @@ export function PromptPayHintText({ issuer }: { issuer: HintIssuer }) {
 
 /** Where the QR sends the money: the PromptPay number, or the bank account typed above (owner, 2026-12-14). */
 export function QrSourceSwitch({ value, onChange, phone = false }: { value: Invoice['issuer']['qrSource']; onChange: (source: 'promptpay' | 'bank') => void; phone?: boolean }) {
+  if (!BANK_QR_ON) return null;
   const current = value === 'bank' ? 'bank' : 'promptpay';
   return (
     <div className={`qr-source${phone ? ' is-phone' : ''}`} role="radiogroup" aria-label={tr("QR รับเงินเข้าทาง")}>

@@ -44,6 +44,7 @@ import { IconClose, IconCheck } from '../../components/ui/icons';
 import type { PublicProfile } from '../../../../shared/groups';
 import { BrandImageField } from '../invoices/InvoiceTab';
 import { PromptPayHintText, QrCheck, QrSourceSwitch } from '../invoices/promptPayQr';
+import { BANK_QR_ON, usesBankQr } from '../../../../shared/promptPay';
 import '../invoices/qrCheck.css';
 import { DocumentPreview, DEFAULT_LOGO_HEIGHT, MIN_LOGO_HEIGHT, MAX_LOGO_HEIGHT } from '../invoices/DocumentA4';
 import { findThaiBank } from '../invoices/thaiBanks';
@@ -1020,10 +1021,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               </Field>
               {/* The QR on invoices (owner, 2026-12-11): PromptPay, or the bank account above (2026-12-14), checked by a scan. */}
               <div className="sm:col-span-3">
-                <p className="mb-1.5 text-[13px] font-medium leading-[1.5] text-brand-text">{tr("QR รับเงินเข้าทาง")}</p>
+                {BANK_QR_ON && <p className="mb-1.5 text-[13px] font-medium leading-[1.5] text-brand-text">{tr("QR รับเงินเข้าทาง")}</p>}
                 <QrSourceSwitch value={issuerProfile.qrSource} onChange={qrSource => setIssuerProfile({ ...issuerProfile, qrSource })} />
-                <div className="mt-3">
-                  {issuerProfile.qrSource === 'bank' ? (
+                <div className={BANK_QR_ON ? 'mt-3' : ''}>
+                  {usesBankQr(issuerProfile) ? (
                     <p className="text-xs leading-relaxed"><PromptPayHintText issuer={issuerProfile} /></p>
                   ) : (
                     <Field label={tr("พร้อมเพย์สำหรับ QR รับเงิน")} htmlFor="biz-promptpay" hint={<PromptPayHintText issuer={issuerProfile} />}>
