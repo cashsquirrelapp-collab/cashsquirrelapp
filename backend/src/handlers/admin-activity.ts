@@ -14,6 +14,8 @@ import { personOf, signupFeed } from '../services/signupFeed.js';
 import { fillLinePictures, lineCensus, type PictureUser } from '../services/linePictures.js';
 import { lineKeyOf } from '../services/lineActivity.js';
 import { loadProblemReport } from '../services/assistantProblems.js';
+import { signupFunnel } from '../services/signupFunnel.js';
+import { FUNNEL_SPANS, type FunnelSpan } from '../../../shared/signupFunnel.js';
 import { PROBLEM_DAYS } from '../../../shared/assistantProblems.js';
 import { LINE_ACTIVITY_KEEP_DAYS, LINE_ACTIVITY_PREFIX, LINE_SEEN_PREFIX, LINE_SPARK_DAYS, summarizeLineActivity } from '../../../shared/lineActivity.js';
 
@@ -127,6 +129,17 @@ export default withGuard(async (req, res) => {
     if (!(PROBLEM_DAYS as readonly number[]).includes(days)) throw new HttpError(400, 'ช่วงเวลาไม่ถูกต้อง');
     res.setHeader('Cache-Control', 'private, no-store');
     res.json(await loadProblemReport(getSupabaseAdmin(), { days, withNames: true }));
+    return;
+  }
+  // GET ?funnel=1&span=all|30|7: ผู้ใช้ใหม่ไปถึงขั้นไหน (owner, 2026-12-15; services/signupFunnel.ts). Counts only, the owner
+  // only (it counts who pays).
+  if (req.query.funnel !== undefined) {
+    if (level !== 'owner') throw new HttpError(403, 'เฉพาะผู้ดูแลระบบเท่านั้น');
+    await rateLimit('admin-funnel', user.id, 20, 60);
+    const span = String(req.query.span ?? 'all');
+    if (!(FUNNEL_SPANS as readonly string[]).includes(span)) throw new HttpError(400, 'ช่วงเวลาไม่ถูกต้อง');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json(await signupFunnel(span as FunnelSpan));
     return;
   }
   // GET ?line=1: who uses กระรอก in LINE, and how much (owner, 2026-12-08). No money here either.

@@ -14,6 +14,7 @@ import { planLabels } from './adminLabels';
 import './adminActivity.css';
 
 const AdminSignupsBig = lazy(() => import('./AdminSignupsBig'));
+const AdminFunnel = lazy(() => import('./AdminFunnel'));
 
 // The admin page's ผู้ใช้งาน view (owner, 2026-11-03: "ดู user active ... คนนึงเขาไม่ active นานแค่ไหน ... คนมา on กี่ช่วงไหนบ้าง").
 // Who is on now, how long each account has been away, and when people use the app, by day of the week and hour.
@@ -307,6 +308,7 @@ export default function AdminActivity({ userId, range, revision = 0, language, m
     return (
       <div className="aact is-mobile">
         <LiveSignups userId={userId} copy={copy} locale={locale} mobile />
+        <Suspense fallback={null}><AdminFunnel userId={userId} language={language} mobile /></Suspense>
         {failed}
         {!data && !error && <SkeletonBlock className="mt-3 h-48 w-full rounded-2xl" />}
         {data && (
@@ -357,6 +359,7 @@ export default function AdminActivity({ userId, range, revision = 0, language, m
   return (
     <div className="aact space-y-4">
       <LiveSignups userId={userId} copy={copy} locale={locale} mobile={false} />
+      <Suspense fallback={null}><AdminFunnel userId={userId} language={language} /></Suspense>
       {failed}
       {!data && !error && <div className={`${uiSurface} p-5`}><SkeletonBlock className="h-5 w-48" /><SkeletonBlock className="mt-6 h-56 w-full" /></div>}
       {data && (

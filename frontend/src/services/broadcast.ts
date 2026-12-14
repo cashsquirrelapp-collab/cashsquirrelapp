@@ -2,6 +2,7 @@ import type { ProblemDays, ProblemReport } from '../../../shared/assistantProble
 import type { AdminBroadcastResponse, BroadcastNotice } from '../../../shared/broadcast';
 import type { AdminActivitySummary } from '../../../shared/userActivity';
 import type { SignupFeed } from '../../../shared/signupFeed';
+import type { FunnelSpan, SignupFunnel } from '../../../shared/signupFunnel';
 import type { LineActivitySummary } from '../../../shared/lineActivity';
 import type { AnalyticsRange } from '../../../shared/adminAnalytics';
 import { apiJson } from './api';
@@ -58,6 +59,10 @@ export const adminActivityApi = {
   /** ผู้ใช้ LINE: who uses กระรอก in LINE, how much and what they send (counts only, never the words). */
   line(account: string, range: AnalyticsRange, signal?: AbortSignal) {
     return apiJson<LineActivitySummary>(`/api/admin-activity?line=1&range=${range}`, { signal, headers: { 'X-Account-ID': account } });
+  },
+  /** ผู้ใช้ใหม่ไปถึงขั้นไหน, the owner only: how many sign-ups reached each step (counts only, shared/signupFunnel.ts). */
+  funnel(account: string, span: FunnelSpan, signal?: AbortSignal) {
+    return apiJson<SignupFunnel>(`/api/admin-activity?funnel=1&span=${span}`, { signal, headers: { 'X-Account-ID': account } });
   },
   /** ปัญหาเลขา, the owner only: what went wrong in people's messages to เลขา, words masked (shared/assistantProblems.ts). */
   problems(account: string, days: ProblemDays, signal?: AbortSignal) {

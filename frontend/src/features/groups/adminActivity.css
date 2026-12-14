@@ -201,3 +201,34 @@
 .aprob.is-mobile .aprob-person { flex-direction: row; gap: 4px; font-size: 12px; color: var(--ksm-secondary, var(--muted)); }
 .aprob.is-mobile .aprob-exchange { font-size: 13.5px; }
 .aprob.is-mobile .aprob-line { grid-template-columns: 40px minmax(0, 1fr); }
+
+/* ผู้ใช้ใหม่ไปถึงขั้นไหน (AdminFunnel.tsx, owner 2026-12-15): one bar per step in the brand orange, flat; the largest fall in a
+   quiet orange note. Each row keeps its words on one line and the bar under them, on phones and computers alike. */
+.aact-funnel { padding: 20px 24px; }
+.aact-funnel.is-mobile { margin-top: 12px; padding: 16px; }
+.aact-funnel-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 20px; }
+.aact-funnel-head h2 { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.45; color: var(--text); }
+.aact-funnel-head p { margin: 2px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.aact-funnel-spans { display: flex; flex-wrap: wrap; gap: 6px; }
+.aact-funnel-wait { margin-top: 16px; }
+.aact-funnel-error { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; font-size: 13px; line-height: 1.5; color: var(--text); }
+.aact-funnel-body { margin-top: 14px; }
+.aact-funnel-body.is-busy { opacity: .55; }
+.aact-funnel-drop { margin: 0 0 14px; border-radius: 12px; background: color-mix(in srgb, var(--aact-on) 9%, transparent); padding: 10px 14px; font-size: 13px; line-height: 1.6; color: var(--text); }
+.aact-funnel-drop b { font-weight: 600; color: #C24A16; }
+.dark .aact-funnel-drop b { color: #FFA473; }
+.aact-funnel-steps { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.aact-funnel-line { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.aact-funnel-label { display: flex; min-width: 0; flex-direction: column; }
+.aact-funnel-label b { font-size: 13.5px; font-weight: 600; line-height: 1.45; color: var(--text); }
+.aact-funnel-label small { font-size: 11.5px; line-height: 1.5; color: var(--muted); }
+.aact-funnel-count { display: flex; flex: none; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
+.aact-funnel-count b { font-size: 18px; font-weight: 600; line-height: 1.3; color: var(--text); }
+.aact-funnel-count small { min-width: 38px; text-align: right; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.aact-funnel-bar { display: block; height: 10px; margin-top: 6px; border-radius: 999px; background: var(--faint); overflow: hidden; }
+.aact-funnel-bar i { display: block; height: 100%; border-radius: 999px; background: var(--aact-on); }
+.aact-funnel-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 18px 0 10px; }
+.aact-funnel-facts div { min-width: 0; border-radius: 12px; background: var(--faint); padding: 10px 12px; }
+.aact-funnel-facts dt { font-size: 12px; line-height: 1.5; color: var(--muted); }
+.aact-funnel-facts dd { margin: 2px 0 0; font-size: 17px; font-weight: 600; line-height: 1.35; color: var(--text); font-variant-numeric: tabular-nums; }
+.aact-funnel.is-mobile .aact-funnel-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
