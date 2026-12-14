@@ -127,6 +127,7 @@ export const common: Record<string, string> = {
   'เพิ่มรายรับ': 'Add income',
   'เพิ่มเติม': 'More',
   'เมนู': 'Menu',
+  'เมนูการเงิน': 'Money menu',
   'เมนูหลัก': 'Main menu',
   'เรียงตาม': 'Sort by',
   'เรียงตาม: {0}': 'Sort by: {0}',

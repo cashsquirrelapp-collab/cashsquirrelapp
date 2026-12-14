@@ -122,23 +122,7 @@ export function MobileStart(props: MobileStartProps) {
       </section>
 
       <div className="ksm-section-title"><h3>{tr("เมนู")}</h3></div>
-      <nav className="ksm-start-grid" aria-label={tr("เมนู")}>
-        {props.tiles.map(tile => {
-          const glyph = tile.glyph ? GLYPHS[tile.glyph] : null;
-          const isCount = Boolean(tile.badge && /^\d+\+?$/.test(tile.badge));
-          return (
-            <button key={tile.key} type="button" className="ksm-start-tile" onClick={tile.onOpen}>
-              <span className="ksm-start-disc" style={glyph ? { color: glyph.color } : undefined}>
-                {tile.image
-                  ? <img src={tile.image} alt="" loading="lazy" />
-                  : glyph && <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: glyph.body }} />}
-                {tile.badge && <i className={isCount ? 'is-count' : 'is-word'}>{tile.badge}</i>}
-              </span>
-              <span className="ksm-start-label">{tile.label}</span>
-            </button>
-          );
-        })}
-      </nav>
+      <StartMenu tiles={props.tiles} label={tr("เมนู")} />
 
       <div className="ksm-section-title">
         <h3>{tr("กำหนดถัดไป")}</h3>
@@ -154,5 +138,28 @@ export function MobileStart(props: MobileStartProps) {
         </button>
       ) : <p className="ksm-quiet">{tr("ยังไม่มีกำหนดที่จะถึงในเดือนนี้")}</p>}
     </div>
+  );
+}
+
+/** The menu's round discs; หน้าแรก's menu and การเงิน's money pages (owner, 2026-12-15) share them. */
+export function StartMenu({ tiles, label, className }: { tiles: StartTile[]; label: string; className?: string }) {
+  return (
+    <nav className={`ksm-start-grid${className ? ` ${className}` : ''}`} aria-label={label}>
+      {tiles.map(tile => {
+        const glyph = tile.glyph ? GLYPHS[tile.glyph] : null;
+        const isCount = Boolean(tile.badge && /^\d+\+?$/.test(tile.badge));
+        return (
+          <button key={tile.key} type="button" className="ksm-start-tile" onClick={tile.onOpen}>
+            <span className="ksm-start-disc" style={glyph ? { color: glyph.color } : undefined}>
+              {tile.image
+                ? <img src={tile.image} alt="" loading="lazy" />
+                : glyph && <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: glyph.body }} />}
+              {tile.badge && <i className={isCount ? 'is-count' : 'is-word'}>{tile.badge}</i>}
+            </span>
+            <span className="ksm-start-label">{tile.label}</span>
+          </button>
+        );
+      })}
+    </nav>
   );
 }

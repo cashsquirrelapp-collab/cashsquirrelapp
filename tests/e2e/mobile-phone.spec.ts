@@ -414,28 +414,25 @@ for (const width of [390, 320]) {
   });
 }
 
-// การเงิน (owner, 2026-12-14: "ปุ่มดูรายจ่าย หายากไป"): เงินรอรับ and รายจ่าย side by side, each opening its own page.
+// การเงิน (owner, 2026-12-15: "ทำเป็นปุ่มไอคอนในการกดก็ได้ ... แบบหนึ่งก็สวย ... เอาไอ้เงากระรอกข้างหลังออกด้วย"): the money pages
+// as หน้าแรก's round discs in one row, each opening its own page; no faint squirrel behind the greeting.
 for (const width of [390, 320]) {
-  test(`${width}px phone: การเงิน has เงินรอรับ and รายจ่าย side by side`, async ({ page }) => {
+  test(`${width}px phone: การเงิน has the money pages as round icon buttons`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await open(page, 1);
     await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('button', { name: 'การเงิน', exact: true }).click();
-    const tiles = page.getByRole('region', { name: 'เงินรอรับและรายจ่าย' });
-    await expect(tiles.getByRole('button')).toHaveCount(2);
-    const owed = tiles.getByRole('button', { name: /^เงินรอรับ/ });
-    const spent = tiles.getByRole('button', { name: /^รายจ่าย/ });
-    await expect(owed).toContainText('มีรายการรอรับ');
-    await expect(spent).toContainText('เดือนนี้ ฿1,899 · 1 รายการ');
-    const [a, b] = [(await owed.boundingBox())!, (await spent.boundingBox())!];
-    expect(Math.abs(a.y - b.y)).toBeLessThan(1);
-    expect(a.x + a.width).toBeLessThan(b.x);
-    expect(Math.abs(a.height - b.height)).toBeLessThan(1);
+    const menu = page.getByRole('navigation', { name: 'เมนูการเงิน' });
+    await expect(menu.getByRole('button')).toHaveText(['เงินรอรับ', 'รายจ่าย', 'รายงาน', 'ภาษี']);
+    await expect(menu.locator('.ksm-start-disc svg')).toHaveCount(4);
+    const tops = await menu.getByRole('button').evaluateAll(buttons => buttons.map(button => Math.round(button.getBoundingClientRect().top)));
+    expect(new Set(tops).size).toBe(1);
+    await expect(page.locator('.ksm-header .ksm-header-mascot, .ksm-header .mascot, .ksm-moneytiles')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(await textOverlapIssues(page)).toEqual([]);
-    await spent.click();
+    await menu.getByRole('button', { name: 'รายจ่าย', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'รายจ่าย', exact: true })).toBeVisible();
     await page.goBack();
-    await page.getByRole('region', { name: 'เงินรอรับและรายจ่าย' }).getByRole('button', { name: /^เงินรอรับ/ }).click();
+    await page.getByRole('navigation', { name: 'เมนูการเงิน' }).getByRole('button', { name: 'เงินรอรับ', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'เงินรอรับ', exact: true })).toBeVisible();
   });
 }

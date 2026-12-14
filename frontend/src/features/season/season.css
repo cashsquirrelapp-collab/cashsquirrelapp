@@ -89,7 +89,6 @@ html:not([data-season="christmas"]) :is(.xm-shell, .xm-sidebar, .xm-banner, .xm-
   html[data-season="christmas"].dark .ksm-home-scroller { background: none; background-color: var(--bg); }
   html[data-season="christmas"] .ksm-hero-clip { background: linear-gradient(165deg, #A81216 0%, #BE1B1D 55%, #CF302C 100%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 14px 30px rgba(130, 16, 16, 0.24); }
   html[data-season="christmas"] .ksm-home .ksm-hero::before { content: ''; position: absolute; z-index: 2; left: 6px; right: 6px; top: -10px; height: 19px; background: url(/season/snowcap.svg) center / 100% 100% no-repeat; pointer-events: none; }
-  html[data-season="christmas"] .ksm-header-mascot { display: none; }
   .xm-phone-top { display: block; position: absolute !important; inset: 0; pointer-events: none; overflow: hidden; }
   .xm-phone-top .xm-flake { opacity: 0.5; }
   .xm-phone-top .xm-p-santa { position: absolute; right: 98px; top: calc(max(10px, env(safe-area-inset-top, 0px)) - 2px); width: 58px; }

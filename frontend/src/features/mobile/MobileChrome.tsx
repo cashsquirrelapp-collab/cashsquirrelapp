@@ -1,7 +1,6 @@
 import { ChristmasPhone, ChristmasPhoneTop } from '../season/Christmas';
 import React from 'react';
 import { BrandLogo } from '../../components/brand/BrandLogo';
-import { Mascot } from '../../components/mascot/Mascot';
 import { KsIcon, SquirrelAdd, type KsIconName } from './icons';
 import { mobileBottomTabs, type MobileBottomTab, type MobileTab } from './mobileNavigation';
 import { MobilePageHero } from './MobilePageHero';
@@ -48,8 +47,7 @@ export function MobileHeader({ dark, onToggleTheme, alerts, onOpenAlerts, onHome
   const isHero = Boolean(greeting) || hero;
   return (
     <header className={`ksm ksm-header${isHero ? ' is-hero' : ''}${ask ? ' has-ask' : ''}`}>
-      {/* The overview header (owner's reference, 2026-10-20): the original mascot as a faint white shape behind the greeting. */}
-      {greeting && !ask && <span className="ksm-header-mascot" aria-hidden="true"><Mascot mood="happy" action="hold-baht" animated={false} size={124} /></span>}
+      {/* No faint squirrel behind the greeting any more (owner, 2026-12-15: "เอาไอ้เงากระรอกข้างหลังออกด้วย"). */}
       {greeting && <ChristmasPhoneTop />}
       <div className="ksm-top">
         <button type="button" className="ksm-brand" onClick={onHome} aria-label={tr("Krarok ไปหน้าภาพรวม")}>

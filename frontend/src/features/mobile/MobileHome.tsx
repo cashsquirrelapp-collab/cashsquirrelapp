@@ -4,6 +4,7 @@ import { motion, useTransform } from 'motion/react';
 import { KsIcon, type KsIconName } from './icons';
 import { useCollapsingCard } from './useCollapsingCard';
 import { useFitFigures } from './useFitFigures';
+import { StartMenu, type StartTile } from './MobileStart';
 
 import { tr } from '../../i18n/tr';
 import { isPhaseOneFeatureAvailable } from '../../../../shared/featureAvailability';
@@ -76,12 +77,8 @@ export interface MobileHomeProps {
   workValue: string;
   /** e.g. "3 งานในเดือน". */
   workDetail: string;
-  hasPending: boolean;
-  /** การเงิน: how many amounts are past their due date; the เงินรอรับ tile says so in red. */
-  overdueCount?: number;
-  /** การเงิน: the รายจ่าย tile beside เงินรอรับ (owner, 2026-12-14: "ปุ่มดูรายจ่าย หายากไป"): the month's word (เดือนนี้, or the
-   *  month chosen) and how many expenses it has, the same rows as the รายจ่าย page it opens. */
-  expenseTile?: { month: string; count: number; onOpen: () => void };
+  /** การเงิน: เงินรอรับ, รายจ่าย, รายงาน and ภาษี as round discs, built by App with หน้าแรก's own rules. */
+  menu?: StartTile[];
   next: MobileHomeNext | null;
   /** The latest money in and out, newest first (the desktop's รายการล่าสุด). */
   recent: MobileHomeActivity[];
@@ -111,11 +108,6 @@ export function MobileHome(props: MobileHomeProps) {
   });
   const money = (value: string) => (hidden ? '฿••••••' : value);
   const closeMore = React.useCallback(() => setMoreOpen(false), []);
-  const pendingStatus = props.hasPending ? tr("มีรายการรอรับ") : tr("ไม่มีรายการรอรับ");
-  const receivableNote = props.overdueCount ? tr("เลยกำหนด {0} รายการ", props.overdueCount) : pendingStatus;
-  const expenseNote = !props.expenseTile ? '' : props.expenseTile.count
-    ? tr("{0} {1} · {2} รายการ", props.expenseTile.month, money(props.expense), props.expenseTile.count)
-    : tr("{0} ยังไม่มีรายการ", props.expenseTile.month);
   const quick: { label: string; icon: KsIconName; level: 'primary' | 'secondary' | 'tertiary'; run: () => void }[] = [
     receivablesAccess
       ? { label: tr("รับเงินด่วน"), icon: 'arrowDown', level: 'primary', run: props.onQuickPay }
@@ -207,22 +199,9 @@ export function MobileHome(props: MobileHomeProps) {
       </section>}
 
 
-      {/* เงินรอรับ and รายจ่าย side by side (owner, 2026-12-14: "ปุ่มดูรายจ่าย หายากไป"); a phone without the receivables page
-          keeps รายจ่าย alone, full width. */}
-      {(receivablesAccess || props.expenseTile) && <section className="ksm-moneytiles" aria-label={tr("เงินรอรับและรายจ่าย")}>
-        {receivablesAccess && <button type="button" className={`ksm-moneytile ${props.overdueCount ? 'is-alert' : props.hasPending ? 'has-pending' : 'is-empty'}`}
-          onClick={props.onReceivables} aria-label={tr("เงินรอรับ · {0} · เปิดดูยอดและรายละเอียด", receivableNote)}>
-          <span className="ksm-moneytile-top"><span className="ksm-moneytile-icon"><KsIcon name="briefcase" size={20} /></span><KsIcon name="chevron" size={16} /></span>
-          <b>{tr("เงินรอรับ")}{props.hasPending && <i aria-hidden="true" />}</b>
-          <small>{receivableNote}</small>
-        </button>}
-        {props.expenseTile && <button type="button" className="ksm-moneytile is-expense" onClick={props.expenseTile.onOpen}
-          aria-label={tr("รายจ่าย · {0} · เปิดดูรายการรายจ่าย", expenseNote)}>
-          <span className="ksm-moneytile-top"><span className="ksm-moneytile-icon"><KsIcon name="trendDown" size={20} /></span><KsIcon name="chevron" size={16} /></span>
-          <b>{tr("รายจ่าย")}</b>
-          <small>{expenseNote}</small>
-        </button>}
-      </section>}
+      {/* The money pages as หน้าแรก's round discs (owner, 2026-12-15: "ทำเป็นปุ่มไอคอนในการกดก็ได้ ... แบบหนึ่งก็สวย"), in place of
+          the เงินรอรับ and รายจ่าย cards. */}
+      {props.menu && props.menu.length > 0 && <StartMenu tiles={props.menu} label={tr("เมนูการเงิน")} className="ksm-finance-menu" />}
 
       <div className="ksm-section-title">
         <h3>{tr("กำหนดถัดไป")}</h3>

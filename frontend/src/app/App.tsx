@@ -2731,15 +2731,26 @@ export default function App() {
     ];
     return banners;
   })() : [];
+  // One menu disc: shown only when this account may open the page, as in the menu.
+  const startTile = (key: TabKey, label: string, glyph: StartGlyph, badge?: string): StartTile[] => (startHas(key) ? [{ key, label, glyph, badge, onOpen: startOpen(key) }] : []);
+  const receivablesTile = () => startTile('receivables', tr("เงินรอรับ"), 'wallet', dueReminderJobs.length ? String(Math.min(dueReminderJobs.length, 99)) : undefined);
+  const taxTile = () => startTile('tax', tr("ภาษี"), 'tax', PLAN_LIMITS[planTier].taxPage ? undefined : 'Pro');
+  // การเงิน on phones (owner, 2026-12-15: "ทำเป็นปุ่มไอคอนในการกดก็ได้ ... แบบหนึ่งก็สวย"): the money pages as หน้าแรก's discs,
+  // in place of the เงินรอรับ and รายจ่าย cards.
+  const phoneFinanceMenu: StartTile[] | undefined = isPhone && phoneFinance ? [
+    ...receivablesTile(),
+    ...startTile('incomeExpense', tr("รายจ่าย"), 'expense'),
+    ...startTile('report', tr("รายงาน"), 'report'),
+    ...taxTile(),
+  ] : undefined;
   const phoneStart = isPhone && !phoneFinance ? (() => {
-    const has = startHas, open = startOpen, banners = homeBanners;
-    const tile = (key: TabKey, label: string, glyph: StartGlyph, badge?: string): StartTile[] => (has(key) ? [{ key, label, glyph, badge, onOpen: open(key) }] : []);
+    const banners = homeBanners, tile = startTile;
     const tiles: StartTile[] = [
-      ...tile('receivables', tr("เงินรอรับ"), 'wallet', dueReminderJobs.length ? String(Math.min(dueReminderJobs.length, 99)) : undefined),
+      ...receivablesTile(),
       ...tile('incomeExpense', tr("รายจ่าย"), 'expense'),
       ...tile('invoice', tr("เอกสาร"), 'document'),
       ...tile('report', tr("รายงาน"), 'report'),
-      ...tile('tax', tr("ภาษี"), 'tax', PLAN_LIMITS[planTier].taxPage ? undefined : 'Pro'),
+      ...taxTile(),
       ...tile('wht50', tr("50 ทวิ"), 'certificate'),
       { key: 'all', label: tr("ทั้งหมด"), glyph: 'all', onOpen: () => setIsMobileMenuOpen(true) },
     ];
@@ -4118,6 +4129,7 @@ export default function App() {
                   onOpenTools={() => setIsMobileMenuOpen(true)}
                   phoneStart={phoneStart}
                   plan={planTier}
+                  phoneFinanceMenu={phoneFinanceMenu}
                   deskBanners={isPhone ? undefined : homeBanners}
                 />
               )}

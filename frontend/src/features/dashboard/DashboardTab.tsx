@@ -5,7 +5,6 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { Job, Goal, AppSettings, StatusOption, NotifSettings, Expense } from '../../../../shared/types';
 import { jobNetReceivable } from '../../../../shared/wht';
-import { buildExpenseMonth } from '../incomeExpense/expenseMonth';
 import { installmentLabel, formatCurrency, formatMonthKey, getRelativeDaysText, getMonthKey, safeFormatThaiDate, withMonth, currentMonthKeyNow, dateLocale, toLocalDateKey } from '../../utils';
 import { motion } from 'motion/react';
 import { X } from 'lucide-react';
@@ -45,6 +44,7 @@ import {
 
 import { tr, T } from '../../i18n/tr';
 import { isPhaseOneFeatureAvailable } from '../../../../shared/featureAvailability';
+import type { StartTile } from '../mobile/MobileStart';
 interface DashboardTabProps {
   jobs: Job[];
   goals: Goal[];
@@ -70,6 +70,8 @@ interface DashboardTabProps {
   phoneStart?: Pick<MobileStartProps, 'banners' | 'tiles' | 'onFinance'>;
   /** Phones: the plan whose member card การเงิน shows. */
   plan?: 'free' | 'plus' | 'pro';
+  /** Phones' การเงิน: the money pages as หน้าแรก's round discs (App builds them with the menu's own rules). */
+  phoneFinanceMenu?: StartTile[];
   /** Computers and iPads: the same banners in one row above the overview. */
   deskBanners?: MobileStartProps['banners'];
   fullFeatureAccess?: boolean;
@@ -108,6 +110,7 @@ export default function DashboardTab({
   onOpenTools,
   phoneStart,
   plan,
+  phoneFinanceMenu,
   deskBanners,
   fullFeatureAccess = false,
   receivablesAccess = fullFeatureAccess,
@@ -831,8 +834,6 @@ export default function DashboardTab({
     const nextEvent = dayEvents
       .filter(event => event.date.startsWith(selectedMonthKey) && event.date >= todayKey && event.kind !== 'paid' && (receivablesAccess || event.kind === 'post'))
       .sort((a, b) => a.date.localeCompare(b.date))[0];
-    const hasPending = jobs.some(job => job.isPosted !== false && getJobPendingEntries(job)
-      .some(entry => entry.amount > 0 && (!entry.dueDate || getMonthKeyFromDate(entry.dueDate) <= selectedMonthKey)));
     const next = nextEvent ? {
       day: Number(nextEvent.date.slice(8)),
       month: new Date(Number(nextEvent.date.slice(0, 4)), Number(nextEvent.date.slice(5, 7)) - 1, 1).toLocaleDateString(dateLocale(), { month: 'short' }),
@@ -868,13 +869,7 @@ export default function DashboardTab({
         workLabel={withMonth(T("มูลค่างาน"), selectedMonthKey)}
         workValue={formatCurrency(work.value)}
         workDetail={tr("{0} งานในเดือน", work.count)}
-        hasPending={hasPending}
-        overdueCount={dayEvents.filter(event => event.kind === 'overdue').length}
-        expenseTile={{
-          month: selectedMonthKey === currentMonthKeyNow() ? tr("เดือนนี้") : formatMonthKey(selectedMonthKey),
-          count: buildExpenseMonth(jobs, expenses, settings, selectedMonthKey, currentMonthKeyNow()).rows.length,
-          onOpen: () => onSwitchTab('incomeExpense'),
-        }}
+        menu={phoneFinanceMenu}
         recent={recentActivity.map(item => ({ ...item, date: safeFormatThaiDate(item.date, { day: 'numeric', month: 'short' }) }))}
         next={next}
         onNet={() => setBreakdownFilter('profit')}

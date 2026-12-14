@@ -60,9 +60,7 @@
      Orange glow from the top right that fades out by the bar's bottom edge, so the rust below joins it without a seam. */
   background: radial-gradient(78% 100% at 100% 0%, rgba(246, 138, 88, 0.9) 0%, rgba(230, 95, 43, 0.5) 45%, rgba(230, 95, 43, 0) 100%), var(--ksm-hero); }
 .dark .ksm-header.is-hero { background: radial-gradient(78% 100% at 100% 0%, rgba(230, 95, 43, 0.75) 0%, rgba(194, 74, 22, 0.4) 45%, rgba(194, 74, 22, 0) 100%), var(--ksm-hero); }
-.ksm-header.is-hero > :not(.ksm-header-mascot) { position: relative; animation: ksm-hero-in 0.34s ease-out both; }
-.ksm-header-mascot { position: absolute; right: 70px; bottom: 0; opacity: 0.1; filter: brightness(0) invert(1); pointer-events: none; }
-.ksm-header-mascot svg { display: block; }
+.ksm-header.is-hero > * { position: relative; animation: ksm-hero-in 0.34s ease-out both; }
 .ksm-header.is-hero .ksm-brand { gap: 8px; }
 /* The mark as drawn (no disc behind it); on terracotta "ตุนเงิน" takes the CI peach, since the orange would vanish. */
 .ksm-header.is-hero .ksm-brand-mark { display: inline-flex; }
@@ -276,8 +274,7 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .ksm-quick.is-primary:hover .ksm-quick-icon { background: #D35221; }
 
 /* Cards below: money owed, the next date, the latest money in and out. */
-.ksm-notice, .ksm-moneytiles, .ksm-agenda, .ksm-activity, .ksm-quiet { animation: ksm-card-in 0.26s ease-out both; }
-@keyframes ksm-card-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.ksm-notice, @keyframes ksm-card-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .ksm-notice { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; margin-top: 18px; padding: 12px 14px; border: 1px solid var(--ksm-border); border-radius: 18px; background: var(--ksm-surface); color: var(--ksm-text); text-align: left; box-shadow: 0 4px 14px var(--ksm-shadow-near); cursor: pointer; }
 .ksm-notice-icon { display: grid; place-items: center; flex-shrink: 0; width: 46px; height: 46px; border-radius: 14px; background: var(--ksm-selected); color: var(--ksm-accent-text); }
 .ksm-notice-label { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; line-height: 1.45; }
@@ -286,19 +283,8 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .ksm-notice > svg { flex-shrink: 0; color: var(--ksm-secondary); }
 .ksm-notice.is-empty .ksm-notice-status { color: var(--ksm-secondary); }
 .ksm-notice.is-empty .ksm-notice-icon { background: var(--ksm-muted); color: var(--ksm-secondary); }
-/* การเงิน: เงินรอรับ and รายจ่าย as two tiles side by side (owner, 2026-12-14: "ปุ่มดูรายจ่าย หายากไป"). The note under the
-   name is red when money is overdue, orange while some is still to come, grey otherwise. */
-.ksm-moneytiles { display: flex; gap: 10px; margin-top: 18px; }
-.ksm-moneytile { display: flex; flex: 1; flex-direction: column; align-items: flex-start; min-width: 0; padding: 12px 14px 13px; border: 1px solid var(--ksm-border); border-radius: 18px; background: var(--ksm-surface); color: var(--ksm-text); text-align: left; cursor: pointer; }
-.ksm-moneytile:active { transform: scale(0.99); }
-.ksm-moneytile-top { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-bottom: 8px; color: var(--ksm-secondary); }
-.ksm-moneytile-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--ksm-selected); color: var(--ksm-accent-text); }
-.ksm-moneytile.is-empty .ksm-moneytile-icon { background: var(--ksm-muted); color: var(--ksm-secondary); }
-.ksm-moneytile b { display: flex; align-items: center; gap: 7px; font-size: 16px; font-weight: 600; line-height: 1.45; }
-.ksm-moneytile b > i { width: 7px; height: 7px; border-radius: 50%; background: var(--ksm-accent); }
-.ksm-moneytile small { max-width: 100%; margin-top: 1px; font-size: 12.5px; font-weight: 500; line-height: 1.5; color: var(--ksm-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ksm-moneytile.has-pending small { color: var(--ksm-accent-text); }
-.ksm-moneytile.is-alert small { color: var(--ksm-error); }
+/* การเงิน: the money pages as หน้าแรก's round discs (owner, 2026-12-15), in place of the เงินรอรับ and รายจ่าย cards. */
+.ksm-finance-menu { margin-top: 20px; }
 
 .ksm-section-title { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-top: 14px; }
 .ksm-section-title h3 { font-size: 17px; font-weight: 600; line-height: 1.45; color: var(--ksm-text); }
@@ -364,8 +350,7 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
   .ksm-quick { font-size: 12px; }
   .ksm-quick-icon { width: 54px; height: 54px; }
   .ksm-notice { gap: 12px; padding: 10px 12px; }
-  .ksm-moneytile { padding: 11px 12px 12px; }
-  .ksm-date { width: 64px; }
+    .ksm-date { width: 64px; }
   .ksm-tools-entry > small { max-width: 130px; }
 }
 /* Short screens (iPhone SE and the like): a smaller greeting and card, so the part that scrolls keeps room. */
@@ -387,8 +372,7 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ksm-home, .ksm-sheet, .ksm-header.is-hero > *, .ksm-hero, .ksm-net strong, .ksm-hero-metrics b,
-  .ksm-notice, .ksm-moneytiles, .ksm-agenda, .ksm-activity, .ksm-quiet { animation: none; }
-  .ksm-quick-icon { transition: none; }
+  .ksm-notice,   .ksm-quick-icon { transition: none; }
 }
 
 /* Add / edit job sheet */
@@ -977,7 +961,7 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
    blank for a moment. Now the header and its box stay solid from one page to the next, as in a native tab
    bar; only what sits under them fades in, briefly and without moving. */
 .ksm-home, .ksm-start, .ksm-screen, .ksm-page { animation: none; }
-.ksm-header.is-hero > :not(.ksm-header-mascot), .ksm-hero, .ksm-minisum { animation: none; }
+.ksm-header.is-hero > *, .ksm-hero, .ksm-minisum { animation: none; }
 .ksm-net strong, .ksm-minisum strong { animation: none; }
 .ksm-home > :not(.ksm-summary), .ksm-start > *, .ksm-screen > :not(.ksm-summary), .ksm-page > :not(.ksm-summary) { animation: ksm-content-in 160ms ease-out both; }
 @keyframes ksm-content-in { from { opacity: 0; } to { opacity: 1; } }
@@ -1172,8 +1156,7 @@ body:has(.ksm-header.has-ask) .ksm-banners::before { bottom: 48%; border-radius:
    on a phone page lifts exactly like the computer's cards, with --shadow-card (index.css; its own deeper value in dark
    mode). Cards inside a card stay flat; orange buttons, the ask box, sheets and menus keep their own. */
 .ksm :is(.ksm-group, .ksm-panel, .ksm-notice, .ksm-agenda-body, .ksm-date, .ksm-activity > li, .ksm-list, .ksm-jobcard,
-  .ksm-due, .ksm-sched-week, .ksm-sched-rows, .ksm-sched-month, .ksm-moneytile, .ksm-strip, .ksm-goal, .ksm-metric, .ksm-whtcard,
-  .ksm-admin-facts, .ksm-start-money, .ksm-start-add.is-out),
+  .ksm-due, .ksm-sched-week, .ksm-sched-rows, .ksm-sched-month,   .ksm-admin-facts, .ksm-start-money, .ksm-start-add.is-out),
 .dp-card:not(.dp-card .dp-card) { box-shadow: var(--shadow-card); }
 
 /* การเงิน's card is the member card of the account's plan (owner, 2026-12-06: "บัตรการ์ดสมาชิก ... โปรต้องพรีเมียม ดูหรูหรา
@@ -1208,3 +1191,9 @@ body:has(.ksm-header.has-ask) .ksm-banners::before { bottom: 48%; border-radius:
 @media (prefers-reduced-motion: reduce) { .asx-page-enter > * { animation: none; } }
 /* The phone app is one fixed screen: the page under it never bounces (PhoneDocumentLock in App.tsx). */
 html.ksm-app-locked, html.ksm-app-locked body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+
+/* ── เงินรอรับ and รายจ่าย as round icon buttons, หน้าแรก's menu discs (owner, 2026-12-15; FinanceTiles.tsx, previewed by
+   financeLook.ts). Look 2 adds the amount under the name; look 3 sets the row on one white card. */
+.ksf-icons { margin-top: 18px; }
+.ksf-icons.is-look-3 { padding: 16px 4px 14px; border: 1px solid var(--ksm-border); border-radius: 20px; background: var(--ksm-surface); }
+.ksf-icon-amount { margin-top: -3px; font-size: 12px; font-weight: 600; line-height: 1.4; color: var(--ksm-secondary); font-variant-numeric: tabular-nums; }
