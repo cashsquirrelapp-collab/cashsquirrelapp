@@ -8,7 +8,7 @@ export default withGuard(async (req, res) => {
   if (!['GET', 'HEAD'].includes(req.method || '')) throw new HttpError(405, 'Method not allowed');
   const opened = await openQr(req.query.t);
   if (!opened) throw new HttpError(404, 'Not found');
-  const png = await qrPicturePng(opened.payload, opened.amount);
+  const png = await qrPicturePng(opened.payload, opened.amount, opened.words);
   res.setHeader('Content-Type', 'image/png');
   res.setHeader('Content-Length', String(png.length));
   // The same address always draws the same picture.

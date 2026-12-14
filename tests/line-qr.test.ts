@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { inflateSync } from 'node:zlib';
 import jsQR from 'jsqr';
 import { parseQrFollowUp, lineQrMessages, openQr, parseLineQrRequest, sealQr, QR_MAX_AMOUNT } from '../backend/src/services/lineQr';
-import { qrAmountText, qrPicturePng } from '../backend/src/services/qrPicture';
+import { qrAmountText, qrPictureIndices, qrPicturePng, setLine } from '../backend/src/services/qrPicture';
 import { handleAssistantMessage, type LineAssistantDependencies, type UserRow } from '../backend/src/services/lineAssistant';
 import { BANK_QR_ON, bankQrProblem, bankQrTarget, maskedPromptPay, promptPayOf, promptPayPayload, promptPayProblem, readPromptPay } from '../shared/promptPay';
 import { applyDocumentBranding, profilePromptPay } from '../shared/documentBranding';
@@ -34,9 +34,9 @@ function readPng(png: Uint8Array) {
     if (type === 'IDAT') data.push(Buffer.from(body)); else if (type === 'PLTE') palette = body;
     at += 12 + length;
   }
-  const raw = inflateSync(Buffer.concat(data)), row = Math.ceil(width / 2) + 1, rgba = new Uint8ClampedArray(width * height * 4);
+  const raw = inflateSync(Buffer.concat(data)), row = width + 1, rgba = new Uint8ClampedArray(width * height * 4);
   for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {
-    const byte = raw[y * row + 1 + (x >> 1)], index = x & 1 ? byte & 15 : byte >> 4;
+    const index = raw[y * row + 1 + x];
     rgba.set([palette[index * 3], palette[index * 3 + 1], palette[index * 3 + 2], 255], (y * width + x) * 4);
   }
   return { width, height, text: jsQR(rgba, width, height)?.data };
@@ -119,24 +119,36 @@ test('"‹job› ทำคิวอาร์มาหน่อย": the QR for w
 
 test('the picture address is sealed: it opens here, and a changed one does not', async () => {
   const payload = promptPayPayload(readPromptPay('0812345678')!, 300);
-  const sealed = await sealQr(payload, 300);
+  const words = { payee: { name: 'นายตัวอย่าง ใจดี', number: '081-xxx-5678' }, note: 'งานตัวอย่าง' };
+  const sealed = await sealQr(payload, 300, words);
   assert.ok(!sealed.includes('0812345678') && !Buffer.from(sealed, 'base64url').toString('latin1').includes('0812345678'));
-  assert.deepEqual(await openQr(sealed), { payload, amount: 300 });
+  assert.deepEqual(await openQr(sealed), { payload, amount: 300, words });
   const changed = sealed.slice(0, 20) + (sealed[20] === 'A' ? 'B' : 'A') + sealed.slice(21);
   assert.equal(await openQr(changed), null);
   assert.equal(await openQr('not-a-token'), null);
-  assert.deepEqual(await openQr(await sealQr(payload, null)), { payload, amount: null });
+  assert.deepEqual(await openQr(await sealQr(payload, null)), { payload, amount: null, words: { payee: { name: '', number: '' }, note: undefined } });
 });
 
-test('the LINE picture is the minimal QR with the amount, and reads back as the same QR', async () => {
-  for (const [target, amount] of [[bankQrTarget(KBANK.bankName, KBANK.bankAccount)!, 5000], [readPromptPay('0812345678')!, QR_MAX_AMOUNT], [readPromptPay('0812345678')!, null]] as const) {
+// The app's saved picture (owner, 2026-12-14: "ชอบคิวอาแลบนี้มากว่า"): 720 wide, the title, the QR, the amount, who it pays.
+test('the LINE picture is the app\'s saved QR picture, and reads back as the same QR', async () => {
+  const words = { payee: { name: 'นายตัวอย่าง ใจดี', number: '081-xxx-5678' }, note: 'ORN Thngthai' };
+  for (const [target, amount] of [[readPromptPay('0812345678')!, 1500], [readPromptPay('1234567890121')!, QR_MAX_AMOUNT], [readPromptPay('0812345678')!, null], [bankQrTarget(KBANK.bankName, KBANK.bankAccount)!, 5000]] as const) {
     const payload = promptPayPayload(target, amount ?? undefined);
-    const png = await qrPicturePng(payload, amount);
-    assert.ok(png.length < 40_000, 'a small picture');
+    const png = await qrPicturePng(payload, amount, words);
+    assert.ok(png.length < 80_000, 'a small picture');
     const read = readPng(png);
-    assert.equal(read.width, 600);
+    assert.equal(read.width, 720);
+    assert.equal(read.height, 1044);
     assert.equal(read.text, payload);
   }
+  // A long name is shortened to fit; Thai marks find their letter; nothing unknown breaks it.
+  const long = setLine('บริษัท ตัวอย่างที่มีชื่อยาวมากจริงๆ จำกัด (สำนักงานใหญ่) · 081-xxx-5678');
+  assert.ok(long.width > 600);
+  const { pixels, width } = qrPictureIndices(promptPayPayload(readPromptPay('0812345678')!, 10), 10, { payee: { name: 'บริษัท ตัวอย่างที่มีชื่อยาวมากจริงๆ จำกัด (สำนักงานใหญ่) น้ำใจดี', number: '081-xxx-5678' } });
+  const inked = (y0: number, y1: number) => { let left = width, right = -1; for (let y = y0; y < y1; y += 1) for (let x = 0; x < width; x += 1) if (pixels[y * width + x]) { left = Math.min(left, x); right = Math.max(right, x); } return [left, right]; };
+  const [left, right] = inked(860, 905);
+  assert.ok(left >= 60 && right <= 660, `the payee line stays inside the QR's width (${left}–${right})`);
+  assert.ok(setLine('น้ำ ปิ่น ฎุ 😀').width > 0);
   assert.equal(qrAmountText(5000), '฿5,000');
   assert.equal(qrAmountText(1250.5), '฿1,250.50');
 });
@@ -148,7 +160,7 @@ test('the reply: the picture and facts as lines, or how to set it up', async () 
   assert.match(picture.originalContentUrl, /^https:\/\/preview\.example\.test\/api\/qr-picture\?t=[A-Za-z0-9_-]+$/);
   assert.equal(picture.previewImageUrl, picture.originalContentUrl);
   assert.equal(facts.text, 'QR ยอด ฿5,000 ครับ ส่งต่อให้ลูกค้าได้เลย', 'one short line, like a person'); 
-  assert.deepEqual(await openQr(new URL(picture.originalContentUrl).searchParams.get('t')), { payload: promptPayPayload(readPromptPay('0812345678')!, 5000), amount: 5000 });
+  assert.deepEqual(await openQr(new URL(picture.originalContentUrl).searchParams.get('t')), { payload: promptPayPayload(readPromptPay('0812345678')!, 5000), amount: 5000, words: { payee: { name: 'นายตัวอย่าง ใจดี', number: '081-xxx-5678' }, note: undefined } });
   const bankOnly = await lineQrMessages(profile({ ...KBANK, qrSource: 'bank' }), 300);
   assert.match((bankOnly.messages[0] as any).text, /^ยังไม่ได้ตั้งค่า QR รับเงินครับ\nไปที่ ตั้งค่า > โปรไฟล์ธุรกิจ > พร้อมเพย์สำหรับ QR รับเงิน/);
 

@@ -1,10 +1,10 @@
 import { createHmac } from 'node:crypto';
 import { appOrigin, sessionSecret } from '../config/env.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
-import { usesBankQr, bankQrProblem, promptPayOf, promptPayPayload, promptPayProblem } from '../../../shared/promptPay.js';
+import { usesBankQr, bankQrProblem, maskedPromptPay, promptPayOf, promptPayPayload, promptPayProblem } from '../../../shared/promptPay.js';
 import type { InvoiceProfile } from '../../../shared/types.js';
 import { documentIssuer } from './lineDocumentDraft.js';
-import { qrAmountText } from './qrPicture.js';
+import { qrAmountText, type QrPictureWords } from './qrPicture.js';
 import type { LineMessage } from './line.js';
 
 // "ขอ QR 5,000" in LINE (owner, 2026-12-14: "กูไม่ได้ขอใบแจ้งหนี้แต่กูบอกว่าขอ QR Code ในการชำระ 5,000 บาท มันก็จะขึ้นมาให้กู
@@ -140,24 +140,32 @@ const key = () => (sealing ??= crypto.subtle.importKey('raw', createHmac('sha256
 const toBase64Url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const fromBase64Url = (text: string) => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), ch => ch.charCodeAt(0));
 
-/** The picture's sealed address part: the QR text and the amount it shows. */
-export async function sealQr(payload: string, amount: number | null): Promise<string> {
+/** The picture's sealed address part: the QR text, the amount it shows, and the words under it (who it pays, the job). */
+export async function sealQr(payload: string, amount: number | null, words: QrPictureWords = { payee: { name: '', number: '' } }): Promise<string> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await key(), new TextEncoder().encode(`${amount ?? ''}|${payload}`)));
+  const plain = JSON.stringify({ a: amount, p: payload, n: words.payee.name.slice(0, 60), m: words.payee.number.slice(0, 30), j: (words.note ?? '').slice(0, 60) });
+  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await key(), new TextEncoder().encode(plain)));
   const out = new Uint8Array(12 + sealed.length); out.set(iv); out.set(sealed, 12);
   return toBase64Url(out);
 }
 
 /** What a sealed part holds, or null when it was not made here (or was changed). */
-export async function openQr(token: unknown): Promise<{ payload: string; amount: number | null } | null> {
-  if (typeof token !== 'string' || token.length < 40 || token.length > 400 || !/^[A-Za-z0-9_-]+$/.test(token)) return null;
+export async function openQr(token: unknown): Promise<{ payload: string; amount: number | null; words: QrPictureWords } | null> {
+  if (typeof token !== 'string' || token.length < 40 || token.length > 1200 || !/^[A-Za-z0-9_-]+$/.test(token)) return null;
   try {
     const bytes = fromBase64Url(token);
     const plain = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, 12) }, await key(), bytes.subarray(12)));
+    if (plain.startsWith('{')) {
+      const data = JSON.parse(plain) as { a: unknown; p: unknown; n: unknown; m: unknown; j: unknown };
+      const text = (value: unknown) => (typeof value === 'string' ? value : '');
+      if (!text(data.p).startsWith('000201')) return null;
+      return { payload: text(data.p), amount: typeof data.a === 'number' ? data.a : null, words: { payee: { name: text(data.n), number: text(data.m) }, note: text(data.j) || undefined } };
+    }
+    // Addresses sent before the words were sealed in (2026-12-14) still open.
     const bar = plain.indexOf('|');
     const amount = plain.slice(0, bar), payload = plain.slice(bar + 1);
     if (bar < 0 || !payload.startsWith('000201')) return null;
-    return { payload, amount: amount ? Number(amount) : null };
+    return { payload, amount: amount ? Number(amount) : null, words: { payee: { name: '', number: '' } } };
   } catch { return null; }
 }
 
@@ -194,8 +202,12 @@ export async function lineQrMessages(profile: InvoiceProfile, ask: QrAsk | numbe
     const text = `ยอดต่อ QR สูงสุด ${qrAmountText(QR_MAX_AMOUNT)} ครับ ลองแบ่งเป็นหลาย QR ได้เลย`;
     return { messages: [{ type: 'text', text }], text };
   }
-  const url = `${appOrigin()}/api/qr-picture?t=${await sealQr(promptPayPayload(target, amount ?? undefined), amount)}`;
-  // Facts as lines (owner's rule): one sentence, then one "label: value" line per fact.
+  // The words under the QR, as on the picture the app saves (owner, 2026-12-14: "ชอบคิวอาแลบนี้มากว่า"): who it pays, then the job.
+  const words: QrPictureWords = {
+    payee: { name: profile.bankAccountName?.trim() || profile.name?.trim() || '', number: maskedPromptPay(target) },
+    note: request.job ? (request.job.count > 1 ? `${request.job.client} · ${request.job.count} งาน` : request.job.name) : undefined,
+  };
+  const url = `${appOrigin()}/api/qr-picture?t=${await sealQr(promptPayPayload(target, amount ?? undefined), amount, words)}`;
   // One short line, like a person would send it (owner, 2026-12-14: "ย่นข้อความให้มันสั้นลง ... เหมือนคุยกันตัวต่อตัว").
   const money = amount !== null ? `ยอด ${qrAmountText(amount)} ` : '';
   const what = request.job ? request.job.count > 1 ? `QR ${request.job.client} รวม ${request.job.count} งาน ` : `QR งาน ${request.job.name} ` : 'QR ';
