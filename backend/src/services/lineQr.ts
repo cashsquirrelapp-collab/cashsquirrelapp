@@ -16,31 +16,105 @@ import type { LineMessage } from './line.js';
 export const QR_MAX_AMOUNT = 9_999_999.99;
 
 const QR_WORD = '(?:qr|คิว\\s*อา(?:ร์)?)(?:\\s*(?:code|โค้ด|โค๊ด))?';
-const START = new RegExp(`^(?:(?:ช่วย|รบกวน)\\s*)?(?:(?:ขอ|ทำ|สร้าง|ออก|ส่ง|เอา)\\s*)?${QR_WORD}`, 'iu');
+const QR = new RegExp(QR_WORD, 'iu');
+/** What comes right before the QR word when it is asked for ("ขอ QR", "ทำคิวอาร์"); "สแกน QR" is not a request. */
+const ASK = /(?:^|\s|ช่วย|รบกวน)(?:ขอ|ทำ|สร้าง|ออก|ส่ง|เอา)\s*$/u;
 /** A document is asked for: the document's own flow puts the QR on it. */
 const DOCUMENT = /ใบ\s*(?:แจ้งหนี้|เสนอราคา|เสร็จ|กำกับ|วางบิล|ส่งของ)|invoice|quotation|receipt/iu;
-/** Words that may come with "ขอ QR" and still ask for nothing else ("ขอ QR รับเงินหน่อยครับ"). */
-const FILLER = /(?:ในการ|สำหรับ|เพื่อ|รับเงิน|ชำระ(?:เงิน)?|จ่าย(?:เงิน)?|โอน(?:เงิน)?|พร้อมเพย์|promptpay|ให้(?:ลูกค้า)?|ลูกค้า|หน่อย|ที|ด้วย|นะ|ครับ|คับ|ค่ะ|คะ|จ้า|จ้ะ|ยอด(?:เงิน)?|เงิน|บาท|thb|อัน|ใหม่|code|โค้ด)/giu;
-const AMOUNT = /(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?\s*(k|K|พัน|หมื่น|แสน|ล้าน)?/u;
+/** A question about QR, or a problem with one, is for the rest of เลขา. */
+const QUESTION = /ยังไง|อย่างไร|ทำไม|อะไร|ที่ไหน|ไม่ได้|ไม่ขึ้น|\?/u;
+/** Words that may come with a request and name nothing ("ขอ QR รับเงินหน่อยครับ", "ทำคิวอาร์มาหน่อย จะส่งให้ลูกค้าชำระ"). */
+const FILLER = /(?:ช่วย|รบกวน|ขอ|ทำ|สร้าง|ออก|ส่ง|เอา|มา|จะ|ไป|ในการ|สำหรับ|เพื่อ|รับเงิน|ชำระ(?:เงิน)?|จ่าย(?:เงิน)?|โอน(?:เงิน)?|พร้อมเพย์|promptpay|ให้|ลูกค้า|ของ|งาน|โปรเจ(?:ค|กต์|กท์|ก)|project|หน่อย|ที|ด้วย|เลย|ด่วน|ตอนนี้|นะ|ครับ|คับ|ค่ะ|คะ|จ้า|จ้ะ|สิ|ซิ|ยอด(?:เงิน)?|เงิน|บาท|thb|อัน|ใหม่|code|โค้ด|โค๊ด|qr|คิว\s*อา(?:ร์)?)/giu;
+const AMOUNT = /(?<![A-Za-z\d])(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?\s*(k|K|พัน|หมื่น|แสน|ล้าน)?/u;
 const TIMES: Record<string, number> = { k: 1_000, K: 1_000, พัน: 1_000, หมื่น: 10_000, แสน: 100_000, ล้าน: 1_000_000 };
 
 const thaiDigits = (text: string) => text.replace(/[๐-๙]/g, digit => String(digit.charCodeAt(0) - 0x0e50));
+const squash = (text: string) => text.normalize('NFC').toLowerCase().replace(/[\s​-‍﻿]+/g, '');
 
-/** A request for a payment QR, with the amount when one is given (null: the client types it). Null when the message is
- * not one: a question about QR, or a document that should carry it, goes on to the rest of เลขา. */
-export function parseLineQrRequest(input: string): { amount: number | null } | null {
-  if (typeof input !== 'string' || input.length > 120) return null;
-  const text = thaiDigits(input.normalize('NFC')).replace(/\s+/g, ' ').trim();
-  const start = START.exec(text);
-  if (!start || DOCUMENT.test(text)) return null;
-  const rest = text.slice(start[0].length);
-  const found = AMOUNT.exec(rest);
-  if (found) {
-    const amount = (Number(found[1].replace(/,/g, '')) + (found[2] ? Number(`0.${found[2]}`) : 0)) * (found[3] ? TIMES[found[3]] : 1);
-    return Number.isFinite(amount) && amount > 0 ? { amount: Math.round(amount * 100) / 100 } : null;
+/** A job the QR may be for: its name, client and what is still to come in. */
+export interface QrJob { id?: unknown; name?: unknown; client?: unknown; pending?: unknown; value?: unknown; received?: unknown; paymentStatus?: unknown; status?: unknown }
+const owed = (job: QrJob) => {
+  const pending = Number(job.pending);
+  const left = Number.isFinite(pending) ? pending : Number(job.value) - Number(job.received || 0);
+  return job.paymentStatus === 'paid' || !Number.isFinite(left) ? 0 : Math.max(0, Math.round(left * 100) / 100);
+};
+
+export interface QrAsk {
+  /** What the QR asks for; null lets the client type it. */
+  amount: number | null;
+  /** The job named, when the amount comes from it (owner, 2026-12-14: "ขอยอดโปรเจคที่อยากให้จ่าย"). */
+  job?: { name: string; client: string; count: number };
+  /** A job named that was not found, or one already paid in full. */
+  missing?: string;
+  paidUp?: string;
+}
+
+/** The jobs a message names: by the whole job name, else by the client (whole name or its first word). */
+function namedJobs(text: string, jobs: readonly QrJob[]): { jobs: QrJob[]; words: string } | null {
+  const flat = squash(text);
+  const named = (value: unknown) => typeof value === 'string' && squash(value).length >= 2 && flat.includes(squash(value));
+  const byName = jobs.filter(job => named(job.name)).sort((a, b) => squash(String(b.name)).length - squash(String(a.name)).length);
+  if (byName.length) {
+    const longest = squash(String(byName[0].name)).length;
+    const same = byName.filter(job => squash(String(job.name)).length === longest);
+    const open = same.filter(job => owed(job) > 0);
+    return { jobs: open.length ? [open[0]] : [same[0]], words: String(byName[0].name) };
   }
-  // Without an amount only filler may follow, so "QR ใช้ยังไง" stays a question.
-  return rest.replace(FILLER, '').replace(/[\s.,!?ๆ~:;-]/g, '') ? null : { amount: null };
+  for (const job of jobs) {
+    const client = typeof job.client === 'string' ? job.client.trim() : '';
+    const first = client.split(/\s+/)[0] || '';
+    const word = named(client) ? client : squash(first).length >= 3 && named(first) ? first : '';
+    if (word) {
+      const theirs = jobs.filter(other => typeof other.client === 'string' && squash(other.client).includes(squash(word)));
+      return { jobs: theirs, words: word };
+    }
+  }
+  return null;
+}
+
+const removeWords = (text: string, words: string) => {
+  const at = squash(text).indexOf(squash(words));
+  if (at < 0) return text;
+  // Map the squashed position back onto the text with its spaces.
+  let seen = 0, from = -1, to = text.length;
+  for (let i = 0; i < text.length; i += 1) {
+    if (/[\s​-‍﻿]/.test(text[i])) continue;
+    if (seen === at && from < 0) from = i;
+    seen += 1;
+    if (seen === at + squash(words).length) { to = i + 1; break; }
+  }
+  return from < 0 ? text : `${text.slice(0, from)} ${text.slice(to)}`;
+};
+
+/** A request for a payment QR: the amount typed, else what the named job still has to come in, else none (the client
+ * types it). Null when the message is not one: a question about QR, a complaint, or a document that should carry it. */
+export function parseLineQrRequest(input: string, jobs: readonly QrJob[] = []): QrAsk | null {
+  if (typeof input !== 'string' || input.length > 160) return null;
+  const text = thaiDigits(input.normalize('NFC')).replace(/\s+/g, ' ').trim();
+  const word = QR.exec(text);
+  if (!word || DOCUMENT.test(text) || QUESTION.test(text)) return null;
+  const before = text.slice(0, word.index);
+  if (before.trim() && !ASK.test(before)) {
+    // "ORN ทำคิวอาร์มาหน่อย" asks; "สแกน QR แล้วจ่ายไป 300" does not.
+    return null;
+  }
+  const found = namedJobs(text, jobs);
+  const rest = found ? removeWords(text, found.words) : text;
+  const typed = AMOUNT.exec(rest);
+  const amount = typed ? (Number(typed[1].replace(/,/g, '')) + (typed[2] ? Number(`0.${typed[2]}`) : 0)) * (typed[3] ? TIMES[typed[3]] : 1) : null;
+  if (amount !== null && !(Number.isFinite(amount) && amount > 0)) return null;
+  const open = found ? found.jobs.filter(one => owed(one) > 0) : [];
+  const shown = open[0] ?? found?.jobs[0];
+  const job = found && shown ? { name: String(shown.name || found.words), client: String(shown.client || ''), count: Math.max(1, open.length) } : undefined;
+  if (amount !== null) return { amount: Math.round(amount * 100) / 100, ...(job && job.count === 1 ? { job } : {}) };
+  if (found) {
+    const due = Math.round(open.reduce((sum, one) => sum + owed(one), 0) * 100) / 100;
+    if (due <= 0) return { amount: null, paidUp: found.words };
+    return { amount: due, job };
+  }
+  // Nothing found and no amount: only filler may be left, so a name that matches no job is said, never guessed.
+  const left = rest.replace(FILLER, ' ').replace(/[\s.,!?ๆ~:;"“”'‘’()-]+/g, ' ').trim();
+  return left ? { amount: null, missing: left } : { amount: null };
 }
 
 let sealing: Promise<CryptoKey> | null = null;
@@ -96,7 +170,12 @@ const payTo = (target: PromptPayTarget, profile: InvoiceProfile) => {
 };
 
 /** The reply to "ขอ QR …": the QR picture and one short card of facts, or how to set it up. */
-export async function lineQrMessages(profile: InvoiceProfile, amount: number | null): Promise<{ messages: LineMessage[]; text: string }> {
+export async function lineQrMessages(profile: InvoiceProfile, ask: QrAsk | number | null): Promise<{ messages: LineMessage[]; text: string }> {
+  const request: QrAsk = typeof ask === 'object' && ask !== null ? ask : { amount: ask };
+  const amount = request.amount;
+  const say = (text: string) => ({ messages: [{ type: 'text', text }] as LineMessage[], text });
+  if (request.missing) return say(`ยังหางาน “${request.missing}” ไม่เจอครับ พิมพ์ชื่องานให้ตรงกับในแอป หรือพิมพ์ “ขอ QR” ตามด้วยยอด เช่น ขอ QR 1,500`);
+  if (request.paidUp) return say(`งาน “${request.paidUp}” รับเงินครบแล้วครับ ถ้าจะทำ QR ยอดอื่น พิมพ์ “ขอ QR” ตามด้วยยอดได้เลย`);
   const target = promptPayOf(profile);
   if (!target) { const text = notReady(profile); return { messages: [{ type: 'text', text }], text }; }
   if (amount !== null && amount > QR_MAX_AMOUNT) {
@@ -107,6 +186,9 @@ export async function lineQrMessages(profile: InvoiceProfile, amount: number | n
   // Facts as lines (owner's rule): one sentence, then one "label: value" line per fact.
   const text = [
     'QR รับเงินพร้อมแล้วครับ กดค้างที่รูปแล้วเลือกส่งต่อให้ลูกค้าได้เลย',
+    ...(request.job ? request.job.count > 1
+      ? [`ลูกค้า: ${request.job.client} (รวม ${request.job.count} งานที่ยังรอรับเงิน)`]
+      : [`งาน: ${request.job.name}`, ...(request.job.client ? [`ลูกค้า: ${request.job.client}`] : [])] : []),
     `ยอด: ${amount !== null ? qrAmountText(amount) : 'ลูกค้าใส่เองในแอปธนาคาร'}`,
     `เข้า: ${payTo(target, profile)}`,
     'ก่อนส่งครั้งแรก ลองสแกนเองแล้วดูว่าชื่อผู้รับเป็นชื่อคุณนะครับ',

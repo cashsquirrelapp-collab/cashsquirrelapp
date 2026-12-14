@@ -98,6 +98,27 @@ test('"ขอ QR …" in LINE: the amount in any common form, questions and docu
   assert.equal(parseLineQrRequest('ขอ QR ใบแจ้งหนี้ คุณเอ 5000'), null);
   assert.equal(parseLineQrRequest('ค่ากาแฟ 65'), null);
   assert.equal(parseLineQrRequest('สแกน QR แล้วจ่ายไป 300'), null);
+  assert.equal(parseLineQrRequest('ลูกค้าบอกว่าสแกน QR ไม่ได้'), null);
+});
+
+// The owner's own words (2026-12-14, a LINE screenshot): "ORN Thngthai ทำคิวอาร์มาหน่อย จะส่งให้ลูกค้าชำระ" got the invoice
+// link from the AI; it should be the QR picture with what that job still has to come in. Made-up jobs.
+test('"‹job› ทำคิวอาร์มาหน่อย": the QR for what that job still has to come in', () => {
+  const jobs = [
+    { id: 'j1', name: 'ORN Thngthai', client: 'ปล่อยจอย โปรดักชั่น', value: 1500, received: 0, pending: 1500, paymentStatus: 'unpaid' },
+    { id: 'j2', name: 'ตัดต่อ EP3', client: 'ร้านกาแฟตัวอย่าง', value: 4000, received: 1000, pending: 3000, paymentStatus: 'partial' },
+    { id: 'j3', name: 'โลโก้', client: 'ร้านกาแฟตัวอย่าง', value: 2000, received: 0, pending: 2000, paymentStatus: 'unpaid' },
+    { id: 'j4', name: 'งานเก่า', client: 'บริษัทจ่ายครบ', value: 900, received: 900, pending: 0, paymentStatus: 'paid' },
+  ];
+  assert.deepEqual(parseLineQrRequest('ORN Thngthai ทำคิวอาร์มาหน่อย จะส่งให้ลูกค้าชำระ', jobs), { amount: 1500, job: { name: 'ORN Thngthai', client: 'ปล่อยจอย โปรดักชั่น', count: 1 } });
+  assert.deepEqual(parseLineQrRequest('ขอ QR งาน orn thngthai', jobs), { amount: 1500, job: { name: 'ORN Thngthai', client: 'ปล่อยจอย โปรดักชั่น', count: 1 } });
+  assert.deepEqual(parseLineQrRequest('ขอ QR ตัดต่อ EP3', jobs), { amount: 3000, job: { name: 'ตัดต่อ EP3', client: 'ร้านกาแฟตัวอย่าง', count: 1 } }, 'the 3 in the name is not an amount');
+  assert.deepEqual(parseLineQrRequest('ขอ QR ของลูกค้าปล่อยจอย', jobs), { amount: 1500, job: { name: 'ORN Thngthai', client: 'ปล่อยจอย โปรดักชั่น', count: 1 } }, 'by the client\'s first word');
+  assert.deepEqual(parseLineQrRequest('ทำ QR ร้านกาแฟตัวอย่าง', jobs), { amount: 5000, job: { name: 'ตัดต่อ EP3', client: 'ร้านกาแฟตัวอย่าง', count: 2 } }, 'all of a client\'s open jobs');
+  assert.deepEqual(parseLineQrRequest('ขอ QR ORN Thngthai 1,000', jobs), { amount: 1000, job: { name: 'ORN Thngthai', client: 'ปล่อยจอย โปรดักชั่น', count: 1 } }, 'a typed amount wins');
+  assert.deepEqual(parseLineQrRequest('ขอ QR งานเก่า', jobs), { amount: null, paidUp: 'งานเก่า' });
+  assert.deepEqual(parseLineQrRequest('ขอ QR งานถ่ายแบบคุณบี', jobs), { amount: null, missing: 'ถ่ายแบบคุณบี' });
+  assert.deepEqual(parseLineQrRequest('ขอ QR รับเงินหน่อยครับ', jobs), { amount: null });
 });
 
 test('the picture address is sealed: it opens here, and a changed one does not', async () => {
@@ -137,12 +158,16 @@ test('the reply: the picture and facts as lines, or how to set it up', async () 
   assert.match((none.messages[0] as any).text, /^ยังไม่ได้ตั้งค่า QR รับเงินครับ\nไปที่ ตั้งค่า > โปรไฟล์ธุรกิจ/);
   const wrong = await lineQrMessages(profile({ promptPayId: '0212345678' }), 300);
   assert.match((wrong.messages[0] as any).text, /เลขพร้อมเพย์ที่บันทึกไว้ไม่ถูกต้อง/);
+  const forJob = await lineQrMessages(profile({ promptPayId: '0812345678' }), { amount: 1500, job: { name: 'ORN Thngthai', client: 'ปล่อยจอย โปรดักชั่น', count: 1 } });
+  assert.match((forJob.messages[1] as any).text, /\nงาน: ORN Thngthai\nลูกค้า: ปล่อยจอย โปรดักชั่น\nยอด: ฿1,500\n/);
+  const missing = await lineQrMessages(profile({ promptPayId: '0812345678' }), { amount: null, missing: 'ถ่ายแบบคุณบี' });
+  assert.match((missing.messages[0] as any).text, /^ยังหางาน “ถ่ายแบบคุณบี” ไม่เจอครับ/);
   const big = await lineQrMessages(profile({ promptPayId: '0812345678' }), 20_000_000);
   assert.match((big.messages[0] as any).text, /ยอดต่อ QR สูงสุด ฿9,999,999.99/);
 });
 
 test('in the LINE routing: before the AI, with no model and the profile read on its own', async () => {
-  const user: UserRow = { user_id: '44444444-4444-4444-8444-444444444444', jobs: [], goals: [], settings: {}, expenses: [], statuses: [], notif_settings: {} };
+  const user: UserRow = { user_id: '44444444-4444-4444-8444-444444444444', jobs: [{ id: 'j1', name: 'ORN Thngthai', client: 'ปล่อยจอย โปรดักชั่น', value: 1500, received: 0, pending: 1500, paymentStatus: 'unpaid' } as any], goals: [], settings: {}, expenses: [], statuses: [], notif_settings: {} };
   const calls: string[] = [];
   const deps: LineAssistantDependencies = {
     async findUserByLineId() { return user; },
@@ -160,4 +185,10 @@ test('in the LINE routing: before the AI, with no model and the profile read on 
   const question: string[] = [];
   await handleAssistantMessage('Uline', 'QR ใช้ยังไง', 'op-qr-2', { ...deps, async loadQrProfile() { question.push('profile'); return profile(); }, async assistantAnswer() { question.push('ai'); return { messages: [{ type: 'text', text: 'ai' }], text: 'ai' }; } });
   assert.deepEqual(question, ['ai']);
+  const owner: string[] = [];
+  const forJob = await handleAssistantMessage('Uline', 'ORN Thngthai ทำคิวอาร์มาหน่อย จะส่งให้ลูกค้าชำระ', 'op-qr-3', { ...deps, async assistantAnswer() { owner.push('ai'); return { messages: [{ type: 'text', text: 'ai' }], text: 'ai' }; } }) as any;
+  const sent = Array.isArray(forJob) ? forJob : forJob.messages ?? [forJob];
+  assert.deepEqual(owner, [], 'no AI, no invoice link');
+  assert.equal(sent[0].type, 'image');
+  assert.match(sent[1].text, /งาน: ORN Thngthai\nลูกค้า: ปล่อยจอย โปรดักชั่น\nยอด: ฿1,500/);
 });

@@ -1860,10 +1860,10 @@ async function handleAssistantMessageInner(
     return { type: 'text', text: hello };
   }
   // "ขอ QR 5,000" (owner, 2026-12-14): the payment QR of the business profile with that amount, at once, by rules alone.
-  const qrRequest = !pendingDraft?.asking && !pendingExpenseDraft?.asking ? parseLineQrRequest(trimmed) : null;
+  const qrRequest = !pendingDraft?.asking && !pendingExpenseDraft?.asking ? parseLineQrRequest(trimmed, user.jobs ?? []) : null;
   if (qrRequest) {
     try {
-      const reply = await lineQrMessages(await (dependencies.loadQrProfile ?? loadQrProfile)(user.user_id), qrRequest.amount);
+      const reply = await lineQrMessages(await (dependencies.loadQrProfile ?? loadQrProfile)(user.user_id), qrRequest);
       try { await saveChatHistory(user, trimmed.slice(0, 200), reply.text.slice(0, 1000)); } catch { console.error('line-assistant: chat history not saved'); }
       return reply.messages;
     } catch {
