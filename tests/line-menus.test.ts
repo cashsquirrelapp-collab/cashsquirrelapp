@@ -2,7 +2,7 @@ import test, { beforeEach } from 'node:test';
 import { supportLineUrl } from '../shared/support';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { clearLineMenuCache, ensureLineMenus, menuPayload, menuSeason, resetLineMenu, syncAllLineMenus, syncLineMenuFor, type MenuDeps, type MenuStore } from '../backend/src/services/lineRichMenus';
+import { CHRISTMAS_SWITCHED_OFF, clearLineMenuCache, ensureLineMenus, menuPayload, menuSeason, resetLineMenu, syncAllLineMenus, syncLineMenuFor, type MenuDeps, type MenuStore } from '../backend/src/services/lineRichMenus';
 import { scheduledPaths } from '../cloudflare/schedule';
 import { isPhaseOneFeatureAvailable } from '../shared/featureAvailability';
 
@@ -219,10 +219,12 @@ test('แก้ไข on a saved slip opens that record: the id travels with the
   assert.equal(safeLineDestination('/jobs?expense=abc'), '/jobs?from=line');
 });
 
-test('the menu wears Christmas from 1 to 27 December 2026 and goes back by itself', () => {
+test('the menu\'s Christmas picture is switched off (owner, 2026-12-15: "ธีมคริสต์มาสออกเลย"), like the app\'s theme', () => {
+  assert.equal(CHRISTMAS_SWITCHED_OFF, true);
   assert.equal(menuSeason(Date.parse('2026-11-30T23:59:00+07:00')), '');
-  assert.equal(menuSeason(Date.parse('2026-12-03T03:00:00+07:00')), 'christmas');
-  assert.equal(menuSeason(Date.parse('2026-12-27T23:59:00+07:00')), 'christmas');
+  assert.equal(menuSeason(Date.parse('2026-12-03T03:00:00+07:00')), '');
+  assert.equal(menuSeason(Date.parse('2026-12-15T12:00:00+07:00')), '');
+  assert.equal(menuSeason(Date.parse('2026-12-27T23:59:00+07:00')), '');
   assert.equal(menuSeason(Date.parse('2026-12-28T00:00:00+07:00')), '');
 });
 

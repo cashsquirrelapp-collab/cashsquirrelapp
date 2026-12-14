@@ -48,7 +48,10 @@ export type MenuKind = 'everyone' | 'admin' | 'guest';
 // name and of the publishing key, so the first message or the daily run after either moment publishes the other picture.
 const CHRISTMAS_FROM = Date.parse('2026-12-01T00:00:00+07:00');
 const CHRISTMAS_UNTIL = Date.parse('2026-12-28T00:00:00+07:00');
-export const menuSeason = (now = Date.now()): 'christmas' | '' => (now >= CHRISTMAS_FROM && now < CHRISTMAS_UNTIL ? 'christmas' : '');
+// Owner, 2026-12-15: "ธีมคริสต์มาสออกเลย". Off, like the app's (CHRISTMAS_SWITCHED_OFF in season.ts): the menu's name loses
+// ' xmas', so the first message or the daily run publishes the plain picture. Set to false to bring it back.
+export const CHRISTMAS_SWITCHED_OFF = true;
+export const menuSeason = (now = Date.now()): 'christmas' | '' => (!CHRISTMAS_SWITCHED_OFF && now >= CHRISTMAS_FROM && now < CHRISTMAS_UNTIL ? 'christmas' : '');
 const tag = (now?: number) => `${MENU_VERSION}${supportLineUrl() ? ' s' : ''}${menuSeason(now) ? ' xmas' : ''}`;
 const nameOf = (kind: MenuKind, now?: number) => ({ everyone: `Krarok ทุกบัญชี ${tag(now)}`, admin: `Krarok แอดมิน ${tag(now)}`, guest: `Krarok ยังไม่สมัคร ${MENU_VERSION}` })[kind];
 const imageOf = (kind: MenuKind, now?: number) => (kind === 'guest' ? '/line/richmenu-guest-2026-12-05c.jpg' : menuSeason(now) ? '/line/richmenu-members-xmas-2026-12-15b.jpg' : '/line/richmenu-members-2026-12-15b.jpg');
