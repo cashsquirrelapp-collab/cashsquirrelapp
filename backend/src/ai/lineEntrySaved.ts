@@ -8,6 +8,9 @@ import type { EntryKind } from './batchEntries.js';
 // ไม่ต้องมีไอคอน ... ด้านล่างเป็นลบทั้งหมด ... น้องกระรอกกับเงินเยอะๆ": the CI header with the official squirrel holding its
 // stack of coins, each record a kind pill and category, the name and signed amount, the day with ✏️ and 🗑 beside it, the
 // total, then ลบทั้งหมด. 🗑 and ลบทั้งหมด only ask first (lineEntryDelete.ts); nothing is deleted by one tap.
+// 2026-12-14 ("เอาเป็นฟอนต์เดียวกัน ... มินิมอล ... พร็อพที่เป็นบิลใบเสร็จ ไว้ข้างบน ... ธีมสี CI"): the head is one picture in
+// Prompt (scripts/render-line-saved-card.mts): the CI band, a receipt and the official squirrel; แก้ไข and ลบ are thin grey line
+// icons. The records stay text (LINE writes them in the phone's font), each with its รายรับ / รายจ่าย / รอรับเงิน tag.
 
 const C = LINE_CARD_COLORS;
 export interface SavedEntryRow { kind: EntryKind; name: string; amount: number; date: string; category?: string | null; client?: string; path?: string;
@@ -30,13 +33,20 @@ const baht = (value: number) => `฿${value.toLocaleString('en-US', { maximumFra
 const MAX_ROWS = 10;
 /** The brand header (LINE_CARD_THEMES.brand). */
 const HEAD = '#C24A16';
+/** Pictures drawn by scripts/render-line-saved-card.mts; a new name (-vN) whenever their look changes, since LINE keeps pictures by address. */
+export const SAVED_CARD_PICTURES = {
+  head: { file: '/line/saved-card/head-v1.png', width: 900, height: 336 },
+  edit: '/line/saved-card/edit-v1.png',
+  remove: '/line/saved-card/remove-v1.png',
+} as const;
 
 const sum = (rows: SavedEntryRow[], kind: EntryKind) => rows.filter(row => row.kind === kind).reduce((total, row) => total + row.amount, 0);
 
-/** A small square button with one sign in it (✏️ opens the record, 🗑 asks before removing it). */
-function iconButton(sign: string, action: Record<string, unknown>) {
-  return { type: 'box', layout: 'vertical', width: '34px', height: '30px', flex: 0, cornerRadius: '8px', backgroundColor: C.subtle,
-    justifyContent: 'center', alignItems: 'center', action, contents: [{ type: 'text', text: sign, size: 'sm', align: 'center' }] };
+/** A small tap area with one thin grey icon (✏️ opens the record, 🗑 asks before removing it); the sign itself if pictures cannot load. */
+function iconButton(picture: string, sign: string, action: Record<string, unknown>) {
+  const url = lineAppLink(picture)?.uri;
+  return { type: 'box', layout: 'vertical', width: '34px', height: '30px', flex: 0, justifyContent: 'center', alignItems: 'center', action,
+    contents: [url ? { type: 'image', url, size: '16px', aspectRatio: '1:1', aspectMode: 'fit' } : { type: 'text', text: sign, size: 'sm', align: 'center' }] };
 }
 
 /** One record the way the owner showed: pill + category; name and signed amount; day with ✏️ 🗑. */
@@ -46,8 +56,8 @@ function recordRow(row: SavedEntryRow, at: number, today: string, groupId?: stri
   const sign = row.kind === 'expense' ? '−' : row.kind === 'income' ? '+' : '';
   const edit = row.path ? lineAppLink(row.path, 'แก้ไข') : undefined;
   const buttons = [
-    ...(edit ? [iconButton('✏️', { type: 'uri', label: 'แก้ไข', uri: edit.uri })] : []),
-    ...(groupId && row.deletable ? [iconButton('🗑', { type: 'postback', label: 'ลบ', data: `ai:del:${groupId}:${at}`, displayText: `ลบ ${row.name}`.slice(0, 60) })] : []),
+    ...(edit ? [iconButton(SAVED_CARD_PICTURES.edit, '✏️', { type: 'uri', label: 'แก้ไข', uri: edit.uri })] : []),
+    ...(groupId && row.deletable ? [iconButton(SAVED_CARD_PICTURES.remove, '🗑', { type: 'postback', label: 'ลบ', data: `ai:del:${groupId}:${at}`, displayText: `ลบ ${row.name}`.slice(0, 60) })] : []),
   ];
   return [
     ...(at ? [{ type: 'separator', color: C.border, margin: 'lg' }] : []),
@@ -74,14 +84,15 @@ export function savedEntriesMessage(rows: SavedEntryRow[], today: string, groupI
   const shown = rows.slice(0, MAX_ROWS);
   const cash = sum(rows, 'income'), out = sum(rows, 'expense'), owed = sum(rows, 'job');
   const totals = [cash ? `+${baht(cash)}` : '', out ? `−${baht(out)}` : '', owed ? `รอรับ ${baht(owed)}` : ''].filter(Boolean).join(' · ');
+  const head = lineAppLink(SAVED_CARD_PICTURES.head.file)?.uri;
   const mascot = lineAppLink('/line/mascot-v6-received.png')?.uri;
   const all = lineAppLink('/incomeExpense', 'ดูในแอป');
   const canDelete = Boolean(groupId) && rows.some(row => row.deletable);
   const figure = (text: string, color: string) => ({ type: 'text', text, size: 'md', weight: 'bold', color, align: 'end', wrap: false });
   return { type: 'flex', altText: `บันทึกแล้ว ${rows.length} รายการ${totals ? ` ${totals}` : ''}`.slice(0, 400), contents: {
     type: 'bubble', size: 'mega',
-    // The CI header (lineCards.ts) with the official squirrel and its stack of coins, larger than on other cards.
-    header: { type: 'box', layout: 'horizontal', paddingStart: '20px', paddingEnd: '14px', paddingTop: '12px', paddingBottom: '12px', backgroundColor: HEAD, alignItems: 'center', contents: [
+    // The head picture in Prompt; without pictures (no app address), the CI header written in text with the squirrel.
+    ...(head ? { hero: { type: 'image', url: head, size: 'full', aspectRatio: `${SAVED_CARD_PICTURES.head.width}:${SAVED_CARD_PICTURES.head.height}`, aspectMode: 'cover' } } : { header: { type: 'box', layout: 'horizontal', paddingStart: '20px', paddingEnd: '14px', paddingTop: '12px', paddingBottom: '12px', backgroundColor: HEAD, alignItems: 'center', contents: [
       { type: 'box', layout: 'vertical', flex: 1, spacing: 'sm', justifyContent: 'center', contents: [
         { type: 'text', text: 'จดให้เรียบร้อย', size: 'lg', weight: 'bold', color: C.white, wrap: false },
         { type: 'box', layout: 'horizontal', contents: [
@@ -90,8 +101,8 @@ export function savedEntriesMessage(rows: SavedEntryRow[], today: string, groupI
         ] },
       ] },
       ...(mascot ? [{ type: 'image', url: mascot, size: '72px', aspectRatio: '1:1', aspectMode: 'fit', flex: 0 }] : []),
-    ] },
-    body: { type: 'box', layout: 'vertical', paddingAll: '20px', paddingTop: '18px', contents: [
+    ] } }),
+    body: { type: 'box', layout: 'vertical', paddingAll: '20px', paddingTop: head ? '6px' : '18px', contents: [
       ...shown.flatMap((row, at) => recordRow(row, at, today, groupId)),
       ...(rows.length > shown.length ? [{ type: 'text', text: `อีก ${rows.length - shown.length} รายการ ดูในแอป`, size: 'xs', color: C.muted, margin: 'lg' }] : []),
       { type: 'separator', color: C.text, margin: 'xl' },

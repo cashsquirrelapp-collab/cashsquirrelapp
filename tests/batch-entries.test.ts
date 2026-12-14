@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
+import fs from 'node:fs';
 import { DATE_TODAY, entryCall, KIND_EXPENSE, missingOf, parseEntries, questionsFor, settleEntries, takeAmount, takeDate } from '../backend/src/ai/batchEntries';
 import { entryTurn, ENTRY_BATCH_KEY } from '../backend/src/ai/batchTurn';
 import type { AssistantCard, ToolCall } from '../backend/src/ai/types';
@@ -188,7 +189,7 @@ test('LINE: nothing asked; when saving fails, the summary, one card per kind wit
   assert.match(JSON.stringify(last.messages[2]), new RegExp(`ai:showall:${groupId}`), 'ดูและแก้ทีละใบ');
   assert.equal(Object.values(groups[0].group.kinds ?? {}).filter(kind => kind === 'expense').length, 6);
   // The webhook turns the kind button into the chat's command.
-  const fs = await import('node:fs');
+  // fs from the top
   assert.match(fs.readFileSync(new URL('../backend/src/handlers/line-webhook.ts', import.meta.url), 'utf8'), /ai:confirmkind:\(g\[A-Za-z0-9\]\{6,40\}\):\(income\|expense\|job\)/);
 });
 
@@ -203,8 +204,10 @@ test('LINE: the owner\'s paste is saved at once as one card: tags, categories, s
   assert.equal(turn.messages.length, 2, 'one line and one card, nothing to confirm');
   assert.deepEqual(turn.messages[0], { type: 'text', text: 'บันทึกให้แล้ว 5 รายการครับ' });
   const card = JSON.stringify(turn.messages[1]);
-  assert.match(card, /"text":"บันทึกแล้ว 5 รายการ"/, 'the CI header with its pill');
-  assert.match(card, /mascot-v6-received\.png/, 'the official squirrel with its coins, never redrawn');
+  // The head is one picture in Prompt (owner, 2026-12-14): the CI band, a receipt and the official squirrel, drawn from the app's own PNG.
+  assert.match(card, /"hero":\{"type":"image","url":"[^"]+\/line\/saved-card\/head-v1\.png","size":"full","aspectRatio":"900:336"/);
+  assert.match(fs.readFileSync(new URL('../scripts/render-line-saved-card.mts', import.meta.url), 'utf8'), /mascot-v6-received\.png/, 'the official squirrel, never redrawn');
+  assert.match(JSON.stringify((turn.messages[1] as { altText: string }).altText), /บันทึกแล้ว 5 รายการ/);
   for (const name of ['ค่าเช่า', 'ค่าตัดต่อ', 'กาแฟ', 'ค่าวิน', 'ค่าผ้า']) assert.ok(card.includes(`"text":"${name}"`), name);
   assert.equal((card.match(/"text":"รายจ่าย"/g) ?? []).length, 4, 'a kind pill on each record, no icon');
   assert.equal((card.match(/"text":"รายรับ"/g) ?? []).length, 1);
@@ -215,7 +218,8 @@ test('LINE: the owner\'s paste is saved at once as one card: tags, categories, s
   assert.match(card, /"text":"เมื่อวาน"/);
   assert.match(card, /"text":"วันนี้"/);
   assert.match(card, /"text":"เสื้อผ้า"/, 'the category เลขา chose for ค่าผ้า');
-  assert.equal((card.match(/"text":"✏️"/g) ?? []).length, 5, '✏️ on every record');
+  assert.equal((card.match(/saved-card\/edit-v1\.png/g) ?? []).length, 5, 'a pencil on every record');
+  assert.doesNotMatch(card, /"text":"✏️"/);
   assert.match(card, /incomeExpense%3Fexpense%3De1|incomeExpense\?expense=e1/);
   assert.match(card, /"text":"รวม 5 รายการ"/);
   assert.match(card, /"label":"ลบทั้งหมด"/);
@@ -236,7 +240,7 @@ test('LINE: 🗑 and ลบทั้งหมด delete at once, from the app an
   assert.equal(groups.length, 1);
   const { id, group } = groups[0];
   assert.deepEqual(group.cards.map(ref => (ref as { id: string }).id), ['e1', 'e2'], 'a payment on older work is not kept, so its job is never deleted');
-  assert.equal((card.match(/"text":"🗑"/g) ?? []).length, 2);
+  assert.equal((card.match(/saved-card\/remove-v1\.png/g) ?? []).length, 2);
   assert.ok(card.includes(`"data":"ai:del:${id}:0"`));
   assert.ok(card.includes(`"data":"ai:del:${id}:all"`));
   const owner = { ...userWith(), notif_settings: { [`lineCardGroup:${id}`]: { ...group, at: NOW.toISOString() } } } as never;
