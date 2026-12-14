@@ -33,7 +33,10 @@ test('the phone tab bar, its fade, sheets and the phone chat all lift by the rea
   assert.match(css, /\.ksm-nav \{[^}]*margin: calc\(-84px - var\(--ksm-sab\)\) 12px calc\(16px \+ var\(--ksm-sab\)\)/);
   const root = fs.readFileSync(new URL('../frontend/src/index.css', import.meta.url), 'utf8');
   assert.match(root, /--ksm-sab: env\(safe-area-inset-bottom, 0px\);/);
-  assert.doesNotMatch(root, /in-line-ios/, 'the layout already ends above LINE\'s strip (visibleHeight.ts); a fixed lift on top doubles it');
+  // LINE on an iPhone ends the page above its strip even with viewport-fit=cover, while env() reports 34 (owner's
+  // screenshot, 2026-12-15: the tab bar 83pt up): the inset is not lifted a second time there, and never a fixed lift.
+  assert.match(root, /html\.in-line-ios \{ --ksm-sab: 0px; \}/);
+  assert.doesNotMatch(root, /in-line-ios[^{]*\{[^}]*--ksm-sab: [1-9]/, 'no fixed lift inside LINE');
   const index = fs.readFileSync(new URL('../frontend/index.html', import.meta.url), 'utf8');
   assert.doesNotMatch(index, /viewport-fit/, 'only LINE on an iPhone draws to the edges');
 });

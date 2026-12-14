@@ -4,12 +4,12 @@
 // height from what is really visible (visibleHeight.ts), and the two lifts stacked: the tab bar floated 84px up over a
 // wide band of snow and LINE's white strip (owner, 2026-12-11, a screenshot from LINE: "แท็บด้านล่าง ... มันขาว").
 //
-// Now the page asks LINE to let it draw into the strip (viewport-fit=cover, only here) and lifts the bottom pieces by the
-// real inset, env(safe-area-inset-bottom), read through --ksm-sab (index.css). If LINE draws the page there, the strip
-// shows the page and the tab bar sits clear of the home bar. If LINE ignores the request, the inset stays 0 and the tab
-// bar sits just above LINE's strip. If drawing to the edges ever put the page under LINE's own header or the notch (a
-// top or side inset appears), the page takes the request back. Phones without a home bar (iPhone SE, 8), Safari and
-// Android are left as they are.
+// Now the page asks LINE to let it draw into the strip (viewport-fit=cover, only here), so the strip shows the page's own
+// colour. A real phone (owner's screenshot, 2026-12-15: "เอาแท็บด้านล่างลงไปอีก") showed that LINE still ends the page
+// above the strip while reporting the 34pt inset, so the tab bar floated 83pt up: index.css sets --ksm-sab to 0 under
+// html.in-line-ios and the bottom pieces keep their usual gap above the page's end. If drawing to the edges ever put
+// the page under LINE's own header or the notch (a top or side inset appears), the page takes the request back. Phones
+// without a home bar (iPhone SE, 8), Safari and Android are left as they are.
 
 export function isLineOnHomeBarIphone(agent: string, screenLongSide: number): boolean {
   return /\bLine\//.test(agent) && /\biPhone\b/.test(agent) && screenLongSide >= 812;

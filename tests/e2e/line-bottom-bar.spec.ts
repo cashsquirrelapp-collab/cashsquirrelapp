@@ -58,3 +58,19 @@ for (const [name, agent, height, lifted] of [
     expect(await textOverlapIssues(page)).toEqual([]);
   });
 });
+
+// A real phone (owner's screenshot, 2026-12-15: "เอาแท็บด้านล่างลงไปอีก"): LINE reports the 34pt home-bar inset while the
+// page already ends above that strip, so lifting by it put the tab bar 83pt up. Inside LINE the bar keeps its 16px even
+// when the inset is 34.
+test.describe('LINE on an iPhone that reports the home-bar inset', () => {
+  test.use({ userAgent: LINE_IPHONE, viewport: { width: 390, height: 844 }, contextOptions: { screen: { width: 390, height: 844 } } });
+  test('the tab bar is not lifted by the inset a second time', async ({ page }) => {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride' as never, { insets: { top: 0, left: 0, right: 0, bottom: 34 } } as never);
+    await open(page);
+    await expect(page.locator('nav.ksm-nav')).toBeVisible();
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ksm-sab').trim())).toBe('0px');
+    expect(Math.round(await navGap(page))).toBe(16);
+    expect(await textOverlapIssues(page)).toEqual([]);
+  });
+});
