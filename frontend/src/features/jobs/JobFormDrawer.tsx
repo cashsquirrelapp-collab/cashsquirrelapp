@@ -98,7 +98,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
   const [depositDate, setDepositDate] = React.useState(todayStr());
   const [paidDate, setPaidDate] = React.useState(todayStr());
   const [creditTerm, setCreditTerm] = React.useState(0);
-  // Computers and iPads (owner, 2026-10-28): "รับเงินวันไหน?" is asked in the payment section. A date picked there is
+  // "รับเงินวันไหน?" is asked in the payment section (computers and iPads since 2026-10-28, phones since 2026-12-15). A date picked there is
   // kept as is; null means it follows the payment term from the delivery date.
   const [manualDue, setManualDue] = React.useState<string | null>(null);
   const [excludeHolidays, setExcludeHolidays] = React.useState(false);
@@ -317,7 +317,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
     const nextInstallmentDue = normalizedInstallments.filter(row => row.status !== 'paid' && row.dueDate).map(row => row.dueDate as string).sort()[0];
     // A date picked under "รับเงินวันไหน?" is saved as it is; its term is the days from delivery, so the app's other
     // places that count from the delivery date land on the same day.
-    const pickedDue = !mobile && (payment === 'unpaid' || payment === 'partial') ? manualDue : null;
+    const pickedDue = payment === 'unpaid' || payment === 'partial' ? manualDue : null;
     const savedCreditTerm = pickedDue && deliveredOn ? Math.max(0, daysBetween(deliveredOn, pickedDue)) : creditTerm;
     const savedExcludeHolidays = pickedDue ? false : excludeHolidays;
     const payDate = payment === 'installment'
@@ -395,38 +395,9 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
     </div>
   );
 
-  const creditTermBlock = (
-    <div className="space-y-2">
-      <p className="text-[13px] font-medium text-brand-text">{payment === 'partial' ? tr("ระยะเวลารับเงิน ของยอดคงเหลือ") : tr("ระยะเวลารับเงิน")}</p>
-      <div className="grid grid-cols-5 gap-1.5">
-        {CREDIT_TERMS.map(days => (
-          <button key={days} type="button" onClick={() => setCreditTerm(days)} className={segment(creditTerm === days)}>
-            {days === 0 ? tr("0 วัน") : days}
-          </button>
-        ))}
-      </div>
-      <div className="rounded-[10px] bg-[#FFF7F1] px-3 py-2 text-[13px] dark:bg-orange-500/10">
-        {expectedPayDate
-          ? <span className="text-brand-text">{tr("คาดว่าจะได้รับเงิน")}{' '}<strong className="font-semibold">{safeFormatThaiDate(expectedPayDate)}</strong></span>
-          : <span className="text-brand-muted">{tr("ใส่วันส่งงานด้านบน แล้วจะคำนวณวันที่ได้รับเงินให้")}</span>}
-      </div>
-      {creditTerm > 0 && (
-        <div>
-          <button type="button" onClick={() => setCreditOptionsOpen(v => !v)} className="inline-flex items-center gap-1 text-xs text-brand-muted hover:text-brand-text cursor-pointer" aria-expanded={creditOptionsOpen}>
-            {creditOptionsOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-            {tr("ตัวเลือกระยะเวลารับเงิน")}</button>
-          {creditOptionsOpen && (
-            <label className="mt-2 flex cursor-pointer items-center gap-2 text-[13px] text-brand-text">
-              <input type="checkbox" checked={excludeHolidays} onChange={(e) => setExcludeHolidays(e.target.checked)} className="h-4 w-4 accent-[#E65F2B]" />
-              {tr("ไม่นับวันเสาร์–อาทิตย์และวันหยุด")}</label>
-          )}
-        </div>
-      )}
-    </div>
-  );
-
-  // Computers and iPads (owner, 2026-10-28: "ส่งงานวันไหน" read as a payment question): the payment section asks
-  // "รับเงินวันไหน?" with a calendar; the payment-term buttons fill it from the delivery date. Phones keep creditTermBlock.
+  // Owner, 2026-10-28 ("ส่งงานวันไหน" read as a payment question): the payment section asks "รับเงินวันไหน?" with a
+  // calendar; the payment-term buttons fill it from the delivery date. Phones too since 2026-12-15 (owner: "ทำไมตรง
+  // การรับเงินไม่มีปฏิทินรับเงินในมือถือ").
   const dueBlock = (
     <div id="job-form-dueDate" className="space-y-2">
       <label htmlFor="job-form-dueDate-input" className={labelClass}>
@@ -647,7 +618,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
         ))}
       </div>
 
-      {payment === 'unpaid' && (mobile ? creditTermBlock : dueBlock)}
+      {payment === 'unpaid' && dueBlock}
 
       {payment === 'paid' && (
         <div className="space-y-3">
@@ -684,7 +655,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
               {dateInput('job-form-depositDate', depositDate, setDepositDate)}
             </div>
           </div>
-          {mobile ? creditTermBlock : dueBlock}
+          {dueBlock}
         </div>
       )}
 

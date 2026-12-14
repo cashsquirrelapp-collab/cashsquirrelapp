@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { textOverlapIssues } from './textOverlap';
 
 // Computer and iPad checks for the owner's rule of 2026-10-21: every phone fix gets its own
 // computer/iPad version, designed for the wide layout (sidebar, page header, tables), not copied.
@@ -171,7 +172,7 @@ test('phone: the page keeps its full-screen layout, no card', async ({ page }) =
 });
 
 // Owner, 2026-10-28: "ส่งงานวันไหน" read as a payment question. On computers the payment section asks
-// "รับเงินวันไหน?" with its own calendar; the delivery date moves under รายละเอียดเพิ่มเติม. Phones are unchanged.
+// "รับเงินวันไหน?" with its own calendar; the delivery date moves under รายละเอียดเพิ่มเติม. (Phones too since 2026-12-15.)
 test('computer: the job form asks when the money comes in, and saves the date picked', async ({ page }) => {
   await open(page, 1280, 800, '/jobs');
   const sent: string[] = [];
@@ -189,6 +190,7 @@ test('computer: the job form asks when the money comes in, and saves the date pi
   await expect(due).toHaveValue(day(30));
   await due.fill(day(10));
   await expect(drawer.getByText(/คาดว่าจะได้รับเงิน/)).toBeVisible();
+  await expect(drawer.locator('#job-form-remind').getByRole('img', { name: 'LINE' })).toBeVisible(); // owner, 2026-12-15: the LINE logo
   await drawer.getByRole('button', { name: 'รายละเอียดเพิ่มเติม' }).click();
   await expect(drawer.locator('#job-form-postDate')).toHaveCount(0);
   await drawer.getByRole('button', { name: 'บันทึกงาน' }).click();
@@ -229,14 +231,32 @@ test('computer: กำลังทำ shows the delivery calendar right under th
   expect({ isPosted: saved.isPosted, postDate: saved.postDate }).toEqual({ isPosted: true, postDate: day(0) });
 });
 
-test('phone: the job sheet still asks the delivery date in its status tab', async ({ page }) => {
+// Owner, 2026-12-15: "ทำไมตรง การรับเงินไม่มีปฏิทินรับเงินในมือถือ". Phones ask "รับเงินวันไหน?" too; the delivery date
+// stays in the status tab.
+test('phone: the job sheet asks the delivery date in its status tab and when the money comes in, and saves the date picked', async ({ page }) => {
   await open(page, 390, 844, '/jobs');
+  const sent: string[] = [];
+  page.on('request', request => { if (request.method() === 'POST' && request.url().includes('/api/data')) sent.push(request.postData() ?? ''); });
   await page.getByRole('button', { name: 'เพิ่มงาน', exact: true }).first().click();
   const sheet = page.getByRole('dialog', { name: 'เพิ่มงาน' });
+  await sheet.getByLabel(/ชื่องาน/).first().fill('ทดสอบวันรับเงิน');
+  await sheet.getByLabel(/มูลค่างาน/).first().fill('4000');
   await sheet.locator('summary').click();
   await sheet.getByRole('radio', { name: /ส่งงานแล้ว/ }).click();
   await expect(sheet.getByText('ส่งงานวันไหน?')).toBeVisible();
   await sheet.getByRole('tab', { name: 'สถานะรับเงิน' }).click();
-  await expect(sheet.getByText('รับเงินวันไหน?')).toHaveCount(0);
-  await expect(sheet.getByText('ระยะเวลารับเงิน', { exact: true })).toBeVisible();
+  const due = sheet.getByLabel('รับเงินวันไหน?');
+  await expect(due).toBeVisible();
+  await expect(due).toHaveValue(day(0));
+  await sheet.getByRole('button', { name: '30', exact: true }).click();
+  await expect(due).toHaveValue(day(30));
+  await due.fill(day(12));
+  await expect(sheet.getByText(/คาดว่าจะได้รับเงิน/)).toBeVisible();
+  await expect(sheet.locator('#job-form-remind').getByRole('img', { name: 'LINE' })).toBeVisible(); // owner, 2026-12-15: the LINE logo
+  expect(await textOverlapIssues(page)).toEqual([]);
+  await sheet.getByRole('button', { name: 'เพิ่มงาน', exact: true }).click(); // a new job's sheet saves with เพิ่มงาน
+  await expect(sheet).toHaveCount(0);
+  await expect.poll(() => sent.join('')).toContain('ทดสอบวันรับเงิน');
+  const saved = JSON.parse(sent.find(body => body.includes('ทดสอบวันรับเงิน'))!).changes.find((change: { table: string }) => change.table === 'cashflow_jobs').data;
+  expect({ payDate: saved.payDate, creditTerm: saved.creditTerm, postDate: saved.postDate }).toEqual({ payDate: day(12), creditTerm: 12, postDate: day(0) });
 });

@@ -29,7 +29,6 @@ html:not([data-season="christmas"]) :is(.xm-shell, .xm-sidebar, .xm-banner, .xm-
 
 /* the overview's banner */
 [data-season="christmas"] .xm-work { margin-top: 10px; background: linear-gradient(100deg, #B5161A 0%, #C41E1E 45%, #D63B35 100%) !important; box-shadow: 0 14px 30px rgba(150, 20, 20, 0.2) !important; }
-[data-season="christmas"] .xm-work .xm-plain { display: none; }
 @media (min-width: 744px) {
   .xm-banner { display: block; position: absolute; inset: 0; }
   .xm-banner-sky { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }

@@ -3,7 +3,6 @@ import { Briefcase, Info } from 'lucide-react';
 import { Job } from '../../../../shared/types';
 import { workValueForMonth } from '../../../../shared/monthlySummary';
 import { ChristmasBanner } from '../season/Christmas';
-import { Mascot } from '../../components/mascot/Mascot';
 import { dateLocale, formatCurrency, withMonth } from '../../utils';
 
 import { tr, T } from '../../i18n/tr';
@@ -80,13 +79,10 @@ export function MonthlyWorkValueBanner({ jobs, monthKey, onOpenDetails, receivab
       style={{ background: card.background, boxShadow: card.boxShadow }}
     >
       <ChristmasBanner />
-      {/* The original mascot as a faint white shape on the right: decoration only. */}
+      {/* Owner, 2026-12-15: "เอาเงากระรอกออก": the faint white mascot shape on the right is gone; only the sheen stays. */}
       {/* Clipped in its own layer so the tooltip above the label is not cut off. */}
       <span className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl" aria-hidden="true">
         {card.sheen && <span className="absolute inset-0" style={{ background: card.sheen }} />}
-        <span className="xm-plain absolute -right-6 -top-4 opacity-[0.1] [filter:brightness(0)_invert(1)]">
-          <Mascot mood="happy" action="hold-baht" animated={false} size={150} />
-        </span>
       </span>
       <div className="relative flex items-center gap-4">
         <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-white/15 sm:flex" aria-hidden="true">

@@ -3,6 +3,7 @@ import { BellRing, CalendarDays, Clock } from 'lucide-react';
 import type { PlanTier } from '../../../../shared/plans';
 import { REMIND_NOTE_MAX, REMIND_TIME_PATTERN, TIMED_REMINDER_LIMITS, remindersLeft, type ReminderKind } from '../../../../shared/jobReminders';
 import { tr } from '../../i18n/tr';
+import { LineLogo } from '../../components/ui/LineLogo';
 
 // เตือนใน LINE in the job form (owner, 2026-12-11: "ตั้งเตือนในแอปได้ด้วย แบบในเว็บ แล้วมันก็จะแจ้งเตือนใน LINE สำหรับคนที่
 // เชื่อม LINE"): the same reminder เลขา sets in LINE (shared/jobReminders.ts), a day and a time; at that time เลขา sends a
@@ -91,9 +92,13 @@ export default function JobReminderField({ date, time, onDate, onTime, kind, not
   return (
     <section id="job-form-remind" className="space-y-3" aria-labelledby="job-form-remind-title">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 id="job-form-remind-title" className="text-[15px] font-semibold text-brand-text">{tr("ตั้งเตือนใน LINE")}</h3>
-          <p className="mt-0.5 text-xs text-brand-muted">{tr("ถึงเวลาแล้ว เลขาจะส่งข้อความเตือนงานนี้ใน LINE")}</p>
+        {/* Owner, 2026-12-15: "ตรงตั้งเตือนไลน์ในแอปพลิเคชันกูอยากให้ใส่โลโก้ไลน์ด้วย": the LINE logo beside the title. */}
+        <div className="flex min-w-0 items-start gap-2.5">
+          <LineLogo size={32} className="mt-0.5" />
+          <div className="min-w-0">
+            <h3 id="job-form-remind-title" className="text-[15px] font-semibold text-brand-text">{tr("ตั้งเตือนใน LINE")}</h3>
+            <p className="mt-0.5 text-xs text-brand-muted">{tr("ถึงเวลาแล้ว เลขาจะส่งข้อความเตือนงานนี้ใน LINE")}</p>
+          </div>
         </div>
         <div id="job-form-remind-quota" className={`shrink-0 rounded-[10px] border px-3 py-1.5 text-right ${left === 0
           ? 'border-[#F2B8B8] bg-[#FFF1F1] dark:border-rose-400/40 dark:bg-rose-500/10' : 'border-brand-border bg-brand-faint'}`}>
