@@ -125,6 +125,8 @@ test('every other minute of the day sends the job reminders alone', () => {
   for (let hour = 0; hour < 24; hour += 1)
     for (let minute = 0; minute < 60; minute += 1) {
       if (minute % 15 === 0 || [5, 20, 35, 50].includes(minute)) continue;
+      // 20:10 Bangkok is ปัญหาเลขา's own minute (2026-12-14, below).
+      if (hour === 13 && minute === 10) continue;
       assert.deepEqual(scheduledPaths(CREDIT, Date.parse(`2026-12-11T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00Z`)), JOBS);
     }
   // 14:10 Bangkok.
@@ -133,4 +135,15 @@ test('every other minute of the day sends the job reminders alone', () => {
   assert.deepEqual(scheduledPaths(CREDIT, Date.parse('2026-12-11T01:35:00Z')), JOBS);
   // The :05 runs keep their jobs.
   assert.equal(scheduledPaths(CREDIT, Date.parse('2026-12-11T03:05:00Z')).includes('/api/send-push-reminders'), true);
+});
+
+// 2026-12-14: ปัญหาเลขา (owner: "อัตโนมัติมีการแจ้งเตือนว่าวันนี้พิมพ์แล้วติดปัญหา"): the day's problems go to the owner's LINE at
+// 20:10 Bangkok, in a run of its own, every day of the month; the minutes around it keep their jobs.
+test('20:10 Bangkok sends the day\'s เลขา problems alone', () => {
+  for (const date of ['2026-12-01', '2026-12-14', '2026-12-31']) {
+    assert.deepEqual(scheduledPaths(CREDIT, Date.parse(`${date}T13:10:00Z`)), ['/api/send-assistant-problems']);
+    assert.deepEqual(scheduledPaths(CREDIT, Date.parse(`${date}T13:11:00Z`)), ['/api/send-job-reminders']);
+    assert.deepEqual(scheduledPaths(CREDIT, Date.parse(`${date}T12:10:00Z`)), ['/api/send-job-reminders']);
+    assert.deepEqual(scheduledPaths(CREDIT, Date.parse(`${date}T13:15:00Z`)), ['/api/send-delivery-reminders']);
+  }
 });

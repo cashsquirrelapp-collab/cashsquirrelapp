@@ -1,3 +1,4 @@
+import type { ProblemRecord } from '../../../shared/assistantProblems.js';
 import { isPhaseOneFeatureAvailable } from '../../../shared/featureAvailability.js';
 import { renameRequest } from './rename.js';
 import { ACTIONS, ANALYSIS, DEPENDS, MONEY_GOAL, RANKING, TARGET, VERY_LONG, needsSmartModel } from './difficulty.js';
@@ -335,6 +336,10 @@ export interface RoutingRecord {
   /** The plan's brain (shared/aiBrain.ts): limited = a question held to the light model; deep = a โหมดคิดละเอียด answer to a
    *  question that only reads (Plus counts 30 a month). */
   brain?: { tier: 'free' | 'plus' | 'pro'; limited?: 'free' | 'deep_used'; deep?: true };
+  /** ปัญหาเลขา (owner, 2026-12-14; ai/problems.ts): what went wrong with this message. The one part of the routing record
+   *  with words: the person's message and the answer, personal data masked and cut short, removed after 30 days
+   *  (services/assistantProblems.ts); the kind stays for counting. */
+  problem?: ProblemRecord;
 }
 
 export function routingRecord(decision: RoutingDecision, extra: Partial<RoutingRecord> = {}): RoutingRecord {

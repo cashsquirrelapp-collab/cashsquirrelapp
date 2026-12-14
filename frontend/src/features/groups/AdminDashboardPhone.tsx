@@ -24,15 +24,16 @@ const AdminPopupBanners = lazy(() => import('./AdminPopupBanners'));
 const AdminTeamTokens = lazy(() => import('./AdminTeamTokens'));
 const AdminRegulars = lazy(() => import('./AdminRegulars'));
 const AdminLineActivity = lazy(() => import('./AdminLineActivity'));
+const AdminAssistantProblems = lazy(() => import('./AdminAssistantProblems'));
 import AdminOnboarding from './AdminOnboarding';
 import { sendLineSamplesToMe } from './lineSamples';
 
-type Page = 'payments' | 'accounts' | 'features' | 'onboarding' | 'feedback' | 'users' | 'groups' | 'activity' | 'line' | 'regulars' | 'broadcast' | 'banners' | 'team';
+type Page = 'payments' | 'accounts' | 'features' | 'onboarding' | 'feedback' | 'problems' | 'users' | 'groups' | 'activity' | 'line' | 'regulars' | 'broadcast' | 'banners' | 'team';
 /** The menu in the same groups as on computers (owner, 2026-12-08: "จัดข้อมูลหลังบ้านดีๆ ... ตรงไหนที่มันสามารถอยู่รวมกันได้ก็ให้มันอยู่"). */
 type ToolGroup = 'users' | 'money' | 'messages' | 'accounts';
 /** The owner's pages alone (owner, 2026-11-04): money, account rights and tokens, every team and its members. */
-const OWNER_PAGES: Page[] = ['payments', 'users', 'groups', 'team', 'regulars', 'banners'];
-const LINKED_PAGES: Page[] = ['feedback', 'broadcast', 'activity', 'line', 'banners'];
+const OWNER_PAGES: Page[] = ['payments', 'users', 'groups', 'team', 'regulars', 'banners', 'problems'];
+const LINKED_PAGES: Page[] = ['feedback', 'problems', 'broadcast', 'activity', 'line', 'banners'];
 type Copy = (th: string, en: string) => string;
 
 const baht = (minor: number) => formatCurrency(minor / 100);
@@ -337,6 +338,16 @@ export default function AdminDashboardPhone({
         </Suspense>
       </>
     );
+  } else if (page === 'problems' && isOwner) {
+    // ปัญหาเลขา (owner, 2026-12-14): messages เลขา got wrong, words masked; the LINE summary links here (?view=problems).
+    body = (
+      <>
+        <MobilePageHero key="problems" title={copy('ปัญหาเลขา', 'Assistant problems')} {...back} />
+        <Suspense fallback={<SkeletonBlock className="mt-3 h-48 w-full rounded-2xl" />}>
+          <AdminAssistantProblems userId={userId} language={language} mobile />
+        </Suspense>
+      </>
+    );
   } else if (page === 'team' && isOwner) {
     // The owner's tools (2026-11-04): admin rights for the team and tokens by UID.
     body = (
@@ -381,6 +392,7 @@ export default function AdminDashboardPhone({
       { key: 'regulars', group: 'users', icon: 'users', title: copy('ผู้ใช้ประจำ', 'Regulars'), sub: copy('ใครกลับมาใช้บ่อย อีเมล เป็นใคร ใช้อะไรมากที่สุด', 'Who comes back, their email, who they are, what they use'), needsData: true },
       { key: 'broadcast', group: 'messages', icon: 'bell', title: copy('ส่งข้อความถึงผู้ใช้', 'Message everyone'), sub: copy('ข้อความขึ้นบนหน้าจอทุกคน พร้อมคะแนนและคำตอบ', 'A message on everyone’s screen, with scores and answers') },
       { key: 'banners', group: 'messages', icon: 'grid', title: copy('แบนเนอร์/โฆษณา', 'Banners and ads'), sub: copy('รูปขึ้นเป็นหน้าต่างเมื่อเปิดแอปหรือเว็บไซต์', 'A picture window when the app or website opens') },
+      { key: 'problems', group: 'messages', icon: 'alert', title: copy('ปัญหาเลขา', 'Assistant problems'), sub: copy('ข้อความที่เลขาไม่เข้าใจ ไม่ได้การ์ด หรือค้าง พร้อมคัดลอกรายงานไปแก้', 'Messages เลขา missed, with a report to copy for fixing') },
       { key: 'feedback', group: 'messages', icon: 'chat', title: copy('ข้อความจากผู้ใช้', 'User feedback'), sub: feedbackWaiting ? copy(`รอตอบ ${feedbackWaiting} เรื่อง · อ่านและตอบได้ที่นี่`, `${feedbackWaiting} waiting · read and answer here`) : copy('อ่านและตอบเรื่องที่ผู้ใช้ส่งมา', 'Read and answer what users sent') },
       { key: 'team', group: 'accounts', icon: 'coins', title: copy('ทีมงานและโทเคน', 'Team and tokens'), sub: copy('ให้สิทธิ์แอดมิน · แจกโทเคนตาม UID', 'Admin rights · give tokens by UID') },
       { key: 'users', group: 'accounts', icon: 'shield', title: copy('จัดการผู้ใช้', 'Manage users'), sub: copy('สิทธิ์แอดมิน · ให้หรือยกเลิก Pro', 'Admin roles · grant or revoke Pro') },

@@ -22,6 +22,7 @@ import {
   Send,
   UsersRound,
   ClipboardList,
+  MessageSquareWarning,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -62,14 +63,15 @@ const AdminLineActivity = lazy(() => import('./AdminLineActivity'));
 const AdminBroadcast = lazy(() => import('./AdminBroadcast'));
 const AdminPopupBanners = lazy(() => import('./AdminPopupBanners'));
 const AdminTeamTokens = lazy(() => import('./AdminTeamTokens'));
+const AdminAssistantProblems = lazy(() => import('./AdminAssistantProblems'));
 
-type View = 'overview' | 'activity' | 'line' | 'regulars' | 'product' | 'revenue' | 'profit' | 'customers' | 'onboarding' | 'feedback' | 'broadcast' | 'banners' | 'operations' | 'team';
+type View = 'overview' | 'activity' | 'line' | 'regulars' | 'product' | 'revenue' | 'profit' | 'customers' | 'onboarding' | 'feedback' | 'problems' | 'broadcast' | 'banners' | 'operations' | 'team';
 /** What each level opens (owner, 2026-11-04): a team admin never sees revenue, profit and AI cost, or the overview. */
 export const viewsFor = (level: 'owner' | 'admin'): readonly View[] => level === 'owner'
-  ? ['overview', 'activity', 'line', 'regulars', 'onboarding', 'product', 'revenue', 'profit', 'feedback', 'broadcast', 'banners', 'customers', 'team', 'operations']
+  ? ['overview', 'activity', 'line', 'regulars', 'onboarding', 'product', 'revenue', 'profit', 'feedback', 'problems', 'broadcast', 'banners', 'customers', 'team', 'operations']
   : TEAM_ADMIN_VIEWS;
 /** ?view= opens a section straight away: the LINE alerts link to feedback and broadcast (owner, 2026-10-27 and 2026-11-03). */
-const LINKED_VIEWS: View[] = ['feedback', 'broadcast', 'activity', 'line', 'banners'];
+const LINKED_VIEWS: View[] = ['feedback', 'problems', 'broadcast', 'activity', 'line', 'banners'];
 /** Five groups, each with its own sections (owner, 2026-12-08: "หลังบ้านกูรู้สึกว่ามันรก ... ตรงไหนที่มันสามารถอยู่รวมกันได้
  *  ก็ให้มันอยู่"). A group shows only the sections the level opens; one with a single section has no second row. */
 type Group = 'overview' | 'users' | 'money' | 'messages' | 'accounts';
@@ -77,7 +79,7 @@ const GROUPS: { key: Group; views: View[] }[] = [
   { key: 'overview', views: ['overview'] },
   { key: 'users', views: ['activity', 'line', 'regulars', 'onboarding', 'product'] },
   { key: 'money', views: ['revenue', 'profit'] },
-  { key: 'messages', views: ['feedback', 'broadcast', 'banners'] },
+  { key: 'messages', views: ['feedback', 'problems', 'broadcast', 'banners'] },
   { key: 'accounts', views: ['customers', 'team', 'operations'] },
 ];
 const groupOf = (view: View): Group => GROUPS.find(group => group.views.includes(view))?.key ?? 'overview';
@@ -372,6 +374,8 @@ export default function AdminDashboard({ userId, level = 'owner', triggerConfirm
     { key: 'customers', label: copy('รายบัญชี', 'Customers'), icon: UsersRound },
     { key: 'onboarding', label: copy('ผู้ใช้ใหม่', 'New users'), icon: ClipboardList },
     { key: 'feedback', label: copy('ข้อความจากผู้ใช้', 'User feedback'), icon: MessageSquare },
+    // ปัญหาเลขา (owner, 2026-12-14): messages เลขา got wrong, words masked; the owner only.
+    { key: 'problems', label: copy('ปัญหาเลขา', 'Assistant problems'), icon: MessageSquareWarning },
     { key: 'broadcast', label: copy('ส่งข้อความถึงผู้ใช้', 'Message everyone'), icon: Megaphone },
     // แบนเนอร์/โฆษณา (owner, 2026-12-11): a picture window when people open the app or the website; the owner only.
     { key: 'banners', label: copy('แบนเนอร์/โฆษณา', 'Banners and ads'), icon: GalleryHorizontalEnd },
@@ -433,7 +437,7 @@ export default function AdminDashboard({ userId, level = 'owner', triggerConfirm
         <div className="flex flex-wrap items-center justify-end gap-2">
         {/* The owner's test buttons live in บัญชีและทีม › จัดการระบบ; a team admin keeps the guide here. */}
         {!isOwner && onPreviewGuide && <button type="button" className={secondary} onClick={onPreviewGuide} data-testid="admin-guide-preview"><ListChecks size={16} />{copy('ดูคู่มือเริ่มใช้ Pro', 'Replay the Pro guide')}</button>}
-        {view !== 'feedback' && view !== 'profit' && view !== 'broadcast' && view !== 'banners' && view !== 'team' && <div className="flex flex-wrap items-center gap-2">
+        {view !== 'feedback' && view !== 'problems' && view !== 'profit' && view !== 'broadcast' && view !== 'banners' && view !== 'team' && <div className="flex flex-wrap items-center gap-2">
           <select className="ui-input !w-auto" aria-label={copy('เลือกช่วงเวลา', 'Select date range')} value={range} onChange={event => setRange(Number(event.target.value) as AnalyticsRange)}>
             {([7, 30, 90] as AnalyticsRange[]).map(days => <option key={days} value={days}>{copy(`${days} วันล่าสุด`, `Last ${days} days`)}</option>)}
           </select>
@@ -464,14 +468,15 @@ export default function AdminDashboard({ userId, level = 'owner', triggerConfirm
       {(view === 'overview' || view === 'revenue') && <Suspense fallback={null}><AdminPaymentReadiness userId={userId} triggerConfirm={triggerConfirm} /></Suspense>}
       {(view === 'overview' || view === 'revenue') && <Suspense fallback={null}><AdminStripeFinance userId={userId} range={range} revision={revision} liveTick={liveTick} detailed={view === 'revenue'} onViewDetails={() => setView('revenue')} /></Suspense>}
       {view === 'feedback' && <Suspense fallback={<div className={`${surface} p-6`}><SkeletonBlock className="h-5 w-48" /><SkeletonBlock className="mt-5 h-44 w-full" /></div>}><AdminFeedbackInbox userId={userId} /></Suspense>}
+      {view === 'problems' && isOwner && <Suspense fallback={<div className={`${surface} p-6`}><SkeletonBlock className="h-5 w-48" /><SkeletonBlock className="mt-5 h-44 w-full" /></div>}><AdminAssistantProblems userId={userId} revision={revision} language={language} /></Suspense>}
       {view === 'activity' && <Suspense fallback={<div className={`${surface} p-6`}><SkeletonBlock className="h-5 w-48" /><SkeletonBlock className="mt-5 h-44 w-full" /></div>}><AdminActivity userId={userId} range={range} revision={revision} language={language} /></Suspense>}
       {view === 'line' && <Suspense fallback={<div className={`${surface} p-6`}><SkeletonBlock className="h-5 w-48" /><SkeletonBlock className="mt-5 h-44 w-full" /></div>}><AdminLineActivity userId={userId} range={range} revision={revision} language={language} /></Suspense>}
       {view === 'regulars' && isOwner && <Suspense fallback={<div className={`${surface} p-6`}><SkeletonBlock className="h-5 w-48" /><SkeletonBlock className="mt-5 h-44 w-full" /></div>}><AdminRegulars userId={userId} range={range} accounts={data?.accounts} revision={revision} language={language} /></Suspense>}
       {view === 'broadcast' && <Suspense fallback={<div className={`${surface} p-6`}><SkeletonBlock className="h-5 w-48" /><SkeletonBlock className="mt-5 h-44 w-full" /></div>}><AdminBroadcast userId={userId} triggerConfirm={triggerConfirm} language={language} onOpenFeedback={() => setView('feedback')} owner={isOwner} /></Suspense>}
       {view === 'banners' && isOwner && <Suspense fallback={<div className={`${surface} p-6`}><SkeletonBlock className="h-5 w-48" /><SkeletonBlock className="mt-5 h-44 w-full" /></div>}><AdminPopupBanners userId={userId} triggerConfirm={triggerConfirm} language={language} /></Suspense>}
       {view === 'profit' && <Suspense fallback={null}><AdminProfitLive userId={userId} accounts={data?.accounts} appDays={range} liveTick={liveTick} revision={revision} /></Suspense>}
-      {!['feedback', 'profit', 'activity', 'line', 'broadcast', 'banners', 'team'].includes(view) && error && <div role="alert" className="rounded-2xl border border-red-300/60 bg-red-50 p-4 text-sm text-red-700 dark:bg-red-950/20 dark:text-red-300">{error}</div>}
-      {!['feedback', 'profit', 'activity', 'line', 'broadcast', 'banners', 'team', 'regulars'].includes(view) && (loading && !data ? <AnalyticsSkeleton /> : data && (
+      {!['feedback', 'problems', 'profit', 'activity', 'line', 'broadcast', 'banners', 'team'].includes(view) && error && <div role="alert" className="rounded-2xl border border-red-300/60 bg-red-50 p-4 text-sm text-red-700 dark:bg-red-950/20 dark:text-red-300">{error}</div>}
+      {!['feedback', 'problems', 'profit', 'activity', 'line', 'broadcast', 'banners', 'team', 'regulars'].includes(view) && (loading && !data ? <AnalyticsSkeleton /> : data && (
         <>
           {view === 'overview' && (
             <div className="space-y-4">
@@ -563,7 +568,7 @@ export default function AdminDashboard({ userId, level = 'owner', triggerConfirm
       ))}
 
       {selectedAccount && data && <AccountDrawer account={selectedAccount} data={data} language={language} onClose={() => setSelectedAccount(null)} formatDate={formatDate} formatMoney={formatMoney} />}
-      {view !== 'feedback' && view !== 'broadcast' && view !== 'banners' && view !== 'team' && <div className="flex items-start gap-2 rounded-xl border border-brand-border/50 bg-brand-bg/50 px-4 py-3 text-[11px] leading-relaxed text-brand-muted"><Lightbulb size={14} className="mt-0.5 shrink-0 text-brand-muted" /><p>{copy('Analytics นี้แสดงเฉพาะข้อมูลเพื่อบริหารผลิตภัณฑ์และรายได้ ไม่แสดงรายละเอียดกระแสเงินสด งาน ลูกค้า หรือเอกสารทางการเงินส่วนตัวของผู้ใช้', 'This analytics workspace is limited to product and revenue operations. It does not expose users’ private cash flow, jobs, clients, or financial documents.')}</p></div>}
+      {view !== 'feedback' && view !== 'problems' && view !== 'broadcast' && view !== 'banners' && view !== 'team' && <div className="flex items-start gap-2 rounded-xl border border-brand-border/50 bg-brand-bg/50 px-4 py-3 text-[11px] leading-relaxed text-brand-muted"><Lightbulb size={14} className="mt-0.5 shrink-0 text-brand-muted" /><p>{copy('Analytics นี้แสดงเฉพาะข้อมูลเพื่อบริหารผลิตภัณฑ์และรายได้ ไม่แสดงรายละเอียดกระแสเงินสด งาน ลูกค้า หรือเอกสารทางการเงินส่วนตัวของผู้ใช้', 'This analytics workspace is limited to product and revenue operations. It does not expose users’ private cash flow, jobs, clients, or financial documents.')}</p></div>}
     </section>
   );
 }

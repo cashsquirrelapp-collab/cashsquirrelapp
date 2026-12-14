@@ -29,6 +29,7 @@ import type { PromptSlots } from './prompt.js';
 import { applyCardEdit, cardForStoredProposal, cardValue, createToolbox, EDITABLE_FIELDS, type MemoryStore, type Proposal, type ProposalStore } from './tools.js';
 import { learnedPairs, learnFromConfirmed, mergePairs, pairFromCardEdit, type CorrectionDomain, type LearnPair } from './learning.js';
 import type { KnowledgeSignal } from './signals.js';
+import { detectProblem, stuckProblem, withProblem } from './problems.js';
 import { markSlipCard, NOT_MONEY_TEXT, slipFast, SUSPICIOUS_TEXT } from './slipFast.js';
 import { krarokTokens } from './cost.js';
 import { ProviderError, isTextFile, turnFiles, type AssistantCard, type ChatFile, type ChatTurn, type Provider, type ProviderName } from './types.js';
@@ -703,6 +704,8 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     // (cost_usd), so the daily cap and the reports count them.
     let failed: ReturnType<typeof failedRouting> | undefined;
     try { failed = { ...failedRouting(input, config, error, Date.now() - started), channel }; } catch { failed = undefined; }
+    // ปัญหาเลขา (ai/problems.ts): no answer, kept with the person's words masked, on the same routing write.
+    if (failed) failed = withProblem(failed, stuckProblem(input.text, turnFiles(input).length, failed.error));
     await db.settle({ userId, requestId, tokens: 0, costUsd: failed?.cost?.actual_usd ?? 0, model: null, route: null, promptVersion: null, release: true }).catch(() => undefined);
     // A read that broke on our side gives its bills and files back (owner, 2026-12-04): the month's count goes back to before.
     if (readsBefore) await db.saveFileReads?.(userId, readsBefore).catch(() => console.error('ai: file reads not given back'));
@@ -823,11 +826,19 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   // The bookkeeping after the charge goes together (one wait, not four), so the answer reaches the user sooner; each
   // one is best effort and never blocks or fails the answer.
   const bookkeeping: Promise<unknown>[] = [];
-  if (reply.routing) {
+  // ปัญหาเลขา (owner, 2026-12-14; ai/problems.ts): the finished answer read by rules; a message that went wrong rides the
+  // same routing write with its words masked. Never charged, never blocks.
+  let problem: ReturnType<typeof detectProblem> = null;
+  try {
+    problem = detectProblem({ text: input.text, history: input.history, files: turnFiles(input).length, reply: { text: reply.text, cards: reply.cards },
+      routing: reply.routing, signals: reply.signals });
+  } catch { console.error('ai: the answer could not be checked for problems'); }
+  const routing = reply.routing ?? (problem ? routingRecord(decideRoute({ text: input.text }, config.routingPolicy ?? 'v2'), { tier: 'direct', reason: 'unrouted', outcome: 'direct' }) : undefined);
+  if (routing) {
     const overrun = Math.max(0, wanted - charged) * config.tokenUsd;
-    const cost = reply.routing.cost ? { ...reply.routing.cost, quota_overrun_usd: Number(overrun.toFixed(6)) } : undefined;
-    bookkeeping.push(db.saveRouting?.(userId, requestId, { ...reply.routing, channel, ...(cost ? { cost } : {}) })?.catch(() => undefined) ?? Promise.resolve());
-    if (reply.routing.billing?.length) bookkeeping.push(deps.onBillingIssue?.(reply.routing.billing)?.catch(() => undefined) ?? Promise.resolve());
+    const cost = routing.cost ? { ...routing.cost, quota_overrun_usd: Number(overrun.toFixed(6)) } : undefined;
+    bookkeeping.push(db.saveRouting?.(userId, requestId, withProblem({ ...routing, channel, ...(cost ? { cost } : {}) }, problem))?.catch(() => undefined) ?? Promise.resolve());
+    if (routing.billing?.length) bookkeeping.push(deps.onBillingIssue?.(routing.billing)?.catch(() => undefined) ?? Promise.resolve());
   }
   // The memories this answer used stay fresh (unused ones expire after 12 months); a failure here costs nothing.
   const used = (selected?.rows ?? []).map(row => row.id).filter(id => /^[0-9a-f-]{36}$/.test(id));

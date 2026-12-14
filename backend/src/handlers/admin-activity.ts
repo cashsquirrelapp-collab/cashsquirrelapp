@@ -13,6 +13,8 @@ import { planStatusOf } from './admin-analytics.js';
 import { personOf, signupFeed } from '../services/signupFeed.js';
 import { fillLinePictures, lineCensus, type PictureUser } from '../services/linePictures.js';
 import { lineKeyOf } from '../services/lineActivity.js';
+import { loadProblemReport } from '../services/assistantProblems.js';
+import { PROBLEM_DAYS } from '../../../shared/assistantProblems.js';
 import { LINE_ACTIVITY_KEEP_DAYS, LINE_ACTIVITY_PREFIX, LINE_SEEN_PREFIX, LINE_SPARK_DAYS, summarizeLineActivity } from '../../../shared/lineActivity.js';
 
 // The admin page's ผู้ใช้งาน view (owner, 2026-11-03): for every account, when it was last active, how long it has been
@@ -114,6 +116,17 @@ export default withGuard(async (req, res) => {
     await rateLimit('admin-signups', user.id, 20, 60);
     res.setHeader('Cache-Control', 'private, no-store');
     res.json(await signupFeed(undefined, undefined, withEmail));
+    return;
+  }
+  // GET ?problems=1&days=1|7|30: ปัญหาเลขา (owner, 2026-12-14; services/assistantProblems.ts): what went wrong in people's
+  // messages to เลขา, words masked. The owner only, like ผู้ใช้ประจำ.
+  if (req.query.problems !== undefined) {
+    if (level !== 'owner') throw new HttpError(403, 'เฉพาะผู้ดูแลระบบเท่านั้น');
+    await rateLimit('admin-problems', user.id, 20, 60);
+    const days = Number(req.query.days ?? 7);
+    if (!(PROBLEM_DAYS as readonly number[]).includes(days)) throw new HttpError(400, 'ช่วงเวลาไม่ถูกต้อง');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json(await loadProblemReport(getSupabaseAdmin(), { days, withNames: true }));
     return;
   }
   // GET ?line=1: who uses กระรอก in LINE, and how much (owner, 2026-12-08). No money here either.

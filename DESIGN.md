@@ -775,6 +775,17 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
   page has loaded, as its own download. Never on sign-in, the client page /q/ or LINE forms. The cookie banner steps
   aside while it is open.
 
+### Admin: ปัญหาเลขา (owner, 2026-12-14: "แจ้งเตือนว่าวันนี้พิมพ์แล้วติดปัญหา ไม่เข้าใจ ไม่ได้การ์ด ไม่ได้ตามที่สั่ง ไม่ได้ดั่งใจ")
+- The owner only (masked words of people's messages): a tab after ข้อความจากผู้ใช้ in ข้อความ on computers and iPads, a tool in
+  ข้อความ on the phone admin page; the daily LINE summary (20:10, only when there were problems) links to ?view=problems.
+  Team admins never see it and the server refuses them (admin-activity ?problems=1).
+- `groups/AdminAssistantProblems.tsx`: four tiles (problems with their share of the answers, accounts, no answer, the
+  person said wrong or unhappy); 24 ชม. / 7 วัน / 30 วัน chips; a chip per kind with its count; คัดลอกรายงาน (the list shown,
+  as plain text without names or account ids); newest first, each row the kind as a chip with its words (dot: rust = no
+  answer or a false "done", caramel = missed, orange = the person's reaction), time, LINE or แอป, the account, then the
+  exchange: ก่อนหน้า (the message a correction is about) on a faint panel, ผู้ใช้ and เลขา (orange label) lines that wrap.
+  Phones: the same as cards. The footer says what is masked and that the words go after 30 days.
+
 ### Admin: ผู้ใช้ประจำ (owner, 2026-11-10: "ดูได้หน่อยว่าใครแม่งกลับมาใช้ซ้ำบ่อยเป็นอีเมลอะไรชื่ออะไร ... เผื่อแบบบางทีกูส่งข้อมูลส่งอีเมลไปทางอีเมลของคนคนนั้นได้ จะได้เห็นตัวตนด้วยว่าเขาใช้เขาเป็นคนประเภทไหนใช้อะไรมากที่สุด")
 
 - The owner only (emails): a tab after ผู้ใช้งาน on computers and iPads, a tool on the phone admin page. Team admins never

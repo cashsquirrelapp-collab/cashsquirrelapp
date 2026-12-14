@@ -157,3 +157,47 @@
 .aline-daily-col i { display: block; width: 100%; border-radius: 4px 4px 0 0; background: var(--aact-on); }
 .aline-daily-col:hover i { background: #C24A16; }
 .aline-daily-axis { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 11px; line-height: 1.45; color: var(--muted); }
+
+/* ปัญหาเลขา (owner, 2026-12-14; AdminAssistantProblems.tsx). The kind is a chip with its words; the dot says how serious:
+   rust = no answer or a false "done", caramel = missed (no card, not understood, could not), orange = the person's
+   reaction. Text flows and wraps; nothing is placed over anything else. */
+.aprob-kind { display: inline-flex; max-width: 100%; align-items: center; gap: 6px; border-radius: 999px; background: var(--faint); padding: 3px 10px 3px 8px; font-size: 12px; font-weight: 500; line-height: 1.45; color: var(--text); }
+.aprob-kind i { width: 7px; height: 7px; flex-shrink: 0; border-radius: 50%; }
+.aprob-kind.is-serious i { background: #A63F1B; }
+.aprob-kind.is-missed i { background: #C17817; }
+.aprob-kind.is-reaction i { background: #E65F2B; }
+.dark .aprob-kind.is-serious i { background: #FA7E52; }
+.dark .aprob-kind.is-missed i { background: #F2B76B; }
+.dark .aprob-kind.is-reaction i { background: #F07440; }
+.aprob-copy { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.aprob-rows > .aprob-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px 20px; border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+.aprob-rows > .aprob-row:first-child { border-top: 0; }
+@media (min-width: 900px) { .aprob-rows > .aprob-row { grid-template-columns: 210px minmax(0, 1fr); gap: 20px; } }
+.aprob-side { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: 6px; }
+.aprob-when { font-size: 12px; line-height: 1.5; color: var(--muted); font-variant-numeric: tabular-nums; }
+.aprob-also { font-size: 11px; line-height: 1.5; color: var(--muted); }
+.aprob-person { display: flex; max-width: 100%; min-width: 0; flex-direction: column; font-size: 12.5px; line-height: 1.45; color: var(--text); }
+.aprob-person > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aprob-person > small { font-size: 11px; color: var(--muted); }
+.aprob-exchange { display: flex; min-width: 0; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.6; color: var(--text); }
+.aprob-line { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; overflow-wrap: anywhere; }
+.aprob-line > b, .aprob-before p > b { font-weight: 600; }
+.aprob-line.is-assistant > b { color: #C24A16; }
+.dark .aprob-line.is-assistant > b { color: #FFA473; }
+.aprob-line.is-missing { display: flex; flex-direction: column; gap: 2px; color: var(--text); }
+.aprob-line.is-missing > small { font-size: 11px; color: var(--muted); }
+.aprob-before { display: flex; flex-direction: column; gap: 2px; border-radius: 12px; background: var(--faint); padding: 8px 12px; font-size: 12px; line-height: 1.55; color: var(--muted); }
+.aprob-before-label { font-size: 11px; font-weight: 600; }
+.aprob-before p { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; overflow-wrap: anywhere; }
+.aprob-meta { font-size: 11px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
+/* Phones: the same as cards. */
+.aprob.is-mobile .aprob-tools { display: flex; justify-content: flex-end; margin-top: 12px; }
+.aprob.is-mobile .aprob-copy { min-height: 36px; border: 1px solid var(--ksm-border, var(--border)); border-radius: 999px; background: var(--ksm-surface, var(--white)); padding: 6px 14px; font-size: 13px; line-height: 1.5; color: var(--ksm-text, var(--text)); cursor: pointer; }
+.aprob.is-mobile .aprob-copy:disabled { cursor: not-allowed; opacity: .5; }
+.aprob-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.aprob-card { display: flex; flex-direction: column; gap: 8px; padding: 14px; }
+.aprob-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.aprob-card-head > small { font-size: 11px; color: var(--ksm-secondary, var(--muted)); font-variant-numeric: tabular-nums; }
+.aprob.is-mobile .aprob-person { flex-direction: row; gap: 4px; font-size: 12px; color: var(--ksm-secondary, var(--muted)); }
+.aprob.is-mobile .aprob-exchange { font-size: 13.5px; }
+.aprob.is-mobile .aprob-line { grid-template-columns: 40px minmax(0, 1fr); }

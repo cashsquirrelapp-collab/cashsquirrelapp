@@ -1,3 +1,4 @@
+import type { ProblemDays, ProblemReport } from '../../../shared/assistantProblems';
 import type { AdminBroadcastResponse, BroadcastNotice } from '../../../shared/broadcast';
 import type { AdminActivitySummary } from '../../../shared/userActivity';
 import type { SignupFeed } from '../../../shared/signupFeed';
@@ -57,5 +58,9 @@ export const adminActivityApi = {
   /** ผู้ใช้ LINE: who uses กระรอก in LINE, how much and what they send (counts only, never the words). */
   line(account: string, range: AnalyticsRange, signal?: AbortSignal) {
     return apiJson<LineActivitySummary>(`/api/admin-activity?line=1&range=${range}`, { signal, headers: { 'X-Account-ID': account } });
+  },
+  /** ปัญหาเลขา, the owner only: what went wrong in people's messages to เลขา, words masked (shared/assistantProblems.ts). */
+  problems(account: string, days: ProblemDays, signal?: AbortSignal) {
+    return apiJson<ProblemReport>(`/api/admin-activity?problems=1&days=${days}`, { signal, headers: { 'X-Account-ID': account } });
   },
 };

@@ -35,10 +35,14 @@
 // เตือนงานตามวันและเวลา at any minute (owner, 2026-12-11: "แจ้งเตือน 2:10"; handlers/send-job-reminders.ts): the same trigger
 // runs every minute since. A minute with nothing else to do sends the job reminders alone; the quarter hours send them
 // with the delivery reminders; a minute whose run has other jobs leaves them to the next minute.
+// ปัญหาเลขา (owner, 2026-12-14; handlers/send-assistant-problems.ts): 20:10 Bangkok every day, a minute of its own on the same
+// trigger: the last 24 hours of เลขา's problems to the owner's LINE, when there were any.
 export const EVERY_MINUTE = '* * * * *';
 export const CRONS = ['0 1 * * *', EVERY_MINUTE, '0 1-10 1-3 * *', '2 1-10 1-3 * *', '0 2 * * *'] as const;
 const MONTHLY_DAYS = 3;
 const JOB_REMINDERS = ['/api/send-job-reminders'];
+/** 20:10 Bangkok: ปัญหาเลขา's daily message (handlers/send-assistant-problems.ts). */
+export const PROBLEMS_HOUR_UTC = 13;
 
 export function scheduledPaths(cron: string, scheduledTime: number): string[] {
   // Use the event's intended time, not execution time: delayed events must still make the same decision. Between 01:00
@@ -51,6 +55,9 @@ export function scheduledPaths(cron: string, scheduledTime: number): string[] {
       const hour = scheduledAt.getUTCHours(), fivePast = scheduledAt.getUTCMinutes() === 5, monthStart = scheduledAt.getUTCDate() <= MONTHLY_DAYS;
       const minute = scheduledAt.getUTCMinutes();
       if (minute % 15 === 0) return ['/api/send-delivery-reminders'];
+      // ปัญหาเลขา (owner, 2026-12-14): the day's problems to the owner's LINE at 20:10 Bangkok, in a run of its own (that
+      // minute's job reminders go a minute later, as on every minute with other work).
+      if (hour === PROBLEMS_HOUR_UTC && minute === 10) return ['/api/send-assistant-problems'];
       // The other minutes did not run before: only the job reminders' (and :05, :20, :35, :50 when they have nothing).
       if (![5, 20, 35, 50].includes(minute) || hour < 1 || hour > 10) return JOB_REMINDERS;
       // The 50 ทวิ reminder's run keeps its invocation to itself and the jobs named with it.

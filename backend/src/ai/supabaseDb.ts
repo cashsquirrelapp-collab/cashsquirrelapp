@@ -237,8 +237,9 @@ export const supabaseAssistantDb: AssistantDb = {
     dbError(error);
   },
   async saveRouting(userId, requestId, routing) {
-    // Routing V2: codes, model names, counts, tool names and card ids only. Before the migration adds the column this
-    // fails and the service ignores it; the charge was already settled.
+    // Routing V2: codes, model names, counts, tool names and card ids only, and for a message that went wrong its
+    // masked words (routing.problem, removed after 30 days: services/assistantProblems.ts). Before the migration adds the
+    // column this fails and the service ignores it; the charge was already settled.
     const { error } = await getSupabaseAdmin().from('cashflow_ai_usage').update({ routing }).eq('request_id', requestId).eq('user_id', userId);
     if (error) throw new Error('routing_log_unavailable');
   },
