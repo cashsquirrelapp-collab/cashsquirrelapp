@@ -2,7 +2,7 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { inflateSync } from 'node:zlib';
 import jsQR from 'jsqr';
-import { lineQrMessages, openQr, parseLineQrRequest, sealQr, QR_MAX_AMOUNT } from '../backend/src/services/lineQr';
+import { parseQrFollowUp, lineQrMessages, openQr, parseLineQrRequest, sealQr, QR_MAX_AMOUNT } from '../backend/src/services/lineQr';
 import { qrAmountText, qrPicturePng } from '../backend/src/services/qrPicture';
 import { handleAssistantMessage, type LineAssistantDependencies, type UserRow } from '../backend/src/services/lineAssistant';
 import { BANK_QR_ON, bankQrProblem, bankQrTarget, maskedPromptPay, promptPayOf, promptPayPayload, promptPayProblem, readPromptPay } from '../shared/promptPay';
@@ -189,4 +189,31 @@ test('in the LINE routing: before the AI, with no model and the profile read on 
   assert.deepEqual(owner, [], 'no AI, no invoice link');
   assert.equal(sent[0].type, 'image');
   assert.match(sent[1].text, /^QR งาน ORN Thngthai ยอด ฿1,500 ครับ/);
+  // Right after a QR, "บอกว่าขอ 2000 บาท" is the new QR, never the AI.
+  user.notif_settings = { chatHistory: [{ role: 'user', text: 'ขอคิวอาร์ 3000 บาท' }, { role: 'assistant', text: 'QR ยอด ฿3,000 ครับ ส่งต่อให้ลูกค้าได้เลย' }], chatHistoryUpdatedAt: new Date().toISOString() } as any;
+  const again: string[] = [];
+  const next = await handleAssistantMessage('Uline', 'บอกว่าขอ 2000 บาท', 'op-qr-4', { ...deps, async assistantAnswer() { again.push('ai'); return { messages: [{ type: 'text', text: 'ai' }], text: 'ai' }; } }) as any;
+  const nextMessages = Array.isArray(next) ? next : next.messages ?? [next];
+  assert.deepEqual(again, []);
+  assert.equal(nextMessages[0].type, 'image');
+  assert.equal(nextMessages[1].text, 'QR ยอด ฿2,000 ครับ ส่งต่อให้ลูกค้าได้เลย');
+});
+
+// The owner's screenshot (2026-12-14): "ขอคิวอาร์ 3000 บาท" sent a QR, then "ขอยอดคิวอาร์ 2000 บาท" and "บอกว่าขอ 2000 บาท" went
+// to the AI, which said a QR was sent and sent none.
+test('"ขอยอดคิวอาร์ 2000" asks, and a new amount right after a QR makes the new QR', () => {
+  assert.deepEqual(parseLineQrRequest('ขอยอดคิวอาร์ 2000 บาท'), { amount: 2000 });
+  assert.deepEqual(parseLineQrRequest('ขออีกอัน QR 2000'), { amount: 2000 });
+  assert.deepEqual(parseLineQrRequest('แก้เป็น QR 2,500'), { amount: 2500 });
+  assert.equal(parseLineQrRequest('แก้ QR ไม่ได้'), null);
+  const sent = 'QR ยอด ฿3,000 ครับ ส่งต่อให้ลูกค้าได้เลย';
+  assert.deepEqual(parseQrFollowUp('บอกว่าขอ 2000 บาท', sent), { amount: 2000 });
+  assert.deepEqual(parseQrFollowUp('2000 บาท', sent), { amount: 2000 });
+  assert.deepEqual(parseQrFollowUp('เอา 2,000 ครับ', sent), { amount: 2000 });
+  assert.deepEqual(parseQrFollowUp('ไม่ใช่ แก้เป็น 2000', sent), { amount: 2000 });
+  assert.deepEqual(parseQrFollowUp('2000', 'QR งาน ORN Thngthai ยอด ฿1,500 ครับ ส่งต่อให้ลูกค้าได้เลย'), { amount: 2000 });
+  assert.equal(parseQrFollowUp('กะเพรา 50 บาท', sent), null, 'an expense stays an expense');
+  assert.equal(parseQrFollowUp('2000 บาท', 'บันทึกรายจ่ายแล้วครับ'), null, 'only right after a QR');
+  assert.equal(parseQrFollowUp('2000 บาท', undefined), null);
+  assert.equal(parseQrFollowUp('ทำไมยอด 2000', sent), null);
 });

@@ -344,7 +344,9 @@ test('prompt: without the accounting slot the prompt is byte-identical to the ap
   // its time unless the user says otherwise; both prompts recaptured.
   // secretary-v68 (owner, 2026-12-12: a student's school work asked its price three times, then refused at 0 บาท): a dated
   // thing with no pay is an appointment, never asked a price or client; no time means 10:00; saved at once; both recaptured.
-  const v30 = ['bf56648c96fa77c4ef4acd6f954e06b986c8f9715397d21d9ad8d70494317d16', '39777a0e22fa33b3e17996a5a3823af455f6a2dba22efe12e0239f6c65874ef1'];
+  // secretary-v69 (owner, 2026-12-14, a screenshot: "ขอยอดคิวอาร์ 2000" answered "จัดไปจ้า QR …" with no QR): เลขา never says a
+  // payment QR was made; it points to "ขอ QR <ยอด>", which LINE's rules answer with the picture. Both recaptured.
+  const v30 = ['00ce04a79d181f6833e5809e2412bf3b172811ba12608a1c73e071955858fea7', '83ff73e6018de842ca4fcbe857e428886e9d48e699c4e3693fde6d92a088d869'];
   slots.forEach((slot, index) => assert.equal(createHash('sha256').update(buildSystemPrompt(slot)).digest('hex'), v30[index]));
   const withAccounting = buildSystemPrompt({ ...slots[0], accounting: 'REF' });
   assert.match(withAccounting, /ACCOUNTING REFERENCE \(selected for this message; general information with sources, not a ruling\)\n\nREF\n\nACCOUNT CONTEXT/);

@@ -4,7 +4,7 @@ import type { Route } from './types.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v68';
+export const PROMPT_VERSION = 'secretary-v69';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -323,6 +323,8 @@ ACTIONS
 - A question about the user's own document (a client's quotation, a number, "ล่าสุด", "ตรวจใบแจ้งหนี้ให้หน่อย"): call
   search_documents and let its cards show them, even when the words sound like "where is" (อยู่ตรงไหน). Explain
   the เอกสาร menu only for a general how-to question. If several match, show the newest and ask which one.
+- A payment QR (ขอ QR, คิวอาร์ ยอด …): you cannot make one; LINE's own rules send the picture. Never say a QR was made or
+  sent. Say in one line to type ขอ QR and the amount, e.g. "ขอ QR 2,000".
 - A link for the client (ลิงก์ใบเสนอราคา, ส่งลิงก์ให้ลูกค้า, ลิงก์ให้ลูกค้าเซ็น): call search_documents with client_link true,
   query narrowed to the document this chat is about; the link card shows the link. Never say a link cannot be sent.
 - Whether the client signed or acknowledged a document (เซ็นยัง, ยืนยันยัง, รับทราบยัง): call search_documents and say its

@@ -18,7 +18,7 @@ import type { Expense, Goal } from '../../../shared/types.js';
 import type { LineMessage } from './line.js';
 import { appOrigin } from '../config/env.js';
 import { parseLineJobRequest, parseLineQuickDraft } from './lineQuickDraft.js';
-import { lineQrMessages, loadQrProfile, parseLineQrRequest } from './lineQr.js';
+import { lineQrMessages, loadQrProfile, parseLineQrRequest, parseQrFollowUp } from './lineQr.js';
 import { ownCategories } from '../../../shared/expenseCategory.js';
 import { getLineAiPolicy, compactLineAiContext } from './lineAiPolicy.js';
 import { listVaultFiles } from './vault.js';
@@ -1860,7 +1860,8 @@ async function handleAssistantMessageInner(
     return { type: 'text', text: hello };
   }
   // "ขอ QR 5,000" (owner, 2026-12-14): the payment QR of the business profile with that amount, at once, by rules alone.
-  const qrRequest = !pendingDraft?.asking && !pendingExpenseDraft?.asking ? parseLineQrRequest(trimmed, user.jobs ?? []) : null;
+  const lastReply = [...(recentHistory ?? [])].reverse().find(entry => entry.role !== 'user')?.text;
+  const qrRequest = !pendingDraft?.asking && !pendingExpenseDraft?.asking ? parseLineQrRequest(trimmed, user.jobs ?? []) ?? parseQrFollowUp(trimmed, lastReply) : null;
   if (qrRequest) {
     try {
       const reply = await lineQrMessages(await (dependencies.loadQrProfile ?? loadQrProfile)(user.user_id), qrRequest);

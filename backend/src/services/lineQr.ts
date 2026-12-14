@@ -18,7 +18,8 @@ export const QR_MAX_AMOUNT = 9_999_999.99;
 const QR_WORD = '(?:qr|คิว\\s*อา(?:ร์)?)(?:\\s*(?:code|โค้ด|โค๊ด))?';
 const QR = new RegExp(QR_WORD, 'iu');
 /** What comes right before the QR word when it is asked for ("ขอ QR", "ทำคิวอาร์"); "สแกน QR" is not a request. */
-const ASK = /(?:^|\s|ช่วย|รบกวน)(?:ขอ|ทำ|สร้าง|ออก|ส่ง|เอา)\s*$/u;
+// "ขอยอดคิวอาร์ 2000" asks too (owner, 2026-12-14, a screenshot: it went to the AI, which said a QR was sent and none was).
+const ASK = /(?:^|\s|ช่วย|รบกวน)(?:ขอ|ทำ|สร้าง|ออก|ส่ง|เอา|แก้|เปลี่ยน)(?:\s*(?:ยอด(?:เงิน)?|อีก|อัน|ใหม่|รูป|ภาพ|เป็น))*\s*$/u;
 /** A document is asked for: the document's own flow puts the QR on it. */
 const DOCUMENT = /ใบ\s*(?:แจ้งหนี้|เสนอราคา|เสร็จ|กำกับ|วางบิล|ส่งของ)|invoice|quotation|receipt/iu;
 /** A question about QR, or a problem with one, is for the rest of เลขา. */
@@ -85,6 +86,23 @@ const removeWords = (text: string, words: string) => {
   }
   return from < 0 ? text : `${text.slice(0, from)} ${text.slice(to)}`;
 };
+
+/** Words around a new amount right after a QR was sent: "บอกว่าขอ 2000 บาท", "เอา 2,000", "แก้เป็น 2000", "2000 บาท". */
+const AGAIN_WORDS = /(?:บอกว่า|ขอ|เอา|ทำ|แก้|เปลี่ยน|เป็น|ยอด(?:เงิน)?|อีก|อัน|ใหม่|ให้|หน่อย|ที|ด้วย|เลย|นะ|ครับ|คับ|ค่ะ|คะ|จ้า|สิ|ซิ|บาท|thb|ไม่ใช่|ผิด|แทน|qr|คิว\s*อา(?:ร์)?)/giu;
+
+/** A new amount for the QR just sent (owner, 2026-12-14: "ขอคิวอาร์ 2000 บาทต่อจาก 3000 มันก็ไม่ทำให้"): only when เลขา's
+ * last message was a QR and this message is an amount with nothing else but those words. */
+export function parseQrFollowUp(input: string, lastReply: string | undefined): QrAsk | null {
+  if (typeof input !== 'string' || input.length > 60 || !lastReply || !/^QR (?:งาน |ยอด |รับเงินครับ|[^\n]* รวม \d+ งาน )/u.test(lastReply)) return null;
+  const text = thaiDigits(input.normalize('NFC')).replace(/\s+/g, ' ').trim();
+  if (DOCUMENT.test(text) || QUESTION.test(text)) return null;
+  const typed = AMOUNT.exec(text);
+  if (!typed) return null;
+  const left = (text.slice(0, typed.index) + ' ' + text.slice(typed.index + typed[0].length)).replace(AGAIN_WORDS, ' ').replace(/[\s.,!?ๆ~:;"“”'‘’()-]+/g, ' ').trim();
+  if (left) return null;
+  const amount = (Number(typed[1].replace(/,/g, '')) + (typed[2] ? Number(`0.${typed[2]}`) : 0)) * (typed[3] ? TIMES[typed[3]] : 1);
+  return Number.isFinite(amount) && amount > 0 ? { amount: Math.round(amount * 100) / 100 } : null;
+}
 
 /** A request for a payment QR: the amount typed, else what the named job still has to come in, else none (the client
  * types it). Null when the message is not one: a question about QR, a complaint, or a document that should carry it. */
