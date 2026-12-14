@@ -437,6 +437,44 @@ for (const width of [390, 320]) {
   });
 }
 
+// หน้าแรก (owner, 2026-12-15, design 2): its menu keeps what การเงิน does not have, every icon is the one CI orange
+// ("ไปในทางทิศทางเดียวกันกับ CI"), and the rust bar keeps its rounded bottom while the page slides under it
+// ("ไม่อยากให้มันมีขอบตัด ... หดลง ... เป็นสี่เหลี่ยมโค้ง").
+for (const width of [390, 320]) {
+  test(`${width}px phone: หน้าแรก has the document buttons in CI orange under a rounded rust bar`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await open(page, 1);
+    await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('button', { name: 'หน้าแรก', exact: true }).click();
+    const start = page.locator('.ksm-start');
+    const menu = start.getByRole('navigation', { name: 'เมนู', exact: true });
+    await expect(menu.getByRole('button')).toHaveText(['เอกสาร', '50 ทวิ', 'คลังเอกสาร', 'ทั้งหมด']);
+    const tops = await menu.getByRole('button').evaluateAll(buttons => buttons.map(button => Math.round(button.getBoundingClientRect().top)));
+    expect(new Set(tops).size).toBe(1);
+    const iconColours = await start.locator('.ksm-start-disc, .ksm-start-money-icon, .ksm-start-add.is-out .ksm-start-add-icon')
+      .evaluateAll(nodes => [...new Set(nodes.map(node => getComputedStyle(node).color))]);
+    // One colour, the CI orange of the theme on show (#E65F2B light, #FFA473 dark).
+    expect(iconColours).toHaveLength(1);
+    expect(['rgb(230, 95, 43)', 'rgb(255, 164, 115)']).toContain(iconColours[0]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await textOverlapIssues(page)).toEqual([]);
+
+    const header = page.locator('.ksm-header.has-ask');
+    const radius = () => header.evaluate(node => getComputedStyle(node).borderBottomLeftRadius);
+    expect(await radius()).toBe('30px');
+    await page.evaluate(() => { (document.querySelector('#main-content') as HTMLElement).scrollTop = 400; });
+    await expect.poll(async () => {
+      const bar = (await header.boundingBox())!;
+      const banner = (await start.locator('.ksm-banners').boundingBox())!;
+      return banner.y < bar.y + bar.height;
+    }).toBe(true);
+    expect(await radius()).toBe('30px');
+    await page.evaluate(() => { (document.querySelector('#main-content') as HTMLElement).scrollTop = 0; });
+
+    await menu.getByRole('button', { name: 'คลังเอกสาร', exact: true }).click();
+    await expect(page.locator('.ksm-start')).toHaveCount(0);
+  });
+}
+
 test('320px phone: the calendar box keeps every digit of hundreds of millions', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
   await open(page, 10_000);

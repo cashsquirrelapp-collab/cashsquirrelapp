@@ -1019,12 +1019,12 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .ksm-start-add.is-in .ksm-start-add-icon { background: rgba(255, 255, 255, 0.22); }
 .ksm-start-add.is-in small { color: rgba(255, 255, 255, 0.88); }
 .ksm-start-add.is-out { border: 1px solid var(--ksm-border); background: var(--ksm-surface); color: var(--ksm-text); }
-.ksm-start-add.is-out .ksm-start-add-icon { background: var(--ksm-error-soft); color: var(--ksm-error); }
+.ksm-start-add.is-out .ksm-start-add-icon { background: var(--ksm-muted); color: var(--ksm-accent); }
 .ksm-start-add.is-out small { color: var(--ksm-secondary); }
 
 .ksm-start-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 4px; }
 .ksm-start-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; color: var(--ksm-text); cursor: pointer; }
-.ksm-start-disc { position: relative; display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; background: var(--ksm-muted); transition: transform 0.14s ease-out; }
+.ksm-start-disc { position: relative; display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; background: var(--ksm-muted); color: var(--ksm-accent); transition: transform 0.14s ease-out; }
 .ksm-start-tile:active .ksm-start-disc { transform: scale(0.93); }
 .ksm-start-disc img { width: 50px; height: 50px; object-fit: contain; }
 .ksm-start-disc i { position: absolute; top: -4px; right: -8px; min-width: 21px; padding: 0 6px; border: 2px solid var(--ksm-page); border-radius: 999px; font-size: 10.5px; font-style: normal; font-weight: 600; line-height: 1.55; color: #FFFFFF; text-align: center; }
@@ -1044,7 +1044,12 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
    further down and the banner sits across its rounded edge, half on the rust and half on the page ("หย่อนลงมาอีก ... แบนเนอร์
    ขึ้นไปอีก ... เหลื่อมๆกัน"); the lower part is drawn in the page so it scrolls with the banner. Same 30px edge as every page. */
 .ksm-header.is-hero.has-ask { border-radius: 0 0 30px 30px; padding-bottom: 6px; }
-body:has(.ksm-header.has-ask):has(.ksm-banners) .ksm-header.has-ask { border-radius: 0; }
+/* The rust frame stretches and shrinks with the page (owner, 2026-12-15: "ไม่อยากให้มันมีขอบตัด ... ยืดหดได้ ... หดลง
+   ... เป็นสี่เหลี่ยมโค้ง"). The bar keeps its rounded bottom at all times and the page scrolls on under its lower 32px: at
+   the top the rust behind the banner fills the bar's corners, so the two read as one frame; scrolling up, that rust rises
+   into the bar and the banner slides under its rounded edge, so no straight cut line ever shows. */
+.ksm-header.is-hero.has-ask { z-index: 3; margin-bottom: -32px; }
+body:has(.ksm-header.has-ask) .ksm-start { padding-top: 32px; }
 body:has(.ksm-header.has-ask) .ksm-banners::before { bottom: 48%; border-radius: 0 0 30px 30px; background: var(--ksm-hero); }
 
 .ksm-ask-wrap { position: relative; margin: 34px 0 12px; }
@@ -1117,8 +1122,8 @@ body:has(.ksm-header.has-ask) .ksm-banners::before { bottom: 48%; border-radius:
 .ksm-start-label { max-width: 100%; font-size: 12.5px; font-weight: 500; line-height: 1.5; text-align: center; overflow-wrap: anywhere; }
 
 .ksm-start-money { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; margin-top: 18px; padding: 9px 12px; border: 1px solid var(--ksm-border); border-radius: 16px; background: var(--ksm-surface); color: var(--ksm-text); text-align: left; cursor: pointer; }
-.ksm-start-money-icon { display: grid; place-items: center; flex: 0 0 42px; width: 42px; height: 42px; border-radius: 50%; background: var(--ksm-muted); color: #12804F; }
-.dark .ksm-start-money-icon { color: #3CC287; }
+/* Icons in the one CI orange like the menu (owner, 2026-12-15); the amount itself stays green, it is money in. */
+.ksm-start-money-icon { display: grid; place-items: center; flex: 0 0 42px; width: 42px; height: 42px; border-radius: 50%; background: var(--ksm-muted); color: var(--ksm-accent); }
 .ksm-start-money small { display: block; font-size: 11.5px; line-height: 1.5; color: var(--ksm-secondary); }
 .ksm-start-money b { display: block; font-size: 17px; font-weight: 600; line-height: 1.4; color: var(--ksm-success); font-variant-numeric: tabular-nums; }
 .ksm-start-money-link { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; font-size: 12.5px; font-weight: 600; color: var(--ksm-accent-text); }
@@ -1197,3 +1202,4 @@ html.ksm-app-locked, html.ksm-app-locked body { height: 100%; overflow: hidden; 
 .ksf-icons { margin-top: 18px; }
 .ksf-icons.is-look-3 { padding: 16px 4px 14px; border: 1px solid var(--ksm-border); border-radius: 20px; background: var(--ksm-surface); }
 .ksf-icon-amount { margin-top: -3px; font-size: 12px; font-weight: 600; line-height: 1.4; color: var(--ksm-secondary); font-variant-numeric: tabular-nums; }
+

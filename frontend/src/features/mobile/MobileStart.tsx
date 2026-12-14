@@ -20,7 +20,7 @@ export type StartBanner = {
   picture?: { phone: string; desk: string };
   onOpen: () => void;
 };
-export type StartGlyph = 'wallet' | 'expense' | 'document' | 'report' | 'tax' | 'certificate' | 'all';
+export type StartGlyph = 'wallet' | 'expense' | 'document' | 'report' | 'tax' | 'certificate' | 'vault' | 'all';
 export type StartTile = {
   key: string; label: string; onOpen: () => void;
   /** A two-tone glyph in the page's own colour, or a picture (เลขากระรอก in the plan's outfit). */
@@ -30,15 +30,17 @@ export type StartTile = {
 };
 
 // Two-tone glyphs: the main shape in the tile's colour, the second part lighter, details in white.
-const GLYPHS: Record<StartGlyph, { color: string; body: string }> = {
-  wallet: { color: '#C17817', body: '<rect x="3" y="7" width="18" height="13" rx="3.2" fill="currentColor"/><path d="M5.5 7 16 3.6a1.6 1.6 0 0 1 2 1.5V7z" fill="currentColor" opacity=".45"/><rect x="14" y="11.3" width="7" height="4.6" rx="2.3" fill="#fff"/><circle cx="16.6" cy="13.6" r="1.1" fill="currentColor"/>' },
-  expense: { color: '#C43A3A', body: '<path d="M5 3h14v18l-2.4-1.5-2.3 1.5-2.3-1.5-2.3 1.5-2.3-1.5L5 21z" fill="currentColor"/><rect x="8" y="7" width="8" height="1.8" rx=".9" fill="#fff"/><rect x="8" y="10.8" width="8" height="1.8" rx=".9" fill="#fff" opacity=".7"/><rect x="8" y="14.6" width="4.5" height="1.8" rx=".9" fill="#fff" opacity=".7"/>' },
-  document: { color: '#E65F2B', body: '<path d="M6.5 2.5h7.2L19.5 8v11a2.5 2.5 0 0 1-2.5 2.5H6.5A2.5 2.5 0 0 1 4 19V5a2.5 2.5 0 0 1 2.5-2.5z" fill="currentColor"/><path d="M13.7 2.5 19.5 8h-3.8a2 2 0 0 1-2-2z" fill="#fff" opacity=".55"/><rect x="7.5" y="11.5" width="8.5" height="1.8" rx=".9" fill="#fff"/><rect x="7.5" y="15.3" width="5.5" height="1.8" rx=".9" fill="#fff" opacity=".7"/>' },
-  report: { color: '#12804F', body: '<rect x="3.5" y="12" width="4.6" height="9" rx="1.6" fill="currentColor" opacity=".45"/><rect x="9.7" y="7" width="4.6" height="14" rx="1.6" fill="currentColor" opacity=".7"/><rect x="15.9" y="3" width="4.6" height="18" rx="1.6" fill="currentColor"/>' },
-  tax: { color: '#A63F1B', body: '<path d="M12 2.5 21.5 8.5v1.8h-19V8.5z" fill="currentColor"/><rect x="5" y="11.5" width="2.8" height="6.5" rx=".8" fill="currentColor" opacity=".5"/><rect x="10.6" y="11.5" width="2.8" height="6.5" rx=".8" fill="currentColor" opacity=".5"/><rect x="16.2" y="11.5" width="2.8" height="6.5" rx=".8" fill="currentColor" opacity=".5"/><rect x="2.5" y="19" width="19" height="2.5" rx="1.2" fill="currentColor"/>' },
-  certificate: { color: '#C24A16', body: '<rect x="3" y="3" width="18" height="13.5" rx="3" fill="currentColor"/><rect x="6.5" y="6.8" width="8" height="1.8" rx=".9" fill="#fff"/><rect x="6.5" y="10.4" width="5" height="1.8" rx=".9" fill="#fff" opacity=".7"/><circle cx="16.5" cy="15.5" r="3.6" fill="#F2B544"/><path d="M14.6 18.3V22l1.9-1.2 1.9 1.2v-3.7z" fill="#F2B544"/>' },
-  // One colour, two weights (owner, 2026-12-06: four colours looked "เหมือนเยลลี่").
-  all: { color: '#57524D', body: '<rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2.4" fill="currentColor"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="2.4" fill="currentColor" opacity=".45"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="2.4" fill="currentColor" opacity=".45"/><rect x="13" y="13" width="7.5" height="7.5" rx="2.4" fill="currentColor"/>' },
+// Every icon is drawn in the one CI orange (owner, 2026-12-15: "ไปในทางทิศทางเดียวกันกับ CI"); the colour is set in mobile.css
+// (.ksm-start-disc), the shapes use currentColor at two weights, white for details.
+const GLYPHS: Record<StartGlyph, { body: string }> = {
+  wallet: { body: '<rect x="3" y="7" width="18" height="13" rx="3.2" fill="currentColor"/><path d="M5.5 7 16 3.6a1.6 1.6 0 0 1 2 1.5V7z" fill="currentColor" opacity=".45"/><rect x="14" y="11.3" width="7" height="4.6" rx="2.3" fill="#fff"/><circle cx="16.6" cy="13.6" r="1.1" fill="currentColor"/>' },
+  expense: { body: '<path d="M5 3h14v18l-2.4-1.5-2.3 1.5-2.3-1.5-2.3 1.5-2.3-1.5L5 21z" fill="currentColor"/><rect x="8" y="7" width="8" height="1.8" rx=".9" fill="#fff"/><rect x="8" y="10.8" width="8" height="1.8" rx=".9" fill="#fff" opacity=".7"/><rect x="8" y="14.6" width="4.5" height="1.8" rx=".9" fill="#fff" opacity=".7"/>' },
+  document: { body: '<path d="M6.5 2.5h7.2L19.5 8v11a2.5 2.5 0 0 1-2.5 2.5H6.5A2.5 2.5 0 0 1 4 19V5a2.5 2.5 0 0 1 2.5-2.5z" fill="currentColor"/><path d="M13.7 2.5 19.5 8h-3.8a2 2 0 0 1-2-2z" fill="#fff" opacity=".55"/><rect x="7.5" y="11.5" width="8.5" height="1.8" rx=".9" fill="#fff"/><rect x="7.5" y="15.3" width="5.5" height="1.8" rx=".9" fill="#fff" opacity=".7"/>' },
+  report: { body: '<rect x="3.5" y="12" width="4.6" height="9" rx="1.6" fill="currentColor" opacity=".45"/><rect x="9.7" y="7" width="4.6" height="14" rx="1.6" fill="currentColor" opacity=".7"/><rect x="15.9" y="3" width="4.6" height="18" rx="1.6" fill="currentColor"/>' },
+  tax: { body: '<path d="M12 2.5 21.5 8.5v1.8h-19V8.5z" fill="currentColor"/><rect x="5" y="11.5" width="2.8" height="6.5" rx=".8" fill="currentColor" opacity=".5"/><rect x="10.6" y="11.5" width="2.8" height="6.5" rx=".8" fill="currentColor" opacity=".5"/><rect x="16.2" y="11.5" width="2.8" height="6.5" rx=".8" fill="currentColor" opacity=".5"/><rect x="2.5" y="19" width="19" height="2.5" rx="1.2" fill="currentColor"/>' },
+  certificate: { body: '<rect x="3" y="3" width="18" height="13.5" rx="3" fill="currentColor"/><rect x="6.5" y="6.8" width="8" height="1.8" rx=".9" fill="#fff"/><rect x="6.5" y="10.4" width="5" height="1.8" rx=".9" fill="#fff" opacity=".7"/><circle cx="16.5" cy="15.5" r="5" style="fill:var(--ksm-muted)"/><circle cx="16.5" cy="15.5" r="3.6" fill="currentColor"/><path d="M14.6 18.3V22l1.9-1.2 1.9 1.2v-3.7z" fill="currentColor" opacity=".7"/>' },
+  vault: { body: '<path d="M2.5 7A2.5 2.5 0 0 1 5 4.5h4.2l2.1 2.2H19A2.5 2.5 0 0 1 21.5 9.2v1.3h-19z" fill="currentColor" opacity=".5"/><rect x="2.5" y="9" width="19" height="11.5" rx="2.6" fill="currentColor"/><rect x="9" y="12.6" width="6" height="1.8" rx=".9" fill="#fff"/>' },
+  all: { body: '<rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2.4" fill="currentColor"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="2.4" fill="currentColor" opacity=".45"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="2.4" fill="currentColor" opacity=".45"/><rect x="13" y="13" width="7.5" height="7.5" rx="2.4" fill="currentColor"/>' },
 };
 
 export interface MobileStartProps {
@@ -101,7 +103,7 @@ export function MobileStart(props: MobileStartProps) {
             <rect x="4" y="8" width="17" height="11" rx="2.6" fill="currentColor" />
             <circle cx="12.5" cy="13.5" r="2.6" fill="#fff" />
             <circle cx="12.5" cy="13.5" r="1.1" fill="currentColor" />
-            <circle cx="19" cy="6" r="4.2" fill="#F2B544" stroke="var(--ksm-page)" strokeWidth="1.6" />
+            <circle cx="19" cy="6" r="4.2" fill="#C17817" stroke="var(--ksm-page)" strokeWidth="1.6" />
             <path d="M19 3.9v3.6m-1.6-1.5L19 7.6 20.6 6" fill="none" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </span>
@@ -150,7 +152,7 @@ export function StartMenu({ tiles, label, className }: { tiles: StartTile[]; lab
         const isCount = Boolean(tile.badge && /^\d+\+?$/.test(tile.badge));
         return (
           <button key={tile.key} type="button" className="ksm-start-tile" onClick={tile.onOpen}>
-            <span className="ksm-start-disc" style={glyph ? { color: glyph.color } : undefined}>
+            <span className="ksm-start-disc">
               {tile.image
                 ? <img src={tile.image} alt="" loading="lazy" />
                 : glyph && <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: glyph.body }} />}

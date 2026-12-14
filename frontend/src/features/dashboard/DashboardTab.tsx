@@ -968,8 +968,9 @@ export default function DashboardTab({
           onClick={() => onQuickRecord?.('income')}
           className="xm-quick flex items-center gap-2.5 rounded-xl border border-brand-border bg-brand-white px-3.5 py-3 text-left shadow-[var(--shadow-card)] cursor-pointer"
         >
-          <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[9px] bg-[#E9F8F1]">
-            <TrendingUp className="h-4 w-4 text-[#4E9D78]" />
+          {/* Icons in the one CI orange, as on phones (owner, 2026-12-15: "ไปในทางทิศทางเดียวกันกับ CI"). */}
+          <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[9px] bg-brand-faint">
+            <TrendingUp className="h-4 w-4 text-[#E65F2B] dark:text-[#FFA473]" />
           </span>
           <span className="text-xs font-medium text-brand-text">{tr("เพิ่มรายรับ")}</span>
         </button>
@@ -978,8 +979,8 @@ export default function DashboardTab({
           onClick={() => onQuickRecord?.('expense')}
           className="xm-quick flex items-center gap-2.5 rounded-xl border border-brand-border bg-brand-white px-3.5 py-3 text-left shadow-[var(--shadow-card)] cursor-pointer"
         >
-          <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[9px] bg-[#FFF0F0]">
-            <TrendingDown className="h-4 w-4 text-[#C43A3A]" />
+          <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[9px] bg-brand-faint">
+            <TrendingDown className="h-4 w-4 text-[#E65F2B] dark:text-[#FFA473]" />
           </span>
           <span className="text-xs font-medium text-brand-text">{tr("เพิ่มรายจ่าย")}</span>
         </button>

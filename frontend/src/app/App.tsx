@@ -2745,13 +2745,11 @@ export default function App() {
   ] : undefined;
   const phoneStart = isPhone && !phoneFinance ? (() => {
     const banners = homeBanners, tile = startTile;
+    // หน้าแรก keeps what การเงิน does not have (owner, 2026-12-15, design 2): the money pages moved to การเงิน's own row.
     const tiles: StartTile[] = [
-      ...receivablesTile(),
-      ...tile('incomeExpense', tr("รายจ่าย"), 'expense'),
       ...tile('invoice', tr("เอกสาร"), 'document'),
-      ...tile('report', tr("รายงาน"), 'report'),
-      ...taxTile(),
       ...tile('wht50', tr("50 ทวิ"), 'certificate'),
+      ...tile('vault', tr("คลังเอกสาร"), 'vault'),
       { key: 'all', label: tr("ทั้งหมด"), glyph: 'all', onOpen: () => setIsMobileMenuOpen(true) },
     ];
     return { banners, tiles, onFinance: () => setPhoneFinance(true) };

@@ -1316,8 +1316,9 @@ test('mobile overview and add-job sheet follow the design and stay wired to the 
  await expect(page.getByRole('region',{name:'ทางลัดทำรายการ'}).getByRole('button')).toHaveCount(2);
  await page.getByRole('button',{name:'ทั้งหมด',exact:true}).click();
  await expect(page.getByRole('region',{name:'เครื่องมือทั้งหมด'})).toBeVisible();
- await nav.getByRole('button',{name:'หน้าแรก',exact:true}).click();
- await page.getByRole('button',{name:/^เงินรอรับ/}).click();
+ // เงินรอรับ moved from หน้าแรก's menu to การเงิน's row of buttons (owner, 2026-12-15)
+ await nav.getByRole('button',{name:'การเงิน',exact:true}).click();
+ await page.getByRole('navigation',{name:'เมนูการเงิน'}).getByRole('button',{name:/^เงินรอรับ/}).click();
  await expect(page.getByRole('heading',{name:'เงินรอรับ',exact:true})).toBeVisible();
  // every page has the overview's terracotta bar now (owner, 2026-10-20), with the wordmark in it
  await expect(page.locator('.ksm-header .ksm-wordmark')).toBeVisible();
@@ -1433,8 +1434,8 @@ test('mobile jobs and receivables follow the design; every job action is still r
  await expect(page.getByRole('dialog',{name:'แก้ไขงาน'})).toBeVisible();
  await page.keyboard.press('Escape');
  // receivables: month card, two scopes, one card per outstanding amount (opened from the overview's card)
- await nav.getByRole('button',{name:'หน้าแรก',exact:true}).click();
- await page.getByRole('button',{name:/^เงินรอรับ/}).click();
+ await nav.getByRole('button',{name:'การเงิน',exact:true}).click();
+ await page.getByRole('navigation',{name:'เมนูการเงิน'}).getByRole('button',{name:/^เงินรอรับ/}).click();
  await expect(page.getByRole('heading',{name:'เงินรอรับ',exact:true})).toBeVisible();
  await expect(page.getByRole('tablist',{name:'กรองเงินรอรับ'}).getByRole('tab')).toHaveCount(2);
  await expect(page.getByText(/เงินรอรับของเดือน/)).toBeVisible();
