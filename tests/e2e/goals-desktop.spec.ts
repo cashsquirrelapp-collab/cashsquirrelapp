@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
+// เป้าหมาย was taken out on 2026-12-14 (owner: "ซ่อนเป้าหมายเอาเลย"); these stay for when it opens again.
+test.skip(true, 'เป้าหมาย is closed for every account since 2026-12-14');
+
 // Goals page on computers and iPads, "Liquid Amber" (owner, 2026-10-21): the redesign changed only the
 // look, so every figure and action must still work: the vault's amount and plan, allocation,
 // manual deposit, the ratio editor, opening a goal from the plan or the list, and sorting.

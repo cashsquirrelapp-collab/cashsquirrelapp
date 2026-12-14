@@ -346,7 +346,7 @@ test('prompt: without the accounting slot the prompt is byte-identical to the ap
   // thing with no pay is an appointment, never asked a price or client; no time means 10:00; saved at once; both recaptured.
   // secretary-v69 (owner, 2026-12-14, a screenshot: "ขอยอดคิวอาร์ 2000" answered "จัดไปจ้า QR …" with no QR): เลขา never says a
   // payment QR was made; it points to "ขอ QR <ยอด>", which LINE's rules answer with the picture. Both recaptured.
-  const v30 = ['00ce04a79d181f6833e5809e2412bf3b172811ba12608a1c73e071955858fea7', '83ff73e6018de842ca4fcbe857e428886e9d48e699c4e3693fde6d92a088d869'];
+  const v30 = ['e89d7db2b7c1086dbf2680fb63b4062555c2506871adb79c13e106a5f16029ec', 'b164bc52ad66111b6610907ce3f713a552b4f70a7205538327fa4c8a84ef38a1'];
   slots.forEach((slot, index) => assert.equal(createHash('sha256').update(buildSystemPrompt(slot)).digest('hex'), v30[index]));
   const withAccounting = buildSystemPrompt({ ...slots[0], accounting: 'REF' });
   assert.match(withAccounting, /ACCOUNTING REFERENCE \(selected for this message; general information with sources, not a ruling\)\n\nREF\n\nACCOUNT CONTEXT/);

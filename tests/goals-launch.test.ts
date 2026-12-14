@@ -8,8 +8,10 @@ import { lineDoneCard } from '../backend/src/services/lineCards.ts';
 
 // Goals open to every plan, Free included (owner, 2026-12-07: "ทำเป้าหมายให้มันเสร็จ ... ทำครบแล้วปล่อยเลย", "ทุกแพ็กเกจ รวม Free").
 
-test('goals are open to every account, not only the owner', () => {
-  assert.equal(isPhaseOneFeatureAvailable('split', false), true);
+// Taken out again on 2026-12-14 (owner: "ซ่อนเป้าหมายเอาเลย"): closed for every account; the parts below stay for when it opens.
+test('goals are closed for every account, the owner too', () => {
+  assert.equal(isPhaseOneFeatureAvailable('split', false), false);
+  assert.equal(isPhaseOneFeatureAvailable('split', true), false);
 });
 
 test('progress is said one way and read back for the bar', () => {

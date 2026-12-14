@@ -18,7 +18,7 @@ export function lineCashPosition(user: {
 }): LineCashPosition {
   const opening = user.settings?.cashOpening;
   return {
-    ...currentCash({ amount: opening?.amount ?? 0 }, user.jobs ?? [], user.expenses ?? [], user.goals ?? []),
+    ...currentCash({ amount: opening?.amount ?? 0 }, user.jobs ?? [], user.expenses ?? [], isPhaseOneFeatureAvailable('split', false) ? user.goals ?? [] : []),
     hasOpening: opening !== undefined,
   };
 }

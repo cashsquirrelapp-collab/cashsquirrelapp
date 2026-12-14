@@ -39,8 +39,8 @@ test('navigation binds every route to current workspace and rejects escape or se
     '/invoice?document=a&document=b', '/invoice?document=../../private', '/invoice?unknown=1']) {
     assert.equal(safeAssistantPath(path, context, true), null, path);
   }
-  // เป้าหมาย is open to every plan since 2026-12-07.
-  assert.equal(safeAssistantPath('/split', context, true), '/split/my-workspace');
+  // เป้าหมาย taken out again on 2026-12-14 (owner: "ซ่อนเป้าหมายเอาเลย").
+  assert.equal(safeAssistantPath('/split', context, true), null);
   // รายงาน is open to everyone since 2026-11-20.
   assert.equal(safeAssistantPath('/report', context, true), '/report/my-workspace');
   assert.equal(safeAssistantPath('/settings?view=notif', context), null);

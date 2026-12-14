@@ -729,10 +729,8 @@ export function buildGoalsMessage(snapshot: Pick<DataSnapshot, 'goals'>): LineMe
 }
 
 const QUICK_ACTIONS: Record<string, (snapshot: DataSnapshot) => LineMessage> = {
-  เป้าหมาย: buildGoalsMessage,
-  ดูเป้าหมาย: buildGoalsMessage,
-  เป้าหมายออม: buildGoalsMessage,
-  เป้าหมายการเงิน: buildGoalsMessage,
+  // เป้าหมาย only while the goals page is open (taken out 2026-12-14; shared/featureAvailability.ts).
+  ...(isPhaseOneFeatureAvailable('split', false) ? { เป้าหมาย: buildGoalsMessage, ดูเป้าหมาย: buildGoalsMessage, เป้าหมายออม: buildGoalsMessage, เป้าหมายการเงิน: buildGoalsMessage } : {}),
   รอรับเงิน: buildUnpaidJobsMessage,
   งานค้างจ่าย: buildUnpaidJobsMessage,
   สรุปเดือนนี้: buildThisMonthSummaryMessage,

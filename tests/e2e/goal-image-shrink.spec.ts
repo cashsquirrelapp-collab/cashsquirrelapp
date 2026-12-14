@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
+// เป้าหมาย was taken out on 2026-12-14 (owner: "ซ่อนเป้าหมายเอาเลย"); these stay for when it opens again.
+test.skip(true, 'เป้าหมาย is closed for every account since 2026-12-14');
+
 // Owner, 2026-10-21: one account downloaded 1.4 MB of goal pictures on every visit. With the owner's
 // approval, a goal picture over 100 kB is re-encoded to 256px once the account's own data loads and is
 // saved through the normal sync; small pictures are left as they are.

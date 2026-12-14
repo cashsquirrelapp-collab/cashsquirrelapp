@@ -646,10 +646,8 @@ test('settings overview shows current values and opens each setting on its own p
  await expect(main.locator('input:not([type=file])')).toHaveCount(0);
  await expect(page.getByTestId('document-preview')).toHaveCount(0);
  await expect(main.getByText('แพ็กเกจ Pro')).toHaveCount(0);
- // goals toggle writes the existing feature flag
- await main.getByRole('switch',{name:'เป้าหมายการเงิน & การจัดสรร'}).click();
- await expect(main.getByRole('switch',{name:'เป้าหมายการเงิน & การจัดสรร'})).toHaveAttribute('aria-checked','false');
- await expect.poll(()=>saved.some(c=>c.id==='settings'&&c.data.goalsFeatureEnabled===false)).toBe(true);
+ // เป้าหมาย was taken out on 2026-12-14 (owner), so its switch is gone too
+ await expect(main.getByRole('switch',{name:'เป้าหมายการเงิน & การจัดสรร'})).toHaveCount(0);
  // income target in a compact sheet
  await main.getByRole('button',{name:'เป้ารายรับต่อเดือน',exact:true}).click();
  await page.getByRole('dialog').getByRole('textbox').fill('30000');
@@ -1117,7 +1115,8 @@ test('กำไรสุทธิ opens the monthly statement without the curren
  await expect(summary.getByText('รายจ่ายทั่วไป (2 รายการ)').locator('..')).toContainText('−฿1,330');
  await expect(summary).toContainText('กำไรสุทธิเดือนนี้');
  await expect(summary).toContainText('−฿3,150');
- await expect(summary).toContainText('แบ่งออมเข้าเป้าหมาย (1 รายการ)');
+ // เป้าหมาย was taken out on 2026-12-14: money already moved into a goal still counts, under a plain name.
+ await expect(summary).toContainText('เงินที่จัดสรรไว้−฿3,000');
  // "ยอดเงินปัจจุบัน" never shows a minus: received 10,180 − paid 13,330 − saved 3,000 is below zero, so it is ฿0,
  // and the shortfall of the whole month is said in a sentence underneath.
  await expect(page.getByTestId('left-this-month')).toContainText('ยอดเงินปัจจุบัน');
@@ -1479,22 +1478,10 @@ test('mobile jobs and receivables follow the design; every job action is still r
  await page.getByRole('button',{name:'เพิ่มรายจ่าย',exact:true}).click();
  await expect(page.getByRole('dialog').filter({hasText:'เพิ่มรายจ่าย'}).first()).toBeVisible(); // the app's own add-expense form
  await page.keyboard.press('Escape');
- // goals: the design's card with the amount saved, the bar, and deposit / withdraw / transfer one tap away
+ // เป้าหมาย was taken out on 2026-12-14 (owner): an old /split link lands on the overview instead
  await page.goto('/split');
- await expect(page.getByRole('heading',{name:'เป้าหมาย',exact:true})).toBeVisible();
- await expect(page.getByRole('region',{name:'เงินพร้อมจัดสรร'})).toBeVisible();
- const goal=page.locator('.ksm-goal');
- await expect(goal).toContainText('กล้องตัวใหม่');
- await expect(goal.getByRole('progressbar')).toHaveAttribute('aria-valuenow','24');
- await expect(goal.getByRole('button',{name:'ฝาก'})).toBeHidden();
- await goal.getByText('จัดการเงินในเป้าหมาย').click();
- await expect(goal.getByRole('button',{name:'ถอน'})).toBeVisible();
- await page.getByRole('button',{name:/^จัดการ/}).first().click();
- await expect(page.getByRole('dialog',{name:'จัดการเป้าหมาย'}).getByRole('button',{name:/ปรับสัดส่วน/})).toBeVisible();
- await page.getByRole('button',{name:'ปิดหน้าต่าง'}).click();
- await goal.getByRole('button',{name:'ฝาก'}).click();
- await expect(page.getByRole('dialog').filter({hasText:'กล้องตัวใหม่'}).first()).toBeVisible(); // the app's own deposit form
- await page.keyboard.press('Escape');
+ await expect(page.getByRole('heading',{name:'เป้าหมาย',exact:true})).toHaveCount(0);
+ await expect(page.locator('.ksm-goal')).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
  expect(errors).toEqual([]);
 });

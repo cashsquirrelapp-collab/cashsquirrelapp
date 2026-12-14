@@ -32,8 +32,9 @@ test('phase one keeps core pages, feedback, settings and subscription management
 });
 
 test('hidden pages and legacy entry points fall back before rendering while admins retain access', () => {
-  // เป้าหมาย (split) opened to every plan on 2026-12-07.
-  assert.equal(isPhaseOneFeatureAvailable('split', false), true);
+  // เป้าหมาย taken out again on 2026-12-14 (owner: "ซ่อนเป้าหมายเอาเลย"): closed for everyone, the owner's full access too.
+  assert.equal(isPhaseOneFeatureAvailable('split', false), false);
+  assert.equal(isPhaseOneFeatureAvailable('split', true), false);
   for (const tab of ['insight', 'groups', 'adminDashboard', 'line-documents', 'unknown-future-feature']) {
     assert.equal(isPhaseOneFeatureAvailable(tab, false), false, tab);
     assert.equal(resolvePhaseOneTab(tab, false), 'dashboard', tab);

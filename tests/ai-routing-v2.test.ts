@@ -117,7 +117,7 @@ test('routing V2: the exact answers need the whole message to be that question o
   assert.equal(wherePage('เมนูบอกเราอยู่ตรงไหน?'), 'feedback');
   assert.equal(wherePage('ใบเสนอราคาของร้านกาแฟอยู่ไหน'), undefined, 'a document of a client is a search, not the page');
   assert.equal(wherePage('รายจ่ายประจำอยู่ตรงไหน'), undefined, 'a part of a page needs the steps');
-  assert.equal(wherePage('เป้าหมายการเงินอยู่ไหน'), 'split', 'open to every plan since 2026-12-07');
+  assert.equal(wherePage('เป้าหมายการเงินอยู่ไหน'), undefined, 'เป้าหมาย taken out again on 2026-12-14 (owner: "ซ่อนเป้าหมายเอาเลย")');
   assert.equal(wherePage('หน้าทีมอยู่ไหน'), undefined, 'a page not open to everyone gets no button');
   assert.deepEqual(clearMemoryCommand('จำไว้นะ เรียกกูว่าบอส'), { kind: 'preferred_name', value: 'บอส' });
   assert.deepEqual(clearMemoryCommand('เรียกผมว่าพี่หมีนะครับ'), { kind: 'preferred_name', value: 'พี่หมี' });

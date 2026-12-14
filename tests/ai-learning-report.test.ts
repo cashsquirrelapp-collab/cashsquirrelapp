@@ -15,7 +15,8 @@ test('signals: not found, not available, asked for, and a menu answer the user s
   assert.deepEqual(detectSignals('ปุ่มสแกนบาร์โค้ดอยู่ตรงไหนในแอป').map(signal => signal.kind), ['not_found']);
   // ใบ 50 ทวิ opened to everyone on 2026-10-31, goals on 2026-12-07; teams are still not open.
   assert.equal(detectSignals('สร้างทีมได้ไหม')[0]?.kind, 'not_available');
-  assert.deepEqual(detectSignals('ตั้งเป้าหมายออมเงินได้ไหม'), []);
+  // เป้าหมาย taken out again on 2026-12-14 (owner: "ซ่อนเป้าหมายเอาเลย").
+  assert.equal(detectSignals('ตั้งเป้าหมายออมเงินได้ไหม')[0]?.kind, 'not_available');
   // ภาษี opened on 2026-12-03: a question about it is no longer a signal.
   assert.deepEqual(detectSignals('เมนูภาษีอยู่ตรงไหนในแอป'), []);
   const asked = detectSignals('อยากให้มีระบบเชื่อมบัญชีธนาคาร 1234567890 อัตโนมัติ');

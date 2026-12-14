@@ -788,7 +788,8 @@ export default function App() {
       item.key === 'adminDashboard' && feedbackWaiting ? tr("ข้อความจากผู้ใช้รอตอบ {0} เรื่อง", feedbackWaiting) : tr(item.description), item.icon, item.search));
     const groups: MobileToolGroup[] = [
       // The LINE section wears LINE's own logo (owner, 2026-12-04: LINE is for everyone, so no Pro crown).
-      ...MOBILE_MENU_SECTIONS.map(section => ({ ...section, name: tr(section.name), sub: tr(section.sub), items: entries[section.id], mark: section.id === 'line' ? (
+      // Numbered in the order shown, so a section that is not open (เป้าหมาย since 2026-12-14) leaves no gap.
+      ...MOBILE_MENU_SECTIONS.filter(section => entries[section.id].length > 0).map((section, at) => ({ ...section, number: String(at + 1).padStart(2, '0'), name: tr(section.name), sub: tr(section.sub), items: entries[section.id], mark: section.id === 'line' ? (
         <span className="grid h-[38px] w-[38px] place-items-center"><LineLogo size={38} /></span>
       ) : undefined })),
       { id: 'advanced', name: tr("เครื่องมือขั้นสูง"), sub: tr("เฉพาะผู้ดูแล · ยังไม่เปิดให้ผู้ใช้ทั่วไป"), icon: 'grid' as const, items: advanced },

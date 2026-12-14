@@ -22,10 +22,12 @@ const PHASE_ONE_FEATURES = new Set([
   // with พาไปยื่นภาษี on top (features/tax/TaxGuide.tsx). Everyone sees it in the menu; the page itself is Plus's and Pro's
   // (shared/plans.ts taxPage), Free reads what it is and how to get it.
   'tax',
-  // Released to every plan, Free included, on 2026-12-07 (owner: "ทำเป้าหมายให้มันเสร็จ ... ทำครบแล้วปล่อยเลย", "ทุกแพ็กเกจ
-  // รวม Free"): เป้าหมาย, the goals page, and เลขา's goal cards in the app and LINE. No AI behind the page itself.
-  'split',
+  // เป้าหมาย ('split') was released on 2026-12-07 and taken back out on 2026-12-14 (owner: "เป้าหมายออกเลยก็ได้ ซ่อนเป้าหมายเอาเลย":
+  // saving goals are not about work or money from clients). See RETIRED below.
 ]);
+
+/** Taken out for everyone, the owner's account too; stored goals stay as they were, so it can be opened again. */
+const RETIRED = new Set(['split']);
 
 /**
  * Everything not released yet: the owner's account only (owner, 2026-11-04: "แอดมินคนอื่นไม่มีสิทธิ์ได้ฟังก์ชันโปรนะเว้ย
@@ -48,6 +50,7 @@ export function hasFullFeatureAccess(context: {
 
 /** adminPage: the account may open the admin page (the owner or a team admin); it opens nothing else. */
 export function isPhaseOneFeatureAvailable(feature: string, fullFeatureAccess: boolean, adminPage = false): boolean {
+  if (RETIRED.has(feature)) return false;
   return fullFeatureAccess || PHASE_ONE_FEATURES.has(feature) || (adminPage && feature === 'adminDashboard');
 }
 
