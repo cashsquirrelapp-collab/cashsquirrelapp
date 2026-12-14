@@ -34,7 +34,9 @@ import { supportLineUrl } from '../../../shared/support.js';
 // guest.html, design C picked by the owner); a new version name so LINE gets the new guest menu as its default.
 // 2026-12-09 (owner: "ปุ่มเปิดแอปในเมนู ... เอาโลโก้เราใส่ ... โลโก้แอป"): เปิดแอป wears the home-screen app icon; a new version
 // name so LINE gets the new picture.
-export const MENU_VERSION = '2026-12-13';
+// 2026-12-15 (owner: "วาดรูปเมนู LINE ใหม่เป็นตารางงานด้วย"): the corner tile says ตารางงาน, the calendar page's new name
+// since 2026-12-14; a new version name so LINE gets the new picture.
+export const MENU_VERSION = '2026-12-15';
 // With sign-up in LINE on (LINE_SIGNUP, owner 2026-11-13), a chat without an account gets its own small menu as LINE's
 // default: เริ่มใช้งาน, คุยกับเลขา (answered with the connect-first card since 2026-11-15), รู้จักกระรอก. Every linked chat then
 // gets the members' menu attached to it (its pictures unchanged). With sign-up off, nothing changes.
@@ -47,7 +49,7 @@ const CHRISTMAS_UNTIL = Date.parse('2026-12-28T00:00:00+07:00');
 export const menuSeason = (now = Date.now()): 'christmas' | '' => (now >= CHRISTMAS_FROM && now < CHRISTMAS_UNTIL ? 'christmas' : '');
 const tag = (now?: number) => `${MENU_VERSION}${supportLineUrl() ? ' s' : ''}${menuSeason(now) ? ' xmas' : ''}`;
 const nameOf = (kind: MenuKind, now?: number) => ({ everyone: `Krarok ทุกบัญชี ${tag(now)}`, admin: `Krarok แอดมิน ${tag(now)}`, guest: `Krarok ยังไม่สมัคร ${MENU_VERSION}` })[kind];
-const imageOf = (kind: MenuKind, now?: number) => (kind === 'guest' ? '/line/richmenu-guest-2026-12-05c.jpg' : menuSeason(now) ? '/line/richmenu-members-xmas-2026-12-13.jpg' : '/line/richmenu-members-2026-12-13.jpg');
+const imageOf = (kind: MenuKind, now?: number) => (kind === 'guest' ? '/line/richmenu-guest-2026-12-05c.jpg' : menuSeason(now) ? '/line/richmenu-members-xmas-2026-12-15.jpg' : '/line/richmenu-members-2026-12-15.jpg');
 /** The tile the guest menu's คุยกับเลขา sends (line-webhook.ts answers it with the connect-first card). */
 export const GUEST_CHAT_TEXT = 'คุยกับเลขา';
 type MenuIds = Record<'everyone' | 'admin', string> & { guest?: string };
@@ -93,7 +95,7 @@ export function menuPayload(kind: MenuKind, liffId: string) {
     { bounds: { x: 1450, y: 1120, width: 526, height: 566 }, action: supportLineUrl()
       ? { type: 'uri', label: 'ติดต่อซัพพอร์ต', uri: supportLineUrl()! }
       : { type: 'message', label: 'ติดต่อซัพพอร์ต', text: 'ติดต่อซัพพอร์ต' } },
-    { bounds: { x: 1976, y: 1120, width: 524, height: 566 }, action: { type: 'uri', label: 'ปฏิทิน', uri: liff('/calendar') } },
+    { bounds: { x: 1976, y: 1120, width: 524, height: 566 }, action: { type: 'uri', label: 'ตารางงาน', uri: liff('/calendar') } },
   ];
   return { size: { width: 2500, height: 1686 }, selected: true, name: nameOf(kind), chatBarText: 'เลขาการเงิน', areas: [...top, ...bottom] };
 }

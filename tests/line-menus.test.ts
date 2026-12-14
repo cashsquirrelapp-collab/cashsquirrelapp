@@ -74,7 +74,7 @@ test('members\' menu (2026-12-13): บันทึก · ตั้งแจ้�
     // Owner, 2026-12-04: ติดต่อซัพพอร์ต replaces สรุปเดือนนี้ (the support LINE account once set, the chat card until then),
     // and the plans are answered in the chat (their buttons open the website).
     supportLineUrl() ? { type: 'uri', label: 'ติดต่อซัพพอร์ต', uri: supportLineUrl() } : { type: 'message', label: 'ติดต่อซัพพอร์ต', text: 'ติดต่อซัพพอร์ต' },
-    { type: 'uri', label: 'ปฏิทิน', uri: liff('/calendar') },
+    { type: 'uri', label: 'ตารางงาน', uri: liff('/calendar') },
   ]);
   // The tiles cover the picture exactly, where the picture draws them.
   assert.deepEqual(everyone.areas.map(area => [area.bounds.x, area.bounds.y, area.bounds.width, area.bounds.height]), [
@@ -86,7 +86,7 @@ test('members\' menu (2026-12-13): บันทึก · ตั้งแจ้�
 });
 
 test('the members\' picture (scripts/line-menu/render-members.mjs) is a 2500x1686 JPEG under LINE\'s 1 MB limit', () => {
-  for (const name of ['richmenu-members-2026-12-13.jpg', 'richmenu-members-xmas-2026-12-13.jpg']) {
+  for (const name of ['richmenu-members-2026-12-15.jpg', 'richmenu-members-xmas-2026-12-15.jpg']) {
     const image = readFileSync(new URL(`../frontend/public/line/${name}`, import.meta.url));
     assert.deepEqual([...image.subarray(0, 3)], [0xff, 0xd8, 0xff]);
     assert.ok(image.length < 1_000_000);
@@ -103,7 +103,7 @@ test('publishing: both menus once, the 5-tile one becomes the default, then noth
   assert.ok(ids);
   assert.deepEqual(line.calls.filter(call => call === 'POST richmenu').length, 2);
   // The Christmas picture while the app's theme is on (1–27 December 2026), the plain one otherwise.
-  const picture = menuSeason() ? '/line/richmenu-members-xmas-2026-12-13.jpg' : '/line/richmenu-members-2026-12-13.jpg';
+  const picture = menuSeason() ? '/line/richmenu-members-xmas-2026-12-15.jpg' : '/line/richmenu-members-2026-12-15.jpg';
   assert.deepEqual(line.images, [picture, picture]);
   assert.equal(line.defaultMenu(), vaultOpen ? ids!.admin : ids!.everyone);
   assert.equal(line.done.length, 1);
