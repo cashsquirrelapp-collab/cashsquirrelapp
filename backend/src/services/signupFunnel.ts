@@ -15,6 +15,7 @@ import { bangkokDayOf, summarizeFunnel, type FunnelAccount, type FunnelSpan, typ
 type Db = ReturnType<typeof getSupabaseAdmin>;
 type AuthUser = Parameters<typeof signupVia>[0] & { email_confirmed_at?: string | null; confirmed_at?: string | null };
 
+// Every page is read in a full order (the last sort key is unique), so no row is skipped or read twice between pages.
 async function loadAll<T>(fetchPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
   const rows: T[] = [];
   for (let from = 0; from < 30_000; from += 1000) {
@@ -64,14 +65,14 @@ export async function signupFunnel(span: FunnelSpan, db: Db = getSupabaseAdmin()
   type Subscription = { user_id: string; status: string; plan: string | null; current_period_end: string | null };
   const [links, jobs, expenses, invoices, usage, ai, events, seen, subscriptions] = await Promise.all([
     loadAll<{ user_id: string; line_user_id: string }>((a, b) => db.from('cashflow_line_links').select('user_id,line_user_id').order('user_id').range(a, b) as never),
-    loadAll<{ user_id: string; at: string | null }>((a, b) => others(db.from('cashflow_jobs').select('user_id,at:data->>lastActivityAt')).order('user_id').range(a, b) as never),
-    loadAll<{ user_id: string }>((a, b) => others(db.from('cashflow_expenses').select('user_id')).order('user_id').range(a, b) as never),
-    loadAll<{ user_id: string; day: string | null }>((a, b) => others(db.from('cashflow_invoices').select('user_id,day:data->>createdDate')).order('user_id').range(a, b) as never),
-    loadAll<{ usage_date: string; user_key: string }>((a, b) => db.from('cashflow_usage_daily').select('usage_date,user_key').order('usage_date').range(a, b) as never),
-    loadAll<{ user_id: string; created_at: string }>((a, b) => others(db.from('cashflow_ai_usage').select('user_id,created_at').eq('status', 'settled')).order('created_at').range(a, b) as never),
+    loadAll<{ user_id: string; at: string | null }>((a, b) => others(db.from('cashflow_jobs').select('user_id,at:data->>lastActivityAt')).order('user_id').order('id').range(a, b) as never),
+    loadAll<{ user_id: string }>((a, b) => others(db.from('cashflow_expenses').select('user_id')).order('user_id').order('id').range(a, b) as never),
+    loadAll<{ user_id: string; day: string | null }>((a, b) => others(db.from('cashflow_invoices').select('user_id,day:data->>createdDate')).order('user_id').order('id').range(a, b) as never),
+    loadAll<{ usage_date: string; user_key: string }>((a, b) => db.from('cashflow_usage_daily').select('usage_date,user_key').order('usage_date').order('user_key').order('feature_key').range(a, b) as never),
+    loadAll<{ user_id: string; created_at: string }>((a, b) => others(db.from('cashflow_ai_usage').select('user_id,created_at').eq('status', 'settled')).order('created_at').order('request_id').range(a, b) as never),
     loadAll<{ key: string; created_at: string }>((a, b) => db.from('cashflow_delivery_claims').select('key,created_at').like('key', `${LINE_ACTIVITY_PREFIX}%`).order('key').range(a, b) as never),
     loadAll<{ key: string }>((a, b) => db.from('cashflow_delivery_claims').select('key').like('key', `${LINE_SEEN_PREFIX}%`).order('key').range(a, b) as never),
-    loadAll<Subscription>((a, b) => db.from('subscriptions').select('user_id,status,plan,current_period_end').order('updated_at', { ascending: false }).range(a, b) as never),
+    loadAll<Subscription>((a, b) => db.from('subscriptions').select('user_id,status,plan,current_period_end').order('updated_at', { ascending: false }).order('user_id').range(a, b) as never),
   ]);
 
   const activeDays = new Map<string, Set<string>>();
