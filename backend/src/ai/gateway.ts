@@ -179,7 +179,7 @@ const LASTING = /^(?:propose_|remember$|forget_memory$)/;
 
 // Fewer tokens without dropping a rule (owner, 2026-10-28: "ความฉลาดยังจะคงไว้"): what each request needs only.
 /** Words that say a change was made or a reminder will come: never true of an answer from the conversation route. */
-const CLAIMS_DONE = /(?:ลง(?:ปฏิทิน|นัด)|ตั้ง(?:เตือน|เวลาเตือน)|จดนัด|จัดลง|เพิ่มนัด)[^\n]{0,30}?(?:แล้ว|เรียบร้อย)|บันทึก(?:ให้)?(?:แล้ว|เรียบร้อย)|จะ[^\n]{0,20}?เตือน(?:ให้|คุณ|นะ)|(?:เตือน|แจ้ง)ให้(?:แล้ว|เรียบร้อย)|การ์ด[^\n]{0,40}?(?:ไว้ให้|ให้แล้ว|เรียบร้อย)|(?:เตรียม|ทำ)[^\n]{0,30}?ไว้ให้(?:แล้ว)?|จัดการ(?:ให้)?(?:เรียบร้อย)?แล้ว|นี่ไง\s*การ์ด/;
+const CLAIMS_DONE = /(?:ลง(?:ปฏิทิน|ตาราง(?:งาน)?|นัด)|ตั้ง(?:เตือน|เวลาเตือน)|จดนัด|จัดลง|เพิ่มนัด)[^\n]{0,30}?(?:แล้ว|เรียบร้อย)|บันทึก(?:ให้)?(?:แล้ว|เรียบร้อย)|จะ[^\n]{0,20}?เตือน(?:ให้|คุณ|นะ)|(?:เตือน|แจ้ง)ให้(?:แล้ว|เรียบร้อย)|การ์ด[^\n]{0,40}?(?:ไว้ให้|ให้แล้ว|เรียบร้อย)|(?:เตรียม|ทำ)[^\n]{0,30}?ไว้ให้(?:แล้ว)?|จัดการ(?:ให้)?(?:เรียบร้อย)?แล้ว|นี่ไง\s*การ์ด/;
 export const claimsDone = (text: string) => CLAIMS_DONE.test(text.normalize('NFC'));
 /** Workers Free cuts a run off at 50 outside calls, and then nothing is sent at all (owner, 2026-12-13: "พอใช้น้องเยอะๆ ...
  *  เงียบหรือหายไปเลย"). Past this many, no further model round or second attempt starts: what is ready is answered, and

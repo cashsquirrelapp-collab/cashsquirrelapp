@@ -77,6 +77,11 @@ export interface MobileHomeProps {
   /** e.g. "3 งานในเดือน". */
   workDetail: string;
   hasPending: boolean;
+  /** การเงิน: how many amounts are past their due date; the เงินรอรับ tile says so in red. */
+  overdueCount?: number;
+  /** การเงิน: the รายจ่าย tile beside เงินรอรับ (owner, 2026-12-14: "ปุ่มดูรายจ่าย หายากไป"): the month's word (เดือนนี้, or the
+   *  month chosen) and how many expenses it has, the same rows as the รายจ่าย page it opens. */
+  expenseTile?: { month: string; count: number; onOpen: () => void };
   next: MobileHomeNext | null;
   /** The latest money in and out, newest first (the desktop's รายการล่าสุด). */
   recent: MobileHomeActivity[];
@@ -107,6 +112,10 @@ export function MobileHome(props: MobileHomeProps) {
   const money = (value: string) => (hidden ? '฿••••••' : value);
   const closeMore = React.useCallback(() => setMoreOpen(false), []);
   const pendingStatus = props.hasPending ? tr("มีรายการรอรับ") : tr("ไม่มีรายการรอรับ");
+  const receivableNote = props.overdueCount ? tr("เลยกำหนด {0} รายการ", props.overdueCount) : pendingStatus;
+  const expenseNote = !props.expenseTile ? '' : props.expenseTile.count
+    ? tr("{0} {1} · {2} รายการ", props.expenseTile.month, money(props.expense), props.expenseTile.count)
+    : tr("{0} ยังไม่มีรายการ", props.expenseTile.month);
   const quick: { label: string; icon: KsIconName; level: 'primary' | 'secondary' | 'tertiary'; run: () => void }[] = [
     receivablesAccess
       ? { label: tr("รับเงินด่วน"), icon: 'arrowDown', level: 'primary', run: props.onQuickPay }
@@ -120,7 +129,7 @@ export function MobileHome(props: MobileHomeProps) {
     isPhaseOneFeatureAvailable('split', fullFeatureAccess)
       ? { title: tr("เป้าหมายออม"), description: tr("แบ่งเงินและติดตามความคืบหน้า"), icon: 'piggy', run: props.onGoals }
       : { title: tr("แจ้งปัญหา"), description: tr("แจ้งปัญหา เสนอไอเดีย หรือติดต่อทีมงาน"), icon: 'report', run: props.onFeedback ?? props.onTools },
-    { title: tr("ปฏิทิน"), description: receivablesAccess ? tr("วันส่งงานและวันครบกำหนดรับเงิน") : tr("วันส่งงานและรายการในปฏิทิน"), icon: 'calendar', run: props.onCalendar },
+    { title: tr("ตารางงาน"), description: receivablesAccess ? tr("วันส่งงาน นัดหมาย และวันครบกำหนดรับเงิน") : tr("วันส่งงานและนัดหมาย"), icon: 'calendar', run: props.onCalendar },
   ];
   const card = useCollapsingCard();
   // Large amounts stay whole, only smaller; the layout never changes (useFitFigures).
@@ -198,19 +207,26 @@ export function MobileHome(props: MobileHomeProps) {
       </section>}
 
 
-      {receivablesAccess && <button type="button" className={`ksm-notice ${props.hasPending ? 'has-pending' : 'is-empty'}`} onClick={props.onReceivables}
-        aria-label={tr("เงินรอรับ · {0} · เปิดดูยอดและรายละเอียด", pendingStatus)}>
-        <span className="ksm-notice-icon"><KsIcon name="briefcase" size={21} /></span>
-        <span className="ksm-grow">
-          <span className="ksm-notice-label">{tr("เงินรอรับ")}{props.hasPending && <i aria-hidden="true" />}</span>
-          <span className="ksm-notice-status">{pendingStatus}</span>
-        </span>
-        <KsIcon name="chevron" size={17} />
-      </button>}
+      {/* เงินรอรับ and รายจ่าย side by side (owner, 2026-12-14: "ปุ่มดูรายจ่าย หายากไป"); a phone without the receivables page
+          keeps รายจ่าย alone, full width. */}
+      {(receivablesAccess || props.expenseTile) && <section className="ksm-moneytiles" aria-label={tr("เงินรอรับและรายจ่าย")}>
+        {receivablesAccess && <button type="button" className={`ksm-moneytile ${props.overdueCount ? 'is-alert' : props.hasPending ? 'has-pending' : 'is-empty'}`}
+          onClick={props.onReceivables} aria-label={tr("เงินรอรับ · {0} · เปิดดูยอดและรายละเอียด", receivableNote)}>
+          <span className="ksm-moneytile-top"><span className="ksm-moneytile-icon"><KsIcon name="briefcase" size={20} /></span><KsIcon name="chevron" size={16} /></span>
+          <b>{tr("เงินรอรับ")}{props.hasPending && <i aria-hidden="true" />}</b>
+          <small>{receivableNote}</small>
+        </button>}
+        {props.expenseTile && <button type="button" className="ksm-moneytile is-expense" onClick={props.expenseTile.onOpen}
+          aria-label={tr("รายจ่าย · {0} · เปิดดูรายการรายจ่าย", expenseNote)}>
+          <span className="ksm-moneytile-top"><span className="ksm-moneytile-icon"><KsIcon name="trendDown" size={20} /></span><KsIcon name="chevron" size={16} /></span>
+          <b>{tr("รายจ่าย")}</b>
+          <small>{expenseNote}</small>
+        </button>}
+      </section>}
 
       <div className="ksm-section-title">
         <h3>{tr("กำหนดถัดไป")}</h3>
-        <button type="button" className="ksm-link" onClick={props.onCalendar}>{tr("ปฏิทิน")}{' '}<KsIcon name="chevron" size={17} /></button>
+        <button type="button" className="ksm-link" onClick={props.onCalendar}>{tr("ตารางงาน")}{' '}<KsIcon name="chevron" size={17} /></button>
       </div>
       {props.next ? (
         <button type="button" className="ksm-agenda" onClick={props.next.onOpen}>
@@ -241,7 +257,7 @@ export function MobileHome(props: MobileHomeProps) {
 
       {!props.finance && <button type="button" className="ksm-tools-entry" onClick={props.onTools}>
         <span><KsIcon name="grid" size={17} />{tr("เครื่องมือทั้งหมด")}</span>
-        <small>{fullFeatureAccess ? tr("เอกสาร · รายงาน · ภาษี") : tr("เอกสาร · ปฏิทิน · แจ้งปัญหา")}</small>
+        <small>{fullFeatureAccess ? tr("เอกสาร · รายงาน · ภาษี") : tr("เอกสาร · ตารางงาน · แจ้งปัญหา")}</small>
         <KsIcon name="chevron" size={17} />
       </button>}
 

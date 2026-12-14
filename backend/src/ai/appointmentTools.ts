@@ -105,7 +105,7 @@ export async function executeAppointmentTool(name: string, args: Record<string, 
   // Changes: the card copies the settings with the new list, saved only when the person confirms.
   const settings = (user.settings && typeof user.settings === 'object' ? user.settings : {}) as Record<string, unknown>;
   const old = typeof args.appointment_id === 'string' ? list.find(item => item.id === args.appointment_id) : undefined;
-  if (name !== 'propose_add_appointment' && !old) return fail('ไม่พบนัดนี้ในปฏิทิน ใช้ check_schedule เพื่อหา appointment_id');
+  if (name !== 'propose_add_appointment' && !old) return fail('ไม่พบนัดนี้ในตารางงาน ใช้ check_schedule เพื่อหา appointment_id');
   const save = (next: Appointment[], title: string, changes: { label: string; value: string }[]) =>
     prepareProposal(context, { kind: 'edit_settings', id: 'settings', record: { ...settings, appointments: next }, title, changes });
 

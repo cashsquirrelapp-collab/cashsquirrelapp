@@ -89,9 +89,9 @@ export function AppointmentDialog({ open, appointment, date, appointments, jobs,
       if (atTime?.remindAt && atTime.remindTime && `${atTime.remindAt} ${atTime.remindTime}` > bangkokNow()) {
         setError({ field: 'remind', text: tr("เวลาเตือนนี้ผ่านไปแล้ว เลือกเตือนให้ใกล้เวลานัดขึ้น") }); return;
       }
-      onSave({ ...next, remindBefore: null, remindAt: null, remindTime: null }, tr("ลงปฏิทินแล้ว ไม่แจ้งเตือนเพราะเวลานัดผ่านไปแล้ว")); return;
+      onSave({ ...next, remindBefore: null, remindAt: null, remindTime: null }, tr("ลงตารางงานแล้ว ไม่แจ้งเตือนเพราะเวลานัดผ่านไปแล้ว")); return;
     }
-    onSave(next, full ? tr("ลงปฏิทินแล้ว ไม่แจ้งเตือนเพราะโควต้าเตือนเดือนนี้ครบ") : undefined);
+    onSave(next, full ? tr("ลงตารางงานแล้ว ไม่แจ้งเตือนเพราะโควต้าเตือนเดือนนี้ครบ") : undefined);
   };
 
   const left = limit === null ? null : remindersLeft(limit, used, Boolean(remindNow !== null && !holdsOne));
@@ -141,7 +141,7 @@ export function AppointmentDialog({ open, appointment, date, appointments, jobs,
                 </div>
                 {full ? (
                   <p data-testid="reminder-full" className="rounded-[10px] bg-[#FDF6EC] px-3 py-2 text-xs leading-5 text-[#8A5A0B] dark:bg-[#F2B76B]/10 dark:text-[#F2B76B]">
-                    {tr("เดือนนี้ตั้งเตือนใน LINE ครบ {0} ครั้งแล้ว (นับรวมงานและนัด) นัดนี้ยังลงปฏิทินได้ตามปกติ แต่จะไม่แจ้งเตือน", limit ?? 0)}</p>
+                    {tr("เดือนนี้ตั้งเตือนใน LINE ครบ {0} ครั้งแล้ว (นับรวมงานและนัด) นัดนี้ยังลงตารางงานได้ตามปกติ แต่จะไม่แจ้งเตือน", limit ?? 0)}</p>
                 ) : (
                   <p className="text-xs leading-5 text-brand-muted">
                     {allDay ? tr("นัดทั้งวันไม่มีเวลาเริ่ม เลขาจะส่งข้อความเตือนตอน 08:00 น.") : tr("เลขาส่งข้อความเตือนก่อนถึงเวลานัด")}

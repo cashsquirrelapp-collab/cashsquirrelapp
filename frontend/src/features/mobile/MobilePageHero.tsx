@@ -29,6 +29,13 @@ export type MobileHeroBox = {
   openLabel?: string;
   /** Names the box as a region. */
   region?: string;
+  /** Beside the amount, on its right (ตารางงาน: how much is overdue); it fades as the box closes. */
+  side?: React.ReactNode;
+  /** One line, as tall as the closed bar: the label (and `note` under it) on the left, the amount on the right. Nothing
+   *  collapses (ตารางงาน's เดือน view, where the month needs the room). */
+  compact?: boolean;
+  /** Under the label of a compact box. */
+  note?: React.ReactNode;
 };
 
 /** How far the terracotta runs below the box, and the strip left pinned on a page without a box. */
@@ -57,7 +64,7 @@ export function MobilePageHero({ title, sub, onBack, backLabel = 'เมนู',
   const heroRef = React.useRef<HTMLDivElement>(null);
   // The page around the header is what must stay tall enough for the box to close all the way.
   React.useLayoutEffect(() => { card.rootRef.current = (sectionRef.current?.parentElement as HTMLDivElement | null) ?? null; });
-  useFitFigures(heroRef, `${box?.amount ?? ''}`);
+  useFitFigures(heroRef, `${box?.amount ?? ''}|${box?.side ? 'side' : ''}|${box?.compact ? 'compact' : ''}`);
   useLeadSettle(!box, card.lead, card.rootRef, scroller);
 
   const leadOpacity = useTransform([scrollTop, card.leadValue], ([y, lead]: number[]) => (lead ? Math.max(0, 1 - y / (lead * 0.6)) : 1));
@@ -69,7 +76,15 @@ export function MobilePageHero({ title, sub, onBack, backLabel = 'เมนู',
 
   const lead = card.lead;
   const height = box ? (card.expanded ? lead + 8 + card.expanded + BELOW_BOX : undefined) : (lead ? lead + STRIP + 10 : undefined);
-  const content = box && (
+  const content = box && (box.compact ? (
+    <>
+      <div className="ksm-hero-label">
+        {box.icon && <KsIcon name={box.icon} size={17} />}
+        <span className="ksm-hero-labeltext"><span>{box.label}</span>{box.note && <small className="ksm-hero-note">{box.note}</small>}</span>
+      </div>
+      <div className="ksm-net"><strong data-metric="work" key={box.amount}>{box.amount}</strong></div>
+    </>
+  ) : (
     <>
       <div className="ksm-hero-row" ref={card.labelRef}>
         <div className="ksm-hero-label">{box.icon && <KsIcon name={box.icon} size={17} />}<span>{box.label}</span></div>
@@ -78,10 +93,11 @@ export function MobilePageHero({ title, sub, onBack, backLabel = 'เมนู',
         <motion.div ref={card.amountRef} className="ksm-net" style={{ x: card.amountX, y: card.amountY, scale: card.amountScale, transformOrigin: '0 0' }}>
           <strong data-metric="work" key={box.amount}>{box.amount}</strong>
         </motion.div>
+        {box.side && <motion.div className="ksm-hero-side" data-fit-beside style={{ opacity: detailOpacity }}>{box.side}</motion.div>}
       </div>
       {box.detail && <motion.div className="ksm-hero-detail" style={{ opacity: detailOpacity }}>{box.detail}</motion.div>}
     </>
-  );
+  ));
   return (
     <section ref={sectionRef} className="ksm ksm-summary ksm-pagehero ksm-toolhero" aria-label={title}
       style={height ? { height, top: -(10 + lead) } : undefined}>
@@ -99,7 +115,7 @@ export function MobilePageHero({ title, sub, onBack, backLabel = 'เมนู',
         {children}
       </motion.div>
       {box && (
-        <div className="ksm-hero" ref={heroRef} style={{ top: lead + 8 }} role={box.region ? 'region' : undefined} aria-label={box.region}>
+        <div className={`ksm-hero${box.compact ? ' is-compact' : ''}`} ref={heroRef} style={{ top: lead + 8 }} role={box.region ? 'region' : undefined} aria-label={box.region}>
           <motion.div className="ksm-hero-clip" style={{ height: card.expanded ? card.height : undefined, borderRadius: radius }}
             onClick={event => { if (!box.onOpen && card.progress.get() > 0.5 && !(event.target as HTMLElement).closest('button')) card.open(); }}>
             {box.onOpen ? (

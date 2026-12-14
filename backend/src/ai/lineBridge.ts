@@ -441,7 +441,7 @@ export async function lineAssistantCommand(user: UserRow, command: { action: 'co
       rows: [{ name: name ? (client ? `${name} · ${client}` : name) : label.title, lines: [done.goal ? goalProgressText(done.goal.current, done.goal.target) : 'บันทึกในแอปแล้ว', attached ? `แนบกับ ${attached} ในคลังเอกสารแล้ว` : null, sheetLine] }],
       ...(done.goal ? { progress: goalPercent(done.goal.current, done.goal.target) } : {}),
       action: kind === 'expense' && done.kind === 'add_expense' && !attached ? lineReceiptLink(done.path) : undefined,
-      footer: lineAppLink(done.path || '/jobs', kind === 'goal' ? 'ดูเป้าหมาย' : appointment ? 'เปิดปฏิทิน' : 'เปิดในแอป'),
+      footer: lineAppLink(done.path || '/jobs', kind === 'goal' ? 'ดูเป้าหมาย' : appointment ? 'เปิดตารางงาน' : 'เปิดในแอป'),
     }), ...(clientLink ? [{ type: 'text', text: clientLink.intro }, { type: 'text', text: clientLink.url }] as LineMessage[] : []), ...(picture ? [picture] : []),
       // When เลขา reminds about the job, as the reminder capsule with แก้ไขเวลา (owner, 2026-12-13: a saved job is reminded on
       // its delivery day without being asked; "ก็โอเค" to both cards, เพิ่มงานแล้ว then the capsule).

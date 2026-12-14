@@ -537,8 +537,18 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
   the credit term), money still to come on a one-payment job. Money received, delivered work and installments stay. Every
   move or delete shows a notification with เลิกทำ.
 - Under the grid: the chosen day's list (appointments first) and เงินเข้าเดือนนี้ side by side.
-- Phones keep their calendar: appointments are added to the day list (ink dot, "นัดหมาย · เวลา"), with เพิ่มนัด beside the
-  count; the dialog is the shared bottom sheet.
+- The page is called ตารางงาน (owner, 2026-12-14: "เปลี่ยนคำว่าปฏิทินเป็นอย่างอื่น คนจะได้เข้าใจถูก"); English "Schedule".
+  The computer's tabs inside it keep ปฏิทิน / ไทม์ไลน์. Customers' words ปฏิทิน and ลงปฏิทิน still reach the page and เลขา.
+- Phones (owner, 2026-12-14: "UI ตารางในมือถือแอบดูยากไป", designs A and B): a รายการ / เดือน switch on the terracotta.
+  รายการ (the default) is a week strip (‹ week ›, วันนี้; seven day buttons with up to three dots, today filled rust)
+  over that week's days as lists from today on: a day heading (วันนี้ · / พรุ่งนี้ · / the date) with เพิ่มนัด on today
+  and the chosen day, the count on the others, then one card of rows: the time or ทั้งวัน, a kind chip (นัดหมาย, ส่งงาน,
+  ครบกำหนดรับเงิน, รับเงินแล้ว, เลยกำหนดรับเงิน), the name, and money on the right (green coming in, red overdue).
+  เดือน is the month with a number pill and at most two short tags per day (money first, ฿12.5K from ฿10,000, "+N"
+  past two), a key for green and red, and the chosen day's list under it; its header box closes to one line.
+  The box holds เงินรอรับ of the month, and the overdue count and amount beside it (amber on the terracotta).
+- การเงิน on phones: เงินรอรับ and รายจ่าย are two tiles side by side (owner, 2026-12-14: "ปุ่มดูรายจ่าย หายากไป"):
+  the name, then one note (overdue count in red, or this month's expenses and how many), opening their pages.
 - A time is always reminded (owner, 2026-12-12: "ถ้าตั้งไปแล้วต้องเตือน ... ไม่จำเป็นต้องมีไม่เตือน"): one time per appointment
   (no "ถึง"), the reminder starts at ตรงเวลานัด and there is no ไม่เตือน choice; all day offers 08:00 น. วันนัด / วันก่อนนัด.
   เลขา reminds a new appointment at its time unless told how long before or told not to. One written down after its time
@@ -548,7 +558,7 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
   appointment is saved without one; เลขา does the same (the card says ไม่เตือน and why) instead of refusing.
 - An appointment reminder shares the month's count with job reminders (Free 5, Plus 20, Pro unlimited) and is one spoken
   line in LINE ("อีก 30 นาที มีนัด … นะครับ"). เลขา answers ว่างไหม from check_schedule and prepares เพิ่มนัด / แก้ไขนัด / ลบนัด
-  as confirm cards (บันทึกนัด, เปิดปฏิทิน).
+  as confirm cards (บันทึกนัด, เปิดตารางงาน).
 
 ### Import: เลขากระรอก suggests unknown columns (owner, 2026-10-30)
 - People moving from another app bring files whose columns are not named like ours. The import's own rules run first

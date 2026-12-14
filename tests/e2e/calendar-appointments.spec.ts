@@ -135,7 +135,7 @@ test('computer: a job card opens as a page with its brief, written and saved the
  expect(await textOverlapIssues(page)).toEqual([]);
  await page.keyboard.press('Escape');
  await expect(peek).toHaveCount(0);
- await expect(page.getByRole('heading',{name:'ปฏิทิน',level:1})).toBeVisible(); // still on the calendar
+ await expect(page.getByRole('heading',{name:'ตารางงาน',level:1})).toBeVisible(); // still on the schedule
 });
 
 test('computer: Free with its five reminders used still puts appointments on the calendar, without a reminder',async({page})=>{
@@ -165,13 +165,33 @@ test('computer: + เพิ่มงานส่งวันนี้ opens the 
  await expect(page.locator('#job-form-postDate-input')).toHaveValue('2026-12-22');
 });
 
-test('phone: the day list shows appointments, and เพิ่มนัด opens the sheet',async({page})=>{
- await open(page,390,844);
- await page.getByRole('button',{name:/^15 ธ\.ค\. 2569/}).click();
- const card=page.locator('.ksm-tl-event.is-appointment');
- await expect(card).toContainText('ประชุมลูกค้าแบรนด์เอ');
- await expect(card).toContainText('14:00–15:00');
- await page.locator('.ksm-daytitle').getByRole('button',{name:'เพิ่มนัด'}).click();
- await expect(page.getByTestId('appointment-dialog').locator('#apt-date')).toHaveValue('2026-12-15');
+test('phone: ตารางงาน shows the appointment in its day, in เดือน and in รายการ, and เพิ่มนัด opens the sheet',async({page})=>{
+ await open(page,390,844); // ?view=calendar opens เดือน on phones
+ const views=page.getByRole('group',{name:'มุมมอง'});
+ await expect(views.getByRole('button',{name:'เดือน',exact:true})).toHaveAttribute('aria-pressed','true');
+ const cell=page.locator('.ksm-sched-cells > button').nth(14);
+ await expect(cell).toContainText('15');
+ await expect(cell.locator('.ksm-sched-tag.is-appointment')).toHaveText('นัด');
+ await cell.click();
+ const row=page.locator('#sched-2026-12-15 .ksm-sched-row.is-appointment');
+ await expect(row).toContainText('ประชุมลูกค้าแบรนด์เอ');
+ await expect(row.locator('.ksm-sched-time')).toHaveText('14:00');
+ await expect(row).toContainText('นัดหมาย');
+ await expect(row).toContainText('สยาม · เตือนใน LINE ก่อน 30 นาที');
  expect(await textOverlapIssues(page)).toEqual([]);
+ await page.locator('#sched-2026-12-15').getByRole('button',{name:'เพิ่มนัด'}).click();
+ await expect(page.getByTestId('appointment-dialog').locator('#apt-date')).toHaveValue('2026-12-15');
+ // The tap scrolled the page; what went under the pinned box is hidden behind it, so check from the top.
+ await page.locator('#main-content').evaluate(el=>el.scrollTo(0,0));
+ expect(await textOverlapIssues(page)).toEqual([]);
+ await page.keyboard.press('Escape');
+ await expect(page.getByTestId('appointment-dialog')).toHaveCount(0);
+ // รายการ opens on the week of the chosen day: the 15th chosen, the job's delivery on the 16th listed after it
+ await views.getByRole('button',{name:'รายการ',exact:true}).click();
+ await expect(page.locator('.ksm-sched-days > button[aria-pressed="true"]')).toContainText('15');
+ await expect(page.locator('#sched-2026-12-15 .ksm-sched-row.is-appointment')).toContainText('ประชุมลูกค้าแบรนด์เอ');
+ await expect(page.locator('#sched-2026-12-16 .ksm-sched-row.is-post')).toContainText('คลิปรีวิวสกินแคร์');
+ expect(await textOverlapIssues(page)).toEqual([]);
+ await page.locator('#sched-2026-12-15 .ksm-sched-row.is-appointment').click();
+ await expect(page.getByTestId('appointment-dialog').locator('#apt-title')).toHaveValue('ประชุมลูกค้าแบรนด์เอ');
 });

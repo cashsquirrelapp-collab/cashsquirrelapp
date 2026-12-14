@@ -73,8 +73,9 @@ test('retired duplicate finance tabs resolve to the current calendar and income 
  const sidebar=page.locator('aside');
  await expect(sidebar.getByRole('button',{name:'ไทม์ไลน์ปฏิทินงาน'})).toHaveCount(0);
  await expect(sidebar.getByRole('button',{name:'สรุปยอดรายรับ & ออม'})).toHaveCount(0);
- await sidebar.getByRole('button',{name:'ปฏิทิน',exact:true}).click();
- await expect(page.getByRole('heading',{name:'ปฏิทิน',exact:true,level:1})).toBeVisible();
+ // The page is ตารางงาน since 2026-12-14; its tabs keep ปฏิทิน / ไทม์ไลน์.
+ await sidebar.getByRole('button',{name:'ตารางงาน',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'ตารางงาน',exact:true,level:1})).toBeVisible();
  // Calendar view is the default; its period heading (month / week range) is the page's h2.
  await expect(page.getByRole('tab',{name:'ปฏิทิน'})).toHaveAttribute('aria-selected','true');
  const calendarHeading=page.getByRole('heading',{level:2});
@@ -94,7 +95,7 @@ test('retired duplicate finance tabs resolve to the current calendar and income 
  await expect(page.getByRole('heading',{name:'รายจ่าย',exact:true,level:1})).toBeVisible();
  // The retired /timeline page now opens the calendar's Timeline view.
  await page.goto('/timeline');
- await expect(page.getByRole('heading',{name:'ปฏิทิน',exact:true,level:1})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'ตารางงาน',exact:true,level:1})).toBeVisible();
  await expect(page.getByRole('tab',{name:'ไทม์ไลน์'})).toHaveAttribute('aria-selected','true');
  await page.goto('/summary');
  await expect(page.getByRole('heading',{name:'รายจ่าย',exact:true,level:1})).toBeVisible();
@@ -1204,8 +1205,8 @@ test('mobile shell: top bar, bottom bar with the squirrel add button, tools scre
  await nav.getByRole('button',{name:'งาน',exact:true}).click();
  await expect(page.getByRole('heading',{name:'งานของฉัน'})).toBeVisible();
  // the fourth slot is the calendar (owner, 2026-10-20); เงินรอรับ opens from the overview's card and the menu
- await nav.getByRole('button',{name:'ปฏิทิน',exact:true}).click();
- await expect(nav.getByRole('button',{name:'ปฏิทิน',exact:true})).toHaveAttribute('aria-current','page');
+ await nav.getByRole('button',{name:'ตารางงาน',exact:true}).click();
+ await expect(nav.getByRole('button',{name:'ตารางงาน',exact:true})).toHaveAttribute('aria-current','page');
  await expect(nav.getByRole('button',{name:'รอรับ',exact:true})).toHaveCount(0);
  // the menu (2026-10-23 design): the page title เมนู, a search, and only the tools this account can open; one group
  // open at a time, and every tool goes to its real page
@@ -1447,24 +1448,32 @@ test('mobile jobs and receivables follow the design; every job action is still r
  await page.getByRole('button',{name:'ยกเลิก',exact:true}).click();
  await page.getByRole('tab',{name:/เลยกำหนดรับเงิน/}).click();
  await expect(page.getByText('งานที่เลยกำหนดรับเงิน')).toBeVisible();
- // calendar and timeline: the design's month grid and dated rows, fed by the same events
- // ปฏิทิน is on the bottom bar, no longer in the menu (owner, 2026-10-20)
- await nav.getByRole('button',{name:'ปฏิทิน',exact:true}).click();
- await expect(page.getByRole('heading',{name:'ปฏิทิน',exact:true})).toBeVisible();
- await expect(page.getByRole('button',{name:'เครื่องมือทั้งหมด'})).toHaveCount(0); // ปฏิทิน is on the bottom bar now (owner, 2026-10-20)
+ // ตารางงาน (owner, 2026-12-14): รายการ, the week and its days as lists, and เดือน, a word or an amount in each day
+ await nav.getByRole('button',{name:'ตารางงาน',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'ตารางงาน',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'เครื่องมือทั้งหมด'})).toHaveCount(0); // on the bottom bar, not a tool page
+ const todayKey='2026-10-15';
+ // the box: the month's money still to receive, and beside it what is overdue
+ await expect(page.locator('.ksm-toolhero .ksm-hero-side')).toContainText('เลยกำหนด 1 รายการ');
+ await expect(page.locator('.ksm-toolhero .ksm-hero-side')).toContainText('฿12,000');
+ await expect(page.locator('.ksm-sched-days > button')).toHaveCount(7);
+ await expect(page.locator('.ksm-sched-days > button.is-today')).toHaveAttribute('aria-pressed','true'); // opens on today
+ await expect(page.locator(`#sched-${todayKey}`)).toContainText('฿4,000'); // the job due today
+ await page.locator(`#sched-${todayKey} .ksm-sched-row.is-due`).click();
+ await expect(page.getByRole('button',{name:/แก้ไข/}).first()).toBeVisible(); // the same job card the desktop opens
+ await page.keyboard.press('Escape');
+ // a past day of this week shows when tapped: the late job, in red
+ await page.locator('.ksm-sched-days > button').nth(1).click();
+ await expect(page.locator('#sched-2026-10-12 .ksm-sched-row.is-overdue')).toContainText('฿12,000');
+ await expect(page.locator('#sched-2026-10-12 .ksm-sched-row.is-overdue')).toContainText('เลยกำหนดรับเงิน');
+ // เดือน: every day of the month, the amounts on their days
+ await page.getByRole('group',{name:'มุมมอง'}).getByRole('button',{name:'เดือน',exact:true}).click();
  const today=new Date(MID_MONTH);
- await expect(page.locator('.ksm-calgrid > button')).toHaveCount(new Date(today.getFullYear(),today.getMonth()+1,0).getDate());
- await expect(page.locator('.ksm-calgrid > button.is-selected')).toHaveText(String(today.getDate())); // opens on today
- await expect(page.locator('.ksm-daylist')).toContainText('฿4,000'); // the job due today
- await page.locator('.ksm-daylist > button').first().click();
- await expect(page.getByRole('heading',{name:'งานของฉัน'})).toBeVisible(); // a day's row opens that job, as before
- await page.goBack();
- await page.getByRole('button',{name:'ไทม์ไลน์',exact:true}).click();
- await expect(page.getByRole('heading',{name:'ไทม์ไลน์',exact:true})).toBeVisible();
- await expect(page.locator('.ksm-tl-event').first()).toBeVisible();
- await expect(page.locator('.ksm-tl-event.is-overdue')).toContainText('฿12,000');
- await page.locator('.ksm-tl-event.is-overdue').click();
- await expect(page.getByRole('button',{name:/แก้ไข/}).first()).toBeVisible(); // the same job card the desktop timeline opens
+ await expect(page.locator('.ksm-sched-cells > button')).toHaveCount(new Date(today.getFullYear(),today.getMonth()+1,0).getDate());
+ await expect(page.locator('.ksm-sched-cells > button.is-today .ksm-sched-tag.is-due')).toHaveText('฿4,000');
+ await expect(page.locator('.ksm-sched-cells > button').nth(11).locator('.ksm-sched-tag.is-overdue')).toHaveText('฿12K');
+ await page.locator('.ksm-sched-cells > button').nth(11).click();
+ await expect(page.locator('#sched-2026-10-12 .ksm-sched-row.is-overdue')).toContainText('฿12,000');
  // expenses: the design's summary, add button and type chips; everything else behind one tools button
  await page.goto('/incomeExpense');
  await expect(page.getByRole('heading',{name:'รายจ่าย',exact:true})).toBeVisible();

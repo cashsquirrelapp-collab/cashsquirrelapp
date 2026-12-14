@@ -276,7 +276,7 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .ksm-quick.is-primary:hover .ksm-quick-icon { background: #D35221; }
 
 /* Cards below: money owed, the next date, the latest money in and out. */
-.ksm-notice, .ksm-agenda, .ksm-activity, .ksm-quiet { animation: ksm-card-in 0.26s ease-out both; }
+.ksm-notice, .ksm-moneytiles, .ksm-agenda, .ksm-activity, .ksm-quiet { animation: ksm-card-in 0.26s ease-out both; }
 @keyframes ksm-card-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .ksm-notice { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; margin-top: 18px; padding: 12px 14px; border: 1px solid var(--ksm-border); border-radius: 18px; background: var(--ksm-surface); color: var(--ksm-text); text-align: left; box-shadow: 0 4px 14px var(--ksm-shadow-near); cursor: pointer; }
 .ksm-notice-icon { display: grid; place-items: center; flex-shrink: 0; width: 46px; height: 46px; border-radius: 14px; background: var(--ksm-selected); color: var(--ksm-accent-text); }
@@ -286,6 +286,19 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .ksm-notice > svg { flex-shrink: 0; color: var(--ksm-secondary); }
 .ksm-notice.is-empty .ksm-notice-status { color: var(--ksm-secondary); }
 .ksm-notice.is-empty .ksm-notice-icon { background: var(--ksm-muted); color: var(--ksm-secondary); }
+/* การเงิน: เงินรอรับ and รายจ่าย as two tiles side by side (owner, 2026-12-14: "ปุ่มดูรายจ่าย หายากไป"). The note under the
+   name is red when money is overdue, orange while some is still to come, grey otherwise. */
+.ksm-moneytiles { display: flex; gap: 10px; margin-top: 18px; }
+.ksm-moneytile { display: flex; flex: 1; flex-direction: column; align-items: flex-start; min-width: 0; padding: 12px 14px 13px; border: 1px solid var(--ksm-border); border-radius: 18px; background: var(--ksm-surface); color: var(--ksm-text); text-align: left; cursor: pointer; }
+.ksm-moneytile:active { transform: scale(0.99); }
+.ksm-moneytile-top { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-bottom: 8px; color: var(--ksm-secondary); }
+.ksm-moneytile-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--ksm-selected); color: var(--ksm-accent-text); }
+.ksm-moneytile.is-empty .ksm-moneytile-icon { background: var(--ksm-muted); color: var(--ksm-secondary); }
+.ksm-moneytile b { display: flex; align-items: center; gap: 7px; font-size: 16px; font-weight: 600; line-height: 1.45; }
+.ksm-moneytile b > i { width: 7px; height: 7px; border-radius: 50%; background: var(--ksm-accent); }
+.ksm-moneytile small { max-width: 100%; margin-top: 1px; font-size: 12.5px; font-weight: 500; line-height: 1.5; color: var(--ksm-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ksm-moneytile.has-pending small { color: var(--ksm-accent-text); }
+.ksm-moneytile.is-alert small { color: var(--ksm-error); }
 
 .ksm-section-title { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-top: 14px; }
 .ksm-section-title h3 { font-size: 17px; font-weight: 600; line-height: 1.45; color: var(--ksm-text); }
@@ -351,6 +364,7 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
   .ksm-quick { font-size: 12px; }
   .ksm-quick-icon { width: 54px; height: 54px; }
   .ksm-notice { gap: 12px; padding: 10px 12px; }
+  .ksm-moneytile { padding: 11px 12px 12px; }
   .ksm-date { width: 64px; }
   .ksm-tools-entry > small { max-width: 130px; }
 }
@@ -373,7 +387,7 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ksm-home, .ksm-sheet, .ksm-header.is-hero > *, .ksm-hero, .ksm-net strong, .ksm-hero-metrics b,
-  .ksm-notice, .ksm-agenda, .ksm-activity, .ksm-quiet { animation: none; }
+  .ksm-notice, .ksm-moneytiles, .ksm-agenda, .ksm-activity, .ksm-quiet { animation: none; }
   .ksm-quick-icon { transition: none; }
 }
 
@@ -676,51 +690,110 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 
 @media (prefers-reduced-motion: reduce) { .ksm-minisum, .ksm-minisum strong { animation: none; } }
 
-/* ปฏิทิน / ไทม์ไลน์ (owner, 2026-10-20: "สวยๆเหมือนภาพรวมกับของงาน"): the view switch on the terracotta,
-   and every event as a card that says what it is, for whom, and how much. */
+/* ตารางงาน on phones (owner, 2026-12-14: "UI ตารางในมือถือแอบดูยากไป เปลี่ยนใหม่"; designs A and B). The view switch on the
+   terracotta; รายการ: a week strip and that week's days as lists; เดือน: the month with a word or an amount in each day.
+   Money coming in is green (a deeper green on white, for contrast), overdue money red. */
 .ksm-viewswitch { display: inline-flex; flex: none; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
 .ksm-viewswitch > button { min-height: 36px; padding: 0 13px; border-radius: 999px; font-size: 13px; font-weight: 500; line-height: 1.5; color: rgba(255, 255, 255, 0.88); white-space: nowrap; cursor: pointer; transition: background-color 0.2s, color 0.2s; }
 .ksm-viewswitch > button[aria-pressed="true"] { background: #FFF1E8; color: #A63F1B; font-weight: 600; box-shadow: 0 2px 6px rgba(80, 26, 8, 0.25); }
-.ksm-tl-events { display: grid; gap: 8px; min-width: 0; }
-.ksm-daylist { margin-top: 12px; }
-.ksm-tl-event { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; min-height: 64px; padding: 11px 13px 11px 14px; border: 1px solid var(--ksm-border); border-radius: 16px; background: var(--ksm-surface); color: var(--ksm-text); text-align: left; box-shadow: 0 2px 10px var(--ksm-shadow-near); cursor: pointer; }
-.ksm-tl-event:active { transform: scale(0.99); }
-.ksm-tl-event b { display: block; font-size: 14.5px; font-weight: 600; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ksm-tl-event p { margin-top: 1px; font-size: 12px; line-height: 1.5; color: var(--ksm-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ksm-tl-kind { display: flex; align-items: center; gap: 5px; margin-bottom: 1px; font-size: 11px; font-weight: 600; line-height: 1.5; color: #7A5C43; }
-.ksm-tl-kind > i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.dark .ksm-tl-event.is-post .ksm-tl-kind { color: #B89A82; }
-.ksm-tl-event.is-creditTerm .ksm-tl-kind { color: var(--ksm-accent-text); }
-.ksm-tl-event.is-dueSoon .ksm-tl-kind { color: var(--ksm-warning); }
-.ksm-tl-event.is-paid .ksm-tl-kind { color: var(--ksm-success); }
-.ksm-tl-event.is-overdue { padding-left: 11px; border-color: color-mix(in srgb, var(--ksm-error) 30%, transparent); border-left: 4px solid var(--ksm-error); background: var(--ksm-error-soft); }
-.ksm-tl-event.is-overdue .ksm-tl-kind { color: var(--ksm-error); }
-.ksm-tl-amount { flex: none; font-size: 17px; font-weight: 700; line-height: 1.3; letter-spacing: -0.3px; color: var(--ksm-accent-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ksm-tl-event.is-paid .ksm-tl-amount { color: var(--ksm-success); }
-.ksm-tl-event.is-overdue .ksm-tl-amount { color: var(--ksm-error); }
-.ksm-tl-event > svg { flex: none; color: var(--ksm-secondary); }
-/* The timeline: one row per day on a thin rail, the date tile on the rail and that day's events beside it. */
-.ksm-tl { position: relative; display: grid; gap: 14px; margin-top: 6px; padding: 0; list-style: none; }
-.ksm-tl::before { content: ''; position: absolute; left: 25px; top: 24px; bottom: 24px; width: 2px; border-radius: 2px; background: var(--ksm-border); }
-.ksm-tl-day { position: relative; display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; align-items: start; }
-.ksm-tl-date { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 52px; height: 56px; margin-top: 4px; border: 1px solid var(--ksm-border); border-radius: 16px; background: var(--ksm-surface); color: var(--ksm-accent-text); box-shadow: 0 4px 12px var(--ksm-shadow-near); }
-.ksm-tl-date b { font-size: 20px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.ksm-tl-date small { font-size: 11px; line-height: 1.4; }
-.ksm-tl-day.is-past .ksm-tl-date { background: var(--ksm-muted); color: var(--ksm-secondary); box-shadow: none; }
-.ksm-tl-now { position: relative; display: flex; align-items: center; gap: 8px; min-height: 28px; padding-left: 20px; font-size: 12px; font-weight: 600; color: var(--ksm-accent-text); }
-.ksm-tl-now::before { content: ''; position: relative; z-index: 1; flex: none; width: 12px; height: 12px; border: 3px solid var(--ksm-page); border-radius: 50%; background: var(--ksm-accent); box-shadow: 0 0 0 1px var(--ksm-accent); }
-.ksm-tl-now::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, color-mix(in srgb, var(--ksm-accent) 45%, transparent), transparent); }
-.ksm-tl-now > span { flex: none; }
-.ksm-tl-day.is-today .ksm-tl-date { border-color: #A63F1B; background: linear-gradient(165deg, #9C3A17 0%, #B4471D 100%); color: #FFFFFF; box-shadow: 0 8px 18px rgba(120, 40, 12, 0.28); }
+
+.ksm-screen { --ksm-in-text: #12724A; }
+.dark .ksm-screen { --ksm-in-text: var(--ksm-success); }
+/* The box: the overdue part beside the amount (รายการ), or one line as tall as the closed bar (เดือน). */
+.ksm-hero-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; padding-right: 22px; text-align: right; }
+.ksm-hero-side small { font-size: 12px; line-height: 1.5; color: rgba(255, 255, 255, 0.84); white-space: nowrap; }
+.ksm-hero-side b { font-size: 16px; font-weight: 600; line-height: 1.4; color: #F7C27A; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ksm-hero.is-compact { --ksm-figure-base: 22px; }
+.ksm-hero.is-compact .ksm-hero-inner { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 9px 40px 9px 15px; }
+.ksm-hero.is-compact .ksm-hero-label { flex: 1; font-size: 14px; }
+.ksm-hero-labeltext { display: flex; flex-direction: column; min-width: 0; }
+.ksm-hero-labeltext > span, .ksm-hero-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ksm-hero-note { font-size: 12px; font-weight: 500; line-height: 1.5; color: #F7C27A; }
+.ksm-hero.is-compact .ksm-net { flex: none; cursor: inherit; }
+.ksm-hero.is-compact .ksm-net strong { letter-spacing: -0.4px; }
+/* The week strip, and the month's step row: arrows round the period's name, วันนี้ on the right. */
+.ksm-sched-week { margin-top: 12px; padding: 6px 8px 10px; border: 1px solid var(--ksm-border); border-radius: 18px; background: var(--ksm-surface); }
+.ksm-sched-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-right: 6px; }
+.ksm-sched-nav.is-month { margin-top: 10px; padding-right: 2px; }
+.ksm-sched-step { display: flex; align-items: center; min-width: 0; }
+.ksm-sched-step h3 { min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.5; color: var(--ksm-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ksm-sched-step > button { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 40px; height: 44px; border-radius: 12px; color: var(--ksm-secondary); cursor: pointer; }
+.ksm-sched-step > button:active { background: var(--ksm-muted); }
+.ksm-sched-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.ksm-sched-days > button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; min-height: 68px; padding: 7px 0 8px; border: 1px solid transparent; border-radius: 14px; color: var(--ksm-text); cursor: pointer; }
+.ksm-sched-days small { font-size: 11.5px; line-height: 1.5; color: var(--ksm-secondary); }
+.ksm-sched-days b { font-size: 18px; font-weight: 600; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.ksm-sched-days > button[aria-pressed="true"] { border-color: color-mix(in srgb, var(--ksm-accent) 55%, transparent); background: var(--ksm-selected); }
+.ksm-sched-days > button.is-today { border-color: #A63F1B; background: #A63F1B; color: #FFFFFF; }
+.ksm-sched-days > button.is-today small { color: #FFE3D4; }
+.ksm-sched-dots { display: flex; gap: 3px; height: 5px; }
+.ksm-sched-dots i { width: 5px; height: 5px; border-radius: 50%; }
+.ksm-sched-dots i.is-appointment { background: var(--ksm-text); }
+.ksm-sched-dots i.is-post { background: var(--ksm-accent); }
+.ksm-sched-dots i.is-past { background: var(--ksm-secondary); }
+.ksm-sched-dots i.is-due, .ksm-sched-dots i.is-paid { background: var(--ksm-success); }
+.ksm-sched-dots i.is-overdue { background: var(--ksm-error); }
+.ksm-sched-days > button.is-today .ksm-sched-dots i { background: #FFFFFF; }
+/* A day: its heading, then its rows in one card. Each row: the time (or ทั้งวัน), what it is, the name, and the money. */
+.ksm-sched-list { display: grid; gap: 10px; margin-top: 10px; }
+.ksm-sched-day { scroll-margin: 150px 0 110px; }
+.ksm-sched-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 0 2px; }
+.ksm-sched-head h3 { min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.5; color: var(--ksm-text); }
+.ksm-sched-day.is-today .ksm-sched-head h3 { color: var(--ksm-accent-text); }
+.ksm-sched-head small { flex: none; font-size: 12.5px; line-height: 1.5; color: var(--ksm-secondary); }
+.ksm-sched-head .ksm-link { flex: none; }
+.ksm-sched-rows { overflow: hidden; border: 1px solid var(--ksm-border); border-radius: 16px; background: var(--ksm-surface); }
+.ksm-sched-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 11px 14px; color: var(--ksm-text); text-align: left; cursor: pointer; }
+.ksm-sched-row + .ksm-sched-row { border-top: 1px solid var(--ksm-border); }
+.ksm-sched-row:active { background: var(--ksm-muted); }
+.ksm-sched-row .ksm-grow { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.ksm-sched-row b { max-width: 100%; font-size: 15px; font-weight: 600; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ksm-sched-row small { max-width: 100%; font-size: 12.5px; line-height: 1.5; color: var(--ksm-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ksm-sched-row > svg { flex: none; color: var(--ksm-secondary); }
+.ksm-sched-time { flex: none; width: 46px; font-size: 14px; font-weight: 600; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.ksm-sched-time.is-allday { font-size: 12.5px; font-weight: 500; color: var(--ksm-secondary); }
+.ksm-sched-kind { padding: 0 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; line-height: 1.7; white-space: nowrap; }
+.ksm-sched-kind.is-appointment { background: var(--ksm-muted); color: var(--ksm-text); }
+.ksm-sched-kind.is-post { background: var(--ksm-selected); color: var(--ksm-accent-text); }
+.ksm-sched-kind.is-past { background: var(--ksm-muted); color: var(--ksm-secondary); }
+.ksm-sched-kind.is-due, .ksm-sched-kind.is-paid { background: var(--ksm-success-soft); color: var(--ksm-in-text); }
+.ksm-sched-kind.is-overdue { background: var(--ksm-error-soft); color: var(--ksm-error); }
+.dark .ksm-sched-kind.is-post, .dark .ksm-sched-tag.is-post { background: rgba(255, 164, 115, 0.16); }
+.dark .ksm-sched-kind.is-due, .dark .ksm-sched-kind.is-paid, .dark .ksm-sched-tag.is-due, .dark .ksm-sched-tag.is-paid { background: rgba(60, 194, 135, 0.16); }
+.dark .ksm-sched-kind.is-overdue, .dark .ksm-sched-tag.is-overdue { background: rgba(250, 126, 82, 0.16); }
+.ksm-sched-amount { flex: none; font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--ksm-in-text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ksm-sched-row.is-overdue .ksm-sched-amount { color: var(--ksm-error); }
+.ksm-sched-empty { padding: 14px; border: 1px dashed var(--ksm-border); border-radius: 16px; font-size: 13px; line-height: 1.5; color: var(--ksm-secondary); text-align: center; }
+/* เดือน: each day holds its number and at most two short tags (money first); the key says what the colours mean. */
+.ksm-sched-month { margin-top: 4px; padding: 8px 6px 6px; border: 1px solid var(--ksm-border); border-radius: 18px; background: var(--ksm-surface); }
+.ksm-sched-weekdays, .ksm-sched-cells { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.ksm-sched-weekdays span { padding: 2px 0 6px; font-size: 11.5px; line-height: 1.5; color: var(--ksm-secondary); text-align: center; }
+.ksm-sched-cells > button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; height: 70px; padding: 4px 2px; border: 1px solid transparent; border-radius: 12px; color: var(--ksm-text); cursor: pointer; overflow: hidden; }
+.ksm-sched-cells > button[aria-pressed="true"] { border-color: color-mix(in srgb, var(--ksm-accent) 55%, transparent); background: var(--ksm-selected); }
+.ksm-sched-num { display: grid; place-items: center; flex: none; min-width: 26px; height: 22px; padding: 0 4px; border-radius: 999px; font-size: 13.5px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.ksm-sched-cells > button.is-past .ksm-sched-num { color: var(--ksm-secondary); }
+.ksm-sched-cells > button.is-today .ksm-sched-num { background: #A63F1B; color: #FFFFFF; }
+.ksm-sched-tag { display: block; flex: none; width: 100%; padding: 0 2px; border-radius: 5px; font-size: 10.5px; font-weight: 600; line-height: 17px; text-align: center; white-space: nowrap; overflow: hidden; }
+.ksm-sched-tag.is-appointment { background: var(--ksm-muted); color: var(--ksm-text); }
+.ksm-sched-tag.is-post { background: var(--ksm-selected); color: var(--ksm-accent-text); }
+.ksm-sched-tag.is-past, .ksm-sched-tag.is-more { background: var(--ksm-muted); color: var(--ksm-secondary); }
+.ksm-sched-tag.is-due, .ksm-sched-tag.is-paid { background: var(--ksm-success-soft); color: var(--ksm-in-text); }
+.ksm-sched-tag.is-overdue { background: var(--ksm-error-soft); color: var(--ksm-error); }
+.ksm-sched-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; padding: 0 4px; font-size: 12px; line-height: 1.5; color: var(--ksm-secondary); }
+.ksm-sched-key b { font-weight: 600; }
+.ksm-sched-key b.is-due { color: var(--ksm-in-text); }
+.ksm-sched-key b.is-overdue { color: var(--ksm-error); }
 @media (max-width: 360px) {
   .ksm-viewswitch > button { padding: 0 10px; font-size: 12px; }
-  .ksm-tl-day { grid-template-columns: 46px minmax(0, 1fr); gap: 8px; }
-  .ksm-tl-date { width: 46px; }
-  .ksm-tl::before { left: 22px; }
-  .ksm-tl-now { padding-left: 17px; }
-  .ksm-tl-amount { font-size: 15px; }
+  .ksm-sched-row { gap: 10px; padding: 10px 12px; }
+  .ksm-sched-time { width: 42px; }
+  /* Narrow phones: the month's days take the card's whole width, so "฿16.5K" fits a day. */
+  .ksm-sched-month { padding: 8px 3px 6px; }
+  .ksm-sched-cells { gap: 1px; }
+  .ksm-sched-cells > button { padding: 4px 1px; }
+  .ksm-sched-tag { padding: 0; font-size: 10px; letter-spacing: -0.2px; }
 }
-@media (prefers-reduced-motion: reduce) { .ksm-tl-event:active { transform: none; } .ksm-viewswitch > button { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ksm-viewswitch > button { transition: none; } }
 @media (max-width: 360px) {
   /* In line with the job cards under it. */
   .ksm-pagehero .ksm-hero { left: 16px; right: 16px; }
@@ -751,32 +824,6 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .ksm-btn-secondary { display: inline-flex; align-items: center; justify-content: center; flex: none; min-height: 40px; padding: 8px 12px; border: 1px solid var(--ksm-border); border-radius: 12px; background: var(--ksm-surface); color: var(--ksm-text); font-size: 12px; font-weight: 500; line-height: 1.5; cursor: pointer; }
 .ksm-row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
 .ksm-row-between > .ksm-month > .ksm-month-pop { left: 0; right: auto; }
-.ksm-calendar { margin-top: 12px; padding: 10px; border: 1px solid var(--ksm-border); border-radius: 16px; background: var(--ksm-surface); }
-.ksm-weekdays, .ksm-calgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; text-align: center; }
-.ksm-weekdays span { padding: 8px 0; font-size: 10px; line-height: 15px; color: var(--ksm-secondary); }
-.ksm-calgrid > button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 42px; border: 1px solid transparent; border-radius: 12px; font-size: 14px; line-height: 1.5; color: var(--ksm-text); cursor: pointer; }
-.ksm-calgrid > button.is-today { outline: 1px solid var(--ksm-accent); outline-offset: -2px; }
-.ksm-calgrid > button.has-overdue:not(.is-selected) { background: var(--ksm-error-soft); color: var(--ksm-error); font-weight: 600; }
-.ksm-calgrid > button.is-selected { border-color: #A63F1B; background: #A63F1B; color: #FFFFFF; font-weight: 600; outline: 0; }
-.ksm-daydots { display: flex; gap: 2px; height: 4px; }
-.ksm-daydots i { width: 4px; height: 4px; border-radius: 50%; background: var(--ksm-accent); }
-.ksm-daydots i.is-paid { background: #18A66A; }
-.ksm-daydots i.is-overdue { background: var(--ksm-error); }
-.ksm-calgrid > button.is-selected .ksm-daydots i { background: #FFFFFF; }
-.ksm-legend { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 10px; line-height: 15px; color: var(--ksm-secondary); }
-.ksm-legend span { display: flex; align-items: center; gap: 4px; }
-.ksm-legend i { flex: none; width: 5px; height: 5px; border-radius: 50%; background: #7A5C43; }
-.ksm-legend i.is-overdue { background: var(--ksm-error); }
-.ksm-legend i.is-paid { background: #18A66A; }
-.dark .ksm-legend i.is-neutral { background: #B89A82; }
-.ksm-daytitle { display: flex; align-items: center; justify-content: space-between; margin: 20px 0 0; }
-.ksm-daytitle h3 { font-size: 18px; font-weight: 600; line-height: 1.45; color: var(--ksm-accent-text); }
-.ksm-daytitle small { font-size: 12px; line-height: 1.5; color: var(--ksm-secondary); }
-.ksm-daytitle + .ksm-empty { margin-top: 12px; }
-/* นัดหมาย on the phone calendar (owner, 2026-12-12): the count and เพิ่มนัด side by side; an appointment in ink. */
-.ksm-daytitle-side { display: flex; align-items: center; gap: 12px; }
-.ksm-tl-event.is-appointment .ksm-tl-kind { color: var(--ksm-text); }
-.ksm-daydots i.is-appointment, .ksm-legend i.is-appointment { background: var(--ksm-text); }
 .ksm-empty h3 { font-size: 16px; line-height: 1.45; }
 .ksm-empty p { margin-top: 6px; }
 .ksm-info { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; padding: 12px; border: 1px solid var(--ksm-border); border-radius: 12px; background: #FDF6EC; font-size: 12px; line-height: 1.65; color: var(--ksm-text); }
@@ -1125,9 +1172,8 @@ body:has(.ksm-header.has-ask) .ksm-banners::before { bottom: 48%; border-radius:
    on a phone page lifts exactly like the computer's cards, with --shadow-card (index.css; its own deeper value in dark
    mode). Cards inside a card stay flat; orange buttons, the ask box, sheets and menus keep their own. */
 .ksm :is(.ksm-group, .ksm-panel, .ksm-notice, .ksm-agenda-body, .ksm-date, .ksm-activity > li, .ksm-list, .ksm-jobcard,
-  .ksm-due, .ksm-tl-event, .ksm-calendar, .ksm-strip, .ksm-goal, .ksm-metric, .ksm-whtcard, .ksm-admin-facts,
-  .ksm-start-money, .ksm-start-add.is-out),
-.ksm-tl-day:not(.is-past):not(.is-today) .ksm-tl-date,
+  .ksm-due, .ksm-sched-week, .ksm-sched-rows, .ksm-sched-month, .ksm-moneytile, .ksm-strip, .ksm-goal, .ksm-metric, .ksm-whtcard,
+  .ksm-admin-facts, .ksm-start-money, .ksm-start-add.is-out),
 .dp-card:not(.dp-card .dp-card) { box-shadow: var(--shadow-card); }
 
 /* การเงิน's card is the member card of the account's plan (owner, 2026-12-06: "บัตรการ์ดสมาชิก ... โปรต้องพรีเมียม ดูหรูหรา

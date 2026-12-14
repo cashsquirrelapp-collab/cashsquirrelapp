@@ -15,7 +15,7 @@ export type MobileTab = 'dashboard' | 'finance' | 'jobs' | 'calendar' | 'incomeE
 export type MobileBottomTab = { key: MobileTab; label: string; icon: KsIconName };
 
 /**
- * Left and right of the add-job button. The fourth slot is ปฏิทิน (owner, 2026-10-20: "เอาเมนูปฏิทินมาแทน"
+ * Left and right of the add-job button. The fourth slot is ตารางงาน, ปฏิทิน until 2026-12-14 (owner, 2026-10-20: "เอาเมนูปฏิทินมาแทน"
  * รอรับ, now that งาน shows the money still to come and receives it from each card); accounts without
  * the calendar get รับ–จ่าย. เงินรอรับ itself stays: the overview's card, the bell and the menu open it.
  */
@@ -30,7 +30,7 @@ export function mobileBottomTabs(canOpenCalendar: boolean): { left: MobileBottom
     right: [
       { key: 'jobs', label: tr("งาน"), icon: 'briefcase' },
       canOpenCalendar
-        ? { key: 'calendar', label: tr("ปฏิทิน"), icon: 'calendar' }
+        ? { key: 'calendar', label: tr("ตารางงาน"), icon: 'calendar' }
         : { key: 'incomeExpense', label: tr("รับ–จ่าย"), icon: 'transfer' },
     ],
   };

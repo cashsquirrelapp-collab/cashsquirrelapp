@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { AppSettings, Expense, Job } from '../../../../shared/types';
 import { dateLocale, formatCurrency } from '../../utils';
 import { CalendarDays, ChevronLeft, ChevronRight, List, MapPin, Plus } from 'lucide-react';
-import { appointmentsOf, appointmentTimeShort, moveAppointment, type Appointment } from '../../../../shared/appointments';
+import { appointmentsOf, appointmentTimeShort, moveAppointment, remindChoiceWords, type Appointment } from '../../../../shared/appointments';
 import { AppointmentDialog } from './AppointmentDialog';
 import { CalendarJobPeek } from './CalendarJobPeek';
 import { canMoveJobEvent, jobMoveFor } from './calendarMoves';
@@ -14,14 +14,37 @@ import { TimelineView } from './TimelineView';
 import { MonthMoneySummary } from './MonthMoneySummary';
 import { buildCalendarEvents, type CalendarDayEvent, type CalendarEventKind } from './calendarEvents';
 import { JobPeekSheet } from './JobPeekSheet';
-import { DashboardPeriodPicker } from '../dashboard/DashboardPeriodPicker';
 import { KsIcon } from '../mobile/icons';
 import { useMobileLayout } from '../mobile/useMobileLayout';
-import { MobilePageHero } from '../mobile/MobilePageHero';
+import { MobilePageHero, type MobileHeroBox } from '../mobile/MobilePageHero';
 
-import { tr, T } from '../../i18n/tr';
+import { tr, trc, T } from '../../i18n/tr';
 type PageView = 'calendar' | 'timeline';
 const VIEW_STORAGE_KEY = 'cashsquirrel_calendar_view';
+// Phones have their own two views since 2026-12-14 (owner: "UI ตารางในมือถือแอบดูยากไป เปลี่ยนใหม่"): รายการ, a week and
+// its days as a list (the one everyone starts on, so a new key), and เดือน, the month with a word or an amount in each day.
+type PhoneView = 'list' | 'month';
+const PHONE_VIEW_KEY = 'krarok_schedule_phone_view';
+const initialPhoneView = (forceDay: boolean, linkedView?: PageView | null): PhoneView => {
+  if (forceDay || linkedView === 'timeline') return 'list';
+  const fromUrl = new URLSearchParams(window.location.search).get('view');
+  if (fromUrl === 'month' || fromUrl === 'calendar') return 'month';
+  if (fromUrl === 'list' || fromUrl === 'timeline') return 'list';
+  try { return localStorage.getItem(PHONE_VIEW_KEY) === 'month' ? 'month' : 'list'; } catch { return 'list'; }
+};
+/** A day's amount in the phone's month: whole baht, thousands as K from ฿10,000 (the day's list has the exact figure). */
+export const shortBaht = (amount: number) => {
+  const value = Math.round(amount);
+  if (value < 10_000) return `฿${value.toLocaleString('en-US')}`;
+  if (value < 1_000_000) return `฿${Number((value / 1000).toFixed(value < 100_000 ? 1 : 0))}K`;
+  return `฿${Number((value / 1_000_000).toFixed(1))}M`;
+};
+/** "13 – 19 ธ.ค. 2569": a week's first and last day in the app's language. */
+const weekRangeWords = (start: Date, end: Date) => {
+  const format = new Intl.DateTimeFormat(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' }) as Intl.DateTimeFormat & { formatRange?: (from: Date, to: Date) => string };
+  try { if (format.formatRange) return format.formatRange(start, end); } catch { /* older browsers: both days in full below */ }
+  return `${format.format(start)} – ${format.format(end)}`;
+};
 
 // ?view= wins (shareable link), then the last view used on this device, then the calendar.
 // The ยื่นภาษี view was taken out on 2026-12-05 (owner: "รื้อออกทั้งหมด"); a kept or linked 'tax' opens the calendar.
@@ -121,6 +144,15 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
   React.useEffect(() => { if (initialDateKey) onInitialDateHandled?.(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [calendarView, setCalendarView] = useState<CalendarView>('month');
   const mobile = useMobileLayout();
+  const [phoneView, setPhoneView] = useState<PhoneView>(() => initialPhoneView(Boolean(startKey), linkedView));
+  // Phones: a day tapped in the week strip is brought into view once its list is drawn.
+  const scrollToDay = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    const key = scrollToDay.current;
+    if (!key) return;
+    scrollToDay.current = null;
+    document.getElementById(`sched-${key}`)?.scrollIntoView({ block: 'nearest', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  });
   // Phones: the job a timeline row was tapped for (same peek card the desktop timeline opens).
   const [peekId, setPeekId] = useState<string | null>(null);
   const todayKey = toDateKey(new Date());
@@ -249,14 +281,20 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
   // iOS segmented control (index.css .ios-seg); the chosen option is styled from aria-selected.
   const segment = (_active: boolean) => 'ios-seg-item h-8 gap-1.5 px-3 text-xs';
 
-  // Phones: one small box on the terracotta, the month's money still to receive (owner, 2026-10-20:
-  // "เหลือแค่ช่องเดียวก็คือเงินที่รอรับ"). The month's due amounts, the same figure as the เงินรอรับ page.
+  // Phones: the box on the terracotta holds the month's money still to receive, the same figure as the เงินรอรับ page
+  // (owner, 2026-10-20: "เหลือแค่ช่องเดียวก็คือเงินที่รอรับ"), and beside it what is already overdue, from any month.
   const mobileMonthKey = `${viewDate.getFullYear()}-${String(viewDate.getMonth() + 1).padStart(2, '0')}`;
   const mobileOwed = useMemo(() => Array.from(eventsByDay.entries())
     .filter(([key]) => key.startsWith(mobileMonthKey))
     .flatMap(([, list]) => list)
     .filter(event => event.kind === 'creditTerm' || event.kind === 'dueSoon' || event.kind === 'overdue')
     .reduce((sum, event) => sum + event.amount, 0), [eventsByDay, mobileMonthKey]);
+  const overdue = useMemo(() => {
+    let count = 0;
+    let total = 0;
+    for (const list of eventsByDay.values()) for (const event of list) if (event.kind === 'overdue') { count += 1; total += event.amount; }
+    return { count, total };
+  }, [eventsByDay]);
 
   const appointmentDialog = (
     <AppointmentDialog open={Boolean(dialog)} appointment={dialog?.appointment ?? null} date={dialog?.date ?? selectedKey} appointments={appointments} jobs={jobs}
@@ -264,161 +302,210 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       onPickJob={onAddJobOn ? date => { setDialog(null); onAddJobOn(date); } : undefined} />
   );
 
-  // Phones: the mobile design's calendar and timeline. Both read the same events as the desktop
-  // views (buildCalendarEvents), so a date shows the same jobs and amounts everywhere.
+  // Phones (owner, 2026-12-14, design A and B): รายการ is a week strip over that week's days as lists, from today on; เดือน is
+  // the month with a word or an amount in each day and the chosen day's list under it. Both read the same events as the
+  // desktop (buildCalendarEvents) and the same appointments; a row opens the appointment, or a peek at the job.
   if (mobile) {
-    const monthKey = `${viewDate.getFullYear()}-${String(viewDate.getMonth() + 1).padStart(2, '0')}`;
-    const setMonth = (key: string) => {
-      const [year, month] = key.split('-').map(Number);
-      const first = new Date(year, month - 1, 1);
-      setViewDate(first);
-      setSelectedKey(key === todayKey.slice(0, 7) ? todayKey : toDateKey(first));
-    };
-    const tone = (event: CalendarDayEvent) => (event.kind === 'paid' ? 'paid' : event.kind === 'overdue' ? 'overdue' : 'due');
-    const shortDate = (key: string) => fromDateKey(key).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
-    const monthShort = (key: string) => fromDateKey(key).toLocaleDateString(dateLocale(), { month: 'short' });
-    const offset = new Date(viewDate.getFullYear(), viewDate.getMonth(), 1).getDay();
-    const daysInMonth = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 0).getDate();
-    const monthEvents = Array.from(eventsByDay.entries())
-      .filter(([key]) => key.startsWith(monthKey))
-      .sort(([a], [b]) => a.localeCompare(b))
-      .flatMap(([, list]) => list);
+    const monthKey = mobileMonthKey;
+    const monthLabelShort = viewDate.toLocaleDateString(dateLocale(), { month: 'short', year: 'numeric' });
     const peekJob = peekId ? jobs.find(job => job.id === peekId) || null : null;
-    const KIND_LABEL: Record<CalendarEventKind, string> = { post: T("ส่งงาน"), creditTerm: T("ครบกำหนดรับเงิน"), dueSoon: T("ใกล้ครบกำหนด"), paid: T("รับเงินแล้ว"), overdue: T("เลยกำหนดรับเงิน") };
-    // One event: what kind it is, who or what it is for, and the money on the right (deliveries have none).
-    const eventCard = (event: CalendarDayEvent, onOpen: () => void) => {
-      const money = event.kind !== 'post';
-      const title = money ? event.client || event.jobName : event.jobName;
-      const detail = money ? (event.client ? event.jobName : '') : event.client;
+    const dayLabel = (key: string) => fromDateKey(key).toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
+    const today = fromDateKey(todayKey);
+    const near: Record<string, string> = { [todayKey]: tr("วันนี้"), [toDateKey(addDays(today, 1))]: tr("พรุ่งนี้"), [toDateKey(addDays(today, -1))]: tr("เมื่อวาน") };
+    const dayHeading = (key: string) => (near[key] ? `${near[key]} · ${dayLabel(key)}` : dayLabel(key));
+    const appointmentsOn = (key: string) => (canAppoint ? appointmentsByDay.get(key) ?? [] : []);
+    const eventsOn = (key: string) => eventsByDay.get(key) ?? [];
+    const countOn = (key: string) => appointmentsOn(key).length + eventsOn(key).length;
+    type Tone = 'appointment' | 'post' | 'past' | 'due' | 'paid' | 'overdue';
+    const KIND: Record<Tone, string> = {
+      appointment: trc("schedule", "นัดหมาย"), post: tr("ส่งงาน"), past: tr("ส่งงาน"), due: tr("ครบกำหนดรับเงิน"), paid: tr("รับเงินแล้ว"), overdue: tr("เลยกำหนดรับเงิน"),
+    };
+    const toneOf = (event: CalendarDayEvent): Tone => (event.kind === 'post' ? (event.date < todayKey ? 'past' : 'post')
+      : event.kind === 'paid' ? 'paid' : event.kind === 'overdue' ? 'overdue' : 'due');
+    type Row = { key: string; tone: Tone; time: string | null; title: string; sub: string; amount: string | null; open: () => void };
+    // A day's rows: appointments with a time first, by time, then the all-day ones, then the jobs' dates and money.
+    const rowsOn = (key: string): Row[] => {
+      const list = appointmentsOn(key);
+      return [
+        ...[...list.filter(item => item.start), ...list.filter(item => !item.start)].map(item => ({
+          key: item.id, tone: 'appointment' as Tone, time: item.start || null, title: item.title,
+          sub: [item.place, item.remindBefore === null || item.remindBefore === undefined ? '' : tr("เตือนใน LINE {0}", tr(remindChoiceWords(item.remindBefore)))].filter(Boolean).join(' · '),
+          amount: null, open: () => setDialog({ appointment: item, date: item.date }),
+        })),
+        ...eventsOn(key).map(event => {
+          const money = event.kind !== 'post';
+          return {
+            key: event.id, tone: toneOf(event), time: null,
+            title: money ? event.client || event.jobName : event.jobName,
+            sub: money ? (event.client ? event.jobName : '') : event.client,
+            amount: money ? `${event.kind === 'paid' ? '+' : ''}${formatCurrency(event.amount)}` : null,
+            open: () => setPeekId(event.jobId),
+          };
+        }),
+      ];
+    };
+    const rowView = (row: Row) => (
+      <button key={row.key} type="button" className={`ksm-sched-row is-${row.tone}`} onClick={row.open}
+        aria-label={[row.time ?? tr("ทั้งวัน"), KIND[row.tone], row.title, row.sub, row.amount].filter(Boolean).join(' ')}>
+        <span className={`ksm-sched-time${row.time ? '' : ' is-allday'}`}>{row.time ?? tr("ทั้งวัน")}</span>
+        <span className="ksm-grow">
+          <span className={`ksm-sched-kind is-${row.tone}`}>{KIND[row.tone]}</span>
+          <b>{row.title}</b>
+          {row.sub && <small>{row.sub}</small>}
+        </span>
+        {row.amount ? <strong className="ksm-sched-amount">{row.amount}</strong> : <KsIcon name="chevron" size={16} />}
+      </button>
+    );
+    // One day: its heading (เพิ่มนัด on today and the chosen day, the count on the others) and its rows.
+    const dayGroup = (key: string) => {
+      const rows = rowsOn(key);
+      const withAdd = canAppoint && (key === todayKey || key === selectedKey);
       return (
-        <button key={event.id} type="button" className={`ksm-tl-event is-${event.kind}`} onClick={onOpen}
-          aria-label={`${tr(KIND_LABEL[event.kind])} ${title}${money ? ` ${formatCurrency(event.amount)}` : ''}`}>
-          <span className="ksm-grow">
-            <span className="ksm-tl-kind"><i aria-hidden="true" />{tr(KIND_LABEL[event.kind])}</span>
-            <b>{title}</b>
-            {detail && <p>{detail}</p>}
-          </span>
-          {money
-            ? <strong className="ksm-tl-amount">{event.kind === 'paid' ? '+' : ''}{formatCurrency(event.amount)}</strong>
-            : <KsIcon name="chevron" size={16} />}
-        </button>
+        <section key={key} id={`sched-${key}`} className={`ksm-sched-day${key === todayKey ? ' is-today' : ''}`}>
+          <div className="ksm-sched-head">
+            <h3>{dayHeading(key)}</h3>
+            {withAdd
+              ? <button type="button" className="ksm-link" onClick={() => setDialog({ appointment: null, date: key })}><Plus size={15} aria-hidden="true" />{tr("เพิ่มนัด")}</button>
+              : <small>{tr("{0} รายการ", rows.length)}</small>}
+          </div>
+          {rows.length > 0
+            ? <div className="ksm-sched-rows">{rows.map(rowView)}</div>
+            : <p className="ksm-sched-empty">{tr("ยังไม่มีรายการ")}</p>}
+        </section>
       );
     };
-    const monthDays = Array.from(new Set(monthEvents.map(event => event.date)));
-    const monthLabelShort = viewDate.toLocaleDateString(dateLocale(), { month: 'short', year: 'numeric' });
-    // In the current month a quiet "วันนี้" mark sits on the rail where today falls when today has nothing.
-    const nowAt = monthKey === todayKey.slice(0, 7) && !monthDays.includes(todayKey)
-      ? monthDays.findIndex(day => day > todayKey) : -2;
-    const nowMark = <li key="now" className="ksm-tl-now"><span>{tr("วันนี้ · {0}", shortDate(todayKey))}</span></li>;
-    const viewSwitch = (
-      <div className="ksm-viewswitch" role="group" aria-label={tr("มุมมอง")}>
-        <button type="button" aria-pressed={pageView === 'calendar'} onClick={() => switchView('calendar')}>{tr("ปฏิทิน")}</button>
-        <button type="button" aria-pressed={pageView === 'timeline'} onClick={() => switchView('timeline')}>{tr("ไทม์ไลน์")}</button>
+    const step = (label: string, back: string, forward: string, move: (direction: -1 | 1) => void) => (
+      <div className="ksm-sched-step">
+        <button type="button" onClick={() => move(-1)} aria-label={back}><KsIcon name="left" size={18} /></button>
+        <h3>{label}</h3>
+        <button type="button" onClick={() => move(1)} aria-label={forward}><KsIcon name="chevron" size={18} /></button>
       </div>
     );
+
+    // รายการ (design A): the week of viewDate. Past days of this week are left out unless tapped.
+    const weekStartDate = startOfWeek(viewDate);
+    const weekKeys = Array.from({ length: 7 }, (_, index) => toDateKey(addDays(weekStartDate, index)));
+    const thisWeek = weekKeys.includes(todayKey);
+    const showWeek = (anchor: Date) => {
+      const keys = Array.from({ length: 7 }, (_, index) => toDateKey(addDays(startOfWeek(anchor), index)));
+      setViewDate(anchor);
+      setSelectedKey(keys.includes(todayKey) ? todayKey : keys.find(key => countOn(key) > 0) ?? keys[0]);
+    };
+    const dotsOn = (key: string): Tone[] => {
+      const tones = new Set<Tone>([...(appointmentsOn(key).length ? ['appointment' as Tone] : []), ...eventsOn(key).map(toneOf)]);
+      return (['overdue', 'appointment', 'post', 'past', 'due', 'paid'] as Tone[]).filter(tone => tones.has(tone)).slice(0, 3);
+    };
+    const shownDays = weekKeys.filter(key => key === selectedKey || key === todayKey || (countOn(key) > 0 && !(thisWeek && key < todayKey)));
+    const listView = (
+      <>
+        <div className="ksm-sched-week">
+          <div className="ksm-sched-nav">
+            {step(weekRangeWords(weekStartDate, addDays(weekStartDate, 6)), tr("สัปดาห์ก่อนหน้า"), tr("สัปดาห์ถัดไป"), direction => showWeek(addDays(viewDate, direction * 7)))}
+            <button type="button" className="ksm-link" onClick={() => { showWeek(new Date()); scrollToDay.current = todayKey; }}>{tr("วันนี้")}</button>
+          </div>
+          <div className="ksm-sched-days">
+            {weekKeys.map(key => {
+              const date = fromDateKey(key);
+              return (
+                <button key={key} type="button" className={key === todayKey ? 'is-today' : undefined} aria-pressed={key === selectedKey}
+                  aria-label={tr("{0} · {1} รายการ", dayLabel(key), countOn(key))} onClick={() => { setSelectedKey(key); scrollToDay.current = key; }}>
+                  <small>{date.toLocaleDateString(dateLocale(), { weekday: 'short' })}</small>
+                  <b>{date.getDate()}</b>
+                  <span className="ksm-sched-dots" aria-hidden="true">{dotsOn(key).map(tone => <i key={tone} className={`is-${tone}`} />)}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div className="ksm-sched-list">{shownDays.map(dayGroup)}</div>
+      </>
+    );
+
+    // เดือน (design B): a word or an amount in each day; money first, as one amount per kind.
+    const offset = new Date(viewDate.getFullYear(), viewDate.getMonth(), 1).getDay();
+    const daysInMonth = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 0).getDate();
+    const showMonth = (first: Date) => {
+      setViewDate(first);
+      setSelectedKey(toDateKey(first).slice(0, 7) === todayKey.slice(0, 7) ? todayKey : toDateKey(first));
+    };
+    type Tag = { tone: Tone | 'more'; text: string };
+    const tagsOn = (key: string): Tag[] => {
+      const events = eventsOn(key);
+      const tags: Tag[] = [];
+      for (const tone of ['overdue', 'due', 'paid'] as Tone[]) {
+        const total = events.filter(event => toneOf(event) === tone).reduce((sum, event) => sum + event.amount, 0);
+        if (total > 0) tags.push({ tone, text: shortBaht(total) });
+      }
+      const appointed = appointmentsOn(key).length;
+      if (appointed) tags.push({ tone: 'appointment', text: appointed > 1 ? tr("{0} นัด", appointed) : tr("นัด") });
+      if (events.some(event => event.kind === 'post')) tags.push({ tone: key < todayKey ? 'past' : 'post', text: tr("ส่งงาน") });
+      return tags.length > 2 ? [tags[0], { tone: 'more', text: `+${tags.length - 1}` }] : tags;
+    };
+    const monthView = (
+      <>
+        <div className="ksm-sched-nav is-month">
+          {step(viewDate.toLocaleDateString(dateLocale(), { month: 'long', year: 'numeric' }), tr("เดือนก่อนหน้า"), tr("เดือนถัดไป"),
+            direction => showMonth(new Date(viewDate.getFullYear(), viewDate.getMonth() + direction, 1)))}
+          <button type="button" className="ksm-link" onClick={() => { setViewDate(new Date()); setSelectedKey(todayKey); }}>{tr("วันนี้")}</button>
+        </div>
+        <div className="ksm-sched-month">
+          <div className="ksm-sched-weekdays" aria-hidden="true">{[tr("อา."), tr("จ."), tr("อ."), tr("พ."), tr("พฤ."), tr("ศ."), tr("ส.")].map(day => <span key={day}>{day}</span>)}</div>
+          <div className="ksm-sched-cells">
+            {Array.from({ length: offset }, (_, index) => <span key={`blank-${index}`} />)}
+            {Array.from({ length: daysInMonth }, (_, index) => {
+              const key = `${monthKey}-${String(index + 1).padStart(2, '0')}`;
+              const tags = tagsOn(key);
+              return (
+                <button key={key} type="button" onClick={() => setSelectedKey(key)} aria-pressed={key === selectedKey}
+                  className={key === todayKey ? 'is-today' : key < todayKey ? 'is-past' : undefined}
+                  aria-label={[tr("{0} · {1} รายการ", dayLabel(key), countOn(key)), ...tags.map(tag => tag.text)].join(' · ')}>
+                  <span className="ksm-sched-num">{index + 1}</span>
+                  {tags.map(tag => <span key={tag.tone} className={`ksm-sched-tag is-${tag.tone}`}>{tag.text}</span>)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <p className="ksm-sched-key">
+          <span><b className="is-due">฿ {tr("เขียว")}</b> {tr("เงินจะเข้า / รับแล้ว")}</span>
+          <span><b className="is-overdue">฿ {tr("แดง")}</b> {tr("เลยกำหนดรับ")}</span>
+        </p>
+        <div className="ksm-sched-list">{dayGroup(selectedKey)}</div>
+      </>
+    );
+
+    const switchPhoneView = (next: PhoneView) => {
+      setPhoneView(next);
+      setViewDate(fromDateKey(selectedKey));
+      try { localStorage.setItem(PHONE_VIEW_KEY, next); } catch { /* private mode: just don't remember */ }
+    };
+    const viewSwitch = (
+      <div className="ksm-viewswitch" role="group" aria-label={tr("มุมมอง")}>
+        <button type="button" aria-pressed={phoneView === 'list'} onClick={() => switchPhoneView('list')}>{trc("schedule", "รายการ")}</button>
+        <button type="button" aria-pressed={phoneView === 'month'} onClick={() => switchPhoneView('month')}>{tr("เดือน")}</button>
+      </div>
+    );
+    const overdueWords = overdue.count ? tr("เลยกำหนด {0} รายการ", overdue.count) : '';
+    const owed = {
+      label: tr("เงินรอรับ · {0}", monthLabelShort), icon: 'calendar' as const, amount: formatCurrency(mobileOwed),
+      onOpen: () => onSwitchTab(receivablesAccess ? 'receivables' : 'jobs'),
+      openLabel: [tr("เงินรอรับ {0} {1} · ดูรายการ", monthLabelShort, formatCurrency(mobileOwed)), overdue.count ? `${overdueWords} ${formatCurrency(overdue.total)}` : ''].filter(Boolean).join(' · '),
+    };
+    // เดือน keeps the box to one line so the month has the room; รายการ shows the overdue part beside the amount.
+    const box: MobileHeroBox = phoneView === 'month'
+      ? { ...owed, compact: true, note: overdue.count ? `${overdueWords} · ${formatCurrency(overdue.total)}` : undefined }
+      : { ...owed, side: overdue.count ? <><small>{overdueWords}</small><b>{formatCurrency(overdue.total)}</b></> : undefined };
     return (
       <div className="page-content ksm ksm-screen">
-        {/* The same header as the overview, งาน and every page (owner, 2026-10-20): scrolling fades the title and
-            leaves only the เงินรอรับ box pinned under the top bar. */}
-        <MobilePageHero title={pageView === 'timeline' ? tr("ไทม์ไลน์") : tr("ปฏิทิน")} actions={viewSwitch} box={{
-          label: tr("เงินรอรับ · {0}", monthLabelShort),
-          icon: 'calendar',
-          amount: formatCurrency(mobileOwed),
-          onOpen: () => onSwitchTab(receivablesAccess ? 'receivables' : 'jobs'),
-          openLabel: tr("เงินรอรับ {0} {1} · ดูรายการ", monthLabelShort, formatCurrency(mobileOwed)),
-        }} />
-
-        {pageView === 'calendar' ? (
-          <>
-            <div className="ksm-row-between">
-              <DashboardPeriodPicker monthKey={monthKey} onChange={setMonth} compact />
-              <button type="button" className="ksm-link" onClick={() => { setViewDate(new Date()); setSelectedKey(todayKey); }}>{tr("วันนี้")}</button>
-            </div>
-            <div className="ksm-calendar">
-              <div className="ksm-weekdays" aria-hidden="true">{[tr("อา."), tr("จ."), tr("อ."), tr("พ."), tr("พฤ."), tr("ศ."), tr("ส.")].map(day => <span key={day}>{day}</span>)}</div>
-              <div className="ksm-calgrid">
-                {Array.from({ length: offset }, (_, i) => <span key={`blank-${i}`} />)}
-                {Array.from({ length: daysInMonth }, (_, i) => {
-                  const key = `${monthKey}-${String(i + 1).padStart(2, '0')}`;
-                  const events = eventsByDay.get(key) || [];
-                  const hasOverdue = events.some(event => event.kind === 'overdue');
-                  const appointed = canAppoint ? (appointmentsByDay.get(key) || []).length : 0;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setSelectedKey(key)}
-                      aria-pressed={key === selectedKey}
-                      aria-label={tr("{0} {1} รายการ{2}", shortDate(key), events.length + appointed, hasOverdue ? tr(" มีเงินเกินกำหนด") : '')}
-                      className={`${key === selectedKey ? 'is-selected' : ''} ${key === todayKey ? 'is-today' : ''} ${hasOverdue ? 'has-overdue' : ''}`}
-                    >
-                      {i + 1}
-                      <span className="ksm-daydots">{appointed > 0 && <i className="is-appointment" />}{events.slice(0, appointed > 0 ? 2 : 3).map(event => <i key={event.id} className={`is-${tone(event)}`} />)}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            <div className="ksm-legend">
-              <span><i className="is-neutral" />{tr("งาน / กำหนดรับ")}</span>
-              <span><i className="is-overdue" />{tr("เกินกำหนด")}</span>
-              <span><i className="is-paid" />{tr("รับแล้ว")}</span>
-              {canAppoint && <span><i className="is-appointment" />{tr("นัดหมาย")}</span>}
-            </div>
-            <div className="ksm-daytitle"><h3>{shortDate(selectedKey)}</h3>
-              {canAppoint
-                ? <span className="ksm-daytitle-side"><small>{tr("{0} รายการ", selectedEvents.length + selectedAppointments.length)}</small>
-                  <button type="button" className="ksm-link" onClick={() => setDialog({ appointment: null, date: selectedKey })}><Plus size={15} aria-hidden="true" />{tr("เพิ่มนัด")}</button></span>
-                : <small>{tr("{0} รายการ", selectedEvents.length)}</small>}
-            </div>
-            {selectedEvents.length + selectedAppointments.length > 0 ? (
-              <div className="ksm-tl-events ksm-daylist">
-                {selectedAppointments.map(item => (
-                  <button key={item.id} type="button" className="ksm-tl-event is-appointment" onClick={() => setDialog({ appointment: item, date: item.date })}
-                    aria-label={`${tr("นัดหมาย")} ${item.title} ${item.start ? appointmentTimeShort(item) : tr("ทั้งวัน")}`}>
-                    <span className="ksm-grow">
-                      <span className="ksm-tl-kind"><i aria-hidden="true" />{tr("นัดหมาย")} · {item.start ? `${appointmentTimeShort(item)} ${tr("น.")}` : tr("ทั้งวัน")}</span>
-                      <b>{item.title}</b>
-                      {item.place && <p>{item.place}</p>}
-                    </span>
-                    <KsIcon name="chevron" size={16} />
-                  </button>
-                ))}
-                {selectedEvents.map(event => eventCard(event, () => onViewJob(event.jobId)))}
-              </div>
-            ) : (
-              <div className="ksm-empty"><h3>{tr("วันนี้ไม่มีรายการ")}</h3><p>{tr("แตะวันที่ที่มีจุด เพื่อดูรายการ")}</p></div>
-            )}
-          </>
-        ) : (
-          <>
-            <DashboardPeriodPicker monthKey={monthKey} onChange={setMonth} compact />
-            {monthEvents.length > 0 ? (
-              <ol className="ksm-tl" aria-label={tr("รายการตามวัน")}>
-                {monthDays.map((day, index) => (
-                  <React.Fragment key={day}>
-                    {index === nowAt && nowMark}
-                    <li className={`ksm-tl-day${day === todayKey ? ' is-today' : day < todayKey ? ' is-past' : ''}`}>
-                      <span className="ksm-tl-date" aria-label={shortDate(day)}><b>{Number(day.slice(8))}</b><small>{day === todayKey ? tr("วันนี้") : monthShort(day)}</small></span>
-                      <div className="ksm-tl-events">{(eventsByDay.get(day) || []).map(event => eventCard(event, () => setPeekId(event.jobId)))}</div>
-                    </li>
-                  </React.Fragment>
-                ))}
-                {nowAt === -1 && nowMark}
-              </ol>
-            ) : (
-              <div className="ksm-empty" style={{ marginTop: 8 }}><h3>{tr("เดือนนี้ยังไม่มีรายการ")}</h3><p>{tr("ลองเลือกเดือนอื่น")}</p></div>
-            )}
-            <p className="ksm-caption">{tr("รายการค้างรับอาจเปลี่ยนเมื่อบันทึกรับเงินจริง")}</p>
-            <JobPeekSheet
-              job={peekJob}
-              onClose={() => setPeekId(null)}
-              onOpenInJobs={job => { setPeekId(null); onViewJob(job.id); }}
-              onEdit={job => { setPeekId(null); onEditJob(job.id); }}
-              onDelete={job => { setPeekId(null); onDeleteJob(job.id); }}
-            />
-          </>
-        )}
+        <MobilePageHero title={tr("ตารางงาน")} actions={viewSwitch} box={box} />
+        {phoneView === 'month' ? monthView : listView}
+        <JobPeekSheet
+          job={peekJob}
+          onClose={() => setPeekId(null)}
+          onOpenInJobs={job => { setPeekId(null); onViewJob(job.id); }}
+          onEdit={job => { setPeekId(null); onEditJob(job.id); }}
+          onDelete={job => { setPeekId(null); onDeleteJob(job.id); }}
+        />
         {appointmentDialog}
       </div>
     );
@@ -427,7 +514,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
   return (
     <div className="page-content space-y-4">
       <PageHeader page="calendar">
-        <div className="ios-seg flex w-fit items-center" role="tablist" aria-label={tr("มุมมองปฏิทิน")}>
+        <div className="ios-seg flex w-fit items-center" role="tablist" aria-label={tr("มุมมองตารางงาน")}>
           <button type="button" role="tab" aria-selected={pageView === 'calendar'} onClick={() => switchView('calendar')} className={segment(pageView === 'calendar')}>
             <CalendarDays className="h-4 w-4" /> {tr("ปฏิทิน")}</button>
           <button type="button" role="tab" aria-selected={pageView === 'timeline'} onClick={() => { setTimelineMonth(undefined); switchView('timeline'); }} className={segment(pageView === 'timeline')}>

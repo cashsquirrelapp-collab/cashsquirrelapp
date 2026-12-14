@@ -47,7 +47,7 @@ export function habitOfText(text: string): Habit | null {
   if (/ใบเสนอราคา|ใบแจ้งหนี้|ใบเสร็จ|ใบกำกับ|เอกสาร|quote|quotation|invoice|receipt/.test(t)) return 'documents';
   if (/ค้างรับ|ยังไม่ได้รับ|รอรับเงิน|ตามเงิน|เลยกำหนด|overdue|unpaid/.test(t)) return 'receivables';
   if (/รายจ่าย|ค่าใช้จ่าย|บิล|จ่ายค่า|expense|bill/.test(t)) return 'expenses';
-  if (/ปฏิทิน|กำหนดส่ง|นัด|calendar|deadline/.test(t)) return 'calendar';
+  if (/ปฏิทิน|ตารางงาน|กำหนดส่ง|นัด|calendar|schedule|deadline/.test(t)) return 'calendar';
   if (/งาน|โปรเจกต์|ลูกค้า|ค่าจ้าง|job|project|client/.test(t)) return 'jobs';
   return null;
 }

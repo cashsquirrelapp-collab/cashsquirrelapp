@@ -45,7 +45,7 @@ function appointmentBubble(info: AppointmentCardInfo): Record<string, unknown> {
     info.timeSetForYou ? { text: `ไม่ได้ระบุเวลา เลยตั้ง ${UNTIMED_START} น. ไว้ก่อน`, color: CAPSULE.soft } : null,
     when ? { text: when, color: CAPSULE.soft } : null,
   ].filter((note): note is { text: string; color: string } => Boolean(note));
-  const open = info.jobId ? lineAppLink(`/jobs?job=${encodeURIComponent(info.jobId)}`, 'เปิดงาน') : lineAppLink('/calendar', 'เปิดปฏิทิน');
+  const open = info.jobId ? lineAppLink(`/jobs?job=${encodeURIComponent(info.jobId)}`, 'เปิดงาน') : lineAppLink('/calendar', 'เปิดตารางงาน');
   const clock = lineAppLink('/line/reminder-clock-v1.png')?.uri;
   // LINE's picker opens at the reminder's own day and time.
   const initial = `${info.jobId ? (info.remindAt || info.date) : info.date}T${(info.jobId ? info.remindTime : info.start) || UNTIMED_START}`;
@@ -83,7 +83,7 @@ export function appointmentSetMessage(saved: AppointmentCardInfo[]): LineMessage
   const list = saved.slice(0, 10);
   const first = list[0]!;
   const alt = list.length === 1
-    ? `${first.edited ? 'เปลี่ยนเวลาแล้ว' : first.remindAt && first.remindTime ? 'ตั้งเตือนแล้ว' : 'ลงปฏิทินแล้ว'}: ${first.title} ${thaiDay(first.date)}${first.start ? ` ${first.start} น.` : ''}`
+    ? `${first.edited ? 'เปลี่ยนเวลาแล้ว' : first.remindAt && first.remindTime ? 'ตั้งเตือนแล้ว' : 'ลงตารางงานแล้ว'}: ${first.title} ${thaiDay(first.date)}${first.start ? ` ${first.start} น.` : ''}`
     : `ตั้งเตือนแล้ว ${list.length} รายการ`;
   return { type: 'flex', altText: alt.slice(0, 400),
     contents: list.length === 1 ? appointmentBubble(first) : { type: 'carousel', contents: list.map(appointmentBubble) } } as LineMessage;
@@ -111,7 +111,7 @@ async function moveAppointmentTime(user: UserRow, id: string, date: string, time
   const { user: account, versions, absentRecords } = await supabaseAssistantDb.loadAccount(userId);
   if (account.user_id !== userId) return { error: 'ข้อมูลบัญชีไม่ตรงกับผู้ใช้งาน' };
   const old = appointmentsOf(account.settings).find(item => item.id === id);
-  if (!old) return { error: 'ไม่พบรายการนี้ในปฏิทินแล้วครับ อาจถูกลบไปแล้ว' };
+  if (!old) return { error: 'ไม่พบรายการนี้ในตารางงานแล้วครับ อาจถูกลบไปแล้ว' };
   const now = new Date();
   const today = new Date(now.getTime() + 7 * 3600_000).toISOString();
   if (`${date}T${time}` <= today.slice(0, 16)) return { error: 'เวลานี้ผ่านไปแล้วครับ กดแก้ไขเวลาแล้วเลือกเวลาที่ยังมาไม่ถึงได้เลย' };

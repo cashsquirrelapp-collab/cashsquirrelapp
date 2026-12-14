@@ -32,11 +32,11 @@ test('the reminder card: the time large, the day, when เลขา will remind,
   assert.doesNotMatch(all, /"text":"เตือน /, 'reminded at the time shown, so no second time');
   assert.match(all, /ไม่ได้ระบุเวลา เลยตั้ง 10:00 น\. ไว้ก่อน/);
   assert.match(all, /"type":"datetimepicker","label":"แก้ไขเวลา","data":"apt:time:apt-abc12345","mode":"datetime","initial":"2026-12-14T10:00"/);
-  assert.match(all, /เปิดปฏิทิน/);
+  assert.match(all, /เปิดตารางงาน/);
   assert.doesNotMatch(all, /ai:confirm|ราคา|ลูกค้า/, 'no confirm button, no price or client');
   // Without a reminder it says why; several sit side by side.
   const off = JSON.stringify(appointmentSetMessage([info({ remindAt: null, remindTime: null, noReminder: 'บัญชีฟรีเตือนได้เดือนละ 5 ครั้ง เดือนนี้ครบแล้ว' })]));
-  assert.match(off, /ลงปฏิทินแล้ว/);
+  assert.match(off, /ลงตารางงานแล้ว/);
   assert.match(off, /ยังไม่ได้ตั้งเตือน: บัญชีฟรี/);
   const two = appointmentSetMessage([info(), info({ id: 'apt-def67890', title: 'ไลฟ์สด', date: '2026-12-15', start: '00:00', remindAt: '2026-12-15', remindTime: '00:00' })]) as { altText: string; contents: { type: string } };
   assert.equal(two.contents.type, 'carousel');
@@ -90,7 +90,7 @@ test('what เลขา says after saving one: the 10 o\'clock it chose, a missi
   const { appointmentSavedText } = await import('../backend/src/ai/autoSave');
   assert.match(appointmentSavedText([{ timeSetForYou: true }]), /ไม่ได้บอกเวลาไว้ เลยตั้งเป็น 10 โมงเช้าก่อน ถ้าอยากเปลี่ยน กดแก้ไขเวลาที่การ์ดได้เลย/);
   assert.equal(appointmentSavedText([{}]), 'ตั้งเตือนให้แล้วครับ ถ้าต้องเปลี่ยนเวลา กดแก้ไขเวลาที่การ์ดได้เลย');
-  assert.match(appointmentSavedText([{ noReminder: 'บัญชียังไม่ได้เชื่อม LINE' }]), /ลงปฏิทินให้แล้วครับ แต่ยังไม่ได้ตั้งเตือน เพราะบัญชียังไม่ได้เชื่อม LINE/);
+  assert.match(appointmentSavedText([{ noReminder: 'บัญชียังไม่ได้เชื่อม LINE' }]), /ลงตารางงานให้แล้วครับ แต่ยังไม่ได้ตั้งเตือน เพราะบัญชียังไม่ได้เชื่อม LINE/);
   assert.match(appointmentSavedText([{}, {}]), /2 รายการ/);
   assert.match(appointmentSavedText([{ edited: true }]), /เปลี่ยนให้แล้ว/);
 });
@@ -117,7 +117,7 @@ test('routing: a stated appointment and "เตือน…ด้วย" go to t
 
 test('the conversation route never claims a save: words that say it was put on the calendar or will be reminded are caught', async () => {
   const { claimsDone } = await import('../backend/src/ai/gateway');
-  for (const text of ['นัดเที่ยวกับเพื่อนวันจันทร์ บ่ายสอง จัดลงปฏิทินเรียบร้อยแล้วจ้า 😆', 'จัดไปจ้า จะสะบัดหางเตือนให้ก่อนถึงเวลานัดแน่นอน', 'ตั้งเตือนให้แล้วครับ', 'บันทึกให้แล้วครับ', 'ลงนัดไว้เรียบร้อย'])
+  for (const text of ['นัดเที่ยวกับเพื่อนวันจันทร์ บ่ายสอง จัดลงปฏิทินเรียบร้อยแล้วจ้า 😆', 'ลงตารางงานให้เรียบร้อยแล้วครับ', 'ลงตารางให้แล้วนะ', 'จัดไปจ้า จะสะบัดหางเตือนให้ก่อนถึงเวลานัดแน่นอน', 'ตั้งเตือนให้แล้วครับ', 'บันทึกให้แล้วครับ', 'ลงนัดไว้เรียบร้อย'])
     assert.equal(claimsDone(text), true, text);
   for (const text of ['สวัสดีครับ วันนี้มีอะไรให้ช่วยไหม', 'เดือนนี้มีงานรอรับเงิน 3 งาน', 'วันที่ 29 ว่างครับ']) assert.equal(claimsDone(text), false, text);
 });
@@ -158,6 +158,8 @@ test('routing: a short answer to เลขา\'s question about a job, an appoin
   const after = (user: string, assistant: string, text: string) =>
     decideRoute({ text, history: [{ role: 'user', text: user }, { role: 'assistant', text: assistant }] as never }).tools;
   assert.equal(after('จดนัดคุยงานพรุ่งนี้', 'นัดกี่โมงดีครับ', '9 โมงครับ'), 'action');
+  // The page is called ตารางงาน since 2026-12-14; asking to put something there is a save as well.
+  assert.equal(decideRoute({ text: 'ลงตารางงานให้หน่อย ประชุมพรุ่งนี้ 10 โมง', history: [] as never }).tools, 'action');
   assert.equal(after('เพิ่มงานตัดคลิป 3000', 'ลูกค้าชื่ออะไรครับ', 'สมชาย'), 'action');
   assert.equal(after('พรุ่งนี้มีอะไรบ้าง', 'พรุ่งนี้มีส่งงานตัดต่อครับ ถ้ามีนัดอื่นบอกเวลาได้เลย จะลงปฏิทินให้ไหม', 'พรุ่งนี้ 9 โมง ประชุม'), 'action');
   assert.equal(after('สวัสดี', 'สวัสดีครับ วันนี้เป็นไงบ้าง', 'เหนื่อยมาก'), 'chat');

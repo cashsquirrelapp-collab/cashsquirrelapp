@@ -79,7 +79,7 @@ export function MobileBottomNav({ current, onSelect, onAddJob, calendarAccess = 
   /** `hint`: a light blinks behind the button for a moment (arriving from LINE's ออกเอกสาร tile, owner 2026-12-03). */
   add?: { label: string; glyph: 'document'; onClick: () => void; hint?: boolean };
 }) {
-  // The five slots come from mobileNavigation.ts; the fourth is ปฏิทิน wherever the launch policy opens it.
+  // The five slots come from mobileNavigation.ts; the fourth is ตารางงาน wherever the launch policy opens it.
   const { left, right } = mobileBottomTabs(calendarAccess);
   const item = (tab: MobileBottomTab) => (
     <button key={tab.key} type="button" className="ksm-nav-item" aria-current={current === tab.key ? 'page' : undefined} onClick={() => onSelect(tab.key)}>
@@ -169,7 +169,7 @@ export function MobileMenuPage({ groups, account, workspace }: {
         </MobilePageHero>
         <div className="ksm-search">
           <KsIcon name="search" />
-          <input type="text" inputMode="search" autoComplete="off" value={query} onChange={event => setQuery(event.target.value)} placeholder={tr("ค้นหา เช่น รายจ่าย ปฏิทิน เอกสาร")} aria-label={tr("ค้นหาเครื่องมือ")} enterKeyHint="search" />
+          <input type="text" inputMode="search" autoComplete="off" value={query} onChange={event => setQuery(event.target.value)} placeholder={tr("ค้นหา เช่น รายจ่าย ตารางงาน เอกสาร")} aria-label={tr("ค้นหาเครื่องมือ")} enterKeyHint="search" />
           {query && <button type="button" className="ksm-search-clear" onClick={() => setQuery('')} aria-label={tr("ล้างคำค้น")}><KsIcon name="close" size={17} /></button>}
         </div>
         <div aria-live="polite">
@@ -177,7 +177,7 @@ export function MobileMenuPage({ groups, account, workspace }: {
             <>
               <p className="ksm-count">{tr("พบ {0} เครื่องมือ", found.length)}</p>
               <div className="ksm-panel">
-                {found.length ? found.map(({ group, tool }) => row(tool, `${group.name} · ${tool.description}`)) : <p className="ksm-empty">{tr("ไม่พบเครื่องมือ ลองคำว่า รายจ่าย ปฏิทิน หรือเอกสาร")}</p>}
+                {found.length ? found.map(({ group, tool }) => row(tool, `${group.name} · ${tool.description}`)) : <p className="ksm-empty">{tr("ไม่พบเครื่องมือ ลองคำว่า รายจ่าย ตารางงาน หรือเอกสาร")}</p>}
               </div>
             </>
           ) : (

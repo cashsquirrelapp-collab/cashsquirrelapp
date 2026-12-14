@@ -20,7 +20,7 @@ const commands: Record<string, 'vault' | 'wht50' | 'extras' | 'help' | 'invoice'
   เมนูเพิ่มเติม: 'extras', เมนูอื่นๆ: 'extras',
   วิธีบันทึก: 'help', วิธีใช้: 'help', สั่งงานเลขา: 'help', เพิ่มรายการ: 'help', เพิ่มงาน: 'help',
   ออกเอกสาร: 'invoice', ใบแจ้งหนี้: 'invoice',
-  ปฏิทินเงิน: 'calendar',
+  ปฏิทินเงิน: 'calendar', ตารางงาน: 'calendar',
   ส่งเอกสาร: 'upload',
   // The LINE menu's บันทึก and ส่งสลิป tiles (owner, 2026-11-14; lineRichMenus.ts 2026-11-14m).
   บันทึก: 'record', บันทึกรายการ: 'record',
@@ -149,10 +149,10 @@ export function buildLineFeatureShortcut(
       { type: 'button', style: 'primary', height: 'sm', margin: 'md', color: C.accent, action: { type: 'message', label: 'ดูแพ็กเกจ Plus / Pro', text: 'แพ็กเกจ' } },
       ...(context.vaultOpen === false ? [] : secondaryLink('/line-documents', 'จัดเอกสารของฉัน')),
       ...secondaryLink('/invoice', 'ออกเอกสาร'),
-      ...secondaryLink('/calendar', 'ปฏิทินเงิน'),
+      ...secondaryLink('/calendar', 'ตารางงาน'),
     ];
     return lineCard({
-    title: 'ทำต่อในแอป', subtitle: 'เลือกเฉพาะสิ่งที่ต้องใช้ตอนนี้', character: 'guide', altText: context.vaultOpen === false ? 'ออกเอกสาร · ปฏิทินเงิน' : 'คลังเอกสาร · ใบ 50 ทวิ · ออกเอกสาร · ปฏิทินเงิน',
+    title: 'ทำต่อในแอป', subtitle: 'เลือกเฉพาะสิ่งที่ต้องใช้ตอนนี้', character: 'guide', altText: context.vaultOpen === false ? 'ออกเอกสาร · ตารางงาน' : 'คลังเอกสาร · ใบ 50 ทวิ · ออกเอกสาร · ตารางงาน',
     body: links.length ? links : [paragraph('เมนูนี้ยังไม่พร้อมใช้งาน กรุณาลองใหม่ภายหลัง')],
     note: 'เปิดด้วยบัญชีที่คุณเชื่อมกับ LINE ไว้',
     });
@@ -189,9 +189,9 @@ export function buildLineFeatureShortcut(
     quickReply: { items: [{ type: 'action', action: { type: 'camera', label: 'ถ่ายรูป' } }, { type: 'action', action: { type: 'cameraRoll', label: 'เลือกรูป' } }] },
   };
   if (command === 'calendar') return lineCard({
-    title: 'ปฏิทินเงิน', subtitle: 'ดูวันรับเงินและรายการที่ต้องติดตาม', character: 'reminder', altText: 'เปิดปฏิทินเงินในแอป',
-    body: [paragraph('ดูรายการตามวันที่ในปฏิทินเงิน และเปิดงานที่ต้องการจัดการต่อได้เลย')],
-    footer: lineAppLink('/calendar', 'เปิดปฏิทินเงิน'),
+    title: 'ตารางงาน', subtitle: 'ดูวันนัด วันส่งงาน และวันรับเงิน', character: 'reminder', altText: 'เปิดตารางงานในแอป',
+    body: [paragraph('ดูรายการตามวันในตารางงาน และเปิดงานที่ต้องการจัดการต่อได้เลย')],
+    footer: lineAppLink('/calendar', 'เปิดตารางงาน'),
   });
   if (command === 'help') {
     const form = lineAppLink('/jobs?openAddJob=1', 'เพิ่มงานในแอป');

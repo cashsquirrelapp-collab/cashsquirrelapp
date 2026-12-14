@@ -5,6 +5,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { Job, Goal, AppSettings, StatusOption, NotifSettings, Expense } from '../../../../shared/types';
 import { jobNetReceivable } from '../../../../shared/wht';
+import { buildExpenseMonth } from '../incomeExpense/expenseMonth';
 import { installmentLabel, formatCurrency, formatMonthKey, getRelativeDaysText, getMonthKey, safeFormatThaiDate, withMonth, currentMonthKeyNow, dateLocale, toLocalDateKey } from '../../utils';
 import { motion } from 'motion/react';
 import { X } from 'lucide-react';
@@ -826,7 +827,8 @@ export default function DashboardTab({
     // "ยอดเงินปัจจุบัน" is no longer on the phone overview (owner's Bold-header brief, 2026-10-20); it
     // still closes the statement that tapping net profit opens.
     const todayKey = toLocalDateKey();
-    const nextEvent = Array.from(buildCalendarEvents(jobs, todayKey).values()).flat()
+    const dayEvents = Array.from(buildCalendarEvents(jobs, todayKey).values()).flat();
+    const nextEvent = dayEvents
       .filter(event => event.date.startsWith(selectedMonthKey) && event.date >= todayKey && event.kind !== 'paid' && (receivablesAccess || event.kind === 'post'))
       .sort((a, b) => a.date.localeCompare(b.date))[0];
     const hasPending = jobs.some(job => job.isPosted !== false && getJobPendingEntries(job)
@@ -867,6 +869,12 @@ export default function DashboardTab({
         workValue={formatCurrency(work.value)}
         workDetail={tr("{0} งานในเดือน", work.count)}
         hasPending={hasPending}
+        overdueCount={dayEvents.filter(event => event.kind === 'overdue').length}
+        expenseTile={{
+          month: selectedMonthKey === currentMonthKeyNow() ? tr("เดือนนี้") : formatMonthKey(selectedMonthKey),
+          count: buildExpenseMonth(jobs, expenses, settings, selectedMonthKey, currentMonthKeyNow()).rows.length,
+          onOpen: () => onSwitchTab('incomeExpense'),
+        }}
         recent={recentActivity.map(item => ({ ...item, date: safeFormatThaiDate(item.date, { day: 'numeric', month: 'short' }) }))}
         next={next}
         onNet={() => setBreakdownFilter('profit')}
@@ -1007,7 +1015,7 @@ export default function DashboardTab({
               isPhaseOneFeatureAvailable('split', fullFeatureAccess)
                 ? { label: tr("เป้าหมายออม"), icon: PiggyBank, action: () => onSwitchTab('split') }
                 : { label: tr("แจ้งปัญหา"), icon: MessageSquareWarning, action: () => onSwitchTab('feedback') },
-              { label: tr("ปฏิทิน"), icon: CalendarDays, action: () => onSwitchTab('calendar') },
+              { label: tr("ตารางงาน"), icon: CalendarDays, action: () => onSwitchTab('calendar') },
             ].map(({ label, icon: Icon, action }) => (
               <button
                 key={label}
@@ -1149,7 +1157,7 @@ export default function DashboardTab({
           <div className="mb-0.5 flex items-center justify-between">
             <h4 className="text-[13px] font-medium text-brand-text">{tr("ปฏิทินการเงิน")}</h4>
             <button type="button" onClick={() => (onOpenCalendar ? onOpenCalendar() : onSwitchTab('calendar'))} className="inline-flex items-center gap-1 text-[11px] text-brand-muted hover:text-[#E65F2B] cursor-pointer">
-              <CalendarDays className="h-3.5 w-3.5" /> {tr("ดูปฏิทิน →")}</button>
+              <CalendarDays className="h-3.5 w-3.5" /> {tr("ดูตารางงาน →")}</button>
           </div>
           <p className="mb-2.5 text-[11px] text-brand-muted">{formatMonthKey(currentMonthKeyForCalendar)}</p>
           <div className="grid grid-cols-7 gap-1 text-center text-[10px] text-brand-muted">
@@ -1162,7 +1170,7 @@ export default function DashboardTab({
                 key={i}
                 type="button"
                 onClick={() => (onOpenCalendar ? onOpenCalendar(cell.key) : onSwitchTab('calendar'))}
-                aria-label={tr("ดูปฏิทินวันที่ {0}", safeFormatThaiDate(cell.key, { day: 'numeric', month: 'long', year: 'numeric' }))}
+                aria-label={tr("ดูตารางงานวันที่ {0}", safeFormatThaiDate(cell.key, { day: 'numeric', month: 'long', year: 'numeric' }))}
                 className="rounded-md py-1 transition-shadow hover:ring-1 hover:ring-[#F3B08C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65F2B] cursor-pointer"
                 style={{ background: cell.bg, color: cell.color }}
               >

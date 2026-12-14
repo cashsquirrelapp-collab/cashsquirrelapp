@@ -263,14 +263,14 @@ test('iPad width: งาน keeps the computer layout, without the phone header'
   await expect(page.getByRole('button', { name: 'เพิ่มงาน', exact: true }).first()).toBeVisible();
 });
 
-test('390px phone: the bottom bar has ปฏิทิน instead of รอรับ, and เงินรอรับ is in the menu', async ({ page }) => {
+test('390px phone: the bottom bar has ตารางงาน instead of รอรับ, and เงินรอรับ is in the menu', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, 1);
   const nav = page.getByRole('navigation', { name: 'เมนูหลัก' });
   await expect(nav.getByRole('button', { name: 'รอรับ', exact: true })).toHaveCount(0);
-  await nav.getByRole('button', { name: 'ปฏิทิน', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'ปฏิทิน', exact: true })).toBeVisible();
-  await expect(nav.getByRole('button', { name: 'ปฏิทิน', exact: true })).toHaveAttribute('aria-current', 'page');
+  await nav.getByRole('button', { name: 'ตารางงาน', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'ตารางงาน', exact: true })).toBeVisible();
+  await expect(nav.getByRole('button', { name: 'ตารางงาน', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('button', { name: /เครื่องมือทั้งหมด/ })).toHaveCount(0); // a bottom-bar page, not a tool page
   await openPhoneMenu(page);
   const menu = page.getByRole('region', { name: 'เครื่องมือทั้งหมด' });
@@ -349,19 +349,20 @@ test('390px phone: an ordinary account finds รายงาน in the menu unde
   expect(await textOverlapIssues(page)).toEqual([]);
 });
 
-// ปฏิทิน / ไทม์ไลน์ layered like the overview and งาน (owner, 2026-10-20): the same terracotta header with a
-// view switch, one small box with the month's money still to receive, and every event as a card with its kind and amount.
+// ตารางงาน layered like the overview and งาน (owner, 2026-10-20; rebuilt 2026-12-14, designs A and B): the same terracotta
+// header with a รายการ / เดือน switch, one box with the month's money still to receive, and every row saying what it is.
 for (const width of [390, 320]) {
-  test(`${width}px phone: ปฏิทิน and ไทม์ไลน์ share the overview's header, month card and event cards`, async ({ page }) => {
+  test(`${width}px phone: ตารางงาน's รายการ and เดือน share the overview's header, and every row says what it is`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await open(page, 1);
-    await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('button', { name: 'ปฏิทิน', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'ปฏิทิน', exact: true })).toBeVisible();
+    await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('button', { name: 'ตารางงาน', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'ตารางงาน', exact: true })).toBeVisible();
     await expect(page.locator('header.ksm-header')).toHaveClass(/is-hero/);
-    // One small box, nothing else on it: b ฿7,000 and c ฿9,500 are due this month, as on the เงินรอรับ page.
+    // One box, nothing else on it: b ฿7,000 and c ฿9,500 are due this month, as on the เงินรอรับ page; nothing overdue.
     const box = page.locator('.ksm-toolhero .ksm-hero');
     await expect(box.locator('[data-metric]')).toHaveCount(1);
     await expect(box.locator('[data-metric="work"]')).toHaveText('฿16,500');
+    await expect(box.locator('.ksm-hero-side')).toHaveCount(0);
     expect((await box.boundingBox())!.height).toBeLessThan(130);
     // wholly on the terracotta, which ends a little below it in one piece with the bar (no edge crossing the box)
     const backdrop = page.locator('.ksm-toolhero .ksm-hero-backdrop');
@@ -369,45 +370,72 @@ for (const width of [390, 320]) {
     const boxRect = (await box.boundingBox())!;
     expect(await bandBottom()).toBeGreaterThan(boxRect.y + boxRect.height + 8);
     expect(await bandBottom()).toBeLessThan(boxRect.y + boxRect.height + 24);
-    // scrolling fades the title and leaves only the box, closed to a bar, pinned under the top bar on the terracotta
-    const bar = (await page.locator('header.ksm-header').boundingBox())!;
-    await page.locator('#main-content').evaluate(el => el.scrollTo(0, 600));
-    const clip = page.locator('.ksm-toolhero .ksm-hero-clip');
-    await expect.poll(async () => Math.round((await clip.boundingBox())!.height)).toBe(64);
-    await expect.poll(() => page.locator('.ksm-toolhero .ksm-pagehero-lead').evaluate(el => Number(getComputedStyle(el).opacity))).toBe(0);
-    const closed = (await clip.boundingBox())!;
-    expect(closed.y).toBeGreaterThanOrEqual(bar.y + bar.height);
-    expect(closed.y).toBeLessThan(bar.y + bar.height + 16);
-    expect(await bandBottom()).toBeGreaterThan(closed.y + closed.height + 8);
-    await page.locator('#main-content').evaluate(el => el.scrollTo(0, 0));
-    await expect.poll(() => page.locator('.ksm-toolhero .ksm-pagehero-lead').evaluate(el => Number(getComputedStyle(el).opacity))).toBe(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
-    // today's events in the calendar view, then the timeline through the switch on the header
-    await expect(page.locator('.ksm-daylist .ksm-tl-event')).not.toHaveCount(0);
+    // รายการ: the week strip, today chosen, and today's rows: what each is, the name and the money
     const views = page.getByRole('group', { name: 'มุมมอง' });
-    await views.getByRole('button', { name: 'ไทม์ไลน์', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'ไทม์ไลน์', exact: true })).toBeVisible();
-    await expect(views.getByRole('button', { name: 'ไทม์ไลน์', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    const today = page.locator('.ksm-tl-day.is-today');
-    await expect(today.locator('.ksm-tl-date')).toContainText('วันนี้');
-    await expect(today.locator('.ksm-tl-event.is-paid .ksm-tl-amount').first()).toContainText('+฿');
-    await expect(today.locator('.ksm-tl-event.is-post').first()).toContainText('ส่งงาน');
+    await expect(views.getByRole('button', { name: 'รายการ', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.ksm-sched-days > button')).toHaveCount(7);
+    await expect(page.locator('.ksm-sched-days > button.is-today')).toHaveAttribute('aria-pressed', 'true');
+    const todayList = page.locator('.ksm-sched-day.is-today');
+    await expect(todayList.locator('h3')).toContainText('วันนี้');
+    await expect(todayList.locator('.ksm-sched-row.is-paid .ksm-sched-amount').first()).toContainText('+฿');
+    await expect(todayList.locator('.ksm-sched-row.is-paid .ksm-sched-kind').first()).toHaveText('รับเงินแล้ว');
+    await expect(todayList.locator('.ksm-sched-row.is-post').first()).toContainText('ส่งงาน');
+    await expect(todayList.locator('.ksm-sched-row.is-due .ksm-sched-kind').first()).toHaveText('ครบกำหนดรับเงิน');
+    expect(await textOverlapIssues(page)).toEqual([]);
 
-    // the month arrows sit under the box again
-    await expect(page.locator('.ksm-screen > .ksm-month')).toBeVisible();
-
-    // a timeline card still opens the job's peek card
-    await today.locator('.ksm-tl-event').first().click();
+    // a row opens the job's peek card
+    await todayList.locator('.ksm-sched-row.is-due').first().click();
     await expect(page.getByRole('button', { name: /แก้ไข/ }).first()).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
-    // Opening the timeline event may scroll the header into its collapsed state. A collapsed box's
-    // first tap expands it; return to the top before checking that the expanded box opens เงินรอรับ.
-    await page.locator('#main-content').evaluate(el => el.scrollTo(0, 0));
-    await expect.poll(() => page.locator('.ksm-toolhero .ksm-pagehero-lead').evaluate(el => Number(getComputedStyle(el).opacity))).toBe(1);
+    // เดือน: a number and short tags in each day (money first, "+N" past two); the box closes to one line
+    await views.getByRole('button', { name: 'เดือน', exact: true }).click();
+    await expect(views.getByRole('button', { name: 'เดือน', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.ksm-sched-cells > button')).toHaveCount(new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate());
+    const todayCell = page.locator('.ksm-sched-cells > button.is-today');
+    await expect(todayCell).toHaveAttribute('aria-pressed', 'true');
+    await expect(todayCell.locator('.ksm-sched-tag').first()).toHaveText('฿16.5K');
+    await expect(todayCell.locator('.ksm-sched-tag.is-more')).toHaveText('+2');
+    await expect(page.locator('.ksm-toolhero .ksm-hero.is-compact')).toBeVisible();
+    expect((await box.boundingBox())!.height).toBeLessThanOrEqual(72);
+    await expect(box.locator('[data-metric="work"]')).toHaveText('฿16,500');
+    await expect(page.locator('.ksm-sched-key')).toContainText('เงินจะเข้า / รับแล้ว');
+    await expect(page.locator('.ksm-sched-list .ksm-sched-day')).toHaveCount(1);
+    for (const tag of await page.locator('.ksm-sched-tag').all()) expect(await tag.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await textOverlapIssues(page)).toEqual([]);
+
+    // the box opens เงินรอรับ
     await box.getByRole('button', { name: /^เงินรอรับ .* ฿16,500 · ดูรายการ$/ }).click();
+    await expect(page.getByRole('heading', { name: 'เงินรอรับ', exact: true })).toBeVisible();
+  });
+}
+
+// การเงิน (owner, 2026-12-14: "ปุ่มดูรายจ่าย หายากไป"): เงินรอรับ and รายจ่าย side by side, each opening its own page.
+for (const width of [390, 320]) {
+  test(`${width}px phone: การเงิน has เงินรอรับ and รายจ่าย side by side`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await open(page, 1);
+    await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('button', { name: 'การเงิน', exact: true }).click();
+    const tiles = page.getByRole('region', { name: 'เงินรอรับและรายจ่าย' });
+    await expect(tiles.getByRole('button')).toHaveCount(2);
+    const owed = tiles.getByRole('button', { name: /^เงินรอรับ/ });
+    const spent = tiles.getByRole('button', { name: /^รายจ่าย/ });
+    await expect(owed).toContainText('มีรายการรอรับ');
+    await expect(spent).toContainText('เดือนนี้ ฿1,899 · 1 รายการ');
+    const [a, b] = [(await owed.boundingBox())!, (await spent.boundingBox())!];
+    expect(Math.abs(a.y - b.y)).toBeLessThan(1);
+    expect(a.x + a.width).toBeLessThan(b.x);
+    expect(Math.abs(a.height - b.height)).toBeLessThan(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await textOverlapIssues(page)).toEqual([]);
+    await spent.click();
+    await expect(page.getByRole('heading', { name: 'รายจ่าย', exact: true })).toBeVisible();
+    await page.goBack();
+    await page.getByRole('region', { name: 'เงินรอรับและรายจ่าย' }).getByRole('button', { name: /^เงินรอรับ/ }).click();
     await expect(page.getByRole('heading', { name: 'เงินรอรับ', exact: true })).toBeVisible();
   });
 }
@@ -415,7 +443,7 @@ for (const width of [390, 320]) {
 test('320px phone: the calendar box keeps every digit of hundreds of millions', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
   await open(page, 10_000);
-  await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('button', { name: 'ปฏิทิน', exact: true }).click();
+  await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('button', { name: 'ตารางงาน', exact: true }).click();
   const figure = page.locator('.ksm-toolhero .ksm-hero [data-metric="work"]');
   await expect(figure).toHaveText('฿165,000,000');
   await page.evaluate(() => document.fonts.ready);
