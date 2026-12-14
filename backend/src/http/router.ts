@@ -59,6 +59,7 @@ import google, { googleCallback } from '../handlers/google.js';
 import accountEmail from '../handlers/account-email.js';
 import lineLogin from '../handlers/line-login.js';
 import quoteApproval from '../handlers/quote-approval.js';
+import qrPicture from '../handlers/qr-picture.js';
 import push from '../handlers/push.js';
 import pushReminders from '../handlers/send-push-reminders.js';
 import deliveryReminders from '../handlers/send-delivery-reminders.js';
@@ -105,6 +106,8 @@ routes['signup-source'] = signupSource;
 routes.labs = labs;
 // ลิงก์ให้ลูกค้ายืนยันใบเสนอราคา (owner, 2026-11-22): GET and accept are public, link needs a session.
 routes['quote-approval'] = quoteApproval;
+// The QR picture เลขา sends for "ขอ QR 5,000" (owner, 2026-12-14; services/lineQr.ts).
+routes['qr-picture'] = qrPicture;
 routes.google = google;
 // Web notifications: turning a device on or off, and the morning send (owner, 2026-12-02).
 routes.push = push;

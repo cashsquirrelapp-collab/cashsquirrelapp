@@ -1,0 +1,163 @@
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import { inflateSync } from 'node:zlib';
+import jsQR from 'jsqr';
+import { lineQrMessages, openQr, parseLineQrRequest, sealQr, QR_MAX_AMOUNT } from '../backend/src/services/lineQr';
+import { qrAmountText, qrPicturePng } from '../backend/src/services/qrPicture';
+import { handleAssistantMessage, type LineAssistantDependencies, type UserRow } from '../backend/src/services/lineAssistant';
+import { bankQrProblem, bankQrTarget, maskedPromptPay, promptPayOf, promptPayPayload, promptPayProblem, readPromptPay } from '../shared/promptPay';
+import { applyDocumentBranding, profilePromptPay } from '../shared/documentBranding';
+import { validateChanges } from '../shared/validation';
+import type { Invoice, InvoiceProfile } from '../shared/types';
+
+// The payment QR from a bank account, refusals that say why, and "ขอ QR 5,000" in LINE (owner, 2026-12-14). Made-up
+// numbers only (the account and phone numbers here belong to no one); no network, no keys.
+
+const saved = { app: process.env.APP_URL, secret: process.env.SESSION_SECRET };
+process.env.APP_URL = 'https://preview.example.test';
+process.env.SESSION_SECRET = 'test-session-secret-that-is-long-enough-0123456789';
+after(() => {
+  if (saved.app === undefined) delete process.env.APP_URL; else process.env.APP_URL = saved.app;
+  if (saved.secret === undefined) delete process.env.SESSION_SECRET; else process.env.SESSION_SECRET = saved.secret;
+});
+
+const profile = (extra: Partial<InvoiceProfile> = {}): InvoiceProfile => ({ name: 'สตูดิโอตัวอย่าง', address: '', phone: '', email: '', taxId: '', bankName: '', bankAccount: '', bankAccountName: '', ...extra });
+const KBANK = { bankName: 'ธนาคารกสิกรไทย', bankAccount: '123-4-56789-0' };
+
+/** Reads a 4-bit palette PNG back to RGBA and the QR in it. */
+function readPng(png: Uint8Array) {
+  const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+  const width = view.getUint32(16), height = view.getUint32(20);
+  let at = 8, palette = new Uint8Array(); const data: Buffer[] = [];
+  while (at < png.length) {
+    const length = view.getUint32(at), type = String.fromCharCode(...png.subarray(at + 4, at + 8)), body = png.subarray(at + 8, at + 8 + length);
+    if (type === 'IDAT') data.push(Buffer.from(body)); else if (type === 'PLTE') palette = body;
+    at += 12 + length;
+  }
+  const raw = inflateSync(Buffer.concat(data)), row = Math.ceil(width / 2) + 1, rgba = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {
+    const byte = raw[y * row + 1 + (x >> 1)], index = x & 1 ? byte & 15 : byte >> 4;
+    rgba.set([palette[index * 3], palette[index * 3 + 1], palette[index * 3 + 2], 255], (y * width + x) * 4);
+  }
+  return { width, height, text: jsQR(rgba, width, height)?.data };
+}
+
+test('a bank account makes the Thai QR bank-account transfer: the bank code, then the account digits', () => {
+  const target = bankQrTarget(KBANK.bankName, KBANK.bankAccount)!;
+  assert.deepEqual(target, { kind: 'bank', value: '0041234567890' });
+  assert.equal(maskedPromptPay(target), 'xxx-x-x7890');
+  const payload = promptPayPayload(target, 5000);
+  assert.ok(payload.startsWith('00020101021229370016A000000677010111'));
+  assert.ok(payload.includes('04130041234567890'), 'sub-tag 04 with the bank code and account');
+  assert.ok(payload.includes('54075000.00'));
+  assert.equal(bankQrTarget('ธนาคารไทยพาณิชย์', '1112223334')?.value, '0141112223334');
+  assert.equal(bankQrTarget('ธนาคารออมสิน', '020-1-2345678-9')?.value, '030020123456789');
+  assert.equal(bankQrProblem('', '1234567890'), 'bank_missing');
+  assert.equal(bankQrProblem('ธนาคารซิตี้แบงก์', '1234567890'), 'bank_unsupported', 'a bank without a known code gets no QR');
+  assert.equal(bankQrProblem(KBANK.bankName, ''), 'account_missing');
+  assert.equal(bankQrProblem(KBANK.bankName, '12345'), 'account_length');
+});
+
+test('the QR source: the bank only when chosen, and then only the bank', () => {
+  assert.equal(promptPayOf(profile(KBANK)), null, 'a bank account alone still gives no QR');
+  assert.deepEqual(promptPayOf(profile({ ...KBANK, qrSource: 'bank', promptPayId: '0812345678' })), { kind: 'bank', value: '0041234567890' });
+  assert.deepEqual(promptPayOf(profile({ ...KBANK, qrSource: 'promptpay', promptPayId: '0812345678' })), { kind: 'phone', value: '0812345678' });
+  assert.equal(promptPayOf(profile({ bankName: KBANK.bankName, bankAccount: '12', qrSource: 'bank' })), null);
+  assert.ok(validateChanges([{ table: 'cashflow_documents', id: 'issuer_profile', op: 'set', version: null, data: { ...profile(KBANK), qrSource: 'bank' } }]).length);
+});
+
+test('a document pays the bank account it prints, never another', () => {
+  const own = profile({ ...KBANK, qrSource: 'bank' });
+  assert.deepEqual(profilePromptPay(profile(), own), { qrSource: 'bank' });
+  assert.deepEqual(profilePromptPay(profile({ bankAccount: '1234567890' }), own), { qrSource: 'bank' });
+  assert.deepEqual(profilePromptPay(profile({ bankName: 'ธนาคารกรุงไทย', bankAccount: '9999999999' }), own), {}, 'another account on the bill');
+  const bill = { id: 'b', documentType: 'invoice', documentNo: 'INV-1', createdDate: '2026-12-14', issuer: profile(), client: { name: 'ลูกค้า', address: '', phone: '', email: '', taxId: '' },
+    items: [{ id: 'i', description: 'งาน', quantity: 1, price: 1000 }], vatRate: 0, whtRate: 0, note: '' } as unknown as Invoice;
+  const branded = applyDocumentBranding(bill, own);
+  assert.deepEqual(promptPayOf(branded.issuer), { kind: 'bank', value: '0041234567890' });
+});
+
+test('a wrong PromptPay number is refused with the reason', () => {
+  assert.equal(promptPayProblem('0212345678'), 'phone_prefix', 'a landline');
+  assert.equal(promptPayProblem('081234567'), 'phone_length');
+  assert.equal(promptPayProblem('1234567890122'), 'id_check', 'the last digit of a citizen ID does not check out');
+  assert.equal(promptPayProblem('12345'), 'length');
+  assert.equal(promptPayProblem('0812345678'), null);
+  assert.equal(promptPayProblem(''), null);
+});
+
+test('"ขอ QR …" in LINE: the amount in any common form, questions and documents left alone', () => {
+  assert.deepEqual(parseLineQrRequest('ขอ QR Code ในการชำระ 5,000 บาท'), { amount: 5000 });
+  assert.deepEqual(parseLineQrRequest('ขอqr 300'), { amount: 300 });
+  assert.deepEqual(parseLineQrRequest('QR 1,250.50'), { amount: 1250.5 });
+  assert.deepEqual(parseLineQrRequest('ทำคิวอาร์รับเงิน 2 หมื่น'), { amount: 20000 });
+  assert.deepEqual(parseLineQrRequest('ขอ qr 1.5k ค่าตัดต่อคุณเอ'), { amount: 1500 });
+  assert.deepEqual(parseLineQrRequest('ช่วยทำ QR ให้หน่อย ๕๐๐'), { amount: 500 });
+  assert.deepEqual(parseLineQrRequest('ขอ QR รับเงินหน่อยครับ'), { amount: null });
+  assert.equal(parseLineQrRequest('QR ใช้ยังไง'), null);
+  assert.equal(parseLineQrRequest('ขอ QR ใบแจ้งหนี้ คุณเอ 5000'), null);
+  assert.equal(parseLineQrRequest('ค่ากาแฟ 65'), null);
+  assert.equal(parseLineQrRequest('สแกน QR แล้วจ่ายไป 300'), null);
+});
+
+test('the picture address is sealed: it opens here, and a changed one does not', async () => {
+  const payload = promptPayPayload(readPromptPay('0812345678')!, 300);
+  const sealed = await sealQr(payload, 300);
+  assert.ok(!sealed.includes('0812345678') && !Buffer.from(sealed, 'base64url').toString('latin1').includes('0812345678'));
+  assert.deepEqual(await openQr(sealed), { payload, amount: 300 });
+  const changed = sealed.slice(0, 20) + (sealed[20] === 'A' ? 'B' : 'A') + sealed.slice(21);
+  assert.equal(await openQr(changed), null);
+  assert.equal(await openQr('not-a-token'), null);
+  assert.deepEqual(await openQr(await sealQr(payload, null)), { payload, amount: null });
+});
+
+test('the LINE picture is the minimal QR with the amount, and reads back as the same QR', async () => {
+  for (const [target, amount] of [[bankQrTarget(KBANK.bankName, KBANK.bankAccount)!, 5000], [readPromptPay('0812345678')!, QR_MAX_AMOUNT], [readPromptPay('0812345678')!, null]] as const) {
+    const payload = promptPayPayload(target, amount ?? undefined);
+    const png = await qrPicturePng(payload, amount);
+    assert.ok(png.length < 40_000, 'a small picture');
+    const read = readPng(png);
+    assert.equal(read.width, 600);
+    assert.equal(read.text, payload);
+  }
+  assert.equal(qrAmountText(5000), '฿5,000');
+  assert.equal(qrAmountText(1250.5), '฿1,250.50');
+});
+
+test('the reply: the picture and facts as lines, or how to set it up', async () => {
+  const ready = await lineQrMessages(profile({ ...KBANK, qrSource: 'bank', bankAccountName: 'นายตัวอย่าง ใจดี' }), 5000);
+  const [picture, facts] = ready.messages as any[];
+  assert.equal(picture.type, 'image');
+  assert.match(picture.originalContentUrl, /^https:\/\/preview\.example\.test\/api\/qr-picture\?t=[A-Za-z0-9_-]+$/);
+  assert.equal(picture.previewImageUrl, picture.originalContentUrl);
+  assert.equal(facts.text, ['QR รับเงินพร้อมแล้วครับ กดค้างที่รูปแล้วเลือกส่งต่อให้ลูกค้าได้เลย', 'ยอด: ฿5,000', 'เข้า: ธนาคารกสิกรไทย xxx-x-x7890 (นายตัวอย่าง ใจดี)', 'ก่อนส่งครั้งแรก ลองสแกนเองแล้วดูว่าชื่อผู้รับเป็นชื่อคุณนะครับ'].join('\n'));
+  assert.deepEqual(await openQr(new URL(picture.originalContentUrl).searchParams.get('t')), { payload: promptPayPayload(bankQrTarget(KBANK.bankName, KBANK.bankAccount)!, 5000), amount: 5000 });
+
+  const none = await lineQrMessages(profile(), 300);
+  assert.match((none.messages[0] as any).text, /^ยังไม่ได้ตั้งค่า QR รับเงินครับ\nไปที่ ตั้งค่า > โปรไฟล์ธุรกิจ/);
+  const wrong = await lineQrMessages(profile({ promptPayId: '0212345678' }), 300);
+  assert.match((wrong.messages[0] as any).text, /เลขพร้อมเพย์ที่บันทึกไว้ไม่ถูกต้อง/);
+  const big = await lineQrMessages(profile({ promptPayId: '0812345678' }), 20_000_000);
+  assert.match((big.messages[0] as any).text, /ยอดต่อ QR สูงสุด ฿9,999,999.99/);
+});
+
+test('in the LINE routing: before the AI, with no model and the profile read on its own', async () => {
+  const user: UserRow = { user_id: '44444444-4444-4444-8444-444444444444', jobs: [], goals: [], settings: {}, expenses: [], statuses: [], notif_settings: {} };
+  const calls: string[] = [];
+  const deps: LineAssistantDependencies = {
+    async findUserByLineId() { return user; },
+    async checkLinkedAccountWriteAccess() { return { allowed: true as const }; },
+    async isProUser() { return false; },
+    async loadQrProfile(id) { calls.push(`profile:${id}`); return profile({ promptPayId: '0812345678' }); },
+    async startDocument() { calls.push('document'); return { type: 'text', text: 'draft' }; },
+    async assistantAnswer() { calls.push('ai'); return { messages: [{ type: 'text', text: 'ai' }], text: 'ai' }; },
+  };
+  const reply = await handleAssistantMessage('Uline', 'ขอ QR Code ในการชำระ 5,000 บาท', 'op-qr-1', deps) as any;
+  assert.deepEqual(calls, [`profile:${user.user_id}`]);
+  const messages = Array.isArray(reply) ? reply : reply.messages ?? [reply];
+  assert.equal(messages[0].type, 'image');
+  assert.match(messages[1].text, /ยอด: ฿5,000\nเข้า: พร้อมเพย์ 081-xxx-5678/);
+  const question: string[] = [];
+  await handleAssistantMessage('Uline', 'QR ใช้ยังไง', 'op-qr-2', { ...deps, async loadQrProfile() { question.push('profile'); return profile(); }, async assistantAnswer() { question.push('ai'); return { messages: [{ type: 'text', text: 'ai' }], text: 'ai' }; } });
+  assert.deepEqual(question, ['ai']);
+});

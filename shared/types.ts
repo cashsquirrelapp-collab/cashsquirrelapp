@@ -299,6 +299,9 @@ export interface InvoiceProfile {
   bankAccountName: string;
   /** PromptPay number for the QR on invoices (mobile, citizen/tax ID or e-wallet; shared/promptPay.ts). */
   promptPayId?: string;
+  /** Where the QR sends the money (owner, 2026-12-14): the PromptPay number above, or the bank account (bankName +
+   * bankAccount, Thai QR bank-account transfer). Unset means PromptPay. */
+  qrSource?: 'promptpay' | 'bank';
   logoUrl?: string;
   logoPosition?: 'left' | 'center' | 'right' | 'custom'; // ตำแหน่งโลโก้ในส่วนหัว
   logoOffset?: number; // 0 (ซ้ายสุด) – 100 (ขวาสุด) เมื่อ logoPosition = 'custom'

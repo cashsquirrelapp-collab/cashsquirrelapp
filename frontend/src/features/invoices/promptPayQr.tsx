@@ -1,5 +1,6 @@
-import React, { useMemo } from 'react';
-import { maskedPromptPay, promptPayOf, promptPayPayload, readPromptPay, type PromptPayTarget } from '../../../../shared/promptPay';
+import React, { useMemo, useState } from 'react';
+import { ImageDown, ScanLine, XCircle } from 'lucide-react';
+import { bankQrProblem, bankQrTarget, maskedPromptPay, promptPayOf, promptPayPayload, promptPayProblem, readPromptPay, type PromptPayTarget, type QrProblem } from '../../../../shared/promptPay';
 import { tr } from '../../i18n/tr';
 import type { Invoice } from '../../../../shared/types';
 import { billPromptPay, qrDrawing } from './billPromptPay';
@@ -31,33 +32,109 @@ export function PromptPayMark({ size }: { size: number }) {
   return <svg width={size} height={size} viewBox="0 0 1000 1000" aria-hidden="true" focusable="false"><path d={LOGO_MARK} fill={ORANGE} fillRule="evenodd" /></svg>;
 }
 
-/** The line under the PromptPay field: whether the number makes a QR, which number a bill will use, or what to type. */
-export function promptPayHint(issuer: Pick<Invoice['issuer'], 'bankName' | 'bankAccount' | 'promptPayId'>): { tone: 'ok' | 'error' | 'muted'; text: string; empty: boolean; number?: string } {
+type HintIssuer = Pick<Invoice['issuer'], 'bankName' | 'bankAccount' | 'promptPayId' | 'qrSource'>;
+export interface QrHint { tone: 'ok' | 'error' | 'muted'; text: string; empty: boolean; number?: string; target?: PromptPayTarget }
+
+/** How to fix a number that cannot make a QR (owner, 2026-12-14: a wrong number is refused at once, saying why). */
+function problemWords(problem: QrProblem): string {
+  switch (problem) {
+    case 'phone_prefix': return tr("เบอร์มือถือต้องขึ้นต้นด้วย 06, 08 หรือ 09");
+    case 'phone_length': return tr("เบอร์มือถือต้องมี 10 หลัก");
+    case 'id_check': return tr("เลขบัตรประชาชนหรือเลขผู้เสียภาษีไม่ถูกต้อง กรุณาตรวจสอบทีละหลัก");
+    case 'bank_missing': return tr("กรุณาเลือกธนาคารของบัญชีรับเงินก่อน");
+    case 'bank_unsupported': return tr("ธนาคารนี้ยังทำ QR ไม่ได้ กรุณาใช้พร้อมเพย์แทน");
+    case 'account_missing': return tr("กรุณาใส่เลขที่บัญชีรับเงินก่อน");
+    case 'account_length': return tr("เลขที่บัญชีต้องมี 10 ถึง 15 หลัก");
+    default: return tr("ต้องเป็นเบอร์มือถือ 10 หลัก เลขบัตรประชาชนหรือเลขผู้เสียภาษี 13 หลัก หรือเลข e-Wallet 15 หลัก");
+  }
+}
+
+/** The line under the QR field: the QR is ready (and where it pays), refused with how to fix it, or what to type. */
+export function promptPayHint(issuer: HintIssuer): QrHint {
+  if (issuer.qrSource === 'bank') {
+    const problem = bankQrProblem(issuer.bankName, issuer.bankAccount);
+    if (problem) return { tone: 'error', text: problemWords(problem), empty: false };
+    const target = bankQrTarget(issuer.bankName, issuer.bankAccount)!;
+    return { tone: 'ok', text: tr("ใบเสนอราคาและใบแจ้งหนี้จะมี QR โอนเข้าบัญชี {0} ให้ลูกค้าสแกนจ่าย", maskedPromptPay(target)), empty: false, number: maskedPromptPay(target), target };
+  }
   const typed = issuer.promptPayId?.trim();
   if (typed) {
     const target = readPromptPay(typed);
     return target
-      ? { tone: 'ok', text: tr("ใบเสนอราคาและใบแจ้งหนี้จะมี QR พร้อมเพย์ {0} ให้ลูกค้าสแกนจ่าย", maskedPromptPay(target)), empty: false, number: maskedPromptPay(target) }
-      : { tone: 'error', text: tr("ยังใช้ทำ QR ไม่ได้ กรุณาใส่เบอร์มือถือ 10 หลัก หรือเลขบัตรประชาชน/เลขผู้เสียภาษี 13 หลัก"), empty: false };
+      ? { tone: 'ok', text: tr("ใบเสนอราคาและใบแจ้งหนี้จะมี QR พร้อมเพย์ {0} ให้ลูกค้าสแกนจ่าย", maskedPromptPay(target)), empty: false, number: maskedPromptPay(target), target }
+      : { tone: 'error', text: problemWords(promptPayProblem(typed) ?? 'length'), empty: false };
   }
   const fromAccount = promptPayOf(issuer);
   return fromAccount
-    ? { tone: 'ok', text: tr("ตอนนี้ใช้เลขพร้อมเพย์ในช่องเลขที่บัญชีทำ QR บนใบเสนอราคาและใบแจ้งหนี้"), empty: false }
+    ? { tone: 'ok', text: tr("ตอนนี้ใช้เลขพร้อมเพย์ในช่องเลขที่บัญชีทำ QR บนใบเสนอราคาและใบแจ้งหนี้"), empty: false, target: fromAccount }
     : { tone: 'muted', text: tr("ไม่บังคับ ใส่แล้วใบเสนอราคาและใบแจ้งหนี้จะมี QR ให้ลูกค้าสแกนจ่ายได้ทันที"), empty: true };
 }
 
-/** The hint's words, keeping the masked number on one line (it broke at its dashes on phones). */
-export function HintWords({ hint }: { hint: ReturnType<typeof promptPayHint> }) {
-  if (!hint.number || !hint.text.includes(hint.number)) return <>{hint.text}</>;
+/** The hint's words, keeping the masked number on one line (it broke at its dashes on phones). A refused number
+ * starts with "ปฏิเสธ" (owner's word, 2026-12-14). */
+export function HintWords({ hint }: { hint: QrHint }) {
+  const refused = hint.tone === 'error' ? <><b className="qr-refused">{tr("ปฏิเสธ")}</b>{' '}</> : null;
+  if (!hint.number || !hint.text.includes(hint.number)) return <>{refused}{hint.text}</>;
   const [before, after] = hint.text.split(hint.number);
   return <>{before}<span style={{ whiteSpace: 'nowrap' }}>{hint.number}</span>{after}</>;
 }
 
-/** The PromptPay hint as text for the computer forms: muted, or expense red with how to fix it. */
-export function PromptPayHintText({ issuer }: { issuer: Parameters<typeof promptPayHint>[0] }) {
+/** The QR hint as text for the computer forms: muted, or expense red with how to fix it. */
+export function PromptPayHintText({ issuer }: { issuer: HintIssuer }) {
   const hint = promptPayHint(issuer);
   return <span className={hint.tone === 'error' ? 'text-[#C43A3A] dark:text-[#F19A9A]' : 'text-brand-muted'} role={hint.tone === 'error' ? 'alert' : undefined} data-testid="promptpay-hint"><HintWords hint={hint} /></span>;
 }
+
+/** Where the QR sends the money: the PromptPay number, or the bank account typed above (owner, 2026-12-14). */
+export function QrSourceSwitch({ value, onChange, phone = false }: { value: Invoice['issuer']['qrSource']; onChange: (source: 'promptpay' | 'bank') => void; phone?: boolean }) {
+  const current = value === 'bank' ? 'bank' : 'promptpay';
+  return (
+    <div className={`qr-source${phone ? ' is-phone' : ''}`} role="radiogroup" aria-label={tr("QR รับเงินเข้าทาง")}>
+      {(['promptpay', 'bank'] as const).map(source => (
+        <button key={source} type="button" role="radio" aria-checked={current === source} className={current === source ? 'is-on' : ''} onClick={() => onChange(source)}>
+          {source === 'bank' ? tr("บัญชีธนาคาร") : tr("พร้อมเพย์")}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Check before the first real use (owner, 2026-12-14: "ให้ลูกค้าลองสแกนดูก่อนว่าเป็นเลขบัญชีของตัวเองจริงๆไหม"): a QR with
+ * no amount to scan in the person's own bank app, where the receiver's name shows before anything is paid. On a phone the
+ * picture is saved and picked from the bank app's photo scan. */
+export function QrCheck({ issuer, phone = false }: { issuer: HintIssuer; phone?: boolean }) {
+  const hint = promptPayHint(issuer);
+  const [problem, setProblem] = useState('');
+  if (hint.tone !== 'ok' || !hint.target) return null;
+  const target = hint.target;
+  const save = async () => {
+    setProblem('');
+    try {
+      const picture = await promptPayPicture({ target, amount: 0 }, { title: tr("QR ทดสอบ"), amount: tr("สแกนดูชื่อผู้รับ"), payee: maskedPromptPay(target), document: tr("ไม่ต้องกดโอน") });
+      const file = new File([picture], 'krarok-qr-test.png', { type: 'image/png' });
+      if (window.matchMedia?.('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] }).catch(() => undefined);
+      else { const url = URL.createObjectURL(picture); const link = document.createElement('a'); link.href = url; link.download = file.name; link.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); }
+    } catch { setProblem(tr("บันทึกรูป QR ไม่สำเร็จ กรุณาลองใหม่")); }
+  };
+  return (
+    <div className={`qr-check${phone ? ' is-phone' : ''}`} data-testid="qr-check">
+      <PromptPayQr target={target} amount={0} size={phone ? 76 : 88} margin={2} className="qr-check-code" title={tr("QR ทดสอบ")} />
+      <div className="qr-check-words">
+        <p className="qr-check-title"><ScanLine size={15} aria-hidden="true" />{tr("ตรวจชื่อผู้รับก่อนใช้จริง")}</p>
+        <p className="qr-check-text">{phone
+          ? tr("บันทึกรูป QR นี้ แล้วเปิดแอปธนาคาร เลือกสแกนจากรูปภาพ ดูว่าชื่อผู้รับเป็นชื่อคุณ ไม่ต้องกดโอน")
+          : tr("สแกน QR นี้ด้วยแอปธนาคารของคุณ แล้วดูว่าชื่อผู้รับเป็นชื่อคุณ ไม่ต้องกดโอน")}</p>
+        <button type="button" className="qr-check-save" onClick={() => void save()}><ImageDown size={15} aria-hidden="true" />{tr("บันทึกรูป QR ทดสอบ")}</button>
+        {problem ? <p className="qr-check-problem" role="alert"><XCircle size={14} aria-hidden="true" />{problem}</p> : null}
+      </div>
+    </div>
+  );
+}
+
+/** Words for where a QR pays, for the line beside it on a document and the client page. */
+export const qrPayWords = (target: PromptPayTarget) => target.kind === 'bank'
+  ? { scan: tr("สแกนจ่ายด้วยแอปธนาคาร"), title: tr("ชำระเงินด้วย QR"), label: (amount: string) => tr("QR ชำระเงิน {0} บาท", amount) }
+  : { scan: tr("สแกนจ่ายด้วยพร้อมเพย์"), title: tr("ชำระเงินด้วยพร้อมเพย์"), label: (amount: string) => tr("QR พร้อมเพย์ {0} บาท", amount) };
 
 /** The QR as a picture to keep (PNG), laid out like the card on the client's page: the mark and title, the QR big
  * enough to scan from a photo, the amount, who it pays and the bill number, so the client can pick it in their bank

@@ -6,7 +6,7 @@ import { documentColorOf } from '../../../../shared/documentColors';
 import { quoteRevision } from '../../../../shared/quoteApproval';
 import { findThaiBank, thaiBankLogo } from './thaiBanks';
 import { amountInWords, calculateDocumentTotals, formatDocDate, formatMoney, lineDiscount, lineNet, thaiBahtText } from './documentMath';
-import { billPromptPay, PromptPayQr } from './promptPayQr';
+import { billPromptPay, PromptPayQr, qrPayWords } from './promptPayQr';
 
 import { tr, T } from '../../i18n/tr';
 export { calculateDocumentTotals, formatDocDate, formatMoney, thaiBahtText };
@@ -476,8 +476,8 @@ export const DocumentA4: React.FC<DocumentA4Props> = ({ invoice, print, watermar
                       </div>
                       {promptPay ? (
                         <div className="da4-ppqr" data-testid="document-promptpay">
-                          <PromptPayQr target={promptPay.target} amount={promptPay.amount} size={96} margin={2} title={tr("QR พร้อมเพย์ {0} บาท", formatMoney(promptPay.amount))} />
-                          <span>{tr("สแกนจ่ายด้วยพร้อมเพย์")}</span>
+                          <PromptPayQr target={promptPay.target} amount={promptPay.amount} size={96} margin={2} title={qrPayWords(promptPay.target).label(formatMoney(promptPay.amount))} />
+                          <span>{qrPayWords(promptPay.target).scan}</span>
                         </div>
                       ) : <div />}
                     </div>

@@ -6,7 +6,7 @@ import { BrandLockup } from '../../components/brand/BrandLogo';
 import { A4_WIDTH_PX, DocumentPreview, getDocumentMeta } from './DocumentA4';
 import { documentPdfName, downloadBlob, renderDocumentPdf } from './documentPdf';
 import { calculateDocumentTotals, formatMoney } from './documentMath';
-import { billPromptPay, PromptPayMark, PromptPayQr, promptPayPicture } from './promptPayQr';
+import { billPromptPay, PromptPayMark, PromptPayQr, promptPayPicture, qrPayWords } from './promptPayQr';
 import { maskedPromptPay } from '../../../../shared/promptPay';
 import { tr } from '../../i18n/tr';
 import './quoteApproval.css';
@@ -140,7 +140,7 @@ export default function QuoteApprovalPage({ token }: { token: string }) {
   const saveQr = async () => {
     if (!promptPay) return;
     try {
-      const picture = await promptPayPicture(promptPay, { title: tr("ชำระเงินด้วยพร้อมเพย์"), amount: `฿${formatMoney(promptPay.amount)}`, payee: `${payee} · ${maskedPromptPay(promptPay.target)}`, document: invoice.documentNo });
+      const picture = await promptPayPicture(promptPay, { title: qrPayWords(promptPay.target).title, amount: `฿${formatMoney(promptPay.amount)}`, payee: `${payee} · ${maskedPromptPay(promptPay.target)}`, document: invoice.documentNo });
       const fileName = `QR-${invoice.documentNo || 'bill'}.png`.replace(/[^\w.\-ก-๙]+/g, '-');
       const file = new File([picture], fileName, { type: 'image/png' });
       // Phones get the share sheet (บันทึกรูปภาพ puts it in Photos for the bank app); computers download the file.
@@ -171,8 +171,8 @@ export default function QuoteApprovalPage({ token }: { token: string }) {
           <section className="qa-card qa-pay" aria-labelledby="qa-pay-title" data-testid="client-promptpay">
             {/* Laid out as the owner picked (ขาวมินิมอล, 2026-12-11): the mark and title, the QR, the amount large, who it
                 pays, and the bill number under a hairline. */}
-            <h2 id="qa-pay-title" className="qa-pay-title"><PromptPayMark size={22} />{tr("ชำระเงินด้วยพร้อมเพย์")}</h2>
-            <PromptPayQr target={promptPay.target} amount={promptPay.amount} size={244} className="qa-pay-qr" title={tr("QR พร้อมเพย์ {0} บาท", formatMoney(promptPay.amount))} />
+            <h2 id="qa-pay-title" className="qa-pay-title"><PromptPayMark size={22} />{qrPayWords(promptPay.target).title}</h2>
+            <PromptPayQr target={promptPay.target} amount={promptPay.amount} size={244} className="qa-pay-qr" title={qrPayWords(promptPay.target).label(formatMoney(promptPay.amount))} />
             <p className="qa-pay-amount">฿{formatMoney(promptPay.amount)}</p>
             <p className="qa-pay-payee">{payee} · <span className="is-number">{maskedPromptPay(promptPay.target)}</span></p>
             <p className="qa-pay-doc">{invoice.documentNo}</p>

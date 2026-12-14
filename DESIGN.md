@@ -194,6 +194,8 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
     (`scripts/render-line-plan-cards.mts` → `/line/plan-cards/`, Prompt; owner 2026-12-14), redrawn whenever a price or limit changes;
     the head of the card for records saved at once is a picture too (`scripts/render-line-saved-card.mts` → `/line/saved-card/`:
     CI band, a receipt, the official squirrel; thin grey line icons for แก้ไข/ลบ; owner 2026-12-14), its records stay text;
+    the payment QR เลขา sends for "ขอ QR 5,000" is the app's white minimal QR with the amount in Prompt
+    (`backend/src/services/qrPicture.ts`, parts pre-drawn by `scripts/render-line-qr-sprites.mts`; owner 2026-12-14);
   - a status pill (แบบร่าง, สร้างแล้ว, บันทึกแล้ว);
   - the official mascot standing large on the right;
   - the key amount at the top of the body in the card's colour.

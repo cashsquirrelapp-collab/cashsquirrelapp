@@ -26,7 +26,8 @@ import { tr, T } from '../../i18n/tr';
 import { useMultiSelect } from '../../hooks/useMultiSelect';
 import { useLanguage } from '../../i18n/LanguageContext';
 import './docPhone.css';
-import { HintWords, promptPayHint } from './promptPayQr';
+import { HintWords, promptPayHint, QrCheck, QrSourceSwitch } from './promptPayQr';
+import './qrCheck.css';
 
 // เอกสาร on phones (owner, 2026-11-03: "มันแอบเหมือนคอม ... ใช้ยาก"; the preview canvas 1AELuDw5eab1Kk1hPNrwUm, "โอเค
 // ทำจริงทั้งชุดเลย"). The same documents, rules and saving as the computer page (InvoiceTab owns all of that and hands it
@@ -176,9 +177,9 @@ const monthTitle = (key: string) => {
 
 /** One row of a grouped form: the label on the left, the field on the right (iOS Settings style). */
 /** Under the phone's PromptPay field once something is typed (or the account number already is one): QR ready or how to fix it. */
-function PhonePromptPayHint({ issuer }: { issuer: Parameters<typeof promptPayHint>[0] }) {
+function PhonePromptPayHint({ issuer, always = false }: { issuer: Parameters<typeof promptPayHint>[0]; always?: boolean }) {
   const hint = promptPayHint(issuer);
-  return hint.empty ? null : <span className={`dp-hint dp-pp-hint${hint.tone === 'error' ? ' is-error' : ''}`} role={hint.tone === 'error' ? 'alert' : undefined}><HintWords hint={hint} /></span>;
+  return hint.empty && !always ? null : <span className={`dp-hint dp-pp-hint${hint.tone === 'error' ? ' is-error' : ''}`} role={hint.tone === 'error' ? 'alert' : undefined}><HintWords hint={hint} /></span>;
 }
 
 function Field({ label, htmlFor, children, top = false }: { label: string; htmlFor?: string; children: React.ReactNode; top?: boolean }) {
@@ -986,7 +987,16 @@ function IssuerScreen({ m, backLabel, onBack }: { m: InvoicePhoneModel; backLabe
         )}
         <Field label={tr("เลขที่บัญชี")} htmlFor="dp-biz-account"><input id="dp-biz-account" type="text" inputMode="numeric" value={profile.bankAccount} onChange={event => set('bankAccount', event.target.value)} placeholder={tr("เช่น 123-4-56789-0")} /></Field>
         <Field label={tr("ชื่อบัญชี")} htmlFor="dp-biz-account-name"><input id="dp-biz-account-name" type="text" value={profile.bankAccountName} onChange={event => set('bankAccountName', event.target.value)} placeholder={tr("ชื่อบัญชีโอนรับเงิน")} /></Field>
-        <Field label={tr("พร้อมเพย์")} htmlFor="dp-biz-promptpay"><input id="dp-biz-promptpay" type="text" inputMode="numeric" autoComplete="off" value={profile.promptPayId || ''} onChange={event => set('promptPayId', event.target.value)} placeholder={tr("สำหรับ QR รับเงิน")} /><PhonePromptPayHint issuer={profile} /></Field>
+      </div>
+
+      {/* The QR on bills (owner, 2026-12-14): PromptPay or the bank account above, with a test QR to check the name. */}
+      <p className="dp-label">{tr("QR รับเงิน")}</p>
+      <div className="dp-card dp-form dp-qr">
+        <div className="dp-qr-switch"><QrSourceSwitch phone value={profile.qrSource} onChange={qrSource => setProfile(current => ({ ...current, qrSource }))} /></div>
+        {profile.qrSource === 'bank'
+          ? <div className="dp-qr-hint"><PhonePromptPayHint issuer={profile} always /></div>
+          : <Field label={tr("พร้อมเพย์")} htmlFor="dp-biz-promptpay"><input id="dp-biz-promptpay" type="text" inputMode="numeric" autoComplete="off" value={profile.promptPayId || ''} onChange={event => set('promptPayId', event.target.value)} placeholder={tr("เบอร์มือถือ หรือเลข 13 หลัก")} /><PhonePromptPayHint issuer={profile} /></Field>}
+        <div className="dp-qr-check"><QrCheck phone issuer={profile} /></div>
       </div>
 
       <p className="dp-note">{tr("ชื่อ ที่อยู่ เลขผู้เสียภาษี และบัญชีรับเงินพิมพ์บนเอกสารทุกใบ ลูกค้าที่ได้รับเอกสารจะเห็นข้อมูลนี้")}</p>

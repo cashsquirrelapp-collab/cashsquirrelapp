@@ -43,7 +43,8 @@ import { MobilePageHero } from '../mobile/MobilePageHero';
 import { IconClose, IconCheck } from '../../components/ui/icons';
 import type { PublicProfile } from '../../../../shared/groups';
 import { BrandImageField } from '../invoices/InvoiceTab';
-import { PromptPayHintText } from '../invoices/promptPayQr';
+import { PromptPayHintText, QrCheck, QrSourceSwitch } from '../invoices/promptPayQr';
+import '../invoices/qrCheck.css';
 import { DocumentPreview, DEFAULT_LOGO_HEIGHT, MIN_LOGO_HEIGHT, MAX_LOGO_HEIGHT } from '../invoices/DocumentA4';
 import { findThaiBank } from '../invoices/thaiBanks';
 import { BankPicker } from './BankPicker';
@@ -1017,11 +1018,20 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               <Field label={tr("ชื่อบัญชีโอนรับเงิน")} htmlFor="biz-account-name">
                 <input id="biz-account-name" type="text" value={issuerProfile.bankAccountName} onChange={(e) => setIssuerProfile({ ...issuerProfile, bankAccountName: e.target.value })} placeholder={tr("เช่น นายออมสิน ดีแท้")} className={uiInput} />
               </Field>
-              {/* PromptPay for the QR on invoices (owner, 2026-12-11). */}
+              {/* The QR on invoices (owner, 2026-12-11): PromptPay, or the bank account above (2026-12-14), checked by a scan. */}
               <div className="sm:col-span-3">
-                <Field label={tr("พร้อมเพย์สำหรับ QR รับเงิน")} htmlFor="biz-promptpay" hint={<PromptPayHintText issuer={issuerProfile} />}>
-                  <input id="biz-promptpay" type="text" inputMode="numeric" autoComplete="off" value={issuerProfile.promptPayId || ''} onChange={(e) => setIssuerProfile({ ...issuerProfile, promptPayId: e.target.value })} placeholder={tr("เบอร์มือถือ หรือเลข 13 หลัก")} className={`${uiInput} font-mono sm:max-w-[320px]`} />
-                </Field>
+                <p className="mb-1.5 text-[13px] font-medium leading-[1.5] text-brand-text">{tr("QR รับเงินเข้าทาง")}</p>
+                <QrSourceSwitch value={issuerProfile.qrSource} onChange={qrSource => setIssuerProfile({ ...issuerProfile, qrSource })} />
+                <div className="mt-3">
+                  {issuerProfile.qrSource === 'bank' ? (
+                    <p className="text-xs leading-relaxed"><PromptPayHintText issuer={issuerProfile} /></p>
+                  ) : (
+                    <Field label={tr("พร้อมเพย์สำหรับ QR รับเงิน")} htmlFor="biz-promptpay" hint={<PromptPayHintText issuer={issuerProfile} />}>
+                      <input id="biz-promptpay" type="text" inputMode="numeric" autoComplete="off" value={issuerProfile.promptPayId || ''} onChange={(e) => setIssuerProfile({ ...issuerProfile, promptPayId: e.target.value })} placeholder={tr("เบอร์มือถือ หรือเลข 13 หลัก")} className={`${uiInput} font-mono sm:max-w-[320px]`} />
+                    </Field>
+                  )}
+                </div>
+                <QrCheck issuer={issuerProfile} />
               </div>
             </div>
           </Panel>

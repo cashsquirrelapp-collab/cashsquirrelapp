@@ -305,3 +305,10 @@ html[data-dp-task] #main-content.ksm-home-scroller { padding-bottom: 12px; }
 .dp-pick.is-on { border-color: var(--ksm-accent); background: var(--ksm-accent); }
 /* Narrow phones: the bin alone, so the count is never cut off */
 @media (max-width: 359px) { .dp-select-delete { padding: 0 11px; } .dp-select-delete > span { display: none; } .dp-select-bar { gap: 2px; } }
+
+/* The phone's QR รับเงิน card (owner, 2026-12-14): the PromptPay / bank switch, the field or the account it pays, the test QR. */
+.dp-qr-switch { padding: 12px 16px 4px; }
+.dp-qr-hint { padding: 6px 16px 0; }
+.dp-qr-hint .dp-pp-hint { margin: 0 0 4px; }
+.dp-qr-check { padding: 0 16px 6px; }
+.dp-qr-check:empty { display: none; }

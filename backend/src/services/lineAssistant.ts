@@ -18,6 +18,7 @@ import type { Expense, Goal } from '../../../shared/types.js';
 import type { LineMessage } from './line.js';
 import { appOrigin } from '../config/env.js';
 import { parseLineJobRequest, parseLineQuickDraft } from './lineQuickDraft.js';
+import { lineQrMessages, loadQrProfile, parseLineQrRequest } from './lineQr.js';
 import { ownCategories } from '../../../shared/expenseCategory.js';
 import { getLineAiPolicy, compactLineAiContext } from './lineAiPolicy.js';
 import { listVaultFiles } from './vault.js';
@@ -1208,6 +1209,8 @@ export interface LineAssistantDependencies {
   isProUser: typeof isProUser;
   saveJobDraft?: typeof saveJobDraft;
   saveExpenseDraft?: typeof saveExpenseDraft;
+  /** The business profile a payment QR pays (lineQr.ts). */
+  loadQrProfile?: typeof loadQrProfile;
   /** Keeps เลขา's questions still to ask (lineAiQuestions.ts). */
   keepAiQuestions?: (user: UserRow, state: PendingAiQuestions | null) => Promise<void>;
   clearJobDraft?: typeof clearJobDraft;
@@ -1855,6 +1858,18 @@ async function handleAssistantMessageInner(
   if (hello && !pendingDraft?.asking && !pendingExpenseDraft?.asking) {
     try { await saveChatHistory(user, trimmed.slice(0, 200), hello); } catch { console.error('line-assistant: chat history not saved'); }
     return { type: 'text', text: hello };
+  }
+  // "ขอ QR 5,000" (owner, 2026-12-14): the payment QR of the business profile with that amount, at once, by rules alone.
+  const qrRequest = !pendingDraft?.asking && !pendingExpenseDraft?.asking ? parseLineQrRequest(trimmed) : null;
+  if (qrRequest) {
+    try {
+      const reply = await lineQrMessages(await (dependencies.loadQrProfile ?? loadQrProfile)(user.user_id), qrRequest.amount);
+      try { await saveChatHistory(user, trimmed.slice(0, 200), reply.text.slice(0, 1000)); } catch { console.error('line-assistant: chat history not saved'); }
+      return reply.messages;
+    } catch {
+      console.error('line-assistant: payment QR not made');
+      return { type: 'text', text: 'ทำ QR ไม่สำเร็จครับ ลองพิมพ์ใหม่อีกครั้งนะครับ' };
+    }
   }
   // A word about the record just saved ("อันนี้กูไปตลาดมาจ่ายค่าอาหารไป" right after a slip, owner 2026-12-10) is about that
   // record, never a new one (lineSavedRecord.ts). Not while a draft waits for its answer, unless the answer is "ตามที่เห็น" to an

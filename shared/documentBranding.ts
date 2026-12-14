@@ -1,4 +1,5 @@
 import type { Invoice, InvoiceProfile } from './types.js';
+import { bankQrTarget } from './promptPay.js';
 
 /** Editing an assistant draft preserves the explicitly supplied issuer instead of replacing it with profile defaults. The
  *  account's saved signature goes on it like on any of its documents (owner, 2026-12-02: "ใส่ลายเซ็นลงไปแล้ว ลายเซ็นก็
@@ -30,10 +31,13 @@ const accountDigits = (value: string | undefined) => (value || '').replace(/[^0-
 /** The saved PromptPay number for a document that has none of its own (owner, 2026-12-11: QR on bills), when the money
  * goes to the same place: the document shows no bank account, or the profile's own. A bill made out to another
  * account never gets a QR that pays someone else. */
-export function profilePromptPay(issuer: InvoiceProfile, profile: InvoiceProfile): { promptPayId?: string } {
-  if (issuer.promptPayId || !profile.promptPayId?.trim()) return {};
+export function profilePromptPay(issuer: InvoiceProfile, profile: InvoiceProfile): { promptPayId?: string; qrSource?: 'bank' } {
+  if (issuer.promptPayId || issuer.qrSource) return {};
   const own = accountDigits(issuer.bankAccount);
-  return !own || own === accountDigits(profile.bankAccount) ? { promptPayId: profile.promptPayId } : {};
+  if (own && own !== accountDigits(profile.bankAccount)) return {};
+  // The bank account chosen for the QR (owner, 2026-12-14): the document pays the account it prints, the profile's own.
+  if (profile.qrSource === 'bank') return bankQrTarget(profile.bankName, profile.bankAccount) ? { qrSource: 'bank' } : {};
+  return profile.promptPayId?.trim() ? { promptPayId: profile.promptPayId } : {};
 }
 
 /** The details a person types for one document's issuer (owner, 2026-11-22: "อยากกรอกเป็นคนอื่น ไม่ใช่กูเอง"). */
