@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   activePopups, countPopupEvents, popupDeleteSchema, popupEventKey, popupEventSchema, popupPauseSchema, popupPictureUrl, popupSaveError,
-  popupSaveSchema, popupStatus, readPopupBanners, withSavedPopup, POPUP_EVENT_FROM, POPUP_EVENT_TO, POPUP_KEEP,
+  popupSaveSchema, popupStatus, readPopupBanners, withSavedPopup, POPUP_EVENT_FROM, POPUP_KEEP,
   type AdminPopupBanner, type PopupBanner,
 } from '../../../shared/popupBanners.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
@@ -60,7 +60,7 @@ const picturePath = (owner: string, id: string) => `${owner}/popup-${id}.jpg`;
 async function eventKeys(db: Db): Promise<string[]> {
   const keys: string[] = [];
   for (let from = 0; from < 20_000; from += 1000) {
-    const page = await db.from('cashflow_delivery_claims').select('key').gte('key', POPUP_EVENT_FROM).lt('key', POPUP_EVENT_TO).order('key').range(from, from + 999);
+    const page = await db.from('cashflow_delivery_claims').select('key').like('key', `${POPUP_EVENT_FROM}%`).order('key').range(from, from + 999);
     if (page.error) throw page.error;
     const rows = (page.data ?? []) as { key: string }[];
     keys.push(...rows.map(row => row.key));
@@ -192,7 +192,8 @@ export default withGuard(async (req, res) => {
     // The picture and the counts go with it; a failure here leaves only unused rows behind.
     const [removed, cleared] = await Promise.all([
       db.storage.from(DOCUMENT_IMAGES_BUCKET).remove([picturePath(user.id, id)]),
-      db.from('cashflow_delivery_claims').delete().gte('key', `popup:${id}:`).lt('key', `popup:${id};`),
+      // By prefix (LIKE), not a range ending in ';', which the database's text order does not keep (admin-activity.ts).
+      db.from('cashflow_delivery_claims').delete().like('key', `popup:${id.replace(/[\\%_]/g, '\\$&')}:%`),
     ]);
     if (removed.error || cleared.error) console.warn('popup-banners: delete left files or counts behind');
     res.json({ ok: true });

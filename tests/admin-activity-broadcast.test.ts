@@ -166,6 +166,7 @@ let failFeedback = false;
 let lineLinks: { user_id: string; line_user_id: string }[] = [];
 let claims: { key: string; created_at: string }[] = [];
 let claimDeletes = 0;
+let claimQueries: string[] = [];
 
 const cookieFor = (id: string) => {
   const jwt = `e30.${Buffer.from(JSON.stringify({ sub: id, session_id: id })).toString('base64url')}.test`;
@@ -234,6 +235,7 @@ before(async () => {
     }
     if (url.pathname.endsWith('/cashflow_line_links')) return rows(lineLinks);
     if (url.pathname.endsWith('/cashflow_delivery_claims')) {
+      claimQueries.push(`${method} ${decodeURIComponent(url.search)}`);
       if (method === 'DELETE') { claimDeletes++; return new Response(null, { status: 204 }); }
       return rows(claims);
     }
@@ -243,7 +245,7 @@ before(async () => {
   server = await new Promise<Server>(resolve => { const instance = createApp().listen(0, '127.0.0.1', () => resolve(instance)); });
   origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
 });
-beforeEach(() => { privateState = new Map(); presence = new Map(); feedbackCreates = []; failFeedback = false; lineLinks = []; claims = []; claimDeletes = 0; });
+beforeEach(() => { privateState = new Map(); presence = new Map(); feedbackCreates = []; failFeedback = false; lineLinks = []; claims = []; claimDeletes = 0; claimQueries = []; });
 after(async () => { globalThis.fetch = realFetch; await new Promise<void>((resolve, reject) => server.close(error => (error ? reject(error) : resolve()))); });
 
 test('the heartbeat keeps a visit; essential cookies only removes the visits and marks the account', async () => {
@@ -352,5 +354,10 @@ test('the ผู้ใช้ LINE view: what each linked person sent, counts onl
   assert.deepEqual([summary.totals.linked, summary.totals.activeToday, summary.totals.sent, summary.totals.taps], [1, 1, 2, 1]);
   assert.deepEqual(summary.users.map(user => [user.userId, user.status, user.activeDays, user.counts.typed, user.counts.pictures, user.counts.taps]), [[MEMBER, 'today', 1, 1, 1, 1]]);
   assert.equal(claimDeletes, 1, 'rows older than the keeping period are cleared on the way');
+  // Picked by prefix: a range up to 'la;' or 'line-seen;' read nothing on the real database (owner, 2026-12-14).
+  assert.ok(claimQueries.some(query => query.startsWith('GET ') && query.includes('key=like.la:%')), claimQueries.join('\n'));
+  assert.ok(claimQueries.some(query => query.startsWith('GET ') && query.includes('key=like.line-seen:%')), claimQueries.join('\n'));
+  assert.ok(claimQueries.some(query => query.startsWith('DELETE ') && query.includes('key=like.la:%')), claimQueries.join('\n'));
+  assert.equal(claimQueries.some(query => /lt\.[^&]*;/.test(query)), false, 'no range ends in a semicolon');
   assert.equal((await get('/api/admin-activity?line=1&range=12', OWNER)).status, 400);
 });

@@ -239,7 +239,6 @@ export function popupPlanOf(input: { trial: boolean; paidTier: 'plus' | 'pro' | 
 
 export const popupEventKey = (id: string, device: string, event: PopupEvent) => `popup:${id}:${device}:${event}`;
 export const POPUP_EVENT_FROM = 'popup:';
-export const POPUP_EVENT_TO = 'popup;';
 
 /** Views, taps and closes per banner, from the claim keys. */
 export function countPopupEvents(keys: string[]): Map<string, PopupStats> {

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 process.env.SESSION_SECRET = 'line-activity-test-only-secret-'.repeat(4);
 
-const { lineActivityKey, parseLineActivityKey, parseLineSeenKey, summarizeLineActivity, LINE_ACTIVITY_END, LINE_ACTIVITY_PREFIX, LINE_SPARK_DAYS } = await import('../shared/lineActivity.js');
+const { lineActivityKey, parseLineActivityKey, parseLineSeenKey, summarizeLineActivity, LINE_ACTIVITY_PREFIX, LINE_SPARK_DAYS } = await import('../shared/lineActivity.js');
 const { lineEventKind, lineKeyOf, recordLineEvent } = await import('../backend/src/services/lineActivity.js');
 
 const A = `U${'a'.repeat(32)}`;
@@ -18,7 +18,6 @@ const key = (id: string) => lineKeyOf(id);
 test('the key carries the day, the kind and a hash, never the LINE user id', () => {
   const made = lineActivityKey('2026-12-08', 'text', key(A), 'evt-01/ABC');
   assert.ok(made.startsWith(LINE_ACTIVITY_PREFIX));
-  assert.ok(made < LINE_ACTIVITY_END, 'every key sorts before the end marker');
   assert.equal(made.includes(A), false);
   assert.equal(made, `la:2026-12-08:text:${key(A)}:evt-01ABC`);
   assert.deepEqual(parseLineActivityKey(made), { day: '2026-12-08', kind: 'text', lineKey: key(A) });

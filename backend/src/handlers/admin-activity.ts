@@ -13,7 +13,7 @@ import { planStatusOf } from './admin-analytics.js';
 import { personOf, signupFeed } from '../services/signupFeed.js';
 import { fillLinePictures, lineCensus, type PictureUser } from '../services/linePictures.js';
 import { lineKeyOf } from '../services/lineActivity.js';
-import { LINE_ACTIVITY_END, LINE_ACTIVITY_KEEP_DAYS, LINE_ACTIVITY_PREFIX, LINE_SEEN_PREFIX, LINE_SPARK_DAYS, summarizeLineActivity } from '../../../shared/lineActivity.js';
+import { LINE_ACTIVITY_KEEP_DAYS, LINE_ACTIVITY_PREFIX, LINE_SEEN_PREFIX, LINE_SPARK_DAYS, summarizeLineActivity } from '../../../shared/lineActivity.js';
 
 // The admin page's ผู้ใช้งาน view (owner, 2026-11-03): for every account, when it was last active, how long it has been
 // away, how often and at what time of day it uses the app. The owner and team admins (2026-11-04). Read from
@@ -70,14 +70,17 @@ async function lineActivity(db: Db, range: AnalyticsRange, withEmail: boolean) {
   const back = (days: number) => { const day = new Date(`${today}T00:00:00Z`); day.setUTCDate(day.getUTCDate() - days); return day.toISOString().slice(0, 10); };
   const fromDate = back(Math.max(range, LINE_SPARK_DAYS) - 1);
   // Older rows go (best effort): LINE_ACTIVITY_KEEP_DAYS days are kept.
-  void Promise.resolve(db.from('cashflow_delivery_claims').delete().gte('key', LINE_ACTIVITY_PREFIX).lt('key', `${LINE_ACTIVITY_PREFIX}${back(LINE_ACTIVITY_KEEP_DAYS)}`)).catch(() => undefined);
+  // Rows are picked by their prefix with LIKE, never by a range ending in ';' (owner, 2026-12-14: the LINE view showed 0
+  // messages for everyone): the database sorts text by its language rules, which skip ':' and ';', so 'la:2026-…' never
+  // came before 'la;' and every read came back empty.
+  void Promise.resolve(db.from('cashflow_delivery_claims').delete().like('key', `${LINE_ACTIVITY_PREFIX}%`).lt('key', `${LINE_ACTIVITY_PREFIX}${back(LINE_ACTIVITY_KEEP_DAYS)}`)).catch(() => undefined);
   const fromIso = new Date(Date.parse(`${fromDate}T00:00:00Z`) - 7 * 3600_000).toISOString();
   type Profile = { user_id: string; public_id: string; display_name: string; created_at: string };
   type Subscription = { user_id: string; status: string; plan: string | null; current_period_end: string | null };
   const [links, events, seen, ai, profiles, subscriptions, states, auth] = await Promise.all([
     loadAll<{ user_id: string; line_user_id: string }>((a, b) => db.from('cashflow_line_links').select('user_id,line_user_id').order('user_id').range(a, b) as never),
-    loadAll<{ key: string; created_at: string }>((a, b) => db.from('cashflow_delivery_claims').select('key,created_at').gte('key', `${LINE_ACTIVITY_PREFIX}${fromDate}`).lt('key', LINE_ACTIVITY_END).order('key').range(a, b) as never),
-    loadAll<{ key: string; created_at: string }>((a, b) => db.from('cashflow_delivery_claims').select('key,created_at').gte('key', LINE_SEEN_PREFIX).lt('key', 'line-seen;').order('key').range(a, b) as never),
+    loadAll<{ key: string; created_at: string }>((a, b) => db.from('cashflow_delivery_claims').select('key,created_at').like('key', `${LINE_ACTIVITY_PREFIX}%`).gte('key', `${LINE_ACTIVITY_PREFIX}${fromDate}`).order('key').range(a, b) as never),
+    loadAll<{ key: string; created_at: string }>((a, b) => db.from('cashflow_delivery_claims').select('key,created_at').like('key', `${LINE_SEEN_PREFIX}%`).order('key').range(a, b) as never),
     loadAll<{ user_id: string; tokens: number | null; created_at: string }>((a, b) => db.from('cashflow_ai_usage').select('user_id,tokens,created_at').eq('status', 'settled').eq('routing->>channel', 'line').gte('created_at', fromIso).order('created_at').range(a, b) as never)
       .catch(() => [] as { user_id: string; tokens: number | null; created_at: string }[]),
     loadAll<Profile>((a, b) => db.from('cashflow_profiles').select('user_id,public_id,display_name,created_at').order('created_at', { ascending: false }).range(a, b) as never),

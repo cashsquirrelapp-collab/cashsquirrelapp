@@ -9,8 +9,8 @@ import type { AccountPlanStatus, AnalyticsRange } from './adminAnalytics.js';
 export type LineKind = 'text' | 'image' | 'file' | 'audio' | 'video' | 'sticker' | 'location' | 'tap' | 'follow' | 'unfollow';
 export const LINE_KINDS: readonly LineKind[] = ['text', 'image', 'file', 'audio', 'video', 'sticker', 'location', 'tap', 'follow', 'unfollow'];
 export const LINE_ACTIVITY_PREFIX = 'la:';
-/** Just after every activity key in text order (':' is 0x3A, ';' 0x3B). */
-export const LINE_ACTIVITY_END = 'la;';
+// Rows are read by prefix (LIKE 'la:%'), never up to an end marker such as 'la;': the database orders text by language
+// rules, where ';' comes before ':' (owner, 2026-12-14: the admin's LINE view read no rows at all).
 export const LINE_SEEN_PREFIX = 'line-seen:';
 export const LINE_ACTIVITY_KEEP_DAYS = 120;
 /** The days each person's small chart shows. */

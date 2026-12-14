@@ -45,11 +45,16 @@ test('the card shows the day and the time of a timed reminder, and saves both', 
   assert.equal(f.saved[0].record!.remindTime, '15:30');
 });
 
-test('a date alone stays a date; clearing the date clears its time', async () => {
+// Owner LINE 2026-12-14: "พรุ่งนี้ฝากเตือนด้วยนะ" set only a date, so nothing came in LINE although เลขา said it was set.
+test('a date alone is reminded in LINE at 09:00; without LINE it stays a date; clearing the date clears its time', async () => {
   const dated = fixture();
   await dated.run({ remind_date: '2026-12-13' });
-  assert.equal(dated.saved[0].changes.find(change => change.label === 'วันที่เตือนติดตาม')?.value, '13 ธ.ค. 2569');
-  assert.equal(dated.saved[0].record!.remindTime, undefined);
+  assert.equal(dated.saved[0].record!.remindTime, '09:00');
+  assert.equal(dated.saved[0].changes.find(change => change.label === 'เตือนใน LINE')?.value, '13 ธ.ค. 2569 เวลา 09:00 น.');
+  const unlinked = fixture({ lineUserId: null });
+  await unlinked.run({ remind_date: '2026-12-13' });
+  assert.equal(unlinked.saved[0].changes.find(change => change.label === 'วันที่เตือนติดตาม')?.value, '13 ธ.ค. 2569');
+  assert.equal(unlinked.saved[0].record!.remindTime, undefined);
   const cleared = fixture();
   await cleared.run({ remind_date: '', remind_time: '15:30' });
   assert.equal(cleared.saved[0].record!.remindAt, null);

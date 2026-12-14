@@ -189,7 +189,7 @@ const ACTION_TOOLS: ToolSpec[] = [
     payment_status: { type: 'string', enum: ['unpaid', 'partial', 'paid'], description: 'Only if the user explicitly changes payment status. paid = fully received after the requested value/withholding changes; does not mean the work was delivered.' },
     received_amount: numArg('Cumulative amount actually received, only for payment_status partial; not an additional payment'),
     paid_date: str('Actual receipt date YYYY-MM-DD; preserve known dates, default today only for a newly recorded receipt'),
-    delivery_date: str('Delivery/planned delivery date YYYY-MM-DD'), remind_date: str('Reminder YYYY-MM-DD, or empty string to clear. A date alone only marks the job in the app that day; nothing is sent to LINE'),
+    delivery_date: str('Delivery/planned delivery date YYYY-MM-DD'), remind_date: str('Reminder YYYY-MM-DD, or empty string to clear. Without remind_time, เลขา reminds in LINE that day at 09:00'),
     remind_time: str('Reminder time HH:MM, any minute, 24-hour Bangkok time: at that time on remind_date เลขา sends a LINE message. Pass it whenever the user gives a time; empty string clears it'),
     remind_kind: REMIND_KIND_PARAMETER, remind_note: REMIND_NOTE_PARAMETER,
     delivered: { type: 'boolean', description: 'Whether the job has actually been delivered; true requires a known delivery date' },
@@ -400,6 +400,23 @@ function editFields(tool: string, args: Record<string, unknown>, record: Record<
     ];
   }
   return undefined;
+}
+
+/** A reminder day with no time said (owner LINE 2026-12-14: "พรุ่งนี้ฝากเตือนด้วยนะ" got a date-only row, so nothing was
+ *  sent to LINE yet เลขา said it was set): reminded in LINE that day at 09:00, as the automatic delivery one. A day whose
+ *  09:00 has passed, no LINE or a full month keeps the plain date, as before. */
+async function applyJobReminderOrDefault(args: Record<string, unknown>, record: Record<string, unknown>, changes: Proposal['changes'], user: ToolContext['user'],
+  context: ToolContext, jobId: string | undefined): Promise<string | null> {
+  if (typeof args.remind_date === 'string' && args.remind_date !== '' && args.remind_time === undefined && validDate(args.remind_date)) {
+    const trial = { ...record };
+    const lines: Proposal['changes'] = [];
+    if (!(await applyJobReminder({ ...args, remind_time: DELIVERY_REMIND_TIME }, trial, lines, user, context, jobId))) {
+      Object.assign(record, trial);
+      changes.push(...lines);
+      return null;
+    }
+  }
+  return applyJobReminder(args, record, changes, user, context, jobId);
 }
 
 /** A job's reminder from remind_date and remind_time, the same checks for a new job and an edit (owner, 2026-12-11: a new
@@ -869,7 +886,7 @@ export function createToolbox(context: ToolContext) {
         if ((args.remind_date !== undefined && args.remind_date !== '') || (args.remind_time !== undefined && args.remind_time !== '')) {
           const asked = { remind_date: args.remind_date === undefined || args.remind_date === '' ? today : args.remind_date, remind_time: args.remind_time,
             remind_kind: args.remind_kind, remind_note: args.remind_note };
-          const reminderRefused = await applyJobReminder(asked, job as unknown as Record<string, unknown>, reminderLines, user, context, job.id);
+          const reminderRefused = await applyJobReminderOrDefault(asked, job as unknown as Record<string, unknown>, reminderLines, user, context, job.id);
           if (reminderRefused) return fail(reminderRefused);
         } else if (!delivered && postDate && args.type !== OTHER_INCOME_TYPE) {
           // Not asked (owner, 2026-12-13: "ยูเซอร์ทั่วไปไม่รู้หรอกว่ามันจะแจ้งเตือนหรือไม่"): reminded on the delivery day at 09:00,
@@ -995,7 +1012,7 @@ export function createToolbox(context: ToolContext) {
         const followsDelivery = args.delivery_date !== undefined && args.remind_date === undefined && args.remind_time === undefined
           && Boolean(job.remindTime) && job.remindAt?.slice(0, 10) === job.postDate?.slice(0, 10) && reminderKindOf(job as unknown as ReminderKindJob) === 'deliver';
         const reminderArgs = followsDelivery ? { ...args, remind_date: args.delivery_date, remind_time: job.remindTime, remind_kind: 'deliver' } : args;
-        const reminderRefused = await applyJobReminder(reminderArgs, record, changes, user, context, job.id);
+        const reminderRefused = await applyJobReminderOrDefault(reminderArgs, record, changes, user, context, job.id);
         if (reminderRefused) return fail(reminderRefused);
         if (args.type !== undefined) {
           if (typeof args.type !== 'string' || !args.type.trim()) return fail('ระบุประเภทงาน');
