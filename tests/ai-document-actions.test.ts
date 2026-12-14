@@ -168,7 +168,7 @@ test('a confirmed new document is saved with its client link and hands it back t
     assert.equal(saved.approvalRequestedAt, undefined, 'not marked as sent: the user sends it');
     assert.equal(done.clientLink?.url, `https://krarok.example.test/q/${saved.approvalLink.code}`);
     assert.equal(done.clientLink?.kind, 'sign');
-    assert.equal(done.clientLink?.intro, `ลิงก์ให้ลูกค้าเซ็นยืนยันใบเสนอราคา ${saved.documentNo} ส่งลิงก์ด้านล่างให้ลูกค้าได้เลยครับ`);
+    assert.equal(done.clientLink?.intro, `ลิงก์ให้ลูกค้าเซ็นใบเสนอราคา ${saved.documentNo} ส่งต่อได้เลยครับ`);
     assert.equal(proposal.record?.approvalLink, undefined, 'the stored card itself is left as it was');
   } finally { if (before === undefined) delete process.env.APP_URL; else process.env.APP_URL = before; }
 });

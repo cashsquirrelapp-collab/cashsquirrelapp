@@ -1064,7 +1064,7 @@ for (const [label, width, height] of [['computer', 1440, 900], ['phone', 390, 84
   await open(page, { width, height, reply: body => {
     if (body.action === 'message') return { status: 200, json: { text: 'เตรียมการ์ดใบเสนอราคาให้แล้วครับ', route: 'action', tokens: 4, tokensLeft: 990, trialLeft: null, cards: [QUOTE] } };
     if (body.action === 'confirm') return { status: 200, json: { status: 'applied', kind: 'add_document', documentId: 'quote-new',
-      clientLink: { url: CLIENT_URL, intro: 'ลิงก์ให้ลูกค้าเซ็นยืนยันใบเสนอราคา QT-2569-TEST0001 ส่งลิงก์ด้านล่างให้ลูกค้าได้เลยครับ', kind: 'sign' } } };
+      clientLink: { url: CLIENT_URL, intro: 'ลิงก์ให้ลูกค้าเซ็นใบเสนอราคา QT-2569-TEST0001 ส่งต่อได้เลยครับ', kind: 'sign' } } };
     return { status: 200, json: { cancelled: true } };
   } });
   await page.locator('#asx-message').fill('ทำใบเสนอราคาออกแบบโลโก้ 3000 ให้ลูกค้าตัวอย่าง');
@@ -1086,7 +1086,7 @@ for (const [label, width, height] of [['computer', 1440, 900], ['phone', 390, 84
 });
 
 // Owner, 2026-12-10: "ถ้ากูขอต้องทำให้กูได้นะ ไอ้ส่งลิงก์ไว้เสนอราคามา" — a saved quotation's link on request: the document, then its link.
-const LINK_CARD = { kind: 'client_link', url: CLIENT_URL, intro: 'ลิงก์ให้ลูกค้าเซ็นยืนยันใบเสนอราคา QT-2569-007 ส่งลิงก์ด้านล่างให้ลูกค้าได้เลยครับ', linkKind: 'sign',
+const LINK_CARD = { kind: 'client_link', url: CLIENT_URL, intro: 'ลิงก์ให้ลูกค้าเซ็นใบเสนอราคา QT-2569-007 ส่งต่อได้เลยครับ', linkKind: 'sign',
   docType: 'ใบเสนอราคา', number: 'QT-2569-007', client: 'บริษัท ตัวอย่างโปรดักชัน จำกัด', amount: '฿10,000', path: '/invoice?type=quotation&document=quote-7' };
 for (const [label, width, height] of [['computer', 1440, 900], ['phone', 390, 844]] as const) test(`${label}: a saved quotation asked for by its link shows the document and the link to copy`, async ({ page }) => {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);

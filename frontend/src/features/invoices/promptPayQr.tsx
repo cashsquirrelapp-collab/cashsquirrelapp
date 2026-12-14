@@ -86,6 +86,11 @@ export function PromptPayHintText({ issuer }: { issuer: HintIssuer }) {
 }
 
 /** Where the QR sends the money: the PromptPay number, or the bank account typed above (owner, 2026-12-14). */
+/** The QR on bills is PromptPay only (owner, 2026-12-14: "แค่พิมพ์รีมาร์กว่าอันนี้เป็นของแบบพร้อมเพย์"); a bank-account QR scans but cannot be paid. */
+export function PromptPayOnlyNote() {
+  return <p className="qr-only">{tr("หมายเหตุ: QR รับเงินใช้ได้กับพร้อมเพย์เท่านั้น")}</p>;
+}
+
 export function QrSourceSwitch({ value, onChange, phone = false }: { value: Invoice['issuer']['qrSource']; onChange: (source: 'promptpay' | 'bank') => void; phone?: boolean }) {
   if (!BANK_QR_ON) return null;
   const current = value === 'bank' ? 'bank' : 'promptpay';

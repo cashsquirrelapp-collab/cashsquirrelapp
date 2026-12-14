@@ -8,7 +8,7 @@ import { findThaiBank } from './thaiBanks';
 import { DEFAULT_LOGO_HEIGHT, DocumentPreview, MAX_LOGO_HEIGHT, MIN_LOGO_HEIGHT } from './DocumentA4';
 import type { Invoice } from '../../../../shared/types';
 import { tr } from '../../i18n/tr';
-import { PromptPayHintText, QrCheck, QrSourceSwitch } from './promptPayQr';
+import { PromptPayHintText, PromptPayOnlyNote, QrCheck, QrSourceSwitch } from './promptPayQr';
 import { BANK_QR_ON, usesBankQr } from '../../../../shared/promptPay';
 import './qrCheck.css';
 
@@ -111,6 +111,7 @@ export function IssuerDialog({ profile, onSave, onClose, onError }: {
                 <div className={BANK_QR_ON ? 'mt-3' : ''}>
                   {usesBankQr(draft) ? null : field('issuer-dialog-promptpay', tr("พร้อมเพย์สำหรับ QR รับเงิน"), 'promptPayId', { inputMode: 'numeric', autoComplete: 'off', placeholder: tr("เบอร์มือถือ หรือเลข 13 หลัก") })}
                   <p className="mt-1.5 text-xs leading-relaxed"><PromptPayHintText issuer={draft} /></p>
+                  <PromptPayOnlyNote />
                 </div>
                 <QrCheck issuer={draft} />
               </div>

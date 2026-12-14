@@ -104,8 +104,8 @@ test('document links: the same code while the version stands, a new one when it 
   const url = documentLinkUrl('https://krarok.com/', first.code);
   assert.equal(url, `https://krarok.com/q/${first.code}`);
   // What the user is told before the link (owner: say which link it is, short).
-  assert.equal(documentLinkIntro(doc), 'ลิงก์ให้ลูกค้าเซ็นยืนยันใบเสนอราคา QT-2569-1 ส่งลิงก์ด้านล่างให้ลูกค้าได้เลยครับ');
-  assert.equal(documentLinkIntro({ documentType: 'invoice', documentNo: 'INV-1' }), 'ลิงก์ให้ลูกค้ากดรับทราบใบแจ้งหนี้ INV-1 ส่งลิงก์ด้านล่างให้ลูกค้าได้เลยครับ');
-  assert.equal(documentLinkIntro({ documentType: 'receipt', documentNo: 'REC-1' }), 'ลิงก์ให้ลูกค้าเปิดดูใบเสร็จรับเงิน REC-1 ส่งลิงก์ด้านล่างให้ลูกค้าได้เลยครับ');
-  assert.match(documentLinkIntro({ documentType: 'taxInvoice', documentNo: 'TX-1' }), /^ลิงก์ให้ลูกค้าเปิดดูใบกำกับภาษี TX-1 /);
+  assert.equal(documentLinkIntro(doc), 'ลิงก์ให้ลูกค้าเซ็นใบเสนอราคา QT-2569-1 ส่งต่อได้เลยครับ');
+  assert.equal(documentLinkIntro({ documentType: 'invoice', documentNo: 'INV-1' }), 'ลิงก์ใบแจ้งหนี้ INV-1 ส่งต่อให้ลูกค้าได้เลยครับ');
+  assert.equal(documentLinkIntro({ documentType: 'receipt', documentNo: 'REC-1' }), 'ลิงก์ใบเสร็จรับเงิน REC-1 ส่งต่อให้ลูกค้าได้เลยครับ');
+  assert.match(documentLinkIntro({ documentType: 'taxInvoice', documentNo: 'TX-1' }), /^ลิงก์ใบกำกับภาษี TX-1 /);
 });

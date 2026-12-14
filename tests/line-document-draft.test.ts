@@ -303,7 +303,7 @@ test('the form saves one document for its draft, clears the draft, and sends the
   assert.match(record.approvalLink.code, /^[A-Za-z0-9]{12}$/, 'saved with its client link');
   assert.equal(record.approvalLink.revision, quoteRevision(record), 'for the version saved');
   assert.equal(intro.type, 'text');
-  assert.equal(intro.text, `ลิงก์ให้ลูกค้าเซ็นยืนยันใบเสนอราคา ${record.documentNo} ส่งลิงก์ด้านล่างให้ลูกค้าได้เลยครับ`);
+  assert.equal(intro.text, `ลิงก์ให้ลูกค้าเซ็นใบเสนอราคา ${record.documentNo} ส่งต่อได้เลยครับ`);
   assert.equal(link.type, 'text');
   assert.match(link.text, new RegExp(`^https://[^/\\s]+/q/${record.approvalLink.code}$`), 'the link alone');
   assert.match(JSON.stringify(card.contents), /ยังไม่ได้ส่งให้ลูกค้า/, 'the card itself is as before');

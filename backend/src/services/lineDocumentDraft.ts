@@ -407,7 +407,7 @@ export function buildDocumentCreatedCard(record: Invoice): LineMessage {
       ...(record.paymentMethod ? [lineValueRow('วิธีชำระ', record.paymentMethod, { bold: false })] : []),
       ...(record.paymentTerm ? [lineValueRow('เงื่อนไขชำระ', record.paymentTerm, { bold: false })] : []),
     ],
-    note: 'ยังไม่ได้ส่งให้ลูกค้า · เปิดเอกสารเพื่อตรวจ แก้ไข ดาวน์โหลด PDF หรือออกเอกสารต่อ',
+    note: 'ยังไม่ได้ส่งให้ลูกค้า',
     ...(open ? { footer: open } : {}),
     altText: `สร้าง${name}แล้ว ${record.documentNo} ${record.client.name} ${baht(totals.payable)}`,
   });

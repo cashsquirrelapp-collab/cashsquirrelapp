@@ -95,7 +95,7 @@ test('a confirmed new document is saved with its client link, sent under the car
   assert.equal(saved.approvalRequestedAt, undefined, 'not marked as sent: the user sends it');
   assert.equal(messages.length, 4);
   const [card, intro, link, image] = messages as any[];
-  assert.deepEqual(intro, { type: 'text', text: 'ลิงก์ให้ลูกค้าเซ็นยืนยันใบเสนอราคา QT-2569-1 ส่งลิงก์ด้านล่างให้ลูกค้าได้เลยครับ' });
+  assert.deepEqual(intro, { type: 'text', text: 'ลิงก์ให้ลูกค้าเซ็นใบเสนอราคา QT-2569-1 ส่งต่อได้เลยครับ' });
   assert.deepEqual(link, { type: 'text', text: `https://line-confirm.example.test/q/${saved.approvalLink.code}` });
   assert.deepEqual(image, picture);
   assert.ok(!uris(card).some(uri => uri.startsWith('https://line.me/R/share')), 'no share button on the card');

@@ -110,8 +110,8 @@ const LINK_DOCUMENT_NAME: Record<string, string> = {
 export function documentLinkIntro(invoice: Pick<Invoice, 'documentType' | 'documentNo'>): string {
   const kind = documentLinkKind(invoice.documentType);
   const name = LINK_DOCUMENT_NAME[invoice.documentType] ?? 'เอกสาร';
-  const what = kind === 'sign' ? `ลิงก์ให้ลูกค้าเซ็นยืนยัน${name}` : kind === 'acknowledge' ? `ลิงก์ให้ลูกค้ากดรับทราบ${name}` : `ลิงก์ให้ลูกค้าเปิดดู${name}`;
-  return `${what} ${invoice.documentNo} ส่งลิงก์ด้านล่างให้ลูกค้าได้เลยครับ`;
+  // Shorter (owner, 2026-12-14: "ย่นข้อความให้มันสั้นลง ... เหมือนคุยกันตัวต่อตัว").
+  return kind === 'sign' ? `ลิงก์ให้ลูกค้าเซ็น${name} ${invoice.documentNo} ส่งต่อได้เลยครับ` : `ลิงก์${name} ${invoice.documentNo} ส่งต่อให้ลูกค้าได้เลยครับ`;
 }
 
 /**

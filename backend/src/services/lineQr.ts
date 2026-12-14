@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { appOrigin, sessionSecret } from '../config/env.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
-import { usesBankQr, bankQrProblem, maskedPromptPay, promptPayOf, promptPayPayload, promptPayProblem, type PromptPayTarget } from '../../../shared/promptPay.js';
+import { usesBankQr, bankQrProblem, promptPayOf, promptPayPayload, promptPayProblem } from '../../../shared/promptPay.js';
 import type { InvoiceProfile } from '../../../shared/types.js';
 import { documentIssuer } from './lineDocumentDraft.js';
 import { qrAmountText } from './qrPicture.js';
@@ -163,13 +163,7 @@ function notReady(profile: InvoiceProfile): string {
   return `ยังไม่ได้ตั้งค่า QR รับเงินครับ\n${SET_UP}`;
 }
 
-const payTo = (target: PromptPayTarget, profile: InvoiceProfile) => {
-  const who = profile.bankAccountName?.trim() || profile.name?.trim();
-  const where = target.kind === 'bank' ? `${profile.bankName.trim()} ${maskedPromptPay(target)}` : `พร้อมเพย์ ${maskedPromptPay(target)}`;
-  return who ? `${where} (${who})` : where;
-};
-
-/** The reply to "ขอ QR …": the QR picture and one short card of facts, or how to set it up. */
+/** The reply to "ขอ QR …": the QR picture and one short line, or how to set it up. */
 export async function lineQrMessages(profile: InvoiceProfile, ask: QrAsk | number | null): Promise<{ messages: LineMessage[]; text: string }> {
   const request: QrAsk = typeof ask === 'object' && ask !== null ? ask : { amount: ask };
   const amount = request.amount;
@@ -184,14 +178,9 @@ export async function lineQrMessages(profile: InvoiceProfile, ask: QrAsk | numbe
   }
   const url = `${appOrigin()}/api/qr-picture?t=${await sealQr(promptPayPayload(target, amount ?? undefined), amount)}`;
   // Facts as lines (owner's rule): one sentence, then one "label: value" line per fact.
-  const text = [
-    'QR รับเงินพร้อมแล้วครับ กดค้างที่รูปแล้วเลือกส่งต่อให้ลูกค้าได้เลย',
-    ...(request.job ? request.job.count > 1
-      ? [`ลูกค้า: ${request.job.client} (รวม ${request.job.count} งานที่ยังรอรับเงิน)`]
-      : [`งาน: ${request.job.name}`, ...(request.job.client ? [`ลูกค้า: ${request.job.client}`] : [])] : []),
-    `ยอด: ${amount !== null ? qrAmountText(amount) : 'ลูกค้าใส่เองในแอปธนาคาร'}`,
-    `เข้า: ${payTo(target, profile)}`,
-    'ก่อนส่งครั้งแรก ลองสแกนเองแล้วดูว่าชื่อผู้รับเป็นชื่อคุณนะครับ',
-  ].join('\n');
+  // One short line, like a person would send it (owner, 2026-12-14: "ย่นข้อความให้มันสั้นลง ... เหมือนคุยกันตัวต่อตัว").
+  const money = amount !== null ? `ยอด ${qrAmountText(amount)} ` : '';
+  const what = request.job ? request.job.count > 1 ? `QR ${request.job.client} รวม ${request.job.count} งาน ` : `QR งาน ${request.job.name} ` : 'QR ';
+  const text = amount !== null ? `${what}${money}ครับ ส่งต่อให้ลูกค้าได้เลย` : 'QR รับเงินครับ ลูกค้าใส่ยอดเองตอนสแกน ส่งต่อได้เลย';
   return { messages: [{ type: 'image', originalContentUrl: url, previewImageUrl: url }, { type: 'text', text }], text };
 }

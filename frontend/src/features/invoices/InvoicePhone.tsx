@@ -26,7 +26,7 @@ import { tr, T } from '../../i18n/tr';
 import { useMultiSelect } from '../../hooks/useMultiSelect';
 import { useLanguage } from '../../i18n/LanguageContext';
 import './docPhone.css';
-import { HintWords, promptPayHint, QrCheck, QrSourceSwitch } from './promptPayQr';
+import { HintWords, promptPayHint, PromptPayOnlyNote, QrCheck, QrSourceSwitch } from './promptPayQr';
 import { BANK_QR_ON, usesBankQr } from '../../../../shared/promptPay';
 import './qrCheck.css';
 
@@ -997,6 +997,7 @@ function IssuerScreen({ m, backLabel, onBack }: { m: InvoicePhoneModel; backLabe
         {usesBankQr(profile)
           ? <div className="dp-qr-hint"><PhonePromptPayHint issuer={profile} always /></div>
           : <Field label={tr("พร้อมเพย์")} htmlFor="dp-biz-promptpay"><input id="dp-biz-promptpay" type="text" inputMode="numeric" autoComplete="off" value={profile.promptPayId || ''} onChange={event => set('promptPayId', event.target.value)} placeholder={tr("เบอร์มือถือ หรือเลข 13 หลัก")} /><PhonePromptPayHint issuer={profile} /></Field>}
+        <PromptPayOnlyNote />
         <div className="dp-qr-check"><QrCheck phone issuer={profile} /></div>
       </div>
 

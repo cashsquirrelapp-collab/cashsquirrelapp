@@ -83,7 +83,7 @@ test('the link is the one the document keeps while unchanged, else a new one sta
   const keptLink = { code: 'AbCdEfGh2345', revision, expires: '2027-01-30T00:00:00.000Z' };
   const unchanged = fakeDatabase({ 'doc-1': { data: { ...kept, approvalLink: keptLink }, version: 4 } });
   const same = await ensureDocumentClientLink(OWNER, 'doc-1', { database: unchanged.database, now: NOW });
-  assert.deepEqual(same, { url: 'https://preview.example.test/q/AbCdEfGh2345', intro: 'ลิงก์ให้ลูกค้าเซ็นยืนยันใบเสนอราคา QT-2569-007 ส่งลิงก์ด้านล่างให้ลูกค้าได้เลยครับ',
+  assert.deepEqual(same, { url: 'https://preview.example.test/q/AbCdEfGh2345', intro: 'ลิงก์ให้ลูกค้าเซ็นใบเสนอราคา QT-2569-007 ส่งต่อได้เลยครับ',
     kind: 'sign', documentNo: 'QT-2569-007', client: 'บริษัท ตัวอย่าง จำกัด' });
   assert.equal(unchanged.writes.length, 0, 'nothing is written when the link still works');
 
@@ -111,7 +111,7 @@ test('the link is the one the document keeps while unchanged, else a new one sta
 });
 
 test('LINE: the document named gets its link with no model; several and none named is left to เลขา', async () => {
-  const reply = { url: 'https://preview.example.test/q/AbCdEfGh2345', intro: 'ลิงก์ให้ลูกค้าเซ็นยืนยันใบเสนอราคา QT-2569-007 ส่งลิงก์ด้านล่างให้ลูกค้าได้เลยครับ', kind: 'sign' as const, documentNo: 'QT-2569-007', client: 'บริษัท ตัวอย่าง จำกัด' };
+  const reply = { url: 'https://preview.example.test/q/AbCdEfGh2345', intro: 'ลิงก์ให้ลูกค้าเซ็นใบเสนอราคา QT-2569-007 ส่งต่อได้เลยครับ', kind: 'sign' as const, documentNo: 'QT-2569-007', client: 'บริษัท ตัวอย่าง จำกัด' };
   const summary = (id: string) => ({ id, documentType: 'quotation' as const, documentNo: id, createdDate: '2026-12-08', clientName: 'บริษัท ตัวอย่าง จำกัด' });
   const ensured: string[] = [];
   const ensure = async (_owner: string, id: string) => { ensured.push(id); return reply; };
@@ -153,7 +153,7 @@ test('เลขา: search_documents client_link makes the link of the first mat
   const asked: string[] = [];
   const execute = createToolbox({ user, ...memoryStores(), channel: 'line', clientLink: async id => {
     asked.push(id);
-    return { url: 'https://preview.example.test/q/AbCdEfGh2345', intro: 'ลิงก์ให้ลูกค้าเซ็นยืนยันใบเสนอราคา QT-2569-009 ส่งลิงก์ด้านล่างให้ลูกค้าได้เลยครับ', kind: 'sign', documentNo: 'QT-2569-009', client: 'บริษัท ตัวอย่าง จำกัด' };
+    return { url: 'https://preview.example.test/q/AbCdEfGh2345', intro: 'ลิงก์ให้ลูกค้าเซ็นใบเสนอราคา QT-2569-009 ส่งต่อได้เลยครับ', kind: 'sign', documentNo: 'QT-2569-009', client: 'บริษัท ตัวอย่าง จำกัด' };
   } });
   const outcome = await execute({ id: 'd', name: 'search_documents', args: { type: 'quotation', client_link: true } });
   assert.deepEqual(asked, ['new']);

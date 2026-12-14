@@ -704,7 +704,7 @@ export function createToolbox(context: ToolContext) {
           const card: AssistantCard = { kind: 'client_link', url: made.url, intro: made.intro, linkKind: made.kind, docType: LABEL[linked.documentType], number, client,
             amount: baht(totalOf(linked)), path: `/invoice?${new URLSearchParams({ type: tab, document: linked.id })}` };
           return { result: { ...result, cards_shown: 1, client_link: { document_id: linked.id, number, client, shown: true },
-            note: `The client link of ${number} (${client}) is shown under your answer with the document. Never write the link yourself. Say in one short line which document it is for${several ? ', and that the user can name another number or client if it is not this one' : ''}.` }, card } as ToolOutcome;
+            note: `The client link of ${number} (${client}) is shown under your answer with the document. Never write the link yourself. The link message already names the document and client, so reply with one short casual sentence only (e.g. "ได้เลยครับ"), no amounts, no explaining what the client will see${several ? ', and say in a few words that the user can name another number or client if it is not this one' : ''}.` }, card } as ToolOutcome;
         }
         // One card per document; the gateway shows all cards from a request, so hand back the first and keep the rest on the result.
         return { result, ...(cards[0] ? { card: cards[0] } : {}), ...(cards.length > 1 ? { extraCards: cards.slice(1) } : {}) } as ToolOutcome;

@@ -147,7 +147,7 @@ test('the reply: the picture and facts as lines, or how to set it up', async () 
   assert.equal(picture.type, 'image');
   assert.match(picture.originalContentUrl, /^https:\/\/preview\.example\.test\/api\/qr-picture\?t=[A-Za-z0-9_-]+$/);
   assert.equal(picture.previewImageUrl, picture.originalContentUrl);
-  assert.equal(facts.text, ['QR รับเงินพร้อมแล้วครับ กดค้างที่รูปแล้วเลือกส่งต่อให้ลูกค้าได้เลย', 'ยอด: ฿5,000', 'เข้า: พร้อมเพย์ 081-xxx-5678 (นายตัวอย่าง ใจดี)', 'ก่อนส่งครั้งแรก ลองสแกนเองแล้วดูว่าชื่อผู้รับเป็นชื่อคุณนะครับ'].join('\n'));
+  assert.equal(facts.text, 'QR ยอด ฿5,000 ครับ ส่งต่อให้ลูกค้าได้เลย', 'one short line, like a person'); 
   assert.deepEqual(await openQr(new URL(picture.originalContentUrl).searchParams.get('t')), { payload: promptPayPayload(readPromptPay('0812345678')!, 5000), amount: 5000 });
   const bankOnly = await lineQrMessages(profile({ ...KBANK, qrSource: 'bank' }), 300);
   assert.match((bankOnly.messages[0] as any).text, /^ยังไม่ได้ตั้งค่า QR รับเงินครับ\nไปที่ ตั้งค่า > โปรไฟล์ธุรกิจ > พร้อมเพย์สำหรับ QR รับเงิน/);
@@ -157,7 +157,7 @@ test('the reply: the picture and facts as lines, or how to set it up', async () 
   const wrong = await lineQrMessages(profile({ promptPayId: '0212345678' }), 300);
   assert.match((wrong.messages[0] as any).text, /เลขพร้อมเพย์ที่บันทึกไว้ไม่ถูกต้อง/);
   const forJob = await lineQrMessages(profile({ promptPayId: '0812345678' }), { amount: 1500, job: { name: 'ORN Thngthai', client: 'ปล่อยจอย โปรดักชั่น', count: 1 } });
-  assert.match((forJob.messages[1] as any).text, /\nงาน: ORN Thngthai\nลูกค้า: ปล่อยจอย โปรดักชั่น\nยอด: ฿1,500\n/);
+  assert.match((forJob.messages[1] as any).text, /^QR งาน ORN Thngthai ยอด ฿1,500 ครับ ส่งต่อให้ลูกค้าได้เลย$/);
   const missing = await lineQrMessages(profile({ promptPayId: '0812345678' }), { amount: null, missing: 'ถ่ายแบบคุณบี' });
   assert.match((missing.messages[0] as any).text, /^ยังหางาน “ถ่ายแบบคุณบี” ไม่เจอครับ/);
   const big = await lineQrMessages(profile({ promptPayId: '0812345678' }), 20_000_000);
@@ -179,7 +179,7 @@ test('in the LINE routing: before the AI, with no model and the profile read on 
   assert.deepEqual(calls, [`profile:${user.user_id}`]);
   const messages = Array.isArray(reply) ? reply : reply.messages ?? [reply];
   assert.equal(messages[0].type, 'image');
-  assert.match(messages[1].text, /ยอด: ฿5,000\nเข้า: พร้อมเพย์ 081-xxx-5678/);
+  assert.match(messages[1].text, /^QR ยอด ฿5,000 ครับ/);
   const question: string[] = [];
   await handleAssistantMessage('Uline', 'QR ใช้ยังไง', 'op-qr-2', { ...deps, async loadQrProfile() { question.push('profile'); return profile(); }, async assistantAnswer() { question.push('ai'); return { messages: [{ type: 'text', text: 'ai' }], text: 'ai' }; } });
   assert.deepEqual(question, ['ai']);
@@ -188,5 +188,5 @@ test('in the LINE routing: before the AI, with no model and the profile read on 
   const sent = Array.isArray(forJob) ? forJob : forJob.messages ?? [forJob];
   assert.deepEqual(owner, [], 'no AI, no invoice link');
   assert.equal(sent[0].type, 'image');
-  assert.match(sent[1].text, /งาน: ORN Thngthai\nลูกค้า: ปล่อยจอย โปรดักชั่น\nยอด: ฿1,500/);
+  assert.match(sent[1].text, /^QR งาน ORN Thngthai ยอด ฿1,500 ครับ/);
 });

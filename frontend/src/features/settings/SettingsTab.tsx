@@ -43,7 +43,7 @@ import { MobilePageHero } from '../mobile/MobilePageHero';
 import { IconClose, IconCheck } from '../../components/ui/icons';
 import type { PublicProfile } from '../../../../shared/groups';
 import { BrandImageField } from '../invoices/InvoiceTab';
-import { PromptPayHintText, QrCheck, QrSourceSwitch } from '../invoices/promptPayQr';
+import { PromptPayHintText, PromptPayOnlyNote, QrCheck, QrSourceSwitch } from '../invoices/promptPayQr';
 import { BANK_QR_ON, usesBankQr } from '../../../../shared/promptPay';
 import '../invoices/qrCheck.css';
 import { DocumentPreview, DEFAULT_LOGO_HEIGHT, MIN_LOGO_HEIGHT, MAX_LOGO_HEIGHT } from '../invoices/DocumentA4';
@@ -1031,6 +1031,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                       <input id="biz-promptpay" type="text" inputMode="numeric" autoComplete="off" value={issuerProfile.promptPayId || ''} onChange={(e) => setIssuerProfile({ ...issuerProfile, promptPayId: e.target.value })} placeholder={tr("เบอร์มือถือ หรือเลข 13 หลัก")} className={`${uiInput} font-mono sm:max-w-[320px]`} />
                     </Field>
                   )}
+                  <PromptPayOnlyNote />
                 </div>
                 <QrCheck issuer={issuerProfile} />
               </div>
