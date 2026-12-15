@@ -7,7 +7,7 @@ import { deleteVaultFiles } from '../services/vault.js';
 import { VAULT_DELETE_MAX } from '../../../shared/vault.js';
 import { isTalkMode, TALK_MODES } from '../../../shared/talkStyle.js';
 import { notifyBillingIssues } from '../services/ownerAlerts.js';
-import { ATTACHMENT_MAX_BASE64, ATTACHMENT_TYPES, MAX_FILES, TEXT_ATTACHMENT_MAX_BASE64, checkAttachments, checkHistoryFiles, storedAttachment } from '../ai/attachment.js';
+import { ATTACHMENT_MAX_BASE64, ATTACHMENT_TYPES, FILE_READS_PER_10_MIN, MAX_FILES, TEXT_ATTACHMENT_MAX_BASE64, checkAttachments, checkHistoryFiles, storedAttachment } from '../ai/attachment.js';
 import { aiConfig, aiConfigFor } from '../ai/config.js';
 import { buildLineInbox, inboxReply } from '../ai/lineInbox.js';
 import { accountSnapshot } from '../repositories/accounts.js';
@@ -302,7 +302,7 @@ export default withGuard(async (req, res) => {
   await rateLimit(MESSAGE_RATE.scope, user.id, MESSAGE_RATE.limit, MESSAGE_RATE.seconds);
   const attachments = checkAttachments(body.attachments?.length ? body.attachments : body.attachment ? [body.attachment] : []);
   // Counted per file: 25 files in 10 minutes (five messages of five), as one file a message had 10.
-  for (let file = 0; file < attachments.length; file += 1) await rateLimit('assistant-file', user.id, 25, 600);
+  for (let file = 0; file < attachments.length; file += 1) await rateLimit('assistant-file', user.id, FILE_READS_PER_10_MIN, 600);
   const earlierFiles = checkHistoryFiles(body.history ?? [], attachments);
   // The app's LINE room (owner, 2026-12-15: LINE and the app are one room): เลขา reads LINE's own memory, the same one LINE
   // reads, instead of what the page shows; what is said here is added to it below, so LINE knows it too.

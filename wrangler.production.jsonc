@@ -35,6 +35,9 @@
     "NODE_ENV": "production",
     // Change to https://<domain> at cutover; until then the workers.dev address.
     "APP_URL": "https://krarok.com",
+    // Outside calls Cloudflare allows one run (backend/src/security/callCount.ts callLimit): 50 on Workers Free. Raise it
+    // only once the account is on Workers Paid, or messages stop being answered.
+    "WORKERS_CALL_LIMIT": "50",
     // Also answered on (same-origin check and returns to the customer's own address, backend/src/config/env.ts).
     "APP_EXTRA_ORIGINS": "https://kraroktunngern.cashsquirrelapp.workers.dev",
     "SUPABASE_URL": "https://rcllghixkclvkxhvttaw.supabase.co",

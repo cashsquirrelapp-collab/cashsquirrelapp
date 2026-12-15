@@ -2,7 +2,7 @@ import { GOALS, OCCUPATIONS, RECORD_PLACES, UNRELEASED_GOALS, WORK_TYPES, onboar
 import { validateChanges } from '../../../shared/validation.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { patchPrivate } from '../repositories/accounts.js';
-import { callsSoFar } from '../security/callCount.js';
+import { callStop, callsSoFar } from '../security/callCount.js';
 import { loadGoogle } from '../repositories/google.js';
 import type { LineMessage } from './line.js';
 import { LINE_CARD_COLORS as C, lineCard } from './lineCards.js';
@@ -169,9 +169,10 @@ export function savedAtOnce(reply: readonly LineMessage[]): boolean {
 
 // A question after a save costs about four outside calls (who, the welcome record, the kept dates, the new date). The
 // server stops a message at 50 (Workers Free); a save that has already used many is answered without the question.
-const QUESTION_CALL_ROOM = 42;
+// 42 on Workers Free (security/callCount.ts callLimit); higher once the plan allows more.
+const QUESTION_CALL_ROOM = 8;
 export function roomForQuestion(calls: number | null = callsSoFar()): boolean {
-  return calls === null || calls <= QUESTION_CALL_ROOM;
+  return calls === null || calls <= callStop(QUESTION_CALL_ROOM);
 }
 
 /** Whether a LINE command saved something (ยืนยัน on one card, บันทึกทั้งหมด on a set) and its answer says it worked. */

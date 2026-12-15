@@ -9,7 +9,8 @@ globalThis.fetch = (async () => new Response('{}', { status: 200 })) as typeof f
 
 test('near the outside-call limit, an answer is not tried again', async () => {
   const { countCalls, callsSoFar } = await import('../backend/src/security/callCount');
-  const { memoryStores, runAssistant, CALL_STOP } = await import('../backend/src/ai/gateway');
+  const { memoryStores, runAssistant, callStopAt } = await import('../backend/src/ai/gateway');
+  const CALL_STOP = callStopAt();
   const { aiConfig } = await import('../backend/src/ai/config');
   const { emptyUsage } = await import('../backend/src/ai/types');
   const runs = async (used: number) => {
@@ -33,4 +34,26 @@ test('near the outside-call limit, an answer is not tried again', async () => {
   };
   assert.equal(await runs(0), 2, 'room left: the answer that claims a save is tried once more');
   assert.equal(await runs(CALL_STOP), 1, 'near the limit: answered as it is');
+});
+
+test('the stops follow the plan: 50 calls on Workers Free; a higher WORKERS_CALL_LIMIT moves every stop with the same room', async () => {
+  const kept = process.env.WORKERS_CALL_LIMIT;
+  const { callLimit, callStop } = await import('../backend/src/security/callCount');
+  const { callStopAt } = await import('../backend/src/ai/gateway');
+  const { roomCallLimit } = await import('../backend/src/handlers/line-webhook');
+  const { roomForQuestion } = await import('../backend/src/services/lineNudges');
+  try {
+    for (const unset of [undefined, '', 'abc', '20']) {
+      if (unset === undefined) delete process.env.WORKERS_CALL_LIMIT; else process.env.WORKERS_CALL_LIMIT = unset;
+      assert.equal(callLimit(), 50, `"${unset}" keeps Workers Free's 50`);
+    }
+    assert.deepEqual([callStopAt(), roomCallLimit(), roomForQuestion(42), roomForQuestion(43)], [34, 44, true, false]);
+    process.env.WORKERS_CALL_LIMIT = '1000';
+    assert.equal(callLimit(), 1000);
+    assert.deepEqual([callStopAt(), roomCallLimit(), callStop(18), roomForQuestion(500)], [984, 994, 982, true]);
+    process.env.WORKERS_CALL_LIMIT = '99999999';
+    assert.equal(callLimit(), 10_000, 'never past what Workers Paid allows');
+  } finally {
+    if (kept === undefined) delete process.env.WORKERS_CALL_LIMIT; else process.env.WORKERS_CALL_LIMIT = kept;
+  }
 });

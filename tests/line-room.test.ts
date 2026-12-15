@@ -4,7 +4,7 @@ import type { LineMessage } from '../backend/src/services/line';
 import { flexRoomCard, noteRoomAnswer, noteRoomSent, noteRoomUser, roomAnswerTurns, roomExchange, roomUserTurn, withLineRoom } from '../backend/src/services/lineRoom';
 import { CHAT_HISTORY_MAX_TURNS, MEMORY_FRESH_MS, lineMemoryTurns, withExchange } from '../backend/src/services/lineAssistant';
 import { CONTINUE_FRESH_MS, recentTurns } from '../backend/src/ai/routingPolicy';
-import { keepInRoom, ROOM_CALL_LIMIT, type LineEvent } from '../backend/src/handlers/line-webhook';
+import { keepInRoom, roomCallLimit, type LineEvent } from '../backend/src/handlers/line-webhook';
 
 // LINE and the app's เลขา chat as one room (owner, 2026-12-15: "แบบ Boba ทั้งหมด"). Synthetic text only.
 
@@ -93,11 +93,11 @@ test('the webhook keeps an answered exchange in the linked account\'s room, afte
   await keepInRoom(event({ type: 'user', userId: 'U-synthetic' }), answered(), { find: (async () => null) as never, append: append as never, calls: () => 10 });
   await keepInRoom(event({ type: 'group', groupId: 'G-synthetic', userId: 'U-synthetic' } as never), { ...answered(), userId: 'account-a' }, { append: append as never, calls: () => 10 });
   await keepInRoom(event({ type: 'user', userId: 'U-synthetic' }), { sent: [], answers: [], userId: 'account-a' }, { append: append as never, calls: () => 10 });
-  await keepInRoom(event({ type: 'user', userId: 'U-synthetic' }), { ...answered(), userId: 'account-a' }, { append: append as never, calls: () => ROOM_CALL_LIMIT + 1 });
+  await keepInRoom(event({ type: 'user', userId: 'U-synthetic' }), { ...answered(), userId: 'account-a' }, { append: append as never, calls: () => roomCallLimit() + 1 });
   assert.equal(kept.length, before);
   // A failure to keep it is swallowed: the person already has their answer.
   await keepInRoom(event({ type: 'user', userId: 'U-synthetic' }), { ...answered(), userId: 'account-a' }, { append: (async () => { throw new Error('database down'); }) as never, calls: () => 10 });
-  assert.ok(ROOM_CALL_LIMIT + 3 < 50, 'keeping it (up to 3 calls) stays inside the 50 calls a LINE message may use');
+  assert.ok(roomCallLimit() + 3 < 50, 'keeping it (up to 3 calls) stays inside the 50 calls a LINE message may use');
 });
 
 test('เลขา in LINE remembers the last 10 exchanges with no expiry, and says when an old one was said', () => {

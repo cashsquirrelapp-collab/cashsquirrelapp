@@ -59,6 +59,9 @@ const textBytes = (files: { mimeType: string; data: string }[]) => files.filter(
 // Several files in one message (owner, 2026-10-31: "เอาเลยไม่เกิน 5 ภาพ ละไฟล์ล่ะ"): pictures and PDFs, at most 5, each
 // within 4 MB and 8 MB together, so the request and the model call stay well inside the server's memory.
 export const MAX_FILES = 5;
+/** Files เลขา reads for one account in ten minutes (the 'assistant-file' limit): 30 receipts sent together fit
+ *  (owner, 2026-12-16); it only guards the reading cost against a runaway sender. */
+export const FILE_READS_PER_10_MIN = 40;
 export const ATTACHMENTS_MAX_BYTES = 8 * 1024 * 1024;
 const ATTACHMENTS_MAX_BASE64 = Math.ceil(ATTACHMENTS_MAX_BYTES / 3) * 4;
 

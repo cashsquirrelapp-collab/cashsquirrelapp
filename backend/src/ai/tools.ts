@@ -2,7 +2,7 @@ import { spokenWeekdayDate } from '../../../shared/spokenWeekday.js';
 import { finishedStageQuietly } from '../../../shared/jobStage.js';
 import { looselyIncludes } from '../../../shared/looseName.js';
 import { OTHER_INCOME_TYPE } from '../../../shared/jobTypes.js';
-import { callsSoFar } from '../security/callCount.js';
+import { callStop, callsSoFar } from '../security/callCount.js';
 import { listedRecordCall, LISTED_RECORDS_MAX } from './batchEntries.js';
 import { clientStandings, collectionDraft } from './collections.js';
 import { weekPlan, weekPlanFacts } from './weekPlan.js';
@@ -294,8 +294,9 @@ const fail = (message: string): ToolOutcome => ({ result: { ok: false, error: me
 /** Payments one propose_record_payments call prepares at most (the rest in the next answer). */
 const BULK_PAYMENTS = 50;
 /** A store that writes one card a call: propose_add_records prepares no card past this many outside calls in the run
- *  (the answer still needs a few; gateway CALL_STOP is 34). */
-const LISTED_CALL_STOP = 32;
+ *  (the answer still needs a few; the gateway stops at 34 on Workers Free). */
+/** 32 on Workers Free (security/callCount.ts callLimit). */
+const LISTED_CALL_ROOM = 18;
 
 // Fields a confirmation card lets the user change before confirming, per proposal tool (owner, 2026-10-24).
 // A quotation or invoice card edits both document parties, up to five lines, VAT, withholding and the date.
@@ -1092,7 +1093,7 @@ export function createToolbox(context: ToolContext) {
         if (!listed.length) return fail('ต้องระบุรายการที่จะบันทึก');
         // The cards are written together in one outside call when the store can; one call a card otherwise, and then only
         // as many as the run still has room for (Workers Free: 50 outside calls). What does not fit is reported as remaining.
-        const room = store.saveMany ? LISTED_RECORDS_MAX : Math.max(0, LISTED_CALL_STOP - (callsSoFar() ?? 0));
+        const room = store.saveMany ? LISTED_RECORDS_MAX : Math.max(0, callStop(LISTED_CALL_ROOM) - (callsSoFar() ?? 0));
         const batch = listed.slice(0, Math.min(LISTED_RECORDS_MAX, room));
         const remaining = listed.length - batch.length;
         const today = todayBangkok(context.now ?? new Date());

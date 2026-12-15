@@ -1,4 +1,4 @@
-import { callsSoFar } from '../security/callCount.js';
+import { callStop, callsSoFar } from '../security/callCount.js';
 import type { CertRead } from './wht50Match.js';
 import { AI_BRAIN, FULL_FOR_RECORDS, type BrainTier } from '../../../shared/aiBrain.js';
 import { randomUUID } from 'node:crypto';
@@ -237,8 +237,10 @@ export const claimsQr = (text: string) => CLAIMS_QR.test(text.normalize('NFC'));
 /** Workers Free cuts a run off at 50 outside calls, and then nothing is sent at all (owner, 2026-12-13: "พอใช้น้องเยอะๆ ...
  *  เงียบหรือหายไปเลย"). Past this many, no further model round or second attempt starts: what is ready is answered, and
  *  the save, the sheet hand-off and LINE's reply still have room. Outside counted work (tests, Node) it never stops. */
-export const CALL_STOP = 34;
-const nearCallLimit = () => (callsSoFar() ?? 0) >= CALL_STOP;
+export const CALL_STOP_ROOM = 16;
+/** 34 on Workers Free (security/callCount.ts callLimit). */
+export const callStopAt = () => callStop(CALL_STOP_ROOM);
+const nearCallLimit = () => (callsSoFar() ?? 0) >= callStopAt();
 /** Told to the action model when its answer said a card was ready or something saved, and no tool ran. */
 export const NO_CARD_YET = 'SYSTEM CHECK: your last draft told the user a card was ready or something was saved or set, but no tool was called, so nothing exists and the user sees no card. Earlier assistant lines in the history that say a card is ready are wrong in the same way. Call the right propose_ tool now in this turn (a day with no pay is propose_add_appointment; a job with pay is propose_add_job), then answer in one short line. Never say a card exists unless a tool made it in this answer. A payment QR said to be sent needs payment_qr called in this answer.';
 

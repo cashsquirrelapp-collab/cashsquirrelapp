@@ -21,6 +21,18 @@ function readOnceKey(input: unknown, init?: { method?: string }): string | null 
   } catch { return null; }
 }
 const counting = new AsyncLocalStorage<Count>();
+/**
+ * The outside calls Cloudflare allows one run (owner, 2026-12-16: "ห้ามอ่านแล้วไม่ตอบ", paying for Workers Paid): 50 on
+ * Workers Free. Set WORKERS_CALL_LIMIT (wrangler vars) once the plan allows more; every stop below the limit (the model's
+ * rounds, a listed paste, the follow-up question, the LINE room) moves with it, keeping the same room for the reply.
+ */
+export const FREE_CALL_LIMIT = 50;
+export function callLimit(): number {
+  const set = Number(process.env.WORKERS_CALL_LIMIT);
+  return Number.isFinite(set) && set >= FREE_CALL_LIMIT ? Math.min(Math.floor(set), 10_000) : FREE_CALL_LIMIT;
+}
+/** The calls a run may reach before it stops starting more, leaving `room` for what must still go out. */
+export const callStop = (room: number): number => callLimit() - room;
 /** Outside calls this piece of work has made so far; null outside counted work. */
 export const callsSoFar = (): number | null => counting.getStore()?.total ?? null;
 let installed = false;

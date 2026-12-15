@@ -8,7 +8,7 @@ import { LINE_PENDING, VAULT_KIND_LABEL, VAULT_MAX_BYTES, sniffVaultMime, type V
 import { PLAN_LIMITS } from '../../../shared/plans.js';
 import { lineSignupOn } from './lineFirst.js';
 import { buildConnectFirst } from './lineLinkCards.js';
-import { ATTACHMENT_MAX_BYTES, MAX_FILES, checkAttachment, checkAttachments } from '../ai/attachment.js';
+import { ATTACHMENT_MAX_BYTES, FILE_READS_PER_10_MIN, MAX_FILES, checkAttachment, checkAttachments } from '../ai/attachment.js';
 import type { AssistantCard, ChatFile } from '../ai/types.js';
 import type { SavedSlip } from '../ai/lineSlipSave.js';
 import type { LineAnswer } from '../ai/lineBridge.js';
@@ -224,7 +224,7 @@ async function withGoogleTap(messages: LineMessage[], user: UserRow, event: Line
  */
 async function askAboutText(user: UserRow, name: string, text: string, request: string, deps: LineFileDeps, words: { none: string; failed: string; log: string }): Promise<LineMessage[]> {
   try {
-    await (deps.rateLimit ?? rateLimit)('assistant-file', user.user_id, 25, 600);
+    await (deps.rateLimit ?? rateLimit)('assistant-file', user.user_id, FILE_READS_PER_10_MIN, 600);
     const file = checkAttachment({ name, mimeType: 'text/plain', data: Buffer.from(text, 'utf8').toString('base64') });
     const answer = deps.answer ?? (async (account, said, history, files) => (await import('../ai/lineBridge.js')).lineAssistantAnswer(account, said, history, {}, files));
     const answered = await answer(user, request, lineMemoryTurns(user.notif_settings), [file]);
@@ -336,7 +336,7 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
   if (!mime) return [keep];
   if (bytes.length > ATTACHMENT_MAX_BYTES) return [{ type: 'text', text: 'ไฟล์ใหญ่เกิน 4 MB เลขาอ่านให้ไม่ได้ครับ' }, keep];
   try {
-    await (deps.rateLimit ?? rateLimit)('assistant-file', access.user.user_id, 25, 600);
+    await (deps.rateLimit ?? rateLimit)('assistant-file', access.user.user_id, FILE_READS_PER_10_MIN, 600);
     const file = checkAttachment({ name: saved.fileName, mimeType: mime, data: bytes.toString('base64') });
     const answer = deps.answer ?? (async (user, text, history, files) => (await import('../ai/lineBridge.js')).lineAssistantAnswer(user, text, history, {}, files, { slipFast: true, limited: true }));
     const answered = await answer(access.user, LINE_FILE_REQUEST, lineMemoryTurns(access.user.notif_settings), [file]);
@@ -516,7 +516,7 @@ async function readImageSet(user: UserRow, groupId: string, index: number, bytes
   }
   if (!files.length) return [{ type: 'text', text: `${notes}\nแต่เลขาอ่านรูปเหล่านี้ให้ไม่ได้` }];
   try {
-    for (let at = 0; at < files.length; at += 1) await (deps.rateLimit ?? rateLimit)('assistant-file', user.user_id, 25, 600);
+    for (let at = 0; at < files.length; at += 1) await (deps.rateLimit ?? rateLimit)('assistant-file', user.user_id, FILE_READS_PER_10_MIN, 600);
     const checked = checkAttachments(files);
     // Each slip of the set is read the short way (owner, 2026-12-08: a client's slip finds its job in LINE too); a set the
     // short read does not take (not slips, a PDF, a read that fails) goes to เลขา with the request below, as before.

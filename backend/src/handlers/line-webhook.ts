@@ -16,7 +16,7 @@ import { toneLineMessages } from '../services/lineTone.js';
 import { decodeLineDraftAction } from '../services/lineDraftReview.js';
 import { QUESTION_DATE_DATA } from '../services/lineJobQuestions.js';
 import { decodeLineDocumentAction } from '../services/lineDocumentDraft.js';
-import { callsSoFar, countCalls } from '../security/callCount.js';
+import { callStop, callsSoFar, countCalls } from '../security/callCount.js';
 import { decodeVaultAction, handleLineFileMessage, handleLineVaultAction } from '../services/lineVaultChat.js';
 import { forgetLineMenu, lineMenuDeps, syncLineMenuFor } from '../services/lineRichMenus.js';
 import { decodeDueAction } from '../services/lineDuePayments.js';
@@ -114,6 +114,27 @@ export function lineEventCommand(event: LineEvent): string | null {
   if (event.message?.type === 'text') return (event.message.text || '').slice(0, 5000);
   if (event.message?.type === 'image' || event.message?.type === 'file') return 'ส่งเอกสาร';
   return null;
+}
+
+/** Messages one LINE chat may send a minute: 30 receipts sent together, and a few words around them. */
+export const LINE_MESSAGES_A_MINUTE = 45;
+export const ANSWER_FAILED_TEXT = 'ขออภัยครับ เลขาตอบข้อความนี้ไม่สำเร็จ กรุณาส่งใหม่อีกครั้งนะครับ';
+
+/**
+ * The one line sent when a message that was ours failed before anything went back: by reply, or, when the reply is
+ * refused (its token used up or expired), as a push. Never throws.
+ */
+export async function answerFailed(accessToken: string, replyToken: string, lineUserId: string,
+  deps: { reply?: typeof reply; push?: (lineUserId: string, text: string) => Promise<boolean> } = {}): Promise<'reply' | 'push' | 'none'> {
+  const text: LineMessage = { type: 'text', text: ANSWER_FAILED_TEXT };
+  try { await (deps.reply ?? reply)(accessToken, replyToken, [text]); return 'reply'; }
+  catch { /* pushed instead */ }
+  try {
+    const push = deps.push ?? (async (id: string, words: string) => (await import('../services/line.js')).sendLineMessage(id, words));
+    if (await push(lineUserId, ANSWER_FAILED_TEXT)) return 'push';
+  } catch { /* nothing more can be sent */ }
+  console.error('line-webhook: the failure line could not be sent either');
+  return 'none';
 }
 
 async function reply(accessToken: string, replyToken: string, messages: LineMessage[]): Promise<void> {
@@ -252,7 +273,7 @@ async function answerOtherMessage(event: LineEvent, accessToken: string): Promis
   if (event.type !== 'message' || event.source?.type !== 'user' || !lineUserId || !event.replyToken || !stagingLineAllowed(lineUserId)) return;
   if (await findUserByLineId(lineUserId)) return;
   if (!(await claimOnce(event.webhookEventId))) return;
-  await rateLimit('line-message', lineUserId, 30, 60);
+  await rateLimit('line-message', lineUserId, LINE_MESSAGES_A_MINUTE, 60);
   await reply(accessToken, event.replyToken, connectFirstFor(null));
   await markDone(event.webhookEventId!);
 }
@@ -280,8 +301,10 @@ export async function welcomeAfterLink(lineUserId: string, deps: { findUserByLin
   return buildLineWelcome({ pro, sheets, quickReply: pro ? deps.getQuickReply() : undefined });
 }
 
-/** The calls one LINE message may have used and still keep its exchange in the app's LINE room (the server allows 50). */
-export const ROOM_CALL_LIMIT = 44;
+/** The calls one LINE message may have used and still keep its exchange in the app's LINE room: 44 on Workers Free
+ *  (security/callCount.ts callLimit), so keeping it (up to 3 calls) stays inside the limit. */
+export const ROOM_CALL_ROOM = 6;
+export const roomCallLimit = () => callStop(ROOM_CALL_ROOM);
 
 /**
  * The exchange kept in the account's LINE room in the app (owner, 2026-12-15, services/lineRoom.ts): after the answer,
@@ -293,7 +316,7 @@ export async function keepInRoom(event: LineEvent, note: RoomNote, deps: { find?
   const turns = roomExchange(event, note);
   if (!turns.length) return;
   const used = (deps.calls ?? callsSoFar)();
-  if (used !== null && used > ROOM_CALL_LIMIT) { console.warn('line-room: not kept, the message used its calls', { used }); return; }
+  if (used !== null && used > roomCallLimit()) { console.warn('line-room: not kept, the message used its calls', { used }); return; }
   try {
     const userId = note.userId ?? (await (deps.find ?? findUserByLineId)(lineUserId))?.user_id;
     if (userId) await (deps.append ?? appendRoomTurns)(userId, turns);
@@ -333,6 +356,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           ? import('../services/lineReengage.js').then(module => module.stampLineSeen(event.source?.userId)).catch(() => undefined) : undefined;
         // One row per message, tap, follow or unfollow for the admin's LINE view (services/lineActivity.ts), beside the answer.
         const counted = import('../services/lineActivity.js').then(module => module.recordLineEvent(event)).catch(() => undefined);
+        // Never read and left unanswered (owner, 2026-12-16: "ห้ามอ่านแล้วไม่ตอบต้องตอบได้"): once this message is ours, a
+        // failure anywhere after still gets one line back (answerFailed).
+        const answering = { claimed: false, sent: false };
         try {
         // A new friend: what Krarok is and how to connect, once per follow; someone already linked gets nothing extra.
         if (event.type === 'follow') { await answerFollow(event, accessToken); return; }
@@ -353,16 +379,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (claim.error) throw claim.error;
         if (claim.data === 'done') return;
         if (claim.data !== 'claimed') throw new Error('LINE event is still processing');
+        answering.claimed = true;
         // This message is ours to answer: the typing dots go up now, while the rest is read and worked out. Every reply
         // waits for them first, so they can never land after the answer and linger.
         const startedAt = Date.now();
         const typing = showTyping(accessToken, lineUserId);
-        const send = async (messages: LineMessage[]) => { await typing; await reply(accessToken, event.replyToken!, messages); noteRoomSent(messages); };
-        await rateLimit('line-message', lineUserId, 30, 60);
+        const send = async (messages: LineMessage[]) => { await typing; await reply(accessToken, event.replyToken!, messages); answering.sent = true; noteRoomSent(messages); };
         const complete = async () => {
           const result = await supabaseAdmin.from('cashflow_webhook_events').update({ status: 'done' }).eq('key', event.webhookEventId!);
           if (result.error) throw result.error;
         };
+        // Many at once (30 receipts sent together, owner 2026-12-16) stay inside it; past it, one line says to wait.
+        try { await rateLimit('line-message', lineUserId, LINE_MESSAGES_A_MINUTE, 60); }
+        catch (error) {
+          if ((error as { status?: number }).status !== 429) throw error;
+          await send([{ type: 'text', text: 'ส่งข้อความเข้ามาถี่เกินไปครับ รอสักครู่แล้วส่งใหม่อีกครั้งนะครับ' }]);
+          await complete();
+          return;
+        }
 
         // Already-linked accounts go through the AI assistant (add job / query / report).
         // handleAssistantMessage returns null when this LINE user isn't linked to anything
@@ -492,6 +526,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           ? [{ type: 'text', text: 'ไม่พบรหัสเชื่อมต่อที่ตรงกันครับ ไปที่หน้าตั้งค่าในแอป Krarok > เชื่อมต่อ LINE เพื่อรับรหัสใหม่ แล้วส่งรหัสนั้นมาที่นี่ครับ' }]
           : connectFirstFor(messageText));
         await complete();
+        } catch (error) {
+          if (answering.claimed && !answering.sent && event.replyToken && event.source?.userId) {
+            await answerFailed(accessToken, event.replyToken, event.source.userId);
+          }
+          throw error;
         } finally { await Promise.all([seen, counted, keepInRoom(event, note)]); }
       })))
     );

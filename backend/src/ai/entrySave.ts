@@ -1,5 +1,5 @@
 import { callsSoFar } from '../security/callCount.js';
-import { CALL_STOP } from './gateway.js';
+import { callStopAt } from './gateway.js';
 
 // Many pasted records saved at once (owner, 2026-12-13, after a competitor's LINE saved five lines in one card: "ที่กูส่ง
 // ให้แล้วแม่งมึงบันทึกเลย"). One save is about six outside calls (the claim, the write, the learning, the sheet), and Workers
@@ -22,7 +22,7 @@ const MAX_ROUNDS = 8;
 export const ROUND_SIZE = 5;
 /** No new run starts after this long, so LINE's answer always goes out inside Cloudflare's 30 seconds; the rest keep their cards. */
 const TIME_BUDGET_MS = 18_000;
-const nearLimit = () => (callsSoFar() ?? 0) >= CALL_STOP;
+const nearLimit = () => (callsSoFar() ?? 0) >= callStopAt();
 
 /** Saves these prepared records in order, in this run (stops near the outside-call limit). What it tried, and what it saved. */
 export async function saveHere(ids: string[], confirm: (id: string) => Promise<EntryDone>): Promise<{ tried: string[]; saved: { id: string; done: EntryDone }[] }> {
