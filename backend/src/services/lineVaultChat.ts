@@ -22,6 +22,8 @@ import { SheetFileError, sheetFileKind, spreadsheetText } from '../../../shared/
 import { DocumentFileError, documentFileKind, documentText } from '../../../shared/documentFileText.js';
 import { sheetConvertTap } from './lineSheetConvert.js';
 import { sheetsOpenFor } from './lineSheetCards.js';
+import { certAskCard, certAskText, certHistoryText, certKeptCard, certsKeptCard, markHeldCert, settleCerts, type CertDeps } from './lineCerts.js';
+import type { CertJob } from '../ai/wht50Match.js';
 
 type AttachKind = 'wht50' | 'contract' | 'expense' | 'other';
 /** The clean-up link a held file keeps for itself (lineFileLinks.ts finds proposals by `p_` + an id of this shape). */
@@ -276,6 +278,10 @@ export interface LineFileDeps {
   rateLimit?: typeof rateLimit;
   /** Whether the Sheets test feature is open to the account (the เปิดใน Google … tap). */
   sheetsOpen?: (userId: string) => Promise<boolean>;
+  /** ใบ 50 ทวิ (lineCerts.ts): the vault's files, the write that keeps one with its job, the mark on one still held. */
+  vaultFiles?: CertDeps['vaultFiles'];
+  attachCert?: CertDeps['attachCert'];
+  markCert?: typeof markHeldCert;
   /** Saves the cards made from slips at once (ai/lineSlipSave.ts). */
   saveSlips?: (userId: string, cards: AssistantCard[], fileId?: string) => Promise<{ saved: SavedSlip[]; rest: AssistantCard[]; repeats?: Extract<AssistantCard, { kind: 'confirm' }>[]; after?: () => Promise<void> }>;
 }
@@ -289,8 +295,10 @@ const slipMessages = async (saved: SavedSlip[], repeats: Extract<AssistantCard, 
  * A picture or PDF sent in LINE (owner, 2026-11-06: "อ่านไฟล์ PDF อ่านรูปภาพ ... แกะออกมาเพื่อบันทึกรายจ่ายหรือรายรับ ...
  * เหมือนแบบในเลขากระรอกเลยในแอป", then "อ่านทันที แล้วเสนอการ์ดบันทึก"). The file goes into คลังเอกสาร first, as before;
  * then เลขา reads it like a file in the app's chat and answers with its confirmation cards, which remember the file so
- * the one confirmed gets it attached (lineFileLinks.ts). When nothing is prepared from it (a contract, a ใบ 50 ทวิ),
+ * the one confirmed gets it attached (lineFileLinks.ts). When nothing is prepared from it (a contract),
  * when เลขา is not on for the account, or when it cannot be read, the earlier card asks what the file is.
+ * A ใบ 50 ทวิ (owner, 2026-12-15) is kept with its job at once when one job fits its amount, and asked about otherwise
+ * (lineCerts.ts): never a card that only records a job while the certificate itself is left out.
  */
 export async function handleLineFileMessage(lineUserId: string, event: LineFileEvent, token: string, deps: LineFileDeps = {}): Promise<LineMessage[]> {
   if (event.type !== 'image' && event.type !== 'file') throw new Error('Not a file event');
@@ -339,11 +347,25 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
       try { await (deps.saveHistory ?? saveChatHistory)(access.user, `[ส่งไฟล์] ${saved.fileName}`.slice(0, 200), text.slice(0, 1000)); }
       catch { console.error('line-vault: chat history not saved'); }
     };
+    if (answered.certs?.length) {
+      const settled = await settleCerts(access.user.user_id, (access.user.jobs ?? []) as CertJob[], [{ cert: answered.certs[0], fileId: saved.id, fileName: saved.fileName }], deps)
+        .catch(() => { console.error('line-vault: a certificate was not settled'); return null; });
+      const outcome = settled?.[0];
+      if (outcome) {
+        await keepHistory(certHistoryText(outcome));
+        const quote = validQuote(event.quoteToken) ? { quoteToken: event.quoteToken } : {};
+        // Kept: said on the file itself, as a saved slip is; asked: the question on the file, then the jobs to tap.
+        if ('kept' in outcome) return [...('quoteToken' in quote ? [{ type: 'text' as const, text: '✅ เก็บใบ 50 ทวิเรียบร้อย!', ...quote }] : []), certKeptCard(saved.id, saved.fileName, outcome.kept, outcome.cert, outcome.near)];
+        return [{ type: 'text' as const, text: certAskText(outcome.cert, outcome.ask), ...quote }, certAskCard(saved.id, saved.fileName, outcome.cert, outcome.ask.jobs)];
+      }
+      // No job to offer: the card below adds one from the certificate, and the file stays a ใบ 50 ทวิ once it is confirmed.
+      await (deps.markCert ?? markHeldCert)(access.user.user_id, saved.id).catch(() => console.error('line-vault: a held certificate was not marked'));
+    }
     if (!answered.proposalIds?.length) {
       await keepHistory(answered.text);
       // What เลขา read the file to be decides the card: no asking the type it already knows.
       const read = answered.reply?.cards.find(card => card.kind === 'attach');
-      return [...answered.messages.slice(0, 4), read?.kind === 'attach' ? fileSavedCard(saved.id, saved.fileName, read) : keep];
+      return [...answered.messages.slice(0, 4), read?.kind === 'attach' ? fileSavedCard(saved.id, saved.fileName, read) : answered.certs?.length ? fileSavedCard(saved.id, saved.fileName, { fileKind: 'wht50' }) : keep];
     }
     // A slip: saved now with this file attached, and แก้ไข under it; anything else keeps its card and remembers the file.
     if (answered.reply?.cards.length) {
@@ -496,8 +518,29 @@ async function readImageSet(user: UserRow, groupId: string, index: number, bytes
     const answer = deps.answer ?? (async (who, text, history, list) => (await import('../ai/lineBridge.js')).lineAssistantAnswer(who, text, history, {}, list, { slipFast: true }));
     const answered = await answer(user, lineFilesRequest(checked.length), recentChatHistory(user), checked);
     if (!answered) return [{ type: 'text', text: notes }];
-    try { await (deps.saveHistory ?? saveChatHistory)(user, `[ส่งรูป ${checked.length} รูป]`, answered.text.slice(0, 1000)); }
+    // ใบ 50 ทวิ among them (owner, 2026-12-15): each kept with its job when one job fits, asked about otherwise; the
+    // slips of the same set go on as before, under them.
+    const certs = (answered.certs ?? []).filter(cert => fileIds[cert.at]);
+    const settled = certs.length ? await settleCerts(user.user_id, (user.jobs ?? []) as CertJob[], certs.map(cert => ({ cert, fileId: fileIds[cert.at], fileName: checked[cert.at].name })), deps)
+      .catch(() => { console.error('line-vault: certificates of a set were not settled'); return null; }) : null;
+    const certsKept = (settled ?? []).flatMap(outcome => ('kept' in outcome ? [outcome] : []));
+    const certsAsked = (settled ?? []).flatMap(outcome => ('ask' in outcome ? [outcome] : []));
+    const certMessages: LineMessage[] = [
+      ...(certsKept.length === 1 ? [certKeptCard(certsKept[0].fileId, certsKept[0].fileName, certsKept[0].kept, certsKept[0].cert, certsKept[0].near)]
+        : certsKept.length ? [certsKeptCard(certsKept.map(outcome => ({ job: outcome.kept, cert: outcome.cert })))] : []),
+      ...certsAsked.slice(0, 3).map(outcome => certAskCard(outcome.fileId, outcome.fileName, outcome.cert, outcome.ask.jobs)),
+    ];
+    const withCerts = (messages: LineMessage[]) => (certMessages.length ? [...certMessages, ...messages].slice(0, 5) : messages);
+    try { await (deps.saveHistory ?? saveChatHistory)(user, `[ส่งรูป ${checked.length} รูป]`, [answered.text, ...(settled ?? []).map(certHistoryText)].join('\n').slice(0, 1000)); }
     catch { console.error('line-vault: chat history not saved'); }
+    // Every picture a certificate: their cards are the whole answer.
+    if (settled && settled.length === checked.length) {
+      const more = [
+        ...(ordered.length > kept.length ? [`${ordered.length - kept.length} รูปเก็บไม่สำเร็จ กรุณาส่งรูปนั้นใหม่`] : []),
+        ...(kept.length > MAX_FILES ? [`เลขาอ่านได้ครั้งละ ${MAX_FILES} รูป อีก ${kept.length - MAX_FILES} รูปส่งมาใหม่ได้เลย`] : []),
+      ];
+      return [...certMessages, ...(more.length ? [{ type: 'text' as const, text: more.join('\n') }] : [])].slice(0, 5);
+    }
     const cards = answered.reply?.cards ?? [];
     // Each picture with the card เลขา said it belongs to (owner, 2026-11-06: "ทำให้ส่งหลายรูปแล้วผูกบิลอัตโนมัติด้วย"):
     // attached when that card is confirmed, by บันทึกทั้งหมด or on its own (lineBridge.ts).
@@ -531,7 +574,7 @@ async function readImageSet(user: UserRow, groupId: string, index: number, bytes
         await (deps.saveGroup ?? saveCardGroup)(user.user_id, groupId, { cards: leftConfirms, files: checked.length });
         after = [cardGroupMessage(groupId, leftConfirms, checked.length)];
       } else if (others.length) after = lineAssistantReply(!ask && answered.reply?.text && leftConfirms.length === 0 ? answered.reply.text : '', others).slice(0, 2);
-      return [...await slipMessages(slips.saved, slips.repeats ?? []), ...after, ...asking(picks), ...(extra.length ? [{ type: 'text' as const, text: extra.join('\n') }] : [])].slice(0, 5);
+      return withCerts([...await slipMessages(slips.saved, slips.repeats ?? []), ...after, ...asking(picks), ...(extra.length ? [{ type: 'text' as const, text: extra.join('\n') }] : [])].slice(0, 5));
     }
     const said = { type: 'text' as const, text: notesWith(linked) };
     const picks = cards.filter(card => isChoiceCard(card));
@@ -541,11 +584,11 @@ async function readImageSet(user: UserRow, groupId: string, index: number, bytes
       // Attach cards are not shown in LINE: their pictures are linked above.
       const others = cards.filter(card => card.kind !== 'confirm' && card.kind !== 'attach');
       const words = !picks.length && (answered.reply?.text.trim() || others.length) ? lineAssistantReply(answered.reply?.text ?? '', others) : [];
-      return [...words.slice(0, 2), cardGroupMessage(groupId, confirms, checked.length), ...asking(picks), said].slice(0, 5);
+      return withCerts([...words.slice(0, 2), cardGroupMessage(groupId, confirms, checked.length), ...asking(picks), said].slice(0, 5));
     }
     // Only slips that wait for a pick or a name: the answer is the question and its jobs; the picture goes with what is picked.
-    if (ask || picks.length) return [...answered.messages.slice(0, 4), ...(ordered.length > kept.length ? [{ type: 'text' as const, text: `${ordered.length - kept.length} รูปเก็บไม่สำเร็จ กรุณาส่งรูปนั้นใหม่` }] : [])].slice(0, 5);
-    return [...answered.messages.slice(0, 4), said];
+    if (ask || picks.length) return withCerts([...answered.messages.slice(0, 4), ...(ordered.length > kept.length ? [{ type: 'text' as const, text: `${ordered.length - kept.length} รูปเก็บไม่สำเร็จ กรุณาส่งรูปนั้นใหม่` }] : [])].slice(0, 5));
+    return withCerts([...answered.messages.slice(0, 4), said]);
   } catch (error) {
     const failure = error as { status?: number; message?: string } | null;
     console.error('line-vault: reading a picture set failed', { status: failure?.status ?? null });

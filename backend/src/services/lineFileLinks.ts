@@ -180,7 +180,8 @@ export async function attachFilesToRecords(userId: string, items: { fileId: stri
     const record = names.get(`${target.expense}:${target.id}`) ?? { name: null, client: null };
     // The account's own file only (the same columns updateVaultFile writes); one that fails leaves the others attached.
     const { data, error } = await getSupabaseAdmin().from('cashflow_vault_files')
-      .update({ kind: target.expense ? 'expense' : 'other', job_id: target.id, job_name: record.name, client: record.client })
+      // A job's file keeps the kind it was held as: "other", or ใบ 50 ทวิ when the read said so (lineCerts.ts markHeldCert).
+      .update({ ...(target.expense ? { kind: 'expense' } : {}), job_id: target.id, job_name: record.name, client: record.client })
       .eq('id', target.fileId).eq('user_id', userId).select('id');
     if (error || !(data as unknown[] | null)?.length) { console.error('line-assistant: a file was not attached'); out.push(null); continue; }
     out.push(record.name ?? 'รายการนี้');

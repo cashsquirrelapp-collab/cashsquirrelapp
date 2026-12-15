@@ -1,4 +1,5 @@
 import { documentPictureMessage } from '../services/lineDocumentPicture.js';
+import type { CertRead } from './wht50Match.js';
 import { HttpError } from '../http/guard.js';
 import type { LineMessage } from '../services/line.js';
 import { saveEntries } from './entrySave.js';
@@ -41,7 +42,8 @@ import { appointmentSetMessage } from './lineAppointmentCard.js';
 
 export interface LineAnswer { messages: LineMessage[]; text: string; /** The confirmation cards this answer prepared. */ proposalIds?: string[];
   /** เลขา's own answer, for a reply built differently (several pictures as one card). */ reply?: { text: string; cards: AssistantCard[]; slipAsk?: string };
-  /** The picture had nothing to do with money (slipFast.ts level 1): the kept copy can go. */ notMoney?: true }
+  /** The picture had nothing to do with money (slipFast.ts level 1): the kept copy can go. */ notMoney?: true;
+  /** ใบ 50 ทวิ among the files (slipFast.ts): what each says and which file it is (`at`). */ certs?: (CertRead & { at: number })[] }
 
 /** Replaceable parts, for tests; production uses the real database, plan lookup and rate limiter. */
 export interface LineBridgeDeps {
@@ -210,7 +212,8 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
     const historyText = savedNow.length
       ? lineSavedHistoryText(reply.text, cards as ChannelTurn['cards'], savedNow.map(card => ({ title: card.saved!.kind === 'appointment' || card.saved!.kind === 'reminder' ? 'ตั้งเตือนแล้ว' : DONE[card.saved!.kind]?.title ?? 'บันทึกแล้ว', name: card.saved!.name, ref: card.saved!.ref })))
       : lineHistoryText(reply.text, reply.cards as ChannelTurn['cards']);
-    return { messages, text: historyText, ...(proposalIds.length ? { proposalIds } : {}), reply: { text: reply.text, cards: reply.cards, ...(reply.slipAsk ? { slipAsk: reply.slipAsk } : {}) }, ...(reply.notMoney ? { notMoney: true as const } : {}) };
+    return { messages, text: historyText, ...(proposalIds.length ? { proposalIds } : {}), reply: { text: reply.text, cards: reply.cards, ...(reply.slipAsk ? { slipAsk: reply.slipAsk } : {}) }, ...(reply.notMoney ? { notMoney: true as const } : {}),
+      ...(reply.certs?.length ? { certs: reply.certs } : {}) };
   } catch (error) {
     // Too slow this time: a plain line to send it again (a failed request costs no tokens).
     if (error instanceof HttpError && error.code === 'ai_provider') return { messages: [{ type: 'text', text: LINE_TOO_SLOW }], text: LINE_TOO_SLOW };

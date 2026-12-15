@@ -1,4 +1,5 @@
 import { callsSoFar } from '../security/callCount.js';
+import type { CertRead } from './wht50Match.js';
 import { AI_BRAIN, FULL_FOR_RECORDS, type BrainTier } from '../../../shared/aiBrain.js';
 import { randomUUID } from 'node:crypto';
 import type { AssistantProgress } from '../../../shared/assistantProgress.js';
@@ -155,6 +156,9 @@ export interface AssistantReply {
   routing?: RoutingRecord;
   /** Several slips read at once: the question for the first money-in slip that waits (which job, or what income). */
   slipAsk?: string;
+  /** ใบ 50 ทวิ among the files of a LINE message (slipFast.ts): what each says and which file it is, for LINE to keep it
+   *  with its job (lineVaultChat.ts). */
+  certs?: (CertRead & { at: number })[];
 }
 
 /** Answers a message when the OpenAI light model fails (gateway attempt). */

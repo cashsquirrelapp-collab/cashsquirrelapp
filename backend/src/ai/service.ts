@@ -30,7 +30,7 @@ import { applyCardEdit, cardForStoredProposal, cardValue, createToolbox, EDITABL
 import { learnedPairs, learnFromConfirmed, mergePairs, pairFromCardEdit, type CorrectionDomain, type LearnPair } from './learning.js';
 import type { KnowledgeSignal } from './signals.js';
 import { detectProblem, stuckProblem, withProblem } from './problems.js';
-import { markSlipCard, NOT_MONEY_TEXT, slipFast, SUSPICIOUS_TEXT } from './slipFast.js';
+import { CERT_TEXT, markSlipCard, NOT_MONEY_TEXT, slipFast, SUSPICIOUS_TEXT } from './slipFast.js';
 import { krarokTokens } from './cost.js';
 import { ProviderError, isTextFile, turnFiles, type AssistantCard, type ChatFile, type ChatTurn, type Provider, type ProviderName } from './types.js';
 import type { VaultFile } from '../../../shared/vault.js';
@@ -356,7 +356,7 @@ export interface MessageDeps {
   /** The chat's live steps (2026-11-04): what the model is doing, as it happens. */
   onProgress?: (event: AssistantProgress) => void;
 }
-export interface MessageResult extends Pick<AssistantReply, 'text' | 'cards' | 'route' | 'tokens' | 'memo' | 'slipAsk'> { tokensLeft: number | null; trialLeft: number | null;
+export interface MessageResult extends Pick<AssistantReply, 'text' | 'cards' | 'route' | 'tokens' | 'memo' | 'slipAsk' | 'certs'> { tokensLeft: number | null; trialLeft: number | null;
   /** Every picture had nothing to do with money (slipFast.ts level 1): nothing was prepared, LINE drops the kept picture. */
   notMoney?: true }
 
@@ -420,6 +420,8 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   let readsBefore: FileReads | null = null;
   let billsAfter: number | null = null;
   let notMoney = false;
+  // One file in LINE that is a ใบ 50 ทวิ, read by เลขา because the account has no job yet: LINE keeps it as a certificate.
+  let certHint: NonNullable<AssistantReply['certs']> = [];
   try {
     const nowMs = (deps.now ?? new Date()).getTime();
     // The short slip read: one picture in LINE, or up to five pictures in the app's chat sent with no words or with words
@@ -462,7 +464,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     if (slipReady && !filesRefused) {
       const slipReads = await Promise.all(slipFiles.map(file => slipFast({ user, accountName, file, apiKey: config.anthropicKey!, model: config.smartModel!, tokenUsd: config.tokenUsd, now: deps.now ?? new Date(),
         execute: createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel, choices: true }),
-        provider: deps.providers?.anthropic, fetchImpl: deps.fetchImpl, signal: deps.signal })
+        provider: deps.providers?.anthropic, fetchImpl: deps.fetchImpl, signal: deps.signal, cert: channel === 'line' })
         .catch(() => { console.warn('assistant: the short slip read failed, เลขา reads it instead'); return null; })));
       const costUsd = slipReads.reduce((sum, read) => sum + (read?.costUsd ?? 0), 0);
       const done = slipReads.every(read => read?.reply) ? slipReads.map(read => read!.reply!) : null;
@@ -476,13 +478,18 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
       const asks = done ? slipReads.flatMap(read => (read?.pending ? [read.pending] : [])) : [];
       if (asks.length) await db.keepSlipIncome?.(userId, { at: new Date(nowMs).toISOString(), items: asks }).catch(() => console.error('ai: the slip question was not kept'));
       const suspicious = papers.some(item => item.text === SUSPICIOUS_TEXT);
+      // ใบ 50 ทวิ among them (LINE): not slips, nothing prepared; LINE keeps each with its job (lineVaultChat.ts).
+      const certs = done ? slipReads.flatMap((read, at) => (read?.cert ? [{ at, ...read.cert }] : [])) : [];
+      const slips = papers.length - certs.length;
+      if (slipFiles.length === 1 && slipReads[0]?.cert && !slipReads[0].reply) certHint = [{ at: 0, ...slipReads[0].cert }];
       // Every picture a slip of money paid out: their cards together. Otherwise เลขา reads them all, as before.
       slipTry = { costUsd, reply: !done ? null : done.length === 1 ? done[0] : {
-        ...done[0], text: notMoney ? NOT_MONEY_TEXT
-          : `อ่านสลิปแล้ว ${papers.length} ใบ ${papers.some(item => item.routing?.reason?.startsWith('slip_income')) ? 'เตรียมรายการให้ครับ' : 'เตรียมรายจ่ายให้ครับ'}${strays ? ` อีก ${strays} รูปไม่ใช่สลิปหรือเอกสารการเงิน เลยไม่ได้บันทึก` : ''}${suspicious ? ' บางใบตรวจเบื้องต้นพบจุดน่าสงสัย ตรวจบนการ์ดก่อนยืนยันนะครับ' : ''}${asks.length ? `\n\n${askIncomeText(asks[0])}` : ''}`,
+        ...done[0], text: notMoney ? NOT_MONEY_TEXT : !slips && certs.length ? CERT_TEXT
+          : `อ่านสลิปแล้ว ${slips} ใบ ${papers.some(item => item.routing?.reason?.startsWith('slip_income')) ? 'เตรียมรายการให้ครับ' : 'เตรียมรายจ่ายให้ครับ'}${strays ? ` อีก ${strays} รูปไม่ใช่สลิปหรือเอกสารการเงิน เลยไม่ได้บันทึก` : ''}${suspicious ? ' บางใบตรวจเบื้องต้นพบจุดน่าสงสัย ตรวจบนการ์ดก่อนยืนยันนะครับ' : ''}${asks.length ? `\n\n${askIncomeText(asks[0])}` : ''}`,
         // LINE keeps each card with the picture it was read from, to attach that picture when it is saved (lineVaultChat.ts).
         cards: done.flatMap((item, at) => (channel === 'line' ? item.cards.map(card => ({ ...card, slipFileAt: at })) : item.cards)),
         ...(channel === 'line' && asks.length ? { slipAsk: askIncomeText(asks[0]) } : {}),
+        ...(certs.length ? { certs } : {}),
         costUsd, billableUsd: costUsd, tokens: done.reduce((sum, item) => sum + item.tokens, 0),
         routing: { ...done[0].routing!, proposal_ids: done.flatMap(item => item.routing?.proposal_ids ?? []) } as AssistantReply['routing'] } };
     }
@@ -848,6 +855,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   await Promise.all(bookkeeping);
   return {
     text: reply.text, cards: reply.cards, route: reply.route, tokens: charged, ...(reply.memo ? { memo: reply.memo } : {}), ...(reply.slipAsk ? { slipAsk: reply.slipAsk } : {}), ...(notMoney ? { notMoney: true as const } : {}),
+    ...(reply.certs?.length ? { certs: reply.certs } : certHint.length ? { certs: certHint } : {}),
     tokensLeft: limits.tokenLimit === null ? null : Math.max(0, limits.tokenLimit - (reserved.usedTokens - RESERVE_TOKENS + charged)),
     trialLeft: limits.requestLimit === null ? null : Math.max(0, limits.requestLimit - reserved.usedRequests),
   };
