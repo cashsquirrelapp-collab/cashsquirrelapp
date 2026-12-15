@@ -36,7 +36,10 @@ test('the cards (owner, 2026-12-14: tidy, a few special things, the price told w
   for (const [index, plan] of ['pro', 'plus', 'free'].entries()) {
     const text = json(bubbles.contents[index]);
     // The plan's colour, เลขากระรอก in its outfit (the app's own pictures, never redrawn).
-    assert.match(text, /"type":"linearGradient"/, plan);
+    // Design B (owner, 2026-12-16): a flat member card in the plan's colour, no gradient, no icons.
+    assert.doesNotMatch(text, /Gradient/, plan);
+    assert.match(text, /"text":"Krarok Member"/, plan);
+    assert.match(text, new RegExp(`"backgroundColor":"${{ pro: '#141110', plus: '#C24A16', free: '#F3ECE4' }[plan]}"`), plan);
     assert.ok(text.includes(`"url":"https://krarok.com/plans/squirrel-${plan}-v2.png"`), plan);
     assert.ok(text.includes(`"aspectRatio":"${PLAN_OUTFIT_RATIO}"`), plan);
     const size = statSync(new URL(`../frontend/public/plans/squirrel-${plan}-v2.png`, import.meta.url)).size;

@@ -31,24 +31,22 @@ const baht = (value: number) => `฿${value.toLocaleString('en-US')}`;
 const asset = (path: string) => lineAppLink(path)?.uri;
 
 // One card per plan, swiped side by side (owner, 2026-12-14, with photos of another LINE assistant's plan cards: "การ์ดในไลน์
-// มันไม่ค่อยสวย ไม่ค่อยเป็นระเบียบ ... ไม่น่าเชื่อถือ ไม่น่าเติม ... ไม่ต้องพรีเซนต์ทุกอย่าง ... พรีเซนต์ฟีเจอร์ที่พิเศษ ที่ใช้บ่อยๆ ไม่กี่
-// ฟีเจอร์ก็พอ ... การพรีเซนต์ราคาที่มันถูกแบบเป็นจิตวิทยา"). Each card, in the plan's own colour (the plans page is the one place
-// gradients are allowed, DESIGN.md): who it is for, the name and เลขากระรอก in the plan's outfit (the app's own pictures,
-// never redrawn); one box with what is special about the plan; four short rows, the same on every card so they compare;
-// then the price panel: what it comes to a day, the month's price (crossed out only when there is a real sale), what a
-// year comes to a month, and the button.
-type Look = { card: { start: string; end: string }; frame: string; panel: string; ink: string; soft: string; accent: string; ribbon: string; ribbonInk: string;
-  box: string; boxLine: string; line: string; glow: string; chip: string; chipInk: string; outfit: string };
+// มันไม่ค่อยสวย ไม่ค่อยเป็นระเบียบ ... ไม่น่าเชื่อถือ ไม่น่าเติม ... ไม่ต้องพรีเซนต์ทุกอย่าง ... การพรีเซนต์ราคาที่มันถูกแบบเป็นจิตวิทยา").
+// Design B, the member card (owner, 2026-12-16: "พวกฟังก์ชัน Pro ฟังก์ชัน Plus อ่ะกูไม่ชอบเลย มันดูเหมือน AI เกิน มันดูไม่พรีเมียม
+// ดูไม่แพง ดูไม่น่าเติม", then picked "B" of three drawn options): white, and on top the plan as a flat member card in its own
+// colour (Pro black with gold, Plus CI orange, Free warm sand), เลขากระรอก in the plan's outfit (the app's own pictures, never
+// redrawn), what is special in one line; then four short rows, the same on every card so they compare; then the price with
+// what it comes to a day, and the button. No gradients, no icons, no pills.
+type Look = { card: string; border: string; ring: string; label: string; soft: string; button: string; buttonInk: string; buttonLine: string; outfit: string };
 /** The squirrel pictures are 520 × 520, transparent: the app's own Mascot as it looks on each plan (scripts/line-plan-squirrels). */
 export const PLAN_OUTFIT_RATIO = '1:1';
 export const PLAN_CARD_LOOKS: Record<'pro' | 'plus' | 'free', Look> = {
-  pro: { card: { start: '#4A2416', end: '#1E110C' }, frame: '#FFD16659', panel: '#1A0E0A', ink: '#FFFFFF', soft: '#D9C3B6', accent: '#FFD166', ribbon: '#FFD166', ribbonInk: '#3A1E10',
-    box: '#FFFFFF14', boxLine: '#FFD16666', line: '#FFFFFF1F', glow: '#FFD16626', chip: '#FFD166', chipInk: '#3A1E10', outfit: '/plans/squirrel-pro-v2.png' },
-  plus: { card: { start: '#FFE3CF', end: '#FFC59E' }, frame: '#E8915E80', panel: '#FFF1E6', ink: '#1C1917', soft: '#6B4A3A', accent: '#C24A16', ribbon: '#3A1E10', ribbonInk: '#FFFFFF',
-    box: '#FFFFFFB3', boxLine: '#F2A877', line: '#C24A1626', glow: '#FFFFFF80', chip: '#3A1E10', chipInk: '#FFFFFF', outfit: '/plans/squirrel-plus-v2.png' },
-  free: { card: { start: '#FFFFFF', end: '#FFF1E6' }, frame: '#F0DCCD', panel: '#FFFFFF', ink: '#1C1917', soft: '#78655A', accent: '#C24A16', ribbon: '#FFE3D1', ribbonInk: '#C24A16',
-    box: '#FFF6EF', boxLine: '#F3D6C2', line: '#EFE2D8', glow: '#FFE9DB', chip: '#FFE3D1', chipInk: '#C24A16', outfit: '/plans/squirrel-free-v2.png' },
+  pro: { card: '#141110', border: '#3A2E25', ring: '#D9B26A4D', label: '#D9B26A', soft: '#FFFFFFBF', button: '#A63F1B', buttonInk: '#FFFFFF', buttonLine: '#A63F1B', outfit: '/plans/squirrel-pro-v2.png' },
+  plus: { card: '#C24A16', border: '#C24A16', ring: '#FFFFFF33', label: '#FFFFFF', soft: '#FFFFFFD9', button: '#1C1917', buttonInk: '#FFFFFF', buttonLine: '#1C1917', outfit: '/plans/squirrel-plus-v2.png' },
+  free: { card: '#F3ECE4', border: '#E8DED3', ring: '#A63F1B26', label: '#1C1917', soft: '#6B5D52', button: '#FFFFFF', buttonInk: '#1C1917', buttonLine: '#D6CFC7', outfit: '/plans/squirrel-free-v2.png' },
 };
+/** The words under the member card. */
+export const PLAN_CARD_INK = { ink: '#1C1917', muted: '#7D7772', line: '#EFECE8' } as const;
 
 /** The four rows every card shows, so the three compare: what is used most, in a month (shared/plans.ts PLAN_LIMITS). */
 const L = PLAN_LIMITS;
@@ -68,69 +66,65 @@ export const PLAN_CARD_HIGHLIGHT: Record<PlanTier, { title: string; lines: strin
 
 function planBubble(opts: PlanCardFacts) {
   const look = PLAN_CARD_LOOKS[opts.tier];
+  const ink = PLAN_CARD_INK;
   const outfit = asset(look.outfit);
   const link = lineAppLink(opts.button.path, opts.button.label);
   const tap = link ? { action: { type: 'uri', ...link } } : {};
-  const pill = (text: string, background: string, color: string) => ({ type: 'box', layout: 'vertical', flex: 0, cornerRadius: '999px', backgroundColor: background,
-    paddingStart: '10px', paddingEnd: '10px', paddingTop: '3px', paddingBottom: '3px', contents: [{ type: 'text', text, size: 'xxs', weight: 'bold', color, wrap: false }] });
-  const hero = {
-    type: 'box', layout: 'vertical', height: '132px', paddingAll: '16px', paddingTop: '14px', ...tap,
-    contents: [
-      // เลขากระรอก at the right, no ring behind (owner, 2026-12-14); the words keep to the left 62%.
-      ...(outfit ? [{ type: 'image', url: outfit, size: '128px', aspectRatio: PLAN_OUTFIT_RATIO, aspectMode: 'fit', position: 'absolute', offsetEnd: '2px', offsetTop: '4px' }] : []),
-      { type: 'box', layout: 'vertical', width: '62%', contents: [
-        { type: 'box', layout: 'horizontal', contents: [pill(opts.ribbon, look.ribbon, look.ribbonInk)] },
-        { type: 'text', text: PLAN_PITCH[opts.tier].lead, size: 'xs', weight: 'bold', color: look.accent, margin: 'md', wrap: true },
-        { type: 'text', text: opts.name, size: '3xl', weight: 'bold', color: look.ink, wrap: false },
-      ] },
-    ],
-  };
   const special = PLAN_CARD_HIGHLIGHT[opts.tier];
-  const box = {
-    type: 'box', layout: 'vertical', margin: 'none', cornerRadius: '14px', backgroundColor: look.box, borderWidth: '1px', borderColor: look.boxLine,
-    paddingAll: '12px', spacing: 'xs', contents: [
-      { type: 'text', text: special.title, size: 'sm', weight: 'bold', color: look.ink, wrap: true },
-      { type: 'text', text: special.lines, size: 'xs', color: look.soft, wrap: true },
+  const ring = (size: number, end: number, top: number) => ({ type: 'box', layout: 'vertical', position: 'absolute', width: `${size}px`, height: `${size}px`,
+    offsetEnd: `${end}px`, offsetTop: `${top}px`, cornerRadius: `${size}px`, borderWidth: '1px', borderColor: look.ring, contents: [{ type: 'filler' }] });
+  // The member card: the plan's colour, two thin rings, เลขากระรอก at the bottom right, the name large.
+  const member = {
+    type: 'box', layout: 'vertical', height: '178px', cornerRadius: '14px', backgroundColor: look.card, borderWidth: '1px', borderColor: look.border,
+    paddingAll: '16px', ...tap, contents: [
+      ring(200, -40, -40), ring(110, 12, 12),
+      ...(outfit ? [{ type: 'image', url: outfit, size: '104px', aspectRatio: PLAN_OUTFIT_RATIO, aspectMode: 'fit', position: 'absolute', offsetEnd: '6px', offsetBottom: '2px' }] : []),
+      { type: 'box', layout: 'horizontal', contents: [
+        { type: 'text', text: 'Krarok Member', size: 'xxs', color: look.soft, flex: 1 },
+        { type: 'text', text: opts.ribbon, size: 'xxs', weight: 'bold', color: look.label, flex: 0 },
+      ] },
+      { type: 'text', text: opts.name, size: '3xl', weight: 'bold', color: look.label, wrap: false },
+      { type: 'filler' },
+      { type: 'box', layout: 'vertical', width: '60%', contents: [
+        { type: 'text', text: special.title, size: 'xs', color: look.soft, wrap: true },
+      ] },
     ],
   };
-  const rows = CARD_ROWS.flatMap((row, index) => {
-    const value = row.value(opts.tier);
-    const line = { type: 'box', layout: 'horizontal', paddingTop: '9px', paddingBottom: '9px', contents: [
-      { type: 'text', text: row.label, size: 'sm', color: look.soft, flex: 1, wrap: false },
-      { type: 'text', text: value, size: 'sm', weight: 'bold', color: value === 'ไม่จำกัด' ? look.accent : look.ink, flex: 0, wrap: false, align: 'end' },
-    ] };
-    return index ? [{ type: 'separator', color: look.line }, line] : [line];
-  });
-  const panel = {
-    type: 'box', layout: 'vertical', backgroundColor: look.panel, paddingAll: '16px', paddingTop: '14px', spacing: 'none', contents: [
-      { type: 'box', layout: 'horizontal', contents: [pill(opts.chip, look.chip, look.chipInk)] },
-      { type: 'box', layout: 'baseline', spacing: 'sm', margin: 'md', contents: [
-        ...(opts.was ? [{ type: 'text', text: opts.was, size: 'sm', color: look.soft, decoration: 'line-through', flex: 0 }] : []),
-        { type: 'text', text: opts.price, size: '3xl', weight: 'bold', color: look.ink, flex: 0 },
-        ...(opts.per ? [{ type: 'text', text: opts.per, size: 'sm', color: look.soft, flex: 0 }] : []),
+  const rows = CARD_ROWS.map(row => ({ type: 'box', layout: 'horizontal', paddingTop: '7px', paddingBottom: '7px', contents: [
+    { type: 'text', text: row.label, size: 'sm', color: ink.muted, flex: 1, wrap: false },
+    { type: 'text', text: row.value(opts.tier), size: 'sm', color: ink.ink, flex: 0, wrap: false, align: 'end' },
+  ] }));
+  const price = {
+    type: 'box', layout: 'horizontal', margin: 'lg', alignItems: 'center', contents: [
+      { type: 'box', layout: 'vertical', flex: 1, contents: [
+        { type: 'box', layout: 'baseline', spacing: 'xs', contents: [
+          ...(opts.was ? [{ type: 'text', text: opts.was, size: 'xs', color: ink.muted, decoration: 'line-through', flex: 0 }] : []),
+          { type: 'text', text: opts.price, size: 'xxl', weight: 'bold', color: ink.ink, flex: 0 },
+          ...(opts.per ? [{ type: 'text', text: opts.per, size: 'xs', color: ink.muted, flex: 0 }] : []),
+        ] },
+        { type: 'text', text: opts.chip, size: 'xxs', color: ink.muted, wrap: true },
       ] },
-      ...(opts.year ? [{ type: 'text', text: opts.year, size: 'xs', color: look.soft, wrap: true, margin: 'xs' }] : []),
-      ...(link ? [{ type: 'button', style: 'primary', height: 'md', color: C.accent, margin: 'lg', action: { type: 'uri', ...link } }] : []),
-      { type: 'text', text: opts.note, size: 'xxs', color: look.soft, align: 'center', wrap: true, margin: 'md' },
+      ...(link ? [{ type: 'box', layout: 'vertical', flex: 0, cornerRadius: '999px', backgroundColor: look.button, borderWidth: '1px', borderColor: look.buttonLine,
+        paddingStart: '16px', paddingEnd: '16px', paddingTop: '9px', paddingBottom: '9px', action: { type: 'uri', ...link },
+        contents: [{ type: 'text', text: opts.button.label, size: 'sm', weight: 'bold', color: look.buttonInk, align: 'center', wrap: false }] }] : []),
     ],
   };
   return {
     type: 'bubble', size: 'mega',
     body: {
-      type: 'box', layout: 'vertical', paddingAll: '0px', spacing: 'none',
-      background: { type: 'linearGradient', angle: '180deg', startColor: look.card.start, endColor: look.card.end },
+      type: 'box', layout: 'vertical', paddingAll: '12px', spacing: 'none', backgroundColor: C.white,
       contents: [
-        { type: 'box', layout: 'vertical', margin: 'none', paddingAll: '8px', paddingBottom: '12px', contents: [
-          // A thin frame in the plan's colour holds the top, the special box and the rows.
-          { type: 'box', layout: 'vertical', cornerRadius: '18px', borderWidth: '1px', borderColor: look.frame, paddingBottom: '6px', contents: [
-            hero,
-            { type: 'box', layout: 'vertical', paddingStart: '12px', paddingEnd: '12px', contents: [box] },
-            { type: 'box', layout: 'vertical', paddingStart: '14px', paddingEnd: '14px', paddingTop: '6px', contents: rows },
-          ] },
+        member,
+        { type: 'box', layout: 'vertical', paddingStart: '4px', paddingEnd: '4px', paddingTop: '10px', contents: [
+          ...rows,
+          { type: 'text', text: special.lines, size: 'xxs', color: ink.muted, wrap: true, margin: 'sm' },
+          price,
+          ...(opts.year ? [{ type: 'text', text: opts.year, size: 'xxs', color: ink.muted, wrap: true, margin: 'md' }] : []),
+          { type: 'text', text: opts.note, size: 'xxs', color: ink.muted, wrap: true, margin: opts.year ? 'xs' : 'md' },
         ] },
-        panel,
       ],
     },
+    styles: { body: { backgroundColor: C.white } },
   };
 }
 

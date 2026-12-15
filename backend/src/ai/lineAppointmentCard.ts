@@ -23,125 +23,113 @@ export const appointmentTimeCommand = (id: string, datetime: string) => `เป�
 export const JOB_REMINDER_TIME_DATA = /^jrem:time:([A-Za-z0-9_-]{1,80})$/;
 export const JOB_REMINDER_TIME_COMMAND = /^เปลี่ยนเวลาเตือนงานเลขา ([A-Za-z0-9_-]{1,80}) (\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/;
 
-// Design C, the espresso capsule (owner, 2026-12-13: "การ์ดการแจ้งเตือนเวลาควรทำให้มันเล็กๆ และมีไอคอนเวลา ... ไม่ต้องทำไอคอน
-// เหมือนการ์ดการเงิน ... ให้มันดูมีเอกลักษณ์ของมันเอง", picked "แบบ C"): small, a clock on a peach circle, the time first.
-const CAPSULE: Readonly<Record<'base' | 'soft' | 'text' | 'warn' | 'pill', string>> = { base: '#4E2A1C', soft: '#E9CDB9', text: '#F6E7DC', warn: '#F3B27A', pill: '#FFFFFF1F' };
+// Design B, the ticket (owner, 2026-12-16, on the espresso capsule: "UI ของการแจ้งเตือนเรื่องของเวลาอันนี้กูไม่ชอบเลย ... มันดูเหมือน
+// AI เกิน มันดูไม่พรีเมียม", then picked "B" of three drawn options): a white ticket, the day and time on a brick-red stub at the
+// left, what it is at the right, แก้ไขเวลา and the page as plain words, no icon, no pills. Several are one list ticket.
+const TICKET: Readonly<Record<'stub' | 'stubSoft' | 'ink' | 'muted' | 'line' | 'link' | 'done' | 'warn', string>> = {
+  stub: '#A63F1B', stubSoft: '#F6DCCD', ink: C.text, muted: '#7D7772', line: '#E5E3DF', link: '#A63F1B', done: '#12804F', warn: '#8A5A0B' };
 const SHORT_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
 const SHORT_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 /** "อ. 15 ธ.ค." */
 export const shortDay = (key: string) => `${SHORT_DAYS[new Date(`${key}T00:00:00Z`).getUTCDay()]} ${Number(key.slice(8, 10))} ${SHORT_MONTHS[Number(key.slice(5, 7)) - 1]}`;
 
-/** One reminder (an appointment, or a job's reminder) as LINE's capsule card. */
-function appointmentBubble(info: AppointmentCardInfo): Record<string, unknown> {
-  const reminded = Boolean(info.remindAt && info.remindTime);
-  const heading = info.start || 'ทั้งวัน';
-  const what = info.jobId && info.about ? `เตือน${info.about} ${info.title}` : info.title;
-  // When the reminder comes, only when that is not the time shown (an appointment reminded before it starts).
-  const when = reminded && (info.remindAt !== info.date || info.remindTime !== info.start)
-    ? `เตือน ${info.remindAt === info.date ? '' : `${shortDay(info.remindAt!)} `}${info.remindTime} น.` : null;
-  const notes = [
-    info.edited ? { text: 'เปลี่ยนเวลาแล้ว', color: CAPSULE.soft } : null,
-    info.repeat ? { text: `เตือนซ้ำ ${info.repeat}`, color: CAPSULE.warn } : null,
-    info.noReminder ? { text: `ยังไม่ได้ตั้งเตือน: ${info.noReminder}`, color: CAPSULE.warn } : null,
-    info.timeSetForYou ? { text: `ไม่ได้ระบุเวลา เลยตั้ง ${UNTIMED_START} น. ไว้ก่อน`, color: CAPSULE.soft } : null,
-    when ? { text: when, color: CAPSULE.soft } : null,
-  ].filter((note): note is { text: string; color: string } => Boolean(note));
-  const open = info.jobId ? lineAppLink(`/jobs?job=${encodeURIComponent(info.jobId)}`, 'เปิดงาน') : lineAppLink('/calendar', 'เปิดตารางงาน');
-  const clock = lineAppLink('/line/reminder-clock-v1.png')?.uri;
-  // LINE's picker opens at the reminder's own day and time.
-  const initial = `${info.jobId ? (info.remindAt || info.date) : info.date}T${(info.jobId ? info.remindTime : info.start) || UNTIMED_START}`;
-  const pill = (label: string, action: Record<string, unknown>, primary: boolean) => ({
-    type: 'box', layout: 'vertical', flex: 0, cornerRadius: '999px', paddingStart: '14px', paddingEnd: '14px', paddingTop: '6px', paddingBottom: '6px',
-    backgroundColor: primary ? C.white : CAPSULE.pill, action,
-    contents: [{ type: 'text', text: label, size: 'sm', weight: primary ? 'bold' : 'regular', color: primary ? CAPSULE.base : C.white, align: 'center' }],
-  });
-  return {
-    type: 'bubble', size: 'kilo',
-    body: { type: 'box', layout: 'vertical', paddingAll: '14px', spacing: 'md', backgroundColor: CAPSULE.base, contents: [
-      { type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', contents: [
-        ...(clock ? [{ type: 'image', url: clock, size: '40px', aspectMode: 'fit', aspectRatio: '1:1', flex: 0 }] : []),
-        { type: 'box', layout: 'vertical', flex: 1, contents: [
-          { type: 'box', layout: 'baseline', spacing: 'sm', contents: [
-            { type: 'text', text: heading, size: 'xl', weight: 'bold', color: C.white, flex: 0 },
-            { type: 'text', text: shortDay(info.date), size: 'sm', color: CAPSULE.soft, flex: 1, wrap: false },
-          ] },
-          { type: 'text', text: clip(what, 80), size: 'sm', color: CAPSULE.text, wrap: true },
-        ] },
-      ] },
-      ...notes.map(note => ({ type: 'text', text: note.text, size: 'xs', color: note.color, wrap: true })),
-      { type: 'box', layout: 'horizontal', spacing: 'sm', contents: [
-        pill('แก้ไขเวลา', { type: 'datetimepicker', label: 'แก้ไขเวลา', data: info.jobId ? `jrem:time:${info.jobId}` : `apt:time:${info.id}`, mode: 'datetime', initial }, true),
-        ...(open ? [pill(open.label, { type: 'uri', ...open }, false)] : []),
-        { type: 'filler' },
-      ] },
-    ] },
-    styles: { body: { backgroundColor: CAPSULE.base } },
-  };
-}
-
-/** What one reminder's row says under its name: a reminder before the start, no reminder, or a time set for the user. */
+/** What one reminder says under its name: a reminder before the start, no reminder, a repeat, or a time set for the user. */
 function rowNotes(info: AppointmentCardInfo): { text: string; color: string }[] {
   const reminded = Boolean(info.remindAt && info.remindTime);
   const when = reminded && (info.remindAt !== info.date || info.remindTime !== info.start)
     ? `เตือน ${info.remindAt === info.date ? '' : `${shortDay(info.remindAt!)} `}${info.remindTime} น.` : null;
   return [
-    info.repeat ? { text: `เตือนซ้ำ ${info.repeat}`, color: CAPSULE.warn } : null,
-    info.noReminder ? { text: `ยังไม่ได้ตั้งเตือน: ${info.noReminder}`, color: CAPSULE.warn } : null,
-    info.timeSetForYou ? { text: `ไม่ได้ระบุเวลา เลยตั้ง ${UNTIMED_START} น. ไว้ก่อน`, color: CAPSULE.soft } : null,
-    when ? { text: when, color: CAPSULE.soft } : null,
+    info.repeat ? { text: `เตือนซ้ำ ${info.repeat}`, color: TICKET.muted } : null,
+    info.noReminder ? { text: `ยังไม่ได้ตั้งเตือน: ${info.noReminder}`, color: TICKET.warn } : null,
+    info.timeSetForYou ? { text: `ไม่ได้ระบุเวลา เลยตั้ง ${UNTIMED_START} น. ไว้ก่อน`, color: TICKET.muted } : null,
+    when ? { text: when, color: TICKET.muted } : null,
   ].filter((note): note is { text: string; color: string } => Boolean(note));
 }
 
-// Several in one message (owner, 2026-12-15: "ถ้า user สั่งมากกว่า 1 ... ทำเป็นลิสต์การ์ดว่าอะไร ไทม์ไลน์เท่าไหร่ ... จะได้เป็น
-// ระเบียบมากขึ้น ... จะได้ไม่ตกหล่น"): one capsule card listing them in time order under each day, each with its own
-// แก้ไขเวลา, instead of a row of cards to swipe.
+/** แก้ไขเวลา: LINE's picker, opening at the reminder's own day and time. */
+function timePicker(info: AppointmentCardInfo) {
+  const initial = `${info.jobId ? (info.remindAt || info.date) : info.date}T${(info.jobId ? info.remindTime : info.start) || UNTIMED_START}`;
+  return { type: 'datetimepicker', label: 'แก้ไขเวลา', data: info.jobId ? `jrem:time:${info.jobId}` : `apt:time:${info.id}`, mode: 'datetime', initial };
+}
+
+/** A tap as words: the main one in brick red and bold, the other quiet. */
+const wordLink = (label: string, action: Record<string, unknown>, main: boolean, size = 'sm') => ({
+  type: 'text', text: label, size, weight: main ? 'bold' : 'regular', color: main ? TICKET.link : TICKET.muted, flex: 0, action });
+
+/** One reminder (an appointment, or a job's reminder) as a ticket. */
+function appointmentBubble(info: AppointmentCardInfo): Record<string, unknown> {
+  const reminded = Boolean(info.remindAt && info.remindTime);
+  const what = info.jobId && info.about ? `เตือน${info.about} ${info.title}` : info.title;
+  const status = info.edited ? { text: 'เปลี่ยนเวลาแล้ว', color: TICKET.done }
+    : reminded ? { text: 'ตั้งเตือนแล้ว', color: TICKET.done } : { text: 'ลงตารางงานแล้ว', color: TICKET.warn };
+  const open = info.jobId ? lineAppLink(`/jobs?job=${encodeURIComponent(info.jobId)}`, 'เปิดงาน') : lineAppLink('/calendar', 'เปิดตารางงาน');
+  return {
+    type: 'bubble', size: 'kilo',
+    body: { type: 'box', layout: 'horizontal', paddingAll: '0px', spacing: 'none', backgroundColor: C.white, contents: [
+      // The stub: the day, then the time large.
+      { type: 'box', layout: 'vertical', width: '84px', flex: 0, backgroundColor: TICKET.stub, justifyContent: 'center', alignItems: 'center',
+        paddingTop: '16px', paddingBottom: '16px', paddingStart: '6px', paddingEnd: '6px', spacing: 'xs', contents: [
+          { type: 'text', text: shortDay(info.date), size: 'xxs', color: TICKET.stubSoft, align: 'center', wrap: true },
+          { type: 'text', text: info.start || 'ทั้งวัน', size: 'xl', weight: 'bold', color: C.white, align: 'center', wrap: false },
+        ] },
+      { type: 'separator', color: TICKET.line },
+      { type: 'box', layout: 'vertical', flex: 1, paddingAll: '14px', paddingBottom: '12px', spacing: 'xs', contents: [
+        { type: 'text', text: status.text, size: 'xs', weight: 'bold', color: status.color },
+        { type: 'text', text: clip(what, 80), size: 'sm', color: TICKET.ink, wrap: true },
+        ...rowNotes(info).map(note => ({ type: 'text', text: note.text, size: 'xxs', color: note.color, wrap: true })),
+        { type: 'box', layout: 'horizontal', spacing: 'lg', margin: 'md', contents: [
+          wordLink('แก้ไขเวลา', timePicker(info), true),
+          ...(open ? [wordLink(open.label, { type: 'uri', ...open }, false)] : []),
+          { type: 'filler' },
+        ] },
+      ] },
+    ] },
+    styles: { body: { backgroundColor: C.white } },
+  };
+}
+
+// Several in one message (owner, 2026-12-15: "ถ้า user สั่งมากกว่า 1 ... ทำเป็นลิสต์การ์ดว่าอะไร ไทม์ไลน์เท่าไหร่ ... จัด
+// ระเบียบมากขึ้น ... จะได้ไม่ตกหล่น"): one ticket listing them in time order under each day, each with its own แก้ไขเวลา,
+// instead of a row of cards to swipe.
 function appointmentListBubble(saved: AppointmentCardInfo[]): Record<string, unknown> {
   const sorted = [...saved].sort((a, b) => `${a.date} ${a.start || '00:00'}`.localeCompare(`${b.date} ${b.start || '00:00'}`));
-  const clock = lineAppLink('/line/reminder-clock-v1.png')?.uri;
   const open = lineAppLink('/calendar', 'เปิดตารางงาน');
   const days = [...new Set(sorted.map(info => info.date))];
+  const all = sorted.every(info => info.remindAt && info.remindTime);
   const row = (info: AppointmentCardInfo) => {
     const what = info.jobId && info.about ? `เตือน${info.about} ${info.title}` : info.title;
-    const initial = `${info.jobId ? (info.remindAt || info.date) : info.date}T${(info.jobId ? info.remindTime : info.start) || UNTIMED_START}`;
-    return { type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', contents: [
-      { type: 'text', text: info.start || 'ทั้งวัน', size: 'md', weight: 'bold', color: C.white, flex: 0 },
+    return { type: 'box', layout: 'horizontal', spacing: 'md', margin: 'md', alignItems: 'flex-start', contents: [
+      { type: 'text', text: info.start || 'ทั้งวัน', size: 'md', weight: 'bold', color: TICKET.stub, flex: 0 },
       { type: 'box', layout: 'vertical', flex: 1, contents: [
-        { type: 'text', text: clip(what, 60), size: 'sm', color: CAPSULE.text, wrap: true },
+        { type: 'text', text: clip(what, 60), size: 'sm', color: TICKET.ink, wrap: true },
         ...rowNotes(info).map(note => ({ type: 'text', text: note.text, size: 'xxs', color: note.color, wrap: true })),
       ] },
-      { type: 'box', layout: 'vertical', flex: 0, cornerRadius: '999px', paddingStart: '10px', paddingEnd: '10px', paddingTop: '4px', paddingBottom: '4px',
-        backgroundColor: CAPSULE.pill,
-        action: { type: 'datetimepicker', label: 'แก้ไขเวลา', data: info.jobId ? `jrem:time:${info.jobId}` : `apt:time:${info.id}`, mode: 'datetime', initial },
-        contents: [{ type: 'text', text: 'แก้ไขเวลา', size: 'xxs', color: C.white, align: 'center' }] },
+      wordLink('แก้ไขเวลา', timePicker(info), true, 'xs'),
     ] };
   };
   return {
     type: 'bubble', size: 'mega',
-    body: { type: 'box', layout: 'vertical', paddingAll: '16px', spacing: 'md', backgroundColor: CAPSULE.base, contents: [
-      { type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', contents: [
-        ...(clock ? [{ type: 'image', url: clock, size: '36px', aspectMode: 'fit', aspectRatio: '1:1', flex: 0 }] : []),
-        { type: 'box', layout: 'vertical', flex: 1, contents: [
-          { type: 'text', text: `${sorted.every(info => info.remindAt && info.remindTime) ? 'ตั้งเตือนแล้ว' : 'ลงตารางงานแล้ว'} ${sorted.length} รายการ`, size: 'md', weight: 'bold', color: C.white },
-          { type: 'text', text: 'เรียงตามเวลา', size: 'xs', color: CAPSULE.soft },
-        ] },
+    body: { type: 'box', layout: 'vertical', paddingAll: '0px', spacing: 'none', backgroundColor: C.white, contents: [
+      // The stub along the top: what was done, how many.
+      { type: 'box', layout: 'vertical', backgroundColor: TICKET.stub, paddingAll: '16px', paddingTop: '14px', paddingBottom: '14px', contents: [
+        { type: 'text', text: `${all ? 'ตั้งเตือนแล้ว' : 'ลงตารางงานแล้ว'} ${sorted.length} รายการ`, size: 'md', weight: 'bold', color: C.white },
+        { type: 'text', text: 'เรียงตามเวลา', size: 'xxs', color: TICKET.stubSoft },
       ] },
-      ...days.flatMap(day => [
-        { type: 'separator', color: '#FFFFFF26', margin: 'md' },
-        { type: 'text', text: shortDay(day), size: 'xs', weight: 'bold', color: CAPSULE.warn, margin: 'md' },
-        ...sorted.filter(info => info.date === day).map(row),
-      ]),
-      ...(open ? [{ type: 'box', layout: 'horizontal', margin: 'lg', contents: [
-        { type: 'box', layout: 'vertical', flex: 0, cornerRadius: '999px', paddingStart: '14px', paddingEnd: '14px', paddingTop: '6px', paddingBottom: '6px',
-          backgroundColor: C.white, action: { type: 'uri', ...open },
-          contents: [{ type: 'text', text: open.label, size: 'sm', weight: 'bold', color: CAPSULE.base, align: 'center' }] },
-        { type: 'filler' },
-      ] }] : []),
+      { type: 'box', layout: 'vertical', paddingAll: '16px', paddingTop: '4px', contents: [
+        ...days.flatMap((day, index) => [
+          ...(index ? [{ type: 'separator', color: TICKET.line, margin: 'lg' }] : []),
+          { type: 'text', text: shortDay(day), size: 'xs', weight: 'bold', color: TICKET.muted, margin: 'lg' },
+          ...sorted.filter(info => info.date === day).map(row),
+        ]),
+        ...(open ? [{ type: 'separator', color: TICKET.line, margin: 'lg' },
+          { type: 'box', layout: 'horizontal', margin: 'md', contents: [wordLink(open.label, { type: 'uri', ...open }, true), { type: 'filler' }] }] : []),
+      ] },
     ] },
-    styles: { body: { backgroundColor: CAPSULE.base } },
+    styles: { body: { backgroundColor: C.white } },
   };
 }
 
-/** Saved appointments: one capsule card, or one list card in time order when several. */
+/** Saved appointments: one ticket, or one list ticket in time order when several. */
 export function appointmentSetMessage(saved: AppointmentCardInfo[]): LineMessage {
   const list = saved.slice(0, 10);
   const first = list[0]!;

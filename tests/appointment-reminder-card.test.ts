@@ -23,10 +23,11 @@ test('the reminder card: the time large, the day, when เลขา will remind,
   assert.equal(message.type, 'flex');
   assert.equal((message.contents as { type: string }).type, 'bubble');
   assert.match(message.altText, /^ตั้งเตือนแล้ว: ส่งงานสุขะ/);
-  // Design C (owner, 2026-12-13, "แบบ C"): small, espresso, a clock icon, the time first and the short day beside it.
+  // Design B, the ticket (owner, 2026-12-16, "B"): small and white, the day and the time large on a brick-red stub, no icon.
   assert.equal((message.contents as { size: string }).size, 'kilo');
-  assert.match(all, /"backgroundColor":"#4E2A1C"/);
-  assert.match(all, /\/line\/reminder-clock-v1\.png/);
+  assert.match(all, /"backgroundColor":"#A63F1B"/);
+  assert.doesNotMatch(all, /reminder-clock|"cornerRadius":"999px"/, 'no clock icon, no pills');
+  assert.match(all, /"text":"ตั้งเตือนแล้ว"/);
   assert.match(all, /"text":"10:00","size":"xl"/);
   assert.match(all, /"text":"จ\. 14 ธ\.ค\."/);
   assert.doesNotMatch(all, /"text":"เตือน /, 'reminded at the time shown, so no second time');
