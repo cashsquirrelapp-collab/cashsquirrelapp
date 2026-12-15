@@ -6,7 +6,7 @@ import React from 'react';
 import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { PLAN_LIMITS, spaceLabel, type PlanTier } from '../../../../../shared/plans';
 import { tr } from '../../../i18n/tr';
-import { LineChatWindow } from './LineChatWindow';
+import { LineChatWindow, type ChatScene, type ChatThread } from './LineChatWindow';
 import { Ask, Big, Bot, Btn, CI, Head, KV, Me, Rule, Saved } from './lineParts';
 
 export type FeatureKey = 'chat' | 'records' | 'slip' | 'docs' | 'sign' | 'brand' | 'remind' | 'chase' | 'monthly' | 'slipPro' | 'tax' | 'report' | 'import' | 'vault' | 'alarm';
@@ -42,52 +42,20 @@ const SignExample = lazyDoc('SignExample');
 const docExample = (Example: React.ComponentType) => () => <React.Suspense fallback={<div className="fx6-wait" aria-hidden="true" />}><Example /></React.Suspense>;
 
 const chat = (thread: React.ReactNode) => () => <div className="fx6-phone"><LineChatWindow>{thread}</LineChatWindow></div>;
-const scene = (name: 'quote' | 'slip' | 'remind' | 'month') => () => <div className="fx6-phone"><LineChatWindow scene={name} /></div>;
+const scene = (name: ChatScene | 'month') => () => <div className="fx6-phone"><LineChatWindow scene={name} /></div>;
+const thread = (name: ChatThread) => () => <div className="fx6-phone"><LineChatWindow thread={name} /></div>;
 
 /* ---------- the reminder, as LINE really shows it ---------- */
-// Owner, 2026-12-13: "ทำ motion สำหรับฟังก์ชัน Pro หรือ Plus หรือฟรีของการแจ้งเตือน", then "UI ตั้งเตือนทำให้มันเหมือน": the
-// messages LINE really gets, arriving in turn. The reminder capsule (ai/lineAppointmentCard.ts appointmentBubble, design C)
-// with แก้ไขเวลา, เลขา's words when the time comes with ส่งแล้ว / ยังไม่ส่ง (services/lineReminders.ts jobReminderBubble,
-// shared/jobReminderWords.ts and a short joke), the tap's own words, then the reply (services/lineDeliveryActions.ts),
-// which promises the payment-day reminder only to the plans that get it.
-const ALARM_JOB = 'ตัดต่อคลิปรีวิวสินค้า';
-function Capsule({ time, day, what, note, open = 'เปิดงาน' }: { time: string; day: string; what: string; note?: string; open?: string }) {
-  return (
-    <div className="fx6-capsule">
-      <div className="fx6-capsule-top"><img src="/line/reminder-clock-v1.png" alt="" />
-        <div><p><b>{time}</b><span>{tr(day)}</span></p><span>{tr(what)}</span></div></div>
-      {note && <span className="fx6-capsule-note">{tr(note)}</span>}
-      <div className="fx6-capsule-pills"><span className="is-main">{tr('แก้ไขเวลา')}</span><span>{tr(open)}</span></div>
-    </div>
-  );
-}
-// Owner, 2026-12-13: "ทำอันอื่นให้ดูด้วย แบบว่าตั้งเตือนแบบไปประชุมงาน ไปนู่นนี่นั่น เดี๋ยวเขาจะเข้าใจว่ามันตั้งได้แค่โปรเจกต์". Three
-// chats, switched by the chips or in turn: a job's delivery, a meeting reminded 30 minutes before, and an errand of one's own.
-// A meeting or an errand is put on the calendar (ai/appointmentTools.ts): the same capsule with เปิดปฏิทิน, and at the time
-// shared/appointments.ts appointmentReminderLine's words, plain text with no buttons.
+// Owner, 2026-12-13: "ทำ motion สำหรับฟังก์ชัน Pro หรือ Plus หรือฟรีของการแจ้งเตือน", then "ทำอันอื่นให้ดูด้วย แบบว่าตั้งเตือน
+// แบบไปประชุมงาน ไปนู่นนี่นั่น": three chats switched by the chips or in turn, a job's delivery, a meeting reminded 30 minutes
+// before, and an errand of one's own. Since 2026-12-16 they are the cards LINE really gets (the ticket, design B), made by
+// scripts/make-landing-line-samples.mts; Free's chat promises no payment-day reminder.
 type AlarmScene = 'job' | 'meeting' | 'errand';
 const ALARM_SCENES: { key: AlarmScene; label: string }[] = [{ key: 'job', label: 'ส่งงาน' }, { key: 'meeting', label: 'นัดประชุม' }, { key: 'errand', label: 'ธุระส่วนตัว' }];
-function alarmThread(scene: AlarmScene, tier: PlanTier) {
-  if (scene === 'meeting') return <>
-    <Me at="10:05">{tr('นัดประชุมลูกค้าพรุ่งนี้บ่ายสอง เตือนก่อน 30 นาที')}</Me>
-    <Bot at="10:05" width={260}><Capsule time="14:00" day="จ. 14 ธ.ค." what="ประชุมลูกค้า" note="เตือน 13:30 น." open="เปิดปฏิทิน" /></Bot>
-    <div className="fx6-date">{tr('14 ธ.ค. 2569')}</div>
-    <Bot at="13:30" plain><div className="fx6-says-text">{tr('อีก 30 นาที มีนัด ประชุมลูกค้า นะครับ')}</div></Bot>
-  </>;
-  if (scene === 'errand') return <>
-    <Me at="21:40">{tr('พรุ่งนี้ 9 โมงเตือนไปธนาคารด้วย')}</Me>
-    <Bot at="21:40" width={260}><Capsule time="09:00" day="จ. 14 ธ.ค." what="ไปธนาคาร" open="เปิดปฏิทิน" /></Bot>
-    <div className="fx6-date">{tr('14 ธ.ค. 2569')}</div>
-    <Bot at="09:00" plain><div className="fx6-says-text">{tr('ถึงเวลานัด ไปธนาคาร แล้วนะครับ')}</div></Bot>
-  </>;
-  const promise = L[tier].dailyReminders ? 'ถึงวันรับเงินแล้วผมจะเตือนให้ครับ' : 'ดูวันรับเงินได้ในแอปครับ';
-  return <>
-    <Me at="09:12">{tr('เตือนส่งงานตัดต่อคลิปรีวิวสินค้า วันนี้ 16:30 ด้วยนะ')}</Me>
-    <Bot at="09:12" width={260}><Capsule time="16:30" day="อา. 13 ธ.ค." what={`เตือนส่งงาน ${ALARM_JOB}`} /></Bot>
-    <Ask at="16:30" text={`ถึงเวลาส่งงาน${ALARM_JOB}ให้ลูกค้าแล้วนะครับ เรนเดอร์ทันใช่ไหมครับ 😏`} buttons={['ส่งแล้ว', 'ยังไม่ส่ง']} />
-    <Me at="16:31">{tr('ส่งงานแล้ว · {0}', tr(ALARM_JOB))}</Me>
-    <Bot at="16:31" plain><div className="fx6-says-text">{tr('เรียบร้อยครับ เปลี่ยน "{0}" เป็นส่งแล้ว', tr(ALARM_JOB))}{'\n'}{tr('ยอดรอรับ ฿3,500')} {tr(promise)}</div></Bot>
-  </>;
+function alarmThread(scene: AlarmScene, tier: PlanTier): ChatThread {
+  if (scene === 'meeting') return 'alarmMeeting';
+  if (scene === 'errand') return 'alarmErrand';
+  return L[tier].dailyReminders ? 'alarmJob' : 'alarmJobFree';
 }
 function AlarmExample({ tier }: { tier: PlanTier }) {
   const [scene, setScene] = React.useState<AlarmScene>('job');
@@ -106,7 +74,7 @@ function AlarmExample({ tier }: { tier: PlanTier }) {
             onClick={() => { setPicked(true); setScene(item.key); }}>{tr(item.label)}</button>
         ))}
       </div>
-      <div className="fx6-phone"><LineChatWindow key={scene}>{alarmThread(scene, tier)}</LineChatWindow></div>
+      <div className="fx6-phone"><LineChatWindow key={scene} thread={alarmThread(scene, tier)} /></div>
     </div>
   );
 }
@@ -115,12 +83,7 @@ export const FEATURES: Record<FeatureKey, Feature> = {
   chat: {
     title: 'เลขากระรอกใน LINE', about: 'พิมพ์เหมือนคุยกับเพื่อน เลขาแยกให้เองว่าเป็นรายรับหรือรายจ่าย หมวดไหน แล้วบันทึกให้ทันที ไม่ต้องเปิดแอปหรือกรอกตาราง',
     row: 'คุยกับเลขาใน LINE', values: { free: true, plus: true, pro: true },
-    example: chat(<>
-      <Me at="12:20">{tr('ค่าข้าวกับลูกค้า 240')}</Me>
-      <Bot at="12:20"><Saved tone={CI.red} label="บันทึกรายจ่ายแล้ว" kind="รายจ่าย" title="ค่าข้าวกับลูกค้า" lines={['฿240 · อาหาร', 'บันทึกในแอปแล้ว']} button="เปิดในแอป" /></Bot>
-      <Me at="17:45">{tr('รับค่าตัดต่อคลิปจากคุณเอ 3,500')}</Me>
-      <Bot at="17:45"><Saved tone={CI.green} label="บันทึกรับเงินแล้ว" kind="รายรับ" title="ตัดต่อคลิป · คุณเอ" lines={['฿3,500', 'บันทึกในแอปแล้ว']} button="เปิดในแอป" /></Bot>
-    </>),
+    example: thread('chat'),
   },
   records: {
     title: 'จดไม่จำกัด เชื่อม Google Sheets', about: 'ทุกรายการที่จดใน LINE หรือในแอปไปอยู่ในชีตของคุณเองด้วย แก้ในชีตก็กลับมาในแอป ใช้ต่อกับไฟล์เดิมได้',
@@ -139,7 +102,7 @@ export const FEATURES: Record<FeatureKey, Feature> = {
       </div>
     ),
   },
-  slip: { title: 'ส่งบิลหรือสลิปให้เลขาอ่าน', about: 'ถ่ายรูปบิลหรือส่งสลิปโอนเงินเข้ามา เลขาอ่านยอด วันที่ ธนาคาร และหมวดให้ แล้วแนบรูปไว้กับรายการ', ...billRow, example: scene('slip') },
+  slip: { title: 'ส่งบิลหรือสลิปให้เลขาอ่าน', about: 'ถ่ายรูปบิลหรือส่งสลิปโอนเงินเข้ามา เลขาอ่านยอด วันที่ ธนาคาร และหมวดให้ แล้วแนบรูปไว้กับรายการ', ...billRow, example: thread('slip') },
   docs: {
     title: 'ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ', about: 'พิมพ์บอกเลขาใน LINE หรือกรอกในแอป ได้เอกสารแบบฟอร์มมาตรฐาน คำนวณ VAT และหัก ณ ที่จ่ายให้ ส่งลูกค้าเป็นไฟล์ PDF หรือลิงก์ก็ได้',
     row: 'ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ', values: { free: count(L.free.documentsPerMonth, 'ฉบับ/เดือน'), plus: 'ไม่จำกัด', pro: 'ไม่จำกัด' }, example: docExample(DocsExample),
@@ -159,49 +122,21 @@ export const FEATURES: Record<FeatureKey, Feature> = {
     row: 'ตั้งเตือนใน LINE ตามเวลาที่เลือก', values: { free: count(L.free.timedRemindersPerMonth, 'ครั้ง/เดือน'), plus: count(L.plus.timedRemindersPerMonth, 'ครั้ง/เดือน'), pro: count(L.pro.timedRemindersPerMonth, 'ครั้ง/เดือน') },
     example: tier => <AlarmExample tier={tier ?? 'free'} />,
   },
-  remind: { title: 'เตือนทุกเช้า 8 โมง', about: 'วันไหนต้องส่งงาน วันไหนเงินควรเข้า เลขาทักใน LINE ให้เอง เงินเข้าแล้วกดปุ่มเดียว บันทึกรายรับให้ทันที', ...remindRow, example: scene('remind') },
+  remind: { title: 'เตือนทุกเช้า 8 โมง', about: 'วันไหนต้องส่งงาน วันไหนเงินควรเข้า เลขาทักใน LINE ให้เอง เงินเข้าแล้วกดปุ่มเดียว บันทึกรายรับให้ทันที', ...remindRow, example: thread('follow') },
   chase: {
     title: 'ข้อความตามเงินลูกค้า', about: 'เงินเลยกำหนดแล้วยังไม่เข้า กดยังไม่ได้ เลขาถามว่าจะให้ร่างข้อความตามเงินไหม แล้วร่างให้พร้อมยอดและวันที่ตามที่บันทึกไว้ กดค้างแล้วส่งต่อให้ลูกค้าจาก LINE ของคุณได้เลย',
     ...remindRow, row: 'ข้อความตามเงินลูกค้า',
-    example: chat(<>
-      <Bot at="08:00">
-        <Head kind="แจ้งเตือน" title="เตือนรับเงิน" sub="เลยกำหนดชำระ · 8 ธ.ค. 69" pose="urgent" bg={CI.overdue} />
-        <div className="fx6-pad"><Big label="ยอดเลยกำหนดที่ต้องติดตาม" value="฿ 4,500" tone={CI.overdue} note="1 รายการ · เลยนานที่สุดอยู่บน" /><Rule />
-          <div className="fx6-late">{tr("● เลยกำหนด · 1 รายการ")}</div>
-          <KV k="ถ่ายภาพสินค้า ร้านตัวอย่าง" v="฿ 4,500" strong />
-          <div className="fx6-muted">{tr("ลูกค้าตัวอย่าง A")}</div><div className="fx6-muted" style={{ color: CI.red }}>{tr("กำหนด 5 ธ.ค. 69 · เลย 3 วัน")}</div>
-          <div className="fx6-btns"><span className="is-main">{tr("ได้รับแล้ว")}</span><span className="is-on">{tr("ยังไม่ได้")}</span><span>{tr("ได้ไม่ครบ")}</span></div>
-        </div>
-      </Bot>
-      <Me at="08:05">{tr("ร่างข้อความทวง ครับ #3F2A9C")}</Me>
-      <Bot at="08:05" plain><div className="fx6-says-text">{tr('สวัสดีครับ คุณลูกค้าตัวอย่าง A ขอตามเรื่องค่างาน "ถ่ายภาพสินค้า" 4,500 บาทหน่อยนะครับ ครบกำหนดไปเมื่อวันที่ 5 ธ.ค. 2569\nถ้าโอนแล้ว รบกวนส่งสลิปให้ด้วยนะครับ จะได้บันทึกไว้ ขอบคุณมากครับ')}</div></Bot>
-    </>),
+    example: thread('chase'),
   },
-  monthly: { title: 'สรุปเงินทุกเดือน', about: 'ทุกต้นเดือน เลขาส่งสรุปรายรับ รายจ่าย และกำไรของเดือนที่ผ่านมาให้ใน LINE ส่วนแพ็กเกจ Pro แบ่งกำไรเข้าเป้าหมายที่ตั้งไว้ได้ในปุ่มเดียว', row: 'สรุปเงินทุกเดือน', values: { free: L.free.proReminders, plus: L.plus.proReminders, pro: L.pro.proReminders }, example: scene('month') },
+  monthly: { title: 'สรุปเงินทุกเดือน', about: 'ทุกต้นเดือน เลขาส่งสรุปรายรับ รายจ่าย และกำไรของเดือนที่ผ่านมาให้ใน LINE รู้ทันทีว่าเดือนนี้เหลือเท่าไร', row: 'สรุปเงินทุกเดือน', values: { free: L.free.proReminders, plus: L.plus.proReminders, pro: L.pro.proReminders }, example: scene('month') },
   slipPro: {
     title: 'บิลและสลิปไม่จำกัด', about: 'เดือนที่งานเยอะ ส่งรูปมาทีละหลายใบได้ไม่ต้องนับ เลขาอ่านทุกใบ แยกบันทึกเป็นรายการ และแนบรูปไว้กับแต่ละรายการให้', ...billRow,
-    example: chat(<>
-      <div className="fx6-me"><span className="fx6-time">{tr("อ่านแล้ว")}<br />21:14</span><div className="fx6-slips">{[0, 1, 2].map(i => <img key={i} src="/landing-v6/slip.jpg" alt="" />)}</div></div>
-      <Bot at="21:14"><Saved tone={CI.red} label="บันทึกรายจ่ายแล้ว" kind="รายจ่าย" title="ร้านเช่ากล้องตัวอย่าง" lines={['฿1,800 · อุปกรณ์', '2026-12-08 · กสิกรไทย ·5521', 'แนบรูปสลิปกับรายการนี้แล้ว']} button="แก้ไข" /></Bot>
-      <Bot at="21:14"><Saved tone={CI.red} label="บันทึกรายจ่ายแล้ว" kind="รายจ่าย" title="ปั๊มน้ำมันตัวอย่าง" lines={['฿650 · เดินทาง', '2026-12-08 · กรุงไทย ·4402', 'แนบรูปสลิปกับรายการนี้แล้ว']} button="แก้ไข" /></Bot>
-    </>),
+    example: thread('note'),
   },
   tax: {
     title: 'ผู้ช่วยภาษี', about: 'ถึงช่วงยื่นภาษี เลขาสรุปรายรับทั้งปีและภาษีที่ถูกหักไว้มาให้ใน LINE บอกวันสุดท้ายที่ยื่นได้ พิมพ์ถามประมาณภาษีได้ แล้วกดไปยื่นออนไลน์ต่อได้เลย',
     row: 'ผู้ช่วยภาษี', values: { free: L.free.taxPage, plus: L.plus.taxPage, pro: L.pro.taxPage },
-    example: chat(<>
-      <div className="fx6-date">{tr("2 ม.ค. 2570")}</div>
-      <Bot at="08:00">
-        <Head kind="รายงาน" title="ฤดูยื่นภาษีมาแล้ว" sub="ปีภาษี 2569 · ภาษีเงินได้บุคคลธรรมดา" pose="report" />
-        <div className="fx6-pad"><Big label="รายรับที่บันทึกปี 2569 (ก่อนหัก ณ ที่จ่าย)" value="฿ 420,000" note="นับตามวันที่รับเงินจริง เฉพาะที่บันทึกในแอป" /><Rule />
-          <KV k="ภาษีที่ถูกหัก ณ ที่จ่าย" sub="ใช้เป็นเครดิตตอนยื่นแบบ เก็บใบ 50 ทวิไว้ให้ครบ" v="฿ 12,600" strong />
-          <KV k="รายการรับเงินที่บันทึก" v="18 รายการ" strong />
-          <div className="fx6-muted">{tr("ยื่นแบบกระดาษได้ถึง 31 มีนาคม 2570 ส่วนยื่นออนไลน์ กรมสรรพากรมักประกาศขยายเวลาเพิ่ม ตรวจวันล่าสุดที่เว็บ e-Filing")}</div>
-          <div className="fx6-text" style={{ fontWeight: 600 }}>{tr("อยากรู้ภาษีโดยประมาณ พิมพ์ถามเลขาได้เลย เช่น \"ประมาณภาษีปี 2569 ให้หน่อย\" เลขาจะถามประเภทเงินได้ก่อนคำนวณ")}</div>
-          <Rule /><div className="fx6-muted">{tr("เป็นข้อมูลจากแอป ไม่ใช่การคำนวณภาษีจากกรมสรรพากร")}</div><Btn>{tr("ยื่นแบบออนไลน์ (e-Filing)")}</Btn>
-        </div>
-      </Bot>
-    </>),
+    example: thread('tax'),
   },
   report: {
     title: 'รายงานกำไร', about: 'ดูกำไรเป็นรายเดือน 3 เดือน หรือทั้งปี เห็นว่าเดือนไหนดี เดือนไหนจ่ายเยอะ และงานไหนทำเงินที่สุด',

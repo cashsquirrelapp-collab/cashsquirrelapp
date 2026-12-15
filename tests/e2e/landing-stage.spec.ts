@@ -25,7 +25,8 @@ const fits = (page: Page) => page.evaluate(() => document.documentElement.scroll
 
 // Computers and iPads, the owner's last round of 2026-12-08 ("ทำแบบเหมือนเอกสารเก็บทั้งปี ... ตัวหนังสือขนาดพอๆกันเอาไว้ด้านซ้าย
 // แล้วก็พรีวิว ... เอาไว้ด้านขวาใหญ่ๆ"): laid out as the vault part, the words for the topic showing large on the left (its
-// headline at the vault heading's size), the chat large on the right with ออก จด เตือน ตุน as pills under it.
+// headline at the vault heading's size), the chat large on the right with its steps as pills under it. Since 2026-12-16
+// ("เลขารับงานยันรับเงิน ... สาธิตวิธีการใช้เยอะๆ") six steps of one job, each a chat of the cards LINE really gets.
 for (const [width, height] of [[1440, 900], [1024, 768], [1470, 800]] as const) {
   test(`${width}×${height}: the stage as the vault part, words left at the vault's size, the chat large right, nothing covered`, async ({ page }) => {
     await open(page, width, height);
@@ -33,12 +34,15 @@ for (const [width, height] of [[1440, 900], [1024, 768], [1470, 800]] as const) 
     await bring(page, '.cs6v-grid', 90);
     await expect(page.locator('.cs6-split')).toHaveCount(0);
     const pills = stage.locator('.cs6v-pill');
-    await expect(pills).toHaveText(['ออก', 'จด', 'เตือน', 'ตุน']);
+    await expect(pills).toHaveText(['รับงาน', 'เตือน', 'ออก', 'จด', 'ตาม', 'รับเงิน']);
     await expect(pills.first()).toHaveAttribute('aria-pressed', 'true');
     await expect(stage.locator('.cs6-line-mark')).toContainText('เลขากระรอกใน LINE');
     const words = stage.locator('.cs6v-topic.is-on');
-    await expect(words.getByRole('heading', { level: 3 })).toHaveText('ออกเอกสารครบชุดได้เป็นรูปในแชต');
-    await expect(words.locator('.cs6v-tier')).toHaveText(`ฟรี ${PLAN_LIMITS.free.documentsPerMonth} ใบต่อเดือน · Plus และ Pro ไม่จำกัด`);
+    await expect(words.getByRole('heading', { level: 3 })).toHaveText('รับงานทีเดียวเลขาจดให้ครบ');
+    await expect(words.locator('.cs6v-tier')).toHaveText('จดงานได้ไม่จำกัดทุกแพ็กเกจ');
+    // the server's own cards: the job saved, then its reminder ticket
+    await expect(stage.locator('.cs6-chat')).toContainText('เพิ่มงานแล้ว');
+    await expect(stage.locator('.cs6-chat')).toContainText('ตั้งเตือนแล้ว');
     // the headline at the vault heading's size, the chat on the right half, larger than it was (0.66 to 0.8 of its size)
     const size = (sel: string) => page.locator(sel).first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
     expect(await size('.cs6v-topic.is-on h3')).toBe(await size('.cl-feat.is-vault h2'));
@@ -46,50 +50,61 @@ for (const [width, height] of [[1440, 900], [1024, 768], [1470, 800]] as const) 
     expect(chat.x).toBeGreaterThan(text.x + text.width);
     expect(chat.height).toBeGreaterThanOrEqual(750 * 0.72 - 1);
     expect(await textOverlapIssues(page)).toEqual([]);
-    // จด: its words take the place, the first's go, the chat shows the slip saved
+    // เตือน: its words take the place, the first's go; the timed reminders as shared/plans.ts gives them
     await pills.nth(1).click();
     await expect(pills.nth(1)).toHaveAttribute('aria-pressed', 'true');
     await expect(pills.first()).toHaveAttribute('aria-pressed', 'false');
     await expect(words).toHaveCount(1);
-    await expect(words.locator('.cs6v-tier')).toContainText(`อ่านรูปบิลหรือสลิปฟรี ${PLAN_LIMITS.free.billReadsPerMonth} ใบต่อเดือน`);
-    await expect(stage.locator('.cs6-chat')).toContainText('บันทึกรายจ่ายแล้ว');
+    await expect(words.locator('.cs6v-tier')).toHaveText(`เตือนตรงเวลา ฟรี ${PLAN_LIMITS.free.timedRemindersPerMonth} ครั้งต่อเดือน · Plus ${PLAN_LIMITS.plus.timedRemindersPerMonth} ครั้ง · Pro ไม่จำกัด`);
+    await expect(stage.locator('.cs6-chat')).toContainText('ถึงเวลาเตรียมตัวประชุม');
     expect(await textOverlapIssues(page)).toEqual([]);
-    // เตือน and ตุน: their plans as shared/plans.ts and send-monthly-report.ts give them
+    // ออก: the draft, then the document made
     await pills.nth(2).click();
-    await expect(words.locator('.cs6v-tier')).toHaveText('ใช้ได้ในแพ็กเกจ Plus และ Pro');
+    await expect(words.locator('.cs6v-tier')).toHaveText(`ฟรี ${PLAN_LIMITS.free.documentsPerMonth} ใบต่อเดือน · Plus และ Pro ไม่จำกัด`);
+    await expect(stage.locator('.cs6-chat')).toContainText('INV-2569');
     expect(await textOverlapIssues(page)).toEqual([]);
+    // จด: three receipts, one summary card
     await pills.nth(3).click();
-    await expect(words.locator('.cs6v-tier')).toHaveText('สรุปทุกเดือนใน Plus และ Pro · ปุ่มแบ่งเข้าเป้าหมายใน Pro');
+    await expect(words.locator('.cs6v-tier')).toContainText(`อ่านรูปบิลหรือสลิปฟรี ${PLAN_LIMITS.free.billReadsPerMonth} ใบต่อเดือน`);
+    await expect(stage.locator('.cs6-chat')).toContainText('รวม 3 รายการ');
+    expect(await textOverlapIssues(page)).toEqual([]);
+    // ตาม: the 08:00 reminders are Plus's and Pro's; the money is followed for the person, never sent to a client
+    await pills.nth(4).click();
+    await expect(words.locator('.cs6v-tier')).toHaveText('ใช้ได้ในแพ็กเกจ Plus และ Pro');
+    await expect(stage.locator('.cs6-chat')).not.toContainText('ทวง');
+    expect(await textOverlapIssues(page)).toEqual([]);
+    await pills.nth(5).click();
+    await expect(words.locator('.cs6v-tier')).toHaveText('ใช้ได้ทุกแพ็กเกจ');
     expect(await textOverlapIssues(page)).toEqual([]);
     expect(await fits(page)).toBe(true);
   });
 }
 
-// Phones keep their layout: the four buttons 2×2, the words for the one showing under them, then the chat.
+// Phones keep their layout: the buttons two by two (six since 2026-12-16), the words for the one showing under them, then the chat.
 for (const [width, height] of [[390, 844], [320, 568]] as const) {
   test(`${width}×${height}: the stage says what each topic is, the chat follows the topic pressed, nothing covered`, async ({ page }) => {
     await open(page, width, height);
     const stage = page.locator('.cs6-split');
     await bring(page, '.cs6-split .cs6-stage', 90);
-    await expect(stage.locator('.cs6-item')).toHaveCount(4);
+    await expect(stage.locator('.cs6-item')).toHaveCount(6);
     await expect(stage.locator('.cs6-line-mark')).toContainText('เลขากระรอกใน LINE');
     await expect(stage.locator('.cs6-line-mark')).not.toContainText('เชื่อม LINE ได้');
     const topics = stage.locator('.cs6-topic');
     await expect(topics.first()).toHaveAttribute('aria-expanded', 'true');
     const words = stage.locator('.cs6-detail > .is-on');
     await expect(words).toBeVisible();
-    await expect(words).toContainText(`ฟรี ${PLAN_LIMITS.free.documentsPerMonth} ใบต่อเดือน · Plus และ Pro ไม่จำกัด`);
+    await expect(words).toContainText('จดงานได้ไม่จำกัดทุกแพ็กเกจ');
     expect(await textOverlapIssues(page)).toEqual([]);
-    // จด: its words open, the first closes, the chat shows the slip saved
-    await topics.nth(1).click();
-    await expect(topics.nth(1)).toHaveAttribute('aria-expanded', 'true');
+    // จด: its words open, the first closes, the chat shows the receipts summed up
+    await topics.nth(3).click();
+    await expect(topics.nth(3)).toHaveAttribute('aria-expanded', 'true');
     await expect(topics.first()).toHaveAttribute('aria-expanded', 'false');
     await expect(words).toContainText(`อ่านรูปบิลหรือสลิปฟรี ${PLAN_LIMITS.free.billReadsPerMonth} ใบต่อเดือน`);
-    await expect(stage.locator('.cs6-chat')).toContainText('บันทึกรายจ่ายแล้ว');
+    await expect(stage.locator('.cs6-chat')).toContainText('รวม 3 รายการ');
     expect(await textOverlapIssues(page)).toEqual([]);
-    // ตุน: the summary is Plus's and Pro's, its split into goals Pro's (send-monthly-report.ts)
-    await topics.nth(3).click();
-    await expect(words).toContainText('สรุปทุกเดือนใน Plus และ Pro · ปุ่มแบ่งเข้าเป้าหมายใน Pro');
+    // ตาม: the 08:00 reminders are Plus's and Pro's
+    await topics.nth(4).click();
+    await expect(words).toContainText('ใช้ได้ในแพ็กเกจ Plus และ Pro');
     await bring(page, '.cs6-split .cs6-chat', 90);
     expect(await textOverlapIssues(page)).toEqual([]);
     expect(await fits(page)).toBe(true);
@@ -120,7 +135,7 @@ for (const [width, height] of [[1440, 900], [1024, 768], [390, 844], [320, 568]]
     const all = page.locator('#cl-all');
     await expect(all.getByRole('heading', { level: 2 })).toHaveAccessibleName('ดูทุกอย่างที่เลขากระรอกทำได้');
     const topics = all.locator('.fs6-groups button');
-    await expect(topics).toHaveText(['จดรายรับรายจ่าย', 'เอกสาร', 'เตือนและตามเงิน', 'สรุปและภาษี']);
+    await expect(topics).toHaveText(['จดรายรับรายจ่าย', 'เอกสาร', 'ตั้งเตือนและตามเงิน', 'สรุปและภาษี']);
     await expect(topics.first()).toHaveAttribute('aria-pressed', 'true');
     const lines = all.locator('.fs6-list > li > button');
     await expect(lines.first()).toHaveAttribute('aria-expanded', 'true');

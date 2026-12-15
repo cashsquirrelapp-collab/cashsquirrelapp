@@ -126,7 +126,7 @@ test('the problems: เคยเป็นแบบนี้ไหม? and the ow
 });
 
 // The chat, reminder and spending pages and the rust band of nine cards went on 2026-12-08 (owner: say each thing once): the
-// LINE chat stage (ออก จด เตือน ตุน) shows them, with every feature by topic further down (landing-stage.spec.ts).
+// LINE chat stage (รับงาน เตือน ออก จด ตาม รับเงิน) shows them, with every feature by topic further down (landing-stage.spec.ts).
 test('the features: the chat stage first, the documents as the app\'s own A4 sheets, each page with its plan; nothing sent anywhere', async ({ page }) => {
   const api: string[] = [];
   page.on('request', request => { const url = new URL(request.url()); if (url.pathname.startsWith('/api/')) api.push(`${request.method()} ${url.pathname}`); });

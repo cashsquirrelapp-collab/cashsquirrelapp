@@ -1,0 +1,128 @@
+// The LINE chats on the landing (owner, 2026-12-16: "สาธิตวิธีการใช้เยอะๆ ... UI อะไรที่อัปเดตลงใหม่ ... ปรับด้วย"): each step
+// from taking a job to getting paid, made from the very builders the server sends with (made-up names and amounts), and
+// written to frontend/src/features/marketing/v6/lineSamples.json, which v6/LineFlex.tsx draws as LINE draws it.
+// Run again after a LINE card's look changes:  npx tsx scripts/make-landing-line-samples.mts
+import { writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+
+process.env.APP_URL = 'https://krarok.com';
+delete process.env.LIFF_ID;
+const A = await import('../backend/src/services/lineAssistant.ts');
+const R = await import('../backend/src/services/lineReminders.ts');
+const D = await import('../backend/src/services/lineDocumentDraft.ts');
+const { appointmentSetMessage } = await import('../backend/src/ai/lineAppointmentCard.ts');
+const { savedEntriesMessage } = await import('../backend/src/ai/lineEntrySaved.ts');
+const { buildTaxSeasonMessage } = await import('../backend/src/services/taxSeason.ts');
+
+type Said = { from: 'me'; text?: string; image?: string; images?: number; at: string } | { from: 'bot'; message: unknown; at: string };
+const me = (at: string, text: string): Said => ({ from: 'me', text, at });
+const pic = (at: string, image: string, images?: number): Said => ({ from: 'me', image, images, at });
+const bot = (at: string, ...messages: unknown[]): Said[] => messages.map(message => ({ from: 'bot', message, at }));
+
+const TODAY = '2026-12-16';
+const NOW = new Date(`${TODAY}T01:00:00Z`);
+const ISSUER = { name: 'สตูดิโอตัวอย่าง', address: 'กรุงเทพฯ', taxId: '0-1055-12345-67-8', phone: '089-000-0000' };
+const job = { id: 'demo-brand-a', name: 'ถ่ายรูปสินค้า', client: 'Brand A', value: 15000, received: 0, pending: 15000, status: 'pending', isPosted: false, payDate: '2026-12-30' };
+
+// 1 · รับงาน: one line in the chat, the job is saved and its delivery reminded.
+const take: Said[] = [
+  me('10:12', 'รับงานถ่ายรูปสินค้า Brand A 15,000 ส่งศุกร์นี้ เงินเข้า 30 ธ.ค.'),
+  ...bot('10:12', A.buildJobSavedMessage(job as never), appointmentSetMessage([{ id: 'apt-demo0001', jobId: job.id, about: 'ส่งงาน', title: 'ถ่ายรูปสินค้า · Brand A',
+    date: '2026-12-18', start: '10:00', remindAt: '2026-12-18', remindTime: '10:00' } as never])),
+];
+
+// 2 · เตือน: an appointment set by typing, then the reminder at its time, spoken.
+const remind: Said[] = [
+  me('09:40', 'พรุ่งนี้บ่ายสองโมงครึ่ง ประชุมกับลูกค้า Brand B เตือนก่อนครึ่งชั่วโมง'),
+  ...bot('09:40', appointmentSetMessage([{ id: 'apt-demo0002', title: 'ประชุมกับลูกค้า Brand B', date: '2026-12-17', start: '14:30', remindAt: '2026-12-17', remindTime: '14:00' } as never])),
+  ...bot('14:00', R.jobReminderBubble('ถึงเวลาเตรียมตัวประชุมกับลูกค้า Brand B แล้วนะครับ อีกครึ่งชั่วโมงเริ่ม', { id: 'demo-meet' }, false)),
+];
+
+// 3 · ออก: a document from one line; check the draft, press สร้างเอกสาร.
+// The quick reader takes one word for the client ("Brand"), so the sample names the whole one as the person typed it.
+const parsed = D.parseLineDocumentCreate('ออกใบแจ้งหนี้ให้ Brand A ถ่ายรูปสินค้า 15,000 หัก ณ ที่จ่าย 3%')!;
+const stored = D.newDocumentDraft({ ...parsed, client: { ...parsed.client, name: 'Brand A' }, items: parsed.items.map(item => ({ ...item, description: 'ถ่ายรูปสินค้า' })) }, NOW);
+const record = D.buildLineDocumentRecord(stored.draft, D.documentIssuer(ISSUER), NOW, 'a3f91c07-0000-4000-8000-00000000d0c5');
+const docs: Said[] = [
+  me('11:05', 'ออกใบแจ้งหนี้ให้ Brand A ถ่ายรูปสินค้า 15,000 หัก ณ ที่จ่าย 3%'),
+  ...bot('11:05', D.buildDocumentDraftCard(stored, ISSUER)),
+  me('11:06', 'สร้างเอกสาร'),
+  ...bot('11:06', D.buildDocumentCreatedCard(record)),
+];
+
+// 4 · จด: three receipts at once, one summary card.
+const note: Said[] = [
+  pic('19:20', '/landing-v6/receipts.webp', 3),
+  ...bot('19:21', savedEntriesMessage([
+    { kind: 'expense', name: 'ค่าเช่าไฟสตูดิโอ', amount: 1200, date: TODAY, category: 'อุปกรณ์' },
+    { kind: 'expense', name: 'ค่าแท็กซี่ไปกองถ่าย', amount: 186, date: TODAY, category: 'เดินทาง' },
+    { kind: 'expense', name: 'ค่าพร็อพถ่ายสินค้า', amount: 640, date: TODAY, category: 'วัสดุ' },
+  ], TODAY)),
+];
+
+// 5 · ตาม: 08:00, the money due today and late, in one card (to the person only, never to the client).
+const day = (offset: number) => new Date(Date.parse(`${TODAY}T00:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);
+const owed = R.findJobsNeedingAttention([
+  { id: 'demo-1', name: 'ออกแบบโลโก้', client: 'ร้านกาแฟตัวอย่าง', status: 'pending', pending: 4500, payDate: day(-3) },
+  { id: 'demo-2', name: 'ตัดต่อวิดีโอ 3 คลิป', client: 'Brand C', status: 'pending', pending: 9000, payDate: day(0) },
+  { id: 'demo-3', name: 'รีวิวสกินแคร์', client: 'Brand D', status: 'pending', pending: 6000, payDate: day(0) },
+] as never, NOW);
+const follow: Said[] = [
+  ...bot('08:00', ...R.buildMorningMessages({ deliveries: [{ id: 'demo-4', name: 'ถ่ายรูปสินค้า', client: 'Brand A', diffDays: 0, isPosted: false } as never], payments: owed, now: NOW, buttons: true }).messages),
+];
+
+// 6 · รับเงิน: the client's transfer arrives; the job is paid in full, the tax withheld noted.
+const paid: Said[] = [
+  me('15:42', 'Brand A โอนมาแล้ว 14,550'),
+  ...bot('15:42', A.buildJobSavedMessage({ ...job, status: 'done', isPosted: true, received: 14550, pending: 0, whtRate: 3, whtAmount: 450 } as never, 32400)),
+];
+
+// The feature examples further down (v6/FeatureExamples.tsx).
+const chat: Said[] = [
+  me('12:20', 'ค่าข้าวกับลูกค้า 240'),
+  ...bot('12:20', A.buildExpenseSavedMessage({ id: 'demo-e1', name: 'ค่าข้าวกับลูกค้า', category: 'อาหาร', amount: 240, date: TODAY, note: '' } as never)),
+  me('17:45', 'รับค่าตัดต่อคลิปจากคุณเอ 3,500'),
+  ...bot('17:45', A.buildJobSavedMessage({ id: 'demo-j1', name: 'ตัดต่อคลิป', client: 'คุณเอ', value: 3500, received: 3500, pending: 0, status: 'done', isPosted: true } as never)),
+];
+const slip: Said[] = [
+  pic('22:06', '/landing-v6/slip.jpg'),
+  ...bot('22:06', A.buildExpenseSavedMessage({ id: 'demo-e2', name: 'จ่ายบิล ถุงเงิน', category: 'ค่าบริการ', amount: 70, date: TODAY, note: '' } as never)),
+];
+const ALARM_JOB = 'ตัดต่อคลิปรีวิวสินค้า';
+const alarmJob: Said[] = [
+  me('09:12', `เตือนส่งงาน${ALARM_JOB} วันนี้ 16:30 ด้วยนะ`),
+  ...bot('09:12', appointmentSetMessage([{ id: 'apt-demo0003', jobId: 'demo-clip', about: 'ส่งงาน', title: ALARM_JOB, date: TODAY, start: '16:30', remindAt: TODAY, remindTime: '16:30' } as never])),
+  ...bot('16:30', R.jobReminderBubble(`ถึงเวลาส่งงาน${ALARM_JOB}ให้ลูกค้าแล้วนะครับ`, { id: 'demo-clip', name: ALARM_JOB, isPosted: false, remindKind: 'deliver' })),
+  me('16:31', `ส่งงานแล้ว · ${ALARM_JOB}`),
+  ...bot('16:31', { type: 'text', text: `เรียบร้อยครับ เปลี่ยน "${ALARM_JOB}" เป็นส่งแล้ว\nยอดรอรับ ฿3,500 ถึงวันรับเงินแล้วผมจะเตือนให้ครับ` }),
+];
+const alarmMeeting: Said[] = [
+  me('10:05', 'นัดประชุมลูกค้าพรุ่งนี้บ่ายสอง เตือนก่อน 30 นาที'),
+  ...bot('10:05', appointmentSetMessage([{ id: 'apt-demo0004', title: 'ประชุมลูกค้า', date: '2026-12-17', start: '14:00', remindAt: '2026-12-17', remindTime: '13:30' } as never])),
+  ...bot('13:30', { type: 'text', text: 'ถึงเวลาเตรียมตัวไปประชุมลูกค้าแล้วนะครับ อีก 30 นาทีเริ่ม' }),
+];
+const alarmErrand: Said[] = [
+  me('21:40', 'พรุ่งนี้ 9 โมงเตือนไปธนาคารด้วย'),
+  ...bot('21:40', appointmentSetMessage([{ id: 'apt-demo0005', title: 'ไปธนาคาร', date: '2026-12-17', start: '09:00', remindAt: '2026-12-17', remindTime: '09:00' } as never])),
+  ...bot('09:00', { type: 'text', text: 'ถึงเวลาไปธนาคารแล้วนะครับ' }),
+];
+
+// Free has no payment-day reminder, so its chat promises none (services/lineDeliveryActions.ts).
+const alarmJobFree: Said[] = alarmJob.map(said => (said.from === 'bot' && (said.message as { type?: string }).type === 'text'
+  ? { ...said, message: { type: 'text', text: `เรียบร้อยครับ เปลี่ยน "${ALARM_JOB}" เป็นส่งแล้ว\nยอดรอรับ ฿3,500 ดูวันรับเงินได้ในแอปครับ` } } : said));
+// Plus and Pro: money late, then a message for the person to send the client themselves.
+const chase: Said[] = [
+  ...bot('08:00', R.buildOverdueCard(R.findJobsNeedingAttention([
+    { id: 'demo-5', name: 'ถ่ายภาพสินค้า', client: 'ลูกค้าตัวอย่าง A', status: 'pending', pending: 4500, payDate: day(-3) }] as never, NOW), { now: NOW })),
+  me('08:05', 'ร่างข้อความทวง ครับ'),
+  ...bot('08:05', { type: 'text', text: 'สวัสดีครับ คุณลูกค้าตัวอย่าง A ขอตามเรื่องค่างาน "ถ่ายภาพสินค้า" 4,500 บาทหน่อยนะครับ ครบกำหนดไปเมื่อวันที่ 13 ธ.ค. 2569\nถ้าโอนแล้ว รบกวนส่งสลิปให้ด้วยนะครับ จะได้บันทึกไว้ ขอบคุณมากครับ' }),
+];
+const tax: Said[] = [
+  ...bot('08:00', buildTaxSeasonMessage({ taxYear: 2569, gross: 420000, withheld: 12600, receipts: 18 }, 'open')),
+];
+
+const scenes = { take, remind, docs, note, follow, paid, chat, slip, alarmJob, alarmJobFree, alarmMeeting, alarmErrand, chase, tax };
+// Pictures on krarok.com are the site's own files: kept as paths, so the landing loads them from itself.
+const json = JSON.stringify(scenes, null, 1).replaceAll('https://krarok.com/', '/');
+await writeFile(resolve('frontend/src/features/marketing/v6/lineSamples.json'), json + '\n');
+console.log(Object.fromEntries(Object.entries(scenes).map(([k, v]) => [k, v.length])), `${Math.round(json.length / 1024)} KB`);

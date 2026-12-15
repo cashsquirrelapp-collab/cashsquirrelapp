@@ -548,6 +548,10 @@ button.fx6-go { border: 0; padding: 0 16px; font-family: inherit; line-height: 1
 @media (max-width: 1099px) and (min-width: 900px) {
   .cs6v-grid { grid-template-columns: minmax(0, 1fr) auto; gap: 32px; }
   .cs6v-topic p { font-size: 17px; }
+  /* six steps in one row under the narrow frame: words only, reaching a little into the gap on either side */
+  .cs6v-pills { min-width: calc(100% + 40px); margin: 0 -20px; }
+  .cs6v-pill { min-height: 40px; padding: 0 10px; font-size: 14.5px; }
+  .cs6v-pill i { display: none; }
 }
 @media (max-width: 959px) and (min-width: 900px) { .cs6v-title { font-size: 42px; } }
 @media (prefers-reduced-motion: reduce) { .cs6v-topic.is-on, .cs6v-pill, .cs6v-pill i { transition: none; } }
@@ -579,3 +583,29 @@ button.fx6-go { border: 0; padding: 0 16px; font-family: inherit; line-height: 1
 @media (max-width: 899px) { .fx6-alarm .fx6-phone { zoom: 0.58; } }
 @media (max-width: 374px) { .fx6-alarm .fx6-phone { zoom: 0.52; } }
 @media (prefers-reduced-motion: reduce) { .fx6-alarm-chips button { transition: none; } }
+
+/* The cards LINE really gets (LineFlex.tsx, 2026-12-16): drawn at LINE's own sizes, shrunk to the chat's width. */
+.lf6-bot { align-items: flex-start; }
+.lf6-bot > .fx6-time { align-self: flex-end; }
+.lf6-bot.is-more { margin-top: -4px; }
+.lf6-bot.is-more > span.fx6-avatar { visibility: hidden; }
+.lf6-msg { flex: 0 1 auto; min-width: 0; max-width: 300px; display: flex; flex-direction: column; color: #111111; }
+.lf6-msg .fx6-says { max-width: 100%; }
+.lf6-bubble { font-family: inherit; }
+.lf6-bubble img { user-select: none; }
+.lf6-carousel { display: flex; gap: 8px; overflow: hidden; max-width: 300px; }
+.lf6-carousel > .lf6-bubble { flex: 0 0 auto; }
+.lf6-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.lf6-photo { display: block; width: 150px; border-radius: 14px; }
+.lf6-photos { display: grid; grid-template-columns: repeat(3, 62px); gap: 3px; border-radius: 14px; overflow: hidden; }
+.lf6-receipt { position: relative; display: flex; flex-direction: column; gap: 5px; height: 92px; padding: 12px 8px; background: #FBFAF8; box-shadow: inset 0 0 0 1px #E8E3DE; }
+.lf6-receipt i { display: block; height: 3px; border-radius: 2px; background: #D9D3CD; }
+.lf6-receipt i:nth-child(2) { width: 70%; }
+.lf6-receipt i:nth-child(3) { width: 85%; }
+.lf6-receipt b { position: absolute; left: 8px; right: 8px; bottom: 12px; height: 5px; border-radius: 2px; background: #8F8780; }
+.fx6-overlay .lf6-msg { color: #111111; }
+.lc6-thread > * { zoom: var(--fit, 1); }
+/* Six steps since 2026-12-16: one row of pills on a computer. */
+/* The pills take the panel's width and never widen it (six of them would squeeze the words beside it on an iPad). */
+.cs6v-pills { gap: 4px; width: 0; min-width: 100%; }
+.cs6v-pill { gap: 5px; padding: 0 11px 0 4px; }

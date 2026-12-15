@@ -6,7 +6,7 @@
 import React from 'react';
 import { useMedia } from './useMedia';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { CalendarDays, Check, ChevronDown, HandCoins, MonitorSmartphone, PiggyBank, X } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, HandCoins, MonitorSmartphone, X } from 'lucide-react';
 import type { PlanTier } from '../../../../../shared/plans';
 import { tr, T } from '../../../i18n/tr';
 import { FEATURES, type FeatureKey } from './FeatureExamples';
@@ -15,14 +15,13 @@ import './featureShowcase.css';
 const GROUPS: { name: string; keys: FeatureKey[] }[] = [
   { name: T('จดรายรับรายจ่าย'), keys: ['chat', 'slip', 'records', 'import'] },
   { name: T('เอกสาร'), keys: ['docs', 'sign', 'brand', 'vault'] },
-  { name: T('เตือนและตามเงิน'), keys: ['remind', 'chase'] },
+  { name: T('ตั้งเตือนและตามเงิน'), keys: ['alarm', 'remind', 'chase'] },
   { name: T('สรุปและภาษี'), keys: ['monthly', 'report', 'tax'] },
 ];
 /** Things every plan has that need no example of their own. */
 const EXTRAS = [
-  { icon: CalendarDays, text: T('ปฏิทินเงินเข้า') },
+  { icon: CalendarDays, text: T('ตารางงานและนัดหมาย') },
   { icon: HandCoins, text: T('รับเงินบางส่วนหรือแบ่งงวด') },
-  { icon: PiggyBank, text: T('เป้าหมายเก็บเงิน') },
   { icon: MonitorSmartphone, text: T('ใช้ได้ทั้งคอม iPad มือถือ และ LINE') },
 ];
 const TIERS: [PlanTier, string][] = [['free', 'Free'], ['plus', 'Plus'], ['pro', 'Pro']];

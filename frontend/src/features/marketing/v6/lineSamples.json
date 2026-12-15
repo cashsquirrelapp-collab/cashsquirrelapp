@@ -1,0 +1,4062 @@
+{
+ "take": [
+  {
+   "from": "me",
+   "text": "รับงานถ่ายรูปสินค้า Brand A 15,000 ส่งศุกร์นี้ เงินเข้า 30 ธ.ค.",
+   "at": "10:12"
+  },
+  {
+   "from": "bot",
+   "message": {
+    "type": "flex",
+    "altText": "เพิ่มงาน \"ถ่ายรูปสินค้า\" เป็นกำลังดำเนินการแล้วครับ",
+    "contents": {
+     "type": "bubble",
+     "size": "mega",
+     "body": {
+      "type": "box",
+      "layout": "horizontal",
+      "paddingAll": "0px",
+      "contents": [
+       {
+        "type": "box",
+        "layout": "vertical",
+        "width": "6px",
+        "flex": 0,
+        "backgroundColor": "#C24A16",
+        "contents": []
+       },
+       {
+        "type": "box",
+        "layout": "vertical",
+        "flex": 1,
+        "paddingAll": "18px",
+        "paddingBottom": "6px",
+        "contents": [
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "sm",
+          "alignItems": "center",
+          "contents": [
+           {
+            "type": "box",
+            "layout": "vertical",
+            "width": "22px",
+            "height": "22px",
+            "flex": 0,
+            "cornerRadius": "999px",
+            "backgroundColor": "#C24A16",
+            "justifyContent": "center",
+            "alignItems": "center",
+            "contents": [
+             {
+              "type": "text",
+              "text": "✓",
+              "size": "xs",
+              "weight": "bold",
+              "color": "#FFFFFF",
+              "align": "center"
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": "เพิ่มงานแล้ว · กำลังทำ",
+            "size": "sm",
+            "weight": "bold",
+            "color": "#C24A16",
+            "flex": 1,
+            "wrap": true
+           },
+           {
+            "type": "text",
+            "text": "งาน",
+            "size": "xs",
+            "color": "#6B6560",
+            "flex": 0,
+            "wrap": false
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "layout": "vertical",
+          "spacing": "xs",
+          "margin": "md",
+          "contents": [
+           {
+            "type": "text",
+            "text": "ถ่ายรูปสินค้า · Brand A",
+            "size": "sm",
+            "weight": "bold",
+            "color": "#1C1917",
+            "wrap": true
+           },
+           {
+            "type": "text",
+            "text": "งานใหม่ ฿ 15,000",
+            "size": "xs",
+            "color": "#6B6560",
+            "wrap": true
+           },
+           {
+            "type": "text",
+            "text": "กำลังดำเนินการ",
+            "size": "xs",
+            "color": "#6B6560",
+            "wrap": true
+           }
+          ]
+         },
+         {
+          "type": "button",
+          "style": "link",
+          "height": "sm",
+          "color": "#C24A16",
+          "margin": "sm",
+          "action": {
+           "type": "uri",
+           "label": "เปิดในแอป",
+           "uri": "/jobs"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     "styles": {
+      "body": {
+       "backgroundColor": "#FFFFFF"
+      }
+     }
+    }
+   },
+   "at": "10:12"
+  },
+  {
+   "from": "bot",
+   "message": {
+    "type": "flex",
+    "altText": "ตั้งเตือนแล้ว: ถ่ายรูปสินค้า · Brand A ศุกร์ 18 ธ.ค. 2569 10:00 น.",
+    "contents": {
+     "type": "bubble",
+     "size": "kilo",
+     "body": {
+      "type": "box",
+      "layout": "horizontal",
+      "paddingAll": "0px",
+      "spacing": "none",
+      "backgroundColor": "#FFFFFF",
+      "contents": [
+       {
+        "type": "box",
+        "layout": "vertical",
+        "width": "84px",
+        "flex": 0,
+        "backgroundColor": "#A63F1B",
+        "justifyContent": "center",
+        "alignItems": "center",
+        "paddingTop": "16px",
+        "paddingBottom": "16px",
+        "paddingStart": "6px",
+        "paddingEnd": "6px",
+        "spacing": "xs",
+        "contents": [
+         {
+          "type": "text",
+          "text": "ศ. 18 ธ.ค.",
+          "size": "xxs",
+          "color": "#F6DCCD",
+          "align": "center",
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "10:00",
+          "size": "xl",
+          "weight": "bold",
+          "color": "#FFFFFF",
+          "align": "center",
+          "wrap": false
+         }
+        ]
+       },
+       {
+        "type": "separator",
+        "color": "#E5E3DF"
+       },
+       {
+        "type": "box",
+        "layout": "vertical",
+        "flex": 1,
+        "paddingAll": "14px",
+        "paddingBottom": "12px",
+        "spacing": "xs",
+        "contents": [
+         {
+          "type": "text",
+          "text": "ตั้งเตือนแล้ว",
+          "size": "xs",
+          "weight": "bold",
+          "color": "#12804F"
+         },
+         {
+          "type": "text",
+          "text": "เตือนส่งงาน ถ่ายรูปสินค้า · Brand A",
+          "size": "sm",
+          "color": "#1C1917",
+          "wrap": true
+         },
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "lg",
+          "margin": "md",
+          "contents": [
+           {
+            "type": "text",
+            "text": "แก้ไขเวลา",
+            "size": "sm",
+            "weight": "bold",
+            "color": "#A63F1B",
+            "flex": 0,
+            "action": {
+             "type": "datetimepicker",
+             "label": "แก้ไขเวลา",
+             "data": "jrem:time:demo-brand-a",
+             "mode": "datetime",
+             "initial": "2026-12-18T10:00"
+            }
+           },
+           {
+            "type": "text",
+            "text": "เปิดงาน",
+            "size": "sm",
+            "weight": "regular",
+            "color": "#7D7772",
+            "flex": 0,
+            "action": {
+             "type": "uri",
+             "label": "เปิดงาน",
+             "uri": "/jobs?job=demo-brand-a"
+            }
+           },
+           {
+            "type": "filler"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "styles": {
+      "body": {
+       "backgroundColor": "#FFFFFF"
+      }
+     }
+    }
+   },
+   "at": "10:12"
+  }
+ ],
+ "remind": [
+  {
+   "from": "me",
+   "text": "พรุ่งนี้บ่ายสองโมงครึ่ง ประชุมกับลูกค้า Brand B เตือนก่อนครึ่งชั่วโมง",
+   "at": "09:40"
+  },
+  {
+   "from": "bot",
+   "message": {
+    "type": "flex",
+    "altText": "ตั้งเตือนแล้ว: ประชุมกับลูกค้า Brand B พฤหัสบดี 17 ธ.ค. 2569 14:30 น.",
+    "contents": {
+     "type": "bubble",
+     "size": "kilo",
+     "body": {
+      "type": "box",
+      "layout": "horizontal",
+      "paddingAll": "0px",
+      "spacing": "none",
+      "backgroundColor": "#FFFFFF",
+      "contents": [
+       {
+        "type": "box",
+        "layout": "vertical",
+        "width": "84px",
+        "flex": 0,
+        "backgroundColor": "#A63F1B",
+        "justifyContent": "center",
+        "alignItems": "center",
+        "paddingTop": "16px",
+        "paddingBottom": "16px",
+        "paddingStart": "6px",
+        "paddingEnd": "6px",
+        "spacing": "xs",
+        "contents": [
+         {
+          "type": "text",
+          "text": "พฤ. 17 ธ.ค.",
+          "size": "xxs",
+          "color": "#F6DCCD",
+          "align": "center",
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "14:30",
+          "size": "xl",
+          "weight": "bold",
+          "color": "#FFFFFF",
+          "align": "center",
+          "wrap": false
+         }
+        ]
+       },
+       {
+        "type": "separator",
+        "color": "#E5E3DF"
+       },
+       {
+        "type": "box",
+        "layout": "vertical",
+        "flex": 1,
+        "paddingAll": "14px",
+        "paddingBottom": "12px",
+        "spacing": "xs",
+        "contents": [
+         {
+          "type": "text",
+          "text": "ตั้งเตือนแล้ว",
+          "size": "xs",
+          "weight": "bold",
+          "color": "#12804F"
+         },
+         {
+          "type": "text",
+          "text": "ประชุมกับลูกค้า Brand B",
+          "size": "sm",
+          "color": "#1C1917",
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "เตือน 14:00 น.",
+          "size": "xxs",
+          "color": "#7D7772",
+          "wrap": true
+         },
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "lg",
+          "margin": "md",
+          "contents": [
+           {
+            "type": "text",
+            "text": "แก้ไขเวลา",
+            "size": "sm",
+            "weight": "bold",
+            "color": "#A63F1B",
+            "flex": 0,
+            "action": {
+             "type": "datetimepicker",
+             "label": "แก้ไขเวลา",
+             "data": "apt:time:apt-demo0002",
+             "mode": "datetime",
+             "initial": "2026-12-17T14:30"
+            }
+           },
+           {
+            "type": "text",
+            "text": "เปิดตารางงาน",
+            "size": "sm",
+            "weight": "regular",
+            "color": "#7D7772",
+            "flex": 0,
+            "action": {
+             "type": "uri",
+             "label": "เปิดตารางงาน",
+             "uri": "/calendar"
+            }
+           },
+           {
+            "type": "filler"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "styles": {
+      "body": {
+       "backgroundColor": "#FFFFFF"
+      }
+     }
+    }
+   },
+   "at": "09:40"
+  },
+  {
+   "from": "bot",
+   "message": {
+    "type": "text",
+    "text": "ถึงเวลาเตรียมตัวประชุมกับลูกค้า Brand B แล้วนะครับ อีกครึ่งชั่วโมงเริ่ม"
+   },
+   "at": "14:00"
+  }
+ ],
+ "docs": [
+  {
+   "from": "me",
+   "text": "ออกใบแจ้งหนี้ให้ Brand A ถ่ายรูปสินค้า 15,000 หัก ณ ที่จ่าย 3%",
+   "at": "11:05"
+  },
+  {
+   "from": "bot",
+   "message": {
+    "type": "flex",
+    "altText": "ใบแจ้งหนี้ แบบร่าง ฿14,550.00",
+    "contents": {
+     "type": "bubble",
+     "size": "mega",
+     "header": {
+      "type": "box",
+      "layout": "horizontal",
+      "paddingStart": "18px",
+      "paddingEnd": "12px",
+      "paddingTop": "10px",
+      "paddingBottom": "10px",
+      "backgroundColor": "#8A3315",
+      "alignItems": "center",
+      "contents": [
+       {
+        "type": "box",
+        "layout": "vertical",
+        "flex": 1,
+        "spacing": "xs",
+        "justifyContent": "center",
+        "contents": [
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "sm",
+          "alignItems": "center",
+          "contents": [
+           {
+            "type": "text",
+            "text": "ใบแจ้งหนี้",
+            "size": "md",
+            "weight": "bold",
+            "color": "#FFFFFF",
+            "flex": 0,
+            "wrap": false
+           },
+           {
+            "type": "box",
+            "layout": "vertical",
+            "flex": 0,
+            "cornerRadius": "999px",
+            "backgroundColor": "#FFF1E8",
+            "paddingStart": "8px",
+            "paddingEnd": "8px",
+            "paddingTop": "2px",
+            "paddingBottom": "2px",
+            "contents": [
+             {
+              "type": "text",
+              "text": "แบบร่าง",
+              "size": "xxs",
+              "weight": "bold",
+              "color": "#8A3315",
+              "wrap": false
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "text": "พร้อมสร้างเอกสาร",
+          "size": "xxs",
+          "color": "#FFFFFFD9",
+          "wrap": true
+         }
+        ]
+       },
+       {
+        "type": "image",
+        "url": "/line/mascot-v6-reminder.png",
+        "size": "44px",
+        "aspectRatio": "1:1",
+        "aspectMode": "fit",
+        "flex": 0
+       }
+      ]
+     },
+     "body": {
+      "type": "box",
+      "layout": "vertical",
+      "paddingAll": "20px",
+      "paddingTop": "16px",
+      "contents": [
+       {
+        "type": "box",
+        "layout": "vertical",
+        "spacing": "xs",
+        "contents": [
+         {
+          "type": "text",
+          "text": "ยอดชำระสุทธิ",
+          "size": "xs",
+          "color": "#6B6560",
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "฿14,550.00",
+          "size": "xl",
+          "weight": "bold",
+          "color": "#8A3315",
+          "wrap": true
+         }
+        ]
+       },
+       {
+        "type": "separator",
+        "color": "#E7E5E4",
+        "margin": "lg"
+       },
+       {
+        "type": "box",
+        "layout": "horizontal",
+        "spacing": "md",
+        "margin": "md",
+        "contents": [
+         {
+          "type": "text",
+          "text": "ผู้ออกเอกสาร",
+          "size": "xs",
+          "color": "#6B6560",
+          "flex": 1,
+          "wrap": true
+         },
+         {
+          "type": "box",
+          "layout": "vertical",
+          "flex": 2,
+          "spacing": "xs",
+          "contents": [
+           {
+            "type": "text",
+            "text": "สตูดิโอตัวอย่าง",
+            "size": "sm",
+            "color": "#1C1917",
+            "align": "end",
+            "wrap": true
+           },
+           {
+            "type": "text",
+            "text": "กรุงเทพฯ",
+            "size": "xxs",
+            "color": "#6B6560",
+            "align": "end",
+            "wrap": true,
+            "maxLines": 3
+           },
+           {
+            "type": "text",
+            "text": "เลขผู้เสียภาษี 0-1055-12345-67-8",
+            "size": "xxs",
+            "color": "#6B6560",
+            "align": "end",
+            "wrap": true,
+            "maxLines": 1
+           },
+           {
+            "type": "text",
+            "text": "โทร 089-000-0000",
+            "size": "xxs",
+            "color": "#6B6560",
+            "align": "end",
+            "wrap": true,
+            "maxLines": 1
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "box",
+        "layout": "horizontal",
+        "spacing": "md",
+        "margin": "md",
+        "contents": [
+         {
+          "type": "text",
+          "text": "ลูกค้า",
+          "size": "xs",
+          "color": "#6B6560",
+          "flex": 1,
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "Brand A",
+          "size": "sm",
+          "color": "#1C1917",
+          "weight": "regular",
+          "flex": 2,
+          "align": "end",
+          "wrap": true
+         }
+        ]
+       },
+       {
+        "type": "box",
+        "layout": "horizontal",
+        "spacing": "md",
+        "margin": "md",
+        "contents": [
+         {
+          "type": "text",
+          "text": "ถ่ายรูปสินค้า",
+          "size": "xs",
+          "color": "#6B6560",
+          "flex": 1,
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "฿15,000.00",
+          "size": "sm",
+          "color": "#1C1917",
+          "weight": "regular",
+          "flex": 0,
+          "align": "end",
+          "wrap": true
+         }
+        ]
+       },
+       {
+        "type": "box",
+        "layout": "horizontal",
+        "spacing": "md",
+        "margin": "md",
+        "contents": [
+         {
+          "type": "text",
+          "text": "หัก ณ ที่จ่าย 3%",
+          "size": "xs",
+          "color": "#6B6560",
+          "flex": 1,
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "−฿450.00",
+          "size": "sm",
+          "color": "#1C1917",
+          "weight": "regular",
+          "flex": 0,
+          "align": "end",
+          "wrap": true
+         }
+        ]
+       },
+       {
+        "type": "text",
+        "text": "ยังไม่ได้กรอก (ไม่บังคับ): ที่อยู่ลูกค้า · เลขผู้เสียภาษีลูกค้า",
+        "size": "xxs",
+        "color": "#6B6560",
+        "margin": "lg",
+        "wrap": true
+       },
+       {
+        "type": "separator",
+        "color": "#E7E5E4",
+        "margin": "xl"
+       },
+       {
+        "type": "text",
+        "text": "ตรวจแล้วกด สร้างเอกสาร ได้เลย หรือเพิ่มรายละเอียดในฟอร์มก่อน",
+        "size": "xs",
+        "color": "#6B6560",
+        "wrap": true,
+        "margin": "lg"
+       }
+      ]
+     },
+     "styles": {
+      "header": {
+       "backgroundColor": "#8A3315"
+      },
+      "body": {
+       "backgroundColor": "#FFFFFF"
+      },
+      "footer": {
+       "backgroundColor": "#FFFFFF"
+      }
+     },
+     "footer": {
+      "type": "box",
+      "layout": "vertical",
+      "spacing": "sm",
+      "paddingAll": "20px",
+      "paddingTop": "0px",
+      "contents": [
+       {
+        "type": "button",
+        "style": "primary",
+        "color": "#C24A16",
+        "height": "sm",
+        "action": {
+         "type": "postback",
+         "label": "สร้างเอกสาร",
+         "data": "doc:create:981f7f1f1369f0e0",
+         "displayText": "สร้างใบแจ้งหนี้"
+        }
+       },
+       {
+        "type": "box",
+        "layout": "horizontal",
+        "spacing": "sm",
+        "contents": [
+         {
+          "type": "button",
+          "style": "secondary",
+          "color": "#F5F5F4",
+          "height": "sm",
+          "flex": 1,
+          "action": {
+           "type": "postback",
+           "label": "ยกเลิก",
+           "data": "doc:cancel:981f7f1f1369f0e0",
+           "displayText": "ยกเลิกเอกสาร"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "at": "11:05"
+  },
+  {
+   "from": "me",
+   "text": "สร้างเอกสาร",
+   "at": "11:06"
+  },
+  {
+   "from": "bot",
+   "message": {
+    "type": "flex",
+    "altText": "สร้างใบแจ้งหนี้แล้ว INV-2569-A3F91C07 Brand A ฿14,550.00",
+    "contents": {
+     "type": "bubble",
+     "size": "mega",
+     "header": {
+      "type": "box",
+      "layout": "horizontal",
+      "paddingStart": "18px",
+      "paddingEnd": "12px",
+      "paddingTop": "10px",
+      "paddingBottom": "10px",
+      "backgroundColor": "#8A3315",
+      "alignItems": "center",
+      "contents": [
+       {
+        "type": "box",
+        "layout": "vertical",
+        "flex": 1,
+        "spacing": "xs",
+        "justifyContent": "center",
+        "contents": [
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "sm",
+          "alignItems": "center",
+          "contents": [
+           {
+            "type": "text",
+            "text": "ใบแจ้งหนี้",
+            "size": "md",
+            "weight": "bold",
+            "color": "#FFFFFF",
+            "flex": 0,
+            "wrap": false
+           },
+           {
+            "type": "box",
+            "layout": "vertical",
+            "flex": 0,
+            "cornerRadius": "999px",
+            "backgroundColor": "#FFF1E8",
+            "paddingStart": "8px",
+            "paddingEnd": "8px",
+            "paddingTop": "2px",
+            "paddingBottom": "2px",
+            "contents": [
+             {
+              "type": "text",
+              "text": "สร้างแล้ว",
+              "size": "xxs",
+              "weight": "bold",
+              "color": "#8A3315",
+              "wrap": false
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "text": "INV-2569-A3F91C07",
+          "size": "xxs",
+          "color": "#FFFFFFD9",
+          "wrap": true
+         }
+        ]
+       },
+       {
+        "type": "image",
+        "url": "/line/mascot-v6-reminder.png",
+        "size": "44px",
+        "aspectRatio": "1:1",
+        "aspectMode": "fit",
+        "flex": 0
+       }
+      ]
+     },
+     "body": {
+      "type": "box",
+      "layout": "vertical",
+      "paddingAll": "20px",
+      "paddingTop": "16px",
+      "contents": [
+       {
+        "type": "box",
+        "layout": "vertical",
+        "spacing": "xs",
+        "contents": [
+         {
+          "type": "text",
+          "text": "ยอดชำระสุทธิ",
+          "size": "xs",
+          "color": "#6B6560",
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "฿14,550.00",
+          "size": "xl",
+          "weight": "bold",
+          "color": "#8A3315",
+          "wrap": true
+         }
+        ]
+       },
+       {
+        "type": "separator",
+        "color": "#E7E5E4",
+        "margin": "lg"
+       },
+       {
+        "type": "box",
+        "layout": "horizontal",
+        "spacing": "md",
+        "margin": "md",
+        "contents": [
+         {
+          "type": "text",
+          "text": "ลูกค้า",
+          "size": "xs",
+          "color": "#6B6560",
+          "flex": 1,
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "Brand A",
+          "size": "sm",
+          "color": "#1C1917",
+          "weight": "regular",
+          "flex": 2,
+          "align": "end",
+          "wrap": true
+         }
+        ]
+       },
+       {
+        "type": "box",
+        "layout": "horizontal",
+        "spacing": "md",
+        "margin": "md",
+        "contents": [
+         {
+          "type": "text",
+          "text": "วันที่ออก",
+          "size": "xs",
+          "color": "#6B6560",
+          "flex": 1,
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "16 ธ.ค. 2569",
+          "size": "sm",
+          "color": "#1C1917",
+          "weight": "regular",
+          "flex": 0,
+          "align": "end",
+          "wrap": true
+         }
+        ]
+       },
+       {
+        "type": "separator",
+        "color": "#E7E5E4",
+        "margin": "xl"
+       },
+       {
+        "type": "text",
+        "text": "ยังไม่ได้ส่งให้ลูกค้า",
+        "size": "xs",
+        "color": "#6B6560",
+        "wrap": true,
+        "margin": "lg"
+       }
+      ]
+     },
+     "footer": {
+      "type": "box",
+      "layout": "vertical",
+      "paddingAll": "20px",
+      "paddingTop": "0px",
+      "contents": [
+       {
+        "type": "button",
+        "style": "primary",
+        "color": "#C24A16",
+        "height": "sm",
+        "action": {
+         "type": "uri",
+         "label": "ดูเอกสาร · ดาวน์โหลด PDF",
+         "uri": "/invoice?type=invoice&document=a3f91c07-0000-4000-8000-00000000d0c5"
+        }
+       }
+      ]
+     },
+     "styles": {
+      "header": {
+       "backgroundColor": "#8A3315"
+      },
+      "body": {
+       "backgroundColor": "#FFFFFF"
+      },
+      "footer": {
+       "backgroundColor": "#FFFFFF"
+      }
+     }
+    }
+   },
+   "at": "11:06"
+  }
+ ],
+ "note": [
+  {
+   "from": "me",
+   "image": "/landing-v6/receipts.webp",
+   "images": 3,
+   "at": "19:20"
+  },
+  {
+   "from": "bot",
+   "message": {
+    "type": "flex",
+    "altText": "บันทึกแล้ว 3 รายการ −฿2,026",
+    "contents": {
+     "type": "bubble",
+     "size": "mega",
+     "hero": {
+      "type": "image",
+      "url": "/line/saved-card/head-v1.png",
+      "size": "full",
+      "aspectRatio": "900:336",
+      "aspectMode": "cover"
+     },
+     "body": {
+      "type": "box",
+      "layout": "vertical",
+      "paddingAll": "20px",
+      "paddingTop": "6px",
+      "contents": [
+       {
+        "type": "box",
+        "layout": "vertical",
+        "spacing": "sm",
+        "margin": "none",
+        "contents": [
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "sm",
+          "alignItems": "center",
+          "contents": [
+           {
+            "type": "box",
+            "layout": "vertical",
+            "flex": 0,
+            "cornerRadius": "999px",
+            "backgroundColor": "#FBEAE8",
+            "paddingStart": "10px",
+            "paddingEnd": "10px",
+            "paddingTop": "3px",
+            "paddingBottom": "3px",
+            "contents": [
+             {
+              "type": "text",
+              "text": "รายจ่าย",
+              "size": "xxs",
+              "weight": "bold",
+              "color": "#B42318",
+              "wrap": false
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": "อุปกรณ์",
+            "size": "xs",
+            "color": "#6B6560",
+            "flex": 1,
+            "wrap": false
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "md",
+          "alignItems": "center",
+          "contents": [
+           {
+            "type": "text",
+            "text": "ค่าเช่าไฟสตูดิโอ",
+            "size": "md",
+            "weight": "bold",
+            "color": "#1C1917",
+            "flex": 1,
+            "wrap": true,
+            "maxLines": 2
+           },
+           {
+            "type": "text",
+            "text": "−฿1,200",
+            "size": "md",
+            "weight": "bold",
+            "color": "#B42318",
+            "flex": 0,
+            "align": "end",
+            "wrap": false
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "sm",
+          "alignItems": "center",
+          "contents": [
+           {
+            "type": "text",
+            "text": "วันนี้",
+            "size": "xs",
+            "color": "#6B6560",
+            "flex": 1,
+            "wrap": false
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "separator",
+        "color": "#E7E5E4",
+        "margin": "lg"
+       },
+       {
+        "type": "box",
+        "layout": "vertical",
+        "spacing": "sm",
+        "margin": "lg",
+        "contents": [
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "sm",
+          "alignItems": "center",
+          "contents": [
+           {
+            "type": "box",
+            "layout": "vertical",
+            "flex": 0,
+            "cornerRadius": "999px",
+            "backgroundColor": "#FBEAE8",
+            "paddingStart": "10px",
+            "paddingEnd": "10px",
+            "paddingTop": "3px",
+            "paddingBottom": "3px",
+            "contents": [
+             {
+              "type": "text",
+              "text": "รายจ่าย",
+              "size": "xxs",
+              "weight": "bold",
+              "color": "#B42318",
+              "wrap": false
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": "เดินทาง",
+            "size": "xs",
+            "color": "#6B6560",
+            "flex": 1,
+            "wrap": false
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "md",
+          "alignItems": "center",
+          "contents": [
+           {
+            "type": "text",
+            "text": "ค่าแท็กซี่ไปกองถ่าย",
+            "size": "md",
+            "weight": "bold",
+            "color": "#1C1917",
+            "flex": 1,
+            "wrap": true,
+            "maxLines": 2
+           },
+           {
+            "type": "text",
+            "text": "−฿186",
+            "size": "md",
+            "weight": "bold",
+            "color": "#B42318",
+            "flex": 0,
+            "align": "end",
+            "wrap": false
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "sm",
+          "alignItems": "center",
+          "contents": [
+           {
+            "type": "text",
+            "text": "วันนี้",
+            "size": "xs",
+            "color": "#6B6560",
+            "flex": 1,
+            "wrap": false
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "separator",
+        "color": "#E7E5E4",
+        "margin": "lg"
+       },
+       {
+        "type": "box",
+        "layout": "vertical",
+        "spacing": "sm",
+        "margin": "lg",
+        "contents": [
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "sm",
+          "alignItems": "center",
+          "contents": [
+           {
+            "type": "box",
+            "layout": "vertical",
+            "flex": 0,
+            "cornerRadius": "999px",
+            "backgroundColor": "#FBEAE8",
+            "paddingStart": "10px",
+            "paddingEnd": "10px",
+            "paddingTop": "3px",
+            "paddingBottom": "3px",
+            "contents": [
+             {
+              "type": "text",
+              "text": "รายจ่าย",
+              "size": "xxs",
+              "weight": "bold",
+              "color": "#B42318",
+              "wrap": false
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": "วัสดุ",
+            "size": "xs",
+            "color": "#6B6560",
+            "flex": 1,
+            "wrap": false
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "md",
+          "alignItems": "center",
+          "contents": [
+           {
+            "type": "text",
+            "text": "ค่าพร็อพถ่ายสินค้า",
+            "size": "md",
+            "weight": "bold",
+            "color": "#1C1917",
+            "flex": 1,
+            "wrap": true,
+            "maxLines": 2
+           },
+           {
+            "type": "text",
+            "text": "−฿640",
+            "size": "md",
+            "weight": "bold",
+            "color": "#B42318",
+            "flex": 0,
+            "align": "end",
+            "wrap": false
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "sm",
+          "alignItems": "center",
+          "contents": [
+           {
+            "type": "text",
+            "text": "วันนี้",
+            "size": "xs",
+            "color": "#6B6560",
+            "flex": 1,
+            "wrap": false
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "separator",
+        "color": "#1C1917",
+        "margin": "xl"
+       },
+       {
+        "type": "box",
+        "layout": "horizontal",
+        "margin": "lg",
+        "alignItems": "center",
+        "contents": [
+         {
+          "type": "text",
+          "text": "รวม 3 รายการ",
+          "size": "sm",
+          "weight": "bold",
+          "color": "#1C1917",
+          "flex": 1
+         },
+         {
+          "type": "box",
+          "layout": "vertical",
+          "flex": 0,
+          "spacing": "xs",
+          "contents": [
+           {
+            "type": "text",
+            "text": "−฿2,026",
+            "size": "md",
+            "weight": "bold",
+            "color": "#B42318",
+            "align": "end",
+            "wrap": false
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "footer": {
+      "type": "box",
+      "layout": "vertical",
+      "spacing": "sm",
+      "paddingAll": "20px",
+      "paddingTop": "0px",
+      "contents": [
+       {
+        "type": "box",
+        "layout": "horizontal",
+        "spacing": "sm",
+        "contents": [
+         {
+          "type": "button",
+          "style": "primary",
+          "color": "#C24A16",
+          "height": "sm",
+          "flex": 1,
+          "action": {
+           "type": "uri",
+           "label": "ดูในแอป",
+           "uri": "/incomeExpense"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     "styles": {
+      "header": {
+       "backgroundColor": "#C24A16"
+      },
+      "body": {
+       "backgroundColor": "#FFFFFF"
+      },
+      "footer": {
+       "backgroundColor": "#FFFFFF"
+      }
+     }
+    }
+   },
+   "at": "19:21"
+  }
+ ],
+ "follow": [
+  {
+   "from": "bot",
+   "message": {
+    "type": "flex",
+    "altText": "วันนี้ต้องส่ง ถ่ายรูปสินค้า ให้Brand A นะครับ",
+    "contents": {
+     "type": "bubble",
+     "size": "kilo",
+     "body": {
+      "type": "box",
+      "layout": "vertical",
+      "paddingAll": "16px",
+      "spacing": "md",
+      "contents": [
+       {
+        "type": "text",
+        "text": "วันนี้ต้องส่ง ถ่ายรูปสินค้า ให้Brand A นะครับ",
+        "size": "sm",
+        "color": "#1C1917",
+        "wrap": true
+       },
+       {
+        "type": "box",
+        "layout": "horizontal",
+        "spacing": "sm",
+        "contents": [
+         {
+          "type": "box",
+          "layout": "vertical",
+          "flex": 1,
+          "cornerRadius": "10px",
+          "paddingTop": "10px",
+          "paddingBottom": "10px",
+          "backgroundColor": "#C24A16",
+          "borderWidth": "1px",
+          "borderColor": "#C24A16",
+          "action": {
+           "type": "postback",
+           "label": "ส่งแล้ว",
+           "data": "deliver:done:demo-4",
+           "displayText": "ส่งงานแล้ว · ถ่ายรูปสินค้า"
+          },
+          "contents": [
+           {
+            "type": "text",
+            "text": "ส่งแล้ว",
+            "size": "xs",
+            "weight": "bold",
+            "color": "#FFFFFF",
+            "align": "center"
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "layout": "vertical",
+          "flex": 1,
+          "cornerRadius": "10px",
+          "paddingTop": "10px",
+          "paddingBottom": "10px",
+          "backgroundColor": "#F5F5F4",
+          "borderWidth": "1px",
+          "borderColor": "#F5F5F4",
+          "action": {
+           "type": "postback",
+           "label": "ยังไม่ส่ง",
+           "data": "deliver:later:demo-4",
+           "displayText": "ยังไม่ได้ส่ง · ถ่ายรูปสินค้า"
+          },
+          "contents": [
+           {
+            "type": "text",
+            "text": "ยังไม่ส่ง",
+            "size": "xs",
+            "weight": "bold",
+            "color": "#1C1917",
+            "align": "center"
+           }
+          ]
+         }
+        ],
+        "margin": "lg"
+       }
+      ]
+     }
+    }
+   },
+   "at": "08:00"
+  },
+  {
+   "from": "bot",
+   "message": {
+    "type": "flex",
+    "altText": "เงินที่ต้องตาม 3 รายการ รวม ฿19,500",
+    "contents": {
+     "type": "bubble",
+     "size": "mega",
+     "header": {
+      "type": "box",
+      "layout": "horizontal",
+      "paddingStart": "18px",
+      "paddingEnd": "12px",
+      "paddingTop": "10px",
+      "paddingBottom": "10px",
+      "backgroundColor": "#8A3315",
+      "alignItems": "center",
+      "contents": [
+       {
+        "type": "box",
+        "layout": "vertical",
+        "flex": 1,
+        "spacing": "xs",
+        "justifyContent": "center",
+        "contents": [
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "sm",
+          "alignItems": "center",
+          "contents": [
+           {
+            "type": "text",
+            "text": "แจ้งเตือน",
+            "size": "md",
+            "weight": "bold",
+            "color": "#FFFFFF",
+            "flex": 0,
+            "wrap": false
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "text": "เตือนรับเงิน",
+          "size": "sm",
+          "weight": "bold",
+          "color": "#FFFFFF",
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "ครบกำหนดและเลยกำหนดชำระ · 16 ธ.ค. 69",
+          "size": "xxs",
+          "color": "#FFFFFFD9",
+          "wrap": true
+         }
+        ]
+       },
+       {
+        "type": "image",
+        "url": "/line/mascot-v6-urgent.png",
+        "size": "44px",
+        "aspectRatio": "1:1",
+        "aspectMode": "fit",
+        "flex": 0
+       }
+      ]
+     },
+     "body": {
+      "type": "box",
+      "layout": "vertical",
+      "paddingAll": "20px",
+      "paddingTop": "16px",
+      "contents": [
+       {
+        "type": "box",
+        "layout": "vertical",
+        "spacing": "xs",
+        "contents": [
+         {
+          "type": "text",
+          "text": "ยอดที่ต้องตามวันนี้",
+          "size": "xs",
+          "color": "#6B6560",
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "฿ 19,500",
+          "size": "xxl",
+          "weight": "bold",
+          "color": "#8A3315",
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "3 รายการ · ครบกำหนดวันนี้ 2 · เลยกำหนด 1",
+          "size": "xs",
+          "color": "#6B6560",
+          "wrap": true
+         }
+        ]
+       },
+       {
+        "type": "separator",
+        "color": "#E7E5E4",
+        "margin": "lg"
+       },
+       {
+        "type": "box",
+        "layout": "vertical",
+        "margin": "lg",
+        "contents": [
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "sm",
+          "alignItems": "center",
+          "contents": [
+           {
+            "type": "box",
+            "layout": "vertical",
+            "width": "8px",
+            "height": "8px",
+            "cornerRadius": "4px",
+            "backgroundColor": "#C24A16",
+            "flex": 0,
+            "contents": []
+           },
+           {
+            "type": "text",
+            "text": "ครบกำหนดวันนี้ · 2 รายการ",
+            "size": "xs",
+            "weight": "bold",
+            "color": "#C24A16",
+            "wrap": true,
+            "flex": 1
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "layout": "vertical",
+          "margin": "md",
+          "contents": [
+           {
+            "type": "box",
+            "layout": "vertical",
+            "margin": "none",
+            "spacing": "xs",
+            "contents": [
+             {
+              "type": "box",
+              "layout": "horizontal",
+              "spacing": "sm",
+              "contents": [
+               {
+                "type": "text",
+                "text": "1. ตัดต่อวิดีโอ 3 คลิป",
+                "size": "sm",
+                "weight": "regular",
+                "color": "#1C1917",
+                "wrap": true,
+                "maxLines": 2,
+                "flex": 1
+               },
+               {
+                "type": "text",
+                "text": "฿ 9,000",
+                "size": "sm",
+                "weight": "bold",
+                "color": "#1C1917",
+                "align": "end",
+                "flex": 0,
+                "wrap": true
+               }
+              ]
+             },
+             {
+              "type": "text",
+              "text": "Brand C",
+              "size": "xs",
+              "color": "#6B6560",
+              "wrap": true,
+              "maxLines": 1
+             }
+            ]
+           },
+           {
+            "type": "box",
+            "layout": "horizontal",
+            "spacing": "sm",
+            "margin": "md",
+            "contents": [
+             {
+              "type": "box",
+              "layout": "vertical",
+              "flex": 1,
+              "cornerRadius": "10px",
+              "paddingTop": "10px",
+              "paddingBottom": "10px",
+              "backgroundColor": "#C24A16",
+              "borderWidth": "1px",
+              "borderColor": "#C24A16",
+              "action": {
+               "type": "postback",
+               "label": "ได้รับแล้ว",
+               "data": "due:paid:demo-2",
+               "displayText": "ได้รับเงินแล้ว · ตัดต่อวิดีโอ 3 คลิป"
+              },
+              "contents": [
+               {
+                "type": "text",
+                "text": "ได้รับแล้ว",
+                "size": "xs",
+                "weight": "bold",
+                "color": "#FFFFFF",
+                "align": "center"
+               }
+              ]
+             },
+             {
+              "type": "box",
+              "layout": "vertical",
+              "flex": 1,
+              "cornerRadius": "10px",
+              "paddingTop": "10px",
+              "paddingBottom": "10px",
+              "backgroundColor": "#F5F5F4",
+              "borderWidth": "1px",
+              "borderColor": "#F5F5F4",
+              "action": {
+               "type": "postback",
+               "label": "ยังไม่ได้",
+               "data": "due:later:demo-2",
+               "displayText": "ยังไม่ได้รับเงิน · ตัดต่อวิดีโอ 3 คลิป"
+              },
+              "contents": [
+               {
+                "type": "text",
+                "text": "ยังไม่ได้",
+                "size": "xs",
+                "weight": "bold",
+                "color": "#1C1917",
+                "align": "center"
+               }
+              ]
+             },
+             {
+              "type": "box",
+              "layout": "vertical",
+              "flex": 1,
+              "cornerRadius": "10px",
+              "paddingTop": "10px",
+              "paddingBottom": "10px",
+              "backgroundColor": "#F5F5F4",
+              "borderWidth": "1px",
+              "borderColor": "#F5F5F4",
+              "action": {
+               "type": "postback",
+               "label": "ได้ไม่ครบ",
+               "data": "due:partial:demo-2",
+               "inputOption": "openKeyboard",
+               "fillInText": "รับเงินบางส่วน #ED2409 ยอด "
+              },
+              "contents": [
+               {
+                "type": "text",
+                "text": "ได้ไม่ครบ",
+                "size": "xs",
+                "weight": "bold",
+                "color": "#1C1917",
+                "align": "center"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "layout": "vertical",
+          "margin": "md",
+          "contents": [
+           {
+            "type": "box",
+            "layout": "vertical",
+            "margin": "none",
+            "spacing": "xs",
+            "contents": [
+             {
+              "type": "box",
+              "layout": "horizontal",
+              "spacing": "sm",
+              "contents": [
+               {
+                "type": "text",
+                "text": "2. รีวิวสกินแคร์",
+                "size": "sm",
+                "weight": "regular",
+                "color": "#1C1917",
+                "wrap": true,
+                "maxLines": 2,
+                "flex": 1
+               },
+               {
+                "type": "text",
+                "text": "฿ 6,000",
+                "size": "sm",
+                "weight": "bold",
+                "color": "#1C1917",
+                "align": "end",
+                "flex": 0,
+                "wrap": true
+               }
+              ]
+             },
+             {
+              "type": "text",
+              "text": "Brand D",
+              "size": "xs",
+              "color": "#6B6560",
+              "wrap": true,
+              "maxLines": 1
+             }
+            ]
+           },
+           {
+            "type": "box",
+            "layout": "horizontal",
+            "spacing": "sm",
+            "margin": "md",
+            "contents": [
+             {
+              "type": "box",
+              "layout": "vertical",
+              "flex": 1,
+              "cornerRadius": "10px",
+              "paddingTop": "10px",
+              "paddingBottom": "10px",
+              "backgroundColor": "#C24A16",
+              "borderWidth": "1px",
+              "borderColor": "#C24A16",
+              "action": {
+               "type": "postback",
+               "label": "ได้รับแล้ว",
+               "data": "due:paid:demo-3",
+               "displayText": "ได้รับเงินแล้ว · รีวิวสกินแคร์"
+              },
+              "contents": [
+               {
+                "type": "text",
+                "text": "ได้รับแล้ว",
+                "size": "xs",
+                "weight": "bold",
+                "color": "#FFFFFF",
+                "align": "center"
+               }
+              ]
+             },
+             {
+              "type": "box",
+              "layout": "vertical",
+              "flex": 1,
+              "cornerRadius": "10px",
+              "paddingTop": "10px",
+              "paddingBottom": "10px",
+              "backgroundColor": "#F5F5F4",
+              "borderWidth": "1px",
+              "borderColor": "#F5F5F4",
+              "action": {
+               "type": "postback",
+               "label": "ยังไม่ได้",
+               "data": "due:later:demo-3",
+               "displayText": "ยังไม่ได้รับเงิน · รีวิวสกินแคร์"
+              },
+              "contents": [
+               {
+                "type": "text",
+                "text": "ยังไม่ได้",
+                "size": "xs",
+                "weight": "bold",
+                "color": "#1C1917",
+                "align": "center"
+               }
+              ]
+             },
+             {
+              "type": "box",
+              "layout": "vertical",
+              "flex": 1,
+              "cornerRadius": "10px",
+              "paddingTop": "10px",
+              "paddingBottom": "10px",
+              "backgroundColor": "#F5F5F4",
+              "borderWidth": "1px",
+              "borderColor": "#F5F5F4",
+              "action": {
+               "type": "postback",
+               "label": "ได้ไม่ครบ",
+               "data": "due:partial:demo-3",
+               "inputOption": "openKeyboard",
+               "fillInText": "รับเงินบางส่วน #B22B5E ยอด "
+              },
+              "contents": [
+               {
+                "type": "text",
+                "text": "ได้ไม่ครบ",
+                "size": "xs",
+                "weight": "bold",
+                "color": "#1C1917",
+                "align": "center"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "box",
+        "layout": "vertical",
+        "margin": "lg",
+        "contents": [
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "sm",
+          "alignItems": "center",
+          "contents": [
+           {
+            "type": "box",
+            "layout": "vertical",
+            "width": "8px",
+            "height": "8px",
+            "cornerRadius": "4px",
+            "backgroundColor": "#B42318",
+            "flex": 0,
+            "contents": []
+           },
+           {
+            "type": "text",
+            "text": "เลยกำหนด · 1 รายการ",
+            "size": "xs",
+            "weight": "bold",
+            "color": "#B42318",
+            "wrap": true,
+            "flex": 1
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "layout": "vertical",
+          "margin": "md",
+          "contents": [
+           {
+            "type": "box",
+            "layout": "vertical",
+            "margin": "none",
+            "spacing": "xs",
+            "contents": [
+             {
+              "type": "box",
+              "layout": "horizontal",
+              "spacing": "sm",
+              "contents": [
+               {
+                "type": "text",
+                "text": "3. ออกแบบโลโก้",
+                "size": "sm",
+                "weight": "regular",
+                "color": "#1C1917",
+                "wrap": true,
+                "maxLines": 2,
+                "flex": 1
+               },
+               {
+                "type": "text",
+                "text": "฿ 4,500",
+                "size": "sm",
+                "weight": "bold",
+                "color": "#1C1917",
+                "align": "end",
+                "flex": 0,
+                "wrap": true
+               }
+              ]
+             },
+             {
+              "type": "text",
+              "text": "ร้านกาแฟตัวอย่าง",
+              "size": "xs",
+              "color": "#6B6560",
+              "wrap": true,
+              "maxLines": 1
+             },
+             {
+              "type": "text",
+              "text": "กำหนด 13 ธ.ค. 69 · เลย 3 วัน",
+              "size": "xs",
+              "color": "#B42318",
+              "wrap": true
+             }
+            ]
+           },
+           {
+            "type": "box",
+            "layout": "horizontal",
+            "spacing": "sm",
+            "margin": "md",
+            "contents": [
+             {
+              "type": "box",
+              "layout": "vertical",
+              "flex": 1,
+              "cornerRadius": "10px",
+              "paddingTop": "10px",
+              "paddingBottom": "10px",
+              "backgroundColor": "#C24A16",
+              "borderWidth": "1px",
+              "borderColor": "#C24A16",
+              "action": {
+               "type": "postback",
+               "label": "ได้รับแล้ว",
+               "data": "due:paid:demo-1",
+               "displayText": "ได้รับเงินแล้ว · ออกแบบโลโก้"
+              },
+              "contents": [
+               {
+                "type": "text",
+                "text": "ได้รับแล้ว",
+                "size": "xs",
+                "weight": "bold",
+                "color": "#FFFFFF",
+                "align": "center"
+               }
+              ]
+             },
+             {
+              "type": "box",
+              "layout": "vertical",
+              "flex": 1,
+              "cornerRadius": "10px",
+              "paddingTop": "10px",
+              "paddingBottom": "10px",
+              "backgroundColor": "#F5F5F4",
+              "borderWidth": "1px",
+              "borderColor": "#F5F5F4",
+              "action": {
+               "type": "postback",
+               "label": "ยังไม่ได้",
+               "data": "due:later:demo-1",
+               "displayText": "ยังไม่ได้รับเงิน · ออกแบบโลโก้"
+              },
+              "contents": [
+               {
+                "type": "text",
+                "text": "ยังไม่ได้",
+                "size": "xs",
+                "weight": "bold",
+                "color": "#1C1917",
+                "align": "center"
+               }
+              ]
+             },
+             {
+              "type": "box",
+              "layout": "vertical",
+              "flex": 1,
+              "cornerRadius": "10px",
+              "paddingTop": "10px",
+              "paddingBottom": "10px",
+              "backgroundColor": "#F5F5F4",
+              "borderWidth": "1px",
+              "borderColor": "#F5F5F4",
+              "action": {
+               "type": "postback",
+               "label": "ได้ไม่ครบ",
+               "data": "due:partial:demo-1",
+               "inputOption": "openKeyboard",
+               "fillInText": "รับเงินบางส่วน #10322A ยอด "
+              },
+              "contents": [
+               {
+                "type": "text",
+                "text": "ได้ไม่ครบ",
+                "size": "xs",
+                "weight": "bold",
+                "color": "#1C1917",
+                "align": "center"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "separator",
+        "color": "#E7E5E4",
+        "margin": "xl"
+       },
+       {
+        "type": "text",
+        "text": "รับเงินแล้ว? กดปุ่มใต้รายการ บันทึกให้ทันที",
+        "size": "xs",
+        "color": "#6B6560",
+        "wrap": true,
+        "margin": "lg"
+       }
+      ]
+     },
+     "footer": {
+      "type": "box",
+      "layout": "vertical",
+      "paddingAll": "20px",
+      "paddingTop": "0px",
+      "contents": [
+       {
+        "type": "button",
+        "style": "secondary",
+        "color": "#F5F5F4",
+        "height": "sm",
+        "action": {
+         "type": "uri",
+         "label": "ดูรายการรอรับเงิน",
+         "uri": "/receivables"
+        }
+       }
+      ]
+     },
+     "styles": {
+      "header": {
+       "backgroundColor": "#8A3315"
+      },
+      "body": {
+       "backgroundColor": "#FFFFFF"
+      },
+      "footer": {
+       "backgroundColor": "#FFFFFF"
+      }
+     }
+    }
+   },
+   "at": "08:00"
+  }
+ ],
+ "paid": [
+  {
+   "from": "me",
+   "text": "Brand A โอนมาแล้ว 14,550",
+   "at": "15:42"
+  },
+  {
+   "from": "bot",
+   "message": {
+    "type": "flex",
+    "altText": "บันทึกงาน \"ถ่ายรูปสินค้า\" สำเร็จแล้วครับ",
+    "contents": {
+     "type": "bubble",
+     "size": "mega",
+     "body": {
+      "type": "box",
+      "layout": "horizontal",
+      "paddingAll": "0px",
+      "contents": [
+       {
+        "type": "box",
+        "layout": "vertical",
+        "width": "6px",
+        "flex": 0,
+        "backgroundColor": "#12804F",
+        "contents": []
+       },
+       {
+        "type": "box",
+        "layout": "vertical",
+        "flex": 1,
+        "paddingAll": "18px",
+        "paddingBottom": "6px",
+        "contents": [
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "sm",
+          "alignItems": "center",
+          "contents": [
+           {
+            "type": "box",
+            "layout": "vertical",
+            "width": "22px",
+            "height": "22px",
+            "flex": 0,
+            "cornerRadius": "999px",
+            "backgroundColor": "#12804F",
+            "justifyContent": "center",
+            "alignItems": "center",
+            "contents": [
+             {
+              "type": "text",
+              "text": "✓",
+              "size": "xs",
+              "weight": "bold",
+              "color": "#FFFFFF",
+              "align": "center"
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": "บันทึกรับเงินแล้ว",
+            "size": "sm",
+            "weight": "bold",
+            "color": "#12804F",
+            "flex": 1,
+            "wrap": true
+           },
+           {
+            "type": "text",
+            "text": "รายรับ",
+            "size": "xs",
+            "color": "#6B6560",
+            "flex": 0,
+            "wrap": false
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "layout": "vertical",
+          "spacing": "xs",
+          "margin": "md",
+          "contents": [
+           {
+            "type": "text",
+            "text": "ถ่ายรูปสินค้า · Brand A",
+            "size": "sm",
+            "weight": "bold",
+            "color": "#1C1917",
+            "wrap": true
+           },
+           {
+            "type": "text",
+            "text": "รับเงิน +฿ 14,550",
+            "size": "xs",
+            "color": "#6B6560",
+            "wrap": true
+           },
+           {
+            "type": "text",
+            "text": "จ่ายครบแล้ว",
+            "size": "xs",
+            "color": "#6B6560",
+            "wrap": true
+           },
+           {
+            "type": "text",
+            "text": "หัก ณ ที่จ่าย 3% -฿ 450",
+            "size": "xs",
+            "color": "#6B6560",
+            "wrap": true
+           }
+          ]
+         },
+         {
+          "type": "separator",
+          "color": "#E7E5E4",
+          "margin": "lg"
+         },
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "md",
+          "margin": "md",
+          "contents": [
+           {
+            "type": "text",
+            "text": "คงเหลือเดือนนี้",
+            "size": "xs",
+            "color": "#6B6560",
+            "flex": 1,
+            "wrap": true
+           },
+           {
+            "type": "text",
+            "text": "฿ 32,400",
+            "size": "sm",
+            "color": "#1D7347",
+            "weight": "bold",
+            "flex": 0,
+            "align": "end",
+            "wrap": true
+           }
+          ]
+         },
+         {
+          "type": "button",
+          "style": "link",
+          "height": "sm",
+          "color": "#C24A16",
+          "margin": "sm",
+          "action": {
+           "type": "uri",
+           "label": "เปิดในแอป",
+           "uri": "/jobs"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     "styles": {
+      "body": {
+       "backgroundColor": "#FFFFFF"
+      }
+     }
+    }
+   },
+   "at": "15:42"
+  }
+ ],
+ "chat": [
+  {
+   "from": "me",
+   "text": "ค่าข้าวกับลูกค้า 240",
+   "at": "12:20"
+  },
+  {
+   "from": "bot",
+   "message": {
+    "type": "flex",
+    "altText": "บันทึกรายจ่าย \"ค่าข้าวกับลูกค้า\" ฿ 240 แล้ว",
+    "contents": {
+     "type": "bubble",
+     "size": "mega",
+     "body": {
+      "type": "box",
+      "layout": "horizontal",
+      "paddingAll": "0px",
+      "contents": [
+       {
+        "type": "box",
+        "layout": "vertical",
+        "width": "6px",
+        "flex": 0,
+        "backgroundColor": "#B3261E",
+        "contents": []
+       },
+       {
+        "type": "box",
+        "layout": "vertical",
+        "flex": 1,
+        "paddingAll": "18px",
+        "paddingBottom": "6px",
+        "contents": [
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "sm",
+          "alignItems": "center",
+          "contents": [
+           {
+            "type": "box",
+            "layout": "vertical",
+            "width": "22px",
+            "height": "22px",
+            "flex": 0,
+            "cornerRadius": "999px",
+            "backgroundColor": "#B3261E",
+            "justifyContent": "center",
+            "alignItems": "center",
+            "contents": [
+             {
+              "type": "text",
+              "text": "✓",
+              "size": "xs",
+              "weight": "bold",
+              "color": "#FFFFFF",
+              "align": "center"
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": "บันทึกรายจ่ายแล้ว",
+            "size": "sm",
+            "weight": "bold",
+            "color": "#B3261E",
+            "flex": 1,
+            "wrap": true
+           },
+           {
+            "type": "text",
+            "text": "รายจ่าย",
+            "size": "xs",
+            "color": "#6B6560",
+            "flex": 0,
+            "wrap": false
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "layout": "vertical",
+          "spacing": "xs",
+          "margin": "md",
+          "contents": [
+           {
+            "type": "text",
+            "text": "ค่าข้าวกับลูกค้า",
+            "size": "sm",
+            "weight": "bold",
+            "color": "#1C1917",
+            "wrap": true
+           },
+           {
+            "type": "text",
+            "text": "จ่าย ฿ 240 · อาหาร",
+            "size": "xs",
+            "color": "#6B6560",
+            "wrap": true
+           },
+           {
+            "type": "text",
+            "text": "16 ธ.ค. 2569",
+            "size": "xs",
+            "color": "#6B6560",
+            "wrap": true
+           }
+          ]
+         },
+         {
+          "type": "button",
+          "style": "link",
+          "height": "sm",
+          "color": "#C24A16",
+          "margin": "sm",
+          "action": {
+           "type": "uri",
+           "label": "ดูใบรับรองแทนใบเสร็จ",
+           "uri": "/incomeExpense?expense=demo-e1&receipt=1"
+          }
+         },
+         {
+          "type": "button",
+          "style": "link",
+          "height": "sm",
+          "color": "#C24A16",
+          "margin": "none",
+          "action": {
+           "type": "uri",
+           "label": "แก้ไข",
+           "uri": "/incomeExpense?expense=demo-e1"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     "styles": {
+      "body": {
+       "backgroundColor": "#FFFFFF"
+      }
+     }
+    }
+   },
+   "at": "12:20"
+  },
+  {
+   "from": "me",
+   "text": "รับค่าตัดต่อคลิปจากคุณเอ 3,500",
+   "at": "17:45"
+  },
+  {
+   "from": "bot",
+   "message": {
+    "type": "flex",
+    "altText": "บันทึกงาน \"ตัดต่อคลิป\" สำเร็จแล้วครับ",
+    "contents": {
+     "type": "bubble",
+     "size": "mega",
+     "body": {
+      "type": "box",
+      "layout": "horizontal",
+      "paddingAll": "0px",
+      "contents": [
+       {
+        "type": "box",
+        "layout": "vertical",
+        "width": "6px",
+        "flex": 0,
+        "backgroundColor": "#12804F",
+        "contents": []
+       },
+       {
+        "type": "box",
+        "layout": "vertical",
+        "flex": 1,
+        "paddingAll": "18px",
+        "paddingBottom": "6px",
+        "contents": [
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "sm",
+          "alignItems": "center",
+          "contents": [
+           {
+            "type": "box",
+            "layout": "vertical",
+            "width": "22px",
+            "height": "22px",
+            "flex": 0,
+            "cornerRadius": "999px",
+            "backgroundColor": "#12804F",
+            "justifyContent": "center",
+            "alignItems": "center",
+            "contents": [
+             {
+              "type": "text",
+              "text": "✓",
+              "size": "xs",
+              "weight": "bold",
+              "color": "#FFFFFF",
+              "align": "center"
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": "บันทึกรับเงินแล้ว",
+            "size": "sm",
+            "weight": "bold",
+            "color": "#12804F",
+            "flex": 1,
+            "wrap": true
+           },
+           {
+            "type": "text",
+            "text": "รายรับ",
+            "size": "xs",
+            "color": "#6B6560",
+            "flex": 0,
+            "wrap": false
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "layout": "vertical",
+          "spacing": "xs",
+          "margin": "md",
+          "contents": [
+           {
+            "type": "text",
+            "text": "ตัดต่อคลิป · คุณเอ",
+            "size": "sm",
+            "weight": "bold",
+            "color": "#1C1917",
+            "wrap": true
+           },
+           {
+            "type": "text",
+            "text": "รับเงิน +฿ 3,500",
+            "size": "xs",
+            "color": "#6B6560",
+            "wrap": true
+           },
+           {
+            "type": "text",
+            "text": "จ่ายครบแล้ว",
+            "size": "xs",
+            "color": "#6B6560",
+            "wrap": true
+           }
+          ]
+         },
+         {
+          "type": "button",
+          "style": "link",
+          "height": "sm",
+          "color": "#C24A16",
+          "margin": "sm",
+          "action": {
+           "type": "uri",
+           "label": "เปิดในแอป",
+           "uri": "/jobs"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     "styles": {
+      "body": {
+       "backgroundColor": "#FFFFFF"
+      }
+     }
+    }
+   },
+   "at": "17:45"
+  }
+ ],
+ "slip": [
+  {
+   "from": "me",
+   "image": "/landing-v6/slip.jpg",
+   "at": "22:06"
+  },
+  {
+   "from": "bot",
+   "message": {
+    "type": "flex",
+    "altText": "บันทึกรายจ่าย \"จ่ายบิล ถุงเงิน\" ฿ 70 แล้ว",
+    "contents": {
+     "type": "bubble",
+     "size": "mega",
+     "body": {
+      "type": "box",
+      "layout": "horizontal",
+      "paddingAll": "0px",
+      "contents": [
+       {
+        "type": "box",
+        "layout": "vertical",
+        "width": "6px",
+        "flex": 0,
+        "backgroundColor": "#B3261E",
+        "contents": []
+       },
+       {
+        "type": "box",
+        "layout": "vertical",
+        "flex": 1,
+        "paddingAll": "18px",
+        "paddingBottom": "6px",
+        "contents": [
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "sm",
+          "alignItems": "center",
+          "contents": [
+           {
+            "type": "box",
+            "layout": "vertical",
+            "width": "22px",
+            "height": "22px",
+            "flex": 0,
+            "cornerRadius": "999px",
+            "backgroundColor": "#B3261E",
+            "justifyContent": "center",
+            "alignItems": "center",
+            "contents": [
+             {
+              "type": "text",
+              "text": "✓",
+              "size": "xs",
+              "weight": "bold",
+              "color": "#FFFFFF",
+              "align": "center"
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": "บันทึกรายจ่ายแล้ว",
+            "size": "sm",
+            "weight": "bold",
+            "color": "#B3261E",
+            "flex": 1,
+            "wrap": true
+           },
+           {
+            "type": "text",
+            "text": "รายจ่าย",
+            "size": "xs",
+            "color": "#6B6560",
+            "flex": 0,
+            "wrap": false
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "layout": "vertical",
+          "spacing": "xs",
+          "margin": "md",
+          "contents": [
+           {
+            "type": "text",
+            "text": "จ่ายบิล ถุงเงิน",
+            "size": "sm",
+            "weight": "bold",
+            "color": "#1C1917",
+            "wrap": true
+           },
+           {
+            "type": "text",
+            "text": "จ่าย ฿ 70 · ค่าบริการ",
+            "size": "xs",
+            "color": "#6B6560",
+            "wrap": true
+           },
+           {
+            "type": "text",
+            "text": "16 ธ.ค. 2569",
+            "size": "xs",
+            "color": "#6B6560",
+            "wrap": true
+           }
+          ]
+         },
+         {
+          "type": "button",
+          "style": "link",
+          "height": "sm",
+          "color": "#C24A16",
+          "margin": "sm",
+          "action": {
+           "type": "uri",
+           "label": "ดูใบรับรองแทนใบเสร็จ",
+           "uri": "/incomeExpense?expense=demo-e2&receipt=1"
+          }
+         },
+         {
+          "type": "button",
+          "style": "link",
+          "height": "sm",
+          "color": "#C24A16",
+          "margin": "none",
+          "action": {
+           "type": "uri",
+           "label": "แก้ไข",
+           "uri": "/incomeExpense?expense=demo-e2"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     "styles": {
+      "body": {
+       "backgroundColor": "#FFFFFF"
+      }
+     }
+    }
+   },
+   "at": "22:06"
+  }
+ ],
+ "alarmJob": [
+  {
+   "from": "me",
+   "text": "เตือนส่งงานตัดต่อคลิปรีวิวสินค้า วันนี้ 16:30 ด้วยนะ",
+   "at": "09:12"
+  },
+  {
+   "from": "bot",
+   "message": {
+    "type": "flex",
+    "altText": "ตั้งเตือนแล้ว: ตัดต่อคลิปรีวิวสินค้า พุธ 16 ธ.ค. 2569 16:30 น.",
+    "contents": {
+     "type": "bubble",
+     "size": "kilo",
+     "body": {
+      "type": "box",
+      "layout": "horizontal",
+      "paddingAll": "0px",
+      "spacing": "none",
+      "backgroundColor": "#FFFFFF",
+      "contents": [
+       {
+        "type": "box",
+        "layout": "vertical",
+        "width": "84px",
+        "flex": 0,
+        "backgroundColor": "#A63F1B",
+        "justifyContent": "center",
+        "alignItems": "center",
+        "paddingTop": "16px",
+        "paddingBottom": "16px",
+        "paddingStart": "6px",
+        "paddingEnd": "6px",
+        "spacing": "xs",
+        "contents": [
+         {
+          "type": "text",
+          "text": "พ. 16 ธ.ค.",
+          "size": "xxs",
+          "color": "#F6DCCD",
+          "align": "center",
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "16:30",
+          "size": "xl",
+          "weight": "bold",
+          "color": "#FFFFFF",
+          "align": "center",
+          "wrap": false
+         }
+        ]
+       },
+       {
+        "type": "separator",
+        "color": "#E5E3DF"
+       },
+       {
+        "type": "box",
+        "layout": "vertical",
+        "flex": 1,
+        "paddingAll": "14px",
+        "paddingBottom": "12px",
+        "spacing": "xs",
+        "contents": [
+         {
+          "type": "text",
+          "text": "ตั้งเตือนแล้ว",
+          "size": "xs",
+          "weight": "bold",
+          "color": "#12804F"
+         },
+         {
+          "type": "text",
+          "text": "เตือนส่งงาน ตัดต่อคลิปรีวิวสินค้า",
+          "size": "sm",
+          "color": "#1C1917",
+          "wrap": true
+         },
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "lg",
+          "margin": "md",
+          "contents": [
+           {
+            "type": "text",
+            "text": "แก้ไขเวลา",
+            "size": "sm",
+            "weight": "bold",
+            "color": "#A63F1B",
+            "flex": 0,
+            "action": {
+             "type": "datetimepicker",
+             "label": "แก้ไขเวลา",
+             "data": "jrem:time:demo-clip",
+             "mode": "datetime",
+             "initial": "2026-12-16T16:30"
+            }
+           },
+           {
+            "type": "text",
+            "text": "เปิดงาน",
+            "size": "sm",
+            "weight": "regular",
+            "color": "#7D7772",
+            "flex": 0,
+            "action": {
+             "type": "uri",
+             "label": "เปิดงาน",
+             "uri": "/jobs?job=demo-clip"
+            }
+           },
+           {
+            "type": "filler"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "styles": {
+      "body": {
+       "backgroundColor": "#FFFFFF"
+      }
+     }
+    }
+   },
+   "at": "09:12"
+  },
+  {
+   "from": "bot",
+   "message": {
+    "type": "flex",
+    "altText": "ถึงเวลาส่งงานตัดต่อคลิปรีวิวสินค้าให้ลูกค้าแล้วนะครับ",
+    "contents": {
+     "type": "bubble",
+     "size": "kilo",
+     "body": {
+      "type": "box",
+      "layout": "vertical",
+      "paddingAll": "16px",
+      "spacing": "md",
+      "contents": [
+       {
+        "type": "text",
+        "text": "ถึงเวลาส่งงานตัดต่อคลิปรีวิวสินค้าให้ลูกค้าแล้วนะครับ",
+        "size": "sm",
+        "color": "#1C1917",
+        "wrap": true
+       },
+       {
+        "type": "box",
+        "layout": "horizontal",
+        "spacing": "sm",
+        "contents": [
+         {
+          "type": "box",
+          "layout": "vertical",
+          "flex": 1,
+          "cornerRadius": "10px",
+          "paddingTop": "10px",
+          "paddingBottom": "10px",
+          "backgroundColor": "#C24A16",
+          "borderWidth": "1px",
+          "borderColor": "#C24A16",
+          "action": {
+           "type": "postback",
+           "label": "ส่งแล้ว",
+           "data": "deliver:done:demo-clip",
+           "displayText": "ส่งงานแล้ว · ตัดต่อคลิปรีวิวสินค้า"
+          },
+          "contents": [
+           {
+            "type": "text",
+            "text": "ส่งแล้ว",
+            "size": "xs",
+            "weight": "bold",
+            "color": "#FFFFFF",
+            "align": "center"
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "layout": "vertical",
+          "flex": 1,
+          "cornerRadius": "10px",
+          "paddingTop": "10px",
+          "paddingBottom": "10px",
+          "backgroundColor": "#F5F5F4",
+          "borderWidth": "1px",
+          "borderColor": "#F5F5F4",
+          "action": {
+           "type": "postback",
+           "label": "ยังไม่ส่ง",
+           "data": "deliver:later:demo-clip",
+           "displayText": "ยังไม่ได้ส่ง · ตัดต่อคลิปรีวิวสินค้า"
+          },
+          "contents": [
+           {
+            "type": "text",
+            "text": "ยังไม่ส่ง",
+            "size": "xs",
+            "weight": "bold",
+            "color": "#1C1917",
+            "align": "center"
+           }
+          ]
+         }
+        ],
+        "margin": "lg"
+       }
+      ]
+     }
+    }
+   },
+   "at": "16:30"
+  },
+  {
+   "from": "me",
+   "text": "ส่งงานแล้ว · ตัดต่อคลิปรีวิวสินค้า",
+   "at": "16:31"
+  },
+  {
+   "from": "bot",
+   "message": {
+    "type": "text",
+    "text": "เรียบร้อยครับ เปลี่ยน \"ตัดต่อคลิปรีวิวสินค้า\" เป็นส่งแล้ว\nยอดรอรับ ฿3,500 ถึงวันรับเงินแล้วผมจะเตือนให้ครับ"
+   },
+   "at": "16:31"
+  }
+ ],
+ "alarmJobFree": [
+  {
+   "from": "me",
+   "text": "เตือนส่งงานตัดต่อคลิปรีวิวสินค้า วันนี้ 16:30 ด้วยนะ",
+   "at": "09:12"
+  },
+  {
+   "from": "bot",
+   "message": {
+    "type": "flex",
+    "altText": "ตั้งเตือนแล้ว: ตัดต่อคลิปรีวิวสินค้า พุธ 16 ธ.ค. 2569 16:30 น.",
+    "contents": {
+     "type": "bubble",
+     "size": "kilo",
+     "body": {
+      "type": "box",
+      "layout": "horizontal",
+      "paddingAll": "0px",
+      "spacing": "none",
+      "backgroundColor": "#FFFFFF",
+      "contents": [
+       {
+        "type": "box",
+        "layout": "vertical",
+        "width": "84px",
+        "flex": 0,
+        "backgroundColor": "#A63F1B",
+        "justifyContent": "center",
+        "alignItems": "center",
+        "paddingTop": "16px",
+        "paddingBottom": "16px",
+        "paddingStart": "6px",
+        "paddingEnd": "6px",
+        "spacing": "xs",
+        "contents": [
+         {
+          "type": "text",
+          "text": "พ. 16 ธ.ค.",
+          "size": "xxs",
+          "color": "#F6DCCD",
+          "align": "center",
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "16:30",
+          "size": "xl",
+          "weight": "bold",
+          "color": "#FFFFFF",
+          "align": "center",
+          "wrap": false
+         }
+        ]
+       },
+       {
+        "type": "separator",
+        "color": "#E5E3DF"
+       },
+       {
+        "type": "box",
+        "layout": "vertical",
+        "flex": 1,
+        "paddingAll": "14px",
+        "paddingBottom": "12px",
+        "spacing": "xs",
+        "contents": [
+         {
+          "type": "text",
+          "text": "ตั้งเตือนแล้ว",
+          "size": "xs",
+          "weight": "bold",
+          "color": "#12804F"
+         },
+         {
+          "type": "text",
+          "text": "เตือนส่งงาน ตัดต่อคลิปรีวิวสินค้า",
+          "size": "sm",
+          "color": "#1C1917",
+          "wrap": true
+         },
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "lg",
+          "margin": "md",
+          "contents": [
+           {
+            "type": "text",
+            "text": "แก้ไขเวลา",
+            "size": "sm",
+            "weight": "bold",
+            "color": "#A63F1B",
+            "flex": 0,
+            "action": {
+             "type": "datetimepicker",
+             "label": "แก้ไขเวลา",
+             "data": "jrem:time:demo-clip",
+             "mode": "datetime",
+             "initial": "2026-12-16T16:30"
+            }
+           },
+           {
+            "type": "text",
+            "text": "เปิดงาน",
+            "size": "sm",
+            "weight": "regular",
+            "color": "#7D7772",
+            "flex": 0,
+            "action": {
+             "type": "uri",
+             "label": "เปิดงาน",
+             "uri": "/jobs?job=demo-clip"
+            }
+           },
+           {
+            "type": "filler"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "styles": {
+      "body": {
+       "backgroundColor": "#FFFFFF"
+      }
+     }
+    }
+   },
+   "at": "09:12"
+  },
+  {
+   "from": "bot",
+   "message": {
+    "type": "flex",
+    "altText": "ถึงเวลาส่งงานตัดต่อคลิปรีวิวสินค้าให้ลูกค้าแล้วนะครับ",
+    "contents": {
+     "type": "bubble",
+     "size": "kilo",
+     "body": {
+      "type": "box",
+      "layout": "vertical",
+      "paddingAll": "16px",
+      "spacing": "md",
+      "contents": [
+       {
+        "type": "text",
+        "text": "ถึงเวลาส่งงานตัดต่อคลิปรีวิวสินค้าให้ลูกค้าแล้วนะครับ",
+        "size": "sm",
+        "color": "#1C1917",
+        "wrap": true
+       },
+       {
+        "type": "box",
+        "layout": "horizontal",
+        "spacing": "sm",
+        "contents": [
+         {
+          "type": "box",
+          "layout": "vertical",
+          "flex": 1,
+          "cornerRadius": "10px",
+          "paddingTop": "10px",
+          "paddingBottom": "10px",
+          "backgroundColor": "#C24A16",
+          "borderWidth": "1px",
+          "borderColor": "#C24A16",
+          "action": {
+           "type": "postback",
+           "label": "ส่งแล้ว",
+           "data": "deliver:done:demo-clip",
+           "displayText": "ส่งงานแล้ว · ตัดต่อคลิปรีวิวสินค้า"
+          },
+          "contents": [
+           {
+            "type": "text",
+            "text": "ส่งแล้ว",
+            "size": "xs",
+            "weight": "bold",
+            "color": "#FFFFFF",
+            "align": "center"
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "layout": "vertical",
+          "flex": 1,
+          "cornerRadius": "10px",
+          "paddingTop": "10px",
+          "paddingBottom": "10px",
+          "backgroundColor": "#F5F5F4",
+          "borderWidth": "1px",
+          "borderColor": "#F5F5F4",
+          "action": {
+           "type": "postback",
+           "label": "ยังไม่ส่ง",
+           "data": "deliver:later:demo-clip",
+           "displayText": "ยังไม่ได้ส่ง · ตัดต่อคลิปรีวิวสินค้า"
+          },
+          "contents": [
+           {
+            "type": "text",
+            "text": "ยังไม่ส่ง",
+            "size": "xs",
+            "weight": "bold",
+            "color": "#1C1917",
+            "align": "center"
+           }
+          ]
+         }
+        ],
+        "margin": "lg"
+       }
+      ]
+     }
+    }
+   },
+   "at": "16:30"
+  },
+  {
+   "from": "me",
+   "text": "ส่งงานแล้ว · ตัดต่อคลิปรีวิวสินค้า",
+   "at": "16:31"
+  },
+  {
+   "from": "bot",
+   "message": {
+    "type": "text",
+    "text": "เรียบร้อยครับ เปลี่ยน \"ตัดต่อคลิปรีวิวสินค้า\" เป็นส่งแล้ว\nยอดรอรับ ฿3,500 ดูวันรับเงินได้ในแอปครับ"
+   },
+   "at": "16:31"
+  }
+ ],
+ "alarmMeeting": [
+  {
+   "from": "me",
+   "text": "นัดประชุมลูกค้าพรุ่งนี้บ่ายสอง เตือนก่อน 30 นาที",
+   "at": "10:05"
+  },
+  {
+   "from": "bot",
+   "message": {
+    "type": "flex",
+    "altText": "ตั้งเตือนแล้ว: ประชุมลูกค้า พฤหัสบดี 17 ธ.ค. 2569 14:00 น.",
+    "contents": {
+     "type": "bubble",
+     "size": "kilo",
+     "body": {
+      "type": "box",
+      "layout": "horizontal",
+      "paddingAll": "0px",
+      "spacing": "none",
+      "backgroundColor": "#FFFFFF",
+      "contents": [
+       {
+        "type": "box",
+        "layout": "vertical",
+        "width": "84px",
+        "flex": 0,
+        "backgroundColor": "#A63F1B",
+        "justifyContent": "center",
+        "alignItems": "center",
+        "paddingTop": "16px",
+        "paddingBottom": "16px",
+        "paddingStart": "6px",
+        "paddingEnd": "6px",
+        "spacing": "xs",
+        "contents": [
+         {
+          "type": "text",
+          "text": "พฤ. 17 ธ.ค.",
+          "size": "xxs",
+          "color": "#F6DCCD",
+          "align": "center",
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "14:00",
+          "size": "xl",
+          "weight": "bold",
+          "color": "#FFFFFF",
+          "align": "center",
+          "wrap": false
+         }
+        ]
+       },
+       {
+        "type": "separator",
+        "color": "#E5E3DF"
+       },
+       {
+        "type": "box",
+        "layout": "vertical",
+        "flex": 1,
+        "paddingAll": "14px",
+        "paddingBottom": "12px",
+        "spacing": "xs",
+        "contents": [
+         {
+          "type": "text",
+          "text": "ตั้งเตือนแล้ว",
+          "size": "xs",
+          "weight": "bold",
+          "color": "#12804F"
+         },
+         {
+          "type": "text",
+          "text": "ประชุมลูกค้า",
+          "size": "sm",
+          "color": "#1C1917",
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "เตือน 13:30 น.",
+          "size": "xxs",
+          "color": "#7D7772",
+          "wrap": true
+         },
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "lg",
+          "margin": "md",
+          "contents": [
+           {
+            "type": "text",
+            "text": "แก้ไขเวลา",
+            "size": "sm",
+            "weight": "bold",
+            "color": "#A63F1B",
+            "flex": 0,
+            "action": {
+             "type": "datetimepicker",
+             "label": "แก้ไขเวลา",
+             "data": "apt:time:apt-demo0004",
+             "mode": "datetime",
+             "initial": "2026-12-17T14:00"
+            }
+           },
+           {
+            "type": "text",
+            "text": "เปิดตารางงาน",
+            "size": "sm",
+            "weight": "regular",
+            "color": "#7D7772",
+            "flex": 0,
+            "action": {
+             "type": "uri",
+             "label": "เปิดตารางงาน",
+             "uri": "/calendar"
+            }
+           },
+           {
+            "type": "filler"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "styles": {
+      "body": {
+       "backgroundColor": "#FFFFFF"
+      }
+     }
+    }
+   },
+   "at": "10:05"
+  },
+  {
+   "from": "bot",
+   "message": {
+    "type": "text",
+    "text": "ถึงเวลาเตรียมตัวไปประชุมลูกค้าแล้วนะครับ อีก 30 นาทีเริ่ม"
+   },
+   "at": "13:30"
+  }
+ ],
+ "alarmErrand": [
+  {
+   "from": "me",
+   "text": "พรุ่งนี้ 9 โมงเตือนไปธนาคารด้วย",
+   "at": "21:40"
+  },
+  {
+   "from": "bot",
+   "message": {
+    "type": "flex",
+    "altText": "ตั้งเตือนแล้ว: ไปธนาคาร พฤหัสบดี 17 ธ.ค. 2569 09:00 น.",
+    "contents": {
+     "type": "bubble",
+     "size": "kilo",
+     "body": {
+      "type": "box",
+      "layout": "horizontal",
+      "paddingAll": "0px",
+      "spacing": "none",
+      "backgroundColor": "#FFFFFF",
+      "contents": [
+       {
+        "type": "box",
+        "layout": "vertical",
+        "width": "84px",
+        "flex": 0,
+        "backgroundColor": "#A63F1B",
+        "justifyContent": "center",
+        "alignItems": "center",
+        "paddingTop": "16px",
+        "paddingBottom": "16px",
+        "paddingStart": "6px",
+        "paddingEnd": "6px",
+        "spacing": "xs",
+        "contents": [
+         {
+          "type": "text",
+          "text": "พฤ. 17 ธ.ค.",
+          "size": "xxs",
+          "color": "#F6DCCD",
+          "align": "center",
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "09:00",
+          "size": "xl",
+          "weight": "bold",
+          "color": "#FFFFFF",
+          "align": "center",
+          "wrap": false
+         }
+        ]
+       },
+       {
+        "type": "separator",
+        "color": "#E5E3DF"
+       },
+       {
+        "type": "box",
+        "layout": "vertical",
+        "flex": 1,
+        "paddingAll": "14px",
+        "paddingBottom": "12px",
+        "spacing": "xs",
+        "contents": [
+         {
+          "type": "text",
+          "text": "ตั้งเตือนแล้ว",
+          "size": "xs",
+          "weight": "bold",
+          "color": "#12804F"
+         },
+         {
+          "type": "text",
+          "text": "ไปธนาคาร",
+          "size": "sm",
+          "color": "#1C1917",
+          "wrap": true
+         },
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "lg",
+          "margin": "md",
+          "contents": [
+           {
+            "type": "text",
+            "text": "แก้ไขเวลา",
+            "size": "sm",
+            "weight": "bold",
+            "color": "#A63F1B",
+            "flex": 0,
+            "action": {
+             "type": "datetimepicker",
+             "label": "แก้ไขเวลา",
+             "data": "apt:time:apt-demo0005",
+             "mode": "datetime",
+             "initial": "2026-12-17T09:00"
+            }
+           },
+           {
+            "type": "text",
+            "text": "เปิดตารางงาน",
+            "size": "sm",
+            "weight": "regular",
+            "color": "#7D7772",
+            "flex": 0,
+            "action": {
+             "type": "uri",
+             "label": "เปิดตารางงาน",
+             "uri": "/calendar"
+            }
+           },
+           {
+            "type": "filler"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "styles": {
+      "body": {
+       "backgroundColor": "#FFFFFF"
+      }
+     }
+    }
+   },
+   "at": "21:40"
+  },
+  {
+   "from": "bot",
+   "message": {
+    "type": "text",
+    "text": "ถึงเวลาไปธนาคารแล้วนะครับ"
+   },
+   "at": "09:00"
+  }
+ ],
+ "chase": [
+  {
+   "from": "bot",
+   "message": {
+    "type": "flex",
+    "altText": "เงินที่ต้องตาม 1 รายการ รวม ฿4,500",
+    "contents": {
+     "type": "bubble",
+     "size": "mega",
+     "header": {
+      "type": "box",
+      "layout": "horizontal",
+      "paddingStart": "18px",
+      "paddingEnd": "12px",
+      "paddingTop": "10px",
+      "paddingBottom": "10px",
+      "backgroundColor": "#8A3315",
+      "alignItems": "center",
+      "contents": [
+       {
+        "type": "box",
+        "layout": "vertical",
+        "flex": 1,
+        "spacing": "xs",
+        "justifyContent": "center",
+        "contents": [
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "sm",
+          "alignItems": "center",
+          "contents": [
+           {
+            "type": "text",
+            "text": "แจ้งเตือน",
+            "size": "md",
+            "weight": "bold",
+            "color": "#FFFFFF",
+            "flex": 0,
+            "wrap": false
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "text": "เตือนรับเงิน",
+          "size": "sm",
+          "weight": "bold",
+          "color": "#FFFFFF",
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "ครบกำหนดและเลยกำหนดชำระ · 16 ธ.ค. 69",
+          "size": "xxs",
+          "color": "#FFFFFFD9",
+          "wrap": true
+         }
+        ]
+       },
+       {
+        "type": "image",
+        "url": "/line/mascot-v6-urgent.png",
+        "size": "44px",
+        "aspectRatio": "1:1",
+        "aspectMode": "fit",
+        "flex": 0
+       }
+      ]
+     },
+     "body": {
+      "type": "box",
+      "layout": "vertical",
+      "paddingAll": "20px",
+      "paddingTop": "16px",
+      "contents": [
+       {
+        "type": "box",
+        "layout": "vertical",
+        "spacing": "xs",
+        "contents": [
+         {
+          "type": "text",
+          "text": "ยอดที่ต้องตามวันนี้",
+          "size": "xs",
+          "color": "#6B6560",
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "฿ 4,500",
+          "size": "xxl",
+          "weight": "bold",
+          "color": "#8A3315",
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "1 รายการ · เลยกำหนด 1",
+          "size": "xs",
+          "color": "#6B6560",
+          "wrap": true
+         }
+        ]
+       },
+       {
+        "type": "separator",
+        "color": "#E7E5E4",
+        "margin": "lg"
+       },
+       {
+        "type": "box",
+        "layout": "vertical",
+        "margin": "lg",
+        "contents": [
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "sm",
+          "alignItems": "center",
+          "contents": [
+           {
+            "type": "box",
+            "layout": "vertical",
+            "width": "8px",
+            "height": "8px",
+            "cornerRadius": "4px",
+            "backgroundColor": "#B42318",
+            "flex": 0,
+            "contents": []
+           },
+           {
+            "type": "text",
+            "text": "เลยกำหนด · 1 รายการ",
+            "size": "xs",
+            "weight": "bold",
+            "color": "#B42318",
+            "wrap": true,
+            "flex": 1
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "layout": "vertical",
+          "margin": "md",
+          "contents": [
+           {
+            "type": "box",
+            "layout": "vertical",
+            "margin": "none",
+            "spacing": "xs",
+            "contents": [
+             {
+              "type": "box",
+              "layout": "horizontal",
+              "spacing": "sm",
+              "contents": [
+               {
+                "type": "text",
+                "text": "1. ถ่ายภาพสินค้า",
+                "size": "sm",
+                "weight": "regular",
+                "color": "#1C1917",
+                "wrap": true,
+                "maxLines": 2,
+                "flex": 1
+               },
+               {
+                "type": "text",
+                "text": "฿ 4,500",
+                "size": "sm",
+                "weight": "bold",
+                "color": "#1C1917",
+                "align": "end",
+                "flex": 0,
+                "wrap": true
+               }
+              ]
+             },
+             {
+              "type": "text",
+              "text": "ลูกค้าตัวอย่าง A",
+              "size": "xs",
+              "color": "#6B6560",
+              "wrap": true,
+              "maxLines": 1
+             },
+             {
+              "type": "text",
+              "text": "กำหนด 13 ธ.ค. 69 · เลย 3 วัน",
+              "size": "xs",
+              "color": "#B42318",
+              "wrap": true
+             }
+            ]
+           },
+           {
+            "type": "box",
+            "layout": "horizontal",
+            "spacing": "sm",
+            "margin": "md",
+            "contents": [
+             {
+              "type": "box",
+              "layout": "vertical",
+              "flex": 1,
+              "cornerRadius": "10px",
+              "paddingTop": "10px",
+              "paddingBottom": "10px",
+              "backgroundColor": "#C24A16",
+              "borderWidth": "1px",
+              "borderColor": "#C24A16",
+              "action": {
+               "type": "postback",
+               "label": "ได้รับแล้ว",
+               "data": "due:paid:demo-5",
+               "displayText": "ได้รับเงินแล้ว · ถ่ายภาพสินค้า"
+              },
+              "contents": [
+               {
+                "type": "text",
+                "text": "ได้รับแล้ว",
+                "size": "xs",
+                "weight": "bold",
+                "color": "#FFFFFF",
+                "align": "center"
+               }
+              ]
+             },
+             {
+              "type": "box",
+              "layout": "vertical",
+              "flex": 1,
+              "cornerRadius": "10px",
+              "paddingTop": "10px",
+              "paddingBottom": "10px",
+              "backgroundColor": "#F5F5F4",
+              "borderWidth": "1px",
+              "borderColor": "#F5F5F4",
+              "action": {
+               "type": "postback",
+               "label": "ยังไม่ได้",
+               "data": "due:later:demo-5",
+               "displayText": "ยังไม่ได้รับเงิน · ถ่ายภาพสินค้า"
+              },
+              "contents": [
+               {
+                "type": "text",
+                "text": "ยังไม่ได้",
+                "size": "xs",
+                "weight": "bold",
+                "color": "#1C1917",
+                "align": "center"
+               }
+              ]
+             },
+             {
+              "type": "box",
+              "layout": "vertical",
+              "flex": 1,
+              "cornerRadius": "10px",
+              "paddingTop": "10px",
+              "paddingBottom": "10px",
+              "backgroundColor": "#F5F5F4",
+              "borderWidth": "1px",
+              "borderColor": "#F5F5F4",
+              "action": {
+               "type": "postback",
+               "label": "ได้ไม่ครบ",
+               "data": "due:partial:demo-5",
+               "inputOption": "openKeyboard",
+               "fillInText": "รับเงินบางส่วน #B770A9 ยอด "
+              },
+              "contents": [
+               {
+                "type": "text",
+                "text": "ได้ไม่ครบ",
+                "size": "xs",
+                "weight": "bold",
+                "color": "#1C1917",
+                "align": "center"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "separator",
+        "color": "#E7E5E4",
+        "margin": "xl"
+       },
+       {
+        "type": "text",
+        "text": "รับเงินแล้ว? กดปุ่มใต้รายการ บันทึกให้ทันที",
+        "size": "xs",
+        "color": "#6B6560",
+        "wrap": true,
+        "margin": "lg"
+       }
+      ]
+     },
+     "footer": {
+      "type": "box",
+      "layout": "vertical",
+      "paddingAll": "20px",
+      "paddingTop": "0px",
+      "contents": [
+       {
+        "type": "button",
+        "style": "secondary",
+        "color": "#F5F5F4",
+        "height": "sm",
+        "action": {
+         "type": "uri",
+         "label": "ดูรายการรอรับเงิน",
+         "uri": "/receivables"
+        }
+       }
+      ]
+     },
+     "styles": {
+      "header": {
+       "backgroundColor": "#8A3315"
+      },
+      "body": {
+       "backgroundColor": "#FFFFFF"
+      },
+      "footer": {
+       "backgroundColor": "#FFFFFF"
+      }
+     }
+    }
+   },
+   "at": "08:00"
+  },
+  {
+   "from": "me",
+   "text": "ร่างข้อความทวง ครับ",
+   "at": "08:05"
+  },
+  {
+   "from": "bot",
+   "message": {
+    "type": "text",
+    "text": "สวัสดีครับ คุณลูกค้าตัวอย่าง A ขอตามเรื่องค่างาน \"ถ่ายภาพสินค้า\" 4,500 บาทหน่อยนะครับ ครบกำหนดไปเมื่อวันที่ 13 ธ.ค. 2569\nถ้าโอนแล้ว รบกวนส่งสลิปให้ด้วยนะครับ จะได้บันทึกไว้ ขอบคุณมากครับ"
+   },
+   "at": "08:05"
+  }
+ ],
+ "tax": [
+  {
+   "from": "bot",
+   "message": {
+    "type": "flex",
+    "altText": "ฤดูยื่นภาษีมาแล้ว ปีภาษี 2569: รายรับที่บันทึก ฿ 420,000 ภาษีที่ถูกหัก ฿ 12,600",
+    "contents": {
+     "type": "bubble",
+     "size": "mega",
+     "header": {
+      "type": "box",
+      "layout": "horizontal",
+      "paddingStart": "18px",
+      "paddingEnd": "12px",
+      "paddingTop": "10px",
+      "paddingBottom": "10px",
+      "backgroundColor": "#C24A16",
+      "alignItems": "center",
+      "contents": [
+       {
+        "type": "box",
+        "layout": "vertical",
+        "flex": 1,
+        "spacing": "xs",
+        "justifyContent": "center",
+        "contents": [
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "sm",
+          "alignItems": "center",
+          "contents": [
+           {
+            "type": "text",
+            "text": "รายงาน",
+            "size": "md",
+            "weight": "bold",
+            "color": "#FFFFFF",
+            "flex": 0,
+            "wrap": false
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "text": "ฤดูยื่นภาษีมาแล้ว",
+          "size": "sm",
+          "weight": "bold",
+          "color": "#FFFFFF",
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "ปีภาษี 2569 · ภาษีเงินได้บุคคลธรรมดา",
+          "size": "xxs",
+          "color": "#FFFFFFD9",
+          "wrap": true
+         }
+        ]
+       },
+       {
+        "type": "image",
+        "url": "/line/mascot-v6-report.png",
+        "size": "44px",
+        "aspectRatio": "1:1",
+        "aspectMode": "fit",
+        "flex": 0
+       }
+      ]
+     },
+     "body": {
+      "type": "box",
+      "layout": "vertical",
+      "paddingAll": "20px",
+      "paddingTop": "16px",
+      "contents": [
+       {
+        "type": "box",
+        "layout": "vertical",
+        "spacing": "xs",
+        "contents": [
+         {
+          "type": "text",
+          "text": "รายรับที่บันทึกปี 2569 (ก่อนหัก ณ ที่จ่าย)",
+          "size": "xs",
+          "color": "#6B6560",
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "฿ 420,000",
+          "size": "xxl",
+          "weight": "bold",
+          "color": "#C24A16",
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "นับตามวันที่รับเงินจริง เฉพาะที่บันทึกในแอป",
+          "size": "xs",
+          "color": "#6B6560",
+          "wrap": true
+         }
+        ]
+       },
+       {
+        "type": "separator",
+        "color": "#E7E5E4",
+        "margin": "lg"
+       },
+       {
+        "type": "box",
+        "layout": "horizontal",
+        "spacing": "md",
+        "margin": "md",
+        "contents": [
+         {
+          "type": "box",
+          "layout": "vertical",
+          "flex": 1,
+          "contents": [
+           {
+            "type": "text",
+            "text": "ภาษีที่ถูกหัก ณ ที่จ่าย",
+            "size": "xs",
+            "color": "#6B6560",
+            "wrap": true
+           },
+           {
+            "type": "text",
+            "text": "ใช้เป็นเครดิตตอนยื่นแบบ เก็บใบ 50 ทวิ ไว้ให้ครบ",
+            "size": "xxs",
+            "color": "#6B6560",
+            "wrap": true
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "text": "฿ 12,600",
+          "size": "sm",
+          "color": "#1C1917",
+          "weight": "bold",
+          "flex": 0,
+          "align": "end",
+          "wrap": true
+         }
+        ]
+       },
+       {
+        "type": "box",
+        "layout": "horizontal",
+        "spacing": "md",
+        "margin": "md",
+        "contents": [
+         {
+          "type": "text",
+          "text": "รายการรับเงินที่บันทึก",
+          "size": "xs",
+          "color": "#6B6560",
+          "flex": 1,
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "18 รายการ",
+          "size": "sm",
+          "color": "#1C1917",
+          "weight": "bold",
+          "flex": 0,
+          "align": "end",
+          "wrap": true
+         }
+        ]
+       },
+       {
+        "type": "text",
+        "text": "ยื่นแบบกระดาษได้ถึง 31 มีนาคม 2570 ส่วนยื่นออนไลน์ กรมสรรพากรมักประกาศขยายเวลาเพิ่ม ตรวจวันล่าสุดที่เว็บ e-Filing",
+        "size": "xs",
+        "color": "#6B6560",
+        "wrap": true,
+        "margin": "lg"
+       },
+       {
+        "type": "text",
+        "text": "อยากรู้ภาษีโดยประมาณ พิมพ์ถามเลขาได้เลย เช่น \"ประมาณภาษีปี 2569 ให้หน่อย\" เลขาจะถามประเภทเงินได้ก่อนคำนวณ",
+        "size": "xs",
+        "color": "#1C1917",
+        "wrap": true,
+        "margin": "md"
+       },
+       {
+        "type": "separator",
+        "color": "#E7E5E4",
+        "margin": "xl"
+       },
+       {
+        "type": "text",
+        "text": "เป็นข้อมูลจากแอป ไม่ใช่การคำนวณภาษีจากกรมสรรพากร",
+        "size": "xs",
+        "color": "#6B6560",
+        "wrap": true,
+        "margin": "lg"
+       }
+      ]
+     },
+     "footer": {
+      "type": "box",
+      "layout": "vertical",
+      "paddingAll": "20px",
+      "paddingTop": "0px",
+      "contents": [
+       {
+        "type": "button",
+        "style": "primary",
+        "color": "#C24A16",
+        "height": "sm",
+        "action": {
+         "type": "uri",
+         "label": "ยื่นแบบออนไลน์ (e-Filing)",
+         "uri": "https://efiling.rd.go.th/rd-cms/"
+        }
+       }
+      ]
+     },
+     "styles": {
+      "header": {
+       "backgroundColor": "#C24A16"
+      },
+      "body": {
+       "backgroundColor": "#FFFFFF"
+      },
+      "footer": {
+       "backgroundColor": "#FFFFFF"
+      }
+     }
+    }
+   },
+   "at": "08:00"
+  }
+ ]
+}

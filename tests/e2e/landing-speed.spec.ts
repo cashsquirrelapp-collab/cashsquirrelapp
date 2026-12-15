@@ -33,7 +33,9 @@ test('a visitor gets the landing from its own files: no app, no 1024 px mascot p
   expect(seen.app()).toBe(false);
   expect(seen.bigMascots()).toEqual([]);
   expect(seen.urls.some(path => path.startsWith('/landing-v6/mascot/'))).toBe(true);
-  // The topic buttons show the small copies, drawn whole.
+  // The topic buttons show the small copies, drawn whole (on a computer: phones show the words only, and since 2026-12-16
+  // the chats are LINE's own cards, with LINE's own pictures).
+  await page.setViewportSize({ width: 1365, height: 900 });
   const topic = page.locator('img[src="/landing-v6/mascot/document.webp"]:visible').first();
   await topic.scrollIntoViewIfNeeded();
   await expect.poll(() => topic.evaluate(img => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth)).toBe(162);

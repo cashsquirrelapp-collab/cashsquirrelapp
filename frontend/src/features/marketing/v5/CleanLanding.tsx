@@ -756,7 +756,7 @@ export default function CleanLanding() {
           <div className="cl-feat-text">
             <Tier>{tr('ใช้ฟรี')}</Tier>
             <FeatureTitle id="cl-feat-calendar" word={tr('รู้')} rest={tr('วันไหน\nเงินจะเข้าเท่าไร')} />
-            <p>{tr('ปฏิทินและไทม์ไลน์บอกว่างานไหนจะได้เงินวันไหน ยอดรอรับเรียงตามวันครบกำหนด รับเงินบางส่วนหรือทั้งหมดได้ทันที')}</p>
+            <p>{tr('หน้าตารางงานบอกว่างานไหนจะได้เงินวันไหน ดูได้ทั้งแบบปฏิทินและไทม์ไลน์ ยอดรอรับเรียงตามวันครบกำหนด รับเงินบางส่วนหรือทั้งหมดได้ทันที')}</p>
           </div>
           <div className="cl-feat-visual gl-feature-visual is-calendar" data-rise><CalendarViews /></div>
         </section>

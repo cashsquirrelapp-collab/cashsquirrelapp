@@ -31,23 +31,35 @@ const LINE_ADD = 'https://line.me/R/ti/p/@859mlugf';
 // the same pictures, about 8 KB each, so the landing no longer downloads 2 MB of them first (2026-12-09).
 type Topic = { id: ChatScene; word: string; pic: string; title: string; head: string; about: string; points: string[]; plan: () => string };
 const L = PLAN_LIMITS;
+// Owner, 2026-12-16: "จุดยืนเราก็คือเลขารับงานยันรับเงิน ... ผู้ช่วยที่ตั้งเตือน จด ตาม ออกเอกสาร คือครบจบ แล้วก็สาธิตวิธีการใช้เยอะๆ":
+// six steps of one job, from taking it to getting paid, each a chat of the cards LINE really gets (lineSamples.json). The goals
+// step (ตุน) left with the goals page (hidden since 2026-12-14). Everything เลขา does is for the person in their own chat:
+// it reminds them, never the client (owner, 2026-12-12).
 const TOPICS: Topic[] = [
-  { id: 'quote', word: T('ออก'), pic: '/landing-v6/mascot/document.webp', title: T('เอกสารครบชุด ได้เป็นรูปในแชต'), head: T('เอกสารครบชุด\nได้เป็นรูปในแชต'),
-    about: T('พิมพ์ชื่อลูกค้า งาน และยอดเงิน เลขาเตรียมแบบร่างให้ตรวจ กดสร้างแล้วได้ใบเสนอราคาเป็นรูปในแชต ส่งต่อให้ลูกค้าได้ทันที'),
+  { id: 'take', word: T('รับงาน'), pic: '/landing-v6/mascot/working.webp', title: T('พิมพ์บอกงานบรรทัดเดียว เลขาจดให้ครบ'), head: T('ทีเดียว\nเลขาจดให้ครบ'),
+    about: T('พิมพ์ชื่องาน ลูกค้า ยอดเงิน วันส่ง และวันเงินเข้า เลขาลงงานให้ แล้วตั้งเตือนวันส่งงานไว้เลย อยากเปลี่ยนเวลากดแก้ได้จากการ์ด'),
+    points: [T('บันทึกงานพร้อมวันส่งและวันรับเงิน'), T('ตั้งเตือนวันส่งงานให้ทันที')],
+    plan: () => tr('จดงานได้ไม่จำกัดทุกแพ็กเกจ') },
+  { id: 'remind', word: T('เตือน'), pic: '/landing-v6/mascot/reminder.webp', title: T('นัดไหนก็ไม่ลืม'), head: T('ทุกนัด\nตรงเวลา'),
+    about: T('พิมพ์บอกนัดประชุม วันส่งงาน หรือธุระส่วนตัว เลขาลงตารางงาน แล้วทักใน LINE เมื่อถึงเวลา'),
+    points: [T('ลงตารางงานได้ไม่จำกัด'), T('เตือนก่อนนัดตามเวลาที่บอก')],
+    plan: () => tr('เตือนตรงเวลา ฟรี {0} ครั้งต่อเดือน · Plus {1} ครั้ง · Pro ไม่จำกัด', L.free.timedRemindersPerMonth ?? 0, L.plus.timedRemindersPerMonth ?? 0) },
+  { id: 'docs', word: T('ออก'), pic: '/landing-v6/mascot/document.webp', title: T('เอกสารครบชุด ได้ในแชต'), head: T('เอกสาร\nได้ในแชต'),
+    about: T('พิมพ์ชื่อลูกค้า งาน และยอดเงิน เลขาเตรียมแบบร่างให้ตรวจ กดสร้างแล้วได้เอกสารในแชต ส่งต่อให้ลูกค้าได้ทันที'),
     points: [T('ใบเสนอราคา ใบแจ้งหนี้ และใบเสร็จ'), T('คิด VAT และหัก ณ ที่จ่ายให้')],
     plan: () => tr('ฟรี {0} ใบต่อเดือน · Plus และ Pro ไม่จำกัด', L.free.documentsPerMonth) },
-  { id: 'slip', word: T('จด'), pic: '/landing-v6/mascot/working.webp', title: T('บันทึกรายรับรายจ่าย โดยไม่ต้องเปิดตาราง'), head: T('รายรับรายจ่าย\nไม่ต้องเปิดตาราง'),
-    about: T('พิมพ์เหมือนคุยกับเพื่อน เช่น ค่ากาแฟ 60 หรือส่งรูปสลิปเข้ามา เลขาอ่านยอด แยกหมวด แล้วบันทึกให้ ถ้าข้อมูลไม่พอจะถามก่อนบันทึกเสมอ'),
-    points: [T('อ่านยอดจากรูปสลิปและบิล'), T('แก้ไขได้ทุกเมื่อในแอป')],
+  { id: 'note', word: T('จด'), pic: '/landing-v6/mascot/report.webp', title: T('ส่งรูปบิลทีเดียวหลายใบ'), head: T('รายจ่าย\nส่งรูปทีเดียวหลายใบ'),
+    about: T('ส่งรูปใบเสร็จหรือสลิปหลายใบพร้อมกัน เลขาอ่านยอด แยกหมวด แล้วสรุปให้ในการ์ดใบเดียว หรือพิมพ์บอกสั้นๆ เช่น ค่ากาแฟ 60'),
+    points: [T('อ่านยอดจากรูปสลิปและบิล'), T('หลายใบสรุปในการ์ดเดียว')],
     plan: () => tr('จดด้วยการพิมพ์ได้ไม่จำกัด · อ่านรูปบิลหรือสลิปฟรี {0} ใบต่อเดือน', L.free.billReadsPerMonth) },
-  { id: 'remind', word: T('เตือน'), pic: '/landing-v6/mascot/reminder.webp', title: T('ไม่พลาดเงินที่ถึงกำหนด'), head: T('ทุกเช้า\nงานไหนส่ง เงินไหนเข้า'),
-    about: T('ทุกเช้า 8 โมง เลขาทักใน LINE ว่าวันนี้ต้องส่งงานอะไร เงินก้อนไหนถึงกำหนด เงินเข้าแล้วกดปุ่มเดียว บันทึกรายรับให้ทันที'),
-    points: [T('เตือนวันส่งงานและวันรับเงิน'), T('เงินยังไม่เข้า เลขาช่วยร่างข้อความทวง')],
+  { id: 'follow', word: T('ตาม'), pic: '/landing-v6/mascot/urgent.webp', title: T('เงินถึงกำหนด เลขาบอกทุกเช้า'), head: T('เงินทุกก้อน\nจนกว่าจะเข้า'),
+    about: T('ทุกเช้า 8 โมง เลขาบอกคุณใน LINE ว่าวันนี้ต้องส่งงานอะไร เงินก้อนไหนถึงกำหนดหรือเลยกำหนดแล้ว รวมไว้ในการ์ดเดียว'),
+    points: [T('เตือนวันส่งงานและวันรับเงิน'), T('เงินที่เลยกำหนดรวมในการ์ดเดียว')],
     plan: () => tr('ใช้ได้ในแพ็กเกจ Plus และ Pro') },
-  { id: 'month', word: T('ตุน'), pic: '/landing-v6/mascot/saving.webp', title: T('รู้กำไร แล้วเก็บเข้าเป้า'), head: T('กำไร\nเข้าเป้าหมายทุกเดือน'),
-    about: T('ทุกต้นเดือน เลขาส่งสรุปรายรับ รายจ่าย และกำไรของเดือนที่ผ่านมาให้ใน LINE รู้ทันทีว่าเหลือเท่าไร แล้วแบ่งกำไรเข้าเป้าหมายที่ตั้งไว้'),
-    points: [T('สรุปกำไรขาดทุนใน LINE'), T('แบ่งเข้าเป้าหมายตามสัดส่วนที่ตั้งไว้')],
-    plan: () => tr('สรุปทุกเดือนใน Plus และ Pro · ปุ่มแบ่งเข้าเป้าหมายใน Pro') },
+  { id: 'paid', word: T('รับเงิน'), pic: '/landing-v6/mascot/received.webp', title: T('เงินเข้าแล้ว งานปิดครบ'), head: T('แล้ว\nงานปิดครบ'),
+    about: T('เงินเข้าแล้วพิมพ์บอกหรือส่งสลิปเข้ามา เลขาบันทึกยอดที่ได้จริงหลังหัก ณ ที่จ่าย ปิดงานเป็นจ่ายครบ และบอกยอดคงเหลือของเดือนนี้'),
+    points: [T('บันทึกยอดหลังหัก ณ ที่จ่าย'), T('งานเปลี่ยนเป็นจ่ายครบให้เอง')],
+    plan: () => tr('ใช้ได้ทุกแพ็กเกจ') },
 ];
 
 const FAQ: [string, string][] = [
@@ -105,7 +117,7 @@ function TopicMore({ topic }: { topic: Topic }) {
  * for the topic showing under them, then the chat. */
 const ADVANCE_MS = 9000;
 function useStage() {
-  const [scene, setScene] = React.useState<ChatScene>('quote');
+  const [scene, setScene] = React.useState<ChatScene>('take');
   const [held, setHeld] = React.useState(false);
   const [seen, setSeen] = React.useState(false);
   const [hover, setHover] = React.useState(false);
@@ -247,7 +259,7 @@ export function Plans({ loginHref }: { loginHref: string }) {
 }
 
 export default function ChatStageLanding() {
-  const [scene, setScene] = React.useState<ChatScene>('quote');
+  const [scene, setScene] = React.useState<ChatScene>('take');
   const [help, setHelp] = React.useState<PublicFeedbackKind | null>(null);
   const topic = TOPICS.find(item => item.id === scene)!;
   const pick = (id: ChatScene) => () => setScene(id);
