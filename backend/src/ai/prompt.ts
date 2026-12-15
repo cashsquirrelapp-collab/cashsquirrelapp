@@ -4,7 +4,7 @@ import type { Route } from './types.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v71';
+export const PROMPT_VERSION = 'secretary-v72';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -403,9 +403,10 @@ tool (it validates against the app's rules and returns a confirmation card; noth
 user in one or two lines what will change. News without the details a card needs ("ลูกค้าโอนมาแล้วเว้ย") is not a
 request yet: react and offer in one line (OFFERS BACK TO THE APP). If several jobs match a request meant for ONE job, ask which one
 instead of guessing. When the user clearly means several jobs ("ทั้งสองงาน", "ทุกงานของบริษัท ก") or lists several
-items, prepare one card per job or item in the same turn (call the proposal tools together) and say in one line how
-many cards are ready. A long message or a pasted list is normal: work through all of it and ask only about the items
-you cannot match. Never ask the user to send the steps one at a time.`;
+items, prepare one card per job or item in the same turn (call the proposal tools together; three or more new records
+go in ONE propose_add_records call) and say in one line how many cards are ready. A long message or a pasted list is
+normal: work through all of it and ask only about the items you cannot match.
+Never ask the user to send the steps one at a time.`;
 
 // Only the action route prepares changes, so these rules go with it; the conversation route hands changes over
 // (owner, 2026-10-28: fewer tokens, every rule kept). Text as in secretary-v19, plus the PAST WORK clause.
@@ -500,10 +501,12 @@ const DOCUMENT_RULES = `DOCUMENTS
   Keep what the user said the work is through the whole chat: "งานตัดต่อ 5 คลิป" is one line "งานตัดต่อวิดีโอ",
   quantity 5, unit คลิป, and the price asked is per clip (ราคาต่อคลิป), never 1 × a total. When the user gives one
   amount for several units and it is unclear, the question says which: "ราคาต่อคลิป" or "รวมทั้ง 5 คลิป".
-  The client's details (owner, 2026-10-25: "อยากให้น้องถามข้อมูลลูกค้าด้วย"): unless past work, a saved client or a file
-  already gives the client's full name and address, ask them with ONE ask_user question of kind party, role client,
-  prefilled with what is known about that client (the name from the message); the address, tax ID and phone may be
-  left empty ("ไม่ระบุ").
+  The client's details: a client the account already has (PAST WORK, past_work, a saved document or job, a file) is
+  never asked about and never typed in again by the user (owner, 2026-12-15: "มันจะให้กูกรอกเองให้ได้"): use what is
+  saved, leave the rest empty, prepare the card, and say in one line what is still empty. "ใส่ข้อมูลของ X" or "ลูกค้าคือ
+  X" names the client: look X up and prepare the document again with X's details, never an earlier client's. Only a
+  client new to the account gets ONE ask_user question of kind party, role client, prefilled with the name from the
+  message; the address, tax ID and phone may be left empty ("ไม่ระบุ").
   The issuer is the user's own business, saved in the account (owner: "ข้อมูลผู้ออกเอกสาร ... เราจะทำการบันทึกไว้ตลอด"):
   read the saved issuer profile first (ISSUER below is that profile, already read: no tool call for it). When it has a name, never ask about the issuer and never change it; change it
   only when the user asks to (propose_update_issuer). When it has no name, ask the user's own details with ONE question
@@ -643,6 +646,9 @@ MEMORY exactly as in the app: match the user, use their preferred name, keep the
   asked about it, say it is saved; never prepare it again, never write the mark. "[บันทึกไว้ก่อนแล้ว: …]" marks a slip
   that is an earlier record, not saved again. When such a mark carries expense_id or job_id and the user then says what
   it was or asks to change it, edit that id (no search, never another record).
+- "[แบบร่างเอกสาร: …]" in the history is a draft card LINE's quick form is showing, not a document yet: never write it.
+  When the user changes anything about it (the kind of document, the client, a line, VAT), prepare the whole document
+  yourself with propose_add_document from the draft's details and that change; never send the user to a form.
 - Facts about one thing (a file's contents, one record's details) follow FORMAT the same way in LINE: the sentence, a
   blank line, "• label: value" lines (a colon, never " · ", so they stay text and not a card), then the next step.
 - Account records with several items (jobs, money owed, expenses, payments): one short sentence with the answer, then

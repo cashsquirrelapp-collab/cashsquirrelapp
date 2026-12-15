@@ -30,7 +30,7 @@ import { explicitLineAiText, LINE_JOB_EXAMPLES } from './lineEntryRouting.js';
 import { isActiveLineDraft, lineDraftResolution } from './lineDraftState.js';
 import { REMINDER_ASK_TEXT, buildLineFeatureShortcut, isLineReminderShortcut, isLineWhtShortcut, lineShortcutArea } from './lineFeatureShortcuts.js';
 import { documentPictureMessage } from './lineDocumentPicture.js';
-import { applyDocumentFollowUp, buildDocumentCreatedCard, buildDocumentDraftCard, buildDocumentLinkMessages, withClientLink, buildLineDocumentRecord, clearDocumentDraft, documentIdFor, documentMissing, isActiveDocumentDraft, loadDocumentAccount, newDocumentDraft, parseDocumentCommand, parseLineDocumentCreate, saveDocumentDraft, saveLineDocument, type LineDocumentDraft, type StoredDocumentDraft } from './lineDocumentDraft.js';
+import { applyDocumentFollowUp, buildDocumentCreatedCard, buildDocumentDraftCard, documentDraftMark, fillKnownClient, buildDocumentLinkMessages, withClientLink, buildLineDocumentRecord, clearDocumentDraft, documentIdFor, documentMissing, isActiveDocumentDraft, loadDocumentAccount, newDocumentDraft, parseDocumentCommand, parseLineDocumentCreate, saveDocumentDraft, saveLineDocument, type LineDocumentDraft, type StoredDocumentDraft } from './lineDocumentDraft.js';
 import { lineAreaOpen, NOT_OPEN_TEXT } from './lineLaunch.js';
 import { parseLineDocumentRequest, findLineDocuments, buildLineDocumentMessages } from './lineDocuments.js';
 import { lineDocumentLinkReply, parseDocumentLinkRequest } from './documentClientLink.js';
@@ -1238,12 +1238,16 @@ export interface LineAssistantDependencies {
   /** Whether a not-yet-launched area (document vault, 50 ทวิ) is open to this account in LINE; tests replace it. */
   lineAreaOpen?: typeof lineAreaOpen;
   /** เลขากระรอก (ai/lineBridge.ts); tests replace it. null = the real เลขา is not on for this account. */
-  assistantAnswer?: (user: UserRow, text: string, history: { role: 'user' | 'assistant'; text: string }[]) => Promise<{ messages: LineMessage[]; text: string } | null>;
+  assistantAnswer?: (user: UserRow, text: string, history: { role: 'user' | 'assistant'; text: string }[]) => Promise<{ messages: LineMessage[]; text: string; proposalIds?: string[]; unavailable?: 'consent' | 'daily' } | null>;
   assistantCommand?: (user: UserRow, command: { action: 'confirm' | 'cancel'; proposalId: string }) => Promise<LineMessage[]>;
   /** "ส่งงาน … แล้ว": the closest work marked delivered at once (ai/lineDelivered.ts); null when the words are not that. */
   deliveredTurn?: (user: UserRow, text: string) => Promise<{ messages: LineMessage[]; text: string } | null>;
   /** A paste of many records and the answers to its questions (ai/batchTurn.ts); null when the message is neither. */
-  entryTurn?: (user: UserRow, text: string) => Promise<{ messages: LineMessage[]; text: string } | null>;
+  entryTurn?: (user: UserRow, text: string, options?: { always?: boolean }) => Promise<{ messages: LineMessage[]; text: string } | null>;
+  /** A paste of records the rules stepped away from, for เลขา to read (ai/lineBridge.ts linePastedForAssistant). */
+  pastedForAssistant?: (user: UserRow, text: string) => Promise<boolean>;
+  /** Drops the rule-made document draft once เลขา has prepared the document itself (tests replace the write). */
+  clearDocument?: typeof clearDocumentDraft;
   /** A new quotation or invoice draft card (tests replace the account reads and writes). */
   startDocument?: (user: UserRow, draft: NonNullable<ReturnType<typeof parseLineDocumentCreate>>) => Promise<LineMessage | LineMessage[]>;
   documentCommand?: (user: UserRow, command: { action: 'create' | 'cancel'; key: string }) => Promise<LineMessage | LineMessage[]>;
@@ -1253,13 +1257,22 @@ export interface LineAssistantDependencies {
 // Loaded when first needed: the AI modules import this file (buildDataSnapshot), so a static import would be circular.
 // A quotation or invoice from LINE: the draft card first, the document only on สร้างเอกสาร (lineDocumentDraft.ts).
 const startLineDocument: NonNullable<LineAssistantDependencies['startDocument']> = async (user, draft) => {
-  const stored = newDocumentDraft(draft);
   let issuer = null;
-  try { issuer = (await loadDocumentAccount(user.user_id)).issuer; }
+  let known = draft;
+  // A client the account already has comes with its saved details: nothing to fill in again (fillKnownClient).
+  try { const account = await loadDocumentAccount(user.user_id); issuer = account.issuer; known = fillKnownClient(draft, account.clients); }
   catch { console.error('line-document: issuer profile unavailable'); }
+  const stored = newDocumentDraft(known);
   await saveDocumentDraft(user, stored);
   return buildDocumentDraftCard(stored, issuer);
 };
+
+/** LINE's short chat history while it is fresh (the same TTL rule as the conversation below). */
+function lineHistoryTurns(user: UserRow): { role: 'user' | 'assistant'; text: string }[] {
+  const at = user.notif_settings?.chatHistoryUpdatedAt;
+  if (!at || Date.now() - new Date(at).getTime() >= CHAT_HISTORY_TTL_MS) return [];
+  return (user.notif_settings?.chatHistory ?? []).map(entry => ({ role: entry.role, text: entry.text }));
+}
 
 /** The document draft is the most recent one (a job or expense draft started after it takes the typed details instead). */
 function isNewestDraft(createdAt: string, state: NotifSettingsRow | undefined): boolean {
@@ -1269,10 +1282,12 @@ function isNewestDraft(createdAt: string, state: NotifSettingsRow | undefined): 
 
 const updateLineDocument: NonNullable<LineAssistantDependencies['updateDocument']> = async (user, stored, draft) => {
   // The same draft (its buttons and form link keep working), with the detail filled in and its time renewed.
-  const next: StoredDocumentDraft = { ...stored, createdAt: new Date().toISOString(), draft };
   let issuer = null;
-  try { issuer = (await loadDocumentAccount(user.user_id)).issuer; }
+  let known = draft;
+  // "ลูกค้า ปล่อยจอย" typed for a client the account already has: its saved details come with the name.
+  try { const account = await loadDocumentAccount(user.user_id); issuer = account.issuer; known = fillKnownClient(draft, account.clients); }
   catch { console.error('line-document: issuer profile unavailable'); }
+  const next: StoredDocumentDraft = { ...stored, createdAt: new Date().toISOString(), draft: known };
   await saveDocumentDraft(user, next);
   return buildDocumentDraftCard(next, issuer);
 };
@@ -1313,8 +1328,10 @@ const lineAssistantCommand: NonNullable<LineAssistantDependencies['assistantComm
   (await import('../ai/lineBridge.js')).lineAssistantCommand(user, command);
 const lineDeliveredTurn: NonNullable<LineAssistantDependencies['deliveredTurn']> = async (user, text) =>
   (await import('../ai/lineDelivered.js')).lineDeliveredTurn(user, text);
-const lineEntryTurn: NonNullable<LineAssistantDependencies['entryTurn']> = async (user, text) =>
-  (await import('../ai/lineBridge.js')).lineEntryTurn(user, text);
+const lineEntryTurn: NonNullable<LineAssistantDependencies['entryTurn']> = async (user, text, options) =>
+  (await import('../ai/lineBridge.js')).lineEntryTurn(user, text, options);
+const linePastedForAssistant: NonNullable<LineAssistantDependencies['pastedForAssistant']> = async (user, text) =>
+  (await import('../ai/lineBridge.js')).linePastedForAssistant(user, text);
 const LINE_AI_COMMAND = /^(ยืนยัน|ยกเลิก)รายการเลขา (p_[0-9a-f-]{36})$/;
 
 const defaultLineAssistantDependencies: LineAssistantDependencies = {
@@ -1701,8 +1718,29 @@ async function handleAssistantMessageInner(
   }
   // Many records pasted at once (owner, 2026-11-16), and the answers to its questions: every line read by rules, what a line
   // does not say asked one at a time with taps, then the summary, a card per kind and ยืนยันทั้งหมด. No model, no tokens.
+  // A paste the rules are not sure of (names on lines of their own, lines with more than one amount; owner, 2026-12-15, a
+  // customer's list read as 25 records and asked about one by one): เลขา reads the whole of it. The rules take it only when
+  // เลขา is not there for this account (not on, no agreement yet, the day's fair use used up).
+  let pastedForRules = false;
   try {
-    const entries = await (dependencies.entryTurn ?? lineEntryTurn)(user, trimmed);
+    if (await (dependencies.pastedForAssistant ?? linePastedForAssistant)(user, trimmed)) {
+      pastedForRules = true;
+      const answered = await (dependencies.assistantAnswer ?? lineAssistantAnswer)(user, trimmed, lineHistoryTurns(user));
+      if (answered && !answered.unavailable) {
+        // The list stays in the short history as far as เลขา reads an earlier turn (2,000 characters), so its one question
+        // back ("เขายืมเรา หรือเรายืมเขา") can be answered without pasting the list again.
+        try { await saveChatHistory(user, trimmed.slice(0, 2000), answered.text.slice(0, 1000)); }
+        catch { console.error('line-assistant: chat history not saved'); }
+        return answered.messages;
+      }
+    }
+  } catch (error) {
+    const failure = error as { name?: string; status?: number; code?: string } | null;
+    console.error('line-assistant: AI answer failed', { name: failure?.name ?? 'unknown', status: failure?.status ?? null, code: typeof failure?.code === 'string' ? failure.code.slice(0, 40) : null });
+    return { type: 'text', text: 'ขออภัยครับ เลขาอ่านรายการที่วางมาไม่ทันในตอนนี้ ยังไม่ได้บันทึกรายการใด ลองส่งใหม่อีกครั้งนะครับ' };
+  }
+  try {
+    const entries = await (dependencies.entryTurn ?? lineEntryTurn)(user, trimmed, pastedForRules ? { always: true } : undefined);
     if (entries) {
       try { await saveChatHistory(user, trimmed.slice(0, 1000), entries.text.slice(0, 1000)); }
       catch { console.error('line-assistant: chat history not saved'); }
@@ -1933,9 +1971,21 @@ async function handleAssistantMessageInner(
       if (step && 'next' in step) return step.next;
       if (step) question = step.composed;
     }
+    // A document draft card is open and this message was not one exact detail for it (owner, 2026-12-15: "บอกให้แก้นู่นแก้นั่น
+    // มันก็ไม่ยอมแก้ให้ ... ต้องบอกหลายๆรอบ"): เลขา gets the draft as the last thing said, so it can prepare the document
+    // itself, changed as asked. Once it has, the rule draft is gone: one document, not two.
+    const openDocument = user.notif_settings?.pendingDocumentDraft;
+    const handedDraft = isActiveDocumentDraft(openDocument) && isNewestDraft(openDocument.createdAt, user.notif_settings) ? openDocument : null;
+    const turns = (recentHistory || []).map(entry => ({ role: entry.role, text: entry.text }));
     try {
-      const answered = await (dependencies.assistantAnswer ?? lineAssistantAnswer)(user, question, (recentHistory || []).map(entry => ({ role: entry.role, text: entry.text })));
+      const answered = await (dependencies.assistantAnswer ?? lineAssistantAnswer)(user, question, handedDraft ? [...turns, { role: 'assistant' as const, text: documentDraftMark(handedDraft.draft) }] : turns);
       if (answered) {
+        // Only when the card เลขา prepared is the document (its mark: "[การ์ดรอยืนยัน: สร้างใบแจ้งหนี้ INV-…"): another
+        // card made meanwhile (a new job, an expense) leaves the draft and its buttons as they are.
+        if (handedDraft && answered.proposalIds?.length && /\[การ์ดรอยืนยัน: สร้างใบ/.test(answered.text)) {
+          try { await (dependencies.clearDocument ?? clearDocumentDraft)(user); }
+          catch { console.error('line-document: the draft taken over by เลขา was not cleared'); }
+        }
         try { await saveChatHistory(user, question, answered.text.slice(0, 1000)); }
         catch { console.error('line-assistant: chat history not saved'); }
         return answered.messages;

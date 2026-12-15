@@ -59,11 +59,15 @@ export const openaiProvider: Provider = {
       });
       const output: any[] = Array.isArray(data.output) ? data.output : [];
       input.push(...output); // reasoning items (encrypted) and function calls go back as they came
-      const calls = output.filter(item => item.type === 'function_call');
+      // status "incomplete" (max_output_tokens, reasoning included): the text is only a part, and a function call whose
+      // arguments were still being written is not whole, so it is never run.
+      const cut = data.status === 'incomplete';
+      const whole = (call: any) => { try { JSON.parse(call.arguments || '{}'); return true; } catch { return false; } };
+      const calls = output.filter(item => item.type === 'function_call' && (!cut || whole(item)));
       if (!calls.length) {
         const text = output.filter(item => item.type === 'message')
           .flatMap(item => item.content || []).filter((part: any) => part.type === 'output_text').map((part: any) => part.text).join('').trim();
-        return { provider: 'openai', model: request.model, text, usage, toolCalls, cards, steps: step };
+        return { provider: 'openai', model: request.model, text, usage, toolCalls, cards, steps: step, ...(cut ? { cut: true } : {}) };
       }
       let ended = false;
       let closing = true;
@@ -81,6 +85,8 @@ export const openaiProvider: Provider = {
       }
       // The chat model asked to hand over: stop here and let the gateway run the action model.
       if (handoff) return { provider: 'openai', model: request.model, text: '', usage, toolCalls, cards, handoff, steps: step };
+      // The cards made before the limit stay; the gateway says the rest is still to do.
+      if (cut) return { provider: 'openai', model: request.model, text: '', usage, toolCalls, cards, steps: step, cut: true };
       // Questions for the user: the turn ends here with the words the model wrote alongside them.
       if (ended) {
         const text = output.filter(item => item.type === 'message')

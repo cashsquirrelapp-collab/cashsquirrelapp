@@ -90,5 +90,5 @@ export function cleanAnswerText(text: string, cards: { kind: string }[]): string
   // A fenced block left empty by the removal, and runs of blank lines. LINE's history marks a waiting card in words
   // ("[การ์ดรอยืนยัน: …]"); a reply that copies the mark showed it as text with no card (owner, 2026-12-06): never sent.
   // Nor the mark of a record already saved ("[บันทึกแล้ว: …]", crossChannel.ts), nor of a QR sent ("[ส่ง QR แล้ว: …]").
-  return out.join('\n').replace(/\[(?:การ์ดรอยืนยัน|บันทึกแล้ว|ส่ง QR แล้ว):[^\]\n]*\]/g, '').replace(/```[a-z]*\n\s*```/g, '').replace(/\n{3,}/g, '\n\n').trim();
+  return out.join('\n').replace(/\[(?:การ์ดรอยืนยัน|บันทึกแล้ว|ส่ง QR แล้ว|แบบร่างเอกสาร):[^\]\n]*\]/g, '').replace(/```[a-z]*\n\s*```/g, '').replace(/\n{3,}/g, '\n\n').trim();
 }

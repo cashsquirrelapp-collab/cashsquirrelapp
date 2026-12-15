@@ -27,7 +27,7 @@ import { patchPrivate } from '../repositories/accounts.js';
 import { QUESTIONS_LEAD } from './gateway.js';
 import { pendingAiQuestions, type PendingAiQuestions } from '../services/lineAiQuestions.js';
 import { buildLineUpgradeCard, buildLineUpgradeMessages, markUpgradeCardShown, upgradeCardDue } from '../services/lineUpgrade.js';
-import { activeEntryBatch, ENTRY_BATCH_KEY, entryTurn, mayBeEntryTurn } from './batchTurn.js';
+import { activeEntryBatch, ENTRY_BATCH_KEY, entryTurn, handedOverPaste, mayBeEntryTurn } from './batchTurn.js';
 import { KIND_WORDS, type EntryKind } from './batchEntries.js';
 import { entryQuestionMessages, entryReviewMessages } from './lineEntries.js';
 import { createToolbox } from './tools.js';
@@ -43,7 +43,8 @@ import { appointmentSetMessage } from './lineAppointmentCard.js';
 export interface LineAnswer { messages: LineMessage[]; text: string; /** The confirmation cards this answer prepared. */ proposalIds?: string[];
   /** เลขา's own answer, for a reply built differently (several pictures as one card). */ reply?: { text: string; cards: AssistantCard[]; slipAsk?: string };
   /** The picture had nothing to do with money (slipFast.ts level 1): the kept copy can go. */ notMoney?: true;
-  /** ใบ 50 ทวิ among the files (slipFast.ts): what each says and which file it is (`at`). */ certs?: (CertRead & { at: number })[] }
+  /** ใบ 50 ทวิ among the files (slipFast.ts): what each says and which file it is (`at`). */ certs?: (CertRead & { at: number })[];
+  /** เลขา did not take the message (no agreement yet, or the day's fair use is used up): the text says why. */ unavailable?: 'consent' | 'daily' }
 
 /** Replaceable parts, for tests; production uses the real database, plan lookup and rate limiter. */
 export interface LineBridgeDeps {
@@ -119,7 +120,7 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
     // Not before the account has agreed to เลขากระรอก (owner, 2026-11-05): the agreement is made in the app, once.
     if (!(await (deps.consented ?? (id => hasConsent(id, 'ai')))(user.user_id))) {
       const ask = `ก่อนคุยกับเลขากระรอกใน LINE กรุณาอ่านและกดยินยอมการใช้เลขาในแอปก่อนครับ (ครั้งเดียว) เปิดได้ที่ ${appOrigin()}/assistant`;
-      return { messages: [{ type: 'text', text: ask }], text: ask };
+      return { messages: [{ type: 'text', text: ask }], text: ask, unavailable: 'consent' };
     }
     // The same per-minute limit as the app's chat: one bucket per account, wherever the message comes from.
     // A file sent in LINE has passed the LINE message limit and the file limit already (line-webhook.ts, lineVaultChat.ts).
@@ -213,7 +214,7 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
       ? lineSavedHistoryText(reply.text, cards as ChannelTurn['cards'], savedNow.map(card => ({ title: card.saved!.kind === 'appointment' || card.saved!.kind === 'reminder' ? 'ตั้งเตือนแล้ว' : DONE[card.saved!.kind]?.title ?? 'บันทึกแล้ว', name: card.saved!.name, ref: card.saved!.ref })))
       : lineHistoryText(reply.text, reply.cards as ChannelTurn['cards']);
     return { messages, text: historyText, ...(proposalIds.length ? { proposalIds } : {}), reply: { text: reply.text, cards: reply.cards, ...(reply.slipAsk ? { slipAsk: reply.slipAsk } : {}) }, ...(reply.notMoney ? { notMoney: true as const } : {}),
-      ...(reply.certs?.length ? { certs: reply.certs } : {}) };
+      ...(reply.certs?.length ? { certs: reply.certs } : {}), ...(reply.unavailable ? { unavailable: reply.unavailable } : {}) };
   } catch (error) {
     // Too slow this time: a plain line to send it again (a failed request costs no tokens).
     if (error instanceof HttpError && error.code === 'ai_provider') return { messages: [{ type: 'text', text: LINE_TOO_SLOW }], text: LINE_TOO_SLOW };
@@ -254,21 +255,36 @@ export async function lineEditSavedExpense(user: UserRow, expenseId: string, fie
 }
 
 /**
+ * A paste of records the rules stepped away from (batchEntries.ts unsureEntries; owner, 2026-12-15: a list of names with
+ * the amounts on the lines under them was read as 25 records and asked about one by one): เลขา reads the whole of it. Any
+ * earlier paste still waiting on a question is dropped, so the next message is not taken as its answer.
+ */
+export async function linePastedForAssistant(user: UserRow, text: string, deps: { db?: AssistantDb; now?: Date } = {}): Promise<boolean> {
+  const now = deps.now ?? new Date();
+  if (!handedOverPaste(text, now)) return false;
+  if (activeEntryBatch((user.notif_settings as Record<string, unknown> | undefined)?.[ENTRY_BATCH_KEY], now)) {
+    await (deps.db ?? supabaseAssistantDb).saveEntryBatch?.(user.user_id, null).catch(() => console.error('line-assistant: the earlier pasted records were not dropped'));
+  }
+  return true;
+}
+
+/**
  * A paste of many records in LINE, and the answers to its questions (batchTurn.ts, owner 2026-11-16): every line read by
  * rules, what a line does not say asked one at a time with taps, then the summary, a card per kind and ยืนยันทั้งหมด. No
  * model, no tokens. Null when the message is neither (it goes on as before; a batch that was waiting is dropped).
  */
 export async function lineEntryTurn(user: UserRow, text: string, deps: { db?: AssistantDb; now?: Date; saveGroup?: typeof saveCardGroup; guess?: (name: string) => Promise<string | null>;
-  confirm?: (proposalId: string) => Promise<{ kind: string; path?: string; name?: string; client?: string; recordId?: string; jobId?: string }> } = {}): Promise<{ messages: LineMessage[]; text: string } | null> {
+  confirm?: (proposalId: string) => Promise<{ kind: string; path?: string; name?: string; client?: string; recordId?: string; jobId?: string }>;
+  /** The rules keep a paste they are not sure of (เลขา could not take it: linePastedForAssistant). */ always?: boolean } = {}): Promise<{ messages: LineMessage[]; text: string } | null> {
   const now = deps.now ?? new Date();
   const state = (user.notif_settings as Record<string, unknown> | undefined)?.[ENTRY_BATCH_KEY];
-  if (!mayBeEntryTurn(text, state, now)) return null;
+  if (!mayBeEntryTurn(text, state, now, { always: deps.always })) return null;
   const db = deps.db ?? supabaseAssistantDb;
   const { user: account, versions, absentRecords } = await db.loadAccount(user.user_id);
   if (account.user_id !== user.user_id) return null;
   const reader = { ...account, notif_settings: { ...(account.notif_settings ?? {}), ...(user.notif_settings ?? {}) } } as UserRow;
   const proposals = { save: (proposal: Parameters<AssistantDb['saveProposal']>[0]) => db.saveProposal({ ...proposal, baseVersion: proposalBaseVersion(proposal, versions, absentRecords) }) };
-  const turn = await entryTurn({ text, user: reader, now, channel: 'line',
+  const turn = await entryTurn({ text, user: reader, now, channel: 'line', always: deps.always,
     execute: createToolbox({ user: reader, proposals, memory: { remember: async () => undefined }, now, channel: 'line' }),
     confirm: deps.confirm ?? (id => confirmProposal(db, user.user_id, id, { channel: 'line' })),
     // In runs of their own (entrySave.ts), so a paste of ten still fits Workers Free's 50 calls a run.

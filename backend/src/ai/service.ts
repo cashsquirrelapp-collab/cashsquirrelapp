@@ -17,7 +17,7 @@ import { presetAnswer } from './presetAnswers.js';
 import { billsLeftLine, countTurnFiles, fileReadsOf, fileReadsRefusal, pdfPagesRefusal, tierOfPlanInfo, type FileReads } from './fileReads.js';
 import { presetPayment, presetRecord } from './presetRecord.js';
 import { guessCategory } from './guessCategory.js';
-import { saveEntries } from './entrySave.js';
+import { saveEntries, type EntryDone } from './entrySave.js';
 import { allExpenseCategories } from '../../../shared/expenseCategory.js';
 import { featureNavigation } from './navigation.js';
 import type { LabFeatureId } from '../../../shared/labs.js';
@@ -111,6 +111,8 @@ export interface AssistantDb {
   settle(input: { userId: string; requestId: string; tokens: number; costUsd: number; model: string | null; route: string | null; promptVersion: string | null; release: boolean; cycle?: string; tokenLimit?: number | null }): Promise<number | void>;
   usage(userId: string, cycle: string): Promise<{ tokens: number; requests: number }>;
   saveProposal(proposal: StoredProposal): Promise<void>;
+  /** The cards of one list in one write, all or none (optional: without it they are written one by one). */
+  saveProposals?(proposals: StoredProposal[]): Promise<void>;
   claimProposal(userId: string, id: string): Promise<StoredProposal | null>;
   finishProposal(userId: string, id: string, status: 'applied' | 'pending' | 'cancelled' | 'stale'): Promise<void>;
   cancelProposal(userId: string, id: string): Promise<boolean>;
@@ -281,6 +283,8 @@ const NO_ACCESS = 'เลขากระรอกเป็นสิทธิ์�
 // มันใช้ในส่วนนั้น"): no monthly allowance stops anyone; past this many model-answered turns in a Bangkok day, the rest of
 // the day is rules only (recording, slips within the plan, ready answers, confirming). Admins have none.
 export const DAILY_AI_TURNS = { free: 50, plus: 150, pro: 300 } as const;
+/** Money cards of one answer saved in this run; more than this go through entrySave.ts (one save is about six outside calls). */
+const MONEY_SAVED_HERE = 2;
 /** The heavy work a Free account leaves to Plus and Pro: analysis, research on the web, long reads, statements. */
 // Analysis and web questions on Free get a short answer from the light model and one line about the plans since 2026-12-05
 // (shared/aiBrain.ts); long reads and statements still stay with Plus and Pro.
@@ -360,7 +364,9 @@ export interface MessageDeps {
 }
 export interface MessageResult extends Pick<AssistantReply, 'text' | 'cards' | 'route' | 'tokens' | 'memo' | 'slipAsk' | 'certs'> { tokensLeft: number | null; trialLeft: number | null;
   /** Every picture had nothing to do with money (slipFast.ts level 1): nothing was prepared, LINE drops the kept picture. */
-  notMoney?: true }
+  notMoney?: true;
+  /** The model did not take this message: the day's fair use is used up (the text says so). LINE lets its rules take a paste then. */
+  unavailable?: 'daily' }
 
 export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: string, value: AssistantPlan | PlanInfo, input: MessageInput): Promise<MessageResult> {
   const { config } = deps;
@@ -440,11 +446,14 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
       db.accountName ? db.accountName(userId).catch(() => null) : Promise.resolve(null),
       slipReady ? Promise.resolve(null) : db.memories(userId), slipReady ? Promise.resolve(null) : recentTurns()] as const);
     if (user.user_id !== userId) throw new HttpError(403, 'ข้อมูลบัญชีไม่ตรงกับผู้ใช้งาน', 'ai_account_mismatch');
-    const proposals: ProposalStore = { save: proposal => {
+    const noted = (proposal: Parameters<ProposalStore['save']>[0]) => {
       preparedKinds.set(proposal.id, proposal.kind);
       preparedRecords.set(proposal.id, proposal.record ?? null);
-      return db.saveProposal({ ...proposal, baseVersion: proposalBaseVersion(proposal, versions, absentRecords) });
-    } };
+      return { ...proposal, baseVersion: proposalBaseVersion(proposal, versions, absentRecords) };
+    };
+    const proposals: ProposalStore = { save: proposal => db.saveProposal(noted(proposal)),
+      // A list เลขา read (propose_add_records): its cards in one write, so a long list stays inside the run's outside calls.
+      ...(db.saveProposals ? { saveMany: list => db.saveProposals!(list.map(noted)) } : {}) };
     // One picture sent in LINE (owner, 2026-12-03: slips must be saved faster and for sure): read once into fixed fields,
     // then prepared by code. Anything but a slip of money paid out, or a read that fails, goes to เลขา below as before; what
     // the read cost is charged either way.
@@ -560,8 +569,10 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     // what a line does not say asked first, then a card per line from the same tools. No model call, no tokens. LINE runs the
     // same turn from its own handler, with taps.
     const batchState = (user.notif_settings as Record<string, unknown> | undefined)?.[ENTRY_BATCH_KEY];
-    const entry = channel === 'app' && !turnFiles(input).length && !(askAgain && pending?.length) && !waiting.length && mayBeEntryTurn(input.text, batchState, deps.now)
-      ? await entryTurn({ text: input.text, user, now: deps.now ?? new Date(), channel,
+    // A paste the rules are not sure of goes to the model below (batchEntries.ts unsureEntries); past the day's fair use the
+    // model cannot take it, so the rules keep it as before.
+    const entry = channel === 'app' && !turnFiles(input).length && !(askAgain && pending?.length) && !waiting.length && mayBeEntryTurn(input.text, batchState, deps.now, { always: dailyOver })
+      ? await entryTurn({ text: input.text, user, now: deps.now ?? new Date(), channel, always: dailyOver,
         execute: createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel }),
         confirm: id => confirmProposal(db, userId, id, { channel }),
         saveMany: ids => saveEntries(ids, { userId, channel, confirm: id => confirmProposal(db, userId, id, { channel }) }),
@@ -759,16 +770,25 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     const sure = confirms.filter(card => (!card.status || card.status === 'pending') && recordsMoney(preparedKinds.get(card.id), preparedRecords.get(card.id)) && !isChoiceCard(card) && enoughToSave(card)
       && !card.changes.some(row => row.label === SLIP_CHECK_LABEL || row.label === 'สลิปซ้ำ'));
     let saved = 0;
-    for (const card of sure) {
-      try {
-        const done = await confirmProposal(db, userId, card.id, { channel });
-        card.status = 'applied';
-        if (done.path) card.path = done.path;
-        card.saved = { kind: done.kind, ...(done.name ? { name: done.name } : {}), ...(done.client ? { client: done.client } : {}), ref: recordRef(done) };
-        saved += 1;
-      } catch { console.error('ai: money was not saved at once, its card stays'); }
+    const applied = (card: (typeof sure)[number], done: EntryDone) => {
+      card.status = 'applied';
+      if (done.path) card.path = done.path;
+      card.saved = { kind: done.kind, ...(done.name ? { name: done.name } : {}), ...(done.client ? { client: done.client } : {}), ref: recordRef(done), ...(done.sheetRow ? { sheetRow: done.sheetRow } : {}) };
+      saved += 1;
+    };
+    if (sure.length > MONEY_SAVED_HERE) {
+      // A list เลขา read (propose_add_records): saved in runs of their own, like a paste read by the rules (entrySave.ts), so
+      // Workers Free's 50 outside calls a run are not used up by this answer. What is not saved keeps its card.
+      const done = await saveEntries(sure.map(card => card.id), { userId, channel, confirm: id => confirmProposal(db, userId, id, { channel }) }).catch(() => new Map<string, EntryDone>());
+      for (const card of sure) { const one = done.get(card.id); if (one) applied(card, one); }
+    } else {
+      for (const card of sure) {
+        try { applied(card, await confirmProposal(db, userId, card.id, { channel })); }
+        catch { console.error('ai: money was not saved at once, its card stays'); }
+      }
     }
-    if (saved) reply = { ...reply, text: moneySavedText(saved, confirms.filter(card => card.status !== 'applied' && !(APPOINTMENT_AT_ONCE && (card.appointment && /^(เพิ่มนัด|แก้ไขนัด)/.test(card.title) || isReminderOnlyEdit(card, preparedKinds.get(card.id))))).length) };
+    // Under it, what a list left without a card (gateway.ts listNotes): the records not prepared and how many are still to send.
+    if (saved) reply = { ...reply, text: [moneySavedText(saved, confirms.filter(card => card.status !== 'applied' && !(APPOINTMENT_AT_ONCE && (card.appointment && /^(เพิ่มนัด|แก้ไขนัด)/.test(card.title) || isReminderOnlyEdit(card, preparedKinds.get(card.id))))).length), ...(reply.listNotes ?? [])].join('\n') };
   }
   // A reminder on the calendar (owner, 2026-12-12: "ทำการ์ดเวลาตั้งเตือนขึ้นมาต่างหาก"): saved at once in both channels, with
   // its time changeable from LINE's card; deleting one keeps its card.
@@ -860,6 +880,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   return {
     text: reply.text, cards: reply.cards, route: reply.route, tokens: charged, ...(reply.memo ? { memo: reply.memo } : {}), ...(reply.slipAsk ? { slipAsk: reply.slipAsk } : {}), ...(notMoney ? { notMoney: true as const } : {}),
     ...(reply.certs?.length ? { certs: reply.certs } : certHint.length ? { certs: certHint } : {}),
+    ...(reply.routing?.reason === 'daily_fair_use' ? { unavailable: 'daily' as const } : {}),
     tokensLeft: limits.tokenLimit === null ? null : Math.max(0, limits.tokenLimit - (reserved.usedTokens - RESERVE_TOKENS + charged)),
     trialLeft: limits.requestLimit === null ? null : Math.max(0, limits.requestLimit - reserved.usedRequests),
   };

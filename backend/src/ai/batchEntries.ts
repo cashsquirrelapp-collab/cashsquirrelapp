@@ -258,11 +258,26 @@ const isDateLine = (text: string, today: string) => {
   return parseThaiDate(bare, today) ?? (takeDate(bare, today).rest === '' ? takeDate(bare, today).date : null);
 };
 
+// Owner, 2026-12-15, a customer's LINE chat: a list of people, each a name on its own line with lines such as
+// "ต้น1,500ดอก300คืน31/12=1,800" under it, was read as 25 records and answered "ข้อ 2 … ยอดเงินเท่าไรครับ"; she wrote
+// back "ยอดอยู่ใต้ชื่อ". The rules read one line as one record, and nothing else. A paste that is not that shape is not
+// theirs to guess at: it goes to เลขา, who reads the whole of it the way a person would.
+/** Past this many lines the rules keep the paste as before (the model's one round could not carry that many records). */
+export const HAND_OVER_MAX_LINES = 45;
+/** A line holds a second amount besides the one read ("ต้น1,500ดอก300คืน =1,800"): which is which is not for a rule to say. */
+const secondAmount = (entry: Entry) => entry.amount !== null && (takeAmount(entry.name).amount ?? 0) >= 100;
+/** The lines are not plainly one record each: names or headings on lines of their own, or lines with more than one amount. */
+export function unsureEntries(entries: Entry[]): boolean {
+  return entries.filter(entry => entry.amount === null).length >= 2 || entries.some(secondAmount);
+}
+
 /**
  * Several record lines pasted at once, or null for anything else (one record, a question, a document, an edit): those go
- * on as before. At least two lines with an amount; a line with a day only sets the day of the lines under it.
+ * on as before. At least two lines with an amount; a line with a day only sets the day of the lines under it. Null too
+ * for a paste the rules cannot be sure of (unsureEntries), which เลขา reads instead; `always` keeps it with the rules
+ * (when เลขา cannot take it: not on for the account, or past the day's fair use).
  */
-export function parseEntries(input: string, today: string, now = new Date()): EntryBatch | null {
+export function parseEntries(input: string, today: string, now = new Date(), options: { always?: boolean } = {}): EntryBatch | null {
   const lines = input.split(/\r?\n/).map(line => tidy(line).replace(BULLET, '')).filter(Boolean);
   if (lines.length < 2) return null;
   if (lines.some(line => QUESTION.test(line) || DOCUMENT.test(line) || EDIT.test(line))) return null;
@@ -288,9 +303,15 @@ export function parseEntries(input: string, today: string, now = new Date()): En
     entries.push(readEntry(text, entries.length + 1, today, heading));
   });
   if (entries.length < 2) return null;
+  if (!options.always && lines.length <= HAND_OVER_MAX_LINES && unsureEntries(entries)) return null;
   // No day said (owner, 2026-12-13: "ถ้าเค้าไม่ได้แจ้งวัน ... บันทึกให้เค้าในนี้อัตโนมัติโดยไม่ต้องถาม"): today, said in the summary.
   for (const entry of entries) if (!entry.date) { entry.date = today; entry.assumed.push(DATE_TODAY); }
   return { id: `b${now.getTime().toString(36)}${Math.random().toString(36).slice(2, 8)}`, createdAt: now.toISOString(), today, entries: entries.slice(0, MAX_ENTRIES), ignored };
+}
+
+/** A paste of records the rules stepped away from (see unsureEntries): เลขา reads it, or the rules when เลขา cannot. */
+export function handedOverEntries(input: string, today: string, now = new Date()): boolean {
+  return input.includes('\n') && !parseEntries(input, today, now) && Boolean(parseEntries(input, today, now, { always: true }));
 }
 
 /** Unpaid jobs whose name or client shares a word with this money: asked about; the same amount alone is not enough to ask. */
@@ -549,6 +570,36 @@ export function entryCall(entry: Entry, jobs: OpenJob[] = []): { name: string; a
   return { name: 'propose_add_job', args: { name: entry.name, value: entry.amount, client, delivered: entry.delivered === true,
     ...(entry.delivered ? { delivery_date: entry.deliveredOn ?? entry.date } : {}), payment_status: 'unpaid', credit_term_days: entry.creditDays ?? 0,
     start_date: entry.date, wht_rate: entry.whtRate } };
+}
+
+/** How many records one propose_add_records call takes (tools.ts). The model writes every record out, about a second
+ *  each (measured 2026-12-15: nine records in 7.6 to 9.7 seconds), and LINE gives an answer 20 seconds: twelve stay well
+ *  inside that. The rest of a longer list is counted and asked for again (gateway.ts). */
+export const LISTED_RECORDS_MAX = 12;
+/**
+ * One record of a list เลขา read (tools.ts propose_add_records; owner, 2026-12-15): the same tool call a line read by the
+ * rules makes, so its card, its checks and how it is saved are the same. Null when it has no name or no amount above 0.
+ */
+export function listedRecordCall(item: Record<string, unknown>, today: string): { name: string; args: Record<string, unknown> } | null {
+  const kind: EntryKind | null = item.kind === 'expense' || item.kind === 'income' || item.kind === 'job' ? item.kind : null;
+  const name = String(item.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  const amount = Math.round(Number(item.amount) * 100) / 100;
+  if (!kind || !name || !Number.isFinite(amount) || amount <= 0) return null;
+  const day = (raw: unknown) => (typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw) && !Number.isNaN(Date.parse(raw)) ? raw : null);
+  const date = day(item.date) ?? today;
+  const due = kind === 'job' ? day(item.due_date) : null;
+  // Money that is owed has its work done; work with no due date said is still being done.
+  const delivered = kind === 'job' ? (typeof item.delivered === 'boolean' ? item.delivered : Boolean(due)) : null;
+  const said = typeof item.category === 'string' ? item.category.replace(/\s+/g, ' ').trim().slice(0, 60) : '';
+  const category = kind === 'expense' ? said || fitCategory(guessExpenseCategory(name), name) || 'อื่นๆ' : null;
+  const call = entryCall({ line: 0, text: name, kind, name, amount, date, client: String(item.client ?? '').replace(/\s+/g, ' ').trim().slice(0, 200),
+    creditDays: null, whtRate: 0, deposit: false, total: null, delivered, deliveredOn: null, category, jobId: null, settled: [], skip: false, assumed: [] });
+  if (!call) return null;
+  if (call.name !== 'propose_add_job') return call;
+  const note = typeof item.note === 'string' ? item.note.replace(/\s+/g, ' ').trim().slice(0, 300) : '';
+  const { credit_term_days: term, ...rest } = call.args;
+  // A due date said on the list is the day the money is expected; without one the job form's "no credit term".
+  return { name: call.name, args: { ...rest, ...(due && call.args.payment_status === 'unpaid' ? { pay_date: due } : term !== undefined ? { credit_term_days: term } : {}), ...(note ? { note } : {}) } };
 }
 
 const FAMILY = /^(?:คุณ)?(?:แม่|พ่อ|ป้า|ลุง|น้า|อา|ยาย|ตา|ปู่|ย่า|ญาติ|แฟน|สามี|ภรรยา|เพื่อน|พี่สาว|พี่ชาย|น้องสาว|น้องชาย)\S{0,12}$/;

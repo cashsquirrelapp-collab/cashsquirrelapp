@@ -15,7 +15,9 @@ const MASK = '[ซ่อนไว้]';
 const MODEL_ONE = new RegExp(MODEL.source, 'i');
 const INTERNAL_ONE = new RegExp(INTERNAL.source, 'i');
 
-export type GuardHit = 'model' | 'internal' | 'secret';
+/** working: the answer was the model's own working (tool or argument names) and was held back; cut: it was cut off at the
+ *  output limit (both set by the gateway, not by guardReply). */
+export type GuardHit = 'model' | 'internal' | 'secret' | 'working' | 'cut';
 export interface GuardResult { text: string; hits: GuardHit[] }
 
 /** A part of the answer: a line, or a sentence of a longer line. */

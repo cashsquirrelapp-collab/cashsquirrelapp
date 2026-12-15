@@ -5,7 +5,7 @@ import { recordRef } from './crossChannel.js';
 import { saveHere, type EntryDone } from './entrySave.js';
 import type { UserRow } from '../services/lineAssistant.js';
 import {
-  answerQuestions, entryCall, entrySummary, parseEntries, questionsFor, questionsLeft, settleEntries, STOP_WORD,
+  answerQuestions, entryCall, entrySummary, handedOverEntries, parseEntries, questionsFor, questionsLeft, settleEntries, STOP_WORD,
   type EntryBatch, type EntryKind, type EntryQuestion, type OpenJob, type PreparedEntry,
 } from './batchEntries.js';
 import type { AssistantCard, ToolCall, ToolOutcome } from './types.js';
@@ -36,9 +36,14 @@ export function openJobsOf(user: Pick<UserRow, 'jobs'>): OpenJob[] {
     .map(job => ({ id: String(job.id), name: String(job.name || ''), client: job.client ? String(job.client) : '', pending: Number(job.pending), value: Number(job.value) || 0 }));
 }
 
-/** Whether this message may start or answer a paste of many records (cheap, before the account is read). */
-export function mayBeEntryTurn(text: string, state: unknown, now = new Date()): boolean {
-  return Boolean(activeEntryBatch(state, now)) || (text.includes('\n') && Boolean(parseEntries(text, bangkokToday(now), now)));
+/** Whether this message may start or answer a paste of many records (cheap, before the account is read). `always`: the
+ *  rules keep a paste they are not sure of (batchEntries.ts unsureEntries), because เลขา cannot take it this time. */
+export function mayBeEntryTurn(text: string, state: unknown, now = new Date(), options: { always?: boolean } = {}): boolean {
+  return Boolean(activeEntryBatch(state, now)) || (text.includes('\n') && Boolean(parseEntries(text, bangkokToday(now), now, options)));
+}
+/** A paste of records the rules stepped away from, for เลขา to read (batchEntries.ts handedOverEntries). */
+export function handedOverPaste(text: string, now = new Date()): boolean {
+  return handedOverEntries(text, bangkokToday(now), now);
 }
 
 export interface EntryTurn {
@@ -81,6 +86,8 @@ export async function entryTurn(input: {
   saveMany?: (proposalIds: string[]) => Promise<Map<string, EntryDone>>;
   /** A category for an expense the rules cannot place (the light model, for an account that agreed); null leaves อื่นๆ. */
   guess?: (name: string) => Promise<string | null>;
+  /** The rules keep a paste they are not sure of (เลขา cannot take it this time). */
+  always?: boolean;
 }): Promise<EntryTurn | { cleared: true; text: string } | null> {
   const { text, user, now, channel } = input;
   const today = bangkokToday(now);
@@ -102,7 +109,7 @@ export async function entryTurn(input: {
   }
   const fresh = !batch && text.includes('\n');
   if (fresh) {
-    batch = parseEntries(text, today, now);
+    batch = parseEntries(text, today, now, { always: input.always });
     // An expense named like one of the account's own categories goes there without asking ("ค่าฟิตเนส" → "ฟิตเนส").
     const own = categories.slice(EXPENSE_CATEGORIES_COUNT, -1);
     for (const entry of batch?.entries ?? []) {

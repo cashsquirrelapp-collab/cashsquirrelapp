@@ -89,7 +89,10 @@ export const geminiProvider: Provider = {
       const calls = parts.filter(part => part.functionCall);
       if (!calls.length || handoff) {
         const text = parts.filter(part => part.text && !part.thought).map(part => part.text).join('').trim();
-        return { provider: 'gemini', model: request.model, text, usage, toolCalls, cards, handoff, steps: step };
+        // Anything but STOP (MAX_TOKENS, MALFORMED_FUNCTION_CALL, …) ended the answer before it was whole.
+        const reason = String(candidate.finishReason ?? '');
+        const cut = !calls.length && Boolean(reason) && reason !== 'STOP';
+        return { provider: 'gemini', model: request.model, text, usage, toolCalls, cards, handoff, steps: step, ...(cut ? { cut: true } : {}) };
       }
       const replies: Part[] = [];
       let ended = false;

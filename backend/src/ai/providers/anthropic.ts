@@ -144,8 +144,12 @@ export const anthropicProvider: Provider = {
         if (step >= maxSteps || request.overBudget?.(usage)) return done('', step, step >= maxSteps ? 'max_steps' : 'budget');
         continue;
       }
-      const calls = response.content.filter((block): block is Anthropic.Beta.BetaToolUseBlock => block.type === 'tool_use');
-      if (!calls.length || handoff) return done(answerText(response.content, Boolean(request.webSearch)), step);
+      // Stopped at the output limit: the text is only a part, and a tool call still being written is not whole, so it
+      // is never run (the calls before it are complete and run as usual).
+      const cut = response.stop_reason === 'max_tokens';
+      const asked = response.content.filter((block): block is Anthropic.Beta.BetaToolUseBlock => block.type === 'tool_use');
+      const calls = cut && response.content.at(-1)?.type === 'tool_use' ? asked.slice(0, -1) : asked;
+      if (!calls.length || handoff) return { ...done(asked.length ? '' : answerText(response.content, Boolean(request.webSearch)), step), ...(cut ? { cut: true } : {}) };
       // Every tool result goes back in one user message, so the model keeps calling tools together.
       const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
       let ended = false;
@@ -163,6 +167,8 @@ export const anthropicProvider: Provider = {
       }
       messages.push({ role: 'user', content: results });
       if (handoff) return done('', step);
+      // The cards made before the limit stay; the gateway says the rest is still to do.
+      if (cut) return { ...done('', step), cut: true };
       // Questions for the user: the turn ends here with the words Claude wrote alongside them.
       if (ended) return done(response.content.filter((block): block is Anthropic.Beta.BetaTextBlock => block.type === 'text').map(block => block.text).join('').trim(), step);
       // Every call of this step prepared its card: the turn ends here (the gateway shows the say lines).

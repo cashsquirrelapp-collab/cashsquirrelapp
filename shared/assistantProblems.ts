@@ -5,12 +5,15 @@
 // at all) are found from what is already kept. The owner sees them on the admin page (ปัญหาเลขา) and gets one LINE summary
 // a day when there were any; the page copies a plain report to hand over for fixing.
 
-export const PROBLEM_KINDS = ['stuck', 'claimed', 'failed', 'no_card', 'not_understood', 'cant', 'wrong', 'unhappy'] as const;
+export const PROBLEM_KINDS = ['stuck', 'cut_off', 'claimed', 'failed', 'no_card', 'not_understood', 'cant', 'wrong', 'unhappy'] as const;
 export type ProblemKind = typeof PROBLEM_KINDS[number];
 
 /** Thai and English names, as the owner put them ("ไม่เข้าใจ ไม่ได้การ์ด ไม่ได้ตามที่สั่ง ไม่ได้ดั่งใจ"). */
 export const PROBLEM_LABEL: Record<ProblemKind, [string, string]> = {
   stuck: ['ค้าง ไม่ได้คำตอบ', 'No answer'],
+  // Owner, 2026-12-15 ("ทำไมมันขึ้นแบบนี้ให้กับลูกค้า"): the model's own working text, or an answer cut off half-way. The
+  // gateway holds it back; this says how often it happens.
+  cut_off: ['ตอบไม่จบ หรือเป็นข้อความภายใน (กันไว้ไม่ให้ส่ง)', 'Cut off or internal text (held back)'],
   claimed: ['บอกว่าทำแล้ว แต่ไม่ได้ทำ', 'Said done, nothing done'],
   failed: ['ทำไม่สำเร็จ', 'Failed'],
   no_card: ['สั่งแล้วไม่ได้การ์ด', 'Asked, no card'],

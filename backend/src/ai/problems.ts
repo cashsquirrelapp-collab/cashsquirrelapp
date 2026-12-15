@@ -52,7 +52,7 @@ const ACTION_INTENTS = new Set(['create', 'payment', 'update', 'delete', 'docume
 /** Cards that mean something was prepared, done or offered: a plan's limit and a page to open count, a chart does not. */
 const DOING_CARDS = new Set(['confirm', 'questions', 'document', 'client_link', 'payment_qr', 'attach', 'message_draft', 'vault_delete', 'upgrade', 'navigation', 'official_link', 'rename']);
 
-const ORDER: ProblemKind[] = ['stuck', 'claimed', 'failed', 'no_card', 'not_understood', 'cant', 'wrong', 'unhappy'];
+const ORDER: ProblemKind[] = ['stuck', 'cut_off', 'claimed', 'failed', 'no_card', 'not_understood', 'cant', 'wrong', 'unhappy'];
 
 /** The cards in a few words: "รอยืนยัน 2 · บันทึกแล้ว 1 · คำถาม". */
 export function cardsLine(cards: AssistantCard[] = []): string {
@@ -73,7 +73,7 @@ export interface ProblemInput {
   history?: ChatTurn[];
   files?: number;
   reply: { text: string; cards?: AssistantCard[] };
-  routing?: Pick<RoutingRecord, 'intent' | 'tier' | 'outcome' | 'tool_calls'> | null;
+  routing?: (Pick<RoutingRecord, 'intent' | 'tier' | 'outcome' | 'tool_calls'> & Pick<Partial<RoutingRecord>, 'guard'>) | null;
   signals?: KnowledgeSignal[];
 }
 
@@ -91,6 +91,9 @@ export function detectProblem(input: ProblemInput): ProblemRecord | null {
   const waitingCards = cards.some(card => card.kind === 'confirm' && (!card.status || card.status === 'pending'));
   const doing = cards.some(card => DOING_CARDS.has(card.kind));
 
+  // The model's working text or a cut-off answer, held back by the gateway (routing.guard): the person got the plain
+  // "could not finish" line, or only the whole lines of a longer answer.
+  if (routing?.guard?.some(hit => hit === 'working' || hit === 'cut')) found.add('cut_off');
   // Asked for a change (not how to make one): "บันทึกไว้เรียบร้อยแล้ว" is a fair answer to "บันทึกหรือยัง".
   const wantsChange = Boolean(said) && !HOW_TO.test(said) && !USER_QUESTION.test(said) && (ACTION_INTENTS.has(routing?.intent ?? '') || USER_ACTION.test(said));
   // Said it was done, and nothing was: no saved card and nothing waiting that the words point to.

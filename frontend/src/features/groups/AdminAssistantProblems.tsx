@@ -21,7 +21,7 @@ const INTENT: Record<string, [string, string]> = {
   document: ['ทำเอกสาร', 'Document'], import: ['นำเข้าข้อมูล', 'Import'], external: ['งานนอกแอป', 'Outside the app'], file: ['ส่งไฟล์', 'File'],
 };
 const GROUP: Record<ProblemKind, 'serious' | 'missed' | 'reaction'> = {
-  stuck: 'serious', claimed: 'serious', failed: 'serious', no_card: 'missed', not_understood: 'missed', cant: 'missed', wrong: 'reaction', unhappy: 'reaction',
+  stuck: 'serious', cut_off: 'serious', claimed: 'serious', failed: 'serious', no_card: 'missed', not_understood: 'missed', cant: 'missed', wrong: 'reaction', unhappy: 'reaction',
 };
 
 function KindChip({ kind, copy }: { kind: ProblemKind; copy: Copy }) {

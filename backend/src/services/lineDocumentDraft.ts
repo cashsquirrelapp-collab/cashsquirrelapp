@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { calculateDocumentTotals } from '../../../frontend/src/features/invoices/documentMath.js';
 import type { Invoice, InvoiceProfile } from '../../../shared/types.js';
 import { documentLinkIntro, documentLinkRecord, documentLinkUrl } from '../../../shared/quoteApproval.js';
+import { clientCore, matchClients, NO_CLIENT } from '../ai/pastWork.js';
 import { patchPrivate } from '../repositories/accounts.js';
 import { lineAppLink, lineCard, lineValueRow, LINE_CARD_COLORS, documentCharacter } from './lineCards.js';
 import type { LineMessage } from './line.js';
@@ -195,6 +196,101 @@ export const LINE_MONEY = MONEY;
 export const readMoney = money;
 export const normalizeLineText = (input: string) => thaiDigits(input.normalize('NFC')).replace(/\s+/g, ' ').trim();
 
+// ---------- a client the account already has ----------
+// Owner, 2026-12-15: "ข้อมูลมันเป็นข้อมูลของลูกค้าเก่า กูบอกว่าให้ใส่ข้อมูลของปล่อยจอย มันก็ไม่ยอมใส่ให้ มันจะให้กูกรอกเองให้ได้".
+// "ทำใบเสนอราคา ปล่อยจอย ตัดต่อวิดีโอ 12 คลิป 11,800" left the client empty (no ให้ / ลูกค้า before the name, so the name
+// stayed inside the line's words) and the card sent the user to the form, although the account's own documents hold that
+// client's name, address and tax ID. The account is asked before the user is.
+type SavedClient = Partial<Record<keyof LineDocumentClient, string>>;
+export interface SavedClients { invoices?: { client?: SavedClient | null; createdDate?: string }[] | null; jobs?: { client?: string | null }[] | null }
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const NAME_GAP = `[\\s.,'"’()\\-_/]*`;
+const LEGAL_BEFORE = '(?:(?:บริษัท|บจก\\.?|หจก\\.?|ห้างหุ้นส่วนจำกัด|ห้างหุ้นส่วน)\\s*)?';
+const LEGAL_AFTER = '(?:\\s*(?:จำกัด|\\(มหาชน\\)|มหาชน|co\\.?,?\\s*ltd\\.?|ltd\\.?|inc\\.?))*';
+/** Where a saved client's name stands in a line's words: on its own (spaces around it) or after ให้ / ของ / สำหรับ / ลูกค้า. */
+function nameIn(words: string, core: string): RegExpExecArray | null {
+  const name = `${LEGAL_BEFORE}${[...core].map(escapeRegExp).join(NAME_GAP)}${LEGAL_AFTER}`;
+  return new RegExp(`(?:(?:^|\\s)(?:(?:ให้|สำหรับ|ของ|ลูกค้า)\\s*)?|(?:ให้|สำหรับ|ของ|ลูกค้า)\\s*)${name}(?=\\s|$)`, 'iu').exec(words);
+}
+// The short name people really say: the first word of the saved name ("ปล่อยจอย" for "บริษัท ปล่อยจอย โปรดักชั่น จำกัด").
+// It is taken only where a client is said (the start of the words, or after ให้ / ของ / สำหรับ / ลูกค้า), only when one
+// saved client begins with it, and never for a word many clients begin with.
+const LEGAL_WORD = /(?:บริษัท|บจก\.?|จำกัด|\(มหาชน\)|มหาชน|หจก\.?|ห้างหุ้นส่วนจำกัด|ห้างหุ้นส่วน|co\.?,?\s*ltd\.?|company|limited|ltd\.?|inc\.?)/gi;
+const COMMON_FIRST = new Set(['ร้าน', 'คุณ', 'พี่', 'น้อง', 'เพจ', 'ทีม', 'กลุ่ม', 'แบรนด์', 'สตูดิโอ', 'โรงเรียน', 'โรงแรม', 'คลินิก', 'studio', 'shop', 'the']);
+function shortNameIn(words: string, first: string): RegExpExecArray | null {
+  return new RegExp(`(?:^\\s*(?:(?:ให้|สำหรับ|ของ|ลูกค้า)\\s*)?|(?:ให้|สำหรับ|ของ|ลูกค้า)\\s*)${[...first].map(escapeRegExp).join(NAME_GAP)}(?=\\s|$)`, 'iu').exec(words);
+}
+/**
+ * The draft with the client the account already has: named as the client ("ให้ปล่อยจอย"), or still inside the words of its
+ * only line ("ปล่อยจอย ตัดต่อวิดีโอ 12 คลิป"). It takes the saved name in full and the address, tax ID, branch, contact,
+ * phone and email of that client's latest document; a field the user typed is kept. A name the account does not have, or
+ * one that could be two different clients, changes nothing.
+ */
+export function fillKnownClient(draft: LineDocumentDraft, account: SavedClients | null | undefined): LineDocumentDraft {
+  const documents = (account?.invoices ?? []).filter(doc => doc?.client?.name);
+  const byCore = new Map<string, string>();
+  for (const name of [...documents.map(doc => doc.client?.name), ...(account?.jobs ?? []).map(job => job?.client)]) {
+    const core = clientCore(name);
+    if (core.length >= 3 && !NO_CLIENT.has(core) && !byCore.has(core)) byCore.set(core, String(name).trim());
+  }
+  if (!byCore.size) return draft;
+  let core: string | undefined;
+  let items = draft.items;
+  const typed = draft.client.name?.trim();
+  if (typed) {
+    const matched = matchClients(typed, [...byCore.values()]);
+    if (matched.cores.size === 1) core = [...matched.cores][0];
+  } else if (draft.items.length === 1 && draft.items[0].description.trim()) {
+    const words = draft.items[0].description;
+    let at: RegExpExecArray | null = null;
+    // The most specific name first; a shorter name inside it is the same mention, two different names are not guessed.
+    const found = [...byCore.keys()].filter(key => nameIn(words, key)).sort((a, b) => b.length - a.length);
+    if (found.length) {
+      if (found.slice(1).every(key => found[0].includes(key))) { core = found[0]; at = nameIn(words, core); }
+    } else {
+      const firsts = new Map<string, string[]>();
+      for (const [key, name] of byCore) {
+        const first = clientCore(name.replace(LEGAL_WORD, ' ').trim().split(/\s+/)[0]);
+        if (first.length >= 4 && first !== key && !COMMON_FIRST.has(first)) firsts.set(first, [...(firsts.get(first) ?? []), key]);
+      }
+      const said = [...firsts.entries()].filter(([first]) => shortNameIn(words, first));
+      if (said.length === 1 && said[0][1].length === 1) { core = said[0][1][0]; at = shortNameIn(words, said[0][0]); }
+    }
+    if (core && at) {
+      const rest = `${words.slice(0, at.index)} ${words.slice(at.index + at[0].length)}`.replace(/\s+/g, ' ').trim();
+      // A line that was only the client's name is not a line of work.
+      items = rest ? [{ ...draft.items[0], description: rest }] : draft.items[0].price > 0 ? draft.items : [];
+    }
+  }
+  if (!core || !byCore.has(core)) return draft;
+  const latest = documents.filter(doc => clientCore(doc.client?.name) === core)
+    .sort((a, b) => String(b.createdDate ?? '').localeCompare(String(a.createdDate ?? '')))[0]?.client ?? undefined;
+  const client: LineDocumentClient = { ...draft.client, name: (latest?.name ?? byCore.get(core)!).trim() };
+  for (const field of ['address', 'taxId', 'phone', 'email', 'branch', 'contactName'] as const) {
+    const saved = latest?.[field]?.trim();
+    if (saved && !client[field]?.trim()) client[field] = saved;
+  }
+  return { ...draft, client, items };
+}
+
+/**
+ * The open draft in words, for เลขา (owner, 2026-12-15: "บอกให้แก้นู่นแก้นั่น มันก็ไม่ยอมแก้ให้"): a message the rules below
+ * cannot read as one exact detail goes to เลขา, which before did not know a draft was open and could change nothing. With
+ * this as the last thing it said, it prepares the whole document itself, changed as asked.
+ */
+export function documentDraftMark(draft: LineDocumentDraft): string {
+  const client = [draft.client.name, draft.client.address && `ที่อยู่ ${draft.client.address}`, draft.client.taxId && `เลขผู้เสียภาษี ${draft.client.taxId}`, draft.client.branch && `สาขา ${draft.client.branch}`, draft.client.phone && `โทร ${draft.client.phone}`]
+    .filter(Boolean).join(' ') || 'ยังไม่มี';
+  const lines = draft.items.map(item => `${item.description || 'ยังไม่มีชื่อรายการ'} ${item.quantity}${item.unit ? ` ${item.unit}` : ''} × ${item.price > 0 ? baht(item.price) : 'ยังไม่มีราคา'}`).join(', ') || 'ยังไม่มี';
+  const facts = [`ลูกค้า: ${client}`, `รายการ: ${lines}`, `VAT ${draft.vatRate}%`, `หัก ณ ที่จ่าย ${draft.whtRate}%`,
+    ...(draft.creditTerm ? [`เครดิต ${draft.creditTerm} วัน`] : []), ...(draft.paidDate ? [`รับเงิน ${draft.paidDate}`] : []), ...(draft.paymentMethod ? [`ชำระโดย ${draft.paymentMethod}`] : []),
+    ...(draft.note ? [`หมายเหตุ: ${draft.note.slice(0, 200)}`] : [])];
+  const clean = (text: string) => text.replace(/[\[\]\n]/g, ' ').replace(/\s+/g, ' ').trim();
+  return `[แบบร่างเอกสาร: ${clean([DOC_NAME[draft.type], ...facts].join(' · ')).slice(0, 900)} · ยังไม่ได้สร้างเป็นเอกสาร ผู้ใช้เห็นการ์ดแบบร่างนี้ใน LINE]`;
+}
+/** A typed value that is an instruction, not the value itself ("ลูกค้าคือปล่อยจอย ไม่ใช่บริษัทเก่า", "ที่อยู่ใช้ของเดิม"): เลขา reads it. */
+const NOT_A_VALUE = /ไม่ใช่|ไม่เอา|ของเดิม|อันเดิม|เหมือนเดิม|เหมือนครั้ง|ครั้งก่อน|ครั้งที่แล้ว|ที่เคย|ของเก่า|อันเก่า|คนเดิม|เจ้าเดิม|เปลี่ยน|แก้(?!ว)|เอาออก|ลบ|ผิด/u;
+
 /**
  * A detail typed in the chat while a document draft is open ("ลูกค้า บริษัท เอ", "ที่อยู่ …", "VAT", "เครดิต 30 วัน",
  * "รายการ ออกแบบโลโก้ 8000", "ยอด 5000"): the draft with it filled in, or null when the message is not one of these (the
@@ -205,8 +301,13 @@ export function applyDocumentFollowUp(draft: LineDocumentDraft, input: string): 
   const text = normalizeLineText(input).replace(FILLER, '').trim();
   const next: LineDocumentDraft = { ...draft, client: { ...draft.client }, items: draft.items.map(item => ({ ...item })) };
   let match: RegExpExecArray | null;
-  if ((match = /^(?:ลูกค้า|ชื่อลูกค้า|ให้)\s*(?:คือ|ชื่อ)?\s*(.{1,200})$/u.exec(text))) next.client.name = match[1].trim();
-  else if ((match = /^ที่อยู่(?:ลูกค้า)?\s*(?:คือ)?\s*(.{3,500})$/u.exec(text))) next.client.address = match[1].trim();
+  if ((match = /^(?:ลูกค้า|ชื่อลูกค้า|ให้)\s*(?:คือ|ชื่อ)?\s*(.{1,200})$/u.exec(text))) {
+    if (NOT_A_VALUE.test(match[1])) return null;
+    next.client.name = match[1].trim();
+  } else if ((match = /^ที่อยู่(?:ลูกค้า)?\s*(?:คือ)?\s*(.{3,500})$/u.exec(text))) {
+    if (NOT_A_VALUE.test(match[1])) return null;
+    next.client.address = match[1].trim();
+  }
   else if ((match = /^(?:เลข(?:ประจำตัว)?ผู้เสียภาษี(?:ลูกค้า)?|เลขภาษี|tax\s*id)\s*(?:คือ)?\s*([\d\s-]{10,20})$/iu.exec(text))) next.client.taxId = match[1].replace(/\D/g, '');
   else if ((match = /^(?:เบอร์(?:โทร)?|โทร(?:ศัพท์)?)(?:ลูกค้า)?\s*(?:คือ)?\s*([\d\s+-]{6,20})$/u.exec(text))) next.client.phone = match[1].trim();
   else if ((match = /^สาขา\s*(.{1,100})$/u.exec(text))) next.client.branch = match[1].trim();
@@ -493,13 +594,16 @@ export function parseDocumentCommand(text: string): { action: 'create' | 'cancel
  * The account's saved issuer and record versions, read fresh (the LINE row carries no documents). `profile` is the
  * whole saved profile (logo and signature too): it stays on the server, so edits from the form are laid over it.
  */
-export async function loadDocumentAccount(userId: string): Promise<{ issuer: InvoiceProfile; issuerVersion: number | null; profile?: Record<string, unknown> }> {
+export async function loadDocumentAccount(userId: string): Promise<{ issuer: InvoiceProfile; issuerVersion: number | null; profile?: Record<string, unknown>; clients?: SavedClients }> {
   const { supabaseAssistantDb } = await import('../ai/supabaseDb.js');
   const account = await supabaseAssistantDb.loadAccount(userId);
   const version = account.versions['cashflow_documents:issuer_profile'];
   const saved = (account.user as unknown as { issuer_profile?: unknown }).issuer_profile;
+  const row = account.user as unknown as SavedClients;
   return { issuer: documentIssuer(saved), issuerVersion: typeof version === 'number' ? version : null,
-    profile: saved && typeof saved === 'object' ? { ...(saved as Record<string, unknown>) } : {} };
+    profile: saved && typeof saved === 'object' ? { ...(saved as Record<string, unknown>) } : {},
+    // The account's own documents and jobs: where a client it already has is found (fillKnownClient).
+    clients: { invoices: row.invoices ?? [], jobs: row.jobs ?? [] } };
 }
 
 /** The saved profile with the form's edits laid over it: everything the form does not show (logo, signature) is kept. */

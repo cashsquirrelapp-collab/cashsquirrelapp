@@ -2,6 +2,8 @@ import { spokenWeekdayDate } from '../../../shared/spokenWeekday.js';
 import { finishedStageQuietly } from '../../../shared/jobStage.js';
 import { looselyIncludes } from '../../../shared/looseName.js';
 import { OTHER_INCOME_TYPE } from '../../../shared/jobTypes.js';
+import { callsSoFar } from '../security/callCount.js';
+import { listedRecordCall, LISTED_RECORDS_MAX } from './batchEntries.js';
 import { clientStandings, collectionDraft } from './collections.js';
 import { weekPlan, weekPlanFacts } from './weekPlan.js';
 import { randomUUID } from 'node:crypto';
@@ -50,7 +52,11 @@ export type { Proposal, ProposalKind } from './proposals.js';
 
 const MAX_ROWS = 10;
 
-export interface ProposalStore { save(proposal: Proposal): Promise<void> }
+export interface ProposalStore {
+  save(proposal: Proposal): Promise<void>;
+  /** The cards of one list written together, all or none (one outside call instead of one a card). */
+  saveMany?(proposals: Proposal[]): Promise<void>;
+}
 export interface MemoryStore {
   /** Save (or replace) one memory; the store decides what it replaces and what goes over the limit. */
   remember(userId: string, kind: string, value: string): Promise<void | { ok: true; replaced?: boolean } | { ok: false; error: string }>;
@@ -185,6 +191,15 @@ const ACTION_TOOLS: ToolSpec[] = [
     job_id: str('job_id from search_jobs'), mode: { type: 'string', enum: ['full', 'partial'] }, amount: numArg('Amount received, for partial'), date: str('Date received, YYYY-MM-DD (optional, default today)'),
     slip: SLIP_PARAMETER,
   }, ['job_id', 'mode']) },
+  { name: 'propose_add_records', description: 'Prepare SEVERAL new records in ONE call, each as its own card with the same checks as propose_add_job and propose_add_expense: for a pasted list or a message with 3 or more records, never one propose call per record. Read the list the way its writer meant it and pass one record for each thing to keep, with the amount to keep (for a line that adds up, its result). Nothing is saved until the user confirms; money in and out is saved by the app as usual. At most 12 records a call: with more, pass the first 12 and say in your line how many are left for the user to send again.', parameters: obj({
+    records: { type: 'array', minItems: 2, maxItems: LISTED_RECORDS_MAX, items: obj({
+      kind: { type: 'string', enum: ['expense', 'income', 'job'], description: 'expense: money paid out. income: money already received. job: work, or money still to come in (not received yet).' },
+      name: str('What it is, in the user\'s words'), amount: numArg('Baht, above 0'),
+      date: str('YYYY-MM-DD it happened (omit: today)'), client: str('income/job: who pays, when the list says'),
+      due_date: str('job: YYYY-MM-DD the money is due, when the list says'), delivered: { type: 'boolean', description: 'job: the work is already done (omit when not said)' },
+      category: str('expense: its category, when clear'), note: str('job: a short note, e.g. how the amount adds up'),
+    }, ['kind', 'name', 'amount']) },
+  }, ['records']) },
   { name: 'propose_record_payments', description: "Prepare recording money received IN FULL for SEVERAL jobs at once, one card per job (owner, 2026-10-28: many items are done for the user, never sent back to a page to tick one by one). Pass job_ids (from search_jobs/account_data), or all_unpaid:true when the user means every job still waiting for payment. Optional date YYYY-MM-DD (default today). For a partial amount use propose_record_payment for that job. At most 50 per call; the result says how many remain.", parameters: obj({
     job_ids: { type: 'array', items: { type: 'string' }, maxItems: 50, description: 'job_id values from search_jobs' },
     all_unpaid: { type: 'boolean', description: 'Every job of the account still waiting for payment' },
@@ -278,6 +293,9 @@ export interface ToolContext { user: UserRow; proposals: ProposalStore; memory: 
 const fail = (message: string): ToolOutcome => ({ result: { ok: false, error: message } });
 /** Payments one propose_record_payments call prepares at most (the rest in the next answer). */
 const BULK_PAYMENTS = 50;
+/** A store that writes one card a call: propose_add_records prepares no card past this many outside calls in the run
+ *  (the answer still needs a few; gateway CALL_STOP is 34). */
+const LISTED_CALL_STOP = 32;
 
 // Fields a confirmation card lets the user change before confirming, per proposal tool (owner, 2026-10-24).
 // A quotation or invoice card edits both document parties, up to five lines, VAT, withholding and the date.
@@ -493,10 +511,13 @@ export function createToolbox(context: ToolContext) {
   // Each saved proposal keeps the call that prepared it (tool and arguments), so its card can be edited later.
   let current: { name: string; args: Record<string, unknown> } | null = null;
   let lastSaved: Proposal | null = null;
+  // While a list is prepared (propose_add_records) its cards are held here and written together at the end.
+  let held: Proposal[] | null = null;
   const store = context.proposals;
   context = { ...context, proposals: { save: proposal => {
     const saved = current ? { ...proposal, tool: current.name, args: current.args } : proposal;
     lastSaved = saved;
+    if (held) { held.push(saved); return Promise.resolve(); }
     return store.save(saved);
   } } };
   const { user } = context;
@@ -1062,6 +1083,47 @@ export function createToolbox(context: ToolContext) {
           { label: 'งาน', value: job.name }, { label: 'ลูกค้า', value: job.client || '-' }, { label: 'มูลค่า', value: baht(job.value || 0) },
           { label: 'ผลกระทบ', value: sheetRow ? `งานนี้จะหายจากรายการ รายงาน และเงินค้างรับ ไฟล์ที่แนบกับงานนี้ในคลังเอกสารจะถูกลบด้วย และแถว ${sheetRow.row} ในแท็บ ${sheetRow.tab} ของชีตจะถูกลบด้วย` : 'งานนี้จะหายจากรายการ รายงาน และเงินค้างรับ ไฟล์ที่แนบกับงานนี้ในคลังเอกสารจะถูกลบด้วย' },
         ] });
+      }
+      case 'propose_add_records': {
+        // A list read by the model, each record prepared by the same code as a line typed alone (owner, 2026-12-15: nine
+        // people pasted with the amounts under their names; a propose call for each took all of LINE's 20 seconds, and
+        // the light model's attempt was cut off half-way). A record that cannot be prepared is listed, never guessed.
+        const listed = Array.isArray(args.records) ? args.records.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object' && !Array.isArray(item)) : [];
+        if (!listed.length) return fail('ต้องระบุรายการที่จะบันทึก');
+        // The cards are written together in one outside call when the store can; one call a card otherwise, and then only
+        // as many as the run still has room for (Workers Free: 50 outside calls). What does not fit is reported as remaining.
+        const room = store.saveMany ? LISTED_RECORDS_MAX : Math.max(0, LISTED_CALL_STOP - (callsSoFar() ?? 0));
+        const batch = listed.slice(0, Math.min(LISTED_RECORDS_MAX, room));
+        const remaining = listed.length - batch.length;
+        const today = todayBangkok(context.now ?? new Date());
+        const cards: AssistantCard[] = [];
+        const skipped: { record: string; error: string }[] = [];
+        let total = 0;
+        held = [];
+        let writes: Proposal[] = [];
+        try {
+          for (const [index, item] of batch.entries()) {
+            const made = listedRecordCall(item, today);
+            const outcome = made ? await execute({ id: `${call.id}-${index}`, name: made.name, args: made.args }) : null;
+            if (outcome?.card?.kind === 'confirm') { cards.push(outcome.card); total += Number(item.amount) || 0; continue; }
+            const result = (outcome?.result ?? null) as { error?: unknown; missing?: unknown } | null;
+            skipped.push({ record: String(item.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 80) || `รายการที่ ${index + 1}`,
+              error: !made ? 'ต้องมีชื่อรายการ ประเภท และจำนวนเงินมากกว่า 0' : String(result?.error ?? (Array.isArray(result?.missing) ? `ขาด ${result.missing.join(', ')}` : 'ไม่สำเร็จ')) });
+          }
+        } finally { writes = held ?? []; held = null; }
+        if (!cards.length) return { result: { ok: false, error: batch.length ? 'เตรียมรายการที่ส่งมาไม่ได้' : 'รอบนี้เตรียมการ์ดเพิ่มไม่ได้แล้ว ให้ผู้ใช้ส่งรายการมาอีกครั้ง', skipped, remaining } };
+        // A card is shown only once it is stored: a write that fails shows none of them.
+        const kept = new Set(cards.map(card => (card.kind === 'confirm' ? card.id : '')));
+        writes = writes.filter(proposal => kept.has(proposal.id));
+        try {
+          if (store.saveMany) await store.saveMany(writes);
+          else for (const proposal of writes) await store.save(proposal);
+        } catch {
+          console.error('ai: the cards of a list were not stored');
+          return fail('เตรียมการ์ดไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+        }
+        return { result: { ok: true, prepared: cards.length, total: baht(total), skipped, remaining,
+          note: 'One card per record is ready and shown under your line; the app adds the total and names what was skipped or is left. Do not list the records again.' }, extraCards: cards };
       }
       case 'propose_record_payments': {
         // Many payments in one go (owner, 2026-10-28): each job gets the same card propose_record_payment makes, with

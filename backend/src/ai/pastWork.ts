@@ -15,6 +15,8 @@ export const PAST_WORK_TOOLS: ToolSpec[] = [
 export const isPastWorkTool = (name: string) => PAST_WORK_TOOLS.some(tool => tool.name === name);
 
 const LEGAL = /(?:บริษัท|บจก\.?|จำกัด|\(มหาชน\)|มหาชน|หจก\.?|ห้างหุ้นส่วนจำกัด|ห้างหุ้นส่วน|co\.?,?\s*ltd\.?|company|limited|ltd\.?|inc\.?)/gi;
+/** Words that stand in for "no client said", never a client of the account. */
+export const NO_CLIENT = new Set(['ไม่ระบุ', 'ลูกค้า', 'ลูกค้าทั่วไป', 'ทั่วไป', 'ไม่มี', 'อื่นๆ', 'อื่น', 'na', 'n/a', 'none', '-']);
 /** A client name reduced to its core: no legal words, spaces or punctuation, lower case. */
 export const clientCore = (name: unknown) => String(name ?? '').toLowerCase().replace(LEGAL, '').replace(/[\s.,'"’()\-_/]+/g, '').trim();
 /**

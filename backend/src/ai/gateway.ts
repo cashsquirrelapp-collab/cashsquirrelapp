@@ -32,7 +32,7 @@ import { dropInvitation, styleReply } from './replyStyle.js';
 import { accountingEnabled, autoOfficialLinks, selectAccountingReference } from './accounting/reference.js';
 import { OFFICIAL_LINKS } from './accounting/officialLinks.js';
 import { ACCOUNTING_TOOLS } from './accounting/tools.js';
-import { clientCore, executePastWork } from './pastWork.js';
+import { clientCore, executePastWork, NO_CLIENT } from './pastWork.js';
 import { FILE_MARK } from './routingPolicy.js';
 
 // The light model sometimes writes a tool call out as text ("tax_estimate(incomes:[...])") instead of making it
@@ -41,6 +41,38 @@ const PRINTED_CALL = /^\s*(?:default_api[.:])?([a-z_]{3,40})\s*\([\s\S]*\)\s*$/;
 function printedToolCall(text: string): boolean {
   const name = PRINTED_CALL.exec(text)?.[1];
   return Boolean(name && [...toolsFor('chat'), ...toolsFor('action'), ...ACCOUNTING_TOOLS].some(tool => tool.name === name));
+}
+
+// Owner, 2026-12-15, a customer's LINE chat: "• wht_rate: 0 … Let's call propose_add_job for all 9 people in the same turn!
+// (At most 24 items per call for installments, but". The model wrote its plan out as its answer, the output limit cut it
+// off before any tool ran, and the cut-off plan was sent. The names the tools and their arguments go by (propose_add_job,
+// wht_rate) are never part of an answer: a text holding one is the model's working, and no part of it is shown.
+let systemWords: Set<string> | undefined;
+function wordsOfSystem(): Set<string> {
+  if (systemWords) return systemWords;
+  const words = new Set<string>();
+  const walk = (schema: unknown): void => {
+    if (!schema || typeof schema !== 'object') return;
+    const node = schema as { properties?: Record<string, unknown>; items?: unknown };
+    for (const [key, value] of Object.entries(node.properties ?? {})) { if (key.includes('_')) words.add(key); walk(value); }
+    walk(node.items);
+  };
+  for (const tool of [...toolsFor('chat'), ...toolsFor('action'), ...ACCOUNTING_TOOLS]) { if (tool.name.includes('_')) words.add(tool.name); walk(tool.parameters); }
+  return (systemWords = words);
+}
+/** The history's own marks ("[บันทึกแล้ว: … · job_id=…]") carry such names and are taken out of every answer (moneyChart.ts). */
+const HISTORY_MARK = /\[(?:การ์ดรอยืนยัน|บันทึกแล้ว|บันทึกไว้ก่อนแล้ว|ส่ง QR แล้ว|แบบร่างเอกสาร):[^\]\n]*\]/g;
+/** The text is the model's working, not an answer: it names a tool or one of a tool's arguments. */
+export function workingText(text: string): boolean {
+  const names = text.replace(HISTORY_MARK, ' ').replace(/https?:\/\/\S+/g, ' ').match(/[a-z][a-z0-9]*(?:_[a-z0-9]+)+/g);
+  if (!names) return false;
+  const known = wordsOfSystem();
+  return names.some(name => known.has(name));
+}
+/** A text cut off at the output limit, without its half-written last line (a single line stays as it is). */
+export function wholeLines(text: string): string {
+  const lines = text.trimEnd().split('\n');
+  return lines.length > 1 ? lines.slice(0, -1).join('\n').trimEnd() : text;
 }
 
 // One request to เลขากระรอก: pick the model (routingPolicy.ts), build the prompt, run the model with the account's tools,
@@ -161,6 +193,9 @@ export interface AssistantReply {
   /** ใบ 50 ทวิ among the files of a LINE message (slipFast.ts): what each says and which file it is, for LINE to keep it
    *  with its job (lineVaultChat.ts). */
   certs?: (CertRead & { at: number })[];
+  /** The lines the app put under a list's cards (what got no card, how many records are left): already in `text`, and
+   *  kept when the first line is replaced (service.ts: money saved at once). */
+  listNotes?: string[];
 }
 
 /** Answers a message when the OpenAI light model fails (gateway attempt). */
@@ -174,9 +209,13 @@ const FALLBACK_TEXT = {
   empty: 'ขออภัยครับ ตอนนี้ยังตอบไม่ได้ ลองพิมพ์ใหม่อีกครั้งนะครับ',
   // A questions card with no words from the model (it ends the turn).
   questions: 'รบกวนตอบคำถามด้านล่างเพื่อให้ผมทำต่อได้ครับ',
+  // Cut off at the output limit on the action route with nothing made (a list too long for one round).
+  cut: 'ขออภัยครับ รอบนี้ผมทำไม่จบ ยังไม่ได้บันทึกหรือเตรียมรายการใด ลองส่งมาอีกครั้ง ถ้ารายการยาวมากแบ่งส่งเป็นสองข้อความได้เลยครับ',
   // Sonnet failed on a change the light model must not take over (owner's brief, 2026-10-25, phase 5).
   blocked: 'ขออภัยครับ ตอนนี้ระบบที่ใช้ทำงานนี้ขัดข้องชั่วคราว จึงยังไม่ได้เตรียมหรือแก้รายการใด กรุณาลองใหม่อีกครั้งในอีกสักครู่ครับ',
 };
+/** Cut off at the output limit after some cards were made: how many are ready, and that the rest is still to do. */
+const cutCardsText = (count: number) => `เตรียมการ์ดให้ตรวจได้ ${count} รายการครับ ส่วนที่เหลือยังทำไม่ครบในรอบนี้ ตรวจที่ได้ก่อน แล้วส่งส่วนที่เหลือมาอีกครั้งได้เลย`;
 /** The line a questions card carries when the model wrote nothing (LINE leaves it out: it asks one question at a time). */
 export const QUESTIONS_LEAD = FALLBACK_TEXT.questions;
 // Tools whose success leaves something behind (a saved proposal or memory). After one ran, the request is never
@@ -218,7 +257,6 @@ const RECORD_WORDS = /(ทวง|ติดตามเงิน|สัปดา�
  */
 const MONEY_IN = /(โอน|สลิป|รับเงิน|ได้เงิน|จ่ายมา|จ่ายแล้ว|ชำระ|รายจ่าย|ค่าใช้จ่าย|ซื้อ|จ่ายค่า|จ่ายร้าน|จ่ายให้|\bslip\b|\btransfer\b|\bpaid\b|\bexpense|\bbought\b|\bspent\b)/i;
 /** Names the app or a user puts in place of a client; never a past-work lookup. */
-const NO_CLIENT = new Set(['ไม่ระบุ', 'ลูกค้า', 'ลูกค้าทั่วไป', 'ทั่วไป', 'ไม่มี', 'อื่นๆ', 'อื่น', 'na', 'n/a', 'none', '-']);
 const PAST_WORK_INTENTS = new Set(['create', 'document', 'file']);
 /** Quotations, invoices and the issuer: these tools and DOCUMENT_RULES go with a document in the chat (owner, 2026-10-28). */
 const DOCUMENT_TOOLS_WRITE = new Set(['propose_add_document', 'propose_edit_document', 'propose_delete_document', 'propose_update_issuer']);
@@ -227,9 +265,21 @@ const DOCUMENT_WORDS = /(ใบ|เอกสาร|บิล|ผู้ออก|
 const SAY = { type: 'string', description: 'One or two short lines to the user about this card in their language: what it will change and the assumptions you made. Nothing is saved yet; never say it is.' };
 const withSay = (tool: ToolSpec): ToolSpec => (/^propose_/.test(tool.name) && tool.parameters && typeof tool.parameters === 'object'
   ? { ...tool, parameters: { ...tool.parameters, properties: { ...((tool.parameters as { properties?: Record<string, unknown> }).properties ?? {}), say: SAY } } } : tool);
+/** Four or more cards of one kind (a list): how many and their total in baht ("9 รายการ รวม ฿45,000"), else null. The
+ *  total shows the person the list was read right before anything is pressed. */
+function listTotal(cards: AssistantCard[]): { count: number; text: string } | null {
+  const confirms = cards.filter((card): card is Extract<AssistantCard, { kind: 'confirm' }> => card.kind === 'confirm');
+  if (confirms.length < 4 || new Set(confirms.map(card => card.title)).size !== 1) return null;
+  const amounts = confirms.map(card => /฿\s?([\d,]+(?:\.\d+)?)/.exec(card.changes.find(row => /^(?:มูลค่า|จำนวนเงิน|ยอดรับ|ยอดเงิน)$/.test(row.label))?.value ?? '')?.[1]);
+  if (!amounts.every(Boolean)) return null;
+  const total = amounts.reduce((sum, amount) => sum + Number(amount!.replace(/,/g, '')), 0);
+  return { count: confirms.length, text: `฿${total.toLocaleString('en-US', { maximumFractionDigits: 2 })}` };
+}
 /** The closing line when the model put none in say. */
 function closingLine(cards: AssistantCard[], userText: string): string {
   const count = cards.filter(card => card.kind === 'confirm').length;
+  const list = /[ก-๙]/.test(userText) ? listTotal(cards) : null;
+  if (list) return `เตรียมให้ตรวจแล้ว ${list.count} รายการ รวม ${list.text} ครับ ยังไม่ได้บันทึก ตรวจแล้วกดยืนยันทีละใบ หรือกดยืนยันทั้งหมดได้เลย`;
   if (!/[ก-๙]/.test(userText)) return count > 1 ? `${count} cards are ready to check. Nothing is saved yet: confirm them one by one, or all at once.` : 'The card is ready to check. Nothing is saved yet: review it and press Confirm.';
   return count > 1 ? `เตรียมการ์ดให้ตรวจแล้ว ${count} รายการครับ ยังไม่ได้บันทึก ตรวจแล้วกดยืนยันทีละใบ หรือกดยืนยันทั้งหมดได้เลย` : 'เตรียมการ์ดให้ตรวจแล้วครับ ยังไม่ได้บันทึก ตรวจรายละเอียดแล้วกดยืนยันได้เลย';
 }
@@ -380,6 +430,7 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
   let failedWrites = 0;
   let directUsed = false;
   const guardHits: GuardHit[] = [];
+  const listNotes: string[] = [];
   const billing: BillingIssue[] = [];
 
   const reply = (text: string, handedOff: boolean, outcome: RoutingOutcome): AssistantReply => {
@@ -415,6 +466,7 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
       routing,
       ...(memos.length ? { memo: memos.join('\n').slice(0, 1500) } : {}),
       ...(signals.length ? { signals: signals.slice(0, 3) } : {}),
+      ...(listNotes.length ? { listNotes: [...listNotes] } : {}),
     };
   };
 
@@ -556,6 +608,9 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
   const documents = hasFile || DOCUMENT_WORDS.test(request.text) || decision.intent === 'document'
     || (request.history ?? []).slice(-12).some(turn => DOCUMENT_WORDS.test(turn.text) || FILE_MARK.test(turn.text));
   const sayLines: string[] = [];
+  // Records of a list that got no card (propose_add_records): told to the user by the app, since a turn that made cards
+  // ends before the model reads the tool's answer.
+  const notListed = { skipped: [] as string[], remaining: 0 };
   let pastWork: string | undefined | null = null;
   const pastWorkFor = (handoff?: string) => {
     if (pastWork === null) pastWork = PAST_WORK_INTENTS.has(decision.intent) || handoff !== undefined ? pastWorkContext(request.user, [request.text, ...recentUser, handoff ?? '']) : undefined;
@@ -640,6 +695,11 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
       const madeCard = succeeded && /^propose_/.test(call.name)
         && ((outcome as ToolOutcome).card?.kind === 'confirm' || Boolean((outcome as ToolOutcome).extraCards?.some(card => card.kind === 'confirm')));
       if (madeCard && say && !sayLines.includes(say)) sayLines.push(say);
+      if (madeCard && call.name === 'propose_add_records') {
+        const told = outcome.result as { skipped?: { record?: unknown }[]; remaining?: unknown } | null;
+        for (const row of Array.isArray(told?.skipped) ? told.skipped : []) if (typeof row?.record === 'string' && row.record) notListed.skipped.push(row.record);
+        notListed.remaining += Math.max(0, Number(told?.remaining) || 0);
+      }
       return madeCard ? { ...outcome, closesTurn: true } : outcome;
     };
     const model = modelFor(route);
@@ -760,6 +820,18 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
     if (!smart && smartReady && !soft) smart = config.smartModel;
     result = await attempt('action', `${request.text}\n${NO_CARD_YET}`);
   }
+  // The answer is the model's working (it names a tool or an argument), or the action route was cut off at the output
+  // limit with nothing made (owner, 2026-12-15: "ทำไมมันขึ้นแบบนี้ให้กับลูกค้า"): never shown. The smart model takes the
+  // message once on the action route, where the tools the light model was reaching for are; on every plan, since this is
+  // the app's own miss. When it cannot (no smart model, the day's soft budget, something already saved), the answer below
+  // is the plain "could not finish" line.
+  const unfinished = () => workingText(result.text) || Boolean(result.cut && (firstRoute === 'action' || handedOff) && !cards.length);
+  if (unfinished() && smartReady && smart !== config.smartModel && !soft && !fallback && !lasting && !signal.aborted && !nearCallLimit()) {
+    escalations.push(workingText(result.text) ? 'working_text' : 'cut_answer');
+    smart = config.smartModel;
+    if (firstRoute === 'chat') handedOff = true;
+    result = await attempt('action', handedOff ? request.text : undefined);
+  }
   const lastRoute: Route = handedOff ? 'action' : firstRoute;
   const again = handedOff ? request.text : undefined;
   if (policy === 'v1') {
@@ -796,10 +868,29 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
   // confidentiality check (Master Backlog Part 3): no AI provider or model names, internals or keys, for every account.
   // House style (replyStyle.ts): no emoji unless the user used them, no made-up tool links.
   // The turn ended with its cards (ProviderResult.closed): the model's say lines, else the standard line.
+  // More cards than say lines shown (a list made with one call per record; owner, 2026-12-15: nine cards came with the
+  // first three cards' own remarks, "ยอดกู้ พี่แดง / ยอดกู้ ส้ม / ยอดกู้ บอส"): one line for all of them instead.
   if (result.closed && !result.text.trim() && cards.some(card => card.kind === 'confirm')) {
-    result = { ...result, text: sayLines.slice(0, 3).join('\n') || closingLine(cards, request.text) };
+    const thai = /[ก-๙]/.test(request.text);
+    const said = sayLines.length > 3 ? '' : sayLines.join('\n');
+    // The model writes its line before the list is added up: the total goes under it when it is not already there.
+    const list = said && thai ? listTotal(cards) : null;
+    const lines = [said || closingLine(cards, request.text)];
+    if (list && !said.replace(/,/g, '').includes(list.text.replace(/[฿,]/g, ''))) lines.push(`รวม ${list.count} รายการ: ${list.text}`);
+    if (notListed.skipped.length) {
+      const names = `${notListed.skipped.slice(0, 5).join(', ')}${notListed.skipped.length > 5 ? (thai ? ' และอื่นๆ' : ' and more') : ''}`;
+      listNotes.push(thai ? `เตรียมไม่ได้ ${notListed.skipped.length} รายการ: ${names}` : `Not prepared (${notListed.skipped.length}): ${names}`);
+    }
+    if (notListed.remaining) listNotes.push(thai ? `ยังเหลืออีก ${notListed.remaining} รายการที่ยังไม่ได้เตรียม ส่งรายการที่เหลือมาอีกครั้งได้เลยครับ` : `${notListed.remaining} more are not prepared yet: send the rest again.`);
+    result = { ...result, text: [...lines, ...listNotes].join('\n') };
   }
-  const finalText = accounting && printedToolCall(result.text) ? '' : result.text;
+  // Still the model's working (no smart model took it, or it wrote one too): nothing of it is shown. An answer cut off at
+  // the output limit keeps its whole lines only; on the action route with nothing made it is not an answer at all.
+  const working = workingText(result.text);
+  const cutShort = Boolean(result.cut) && lastRoute === 'action' && !cards.length;
+  if (working) guardHits.push('working');
+  else if (result.cut) guardHits.push('cut');
+  const finalText = working || cutShort || (accounting && printedToolCall(result.text)) ? '' : result.cut ? wholeLines(result.text) : result.text;
   // A filing or refund answer always comes with the official site (brief 4C), even when the model did not ask for it.
   if (accounting && !cards.some(card => card.kind === 'official_link')) {
     for (const id of autoOfficialLinks(accounting.topics)) cards.push({ kind: 'official_link', ...OFFICIAL_LINKS[id] });
@@ -822,7 +913,11 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
   const answer = hideCodes(checked.text, request.text);
   const hasConfirm = cards.some(card => card.kind === 'confirm');
   const text = answer
-    || (hasConfirm && result.stoppedAt ? FALLBACK_TEXT.proposal_at_limit
+    || (hasConfirm && result.cut ? cutCardsText(cards.filter(card => card.kind === 'confirm').length)
+      : cutShort ? FALLBACK_TEXT.cut
+      // The model's own words were its working and are not shown: the cards it made get the standard line.
+      : hasConfirm && working ? closingLine(cards, request.text)
+      : hasConfirm && result.stoppedAt ? FALLBACK_TEXT.proposal_at_limit
       // Questions shown: say so, never "could not finish" (2026-10-25: a first-of-the-hour Sonnet request).
       : cards.some(card => card.kind === 'questions') ? FALLBACK_TEXT.questions
       : result.stoppedAt ? lastEditError || FALLBACK_TEXT.max_steps

@@ -110,6 +110,16 @@ function isAsking(text: string): boolean {
   return !(POLITE_REQUEST.test(text) && POLITE_END.test(text) && !REAL_QUESTION.test(text));
 }
 
+// A list pasted as it is: three lines or more, amounts on two or more (owner, 2026-12-15: a customer's list of names with
+// the amounts on the lines under them). The plain shape, one line one record, never gets here: the rules save it with no
+// model (batchEntries.ts). What does get here is a paste the rules stepped away from, and reading it right (who each amount
+// belongs to, which number is the one to keep) is the smart model's work, on every plan: it records, it does not analyse.
+const AMOUNT_LINE = /\d{3,}|\d\s*(?:บาท|฿|k\b|พัน|หมื่น|แสน)/i;
+export function recordList(text: string): boolean {
+  const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  return lines.length >= 3 && lines.filter(line => AMOUNT_LINE.test(line.replace(/,/g, ''))).length >= 2;
+}
+
 /** The four axes of one message (brief, phase 3). Short does not mean safe: "ลบงานล่าสุด" is a delete. */
 export function assessMessage(input: RouteInput): Assessment {
   const text = input.text.trim();
@@ -138,6 +148,7 @@ export function assessMessage(input: RouteInput): Assessment {
     return result('analysis', 'read', 'high');
   }
   if (asking) return result(ABOUT_APP.test(text) || REAL_QUESTION.test(text) || DOC_WORD.test(text) || CAN_IT.test(text) ? 'feature_help' : 'read', 'read', 'low');
+  if (recordList(text)) return result('create', 'create', 'high');
   if (IMPORT.test(text)) return result('import', 'create', 'low');
   if (EXTERNAL.test(text)) return result('external', 'external', 'low');
   if (EDIT.test(text)) return result('update', 'update', IMPORTANT_FIELD.test(text) || DEPENDS.test(text) ? 'medium' : 'low');
@@ -248,6 +259,27 @@ function startedWork(history: ChatTurn[] = [], smartFor: (text: string) => boole
   }
   return plain();
 }
+// ---------- right after เลขา's own work ----------
+// Owner, 2026-12-15: "บอกให้แก้นู่นแก้นั่น มันก็ไม่ยอมส่งการ์ดหรือไม่ยอมแก้ให้ ... ต้องบอกหลายๆรอบ". A message that comes right
+// after เลขา made something (a card that waits, a record just saved, a QR just sent, a document draft open in LINE) is
+// most often about that thing: "ไม่ใช่ใบเสนอราคา ใบแจ้งหนี้", "ใส่ข้อมูลของ…", "เอา VAT ออก". Read by its own words alone it
+// looked like talk and went to the conversation model, which has no tool that changes anything, so nothing changed however
+// often it was said. It stays with the tools, on the model the work needs. The marks are the history's own
+// (crossChannel.ts; the draft's from lineAssistant.ts).
+export const WORK_MARK = /\[(?:การ์ดรอยืนยัน|บันทึกแล้ว|บันทึกไว้ก่อนแล้ว|ส่ง QR แล้ว|แบบร่างเอกสาร):/;
+/** Thanks or agreement alone: nothing to change, so it stays talk. */
+const ONLY_ACK = /^(?:\s|[!.~…]|โอเค|โอเช|ok(?:ay)?|เค|ได้(?:เลย)?|ขอบคุณ(?:มาก)?|ขอบใจ|แต๊ง(?:กิ้ว)?|thx|thanks?|thank you|ดี(?:มาก|เลย)?|เยี่ยม|สุดยอด|เก่ง(?:มาก)?|รับทราบ|เข้าใจ(?:แล้ว)?|เรียบร้อย|จ้า|จ้ะ|จ๊ะ|ครับ(?:ผม)?|คับ|ค้าบ|ค่ะ|คะ|ค่า|นะ|อืม+|อือ+|เออ|[5๕]{2,}|ฮ่า+|\p{Extended_Pictographic}|\uFE0F)+$/iu;
+/** The work เลขา did in its last turn, when this message follows it: whether that work is the smart model's. */
+function afterWork(input: RouteInput): { smart: boolean } | undefined {
+  const history = input.history ?? [];
+  const last = history.at(-1);
+  if (!last || last.role !== 'assistant' || !WORK_MARK.test(last.text) || ONLY_ACK.test(input.text.trim())) return undefined;
+  const started = history.slice(0, -1).reverse().find(turn => turn.role === 'user');
+  // Documents are the smart model's (the brief), whether the document is named in this message, in the work or in what began it.
+  const smart = DOC_WORD.test(input.text) || DOC_WORD.test(last.text) || Boolean(started && decide({ text: started.text }, 'v2').tier === 'smart');
+  return { smart };
+}
+
 /** เลขา's question asks for a detail of something to save: a time, a day, a client, a price, or whether to save it. */
 const WRITE_ASK = /(บันทึก|ลง(?:ปฏิทิน|ตาราง|นัด|งาน|ให้)|เพิ่ม(?:งาน|นัด)|ตั้งเตือน|เตือน|จด|นัด|ชื่อลูกค้า|ลูกค้าชื่อ|ลูกค้า(?:คือ)?ใคร|กี่โมง|เวลาไหน|เวลาอะไร|วันไหน|วันที่เท่าไหร่|ส่งวัน|ราคา|ค่าจ้าง|ยอด|กี่บาท|เท่าไหร่)/;
 
@@ -293,6 +325,11 @@ function decide(input: RouteInput, policy: RoutingPolicy, withHistory = false): 
   // their figures, which the light model kept answering with only "not available".
   if (!write && /งบดุล|งบการเงิน|งบกำไรขาดทุน|งบแสดงฐานะ|งบกระแสเงินสด|balance sheet|financial statement/i.test(input.text)) return make('smart', 'statements');
   if (assessed.context === 'long') return make('smart', 'long_context', write);
+  if (withHistory && !write && !assessed.asking) {
+    const work = afterWork(input);
+    // A change to what was just made: every tool, and on every plan the model that work needs (risk update).
+    if (work) return { ...base, risk: 'update', tier: work.smart ? 'smart' : 'light', tools: 'action', smartRequired: work.smart, reason: 'continues_work' };
+  }
   if (withHistory) {
     const earlier = startedWork(input.history, text => decide({ text }, 'v2').tier === 'smart');
     if (earlier?.smart) {
@@ -332,7 +369,7 @@ export interface RoutingRecord {
   /** A provider answered with a billing problem during this request (billing.ts): out of credit, billing, over quota. */
   billing?: ('anthropic_credit' | 'gemini_billing' | 'gemini_quota')[];
   /** What the confidentiality check took out of the answer (confidentiality.ts); never the words themselves. */
-  guard?: ('model' | 'internal' | 'secret')[];
+  guard?: ('model' | 'internal' | 'secret' | 'working' | 'cut')[];
   /** Web searches run for this request (decision.web), and how many pages the answer cited. */
   web?: { searches: number; sources: number };
   /** The plan's brain (shared/aiBrain.ts): limited = a question held to the light model; deep = a โหมดคิดละเอียด answer to a

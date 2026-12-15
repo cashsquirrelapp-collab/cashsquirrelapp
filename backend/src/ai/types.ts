@@ -192,6 +192,9 @@ export interface ProviderResult {
   closed?: boolean;
   /** The web pages the answer cites (webSearch), in the order first cited, without repeats. */
   sources?: WebSource[];
+  /** The provider stopped before the answer was whole (its output limit, or a tool call it could not finish): the text is
+   *  only the part written so far, never a finished answer (owner, 2026-12-15: a cut-off plan reached a customer in LINE). */
+  cut?: boolean;
 }
 
 export interface Provider {

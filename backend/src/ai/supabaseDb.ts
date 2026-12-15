@@ -285,6 +285,21 @@ export const supabaseAssistantDb: AssistantDb = {
     }
     dbError(error);
   },
+  async saveProposals(proposals) {
+    if (!proposals.length) return;
+    // One insert for the whole list: all of its cards are stored, or none.
+    const rows = proposals.map(proposal => ({
+      id: proposal.id, user_id: proposal.userId, kind: proposal.kind, job_id: proposal.jobId, record: proposal.record,
+      base_version: proposal.baseVersion, title: proposal.title, changes: proposal.changes,
+    }));
+    const { error } = await getSupabaseAdmin().from('cashflow_ai_proposals').insert(rows.map((row, at) => ({ ...row, tool: proposals[at].tool ?? null, args: proposals[at].args ?? null })));
+    if (error && /\b(tool|args)\b/.test(`${error.message} ${(error as { details?: string }).details ?? ''}`)) {
+      const retry = await getSupabaseAdmin().from('cashflow_ai_proposals').insert(rows);
+      dbError(retry.error);
+      return;
+    }
+    dbError(error);
+  },
   async recentAppTurns(userId, sinceIso) {
     // Package E: the app chat's latest turns of one conversation (the newest), never the notifications thread.
     const inbox = await inboxConversationId(userId);
