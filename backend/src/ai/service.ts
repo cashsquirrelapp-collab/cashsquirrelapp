@@ -351,6 +351,8 @@ export async function usageStatus(db: AssistantDb, config: AiConfig, userId: str
 }
 
 export interface MessageInput { text: string; history?: ChatTurn[]; pageName?: string; channel?: 'app' | 'line'; attachment?: ChatFile; attachments?: ChatFile[];
+  /** Typed in the app's LINE room (2026-12-15): the history is LINE's own memory already, so nothing is carried from LINE. */
+  room?: 'line';
   /** LINE, one picture or PDF sent by itself: a transfer slip of money paid out is read the short way (slipFast.ts). */
   slipFast?: boolean }
 export interface MessageDeps {
@@ -553,7 +555,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     // other channel ended on a card.
     const pending = db.pendingProposals && (goAhead || askAgain || mentionsCard((channel === 'line' ? appTurns : lineTurns).at(-1)))
       ? await db.pendingProposals(userId, new Date(nowMs - PENDING_WINDOW_MS).toISOString()).catch(() => undefined) : undefined;
-    const carried = continuationTurns({ channel, appTurns, appAt: appRecent?.lastAt ?? null, lineTurns,
+    const carried = input.room === 'line' ? undefined : continuationTurns({ channel, appTurns, appAt: appRecent?.lastAt ?? null, lineTurns,
       lineAt: lineState?.chatHistoryUpdatedAt ? Date.parse(lineState.chatHistoryUpdatedAt) || null : null, now: nowMs,
       waitingIds: pending ? new Set(pending.map(proposal => proposal.id)) : undefined });
     const history = carried ? [...(input.history ?? []), ...carried.turns] : input.history;

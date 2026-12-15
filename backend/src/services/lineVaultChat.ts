@@ -1,6 +1,6 @@
 import type { LineMessage } from './line.js';
 import { lineAppLink, lineCard, LINE_CARD_COLORS } from './lineCards.js';
-import { findUserByLineId, linePlanTier, recentChatHistory, saveChatHistory, type UserRow } from './lineAssistant.js';
+import { findUserByLineId, lineMemoryTurns, linePlanTier, saveChatHistory, type UserRow } from './lineAssistant.js';
 import { checkLinkedAccountWriteAccess } from './linkedAccountAccess.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { deleteVaultFile, listVaultFiles, storeVaultFile, updateVaultFile } from './vault.js';
@@ -227,7 +227,7 @@ async function askAboutText(user: UserRow, name: string, text: string, request: 
     await (deps.rateLimit ?? rateLimit)('assistant-file', user.user_id, 25, 600);
     const file = checkAttachment({ name, mimeType: 'text/plain', data: Buffer.from(text, 'utf8').toString('base64') });
     const answer = deps.answer ?? (async (account, said, history, files) => (await import('../ai/lineBridge.js')).lineAssistantAnswer(account, said, history, {}, files));
-    const answered = await answer(user, request, recentChatHistory(user), [file]);
+    const answered = await answer(user, request, lineMemoryTurns(user.notif_settings), [file]);
     if (!answered) return [{ type: 'text', text: words.none }];
     try { await (deps.saveHistory ?? saveChatHistory)(user, `[ส่งไฟล์] ${name}`.slice(0, 200), answered.text.slice(0, 1000)); }
     catch { console.error(`${words.log}: chat history not saved`); }
@@ -339,7 +339,7 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
     await (deps.rateLimit ?? rateLimit)('assistant-file', access.user.user_id, 25, 600);
     const file = checkAttachment({ name: saved.fileName, mimeType: mime, data: bytes.toString('base64') });
     const answer = deps.answer ?? (async (user, text, history, files) => (await import('../ai/lineBridge.js')).lineAssistantAnswer(user, text, history, {}, files, { slipFast: true, limited: true }));
-    const answered = await answer(access.user, LINE_FILE_REQUEST, recentChatHistory(access.user), [file]);
+    const answered = await answer(access.user, LINE_FILE_REQUEST, lineMemoryTurns(access.user.notif_settings), [file]);
     if (!answered) return [keep];
     // Not a slip nor anything about money (owner, 2026-12-05: "ถ้าสมมุติไม่ใช่สลิปเราก็จะไม่บันทึก"): said so, and the copy kept a
     // moment ago leaves คลังเอกสาร again.
@@ -521,7 +521,7 @@ async function readImageSet(user: UserRow, groupId: string, index: number, bytes
     // Each slip of the set is read the short way (owner, 2026-12-08: a client's slip finds its job in LINE too); a set the
     // short read does not take (not slips, a PDF, a read that fails) goes to เลขา with the request below, as before.
     const answer = deps.answer ?? (async (who, text, history, list) => (await import('../ai/lineBridge.js')).lineAssistantAnswer(who, text, history, {}, list, { slipFast: true }));
-    const answered = await answer(user, lineFilesRequest(checked.length), recentChatHistory(user), checked);
+    const answered = await answer(user, lineFilesRequest(checked.length), lineMemoryTurns(user.notif_settings), checked);
     if (!answered) return [{ type: 'text', text: notes }];
     // ใบ 50 ทวิ among them (owner, 2026-12-15): each kept with its job when one job fits, asked about otherwise; the
     // slips of the same set go on as before, under them.

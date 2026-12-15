@@ -18,8 +18,8 @@ export const MAX_MESSAGES = 400;
 export const INBOX_MESSAGES = 200;
 
 /**
- * The "แจ้งเตือนอัตโนมัติ" thread's own history: one per account, its id made from the account id in the shape of
- * a v5 uuid. A browser can only start v4 chats, so no one can take another account's thread id first.
+ * The LINE room's own history (until 2026-12-15 the "แจ้งเตือนอัตโนมัติ" thread): one per account, its id made from the
+ * account id in the shape of a v5 uuid. A browser can only start v4 chats, so no one can take another account's room id first.
  */
 export async function inboxConversationId(userId: string): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`krarok-line-thread:${userId}`)));
@@ -89,6 +89,33 @@ export async function appendTurns(userId: string, id: string, turns: StoredTurn[
   const inserted = await admin().from('cashflow_ai_messages').insert(rows);
   fail(inserted.error);
   await trimMessages(userId, id, options.keep ?? MAX_MESSAGES).catch(() => console.warn('assistant: old chat messages not trimmed'));
+}
+
+/** The LINE room's name in the account's chats (it has its own place at the top of the list). */
+export const LINE_ROOM_TITLE = 'LINE';
+
+/**
+ * One LINE exchange kept in the account's LINE room (services/lineRoom.ts), in as few calls as the LINE answer can spare:
+ * the room is made on its first message (its id comes from the account, so it is never another's), the messages are written
+ * in one insert, and the room is trimmed to its latest 200 on about one exchange in ten.
+ */
+export async function appendRoomTurns(userId: string, turns: StoredTurn[], trim = Math.random() < 0.1): Promise<void> {
+  if (!turns.length) return;
+  const id = await inboxConversationId(userId);
+  const room = await admin().from('cashflow_ai_conversations').upsert({ id, user_id: userId, title: LINE_ROOM_TITLE }, { onConflict: 'id', ignoreDuplicates: true });
+  fail(room.error);
+  const rows = turns.map(turn => ({ conversation_id: id, user_id: userId, role: turn.role, text: turn.text.slice(0, 12000),
+    cards: turn.cards?.length ? turn.cards : null, attachment: turn.attachment ?? null }));
+  const inserted = await admin().from('cashflow_ai_messages').insert(rows);
+  fail(inserted.error);
+  if (trim) await trimMessages(userId, id, INBOX_MESSAGES).catch(() => console.warn('line-room: old messages not trimmed'));
+}
+
+/** ล้างประวัติ of the LINE room: every message kept in it goes (the room itself stays, empty). */
+export async function clearRoomMessages(userId: string): Promise<void> {
+  const id = await inboxConversationId(userId);
+  const removed = await admin().from('cashflow_ai_messages').delete().eq('conversation_id', id).eq('user_id', userId);
+  fail(removed.error);
 }
 
 /** Messages older than a chat's latest 400 go (the app never shows them). */

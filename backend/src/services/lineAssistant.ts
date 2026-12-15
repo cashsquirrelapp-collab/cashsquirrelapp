@@ -3,6 +3,8 @@ import { planTierOf, type PlanTier } from '../../../shared/plans.js';
 import { allExpenseCategories, fitCategory, guessExpenseCategory } from '../../../shared/expenseCategory.js';
 import { asksAboutIt, categorySaid, justSavedRecord, justWaitingCard, pointsBack, saidAboutIt, seesSlip, shortQuestion, type SavedRef, type WaitingCard } from './lineSavedRecord.js';
 import { savedMark } from '../ai/crossChannel.js';
+import type { ChatTurn } from '../ai/types.js';
+import { noteRoomUser } from './lineRoom.js';
 import { rememberOwnChoice } from './lineOwnChoices.js';
 import { isPhaseOneFeatureAvailable } from '../../../shared/featureAvailability.js';
 import { inFreeTrial } from '../../../shared/trial.js';
@@ -82,6 +84,8 @@ interface StatusRow {
 interface ChatHistoryEntry {
   role: 'user' | 'assistant';
   text: string;
+  /** When it was said (ISO). Entries kept before 2026-12-15 have none: chatHistoryUpdatedAt stands in. */
+  at?: string;
 }
 
 interface NotifSettingsRow {
@@ -97,15 +101,19 @@ interface NotifSettingsRow {
   [key: string]: unknown;
 }
 
-// Short-term memory for follow-up questions ("แล้วเดือนที่แล้วล่ะ", "อันนั้นด้วย") within one
-// sitting -- NOT a permanent chat log. Capped at a few turns and expires after a gap of
-// inactivity, same TTL philosophy as the job draft above: it should feel like the bot remembers
-// what you *just* said, never like it's recalling something from an unrelated conversation days
-// ago. Only conversational text replies get saved here (question/other answers, "still missing a
-// field" prompts) -- quick-reply button taps and job/expense-saved receipt cards are deterministic
-// lookups/confirmations, not something a follow-up question would need to reference.
+// เลขา's memory of the LINE room. Until 2026-12-15 it was three exchanges that were gone after 20 minutes, so in LINE เลขา
+// had to be told the same thing again and again while the app's chat remembered the whole conversation (owner, 2026-12-15,
+// after seeing another LINE assistant keep LINE and its app chat as one room: "แบบ Boba ทั้งหมด"). It now keeps the last ten
+// exchanges until they are cleared (the app's LINE room, ล้างประวัติ), and the model reads as many as the app's chat does
+// (gateway.ts trimHistory). A turn older than MEMORY_FRESH_MS says when it was said, so an old talk is never taken as the
+// work just done (routingPolicy.ts afterWork reads `at`).
+// The rules that act on "what was just said" (a saved slip's follow-up, a waiting card, a QR's total) still look only at the
+// last three exchanges of the last 20 minutes, as before: they must never edit a record from another day.
 const CHAT_HISTORY_TTL_MS = 20 * 60 * 1000;
-const CHAT_HISTORY_MAX_TURNS = 3;
+const CHAT_HISTORY_RULE_TURNS = 3;
+export const CHAT_HISTORY_MAX_TURNS = 10;
+/** Older than this, a remembered turn carries when it was said. */
+export const MEMORY_FRESH_MS = 2 * 3600_000;
 
 // Same trial rule (shared/trial.ts) and Pro-check shape as api/send-overdue-digest.ts's isPro -- LINE chat is a
 // Pro-only feature (per PlansTab's feature list), so once neither the free trial nor a paid
@@ -216,6 +224,8 @@ export async function findUserByLineId(lineUserId: string): Promise<UserRow | nu
     console.error('findUserByLineId error:', error);
     throw new Error(`findUserByLineId: ${error.message}`);
   }
+  // Whose LINE room this message belongs to (services/lineRoom.ts), while a LINE message is being answered.
+  if (data) noteRoomUser((data as UserRow).user_id);
   return (data as UserRow) || null;
 }
 
@@ -911,25 +921,55 @@ async function appendNameAskIfNeeded(user: UserRow, knowsName: boolean, alreadyA
   return `${replyText}\n\nขอทราบชื่อที่ให้เรียกได้ไหมครับ พิมพ์ชื่อมาได้เลย ครั้งต่อไปจะเรียกตามนั้นครับ`;
 }
 
+/** The memory with one more exchange, its oldest beyond CHAT_HISTORY_MAX_TURNS let go. Entries kept before `at` existed
+ *  take the time of the last save, the closest known. */
+export function withExchange(existing: ChatHistoryEntry[], updatedAt: string | undefined, userText: string, assistantText: string, now = new Date()): ChatHistoryEntry[] {
+  const at = now.toISOString();
+  return [
+    ...existing.map(entry => (entry.at || !updatedAt ? entry : { ...entry, at: updatedAt })),
+    { role: 'user' as const, text: userText, at },
+    { role: 'assistant' as const, text: assistantText, at },
+  ].slice(-CHAT_HISTORY_MAX_TURNS * 2);
+}
+
 // Best-effort, same mutate-local-on-success pattern as the other notif_settings writers above --
 // trims to the last CHAT_HISTORY_MAX_TURNS turns (a "turn" = one user message + one reply).
 export async function saveChatHistory(user: UserRow, userText: string, assistantText: string): Promise<void> {
-  const existing = user.notif_settings?.chatHistory || [];
-  const updated: ChatHistoryEntry[] = [
-    ...existing,
-    { role: 'user' as const, text: userText },
-    { role: 'assistant' as const, text: assistantText },
-  ].slice(-CHAT_HISTORY_MAX_TURNS * 2);
-  const notif_settings = { ...(user.notif_settings || {}), chatHistory: updated, chatHistoryUpdatedAt: new Date().toISOString() };
+  const now = new Date();
+  const updated = withExchange(user.notif_settings?.chatHistory || [], user.notif_settings?.chatHistoryUpdatedAt, userText, assistantText, now);
+  const notif_settings = { ...(user.notif_settings || {}), chatHistory: updated, chatHistoryUpdatedAt: now.toISOString() };
   await patchPrivate(user.user_id, { chatHistory: updated, chatHistoryUpdatedAt: notif_settings.chatHistoryUpdatedAt });
   user.notif_settings = notif_settings;
 }
 
-/** The short LINE history still in time (CHAT_HISTORY_TTL_MS), for a follow-up such as a file sent in LINE. */
-export function recentChatHistory(user: UserRow): { role: 'user' | 'assistant'; text: string }[] {
-  const at = user.notif_settings?.chatHistoryUpdatedAt;
-  const fresh = at && Date.now() - new Date(at).getTime() < CHAT_HISTORY_TTL_MS;
-  return fresh ? (user.notif_settings?.chatHistory || []).map(entry => ({ role: entry.role, text: entry.text })) : [];
+/** One exchange of the app's LINE room in เลขา's LINE memory, so LINE knows what was said in the app (owner, 2026-12-15). */
+export async function saveRoomMemory(userId: string, state: { chatHistory?: ChatHistoryEntry[]; chatHistoryUpdatedAt?: string } | undefined, userText: string, assistantText: string): Promise<void> {
+  const now = new Date();
+  await patchPrivate(userId, { chatHistory: withExchange(state?.chatHistory ?? [], state?.chatHistoryUpdatedAt, userText, assistantText, now), chatHistoryUpdatedAt: now.toISOString() });
+}
+
+/** ล้างประวัติ of the LINE room: เลขา's LINE memory goes with the messages (handlers/assistant.ts). */
+export async function forgetRoomMemory(userId: string): Promise<void> {
+  await patchPrivate(userId, {}, ['chatHistory', 'chatHistoryUpdatedAt']);
+}
+
+const bangkokTime = new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+/** "14 ธ.ค. 10:30": when an older turn of the LINE room was said. */
+export const saidWhen = (at: number) => bangkokTime.format(new Date(at)).replace(/\s+/g, ' ');
+
+/**
+ * เลขา's memory of the LINE room as the model reads it: every kept exchange, however long ago (the gateway keeps as many as
+ * the app's chat does). A user turn older than MEMORY_FRESH_MS starts with when it was said, and every turn carries `at`.
+ */
+export function lineMemoryTurns(state: { chatHistory?: ChatHistoryEntry[]; chatHistoryUpdatedAt?: string } | undefined, now = Date.now()): ChatTurn[] {
+  const lastSaved = state?.chatHistoryUpdatedAt ? Date.parse(state.chatHistoryUpdatedAt) : NaN;
+  return (state?.chatHistory ?? []).map(entry => {
+    const said = entry.at ? Date.parse(entry.at) : lastSaved;
+    const at = Number.isFinite(said) ? said : undefined;
+    const old = at !== undefined && now - at >= MEMORY_FRESH_MS;
+    const text = String(entry.text || '');
+    return { role: entry.role, text: old && entry.role === 'user' ? `[คุยไว้เมื่อ ${saidWhen(at)}] ${text}` : text, ...(at !== undefined ? { at } : {}) };
+  });
 }
 
 // Shared tail for every conversational (plain-text) reply: appends the one-time name ask if due,
@@ -1267,12 +1307,6 @@ const startLineDocument: NonNullable<LineAssistantDependencies['startDocument']>
   return buildDocumentDraftCard(stored, issuer);
 };
 
-/** LINE's short chat history while it is fresh (the same TTL rule as the conversation below). */
-function lineHistoryTurns(user: UserRow): { role: 'user' | 'assistant'; text: string }[] {
-  const at = user.notif_settings?.chatHistoryUpdatedAt;
-  if (!at || Date.now() - new Date(at).getTime() >= CHAT_HISTORY_TTL_MS) return [];
-  return (user.notif_settings?.chatHistory ?? []).map(entry => ({ role: entry.role, text: entry.text }));
-}
 
 /** The document draft is the most recent one (a job or expense draft started after it takes the typed details instead). */
 function isNewestDraft(createdAt: string, state: NotifSettingsRow | undefined): boolean {
@@ -1725,7 +1759,7 @@ async function handleAssistantMessageInner(
   try {
     if (await (dependencies.pastedForAssistant ?? linePastedForAssistant)(user, trimmed)) {
       pastedForRules = true;
-      const answered = await (dependencies.assistantAnswer ?? lineAssistantAnswer)(user, trimmed, lineHistoryTurns(user));
+      const answered = await (dependencies.assistantAnswer ?? lineAssistantAnswer)(user, trimmed, lineMemoryTurns(user.notif_settings));
       if (answered && !answered.unavailable) {
         // The list stays in the short history as far as เลขา reads an earlier turn (2,000 characters), so its one question
         // back ("เขายืมเรา หรือเรายืมเขา") can be answered without pasting the list again.
@@ -1874,11 +1908,11 @@ async function handleAssistantMessageInner(
   const existingName = user.notif_settings?.userName?.trim() || undefined;
   const alreadyAskedName = !!user.notif_settings?.nameAskedAt;
 
-  // Same TTL-drop pattern as the job draft above -- a history gap longer than CHAT_HISTORY_TTL_MS
-  // means this is effectively a fresh conversation, so stale context never gets dragged in.
+  // What the rules below may act on: only the last few exchanges of the last 20 minutes (CHAT_HISTORY_TTL_MS), as before
+  // the memory grew, so "แก้เป็นหมวดอาหาร" can only ever mean a record from this sitting. เลขา itself reads the whole memory.
   const storedHistoryAt = user.notif_settings?.chatHistoryUpdatedAt;
   const recentHistory = storedHistoryAt && Date.now() - new Date(storedHistoryAt).getTime() < CHAT_HISTORY_TTL_MS
-    ? user.notif_settings?.chatHistory
+    ? user.notif_settings?.chatHistory?.slice(-CHAT_HISTORY_RULE_TURNS * 2)
     : undefined;
 
   // Quick entries ("เพิ่มงาน …", answers to a draft) stay on the deterministic path: free, instant, no tokens.
@@ -1976,7 +2010,7 @@ async function handleAssistantMessageInner(
     // itself, changed as asked. Once it has, the rule draft is gone: one document, not two.
     const openDocument = user.notif_settings?.pendingDocumentDraft;
     const handedDraft = isActiveDocumentDraft(openDocument) && isNewestDraft(openDocument.createdAt, user.notif_settings) ? openDocument : null;
-    const turns = (recentHistory || []).map(entry => ({ role: entry.role, text: entry.text }));
+    const turns = lineMemoryTurns(user.notif_settings);
     try {
       const answered = await (dependencies.assistantAnswer ?? lineAssistantAnswer)(user, question, handedDraft ? [...turns, { role: 'assistant' as const, text: documentDraftMark(handedDraft.draft) }] : turns);
       if (answered) {

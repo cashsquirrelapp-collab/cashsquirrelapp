@@ -340,9 +340,22 @@ function decide(input: RouteInput, policy: RoutingPolicy, withHistory = false): 
   return make('light', write ? 'plain_change' : 'everyday');
 }
 
+/** Earlier work is continued while it is recent. */
+export const CONTINUE_FRESH_MS = 2 * 3600_000;
+/**
+ * The turns routing may continue from: LINE's room remembers ten exchanges with no end (owner, 2026-12-15), each with `at`;
+ * a talk from hours ago is never the work this message goes on with, though the model still reads it. Turns without `at`
+ * (the app's chat, which sends its own) all count.
+ */
+export function recentTurns(history: ChatTurn[] = [], now = Date.now()): ChatTurn[] {
+  const stale = (turn: ChatTurn) => turn.at !== undefined && now - turn.at >= CONTINUE_FRESH_MS;
+  const first = history.findIndex(turn => !stale(turn));
+  return first < 0 ? [] : history.slice(first).filter(turn => !stale(turn));
+}
+
 /** Which model and tools one message gets, and why (saved with the request). */
 export function decideRoute(input: RouteInput, policy: RoutingPolicy = 'v2'): RoutingDecision {
-  return decide(input, policy, true);
+  return decide({ ...input, history: recentTurns(input.history) }, policy, true);
 }
 
 // ---------- what is saved with the request ----------

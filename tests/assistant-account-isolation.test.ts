@@ -69,6 +69,9 @@ const json = (data: unknown, status = 200) => new Response(JSON.stringify(data),
 let chats: { conversations: any[]; messages: any[]; memories: any[]; memoryEvents: any[] };
 let proposalRows: any[];
 let touched: { owner: string; ids: string[] }[];
+// เลขา's LINE memory (notif_settings.chatHistory) per account, and every write to private state (2026-12-15).
+let lineMemory: Record<string, Record<string, unknown>>;
+let privatePatches: { owner: string; patch: Record<string, unknown>; remove: string[] }[];
 const memoryId = (owner: string, n = 0) => `${owner.slice(0, 8)}-0000-4000-8000-${String(n).padStart(12, '0')}`;
 let nextMessage = 1;
 function matches(row: any, url: URL) {
@@ -112,7 +115,7 @@ function chatTable(table: string, method: string, url: URL, body: any, headers =
 }
 
 beforeEach(() => {
-  events = []; modelBodies = []; modelResults = new Map(); unknownUrls = []; revoked = new Set(); chats = { conversations: [], messages: [], memories: owners.map(owner => ({ id: memoryId(owner), user_id: owner, kind: 'preferred_name', value: tag(owner), updated_at: '2026-10-20T00:00:00Z' })), memoryEvents: [] }; nextMessage = 1; touched = [];
+  events = []; modelBodies = []; modelResults = new Map(); unknownUrls = []; revoked = new Set(); chats = { conversations: [], messages: [], memories: owners.map(owner => ({ id: memoryId(owner), user_id: owner, kind: 'preferred_name', value: tag(owner), updated_at: '2026-10-20T00:00:00Z' })), memoryEvents: [] }; nextMessage = 1; touched = []; lineMemory = {}; privatePatches = [];
   verifiedOwner = undefined; snapshotOwner = undefined; snapshotFails = false;
   proposalRows = [];
   callsFor = () => [{ name: 'financial_summary', args: { year: 2569 } }];
@@ -158,7 +161,7 @@ beforeEach(() => {
     if (url.pathname.endsWith('/cashflow_account_snapshot')) {
       if (snapshotFails) return json({ code: 'XX000', message: `${tag(B)} private database error` }, 500);
       assert.ok(owners.includes(owner!), 'repository must include an authenticated owner filter');
-      return json({ ...account(snapshotOwner ?? owner!), versions: { cashflow_jobs: {} } });
+      return json({ ...account(snapshotOwner ?? owner!), notif_settings: lineMemory[snapshotOwner ?? owner!] ?? {}, versions: { cashflow_jobs: {} } });
     }
     if (url.pathname.endsWith('/cashflow_vault_files')) {
       assert.ok(owners.includes(owner!), 'vault must include a personal owner filter');
@@ -189,9 +192,12 @@ beforeEach(() => {
     }
     // Files read this month (fileReads.ts, 2026-12-03): written to the authenticated owner's own private state only.
     if (url.pathname.endsWith('/rpc/cashflow_patch_private')) {
-      const sent = JSON.parse(String(init?.body ?? '{}')) as { p_user_id?: string; p_patch?: Record<string, unknown> };
-      assert.ok(owners.includes(sent.p_user_id!), 'file reads must be written for an authenticated owner');
-      assert.deepEqual(Object.keys(sent.p_patch ?? {}), ['fileReads']);
+      const sent = JSON.parse(String(init?.body ?? '{}')) as { p_user_id?: string; p_patch?: Record<string, unknown>; p_remove?: string[] };
+      assert.ok(owners.includes(sent.p_user_id!), 'private state must be written for an authenticated owner');
+      // Files read this month, or เลขา's LINE memory (the app's LINE room, 2026-12-15); nothing else.
+      const keys = [...Object.keys(sent.p_patch ?? {}), ...(sent.p_remove ?? [])];
+      assert.ok(keys.length && (keys.join() === 'fileReads' || keys.every(key => ['chatHistory', 'chatHistoryUpdatedAt'].includes(key))), `unexpected private keys ${keys.join()}`);
+      privatePatches.push({ owner: sent.p_user_id!, patch: sent.p_patch ?? {}, remove: sent.p_remove ?? [] });
       return json(null);
     }
     const table = /\/(cashflow_ai_conversations|cashflow_ai_messages|cashflow_ai_proposals|cashflow_ai_memories|cashflow_ai_memory_events)$/.exec(url.pathname)?.[1];
@@ -454,6 +460,53 @@ test('database failure does not fall back to another snapshot or expose a privat
   assert.equal(events.find(row => row.path.endsWith('/rpc/cashflow_ai_settle'))?.body.p_release, true);
 });
 
+test('the LINE room in the app reads LINE\'s own memory, not the page, and adds what is said to it (2026-12-15)', async () => {
+  lineMemory[A] = { chatHistory: [
+    { role: 'user', text: 'LINE_MEMORY_QUESTION งานโลโก้ราคาเท่าไหร่', at: '2026-12-15T02:00:00Z' },
+    { role: 'assistant', text: 'LINE_MEMORY_ANSWER 5,000 บาท', at: '2026-12-15T02:00:01Z' },
+  ], chatHistoryUpdatedAt: '2026-12-15T02:00:01Z' };
+  lineMemory[B] = { chatHistory: [{ role: 'user', text: `${tag(B)} LINE memory` }], chatHistoryUpdatedAt: '2026-12-15T02:00:00Z' };
+  const typed = await request({ body: { action: 'message', text: 'ส่งให้ลูกค้าได้เลยไหม', thread: 'line',
+    history: [{ role: 'user', text: 'PAGE_HISTORY_MUST_NOT_BE_READ' }] } });
+  assert.equal(typed.status, 200);
+  const sent = JSON.stringify(modelBodies.filter(entry => entry.owner === A).map(entry => entry.body));
+  assert.match(sent, /LINE_MEMORY_QUESTION/);
+  assert.match(sent, /LINE_MEMORY_ANSWER/);
+  assert.doesNotMatch(sent, /PAGE_HISTORY_MUST_NOT_BE_READ/);
+  assert.doesNotMatch(sent, new RegExp(tag(B)));
+  const kept = privatePatches.filter(entry => 'chatHistory' in entry.patch);
+  assert.equal(kept.length, 1);
+  assert.equal(kept[0].owner, A);
+  const history = kept[0].patch.chatHistory as { role: string; text: string; at?: string }[];
+  assert.deepEqual(history.map(entry => entry.role), ['user', 'assistant', 'user', 'assistant']);
+  assert.equal(history[2].text, 'ส่งให้ลูกค้าได้เลยไหม');
+  assert.ok(history.every(entry => entry.at), 'every remembered message has its time');
+});
+
+test('a chat that is not the LINE room never touches LINE\'s memory', async () => {
+  lineMemory[A] = { chatHistory: [{ role: 'user', text: 'LINE_MEMORY_QUESTION' }], chatHistoryUpdatedAt: '2026-12-15T02:00:00Z' };
+  const typed = await request({ body: { action: 'message', text: 'รายได้ทั้งปี 2569 รับจริงเท่าไหร่', history: [{ role: 'user', text: 'PAGE_HISTORY_IS_READ' }] } });
+  assert.equal(typed.status, 200);
+  const sent = JSON.stringify(modelBodies.filter(entry => entry.owner === A).map(entry => entry.body));
+  assert.match(sent, /PAGE_HISTORY_IS_READ/);
+  assert.equal(privatePatches.filter(entry => 'chatHistory' in entry.patch).length, 0);
+});
+
+test('ล้างประวัติแชต LINE clears the room and LINE\'s memory of the signed-in account only', async () => {
+  await request({ body: { action: 'line-quick', kind: 'month', text: 'สรุปเดือนนี้' } });
+  await request({ session: B, header: B, body: { action: 'line-quick', kind: 'month', text: 'สรุปเดือนนี้' } });
+  const roomA = await inboxConversationId(A);
+  const roomB = await inboxConversationId(B);
+  chats.messages.push({ id: 999, user_id: A, conversation_id: 'c_00000000-0000-4000-8000-000000000001', role: 'user', text: 'another chat stays', created_at: '2026-10-24T00:00:00Z' });
+  assert.ok(chats.messages.some(row => row.conversation_id === roomA));
+  const cleared = await request({ body: { action: 'line-clear' } });
+  assert.equal(cleared.status, 200);
+  assert.equal(chats.messages.filter(row => row.conversation_id === roomA).length, 0);
+  assert.ok(chats.messages.some(row => row.conversation_id === roomB && row.user_id === B), 'the other account keeps its room');
+  assert.ok(chats.messages.some(row => row.text === 'another chat stays'), 'other chats stay');
+  assert.deepEqual(privatePatches.map(entry => [entry.owner, entry.remove]), [[A, ['chatHistory', 'chatHistoryUpdatedAt']]]);
+});
+
 test('the notifications thread keeps what was tapped and typed, per account, under an id no browser can choose', async () => {
   const quick = await request({ body: { action: 'line-quick', kind: 'month', text: 'สรุปเดือนนี้' } });
   assert.equal(quick.status, 200); assert.equal(quick.body.card.category, 'report');
@@ -462,7 +515,7 @@ test('the notifications thread keeps what was tapped and typed, per account, und
   const partial = await request({ body: { action: 'line-partial', text: 'รับเงินบางส่วน #ABCDEF ยอด 500' } });
   assert.equal(partial.status, 200);
   const thread = await inboxConversationId(A);
-  assert.deepEqual(chats.conversations.map(row => [row.id, row.user_id, row.title]), [[thread, A, 'แจ้งเตือนอัตโนมัติ']]);
+  assert.deepEqual(chats.conversations.map(row => [row.id, row.user_id, row.title]), [[thread, A, 'LINE']]);
   assert.ok(chats.messages.every(row => row.user_id === A && row.conversation_id === thread));
   // The card kept is the server's, made from A's own data.
   assert.deepEqual(chats.messages[1].cards.map((card: any) => [card.kind, card.card.title]), [['line', quick.body.card.title]]);

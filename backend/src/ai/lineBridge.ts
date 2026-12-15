@@ -1,4 +1,5 @@
 import { documentPictureMessage } from '../services/lineDocumentPicture.js';
+import { noteRoomAnswer } from '../services/lineRoom.js';
 import type { CertRead } from './wht50Match.js';
 import { HttpError } from '../http/guard.js';
 import type { LineMessage } from '../services/line.js';
@@ -210,9 +211,9 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
     }
     // LINE's short history keeps the questions and any card waiting, so a follow-up here or in the app knows them.
     const proposalIds = cards.flatMap(card => (card.kind === 'confirm' ? [card.id] : []));
-    const historyText = savedNow.length
-      ? lineSavedHistoryText(reply.text, cards as ChannelTurn['cards'], savedNow.map(card => ({ title: card.saved!.kind === 'appointment' || card.saved!.kind === 'reminder' ? 'ตั้งเตือนแล้ว' : DONE[card.saved!.kind]?.title ?? 'บันทึกแล้ว', name: card.saved!.name, ref: card.saved!.ref })))
-      : lineHistoryText(reply.text, reply.cards as ChannelTurn['cards']);
+    const historyText = memoryText(reply);
+    // The app's LINE room shows this answer as its own chat does (services/lineRoom.ts), in place of the messages it became.
+    noteRoomAnswer(user.user_id, messages, { text: reply.text, cards: reply.cards });
     return { messages, text: historyText, ...(proposalIds.length ? { proposalIds } : {}), reply: { text: reply.text, cards: reply.cards, ...(reply.slipAsk ? { slipAsk: reply.slipAsk } : {}) }, ...(reply.notMoney ? { notMoney: true as const } : {}),
       ...(reply.certs?.length ? { certs: reply.certs } : {}), ...(reply.unavailable ? { unavailable: reply.unavailable } : {}) };
   } catch (error) {
@@ -230,6 +231,19 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
     if (error instanceof HttpError && error.status !== 500) return { messages: [{ type: 'text', text: error.message }], text: error.message };
     throw error;
   }
+}
+
+/**
+ * What เลขา's memory of the LINE room keeps of one answer: its words, its questions, the cards still waiting, and a mark per
+ * record saved at once. The app's LINE room keeps its answers the same way (handlers/assistant.ts), so LINE knows them.
+ */
+export function memoryText(reply: { text: string; cards: AssistantCard[] }): string {
+  const savedNow = reply.cards.filter((card): card is ConfirmCard => card.kind === 'confirm' && card.status === 'applied' && Boolean(card.saved));
+  if (!savedNow.length) return lineHistoryText(reply.text, reply.cards as ChannelTurn['cards']);
+  const cards = reply.cards.filter(card => !isPlansLink(card) && !savedNow.includes(card as ConfirmCard));
+  return lineSavedHistoryText(reply.text, cards as ChannelTurn['cards'], savedNow.map(card => ({
+    title: card.saved!.kind === 'appointment' || card.saved!.kind === 'reminder' ? 'ตั้งเตือนแล้ว' : DONE[card.saved!.kind]?.title ?? 'บันทึกแล้ว',
+    name: card.saved!.name, ref: card.saved!.ref })));
 }
 
 /** The card is still waiting for this account (not confirmed, cancelled or expired). */

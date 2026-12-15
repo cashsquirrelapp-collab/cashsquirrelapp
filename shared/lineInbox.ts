@@ -1,4 +1,5 @@
-// The app's "แจ้งเตือนอัตโนมัติ" thread (owner, 2026-10-24: real, per account, not a mock-up). The server builds
+// The app's LINE room (until 2026-12-15 the "แจ้งเตือนอัตโนมัติ" thread; owner, 2026-10-24: real, per account, not a
+// mock-up). Since 2026-12-15 it also keeps everything said in LINE (backend/src/services/lineRoom.ts). The server builds
 // these cards from the account's own data with the same rules as the LINE messages (the 08:00 reminder, the
 // monthly summary, the quick replies); the chat draws them with the LINE template (LineCard.tsx).
 
@@ -39,7 +40,9 @@ export type LineInbox = {
   history?: LineThreadMessage[];
 };
 /** A kept message of the thread: `cards` are LINE cards ({ kind: 'line', card }) or เลขา's own cards. */
-export type LineThreadMessage = { id: string; role: 'user' | 'assistant'; text: string; at: string; cards?: unknown[] };
+export type LineThreadMessage = { id: string; role: 'user' | 'assistant'; text: string; at: string; cards?: unknown[];
+  /** A file sent in LINE or in the room, by its name only (pictures are not kept). */
+  attachment?: { name: string; kind: 'image' | 'pdf' | 'text'; files?: { name: string; kind: 'image' | 'pdf' | 'text' }[] } };
 export type LineQuickKind = 'unpaid' | 'month' | 'wip';
 /** What a payment button or a typed partial amount did. */
 export type LineInboxReply = { text?: string; card?: LineCardData; prompt?: string };

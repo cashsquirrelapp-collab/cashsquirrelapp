@@ -11,12 +11,13 @@ import { ATTACHMENT_MAX_BASE64, ATTACHMENT_TYPES, MAX_FILES, TEXT_ATTACHMENT_MAX
 import { aiConfig, aiConfigFor } from '../ai/config.js';
 import { buildLineInbox, inboxReply } from '../ai/lineInbox.js';
 import { accountSnapshot } from '../repositories/accounts.js';
-import type { UserRow } from '../services/lineAssistant.js';
+import { forgetRoomMemory, lineMemoryTurns, saveRoomMemory, type UserRow } from '../services/lineAssistant.js';
+import { memoryText } from '../ai/lineBridge.js';
 import type { LineCardData } from '../../../shared/lineInbox.js';
 import type { AssistantProgress } from '../../../shared/assistantProgress.js';
 import { dueActionOutcome, duePartialOutcome, dueRefFromDigestId } from '../services/lineDuePayments.js';
 import { confirmProposal, handleMessage, MESSAGE_RATE, reviseProposal, usageStatus } from '../ai/service.js';
-import { appendTurns, BROWSER_CONVERSATION_ID, CONVERSATION_ID, deleteConversations, INBOX_MESSAGES, inboxConversationId, listConversations, loadConversation, replaceStoredCard, updateConversation, type StoredTurn } from '../ai/conversations.js';
+import { appendTurns, BROWSER_CONVERSATION_ID, clearRoomMessages, CONVERSATION_ID, deleteConversations, INBOX_MESSAGES, LINE_ROOM_TITLE, inboxConversationId, listConversations, loadConversation, replaceStoredCard, updateConversation, type StoredTurn } from '../ai/conversations.js';
 import { assistantPlan, supabaseAssistantDb } from '../ai/supabaseDb.js';
 import { CONTINUE_ID, openInApp } from '../ai/lineContinue.js';
 import { transcribeVoice, VOICE_MAX_BASE64 } from '../ai/transcription.js';
@@ -106,6 +107,8 @@ const actionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('vault-delete'), ids: z.array(z.uuid()).min(1).max(VAULT_DELETE_MAX) }).strict(),
   z.object({ action: z.literal('talk-mode'), mode: z.enum(TALK_MODES as [string, ...string[]]) }).strict(),
   z.object({ action: z.literal('line-quick'), kind: z.enum(['unpaid', 'month', 'wip']), text: z.string().trim().min(1).max(60) }).strict(),
+  // ล้างประวัติ of the LINE room (2026-12-15): its messages and เลขา's LINE memory go; nothing else does.
+  z.object({ action: z.literal('line-clear') }).strict(),
 ]);
 
 /** One exchange of the notifications thread, kept in the account's history; a failure never costs the answer. */
@@ -114,7 +117,7 @@ async function keepInThread(userId: string, mine: string, reply: { text?: string
     { role: 'user', text: mine },
     { role: 'assistant', text: reply.text || '', ...(reply.card ? { cards: [{ kind: 'line' as const, card: reply.card }] } : {}) },
   ];
-  await appendTurns(userId, await inboxConversationId(userId), turns, { title: 'แจ้งเตือนอัตโนมัติ', keep: INBOX_MESSAGES }).catch(() => console.warn('assistant: notifications thread not kept'));
+  await appendTurns(userId, await inboxConversationId(userId), turns, { title: LINE_ROOM_TITLE, keep: INBOX_MESSAGES }).catch(() => console.warn('assistant: notifications thread not kept'));
 }
 
 export default withGuard(async (req, res) => {
@@ -285,6 +288,12 @@ export default withGuard(async (req, res) => {
     res.json({ card });
     return;
   }
+  if (body.action === 'line-clear') {
+    await rateLimit('assistant-confirm', user.id, 30, 60);
+    await Promise.all([clearRoomMessages(user.id), forgetRoomMemory(user.id)]);
+    res.json({ ok: true });
+    return;
+  }
   if (body.action === 'cancel') {
     await rateLimit('assistant-confirm', user.id, 30, 60);
     res.json({ cancelled: await db.cancelProposal(user.id, body.proposalId) });
@@ -295,7 +304,12 @@ export default withGuard(async (req, res) => {
   // Counted per file: 25 files in 10 minutes (five messages of five), as one file a message had 10.
   for (let file = 0; file < attachments.length; file += 1) await rateLimit('assistant-file', user.id, 25, 600);
   const earlierFiles = checkHistoryFiles(body.history ?? [], attachments);
-  const history = body.history?.map((turn, index) => (earlierFiles[index].length && turn.role === 'user'
+  // The app's LINE room (owner, 2026-12-15: LINE and the app are one room): เลขา reads LINE's own memory, the same one LINE
+  // reads, instead of what the page shows; what is said here is added to it below, so LINE knows it too.
+  const lineState = body.thread === 'line'
+    ? await accountSnapshot(user.id).then(snapshot => (snapshot as { notif_settings?: Parameters<typeof lineMemoryTurns>[0] }).notif_settings ?? {}).catch(() => null)
+    : null;
+  const history = lineState ? lineMemoryTurns(lineState) : body.history?.map((turn, index) => (earlierFiles[index].length && turn.role === 'user'
     ? { role: turn.role, text: turn.text, attachments: earlierFiles[index] } : { role: turn.role, text: turn.text }));
   // Nothing goes to the AI service before the account has agreed to it (owner, 2026-11-05; shared/consents.ts).
   await requireAiConsent(user.id);
@@ -318,7 +332,7 @@ export default withGuard(async (req, res) => {
     if (streaming) line({ progress: event });
   } : undefined;
   try {
-    const result = await handleMessage(db, { config: requestConfigFor(plan), onBillingIssue: issues => notifyBillingIssues(issues), onProgress }, user.id, plan, { text: body.text, history, pageName: body.pageName, ...(attachments.length ? { attachments } : {}) });
+    const result = await handleMessage(db, { config: requestConfigFor(plan), onBillingIssue: issues => notifyBillingIssues(issues), onProgress }, user.id, plan, { text: body.text, history, pageName: body.pageName, ...(lineState ? { room: 'line' as const } : {}), ...(attachments.length ? { attachments } : {}) });
     // Kept in the account's history: the message (a file only by its name and kind) and the answer with its cards.
     // A history failure never costs the answer; before the migration runs the chat simply is not kept.
     const keepIn = body.thread === 'line' ? await inboxConversationId(user.id) : body.conversationId;
@@ -326,7 +340,12 @@ export default withGuard(async (req, res) => {
       await appendTurns(user.id, keepIn, [
         { role: 'user', text: body.text, ...(attachments.length ? { attachment: storedAttachment(attachments) } : {}) },
         { role: 'assistant', text: result.text, ...(result.cards?.length || result.memo ? { cards: [...(result.cards ?? []), ...(result.memo ? [{ kind: 'memo' as const, text: result.memo }] : [])] } : {}) },
-      ], body.thread === 'line' ? { title: 'แจ้งเตือนอัตโนมัติ', keep: INBOX_MESSAGES } : {}).catch(() => console.warn('assistant: chat history not kept'));
+      ], body.thread === 'line' ? { title: LINE_ROOM_TITLE, keep: INBOX_MESSAGES } : {}).catch(() => console.warn('assistant: chat history not kept'));
+    }
+    if (lineState) {
+      const said = `${body.text}${attachments.map(file => ` [แนบไฟล์: ${file.name}]`).join('')}`;
+      await saveRoomMemory(user.id, lineState, said.slice(0, 2000), memoryText({ text: result.text, cards: result.cards ?? [] }).slice(0, 1000))
+        .catch(() => console.warn('assistant: LINE memory not kept'));
     }
     if (streaming) { line({ result }); res.end(); } else res.json(result);
   } catch (error) {

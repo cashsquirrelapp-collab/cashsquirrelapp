@@ -1,4 +1,6 @@
 import { feedbackStep, feedbackWaiting } from '../../../shared/lineFeedback.js';
+import { noteRoomSent, roomExchange, withLineRoom, type RoomNote } from '../services/lineRoom.js';
+import { appendRoomTurns } from '../ai/conversations.js';
 import { stagingLineAllowed } from '../security/staging.js';
 import { readRawBody } from '../http/guard.js';
 import { rateLimit, challengeHash } from '../security/rateLimit.js';
@@ -14,7 +16,7 @@ import { toneLineMessages } from '../services/lineTone.js';
 import { decodeLineDraftAction } from '../services/lineDraftReview.js';
 import { QUESTION_DATE_DATA } from '../services/lineJobQuestions.js';
 import { decodeLineDocumentAction } from '../services/lineDocumentDraft.js';
-import { countCalls } from '../security/callCount.js';
+import { callsSoFar, countCalls } from '../security/callCount.js';
 import { decodeVaultAction, handleLineFileMessage, handleLineVaultAction } from '../services/lineVaultChat.js';
 import { forgetLineMenu, lineMenuDeps, syncLineMenuFor } from '../services/lineRichMenus.js';
 import { decodeDueAction } from '../services/lineDuePayments.js';
@@ -278,6 +280,26 @@ export async function welcomeAfterLink(lineUserId: string, deps: { findUserByLin
   return buildLineWelcome({ pro, sheets, quickReply: pro ? deps.getQuickReply() : undefined });
 }
 
+/** The calls one LINE message may have used and still keep its exchange in the app's LINE room (the server allows 50). */
+export const ROOM_CALL_LIMIT = 44;
+
+/**
+ * The exchange kept in the account's LINE room in the app (owner, 2026-12-15, services/lineRoom.ts): after the answer,
+ * never in its way. A chat not linked to an account keeps nothing; a message that used nearly all its calls is not kept.
+ */
+export async function keepInRoom(event: LineEvent, note: RoomNote, deps: { find?: typeof findUserByLineId; append?: typeof appendRoomTurns; calls?: () => number | null } = {}): Promise<void> {
+  const lineUserId = event.source?.type === 'user' ? event.source.userId : undefined;
+  if (!lineUserId || !note.sent.length) return;
+  const turns = roomExchange(event, note);
+  if (!turns.length) return;
+  const used = (deps.calls ?? callsSoFar)();
+  if (used !== null && used > ROOM_CALL_LIMIT) { console.warn('line-room: not kept, the message used its calls', { used }); return; }
+  try {
+    const userId = note.userId ?? (await (deps.find ?? findUserByLineId)(lineUserId))?.user_id;
+    if (userId) await (deps.append ?? appendRoomTurns)(userId, turns);
+  } catch { console.error('line-room: the exchange was not kept'); }
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Method not allowed' });
@@ -305,7 +327,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     await Promise.all(
       // Each event's outside calls are counted and logged (security/callCount.ts): the server allows 50 for one message.
-      events.map(event => countCalls(`line ${event.type}${event.message?.type ? `:${event.message.type}` : ''} of ${events.length}`, async () => {
+      events.map(event => countCalls(`line ${event.type}${event.message?.type ? `:${event.message.type}` : ''} of ${events.length}`, () => withLineRoom(async note => {
         // The last LINE visit, at most once a day, beside the answer: what เลขาทักก่อน reads (services/lineReengage.ts).
         const seen = event.source?.type === 'user' && (event.type === 'message' || event.type === 'postback')
           ? import('../services/lineReengage.js').then(module => module.stampLineSeen(event.source?.userId)).catch(() => undefined) : undefined;
@@ -335,7 +357,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // waits for them first, so they can never land after the answer and linger.
         const startedAt = Date.now();
         const typing = showTyping(accessToken, lineUserId);
-        const send = async (messages: LineMessage[]) => { await typing; await reply(accessToken, event.replyToken!, messages); };
+        const send = async (messages: LineMessage[]) => { await typing; await reply(accessToken, event.replyToken!, messages); noteRoomSent(messages); };
         await rateLimit('line-message', lineUserId, 30, 60);
         const complete = async () => {
           const result = await supabaseAdmin.from('cashflow_webhook_events').update({ status: 'done' }).eq('key', event.webhookEventId!);
@@ -470,8 +492,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           ? [{ type: 'text', text: 'ไม่พบรหัสเชื่อมต่อที่ตรงกันครับ ไปที่หน้าตั้งค่าในแอป Krarok > เชื่อมต่อ LINE เพื่อรับรหัสใหม่ แล้วส่งรหัสนั้นมาที่นี่ครับ' }]
           : connectFirstFor(messageText));
         await complete();
-        } finally { await Promise.all([seen, counted]); }
-      }))
+        } finally { await Promise.all([seen, counted, keepInRoom(event, note)]); }
+      })))
     );
 
     res.status(200).json({ ok: true });

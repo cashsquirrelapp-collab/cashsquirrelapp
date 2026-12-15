@@ -212,7 +212,7 @@ export function sampleConversations(now: number): Conversation[] {
     ];
   };
   const notices: Conversation = {
-    id: LINE_THREAD_ID, title: tr("แจ้งเตือนอัตโนมัติ"), group: 'today', sample: true, kind: 'line', unread: 1,
+    id: LINE_THREAD_ID, title: tr("LINE"), group: 'today', sample: true, kind: 'line', unread: 1,
     messages: sampleLineNotices(now).map(notice => ({ id: notice.id, from: notice.from, text: notice.text, at: notice.at, ...(notice.line ? { cards: [{ kind: 'line' as const, card: notice.line }] } : {}) })),
   };
   return [

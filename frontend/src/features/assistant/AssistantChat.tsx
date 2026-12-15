@@ -173,11 +173,12 @@ const popMotion = (reduce: boolean | null) => reduce
   : { initial: { opacity: 0, scale: 0.94, y: -6 }, animate: { opacity: 1, scale: 1, y: 0 }, exit: { opacity: 0, scale: 0.96, y: -4 }, transition: { default: { type: 'spring' as const, stiffness: 520, damping: 34 }, opacity: { duration: 0.12 } } };
 
 /** The notifications thread with this account's real notices instead of the sample ones. */
-/** What was tapped and typed in the thread before, kept in the account (2026-10-24). */
+/** What was said in the room before, kept in the account (2026-10-24): in LINE too since 2026-12-15, files by name. */
 const keptThread = (inbox: LineInbox): ChatMessage[] => (inbox.history ?? []).map(message => ({
   id: message.id, from: message.role === 'user' ? 'me' as const : 'bot' as const, at: Date.parse(message.at), note: '',
   text: message.role === 'user' ? tr(message.text) : message.text,
   ...splitMemo(message.cards),
+  ...(message.attachment?.files?.length ? { attachments: message.attachment.files } : message.attachment ? { attachment: { name: message.attachment.name, kind: message.attachment.kind } } : {}),
 }));
 /** Confirmation cards in the kept thread show what became of them, as in a stored chat. */
 const keptStates = (messages: ChatMessage[]): Record<string, ConfirmState> => {
@@ -333,7 +334,8 @@ export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = f
   const [popAt, setPopAt] = React.useState<{ top: number; right: number }>({ top: 0, right: 0 });
   const [push, setPush] = React.useState<{ id: string; alt: string } | null>(null);
   // Deleted chats can come back for a few seconds (เลิกทำ); only then are they removed for good.
-  const [undo, setUndo] = React.useState<{ key: number; label: string; removed: { conversation: Conversation; index: number }[] } | null>(null);
+  // `line`: the LINE room's messages before ล้างประวัติ, put back by เลิกทำ (2026-12-15).
+  const [undo, setUndo] = React.useState<{ key: number; label: string; removed: { conversation: Conversation; index: number }[]; line?: ChatMessage[] } | null>(null);
   const undoTimer = React.useRef<number | null>(null);
   // Try mode (owner, 2026-10-23): without Pro, the sample questions and buttons work, typing your own asks for Pro.
   const [upsell, setUpsell] = React.useState(false);
@@ -361,8 +363,9 @@ export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = f
   const lineThread = conversations?.find(conversation => conversation.kind === 'line') ?? null;
   const unread = lineThread?.unread ?? 0;
   const inLine = current?.kind === 'line';
-  const lastNotice = lineThread && [...lineThread.messages].reverse().find(message => message.cards?.some(card => card.kind === 'line'));
-  const lastNoticeText = lastNotice?.cards?.find((card): card is LineChatCard => card.kind === 'line')?.card.alt ?? '';
+  // The room's last word under its name, as LINE's chat list shows it: a card's line, or the last thing said (2026-12-15).
+  const lastNotice = lineThread && [...lineThread.messages].reverse().find(message => message.text.trim() || message.cards?.some(card => card.kind === 'line'));
+  const lastNoticeText = lastNotice?.cards?.find((card): card is LineChatCard => card.kind === 'line')?.card.alt ?? lastNotice?.text.replace(/\s+/g, ' ').trim().slice(0, 80) ?? '';
   const effective: TokenBalance = preview === 'tokensLow' ? { ...balance, remaining: 64 } : preview === 'tokensEmpty' ? { ...balance, remaining: 0 } : balance;
   const level = tokenLevel(effective);
   // Pro that has ended still chats with the tokens left from its last month (owner, 2026-10-28); only its other Pro
@@ -788,6 +791,20 @@ export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = f
     return () => { alive = false; };
   }, [live, accountId, transport]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /**
+   * The LINE room again from the server, quietly, each time it is opened (owner, 2026-12-15: LINE and the app are one room):
+   * what was said in LINE since the chat opened appears. Not while an answer is on its way, and not during an undo.
+   */
+  const refreshLineRoom = () => {
+    const api = lineInboxRef.current;
+    if (!api || inboxStateRef.current !== 'ready' || busy || undoRef.current?.line) return;
+    void api.load().then(data => {
+      if (!Array.isArray(data?.notices) || !data.quick?.unpaid || undoRef.current?.line) return;
+      setConfirmStates(current => ({ ...keptStates(keptThread(data)), ...current }));
+      setConversations(list => list?.map(conversation => (conversation.kind === 'line' ? { ...conversation, awaitingInbox: true } : conversation)) ?? list);
+      setInbox(data);
+    }).catch(() => { /* the room shows what it had */ });
+  };
   const openConversation = (conversationId: string | null) => {
     voice.cancel(); voice.clearReview(); voice.clearError();
     abortRef.current?.abort();
@@ -799,6 +816,7 @@ export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = f
       setPush(null);
       setConversations(list => list?.map(conversation => (conversation.id === LINE_THREAD_ID ? { ...conversation, unread: 0 } : conversation)) ?? list);
       if (inboxFailed) setInboxTry(n => n + 1);
+      else refreshLineRoom();
     }
     atBottom.current = true;
     if (!wide) setSidebarOpen(false);
@@ -819,30 +837,52 @@ export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = f
     } else if (conversationId) { setOpening(true); window.setTimeout(() => setOpening(false), reduce ? 0 : 450); }
     else window.setTimeout(() => inputRef.current?.focus(), 0);
   };
-  const commitRemoval = React.useCallback((removed: { conversation: Conversation }[]) => {
-    const ids = removed.map(entry => entry.conversation.id);
+  const commitRemoval = React.useCallback((entry: { removed: { conversation: Conversation }[]; line?: ChatMessage[] }) => {
+    if (entry.line) { void lineInboxRef.current?.clear().catch(() => {}); return; }
+    const ids = entry.removed.map(item => item.conversation.id);
     if (ids.length) void transport.remove?.(ids).catch(() => {});
   }, [transport]);
   const undoRef = React.useRef(undo); undoRef.current = undo;
-  React.useEffect(() => () => { if (undoTimer.current) window.clearTimeout(undoTimer.current); if (undoRef.current) commitRemoval(undoRef.current.removed); }, [commitRemoval]);
+  React.useEffect(() => () => { if (undoTimer.current) window.clearTimeout(undoTimer.current); if (undoRef.current) commitRemoval(undoRef.current); }, [commitRemoval]);
   /** Delete chats from the history (never the pinned notifications thread), with a few seconds to undo. */
   const removeConversations = (ids: string[]) => {
     const list = conversations ?? [];
     const removed = list.map((conversation, index) => ({ conversation, index })).filter(entry => ids.includes(entry.conversation.id) && entry.conversation.kind !== 'line');
     if (!removed.length) return;
     if (undoTimer.current) window.clearTimeout(undoTimer.current);
-    if (undo) commitRemoval(undo.removed);
+    if (undo) commitRemoval(undo);
     const gone = new Set(removed.map(entry => entry.conversation.id));
     setConversations(current => current?.filter(conversation => !gone.has(conversation.id)) ?? current);
     if (currentId && gone.has(currentId)) openConversation(null);
     const label = removed.length === 1 ? tr("ลบแชตแล้ว") : tr("ลบประวัติแชต {0} รายการแล้ว", removed.length);
     setUndo({ key: Date.now(), label, removed });
-    undoTimer.current = window.setTimeout(() => { commitRemoval(removed); setUndo(null); undoTimer.current = null; }, 6000);
+    undoTimer.current = window.setTimeout(() => { commitRemoval({ removed }); setUndo(null); undoTimer.current = null; }, 6000);
+  };
+  /**
+   * ล้างประวัติแชต LINE (owner, 2026-12-15: the room keeps everything said in LINE, so it can be cleared): what was said goes,
+   * here and in เลขา's memory of LINE, after the same few seconds to undo; the notices built from the account's data stay.
+   */
+  const clearLineRoom = () => {
+    const room = conversations?.find(conversation => conversation.kind === 'line');
+    if (!room || !lineInbox) return;
+    if (undoTimer.current) window.clearTimeout(undoTimer.current);
+    if (undo) commitRemoval(undo);
+    const entry = { key: Date.now(), label: tr("ล้างประวัติแชต LINE แล้ว"), removed: [], line: room.messages };
+    setConversations(current => current?.map(conversation => (conversation.kind === 'line'
+      ? { ...conversation, messages: conversation.messages.filter(message => message.id.startsWith('line-')) } : conversation)) ?? current);
+    setUndo(entry);
+    undoTimer.current = window.setTimeout(() => { commitRemoval(entry); setUndo(null); undoTimer.current = null; }, 6000);
   };
   const undoRemove = () => {
     if (!undo) return;
     if (undoTimer.current) window.clearTimeout(undoTimer.current);
     undoTimer.current = null;
+    if (undo.line) {
+      const back = undo.line;
+      setConversations(current => current?.map(conversation => (conversation.kind === 'line' ? { ...conversation, messages: back } : conversation)) ?? current);
+      setUndo(null);
+      return;
+    }
     const back = [...undo.removed].sort((a, b) => a.index - b.index);
     setConversations(current => {
       const next = [...(current ?? [])];
@@ -1166,7 +1206,7 @@ export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = f
           <div className="asx-bar-side is-end">
             {!mobile && lineThread && (
               <button type="button" className="asx-icon-btn lg-glass asx-bell" onClick={() => openConversation(LINE_THREAD_ID)}
-                aria-label={unread ? tr("แจ้งเตือนอัตโนมัติ · ยังไม่อ่าน {0}", unread) : tr("แจ้งเตือนอัตโนมัติ")} title={tr("แจ้งเตือนอัตโนมัติ")}>
+                aria-label={unread ? tr("LINE · ยังไม่อ่าน {0}", unread) : tr("LINE")} title={tr("LINE")}>
                 <Bell size={18} />{unread > 0 && <span className="asx-badge" aria-hidden="true">{unread}</span>}
               </button>
             )}
@@ -1182,6 +1222,7 @@ export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = f
                   <motion.div key="pop" ref={menuPopRef} className={`asx-pop is-menu-list lg-glass is-menu${mobile ? '' : ' is-desk'}`} role="menu" aria-label={tr("จัดการแชต")} style={popAt} {...popMotion(reduce)}>
                     <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); openConversation(null); }}><span>{tr("แชตใหม่")}</span><SquarePen size={16} /></button>
                     {currentId && currentId !== LINE_THREAD_ID && <button type="button" role="menuitem" className="is-danger" onClick={() => { setMenuOpen(false); removeCurrent(); }}><span>{tr("ลบแชตนี้")}</span><Trash2 size={16} /></button>}
+                    {currentId === LINE_THREAD_ID && lineInbox && inboxState === 'ready' && <button type="button" role="menuitem" className="is-danger" onClick={() => { setMenuOpen(false); clearLineRoom(); }}><span>{tr("ล้างประวัติแชต LINE")}</span><Trash2 size={16} /></button>}
                     {deletable.length > 0 && <button type="button" role="menuitem" className="is-danger" onClick={() => { setMenuOpen(false); removeConversations(deletable.map(conversation => conversation.id)); }}><span>{tr("ลบประวัติแชตทั้งหมด")}</span><Trash2 size={16} /></button>}
                     <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onOpenNotifications(); }}><span>{tr("ตั้งค่าการแจ้งเตือน")}</span><Bell size={16} /></button>
                     {previewTools && (

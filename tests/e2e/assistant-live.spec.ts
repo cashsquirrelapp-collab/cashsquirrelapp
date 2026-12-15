@@ -885,7 +885,7 @@ const REAL_INBOX = {
 
 test('notifications thread: this account\'s own reminder, real ได้รับแล้ว, quick replies and the typed partial amount', async ({ page }) => {
   const mock = await open(page, { inbox: REAL_INBOX });
-  const row = page.locator('.asx-side').getByText('แจ้งเตือนอัตโนมัติ').first();
+  const row = page.locator('.asx-side .asx-side-item.is-line').first();
   await row.click();
   const card = page.locator('.asx-thread').getByText('ออกแบบโลโก้จริง').first();
   await expect(card).toBeVisible();
@@ -917,7 +917,7 @@ test('notifications thread: what was tapped before comes back, in time order amo
     { id: 'm-1', role: 'user', text: 'สรุปเดือนนี้', at: at(30) },
     { id: 'm-2', role: 'assistant', text: '', at: at(30), cards: [{ kind: 'line', card: { category: 'report', title: 'สรุปเดือนที่เก็บไว้', blocks: [], alt: 'สรุปเดือนที่เก็บไว้' } }] },
   ] } });
-  await page.locator('.asx-side').getByText('แจ้งเตือนอัตโนมัติ').first().click();
+  await page.locator('.asx-side .asx-side-item.is-line').first().click();
   const thread = page.locator('.asx-thread');
   const kept = thread.getByText('สรุปเดือนที่เก็บไว้');
   await expect(kept).toBeVisible();
@@ -929,6 +929,57 @@ test('notifications thread: what was tapped before comes back, in time order amo
   expect(await textOverlapIssues(page)).toEqual([]);
   await kept.scrollIntoViewIfNeeded();
   await page.screenshot({ path: test.info().outputPath('line-thread-kept.png') });
+});
+
+// LINE and the app's chat as one room (owner, 2026-12-15): what was said in LINE shows in the LINE room, files by name; the
+// room loads again when opened; ล้างประวัติแชต LINE clears what was said (not the notices), with a few seconds to undo.
+test('LINE room: what was said in LINE shows here and comes in when opened; clearing it can be undone', async ({ page }) => {
+  const at = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const said = [
+    { id: 'm-1', role: 'user', text: 'ค่ากาแฟ 60 บาท', at: at(40) },
+    { id: 'm-2', role: 'assistant', text: 'บันทึกรายจ่ายค่ากาแฟ 60 บาทแล้วครับ', at: at(40) },
+    { id: 'm-3', role: 'user', text: '', at: at(20), attachment: { name: 'ใบ50ทวิ-ตัวอย่าง.pdf', kind: 'pdf' } },
+    { id: 'm-4', role: 'assistant', text: '', at: at(20), cards: [{ kind: 'line', card: { category: 'working', title: 'เก็บใบ 50 ทวิ ไว้กับงานแล้ว', blocks: [], alt: 'เก็บใบ 50 ทวิ ไว้กับงานแล้ว' } }] },
+  ];
+  let reads = 0;
+  const mock = await open(page, { routes: async target => {
+    await target.route('**/api/assistant?view=line', route => { reads += 1; return route.fulfill({ json: { ...REAL_INBOX, history: reads === 1 ? said.slice(0, 2) : said } }); });
+  } });
+  await expect.poll(() => reads).toBe(1);
+  const room = page.locator('.asx-side .asx-side-item.is-line').first();
+  await expect(room).toContainText('LINE');
+  await room.click();
+  // Opening the room reads it again: the file sent in LINE since the page opened is there, by name.
+  await expect.poll(() => reads).toBe(2);
+  const thread = page.locator('.asx-thread');
+  await expect(thread.getByText('ใบ50ทวิ-ตัวอย่าง.pdf')).toBeVisible();
+  await expect(thread.getByText('เก็บใบ 50 ทวิ ไว้กับงานแล้ว').first()).toBeVisible();
+  await expect(thread.locator('.asx-msg.is-me').getByText('ค่ากาแฟ 60 บาท', { exact: true })).toBeVisible();
+  await expect(thread.getByText('ออกแบบโลโก้จริง').first()).toBeVisible();
+  expect(await textOverlapIssues(page)).toEqual([]);
+  await page.screenshot({ path: test.info().outputPath('line-room.png') });
+
+  const clear = async () => {
+    await page.getByRole('button', { name: 'จัดการแชต' }).click();
+    await page.getByRole('menuitem', { name: 'ล้างประวัติแชต LINE' }).click();
+  };
+  await clear();
+  await expect(thread.getByText('ค่ากาแฟ 60 บาท', { exact: true })).toHaveCount(0);
+  await expect(thread.getByText('ออกแบบโลโก้จริง').first()).toBeVisible(); // the notices, built from the account's data, stay
+  await expect(page.getByRole('status').getByText('ล้างประวัติแชต LINE แล้ว')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('line-room-cleared.png') });
+  await page.getByRole('button', { name: 'เลิกทำ' }).click();
+  await expect(thread.locator('.asx-msg.is-me').getByText('ค่ากาแฟ 60 บาท', { exact: true })).toBeVisible();
+  expect(mock.posts.filter(post => post.body.action === 'line-clear')).toEqual([]);
+  await clear();
+  await expect.poll(() => mock.posts.filter(post => post.body.action === 'line-clear').length, { timeout: 9000 }).toBe(1);
+  expect(mock.posts.find(post => post.body.action === 'line-clear').body).toEqual({ action: 'line-clear' });
+  await expect(thread.getByText('ค่ากาแฟ 60 บาท', { exact: true })).toHaveCount(0);
+  // Another chat has no such item.
+  await page.getByRole('button', { name: 'จัดการแชต' }).click();
+  await page.getByRole('menuitem', { name: 'แชตใหม่' }).click();
+  await page.getByRole('button', { name: 'จัดการแชต' }).click();
+  await expect(page.getByRole('menuitem', { name: 'ล้างประวัติแชต LINE' })).toHaveCount(0);
 });
 
 // Owner, 2026-10-24: answer เลขา's questions with a tap, and change a card's amount before confirming, without typing.
@@ -1499,7 +1550,7 @@ test('notifications bell: no sample count for a real account; the thread says it
     await target.route('**/api/assistant?view=line', route => { reads += 1; return reads <= 3 ? route.fulfill({ status: 503, json: { error: 'ลองใหม่' } }) : route.fulfill({ json: REAL_INBOX }); });
   } });
   const bell = page.locator('.asx-bell');
-  await expect(bell).toHaveAttribute('aria-label', 'แจ้งเตือนอัตโนมัติ');
+  await expect(bell).toHaveAttribute('aria-label', 'LINE');
   await expect(bell.locator('.asx-badge')).toHaveCount(0);
   const row = page.locator('.asx-side-item.is-line');
   await expect(row.locator('.asx-badge, .asx-side-tag')).toHaveCount(0);

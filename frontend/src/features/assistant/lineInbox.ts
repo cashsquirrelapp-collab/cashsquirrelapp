@@ -2,7 +2,7 @@ import { apiJson } from '../../services/api';
 import type { LineInbox, LineInboxReply, LineQuickKind } from '../../../../shared/lineInbox';
 import type { LineDueAction } from './lineMock';
 
-// The real "แจ้งเตือนอัตโนมัติ" thread (owner, 2026-10-24: not a mock-up, this account's own data). The server
+// The real LINE room (until 2026-12-15 "แจ้งเตือนอัตโนมัติ"; owner, 2026-10-24: not a mock-up, this account's own data). The server
 // builds it with LINE's rules; the payment buttons record money exactly as LINE's 08:00 buttons do.
 export type LineInboxApi = {
   load(signal?: AbortSignal): Promise<LineInbox>;
@@ -11,6 +11,8 @@ export type LineInboxApi = {
   partial(text: string): Promise<LineInboxReply>;
   /** A quick reply the thread already answered: the server makes the card again and keeps the exchange. */
   keepQuick(kind: LineQuickKind, text: string): Promise<void>;
+  /** ล้างประวัติ: every message of the room and เลขา's memory of LINE go; the notices, built from the account's data, stay. */
+  clear(): Promise<void>;
 };
 
 export function createLineInbox(options: { account: string; onChanged?: () => void }): LineInboxApi {
@@ -22,6 +24,7 @@ export function createLineInbox(options: { account: string; onChanged?: () => vo
     due: async (action, itemId, shown) => changed(await post({ action: 'line-due', kind: action, id: itemId, ...(shown ? { shown: shown.slice(0, 200) } : {}) })),
     partial: async text => changed(await post({ action: 'line-partial', text })),
     keepQuick: async (kind, text) => { await post({ action: 'line-quick', kind, text: text.slice(0, 60) }); },
+    clear: async () => { await post({ action: 'line-clear' }); },
   };
 }
 

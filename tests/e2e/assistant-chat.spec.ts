@@ -461,12 +461,12 @@ test('typography: the CI type with real weights only (400 reading, 500 emphasis,
 test('LINE: the pinned notifications thread shows the real LINE cards, and their buttons answer as LINE does', async ({ page }) => {
   const calls = await open(page, 1280, 820);
   const chat = chatOf(page);
-  const bell = chat.locator('.asx-bar').getByRole('button', { name: 'แจ้งเตือนอัตโนมัติ · ยังไม่อ่าน 1' });
+  const bell = chat.locator('.asx-bar').getByRole('button', { name: 'LINE · ยังไม่อ่าน 1' });
   await expect(bell).toBeVisible();
   await expect(chat.locator('.asx-side-item.is-line .asx-badge')).toHaveText('1');
   await bell.click();
   await expect(chat.locator('.asx-side-item.is-line')).toHaveAttribute('aria-current', 'page');
-  await expect(chat.getByRole('button', { name: 'แจ้งเตือนอัตโนมัติ', exact: true })).toBeVisible(); // read now
+  await expect(chat.getByRole('button', { name: 'LINE', exact: true })).toBeVisible(); // read now
   const cards = chat.locator('.lnc');
   await expect(cards).toHaveCount(3);
   await expect(cards.nth(0)).toContainText('สรุปการเงินประจำเดือน');
@@ -542,7 +542,7 @@ test('LINE: a notification arriving shows the LINE banner; there is no rich menu
   await expect(banner).toBeVisible({ timeout: 5000 });
   await expect(banner).toContainText('Krarok');
   await expect(banner).toContainText('เตือนรับเงิน: เลยกำหนด 1');
-  await expect(bar.getByRole('button', { name: 'แจ้งเตือนอัตโนมัติ · ยังไม่อ่าน 2' })).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'LINE · ยังไม่อ่าน 2' })).toBeVisible();
   await snap(page, 'assistant-line-banner.png');
   await banner.click();
   await expect(chat.locator('.asx-side-item.is-line')).toHaveAttribute('aria-current', 'page');
@@ -563,7 +563,7 @@ test('LINE on phones and in dark mode: the drawer shows the thread first, cards 
   expect(await textOverlapIssues(page)).toEqual([]);
   await chat.getByRole('button', { name: 'ประวัติและค้นหาแชต' }).click();
   const side = chat.getByRole('complementary', { name: 'ประวัติแชต' });
-  await expect(side.locator('.asx-side-item').first()).toContainText('แจ้งเตือนอัตโนมัติ');
+  await expect(side.locator('.asx-side-item').first()).toContainText('LINE');
   await side.locator('.asx-side-item.is-line').click();
   await expect(chat.locator('.lnc')).toHaveCount(3);
   await expect(chat.locator('.asx-bar .asx-dot')).toHaveCount(0);

@@ -9,7 +9,8 @@ export type Effort = 'minimal' | 'low' | 'medium';
 /** A picture or PDF sent with one user turn (never stored). */
 export interface ChatFile { name: string; mimeType: string; data: string }
 /** `attachment`: one file with this user turn; `attachments`: up to 5 (owner, 2026-10-31: "ไม่เกิน 5 ภาพ ละไฟล์ล่ะ"). */
-export interface ChatTurn { role: 'user' | 'assistant'; text: string; attachment?: ChatFile; attachments?: ChatFile[] }
+/** `at` (ms): when it was said, where the channel keeps it (LINE's room); routing continues only recent work. */
+export interface ChatTurn { role: 'user' | 'assistant'; text: string; attachment?: ChatFile; attachments?: ChatFile[]; at?: number }
 /** The files of a turn, whichever way they came. */
 export const turnFiles = (turn: Pick<ChatTurn, 'attachment' | 'attachments'>): ChatFile[] => (turn.attachments?.length ? turn.attachments : turn.attachment ? [turn.attachment] : []);
 /** When a turn has several files, each is named before it, so an answer and an attach card can say which one. */
