@@ -483,6 +483,16 @@ test('the LINE room in the app reads LINE\'s own memory, not the page, and adds 
   assert.ok(history.every(entry => entry.at), 'every remembered message has its time');
 });
 
+test('a loan list typed in the app gets one polite line, with no model, no cards and no tokens (option ค, 2026-12-15)', async () => {
+  const { PERSONAL_LENDING_REPLY } = await import('../backend/src/ai/personalLending');
+  const typed = await request({ body: { action: 'message', text: 'ยอดกู้\nน้องเอ\nต้น2,000ดอก400คืน31/12=2,400' } });
+  assert.equal(typed.status, 200);
+  assert.equal(typed.body.text, PERSONAL_LENDING_REPLY);
+  assert.deepEqual(typed.body.cards ?? [], []);
+  assert.equal(modelBodies.length, 0, 'no model is asked');
+  assert.equal(proposalRows.length, 0, 'nothing is prepared to save');
+});
+
 test('a chat that is not the LINE room never touches LINE\'s memory', async () => {
   lineMemory[A] = { chatHistory: [{ role: 'user', text: 'LINE_MEMORY_QUESTION' }], chatHistoryUpdatedAt: '2026-12-15T02:00:00Z' };
   const typed = await request({ body: { action: 'message', text: 'รายได้ทั้งปี 2569 รับจริงเท่าไหร่', history: [{ role: 'user', text: 'PAGE_HISTORY_IS_READ' }] } });

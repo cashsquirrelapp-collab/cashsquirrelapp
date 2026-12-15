@@ -21,28 +21,28 @@ after(() => {
 
 const NOW = new Date('2026-12-15T07:40:00Z');
 const TODAY = '2026-12-15';
-const PASTE = `📒รายการยอดกู้📒
+const PASTE = `📒รายการค่างาน📒
 พี่แดง
-ต้น1,500ดอก300คืน31/12=1,800
+ตัดต่อ1,500ปก300จ่าย31/12=1,800
 
 ส้ม
-ต้น8,000ดอก2,400คืน31/12=10,400
+ตัดต่อ8,000ปก2,400จ่าย31/12=10,400
 
 บอส
-ต้น6,500+5,500=12,000ดอก3,600
-ต้น2,500ดอก750รวมคืน
-คืน31/12=15,600+3,250=18,850
+ตัดต่อ6,500+5,500=12,000ปก3,600
+ตัดต่อ2,500ปก750รวมจ่าย
+จ่าย31/12=15,600+3,250=18,850
 
 มายด์
-ต้น5,000ดอก1,500คืน31/12=6,500
-ต้น1,500ดอก450คืน31/12=1,950
-รวมคืน31/12=8,450`;
+ตัดต่อ5,000ปก1,500จ่าย31/12=6,500
+ตัดต่อ1,500ปก450จ่าย31/12=1,950
+รวมจ่าย31/12=8,450`;
 /** The list as a person reads it: one record a person, the amount to come back, the day it is due. */
 const RECORDS = [
-  { kind: 'job', name: 'ยอดกู้ พี่แดง', client: 'พี่แดง', amount: 1800, due_date: '2026-12-31', note: 'ต้น 1,500 + ดอก 300' },
-  { kind: 'job', name: 'ยอดกู้ ส้ม', client: 'ส้ม', amount: 10400, due_date: '2026-12-31', note: 'ต้น 8,000 + ดอก 2,400' },
-  { kind: 'job', name: 'ยอดกู้ บอส', client: 'บอส', amount: 18850, due_date: '2026-12-31', note: '15,600 + 3,250' },
-  { kind: 'job', name: 'ยอดกู้ มายด์', client: 'มายด์', amount: 8450, due_date: '2026-12-31', note: '6,500 + 1,950' },
+  { kind: 'job', name: 'ค่างาน พี่แดง', client: 'พี่แดง', amount: 1800, due_date: '2026-12-31', note: 'ตัดต่อ 1,500 + ปก 300' },
+  { kind: 'job', name: 'ค่างาน ส้ม', client: 'ส้ม', amount: 10400, due_date: '2026-12-31', note: 'ตัดต่อ 8,000 + ปก 2,400' },
+  { kind: 'job', name: 'ค่างาน บอส', client: 'บอส', amount: 18850, due_date: '2026-12-31', note: '15,600 + 3,250' },
+  { kind: 'job', name: 'ค่างาน มายด์', client: 'มายด์', amount: 8450, due_date: '2026-12-31', note: '6,500 + 1,950' },
 ];
 const LEAK = `")\n\n• wht_rate: 0\n\nLet's call propose_add_job for all 9 people in the same turn!\n(At most 24 items per call for installments, but`;
 const SMART = { ANTHROPIC_API_KEY: 'offline-claude', AI_SMART_MODEL: 'claude-sonnet-5-5' };
@@ -96,7 +96,7 @@ test('with the full model there, it takes the message once with the tools and th
   const { reply, stores } = await run({ text: 'ยอดอยู่ใต้ชื่อ', env: SMART }, async (request, name) => {
     seen.push(`${name}:${hasTool(request, 'propose_add_records') ? 'action' : 'chat'}`);
     if (seen.length === 1) return { text: LEAK, cut: true };
-    const outcome = await request.execute({ id: 't1', name: 'propose_add_records', args: { records: RECORDS, say: 'เตรียม 4 การ์ดแล้วครับ ยอดคือต้นรวมดอก ครบกำหนด 31 ธ.ค.' } });
+    const outcome = await request.execute({ id: 't1', name: 'propose_add_records', args: { records: RECORDS, say: 'เตรียม 4 การ์ดแล้วครับ ยอดคือค่าตัดต่อรวมปก ครบกำหนด 31 ธ.ค.' } });
     assert.equal(outcome.result.ok, true, JSON.stringify(outcome.result));
     return { text: '', cards: outcome.extraCards, closed: true };
   });
@@ -107,7 +107,7 @@ test('with the full model there, it takes the message once with the tools and th
   assert.ok(cards.every(card => card.changes.some(row => row.label === 'ครบกำหนดรับเงิน' && row.value.startsWith('31 ธ.ค. 2569'))), 'the day said on the list is the day the money is due');
   assert.ok(cards.every(card => !card.status || card.status === 'pending'), 'money still to come waits for a go-ahead');
   assert.equal(stores.saved.size, 4);
-  assert.equal(reply.text, 'เตรียม 4 การ์ดแล้วครับ ยอดคือต้นรวมดอก ครบกำหนด 31 ธ.ค.\nรวม 4 รายการ: ฿39,500');
+  assert.equal(reply.text, 'เตรียม 4 การ์ดแล้วครับ ยอดคือค่าตัดต่อรวมปก ครบกำหนด 31 ธ.ค.\nรวม 4 รายการ: ฿39,500');
   assert.doesNotMatch(reply.text, /propose_|wht_rate/);
 
   // The full model itself wrote its working (the message right after the paste goes straight to it): still never shown.
@@ -154,7 +154,7 @@ test('the three adapters say when the answer stopped at the output limit, and ne
   assert.equal((await gemini('MAX_TOKENS')).cut, true);
   assert.equal((await gemini('STOP')).cut, undefined);
   const openai = await openaiProvider.run({ ...base, model: 'gpt-5.4-mini', fetchImpl: once({ status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' },
-    output: [{ type: 'function_call', call_id: 'c1', name: 'propose_add_job', arguments: '{"name":"ยอดกู้ ส้ม","val' }], usage: { input_tokens: 10, output_tokens: 5 } }) } as never);
+    output: [{ type: 'function_call', call_id: 'c1', name: 'propose_add_job', arguments: '{"name":"ค่างาน ส้ม","val' }], usage: { input_tokens: 10, output_tokens: 5 } }) } as never);
   assert.equal(openai.cut, true);
   assert.equal(openai.text, '');
   const message = (content: unknown[]) => ({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', content, stop_reason: 'max_tokens', stop_sequence: null,
@@ -217,8 +217,8 @@ test('routing: such a paste goes to the full model with the tools on every plan;
 test('one record of a list becomes the same call a typed line makes', async () => {
   const { listedRecordCall, LISTED_RECORDS_MAX } = await import('../backend/src/ai/batchEntries');
   assert.equal(LISTED_RECORDS_MAX, 12, 'about a second a record: twelve stay inside LINE\'s 20 seconds');
-  assert.deepEqual(listedRecordCall(RECORDS[1], TODAY), { name: 'propose_add_job', args: { name: 'ยอดกู้ ส้ม', value: 10400, client: 'ส้ม', delivered: true, delivery_date: TODAY,
-    payment_status: 'unpaid', start_date: TODAY, wht_rate: 0, pay_date: '2026-12-31', note: 'ต้น 8,000 + ดอก 2,400' } });
+  assert.deepEqual(listedRecordCall(RECORDS[1], TODAY), { name: 'propose_add_job', args: { name: 'ค่างาน ส้ม', value: 10400, client: 'ส้ม', delivered: true, delivery_date: TODAY,
+    payment_status: 'unpaid', start_date: TODAY, wht_rate: 0, pay_date: '2026-12-31', note: 'ตัดต่อ 8,000 + ปก 2,400' } });
   assert.deepEqual(listedRecordCall({ kind: 'job', name: 'ออกแบบโลโก้', amount: 5000 }, TODAY), { name: 'propose_add_job', args: { name: 'ออกแบบโลโก้', value: 5000, client: 'ไม่ระบุ',
     delivered: false, payment_status: 'unpaid', start_date: TODAY, wht_rate: 0, credit_term_days: 0 } }, 'work with no due date said is still being done');
   assert.deepEqual(listedRecordCall({ kind: 'expense', name: 'ค่าโฆษณาเพจ', amount: 500, category: 'การตลาด', date: '2026-12-10' }, TODAY),
@@ -290,15 +290,15 @@ test('the line over a list of cards: the total, what was skipped and what is lef
   assert.deepEqual(list.reply.listNotes, ['เตรียมไม่ได้ 1 รายการ: งานที่ 5', 'ยังเหลืออีก 10 รายการที่ยังไม่ได้เตรียม ส่งรายการที่เหลือมาอีกครั้งได้เลยครับ']);
 
   // The model already said the total: it is not said twice.
-  const said = await run({ text: 'บันทึกยอดกู้ 4 คนนี้ให้หน่อย' }, async request => {
+  const said = await run({ text: 'บันทึกค่างาน 4 คนนี้ให้หน่อย' }, async request => {
     const outcome = await request.execute({ id: 't2', name: 'propose_add_records', args: { records: RECORDS, say: 'เตรียม 4 การ์ด รวม ฿39,500 ครับ' } });
     return { text: '', cards: outcome.extraCards, closed: true };
   });
   assert.equal(said.reply.text, 'เตรียม 4 การ์ด รวม ฿39,500 ครับ');
 
   // One propose call a record, each with a remark of its own (the nine cards of 2026-12-15 came with the first three
-  // remarks, "ยอดกู้ พี่แดง / ยอดกู้ ส้ม / ยอดกู้ บอส"): one line for all of them.
-  const each = await run({ text: 'บันทึกยอดกู้ 4 คนนี้ให้หน่อย' }, async request => {
+  // remarks, "ค่างาน พี่แดง / ค่างาน ส้ม / ค่างาน บอส"): one line for all of them.
+  const each = await run({ text: 'บันทึกค่างาน 4 คนนี้ให้หน่อย' }, async request => {
     const cards: AssistantCard[] = [];
     for (const [at, item] of RECORDS.entries()) {
       const outcome = await request.execute({ id: `j${at}`, name: 'propose_add_job', args: { name: item.name, value: item.amount, client: item.client, delivered: true, delivery_date: TODAY,

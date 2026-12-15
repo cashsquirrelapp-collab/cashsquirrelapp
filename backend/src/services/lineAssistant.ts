@@ -1,4 +1,5 @@
 import { isTalkMode, talkHello, type TalkMode } from '../../../shared/talkStyle.js';
+import { isPersonalLending, PERSONAL_LENDING_REPLY } from '../ai/personalLending.js';
 import { planTierOf, type PlanTier } from '../../../shared/plans.js';
 import { allExpenseCategories, fitCategory, guessExpenseCategory } from '../../../shared/expenseCategory.js';
 import { asksAboutIt, categorySaid, justSavedRecord, justWaitingCard, pointsBack, saidAboutIt, seesSlip, shortQuestion, type SavedRef, type WaitingCard } from './lineSavedRecord.js';
@@ -1713,6 +1714,12 @@ async function handleAssistantMessageInner(
   // ไม่ต้องตามใบนี้ / กลับมาติดตาม on the monthly 50 ทวิ card (owner, 2026-11-04), the same way.
   const wht50Action = decodeWht50Action(trimmed);
   if (wht50Action) return await (dependencies.handleWht50Action ?? handleWht50Action)(user, wht50Action);
+  // Personal lending (owner, 2026-12-15, option ค): one polite line, before any rule can read it as records. No model, ฿0.
+  if (isPersonalLending(trimmed)) {
+    try { await saveChatHistory(user, trimmed.slice(0, 1000), PERSONAL_LENDING_REPLY); }
+    catch { console.error('line-assistant: chat history not saved'); }
+    return { type: 'text', text: PERSONAL_LENDING_REPLY };
+  }
   const duePartial = await (dependencies.handleDuePartialText ?? handleDuePartialText)(user, trimmed);
   if (duePartial) return duePartial;
   // The payment reminder asked for under "ยังไม่ได้" (owner, 2026-11-27): written from the saved job, no model.

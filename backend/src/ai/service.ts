@@ -1,4 +1,5 @@
 import { AI_BRAIN, type BrainTier } from '../../../shared/aiBrain.js';
+import { isPersonalLending, PERSONAL_LENDING_REPLY } from './personalLending.js';
 import { APPOINTMENT_CARD_TITLE } from '../../../shared/appointments.js';
 import type { DeleteRowsResult, SheetWriteResult } from '../services/sheetWrite.js';
 import { deletedRowFromCard, type DeletedRecordRow } from '../../../shared/sheetRow.js';
@@ -571,9 +572,11 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     // what a line does not say asked first, then a card per line from the same tools. No model call, no tokens. LINE runs the
     // same turn from its own handler, with taps.
     const batchState = (user.notif_settings as Record<string, unknown> | undefined)?.[ENTRY_BATCH_KEY];
+    // Personal lending (owner, 2026-12-15, option ค): not looked after, answered in one line before any rule reads it as records.
+    const lending = !turnFiles(input).length && !(askAgain && pending?.length) && !waiting.length && isPersonalLending(input.text);
     // A paste the rules are not sure of goes to the model below (batchEntries.ts unsureEntries); past the day's fair use the
     // model cannot take it, so the rules keep it as before.
-    const entry = channel === 'app' && !turnFiles(input).length && !(askAgain && pending?.length) && !waiting.length && mayBeEntryTurn(input.text, batchState, deps.now, { always: dailyOver })
+    const entry = !lending && channel === 'app' && !turnFiles(input).length && !(askAgain && pending?.length) && !waiting.length && mayBeEntryTurn(input.text, batchState, deps.now, { always: dailyOver })
       ? await entryTurn({ text: input.text, user, now: deps.now ?? new Date(), channel, always: dailyOver,
         execute: createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel }),
         confirm: id => confirmProposal(db, userId, id, { channel }),
@@ -587,7 +590,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     }
     // The answer typed to a money-in slip's question ("เป็นรายรับของอะไรครับ", or which job): saved by code, no model, in the
     // app and LINE (slipIncomeAnswer.ts). A message that is not an answer drops the question and is answered as it is.
-    const slipAsk = !turnFiles(input).length && !talkAsked && !entry
+    const slipAsk = !lending && !turnFiles(input).length && !talkAsked && !entry
       ? activeSlipIncome((user.notif_settings as Record<string, unknown> | undefined)?.[SLIP_INCOME_KEY], nowMs) : null;
     const slipAnswer = slipAsk ? await answerSlipIncome(slipAsk, input.text, {
       execute: createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel }),
@@ -602,6 +605,10 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
         // Plus / Pro offered right in the chat (owner, 2026-12-04); LINE shows its plan cards for it (lineBridge.ts).
         cards: fileTier === 'pro' ? [] : [{ kind: 'upgrade', what: /บิล|PDF/.test(filesRefused) ? 'bills' : 'excel', tiers: fileTier === 'free' ? ['plus', 'pro'] : ['pro'] }],
         routing: routingRecord(decideRoute({ text: input.text }, config.routingPolicy ?? 'v2'), { tier: 'direct', reason: 'file_quota', outcome: 'direct' }) };
+    } else if (lending) {
+      reply = { route: 'chat', handedOff: false, cards: [], calls: [], costUsd: 0, billableUsd: 0, overheadUsd: 0, tokens: 0, promptVersion: PROMPT_VERSION,
+        text: PERSONAL_LENDING_REPLY,
+        routing: routingRecord(decideRoute({ text: input.text }, config.routingPolicy ?? 'v2'), { tier: 'direct', reason: 'personal_lending', outcome: 'direct' }) };
     } else if (talkAsked) {
       // "พูดสุภาพหน่อย", "ขอโหมดกวน ๆ": the way of talking is set by rules, in the app and LINE, no model, no tokens.
       await db.saveTalk!(userId, { talkMode: talkAsked });

@@ -123,11 +123,15 @@ export function flexRoomCard(message: Extract<LineMessage, { type: 'flex' }>): S
  * เลขา's side of the exchange: each answer of เลขา's once, as the app's chat keeps it, and every other message as LINE
  * showed it (words, a card, a picture by name).
  */
+/** The message as sent, without the quick-reply buttons LINE adds to the last one (lineAssistant.ts copies it to add them). */
+const bare = (message: LineMessage): string => { const { quickReply: _buttons, ...rest } = message as LineMessage & { quickReply?: unknown }; return JSON.stringify(rest); };
+const sameMessage = (sent: LineMessage, answered: LineMessage) => sent === answered || bare(sent) === bare(answered);
+
 export function roomAnswerTurns(note: Pick<RoomNote, 'sent' | 'answers'>): StoredTurn[] {
   const turns: StoredTurn[] = [];
   const shown = new Set<RoomNote['answers'][number]>();
   for (const message of note.sent) {
-    const answer = note.answers.find(item => item.messages.includes(message));
+    const answer = note.answers.find(item => item.messages.some(answered => sameMessage(message, answered)));
     if (answer) {
       if (shown.has(answer)) continue;
       shown.add(answer);
