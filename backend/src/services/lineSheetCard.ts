@@ -9,7 +9,10 @@ import { lineAppLink, lineCard, LINE_CARD_COLORS } from './lineCards.js';
 // Both buttons open outside LINE: Google does not sign in inside LINE's own browser.
 
 export const TABLE_WORDS = /ตาราง|ชีต|ชีท|สเปรดชีต|เอ็กเซล|เอกเซล|spreadsheet|\bsheets?\b|\bexcel\b|\bxlsx\b/i;
-export const asksForTable = (text: string) => TABLE_WORDS.test(text);
+// A schedule is not a spreadsheet (owner, 2026-12-15, a LINE screenshot: "แล้วตารางนัดประชุมอ่ะ" got the Google Sheet card,
+// "กูไม่ได้ถามหานะเว้ย"): ตารางนัด / ตารางงาน / ตารางเวลา and the like are about the calendar.
+const SCHEDULE_WORDS = /ตาราง\s*(?:นัด|งาน|เวลา|ประชุม|สอน|เรียน|ชีวิต|วันนี้|พรุ่งนี้|ออกกำลัง)/g;
+export const asksForTable = (text: string) => TABLE_WORDS.test(text.replace(SCHEDULE_WORDS, ' '));
 
 const FILE_ID = /^[A-Za-z0-9_-]{10,200}$/;
 

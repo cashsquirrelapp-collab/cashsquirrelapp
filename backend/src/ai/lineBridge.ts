@@ -184,7 +184,9 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
     }
     // Asked for a table (owner, 2026-12-11: "ขอตารางค่าใช้จ่าย ... ส่ง Google Sheet ... ที่เป็นไฟล์ของเขา"): the answer stays,
     // and the person's own sheet comes under it, or the way to make one (services/lineSheetCard.ts).
-    if (!asking && messages.length < 5 && asksForTable(text)) {
+    // Never under an answer about appointments (owner, 2026-12-15: the sheet came under a meeting's reminder card).
+    const aboutCalendar = reply.cards.some(card => card.kind === 'confirm' && Boolean((card as ConfirmCard).appointment));
+    if (!asking && !aboutCalendar && messages.length < 5 && asksForTable(text)) {
       try {
         const card = lineSheetCard(await (deps.loadGoogle ?? loadGoogle)(user.user_id));
         if (card) messages = [...messages, card];

@@ -23,6 +23,9 @@ test('a table or a sheet asked for in Thai or English; a question about an amoun
   for (const text of ['ตารางใช้จ่าย', 'ขอตารางค่าใช้จ่ายหน่อย', 'ส่งชีตให้หน่อย', 'ขอไฟล์ excel', 'google sheet ของผม', 'เปิดสเปรดชีต'])
     assert.ok(asksForTable(text), text);
   for (const text of ['เดือนนี้จ่ายไปเท่าไหร่', 'ค่ากาแฟ 60', 'สรุปรายจ่ายเดือนนี้', 'sheetal']) assert.ok(!asksForTable(text), text);
+  // A schedule is the calendar, not a sheet (owner, 2026-12-15).
+  for (const text of ['แล้วตารางนัดประชุมอ่ะ', 'ตารางงานพรุ่งนี้มีอะไร', 'ขอดูตารางเวลาหน่อย', 'ตารางสอนวันเสาร์']) assert.ok(!asksForTable(text), text);
+  assert.ok(asksForTable('ตารางนัดเยอะ ขอตารางค่าใช้จ่ายด้วย'));
 });
 
 test('the person\'s own sheet opens outside LINE, with the Google account half hidden; no sheet yet offers to make one', async () => {

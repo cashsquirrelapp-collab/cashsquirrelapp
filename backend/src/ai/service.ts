@@ -817,16 +817,26 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     }
     const ready = confirms.filter(card => pending(card) && card.appointment && (card.appointment.jobId ? true : /^(เพิ่มนัด|แก้ไขนัด)/.test(card.title)));
     const done: NonNullable<Extract<AssistantCard, { kind: 'confirm' }>['appointment']>[] = [];
-    for (const card of ready) {
-      try {
-        const result = await confirmProposal(db, userId, card.id, { channel });
-        card.status = 'applied';
-        card.path = result.path || (card.appointment!.jobId ? '/jobs' : '/calendar');
-        card.saved = { kind: card.appointment!.jobId ? 'reminder' : 'appointment', name: card.appointment!.title, ref: card.appointment!.jobId ? recordRef(result) : null };
-        done.push(card.appointment!);
-      } catch {
-        if (card.appointment?.jobId) delete card.appointment;
-        console.error('ai: the reminder was not saved at once, its card stays');
+    const applied = (card: (typeof ready)[number], result: { path?: string; kind?: string; recordId?: string; jobId?: string }) => {
+      card.status = 'applied';
+      card.path = result.path || (card.appointment!.jobId ? '/jobs' : '/calendar');
+      card.saved = { kind: card.appointment!.jobId ? 'reminder' : 'appointment', name: card.appointment!.title, ref: card.appointment!.jobId ? recordRef(result) : null };
+      done.push(card.appointment!);
+    };
+    const missed = (card: (typeof ready)[number]) => {
+      if (card.appointment?.jobId) delete card.appointment;
+      console.error('ai: the reminder was not saved at once, its card stays');
+    };
+    if (ready.length > 1) {
+      // Several in one message (owner, 2026-12-15 log: three appointments took 49 of Workers Free's 50 outside calls, saved
+      // one by one here, and LINE's reply was refused, so no card came): saved in a run of their own (entrySave.ts), in order,
+      // for one call from this run. What is not saved keeps its card.
+      const saved = await saveEntries(ready.map(card => card.id), { userId, channel, confirm: id => confirmProposal(db, userId, id, { channel }) }).catch(() => new Map<string, EntryDone>());
+      for (const card of ready) { const one = saved.get(card.id); if (one) applied(card, one); else missed(card); }
+    } else {
+      for (const card of ready) {
+        try { applied(card, await confirmProposal(db, userId, card.id, { channel })); }
+        catch { missed(card); }
       }
     }
     if (done.length) {
