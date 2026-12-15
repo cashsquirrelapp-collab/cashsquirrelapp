@@ -13,7 +13,8 @@ const settings = { monthlyExpense: 0, monthlyRevenueGoal: 0, savingsPercentage: 
 const versions = { cashflow_jobs: { 'job-a': 1 }, cashflow_expenses: {}, cashflow_goals: {}, cashflow_invoices: {}, cashflow_documents: { settings: 1 } };
 const base = { client: 'สตูดิโอใบเตย', type: 'ตัดต่อ', creditTerm: 7, note: '', whtRate: 0, whtAmount: 0, received: 0, status: 'pending', paymentStatus: 'unpaid', isPosted: false, startDate: '2026-12-08' };
 const workJob = { ...base, id: 'job-a', name: 'ตัดต่อคลิปรีวิวสินค้า', value: 5000, pending: 5000, postDate: '2026-12-13', payDate: '2026-12-20' };
-const used = (id: string, remindAt: string) => ({ ...base, id, name: `งานเดิม ${id}`, value: 1000, pending: 1000, postDate: '2026-12-01', payDate: '2026-12-08', remindAt, remindTime: '09:00' });
+// Paid at the end of the month, so the app's overdue alert never covers the form.
+const used = (id: string, remindAt: string) => ({ ...base, id, name: `งานเดิม ${id}`, value: 1000, pending: 1000, postDate: '2026-12-01', payDate: '2026-12-31', remindAt, remindTime: '09:00' });
 
 async function open(page: Page, size: { width: number; height: number }, options: { lineUserId?: string; jobs?: object[] } = {}) {
   const posts: string[] = [];
@@ -73,14 +74,15 @@ const sizes = [
 for (const size of sizes) {
   test(`${size.name}: a day and a time on the job, saved for the LINE reminder`, async ({ page }) => {
     const { posts, field } = await open(page, size, { lineUserId: 'U-test' });
-    // Its own block with how many are left this month (owner, 2026-12-11: "ทำช่องตั้งเวลาต่างหาก ... เหลือโควต้ากี่อัน").
-    await expect(field.locator('#job-form-remind-quota')).toContainText('เหลือโควต้าเดือนนี้5/5 ครั้ง');
+    // Its own block with the month's count (owner, 2026-12-11: "ทำช่องตั้งเวลาต่างหาก ... เหลือโควต้ากี่อัน"); since a42f4441
+    // (2026-12-13) it shows how many are used of the plan's limit.
+    await expect(field.locator('#job-form-remind-quota')).toContainText('ใช้ไปแล้วเดือนนี้0/5 ครั้ง');
     await field.getByRole('button', { name: 'ตั้งเตือน' }).click();
     await expect(field.locator('#job-form-remind-date')).toHaveValue('2026-12-11');
     // What it is about: the work is not delivered yet, so ส่งงาน until another is chosen.
     await expect(field.getByRole('radio', { name: 'ส่งงาน' })).toHaveAttribute('aria-checked', 'true');
     await field.locator('#job-form-remind-time').fill('14:10');
-    await expect(field.locator('#job-form-remind-quota')).toContainText('4/5 ครั้ง');
+    await expect(field.locator('#job-form-remind-quota')).toContainText('ใช้ไปแล้วเดือนนี้1/5 ครั้ง');
     await expect(field).toContainText('บัญชีฟรีตั้งเตือนใน LINE ได้เดือนละ 5 ครั้ง');
     // Phones: the day and the time each take the full width, so no figure is cut.
     if (size.width < 744) {
@@ -144,14 +146,14 @@ test('phone: an account without LINE is shown how to link it; a time already pas
 test('computer: a Free account with five reminders this month cannot set a sixth; another month it can', async ({ page }) => {
   const five = [2, 4, 5, 7, 9].map(day => used(`old-${day}`, `2026-12-0${day}`));
   const { posts, field } = await open(page, sizes[2], { lineUserId: 'U-test', jobs: five });
-  await expect(field.locator('#job-form-remind-quota')).toContainText('0/5 ครั้ง');
+  await expect(field.locator('#job-form-remind-quota')).toContainText('ใช้ไปแล้วเดือนนี้5/5 ครั้ง');
   await field.getByRole('button', { name: 'ตั้งเตือน' }).click();
   await field.locator('#job-form-remind-time').fill('14:10');
   await page.getByRole('button', { name: 'บันทึกงาน' }).filter({ visible: true }).first().click();
   await expect(field).toContainText('บัญชีฟรีตั้งเตือนใน LINE ได้เดือนละ 5 ครั้ง เดือนนี้ครบแล้ว');
   expect(savedJob(posts)).toBeNull();
   await field.locator('#job-form-remind-date').fill('2027-01-05');
-  await expect(field.locator('#job-form-remind-quota')).toContainText('เหลือโควต้าเดือนที่เตือน4/5 ครั้ง');
+  await expect(field.locator('#job-form-remind-quota')).toContainText('ใช้ไปแล้วในเดือนที่เตือน1/5 ครั้ง');
   await page.getByRole('button', { name: 'บันทึกงาน' }).filter({ visible: true }).first().click();
   await expect.poll(() => savedJob(posts)?.remindAt).toBe('2027-01-05');
 });
