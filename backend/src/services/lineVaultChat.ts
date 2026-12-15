@@ -22,7 +22,7 @@ import { SheetFileError, sheetFileKind, spreadsheetText } from '../../../shared/
 import { DocumentFileError, documentFileKind, documentText } from '../../../shared/documentFileText.js';
 import { sheetConvertTap } from './lineSheetConvert.js';
 import { sheetsOpenFor } from './lineSheetCards.js';
-import { certAskCard, certAskText, certHistoryText, certKeptCard, certsKeptCard, markHeldCert, settleCerts, type CertDeps } from './lineCerts.js';
+import { askJobs, certAskCard, certAskText, certHistoryText, certKeptCard, certsKeptCard, markHeldCert, settleCerts, type CertDeps } from './lineCerts.js';
 import type { CertJob } from '../ai/wht50Match.js';
 
 type AttachKind = 'wht50' | 'contract' | 'expense' | 'other';
@@ -356,7 +356,7 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
         const quote = validQuote(event.quoteToken) ? { quoteToken: event.quoteToken } : {};
         // Kept: said on the file itself, as a saved slip is; asked: the question on the file, then the jobs to tap.
         if ('kept' in outcome) return [...('quoteToken' in quote ? [{ type: 'text' as const, text: '✅ เก็บใบ 50 ทวิเรียบร้อย!', ...quote }] : []), certKeptCard(saved.id, saved.fileName, outcome.kept, outcome.cert, outcome.near)];
-        return [{ type: 'text' as const, text: certAskText(outcome.cert, outcome.ask), ...quote }, certAskCard(saved.id, saved.fileName, outcome.cert, outcome.ask.jobs)];
+        return [{ type: 'text' as const, text: certAskText(outcome.cert, outcome.ask), ...quote }, certAskCard(saved.id, saved.fileName, outcome.cert, askJobs(outcome.ask))];
       }
       // No job to offer: the card below adds one from the certificate, and the file stays a ใบ 50 ทวิ once it is confirmed.
       await (deps.markCert ?? markHeldCert)(access.user.user_id, saved.id).catch(() => console.error('line-vault: a held certificate was not marked'));
@@ -528,7 +528,7 @@ async function readImageSet(user: UserRow, groupId: string, index: number, bytes
     const certMessages: LineMessage[] = [
       ...(certsKept.length === 1 ? [certKeptCard(certsKept[0].fileId, certsKept[0].fileName, certsKept[0].kept, certsKept[0].cert, certsKept[0].near)]
         : certsKept.length ? [certsKeptCard(certsKept.map(outcome => ({ job: outcome.kept, cert: outcome.cert })))] : []),
-      ...certsAsked.slice(0, 3).map(outcome => certAskCard(outcome.fileId, outcome.fileName, outcome.cert, outcome.ask.jobs)),
+      ...certsAsked.slice(0, 3).map(outcome => certAskCard(outcome.fileId, outcome.fileName, outcome.cert, askJobs(outcome.ask))),
     ];
     const withCerts = (messages: LineMessage[]) => (certMessages.length ? [...certMessages, ...messages].slice(0, 5) : messages);
     try { await (deps.saveHistory ?? saveChatHistory)(user, `[ส่งรูป ${checked.length} รูป]`, [answered.text, ...(settled ?? []).map(certHistoryText)].join('\n').slice(0, 1000)); }

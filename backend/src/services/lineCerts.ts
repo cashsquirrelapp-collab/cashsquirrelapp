@@ -67,6 +67,10 @@ export function certAskText(cert: CertRead, match: Extract<CertMatch, { how: 'as
   return `ยังไม่พบงานที่ยอดตรงกับใบ 50 ทวิ นี้${amount} เป็นของงานไหนครับ`;
 }
 
+/** The jobs offered on the card: every job that fits; when none fits, the three most likely (with withholding and no
+ *  certificate yet, the payer's own first), so the card stays short. งานอื่น opens the rest. */
+export const askJobs = (ask: Extract<CertMatch, { how: 'ask' }>): CertJob[] => (ask.reason === 'none' ? ask.jobs.slice(0, 3) : ask.jobs);
+
 /** The jobs a certificate may belong to, a button each; งานอื่น opens the vault's own list, ไม่เก็บ drops the file. */
 export function certAskCard(fileId: string, fileName: string, cert: CertRead, jobs: CertJob[]): LineMessage {
   const offered = jobs.filter(job => TARGET.test(job.id));

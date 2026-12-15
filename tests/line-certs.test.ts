@@ -175,6 +175,12 @@ test('LINE, no job fits: asked which job, with the jobs still waiting for a cert
   assert.equal(reply[0].quoteToken, undefined);
   const card = JSON.stringify(reply[1]);
   for (const id of ['j-photo', 'j-post', 'j-logo']) assert.match(card, new RegExp(`vault:attach:wht50:${fileId(1)}:${id}`));
+  // Many jobs and none fits: the three most likely only, so the card stays short; งานอื่น opens the rest.
+  const many = [1, 2, 3, 4, 5, 6].map(n => job(`j-m${n}`, `งานที่ ${n}`, 'คุณเอ', 1000 * n));
+  const long = lineDeps({ answer: certAnswer([{ at: 0, ...cert({ paid: 45000, tax: 1350, payer: '' }) }]) }, many);
+  const tall = JSON.stringify((await handleLineFileMessage('Uline', { id: '900005', type: 'file', fileName: 'ทวิ.pdf' }, 'token', long.deps) as any[])[1]);
+  assert.equal(tall.match(/vault:attach:wht50/g)?.length, 3);
+  assert.match(tall, /vault:choose:wht50/);
 });
 
 test('LINE, an account with no job: เลขา\'s card adds one from the certificate, and the held file is marked a ใบ 50 ทวิ for it', async () => {
