@@ -11,6 +11,7 @@ const { matchCert } = await import('../backend/src/ai/wht50Match');
 const { parseSlipRead, slipFast, slipInstructions, CERT_TEXT } = await import('../backend/src/ai/slipFast');
 const { handleLineFileMessage, handleLineImageSetPart } = await import('../backend/src/services/lineVaultChat');
 const { certAskCard, certAskText, certKeptCard, settleCerts } = await import('../backend/src/services/lineCerts');
+const { decodeVaultAction, vaultChooseCard } = await import('../backend/src/services/lineVaultChat');
 const { handleMessage } = await import('../backend/src/ai/service');
 const { aiConfig } = await import('../backend/src/ai/config');
 
@@ -147,7 +148,7 @@ test('LINE, a PDF of a ใบ 50 ทวิ, one job fits: kept as that job\'s ce
   assert.match(card, /ใบ 50 ทวิ · โพสต์เพจ 10 ชิ้น/);
   assert.match(card, /฿6,000/);
   assert.match(card, /฿180/);
-  assert.match(card, new RegExp(`vault:choose:wht50:${fileId(1)}`), 'a way to move it to another job');
+  assert.match(card, new RegExp(`"vault:more:wht50:${fileId(1)}:j-post"`), 'เปลี่ยนงาน: the other jobs, without this one');
   assert.doesNotMatch(card, /เก็บและแนบกับงานนี้|ยืนยันบันทึก/, 'no button to press first, no job card');
   assert.ok(calls.some(call => call.startsWith('history:[ส่งไฟล์] ทวิ-ขนมอร่อย.pdf=>[เก็บใบ 50 ทวิแล้ว:') && call.includes('แนบกับงาน โพสต์เพจ 10 ชิ้น')), calls.join(' | '));
   assert.ok(!calls.some(call => call.startsWith('mark:')));
@@ -163,7 +164,7 @@ test('LINE, two jobs fit: the question on the file, then ONE card with a button 
   const card = JSON.stringify(reply[1]);
   for (const id of ['j-logo', 'j-twin']) assert.match(card, new RegExp(`vault:attach:wht50:${fileId(1)}:${id}`));
   assert.doesNotMatch(card, /j-post/, 'only the jobs that fit');
-  assert.match(card, new RegExp(`vault:choose:wht50:${fileId(1)}`), 'งานอื่น');
+  assert.match(card, new RegExp(`"vault:more:wht50:${fileId(1)}:j-logo:j-twin"`), 'งานอื่น: without the two already offered');
   assert.match(card, new RegExp(`vault:drop:other:${fileId(1)}`), 'ไม่เก็บ');
   assert.ok(calls.some(call => call.includes('รอเลือกงานบนการ์ด')));
 });
@@ -180,7 +181,7 @@ test('LINE, no job fits: asked which job, with the jobs still waiting for a cert
   const long = lineDeps({ answer: certAnswer([{ at: 0, ...cert({ paid: 45000, tax: 1350, payer: '' }) }]) }, many);
   const tall = JSON.stringify((await handleLineFileMessage('Uline', { id: '900005', type: 'file', fileName: 'ทวิ.pdf' }, 'token', long.deps) as any[])[1]);
   assert.equal(tall.match(/vault:attach:wht50/g)?.length, 3);
-  assert.match(tall, /vault:choose:wht50/);
+  assert.match(tall, new RegExp(`"vault:more:wht50:${fileId(1)}:j-m6:j-m5:j-m4"`), 'งานอื่น leaves out the three shown');
 });
 
 test('LINE, an account with no job: เลขา\'s card adds one from the certificate, and the held file is marked a ใบ 50 ทวิ for it', async () => {
@@ -298,4 +299,27 @@ test('the whole way through เลขา\'s service: one ใบ 50 ทวิ in 
   assert.equal(reply.text, CERT_TEXT);
   assert.equal(reply.cards.length, 0);
   assert.deepEqual(reply.certs, [{ at: 0, payer: 'บริษัท กาแฟดี จำกัด', paid: 10000, tax: 300, date: '2026-11-20' }]);
+});
+
+test('งานอื่น / เปลี่ยนงาน: the jobs to choose from leave out the ones the card before already showed', () => {
+  const F = fileId(1);
+  assert.deepEqual(decodeVaultAction(`vault:more:wht50:${F}:j-logo:j-twin`), { step: 'choose', kind: 'wht50', fileId: F, skip: ['j-logo', 'j-twin'] });
+  assert.deepEqual(decodeVaultAction(`vault:choose:wht50:${F}`), { step: 'choose', kind: 'wht50', fileId: F }, 'the plain list is as before');
+  // Only for a ใบ 50 ทวิ, only ids a button can carry, at most five.
+  for (const bad of [`vault:more:contract:${F}:j1`, `vault:more:wht50:${F}`, `vault:more:wht50:${F}:a:b:c:d:e:f`, `vault:more:wht50:${F}:not ok`, `vault:more:wht50:${F}:${'x'.repeat(41)}`]) assert.equal(decodeVaultAction(bad), null, bad);
+  const jobs = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(id => ({ id: `j-${id}`, name: `งาน ${id}` }));
+  const file = { id: F, fileName: 'ทวิ.pdf' };
+  const targets = (card: unknown) => [...JSON.stringify(card).matchAll(/vault:attach:wht50:[0-9a-f-]{36}:(j-[a-g])/g)].map(found => found[1]);
+  assert.deepEqual(targets(vaultChooseCard(file, 'wht50', jobs)), ['j-g', 'j-f', 'j-e', 'j-d', 'j-c'], 'the five newest, as before');
+  assert.deepEqual(targets(vaultChooseCard(file, 'wht50', jobs, ['j-g', 'j-f', 'j-e'])), ['j-d', 'j-c', 'j-b', 'j-a'], 'the three shown are left out');
+  // Every job was shown already: said so, with the page to attach it later; the file is kept either way.
+  const none = JSON.stringify(vaultChooseCard(file, 'wht50', jobs.slice(0, 2), ['j-a', 'j-b']));
+  assert.match(none, /ยังไม่มีงานอื่นให้เลือก/);
+  assert.match(none, /เก็บเป็นใบ 50 ทวิ ?แล้ว ยังไม่ได้แนบกับงาน/);
+  assert.match(none, /line-documents\?file=/);
+  assert.doesNotMatch(none, /vault:attach/);
+  // An account with no job at all keeps its old card.
+  assert.match(JSON.stringify(vaultChooseCard(file, 'wht50', [])), /ยังไม่มีรายการให้แนบ/);
+  // A job id a button cannot carry: the plain list.
+  assert.match(JSON.stringify(certKeptCard(F, 'ทวิ.pdf', { ...logo, id: 'x'.repeat(60) } as never, cert())), new RegExp(`"vault:choose:wht50:${F}"`));
 });

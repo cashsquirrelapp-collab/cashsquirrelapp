@@ -28,13 +28,18 @@ import type { CertJob } from '../ai/wht50Match.js';
 type AttachKind = 'wht50' | 'contract' | 'expense' | 'other';
 /** The clean-up link a held file keeps for itself (lineFileLinks.ts finds proposals by `p_` + an id of this shape). */
 const selfLink = (fileId: string) => `p_${fileId}`;
-export type VaultAction = { step: 'choose'; kind: AttachKind; fileId: string }
+export type VaultAction = { step: 'choose'; kind: AttachKind; fileId: string; /** Jobs the card before already showed: left out of the list. */ skip?: string[] }
   | { step: 'attach'; kind: Exclude<AttachKind, 'other'>; fileId: string; targetId: string }
   | { step: 'drop'; kind: 'other'; fileId: string };
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const actionPattern = new RegExp(`^vault:(choose|attach|drop):(wht50|contract|expense|other):(${uuid})(?::([A-Za-z0-9_-]{1,120}))?$`, 'i');
 
+// งานอื่น / เปลี่ยนงาน on a ใบ 50 ทวิ card (lineCerts.ts): the jobs to choose from, without the ones that card showed.
+const morePattern = new RegExp(`^vault:more:wht50:(${uuid})((?::[A-Za-z0-9_-]{1,40}){1,5})$`, 'i');
+
 export function decodeVaultAction(data: string): VaultAction | null {
+  const more = morePattern.exec(data);
+  if (more) return { step: 'choose', kind: 'wht50', fileId: more[1], skip: more[2].split(':').filter(Boolean) };
   const match = actionPattern.exec(data);
   if (!match) return null;
   const [, step, kind, fileId, targetId] = match;
@@ -597,6 +602,33 @@ async function readImageSet(user: UserRow, groupId: string, index: number, bytes
   }
 }
 
+/** The jobs (or expenses) to attach a kept file to: the five newest, a button each, and the page with all of them.
+ *  `skip`: the jobs the card before already showed (งานอื่น / เปลี่ยนงาน on a ใบ 50 ทวิ card), left out here. */
+export function vaultChooseCard(file: { id: string; fileName: string }, kind: AttachKind, targets: Array<{ id?: string; name?: string; client?: string }>, skip?: string[]): LineMessage {
+  const skipped = new Set(skip ?? []);
+  const candidates = targets.filter(target => target.id && /^[A-Za-z0-9_-]{1,120}$/.test(target.id) && !skipped.has(target.id)).reverse().slice(0, 5);
+  // Every job was on the card before: the file is kept as its type, and the job it belongs to is added first.
+  if (!candidates.length && skipped.size) return lineCard({ compact: true, title: 'ยังไม่มีงานอื่นให้เลือก', character: 'document',
+    altText: `เก็บ ${file.fileName} เป็น${VAULT_KIND_LABEL[kind]}แล้ว ยังไม่ได้แนบกับงาน`,
+    body: [{ type: 'text', text: `เก็บเป็น${VAULT_KIND_LABEL[kind]}แล้ว ยังไม่ได้แนบกับงาน`, size: 'sm', color: LINE_CARD_COLORS.text, wrap: true }],
+    footer: lineAppLink(`/line-documents?file=${file.id}&kind=${kind}`, 'แนบไฟล์กับรายการ'),
+    note: 'ถ้าเป็นของงานที่ยังไม่ได้บันทึก บันทึกงานนั้นก่อน แล้วกลับมาแนบได้ที่คลังเอกสาร',
+  });
+  if (!candidates.length) return lineCard({ compact: true, title: 'ยังไม่มีรายการให้แนบ', character: 'document',
+    altText: 'เก็บไฟล์แล้ว แต่ยังไม่มีงานหรือรายจ่ายให้แนบ', body: [],
+    footer: lineAppLink(`/line-documents?file=${file.id}&kind=${kind}`, 'แนบไฟล์กับรายการ'),
+  });
+  return lineCard({ compact: true, title: `เลือก${kind === 'expense' ? 'รายจ่าย' : 'งาน'}ที่เกี่ยวข้อง`, character: 'document',
+    altText: `เลือกงานเพื่อแนบ ${file.fileName}`, body: candidates.map(target => ({
+      type: 'button', style: 'secondary', color: LINE_CARD_COLORS.subtle, height: 'sm', margin: 'sm',
+      action: { type: 'postback', label: String(target.name || 'รายการ').slice(0, 20),
+        data: `vault:attach:${kind}:${file.id}:${target.id}` },
+    })),
+    footer: lineAppLink(`/line-documents?file=${file.id}&kind=${kind}`, 'เลือกงานจากทั้งหมด'),
+    note: 'รายการอื่นเลือกได้ในคลังเอกสาร',
+  });
+}
+
 export async function handleLineVaultAction(lineUserId: string, action: VaultAction): Promise<LineMessage> {
   const access = await owner(lineUserId);
   // A chat without an account: its sign-up button (vault buttons only reach linked chats, so this is rare).
@@ -630,18 +662,5 @@ export async function handleLineVaultAction(lineUserId: string, action: VaultAct
       note: 'ตรวจประเภทและความถูกต้องของเอกสารได้ในคลังเอกสาร',
     });
   }
-  const candidates = targets.filter(target => target.id && /^[A-Za-z0-9_-]{1,120}$/.test(target.id)).reverse().slice(0, 5);
-  if (!candidates.length) return lineCard({ compact: true, title: 'ยังไม่มีรายการให้แนบ', character: 'document',
-    altText: 'เก็บไฟล์แล้ว แต่ยังไม่มีงานหรือรายจ่ายให้แนบ', body: [],
-    footer: lineAppLink(`/line-documents?file=${file.id}&kind=${kind}`, 'แนบไฟล์กับรายการ'),
-  });
-  return lineCard({ compact: true, title: `เลือก${kind === 'expense' ? 'รายจ่าย' : 'งาน'}ที่เกี่ยวข้อง`, character: 'document',
-    altText: `เลือกงานเพื่อแนบ ${file.fileName}`, body: candidates.map(target => ({
-      type: 'button', style: 'secondary', color: LINE_CARD_COLORS.subtle, height: 'sm', margin: 'sm',
-      action: { type: 'postback', label: String(target.name || 'รายการ').slice(0, 20),
-        data: `vault:attach:${kind}:${file.id}:${target.id}` },
-    })),
-    footer: lineAppLink(`/line-documents?file=${file.id}&kind=${kind}`, 'เลือกงานจากทั้งหมด'),
-    note: 'รายการอื่นเลือกได้ในคลังเอกสาร',
-  });
+  return vaultChooseCard(file, kind, targets, action.skip);
 }

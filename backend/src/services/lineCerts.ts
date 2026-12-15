@@ -25,6 +25,13 @@ const label20 = (text: string) => {
   return `${out}…`;
 };
 
+/** งานอื่น / เปลี่ยนงาน: the list of jobs to choose from, without the ones this card already shows (lineVaultChat.ts
+ *  `vault:more`); ids LINE's button cannot carry fall back to the plain list. */
+const otherJobs = (fileId: string, shown: CertJob[]) => {
+  const ids = shown.map(job => job.id).filter(id => /^[A-Za-z0-9_-]{1,40}$/.test(id));
+  return ids.length && ids.length === shown.length && ids.length <= 5 ? `vault:more:wht50:${fileId}:${ids.join(':')}` : `vault:choose:wht50:${fileId}`;
+};
+
 /** What the certificate says, a row each. */
 const factRows = (cert: CertRead) => [
   ...(cert.payer.trim() ? [lineValueRow('ผู้จ่ายเงิน', clip(cert.payer.trim(), 80), { bold: false })] : []),
@@ -42,7 +49,7 @@ export function certKeptCard(fileId: string, fileName: string, job: CertJob, cer
       { type: 'text', text: `ใบ 50 ทวิ · ${clip(nameOf(job), 80)}`, size: 'sm', weight: 'bold', color: LINE_CARD_COLORS.text, wrap: true },
       ...factRows(cert),
       { type: 'button', style: 'secondary', color: LINE_CARD_COLORS.subtle, height: 'sm', margin: 'lg',
-        action: { type: 'postback', label: 'เปลี่ยนงาน', data: `vault:choose:wht50:${fileId}`, displayText: 'เปลี่ยนงานของใบ 50 ทวิ' } },
+        action: { type: 'postback', label: 'เปลี่ยนงาน', data: otherJobs(fileId, [job]), displayText: 'เปลี่ยนงานของใบ 50 ทวิ' } },
     ],
     note: near ? 'ยอดในใบใกล้เคียงกับงานนี้ แต่ไม่ตรงทุกบาท ถ้าไม่ใช่งานนี้ กดเปลี่ยนงาน' : 'ดูและดาวน์โหลดใบ 50 ทวิ ทั้งปีได้ที่หน้าติดตามใบ 50 ทวิ ในแอป',
   });
@@ -86,7 +93,7 @@ export function certAskCard(fileId: string, fileName: string, cert: CertRead, jo
       ...offered.map((job, at) => ({ type: 'button', style: 'primary', color: LINE_CARD_COLORS.accent, height: 'sm', margin: at ? 'sm' : 'lg',
         action: { type: 'postback', label: label20(nameOf(job)), data: `vault:attach:wht50:${fileId}:${job.id}`, displayText: `งาน “${clip(nameOf(job), 60)}”` } })),
       { type: 'button', style: 'secondary', color: LINE_CARD_COLORS.subtle, height: 'sm', margin: 'sm',
-        action: { type: 'postback', label: 'งานอื่น', data: `vault:choose:wht50:${fileId}`, displayText: 'งานอื่น' } },
+        action: { type: 'postback', label: 'งานอื่น', data: otherJobs(fileId, offered), displayText: 'งานอื่น' } },
       { type: 'button', style: 'link', height: 'sm', margin: 'sm', color: LINE_CARD_COLORS.muted, action: { type: 'postback', label: 'ไม่เก็บ', data: `vault:drop:other:${fileId}` } },
     ],
     note: 'กดงานที่ใช่ เลขาจะเก็บใบนี้ไว้กับงานนั้น ถ้าไม่เลือก ไฟล์จะไม่ถูกเก็บ',
