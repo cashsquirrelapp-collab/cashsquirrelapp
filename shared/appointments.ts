@@ -53,6 +53,11 @@ const text = (value: unknown, max: number) => (typeof value === 'string' ? value
 
 /** The titles of เลขา's appointment cards (backend/src/ai/appointmentTools.ts), which the app, LINE and the confirm step key on. */
 export const APPOINTMENT_CARD_TITLE = /^(เพิ่มนัด|แก้ไขนัด|ลบนัด)/;
+/** Which appointment an appointment card changes, kept on its prepared record and never saved: several cards from one
+ *  message (owner, 2026-12-15: three appointments typed together, one saved, one left waiting, one missing) are each
+ *  put on the calendar as it is when confirmed, not as it was when the card was prepared (ai/service.ts). */
+export const APPOINTMENT_CHANGE_KEY = '__appointmentChange';
+export type AppointmentChange = { op: 'upsert' | 'delete'; id: string };
 
 export const newAppointmentId = () => `apt-${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36).slice(-4)}`;
 

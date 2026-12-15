@@ -34,12 +34,12 @@ test('the reminder card: the time large, the day, when เลขา will remind,
   assert.match(all, /"type":"datetimepicker","label":"แก้ไขเวลา","data":"apt:time:apt-abc12345","mode":"datetime","initial":"2026-12-14T10:00"/);
   assert.match(all, /เปิดตารางงาน/);
   assert.doesNotMatch(all, /ai:confirm|ราคา|ลูกค้า/, 'no confirm button, no price or client');
-  // Without a reminder it says why; several sit side by side.
+  // Without a reminder it says why; several are one list.
   const off = JSON.stringify(appointmentSetMessage([info({ remindAt: null, remindTime: null, noReminder: 'บัญชีฟรีเตือนได้เดือนละ 5 ครั้ง เดือนนี้ครบแล้ว' })]));
   assert.match(off, /ลงตารางงานแล้ว/);
   assert.match(off, /ยังไม่ได้ตั้งเตือน: บัญชีฟรี/);
   const two = appointmentSetMessage([info(), info({ id: 'apt-def67890', title: 'ไลฟ์สด', date: '2026-12-15', start: '00:00', remindAt: '2026-12-15', remindTime: '00:00' })]) as { altText: string; contents: { type: string } };
-  assert.equal(two.contents.type, 'carousel');
+  assert.equal(two.contents.type, 'bubble', 'several are one list card (owner, 2026-12-15; appointments-several.test.ts)');
   assert.equal(two.altText, 'ตั้งเตือนแล้ว 2 รายการ');
 });
 

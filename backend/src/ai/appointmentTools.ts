@@ -5,7 +5,7 @@
 // appointment shares the job reminders' monthly count.
 
 import { spokenWeekdayDate } from '../../../shared/spokenWeekday.js';
-import { appointmentReminderLine, appointmentsOf, appointmentTimeShort, cleanAppointment, daySchedule, REMIND_BEFORE_CHOICES,
+import { APPOINTMENT_CHANGE_KEY, type AppointmentChange, appointmentReminderLine, appointmentsOf, appointmentTimeShort, cleanAppointment, daySchedule, REMIND_BEFORE_CHOICES,
   remindChoiceWords, UNTIMED_START, upsertAppointment, type Appointment } from '../../../shared/appointments.js';
 import { REMIND_TIME_PATTERN, remindersLeft, TIMED_REMINDER_LIMITS, timedReminderCount } from '../../../shared/jobReminders.js';
 import { bangkokMinutes, clock } from '../../../shared/deliveryTime.js';
@@ -37,7 +37,7 @@ export const APPOINTMENT_READ_TOOLS: ToolSpec[] = [
 ];
 
 export const APPOINTMENT_ACTION_TOOLS: ToolSpec[] = [
-  { name: 'propose_add_appointment', description: 'Put something with a day on the user\'s calendar with a LINE reminder (นัดหมาย / ตั้งเตือน): a meeting, shoot, call, client visit, anything personal, and anything dated that is not paid work kept as a job: school or university work to hand in, a live stream, an edit to finish, a talk. Never ask a price or a client for it. Never invent a day: ask for the day if it is missing. No time given: leave start out (10:00 is set and the user can change it on the card). Not for a saved job\'s delivery or payment (those belong to the job). Saved at once; the card shows it with a button to change the time.', parameters: obj(FIELDS, ['title', 'date']) },
+  { name: 'propose_add_appointment', description: 'Put something with a day on the user\'s calendar with a LINE reminder (นัดหมาย / ตั้งเตือน): a meeting, shoot, call, client visit, anything personal, and anything dated that is not paid work kept as a job: school or university work to hand in, a live stream, an edit to finish, a talk. Never ask a price or a client for it. Never invent a day: ask for the day if it is missing. No time given: leave start out (10:00 is set and the user can change it on the card). Not for a saved job\'s delivery or payment (those belong to the job). Several in one message: one call for each, none left out. Saved at once; the card shows it with a button to change the time.', parameters: obj(FIELDS, ['title', 'date']) },
   { name: 'propose_edit_appointment', description: 'Prepare changes to one appointment (move the day or time, rename, change the place or the reminder) in one card. Needs appointment_id from check_schedule. Pass only what changes; remind_before_minutes -1 removes the reminder.', parameters: obj({
     appointment_id: str('appointment_id from check_schedule'), ...FIELDS,
     remind_before_minutes: { type: 'integer', minimum: -1, maximum: 10080, description: 'New reminder minutes before the start; -1 removes it' },
@@ -106,11 +106,11 @@ export async function executeAppointmentTool(name: string, args: Record<string, 
   const settings = (user.settings && typeof user.settings === 'object' ? user.settings : {}) as Record<string, unknown>;
   const old = typeof args.appointment_id === 'string' ? list.find(item => item.id === args.appointment_id) : undefined;
   if (name !== 'propose_add_appointment' && !old) return fail('ไม่พบนัดนี้ในตารางงาน ใช้ check_schedule เพื่อหา appointment_id');
-  const save = (next: Appointment[], title: string, changes: { label: string; value: string }[]) =>
-    prepareProposal(context, { kind: 'edit_settings', id: 'settings', record: { ...settings, appointments: next }, title, changes });
+  const save = (next: Appointment[], title: string, changes: { label: string; value: string }[], change: AppointmentChange) =>
+    prepareProposal(context, { kind: 'edit_settings', id: 'settings', record: { ...settings, appointments: next, [APPOINTMENT_CHANGE_KEY]: change }, title, changes });
 
   if (name === 'propose_delete_appointment') {
-    return save(list.filter(item => item.id !== old!.id), 'ลบนัด', appointmentRows(old!).filter(row => row.label !== 'เตือนใน LINE'));
+    return save(list.filter(item => item.id !== old!.id), 'ลบนัด', appointmentRows(old!).filter(row => row.label !== 'เตือนใน LINE'), { op: 'delete', id: old!.id });
   }
 
   // New or edited: the fields asked for over what was there.
@@ -170,7 +170,7 @@ export async function executeAppointmentTool(name: string, args: Record<string, 
     const row = changes.find(change => change.label === 'เวลา');
     if (row) row.value = `${UNTIMED_START} น. (ไม่ได้ระบุเวลา ตั้งให้ก่อน)`;
   }
-  const outcome = await save(upsertAppointment(list, next, today), old ? 'แก้ไขนัด' : 'เพิ่มนัด 1 นัด', changes);
+  const outcome = await save(upsertAppointment(list, next, today), old ? 'แก้ไขนัด' : 'เพิ่มนัด 1 นัด', changes, { op: 'upsert', id: next.id });
   // What LINE's reminder card shows once it is saved at once (service.ts, lineAppointmentCard.ts).
   if (outcome.card?.kind === 'confirm') {
     const info: AppointmentCardInfo = { id: next.id, title: next.title, date: next.date, start: next.start ?? null,

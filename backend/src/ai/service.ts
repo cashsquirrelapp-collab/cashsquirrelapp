@@ -1,6 +1,6 @@
 import { AI_BRAIN, type BrainTier } from '../../../shared/aiBrain.js';
 import { isPersonalLending, PERSONAL_LENDING_REPLY } from './personalLending.js';
-import { APPOINTMENT_CARD_TITLE } from '../../../shared/appointments.js';
+import { APPOINTMENT_CARD_TITLE, APPOINTMENT_CHANGE_KEY, appointmentsOf, upsertAppointment, type AppointmentChange } from '../../../shared/appointments.js';
 import type { DeleteRowsResult, SheetWriteResult } from '../services/sheetWrite.js';
 import { deletedRowFromCard, type DeletedRecordRow } from '../../../shared/sheetRow.js';
 import { randomUUID } from 'node:crypto';
@@ -994,6 +994,29 @@ const JOB_REMINDER_ROWS = new Set(['งาน', 'ลูกค้า', 'วัน
 const isReminderOnlyEdit = (card: Extract<AssistantCard, { kind: 'confirm' }>, kind: Proposal['kind'] | undefined) =>
   kind === 'edit_job' && card.changes.some(row => row.label === 'เตือนใน LINE') && card.changes.every(row => JOB_REMINDER_ROWS.has(row.label));
 
+/** Which appointment a card changes (appointmentTools.ts), or null for every other card. */
+function appointmentChangeOf(proposal: Proposal): AppointmentChange | null {
+  const change = proposal.kind === 'edit_settings' ? proposal.record?.[APPOINTMENT_CHANGE_KEY] as AppointmentChange | undefined : undefined;
+  return change && (change.op === 'upsert' || change.op === 'delete') && typeof change.id === 'string' ? change : null;
+}
+
+/** An appointment card whose calendar changed after it was prepared (another card of the same message was saved first):
+ *  its one appointment put on the calendar as it is now, the rest of the settings untouched. */
+async function rebasedAppointmentChanges(db: AssistantDb, userId: string, proposal: Proposal, change: AppointmentChange) {
+  const { user, versions, absentRecords } = await db.loadAccount(userId);
+  if (user.user_id !== userId) return null;
+  const settings = (user.settings && typeof user.settings === 'object' ? user.settings : {}) as Record<string, unknown>;
+  const now = appointmentsOf(settings);
+  let list = now.filter(item => item.id !== change.id);
+  if (change.op === 'upsert') {
+    const item = appointmentsOf(proposal.record).find(entry => entry.id === change.id);
+    if (!item) return null;
+    list = upsertAppointment(now, item, new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10));
+  }
+  const record = { ...settings, appointments: list };
+  return proposalChanges({ ...proposal, record }, proposalBaseVersion({ ...proposal, record }, versions, absentRecords));
+}
+
 /** `sheet: false`: the sheet row is not written here; the result hands back what to write (`sheetLater`), so many pasted
  *  records go into the sheet in one go afterwards (entrySave.ts) instead of one slow write each. */
 export async function confirmProposal(db: AssistantDb, userId: string, proposalId: string, options: { channel?: 'app' | 'line'; sheet?: boolean } = {}): Promise<ConfirmResult> {
@@ -1003,9 +1026,12 @@ export async function confirmProposal(db: AssistantDb, userId: string, proposalI
   if (isDeleteAll(proposal)) return applyDeleteAll(db, userId, proposal);
   // A new document is saved with its client link (owner, 2026-12-09: "ส่งเป็นลิงก์ให้กับ user เลย"), handed back below.
   const clientLink = proposal.kind === 'add_document' && proposal.record ? documentLinkRecord(proposal.record as unknown as Invoice) : null;
+  // An appointment card's marker is never saved with the settings.
+  const appointmentChange = appointmentChangeOf(proposal);
+  const saving = appointmentChange ? { ...proposal, record: Object.fromEntries(Object.entries(proposal.record ?? {}).filter(([key]) => key !== APPOINTMENT_CHANGE_KEY)) } : proposal;
   let changes;
   try {
-    changes = proposalChanges(clientLink ? { ...proposal, record: { ...proposal.record, approvalLink: clientLink } } : proposal, proposal.baseVersion);
+    changes = proposalChanges(clientLink ? { ...saving, record: { ...saving.record, approvalLink: clientLink } } : saving, proposal.baseVersion);
   } catch {
     await db.finishProposal(userId, proposalId, 'stale');
     throw new HttpError(409, 'ข้อมูลที่เตรียมไว้ไม่ผ่านการตรวจของแอป กรุณาขอให้เลขาเตรียมใหม่', 'ai_proposal_invalid');
@@ -1014,7 +1040,13 @@ export async function confirmProposal(db: AssistantDb, userId: string, proposalI
   // the row was when it was prepared (tools.ts, recordActions.ts).
   const sheetRow = proposal.kind === 'delete_job' || proposal.kind === 'delete_expense' ? deletedRowFromCard(proposal.record) : null;
   let applied: boolean;
-  try { applied = await db.applyChanges(userId, changes); }
+  try {
+    applied = await db.applyChanges(userId, changes);
+    if (!applied && appointmentChange) {
+      const again = await rebasedAppointmentChanges(db, userId, saving, appointmentChange);
+      if (again) applied = await db.applyChanges(userId, again);
+    }
+  }
   catch (error) {
     // Not applied: the user may press confirm again.
     await db.finishProposal(userId, proposalId, 'pending').catch(() => undefined);
