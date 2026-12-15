@@ -41,6 +41,7 @@ function appointmentBubble(info: AppointmentCardInfo): Record<string, unknown> {
     ? `เตือน ${info.remindAt === info.date ? '' : `${shortDay(info.remindAt!)} `}${info.remindTime} น.` : null;
   const notes = [
     info.edited ? { text: 'เปลี่ยนเวลาแล้ว', color: CAPSULE.soft } : null,
+    info.repeat ? { text: `เตือนซ้ำ ${info.repeat}`, color: CAPSULE.warn } : null,
     info.noReminder ? { text: `ยังไม่ได้ตั้งเตือน: ${info.noReminder}`, color: CAPSULE.warn } : null,
     info.timeSetForYou ? { text: `ไม่ได้ระบุเวลา เลยตั้ง ${UNTIMED_START} น. ไว้ก่อน`, color: CAPSULE.soft } : null,
     when ? { text: when, color: CAPSULE.soft } : null,
@@ -84,6 +85,7 @@ function rowNotes(info: AppointmentCardInfo): { text: string; color: string }[] 
   const when = reminded && (info.remindAt !== info.date || info.remindTime !== info.start)
     ? `เตือน ${info.remindAt === info.date ? '' : `${shortDay(info.remindAt!)} `}${info.remindTime} น.` : null;
   return [
+    info.repeat ? { text: `เตือนซ้ำ ${info.repeat}`, color: CAPSULE.warn } : null,
     info.noReminder ? { text: `ยังไม่ได้ตั้งเตือน: ${info.noReminder}`, color: CAPSULE.warn } : null,
     info.timeSetForYou ? { text: `ไม่ได้ระบุเวลา เลยตั้ง ${UNTIMED_START} น. ไว้ก่อน`, color: CAPSULE.soft } : null,
     when ? { text: when, color: CAPSULE.soft } : null,
@@ -144,7 +146,7 @@ export function appointmentSetMessage(saved: AppointmentCardInfo[]): LineMessage
   const list = saved.slice(0, 10);
   const first = list[0]!;
   const alt = list.length === 1
-    ? `${first.edited ? 'เปลี่ยนเวลาแล้ว' : first.remindAt && first.remindTime ? 'ตั้งเตือนแล้ว' : 'ลงตารางงานแล้ว'}: ${first.title} ${thaiDay(first.date)}${first.start ? ` ${first.start} น.` : ''}`
+    ? `${first.edited ? 'เปลี่ยนเวลาแล้ว' : first.remindAt && first.remindTime ? 'ตั้งเตือนแล้ว' : 'ลงตารางงานแล้ว'}: ${first.title} ${thaiDay(first.date)}${first.start ? ` ${first.start} น.` : ''}${first.repeat ? ` ${first.repeat}` : ''}`
     : `ตั้งเตือนแล้ว ${list.length} รายการ`;
   return { type: 'flex', altText: alt.slice(0, 400),
     contents: list.length === 1 ? appointmentBubble(first) : appointmentListBubble(list) } as LineMessage;

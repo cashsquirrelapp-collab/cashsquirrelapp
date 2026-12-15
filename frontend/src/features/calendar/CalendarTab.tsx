@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { AppSettings, Expense, Job } from '../../../../shared/types';
 import { dateLocale, formatCurrency } from '../../utils';
 import { CalendarDays, ChevronLeft, ChevronRight, List, MapPin, Plus } from 'lucide-react';
-import { appointmentsOf, appointmentTimeShort, moveAppointment, remindChoiceWords, type Appointment } from '../../../../shared/appointments';
+import { appointmentDays, appointmentsOf, appointmentTimeShort, moveAppointment, remindChoiceWords, repeatWords, type Appointment } from '../../../../shared/appointments';
 import { AppointmentDialog } from './AppointmentDialog';
 import { CalendarJobPeek } from './CalendarJobPeek';
 import { canMoveJobEvent, jobMoveFor } from './calendarMoves';
@@ -159,11 +159,18 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
   const eventsByDay = useMemo(() => buildCalendarEvents(jobs, todayKey), [jobs, todayKey]);
   // นัดหมาย (owner, 2026-12-12): the person's own appointments beside the jobs, all-day ones first, then by time.
   const appointments = useMemo(() => appointmentsOf(settings), [settings]);
+  // One that repeats (owner, 2026-12-15) shows on each of its days around the month on screen and the weeks from today.
+  const viewMonth = toDateKey(new Date(viewDate.getFullYear(), viewDate.getMonth(), 1));
   const appointmentsByDay = useMemo(() => {
+    const shift = (key: string, days: number) => toDateKey(new Date(fromDateKey(key).getTime() + days * 86_400_000));
+    const from = shift(viewMonth < todayKey ? viewMonth : todayKey, -14);
+    const to = shift(viewMonth > todayKey ? viewMonth : todayKey, 75);
     const map = new Map<string, Appointment[]>();
-    for (const item of [...appointments].sort((a, b) => (a.start ?? '').localeCompare(b.start ?? ''))) map.set(item.date, [...(map.get(item.date) ?? []), item]);
+    for (const item of [...appointments].sort((a, b) => (a.start ?? '').localeCompare(b.start ?? ''))) {
+      for (const key of item.repeat ? appointmentDays(item, from, to) : [item.date]) map.set(key, [...(map.get(key) ?? []), item]);
+    }
     return map;
-  }, [appointments]);
+  }, [appointments, viewMonth, todayKey]);
   const canAppoint = Boolean(onChangeAppointments);
   const [dialog, setDialog] = useState<{ appointment: Appointment | null; date: string } | null>(null);
   // A job opened as a page on computers (owner, 2026-12-12: "กดเข้าไปดูเนื้อหางาน ... ดูบรีฟได้ข้างใน").
@@ -202,7 +209,8 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
     if (!what) return;
     if (what.type === 'appointment') {
       const item = appointments.find(other => other.id === what.id);
-      if (!item || item.date === date) return;
+      // One that repeats is changed from its page, not moved one day.
+      if (!item || item.date === date || item.repeat) return;
       const moved = moveAppointment(item, date);
       onChangeAppointments?.(list => list.map(other => other.id === item.id ? moved : other), {
         title: tr("ย้ายนัดแล้ว"), message: tr("{0} ไปวันที่ {1}", item.title, dayWords(date)),
@@ -329,7 +337,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       return [
         ...[...list.filter(item => item.start), ...list.filter(item => !item.start)].map(item => ({
           key: item.id, tone: 'appointment' as Tone, time: item.start || null, title: item.title,
-          sub: [item.place, item.remindBefore === null || item.remindBefore === undefined ? '' : tr("เตือนใน LINE {0}", tr(remindChoiceWords(item.remindBefore)))].filter(Boolean).join(' · '),
+          sub: [item.place, item.repeat ? tr(repeatWords(item.repeat)) : '', item.remindBefore === null || item.remindBefore === undefined ? '' : tr("เตือนใน LINE {0}", tr(remindChoiceWords(item.remindBefore)))].filter(Boolean).join(' · '),
           amount: null, open: () => setDialog({ appointment: item, date: item.date }),
         })),
         ...eventsOn(key).map(event => {
@@ -638,11 +646,11 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
                 </div>
                 <div className="flex min-w-0 flex-col gap-1">
                   {shownAppointments.map(item => (
-                    <button key={item.id} type="button" draggable data-testid="calendar-appointment"
+                    <button key={item.id} type="button" draggable={!item.repeat} data-testid="calendar-appointment"
                       onDragStart={event => { dragged.current = { type: 'appointment', id: item.id }; event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', item.title); }}
                       onDragEnd={() => { dragged.current = null; setDropOn(null); }}
                       onClick={event => { event.stopPropagation(); setDialog({ appointment: item, date: item.date }); }}
-                      title={`${item.title}${item.place ? ` · ${item.place}` : ''}`}
+                      title={`${item.title}${item.place ? ` · ${item.place}` : ''}${item.repeat ? ` · ${tr(repeatWords(item.repeat))}` : ''}`}
                       className="flex w-full min-w-0 items-center gap-1.5 rounded-[8px] border border-brand-border bg-brand-white px-1.5 py-1 text-left text-[12px] leading-[1.45] text-brand-text shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-shadow hover:shadow-md cursor-grab active:cursor-grabbing dark:bg-neutral-900">
                       <span className="shrink-0 tabular-nums text-[11px] text-brand-muted">{item.start ?? tr("ทั้งวัน")}</span>
                       <span className="min-w-0 truncate font-medium">{item.title}</span>

@@ -12,6 +12,7 @@ import { useMobileLayout } from '../mobile/useMobileLayout';
 import { WHT_PRESET_RATES, isEWhtJob, isValidWhtRate, whtAmountFor, roundMoney } from '../../../../shared/wht';
 import { CREDIT_TERM_PRESETS } from '../../../../shared/creditTerms';
 import { reminderKindOf, timedReminderCount, type ReminderKind } from '../../../../shared/jobReminders';
+import { appointmentsOf, remindersInMonth } from '../../../../shared/appointments';
 import JobReminderField, { reminderError, type ReminderAccess } from './JobReminderField';
 
 import { SheetRowLine } from '../labs/SheetSource';
@@ -525,7 +526,9 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
   const shownKind: ReminderKind = remindKind || reminderKindOf({ isPosted, pending: payment === 'paid' ? 0 : 1 });
   const remindChanged = remindDate !== savedRemind.current.date || remindTime !== savedRemind.current.time
     || remindKind !== savedRemind.current.kind || (remindKind === 'other' && remindNote.trim() !== savedRemind.current.note);
-  const remindUsed = timedReminderCount([...jobs, ...(reminderAccess?.others ?? [])], (remindDate || todayStr()).slice(0, 7), job?.id);
+  const remindMonth = (remindDate || todayStr()).slice(0, 7);
+  // Each time of an appointment that repeats counts (owner, 2026-12-15).
+  const remindUsed = timedReminderCount([...jobs, ...remindersInMonth(appointmentsOf({ appointments: reminderAccess?.others }), remindMonth)], remindMonth, job?.id);
   const reminderBlock = reminderAccess ? (
     <JobReminderField
       date={remindDate}

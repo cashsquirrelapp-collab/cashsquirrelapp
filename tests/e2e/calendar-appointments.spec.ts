@@ -195,3 +195,36 @@ test('phone: ตารางงาน shows the appointment in its day, in เ�
  await page.locator('#sched-2026-12-15 .ksm-sched-row.is-appointment').click();
  await expect(page.getByTestId('appointment-dialog').locator('#apt-title')).toHaveValue('ประชุมลูกค้าแบรนด์เอ');
 });
+
+// เตือนซ้ำ (owner, 2026-12-15: "สอนพิเศษทุกวันเสาร์อาทิตย์ ... ตั้งซ้ำ"): days picked in the form; it shows on each of them.
+test('computer: an appointment that repeats every Saturday and Sunday shows on each of its days and is not dragged',async({page})=>{
+ // A Free account: the form says each time counts.
+ const saved=await open(page,1365,900,[meeting],[],true);
+ const day=page.locator('[data-day="2026-12-19"]');
+ await day.hover();
+ await day.getByRole('button',{name:/^เพิ่มรายการวันที่/}).click();
+ const dialog=page.getByTestId('appointment-dialog');
+ await dialog.locator('#apt-title').fill('สอนพิเศษน้องมิว');
+ await dialog.locator('#apt-start').fill('10:00');
+ await dialog.getByTestId('repeat-day-6').click();
+ await dialog.getByTestId('repeat-day-0').click();
+ await expect(dialog).toContainText('ทุกวันเสาร์ อาทิตย์');
+ await expect(dialog).toContainText('นัดซ้ำนับทุกครั้งที่เตือน');
+ expect(await textOverlapIssues(page)).toEqual([]);
+ await dialog.getByRole('button',{name:'บันทึกนัด'}).click();
+ await expect(page.getByTestId('appointment-dialog')).toHaveCount(0);
+ for(const key of ['2026-12-19','2026-12-20','2026-12-26','2026-12-27']) await expect(page.locator(`[data-day="${key}"]`).getByTestId('calendar-appointment')).toContainText('สอนพิเศษน้องมิว');
+ await expect(page.locator('[data-day="2026-12-21"]').getByTestId('calendar-appointment').filter({hasText:'สอนพิเศษ'})).toHaveCount(0);
+ await expect.poll(()=>lastSettings(saved)?.appointments?.find((a:any)=>a.title==='สอนพิเศษน้องมิว')).toMatchObject({date:'2026-12-19',start:'10:00',remindBefore:0,repeat:{days:[0,6],until:null}});
+ await expect(page.locator('[data-day="2026-12-26"]').getByTestId('calendar-appointment').filter({hasText:'สอนพิเศษ'})).toHaveAttribute('draggable','false');
+});
+
+test('phone: the repeat days fit the form without overlapping',async({page})=>{
+ await open(page,390,844);
+ await page.getByRole('button',{name:/เพิ่มนัด|เพิ่มรายการ/}).first().click();
+ const dialog=page.getByTestId('appointment-dialog');
+ await expect(dialog.getByTestId('repeat-day-6')).toBeVisible();
+ await dialog.getByTestId('repeat-day-1').click();
+ await expect(dialog).toContainText('ทุกวันจันทร์');
+ expect(await textOverlapIssues(page)).toEqual([]);
+});

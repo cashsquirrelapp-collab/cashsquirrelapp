@@ -15,7 +15,7 @@ import { LINE_PLAN_CARD_FOLDER, LINE_PLAN_CARD_IMAGES } from './linePlanCardImag
 // (at most once a week), when someone types แพ็กเกจ / สมัคร Pro / อัปเกรด or presses it in เมนูเพิ่มเติม, and at most once a
 // week under an answer. Only ever in a reply to the person's own message: never pushed (no LINE quota).
 
-export type UpgradeReason = 'out' | 'low' | 'menu' | 'weekly';
+export type UpgradeReason = 'out' | 'low' | 'menu' | 'weekly' | 'reminders';
 /** The card under an answer (low tokens or the weekly one) comes at most this often per account. */
 export const UPGRADE_EVERY_MS = 7 * 86_400_000;
 
@@ -24,6 +24,7 @@ const ALT: Record<UpgradeReason, string> = {
   low: 'ใกล้ใช้เลขาครบสิทธิ์ของเดือนนี้',
   menu: 'แพ็กเกจ Free Plus และ Pro',
   weekly: 'ใช้เลขาได้มากขึ้นกับ Plus และ Pro',
+  reminders: 'เดือนนี้เตือนใน LINE ครบโควต้าแล้ว',
 };
 
 const baht = (value: number) => `฿${value.toLocaleString('en-US')}`;

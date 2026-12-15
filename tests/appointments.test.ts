@@ -203,7 +203,9 @@ test('a Free account past its five a month (jobs and appointments together) gets
   const { d, sent } = deps([{ userId: 'u1', appointment: meeting }], new Map([['u1', [...earlier, { id: meeting.id, remindAt: meeting.remindAt, remindTime: meeting.remindTime }]]]));
   const result = await sendJobReminders(d);
   assert.equal(result.sent, 0);
-  assert.equal(sent.length, 0);
+  // Not reminded; LINE says so once with the plans (owner, 2026-12-15; appointments-repeat.test.ts).
+  assert.equal(sent.length, 1);
+  assert.equal(result.limitNotes, 1);
 });
 
 test('calendar moves: a planned delivery drags its due day along; money received and delivered work stay', () => {

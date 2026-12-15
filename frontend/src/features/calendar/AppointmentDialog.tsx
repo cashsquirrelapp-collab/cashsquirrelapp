@@ -1,8 +1,8 @@
 import React from 'react';
-import { AlignLeft, BellRing, CalendarDays, Clock, MapPin, Trash2 } from 'lucide-react';
+import { AlignLeft, BellRing, CalendarDays, Clock, MapPin, Repeat, Trash2 } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 import { uiPrimaryButton, uiSecondaryButton } from '../../components/ui/uiStyles';
-import { APPOINTMENT_BRIEF_MAX, APPOINTMENT_TEXT_MAX, APPOINTMENT_TITLE_MAX, REMIND_BEFORE_CHOICES, cleanAppointment, remindChoiceWords, type Appointment } from '../../../../shared/appointments';
+import { APPOINTMENT_BRIEF_MAX, APPOINTMENT_TEXT_MAX, APPOINTMENT_TITLE_MAX, REMIND_BEFORE_CHOICES, cleanAppointment, remindChoiceWords, remindersInMonth, repeatWords, type Appointment } from '../../../../shared/appointments';
 import { TIMED_REMINDER_LIMITS, remindersLeft, timedReminderCount } from '../../../../shared/jobReminders';
 import type { Job } from '../../../../shared/types';
 import type { ReminderAccess } from '../jobs/JobReminderField';
@@ -17,6 +17,9 @@ import { tr } from '../../i18n/tr';
 
 const bangkokNow = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 16).replace('T', ' ');
 const ALL_DAY_REMIND_CHOICES = [0, 1440];
+/** The week as Thai calendars show it, Monday first (Date.getUTCDay numbers). */
+const WEEK = [{ day: 1, label: 'จ.' }, { day: 2, label: 'อ.' }, { day: 3, label: 'พ.' }, { day: 4, label: 'พฤ.' }, { day: 5, label: 'ศ.' }, { day: 6, label: 'ส.' }, { day: 0, label: 'อา.' }];
+const nextDay = (key: string) => new Date(Date.parse(`${key}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 const field = (error?: boolean) =>
   `h-10 w-full rounded-[10px] border bg-brand-white px-3 text-sm text-brand-text placeholder:text-brand-muted outline-none transition-colors focus:border-[#E65F2B] dark:bg-neutral-950 ${error ? 'border-[#E95454]' : 'border-brand-border'}`;
 const chip = (active: boolean) => `h-8 rounded-full border px-3 text-xs transition-colors ${active
@@ -48,6 +51,8 @@ export function AppointmentDialog({ open, appointment, date, appointments, jobs,
   const [place, setPlace] = React.useState('');
   const [note, setNote] = React.useState('');
   const [remind, setRemind] = React.useState<number>(0);
+  // เตือนซ้ำ (owner, 2026-12-15): the weekdays it comes again; none means once.
+  const [repeatDays, setRepeatDays] = React.useState<number[]>([]);
   const [error, setError] = React.useState<{ field: 'title' | 'start' | 'remind'; text: string } | null>(null);
 
   React.useEffect(() => {
@@ -61,16 +66,21 @@ export function AppointmentDialog({ open, appointment, date, appointments, jobs,
     // Set a time and it is reminded (owner, 2026-12-12: "ถ้าตั้งไปแล้วต้องเตือน ... ไม่จำเป็นต้องมีไม่เตือน"): at the time unless
     // another choice is picked; there is no ไม่เตือน.
     setRemind(appointment?.remindBefore ?? 0);
+    setRepeatDays(appointment?.repeat?.days ?? []);
     setError(null);
   }, [open, appointment, date]);
 
-  const draft = cleanAppointment({ ...(appointment ?? {}), title: title || '-', date: day, start: allDay ? null : start || null, end: null, remindBefore: remind ?? 30 });
+  const repeat = repeatDays.length ? { days: repeatDays, until: appointment?.repeat?.until ?? null } : null;
+  const draft = cleanAppointment({ ...(appointment ?? {}), title: title || '-', date: day, start: allDay ? null : start || null, end: null, remindBefore: remind ?? 30, repeat });
   const month = (draft?.remindAt ?? day).slice(0, 7);
-  const used = timedReminderCount([...jobs, ...appointments], month, appointment?.id);
+  // Each time of one that repeats counts in the month (owner, 2026-12-15: "นับตามโควต้าเลย").
+  const used = timedReminderCount([...jobs, ...remindersInMonth(appointments, month)], month, appointment?.id);
   const limit = reminderAccess ? TIMED_REMINDER_LIMITS[reminderAccess.tier] : null;
   // The month's reminders are used up, and this appointment does not already hold one of them.
   const holdsOne = Boolean(appointment?.remindAt && appointment.remindTime && appointment.remindAt.slice(0, 7) === month);
-  const full = limit !== null && used >= limit && !holdsOne;
+  // One that repeats keeps its reminder: past the month's count its times wait for the next month, and LINE suggests the plans.
+  const full = limit !== null && used >= limit && !holdsOne && !repeat;
+  const repeatTimes = repeat && draft ? remindersInMonth([draft], month).length : 0;
   // An all-day appointment has no start to count back from (owner, 2026-12-12: "มันจะแจ้งเตือนกี่โมง"): it offers 08:00 on the
   // day or 08:00 the day before, nothing in minutes.
   const choices = allDay ? ALL_DAY_REMIND_CHOICES : REMIND_BEFORE_CHOICES;
@@ -79,8 +89,14 @@ export function AppointmentDialog({ open, appointment, date, appointments, jobs,
   const save = () => {
     if (!title.trim()) { setError({ field: 'title', text: tr("ใส่ชื่อนัด") }); return; }
     if (!allDay && !start) { setError({ field: 'start', text: tr("ใส่เวลานัด หรือเลือกทั้งวัน") }); return; }
-    const next = cleanAppointment({ ...(appointment ?? {}), title, date: day, start: allDay ? null : start, end: null, place, note, remindBefore: remindNow });
+    let next = cleanAppointment({ ...(appointment ?? {}), title, date: day, start: allDay ? null : start, end: null, place, note, remindBefore: remindNow, repeat });
     if (!next) { setError({ field: 'title', text: tr("ใส่ชื่อนัดและวันที่") }); return; }
+    if (next.repeat) {
+      // It starts at its next time still to come; the times after a reminder that has gone by are still reminded.
+      for (let tries = 0; next && `${next.date} ${next.start || '23:59'}` <= bangkokNow() && tries < 8; tries += 1) next = cleanAppointment({ ...next, date: nextDay(next.date) });
+      if (!next) { setError({ field: 'title', text: tr("ใส่ชื่อนัดและวันที่") }); return; }
+      onSave(next); return;
+    }
     const changed = !appointment || next.remindAt !== appointment.remindAt || next.remindTime !== appointment.remindTime;
     if (next.remindAt && next.remindTime && changed && `${next.remindAt} ${next.remindTime}` <= bangkokNow()) {
       // The appointment's own time is past too (one written down afterwards): kept without a reminder. Otherwise the choice is
@@ -126,6 +142,21 @@ export function AppointmentDialog({ open, appointment, date, appointments, jobs,
               )}
             </div>
           </PeekRow>
+          <PeekRow icon={Repeat} label={tr("ซ้ำ")}>
+            <div className="space-y-1.5 pt-1">
+              <div role="group" aria-label={tr("ซ้ำทุกสัปดาห์")} className="flex flex-wrap gap-1.5">
+                {WEEK.map(({ day: weekday, label }) => {
+                  const on = repeatDays.includes(weekday);
+                  return (
+                    <button key={weekday} type="button" aria-pressed={on} data-testid={`repeat-day-${weekday}`}
+                      onClick={() => setRepeatDays(days => (on ? days.filter(item => item !== weekday) : [...days, weekday]))}
+                      className={`${chip(on)} w-10 px-0`}>{tr(label)}</button>
+                  );
+                })}
+              </div>
+              <p className="text-xs leading-5 text-brand-muted">{repeat ? tr(repeatWords(repeat)) : tr("ไม่ซ้ำ เลือกวันถ้านัดนี้มีทุกสัปดาห์")}</p>
+            </div>
+          </PeekRow>
           <PeekRow icon={MapPin} label={tr("สถานที่")} htmlFor="apt-place">
             <input id="apt-place" value={place} maxLength={APPOINTMENT_TEXT_MAX} onChange={e => setPlace(e.target.value)} placeholder={tr("เช่น ออฟฟิศลูกค้า หรือ Zoom")} className={field()} />
           </PeekRow>
@@ -145,7 +176,8 @@ export function AppointmentDialog({ open, appointment, date, appointments, jobs,
                 ) : (
                   <p className="text-xs leading-5 text-brand-muted">
                     {allDay ? tr("นัดทั้งวันไม่มีเวลาเริ่ม เลขาจะส่งข้อความเตือนตอน 08:00 น.") : tr("เลขาส่งข้อความเตือนก่อนถึงเวลานัด")}
-                    {left !== null && <> · {tr("เหลือโควต้าเตือน {0} จาก {1} ครั้ง", left, limit ?? 0)}</>}
+                    {left !== null && !repeat && <> · {tr("เหลือโควต้าเตือน {0} จาก {1} ครั้ง", left, limit ?? 0)}</>}
+                    {limit !== null && repeat && <> · {tr("นัดซ้ำนับทุกครั้งที่เตือน เดือนนี้นัดนี้เตือน {0} ครั้ง เหลือโควต้า {1} จาก {2} ครั้ง", repeatTimes, Math.max(0, limit - used), limit)}</>}
                   </p>
                 )}
                 {remindNow !== null && !reminderAccess.lineLinked && (

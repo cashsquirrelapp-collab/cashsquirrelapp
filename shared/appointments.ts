@@ -26,9 +26,15 @@ export interface Appointment {
   /** The reminder's moment, worked out from the above (appointmentReminderMoment). */
   remindAt?: string | null;
   remindTime?: string | null;
+  /** Comes again every week on these days (owner, 2026-12-15: "สอนพิเศษทุกวันเสาร์อาทิตย์ ... ตั้งซ้ำ"); `date` is the first
+   *  time, and remindAt/remindTime are that first time's reminder. Absent or null: once. */
+  repeat?: AppointmentRepeat | null;
   createdAt?: string;
   updatedAt?: string;
 }
+
+/** Weekly days, 0 Sunday to 6 Saturday (as Date.getUTCDay), and the last day it may come (absent: no end). */
+export interface AppointmentRepeat { days: number[]; until?: string | null }
 
 export const APPOINTMENT_TITLE_MAX = 120;
 export const APPOINTMENT_TEXT_MAX = 300;
@@ -102,6 +108,14 @@ export function cleanAppointment(input: Partial<Appointment> & Record<string, un
     createdAt: typeof input.createdAt === 'string' ? input.createdAt : now.toISOString(),
     updatedAt: now.toISOString(),
   };
+  const repeat = cleanRepeat(input.repeat);
+  if (repeat) {
+    // The first time is the first of its days on or after the day given.
+    const first = nextRepeatDay(repeat, appointment.date);
+    if (!first) return null;
+    appointment.date = first;
+    appointment.repeat = repeat;
+  }
   const moment = appointmentReminderMoment(appointment);
   appointment.remindAt = moment?.remindAt ?? null;
   appointment.remindTime = moment?.remindTime ?? null;
@@ -121,7 +135,92 @@ const order = (a: Appointment, b: Appointment) => `${a.date} ${a.start || '00:00
 /** The list to save: in order, past ones older than APPOINTMENT_PAST_DAYS dropped, at most APPOINTMENTS_MAX kept. */
 export function tidyAppointments(list: readonly Appointment[], today: string): Appointment[] {
   const cutoff = new Date(Date.parse(`${today}T00:00:00Z`) - APPOINTMENT_PAST_DAYS * 86_400_000).toISOString().slice(0, 10);
-  return [...list].filter(item => item.date >= cutoff).sort(order).slice(-APPOINTMENTS_MAX);
+  // One that repeats stays while it still comes (or came within the same days).
+  const last = (item: Appointment) => (item.repeat ? item.repeat.until ?? '9999-12-31' : item.date);
+  return [...list].filter(item => last(item) >= cutoff).sort(order).slice(-APPOINTMENTS_MAX);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// เตือนซ้ำ (owner, 2026-12-15: "ลูกค้ามีสอนพิเศษทุกวันเสาร์อาทิตย์ ... ต้องตั้งให้เขาได้ ตั้งซ้ำ"): one appointment with its weekly
+// days. Every time it comes is reminded and counts in the month's reminders like any other (owner: "นับตามโควต้าเลย ได้ห้าครั้ง
+// ก็คือจะตัด แล้วก็จะแนะนำการ์ดเติมโปร").
+
+const WEEKDAY_WORDS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'] as const;
+/** The weekday names เลขา's tool takes, in Date.getUTCDay order. */
+export const REPEAT_DAY_NAMES = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
+/** How far ahead the times of one that repeats are worked out at most. */
+const REPEAT_SCAN_DAYS = 400;
+const weekdayOf = (key: string) => new Date(`${key}T00:00:00Z`).getUTCDay();
+const plusDays = (key: string, days: number) => new Date(Date.parse(`${key}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+/** A repeat as it is saved: its days in order without doubles, an end on a real day; null when it has no day. */
+export function cleanRepeat(input: unknown): AppointmentRepeat | null {
+  if (!input || typeof input !== 'object') return null;
+  const raw = (input as { days?: unknown }).days;
+  const days = Array.isArray(raw) ? [...new Set(raw.filter((day): day is number => Number.isInteger(day) && day >= 0 && day <= 6))].sort((a, b) => a - b) : [];
+  if (!days.length) return null;
+  const until = (input as { until?: unknown }).until;
+  return { days, until: validDate(until) ? until : null };
+}
+
+/** The first of the repeat's days on or after `from` (and not after its end), or null. */
+function nextRepeatDay(repeat: AppointmentRepeat, from: string): string | null {
+  for (let i = 0; i < 7; i += 1) {
+    const key = plusDays(from, i);
+    if (repeat.until && key > repeat.until) return null;
+    if (repeat.days.includes(weekdayOf(key))) return key;
+  }
+  return null;
+}
+
+/** "ทุกวัน", "ทุกวันจันทร์–ศุกร์", "ทุกวันเสาร์ อาทิตย์", "ทุกวันพุธ": the repeat in words (with "ถึง …" when it ends). */
+export function repeatWords(repeat: AppointmentRepeat | null | undefined, untilWords?: (day: string) => string): string {
+  if (!repeat?.days.length) return 'ไม่ซ้ำ';
+  const key = repeat.days.join(',');
+  // Saturday and Sunday read as the weekend people say, Saturday first.
+  const names = key === '0,1,2,3,4,5,6' ? 'ทุกวัน' : key === '1,2,3,4,5' ? 'ทุกวันจันทร์–ศุกร์'
+    : `ทุกวัน${[...repeat.days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(day => WEEKDAY_WORDS[day]).join(' ')}`;
+  return repeat.until ? `${names} ถึง ${untilWords ? untilWords(repeat.until) : repeat.until}` : names;
+}
+
+/** Whether it comes on this day. */
+export function occursOn(a: Appointment, day: string): boolean {
+  if (!a.repeat) return a.date === day;
+  return day >= a.date && (!a.repeat.until || day <= a.repeat.until) && a.repeat.days.includes(weekdayOf(day));
+}
+
+/** The days it comes from `from` to `to` (both included). */
+export function appointmentDays(a: Appointment, from: string, to: string): string[] {
+  if (!a.repeat) return a.date >= from && a.date <= to ? [a.date] : [];
+  const out: string[] = [];
+  const start = a.date > from ? a.date : from;
+  for (let key = start, i = 0; key <= to && i < REPEAT_SCAN_DAYS; key = plusDays(key, 1), i += 1) if (occursOn(a, key)) out.push(key);
+  return out;
+}
+
+/** One time it comes, as an appointment of its own: that day, its reminder worked out, the id `apt-…@YYYY-MM-DD`. */
+export function appointmentTime(a: Appointment, day: string): Appointment {
+  const moment = appointmentReminderMoment({ ...a, date: day });
+  return { ...a, id: `${a.id}@${day}`, date: day, repeat: null, remindAt: moment?.remindAt ?? null, remindTime: moment?.remindTime ?? null };
+}
+
+/** The reminders it sends on `day`: itself when it comes once, or each time whose reminder falls that day (a reminder may be up
+ *  to a week before the time). */
+export function remindersOnDay(a: Appointment, day: string): Appointment[] {
+  if (!a.repeat) return a.remindAt === day && a.remindTime ? [a] : [];
+  if (a.remindBefore === null || a.remindBefore === undefined) return [];
+  return appointmentDays(a, day, plusDays(day, 8)).map(key => appointmentTime(a, key)).filter(time => time.remindAt === day && time.remindTime);
+}
+
+/** The month's reminders (YYYY-MM) of these appointments, each time of one that repeats counted on its own. */
+export function remindersInMonth(list: readonly Appointment[], month: string): Appointment[] {
+  const from = `${month}-01`;
+  const to = plusDays(new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 1)).toISOString().slice(0, 10), -1);
+  return list.flatMap(a => {
+    if (!a.repeat) return a.remindTime && a.remindAt?.startsWith(month) ? [a] : [];
+    if (a.remindBefore === null || a.remindBefore === undefined) return [];
+    return appointmentDays(a, plusDays(from, -1), plusDays(to, 8)).map(key => appointmentTime(a, key)).filter(time => time.remindTime && time.remindAt?.startsWith(month));
+  });
 }
 
 /** The list with one appointment put in (a new one, or the same id replaced). */
@@ -183,7 +282,7 @@ const unpaid = (job: ScheduleJob) => job.paymentStatus !== 'paid' && job.status 
 
 /** The day's appointments and work, and the work to deliver in the `lookAhead` days after it. */
 export function daySchedule(date: string, jobs: readonly ScheduleJob[], appointments: readonly Appointment[], lookAhead = 3): DaySchedule {
-  const day = appointments.filter(item => item.date === date).sort(order)
+  const day = appointments.filter(item => occursOn(item, date)).sort(order)
     .map(item => ({ id: item.id, title: item.title, time: appointmentTimeShort(item), place: item.place || null }));
   const toDeliver = jobs.filter(job => job.isPosted !== true && typeof job.postDate === 'string');
   const deliveries = toDeliver.filter(job => job.postDate!.slice(0, 10) === date)

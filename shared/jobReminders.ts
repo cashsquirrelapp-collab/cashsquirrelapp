@@ -59,7 +59,8 @@ const timed = (job: TimedReminderJob, month: string) => Boolean(job.remindTime) 
 
 /** How many timed reminders the account has in this month (YYYY-MM), leaving one job out (the one being changed). */
 export function timedReminderCount(jobs: readonly TimedReminderJob[], month: string, exceptJobId?: string): number {
-  return jobs.filter(job => job.id !== exceptJobId && timed(job, month)).length;
+  // The times of an appointment that repeats are `apt-…@day`: leaving the appointment out leaves them all out.
+  return jobs.filter(job => job.id !== exceptJobId && !(exceptJobId && job.id.startsWith(`${exceptJobId}@`)) && timed(job, month)).length;
 }
 
 /** The timed reminders a month sends on a plan with a limit: the first ones by date and time, as many as it allows. */

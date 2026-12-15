@@ -5,7 +5,7 @@
 // appointment shares the job reminders' monthly count.
 
 import { spokenWeekdayDate } from '../../../shared/spokenWeekday.js';
-import { APPOINTMENT_CHANGE_KEY, type AppointmentChange, appointmentReminderLine, appointmentsOf, appointmentTimeShort, cleanAppointment, daySchedule, REMIND_BEFORE_CHOICES,
+import { APPOINTMENT_CHANGE_KEY, type AppointmentChange, REPEAT_DAY_NAMES, remindersInMonth, repeatWords, appointmentReminderLine, appointmentsOf, appointmentTimeShort, cleanAppointment, daySchedule, REMIND_BEFORE_CHOICES,
   remindChoiceWords, UNTIMED_START, upsertAppointment, type Appointment } from '../../../shared/appointments.js';
 import { REMIND_TIME_PATTERN, remindersLeft, TIMED_REMINDER_LIMITS, timedReminderCount } from '../../../shared/jobReminders.js';
 import { bangkokMinutes, clock } from '../../../shared/deliveryTime.js';
@@ -26,6 +26,8 @@ const FIELDS = {
   note: str('The brief or details inside the appointment (what to prepare, the client\'s brief), if the user gave any; up to 2000 characters'),
   remind_before_minutes: { type: 'integer', minimum: -1, maximum: 10080, description: 'LINE reminder this many minutes before the start (0 = at the start, 30, 60, 1440 = a day before). Every new appointment is reminded: leave out for a reminder at its time (08:00 on the day when all day); pass minutes only when the user says how long before ("เตือนก่อน 30 นาที"); -1 only when the user says not to remind' },
   job_id: str('The job it is about, if the user named one (job_id from search_jobs); optional'),
+  repeat_days: { type: 'array', items: { type: 'string', enum: [...REPEAT_DAY_NAMES] }, description: 'Only when the user said it comes again every week ("ทุกวันเสาร์อาทิตย์", "ทุกวันจันทร์", "ทุกวัน"): the weekdays it comes. date is then the first time (today or the next of those days). Leave out for once; on an edit, [] stops it repeating.' },
+  repeat_until: str('The last day YYYY-MM-DD it repeats, only if the user said (ถึงสิ้นเดือน, ถึงมีนา); optional'),
 };
 
 export const APPOINTMENT_READ_TOOLS: ToolSpec[] = [
@@ -62,7 +64,8 @@ const addDays = (key: string, days: number) => new Date(Date.parse(`${key}T00:00
 function appointmentRows(a: Appointment): { label: string; value: string }[] {
   return [
     { label: 'นัด', value: a.title },
-    { label: 'วัน', value: thaiDay(a.date) },
+    { label: a.repeat ? 'เริ่ม' : 'วัน', value: thaiDay(a.date) },
+    ...(a.repeat ? [{ label: 'ซ้ำ', value: repeatWords(a.repeat, thaiDay) }] : []),
     { label: 'เวลา', value: a.start ? `${appointmentTimeShort(a)} น.` : 'ทั้งวัน' },
     ...(a.place ? [{ label: 'สถานที่', value: a.place }] : []),
     ...(a.note ? [{ label: 'โน้ต', value: a.note }] : []),
@@ -130,13 +133,24 @@ export async function executeAppointmentTool(name: string, args: Record<string, 
   const timeSetForYou = !old && !(typeof args.start === 'string' && args.start);
   if (timeSetForYou) { merged.start = UNTIMED_START; merged.end = null; }
   if (typeof args.job_id === 'string') merged.jobId = args.job_id || null;
+  if (Array.isArray(args.repeat_days)) {
+    const days = args.repeat_days.map(name => (REPEAT_DAY_NAMES as readonly string[]).indexOf(String(name))).filter(day => day >= 0);
+    merged.repeat = days.length ? { days, until: typeof args.repeat_until === 'string' && args.repeat_until ? args.repeat_until : (old?.repeat?.until ?? null) } : null;
+  } else if (typeof args.repeat_until === 'string' && old?.repeat) merged.repeat = { ...old.repeat, until: args.repeat_until || null };
   if (typeof remind === 'number') merged.remindBefore = remind < 0 ? null : remind;
   // A new appointment is always reminded (owner, 2026-12-12: "ถ้าตั้งไปแล้วต้องเตือน ... ขอตั้งเตือนบางทีมันก็ไม่เตือน"): at its
   // time, or 08:00 when all day, unless the user said how long before or said not to.
   const defaulted = !old && typeof remind !== 'number';
   if (defaulted) merged.remindBefore = 0;
-  const next = cleanAppointment(merged as Partial<Appointment> & Record<string, unknown>, now);
+  let next = cleanAppointment(merged as Partial<Appointment> & Record<string, unknown>, now);
   if (!next) return fail('ต้องมีชื่อนัดและวันที่');
+  // One that repeats starts at its next time still to come (today's has gone by: next week's, or tomorrow's).
+  for (let tries = 0; next?.repeat && tries < 8; tries += 1) {
+    const at = `${next.date} ${next.start || '23:59'}`;
+    if (at > `${today} ${clock(bangkokMinutes(now))}`) break;
+    next = cleanAppointment({ ...next, date: new Date(Date.parse(`${next.date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10) }, now);
+  }
+  if (!next) return fail('วันที่นัดซ้ำสิ้นสุดไปแล้ว ระบุวันสิ้นสุดใหม่ หรือไม่ต้องระบุ');
   if (next.jobId && !(user.jobs || []).some(job => job.id === next.jobId)) next.jobId = null;
   const changes = appointmentRows(next);
 
@@ -151,7 +165,8 @@ export async function executeAppointmentTool(name: string, args: Record<string, 
     const row = changes.find(change => change.label === 'เตือนใน LINE');
     if (row) row.value = `ไม่เตือน (${why})`;
   };
-  if (reminderSet) {
+  // One that repeats keeps its reminder when its first one has gone by: the times after it are still reminded.
+  if (reminderSet && !next.repeat) {
     const past = next.remindAt! < today || (next.remindAt === today && next.remindTime! <= clock(bangkokMinutes(now)));
     if (past && defaulted) dropReminder(timeSetForYou ? `เลย ${UNTIMED_START} น. ของวันนี้แล้ว` : 'ถึงเวลานัดแล้ว');
     else if (past) {
@@ -161,8 +176,13 @@ export async function executeAppointmentTool(name: string, args: Record<string, 
   if (reminderSet && !reminderDropped) {
     const tier = context.reminderTier ? await context.reminderTier() : 'pro';
     const limit = TIMED_REMINDER_LIMITS[tier];
-    const used = limit === null ? 0 : timedReminderCount([...(user.jobs || []), ...list], next.remindAt!.slice(0, 7), next.id);
+    const month = next.remindAt!.slice(0, 7);
+    const used = limit === null ? 0 : timedReminderCount([...(user.jobs || []), ...remindersInMonth(list, month)], month, next.id);
+    // Every time one that repeats comes counts; past the month's count those reminders are not sent and LINE suggests the
+    // plans (handlers/send-job-reminders.ts), so it keeps its reminder for the months to come.
+    const times = next.repeat ? remindersInMonth([next], month).length : 1;
     if (context.channel !== 'line' && !user.notif_settings?.lineUserId) dropReminder('บัญชียังไม่ได้เชื่อม LINE');
+    else if (limit !== null && next.repeat) changes.push({ label: 'เหลือโควต้าเตือน', value: `เดือนนี้เตือนได้อีก ${Math.max(0, limit - used)} จาก ${limit} ครั้ง (นัดนี้ ${times} ครั้ง)` });
     else if (limit !== null && used >= limit) dropReminder(`${tier === 'free' ? 'บัญชีฟรี' : 'แพ็กเกจ Plus'}เตือนได้เดือนละ ${limit} ครั้ง เดือนนี้ครบแล้ว`);
     else if (limit !== null) changes.push({ label: 'เหลือโควต้าเตือน', value: `${remindersLeft(limit, used, true)} จาก ${limit} ครั้ง` });
   }
@@ -175,7 +195,8 @@ export async function executeAppointmentTool(name: string, args: Record<string, 
   if (outcome.card?.kind === 'confirm') {
     const info: AppointmentCardInfo = { id: next.id, title: next.title, date: next.date, start: next.start ?? null,
       remindAt: next.remindAt ?? null, remindTime: next.remindTime ?? null,
-      ...(timeSetForYou ? { timeSetForYou: true } : {}), ...(reminderDropped ? { noReminder: reminderDropped } : {}), ...(old ? { edited: true } : {}) };
+      ...(timeSetForYou ? { timeSetForYou: true } : {}), ...(reminderDropped ? { noReminder: reminderDropped } : {}), ...(old ? { edited: true } : {}),
+      ...(next.repeat ? { repeat: repeatWords(next.repeat) } : {}) };
     outcome.card.appointment = info;
   }
   if (timeSetForYou && (outcome.result as { ok?: boolean })?.ok) {

@@ -29,7 +29,7 @@ import { executeAccountingTool, isAccountingTool } from './accounting/tools.js';
 import { DOCUMENT_ACTION_TOOLS, executeDocumentAction, isDocumentActionTool } from './documentActions.js';
 import { RECORD_ACTION_TOOLS, executeRecordAction, isRecordActionTool } from './recordActions.js';
 import { APPOINTMENT_ACTION_TOOLS, APPOINTMENT_READ_TOOLS, executeAppointmentTool, isAppointmentTool } from './appointmentTools.js';
-import { appointmentsOf } from '../../../shared/appointments.js';
+import { appointmentsOf, remindersInMonth } from '../../../shared/appointments.js';
 import { NAVIGATION_TOOLS, executeNavigationTool, isNavigationTool, featureNavigation } from './navigation.js';
 import { ALL_JOBS, prepareProposal, type Proposal, type ProposalKind } from './proposals.js';
 import { deletedRowOf } from '../../../shared/sheetRow.js';
@@ -477,7 +477,7 @@ async function applyJobReminder(args: Record<string, unknown>, record: Record<st
       const tier = context.reminderTier ? await context.reminderTier() : 'pro';
       const limit = TIMED_REMINDER_LIMITS[tier];
       // One count for job and appointment reminders (owner, 2026-12-12).
-      const usedByOthers = timedReminderCount([...(user.jobs || []), ...appointmentsOf(user.settings)], day.slice(0, 7), jobId);
+      const usedByOthers = timedReminderCount([...(user.jobs || []), ...remindersInMonth(appointmentsOf(user.settings), day.slice(0, 7))], day.slice(0, 7), jobId);
       if (limit !== null && usedByOthers >= limit) {
         return (`${tier === 'free' ? 'บัญชีฟรี' : 'แพ็กเกจ Plus'}ตั้งเตือนเข้า LINE แบบระบุเวลาได้เดือนละ ${limit} ครั้ง เดือนนี้ตั้งครบแล้ว ยังตั้งวันที่เตือนในแอปได้ตามเดิม`);
       }

@@ -30,12 +30,13 @@ export const MONEY_KINDS: ReadonlySet<ProposalKind> = new Set<ProposalKind>(['ad
 export const APPOINTMENT_AT_ONCE = true;
 
 /** A saved-at-once appointment, in words: set, and when (the clock only when เลขา chose it, so the person knows). */
-export function appointmentSavedText(saved: Array<{ timeSetForYou?: boolean; noReminder?: string; edited?: boolean; start?: string | null }>): string {
+export function appointmentSavedText(saved: Array<{ timeSetForYou?: boolean; noReminder?: string; edited?: boolean; start?: string | null; repeat?: string }>): string {
   if (saved.length > 1) return `ลงตารางงานและตั้งเตือนให้แล้ว ${saved.length} รายการครับ ถ้าต้องเปลี่ยนเวลา กดแก้ไขเวลาที่การ์ดได้เลย`;
   const one = saved[0];
   if (!one) return '';
   if (one.noReminder) return `ลงตารางงานให้แล้วครับ แต่ยังไม่ได้ตั้งเตือน เพราะ${one.noReminder}`;
   if (one.edited) return 'เปลี่ยนให้แล้วครับ เลขาจะเตือนตามเวลาใหม่';
+  if (one.repeat) return `ตั้งเตือนซ้ำ${one.repeat}ให้แล้วครับ ถ้าต้องเปลี่ยนเวลา กดแก้ไขเวลาที่การ์ดได้เลย`;
   if (one.timeSetForYou) return 'ตั้งเตือนให้แล้วครับ ไม่ได้บอกเวลาไว้ เลยตั้งเป็น 10 โมงเช้าก่อน ถ้าอยากเปลี่ยน กดแก้ไขเวลาที่การ์ดได้เลย';
   return 'ตั้งเตือนให้แล้วครับ ถ้าต้องเปลี่ยนเวลา กดแก้ไขเวลาที่การ์ดได้เลย';
 }

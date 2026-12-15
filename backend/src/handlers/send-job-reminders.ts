@@ -13,7 +13,8 @@ import { todayInBangkok } from '../../../shared/dueJobs.js';
 import { inWindow } from '../../../shared/deliveryTime.js';
 import { minuteWindow, sendableReminders, TIMED_REMINDER_LIMITS, type TimedReminderJob } from '../../../shared/jobReminders.js';
 import { plainReminderLine } from '../../../shared/jobReminderWords.js';
-import { appointmentReminderLine, appointmentsOf, type Appointment } from '../../../shared/appointments.js';
+import { appointmentReminderLine, appointmentsOf, remindersInMonth, remindersOnDay, type Appointment } from '../../../shared/appointments.js';
+import { buildLineUpgradeCard } from '../services/lineUpgrade.js';
 
 // เตือนงานตามวันและเวลา (owner, 2026-12-11: a LINE card for "แจ้งเตือนกูประมาณ 15:30" showed only the date, "ในการ์ดไม่มี
 // เวลาบอก"; shared/jobReminders.ts). At the time set on a job's reminder date, one LINE message per job from เลขา.
@@ -77,12 +78,17 @@ export async function sendJobReminders(deps: JobReminderDependencies, budget = J
   const now = deps.now();
   const day = todayInBangkok(now);
   const window = minuteWindow(now);
-  const result = { processed: 0, sent: 0, failed: 0, uncertain: 0, skipped: 0, left: 0, written: 0, aiCostUsd: 0, requests: 1 };
+  const result = { processed: 0, sent: 0, failed: 0, uncertain: 0, skipped: 0, left: 0, written: 0, aiCostUsd: 0, requests: 1, limitNotes: 0 };
   // Appointments never hold up the job reminders: a failed read sends the jobs alone and is logged.
   const [jobsDue, appointmentsDue] = await Promise.all([deps.jobsAt(day, window.from, window.to),
     deps.appointmentsAt ? deps.appointmentsAt(day).catch(() => { console.error('job-reminders: appointments could not be read'); return []; }) : []]);
-  if (deps.appointmentsAt) result.requests += 1;
-  const due = [...jobsDue, ...appointmentsDue.map(({ userId, appointment }) => ({ userId, job: appointmentAsReminder(appointment) }))]
+  if (deps.appointmentsAt) result.requests += 2;
+  // An appointment that repeats sends each of its times (`apt-…@day`); one read twice (both queries) is sent once.
+  const seen = new Set<string>();
+  const appointmentTimes = appointmentsDue.flatMap(({ userId, appointment }) => remindersOnDay(appointment, day)
+    .filter(time => { const key = `${userId}:${time.id}`; if (seen.has(key)) return false; seen.add(key); return true; })
+    .map(time => ({ userId, job: appointmentAsReminder(time) })));
+  const due = [...jobsDue, ...appointmentTimes]
     .filter(item => item.job.remindAt?.slice(0, 10) === day && typeof item.job.remindTime === 'string' && inWindow(item.job.remindTime, window))
     // A reminder to deliver work already delivered says nothing new (the automatic 09:00 one, owner 2026-12-13).
     .filter(item => !((item.job as { remindKind?: string | null }).remindKind === 'deliver' && item.job.isPosted === true));
@@ -91,7 +97,7 @@ export async function sendJobReminders(deps: JobReminderDependencies, budget = J
   for (const { userId, job } of due) byUser.set(userId, [...(byUser.get(userId) ?? []), job]);
   const userIds = [...byUser.keys()];
   const [accounts, plans, month] = await Promise.all([deps.accounts(userIds), deps.plans(userIds), deps.monthReminders(userIds, day.slice(0, 7))]);
-  let used = 4 + (deps.appointmentsAt ? 1 : 0);
+  let used = 4 + (deps.appointmentsAt ? 2 : 0);
   // The earliest time first: whoever a busy run had no room for goes first in the next.
   const order = userIds.sort((a, b) => Math.min(...byUser.get(a)!.map(job => Number(job.remindTime!.replace(':', ''))))
     - Math.min(...byUser.get(b)!.map(job => Number(job.remindTime!.replace(':', '')))));
@@ -107,16 +113,33 @@ export async function sendJobReminders(deps: JobReminderDependencies, budget = J
       used += 1;
       const person = await deps.person(userId);
       if (person.paused) { result.skipped += jobs.length; continue; }
-      const limit = TIMED_REMINDER_LIMITS[reminderTier(plans.get(userId), person.createdAt, now.getTime())];
+      const tier = reminderTier(plans.get(userId), person.createdAt, now.getTime());
+      const limit = TIMED_REMINDER_LIMITS[tier];
       const allowed = limit === null ? null : sendableReminders(month.get(userId) ?? jobs, day.slice(0, 7), limit);
       const sendable: ReminderJob[] = [];
+      const capped: ReminderJob[] = [];
       for (const job of jobs) {
-        if (allowed && !allowed.has(job.id)) { result.skipped += 1; continue; }
+        if (allowed && !allowed.has(job.id)) { result.skipped += 1; capped.push(job); continue; }
         // Once per job, day and time: a reminder moved to another minute the same day ("ตั้ง 26 นาทีให้หน่อย" after 03:21 went)
         // is a new one (owner, 2026-12-11: "มันแจ้งแค่รอบเดียว แล้วที่เหลือมันไม่แจ้ง").
         const key = `jobremind:${userId}:${job.id}:${day}:${job.remindTime}`;
         used += 1;
         if (await deps.claim(key)) { claimed.push(key); sendable.push(job); } else result.skipped += 1;
+      }
+      // Past the month's count (owner, 2026-12-15: "ได้ห้าครั้งก็คือจะตัด แล้วก็จะแนะนำการ์ดเติมโปร"): what was not reminded is
+      // said once a month, with the plans.
+      let limitNote: LineMessage[] = [];
+      if (capped.length && limit !== null) {
+        const key = `remindcap:${userId}:${day.slice(0, 7)}`;
+        used += 1;
+        if (await deps.claim(key)) { claimed.push(key); limitNote = reminderLimitMessages(capped, limit, tier === 'free', now); }
+      }
+      if (!sendable.length && limitNote.length) {
+        used += 1;
+        const outcome = await deps.sendLine(account.lineUserId, limitNote);
+        if (outcome === 'accepted') result.limitNotes += 1;
+        else if (outcome !== 'unknown') for (const key of claimed) { used += 1; await deps.release(key); }
+        continue;
       }
       if (!sendable.length) continue;
       let lines: readonly (string | null)[] = [];
@@ -133,10 +156,12 @@ export async function sendJobReminders(deps: JobReminderDependencies, budget = J
         }
       }
       used += 1;
-      let outcome = await deps.sendLine(account.lineUserId, jobReminderMessages(sendable, account.userName, true, lines));
+      // LINE takes five messages a push: the note and its plans card ride along when there is room.
+      const withNote = (messages: LineMessage[]) => (limitNote.length && messages.length + limitNote.length <= 5 ? [...messages, ...limitNote] : messages);
+      let outcome = await deps.sendLine(account.lineUserId, withNote(jobReminderMessages(sendable, account.userName, true, lines)));
       // LINE refused the message with buttons: the words alone, once.
       if (outcome === 'rejected') { used += 1; outcome = await deps.sendLine(account.lineUserId, jobReminderMessages(sendable, account.userName, false, lines)); }
-      if (outcome === 'accepted') result.sent += sendable.length;
+      if (outcome === 'accepted') { result.sent += sendable.length; if (limitNote.length) result.limitNotes += 1; }
       // It may have arrived: the claims stay, so nothing comes twice.
       else if (outcome === 'unknown') result.uncertain += sendable.length;
       else {
@@ -156,17 +181,27 @@ export async function sendJobReminders(deps: JobReminderDependencies, budget = J
 
 interface JobRowData { data: ReminderJob; user_id: string }
 
+/** The month's reminders are used up: which were not sent, once, and the plans card. */
+export function reminderLimitMessages(capped: ReminderJob[], limit: number, free: boolean, now: Date): LineMessage[] {
+  const names = [...new Set(capped.map(job => job.name || 'งาน'))].slice(0, 3).join(' ');
+  return [
+    { type: 'text', text: `เดือนนี้เลขาเตือนใน LINE ครบ ${limit} ครั้งของ${free ? 'บัญชีฟรี' : 'แพ็กเกจ Plus'}แล้วครับ ${names} เลยยังไม่ได้เตือน ถ้าอยากให้เตือนทุกครั้ง อัปเกรดเป็น Pro ได้จากการ์ดด้านล่างครับ` },
+    buildLineUpgradeCard('reminders', now),
+  ];
+}
+
 /** An appointment in the shape the run sends and counts (its id never matches a job's). */
 export function appointmentAsReminder(appointment: Appointment): ReminderJob {
   return { id: appointment.id, name: appointment.title, remindAt: appointment.remindAt ?? null, remindTime: appointment.remindTime ?? null, appointment };
 }
 
 /** Accounts' appointments with a reminder on `day`, or in `month` (YYYY-MM), read from their settings documents. */
-async function settingsAppointments(filter: { day?: string; userIds?: string[] }): Promise<{ userId: string; appointment: Appointment }[]> {
+async function settingsAppointments(filter: { day?: string; userIds?: string[]; repeating?: boolean }): Promise<{ userId: string; appointment: Appointment }[]> {
   let query = getSupabaseAdmin().from('cashflow_documents').select('user_id,appointments:data->appointments').eq('id', 'settings')
     .not('data->appointments', 'is', null);
   if (filter.userIds) query = query.in('user_id', filter.userIds.slice(0, 200));
   if (filter.day) query = query.contains('data->appointments', JSON.stringify([{ remindAt: filter.day }]));
+  if (filter.repeating) query = query.contains('data->appointments', JSON.stringify([{ repeat: {} }]));
   const found = await query.limit(500);
   if (found.error) throw found.error;
   return ((found.data || []) as { user_id: string; appointments: unknown }[])
@@ -182,7 +217,8 @@ export const jobReminderDatabase: JobReminderDependencies = {
     if (found.error) throw found.error;
     return ((found.data || []) as JobRowData[]).map(row => ({ userId: String(row.user_id), job: row.data }));
   },
-  appointmentsAt: day => settingsAppointments({ day }),
+  // The day's reminders, and every account with one that repeats (its times are worked out in the run).
+  appointmentsAt: async day => (await Promise.all([settingsAppointments({ day }), settingsAppointments({ repeating: true })])).flat(),
   async accounts(userIds) {
     const found = await getSupabaseAdmin().from('cashflow_account_snapshot').select('user_id,email,notif_settings').in('user_id', userIds.slice(0, 200));
     if (found.error) throw found.error;
@@ -207,9 +243,10 @@ export const jobReminderDatabase: JobReminderDependencies = {
     for (const row of (found.data || []) as JobRowData[]) out.set(String(row.user_id), [...(out.get(String(row.user_id)) ?? []), row.data]);
     // Appointments share the count (owner, 2026-12-12).
     const appointments = await settingsAppointments({ userIds }).catch(() => { console.error('job-reminders: appointments could not be counted'); return []; });
-    for (const { userId, appointment } of appointments) {
-      if (appointment.remindTime && appointment.remindAt?.startsWith(month)) out.set(userId, [...(out.get(userId) ?? []), appointmentAsReminder(appointment)]);
-    }
+    const byUser = new Map<string, Appointment[]>();
+    for (const { userId, appointment } of appointments) byUser.set(userId, [...(byUser.get(userId) ?? []), appointment]);
+    // Each time of one that repeats counts (owner, 2026-12-15).
+    for (const [userId, list] of byUser) for (const time of remindersInMonth(list, month)) out.set(userId, [...(out.get(userId) ?? []), appointmentAsReminder(time)]);
     return out;
   },
   async person(userId) {
