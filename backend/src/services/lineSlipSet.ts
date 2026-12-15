@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { patchPrivate } from '../repositories/accounts.js';
-import { savedEntriesMessage, type SavedEntryRow } from '../ai/lineEntrySaved.js';
+import { savedEntriesMessage, type SavedEntryRow, type WaitingEntries } from '../ai/lineEntrySaved.js';
+import type { AssistantCard } from '../ai/types.js';
 import type { SavedRecordRef } from '../ai/lineEntryDelete.js';
 import type { SavedSlip } from '../ai/lineSlipSave.js';
 import { groupIdFor, saveCardGroup } from './lineFileLinks.js';
@@ -14,12 +15,19 @@ import { todayInBangkok } from '../../../shared/dueJobs.js';
 // that completes the set answers once for all of them with the saved-records card (lineEntrySaved.ts, the same card a
 // paste of many records gets: each record, its amount and day, ✏️ and 🗑, ลบทั้งหมด). A picture that needs the person
 // (a question, a job to pick, a slip recorded before, not money) answers on its own as before, and is left out of the card.
+// Then the same night, with screenshots of a slip the check doubted answering with its own big card: "เวลาเอาใบสลิปลงเยอะๆ
+// ไม่ควรต้องขึ้นแบบนี้ มันควรที่จะขึ้นบันทึกการ์ดหลายรายการอันเดียว ถ้าหากมี 3 บิลขึ้นไป แต่ถ้าเป็นบัญชีเดียวกันขึ้นตรวจอ่ะถูกละ
+// ไม่ควรบันทึก อันนี้ดี": sets of three or more only, and a slip whose card waits for ยืนยัน joins the same card under
+// รอยืนยัน (ยืนยันที่รอ / ดูทีละใบ). A transfer between the person's own accounts, a picture that is not money, a job to
+// pick or a slip recorded before still answer on their own.
 // Never silent (owner, 2026-12-16: "ห้ามอ่านแล้วไม่ตอบ"): if the set is not complete two minutes after its first quiet
 // picture (a run that died), the every-minute job sends the card of what was saved (sendOverdueSlipSets); a picture
 // that finishes after that answers on its own.
 
 /** LINE's own most in one set is far below this; a larger number is not a set we trust. */
 export const SLIP_SET_MAX = 50;
+/** Fewer pictures than this answer one by one, as before (owner: "ถ้าหากมี 3 บิลขึ้นไป"). */
+export const SLIP_SET_MIN = 3;
 const NOTE_PREFIX = 'lineSlipSet:';
 const NOTE_TTL_MS = 24 * 60 * 60_000;
 /** How long the claim of a quiet set lasts (cashflow_claim_webhook's lease) plus this before the every-minute job sends it. */
@@ -33,15 +41,17 @@ export interface SlipSet { groupId: string; index: number; total: number }
 export function slipSetOf(event: { imageSet?: { id?: string; index?: number; total?: number } }): SlipSet | null {
   const groupId = groupIdFor(event.imageSet?.id);
   const index = Number(event.imageSet?.index), total = Number(event.imageSet?.total);
-  if (!groupId || !Number.isInteger(index) || !Number.isInteger(total) || total < 2 || total > SLIP_SET_MAX || index < 1 || index > total) return null;
+  if (!groupId || !Number.isInteger(index) || !Number.isInteger(total) || total < SLIP_SET_MIN || total > SLIP_SET_MAX || index < 1 || index > total) return null;
   return { groupId, index, total };
 }
 
 /** One saved record for the card; `ref` lets 🗑 remove it (an expense or a job this slip made, never a payment on older work). */
 export interface SlipRow extends Omit<SavedEntryRow, 'deletable'> { ref?: { table: 'expense' | 'job'; id: string } }
-/** What one picture of a set did: the records it saved, and whether its own answer waits for the card. */
-export interface SlipPart { rows: SlipRow[]; quiet: boolean }
-interface Note { rows: SlipRow[]; at: string; line: string }
+type ConfirmCard = Extract<AssistantCard, { kind: 'confirm' }>;
+/** What one picture of a set did: the records it saved; `quiet` when that is all; `pending`, its cards waiting for ยืนยัน,
+ *  and `pendingOnly` when those (and saved records) are all it has to say, so the set's card can carry them too. */
+export interface SlipPart { rows: SlipRow[]; quiet: boolean; pending?: ConfirmCard[]; pendingOnly?: boolean }
+interface Note { rows: SlipRow[]; at: string; line: string; pending?: ConfirmCard[] }
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const NAME_LABELS = ['งาน', 'ชื่องาน', 'รายการ', 'ชื่อรายการ'];
@@ -113,16 +123,33 @@ export interface SlipSetDeps {
   saveGroup?: typeof saveCardGroup; now?: Date;
 }
 
-/** The one card for the set's saved records, kept a day for 🗑 and ลบทั้งหมด (lineEntryDelete.ts) as a paste's card is. */
-export async function slipSetCard(userId: string, rows: SlipRow[], deps: SlipSetDeps = {}): Promise<LineMessage> {
-  const refs = rows.flatMap((row, at): SavedRecordRef[] => (row.ref ? [{ kind: 'saved_record', table: row.ref.table, id: row.ref.id, name: row.name, amount: row.amount, at }] : []));
-  const groupId = `g${randomBytes(12).toString('hex')}`;
-  const kept = refs.length ? await (deps.saveGroup ?? saveCardGroup)(userId, groupId, { cards: refs, files: 0 }).then(() => true, () => false) : false;
-  const entries = rows.map(({ ref, ...row }): SavedEntryRow => ({ ...row, deletable: kept && Boolean(ref) }));
-  return savedEntriesMessage(entries, todayInBangkok(deps.now), kept ? groupId : undefined);
+/** A waiting card's line on the set's card: its name, amount and what the slip check doubted. */
+export function waitingItem(card: ConfirmCard): WaitingEntries['items'][number] {
+  const shown = (...labels: string[]) => card.changes.find(item => labels.includes(item.label) && item.value && item.value !== '—')?.value;
+  const amount = card.changes.find(item => /฿\s?\d/.test(item.value) && /จำนวนเงิน|ยอด|มูลค่า/.test(item.label))?.value ?? card.changes.find(item => /฿\s?\d/.test(item.value))?.value ?? '—';
+  const note = shown('ตรวจสลิป');
+  return { name: shown(...NAME_LABELS) || card.title, amount, expense: /รายจ่าย/.test(card.title), ...(note ? { note } : {}) };
 }
 
-const orderedRows = (notes: Map<number, Note>) => [...notes.entries()].sort((a, b) => a[0] - b[0]).flatMap(([, note]) => note.rows);
+const newGroup = () => `g${randomBytes(12).toString('hex')}`;
+/** The one card for the set: its saved records, kept a day for 🗑 and ลบทั้งหมด (lineEntryDelete.ts) as a paste's card is,
+ *  and the records waiting for ยืนยัน, kept as a card group with their pictures (ยืนยันที่รอ attaches them, ยกเลิก drops them). */
+export async function slipSetCard(userId: string, rows: SlipRow[], deps: SlipSetDeps = {}, pending: ConfirmCard[] = []): Promise<LineMessage> {
+  const save = deps.saveGroup ?? saveCardGroup;
+  const refs = rows.flatMap((row, at): SavedRecordRef[] => (row.ref ? [{ kind: 'saved_record', table: row.ref.table, id: row.ref.id, name: row.name, amount: row.amount, at }] : []));
+  const groupId = newGroup();
+  const kept = refs.length ? await save(userId, groupId, { cards: refs, files: 0 }).then(() => true, () => false) : false;
+  const entries = rows.map(({ ref, ...row }): SavedEntryRow => ({ ...row, deletable: kept && Boolean(ref) }));
+  const waitGroup = newGroup();
+  // Kept or not said: a waiting record the card cannot confirm would be a button that does nothing.
+  if (pending.length) await save(userId, waitGroup, { cards: pending, files: pending.length });
+  const waiting = pending.length ? { groupId: waitGroup, items: pending.map(waitingItem) } : undefined;
+  return savedEntriesMessage(entries, todayInBangkok(deps.now), kept ? groupId : undefined, waiting);
+}
+
+const ordered = (notes: Map<number, Note>) => [...notes.entries()].sort((a, b) => a[0] - b[0]).map(([, note]) => note);
+const orderedRows = (notes: Map<number, Note>) => ordered(notes).flatMap(note => note.rows);
+const orderedPending = (notes: Map<number, Note>) => ordered(notes).flatMap(note => (Array.isArray(note.pending) ? note.pending : []));
 /** Keeps what runs after the answer (a saved slip's picture attached to its record) on whatever is sent instead. */
 const carry = (from: LineMessage[], messages: LineMessage[]): LineMessage[] => {
   const after = (from as { after?: unknown }).after;
@@ -137,10 +164,12 @@ const carry = (from: LineMessage[], messages: LineMessage[]): LineMessage[] => {
 export async function gatherSlipSet(lineUserId: string, userId: string, set: SlipSet, part: SlipPart, own: LineMessage[], deps: SlipSetDeps = {}): Promise<LineMessage[]> {
   const now = deps.now ?? new Date();
   const isThere = deps.exists ?? exists;
-  const notes = await (deps.note ?? noteSlipPart)(userId, set, { rows: part.rows, at: now.toISOString(), line: lineUserId }, now);
+  // Held for the set's card: saved records only, or saved and waiting ones with nothing else to say.
+  const holds = part.quiet || Boolean(part.pendingOnly && part.pending?.length);
+  const notes = await (deps.note ?? noteSlipPart)(userId, set, { rows: holds ? part.rows : [], at: now.toISOString(), line: lineUserId, ...(holds && part.pending?.length ? { pending: part.pending } : {}) }, now);
   if (notes.size < set.total) {
     // The every-minute job already sent the card without this one: it answers by itself.
-    if (!part.quiet || await isThere(cronKey(set.groupId))) return own;
+    if (!holds || await isThere(cronKey(set.groupId))) return own;
     // The first quiet picture starts the wait the every-minute job watches; the others find it held.
     await (deps.claim ?? claim)(`${WAIT_PREFIX}${userId}:${set.groupId}`);
     return carry(own, []);
@@ -149,15 +178,15 @@ export async function gatherSlipSet(lineUserId: string, userId: string, set: Sli
   if (claimed !== 'claimed') {
     // Another picture completing the set at the same moment answers for this one too, unless the every-minute job sent it.
     if (await isThere(cronKey(set.groupId))) return own;
-    return part.quiet ? carry(own, []) : own;
+    return holds ? carry(own, []) : own;
   }
-  const rows = orderedRows(notes);
-  const card = rows.length ? [await slipSetCard(userId, rows, deps)] : [];
+  const rows = orderedRows(notes), pending = orderedPending(notes);
+  const card = rows.length || pending.length ? [await slipSetCard(userId, rows, deps, pending)] : [];
   // Not marked done before the card is made: if this run dies, the claim runs out and the every-minute job sends it.
   const done = deps.finish ?? finish;
   await Promise.all([done(summaryKey(set.groupId)), done(`${WAIT_PREFIX}${userId}:${set.groupId}`)]).catch(() => console.error('line-slipset: a claim was not finished'));
   await (deps.drop ?? dropNotes)(userId, set.groupId, [...notes.keys()]).catch(() => console.error('line-slipset: notes not dropped'));
-  return carry(own, [...(part.quiet ? [] : own.slice(0, 5 - card.length)), ...card]);
+  return carry(own, [...(holds ? [] : own.slice(0, 5 - card.length)), ...card]);
 }
 
 /** handleLineFileMessage's answer (lineVaultChat.ts): its account and, when it saved slips quietly, their rows. */
@@ -205,10 +234,10 @@ export async function sendOverdueSlipSets(deps: OverdueDeps = {}): Promise<numbe
       // Marked before the notes are read: a picture finishing from here on answers by itself (gatherSlipSet).
       await (deps.claim ?? claim)(cronKey(groupId));
       const { notes } = await (deps.read ?? readNotes)(userId, groupId, now);
-      const rows = orderedRows(notes);
+      const rows = orderedRows(notes), pending = orderedPending(notes);
       const line = [...notes.values()].find(note => typeof note.line === 'string' && note.line)?.line;
-      if (rows.length && line) {
-        const outcome = await (deps.push ?? sendLineMessagesOutcome)(line, [await slipSetCard(userId, rows, deps)]);
+      if ((rows.length || pending.length) && line) {
+        const outcome = await (deps.push ?? sendLineMessagesOutcome)(line, [await slipSetCard(userId, rows, deps, pending)]);
         // Refused: tried again next minute. Unknown (sent, no answer back): not sent twice.
         if (outcome === 'rejected') throw new Error('push refused');
         sent += 1;

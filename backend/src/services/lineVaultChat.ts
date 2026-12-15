@@ -399,9 +399,11 @@ async function answerLineFile(access: FileAccess, event: LineFileEvent, token: s
         // The slip itself quoted above "บันทึกเรียบร้อย!" (owner, 2026-12-07, from another LINE app): with several slips sent at
         // once, each answer shows which slip it is about.
         const quoted: LineMessage[] = done.length && validQuote(event.quoteToken) ? [{ type: 'text', text: '✅ บันทึกเรียบร้อย!', quoteToken: event.quoteToken }] : [];
-        // Saved and nothing left to ask: one of several pictures sent at once waits for the set's one card (lineSlipSet.ts).
+        // Saved and nothing left to ask: one of several pictures sent at once waits for the set's one card (lineSlipSet.ts);
+        // so do cards left waiting for ยืนยัน when that is all there is, in a set of three or more.
         const quiet = done.length > 0 && !left.length && !repeats.length;
-        const slipPart: SlipPart = { rows: quiet ? slipRows(done) : [], quiet };
+        const waitingCards = left.filter((card): card is Extract<AssistantCard, { kind: 'confirm' }> => card.kind === 'confirm' && !isChoiceCard(card));
+        const slipPart: SlipPart = { rows: slipRows(done), quiet, pending: waitingCards, pendingOnly: !repeats.length && !answered.certs?.length && waitingCards.length === left.length };
         return Object.assign([...quoted, ...await slipMessages(done, repeats), ...(left.length ? lineAssistantReply('', left).slice(0, 3) : [])].slice(0, 5), after ? { after } : {}, { slipPart });
       }
     }
@@ -418,7 +420,12 @@ async function answerLineFile(access: FileAccess, event: LineFileEvent, token: s
     const note = { type: 'text' as const, text: 'กดยืนยันแล้วผมเก็บไฟล์นี้ในคลังเอกสารและแนบกับรายการให้ ถ้าไม่ยืนยัน ไฟล์จะไม่ถูกเก็บครับ' };
     // A card that waits (not sure enough to save): the slip is quoted too, so the question shows which slip it is about.
     const asked: LineMessage[] = validQuote(event.quoteToken) ? [{ type: 'text', text: 'ขอให้ช่วยตรวจรายการนี้ก่อนบันทึกครับ', quoteToken: event.quoteToken }] : [];
-    return [...asked, ...answered.messages, ...(answered.messages.length + asked.length < 5 ? [note] : [])].slice(0, 5);
+    // Only cards waiting for ยืนยัน: in a set of three or more they go on the set's one card instead (lineSlipSet.ts).
+    const cards = answered.reply?.cards ?? [];
+    const waitingCards = cards.filter((card): card is Extract<AssistantCard, { kind: 'confirm' }> => card.kind === 'confirm' && !isChoiceCard(card));
+    const slipPart: SlipPart = { rows: [], quiet: false, pending: waitingCards,
+      pendingOnly: !answered.certs?.length && waitingCards.length > 0 && cards.every(card => card.kind === 'attach' || waitingCards.includes(card as never)) };
+    return Object.assign([...asked, ...answered.messages, ...(answered.messages.length + asked.length < 5 ? [note] : [])].slice(0, 5), { slipPart });
   } catch (error) {
     const failure = error as { status?: number; message?: string } | null;
     console.error('line-vault: reading the file failed', { status: failure?.status ?? null });

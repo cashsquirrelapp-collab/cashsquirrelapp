@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import { answerWithSet, gatherSlipSet, sendOverdueSlipSets, slipRows, slipSetOf, SLIP_SET_GRACE_MS, type SlipRow, type SlipSetDeps } from '../backend/src/services/lineSlipSet.js';
 import type { SavedSlip } from '../backend/src/ai/lineSlipSave.js';
 import type { LineMessage } from '../backend/src/services/line.js';
+import type { AssistantCard } from '../backend/src/ai/types.js';
+import { savedEntriesMessage } from '../backend/src/ai/lineEntrySaved.js';
 
 process.env.APP_URL = 'https://krarok.com';
 const USER = '0b9d3c1e-4f5a-4b6c-8d7e-9f0a1b2c3d40';
@@ -42,6 +44,7 @@ test('a set of pictures is read from LINE imageSet; one picture or a bad set is 
   assert.deepEqual(slipSetOf({ imageSet: { id: 'Set12345678', index: 2, total: 30 } }), { groupId: GROUP, index: 2, total: 30 });
   assert.equal(slipSetOf({}), null);
   assert.equal(slipSetOf({ imageSet: { id: 'Set12345678', index: 1, total: 1 } }), null);
+  assert.equal(slipSetOf({ imageSet: { id: 'Set12345678', index: 1, total: 2 } }), null, 'two pictures answer one by one (owner: 3 บิลขึ้นไป)');
   assert.equal(slipSetOf({ imageSet: { id: 'Set12345678', index: 4, total: 3 } }), null);
   assert.equal(slipSetOf({ imageSet: { id: 'Set12345678', index: 1, total: 51 } }), null);
 });
@@ -96,7 +99,7 @@ test('the slowest picture asked a question: its answer and the card go together'
 
 test('anything failing on the way: the picture answers by itself; a single picture is never held', async () => {
   const answer = Object.assign(own('บันทึกเรียบร้อย'), { userId: USER, slipPart: { rows: [] as SlipRow[], quiet: true } });
-  const broken = await answerWithSet('U1', { imageSet: { id: 'Set12345678', index: 1, total: 2 } }, answer, { note: async () => { throw new Error('db down'); } });
+  const broken = await answerWithSet('U1', { imageSet: { id: 'Set12345678', index: 1, total: 3 } }, answer, { note: async () => { throw new Error('db down'); } });
   assert.equal(broken, answer);
   assert.equal(await answerWithSet('U1', {}, answer, { note: async () => { throw new Error('never called'); } }), answer);
 });
@@ -138,4 +141,46 @@ test('wired in: the file handler says its account and quiet slips, the webhook g
   assert.match(hook, /answerWithSet\(lineUserId, vaultFile, messages\)/);
   assert.match(hook, /sendLineMessagesOutcome\(lineUserId, messages\.slice\(0, 5\)\)/);
   assert.match(readFileSync('backend/src/handlers/send-job-reminders.ts', 'utf8'), /sendOverdueSlipSets\(\)/);
+});
+
+const doubted = { kind: 'confirm', id: 'p_w1', title: 'บันทึกรายจ่าย', changes: [{ label: 'รายการ', value: 'เอไอเอสแพ็กเกจเสริม' }, { label: 'จำนวนเงิน', value: '฿28.89' },
+  { label: 'ตรวจสลิป', value: 'ไม่พบ QR ตรวจสอบของธนาคารบนสลิปนี้ ตรวจยอดในแอปธนาคารก่อนยืนยัน' }, { label: 'วันที่', value: '9 ธ.ค. 2569' }] } as Extract<AssistantCard, { kind: 'confirm' }>;
+
+test('owner\'s screenshots: a slip the check doubted joins the set\'s one card under รอยืนยัน; the own-account transfer still answers by itself', async () => {
+  const { deps } = fakeStore();
+  const groups: { cards: unknown[]; files: number }[] = [];
+  deps.saveGroup = async (_user, _group, group) => { groups.push(group); };
+  const set = (index: number) => ({ groupId: GROUP, index, total: 3 });
+  const saved = await gatherSlipSet('U1', USER, set(1), { rows: rows([expenseSlip(1, '฿150.00', '2026-12-16')]), quiet: true }, own('บันทึกเรียบร้อย'), deps);
+  assert.deepEqual([...saved], []);
+  const transfer = await gatherSlipSet('U1', USER, set(2), { rows: [], quiet: false }, own('สลิปนี้โอน ฿300 จากบัญชีกรุงไทยของพี่ไปบัญชีกสิกรของพี่เอง'), deps);
+  assert.match(JSON.stringify(transfer), /บัญชีกสิกรของพี่เอง/, 'อันนี้ดี: said on its own, not saved');
+  const last = await gatherSlipSet('U1', USER, set(3), { rows: [], quiet: false, pending: [doubted], pendingOnly: true }, own('ขอให้ช่วยตรวจรายการนี้ก่อนบันทึกครับ'), deps);
+  assert.equal(last.length, 1, 'no big card of its own, no "ขอให้ช่วยตรวจ" line');
+  const card = JSON.stringify(last[0]);
+  assert.match(card, /แกร็บ|ร้านค้า 1/); assert.match(card, /รอยืนยัน/); assert.match(card, /เอไอเอสแพ็กเกจเสริม/); assert.match(card, /ไม่พบ QR ตรวจสอบ/);
+  assert.match(card, /ai:confirmall:g[0-9a-f]{24}/); assert.match(card, /ai:showall:g[0-9a-f]{24}/); assert.match(card, /ยืนยันที่รอ 1 รายการ/);
+  assert.match(card, /บันทึกแล้ว 1 รายการ.*รอยืนยัน 1 รายการ/);
+  const waitGroup = groups.find(group => group.cards.some(item => (item as { id?: string }).id === 'p_w1'));
+  assert.equal(waitGroup?.files, 1, 'its picture is attached on ยืนยัน and dropped on ยกเลิก');
+});
+
+test('a waiting card with anything else to say (a job to pick, a slip recorded before) keeps its own answer', async () => {
+  const { deps } = fakeStore();
+  const set = (index: number) => ({ groupId: GROUP, index, total: 3 });
+  const kept = await gatherSlipSet('U1', USER, set(1), { rows: [], quiet: false, pending: [doubted], pendingOnly: false }, own('เลือกงานที่รับเงินนี้ครับ'), deps);
+  assert.match(JSON.stringify(kept), /เลือกงาน/);
+});
+
+test('the card with only waiting records: no saved total, its count in the alt text', () => {
+  const message = savedEntriesMessage([], '2026-12-16', undefined, { groupId: 'gWait123456', items: [{ name: 'ค่าเน็ต', amount: '฿28.89', expense: true, note: 'ไม่พบ QR' }] }) as { altText: string };
+  assert.equal(message.altText, 'รอยืนยัน 1 รายการ');
+  const text = JSON.stringify(message);
+  assert.doesNotMatch(text, /รวม 0 รายการ/); assert.doesNotMatch(text, /ลบทั้งหมด/);
+  assert.match(text, /−฿28\.89/); assert.match(text, /ai:confirmall:gWait123456/);
+});
+
+test('wired in: the picture handler offers its waiting cards for the set\'s card', () => {
+  const vault = readFileSync('backend/src/services/lineVaultChat.ts', 'utf8');
+  assert.equal((vault.match(/pendingOnly:/g) ?? []).length, 2);
 });

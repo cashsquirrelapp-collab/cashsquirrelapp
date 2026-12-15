@@ -79,8 +79,31 @@ function recordRow(row: SavedEntryRow, at: number, today: string, groupId?: stri
   ];
 }
 
+/** Records read but not saved, waiting for the person (receipts sent together, owner 2026-12-16: "มันควรที่จะขึ้นบันทึกการ์ด
+ *  หลายรายการอันเดียว ถ้าหากมี 3 บิลขึ้นไป"): listed under the saved ones on the same card, with ยืนยันที่รอ and ดูทีละใบ
+ *  for their card group (lineBridge.ts lineGroupCommand). */
+export interface WaitingEntries { groupId: string; items: { name: string; amount: string; expense: boolean; note?: string }[] }
+const WAITING = { word: 'รอยืนยัน', color: C.warning, fill: '#FDF6EC' };
+function waitingRow(item: WaitingEntries['items'][number], at: number) {
+  return [
+    ...(at ? [{ type: 'separator', color: C.border, margin: 'lg' }] : []),
+    { type: 'box', layout: 'vertical', spacing: 'sm', margin: at ? 'lg' : 'md', contents: [
+      { type: 'box', layout: 'horizontal', contents: [
+        { type: 'box', layout: 'vertical', flex: 0, cornerRadius: '999px', backgroundColor: WAITING.fill, paddingStart: '10px', paddingEnd: '10px', paddingTop: '3px', paddingBottom: '3px',
+          contents: [{ type: 'text', text: WAITING.word, size: 'xxs', weight: 'bold', color: WAITING.color, wrap: false }] },
+        { type: 'filler' },
+      ] },
+      { type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', contents: [
+        { type: 'text', text: item.name.slice(0, 60), size: 'md', weight: 'bold', color: C.text, flex: 1, wrap: true, maxLines: 2 },
+        { type: 'text', text: `${item.expense ? '−' : ''}${item.amount}`.slice(0, 30), size: 'md', weight: 'bold', color: C.muted, flex: 0, align: 'end', wrap: false },
+      ] },
+      ...(item.note ? [{ type: 'text', text: item.note.slice(0, 120), size: 'xs', color: C.warning, wrap: true }] : []),
+    ] },
+  ];
+}
+
 /** `groupId`: where the records are kept for 🗑 and ลบทั้งหมด (a day, like every card group); absent, no delete buttons. */
-export function savedEntriesMessage(rows: SavedEntryRow[], today: string, groupId?: string): LineMessage {
+export function savedEntriesMessage(rows: SavedEntryRow[], today: string, groupId?: string, waiting?: WaitingEntries): LineMessage {
   const shown = rows.slice(0, MAX_ROWS);
   const cash = sum(rows, 'income'), out = sum(rows, 'expense'), owed = sum(rows, 'job');
   const totals = [cash ? `+${baht(cash)}` : '', out ? `−${baht(out)}` : '', owed ? `รอรับ ${baht(owed)}` : ''].filter(Boolean).join(' · ');
@@ -89,7 +112,17 @@ export function savedEntriesMessage(rows: SavedEntryRow[], today: string, groupI
   const all = lineAppLink('/incomeExpense', 'ดูในแอป');
   const canDelete = Boolean(groupId) && rows.some(row => row.deletable);
   const figure = (text: string, color: string) => ({ type: 'text', text, size: 'md', weight: 'bold', color, align: 'end', wrap: false });
-  return { type: 'flex', altText: `บันทึกแล้ว ${rows.length} รายการ${totals ? ` ${totals}` : ''}`.slice(0, 400), contents: {
+  const wait = waiting?.items.length ? waiting : undefined;
+  const waitShown = wait ? wait.items.slice(0, MAX_ROWS) : [];
+  const said = [rows.length ? `บันทึกแล้ว ${rows.length} รายการ${totals ? ` ${totals}` : ''}` : '', wait ? `รอยืนยัน ${wait.items.length} รายการ` : ''].filter(Boolean).join(' · ');
+  const waitButton = (label: string, action: string, primary: boolean) => ({ type: 'button', style: primary ? 'primary' : 'secondary', color: primary ? C.accent : C.subtle, height: 'sm', flex: 1,
+    action: { type: 'postback', label, data: `ai:${action}:${wait!.groupId}`, displayText: label } });
+  const bottom = [
+    ...(canDelete ? [{ type: 'button', style: 'secondary', color: C.subtle, height: 'sm', flex: 1,
+      action: { type: 'postback', label: 'ลบทั้งหมด', data: `ai:del:${groupId}:all`, displayText: 'ลบทั้งหมด' } }] : []),
+    ...(all ? [{ type: 'button', style: wait ? 'secondary' : 'primary', color: wait ? C.subtle : C.accent, height: 'sm', flex: 1, action: { type: 'uri', ...all } }] : []),
+  ];
+  return { type: 'flex', altText: said.slice(0, 400), contents: {
     type: 'bubble', size: 'mega',
     // The head picture in Prompt; without pictures (no app address), the CI header written in text with the squirrel.
     ...(head ? { hero: { type: 'image', url: head, size: 'full', aspectRatio: `${SAVED_CARD_PICTURES.head.width}:${SAVED_CARD_PICTURES.head.height}`, aspectMode: 'cover' } } : { header: { type: 'box', layout: 'horizontal', paddingStart: '20px', paddingEnd: '14px', paddingTop: '12px', paddingBottom: '12px', backgroundColor: HEAD, alignItems: 'center', contents: [
@@ -97,7 +130,7 @@ export function savedEntriesMessage(rows: SavedEntryRow[], today: string, groupI
         { type: 'text', text: 'จดให้เรียบร้อย', size: 'lg', weight: 'bold', color: C.white, wrap: false },
         { type: 'box', layout: 'horizontal', contents: [
           { type: 'box', layout: 'vertical', flex: 0, cornerRadius: '999px', backgroundColor: '#FFD166', paddingStart: '10px', paddingEnd: '10px', paddingTop: '3px', paddingBottom: '3px',
-            contents: [{ type: 'text', text: `บันทึกแล้ว ${rows.length} รายการ`, size: 'xxs', weight: 'bold', color: '#5A3A00', wrap: false }] },
+            contents: [{ type: 'text', text: rows.length ? `บันทึกแล้ว ${rows.length} รายการ` : `รอยืนยัน ${wait?.items.length ?? 0} รายการ`, size: 'xxs', weight: 'bold', color: '#5A3A00', wrap: false }] },
         ] },
       ] },
       ...(mascot ? [{ type: 'image', url: mascot, size: '72px', aspectRatio: '1:1', aspectMode: 'fit', flex: 0 }] : []),
@@ -105,7 +138,7 @@ export function savedEntriesMessage(rows: SavedEntryRow[], today: string, groupI
     body: { type: 'box', layout: 'vertical', paddingAll: '20px', paddingTop: head ? '6px' : '18px', contents: [
       ...shown.flatMap((row, at) => recordRow(row, at, today, groupId)),
       ...(rows.length > shown.length ? [{ type: 'text', text: `อีก ${rows.length - shown.length} รายการ ดูในแอป`, size: 'xs', color: C.muted, margin: 'lg' }] : []),
-      { type: 'separator', color: C.text, margin: 'xl' },
+      ...(rows.length ? [{ type: 'separator', color: C.text, margin: 'xl' },
       { type: 'box', layout: 'horizontal', margin: 'lg', alignItems: 'center', contents: [
         { type: 'text', text: `รวม ${rows.length} รายการ`, size: 'sm', weight: 'bold', color: C.text, flex: 1 },
         { type: 'box', layout: 'vertical', flex: 0, spacing: 'xs', contents: [
@@ -113,12 +146,17 @@ export function savedEntriesMessage(rows: SavedEntryRow[], today: string, groupI
           ...(out ? [figure(`−${baht(out)}`, C.negative)] : []),
           ...(owed ? [figure(`รอรับ ${baht(owed)}`, C.accent)] : []),
         ] },
-      ] },
+      ] }] : []),
+      // Not saved yet: what to check, then ยืนยันที่รอ below.
+      ...(wait ? [
+        { type: 'text', text: `ยังไม่บันทึก ${wait.items.length} รายการ ตรวจก่อนกดยืนยัน`, size: 'sm', weight: 'bold', color: C.text, margin: rows.length ? 'xxl' : 'none', wrap: true },
+        ...waitShown.flatMap((item, at) => waitingRow(item, at)),
+        ...(wait.items.length > waitShown.length ? [{ type: 'text', text: `อีก ${wait.items.length - waitShown.length} รายการ กดดูทีละใบ`, size: 'xs', color: C.muted, margin: 'lg' }] : []),
+      ] : []),
     ] },
-    footer: { type: 'box', layout: 'horizontal', spacing: 'sm', paddingAll: '20px', paddingTop: '0px', contents: [
-      ...(canDelete ? [{ type: 'button', style: 'secondary', color: C.subtle, height: 'sm', flex: 1,
-        action: { type: 'postback', label: 'ลบทั้งหมด', data: `ai:del:${groupId}:all`, displayText: 'ลบทั้งหมด' } }] : []),
-      ...(all ? [{ type: 'button', style: 'primary', color: C.accent, height: 'sm', flex: 1, action: { type: 'uri', ...all } }] : []),
+    footer: { type: 'box', layout: 'vertical', spacing: 'sm', paddingAll: '20px', paddingTop: '0px', contents: [
+      ...(wait ? [{ type: 'box', layout: 'horizontal', spacing: 'sm', contents: [waitButton('ดูทีละใบ', 'showall', false), waitButton(`ยืนยันที่รอ ${wait.items.length} รายการ`.slice(0, 40), 'confirmall', true)] }] : []),
+      ...(bottom.length ? [{ type: 'box', layout: 'horizontal', spacing: 'sm', contents: bottom }] : []),
     ] },
     styles: { header: { backgroundColor: HEAD }, body: { backgroundColor: C.white }, footer: { backgroundColor: C.white } },
   } } as LineMessage;
