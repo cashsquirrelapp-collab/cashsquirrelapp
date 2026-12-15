@@ -267,6 +267,9 @@ export default withGuard(async (req, res) => {
   // A LINE post set for a time (handlers/line-broadcast.ts) goes first, one request when none waits. A minute that sends
   // one leaves the job reminders to the next minute, which still sends the 45 before it.
   const broadcast = await sendDueLineBroadcasts().catch(() => { console.error('Timed LINE post check failed'); return { due: 0, sent: 0, delivered: 0 }; });
-  if (broadcast.sent) { res.json({ broadcast }); return; }
-  res.json({ ...(await sendJobReminders(jobReminderDatabase, JOB_REMINDER_ALONE_BUDGET - 1)), broadcast });
+  // Receipts sent together whose one card did not come (a picture's run died): sent from what was saved (lineSlipSet.ts).
+  // One request when none waits.
+  const slipSets = await (await import('../services/lineSlipSet.js')).sendOverdueSlipSets().catch(() => { console.error('Overdue slip set check failed'); return 0; });
+  if (broadcast.sent) { res.json({ broadcast, slipSets }); return; }
+  res.json({ ...(await sendJobReminders(jobReminderDatabase, JOB_REMINDER_ALONE_BUDGET - 1 - (slipSets ? 4 : 1))), broadcast, slipSets });
 });

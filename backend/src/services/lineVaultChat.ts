@@ -24,6 +24,7 @@ import { sheetConvertTap } from './lineSheetConvert.js';
 import { sheetsOpenFor } from './lineSheetCards.js';
 import { askJobs, certAskCard, certAskText, certHistoryText, certKeptCard, certsKeptCard, markHeldCert, settleCerts, type CertDeps } from './lineCerts.js';
 import type { CertJob } from '../ai/wht50Match.js';
+import { slipRows, type SlipPart } from './lineSlipSet.js';
 
 type AttachKind = 'wht50' | 'contract' | 'expense' | 'other';
 /** The clean-up link a held file keeps for itself (lineFileLinks.ts finds proposals by `p_` + an id of this shape). */
@@ -312,6 +313,12 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
   const access = await (deps.owner ?? owner)(lineUserId);
   if (Array.isArray(access)) return access;
   if ('type' in access) return [access];
+  // Which account answered, for a picture of several sent at once (lineSlipSet.ts gathers them into one card).
+  return Object.assign(await answerLineFile(access, event, token, deps), { userId: access.user.user_id });
+}
+
+type FileAccess = Exclude<Awaited<ReturnType<typeof owner>>, LineMessage | LineMessage[]>;
+async function answerLineFile(access: FileAccess, event: LineFileEvent, token: string, deps: LineFileDeps): Promise<LineMessage[]> {
   // A spreadsheet is read into text for เลขา (the vault keeps pictures and PDFs only).
   if (event.type === 'file' && sheetFileKind(event.fileName || '')) return handleLineSheetFile(access.user, event, token, deps);
   // So is a Word or PowerPoint file.
@@ -319,7 +326,7 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
   let bytes: Buffer;
   let saved: { id: string; fileName: string };
   try {
-    bytes = await (deps.read ?? readLineFile)(event.id, token);
+    bytes = await (deps.read ?? readLineFile)(event.id!, token);
     saved = await (deps.store ?? storeVaultFile)({ kind: 'user', id: access.user.user_id }, access.auth, bytes, {
       kind: 'other', jobId: LINE_PENDING, fileName: event.fileName || (event.type === 'image' ? 'รูปจาก LINE' : 'ไฟล์จาก LINE'),
     }, access.maxFiles);
@@ -392,7 +399,10 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
         // The slip itself quoted above "บันทึกเรียบร้อย!" (owner, 2026-12-07, from another LINE app): with several slips sent at
         // once, each answer shows which slip it is about.
         const quoted: LineMessage[] = done.length && validQuote(event.quoteToken) ? [{ type: 'text', text: '✅ บันทึกเรียบร้อย!', quoteToken: event.quoteToken }] : [];
-        return Object.assign([...quoted, ...await slipMessages(done, repeats), ...(left.length ? lineAssistantReply('', left).slice(0, 3) : [])].slice(0, 5), after ? { after } : {});
+        // Saved and nothing left to ask: one of several pictures sent at once waits for the set's one card (lineSlipSet.ts).
+        const quiet = done.length > 0 && !left.length && !repeats.length;
+        const slipPart: SlipPart = { rows: quiet ? slipRows(done) : [], quiet };
+        return Object.assign([...quoted, ...await slipMessages(done, repeats), ...(left.length ? lineAssistantReply('', left).slice(0, 3) : [])].slice(0, 5), after ? { after } : {}, { slipPart });
       }
     }
     await keepHistory(answered.text);

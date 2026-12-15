@@ -407,6 +407,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           // five slips sent together got no answer at all). Read as one set, the last picture's event did every picture's
           // work and ran past the server's limit on calls for one message; one picture a message stays well inside it, and
           // each slip gets its own "บันทึกเรียบร้อย". handleLineImageSetPart (one card for the set) is kept for a later plan.
+          // Since 2026-12-16 (owner: "ทำการ์ดสรุปใบเดียวตอนส่งใบเสร็จหลายใบด้วย") each picture is still read in its own run,
+          // and the slips saved at once answer together: one card from the picture that completes the set (lineSlipSet.ts).
           let messages: LineMessage[];
           try {
             messages = vaultAction ? [await handleLineVaultAction(lineUserId, vaultAction)]
@@ -418,7 +420,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (!vaultFile) throw error;
             messages = [(await import('../services/lineVaultChat.js')).slipFallbackCard('ระบบขัดข้องระหว่างบันทึกรูปนี้ครับ')];
           }
-          if (messages.length) await send(messages);
+          if (vaultFile?.imageSet) messages = await (await import('../services/lineSlipSet.js')).answerWithSet(lineUserId, vaultFile, messages);
+          if (messages.length) {
+            try { await send(messages); }
+            catch (error) {
+              // A set's card comes from its slowest picture, when that event's reply may have run out: pushed instead.
+              if (!vaultFile?.imageSet) throw error;
+              if ((await (await import('../services/line.js')).sendLineMessagesOutcome(lineUserId, messages.slice(0, 5))) === 'rejected') throw error;
+              answering.sent = true;
+            }
+          }
           await complete();
           // What may follow the answer (a saved slip's picture attached to its record): never before it.
           await (messages as { after?: () => Promise<void> }).after?.().catch(() => console.error('line-webhook: work after the answer failed'));

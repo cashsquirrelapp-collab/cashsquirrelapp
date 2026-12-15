@@ -1,0 +1,141 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { answerWithSet, gatherSlipSet, sendOverdueSlipSets, slipRows, slipSetOf, SLIP_SET_GRACE_MS, type SlipRow, type SlipSetDeps } from '../backend/src/services/lineSlipSet.js';
+import type { SavedSlip } from '../backend/src/ai/lineSlipSave.js';
+import type { LineMessage } from '../backend/src/services/line.js';
+
+process.env.APP_URL = 'https://krarok.com';
+const USER = '0b9d3c1e-4f5a-4b6c-8d7e-9f0a1b2c3d40';
+const GROUP = 'gSet12345678';
+
+const expenseSlip = (n: number, amount: string, day: string): SavedSlip => ({
+  card: { kind: 'confirm', id: `p_${n}`, title: 'เพิ่มรายจ่าย', changes: [{ label: 'รายการ', value: `ร้านค้า ${n}` }, { label: 'จำนวนเงิน', value: amount }, { label: 'หมวดหมู่', value: 'อาหาร' }, { label: 'วันที่', value: '15 ธ.ค. 2569' }],
+    edit: [{ field: 'amount', label: 'จำนวนเงิน (บาท)', type: 'money', value: amount.replace(/[฿,]/g, '') }, { field: 'category', label: 'หมวดหมู่', type: 'choice', value: 'อาหาร' }, { field: 'date', label: 'วันที่', type: 'date', value: day }] },
+  done: { status: 'applied', kind: 'add_expense', recordId: `e${n}`, path: `/incomeExpense?expense=e${n}`, name: `ร้านค้า ${n}` }, attached: 'ร้านค้า',
+});
+const paymentSlip: SavedSlip = {
+  card: { kind: 'confirm', id: 'p_9', title: 'บันทึกรับเงิน', changes: [{ label: 'งาน', value: 'ตัดต่อวิดีโอ' }, { label: 'ยอดรับ', value: '฿9,000.00' }] },
+  done: { status: 'applied', kind: 'record_payment', jobId: 'j1', name: 'ตัดต่อวิดีโอ', client: 'ลูกค้าตัวอย่าง' }, attached: null,
+};
+
+/** An in-memory stand-in for the private notes and the claims table. */
+function fakeStore() {
+  const notes = new Map<string, Map<number, unknown>>();
+  const claims = new Map<string, 'processing' | 'done'>();
+  const pushed: { line: string; messages: LineMessage[] }[] = [];
+  const deps: SlipSetDeps & Record<string, unknown> = {
+    now: new Date('2026-12-16T05:00:00Z'),
+    note: async (_user, set, note) => { const group = notes.get(set.groupId) ?? new Map(); group.set(set.index, note); notes.set(set.groupId, group); return new Map(group) as never; },
+    drop: async (_user, groupId) => { notes.delete(groupId); },
+    claim: async key => { const was = claims.get(key); if (!was) { claims.set(key, 'processing'); return 'claimed'; } return was === 'done' ? 'done' : 'busy'; },
+    finish: async key => { claims.set(key, 'done'); },
+    exists: async key => claims.has(key),
+    saveGroup: async () => undefined,
+  };
+  return { notes, claims, pushed, deps };
+}
+const own = (text: string) => [{ type: 'text', text }] as LineMessage[];
+const rows = (saved: SavedSlip[]) => slipRows(saved, '2026-12-16');
+
+test('a set of pictures is read from LINE imageSet; one picture or a bad set is not a set', () => {
+  assert.deepEqual(slipSetOf({ imageSet: { id: 'Set12345678', index: 2, total: 30 } }), { groupId: GROUP, index: 2, total: 30 });
+  assert.equal(slipSetOf({}), null);
+  assert.equal(slipSetOf({ imageSet: { id: 'Set12345678', index: 1, total: 1 } }), null);
+  assert.equal(slipSetOf({ imageSet: { id: 'Set12345678', index: 4, total: 3 } }), null);
+  assert.equal(slipSetOf({ imageSet: { id: 'Set12345678', index: 1, total: 51 } }), null);
+});
+
+test('saved slips become rows: name, amount, day and category from their cards; 🗑 only for records the slip made', () => {
+  const [expense, payment] = rows([expenseSlip(1, '฿1,250.50', '2026-12-14'), paymentSlip]);
+  assert.deepEqual(expense, { kind: 'expense', name: 'ร้านค้า 1', amount: 1250.5, date: '2026-12-14', category: 'อาหาร', path: '/incomeExpense?expense=e1', ref: { table: 'expense', id: 'e1' } });
+  assert.equal(payment.kind, 'income'); assert.equal(payment.amount, 9000); assert.equal(payment.date, '2026-12-16', 'no date field: today');
+  assert.equal(payment.client, 'ลูกค้าตัวอย่าง');
+  assert.equal(payment.ref, undefined, 'a payment on older work is never removed from here');
+});
+
+test('three receipts sent at once: the first two say nothing, the last answers once with one card of all three', async () => {
+  const { deps, claims } = fakeStore();
+  const set = (index: number) => ({ groupId: GROUP, index, total: 3 });
+  const after = async () => undefined;
+  const first = await gatherSlipSet('U1', USER, set(2), { rows: rows([expenseSlip(2, '฿200.00', '2026-12-16')]), quiet: true }, Object.assign(own('บันทึกเรียบร้อย'), { after }), deps);
+  assert.deepEqual([...first], []);
+  assert.equal((first as { after?: unknown }).after, after, 'its picture is still attached after the answer');
+  assert.equal(claims.get(`slipwait:${USER}:${GROUP}`), 'processing', 'the wait the every-minute job watches');
+  assert.deepEqual([...await gatherSlipSet('U1', USER, set(1), { rows: rows([expenseSlip(1, '฿100.00', '2026-12-16')]), quiet: true }, own('บันทึกเรียบร้อย'), deps)], []);
+  const last = await gatherSlipSet('U1', USER, set(3), { rows: rows([expenseSlip(3, '฿300.00', '2026-12-15')]), quiet: true }, own('บันทึกเรียบร้อย'), deps);
+  assert.equal(last.length, 1);
+  const card = JSON.stringify(last[0]);
+  assert.match(card, /บันทึกแล้ว 3 รายการ/);
+  assert.ok(card.indexOf('ร้านค้า 1') < card.indexOf('ร้านค้า 2') && card.indexOf('ร้านค้า 2') < card.indexOf('ร้านค้า 3'), 'in the order they were sent');
+  assert.match(card, /−฿600/); assert.match(card, /ai:del:g[0-9a-f]{24}:2/); assert.match(card, /เมื่อวาน/);
+  assert.equal(claims.get(`slipwait:${USER}:${GROUP}`), 'done');
+  assert.equal(claims.get(`slipset:${GROUP}`), 'done');
+});
+
+test('a picture that needs the person answers by itself and stays out of the card; none saved, no card', async () => {
+  const { deps } = fakeStore();
+  const set = (index: number) => ({ groupId: GROUP, index, total: 2 });
+  const asked = await gatherSlipSet('U1', USER, set(1), { rows: [], quiet: false }, own('ขอให้ช่วยตรวจรายการนี้ก่อนบันทึกครับ'), deps);
+  assert.match(JSON.stringify(asked), /ขอให้ช่วยตรวจ/);
+  const last = await gatherSlipSet('U1', USER, set(2), { rows: rows([expenseSlip(2, '฿80.00', '2026-12-16')]), quiet: true }, own('บันทึกเรียบร้อย'), deps);
+  assert.match(JSON.stringify(last), /บันทึกแล้ว 1 รายการ/);
+  const other = fakeStore();
+  await gatherSlipSet('U1', USER, set(1), { rows: [], quiet: false }, own('ไม่ใช่สลิป'), other.deps);
+  assert.deepEqual([...await gatherSlipSet('U1', USER, set(2), { rows: [], quiet: false }, own('ไม่ใช่สลิปเหมือนกัน'), other.deps)].map(m => (m as { text: string }).text), ['ไม่ใช่สลิปเหมือนกัน']);
+});
+
+test('the slowest picture asked a question: its answer and the card go together', async () => {
+  const { deps } = fakeStore();
+  await gatherSlipSet('U1', USER, { groupId: GROUP, index: 1, total: 2 }, { rows: rows([expenseSlip(1, '฿50.00', '2026-12-16')]), quiet: true }, own('บันทึกเรียบร้อย'), deps);
+  const last = await gatherSlipSet('U1', USER, { groupId: GROUP, index: 2, total: 2 }, { rows: [], quiet: false }, own('เลือกงานที่รับเงินนี้ครับ'), deps);
+  assert.equal(last.length, 2);
+  assert.equal((last[0] as { text: string }).text, 'เลือกงานที่รับเงินนี้ครับ');
+  assert.match(JSON.stringify(last[1]), /บันทึกแล้ว 1 รายการ/);
+});
+
+test('anything failing on the way: the picture answers by itself; a single picture is never held', async () => {
+  const answer = Object.assign(own('บันทึกเรียบร้อย'), { userId: USER, slipPart: { rows: [] as SlipRow[], quiet: true } });
+  const broken = await answerWithSet('U1', { imageSet: { id: 'Set12345678', index: 1, total: 2 } }, answer, { note: async () => { throw new Error('db down'); } });
+  assert.equal(broken, answer);
+  assert.equal(await answerWithSet('U1', {}, answer, { note: async () => { throw new Error('never called'); } }), answer);
+});
+
+test('a set that never completes: two minutes after the first quiet picture the every-minute job pushes the card of what was saved', async () => {
+  const { deps, claims, notes, pushed } = fakeStore();
+  await gatherSlipSet('U1', USER, { groupId: GROUP, index: 1, total: 3 }, { rows: rows([expenseSlip(1, '฿120.00', '2026-12-16')]), quiet: true }, own('บันทึกเรียบร้อย'), deps);
+  const read = async () => ({ notes: new Map(notes.get(GROUP) ?? []) as never, stale: [] });
+  let asked = '';
+  const sent = await sendOverdueSlipSets({ ...deps, read, overdue: async before => { asked = before; return [`slipwait:${USER}:${GROUP}`]; },
+    push: async (line, messages) => { pushed.push({ line, messages }); return 'accepted'; } });
+  assert.equal(sent, 1);
+  assert.equal(Date.parse(asked), Date.parse('2026-12-16T05:00:00Z') - SLIP_SET_GRACE_MS);
+  assert.equal(pushed[0].line, 'U1');
+  assert.match(JSON.stringify(pushed[0].messages), /บันทึกแล้ว 1 รายการ/);
+  assert.equal(claims.get(`slipwait:${USER}:${GROUP}`), 'done');
+  // The late picture finds the card already sent and answers by itself.
+  const late = await gatherSlipSet('U1', USER, { groupId: GROUP, index: 2, total: 3 }, { rows: rows([expenseSlip(2, '฿60.00', '2026-12-16')]), quiet: true }, own('บันทึกเรียบร้อย'), deps);
+  assert.deepEqual(late.map(m => (m as { text: string }).text), ['บันทึกเรียบร้อย']);
+});
+
+test('the every-minute job leaves a set being answered right now, and tries a refused push again later', async () => {
+  const { deps, claims, notes } = fakeStore();
+  claims.set(`slipset:${GROUP}`, 'processing');
+  const read = async () => ({ notes: new Map(notes.get(GROUP) ?? []) as never, stale: [] });
+  assert.equal(await sendOverdueSlipSets({ ...deps, read, overdue: async () => [`slipwait:${USER}:${GROUP}`], push: async () => { throw new Error('not called'); } }), 0);
+  const second = fakeStore();
+  await gatherSlipSet('U1', USER, { groupId: GROUP, index: 1, total: 2 }, { rows: rows([expenseSlip(1, '฿10.00', '2026-12-16')]), quiet: true }, own('x'), second.deps);
+  const readSecond = async () => ({ notes: new Map(second.notes.get(GROUP) ?? []) as never, stale: [] });
+  assert.equal(await sendOverdueSlipSets({ ...second.deps, read: readSecond, overdue: async () => [`slipwait:${USER}:${GROUP}`], push: async () => 'rejected' }), 0);
+  assert.equal(second.claims.get(`slipwait:${USER}:${GROUP}`), 'processing', 'still waiting for the next minute');
+});
+
+test('wired in: the file handler says its account and quiet slips, the webhook gathers sets and pushes when a late reply fails, the every-minute job checks', () => {
+  const vault = readFileSync('backend/src/services/lineVaultChat.ts', 'utf8');
+  assert.match(vault, /\{ userId: access\.user\.user_id \}/);
+  assert.match(vault, /const quiet = done\.length > 0 && !left\.length && !repeats\.length;/);
+  const hook = readFileSync('backend/src/handlers/line-webhook.ts', 'utf8');
+  assert.match(hook, /answerWithSet\(lineUserId, vaultFile, messages\)/);
+  assert.match(hook, /sendLineMessagesOutcome\(lineUserId, messages\.slice\(0, 5\)\)/);
+  assert.match(readFileSync('backend/src/handlers/send-job-reminders.ts', 'utf8'), /sendOverdueSlipSets\(\)/);
+});

@@ -1,0 +1,224 @@
+import { randomBytes } from 'node:crypto';
+import { getSupabaseAdmin } from '../config/supabase.js';
+import { patchPrivate } from '../repositories/accounts.js';
+import { savedEntriesMessage, type SavedEntryRow } from '../ai/lineEntrySaved.js';
+import type { SavedRecordRef } from '../ai/lineEntryDelete.js';
+import type { SavedSlip } from '../ai/lineSlipSave.js';
+import { groupIdFor, saveCardGroup } from './lineFileLinks.js';
+import { sendLineMessagesOutcome, type LineMessage } from './line.js';
+import { todayInBangkok } from '../../../shared/dueJobs.js';
+
+// Many receipts sent at once, one card for them all (owner, 2026-12-16: "ทำการ์ดสรุปใบเดียวตอนส่งใบเสร็จหลายใบด้วย").
+// LINE sends each picture of a set as an event of its own; each is still read in a run of its own (so 30 fit the
+// server's call limit), and a slip saved at once stays quiet instead of answering with a card of its own. The picture
+// that completes the set answers once for all of them with the saved-records card (lineEntrySaved.ts, the same card a
+// paste of many records gets: each record, its amount and day, ✏️ and 🗑, ลบทั้งหมด). A picture that needs the person
+// (a question, a job to pick, a slip recorded before, not money) answers on its own as before, and is left out of the card.
+// Never silent (owner, 2026-12-16: "ห้ามอ่านแล้วไม่ตอบ"): if the set is not complete two minutes after its first quiet
+// picture (a run that died), the every-minute job sends the card of what was saved (sendOverdueSlipSets); a picture
+// that finishes after that answers on its own.
+
+/** LINE's own most in one set is far below this; a larger number is not a set we trust. */
+export const SLIP_SET_MAX = 50;
+const NOTE_PREFIX = 'lineSlipSet:';
+const NOTE_TTL_MS = 24 * 60 * 60_000;
+/** How long the claim of a quiet set lasts (cashflow_claim_webhook's lease) plus this before the every-minute job sends it. */
+export const SLIP_SET_GRACE_MS = 30_000;
+const WAIT_PREFIX = 'slipwait:';
+const summaryKey = (groupId: string) => `slipset:${groupId}`;
+const cronKey = (groupId: string) => `slipcron:${groupId}`;
+
+export interface SlipSet { groupId: string; index: number; total: number }
+/** A picture of several sent at once, or null. */
+export function slipSetOf(event: { imageSet?: { id?: string; index?: number; total?: number } }): SlipSet | null {
+  const groupId = groupIdFor(event.imageSet?.id);
+  const index = Number(event.imageSet?.index), total = Number(event.imageSet?.total);
+  if (!groupId || !Number.isInteger(index) || !Number.isInteger(total) || total < 2 || total > SLIP_SET_MAX || index < 1 || index > total) return null;
+  return { groupId, index, total };
+}
+
+/** One saved record for the card; `ref` lets 🗑 remove it (an expense or a job this slip made, never a payment on older work). */
+export interface SlipRow extends Omit<SavedEntryRow, 'deletable'> { ref?: { table: 'expense' | 'job'; id: string } }
+/** What one picture of a set did: the records it saved, and whether its own answer waits for the card. */
+export interface SlipPart { rows: SlipRow[]; quiet: boolean }
+interface Note { rows: SlipRow[]; at: string; line: string }
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const NAME_LABELS = ['งาน', 'ชื่องาน', 'รายการ', 'ชื่อรายการ'];
+const money = (text: string | undefined) => {
+  const found = /([\d,]+(?:\.\d+)?)/.exec(String(text ?? '').replace(/฿\s?/, ''));
+  const value = found ? Number(found[1].replace(/,/g, '')) : NaN;
+  return Number.isFinite(value) && value > 0 ? value : null;
+};
+
+/** The saved slips of one picture as rows of the card: name, signed amount, day and category from the card that saved them. */
+export function slipRows(saved: SavedSlip[], today = todayInBangkok()): SlipRow[] {
+  return saved.flatMap(({ card, done }) => {
+    const shown = (...labels: string[]) => card.changes.find(item => labels.includes(item.label) && item.value && item.value !== '—')?.value;
+    const field = (type: string) => card.edit?.find(item => item.type === type && item.value)?.value;
+    const amount = money(card.changes.find(item => /฿\s?\d/.test(item.value) && /จำนวนเงิน|ยอด/.test(item.label))?.value) ?? money(field('money'));
+    if (amount === null) return [];
+    const day = field('date');
+    const expense = done.kind === 'add_expense';
+    const ref = expense && done.recordId ? { table: 'expense' as const, id: done.recordId } : done.kind === 'add_job' && done.jobId ? { table: 'job' as const, id: done.jobId } : undefined;
+    const category = card.edit?.find(item => item.field === 'category')?.value || shown('หมวดหมู่') || null;
+    return [{ kind: expense ? 'expense' : 'income', name: done.name || shown(...NAME_LABELS) || card.title, amount, date: day && ISO_DAY.test(day) ? day : today,
+      category, ...(done.client ? { client: done.client } : {}), ...(done.path ? { path: done.path } : {}), ...(ref ? { ref } : {}) } satisfies SlipRow];
+  });
+}
+
+async function readNotes(userId: string, groupId: string, now: Date): Promise<{ notes: Map<number, Note>; stale: string[] }> {
+  const { data, error } = await getSupabaseAdmin().from('cashflow_private_state').select('data').eq('user_id', userId).maybeSingle();
+  if (error) throw error;
+  const value = (data as { data?: unknown } | null)?.data;
+  const notes = new Map<number, Note>();
+  const stale: string[] = [];
+  for (const [key, entry] of Object.entries(value && typeof value === 'object' ? value as Record<string, unknown> : {})) {
+    if (!key.startsWith(NOTE_PREFIX)) continue;
+    const note = entry as Note | null;
+    if (!note || typeof note.at !== 'string' || !Array.isArray(note.rows) || now.getTime() - Date.parse(note.at) >= NOTE_TTL_MS) { stale.push(key); continue; }
+    const [, set, at] = key.slice(NOTE_PREFIX.length).match(/^([^:]+):(\d{1,2})$/) ?? [];
+    if (set === groupId) notes.set(Number(at), note);
+  }
+  return { notes, stale };
+}
+
+/** Notes one picture of a set; returns every picture of the set noted so far, and drops notes a day old. */
+export async function noteSlipPart(userId: string, set: SlipSet, note: Note, now = new Date()): Promise<Map<number, Note>> {
+  await patchPrivate(userId, { [`${NOTE_PREFIX}${set.groupId}:${set.index}`]: note });
+  const { notes, stale } = await readNotes(userId, set.groupId, now);
+  if (stale.length) await patchPrivate(userId, {}, stale).catch(() => undefined);
+  return notes;
+}
+
+const dropNotes = (userId: string, groupId: string, indexes: number[]) => patchPrivate(userId, {}, indexes.map(at => `${NOTE_PREFIX}${groupId}:${at}`));
+
+async function claim(key: string): Promise<'claimed' | 'busy' | 'done'> {
+  const { data, error } = await getSupabaseAdmin().rpc('cashflow_claim_webhook', { p_key: key });
+  if (error) throw error;
+  return data === 'claimed' ? 'claimed' : data === 'done' ? 'done' : 'busy';
+}
+async function finish(key: string): Promise<void> {
+  const { error } = await getSupabaseAdmin().from('cashflow_webhook_events').update({ status: 'done' }).eq('key', key);
+  if (error) throw error;
+}
+async function exists(key: string): Promise<boolean> {
+  const { data, error } = await getSupabaseAdmin().from('cashflow_webhook_events').select('key').eq('key', key).maybeSingle();
+  if (error) throw error;
+  return Boolean(data);
+}
+
+export interface SlipSetDeps {
+  note?: typeof noteSlipPart; drop?: typeof dropNotes; claim?: typeof claim; finish?: typeof finish; exists?: typeof exists;
+  saveGroup?: typeof saveCardGroup; now?: Date;
+}
+
+/** The one card for the set's saved records, kept a day for 🗑 and ลบทั้งหมด (lineEntryDelete.ts) as a paste's card is. */
+export async function slipSetCard(userId: string, rows: SlipRow[], deps: SlipSetDeps = {}): Promise<LineMessage> {
+  const refs = rows.flatMap((row, at): SavedRecordRef[] => (row.ref ? [{ kind: 'saved_record', table: row.ref.table, id: row.ref.id, name: row.name, amount: row.amount, at }] : []));
+  const groupId = `g${randomBytes(12).toString('hex')}`;
+  const kept = refs.length ? await (deps.saveGroup ?? saveCardGroup)(userId, groupId, { cards: refs, files: 0 }).then(() => true, () => false) : false;
+  const entries = rows.map(({ ref, ...row }): SavedEntryRow => ({ ...row, deletable: kept && Boolean(ref) }));
+  return savedEntriesMessage(entries, todayInBangkok(deps.now), kept ? groupId : undefined);
+}
+
+const orderedRows = (notes: Map<number, Note>) => [...notes.entries()].sort((a, b) => a[0] - b[0]).flatMap(([, note]) => note.rows);
+/** Keeps what runs after the answer (a saved slip's picture attached to its record) on whatever is sent instead. */
+const carry = (from: LineMessage[], messages: LineMessage[]): LineMessage[] => {
+  const after = (from as { after?: unknown }).after;
+  return after ? Object.assign(messages, { after }) : messages;
+};
+
+/**
+ * One picture of a set, after it was read and its answer made (`own`). Returns what this picture's event sends: nothing
+ * while the set is incomplete and its slip was saved at once; the set's card from the picture that completes it; its
+ * own answer in every other case, and whenever anything here fails.
+ */
+export async function gatherSlipSet(lineUserId: string, userId: string, set: SlipSet, part: SlipPart, own: LineMessage[], deps: SlipSetDeps = {}): Promise<LineMessage[]> {
+  const now = deps.now ?? new Date();
+  const isThere = deps.exists ?? exists;
+  const notes = await (deps.note ?? noteSlipPart)(userId, set, { rows: part.rows, at: now.toISOString(), line: lineUserId }, now);
+  if (notes.size < set.total) {
+    // The every-minute job already sent the card without this one: it answers by itself.
+    if (!part.quiet || await isThere(cronKey(set.groupId))) return own;
+    // The first quiet picture starts the wait the every-minute job watches; the others find it held.
+    await (deps.claim ?? claim)(`${WAIT_PREFIX}${userId}:${set.groupId}`);
+    return carry(own, []);
+  }
+  const claimed = await (deps.claim ?? claim)(summaryKey(set.groupId));
+  if (claimed !== 'claimed') {
+    // Another picture completing the set at the same moment answers for this one too, unless the every-minute job sent it.
+    if (await isThere(cronKey(set.groupId))) return own;
+    return part.quiet ? carry(own, []) : own;
+  }
+  const rows = orderedRows(notes);
+  const card = rows.length ? [await slipSetCard(userId, rows, deps)] : [];
+  // Not marked done before the card is made: if this run dies, the claim runs out and the every-minute job sends it.
+  const done = deps.finish ?? finish;
+  await Promise.all([done(summaryKey(set.groupId)), done(`${WAIT_PREFIX}${userId}:${set.groupId}`)]).catch(() => console.error('line-slipset: a claim was not finished'));
+  await (deps.drop ?? dropNotes)(userId, set.groupId, [...notes.keys()]).catch(() => console.error('line-slipset: notes not dropped'));
+  return carry(own, [...(part.quiet ? [] : own.slice(0, 5 - card.length)), ...card]);
+}
+
+/** handleLineFileMessage's answer (lineVaultChat.ts): its account and, when it saved slips quietly, their rows. */
+type FileAnswer = LineMessage[] & { userId?: string; slipPart?: SlipPart };
+/** The webhook's step for a picture: a set's picture goes through gatherSlipSet, anything else is sent as it is. */
+export async function answerWithSet(lineUserId: string, event: { imageSet?: { id?: string; index?: number; total?: number } }, answer: LineMessage[], deps: SlipSetDeps = {}): Promise<LineMessage[]> {
+  const set = slipSetOf(event);
+  const { userId, slipPart } = answer as FileAnswer;
+  if (!set || !userId) return answer;
+  try { return await gatherSlipSet(lineUserId, userId, set, slipPart ?? { rows: [], quiet: false }, answer, deps); }
+  catch (error) {
+    console.error('line-slipset: the set was not gathered', { type: error instanceof Error ? error.name : 'unknown' });
+    return answer;
+  }
+}
+
+export interface OverdueDeps extends SlipSetDeps {
+  overdue?: (before: string) => Promise<string[]>;
+  read?: typeof readNotes;
+  push?: typeof sendLineMessagesOutcome;
+}
+async function overdueKeys(before: string): Promise<string[]> {
+  const { data, error } = await getSupabaseAdmin().from('cashflow_webhook_events').select('key')
+    .eq('status', 'processing').like('key', `${WAIT_PREFIX}%`).lt('lease_until', before).limit(10);
+  if (error) throw error;
+  return ((data ?? []) as { key: string }[]).map(row => row.key);
+}
+
+/**
+ * The every-minute job (send-job-reminders.ts): a set whose quiet pictures waited past the claim's lease and
+ * SLIP_SET_GRACE_MS without the set completing gets its card pushed now, from what was saved. Returns how many were sent.
+ */
+export async function sendOverdueSlipSets(deps: OverdueDeps = {}): Promise<number> {
+  const now = deps.now ?? new Date();
+  const keys = await (deps.overdue ?? overdueKeys)(new Date(now.getTime() - SLIP_SET_GRACE_MS).toISOString());
+  const done = deps.finish ?? finish;
+  let sent = 0;
+  for (const key of keys) {
+    const [, userId, groupId] = /^slipwait:([0-9a-f-]{36}):(g[A-Za-z0-9]{6,40})$/.exec(key) ?? [];
+    if (!userId || !groupId) { await done(key).catch(() => undefined); continue; }
+    try {
+      const claimed = await (deps.claim ?? claim)(summaryKey(groupId));
+      if (claimed === 'busy') continue;
+      if (claimed === 'done') { await done(key); continue; }
+      // Marked before the notes are read: a picture finishing from here on answers by itself (gatherSlipSet).
+      await (deps.claim ?? claim)(cronKey(groupId));
+      const { notes } = await (deps.read ?? readNotes)(userId, groupId, now);
+      const rows = orderedRows(notes);
+      const line = [...notes.values()].find(note => typeof note.line === 'string' && note.line)?.line;
+      if (rows.length && line) {
+        const outcome = await (deps.push ?? sendLineMessagesOutcome)(line, [await slipSetCard(userId, rows, deps)]);
+        // Refused: tried again next minute. Unknown (sent, no answer back): not sent twice.
+        if (outcome === 'rejected') throw new Error('push refused');
+        sent += 1;
+      }
+      await Promise.all([done(summaryKey(groupId)), done(cronKey(groupId)), done(key)]);
+      await (deps.drop ?? dropNotes)(userId, groupId, [...notes.keys()]).catch(() => undefined);
+    } catch (error) {
+      // Left as it is: the claim runs out and the next minute tries again.
+      console.error('line-slipset: an overdue set was not sent', { type: error instanceof Error ? error.message.slice(0, 40) : 'unknown' });
+    }
+  }
+  return sent;
+}
