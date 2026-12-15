@@ -2,6 +2,7 @@ import { GOALS, OCCUPATIONS, RECORD_PLACES, UNRELEASED_GOALS, WORK_TYPES, onboar
 import { validateChanges } from '../../../shared/validation.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { patchPrivate } from '../repositories/accounts.js';
+import { callsSoFar } from '../security/callCount.js';
 import { loadGoogle } from '../repositories/google.js';
 import type { LineMessage } from './line.js';
 import { LINE_CARD_COLORS as C, lineCard } from './lineCards.js';
@@ -16,7 +17,10 @@ import { USE_LABELS, USE_TYPES } from './lineTry.js';
 export type AskKey = 'use' | 'work' | 'occupation' | 'goal' | 'records';
 // Where records were kept before is no longer asked (owner, 2026-12-04: "คำถามที่ไม่ได้เอา data ไว้ทำต่อไม่ต้องถาม"): the
 // start-steps card offers to bring old records in instead (services/lineStartSteps.ts). An old button still saves its answer.
-const ASK_ORDER: AskKey[] = ['use', 'work', 'occupation', 'goal'];
+// The kind of work first (owner, 2026-12-15: "ทำไมคนส่วนใหญ่เวลาสมัครมาไม่ระบุ...ประเภทงานของตัวเอง"): the sign-up screen asks
+// only the name, so this is where it is asked. The use (ส่วนตัว / งาน / บริษัท) only stands in for it, so it is asked only
+// when the kind of work was skipped.
+const ASK_ORDER: AskKey[] = ['work', 'use', 'occupation', 'goal'];
 export const ASK_POSTBACK = /^ask:(use|work|occupation|goal|records):([a-z_]{2,24})$/;
 export const SHEET_LATER = 'nudge:sheet:later';
 const DAY = 86_400_000;
@@ -35,7 +39,7 @@ const SHORT: Record<AskKey, Record<string, string>> = {
 };
 const QUESTION: Record<AskKey, string> = {
   use: 'ขอถามนิดนึงครับ ใช้กระรอกแบบไหน?',
-  work: 'ตอนนี้ทำงานแบบไหนครับ?',
+  work: 'ขอถามนิดนึงครับ ตอนนี้ทำงานแบบไหน?',
   occupation: 'งานหลักของคุณด้านไหนครับ?',
   goal: 'อยากให้เลขาช่วยเรื่องไหนที่สุดครับ?',
   records: 'ก่อนหน้านี้จดรายรับรายจ่ายไว้ที่ไหนครับ?',
@@ -58,7 +62,7 @@ export function readNudgeState(value: unknown): NudgeState {
 export function nextQuestion(record: OnboardingRecord | null, state: NudgeState): AskKey | null {
   if (!record || (record.channel !== 'line' && !record.use)) return null;
   const empty: Record<AskKey, boolean> = {
-    use: !record.use, work: !record.work_type, occupation: !record.occupations.length, goal: !record.goals.length, records: !record.records_in,
+    use: !record.use && !record.work_type, work: !record.work_type, occupation: !record.occupations.length, goal: !record.goals.length, records: !record.records_in,
   };
   return ASK_ORDER.find(key => empty[key] && !(state.skipped ?? []).includes(key)) ?? null;
 }
@@ -110,15 +114,17 @@ export interface NudgeDeps {
  * returned step runs once the save is known to have worked: it counts the records (now including the new one), keeps
  * the date, and gives the one message — or null. Never fails the answer it follows.
  */
-export async function prepareNudge(lineUserId: string, deps: NudgeDeps = nudgeDeps): Promise<() => Promise<LineMessage | null>> {
+export async function prepareNudge(lineUserId: string, deps: NudgeDeps = nudgeDeps, options: { questionsOnly?: boolean } = {}): Promise<() => Promise<LineMessage | null>> {
   const none = async () => null;
   try {
     const userId = await deps.userOf(lineUserId);
     if (!userId) return none;
-    const [{ record, nudges }, sheetsOpen] = await Promise.all([deps.state(userId), deps.sheetsOpen(userId)]);
+    // questionsOnly (after money saved at once): the question alone, without the sheet offer's reads, so the message that
+    // just did the AI round and the save stays well inside the server's limit on calls.
+    const [{ record, nudges }, sheetsOpen] = await Promise.all([deps.state(userId), options.questionsOnly ? false : deps.sheetsOpen(userId)]);
     const now = deps.now().getTime();
     if (nudges.at && now - Date.parse(nudges.at) < GAP_MS) return none;
-    const sheetDue = sheetsOpen && (!nudges.sheetLaterAt || now - Date.parse(nudges.sheetLaterAt) > 14 * DAY)
+    const sheetDue = !options.questionsOnly && sheetsOpen && (!nudges.sheetLaterAt || now - Date.parse(nudges.sheetLaterAt) > 14 * DAY)
       && (!nudges.sheetOfferedAt || now - Date.parse(nudges.sheetOfferedAt) > 3 * DAY) && (!deps.canConnectSheets || await deps.canConnectSheets(userId).catch(() => false)) && !(await deps.hasSheet(userId));
     const key = nextQuestion(record, nudges);
     if (!sheetDue && !key) return none;
@@ -135,7 +141,8 @@ export async function prepareNudge(lineUserId: string, deps: NudgeDeps = nudgeDe
         }
         if (!key) return null;
         await deps.saveNudges(userId, { ...nudges, at: stamp });
-        return buildQuestion(key, sheetsOpen);
+        // Only the goal question has an option that depends on the sheet feature: read it only then.
+        return buildQuestion(key, options.questionsOnly ? key === 'goal' && await deps.sheetsOpen(userId).catch(() => false) : sheetsOpen);
       } catch {
         console.error('line-nudges: nothing offered after a save');
         return null;
@@ -150,6 +157,21 @@ export async function prepareNudge(lineUserId: string, deps: NudgeDeps = nudgeDe
 /** After a record is saved in LINE: one well-timed thing, or nothing. */
 export async function nudgeAfterSave(lineUserId: string, deps: NudgeDeps = nudgeDeps): Promise<LineMessage | null> {
   return (await prepareNudge(lineUserId, deps))();
+}
+
+/** Whether an answer saved a record with no tap first (money saved at once since 2026-12-12, a pasted list saved at once since
+ *  2026-12-13): its done card says so. The save words are this server's own (lineBridge savedMoneyMessage / savedListMessage,
+ *  lineSlipSave); a duplicate slip, a cancel or "บันทึกแล้ว 0 รายการ" is not a save. */
+export function savedAtOnce(reply: readonly LineMessage[]): boolean {
+  return reply.some(message => message.type === 'flex'
+    && /^(?:บันทึก(?:รายจ่าย|รับเงิน|งาน)แล้ว|เพิ่มงานแล้ว|บันทึกแล้ว [1-9]\d* รายการ)/.test(String((message as { altText?: unknown }).altText ?? '')));
+}
+
+// A question after a save costs about four outside calls (who, the welcome record, the kept dates, the new date). The
+// server stops a message at 50 (Workers Free); a save that has already used many is answered without the question.
+const QUESTION_CALL_ROOM = 42;
+export function roomForQuestion(calls: number | null = callsSoFar()): boolean {
+  return calls === null || calls <= QUESTION_CALL_ROOM;
 }
 
 /** Whether a LINE command saved something (ยืนยัน on one card, บันทึกทั้งหมด on a set) and its answer says it worked. */

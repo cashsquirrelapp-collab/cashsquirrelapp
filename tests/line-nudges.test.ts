@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ASK_POSTBACK, SHEET_LATER, buildQuestion, buildSheetOffer, handleNudgeTap, nextQuestion, nudgeAfterSave, readNudgeState, savedByCommand,
-  withAnswer, type AnswerDeps, type AskKey, type NudgeDeps, type NudgeState,
+  ASK_POSTBACK, SHEET_LATER, buildQuestion, buildSheetOffer, handleNudgeTap, nextQuestion, nudgeAfterSave, prepareNudge, readNudgeState,
+  roomForQuestion, savedAtOnce, savedByCommand, withAnswer, type AnswerDeps, type AskKey, type NudgeDeps, type NudgeState,
 } from '../backend/src/services/lineNudges.js';
 import { lineEventCommand } from '../backend/src/handlers/line-webhook.js';
 import { settingsFor } from '../backend/src/services/lineSignup.js';
@@ -32,9 +32,12 @@ test('a LINE sign-up is marked, so its unanswered questions can be asked later; 
   const record = lineRecord();
   assert.equal(record.channel, 'line');
   assert.equal(record.status, 'SKIPPED');
-  assert.equal(nextQuestion(record, {}), 'use');
+  // The kind of work first (owner, 2026-12-15); the use stands in for it only when it was skipped.
+  assert.equal(nextQuestion(record, {}), 'work');
   assert.equal(nextQuestion(lineRecord({ use: 'business' }), {}), 'work');
+  assert.equal(nextQuestion(record, { skipped: ['work'] }), 'use');
   assert.equal(nextQuestion(lineRecord({ use: 'business' }), { skipped: ['work'] }), 'occupation');
+  assert.equal(nextQuestion(lineRecord({ work_type: 'freelance' }), {}), 'occupation');
   // A web account (no channel, no use) is never asked in the chat.
   const { channel: _channel, ...web } = record;
   assert.equal(nextQuestion(web as OnboardingRecord, {}), null);
@@ -66,7 +69,8 @@ test('every question is one tap: short labels that fit LINE (20 characters), ids
 test('after a save: one question, then nothing for 20 hours', async () => {
   const first = deps();
   const message = await nudgeAfterSave('U1', first.value) as any;
-  assert.equal(message.text, 'ขอถามนิดนึงครับ ใช้กระรอกแบบไหน?');
+  assert.equal(message.text, 'ขอถามนิดนึงครับ ตอนนี้ทำงานแบบไหน?');
+  assert.equal(message.quickReply.items[0].action.data, 'ask:work:freelance');
   assert.equal(first.saved[0].at, NOW.toISOString());
   const soon = deps({ nudges: { at: new Date(NOW.getTime() - 3 * 3_600_000).toISOString() } });
   assert.equal(await nudgeAfterSave('U1', soon.value), null);
@@ -160,4 +164,49 @@ test('สร้างชีตใหม่ให้ picks the workbook from the 
   for (const welcome of [null, { use: 'company', occupations: ['photo_video'] }, { use: 'business', occupations: ['trade_owner'] }]) {
     assert.ok(businessProfileSchema.safeParse(profileFromWelcome(welcome, NOW)).success);
   }
+});
+
+// Money saved at once (2026-12-12) has no confirm tap, so the welcome question had stopped coming (owner, 2026-12-15:
+// "ทำไมคนส่วนใหญ่เวลาสมัครมาไม่ระบุ...ประเภทงานของตัวเอง"). Its done card now counts as a save.
+test('a record saved at once counts as a save; a duplicate slip, a cancel or nothing saved does not', async () => {
+  const { savedMoneyMessage, savedListMessage } = await import('../backend/src/ai/lineBridge.js');
+  const card = (kind: string, name: string) => ({ kind: 'confirm', title: name, path: '/incomeExpense', saved: { kind, name },
+    changes: [{ label: 'รายการ', value: name }, { label: 'จำนวนเงิน', value: '฿50' }, { label: 'วันที่', value: '15 ธ.ค. 2569' }] }) as any;
+  assert.equal(savedAtOnce([savedMoneyMessage([card('add_expense', 'ข้าวมันไก่')])]), true);
+  assert.equal(savedAtOnce([savedMoneyMessage([card('record_payment', 'ค่างานโลโก้')])]), true);
+  assert.equal(savedAtOnce([savedMoneyMessage([card('add_expense', 'ข้าว'), card('add_expense', 'กาแฟ')])]), true);
+  assert.equal(savedAtOnce([savedListMessage([card('add_expense', 'ข้าว'), card('add_expense', 'กาแฟ'), card('record_payment', 'ค่างาน')])]), true);
+  const flex = (altText: string) => ({ type: 'flex' as const, altText, contents: {} });
+  assert.equal(savedAtOnce([flex('เพิ่มงานแล้ว: ถ่ายรูปสินค้า')]), true);
+  assert.equal(savedAtOnce([flex('บันทึกงานแล้ว: ถ่ายรูปสินค้า')]), true);
+  for (const altText of ['สลิปนี้บันทึกไว้แล้ว', 'ยกเลิกรายการแล้ว ไม่ได้บันทึก', 'บันทึกแล้ว 0 รายการ', 'สรุปเดือนนี้', 'ยืนยันรายการ']) {
+    assert.equal(savedAtOnce([flex(altText)]), false, altText);
+  }
+  assert.equal(savedAtOnce([{ type: 'text', text: 'บันทึกรายจ่ายแล้ว' }]), false);
+  assert.equal(savedAtOnce([]), false);
+});
+
+test('after money saved at once: the question alone, without the sheet offer\'s reads', async () => {
+  const reads: string[] = [];
+  const run = deps({
+    sheetsOpen: async () => { reads.push('sheetsOpen'); return true; },
+    hasSheet: async () => { reads.push('hasSheet'); return false; },
+    records: async () => { reads.push('records'); return 9; },
+  });
+  const message = await (await prepareNudge('U1', run.value, { questionsOnly: true }))() as any;
+  assert.equal(message.text, 'ขอถามนิดนึงครับ ตอนนี้ทำงานแบบไหน?');
+  assert.deepEqual(reads, []);
+  assert.equal(run.saved[0].at, NOW.toISOString());
+  // Still once in 20 hours, and the goal question still reads whether ลงชีตที่ใช้อยู่ may be offered.
+  assert.equal(await (await prepareNudge('U1', deps({ nudges: { at: NOW.toISOString() } }).value, { questionsOnly: true }))(), null);
+  const goal = deps({ record: lineRecord({ work_type: 'freelance', occupations: ['marketing'] }), sheetsOpen: async () => true });
+  const goalMessage = await (await prepareNudge('U1', goal.value, { questionsOnly: true }))() as any;
+  assert.ok(goalMessage.quickReply.items.some((item: any) => item.action.data === 'ask:goal:my_sheet'));
+});
+
+test('the question is left out when the message has already used most of its calls', () => {
+  assert.equal(roomForQuestion(null), true);
+  assert.equal(roomForQuestion(20), true);
+  assert.equal(roomForQuestion(42), true);
+  assert.equal(roomForQuestion(43), false);
 });

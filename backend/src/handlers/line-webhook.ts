@@ -431,9 +431,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           const firstSteps = assistantReply.length > 0 && assistantReply.length < 5 && assistantReply.some(message => message.type === 'flex')
             ? await (await import('../services/lineStartSteps.js')).startStepsAfterFirst(lineUserId) : null;
           if (firstSteps) assistantReply.push(firstSteps);
-          const ready = nudges && !firstSteps ? await nudges : null;
-          if (ready && assistantReply.length < 5 && ready.module.savedByCommand(messageText, assistantReply)) {
-            const nudge = await ready.finish();
+          // The welcome question also follows the first record, beside the start-steps card, and money saved at once
+          // (2026-12-12), which has no confirm tap (owner, 2026-12-15: almost nobody had been asked their kind of work,
+          // because the question waited for a tap that saves no longer need). There it is the question alone, and only
+          // while the message has calls to spare.
+          if (assistantReply.length < 5) {
+            const ready = nudges ? await nudges : null;
+            const module = ready?.module ?? await import('../services/lineNudges.js').catch(() => null);
+            const nudge = ready && ready.module.savedByCommand(messageText, assistantReply) ? await ready.finish()
+              : !nudges && module?.savedAtOnce(assistantReply) && module.roomForQuestion()
+                ? await (await module.prepareNudge(lineUserId, undefined, { questionsOnly: true }))() : null;
             if (nudge) assistantReply.push(nudge);
           }
           // An empty answer is a linked message that needs no reply (an unrecognised message).
