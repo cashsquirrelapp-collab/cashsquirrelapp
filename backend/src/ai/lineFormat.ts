@@ -412,6 +412,8 @@ function cardMessages(cards: AssistantCard[], room: number, context: ReplyContex
   const seen = new Set<string>();
   const all = cards.flatMap(card => {
     if (card.kind === 'client_link') return clientLinkMessages(card);
+    // The payment QR เลขา made (payment_qr): the picture alone, under the answer that says it. Only the app's own address.
+    if (card.kind === 'payment_qr') return /^https:\/\/[^/\s]+\/api\/qr-picture\?t=[\w-]+$/.test(card.imageUrl) ? [{ type: 'image' as const, originalContentUrl: card.imageUrl, previewImageUrl: card.imageUrl }] : [];
     if (!isChoice(card)) return [cardMessage(card, context)];
     if (seen.has(card.choice.group)) return [];
     seen.add(card.choice.group);

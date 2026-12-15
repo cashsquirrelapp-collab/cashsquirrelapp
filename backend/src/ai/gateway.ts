@@ -113,6 +113,8 @@ export interface AssistantDependencies {
   clientLink?: ToolContext['clientLink'];
   /** The plan for the timed job reminders' monthly count (shared/jobReminders.ts). */
   reminderTier?: ToolContext['reminderTier'];
+  /** LINE: the account's payment QR picture (payment_qr; services/lineQr.ts paymentQrFor). */
+  paymentQr?: ToolContext['paymentQr'];
 }
 
 export interface ModelCall {
@@ -185,17 +187,27 @@ const LASTING = /^(?:propose_|remember$|forget_memory$)/;
 /** Words that say a change was made or a reminder will come: never true of an answer from the conversation route. */
 const CLAIMS_DONE = /(?:ลง(?:ปฏิทิน|ตาราง(?:งาน)?|นัด)|ตั้ง(?:เตือน|เวลาเตือน)|จดนัด|จัดลง|เพิ่มนัด)[^\n]{0,30}?(?:แล้ว|เรียบร้อย)|บันทึก(?:ให้)?(?:แล้ว|เรียบร้อย)|จะ[^\n]{0,20}?เตือน(?:ให้|คุณ|นะ)|(?:เตือน|แจ้ง)ให้(?:แล้ว|เรียบร้อย)|การ์ด[^\n]{0,40}?(?:ไว้ให้|ให้แล้ว|เรียบร้อย)|(?:เตรียม|ทำ)[^\n]{0,30}?ไว้ให้(?:แล้ว)?|จัดการ(?:ให้)?(?:เรียบร้อย)?แล้ว|นี่ไง\s*การ์ด/;
 export const claimsDone = (text: string) => CLAIMS_DONE.test(text.normalize('NFC'));
+// Owner, 2026-12-15, a LINE screenshot: "QR รับเงินยอด ฿11,800 ตามนี้เลยจ้า สแกนแล้วจ่ายโลด" with no picture, and "ใบแจ้งหนี้
+// เดี๋ยวเลขาจัดให้แป๊บเดียว รอตรวจการ์ดแล้วกดยืนยัน" with no card. Both went out as they were.
+/** A card promised or pointed at ("เดี๋ยวเลขาจัดให้", "รอตรวจการ์ด"): untrue when no card was made. */
+const CLAIMS_CARD = /เดี๋ยว(?:เลขา|ผม|หนู|ดิฉัน|เรา)?\s*(?:จัด|ทำ|ออก|เตรียม|ส่ง)(?:ให้|ไป)|(?:รอ|ลอง)?(?:ตรวจ|เช็ก|เช็ค)การ์ด/u;
+/** A QR said to be here or sent ("QR … ตามนี้", "คิวอาร์ … สแกนแล้วจ่าย"): untrue without its picture. */
+const CLAIMS_QR = /(?:qr|คิว\s*อา(?:ร์)?)[^\n]{0,40}?(?:ตามนี้|นี่เลย|ให้แล้ว|มาแล้ว|ไปแล้ว|เรียบร้อย|สแกน(?:ได้|แล้ว|จ่าย)|ส่งต่อ)/iu;
+export const claimsCard = (text: string) => CLAIMS_CARD.test(text.normalize('NFC'));
+export const claimsQr = (text: string) => CLAIMS_QR.test(text.normalize('NFC'));
 /** Workers Free cuts a run off at 50 outside calls, and then nothing is sent at all (owner, 2026-12-13: "พอใช้น้องเยอะๆ ...
  *  เงียบหรือหายไปเลย"). Past this many, no further model round or second attempt starts: what is ready is answered, and
  *  the save, the sheet hand-off and LINE's reply still have room. Outside counted work (tests, Node) it never stops. */
 export const CALL_STOP = 34;
 const nearCallLimit = () => (callsSoFar() ?? 0) >= CALL_STOP;
 /** Told to the action model when its answer said a card was ready or something saved, and no tool ran. */
-export const NO_CARD_YET = 'SYSTEM CHECK: your last draft told the user a card was ready or something was saved or set, but no tool was called, so nothing exists and the user sees no card. Earlier assistant lines in the history that say a card is ready are wrong in the same way. Call the right propose_ tool now in this turn (a day with no pay is propose_add_appointment; a job with pay is propose_add_job), then answer in one short line. Never say a card exists unless a tool made it in this answer.';
+export const NO_CARD_YET = 'SYSTEM CHECK: your last draft told the user a card was ready or something was saved or set, but no tool was called, so nothing exists and the user sees no card. Earlier assistant lines in the history that say a card is ready are wrong in the same way. Call the right propose_ tool now in this turn (a day with no pay is propose_add_appointment; a job with pay is propose_add_job), then answer in one short line. Never say a card exists unless a tool made it in this answer. A payment QR said to be sent needs payment_qr called in this answer.';
 
 /** Everyday talk on the conversation route gets these tools; anything else hands over (route_to_action) with every tool. */
 const SHORT_CHAT_TOOLS = new Set(['remember', 'recall_memories', 'forget_memory', 'feature_lookup', 'navigate_to_feature', 'route_to_action', 'ask_user',
-  'money_summary', 'receivables', 'search_jobs', 'financial_summary']);
+  'money_summary', 'receivables', 'search_jobs', 'financial_summary', 'payment_qr']);
+/** A payment QR is talked about: payment_qr goes with this message in LINE (owner, 2026-12-15). */
+const QR_WORDS = /qr|คิว\s*อา/iu;
 /** Words about the account's records: such a message, or one right after it, keeps every tool. Files and 50 ทวิ joined
  * on 2026-10-31, when the vault opened to everyone (its search_vault and wht_tracking tools are not in the short set). */
 // ทวง and สัปดาห์/อาทิตย์ (2026-11-02): asking for a payment reminder or the week's plan needs collection_draft / week_plan.
@@ -354,7 +366,7 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
   const attachmentName = attachmentNames[0] || '';
   const toolbox = createToolbox({ user: request.user, proposals: deps.proposals, memory: deps.memory, loadVaultFiles: deps.loadVaultFiles, now: deps.now,
     isAdmin: request.plan === 'admin', requestText: request.text, hasAttachment: sentFiles.length > 0, accountName: request.accountName, channel: request.channel,
-    attachmentName, attachmentNames, clientLink: deps.clientLink, reminderTier: deps.reminderTier });
+    attachmentName, attachmentNames, clientLink: deps.clientLink, reminderTier: deps.reminderTier, paymentQr: request.channel === 'line' ? deps.paymentQr : undefined });
   const memos: string[] = [];
   const signals: KnowledgeSignal[] = detectSignals(request.text, request.history);
   const calls: ModelCall[] = [];
@@ -539,6 +551,8 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
     || decision.intent === 'payment' || [request.text, ...recentUser.slice(-2)].some(text => MONEY_IN.test(text));
   const shortTools = !accounting && !hasFile && !request.pendingConfirmation && decision.intent === 'chat'
     && ![request.text, ...recentUser.slice(-2)].some(text => RECORD_WORDS.test(text));
+  const qrHere = request.channel === 'line' && Boolean(deps.paymentQr)
+    && [request.text, ...(request.history ?? []).slice(-4).map(turn => turn.text)].some(text => QR_WORDS.test(text));
   const documents = hasFile || DOCUMENT_WORDS.test(request.text) || decision.intent === 'document'
     || (request.history ?? []).slice(-12).some(turn => DOCUMENT_WORDS.test(turn.text) || FILE_MARK.test(turn.text));
   const sayLines: string[] = [];
@@ -585,7 +599,7 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
     // which picture goes with which record, and each picture is attached when its record is confirmed (lineFileLinks.ts).
     const attachHere = Boolean(attachmentName) && (request.channel !== 'line' || (sentFiles.length > 0 && attachmentNames.length > 1));
     const availableTools = [...toolsFor(route).filter(tool => (!short || SHORT_CHAT_TOOLS.has(tool.name)) && (docs || !DOCUMENT_TOOLS_WRITE.has(tool.name))
-      && (attachHere || tool.name !== 'attach_file')).map(withSay),
+      && (attachHere || tool.name !== 'attach_file') && (qrHere || tool.name !== 'payment_qr')).map(withSay),
       ...(accounting ? ACCOUNTING_TOOLS : [])];
     const allowed = new Set(availableTools.map(tool => tool.name));
     // What this run prepared, kept here so a provider failure after it cannot lose a saved card (cost brief, phase 4).
@@ -729,7 +743,10 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
   // The conversation route has no tool that saves (owner, 2026-12-13: "ลงปฏิทินเรียบร้อย ... อันนี้คือคำโกหก น้องไม่ได้ลงจริงๆ"):
   // when its answer says something was saved, set, put on the calendar or will be reminded, the action model takes the
   // message once, with every tool, instead of that answer reaching the person.
-  if (firstRoute === 'chat' && !handedOff && !decision.asking && !cards.some(card => card.kind === 'confirm') && claimsDone(result.text) && !signal.aborted && !nearCallLimit()) {
+  const noQr = () => qrHere && claimsQr(result.text) && !cards.some(card => card.kind === 'payment_qr');
+  const doing = () => cards.filter(card => card.kind !== 'payment_qr');
+  if (firstRoute === 'chat' && !handedOff && !decision.asking && ((!cards.some(card => card.kind === 'confirm') && claimsDone(result.text))
+    || (!cards.some(card => card.kind === 'confirm' || card.kind === 'questions') && claimsCard(result.text)) || noQr()) && !signal.aborted && !nearCallLimit()) {
     handedOff = true;
     escalations.push('claimed_done');
     result = await attempt('action', request.text);
@@ -737,7 +754,7 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
   // The action route can say the same with no tool called (owner, 2026-12-13, a LINE screenshot: "เตรียมการ์ดนัดหมายไว้ให้
   // แล้ว" twice and no card; "บั๊กอีกแล้วไม่ขึ้นการ์ดแจ้งเตือนให้"): once more, told plainly that nothing exists yet, on the
   // smart model when it is there, so the card is really made in this turn.
-  if ((firstRoute === 'action' || handedOff) && !decision.asking && !cards.length && claimsDone(result.text) && !signal.aborted && !nearCallLimit()) {
+  if ((firstRoute === 'action' || handedOff) && !decision.asking && ((!doing().length && (claimsDone(result.text) || claimsCard(result.text))) || noQr()) && !signal.aborted && !nearCallLimit()) {
     escalations.push('claimed_done_action');
     handedOff = true;
     if (!smart && smartReady && !soft) smart = config.smartModel;
@@ -790,6 +807,13 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
   // The pages a web answer cites, under it (owner, 2026-11-01: "แปะลิงก์อ้างอิงช่วงท้าย"): the provider's own citations only.
   const sources = decision.web && config.webSearchMaxUses > 0 && finalText.trim() ? webSources(result.sources) : [];
   if (sources.length) cards.push({ kind: 'sources', items: sources });
+  // One QR picture per amount: a request handed over to the action model may ask for the same one again.
+  const qrSent = new Set<string>();
+  for (let at = cards.length - 1; at >= 0; at -= 1) {
+    const card = cards[at];
+    if (card.kind !== 'payment_qr') continue;
+    if (qrSent.has(card.amount)) cards.splice(at, 1); else qrSent.add(card.amount);
+  }
   // The conversation route saved nothing: a closing paragraph that only invites more is dropped (replyStyle.ts).
   const spoken = lastRoute === 'chat' && !cards.length ? dropInvitation(finalText) : finalText;
   const styled = styleReply(cleanAnswerText(wht50FactText(spoken, cards, Boolean(request.hasAttachment || request.attachments?.length)), cards), { userText: request.text, preferences: [request.communicationProfile, ...(request.memories ?? [])], channel: request.channel });

@@ -50,7 +50,7 @@ const UNHAPPY = /งง(?:มาก|อ่ะ|อะ|ไปหมด|เลย|�
 const USER_ACTION = /บันทึก|จด|เพิ่ม|ตั้ง|เตือน|นัด|ลบ|แก้|เปลี่ยน|ย้าย|สร้าง|ออกใบ|ทำใบ|ยกเลิก/;
 const ACTION_INTENTS = new Set(['create', 'payment', 'update', 'delete', 'document']);
 /** Cards that mean something was prepared, done or offered: a plan's limit and a page to open count, a chart does not. */
-const DOING_CARDS = new Set(['confirm', 'questions', 'document', 'client_link', 'attach', 'message_draft', 'vault_delete', 'upgrade', 'navigation', 'official_link', 'rename']);
+const DOING_CARDS = new Set(['confirm', 'questions', 'document', 'client_link', 'payment_qr', 'attach', 'message_draft', 'vault_delete', 'upgrade', 'navigation', 'official_link', 'rename']);
 
 const ORDER: ProblemKind[] = ['stuck', 'claimed', 'failed', 'no_card', 'not_understood', 'cant', 'wrong', 'unhappy'];
 

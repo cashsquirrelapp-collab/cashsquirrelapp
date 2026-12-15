@@ -17,7 +17,9 @@ export interface RouteInput { text: string; hasAttachment?: boolean; pendingConf
 export function routeMessage({ text, hasAttachment, pendingConfirmation }: RouteInput): Route {
   if (hasAttachment || pendingConfirmation) return 'action';
   const asking = QUESTION.test(text);
-  if (!asking && (WRITE.test(text) || (DOCUMENT.test(text) && /(ให้|หน่อย|ที|เลย|please)/i.test(text)))) return 'action';
+  // "…พร้อมใบแจ้งหนี้", "ขอใบเสร็จด้วย", "ทำใบเสร็จดิ" ask too (owner, 2026-12-15: "คิวอาร์ยอด 11,800 บาทดิพร้อมใบแจ้งหนี้" went to
+  // the conversation route, which said a card was coming and none came).
+  if (!asking && (WRITE.test(text) || (DOCUMENT.test(text) && /(ให้|หน่อย|ที|เลย|ด้วย|พร้อม|[ดส]ิ(?=\s|$)|please)/i.test(text)))) return 'action';
   if (ANALYSIS.test(text) && !asking) return 'action';
   return 'chat';
 }

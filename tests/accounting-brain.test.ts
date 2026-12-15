@@ -346,7 +346,10 @@ test('prompt: without the accounting slot the prompt is byte-identical to the ap
   // thing with no pay is an appointment, never asked a price or client; no time means 10:00; saved at once; both recaptured.
   // secretary-v69 (owner, 2026-12-14, a screenshot: "ขอยอดคิวอาร์ 2000" answered "จัดไปจ้า QR …" with no QR): เลขา never says a
   // payment QR was made; it points to "ขอ QR <ยอด>", which LINE's rules answer with the picture. Both recaptured.
-  const v30 = ['e89d7db2b7c1086dbf2680fb63b4062555c2506871adb79c13e106a5f16029ec', 'b164bc52ad66111b6610907ce3f713a552b4f70a7205538327fa4c8a84ef38a1'];
+  // secretary-v71 (owner, 2026-12-15, a screenshot: two jobs added up and a QR asked got "QR เลขาทำให้ไม่ได้ ไปพิมพ์ ขอ QR 11,800",
+  // and a receipt "ออกให้ไม่ได้"): with payment_qr in its tools เลขา sends the QR itself; receipts join the document rules.
+  // Both recaptured.
+  const v30 = ['d776fa1e5842c02e2bbdb0d4cef796e4807592ee8e65fe7be7b4f63dd9e53252', '64316d43fdcbfd2cb47234110ad942cb84c85a69670c4c66095ea526844b4601'];
   slots.forEach((slot, index) => assert.equal(createHash('sha256').update(buildSystemPrompt(slot)).digest('hex'), v30[index]));
   const withAccounting = buildSystemPrompt({ ...slots[0], accounting: 'REF' });
   assert.match(withAccounting, /ACCOUNTING REFERENCE \(selected for this message; general information with sources, not a ruling\)\n\nREF\n\nACCOUNT CONTEXT/);

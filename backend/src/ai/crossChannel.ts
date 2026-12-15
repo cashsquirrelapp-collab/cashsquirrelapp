@@ -14,7 +14,7 @@ const MAX_TURN_CHARS = 600;
 export interface ChannelTurn {
   role: 'user' | 'assistant';
   text: string;
-  cards?: { kind: string; id?: string; title?: string; text?: string; questions?: { text: string }[]; changes?: { label: string; value: string }[] }[];
+  cards?: { kind: string; id?: string; title?: string; text?: string; amount?: string; questions?: { text: string }[]; changes?: { label: string; value: string }[] }[];
   attachment?: { name: string; files?: { name: string }[] } | null;
 }
 
@@ -58,7 +58,9 @@ export function waitingMark(card: NonNullable<ChannelTurn['cards']>[number]): st
 /** What LINE keeps of an answer in its short history: the text, its questions and any card waiting there. */
 export function lineHistoryText(text: string, cards: ChannelTurn['cards'] = []): string {
   const waiting = cards.filter(card => card.kind === 'confirm').map(card => `\n${waitingMark(card)}`).join('');
-  return `${turnText({ role: 'assistant', text, cards: cards.filter(card => card.kind === 'questions') })}${waiting}`;
+  // A QR sent with the answer (payment_qr, owner 2026-12-15): kept, so "อีกอัน 2,000" or a question about it knows it was sent.
+  const qr = cards.flatMap(card => (card.kind === 'payment_qr' ? [`\n[ส่ง QR แล้ว: ยอด ${markText(String(card.amount ?? ''))}]`] : [])).join('');
+  return `${turnText({ role: 'assistant', text, cards: cards.filter(card => card.kind === 'questions') })}${waiting}${qr}`;
 }
 
 // A record already saved, marked in LINE's short history (owner, 2026-12-09, a screenshot: a slip answered "บันทึกเรียบร้อย!"

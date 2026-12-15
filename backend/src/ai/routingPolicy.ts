@@ -64,7 +64,9 @@ const DOC_MAKE = /(ออก|สร้าง|ทำ|ร่าง|ต่อเป
 const DOC_WANT = /(ขอ|อยากได้|เปิดใบ)/;
 const DOC_LOOK = /(หา|ค้น|ดู|เช็ค|เช็ก|ตรวจ|\bfind\b|\bshow\b|\bsearch\b)/i;
 const DOC_COUNT = /(กี่ใบ|มีกี่|เท่าไหร่|เท่าไร|ยอดรวม|สถานะ)/;
-const DOC_ASK_FOR = /(ให้|หน่อย|ที|ด้วย|เลย|please)/i;
+// "…พร้อมใบแจ้งหนี้" and a closing ดิ / สิ ask too (owner, 2026-12-15: "คิวอาร์ยอด 11,800 บาทดิพร้อมใบแจ้งหนี้" stayed on the
+// conversation route, which said a card was coming and none came).
+const DOC_ASK_FOR = /(ให้|หน่อย|ที|ด้วย|เลย|พร้อม|[ดส]ิ(?=\s|$)|please)/i;
 const EDIT = /(แก้|เปลี่ยน|ย้าย|เลื่อน|ปรับ(?!ปรุง)|\bedit\b|\bupdate\b|\bchange\b)/i;
 // Money, tax, client and terms are the important parts of a job (brief: "แก้ไขข้อมูลโปรเจกต์สำคัญ → Sonnet").
 const IMPORTANT_FIELD = /(ยอด|ราคา|มูลค่า|จำนวนเงิน|บาท|฿|\d{3,}|หัก|ภาษี|\bvat\b|แวต|มัดจำ|งวด|ลูกค้า|เครดิต)/i;

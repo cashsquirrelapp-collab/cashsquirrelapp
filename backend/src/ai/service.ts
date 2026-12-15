@@ -355,6 +355,8 @@ export interface MessageDeps {
   onBillingIssue?: (issues: NonNullable<RoutingRecord['billing']>) => Promise<unknown>;
   /** The chat's live steps (2026-11-04): what the model is doing, as it happens. */
   onProgress?: (event: AssistantProgress) => void;
+  /** LINE's payment QR maker (tests stand in for services/lineQr.ts paymentQrFor). */
+  paymentQr?: (amount: number | null, note?: string) => Promise<{ imageUrl?: string; text: string }>;
 }
 export interface MessageResult extends Pick<AssistantReply, 'text' | 'cards' | 'route' | 'tokens' | 'memo' | 'slipAsk' | 'certs'> { tokensLeft: number | null; trialLeft: number | null;
   /** Every picture had nothing to do with money (slipFast.ts level 1): nothing was prepared, LINE drops the kept picture. */
@@ -697,7 +699,9 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     }, { config: smartForLight ? { ...config, smartForLight: true } : config, proposals, memory, providers: deps.providers, fetchImpl: deps.fetchImpl, now: deps.now, signal: deps.signal,
       loadVaultFiles: db.listVaultFiles ? () => db.listVaultFiles!(userId) : undefined, onProgress: deps.onProgress,
       clientLink: db.documentClientLink ? documentId => db.documentClientLink!(userId, documentId) : undefined,
-      reminderTier: db.reminderTier ? () => db.reminderTier!(userId) : undefined });
+      reminderTier: db.reminderTier ? () => db.reminderTier!(userId) : undefined,
+      // The payment QR เลขา sends itself in LINE (owner, 2026-12-15); the app's chat has none.
+      paymentQr: input.channel === 'line' ? deps.paymentQr ?? (async (amount, note) => (await import('../services/lineQr.js')).paymentQrFor(userId, amount, note)) : undefined });
     if (carried && reply.routing) reply.routing = { ...reply.routing, continued_from: carried.from };
     // The first slip check (slipCheck.ts) on what เลขา prepared from the one picture: its warnings on each card, and said.
     if (slipWarningsOne.length && reply.cards.some(card => card.kind === 'confirm')) {

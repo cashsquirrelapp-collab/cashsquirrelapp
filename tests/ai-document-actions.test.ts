@@ -65,10 +65,11 @@ test('missing details are returned together, while optional tax IDs and addresse
   assert.equal((f.saved[0].record as any).issuer.taxId, '');
 });
 
-test('malformed money, dates, receipt/posting/signature fields and owner injection cannot create a proposal', async () => {
+// A receipt is a document เลขา prepares since 2026-12-15 (owner: "เอาใบเสร็จมาให้กูด้วย"); a tax invoice still is not.
+test('malformed money, dates, tax-invoice/posting/signature fields and owner injection cannot create a proposal', async () => {
   const f = fixture();
   const bad = [
-    { ...args, user_id: other }, { ...args, table: 'cashflow_jobs' }, { ...args, document_type: 'receipt' },
+    { ...args, user_id: other }, { ...args, table: 'cashflow_jobs' }, { ...args, document_type: 'taxInvoice' },
     { ...args, paid_amount: 100 }, { ...args, issuer: { signatureUrl: 'secret' } },
     { ...args, created_date: '2026-02-30' }, { ...args, due_date: '2569-01-01' },
     { ...args, items: [{ description: 'x', quantity: 1, price: 10, discount: 11 }] },

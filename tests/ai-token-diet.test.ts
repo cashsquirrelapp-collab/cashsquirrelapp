@@ -31,9 +31,9 @@ test('the rules for preparing changes go with the action route; the file rules w
     assert.ok(action.includes(rule), rule);
     assert.ok(!chat.includes(rule), rule);
   }
-  // Quotations and invoices go with a document in the chat.
-  assert.ok(!action.includes('Quotations and invoices: use propose_add_document'));
-  assert.ok(buildSystemPrompt({ ...slots, route: 'action', documents: true }).includes('Quotations and invoices: use propose_add_document'));
+  // Quotations, invoices and receipts go with a document in the chat.
+  assert.ok(!action.includes('Quotations, invoices and receipts: use propose_add_document'));
+  assert.ok(buildSystemPrompt({ ...slots, route: 'action', documents: true }).includes('Quotations, invoices and receipts: use propose_add_document'));
   assert.ok(!action.includes('TRANSFER SLIPS') && withFile.includes('TRANSFER SLIPS') && withFile.includes('Money in, thought through'));
   assert.ok(chat.length < 0.8 * buildSystemPrompt({ ...slots, route: 'action', files: true }).length);
   // The shared rules still come first and are the same for both routes (the providers cache them).
@@ -131,10 +131,10 @@ test('a step of cards only ends the turn; a card that is not ready, or a read in
 test('document tools go with a document in the chat; a job alone does not carry them', async () => {
   const job = await ask('เพิ่มงานโลโก้ 5,000', [gText('ขอชื่อลูกค้าด้วยครับ')]);
   assert.ok(!job.sent[0].tools.includes('propose_add_document') && job.sent[0].tools.includes('propose_add_job'));
-  assert.doesNotMatch(job.sent[0].system, /Quotations and invoices: use propose_add_document/);
+  assert.doesNotMatch(job.sent[0].system, /Quotations, invoices and receipts: use propose_add_document/);
   const quote = await ask('ออกใบเสนอราคาให้ร้านกาแฟตัวอย่าง', [gText('ขอรายการงานด้วยครับ')]);
   assert.ok(quote.sent[0].tools.includes('propose_add_document') && quote.sent[0].tools.includes('propose_update_issuer'));
-  assert.match(quote.sent[0].system, /Quotations and invoices: use propose_add_document/);
+  assert.match(quote.sent[0].system, /Quotations, invoices and receipts: use propose_add_document/);
   // A follow-up in a document chat that goes to the action tools keeps them.
   const later = await ask('เพิ่มอีกรายการ 3 ชิ้น ชิ้นละ 500', [gText('รับทราบครับ')], [{ role: 'user', text: 'ออกใบเสนอราคาให้ร้านกาแฟตัวอย่าง' }, { role: 'assistant', text: 'ขอรายการงานด้วยครับ' }]);
   assert.ok(later.sent[0].tools.includes('propose_add_document'));

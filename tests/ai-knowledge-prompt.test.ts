@@ -182,7 +182,9 @@ test('both prompt modes distinguish file metadata and website workflows from sup
 test('open-page walkthroughs retain supported proposals and account-bound navigation after the merge', () => {
   const documents = knowledgeSnippets(lookupKnowledge('invoice', 1));
   assert.match(documents, /ออกเอกสารใหม่ → เลือก/);
-  assert.match(documents, /เตรียมสร้าง\/แก้ไข\/ลบใบเสนอราคาและใบแจ้งหนี้/);
+  // Receipts too since 2026-12-15 (owner: "เอาใบเสร็จมาให้กูด้วย" was answered "ใบเสร็จเลขาออกให้ไม่ได้").
+  assert.match(documents, /เตรียมสร้าง\/แก้ไข\/ลบใบเสนอราคา ใบแจ้งหนี้ และใบเสร็จรับเงิน/);
+  assert.doesNotMatch(documents, /ใบเสร็จ ใบกำกับภาษี และการดาวน์โหลด PDF ทำต่อที่หน้าเอกสาร/);
   assert.match(documents, /ตรวจการ์ดและยืนยันก่อนบันทึก/);
   assert.match(documents, /เอกสารที่เลขาทำจะมีลายเซ็นนั้นเหมือนเอกสารอื่น/);
   assert.doesNotMatch(documents, /สร้างหรือส่งเอกสารแทนไม่ได้/);

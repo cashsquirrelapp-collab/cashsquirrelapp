@@ -120,8 +120,15 @@ const DOCUMENT_TOOLS: ToolSpec[] = [
   }) },
 ];
 const CHAT_ONLY: ToolSpec[] = [
-  { name: 'route_to_action', description: 'Hand over a supported account change: jobs/payments, quotation/invoice drafts, expenses, permitted goals or safe personal settings. The action tools prepare a review card and save only after confirmation. Imports, external sending and signatures have no write tool.', parameters: obj({ summary: str('One line: what the user wants done') }, ['summary']) },
+  { name: 'route_to_action', description: 'Hand over a supported account change: jobs/payments, quotation/invoice/receipt drafts, expenses, permitted goals or safe personal settings. The action tools prepare a review card and save only after confirmation. Imports, external sending and signatures have no write tool.', parameters: obj({ summary: str('One line: what the user wants done') }, ['summary']) },
 ];
+// The payment QR in LINE (owner, 2026-12-15, a screenshot: "เอาราคาสองตัวนี้มาบวกกันแล้วก็ขอ QR Code" was answered "QR เลขาทำ
+// ให้ไม่ได้ ไปพิมพ์ในแชต LINE นี้ว่า ขอ QR 11,800", and "คิวอาร์ยอด 11,800 พร้อมใบแจ้งหนี้" got "QR ตามนี้เลย" with no picture). The
+// rules make "ขอ QR 5,000" alone; anything longer reaches เลขา, which now sends the same picture itself. Offered only in LINE.
+export const PAYMENT_QR_TOOL: ToolSpec = { name: 'payment_qr', description: 'LINE only: send the account\'s own PromptPay QR picture for the client to pay. The picture goes out under your answer. Use the amount the user asked for; when they name jobs, the amount still to come in from those jobs, added up. Call once per amount.', parameters: obj({
+  amount: numArg('Baht the client pays. Omit only when no amount is known: the client then types it when scanning.'),
+  note: str('Optional, under the QR: the one job\'s name, or e.g. "2 งาน"'),
+}) };
 // Questions the user answers with a tap (owner, 2026-10-24: "ให้กูติ๊ก ... โดยที่กูไม่ต้องพิมพ์ตอบใหม่").
 const ASK_TOOLS: ToolSpec[] = [
   // Owner, 2026-10-24: a client's details in a picture were asked for again two messages later. The file goes to the
@@ -231,7 +238,7 @@ const openTools = (specs: ToolSpec[]) => specs.filter(spec => !HIDDEN_TOOLS.has(
 
 export function toolsFor(route: Route): ToolSpec[] {
   const read = openTools([...READ_TOOLS, ...APPOINTMENT_READ_TOOLS, ...DOCUMENT_TOOLS, ...FINANCIAL_TOOLS, ...ACCOUNT_TOOLS, ...PAST_WORK_TOOLS, ...VAULT_TOOLS, ATTACH_TOOL, ...NAVIGATION_TOOLS]);
-  return route === 'chat' ? [...read, ...CHAT_ONLY, ...MEMORY_TOOLS, ...ASK_TOOLS] : openTools([...read, ...MEMORY_TOOLS, ...ASK_TOOLS, ...ACTION_TOOLS, ...APPOINTMENT_ACTION_TOOLS, ...DOCUMENT_ACTION_TOOLS, ...RECORD_ACTION_TOOLS, VAULT_DELETE_TOOL]);
+  return route === 'chat' ? [...read, ...CHAT_ONLY, ...MEMORY_TOOLS, ...ASK_TOOLS, PAYMENT_QR_TOOL] : openTools([...read, ...MEMORY_TOOLS, ...ASK_TOOLS, PAYMENT_QR_TOOL, ...ACTION_TOOLS, ...APPOINTMENT_ACTION_TOOLS, ...DOCUMENT_ACTION_TOOLS, ...RECORD_ACTION_TOOLS, VAULT_DELETE_TOOL]);
 }
 
 /** Only coverage and freshness enter the prompt; period-specific figures are retrieved on demand. */
@@ -264,7 +271,9 @@ export interface ToolContext { user: UserRow; proposals: ProposalStore; memory: 
   /** Makes a saved document's client link for the signed-in account (services/documentClientLink.ts); absent: not offered. */
   clientLink?: (documentId: string) => Promise<DocumentLinkReply | null>;
   /** The account's plan for the timed job reminders' monthly count (shared/jobReminders.ts); absent: not counted here. */
-  reminderTier?: () => Promise<PlanTier> }
+  reminderTier?: () => Promise<PlanTier>;
+  /** LINE: the account's payment QR picture for an amount (services/lineQr.ts paymentQrFor); absent: payment_qr not offered. */
+  paymentQr?: (amount: number | null, note?: string) => Promise<{ imageUrl?: string; text: string }> }
 
 const fail = (message: string): ToolOutcome => ({ result: { ok: false, error: message } });
 /** Payments one propose_record_payments call prepares at most (the rest in the next answer). */
@@ -767,6 +776,19 @@ export function createToolbox(context: ToolContext) {
         const facts = String(args.facts || '').trim().slice(0, 1500);
         if (!facts) return fail('ไม่มีข้อมูลให้จด');
         return { result: { ok: true, kept: true, note: 'Kept for the rest of this chat. Now answer the user.' }, memo: facts };
+      }
+      case 'payment_qr': {
+        if (!context.paymentQr) return fail('ส่ง QR ได้เฉพาะใน LINE');
+        const raw = args.amount === undefined || args.amount === null || args.amount === '' ? null : Number(String(args.amount).replace(/[,฿\s]/g, ''));
+        if (raw !== null && !(Number.isFinite(raw) && raw > 0)) return fail('ยอดของ QR ต้องเป็นจำนวนเงินที่มากกว่า 0');
+        const amount = raw === null ? null : Math.round(raw * 100) / 100;
+        const note = typeof args.note === 'string' ? args.note.trim().slice(0, 60) : '';
+        const made = await context.paymentQr(amount, note || undefined).catch(() => null);
+        if (!made) return fail('ทำ QR ไม่สำเร็จในตอนนี้ บอกผู้ใช้หนึ่งบรรทัดให้ลองใหม่อีกครั้ง');
+        if (!made.imageUrl) return { result: { ok: false, shown: false, reason: made.text, note: 'No QR was sent. Tell the user this reason in their words, in one or two lines.' } };
+        const shown = amount === null ? 'ลูกค้าใส่ยอดเอง' : `฿${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        return { result: { ok: true, shown: true, amount: shown, note: 'The QR picture is sent under your answer. Say it in one short line (its amount); never tell the user to type anything for it.' },
+          card: { kind: 'payment_qr', imageUrl: made.imageUrl, amount: shown, text: made.text } };
       }
       case 'ask_user': {
         const list = Array.isArray(args.questions) ? (args.questions as Record<string, unknown>[]).slice(0, 5) : [];

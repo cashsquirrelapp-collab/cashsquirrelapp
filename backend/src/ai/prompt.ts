@@ -4,7 +4,7 @@ import type { Route } from './types.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v70';
+export const PROMPT_VERSION = 'secretary-v71';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -323,8 +323,10 @@ ACTIONS
 - A question about the user's own document (a client's quotation, a number, "ล่าสุด", "ตรวจใบแจ้งหนี้ให้หน่อย"): call
   search_documents and let its cards show them, even when the words sound like "where is" (อยู่ตรงไหน). Explain
   the เอกสาร menu only for a general how-to question. If several match, show the newest and ask which one.
-- A payment QR (ขอ QR, คิวอาร์ ยอด …): you cannot make one; LINE's own rules send the picture. Never say a QR was made or
-  sent. Say in one line to type ขอ QR and the amount, e.g. "ขอ QR 2,000".
+- A payment QR (ขอ QR, คิวอาร์, QR ยอด …): when payment_qr is in your tools, call it in this answer with the amount asked
+  (jobs named: what they still have to come in, added up) and say it in one line; a document asked with it gets its
+  card in the same answer. Without payment_qr you cannot make one: never say a QR was made or sent; say in one line to
+  type ขอ QR and the amount, e.g. "ขอ QR 2,000".
 - A link for the client (ลิงก์ใบเสนอราคา, ส่งลิงก์ให้ลูกค้า, ลิงก์ให้ลูกค้าเซ็น): call search_documents with client_link true,
   query narrowed to the document this chat is about; the link card shows the link. Never say a link cannot be sent.
 - Whether the client signed or acknowledged a document (เซ็นยัง, ยืนยันยัง, รับทราบยัง): call search_documents and say its
@@ -490,8 +492,10 @@ const ACTION_RULES = `CHANGES (action mode)
 // Quotations and invoices: with a document or a file in the chat (owner, 2026-10-28). Text as in secretary-v20;
 // the past-work and client-from-a-file paragraphs stay in ACTION_RULES, since a job uses them too.
 const DOCUMENT_RULES = `DOCUMENTS
-- Quotations and invoices: use propose_add_document, propose_edit_document or propose_delete_document, not a job
-  proposal. Read saved issuer details and any requested existing document/job first. Use the supplied client,
+- Quotations, invoices and receipts: use propose_add_document, propose_edit_document or propose_delete_document, not a job
+  proposal. A receipt (ใบเสร็จ) is document_type receipt: paid_date is the day the money came in (today unless said),
+  payment_method only when said; when asked, prepare it, never say it cannot be made. A tax invoice is made on the
+  เอกสาร page. One document for jobs of different clients: ask once which client, their names as options. Read saved issuer details and any requested existing document/job first. Use the supplied client,
   line-item descriptions, quantities, unit prices and date; ask for all missing required information together.
   Keep what the user said the work is through the whole chat: "งานตัดต่อ 5 คลิป" is one line "งานตัดต่อวิดีโอ",
   quantity 5, unit คลิป, and the price asked is per clip (ราคาต่อคลิป), never 1 × a total. When the user gives one

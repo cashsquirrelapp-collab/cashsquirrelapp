@@ -18,7 +18,7 @@ import type { Expense, Goal } from '../../../shared/types.js';
 import type { LineMessage } from './line.js';
 import { appOrigin } from '../config/env.js';
 import { parseLineJobRequest, parseLineQuickDraft } from './lineQuickDraft.js';
-import { lineQrMessages, loadQrProfile, parseLineQrRequest, parseQrFollowUp } from './lineQr.js';
+import { lineQrMessages, loadQrProfile, parseLineQrRequest, parseQrFollowUp, totalFromReply } from './lineQr.js';
 import { ownCategories } from '../../../shared/expenseCategory.js';
 import { getLineAiPolicy, compactLineAiContext } from './lineAiPolicy.js';
 import { listVaultFiles } from './vault.js';
@@ -1859,7 +1859,10 @@ async function handleAssistantMessageInner(
   }
   // "ขอ QR 5,000" (owner, 2026-12-14): the payment QR of the business profile with that amount, at once, by rules alone.
   const lastReply = [...(recentHistory ?? [])].reverse().find(entry => entry.role !== 'user')?.text;
-  const qrRequest = !pendingDraft?.asking && !pendingExpenseDraft?.asking ? parseLineQrRequest(trimmed, user.jobs ?? []) ?? parseQrFollowUp(trimmed, lastReply) : null;
+  const qrAsked = !pendingDraft?.asking && !pendingExpenseDraft?.asking ? parseLineQrRequest(trimmed, user.jobs ?? []) ?? parseQrFollowUp(trimmed, lastReply) : null;
+  // No amount and no job named: the total เลขา just worked out (owner, 2026-12-15: "10,800 + 1,000 = ฿11,800" then "ขอคิวอาร์หน่อย").
+  const lastTotal = qrAsked && qrAsked.amount === null && !qrAsked.job && !qrAsked.missing && !qrAsked.paidUp ? totalFromReply(lastReply) : null;
+  const qrRequest = qrAsked && lastTotal !== null ? { amount: lastTotal } : qrAsked;
   if (qrRequest) {
     try {
       const reply = await lineQrMessages(await (dependencies.loadQrProfile ?? loadQrProfile)(user.user_id), qrRequest);

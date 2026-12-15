@@ -86,6 +86,8 @@ export type AssistantCard =
    *  made on the server (services/documentClientLink.ts), never a URL from a model. LINE: the intro, then the link alone. */
   | { kind: 'client_link'; url: string; intro: string; linkKind: 'sign' | 'acknowledge' | 'view'; docType: string; number: string; client: string; amount: string; path: string }
   | { kind: 'navigation'; label: string; path: string; autoOpen: boolean }
+  /** LINE only: the account's PromptPay QR the payment_qr tool made (owner, 2026-12-15); LINE sends the picture. */
+  | { kind: 'payment_qr'; imageUrl: string; amount: string; text: string }
   /** Past a plan's monthly count (owner, 2026-12-04: "แนะนำให้เติมโปรหรือเติมพลัสเลยในแชท"): Plus and/or Pro with their
    * price and a button each into the plans page. LINE shows its own plan cards instead (lineBridge.ts). */
   | UpgradeCard

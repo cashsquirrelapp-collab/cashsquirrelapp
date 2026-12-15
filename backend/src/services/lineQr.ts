@@ -90,10 +90,15 @@ const removeWords = (text: string, words: string) => {
 /** Words around a new amount right after a QR was sent: "บอกว่าขอ 2000 บาท", "เอา 2,000", "แก้เป็น 2000", "2000 บาท". */
 const AGAIN_WORDS = /(?:บอกว่า|ขอ|เอา|ทำ|แก้|เปลี่ยน|เป็น|ยอด(?:เงิน)?|อีก|อัน|ใหม่|ให้|หน่อย|ที|ด้วย|เลย|นะ|ครับ|คับ|ค่ะ|คะ|จ้า|สิ|ซิ|บาท|thb|ไม่ใช่|ผิด|แทน|qr|คิว\s*อา(?:ร์)?)/giu;
 
+/** The mark LINE's short history keeps of a QR เลขา sent with an answer (crossChannel.ts lineHistoryText). */
+export const QR_SENT_MARK = '[ส่ง QR แล้ว:';
+/** เลขา's last message was a QR: the rules' own reply ("QR งาน …", "QR ยอด …") or an answer that sent one. */
+const wasQr = (lastReply: string) => /^QR (?:งาน |ยอด |รับเงินครับ|[^\n]* รวม \d+ งาน )/u.test(lastReply) || lastReply.includes(QR_SENT_MARK);
+
 /** A new amount for the QR just sent (owner, 2026-12-14: "ขอคิวอาร์ 2000 บาทต่อจาก 3000 มันก็ไม่ทำให้"): only when เลขา's
  * last message was a QR and this message is an amount with nothing else but those words. */
 export function parseQrFollowUp(input: string, lastReply: string | undefined): QrAsk | null {
-  if (typeof input !== 'string' || input.length > 60 || !lastReply || !/^QR (?:งาน |ยอด |รับเงินครับ|[^\n]* รวม \d+ งาน )/u.test(lastReply)) return null;
+  if (typeof input !== 'string' || input.length > 60 || !lastReply || !wasQr(lastReply)) return null;
   const text = thaiDigits(input.normalize('NFC')).replace(/\s+/g, ' ').trim();
   if (DOCUMENT.test(text) || QUESTION.test(text)) return null;
   const typed = AMOUNT.exec(text);
@@ -133,6 +138,27 @@ export function parseLineQrRequest(input: string, jobs: readonly QrJob[] = []): 
   // Nothing found and no amount: only filler may be left, so a name that matches no job is said, never guessed.
   const left = rest.replace(FILLER, ' ').replace(/[\s.,!?ๆ~:;"“”'‘’()-]+/g, ' ').trim();
   return left ? { amount: null, missing: left } : { amount: null };
+}
+
+/** The total เลขา's last message worked out, for a QR asked with no amount right after it (owner, 2026-12-15, a screenshot:
+ * "10,800 + 1,000 = ฿11,800" then "ขอคิวอาร์หน่อย" got a QR with no amount). Only a total it gave: after "=", "รวม" or
+ * "ขอ QR", or the amount of a QR it just sent; null when it gave none, or several different ones. */
+export function totalFromReply(lastReply: string | undefined): number | null {
+  if (typeof lastReply !== 'string' || !lastReply) return null;
+  const text = thaiDigits(lastReply.normalize('NFC'));
+  const found = new Set<number>();
+  for (const match of text.matchAll(/(?:=|ยอดรวม|รวม(?:ทั้งหมด|เป็น)?|ขอ\s*QR|QR[^\n]{0,30}?ยอด|ยอด QR)\s*฿?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?(?!\d|[,.]\d)(?!\s*(?:งาน|รายการ|คลิป|ชิ้น|%))/giu)) {
+    const value = Number(match[1].replace(/,/g, '')) + (match[2] ? Number(`0.${match[2]}`) : 0);
+    if (Number.isFinite(value) && value > 0 && value <= QR_MAX_AMOUNT) found.add(Math.round(value * 100) / 100);
+  }
+  return found.size === 1 ? [...found][0] : null;
+}
+
+/** The QR เลขา sends with an answer in LINE (the payment_qr tool): the picture's address and its line, or why none can be made. */
+export async function paymentQrFor(userId: string, amount: number | null, note?: string): Promise<{ imageUrl?: string; text: string }> {
+  const reply = await lineQrMessages(await loadQrProfile(userId), { amount, ...(note ? { job: { name: note, client: '', count: 1 } } : {}) });
+  const image = reply.messages.find((message): message is Extract<LineMessage, { type: 'image' }> => message.type === 'image');
+  return { ...(image ? { imageUrl: image.originalContentUrl } : {}), text: reply.text };
 }
 
 let sealing: Promise<CryptoKey> | null = null;
