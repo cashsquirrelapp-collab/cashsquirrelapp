@@ -6,7 +6,7 @@ import { COOKIE_SETTINGS_EVENT, readCookieConsent, saveCookieConsent } from '../
 import { pixelOn } from '../../../../shared/ads';
 import './cookieConsent.css';
 
-// The cookie banner (owner, 2026-11-02): on the first visit to any page, until a choice is made; the footer's
+// The cookie banner (owner, 2026-11-02): on the first visit to the landing (only there since 2026-12-16), until a choice is made; the footer's
 // ตั้งค่าคุกกี้ brings it back. It says what the site really does (services/cookieConsent.ts) and offers the one real
 // choice: everything, or essential cookies only (no usage statistics).
 export function CookieConsent() {

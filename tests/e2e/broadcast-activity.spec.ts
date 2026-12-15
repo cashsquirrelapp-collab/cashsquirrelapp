@@ -98,7 +98,7 @@ test('closing the message tells the server, so it does not come back', async ({ 
 // Round 2 (owner, 2026-11-03: "พิมพ์ส่งไปแล้วไม่เห็นว่ามันขึ้นสำหรับผู้ใช้เลย"): people who never tapped the cookie banner never saw
 // the message, and an app left open never asked again.
 for (const size of [{ name: 'computer', width: 1440, height: 900 }, { name: 'phone', width: 390, height: 844 }]) {
-  test(`without a cookie choice the message still shows; the banner steps aside and comes back after (${size.name})`, async ({ page }) => {
+  test(`without a cookie choice the message still shows, and no cookie banner follows it (${size.name})`, async ({ page }) => {
     await page.setViewportSize({ width: size.width, height: size.height });
     await signIn(page, member, { consent: false });
     await page.goto('/dashboard');
@@ -110,7 +110,9 @@ for (const size of [{ name: 'computer', width: 1440, height: 900 }, { name: 'pho
     const box = (await close.boundingBox())!;
     expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[role=dialog]'), [box.x + box.width / 2, box.y + box.height / 2])).toBe(true);
     await close.click();
-    await expect(page.getByRole('dialog', { name: 'เว็บไซต์นี้ใช้คุกกี้' })).toBeVisible();
+    // The app never asks about cookies since 2026-12-16 (owner: "แอปเราไม่ต้องถาม มันเสียมูด"); only the landing does.
+    await expect(message).toHaveCount(0);
+    await expect(page.locator('.ck-banner')).toHaveCount(0);
   });
 }
 

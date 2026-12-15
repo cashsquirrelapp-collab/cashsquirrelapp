@@ -41,19 +41,6 @@ for (const size of [{ name: 'computer', width: 1440, height: 900 }, { name: 'pho
   });
 }
 
-// The landing is Thai only since 2026-12-08, so the English banner is checked on the sign-in page, which follows the language.
-test('cookie banner: English when the page is in English', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('cashflow_language', 'en'));
-  await page.route('**/*', route => (['127.0.0.1', 'localhost'].includes(new URL(route.request().url()).hostname) ? route.continue() : route.abort()));
-  await page.route('**/api/**', route => route.fulfill({ json: {} }));
-  await page.route('**/api/auth*', route => route.fulfill({ json: { session: null } }));
-  await page.goto('/login');
-  const banner = page.getByRole('dialog', { name: 'This website uses cookies' });
-  await expect(banner).toBeVisible();
-  await expect(banner.getByRole('button', { name: 'Accept all' })).toBeVisible();
-  await expect(banner.getByRole('button', { name: 'Essential only' })).toBeVisible();
-});
-
 const user = { id: '11111111-1111-4111-8111-111111111111', email: 'person@example.com' };
 async function signedIn(page: Page, options: { consent?: boolean; slowAuthMs?: number } = {}) {
   const posts: string[] = [];
@@ -89,6 +76,25 @@ test('essential cookies only: the app sends no usage statistics; with everything
   const on = await signedIn(other, { consent: true });
   await other.goto('/dashboard');
   await expect.poll(() => on.filter(body => !body.includes('"stats-choice"')).length, { timeout: 8000 }).toBeGreaterThan(0);
+  await context.close();
+});
+
+// Owner, 2026-12-16: "แอปเราไม่ต้องถาม มันเสียมูด": the app and its sign-in page never ask; only the landing does.
+test('the app and the sign-in page never show the cookie banner, with no choice made', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/dashboard');
+  await expect(page.getByRole('heading', { name: 'ภาพรวม' }).first()).toBeVisible({ timeout: 10000 });
+  await page.waitForTimeout(800);
+  await expect(page.locator('.ck-banner')).toHaveCount(0);
+  const context = await page.context().browser()!.newContext({ baseURL: page.url().replace(/\/dashboard.*$/, ''), storageState: { cookies: [], origins: [] } });
+  const other = await context.newPage();
+  await other.route('**/api/**', route => route.fulfill({ json: {} }));
+  await other.route('**/api/auth*', route => route.fulfill({ json: { session: null } }));
+  await other.goto('/login');
+  await other.waitForLoadState('networkidle');
+  await expect(other.locator('#root *').first()).toBeVisible({ timeout: 10000 });
+  await other.waitForTimeout(1500);
+  await expect(other.locator('.ck-banner')).toHaveCount(0);
   await context.close();
 });
 

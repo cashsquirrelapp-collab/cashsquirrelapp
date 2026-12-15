@@ -14,7 +14,7 @@ const ROOT = path.resolve(import.meta.dirname, '../..');
 const OUT = fs.mkdtempSync(path.join(os.tmpdir(), 'krarok-overview-'));
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined });
 
-async function shoot(width: number, height: number, scale: number, name: string, target: string) {
+async function shoot(width: number, height: number, scale: number, name: string, target: string, tab?: string) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, locale: 'th-TH', timezoneId: 'Asia/Bangkok', isMobile: width < 600, hasTouch: width < 600 });
   const page = await ctx.newPage();
   await page.clock.setFixedTime(new Date(CAPTURE_NOW));
@@ -35,6 +35,8 @@ async function shoot(width: number, height: number, scale: number, name: string,
     ? route.fulfill({ json: { snapshot: snapshot(), versions: versions(), subscription: SUBSCRIPTION.pro } })
     : route.fulfill({ json: { ok: true } }));
   await page.goto(`${BASE}/dashboard`, { waitUntil: 'networkidle' });
+  // The phone shows การเงิน, the month's figures (owner, 2026-12-16: "หน้าแรกไม่เอา ให้มันเห็นหน้าการเงิน").
+  if (tab) { await page.getByRole('button', { name: tab, exact: true }).last().click(); await page.waitForTimeout(800); }
   await page.evaluate(() => document.fonts.ready);
   // The morning tip beside เลขา hides itself after 6 seconds.
   await page.waitForTimeout(7500);
@@ -45,6 +47,6 @@ async function shoot(width: number, height: number, scale: number, name: string,
   await ctx.close();
 }
 
-await shoot(390, 844, 3, 'phone', 'landing-v5/overview-phone-v2.webp');
+await shoot(390, 844, 3, 'phone', 'landing-v5/overview-phone-v2.webp', 'การเงิน');
 await shoot(1200, 750, 2, 'desktop', 'landing-v5/overview-desktop-v2.webp');
 await browser.close();

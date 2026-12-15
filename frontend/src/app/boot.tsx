@@ -43,8 +43,11 @@ function Root({ onLanding, session }: Start) {
   const slowCheck = useDelayedLoader(mode === 'checking');
   if (mode === 'app') return <Suspense fallback={null}><App /></Suspense>;
   if (mode === 'checking') return slowCheck ? <FullPageLoader /> : null;
-  // The owner's banners for the website (owner, 2026-12-11), a while after the page has loaded.
-  return <><LandingPage onNavigate={path => { window.location.assign(path); }} /><LandingPopups onNavigate={path => { window.location.assign(path); }} /></>;
+  // The owner's banners for the website (owner, 2026-12-11), a while after the page has loaded. The cookie question is
+  // asked here only (owner, 2026-12-16: "เอาไว้หน้า landing page ก็ได้ ... แอปเราไม่ต้องถาม มันเสียมูด"): the app never
+  // shows it, and with no choice made it counts statistics on, as usageStatsAllowed() says.
+  // The banner comes first, so it is listening before LandingPage asks a version-1 visitor again.
+  return <><CookieConsent /><LandingPage onNavigate={path => { window.location.assign(path); }} /><LandingPopups onNavigate={path => { window.location.assign(path); }} /></>;
 }
 
 export function start({ onLanding, session }: Start): void {
@@ -53,7 +56,6 @@ export function start({ onLanding, session }: Start): void {
     <StrictMode>
       <ErrorBoundary><LanguageProvider initial={onLanding ? 'th' : undefined}>
         <Root onLanding={onLanding} session={session} />
-        <CookieConsent />
       </LanguageProvider></ErrorBoundary>
     </StrictMode>,
   );
