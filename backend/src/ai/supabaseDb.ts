@@ -180,6 +180,8 @@ export const supabaseAssistantDb: AssistantDb = {
     return writeRecordToSheet(userId, proposalId, kind, record);
   },
   writeSheetEdit: (userId, kind, record) => writeEditedRecordToSheet(userId, kind, record),
+  linkSheetRow: async (userId, kind, recordId, place) => (place.fileId
+    ? (await import('../services/sheetLinkSave.js')).linkSavedRows(userId, kind, [{ id: recordId, row: place.row }], { fileId: place.fileId, tab: place.tab, gid: place.gid }) : 0),
   dropExpenseSlips: (userId, expenseId) => deleteExpenseSlips(userId, expenseId),
   // Money in that is not work keeps its own type (shared/jobTypes.ts), never a job type to pick.
   keepOwnChoice: (userId, choice) => rememberOwnChoice(userId, {}, choice.jobType === OTHER_INCOME_TYPE ? { category: choice.category } : choice),

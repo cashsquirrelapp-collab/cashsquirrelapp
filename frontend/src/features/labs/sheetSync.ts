@@ -3,6 +3,7 @@ import type { Expense, Job, SheetSeen, StatusOption } from '../../../../shared/t
 import type { LiveCell, LiveTab, SheetLink, SheetMap } from '../../../../shared/googleSheets';
 import { isExampleText, type DeletedRecordRow } from '../../../../shared/sheetRow';
 import { roundMoney } from '../../../../shared/wht';
+import { EXPENSE_SHEET_FIELDS, JOB_SHEET_FIELDS, fingerprint, hashOf, writtenSig } from '../../../../shared/sheetSig';
 import { buildImportPlan, type ImportedExpense, type ImportedJob } from '../import/sheetImport';
 import { readTabs } from './sheetMap';
 
@@ -54,11 +55,6 @@ const sameMoney = (a: unknown, b: unknown) => Math.abs((Number(a) || 0) - (Numbe
 // that changes in the sheet, or a new row, is still taken. The template's example rows (marked "(ตัวอย่าง)",
 // shared/bookTemplates.ts) are never taken, and a job or an expense taken from one before is removed.
 // The template's example rows: shared/sheetRow.ts (isExampleText).
-const hashOf = (text: string) => {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i += 1) { hash ^= text.charCodeAt(i); hash = Math.imul(hash, 0x01000193); }
-  return (hash >>> 0).toString(36);
-};
 const seenKey = (tab: string, ...parts: unknown[]) => `${hashOf(tab)}:${hashOf(parts.map(part => (typeof part === 'number' ? String(roundMoney(part)) : norm(part))).join('|'))}`;
 const exampleText = isExampleText;
 const exampleRow = (rows: LiveCell[][] | undefined, rowNumber: number) => (rows?.[rowNumber - 1] ?? []).some(cell => exampleText(cell?.text, cell?.raw));
@@ -126,24 +122,9 @@ const sameLink = (a: SheetLink | undefined, b: SheetLink) => Boolean(a) && a!.fi
 // reading: both the same → nothing; only the sheet differs from that fingerprint → the app takes the sheet's values; only the
 // app differs → the app's values are written over the row (`push`); both changed → the sheet, the master, wins. A record
 // linked before fingerprints existed takes the sheet's values once, as it always did, and is fingerprinted from then on.
-const fingerprint = (record: object, fields: string[]) => hashOf(JSON.stringify(fields.map(field => {
-  const value = (record as Record<string, unknown>)[field];
-  return typeof value === 'number' ? roundMoney(value) : typeof value === 'string' ? value.trim() : value ?? '';
-})));
 type Direction = 'same' | 'pull' | 'push';
 
-/** What the app writes over a row (App.tsx writeToSheet, sendRecordsToSheet): every column a sheet may keep. */
-export const JOB_SHEET_FIELDS: (keyof Job)[] = ['name', 'client', 'type', 'value', 'whtRate', 'whtAmount', 'received', 'pending', 'status', 'paymentStatus', 'postDate', 'payDate', 'dueDate', 'creditTerm', 'note', 'installments', 'depositAmount', 'depositDate'];
-export const EXPENSE_SHEET_FIELDS: (keyof Expense)[] = ['name', 'amount', 'category', 'date', 'note'];
-/**
- * The record as the app wrote it over its row, kept on the link as `wrote` (owner, 2026-11-24: "แก้ไขในเว็บหรือชีต … ลิ้งกัน
- * โดยไม่เด้งกลับ"). A write used to leave the link with no fingerprint at all, so if the record changed again before a
- * reading found app and sheet agreeing (in LINE, by เลขา, on another device), that reading took the sheet's older values
- * back. Now: the app changed since its own write → its values go to the row again; unchanged → the sheet's are taken.
- */
-export function writtenSig(kind: 'job' | 'expense', record: object): string {
-  return fingerprint(record, (kind === 'job' ? JOB_SHEET_FIELDS : EXPENSE_SHEET_FIELDS) as string[]);
-}
+export { EXPENSE_SHEET_FIELDS, JOB_SHEET_FIELDS, writtenSig };
 function directionOf(app: object, sheet: object, fields: string[], link: SheetLink | undefined, kind: 'job' | 'expense'): { direction: Direction; sig: string | undefined } {
   const sheetSig = fingerprint(sheet, fields), appSig = fingerprint(app, fields);
   const last = link?.sig;

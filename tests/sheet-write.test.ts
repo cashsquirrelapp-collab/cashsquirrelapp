@@ -244,6 +244,23 @@ test('confirm: a new expense goes into the app and the sheet; a sheet failure ke
   assert.equal((await confirmProposal(off.db, USER, 'p_00000000-0000-4000-8000-000000000004')).sheet, undefined, 'no sheet ready: nothing said');
 });
 
+// Owner, 2026-12-16: a slip saved in LINE, deleted in LINE, stayed in the sheet (the record never knew its row).
+test('confirm: a record written into the sheet is linked to its row at once; nothing is linked when the sheet was not written', async () => {
+  const written = { status: 'written', file: 'บัญชีร้าน', url: 'https://docs.google.com/x', tab: 'รายจ่าย', row: 39, fileId: 'file-1', gid: 7 };
+  const links: unknown[] = [];
+  const ok = confirmDb(async () => written);
+  (ok.db as { linkSheetRow?: unknown }).linkSheetRow = async (...args: unknown[]) => { links.push(args); return 1; };
+  ok.add('p_00000000-0000-4000-8000-000000000011', 'add_expense', EXPENSE);
+  await confirmProposal(ok.db, USER, 'p_00000000-0000-4000-8000-000000000011');
+  assert.deepEqual(links, [[USER, 'expense', 'exp-1', written]] as unknown[]);
+
+  const failed = confirmDb(async () => ({ status: 'failed', error: 'x' }));
+  (failed.db as { linkSheetRow?: unknown }).linkSheetRow = async (...args: unknown[]) => { links.push(args); return 1; };
+  failed.add('p_00000000-0000-4000-8000-000000000012', 'add_expense', EXPENSE);
+  await confirmProposal(failed.db, USER, 'p_00000000-0000-4000-8000-000000000012');
+  assert.equal(links.length, 1);
+});
+
 // Owner, 2026-11-17: "ถ้ากูลบโปรเจกต์นั้นออกแล้วใน Google Sheet ก็ต้องลบออกด้วยดิ".
 test('deleted in the app, deleted in the sheet: the linked row when it still is the record, else the moved row nearest it; never a header, never a guess', async () => {
   const sheet = { รายรับ: [

@@ -224,7 +224,7 @@ function grossShown(plan: RowPlan, gross: GrossOffer) {
 export type SheetPreview = ReturnType<typeof previewOf>;
 
 export type SheetWriteResult =
-  | { status: 'written'; file: string; url: string; tab: string; row: number }
+  | { status: 'written'; file: string; url: string; tab: string; row: number; fileId?: string; gid?: number }
   | { status: 'failed'; error: string };
 
 /** The account's sheet, ready to write: connected, a picked file, a confirmed map. Null when any is missing. */
@@ -326,7 +326,8 @@ export async function writeRecordToSheet(userId: string, proposalId: string, kin
     // Noted as written by the app, so a reading of the sheet does not add it before the saved record reaches the app.
     const recentRows = [...(google.recentRows ?? []).filter(item => now.getTime() - Date.parse(item.at) < RECENT_ROWS_MS), { fileId: google.file!.id, tab: plan.tab, row: plan.row, at: now.toISOString() }].slice(-600);
     await saveGoogle(userId, withWrite({ ...google, recentRows }, { proposalId, at: now.toISOString(), ok: true, fileId: google.file!.id, tab: plan.tab, row: plan.row, cells, ...(gid === undefined ? {} : { gid }), span, ...(sheetValues.length ? { sheetValues } : {}), ...(shown.length ? { shown } : {}) }));
-    return { status: 'written', file: google.file!.name, url: gid === undefined ? google.file!.url : sheetRowUrl(google.file!.id, gid, plan.row, span), tab: plan.tab, row: plan.row };
+    return { status: 'written', file: google.file!.name, url: gid === undefined ? google.file!.url : sheetRowUrl(google.file!.id, gid, plan.row, span), tab: plan.tab, row: plan.row,
+      fileId: google.file!.id, ...(gid === undefined ? {} : { gid }) };
   } catch (error) {
     const message = error instanceof GoogleError ? ERRORS[error.code] : ERRORS.failed;
     await saveGoogle(userId, withWrite(google, { proposalId, at: now.toISOString(), ok: false, error: message })).catch(() => undefined);

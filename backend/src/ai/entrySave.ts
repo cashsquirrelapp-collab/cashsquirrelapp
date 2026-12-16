@@ -71,7 +71,8 @@ export async function saveEntries(ids: string[], options: { userId: string; chan
  * (the sheetWrite lab, as for one record). Each saved record learns its row; a sheet that fails never costs a record.
  */
 export async function writeRoundToSheet(userId: string, saved: { id: string; done: EntryDone }[],
-  deps: { on: () => Promise<boolean>; write: (userId: string, kind: 'job' | 'expense', records: Record<string, unknown>[]) => Promise<{ status: string; fileId?: string; tab?: string; rows?: number[] } | null> }) {
+  deps: { on: () => Promise<boolean>; write: (userId: string, kind: 'job' | 'expense', records: Record<string, unknown>[]) => Promise<{ status: string; fileId?: string; tab?: string; rows?: number[]; gid?: number } | null>;
+    link?: (userId: string, kind: 'job' | 'expense', items: { id: string; row: number }[], place: { fileId: string; tab: string; gid?: number }) => Promise<number> }) {
   const waiting = saved.filter(item => item.done.sheetLater);
   if (waiting.length && await deps.on().catch(() => false)) {
     for (const kind of ['expense', 'job'] as const) {
@@ -80,6 +81,9 @@ export async function writeRoundToSheet(userId: string, saved: { id: string; don
       const result = await deps.write(userId, kind, items.map(item => item.done.sheetLater!.record)).catch(() => null);
       if (result?.status === 'written' && result.fileId && result.tab && result.rows?.length === items.length) {
         items.forEach((item, at) => { item.done.sheetRow = { fileId: result.fileId!, tab: result.tab!, row: result.rows![at] }; });
+        // The records themselves learn their rows too (services/sheetLinkSave.ts): a delete in the app or by เลขา finds them.
+        const ids = items.map((item, at) => ({ id: String((kind === 'job' ? item.done.jobId : item.done.recordId) ?? item.done.sheetLater!.record.id ?? ''), row: result.rows![at] }));
+        await (deps.link ?? (async (...args) => (await import('../services/sheetLinkSave.js')).linkSavedRows(...args)))(userId, kind, ids, { fileId: result.fileId, tab: result.tab, gid: result.gid }).catch(() => 0);
       }
     }
   }

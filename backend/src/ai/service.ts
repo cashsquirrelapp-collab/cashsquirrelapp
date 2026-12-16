@@ -95,6 +95,8 @@ export interface AssistantDb {
   /** หน้างานและรายจ่ายจากชีต: a job or an expense deleted by a confirmed card is deleted from the connected sheet too (null: no
    *  sheet ready or the feature is off). Never throws for a sheet problem; the delete in the app stands either way. */
   deleteSheetRows?(userId: string, rows: DeletedRecordRow[]): Promise<DeleteRowsResult | null>;
+  /** The record just written into the sheet learns its row (services/sheetLinkSave.ts), so a delete anywhere removes the row. */
+  linkSheetRow?(userId: string, kind: 'job' | 'expense', recordId: string, place: { fileId?: string; tab: string; row: number; gid?: number }): Promise<number>;
   /** An expense deleted by a confirmed card takes its slips out of คลังเอกสาร (services/vault.ts). Never costs the delete. */
   dropExpenseSlips?(userId: string, expenseId: string): Promise<number>;
   /** Keeps a category or job type a confirmed card made up, so the app, LINE and เลขา offer it from then on. Never fails. */
@@ -1077,6 +1079,7 @@ export async function confirmProposal(db: AssistantDb, userId: string, proposalI
   const rowKind = proposal.kind === 'add_job' ? 'job' as const : proposal.kind === 'add_expense' ? 'expense' as const : null;
   const later = options.sheet === false && rowKind && proposal.record ? { sheetLater: { kind: rowKind, record: proposal.record } } : {};
   const sheet = rowKind && proposal.record && db.writeSheet && options.sheet !== false ? await db.writeSheet(userId, proposalId, rowKind, proposal.record).catch(() => null) : null;
+  if (sheet?.status === 'written' && rowKind && db.linkSheetRow) await db.linkSheetRow(userId, rowKind, proposal.jobId, sheet).catch(() => 0);
   if (sheetRow && db.deleteSheetRows) await db.deleteSheetRows(userId, [sheetRow]).catch(() => null);
   if (proposal.kind === 'delete_expense' && db.dropExpenseSlips) await db.dropExpenseSlips(userId, proposal.jobId).catch(() => 0);
   // A category or job type of เลขา's own on the card (owner, 2026-12-10: "มึงสามารถสร้างหมวดหมู่ขึ้นมาได้เอง"): the account keeps it.

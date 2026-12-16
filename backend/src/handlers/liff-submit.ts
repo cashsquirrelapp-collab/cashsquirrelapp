@@ -66,7 +66,13 @@ async function writeSavedToSheet(userId: string, kind: 'job' | 'expense', record
     import('../repositories/labs.js'), import('../../../shared/labs.js'), import('../repositories/roles.js'), import('../services/sheetWrite.js')]);
   const [labs, owner] = await Promise.all([loadLabs(userId), isOwnerUserId(userId)]);
   if (!labState(labs, owner).on.includes('sheetWrite')) return null;
-  return saveAppRecord(userId, { kind, record });
+  const result = await saveAppRecord(userId, { kind, record });
+  // The record learns its row (services/sheetLinkSave.ts), so deleting it anywhere removes the row too (owner, 2026-12-16).
+  if (result?.status === 'written' && typeof record.id === 'string') {
+    const { linkSavedRows } = await import('../services/sheetLinkSave.js');
+    await linkSavedRows(userId, kind, [{ id: record.id, row: result.row }], { fileId: result.fileId, tab: result.tab, gid: result.gid });
+  }
+  return result;
 }
 async function toSheet(dependencies: LiffSubmitDependencies, userId: string, kind: 'job' | 'expense', record: object) {
   const write = dependencies.writeSheet ?? writeSavedToSheet;

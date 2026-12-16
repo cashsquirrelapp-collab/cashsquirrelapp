@@ -126,6 +126,16 @@ test('a long confirmation with the details inside is still a claim; a question b
     assert.equal(claimsDone(text), false, text);
 });
 
+// Owner, 2026-12-16, LINE: "ลบออก" got "จัดให้ ลบรายการนี้ออกให้แล้วน้าา 😆" with nothing deleted.
+test('a delete, an edit, a move or a cancel said done is a claim too; asking which one to delete is not', async () => {
+  const { claimsDone } = await import('../backend/src/ai/gateway');
+  for (const text of ['จัดให้ ลบรายการนี้ออกให้แล้วน้าา 😆', 'ลบงาน ORN Thngthai ออกแล้วครับ', 'แก้ยอดเป็น ฿1,200 ให้เรียบร้อยแล้วครับ', 'ย้ายนัดไปวันศุกร์บ่ายสองให้แล้วนะ',
+    'ยกเลิกนัดกับลูกค้าให้เรียบร้อยครับ', 'เอารายจ่ายค่ากาแฟออกให้แล้วจ้า'])
+    assert.equal(claimsDone(text), true, text);
+  for (const text of ['อยากให้ลบรายการไหนครับ', 'ถ้าลบแล้วจะกู้คืนไม่ได้นะครับ', 'แก้ได้ก่อนยืนยัน', 'จะเอาออกจากรายการไหนดีครับ', 'เปลี่ยนใจเมื่อไหร่บอกเลขาได้เลย'])
+    assert.equal(claimsDone(text), false, text);
+});
+
 test('the conversation route never claims a save: words that say it was put on the calendar or will be reminded are caught', async () => {
   const { claimsDone } = await import('../backend/src/ai/gateway');
   for (const text of ['นัดเที่ยวกับเพื่อนวันจันทร์ บ่ายสอง จัดลงปฏิทินเรียบร้อยแล้วจ้า 😆', 'ลงตารางงานให้เรียบร้อยแล้วครับ', 'ลงตารางให้แล้วนะ', 'จัดไปจ้า จะสะบัดหางเตือนให้ก่อนถึงเวลานัดแน่นอน', 'ตั้งเตือนให้แล้วครับ', 'บันทึกให้แล้วครับ', 'ลงนัดไว้เรียบร้อย'])
