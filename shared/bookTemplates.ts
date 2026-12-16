@@ -3,6 +3,8 @@ import { isThaiPublicHoliday } from './calendar.js';
 import { hasSection40_5to8, templateFor, type BusinessProfile, type TemplateId } from './businessProfile.js';
 import { columnLetter, isListValidation, type Cell, type CellStyle, type SheetSpec, type Validation } from './xlsxWriter.js';
 import type { SheetMap } from './googleSheets.js';
+import { INCOME_TYPE_CHOICES } from './sheetRow.js';
+import type { PlanTier } from './plans.js';
 
 // สร้างชีตตามประเภทธุรกิจ (owner, 2026-11-12, plan phase 1; research report "เทมเพลตบัญชีตามประเภทธุรกิจ 2568"). Five
 // bookkeeping workbooks, picked from the six business questions (businessProfile.templateFor):
@@ -118,7 +120,9 @@ function settingsTab(title: string, pairs: [string, Cell][], extra: Cell[][] = [
   pairs.forEach((_, i) => { heights[i + 2] = 26; });
   const checks = pairs.flatMap(([label], i): Validation[] => (/เลข.*ผู้เสียภาษี/.test(label) ? [taxIdCheck(`B${i + 3}`, `B${i + 3}`)] : []));
   return {
-    name: 'ตั้งค่า', tabColor: TAB.start, widths: [32, 40, 4, 26, 16, 16, 30], gridlines: false, heights, defaultHeight: 21,
+    // Hidden (owner, 2026-12-16: "การตั้งค่า…ไม่ต้องให้เห็นก็ได้"): the app fills it; formulas still read it, and
+    // ดู > แท็บที่ซ่อน in Google Sheets shows it again.
+    name: 'ตั้งค่า', hidden: true, tabColor: TAB.start, widths: [32, 40, 4, 26, 16, 16, 30], gridlines: false, heights, defaultHeight: 21,
     ...(checks.length ? { validations: checks } : {}),
     rows: [[{ v: title, s: 'title' }], [{ v: 'กรอกช่องสีขาว ตัวเลขในแท็บอื่นใช้ข้อมูลจากหน้านี้', s: 'subtitle' }],
       ...pairs.map(([label, value]) => [{ v: label, s: 'label' }, idBox(label, value)] as Cell[]), ...extra],
@@ -189,7 +193,7 @@ function howTo(info: { title: string; who: string }, tabs: string[], lines: stri
   const disclaimer = 'ชีตนี้ช่วยจดและสรุปตัวเลข ไม่ได้ยื่นแบบแทนคุณ ตัวเลขภาษีเป็นประมาณการ ตรวจกับนักบัญชีหรือกรมสรรพากรก่อนยื่นจริง';
   add([null, { v: disclaimer, s: 'note' }], tall(disclaimer, 62, 15));
   add([null, { v: 'สร้างโดย Krarok · krarok.com', s: 'note' }], 18);
-  return { name: 'วิธีใช้', widths: [20, 62, 22], tabColor: TAB.start, gridlines: false, heights, defaultHeight: 21, rows, print: {} };
+  return { name: 'วิธีใช้', hidden: true, widths: [20, 62, 22], tabColor: TAB.start, gridlines: false, heights, defaultHeight: 21, rows, print: {} };
 }
 
 // The header of a report, as on the Revenue Department's forms: who keeps it and their tax ID, the place of business and
@@ -293,7 +297,19 @@ function vatReport(kind: 'ขาย' | 'ซื้อ', month = 1): SheetSpec {
 }
 
 // ── 1–2 Freelancers ───────────────────────────────────────────────────────────────────────────────────────────────
-const INCOME_TYPES = ['40(2)', '40(5)', '40(6)', '40(7)', '40(8)', 'อื่น ๆ'];
+const INCOME_TYPES: string[] = [...INCOME_TYPE_CHOICES];
+/** The eight types of assessable income (ม.40(1)–(8)), without the not-income choice. */
+const TAX_TYPES = INCOME_TYPES.filter(type => /40\([1-8]\)/.test(type));
+const codeOf = (type: string) => /40\([1-8]\)/.exec(type)?.[0] ?? '';
+/** A SUMIFS criterion for one type: "*40(2)*" matches "ม.40(2) ค่าจ้าง…" and a bare "40(2)" alike. */
+const typeIs = (type: string) => `"*${codeOf(type)}*"`;
+/** The type a record copied from the app starts with: the kind of work the person said they do. */
+const mainType = (profile: BusinessProfile) => INCOME_TYPES.find(type => codeOf(type) === (profile.income === 'profession' ? '40(6)' : profile.income === 'own_business' ? '40(8)' : '40(2)'))!;
+/** Tabs only Plus and Pro get (owner, 2026-12-16: "สรุปภาษีกับภาษีถูกหัก ณ ที่จ่าย…มีให้ตั้งแต่พลัสกับโปร"). */
+export const PAID_TABS = ['ภาษีถูกหัก ณ ที่จ่าย', 'สรุปภาษีรายปี'];
+/** The tabs a person sees in their workbook: ตั้งค่า and วิธีใช้ are hidden, the tax tabs need Plus or Pro. */
+export const visibleTabs = (id: TemplateId, tier: PlanTier = 'pro') =>
+  TEMPLATE_INFO[id].tabs.filter(tab => tab !== 'ตั้งค่า' && tab !== 'วิธีใช้' && (tier !== 'free' || !PAID_TABS.includes(tab)));
 const EXPENSE_CATEGORIES = ['ซื้อสินค้า', 'อุปกรณ์', 'ซอฟต์แวร์', 'เดินทาง', 'ค่าจ้างช่วง', 'ค่าสถานที่', 'โทรศัพท์-เน็ต', 'อื่น ๆ'];
 /** การชำระ (shared/paymentColumn.ts): last in รายรับ, so the columns the other tabs read keep their letters. No cell colours
  *  (owner, 2026-11-24: the rounded chips, set once in the sheet: Google lets no app pick a drop-down's chip style or colours,
@@ -307,13 +323,18 @@ const partCols = (at: { value: string; wht: string; status: string; received: st
 ];
 const EVIDENCE = ['ใบกำกับภาษีเต็มรูป', 'ใบกำกับภาษีอย่างย่อ', 'ใบเสร็จ', 'ไม่มี'];
 
-function freelance(profile: BusinessProfile, year: number, vat: boolean, data: TemplateData | null, now: Date): SheetSpec[] {
+function freelance(profile: BusinessProfile, year: number, vat: boolean, data: TemplateData | null, now: Date, owner = '', tier: PlanTier = 'pro'): SheetSpec[] {
   const info = TEMPLATE_INFO[vat ? 'freelance_vat' : 'freelance'];
-  const cash = !vat && hasSection40_5to8(profile);
+  // รายงานเงินสดรับ-จ่าย for every freelancer not in VAT (owner, 2026-12-16); the law's version (40(5)–(8) only) for
+  // those it binds, a plain money in and out for the rest.
+  const cash = !vat;
+  const legalCash = cash && hasSection40_5to8(profile);
+  const paid = tier !== 'free';
+  const type = mainType(profile);
   // รายรับ: one row per payment received.
   const incomeCols: Col[] = vat ? [
     { h: 'วันที่รับเงิน', w: 13, s: 'date', t: 'paidDate' }, { h: 'เลขที่ใบกำกับภาษี', w: 16 }, { h: 'ผู้ซื้อ / ผู้จ่ายเงิน', w: 28, t: 'client' }, { h: 'เลขผู้เสียภาษีผู้ซื้อ', w: 18, id: true },
-    { h: 'สาขาผู้ซื้อ', w: 11, id: true }, { h: 'รายการ', w: 26, t: 'name' }, { h: 'ประเภทเงินได้', w: 12, list: INCOME_TYPES }, { h: 'มูลค่าก่อน VAT', w: 15, s: 'money', t: 'value' },
+    { h: 'สาขาผู้ซื้อ', w: 11, id: true }, { h: 'รายการ', w: 26, t: 'name' }, { h: 'ประเภทเงินได้', w: 30, list: INCOME_TYPES }, { h: 'มูลค่าก่อน VAT', w: 15, s: 'money', t: 'value' },
     { h: 'VAT 7%', w: 12, f: r => `IF(H${r}="","",ROUND(H${r}*0.07,2))` }, { h: 'อัตราหัก', w: 9, list: RATES, t: 'whtRate' },
     { h: 'ภาษีถูกหัก', w: 12, f: r => `IF(H${r}="","",ROUND(H${r}*${rate(`J${r}`)},2))` },
     { h: 'เงินเข้าจริง', w: 14, f: r => `IF(H${r}="","",H${r}+I${r}-K${r})` },
@@ -322,7 +343,7 @@ function freelance(profile: BusinessProfile, year: number, vat: boolean, data: T
     ...partCols({ value: 'H', wht: 'K', status: 'P', received: 'Q' }),
   ] : [
     { h: 'วันที่รับเงิน', w: 13, s: 'date', t: 'paidDate' }, { h: 'ผู้จ่ายเงิน', w: 28, t: 'client' }, { h: 'เลขผู้เสียภาษีผู้จ่าย', w: 18, id: true }, { h: 'รายการ', w: 26, t: 'name' },
-    { h: 'ประเภทเงินได้', w: 12, list: INCOME_TYPES }, { h: 'ยอดก่อนหัก', w: 14, s: 'money', t: 'value' }, { h: 'อัตราหัก', w: 9, list: RATES, t: 'whtRate' },
+    { h: 'ประเภทเงินได้', w: 30, list: INCOME_TYPES }, { h: 'ยอดก่อนหัก', w: 14, s: 'money', t: 'value' }, { h: 'อัตราหัก', w: 9, list: RATES, t: 'whtRate' },
     { h: 'ภาษีถูกหัก', w: 12, f: r => `IF(F${r}="","",ROUND(F${r}*${rate(`G${r}`)},2))` },
     { h: 'เงินเข้าจริง', w: 14, f: r => `IF(F${r}="","",F${r}-H${r})` },
     { h: 'หลักฐานการหัก', w: 14, list: ['50 ทวิ', 'e-WHT', 'ไม่ถูกหัก'] }, { h: 'ได้ 50 ทวิ แล้ว', w: 14, list: ['ได้แล้ว', 'ยังไม่ได้', 'ไม่ต้องใช้'] }, { h: 'หมายเหตุ', w: 26, t: 'note' }, PAYMENT_COL,
@@ -332,8 +353,8 @@ function freelance(profile: BusinessProfile, year: number, vat: boolean, data: T
   const got = (row: TemplateIncome) => (row.received ? Math.round(row.gross * (1 - row.whtRate) * 100) / 100 : 0);
   const incomeRows: Cell[][] = data?.income.length
     ? data.income.map(row => vat
-      ? [{ date: row.date }, '', row.payer, '', '', row.item, '', row.gross, null, `${Math.round(row.whtRate * 100)}%`, null, null, row.whtRate > 0 ? 'ยังไม่ได้' : 'ไม่ต้องใช้', row.received ? '' : 'ยังไม่ได้รับเงิน', null, row.received ? 'รับครบแล้ว' : 'ยังไม่จ่าย', got(row)]
-      : [{ date: row.date }, row.payer, '', row.item, '', row.gross, `${Math.round(row.whtRate * 100)}%`, null, null, row.whtRate > 0 ? '50 ทวิ' : 'ไม่ถูกหัก', row.whtRate > 0 ? 'ยังไม่ได้' : 'ไม่ต้องใช้', row.received ? '' : 'ยังไม่ได้รับเงิน', row.received ? 'รับครบแล้ว' : 'ยังไม่จ่าย', got(row)])
+      ? [{ date: row.date }, '', row.payer, '', '', row.item, type, row.gross, null, `${Math.round(row.whtRate * 100)}%`, null, null, row.whtRate > 0 ? 'ยังไม่ได้' : 'ไม่ต้องใช้', row.received ? '' : 'ยังไม่ได้รับเงิน', null, row.received ? 'รับครบแล้ว' : 'ยังไม่จ่าย', got(row)]
+      : [{ date: row.date }, row.payer, '', row.item, type, row.gross, `${Math.round(row.whtRate * 100)}%`, null, null, row.whtRate > 0 ? '50 ทวิ' : 'ไม่ถูกหัก', row.whtRate > 0 ? 'ยังไม่ได้' : 'ไม่ต้องใช้', row.received ? '' : 'ยังไม่ได้รับเงิน', row.received ? 'รับครบแล้ว' : 'ยังไม่จ่าย', got(row)])
     : [];
   // Column letters in รายรับ that the other tabs read.
   const I = vat ? { date: 'A', type: 'G', gross: 'H', wht: 'K', got: 'M' } : { date: 'A', type: 'E', gross: 'F', wht: 'H', got: 'K' };
@@ -363,7 +384,7 @@ function freelance(profile: BusinessProfile, year: number, vat: boolean, data: T
       { f: `COUNTIFS(${col('รายรับ', I.date)},">="&DATE(${YEAR},${m},1),${col('รายรับ', I.date)},"<"&DATE(${YEAR},${m + 1},1),${col('รายรับ', I.got)},"ยังไม่ได้")`, s: 'choice' }];
   });
   whtBody.push(totals('รวมทั้งปี', ['B', 'C', 'D']));
-  const tabs = info.tabs.filter(tab => cash || tab !== 'รายงานเงินสดรับ-จ่าย');
+  const tabs = info.tabs.filter(tab => (cash || tab !== 'รายงานเงินสดรับ-จ่าย') && (paid || !PAID_TABS.includes(tab)));
 
   const sheets: SheetSpec[] = [
     howTo(info, tabs, [
@@ -377,29 +398,32 @@ function freelance(profile: BusinessProfile, year: number, vat: boolean, data: T
     ], 'ปีภาษี'),
     settingsTab('ข้อมูลผู้ประกอบกิจการ', [
       ['ปีภาษี (พ.ศ.)', { v: year + 543, s: 'text' }],
-      ['ชื่อผู้ประกอบกิจการ', ''], ['เลขประจำตัวผู้เสียภาษี', ''], ['ชื่อสถานประกอบการ (ถ้ามี)', ''], ['สำนักงานใหญ่ / สาขา', 'สำนักงานใหญ่'],
+      ['ชื่อผู้ประกอบกิจการ', owner], ['เลขประจำตัวผู้เสียภาษี', ''], ['ชื่อสถานประกอบการ (ถ้ามี)', ''], ['สำนักงานใหญ่ / สาขา', 'สำนักงานใหญ่'],
       ['สถานะ VAT', vat ? 'จดแล้ว' : 'ยังไม่จด'],
       ['ประเภทเงินได้หลัก', profile.income === 'per_job' ? '40(2)' : profile.income === 'profession' ? '40(6)' : profile.income === 'own_business' ? '40(8)' : 'หลายประเภท'],
       ['กันเงินไว้จ่ายภาษี (%)', { v: 0.05, s: 'percent' }],
     ]),
     table('รายรับ', incomeCols, incomeRows),
     table('รายจ่าย', expenseCols, expenseRows),
-    report('ภาษีถูกหัก ณ ที่จ่าย', 'ภาษีถูกหัก ณ ที่จ่าย', 'ปีภาษี', ['เดือน', 'เงินได้รวม', 'ภาษีถูกหักรวม', '50 ทวิ ที่ยังไม่ได้ (ใบ)'], whtBody, [18, 20, 20, 22],
-      ['ภาษีที่ถูกหักไว้ใช้เป็นเครดิตตอนยื่น ภ.ง.ด.90 (และ ภ.ง.ด.94 สำหรับเงินได้ 40(5)–(8)) เก็บ 50 ทวิ ให้ครบทุกใบ']),
   ];
+  if (paid) sheets.push(
+    report('ภาษีถูกหัก ณ ที่จ่าย', 'ภาษีถูกหัก ณ ที่จ่าย', 'ปีภาษี', ['เดือน', 'เงินได้รวม', 'ภาษีถูกหักรวม', '50 ทวิ ที่ยังไม่ได้ (ใบ)'], whtBody, [18, 20, 20, 22],
+      ['ภาษีที่ถูกหักไว้ใช้เป็นเครดิตตอนยื่น ภ.ง.ด.90 (และ ภ.ง.ด.94 สำหรับเงินได้ 40(5)–(8)) เก็บ 50 ทวิ ให้ครบทุกใบ']));
 
   if (cash) {
     const cashBody: Cell[][] = MONTHS.map((name, i) => {
       const m = i + 1; const r = i + R0;
       return [monthCell(name),
-        { f: ['40(5)', '40(6)', '40(7)', '40(8)'].map(type => sumMonth('รายรับ', I.gross, I.date, m, `,${col('รายรับ', I.type)},"${type}"`)).join('+'), s: 'figure' },
+        { f: legalCash ? ['40(5)', '40(6)', '40(7)', '40(8)'].map(code => sumMonth('รายรับ', I.gross, I.date, m, `,${col('รายรับ', I.type)},"*${code}*"`)).join('+') : sumMonth('รายรับ', I.gross, I.date, m), s: 'figure' },
         { f: sumMonth('รายจ่าย', 'I', 'A', m, `,${col('รายจ่าย', 'D')},"ซื้อสินค้า"`), s: 'figure' },
         { f: `${sumMonth('รายจ่าย', 'I', 'A', m)}-C${r}`, s: 'figure' },
         { f: `B${r}-C${r}-D${r}`, s: 'figure' }];
     });
     cashBody.push(totals('รวมทั้งปี', ['B', 'C', 'D', 'E']));
-    sheets.push(report('รายงานเงินสดรับ-จ่าย', 'รายงานเงินสดรับ-จ่าย', 'ปีภาษี', ['เดือน', 'รายรับ 40(5)–(8)', 'รายจ่าย ซื้อสินค้า', 'รายจ่าย ค่าใช้จ่ายอื่น ๆ', 'กำไร'], cashBody, [18, 20, 20, 22, 18],
-      ['รายงานเงินสดรับ-จ่ายตามประกาศอธิบดีฯ (ฉบับที่ 161): บุคคลธรรมดาที่ไม่จด VAT และมีเงินได้ 40(5)–(8) ต้องลงรายการภายใน 3 วันทำการ รายการละเอียดอยู่ในแท็บรายรับและรายจ่าย แท็บนี้สรุปเป็นรายเดือน']));
+    sheets.push(report('รายงานเงินสดรับ-จ่าย', 'รายงานเงินสดรับ-จ่าย', 'ปีภาษี', ['เดือน', legalCash ? 'รายรับ 40(5)–(8)' : 'รายรับ', 'รายจ่าย ซื้อสินค้า', 'รายจ่าย ค่าใช้จ่ายอื่น ๆ', 'กำไร'], cashBody, [18, 20, 20, 22, 18],
+      [legalCash
+        ? 'รายงานเงินสดรับ-จ่ายตามประกาศอธิบดีฯ (ฉบับที่ 161): บุคคลธรรมดาที่ไม่จด VAT และมีเงินได้ 40(5)–(8) ต้องลงรายการภายใน 3 วันทำการ รายการละเอียดอยู่ในแท็บรายรับและรายจ่าย แท็บนี้สรุปเป็นรายเดือน'
+        : 'เงินเข้าและเงินออกแต่ละเดือน จากแท็บรายรับและรายจ่าย ถ้ามีเงินได้ 40(5)–(8) และไม่จด VAT กฎหมายให้ลงรายการภายใน 3 วันทำการ (ประกาศอธิบดีฯ ฉบับที่ 161)']));
   }
 
   if (vat) {
@@ -418,17 +442,19 @@ function freelance(profile: BusinessProfile, year: number, vat: boolean, data: T
   }
 
   // สรุปภาษีรายปี: by income type, split at June for ภ.ง.ด.94.
-  const half = (type: string, from: number, to: number) => `SUMIFS(${col('รายรับ', I.gross)},${col('รายรับ', I.type)},"${type}",${col('รายรับ', I.date)},">="&DATE(${YEAR},${from},1),${col('รายรับ', I.date)},"<"&DATE(${YEAR},${to},1))`;
-  const yearBody: Cell[][] = INCOME_TYPES.map((type, i) => {
+  if (!paid) return sheets;
+  const half = (type: string, from: number, to: number) => `SUMIFS(${col('รายรับ', I.gross)},${col('รายรับ', I.type)},${typeIs(type)},${col('รายรับ', I.date)},">="&DATE(${YEAR},${from},1),${col('รายรับ', I.date)},"<"&DATE(${YEAR},${to},1))`;
+  const yearBody: Cell[][] = TAX_TYPES.map((type, i) => {
     const r = i + R0;
     return [{ v: type, s: 'cell' }, { f: half(type, 1, 7), s: 'figure' }, { f: half(type, 7, 13), s: 'figure' }, { f: `B${r}+C${r}`, s: 'figure' },
-      { f: `SUMIFS(${col('รายรับ', I.wht)},${col('รายรับ', I.type)},"${type}",${col('รายรับ', I.date)},">="&DATE(${YEAR},1,1),${col('รายรับ', I.date)},"<"&DATE(${YEAR}+1,1,1))`, s: 'figure' }];
+      { f: `SUMIFS(${col('รายรับ', I.wht)},${col('รายรับ', I.type)},${typeIs(type)},${col('รายรับ', I.date)},">="&DATE(${YEAR},1,1),${col('รายรับ', I.date)},"<"&DATE(${YEAR}+1,1,1))`, s: 'figure' }];
   });
-  const sum = `D${R0 + INCOME_TYPES.length}`;
-  yearBody.push(totals('รวม', ['B', 'C', 'D', 'E'], R0, R0 + INCOME_TYPES.length - 1), [null],
+  const sum = `D${R0 + TAX_TYPES.length}`;
+  yearBody.push(totals('รวม', ['B', 'C', 'D', 'E'], R0, R0 + TAX_TYPES.length - 1), [null],
     [{ v: 'เฝ้าเกณฑ์ VAT', s: 'label' }, { f: sum, s: 'figure' }, { f: vat ? '"จด VAT แล้ว"' : `IF(${sum}>=1800000,"เกิน 1.8 ล้าน ต้องจด VAT ภายใน 30 วัน",IF(${sum}>=1500000,"ใกล้เกณฑ์ 1.8 ล้าน","ปกติ"))`, s: 'choice' }]);
-  sheets.push(report('สรุปภาษีรายปี', 'สรุปภาษีรายปี', 'ปีภาษี', ['ประเภทเงินได้', 'เงินได้ ม.ค.–มิ.ย.', 'เงินได้ ก.ค.–ธ.ค.', 'รวมทั้งปี', 'ภาษีถูกหักรวม'], yearBody, [18, 20, 20, 18, 18],
-    ['ตัวเลขประมาณการเพื่อเตรียมตัว ไม่ใช่การยื่นแบบ ค่าใช้จ่ายและค่าลดหย่อนให้นักบัญชีหรือโปรแกรมของกรมสรรพากรคำนวณ']));
+  sheets.push(report('สรุปภาษีรายปี', 'สรุปภาษีรายปี', 'ปีภาษี', ['ประเภทเงินได้ (ประมวลรัษฎากร ม.40)', 'เงินได้ ม.ค.–มิ.ย.', 'เงินได้ ก.ค.–ธ.ค.', 'รวมทั้งปี', 'ภาษีถูกหักรวม'], yearBody, [38, 18, 18, 16, 16],
+    ['ตัวเลขประมาณการเพื่อเตรียมตัว ไม่ใช่การยื่นแบบ ค่าใช้จ่ายและค่าลดหย่อนให้นักบัญชีหรือโปรแกรมของกรมสรรพากรคำนวณ',
+      'เงินได้ ม.40(5)–(8) ที่ได้รับเดือน ม.ค.–มิ.ย. ยื่นครึ่งปีด้วย ภ.ง.ด.94 ภายในกันยายน ทั้งปียื่น ภ.ง.ด.90 ภายในมีนาคมปีถัดไป ถ้ามีแต่ ม.40(1) ยื่น ภ.ง.ด.91']));
   void now;
   return sheets;
 }
@@ -698,7 +724,9 @@ export function templateShapes() {
       for (const validation of (sheet.validations ?? []).filter(isListValidation)) {
         const at = /^([A-Z]+)\d/.exec(validation.range)?.[1];
         const index = at ? [...at].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1 : -1;
-        if (index >= 0 && (sheet.targets?.[index] === 'category' || sheet.targets?.[index] === 'status')) choices[index] = validation.list;
+        // and ประเภทเงินได้'s, so a new row gets the type in the drop-down's own words (ม.40(2) ค่าจ้างงาน…).
+        const header = String((sheet.rows[0][index] as { v?: string } | null)?.v ?? '');
+        if (index >= 0 && (sheet.targets?.[index] === 'category' || sheet.targets?.[index] === 'status' || /^ประเภทเงินได้/.test(header))) choices[index] = validation.list;
       }
       return { name, headers: sheet.rows[0].map(cell => String((cell as { v: string }).v)), targets: sheet.targets ?? [], choices };
     });
@@ -762,11 +790,15 @@ export function upgradeTemplateMap(map: SheetMap): SheetMap {
 }
 
 /** The workbook for this business: its tabs, ready for buildXlsx(). */
-export function buildBookTemplate(profile: BusinessProfile, options: { year: number; data?: TemplateData | null; now?: Date }): { id: TemplateId; sheets: SheetSpec[]; fileName: string } {
+export function buildBookTemplate(profile: BusinessProfile, options: { year: number; data?: TemplateData | null; now?: Date; /** The name the person gave the app. */ owner?: string; tier?: PlanTier }): { id: TemplateId; sheets: SheetSpec[]; fileName: string } {
   const id = templateFor(profile);
   const data = options.data && (options.data.income.length || options.data.expenses.length) ? options.data : null;
   const now = options.now ?? new Date();
-  const sheets = id === 'freelance' || id === 'freelance_vat' ? freelance(profile, options.year, id === 'freelance_vat', data, now)
+  const owner = (options.owner ?? '').replace(/[\\/:*?"<>|\n\r\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const sheets = id === 'freelance' || id === 'freelance_vat' ? freelance(profile, options.year, id === 'freelance_vat', data, now, owner, options.tier)
     : id === 'agency' ? agency(options.year, data) : id === 'production' ? production(options.year, data) : office(options.year);
-  return { id, sheets, fileName: `ชีตบัญชี_${TEMPLATE_INFO[id].title.replace(/[\s/]+/g, '')}_${options.year + 543}_${today(now).slice(5).replace('-', '')}.xlsx` };
+  // The file's name is the sheet's heading in Google Sheets (owner, 2026-12-16: "หัว Google Sheet…บัญชีของ ตามด้วยชื่อ").
+  const fileName = owner ? `บัญชีของ ${owner} ปี ${options.year + 543}.xlsx`
+    : `ชีตบัญชี_${TEMPLATE_INFO[id].title.replace(/[\s/]+/g, '')}_${options.year + 543}_${today(now).slice(5).replace('-', '')}.xlsx`;
+  return { id, sheets, fileName };
 }

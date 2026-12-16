@@ -3,7 +3,9 @@ import { CheckCircle2, ExternalLink, Home, MessageCircle } from 'lucide-react';
 import { labOn } from '../../../../shared/labs';
 import type { AppSettings, Expense, Job } from '../../../../shared/types';
 import type { GoogleFile } from '../../../../shared/googleSheets';
-import { TEMPLATE_INFO } from '../../../../shared/bookTemplates';
+import { TEMPLATE_INFO, visibleTabs } from '../../../../shared/bookTemplates';
+import type { PlanTier } from '../../../../shared/plans';
+import { ownerFrom } from './workbookOwner';
 import type { TemplateId } from '../../../../shared/businessProfile';
 import { tr } from '../../i18n/tr';
 import { apiJson } from '../../services/api';
@@ -48,7 +50,7 @@ const GOOGLE_RESULTS: Record<string, string> = {
   failed: 'เชื่อม Google ไม่สำเร็จ กรุณาลองอีกครั้ง',
 };
 
-interface Plan { id: TemplateId; build: () => { name: string; bytes: Uint8Array }; records: number }
+interface Plan { id: TemplateId; build: () => { name: string; bytes: Uint8Array }; records: number; tier?: PlanTier }
 
 /**
  * สร้างชีตใหม่ให้ (the sheet offer card in LINE, owner 2026-11-13: "ถ้าไม่มี…สร้างให้เขาอัตโนมัติ"): the workbook for the
@@ -83,13 +85,16 @@ function NewSheet({ account, result, onPick }: { account: string; result: string
     started.current = true;
     (async () => {
       try {
-        const [status, data] = await Promise.all([
+        const [status, data, auth] = await Promise.all([
           googleApi.status(account),
-          apiJson<{ snapshot: { jobs?: Job[]; expenses?: Expense[]; settings?: AppSettings } }>('/api/data?includeInvoices=0', { headers: { 'X-Account-ID': account } }),
+          apiJson<{ snapshot: { jobs?: Job[]; expenses?: Expense[]; settings?: AppSettings }; subscription?: { status?: string; plan?: string; current_period_end?: string } | null }>('/api/data?includeInvoices=0', { headers: { 'X-Account-ID': account } }),
+          apiJson<{ session: { user?: { created_at?: string; user_metadata?: Record<string, unknown> } } | null }>('/api/auth').catch(() => null),
         ]);
-        const book = myWorkbook(data.snapshot.jobs ?? [], data.snapshot.expenses ?? [], data.snapshot.settings);
+        // บัญชีของ <ชื่อ> and the plan's tabs, as the app itself makes it.
+        const owner = ownerFrom(auth?.session, data.subscription);
+        const book = myWorkbook(data.snapshot.jobs ?? [], data.snapshot.expenses ?? [], data.snapshot.settings, undefined, owner);
         const next: Plan = {
-          id: book.id, records: book.records,
+          id: book.id, records: book.records, tier: owner.tier,
           build: () => { const file = book.build('Sarabun'); return { name: file.fileName.replace(/\.xlsx$/i, ''), bytes: file.bytes }; },
         };
         setPlan(next);
@@ -128,7 +133,7 @@ function NewSheet({ account, result, onPick }: { account: string; result: string
         {info ? (
           <>
             <p className="lab-connect-sub">{plan!.records ? tr("{0} พร้อมรายการที่จดไว้ {1} รายการ", tr(info.title), plan!.records) : tr(info.title)}</p>
-            <div className="lab-tpl-tabs lab-connect-tabs" aria-label={tr("แท็บในไฟล์")}>{info.tabs.map(tab => <span key={tab} className="lab-chip">{tr(tab)}</span>)}</div>
+            <div className="lab-tpl-tabs lab-connect-tabs" aria-label={tr("แท็บในไฟล์")}>{visibleTabs(plan!.id, plan!.tier).map(tab => <span key={tab} className="lab-chip">{tr(tab)}</span>)}</div>
           </>
         ) : <p>{tr("รอสักครู่ครับ")}</p>}
         {error && <p role="alert" className="lab-note lab-gs-notice is-red lab-connect-error">{error}</p>}

@@ -165,6 +165,8 @@ test('/connect-sheets?new=1: sign in with Google once, the sheet is made with th
   await expect(card.getByRole('heading', { name: 'สร้างชีตใหม่ใน Google Drive' })).toBeVisible();
   await expect(card).toContainText('ฟรีแลนซ์ไม่จด VAT พร้อมรายการที่จดไว้ 2 รายการ');
   await expect(card.locator('.lab-chip').first()).toBeVisible();
+  // Free (trial over, no plan): the tax tabs come with Plus and Pro; ตั้งค่า and วิธีใช้ are hidden in the file (2026-12-16).
+  await expect(card.locator('.lab-chip')).toHaveText(['รายรับ', 'รายจ่าย', 'รายงานเงินสดรับ-จ่าย']);
   expect(await textOverlapIssues(page)).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   await page.screenshot({ path: 'test-results/connect-sheets-new-phone.png' });

@@ -5,7 +5,7 @@ import { buildBookTemplate, DATE_CHECK, TAX_ID_CHECK, TEMPLATE_INFO, upgradeTemp
 import { BUSINESS_VERSION, type BusinessProfile } from '../shared/businessProfile';
 import { buildXlsx, columnLetter, STYLE_DEFS, type Cell, type RuleValidation, type SheetSpec } from '../shared/xlsxWriter';
 import { forTemplate, mapOf, readTabs, templateReadings } from '../frontend/src/features/labs/sheetMap';
-import { chooseCategory, chooseTab, rowCells } from '../shared/sheetRow';
+import { INCOME_TYPE_CHOICES, chooseCategory, chooseTab, incomeTypeFor, rowCells } from '../shared/sheetRow';
 import { sheetMapSchema } from '../shared/googleSheets';
 import type { LiveTab } from '../shared/googleSheets';
 
@@ -73,12 +73,14 @@ test('report tabs: title, the official header lines (who, tax ID, place, year), 
   assert.equal((cash.rows[5][4] as { f: string }).f, 'B6-C6-D6', 'January is row 6');
   assert.equal((cash.rows[17][1] as { f: string }).f, 'SUM(B6:B17)', 'the year total adds rows 6–17');
   const year = sheets.find(s => s.name === 'สรุปภาษีรายปี')!;
-  assert.deepEqual(year.rows.slice(5, 11).map(row => (row[0] as { v: string }).v), ['40(2)', '40(5)', '40(6)', '40(7)', '40(8)', 'อื่น ๆ']);
-  assert.equal((year.rows[11][1] as { f: string }).f, 'SUM(B6:B11)');
-  assert.equal((year.rows[13][1] as { f: string }).f, 'D12', 'the VAT watch reads the year total');
+  // Every type of assessable income in the Revenue Code's section 40 (owner, 2026-12-16: "เอาข้อกฎหมายมา").
+  assert.deepEqual(year.rows.slice(5, 13).map(row => /^ม\.(40\(\d\))/.exec((row[0] as { v: string }).v)?.[1]), ['40(1)', '40(2)', '40(3)', '40(4)', '40(5)', '40(6)', '40(7)', '40(8)']);
+  assert.match(String((year.rows[6][1] as { f: string }).f), /"\*40\(2\)\*"/, 'a labelled type and a bare 40(2) both count');
+  assert.equal((year.rows[13][1] as { f: string }).f, 'SUM(B6:B13)');
+  assert.equal((year.rows[15][1] as { f: string }).f, 'D14', 'the VAT watch reads the year total');
   const cashFormula = String((cash.rows[5][1] as { f: string }).f);
-  for (const type of ['40(5)', '40(6)', '40(7)', '40(8)']) assert.ok(cashFormula.includes(`"${type}"`), `the cash report counts ${type}`);
-  assert.ok(!cashFormula.includes('"40(2)"'));
+  for (const type of ['40(5)', '40(6)', '40(7)', '40(8)']) assert.ok(cashFormula.includes(`"*${type}*"`), `the cash report counts ${type}`);
+  assert.ok(!cashFormula.includes('40(2)'));
   const settings = sheets.find(s => s.name === 'ตั้งค่า')!;
   assert.deepEqual([settings.rows[5][0], settings.rows[6][0]].map(cell => (cell as { v: string }).v), ['ชื่อสถานประกอบการ (ถ้ามี)', 'สำนักงานใหญ่ / สาขา'], 'B6 and B7 feed the header');
   const fills = Object.values(STYLE_DEFS).map(def => def.fill).filter(Boolean);
@@ -179,6 +181,10 @@ test('our own sheets are read the way the template means them: an expense row ge
   assert.equal(partial['รับแล้ว'], 1500);
   // ประเภทเงินได้ (owner, 2026-11-18): the reports add income up by it; the column's own most-used type, else 40(2).
   assert.equal(cellsOf('freelance', 'job', job, { 4: ['40(8)', '40(8)', '40(2)'], 6: ['3%'] })['ประเภทเงินได้'], '40(8)');
+  // A column that writes the type with its words (the drop-down since 2026-12-16) gets the same words.
+  assert.equal(incomeTypeFor(['ม.40(8) ขายของ ธุรกิจ เงินได้อื่น', '40(8)', 'ม.40(2) ค่าจ้างงาน ค่าบริการ ค่านายหน้า']), 'ม.40(8) ขายของ ธุรกิจ เงินได้อื่น');
+  assert.equal(incomeTypeFor([], [...INCOME_TYPE_CHOICES]), 'ม.40(2) ค่าจ้างงาน ค่าบริการ ค่านายหน้า', 'an empty column: 40(2) in its drop-down words');
+  assert.equal(incomeTypeFor([]), '40(2)', 'a sheet whose drop-down is unknown keeps the bare code, which every version adds up');
   assert.deepEqual(cellsOf('agency', 'job', { ...job, postDate: '2026-11-01' }),
     { 'ชื่อแคมเปญ': 'ตัดต่อคลิป', 'ลูกค้า': 'บริษัท ก จำกัด', 'ค่าบริการก่อน VAT': 10000, 'วันเริ่ม': '2026-11-01' });
   // Someone else's sheet is not taken for ours; ours with a column added after the last one still is.

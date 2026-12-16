@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { unzipSync, strFromU8 } from 'fflate';
 import { answersComplete, profileFromAnswers, readBusinessProfile, templateFor, EMPTY_BUSINESS, type BusinessAnswers, type BusinessProfile } from '../shared/businessProfile';
 import { filingsForMonth, filingReminders, filingNotices, readFiled, shiftToWorkingDay, toggleFiled, FILED_MAX, lastDay } from '../shared/filingCalendar';
-import { buildBookTemplate, TEMPLATE_INFO } from '../shared/bookTemplates';
+import { buildBookTemplate, TEMPLATE_INFO, visibleTabs } from '../shared/bookTemplates';
 import { buildXlsx, columnLetter, excelDate, safeSheetName } from '../shared/xlsxWriter';
 import { validateChanges } from '../shared/validation';
 import { safeLineDestination } from '../shared/lineDestination';
@@ -96,7 +96,7 @@ test('workbooks: each business gets its template with the tabs the plan lists, e
     const built = buildBookTemplate(p, { year: 2026, now: new Date('2026-11-12T03:00:00Z') });
     assert.equal(built.id, id);
     const names = built.sheets.map(sheet => sheet.name);
-    const expected = TEMPLATE_INFO[id].tabs.filter(tab => id !== 'freelance' || tab !== 'รายงานเงินสดรับ-จ่าย');
+    const expected = TEMPLATE_INFO[id].tabs;
     for (const tab of expected) assert.ok(names.includes(tab), `${id}: ${tab}`);
     assert.equal(names[0], 'วิธีใช้');
     assert.match(built.fileName, /^ชีตบัญชี_.+_2569_1112\.xlsx$/);
@@ -104,10 +104,29 @@ test('workbooks: each business gets its template with the tabs the plan lists, e
     assert.equal((settings.rows[2][1] as { v: number }).v, 2569, 'the year the formulas read is B3');
   }
   assert.ok(buildBookTemplate(tutor, { year: 2026 }).sheets.some(sheet => sheet.name === 'รายงานเงินสดรับ-จ่าย'), '40(8) keeps the cash report the law requires');
-  assert.ok(!buildBookTemplate(coach, { year: 2026 }).sheets.some(sheet => sheet.name === 'รายงานเงินสดรับ-จ่าย'));
+  // Every freelancer not in VAT gets it (owner, 2026-12-16): a plain money in and out when the law does not bind them.
+  const coachCash = buildBookTemplate(coach, { year: 2026 }).sheets.find(sheet => sheet.name === 'รายงานเงินสดรับ-จ่าย')!;
+  assert.equal((coachCash.rows[4][1] as { v: string }).v, 'รายรับ');
+  assert.doesNotMatch(String((coachCash.rows[5][1] as { f: string }).f), /40\(/, 'all income, not by type');
+  // ตั้งค่า and วิธีใช้ are hidden; the tax tabs come with Plus and Pro (owner, 2026-12-16).
+  const free = buildBookTemplate(coach, { year: 2026, tier: 'free', owner: 'สมชาย ใจดี' });
+  assert.deepEqual(free.sheets.filter(sheet => !sheet.hidden).map(sheet => sheet.name), ['รายรับ', 'รายจ่าย', 'รายงานเงินสดรับ-จ่าย']);
+  assert.deepEqual(free.sheets.filter(sheet => sheet.hidden).map(sheet => sheet.name), ['วิธีใช้', 'ตั้งค่า']);
+  assert.deepEqual(visibleTabs('freelance', 'free'), ['รายรับ', 'รายจ่าย', 'รายงานเงินสดรับ-จ่าย']);
+  assert.deepEqual(visibleTabs('freelance', 'plus'), ['รายรับ', 'รายจ่าย', 'ภาษีถูกหัก ณ ที่จ่าย', 'รายงานเงินสดรับ-จ่าย', 'สรุปภาษีรายปี']);
+  for (const tier of ['plus', 'pro'] as const) {
+    const names = buildBookTemplate(coach, { year: 2026, tier }).sheets.map(sheet => sheet.name);
+    assert.ok(names.includes('ภาษีถูกหัก ณ ที่จ่าย') && names.includes('สรุปภาษีรายปี'), tier);
+  }
+  // The file is named for its owner: the heading Google Sheets shows (owner, 2026-12-16: "บัญชีของ ตามด้วยชื่อ").
+  assert.equal(free.fileName, 'บัญชีของ สมชาย ใจดี ปี 2569.xlsx');
+  assert.equal(buildBookTemplate(coach, { year: 2026, owner: 'a/b:c*' }).fileName, 'บัญชีของ a b c ปี 2569.xlsx');
+  const freeSettings = free.sheets.find(sheet => sheet.name === 'ตั้งค่า')!;
+  assert.equal((freeSettings.rows[3][1] as { v: string }).v, 'สมชาย ใจดี', 'the name in ตั้งค่า B4 heads the month tabs');
   const withData = buildBookTemplate(coach, { year: 2026, data: { income: [{ date: '2026-03-01', payer: 'ลูกค้า ก', item: 'ตัดต่อ', gross: 10000, whtRate: 0.03, received: true }], expenses: [] } });
   const income = withData.sheets.find(sheet => sheet.name === 'รายรับ')!;
   assert.equal(income.rows[1][1], 'ลูกค้า ก', 'the record replaces the examples');
+  assert.equal(income.rows[1][4], 'ม.40(2) ค่าจ้างงาน ค่าบริการ ค่านายหน้า', 'a record from the app counts in the reports: the type of the work the person does');
   assert.equal(income.rows[1][6], '3%');
   assert.match(String((income.rows[1][7] as { f: string }).f), /ROUND\(F2\*IF\(ISNUMBER\(G2\)/, 'withheld tax is a formula');
   assert.equal(income.rows.length, 1001, '1,000 rows ready');
@@ -123,6 +142,10 @@ test('xlsx: a real workbook with styles, frozen headers, drop-downs and Thai tab
   for (const part of ['[Content_Types].xml', 'xl/workbook.xml', 'xl/styles.xml', 'xl/_rels/workbook.xml.rels', 'xl/worksheets/sheet1.xml']) assert.ok(files[part], part);
   const workbook = strFromU8(files['xl/workbook.xml']);
   assert.match(workbook, /name="เงินทดรอง"/);
+  // ตั้งค่า and วิธีใช้ stay in the file, hidden; the workbook opens on the first tab shown.
+  assert.match(workbook, /name="วิธีใช้" sheetId="1" state="hidden"/);
+  assert.match(workbook, /name="ตั้งค่า" sheetId="\d+" state="hidden"/);
+  assert.match(workbook, /activeTab="[1-9]/);
   const jobs = strFromU8(files['xl/worksheets/sheet3.xml']);
   assert.match(jobs, /state="frozen"/);
   assert.match(jobs, /<dataValidation type="list"[^>]*sqref="D2:D5000"><formula1>"TVC,ออนไลน์,ภาพนิ่ง,อีเวนต์,MV"<\/formula1>/);

@@ -48,7 +48,8 @@ export function monthTabRows(m: number, at: MonthSources): string[][] {
 
   const L = MONTH_LAYOUT;
   const rows: string[][] = Array.from({ length: L.firstRow + 1 }, () => []);
-  rows[L.titleRow][0] = `="${MONTH_NAMES[m - 1]} "&'ตั้งค่า'!$B$3`;
+  // บัญชีของ <ชื่อ> on top (owner, 2026-12-16), from ตั้งค่า B4 (the name; blank: the month alone).
+  rows[L.titleRow][0] = `=IF('ตั้งค่า'!$B$4="","","บัญชีของ "&'ตั้งค่า'!$B$4&"  ")&"${MONTH_NAMES[m - 1]} "&'ตั้งค่า'!$B$3`;
   rows[L.noteRow][0] = MONTH_NOTE;
   const first = L.firstRow + 1;
   ['รับแล้ว', 'จ่ายไป', 'คงเหลือ', 'ค้างรับ'].forEach((label, i) => { rows[L.labelRow][i] = label; });

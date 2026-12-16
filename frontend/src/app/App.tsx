@@ -1,4 +1,5 @@
 import { trialEndsAt as trialEndsOn } from '../../../shared/trial';
+import { nameOf, setWorkbookOwner } from '../features/labs/workbookOwner';
 import { CardPaymentModal, PreparingCardModal } from '../features/billing/CardPaymentModal';
 import type { AssistantTransport } from '../features/assistant/assistantApi';
 import { safeAssistantPath } from '../features/assistant/assistantNavigation';
@@ -1534,6 +1535,9 @@ export default function App() {
   const hasPaidPlan = planTier !== 'free';
   // เลขากระรอก dresses for the plan everywhere in the app: Pro's suit, Plus's white shirt, Free the plain squirrel.
   useEffect(() => { setAssistantOutfit(planTier === 'free' ? null : planTier); }, [planTier]);
+  // The bookkeeping workbook made from here is headed บัญชีของ <ชื่อ> and has the plan's tax tabs (labs/workbookOwner.ts).
+  const ownerName = session && !session.isGuest ? nameOf(session.user?.user_metadata) : undefined;
+  useEffect(() => { setWorkbookOwner({ name: ownerName, tier: planTier }); }, [ownerName, planTier]);
   // Phones: every page's summary card is the member card of the plan, as on การเงิน (owner, 2026-12-06; mobile.css reads it).
   useEffect(() => { document.documentElement.dataset.plan = planTier; return () => { delete document.documentElement.dataset.plan; }; }, [planTier]);
   useEffect(() => () => setAssistantOutfit(null), []);

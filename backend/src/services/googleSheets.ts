@@ -225,10 +225,11 @@ export async function readSpreadsheet(token: string, fileId: string): Promise<Li
   const id = encodeURIComponent(fileId);
   const outline = await call(`${SHEETS}/${id}?fields=sheets.properties(sheetId,title,hidden,sheetType,gridProperties.rowCount)`, { headers: auth(token) });
   if (!outline.ok) throw failure(outline);
-  const all = ((await json<{ sheets?: (ApiSheet & { properties?: { gridProperties?: { rowCount?: number } } })[] }>(outline)).sheets || [])
-    .filter(sheet => sheet.properties?.title && !sheet.properties.hidden && (sheet.properties.sheetType ?? 'GRID') === 'GRID');
-  // Our workbooks' month tabs (shared/monthTabs.ts) only show what รายรับ and รายจ่าย hold: never read as records.
-  const ours = all.some(sheet => sheet.properties?.title === 'ตั้งค่า');
+  const every = (await json<{ sheets?: (ApiSheet & { properties?: { gridProperties?: { rowCount?: number } } })[] }>(outline)).sheets || [];
+  const all = every.filter(sheet => sheet.properties?.title && !sheet.properties.hidden && (sheet.properties.sheetType ?? 'GRID') === 'GRID');
+  // Our workbooks' month tabs (shared/monthTabs.ts) only show what รายรับ and รายจ่าย hold: never read as records. Ours
+  // have a ตั้งค่า tab, hidden since 2026-12-16, so it is looked for among the hidden tabs too.
+  const ours = every.some(sheet => sheet.properties?.title === 'ตั้งค่า');
   const sheets = all.filter(sheet => !(ours && (MONTH_TAB_NAMES as readonly string[]).includes(sheet.properties!.title!))).slice(0, LIVE_READ.tabs);
   if (!sheets.length) return [];
   const lastColumn = 'AN'; // column 40

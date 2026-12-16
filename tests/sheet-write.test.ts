@@ -495,7 +495,8 @@ test('month tabs: twelve views after รายจ่าย for our workbook, fro
   assert.equal(after, 'รายจ่าย');
   assert.deepEqual(tabs.map(tab => tab.title), ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']);
   const nov = tabs[10].rows;
-  assert.equal(nov[0][0], `="พฤศจิกายน "&'ตั้งค่า'!$B$3`);
+  // บัญชีของ <ชื่อ> from ตั้งค่า B4 (owner, 2026-12-16), then the month.
+  assert.equal(nov[0][0], `=IF('ตั้งค่า'!$B$4="","","บัญชีของ "&'ตั้งค่า'!$B$4&"  ")&"พฤศจิกายน "&'ตั้งค่า'!$B$3`);
   assert.deepEqual(nov[3].slice(0, 4), ['รับแล้ว', 'จ่ายไป', 'คงเหลือ', 'ค้างรับ']);
   assert.deepEqual(nov[7], ['วันที่รับเงิน', 'ผู้จ่ายเงิน', 'รายการ', 'ยอดก่อนหัก', 'การชำระ', 'รับแล้ว', 'ค้างรับ', 'วันนัดรับเงิน', '', 'วันที่จ่ายเงิน', 'รายการ', 'หมวด', 'จำนวนเงิน']);
   // A job received is in the month of วันที่รับเงิน; one not received yet in the month of วันนัดรับเงิน.

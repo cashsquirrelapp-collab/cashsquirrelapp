@@ -189,12 +189,30 @@ export function valueFor(column: SheetMapColumn, kind: RowKind, record: Record<s
 // column itself uses most, else 40(2) (hired work, the usual freelance income); the person changes it in the sheet's own
 // drop-down, and the app never writes over one already there (services/sheetWrite.ts writeOverRow).
 const INCOME_TYPES = ['40(1)', '40(2)', '40(3)', '40(4)', '40(5)', '40(6)', '40(7)', '40(8)', 'อื่น ๆ'];
+// The drop-down of the workbooks made from 2026-12-16 (owner: "วงเล็บไว้ด้วยว่าอันนี้คือ…40(2) 40(8)…ตามกฎหมาย"): each
+// type of assessable income in the words of the Revenue Code section 40, short enough for Excel's 255-character list.
+// Formulas match "*40(2)*", so a sheet holding the bare codes adds up the same.
+export const INCOME_TYPE_CHOICES = [
+  'ม.40(1) เงินเดือน ค่าจ้างประจำ', 'ม.40(2) ค่าจ้างงาน ค่าบริการ ค่านายหน้า', 'ม.40(3) ค่าลิขสิทธิ์ ค่าสิทธิ',
+  'ม.40(4) ดอกเบี้ย เงินปันผล', 'ม.40(5) ค่าเช่าทรัพย์สิน', 'ม.40(6) วิชาชีพอิสระ', 'ม.40(7) รับเหมาที่ซื้อของเอง',
+  'ม.40(8) ขายของ ธุรกิจ เงินได้อื่น', 'ไม่ใช่เงินได้ (โอนเงินตัวเอง เงินยืม)',
+] as const;
+/** The section-40 code a cell holds ("ม.40(2) ค่าจ้าง…" and "40(2)" are both 40(2)), or the text itself. */
+const incomeCode = (text: string) => /^(?:ม\.\s*)?(40\([1-8]\))/.exec(text)?.[1] ?? text;
 export const isIncomeTypeColumn = (column: SheetMapColumn) => column.target === 'keep' && !column.formula && /ประเภทเงินได้/.test(column.header);
 export function incomeTypeFor(values: string[], choices?: string[]): string {
-  const known = new Set([...INCOME_TYPES, ...(choices ?? [])]);
+  const known = new Set([...INCOME_TYPES, ...(choices ?? []).map(incomeCode)]);
   const counts = new Map<string, number>();
-  for (const value of values) { const text = value.trim(); if (known.has(text)) counts.set(text, (counts.get(text) ?? 0) + 1); }
-  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '40(2)';
+  // How the column writes each type (the code alone or with its words), so the new row looks like the rows above it.
+  const written = new Map<string, string>();
+  for (const value of values) {
+    const text = value.trim(); const code = incomeCode(text);
+    if (!known.has(code)) continue;
+    counts.set(code, (counts.get(code) ?? 0) + 1);
+    if (!written.has(code)) written.set(code, text);
+  }
+  const code = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '40(2)';
+  return written.get(code) ?? choices?.find(choice => incomeCode(choice) === code) ?? code;
 }
 
 export function rowCells(tab: SheetMapTab, kind: RowKind, record: Record<string, unknown>, samples: Record<number, string[]> = {}): RowCell[] {

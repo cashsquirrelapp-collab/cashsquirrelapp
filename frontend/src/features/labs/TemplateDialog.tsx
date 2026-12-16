@@ -2,7 +2,8 @@ import React from 'react';
 import { Download, ExternalLink } from 'lucide-react';
 import type { AppSettings, Expense, Job } from '../../../../shared/types';
 import { readBusinessProfile, templateFor, type BusinessProfile } from '../../../../shared/businessProfile';
-import { TEMPLATE_INFO, buildBookTemplate, type TemplateData } from '../../../../shared/bookTemplates';
+import { TEMPLATE_INFO, buildBookTemplate, visibleTabs, type TemplateData } from '../../../../shared/bookTemplates';
+import { workbookOwner } from './workbookOwner';
 import { buildXlsx } from '../../../../shared/xlsxWriter';
 import { incomeRowsForYear } from '../../../../shared/incomeExport';
 import { Modal } from '../../components/ui/Modal';
@@ -72,7 +73,8 @@ export function TemplateDialog({ open, onClose, settings, onSaveProfile, jobs, e
   const canFill = Boolean(data && id !== 'office' && (data.income.length || data.expenses.length));
   // Tahoma for the Excel download (on every Windows and Mac); Sarabun for the Google Sheet (a Google font for formal Thai).
   const build = (font: 'Tahoma' | 'Sarabun') => {
-    const built = buildBookTemplate(profile!, { year, data: withData && canFill ? data : null });
+    const { name, tier } = workbookOwner();
+    const built = buildBookTemplate(profile!, { year, data: withData && canFill ? data : null, owner: name, tier });
     return { built, bytes: buildXlsx(built.sheets, { title: TEMPLATE_INFO[built.id].title, font }) };
   };
   const make = () => {
@@ -106,7 +108,7 @@ export function TemplateDialog({ open, onClose, settings, onSaveProfile, jobs, e
             <span className="lab-chip is-ink">{tr("เทมเพลต")}</span>
             <h3 style={{ marginTop: 8 }}>{tr(TEMPLATE_INFO[id!].title)}</h3>
             <p className="lab-small lab-muted" style={{ marginTop: 2 }}>{tr(TEMPLATE_INFO[id!].who)}</p>
-            <div className="lab-tpl-tabs" aria-label={tr("แท็บในไฟล์")}>{TEMPLATE_INFO[id!].tabs.map(tab => <span key={tab} className="lab-chip">{tr(tab)}</span>)}</div>
+            <div className="lab-tpl-tabs" aria-label={tr("แท็บในไฟล์")}>{visibleTabs(id!, workbookOwner().tier).map(tab => <span key={tab} className="lab-chip">{tr(tab)}</span>)}</div>
           </div>
           <label className="lab-field">
             <span>{tr("ปี")}</span>
