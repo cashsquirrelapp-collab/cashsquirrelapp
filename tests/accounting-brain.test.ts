@@ -356,7 +356,9 @@ test('prompt: without the accounting slot the prompt is byte-identical to the ap
   // line under the legal and tax rulings rule. Both recaptured.
   // secretary-v74 (owner, 2026-12-16, a page admin's commission saved as an expense): commission the user earns is money in.
   // The action prompt recaptured; the conversation prompt is byte-identical.
-  const v30 = ['0cd9a1ca1e70327da0a90ca9ecf2da9d7f55383905489def7ad4bc1b6425e941', '93feabd4c990d7f9d01bd02115249d318e3b5c626e9ad526c645746fbd1989c5'];
+  // secretary-v75 (owner, 2026-12-16, "แก้ให้ถามก่อนเลย"): an earlier record this message does not ask about is asked about in
+  // one line, never fixed in the same reply. The action prompt recaptured; the conversation prompt is byte-identical.
+  const v30 = ['0cd9a1ca1e70327da0a90ca9ecf2da9d7f55383905489def7ad4bc1b6425e941', 'd34248f57ea8feaf50b7312ca34f114c674f9e3c060c0325f912b898cea91dfc'];
   slots.forEach((slot, index) => assert.equal(createHash('sha256').update(buildSystemPrompt(slot)).digest('hex'), v30[index]));
   const withAccounting = buildSystemPrompt({ ...slots[0], accounting: 'REF' });
   assert.match(withAccounting, /ACCOUNTING REFERENCE \(selected for this message; general information with sources, not a ruling\)\n\nREF\n\nACCOUNT CONTEXT/);

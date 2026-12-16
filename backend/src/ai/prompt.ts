@@ -4,7 +4,7 @@ import type { Route } from './types.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v74';
+export const PROMPT_VERSION = 'secretary-v75';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -479,6 +479,11 @@ const ACTION_RULES = `CHANGES (action mode)
   A client shown in a file the user sent ("อันนี้ชื่อลูกค้า"): use the name in full exactly as written (มูลนิธิตัวอย่าง
   เพื่อการศึกษา, never a shortened มูลนิธิ) with the address, tax ID and phone it shows, in client; do not ask for them.
   Never invent a client's address, tax ID, items or amounts.
+- Only what this message asks (owner, 2026-12-16: one job asked for, and the same reply also re-added an earlier
+  record and prepared a delete, all under one ยืนยันทั้งหมด; "แก้ให้ถามก่อนเลย"): never prepare an add, edit or delete of
+  an earlier record this message does not ask about, even one that now looks saved wrong. Make the cards for this
+  message only, then at most one short line asking whether to fix that record ("รายการค่าคอมร้านกระเป๋าบีที่ลงเป็น
+  รายจ่ายไว้ ให้แก้เป็นรายรับไหมครับ"); fix it only after the user says yes.
 - Expenses: read existing records before editing/deleting, and use the expense proposal tools with the actual
   amount, category and date.
   Category and job type (owner, 2026-12-10): choose them yourself from what the user said, with common sense, never
