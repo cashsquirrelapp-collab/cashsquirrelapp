@@ -325,8 +325,7 @@ const MONTH_RULED_ROWS = 200;
 /**
  * A month tab's look (owner, 2026-12-16: "ให้มันเหมือนรายรับรายจ่ายด้านหน้า ... เป็นระเบียบหน่อย"), the ledger look of
  * รายรับ and รายจ่าย (shared/xlsxWriter.ts SHEET_COLORS): a deep-brick header row, hairline-ruled cells, every list row the
- * same height with long words cut at the cell's edge (never a row grown tall), the title and its note on one line each,
- * the totals in grey boxes with the double rule under them. Formats only: values, drop-downs and protection stay as they are,
+ * same height with long words cut at the cell's edge (never a row grown tall), the title and its note on one line each. Formats only: values, drop-downs and protection stay as they are,
  * so it can be laid again over a tab made before it.
  */
 export function monthLookRequests(sheet: number): unknown[] {
@@ -344,13 +343,15 @@ export function monthLookRequests(sheet: number): unknown[] {
   L.widths.forEach((pixelSize, column) => requests.push({ updateDimensionProperties: { range: { sheetId: sheet, dimension: 'COLUMNS', startIndex: column, endIndex: column + 1 }, properties: { pixelSize }, fields: 'pixelSize' } }));
   // The whole tab first: one line per cell, in the middle of its row, no colours or lines left from before.
   paint(box(0, 1000, 0, L.widths.length), { wrapStrategy: 'CLIP', verticalAlignment: 'MIDDLE', backgroundColor: hexColor(K.white), borders: {} });
-  paint(box(L.titleRow, L.titleRow + 1, 0, 1), { wrapStrategy: 'OVERFLOW_CELL', textFormat: { bold: true, fontSize: 16, foregroundColor: hexColor(K.ink) } });
-  paint(box(L.noteRow, L.noteRow + 1, 0, 1), { wrapStrategy: 'OVERFLOW_CELL', verticalAlignment: 'TOP', textFormat: { fontSize: 10, foregroundColor: hexColor(K.muted) } });
-  // รับแล้ว จ่ายไป คงเหลือ ค้างรับ: label over figure, in grey boxes like the totals in รายรับ.
-  paint(box(L.labelRow, L.labelRow + 1, 0, 4), { backgroundColor: hexColor(K.calcFill), horizontalAlignment: 'RIGHT', verticalAlignment: 'BOTTOM', textFormat: { fontSize: 10, foregroundColor: hexColor(K.muted) } });
-  paint(box(L.totalRow, L.totalRow + 1, 0, 4), { backgroundColor: hexColor(K.totalFill), horizontalAlignment: 'RIGHT', numberFormat: { type: 'NUMBER', pattern: '#,##0.00' }, textFormat: { bold: true, fontSize: 13, foregroundColor: hexColor(K.ink) } });
-  rule(box(L.labelRow, L.totalRow + 1, 0, 4), { left: line(K.line), right: line(K.line), top: line(K.line), innerVertical: line(K.line) });
-  rule(box(L.totalRow, L.totalRow + 1, 0, 4), { bottom: line(K.calcInk, 'DOUBLE') });
+  // On top (owner, 2026-12-16 picked "แบบ C" for this part): the month large, a black rule under its line, then รับแล้ว จ่ายไป
+  // คงเหลือ ค้างรับ as large figures with small words over them, on white, a hairline before each; คงเหลือ in brick.
+  paint(box(L.titleRow, L.titleRow + 1, 0, 1), { wrapStrategy: 'OVERFLOW_CELL', verticalAlignment: 'BOTTOM', textFormat: { bold: true, fontSize: 22, foregroundColor: hexColor(K.ink) } });
+  paint(box(L.noteRow, L.noteRow + 1, 0, 1), { wrapStrategy: 'OVERFLOW_CELL', textFormat: { fontSize: 10, foregroundColor: hexColor(K.muted) } });
+  rule(box(L.noteRow, L.noteRow + 1, 0, L.widths.length), { bottom: line(K.ink, 'SOLID_MEDIUM') });
+  paint(box(L.labelRow, L.labelRow + 1, 0, 4), { horizontalAlignment: 'LEFT', verticalAlignment: 'BOTTOM', textFormat: { fontSize: 10, foregroundColor: hexColor(K.muted) } });
+  paint(box(L.totalRow, L.totalRow + 1, 0, 4), { horizontalAlignment: 'LEFT', verticalAlignment: 'TOP', numberFormat: { type: 'NUMBER', pattern: '#,##0.00' }, textFormat: { bold: true, fontSize: 17, foregroundColor: hexColor(K.ink) } });
+  paint(box(L.totalRow, L.totalRow + 1, 2, 3), { textFormat: { bold: true, fontSize: 17, foregroundColor: hexColor(K.brickDeep) } });
+  rule(box(L.labelRow, L.totalRow + 1, 1, 4), { left: line(K.line), innerVertical: line(K.line) });
   for (const [from, count] of lists) {
     // The list's name over it, on a brick rule, as a section in the yearly tabs.
     paint(box(L.sectionRow, L.sectionRow + 1, from, from + 1), { verticalAlignment: 'BOTTOM', textFormat: { bold: true, fontSize: 12, foregroundColor: hexColor(K.ink) } });
@@ -363,12 +364,12 @@ export function monthLookRequests(sheet: number): unknown[] {
   for (const column of L.dates) paint(box(L.firstRow, 1000, column, column + 1), { horizontalAlignment: 'CENTER', numberFormat: { type: 'DATE', pattern: 'dd/mm/yyyy' } });
   // การชำระ: the chip in the middle of its cell.
   paint(box(L.firstRow, 1000, 4, 5), { horizontalAlignment: 'CENTER' });
-  height(L.titleRow, L.titleRow + 1, 40);
-  height(L.noteRow, L.noteRow + 1, 22);
-  height(L.noteRow + 1, L.labelRow, 10);
-  height(L.labelRow, L.labelRow + 1, 24);
-  height(L.totalRow, L.totalRow + 1, 32);
-  height(L.totalRow + 1, L.sectionRow, 14);
+  height(L.titleRow, L.titleRow + 1, 46);
+  height(L.noteRow, L.noteRow + 1, 26);
+  height(L.noteRow + 1, L.labelRow, 12);
+  height(L.labelRow, L.labelRow + 1, 22);
+  height(L.totalRow, L.totalRow + 1, 36);
+  height(L.totalRow + 1, L.sectionRow, 20);
   height(L.sectionRow, L.sectionRow + 1, 28);
   height(L.headerRow, L.headerRow + 1, 32);
   height(L.firstRow, 1000, 26);

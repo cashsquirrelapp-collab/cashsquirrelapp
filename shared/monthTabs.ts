@@ -22,7 +22,7 @@ export const MONTH_LAYOUT = {
   incomeColumns: 8, expenseFrom: 9, expenseColumns: 4,
   /** Money and date columns of the lists. */
   money: [3, 5, 6, 12], dates: [0, 7, 9],
-  widths: [104, 170, 200, 110, 110, 104, 104, 112, 24, 104, 200, 120, 110],
+  widths: [140, 170, 200, 110, 110, 104, 104, 112, 24, 104, 200, 120, 110],
 } as const;
 
 const quote = (tab: string) => `'${tab.replace(/'/g, "''")}'`;

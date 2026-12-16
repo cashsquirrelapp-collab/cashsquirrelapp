@@ -754,6 +754,8 @@ export async function addMonthChips(ops: SheetOps, map: SheetMap): Promise<numbe
   return ops.monthChips({ tab: income.name, column: status.index }, MONTH_TAB_NAMES);
 }
 
+/** Raised when the month tabs' look changes, so tabs that had the earlier one get the new one once. */
+const MONTH_LOOK_VERSION = 2;
 export async function addSheetMonthTabs(userId: string): Promise<{ added: number; error?: string } | null> {
   let context: Awaited<ReturnType<typeof sheetContext>>;
   try { context = await sheetContext(userId); }
@@ -762,8 +764,10 @@ export async function addSheetMonthTabs(userId: string): Promise<{ added: number
   const fileId = context.record.map!.fileId;
   // Once per file: the person may delete a month tab they do not want, and it stays deleted. The chips come once too, also
   // to month tabs added before them.
-  // The ledger look (owner, 2026-12-16: "ให้มันเหมือนรายรับรายจ่ายด้านหน้า") comes once too, over month tabs made before it.
-  if (context.record.monthTabs === fileId && context.record.monthChips === fileId && context.record.monthLook === fileId) return { added: 0 };
+  // The look (owner, 2026-12-16: "ให้มันเหมือนรายรับรายจ่ายด้านหน้า", then the top of "แบบ C") comes once per version too,
+  // over month tabs made before it.
+  const lookKey = `${fileId}#${MONTH_LOOK_VERSION}`;
+  if (context.record.monthTabs === fileId && context.record.monthChips === fileId && context.record.monthLook === lookKey) return { added: 0 };
   try {
     let added = 0;
     if (context.record.monthTabs !== fileId) {
@@ -773,10 +777,10 @@ export async function addSheetMonthTabs(userId: string): Promise<{ added: number
     }
     const chips = context.record.monthChips === fileId ? 0 : await addMonthChips(context.ops, context.record.map!);
     // New tabs are made with the look; older ones get it laid over them.
-    const look = context.record.monthLook === fileId || !context.ops.monthLook ? null
+    const look = context.record.monthLook === lookKey || !context.ops.monthLook ? null
       : added === MONTH_TAB_NAMES.length ? 0 : await context.ops.monthLook(MONTH_TAB_NAMES);
     const latest = await loadGoogle(userId);
-    if (latest) await saveGoogle(userId, { ...latest, monthTabs: fileId, ...(chips !== null ? { monthChips: fileId } : {}), ...(look !== null ? { monthLook: fileId } : {}) });
+    if (latest) await saveGoogle(userId, { ...latest, monthTabs: fileId, ...(chips !== null ? { monthChips: fileId } : {}), ...(look !== null ? { monthLook: lookKey } : {}) });
     return { added };
   } catch (error) { return { added: 0, error: error instanceof GoogleError ? ERRORS[error.code] : ERRORS.failed }; }
 }
