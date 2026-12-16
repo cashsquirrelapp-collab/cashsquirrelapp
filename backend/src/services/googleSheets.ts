@@ -2,6 +2,7 @@ import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEq
 import { appOrigin, required } from '../config/env.js';
 import { LIVE_READ, serialToDate, type GoogleFile, type LiveCell, type LiveTab } from '../../../shared/googleSheets.js';
 import { MONTH_LAYOUT } from '../../../shared/monthTabs.js';
+import { SHEET_COLORS } from '../../../shared/xlsxWriter.js';
 import { PAYMENT_CHOICES } from '../../../shared/paymentColumn.js';
 /** The warning on every month tab: a chip changed there would break the list, so the sheet asks first. */
 const MONTH_GUARD = 'แท็บนี้ดึงรายการมาให้เอง เปลี่ยนการชำระที่แท็บ รายรับ';
@@ -314,6 +315,64 @@ export interface SheetOps {
   /** การชำระ in the month tabs named `titles` shown as the same chips as in `source` (its dropdown, colours included, copied
    *  from the cell below its header), and each month tab warns before anyone types in it. Returns how many tabs got them. */
   monthChips?(source: { tab: string; column: number }, titles: readonly string[]): Promise<number>;
+  /** The look of the month tabs named `titles` (monthLookRequests), for tabs made before it. Returns how many got it. */
+  monthLook?(titles: readonly string[]): Promise<number>;
+}
+
+const hexColor = (hex: string) => ({ red: parseInt(hex.slice(0, 2), 16) / 255, green: parseInt(hex.slice(2, 4), 16) / 255, blue: parseInt(hex.slice(4, 6), 16) / 255 });
+/** Rows of a month tab ruled like a list in รายรับ: enough for a busy month; FILTER lists past them still show. */
+const MONTH_RULED_ROWS = 200;
+/**
+ * A month tab's look (owner, 2026-12-16: "ให้มันเหมือนรายรับรายจ่ายด้านหน้า ... เป็นระเบียบหน่อย"), the ledger look of
+ * รายรับ and รายจ่าย (shared/xlsxWriter.ts SHEET_COLORS): a deep-brick header row, hairline-ruled cells, every list row the
+ * same height with long words cut at the cell's edge (never a row grown tall), the title and its note on one line each,
+ * the totals in grey boxes with the double rule under them. Formats only: values, drop-downs and protection stay as they are,
+ * so it can be laid again over a tab made before it.
+ */
+export function monthLookRequests(sheet: number): unknown[] {
+  const L = MONTH_LAYOUT, K = SHEET_COLORS;
+  const last = L.firstRow + MONTH_RULED_ROWS;
+  const box = (top: number, bottom: number, left: number, right: number) => ({ sheetId: sheet, startRowIndex: top, endRowIndex: bottom, startColumnIndex: left, endColumnIndex: right });
+  const requests: unknown[] = [];
+  const paint = (range: ReturnType<typeof box>, format: Record<string, unknown>) => requests.push({ repeatCell: { range, cell: { userEnteredFormat: format }, fields: `userEnteredFormat(${Object.keys(format).join(',')})` } });
+  const height = (from: number, to: number, pixelSize: number) => requests.push({ updateDimensionProperties: { range: { sheetId: sheet, dimension: 'ROWS', startIndex: from, endIndex: to }, properties: { pixelSize }, fields: 'pixelSize' } });
+  const line = (hex: string, style = 'SOLID') => ({ style, color: hexColor(hex) });
+  const rule = (range: ReturnType<typeof box>, sides: Record<string, unknown>) => requests.push({ updateBorders: { range, ...sides } });
+  const lists = [[0, L.incomeColumns], [L.expenseFrom, L.expenseColumns]] as const;
+
+  requests.push({ updateSheetProperties: { properties: { sheetId: sheet, gridProperties: { hideGridlines: true } }, fields: 'gridProperties.hideGridlines' } });
+  L.widths.forEach((pixelSize, column) => requests.push({ updateDimensionProperties: { range: { sheetId: sheet, dimension: 'COLUMNS', startIndex: column, endIndex: column + 1 }, properties: { pixelSize }, fields: 'pixelSize' } }));
+  // The whole tab first: one line per cell, in the middle of its row, no colours or lines left from before.
+  paint(box(0, 1000, 0, L.widths.length), { wrapStrategy: 'CLIP', verticalAlignment: 'MIDDLE', backgroundColor: hexColor(K.white), borders: {} });
+  paint(box(L.titleRow, L.titleRow + 1, 0, 1), { wrapStrategy: 'OVERFLOW_CELL', textFormat: { bold: true, fontSize: 16, foregroundColor: hexColor(K.ink) } });
+  paint(box(L.noteRow, L.noteRow + 1, 0, 1), { wrapStrategy: 'OVERFLOW_CELL', verticalAlignment: 'TOP', textFormat: { fontSize: 10, foregroundColor: hexColor(K.muted) } });
+  // รับแล้ว จ่ายไป คงเหลือ ค้างรับ: label over figure, in grey boxes like the totals in รายรับ.
+  paint(box(L.labelRow, L.labelRow + 1, 0, 4), { backgroundColor: hexColor(K.calcFill), horizontalAlignment: 'RIGHT', verticalAlignment: 'BOTTOM', textFormat: { fontSize: 10, foregroundColor: hexColor(K.muted) } });
+  paint(box(L.totalRow, L.totalRow + 1, 0, 4), { backgroundColor: hexColor(K.totalFill), horizontalAlignment: 'RIGHT', numberFormat: { type: 'NUMBER', pattern: '#,##0.00' }, textFormat: { bold: true, fontSize: 13, foregroundColor: hexColor(K.ink) } });
+  rule(box(L.labelRow, L.totalRow + 1, 0, 4), { left: line(K.line), right: line(K.line), top: line(K.line), innerVertical: line(K.line) });
+  rule(box(L.totalRow, L.totalRow + 1, 0, 4), { bottom: line(K.calcInk, 'DOUBLE') });
+  for (const [from, count] of lists) {
+    // The list's name over it, on a brick rule, as a section in the yearly tabs.
+    paint(box(L.sectionRow, L.sectionRow + 1, from, from + 1), { verticalAlignment: 'BOTTOM', textFormat: { bold: true, fontSize: 12, foregroundColor: hexColor(K.ink) } });
+    rule(box(L.sectionRow, L.sectionRow + 1, from, from + count), { bottom: line(K.brick, 'SOLID_MEDIUM') });
+    paint(box(L.headerRow, L.headerRow + 1, from, from + count), { backgroundColor: hexColor(K.brickDeep), horizontalAlignment: 'CENTER', textFormat: { bold: true, foregroundColor: hexColor(K.white) } });
+    rule(box(L.headerRow, L.headerRow + 1, from, from + count), { left: line(K.brickLine), right: line(K.brickLine), innerVertical: line(K.brickLine), top: line(K.brickDeep), bottom: line(K.brickDark) });
+    rule(box(L.firstRow, last, from, from + count), { left: line(K.line), right: line(K.line), bottom: line(K.line), innerHorizontal: line(K.line), innerVertical: line(K.line) });
+  }
+  for (const column of L.money) paint(box(L.firstRow, 1000, column, column + 1), { horizontalAlignment: 'RIGHT', numberFormat: { type: 'NUMBER', pattern: '#,##0.00' } });
+  for (const column of L.dates) paint(box(L.firstRow, 1000, column, column + 1), { horizontalAlignment: 'CENTER', numberFormat: { type: 'DATE', pattern: 'dd/mm/yyyy' } });
+  // การชำระ: the chip in the middle of its cell.
+  paint(box(L.firstRow, 1000, 4, 5), { horizontalAlignment: 'CENTER' });
+  height(L.titleRow, L.titleRow + 1, 40);
+  height(L.noteRow, L.noteRow + 1, 22);
+  height(L.noteRow + 1, L.labelRow, 10);
+  height(L.labelRow, L.labelRow + 1, 24);
+  height(L.totalRow, L.totalRow + 1, 32);
+  height(L.totalRow + 1, L.sectionRow, 14);
+  height(L.sectionRow, L.sectionRow + 1, 28);
+  height(L.headerRow, L.headerRow + 1, 32);
+  height(L.firstRow, 1000, 26);
+  return requests;
 }
 
 const columnName = (index: number): string => { let s = '', n = index + 1; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
@@ -443,21 +502,8 @@ export function googleOps(token: string, fileId: string): SheetOps {
       wanted.forEach((tab, i) => {
         while (used.has(nextId)) nextId += 1;
         const sheet = nextId; used.add(sheet);
-        const box = (top: number, bottom: number, left: number, right: number) => ({ sheetId: sheet, startRowIndex: top, endRowIndex: bottom, startColumnIndex: left, endColumnIndex: right });
-        const paint = (range: ReturnType<typeof box>, format: Record<string, unknown>, fields: string) => requests.push({ repeatCell: { range, cell: { userEnteredFormat: format }, fields: `userEnteredFormat(${fields})` } });
         requests.push({ addSheet: { properties: { sheetId: sheet, title: tab.title, index: base + i, tabColor: rgb('D2734B'), gridProperties: { frozenRowCount: L.firstRow, rowCount: 1000, columnCount: L.widths.length } } } });
-        L.widths.forEach((pixelSize, column) => requests.push({ updateDimensionProperties: { range: { sheetId: sheet, dimension: 'COLUMNS', startIndex: column, endIndex: column + 1 }, properties: { pixelSize }, fields: 'pixelSize' } }));
-        paint(box(L.titleRow, L.titleRow + 1, 0, 1), { textFormat: { bold: true, fontSize: 16, foregroundColor: rgb('1C1917') } }, 'textFormat');
-        paint(box(L.noteRow, L.noteRow + 1, 0, 1), { textFormat: { fontSize: 10, foregroundColor: rgb('6B6560') } }, 'textFormat');
-        paint(box(L.labelRow, L.labelRow + 1, 0, 4), { backgroundColor: rgb('F5F2EF'), textFormat: { fontSize: 10, foregroundColor: rgb('6B6560') }, horizontalAlignment: 'RIGHT' }, 'backgroundColor,textFormat,horizontalAlignment');
-        paint(box(L.totalRow, L.totalRow + 1, 0, 4), { backgroundColor: rgb('F5F2EF'), textFormat: { bold: true, fontSize: 13, foregroundColor: rgb('1C1917') }, numberFormat: { type: 'NUMBER', pattern: '#,##0.00' }, horizontalAlignment: 'RIGHT' }, 'backgroundColor,textFormat,numberFormat,horizontalAlignment');
-        for (const column of [0, L.expenseFrom]) paint(box(L.sectionRow, L.sectionRow + 1, column, column + 1), { textFormat: { bold: true, fontSize: 12, foregroundColor: rgb('C24A16') } }, 'textFormat');
-        for (const [from, count] of [[0, L.incomeColumns], [L.expenseFrom, L.expenseColumns]] as const) {
-          paint(box(L.headerRow, L.headerRow + 1, from, from + count), { backgroundColor: rgb('C24A16'), textFormat: { bold: true, foregroundColor: rgb('FFFFFF') }, horizontalAlignment: 'CENTER', verticalAlignment: 'MIDDLE' }, 'backgroundColor,textFormat,horizontalAlignment,verticalAlignment');
-        }
-        for (const column of L.money) paint(box(L.firstRow, 1000, column, column + 1), { numberFormat: { type: 'NUMBER', pattern: '#,##0.00' } }, 'numberFormat');
-        for (const column of L.dates) paint(box(L.firstRow, 1000, column, column + 1), { numberFormat: { type: 'DATE', pattern: 'dd/mm/yyyy' } }, 'numberFormat');
-        requests.push({ updateDimensionProperties: { range: { sheetId: sheet, dimension: 'ROWS', startIndex: L.headerRow, endIndex: L.headerRow + 1 }, properties: { pixelSize: 30 }, fields: 'pixelSize' } });
+        requests.push(...monthLookRequests(sheet));
       });
       await post(`${SHEETS}/${id}:batchUpdate`, { requests });
       const data = wanted.map(tab => ({ range: range(tab.title, 'A1'), values: tab.rows }));
@@ -491,6 +537,12 @@ export function googleOps(token: string, fileId: string): SheetOps {
       }
       if (requests.length) await post(`${SHEETS}/${id}:batchUpdate`, { requests });
       return count;
+    },
+    async monthLook(titles) {
+      const reply = await get<{ sheets?: { properties?: { sheetId?: number; title?: string } }[] }>(`${SHEETS}/${id}?fields=sheets.properties(sheetId,title)`);
+      const sheets = (reply.sheets || []).filter(item => titles.includes(item.properties?.title ?? '') && item.properties?.sheetId !== undefined);
+      if (sheets.length) await post(`${SHEETS}/${id}:batchUpdate`, { requests: sheets.flatMap(item => monthLookRequests(item.properties!.sheetId!)) });
+      return sheets.length;
     },
     async addColumns(tab, headerRow, lastRow, columns) {
       if (!columns.length) return;

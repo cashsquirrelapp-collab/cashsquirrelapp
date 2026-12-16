@@ -126,7 +126,9 @@ export interface GoogleRecord { email: string; enc: string; at: string; file?: G
   /** The file the month tabs were added to (once; services/sheetWrite.ts addMonthTabs). */
   monthTabs?: string;
   /** The file whose month tabs got การชำระ chips (once; services/sheetWrite.ts addMonthChips). */
-  monthChips?: string }
+  monthChips?: string;
+  /** The file whose month tabs got the ledger look of รายรับ (once, also over tabs made before it; addSheetMonthTabs). */
+  monthLook?: string }
 const recordSchema = z.object({
   email: z.string().max(320),
   enc: z.string().min(20).max(4000),
@@ -139,6 +141,7 @@ const recordSchema = z.object({
   examplesCleared: z.string().max(200).optional(),
   monthTabs: z.string().max(200).optional(),
   monthChips: z.string().max(200).optional(),
+  monthLook: z.string().max(200).optional(),
 });
 
 /** A stored record; anything unreadable counts as not connected. */

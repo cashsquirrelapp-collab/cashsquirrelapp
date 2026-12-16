@@ -762,7 +762,8 @@ export async function addSheetMonthTabs(userId: string): Promise<{ added: number
   const fileId = context.record.map!.fileId;
   // Once per file: the person may delete a month tab they do not want, and it stays deleted. The chips come once too, also
   // to month tabs added before them.
-  if (context.record.monthTabs === fileId && context.record.monthChips === fileId) return { added: 0 };
+  // The ledger look (owner, 2026-12-16: "ให้มันเหมือนรายรับรายจ่ายด้านหน้า") comes once too, over month tabs made before it.
+  if (context.record.monthTabs === fileId && context.record.monthChips === fileId && context.record.monthLook === fileId) return { added: 0 };
   try {
     let added = 0;
     if (context.record.monthTabs !== fileId) {
@@ -770,9 +771,12 @@ export async function addSheetMonthTabs(userId: string): Promise<{ added: number
       if (made === null) return { added: 0 };
       added = made;
     }
-    const chips = await addMonthChips(context.ops, context.record.map!);
+    const chips = context.record.monthChips === fileId ? 0 : await addMonthChips(context.ops, context.record.map!);
+    // New tabs are made with the look; older ones get it laid over them.
+    const look = context.record.monthLook === fileId || !context.ops.monthLook ? null
+      : added === MONTH_TAB_NAMES.length ? 0 : await context.ops.monthLook(MONTH_TAB_NAMES);
     const latest = await loadGoogle(userId);
-    if (latest) await saveGoogle(userId, { ...latest, monthTabs: fileId, ...(chips !== null ? { monthChips: fileId } : {}) });
+    if (latest) await saveGoogle(userId, { ...latest, monthTabs: fileId, ...(chips !== null ? { monthChips: fileId } : {}), ...(look !== null ? { monthLook: fileId } : {}) });
     return { added };
   } catch (error) { return { added: 0, error: error instanceof GoogleError ? ERRORS[error.code] : ERRORS.failed }; }
 }

@@ -515,3 +515,23 @@ test('month tabs: twelve views after รายจ่าย for our workbook, fro
   assert.equal(titles.length, 12);
   assert.equal(await addMonthChips(own.ops, { ...map, tabs: [{ ...income, columns: income.columns.slice(0, 4) }] }), null, 'no การชำระ, no chips');
 });
+
+test('month tabs take the ledger look of รายรับ: brick header, ruled rows of one height, no wrapped title', async () => {
+  // Owner, 2026-12-16: "ปรับไอ้พวกนี้ด้วยให้มันเป็นระเบียบมากขึ้นให้มันเหมือนรายรับรายจ่ายด้านหน้า".
+  const { monthLookRequests } = await import('../backend/src/services/googleSheets');
+  const requests = monthLookRequests(42) as Record<string, any>[];
+  const cells = requests.filter(item => item.repeatCell).map(item => item.repeatCell);
+  const rows = requests.filter(item => item.updateDimensionProperties?.range.dimension === 'ROWS').map(item => item.updateDimensionProperties);
+  assert.ok(requests.every(item => !item.addSheet && !item.setDataValidation && !item.addProtectedRange), 'formats only: chips and protection stay');
+  assert.ok(requests.some(item => item.updateSheetProperties?.properties.gridProperties.hideGridlines === true));
+  assert.ok(cells.some(cell => cell.range.startRowIndex === 0 && cell.range.endRowIndex === 1000 && cell.cell.userEnteredFormat.wrapStrategy === 'CLIP'), 'no row grows tall');
+  assert.equal(cells.find(cell => cell.range.startRowIndex === 0 && cell.range.endRowIndex === 1)!.cell.userEnteredFormat.wrapStrategy, 'OVERFLOW_CELL', 'title on one line');
+  const headers = cells.filter(cell => cell.range.startRowIndex === 7 && cell.cell.userEnteredFormat.backgroundColor);
+  assert.equal(headers.length, 2);
+  assert.ok(headers.every(cell => Math.round(cell.cell.userEnteredFormat.backgroundColor.red * 255) === 0xC2));
+  assert.ok(rows.some(item => item.range.startIndex === 8 && item.range.endIndex === 1000 && item.properties.pixelSize === 26), 'list rows one height');
+  const ruled = requests.filter(item => item.updateBorders?.range.startRowIndex === 8).map(item => item.updateBorders);
+  assert.deepEqual(ruled.map(item => [item.range.startColumnIndex, item.range.endColumnIndex]), [[0, 8], [9, 13]]);
+  assert.ok(ruled.every(item => item.innerHorizontal && item.innerVertical && item.range.endRowIndex === 208));
+  assert.ok(requests.every(item => JSON.stringify(item).includes('"sheetId":42')));
+});
