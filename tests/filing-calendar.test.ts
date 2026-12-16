@@ -110,10 +110,10 @@ test('workbooks: each business gets its template with the tabs the plan lists, e
   assert.doesNotMatch(String((coachCash.rows[5][1] as { f: string }).f), /40\(/, 'all income, not by type');
   // ตั้งค่า and วิธีใช้ are hidden; the tax tabs come with Plus and Pro (owner, 2026-12-16).
   const free = buildBookTemplate(coach, { year: 2026, tier: 'free', owner: 'สมชาย ใจดี' });
-  assert.deepEqual(free.sheets.filter(sheet => !sheet.hidden).map(sheet => sheet.name), ['รายรับ', 'รายจ่าย', 'รายงานเงินสดรับ-จ่าย']);
+  assert.deepEqual(free.sheets.filter(sheet => !sheet.hidden).map(sheet => sheet.name), ['รายรับ', 'รายจ่าย', 'รายงานเงินสดรับ-จ่าย', 'ประเภทรายรับ']);
   assert.deepEqual(free.sheets.filter(sheet => sheet.hidden).map(sheet => sheet.name), ['วิธีใช้', 'ตั้งค่า']);
-  assert.deepEqual(visibleTabs('freelance', 'free'), ['รายรับ', 'รายจ่าย', 'รายงานเงินสดรับ-จ่าย']);
-  assert.deepEqual(visibleTabs('freelance', 'plus'), ['รายรับ', 'รายจ่าย', 'ภาษีถูกหัก ณ ที่จ่าย', 'รายงานเงินสดรับ-จ่าย', 'สรุปภาษีรายปี']);
+  assert.deepEqual(visibleTabs('freelance', 'free'), ['รายรับ', 'รายจ่าย', 'รายงานเงินสดรับ-จ่าย', 'ประเภทรายรับ']);
+  assert.deepEqual(visibleTabs('freelance', 'plus'), ['รายรับ', 'รายจ่าย', 'ภาษีถูกหัก ณ ที่จ่าย', 'รายงานเงินสดรับ-จ่าย', 'ประเภทรายรับ', 'สรุปภาษีรายปี']);
   for (const tier of ['plus', 'pro'] as const) {
     const names = buildBookTemplate(coach, { year: 2026, tier }).sheets.map(sheet => sheet.name);
     assert.ok(names.includes('ภาษีถูกหัก ณ ที่จ่าย') && names.includes('สรุปภาษีรายปี'), tier);
@@ -126,11 +126,22 @@ test('workbooks: each business gets its template with the tabs the plan lists, e
   const withData = buildBookTemplate(coach, { year: 2026, data: { income: [{ date: '2026-03-01', payer: 'ลูกค้า ก', item: 'ตัดต่อ', gross: 10000, whtRate: 0.03, received: true }], expenses: [] } });
   const income = withData.sheets.find(sheet => sheet.name === 'รายรับ')!;
   assert.equal(income.rows[1][1], 'ลูกค้า ก', 'the record replaces the examples');
-  assert.equal(income.rows[1][4], 'ม.40(2) ค่าจ้างงาน ค่าบริการ ค่านายหน้า', 'a record from the app counts in the reports: the type of the work the person does');
-  assert.equal(income.rows[1][6], '3%');
-  assert.match(String((income.rows[1][7] as { f: string }).f), /ROUND\(F2\*IF\(ISNUMBER\(G2\)/, 'withheld tax is a formula');
+  // ประเภทรายรับ (owner, 2026-12-16: "ตั้งชื่อเอง"): a drop-down from the ประเภทรายรับ tab, open to names typed in;
+  // ประเภทเงินได้ looks the name up there, else the main type in ตั้งค่า B9, so a record from the app counts in the reports.
+  assert.deepEqual(income.rows[0].slice(4, 6).map(cell => (cell as { v: string }).v), ['ประเภทรายรับ', 'ประเภทเงินได้ (คำนวณ)']);
+  assert.ok(income.validations!.some(v => v.range === 'E2:E5000' && 'source' in v && v.source === "'ประเภทรายรับ'!$A$2:$A$61"));
+  assert.equal((income.rows[1][5] as { f: string }).f, `IF(G2="","",IF(IFERROR(VLOOKUP(E2,'ประเภทรายรับ'!$A$2:$B$61,2,FALSE),"")="",'ตั้งค่า'!$B$9,VLOOKUP(E2,'ประเภทรายรับ'!$A$2:$B$61,2,FALSE)))`);
+  const coachSettings = withData.sheets.find(sheet => sheet.name === 'ตั้งค่า')!;
+  assert.deepEqual([(coachSettings.rows[8][0] as { v: string }).v, (coachSettings.rows[8][1] as { v: string }).v], ['ประเภทเงินได้หลัก', 'ม.40(2) ค่าจ้างงาน ค่าบริการ ค่านายหน้า']);
+  const kinds = withData.sheets.find(sheet => sheet.name === 'ประเภทรายรับ')!;
+  assert.deepEqual(kinds.rows.slice(1, 4).map(row => [(row[0] as { v: string }).v, (row[1] as { v: string }).v]),
+    [['ค่าจ้างงาน / ฟรีแลนซ์', 'ม.40(2) ค่าจ้างงาน ค่าบริการ ค่านายหน้า'], ['ค่าสอนพิเศษ', 'ม.40(2) ค่าจ้างงาน ค่าบริการ ค่านายหน้า'], ['ค่าจ้างทำคอนเทนต์ / รีวิว', 'ม.40(2) ค่าจ้างงาน ค่าบริการ ค่านายหน้า']]);
+  assert.equal((kinds.rows[1][3] as { v: string }).v, 'ม.40(1) เงินเดือน ค่าจ้างประจำ', 'the law beside the list');
+  assert.equal((buildBookTemplate(tutor, { year: 2026 }).sheets.find(sheet => sheet.name === 'ประเภทรายรับ')!.rows[1][0] as { v: string }).v !== '', true);
+  assert.equal(income.rows[1][7], '3%');
+  assert.match(String((income.rows[1][8] as { f: string }).f), /ROUND\(G2\*IF\(ISNUMBER\(H2\)/, 'withheld tax is a formula');
   assert.equal(income.rows.length, 1001, '1,000 rows ready');
-  assert.ok(income.validations!.some(v => v.range === 'G2:G5000' && 'list' in v && v.list.includes('3%')), 'drop-downs reach the rows added below the 1,000');
+  assert.ok(income.validations!.some(v => v.range === 'H2:H5000' && 'list' in v && v.list.includes('3%')), 'drop-downs reach the rows added below the 1,000');
 });
 
 test('xlsx: a real workbook with styles, frozen headers, drop-downs and Thai tab names', () => {

@@ -5,7 +5,7 @@ import { buildBookTemplate, DATE_CHECK, TAX_ID_CHECK, TEMPLATE_INFO, upgradeTemp
 import { BUSINESS_VERSION, type BusinessProfile } from '../shared/businessProfile';
 import { buildXlsx, columnLetter, STYLE_DEFS, type Cell, type RuleValidation, type SheetSpec } from '../shared/xlsxWriter';
 import { forTemplate, mapOf, readTabs, templateReadings } from '../frontend/src/features/labs/sheetMap';
-import { INCOME_TYPE_CHOICES, chooseCategory, chooseTab, incomeTypeFor, rowCells } from '../shared/sheetRow';
+import { INCOME_TYPE_CHOICES, chooseCategory, chooseTab, incomeTypeFor, isIncomeTypeColumn, rowCells } from '../shared/sheetRow';
 import { sheetMapSchema } from '../shared/googleSheets';
 import type { LiveTab } from '../shared/googleSheets';
 
@@ -45,7 +45,7 @@ test('every workbook: a cover page naming each tab, ตั้งค่า as a f
     assert.equal(styleOf(settings.rows[2][0]), 'label');
     assert.equal((settings.rows[2][1] as { v: number }).v, 2569, `${id}: the year the formulas read stays in B3`);
     assert.match(String(styleOf(settings.rows[2][1])), /^input/);
-    for (const sheet of sheets.filter(s => s.freezeRows === 1)) {
+    for (const sheet of sheets.filter(s => s.freezeRows === 1 && s.name !== 'ประเภทรายรับ')) {
       assert.ok(sheet.rows[0].every(cell => styleOf(cell) === 'header'), `${id}/${sheet.name}: brick header in row 1`);
       assert.equal(sheet.rows.length, 1001, `${id}/${sheet.name}: 1,000 ruled rows`);
       assert.equal(sheet.gridlines, false);
@@ -93,10 +93,14 @@ test('VAT reports follow the Revenue Department layout: header, เดือน�
   const expense = sheets.find(s => s.name === 'รายจ่าย')!;
   assert.deepEqual(income.rows[0].map(cell => (cell as { v: string }).v).slice(0, 5), ['วันที่รับเงิน', 'เลขที่ใบกำกับภาษี', 'ผู้ซื้อ / ผู้จ่ายเงิน', 'เลขผู้เสียภาษีผู้ซื้อ', 'สาขาผู้ซื้อ']);
   assert.deepEqual(expense.rows[0].map(cell => (cell as { v: string }).v).slice(0, 5), ['วันที่จ่ายเงิน', 'เลขที่ใบกำกับภาษี', 'ผู้ขาย / ผู้รับเงิน', 'เลขผู้เสียภาษีผู้ขาย', 'สาขาผู้ขาย']);
-  assert.equal((income.rows[0][14] as { v: string }).v, 'ลำดับในรายงานภาษีขาย (คำนวณ)');
-  assert.match(String((income.rows[1][14] as { f: string }).f), /COUNTIFS\(\$A\$2:\$A2,">="&DATE\(.*VALUE\('รายงานภาษีขาย'!\$C\$4&""\)/);
+  assert.equal((income.rows[0][15] as { v: string }).v, 'ลำดับในรายงานภาษีขาย (คำนวณ)');
+  assert.match(String((income.rows[1][15] as { f: string }).f), /COUNTIFS\(\$A\$2:\$A2,">="&DATE\(.*VALUE\('รายงานภาษีขาย'!\$C\$4&""\)/);
   assert.match(String((expense.rows[1][12] as { f: string }).f), /\$J2<>"ใช่".*\$J\$2:\$J2,"ใช่"/, 'purchases: only claimable invoices');
-  assert.match(String((income.rows[1][8] as { f: string }).f), /ROUND\(H2\*0.07,2\)/, 'VAT 7% moved with the new column');
+  assert.match(String((income.rows[1][9] as { f: string }).f), /ROUND\(I2\*0.07,2\)/, 'VAT 7% moved with the new column');
+  // The sales report reads รายรับ's own columns, wherever ประเภทรายรับ pushed them.
+  const sales = sheets.find(s => s.name === 'รายงานภาษีขาย')!;
+  assert.match(String((sales.rows[6][6] as { f: string }).f), /'รายรับ'!\$I\$2:\$I\$5000,MATCH\(\$A7,'รายรับ'!\$P\$2/);
+  assert.match(String((sales.rows[6][7] as { f: string }).f), /'รายรับ'!\$J\$2:\$J\$5000/);
   for (const [name, party] of [['รายงานภาษีขาย', 'ผู้ซื้อ'], ['รายงานภาษีซื้อ', 'ผู้ขาย']]) {
     const report = sheets.find(s => s.name === name)!;
     assert.equal((report.rows[0][0] as { v: string }).v, name);
@@ -110,7 +114,7 @@ test('VAT reports follow the Revenue Department layout: header, เดือน�
     assert.equal((total[6] as { f: string }).f, 'SUM(G7:G106)');
   }
   const pp30 = sheets.find(s => s.name === 'สรุป ภ.พ.30')!;
-  assert.match(String((pp30.rows[5][1] as { f: string }).f), /'รายรับ'!\$H\$2:\$H\$5000/, 'ภ.พ.30 reads the value from its new column');
+  assert.match(String((pp30.rows[5][1] as { f: string }).f), /'รายรับ'!\$I\$2:\$I\$5000/, 'ภ.พ.30 reads the value from its new column');
   assert.match(String((pp30.rows[5][4] as { f: string }).f), /'รายจ่าย'!\$I\$2:\$I\$5000.*'รายจ่าย'!\$J\$2:\$J\$5000,"ใช่"/);
   // Tax IDs and branch codes are text: 0105… and 00000 keep their zeros, typed or written by เลขา.
   for (const j of [3, 4]) { assert.equal(income.columnStyles?.[j], 'idText'); assert.equal(expense.columnStyles?.[j], 'idText'); }
@@ -147,7 +151,7 @@ test('สร้างชีตใหม่ให้: a sheet made from a templat
 
 test('a worked-out column says so in its header, not by grey alone; totals read far past the 1,000 ruled rows', () => {
   for (const profile of Object.values(PROFILES)) {
-    for (const sheet of buildBookTemplate(profile, { year: 2026 }).sheets.filter(s => s.freezeRows === 1)) {
+    for (const sheet of buildBookTemplate(profile, { year: 2026 }).sheets.filter(s => s.freezeRows === 1 && s.name !== 'ประเภทรายรับ')) {
       sheet.rows[1].forEach((cell, j) => {
         const header = String((sheet.rows[0][j] as { v: string }).v);
         assert.equal(header.endsWith(' (คำนวณ)'), Boolean(cell && typeof cell === 'object' && 'f' in cell), `${sheet.name}: ${header}`);
@@ -170,8 +174,9 @@ test('our own sheets are read the way the template means them: an expense row ge
   assert.deepEqual(cellsOf('freelance_vat', 'expense', coffee), { 'วันที่จ่ายเงิน': '2026-11-13', 'รายการ': 'ค่ากาแฟ', 'หมวด': 'อื่น ๆ', 'มูลค่าก่อน VAT': 60 });
   assert.deepEqual(cellsOf('production', 'expense', coffee), { 'วันที่จ่าย': '2026-11-13', 'หมวด': 'อาหาร', 'รายการ': 'ค่ากาแฟ', 'ก่อน VAT': 60 });
   const job = { name: 'ตัดต่อคลิป', client: 'บริษัท ก จำกัด', value: 10000, whtRate: 3, payDate: '2026-11-10', paymentStatus: 'paid' };
-  assert.deepEqual(cellsOf('freelance', 'job', job, { 6: ['3%'] }),
-    { 'วันที่รับเงิน': '2026-11-10', 'ผู้จ่ายเงิน': 'บริษัท ก จำกัด', 'รายการ': 'ตัดต่อคลิป', 'ประเภทเงินได้': '40(2)', 'ยอดก่อนหัก': 10000, 'อัตราหัก': '3%', 'การชำระ': 'รับครบแล้ว' });
+  // ประเภทรายรับ is left to the person; ประเภทเงินได้ is worked out from it (blank: the main type), never written.
+  assert.deepEqual(cellsOf('freelance', 'job', job, { 7: ['3%'] }),
+    { 'วันที่รับเงิน': '2026-11-10', 'ผู้จ่ายเงิน': 'บริษัท ก จำกัด', 'รายการ': 'ตัดต่อคลิป', 'ยอดก่อนหัก': 10000, 'อัตราหัก': '3%', 'การชำระ': 'รับครบแล้ว' });
   // การชำระ (owner, 2026-11-24): in the drop-down's own words, so a job not received yet says so in the sheet too.
   assert.equal(cellsOf('freelance', 'job', { ...job, paymentStatus: 'unpaid', payDate: null })['การชำระ'], 'ยังไม่จ่าย');
   // รับบางส่วน says how much came in (owner, 2026-11-24: "รับบางส่วนบอกด้วยว่ารับเท่าไหร่").
@@ -180,7 +185,7 @@ test('our own sheets are read the way the template means them: an expense row ge
   assert.equal(partial['การชำระ'], 'รับบางส่วน');
   assert.equal(partial['รับแล้ว'], 1500);
   // ประเภทเงินได้ (owner, 2026-11-18): the reports add income up by it; the column's own most-used type, else 40(2).
-  assert.equal(cellsOf('freelance', 'job', job, { 4: ['40(8)', '40(8)', '40(2)'], 6: ['3%'] })['ประเภทเงินได้'], '40(8)');
+  assert.equal(incomeTypeFor(['40(8)', '40(8)', '40(2)']), '40(8)', 'an older sheet: the type the column uses most');
   // A column that writes the type with its words (the drop-down since 2026-12-16) gets the same words.
   assert.equal(incomeTypeFor(['ม.40(8) ขายของ ธุรกิจ เงินได้อื่น', '40(8)', 'ม.40(2) ค่าจ้างงาน ค่าบริการ ค่านายหน้า']), 'ม.40(8) ขายของ ธุรกิจ เงินได้อื่น');
   assert.equal(incomeTypeFor([], [...INCOME_TYPE_CHOICES]), 'ม.40(2) ค่าจ้างงาน ค่าบริการ ค่านายหน้า', 'an empty column: 40(2) in its drop-down words');
@@ -349,8 +354,15 @@ test('the older agency and production example rows without "(ตัวอย่�
 
 test('job rows written without ประเภทเงินได้ get one, in one write; a row that has one, or holds no job, is left alone', async () => {
   const { fillIncomeTypes } = await import('../backend/src/services/sheetWrite');
+  // Our new workbooks work the type out from ประเภทรายรับ (a formula): nothing to fill there.
   const tabs = live(buildBookTemplate(PROFILES.freelance, { year: 2026 }).sheets);
-  const map = upgradeTemplateMap(mapOf('file-1234567890', readTabs(tabs)));
+  const fresh = upgradeTemplateMap(mapOf('file-1234567890', readTabs(tabs)));
+  assert.ok(!fresh.tabs.find(tab => tab.name === 'รายรับ')!.columns.some(isIncomeTypeColumn), 'a worked-out ประเภทเงินได้ is never written');
+  // A workbook made before 2026-12-16 has the type as a drop-down the app fills.
+  const map = { fileId: 'file-1234567890', at: '2026-11-18T00:00:00.000Z', tabs: [{ name: 'รายรับ', headerRow: 0, kind: 'jobs' as const, use: true, columns: [
+    { index: 0, header: 'วันที่รับเงิน', target: 'paidDate' }, { index: 1, header: 'ผู้จ่ายเงิน', target: 'client' }, { index: 3, header: 'รายการ', target: 'name' },
+    { index: 4, header: 'ประเภทเงินได้', target: 'keep' }, { index: 5, header: 'ยอดก่อนหัก', target: 'value' },
+  ] }] };
   const grid = [
     ['วันที่รับเงิน', 'ผู้จ่ายเงิน', 'เลขผู้เสียภาษีผู้จ่าย', 'รายการ', 'ประเภทเงินได้', 'ยอดก่อนหัก'],
     ['01/11/2026', 'แม่', '', 'แม่', '', '1,000.00'],

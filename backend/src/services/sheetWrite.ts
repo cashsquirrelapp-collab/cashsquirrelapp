@@ -4,7 +4,7 @@ import { evaluateRow, shiftFormula } from '../../../shared/sheetFormula.js';
 import { isValidWhtRate, roundMoney, whtAmountFor } from '../../../shared/wht.js';
 import { loadGoogle, saveGoogle } from '../repositories/google.js';
 import { DUE_HEADER, MONTH_TAB_NAMES, PAYMENT_CHOICES, PAYMENT_HEADER, PENDING_HEADER, RECEIVED_HEADER, paymentCellOf, paymentChoiceOf, pendingFormula } from '../../../shared/paymentColumn.js';
-import { CALC_MARK, templateShapes } from '../../../shared/bookTemplates.js';
+import { CALC_MARK, LEGACY_INCOME_HEADERS, templateShapes } from '../../../shared/bookTemplates.js';
 import type { SheetMapColumn, SheetMapTab } from '../../../shared/googleSheets.js';
 import { monthTabs, type MonthSources } from '../../../shared/monthTabs.js';
 import { GoogleError, accessToken, decryptToken, googleConfigured, googleOps, readSpreadsheet, type SheetOps } from './googleSheets.js';
@@ -781,7 +781,9 @@ const exampleText = (cells: string[]) => isExampleText(...cells);
 function isOurIncomeTab(name: string, headers: string[]): boolean {
   const have = headers.map(header => header.trim());
   while (have.length && !have[have.length - 1]) have.pop();
-  return have.length >= 6 && templateShapes().some(shape => shape.tabs.some(tab => tab.name === name && have.every((header, i) => (tab.headers[i] ?? '').trim() === header)));
+  const fits = (headers: readonly string[]) => have.every((header, i) => (headers[i] ?? '').trim() === header);
+  return have.length >= 6 && (templateShapes().some(shape => shape.tabs.some(tab => tab.name === name && fits(tab.headers)))
+    || (name === 'รายรับ' && LEGACY_INCOME_HEADERS.some(fits)));
 }
 
 export async function addSheetPaymentColumn(userId: string): Promise<{ added: boolean; filled: number; error?: string } | null> {

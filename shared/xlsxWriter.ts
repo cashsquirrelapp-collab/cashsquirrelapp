@@ -16,7 +16,7 @@ export type Cell =
   | { date: string; s?: CellStyle };
 
 /** A drop-down list for a range such as "C2:C500" (short lists, written inline). */
-export interface ListValidation { range: string; list: string[] }
+export interface ListValidation { range: string; list: string[]; /** Choices read from cells instead ("'tab'!$A$2:$A$200"): a list the person can add to. */ source?: string }
 /**
  * A rule the typed value must follow, with the words shown when it does not (owner, 2026-11-13: tax IDs, dates).
  * custom: a formula written for the range's top-left cell (TRUE = fine). date: between two YYYY-MM-DD days.
@@ -149,6 +149,9 @@ function cellXml(cell: Cell, ref: string, columnStyle?: CellStyle): string {
 }
 
 function validationXml(v: Validation): string {
+  if (isListValidation(v) && v.source) {
+    return `<dataValidation type="list" allowBlank="1" showErrorMessage="0" sqref="${v.range}"><formula1>${esc(v.source)}</formula1></dataValidation>`;
+  }
   if (isListValidation(v)) {
     return `<dataValidation type="list" allowBlank="1" showErrorMessage="0" sqref="${v.range}"><formula1>"${esc(v.list.map(item => item.replace(/[",]/g, ' ')).join(','))}"</formula1></dataValidation>`;
   }
