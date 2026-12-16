@@ -11,7 +11,7 @@ import {
 } from '../../../../shared/substituteReceipt';
 import { thaiBahtText } from '../invoices/documentMath';
 import { DOCUMENT_FONT_URL, A4_WIDTH_PX, A4_HEIGHT_PX } from '../invoices/DocumentA4';
-import { downloadBlob } from '../invoices/documentPdf';
+import { savePdf } from '../invoices/documentPdf';
 import { useVaultMaybe } from '../vault/VaultProvider';
 import { expenseFiles } from '../vault/vaultStatus';
 import { uiInput, uiPrimaryButton, uiSecondaryButton } from '../../components/ui/uiStyles';
@@ -204,7 +204,7 @@ export function SubstituteReceiptDialog({ expense, settings, ownName, onUpdateSe
     setBusy(true);
     try {
       remember();
-      downloadBlob(await renderSubstituteReceiptPdf([shown]), substituteReceiptFileName(shown));
+      await savePdf(await renderSubstituteReceiptPdf([shown]), substituteReceiptFileName(shown));
     } catch {
       triggerAlert(tr("ทำไฟล์ไม่สำเร็จ"), tr("กรุณาลองใหม่อีกครั้ง"));
     } finally {
@@ -289,7 +289,7 @@ export async function downloadMonthReceipts(expenses: Expense[], settings: AppSe
   if (!list.length) return false;
   const today = toLocalDateKey();
   const blob = await renderSubstituteReceiptPdf(list.map(item => substituteReceiptFromExpense(item, settings.receiptSigners, today, ownName)));
-  downloadBlob(blob, `${SUBSTITUTE_RECEIPT_FILE_PREFIX}-${monthKey}.pdf`);
+  await savePdf(blob, `${SUBSTITUTE_RECEIPT_FILE_PREFIX}-${monthKey}.pdf`);
   return true;
 }
 

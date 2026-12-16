@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import type { Invoice } from '../../../../shared/types';
 import { DOCUMENT_CSS, DOCUMENT_FONT_URL, DocumentA4, A4_WIDTH_PX } from './DocumentA4';
+import { inLineBrowser, pdfHandoffUrl, pdfOpenPage } from '../../services/pdfHandoff';
 
 // A real PDF file of a document, made in the browser so it can be attached when sharing (or
 // downloaded straight away). It draws the same <DocumentA4/> the preview and print window use,
@@ -68,6 +69,15 @@ export function downloadBlob(blob: Blob, fileName: string) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/**
+ * Save a PDF the page made. In a normal browser it downloads straight away. LINE's own browser cannot save it (owner,
+ * 2026-12-16), so there the file goes through a short-lived link that LINE's own page opens in Safari or Chrome (services/pdfHandoff.ts).
+ */
+export async function savePdf(blob: Blob, fileName: string): Promise<void> {
+  if (!inLineBrowser()) { downloadBlob(blob, fileName); return; }
+  window.location.href = pdfOpenPage(await pdfHandoffUrl(blob, fileName));
 }
 
 export interface PdfFileState {

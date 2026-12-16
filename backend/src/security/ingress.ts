@@ -49,6 +49,7 @@ const policies: Record<string, { group: string; limit: number }> = {
   'line-handoff': { group: 'line-handoff', limit: 20 },
   'liff-submit': { group: 'liff', limit: 20 },
   'download-report': { group: 'download', limit: 20 },
+  'pdf-handoff': { group: 'pdf-handoff', limit: 30 },
   'stripe-webhook': { group: 'stripe-webhook', limit: 300 },
   billing: { group: 'billing', limit: 30 },
   'google/callback': { group: 'google-callback', limit: 20 },

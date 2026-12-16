@@ -17,7 +17,8 @@ import { DocColorPicker } from './DocColorPicker';
 import { IssuerDialog } from './IssuerDialog';
 import { QuoteApprovalStatus, copyQuoteLink, documentLinkLabel } from './QuoteApprovalCard';
 import { documentLinkRecord } from '../../../../shared/quoteApproval';
-import { downloadBlob, usePdfFile } from './documentPdf';
+import { savePdf, usePdfFile } from './documentPdf';
+import { inLineBrowser } from '../../services/pdfHandoff';
 import { DOCUMENT_WORKSPACE_TABS, getWorkspaceTab, isWorkspaceTab, isDocumentTypeAvailable, resolveDocumentWorkspaceTab, resolveDocumentSelection, mergeImportedDocuments, type DocumentWorkspaceTab } from './documentAvailability';
 import { Building2, Check, ChevronRight, Eye, Link2, Search, ShieldCheck } from 'lucide-react';
 import { useMultiSelect } from '../../hooks/useMultiSelect';
@@ -794,8 +795,10 @@ export const InvoiceTab: React.FC<InvoiceTabProps> = ({
     setPdfBusy(true);
     try {
       const file = pdf.file ?? await pdf.ensure();
-      downloadBlob(file, file.name);
+      await savePdf(file, file.name);
     } catch {
+      // LINE's own browser cannot open the print window either, so there it only says to try again.
+      if (inLineBrowser()) { triggerAlert(tr("บันทึกไฟล์ PDF ไม่สำเร็จ"), tr("กรุณาลองใหม่อีกครั้ง")); return; }
       triggerAlert(tr("สร้างไฟล์ PDF ไม่สำเร็จ"), tr("จะเปิดหน้าพิมพ์แทน เลือก “บันทึกเป็น PDF” เพื่อเก็บไฟล์"));
       handlePrintDocument();
     } finally {

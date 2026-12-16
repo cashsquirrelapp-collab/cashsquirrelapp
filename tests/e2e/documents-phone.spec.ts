@@ -1000,3 +1000,58 @@ test('a bill without a PromptPay number shows no QR', async ({ page }) => {
   await expect(page.getByTestId('client-promptpay')).toHaveCount(0);
   await expect(page.getByTestId('document-promptpay')).toHaveCount(0);
 });
+
+// Owner, 2026-12-16: "LINE ไม่สามารถบันทึก PDF ได้ในการ์ด". A document opened from a LINE card shows in LINE's own browser,
+// which cannot save a file the page makes. There the PDF goes to the server for 15 minutes and LINE's page
+// (/liff-add.html) opens its link in Safari or Chrome: liff.openWindow in the LINE app's own view, the link itself
+// (openExternalBrowser=1) in LINE's plain browser.
+test.describe('inside LINE\'s own browser', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari Line/14.19.0' });
+  const KEY = 'sealed-test-link-0123456789';
+
+  async function lineDocument(page: Page, inClient: boolean) {
+    await open(page, '/invoice?type=quotation');
+    const sent: { body: Buffer | null; name?: string; csrf?: string }[] = [];
+    await page.route('**/api/pdf-handoff*', async route => {
+      const request = route.request();
+      if (request.method() === 'POST') {
+        sent.push({ body: request.postDataBuffer(), name: request.headers()['x-file-name'], csrf: request.headers()['x-csrf-protection'] });
+        return route.fulfill({ status: 201, json: { url: `${new URL(page.url()).origin}/api/pdf-handoff?t=${KEY}&openExternalBrowser=1` } });
+      }
+      return route.fulfill({ status: 200, headers: { 'content-type': 'text/plain' }, body: 'the file, in the phone browser' });
+    });
+    await page.route('**/api/liff-config', route => route.fulfill({ json: { liffId: '2000000000-test' } }));
+    await page.route('https://static.line-scdn.net/**', route => route.fulfill({ contentType: 'text/javascript',
+      body: `window.__opened=[];window.liff={init:async()=>{},isLoggedIn:()=>false,isInClient:()=>${inClient},openWindow(o){window.__opened.push(o)},closeWindow(){},login(){window.__login=true}};` }));
+    let downloaded = false;
+    page.on('download', () => { downloaded = true; });
+    await page.getByRole('button', { name: /เปิด QT-2026-011/ }).click();
+    await page.locator('.dp-bar').getByRole('button', { name: 'PDF' }).click();
+    return { sent, downloaded: () => downloaded };
+  }
+
+  test('LINE app view: PDF opens the file in Safari through LINE, with a way back to the document', async ({ page }) => {
+    const { sent, downloaded } = await lineDocument(page, true);
+    await page.waitForURL(`**/liff-add.html?pdf=${KEY}`);
+    await expect(page.getByRole('heading', { name: 'เปิดไฟล์ในเบราว์เซอร์แล้ว' })).toBeVisible();
+    const origin = new URL(page.url()).origin;
+    expect(await page.evaluate(() => (window as any).__opened)).toEqual([{ url: `${origin}/api/pdf-handoff?t=${KEY}&openExternalBrowser=1`, external: true }]);
+    expect(await page.evaluate(() => (window as any).__login ?? false)).toBe(false);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].body?.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    expect(decodeURIComponent(sent[0].name || '')).toBe('QT-2026-011.pdf');
+    expect(sent[0].csrf).toBe('1');
+    expect(downloaded()).toBe(false);
+    const status = page.locator('#status-view');
+    await expect(status.getByRole('button')).toHaveText(['กลับไปที่เอกสาร', 'กลับไปแชท']);
+    await status.getByRole('button', { name: 'กลับไปที่เอกสาร' }).click();
+    await page.waitForURL(/\/invoice/);
+  });
+
+  test('LINE plain browser: PDF goes to the link itself, which LINE opens in Safari', async ({ page }) => {
+    const { sent, downloaded } = await lineDocument(page, false);
+    await page.waitForURL(`**/api/pdf-handoff?t=${KEY}&openExternalBrowser=1`);
+    expect(sent).toHaveLength(1);
+    expect(downloaded()).toBe(false);
+  });
+});

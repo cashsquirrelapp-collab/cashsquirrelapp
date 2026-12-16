@@ -375,4 +375,6 @@ export const invoices: Record<string, string> = {
   'ใบเสนอราคาและใบแจ้งหนี้จะมี QR พร้อมเพย์ {0} ให้ลูกค้าสแกนจ่าย': 'Quotations and invoices will carry a PromptPay QR for {0} that clients can scan to pay',
   'ไม่บังคับ ใส่แล้วใบเสนอราคาและใบแจ้งหนี้จะมี QR ให้ลูกค้าสแกนจ่ายได้ทันที': 'Optional. Add it and quotations and invoices carry a QR clients can scan to pay',
   "หมายเหตุ: QR รับเงินใช้ได้กับพร้อมเพย์เท่านั้น": "Note: the payment QR works with PromptPay only",
+  "บันทึกไฟล์ PDF ไม่สำเร็จ": "Could not save the PDF",
+  "บันทึกไฟล์ PDF ไม่สำเร็จ กรุณาลองใหม่": "Could not save the PDF. Please try again",
 };

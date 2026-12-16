@@ -101,6 +101,7 @@ export const server: Record<string, string> = {
   "ไฟล์นี้เป็นของบัญชีอื่น": "This file belongs to another account",
   "คลังเอกสารเป็นฟีเจอร์สำหรับสมาชิก Pro": "The vault is a Pro feature",
   "ข้อมูลไฟล์ไม่ถูกต้อง": "Invalid file details",
+  "ไฟล์ไม่ใช่ PDF": "The file is not a PDF",
   "ข้อมูลไม่ถูกต้อง": "Invalid data",
   "บัญชีนี้ต้องเข้าสู่ระบบอีกครั้ง": "This account needs to sign in again",
   "ออกจากระบบบัญชีที่ใช้อยู่ด้วยปุ่มออกจากระบบ": "Sign out of the current account with the Sign out button",

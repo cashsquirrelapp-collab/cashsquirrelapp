@@ -44,6 +44,7 @@ import usageAnalytics from '../handlers/usage-analytics.js';
 import vault from '../handlers/vault.js';
 import vaultUpload from '../handlers/vault-upload.js';
 import vaultFile from '../handlers/vault-file.js';
+import pdfHandoff from '../handlers/pdf-handoff.js';
 import feedback from '../handlers/feedback.js';
 import feedbackPublic from '../handlers/feedback-public.js';
 import publicStats from '../handlers/public-stats.js';
@@ -75,7 +76,7 @@ const routes:Record<string,Handler>={auth,data,groups,profile,account,billing,'r
 export function bodyLimit(route: string): number {
   return route==='data'?4*1024*1024:route==='notify'?128*1024:route==='assistant'?12*1024*1024:route==='feedback-public'?3*1024*1024:route==='liff-submit'||route==='popup-banners'?1536*1024:route==='line-broadcast'?6*1024*1024:route==='google'?2560*1024:route==='quote-approval'?300*1024:16*1024;
 }
-const rawRoutes=new Set(['stripe-webhook','line-webhook','vault-upload']);
+const rawRoutes=new Set(['stripe-webhook','line-webhook','vault-upload','pdf-handoff']);
 routes.feedback = feedback;
 // Reports from the public landing page (signed out), into the same แจ้งปัญหา system.
 routes['feedback-public'] = feedbackPublic;
@@ -111,6 +112,8 @@ routes.labs = labs;
 routes['quote-approval'] = quoteApproval;
 // The QR picture เลขา sends for "ขอ QR 5,000" (owner, 2026-12-14; services/lineQr.ts).
 routes['qr-picture'] = qrPicture;
+// A PDF saved from LINE's own browser, handed to Safari or Chrome (owner, 2026-12-16; services/pdfHandoff.ts).
+routes['pdf-handoff'] = pdfHandoff;
 routes.google = google;
 // Web notifications: turning a device on or off, and the morning send (owner, 2026-12-02).
 routes.push = push;
@@ -138,7 +141,7 @@ export function routeHandler(route:string):Handler {
    try{req.body=raw.length?JSON.parse(raw.toString()):{};}catch{throw new HttpError(400,'Invalid JSON');}
   }
   await handler(req,res);
- },{csrf:['push','line-session','line-signup','line-handoff','auth','data','groups','profile','account','billing','recover-account','admin-users','admin-analytics','admin-stripe-finance','admin-payment-readiness','admin-profit-live','admin-ai-credit','admin-member-rounds','admin-activity','broadcast','line-broadcast','popup-banners','usage-analytics','line-link-code','password-reset-email','password-reset-line','notify','vault','vault-upload','feedback','feedback-public','assistant','consent','ads-event','signup-source','labs','google','account-email','line-login'].includes(route)});
+ },{csrf:['push','line-session','line-signup','line-handoff','auth','data','groups','profile','account','billing','recover-account','admin-users','admin-analytics','admin-stripe-finance','admin-payment-readiness','admin-profit-live','admin-ai-credit','admin-member-rounds','admin-activity','broadcast','line-broadcast','popup-banners','usage-analytics','line-link-code','password-reset-email','password-reset-line','notify','vault','vault-upload','pdf-handoff','feedback','feedback-public','assistant','consent','ads-event','signup-source','labs','google','account-email','line-login'].includes(route)});
 }
 export default withGuard(async(req:VercelRequest,res:VercelResponse)=>{
  const route=req.query.route;

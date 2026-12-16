@@ -25,7 +25,7 @@ export function configurationReady(env: StagingEnv): boolean {
 }
 
 const coreRoutes = new Set(['/api/data', '/api/groups', '/api/profile', '/api/vault',
-  '/api/vault-upload', '/api/vault-file', '/api/usage-analytics', '/api/download-report']);
+  '/api/vault-upload', '/api/vault-file', '/api/pdf-handoff', '/api/usage-analytics', '/api/download-report']);
 export const cronRoutes = new Set(['/api/send-overdue-digest', '/api/send-monthly-report', '/api/send-wht50-reminder', '/api/close-expired-accounts']);
 const lineRoutes = new Set(['/api/liff-config', '/api/liff-submit', '/api/line-session', '/api/line-link-code', '/api/line-webhook']);
 

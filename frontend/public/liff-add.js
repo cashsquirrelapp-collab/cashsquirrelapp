@@ -175,6 +175,28 @@
     var opening = draftReference.kind === 'document' && window.KrarokDocumentForm ? window.KrarokDocumentForm.open(draftReference) : loadDraft(draftReference);
     Promise.resolve(opening).catch(function () { blockDraft('ยังโหลดรายการไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง', openDraftAgain); });
   }
+  // A PDF saved from a document opened in LINE (owner, 2026-12-16: "LINE ไม่สามารถบันทึก PDF ได้ในการ์ด"). LINE cannot save a
+  // file the page makes, so the app keeps it for 15 minutes (/api/pdf-handoff) and sends LINE here with the link's key. In
+  // the LINE app's own view only liff.openWindow opens Safari or Chrome (LINE ignores openExternalBrowser=1 there); LINE's
+  // plain browser follows openExternalBrowser=1 on the link itself.
+  function pdfKey(search) {
+    var key = new URLSearchParams(search).get('pdf');
+    return key && /^[A-Za-z0-9_-]{16,1000}$/.test(key) ? key : null;
+  }
+  function pdfLink(key) { return window.location.origin + '/api/pdf-handoff?t=' + key + '&openExternalBrowser=1'; }
+  function openPdf(key) {
+    var inClient = false;
+    try { inClient = !!(window.liff && liff.isInClient()); } catch (error) { /* LINE's plain browser */ }
+    if (!inClient) { window.location.replace(pdfLink(key)); return; }
+    try { liff.openWindow({ url: pdfLink(key), external: true }); } catch (error) { window.location.replace(pdfLink(key)); return; }
+    showStatus('เปิดไฟล์ในเบราว์เซอร์แล้ว', 'กดดาวน์โหลดในหน้าที่เปิดขึ้นใน Safari หรือ Chrome เพื่อบันทึกไฟล์ PDF ลงเครื่อง\nลิงก์นี้ใช้ได้ภายใน 15 นาที', true, 'document');
+    if (window.history.length > 1) {
+      var back = document.createElement('button'); back.type = 'button'; back.textContent = 'กลับไปที่เอกสาร';
+      back.addEventListener('click', function () { window.history.back(); });
+      var view = field('status-view'); var chat = view.querySelector('button');
+      if (chat) { chat.className = 'secondary'; view.insertBefore(back, chat); } else view.append(back);
+    }
+  }
   function appDestination(search) {
     var params = new URLSearchParams(search);
     if (params.has('openPath')) return params.get('openPath');
@@ -491,11 +513,15 @@
     // LIFF can rewrite its redirect query during init. Keep the original only as a fallback;
     // all values are identifiers, and are verified against the signed-in owner by the API.
     var originalSearch = window.location.search;
+    var pdf = pdfKey(window.location.search);
     try {
       var configResponse = await fetch('/api/liff-config'); var config = await configResponse.json();
+      if (pdf && (!configResponse.ok || !config.liffId || !window.liff)) { window.location.replace(pdfLink(pdf)); return; }
       if (!configResponse.ok || !config.liffId || !window.liff) { showStatus('ยังไม่พร้อมใช้งาน', 'ลองเปิดฟอร์มใหม่จากแชท LINE อีกครั้งครับ', true, 'urgent'); return; }
       signupOffered = config.signup === true;
       await liff.init({ liffId: config.liffId });
+      // Before the sign-in check: opening the file needs no LINE sign-in, and LINE's plain browser has none.
+      if (pdf) { openPdf(pdf); return; }
       if (!liff.isLoggedIn()) { if (!liff.isInClient()) { liff.login(); return; } showStatus('ยืนยันบัญชีไม่ได้', 'กรุณาเปิดฟอร์มใหม่จากแชท LINE อีกครั้งครับ', true, 'urgent'); return; }
       // Back from /line-start after signing up: close the window, the welcome card is already in the chat.
       if (new URLSearchParams(originalSearch).has('done')) { showStatus('พร้อมแล้วครับ', 'กลับไปที่แชทแล้วพิมพ์บอกเลขาได้เลย เช่น “ค่ากาแฟ 60”', true, 'review'); closeLiff(); return; }
@@ -517,6 +543,7 @@
       // Old rich-menu links now use the real app form after the same verified LINE sign-in.
       await openLinkedApp('/jobs?openAddJob=1');
     } catch (error) {
+      if (pdf) { window.location.replace(pdfLink(pdf)); return; }
       if (draftReference && !draftReference.invalid) blockDraft('โหลดรายการไม่สำเร็จ การเชื่อมต่อหลุดระหว่างเปิด', openDraftAgain);
       else if (draftReference) blockDraft('โหลดรายการร่างไม่สำเร็จ กรุณาลองเปิดรายการจากแชทอีกครั้ง');
       else showStatus('เปิดฟอร์มไม่สำเร็จ', 'ลองเปิดใหม่จากปุ่มในแชท LINE อีกครั้งครับ', true, 'urgent');
