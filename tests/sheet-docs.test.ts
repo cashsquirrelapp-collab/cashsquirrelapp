@@ -155,3 +155,20 @@ test('reading a sheet: a note cell holding the tab\'s own column parts gives eac
     { statuses: [], jobTypes: [], existingJobs: [], existingExpenses: [] } as never, [grid]);
   assert.equal(plan.rows.find(row => row.job)?.job?.note, 'ส่งแล้ว · ประเภทเงินได้: 40(2)');
 });
+
+test('the app\'s note: ประเภทเงินได้, formula and 50 ทวิ columns are not kept in it, and a note that had them is cleaned at the next reading', async () => {
+  const { readTabs, mapOf } = await import('../frontend/src/features/labs/sheetMap');
+  const { planSheetSync } = await import('../frontend/src/features/labs/sheetSync');
+  const c = (text: string) => ({ raw: /^[\d,.]+$/.test(text) ? Number(text.replace(/,/g, '')) : text || null, text });
+  const head = ['รายการ', 'ผู้จ่ายเงิน', 'ยอดก่อนหัก', 'ประเภทเงินได้', 'ภาษีถูกหัก (คำนวณ)', 'ได้ 50 ทวิ แล้ว', 'ช่องทางรับเงิน', 'หมายเหตุ'].map(c);
+  const live = { name: 'รายรับ', gid: 5, truncated: false, rows: [head, ['ตัดต่อ', 'บริษัท ก', '1,000', '40(2)', '–', 'ไม่ต้องใช้', 'โอน', 'ส่งแล้ว'].map(c)] };
+  const guessed = mapOf('file-1', readTabs([live as never]));
+  const targets = ['name', 'client', 'value', 'keep', 'keep', 'keep', 'keep', 'note'];
+  const map = { ...guessed, tabs: guessed.tabs.map(tab => ({ ...tab, kind: 'jobs' as const, use: true, columns: tab.columns.map(column => ({ ...column, target: targets[column.index], ...(column.index === 4 ? { formula: true } : {}) })) })) };
+  const run = (jobs: unknown[]) => planSheetSync({ jobs: jobs as never, tabs: [live as never], map, fileId: 'file-1', statuses: [], jobTypes: [], today: '2026-12-17' });
+  const first = run([]);
+  assert.equal(first.add[0].note, 'ส่งแล้ว · ช่องทางรับเงิน: โอน', 'a column of the person\'s own is still kept; the filled ones are not');
+  const legacy = { ...first.add[0], id: 'j1', note: 'ส่งแล้ว · ประเภทเงินได้: 40(2) · ภาษีถูกหัก (คำนวณ): – · ช่องทางรับเงิน: โอน', sheetLink: { ...first.add[0].sheetLink!, sig: 'read-before-the-fix' } };
+  const again = run([legacy]);
+  assert.equal(again.update.find(item => item.id === 'j1')?.fields.note, 'ส่งแล้ว · ช่องทางรับเงิน: โอน');
+});

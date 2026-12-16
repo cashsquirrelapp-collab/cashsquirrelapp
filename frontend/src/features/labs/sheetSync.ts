@@ -5,7 +5,27 @@ import { isExampleText, type DeletedRecordRow } from '../../../../shared/sheetRo
 import { roundMoney } from '../../../../shared/wht';
 import { EXPENSE_SHEET_FIELDS, JOB_SHEET_FIELDS, fingerprint, hashOf, writtenSig } from '../../../../shared/sheetSig';
 import { buildImportPlan, type ImportedExpense, type ImportedJob } from '../import/sheetImport';
-import { readTabs } from './sheetMap';
+import { readTabs, type TabReading } from './sheetMap';
+import { isIncomeTypeColumn } from '../../../../shared/sheetRow';
+import { docColumnOf } from '../../../../shared/sheetDocs';
+
+/**
+ * Columns the sheet works out or the app fills itself (owner, 2026-12-17: "ลบหมายเหตุ ประเภทเงินได้ ในแอปออกด้วย"): a formula
+ * column ("ภาษีถูกหัก (คำนวณ)"), ประเภทเงินได้, ได้ 50 ทวิ แล้ว, หลักฐานการหัก, เลขผู้เสียภาษีผู้จ่าย. They are not the app's fields,
+ * so reading kept them in the job's note as "header: value"; they say nothing the app does not know, and are left out.
+ */
+function withoutFilledColumns(readings: TabReading[], map: SheetMap): TabReading[] {
+  return readings.map(reading => {
+    const tab = map.tabs.find(item => item.name === reading.analysis.name);
+    return { ...reading, analysis: { ...reading.analysis, columns: reading.analysis.columns.map(column => {
+      if (column.target !== 'keep') return column;
+      const saved = tab?.columns.find(item => item.index === column.index);
+      const shape = { index: column.index, header: column.header, target: 'keep', formula: Boolean(saved?.formula) };
+      const filled = reading.formulas.has(column.index) || shape.formula || /\(คำนวณ\)/.test(column.header) || isIncomeTypeColumn(shape) || docColumnOf(shape) !== null;
+      return filled ? { ...column, target: 'ignore' as const } : column;
+    }) } };
+  });
+}
 
 // หน้างานจากชีต (ฟีเจอร์ทดลอง sheetJobs; owner, 2026-11-14: "ฐานข้อมูลใน Google Sheet เป็นอันนั้นแทน" and the approved mock:
 // the Jobs page as it is, one line "ข้อมูลจากชีต … · อัปเดต 09:12 · เปิดชีต"). The customer's sheet is the master and the
@@ -148,7 +168,7 @@ export function planSheetSync(input: {
   const { jobs, map, fileId } = input;
   const before = input.seen?.fileId === fileId ? input.seen.jobs : undefined;
   const recent = new Set((input.recentRows ?? []).map(item => `${item.tab}\u0001${item.row}`));
-  const readings = readTabs(input.tabs, map).filter(reading => reading.use && reading.analysis.role === 'data' && reading.analysis.kind !== 'expenses');
+  const readings = withoutFilledColumns(readTabs(input.tabs, map).filter(reading => reading.use && reading.analysis.role === 'data' && reading.analysis.kind !== 'expenses'), map);
   const plan = buildImportPlan(readings.map(({ grid, analysis }) => ({ grid, analysis })), { amountsAreNet: false, today: input.today },
     { statuses: input.statuses, jobTypes: input.jobTypes, existingJobs: [], existingExpenses: [] }, readings.map(reading => reading.grid));
   const gidOf = new Map(readings.map(reading => [reading.analysis.name, reading.gid]));
@@ -317,7 +337,7 @@ export function planSheetExpenseSync(input: { expenses: Expense[]; tabs: LiveTab
   const { expenses, map, fileId } = input;
   const before = input.seen?.fileId === fileId ? input.seen.expenses : undefined;
   const recent = new Set((input.recentRows ?? []).map(item => `${item.tab}\u0001${item.row}`));
-  const readings = readTabs(input.tabs, map).filter(reading => reading.use && reading.analysis.role === 'data' && reading.analysis.kind !== 'jobs');
+  const readings = withoutFilledColumns(readTabs(input.tabs, map).filter(reading => reading.use && reading.analysis.role === 'data' && reading.analysis.kind !== 'jobs'), map);
   const plan = buildImportPlan(readings.map(({ grid, analysis }) => ({ grid, analysis })), { amountsAreNet: false, today: input.today },
     { statuses: [], jobTypes: [], existingJobs: [], existingExpenses: [] }, readings.map(reading => reading.grid));
   const gidOf = new Map(readings.map(reading => [reading.analysis.name, reading.gid]));
