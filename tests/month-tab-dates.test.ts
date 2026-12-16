@@ -42,3 +42,13 @@ test('the look laid again types each month tab’s list formulas again, only int
     assert.equal(values!.body.valueInputOption, 'USER_ENTERED');
   } finally { globalThis.fetch = realFetch; }
 });
+
+// Owner, 2026-12-17: "บันทึกงานกำลังทำอยู่…ถึงจะยังไม่ได้จ่ายก็ต้องบันทึกนะเว้ย แล้วพอได้เงินค่อยมาเปลี่ยนสถานะ". A job with no
+// payment date and no due date was in no month tab at all; it shows in the current month until a date moves it.
+test('month tabs: a job with neither date shows in the current month; paid or due ones stay in their own month', () => {
+  const formula = monthTabRows(12, at)[MONTH_LAYOUT.firstRow][2];
+  assert.ok(formula.includes(`+('รายรับ'!A2:A="")*('รายรับ'!P2:P="")*(MONTH(TODAY())=12)*(YEAR(TODAY())=('ตั้งค่า'!$B$3-543))`), formula);
+  assert.ok(formula.includes(`('รายรับ'!A2:A<>"")*`), 'a paid job still goes by its payment date');
+  const noDue = monthTabRows(3, { ...at, income: { ...at.income, due: null } })[MONTH_LAYOUT.firstRow][2];
+  assert.ok(noDue.includes(`+('รายรับ'!A2:A="")*(MONTH(TODAY())=3)`), 'a sheet with no due column: every job not yet paid');
+});

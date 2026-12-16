@@ -3,7 +3,7 @@
 // รายจ่าย. The year's tabs stay where every record is typed (and where the app reads and writes); a month tab only shows.
 // Totals on top (รับแล้ว, จ่ายไป, คงเหลือ, ค้างรับ), the month's income on the left and its spending on the right, side by
 // side so neither list ever runs into the other. A job received is in the month of วันที่รับเงิน; one not received yet in
-// the month of วันนัดรับเงิน. The app adds the tabs once (backend sheetWrite.ts addMonthTabs) and never reads them.
+// the month of วันนัดรับเงิน; one with neither date in the current month. The app adds the tabs once (backend sheetWrite.ts addMonthTabs) and never reads them.
 import { MONTH_TAB_NAMES } from './paymentColumn.js';
 
 const MONTH_NAMES = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
@@ -35,7 +35,12 @@ export function monthTabRows(m: number, at: MonthSources): string[][] {
   const between = (range: string) => `(${range}>=${start})*(${range}<${end})`;
   const paid = `(${inc(at.income.date)}<>"")*${between(inc(at.income.date))}`;
   const due = at.income.due ? `+(${inc(at.income.date)}="")*${between(inc(at.income.due))}` : '';
-  const incomeIn = `(${inc(at.income.value)}<>"")*((${paid})${due})`;
+  // A job still being worked on, with no payment date and no due date yet (owner, 2026-12-17: "บันทึกงานกำลังทำอยู่…ถึงจะยัง
+  // ไม่ได้จ่ายก็ต้องบันทึกนะเว้ย แล้วพอได้เงินค่อยมาเปลี่ยนสถานะ"): shown in this month as money still to come, until a date
+  // puts it in its own month.
+  const thisMonth = `(MONTH(TODAY())=${m})*(YEAR(TODAY())=${YEAR})`;
+  const open = `+(${inc(at.income.date)}="")${at.income.due ? `*(${inc(at.income.due)}="")` : ''}*${thisMonth}`;
+  const incomeIn = `(${inc(at.income.value)}<>"")*((${paid})${due}${open})`;
   const pick = (range: string, cond: string, empty = '') => `=IFERROR(FILTER(${range},${cond}),"${empty}")`;
   // Dates as text in the sheet's own day/month/year (owner, 2026-12-17, a screenshot: a row the app wrote showed 46373 in
   // ธ.ค.): a FILTER shows a date only when the cell it came from carries a date look, which a typed row does not always.

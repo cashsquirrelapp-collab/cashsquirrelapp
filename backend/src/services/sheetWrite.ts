@@ -877,7 +877,7 @@ export async function addMonthChips(ops: SheetOps, map: SheetMap): Promise<numbe
 }
 
 /** Raised when the month tabs' look changes, so tabs that had the earlier one get the new one once. */
-const MONTH_LOOK_VERSION = 5;
+const MONTH_LOOK_VERSION = 6;
 /** The look laid again over month tabs made before it, their list formulas typed again too (dates as text, 2026-12-17). */
 async function lookAgain(ops: SheetOps, map: SheetMap): Promise<number> {
   const at = await monthSourcesOf(ops, map).catch(() => null);
