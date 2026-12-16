@@ -755,7 +755,7 @@ export async function addMonthChips(ops: SheetOps, map: SheetMap): Promise<numbe
 }
 
 /** Raised when the month tabs' look changes, so tabs that had the earlier one get the new one once. */
-const MONTH_LOOK_VERSION = 2;
+const MONTH_LOOK_VERSION = 3;
 export async function addSheetMonthTabs(userId: string): Promise<{ added: number; error?: string } | null> {
   let context: Awaited<ReturnType<typeof sheetContext>>;
   try { context = await sheetContext(userId); }

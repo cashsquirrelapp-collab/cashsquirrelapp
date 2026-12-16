@@ -362,6 +362,8 @@ export function monthLookRequests(sheet: number): unknown[] {
   }
   for (const column of L.money) paint(box(L.firstRow, 1000, column, column + 1), { horizontalAlignment: 'RIGHT', numberFormat: { type: 'NUMBER', pattern: '#,##0.00' } });
   for (const column of L.dates) paint(box(L.firstRow, 1000, column, column + 1), { horizontalAlignment: 'CENTER', numberFormat: { type: 'DATE', pattern: 'dd/mm/yyyy' } });
+  // "ยังไม่มีรายรับเดือนนี้" / "ยังไม่มีรายจ่ายเดือนนี้" stand in the first date cell of an empty list: let them run on.
+  for (const [from] of lists) paint(box(L.firstRow, L.firstRow + 1, from, from + 1), { wrapStrategy: 'OVERFLOW_CELL' });
   // การชำระ: the chip in the middle of its cell.
   paint(box(L.firstRow, 1000, 4, 5), { horizontalAlignment: 'CENTER' });
   height(L.titleRow, L.titleRow + 1, 46);
