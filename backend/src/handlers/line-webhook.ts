@@ -8,6 +8,7 @@ import type { VercelRequest, VercelResponse } from '../http/types.js';
 import crypto from 'crypto';
 import { supabaseAdmin } from '../config/supabase.js';
 import { findUserByLineId, getQuickReply, handleAssistantMessage, isProUser, prefetchLinkedContext } from '../services/lineAssistant.js';
+import { runAfterReply, withAfterReply } from '../services/afterReply.js';
 import { buildConnectFirst, buildLineHello, buildLineWelcome } from '../services/lineLinkCards.js';
 import { lineSignupOn } from '../services/lineFirst.js';
 import { TRY_POSTBACK, parseTry, type UseType } from '../services/lineTry.js';
@@ -492,7 +493,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const nudges = /^(ยืนยันรายการเลขา p_|บันทึกทั้งหมดเลขา g)/.test(messageText.trim())
           ? import('../services/lineNudges.js').then(async module => ({ module, finish: await module.prepareNudge(lineUserId) })).catch(() => null)
           : null;
-        const assistantReply = await handleAssistantMessage(lineUserId, messageText, event.webhookEventId, undefined, linkedContext);
+        // A record typed here is saved at once; its sheet row waits for the reply (services/afterReply.ts).
+        const later: Parameters<typeof withAfterReply>[0] = [];
+        const assistantReply = await withAfterReply(later, () => handleAssistantMessage(lineUserId, messageText, event.webhookEventId, undefined, linkedContext));
         if (assistantReply !== null) {
           // The first record ever (typed, a slip, a confirmed card): the start-steps card once, with step 3 ticked.
           const firstSteps = assistantReply.length > 0 && assistantReply.length < 5 && assistantReply.some(message => message.type === 'flex')
@@ -514,6 +517,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           if (assistantReply.length) await send(assistantReply);
           // How long the answer took, with no words from the chat: what to look at if LINE feels slow again.
           console.info('line-webhook: answered', { ms: Date.now() - startedAt, kind: event.type, replied: assistantReply.length > 0 });
+          await runAfterReply(later);
           await complete();
           await syncMenu(lineUserId);
           return;

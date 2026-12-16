@@ -62,17 +62,7 @@ export interface LiffSubmitDependencies {
 // Saved from a LINE form, the same in the connected sheet (owner, 2026-11-18: "ลิงก์กันทั้งสองด้าน"): only for an account whose
 // sheet is ready and whose บันทึกลงชีตของคุณ is on; a sheet problem never fails the save, and the form waits at most 4 seconds.
 async function writeSavedToSheet(userId: string, kind: 'job' | 'expense', record: Record<string, unknown>) {
-  const [{ loadLabs }, { labState }, { isOwnerUserId }, { saveAppRecord }] = await Promise.all([
-    import('../repositories/labs.js'), import('../../../shared/labs.js'), import('../repositories/roles.js'), import('../services/sheetWrite.js')]);
-  const [labs, owner] = await Promise.all([loadLabs(userId), isOwnerUserId(userId)]);
-  if (!labState(labs, owner).on.includes('sheetWrite')) return null;
-  const result = await saveAppRecord(userId, { kind, record });
-  // The record learns its row (services/sheetLinkSave.ts), so deleting it anywhere removes the row too (owner, 2026-12-16).
-  if (result?.status === 'written' && typeof record.id === 'string') {
-    const { linkSavedRows } = await import('../services/sheetLinkSave.js');
-    await linkSavedRows(userId, kind, [{ id: record.id, row: result.row }], { fileId: result.fileId, tab: result.tab, gid: result.gid });
-  }
-  return result;
+  return (await import('../services/afterReply.js')).writeSavedRecordToSheet(userId, kind, record);
 }
 async function toSheet(dependencies: LiffSubmitDependencies, userId: string, kind: 'job' | 'expense', record: object) {
   const write = dependencies.writeSheet ?? writeSavedToSheet;

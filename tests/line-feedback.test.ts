@@ -119,5 +119,5 @@ test('LINE’s taps reach the webhook: เสนอฟีเจอร์, ยก
   // The box is answered before เลขา, so a suggestion never costs a model call.
   const source = readFileSync(new URL('../backend/src/handlers/line-webhook.ts', import.meta.url), 'utf8');
   assert.ok(source.indexOf('answerLineFeedback(step, context)') > 0);
-  assert.ok(source.indexOf('answerLineFeedback(step, context)') < source.indexOf('await handleAssistantMessage(lineUserId'));
+  assert.ok(source.indexOf('answerLineFeedback(step, context)') < source.indexOf('() => handleAssistantMessage(lineUserId'));
 });

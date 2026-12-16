@@ -21,6 +21,7 @@ import type { Expense, Goal } from '../../../shared/types.js';
 import type { LineMessage } from './line.js';
 import { appOrigin } from '../config/env.js';
 import { parseLineJobRequest, parseLineQuickDraft } from './lineQuickDraft.js';
+import { afterReply, writeSavedRecordToSheet } from './afterReply.js';
 import { lineQrMessages, loadQrProfile, parseLineQrRequest, parseQrFollowUp, totalFromReply } from './lineQr.js';
 import { ownCategories } from '../../../shared/expenseCategory.js';
 import { getLineAiPolicy, compactLineAiContext } from './lineAiPolicy.js';
@@ -835,6 +836,13 @@ function addMonthsTo(day: string, months: number): string {
   return new Date(Date.UTC(y, m - 1 + months, Math.min(d, last))).toISOString().slice(0, 10);
 }
 
+// A job or an expense typed in LINE goes into the connected sheet right after the reply (services/afterReply.ts; owner,
+// 2026-12-17: it reached the sheet only once the app was opened). Outside a LINE reply (the LINE form) nothing is queued.
+function sheetAfterReply(userId: string, kind: 'job' | 'expense', record: Record<string, unknown>): void {
+  const copy = { ...record };
+  afterReply(() => writeSavedRecordToSheet(userId, kind, copy));
+}
+
 export async function persistJob(user: UserRow, job: ReturnType<typeof buildJobFromDraft>): Promise<boolean> {
   try {
     if (user.operationId) job.id = createHash('sha256').update(`job:${user.user_id}:${user.operationId}`).digest('hex');
@@ -843,6 +851,7 @@ export async function persistJob(user: UserRow, job: ReturnType<typeof buildJobF
     user.lastWriteWasDuplicate = !saved.inserted;
     for (const key of Object.keys(job)) if (!Object.hasOwn(saved.record,key)) delete (job as any)[key];
     Object.assign(job,saved.record);
+    if (saved.inserted) sheetAfterReply(user.user_id, 'job', job as unknown as Record<string, unknown>);
     return true;
   } catch { console.error('persistJob: insert failed'); return false; }
 }
@@ -1098,6 +1107,7 @@ export async function persistExpense(user: UserRow, expense: Expense): Promise<b
     user.lastWriteWasDuplicate = !saved.inserted;
     for (const key of Object.keys(expense)) if (!Object.hasOwn(saved.record,key)) delete (expense as any)[key];
     Object.assign(expense,saved.record);
+    if (saved.inserted) sheetAfterReply(user.user_id, 'expense', expense as unknown as Record<string, unknown>);
     return true;
   } catch { console.error('persistExpense: insert failed'); return false; }
 }
