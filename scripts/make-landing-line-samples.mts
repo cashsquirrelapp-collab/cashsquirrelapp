@@ -71,6 +71,15 @@ const follow: Said[] = [
   ...bot('08:00', ...R.buildMorningMessages({ deliveries: [{ id: 'demo-4', name: 'ถ่ายรูปสินค้า', client: 'Brand A', diffDays: 0, isPosted: false } as never], payments: owed, now: NOW, buttons: true }).messages),
 ];
 
+// 5 · ตาม on Free (owner, 2026-12-16: the stage showed Plus's morning card): the person asks for a reminder on the day the
+// money is due; at that time เลขา says so in words, with ได้รับแล้ว / ยังไม่ได้ (a timed reminder, Free 5 a month).
+const followFree: Said[] = [
+  me('10:14', '30 ธ.ค. 10 โมง เตือนตามเงิน Brand A ด้วย'),
+  ...bot('10:14', appointmentSetMessage([{ id: 'apt-demo0006', jobId: job.id, about: 'ลูกค้าชำระเงิน', title: 'ถ่ายรูปสินค้า · Brand A',
+    date: '2026-12-30', start: '10:00', remindAt: '2026-12-30', remindTime: '10:00' } as never])),
+  ...bot('10:00', R.jobReminderBubble('ถึงวันรับเงินค่าถ่ายรูปสินค้าจาก Brand A แล้วนะครับ', { id: job.id, name: job.name, pending: job.pending, remindKind: 'payment' } as never)),
+];
+
 // 6 · รับเงิน: the client's transfer arrives; the job is paid in full, the tax withheld noted.
 const paid: Said[] = [
   me('15:42', 'Brand A โอนมาแล้ว 14,550'),
@@ -121,7 +130,7 @@ const tax: Said[] = [
   ...bot('08:00', buildTaxSeasonMessage({ taxYear: 2569, gross: 420000, withheld: 12600, receipts: 18 }, 'open')),
 ];
 
-const scenes = { take, remind, docs, note, follow, paid, chat, slip, alarmJob, alarmJobFree, alarmMeeting, alarmErrand, chase, tax };
+const scenes = { take, remind, docs, note, follow, followFree, paid, chat, slip, alarmJob, alarmJobFree, alarmMeeting, alarmErrand, chase, tax };
 // Pictures on krarok.com are the site's own files: kept as paths, so the landing loads them from itself.
 const json = JSON.stringify(scenes, null, 1).replaceAll('https://krarok.com/', '/');
 await writeFile(resolve('frontend/src/features/marketing/v6/lineSamples.json'), json + '\n');

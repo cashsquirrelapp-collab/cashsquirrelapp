@@ -65,12 +65,22 @@ for (const [width, height] of [[1440, 900], [1024, 768], [1470, 800]] as const) 
     expect(await textOverlapIssues(page)).toEqual([]);
     // จด: three receipts, one summary card
     await pills.nth(3).click();
-    await expect(words.locator('.cs6v-tier')).toContainText(`อ่านรูปบิลหรือสลิปฟรี ${PLAN_LIMITS.free.billReadsPerMonth} ใบต่อเดือน`);
+    await expect(words.locator('.cs6v-tier')).toContainText(`อ่านรูปบิลหรือสลิป ฟรี ${PLAN_LIMITS.free.billReadsPerMonth} ใบ · Plus ${PLAN_LIMITS.plus.billReadsPerMonth} ใบต่อเดือน · Pro ไม่จำกัด`);
     await expect(stage.locator('.cs6-chat')).toContainText('รวม 3 รายการ');
     expect(await textOverlapIssues(page)).toEqual([]);
-    // ตาม: the 08:00 reminders are Plus's and Pro's; the money is followed for the person, never sent to a client
+    // ตาม (owner, 2026-12-16): what Free gets first, a reminder the person sets for the money's day; Plus and Pro's 08:00 card
+    // one press away. The money is followed for the person, never sent to a client.
     await pills.nth(4).click();
-    await expect(words.locator('.cs6v-tier')).toHaveText('ใช้ได้ในแพ็กเกจ Plus และ Pro');
+    await expect(words.locator('.cs6v-tier')).toHaveText(`ฟรีตั้งเตือนได้ ${PLAN_LIMITS.free.timedRemindersPerMonth} ครั้งต่อเดือน · Plus และ Pro สรุปเงินที่ถึงกำหนดให้ทุกเช้า 8 โมง`);
+    await expect(stage.locator('.cs6-chat')).toContainText('ถึงวันรับเงินค่าถ่ายรูปสินค้า');
+    await expect(stage.locator('.cs6-chat')).not.toContainText('เตือนรับเงิน');
+    await expect(stage.locator('.cs6-chat')).not.toContainText('ทวง');
+    expect(await textOverlapIssues(page)).toEqual([]);
+    const plans = words.locator('.cs6-plan-switch button');
+    await expect(plans).toHaveText(['Free', 'Plus · Pro ทุกเช้า 8 โมง']);
+    await plans.nth(1).click();
+    await expect(plans.nth(1)).toHaveAttribute('aria-checked', 'true');
+    await expect(stage.locator('.cs6-chat')).toContainText('เตือนรับเงิน');
     await expect(stage.locator('.cs6-chat')).not.toContainText('ทวง');
     expect(await textOverlapIssues(page)).toEqual([]);
     await pills.nth(5).click();
@@ -99,12 +109,16 @@ for (const [width, height] of [[390, 844], [320, 568]] as const) {
     await topics.nth(3).click();
     await expect(topics.nth(3)).toHaveAttribute('aria-expanded', 'true');
     await expect(topics.first()).toHaveAttribute('aria-expanded', 'false');
-    await expect(words).toContainText(`อ่านรูปบิลหรือสลิปฟรี ${PLAN_LIMITS.free.billReadsPerMonth} ใบต่อเดือน`);
+    await expect(words).toContainText(`อ่านรูปบิลหรือสลิป ฟรี ${PLAN_LIMITS.free.billReadsPerMonth} ใบ · Plus ${PLAN_LIMITS.plus.billReadsPerMonth} ใบต่อเดือน · Pro ไม่จำกัด`);
     await expect(stage.locator('.cs6-chat')).toContainText('รวม 3 รายการ');
     expect(await textOverlapIssues(page)).toEqual([]);
-    // ตาม: the 08:00 reminders are Plus's and Pro's
+    // ตาม: Free's reminder first, Plus and Pro's 08:00 card one press away
     await topics.nth(4).click();
-    await expect(words).toContainText('ใช้ได้ในแพ็กเกจ Plus และ Pro');
+    await expect(words).toContainText(`ฟรีตั้งเตือนได้ ${PLAN_LIMITS.free.timedRemindersPerMonth} ครั้งต่อเดือน`);
+    await expect(stage.locator('.cs6-chat')).toContainText('ถึงวันรับเงินค่าถ่ายรูปสินค้า');
+    expect(await textOverlapIssues(page)).toEqual([]);
+    await words.locator('.cs6-plan-switch button').nth(1).click();
+    await expect(stage.locator('.cs6-chat')).toContainText('เตือนรับเงิน');
     await bring(page, '.cs6-split .cs6-chat', 90);
     expect(await textOverlapIssues(page)).toEqual([]);
     expect(await fits(page)).toBe(true);

@@ -15,7 +15,7 @@ import { HelpForm } from '../v5/HelpForm';
 import { BRAND_LINKS } from '../v5/brandLinks';
 import type { PublicFeedbackKind } from '../../../../../shared/feedbackPublic';
 import { PLAN_LIMITS } from '../../../../../shared/plans';
-import { LineChatWindow, type ChatScene } from './LineChatWindow';
+import { LineChatWindow, type ChatScene, type ChatThread } from './LineChatWindow';
 import { useMedia } from './useMedia';
 import { PlanCards } from './PlanCards';
 import './chatStage.css';
@@ -51,11 +51,13 @@ const TOPICS: Topic[] = [
   { id: 'note', word: T('จด'), pic: '/landing-v6/mascot/report.webp', title: T('ส่งรูปบิลทีเดียวหลายใบ'), head: T('รายจ่าย\nส่งรูปทีเดียวหลายใบ'),
     about: T('ส่งรูปใบเสร็จหรือสลิปหลายใบพร้อมกัน เลขาอ่านยอด แยกหมวด แล้วสรุปให้ในการ์ดใบเดียว หรือพิมพ์บอกสั้นๆ เช่น ค่ากาแฟ 60'),
     points: [T('อ่านยอดจากรูปสลิปและบิล'), T('หลายใบสรุปในการ์ดเดียว')],
-    plan: () => tr('จดด้วยการพิมพ์ได้ไม่จำกัด · อ่านรูปบิลหรือสลิปฟรี {0} ใบต่อเดือน', L.free.billReadsPerMonth) },
-  { id: 'follow', word: T('ตาม'), pic: '/landing-v6/mascot/urgent.webp', title: T('เงินถึงกำหนด เลขาบอกทุกเช้า'), head: T('เงินทุกก้อน\nจนกว่าจะเข้า'),
-    about: T('ทุกเช้า 8 โมง เลขาบอกคุณใน LINE ว่าวันนี้ต้องส่งงานอะไร เงินก้อนไหนถึงกำหนดหรือเลยกำหนดแล้ว รวมไว้ในการ์ดเดียว'),
-    points: [T('เตือนวันส่งงานและวันรับเงิน'), T('เงินที่เลยกำหนดรวมในการ์ดเดียว')],
-    plan: () => tr('ใช้ได้ในแพ็กเกจ Plus และ Pro') },
+    plan: () => tr('จดด้วยการพิมพ์ได้ไม่จำกัด · อ่านรูปบิลหรือสลิป ฟรี {0} ใบ · Plus {1} ใบต่อเดือน · Pro ไม่จำกัด', L.free.billReadsPerMonth ?? 0, L.plus.billReadsPerMonth ?? 0) },
+  // Owner, 2026-12-16: the stage showed Plus's 08:00 card on a page that says สมัครฟรี; it opens on what Free does (a reminder
+  // the person asks for on the money's day), with Plus and Pro's morning card one press away (PlanSwitch).
+  { id: 'follow', word: T('ตาม'), pic: '/landing-v6/mascot/urgent.webp', title: T('ถึงวันเงินเข้า เลขาทักเตือน'), head: T('เงินทุกก้อน\nจนกว่าจะเข้า'),
+    about: T('บอกเลขาว่าเงินก้อนไหนเข้าวันไหน ให้เตือนกี่โมง ถึงเวลาเลขาทักใน LINE เงินเข้าแล้วกดได้รับแล้วปุ่มเดียว บันทึกให้ทันที'),
+    points: [T('ตั้งเตือนวันรับเงินในแชต'), T('เงินเข้าแล้วกดปุ่มเดียว บันทึกให้')],
+    plan: () => tr('ฟรีตั้งเตือนได้ {0} ครั้งต่อเดือน · Plus และ Pro สรุปเงินที่ถึงกำหนดให้ทุกเช้า 8 โมง', L.free.timedRemindersPerMonth ?? 0) },
   { id: 'paid', word: T('รับเงิน'), pic: '/landing-v6/mascot/received.webp', title: T('เงินเข้าแล้ว งานปิดครบ'), head: T('แล้ว\nงานปิดครบ'),
     about: T('เงินเข้าแล้วพิมพ์บอกหรือส่งสลิปเข้ามา เลขาบันทึกยอดที่ได้จริงหลังหัก ณ ที่จ่าย ปิดงานเป็นจ่ายครบ และบอกยอดคงเหลือของเดือนนี้'),
     points: [T('บันทึกยอดหลังหัก ณ ที่จ่าย'), T('งานเปลี่ยนเป็นจ่ายครบให้เอง')],
@@ -97,13 +99,27 @@ function TopicButton({ topic, on, onPick }: { topic: Topic; on: boolean; onPick:
   );
 }
 
+/** ตาม's chat by plan: what Free gets (a reminder the person sets), or Plus and Pro's 08:00 card. */
+function PlanSwitch({ paid, onPick }: { paid: boolean; onPick: (paid: boolean) => void }) {
+  return (
+    <span className="cs6-plan-switch" role="radiogroup" aria-label={tr('ดูตัวอย่างตามแพ็กเกจ')}>
+      <button type="button" role="radio" aria-checked={!paid} className={paid ? undefined : 'is-on'} onClick={() => onPick(false)}>Free</button>
+      <button type="button" role="radio" aria-checked={paid} className={paid ? 'is-on' : undefined} onClick={() => onPick(true)}>{tr('Plus · Pro ทุกเช้า 8 โมง')}</button>
+    </span>
+  );
+}
+type PlanPick = { paid: boolean; pickPaid: (paid: boolean) => void };
+const chatFor = (scene: ChatScene, paid: boolean): { scene?: ChatScene; thread?: ChatThread } =>
+  scene === 'follow' ? { thread: paid ? 'follow' : 'followFree' } : { scene };
+
 /** What one topic is: a few lines, what it covers and which plans have it. */
-function TopicMore({ topic }: { topic: Topic }) {
+function TopicMore({ topic, plan }: { topic: Topic; plan: PlanPick }) {
   return (
     <>
       <p>{tr(topic.about)}</p>
       <ul>{topic.points.map(point => <li key={point}><Check size={15} strokeWidth={3} aria-hidden="true" />{tr(point)}</li>)}</ul>
       <span className="cs6-plan">{topic.plan()}</span>
+      {topic.id === 'follow' && <PlanSwitch paid={plan.paid} onPick={plan.pickPaid} />}
     </>
   );
 }
@@ -121,6 +137,7 @@ function useStage() {
   const [held, setHeld] = React.useState(false);
   const [seen, setSeen] = React.useState(false);
   const [hover, setHover] = React.useState(false);
+  const [paid, setPaid] = React.useState(false);
   const box = React.useRef<HTMLDivElement>(null);
   const still = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   React.useEffect(() => {
@@ -139,12 +156,14 @@ function useStage() {
     }, ADVANCE_MS);
     return () => window.clearTimeout(timer);
   }, [scene, running]);
+  React.useEffect(() => setPaid(false), [scene]);
   const pick = (id: ChatScene) => { setHeld(true); setScene(id); };
+  const plan: PlanPick = { paid, pickPaid: next => { setHeld(true); setPaid(next); } };
   const hoverProps = {
     onPointerEnter: (event: React.PointerEvent) => { if (event.pointerType === 'mouse') setHover(true); },
     onPointerLeave: () => setHover(false),
   };
-  return { scene, pick, running, box, hoverProps };
+  return { scene, pick, running, box, hoverProps, plan };
 }
 
 export function ChatStage() {
@@ -165,7 +184,7 @@ function TopicHead({ topic }: { topic: Topic }) {
 }
 
 function WideStage() {
-  const { scene, pick, running, box, hoverProps } = useStage();
+  const { scene, pick, running, box, hoverProps, plan } = useStage();
   return (
     <div className="cs6 cs6-inline cs6v" ref={box}>
       <div className="cs6v-grid" {...hoverProps}>
@@ -180,6 +199,7 @@ function WideStage() {
                 <TopicHead topic={item} />
                 <p>{tr(item.about)}</p>
                 <span className="cs6v-points">{item.points.map(point => <span key={point}><Check size={17} strokeWidth={2.8} aria-hidden="true" />{tr(point)}</span>)}</span>
+                {item.id === 'follow' && <PlanSwitch paid={plan.paid} onPick={plan.pickPaid} />}
               </div>
             );
           })}
@@ -191,7 +211,7 @@ function WideStage() {
           </a>
         </div>
         <div className="cs6v-visual">
-          <div className="cs6v-panel"><div className="cs6-chat"><LineChatWindow key={scene} scene={scene} /></div></div>
+          <div className="cs6v-panel"><div className="cs6-chat"><LineChatWindow key={`${scene}${plan.paid}`} {...chatFor(scene, plan.paid)} /></div></div>
           <div className="cs6v-pills" role="group" aria-label={tr('สิ่งที่กระรอกทำให้')}>
             {TOPICS.map(item => {
               const on = item.id === scene;
@@ -211,7 +231,7 @@ function WideStage() {
 }
 
 function PhoneStage() {
-  const { scene, pick, running, box, hoverProps } = useStage();
+  const { scene, pick, running, box, hoverProps, plan } = useStage();
   return (
     <div className="cs6 cs6-inline cs6-split" ref={box}>
       <div className="cs6-stage-wrap">
@@ -233,7 +253,7 @@ function PhoneStage() {
                     <span className="cs6-topic-go" aria-hidden="true"><ChevronDown size={18} strokeWidth={2.6} /></span>
                   </button>
                   <div className="cs6-more" id={`cs6-more-${item.id}`} aria-hidden={!on} inert={!on}>
-                    <div className="cs6-more-in"><div className="cs6-more-body"><TopicMore topic={item} /></div></div>
+                    <div className="cs6-more-in"><div className="cs6-more-body"><TopicMore topic={item} plan={plan} /></div></div>
                   </div>
                   {on && running ? <span className="cs6-topic-bar" key={scene} style={{ animationDuration: `${ADVANCE_MS}ms` }} aria-hidden="true" /> : null}
                 </div>
@@ -242,10 +262,10 @@ function PhoneStage() {
             {/* the words for the topic showing, under the 2×2 buttons; all four share one place so the chat under them never
                 jumps as the topics change */}
             <div className="cs6-detail">
-              {TOPICS.map(item => <div key={item.id} className={item.id === scene ? 'is-on' : undefined}><TopicMore topic={item} /></div>)}
+              {TOPICS.map(item => <div key={item.id} className={item.id === scene ? 'is-on' : undefined}><TopicMore topic={item} plan={plan} /></div>)}
             </div>
           </div>
-          <div className="cs6-chat"><LineChatWindow key={scene} scene={scene} /></div>
+          <div className="cs6-chat"><LineChatWindow key={`${scene}${plan.paid}`} {...chatFor(scene, plan.paid)} /></div>
         </div>
       </div>
     </div>

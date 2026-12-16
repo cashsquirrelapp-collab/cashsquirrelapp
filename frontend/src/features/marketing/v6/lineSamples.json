@@ -716,7 +716,7 @@
         "action": {
          "type": "postback",
          "label": "สร้างเอกสาร",
-         "data": "doc:create:981f7f1f1369f0e0",
+         "data": "doc:create:5e32a626f6350fc7",
          "displayText": "สร้างใบแจ้งหนี้"
         }
        },
@@ -734,7 +734,7 @@
           "action": {
            "type": "postback",
            "label": "ยกเลิก",
-           "data": "doc:cancel:981f7f1f1369f0e0",
+           "data": "doc:cancel:5e32a626f6350fc7",
            "displayText": "ยกเลิกเอกสาร"
           }
          }
@@ -2099,6 +2099,256 @@
     }
    },
    "at": "08:00"
+  }
+ ],
+ "followFree": [
+  {
+   "from": "me",
+   "text": "30 ธ.ค. 10 โมง เตือนตามเงิน Brand A ด้วย",
+   "at": "10:14"
+  },
+  {
+   "from": "bot",
+   "message": {
+    "type": "flex",
+    "altText": "ตั้งเตือนแล้ว: ถ่ายรูปสินค้า · Brand A พุธ 30 ธ.ค. 2569 10:00 น.",
+    "contents": {
+     "type": "bubble",
+     "size": "kilo",
+     "body": {
+      "type": "box",
+      "layout": "horizontal",
+      "paddingAll": "0px",
+      "spacing": "none",
+      "backgroundColor": "#FFFFFF",
+      "contents": [
+       {
+        "type": "box",
+        "layout": "vertical",
+        "width": "84px",
+        "flex": 0,
+        "backgroundColor": "#A63F1B",
+        "justifyContent": "center",
+        "alignItems": "center",
+        "paddingTop": "16px",
+        "paddingBottom": "16px",
+        "paddingStart": "6px",
+        "paddingEnd": "6px",
+        "spacing": "xs",
+        "contents": [
+         {
+          "type": "text",
+          "text": "พ. 30 ธ.ค.",
+          "size": "xxs",
+          "color": "#F6DCCD",
+          "align": "center",
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "10:00",
+          "size": "xl",
+          "weight": "bold",
+          "color": "#FFFFFF",
+          "align": "center",
+          "wrap": false
+         }
+        ]
+       },
+       {
+        "type": "separator",
+        "color": "#E5E3DF"
+       },
+       {
+        "type": "box",
+        "layout": "vertical",
+        "flex": 1,
+        "paddingAll": "14px",
+        "paddingBottom": "12px",
+        "spacing": "xs",
+        "contents": [
+         {
+          "type": "text",
+          "text": "ตั้งเตือนแล้ว",
+          "size": "xs",
+          "weight": "bold",
+          "color": "#12804F"
+         },
+         {
+          "type": "text",
+          "text": "เตือนลูกค้าชำระเงิน ถ่ายรูปสินค้า · Brand A",
+          "size": "sm",
+          "color": "#1C1917",
+          "wrap": true
+         },
+         {
+          "type": "box",
+          "layout": "horizontal",
+          "spacing": "lg",
+          "margin": "md",
+          "contents": [
+           {
+            "type": "text",
+            "text": "แก้ไขเวลา",
+            "size": "sm",
+            "weight": "bold",
+            "color": "#A63F1B",
+            "flex": 0,
+            "action": {
+             "type": "datetimepicker",
+             "label": "แก้ไขเวลา",
+             "data": "jrem:time:demo-brand-a",
+             "mode": "datetime",
+             "initial": "2026-12-30T10:00"
+            }
+           },
+           {
+            "type": "text",
+            "text": "เปิดงาน",
+            "size": "sm",
+            "weight": "regular",
+            "color": "#7D7772",
+            "flex": 0,
+            "action": {
+             "type": "uri",
+             "label": "เปิดงาน",
+             "uri": "/jobs?job=demo-brand-a"
+            }
+           },
+           {
+            "type": "filler"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "styles": {
+      "body": {
+       "backgroundColor": "#FFFFFF"
+      }
+     }
+    }
+   },
+   "at": "10:14"
+  },
+  {
+   "from": "bot",
+   "message": {
+    "type": "flex",
+    "altText": "ถึงวันรับเงินค่าถ่ายรูปสินค้าจาก Brand A แล้วนะครับ",
+    "contents": {
+     "type": "bubble",
+     "size": "kilo",
+     "body": {
+      "type": "box",
+      "layout": "vertical",
+      "paddingAll": "16px",
+      "spacing": "md",
+      "contents": [
+       {
+        "type": "text",
+        "text": "ถึงวันรับเงินค่าถ่ายรูปสินค้าจาก Brand A แล้วนะครับ",
+        "size": "sm",
+        "color": "#1C1917",
+        "wrap": true
+       },
+       {
+        "type": "box",
+        "layout": "horizontal",
+        "spacing": "sm",
+        "margin": "lg",
+        "contents": [
+         {
+          "type": "box",
+          "layout": "vertical",
+          "flex": 1,
+          "cornerRadius": "10px",
+          "paddingTop": "10px",
+          "paddingBottom": "10px",
+          "backgroundColor": "#C24A16",
+          "borderWidth": "1px",
+          "borderColor": "#C24A16",
+          "action": {
+           "type": "postback",
+           "label": "ได้รับแล้ว",
+           "data": "due:paid:demo-brand-a",
+           "displayText": "ได้รับเงินแล้ว · ถ่ายรูปสินค้า"
+          },
+          "contents": [
+           {
+            "type": "text",
+            "text": "ได้รับแล้ว",
+            "size": "xs",
+            "weight": "bold",
+            "color": "#FFFFFF",
+            "align": "center"
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "layout": "vertical",
+          "flex": 1,
+          "cornerRadius": "10px",
+          "paddingTop": "10px",
+          "paddingBottom": "10px",
+          "backgroundColor": "#F5F5F4",
+          "borderWidth": "1px",
+          "borderColor": "#F5F5F4",
+          "action": {
+           "type": "postback",
+           "label": "ยังไม่ได้",
+           "data": "due:later:demo-brand-a",
+           "displayText": "ยังไม่ได้รับเงิน · ถ่ายรูปสินค้า"
+          },
+          "contents": [
+           {
+            "type": "text",
+            "text": "ยังไม่ได้",
+            "size": "xs",
+            "weight": "bold",
+            "color": "#1C1917",
+            "align": "center"
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "layout": "vertical",
+          "flex": 1,
+          "cornerRadius": "10px",
+          "paddingTop": "10px",
+          "paddingBottom": "10px",
+          "backgroundColor": "#F5F5F4",
+          "borderWidth": "1px",
+          "borderColor": "#F5F5F4",
+          "action": {
+           "type": "postback",
+           "label": "ได้ไม่ครบ",
+           "data": "due:partial:demo-brand-a",
+           "inputOption": "openKeyboard",
+           "fillInText": "รับเงินบางส่วน #833994 ยอด "
+          },
+          "contents": [
+           {
+            "type": "text",
+            "text": "ได้ไม่ครบ",
+            "size": "xs",
+            "weight": "bold",
+            "color": "#1C1917",
+            "align": "center"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "at": "10:00"
   }
  ],
  "paid": [
