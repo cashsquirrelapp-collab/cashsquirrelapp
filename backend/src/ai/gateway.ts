@@ -224,7 +224,12 @@ const LASTING = /^(?:propose_|remember$|forget_memory$)/;
 
 // Fewer tokens without dropping a rule (owner, 2026-10-28: "ความฉลาดยังจะคงไว้"): what each request needs only.
 /** Words that say a change was made or a reminder will come: never true of an answer from the conversation route. */
-const CLAIMS_DONE = /(?:ลง(?:ปฏิทิน|ตาราง(?:งาน)?|นัด)|ตั้ง(?:เตือน|เวลาเตือน)|จดนัด|จัดลง|เพิ่มนัด)[^\n]{0,30}?(?:แล้ว|เรียบร้อย)|บันทึก(?:ให้)?(?:แล้ว|เรียบร้อย)|จะ[^\n]{0,20}?เตือน(?:ให้|คุณ|นะ)|(?:เตือน|แจ้ง)ให้(?:แล้ว|เรียบร้อย)|การ์ด[^\n]{0,40}?(?:ไว้ให้|ให้แล้ว|เรียบร้อย)|(?:เตรียม|ทำ)[^\n]{0,30}?ไว้ให้(?:แล้ว)?|จัดการ(?:ให้)?(?:เรียบร้อย)?แล้ว|นี่ไง\s*การ์ด/;
+// Owner, 2026-12-16, LINE screenshots: "ตั้งเตือนรับเงิน 11,800 บาท พรุ่งนี้บ่ายสามให้เรียบร้อยแล้วจ้าา" and "จดนัดแก้ดราฟ ORN
+// Thongthai พรุ่งนี้บ่ายสามให้เรียบร้อยแล้วจ้าา" went out with no card: the amount, client, day and time put more than 30
+// characters between the verb and เรียบร้อย. A finished "…ให้แล้ว" / "เรียบร้อย" is caught up to 90 characters on; a bare แล้ว
+// keeps the short reach, since it is also "and then" in a question back ("บอกเวลามาแล้วเลขาจะ…").
+const DONE_END = '(?:ให้(?:เรียบร้อย)?แล้ว|เรียบร้อย(?:แล้ว)?)(?=$|[^ก-๙]|ครับ|ค่ะ|คะ|จ้|จ๊|นะ|น้|เน้อ|ฮะ|งับ|ค้าบ|เลย)';
+const CLAIMS_DONE = new RegExp(`(?:ลง(?:ปฏิทิน|ตาราง(?:งาน)?|นัด)|ตั้ง(?:เตือน|เวลาเตือน)|จดนัด|จัดลง|เพิ่มนัด)(?:[^\\n]{0,30}?(?:แล้ว|เรียบร้อย)|[^\\n]{0,90}?${DONE_END})|(?:จด|เพิ่ม|ใส่|เซฟ|บันทึก)[^\\n]{0,90}?${DONE_END}|` + /บันทึก(?:ให้)?(?:แล้ว|เรียบร้อย)|จะ[^\n]{0,20}?เตือน(?:ให้|คุณ|นะ)|(?:เตือน|แจ้ง)ให้(?:แล้ว|เรียบร้อย)|การ์ด[^\n]{0,40}?(?:ไว้ให้|ให้แล้ว|เรียบร้อย)|(?:เตรียม|ทำ)[^\n]{0,30}?ไว้ให้(?:แล้ว)?|จัดการ(?:ให้)?(?:เรียบร้อย)?แล้ว|นี่ไง\s*การ์ด/.source);
 export const claimsDone = (text: string) => CLAIMS_DONE.test(text.normalize('NFC'));
 // Owner, 2026-12-15, a LINE screenshot: "QR รับเงินยอด ฿11,800 ตามนี้เลยจ้า สแกนแล้วจ่ายโลด" with no picture, and "ใบแจ้งหนี้
 // เดี๋ยวเลขาจัดให้แป๊บเดียว รอตรวจการ์ดแล้วกดยืนยัน" with no card. Both went out as they were.

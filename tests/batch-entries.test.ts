@@ -355,3 +355,24 @@ test('sheet: cards of one answer take rows one after another, each keeps its own
   assert.equal((writeFor(record, 'p_c', NOW.getTime()) as { row: number }).row, 8);
   assert.equal(sheetRowUrl('file-12345678', 7, 6, 3, 8), 'https://docs.google.com/spreadsheets/d/file-12345678/edit#gid=7&range=A6:D8');
 });
+
+// Owner, 2026-12-16: a page admin's "ค่าคอมร้าน… 6,000 จ่ายวันที่ 28" was saved as an expense. Commission earned is money in.
+test('commission the person earns is income, or owed when the shop pays later; commission paid to someone is an expense', async () => {
+  const { readEntry, parseEntries, entryCall } = await import('../backend/src/ai/batchEntries');
+  const later = readEntry('ค่าคอมร้านเสื้อผ้าเอ เดือนธันวา 6,000 จ่ายวันที่ 28 ธ.ค.', 1, '2026-12-16', null);
+  assert.equal(later.kind, 'job');
+  assert.equal(later.amount, 6000);
+  assert.equal(later.name, 'ค่าคอมร้านเสื้อผ้าเอ เดือนธันวา');
+  const call = entryCall(later);
+  assert.equal(call?.name, 'propose_add_job');
+  assert.equal(call?.args.payment_status, 'unpaid');
+  assert.equal(call?.args.credit_term_days, 12);
+  assert.equal(call?.args.delivered, true);
+  const got = readEntry('ได้ค่าคอมร้านบี 3,200 วันนี้', 1, '2026-12-16', null);
+  assert.equal(got.kind, 'income');
+  assert.equal(readEntry('ค่าคอม affiliate 1,500', 1, '2026-12-16', null).kind, 'income');
+  assert.equal(readEntry('จ่ายค่าคอมให้เซล 2,000', 1, '2026-12-16', null).kind, 'expense');
+  assert.equal(readEntry('ค่าคอมให้แอดมิน 1,000', 1, '2026-12-16', null).kind, 'expense');
+  // A percentage of sales is for เลขา to work out: the paste goes to it, not the rules.
+  assert.equal(parseEntries('ค่าคอมร้านกระเป๋าบี 5% จากยอดขาย 120,000 จ่ายวันที่ 30 ธ.ค.\nค่าอาหาร 120', '2026-12-16'), null);
+});

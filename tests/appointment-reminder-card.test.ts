@@ -116,6 +116,16 @@ test('routing: a stated appointment and "เตือน…ด้วย" go to t
   for (const text of ['พรุ่งนี้มีนัดไหม', 'วันที่ 29 ว่างไหม', 'แจ้งเตือนตั้งยังไง', 'สวัสดี']) assert.equal(decideRoute({ text }).tools, 'chat', text);
 });
 
+// Owner, 2026-12-16, LINE screenshots: two confirmations with the amount, client, day and time in them went out with no card.
+test('a long confirmation with the details inside is still a claim; a question back with "…มาให้แล้ว เลขา…" is not', async () => {
+  const { claimsDone } = await import('../backend/src/ai/gateway');
+  for (const text of ['ตั้งเตือนรับเงิน 11,800 บาท พรุ่งนี้บ่ายสามให้เรียบร้อยแล้วจ้าา 💸', 'จดนัดแก้ดราฟ ORN Thongthai พรุ่งนี้บ่ายสามให้เรียบร้อยแล้วจ้าา 😆 ตั้งใจทำนะ',
+    'เพิ่มงานค่าคอมร้านกระเป๋าบี ฿6,000 กำหนดรับ 30 ธ.ค. ให้แล้วครับ', 'จดค่าคอมร้านเสื้อผ้าเอ เดือนธันวา ฿6,000 รับวันที่ 28 ธ.ค. ไว้ให้เรียบร้อยครับ'])
+    assert.equal(claimsDone(text), true, text);
+  for (const text of ['บอกยอดมาให้แล้วเดี๋ยวจดให้นะครับ', 'อยากให้เพิ่มงานไหนครับ ส่งชื่องานกับยอดมาให้แล้วเลขาทำต่อได้เลย', 'เดือนนี้รับมาแล้ว ฿3,600 แต่รายจ่ายแซงไปที่ ฿16,040 แล้ว'])
+    assert.equal(claimsDone(text), false, text);
+});
+
 test('the conversation route never claims a save: words that say it was put on the calendar or will be reminded are caught', async () => {
   const { claimsDone } = await import('../backend/src/ai/gateway');
   for (const text of ['นัดเที่ยวกับเพื่อนวันจันทร์ บ่ายสอง จัดลงปฏิทินเรียบร้อยแล้วจ้า 😆', 'ลงตารางงานให้เรียบร้อยแล้วครับ', 'ลงตารางให้แล้วนะ', 'จัดไปจ้า จะสะบัดหางเตือนให้ก่อนถึงเวลานัดแน่นอน', 'ตั้งเตือนให้แล้วครับ', 'บันทึกให้แล้วครับ', 'ลงนัดไว้เรียบร้อย'])

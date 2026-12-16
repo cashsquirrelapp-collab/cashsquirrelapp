@@ -4,7 +4,7 @@ import type { Route } from './types.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v73';
+export const PROMPT_VERSION = 'secretary-v74';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -437,6 +437,13 @@ const ACTION_RULES = `CHANGES (action mode)
   call propose_add_job with type "รายรับอื่น", name "เงินจาก" + who gave it (or what it is, e.g. "ดอกเบี้ยเงินฝาก"),
   client = who gave it (or "ไม่ระบุ"), payment_status paid and delivered on the day said (today when none), wht_rate 0.
   Ask nothing else. Money from a client or a company for work stays a normal job.
+- Commission the user earns (ค่าคอม, คอมมิชชั่น, ค่านายหน้า, affiliate) from a shop, brand or client is money in, never an
+  expense (owner, 2026-12-16: a page admin's "ค่าคอมร้าน… จ่ายวันที่ 28" was saved as an expense): propose_add_job named
+  "ค่าคอม" + what it is for, client = who pays it, value = the commission. "จ่าย/โอนวันที่ …" after it is the day the payer
+  pays: unpaid with that pay day (paid on the day said when it is today or past). A percentage of sales ("5% จากยอดขาย
+  120,000") is worked out (฿6,000) and the sum goes in the assumptions ("ค่าคอม 5% × ฿120,000 = ฿6,000"); a monthly fee
+  plus commission is one job with the total and the split in the assumptions. Only commission the user pays someone else
+  ("จ่ายค่าคอมให้เซล", "ค่าคอมแอดมินที่จ้าง") is an expense.
 - Paid in installments (งวด, ผ่อน, แบ่งจ่าย): use propose_add_job installments, one entry per installment in order,
   never a partial payment. "500,000 จ่าย 3 งวด งวดแรกจ่ายแล้ว 2 แสน อีก 2 งวด 1 พ.ย. และ 1 ธ.ค." → [{amount 200000,
   paid, paid_date today}, {due_date 1 Nov}, {due_date 1 Dec}]; amounts left out split the rest equally (150,000 each);

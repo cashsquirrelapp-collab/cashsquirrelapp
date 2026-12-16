@@ -164,6 +164,10 @@ const HIRED = /^(.*?)(?:จ้าง|ว่าจ้าง)(?!งานต่อ
 const GOT_JOB = /^(?:ได้งาน|รับงาน|รับจ้าง|งานใหม่)\s*/;
 const INCOME_ANY = /รับเงิน|ได้รับ|ได้เงิน|เงินเข้า|รายรับ|รายได้|รับโอน|โอนเข้า|มัดจำ|รับชำระ|รับจาก|ขายได้|ดอกเบี้ย|ปันผล|อั่งเปา|แต๊ะเอีย|เงินคืน/;
 const EXPENSE_ANY = /จ่าย|ซื้อ|เสียค่า|รายจ่าย/;
+// Owner, 2026-12-16: "ค่าคอมร้าน… 6,000 จ่ายวันที่ 28" was read as an expense (จ่าย is the day the shop pays). Commission is
+// money the person earns unless it is paid to someone ("จ่ายค่าคอมให้…", "ค่าคอมให้แอดมิน").
+const COMMISSION = /ค่าคอม|คอมมิชชั่น|คอมมิชชัน|ค่านายหน้า|commission|affiliate/i;
+const PAID_TO = /ให้(?:แอดมิน|เซล|นายหน้า|ทีม|ลูกทีม|ตัวแทน|น้อง|พี่|คุณ)/;
 const DELIVERED = /ส่งงานแล้ว|ส่งแล้ว|เสร็จแล้ว|ปิดงานแล้ว|ทำเสร็จแล้ว/;
 const NOT_DELIVERED = /กำลังทำ|ยังไม่ส่ง|ยังทำอยู่|ยังไม่เสร็จ|จะส่ง/;
 const PARTY = /^(?:ลูกค้า|คุณ|พี่|น้อง|บริษัท|บจก|หจก|ร้าน|บ\.)/;
@@ -206,6 +210,17 @@ export function readEntry(raw: string, line: number, today: string, headingDay: 
     kind = 'income';
     client = /^ลูกค้า/.test(payer[1]) ? '' : payer[1];
     name = clean(rest.slice(payer[0].length));
+  } else if (COMMISSION.test(rest) && !EXPENSE_START.test(rest) && !PAID_TO.test(rest)) {
+    name = clean(rest.replace(/\s*(?:จ่าย|โอน|ชำระ)(?:เงิน)?\s*$/, ''));
+    if (date && date > today) {
+      // Paid later: owed for work already done, due on the day said.
+      kind = 'job';
+      delivered = true;
+      creditDays = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+      date = today;
+    } else kind = 'income';
+  } else if (COMMISSION.test(rest) && PAID_TO.test(rest) && !EXPENSE_START.test(rest)) {
+    kind = 'expense';
   } else if (EXPENSE_START.test(rest)) {
     kind = 'expense';
     name = clean(rest.replace(/^(?:จ่าย(?:เงิน)?|ซื้อ|เสีย|โอนให้|โอน|ชำระ|สั่งซื้อ|สั่ง)\s*/, ''));
@@ -268,7 +283,8 @@ export const HAND_OVER_MAX_LINES = 45;
 const secondAmount = (entry: Entry) => entry.amount !== null && (takeAmount(entry.name).amount ?? 0) >= 100;
 /** The lines are not plainly one record each: names or headings on lines of their own, or lines with more than one amount. */
 export function unsureEntries(entries: Entry[]): boolean {
-  return entries.filter(entry => entry.amount === null).length >= 2 || entries.some(secondAmount);
+  // A commission line may hold a percentage of sales ("5% จากยอดขาย 120,000"): เลขา works the sum out, not a rule.
+  return entries.filter(entry => entry.amount === null).length >= 2 || entries.some(secondAmount) || entries.some(entry => COMMISSION.test(entry.text));
 }
 
 /**
