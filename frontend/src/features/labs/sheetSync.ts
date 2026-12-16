@@ -86,6 +86,16 @@ const exampleRow = (rows: LiveCell[][] | undefined, rowNumber: number) => (rows?
  * Rows beyond what was read of a long tab are never counted as gone.
  */
 const GONE_AT_ONCE = 5;
+/**
+ * Records whose row another record of the app is linked to as well (owner, 2026-12-17: four slips sent together, two written
+ * into the rows of the other two): the row is the one the sheet still shows, so the other lost it, not deleted it. Its link
+ * is dropped instead, and the app sends it to the sheet again as a new row.
+ */
+function sharingRow<T extends { id: string; sheetLink?: SheetLink }>(record: T, all: T[]): boolean {
+  const link = record.sheetLink!;
+  return all.some(other => other.id !== record.id && !other.sheetLink?.missing && other.sheetLink?.fileId === link.fileId && other.sheetLink?.tab === link.tab && other.sheetLink?.row === link.row);
+}
+
 function goneOrHeld(candidates: string[], linkedInRead: number): { gone: string[]; held: string[] } {
   return candidates.length <= GONE_AT_ONCE || candidates.length * 2 <= linkedInRead ? { gone: candidates, held: [] } : { gone: [], held: candidates };
 }
@@ -278,6 +288,7 @@ export function planSheetSync(input: {
     linkedInRead += 1;
     if (claimed.has(job.id)) continue;
     if (exampleText(job.name, job.client)) { remove.push(job.id); continue; }
+    if (sharingRow(job, jobs)) { update.push({ id: job.id, fields: { sheetLink: undefined } }); continue; }
     candidates.push(job);
   }
   const { gone, held } = goneOrHeld(candidates.map(job => job.id), linkedInRead);
@@ -416,6 +427,7 @@ export function planSheetExpenseSync(input: { expenses: Expense[]; tabs: LiveTab
     linkedInRead += 1;
     if (claimed.has(expense.id)) continue;
     if (exampleText(expense.name, expense.note)) { remove.push(expense.id); continue; }
+    if (sharingRow(expense, expenses)) { update.push({ id: expense.id, fields: { sheetLink: undefined } }); continue; }
     candidates.push(expense);
   }
   const { gone, held } = goneOrHeld(candidates.map(expense => expense.id), linkedInRead);

@@ -155,7 +155,10 @@ export function useSheetEngine(input: {
         if (changes.add.length || changes.update.length || changes.remove.length || changes.seen || changes.push.length) now.onJobs(changes);
         held.jobs = changes.held;
         for (const update of changes.update) if (update.fields.sheetLink) justLinked.add(update.id);
-        const missing = now.jobs.filter(job => !job.sheetLink && !justLinked.has(job.id) && !now.busy?.(job.id));
+        // One whose row another record holds (sheetSync.ts sharingRow) loses its link and is sent again as a new row now.
+        const unlinked = new Set(changes.update.filter(update => 'sheetLink' in update.fields && !update.fields.sheetLink).map(update => update.id));
+        const missing = now.jobs.filter(job => (!job.sheetLink || unlinked.has(job.id)) && !justLinked.has(job.id) && !now.busy?.(job.id))
+          .map(job => (unlinked.has(job.id) ? { ...job, sheetLink: undefined } : job));
         if (sendable && missing.length) now.onSendJobs?.(missing);
       }
       if (expenseTabOf(map)) {
@@ -163,7 +166,10 @@ export function useSheetEngine(input: {
         if (changes.add.length || changes.update.length || changes.remove.length || changes.seen || changes.push.length) now.onExpenses(changes);
         held.expenses = changes.held;
         for (const update of changes.update) if (update.fields.sheetLink) justLinked.add(update.id);
-        const missing = now.expenses.filter(expense => !expense.sheetLink && !justLinked.has(expense.id) && !now.busy?.(expense.id));
+        // One whose row another record holds (sheetSync.ts sharingRow) loses its link and is sent again as a new row now.
+        const unlinked = new Set(changes.update.filter(update => 'sheetLink' in update.fields && !update.fields.sheetLink).map(update => update.id));
+        const missing = now.expenses.filter(expense => (!expense.sheetLink || unlinked.has(expense.id)) && !justLinked.has(expense.id) && !now.busy?.(expense.id))
+          .map(expense => (unlinked.has(expense.id) ? { ...expense, sheetLink: undefined } : expense));
         if (sendable && missing.length) now.onSendExpenses?.(missing);
       }
       setView({ fileId: file.id, readAt: new Date(), problem: false, held, examples });

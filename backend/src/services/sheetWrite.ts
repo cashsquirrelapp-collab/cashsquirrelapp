@@ -10,6 +10,9 @@ import { monthTabs, type MonthSources } from '../../../shared/monthTabs.js';
 import { docColumnOf, docShouldWrite, docValueFor, type DocFacts } from '../../../shared/sheetDocs.js';
 import { wht50StatusOf, type WhtTrackingJob } from '../../../shared/vaultStatus.js';
 import type { VaultFile } from '../../../shared/vault.js';
+import { withSheetLock } from './sheetLock.js';
+/** One writer at a time on the account's sheet (services/sheetLock.ts); nothing to wait for where Google is not set up. */
+const lockedSheet = <T, B>(userId: string, work: () => Promise<T>, busy: B): Promise<T | B> => (googleConfigured() ? withSheetLock(userId, work, busy) : work());
 import { GoogleError, accessToken, decryptToken, googleConfigured, googleOps, readSpreadsheet, type SheetOps } from './googleSheets.js';
 
 // บันทึกลงชีตของคุณ (ฟีเจอร์ทดลอง sheetWrite, plan phase 3). A job or expense confirmed in เลขา's chat (web or LINE) is also
@@ -336,6 +339,9 @@ export async function withDocFacts(userId: string, kind: RowKind, records: Recor
  * One read of the tab, one write of the cells that change (shared/sheetDocs.ts docShouldWrite). Null when no sheet is ready.
  */
 export async function syncSheetDocs(userId: string, onlyJobs?: string[]): Promise<{ written: number; error?: string } | null> {
+  return lockedSheet(userId, () => syncSheetDocsUnlocked(userId, onlyJobs), { written: 0, error: ERRORS.failed });
+}
+async function syncSheetDocsUnlocked(userId: string, onlyJobs?: string[]): Promise<{ written: number; error?: string } | null> {
   let context: Awaited<ReturnType<typeof sheetContext>>;
   try { context = await sheetContext(userId); }
   catch (error) { return { written: 0, error: error instanceof GoogleError ? ERRORS[error.code] : ERRORS.failed }; }
@@ -405,6 +411,10 @@ export async function writeRecordToSheet(userId: string, proposalId: string, kin
     const elsewhere = await sheetWriteElsewhere(userId, proposalId, kind, record);
     if (elsewhere !== undefined) return elsewhere;
   }
+  return lockedSheet(userId, () => writeRecordHere(userId, proposalId, kind, record, now), { status: 'failed' as const, error: ERRORS.failed });
+}
+
+async function writeRecordHere(userId: string, proposalId: string, kind: RowKind, record: Record<string, unknown>, now: Date): Promise<SheetWriteResult | null> {
   let context: Awaited<ReturnType<typeof sheetContext>>;
   try {
     const known = await loadGoogle(userId);
@@ -622,7 +632,11 @@ export async function writeRowsBatch(ops: SheetOps, map: SheetMap, kind: RowKind
 export type AppRowsResult = { status: 'written'; fileId: string; tab: string; rows: number[]; gid?: number } | { status: 'failed'; error: string };
 
 /** Older records copied into the sheet, or an Excel import's: written in one go and linked by the app to their rows. */
+/** Rows are found and written by one writer at a time (services/sheetLock.ts). */
 export async function saveAppRecords(userId: string, kind: RowKind, records: Record<string, unknown>[]): Promise<AppRowsResult | null> {
+  return lockedSheet(userId, () => saveAppRecordsUnlocked(userId, kind, records), { status: 'failed' as const, error: ERRORS.failed });
+}
+async function saveAppRecordsUnlocked(userId: string, kind: RowKind, records: Record<string, unknown>[]): Promise<AppRowsResult | null> {
   let context: Awaited<ReturnType<typeof sheetContext>>;
   try { context = await sheetContext(userId); }
   catch (error) { return { status: 'failed', error: error instanceof GoogleError ? ERRORS[error.code] : ERRORS.failed }; }
@@ -641,6 +655,9 @@ export async function saveAppRecords(userId: string, kind: RowKind, records: Rec
 }
 
 export async function saveAppRecord(userId: string, input: { kind: RowKind; record: Record<string, unknown>; before?: DeletedRecordRow | null; loose?: boolean }): Promise<AppRowResult | null> {
+  return lockedSheet(userId, () => saveAppRecordUnlocked(userId, input), { status: 'failed' as const, error: ERRORS.failed });
+}
+async function saveAppRecordUnlocked(userId: string, input: { kind: RowKind; record: Record<string, unknown>; before?: DeletedRecordRow | null; loose?: boolean }): Promise<AppRowResult | null> {
   let context: Awaited<ReturnType<typeof sheetContext>>;
   try { context = await sheetContext(userId); }
   catch (error) { return { status: 'failed', error: error instanceof GoogleError ? ERRORS[error.code] : ERRORS.failed }; }
@@ -673,6 +690,9 @@ export async function saveAppRecord(userId: string, input: { kind: RowKind; reco
 
 /** The account's connected sheet: deletes the rows of records deleted in the app. Null when no sheet is ready; never throws. */
 export async function deleteSheetRows(userId: string, rows: DeletedRecordRow[]): Promise<DeleteRowsResult | null> {
+  return lockedSheet(userId, () => deleteSheetRowsUnlocked(userId, rows), { deleted: 0, notFound: 0, error: ERRORS.failed } as DeleteRowsResult);
+}
+async function deleteSheetRowsUnlocked(userId: string, rows: DeletedRecordRow[]): Promise<DeleteRowsResult | null> {
   let context: Awaited<ReturnType<typeof sheetContext>>;
   try { context = await sheetContext(userId); }
   catch (error) { return { deleted: 0, notFound: 0, error: error instanceof GoogleError ? ERRORS[error.code] : ERRORS.failed }; }
@@ -687,6 +707,9 @@ export async function deleteSheetRows(userId: string, rows: DeletedRecordRow[]):
 // workbooks made before then came with invented rows ending in "(ตัวอย่าง)". The server reads the sheet itself and deletes
 // only rows where a typed cell (never a formula's result) ends that way, in every tab, bottom first.
 export async function deleteExampleRows(userId: string): Promise<{ deleted: number; error?: string } | null> {
+  return lockedSheet(userId, () => deleteExampleRowsUnlocked(userId), { deleted: 0, error: ERRORS.failed });
+}
+async function deleteExampleRowsUnlocked(userId: string): Promise<{ deleted: number; error?: string } | null> {
   try {
     const record = await loadGoogle(userId);
     if (!googleConfigured() || !record?.file) return null;
