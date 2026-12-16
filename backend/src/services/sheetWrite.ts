@@ -724,8 +724,14 @@ export async function addPaymentColumn(ops: SheetOps, map: SheetMap, jobs: Recor
  * Returns how many tabs were added (null: not ours, or nothing to build from).
  */
 export async function addMonthTabs(ops: SheetOps, map: SheetMap): Promise<number | null> {
+  if (!ops.addMonthTabs) return null;
+  const at = await monthSourcesOf(ops, map);
+  return at ? ops.addMonthTabs(at.expense?.tab ?? at.income.tab, monthTabs(at)) : null;
+}
+/** Where a month tab reads from (our workbooks' รายรับ and รายจ่าย); null for a sheet that is not ours. */
+async function monthSourcesOf(ops: SheetOps, map: SheetMap): Promise<MonthSources | null> {
   const income = chooseTab(map, 'job');
-  if (!income || income.headerRow !== 0 || !ops.addMonthTabs) return null;
+  if (!income || income.headerRow !== 0) return null;
   const [headers = []] = await ops.readRows(income.name, 1, 1, Math.max(...income.columns.map(column => column.index)) + 8);
   if (!isOurIncomeTab(income.name, headers)) return null;
   const find = (tab: SheetMapTab, target: string) => { const column = tab.columns.find(item => item.target === target && !item.formula); return column ? letter(column.index) : null; };
@@ -740,7 +746,7 @@ export async function addMonthTabs(ops: SheetOps, map: SheetMap): Promise<number
       status: find(income, 'status'), received: find(income, 'received'), pending: pending >= 0 ? letter(pending) : null },
     expense,
   };
-  return ops.addMonthTabs(expense?.tab ?? income.name, monthTabs(sources));
+  return sources;
 }
 /**
  * การชำระ in the month tabs as chips like รายรับ's (owner, 2026-11-25, picked "ชิปสีไว้ดูอย่างเดียว"): to look at only, the
@@ -755,7 +761,13 @@ export async function addMonthChips(ops: SheetOps, map: SheetMap): Promise<numbe
 }
 
 /** Raised when the month tabs' look changes, so tabs that had the earlier one get the new one once. */
-const MONTH_LOOK_VERSION = 4;
+const MONTH_LOOK_VERSION = 5;
+/** The look laid again over month tabs made before it, their list formulas typed again too (dates as text, 2026-12-17). */
+async function lookAgain(ops: SheetOps, map: SheetMap): Promise<number> {
+  const at = await monthSourcesOf(ops, map).catch(() => null);
+  const tabs = at ? monthTabs(at) : [];
+  return ops.monthLook!(MONTH_TAB_NAMES, at ? title => tabs.find(tab => tab.title === title)?.rows ?? null : undefined);
+}
 export async function addSheetMonthTabs(userId: string): Promise<{ added: number; error?: string } | null> {
   let context: Awaited<ReturnType<typeof sheetContext>>;
   try { context = await sheetContext(userId); }
@@ -778,7 +790,7 @@ export async function addSheetMonthTabs(userId: string): Promise<{ added: number
     const chips = context.record.monthChips === fileId ? 0 : await addMonthChips(context.ops, context.record.map!);
     // New tabs are made with the look; older ones get it laid over them.
     const look = context.record.monthLook === lookKey || !context.ops.monthLook ? null
-      : added === MONTH_TAB_NAMES.length ? 0 : await context.ops.monthLook(MONTH_TAB_NAMES);
+      : added === MONTH_TAB_NAMES.length ? 0 : await lookAgain(context.ops, context.record.map!);
     const latest = await loadGoogle(userId);
     if (latest) await saveGoogle(userId, { ...latest, monthTabs: fileId, ...(chips !== null ? { monthChips: fileId } : {}), ...(look !== null ? { monthLook: lookKey } : {}) });
     return { added };

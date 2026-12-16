@@ -37,6 +37,10 @@ export function monthTabRows(m: number, at: MonthSources): string[][] {
   const due = at.income.due ? `+(${inc(at.income.date)}="")*${between(inc(at.income.due))}` : '';
   const incomeIn = `(${inc(at.income.value)}<>"")*((${paid})${due})`;
   const pick = (range: string, cond: string, empty = '') => `=IFERROR(FILTER(${range},${cond}),"${empty}")`;
+  // Dates as text in the sheet's own day/month/year (owner, 2026-12-17, a screenshot: a row the app wrote showed 46373 in
+  // ธ.ค.): a FILTER shows a date only when the cell it came from carries a date look, which a typed row does not always.
+  const pickDate = (range: string, cond: string, empty = '') => `=IFERROR(ARRAYFORMULA(IF(FILTER(${range},${cond})="","",TEXT(FILTER(${range},${cond}),"dd/mm/yyyy"))),"${empty}")`;
+  const DATE_COLUMNS = new Set<number>(MONTH_LAYOUT.dates);
   const incomeCols: [string, string | null][] = [
     ['วันที่รับเงิน', at.income.date], ['ผู้จ่ายเงิน', at.income.client], ['รายการ', at.income.name], ['ยอดก่อนหัก', at.income.value],
     ['การชำระ', at.income.status], ['รับแล้ว', at.income.received], ['ค้างรับ', at.income.pending], ['วันนัดรับเงิน', at.income.due],
@@ -60,13 +64,13 @@ export function monthTabRows(m: number, at: MonthSources): string[][] {
   rows[L.sectionRow][0] = 'รายรับเดือนนี้';
   incomeCols.forEach(([header, letter], i) => {
     rows[L.headerRow][i] = header;
-    if (letter) rows[L.firstRow][i] = pick(inc(letter), incomeIn, i === 0 ? 'ยังไม่มีรายรับเดือนนี้' : '');
+    if (letter) rows[L.firstRow][i] = (DATE_COLUMNS.has(i) ? pickDate : pick)(inc(letter), incomeIn, i === 0 ? 'ยังไม่มีรายรับเดือนนี้' : '');
   });
   if (ex) {
     rows[L.sectionRow][L.expenseFrom] = 'รายจ่ายเดือนนี้';
     expenseCols.forEach(([header, letter], i) => {
       rows[L.headerRow][L.expenseFrom + i] = header;
-      if (letter) rows[L.firstRow][L.expenseFrom + i] = pick(exp(letter), expenseIn, i === 0 ? 'ยังไม่มีรายจ่ายเดือนนี้' : '');
+      if (letter) rows[L.firstRow][L.expenseFrom + i] = (DATE_COLUMNS.has(L.expenseFrom + i) ? pickDate : pick)(exp(letter), expenseIn, i === 0 ? 'ยังไม่มีรายจ่ายเดือนนี้' : '');
     });
   }
   return rows.map(row => Array.from({ length: row.length }, (_, i) => row[i] ?? ''));

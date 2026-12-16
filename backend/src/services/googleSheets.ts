@@ -315,8 +315,9 @@ export interface SheetOps {
   /** การชำระ in the month tabs named `titles` shown as the same chips as in `source` (its dropdown, colours included, copied
    *  from the cell below its header), and each month tab warns before anyone types in it. Returns how many tabs got them. */
   monthChips?(source: { tab: string; column: number }, titles: readonly string[]): Promise<number>;
-  /** The look of the month tabs named `titles` (monthLookRequests), for tabs made before it. Returns how many got it. */
-  monthLook?(titles: readonly string[]): Promise<number>;
+  /** The look of the month tabs named `titles` (monthLookRequests), for tabs made before it; with `rows`, each tab's list
+   *  formulas (the row under its headers) are typed again from them too. Returns how many got it. */
+  monthLook?(titles: readonly string[], rows?: (title: string) => string[][] | null): Promise<number>;
 }
 
 const hexColor = (hex: string) => ({ red: parseInt(hex.slice(0, 2), 16) / 255, green: parseInt(hex.slice(2, 4), 16) / 255, blue: parseInt(hex.slice(4, 6), 16) / 255 });
@@ -541,10 +542,17 @@ export function googleOps(token: string, fileId: string): SheetOps {
       if (requests.length) await post(`${SHEETS}/${id}:batchUpdate`, { requests });
       return count;
     },
-    async monthLook(titles) {
+    async monthLook(titles, rows) {
       const reply = await get<{ sheets?: { properties?: { sheetId?: number; title?: string } }[] }>(`${SHEETS}/${id}?fields=sheets.properties(sheetId,title)`);
       const sheets = (reply.sheets || []).filter(item => titles.includes(item.properties?.title ?? '') && item.properties?.sheetId !== undefined);
       if (sheets.length) await post(`${SHEETS}/${id}:batchUpdate`, { requests: sheets.flatMap(item => monthLookRequests(item.properties!.sheetId!)) });
+      const first = MONTH_LAYOUT.firstRow;
+      const data = rows ? sheets.flatMap(item => {
+        const title = item.properties!.title!;
+        return (rows(title)?.[first] ?? []).flatMap((value, column) => value.startsWith('=')
+          ? [{ range: range(title, `${columnName(column)}${first + 1}`), values: [[value]] }] : []);
+      }) : [];
+      if (data.length) await post(`${SHEETS}/${id}/values:batchUpdate`, { valueInputOption: 'USER_ENTERED', data });
       return sheets.length;
     },
     async addColumns(tab, headerRow, lastRow, columns) {
