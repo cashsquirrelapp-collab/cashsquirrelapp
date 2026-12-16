@@ -5,6 +5,7 @@
 // the job and expense forms do. Every row comes back with what the person should check.
 
 import { PAYMENT_HEADER, amountInText } from '../../../../shared/paymentColumn';
+import { withoutColumnParts } from '../../../../shared/sheetRow';
 import type { Expense, Job, StatusOption } from '../../../../shared/types';
 import { calculatePayDate } from '../../../../shared/calendar';
 import { roundMoney, whtAmountFor } from '../../../../shared/wht';
@@ -845,7 +846,10 @@ function rowCells(row: SheetCell[], columns: ColumnGuess[], codes: Map<string, s
     if (!byField.has(column.target)) { byField.set(column.target, cell!); headers.set(column.target, column.header); }
   }
   const code = (field: Field) => (byField.get(field)?.text || '').trim();
-  const text = (field: Field) => { const value = code(field); return (NAMED_BY_CODE.includes(field) && codes.get(value)) || value; };
+  // A note cell that already holds "header: value" of this tab's other columns (written back by the app before 2026-12-17)
+  // gives only the rest: those columns are added from their own cells, once.
+  const others = columns.filter(column => column.target !== 'note').map(column => column.header);
+  const text = (field: Field) => { const value = code(field); return field === 'note' ? withoutColumnParts(value, others) : (NAMED_BY_CODE.includes(field) && codes.get(value)) || value; };
   return { get: field => byField.get(field), text, code, header: field => headers.get(field) || '', notes };
 }
 

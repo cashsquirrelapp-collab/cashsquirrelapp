@@ -1,4 +1,5 @@
 import { partialText } from './paymentColumn.js';
+import { docColumnOf, docValueFor, type DocFacts } from './sheetDocs.js';
 import type { SheetMap, SheetMapColumn, SheetMapTab } from './googleSheets.js';
 
 // บันทึกลงชีตของคุณ (ฟีเจอร์ทดลอง sheetWrite, plan phase 3; owner, 2026-11-12: "อยากทำให้มันสามารถแก้ได้ โดยที่เราบันทึกผ่าน
@@ -164,7 +165,13 @@ export function valueFor(column: SheetMapColumn, kind: RowKind, record: Record<s
     case 'value': case 'amount': case 'income': return value;
     case 'received': return money(record.received);
     case 'pending': return money(record.pending);
-    case 'whtRate': return rate ? (samples.some(sample => sample.includes('%')) ? `${rate}%` : rate) : null;
+    // A column whose drop-down or rows say "3%" gets "3%": a bare 3 would be read as 300% by a formula that takes a number as
+    // it is (the workbook's ภาษีถูกหัก). Its "0%" too, so a job with nothing withheld says so.
+    case 'whtRate': {
+      const percent = samples.some(sample => sample.includes('%')) || Boolean(column.choices?.some(choice => choice.includes('%')));
+      if (!rate) return percent && column.choices?.includes('0%') ? '0%' : null;
+      return percent ? `${rate}%` : rate;
+    }
     case 'whtAmount': return rate && value ? Math.round(value * rate) / 100 : null;
     case 'status': {
       const word = statusFor(paymentOf(record), [...(column.choices ?? []), ...samples]);
@@ -215,12 +222,26 @@ export function incomeTypeFor(values: string[], choices?: string[]): string {
   return written.get(code) ?? choices?.find(choice => incomeCode(choice) === code) ?? code;
 }
 
+/** A note without the "header: value" parts of the tab's own columns. Reading a sheet keeps a column the app has no field for
+ *  in the note that way; written back into หมายเหตุ and read again, the parts were added once more each time (owner's sheet,
+ *  2026-12-17: one note had grown to 600 characters of "ประเภทเงินได้: 40(2) · ภาษีถูกหัก (คำนวณ): – · …"). */
+export function withoutColumnParts(note: string, headers: string[]): string {
+  const labels = headers.map(header => header.trim()).filter(Boolean).map(header => `${header}:`);
+  if (!labels.length || !note.includes(':')) return note;
+  return note.split(' · ').filter(part => !labels.some(label => part.trim().startsWith(label))).join(' · ').trim();
+}
+
 export function rowCells(tab: SheetMapTab, kind: RowKind, record: Record<string, unknown>, samples: Record<number, string[]> = {}): RowCell[] {
   const amountElsewhere = tab.columns.some(column => column.target === 'received' && !column.formula);
   return tab.columns.slice().sort((a, b) => a.index - b.index).map(column => {
     const formula = Boolean(column.formula);
     if (kind === 'job' && isIncomeTypeColumn(column)) return { index: column.index, header: column.header, target: column.target, formula: false, value: incomeTypeFor(samples[column.index] ?? [], column.choices) };
-    const value = formula || column.target === 'keep' || column.target === 'ignore' ? null : valueFor(column, kind, record, samples[column.index] ?? [], tab.kind === 'mixed', amountElsewhere);
+    // ได้ 50 ทวิ แล้ว, หลักฐานการหัก, เลขผู้เสียภาษีผู้จ่าย (shared/sheetDocs.ts): only from facts the server added to the job.
+    const doc = kind === 'job' ? docColumnOf(column) : null;
+    if (doc) return { index: column.index, header: column.header, target: column.target, formula: false, value: docValueFor(doc, column, record as DocFacts) };
+    let value = formula || column.target === 'keep' || column.target === 'ignore' ? null : valueFor(column, kind, record, samples[column.index] ?? [], tab.kind === 'mixed', amountElsewhere);
+    // หมายเหตุ gets the person's own note: what the other columns already show is never copied into it.
+    if (column.target === 'note' && typeof value === 'string') value = withoutColumnParts(value, tab.columns.filter(other => other.index !== column.index).map(other => other.header)) || null;
     return { index: column.index, header: column.header, target: column.target, formula, value: value === '' ? null : value };
   });
 }

@@ -1,4 +1,5 @@
 import { getSupabaseAdmin } from '../config/supabase.js';
+import { afterReply } from './afterReply.js';
 import { patchPrivate } from '../repositories/accounts.js';
 import { deleteVaultFile } from './vault.js';
 import type { AssistantCard } from '../ai/types.js';
@@ -175,6 +176,7 @@ export async function attachFilesToRecords(userId: string, items: { fileId: stri
     }
   }
   const out: (string | null)[] = [];
+  const certJobs = new Set<string>();
   for (const target of targets) {
     if (!target) { out.push(null); continue; }
     const record = names.get(`${target.expense}:${target.id}`) ?? { name: null, client: null };
@@ -182,10 +184,13 @@ export async function attachFilesToRecords(userId: string, items: { fileId: stri
     const { data, error } = await getSupabaseAdmin().from('cashflow_vault_files')
       // A job's file keeps the kind it was held as: "other", or ใบ 50 ทวิ when the read said so (lineCerts.ts markHeldCert).
       .update({ ...(target.expense ? { kind: 'expense' } : {}), job_id: target.id, job_name: record.name, client: record.client })
-      .eq('id', target.fileId).eq('user_id', userId).select('id');
+      .eq('id', target.fileId).eq('user_id', userId).select('id, kind');
     if (error || !(data as unknown[] | null)?.length) { console.error('line-assistant: a file was not attached'); out.push(null); continue; }
+    if (!target.expense && (data as { kind?: string }[])[0]?.kind === 'wht50') certJobs.add(target.id);
     out.push(record.name ?? 'รายการนี้');
   }
+  // A ใบ 50 ทวิ now with its job: the job's sheet row says ได้แล้ว, after LINE's answer (after the row itself is written).
+  if (certJobs.size) afterReply(async () => (await import('./sheetWrite.js')).syncSheetDocsIfOn(userId, [...certJobs]));
   return out;
 }
 

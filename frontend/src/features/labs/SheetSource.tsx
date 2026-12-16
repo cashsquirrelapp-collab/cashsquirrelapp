@@ -4,6 +4,7 @@ import type { Expense, Job, SheetSeen, StatusOption } from '../../../../shared/t
 import { labOn } from '../../../../shared/labs';
 import { sheetRowUrl, type GoogleStatus, type SheetLink, type SheetMap } from '../../../../shared/googleSheets';
 import { exampleRowsOf, isIncomeTypeColumn } from '../../../../shared/sheetRow';
+import { docColumnOf } from '../../../../shared/sheetDocs';
 import { PAYMENT_HEADER } from '../../../../shared/paymentColumn';
 import { tr } from '../../i18n/tr';
 import { getCurrentAccount } from '../../services/api';
@@ -116,6 +117,7 @@ export function useSheetEngine(input: {
   const typesTried = React.useRef(new Set<string>());
   const paymentTried = React.useRef(new Set<string>());
   const monthTried = React.useRef(new Set<string>());
+  const docsTried = React.useRef(new Set<string>());
   // The connection as it stands, kept apart from the object identities a status refresh renews: a new reading starts when
   // the account, the file or its saved map changes, not when the same status is fetched again.
   const where = React.useRef({ account, file, map });
@@ -192,6 +194,13 @@ export function useSheetEngine(input: {
         // server adds them once per file.
         monthTried.current.add(file.id);
         await googleApi.addMonthTabs(account).catch(() => null);
+      }
+      // ได้ 50 ทวิ แล้ว, หลักฐานการหัก, เลขผู้เสียภาษีผู้จ่าย (owner, 2026-12-17: "อันไหนได้ใบทวี50แล้วกูไม่เห็นจดเลย"): every
+      // job row brought up to date from the app once a session per file, and หมายเหตุ cleared of what the other columns
+      // already show; the server writes only cells that change.
+      if (jobTab?.columns.some(column => docColumnOf(column) || column.target === 'note') && examples === 0 && !docsTried.current.has(file.id) && (now.canSend?.() ?? true)) {
+        docsTried.current.add(file.id);
+        await googleApi.syncDocs(account).catch(() => null);
       }
       if (examples > 0 && !examplesTried.current.has(file.id) && (now.canSend?.() ?? true)) {
         examplesTried.current.add(file.id);

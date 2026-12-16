@@ -1,5 +1,5 @@
 import { KEPT_WRITES, RECENT_ROWS_MS, SHOWN_CELLS, UNDO_MS, sheetRowUrl, type GoogleRecord, type SheetMap, type SheetWrite } from '../../../shared/googleSheets.js';
-import { chooseTab, dataColumns, deletedRowOf, displayValue, exampleRowsOf, incomeTypeFor, isExampleText, isIncomeTypeColumn, letter, rowCells, valueFor, type DeletedRecordRow, type RowCell, type RowKind } from '../../../shared/sheetRow.js';
+import { withoutColumnParts, chooseTab, dataColumns, deletedRowOf, displayValue, exampleRowsOf, incomeTypeFor, isExampleText, isIncomeTypeColumn, letter, rowCells, valueFor, type DeletedRecordRow, type RowCell, type RowKind } from '../../../shared/sheetRow.js';
 import { evaluateRow, shiftFormula } from '../../../shared/sheetFormula.js';
 import { isValidWhtRate, roundMoney, whtAmountFor } from '../../../shared/wht.js';
 import { loadGoogle, saveGoogle } from '../repositories/google.js';
@@ -7,6 +7,9 @@ import { DUE_HEADER, MONTH_TAB_NAMES, PAYMENT_CHOICES, PAYMENT_HEADER, PENDING_H
 import { CALC_MARK, LEGACY_INCOME_HEADERS, templateShapes } from '../../../shared/bookTemplates.js';
 import type { SheetMapColumn, SheetMapTab } from '../../../shared/googleSheets.js';
 import { monthTabs, type MonthSources } from '../../../shared/monthTabs.js';
+import { docColumnOf, docShouldWrite, docValueFor, type DocFacts } from '../../../shared/sheetDocs.js';
+import { wht50StatusOf, type WhtTrackingJob } from '../../../shared/vaultStatus.js';
+import type { VaultFile } from '../../../shared/vault.js';
 import { GoogleError, accessToken, decryptToken, googleConfigured, googleOps, readSpreadsheet, type SheetOps } from './googleSheets.js';
 
 // บันทึกลงชีตของคุณ (ฟีเจอร์ทดลอง sheetWrite, plan phase 3). A job or expense confirmed in เลขา's chat (web or LINE) is also
@@ -288,6 +291,113 @@ async function sheetWriteElsewhere(userId: string, proposalId: string, kind: Row
   }
 }
 
+/** The account's certificates and its clients' tax ids, read once for many jobs (shared/sheetDocs.ts). */
+async function docSources(userId: string): Promise<{ files: VaultFile[]; taxIds: Map<string, string> }> {
+  const [files, taxIds] = await Promise.all([
+    import('./vault.js').then(module => module.listVaultFiles({ kind: 'user', id: userId })).catch(() => [] as VaultFile[]),
+    clientTaxIds(userId).catch(() => new Map<string, string>()),
+  ]);
+  return { files, taxIds };
+}
+const clientKey = (name: unknown) => String(name ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+/** A client's 13-digit tax id from the documents the person made for them (the newest one that has it). */
+async function clientTaxIds(userId: string): Promise<Map<string, string>> {
+  const { getSupabaseAdmin } = await import('../config/supabase.js');
+  const { data, error } = await getSupabaseAdmin().from('cashflow_invoices').select('client:data->client, created:data->createdDate').eq('user_id', userId).limit(1000);
+  if (error) throw error;
+  const out = new Map<string, string>();
+  const rows = ((data ?? []) as { client?: { name?: string; taxId?: string } | null; created?: string | null }[])
+    .sort((a, b) => String(b.created ?? '').localeCompare(String(a.created ?? '')));
+  for (const row of rows) {
+    const key = clientKey(row.client?.name); const id = String(row.client?.taxId ?? '').replace(/\D/g, '');
+    if (key && id.length === 13 && !out.has(key)) out.set(key, id);
+  }
+  return out;
+}
+function factsOf(job: Record<string, unknown>, sources: { files: VaultFile[]; taxIds: Map<string, string> }): DocFacts {
+  const status = typeof job.id === 'string' ? wht50StatusOf(job as unknown as WhtTrackingJob, sources.files) : undefined;
+  const clientTaxId = sources.taxIds.get(clientKey(job.client));
+  return { ...(status ? { wht50Status: status } : {}), ...(clientTaxId ? { clientTaxId } : {}) };
+}
+/** Jobs with what their withholding columns should say; expenses and a failed read pass through unchanged. */
+export async function withDocFacts(userId: string, kind: RowKind, records: Record<string, unknown>[], map?: SheetMap | null): Promise<Record<string, unknown>[]> {
+  if (kind !== 'job' || !records.length) return records;
+  // A sheet without these columns needs nothing read.
+  if (map !== undefined && !chooseTab(map, 'job')?.columns.some(column => docColumnOf(column))) return records;
+  try {
+    const found = await docSources(userId);
+    return records.map(record => ({ ...record, ...factsOf(record, found) }));
+  } catch { return records; }
+}
+
+/**
+ * ได้ 50 ทวิ แล้ว, หลักฐานการหัก and เลขผู้เสียภาษีผู้จ่าย brought up to date in every job row linked to a job (owner,
+ * 2026-12-17: "อันไหนได้ใบทวี50แล้วกูไม่เห็นจดเลย"): after a certificate is kept, and once a session for rows written before.
+ * One read of the tab, one write of the cells that change (shared/sheetDocs.ts docShouldWrite). Null when no sheet is ready.
+ */
+export async function syncSheetDocs(userId: string, onlyJobs?: string[]): Promise<{ written: number; error?: string } | null> {
+  let context: Awaited<ReturnType<typeof sheetContext>>;
+  try { context = await sheetContext(userId); }
+  catch (error) { return { written: 0, error: error instanceof GoogleError ? ERRORS[error.code] : ERRORS.failed }; }
+  if (!context) return null;
+  const { ops, record: google } = context;
+  const tab = chooseTab(google.map, 'job');
+  const docs = tab ? tab.columns.flatMap(column => { const doc = docColumnOf(column); return doc ? [{ column, doc }] : []; }) : [];
+  const noteAt = tab?.columns.find(column => column.target === 'note' && !column.formula)?.index;
+  if (!tab || (!docs.length && noteAt === undefined)) return { written: 0 };
+  try {
+    const { getSupabaseAdmin } = await import('../config/supabase.js');
+    const { data, error } = await getSupabaseAdmin().from('cashflow_jobs').select('data').eq('user_id', userId);
+    if (error) throw error;
+    const fileId = google.file!.id;
+    const jobs = (data ?? []).map(row => row.data as Record<string, unknown>).filter(job => {
+      const link = job.sheetLink as { fileId?: string; tab?: string; row?: number; missing?: boolean } | undefined;
+      return link && !link.missing && link.fileId === fileId && link.tab === tab.name && Number.isInteger(link.row)
+        && (!onlyJobs || onlyJobs.includes(String(job.id)));
+    });
+    const first = (tab.headerRow === null ? 0 : tab.headerRow + 1) + 1;
+    const last = Math.min(await ops.lastRow(tab.name, dataColumns(tab)), first + MAX_DELETE_SCAN);
+    if (last < first) return { written: 0 };
+    const rows = await ops.readRows(tab.name, first, last, Math.max(0, ...tab.columns.map(item => item.index)));
+    const nameAt = tab.columns.find(column => column.target === 'name' && !column.formula)?.index;
+    const sources = await docSources(userId);
+    const cells: { row: number; index: number; value: string }[] = [];
+    // หมายเหตุ cleared of what the other columns show (shared/sheetRow.ts withoutColumnParts), every row of the tab.
+    if (noteAt !== undefined) {
+      const headers = tab.columns.filter(column => column.index !== noteAt).map(column => column.header);
+      rows.forEach((current, offset) => {
+        const note = current[noteAt] ?? '';
+        const clean = withoutColumnParts(note, headers);
+        if (clean !== note && clean !== note.trim()) cells.push({ row: first + offset, index: noteAt, value: clean });
+      });
+    }
+    for (const job of jobs) {
+      const row = (job.sheetLink as { row: number }).row;
+      const current = rows[row - first];
+      // The row must still be this job's (rows move when others are deleted in the sheet): its name, when the tab has one.
+      if (!current || (nameAt !== undefined && (current[nameAt] ?? '').trim() !== String(job.name ?? '').trim())) continue;
+      const facts = factsOf(job, sources);
+      for (const { column, doc } of docs) {
+        const wanted = docValueFor(doc, column, facts);
+        if (wanted !== null && docShouldWrite(doc, current[column.index] ?? '', wanted, column)) cells.push({ row, index: column.index, value: wanted });
+      }
+    }
+    if (cells.length) await ops.writeMany(tab.name, cells);
+    return { written: cells.length };
+  } catch (error) { return { written: 0, error: error instanceof GoogleError ? ERRORS[error.code] : ERRORS.failed }; }
+}
+
+/** The same, only for an account whose บันทึกลงชีตของคุณ is on; never throws (a certificate kept never fails on the sheet). */
+export async function syncSheetDocsIfOn(userId: string, onlyJobs?: string[]): Promise<void> {
+  try {
+    const [{ loadLabs }, { labState }, { isOwnerUserId }] = await Promise.all([import('../repositories/labs.js'), import('../../../shared/labs.js'), import('../repositories/roles.js')]);
+    const [labs, owner] = await Promise.all([loadLabs(userId), isOwnerUserId(userId)]);
+    if (!labState(labs, owner).on.includes('sheetWrite')) return;
+    const result = await syncSheetDocs(userId, onlyJobs);
+    if (result?.error) console.error('sheet-docs: the withholding columns were not brought up to date');
+  } catch { console.error('sheet-docs: failed'); }
+}
+
 /** Called after the app saved a confirmed job or expense: writes the same record into the sheet, keeps what was written
  *  for the card and for undo. Null when the account has no sheet ready (nothing is said then). */
 export async function writeRecordToSheet(userId: string, proposalId: string, kind: RowKind, record: Record<string, unknown>, now = new Date(), inline = false): Promise<SheetWriteResult | null> {
@@ -311,7 +421,8 @@ export async function writeRecordToSheet(userId: string, proposalId: string, kin
   const { ops } = context;
   const google = await clearExamplesOnce(userId, context);
   try {
-    const plan = await planRow(ops, google.map!, kind, record);
+    const [withFacts] = await withDocFacts(userId, kind, [record], google.map);
+    const plan = await planRow(ops, google.map!, kind, withFacts);
     if (!plan) return { status: 'failed', error: kind === 'expense' ? 'แผนที่ชีตยังไม่มีแท็บรายจ่าย' : 'แผนที่ชีตยังไม่มีแท็บรายรับหรืองาน' };
     const cells = await writeRow(ops, plan);
     // ดูในชีต on the card opens this very row: the tab's id, and the row across the mapped columns.
@@ -456,6 +567,9 @@ export async function writeOverRow(ops: SheetOps, map: SheetMap, kind: RowKind, 
   const values = rowCells(tab, kind, record, samples)
     // A type of income the row already has is the person's (or was given before): never written over.
     .filter(cell => !(isIncomeTypeColumn(tab.columns.find(column => column.index === cell.index)!) && (current[cell.index] ?? '').trim()))
+    // The withholding columns follow their own rule (shared/sheetDocs.ts docShouldWrite: a kept certificate always shows).
+    .filter(cell => { const column = tab.columns.find(item => item.index === cell.index)!; const doc = kind === 'job' ? docColumnOf(column) : null;
+      return !doc || cell.value === null || docShouldWrite(doc, current[cell.index] ?? '', String(cell.value), column); })
     // A payment or due date the record no longer has is cleared (2026-11-24): a job set back to not received kept its
     // วันที่รับเงิน in the row, and the next reading of the sheet made it paid again. Other empty values leave the cell alone.
     .map(cell => (cell.value === null && (cell.target === 'paidDate' || cell.target === 'dueDate') && (current[cell.index] ?? '').trim() ? { ...cell, value: '' } : cell))
@@ -516,7 +630,7 @@ export async function saveAppRecords(userId: string, kind: RowKind, records: Rec
   const { ops } = context;
   const google = await clearExamplesOnce(userId, context);
   try {
-    const written = await writeRowsBatch(ops, google.map!, kind, records);
+    const written = await writeRowsBatch(ops, google.map!, kind, await withDocFacts(userId, kind, records, google.map));
     if (!written) return { status: 'failed', error: kind === 'expense' ? 'แผนที่ชีตยังไม่มีแท็บรายจ่าย' : 'แผนที่ชีตยังไม่มีแท็บรายรับหรืองาน' };
     await rememberRows(userId, google.file!.id, written.tab, written.rows).catch(() => undefined);
     const gid = await ops.tabId(written.tab).catch(() => undefined);
@@ -533,6 +647,8 @@ export async function saveAppRecord(userId: string, input: { kind: RowKind; reco
   if (!context) return null;
   const { record: google, ops } = context;
   const fileId = google.file!.id;
+  const [record] = await withDocFacts(userId, input.kind, [input.record], google.map);
+  input = { ...input, record };
   try {
     if (input.before) {
       if (input.before.fileId !== fileId) return { status: 'notFound' };

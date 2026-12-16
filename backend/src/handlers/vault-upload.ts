@@ -20,5 +20,8 @@ export default withGuard(async (req, res) => {
   const parsed = vaultMetaSchema.safeParse(meta);
   if (!parsed.success) throw new HttpError(400, 'ข้อมูลไฟล์ไม่ถูกต้อง');
   const body = await readRawBody(req, VAULT_MAX_BYTES);
-  res.status(201).json({ file: await storeVaultFile(scope, user, body, parsed.data, maxFiles) });
+  const file = await storeVaultFile(scope, user, body, parsed.data, maxFiles);
+  // A 50 ทวิ uploaded for a job: the job's row in the connected sheet says ได้แล้ว (owner, 2026-12-17).
+  if (scope.kind === 'user' && file.kind === 'wht50' && file.jobId) await (await import('../services/sheetWrite.js')).syncSheetDocsIfOn(scope.id, [file.jobId]);
+  res.status(201).json({ file });
 });

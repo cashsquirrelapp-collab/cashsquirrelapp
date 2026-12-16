@@ -1,4 +1,5 @@
 import type { LineMessage } from './line.js';
+import { afterReply } from './afterReply.js';
 import { lineCard, lineJobItem, lineValueRow, LINE_CARD_COLORS } from './lineCards.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { LINE_PENDING, type VaultFile } from '../../../shared/vault.js';
@@ -105,7 +106,10 @@ export async function attachCertToJob(userId: string, fileId: string, job: CertJ
   const { data, error } = await getSupabaseAdmin().from('cashflow_vault_files')
     .update({ kind: 'wht50', job_id: job.id, job_name: job.name?.slice(0, 200) ?? null, client: job.client?.slice(0, 200) ?? null })
     .eq('id', fileId).eq('user_id', userId).select('id');
-  return !error && Boolean((data as unknown[] | null)?.length);
+  const kept = !error && Boolean((data as unknown[] | null)?.length);
+  // The job's row in the connected sheet: ได้ 50 ทวิ แล้ว, right after LINE's answer (services/afterReply.ts).
+  if (kept) afterReply(async () => (await import('./sheetWrite.js')).syncSheetDocsIfOn(userId, [job.id]));
+  return kept;
 }
 
 /** A held file known to be a certificate, while it waits for the card made from it (a new job): kept as ใบ 50 ทวิ when

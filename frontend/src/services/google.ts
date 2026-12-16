@@ -55,6 +55,7 @@ export const googleApi = {
   fillIncomeTypes: (account: string) => post<{ result: { filled: number; error?: string } | null }>(account, { action: 'fillIncomeTypes' }).then(reply => reply.result),
   /** การชำระ added to a workbook of ours made before it, filled from the app's jobs (null: no sheet). */
   /** The month tabs ม.ค.–ธ.ค. added once to our workbook (null: no sheet ready). */
+  syncDocs: (account: string) => post<{ result: { written: number; error?: string } | null }>(account, { action: 'syncDocs' }).then(reply => reply.result),
   addMonthTabs: (account: string) => post<{ result: { added: number; error?: string } | null }>(account, { action: 'addMonthTabs' }).then(reply => reply.result),
   addPaymentColumn: (account: string) => post<{ result: { added: boolean; filled: number; error?: string } | null }>(account, { action: 'addPaymentColumn' }).then(reply => reply.result),
   /** The template's example rows deleted from the connected sheet (null: no sheet). */

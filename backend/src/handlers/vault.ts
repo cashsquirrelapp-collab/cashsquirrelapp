@@ -26,5 +26,8 @@ export default withGuard(async (req, res) => {
   }
   const input = vaultUpdateSchema.safeParse(body);
   if (!input.success) throw new HttpError(400, 'ข้อมูลไม่ถูกต้อง');
-  res.json({ file: await updateVaultFile(scope, input.data) });
+  const file = await updateVaultFile(scope, input.data);
+  // A file now kept as a job's 50 ทวิ: the job's row in the connected sheet says ได้แล้ว (owner, 2026-12-17).
+  if (scope.kind === 'user' && file.kind === 'wht50' && file.jobId) await (await import('../services/sheetWrite.js')).syncSheetDocsIfOn(scope.id, [file.jobId]);
+  res.json({ file });
 });
