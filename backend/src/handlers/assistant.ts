@@ -11,7 +11,7 @@ import { ATTACHMENT_MAX_BASE64, ATTACHMENT_TYPES, FILE_READS_PER_10_MIN, MAX_FIL
 import { aiConfig, aiConfigFor } from '../ai/config.js';
 import { buildLineInbox, inboxReply } from '../ai/lineInbox.js';
 import { accountSnapshot } from '../repositories/accounts.js';
-import { forgetRoomMemory, lineMemoryTurns, saveRoomMemory, type UserRow } from '../services/lineAssistant.js';
+import { forgetCancelledCards, forgetRoomMemory, lineMemoryTurns, saveRoomMemory, type UserRow } from '../services/lineAssistant.js';
 import { memoryText } from '../ai/lineBridge.js';
 import type { LineCardData } from '../../../shared/lineInbox.js';
 import type { AssistantProgress } from '../../../shared/assistantProgress.js';
@@ -296,7 +296,11 @@ export default withGuard(async (req, res) => {
   }
   if (body.action === 'cancel') {
     await rateLimit('assistant-confirm', user.id, 30, 60);
-    res.json({ cancelled: await db.cancelProposal(user.id, body.proposalId) });
+    const cancelled = await db.cancelProposal(user.id, body.proposalId);
+    // Cancelled in the app (its LINE room too): forgotten by เลขา in LINE as well, as a tap in LINE does.
+    if (cancelled) await accountSnapshot(user.id).then(snapshot => forgetCancelledCards(user.id, (snapshot as { notif_settings?: Parameters<typeof forgetCancelledCards>[1] }).notif_settings, [body.proposalId]))
+      .catch(() => console.error('assistant: the cancelled card was not forgotten in LINE'));
+    res.json({ cancelled });
     return;
   }
   await rateLimit(MESSAGE_RATE.scope, user.id, MESSAGE_RATE.limit, MESSAGE_RATE.seconds);

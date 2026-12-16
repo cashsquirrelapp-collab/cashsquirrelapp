@@ -943,6 +943,15 @@ export async function saveChatHistory(user: UserRow, userText: string, assistant
   user.notif_settings = notif_settings;
 }
 
+/** Cards cancelled by a tap (in LINE or the app) leave เลขา's LINE memory, the exchange that made them too when nothing else
+ *  of it is left (ai/crossChannel.ts withoutCancelledCards). Only this account's own memory. */
+export async function forgetCancelledCards(userId: string, state: { chatHistory?: ChatHistoryEntry[] } | undefined, ids: string[]): Promise<ChatHistoryEntry[] | null> {
+  const { withoutCancelledCards } = await import('../ai/crossChannel.js');
+  const kept = withoutCancelledCards(state?.chatHistory ?? [], ids);
+  if (kept) await patchPrivate(userId, { chatHistory: kept });
+  return kept;
+}
+
 /** One exchange of the app's LINE room in เลขา's LINE memory, so LINE knows what was said in the app (owner, 2026-12-15). */
 export async function saveRoomMemory(userId: string, state: { chatHistory?: ChatHistoryEntry[]; chatHistoryUpdatedAt?: string } | undefined, userText: string, assistantText: string): Promise<void> {
   const now = new Date();

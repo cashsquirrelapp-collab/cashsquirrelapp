@@ -255,3 +255,30 @@ test('cross-channel LINE: the short history keeps เลขา\'s questions and 
   assert.equal(reply!.text, 'รบกวนตอบคำถามด้านล่างเพื่อให้ผมทำต่อได้ครับ\n- ราคาเท่าไหร่');
   assert.equal(leftUnfinished([{ role: 'user', text: 'เพิ่มงานตัดคลิป' }, { role: 'assistant', text: reply!.text }]), true);
 });
+
+// Owner, 2026-12-16: "อันไหนที่เรากดยกเลิกในการ์ดแล้วอ่ะจะไม่สามารถจำได้แล้ว ... ไม่ต้องทำให้น้องจำ เดี๋ยวน้องมันจะไปสับสน".
+test('a cancelled card leaves LINE memory; an answer left with nothing goes with the message that asked for it', async () => {
+  const { withoutCancelledCards } = await import('../backend/src/ai/crossChannel');
+  const A = 'p_11111111-1111-1111-1111-111111111111';
+  const B = 'p_22222222-2222-2222-2222-222222222222';
+  const history = [
+    { role: 'user' as const, text: 'สวัสดี' },
+    { role: 'assistant' as const, text: 'สวัสดีครับ' },
+    { role: 'user' as const, text: 'ร้านครีมซี จ้างแอดมินเดือนละ 8,000 บวกค่าคอม 3% จากยอดขาย 50,000 จ่ายวันที่ 31 ธ.ค.' },
+    { role: 'assistant' as const, text: `ค่าจ้าง ฿8,000 + ค่าคอม 3% × ฿50,000 = ฿1,500 รวม ฿9,500\n[การ์ดรอยืนยัน: เพิ่มงาน · งาน: แอดมินร้านครีมซี · มูลค่า: ฿9,500 · card_id=${A}]\n[การ์ดรอยืนยัน: เพิ่มงาน · งาน: ค่าคอมร้านกระเป๋าบี · card_id=${B}]` },
+    { role: 'user' as const, text: 'ค่ากาแฟ 60' },
+    { role: 'assistant' as const, text: 'จดแล้วครับ\n[บันทึกแล้ว: บันทึกรายจ่ายแล้ว · ค่ากาแฟ · expense_id=e1]' },
+  ];
+  // One of two cancelled: its mark goes, the other card and the words stay.
+  const one = withoutCancelledCards(history, [B])!;
+  assert.equal(one.length, 6);
+  assert.doesNotMatch(one[3].text, /ค่าคอมร้านกระเป๋าบี/);
+  assert.match(one[3].text, /card_id=p_1111/);
+  // Both cancelled: the answer and the message that asked for it are forgotten; the rest stays in order.
+  const both = withoutCancelledCards(one, [A])!;
+  assert.deepEqual(both.map(entry => entry.text), ['สวัสดี', 'สวัสดีครับ', 'ค่ากาแฟ 60', history[5].text]);
+  assert.doesNotMatch(JSON.stringify(both), /ครีมซี|9,500/);
+  // A card not in memory, or an id that is not one, changes nothing.
+  assert.equal(withoutCancelledCards(history, ['p_33333333-3333-3333-3333-333333333333']), null);
+  assert.equal(withoutCancelledCards(history, ['.*']), null);
+});

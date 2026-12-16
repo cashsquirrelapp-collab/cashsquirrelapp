@@ -421,17 +421,26 @@ export function savedMoneyMessage(saved: ConfirmCard[]): LineMessage {
 /** The file links, replaceable for tests (lineFileLinks.ts). */
 export interface LineFileLinkDeps { take: typeof takeFileForProposal; attach: typeof attachFileToRecord; dropFiles?: typeof dropFilesOfCancelled; picture?: (userId: string, documentId: string) => Promise<LineMessage | null>;
   /** Writes the saved record into LINE's short history (tests replace it). */
-  keepHistory?: (user: UserRow, mark: string) => Promise<void> }
+  keepHistory?: (user: UserRow, mark: string) => Promise<void>;
+  /** Takes cancelled cards out of LINE's short history (tests replace it). */
+  forget?: (user: UserRow, ids: string[]) => Promise<void> }
 
 /** A card confirmed by a tap, said in LINE's short history: เลขา asked later ("บันทึกยัง") knows it was saved (crossChannel.ts). */
 const keepSavedInHistory = async (user: UserRow, mark: string) =>
   (await import('../services/lineAssistant.js')).saveChatHistory(user, '[กดยืนยันบนการ์ด]', mark);
+
+/** A cancelled card is forgotten: its mark, and its exchange when nothing else is left of it (crossChannel.ts). */
+const forgetInHistory = async (user: UserRow, ids: string[]) => {
+  const kept = await (await import('../services/lineAssistant.js')).forgetCancelledCards(user.user_id, user.notif_settings, ids);
+  if (kept) user.notif_settings = { ...(user.notif_settings || {}), chatHistory: kept };
+};
 
 /** ยืนยัน / ยกเลิก on a confirmation card in LINE. A card prepared from a file sent in LINE gets that file attached. */
 export async function lineAssistantCommand(user: UserRow, command: { action: 'confirm' | 'cancel'; proposalId: string },
   links: LineFileLinkDeps = { take: takeFileForProposal, attach: attachFileToRecord }): Promise<LineMessage[]> {
   if (command.action === 'cancel') {
     const cancelled = await supabaseAssistantDb.cancelProposal(user.user_id, command.proposalId);
+    if (cancelled) await (links.forget ?? forgetInHistory)(user, [command.proposalId]).catch(() => console.error('line-assistant: the cancelled card was not forgotten'));
     // A card prepared from a picture sent in LINE takes its picture out of คลังเอกสาร with it.
     const fromFile = (user.notif_settings as { lineFileProposals?: Record<string, unknown> } | undefined)?.lineFileProposals?.[command.proposalId];
     const dropped = cancelled && fromFile ? await (links.dropFiles ?? dropFilesOfCancelled)(user.user_id, [command.proposalId]).catch(() => 0) : 0;
@@ -497,6 +506,7 @@ export interface LineGroupDeps {
   take?: typeof takeFilesForProposals;
   attach?: typeof attachFilesToRecords;
   dropFiles?: typeof dropFilesOfCancelled;
+  forget?: (user: UserRow, ids: string[]) => Promise<void>;
   now?: Date;
 }
 
@@ -533,6 +543,7 @@ export async function lineGroupCommand(user: UserRow, command: { action: 'confir
   if (command.action === 'cancel') {
     for (const card of cards) await (deps.cancel ?? ((id, proposal) => supabaseAssistantDb.cancelProposal(id, proposal)))(user.user_id, card.id).catch(() => false);
     await drop(user.user_id, command.groupId).catch(() => undefined);
+    await (deps.forget ?? forgetInHistory)(user, cards.map(card => card.id)).catch(() => console.error('line-assistant: the cancelled cards were not forgotten'));
     const dropped = group.files ? await (deps.dropFiles ?? dropFilesOfCancelled)(user.user_id, cards.map(card => card.id)).catch(() => 0) : 0;
     return [lineDoneCard({ kind: 'cancelled', status: 'ยกเลิกทั้งหมดแล้ว', altText: `ยกเลิก ${cards.length} รายการแล้ว`,
       rows: cards.slice(0, 10).map(card => ({ name: cardLine(card).name, lines: ['ไม่ได้บันทึก'] })),

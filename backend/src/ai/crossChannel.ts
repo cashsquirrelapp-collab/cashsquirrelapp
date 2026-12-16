@@ -91,6 +91,28 @@ export function lineSavedHistoryText(text: string, waiting: ChannelTurn['cards']
   repeated: { kind: 'expense' | 'job'; id: string; name: string }[] = []): string {
   return [lineHistoryText(text, waiting), ...saved.map(item => savedMark(item.title, item.name, item.ref)), ...repeated.map(repeatMark)].join('\n');
 }
+// A card cancelled by a tap is forgotten (owner, 2026-12-16: "อันไหนที่เรากดยกเลิกในการ์ดแล้วอ่ะจะไม่สามารถจำได้แล้ว ...
+// ไม่ต้องทำให้น้องจำ เดี๋ยวน้องมันจะไปสับสน"; after the ร้านครีมซี test เลขา went on about the cancelled cards). Its mark leaves
+// LINE's memory, and an answer left with no card or record at all goes, with the message that asked for it.
+const RECORD_MARK = /\[(?:การ์ดรอยืนยัน|บันทึกแล้ว|บันทึกไว้ก่อนแล้ว|ส่ง QR แล้ว):/;
+/** LINE's memory without the cancelled cards; null when none of them is in it. */
+export function withoutCancelledCards<T extends { role: 'user' | 'assistant'; text: string }>(history: T[], ids: string[]): T[] | null {
+  const safe = ids.filter(id => /^[\w-]{1,128}$/.test(id));
+  if (!safe.length) return null;
+  const mark = new RegExp(`\\n?\\[การ์ดรอยืนยัน: [^\\]]*?card_id=(?:${safe.join('|')})\\]`, 'g');
+  let changed = false;
+  const kept: T[] = [];
+  for (const entry of history) {
+    if (entry.role !== 'assistant' || !mark.test(entry.text)) { kept.push(entry); continue; }
+    mark.lastIndex = 0;
+    changed = true;
+    const text = entry.text.replace(mark, '').trim();
+    if (RECORD_MARK.test(text)) { kept.push({ ...entry, text }); continue; }
+    if (kept.at(-1)?.role === 'user') kept.pop();
+  }
+  return changed ? kept : null;
+}
+
 /** The turn shows a confirmation card (as a card, or as LINE's mark of one). */
 export function mentionsCard(turn: ChannelTurn | undefined): boolean {
   return Boolean(turn && turn.role === 'assistant' && ((turn.cards ?? []).some(card => card.kind === 'confirm') || CARD_MARK.test(turn.text)));

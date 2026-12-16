@@ -102,7 +102,10 @@ test('ยืนยันทั้งหมด confirms each card and the answer 
   assert.match(flat(failing), /ยังไม่สำเร็จ · กำหนดรับเงิน 22 พ.ย. 2569 → 27 พ.ย. 2569/);
 
   // ยกเลิกทั้งหมด on cards from words (not pictures) says nothing about pictures.
-  const cancelled = await lineGroupCommand(user, { action: 'cancel', groupId }, { cancel: async () => true, drop: async () => undefined });
+  const forgotten: string[][] = [];
+  const cancelled = await lineGroupCommand(user, { action: 'cancel', groupId }, { cancel: async () => true, drop: async () => undefined, forget: async (_user, ids) => { forgotten.push(ids); } });
+  // ...and เลขา forgets every card it cancelled (owner, 2026-12-16: "กดยกเลิกในการ์ดแล้ว ... จะไม่สามารถจำได้แล้ว").
+  assert.deepEqual(forgotten, [CARDS.map(card => (card as { id: string }).id)]);
   assert.match(flat(cancelled), /พิมพ์บอกเลขาใหม่ได้เลย/);
   assert.doesNotMatch(flat(cancelled), /รูปยังอยู่ในคลังเอกสาร/);
 
