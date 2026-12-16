@@ -48,6 +48,7 @@ import { decodeDueAction, handleDueAction, handleDuePartialText } from './lineDu
 import { handleDueDraftText } from './lineCollectionDraft.js';
 import { decodeDeliverAction, handleDeliverAction } from './lineDeliveryActions.js';
 import { handleDeliveryTimeText } from './lineDeliveryTime.js';
+import { lineCommissionTurn } from '../ai/lineCommission.js';
 import { decodeWht50Action, handleWht50Action } from './lineWht50Reminders.js';
 import { stagingOwnerAccount } from '../repositories/stagingOwner.js';
 import {
@@ -1283,6 +1284,7 @@ export interface LineAssistantDependencies {
   handleDueAction?: typeof handleDueAction;
   handleDeliverAction?: typeof handleDeliverAction;
   handleDeliveryTimeText?: (user: UserRow, text: string) => Promise<LineMessage | null>;
+  commissionTurn?: (user: UserRow, text: string) => Promise<{ messages: LineMessage[]; text: string } | null>;
   handleWht50Action?: typeof handleWht50Action;
   handleDuePartialText?: typeof handleDuePartialText;
   /** Whether a not-yet-launched area (document vault, 50 ทวิ) is open to this account in LINE; tests replace it. */
@@ -1753,6 +1755,20 @@ async function handleAssistantMessageInner(
       console.error('line-assistant: the slip answer failed');
       return { type: 'text', text: 'บันทึกไม่สำเร็จ ลองพิมพ์อีกครั้งนะครับ' };
     }
+  }
+  // A page admin's commission (owner, 2026-12-16, "ทำเลย เวอร์ชันง่ายสุด"): "ร้านเอ คอม 0.6%" keeps the rate, "ร้านเอ 48,500"
+  // adds the day's commission to one job per shop per month, "สรุปค่าคอม" answers the month (ai/lineCommission.ts). Before the
+  // record rules, which would read "ร้านเอ 48,500" as a new job. Rules only, no model.
+  try {
+    const commission = await (dependencies.commissionTurn ?? lineCommissionTurn)(user, trimmed);
+    if (commission) {
+      try { await saveChatHistory(user, trimmed.slice(0, 200), commission.text.slice(0, 1000)); }
+      catch { console.error('line-assistant: chat history not saved'); }
+      return commission.messages;
+    }
+  } catch {
+    console.error('line-assistant: the commission tally failed');
+    return { type: 'text', text: 'จดค่าคอมไม่สำเร็จ ลองส่งยอดอีกครั้งนะครับ' };
   }
   // "ส่งงาน … แล้ว" (owner, 2026-12-13: "หาชื่อที่ใกล้เคียงและปรับสถานะให้เลย"): the closest work not yet delivered is marked
   // delivered at once; several close names are asked with a tap each (ai/lineDelivered.ts). Rules only, no model.
