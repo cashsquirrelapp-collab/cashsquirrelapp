@@ -25,6 +25,7 @@ import { sheetsOpenFor } from './lineSheetCards.js';
 import { askJobs, certAskCard, certAskText, certHistoryText, certKeptCard, certsKeptCard, markHeldCert, settleCerts, type CertDeps } from './lineCerts.js';
 import type { CertJob } from '../ai/wht50Match.js';
 import { slipRows, type SlipPart } from './lineSlipSet.js';
+import { isBillLimitText } from '../ai/fileReads.js';
 
 type AttachKind = 'wht50' | 'contract' | 'expense' | 'other';
 /** The clean-up link a held file keeps for itself (lineFileLinks.ts finds proposals by `p_` + an id of this shape). */
@@ -290,6 +291,8 @@ export interface LineFileDeps {
   markCert?: typeof markHeldCert;
   /** Saves the cards made from slips at once (ai/lineSlipSave.ts). */
   saveSlips?: (userId: string, cards: AssistantCard[], fileId?: string) => Promise<{ saved: SavedSlip[]; rest: AssistantCard[]; repeats?: Extract<AssistantCard, { kind: 'confirm' }>[]; after?: () => Promise<void> }>;
+  /** Once per key (the month's limit said once for pictures sent together). */
+  once?: (key: string) => Promise<boolean>;
 }
 
 /** A quote token LINE gave this message (an opaque string; anything odd is left out rather than refused by LINE). */
@@ -348,6 +351,21 @@ async function answerLineFile(access: FileAccess, event: LineFileEvent, token: s
     const answer = deps.answer ?? (async (user, text, history, files) => (await import('../ai/lineBridge.js')).lineAssistantAnswer(user, text, history, {}, files, { slipFast: true, limited: true }));
     const answered = await answer(access.user, LINE_FILE_REQUEST, lineMemoryTurns(access.user.notif_settings), [file]);
     if (!answered) return [keep];
+    // Past the month's bills with several pictures sent together (owner, 2026-12-17: thirty slips on Free still read ten, the
+    // rule as it was): the limit and the plans are said once, by the first picture past it; the others are not kept and say
+    // nothing, instead of the same answer twenty times.
+    if (event.imageSet?.id && isBillLimitText(answered.reply?.text ?? answered.text) && !answered.proposalIds?.length) {
+      const key = `bills-over:${access.user.user_id}:${groupIdFor(event.imageSet.id)}`;
+      const first = await (deps.once ?? (async (claimKey: string) => {
+        const won = await claimOnce(claimKey);
+        if (won) await finishClaim(claimKey).catch(() => undefined);
+        return won;
+      }))(key).catch(() => true);
+      if (!first) {
+        await (deps.dropFile ?? ((userId: string, id: string) => deleteVaultFile({ kind: 'user', id: userId }, id)))(access.user.user_id, saved.id).catch(() => console.error('line-vault: a picture past the limit stayed in the vault'));
+        return [];
+      }
+    }
     // Not a slip nor anything about money (owner, 2026-12-05: "ถ้าสมมุติไม่ใช่สลิปเราก็จะไม่บันทึก"): said so, and the copy kept a
     // moment ago leaves คลังเอกสาร again.
     if (answered.notMoney) {

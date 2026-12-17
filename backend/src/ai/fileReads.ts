@@ -40,6 +40,9 @@ export function billsLeftLine(tier: PlanTier, usedAfter: number): string | null 
   return left === 0 ? `เดือนนี้ส่งบิลหรือสลิปให้เลขาอ่านครบ ${limit} ใบแล้ว` : `เดือนนี้เหลืออีก ${left} ใบ`;
 }
 
+/** Whether an answer is the month's bill limit (fileReadsRefusal's words), for LINE to say it once per set of pictures. */
+export const isBillLimitText = (text: string) => /^เดือนนี้ส่งบิล(?:หรือ|และ)สลิปให้เลขาอ่าน(?:ครบ|ได้อีก|เยอะเป็นพิเศษ)/.test(text.trim());
+
 /** Why this turn's files cannot be read (in the customer's words), or null when they fit the month. */
 export function fileReadsRefusal(tier: PlanTier, used: FileReads, add: { bills: number; excel: number }, withPdf = false): string | null {
   const limits = PLAN_LIMITS[tier];

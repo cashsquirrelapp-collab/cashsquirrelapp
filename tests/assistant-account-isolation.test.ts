@@ -180,6 +180,20 @@ beforeEach(() => {
       assert.ok(owners.includes(owner!), 'given tokens must be read with an authenticated owner filter');
       return json({ grants: null });
     }
+    // Files read this month, counted one run at a time (2026-12-17): the owner's own count, under a lease on the owner's key.
+    if (url.pathname.endsWith('/cashflow_private_state') && url.searchParams.get('select') === 'reads:data->fileReads') {
+      assert.ok(owners.includes(owner!), 'the month\'s count must be read with an authenticated owner filter');
+      return json({ reads: null });
+    }
+    if (url.pathname.endsWith('/rpc/cashflow_claim_webhook')) {
+      const sent = JSON.parse(String(init?.body ?? '{}')) as { p_key?: string };
+      assert.match(sent.p_key ?? '', /^file-reads:[0-9a-f-]{36}$/);
+      return json('claimed');
+    }
+    if (url.pathname.endsWith('/cashflow_webhook_events') && (init?.method ?? 'GET') === 'DELETE') {
+      assert.match(url.searchParams.get('key') ?? '', /^eq\.file-reads:/);
+      return json(null);
+    }
     // The owner's button (2026-11-12): one app-wide switch, read as that value only, never any account's own data.
     if (url.pathname.endsWith('/cashflow_private_state') && url.searchParams.get('select') === 'value:data->aiSmartForLight') {
       assert.equal(url.searchParams.get('data->aiSmartForLight'), 'not.is.null');

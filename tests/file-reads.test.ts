@@ -130,3 +130,47 @@ test('in the chat: a long PDF is refused with Plus and Pro offered and nothing c
   assert.match(over.text, /ได้อีก 2 ใบ แต่ส่งมา 4 ใบ \(PDF นับหน้าละ 1 ใบ\)/);
   assert.equal(saves.length, 0);
 });
+
+test('thirty slips sent at the same moment on Free: ten are read, twenty get the limit, the count ends at ten', async () => {
+  // Owner, 2026-12-17: "ลูกค้าที่ส่ง 30 ใบก็สามารถบันทึกได้แค่ 10 ใบเหมือนเดิม กฎเดิม". Pictures sent together run at the same
+  // moment; each used to read the count first and write it after, so many more than ten got through.
+  const { handleMessage } = await import('../backend/src/ai/service.ts');
+  const { aiConfig } = await import('../backend/src/ai/config.ts');
+  const month = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 7);
+  let stored = { month, bills: 0, excel: 0 };
+  let queue: Promise<unknown> = Promise.resolve();
+  const db = {
+    async loadAccount() { return { user: { user_id: 'u1', statuses: [], goals: [], expenses: [], jobs: [], settings: {}, notif_settings: { fileReads: { month, bills: 0, excel: 0 } } } as any, versions: {} }; },
+    async reserve() { return { ok: true, usedTokens: 0, usedRequests: 1 } as const; },
+    async settle() {}, async usage() { return { tokens: 0, requests: 0 }; },
+    async saveProposal() {}, async claimProposal() { return null; }, async finishProposal() {}, async cancelProposal() { return false; },
+    async applyChanges() { return true; }, async memories() { return []; }, async remember() {},
+    async saveFileReads() { throw new Error('the count is changed one run at a time, never written from an old reading'); },
+    // One run at a time, as the database lease does.
+    changeFileReads(_: string, change: (current: typeof stored) => typeof stored | null) {
+      const run = queue.then(async () => { await new Promise(resolve => setTimeout(resolve, 1)); const current = stored; const next = change(current); if (next) stored = next; return current; });
+      queue = run.catch(() => undefined);
+      return run;
+    },
+  } as any;
+  const config = aiConfig({ AI_ENABLED: 'true', GEMINI_API_KEY: 'k', ANTHROPIC_API_KEY: 'k' });
+  const picture = { name: 'slip.jpg', mimeType: 'image/jpeg' as const, data: 'AAAA' };
+  // The read itself is not the point: a model that answers nothing.
+  const quiet = (async () => new Response('{}', { status: 503 })) as unknown as typeof fetch;
+  const answers = await Promise.allSettled(Array.from({ length: 30 }, () => handleMessage(db, { config, fetchImpl: quiet }, 'u1', { plan: 'trial', free: true }, { text: 'สลิป', attachments: [picture] })));
+  const limited = answers.filter(answer => answer.status === 'fulfilled' && /ครบ 10 ใบแล้ว/.test(answer.value.text)).length;
+  assert.equal(limited, 20, 'twenty past the limit');
+  // The ten that were read failed on our side here (no model), so each gave its own bill back: none of the twenty did.
+  assert.equal(stored.bills, 0);
+});
+
+test('LINE: past the limit with pictures sent together, the limit is said once; the rest stay quiet and are not kept', async () => {
+  const { isBillLimitText } = await import('../backend/src/ai/fileReads.ts');
+  assert.ok(isBillLimitText('เดือนนี้ส่งบิลหรือสลิปให้เลขาอ่านครบ 10 ใบแล้ว อัปเกรดเป็น Plus'));
+  assert.ok(isBillLimitText('เดือนนี้ส่งบิลหรือสลิปให้เลขาอ่านได้อีก 2 ใบ แต่ส่งมา 5 ไฟล์'));
+  assert.ok(isBillLimitText('เดือนนี้ส่งบิลและสลิปให้เลขาอ่านเยอะเป็นพิเศษ ระบบพักการอ่านไฟล์ไว้ก่อน'));
+  assert.ok(!isBillLimitText('บันทึกให้แล้วครับ'));
+  const fs = await import('node:fs');
+  const source = fs.readFileSync(new URL('../backend/src/services/lineVaultChat.ts', import.meta.url), 'utf8');
+  assert.match(source, /bills-over:\$\{access\.user\.user_id\}:\$\{groupIdFor\(event\.imageSet\.id\)\}/);
+});

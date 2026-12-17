@@ -41,7 +41,11 @@ export const sheetLockKey = (userId: string) => `sheet-write:${userId}`;
  * When the lock itself cannot be reached (the database), the work runs anyway, as it did before the lock.
  */
 export async function withSheetLock<T, B>(userId: string, work: () => Promise<T>, busy: B, deps: LockDeps = realDeps, waitMs = SHEET_LOCK_WAIT_MS): Promise<T | B> {
-  const key = sheetLockKey(userId);
+  return withLease(sheetLockKey(userId), work, busy, deps, waitMs);
+}
+
+/** `work` with `key` to itself (the same lease as the sheet's); `busy` when another held it the whole wait. */
+export async function withLease<T, B>(key: string, work: () => Promise<T>, busy: B, deps: LockDeps = realDeps, waitMs = SHEET_LOCK_WAIT_MS): Promise<T | B> {
   const until = deps.now() + waitMs;
   try {
     for (let pause = 250; ; pause = Math.min(pause * 1.5, 1500)) {
@@ -49,7 +53,7 @@ export async function withSheetLock<T, B>(userId: string, work: () => Promise<T>
       if (answer === 'claimed') break;
       // A key left "done" (this module never marks it so) would answer "done" for ever: cleared, then claimed again.
       if (answer === 'done') { await deps.clear(key); continue; }
-      if (deps.now() + pause > until) { console.error('sheet-lock: another write held the sheet; this record waits for the app'); return busy; }
+      if (deps.now() + pause > until) { console.error('sheet-lock: another run held the lease the whole wait', { key: key.split(':')[0] }); return busy; }
       await deps.sleep(pause);
     }
   } catch {

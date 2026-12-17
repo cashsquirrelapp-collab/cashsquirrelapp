@@ -87,6 +87,10 @@ export interface AssistantDb {
   saveEntryBatch?(userId: string, batch: EntryBatch | null): Promise<void>;
   /** This month's files read by เลขา (fileReads.ts), kept in the account's private state. */
   saveFileReads?(userId: string, reads: FileReads): Promise<void>;
+  /** The month's count changed by one run at a time, from the count stored now (owner, 2026-12-17: thirty slips sent at once
+   *  still read ten on Free): `change` gets the fresh count and returns the new one, or null to leave it. Returns the
+   *  fresh count, or null when the count could not be reached. */
+  changeFileReads?(userId: string, change: (current: FileReads) => FileReads | null): Promise<FileReads | null>;
   /** บันทึกลงชีตของคุณ: writes a confirmed job or expense into the account's connected sheet (null: no sheet ready or
    *  the feature is off). Never throws for a sheet problem; the app's save stands either way. */
   writeSheet?(userId: string, proposalId: string, kind: 'job' | 'expense', record: Record<string, unknown>): Promise<SheetWriteResult | null>;
@@ -431,6 +435,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   // This turn's files as counted (fileReads.ts): the count before, to give back if the read breaks, and the bills after.
   let fileTier: PlanTier | null = null;
   let readsBefore: FileReads | null = null;
+  let giveBack: () => Promise<void> = async () => undefined;
   let billsAfter: number | null = null;
   let notMoney = false;
   // One file in LINE that is a ใบ 50 ทวิ, read by เลขา because the account has no job yet: LINE keeps it as a certificate.
@@ -469,12 +474,32 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     const { longestPdf, ...adding } = countTurnFiles(files);
     const reads = fileReadsOf(user.notif_settings, deps.now ?? new Date());
     fileTier = tierOfPlanInfo(asPlan(value));
-    const filesRefused = files.length ? pdfPagesRefusal(fileTier, longestPdf) ?? fileReadsRefusal(fileTier, reads, adding, Boolean(longestPdf)) : null;
-    if (files.length && !filesRefused) {
-      const counted = { ...reads, bills: reads.bills + adding.bills, excel: reads.excel + adding.excel };
+    const tierNow = fileTier;
+    const refusalOf = (current: FileReads) => pdfPagesRefusal(tierNow, longestPdf) ?? fileReadsRefusal(tierNow, current, adding, Boolean(longestPdf));
+    const countedOf = (current: FileReads) => ({ ...current, bills: current.bills + adding.bills, excel: current.excel + adding.excel });
+    let filesRefused = files.length ? refusalOf(reads) : null;
+    if (files.length && !filesRefused && db.changeFileReads) {
+      // Pictures sent together in LINE each run at the same moment: the count is checked and raised by one run at a time,
+      // from the count stored now, so the month's limit holds however many arrive at once.
+      let refusedNow: string | null = null;
+      const fresh = await db.changeFileReads(userId, current => { refusedNow = refusalOf(current); return refusedNow ? null : countedOf(current); })
+        .catch(() => null);
+      if (refusedNow) filesRefused = refusedNow;
+      else if (fresh) { readsBefore = fresh; if (adding.bills) billsAfter = countedOf(fresh).bills; }
+      else console.error('ai: file reads not counted');
+    } else if (files.length && !filesRefused) {
+      const counted = countedOf(reads);
       await db.saveFileReads?.(userId, counted).then(() => { readsBefore = reads; if (adding.bills) billsAfter = counted.bills; },
         () => console.error('ai: file reads not counted'));
     }
+    // What this run added, taken off again (a read that broke, or pictures with nothing about money): only this run's own.
+    giveBack = async () => {
+      if (!readsBefore) return;
+      const before = readsBefore;
+      readsBefore = null;
+      if (db.changeFileReads) await db.changeFileReads(userId, current => ({ ...current, bills: Math.max(0, current.bills - adding.bills), excel: Math.max(0, current.excel - adding.excel) }));
+      else await db.saveFileReads?.(userId, before);
+    };
     let slipTry: { reply: AssistantReply | null; costUsd: number } | null = null;
     let slipWarningsOne: string[] = [];
     if (slipReady && !filesRefused) {
@@ -488,7 +513,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
       const strays = slipReads.filter(read => read?.notMoney).length;
       notMoney = strays > 0 && strays === slipReads.length;
       // Pictures with nothing about money are not counted against the month's bills (owner, 2026-12-05).
-      if (notMoney && readsBefore) { await db.saveFileReads?.(userId, readsBefore).catch(() => undefined); readsBefore = null; billsAfter = null; }
+      if (notMoney && readsBefore) { await giveBack().catch(() => undefined); billsAfter = null; }
       const papers = done?.filter((_, at) => !slipReads[at]?.notMoney) ?? [];
       // Money-in slips asked about (which job, or what the income is): the typed answer is saved by code, one slip at a time.
       const asks = done ? slipReads.flatMap(read => (read?.pending ? [read.pending] : [])) : [];
@@ -741,7 +766,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     if (failed) failed = withProblem(failed, stuckProblem(input.text, turnFiles(input).length, failed.error));
     await db.settle({ userId, requestId, tokens: 0, costUsd: failed?.cost?.actual_usd ?? 0, model: null, route: null, promptVersion: null, release: true }).catch(() => undefined);
     // A read that broke on our side gives its bills and files back (owner, 2026-12-04): the month's count goes back to before.
-    if (readsBefore) await db.saveFileReads?.(userId, readsBefore).catch(() => console.error('ai: file reads not given back'));
+    if (readsBefore) await giveBack().catch(() => console.error('ai: file reads not given back'));
     // Which route the failed request had, and how it failed (no user words); best effort like the release above.
     if (failed) await db.saveRouting?.(userId, requestId, failed).catch(() => undefined);
     // Out of credit or over quota: the owner hears at once, and the user is told plainly that it is paused (no tokens).

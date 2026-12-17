@@ -3,6 +3,7 @@ import { OTHER_INCOME_TYPE } from '../../../shared/jobTypes.js';
 import { deleteSheetRows, writeEditedRecordToSheet, writeRecordToSheet } from '../services/sheetWrite.js';
 import { isPhaseOneFeatureAvailable } from '../../../shared/featureAvailability.js';
 import { FILE_READS_KEY, fileReadsOf, type FileReads } from './fileReads.js';
+import { withLease } from '../services/sheetLock.js';
 import { inFreeTrial } from '../../../shared/trial.js';
 import { isTesterPublicId, TESTER_BUCKET, TESTER_TOKENS } from './testers.js';
 import { signupTokens } from './signupTokens.js';
@@ -166,6 +167,18 @@ export const supabaseAssistantDb: AssistantDb = {
   listVaultFiles: userId => listVaultFiles({ kind: 'user', id: userId }),
   smartForLight: async () => (await loadSmartSwitch()).on,
   saveFileReads: async (userId, reads) => { await patchPrivate(userId, { [FILE_READS_KEY]: reads }); },
+  // One run at a time per account (sheetLock.ts's lease, a few seconds at most), reading the count stored now.
+  changeFileReads: async (userId, change) => {
+    const outcome = await withLease(`file-reads:${userId}`, async () => {
+      const { data, error } = await getSupabaseAdmin().from('cashflow_private_state').select('reads:data->fileReads').eq('user_id', userId).maybeSingle();
+      if (error) throw error;
+      const current = fileReadsOf({ [FILE_READS_KEY]: (data as { reads?: unknown } | null)?.reads }, new Date());
+      const next = change(current);
+      if (next) await patchPrivate(userId, { [FILE_READS_KEY]: next });
+      return current;
+    }, null, undefined, 15_000);
+    return outcome;
+  },
   saveTalk: async (userId, patch) => { await patchPrivate(userId, patch); },
   saveEntryBatch: async (userId, batch) => {
     await (batch ? patchPrivate(userId, { [ENTRY_BATCH_KEY]: batch }) : patchPrivate(userId, {}, [ENTRY_BATCH_KEY]));
