@@ -196,11 +196,13 @@ test('check first (owner, 2026-11-04): even "บันทึกให้หน�
   // The turn ends with its card (2026-10-28): the standard line, as the model wrote no say line.
   assert.equal(plain.text, 'เตรียมการ์ดให้ตรวจแล้วครับ ยังไม่ได้บันทึก ตรวจรายละเอียดแล้วกดยืนยันได้เลย');
 
-  // LINE keeps its buttons.
+  // LINE saves a new job at once (owner, 2026-12-17: "ให้กระรอกจดและตั้งเตือนให้ทันที"), through the same confirm as a tap.
   const line = memoryDb([], {});
-  await handleMessage(line.db, { config: config(), fetchImpl: fakeModels([[job('ตัดคลิป', 2000)], 'เตรียมการ์ดไว้แล้วครับ']), now: new Date(now) },
-    A, 'pro', { text: 'บันทึกให้หน่อย งานตัดคลิป 2,000 ลูกค้าตัวอย่าง', history: [], channel: 'line' });
-  assert.equal(line.writes.length, 0);
+  const lineReply = await handleMessage(line.db, { config: config(), fetchImpl: fakeModels([[job('ตัดคลิป', 2000)], 'เตรียมการ์ดไว้แล้วครับ']), now: new Date(now) },
+    A, 'pro', { text: 'เพิ่มงานตัดคลิปให้ลูกค้าตัวอย่าง ราคาสองพันบาท', history: [], channel: 'line' });
+  assert.equal(line.writes.length, 1);
+  assert.equal((lineReply.cards[0] as { status?: string }).status, 'applied');
+  assert.match(lineReply.text, /^บันทึกให้แล้วครับ/);
 });
 
 test('a confirmed job opens its form; a deleted one opens the jobs page', async () => {

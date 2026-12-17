@@ -72,3 +72,32 @@ test('LINE: two saved at once sit side by side; a card that still waits keeps it
   assert.deepEqual(answer.proposalIds, [(waiting as { id: string }).id]);
   assert.ok(!all.includes('ยืนยันทั้งหมด'), 'one card left: no confirm-all');
 });
+
+test('LINE: a new job is saved at once, paid or not; the app keeps the card for an unpaid one', async () => {
+  // Owner, 2026-12-17: "ลองพิมพ์งานที่รับมาสักงาน เช่น ตัดต่อคลิป 2,000 ส่งศุกร์ แล้วให้กระรอกจดและตั้งเตือนให้ทันที".
+  const { savesAtOnce, moneySavedText } = await import('../backend/src/ai/autoSave');
+  assert.equal(savesAtOnce('add_job', { received: 0, type: 'ตัดต่อ' }, 'line'), true);
+  assert.equal(savesAtOnce('add_job', { received: 0, type: 'ตัดต่อ' }, 'app'), false);
+  assert.equal(savesAtOnce('add_expense', {}, 'app'), true);
+  assert.equal(savesAtOnce('edit_job', { received: 0 }, 'line'), false);
+  assert.equal(moneySavedText(1, 0, 1), 'บันทึกงานและตั้งเตือนวันส่งงานใน LINE ให้แล้วครับ ถ้าต้องแก้ไข กดที่การ์ดได้เลย');
+  assert.match(moneySavedText(2, 0, 2), /บันทึกให้แล้ว 2 รายการครับ ตั้งเตือนวันส่งงานใน LINE ให้แล้ว 2 งาน/);
+});
+
+test('LINE: a job saved at once shows เพิ่มงานแล้ว with where it stands, then its reminder capsule with แก้ไขเวลา', async () => {
+  const { lineAssistantAnswer } = await import('../backend/src/ai/lineBridge');
+  const job = { kind: 'confirm', id: 'p_00000003-0000-4000-8000-000000000000', title: 'เพิ่มงานใหม่ 1 งาน',
+    changes: [{ label: 'งาน', value: 'ตัดต่อคลิป' }, { label: 'ลูกค้า', value: 'ไม่ระบุ' }, { label: 'มูลค่า', value: '฿2,000' }, { label: 'สถานะงาน', value: 'กำลังทำ · จะส่ง 18 ธ.ค. 2569' },
+      { label: 'การชำระ', value: 'ยังไม่จ่าย' }, { label: 'เตือนส่งงานใน LINE', value: '18 ธ.ค. 2569 09:00 (ตั้งให้อัตโนมัติ)' }],
+    status: 'applied', path: '/jobs?job=j-1', saved: { kind: 'add_job', name: 'ตัดต่อคลิป', ref: 'job_id=j-1' },
+    appointment: { id: 'j-1', jobId: 'j-1', title: 'ตัดต่อคลิป', date: '2026-12-18', start: '09:00', remindAt: '2026-12-18', remindTime: '09:00', about: 'ส่งงาน' } } as AssistantCard;
+  const answer = (await lineAssistantAnswer({ user_id: 'u1' } as UserRow, 'ตัดต่อคลิป 2,000 ส่งศุกร์', [],
+    deps([job], 'บันทึกงานและตั้งเตือนวันส่งงานใน LINE ให้แล้วครับ ถ้าต้องแก้ไข กดที่การ์ดได้เลย')))!;
+  const all = JSON.stringify(answer.messages);
+  assert.equal(answer.messages.length, 3, 'the words, the done slip, the capsule');
+  assert.match(JSON.stringify(answer.messages[1]), /เพิ่มงานแล้ว/);
+  assert.match(JSON.stringify(answer.messages[1]), /กำลังทำ · จะส่ง 18 ธ.ค. 2569/);
+  assert.match(JSON.stringify(answer.messages[2]), /แก้ไขเวลา/);
+  assert.ok(!all.includes('ai:confirm:'), 'nothing to confirm');
+  assert.equal(answer.proposalIds, undefined);
+});

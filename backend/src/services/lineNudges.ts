@@ -11,7 +11,7 @@ import { USE_LABELS, USE_TYPES } from './lineTry.js';
 
 // เลขาเสนอตอนที่ใช่ (owner, 2026-11-13: "ทำขั้นต่อไปเลย"; unlike the competitor's checklist): after a record is saved in
 // LINE, at most one thing a day — the next welcome question nobody answered yet (one tap, skippable), or, once five
-// records are in, the offer to put them in the person's own sheet. Only for accounts made in LINE (they skipped the
+// records are in, the offer to put them in the person's own sheet. Neither in the account's first two days (SETTLE_MS). Only for accounts made in LINE (they skipped the
 // web's questions); nothing is asked twice, and ข้าม / ไว้ก่อน are kept.
 
 export type AskKey = 'use' | 'work' | 'occupation' | 'goal' | 'records';
@@ -25,6 +25,9 @@ export const ASK_POSTBACK = /^ask:(use|work|occupation|goal|records):([a-z_]{2,2
 export const SHEET_LATER = 'nudge:sheet:later';
 const DAY = 86_400_000;
 const GAP_MS = 20 * 3_600_000;
+// The sheet and the kind of work wait until the account has been used for a couple of days (owner, 2026-12-17: "เรื่อง Google
+// Sheet และถามว่ารับงานประเภทไหน ให้ย้ายไปถามหลังผู้ใช้ใช้งานไปแล้ว 2-3 วัน"): nothing is asked in the first two days.
+export const SETTLE_MS = 2 * DAY;
 const SHEET_RECORDS = 5;
 
 // Quick-reply labels are at most 20 characters in LINE: short words for the same stable ids.
@@ -106,6 +109,8 @@ export interface NudgeDeps {
   canConnectSheets?(userId: string): Promise<boolean>;
   hasSheet(userId: string): Promise<boolean>;
   records(userId: string): Promise<number>;
+  /** When the account was made (ISO); null when it cannot be read, and then nothing is asked. */
+  joinedAt?(userId: string): Promise<string | null>;
   now(): Date;
 }
 
@@ -124,6 +129,10 @@ export async function prepareNudge(lineUserId: string, deps: NudgeDeps = nudgeDe
     const [{ record, nudges }, sheetsOpen] = await Promise.all([deps.state(userId), options.questionsOnly ? false : deps.sheetsOpen(userId)]);
     const now = deps.now().getTime();
     if (nudges.at && now - Date.parse(nudges.at) < GAP_MS) return none;
+    if (deps.joinedAt) {
+      const joined = Date.parse(await deps.joinedAt(userId).catch(() => null) ?? '');
+      if (!Number.isFinite(joined) || now - joined < SETTLE_MS) return none;
+    }
     const sheetDue = !options.questionsOnly && sheetsOpen && (!nudges.sheetLaterAt || now - Date.parse(nudges.sheetLaterAt) > 14 * DAY)
       && (!nudges.sheetOfferedAt || now - Date.parse(nudges.sheetOfferedAt) > 3 * DAY) && (!deps.canConnectSheets || await deps.canConnectSheets(userId).catch(() => false)) && !(await deps.hasSheet(userId));
     const key = nextQuestion(record, nudges);
@@ -252,6 +261,11 @@ export const nudgeDeps: NudgeDeps = {
     return PLAN_LIMITS[await linePlanTier(userId)].sheets;
   },
   async hasSheet(userId) { return Boolean((await loadGoogle(userId).catch(() => null))?.file); },
+  async joinedAt(userId) {
+    const { data, error } = await getSupabaseAdmin().auth.admin.getUserById(userId);
+    if (error) throw error;
+    return data.user?.created_at ?? null;
+  },
   async records(userId) {
     const db = getSupabaseAdmin();
     const [jobs, expenses] = await Promise.all([

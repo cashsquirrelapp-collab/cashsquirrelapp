@@ -4,8 +4,8 @@ import { buildStartSteps, handleStartTap, oldAnswer, startSteps, startStepsAfter
 import { nextQuestion, type NudgeState } from '../backend/src/services/lineNudges.js';
 import { lineEventCommand } from '../backend/src/handlers/line-webhook.js';
 
-// เริ่มใช้งาน 4 ขั้น (owner, 2026-12-04: "ตัดออกเลย ย้ายไปการ์ด 4 ขั้น ใช้แบบสั้น"): where old records are kept is no longer a
-// question nobody acts on; step 2 offers to bring them in, and every answer leads somewhere.
+// เริ่มใช้งาน (owner, 2026-12-04: the start card; 2026-12-17: the old-records step taken out, "ตัดคำถามเรื่องมีข้อมูลอยู่แล้วไหม
+// ...ออกจากตอนสมัคร"): three steps, all typed or sent in the chat. A tap on an old card's step-2 buttons still answers.
 
 process.env.APP_URL = 'https://cards.example.com';
 const LIFF = '1234567890-abcdefgh';
@@ -13,36 +13,33 @@ const fresh: StartState = { old: null, records: 0, slips: 0 };
 const json = (value: unknown) => JSON.stringify(value);
 const footer = (card: any) => (card.contents.footer?.contents ?? []) as any[];
 
-test('a new account: 1 of 4 done, and step 2 offers Excel, Google Sheets or a fresh start', () => {
+test('a new account: 1 of 3 done, the next step is a first job typed in the chat, nothing about old records or a sheet', () => {
   const card = buildStartSteps(fresh, LIFF) as any;
-  assert.match(card.altText, /ทำแล้ว 1 จาก 4 ขั้น/);
-  assert.deepEqual(footer(card).map(button => button.action.data), ['start:old:excel', 'start:old:sheets', 'start:old:none']);
-  for (const button of footer(card)) assert.ok(button.action.label.length <= 20, button.action.label);
+  assert.match(card.altText, /ทำแล้ว 1 จาก 3 ขั้น/);
+  assert.match(json(card), /เริ่มใช้งาน 3 ขั้น/);
+  // Step 2 is typed in the chat: no button, the job example to type.
+  assert.equal(card.contents.footer, undefined);
+  assert.match(json(card), /ลองพิมพ์งานแรกในแชทนี้/);
+  assert.match(json(card), /“ตัดต่อคลิป 2,000 ส่งศุกร์”/);
+  assert.doesNotMatch(json(card), /ข้อมูลเก่า|Google Sheets|start:old/);
   assert.ok(!/\p{Extended_Pictographic}/u.test(json(card).replace('✓', '')));
 });
 
 test('steps tick themselves from the records: the next step brings its own button', () => {
-  const record = buildStartSteps({ old: 'none', records: 0, slips: 0 }, LIFF) as any;
-  assert.match(record.altText, /ทำแล้ว 2 จาก 4/);
-  // Step 3 is typed in the chat (owner, 2026-12-10): no button, no form to open, an example to type.
-  assert.equal(record.contents.footer, undefined);
-  assert.ok(!json(record).includes('form=job'));
-  assert.match(json(record), /ลองพิมพ์รายการแรกในแชทนี้/);
-  assert.match(json(record), /พิมพ์อะไรก็ได้ เช่น “งานตัดต่อ 3000” หรือ “ค่ากาแฟ 60”/);
-  assert.match((oldAnswer('none', 'free', () => ({ type: 'text', text: '' }) as any)[0] as any).text, /พิมพ์รายการแรกในแชทนี้ได้เลย/);
-  const slip = buildStartSteps({ old: 'excel', records: 3, slips: 0 }, LIFF) as any;
+  const slip = buildStartSteps({ old: null, records: 3, slips: 0 }, LIFF) as any;
+  assert.match(slip.altText, /ทำแล้ว 2 จาก 3/);
   assert.ok(decodeURIComponent(footer(slip)[0].action.uri).includes('/assistant?attach=slips'));
-  const all = buildStartSteps({ old: 'sheets', records: 3, slips: 1 }, LIFF) as any;
-  assert.match(all.altText, /ครบ 4 ขั้นแล้ว/);
-  assert.deepEqual(startSteps({ old: 'sheets', records: 3, slips: 1 }).map(step => step.done), [true, true, true, true]);
+  const all = buildStartSteps({ old: null, records: 3, slips: 1 }, LIFF) as any;
+  assert.match(all.altText, /ครบ 3 ขั้นแล้ว/);
+  assert.deepEqual(startSteps({ old: null, records: 3, slips: 1 }).map(step => step.done), [true, true, true]);
+  assert.deepEqual(startSteps(fresh).map(step => step.id), ['linked', 'record', 'slip']);
 });
 
-test('Google Sheets: every plan gets the connect card, Free included (owner, 2026-12-04)', () => {
+test('an old card\'s step-2 buttons still answer: a file, Google Sheets on every plan, or a fresh start', () => {
   const connect = () => ({ type: 'text', text: 'CONNECT' }) as any;
   for (const tier of ['pro', 'plus', 'free'] as const) assert.equal((oldAnswer('sheets', tier, connect)[0] as any).text, 'CONNECT');
   assert.match((oldAnswer('excel', 'free', connect)[0] as any).text, /โปรแกรมไหนก็ได้ครับ Export/);
-  // Any program's file, not Excel alone (owner, 2026-12-04).
-  assert.equal(footer(buildStartSteps(fresh, LIFF) as any)[0].action.label, 'มีไฟล์ข้อมูลเดิม');
+  assert.match((oldAnswer('none', 'free', connect)[0] as any).text, /พิมพ์รายการแรกในแชทนี้ได้เลย/);
 });
 
 function deps(over: Partial<StartDeps> & { start?: StartState } = {}) {
@@ -60,12 +57,12 @@ function deps(over: Partial<StartDeps> & { start?: StartState } = {}) {
   return { value, saved, marked };
 }
 
-test('a step-2 tap is kept, answered, and the card comes back with the step ticked', async () => {
+test('an old step-2 tap is kept, answered, and the card comes back', async () => {
   const d = deps();
   const answer = await handleStartTap('U1', 'start:old:none', d.value) as any[];
   assert.deepEqual(d.saved, ['none']);
   assert.equal(answer.length, 2);
-  assert.match(answer[1].altText, /ทำแล้ว 2 จาก 4/);
+  assert.match(answer[1].altText, /ทำแล้ว 1 จาก 3/);
   assert.equal(await handleStartTap('U1', 'start:old:../../x', d.value), null);
   assert.equal(await handleStartTap('U1', 'start:old:excel', deps({ userOf: async () => null }).value), null);
   // The postback reaches the handler; anything else shaped like it does not.
@@ -77,7 +74,7 @@ test('a step-2 tap is kept, answered, and the card comes back with the step tick
 test('after the first record the card comes once; later saves and failed reads send nothing', async () => {
   const first = deps({ start: { old: null, records: 1, slips: 0 } });
   const card = await startStepsAfterFirst('U1', first.value) as any;
-  assert.match(card.altText, /ทำแล้ว 2 จาก 4/);
+  assert.match(card.altText, /ทำแล้ว 2 จาก 3/);
   assert.deepEqual(first.marked, ['user-1']);
   assert.equal(await startStepsAfterFirst('U1', deps({ start: { old: null, records: 2, slips: 0, firstShown: true } }).value), null);
   assert.equal(await startStepsAfterFirst('U1', deps({ start: fresh }).value), null);

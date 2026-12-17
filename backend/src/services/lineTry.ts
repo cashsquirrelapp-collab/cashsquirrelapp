@@ -82,18 +82,19 @@ export function greetingHeader(title: string, subtitle: string, pose = 'review')
 /** The line telling a newcomer an existing sheet or Excel file can be used (shown where the Sheets features are). */
 export const SHEETS_TILE = () => greetingTile('document', 'มีชีตหรือ Excel อยู่แล้ว?', 'เชื่อม Google Sheets หรือส่งไฟล์ Excel มาได้ ไม่ต้องย้ายข้อมูล');
 
+// The first thing a new account is asked to try (owner, 2026-12-17): one job they took, typed as they would say it.
+export const FIRST_JOB_EXAMPLE = 'ตัดต่อคลิป 2,000 ส่งศุกร์';
+
 /**
- * Right after signing up in LINE: the record they tried, now saved, and one line on what to do next, with buttons for
- * the two things people do first. Replaces the long welcome card in this flow (clean, one card at most).
+ * Right after signing up in LINE (owner, 2026-12-17: name only, then straight into the chat): the record they tried, if
+ * any, now saved, and one message inviting them to type a job they took. เลขา saves it and sets its delivery-day reminder
+ * at once (ai/autoSave.ts LINE_JOB_AT_ONCE). Nothing about old records or a sheet here: those come after a few days of use
+ * (lineNudges.ts).
  */
 export function buildTryWelcomeBack(first: TryDraft | null, name: string | null): LineMessage[] {
-  const quickReply = { items: [
-    { type: 'action' as const, action: { type: 'message' as const, label: 'สรุปเดือนนี้', text: 'สรุปเดือนนี้' } },
-    { type: 'action' as const, action: { type: 'cameraRoll' as const, label: 'ส่งรูปสลิป' } },
-    { type: 'action' as const, action: { type: 'message' as const, label: 'เชื่อมชีต', text: 'เชื่อมชีต' } },
-  ] };
-  const text = `${first ? 'เรียบร้อยครับ ✓' : `ยินดีต้อนรับครับ${name ? ` คุณ${name}` : ''}`} พิมพ์มาได้เรื่อย ๆ เช่น ค่ากาแฟ 60 หรือส่งรูปสลิปก็ได้`;
-  if (!first) return [{ type: 'text', text, quickReply }];
+  const hello = first ? 'เรียบร้อยครับ ✓' : `ยินดีต้อนรับครับ${name ? ` คุณ${name}` : ''}`;
+  const text = `${hello}\nลองพิมพ์งานที่รับมาสักงานได้เลยครับ เช่น\n“${FIRST_JOB_EXAMPLE}”\nเลขาจะจดงานให้ และตั้งเตือนวันส่งงานให้ทันที`;
+  if (!first) return [{ type: 'text', text }];
   const income = first.kind === 'income';
   return [
     { type: 'flex', altText: `บันทึกแล้ว ${first.name} ${income ? '+' : '−'}${baht(first.amount)}`, contents: {
@@ -110,6 +111,6 @@ export function buildTryWelcomeBack(first: TryDraft | null, name: string | null)
         ] },
       ] },
     } },
-    { type: 'text', text, quickReply },
+    { type: 'text', text },
   ];
 }

@@ -110,13 +110,21 @@ test('anything before connecting: a text, then one button; a typed record rides 
   }
 });
 
-test('after one tap: the tried record saved and one line on what next, with buttons for the first things people do', () => {
+test('after signing up: the tried record saved, then one message asking for a job they took, no sheet or old-records talk', () => {
   const [saved, next] = buildTryWelcomeBack({ kind: 'expense', name: 'ข้าวมันไก่', amount: 50 }, 'ปาร์ค') as any[];
   assert.ok(JSON.stringify(saved).includes('บันทึกแล้ว'));
   assert.match(next.text, /^เรียบร้อยครับ/);
-  assert.deepEqual(next.quickReply.items.map((item: any) => item.action.label), ['สรุปเดือนนี้', 'ส่งรูปสลิป', 'เชื่อมชีต']);
-  const [only] = buildTryWelcomeBack(null, 'ปาร์ค') as any[];
+  const [only, ...rest] = buildTryWelcomeBack(null, 'ปาร์ค') as any[];
+  assert.equal(rest.length, 0, 'one message');
   assert.match(only.text, /^ยินดีต้อนรับครับ คุณปาร์ค/);
+  // Owner, 2026-12-17: "ข้อความแรกหลังเข้าแชทให้ชวนผู้ใช้ลองพิมพ์งานที่รับมาสักงาน เช่น ตัดต่อคลิป 2,000 ส่งศุกร์".
+  assert.match(only.text, /ลองพิมพ์งานที่รับมาสักงาน/);
+  assert.match(only.text, /“ตัดต่อคลิป 2,000 ส่งศุกร์”/);
+  assert.match(only.text, /ตั้งเตือนวันส่งงานให้ทันที/);
+  for (const message of [only, next]) {
+    assert.equal(message.quickReply, undefined, 'nothing else to tap');
+    assert.doesNotMatch(message.text, /ชีต|Sheets|Excel|ข้อมูลเก่า/);
+  }
 });
 
 test('the use picked is kept with the welcome answers and chooses the app menu until a work type is known', () => {
@@ -126,4 +134,12 @@ test('the use picked is kept with the welcome answers and chooses the app menu u
   assert.equal(personal.userPersona, 'employee');
   assert.equal(settingsFor({ use: 'company', skippedAtStep: 2 }, new Date()).userPersona, 'freelance');
   assert.equal(settingsFor({ use: 'personal', workType: 'student' }, new Date()).userPersona, 'university');
+});
+
+test('signing up sends only the welcome: no start-steps card, no sheet card, no Excel message', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../backend/src/handlers/line-signup.ts', import.meta.url), 'utf8');
+  const welcome = source.slice(source.indexOf('async function sendWelcome('), source.indexOf('const defaults = ('));
+  assert.match(welcome, /buildTryWelcomeBack\(first \?\? null, name \?\? null\)/);
+  assert.doesNotMatch(welcome, /lineStartSteps|buildLineConnectSheet|Excel/);
 });

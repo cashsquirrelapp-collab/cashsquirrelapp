@@ -166,7 +166,10 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
       // Reminders on the calendar get their own card with แก้ไขเวลา (lineAppointmentCard.ts); money its done slip.
       const reminders = savedNow.filter(card => card.appointment && (card.saved?.kind === 'appointment' || card.saved?.kind === 'reminder'));
       const money = savedNow.filter(card => !reminders.includes(card));
-      const done = [...(money.length ? [savedMoneyMessage(money)] : []), ...(reminders.length ? [appointmentSetMessage(reminders.map(card => card.appointment!))] : [])];
+      // A new job saved at once with its delivery-day reminder (owner, 2026-12-17): เพิ่มงานแล้ว, then the same capsule.
+      const jobReminders = money.filter(card => card.saved?.kind === 'add_job' && card.appointment?.jobId).map(card => card.appointment!);
+      const capsules = [...reminders.map(card => card.appointment!), ...jobReminders];
+      const done = [...(money.length ? [savedMoneyMessage(money)] : []), ...(capsules.length ? [appointmentSetMessage(capsules)] : [])];
       const lead = messages[0]?.type === 'text' ? 1 : 0;
       messages = [...messages.slice(0, lead), ...done, ...messages.slice(lead)].slice(0, 5);
     }
@@ -407,7 +410,9 @@ export function savedMoneyMessage(saved: ConfirmCard[]): LineMessage {
       kind, status: DONE[card.saved!.kind]?.title ?? 'บันทึกแล้ว', altText: `${DONE[card.saved!.kind]?.title ?? 'บันทึกแล้ว'}: ${name}`,
       rows: [{ name: client ? `${name} · ${client}` : name, lines: [
         [row(...MONEY_WORDS), row('หมวดหมู่', 'หมวด')].filter(Boolean).join(' · '),
-        [row('วันที่', 'วันที่รับเงิน', 'วันที่จ่าย'), row('บัญชี', 'จ่ายจากบัญชี')].filter(Boolean).join(' · '),
+        [row('วันที่', 'วันที่รับเงิน', 'วันที่จ่าย'), row('บัญชี', 'จ่ายจากบัญชี'),
+          // A job not paid yet: where it stands ("กำลังทำ · จะส่ง …") instead of a pay date it does not have.
+          card.saved!.kind === 'add_job' && row('การชำระ') === 'ยังไม่จ่าย' ? row('สถานะงาน') : undefined].filter(Boolean).join(' · '),
       ] }],
       action: kind === 'expense' ? lineReceiptLink(card.path) : undefined,
       footer: lineAppLink(card.path || (kind === 'expense' ? '/incomeExpense' : '/jobs'), 'แก้ไข'),

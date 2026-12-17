@@ -22,7 +22,7 @@ import { saveEntries, type EntryDone } from './entrySave.js';
 import { allExpenseCategories } from '../../../shared/expenseCategory.js';
 import { featureNavigation } from './navigation.js';
 import type { LabFeatureId } from '../../../shared/labs.js';
-import { APPOINTMENT_AT_ONCE, appointmentSavedText, MONEY_AT_ONCE, SAVE_AT_ONCE, autoSaveCards, autoSaveText, enoughToSave, moneySavedText, recordsMoney, wantsSaveNow } from './autoSave.js';
+import { APPOINTMENT_AT_ONCE, appointmentSavedText, MONEY_AT_ONCE, SAVE_AT_ONCE, autoSaveCards, autoSaveText, enoughToSave, moneySavedText, savesAtOnce, wantsSaveNow } from './autoSave.js';
 import { recordRef } from './crossChannel.js';
 import { reminderKindOf, reminderKindWords } from '../../../shared/jobReminders.js';
 import { SLIP_CHECK_LABEL } from './slipCheck.js';
@@ -778,13 +778,20 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   const asked = reply.cards?.some(card => card.kind === 'questions');
   if (MONEY_AT_ONCE && reply.cards?.length && !asked && !turnFiles(input).length) {
     const confirms = reply.cards.filter((card): card is Extract<AssistantCard, { kind: 'confirm' }> => card.kind === 'confirm');
-    const sure = confirms.filter(card => (!card.status || card.status === 'pending') && recordsMoney(preparedKinds.get(card.id), preparedRecords.get(card.id)) && !isChoiceCard(card) && enoughToSave(card)
+    const sure = confirms.filter(card => (!card.status || card.status === 'pending') && savesAtOnce(preparedKinds.get(card.id), preparedRecords.get(card.id), channel) && !isChoiceCard(card) && enoughToSave(card)
       && !card.changes.some(row => row.label === SLIP_CHECK_LABEL || row.label === 'สลิปซ้ำ'));
-    let saved = 0;
+    let saved = 0, reminded = 0;
     const applied = (card: (typeof sure)[number], done: EntryDone) => {
       card.status = 'applied';
       if (done.path) card.path = done.path;
       card.saved = { kind: done.kind, ...(done.name ? { name: done.name } : {}), ...(done.client ? { client: done.client } : {}), ref: recordRef(done), ...(done.sheetRow ? { sheetRow: done.sheetRow } : {}) };
+      // A new job's delivery-day reminder, as saved: LINE shows the reminder capsule with แก้ไขเวลา under its done slip.
+      const reminder = (done as { reminder?: { at: string; time: string; about?: string } }).reminder;
+      if (channel === 'line' && reminder && done.jobId && done.kind === 'add_job') {
+        card.appointment = { id: done.jobId, jobId: done.jobId, title: done.name || 'งาน', date: reminder.at, start: reminder.time, remindAt: reminder.at, remindTime: reminder.time,
+          ...(reminder.about ? { about: reminder.about } : {}) };
+        reminded += 1;
+      }
       saved += 1;
     };
     if (sure.length > MONEY_SAVED_HERE) {
@@ -799,7 +806,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
       }
     }
     // Under it, what a list left without a card (gateway.ts listNotes): the records not prepared and how many are still to send.
-    if (saved) reply = { ...reply, text: [moneySavedText(saved, confirms.filter(card => card.status !== 'applied' && !(APPOINTMENT_AT_ONCE && (card.appointment && /^(เพิ่มนัด|แก้ไขนัด)/.test(card.title) || isReminderOnlyEdit(card, preparedKinds.get(card.id))))).length), ...(reply.listNotes ?? [])].join('\n') };
+    if (saved) reply = { ...reply, text: [moneySavedText(saved, confirms.filter(card => card.status !== 'applied' && !(APPOINTMENT_AT_ONCE && (card.appointment && /^(เพิ่มนัด|แก้ไขนัด)/.test(card.title) || isReminderOnlyEdit(card, preparedKinds.get(card.id))))).length, reminded), ...(reply.listNotes ?? [])].join('\n') };
   }
   // A reminder on the calendar (owner, 2026-12-12: "ทำการ์ดเวลาตั้งเตือนขึ้นมาต่างหาก"): saved at once in both channels, with
   // its time changeable from LINE's card; deleting one keeps its card.

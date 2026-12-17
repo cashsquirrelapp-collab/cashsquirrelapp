@@ -37,8 +37,8 @@ export default function LineStartPage() {
   // Opened from มีบัญชีอยู่แล้ว on a connect card (link=1; on the preview too) it starts on the sign-in screen.
   const [linking, setLinking] = React.useState(() => handoff?.link === true || (preview && new URLSearchParams(window.location.search).get('link') === '1'));
   // One screen is the default (owner, 2026-12-04: "ใช้แบบสั้น", after the 2026-11-13 full welcome): a name, how it is used,
-  // the agreements. Old records are offered later on the start-steps card in the chat (services/lineStartSteps.ts), where
-  // every answer leads somewhere. The website's own welcome, every question, stays on ?full=1.
+  // the agreements. Then straight to the chat, which asks for a first job (services/lineTry.ts buildTryWelcomeBack); the
+  // sheet and the kind of work are asked after a few days of use (services/lineNudges.ts). The website's own welcome, every question, stays on ?full=1.
   const [full] = React.useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('full'));
   const mobile = typeof window !== 'undefined' && window.innerWidth < 744;
   // A new LINE account has no test features: the Sheets goal shows only away from the real site (staging, previews).

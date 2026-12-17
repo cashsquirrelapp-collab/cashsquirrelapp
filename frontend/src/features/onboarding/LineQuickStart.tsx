@@ -49,7 +49,7 @@ export default function LineQuickStart({ mobile, initialName, initialUse, keep, 
     if (busy) return;
     if (trimmed.length < 2) { setError(tr("กรุณาใส่ชื่ออย่างน้อย 2 ตัวอักษร")); return; }
     setBusy(true); setError(''); setDone(true);
-    await new Promise(resolve => window.setTimeout(resolve, reduce ? 500 : 1300));
+    // Straight on to the chat (owner, 2026-12-17): the account is made while the done screen shows, no wait before it.
     try { await onStart({ name: trimmed, use: initialUse }); }
     catch (failure) { setDone(false); setError(failure instanceof Error && failure.message ? failure.message : tr("เริ่มใช้งานไม่สำเร็จ กรุณาลองอีกครั้ง")); }
     finally { setBusy(false); }
@@ -94,7 +94,7 @@ export default function LineQuickStart({ mobile, initialName, initialUse, keep, 
         <motion.div className="wob-done" role="status" initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
           <span className="wob-done-mascot" aria-hidden="true"><Mascot mood="celebrate" action="celebrate" gear="headset" animated={!reduce} size={mobile ? 110 : 140} viewBox="10 14 82 82" /></span>
           <p className="wob-done-title">{tr("พร้อมแล้วครับ")}</p>
-          <p className="wob-done-sub">{tr("กลับไปที่แชทแล้วพิมพ์บอกเลขาได้เลย")}</p>
+          <p className="wob-done-sub">{tr("กลับไปที่แชท แล้วลองพิมพ์งานที่รับมาสักงานได้เลย")}</p>
         </motion.div>
       )}
     </motion.div>

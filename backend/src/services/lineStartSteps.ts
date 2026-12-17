@@ -4,6 +4,7 @@ import { patchPrivate } from '../repositories/accounts.js';
 import type { LineMessage } from './line.js';
 import { LINE_CARD_COLORS as C, lineCard } from './lineCards.js';
 import { buildLineConnectSheet } from './lineSheetCards.js';
+import { FIRST_JOB_EXAMPLE } from './lineTry.js';
 
 // เริ่มใช้งาน 4 ขั้น (owner, 2026-12-04: "ตัดออกเลย ย้ายไปการ์ด 4 ขั้น ใช้แบบสั้น"): the card a new LINE account gets
 // after the one-screen sign-up (and after linking with a code), sent again whenever a step is done. Where old records are
@@ -14,7 +15,7 @@ import { buildLineConnectSheet } from './lineSheetCards.js';
 export type StartStepId = 'linked' | 'old' | 'record' | 'slip';
 export type OldPlace = 'excel' | 'sheets' | 'none';
 export const START_POSTBACK = /^start:old:(excel|sheets|none)$/;
-export const START_COMMAND = /^(เริ่มใช้งาน|ขั้นเริ่มใช้งาน|เริ่มใช้งาน 4 ขั้น)$/;
+export const START_COMMAND = /^(เริ่มใช้งาน|ขั้นเริ่มใช้งาน|เริ่มใช้งาน [34] ขั้น)$/;
 
 export interface StartState { old: OldPlace | null; records: number; slips: number; firstShown?: boolean }
 export interface StartStep { id: StartStepId; title: string; detail: string; done: boolean }
@@ -22,9 +23,10 @@ export interface StartStep { id: StartStepId; title: string; detail: string; don
 export function startSteps(state: StartState): StartStep[] {
   return [
     { id: 'linked', title: 'เชื่อมบัญชี', detail: 'LINE นี้ใช้บัญชีเดียวกับแอปแล้ว', done: true },
-    { id: 'old', title: 'ย้ายข้อมูลเก่ามาไว้ที่นี่', detail: state.old === 'none' ? 'เริ่มใหม่ ไม่มีข้อมูลเก่า' : state.old ? 'บอกเลขาแล้ว' : 'อยู่โปรแกรมไหนก็ได้ Export ออกมาเป็นไฟล์แล้วย้ายมาได้', done: state.old !== null },
+    // Where old records are kept is no longer a step (owner, 2026-12-17: "ตัดคำถามเรื่องมีข้อมูลอยู่แล้วไหม...ออกจากตอนสมัคร"):
+    // the sheet is offered after a few days of use (lineNudges.ts). A tap on an old card's buttons still works (handleStartTap).
     // Typed in the chat, no form to open (owner, 2026-12-10: "ไม่ต้องให้เขากดไปบันทึกงาน ... ให้เขาพิมพ์อะไรก็ได้ใน LINE เลย").
-    { id: 'record', title: 'ลองพิมพ์รายการแรกในแชทนี้', detail: 'พิมพ์อะไรก็ได้ เช่น “งานตัดต่อ 3000” หรือ “ค่ากาแฟ 60” เลขาบันทึกให้', done: state.records > 0 },
+    { id: 'record', title: 'ลองพิมพ์งานแรกในแชทนี้', detail: `เช่น “${FIRST_JOB_EXAMPLE}” เลขาจดงานและตั้งเตือนวันส่งให้ทันที`, done: state.records > 0 },
     { id: 'slip', title: 'ลองส่งสลิป', detail: 'ส่งได้ครั้งละหลายใบ เลขาอ่านยอดให้', done: state.slips > 0 },
   ];
 }
@@ -76,9 +78,9 @@ export function buildStartSteps(state: StartState, liffId: string | undefined = 
   const next = steps.find(step => !step.done);
   const all = done === steps.length;
   const card = lineCard({
-    title: all ? 'พร้อมใช้งานครบแล้ว' : 'เริ่มใช้งาน 4 ขั้น', subtitle: all ? 'ครบทุกขั้นแล้วครับ' : `ทำแล้ว ${done} จาก ${steps.length} ขั้น`,
+    title: all ? 'พร้อมใช้งานครบแล้ว' : `เริ่มใช้งาน ${steps.length} ขั้น`, subtitle: all ? 'ครบทุกขั้นแล้วครับ' : `ทำแล้ว ${done} จาก ${steps.length} ขั้น`,
     character: 'guide', compact: true,
-    altText: all ? 'เริ่มใช้งานครบ 4 ขั้นแล้ว' : `เริ่มใช้งาน ทำแล้ว ${done} จาก ${steps.length} ขั้น ขั้นต่อไป: ${next?.title}`,
+    altText: all ? `เริ่มใช้งานครบ ${steps.length} ขั้นแล้ว` : `เริ่มใช้งาน ทำแล้ว ${done} จาก ${steps.length} ขั้น ขั้นต่อไป: ${next?.title}`,
     body: [
       { type: 'box', layout: 'horizontal', height: '6px', cornerRadius: '3px', backgroundColor: C.subtle, contents: [
         { type: 'box', layout: 'vertical', width: `${Math.round((done / steps.length) * 100)}%`, height: '6px', cornerRadius: '3px', backgroundColor: C.accent, contents: [] },

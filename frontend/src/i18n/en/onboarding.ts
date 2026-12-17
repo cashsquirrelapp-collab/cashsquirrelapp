@@ -100,6 +100,7 @@ export const onboarding: Record<string, string> = {
   "กรุณากดยอมรับเงื่อนไขก่อนเริ่มใช้งาน": "Please accept the terms to start",
   "กำลังเตรียมบัญชี…": "Setting up your account…",
   "กลับไปที่แชทแล้วพิมพ์บอกเลขาได้เลย": "Go back to the chat and tell the assistant what to do",
+  "กลับไปที่แชท แล้วลองพิมพ์งานที่รับมาสักงานได้เลย": "Go back to the chat and type a job you took on",
   "กรุณาเปิดหน้านี้ใหม่จากแชท LINE": "Please open this page again from the LINE chat",
   "เริ่มใช้งานไม่สำเร็จ กรุณาลองอีกครั้ง": "Could not start. Please try again",
   "เปิดหน้านี้จากแชท LINE": "Open this page from the LINE chat",

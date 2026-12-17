@@ -210,3 +210,21 @@ test('the question is left out when the message has already used most of its cal
   assert.equal(roomForQuestion(42), true);
   assert.equal(roomForQuestion(43), false);
 });
+
+test('nothing is asked in the first two days: the kind of work and the sheet wait until the account has been used a while', async () => {
+  // Owner, 2026-12-17: "เรื่อง Google Sheet และถามว่ารับงานประเภทไหน ให้ย้ายไปถามหลังผู้ใช้ใช้งานไปแล้ว 2-3 วัน".
+  const day = 86_400_000;
+  const joined = (ms: number) => async () => new Date(NOW.getTime() - ms).toISOString();
+  assert.equal(await nudgeAfterSave('U1', deps({ joinedAt: joined(0) }).value), null, 'just signed up');
+  assert.equal(await nudgeAfterSave('U1', deps({ joinedAt: joined(2 * day - 60_000) }).value), null, 'a minute short of two days');
+  const asked = await nudgeAfterSave('U1', deps({ joinedAt: joined(2 * day) }).value) as any;
+  assert.match(asked.text, /ทำงานแบบไหน/);
+  const sheet = deps({ joinedAt: joined(0), sheetsOpen: async () => true, canConnectSheets: async () => true, records: async () => 9 });
+  assert.equal(await nudgeAfterSave('U1', sheet.value), null, 'no sheet offer on the first day either');
+  assert.equal(sheet.saved.length, 0);
+  const later = deps({ joinedAt: joined(3 * day), sheetsOpen: async () => true, canConnectSheets: async () => true, records: async () => 9 });
+  assert.match(JSON.stringify(await nudgeAfterSave('U1', later.value)), /อยากให้ลงชีตของคุณด้วยไหม/);
+  // The sign-up date cannot be read: nothing is asked rather than asking too early.
+  assert.equal(await nudgeAfterSave('U1', deps({ joinedAt: async () => { throw new Error('down'); } }).value), null);
+  assert.equal(await nudgeAfterSave('U1', deps({ joinedAt: async () => null }).value), null);
+});

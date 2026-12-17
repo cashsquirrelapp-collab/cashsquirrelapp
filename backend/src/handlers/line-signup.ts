@@ -88,26 +88,17 @@ const existingDeps: ExistingLinkDeps = {
 };
 
 async function sendWelcome(lineUserId: string, userId: string, recordsIn?: string | null, first?: TryDraft | null, name?: string | null): Promise<void> {
-  const [{ sendLineMessagesOutcome, sendLineMessagePayload }, menus, sheets, tryCards] = await Promise.all([
-    import('../services/line.js'), import('../services/lineRichMenus.js'), import('../services/lineSheetCards.js'), import('../services/lineTry.js'),
+  const [{ sendLineMessagesOutcome }, menus, tryCards] = await Promise.all([
+    import('../services/line.js'), import('../services/lineRichMenus.js'), import('../services/lineTry.js'),
   ]);
-  // The first minute's ending (owner, 2026-11-13: clean, one card at most): the tried record now saved, and what to do next.
-  // Then the start-steps card in the same push (owner, 2026-12-04: one-screen sign-up, old records offered on step 2).
-  const steps = await (await import('../services/lineStartSteps.js')).startStepsFor(lineUserId);
-  await sendLineMessagesOutcome(lineUserId, [...tryCards.buildTryWelcomeBack(first ?? null, name ?? null), ...(steps ? [steps] : [])]);
-  // Where the records are kept now (question 5; owner, 2026-11-13: "เขาจะรู้ได้ไงว่ามึงมีฟีเจอร์นี้ ... มึงต้องบอกเขา"): Google
-  // Sheets gets the card to connect that sheet, Excel the way to bring the file in, where the features are open.
-  const open = await sheets.sheetsOpenFor(userId).catch(() => false);
-  if (recordsIn === 'google_sheets' && open) await sendLineMessagePayload(lineUserId, sheets.buildLineConnectSheet(process.env.LIFF_ID));
-  if (recordsIn === 'excel') {
-    await sendLineMessagePayload(lineUserId, { type: 'text', text: open
-      ? 'ใช้ Excel อยู่ใช่ไหมครับ ส่งไฟล์มาในแชทนี้ได้เลย เลขาอ่านแล้วเตรียมรายการให้ และกดเปิดใน Google Sheets ได้ ถ้ารายการเยอะ นำเข้าทีเดียวได้ที่ เมนู งาน › นำเข้าจาก Excel'
-      : 'ใช้ Excel อยู่ใช่ไหมครับ ส่งไฟล์มาในแชทนี้ได้เลย เลขาอ่านแล้วเตรียมรายการให้ ถ้ารายการเยอะ นำเข้าทีเดียวได้ที่ เมนู งาน › นำเข้าจาก Excel' });
-  }
+  // Straight into the chat (owner, 2026-12-17): the tried record if any, then one message asking for a job they took.
+  // No start-steps card, no old-records question and no sheet card at sign-up: the sheet and the kind of work are asked
+  // after a few days of use (services/lineNudges.ts).
+  await sendLineMessagesOutcome(lineUserId, tryCards.buildTryWelcomeBack(first ?? null, name ?? null));
   menus.forgetLineMenu(lineUserId);
   const menuDeps = menus.lineMenuDeps();
   if (menuDeps) await menus.syncLineMenuFor(lineUserId, menuDeps);
-  void userId;
+  void userId; void recordsIn;
 }
 
 const defaults = (deps: LineSignupDeps = lineSignupDeps): LineSignupHandlerDeps => ({

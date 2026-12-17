@@ -41,6 +41,16 @@ export function appointmentSavedText(saved: Array<{ timeSetForYou?: boolean; noR
   return 'ตั้งเตือนให้แล้วครับ ถ้าต้องเปลี่ยนเวลา กดแก้ไขเวลาที่การ์ดได้เลย';
 }
 
+// A new job typed in LINE is saved at once too (owner, 2026-12-17: "ลองพิมพ์งานที่รับมาสักงาน เช่น ตัดต่อคลิป 2,000 ส่งศุกร์
+// แล้วให้กระรอกจดและตั้งเตือนให้ทันที"), paid or not, with its delivery-day reminder set by itself (tools.ts propose_add_job).
+// The app's chat keeps the card for an unpaid job.
+export const LINE_JOB_AT_ONCE = true;
+
+/** Saved at once in this channel: money in or out, and in LINE a new job (a card that is not sure still waits, see service.ts). */
+export function savesAtOnce(kind: ProposalKind | undefined, record: Record<string, unknown> | null | undefined, channel: 'app' | 'line' | undefined): boolean {
+  return recordsMoney(kind, record) || (LINE_JOB_AT_ONCE && channel === 'line' && kind === 'add_job');
+}
+
 /** The proposal records money in or out: an expense, a payment, or a new job already paid (or รายรับอื่น). */
 export function recordsMoney(kind: ProposalKind | undefined, record: Record<string, unknown> | null | undefined): boolean {
   if (!kind || !MONEY_KINDS.has(kind)) return false;
@@ -57,8 +67,9 @@ export const enoughToSave = (card: { changes: { label: string; value?: string }[
   && !card.changes.some(row => MONEY_OR_DATE.test(row.label) && (!String(row.value ?? '').trim() || UNKNOWN.test(String(row.value))));
 
 /** What เลขา says after money was saved at once; each card opens its record to change it (แก้ไข in LINE). */
-export function moneySavedText(saved: number, waiting: number): string {
-  const head = saved === 1 ? 'บันทึกให้แล้วครับ' : `บันทึกให้แล้ว ${saved} รายการครับ`;
+export function moneySavedText(saved: number, waiting: number, reminded = 0): string {
+  const head = reminded && saved === 1 ? 'บันทึกงานและตั้งเตือนวันส่งงานใน LINE ให้แล้วครับ'
+    : saved === 1 ? 'บันทึกให้แล้วครับ' : `บันทึกให้แล้ว ${saved} รายการครับ${reminded ? ` ตั้งเตือนวันส่งงานใน LINE ให้แล้ว ${reminded} งาน` : ''}`;
   return [`${head} ถ้าต้องแก้ไข กดที่การ์ดได้เลย`, waiting ? 'ส่วนรายการอื่นยังรอให้กดยืนยันบนการ์ดครับ' : ''].filter(Boolean).join(' ');
 }
 

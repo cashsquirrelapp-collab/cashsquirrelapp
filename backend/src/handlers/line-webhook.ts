@@ -454,7 +454,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           if (card) { await send([card]); await complete(); return; }
         }
         // The start-steps card (owner, 2026-12-04): a step-2 answer, or "เริ่มใช้งาน" typed to see the card again.
-        if ((event.type === 'postback' && /^start:old:/.test(messageText)) || (event.type === 'message' && /^(เริ่มใช้งาน|ขั้นเริ่มใช้งาน|เริ่มใช้งาน 4 ขั้น)$/.test(messageText.trim()))) {
+        if ((event.type === 'postback' && /^start:old:/.test(messageText)) || (event.type === 'message' && /^(เริ่มใช้งาน|ขั้นเริ่มใช้งาน|เริ่มใช้งาน [34] ขั้น)$/.test(messageText.trim()))) {
           const steps = await import('../services/lineStartSteps.js');
           const answer = event.type === 'postback' ? await steps.handleStartTap(lineUserId, messageText) : await steps.startStepsFor(lineUserId).then(card => (card ? [card] : null));
           if (answer) { await send(answer); await complete(); return; }
