@@ -367,3 +367,15 @@ test('brain: recording and documents are never limited — Free still gets Sonne
   assert.equal(added.cards[0]?.kind, 'confirm');
   assert.equal(added.routing?.brain?.limited, undefined);
 });
+
+test('a bare "ลบออก" right after an answer is a delete for the change route, never small talk that says it deleted', async () => {
+  // Owner's problem report, 2026-12-16 20:41: "ลบออก" → "จัดให้ ลบรายการนี้ออกให้แล้วน้าา" with nothing deleted.
+  const { assessMessage } = await import('../backend/src/ai/routingPolicy');
+  const after = [{ role: 'user' as const, text: 'ค่ากาแฟ 60' }, { role: 'assistant' as const, text: 'บันทึกรายจ่ายค่ากาแฟ ฿60 แล้วครับ' }];
+  for (const text of ['ลบออก', 'ลบเลย', 'ลบทิ้งไปเลยครับ', 'เอาออก', 'ช่วยลบออกให้หน่อย', 'ลบออกด้วยนะ']) {
+    assert.equal(assessMessage({ text, history: after }).intent, 'delete', text);
+  }
+  assert.notEqual(assessMessage({ text: 'ลบออก' }).intent, 'delete', 'with nothing said before, nothing to delete');
+  assert.notEqual(assessMessage({ text: 'ลบออกได้ไหม', history: after }).intent, 'delete', 'a question stays a question');
+  assert.notEqual(assessMessage({ text: 'ลบออกแล้วรายงานจะเปลี่ยนไหม', history: after }).intent, 'delete');
+});

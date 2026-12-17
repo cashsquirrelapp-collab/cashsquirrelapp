@@ -57,6 +57,10 @@ const ABOUT_APP = /(แอป|เว็บ|เมนู|ฟีเจอร์|�
 
 const MEMORY = /(จำไว้|ช่วยจำ|จำว่า|จำด้วย|จำอะไร|ความจำ|ลืมเรื่อง|ลืมข้อ|ลืมที่|ลืมไป|ลืมทั้งหมด|เรียก(?:กู|ผม|ฉัน|เรา|หนู|ข้า|ดิฉัน|พี่|น้อง)ว่า|อีโมจิ|อิโมจิ|\bemoji\b|\bremember\b|\bforget\b)/i;
 const DELETE = /(ลบ|เอาออก|ยกเลิก|\bremove\b|\bdelete\b)/i;
+// A delete said with nothing after it ("ลบออก", "ลบเลย", "เอาออก"), right after เลขา answered about something (owner's problem
+// report, 2026-12-16 20:41: "ลบออก" went to small talk, which has no tools, and เลขา said it had deleted it): the conversation
+// names what, so the change route reads it and prepares the delete card.
+const BARE_DELETE = /^(?:ช่วย|งั้น|ก็)?\s*(?:ลบ|เอาออก)(?:\s*(?:ออก|ทิ้ง|เลย|ไป|ให้|หน่อย|ด้วย|นะ|น้า|ครับ|คับ|ค่ะ|คะ|จ้า|จ้ะ|ซะ|เถอะ))*\s*[!.]*$/;
 const DELETE_TARGET = /(งาน|โปรเจ[กค]|เอกสาร|ใบ|รายการ|รายจ่าย|ค่าใช้จ่าย|รายรับ|ลูกค้า|อันนี้|อันนั้น|ทั้งหมด|ล่าสุด|\bjob|\bproject|\bdocument|\bexpense)/i;
 // เอกสาร alone is not one: "งานแปลเอกสาร" is a job. It counts as "ออก/สร้าง/ทำเอกสาร" or "เอกสารใหม่".
 const DOC_WORD = /(ใบเสนอราคา|ใบแจ้งหนี้|ใบวางบิล|ใบเสร็จ|ใบกำกับ|ใบส่งของ|ใบลดหนี้|(?:ออก|สร้าง|ทำ)เอกสาร|เอกสาร(?:ใหม่|ฉบับ|เลขที่)|ออกต่อเป็น|\bquotation\b|\binvoice\b|\breceipt\b|\b(?:QT|INV|REC)-?\d)/i;
@@ -131,6 +135,7 @@ export function assessMessage(input: RouteInput): Assessment {
 
   if (input.hasAttachment) return result('file', (CREATE.test(text) || EDIT.test(text) || DOC_MAKE.test(text) || PAYMENT.test(text)) ? 'create' : 'read', 'medium');
   if (MEMORY.test(text)) return result('memory', /ลบ|ลืม|forget/i.test(text) ? 'delete' : 'create', 'low');
+  if (!asking && BARE_DELETE.test(text) && input.history?.some(turn => turn.role === 'assistant')) return result('delete', 'delete', 'medium');
   if (!asking && DELETE.test(text) && DELETE_TARGET.test(text)) {
     return DOC_WORD.test(text) ? result('document', 'delete', 'medium') : result('delete', 'delete', 'medium');
   }
