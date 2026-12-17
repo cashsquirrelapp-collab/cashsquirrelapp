@@ -114,7 +114,7 @@ test('case 3: no job to the baht → "what is this income?" in a line; jobs that
   const cards = out.reply!.cards as { choice?: { of: number; detail?: string }; changes: { label: string; value: string }[] }[];
   assert.deepEqual(cards.map(card => [card.choice?.of, card.choice?.detail]), [[2, 'ค้างรับ ฿295'], [2, 'ค้างรับ ฿320']]);
   assert.deepEqual(cards[0].changes.slice(1), [{ label: 'ยอดในสลิป', value: '฿300' }, { label: 'โอนจาก', value: 'นางสาว มาลี ศ.' }]);
-  assert.equal(out.reply!.text, 'เงินเข้า ฿300 เป็นรายรับของอะไรครับ ถ้าเป็นงานด้านล่างกดเลือกได้เลย ในสลิปเขียนว่า “แก้ดราฟ 4” ใช้ชื่อนี้พิมพ์ ใช่ หรือพิมพ์ชื่ออื่นได้เลย');
+  assert.equal(out.reply!.text, 'เงินเข้า ฿300 งานที่ยอดใกล้ที่สุดคือ “งาน near · บริษัท อื่น จำกัด” (ค้างรับ ฿295) ถ้าใช่งานนี้หรืองานอื่นด้านล่าง กดเลือกที่การ์ดได้เลย ถ้าไม่ใช่ พิมพ์บอกว่าเป็นรายรับของอะไรครับ');
   assert.deepEqual([out.pending?.offered, out.pending?.exact], [2, false]);
   // A suspicious slip says so under the question.
   assert.match((await read([], slip({ sender_bank: 'กสิกรไทย' }))).out.reply!.text, /^เงินเข้า ฿300 เป็นรายรับของอะไรครับ/);
@@ -277,4 +277,21 @@ test('LINE: a slip\'s jobs to pick are ONE short card under the question, a butt
   // One job close: the same short card, asking whether it is that one.
   const one = shapeLineReply('เงินเข้า ฿1,000 เป็นรายรับของอะไรครับ', [{ ...(pick(3, 'ตัดต่อ D') as object), choice: { group, of: 1, label: 'ตัดต่อ D', detail: 'ค้างรับ ฿1,050', total: 1000 } } as never]);
   assert.match(JSON.stringify(one.messages[1]), /ใช่งานนี้ไหม/);
+});
+
+test('a bank\'s "เงินเข้า" notification is money in like a slip: the closest job is named and offered, no QR warning', async () => {
+  // Owner, 2026-12-17: a bank's LINE notification "เงินเข้า 11,800" with a job of ฿10,800 waiting went to เลขา, which offered
+  // sums of jobs. Now it is read as money in and the job closest to it is named in one line, a tap to match it.
+  const alert = JSON.stringify({ is_slip: false, money_in_alert: true, money_document: true, bank_app: true, amount: 11800, date: '2026-12-08',
+    sender_name: '', sender_bank: '', sender_last4: '', receiver_name: '', receiver_bank: 'กรุงไทย', receiver_last4: '1111', reference: '', memo: '', category: 'อื่นๆ' });
+  const parsed = parseSlipRead(alert)!;
+  assert.deepEqual([parsed.is_slip, parsed.money_in_alert, parsed.bank_app], [true, true, false]);
+  assert.equal(slipDirection(parsed, { names: new Set(), last4: new Set() }), 'in', 'an alert of money in is in, account digits unknown or not');
+  const { out, calls } = await read([job('clip', { name: 'งาน 12 คลิป', client: 'ไม่ระบุ', value: 10800, pending: 10800 }), job('cream', { pending: 1000 })], alert);
+  assert.deepEqual(calls.map(call => [call.args.job_id, call.args.mode]), [['clip', 'full']]);
+  assert.equal(out.reply!.text, 'เงินเข้า ฿11,800 งานที่ยอดใกล้ที่สุดคือ “งาน 12 คลิป” (ค้างรับ ฿10,800) ถ้าใช่ กดเลือกที่การ์ดได้เลย ถ้าไม่ใช่ พิมพ์บอกว่าเป็นรายรับของอะไรครับ');
+  assert.equal(out.pending?.nearest, '“งาน 12 คลิป” (ค้างรับ ฿10,800)');
+  // Money going out is not an alert of money in: it stays as it was (เลขา reads it).
+  const outAlert = parseSlipRead(JSON.stringify({ is_slip: false, money_in_alert: false, money_document: true, amount: 500 }))!;
+  assert.deepEqual([outAlert.is_slip, outAlert.money_in_alert], [false, false]);
 });

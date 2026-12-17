@@ -19,6 +19,8 @@ export interface SlipIncomeItem {
   /** The payer, as a client name (title left out). */
   client: string;
   slip: Record<string, unknown>;
+  /** Nothing matched to the baht: the closest job offered, as “name · client” (ค้างรับ ฿…), named in the question. */
+  nearest?: string;
   /** The slip's own note: offered as the name ("ใช้ชื่อนี้ไหม"). */
   memo?: string;
   /** How many jobs were offered to tap, and whether they matched to the baht (several jobs) or only came close. */
@@ -35,9 +37,13 @@ export function activeSlipIncome(state: unknown, now = Date.now()): PendingSlipI
 }
 
 /** The short question for one slip. */
-export function askIncomeText(item: Pick<SlipIncomeItem, 'amount' | 'memo' | 'offered' | 'exact'>): string {
+export function askIncomeText(item: Pick<SlipIncomeItem, 'amount' | 'memo' | 'offered' | 'exact' | 'nearest'>): string {
   const money = baht(item.amount);
   if (item.offered >= 2 && item.exact) return `ยอด ${money} ตรงกับ ${item.offered} งาน เป็นเงินของงานไหนครับ`;
+  if (item.nearest) {
+    const pick = item.offered >= 2 ? 'ถ้าใช่งานนี้หรืองานอื่นด้านล่าง' : 'ถ้าใช่';
+    return `เงินเข้า ${money} งานที่ยอดใกล้ที่สุดคือ ${item.nearest} ${pick} กดเลือกที่การ์ดได้เลย ถ้าไม่ใช่ พิมพ์บอกว่าเป็นรายรับของอะไรครับ`;
+  }
   const near = item.offered ? ' ถ้าเป็นงานด้านล่างกดเลือกได้เลย' : '';
   const hint = item.memo ? ` ในสลิปเขียนว่า “${item.memo}” ใช้ชื่อนี้พิมพ์ ใช่ หรือพิมพ์ชื่ออื่นได้เลย` : ' พิมพ์สั้น ๆ ได้เลย เช่น ค่าตัดต่อ';
   return `เงินเข้า ${money} เป็นรายรับของอะไรครับ${near}${hint}`;
