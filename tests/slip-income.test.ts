@@ -282,16 +282,31 @@ test('LINE: a slip\'s jobs to pick are ONE short card under the question, a butt
 test('a bank\'s "เงินเข้า" notification is money in like a slip: the closest job is named and offered, no QR warning', async () => {
   // Owner, 2026-12-17: a bank's LINE notification "เงินเข้า 11,800" with a job of ฿10,800 waiting went to เลขา, which offered
   // sums of jobs. Now it is read as money in and the job closest to it is named in one line, a tap to match it.
-  const alert = JSON.stringify({ is_slip: false, money_in_alert: true, money_document: true, bank_app: true, amount: 11800, date: '2026-12-08',
+  const alert = JSON.stringify({ is_slip: false, money_alert: 'in', money_document: true, bank_app: true, amount: 11800, date: '2026-12-08',
     sender_name: '', sender_bank: '', sender_last4: '', receiver_name: '', receiver_bank: 'กรุงไทย', receiver_last4: '1111', reference: '', memo: '', category: 'อื่นๆ' });
   const parsed = parseSlipRead(alert)!;
-  assert.deepEqual([parsed.is_slip, parsed.money_in_alert, parsed.bank_app], [true, true, false]);
+  assert.deepEqual([parsed.is_slip, parsed.money_alert, parsed.bank_app], [true, 'in', false]);
   assert.equal(slipDirection(parsed, { names: new Set(), last4: new Set() }), 'in', 'an alert of money in is in, account digits unknown or not');
   const { out, calls } = await read([job('clip', { name: 'งาน 12 คลิป', client: 'ไม่ระบุ', value: 10800, pending: 10800 }), job('cream', { pending: 1000 })], alert);
   assert.deepEqual(calls.map(call => [call.args.job_id, call.args.mode]), [['clip', 'full']]);
   assert.equal(out.reply!.text, 'เงินเข้า ฿11,800 งานที่ยอดใกล้ที่สุดคือ “งาน 12 คลิป” (ค้างรับ ฿10,800) ถ้าใช่ กดเลือกที่การ์ดได้เลย ถ้าไม่ใช่ พิมพ์บอกว่าเป็นรายรับของอะไรครับ');
   assert.equal(out.pending?.nearest, '“งาน 12 คลิป” (ค้างรับ ฿10,800)');
-  // Money going out is not an alert of money in: it stays as it was (เลขา reads it).
-  const outAlert = parseSlipRead(JSON.stringify({ is_slip: false, money_in_alert: false, money_document: true, amount: 500 }))!;
-  assert.deepEqual([outAlert.is_slip, outAlert.money_in_alert], [false, false]);
+  // Neither way said: not an alert.
+  const plain = parseSlipRead(JSON.stringify({ is_slip: false, money_alert: '', money_document: true, amount: 500 }))!;
+  assert.deepEqual([plain.is_slip, plain.money_alert], [false, null]);
+});
+
+test('a screenshot of money going out (a bank, wallet or card alert) is an expense by itself; no date shown means today', async () => {
+  // Owner, 2026-12-18: "ทำการแคปหน้าจอแล้วก็เอามาบันทึกเองว่านี่เป็นรายรับหรือรายจ่าย".
+  const alert = (over: Record<string, unknown>) => JSON.stringify({ is_slip: false, money_alert: 'out', money_document: true, bank_app: true, amount: 450, date: null,
+    sender_name: '', sender_bank: 'กสิกรไทย', sender_last4: '1111', receiver_name: 'ร้านกาแฟตัวอย่าง', receiver_bank: '', receiver_last4: '', reference: '', memo: '', category: 'อาหารและเครื่องดื่ม', ...over });
+  const parsed = parseSlipRead(alert({}))!;
+  assert.deepEqual([parsed.is_slip, parsed.money_alert, parsed.bank_app], [true, 'out', false]);
+  assert.equal(slipDirection(parsed, { names: new Set(), last4: new Set() }), 'out');
+  assert.equal(slipDirection(parseSlipRead(alert({ receiver_last4: '7890' }))!, { names: new Set(), last4: new Set(['7890']) }), 'other', 'to its own account: เลขา decides');
+  const { out, calls } = await read([job('clip', { pending: 450 })], alert({}));
+  assert.deepEqual(calls.map(call => [call.name, call.args.name, call.args.amount, call.args.date]), [['propose_add_expense', 'ร้านกาแฟตัวอย่าง', 450, '2026-12-08']]);
+  assert.equal(out.reply!.text, 'อ่านสลิปแล้ว เตรียมรายจ่ายให้ครับ');
+  // An old alert key still reads as money in.
+  assert.equal(parseSlipRead(JSON.stringify({ is_slip: false, money_in_alert: true, amount: 100 }))!.money_alert, 'in');
 });
