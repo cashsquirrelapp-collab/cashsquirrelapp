@@ -31,6 +31,29 @@ export function entryDay(day: string, today: string): string {
 }
 const baht = (value: number) => `฿${value.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 const MAX_ROWS = 10;
+/** Many records (owner, 2026-12-17: "ส่งการ์ดแจ้งเตือนมา 30 ฉบับเป็นการ์ดเดียว"): past ten, each is one slim row, as many as one
+ *  card holds, up to this. */
+const MOST_ROWS = 50;
+/** LINE takes a bubble of up to 30 KB, counting every character outside ASCII as an escaped \uXXXX (six bytes). */
+const BUBBLE_BYTES = 28_000;
+const lineBytes = (value: unknown) => { const json = JSON.stringify(value); let bytes = 0; for (let at = 0; at < json.length; at += 1) bytes += json.charCodeAt(at) < 128 ? 1 : 6; return bytes; };
+
+/** One slim row of a long list: name and signed amount, then the day and category, small. */
+function slimRow(row: SavedEntryRow, at: number, today: string): unknown[] {
+  const tag = TAG[row.kind];
+  const label = row.kind === 'expense' ? row.category || 'อื่นๆ' : row.client && row.client !== 'ไม่ระบุ' ? row.client : tag.word;
+  const sign = row.kind === 'expense' ? '−' : row.kind === 'income' ? '+' : '';
+  return [
+    ...(at ? [{ type: 'separator', color: C.border, margin: 'md' }] : []),
+    { type: 'box', layout: 'vertical', margin: at ? 'md' : 'none', contents: [
+      { type: 'box', layout: 'horizontal', spacing: 'md', contents: [
+        { type: 'text', text: `${at + 1}. ${row.name.slice(0, 50)}`, size: 'sm', weight: 'bold', color: C.text, flex: 1, wrap: false },
+        { type: 'text', text: `${sign}${baht(row.amount)}`, size: 'sm', weight: 'bold', color: tag.color, flex: 0, align: 'end', wrap: false },
+      ] },
+      { type: 'text', text: `${entryDay(row.date, today)} · ${label.slice(0, 30)}`, size: 'xxs', color: C.muted, wrap: false },
+    ] },
+  ];
+}
 /** The brand header (LINE_CARD_THEMES.brand). */
 const HEAD = '#C24A16';
 /** Pictures drawn by scripts/render-line-saved-card.mts; a new name (-vN) whenever their look changes, since LINE keeps pictures by address. */
@@ -50,7 +73,7 @@ function iconButton(picture: string, sign: string, action: Record<string, unknow
 }
 
 /** One record the way the owner showed: pill + category; name and signed amount; day with ✏️ 🗑. */
-function recordRow(row: SavedEntryRow, at: number, today: string, groupId?: string) {
+function recordRow(row: SavedEntryRow, at: number, today: string, groupId?: string): unknown[] {
   const tag = TAG[row.kind];
   const label = row.kind === 'expense' ? row.category || 'อื่นๆ' : row.client && row.client !== 'ไม่ระบุ' ? row.client : '';
   const sign = row.kind === 'expense' ? '−' : row.kind === 'income' ? '+' : '';
@@ -104,7 +127,18 @@ function waitingRow(item: WaitingEntries['items'][number], at: number) {
 
 /** `groupId`: where the records are kept for 🗑 and ลบทั้งหมด (a day, like every card group); absent, no delete buttons. */
 export function savedEntriesMessage(rows: SavedEntryRow[], today: string, groupId?: string, waiting?: WaitingEntries): LineMessage {
-  const shown = rows.slice(0, MAX_ROWS);
+  if (rows.length <= MAX_ROWS) return entriesCard(rows, today, groupId, waiting, rows.length);
+  // As many slim rows as one card holds; the rest are counted and open in the app.
+  for (let count = Math.min(rows.length, MOST_ROWS); count > MAX_ROWS; count -= 1) {
+    const card = entriesCard(rows, today, groupId, waiting, count);
+    if (lineBytes((card as { contents?: unknown }).contents) <= BUBBLE_BYTES) return card;
+  }
+  return entriesCard(rows, today, groupId, waiting, MAX_ROWS);
+}
+
+function entriesCard(rows: SavedEntryRow[], today: string, groupId: string | undefined, waiting: WaitingEntries | undefined, count: number): LineMessage {
+  const shown = rows.slice(0, count);
+  const slim = rows.length > MAX_ROWS;
   const cash = sum(rows, 'income'), out = sum(rows, 'expense'), owed = sum(rows, 'job');
   const totals = [cash ? `+${baht(cash)}` : '', out ? `−${baht(out)}` : '', owed ? `รอรับ ${baht(owed)}` : ''].filter(Boolean).join(' · ');
   const head = lineAppLink(SAVED_CARD_PICTURES.head.file)?.uri;
@@ -136,7 +170,7 @@ export function savedEntriesMessage(rows: SavedEntryRow[], today: string, groupI
       ...(mascot ? [{ type: 'image', url: mascot, size: '72px', aspectRatio: '1:1', aspectMode: 'fit', flex: 0 }] : []),
     ] } }),
     body: { type: 'box', layout: 'vertical', paddingAll: '20px', paddingTop: head ? '6px' : '18px', contents: [
-      ...shown.flatMap((row, at) => recordRow(row, at, today, groupId)),
+      ...shown.flatMap((row, at) => (slim ? slimRow(row, at, today) : recordRow(row, at, today, groupId))),
       ...(rows.length > shown.length ? [{ type: 'text', text: `อีก ${rows.length - shown.length} รายการ ดูในแอป`, size: 'xs', color: C.muted, margin: 'lg' }] : []),
       ...(rows.length ? [{ type: 'separator', color: C.text, margin: 'xl' },
       { type: 'box', layout: 'horizontal', margin: 'lg', alignItems: 'center', contents: [

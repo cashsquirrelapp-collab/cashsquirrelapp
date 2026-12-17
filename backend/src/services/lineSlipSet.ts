@@ -33,6 +33,9 @@ const NOTE_TTL_MS = 24 * 60 * 60_000;
 /** How long the claim of a quiet set lasts (cashflow_claim_webhook's lease) plus this before the every-minute job sends it. */
 export const SLIP_SET_GRACE_MS = 30_000;
 const WAIT_PREFIX = 'slipwait:';
+/** From this many pictures at once, one line says they are being saved before the card comes (owner, 2026-12-17: "ถ้าสมมติมัน
+ *  เยอะ … เอาข้อความหนึ่งทักไปก่อน ว่ารอสักครู่ เรากำลังบันทึกข้อมูลให้ แล้วพอบันทึกได้ ค่อยส่งการ์ด … เป็นการ์ดเดียว"). */
+export const SLIP_SET_ACK_MIN = 5;
 const summaryKey = (groupId: string) => `slipset:${groupId}`;
 const cronKey = (groupId: string) => `slipcron:${groupId}`;
 
@@ -43,6 +46,21 @@ export function slipSetOf(event: { imageSet?: { id?: string; index?: number; tot
   const index = Number(event.imageSet?.index), total = Number(event.imageSet?.total);
   if (!groupId || !Number.isInteger(index) || !Number.isInteger(total) || total < SLIP_SET_MIN || total > SLIP_SET_MAX || index < 1 || index > total) return null;
   return { groupId, index, total };
+}
+
+/**
+ * The line that says many pictures are being saved, once per set: the first picture to arrive sends it. Null for a set
+ * too small, a picture that is not first, or when the claim cannot be reached (then the card alone answers, as before).
+ */
+export async function slipSetAck(event: { imageSet?: { id?: string; index?: number; total?: number } }, deps: Pick<SlipSetDeps, 'claim' | 'finish'> = {}): Promise<LineMessage | null> {
+  const set = slipSetOf(event);
+  if (!set || set.total < SLIP_SET_ACK_MIN) return null;
+  const key = `slipack:${set.groupId}`;
+  try {
+    if ((await (deps.claim ?? claim)(key)) !== 'claimed') return null;
+    await (deps.finish ?? finish)(key).catch(() => undefined);
+  } catch { return null; }
+  return { type: 'text', text: `ได้รับรูปแล้ว ${set.total} รูปครับ รอสักครู่ เลขากำลังอ่านและบันทึกให้ทีละรูป เสร็จแล้วจะส่งสรุปเป็นการ์ดใบเดียว` };
 }
 
 /** One saved record for the card; `ref` lets 🗑 remove it (an expense or a job this slip made, never a payment on older work). */

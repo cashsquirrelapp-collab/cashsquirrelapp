@@ -184,3 +184,35 @@ test('wired in: the picture handler offers its waiting cards for the set\'s card
   const vault = readFileSync('backend/src/services/lineVaultChat.ts', 'utf8');
   assert.equal((vault.match(/pendingOnly:/g) ?? []).length, 2);
 });
+
+test('many pictures at once: the first says at once they are being saved; the card then lists all thirty', async () => {
+  // Owner, 2026-12-17: "ถ้าสมมติมันเยอะ … เอาข้อความหนึ่งทักไปก่อน ว่ารอสักครู่ เรากำลังบันทึกข้อมูลให้ แล้วพอมันบันทึกได้ มึงก็ค่อย
+  // ส่งการ์ดแจ้งเตือนมา 30 ฉบับเป็นการ์ดเดียว".
+  const { slipSetAck } = await import('../backend/src/services/lineSlipSet');
+  const claimed = new Set<string>();
+  const deps = { claim: async (key: string) => (claimed.has(key) ? 'done' as const : (claimed.add(key), 'claimed' as const)), finish: async () => undefined };
+  const set = (index: number, total: number) => ({ imageSet: { id: 'set-abc-123', index, total } });
+  const first = await slipSetAck(set(2, 30), deps);
+  assert.match(JSON.stringify(first), /ได้รับรูปแล้ว 30 รูปครับ รอสักครู่/);
+  assert.equal(await slipSetAck(set(1, 30), deps), null, 'said once per set');
+  assert.equal(await slipSetAck({ imageSet: { id: 'set-small', index: 1, total: 3 } }, deps), null, 'a few pictures: the card alone');
+  assert.equal(await slipSetAck({}, deps), null);
+
+  const { savedEntriesMessage } = await import('../backend/src/ai/lineEntrySaved');
+  const rows = Array.from({ length: 30 }, (_, at) => ({ kind: 'expense' as const, name: `ร้านค้าตัวอย่างสาขาที่ ${at + 1} ซื้อของใช้ในบ้าน`, amount: 100 + at, date: '2026-12-17', category: 'ของใช้ส่วนตัว', path: `/incomeExpense?expense=e${at}`, deletable: true }));
+  const card = savedEntriesMessage(rows, '2026-12-17', 'gabcdef0123456789abcdef01');
+  const json = JSON.stringify(card);
+  for (const at of [1, 15, 30]) assert.ok(json.includes(`สาขาที่ ${at} `), `row ${at}`);
+  assert.ok(!json.includes('ดูในแอป",') || !/อีก \d+ รายการ ดูในแอป/.test(json), 'nothing left out');
+  assert.match(json, /รวม 30 รายการ/);
+  assert.match(json, /ลบทั้งหมด/);
+  const lineBytes = [...JSON.stringify((card as { contents: unknown }).contents)].reduce((sum, char) => sum + (char.charCodeAt(0) < 128 ? 1 : 6), 0);
+  assert.ok(lineBytes <= 30_000, `one bubble as LINE counts it: ${lineBytes}`);
+  // Ten or fewer keep the full rows with ✏️ and 🗑.
+  assert.match(JSON.stringify(savedEntriesMessage(rows.slice(0, 5), '2026-12-17', 'gabcdef0123456789abcdef01')), /ai:del:gabcdef0123456789abcdef01:0/);
+
+  const fs = await import('node:fs');
+  const webhook = fs.readFileSync(new URL('../backend/src/handlers/line-webhook.ts', import.meta.url), 'utf8');
+  assert.match(webhook, /slipSetAck\(vaultFile\)/);
+  assert.match(webhook, /messages\.length && acked/);
+});
