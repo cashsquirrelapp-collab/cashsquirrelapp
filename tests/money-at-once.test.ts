@@ -61,13 +61,15 @@ test('LINE: money saved at once is a slim done slip with แก้ไข, no ย
   assert.ok(!answer.text.includes('การ์ดรอยืนยัน'));
 });
 
-test('LINE: two saved at once sit side by side; a card that still waits keeps its ยืนยัน', async () => {
+test('LINE: two saved at once are one list card, no carousel; a card that still waits keeps its ยืนยัน', async () => {
   const { lineAssistantAnswer } = await import('../backend/src/ai/lineBridge');
   const waiting: AssistantCard = { kind: 'confirm', id: 'p_00000009-0000-4000-8000-000000000000', title: 'เพิ่มงาน', changes: [{ label: 'งาน', value: 'ตัดต่อคลิป' }, { label: 'มูลค่างาน', value: '฿ 3,000' }] };
   const answer = (await lineAssistantAnswer({ user_id: 'u1' } as UserRow, 'ค่ากาแฟ 60 ค่าข้าว 60 แล้วก็งานตัดต่อ 3000', [],
     deps([expenseCard('p_00000001-0000-4000-8000-000000000000'), expenseCard('p_00000002-0000-4000-8000-000000000000'), waiting])))!;
   const all = JSON.stringify(answer.messages);
-  assert.match(all, /"type":"carousel"/);
+  // Owner, 2026-12-17: "ถ้าเป็นรายการยาวๆ แนะนำให้ทำการ์ดเดียว".
+  assert.ok(!all.includes('"type":"carousel"'));
+  assert.match(all, /บันทึกแล้ว 2 รายการ/);
   assert.ok(all.includes(`ai:confirm:${(waiting as { id: string }).id}`));
   assert.deepEqual(answer.proposalIds, [(waiting as { id: string }).id]);
   assert.ok(!all.includes('ยืนยันทั้งหมด'), 'one card left: no confirm-all');
@@ -100,4 +102,34 @@ test('LINE: a job saved at once shows เพิ่มงานแล้ว with 
   assert.match(JSON.stringify(answer.messages[2]), /แก้ไขเวลา/);
   assert.ok(!all.includes('ai:confirm:'), 'nothing to confirm');
   assert.equal(answer.proposalIds, undefined);
+});
+
+test('LINE: many records waiting are one line and one list card with ยืนยันทั้งหมด, never a card a record', async () => {
+  // Owner, 2026-12-17: a Grab activity page of fifteen rows was a carousel over LINE's 50 KB and the reply was refused.
+  const { lineAssistantAnswer } = await import('../backend/src/ai/lineBridge');
+  const waiting = Array.from({ length: 15 }, (_, at) => ({ kind: 'confirm', id: `p_${String(at + 1).padStart(8, '0')}-0000-4000-8000-000000000000`, title: 'เพิ่มรายจ่าย',
+    changes: [{ label: 'รายการ', value: `ค่าเดินทาง Grab เที่ยวที่ ${at + 1} จากหอพักไปมหาวิทยาลัย` }, { label: 'จำนวนเงิน', value: '฿ 40' }, { label: 'หมวด', value: 'เดินทาง' }] })) as AssistantCard[];
+  let kept = 0;
+  const answer = (await lineAssistantAnswer({ user_id: 'u1' } as UserRow, '(รูป)', [],
+    { ...deps(waiting, 'เตรียมรายจ่ายค่าเดินทางไว้ 15 รายการครับ\nตรวจแล้วกดยืนยันทั้งหมดได้เลย\n- Grab ฿40'), saveGroup: async (_u: string, _g: string, group: { cards: unknown[] }) => { kept = group.cards.length; } } as never))!;
+  const all = JSON.stringify(answer.messages);
+  assert.ok(!all.includes('"type":"carousel"'));
+  assert.equal(answer.messages.length, 2, 'one line, one card');
+  assert.equal(answer.messages[0].type, 'text');
+  assert.ok(!(answer.messages[0] as { text: string }).text.includes('\n'), 'one line');
+  assert.match(all, /ยืนยันทั้งหมด/);
+  assert.match(all, /เที่ยวที่ 15/);
+  assert.equal(kept, 15);
+  assert.ok(Buffer.byteLength(all) < 30_000);
+});
+
+test('LINE: a carousel is measured the way LINE counts it, Thai as escaped characters', async () => {
+  const { shapeLineReply } = await import('../backend/src/ai/lineFormat');
+  const cards = Array.from({ length: 12 }, (_, at) => ({ kind: 'confirm', id: `p_${String(at + 1).padStart(8, '0')}-0000-4000-8000-000000000000`, title: 'เพิ่มรายจ่าย',
+    changes: Array.from({ length: 8 }, (_, row) => ({ label: `หัวข้อภาษาไทยยาวๆ ${row}`, value: 'ข้อความภาษาไทยที่ยาวมากพอสมควรสำหรับการทดสอบขนาดของการ์ด' })) })) as AssistantCard[];
+  for (const message of shapeLineReply('', cards).messages) {
+    const json = JSON.stringify((message as { contents?: unknown }).contents ?? message);
+    const lineBytes = [...json].reduce((sum, char) => sum + (char.charCodeAt(0) < 128 ? 1 : 6), 0);
+    assert.ok(lineBytes <= 50_000, `a message LINE counts at ${lineBytes} bytes`);
+  }
 });

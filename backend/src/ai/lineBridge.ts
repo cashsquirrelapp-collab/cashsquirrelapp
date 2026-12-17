@@ -3,7 +3,7 @@ import { noteRoomAnswer } from '../services/lineRoom.js';
 import type { CertRead } from './wht50Match.js';
 import { HttpError } from '../http/guard.js';
 import type { LineMessage } from '../services/line.js';
-import { saveEntries } from './entrySave.js';
+import { ROUND_SIZE, saveEntries, type EntryDone } from './entrySave.js';
 import { savedEntriesMessage, type SavedEntryRow } from './lineEntrySaved.js';
 import type { SavedRecordRef } from './lineEntryDelete.js';
 import { lineAppLink, lineCard, lineDoneCard, lineReceiptLink, type DoneKind } from '../services/lineCards.js';
@@ -12,7 +12,7 @@ import type { UserRow } from '../services/lineAssistant.js';
 import { aiConfig, aiConfigFor } from './config.js';
 import { randomBytes } from 'node:crypto';
 import { isChoiceCard } from './choices.js';
-import { cardKind, cardLine, confirmAllMessage, lineAssistantReply, listFocus, shapeLineReply } from './lineFormat.js';
+import { cardKind, cardLine, confirmAllMessage, LIST_CARD_ROWS, lineAssistantReply, listFocus, shapeLineReply } from './lineFormat.js';
 import { continueTurns, continueWhy, keepForApp } from './lineContinue.js';
 import { LINE_CARD_COLORS } from '../services/lineCards.js';
 import { rateLimit } from '../security/rateLimit.js';
@@ -148,10 +148,17 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
     // Money saved at once (autoSave.ts, owner 2026-12-12: "บันทึกได้เลยไม่ต้องกดยืนยัน"): each a done slip with แก้ไข, under the
     // words; the rest of the answer as before.
     const savedNow = reply.cards.filter((card): card is ConfirmCard => card.kind === 'confirm' && card.status === 'applied' && Boolean(card.saved));
-    const cards = reply.cards.filter(card => !isPlansLink(card) && !savedNow.includes(card as ConfirmCard));
+    // Several records waiting (owner, 2026-12-17, a Grab activity page of fifteen trips: a carousel of a card each went over
+    // LINE's 50 KB and the whole answer was refused; "ถ้ามันหลายรายการ … ตอบแค่บรรทัดเดียว แล้วส่งการ์ดรายการยาวๆ การ์ดเดียว"):
+    // one line of words and one list card with ยืนยันทั้งหมด, never a card a record. Cards to pick one of stay as they are.
+    const waitingList = asking ? [] : reply.cards.filter((card): card is ConfirmCard => card.kind === 'confirm' && card.status !== 'applied' && !isChoiceCard(card));
+    // Up to the rows one card lists, and only cards whose changes a row can say; a card too long for LINE, or a list longer
+    // than one card, goes on in the app as before (continueWhy).
+    const listMode = waitingList.length >= 2 && waitingList.length <= LIST_CARD_ROWS && !shapeLineReply('', waitingList).oversized;
+    const cards = reply.cards.filter(card => !isPlansLink(card) && !savedNow.includes(card as ConfirmCard) && !(listMode && waitingList.includes(card as ConfirmCard)));
     // What the question is about stands out in a list of records (the delivery date, the payment date or the amount).
     const focus = listFocus(text);
-    let shaped = shapeLineReply(shown, cards, undefined, { focus });
+    let shaped = shapeLineReply(listMode || savedNow.length >= 2 ? oneLine(shown) : shown, cards, undefined, { focus });
     // ทำต่อในแอป (owner's plan, item 4): an answer LINE cannot give complete goes on in the app's chat with this conversation.
     const why = continueWhy({ text, history, asking: Boolean(asking), left: shaped.left, oversized: shaped.oversized });
     if (why) {
@@ -176,14 +183,16 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
     // ยืนยันทั้งหมด (owner, 2026-11-15): several cards LINE shows in full get one card that confirms them all. It takes the
     // last place, before ทำต่อในแอป for analysis; cards LINE could not show in full go on in the app instead.
     // Cards to pick one of (a money-in slip's jobs, choices.ts) are never confirmed together.
-    const confirms = cards.filter(card => card.kind === 'confirm' && !isChoiceCard(card));
-    if (!asking && confirms.length >= 2 && shaped.left === 0 && !shaped.oversized) {
+    if (listMode) {
       try {
         const groupId = `g${randomBytes(12).toString('hex')}`;
-        await (deps.saveGroup ?? saveCardGroup)(user.user_id, groupId, { cards: confirms, files: 0 });
-        const base = why === 'detail' ? shapeLineReply(shown, cards, undefined, { focus }).messages : messages;
-        messages = [...base.slice(0, 4), confirmAllMessage(groupId, confirms as ConfirmCard[])];
-      } catch { console.error('line-assistant: the cards were not grouped'); }
+        await (deps.saveGroup ?? saveCardGroup)(user.user_id, groupId, { cards: waitingList, files: 0 });
+        messages = [...messages.slice(0, 4), confirmAllMessage(groupId, waitingList)];
+      } catch {
+        // Not kept: the cards one by one, as before (shapeLineReply sizes the carousels).
+        console.error('line-assistant: the cards were not grouped');
+        messages = [...messages, ...shapeLineReply('', waitingList).messages].slice(0, 5);
+      }
     }
     // Asked for a table (owner, 2026-12-11: "ขอตารางค่าใช้จ่าย ... ส่ง Google Sheet ... ที่เป็นไฟล์ของเขา"): the answer stays,
     // and the person's own sheet comes under it, or the way to make one (services/lineSheetCard.ts).
@@ -363,7 +372,7 @@ async function guessEntryCategory(user: UserRow, name: string): Promise<string |
  */
 export function savedListMessage(saved: ConfirmCard[]): LineMessage {
   if (saved.length === 1) return savedMoneyMessage(saved);
-  const shown = saved.slice(0, 12);
+  const shown = saved.slice(0, LIST_CARD_ROWS);
   const row = (card: ConfirmCard, ...labels: string[]) => card.changes.find(item => labels.includes(item.label) && item.value && item.value !== '—')?.value;
   const allExpense = saved.every(card => card.saved?.kind === 'add_expense');
   const allIncome = saved.every(card => card.saved?.kind !== 'add_expense');
@@ -401,6 +410,8 @@ const MONEY_WORDS = ['จำนวนเงิน', 'ยอดรับ', 'ย�
 /** Money saved at once, said in LINE: one slim done slip per record (the slip a saved expense or income has everywhere), side
  *  by side when several; แก้ไข opens it, and an expense also has ดูใบรับรองแทนใบเสร็จ. */
 export function savedMoneyMessage(saved: ConfirmCard[]): LineMessage {
+  // Several saved together (owner, 2026-12-17: "ถ้าเป็นรายการยาวๆ แนะนำให้ทำการ์ดเดียว"): one card, a row each.
+  if (saved.length > 1) return savedListMessage(saved);
   const bubbles = saved.slice(0, 10).map(card => {
     const kind: DoneKind = card.saved!.kind === 'add_expense' ? 'expense' : 'income';
     const row = (...labels: string[]) => card.changes.find(item => labels.includes(item.label) && item.value && item.value !== '—')?.value;
@@ -421,6 +432,15 @@ export function savedMoneyMessage(saved: ConfirmCard[]): LineMessage {
   });
   if (bubbles.length === 1) return bubbles[0];
   return { type: 'flex', altText: `บันทึกแล้ว ${saved.length} รายการ`, contents: { type: 'carousel', contents: bubbles.map(message => message.contents) } } as LineMessage;
+}
+
+/** One line of the answer, when a list card carries the rest (owner, 2026-12-17: "ข้อความที่มึงตอบ…บรรทัดเดียวก็ได้"). */
+export function oneLine(text: string): string {
+  const first = text.split(/\n+/).map(line => line.trim()).find(Boolean) ?? '';
+  if (first.length <= 160) return first;
+  const cut = first.slice(0, 160);
+  const end = Math.max(cut.lastIndexOf(' '), cut.lastIndexOf('ครับ') >= 0 ? cut.lastIndexOf('ครับ') + 4 : -1);
+  return (end > 60 ? cut.slice(0, end) : cut).trim();
 }
 
 /** The file links, replaceable for tests (lineFileLinks.ts). */
@@ -564,9 +584,16 @@ export async function lineGroupCommand(user: UserRow, command: { action: 'confir
   const sheetRows: { url: string; tab: string; file: string; row: number }[] = [];
   // What became of each card, named in the card that answers (owner, 2026-11-15: "เขียนกำกับ ... ว่าแก้ไขคลิปไหนบ้าง").
   const marks = new Map<string, { text: string; bad?: boolean }>();
+  // A long list (owner, 2026-12-17: fifteen Grab trips in one card) is saved in runs of its own, five at a time with their
+  // sheet rows written together (entrySave.ts), so the answer comes inside LINE's time; what a run did not save is tried here.
+  const batched = !deps.confirm && cards.length > ROUND_SIZE
+    ? await saveEntries(cards.map(card => card.id), { userId: user.user_id, channel: 'line', confirm: id => confirmProposal(supabaseAssistantDb, user.user_id, id, { channel: 'line' }) })
+      .catch(() => new Map<string, EntryDone>())
+    : new Map<string, EntryDone>();
   for (const card of cards) {
     try {
-      const done = await (deps.confirm ?? ((id, proposal) => confirmProposal(supabaseAssistantDb, id, proposal, { channel: 'line' })))(user.user_id, card.id);
+      const early = batched.get(card.id);
+      const done = early ?? await (deps.confirm ?? ((id, proposal) => confirmProposal(supabaseAssistantDb, id, proposal, { channel: 'line' })))(user.user_id, card.id);
       saved += 1;
       path ??= done.path;
       confirmed.push({ id: card.id, done });
@@ -607,12 +634,12 @@ export async function lineGroupCommand(user: UserRow, command: { action: 'confir
     status: failed ? `บันทึกแล้ว ${saved} จาก ${cards.length} รายการ` : edits ? `แก้ไขแล้ว ${saved + already} รายการ`
       : command.kind ? `บันทึก${KIND_WORDS[command.kind]}แล้ว ${saved + already} รายการ` : `บันทึกแล้ว ${saved + already} รายการ`,
     altText: `บันทึกแล้ว ${saved} รายการ`,
-    rows: cards.slice(0, 10).map(card => {
+    rows: cards.slice(0, LIST_CARD_ROWS).map(card => {
       const line = cardLine(card);
       const mark = marks.get(card.id);
       return { name: line.name, lines: [`${mark?.text ?? 'บันทึกแล้ว'} · ${line.detail}`], bad: mark?.bad };
     }),
-    ...(cards.length > 10 ? { more: `และอีก ${cards.length - 10} รายการ` } : {}),
+    ...(cards.length > LIST_CARD_ROWS ? { more: `และอีก ${cards.length - LIST_CARD_ROWS} รายการ` } : {}),
     extra: attached ? [{ label: 'แนบรูปกับรายการ', value: `${attached} รูป` }] : undefined,
     ...(failed ? { note: 'กด “บันทึกทั้งหมด” อีกครั้ง หรือ “ดูทีละใบ” เพื่อดูรายการที่ยังไม่สำเร็จ' } : sheetLine ? { note: `${sheetLine} กดดูในชีต ระบบจะเลือกแถวใหม่ไว้ให้` } : {}),
     // The sheet last (owner, 2026-11-16: "ชีตควรที่จะอยู่ด้านล่างสุดเลย"): ดูในชีต opens the new rows selected.

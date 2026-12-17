@@ -4,7 +4,7 @@ import type { Route } from './types.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v75';
+export const PROMPT_VERSION = 'secretary-v76';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -610,7 +610,11 @@ const VAULT_FILE_RULES = `FILES TO KEEP: the app keeps the user's files in ค�
 - For any file: when you can prepare a card, prepare it instead of asking permission to prepare it; the card's button
   is the user's yes.
 - Several files in one message (each named before it, ไฟล์ที่ N: name): read every one, handle each as its own item (one
-  card per slip or receipt, never one card adding them up), and give attach_file the file_name of the file it keeps.`;
+  card per slip or receipt, never one card adding them up), and give attach_file the file_name of the file it keeps.
+- A history page of an app (rides, food orders, shopping) is read from whose side it is: the rider's or buyer's list
+  (trips taken, orders, tips, points earned, "Rebook", "Rate") is money the user paid out, one expense per row, never
+  income; only a driver's or seller's earnings page is money in. Rows marked cancelled or refunded are skipped. In one
+  propose_add_records call, then one line saying how many (owner, 2026-12-17: a passenger's ride list saved as income).`;
 
 // 50 ทวิ follow-up (owner, 2026-10-31: "ใบ 50 ทวิ แจ้งเตือนได้ด้วย ... อยากให้น้องถามแนบนั่นนี่ไหม").
 const WHT50_RULES = `ใบ 50 ทวิ: after you prepare a received payment (propose_record_payment, or a job saved as paid) for a job with 3%

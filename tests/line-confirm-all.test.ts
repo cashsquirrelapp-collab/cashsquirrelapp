@@ -34,7 +34,7 @@ function answerDeps(cards: AssistantCard[], text = 'เปลี่ยนวั�
   } };
 }
 
-test('several cards in LINE end with one ยืนยันทั้งหมด card that names each record; the cards stay above as they are', async () => {
+test('several cards in LINE are one ยืนยันทั้งหมด card that names each record, under one line of words', async () => {
   const { lineAssistantAnswer } = await import('../backend/src/ai/lineBridge');
   const { groups, deps } = answerDeps(CARDS);
   const answer = (await lineAssistantAnswer({ user_id: USER } as UserRow, 'แก้วันชำระของ 3 โปรเจกต์นี้เป็นอีก 5 วัน', [], deps))!;
@@ -48,8 +48,11 @@ test('several cards in LINE end with one ยืนยันทั้งหมด
   assert.match(last, /กำหนดรับเงิน 20 พ.ย. 2569 → 25 พ.ย. 2569/);
   assert.ok(last.includes(`"data":"ai:confirmall:${groups[0].id}"`), 'one button confirms them all');
   assert.ok(last.includes(`"data":"ai:cancelall:${groups[0].id}"`));
-  // The three cards are still there, each with its own ยืนยัน.
-  for (const card of CARDS) assert.ok(flat(answer.messages).includes(`ai:confirm:${(card as { id: string }).id}`));
+  // Owner, 2026-12-17 ("ไม่ต้องแสดงเป็นการ์ด 4-5-6 การ์ดให้เลื่อน … ตอบแค่บรรทัดเดียว แล้วส่งการ์ดรายการยาวๆ การ์ดเดียว"):
+  // one line, then the one list card; no card a record.
+  assert.equal(answer.messages.length, 2);
+  assert.equal(answer.messages[0].type, 'text');
+  for (const card of CARDS) assert.ok(!flat(answer.messages).includes(`ai:confirm:${(card as { id: string }).id}`));
   // The webhook turns the button into the group command the chat already answers.
   const fs = await import('node:fs');
   assert.match(fs.readFileSync(new URL('../backend/src/handlers/line-webhook.ts', import.meta.url), 'utf8'), /ai:\(confirmall\|cancelall\|showall\):\(g\[A-Za-z0-9\]\{6,40\}\)/);

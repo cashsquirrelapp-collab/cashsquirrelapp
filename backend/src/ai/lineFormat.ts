@@ -367,7 +367,9 @@ function cardMessage(card: AssistantCard, context: ReplyContext): LineMessage | 
 
 const CAROUSEL_MAX_BUBBLES = 12;
 const CAROUSEL_MAX_BYTES = 48_000; // LINE takes a carousel of up to 50 KB.
-const jsonBytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
+// Measured as LINE does (owner's log 2026-12-17: a carousel we counted under 48 KB was refused as over 50 KB): every
+// character outside ASCII as an escaped \uXXXX, six bytes, not its three in UTF-8.
+const jsonBytes = (value: unknown) => { const json = JSON.stringify(value); let bytes = 0; for (let at = 0; at < json.length; at += 1) bytes += json.charCodeAt(at) < 128 ? 1 : 6; return bytes; };
 
 /**
  * The cards as LINE messages: one card alone, several in swipeable carousels (up to 12 bubbles and 50 KB each), so
@@ -689,17 +691,19 @@ export function cardRows(cards: ConfirmCardLike[], max = 10, marks?: Map<string,
 
 /**
  * ยืนยันทั้งหมด under several cards in LINE (owner, 2026-11-15: "แก้ ... 3 โปรเจกต์ ... ต้องมากดยืนยัน 3 รอบ ... อยากให้มีปุ่ม
- * ยืนยันทั้งหมด ปุ่มเดียว ... เอาปุ่มกดทั้งหมดเอาไว้ใส่ในไลน์ด้วย"): the cards stay above as they are; this one names each
- * record and confirms them all, or cancels them all. Each is still confirmed on its own, with the app's checks.
+ * ยืนยันทั้งหมด ปุ่มเดียว ... เอาปุ่มกดทั้งหมดเอาไว้ใส่ในไลน์ด้วย"); since 2026-12-17 it is the only card for several records
+ * (one list, no carousel): it names each record and confirms them all, or cancels them all. Each is still confirmed on its own, with the app's checks.
  */
+export const LIST_CARD_ROWS = 25;
 export function confirmAllMessage(groupId: string, cards: AssistantCard[]): LineMessage {
   const C = LINE_CARD_COLORS;
   const confirms = cards.filter((card): card is ConfirmCardLike => card.kind === 'confirm');
   const message = lineCard({
-    title: 'ยืนยันทั้งหมด', subtitle: 'กดครั้งเดียว บันทึกทุกการ์ดด้านบน', tag: 'รอยืนยัน', character: 'review', compact: true,
+    title: 'ยืนยันทั้งหมด', subtitle: 'กดครั้งเดียว บันทึกทุกรายการในการ์ดนี้', tag: 'รอยืนยัน', character: 'review', compact: true,
     metric: { label: 'จำนวนที่จะบันทึก', value: `${confirms.length} รายการ` },
     altText: `ยืนยันทั้งหมด ${confirms.length} รายการ: ${confirms.map(card => cardLine(card).name).join(', ')}`.slice(0, 400),
-    body: cardRows(confirms), note: 'ยังกดยืนยันทีละการ์ดด้านบนได้เหมือนเดิม การ์ดหมดเวลาใน 30 นาที',
+    // The whole list in this one card (owner, 2026-12-17): no card a record above it any more.
+    body: cardRows(confirms, LIST_CARD_ROWS), note: 'แก้ไขรายการได้ในแอปหลังบันทึก การ์ดหมดเวลาใน 30 นาที',
   }) as LineMessage & { contents: Record<string, unknown> };
   const button = (label: string, action: string, primary: boolean) => ({ type: 'button', style: primary ? 'primary' : 'secondary', height: 'sm',
     color: primary ? C.accent : C.subtle, flex: 1, action: { type: 'postback', label, data: `ai:${action}:${groupId}`, displayText: label } });
