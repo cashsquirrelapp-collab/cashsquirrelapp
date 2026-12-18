@@ -128,8 +128,8 @@ test('computer: a job card opens as a page with its brief, written and saved the
  const peek=page.getByTestId('calendar-job-peek');
  await expect(peek.getByRole('heading',{name:'คลิปรีวิวสกินแคร์'})).toBeVisible();
  await expect(peek).toContainText('แบรนด์ บี');
- await expect(peek.locator('#job-peek-note')).toHaveValue('บรีฟ: คลิป 60 วิ เน้นเนื้อครีม');
- await peek.locator('#job-peek-note').fill('บรีฟ: คลิป 60 วิ เน้นเนื้อครีม\nส่งไฟล์ทาง Drive');
+ await expect(peek.getByTestId('job-brief')).toHaveValue('บรีฟ: คลิป 60 วิ เน้นเนื้อครีม');
+ await peek.getByTestId('job-brief').fill('บรีฟ: คลิป 60 วิ เน้นเนื้อครีม\nส่งไฟล์ทาง Drive');
  await peek.getByRole('button',{name:'บันทึกบรีฟ'}).click();
  await expect.poll(()=>saved.filter(c=>c.table==='cashflow_jobs').at(-1)?.data?.note).toBe('บรีฟ: คลิป 60 วิ เน้นเนื้อครีม\nส่งไฟล์ทาง Drive');
  expect(await textOverlapIssues(page)).toEqual([]);

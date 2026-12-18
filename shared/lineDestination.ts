@@ -14,11 +14,14 @@ export function safeLineDestination(value: unknown): string | undefined {
   // for the id among the signed-in account's own records.
   const recordId = (name: string) => { const id = url.searchParams.get(name); return id && /^[A-Za-z0-9_.-]{1,128}$/.test(id) && !['__proto__', 'constructor', 'prototype'].includes(id) ? id : null; };
   if (url.pathname === '/jobs' && recordId('job')) query.set('job', recordId('job')!);
+  // A job opened as a page on ตารางงาน, with its brief and files (owner, 2026-12-18), and which of its views.
+  if (url.pathname === '/calendar' && recordId('job')) query.set('job', recordId('job')!);
+  const view = url.searchParams.get('view');
+  if (url.pathname === '/calendar' && view && ['calendar', 'board', 'table', 'timeline'].includes(view)) query.set('view', view);
   if (url.pathname === '/incomeExpense' && recordId('expense')) query.set('expense', recordId('expense')!);
   // ดูใบรับรองแทนใบเสร็จ on a saved expense's card (owner, 2026-12-06): the expense's substitute receipt opens.
   if (url.pathname === '/incomeExpense' && recordId('expense') && url.searchParams.get('receipt') === '1') query.set('receipt', '1');
   if (url.pathname === '/line-documents') {
-    const view = url.searchParams.get('view');
     const file = url.searchParams.get('file');
     const kind = url.searchParams.get('kind');
     if (view === 'filed' || view === 'missing') query.set('view', view);

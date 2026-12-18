@@ -1,0 +1,251 @@
+/* ตารางงาน's board, table and job page (owner, 2026-12-18, their Notion "Flow Board"). One set of tokens for computers and
+   phones, from the app's own neutrals; a stage is a small dot and its name, never a coloured card. Money in is green. */
+.wb, .wb-work, .wb-picker, .wb-manager, .wb-pick, .wb-tag { --wb-text: var(--text); --wb-muted: var(--muted); --wb-line: var(--border); --wb-soft: var(--faint); --wb-card: var(--white); --wb-accent: #C24A16; --wb-in: #12724A; --wb-late: #C43A3A; }
+.dark :is(.wb, .wb-work, .wb-picker, .wb-manager, .wb-pick, .wb-tag) { --wb-accent: #FF9A6B; --wb-in: #6FD3A3; --wb-late: #F19A9A; }
+
+.wb-tag { display: inline-flex; align-items: center; gap: 7px; min-width: 0; font-size: 13px; font-weight: 600; line-height: 1.5; color: var(--wb-text); }
+.wb-tag > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.wb-tag, .wb-chip) > i, .wb-manager li > i { --dot: #E65F2B; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }
+:is(.wb-tag, .wb-chip).is-t0 > i, .wb-manager li > i.is-t0 { --dot: #E5A93C; }
+:is(.wb-tag, .wb-chip).is-t1 > i, .wb-manager li > i.is-t1 { --dot: #E65F2B; }
+:is(.wb-tag, .wb-chip).is-t2 > i, .wb-manager li > i.is-t2 { --dot: #A63F1B; }
+:is(.wb-tag, .wb-chip).is-t3 > i, .wb-manager li > i.is-t3 { --dot: #B08968; }
+:is(.wb-tag, .wb-chip).is-t4 > i, .wb-manager li > i.is-t4 { --dot: #F4A582; }
+:is(.wb-tag, .wb-chip).is-t5 > i, .wb-manager li > i.is-t5 { --dot: #6F4E37; }
+.dark :is(.wb-tag, .wb-chip).is-t2 > i, .dark .wb-manager li > i.is-t2 { --dot: #C9603A; }
+.dark :is(.wb-tag, .wb-chip).is-t5 > i, .dark .wb-manager li > i.is-t5 { --dot: #9C7A62; }
+:is(.wb-tag, .wb-chip).is-none > i { background: transparent; box-shadow: inset 0 0 0 1.5px #A8A29B; }
+:is(.wb-tag, .wb-chip).is-sent > i { --dot: #18A66A; }
+
+.wb-tag.is-inchip { display: flex; gap: 5px; margin-top: 1px; font-size: 11px; font-weight: 500; color: inherit; }
+.wb-tag.is-inchip > i { width: 6px; height: 6px; }
+
+.wb-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.wb-bar > p { font-size: 13px; line-height: 1.5; color: var(--wb-text); }
+.wb-bar > p > span { color: var(--wb-muted); }
+.wb-bar > div { display: flex; gap: 8px; }
+.wb-check { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 13px; line-height: 1.5; color: var(--wb-text); cursor: pointer; }
+.wb-check input { width: 16px; height: 16px; accent-color: #E65F2B; cursor: pointer; }
+
+/* The columns scroll sideways inside the board. */
+.wb-rail { display: flex; align-items: flex-start; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 12px; scrollbar-width: thin; }
+.wb-rail:focus-visible, .wb-tablebox:focus-visible { outline: 2px solid #E65F2B; outline-offset: 2px; border-radius: 14px; }
+.wb-col { flex: 0 0 256px; min-width: 0; padding: 8px; border-radius: 14px; background: var(--wb-soft); transition: background-color 0.15s, box-shadow 0.15s; }
+.wb-col.is-over { background: #FFF1E8; box-shadow: inset 0 0 0 1.5px #E65F2B; }
+.dark .wb-col.is-over { background: rgba(230, 95, 43, 0.14); }
+.wb-col > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; padding: 0 6px 4px; }
+.wb-col > header small { flex: none; font-size: 12.5px; line-height: 1.5; color: var(--wb-muted); font-variant-numeric: tabular-nums; }
+.wb-col > ul { display: grid; gap: 8px; }
+.wb-card { overflow: hidden; border: 1px solid var(--wb-line); border-radius: 12px; background: var(--wb-card); transition: border-color 0.15s, opacity 0.15s; }
+.wb-card[draggable="true"] { cursor: grab; }
+.wb-card[draggable="true"]:active { cursor: grabbing; }
+.wb-card:hover { border-color: color-mix(in srgb, var(--wb-text) 22%, var(--wb-line)); }
+.wb-card.is-dragging { opacity: 0.45; }
+.wb-card-open { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; padding: 11px 12px 10px; color: var(--wb-text); text-align: left; cursor: inherit; }
+.wb.is-phone .wb-card-open { cursor: pointer; }
+.wb-card-open > b { display: -webkit-box; max-width: 100%; overflow: hidden; font-size: 14px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.wb-client { max-width: 100%; overflow: hidden; font-size: 12.5px; line-height: 1.5; color: var(--wb-muted); text-overflow: ellipsis; white-space: nowrap; }
+.wb-money { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; width: 100%; margin-top: 4px; font-size: 12.5px; line-height: 1.5; }
+.wb-money strong { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.wb-paid, .wb-partial, .wb-unpaid { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--wb-in); }
+.wb-paid { font-weight: 600; }
+.wb-paid svg { width: 14px; height: 14px; stroke-width: 2.6; }
+.wb-unpaid { color: var(--wb-muted); }
+.wb-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin-top: 4px; }
+.wb-date { display: inline-flex; align-items: center; gap: 5px; min-width: 0; font-size: 12.5px; line-height: 1.5; color: var(--wb-text); white-space: nowrap; }
+.wb-date svg { flex: none; width: 14px; height: 14px; color: var(--wb-muted); }
+.wb-date.is-none { color: var(--wb-muted); }
+.wb-date.is-near, .wb-date.is-near svg { color: var(--wb-accent); }
+.wb-date.is-late, .wb-date.is-late svg { color: var(--wb-late); }
+.wb-marks { display: inline-flex; flex: none; gap: 8px; font-size: 12px; line-height: 1.5; color: var(--wb-muted); }
+.wb-marks > span { display: inline-flex; align-items: center; gap: 3px; }
+.wb-marks svg { width: 14px; height: 14px; }
+.wb-move { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; padding: 0 8px 0 12px; border-top: 1px solid var(--wb-line); cursor: pointer; }
+.wb-move > span:last-child { display: inline-flex; flex: none; align-items: center; gap: 2px; font-size: 13px; line-height: 1.5; color: var(--wb-accent); }
+.wb-move > span:last-child svg { width: 16px; height: 16px; }
+.wb-add, .wb-more { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 40px; margin-top: 4px; padding: 0 8px; border-radius: 10px; font-size: 13px; line-height: 1.5; color: var(--wb-muted); text-align: left; cursor: pointer; }
+.wb-add svg { width: 16px; height: 16px; }
+.wb-add:hover, .wb-more:hover { background: color-mix(in srgb, var(--wb-text) 6%, transparent); color: var(--wb-text); }
+.wb-none { padding: 8px; font-size: 13px; line-height: 1.5; color: var(--wb-muted); }
+.wb-empty { padding: 40px 16px; border: 1px dashed var(--wb-line); border-radius: 14px; font-size: 14px; line-height: 1.5; color: var(--wb-muted); text-align: center; }
+
+/* Phones: one column at a time with the next one's edge in sight; the stage names above say where you are. */
+.wb.is-phone { margin-top: 12px; }
+.wb-jump { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.wb-jump > div { position: relative; display: flex; flex: 1; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.wb-jump > div::-webkit-scrollbar { display: none; }
+.wb-jump > div > button { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 44px; padding: 0 13px; border: 1px solid var(--wb-line); border-radius: 999px; background: var(--wb-card); font-size: 13px; line-height: 1.5; color: var(--wb-text); white-space: nowrap; cursor: pointer; }
+.wb-jump > div > button > span { color: var(--wb-muted); font-variant-numeric: tabular-nums; }
+.wb-jump > div > button[aria-pressed="true"] { border-color: #F3B08C; background: #FFF1E8; color: #A63F1B; font-weight: 600; }
+.wb-jump > div > button[aria-pressed="true"] > span { color: inherit; }
+.dark .wb-jump > div > button[aria-pressed="true"] { border-color: rgba(255, 154, 107, 0.45); background: rgba(255, 154, 107, 0.14); color: #FF9A6B; }
+.wb-manage { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid var(--wb-line); border-radius: 12px; background: var(--wb-card); color: var(--wb-text); cursor: pointer; }
+.wb-manage svg { width: 18px; height: 18px; }
+.wb.is-phone .wb-rail { position: relative; gap: 10px; margin: 0 -16px; padding: 0 16px 12px; scroll-snap-type: x mandatory; scroll-padding: 0 16px; scrollbar-width: none; }
+.wb.is-phone .wb-rail::-webkit-scrollbar { display: none; }
+.wb.is-phone .wb-col { flex-basis: calc(100% - 28px); scroll-snap-align: start; }
+.wb.is-phone .wb-card-open > b { font-size: 15px; }
+.wb.is-phone :is(.wb-add, .wb-more) { min-height: 44px; font-size: 14px; }
+
+/* The table: rows of one height, scrolling inside its own box. */
+.wb-tablebox { overflow-x: auto; border: 1px solid var(--wb-line); border-radius: 14px; background: var(--wb-card); }
+.wb-tablebox table { width: 100%; min-width: 820px; border-collapse: collapse; font-size: 13.5px; line-height: 1.5; color: var(--wb-text); }
+.wb-tablebox th { padding: 9px 14px; font-size: 12.5px; font-weight: 500; color: var(--wb-muted); text-align: left; white-space: nowrap; }
+.wb-tablebox td { height: 48px; padding: 4px 14px; border-top: 1px solid var(--wb-line); white-space: nowrap; }
+.wb-tablebox td .wb-date, .wb-tablebox td > span { vertical-align: middle; }
+.wb-tablebox .is-num { text-align: right; font-variant-numeric: tabular-nums; }
+.wb-tablebox tbody tr:hover { background: color-mix(in srgb, var(--wb-soft) 60%, transparent); }
+.wb-cut { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.wb-name { display: inline-flex; align-items: center; gap: 8px; max-width: 300px; min-height: 40px; font-weight: 600; text-align: left; cursor: pointer; }
+.wb-name > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wb-name:hover > span { text-decoration: underline; text-underline-offset: 3px; }
+.wb-name small { display: inline-flex; flex: none; align-items: center; gap: 3px; font-size: 12px; font-weight: 400; color: var(--wb-muted); }
+.wb-name small svg { width: 13px; height: 13px; }
+.wb-select { position: relative; display: inline-flex; align-items: center; min-height: 36px; max-width: 190px; padding: 0 12px; border: 1px solid var(--wb-line); border-radius: 999px; background: var(--wb-card); }
+.wb-select .wb-tag { font-weight: 500; }
+.wb-select.is-empty { border-style: dashed; font-size: 13px; line-height: 1.5; color: var(--wb-muted); }
+.wb-select select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.wb-select select:disabled { cursor: default; }
+.wb-select:focus-within { outline: 2px solid #E65F2B; outline-offset: 1px; }
+.wb-select:hover { border-color: color-mix(in srgb, var(--wb-text) 25%, var(--wb-line)); }
+
+/* The statuses as chips on a job's page, and the name typed for a new one. */
+.wb-picker { display: flex; flex-wrap: wrap; gap: 6px; }
+.wb-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 12px; border: 1px solid var(--wb-line); border-radius: 999px; background: var(--wb-card); font-size: 13px; line-height: 1.5; color: var(--wb-text); cursor: pointer; }
+.wb-chip:hover { background: var(--wb-soft); }
+.wb-picker button[aria-pressed="true"] { border-color: #F3B08C; background: #FFF1E8; color: #A63F1B; font-weight: 600; }
+.dark .wb-picker button[aria-pressed="true"] { border-color: rgba(255, 154, 107, 0.45); background: rgba(255, 154, 107, 0.14); color: #FF9A6B; }
+.wb-pick { padding: 18px 20px max(20px, env(safe-area-inset-bottom)); }
+.wb-pick h2 { padding-right: 36px; font-size: 17px; font-weight: 600; line-height: 1.45; color: var(--wb-text); }
+.wb-pick > p { margin: 2px 0 14px; padding-right: 36px; overflow: hidden; font-size: 13px; line-height: 1.5; color: var(--wb-muted); text-overflow: ellipsis; white-space: nowrap; }
+:is(.wb-pick, .ksm-peek) .wb-picker { gap: 8px; }
+:is(.wb-pick, .ksm-peek) .wb-picker :is(.wb-chip, .wb-newstage) { min-height: 44px; padding: 0 15px; font-size: 14px; }
+.wb-chip svg { width: 13px; height: 13px; margin-right: -3px; opacity: 0.75; }
+.wb-deliver { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; min-height: 44px; margin-top: 16px; border: 1px solid var(--wb-line); border-radius: 10px; background: var(--wb-card); font-size: 14px; font-weight: 500; line-height: 1.5; color: var(--wb-text); cursor: pointer; }
+.wb-deliver svg { width: 17px; height: 17px; color: var(--wb-in); }
+.wb-newstage { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border: 1px dashed color-mix(in srgb, var(--wb-text) 28%, transparent); border-radius: 999px; font-size: 13px; font-weight: 500; line-height: 1.5; color: var(--wb-accent); white-space: nowrap; cursor: pointer; }
+.wb-newstage:hover { background: var(--wb-soft); }
+.wb-newstage svg { width: 15px; height: 15px; }
+.wb-newform { display: flex; gap: 6px; width: 250px; max-width: 100%; }
+.wb-newform input { flex: 1; min-width: 0; height: 36px; padding: 0 12px; border: 1px solid #E65F2B; border-radius: 10px; background: var(--wb-card); font-size: 13.5px; color: var(--wb-text); outline: none; }
+.wb-newform input::placeholder { color: var(--wb-muted); }
+.wb-newform button { flex: none; min-height: 36px; padding: 0 13px; border: 1px solid rgba(230, 95, 43, 0.45); border-radius: 10px; background: #FFF1EA; font-size: 13px; font-weight: 600; line-height: 1.5; color: var(--wb-accent); cursor: pointer; }
+.wb-newform button:disabled { border-color: var(--wb-line); background: var(--wb-soft); color: var(--wb-muted); cursor: default; }
+.dark .wb-newform button:not(:disabled) { background: rgba(255, 154, 107, 0.14); }
+:is(.wb-pick, .ksm-peek, .wb.is-phone) .wb-newform :is(input, button) { height: 44px; font-size: 16px; }
+:is(.wb-pick, .ksm-peek, .wb.is-phone) .wb-newform button { font-size: 14px; }
+.wb.is-phone .wb-newstage { min-height: 44px; font-size: 14px; }
+/* After the last status on the board; with none yet, it also says what they are for. */
+.wb-addcol { flex: 0 0 256px; min-width: 0; padding: 4px 0; }
+.wb-addcol:not(.wb-start) .wb-newstage { width: 100%; min-height: 40px; border-radius: 14px; }
+.wb-start { padding: 14px; border: 1px dashed color-mix(in srgb, var(--wb-text) 22%, transparent); border-radius: 14px; }
+.wb-start > p { margin-bottom: 10px; font-size: 13px; line-height: 1.6; color: var(--wb-muted); }
+.wb.is-phone .wb-start { margin-bottom: 12px; }
+.wb.is-phone .wb-start > p { font-size: 14px; }
+.wb.is-phone .wb-start .wb-newform { width: 100%; }
+.wb.is-phone .wb-addcol { flex-basis: calc(100% - 28px); scroll-snap-align: start; }
+
+/* The phone's job sheet: pulled down by its top; the stages in one row that scrolls. */
+.ksm-peek-pull { position: sticky; top: -8px; z-index: 2; margin: -8px -20px 0; padding: 8px 0 2px; background: var(--ksm-surface); touch-action: none; }
+.ksm-peek-pull .ksm-peek-grip { margin-bottom: 12px; }
+.ksm-peek-head { touch-action: none; }
+.ksm-peek-stage { margin: 14px -20px 0; }
+.ksm-peek-stage .wb-picker { position: relative; flex-wrap: nowrap; overflow-x: auto; padding: 0 20px; scrollbar-width: none; }
+.ksm-peek-stage .wb-picker::-webkit-scrollbar { display: none; }
+.ksm-peek-stage .wb-picker :is(button, form) { flex: none; }
+.ksm-peek-work { margin-top: 20px; }
+
+/* A job's brief and files. */
+.wb-work { display: grid; gap: 20px; color: var(--wb-text); }
+.wb-work-title { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13.5px; font-weight: 600; line-height: 1.5; color: var(--wb-text); }
+.wb-work-title svg { width: 16px; height: 16px; color: var(--wb-muted); }
+.wb-work-title small { font-size: 12.5px; font-weight: 400; color: var(--wb-muted); }
+.wb-brief { display: block; width: 100%; max-height: none; padding: 10px 12px; border: 1px solid var(--wb-line); border-radius: 10px; background: var(--wb-card); font-size: 14px; line-height: 1.65; color: var(--wb-text); outline: none; resize: vertical; overflow: hidden; transition: border-color 0.15s; }
+.wb-brief::placeholder { color: var(--wb-muted); }
+.wb-brief:focus { border-color: #E65F2B; }
+.dark .wb-brief { background: #141518; }
+.wb-work.is-phone .wb-brief { font-size: 16px; border-radius: 12px; }
+/* In reach while a long brief scrolls, on a strip of its own: no line of the brief runs under its buttons. */
+.wb-brief-actions { position: sticky; bottom: -20px; z-index: 1; display: flex; justify-content: flex-end; gap: 8px; margin: 0 -24px; padding: 10px 24px; background: var(--wb-card); border-top: 1px solid var(--wb-line); }
+.wb-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 13px; border: 1px solid var(--wb-line); border-radius: 10px; background: var(--wb-card); font-size: 13px; font-weight: 500; line-height: 1.5; color: var(--wb-text); white-space: nowrap; cursor: pointer; }
+.wb-btn:hover { background: var(--wb-soft); }
+.wb-btn:disabled { opacity: 0.6; cursor: default; }
+.wb-btn svg { width: 16px; height: 16px; }
+.dark .wb-work:not(.is-phone) .wb-brief-actions { background: #1B1C20; }
+.wb-work.is-phone .wb-brief-actions { bottom: calc(-1 * max(18px, var(--ksm-sab))); margin: 0 -20px; padding: 10px 20px max(10px, var(--ksm-sab)); background: var(--ksm-surface); }
+/* Tinted, not filled: the page's one orange button is ดูในหน้างาน. */
+.wb-btn.is-strong { border-color: rgba(230, 95, 43, 0.45); background: #FFF1EA; color: var(--wb-accent); font-weight: 600; }
+.wb-btn.is-strong:hover { background: #FFE6DA; }
+.dark .wb-btn.is-strong { background: rgba(255, 154, 107, 0.14); }
+.is-phone .wb-btn { min-height: 44px; padding: 0 16px; font-size: 14px; }
+.wb-links { display: grid; gap: 6px; margin-top: 8px; }
+.wb-links a { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border-radius: 10px; background: var(--wb-soft); font-size: 13px; line-height: 1.5; color: var(--wb-accent); }
+.wb-links a:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.wb-links span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-links svg { flex: none; width: 15px; height: 15px; }
+.is-phone .wb-links a { min-height: 44px; }
+.wb-files { border-radius: 12px; transition: box-shadow 0.15s; }
+.wb-files.is-over { box-shadow: 0 0 0 2px #E65F2B; }
+.wb-files-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.wb-files-head .wb-work-title { margin: 0; }
+.wb-filelist { margin-top: 6px; }
+.wb-filelist > li + li { border-top: 1px solid var(--wb-line); }
+.wb-files-empty { margin-top: 8px; padding: 14px; border: 1px dashed var(--wb-line); border-radius: 12px; font-size: 13px; line-height: 1.6; color: var(--wb-muted); }
+.wb-files-note { margin-top: 8px; font-size: 13px; line-height: 1.6; color: var(--wb-late); overflow-wrap: anywhere; }
+.wb-files-note button { font-weight: 600; color: var(--wb-accent); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* จัดการสถานะ */
+.wb-manager { display: flex; flex-direction: column; min-height: 0; padding: 20px 22px max(18px, env(safe-area-inset-bottom)); overflow-y: auto; color: var(--wb-text); }
+.wb-manager h2 { padding-right: 36px; font-size: 17px; font-weight: 600; line-height: 1.45; }
+.wb-manager > p { margin-top: 2px; font-size: 13px; line-height: 1.6; color: var(--wb-muted); }
+.wb-manager ul { display: grid; gap: 6px; margin-top: 14px; }
+.wb-manager li { display: flex; align-items: center; gap: 4px; }
+.wb-manager li > i { margin-right: 6px; }
+.wb-manager input { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid var(--wb-line); border-radius: 10px; background: var(--wb-card); font-size: 14px; color: var(--wb-text); outline: none; }
+.wb-manager input:focus { border-color: #E65F2B; }
+.wb-manager li button { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 34px; height: 40px; border-radius: 10px; color: var(--wb-muted); cursor: pointer; }
+.wb-manager li button:hover:not(:disabled) { background: var(--wb-soft); color: var(--wb-text); }
+.wb-manager li button:disabled { opacity: 0.3; cursor: default; }
+.wb-manager li button svg { width: 16px; height: 16px; }
+.wb-manager .wb-manager-note { margin-top: 10px; color: var(--wb-accent); }
+.wb-manager footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+@media (max-width: 743px) {
+  .wb-manager input { height: 44px; font-size: 16px; }
+  .wb-manager li button { width: 38px; height: 44px; }
+  .wb-manager footer > button { min-height: 44px; }
+}
+
+/* The phone's four views, one row as wide as the page. */
+.ksm-viewswitch.is-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 2px 16px 4px; }
+.ksm-viewswitch.is-row > button { min-height: 40px; padding: 0 4px; }
+
+/* ไทม์ไลน์รับเงิน on phones. */
+.ptl { display: grid; gap: 8px; margin-top: 4px; }
+.ptl > li { overflow: hidden; border: 1px solid var(--ksm-border); border-radius: 16px; background: var(--ksm-surface); }
+.ptl-month { display: block; width: 100%; padding: 13px 14px 12px; color: var(--ksm-text); text-align: left; cursor: pointer; }
+.ptl-month:disabled { cursor: default; }
+.ptl-head { display: flex; align-items: baseline; gap: 8px; }
+.ptl-head b { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.5; }
+.ptl > li.is-current .ptl-head b { color: var(--ksm-accent-text); }
+.ptl-head strong { font-size: 17px; font-weight: 600; line-height: 1.4; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ptl-month:disabled .ptl-head strong { font-weight: 400; color: var(--ksm-secondary); }
+.ptl-head svg { align-self: center; flex: none; color: var(--ksm-secondary); transition: transform 0.2s; }
+.ptl-month[aria-expanded="true"] .ptl-head svg { transform: rotate(180deg); }
+.ptl-bar { display: flex; gap: 2px; height: 8px; margin: 8px 0 6px; border-radius: 4px; background: var(--ksm-muted); overflow: hidden; }
+.ptl-bar i { height: 100%; background: #18A66A; }
+.ptl-bar i.is-expected { background: #A9DFC6; }
+.dark .ptl-bar i.is-expected { background: #2F6B50; }
+.ptl-words { display: flex; flex-wrap: wrap; gap: 0 14px; font-size: 12.5px; line-height: 1.5; color: var(--ksm-secondary); }
+.ptl-words .is-in { color: var(--ksm-in-text); }
+.ptl-items { border-top: 1px solid var(--ksm-border); }
+.ptl-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 9px 14px; color: var(--ksm-text); text-align: left; cursor: pointer; }
+.ptl-item + .ptl-item { border-top: 1px solid var(--ksm-border); }
+.ptl-item:active { background: var(--ksm-muted); }
+.ptl-item .ksm-grow { display: flex; flex-direction: column; min-width: 0; }
+.ptl-item b { max-width: 100%; overflow: hidden; font-size: 14.5px; font-weight: 600; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
+.ptl-item small { max-width: 100%; overflow: hidden; font-size: 12.5px; line-height: 1.5; color: var(--ksm-secondary); text-overflow: ellipsis; white-space: nowrap; }
+.ptl-amount { display: flex; flex: none; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; }
+.ptl-item:is(.is-received, .is-expected, .is-dueSoon) .ptl-amount b { color: var(--ksm-in-text); }
+.ptl-item.is-overdue .ptl-amount :is(b, small) { color: var(--ksm-error); }
+.ptl-note { margin-top: 10px; padding: 0 4px; font-size: 12.5px; line-height: 1.6; color: var(--ksm-secondary); }
+@media (prefers-reduced-motion: reduce) { .ptl-head svg, .wb-col, .wb-card { transition: none; } }

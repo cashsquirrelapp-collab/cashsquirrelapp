@@ -1,0 +1,93 @@
+import type { AppSettings, Job } from './types.js';
+
+// สถานะงาน (owner, 2026-12-18, with their own Notion "Flow Board"; then: "เริ่มจากที่ไม่มีอะไรก่อน ให้เขา add on สถานะของเขาเอง ...
+// คล้ายๆ Notion", and: "ให้ลูกค้าเพิ่มเอง อย่าไปกำหนด ให้มันเป็นช่องสถานะเลย แล้วแต่ว่าจะเพิ่มไม่เพิ่ม เผื่อเขาเขียนสถานะขนส่ง"): an empty field on
+// a job that takes the person's own words. The list starts empty; a name typed anywhere is added to it and stays for
+// every job. It never changes whether a job is delivered (isPosted) or paid (Job.status): a delivered job can be
+// กำลังจัดส่ง. A status left from before the delivery is not shown after it; one chosen after it is (workStageSent).
+
+export interface WorkStage { id: string; label: string; /** Its dot's colour, 0 to STAGE_TONES - 1; given once, so it never changes with the order. */ tone?: number }
+
+/** The board's two groups for jobs without a status: in progress, and delivered. Not statuses, never offered as one. */
+export const NO_STAGE = 'none';
+export const SENT_STAGE = 'sent';
+export const NO_STAGE_LABEL = 'ยังไม่มีสถานะ';
+export const SENT_LABEL = 'ส่งงานแล้ว';
+export const STAGE_LABEL_MAX = 30;
+export const STAGES_MAX = 30;
+export const STAGE_TONES = 6;
+export const STAGE_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
+
+const clean = (label: unknown) => String(label ?? '').replace(/\s+/g, ' ').trim().slice(0, STAGE_LABEL_MAX).trim();
+const toneOk = (tone: unknown): tone is number => Number.isInteger(tone) && (tone as number) >= 0 && (tone as number) < STAGE_TONES;
+
+/** The colour a new status gets: the one used least so far. */
+export function nextTone(stages: readonly WorkStage[]): number {
+  const used = Array.from({ length: STAGE_TONES }, (_, tone) => stages.filter(stage => stage.tone === tone).length);
+  return used.indexOf(Math.min(...used));
+}
+
+/** A list safe to show and save: known shape, no repeated ids, no empty names. */
+export function tidyStages(list: readonly Partial<WorkStage>[]): WorkStage[] {
+  const seen = new Set<string>([NO_STAGE, SENT_STAGE]);
+  const kept: WorkStage[] = [];
+  for (const item of list) {
+    const id = String(item?.id ?? ''), label = clean(item?.label);
+    if (!STAGE_ID.test(id) || !label || seen.has(id)) continue;
+    seen.add(id);
+    kept.push({ id, label, tone: toneOk(item.tone) ? item.tone : nextTone(kept) });
+    if (kept.length === STAGES_MAX) break;
+  }
+  return kept;
+}
+
+/** The account's own statuses in order; none until it adds some. */
+export function workStagesOf(settings: Pick<AppSettings, 'workStages'> | null | undefined): WorkStage[] {
+  return Array.isArray(settings?.workStages) ? tidyStages(settings.workStages) : [];
+}
+
+/** A new status's id: short, unused, safe in a class name or a query. */
+export function newStageId(stages: readonly WorkStage[], random: () => number = Math.random): string {
+  for (;;) {
+    const id = `st-${Math.floor(random() * 36 ** 6).toString(36).padStart(6, '0')}`;
+    if (!stages.some(stage => stage.id === id)) return id;
+  }
+}
+
+/** A typed name as a status: the one already called that, or a new one at the end. Null when empty or the list is full. */
+export function withStage(stages: readonly WorkStage[], typed: string): { stages: readonly WorkStage[]; stage: WorkStage } | null {
+  const label = clean(typed), same = (other: string) => other.toLowerCase() === label.toLowerCase();
+  if (!label) return null;
+  const there = stages.find(stage => same(stage.label));
+  if (there) return { stages, stage: there };
+  if (stages.length >= STAGES_MAX) return null;
+  const stage = { id: newStageId(stages), label, tone: nextTone(stages) };
+  return { stages: [...stages, stage], stage };
+}
+
+/** The group a job is in: its status's id, NO_STAGE or SENT_STAGE. */
+export function stageIdOf(job: Pick<Job, 'isPosted' | 'workStage' | 'workStageSent'>, stages: readonly WorkStage[]): string {
+  const sent = job.isPosted !== false;
+  if (job.workStage && (!sent || job.workStageSent) && stages.some(stage => stage.id === job.workStage)) return job.workStage;
+  return sent ? SENT_STAGE : NO_STAGE;
+}
+/** The job's own status, or null when its field is empty. */
+export function ownStageOf(job: Pick<Job, 'isPosted' | 'workStage' | 'workStageSent'>, stages: readonly WorkStage[]): WorkStage | null {
+  const id = stageIdOf(job, stages);
+  return stages.find(stage => stage.id === id) ?? null;
+}
+
+/** What choosing a status (or NO_STAGE, to empty the field) changes: the field alone, never the delivery. */
+export function stagePatch(job: Pick<Job, 'isPosted'>, stageId: string): Partial<Job> {
+  const own = stageId !== NO_STAGE && stageId !== SENT_STAGE;
+  return { workStage: own ? stageId : null, workStageSent: own && job.isPosted !== false };
+}
+/** The same fields as they were, for เลิกทำ. */
+export function stageBefore(job: Pick<Job, 'workStage' | 'workStageSent'>): Partial<Job> {
+  return { workStage: job.workStage ?? null, workStageSent: job.workStageSent === true };
+}
+
+/** The dot of a status as a class name: none, sent, or t0 to t5. */
+export function stageTone(stage: { id: string; tone?: number }): string {
+  return stage.id === NO_STAGE || stage.id === SENT_STAGE ? stage.id : `t${toneOk(stage.tone) ? stage.tone : 0}`;
+}

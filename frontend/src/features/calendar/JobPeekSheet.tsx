@@ -1,29 +1,38 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useDragControls } from 'motion/react';
 import { ArrowRight, Clock, Pencil, Trash2, User } from 'lucide-react';
 import type { Job } from '../../../../shared/types';
 import { jobNetReceivable, jobWhtAmount } from '../../../../shared/wht';
 import { formatCurrency, safeFormatThaiDate, toLocalDateKey } from '../../utils';
 import { useMobileLayout } from '../mobile/useMobileLayout';
+import { ownStageOf, type WorkStage } from '../../../../shared/workStages';
+import { JobWorkArea } from './JobWorkArea';
+import { StagePicker } from './StagePicker';
 
 import { tr } from '../../i18n/tr';
 // A job opened from the timeline: a card that springs up from the bottom over a blurred page,
 // with the same facts as the job's row on the Jobs page. Edit / delete / open-in-Jobs stay as
-// deliberate taps; tapping outside or Esc closes it.
+// deliberate taps; tapping outside or Esc closes it. Phones on ตารางงาน also pass `work` (owner, 2026-12-18): the job's
+// สถานะงาน to change, its brief to write and its files. The sheet is pulled down by its top only, so the brief can be
+// scrolled and its words selected.
+
+export interface JobWork { stages: readonly WorkStage[]; onStage: (jobId: string, stageId: string) => void; onAddStage?: (label: string, jobId: string) => void; onSaveNote: (job: Job, note: string) => void }
 
 const dayMs = 86400000;
 const daysFromToday = (dateKey: string) =>
   Math.round((new Date(`${dateKey}T00:00:00`).getTime() - new Date(`${toLocalDateKey()}T00:00:00`).getTime()) / dayMs);
 
-export function JobPeekSheet({ job, onClose, onOpenInJobs, onEdit, onDelete }: {
+export function JobPeekSheet({ job, work, onClose, onOpenInJobs, onEdit, onDelete }: {
   job: Job | null;
+  work?: JobWork;
   onClose: () => void;
   onOpenInJobs: (job: Job) => void;
   onEdit: (job: Job) => void;
   onDelete: (job: Job) => void;
 }) {
   const phone = useMobileLayout();
+  const pull = useDragControls();
   React.useEffect(() => {
     if (!job) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -47,10 +56,10 @@ export function JobPeekSheet({ job, onClose, onOpenInJobs, onEdit, onDelete }: {
               className="absolute inset-x-0 bottom-0"
               initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }}
               transition={{ type: 'spring', damping: 26, stiffness: 240 }}
-              drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.6 }}
+              drag="y" dragListener={false} dragControls={pull} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.6 }}
               onDragEnd={(_, info) => { if (info.offset.y > 90 || info.velocity.y > 600) onClose(); }}
             >
-              <PhoneJobCard job={job} onOpenInJobs={onOpenInJobs} onEdit={onEdit} onDelete={onDelete} />
+              <PhoneJobCard job={job} work={work} onPull={event => pull.start(event)} onOpenInJobs={onOpenInJobs} onEdit={onEdit} onDelete={onDelete} />
             </motion.div>
           ) : (
             // Computers and iPads (owner, 2026-10-21): a centred panel, not a sheet rising from the bottom.
@@ -142,7 +151,7 @@ function JobCard({ job, onOpenInJobs, onEdit, onDelete }: { job: Job; onOpenInJo
 // Phones (owner, 2026-10-21: "ทางการมากกว่านี้"): a plain bottom sheet set like a statement. The job and
 // its status, the value with how much of it is in, the facts as label and value rows, then the actions:
 // one clear primary, edit and delete as quiet buttons beside each other.
-function PhoneJobCard({ job, onOpenInJobs, onEdit, onDelete }: { job: Job; onOpenInJobs: (job: Job) => void; onEdit: (job: Job) => void; onDelete: (job: Job) => void }) {
+function PhoneJobCard({ job, work, onPull, onOpenInJobs, onEdit, onDelete }: { job: Job; work?: JobWork; onPull: (event: React.PointerEvent) => void; onOpenInJobs: (job: Job) => void; onEdit: (job: Job) => void; onDelete: (job: Job) => void }) {
   const net = jobNetReceivable(job);
   const wht = jobWhtAmount(job);
   const received = job.received || 0;
@@ -152,16 +161,18 @@ function PhoneJobCard({ job, onOpenInJobs, onEdit, onDelete }: { job: Job; onOpe
   const due = pending > 0 && job.payDate && job.isPosted !== false ? daysFromToday(job.payDate) : null;
   const dueText = due === null ? '' : due < 0 ? tr("เกินกำหนด {0} วัน", -due) : due === 0 ? tr("ครบกำหนดวันนี้") : tr("อีก {0} วัน", due);
   const share = net > 0 ? Math.min(1, received / net) : 0;
+  const flush = React.useRef<() => void>(() => {});
   return (
     <div className="ksm ksm-peek">
-      <span className="ksm-peek-grip" aria-hidden="true" />
-      <header className="ksm-peek-head">
+      <div className="ksm-peek-pull" onPointerDown={onPull} aria-hidden="true"><span className="ksm-peek-grip" /></div>
+      <header className="ksm-peek-head" onPointerDown={onPull}>
         <p className="ksm-peek-meta">{[job.type, job.client].filter(Boolean).join(' · ')}</p>
         <div className="ksm-peek-titlerow">
           <h2 className="ksm-peek-title">{job.name}</h2>
           <span className={`ksm-peek-status is-${status}`}>{label}</span>
         </div>
       </header>
+      {work && <div className="ksm-peek-stage"><StagePicker stages={work.stages} current={ownStageOf(job, work.stages)} onPick={stageId => work.onStage(job.id, stageId)} onAdd={work.onAddStage && (label => work.onAddStage?.(label, job.id))} /></div>}
       <section className="ksm-peek-sum" aria-label={tr("ยอดเงินของงาน")}>
         <div className="ksm-peek-value"><small>{tr("มูลค่างาน")}</small><strong>{formatCurrency(job.value || 0)}</strong></div>
         <div className="ksm-peek-bar" role="img" aria-label={tr("รับแล้ว {0} จาก {1}", formatCurrency(received), formatCurrency(net))}><i style={{ width: `${Math.round(share * 100)}%` }} /></div>
@@ -171,17 +182,17 @@ function PhoneJobCard({ job, onOpenInJobs, onEdit, onDelete }: { job: Job; onOpe
         </div>
       </section>
       <dl className="ksm-peek-facts">
-        {job.isPosted === false && <div><dt>{tr("สถานะงาน")}</dt><dd>{tr("กำลังทำ")}</dd></div>}
+        {!work && job.isPosted === false && <div><dt>{tr("สถานะงาน")}</dt><dd>{tr("กำลังทำ")}</dd></div>}
         <div><dt>{tr("วันดีล/ส่งงาน")}</dt><dd>{job.postDate ? safeFormatThaiDate(job.postDate) : '—'}</dd></div>
         <div><dt>{tr("เครดิต")}</dt><dd>{job.creditTerm > 0 ? tr("{0} วัน{1}", job.creditTerm, job.payDate ? tr(" · ครบ {0}", safeFormatThaiDate(job.payDate, { day: 'numeric', month: 'short' })) : '') : tr("ไม่มีเครดิต")}</dd></div>
         {due !== null && <div><dt>{tr("กำหนดชำระเงินที่เหลือ")}</dt><dd className={due < 0 ? 'is-late' : 'is-soon'}><Clock className="h-3.5 w-3.5" aria-hidden />{dueText}</dd></div>}
         {wht > 0 && <div><dt>{tr("หัก ณ ที่จ่าย")}{' '}{job.whtRate}%</dt><dd>{tr("-{0} · สุทธิ {1}", formatCurrency(wht), formatCurrency(net))}</dd></div>}
       </dl>
-      {job.note && <p className="ksm-peek-note">{tr("หมายเหตุ: {0}", job.note)}</p>}
+      {work ? <div className="ksm-peek-work"><JobWorkArea key={job.id} job={job} onSaveNote={work.onSaveNote} flush={flush} phone /></div> : job.note && <p className="ksm-peek-note">{tr("หมายเหตุ: {0}", job.note)}</p>}
       <div className="ksm-peek-actions">
-        <button type="button" className="ksm-primary" onClick={() => onOpenInJobs(job)}>{tr("ดูในหน้างาน")}{' '}<ArrowRight className="h-4 w-4" aria-hidden /></button>
+        <button type="button" className="ksm-primary" onClick={() => { flush.current(); onOpenInJobs(job); }}>{tr("ดูในหน้างาน")}{' '}<ArrowRight className="h-4 w-4" aria-hidden /></button>
         <div className="ksm-peek-more">
-          <button type="button" className="ksm-peek-btn" onClick={() => onEdit(job)}><Pencil className="h-4 w-4" aria-hidden />{tr("แก้ไขงาน")}</button>
+          <button type="button" className="ksm-peek-btn" onClick={() => { flush.current(); onEdit(job); }}><Pencil className="h-4 w-4" aria-hidden />{tr("แก้ไขงาน")}</button>
           <button type="button" className="ksm-peek-btn is-danger" onClick={() => onDelete(job)}><Trash2 className="h-4 w-4" aria-hidden />{tr("ลบงาน")}</button>
         </div>
       </div>

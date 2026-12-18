@@ -35,6 +35,11 @@ export function wht50Files(job: Pick<Job, 'id'>, files: VaultFile[]): VaultFile[
   return files.filter(file => file.kind === 'wht50' && file.jobId === job.id);
 }
 
+/** Everything kept with a job: its work files and brief, contracts, certificates (owner, 2026-12-18: "กดเข้าไปดูไฟล์งานได้"). */
+export function jobFiles(job: Pick<Job, 'id'>, files: VaultFile[]): VaultFile[] {
+  return files.filter(file => file.kind !== 'expense' && file.jobId === job.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
 /** A certificate becomes follow-up work once withholding exists and the net payment has started or settled. */
 export function isWht50Trackable(job: WhtTrackingJob): boolean {
   return jobWhtAmount(job) > 0 && ((job.received || 0) > 0 || paymentHasSettled(job));

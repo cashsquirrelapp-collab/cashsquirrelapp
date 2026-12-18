@@ -168,6 +168,7 @@ const LineStartPage = lazy(() => import('../features/onboarding/LineStartPage'))
 const ConnectSheetsPage = lazy(() => import('../features/labs/ConnectSheetsPage'));
 /** The phone layout's height: what is really visible (app/visibleHeight.ts), 100dvh until it is measured. */
 const PHONE_HEIGHT: React.CSSProperties = { height: 'var(--ksm-vh, 100dvh)' };
+import { NO_STAGE, tidyStages, type WorkStage } from '../../../shared/workStages';
 import { appointmentsOf, tidyAppointments, type Appointment } from '../../../shared/appointments';
 import { fireMascot } from '../mascotBus';
 import { leafBus } from '../leafBus';
@@ -2350,6 +2351,10 @@ export default function App() {
   const [isAddJobOpen, setIsAddJobOpen] = useState(false);
   // The calendar day a new job was opened from (its + button, owner 2026-12-12), else none.
   const [addJobDate, setAddJobDate] = useState<string | null>(null);
+  // สถานะงาน a new job starts in, from the + of a board column on ตารางงาน (owner, 2026-12-18).
+  const [addJobStage, setAddJobStage] = useState<string | null>(null);
+  // The job ตารางงาน opens as a page on arrival (/calendar?job=, from LINE's ดูไฟล์งาน).
+  const [calendarJobId, setCalendarJobId] = useState<string | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
   // A file the เลขากระรอก chat checked, opened in the import window by its "บันทึกทั้งหมด" (2026-11-04).
   const [importFile, setImportFile] = useState<File | null>(null);
@@ -2400,13 +2405,15 @@ export default function App() {
     const openAddExpense = params.get('openAddExpense');
     if (!jobId && !expenseId && !openAddJob && !openAddExpense) return;
 
-    if (jobId) setScrollToJobId(jobId);
+    const onSchedule = Boolean(jobId) && /\/calendar\/?$/.test(window.location.pathname);
+    if (jobId && onSchedule) setCalendarJobId(jobId);
+    else if (jobId) setScrollToJobId(jobId);
     if (expenseId) setScrollToExpenseId(expenseId);
     if (expenseId && params.get('receipt') === '1') setReceiptForExpenseId(expenseId);
     if (openAddJob) setIsAddJobOpen(true);
     if (openAddExpense) setAutoOpenAddExpense(true);
     // Expenses are managed on the การเงิน page; jobs on the Jobs page.
-    navigateTab(expenseId || openAddExpense ? 'incomeExpense' : 'jobs', true);
+    navigateTab(expenseId || openAddExpense ? 'incomeExpense' : onSchedule ? 'calendar' : 'jobs', true);
 
     params.delete('job');
     params.delete('expense');
@@ -2783,6 +2790,7 @@ export default function App() {
   const handleAddJob = (newJob: Omit<Job, 'id'>): string => {
     const jobWithId: Job = {
       ...newJob,
+      ...(addJobStage && addJobStage !== NO_STAGE ? { workStage: addJobStage, workStageSent: newJob.isPosted !== false } : {}),
       id: crypto.randomUUID(),
       lastActivityAt: new Date().toISOString(),
     };
@@ -2846,7 +2854,7 @@ export default function App() {
 
   /** `notice` replaces the generic "saved" toast when the caller knows better what happened
    * (e.g. a reminder was set), so one toast says it instead of a toast plus a dialog. */
-  const handleEditJob = (id: string, updated: Partial<Job>, notice?: { title: string; message: string; action?: { label: string; onClick: () => void } }) => {
+  const handleEditJob = (id: string, updated: Partial<Job>, notice?: { title: string; message: string; quiet?: boolean; action?: { label: string; onClick: () => void } }) => {
     // Use the latest state for local save feedback and preserve the existing payment transitions.
     let oldJob: Job | undefined;
     const stamped = { ...updated, lastActivityAt: new Date().toISOString() };
@@ -2885,6 +2893,8 @@ export default function App() {
         mood: 'happy',
         title: tr("บันทึกการส่งงานแล้ว"),
         message: (updated.pending ?? oldJob?.pending ?? 0) > 0 ? tr("งานอยู่ในสถานะรอรับเงิน") : tr("งานนี้รับเงินครบและปิดงานแล้ว"),
+        duration: notice?.action ? 6000 : undefined,
+        action: notice?.action,
       });
     } else if (wasPartialPayment) {
       fireMascot({
@@ -2893,7 +2903,7 @@ export default function App() {
         message: tr("ยอดคงเหลือยังอยู่ในรายการเงินรอรับ"),
       });
       leafBus.trigger({ count: 14, type: 'mixed', durationMs: 3000 });
-    } else {
+    } else if (!notice?.quiet) {
       fireMascot({
         mood: 'happy',
         title: notice?.title ?? tr("บันทึกการแก้ไขแล้ว"),
@@ -3264,6 +3274,12 @@ export default function App() {
     const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
     setSettings(prev => ({ ...prev, appointments: tidyAppointments(change(appointmentsOf(prev)), today) }));
     if (notice) fireMascot({ mood: 'happy', title: notice.title, message: notice.message, action: notice.action, duration: notice.action ? 6000 : undefined });
+  };
+
+  // สถานะงาน on ตารางงาน (owner, 2026-12-18), the account's own list, kept in settings.workStages.
+  const updateWorkStages = (stages: WorkStage[], quiet = false) => {
+    setSettings(prev => ({ ...prev, workStages: tidyStages(stages) }));
+    if (!quiet) fireMascot({ mood: 'happy', title: tr("บันทึกสถานะงานแล้ว"), message: tr("บอร์ดและตารางใช้สถานะชุดใหม่แล้ว") });
   };
 
   const handleUpdateSettings = (newSettings: AppSettings) => {
@@ -4154,8 +4170,8 @@ export default function App() {
                       onDeleteJob={handleDeleteJob}
                       isAddJobOpen={isAddJobOpen}
                       addJobDate={addJobDate}
-                      onOpenAddJob={() => { setAddJobDate(null); setIsAddJobOpen(true); }}
-                      onCloseAddJob={() => { setIsAddJobOpen(false); setAddJobDate(null); }}
+                      onOpenAddJob={() => { setAddJobDate(null); setAddJobStage(null); setIsAddJobOpen(true); }}
+                      onCloseAddJob={() => { setIsAddJobOpen(false); setAddJobDate(null); setAddJobStage(null); }}
                       statuses={statuses}
                       setStatuses={setStatuses}
                       jobTypes={jobTypes}
@@ -4352,6 +4368,10 @@ export default function App() {
                   onDeleteJob={handleDeleteJob}
                   onAddJob={() => { setAddJobDate(null); setIsAddJobOpen(true); navigateTab('jobs'); }}
                   onAddJobOn={(date: string) => { setAddJobDate(date); setIsAddJobOpen(true); navigateTab('jobs'); }}
+                  onAddJobIn={(stage: string) => { setAddJobDate(null); setAddJobStage(stage); setIsAddJobOpen(true); navigateTab('jobs'); }}
+                  onChangeStages={updateWorkStages}
+                  openJobId={calendarJobId}
+                  onOpenJobHandled={() => setCalendarJobId(null)}
                   onMoveJob={(id, patch, notice) => handleEditJob(id, patch, notice)}
                   onChangeAppointments={updateAppointments}
                   reminderAccess={session?.isGuest || financeGroupId ? undefined : {

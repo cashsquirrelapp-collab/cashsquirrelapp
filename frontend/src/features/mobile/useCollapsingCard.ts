@@ -98,9 +98,13 @@ export function useCollapsingCard<A extends HTMLElement = HTMLButtonElement>(get
   const amountY = useTransform([progress, dy], ([p, y]: number[]) => p * y);
   const amountScale = useTransform([progress, scaleTo], ([p, s]: number[]) => 1 - p * (1 - s));
 
-  // Measure the open card and where the figure goes in the bar: right-aligned, centred on the label row.
+  // Measure the open card and where the figure goes in the bar: right-aligned, centred on the label row. Again when the
+  // card itself is another element (ตารางงาน's views: a box that opens a page is a button, one that does not is a div).
+  const measuredRef = React.useRef<HTMLElement | null>(null);
+  const [swaps, setSwaps] = React.useState(0);
   React.useLayoutEffect(() => {
     const inner = innerRef.current;
+    measuredRef.current = inner;
     const measureLead = () => {
       const above = leadRef.current?.offsetHeight ?? 0;
       leadMv.set(above);
@@ -150,7 +154,8 @@ export function useCollapsingCard<A extends HTMLElement = HTMLButtonElement>(get
     if (amountRef.current) observer.observe(amountRef.current);
     if (leadRef.current) observer.observe(leadRef.current);
     return () => observer.disconnect();
-  }, [dx, dy, scaleTo, expandedMv, leadMv]);
+  }, [dx, dy, scaleTo, expandedMv, leadMv, swaps]);
+  React.useLayoutEffect(() => { if (innerRef.current !== measuredRef.current) setSwaps(count => count + 1); });
 
   React.useEffect(() => {
     const el = scroller.current();

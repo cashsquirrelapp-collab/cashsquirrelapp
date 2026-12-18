@@ -26,20 +26,30 @@ import { askJobs, certAskCard, certAskText, certHistoryText, certKeptCard, certs
 import type { CertJob } from '../ai/wht50Match.js';
 import { slipRows, type SlipPart } from './lineSlipSet.js';
 import { isBillLimitText } from '../ai/fileReads.js';
+import { askWorkJob, openWorkJobs, settleWorkSet, workFileKeptCard, type WorkFileDeps, type WorkJob } from './lineWorkFiles.js';
 
-type AttachKind = 'wht50' | 'contract' | 'expense' | 'other';
+/** `work`: ไฟล์งาน / บรีฟ (owner, 2026-12-18), kept as the vault's `other` with its job on it (lineWorkFiles.ts). */
+type AttachKind = 'wht50' | 'contract' | 'expense' | 'other' | 'work';
+const vaultKind = (kind: AttachKind): VaultKind => (kind === 'work' ? 'other' : kind);
+const kindWords = (kind: AttachKind) => (kind === 'work' ? 'ไฟล์งาน' : VAULT_KIND_LABEL[kind]);
 /** The clean-up link a held file keeps for itself (lineFileLinks.ts finds proposals by `p_` + an id of this shape). */
 const selfLink = (fileId: string) => `p_${fileId}`;
 export type VaultAction = { step: 'choose'; kind: AttachKind; fileId: string; /** Jobs the card before already showed: left out of the list. */ skip?: string[] }
   | { step: 'attach'; kind: Exclude<AttachKind, 'other'>; fileId: string; targetId: string }
-  | { step: 'drop'; kind: 'other'; fileId: string };
+  | { step: 'drop'; kind: 'other'; fileId: string }
+  /** Pictures sent together (lineWorkFiles.ts): the job they all go to, or null for ไม่เก็บ. */
+  | { step: 'workset'; groupId: string; targetId: string | null };
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-const actionPattern = new RegExp(`^vault:(choose|attach|drop):(wht50|contract|expense|other):(${uuid})(?::([A-Za-z0-9_-]{1,120}))?$`, 'i');
+const actionPattern = new RegExp(`^vault:(choose|attach|drop):(wht50|contract|expense|other|work):(${uuid})(?::([A-Za-z0-9_-]{1,120}))?$`, 'i');
 
 // งานอื่น / เปลี่ยนงาน on a ใบ 50 ทวิ card (lineCerts.ts): the jobs to choose from, without the ones that card showed.
 const morePattern = new RegExp(`^vault:more:wht50:(${uuid})((?::[A-Za-z0-9_-]{1,40}){1,5})$`, 'i');
 
+const worksetPattern = /^vault:(?:workset:(g[A-Za-z0-9]{6,40}):([A-Za-z0-9_-]{1,120})|worksetdrop:(g[A-Za-z0-9]{6,40}))$/;
+
 export function decodeVaultAction(data: string): VaultAction | null {
+  const set = worksetPattern.exec(data);
+  if (set) return { step: 'workset', groupId: set[1] ?? set[3], targetId: set[2] ?? null };
   const more = morePattern.exec(data);
   if (more) return { step: 'choose', kind: 'wht50', fileId: more[1], skip: more[2].split(':').filter(Boolean) };
   const match = actionPattern.exec(data);
@@ -125,12 +135,12 @@ export function slipFallbackCard(reason = 'ยังบันทึกจาก�
  *  2026-12-06: "ส่งการ์ดมาถามทั้งๆที่รู้ว่าเป็นใบ 50 ทวิ"): one button keeps it as that, with its record when there is one. */
 export function fileSavedCard(fileId: string, fileName: string, known?: { fileKind: AttachKind; jobId?: string; jobName?: string; expenseId?: string; expenseName?: string }): LineMessage {
   const drop = { type: 'button', style: 'link', height: 'sm', margin: 'sm', color: LINE_CARD_COLORS.muted, action: { type: 'postback', label: 'ไม่เก็บ', data: `vault:drop:other:${fileId}` } };
-  if (known && known.fileKind !== 'other') {
-    const kind = known.fileKind;
+  if (known && (known.fileKind !== 'other' || known.jobId)) {
+    const kind = known.fileKind === 'other' ? 'work' : known.fileKind;
     const targetId = kind === 'expense' ? known.expenseId : known.jobId;
     const target = (kind === 'expense' ? known.expenseName : known.jobName) || '';
     const attach = targetId && /^[A-Za-z0-9_-]{1,120}$/.test(targetId);
-    const label = VAULT_KIND_LABEL[kind];
+    const label = kindWords(kind);
     // One button on its own, like เริ่มใช้งาน (owner, 2026-12-06: "ทำแค่ช่องยืนยันอันเดียวอยู่ด้านล่าง ... ไม่ต้องให้มาเป็นการ์ด"):
     // เลขา's words above say what the file is; not tapped, the file is not kept.
     // LINE cuts a button's words at 20 characters: fixed short ones; the record's name is in เลขา's words and the alt text.
@@ -149,7 +159,7 @@ export function fileSavedCard(fileId: string, fileName: string, known?: { fileKi
     body: [
       { type: 'text', text: fileName.slice(0, 100), size: 'sm', weight: 'bold', color: LINE_CARD_COLORS.text, wrap: true },
       { type: 'text', text: 'เลือกประเภทเพื่อเก็บไฟล์และผูกกับงานหรือรายจ่าย', size: 'xs', color: LINE_CARD_COLORS.muted, wrap: true, margin: 'md' },
-      choice('ใบ 50 ทวิ', 'wht50', fileId), choice('สัญญา / PO', 'contract', fileId),
+      choice('ไฟล์งาน / บรีฟ', 'work', fileId), choice('ใบ 50 ทวิ', 'wht50', fileId), choice('สัญญา / PO', 'contract', fileId),
       choice('บิล / สลิป', 'expense', fileId), choice('เก็บเป็นไฟล์อื่น', 'other', fileId),
       drop,
     ],
@@ -291,6 +301,8 @@ export interface LineFileDeps {
   markCert?: typeof markHeldCert;
   /** Saves the cards made from slips at once (ai/lineSlipSave.ts). */
   saveSlips?: (userId: string, cards: AssistantCard[], fileId?: string) => Promise<{ saved: SavedSlip[]; rest: AssistantCard[]; repeats?: Extract<AssistantCard, { kind: 'confirm' }>[]; after?: () => Promise<void> }>;
+  /** ไฟล์งาน of a picture set (lineWorkFiles.ts). */
+  work?: WorkFileDeps;
   /** Once per key (the month's limit said once for pictures sent together). */
   once?: (key: string) => Promise<boolean>;
 }
@@ -367,8 +379,19 @@ async function answerLineFile(access: FileAccess, event: LineFileEvent, token: s
       }
     }
     // Not a slip nor anything about money (owner, 2026-12-05: "ถ้าสมมุติไม่ใช่สลิปเราก็จะไม่บันทึก"): said so, and the copy kept a
-    // moment ago leaves คลังเอกสาร again.
+    // moment ago leaves คลังเอกสาร again. With work in progress it may be that work's brief or file (owner, 2026-12-18):
+    // which job is asked first, and the copy stays held until one is tapped.
     if (answered.notMoney) {
+      const jobs = openWorkJobs(access.user.jobs);
+      if (jobs.length) {
+        const groupId = groupIdFor(event.imageSet?.id), total = Number(event.imageSet?.total);
+        const asked = await askWorkJob(access.user.user_id, saved.id, jobs, groupId && total > 1 ? { groupId, total } : null, deps.work)
+          .catch(() => { console.error('line-vault: a work file was not asked about'); return null; });
+        if (asked) {
+          const quote = !event.imageSet && asked.length && validQuote(event.quoteToken) ? [{ type: 'text' as const, text: 'รูปนี้ไม่ใช่เรื่องเงินครับ ถ้าเป็นไฟล์งานหรือบรีฟ เลือกงานได้เลย', quoteToken: event.quoteToken }] : [];
+          return [...quote, ...asked];
+        }
+      }
       await (deps.dropFile ?? ((userId: string, id: string) => deleteVaultFile({ kind: 'user', id: userId }, id)))(access.user.user_id, saved.id).catch(() => console.error('line-vault: a picture that is not a slip stayed in the vault'));
       return answered.messages.slice(0, 5);
     }
@@ -641,17 +664,20 @@ async function readImageSet(user: UserRow, groupId: string, index: number, bytes
  *  `skip`: the jobs the card before already showed (งานอื่น / เปลี่ยนงาน on a ใบ 50 ทวิ card), left out here. */
 export function vaultChooseCard(file: { id: string; fileName: string }, kind: AttachKind, targets: Array<{ id?: string; name?: string; client?: string }>, skip?: string[]): LineMessage {
   const skipped = new Set(skip ?? []);
-  const candidates = targets.filter(target => target.id && /^[A-Za-z0-9_-]{1,120}$/.test(target.id) && !skipped.has(target.id)).reverse().slice(0, 5);
+  const usable = targets.filter(target => target.id && /^[A-Za-z0-9_-]{1,120}$/.test(target.id) && !skipped.has(target.id)).reverse();
+  // A work file most likely belongs to work in progress: those first, the nearest delivery on top.
+  const open = kind === 'work' ? openWorkJobs(usable) : [];
+  const candidates = [...open, ...usable.filter(target => !open.some(job => job.id === target.id))].slice(0, 5);
   // Every job was on the card before: the file is kept as its type, and the job it belongs to is added first.
   if (!candidates.length && skipped.size) return lineCard({ compact: true, title: 'ยังไม่มีงานอื่นให้เลือก', character: 'document',
-    altText: `เก็บ ${file.fileName} เป็น${VAULT_KIND_LABEL[kind]}แล้ว ยังไม่ได้แนบกับงาน`,
-    body: [{ type: 'text', text: `เก็บเป็น${VAULT_KIND_LABEL[kind]}แล้ว ยังไม่ได้แนบกับงาน`, size: 'sm', color: LINE_CARD_COLORS.text, wrap: true }],
-    footer: lineAppLink(`/line-documents?file=${file.id}&kind=${kind}`, 'แนบไฟล์กับรายการ'),
+    altText: `เก็บ ${file.fileName} เป็น${kindWords(kind)}แล้ว ยังไม่ได้แนบกับงาน`,
+    body: [{ type: 'text', text: `เก็บเป็น${kindWords(kind)}แล้ว ยังไม่ได้แนบกับงาน`, size: 'sm', color: LINE_CARD_COLORS.text, wrap: true }],
+    footer: lineAppLink(`/line-documents?file=${file.id}&kind=${vaultKind(kind)}`, 'แนบไฟล์กับรายการ'),
     note: 'ถ้าเป็นของงานที่ยังไม่ได้บันทึก บันทึกงานนั้นก่อน แล้วกลับมาแนบได้ที่คลังเอกสาร',
   });
   if (!candidates.length) return lineCard({ compact: true, title: 'ยังไม่มีรายการให้แนบ', character: 'document',
     altText: 'เก็บไฟล์แล้ว แต่ยังไม่มีงานหรือรายจ่ายให้แนบ', body: [],
-    footer: lineAppLink(`/line-documents?file=${file.id}&kind=${kind}`, 'แนบไฟล์กับรายการ'),
+    footer: lineAppLink(`/line-documents?file=${file.id}&kind=${vaultKind(kind)}`, 'แนบไฟล์กับรายการ'),
   });
   return lineCard({ compact: true, title: `เลือก${kind === 'expense' ? 'รายจ่าย' : 'งาน'}ที่เกี่ยวข้อง`, character: 'document',
     altText: `เลือกงานเพื่อแนบ ${file.fileName}`, body: candidates.map(target => ({
@@ -659,7 +685,7 @@ export function vaultChooseCard(file: { id: string; fileName: string }, kind: At
       action: { type: 'postback', label: String(target.name || 'รายการ').slice(0, 20),
         data: `vault:attach:${kind}:${file.id}:${target.id}` },
     })),
-    footer: lineAppLink(`/line-documents?file=${file.id}&kind=${kind}`, 'เลือกงานจากทั้งหมด'),
+    footer: lineAppLink(`/line-documents?file=${file.id}&kind=${vaultKind(kind)}`, 'เลือกงานจากทั้งหมด'),
     note: 'รายการอื่นเลือกได้ในคลังเอกสาร',
   });
 }
@@ -670,6 +696,11 @@ export async function handleLineVaultAction(lineUserId: string, action: VaultAct
   if (Array.isArray(access)) return access[access.length - 1];
   if ('type' in access) return access;
   const scope = { kind: 'user' as const, id: access.user.user_id };
+  if (action.step === 'workset') {
+    const job = action.targetId ? ((access.user.jobs || []) as WorkJob[]).find(item => item.id === action.targetId) : null;
+    if (action.targetId && !job) return { type: 'text', text: 'ไม่พบงานนี้ในบัญชีของคุณครับ' };
+    return settleWorkSet(access.user.user_id, action.groupId, job ?? null);
+  }
   const file = (await listVaultFiles(scope, { pending: true })).find(item => item.id === action.fileId);
   if (!file) return { type: 'text', text: action.step === 'drop' ? 'ไฟล์นี้ไม่ได้ถูกเก็บไว้ครับ' : 'ไม่พบไฟล์นี้ในบัญชีของคุณครับ' };
   if (action.step === 'drop') {
@@ -683,17 +714,18 @@ export async function handleLineVaultAction(lineUserId: string, action: VaultAct
   }
   const kind = action.kind;
   // A type chosen is the go-ahead to keep the file: out of hiding now, under that type, before a record is picked.
-  if (file.jobId === LINE_PENDING) await updateVaultFile(scope, { action: 'update', id: file.id, kind, jobId: null, jobName: null, client: null });
+  if (file.jobId === LINE_PENDING) await updateVaultFile(scope, { action: 'update', id: file.id, kind: vaultKind(kind), jobId: null, jobName: null, client: null });
   const targets = (kind === 'expense' ? access.user.expenses || [] : access.user.jobs || []) as Array<{ id?: string; name?: string; client?: string }>;
   if (action.step === 'attach') {
     const target = targets.find(item => item.id === action.targetId);
     if (!target?.id) return { type: 'text', text: 'ไม่พบงานหรือรายจ่ายนี้ในบัญชีของคุณครับ' };
     const label = 'name' in target && typeof target.name === 'string' ? target.name : 'รายการ';
     const client = 'client' in target && typeof target.client === 'string' ? target.client : null;
-    await updateVaultFile(scope, { action: 'update', id: file.id, kind, jobId: target.id, jobName: label, client });
+    await updateVaultFile(scope, { action: 'update', id: file.id, kind: vaultKind(kind), jobId: target.id, jobName: label, client });
+    if (kind === 'work') return workFileKeptCard({ id: target.id, name: label }, 1);
     return lineCard({ compact: true, title: 'แนบเอกสารเรียบร้อย', character: 'document',
       altText: `แนบ ${file.fileName} กับ ${label} แล้ว`,
-      body: [{ type: 'text', text: `${VAULT_KIND_LABEL[kind]} · ${label}`, size: 'sm', color: LINE_CARD_COLORS.text, wrap: true }],
+      body: [{ type: 'text', text: `${kindWords(kind)} · ${label}`, size: 'sm', color: LINE_CARD_COLORS.text, wrap: true }],
       note: 'ตรวจประเภทและความถูกต้องของเอกสารได้ในคลังเอกสาร',
     });
   }

@@ -63,6 +63,8 @@ interface VaultApi {
   update: (file: VaultFile, patch: Partial<VaultMeta>) => Promise<void>;
   /** Keeps slips with an expense straight from its form (admins, 2026-10-29); the expense may be seconds old. */
   attachToExpense: (expense: Pick<Expense, 'id' | 'name'>, files: File[], onProgress?: (done: number, total: number) => void) => Promise<{ saved: number; failed: string[]; proRequired: boolean }>;
+  /** Keeps work files with a job straight from its page on ตารางงาน (owner, 2026-12-18). */
+  attachToJob: (job: Pick<Job, 'id' | 'name' | 'client'>, files: File[], onProgress?: (done: number, total: number) => void) => Promise<{ saved: number; failed: string[]; proRequired: boolean }>;
 }
 
 const VaultContext = React.createContext<VaultApi | null>(null);
@@ -149,11 +151,11 @@ export function VaultProvider({ financeKey, available, tier, jobs, expenses, onU
     setFiles(list => list.map(item => (item.id === next.id ? next : item)));
   }, [financeKey]);
 
-  const attachToExpense = React.useCallback<VaultApi['attachToExpense']>(async (expense, list, onProgress) => {
+  const keepWith = React.useCallback(async (meta: VaultMeta, list: File[], onProgress?: (done: number, total: number) => void) => {
     let saved = 0; const failed: string[] = [];
     for (const [index, file] of list.entries()) {
       try {
-        const stored = await uploadVault(financeKey, file, { kind: 'expense', jobId: expense.id, jobName: expense.name, client: null });
+        const stored = await uploadVault(financeKey, file, meta);
         setFiles(current => [stored, ...current.filter(item => item.id !== stored.id)]);
         saved += 1;
       } catch (err) {
@@ -165,6 +167,10 @@ export function VaultProvider({ financeKey, available, tier, jobs, expenses, onU
     }
     return { saved, failed, proRequired: false };
   }, [financeKey]);
+  const attachToExpense = React.useCallback<VaultApi['attachToExpense']>((expense, list, onProgress) =>
+    keepWith({ kind: 'expense', jobId: expense.id, jobName: expense.name, client: null }, list, onProgress), [keepWith]);
+  const attachToJob = React.useCallback<VaultApi['attachToJob']>((job, list, onProgress) =>
+    keepWith({ kind: 'other', jobId: job.id, jobName: job.name.slice(0, 200), client: job.client?.slice(0, 200) || null }, list, onProgress), [keepWith]);
 
   // The vault is counted by space (owner, 2026-12-03): Free 100 MB, Plus 1 GB, Pro 5 GB (shared/plans.ts). The server
   // checks it too. `fileLimit` is the plan's space in bytes, `freeLeft` the bytes still free.
@@ -181,7 +187,7 @@ export function VaultProvider({ financeKey, available, tier, jobs, expenses, onU
     // Only worth asking when the workspace can actually keep the file.
     // 1% is e-WHT: there is no certificate to ask for (see isEWhtJob).
     promptAfterPayment: job => { if (available && freeLeft !== 0 && jobWhtAmount(job) > 0 && !isEWhtJob(job) && job.wht50NotNeeded !== true) setPaidPrompt(job); },
-    remove, removeQuietly, reload, removeMany, update, attachToExpense,
+    remove, removeQuietly, reload, removeMany, update, attachToExpense, attachToJob,
   };
   // เลขา's attach card hands over the file sent in the chat (2026-10-31): open the upload window with it and its link.
   const jobsRef = React.useRef(jobs); jobsRef.current = jobs;

@@ -33,6 +33,10 @@ export interface Job {
   isPosted?: boolean; // Whether the deal is posted/aired yet
   /** The person set the work stage themselves: the connected sheet's guess (from dates and payment) never moves it back. */
   stageByHand?: boolean;
+  /** สถานะงาน (shared/workStages.ts), one of the account's own words. Never the payment status or the delivery. */
+  workStage?: string | null;
+  /** The status was chosen after the job was delivered, so it is still the one to show. */
+  workStageSent?: boolean;
   payDate: string | null; // ISO date string
   dueDate?: string | null; // ISO date string (same as payDate for backward compatibility)
   paymentStatus?: 'paid' | 'partial' | 'unpaid' | string; // payment status flag (same as status behavior)
@@ -160,6 +164,8 @@ export interface TaxYearInputs {
 export interface SheetSeen { fileId: string; jobs?: Record<string, number>; expenses?: Record<string, number> }
 
 export interface AppSettings {
+  /** The account's own สถานะงาน, in order (shared/workStages.ts); none until it adds some. */
+  workStages?: { id: string; label: string; tone?: number }[];
   /** Names the person gave their bank accounts, by "BANK:1234" (shared/slipAccounts.ts accountKey). */
   accountNames?: Record<string, string>;
   monthlyExpense: number; // kept in sync as the sum of fixedExpenseItems whenever that list is edited

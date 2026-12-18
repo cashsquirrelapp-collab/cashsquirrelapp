@@ -527,10 +527,10 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
   (three, then "อีก N รายการ"). The + of a day shows on hover/focus and opens the new appointment's page at once (owner,
   2026-12-12: "กดบวกได้เลย"); a นัดหมาย / งาน (วันส่งงาน) switch on that page turns it into the job form with that day as
   the planned delivery. The one orange primary is เพิ่มนัด in the header.
-- Pressing a card opens it as a page in Notion's side peek (`SidePeek.tsx`): a 520px panel from the right, the calendar
-  still visible, Esc/✕/clicking the calendar closes it. Title large, properties as icon + label rows, then the brief
+- Pressing a card opens it as a page in Notion's side peek (`SidePeek.tsx`): a 520px panel from the right (920px with ขยายหน้านี้,
+  remembered), the calendar still visible, Esc/✕/clicking the calendar closes it. Title large, properties as icon + label rows, then the brief
   (บรีฟ: an appointment's note up to 2,000 characters; a job's หมายเหตุ, saved with บันทึกบรีฟ). Phones keep the bottom
-  sheet and open jobs in งาน as before.
+  sheet; a job there has the same stage, brief and files, and its button opens it in งาน.
 - Appointments (`settings.appointments`, shared/appointments.ts) are white cards with a hairline border and the time in
   muted digits; job events keep the five legend colours and show the work and its money (full words on hover).
 - Drag a card to another day: an appointment (its LINE reminder moves too), a job's planned delivery (its due day follows
@@ -559,6 +559,28 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
 - An appointment reminder shares the month's count with job reminders (Free 5, Plus 20, Pro unlimited) and is one spoken
   line in LINE ("อีก 30 นาที มีนัด … นะครับ"). เลขา answers ว่างไหม from check_schedule and prepares เพิ่มนัด / แก้ไขนัด / ลบนัด
   as confirm cards (บันทึกนัด, เปิดตารางงาน).
+
+### Views, board and work files (owner, 2026-12-18: Notion's Flow Board as the reference, "ปรับให้มันอิสระมากกว่านี้")
+
+- Computers/iPads: ปฏิทิน / บอร์ด / ตาราง / ไทม์ไลน์ are tabs of one page. Phones: รายการ / เดือน / บอร์ด / ไทม์ไลน์ on the
+  terracotta; the number box under them says what the view is about (money due, work not delivered, money to come).
+- A job's status (`workStage`, shared/workStages.ts) is an empty, optional field for the person's own words (owner, same day:
+  "ให้ลูกค้าเพิ่มเอง อย่าไปกำหนด ให้มันเป็นช่องสถานะเลย แล้วแต่ว่าจะเพิ่มไม่เพิ่ม เผื่อเขาเขียนสถานะขนส่ง"). Never ship a ready-made set or
+  offer one of the app's own words as a status, and never let a status change the delivery or the payment: a delivered
+  job can be กำลังจัดส่ง. เพิ่มสถานะ (a dashed pill that becomes a name to type) is on the board, on a job's page, in the phone's
+  dialog and in the table; a name typed once stays in the list for every job, and a press on the chosen one empties the field.
+  The board adds two groups of its own for jobs without a status: ยังไม่มีสถานะ (first, hidden once nothing is in it) and
+  ส่งงานแล้ว (last); a drop there, or บันทึกว่าส่งงานแล้ว on phones, is the delivery itself.
+- Status colours are an 8px dot in a neutral tag, six warm tones given in turn and kept for good (green is ส่งงานแล้ว's alone,
+  a hollow ring is ยังไม่มีสถานะ); the words carry the meaning, never the colour alone.
+- Board: one column per status, the column scrolls sideways inside its own frame, never the page. A card shows the job,
+  client, price, planned delivery (red with "เลย N วัน" past it), payment, and small brief/file marks. Computers drag a
+  card; phones press the status row under it. Every move says where to, with เลิกทำ.
+- ตาราง is the same jobs as rows with the status as a real select. Delivered jobs show only when asked for.
+- A job's page: the statuses, the brief (บรีฟ / หมายเหตุ) that grows with its text and keeps what was typed on close, its
+  links, then ไฟล์งาน (files of คลังเอกสาร with that job on them) with แนบไฟล์. Files sent in LINE land here: a picture that
+  is not about money asks รูปนี้เป็นของงานไหน; a set sent together is asked about once.
+- Phone ไทม์ไลน์: six months at a time, a bar a month (received green, to come outlined), one month open with its jobs.
 
 ### Import: เลขากระรอก suggests unknown columns (owner, 2026-10-30)
 - People moving from another app bring files whose columns are not named like ours. The import's own rules run first

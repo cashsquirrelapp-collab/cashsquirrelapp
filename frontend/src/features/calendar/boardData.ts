@@ -1,0 +1,77 @@
+import type { Job } from '../../../../shared/types';
+import { NO_STAGE, NO_STAGE_LABEL, SENT_LABEL, SENT_STAGE, stageIdOf, type WorkStage } from '../../../../shared/workStages';
+import { jobNetReceivable } from '../../../../shared/wht';
+
+// ตารางงาน as a board and as a table (owner, 2026-12-18, their Notion "Flow Board"): every job in the column of its
+// สถานะงาน (shared/workStages.ts). Pure, so the order and the counts can be tested without a page.
+
+export interface BoardColumn { id: string; label: string; tone?: number; jobs: Job[]; /** Delivered jobs left out of the column. */ hidden: number }
+
+/** Delivered jobs shown on the board; the rest are in หน้างาน. */
+export const SENT_SHOWN = 8;
+
+const day = (value: string | null | undefined) => (/^\d{4}-\d{2}-\d{2}/.test(value || '') ? value!.slice(0, 10) : '');
+/** In progress: the nearest delivery first, jobs with no day last. */
+const byDeadline = (a: Job, b: Job) => (day(a.postDate) || '9999').localeCompare(day(b.postDate) || '9999') || a.name.localeCompare(b.name, 'th');
+/** Delivered: the latest first. */
+const byDelivery = (a: Job, b: Job) => (day(b.postDate) || day(b.payDate)).localeCompare(day(a.postDate) || day(a.payDate)) || a.name.localeCompare(b.name, 'th');
+
+/** ยังไม่มีสถานะ (while it holds jobs, or is all there is), the account's own statuses in order, then ส่งงานแล้ว. */
+export function buildBoard(jobs: readonly Job[], stages: readonly WorkStage[], sentShown = SENT_SHOWN): BoardColumn[] {
+  const groups = new Map<string, Job[]>([NO_STAGE, ...stages.map(stage => stage.id), SENT_STAGE].map(id => [id, []]));
+  for (const job of jobs) groups.get(stageIdOf(job, stages))!.push(job);
+  // Work still to deliver first; of the delivered, the latest few.
+  const column = (stage: WorkStage): BoardColumn => {
+    const all = groups.get(stage.id)!, sent = all.filter(job => job.isPosted !== false).sort(byDelivery);
+    return { ...stage, jobs: [...all.filter(job => job.isPosted === false).sort(byDeadline), ...sent.slice(0, sentShown)], hidden: Math.max(0, sent.length - sentShown) };
+  };
+  return [
+    ...(groups.get(NO_STAGE)!.length || !stages.length ? [column({ id: NO_STAGE, label: NO_STAGE_LABEL })] : []),
+    ...stages.map(column),
+    column({ id: SENT_STAGE, label: SENT_LABEL }),
+  ];
+}
+
+/** The table's rows: work in progress by its day, then (when asked for) the delivered, latest first. */
+export function tableJobs(jobs: readonly Job[], withSent: boolean): Job[] {
+  const open = jobs.filter(job => job.isPosted === false).sort(byDeadline);
+  return withSent ? [...open, ...jobs.filter(job => job.isPosted !== false).sort(byDelivery)] : open;
+}
+
+export type JobPayment = 'paid' | 'partial' | 'unpaid';
+/** How the money of a job stands, the way the job's own page says it. */
+export function paymentOf(job: Job): JobPayment {
+  if ((job.pending || 0) <= 0 && ((job.received || 0) > 0 || job.paymentStatus === 'paid')) return 'paid';
+  return (job.received || 0) > 0 ? 'partial' : 'unpaid';
+}
+/** What is still to come once the work is delivered (JobsTab's own rule: old jobs saved in progress may carry pending 0). */
+export function leftToReceive(job: Job): number {
+  return paymentOf(job) === 'paid' ? 0 : Math.max(0, jobNetReceivable(job) - (job.received || 0));
+}
+
+/** Days from today to the delivery day; null with no day, or once delivered. */
+export function daysToDeliver(job: Job, todayKey: string): number | null {
+  const key = day(job.postDate);
+  if (!key || job.isPosted !== false) return null;
+  return Math.round((Date.parse(`${key}T00:00:00Z`) - Date.parse(`${todayKey}T00:00:00Z`)) / 86_400_000);
+}
+
+const LINK = /https?:\/\/[^\s<>"'，、]+/gi;
+/** The links written in a brief, to open with one press (work files are often a Drive or Dropbox link). */
+export function briefLinks(note: string | null | undefined, max = 8): string[] {
+  const found: string[] = [];
+  for (const raw of (note || '').match(LINK) ?? []) {
+    const text = raw.replace(/[).,;:!?\]}]+$/, '');
+    try { const url = new URL(text); if (!url.username && !url.password && !found.includes(url.href)) found.push(url.href); } catch { /* not a link after all */ }
+    if (found.length >= max) break;
+  }
+  return found;
+}
+/** "drive.google.com/file/d/1a…": where a link goes, short enough for a row. */
+export function linkWords(href: string, max = 46): string {
+  const url = new URL(href);
+  const path = `${url.pathname}${url.search}`.replace(/\/$/, '');
+  let shown = `${url.hostname.replace(/^www\./, '')}${path}`;
+  try { shown = decodeURI(shown); } catch { /* as it is */ }
+  return shown.length > max ? `${shown.slice(0, max - 1)}…` : shown;
+}
