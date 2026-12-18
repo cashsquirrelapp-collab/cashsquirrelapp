@@ -1008,7 +1008,7 @@ test('expense slip menu stays clickable above the detail drawer and deletes only
  await expect(detail.getByText('สลิป / ใบเสร็จ (1)')).toBeVisible();
 });
 
-test('a job tapped on the timeline slides up as a card, and its edit button opens the edit form',async({page})=>{
+test('a job pressed on the timeline opens its page over it, and its edit button opens the edit form',async({page})=>{
  const now=new Date();const ym=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
  const job={id:'knife',name:'มีดโกนหนวด',value:2000,whtRate:3,whtAmount:60,received:0,pending:1940,client:'Brand A',type:'Sponsored Post',status:'pending',paymentStatus:'unpaid',creditTerm:30,note:'',postDate:`${ym}-01`,payDate:`${ym}-28`,isPosted:true};
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
@@ -1020,11 +1020,10 @@ test('a job tapped on the timeline slides up as a card, and its edit button open
  await page.locator('#main-content').getByRole('button',{name:/มีดโกนหนวด/}).click();
  const sheet=page.getByRole('dialog',{name:'มีดโกนหนวด'});
  await expect(sheet).toBeVisible();
- await expect(sheet).toContainText('฿2,000');
- await expect(sheet).toContainText('ค้างรับ');
- await expect(sheet).toContainText('฿1,940');
- await expect(sheet).toContainText('หัก ณ ที่จ่าย 3%');
- await expect(sheet).toContainText('กำหนดชำระเงินที่เหลือ');
+ await expect(sheet.getByRole('textbox',{name:'มูลค่างาน'})).toHaveValue('2,000');
+ await expect(sheet).toContainText('รับแล้ว ฿0 จาก ฿1,940');
+ await expect(sheet.getByRole('button',{name:'หัก ณ ที่จ่าย: 3%'})).toBeVisible();
+ await expect(sheet).toContainText('ครบกำหนดรับเงิน');
  await expect(page).toHaveURL(/view=timeline/); // still on the timeline
  await page.keyboard.press('Escape');
  await expect(sheet).toBeHidden();

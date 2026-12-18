@@ -14,6 +14,8 @@ export const SENT_STAGE = 'sent';
 export const NO_STAGE_LABEL = 'ยังไม่มีสถานะ';
 export const SENT_LABEL = 'ส่งงานแล้ว';
 export const STAGE_LABEL_MAX = 30;
+/** The person's own names for those two (owner, 2026-12-18: "ตรงหัวข้อแบบรับบรีฟ ส่งงานแล้ว ให้กูสามารถแก้หัวข้อได้"). What each group means stays. */
+export interface GroupNames { none: string; sent: string }
 export const STAGES_MAX = 30;
 /** เหลือง ส้ม แดง น้ำตาล ชมพู เทา เขียว ฟ้า ม่วง เขียวอมฟ้า (owner, 2026-12-18, from their Notion: "เพิ่มสถานะอะไรให้มันหลากหลายสีกว่านี้"). */
 export const STAGE_TONES = 10;
@@ -47,6 +49,17 @@ export function tidyStages(list: readonly Partial<WorkStage>[]): WorkStage[] {
 /** The account's own statuses in order; none until it adds some. */
 export function workStagesOf(settings: Pick<AppSettings, 'workStages'> | null | undefined): WorkStage[] {
   return Array.isArray(settings?.workStages) ? tidyStages(settings.workStages) : [];
+}
+
+/** What the two groups are called on this account: the person's own name, or the usual one. */
+export function groupNamesOf(settings: Pick<AppSettings, 'stageNames'> | null | undefined): GroupNames {
+  return { none: clean(settings?.stageNames?.none) || NO_STAGE_LABEL, sent: clean(settings?.stageNames?.sent) || SENT_LABEL };
+}
+/** One of them renamed, as it is saved: an empty name, or the usual one, goes back to the usual one. */
+export function renameGroup(now: AppSettings['stageNames'], id: string, typed: string): NonNullable<AppSettings['stageNames']> {
+  const key = id === SENT_STAGE ? 'sent' : 'none', name = clean(typed), next = { ...now };
+  delete next[key];
+  return !name || name === (key === 'sent' ? SENT_LABEL : NO_STAGE_LABEL) ? next : { ...next, [key]: name };
 }
 
 /** A new status's id: short, unused, safe in a class name or a query. */
@@ -86,6 +99,26 @@ export function editStage(stages: readonly WorkStage[], id: string, change: { la
   const taken = stages.some(stage => stage.id !== id && stage.label.toLowerCase() === label.toLowerCase());
   return stages.map(stage => (stage.id !== id ? stage : { ...stage, ...(label && !taken ? { label } : {}), ...(toneOk(change.tone) ? { tone: change.tone } : {}) }));
 }
+/**
+ * The board's columns from left to right, by id, NO_STAGE and SENT_STAGE among them (owner, 2026-12-19: "โยกช่องสี่เหลี่ยมมาไว้ด้านหน้า
+ * ด้านหลัง สามารถโยกได้หมดเลย"). The statuses' own order is the list's; `kept` (settings.stageOrder) says where the two groups stand
+ * among them. Until something is moved ยังไม่มีสถานะ is first and ส่งงานแล้ว last, and a status added later comes before that last one.
+ */
+export function groupOrder(stages: readonly WorkStage[], kept?: readonly string[] | null): string[] {
+  const own = stages.map(stage => stage.id), known = new Set([NO_STAGE, SENT_STAGE, ...own]);
+  const slots = [...new Set(kept ?? [])].filter(id => known.has(id));
+  if (!slots.includes(NO_STAGE)) slots.unshift(NO_STAGE);
+  if (!slots.includes(SENT_STAGE)) slots.push(SENT_STAGE);
+  slots.splice(slots.length - (slots[slots.length - 1] === SENT_STAGE ? 1 : 0), 0, ...own.filter(id => !slots.includes(id)));
+  return slots.map(id => (id === NO_STAGE || id === SENT_STAGE ? id : own.shift()!));
+}
+/** The columns in the order `ids` asks for; one that is not in it (an empty ยังไม่มีสถานะ is not on the board) keeps its place. */
+export function reorderGroups(stages: readonly WorkStage[], kept: readonly string[] | null | undefined, ids: readonly string[]): { stages: WorkStage[]; order: string[] } {
+  const full = groupOrder(stages, kept), queue = [...new Set(ids)].filter(id => full.includes(id)), asked = new Set(queue);
+  const order = full.map(id => (asked.has(id) ? queue.shift()! : id));
+  return { stages: order.flatMap(id => stages.find(stage => stage.id === id) ?? []), order };
+}
+
 /** One status a place earlier or later. */
 export function shiftStage(stages: readonly WorkStage[], id: string, by: -1 | 1): WorkStage[] {
   const next = [...stages], at = next.findIndex(stage => stage.id === id), to = at + by;

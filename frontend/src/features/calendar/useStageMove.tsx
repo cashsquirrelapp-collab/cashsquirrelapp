@@ -1,9 +1,10 @@
 import React from 'react';
 import type { Job } from '../../../../shared/types';
-import { NO_STAGE, SENT_LABEL, SENT_STAGE, stageBefore, stageIdOf, stagePatch, withStage, type WorkStage } from '../../../../shared/workStages';
+import { NO_STAGE, SENT_STAGE, type GroupNames, stageBefore, stageIdOf, stagePatch, withStage, type WorkStage } from '../../../../shared/workStages';
 import { calculatePayDate, toLocalDateKey } from '../../utils';
 import { JobDeliveryDialog } from '../jobs/JobDeliveryDialog';
 import { leftToReceive } from './boardData';
+import { stageWords } from './StageTag';
 import { tr } from '../../i18n/tr';
 
 // Changing a job's สถานะงาน from the board, the table or the job's page, with เลิกทำ. It is the person's own word, so it
@@ -14,8 +15,8 @@ import { tr } from '../../i18n/tr';
 
 export type MoveNotice = { title: string; message: string; quiet?: boolean; action?: { label: string; onClick: () => void } };
 
-export function useStageMove({ jobs, stages, onMoveJob, onChangeStages }: {
-  jobs: readonly Job[]; stages: readonly WorkStage[];
+export function useStageMove({ jobs, stages, names, onMoveJob, onChangeStages }: {
+  jobs: readonly Job[]; stages: readonly WorkStage[]; names: GroupNames;
   onMoveJob?: (jobId: string, patch: Partial<Job>, notice: MoveNotice) => void;
   onChangeStages?: (stages: WorkStage[]) => void;
 }) {
@@ -30,7 +31,7 @@ export function useStageMove({ jobs, stages, onMoveJob, onChangeStages }: {
       // Old jobs saved while in progress may carry nothing owed; putting that back would look like a payment.
       ...((job.pending || 0) > 0 || leftToReceive(job) === 0 ? { pending: job.pending } : {}),
     };
-    apply(job, { isPosted: true, stageByHand: true, workStageSent: false, pending: leftToReceive(job), ...values }, before, tr(SENT_LABEL));
+    apply(job, { isPosted: true, stageByHand: true, workStageSent: false, pending: leftToReceive(job), ...values }, before, stageWords({ id: SENT_STAGE, label: names.sent }));
   };
   const move = (jobId: string, stageId: string, here = false) => {
     const job = jobs.find(item => item.id === jobId);

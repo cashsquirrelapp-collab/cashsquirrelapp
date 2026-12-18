@@ -1,9 +1,10 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronLeft, MoreHorizontal, Plus, Search, Trash2, X } from 'lucide-react';
-import { NO_STAGE, STAGES_MAX, STAGE_LABEL_MAX, STAGE_TONES, editStage, nextTone, shiftStage, stageTone, withStage, type WorkStage } from '../../../../shared/workStages';
+import { NO_STAGE, STAGES_MAX, STAGE_LABEL_MAX, STAGE_TONES, editStage, nextTone, shiftStage, withStage, type WorkStage } from '../../../../shared/workStages';
 import { Modal } from '../../components/ui/Modal';
 import { tr, T } from '../../i18n/tr';
+import { AddStage } from './AddStage';
 import { StageTag } from './StageTag';
 import './board.css';
 
@@ -31,7 +32,8 @@ export function Anchored({ anchor, onClose, label, width = 288, children }: { an
     const from = anchor.getBoundingClientRect(), gap = 6, edge = 10;
     const below = window.innerHeight - from.bottom - gap - edge, above = from.top - gap - edge;
     box.style.maxHeight = '';
-    const tall = box.scrollHeight, up = tall > below && above > below;
+    // Its border counts too, or a list that fits would still show a scroll bar.
+    const tall = box.scrollHeight + box.offsetHeight - box.clientHeight, up = tall > below && above > below;
     const height = Math.min(tall, up ? above : below, 440);
     box.style.maxHeight = `${height}px`;
     box.style.top = `${up ? from.top - gap - height : from.bottom + gap}px`;
@@ -63,10 +65,10 @@ export function Anchored({ anchor, onClose, label, width = 288, children }: { an
 }
 
 /** One status: its name, its colour, its place and taking it out. Each change is kept at once. */
-export function StageEdit({ stage, stages, editing, onBack, onGone, sideways = false }: {
+export function StageEdit({ stage, stages, editing, onBack, onGone, columns, onOrder }: {
   stage: WorkStage; stages: readonly WorkStage[]; editing: StageEditing; onBack?: () => void; onGone: () => void;
-  /** On the board the order runs left to right. */
-  sideways?: boolean;
+  /** On the board: its columns from left to right, the app's own two among them, and the new order of them. */
+  columns?: readonly string[]; onOrder?: (ids: string[]) => void;
 }) {
   const [label, setLabel] = React.useState(stage.label);
   const [sure, setSure] = React.useState(false);
@@ -80,7 +82,15 @@ export function StageEdit({ stage, stages, editing, onBack, onGone, sideways = f
   }, []);
   React.useEffect(() => rename, [rename]);
   const named = (): readonly WorkStage[] => (label.trim() ? editStage(stages, stage.id, { label }) : stages);
-  const at = stages.findIndex(item => item.id === stage.id), used = editing.count(stage.id);
+  const sideways = Boolean(columns && onOrder), used = editing.count(stage.id);
+  const line = sideways ? columns! : stages.map(item => item.id), at = line.indexOf(stage.id);
+  const shift = (by: -1 | 1) => {
+    if (!sideways) { editing.save(shiftStage(named(), stage.id, by)); return; }
+    const next = [...line];
+    [next[at], next[at + by]] = [next[at + by], next[at]];
+    rename();
+    onOrder!(next);
+  };
   const remove = () => { gone.current = true; editing.save(stages.filter(item => item.id !== stage.id)); onGone(); };
   return (
     <div className="wb-edit">
@@ -92,9 +102,9 @@ export function StageEdit({ stage, stages, editing, onBack, onGone, sideways = f
       <p className="wb-menu-hint">{tr("สีของสถานะ")}</p>
       <ToneGrid tone={stage.tone ?? 0} onPick={tone => editing.save(editStage(named(), stage.id, { tone }))} />
       <div className="wb-edit-foot">
-        {stages.length > 1 && <>
-          <button type="button" disabled={at <= 0} onClick={() => editing.save(shiftStage(named(), stage.id, -1))}><ArrowLeft className={sideways ? '' : 'rotate-90'} aria-hidden="true" />{sideways ? tr("เลื่อนไปทางซ้าย") : tr("เลื่อนขึ้น")}</button>
-          <button type="button" disabled={at >= stages.length - 1} onClick={() => editing.save(shiftStage(named(), stage.id, 1))}><ArrowRight className={sideways ? '' : 'rotate-90'} aria-hidden="true" />{sideways ? tr("เลื่อนไปทางขวา") : tr("เลื่อนลง")}</button>
+        {line.length > 1 && <>
+          <button type="button" disabled={at <= 0} onClick={() => shift(-1)}><ArrowLeft className={sideways ? '' : 'rotate-90'} aria-hidden="true" />{sideways ? tr("เลื่อนไปทางซ้าย") : tr("เลื่อนขึ้น")}</button>
+          <button type="button" disabled={at >= line.length - 1} onClick={() => shift(1)}><ArrowRight className={sideways ? '' : 'rotate-90'} aria-hidden="true" />{sideways ? tr("เลื่อนไปทางขวา") : tr("เลื่อนลง")}</button>
         </>}
         {!sure ? <button type="button" className="is-danger" onClick={() => (used ? setSure(true) : remove())}><Trash2 aria-hidden="true" />{tr("ลบสถานะ")}</button> : (
           <div className="wb-sure" role="alert">
@@ -177,6 +187,8 @@ export function StageMenu({ stages, current, onPick, onAdd, editing, touch = fal
         )}
       </ul>
       {words && !choices && <p className="wb-menu-hint">{tr("ไม่พบสถานะนี้")}</p>}
+      {/* Said as a button too (owner, 2026-12-19: "ทำให้เพิ่มสถานะได้ด้วย"): not everyone sees that typing above adds one. */}
+      {onAdd && !words && stages.length > 0 && stages.length < STAGES_MAX && <AddStage className="is-menu" onAdd={onAdd} />}
       {current && !words && <button type="button" className="wb-menu-none" onClick={() => onPick(NO_STAGE)}><X aria-hidden="true" />{tr("ไม่ใส่สถานะ")}</button>}
     </div>
   );
@@ -207,11 +219,11 @@ export function StageField({ stages, current, label, onPick, onAdd, editing, dis
 }
 
 /** ··· on a column of the board: the status changed where it is. */
-export function StageEditButton({ stage, stages, editing, phone = false }: { stage: WorkStage; stages: readonly WorkStage[]; editing: StageEditing; phone?: boolean }) {
+export function StageEditButton({ stage, stages, editing, phone = false, columns, onOrder }: { stage: WorkStage; stages: readonly WorkStage[]; editing: StageEditing; phone?: boolean; columns?: readonly string[]; onOrder?: (ids: string[]) => void }) {
   const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
   const close = () => setAnchor(null);
   const own = stages.find(item => item.id === stage.id);
-  const form = own && <StageEdit stage={own} stages={stages} editing={editing} onGone={close} sideways />;
+  const form = own && <StageEdit stage={own} stages={stages} editing={editing} onGone={close} columns={columns} onOrder={onOrder} />;
   const title = tr("แก้ไขสถานะ {0}", stage.label);
   return (
     <>

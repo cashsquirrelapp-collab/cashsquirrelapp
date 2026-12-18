@@ -1,0 +1,237 @@
+import { test, expect, type Page } from '@playwright/test';
+import { textOverlapIssues } from './textOverlap';
+
+// งานย่อย (owner, 2026-12-19: "เขาเหมา 30 คลิป ... มันต้องแยกเป็นแต่ละโปรเจกต์ แต่ว่ามันเป็นเงินก้อนเดียวกัน ... 30 คลิปนั้นมันก็จะมีดราฟที่ต้องส่งของ
+// แต่ละอัน"): the pieces of one job, each with its own status, day, brief and files; the money on the job, once.
+const user={adminLevel:'owner' as const,id:'11111111-1111-4111-8111-111111111111',email:'test@example.com',role:'user',created_at:'2026-01-01T00:00:00Z',user_metadata:{}};
+const job=(id:string,name:string,post:string,pay:string,over:object={})=>({id,name,value:5000,received:0,pending:5000,client:'แบรนด์ บี',type:'Sponsored Post',status:'pending',paymentStatus:'unpaid',creditTerm:7,note:'',postDate:post,payDate:pay,dueDate:pay,isPosted:false,...over});
+const STAGES=[['st-brief','รับบรีฟ'],['st-d1','ดราฟ 1'],['st-ok','Approve']].map(([id,label],tone)=>({id,label,tone}));
+const day=(n:number)=>new Date(Date.UTC(2026,11,n)).toISOString().slice(0,10);
+// 30 clips a day apart, the first 12 out.
+const CLIPS=Array.from({length:30},(_,i)=>({id:`p-${i+1}`,name:`คลิป ${i+1}`,date:day(i+1),...(i<12?{sent:true,sentDate:day(i+1)}:i<14?{stage:'st-d1'}:{})}));
+const JOBS=[
+ job('lot','แพ็กเกจคลิปสั้น 30 คลิป','2027-01-05','2027-01-12',{value:45000,received:20000,pending:25000,status:'partial',paymentStatus:'partial',depositAmount:20000,depositDate:'2026-12-01',workStage:'st-brief',parts:CLIPS}),
+ job('one','โลโก้ร้านกาแฟ','2026-12-20','2026-12-27'),
+];
+const FILE={id:'22222222-2222-4222-8222-222222222222',kind:'other',fileName:'สัญญา.pdf',mimeType:'application/pdf',sizeBytes:120000,jobId:'lot',jobName:'แพ็กเกจคลิปสั้น 30 คลิป',client:null,createdAt:'2026-12-11T03:00:00Z'};
+
+const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==','base64');
+
+async function open(page:Page,width:number,height:number,{path='/calendar?view=board',dark=false}={}){
+ await page.clock.install({time:new Date('2026-12-12T05:00:00Z')});
+ const jobs=structuredClone(JOBS) as any[],saved:any[]=[],files:any[]=[FILE],uploads:any[]=[];
+ for(const [p,j] of [['**/api/groups?*',{systemRole:'user',groups:[],invitations:[],total:0,page:0}],['**/api/profile',{userId:user.id,publicId:'SQ-1111111111',displayName:'Test user'}],['**/api/usage-analytics',{ok:true}],['**/api/account',{backupEmail:null}],['**/api/auth',{session:{user}}]] as const)await page.route(p,r=>r.fulfill({json:j}));
+ await page.route('**/api/vault',r=>r.fulfill({json:{files}}));
+ await page.route('**/api/vault-file*',r=>r.fulfill({contentType:'image/png',body:PNG}));
+ await page.route('**/api/vault-upload*',r=>{const meta=JSON.parse(decodeURIComponent(r.request().headers()['x-vault-meta']));uploads.push(meta);const file={...FILE,id:`33333333-3333-4333-8333-33333333333${uploads.length}`,fileName:meta.fileName,mimeType:'image/png',jobId:meta.jobId};files.unshift(file);return r.fulfill({json:{file}});});
+ await page.route('**/api/data*',async r=>{
+  if(r.request().method()==='POST'){saved.push(...r.request().postDataJSON().changes);return r.fulfill({json:{ok:true}});}
+  return r.fulfill({json:{snapshot:{jobs,expenses:[],goals:[],invoices:[],
+   settings:{monthlyExpense:0,monthlyRevenueGoal:20000,savingsPercentage:40,profileSetupCompleted:true,userPersona:'freelance',workStages:STAGES},
+   statuses:[{id:'done',label:'จ่ายเงินครบแล้ว',behavior:'done'},{id:'pending',label:'ยังไม่จ่าย',behavior:'pending'}],job_types:['Sponsored Post'],
+   notif_settings:{enabled:true,alertEmail:user.email,serviceType:'mailto',pendingQueue:[],lineUserId:'U1'},avatar_data_url:null,issuer_profile:null},
+   versions:{cashflow_jobs:Object.fromEntries(jobs.map(item=>[item.id,1])),cashflow_expenses:{},cashflow_goals:{},cashflow_invoices:{},cashflow_documents:{settings:1,statuses:1,job_types:1,notif_settings:1}},
+   subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}});
+ });
+ await page.addInitScript(([email,isDark])=>{sessionStorage.setItem(`cashflow_queue_checked_${email}_2026-12-12`,'1');if(isDark)localStorage.setItem('cashflow_theme_pref',JSON.stringify({mode:'dark',darkFrom:'18:00',lightFrom:'06:00',asked:true}));},[user.email,dark] as const);
+ await page.setViewportSize({width,height});
+ await page.goto(path);
+ return {saved,uploads};
+}
+const parts=(saved:any[],id='lot')=>saved.filter(c=>c.table==='cashflow_jobs'&&c.id===id).at(-1)?.data?.parts as any[]|undefined;
+const lastJob=(saved:any[],id='lot')=>saved.filter(c=>c.table==='cashflow_jobs'&&c.id===id).at(-1)?.data;
+const card=(page:Page,id:string)=>page.locator(`[data-testid="board-card"][data-job="${id}"]`).first();
+const row=(page:Page,name:string)=>page.getByTestId('job-part').filter({has:page.getByText(name,{exact:true})});
+const names=(page:Page)=>page.getByTestId('job-part').evaluateAll(all=>all.map(el=>(el as HTMLElement).dataset.part));
+const noSideScroll=async(page:Page)=>expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+const shot=async(page:Page,name:string)=>{if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/${name}.png`});};
+const settled=async(page:Page)=>{await page.waitForTimeout(350);await expect.poll(()=>textOverlapIssues(page)).toEqual([]);await noSideScroll(page);};
+
+test('computer: the lot is one card; inside, a piece is ticked, moved in the order, and given its own status, brief and file; the money never moves',async({page})=>{
+ const {saved,uploads}=await open(page,1440,900);
+ await expect(card(page,'lot')).toContainText('ส่งแล้ว 12/30');
+ await expect(card(page,'lot')).toContainText('คลิป 13');
+ await expect(page.getByTestId('board-card')).toHaveCount(2);
+ await settled(page);await shot(page,'parts-card');
+ await card(page,'lot').locator('.wb-card-open').click();
+ const box=page.getByTestId('calendar-job-peek');
+ await expect(box.getByTestId('job-parts')).toContainText('ส่งแล้ว 12/30');
+ // what is still to do, ten at a time; the delivered are one line to unfold
+ await expect.poll(()=>names(page)).toEqual(Array.from({length:10},(_,i)=>`p-${i+13}`));
+ await settled(page);await shot(page,'parts-window');
+ await box.getByRole('button',{name:'ส่งงานแล้ว 12'}).click();
+ await expect(page.getByTestId('job-part')).toHaveCount(22);
+ await settled(page);await shot(page,'parts-window-out');
+ await box.getByRole('button',{name:'ส่งงานแล้ว 12'}).click();
+ await expect(page.getByTestId('job-part')).toHaveCount(10);
+ // the dots to carry a row by are on the sheet's edge, inside the window
+ await row(page,'คลิป 14').hover();
+ expect((await row(page,'คลิป 14').locator('.wb-part-grip').boundingBox())!.x).toBeGreaterThan((await box.boundingBox())!.x);
+ await row(page,'คลิป 13').getByRole('checkbox').click();
+ await expect(box.getByTestId('job-parts')).toContainText('ส่งแล้ว 13/30');
+ await expect.poll(()=>parts(saved)?.[12]).toMatchObject({sent:true,sentDate:'2026-12-12'});
+ await expect(row(page,'คลิป 13')).toBeVisible(); // it stays in sight where it was ticked
+ await box.getByRole('button',{name:'เลิกทำ'}).click();
+ await expect.poll(()=>parts(saved)?.[12].sent??false).toBe(false);
+ // another place in the order
+ await row(page,'คลิป 15').dragTo(row(page,'คลิป 13'));
+ await expect.poll(()=>parts(saved)?.slice(12,15).map(part=>part.name)).toEqual(['คลิป 15','คลิป 13','คลิป 14']);
+ await expect.poll(async()=>(await names(page)).slice(0,3)).toEqual(['p-15','p-13','p-14']);
+ // a status typed on a piece joins the account's own list
+ await row(page,'คลิป 15').getByRole('button',{name:'สถานะของ คลิป 15'}).click();
+ await page.getByRole('dialog',{name:'เลือกสถานะ'}).getByRole('textbox').fill('รอลูกค้าตรวจ');
+ await page.keyboard.press('Enter');
+ await expect(row(page,'คลิป 15')).toContainText('รอลูกค้าตรวจ');
+ await expect.poll(()=>saved.filter(c=>c.id==='settings').at(-1)?.data?.workStages?.at(-1)?.label).toBe('รอลูกค้าตรวจ');
+ // its own page
+ await row(page,'คลิป 13').locator('.wb-part-name').click();
+ const piece=box.getByTestId('part-page');
+ await expect(box).toContainText('14 จาก 30');
+ await expect(piece.getByTestId('job-files')).not.toContainText('สัญญา.pdf');
+ await piece.getByTestId('job-brief').fill('ดราฟแรก https://example.com/draft-13');
+ await piece.getByRole('button',{name:'บันทึกบรีฟ'}).click();
+ await piece.getByTestId('job-file-input').setInputFiles({name:'ปกคลิป 13.png',mimeType:'image/png',buffer:PNG});
+ await expect(piece.getByTestId('job-files')).toContainText('ปกคลิป 13.png');
+ expect(uploads[0]).toMatchObject({jobId:'lot'});
+ await expect.poll(()=>parts(saved)?.find(part=>part.id==='p-13')).toMatchObject({note:'ดราฟแรก https://example.com/draft-13',files:['33333333-3333-4333-8333-333333333331']});
+ await settled(page);await shot(page,'parts-piece');
+ // the next one, then back to the job: the piece is in sight, and its file is not among the job's
+ await box.getByRole('button',{name:'งานย่อยถัดไป'}).click();
+ await expect(box).toContainText('15 จาก 30');
+ await expect(piece.getByTestId('job-brief')).toHaveValue('');
+ await box.getByRole('button',{name:'งานย่อยก่อนหน้า'}).click();
+ await box.getByRole('button',{name:'แพ็กเกจคลิปสั้น 30 คลิป'}).click();
+ await expect(row(page,'คลิป 13')).toBeInViewport();
+ await expect(row(page,'คลิป 13')).toContainText('มีบรีฟ');
+ // its picture stands where the page's mark was, and across its card on the board
+ await expect(row(page,'คลิป 13').locator('.wb-part-name img')).toHaveAttribute('src',/33333333/);
+ await expect(row(page,'คลิป 14').locator('.wb-part-name img')).toHaveCount(0);
+ await box.getByRole('button',{name:'บอร์ด'}).click();
+ await expect(box.locator('.wb-card-cover img')).toHaveCount(1);
+ await settled(page);await shot(page,'parts-picture');
+ await box.getByRole('button',{name:'รายการ'}).click();
+ await expect(box.getByTestId('job-files')).toContainText('สัญญา.pdf');
+ await expect(box.getByTestId('job-files')).not.toContainText('ปกคลิป 13.png');
+ expect(lastJob(saved)).toMatchObject({value:45000,received:20000,pending:25000,isPosted:false,postDate:'2027-01-05',workStage:'st-brief'});
+});
+
+test('computer: the pieces have a board of their own, also with the window filling the screen; every piece out offers to deliver the job',async({page})=>{
+ const {saved}=await open(page,1440,900);
+ await card(page,'lot').locator('.wb-card-open').click();
+ const box=page.getByTestId('calendar-job-peek');
+ await box.getByRole('button',{name:'บอร์ด'}).click();
+ const board=box.getByRole('group',{name:'บอร์ดงานย่อย'});
+ const column=(id:string)=>board.locator(`.wb-col[data-stage="${id}"]`);
+ await expect(column('sent').getByTestId('board-card')).toHaveCount(12); // all of them, unlike the jobs' board
+ await expect(column('st-d1').getByTestId('board-card')).toHaveCount(2);
+ await expect(board).not.toContainText('฿');
+ await settled(page);await shot(page,'parts-board');
+ await box.locator('.wb-page').evaluate(el=>el.scrollTo(0,200)); // read on a little, so filling the screen has a place to come back from
+ expect(await box.locator('.wb-page').evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+ await box.getByRole('button',{name:'ขยายเต็มจอ'}).click();
+ await expect(column('none').getByText('ยังไม่มีสถานะ')).toBeInViewport(); // from the top, however far down the page was
+ expect(await box.locator('.wb-page').evaluate(el=>el.scrollTop)).toBe(0);
+ await settled(page);await shot(page,'parts-board-full');
+ await column('st-ok').getByText('Approve').scrollIntoViewIfNeeded(); // both columns in sight, as a hand needs them
+ // let go far under a short column's last line, still in sight above the foot of the window: it is that column's
+ await column('st-d1').locator('[data-job="p-13"]').dragTo(column('st-ok'),{targetPosition:{x:100,y:330}});
+ await expect.poll(()=>parts(saved)?.[12]).toMatchObject({stage:'st-ok',sent:false});
+ expect(lastJob(saved).workStage).toBe('st-brief');
+ await board.getByRole('button',{name:'เพิ่มงานย่อยใน Approve'}).click();
+ await box.getByLabel('ชื่องานย่อย').fill('ปกคลิป');
+ await box.getByRole('button',{name:'เพิ่ม',exact:true}).last().click();
+ await expect(column('st-ok')).toContainText('ปกคลิป');
+ await box.getByRole('button',{name:'รายการ'}).click();
+ await settled(page);await shot(page,'parts-full');
+});
+
+test('computer: a job becomes 30 pieces with one name and a count, on days of their own that show on the calendar',async({page})=>{
+ const {saved}=await open(page,1440,900);
+ await card(page,'one').locator('.wb-card-open').click();
+ const box=page.getByTestId('calendar-job-peek');
+ await settled(page);await shot(page,'parts-none');
+ await box.getByRole('button',{name:'แยกเป็นงานย่อย'}).click();
+ await box.getByLabel('ชื่องานย่อย').fill('คลิป');
+ await box.getByLabel('จำนวนชิ้น').fill('30');
+ await box.getByLabel('กำหนดส่งชิ้นแรก').fill('2026-12-14');
+ await box.getByLabel('ห่างกันกี่วัน').fill('2');
+ await expect(box.getByTestId('add-parts')).toContainText('คลิป 1 ถึง คลิป 30');
+ await settled(page);await shot(page,'parts-form');
+ await box.getByRole('button',{name:'เพิ่ม 30 ชิ้น'}).click();
+ await expect.poll(()=>parts(saved,'one')?.map(part=>part.date).slice(0,3)).toEqual(['2026-12-14','2026-12-16','2026-12-18']);
+ expect(parts(saved,'one')).toHaveLength(30);
+ expect(lastJob(saved,'one')).toMatchObject({value:5000,pending:5000});
+ await box.getByRole('button',{name:'ดูอีก 20 ชิ้น'}).click();
+ await expect(page.getByTestId('job-part')).toHaveCount(30);
+ await box.getByRole('button',{name:'เพิ่มงานย่อย'}).first().click();
+ await box.getByLabel('จำนวนชิ้น').fill('90');
+ await expect(box.getByTestId('add-parts')).toContainText('เพิ่มได้อีก 70 ชิ้นในงานนี้');
+ await page.keyboard.press('Escape');
+ await expect(box.getByTestId('add-parts')).toHaveCount(0);await expect(box).toBeVisible();
+ await box.getByRole('button',{name:'ปิด',exact:true}).click();
+ await page.getByRole('tab',{name:'ปฏิทิน'}).click();
+ const piece=page.locator('.wb-daycard').filter({hasText:'คลิป 1 · โลโก้ร้านกาแฟ'});
+ await expect(piece).toBeVisible();
+ await settled(page);await shot(page,'parts-calendar');
+ await piece.click();
+ await expect(box).toContainText('1 จาก 30');
+});
+
+test('every piece out: the job is offered as delivered, never delivered by itself',async({page})=>{
+ const {saved}=await open(page,1440,900);
+ await card(page,'one').locator('.wb-card-open').click();
+ const box=page.getByTestId('calendar-job-peek');
+ await box.getByRole('button',{name:'แยกเป็นงานย่อย'}).click();
+ await box.getByLabel('ชื่องานย่อย').fill('รูป');await box.getByLabel('จำนวนชิ้น').fill('2');
+ await box.getByRole('button',{name:'เพิ่ม 2 ชิ้น'}).click();
+ for(const name of ['รูป 1','รูป 2'])await row(page,name).getByRole('checkbox').click();
+ await expect(box).toContainText('ส่งครบทุกชิ้นแล้ว');
+ await settled(page);await shot(page,'parts-all-out');
+ await expect.poll(()=>parts(saved,'one')?.every(part=>part.sent)).toBe(true);
+ expect(lastJob(saved,'one').isPosted).toBe(false);
+ await box.getByRole('button',{name:'ย้ายงานนี้ไป ส่งงานแล้ว'}).click();
+ await expect.poll(()=>lastJob(saved,'one')).toMatchObject({isPosted:true,pending:5000});
+ // one taken out for good asks first, and only that one goes
+ await row(page,'รูป 1').locator('.wb-part-name').click();
+ await page.getByRole('button',{name:'ตัวเลือกของ รูป 1'}).click();
+ const options=page.getByRole('dialog',{name:'ตัวเลือกของ รูป 1'});
+ await options.getByRole('button',{name:'ลบงานย่อย'}).click();
+ await expect(options).toContainText('ลบ รูป 1 พร้อมบรีฟหรือไม่');
+ await options.getByRole('button',{name:'ลบ',exact:true}).click();
+ await expect.poll(()=>parts(saved,'one')?.map(part=>part.name)).toEqual(['รูป 2']);
+});
+
+for(const [device,width,height,dark] of [['phone',390,844,false],['phone-dark',390,844,true],['phone-small',360,700,false],['ipad',820,1180,false],['ipad-wide',1180,820,true]] as const)test(`${device}: the same pieces, a press for each, nothing over anything`,async({page})=>{
+ const phone=width<744,{saved}=await open(page,width,height,{dark});
+ await expect(card(page,'lot')).toContainText('ส่งแล้ว 12/30');
+ await settled(page);await shot(page,`parts-${device}-card`);
+ await card(page,'lot').locator('.wb-card-open').click();
+ const box=page.getByRole('dialog',{name:'แพ็กเกจคลิปสั้น 30 คลิป'});
+ await box.getByTestId('job-parts').scrollIntoViewIfNeeded();
+ await expect(page.getByTestId('job-part')).toHaveCount(10);
+ await settled(page);await shot(page,`parts-${device}-list`);
+ if(phone)for(const button of await box.getByTestId('job-parts').getByRole('button').all())expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(32);
+ await row(page,'คลิป 14').getByRole('checkbox').click();
+ await expect.poll(()=>parts(saved)?.[13].sent).toBe(true);
+ await row(page,'คลิป 13').locator(phone?'.wb-part-open':'.wb-part-name').click();
+ const piece=page.getByTestId('part-page');
+ await expect(piece).toBeVisible();
+ await expect(box).toContainText('13 จาก 30');
+ await expect(box.getByRole('button',{name:'แพ็กเกจคลิปสั้น 30 คลิป'})).toBeInViewport();
+ await settled(page);await shot(page,`parts-${device}-piece`);
+ await box.getByRole('button',{name:'ตัวเลือกของ คลิป 13'}).click();
+ await settled(page);await shot(page,`parts-${device}-menu`);
+ await page.getByRole('dialog',{name:'ตัวเลือกของ คลิป 13'}).getByRole('button',{name:'เลื่อนลง'}).click();
+ await expect.poll(()=>parts(saved)?.slice(12,14).map(part=>part.id)).toEqual(['p-14','p-13']);
+ await box.getByRole('button',{name:'แพ็กเกจคลิปสั้น 30 คลิป'}).click();
+ await expect(row(page,'คลิป 13')).toBeInViewport();
+ await box.getByRole('button',{name:'บอร์ด'}).click();
+ await settled(page);await shot(page,`parts-${device}-board`);
+ if(phone){
+  await box.locator('[data-job="p-15"]').getByRole('button',{name:'ย้ายสถานะของ คลิป 15'}).click();
+  await page.getByRole('dialog',{name:'สถานะงาน'}).getByRole('button',{name:'Approve'}).click();
+  await expect.poll(()=>parts(saved)?.find(part=>part.id==='p-15')?.stage).toBe('st-ok');
+ }
+ await box.getByRole('button',{name:'เพิ่มงานย่อย',exact:true}).first().click();
+ await settled(page);await shot(page,`parts-${device}-form`);
+});

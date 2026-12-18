@@ -1,50 +1,63 @@
 import React from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import type { Job } from '../../../../shared/types';
-import { STAGES_MAX, STAGE_LABEL_MAX, newStageId, nextTone, stageIdOf, stageTone, tidyStages, type WorkStage } from '../../../../shared/workStages';
+import { NO_STAGE, SENT_STAGE, STAGES_MAX, STAGE_LABEL_MAX, groupOrder, newStageId, nextTone, stageIdOf, stageTone, tidyStages, type GroupNames, type WorkStage } from '../../../../shared/workStages';
 import { uiPrimaryButton, uiSecondaryButton } from '../../components/ui/uiStyles';
 import { Modal } from '../../components/ui/Modal';
 import { tr } from '../../i18n/tr';
 import { ToneGrid } from './StageMenu';
+import { stageWords } from './StageTag';
 import './board.css';
 
 // จัดการสถานะ (owner, 2026-12-18: "ปรับให้มันอิสระมากกว่านี้", "อยากเพิ่มเป็นสถานะอะไรก็แล้วแต่คุณ"): every status the account
 // added, renamed, coloured, put in order or taken out together. Jobs of a status taken out are kept, their field empty again.
 
-export function StageManager({ open, stages, jobs, onClose, onSave }: { open: boolean; stages: readonly WorkStage[]; jobs: readonly Job[]; onClose: () => void; onSave: (stages: WorkStage[]) => void }) {
+export function StageManager({ open, stages, names, order, jobs, onClose, onSave }: {
+  open: boolean; stages: readonly WorkStage[]; names: GroupNames; order?: readonly string[]; jobs: readonly Job[]; onClose: () => void;
+  /** The statuses, and where every column of the board stands. */
+  onSave: (stages: WorkStage[], order: string[]) => void;
+}) {
+  // ยังไม่มีสถานะ and ส่งงานแล้ว are in the list to be moved among the others, never removed.
+  const fixed = (id: string) => id === NO_STAGE || id === SENT_STAGE;
+  const held = (): WorkStage[] => groupOrder(stages, order).map(id => (id === NO_STAGE ? { id, label: names.none } : id === SENT_STAGE ? { id, label: names.sent } : { ...stages.find(stage => stage.id === id)! }));
   const [list, setList] = React.useState<WorkStage[]>([]);
   const fresh = React.useRef<string | null>(null);
   const [colouring, setColouring] = React.useState<string | null>(null);
-  const blank = (current: readonly WorkStage[]) => { const id = newStageId([...stages, ...current]); fresh.current = id; return { id, label: '', tone: nextTone(current) }; };
+  const blank = (current: readonly WorkStage[]) => { const id = newStageId([...stages, ...current]); fresh.current = id; return { id, label: '', tone: nextTone(current.filter(stage => !fixed(stage.id))) }; };
+  // A new one comes last, but before ส่งงานแล้ว while that is the last.
+  const withBlank = (current: WorkStage[]) => { const next = [...current]; next.splice(next.length - (next[next.length - 1]?.id === SENT_STAGE ? 1 : 0), 0, blank(current)); return next; };
   // Nothing added yet: it opens ready for the first name.
-  React.useEffect(() => { if (open) { fresh.current = null; setColouring(null); setList(stages.length ? stages.map(stage => ({ ...stage })) : [blank([])]); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => { if (open) { fresh.current = null; setColouring(null); setList(stages.length ? held() : withBlank(held())); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const put = (index: number, to: number) => setList(current => { const next = [...current]; const [item] = next.splice(index, 1); next.splice(to, 0, item); return next; });
   const gone = stages.filter(stage => !list.some(item => item.id === stage.id));
   const moving = jobs.filter(job => gone.some(stage => stage.id === stageIdOf(job, stages))).length;
   const empty = list.some(stage => !stage.label.trim());
-  const name = (stage: WorkStage, index: number) => stage.label.trim() || String(index + 1);
+  // Counted among the person's own: the two kept ones have names, not numbers.
+  const number = (stage: WorkStage) => list.filter(item => !fixed(item.id)).indexOf(stage) + 1;
+  const name = (stage: WorkStage) => (fixed(stage.id) ? stageWords(stage) : stage.label.trim() || String(number(stage)));
   return (
     <Modal open={open} onClose={onClose} label={tr("จัดการสถานะ")} width={460}>
-      <form className="wb-manager" onSubmit={event => { event.preventDefault(); if (!empty) onSave(tidyStages(list)); }}>
+      <form className="wb-manager" onSubmit={event => { event.preventDefault(); if (!empty) onSave(tidyStages(list), list.map(stage => stage.id)); }}>
         <h2>{tr("จัดการสถานะ")}</h2>
         <p>{tr("ใช้คำของคุณเองได้ทุกแบบ เพิ่มแล้วเลือกใช้ได้กับทุกงาน")}</p>
         {list.length > 0 && (
           <ul>
             {list.map((stage, index) => (
               <li key={stage.id}>
-                <button type="button" className={`wb-swatch wb-tone is-${stageTone(stage)}`} aria-expanded={colouring === stage.id} aria-label={tr("เปลี่ยนสีของ {0}", name(stage, index))} title={tr("เปลี่ยนสี")} onClick={() => setColouring(now => (now === stage.id ? null : stage.id))} />
-                <input value={stage.label} maxLength={STAGE_LABEL_MAX} aria-label={tr("ชื่อสถานะที่ {0}", index + 1)} placeholder={tr("เช่น รอลูกค้าตรวจ")} autoFocus={fresh.current === stage.id}
-                  onChange={event => { const label = event.target.value; setList(current => current.map(item => (item.id === stage.id ? { ...item, label } : item))); }} />
-                <button type="button" disabled={index === 0} onClick={() => put(index, index - 1)} aria-label={tr("เลื่อน {0} ขึ้น", name(stage, index))}><ArrowUp aria-hidden="true" /></button>
-                <button type="button" disabled={index === list.length - 1} onClick={() => put(index, index + 1)} aria-label={tr("เลื่อน {0} ลง", name(stage, index))}><ArrowDown aria-hidden="true" /></button>
-                <button type="button" onClick={() => setList(current => current.filter(item => item.id !== stage.id))} aria-label={tr("ลบสถานะ {0}", name(stage, index))}><Trash2 aria-hidden="true" /></button>
+                {fixed(stage.id) ? <span className="wb-manager-fixed"><i className={`wb-tone is-${stageTone(stage)}`} aria-hidden="true" />{stageWords(stage)}</span> : <>
+                <button type="button" className={`wb-swatch wb-tone is-${stageTone(stage)}`} aria-expanded={colouring === stage.id} aria-label={tr("เปลี่ยนสีของ {0}", name(stage))} title={tr("เปลี่ยนสี")} onClick={() => setColouring(now => (now === stage.id ? null : stage.id))} />
+                <input value={stage.label} maxLength={STAGE_LABEL_MAX} aria-label={tr("ชื่อสถานะที่ {0}", number(stage))} placeholder={tr("เช่น รอลูกค้าตรวจ")} autoFocus={fresh.current === stage.id}
+                  onChange={event => { const label = event.target.value; setList(current => current.map(item => (item.id === stage.id ? { ...item, label } : item))); }} /></>}
+                <button type="button" disabled={index === 0} onClick={() => put(index, index - 1)} aria-label={tr("เลื่อน {0} ขึ้น", name(stage))}><ArrowUp aria-hidden="true" /></button>
+                <button type="button" disabled={index === list.length - 1} onClick={() => put(index, index + 1)} aria-label={tr("เลื่อน {0} ลง", name(stage))}><ArrowDown aria-hidden="true" /></button>
+                {fixed(stage.id) ? <span className="wb-manager-keep" aria-hidden="true" /> : <button type="button" onClick={() => setList(current => current.filter(item => item.id !== stage.id))} aria-label={tr("ลบสถานะ {0}", name(stage))}><Trash2 aria-hidden="true" /></button>}
                 {colouring === stage.id && <ToneGrid tone={stage.tone ?? 0} onPick={tone => { setColouring(null); setList(current => current.map(item => (item.id === stage.id ? { ...item, tone } : item))); }} />}
               </li>
             ))}
           </ul>
         )}
-        {list.length < STAGES_MAX && (
-          <button type="button" className="wb-add" onClick={() => setList(current => [...current, blank(current)])}><Plus aria-hidden="true" />{tr("เพิ่มสถานะ")}</button>
+        {list.length - 2 < STAGES_MAX && (
+          <button type="button" className="wb-add" onClick={() => setList(withBlank)}><Plus aria-hidden="true" />{tr("เพิ่มสถานะ")}</button>
         )}
         {moving > 0 && <p className="wb-manager-note" role="status">{tr("งาน {0} งานที่ใช้สถานะที่ลบยังอยู่ครบ แต่ช่องสถานะจะว่าง", moving)}</p>}
         <footer>

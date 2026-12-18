@@ -24,6 +24,9 @@ import { anthropicProvider } from './providers/anthropic.js';
 import { featureNavigation } from './navigation.js';
 import { clearMemoryCommand, decideRoute, routingRecord, wherePage, type Direct, type RoutingOutcome, type RoutingRecord } from './routingPolicy.js';
 import { renameReply, renameRequest } from './rename.js';
+import { isBoardTool, withoutBoard } from './boardTools.js';
+import { workStagesOf } from '../../../shared/workStages.js';
+import type { AppSettings } from '../../../shared/types.js';
 import { accountContext, createToolbox, toolsFor, type MemoryStore, type ProposalStore, type ToolContext } from './tools.js';
 import { emptyUsage, isTextFile, isVaultFileName, partialUsageOf, ProviderError, subtractUsage, turnFiles, withPartialUsage, type AssistantCard, type ChatFile, type ChatTurn, type Effort, type Provider, type ProviderName, type ProviderResult, type Route, type ToolCall, type ToolOutcome, type ToolSpec, type Usage, type WebSource } from './types.js';
 import type { VaultLoader } from './vaultQueries.js';
@@ -270,6 +273,8 @@ const PAST_WORK_INTENTS = new Set(['create', 'document', 'file']);
 /** Quotations, invoices and the issuer: these tools and DOCUMENT_RULES go with a document in the chat (owner, 2026-10-28). */
 const DOCUMENT_TOOLS_WRITE = new Set(['propose_add_document', 'propose_edit_document', 'propose_delete_document', 'propose_update_issuer']);
 const DOCUMENT_WORDS = /(ใบ|เอกสาร|บิล|ผู้ออก|ออกต่อ|ข้อมูลร้าน|ข้อมูลธุรกิจ|เลขผู้เสียภาษี|เลขประจำตัวผู้เสียภาษี|quotation|invoice|receipt|\bbill|issuer|\b(?:QT|INV|REC|IV)\b|\b(?:QT|INV|REC)-?\d)/i;
+/** The work board is talked about (boardTools.ts): its tools, the fields on a job and the rules go with this message only. */
+export const BOARD_WORDS = /(บอร์ด|สถานะ|งานย่อย|เทมเพล[ตท]|เท็มเพล[ตท]|แม่แบบ|ขั้นตอน(?:การ)?(?:ทำ)?งาน|ตารางงาน|(?:สร้าง|ทำ|จัด|ออกแบบ)\s*ตาราง|\bboard\b|\btemplate|\bworkflow|\bkanban\b)/i;
 /** The lines the model writes in a proposal call's say field (closing line), never passed to the tool. */
 const SAY = { type: 'string', description: 'One or two short lines to the user about this card in their language: what it will change and the assumptions you made. Nothing is saved yet; never say it is.' };
 const withSay = (tool: ToolSpec): ToolSpec => (/^propose_/.test(tool.name) && tool.parameters && typeof tool.parameters === 'object'
@@ -616,6 +621,10 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
     && [request.text, ...(request.history ?? []).slice(-4).map(turn => turn.text)].some(text => QR_WORDS.test(text));
   const documents = hasFile || DOCUMENT_WORDS.test(request.text) || decision.intent === 'document'
     || (request.history ?? []).slice(-12).some(turn => DOCUMENT_WORDS.test(turn.text) || FILE_MARK.test(turn.text));
+  // The person's own statuses are board words too ("เอางานพี่เมย์ไปไว้ดราฟ 2").
+  const ownStatuses = workStagesOf(request.user.settings as AppSettings | null).map(stage => stage.label.toLowerCase()).filter(label => label.length > 2);
+  const aboutBoard = (text: string) => BOARD_WORDS.test(text) || ownStatuses.some(label => text.toLowerCase().includes(label));
+  const boardTalk = !hasFile && (decision.reason === 'board_setup' || [request.text, ...(request.history ?? []).slice(-4).map(turn => turn.text)].some(aboutBoard));
   const sayLines: string[] = [];
   // Records of a list that got no card (propose_add_records): told to the user by the app, since a turn that made cards
   // ends before the model reads the tool's answer.
@@ -662,8 +671,9 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
     // only for several pictures sent at once (owner, 2026-11-06: "ทำให้ส่งหลายรูปแล้วผูกบิลอัตโนมัติด้วย"): its cards say
     // which picture goes with which record, and each picture is attached when its record is confirmed (lineFileLinks.ts).
     const attachHere = Boolean(attachmentName) && (request.channel !== 'line' || (sentFiles.length > 0 && attachmentNames.length > 1));
-    const availableTools = [...toolsFor(route).filter(tool => (!short || SHORT_CHAT_TOOLS.has(tool.name)) && (docs || !DOCUMENT_TOOLS_WRITE.has(tool.name))
-      && (attachHere || tool.name !== 'attach_file') && (qrHere || tool.name !== 'payment_qr')).map(withSay),
+    const board = boardTalk || aboutBoard(handoff ?? '');
+    const availableTools = [...toolsFor(route).filter(tool => (!short || SHORT_CHAT_TOOLS.has(tool.name) || (board && isBoardTool(tool.name))) && (board || !isBoardTool(tool.name)) && (docs || !DOCUMENT_TOOLS_WRITE.has(tool.name))
+      && (attachHere || tool.name !== 'attach_file') && (qrHere || tool.name !== 'payment_qr')).map(tool => withSay(board ? tool : withoutBoard(tool))),
       ...(accounting ? ACCOUNTING_TOOLS : [])];
     const allowed = new Set(availableTools.map(tool => tool.name));
     // What this run prepared, kept here so a provider failure after it cannot lose a saved card (cost brief, phase 4).
@@ -725,6 +735,7 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
       offer: offerLine(offerState(request.text, request.history)),
       ...(route === 'action' ? { files, documents: docs, pastWork: pastWorkFor(handoff), ...(docs ? { issuer: issuerContext(request.user) } : {}) } : {}),
       ...(short ? { shortTools: true } : {}),
+      ...(board ? { board: true } : {}),
       ...(web ? { web: true } : {}),
     }) + (handoff ? `\n\nHANDOVER FROM THE CONVERSATION ASSISTANT: ${handoff}` : '') + (asLight ? `\n\n${LIGHT_STYLE}` : '') + briefStyle;
     // Gemini Flash-Lite thinks least by default; the action model reasons a little before changing data.

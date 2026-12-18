@@ -36,6 +36,7 @@ import { proposalBaseVersion } from './proposals.js';
 import { asksForTable, lineSheetCard } from '../services/lineSheetCard.js';
 import { loadGoogle } from '../repositories/google.js';
 import { appointmentSetMessage } from './lineAppointmentCard.js';
+import { boardMessages } from './lineBoardCard.js';
 
 // LINE talks to the same เลขากระรอก as the app: the same Gemini, rules, tools and Krarok Tokens (one pool per
 // account), with answers shaped for LINE (lineFormat.ts). The LINE handler has already checked the account
@@ -172,11 +173,13 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
     if (savedNow.length) {
       // Reminders on the calendar get their own card with แก้ไขเวลา (lineAppointmentCard.ts); money its done slip.
       const reminders = savedNow.filter(card => card.appointment && (card.saved?.kind === 'appointment' || card.saved?.kind === 'reminder'));
-      const money = savedNow.filter(card => !reminders.includes(card));
+      const boards = savedNow.filter(card => card.board && card.saved?.kind === 'board');
+      const money = savedNow.filter(card => !reminders.includes(card) && !boards.includes(card));
       // A new job saved at once with its delivery-day reminder (owner, 2026-12-17): เพิ่มงานแล้ว, then the same capsule.
       const jobReminders = money.filter(card => card.saved?.kind === 'add_job' && card.appointment?.jobId).map(card => card.appointment!);
       const capsules = [...reminders.map(card => card.appointment!), ...jobReminders];
-      const done = [...(money.length ? [savedMoneyMessage(money)] : []), ...(capsules.length ? [appointmentSetMessage(capsules)] : [])];
+      const done = [...(money.length ? [savedMoneyMessage(money)] : []), ...(capsules.length ? [appointmentSetMessage(capsules)] : []),
+        ...boardMessages(boards.map(card => card.board!))];
       const lead = messages[0]?.type === 'text' ? 1 : 0;
       messages = [...messages.slice(0, lead), ...done, ...messages.slice(lead)].slice(0, 5);
     }
@@ -197,7 +200,7 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
     // Asked for a table (owner, 2026-12-11: "ขอตารางค่าใช้จ่าย ... ส่ง Google Sheet ... ที่เป็นไฟล์ของเขา"): the answer stays,
     // and the person's own sheet comes under it, or the way to make one (services/lineSheetCard.ts).
     // Never under an answer about appointments (owner, 2026-12-15: the sheet came under a meeting's reminder card).
-    const aboutCalendar = reply.cards.some(card => card.kind === 'confirm' && Boolean((card as ConfirmCard).appointment));
+    const aboutCalendar = reply.cards.some(card => card.kind === 'confirm' && Boolean((card as ConfirmCard).appointment || (card as ConfirmCard).board));
     if (!asking && !aboutCalendar && messages.length < 5 && asksForTable(text)) {
       try {
         const card = lineSheetCard(await (deps.loadGoogle ?? loadGoogle)(user.user_id));
@@ -256,7 +259,7 @@ export function memoryText(reply: { text: string; cards: AssistantCard[] }): str
   if (!savedNow.length) return lineHistoryText(reply.text, reply.cards as ChannelTurn['cards']);
   const cards = reply.cards.filter(card => !isPlansLink(card) && !savedNow.includes(card as ConfirmCard));
   return lineSavedHistoryText(reply.text, cards as ChannelTurn['cards'], savedNow.map(card => ({
-    title: card.saved!.kind === 'appointment' || card.saved!.kind === 'reminder' ? 'ตั้งเตือนแล้ว' : DONE[card.saved!.kind]?.title ?? 'บันทึกแล้ว',
+    title: card.saved!.kind === 'appointment' || card.saved!.kind === 'reminder' ? 'ตั้งเตือนแล้ว' : card.saved!.kind === 'board' ? (card.board?.move ? 'อัปเดตบนบอร์ดแล้ว' : 'จัดบอร์ดแล้ว') : DONE[card.saved!.kind]?.title ?? 'บันทึกแล้ว',
     name: card.saved!.name, ref: card.saved!.ref })));
 }
 

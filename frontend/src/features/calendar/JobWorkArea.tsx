@@ -1,34 +1,35 @@
 import React from 'react';
-import { AlignLeft, ExternalLink, Link2, Loader2, Paperclip, Plus } from 'lucide-react';
+import { AlignLeft, Loader2, Paperclip, Plus } from 'lucide-react';
 import type { Job } from '../../../../shared/types';
 import { spaceLabel } from '../../../../shared/plans';
 import { VAULT_ACCEPT, VAULT_MAX_BYTES } from '../../../../shared/vault';
 import { jobFiles } from '../../../../shared/vaultStatus';
+import { PART_FILES_MAX, partsOf } from '../../../../shared/jobParts';
 import { FileRow, isVaultFileType, readyVaultFiles, useVaultMaybe } from '../vault/VaultProvider';
-import { briefLinks, linkWords } from './boardData';
+import { briefParts } from './boardData';
 import { tr } from '../../i18n/tr';
 import './board.css';
 
 // Inside a job's page (owner, 2026-12-18: "สามารถกดเข้าไปดูไฟล์งานได้ ... กูแนบไฟล์งานในไลน์ มันก็จะเอามาแนบใส่ตรง brief ซึ่งช่องอ่ะ
-// กูอยากให้มันเป็นแบบยืดได้"): the brief, a box as tall as its words that can also be pulled taller, the links written in it,
-// and the files kept with the job, whether attached here or sent in LINE. The same on computers and phones.
+// กูอยากให้มันเป็นแบบยืดได้"): the brief, an open white page to write on that grows with its words (same day: "ไว้หน้าโล่งๆขาวๆไว้ ...
+// เว้นไว้ให้คนพิมพ์ ... เอาลิงก์อะไรมาใส่ ... สามารถมาคลิกดูได้ตรงนั้นเลย"), each link opened by a press where it is written, and the
+// files kept with the job, whether attached here or sent in LINE. The same on computers and phones.
 
 const BRIEF_MAX = 10000;
 
-/** A text box that grows with what is written; pulled taller by hand, it stays at least that tall. */
-export function GrowingText({ value, onChange, minHeight, className = '', ...rest }: { value: string; onChange: (value: string) => void; minHeight: number }
+/** A text box as tall as its words; its least height is the stylesheet's. */
+export function GrowingText({ value, onChange, className = '', ...rest }: { value: string; onChange: (value: string) => void }
   & Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'>) {
   const ref = React.useRef<HTMLTextAreaElement>(null);
-  const byHand = React.useRef(0);
-  const set = React.useRef(0);
   const fit = React.useCallback(() => {
-    const box = ref.current;
-    if (!box) return;
+    const box = ref.current, around = box?.parentElement;
+    if (!box || !around) return;
+    // What holds it keeps its height while it is measured, so a long page does not jump as it is typed on.
+    around.style.minHeight = `${around.offsetHeight}px`;
     box.style.height = 'auto';
-    const height = Math.max(minHeight, byHand.current, box.scrollHeight + box.offsetHeight - box.clientHeight);
-    box.style.height = `${height}px`;
-    set.current = height;
-  }, [minHeight]);
+    box.style.height = `${box.scrollHeight + box.offsetHeight - box.clientHeight}px`;
+    around.style.minHeight = '';
+  }, []);
   React.useLayoutEffect(fit, [fit, value]);
   // The page made wider or narrower changes how many lines the same words take.
   React.useEffect(() => {
@@ -39,16 +40,17 @@ export function GrowingText({ value, onChange, minHeight, className = '', ...res
     watch.observe(box);
     return () => watch.disconnect();
   }, [fit]);
-  return (
-    <textarea ref={ref} value={value} onChange={event => onChange(event.target.value)} className={className} rows={1}
-      onPointerUp={() => { const now = ref.current?.offsetHeight ?? 0; if (Math.abs(now - set.current) > 2) { byHand.current = now; set.current = now; } }} {...rest} />
-  );
+  return <textarea ref={ref} value={value} onChange={event => onChange(event.target.value)} className={className} rows={1} {...rest} />;
 }
 
-export function JobWorkArea({ job, onSaveNote, flush, phone = false }: {
+/** On a piece's page (งานย่อย): its files go in the vault under the job, and the piece keeps their ids. */
+export interface PieceFiles { job: Job; files: readonly string[]; onAttached: (ids: string[]) => void }
+
+export function JobWorkArea({ job, onSaveNote, flush, phone = false, noteMax = BRIEF_MAX, piece }: {
   job: Job; onSaveNote: (job: Job, note: string) => void; phone?: boolean;
   /** Saves what is typed, before the job form or หน้างาน opens with the job. */
   flush?: React.MutableRefObject<() => void>;
+  noteMax?: number; piece?: PieceFiles;
 }) {
   const saved = job.note ?? '';
   const [note, setNote] = React.useState(saved);
@@ -71,34 +73,34 @@ export function JobWorkArea({ job, onSaveNote, flush, phone = false }: {
   }, []);
   if (flush) flush.current = keep;
   React.useEffect(() => keep, [keep]);
-  const links = React.useMemo(() => briefLinks(note), [note]);
+  const parts = React.useMemo(() => briefParts(note), [note]);
+  const linked = parts.some(part => part.href);
   const id = React.useId();
   return (
     <div className={`wb-work${phone ? ' is-phone' : ''}`}>
-      <section>
+      <section className="wb-briefpart">
         <label htmlFor={id} className="wb-work-title"><AlignLeft aria-hidden="true" />{tr("บรีฟ / หมายเหตุ")}</label>
-        <GrowingText id={id} value={note} onChange={setNote} minHeight={phone ? 96 : 140} maxLength={BRIEF_MAX} data-testid="job-brief"
-          placeholder={tr("จดบรีฟจากลูกค้า สิ่งที่ต้องส่ง ลิงก์ไฟล์ หรือรายละเอียดอื่นของงานนี้")} className="wb-brief" />
+        <div className={`wb-note${linked ? ' is-linked' : ''}`}>
+          <GrowingText id={id} value={note} onChange={setNote} maxLength={noteMax} data-testid="job-brief"
+            placeholder={piece ? tr("จดบรีฟ ลิงก์ดราฟ หรือรายละเอียดของชิ้นนี้") : tr("จดบรีฟจากลูกค้า สิ่งที่ต้องส่ง ลิงก์ไฟล์ หรือรายละเอียดอื่นของงานนี้")} className="wb-brief" />
+          {/* The same words over the box, letter for letter, for its links to be pressed; every other press reaches the box. */}
+          {linked && <div className="wb-ink" data-testid="job-brief-ink">{parts.map((part, index) => part.href
+            ? <a key={index} href={part.href} target="_blank" rel="noopener noreferrer" title={tr("เปิดลิงก์")}>{part.text}</a>
+            : <span key={index} aria-hidden="true">{part.text}</span>)}</div>}
+        </div>
         {dirty && (
           <div className="wb-brief-actions">
             <button type="button" className="wb-btn" onClick={() => setNote(saved)}>{tr("ยกเลิก")}</button>
             <button type="button" className="wb-btn is-strong" onClick={() => onSaveNote(job, note)}>{tr("บันทึกบรีฟ")}</button>
           </div>
         )}
-        {links.length > 0 && (
-          <ul className="wb-links" aria-label={tr("ลิงก์ในบรีฟ")}>
-            {links.map(href => (
-              <li key={href}><a href={href} target="_blank" rel="noopener noreferrer"><Link2 aria-hidden="true" /><span>{linkWords(href)}</span><ExternalLink aria-hidden="true" /></a></li>
-            ))}
-          </ul>
-        )}
       </section>
-      <JobFiles job={job} />
+      <JobFiles job={job} piece={piece} />
     </div>
   );
 }
 
-function JobFiles({ job }: { job: Job }) {
+function JobFiles({ job, piece }: { job: Job; piece?: PieceFiles }) {
   const vault = useVaultMaybe();
   const input = React.useRef<HTMLInputElement>(null);
   const [busy, setBusy] = React.useState<{ done: number; total: number } | null>(null);
@@ -109,10 +111,13 @@ function JobFiles({ job }: { job: Job }) {
   const reload = vault?.available ? vault.reload : null;
   React.useEffect(() => { void reload?.().catch(() => undefined); }, [job.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!vault?.available) return null;
-  const files = jobFiles(job, vault.files);
+  // What belongs to a piece is on the piece's own page; a file sent in LINE is the job's.
+  const inPieces = new Set(partsOf(job).flatMap(part => part.files ?? []));
+  const files = piece ? vault.files.filter(file => piece.files.includes(file.id)) : jobFiles(job, vault.files).filter(file => !inPieces.has(file.id));
   const attach = async (list: FileList | File[] | null) => {
     const picked = Array.from(list ?? []);
     if (!picked.length || busy) return;
+    if (piece && files.length + picked.length > PART_FILES_MAX) { setFull(false); setProblems([tr("แนบได้ไม่เกิน {0} ไฟล์ต่องานย่อย", PART_FILES_MAX)]); return; }
     setProblems([]); setFull(false); setBusy({ done: 0, total: picked.length });
     const wrong: string[] = [];
     const ready: File[] = [];
@@ -120,7 +125,8 @@ function JobFiles({ job }: { job: Job }) {
       const said = problem || (!isVaultFileType(file) ? tr("รองรับเฉพาะ PDF, JPG, PNG, WEBP, HEIC") : file.size > VAULT_MAX_BYTES ? tr("ไฟล์ใหญ่เกิน 10 MB") : '');
       if (said) wrong.push(`${file.name}: ${said}`); else ready.push(file);
     }
-    const result = ready.length ? await vault.attachToJob(job, ready, (done, total) => setBusy({ done, total })) : { saved: 0, failed: [], proRequired: false };
+    const result = ready.length ? await vault.attachToJob(piece?.job ?? job, ready, (done, total) => setBusy({ done, total })) : { saved: 0, ids: [], failed: [], proRequired: false };
+    if (result.ids.length) piece?.onAttached(result.ids);
     setBusy(null);
     setFull(result.proRequired);
     setProblems([...wrong, ...result.failed]);
@@ -142,7 +148,7 @@ function JobFiles({ job }: { job: Job }) {
       </div>
       {files.length > 0
         ? <ul className="wb-filelist">{files.map(file => <FileRow key={file.id} file={file} onRemove={vault.remove} />)}</ul>
-        : <p className="wb-files-empty">{vault.ready ? tr("ยังไม่มีไฟล์ ส่งรูปหรือ PDF ให้เลขาใน LINE แล้วเลือกงานนี้ ไฟล์จะมาอยู่ตรงนี้") : tr("กำลังโหลดไฟล์…")}</p>}
+        : <p className="wb-files-empty">{vault.ready ? piece ? tr("ยังไม่มีไฟล์ แนบรูปหรือ PDF ของชิ้นนี้ได้ที่นี่") : tr("ยังไม่มีไฟล์ ส่งรูปหรือ PDF ให้เลขาใน LINE แล้วเลือกงานนี้ ไฟล์จะมาอยู่ตรงนี้") : tr("กำลังโหลดไฟล์…")}</p>}
       {full && (
         <p role="alert" className="wb-files-note">{tr("คลังเอกสารใช้พื้นที่ครบ {0} แล้ว", spaceLabel(vault.fileLimit ?? 0))}{!vault.isPro && <>{' '}<button type="button" onClick={vault.upgrade}>{tr("ดูแพ็กเกจ")}</button></>}</p>
       )}

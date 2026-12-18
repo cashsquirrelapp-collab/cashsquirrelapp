@@ -4,7 +4,6 @@ import { AppSettings, Expense, Job } from '../../../../shared/types';
 import { firstActivityMonth, fixedExpenseForMonth } from '../../../../shared/monthlySummary';
 import { dateLocale, formatCurrency, formatMonthKey, safeFormatThaiDate, toLocalDateKey } from '../../utils';
 import { Mascot } from '../../components/mascot/Mascot';
-import { JobPeekSheet } from './JobPeekSheet';
 import { buildCashTimeline, shiftMonthKey, type TimelineItem, type TimelineStatus } from './cashTimeline';
 
 import { tr, T } from '../../i18n/tr';
@@ -56,23 +55,16 @@ interface TimelineViewProps {
   jobs: Job[];
   expenses: Expense[];
   settings: AppSettings;
-  onViewJob: (jobId: string) => void;
-  onEditJob: (jobId: string) => void;
-  onDeleteJob: (jobId: string) => void;
   onAddJob: () => void;
   span: TimelineSpan;
   onSpan: (span: TimelineSpan) => void;
   /** Phones (owner, 2026-12-18: "อยากให้มันเหมือนคอม ... จะได้ดูง่ายมากกว่า"): the same timeline in a narrow column, larger words. */
   phone?: boolean;
-  /** Opens a job on the page's own card instead of the timeline's. */
-  onOpenJob?: (jobId: string) => void;
+  /** Opens a job's own page, the same one as from the other views. */
+  onOpenJob: (jobId: string) => void;
 }
 
-export function TimelineView({ jobs, expenses, settings, onViewJob, onEditJob, onDeleteJob, onAddJob, span, onSpan, phone = false, onOpenJob }: TimelineViewProps) {
-  // The job a row was tapped for; it opens as a card sliding up over the timeline.
-  const [peekId, setPeekId] = React.useState<string | null>(null);
-  const peekJob = peekId ? jobs.find(j => j.id === peekId) || null : null;
-  const closePeek = React.useCallback(() => setPeekId(null), []);
+export function TimelineView({ jobs, expenses, settings, onAddJob, span, onSpan, phone = false, onOpenJob }: TimelineViewProps) {
   const todayKey = toLocalDateKey();
   const currentMonth = todayKey.slice(0, 7);
   const { from: fromMonth, months: monthCount } = span;
@@ -193,7 +185,7 @@ export function TimelineView({ jobs, expenses, settings, onViewJob, onEditJob, o
                     {[...carried, ...(carried.length > 0 && inMonth.length > 0 ? [null] : []), ...inMonth].map((item, index) =>
                       item === null
                         ? <p key="in-month" className={`px-1 pt-1 font-medium text-brand-muted ${small}`}>{tr("ครบกำหนดชำระเดือนนี้")}</p>
-                        : <TimelineRow key={`${item.id}-${index}`} item={item} phone={phone} onOpen={() => (onOpenJob ?? setPeekId)(item.jobId)} />
+                        : <TimelineRow key={`${item.id}-${index}`} item={item} phone={phone} onOpen={() => onOpenJob(item.jobId)} />
                     )}
                     {items.length === 0 && <p className={`px-1 text-brand-muted ${quiet}`}>{tr("ไม่มีรายการตามตัวกรองนี้")}</p>}
 
@@ -231,13 +223,6 @@ export function TimelineView({ jobs, expenses, settings, onViewJob, onEditJob, o
           </div>
         </div>
       )}
-      <JobPeekSheet
-        job={peekJob}
-        onClose={closePeek}
-        onOpenInJobs={job => { setPeekId(null); onViewJob(job.id); }}
-        onEdit={job => { setPeekId(null); onEditJob(job.id); }}
-        onDelete={job => { setPeekId(null); onDeleteJob(job.id); }}
-      />
     </div>
   );
 }

@@ -64,7 +64,7 @@ interface VaultApi {
   /** Keeps slips with an expense straight from its form (admins, 2026-10-29); the expense may be seconds old. */
   attachToExpense: (expense: Pick<Expense, 'id' | 'name'>, files: File[], onProgress?: (done: number, total: number) => void) => Promise<{ saved: number; failed: string[]; proRequired: boolean }>;
   /** Keeps work files with a job straight from its page on ตารางงาน (owner, 2026-12-18). */
-  attachToJob: (job: Pick<Job, 'id' | 'name' | 'client'>, files: File[], onProgress?: (done: number, total: number) => void) => Promise<{ saved: number; failed: string[]; proRequired: boolean }>;
+  attachToJob: (job: Pick<Job, 'id' | 'name' | 'client'>, files: File[], onProgress?: (done: number, total: number) => void) => Promise<{ saved: number; ids: string[]; failed: string[]; proRequired: boolean }>;
 }
 
 const VaultContext = React.createContext<VaultApi | null>(null);
@@ -152,20 +152,20 @@ export function VaultProvider({ financeKey, available, tier, jobs, expenses, onU
   }, [financeKey]);
 
   const keepWith = React.useCallback(async (meta: VaultMeta, list: File[], onProgress?: (done: number, total: number) => void) => {
-    let saved = 0; const failed: string[] = [];
+    let saved = 0; const failed: string[] = [], ids: string[] = [];
     for (const [index, file] of list.entries()) {
       try {
         const stored = await uploadVault(financeKey, file, meta);
         setFiles(current => [stored, ...current.filter(item => item.id !== stored.id)]);
-        saved += 1;
+        saved += 1; ids.push(stored.id);
       } catch (err) {
         const code = (err as { code?: string }).code;
-        if (code === 'pro_required' || code === 'vault_free_full') return { saved, failed, proRequired: true };
+        if (code === 'pro_required' || code === 'vault_free_full') return { saved, ids, failed, proRequired: true };
         failed.push(`${file.name}: ${(err as Error).message}`);
       }
       onProgress?.(index + 1, list.length);
     }
-    return { saved, failed, proRequired: false };
+    return { saved, ids, failed, proRequired: false };
   }, [financeKey]);
   const attachToExpense = React.useCallback<VaultApi['attachToExpense']>((expense, list, onProgress) =>
     keepWith({ kind: 'expense', jobId: expense.id, jobName: expense.name, client: null }, list, onProgress), [keepWith]);

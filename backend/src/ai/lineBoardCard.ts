@@ -1,0 +1,68 @@
+import type { LineMessage } from '../services/line.js';
+import { LINE_CARD_COLORS, lineAppLink } from '../services/lineCards.js';
+import type { BoardCardInfo, BoardTag } from './types.js';
+
+// The work board in LINE (owner, 2026-12-19: "คุยทั้งใน LINE แล้วก็ในเลขากระรอกได้เลย"): set up, it is one ticket in the reminder card's
+// style (lineAppointmentCard.ts): what they do on the brick top, the statuses in order in their own colours, then the sets of
+// งานย่อย. Jobs moved on it are one list, a row each. Both open the board.
+
+const C = LINE_CARD_COLORS;
+const TOP = '#A63F1B', TOP_SOFT = '#F6DCCD', MUTED = '#7D7772', LINE = '#E5E3DF';
+/** The ten status colours as they are on the page (frontend calendar/stageTones.css, light): the fill and the words on it. */
+export const TONE_COLORS: readonly (readonly [string, string])[] = [['#FBEBB5', '#6B4A00'], ['#FFDDC6', '#8F3A0F'], ['#FBD3D0', '#932722'], ['#EBDACD', '#5E3F2A'], ['#F9D5E6', '#8C2A5C'],
+  ['#E3E1DD', '#45423C'], ['#CBEBD8', '#145A38'], ['#CFE3FA', '#17497A'], ['#E4D7F7', '#553088'], ['#C5EAE8', '#0B5251']];
+const STAGES_SHOWN = 12, SETS_SHOWN = 3, PIECES_SHOWN = 8, MOVES_SHOWN = 10;
+const clip = (text: string, size: number) => ([...text].length > size ? `${[...text].slice(0, size - 1).join('')}…` : text);
+
+const tag = (stage: BoardTag) => {
+  const [fill, ink] = TONE_COLORS[stage.tone ?? 5] ?? TONE_COLORS[5];
+  return { type: 'box', layout: 'vertical', flex: 0, backgroundColor: fill, cornerRadius: '6px', paddingTop: '2px', paddingBottom: '2px', paddingStart: '8px', paddingEnd: '8px',
+    contents: [{ type: 'text', text: clip(stage.label, 30), size: 'sm', color: ink, flex: 0 }] };
+};
+const top = (title: string, note?: string) => ({ type: 'box', layout: 'vertical', backgroundColor: TOP, paddingAll: '16px', paddingTop: '14px', paddingBottom: '14px', contents: [
+  { type: 'text', text: title, size: 'md', weight: 'bold', color: C.white },
+  ...(note ? [{ type: 'text', text: clip(note, 120), size: 'xs', color: TOP_SOFT, wrap: true }] : []),
+] });
+const small = (text: string, margin = 'lg') => ({ type: 'text', text, size: 'xs', weight: 'bold', color: MUTED, margin });
+function ticket(head: ReturnType<typeof top>, contents: Record<string, unknown>[]): Record<string, unknown> {
+  const open = lineAppLink('/calendar?view=board', 'เปิดบอร์ด');
+  return { type: 'bubble', size: 'mega', body: { type: 'box', layout: 'vertical', paddingAll: '0px', spacing: 'none', backgroundColor: C.white, contents: [head,
+    { type: 'box', layout: 'vertical', paddingAll: '16px', paddingTop: '4px', contents: [...contents,
+      ...(open ? [{ type: 'separator', color: LINE, margin: 'lg' }, { type: 'text', text: open.label, size: 'sm', weight: 'bold', color: TOP, margin: 'md', action: { type: 'uri', ...open } }] : []),
+    ] }] }, styles: { body: { backgroundColor: C.white } } };
+}
+
+function setUpBubble(info: BoardCardInfo) {
+  const stages = info.stages ?? [], sets = info.templates ?? [];
+  return ticket(top('จัดบอร์ดแล้ว', info.about), [
+    ...(stages.length ? [small('สถานะ เรียงตามลำดับงาน'), ...stages.slice(0, STAGES_SHOWN).map((stage, index) => ({ type: 'box', layout: 'horizontal', spacing: 'md', margin: 'sm', alignItems: 'center', contents: [
+      { type: 'text', text: String(index + 1), size: 'xs', color: MUTED, flex: 0 }, tag(stage), { type: 'filler' }] })),
+      ...(stages.length > STAGES_SHOWN ? [{ type: 'text', text: `และอีก ${stages.length - STAGES_SHOWN} สถานะ`, size: 'xs', color: MUTED, margin: 'sm' }] : [])] : []),
+    ...(sets.length ? [...(stages.length ? [{ type: 'separator', color: LINE, margin: 'lg' }] : []), small('ชุดงานย่อย กดใส่ในงานได้เลย'), ...sets.slice(0, SETS_SHOWN).map(set => ({ type: 'box', layout: 'vertical', margin: 'md', contents: [
+      { type: 'text', text: clip(set.name, 60), size: 'sm', weight: 'bold', color: C.text, wrap: true },
+      { type: 'text', text: clip(set.pieces.slice(0, PIECES_SHOWN).join(', ') + (set.pieces.length > PIECES_SHOWN ? ` และอีก ${set.pieces.length - PIECES_SHOWN}` : ''), 260), size: 'xs', color: MUTED, wrap: true },
+    ] })),
+      ...(sets.length > SETS_SHOWN ? [{ type: 'text', text: `และอีก ${sets.length - SETS_SHOWN} ชุด`, size: 'xs', color: MUTED, margin: 'sm' }] : [])] : []),
+    ...(info.removed?.length ? [{ type: 'text', text: clip(`เอาออก: ${info.removed.join(', ')}`, 200), size: 'xs', color: MUTED, wrap: true, margin: 'lg' }] : []),
+  ]);
+}
+
+function movesBubble(moves: NonNullable<BoardCardInfo['move']>[]) {
+  return ticket(top(moves.length > 1 ? `อัปเดตบนบอร์ดแล้ว ${moves.length} งาน` : 'อัปเดตบนบอร์ดแล้ว'), [
+    ...moves.slice(0, MOVES_SHOWN).map((move, index) => ({ type: 'box', layout: 'vertical', spacing: 'xs', margin: index ? 'lg' : 'md', contents: [
+      { type: 'text', text: clip(move.name, 80), size: 'sm', weight: 'bold', color: C.text, wrap: true },
+      ...(move.status ? [{ type: 'box', layout: 'horizontal', contents: [tag(move.status), { type: 'filler' }] }] : []),
+      ...(move.pieces ? [{ type: 'text', text: clip(`งานย่อย: ${move.pieces}`, 200), size: 'xs', color: MUTED, wrap: true }] : []),
+    ] })),
+    ...(moves.length > MOVES_SHOWN ? [{ type: 'text', text: `และอีก ${moves.length - MOVES_SHOWN} งาน`, size: 'xs', color: MUTED, margin: 'md' }] : []),
+  ]);
+}
+
+/** The board just set up, then the jobs moved on it: one card each, nothing when neither. */
+export function boardMessages(done: readonly BoardCardInfo[]): LineMessage[] {
+  const setUp = done.filter(info => !info.move).at(-1), moves = done.flatMap(info => (info.move ? [info.move] : []));
+  return [
+    ...(setUp ? [{ type: 'flex', altText: `จัดบอร์ดแล้ว: ${(setUp.stages ?? []).map(stage => stage.label).join(', ')}`.slice(0, 400), contents: setUpBubble(setUp) } as LineMessage] : []),
+    ...(moves.length ? [{ type: 'flex', altText: `อัปเดตบนบอร์ดแล้ว: ${moves.map(move => move.name).join(', ')}`.slice(0, 400), contents: movesBubble(moves) } as LineMessage] : []),
+  ];
+}

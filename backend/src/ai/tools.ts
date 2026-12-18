@@ -29,6 +29,9 @@ import { executeAccountingTool, isAccountingTool } from './accounting/tools.js';
 import { DOCUMENT_ACTION_TOOLS, executeDocumentAction, isDocumentActionTool } from './documentActions.js';
 import { RECORD_ACTION_TOOLS, executeRecordAction, isRecordActionTool } from './recordActions.js';
 import { APPOINTMENT_ACTION_TOOLS, APPOINTMENT_READ_TOOLS, executeAppointmentTool, isAppointmentTool } from './appointmentTools.js';
+import { applyBoardFields, BOARD_JOB_FIELDS, BOARD_READ_TOOL, BOARD_SETUP_TOOL, boardMoveOf, boardNow, executeBoardTool, isBoardTool } from './boardTools.js';
+import { ownStageOf, workStagesOf } from '../../../shared/workStages.js';
+import { piecesWords, workAboutOf } from '../../../shared/workBoard.js';
 import { appointmentsOf, remindersInMonth } from '../../../shared/appointments.js';
 import { NAVIGATION_TOOLS, executeNavigationTool, isNavigationTool, featureNavigation } from './navigation.js';
 import { ALL_JOBS, prepareProposal, type Proposal, type ProposalKind } from './proposals.js';
@@ -39,7 +42,7 @@ import { CHOICE_ARG, choiceGroupOf } from './choices.js';
 import type { AskKind, AskQuestion } from '../../../shared/askQuestions.js';
 import { CREDIT_TERM_PRESETS } from '../../../shared/creditTerms.js';
 import { clientResponseText } from '../../../shared/quoteApproval.js';
-import type { Invoice } from '../../../shared/types.js';
+import type { AppSettings, Invoice, Job as SharedJob } from '../../../shared/types.js';
 import { DELIVERY_REMIND_TIME, REMIND_NOTE_MAX, REMIND_TIME_PATTERN, REMINDER_KINDS, TIMED_REMINDER_LIMITS, reminderKindOf, reminderKindWords, remindersLeft, timedReminderCount, type ReminderKind, type ReminderKindJob } from '../../../shared/jobReminders.js';
 import { bangkokMinutes, clock } from '../../../shared/deliveryTime.js';
 import type { PlanTier } from '../../../shared/plans.js';
@@ -87,11 +90,16 @@ const isWorking = (job: Job) => job.isPosted === false;
 export const isUnpaid = (user: UserRow, job: Job) => (job.pending || 0) > 0 && behavior(user, job.status || '') !== 'done';
 const netOf = (job: Job) => roundMoney((job.value || 0) - whtAmountFor(job.value || 0, job.whtRate || 0));
 
+/** Its status on the work board and its pieces, when it has any (2026-12-19). */
+function onBoard(user: UserRow, job: Job): { work_status?: string; pieces?: string } {
+  const status = ownStageOf(job as unknown as SharedJob, workStagesOf(user.settings as AppSettings | null))?.label, pieces = piecesWords(job as unknown as SharedJob);
+  return { ...(status ? { work_status: status } : {}), ...(pieces ? { pieces } : {}) };
+}
 /** A job as the models see it: enough to answer and to pick the right one, nothing more. */
 const jobRow = (user: UserRow, job: Job) => ({
   job_id: job.id, name: job.name, client: job.client || '', value: baht(job.value || 0), pending: baht(job.pending || 0),
   stage: isWorking(job) ? 'กำลังทำ' : 'ส่งงานแล้ว', payment: isUnpaid(user, job) ? ((job.received || 0) > 0 ? 'รับบางส่วน' : 'ยังไม่รับเงิน') : 'รับครบแล้ว',
-  delivery_date: thaiDate(job.postDate), pay_date: thaiDate(job.payDate || job.dueDate),
+  delivery_date: thaiDate(job.postDate), pay_date: thaiDate(job.payDate || job.dueDate), ...onBoard(user, job),
 });
 const capped = <T,>(rows: T[], args: Record<string, unknown> = {}) => {
   const offset = Number(args.offset ?? 0), limit = Number(args.limit ?? MAX_ROWS);
@@ -185,6 +193,7 @@ const ACTION_TOOLS: ToolSpec[] = [
     remind_time: str('Reminder time HH:MM, any minute, 24-hour Bangkok time, when the user asks for a reminder with the new job ("แจ้งเตือนด้วยตี 03:20" is 03:20): เลขา sends a LINE message then'),
     remind_kind: REMIND_KIND_PARAMETER, remind_note: REMIND_NOTE_PARAMETER,
     type: str('Kind of work in a few words, from what the user said (Sponsored Post, Video Production, ตัดต่อวิดีโอ, กราฟิก); optional'), note: str('Note (optional)'),
+    ...BOARD_JOB_FIELDS,
     slip: SLIP_PARAMETER,
   }, ['name', 'value']) },
   { name: 'propose_record_payment', description: 'Prepare recording money received for a job: in full, or a partial amount. For a job paid in installments (งวด), partial with the installment\'s amount ticks that installment as received, and full ticks every one left. Needs job_id (from search_jobs). Nothing is saved until the user confirms.', parameters: obj({
@@ -216,6 +225,7 @@ const ACTION_TOOLS: ToolSpec[] = [
     remind_kind: REMIND_KIND_PARAMETER, remind_note: REMIND_NOTE_PARAMETER,
     delivered: { type: 'boolean', description: 'Whether the job has actually been delivered; true requires a known delivery date' },
     type: str('Job type'), credit_term_days: { type: 'integer', minimum: 0, maximum: 3650, description: 'Credit days from delivery; recalculates the unpaid due date using the existing holiday preference' },
+    ...BOARD_JOB_FIELDS,
     slip: SLIP_PARAMETER,
   }, ['job_id']) },
   { name: 'propose_delete_job', description: 'Prepare deleting one job. Needs job_id. The card tells the user what disappears; nothing is deleted until they confirm.', parameters: obj({ job_id: str('job_id from search_jobs') }, ['job_id']) },
@@ -252,8 +262,8 @@ function openSpec(spec: ToolSpec): ToolSpec {
 const openTools = (specs: ToolSpec[]) => specs.filter(spec => !HIDDEN_TOOLS.has(spec.name)).map(openSpec);
 
 export function toolsFor(route: Route): ToolSpec[] {
-  const read = openTools([...READ_TOOLS, ...APPOINTMENT_READ_TOOLS, ...DOCUMENT_TOOLS, ...FINANCIAL_TOOLS, ...ACCOUNT_TOOLS, ...PAST_WORK_TOOLS, ...VAULT_TOOLS, ATTACH_TOOL, ...NAVIGATION_TOOLS]);
-  return route === 'chat' ? [...read, ...CHAT_ONLY, ...MEMORY_TOOLS, ...ASK_TOOLS, PAYMENT_QR_TOOL] : openTools([...read, ...MEMORY_TOOLS, ...ASK_TOOLS, PAYMENT_QR_TOOL, ...ACTION_TOOLS, ...APPOINTMENT_ACTION_TOOLS, ...DOCUMENT_ACTION_TOOLS, ...RECORD_ACTION_TOOLS, VAULT_DELETE_TOOL]);
+  const read = openTools([...READ_TOOLS, ...APPOINTMENT_READ_TOOLS, BOARD_READ_TOOL, ...DOCUMENT_TOOLS, ...FINANCIAL_TOOLS, ...ACCOUNT_TOOLS, ...PAST_WORK_TOOLS, ...VAULT_TOOLS, ATTACH_TOOL, ...NAVIGATION_TOOLS]);
+  return route === 'chat' ? [...read, ...CHAT_ONLY, ...MEMORY_TOOLS, ...ASK_TOOLS, PAYMENT_QR_TOOL] : openTools([...read, ...MEMORY_TOOLS, ...ASK_TOOLS, PAYMENT_QR_TOOL, ...ACTION_TOOLS, ...APPOINTMENT_ACTION_TOOLS, BOARD_SETUP_TOOL, ...DOCUMENT_ACTION_TOOLS, ...RECORD_ACTION_TOOLS, VAULT_DELETE_TOOL]);
 }
 
 /** Only coverage and freshness enter the prompt; period-specific figures are retrieved on demand. */
@@ -266,6 +276,7 @@ export function accountContext(user: UserRow, now = new Date(), access?: { perio
   return JSON.stringify({
     scope: 'signed_in_personal_account', snapshot_read_at: now.toISOString(),
     ...(ownNames.length ? { own_names: ownNames } : {}),
+    ...(workAboutOf(user.settings as AppSettings | null) ? { what_they_do: workAboutOf(user.settings as AppSettings | null) } : {}),
     ...(access ? { subscription_cycle: access } : {}),
     record_counts: { jobs: user.jobs?.length || 0, expenses: user.expenses?.length || 0, ...(launched('split') ? { goals: user.goals?.length || 0 } : {}), documents: (user as UserRow & { invoices?: unknown[] }).invoices?.length || 0 },
     note: `Fresh saved data for this account only; unsaved browser edits are not included. Query the exact requested period with financial_summary (calendar year, month, range or all_time). Details through account_data, search_jobs, search_documents${launched('vault') ? '; separate stored file metadata through search_vault/wht_tracking' : ''}. Never infer absence of data from a short page.`,
@@ -524,6 +535,8 @@ export function createToolbox(context: ToolContext) {
   const { user } = context;
   const jobs = () => (user.jobs || []) as Job[];
   const findJob = (id: unknown) => jobs().find(job => job.id === id);
+  // The work board as this answer has it so far (boardTools.ts).
+  const board = boardNow(context);
   // Reuse the same read within one answer. A failed read remains an error, never an empty list.
   let vaultRead: ReturnType<VaultLoader> | undefined;
   const loadVaultFiles = context.loadVaultFiles ? () => (vaultRead ??= context.loadVaultFiles!()) : undefined;
@@ -617,6 +630,7 @@ export function createToolbox(context: ToolContext) {
       }
     }
     if (isAppointmentTool(call.name)) return executeAppointmentTool(call.name, args, context);
+    if (isBoardTool(call.name)) return executeBoardTool(call.name, args, context, board);
     if (isNavigationTool(call.name)) return executeNavigationTool(call.name, args, context);
     if (['search_jobs', 'search_documents', 'receivables'].includes(call.name) &&
       ((args.offset !== undefined && (!Number.isInteger(args.offset) || Number(args.offset) < 0 || Number(args.offset) > 100_000)) ||
@@ -945,6 +959,9 @@ export function createToolbox(context: ToolContext) {
           } else if (/ยังไม่ได้เชื่อม LINE/.test(refused)) reminderLines.push({ label: 'เตือนส่งงานใน LINE', value: 'ไม่ได้ตั้ง (บัญชียังไม่ได้เชื่อม LINE)' });
           else if (/เดือนละ/.test(refused)) reminderLines.push({ label: 'เตือนส่งงานใน LINE', value: 'ไม่ได้ตั้ง (โควต้าเตือนเดือนนี้ครบ)' });
         }
+        const boardLines: Proposal['changes'] = [];
+        const boardRefused = args.type === OTHER_INCOME_TYPE ? null : applyBoardFields(args, job as unknown as Record<string, unknown>, boardLines, board);
+        if (boardRefused) return fail(boardRefused);
         const autoReminder = reminderLines.find(line => line.label === 'เตือนส่งงานใน LINE');
         const added = await propose('add_job', job, job as unknown as Record<string, unknown>, 'เพิ่มงานใหม่ 1 งาน', [
           ...(args.type === OTHER_INCOME_TYPE
@@ -957,6 +974,7 @@ export function createToolbox(context: ToolContext) {
           { label: 'หัก ณ ที่จ่าย', value: wht ? `${wht}% (${baht(whtAmount)})` : 'ไม่มี' },
           // What actually comes in after withholding (the card's ยอดรับจริง row, owner's design 2026-11-26).
           ...(wht ? [{ label: 'รับจริง', value: baht(net) }] : []),
+          ...boardLines,
           ...reminderLines,
         ]);
         if (autoReminder && (added.result as { ok?: boolean } | null)?.ok) {
@@ -1072,8 +1090,14 @@ export function createToolbox(context: ToolContext) {
           changes.push({ label: 'กำหนดรับเงินตามเครดิต', value: thaiDate(String(record.payDate)) });
         }
         if (typeof args.note === 'string') { record.note = args.note; changes.push({ label: 'บันทึก', value: args.note || '-' }); }
+        const boardRefused = applyBoardFields(args, record, changes, board);
+        if (boardRefused) return fail(boardRefused);
         if (changes.length === head.length) return fail('ไม่มีอะไรให้เปลี่ยน');
-        return propose('edit_job', job, record, 'แก้ไขงาน', changes);
+        const edited = await propose('edit_job', job, record, 'แก้ไขงาน', changes);
+        // Only a move on the board: no money, no delivery, so it is saved at once (service.ts).
+        const move = edited.card?.kind === 'confirm' ? boardMoveOf(changes, String(record.name ?? job.name), board) : null;
+        if (move && edited.card?.kind === 'confirm') edited.card.board = move;
+        return edited;
       }
       case 'propose_delete_job': {
         const job = findJob(args.job_id);

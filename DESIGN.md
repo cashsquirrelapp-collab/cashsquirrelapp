@@ -583,13 +583,43 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
   light, the same colour deeper in dark. It scrolls sideways inside its own frame, never the page. A card shows the job,
   client, price, planned delivery (red with "เลย N วัน" past it), payment, and small brief/file marks. Computers drag a
   card; phones press the status row under it. Every move says where to, with เลิกทำ.
+- Columns stand wherever they are dragged (owner, 2026-12-19: "โยกช่องสี่เหลี่ยมมาไว้ด้านหน้าด้านหลังสามารถโยกได้หมดเลย"), ยังไม่มีสถานะ and
+  ส่งงานแล้ว too: carried by the heading on computers (the others slide aside, 180ms), with เลื่อนไปทางซ้าย / ขวา in ···, and with
+  the arrows in จัดการสถานะ on phones. The order is the account's (`stageOrder`).
+- งานย่อย (owner, 2026-12-19, a lot of 30 clips paid in one sum: "ไฟล์ในไฟล์"): a job holds up to 100 pieces, named by one word and a
+  count. The money stays on the job, so a piece never shows an amount. On the board the job is ONE card: ส่งแล้ว 12/30 with a short thin
+  bar on the same line, and the next piece's day. In the job's page the pieces are a sheet with nothing round it (owner, same day, of a
+  boxed first version: "ไม่ค่อยสวยเท่าไหร่"): a heading, รายการ / บอร์ด as tabs on a line, names over the columns, thin lines, the day's and the
+  status's "ใส่…" only on the row being pointed at, the dots to carry a row by outside the sheet, ten rows at a time, and what is already
+  delivered folded into one line under them. A piece with a picture among its files shows it, the newest, by its name and across its card. New ones are typed as a row (name, how many, first day). A press on a name opens the
+  piece's own page in the same window: the way back, the one before and after and ··· on the window's top line, its three facts, then
+  an open page for the brief and the files, with no row of buttons under it. Delivering every piece offers to deliver the job, never does it.
 - ตาราง is the same jobs as a sheet: an icon and a name on each column (a press sorts up, down, then back), cell lines,
   the name staying in sight, groups to press (ยังไม่ส่ง, each status in use, ส่งแล้ว, ทั้งหมด), a search, and เพิ่มงาน as the last row.
-  Status and delivery day are changed in their cells; money is not (รับเงิน has its own dialog).
+  Every cell changes where it is (owner, 2026-12-19: "ต้องทำให้มันแก้ได้"): status, delivery day, client, value and การรับเงิน (which asks
+  for the day and the amount before it takes money, and can be taken back), each with เลิกทำ. เพิ่มงาน opens a row to type in, right there.
+- ตาราง and บอร์ด reach the foot of the screen whatever is in them (owner, same day: "กรอบมันแอบเล็กไป ให้มันลงมาด้านล่างเลย"). Tabs on a
+  computer: ปฏิทิน, ตาราง, บอร์ด, ไทม์ไลน์. A job filling the screen has its facts in two columns across the top, the brief under them and
+  the files beside it, so no side stands empty.
+- เลขา sets a board up for any trade when asked, in LINE and in the chat (owner, same day): statuses and sets of งานย่อย in the person's own
+  words. Nothing ready-made is ever there by itself; an empty board only offers ให้เลขาช่วยจัดบอร์ด, which opens the chat with the words ready
+  and sends nothing. The card, in the chat and in LINE, shows the statuses in the board's own colours, in order, with เปิดบอร์ด.
 - ปฏิทิน shows a job's delivery as a small card: name, client, the status in its colour. Money stays a tinted line.
 - Each view has its own icon beside its name, on phones too.
-- A job's page: the statuses, the brief (บรีฟ / หมายเหตุ) that grows with its text and keeps what was typed on close, its
-  links, then ไฟล์งาน (files of คลังเอกสาร with that job on them) with แนบไฟล์. Files sent in LINE land here: a picture that
+- A job opens in the middle of the screen, from every view (owner, same day: "ต้องขึ้นเป็นจอสี่เหลี่ยมตรงกลาง ... กดขยายมันก็จะกลายเป็น
+  จอใหญ่ทันที"): `CenterPeek`, 760px wide, never a panel from the side. Its one size button fills the screen, where the
+  brief moves beside the facts; it always opens in the centre again. Appointments open the same way. Phones keep the sheet.
+- Every fact on that page is changed where it is read (`JobFields`, owner: "กดแก้ได้ตรงในหน้านั้นเลย ทุกตรง"): plain words that show a
+  soft wash under the pointer and an orange ring while typing, never a row of boxes. Enter or leaving keeps it at once,
+  Escape does not; one green line at the top says what was kept, with เลิกทำ, and no toast covers the page. A wrong value is
+  said under its field and is not saved. The sums are the form's own (`jobFieldEdits.ts`, tested). Receiving money keeps its
+  dialog, and instalments stay in the form. A new field of a job is added here too.
+- Every column's name is typed over with a press on it, ยังไม่มีสถานะ and ส่งงานแล้ว too (`settings.stageNames`); what the two
+  hold never changes with the name. เพิ่มสถานะ is a quiet grey button after the last column, never between columns or orange.
+- The facts are close, small rows (32px on computers, 44px for fingers), and the room they leave is the brief's: an open white
+  page with no box round it (owner: "ช่องระยะห่างมันแอบใหญ่เกิน ... ไว้หน้าโล่งๆขาวๆไว้ ... ให้คนพิมพ์"). Full screen gives it everything right of the facts.
+- The brief (บรีฟ / หมายเหตุ) grows with its text and keeps what was typed on close. A link in it is orange and opens with a
+  press right where it is written (`.wb-ink` draws the same words over the box), never in a list of its own. Then ไฟล์งาน (files of คลังเอกสาร with that job on them) with แนบไฟล์. Files sent in LINE land here: a picture that
   is not about money asks รูปนี้เป็นของงานไหน; a set sent together is asked about once.
 - Phone ไทม์ไลน์ is the computer's own (owner, same day: "อยากให้มันเหมือนคอม ... มันจะได้ดูง่ายมากกว่า"): `TimelineView` with
   `phone`, never a second design. The line of months down the left, the month's sum, then its jobs, all in sight. In the

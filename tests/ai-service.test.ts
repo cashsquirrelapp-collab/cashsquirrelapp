@@ -231,6 +231,23 @@ test('a reminder on the calendar is saved at once, 10:00 when no time was said; 
   await assert.rejects(confirmProposal(fake.db, USER, card.id), rejectsWith(409, 'ai_proposal_gone'));
 });
 
+// Owner, 2026-12-19: "ให้น้องกระรอกสามารถสร้างได้เลย": the board is set up at once, with no tap, for the person's own trade.
+test('a work board set up for a trade is saved at once, its private key never stored', async () => {
+  const fake = fakeDb({ async loadAccount() { return { user: { ...account(), settings: { monthlyExpense: 5, monthlyRevenueGoal: 0, savingsPercentage: 0 } } as UserRow, versions: { 'cashflow_documents:settings': 3 } }; } });
+  const reply = await handleMessage(fake.db, { config: config(), fetchImpl: geminiReplies(call('propose_setup_board', { about_work: 'รับจัดอีเวนต์', statuses: ['คุยบรีฟ', 'หาสถานที่', 'วันงาน'],
+    templates: [{ name: 'งานเปิดตัวสินค้า', pieces: ['เวที', 'ไฟ', 'พิธีกร'] }] }), text('จัดให้แล้ว')) },
+    USER, 'pro', { text: 'ช่วยจัดบอร์ดให้หน่อย เรารับจัดอีเวนต์' });
+  const card = reply.cards.find(item => item.kind === 'confirm') as { id: string; status?: string; path?: string; saved?: Record<string, unknown>; board?: { stages?: unknown[] } };
+  assert.equal(card?.status, 'applied', 'saved without a tap');
+  assert.deepEqual([card.path, card.saved?.kind, card.board?.stages?.length], ['/calendar?view=board', 'board', 3]);
+  assert.match(reply.text, /^จัดบอร์ดสำหรับงานรับจัดอีเวนต์ให้แล้วครับ/);
+  assert.doesNotMatch(reply.text, /กดยืนยัน/);
+  const [change] = fake.applied[0] as any[];
+  assert.deepEqual([change.table, change.id, change.version], ['cashflow_documents', 'settings', 3]);
+  assert.deepEqual(change.data.workStages.map((stage: { label: string }) => stage.label), ['คุยบรีฟ', 'หาสถานที่', 'วันงาน']);
+  assert.deepEqual([change.data.monthlyExpense, change.data.workAbout, change.data.workTemplates[0].pieces.length, '__board' in change.data], [5, 'รับจัดอีเวนต์', 3, false]);
+});
+
 test('confirm: another account cannot apply it, a changed job is refused, a failed save can be retried', async () => {
   const fake = fakeDb();
   const reply = await handleMessage(fake.db, { config: config(), fetchImpl: geminiReplies(call('propose_add_job', { name: 'แปลเอกสาร', value: 4000, client: 'ลูกค้าตัวอย่าง', delivered: true, delivery_date: '2026-10-24', payment_status: 'unpaid', credit_term_days: 30, wht_rate: 0 }), text('เตรียมไว้แล้ว')) }, USER, 'pro', { text: 'เพิ่มงานแปลเอกสาร 4000' });

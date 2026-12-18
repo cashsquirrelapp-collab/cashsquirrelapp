@@ -125,3 +125,12 @@ test('legacy dueDate records remain visible and mini-calendar priority is determ
   ]);
   assert.equal(primary?.kind, 'overdue');
 });
+
+test('a piece of a job still to deliver is on its own day, with no money of its own', () => {
+  const lot = job('lot', { name: 'แพ็กเกจคลิป', isPosted: false, postDate: '2026-12-31', parts: [
+    { id: 'p-1', name: 'คลิป 1', sent: true, sentDate: '2026-12-10', date: '2026-12-09' }, { id: 'p-2', name: 'คลิป 2', date: '2026-12-12' }, { id: 'p-3', name: 'คลิป 3' }] });
+  const events = buildCalendarEvents([lot], '2026-12-11');
+  assert.deepEqual(on(events, '2026-12-12').map(event => [event.kind, event.jobId, event.partId, event.jobName, event.amount]), [['post', 'lot', 'p-2', 'คลิป 2 · แพ็กเกจคลิป', 0]]);
+  assert.deepEqual([...events.keys()].sort(), ['2026-12-12', '2026-12-31']);
+  assert.deepEqual([...buildCalendarEvents([{ ...lot, isPosted: true }], '2026-12-11').keys()], ['2026-12-31']); // the job is delivered: so are its pieces
+});

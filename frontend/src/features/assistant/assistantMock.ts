@@ -33,12 +33,16 @@ export type MoneyChartCard = { kind: 'money_chart'; title: string; period: strin
   totals: { income: number; expense: number; net: number } };
 /** `edit`: fields the user may change on the card before confirming (owner, 2026-10-24). */
 export type EditField = { field: string; label: string; type: 'text' | 'money' | 'date' | 'choice'; value: string; options?: string[] };
+/** A status on the work board: its word and its colour. */
+export type BoardTag = { label: string; tone?: number };
 /** `status`: what became of it, when a stored chat is opened again. */
 export type ConfirmCard = { kind: 'confirm'; id: string; title: string; changes: { label: string; value: string }[]; edit?: EditField[]; status?: 'pending' | 'applied' | 'cancelled' | 'stale' | 'expired';
   /** From a paste of many records: the line it came from and its kind, so the chat groups the cards (รายรับ · รายจ่าย · งาน). */
   entry?: { line: number; kind: 'income' | 'expense' | 'job' };
   /** Set when the app saved the card at once (the user said to save): where the saved record opens. */
   path?: string;
+  /** The work board เลขา set up, or a job moved on it (backend boardTools.ts): saved at once. */
+  board?: { about?: string; stages?: BoardTag[]; removed?: string[]; templates?: { name: string; pieces: string[] }[]; move?: { name: string; status?: BoardTag; pieces?: string } };
   /** One of several cards to pick from (a money-in slip's jobs, owner 2026-12-08): confirming one withdraws the rest. */
   choice?: { group: string; of: number; label?: string; detail?: string; total?: number } };
 /** A LINE notification card (LineCard.tsx), the same template the app sends to LINE. */

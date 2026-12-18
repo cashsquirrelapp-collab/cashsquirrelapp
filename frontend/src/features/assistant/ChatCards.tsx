@@ -10,7 +10,8 @@ import { partyAnswer, paymentAnswer, thaiDateAnswer, type AskQuestion, type Part
 import { SheetActions, SheetDoneBlock, SheetPreviewBlock, useSheetRow, type SheetPhase } from '../labs/SheetRowCard';
 import { SheetAskCardView } from '../labs/SheetChatAsk';
 import { SheetBatchPanel } from '../labs/SheetBatchPanel';
-import { isPendingConfirm, isPicking, type ChatCard, type ConfirmCard, type DocumentCard, type ClientLinkCard, type EditField, type MoneyChartCard, type OfficialLinkCard, type ProjectCard, type QuestionsCard, type RenameCard, type SummaryCard, type AttachCard, type VaultDeleteCard, type SourcesCard, type MessageDraftCard, type UpgradeCard } from './assistantMock';
+import { StageTag } from '../calendar/StageTag';
+import { isPendingConfirm, isPicking, type BoardTag, type ChatCard, type ConfirmCard, type DocumentCard, type ClientLinkCard, type EditField, type MoneyChartCard, type OfficialLinkCard, type ProjectCard, type QuestionsCard, type RenameCard, type SummaryCard, type AttachCard, type VaultDeleteCard, type SourcesCard, type MessageDraftCard, type UpgradeCard } from './assistantMock';
 import { PLAN_LIMITS } from '../../../../shared/plans';
 import { PLUS_PRICE, formatBaht, proPriceDetails } from '../../../../shared/proPricing';
 import { formatTHB } from '../../../../shared/thb';
@@ -370,6 +371,7 @@ function DocumentPaper({ card, onEditParty, state }: { card: ConfirmCard; onEdit
 function ConfirmPreview({ card, onEditParty, state }: { card: ConfirmCard; onEditParty?: (group: string) => void; state?: CardState }) {
   const isDocument = isDocumentCard(card);
   const isNewProject = isNewJobCard(card);
+  if (card.board) return <BoardBody board={card.board} />;
   if (isNewProject) return <JobBody card={card} />;
   if (isDocument) return <DocumentPaper card={card} onEditParty={onEditParty} state={state} />;
   const goalRow = card.changes.find(row => row.label === GOAL_PROGRESS_LABEL);
@@ -395,6 +397,22 @@ function ConfirmPreview({ card, onEditParty, state }: { card: ConfirmCard; onEdi
       <Rows rows={card.changes.filter(row => !effects.includes(row))} />
     </details>
     {effects.map((row, index) => <p key={index} className="asx-card-context"><span>{row.label}: </span>{row.value}</p>)}
+  </div>;
+}
+
+/** The work board as เลขา set it up, its statuses in their own colours and in order; or one job moved on it (owner, 2026-12-19). */
+function BoardBody({ board }: { board: NonNullable<ConfirmCard['board']> }) {
+  const tag = (stage: BoardTag) => <StageTag stage={{ id: 'st-card', ...stage }} />;
+  if (board.move) return <div className="asx-board">
+    <strong>{board.move.name}</strong>
+    {board.move.status && <span>{tag(board.move.status)}</span>}
+    {board.move.pieces && <p>{tr("งานย่อย")}: {board.move.pieces}</p>}
+  </div>;
+  return <div className="asx-board">
+    {board.about && <strong>{board.about}</strong>}
+    {Boolean(board.stages?.length) && <><h4>{tr("สถานะ เรียงตามลำดับงาน")}</h4><ol>{board.stages!.map(stage => <li key={stage.label}>{tag(stage)}</li>)}</ol></>}
+    {Boolean(board.templates?.length) && <><h4>{tr("ชุดงานย่อย")}</h4>{board.templates!.map(set => <p key={set.name}><b>{set.name}</b>{set.pieces.join(', ')}</p>)}</>}
+    {Boolean(board.removed?.length) && <p>{tr("เอาออก: {0}", board.removed!.join(', '))}</p>}
   </div>;
 }
 
@@ -596,7 +614,7 @@ function openLabel(path: string): string {
   if (page === 'incomeExpense') return tr("เปิดดูรายการ");
   if (page === 'split') return tr("เปิดดูเป้าหมาย");
   if (page === 'settings') return tr("เปิดการตั้งค่า");
-  if (page === 'calendar') return tr("เปิดตารางงาน");
+  if (page === 'calendar') return path.includes('view=board') ? tr("เปิดบอร์ด") : tr("เปิดตารางงาน");
   return tr("เปิดเอกสาร");
 }
 

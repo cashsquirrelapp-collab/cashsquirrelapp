@@ -1,9 +1,10 @@
 import React from 'react';
-import { PackageCheck, Plus, X } from 'lucide-react';
+import { PackageCheck, X } from 'lucide-react';
 import type { Job } from '../../../../shared/types';
-import { NO_STAGE, STAGES_MAX, STAGE_LABEL_MAX, ownStageOf, stageTone, type WorkStage } from '../../../../shared/workStages';
+import { NO_STAGE, STAGES_MAX, ownStageOf, stageTone, type WorkStage } from '../../../../shared/workStages';
 import { Modal } from '../../components/ui/Modal';
 import { tr } from '../../i18n/tr';
+import { AddStage } from './AddStage';
 import { StageMenu, type StageEditing } from './StageMenu';
 import './board.css';
 
@@ -11,26 +12,6 @@ import './board.css';
 // ไม่เพิ่ม"): a field that holds only the person's own words. Computers open one list beside the field (StageMenu.tsx); on a
 // phone's job sheet they are one row of chips (a press chooses, a press on the chosen one empties the field), and a card
 // on the phone's board opens the same list as a sheet.
-
-/** เพิ่มสถานะ: a button that becomes a name to type. `stay` keeps it open for the next one (the board). */
-export function AddStage({ onAdd, stay = false, className = '' }: { onAdd: (label: string) => void; stay?: boolean; className?: string }) {
-  const [open, setOpen] = React.useState(false);
-  const [label, setLabel] = React.useState('');
-  const form = React.useRef<HTMLFormElement>(null);
-  const close = () => { setOpen(false); setLabel(''); };
-  React.useEffect(() => { if (open) form.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
-  if (!open) return <button type="button" className={`wb-newstage ${className}`} onClick={() => setOpen(true)}><Plus aria-hidden="true" />{tr("เพิ่มสถานะ")}</button>;
-  return (
-    <form ref={form} className={`wb-newform ${className}`}
-      onSubmit={event => { event.preventDefault(); event.stopPropagation(); const typed = label.trim(); if (!typed) return; onAdd(typed); if (stay) setLabel(''); else close(); }}
-      onBlur={event => { if (!label.trim() && !event.currentTarget.contains(event.relatedTarget as Node)) close(); }}>
-      <input autoFocus value={label} maxLength={STAGE_LABEL_MAX} aria-label={tr("ชื่อสถานะใหม่")} placeholder={tr("เช่น รอลูกค้าตรวจ")} enterKeyHint="done"
-        onChange={event => setLabel(event.target.value)}
-        onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); event.nativeEvent.stopImmediatePropagation(); close(); } }} />
-      <button type="submit" disabled={!label.trim()}>{tr("เพิ่ม")}</button>
-    </form>
-  );
-}
 
 export function StagePicker({ stages, current, onPick, onAdd }: {
   stages: readonly WorkStage[]; current: WorkStage | null;

@@ -18,6 +18,21 @@ export interface JobInstallment {
   status: 'pending' | 'paid';
 }
 
+/** One piece of a job sold as a lot, งานย่อย (shared/jobParts.ts). It never holds money: that stays on the job, once. */
+export interface JobPart {
+  id: string;
+  name: string;
+  /** Its สถานะงาน, one of the account's own words (shared/workStages.ts). */
+  stage?: string | null;
+  /** The day it is planned for, and the day it went out. */
+  date?: string | null;
+  sent?: boolean;
+  sentDate?: string | null;
+  note?: string;
+  /** Its own files, by their ids in the vault; each is kept there under the job. */
+  files?: string[];
+}
+
 export interface Job {
   id: string;
   name: string;
@@ -62,6 +77,8 @@ export interface Job {
   remindKind?: 'deliver' | 'payment' | 'other' | null; // what the timed reminder is about (shared/jobReminders.ts reminderKindOf)
   remindNote?: string | null; // the person's own words for an 'other' reminder ("โทรหาลูกค้า")
   installments?: JobInstallment[]; // ตารางรับเงินแต่ละงวด (มีเฉพาะงานที่แบ่งชำระ)
+  /** งานย่อย, in the person's own order; the money above is for all of them together. */
+  parts?: JobPart[];
   lastActivityAt?: string; // ISO time of the last add/edit (e.g. recording a payment); orders same-day jobs
   /** Where the job sits in the account's connected sheet (หน้างานจากชีต, ฟีเจอร์ทดลอง; shared/googleSheets.ts SheetLink). */
   sheetLink?: { fileId: string; tab: string; row: number; gid?: number; missing?: true; sig?: string; wrote?: string };
@@ -166,6 +183,14 @@ export interface SheetSeen { fileId: string; jobs?: Record<string, number>; expe
 export interface AppSettings {
   /** The account's own สถานะงาน, in order (shared/workStages.ts); none until it adds some. */
   workStages?: { id: string; label: string; tone?: number }[];
+  /** What the person does, in a few words, as they told เลขา (shared/workBoard.ts). */
+  workAbout?: string;
+  /** Sets of งานย่อย their kind of work repeats, put into a job at one press. */
+  workTemplates?: { id: string; name: string; pieces: string[] }[];
+  /** The person's own names for the board's two groups without a status, ยังไม่มีสถานะ and ส่งงานแล้ว. */
+  stageNames?: { none?: string; sent?: string };
+  /** The board's columns from left to right, its own two groups among them (workStages.ts groupOrder); absent, the usual order. */
+  stageOrder?: string[];
   /** Names the person gave their bank accounts, by "BANK:1234" (shared/slipAccounts.ts accountKey). */
   accountNames?: Record<string, string>;
   monthlyExpense: number; // kept in sync as the sum of fixedExpenseItems whenever that list is edited

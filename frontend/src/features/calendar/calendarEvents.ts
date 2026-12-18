@@ -1,5 +1,6 @@
 import type { Job } from '../../../../shared/types';
 import { getJobPaymentEntries, getJobPendingEntries } from '../../../../shared/installmentPayments';
+import { partsOf } from '../../../../shared/jobParts';
 import { installmentLabel, formatCurrency } from '../../utils';
 
 import { tr } from '../../i18n/tr';
@@ -9,6 +10,8 @@ export interface CalendarDayEvent {
   id: string;
   date: string;
   jobId: string;
+  /** The piece of the job it is about (งานย่อย, shared/jobParts.ts). */
+  partId?: string;
   jobName: string;
   client: string;
   amount: number;
@@ -79,6 +82,14 @@ export function buildCalendarEvents(jobs: Job[], todayKey: string): Map<string, 
         kind: 'post',
         label: tr("ส่งงาน · {0}", job.name),
       });
+    }
+
+    // งานย่อย still to deliver, each on its own day and with no money: the job's amount is on the job's own events.
+    if (job.isPosted === false) for (const part of partsOf(job)) {
+      const partDate = part.sent ? null : dateKey(part.date);
+      if (!partDate) continue;
+      const jobName = `${part.name} · ${job.name}`;
+      push({ id: `post:${job.id}:${part.id}`, date: partDate, jobId: job.id, partId: part.id, jobName, client: job.client || '', amount: 0, kind: 'post', label: tr("ส่งงาน · {0}", jobName) });
     }
 
     for (const entry of getJobPaymentEntries(job)) {

@@ -22,6 +22,8 @@ import { saveEntries, type EntryDone } from './entrySave.js';
 import { allExpenseCategories } from '../../../shared/expenseCategory.js';
 import { featureNavigation } from './navigation.js';
 import type { LabFeatureId } from '../../../shared/labs.js';
+import { BOARD_CHANGE_KEY, boardSavedText } from './boardTools.js';
+import { setUpBoard, type BoardSetup } from '../../../shared/workBoard.js';
 import { APPOINTMENT_AT_ONCE, appointmentSavedText, MONEY_AT_ONCE, SAVE_AT_ONCE, autoSaveCards, autoSaveText, enoughToSave, moneySavedText, savesAtOnce, wantsSaveNow } from './autoSave.js';
 import { recordRef } from './crossChannel.js';
 import { reminderKindOf, reminderKindWords } from '../../../shared/jobReminders.js';
@@ -33,14 +35,14 @@ import type { KnowledgeSignal } from './signals.js';
 import { detectProblem, stuckProblem, withProblem } from './problems.js';
 import { CERT_TEXT, markSlipCard, NOT_MONEY_TEXT, slipFast, SUSPICIOUS_TEXT } from './slipFast.js';
 import { krarokTokens } from './cost.js';
-import { ProviderError, isTextFile, turnFiles, type AssistantCard, type ChatFile, type ChatTurn, type Provider, type ProviderName } from './types.js';
+import { ProviderError, isTextFile, turnFiles, type AssistantCard, type BoardCardInfo, type ChatFile, type ChatTurn, type Provider, type ProviderName } from './types.js';
 import type { VaultFile } from '../../../shared/vault.js';
 import { bulkDeleteChanges, isDeleteAll, proposalBaseVersion, proposalChanges, proposalTarget } from './proposals.js';
 import { documentPath } from './documentActions.js';
 import { documentLinkIntro, documentLinkKind, documentLinkRecord, documentLinkUrl, type DocumentLinkKind } from '../../../shared/quoteApproval.js';
 import { appOrigin } from '../config/env.js';
 import type { DocumentLinkReply } from '../services/documentClientLink.js';
-import type { Invoice } from '../../../shared/types.js';
+import type { AppSettings, Invoice } from '../../../shared/types.js';
 import type { EntryBatch } from './batchEntries.js';
 import { activeEntryBatch, ENTRY_BATCH_KEY, entryTurn, mayBeEntryTurn, openJobsOf } from './batchTurn.js';
 import { isTalkMode, learnTalk, readLearned, talkInstruction, talkModeRequest, talkModeSetReply, type TalkLearned, type TalkMode } from '../../../shared/talkStyle.js';
@@ -440,6 +442,8 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   let notMoney = false;
   // One file in LINE that is a ใบ 50 ทวิ, read by เลขา because the account has no job yet: LINE keeps it as a certificate.
   let certHint: NonNullable<AssistantReply['certs']> = [];
+  // Jobs still to deliver, for the line under a board just set up (boardTools.ts).
+  let hasOpenJobs = false;
   try {
     const nowMs = (deps.now ?? new Date()).getTime();
     // The short slip read: one picture in LINE, or up to five pictures in the app's chat sent with no words or with words
@@ -456,6 +460,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
       db.accountName ? db.accountName(userId).catch(() => null) : Promise.resolve(null),
       slipReady ? Promise.resolve(null) : db.memories(userId), slipReady ? Promise.resolve(null) : recentTurns()] as const);
     if (user.user_id !== userId) throw new HttpError(403, 'ข้อมูลบัญชีไม่ตรงกับผู้ใช้งาน', 'ai_account_mismatch');
+    hasOpenJobs = (user.jobs ?? []).some(job => (job as { isPosted?: boolean }).isPosted === false);
     const noted = (proposal: Parameters<ProposalStore['save']>[0]) => {
       preparedKinds.set(proposal.id, proposal.kind);
       preparedRecords.set(proposal.id, proposal.record ?? null);
@@ -879,6 +884,31 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
       reply = { ...reply, text: money ? `${reply.text} ${words}` : words };
     }
   }
+  // The work board set up, and jobs moved on it (owner, 2026-12-19): saved at once in both channels, the set-up first so the
+  // jobs find their status. Neither touches money or a delivery; what is not saved keeps its card.
+  if (reply.cards?.length && !asked) {
+    const ready = reply.cards.filter((card): card is Extract<AssistantCard, { kind: 'confirm' }> => card.kind === 'confirm' && Boolean(card.board) && (!card.status || card.status === 'pending'))
+      .sort((one, other) => Number(Boolean(one.board!.move)) - Number(Boolean(other.board!.move)));
+    const done: BoardCardInfo[] = [];
+    const applied = (card: (typeof ready)[number], result: { kind?: string; recordId?: string; jobId?: string }) => {
+      const info = card.board!;
+      card.status = 'applied'; card.path = '/calendar?view=board';
+      card.saved = { kind: 'board', name: info.move ? [info.move.name, info.move.status?.label, info.move.pieces].filter(Boolean).join(' · ') : (info.stages ?? []).map(stage => stage.label).join(', ').slice(0, 300), ref: info.move ? recordRef(result) : null };
+      done.push(info);
+    };
+    const setups = ready.filter(card => !card.board!.move), moves = ready.filter(card => card.board!.move);
+    for (const card of moves.length > 3 ? setups : ready) {
+      try { applied(card, await confirmProposal(db, userId, card.id, { channel })); } catch { console.error('ai: the board was not saved at once, its card stays'); }
+    }
+    if (moves.length > 3) {
+      const saved = await saveEntries(moves.map(card => card.id), { userId, channel, confirm: id => confirmProposal(db, userId, id, { channel }) }).catch(() => new Map<string, EntryDone>());
+      for (const card of moves) { const one = saved.get(card.id); if (one) applied(card, one); }
+    }
+    if (done.length) {
+      const others = reply.cards.some(card => card.kind === 'confirm' && !card.board), words = boardSavedText(done, others || hasOpenJobs);
+      reply = { ...reply, text: others ? `${reply.text}\n${words.split('\n')[0]}` : words };
+    }
+  }
   if (SAVE_AT_ONCE && channel === 'app' && reply.cards?.length && wantsSaveNow(input.text, input.history)) {
     const { save, others } = autoSaveCards(reply.cards, preparedKinds);
     let saved = 0;
@@ -1044,6 +1074,20 @@ function appointmentChangeOf(proposal: Proposal): AppointmentChange | null {
   return change && (change.op === 'upsert' || change.op === 'delete') && typeof change.id === 'string' ? change : null;
 }
 
+/** What a board card sets up (boardTools.ts), or null for every other card. */
+function boardChangeOf(proposal: Proposal): BoardSetup | null {
+  const change = proposal.kind === 'edit_settings' ? proposal.record?.[BOARD_CHANGE_KEY] as BoardSetup | undefined : undefined;
+  return change && typeof change === 'object' ? change : null;
+}
+/** The same set-up over the settings as they are now (another card of the same answer was saved first). */
+async function rebasedBoardChanges(db: AssistantDb, userId: string, proposal: Proposal, change: BoardSetup) {
+  const { user, versions, absentRecords } = await db.loadAccount(userId);
+  if (user.user_id !== userId) return null;
+  const settings = (user.settings && typeof user.settings === 'object' ? user.settings : {}) as Record<string, unknown>;
+  const record = { ...settings, ...setUpBoard(settings as unknown as AppSettings, change).patch };
+  return proposalChanges({ ...proposal, record }, proposalBaseVersion({ ...proposal, record }, versions, absentRecords));
+}
+
 /** An appointment card whose calendar changed after it was prepared (another card of the same message was saved first):
  *  its one appointment put on the calendar as it is now, the rest of the settings untouched. */
 async function rebasedAppointmentChanges(db: AssistantDb, userId: string, proposal: Proposal, change: AppointmentChange) {
@@ -1072,7 +1116,8 @@ export async function confirmProposal(db: AssistantDb, userId: string, proposalI
   const clientLink = proposal.kind === 'add_document' && proposal.record ? documentLinkRecord(proposal.record as unknown as Invoice) : null;
   // An appointment card's marker is never saved with the settings.
   const appointmentChange = appointmentChangeOf(proposal);
-  const saving = appointmentChange ? { ...proposal, record: Object.fromEntries(Object.entries(proposal.record ?? {}).filter(([key]) => key !== APPOINTMENT_CHANGE_KEY)) } : proposal;
+  const boardChange = boardChangeOf(proposal);
+  const saving = appointmentChange || boardChange ? { ...proposal, record: Object.fromEntries(Object.entries(proposal.record ?? {}).filter(([key]) => key !== APPOINTMENT_CHANGE_KEY && key !== BOARD_CHANGE_KEY)) } : proposal;
   let changes;
   try {
     changes = proposalChanges(clientLink ? { ...saving, record: { ...saving.record, approvalLink: clientLink } } : saving, proposal.baseVersion);
@@ -1088,6 +1133,10 @@ export async function confirmProposal(db: AssistantDb, userId: string, proposalI
     applied = await db.applyChanges(userId, changes);
     if (!applied && appointmentChange) {
       const again = await rebasedAppointmentChanges(db, userId, saving, appointmentChange);
+      if (again) applied = await db.applyChanges(userId, again);
+    }
+    if (!applied && boardChange) {
+      const again = await rebasedBoardChanges(db, userId, saving, boardChange);
       if (again) applied = await db.applyChanges(userId, again);
     }
   }
@@ -1124,7 +1173,7 @@ export async function confirmProposal(db: AssistantDb, userId: string, proposalI
   if (proposal.kind === 'delete_job' && !isDeleteAll(proposal) && db.dropJobFiles) await db.dropJobFiles(userId, proposal.jobId).catch(() => 0);
   // A fixed cost taken out of the list takes its slips with it (owner, 2026-12-05); a month already paid keeps them on its expense.
   const appointment = proposal.kind === 'edit_settings' && APPOINTMENT_CARD_TITLE.test(proposal.title);
-  const fixedItems = proposal.kind === 'edit_settings' && !appointment ? proposal.record?.fixedExpenseItems : undefined;
+  const fixedItems = proposal.kind === 'edit_settings' && !appointment && !boardChange ? proposal.record?.fixedExpenseItems : undefined;
   if (Array.isArray(fixedItems) && db.settleFixedSlips) {
     await db.settleFixedSlips(userId, fixedItems.filter((item): item is { id: string; name: string } => typeof item?.id === 'string' && typeof item?.name === 'string')).catch(() => null);
   }
@@ -1147,7 +1196,7 @@ export async function confirmProposal(db: AssistantDb, userId: string, proposalI
   if (target.table === 'cashflow_jobs') return { status: 'applied', kind: proposal.kind, jobId: proposal.jobId, path: jobPath(proposal.kind, proposal.jobId), ...withSheet, ...reminder };
   const path = target.table === 'cashflow_invoices' ? (target.op === 'delete' ? '/invoice' : documentPath({ id: proposal.jobId, documentType: proposal.record!.documentType as 'quotation' | 'invoice' }))
     : target.table === 'cashflow_expenses' ? (target.op === 'delete' ? '/incomeExpense' : `/incomeExpense?expense=${encodeURIComponent(proposal.jobId)}`)
-    : target.table === 'cashflow_goals' ? '/split' : proposal.kind === 'edit_issuer_profile' ? '/invoice' : appointment ? '/calendar' : '/settings';
+    : target.table === 'cashflow_goals' ? '/split' : proposal.kind === 'edit_issuer_profile' ? '/invoice' : appointment ? '/calendar' : boardChange ? '/calendar?view=board' : '/settings';
   const goal = target.table === 'cashflow_goals' && target.op !== 'delete' && Number(proposal.record?.target) > 0
     ? { goal: { current: Number(proposal.record?.current) || 0, target: Number(proposal.record?.target) } } : {};
   return { status: 'applied', kind: proposal.kind, recordId: proposal.jobId, path,

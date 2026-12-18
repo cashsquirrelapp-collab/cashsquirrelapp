@@ -1,5 +1,5 @@
 import type { Job } from '../../../../shared/types';
-import { NO_STAGE, NO_STAGE_LABEL, SENT_LABEL, SENT_STAGE, ownStageOf, stageIdOf, type WorkStage } from '../../../../shared/workStages';
+import { NO_STAGE, SENT_STAGE, groupNamesOf, groupOrder, ownStageOf, stageIdOf, type GroupNames, type WorkStage } from '../../../../shared/workStages';
 import { jobNetReceivable } from '../../../../shared/wht';
 
 // ตารางงาน as a board and as a table (owner, 2026-12-18, their Notion "Flow Board"): every job in the column of its
@@ -16,8 +16,8 @@ const byDeadline = (a: Job, b: Job) => (day(a.postDate) || '9999').localeCompare
 /** Delivered: the latest first. */
 const byDelivery = (a: Job, b: Job) => (day(b.postDate) || day(b.payDate)).localeCompare(day(a.postDate) || day(a.payDate)) || a.name.localeCompare(b.name, 'th');
 
-/** ยังไม่มีสถานะ (while it holds jobs, or is all there is), the account's own statuses in order, then ส่งงานแล้ว. */
-export function buildBoard(jobs: readonly Job[], stages: readonly WorkStage[], sentShown = SENT_SHOWN): BoardColumn[] {
+/** The columns in the person's own order (groupOrder); ยังไม่มีสถานะ only while it holds jobs, or is all there is. */
+export function buildBoard(jobs: readonly Job[], stages: readonly WorkStage[], names: GroupNames = groupNamesOf(null), order?: readonly string[] | null, sentShown = SENT_SHOWN): BoardColumn[] {
   const groups = new Map<string, Job[]>([NO_STAGE, ...stages.map(stage => stage.id), SENT_STAGE].map(id => [id, []]));
   for (const job of jobs) groups.get(stageIdOf(job, stages))!.push(job);
   // Work still to deliver first; of the delivered, the latest few.
@@ -25,11 +25,9 @@ export function buildBoard(jobs: readonly Job[], stages: readonly WorkStage[], s
     const all = groups.get(stage.id)!, sent = all.filter(job => job.isPosted !== false).sort(byDelivery);
     return { ...stage, jobs: [...all.filter(job => job.isPosted === false).sort(byDeadline), ...sent.slice(0, sentShown)], hidden: Math.max(0, sent.length - sentShown) };
   };
-  return [
-    ...(groups.get(NO_STAGE)!.length || !stages.length ? [column({ id: NO_STAGE, label: NO_STAGE_LABEL })] : []),
-    ...stages.map(column),
-    column({ id: SENT_STAGE, label: SENT_LABEL }),
-  ];
+  return groupOrder(stages, order).flatMap(id => (
+    id === NO_STAGE ? (groups.get(NO_STAGE)!.length || !stages.length ? [column({ id, label: names.none })] : [])
+      : id === SENT_STAGE ? [column({ id, label: names.sent })] : stages.filter(stage => stage.id === id).map(column)));
 }
 
 /** The table's rows: work in progress by its day, then (when asked for) the delivered, latest first. */
@@ -40,13 +38,13 @@ export function tableJobs(jobs: readonly Job[], withSent: boolean): Job[] {
 
 export interface TableFilter { id: string; count: number; stage?: WorkStage }
 /** The table's groups to press: work in progress, the statuses in use, jobs in progress without one, the delivered, everything. */
-export function tableFilters(jobs: readonly Job[], stages: readonly WorkStage[]): TableFilter[] {
+export function tableFilters(jobs: readonly Job[], stages: readonly WorkStage[], names: GroupNames = groupNamesOf(null)): TableFilter[] {
   const open = jobs.filter(job => job.isPosted === false).length;
   const inStage = new Map<string, number>();
   for (const job of jobs) inStage.set(stageIdOf(job, stages), (inStage.get(stageIdOf(job, stages)) ?? 0) + 1);
   return [
     { id: 'open', count: open },
-    ...[...stages, ...(stages.length ? [{ id: NO_STAGE, label: NO_STAGE_LABEL }] : [])].filter(stage => inStage.get(stage.id)).map(stage => ({ id: stage.id, count: inStage.get(stage.id)!, stage })),
+    ...[...stages, ...(stages.length ? [{ id: NO_STAGE, label: names.none }] : [])].filter(stage => inStage.get(stage.id)).map(stage => ({ id: stage.id, count: inStage.get(stage.id)!, stage })),
     { id: 'delivered', count: jobs.length - open },
     { id: 'all', count: jobs.length },
   ];
@@ -89,21 +87,20 @@ export function daysToDeliver(job: Job, todayKey: string): number | null {
 }
 
 const LINK = /https?:\/\/[^\s<>"'，、]+/gi;
-/** The links written in a brief, to open with one press (work files are often a Drive or Dropbox link). */
-export function briefLinks(note: string | null | undefined, max = 8): string[] {
-  const found: string[] = [];
-  for (const raw of (note || '').match(LINK) ?? []) {
-    const text = raw.replace(/[).,;:!?\]}]+$/, '');
-    try { const url = new URL(text); if (!url.username && !url.password && !found.includes(url.href)) found.push(url.href); } catch { /* not a link after all */ }
-    if (found.length >= max) break;
+export interface BriefPart { text: string; href?: string }
+/** A brief cut at its links, every letter kept, so each link is pressed right where it was written (work files are often a Drive link). */
+export function briefParts(note: string): BriefPart[] {
+  const parts: BriefPart[] = [];
+  let from = 0;
+  for (const match of note.matchAll(LINK)) {
+    const text = match[0].replace(/[).,;:!?\]}]+$/, '');
+    let url: URL;
+    try { url = new URL(text); } catch { continue; } // not a link after all
+    if (url.username || url.password) continue;
+    if (match.index > from) parts.push({ text: note.slice(from, match.index) });
+    parts.push({ text, href: url.href });
+    from = match.index + text.length;
   }
-  return found;
-}
-/** "drive.google.com/file/d/1a…": where a link goes, short enough for a row. */
-export function linkWords(href: string, max = 46): string {
-  const url = new URL(href);
-  const path = `${url.pathname}${url.search}`.replace(/\/$/, '');
-  let shown = `${url.hostname.replace(/^www\./, '')}${path}`;
-  try { shown = decodeURI(shown); } catch { /* as it is */ }
-  return shown.length > max ? `${shown.slice(0, max - 1)}…` : shown;
+  if (from < note.length) parts.push({ text: note.slice(from) });
+  return parts;
 }

@@ -7,6 +7,7 @@ import { LandingPopups } from '../features/popups/LandingPopups';
 import { popupPlanOf, type PopupViewer } from '../../../shared/popupBanners';
 import type { LineInboxApi } from '../features/assistant/lineInbox';
 import type { ChatHandoff } from '../features/assistant/chatHandoff';
+import { askBuddy } from '../features/assistant/askBuddy';
 import { rememberLineContinue } from '../features/assistant/lineContinue';
 import { notePage } from '../features/assistant/greeting';
 import { CARD_CONSENT_VERSION, type CardOptions } from '../../../shared/cardConsent';
@@ -168,7 +169,7 @@ const LineStartPage = lazy(() => import('../features/onboarding/LineStartPage'))
 const ConnectSheetsPage = lazy(() => import('../features/labs/ConnectSheetsPage'));
 /** The phone layout's height: what is really visible (app/visibleHeight.ts), 100dvh until it is measured. */
 const PHONE_HEIGHT: React.CSSProperties = { height: 'var(--ksm-vh, 100dvh)' };
-import { NO_STAGE, tidyStages, type WorkStage } from '../../../shared/workStages';
+import { reorderGroups, tidyStages, workStagesOf, type WorkStage } from '../../../shared/workStages';
 import { appointmentsOf, tidyAppointments, type Appointment } from '../../../shared/appointments';
 import { fireMascot } from '../mascotBus';
 import { leafBus } from '../leafBus';
@@ -1016,6 +1017,7 @@ export default function App() {
   const financeOwner = session?.user?.id ? financeKey(session.user.id, financeGroupId) : '';
   useEffect(() => { setAssistantFollowing(false); }, [financeOwner]);
   const assistantWorkspaceSlug = routeContext && routeContext.userId === session?.user?.id ? personalWorkspaceSlug(routeContext.profile) : undefined;
+  const [calendarView, setCalendarView] = useState<{ view: string; n: number }>({ view: '', n: 0 });
   const navigateAssistant = (path: string, follow = false, carry?: ChatHandoff) => {
     if (financeGroupId || !session?.user?.id || (!session.isGuest && getCurrentAccount() !== session.user.id)) return;
     const safe = safeAssistantPath(path, { accountId: session.user.id, workspaceSlug: assistantWorkspaceSlug, fullFeatureAccess }, true);
@@ -1032,6 +1034,9 @@ export default function App() {
     else if (follow) setAssistantFollowing(true);
     setIsMobileMenuOpen(false);
     if (tab === 'settings') setSettingsEntry(entry => ({ view: (url.searchParams.get('view') || 'home') as SettingsView, n: entry.n + 1 }));
+    // The work page may be open already, on another of its views.
+    const view = tab === 'calendar' ? url.searchParams.get('view') : null;
+    if (view) setCalendarView(ask => ({ view, n: ask.n + 1 }));
     if (tab === 'invoice') setAssistantDocumentEntry(value => value + 1);
     // What เลขา saved is shown where it lives (owner, 2026-10-28: "กดไปดูหน้านั้นได้ ... กระพริบช้าๆ"): the job in the
     // list, scrolled to and blinking slowly; the document opened, marked as made by เลขา; the expense in its month. If
@@ -2351,8 +2356,6 @@ export default function App() {
   const [isAddJobOpen, setIsAddJobOpen] = useState(false);
   // The calendar day a new job was opened from (its + button, owner 2026-12-12), else none.
   const [addJobDate, setAddJobDate] = useState<string | null>(null);
-  // สถานะงาน a new job starts in, from the + of a board column on ตารางงาน (owner, 2026-12-18).
-  const [addJobStage, setAddJobStage] = useState<string | null>(null);
   // The job ตารางงาน opens as a page on arrival (/calendar?job=, from LINE's ดูไฟล์งาน).
   const [calendarJobId, setCalendarJobId] = useState<string | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
@@ -2786,16 +2789,16 @@ export default function App() {
 
   // Web edits acknowledge locally. LINE receipts are sent only by the LINE chat/LIFF flows.
   // Core functions
-  /** Returns the new job's id so the Jobs list can light up the row just saved. */
-  const handleAddJob = (newJob: Omit<Job, 'id'>): string => {
+  /** Returns the new job's id so the Jobs list can light up the row just saved. `quiet`: typed on ตารางงาน, where it is already seen. */
+  const handleAddJob = (newJob: Omit<Job, 'id'>, quiet = false): string => {
     const jobWithId: Job = {
       ...newJob,
-      ...(addJobStage && addJobStage !== NO_STAGE ? { workStage: addJobStage, workStageSent: newJob.isPosted !== false } : {}),
       id: crypto.randomUUID(),
       lastActivityAt: new Date().toISOString(),
     };
     setJobs(prev => [jobWithId, ...prev]);
     writeToSheet('job', jobWithId, null);
+    if (quiet) return jobWithId.id;
     fireMascot({
       mood: 'happy',
       title: tr("เพิ่มงานแล้ว"),
@@ -3277,8 +3280,8 @@ export default function App() {
   };
 
   // สถานะงาน on ตารางงาน (owner, 2026-12-18), the account's own list, kept in settings.workStages.
-  const updateWorkStages = (stages: WorkStage[], quiet = false) => {
-    setSettings(prev => ({ ...prev, workStages: tidyStages(stages) }));
+  const updateWorkStages = (stages: WorkStage[], quiet = false, order?: string[]) => {
+    setSettings(prev => ({ ...prev, workStages: tidyStages(stages), ...(order ? { stageOrder: order } : {}) }));
     if (!quiet) fireMascot({ mood: 'happy', title: tr("บันทึกสถานะงานแล้ว"), message: tr("บอร์ดและตารางใช้สถานะชุดใหม่แล้ว") });
   };
 
@@ -4165,13 +4168,13 @@ export default function App() {
                       sheetSeen={settings.sheetSeen}
                       onSheetSend={financeGroupId ? undefined : records => sendRecordsToSheet('job', records, true)}
                       sheetBusy={sheetBusy}
-                      onAddJob={handleAddJob}
+                      onAddJob={job => handleAddJob(job)}
                       onEditJob={handleEditJob}
                       onDeleteJob={handleDeleteJob}
                       isAddJobOpen={isAddJobOpen}
                       addJobDate={addJobDate}
-                      onOpenAddJob={() => { setAddJobDate(null); setAddJobStage(null); setIsAddJobOpen(true); }}
-                      onCloseAddJob={() => { setIsAddJobOpen(false); setAddJobDate(null); setAddJobStage(null); }}
+                      onOpenAddJob={() => { setAddJobDate(null); setIsAddJobOpen(true); }}
+                      onCloseAddJob={() => { setIsAddJobOpen(false); setAddJobDate(null); }}
                       statuses={statuses}
                       setStatuses={setStatuses}
                       jobTypes={jobTypes}
@@ -4368,8 +4371,12 @@ export default function App() {
                   onDeleteJob={handleDeleteJob}
                   onAddJob={() => { setAddJobDate(null); setIsAddJobOpen(true); navigateTab('jobs'); }}
                   onAddJobOn={(date: string) => { setAddJobDate(date); setIsAddJobOpen(true); navigateTab('jobs'); }}
-                  onAddJobIn={(stage: string) => { setAddJobDate(null); setAddJobStage(stage); setIsAddJobOpen(true); navigateTab('jobs'); }}
+                  onCreateJob={job => handleAddJob(job, true)}
                   onChangeStages={updateWorkStages}
+                  onOrderColumns={ids => setSettings(prev => { const next = reorderGroups(workStagesOf(prev), prev.stageOrder, ids); return { ...prev, workStages: next.stages, stageOrder: next.order }; })}
+                  onChangeStageNames={stageNames => setSettings(prev => ({ ...prev, stageNames }))}
+                  jobTypes={jobTypes}
+                  onAddJobType={label => setJobTypes(prev => (prev.includes(label) ? prev : [...prev, label]))}
                   openJobId={calendarJobId}
                   onOpenJobHandled={() => setCalendarJobId(null)}
                   onMoveJob={(id, patch, notice) => handleEditJob(id, patch, notice)}
@@ -4381,6 +4388,8 @@ export default function App() {
                   onSwitchTab={(id: string) => { if (NAV_ITEMS.some(item => item.key === id)) navigateTab(id as TabKey); }}
                   initialDateKey={calendarFocusDate}
                   linkedView={calendarLinkView}
+                  askedView={calendarView}
+                  onAskBuddy={showBuddy ? askBuddy : undefined}
                   onInitialDateHandled={() => setCalendarFocusDate(null)}
                 />
               )}

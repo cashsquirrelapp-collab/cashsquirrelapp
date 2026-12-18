@@ -965,6 +965,14 @@ textarea.asx-q-input { resize: vertical; min-height: 60px; line-height: 1.5; }
 .asx-card-subtitle { margin: 0; color: var(--asx-card-ink-2); font-size: 15px; font-weight: 400; line-height: 1.55; overflow-wrap: anywhere; }
 .asx-card-status { color: var(--asx-card-secondary); font-size: 13px; line-height: 1.5; }
 .asx-card-review { min-width: 0; }
+/* The work board: the statuses in their own colours, numbered, then the sets of งานย่อย. */
+.asx-board { display: grid; justify-items: start; gap: 6px; min-width: 0; margin: 12px 0 0; }
+.asx-board strong { color: var(--text); font-size: 15px; font-weight: 600; line-height: 1.55; overflow-wrap: anywhere; }
+.asx-board h4 { margin: 8px 0 0; color: var(--asx-card-secondary); font-size: 12.5px; font-weight: 500; line-height: 1.5; }
+.asx-board ol { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.asx-board li { min-width: 0; max-width: 100%; }
+.asx-board p { margin: 0; color: var(--asx-card-secondary); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.asx-board p > b { display: block; color: var(--text); font-size: 14px; font-weight: 600; }
 /* Facts in a grey rounded group, hairlines between rows. */
 .asx-rcard .asx-rcard-rows { display: flex; flex-direction: column; gap: 0; margin: 14px 0 0; padding: 2px 12px; border: 0; border-radius: 14px; background: var(--asx-card-well); }
 .asx-rcard .asx-rcard-rows > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 0; }

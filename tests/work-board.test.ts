@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NO_STAGE, SENT_STAGE, STAGES_MAX, STAGE_TONES, TONE_ORDER, editStage, newStageId, nextTone, ownStageOf, shiftStage, stageBefore, stageIdOf, stagePatch, stageTone, tidyStages, withStage, workStagesOf, type WorkStage } from '../shared/workStages';
-import { briefLinks, buildBoard, daysToDeliver, leftToReceive, linkWords, paymentOf, tableFilters, tableJobs, tableRows } from '../frontend/src/features/calendar/boardData';
+import { NO_STAGE, NO_STAGE_LABEL, SENT_LABEL, SENT_STAGE, groupNamesOf, groupOrder, renameGroup, reorderGroups, STAGES_MAX, STAGE_TONES, TONE_ORDER, editStage, newStageId, nextTone, ownStageOf, shiftStage, stageBefore, stageIdOf, stagePatch, stageTone, tidyStages, withStage, workStagesOf, type WorkStage } from '../shared/workStages';
+import { deliveryEdit, dueEdit, fieldsBefore, moneyEdit, paidDayEdit } from '../frontend/src/features/jobs/jobFieldEdits';
+import { briefParts, buildBoard, daysToDeliver, leftToReceive, paymentOf, tableFilters, tableJobs, tableRows } from '../frontend/src/features/calendar/boardData';
 import { jobFiles } from '../shared/vaultStatus';
 import { safeLineDestination } from '../shared/lineDestination';
 import { validateChanges } from '../shared/validation';
@@ -112,6 +113,26 @@ test('the board: jobs without a status first, a column per status in order, the 
   assert.deepEqual(buildBoard([job({ id: 'a' })], []).map(column => [column.id, column.jobs.length]), [[NO_STAGE, 1], [SENT_STAGE, 0]]);
 });
 
+test('columns stand where they are dragged (owner: "โยกได้หมดเลย"): the app\'s own two among the person\'s, before or after any', () => {
+  const ids = stages.map(stage => stage.id);
+  assert.deepEqual(groupOrder(stages), [NO_STAGE, ...ids, SENT_STAGE]);
+  // รับบรีฟ in front of ยังไม่มีสถานะ, then ส่งงานแล้ว first of all.
+  const one = reorderGroups(stages, undefined, ['st-brief', NO_STAGE, 'st-d1', 'st-d2', 'st-ok', SENT_STAGE]);
+  assert.deepEqual(one, { stages, order: ['st-brief', NO_STAGE, 'st-d1', 'st-d2', 'st-ok', SENT_STAGE] });
+  const two = reorderGroups(one.stages, one.order, [SENT_STAGE, 'st-d2', 'st-brief', NO_STAGE, 'st-d1', 'st-ok']);
+  assert.deepEqual([two.stages.map(stage => stage.id), two.order], [['st-d2', 'st-brief', 'st-d1', 'st-ok'], [SENT_STAGE, 'st-d2', 'st-brief', NO_STAGE, 'st-d1', 'st-ok']]);
+  assert.deepEqual(buildBoard([job({ id: 'a' })], two.stages, undefined, two.order).map(column => column.id), two.order);
+  // ยังไม่มีสถานะ is off the board while it is empty: it keeps its place when the others move.
+  assert.deepEqual(reorderGroups(stages, one.order, ['st-d1', 'st-brief', 'st-d2', 'st-ok', SENT_STAGE]).order, ['st-d1', NO_STAGE, 'st-brief', 'st-d2', 'st-ok', SENT_STAGE]);
+  // A status added later comes last of the person's own, before ส่งงานแล้ว while that is the last; one taken out leaves no gap.
+  const more = [...stages, { id: 'st-new', label: 'ส่งไฟล์', tone: 5 }];
+  assert.deepEqual(groupOrder(more, one.order).slice(-2), ['st-new', SENT_STAGE]);
+  assert.equal(groupOrder(more, two.order).at(-1), 'st-new');
+  assert.deepEqual(groupOrder(stages.slice(1), one.order), [NO_STAGE, 'st-d1', 'st-d2', 'st-ok', SENT_STAGE].sort((a, b) => one.order.indexOf(a) - one.order.indexOf(b)));
+  // Something odd in the saved order changes nothing.
+  assert.deepEqual(groupOrder(stages, ['ไม่รู้จัก', SENT_STAGE, SENT_STAGE]), [NO_STAGE, ...ids, SENT_STAGE]);
+});
+
 test('the table: work in progress only, the delivered ones after it when asked for', () => {
   const jobs = [job({ id: 'x', isPosted: true, postDate: '2026-12-01' }), job({ id: 'y', postDate: '2026-12-20' }), job({ id: 'z', postDate: '2026-12-19' })];
   assert.deepEqual(tableJobs(jobs, false).map(item => item.id), ['z', 'y']);
@@ -154,12 +175,13 @@ test('days to the delivery, only while it is not delivered', () => {
   assert.equal(daysToDeliver(job({}), '2026-12-18'), null);
 });
 
-test('links in a brief: web addresses only, without the sentence\'s own marks, each once; never a script or a sign-in address', () => {
-  assert.deepEqual(briefLinks('ไฟล์ดิบ https://drive.google.com/file/d/1aB/view, และ (https://example.com/a). ซ้ำ https://example.com/a javascript:alert(1) https://me:pw@evil.test/x'),
-    ['https://drive.google.com/file/d/1aB/view', 'https://example.com/a']);
-  assert.deepEqual(briefLinks(''), []);
-  assert.equal(linkWords('https://www.example.com/'), 'example.com');
-  assert.ok(linkWords(`https://example.com/${'a'.repeat(90)}`).length <= 46);
+test('links in a brief: web addresses only, where they stand, without the sentence\'s own marks; never a script or a sign-in address', () => {
+  const note = 'ไฟล์ดิบ https://drive.google.com/file/d/1aB/view, และ (https://example.com/a).\njavascript:alert(1) https://me:pw@evil.test/x จบ';
+  const parts = briefParts(note);
+  assert.deepEqual(parts.filter(part => part.href).map(part => part.href), ['https://drive.google.com/file/d/1aB/view', 'https://example.com/a']);
+  assert.equal(parts.map(part => part.text).join(''), note); // drawn over the box letter for letter
+  assert.deepEqual(briefParts(''), []);
+  assert.deepEqual(briefParts('ไม่มีลิงก์'), [{ text: 'ไม่มีลิงก์' }]);
 });
 
 test('the files of a job: work files, contracts and certificates, the newest first; never an expense slip', () => {
@@ -181,6 +203,81 @@ test('saving: a job\'s status and the account\'s own list pass the server\'s che
   assert.equal((validateChanges(change('cashflow_jobs', 'a', job({ workStage: 'st-d2' })))[0].data as Job).workStage, 'st-d2');
   const settings = { monthlyExpense: 0, monthlyRevenueGoal: 0, savingsPercentage: 0, workStages: [{ id: 'st-1a2b3c', label: 'รอเสียงพากย์', tone: 9 }] };
   assert.deepEqual((validateChanges(change('cashflow_documents', 'settings', settings))[0].data as typeof settings).workStages, settings.workStages);
+  // What a job's own page saves, and the names given to the board's own two groups.
+  const was = job({ value: 10000, pending: 10000, creditTerm: 30, postDate: '2026-12-01', payDate: '2026-12-31' });
+  for (const patch of [moneyEdit(was, { value: 15000, whtRate: 1.5 }).patch, deliveryEdit(was, '2026-12-10'), deliveryEdit(was, ''), dueEdit(was, '2099-01-15')]) {
+    assert.doesNotThrow(() => validateChanges(change('cashflow_jobs', 'a', { ...was, ...patch })));
+  }
+  assert.deepEqual((validateChanges(change('cashflow_documents', 'settings', { ...settings, stageNames: { sent: 'ปิดงานแล้ว' } }))[0].data as { stageNames: unknown }).stageNames, { sent: 'ปิดงานแล้ว' });
+  assert.throws(() => validateChanges(change('cashflow_documents', 'settings', { ...settings, stageNames: { sent: '' } })));
+  // Where the columns stand is kept with them.
+  assert.deepEqual((validateChanges(change('cashflow_documents', 'settings', { ...settings, stageOrder: ['sent', 'none'] }))[0].data as { stageOrder: unknown }).stageOrder, ['sent', 'none']);
+  assert.throws(() => validateChanges(change('cashflow_documents', 'settings', { ...settings, stageOrder: [''] })));
   assert.throws(() => validateChanges(change('cashflow_documents', 'settings', { ...settings, workStages: [{ id: 'st-1a2b3c', label: 'ก', tone: 10 }] })));
   assert.throws(() => validateChanges(change('cashflow_jobs', 'a', { ...job({}), workStage: { id: 1 } })));
+  assert.throws(() => validateChanges(change('cashflow_documents', 'settings', { ...settings, workStages: [{ id: 'st-1a2b3c', label: 'ก', tone: 10 }] })));
+  assert.throws(() => validateChanges(change('cashflow_jobs', 'a', { ...job({}), workStage: { id: 1 } })));
+});
+
+// A job's fields changed on its own page (owner, 2026-12-18: "แก้ยอด วันที่ส่ง แจ้งเตือน ให้กูสามารถกดแก้ได้ตรงในหน้านั้นเลย").
+const field = (over: Partial<Job>) => job({ value: 10000, received: 0, pending: 10000, paymentStatus: 'unpaid', creditTerm: 30, postDate: '2026-12-01', payDate: '2026-12-31', ...over });
+
+test('a new value works out the tax, what is received and what is still to come, as the form does', () => {
+  assert.deepEqual(moneyEdit(field({}), { value: 12000 }).patch, { value: 12000, whtRate: 0, whtAmount: 0, received: 0, pending: 12000 });
+  assert.deepEqual(moneyEdit(field({ whtRate: 3, whtAmount: 300, pending: 9700 }), { value: 20000 }).patch, { value: 20000, whtRate: 3, whtAmount: 600, received: 0, pending: 19400 });
+  assert.deepEqual(moneyEdit(field({}), { whtRate: 3 }).patch, { value: 10000, whtRate: 3, whtAmount: 300, received: 0, pending: 9700 });
+  // A deposit stays as it came in.
+  const part = field({ status: 'partial', paymentStatus: 'partial', received: 4000, pending: 6000, depositAmount: 4000 });
+  assert.deepEqual(moneyEdit(part, { value: 9000 }).patch, { value: 9000, whtRate: 0, whtAmount: 0, received: 4000, pending: 5000 });
+  assert.equal(moneyEdit(part, { value: 4000 }).patch!.paymentStatus, 'paid');
+  assert.equal(moneyEdit(part, { value: 3999 }).problem, 'received');
+  // Paid in full stays paid in full.
+  const paid = field({ status: 'done', paymentStatus: 'paid', received: 10000, pending: 0 });
+  assert.deepEqual(moneyEdit(paid, { value: 12500.5 }).patch, { value: 12500.5, whtRate: 0, whtAmount: 0, received: 12500.5, pending: 0 });
+  assert.equal(moneyEdit({ ...paid, depositAmount: 5000 }, { value: 4000 }).problem, 'received');
+});
+
+test('a value that cannot be is never saved: nothing, below zero, a rate past 100, or one that instalments add up to', () => {
+  for (const value of [0, -5, NaN, Infinity]) assert.equal(moneyEdit(field({}), { value }).problem, 'value');
+  for (const whtRate of [-1, 101, 1.234, NaN]) assert.equal(moneyEdit(field({}), { whtRate }).problem, 'rate');
+  assert.equal(moneyEdit(field({ installments: [{ id: 'i', label: 'งวดที่ 1', amount: 10000, status: 'pending' }] as never }), { value: 5000 }).problem, 'installments');
+});
+
+test('the due day follows a new delivery day, unless it was picked by hand; a payment already in stays on its day', () => {
+  assert.deepEqual(deliveryEdit(field({}), '2026-12-10'), { postDate: '2026-12-10', payDate: '2027-01-09', dueDate: '2027-01-09' });
+  assert.deepEqual(deliveryEdit(field({ payDate: '2027-01-20' }), '2026-12-10'), { postDate: '2026-12-10', creditTerm: 41, excludeHolidays: false });
+  assert.deepEqual(deliveryEdit(field({ status: 'done', paymentStatus: 'paid', received: 10000, pending: 0, payDate: '2026-12-05' }), '2026-12-10'), { postDate: '2026-12-10' });
+  // Delivered work has a day; work in progress may lose it.
+  assert.deepEqual(deliveryEdit(field({ isPosted: true }), '2026-12-10'), { postDate: '2026-12-10', payDate: '2027-01-09', dueDate: '2027-01-09' });
+  assert.equal(deliveryEdit(field({ isPosted: true }), ''), null);
+  assert.deepEqual(deliveryEdit(field({}), ''), { postDate: '', payDate: null, dueDate: null });
+  assert.equal(deliveryEdit(field({}), '2026-12-01'), null);
+  assert.equal(deliveryEdit(field({}), '10/12/2026'), null);
+});
+
+test('a due day picked by hand gives the credit term; only a paid job has the day it was paid', () => {
+  assert.deepEqual(dueEdit(field({}), '2027-01-15'), { payDate: '2027-01-15', dueDate: '2027-01-15', creditTerm: 45, excludeHolidays: false });
+  assert.deepEqual(dueEdit(field({ postDate: '' }), '2027-01-15'), { payDate: '2027-01-15', dueDate: '2027-01-15' });
+  assert.equal(dueEdit(field({}), '2099-01-15')!.creditTerm, 3650);
+  const paid = field({ status: 'done', paymentStatus: 'paid', received: 10000, pending: 0 });
+  assert.equal(dueEdit(paid, '2027-01-15'), null);
+  assert.deepEqual(paidDayEdit(paid, '2026-12-30'), { payDate: '2026-12-30' });
+  assert.equal(paidDayEdit(field({}), '2026-12-30'), null);
+});
+
+test('เลิกทำ puts the same fields back, and never turns an old job with nothing owed into a payment', () => {
+  const was = field({});
+  assert.deepEqual(fieldsBefore(was, { value: 1, pending: 1 }), { value: 10000, pending: 10000 });
+  assert.deepEqual(fieldsBefore(field({ pending: 0, paymentStatus: undefined }), { value: 1, pending: 1 }), { value: 10000 });
+});
+
+test('ยังไม่มีสถานะ and ส่งงานแล้ว take the person\'s own names; what they hold stays', () => {
+  assert.deepEqual(groupNamesOf({}), { none: NO_STAGE_LABEL, sent: SENT_LABEL });
+  const named = renameGroup(undefined, SENT_STAGE, '  ปิดงาน   แล้ว ');
+  assert.deepEqual(named, { sent: 'ปิดงาน แล้ว' });
+  assert.deepEqual(renameGroup(named, NO_STAGE, 'งานใหม่'), { sent: 'ปิดงาน แล้ว', none: 'งานใหม่' });
+  assert.deepEqual(renameGroup(named, SENT_STAGE, ''), {});
+  assert.deepEqual(renameGroup(named, SENT_STAGE, SENT_LABEL), {});
+  const board = buildBoard([job({ id: 'a' }), job({ id: 'b', isPosted: true })], stages, groupNamesOf({ stageNames: { none: 'งานใหม่', sent: 'ปิดงานแล้ว' } }));
+  assert.deepEqual([board[0], board.at(-1)!].map(column => [column.id, column.label, column.jobs.map(item => item.id)]), [[NO_STAGE, 'งานใหม่', ['a']], [SENT_STAGE, 'ปิดงานแล้ว', ['b']]]);
 });

@@ -1743,3 +1743,25 @@ test('a free account out of questions gets Plus and Pro offered under the server
   await ask(page, 'สวัสดี');
   await expect(page.getByTestId('chat-upgrade')).toContainText('ถามเลขาได้มากที่สุด พร้อมผู้ช่วยภาษี');
 });
+
+// Owner, 2026-12-19: "ให้น้องกระรอกช่วยสร้างเทมเพลตขึ้นมาให้ได้ว่าทำงานเกี่ยวกับอะไร ... อสังหาริมทรัพย์ หรือการจัดงาน": the board เลขา set up is
+// saved already; its card shows the statuses in their own colours and opens the board.
+for (const [name, width, height] of [['computer', 1440, 900], ['phone', 390, 844]] as const) test(`${name}: a work board เลขา set up shows its statuses and opens on the board`, async ({ page }) => {
+  const stages = ['รับทรัพย์เข้า', 'ถ่ายรูปลงประกาศ', 'พาชม', 'ต่อรองราคา', 'ทำสัญญา', 'โอนกรรมสิทธิ์'].map((label, tone) => ({ label, tone }));
+  await open(page, { width, height, reply: body => ({ status: 200, json: body.action === 'message' ? {
+    text: 'จัดบอร์ดสำหรับงานนายหน้าอสังหาฯ ให้แล้วครับ', route: 'action', tokens: 4, tokensLeft: 990, trialLeft: null,
+    cards: [{ kind: 'confirm', id: PROPOSAL, status: 'applied', path: '/calendar?view=board', title: 'จัดบอร์ดงาน', changes: [{ label: 'สายงาน', value: 'นายหน้าอสังหาฯ' }],
+      board: { about: 'นายหน้าอสังหาฯ', stages, templates: [{ name: 'ขายบ้านหนึ่งหลัง', pieces: ['ถ่ายรูป', 'เขียนประกาศ', 'ลงเว็บประกาศ', 'นัดพาชม'] }] } }],
+  } : {} }) });
+  await ask(page, 'ช่วยจัดบอร์ดให้หน่อย เราเป็นนายหน้าอสังหา');
+  const card = page.locator('.asx-rcard.is-confirm');
+  await expect(card.locator('.asx-board li')).toHaveCount(6);
+  await expect(card).toContainText('ถ่ายรูป, เขียนประกาศ');
+  await expect(card.getByRole('button', { name: 'ยืนยัน' })).toHaveCount(0);
+  expect(new Set(await card.locator('.wb-tag').evaluateAll(all => all.map(el => getComputedStyle(el).backgroundColor))).size).toBe(6);
+  expect(await textOverlapIssues(page)).toEqual([]);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/chat-board-${name}.png` });
+  await card.getByRole('button', { name: 'เปิดบอร์ด' }).click();
+  await expect(page).toHaveURL(/\/calendar\/.*view=board/);
+  if (name === 'computer') await expect(page.getByRole('tab', { name: 'บอร์ด' })).toHaveAttribute('aria-selected', 'true');
+});

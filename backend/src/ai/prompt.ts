@@ -4,7 +4,7 @@ import type { Route } from './types.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v76';
+export const PROMPT_VERSION = 'secretary-v77';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -689,7 +689,26 @@ the user's language from what the sources say, briefly. Do not write URLs, links
 the pages you cite under your answer. When the answer affects how much tax someone pays, add one short line that rules can
 change and that the Revenue Department (กรมสรรพากร) or a tax professional confirms their own case.`;
 
+// Only when the board is talked about (gateway.ts BOARD_WORDS). The words for each trade are the model's to think of, never a
+// list in the code (owner, 2026-12-15: fewer rules; 2026-12-19: "ให้มันมีความสามารถทางหลายๆด้าน").
+const BOARD_RULES = `WORK BOARD (ตารางงาน: บอร์ด, ตาราง): each job can stand in one สถานะ, in the user's own words, and hold งานย่อย (a lot
+  sold together, or its steps). Neither changes whether a job is delivered or paid.
+- Asked for a board, a table, a template, statuses or steps for their work: think like someone who has done that trade in
+  Thailand for years (property, events, agencies, photo and video, renovation, teaching, shops, anything), and set it up at
+  once with propose_setup_board: what they do, about 4 to 8 short statuses from the job coming in to handing it over, and
+  one to three sets of งานย่อย that work really repeats. Words people in that trade say, not general ones. If nothing here,
+  in MEMORY or in work_board says what they do, ask only that (ask_user with allow_text).
+- What they already have stays unless they ask to start over. One status to add, rename the board around, or take out:
+  read work_board first.
+- Jobs they mention go on it in the same turn: a new one with propose_add_job and work_status (pieces too when it is a lot
+  or has steps), a saved one with propose_edit_job.
+- The set-up and moves are saved at once; they can change any word on the page or by telling you.`;
+const BOARD_CHAT = `WORK BOARD: work_board reads the user's statuses, งานย่อย and jobs in progress. To set up or change the board, a template, a
+  status or pieces of a job, call route_to_action and say what they do for a living if this chat says so.`;
+
 export interface PromptSlots {
+  /** The message is about the work board: its rules go with it. */
+  board?: boolean;
   route: Route;
   plan: 'free' | 'trial' | 'pro' | 'admin' | 'lapsed';
   /** The paid plan is Plus (shared/plans.ts), whose limits the PLAN line names. */
@@ -745,7 +764,7 @@ export function buildSystemPrompt(slots: PromptSlots): string {
     slots.talkMode ?? '',
     slots.web ? WEB_RULES : '',
   ].filter(Boolean).join('\n');
-  const mode = slots.route === 'chat' ? [CHAT_MODE] : [ACTION_MODE, ACTION_RULES, ...(slots.documents ? [DOCUMENT_RULES] : []), ...(slots.files ? [FILE_RULES] : []),
+  const mode = slots.route === 'chat' ? [CHAT_MODE, ...(slots.board ? [BOARD_CHAT] : [])] : [ACTION_MODE, ACTION_RULES, ...(slots.board ? [BOARD_RULES] : []), ...(slots.documents ? [DOCUMENT_RULES] : []), ...(slots.files ? [FILE_RULES] : []),
     ...(slots.files && launched('vault') ? [VAULT_FILE_RULES] : []), ...(launched('wht50') ? [WHT50_RULES] : [])];
   return [SHARED, ...mode, 'USER', user,
     'APP KNOWLEDGE (relevant entries only)', slots.knowledge,

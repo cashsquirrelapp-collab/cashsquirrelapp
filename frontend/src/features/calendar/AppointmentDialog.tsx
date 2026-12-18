@@ -7,7 +7,7 @@ import { TIMED_REMINDER_LIMITS, remindersLeft, timedReminderCount } from '../../
 import type { Job } from '../../../../shared/types';
 import type { ReminderAccess } from '../jobs/JobReminderField';
 import { useMobileLayout } from '../mobile/useMobileLayout';
-import { PeekRow, SidePeek } from './SidePeek';
+import { PeekRow, CenterPeek } from './CenterPeek';
 import { tr } from '../../i18n/tr';
 
 // An appointment as a page (owner, 2026-12-12, Notion as the reference: "กดบวกได้เลย ... กดเข้าไปดูเนื้อหางาน ... ดูบรีฟได้
@@ -219,5 +219,5 @@ export function AppointmentDialog({ open, appointment, date, appointments, jobs,
       </Modal>
     );
   }
-  return <SidePeek open={open} onClose={onClose} label={heading}>{body}</SidePeek>;
+  return <CenterPeek open={open} onClose={onClose} label={heading}>{body}</CenterPeek>;
 }

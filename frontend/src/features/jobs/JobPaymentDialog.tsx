@@ -101,7 +101,7 @@ export default function JobPaymentDialog({ job, initialMode, allowPartial, allow
       : 'border-brand-border bg-brand-white text-brand-text hover:bg-brand-faint'}`;
 
   return createPortal(
-    <div className="fixed inset-0 z-[210] flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-[225] flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={onClose}>
       <form
         role="dialog"
         aria-modal="true"

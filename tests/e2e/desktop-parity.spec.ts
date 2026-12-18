@@ -105,7 +105,7 @@ test('computer: deleting a job asks beside the mascot, centred, and cancelling k
   await expect(page.locator('table tbody tr')).toHaveCount(3);
 });
 
-test('computer: a job opened from the timeline is a centred panel with its actions on the right', async ({ page }) => {
+test('computer: a job opened from the timeline is a centred window with its actions on the right', async ({ page }) => {
   await open(page, 1280, 800, '/calendar');
   await page.locator('section[aria-label] button').filter({ hasText: 'ถ่ายภาพแคมเปญ' }).first().click();
   const panel = page.getByRole('dialog', { name: 'ถ่ายภาพแคมเปญ' });
@@ -114,7 +114,7 @@ test('computer: a job opened from the timeline is a centred panel with its actio
   expect(Math.abs(box.y + box.height / 2 - 400)).toBeLessThan(80); // centred, not at the bottom
   expect(Math.abs(box.x + box.width / 2 - 640)).toBeLessThan(4);
   await expect(panel.getByText('มูลค่างาน')).toBeVisible();
-  await expect(panel.getByText('ค้างรับ')).toBeVisible();
+  await expect(panel.getByText('การรับเงิน')).toBeVisible();
   const edit = (await panel.getByRole('button', { name: 'แก้ไขงาน' }).boundingBox())!;
   const go = (await panel.getByRole('button', { name: /ดูในหน้างาน/ }).boundingBox())!;
   const remove = (await panel.getByRole('button', { name: 'ลบงาน' }).boundingBox())!;

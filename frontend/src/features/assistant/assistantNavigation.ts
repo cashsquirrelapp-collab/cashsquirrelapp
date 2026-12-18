@@ -6,6 +6,7 @@ export type NavigationContext = { accountId?: string; workspaceSlug?: string | n
 const FEATURES = new Set(['dashboard', 'incomeExpense', 'jobs', 'calendar', 'receivables', 'invoice', 'feedback', 'split', 'report', 'tax', 'vault', 'wht50', 'insight', 'settings', 'plans']);
 const LABELS: Record<string, string> = { 'ภาพรวม': 'dashboard', 'รายรับรายจ่าย': 'incomeExpense', 'รายรับ / รายจ่าย': 'incomeExpense', 'งาน': 'jobs', 'หน้างาน': 'jobs', 'ปฏิทิน': 'calendar', 'ตารางงาน': 'calendar', 'เงินรอรับ': 'receivables', 'เอกสาร': 'invoice', 'หน้าเอกสาร': 'invoice', 'ใบเสนอราคา': 'invoice', 'แจ้งปัญหา': 'feedback', 'อัปเกรด Pro': 'plans', 'การสมัครสมาชิก': 'plans', 'บอกเรา': 'feedback', 'เป้าหมาย': 'split', 'รายงาน': 'report', 'ภาษี': 'tax', 'คลังเอกสาร': 'vault', 'ใบ 50 ทวิ': 'wht50' };
 const DOCUMENT_TYPES = new Set(['quotation', 'invoice', 'receipt', 'taxInvoice', 'receiptTaxInvoice']);
+const CALENDAR_VIEWS = new Set(['calendar', 'table', 'board', 'timeline']);
 const SETTINGS_VIEWS = new Set(['home', 'profile', 'business', 'fixed', 'notif', 'line']);
 
 /** Routes are data, never an instruction to fetch, execute or switch accounts. Unknown query keys fail closed. */
@@ -31,6 +32,8 @@ export function safeAssistantPath(raw: unknown, context: NavigationContext, expl
     // A saved job or expense is shown in its list, blinking (owner, 2026-10-28); the id is only looked up.
     if (feature === 'jobs' && key === 'job' && /^[\p{L}\p{N}_.:-]{1,128}$/u.test(value)) continue;
     if (feature === 'incomeExpense' && key === 'expense' && /^[\p{L}\p{N}_.:-]{1,128}$/u.test(value)) continue;
+    // The board เลขา set up or moved a job on (2026-12-19).
+    if (feature === 'calendar' && key === 'view' && CALENDAR_VIEWS.has(value)) continue;
     if (feature === 'settings' && key === 'view' && SETTINGS_VIEWS.has(value)) continue;
     // The plan chosen on the chat's Plus / Pro card (2026-12-04): the plans page brings it into view.
     if (feature === 'plans' && key === 'tier' && (value === 'plus' || value === 'pro')) continue;

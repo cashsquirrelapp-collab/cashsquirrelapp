@@ -79,6 +79,14 @@ const PAYMENT = /(รับเงิน|ได้เงิน|ได้รับ
 // "วันจันทร์มีนัดไปเที่ยวกับเพื่อน บ่าย 2" then "แจ้งเตือนกูด้วย" (owner, 2026-12-13) went to the conversation route, whose model
 // said "ลงปฏิทินเรียบร้อย" with nothing saved: a stated appointment and "เตือน…ด้วย" are changes as well.
 const CREATE = /(ตั้งเตือน|ตั้งเวลาเตือน|ให้เตือน|จดนัด|ลงนัด|ลงปฏิทิน|ลงตาราง|มีนัด|นัด(?:ไป|เที่ยว|ประชุม|ลูกค้า|ถ่าย|คุย|หมอ|เจอ|กิน|ส่ง)|(?:แจ้ง)?เตือน(?:ด้วย|ก่อน|หน่อย|ที|กู|ผม|ฉัน|เรา|หนู|นะ|ให้)|ฝากเตือน|เตือน\S{1,24}?(?:ด้วย|หน่อย)|เพิ่ม(?!ขึ้น)|บันทึก|ลง(?:งาน|รายจ่าย|รายรับ|บัญชี)|สร้างงาน|เปิดงาน|รับงาน|จด(?:งาน|รายจ่าย|ค่า)|จ่าย(?:ค่า|ร้าน|ให้|เงินค่า)|ซื้อ|\badd\b|\bcreate\b|\bnew job\b)/i;
+// A board, a template or statuses to make for their work (owner, 2026-12-19: "ให้น้องกระรอกช่วยสร้างเทมเพลตขึ้นมาให้ได้ว่าทำงานเกี่ยวกับอะไร"). A table
+// of money is not one ("ขอตารางค่าใช้จ่าย" is the sheet), nor a template of a document.
+const BOARD_MAKE = /(?:สร้าง|จัด(?!การ)|ทำ|ออกแบบ|วาง|คิด|ตั้ง|set ?up|create|make)[^\n]{0,40}(?:บอร์ด|เทมเพล[ตท]|เท็มเพล[ตท]|แม่แบบ|สถานะ|งานย่อย|ขั้นตอน(?:การ)?(?:ทำ)?งาน|\bboard\b|\btemplate|\bworkflow)|(?:ขอ|อยากได้|อยากมี|แนะนำ)[^\n]{0,20}(?:บอร์ด|เทมเพล[ตท]|เท็มเพล[ตท]|แม่แบบ|ขั้นตอน(?:การ)?(?:ทำ)?งาน|\bboard\b|\btemplate|\bworkflow)|(?:สร้าง|จัด|ทำ|ออกแบบ|วาง)\s*(?:หน้า)?\s*ตาราง(?!\s*(?:นัด|เวลา|เรียน|สอน|ประชุม))/i;
+// "งานทำโลโก้เปลี่ยนสถานะเป็นดราฟ 2" moves a job; it does not make a board.
+const BOARD_MOVE = /(?:ย้าย|เปลี่ยน|ปรับ|ใส่|ลบ)[^\n]{0,60}(?:สถานะ|บอร์ด|งานย่อย)/;
+const BOARD_NEW = /(สร้าง|ออกแบบ|จัดบอร์ด|เทมเพล[ตท]|เท็มเพล[ตท]|แม่แบบ|\btemplate)/i;
+const MONEY_TABLE = /(ค่าใช้จ่าย|รายจ่าย|รายรับ|รายได้|บัญชี|การเงิน|กำไร|ชำระ|รับเงิน|จ่ายเงิน|ชีต|ชีท|excel|sheet)/i;
+const makesBoard = (text: string) => BOARD_MAKE.test(text) && !MONEY_TABLE.test(text) && !DOC_WORD.test(text) && (!BOARD_MOVE.test(text) || BOARD_NEW.test(text));
 const IMPORT = /(นำเข้า|อิมพอร์ต|\bimport\b)/i;
 const EXTERNAL = /(ส่ง(?:อีเมล|เมล|ไลน์|ข้อความ|ลิงก์|ไฟล์|ใบ\S*|เอกสาร)?\s*(?:ให้|ไปให้|ถึง)\s*ลูกค้า|ส่งอีเมล|\bemail (?:it )?to\b|\bsend (?:it )?to\b)/i;
 // Conditions that make one addition complex (brief: "เพิ่มโปรเจกต์หลายเงื่อนไข → Sonnet").
@@ -148,6 +156,7 @@ export function assessMessage(input: RouteInput): Assessment {
       return result('document', 'create', DEPENDS.test(text) || kinds >= 2 ? 'high' : 'medium');
     }
   }
+  if (!asking && makesBoard(text)) return result('create', 'create', 'medium');
   if (((ANALYSIS.test(text) || RANKING.test(text)) && analysisTopic(text, input.history))
     || (MONEY_GOAL.test(text) && TARGET.test(text) && !/หัก\s*(?:ณ\s*ที่จ่าย\s*)?\d+\s*%/.test(text))) {
     return result('analysis', 'read', 'high');
@@ -321,6 +330,8 @@ function decide(input: RouteInput, policy: RoutingPolicy, withHistory = false): 
   if (assessed.context === 'file') return make('smart', 'file', assessed.risk !== 'read');
   // Facts from outside the app: Sonnet, which can search the web and cite its pages (no data changes on this route).
   if (!input.pendingConfirmation && webResearch(input.text, assessed)) return make('smart', 'web_research', false, { web: true });
+  // Thinking up a board for a trade is the smart model's work; moving a job on it is not.
+  if (assessed.intent === 'create' && !assessed.asking && makesBoard(input.text)) return make('smart', 'board_setup');
   if (assessed.intent === 'document') return make('smart', 'document', true);
   if (assessed.intent === 'delete') return make('smart', 'delete', true);
   if (assessed.intent === 'update' && assessed.complexity !== 'low') return make('smart', 'important_edit', true);

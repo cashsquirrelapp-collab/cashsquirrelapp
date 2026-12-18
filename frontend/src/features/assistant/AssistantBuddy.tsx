@@ -7,6 +7,7 @@ import { Modal } from '../../components/ui/Modal';
 import { tr, T } from '../../i18n/tr';
 import { createSampleTransport, tokenLevel, type AssistantTransport } from './assistantApi';
 import { TokenRing } from './TokenRing';
+import { ASK_BUDDY_EVENT } from './askBuddy';
 import { PAGE_HELP, SAMPLE_TOKENS, afterReply, buddyPrompts, isPendingConfirm, choiceSiblings, poseFor, type AssistantMode, type ChatMessage, type ConfirmCard, type TokenBalance } from './assistantMock';
 import { cardSpeech, climbFor, graphemes, speechPreview, type BuddyNews, type Climb } from './buddyClimb';
 import { CardsView, ChatCardView, type ConfirmState } from './ChatCards';
@@ -278,6 +279,23 @@ export default function AssistantBuddy({ mobile, page, pageName, userName, hidde
     if (!auto) window.setTimeout(() => miniRef.current?.focus(), 0);
   }, []);
   const restore = React.useCallback(() => { autoFolded.current = false; setMinimized(false); setOpen(true); }, []);
+  // A page's own button (askBuddy.ts): the window opens with its words to finish; what was being typed is never replaced.
+  React.useEffect(() => {
+    const onAsk = (event: Event) => {
+      const words = (event as CustomEvent<string>).detail;
+      if (typeof words !== 'string') return;
+      setDraft(now => (now.trim() ? now : words));
+      restore();
+      window.setTimeout(() => { const box = inputRef.current; box?.focus(); box?.setSelectionRange(box.value.length, box.value.length); }, 120);
+    };
+    window.addEventListener(ASK_BUDDY_EVENT, onAsk);
+    return () => window.removeEventListener(ASK_BUDDY_EVENT, onAsk);
+  }, [restore]);
+  // Words that were not typed here (a page's button, or a window folded with a draft in it) get a box tall enough for every line.
+  React.useLayoutEffect(() => {
+    const box = inputRef.current;
+    if (open && box?.value) { box.style.height = 'auto'; box.style.height = `${Math.min(120, box.scrollHeight)}px`; }
+  }, [open, draft]);
   // Folded by itself for a preview: back as it was once the preview has closed.
   React.useEffect(() => { if (minimized && autoFolded.current && !zones.key) restore(); }, [minimized, zones.key, restore]);
   // ⌘K / Ctrl+K opens it from any page, as the search-or-ask box does in the reference. On computers the window does not

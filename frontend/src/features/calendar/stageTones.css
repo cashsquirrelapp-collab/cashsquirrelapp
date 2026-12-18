@@ -1,0 +1,31 @@
+/* A status's own colours and its tag, apart from board.css: the เลขา chat shows them too (ChatCards.tsx), without the board's styles.
+   LINE's card has the light ones by hand (backend/src/ai/lineBoardCard.ts TONE_COLORS). */
+/* The colours: a fill, the words on it, and a stronger one for small marks. */
+.wb-tone { --tone-bg: transparent; --tone-text: var(--wb-muted, var(--muted)); --tone-dot: #A8A29B; }
+.wb-tone.is-t0 { --tone-bg: #FBEBB5; --tone-text: #6B4A00; --tone-dot: #E0A526; }
+.wb-tone.is-t1 { --tone-bg: #FFDDC6; --tone-text: #8F3A0F; --tone-dot: #EC7A35; }
+.wb-tone.is-t2 { --tone-bg: #FBD3D0; --tone-text: #932722; --tone-dot: #DB5349; }
+.wb-tone.is-t3 { --tone-bg: #EBDACD; --tone-text: #5E3F2A; --tone-dot: #A07A5E; }
+.wb-tone.is-t4 { --tone-bg: #F9D5E6; --tone-text: #8C2A5C; --tone-dot: #D9629B; }
+.wb-tone.is-t5 { --tone-bg: #E3E1DD; --tone-text: #45423C; --tone-dot: #8F8B84; }
+.wb-tone.is-t6 { --tone-bg: #CBEBD8; --tone-text: #145A38; --tone-dot: #35A36B; }
+.wb-tone.is-t7 { --tone-bg: #CFE3FA; --tone-text: #17497A; --tone-dot: #4590DC; }
+.wb-tone.is-t8 { --tone-bg: #E4D7F7; --tone-text: #553088; --tone-dot: #9467D6; }
+.wb-tone.is-t9 { --tone-bg: #C5EAE8; --tone-text: #0B5251; --tone-dot: #2BA3A0; }
+.wb-tone.is-sent { --tone-bg: #CBEBD8; --tone-text: #145A38; --tone-dot: #18A66A; }
+.dark .wb-tone.is-t0 { --tone-bg: #6E5418; --tone-text: #FDEBBB; }
+.dark .wb-tone.is-t1 { --tone-bg: #85461F; --tone-text: #FFE3D0; }
+.dark .wb-tone.is-t2 { --tone-bg: #863C36; --tone-text: #FFDEDB; }
+.dark .wb-tone.is-t3 { --tone-bg: #624C3D; --tone-text: #F4E4D9; }
+.dark .wb-tone.is-t4 { --tone-bg: #78405D; --tone-text: #FCDFEC; }
+.dark .wb-tone.is-t5 { --tone-bg: #52504C; --tone-text: #EFEDE9; }
+.dark .wb-tone.is-t6 { --tone-bg: #2A6246; --tone-text: #D3F5E3; }
+.dark .wb-tone.is-t7 { --tone-bg: #2C5787; --tone-text: #DBEBFD; }
+.dark .wb-tone.is-t8 { --tone-bg: #5B4182; --tone-text: #ECDFFC; }
+.dark .wb-tone.is-t9 { --tone-bg: #226060; --tone-text: #D2F3F2; }
+.dark .wb-tone.is-sent { --tone-bg: #2A6246; --tone-text: #D3F5E3; }
+
+.wb-tag { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; padding: 1px 8px; border-radius: 6px; background: var(--tone-bg); font-size: 13px; font-weight: 500; line-height: 1.65; color: var(--tone-text); }
+.wb-tag > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-tag > svg { flex: none; width: 13px; height: 13px; stroke-width: 2.6; }
+.wb-tag.is-none { padding-left: 0; color: var(--text); font-weight: 600; }

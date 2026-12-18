@@ -127,7 +127,7 @@ test('computer: a job card opens as a page with its brief, written and saved the
  await page.locator('[data-day="2026-12-16"]').getByRole('button',{name:'คลิปรีวิวสกินแคร์'}).click();
  const peek=page.getByTestId('calendar-job-peek');
  await expect(peek.getByRole('heading',{name:'คลิปรีวิวสกินแคร์'})).toBeVisible();
- await expect(peek).toContainText('แบรนด์ บี');
+ await expect(peek.getByRole('textbox',{name:'ลูกค้า'})).toHaveValue('แบรนด์ บี');
  await expect(peek.getByTestId('job-brief')).toHaveValue('บรีฟ: คลิป 60 วิ เน้นเนื้อครีม');
  await peek.getByTestId('job-brief').fill('บรีฟ: คลิป 60 วิ เน้นเนื้อครีม\nส่งไฟล์ทาง Drive');
  await peek.getByRole('button',{name:'บันทึกบรีฟ'}).click();

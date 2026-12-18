@@ -74,6 +74,14 @@ export interface AppointmentCardInfo {
   about?: string;
 }
 
+/** A status as its own page shows it: the word, and its colour (shared/workStages.ts tone). */
+export interface BoardTag { label: string; tone?: number }
+/** What LINE's board card shows (lineBoardCard.ts): the board as set up, or one job moved on it. */
+export interface BoardCardInfo {
+  about?: string; stages?: BoardTag[]; removed?: string[]; templates?: { name: string; pieces: string[] }[];
+  move?: { name: string; status?: BoardTag; pieces?: string };
+}
+
 export type AssistantCard =
   | { kind: 'summary'; period: string; income: string; expense: string; balance: string;
       /** The money left against the month before (this month only): "+฿2,100 จากเดือนก่อน" (owner's design A, 2026-10-27). */
@@ -107,6 +115,8 @@ export type AssistantCard =
       /** An appointment's card (appointmentTools.ts): the appointment as it will be saved, for LINE's reminder card
        * (lineAppointmentCard.ts) once it is saved at once. */
       appointment?: AppointmentCardInfo;
+      /** The work board set up, or a job moved on it (boardTools.ts): saved at once. */
+      board?: BoardCardInfo;
       /** One of several cards to pick from (choices.ts): confirming one withdraws the rest of its group. */
       choice?: { group: string; of: number; label?: string; detail?: string; total?: number };
       /** A slip recorded before (same reference): the record it already is, so LINE's history can name it (crossChannel.ts). */
