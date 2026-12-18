@@ -30,6 +30,8 @@ export function jobMoveFor(event: Pick<CalendarDayEvent, 'kind' | 'date'>, job: 
       patch.payDate = next;
       patch.dueDate = next;
     }
+    // A job with no day at all until now gets its due day with it, as the job form gives one.
+    if (!job.postDate && !job.payDate && !(job.installments && job.installments.length)) patch.payDate = patch.dueDate = calculatePayDate(date, job.creditTerm ?? 0, job.excludeHolidays ?? false);
     return patch;
   }
   return { payDate: date, dueDate: date };

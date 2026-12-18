@@ -218,6 +218,8 @@ test('calendar moves: a planned delivery drags its due day along; money received
   assert.deepEqual(jobMoveFor({ kind: 'overdue', date: '2026-12-09' }, job({ isPosted: true }), '2026-12-20'), { payDate: '2026-12-20', dueDate: '2026-12-20' });
   assert.equal(canMoveJobEvent({ kind: 'creditTerm' }, job({ installments: [{ id: 'i1' }] } as Partial<Job>)), false);
   assert.equal(jobMoveFor({ kind: 'post', date: '2026-12-16' }, planned, '2026-12-16'), null);
+  // A job with no day until now (ตารางงาน's table) gets its due day with the first one, by its credit term.
+  assert.deepEqual(jobMoveFor({ kind: 'post', date: '' }, job({ isPosted: false, postDate: '', payDate: '', creditTerm: 0, excludeHolidays: false }), '2026-12-18'), { postDate: '2026-12-18', payDate: '2026-12-18', dueDate: '2026-12-18' });
 });
 
 test('a failed appointment read never stops the job reminders', async () => {

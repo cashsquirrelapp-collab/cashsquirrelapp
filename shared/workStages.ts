@@ -6,7 +6,7 @@ import type { AppSettings, Job } from './types.js';
 // every job. It never changes whether a job is delivered (isPosted) or paid (Job.status): a delivered job can be
 // กำลังจัดส่ง. A status left from before the delivery is not shown after it; one chosen after it is (workStageSent).
 
-export interface WorkStage { id: string; label: string; /** Its dot's colour, 0 to STAGE_TONES - 1; given once, so it never changes with the order. */ tone?: number }
+export interface WorkStage { id: string; label: string; /** Its colour, 0 to STAGE_TONES - 1: given once, changed only by the person, so it never moves with the order. */ tone?: number }
 
 /** The board's two groups for jobs without a status: in progress, and delivered. Not statuses, never offered as one. */
 export const NO_STAGE = 'none';
@@ -15,7 +15,10 @@ export const NO_STAGE_LABEL = 'ยังไม่มีสถานะ';
 export const SENT_LABEL = 'ส่งงานแล้ว';
 export const STAGE_LABEL_MAX = 30;
 export const STAGES_MAX = 30;
-export const STAGE_TONES = 6;
+/** เหลือง ส้ม แดง น้ำตาล ชมพู เทา เขียว ฟ้า ม่วง เขียวอมฟ้า (owner, 2026-12-18, from their Notion: "เพิ่มสถานะอะไรให้มันหลากหลายสีกว่านี้"). */
+export const STAGE_TONES = 10;
+/** The order new statuses take them in: neighbours on the board are far apart in colour. */
+export const TONE_ORDER: readonly number[] = [7, 0, 8, 6, 1, 4, 9, 2, 3, 5];
 export const STAGE_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 const clean = (label: unknown) => String(label ?? '').replace(/\s+/g, ' ').trim().slice(0, STAGE_LABEL_MAX).trim();
@@ -23,8 +26,8 @@ const toneOk = (tone: unknown): tone is number => Number.isInteger(tone) && (ton
 
 /** The colour a new status gets: the one used least so far. */
 export function nextTone(stages: readonly WorkStage[]): number {
-  const used = Array.from({ length: STAGE_TONES }, (_, tone) => stages.filter(stage => stage.tone === tone).length);
-  return used.indexOf(Math.min(...used));
+  const used = TONE_ORDER.map(tone => stages.filter(stage => stage.tone === tone).length);
+  return TONE_ORDER[used.indexOf(Math.min(...used))];
 }
 
 /** A list safe to show and save: known shape, no repeated ids, no empty names. */
@@ -77,6 +80,20 @@ export function ownStageOf(job: Pick<Job, 'isPosted' | 'workStage' | 'workStageS
   return stages.find(stage => stage.id === id) ?? null;
 }
 
+/** One status renamed or given another colour; a name already used by another is left as it was. */
+export function editStage(stages: readonly WorkStage[], id: string, change: { label?: string; tone?: number }): WorkStage[] {
+  const label = change.label === undefined ? '' : clean(change.label);
+  const taken = stages.some(stage => stage.id !== id && stage.label.toLowerCase() === label.toLowerCase());
+  return stages.map(stage => (stage.id !== id ? stage : { ...stage, ...(label && !taken ? { label } : {}), ...(toneOk(change.tone) ? { tone: change.tone } : {}) }));
+}
+/** One status a place earlier or later. */
+export function shiftStage(stages: readonly WorkStage[], id: string, by: -1 | 1): WorkStage[] {
+  const next = [...stages], at = next.findIndex(stage => stage.id === id), to = at + by;
+  if (at < 0 || to < 0 || to >= next.length) return next;
+  [next[at], next[to]] = [next[to], next[at]];
+  return next;
+}
+
 /** What choosing a status (or NO_STAGE, to empty the field) changes: the field alone, never the delivery. */
 export function stagePatch(job: Pick<Job, 'isPosted'>, stageId: string): Partial<Job> {
   const own = stageId !== NO_STAGE && stageId !== SENT_STAGE;
@@ -87,7 +104,7 @@ export function stageBefore(job: Pick<Job, 'workStage' | 'workStageSent'>): Part
   return { workStage: job.workStage ?? null, workStageSent: job.workStageSent === true };
 }
 
-/** The dot of a status as a class name: none, sent, or t0 to t5. */
+/** The colour of a status as a class name: none, sent, or t0 to t9. */
 export function stageTone(stage: { id: string; tone?: number }): string {
   return stage.id === NO_STAGE || stage.id === SENT_STAGE ? stage.id : `t${toneOk(stage.tone) ? stage.tone : 0}`;
 }

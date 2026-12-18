@@ -567,16 +567,27 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
 - A job's status (`workStage`, shared/workStages.ts) is an empty, optional field for the person's own words (owner, same day:
   "ให้ลูกค้าเพิ่มเอง อย่าไปกำหนด ให้มันเป็นช่องสถานะเลย แล้วแต่ว่าจะเพิ่มไม่เพิ่ม เผื่อเขาเขียนสถานะขนส่ง"). Never ship a ready-made set or
   offer one of the app's own words as a status, and never let a status change the delivery or the payment: a delivered
-  job can be กำลังจัดส่ง. เพิ่มสถานะ (a dashed pill that becomes a name to type) is on the board, on a job's page, in the phone's
-  dialog and in the table; a name typed once stays in the list for every job, and a press on the chosen one empties the field.
+  job can be กำลังจัดส่ง. A name typed once stays in the list for every job.
+- One list everywhere (`StageMenu`, after the owner's own Notion the same day: "แกะหน้าตารางให้หมด ทำให้มันคล้ายๆกัน"): a press on a
+  status opens it beside the field on computers and as a sheet on phones; type to find or to add, press to choose,
+  ไม่ใส่สถานะ empties it, ··· renames, recolours, moves or removes (asked once when jobs have it). Each change is kept at once.
+  The phone's job sheet keeps its one row of chips. จัดการสถานะ stays for changing many together.
   The board adds two groups of its own for jobs without a status: ยังไม่มีสถานะ (first, hidden once nothing is in it) and
   ส่งงานแล้ว (last); a drop there, or บันทึกว่าส่งงานแล้ว on phones, is the delivery itself.
-- Status colours are an 8px dot in a neutral tag, six warm tones given in turn and kept for good (green is ส่งงานแล้ว's alone,
-  a hollow ring is ยังไม่มีสถานะ); the words carry the meaning, never the colour alone.
-- Board: one column per status, the column scrolls sideways inside its own frame, never the page. A card shows the job,
+- Status colours are the one place with many colours (owner, same day: "เพิ่มสถานะอะไรให้มันหลากหลายสีกว่านี้"; it replaces the
+  first version's warm dots): ten fills with their own readable words, `.wb-tone.is-t0`–`t9` in board.css, light and dark
+  (text 5.9:1 or more on its fill). A new status takes the least used, in `TONE_ORDER` so neighbours differ; the person can
+  change it. The saved number never changes meaning. ยังไม่มีสถานะ has no fill, ส่งงานแล้ว is green with a tick, and every colour has
+  its name for screen readers: the words carry the meaning, never the colour alone. Nothing else in the app uses them.
+- Board: one column per status on a pale wash of its colour, its tag, count, ··· and + at the head; white cards on it in
+  light, the same colour deeper in dark. It scrolls sideways inside its own frame, never the page. A card shows the job,
   client, price, planned delivery (red with "เลย N วัน" past it), payment, and small brief/file marks. Computers drag a
   card; phones press the status row under it. Every move says where to, with เลิกทำ.
-- ตาราง is the same jobs as rows with the status as a real select. Delivered jobs show only when asked for.
+- ตาราง is the same jobs as a sheet: an icon and a name on each column (a press sorts up, down, then back), cell lines,
+  the name staying in sight, groups to press (ยังไม่ส่ง, each status in use, ส่งแล้ว, ทั้งหมด), a search, and เพิ่มงาน as the last row.
+  Status and delivery day are changed in their cells; money is not (รับเงิน has its own dialog).
+- ปฏิทิน shows a job's delivery as a small card: name, client, the status in its colour. Money stays a tinted line.
+- Each view has its own icon beside its name, on phones too.
 - A job's page: the statuses, the brief (บรีฟ / หมายเหตุ) that grows with its text and keeps what was typed on close, its
   links, then ไฟล์งาน (files of คลังเอกสาร with that job on them) with แนบไฟล์. Files sent in LINE land here: a picture that
   is not about money asks รูปนี้เป็นของงานไหน; a set sent together is asked about once.

@@ -4,7 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AppSettings, Expense, Job } from '../../../../shared/types';
 import { dateLocale, formatCurrency } from '../../utils';
-import { CalendarDays, ChevronLeft, ChevronRight, Columns3, List, MapPin, Plus, Table2 } from 'lucide-react';
+import { CalendarDays, ChartNoAxesGantt, ChevronLeft, ChevronRight, Columns3, List, MapPin, Plus, Table2 } from 'lucide-react';
 import { appointmentDays, appointmentsOf, appointmentTimeShort, moveAppointment, remindChoiceWords, repeatWords, type Appointment } from '../../../../shared/appointments';
 import { AppointmentDialog } from './AppointmentDialog';
 import { CalendarJobPeek } from './CalendarJobPeek';
@@ -17,12 +17,13 @@ import { JobPeekSheet } from './JobPeekSheet';
 import { KsIcon } from '../mobile/icons';
 import { useMobileLayout } from '../mobile/useMobileLayout';
 import { MobilePageHero, type MobileHeroBox } from '../mobile/MobilePageHero';
-import { ownStageOf, workStagesOf, type WorkStage } from '../../../../shared/workStages';
+import { ownStageOf, stageIdOf, workStagesOf, type WorkStage } from '../../../../shared/workStages';
 import { useVaultMaybe } from '../vault/VaultProvider';
 import { buildCashTimeline } from './cashTimeline';
 import { daysToDeliver } from './boardData';
 import { StageManager } from './StageManager';
-import { StageTag } from './StagePicker';
+import { StageTag } from './StageTag';
+import type { StageEditing } from './StageMenu';
 import { useStageMove } from './useStageMove';
 import { WorkBoard, WorkTable } from './WorkBoard';
 
@@ -206,6 +207,10 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
   // Where the status itself is in sight: the job's own page and the table.
   const onStageHere = (jobId: string, stageId: string) => moveStage(jobId, stageId, true);
   const onAddStageHere = onChangeStages && ((label: string, jobId?: string) => addStage(label, jobId, true));
+  const stageEditing: StageEditing | undefined = onChangeStages && {
+    save: next => onChangeStages(next, true),
+    count: stageId => jobs.filter(job => stageIdOf(job, stages) === stageId).length,
+  };
   const [managing, setManaging] = useState(false);
   const vaultFiles = useVaultMaybe()?.files;
   const fileCounts = useMemo(() => {
@@ -270,11 +275,15 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       });
       return;
     }
-    const job = jobs.find(other => other.id === what.event.jobId);
-    const patch = jobMoveFor(what.event, job, date);
+    moveJobDay(what.event, date);
+  };
+  /** A job's delivery or due day, changed by a card dropped on another day or in its cell of the table. */
+  const moveJobDay = (event: Pick<CalendarDayEvent, 'kind' | 'date' | 'jobId'>, date: string) => {
+    const job = jobs.find(other => other.id === event.jobId);
+    const patch = jobMoveFor(event, job, date);
     if (!job || !patch || !onMoveJob) return;
     const before = Object.fromEntries(Object.keys(patch).map(key => [key, job[key as keyof Job] ?? null])) as Partial<Job>;
-    const delivery = what.event.kind === 'post';
+    const delivery = event.kind === 'post';
     onMoveJob(job.id, patch, {
       title: delivery ? tr("ย้ายวันส่งงานแล้ว") : tr("ย้ายวันครบกำหนดรับเงินแล้ว"),
       message: tr("{0} ไปวันที่ {1}", job.name, dayWords(date)),
@@ -382,7 +391,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
     };
     const toneOf = (event: CalendarDayEvent): Tone => (event.kind === 'post' ? (event.date < todayKey ? 'past' : 'post')
       : event.kind === 'paid' ? 'paid' : event.kind === 'overdue' ? 'overdue' : 'due');
-    type Row = { key: string; tone: Tone; time: string | null; title: string; sub: string; amount: string | null; open: () => void };
+    type Row = { key: string; tone: Tone; time: string | null; title: string; sub: string; stage?: WorkStage | null; amount: string | null; open: () => void };
     // A day's rows: appointments with a time first, by time, then the all-day ones, then the jobs' dates and money.
     const rowsOn = (key: string): Row[] => {
       const list = appointmentsOn(key);
@@ -397,7 +406,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
           return {
             key: event.id, tone: toneOf(event), time: null,
             title: money ? event.client || event.jobName : event.jobName,
-            sub: money ? (event.client ? event.jobName : '') : [event.client, stageOn(event)?.label ?? ''].filter(Boolean).join(' · '),
+            sub: money ? (event.client ? event.jobName : '') : event.client, stage: stageOn(event),
             amount: money ? `${event.kind === 'paid' ? '+' : ''}${formatCurrency(event.amount)}` : null,
             open: () => setPeekId(event.jobId),
           };
@@ -406,12 +415,13 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
     };
     const rowView = (row: Row) => (
       <button key={row.key} type="button" className={`ksm-sched-row is-${row.tone}`} onClick={row.open}
-        aria-label={[row.time ?? tr("ทั้งวัน"), KIND[row.tone], row.title, row.sub, row.amount].filter(Boolean).join(' ')}>
+        aria-label={[row.time ?? tr("ทั้งวัน"), KIND[row.tone], row.title, row.sub, row.stage?.label, row.amount].filter(Boolean).join(' ')}>
         <span className={`ksm-sched-time${row.time ? '' : ' is-allday'}`}>{row.time ?? tr("ทั้งวัน")}</span>
         <span className="ksm-grow">
           <span className={`ksm-sched-kind is-${row.tone}`}>{KIND[row.tone]}</span>
           <b>{row.title}</b>
           {row.sub && <small>{row.sub}</small>}
+          {row.stage && <StageTag stage={row.stage} />}
         </span>
         {row.amount ? <strong className="ksm-sched-amount">{row.amount}</strong> : <KsIcon name="chevron" size={16} />}
       </button>
@@ -541,10 +551,10 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
     };
     const viewSwitch = (
       <div className="ksm-viewswitch is-row" role="group" aria-label={tr("มุมมอง")}>
-        <button type="button" aria-pressed={phoneView === 'list'} onClick={() => switchPhoneView('list')}>{trc("schedule", "รายการ")}</button>
-        <button type="button" aria-pressed={phoneView === 'month'} onClick={() => switchPhoneView('month')}>{tr("เดือน")}</button>
-        <button type="button" aria-pressed={phoneView === 'board'} onClick={() => switchPhoneView('board')}>{tr("บอร์ด")}</button>
-        <button type="button" aria-pressed={phoneView === 'timeline'} onClick={() => switchPhoneView('timeline')}>{tr("ไทม์ไลน์")}</button>
+        <button type="button" aria-pressed={phoneView === 'list'} onClick={() => switchPhoneView('list')}><List aria-hidden="true" />{trc("schedule", "รายการ")}</button>
+        <button type="button" aria-pressed={phoneView === 'month'} onClick={() => switchPhoneView('month')}><CalendarDays aria-hidden="true" />{tr("เดือน")}</button>
+        <button type="button" aria-pressed={phoneView === 'board'} onClick={() => switchPhoneView('board')}><Columns3 aria-hidden="true" />{tr("บอร์ด")}</button>
+        <button type="button" aria-pressed={phoneView === 'timeline'} onClick={() => switchPhoneView('timeline')}><ChartNoAxesGantt aria-hidden="true" />{tr("ไทม์ไลน์")}</button>
       </div>
     );
     const overdueWords = overdue.count ? tr("เลยกำหนด {0} รายการ", overdue.count) : '';
@@ -570,7 +580,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
         {timeline
           ? <TimelineView phone jobs={jobs} expenses={expenses} settings={settings} onViewJob={onViewJob} onEditJob={onEditJob} onDeleteJob={onDeleteJob} onAddJob={onAddJob} span={timelineMonths} onSpan={setTimelineMonths} onOpenJob={setPeekId} />
           : phoneView === 'board'
-          ? <WorkBoard phone jobs={jobs} stages={stages} fileCounts={fileCounts} onOpen={job => setPeekId(job.id)} onMove={onMoveJob && moveStage} onAddStage={onAddStage}
+          ? <WorkBoard phone jobs={jobs} stages={stages} fileCounts={fileCounts} onOpen={job => setPeekId(job.id)} onMove={onMoveJob && moveStage} onAddStage={onAddStage} editing={stageEditing}
               onManage={onChangeStages && (() => setManaging(true))} onAdd={onAddJobIn} onSeeSent={() => onSwitchTab('jobs')} />
           : phoneView === 'month' ? monthView : listView}
         <JobPeekSheet
@@ -599,7 +609,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
           <button type="button" role="tab" aria-selected={pageView === 'table'} onClick={() => switchView('table')} className={segment(pageView === 'table')}>
             <Table2 className="h-4 w-4" /> {trc("view", "ตาราง")}</button>
           <button type="button" role="tab" aria-selected={pageView === 'timeline'} onClick={() => { setTimelineMonths(timelineSpan()); switchView('timeline'); }} className={segment(pageView === 'timeline')}>
-            <List className="h-4 w-4" /> {tr("ไทม์ไลน์")}</button>
+            <ChartNoAxesGantt className="h-4 w-4" /> {tr("ไทม์ไลน์")}</button>
         </div>
       </PageHeader>
 
@@ -610,12 +620,12 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
         </motion.div>
       ) : pageView === 'board' ? (
         <motion.div key="board" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: 0.18 }}>
-          <WorkBoard jobs={jobs} stages={stages} fileCounts={fileCounts} onOpen={job => setPeekJobId(job.id)} onMove={onMoveJob && moveStage} onAddStage={onAddStage}
+          <WorkBoard jobs={jobs} stages={stages} fileCounts={fileCounts} onOpen={job => setPeekJobId(job.id)} onMove={onMoveJob && moveStage} onAddStage={onAddStage} editing={stageEditing}
             onManage={onChangeStages && (() => setManaging(true))} onAdd={onAddJobIn} onSeeSent={() => onSwitchTab('jobs')} />
         </motion.div>
       ) : pageView === 'table' ? (
         <motion.div key="table" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: 0.18 }}>
-          <WorkTable jobs={jobs} stages={stages} fileCounts={fileCounts} onOpen={job => setPeekJobId(job.id)} onMove={onMoveJob && onStageHere} onAddStage={onAddStageHere}
+          <WorkTable jobs={jobs} stages={stages} fileCounts={fileCounts} onOpen={job => setPeekJobId(job.id)} onMove={onMoveJob && onStageHere} onAddStage={onAddStageHere} editing={stageEditing} onSetDate={onMoveJob && ((job, date) => moveJobDay({ kind: 'post', date: job.postDate ?? '', jobId: job.id }, date))}
             onManage={onChangeStages && (() => setManaging(true))} onAdd={onAddJob} />
         </motion.div>
       ) : (
@@ -741,6 +751,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
                   ))}
                   {shownEvents.map(e => {
                     const stage = stageOn(e);
+                    const work = e.kind === 'post';
                     const movable = Boolean(onMoveJob) && canMoveJobEvent(e, jobs.find(job => job.id === e.jobId));
                     return (
                       <button
@@ -751,11 +762,11 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
                         onDragEnd={() => { dragged.current = null; setDropOn(null); }}
                         onClick={event => { event.stopPropagation(); openJob(e.jobId); }}
                         title={tr(e.label)}
-                        className={`block w-full min-w-0 truncate rounded-[6px] px-1.5 py-[3px] text-left text-[11.5px] leading-[1.45] ${movable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}`}
-                        style={{ background: EVENT_STYLES[e.kind].bg, color: EVENT_STYLES[e.kind].text }}
+                        className={`${work ? 'wb-daycard' : 'block w-full min-w-0 truncate rounded-[6px] px-1.5 py-[3px] text-left text-[11.5px] leading-[1.45]'} ${movable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}`}
+                        style={work ? undefined : { background: EVENT_STYLES[e.kind].bg, color: EVENT_STYLES[e.kind].text }}
                       >
-                        {chipText(e)}
-                        {stage && <StageTag stage={stage} className="is-inchip" />}
+                        {/* A job's day as a card (their Notion calendar): its name, the client, and its status in its colour. */}
+                        {work ? <><b><i style={{ background: EVENT_STYLES.post.dot }} aria-hidden="true" /><span>{e.jobName}</span></b>{e.client && <small>{e.client}</small>}{stage && <StageTag stage={stage} />}</> : chipText(e)}
                       </button>
                     );
                   })}
@@ -821,7 +832,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       {appointmentDialog}
       {deliveryDialog}
       {stageManager}
-      <CalendarJobPeek job={peekJob} stages={stages} onStage={onStageHere} onAddStage={onAddStageHere} onClose={() => setPeekJobId(null)}
+      <CalendarJobPeek job={peekJob} stages={stages} onStage={onMoveJob && onStageHere} onAddStage={onAddStageHere} editing={stageEditing} onClose={() => setPeekJobId(null)}
         onOpenInJobs={job => { setPeekJobId(null); onViewJob(job.id); }}
         onEdit={job => { setPeekJobId(null); onEditJob(job.id); }}
         onSaveNote={saveNote} />

@@ -1,5 +1,5 @@
 import type { Job } from '../../../../shared/types';
-import { NO_STAGE, NO_STAGE_LABEL, SENT_LABEL, SENT_STAGE, stageIdOf, type WorkStage } from '../../../../shared/workStages';
+import { NO_STAGE, NO_STAGE_LABEL, SENT_LABEL, SENT_STAGE, ownStageOf, stageIdOf, type WorkStage } from '../../../../shared/workStages';
 import { jobNetReceivable } from '../../../../shared/wht';
 
 // ตารางงาน as a board and as a table (owner, 2026-12-18, their Notion "Flow Board"): every job in the column of its
@@ -36,6 +36,38 @@ export function buildBoard(jobs: readonly Job[], stages: readonly WorkStage[], s
 export function tableJobs(jobs: readonly Job[], withSent: boolean): Job[] {
   const open = jobs.filter(job => job.isPosted === false).sort(byDeadline);
   return withSent ? [...open, ...jobs.filter(job => job.isPosted !== false).sort(byDelivery)] : open;
+}
+
+export interface TableFilter { id: string; count: number; stage?: WorkStage }
+/** The table's groups to press: work in progress, the statuses in use, jobs in progress without one, the delivered, everything. */
+export function tableFilters(jobs: readonly Job[], stages: readonly WorkStage[]): TableFilter[] {
+  const open = jobs.filter(job => job.isPosted === false).length;
+  const inStage = new Map<string, number>();
+  for (const job of jobs) inStage.set(stageIdOf(job, stages), (inStage.get(stageIdOf(job, stages)) ?? 0) + 1);
+  return [
+    { id: 'open', count: open },
+    ...[...stages, ...(stages.length ? [{ id: NO_STAGE, label: NO_STAGE_LABEL }] : [])].filter(stage => inStage.get(stage.id)).map(stage => ({ id: stage.id, count: inStage.get(stage.id)!, stage })),
+    { id: 'delivered', count: jobs.length - open },
+    { id: 'all', count: jobs.length },
+  ];
+}
+
+export interface TableSort { by: 'name' | 'stage' | 'post' | 'client' | 'value' | 'payment'; down: boolean }
+/** The table's rows: the chosen group, the words looked for (name or client), and the column pressed; nothing to sort by stays last. */
+export function tableRows(jobs: readonly Job[], stages: readonly WorkStage[], { filter, query = '', sort = null }: { filter: string; query?: string; sort?: TableSort | null }): Job[] {
+  const low = query.trim().toLowerCase();
+  const rows = tableJobs(jobs, true)
+    .filter(job => (filter === 'all' ? true : filter === 'open' ? job.isPosted === false : filter === 'delivered' ? job.isPosted !== false : stageIdOf(job, stages) === filter))
+    .filter(job => !low || `${job.name} ${job.client || ''}`.toLowerCase().includes(low));
+  if (!sort) return rows;
+  const place = (job: Job) => { const own = ownStageOf(job, stages); return own ? stages.findIndex(stage => stage.id === own.id) : null; };
+  const value = (job: Job): string | number | null => (sort.by === 'name' ? job.name : sort.by === 'client' ? job.client || null : sort.by === 'post' ? day(job.postDate) || null
+    : sort.by === 'value' ? job.value || 0 : sort.by === 'payment' ? ['unpaid', 'partial', 'paid'].indexOf(paymentOf(job)) : place(job));
+  return rows.map((job, at) => ({ job, at, value: value(job) })).sort((a, b) => {
+    if (a.value === null || b.value === null) return a.value === b.value ? a.at - b.at : a.value === null ? 1 : -1;
+    const order = typeof a.value === 'number' && typeof b.value === 'number' ? a.value - b.value : String(a.value).localeCompare(String(b.value), 'th');
+    return (sort.down ? -order : order) || a.at - b.at;
+  }).map(item => item.job);
 }
 
 export type JobPayment = 'paid' | 'partial' | 'unpaid';

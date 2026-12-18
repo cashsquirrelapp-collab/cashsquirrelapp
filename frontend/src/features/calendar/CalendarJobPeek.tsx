@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, BellRing, Briefcase, CalendarDays, CircleDollarSign, Clock, Pencil, Tag, User } from 'lucide-react';
+import { ArrowRight, BellRing, CalendarDays, CircleDollarSign, CircleDot, Clock, Pencil, Tag, User } from 'lucide-react';
 import type { Job } from '../../../../shared/types';
 import { jobNetReceivable } from '../../../../shared/wht';
 import { reminderKindOf, reminderKindWords } from '../../../../shared/jobReminders';
@@ -8,18 +8,19 @@ import { uiPrimaryButton, uiSecondaryButton } from '../../components/ui/uiStyles
 import { ownStageOf, type WorkStage } from '../../../../shared/workStages';
 import { JobWorkArea } from './JobWorkArea';
 import { PeekRow, SidePeek } from './SidePeek';
-import { StagePicker } from './StagePicker';
+import { StageField, type StageEditing } from './StageMenu';
 import { tr } from '../../i18n/tr';
 
 // A job opened from the computer calendar as a page (owner, 2026-12-12: "กดเข้าไปดูเนื้อหางานได้แล้วก็ดูบรีฟได้ข้างใน"): its
 // facts as properties, its สถานะงาน one press away, and below them the brief (the job's หมายเหตุ) and the work files
 // (JobWorkArea, owner 2026-12-18). The whole job is edited in the job form; the page stays on the calendar.
 
-export function CalendarJobPeek({ job, stages, onStage, onAddStage, onClose, onOpenInJobs, onEdit, onSaveNote }: {
+export function CalendarJobPeek({ job, stages, onStage, onAddStage, editing, onClose, onOpenInJobs, onEdit, onSaveNote }: {
   job: Job | null;
   stages: readonly WorkStage[];
   onStage?: (jobId: string, stageId: string) => void;
   onAddStage?: (label: string, jobId: string) => void;
+  editing?: StageEditing;
   onClose: () => void;
   onOpenInJobs: (job: Job) => void;
   onEdit: (job: Job) => void;
@@ -43,7 +44,7 @@ export function CalendarJobPeek({ job, stages, onStage, onAddStage, onClose, onO
             <div className="mt-3">
               <PeekRow icon={User} label={tr("ลูกค้า")}><p className="pt-2">{item.client || '—'}</p></PeekRow>
               <PeekRow icon={Tag} label={tr("ประเภทงาน")}><p className="pt-2">{item.type || '—'}</p></PeekRow>
-              <PeekRow icon={Briefcase} label={tr("สถานะงาน")}><div className="pb-1 pt-1.5"><StagePicker stages={stages} current={ownStageOf(item, stages)} onPick={stageId => onStage?.(item.id, stageId)} onAdd={onAddStage && (label => onAddStage(label, item.id))} /></div></PeekRow>
+              <PeekRow icon={CircleDot} label={tr("สถานะงาน")}><StageField stages={stages} current={ownStageOf(item, stages)} disabled={!onStage} editing={editing} label={tr("สถานะของ {0}", item.name)} onPick={stageId => onStage?.(item.id, stageId)} onAdd={onAddStage && (label => onAddStage(label, item.id))} /></PeekRow>
               <PeekRow icon={CircleDollarSign} label={tr("มูลค่างาน")}>
                 <p className="pt-2 tabular-nums">{formatCurrency(item.value || 0)}<span className="text-brand-muted"> · {tr("รับแล้ว {0} จาก {1}", formatCurrency(received), formatCurrency(net))}</span></p>
               </PeekRow>

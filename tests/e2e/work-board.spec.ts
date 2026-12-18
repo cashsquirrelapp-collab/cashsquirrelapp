@@ -77,7 +77,10 @@ test('computer: the board shows each job in its stage; dragging moves it with �
  await shot(page,'job-page-wide');
  await side.getByRole('button',{name:'บันทึกบรีฟ'}).click();
  await expect.poll(()=>lastJob(saved,'j1')?.note).toContain('ข้อ 16');
- await side.getByRole('button',{name:'Approve'}).click();
+ // the status in its list: opened beside the field, chosen with one press
+ await side.getByRole('button',{name:/^สถานะของ คลิปรีวิวสกินแคร์/}).click();
+ await page.getByRole('dialog',{name:'เลือกสถานะ'}).getByRole('button',{name:'Approve',exact:true}).click();
+ await expect(page.getByRole('dialog',{name:'เลือกสถานะ'})).toHaveCount(0);
  await expect.poll(()=>lastJob(saved,'j1')?.workStage).toBe('st-ok');
 });
 
@@ -102,43 +105,109 @@ test('computer: it starts with no statuses; a typed name stays as a column, on t
  await page.locator('.wb-card',{hasText:'ตัดต่อวิดีโอองค์กร'}).dragTo(column(page,first.id));
  await expect.poll(()=>lastJob(saved,'j3')?.workStage).toBe(first.id);
 
- // on a job's page: typed there, the job takes it
+ // on a job's page: only their own words are offered, none of the app's; one typed there is taken by the job
  await page.getByTestId('board-card').getByText('คลิปรีวิวสกินแคร์').click();
  const side=page.getByRole('dialog',{name:/คลิปรีวิวสกินแคร์/});
- // only their own words are offered, none of the app's
- await expect(side.getByRole('group',{name:'สถานะงาน'}).getByRole('button')).toHaveText(['นัดลูกค้า','รอลูกค้าตรวจ','เพิ่มสถานะ']);
- await side.getByRole('button',{name:'เพิ่มสถานะ'}).click();
- await side.getByLabel('ชื่อสถานะใหม่').fill('รอเสียงพากย์');
+ const field=side.getByRole('button',{name:/^สถานะของ/});
+ const list=page.getByRole('dialog',{name:'เลือกสถานะ'});
+ await expect(field).toContainText('ใส่สถานะ');
+ await field.click();
+ await expect(list.locator('.wb-option')).toHaveText(['นัดลูกค้า','รอลูกค้าตรวจ']);
+ await page.keyboard.type('รอเสียงพากย์'); // the field to type in is ready
+ await expect(list.locator('.wb-option')).toHaveText([/เพิ่ม.*รอเสียงพากย์/]);
  expect(await textOverlapIssues(page)).toEqual([]);
  await shot(page,'job-page-adding');
- await side.getByRole('button',{name:'เพิ่ม',exact:true}).click();
- const chip=side.getByRole('button',{name:'รอเสียงพากย์'});
- await expect(chip).toHaveAttribute('aria-pressed','true');
- await expect(page.locator('.app-toast').filter({hasText:'รอเสียงพากย์'})).toHaveCount(0); // the chip says it
+ await page.keyboard.press('Enter');
+ await expect(list).toHaveCount(0);
+ await expect(field).toContainText('รอเสียงพากย์');
+ await expect(page.locator('.app-toast').filter({hasText:'รอเสียงพากย์'})).toHaveCount(0); // the field says it
  await expect.poll(()=>lastSettings(saved)?.workStages?.[2]?.label).toBe('รอเสียงพากย์');
  await expect.poll(()=>lastJob(saved,'j1')?.workStage).toBe(lastSettings(saved).workStages[2].id);
- await chip.click(); // pressed again, the field is empty
- await expect(chip).toHaveAttribute('aria-pressed','false');
+ await field.click();
+ await list.getByRole('button',{name:'ไม่ใส่สถานะ'}).click();
+ await expect(field).toContainText('ใส่สถานะ');
  await expect.poll(()=>lastJob(saved,'j1')?.workStage).toBe(null);
+ // Escape closes the list alone, then the page
+ await field.click();
+ await page.keyboard.press('Escape');
+ await expect(list).toHaveCount(0);
+ await expect(side).toBeVisible();
  await page.keyboard.press('Escape');
  await expect(side).toHaveCount(0);
 
- // in the table: picked from the same list, or a new one
+ // in the table: picked from the same list, or a new one typed in the cell
  await page.getByRole('tab',{name:'ตาราง',exact:true}).click();
  await expect(page.getByTestId('table-row')).toHaveCount(3);
- await page.getByLabel('สถานะของ คลิปรีวิวสกินแคร์').selectOption({label:'รอลูกค้าตรวจ'});
+ await page.getByRole('button',{name:/^สถานะของ คลิปรีวิวสกินแคร์/}).click();
+ await list.getByRole('button',{name:'รอลูกค้าตรวจ',exact:true}).click();
  await expect.poll(()=>lastJob(saved,'j1')?.workStage).toBe(second.id);
- await page.getByLabel('สถานะของ ถ่ายภาพสินค้า').selectOption({label:'+ เพิ่มสถานะ'});
- const dialog=page.getByRole('dialog',{name:'สถานะงาน'});
- await dialog.getByLabel('ชื่อสถานะใหม่').fill('คัดรูป');
- await dialog.getByLabel('ชื่อสถานะใหม่').press('Enter');
+ await page.getByRole('button',{name:/^สถานะของ ถ่ายภาพสินค้า/}).click();
+ await page.keyboard.type('คัดรูป');
+ await page.keyboard.press('Enter');
  await expect.poll(()=>lastSettings(saved)?.workStages?.at(-1)?.label).toBe('คัดรูป');
  await expect.poll(()=>lastJob(saved,'j2')?.workStage).toBe(lastSettings(saved).workStages.at(-1).id);
  await calm(page); // the status in the cell says it: no message over the table
- await page.getByLabel(/แสดงงานที่ส่งแล้ว/).check();
+ await page.getByTestId('work-table').getByRole('button',{name:/^ทั้งหมด/}).click();
  await expect(page.getByTestId('table-row')).toHaveCount(5);
  expect(await textOverlapIssues(page)).toEqual([]);await noSideScroll(page);
  await shot(page,'table-computer');
+});
+
+test('computer: the table is worked like a sheet: groups, search, sorting, a day and a status changed in the cell, a status recoloured from its list',async({page})=>{
+ const saved=await open(page,1365,900,'/calendar?view=table');
+ const table=page.getByTestId('work-table'),rows=page.getByTestId('table-row');
+ await expect(rows).toHaveCount(3);
+ await shot(page,'table-colours');
+ await table.getByRole('button',{name:/^ดราฟ 1/}).first().click();
+ await expect(rows).toHaveCount(1);
+ await table.getByRole('button',{name:/^ทั้งหมด/}).click();
+ await table.getByLabel('ค้นหางานหรือลูกค้า').fill('กาแฟ');
+ await expect(rows).toHaveCount(1);
+ await table.getByRole('button',{name:'ล้างคำค้นหา'}).click();
+ await table.getByRole('button',{name:'มูลค่างาน'}).click();
+ await table.getByRole('button',{name:'มูลค่างาน'}).click();
+ await expect(rows.first()).toContainText('ตัดต่อวิดีโอองค์กร');
+ await expect(table.getByRole('columnheader',{name:'มูลค่างาน'})).toHaveAttribute('aria-sort','descending');
+ // the delivery day in its cell: the due day follows the credit term, as a card dragged on the calendar does
+ await table.getByLabel('กำหนดส่งของ คลิปรีวิวสกินแคร์').fill('2026-12-18');
+ await expect.poll(()=>lastJob(saved,'j1')).toMatchObject({postDate:'2026-12-18',payDate:'2026-12-25'});
+ await page.getByTestId('toast-action').filter({hasText:'เลิกทำ'}).first().click();
+ await expect.poll(()=>lastJob(saved,'j1')).toMatchObject({postDate:'2026-12-16',payDate:'2026-12-23'});
+ await calm(page);
+ // ··· in the list: the name and one of ten colours, kept at once for every job
+ await table.getByRole('button',{name:/^สถานะของ คลิปรีวิวสกินแคร์/}).click();
+ const list=page.getByRole('dialog',{name:'เลือกสถานะ'});
+ await page.waitForTimeout(200);
+ await shot(page,'status-list');
+ await list.getByRole('button',{name:'แก้ไขสถานะ ดราฟ 1'}).click();
+ await expect(list.getByRole('group',{name:'สีของสถานะ'}).getByRole('button')).toHaveCount(10);
+ await list.getByRole('button',{name:'ม่วง'}).click();
+ await expect.poll(()=>lastSettings(saved)?.workStages?.[2]).toEqual({id:'st-d1',label:'ดราฟ 1',tone:8});
+ expect(await textOverlapIssues(page)).toEqual([]);
+ await shot(page,'status-colours');
+ await list.getByLabel('ชื่อสถานะ').fill('ส่งดราฟแรก');
+ await list.getByRole('button',{name:'กลับ'}).click();
+ await expect.poll(()=>lastSettings(saved)?.workStages?.[2]).toEqual({id:'st-d1',label:'ส่งดราฟแรก',tone:8});
+ await page.keyboard.press('Escape');
+ await expect(table.getByRole('button',{name:'สถานะของ คลิปรีวิวสกินแคร์: ส่งดราฟแรก'})).toBeVisible();
+ await noSideScroll(page);
+});
+
+test('computer: a column of the board is renamed, moved and removed where it is, and takes a new job',async({page})=>{
+ const saved=await open(page,1365,900);
+ await column(page,'st-d1').getByRole('button',{name:'แก้ไขสถานะ ดราฟ 1'}).click();
+ const edit=page.getByRole('dialog',{name:'แก้ไขสถานะ ดราฟ 1'});
+ await edit.getByRole('button',{name:'เลื่อนไปทางซ้าย'}).click();
+ await expect.poll(()=>lastSettings(saved)?.workStages?.map((s:any)=>s.id)).toEqual(['st-brief','st-d1','st-cut','st-d2','st-ok']);
+ await page.waitForTimeout(200);
+ await shot(page,'board-column-edit');
+ await edit.getByRole('button',{name:'ลบสถานะ'}).click();
+ await expect(edit.getByRole('alert')).toContainText('งาน 1 งาน'); // asked once, as a job has it
+ await edit.getByRole('alert').getByRole('button',{name:'ลบสถานะ'}).click();
+ await expect(column(page,'st-d1')).toHaveCount(0);
+ await expect(column(page,'none').getByTestId('board-card')).toHaveCount(2);
+ await column(page,'st-cut').getByRole('button',{name:'เพิ่มงานใน กำลังตัด'}).click();
+ await expect(page.getByRole('dialog').filter({hasText:'ชื่องาน'}).first()).toBeVisible();
 });
 
 test('computer: a delivered job takes a status of its own (กำลังจัดส่ง) and stays delivered, with its money as it was',async({page})=>{
@@ -163,6 +232,8 @@ test('computer: จัดการสถานะ renames, orders and removes; t
  const dialog=page.getByRole('dialog',{name:'จัดการสถานะ'});
  await dialog.getByLabel('ชื่อสถานะที่ 2').fill('ถ่ายทำ');
  await dialog.getByRole('button',{name:'เลื่อน ถ่ายทำ ขึ้น'}).click();
+ await dialog.getByRole('button',{name:'เปลี่ยนสีของ ถ่ายทำ'}).click();
+ await dialog.getByRole('button',{name:'ฟ้า',exact:true}).click();
  await dialog.getByRole('button',{name:'ลบสถานะ ดราฟ 1'}).click();
  await expect(dialog.getByRole('status')).toContainText('งาน 1 งาน');
  await dialog.getByRole('button',{name:'เพิ่มสถานะ'}).click();
@@ -171,6 +242,7 @@ test('computer: จัดการสถานะ renames, orders and removes; t
  expect(await textOverlapIssues(page)).toEqual([]);
  await dialog.getByRole('button',{name:'บันทึก',exact:true}).click();
  await expect.poll(()=>lastSettings(saved)?.workStages?.map((s:any)=>s.label)).toEqual(['ถ่ายทำ','รับบรีฟ','ดราฟ 2','Approve','รอเสียงพากย์']);
+ expect(lastSettings(saved).workStages[0].tone).toBe(7);
  await expect(column(page,'none').getByTestId('board-card')).toHaveCount(2);
  await expect(column(page,'st-brief').getByTestId('board-card')).toHaveCount(1);
 });
@@ -184,11 +256,18 @@ for(const [width,height] of [[390,844],[360,740]] as const) test(`phone ${width}
  await shot(page,`phone-board-${width}`);
  await page.getByRole('group',{name:'ไปที่สถานะ'}).getByRole('button',{name:/ดราฟ 1/}).click();
  await page.getByRole('button',{name:'ย้ายสถานะของ คลิปรีวิวสกินแคร์'}).click();
- await page.getByRole('dialog',{name:'สถานะงาน'}).getByRole('button',{name:'ดราฟ 2'}).click();
+ await page.getByRole('dialog',{name:'สถานะงาน'}).getByRole('button',{name:'ดราฟ 2',exact:true}).click();
  await expect.poll(()=>lastJob(saved,'j1')?.workStage).toBe('st-d2');
  // delivering is its own button there, not a status; เลิกทำ takes it back
  await page.getByRole('button',{name:'ย้ายสถานะของ คลิปรีวิวสกินแคร์'}).click();
+ await page.waitForTimeout(500);
+ expect(await textOverlapIssues(page)).toEqual([]);
  await shot(page,`phone-status-${width}`);
+ // a status changed there: its name and colour in the same sheet
+ await page.getByRole('dialog',{name:'สถานะงาน'}).getByRole('button',{name:'แก้ไขสถานะ ดราฟ 2'}).click();
+ await expect(page.getByRole('dialog',{name:'สถานะงาน'}).getByRole('group',{name:'สีของสถานะ'}).getByRole('button')).toHaveCount(10);
+ await shot(page,`phone-colours-${width}`);
+ await page.getByRole('dialog',{name:'สถานะงาน'}).getByRole('button',{name:'กลับ'}).click();
  await page.getByRole('button',{name:'บันทึกว่าส่งงานแล้ว'}).click();
  await expect.poll(()=>lastJob(saved,'j1')).toMatchObject({isPosted:true,pending:5000});
  await page.locator('.app-toast').filter({hasText:'บันทึกการส่งงานแล้ว'}).getByTestId('toast-action').click();
@@ -234,6 +313,16 @@ for(const [width,height] of [[390,844],[360,740]] as const) test(`phone ${width}
  for(const name of ['รายการ','เดือน']){await views.getByRole('button',{name,exact:true}).click();await noSideScroll(page);await clearFromTop(page);await shot(page,`phone-${name==='เดือน'?'month':'list'}-${width}`);}
 });
 
+test('computer: the calendar shows a job on its day as a card with its client and its status in its colour',async({page})=>{
+ await open(page,1365,900,'/calendar');
+ const card=page.locator('[data-day="2026-12-16"] .wb-daycard');
+ await expect(card).toContainText('คลิปรีวิวสกินแคร์');
+ await expect(card).toContainText('บริษัท ความงามดีมาก');
+ await expect(card.locator('.wb-tag.is-t2')).toHaveText('ดราฟ 1');
+ expect(await textOverlapIssues(page)).toEqual([]);await noSideScroll(page);
+ await shot(page,'calendar-computer');
+});
+
 test('iPad and dark mode: the board and the job\'s page keep their layout',async({page})=>{
  await open(page,820,1180,'/calendar?job=j1',true);
  await expect(page.getByRole('dialog',{name:/คลิปรีวิวสกินแคร์/}).getByTestId('job-brief')).toBeVisible();
@@ -259,12 +348,11 @@ test('phone in dark mode, starting with no statuses: the first is typed above th
  await expect(page.getByRole('group',{name:'ไปที่สถานะ'}).getByRole('button')).toHaveText([/ยังไม่มีสถานะ/,/นัดลูกค้า/,/ส่งงานแล้ว/]);
  await page.getByRole('button',{name:'ย้ายสถานะของ คลิปรีวิวสกินแคร์'}).click();
  const dialog=page.getByRole('dialog',{name:'สถานะงาน'});
- await dialog.getByRole('button',{name:'เพิ่มสถานะ'}).click();
- await dialog.getByLabel('ชื่อสถานะใหม่').fill('รอเสียงพากย์');
+ await dialog.getByLabel('ค้นหาหรือพิมพ์สถานะใหม่').fill('รอเสียงพากย์');
  await page.waitForTimeout(300);
  expect(await textOverlapIssues(page)).toEqual([]);
  await shot(page,'dark-phone-adding');
- await dialog.getByRole('button',{name:'เพิ่ม',exact:true}).click();
+ await dialog.getByRole('button',{name:/เพิ่ม.*รอเสียงพากย์/}).click();
  await expect.poll(()=>lastSettings(saved)?.workStages?.map((s:any)=>s.label)).toEqual(['นัดลูกค้า','รอเสียงพากย์']);
  await expect.poll(()=>lastJob(saved,'j1')?.workStage).toBe(lastSettings(saved).workStages[1].id);
  await page.waitForTimeout(400);

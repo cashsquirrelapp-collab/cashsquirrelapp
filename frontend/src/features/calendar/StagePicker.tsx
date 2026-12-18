@@ -1,25 +1,20 @@
 import React from 'react';
 import { PackageCheck, Plus, X } from 'lucide-react';
 import type { Job } from '../../../../shared/types';
-import { NO_STAGE, SENT_STAGE, STAGES_MAX, STAGE_LABEL_MAX, ownStageOf, stageTone, type WorkStage } from '../../../../shared/workStages';
+import { NO_STAGE, STAGES_MAX, STAGE_LABEL_MAX, ownStageOf, stageTone, type WorkStage } from '../../../../shared/workStages';
 import { Modal } from '../../components/ui/Modal';
 import { tr } from '../../i18n/tr';
+import { StageMenu, type StageEditing } from './StageMenu';
 import './board.css';
 
 // สถานะงาน as it is seen, chosen and added (owner, 2026-12-18: "ให้ลูกค้าเพิ่มเอง อย่าไปกำหนด ให้มันเป็นช่องสถานะเลย แล้วแต่ว่าจะเพิ่ม
-// ไม่เพิ่ม"): a dot and its name on cards, and on a job's page a field that holds only the person's own words: one press
-// chooses, a press on the chosen one empties it, and เพิ่มสถานะ beside them turns a typed name into a status for every job.
-
-/** The name to show: the board's own two groups in the language of the page, the person's words as they typed them. */
-export const stageWords = (stage: { id: string; label: string }) => (stage.id === NO_STAGE || stage.id === SENT_STAGE ? tr(stage.label) : stage.label);
-
-export function StageTag({ stage, className = '' }: { stage: { id: string; label: string; tone?: number }; className?: string }) {
-  return <span className={`wb-tag is-${stageTone(stage)} ${className}`}><i aria-hidden="true" /><span>{stageWords(stage)}</span></span>;
-}
+// ไม่เพิ่ม"): a field that holds only the person's own words. Computers open one list beside the field (StageMenu.tsx); on a
+// phone's job sheet they are one row of chips (a press chooses, a press on the chosen one empties the field), and a card
+// on the phone's board opens the same list as a sheet.
 
 /** เพิ่มสถานะ: a button that becomes a name to type. `stay` keeps it open for the next one (the board). */
-export function AddStage({ onAdd, stay = false, startOpen = false, className = '' }: { onAdd: (label: string) => void; stay?: boolean; startOpen?: boolean; className?: string }) {
-  const [open, setOpen] = React.useState(startOpen);
+export function AddStage({ onAdd, stay = false, className = '' }: { onAdd: (label: string) => void; stay?: boolean; className?: string }) {
+  const [open, setOpen] = React.useState(false);
   const [label, setLabel] = React.useState('');
   const form = React.useRef<HTMLFormElement>(null);
   const close = () => { setOpen(false); setLabel(''); };
@@ -37,13 +32,12 @@ export function AddStage({ onAdd, stay = false, startOpen = false, className = '
   );
 }
 
-export function StagePicker({ stages, current, onPick, onAdd, adding = false }: {
+export function StagePicker({ stages, current, onPick, onAdd }: {
   stages: readonly WorkStage[]; current: WorkStage | null;
   /** A status's id, or NO_STAGE to empty the field. */
   onPick: (stageId: string) => void;
   /** A new status, which the job then takes. */
   onAdd?: (label: string) => void;
-  adding?: boolean;
 }) {
   // One scrolling row on phones: the status the job has is brought into sight.
   const row = React.useRef<HTMLDivElement>(null);
@@ -56,20 +50,20 @@ export function StagePicker({ stages, current, onPick, onAdd, adding = false }: 
       {stages.map(stage => {
         const chosen = stage.id === current?.id;
         return (
-          <button key={stage.id} type="button" aria-pressed={chosen} className={`wb-chip is-${stageTone(stage)}`} title={chosen ? tr("กดเพื่อเอาสถานะออก") : undefined}
+          <button key={stage.id} type="button" aria-pressed={chosen} className={`wb-chip wb-tone is-${stageTone(stage)}`} title={chosen ? tr("กดเพื่อเอาสถานะออก") : undefined}
             onClick={() => onPick(chosen ? NO_STAGE : stage.id)}>
             <i aria-hidden="true" />{stage.label}{chosen && <X aria-hidden="true" />}
           </button>
         );
       })}
-      {onAdd && stages.length < STAGES_MAX && <AddStage onAdd={onAdd} startOpen={adding} />}
+      {onAdd && stages.length < STAGES_MAX && <AddStage onAdd={onAdd} />}
     </div>
   );
 }
 
-/** The status of one job in a dialog: from a card on phones, and from เพิ่มสถานะ in the table. */
-export function StageDialog({ job, adding, stages, onClose, onPick, onAdd, onDeliver }: {
-  job: Job | null; adding?: boolean; stages: readonly WorkStage[]; onClose: () => void;
+/** The status of one job, from its card on the phone's board. */
+export function StageDialog({ job, stages, onClose, onPick, onAdd, onDeliver, editing }: {
+  job: Job | null; stages: readonly WorkStage[]; onClose: () => void; editing?: StageEditing;
   onPick: (jobId: string, stageId: string) => void; onAdd?: (jobId: string, label: string) => void;
   /** Phones have no dragging to ส่งงานแล้ว: its own button, apart from the statuses. */
   onDeliver?: (jobId: string) => void;
@@ -77,10 +71,10 @@ export function StageDialog({ job, adding, stages, onClose, onPick, onAdd, onDel
   return (
     <Modal open={Boolean(job)} onClose={onClose} label={tr("สถานะงาน")} width={420}>
       {job && (
-        <div className="wb-pick">
+        <div className="wb-pick is-touch">
           <h2>{tr("สถานะงาน")}</h2>
           <p>{job.name}</p>
-          <StagePicker stages={stages} current={ownStageOf(job, stages)} adding={adding}
+          <StageMenu touch stages={stages} current={ownStageOf(job, stages)} editing={editing}
             onPick={stageId => { onClose(); onPick(job.id, stageId); }} onAdd={onAdd && (label => { onClose(); onAdd(job.id, label); })} />
           {onDeliver && job.isPosted === false && (
             <button type="button" className="wb-deliver" onClick={() => { onClose(); onDeliver(job.id); }}><PackageCheck aria-hidden="true" />{tr("บันทึกว่าส่งงานแล้ว")}</button>
