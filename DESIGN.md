@@ -580,7 +580,10 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
 - A job's page: the statuses, the brief (บรีฟ / หมายเหตุ) that grows with its text and keeps what was typed on close, its
   links, then ไฟล์งาน (files of คลังเอกสาร with that job on them) with แนบไฟล์. Files sent in LINE land here: a picture that
   is not about money asks รูปนี้เป็นของงานไหน; a set sent together is asked about once.
-- Phone ไทม์ไลน์: six months at a time, a bar a month (received green, to come outlined), one month open with its jobs.
+- Phone ไทม์ไลน์ is the computer's own (owner, same day: "อยากให้มันเหมือนคอม ... มันจะได้ดูง่ายมากกว่า"): `TimelineView` with
+  `phone`, never a second design. The line of months down the left, the month's sum, then its jobs, all in sight. In the
+  narrow column a row has the name and the amount on one line, the day and the client under it, and a short chip
+  (อีก 5 วัน, เลย 3 วัน, รับแล้ว ✓); words are 12.5px or more and presses 44px.
 
 ### Import: เลขากระรอก suggests unknown columns (owner, 2026-10-30)
 - People moving from another app bring files whose columns are not named like ours. The import's own rules run first

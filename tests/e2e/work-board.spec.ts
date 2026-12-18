@@ -211,9 +211,23 @@ for(const [width,height] of [[390,844],[360,740]] as const) test(`phone ${width}
 
  await views.getByRole('button',{name:'ไทม์ไลน์'}).click();
  const timeline=page.getByTestId('phone-timeline');
- await expect(timeline).toContainText('฿28,500');
- await timeline.getByRole('button',{name:/ม\.ค\.|มกราคม/}).first().click();
- await expect(timeline).toContainText('ตัดต่อวิดีโอองค์กร');
+ // the computer's own timeline: every month's sum and its jobs in sight, none to open first
+ await expect(timeline.getByRole('region')).toHaveCount(4);
+ await expect(timeline.getByRole('region').first()).toContainText('฿28,500');
+ await expect(timeline.getByRole('region').nth(1)).toContainText('ตัดต่อวิดีโอองค์กร');
+ await timeline.getByLabel('กรองรายการในไทม์ไลน์').selectOption({label:'รับแล้ว'});
+ await expect(timeline.getByRole('region').first().getByRole('button')).toHaveText([/งานที่รับเงินแล้ว.*รับแล้ว ✓/]);
+ await timeline.getByLabel('กรองรายการในไทม์ไลน์').selectOption({label:'ทั้งหมด'});
+ await timeline.getByRole('button',{name:'ดูเพิ่มเติม 3 เดือน'}).click();
+ await expect(timeline.getByRole('region')).toHaveCount(7);
+ await timeline.getByRole('button',{name:'เดือนถัดไป'}).click();
+ await expect(timeline.getByRole('region').first()).toContainText('฿30,000');
+ await timeline.getByRole('button',{name:'เดือนนี้'}).click();
+ await expect(timeline.getByRole('region')).toHaveCount(4);
+ await timeline.getByRole('button',{name:/คลิปรีวิวสกินแคร์/}).click(); // the phone's own job sheet, with its brief and files
+ await expect(page.getByTestId('job-files')).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(page.getByTestId('job-files')).toHaveCount(0);
  await calm(page);
  await clearFromTop(page);await noSideScroll(page);
  await shot(page,`phone-timeline-${width}`);

@@ -10,7 +10,7 @@ import { AppointmentDialog } from './AppointmentDialog';
 import { CalendarJobPeek } from './CalendarJobPeek';
 import { canMoveJobEvent, jobMoveFor } from './calendarMoves';
 import type { ReminderAccess } from '../jobs/JobReminderField';
-import { TimelineView } from './TimelineView';
+import { TimelineView, spanWords, timelineSpan } from './TimelineView';
 import { MonthMoneySummary } from './MonthMoneySummary';
 import { buildCalendarEvents, type CalendarDayEvent, type CalendarEventKind } from './calendarEvents';
 import { JobPeekSheet } from './JobPeekSheet';
@@ -21,7 +21,6 @@ import { ownStageOf, workStagesOf, type WorkStage } from '../../../../shared/wor
 import { useVaultMaybe } from '../vault/VaultProvider';
 import { buildCashTimeline } from './cashTimeline';
 import { daysToDeliver } from './boardData';
-import { PhoneCashTimeline, TIMELINE_MONTHS, timelineRange } from './PhoneCashTimeline';
 import { StageManager } from './StageManager';
 import { StageTag } from './StagePicker';
 import { useStageMove } from './useStageMove';
@@ -155,7 +154,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
   const startKey = initialDateKey && /^\d{4}-\d{2}-\d{2}$/.test(initialDateKey) ? initialDateKey : null;
   // A specific day was requested (dashboard mini calendar), so that always opens the calendar.
   const [pageView, setPageView] = useState<PageView>(() => initialPageView(Boolean(startKey), linkedView));
-  const [timelineMonth, setTimelineMonth] = useState<string | undefined>(undefined);
+  const [timelineMonths, setTimelineMonths] = useState(() => timelineSpan());
   const switchView = (next: PageView) => {
     setPageView(next);
     try { localStorage.setItem(VIEW_STORAGE_KEY, next); } catch { /* private mode: just don't remember */ }
@@ -220,7 +219,6 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
     return job ? ownStageOf(job, stages) : null;
   };
   const saveNote = (job: Job, note: string) => onMoveJob?.(job.id, { note }, { title: tr("บันทึกบรีฟแล้ว"), message: job.name });
-  const [timelineFrom, setTimelineFrom] = useState(() => toDateKey(new Date()).slice(0, 7));
   React.useEffect(() => {
     if (!openJobId || !jobs.some(job => job.id === openJobId)) return;
     if (mobile) setPeekId(openJobId); else setPeekJobId(openJobId);
@@ -556,11 +554,11 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       openLabel: [tr("เงินรอรับ {0} {1} · ดูรายการ", monthLabelShort, formatCurrency(mobileOwed)), overdue.count ? `${overdueWords} ${formatCurrency(overdue.total)}` : ''].filter(Boolean).join(' · '),
     };
     // เดือน keeps the box to one line so the month has the room; รายการ shows the overdue part beside the amount.
-    const timeline = phoneView === 'timeline' ? buildCashTimeline(jobs, { todayKey, fromMonth: timelineFrom, months: TIMELINE_MONTHS }) : null;
+    const timeline = phoneView === 'timeline' ? buildCashTimeline(jobs, { todayKey, fromMonth: timelineMonths.from, months: timelineMonths.months }) : null;
     const working = phoneView === 'board' ? jobs.filter(job => job.isPosted === false) : [];
     const late = working.filter(job => (daysToDeliver(job, todayKey) ?? 0) < 0).length;
     const box: MobileHeroBox = timeline
-      ? { label: tr("เงินที่จะได้รับ"), icon: 'income', amount: formatCurrency(timeline.months.reduce((sum, month) => sum + month.expected, 0)), compact: true, note: timelineRange(timelineFrom) }
+      ? { label: tr("เงินที่จะได้รับ"), icon: 'income', amount: formatCurrency(timeline.months.reduce((sum, month) => sum + month.expected, 0)), compact: true, note: spanWords(timelineMonths) }
       : phoneView === 'board'
       ? { label: tr("งานที่ยังไม่ส่ง"), icon: 'briefcase', amount: tr("{0} งาน", working.length), compact: true, note: late ? tr("เลยกำหนดส่ง {0} งาน", late) : undefined }
       : phoneView === 'month'
@@ -570,7 +568,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       <div className="page-content ksm ksm-screen">
         <MobilePageHero title={tr("ตารางงาน")} box={box}>{viewSwitch}</MobilePageHero>
         {timeline
-          ? <PhoneCashTimeline timeline={timeline} from={timelineFrom} onFrom={setTimelineFrom} todayKey={todayKey} onOpenJob={setPeekId} />
+          ? <TimelineView phone jobs={jobs} expenses={expenses} settings={settings} onViewJob={onViewJob} onEditJob={onEditJob} onDeleteJob={onDeleteJob} onAddJob={onAddJob} span={timelineMonths} onSpan={setTimelineMonths} onOpenJob={setPeekId} />
           : phoneView === 'board'
           ? <WorkBoard phone jobs={jobs} stages={stages} fileCounts={fileCounts} onOpen={job => setPeekId(job.id)} onMove={onMoveJob && moveStage} onAddStage={onAddStage}
               onManage={onChangeStages && (() => setManaging(true))} onAdd={onAddJobIn} onSeeSent={() => onSwitchTab('jobs')} />
@@ -600,7 +598,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
             <Columns3 className="h-4 w-4" /> {tr("บอร์ด")}</button>
           <button type="button" role="tab" aria-selected={pageView === 'table'} onClick={() => switchView('table')} className={segment(pageView === 'table')}>
             <Table2 className="h-4 w-4" /> {trc("view", "ตาราง")}</button>
-          <button type="button" role="tab" aria-selected={pageView === 'timeline'} onClick={() => { setTimelineMonth(undefined); switchView('timeline'); }} className={segment(pageView === 'timeline')}>
+          <button type="button" role="tab" aria-selected={pageView === 'timeline'} onClick={() => { setTimelineMonths(timelineSpan()); switchView('timeline'); }} className={segment(pageView === 'timeline')}>
             <List className="h-4 w-4" /> {tr("ไทม์ไลน์")}</button>
         </div>
       </PageHeader>
@@ -608,7 +606,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       <AnimatePresence mode="wait" initial={false}>
       {pageView === 'timeline' ? (
         <motion.div key="timeline" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: 0.18 }}>
-          <TimelineView jobs={jobs} expenses={expenses} settings={settings} onViewJob={onViewJob} onEditJob={onEditJob} onDeleteJob={onDeleteJob} onAddJob={onAddJob} initialMonth={timelineMonth} />
+          <TimelineView jobs={jobs} expenses={expenses} settings={settings} onViewJob={onViewJob} onEditJob={onEditJob} onDeleteJob={onDeleteJob} onAddJob={onAddJob} span={timelineMonths} onSpan={setTimelineMonths} />
         </motion.div>
       ) : pageView === 'board' ? (
         <motion.div key="board" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: 0.18 }}>
@@ -813,7 +811,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
         <MonthMoneySummary
           jobs={jobs}
           monthKey={toDateKey(viewDate).slice(0, 7)}
-          onOpenTimeline={() => { setTimelineMonth(toDateKey(viewDate).slice(0, 7)); switchView('timeline'); }}
+          onOpenTimeline={() => { setTimelineMonths(timelineSpan(toDateKey(viewDate).slice(0, 7))); switchView('timeline'); }}
           className="self-start"
         />
       </div>

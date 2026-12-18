@@ -219,33 +219,4 @@
 .ksm-viewswitch.is-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 2px 16px 4px; }
 .ksm-viewswitch.is-row > button { min-height: 40px; padding: 0 4px; }
 
-/* ไทม์ไลน์รับเงิน on phones. */
-.ptl { display: grid; gap: 8px; margin-top: 4px; }
-.ptl > li { overflow: hidden; border: 1px solid var(--ksm-border); border-radius: 16px; background: var(--ksm-surface); }
-.ptl-month { display: block; width: 100%; padding: 13px 14px 12px; color: var(--ksm-text); text-align: left; cursor: pointer; }
-.ptl-month:disabled { cursor: default; }
-.ptl-head { display: flex; align-items: baseline; gap: 8px; }
-.ptl-head b { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.5; }
-.ptl > li.is-current .ptl-head b { color: var(--ksm-accent-text); }
-.ptl-head strong { font-size: 17px; font-weight: 600; line-height: 1.4; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ptl-month:disabled .ptl-head strong { font-weight: 400; color: var(--ksm-secondary); }
-.ptl-head svg { align-self: center; flex: none; color: var(--ksm-secondary); transition: transform 0.2s; }
-.ptl-month[aria-expanded="true"] .ptl-head svg { transform: rotate(180deg); }
-.ptl-bar { display: flex; gap: 2px; height: 8px; margin: 8px 0 6px; border-radius: 4px; background: var(--ksm-muted); overflow: hidden; }
-.ptl-bar i { height: 100%; background: #18A66A; }
-.ptl-bar i.is-expected { background: #A9DFC6; }
-.dark .ptl-bar i.is-expected { background: #2F6B50; }
-.ptl-words { display: flex; flex-wrap: wrap; gap: 0 14px; font-size: 12.5px; line-height: 1.5; color: var(--ksm-secondary); }
-.ptl-words .is-in { color: var(--ksm-in-text); }
-.ptl-items { border-top: 1px solid var(--ksm-border); }
-.ptl-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 9px 14px; color: var(--ksm-text); text-align: left; cursor: pointer; }
-.ptl-item + .ptl-item { border-top: 1px solid var(--ksm-border); }
-.ptl-item:active { background: var(--ksm-muted); }
-.ptl-item .ksm-grow { display: flex; flex-direction: column; min-width: 0; }
-.ptl-item b { max-width: 100%; overflow: hidden; font-size: 14.5px; font-weight: 600; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
-.ptl-item small { max-width: 100%; overflow: hidden; font-size: 12.5px; line-height: 1.5; color: var(--ksm-secondary); text-overflow: ellipsis; white-space: nowrap; }
-.ptl-amount { display: flex; flex: none; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; }
-.ptl-item:is(.is-received, .is-expected, .is-dueSoon) .ptl-amount b { color: var(--ksm-in-text); }
-.ptl-item.is-overdue .ptl-amount :is(b, small) { color: var(--ksm-error); }
-.ptl-note { margin-top: 10px; padding: 0 4px; font-size: 12.5px; line-height: 1.6; color: var(--ksm-secondary); }
-@media (prefers-reduced-motion: reduce) { .ptl-head svg, .wb-col, .wb-card { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .wb-col, .wb-card { transition: none; } }
