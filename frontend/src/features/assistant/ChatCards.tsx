@@ -401,12 +401,15 @@ function ConfirmPreview({ card, onEditParty, state }: { card: ConfirmCard; onEdi
 }
 
 /** The work board as เลขา set it up, its statuses in their own colours and in order; or one job moved on it (owner, 2026-12-19). */
+const withLinks = (line: string) => line.split(/(https?:\/\/[^\s<>"'\u0E00-\u0E7F]+)/g).map((part, index) => (index % 2
+  ? <a key={index} href={part} target="_blank" rel="noreferrer noopener">{part}</a> : part));
 function BoardBody({ board }: { board: NonNullable<ConfirmCard['board']> }) {
   const tag = (stage: BoardTag) => <StageTag stage={{ id: 'st-card', ...stage }} />;
   if (board.move) return <div className="asx-board">
     <strong>{board.move.name}</strong>
     {board.move.status && <span>{tag(board.move.status)}</span>}
     {board.move.pieces && <p>{tr("งานย่อย")}: {board.move.pieces}</p>}
+    {board.move.lines?.map((line, index) => <p key={index} className="asx-board-line">{withLinks(line)}</p>)}
   </div>;
   return <div className="asx-board">
     {board.about && <strong>{board.about}</strong>}

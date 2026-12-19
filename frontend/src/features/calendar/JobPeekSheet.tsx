@@ -20,7 +20,7 @@ import { tr } from '../../i18n/tr';
 
 export interface JobWork { stages: readonly WorkStage[]; names: GroupNames; onStage: (jobId: string, stageId: string) => void; onAddStage?: (label: string, jobId: string) => void; onSaveNote: (job: Job, note: string) => void }
 
-interface SheetProps { work?: JobWork; editing?: JobEditing; parts?: PartsTools; /** Open on this piece of the job. */ openPart?: string | null; onOpenInJobs: (job: Job) => void; onEdit: (job: Job) => void; onDelete: (job: Job) => void }
+interface SheetProps { work?: JobWork; editing?: JobEditing; parts?: PartsTools; /** Open on this piece of the job. */ openPart?: string | null; /** Absent in หน้างาน itself. */ onOpenInJobs?: (job: Job) => void; onEdit: (job: Job) => void; onDelete: (job: Job) => void }
 
 export function JobPeekSheet({ job, onClose, ...rest }: SheetProps & { job: Job | null; onClose: () => void }) {
   const pull = useDragControls();
@@ -89,7 +89,7 @@ function PhoneJobCard({ job, work, editing, parts, openPart = null, onPull, onOp
       {parts && <JobParts phone job={job} tools={parts} apply={apply} at={at} onGo={go} />}
       {work ? <div className="ksm-peek-work"><JobWorkArea job={job} onSaveNote={work.onSaveNote} flush={flush} phone /></div> : job.note && <p className="ksm-peek-note">{tr("หมายเหตุ: {0}", job.note)}</p>}
       <div className="ksm-peek-actions">
-        <button type="button" className="ksm-primary" onClick={() => { flush.current(); onOpenInJobs(job); }}>{tr("ดูในหน้างาน")}{' '}<ArrowRight className="h-4 w-4" aria-hidden /></button>
+        {onOpenInJobs && <button type="button" className="ksm-primary" onClick={() => { flush.current(); onOpenInJobs(job); }}>{tr("ดูในหน้างาน")}{' '}<ArrowRight className="h-4 w-4" aria-hidden /></button>}
         <div className="ksm-peek-more">
           <button type="button" className="ksm-peek-btn" onClick={() => { flush.current(); onEdit(job); }}><Pencil className="h-4 w-4" aria-hidden />{tr("แก้ไขงาน")}</button>
           <button type="button" className="ksm-peek-btn is-danger" onClick={() => onDelete(job)}><Trash2 className="h-4 w-4" aria-hidden />{tr("ลบงาน")}</button>

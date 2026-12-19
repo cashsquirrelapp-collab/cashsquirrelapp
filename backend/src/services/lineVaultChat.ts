@@ -26,7 +26,7 @@ import { askJobs, certAskCard, certAskText, certHistoryText, certKeptCard, certs
 import type { CertJob } from '../ai/wht50Match.js';
 import { slipRows, type SlipPart } from './lineSlipSet.js';
 import { isBillLimitText } from '../ai/fileReads.js';
-import { askWorkJob, openWorkJobs, settleWorkSet, workFileKeptCard, type WorkFileDeps, type WorkJob } from './lineWorkFiles.js';
+import { askWorkJob, openWorkJobs, settlePiece, settleWorkSet, workFileAnswer, type WorkFileDeps, type WorkJob } from './lineWorkFiles.js';
 
 /** `work`: ไฟล์งาน / บรีฟ (owner, 2026-12-18), kept as the vault's `other` with its job on it (lineWorkFiles.ts). */
 type AttachKind = 'wht50' | 'contract' | 'expense' | 'other' | 'work';
@@ -38,7 +38,9 @@ export type VaultAction = { step: 'choose'; kind: AttachKind; fileId: string; /*
   | { step: 'attach'; kind: Exclude<AttachKind, 'other'>; fileId: string; targetId: string }
   | { step: 'drop'; kind: 'other'; fileId: string }
   /** Pictures sent together (lineWorkFiles.ts): the job they all go to, or null for ไม่เก็บ. */
-  | { step: 'workset'; groupId: string; targetId: string | null };
+  | { step: 'workset'; groupId: string; targetId: string | null }
+  /** Which งานย่อย of the job they are for. */
+  | { step: 'piece'; target: { fileId: string } | { groupId: string }; jobId: string; partId: string };
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const actionPattern = new RegExp(`^vault:(choose|attach|drop):(wht50|contract|expense|other|work):(${uuid})(?::([A-Za-z0-9_-]{1,120}))?$`, 'i');
 
@@ -47,7 +49,11 @@ const morePattern = new RegExp(`^vault:more:wht50:(${uuid})((?::[A-Za-z0-9_-]{1,
 
 const worksetPattern = /^vault:(?:workset:(g[A-Za-z0-9]{6,40}):([A-Za-z0-9_-]{1,120})|worksetdrop:(g[A-Za-z0-9]{6,40}))$/;
 
+const piecePattern = new RegExp(`^vault:piece:(?:f:(${uuid})|g:(g[A-Za-z0-9]{6,40})):([A-Za-z0-9_-]{1,120}):([a-z0-9][a-z0-9-]{0,39})$`, 'i');
+
 export function decodeVaultAction(data: string): VaultAction | null {
+  const piece = piecePattern.exec(data);
+  if (piece) return { step: 'piece', target: piece[1] ? { fileId: piece[1] } : { groupId: piece[2] }, jobId: piece[3], partId: piece[4] };
   const set = worksetPattern.exec(data);
   if (set) return { step: 'workset', groupId: set[1] ?? set[3], targetId: set[2] ?? null };
   const more = morePattern.exec(data);
@@ -696,6 +702,7 @@ export async function handleLineVaultAction(lineUserId: string, action: VaultAct
   if (Array.isArray(access)) return access[access.length - 1];
   if ('type' in access) return access;
   const scope = { kind: 'user' as const, id: access.user.user_id };
+  if (action.step === 'piece') return settlePiece(access.user.user_id, action.target, action.jobId, action.partId);
   if (action.step === 'workset') {
     const job = action.targetId ? ((access.user.jobs || []) as WorkJob[]).find(item => item.id === action.targetId) : null;
     if (action.targetId && !job) return { type: 'text', text: 'ไม่พบงานนี้ในบัญชีของคุณครับ' };
@@ -722,7 +729,7 @@ export async function handleLineVaultAction(lineUserId: string, action: VaultAct
     const label = 'name' in target && typeof target.name === 'string' ? target.name : 'รายการ';
     const client = 'client' in target && typeof target.client === 'string' ? target.client : null;
     await updateVaultFile(scope, { action: 'update', id: file.id, kind: vaultKind(kind), jobId: target.id, jobName: label, client });
-    if (kind === 'work') return workFileKeptCard({ id: target.id, name: label }, 1);
+    if (kind === 'work') return workFileAnswer({ ...(target as WorkJob), id: target.id, name: label }, { fileId: file.id }, 1);
     return lineCard({ compact: true, title: 'แนบเอกสารเรียบร้อย', character: 'document',
       altText: `แนบ ${file.fileName} กับ ${label} แล้ว`,
       body: [{ type: 'text', text: `${kindWords(kind)} · ${label}`, size: 'sm', color: LINE_CARD_COLORS.text, wrap: true }],

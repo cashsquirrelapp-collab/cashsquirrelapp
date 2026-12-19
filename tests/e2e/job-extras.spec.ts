@@ -13,17 +13,17 @@ const JOBS=[
 ];
 const STAGES=[['st-d1','ดราฟ 1'],['st-d4','ดราฟ 4'],['st-d5','ดราฟ 5']].map(([id,label],tone)=>({id,label,tone}));
 
-async function open(page:Page,width:number,height:number,path:string,{dark=false,stages=STAGES as unknown[]}={}){
+async function open(page:Page,width:number,height:number,path:string,{dark=false,stages=STAGES as unknown[],jobs=JOBS as any[]}={}){
  await page.clock.install({time:new Date('2026-12-12T05:00:00Z')});
  for(const [p,j] of [['**/api/groups?*',{systemRole:'user',groups:[],invitations:[],total:0,page:0}],['**/api/profile',{userId:user.id,publicId:'SQ-1111111111',displayName:'Test user'}],['**/api/vault',{files:[]}],['**/api/usage-analytics',{ok:true}],['**/api/account',{backupEmail:null}],['**/api/auth',{session:{user}}]] as const)await page.route(p,r=>r.fulfill({json:j}));
  const saved:any[]=[];
  await page.route('**/api/data*',async r=>{
   if(r.request().method()==='POST'){saved.push(...r.request().postDataJSON().changes);return r.fulfill({json:{ok:true}});}
-  return r.fulfill({json:{snapshot:{jobs:JOBS,expenses:[],goals:[],invoices:[],
+  return r.fulfill({json:{snapshot:{jobs,expenses:[],goals:[],invoices:[],
    settings:{monthlyExpense:0,monthlyRevenueGoal:20000,savingsPercentage:40,profileSetupCompleted:true,userPersona:'freelance',workStages:stages},
    statuses:[{id:'done',label:'จ่ายเงินครบแล้ว',behavior:'done'},{id:'pending',label:'ยังไม่จ่าย',behavior:'pending'}],job_types:['Sponsored Post'],
    notif_settings:{enabled:true,alertEmail:user.email,serviceType:'mailto',pendingQueue:[],lineUserId:'U1'},avatar_data_url:null,issuer_profile:null},
-   versions:{cashflow_jobs:Object.fromEntries(JOBS.map(item=>[item.id,1])),cashflow_expenses:{},cashflow_goals:{},cashflow_invoices:{},cashflow_documents:{settings:1,statuses:1,job_types:1,notif_settings:1}},
+   versions:{cashflow_jobs:Object.fromEntries(jobs.map(item=>[item.id,1])),cashflow_expenses:{},cashflow_goals:{},cashflow_invoices:{},cashflow_documents:{settings:1,statuses:1,job_types:1,notif_settings:1}},
    subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}});
  });
  await page.addInitScript(([email,isDark])=>{sessionStorage.setItem(`cashflow_queue_checked_${email}_2026-12-12`,'1');if(isDark)localStorage.setItem('cashflow_theme_pref',JSON.stringify({mode:'dark',darkFrom:'18:00',lightFrom:'06:00',asked:true}));},[user.email,dark] as const);
@@ -36,7 +36,7 @@ const lastSettings=(saved:any[])=>saved.filter(c=>c.table==='cashflow_documents'
 const card=(page:Page,id:string)=>page.locator(`[data-testid="board-card"][data-job="${id}"]`).first();
 const column=(page:Page,stage:string)=>page.locator(`.wb-col[data-stage="${stage}"]`);
 const noSideScroll=async(page:Page)=>expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-const shot=async(page:Page,name:string)=>{if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/${name}.png`});};
+const shot=async(page:Page,name:string)=>{if(process.env.SHOTS){await page.waitForTimeout(600);await page.screenshot({path:`${process.env.SHOTS}/${name}.png`});}};
 // The little message at the top is gone.
 const calm=async(page:Page)=>{for(const close of await page.locator('.app-toast').getByRole('button',{name:/ปิด/}).all())await close.click().catch(()=>{});await expect(page.locator('.app-toast')).toHaveCount(0);};
 const clear=async(page:Page)=>{await expect.poll(()=>textOverlapIssues(page)).toEqual([]);await noSideScroll(page);};
@@ -174,4 +174,158 @@ test('a document made from the job has what is added as a line of its own, and t
  await page.getByRole('button',{name:'แก้ไขงาน'}).click();
  await expect(page.getByText('รวมยอดคิดเพิ่ม ฿800 ไว้แล้ว')).toBeVisible();
  await clear(page);await shot(page,'extras-jobform');
+});
+
+// Owner, 2026-12-19: "กูเหมา 12 คลิปใช่ไหม ... คลิป 1 คลิป 2 คลิป 3 ไม่มีในการคิดเงินเพิ่มนะ", and "มันต้องเข้ามาหลายขั้นตอนตรงตารางงานเท่านั้น ... เอาไปไว้ตรงไหนได้บ้าง".
+const DRAFTS={id:'ex-each',name:'ดราฟ',price:300,free:3,count:5,each:{'p-1':5}};
+const COUNTED=JOBS.map(item=>item.id==='lot'?{...item,value:45600,pending:45600,extras:[DRAFTS]}:item);
+const tall=async(page:Page,box:ReturnType<Page['locator']>)=>{for(const button of await box.getByRole('button').all()){const at=(await button.boundingBox())!;expect(at.height,await button.innerText()).toBeGreaterThanOrEqual(44);}};
+const KINDS=[['computer',1440,900,false],['phone',390,844,false],['phone-dark',390,844,true]] as const;
+
+for(const [name,width,height,dark] of KINDS)test(`${name}: a clip's own page has คิดเงินเพิ่ม; one condition holds for every clip, each with its own count`,async({page})=>{
+ const saved=await open(page,width,height,'/calendar?view=board',{dark});
+ const phone=name!=='computer',into=phone?'.wb-part-open':'.wb-part-name';
+ await card(page,'lot').getByText('แพ็กเกจคลิปสั้น').click();
+ await page.getByTestId('job-part').filter({hasText:'คลิป 1'}).locator(into).click();
+ const piece=page.getByTestId('part-page'),box=piece.getByTestId('job-extras');
+ await box.getByRole('button',{name:'ใส่ยอดเงินหรือเงื่อนไข'}).click();
+ await box.getByLabel('คิดเพิ่มค่าอะไร').fill('ดราฟ');
+ await box.getByLabel('ครั้งละกี่บาท').fill('300');
+ await box.getByLabel('รวมในราคาแล้วกี่ครั้ง').fill('3');
+ await box.getByLabel('ชิ้นนี้ทำไปแล้วกี่ครั้ง').fill('4');
+ await expect(box).toContainText('ใช้กับทุกชิ้นในงานนี้ แต่ละชิ้นนับของตัวเอง');
+ await expect(box).toContainText('ตอนนี้เพิ่ม ฿300');
+ await clear(page);await shot(page,`clip-form-${name}`);
+ await box.getByRole('button',{name:'เพิ่ม',exact:true}).click();
+ await expect.poll(()=>lastJob(saved,'lot')).toMatchObject({value:45300,pending:45300,extras:[{name:'ดราฟ',price:300,free:3,each:{'p-1':4}}]});
+ await box.getByRole('button',{name:'เพิ่ม ดราฟ หนึ่งครั้ง'}).click();
+ await expect.poll(()=>lastJob(saved,'lot')).toMatchObject({value:45600,extras:[{each:{'p-1':5}}]});
+ await expect(box).toContainText('ชิ้นนี้คิดเพิ่ม ฿600 รวมอยู่ในมูลค่างาน ฿45,600 แล้ว');
+ if(phone)await tall(page,box);
+ await clear(page);await shot(page,`clip-${name}`);
+ // clip 2 has the same condition waiting, with nothing counted
+ await page.getByRole('button',{name:'งานย่อยถัดไป'}).click();
+ await expect(box.locator('[data-extra]')).toHaveCount(1);
+ await expect(box).toContainText('0 ครั้ง');await expect(box).toContainText('ยังไม่คิด');
+ await box.getByRole('button',{name:'เพิ่ม ดราฟ หนึ่งครั้ง'}).click();
+ await expect.poll(()=>lastJob(saved,'lot')).toMatchObject({value:45600,extras:[{each:{'p-1':5,'p-2':1}}]});
+ await clear(page);
+});
+
+for(const [name,width,height,dark] of KINDS)test(`${name}: on a card of the board, the money menu opens it with every clip in it`,async({page})=>{
+ const saved=await open(page,width,height,'/calendar?view=board',{dark});
+ const menu=async()=>{await card(page,'lot').getByRole('button',{name:/^การรับเงินของ/}).click();await page.getByRole('dialog',{name:/^การรับเงินของ/}).getByRole('button',{name:/^คิดเงินเพิ่ม/}).click();};
+ await card(page,'lot').getByRole('button',{name:/^การรับเงินของ/}).click();
+ await expect(page.getByRole('dialog',{name:/^การรับเงินของ/})).toContainText('คิดเงินเพิ่ม');
+ await clear(page);await shot(page,`menu-extras-${name}`);
+ await page.keyboard.press('Escape');
+ await menu();
+ const box=page.getByTestId('extras-dialog');
+ await expect(box).toContainText('แพ็กเกจคลิปสั้น');
+ await box.getByLabel('คิดเพิ่มค่าอะไร').fill('ดราฟ');
+ await box.getByLabel('ครั้งละกี่บาท').fill('300');
+ await box.getByLabel('รวมในราคาแล้วกี่ครั้ง').fill('3');
+ await expect(box.getByRole('button',{name:'นับแยกแต่ละชิ้น'})).toHaveAttribute('aria-pressed','true');
+ await expect(box).toContainText('แต่ละชิ้นนับของตัวเอง กดบวกที่ชิ้นนั้นเมื่อทำเพิ่ม');
+ await clear(page);await shot(page,`dialog-form-${name}`);
+ await box.getByRole('button',{name:'เพิ่ม',exact:true}).click();
+ await expect.poll(()=>lastJob(saved,'lot')).toMatchObject({value:45000,extras:[{count:3,each:{}}]});
+ const more=box.getByRole('button',{name:'เพิ่ม ดราฟ · คลิป 2 หนึ่งครั้ง'});
+ for(let times=1;times<=4;times+=1){await more.click();await expect.poll(()=>lastJob(saved,'lot')?.extras?.[0]?.each['p-2']).toBe(times);}
+ await expect.poll(()=>lastJob(saved,'lot')).toMatchObject({value:45300,pending:45300});
+ await expect(box).toContainText('ราคางาน ฿45,000 รวมคิดเพิ่ม ฿300 เป็น ฿45,300');
+ if(name!=='computer')await tall(page,box);
+ await clear(page);await shot(page,`dialog-${name}`);
+ await box.getByRole('button',{name:'เลิกทำ'}).click();
+ await expect.poll(()=>lastJob(saved,'lot')).toMatchObject({value:45000,extras:[{each:{'p-2':3}}]});
+ await page.keyboard.press('Escape');
+ await expect(box).toHaveCount(0);
+ await menu();await expect(box).toContainText('3 ครั้ง');
+});
+
+test('from a row of the table, and from the job page in full',async({page})=>{
+ const saved=await open(page,1440,900,'/calendar?view=table',{jobs:COUNTED});
+ await page.locator('tr[data-job="lot"]').getByRole('button',{name:/^การรับเงินของ/}).click();
+ await expect(page.getByRole('dialog',{name:/^การรับเงินของ/}).getByRole('button',{name:/^คิดเงินเพิ่ม/})).toContainText('+฿600');
+ await page.getByRole('dialog',{name:/^การรับเงินของ/}).getByRole('button',{name:/^คิดเงินเพิ่ม/}).click();
+ const box=page.getByTestId('extras-dialog');
+ await box.getByRole('button',{name:'ลด ดราฟ · คลิป 1 หนึ่งครั้ง'}).click();
+ await expect.poll(()=>lastJob(saved,'lot')).toMatchObject({value:45300});
+ await page.keyboard.press('Escape');await expect(box).toHaveCount(0);
+ await page.locator('tr[data-job="lot"]').getByText('แพ็กเกจคลิปสั้น').click();
+ await expect(page.getByRole('dialog',{name:'แพ็กเกจคลิปสั้น'})).toHaveCSS('opacity','1');
+ await expect(page.locator('.wb-parts .wb-charge')).toHaveText('+฿300');
+ await expect(page.getByTestId('job-extras')).toContainText('นับแยกแต่ละชิ้น');
+ await clear(page);await shot(page,'lot-page');
+});
+
+for(const [name,width,height,dark] of KINDS)test(`${name}: หน้างาน has it in the job's menu and under the job's value`,async({page})=>{
+ const saved=await open(page,width,height,'/jobs',{dark,jobs:JOBS.map(item=>item.id==='lot'?{...item,postDate:'2026-12-22',payDate:'2026-12-29',dueDate:'2026-12-29'}:item)});
+ await page.getByRole('button',{name:'ตัวเลือกของงาน แพ็กเกจคลิปสั้น',exact:true}).filter({visible:true}).click();
+ await expect(page.getByRole('menuitem',{name:'คิดเงินเพิ่ม'})).toBeVisible();
+ await shot(page,`jobs-menu-${name}`);
+ await page.getByRole('menuitem',{name:'คิดเงินเพิ่ม'}).click();
+ const box=page.getByTestId('extras-dialog');
+ await box.getByLabel('คิดเพิ่มค่าอะไร').fill('ดราฟ');
+ await box.getByLabel('ครั้งละกี่บาท').fill('300');
+ await box.getByLabel('รวมในราคาแล้วกี่ครั้ง').fill('3');
+ await box.getByRole('button',{name:'เพิ่ม',exact:true}).click();
+ for(let times=1;times<=5;times+=1){await box.getByRole('button',{name:'เพิ่ม ดราฟ · คลิป 1 หนึ่งครั้ง'}).click();await expect.poll(()=>lastJob(saved,'lot')?.extras?.[0]?.each['p-1']).toBe(times);}
+ await expect.poll(()=>lastJob(saved,'lot')).toMatchObject({value:45600,pending:45600});
+ await clear(page);await shot(page,`jobs-dialog-${name}`);
+ await page.keyboard.press('Escape');await expect(box).toHaveCount(0);
+ await expect(page.getByTestId('job-extras-line').filter({visible:true}).first()).toContainText('รวมคิดเพิ่ม');
+ await clear(page);await shot(page,`jobs-list-${name}`);
+ // The form: nothing typed, it only makes way; something typed is kept first.
+ const openForm=async()=>{await page.getByText('แพ็กเกจคลิปสั้น').filter({visible:true}).first().click();await expect(page.getByText('รวมยอดคิดเพิ่ม ฿600 ไว้แล้ว')).toBeVisible();};
+ await openForm();
+ await clear(page);await shot(page,`jobs-form-${name}`);
+ const before=saved.length;
+ await page.locator('.job-extras-open').click();
+ await expect(box).toBeVisible();await expect(page.getByText('รวมยอดคิดเพิ่ม ฿600 ไว้แล้ว')).toHaveCount(0);
+ expect(saved.length).toBe(before);
+ await page.keyboard.press('Escape');await expect(box).toHaveCount(0);
+ await openForm();
+ await page.locator('form').getByRole('textbox',{name:/^ชื่องาน/}).fill('แพ็กเกจคลิปสั้น รอบสอง');
+ await page.locator('.job-extras-open').click();
+ await expect.poll(()=>lastJob(saved,'lot')).toMatchObject({name:'แพ็กเกจคลิปสั้น รอบสอง',value:45600});
+ await expect(box).toContainText('แพ็กเกจคลิปสั้น รอบสอง');
+ await box.getByRole('button',{name:'เพิ่ม ดราฟ · คลิป 1 หนึ่งครั้ง'}).click();
+ await expect.poll(()=>lastJob(saved,'lot')).toMatchObject({name:'แพ็กเกจคลิปสั้น รอบสอง',value:45900});
+ await page.keyboard.press('Escape');await expect(box).toHaveCount(0);
+ // Something missing: the form says so and stays; saved later with its own button, nothing opens over the list.
+ await page.getByText('แพ็กเกจคลิปสั้น รอบสอง').filter({visible:true}).first().click();
+ const title=page.locator('form').getByRole('textbox',{name:/^ชื่องาน/});
+ await title.fill('');
+ await page.locator('.job-extras-open').click();
+ await expect(page.getByText('กรุณาระบุชื่องาน')).toBeVisible();await expect(box).toHaveCount(0);
+ await title.fill('แพ็กเกจคลิปสั้น รอบสาม');
+ await page.getByRole('button',{name:'บันทึกงาน'}).click();
+ await expect.poll(()=>lastJob(saved,'lot')).toMatchObject({name:'แพ็กเกจคลิปสั้น รอบสาม',value:45900});
+ await expect(page.locator('form')).toHaveCount(0);await expect(box).toHaveCount(0);
+});
+
+test('a clip deleted says what it takes off the job, and gives it back with เลิกทำ',async({page})=>{
+ const saved=await open(page,1440,900,'/calendar?view=board',{jobs:COUNTED});
+ await card(page,'lot').getByText('แพ็กเกจคลิปสั้น').click();
+ await page.locator('.wb-parts .wb-part-name').filter({hasText:'คลิป 1'}).click({button:'right'});
+ await page.getByTestId('remove-menu').getByRole('button',{name:'ลบงานย่อย'}).click();
+ await expect(page.getByText('ลบ คลิป 1 พร้อมบรีฟและยอดคิดเพิ่ม ฿600 หรือไม่ ไฟล์จะยังอยู่ในหน้าของงาน')).toBeVisible();
+ await shot(page,'clip-delete');
+ await page.getByRole('dialog',{name:'ตัวเลือกของ คลิป 1'}).getByRole('button',{name:'ลบ',exact:true}).click();
+ await expect.poll(()=>lastJob(saved,'lot')).toMatchObject({value:45000,pending:45000,parts:[{id:'p-2'}],extras:[{free:3,each:{}}]});
+ await page.getByRole('button',{name:'เลิกทำ'}).first().click();
+ await expect.poll(()=>lastJob(saved,'lot')).toMatchObject({value:45600,extras:[{each:{'p-1':5}}]});
+ expect(lastJob(saved,'lot').parts).toHaveLength(2);
+});
+
+test('an invoice of the lot names the clips that were charged',async({page})=>{
+ await open(page,1440,900,'/invoice?type=invoice',{jobs:COUNTED});
+ await page.getByRole('button',{name:/ออกเอกสารใหม่/}).first().click();
+ await page.getByRole('menuitem',{name:'ใบแจ้งหนี้'}).click();
+ await page.locator('#doc-from-job').selectOption('lot');
+ await expect(page.getByLabel('ราคาต่อหน่วยของรายการที่ 1')).toHaveValue(/^45,?000$/);
+ await expect(page.getByLabel('ชื่อรายการที่ 2')).toHaveValue('ดราฟ (คลิป 1 ×2)');
+ await expect(page.getByLabel('ราคาต่อหน่วยของรายการที่ 2')).toHaveValue('300');
+ await noSideScroll(page);await shot(page,'lot-invoice');
 });

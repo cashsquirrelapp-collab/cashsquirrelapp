@@ -972,6 +972,8 @@ textarea.asx-q-input { resize: vertical; min-height: 60px; line-height: 1.5; }
 .asx-board ol { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; margin: 0; padding: 0; list-style: none; }
 .asx-board li { min-width: 0; max-width: 100%; }
 .asx-board p { margin: 0; color: var(--asx-card-secondary); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.asx-board-line { white-space: pre-line; }
+.asx-board-line a { color: var(--asx-accent-text); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
 .asx-board p > b { display: block; color: var(--text); font-size: 14px; font-weight: 600; }
 /* Facts in a grey rounded group, hairlines between rows. */
 .asx-rcard .asx-rcard-rows { display: flex; flex-direction: column; gap: 0; margin: 14px 0 0; padding: 2px 12px; border: 0; border-radius: 14px; background: var(--asx-card-well); }

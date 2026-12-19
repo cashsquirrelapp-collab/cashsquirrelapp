@@ -43,6 +43,8 @@ export interface JobExtra {
   /** Added by a status that holds an amount, and what it was counted for: the job, or the ids of its งานย่อย. */
   stage?: string;
   from?: string[];
+  /** Counted on each งานย่อย by itself: the times done, by the piece's id, each with `free` of its own. `count` then holds `free` and the times that are money. */
+  each?: Record<string, number>;
 }
 
 export interface Job {
@@ -93,6 +95,8 @@ export interface Job {
   parts?: JobPart[];
   /** คิดเงินเพิ่ม (shared/jobExtras.ts): already inside `value`. */
   extras?: JobExtra[];
+  /** What the person's own columns hold for this job, by the column's id (shared/jobColumns.ts). A note only: never its price or its income. */
+  fields?: Record<string, string | number | boolean>;
   lastActivityAt?: string; // ISO time of the last add/edit (e.g. recording a payment); orders same-day jobs
   /** Where the job sits in the account's connected sheet (หน้างานจากชีต, ฟีเจอร์ทดลอง; shared/googleSheets.ts SheetLink). */
   sheetLink?: { fileId: string; tab: string; row: number; gid?: number; missing?: true; sig?: string; wrote?: string };
@@ -201,6 +205,8 @@ export interface AppSettings {
   workAbout?: string;
   /** Sets of งานย่อย their kind of work repeats, put into a job at one press. */
   workTemplates?: { id: string; name: string; pieces: string[] }[];
+  /** The columns the person made for their own trade, in order (shared/jobColumns.ts); none until they make one. */
+  jobColumns?: { id: string; label: string; kind: 'text' | 'money' | 'number' | 'date' | 'choice' | 'check'; options?: { id: string; label: string; tone?: number }[] }[];
   /** The person's own names for the board's own groups, ยังไม่มีสถานะ, ส่งงานแล้ว and รับเงินแล้ว. */
   stageNames?: { none?: string; sent?: string; paid?: string };
   /** The board's columns from left to right, its own groups among them (workStages.ts groupOrder); absent, the usual order. */

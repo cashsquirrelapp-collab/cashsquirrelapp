@@ -50,6 +50,34 @@ export function editPart(parts: readonly JobPart[], id: string, patch: Partial<O
   return parts.map(part => (part.id !== id ? part : { ...part, ...patch, name: name || part.name }));
 }
 
+const plainName = (typed: string) => typed.toLowerCase().replace(/(?<=\D)ที่(?=\s*\d)/g, ' ').replace(/\s+/g, '');
+/**
+ * The pieces a few words point at, in the list's order (owner, 2026-12-19, in LINE: "เอาไปใส่ในบรีฟ 2 คลิปแรก"): "3" and "2-5" count in the
+ * list, "all" is every one, a name is that piece ("คลิป 3", "คลิปที่ 3"); part of a name counts when only one piece has it. None: [].
+ */
+export function partsCalled(parts: readonly JobPart[], typed: string): JobPart[] {
+  const said = clean(typed);
+  if (!said) return [];
+  if (/^(?:all|ทั้งหมด|ทุกชิ้น|ทุกอัน)$/i.test(said)) return [...parts];
+  const exact = parts.filter(part => plainName(part.name) === plainName(said));
+  if (exact.length) return exact.slice(0, 1);
+  const range = /^(?:(\D+?)\s*(?:ที่\s*)?)?(\d{1,3})(?:\s*(?:-|–|ถึง|to)\s*(?:\1\s*(?:ที่\s*)?)?(\d{1,3}))?$/i.exec(said);
+  if (range) {
+    const from = Number(range[2]), to = range[3] ? Number(range[3]) : from;
+    // With a word before it, the number is the one in the names ("คลิป 2-5"), wherever those stand in the list.
+    if (range[1]) return parts.filter(part => { const at = /^(.*?)\s*(\d{1,4})$/.exec(part.name); return at && plainName(at[1]) === plainName(range[1]) && Number(at[2]) >= from && Number(at[2]) <= to; });
+    return from >= 1 && to >= from ? parts.slice(from - 1, to) : [];
+  }
+  const inside = parts.filter(part => plainName(part.name).includes(plainName(said)));
+  return inside.length === 1 ? inside : [];
+}
+
+/** More words under a brief, what is there untouched; the same words (a link sent again) are not written twice. */
+export function addToBrief(note: string | null | undefined, lines: readonly string[]): string {
+  const there = (note ?? '').trimEnd(), fresh = lines.map(line => line.trim()).filter((line, index, all) => line && all.indexOf(line) === index && !there.includes(line));
+  return [there, ...fresh].filter(Boolean).join('\n');
+}
+
 /** One piece put at another place in the list. */
 export function movePart(parts: readonly JobPart[], id: string, to: number): JobPart[] {
   const part = parts.find(item => item.id === id);

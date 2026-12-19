@@ -259,7 +259,7 @@ export function memoryText(reply: { text: string; cards: AssistantCard[] }): str
   if (!savedNow.length) return lineHistoryText(reply.text, reply.cards as ChannelTurn['cards']);
   const cards = reply.cards.filter(card => !isPlansLink(card) && !savedNow.includes(card as ConfirmCard));
   return lineSavedHistoryText(reply.text, cards as ChannelTurn['cards'], savedNow.map(card => ({
-    title: card.saved!.kind === 'appointment' || card.saved!.kind === 'reminder' ? 'ตั้งเตือนแล้ว' : card.saved!.kind === 'board' ? (card.board?.move ? 'อัปเดตบนบอร์ดแล้ว' : 'จัดบอร์ดแล้ว') : DONE[card.saved!.kind]?.title ?? 'บันทึกแล้ว',
+    title: card.saved!.kind === 'appointment' || card.saved!.kind === 'reminder' ? 'ตั้งเตือนแล้ว' : card.saved!.kind === 'board' ? (card.board?.move ? 'อัปเดตในตารางงานแล้ว' : 'จัดบอร์ดแล้ว') : DONE[card.saved!.kind]?.title ?? 'บันทึกแล้ว',
     name: card.saved!.name, ref: card.saved!.ref })));
 }
 

@@ -5,9 +5,9 @@
 // no other message pays for it. Set-ups and moves are saved at once (service.ts). Neither touches the delivery, and money only
 // where the person put an amount on a status, or asks for one on a job (extra_charges, shared/jobExtras.ts).
 
-import { addParts, partsOf, PARTS_MAX } from '../../../shared/jobParts.js';
-import { addExtra, basePrice, editExtra, extraAmount, extrasEdit, extrasOf, stageExtras, tidyTerms } from '../../../shared/jobExtras.js';
-import { ownStageOf, stagePatch, NO_STAGE, workStagesOf, type WorkStage } from '../../../shared/workStages.js';
+import { addParts, addToBrief, editPart, partsCalled, partsOf, partStagePatch, PART_FILES_MAX, PART_NAME_MAX, PART_NOTE_MAX, PARTS_MAX } from '../../../shared/jobParts.js';
+import { PIECE_TIMES_MAX, addExtra, addPieceExtra, basePrice, countPiece, dropPieces, editExtra, extraAmount, extrasEdit, extrasOf, pieceAmount, pieceTimes, stageExtras, tidyTerms } from '../../../shared/jobExtras.js';
+import { ownStageOf, stagePatch, NO_STAGE, SENT_STAGE, workStagesOf, type WorkStage } from '../../../shared/workStages.js';
 import { piecesWords, setUpBoard, stageNamed, workAboutOf, workTemplatesOf, type BoardSetup } from '../../../shared/workBoard.js';
 import { roundMoney } from '../../../shared/wht.js';
 import type { AppSettings, Job, JobExtra, JobPart } from '../../../shared/types.js';
@@ -32,18 +32,28 @@ export const BOARD_JOB_FIELDS = {
   pieces: { type: 'array', maxItems: 40, description: 'งานย่อย to add inside this one job (a lot sold together, or its steps); their money stays on the job', items: { type: 'object', properties: {
     name: str('e.g. "คลิป"'), count: { type: 'integer', minimum: 1, maximum: PARTS_MAX, description: 'How many of it: คลิป × 30 (default 1)' },
     first_date: str('YYYY-MM-DD the first is due, if said'), every_days: { type: 'integer', minimum: 0, maximum: 365, description: 'Days between them, if said' } }, required: ['name'] } },
-  extra_charges: { type: 'array', maxItems: 10, description: 'Money on top of the job\'s own price, by a condition or as one amount. "ฟรี 4 ดราฟ เกินคิดดราฟละ 300 ตอนนี้ดราฟ 6" = {name "ดราฟ", price 300, included 4, times 6}; "ค่าเดินทาง 500" = {name, price 500}. The app adds it to value: never add it yourself. One with the same name on the job is changed', items: { type: 'object', properties: {
-    name: str('What it is for'), price: { type: 'number', minimum: 0, description: 'Baht each time; 0 removes it' }, included: { type: 'integer', minimum: 0, description: 'Times the price already covers (default 0)' },
-    times: { type: 'integer', minimum: 0, description: 'Times done in all so far, the included ones too (default: 1, or 0 when some are included)' } }, required: ['name', 'price'] } },
+  piece_changes: { type: 'array', maxItems: 60, description: 'Changes to the job\'s งานย่อย, one entry per piece or per group that changes the same way. Pieces added by `pieces` in this same call count too', items: { type: 'object', properties: {
+    piece: str('Which: its name ("คลิป 3"), its place in the list ("3"), a run ("1-5") or "all"'),
+    add_to_brief: str('Put under its brief, what is there stays: what they told you about this piece, in their words, and its links as LINK1'),
+    status: str('Its status, by name; empty string for none'), date: str('YYYY-MM-DD it is planned for; empty string takes the day off'),
+    delivered: { type: 'boolean', description: 'true: handed over to the client; false: back to work' },
+    files: { type: 'array', maxItems: PART_FILES_MAX, items: { type: 'string' }, description: 'Files waiting in this chat, as FILE1' },
+    name: str('A new name'), new_brief: str('Only when they ask to rewrite or clear the brief: replaces all of it'), remove: { type: 'boolean', description: 'Only when they ask to delete the piece' },
+  }, required: ['piece'] } },
+  add_to_brief: str('Put under the job\'s own brief (บันทึก), what is there stays: what is about the whole job, not one piece; links as LINK1'),
+  files: { type: 'array', maxItems: PART_FILES_MAX, items: { type: 'string' }, description: 'Files waiting in this chat to keep with the whole job, as FILE1' },
+  extra_charges: { type: 'array', maxItems: 10, description: 'Money on top of the job\'s own price, by a condition or as one amount. "ฟรี 4 ดราฟ เกินคิดดราฟละ 300 ตอนนี้ดราฟ 6" = {name "ดราฟ", price 300, included 4, times 6}; "ค่าเดินทาง 500" = {name, price 500}. The app adds it to value: never add it yourself. One with the same name on the job is changed. In a lot it counts on each งานย่อย by itself: "คลิป 1 แก้ไป 5 ดราฟแล้ว" = {name "ดราฟ", piece "คลิป 1", times 5}', items: { type: 'object', properties: {
+    name: str('What it is for; as saved, when it is there already'), price: { type: 'number', minimum: 0, description: 'Baht each time; 0 removes it. Leave out to keep the saved one' },
+    piece: str('For a job with งานย่อย: the piece this count is for, as in piece_changes ("คลิป 1", "1-3"), or "all" for a condition every piece has before any is counted. Leave out only for money of the job as a whole (ค่าเดินทาง)'), included: { type: 'integer', minimum: 0, description: 'Times the price already covers (default 0)' },
+    times: { type: 'integer', minimum: 0, description: 'Times done in all so far, the included ones too (default: 1, or 0 when some are included)' },
+    more_times: { type: 'integer', minimum: 1, description: 'Instead of times: done again since what is saved ("แก้อีกดราฟ" = 1)' } }, required: ['name'] } },
 } as const;
 export const BOARD_JOB_TOOLS: ReadonlySet<string> = new Set(['propose_add_job', 'propose_edit_job']);
 export const isBoardTool = (name: string) => name === BOARD_READ_TOOL.name || name === BOARD_SETUP_TOOL.name;
 /** A tool without the board's fields, for a message that is not about the board. */
 export function withoutBoard(tool: ToolSpec): ToolSpec {
   if (!BOARD_JOB_TOOLS.has(tool.name)) return tool;
-  const { work_status, pieces, extra_charges, ...properties } = tool.parameters.properties;
-  void work_status; void pieces; void extra_charges;
-  return { ...tool, parameters: { ...tool.parameters, properties } };
+  return { ...tool, parameters: { ...tool.parameters, properties: Object.fromEntries(Object.entries(tool.parameters.properties).filter(([field]) => !(field in BOARD_JOB_FIELDS))) } };
 }
 
 /** Kept with the prepared card: what was asked, with the ids it was given, so it can be put on settings changed since. */
@@ -53,7 +63,14 @@ export const STATUS_ROW = 'สถานะบนบอร์ด';
 export const PIECES_ROW = 'งานย่อย';
 /** Money on top of the job's price: such a card waits for the person, as every change of a saved job's money does. */
 export const EXTRA_ROW = 'คิดเงินเพิ่ม';
-const BOARD_ONLY_ROWS = new Set(['งาน', 'ลูกค้า', STATUS_ROW, PIECES_ROW]);
+/** Words put under the job's own brief, and files kept with it. */
+export const BRIEF_ROW = 'เพิ่มในบรีฟ';
+export const FILES_ROW = 'ไฟล์งาน';
+/** A brief written over or a piece taken away cannot be brought back, so such a card waits too. */
+export const PIECE_LOSS_ROW = 'แก้งานย่อย';
+const BOARD_ONLY_ROWS = new Set(['งาน', 'ลูกค้า', STATUS_ROW, PIECES_ROW, BRIEF_ROW, FILES_ROW]);
+/** A job's own brief holds this much (the app's field, frontend calendar/JobWorkArea.tsx). */
+const JOB_BRIEF_MAX = 10000;
 
 /** The board as this answer has it so far: a set-up just prepared counts before it is saved. */
 export interface BoardNow { settings: AppSettings }
@@ -98,9 +115,85 @@ export async function executeBoardTool(name: string, args: Record<string, unknow
     note: 'Saved at once after this answer; the card lists all of it, so do not list it again. Jobs named in this message can go on it now with work_status.' } };
 }
 
+const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+const shortDay = (key: string) => `${Number(key.slice(8, 10))} ${MONTHS[Number(key.slice(5, 7)) - 1]}`;
+const unknownStatus = (stages: readonly WorkStage[], typed: string) => `บอร์ดยังไม่มีสถานะ "${typed}"${stages.length ? ` ที่มีคือ ${stages.map(item => item.label).join(', ')}` : ''} ถ้าผู้ใช้ต้องการสถานะนี้ เรียก propose_setup_board เพิ่มก่อน แล้วเรียกอีกครั้ง`;
+/** A file sent in LINE and not kept yet (gateway.ts reads FILE1 into its id). */
+export interface HeldFile { id: string; name: string; /** When, in words for the model. */ sent?: string }
+const heldOf = (value: unknown, held: readonly HeldFile[]) => (Array.isArray(value) ? [...new Set(value.map(String))] : []).map(id => held.find(file => file.id === id) ?? null);
+const NO_FILE = 'ไม่พบไฟล์นี้ในแชท ใช้ได้เฉพาะไฟล์ที่อยู่ในรายการ FILES WAITING ถ้าไม่มี ให้ผู้ใช้ส่งไฟล์เข้ามาใหม่';
+
+/** piece_changes put on the job's pieces (owner, 2026-12-19: "น้องยังไม่สามารถลงงานให้เราได้ ... เก็บไฟล์หรือลิ้งไว้ให้หน่อย"), a row of the card for each. */
+function applyPieceChanges(list: readonly Record<string, unknown>[], record: Record<string, unknown>, changes: Proposal['changes'], stages: readonly WorkStage[], held: readonly HeldFile[], today: string): string | null {
+  let parts = partsOf(record as unknown as Job);
+  const rows: { names: string[]; words: string; loss: boolean }[] = [];
+  for (const item of list) {
+    const called = partsCalled(parts, String(item?.piece ?? ''));
+    if (!called.length) return `ไม่พบงานย่อย "${String(item?.piece ?? '')}" ในงานนี้ ${parts.length ? `ที่มีคือ ${parts.slice(0, 40).map((part, index) => `${index + 1}. ${part.name}`).join(', ')}` : 'งานนี้ยังไม่มีงานย่อย เพิ่มด้วย pieces ในครั้งเดียวกันได้'}`;
+    if (item.remove === true) { parts = parts.filter(part => !called.includes(part)); rows.push({ names: called.map(part => part.name), words: 'ลบออก', loss: true }); continue; }
+    const status = typeof item.status === 'string' ? item.status.trim() : undefined, stage = status ? stageNamed(stages, status) : undefined;
+    if (status && !stage) return unknownStatus(stages, status);
+    if (typeof item.date === 'string' && item.date && !day(item.date)) return 'วันของงานย่อยต้องเป็น YYYY-MM-DD';
+    const files = heldOf(item.files, held);
+    if (files.includes(null)) return NO_FILE;
+    const added = typeof item.add_to_brief === 'string' ? item.add_to_brief.trim() : '', renamed = typeof item.name === 'string' && called.length === 1 ? item.name.replace(/\s+/g, ' ').trim().slice(0, PART_NAME_MAX) : '';
+    for (const part of called) {
+      const patch: Partial<JobPart> = {}, words: string[] = [];
+      let loss = false;
+      if (renamed && renamed !== part.name) { patch.name = renamed; words.push(`เปลี่ยนชื่อเป็น ${renamed}`); }
+      if (status !== undefined && !item.delivered && (part.sent || (part.stage ?? null) !== (stage?.id ?? null))) { Object.assign(patch, partStagePatch(stage?.id ?? NO_STAGE, today)); words.push(stage ? `สถานะ ${stage.label}` : 'ไม่มีสถานะ'); }
+      if (item.delivered === true && !part.sent) { Object.assign(patch, partStagePatch(SENT_STAGE, today)); words.push('ส่งแล้ว'); }
+      if (item.delivered === false && part.sent && !('sent' in patch)) { Object.assign(patch, { sent: false, sentDate: null }); words.push('กลับมาทำต่อ'); }
+      if (typeof item.date === 'string' && (item.date || null) !== (part.date ?? null)) { patch.date = item.date || null; words.push(item.date ? `วันที่ ${shortDay(item.date)}` : 'เอาวันออก'); }
+      if (typeof item.new_brief === 'string' && item.new_brief.trim() !== (part.note ?? '').trim()) { patch.note = item.new_brief.trim(); loss = Boolean(part.note?.trim()); words.push(patch.note ? `บรีฟใหม่: ${patch.note}` : 'ล้างบรีฟ'); }
+      if (added) {
+        const base = patch.note ?? part.note ?? '', note = addToBrief(base, added.split('\n'));
+        if (note !== base.trimEnd()) { patch.note = note; words.push(`บรีฟ ${added}`); }
+      }
+      if ((patch.note ?? '').length > PART_NOTE_MAX) return `บรีฟของ ${part.name} ยาวได้ไม่เกิน ${PART_NOTE_MAX.toLocaleString('en-US')} ตัวอักษร`;
+      const fresh = files.filter((file): file is HeldFile => Boolean(file) && !part.files?.includes(file!.id));
+      if ((part.files?.length ?? 0) + fresh.length > PART_FILES_MAX) return `งานย่อยหนึ่งชิ้นเก็บไฟล์ได้ไม่เกิน ${PART_FILES_MAX} ไฟล์`;
+      if (fresh.length) { patch.files = [...(part.files ?? []), ...fresh.map(file => file.id)]; words.push(`ไฟล์ ${fresh.map(file => file.name).join(', ')}`); }
+      if (!words.length) continue;
+      parts = editPart(parts, part.id, patch);
+      const said = words.join(' · '), last = rows.at(-1);
+      if (last && last.words === said && last.loss === loss) last.names.push(part.name); else rows.push({ names: [part.name], words: said, loss });
+    }
+  }
+  record.parts = parts;
+  for (const row of rows) {
+    const names = row.names.length > 3 ? `${row.names[0]} ถึง ${row.names.at(-1)} (${row.names.length} ชิ้น)` : row.names.join(', ');
+    changes.push({ label: row.loss ? PIECE_LOSS_ROW : PIECES_ROW, value: `${names}: ${row.words}` });
+  }
+  return null;
+}
+
 const baht = (value: number) => `฿${value.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+const moreTimes = (item: Record<string, unknown>) => Math.max(0, Math.trunc(Number(item?.more_times)) || 0);
+const firstTo = (names: readonly string[]) => (names.length > 3 ? `${names[0]} ถึง ${names.at(-1)} (${names.length} ชิ้น)` : names.join(', '));
+/**
+ * An entry of extra_charges that names a piece (owner, 2026-12-19: "คลิป 1 มันเกินดราฟที่ 3 แล้ว"): the condition is the job's, the count is the
+ * piece's. `there`: the line that already counts piece by piece; `alike`: one of the same name counted on the whole job, for its price.
+ * Without a count, a condition is only put there and an amount is added once.
+ */
+function chargePieces(item: Record<string, unknown>, called: string, extras: JobExtra[], parts: readonly JobPart[], there: JobExtra | undefined, alike: JobExtra | undefined): { extras: JobExtra[]; words: string } | string {
+  const pieces = partsCalled(parts, called), ids = pieces.map(part => part.id), from = there ?? alike;
+  if (!pieces.length) return `ไม่พบงานย่อย "${called}" ในงานนี้ ${parts.length ? `ที่มีคือ ${parts.slice(0, 40).map(part => part.name).join(', ')}` : 'งานนี้ยังไม่มีงานย่อย ถ้าคิดกับทั้งงานไม่ต้องใส่ piece'}`;
+  if (item.price === 0) return there ? { extras: ids.length === parts.length ? extras.filter(extra => extra !== there) : dropPieces(extras, ids, there.id), words: `เอา ${there.name} ของ ${firstTo(pieces.map(part => part.name))} ออก` } : 'ไม่มีรายการคิดเงินเพิ่มนี้ให้เอาออก';
+  const terms = tidyTerms({ name: from?.name ?? String(item.name ?? ''), price: Number(item.price ?? from?.price), free: Math.min(PIECE_TIMES_MAX, Number(item.included ?? from?.free ?? 0)), count: 0 });
+  if (!terms) return 'ยอดคิดเพิ่มต้องมีชื่อและราคาต่อครั้งมากกว่า 0';
+  const { count: _, ...rule } = terms, list = there ? editExtra(extras, there.id, rule) : addPieceExtra(extras, terms, []);
+  if (!there && list.length === extras.length) return 'งานนี้มีรายการคิดเงินเพิ่มครบจำนวนแล้ว';
+  const id = there?.id ?? list.at(-1)!.id, said = item.times === undefined ? null : Number(item.times), more = moreTimes(item) || (terms.free ? 0 : 1);
+  const next = said === null && !more ? list : pieces.reduce((all, part) => countPiece(all, id, part.id, said ?? pieceTimes(all.find(extra => extra.id === id)!, part.id) + more), list);
+  const line = next.find(extra => extra.id === id)!, ruleWords = `${line.name} ครั้งละ ${baht(line.price)}${line.free ? ` หลังครบ ${line.free} ครั้ง` : ''}`;
+  if (next === list) return { extras: next, words: `${ruleWords} · นับแยกแต่ละชิ้น` };
+  const times = [...new Set(pieces.map(part => pieceTimes(line, part.id)))], added = pieces.reduce((sum, part) => sum + pieceAmount(line, part.id), 0);
+  return { extras: next, words: `${firstTo(pieces.map(part => part.name))}: ${ruleWords}${times.length === 1 ? ` · ทำแล้ว${pieces.length > 1 ? 'ชิ้นละ' : ''} ${times[0]} ครั้ง` : ''} = ${added ? `+${baht(added)}` : 'ยังไม่คิดเพิ่ม'}` };
+}
+
 /** work_status, pieces and extra_charges put on a job being prepared (`fresh`: a new one); says what is wrong, or null. */
-export function applyBoardFields(args: Record<string, unknown>, record: Record<string, unknown>, changes: Proposal['changes'], board: BoardNow, { today, fresh = false }: { today: string; fresh?: boolean }): string | null {
+export function applyBoardFields(args: Record<string, unknown>, record: Record<string, unknown>, changes: Proposal['changes'], board: BoardNow, { today, fresh = false, held = [] }: { today: string; fresh?: boolean; held?: readonly HeldFile[] }): string | null {
   const stages = workStagesOf(board.settings), priced = Number(record.value) || 0;
   const charge = (extras: JobExtra[]): string | null => {
     const job = record as unknown as Job, edit = extrasEdit(job, extras, today);
@@ -112,7 +205,7 @@ export function applyBoardFields(args: Record<string, unknown>, record: Record<s
   };
   if (typeof args.work_status === 'string') {
     const typed = args.work_status.trim(), stage = typed ? stageNamed(stages, typed) : undefined;
-    if (typed && !stage) return `บอร์ดยังไม่มีสถานะ "${typed}"${stages.length ? ` ที่มีคือ ${stages.map(item => item.label).join(', ')}` : ''} ถ้าผู้ใช้ต้องการสถานะนี้ เรียก propose_setup_board เพิ่มก่อน แล้วเรียกอีกครั้ง`;
+    if (typed && !stage) return unknownStatus(stages, typed);
     const now = ownStageOf(record as unknown as Job, stages);
     Object.assign(record, stagePatch(record as unknown as Job, stage?.id ?? NO_STAGE));
     if (now?.id !== stage?.id) {
@@ -139,12 +232,39 @@ export function applyBoardFields(args: Record<string, unknown>, record: Record<s
     const added = parts.slice(before.length);
     changes.push({ label: PIECES_ROW, value: added.length > 6 ? `เพิ่ม ${added.length} ชิ้น: ${added[0].name} ถึง ${added[added.length - 1].name}` : `เพิ่ม ${added.map(part => part.name).join(', ')}` });
   }
+  if (Array.isArray(args.piece_changes) && args.piece_changes.length) {
+    const before = partsOf(record as unknown as Job);
+    const refused = applyPieceChanges((args.piece_changes as unknown[]).filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object'), record, changes, stages, held, today);
+    if (refused) return refused;
+    // A piece deleted takes the money it added with it; what was already received for it stays.
+    const left = new Set(partsOf(record as unknown as Job).map(part => part.id)), gone = before.filter(part => !left.has(part.id)).map(part => part.id);
+    if (gone.length && extrasOf(record as unknown as Job).some(extra => gone.some(id => pieceAmount(extra, id) || pieceTimes(extra, id)))) charge(dropPieces(extrasOf(record as unknown as Job), gone));
+  }
+  if (typeof args.add_to_brief === 'string' && args.add_to_brief.trim()) {
+    const before = String(record.note ?? ''), note = addToBrief(before, args.add_to_brief.split('\n'));
+    if (note.length > JOB_BRIEF_MAX) return `บรีฟของงานยาวได้ไม่เกิน ${JOB_BRIEF_MAX.toLocaleString('en-US')} ตัวอักษร`;
+    if (note !== before.trimEnd()) { record.note = note; changes.push({ label: BRIEF_ROW, value: args.add_to_brief.trim() }); }
+  }
+  if (Array.isArray(args.files) && args.files.length) {
+    const files = heldOf(args.files, held);
+    if (files.includes(null)) return NO_FILE;
+    changes.push({ label: FILES_ROW, value: files.map(file => file!.name).join(', ') });
+  }
   if (Array.isArray(args.extra_charges) && args.extra_charges.length) {
     let extras = extrasOf(record as unknown as Job);
     for (const item of args.extra_charges as Record<string, unknown>[]) {
-      const named = String(item?.name ?? '').replace(/\s+/g, ' ').trim(), there = extras.find(extra => extra.name.toLowerCase() === named.toLowerCase());
-      if (item?.price === 0 && there) { extras = extras.filter(extra => extra !== there); changes.push({ label: EXTRA_ROW, value: `เอา ${there.name} ออก` }); continue; }
-      const free = item?.included ?? there?.free ?? 0, terms = tidyTerms({ name: there?.name ?? named, price: Number(item?.price), free: Number(free), count: Number(item?.times ?? there?.count ?? (Number(free) ? 0 : 1)) });
+      const named = String(item?.name ?? '').replace(/\s+/g, ' ').trim(), called = typeof item?.piece === 'string' && item.piece.trim();
+      const same = extras.filter(extra => extra.name.toLowerCase() === named.toLowerCase()), there = same.find(extra => Boolean(extra.each) === Boolean(called)) ?? (called ? undefined : same[0]);
+      if (item?.price === 0 && there && !called) { extras = extras.filter(extra => extra !== there); changes.push({ label: EXTRA_ROW, value: `เอา ${there.name} ออก` }); continue; }
+      if (called) {
+        const made = chargePieces(item, called, extras, partsOf(record as unknown as Job), there, same[0]);
+        if (typeof made === 'string') return made;
+        extras = made.extras;
+        changes.push({ label: EXTRA_ROW, value: made.words });
+        continue;
+      }
+      const more = moreTimes(item), price = item?.price ?? there?.price;
+      const free = item?.included ?? there?.free ?? 0, terms = tidyTerms({ name: there?.name ?? named, price: Number(price), free: Number(free), count: more && there ? there.count + more : Number(item?.times ?? there?.count ?? (Number(free) ? 0 : 1)) });
       if (!terms) return 'ยอดคิดเพิ่มต้องมีชื่อและราคาต่อครั้งมากกว่า 0';
       const next = there ? editExtra(extras, there.id, terms) : addExtra(extras, terms);
       if (!there && next.length === extras.length) return 'งานนี้มีรายการคิดเงินเพิ่มครบจำนวนแล้ว';
@@ -159,19 +279,33 @@ export function applyBoardFields(args: Record<string, unknown>, record: Record<s
   return null;
 }
 
-/** A job card that only moves the job on the board or gives it pieces: what LINE's card says of it, or null. */
+/** The files of the chat a prepared job card keeps once it is saved (service.ts). */
+export function filesOfCard(args: Record<string, unknown> | undefined): string[] {
+  const list = (value: unknown) => (Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []);
+  return [...new Set([...list(args?.files), ...(Array.isArray(args?.piece_changes) ? args.piece_changes as { files?: unknown }[] : []).flatMap(item => list(item?.files))])];
+}
+
+/** A job card that only moves the job on the board, or gives it pieces, briefs or files: what LINE's card says of it, or null. */
 export function boardMoveOf(changes: Proposal['changes'], name: string, board: BoardNow): BoardCardInfo | null {
-  if (!changes.some(row => row.label === STATUS_ROW || row.label === PIECES_ROW) || !changes.every(row => BOARD_ONLY_ROWS.has(row.label))) return null;
-  const value = (label: string) => changes.find(row => row.label === label)?.value;
-  const now = value(STATUS_ROW)?.split(' → ').at(-1);
-  return { move: { name, ...(now ? { status: { label: now, tone: stageNamed(workStagesOf(board.settings), now)?.tone } } : {}), ...(value(PIECES_ROW) ? { pieces: value(PIECES_ROW)! } : {}) } };
+  const rows = changes.filter(row => row.label !== 'งาน' && row.label !== 'ลูกค้า');
+  if (!rows.length || !changes.every(row => BOARD_ONLY_ROWS.has(row.label))) return null;
+  const now = rows.find(row => row.label === STATUS_ROW)?.value.split(' → ').at(-1);
+  const added = rows.find(row => row.label === PIECES_ROW && row.value.startsWith('เพิ่ม '));
+  const lines = rows.filter(row => row !== added && row.label !== STATUS_ROW).map(row => (row.label === PIECES_ROW ? row.value : `${row.label}: ${row.value}`));
+  return { move: { name, ...(now ? { status: { label: now, tone: stageNamed(workStagesOf(board.settings), now)?.tone } } : {}), ...(added ? { pieces: added.value } : {}), ...(lines.length ? { lines } : {}) } };
+}
+
+/** What the model added after a board change: a line worth knowing, never one about a card to check, since it is saved already. */
+export function boardAfterword(text: string): string {
+  const line = text.split('\n').map(item => item.trim()).filter(item => item && !/(ยืนยัน|ตรวจ|การ์ด|เตรียม|ยังไม่ได้บันทึก|confirm|card)/i.test(item)).slice(0, 2).join('\n');
+  return line.length <= 300 ? line : '';
 }
 
 /** What was set up, in the line above its card. */
 export function boardSavedText(done: readonly BoardCardInfo[], hasJobs: boolean): string {
   const setups = done.filter(info => !info.move), moves = done.filter(info => info.move);
   const last = setups.at(-1);
-  if (!last) return moves.length > 1 ? `อัปเดตบนบอร์ดให้แล้วครับ ${moves.length} งาน` : `อัปเดต ${moves[0]?.move?.name ?? 'งาน'} บนบอร์ดให้แล้วครับ`;
+  if (!last) return moves.length > 1 ? `อัปเดตในตารางงานให้แล้วครับ ${moves.length} งาน` : `อัปเดต ${moves[0]?.move?.name ?? 'งาน'} ในตารางงานให้แล้วครับ`;
   const line = `จัดบอร์ด${last.about ? `สำหรับงาน${last.about.replace(/^(?:งาน|รับ(?=จ้าง))/, '')}` : ''}ให้แล้วครับ${moves.length ? ` พร้อมวางงานลงไป ${moves.length} งาน` : ''}`;
   return `${line}\n${hasJobs ? 'อยากปรับคำไหนพิมพ์บอกได้เลยครับ' : 'ตอนนี้มีงานอะไรอยู่บ้าง พิมพ์มาได้เลย เดี๋ยวลงบอร์ดให้ครับ'}`;
 }

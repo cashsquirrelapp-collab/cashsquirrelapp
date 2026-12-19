@@ -42,7 +42,9 @@ export interface RoutingDecision extends Assessment {
    *  cite its sources (webResearch). */
   web?: boolean;
 }
-export interface RouteInput { text: string; history?: ChatTurn[]; hasAttachment?: boolean; pendingConfirmation?: boolean }
+export interface RouteInput { text: string; history?: ChatTurn[]; hasAttachment?: boolean; pendingConfirmation?: boolean;
+  /** The message is about the person's work on ตารางงาน, told from their own jobs (planner.ts); only the gateway has them. */
+  planner?: { want: 'change' | 'think' | 'look'; sort: boolean } }
 
 const WRITES: ReadonlySet<Intent> = new Set(['create', 'payment', 'update', 'delete', 'document']);
 
@@ -304,7 +306,8 @@ export function continuesSmartWorkV1(history: ChatTurn[] = []): boolean {
 
 // ---------- the decision ----------
 function decide(input: RouteInput, policy: RoutingPolicy, withHistory = false): RoutingDecision {
-  const assessed = assessMessage(input);
+  // A document link ends in "/edit": the words of a link are not the person's.
+  const assessed = assessMessage(input.planner ? { ...input, text: input.text.replace(/https?:\/\/\S+/gi, ' ') } : input);
   const base = { ...assessed, version: ROUTING_VERSIONS[policy] };
   const router = routeMessage({ text: input.text, hasAttachment: input.hasAttachment, pendingConfirmation: input.pendingConfirmation });
   if (policy === 'v1') {
@@ -340,6 +343,14 @@ function decide(input: RouteInput, policy: RoutingPolicy, withHistory = false): 
   // Financial statements of the user's own business ("ช่วยทำงบดุลของฉัน", 2026-11-02): an accounting explanation with
   // their figures, which the light model kept answering with only "not available".
   if (!write && /งบดุล|งบการเงิน|งบกำไรขาดทุน|งบแสดงฐานะ|งบกระแสเงินสด|balance sheet|financial statement/i.test(input.text)) return make('smart', 'statements');
+  // ตารางงาน (owner, 2026-12-19: "น้องเหมือนยังตามพวกแพลนเนอร์ ปฏิทิน บอร์ด ยังไม่ทัน"): "คลิป 3 เสร็จแล้ว" reads as small talk by its words
+  // alone, so the gateway says it is about their work. A change has every tool; links or a list to put in their places, and
+  // a plan to think through, are the smart model's.
+  const planner = withHistory && !input.pendingConfirmation ? input.planner : undefined;
+  // Questions asked for a document or another smart model's work are answered first: their answers go on with that work.
+  const unfinished = planner?.want === 'change' ? startedWork(input.history, text => decide({ text }, 'v2').tier === 'smart') : null;
+  if (planner?.want === 'change' && !(unfinished?.smart && unfinished.required)) return { ...base, risk: write ? base.risk : 'update', tier: planner.sort ? 'smart' : 'light', tools: 'action', smartRequired: false, reason: planner.sort ? 'planner_sort' : 'planner_change' };
+  if (planner?.want === 'think') return make('smart', 'planner_think');
   if (assessed.context === 'long') return make('smart', 'long_context', write);
   if (withHistory && !write && !assessed.asking) {
     const work = afterWork(input);

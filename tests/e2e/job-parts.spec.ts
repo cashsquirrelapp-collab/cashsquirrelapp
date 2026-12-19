@@ -89,7 +89,7 @@ test('computer: the lot is one card; inside, a piece is ticked, moved in the ord
  await expect(box).toContainText('14 จาก 30');
  await expect(piece.getByTestId('job-files')).not.toContainText('สัญญา.pdf');
  await piece.getByTestId('job-brief').fill('ดราฟแรก https://example.com/draft-13');
- await piece.getByRole('button',{name:'บันทึกบรีฟ'}).click();
+ await expect(piece.getByTestId('brief-saved')).toContainText('บันทึกแล้ว');
  await piece.getByTestId('job-file-input').setInputFiles({name:'ปกคลิป 13.png',mimeType:'image/png',buffer:PNG});
  await expect(piece.getByTestId('job-files')).toContainText('ปกคลิป 13.png');
  expect(uploads[0]).toMatchObject({jobId:'lot'});

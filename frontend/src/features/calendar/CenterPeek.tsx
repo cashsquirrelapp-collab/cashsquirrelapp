@@ -60,18 +60,20 @@ export function CenterPeek({ open, onClose, label, children, testId, bar, expand
 }
 
 /** One property of the page, as Notion lists them: a muted label with its icon, the value beside it. */
-export function PeekRow({ icon: Icon, label, htmlFor, clear, ownButton = false, children }: {
+export function PeekRow({ icon: Icon, label, htmlFor, clear, ownButton = false, more, children }: {
   icon: React.ComponentType<{ className?: string }>; label: string; htmlFor?: string; children: React.ReactNode;
   /** Empties the field, when there is something in it: a right click on the row, or its ✕. */
   clear?: Removal | null | false;
   /** The field has a ✕ of its own. */
   ownButton?: boolean;
+  /** Beside the label: what can be done to the field itself (a column of the person's own). */
+  more?: React.ReactNode;
 }) {
   const take = useRemoval();
   const Label = htmlFor ? 'label' : 'span';
   return (
     <div className="wb-prop grid min-h-10 grid-cols-[132px_minmax(0,1fr)] items-start gap-3 py-1" {...(clear ? take.rightClick(label, () => [clear]) : {})}>
-      <Label {...(htmlFor ? { htmlFor } : {})} className="flex items-center gap-2 pt-2.5 text-[13px] leading-5 text-brand-muted"><Icon className="h-4 w-4 shrink-0" aria-hidden="true" />{label}</Label>
+      <Label {...(htmlFor ? { htmlFor } : {})} className="flex items-center gap-2 pt-2.5 text-[13px] leading-5 text-brand-muted"><Icon className="h-4 w-4 shrink-0" aria-hidden="true" />{more ? <span className="min-w-0 truncate" title={label}>{label}</span> : label}{more}</Label>
       <div className={`min-w-0 text-[14px] leading-6 text-brand-text${clear && !ownButton ? ' wb-clearable' : ''}`}>{children}{clear && !ownButton && <button type="button" className="wb-iconbtn" onClick={clear.run} aria-label={clear.label} title={clear.label}><X aria-hidden="true" /></button>}</div>
       {take.menu}
     </div>

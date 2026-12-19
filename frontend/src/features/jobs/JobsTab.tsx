@@ -4,7 +4,7 @@ import { uiPrimaryButton, uiSecondaryButton } from '../../components/ui/uiStyles
 import { IncomeExportDialog } from '../report/IncomeExport';
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Job, SheetSeen, StatusOption } from '../../../../shared/types';
+import { AppSettings, Job, SheetSeen, StatusOption } from '../../../../shared/types';
 import { isPhaseOneFeatureAvailable } from '../../../../shared/featureAvailability';
 import { installmentLabel, formatCurrency, calculatePayDate, safeFormatThaiDate, dateLocale, exportJobsToCSV } from '../../utils';
 import { motion, AnimatePresence, useTransform } from 'motion/react';
@@ -21,6 +21,20 @@ import { JobDeliveryDialog } from './JobDeliveryDialog';
 import { Wht50Chip } from '../vault/VaultProvider';
 import { useQuickUndo } from './useQuickUndo';
 import { jobNetReceivable, jobWhtAmount } from '../../../../shared/wht';
+import { extrasTotal } from '../../../../shared/jobExtras';
+import { partsOf, partsProgress } from '../../../../shared/jobParts';
+import { NO_STAGE, SENT_STAGE, STAGES_MAX, ownStageOf, type WorkStage } from '../../../../shared/workStages';
+import type { JobColumn } from '../../../../shared/jobColumns';
+import { AddColumn, ColumnField, ColumnMenu, ColumnSum, columnIcon, columnRemoval, fieldRemoval, fieldWords, isFigure, type ColumnNotice } from '../calendar/JobColumns';
+import { AddStage } from '../calendar/AddStage';
+import { CalendarJobPeek } from '../calendar/CalendarJobPeek';
+import { JobPeekSheet } from '../calendar/JobPeekSheet';
+import { JobPartsUnder } from '../calendar/JobPartsUnder';
+import { StageCharge, StageTag } from '../calendar/StageTag';
+import { StageManager } from '../calendar/StageManager';
+import { useJobWork } from '../calendar/useJobWork';
+import { useRemoval } from '../calendar/RemoveMenu';
+import type { MoveNotice } from '../calendar/useStageMove';
 import { sortJobs, matchesPeriod, periodMonths, monthKeyOf, type JobSort, type JobPeriod } from './jobSort';
 import {
   Search,
@@ -78,8 +92,14 @@ interface JobsTabProps {
   fullFeatureAccess?: boolean;
   /** May return the new job's id, so the row can be lit up once it is saved. */
   onAddJob: (job: Omit<Job, 'id'>) => string | void;
-  onEditJob: (id: string, updated: Partial<Job>) => void;
+  onEditJob: (id: string, updated: Partial<Job>, notice?: MoveNotice) => void;
   onDeleteJob: (id: string) => void;
+  settings: AppSettings;
+  /** The account's own สถานะงาน, the same list ตารางงาน uses. */
+  onChangeStages?: (stages: WorkStage[], quiet?: boolean, order?: string[]) => void;
+  /** The columns the person made for their own trade (settings.jobColumns). */
+  onChangeColumns?: (columns: JobColumn[], notice?: ColumnNotice) => void;
+  onDropTemplate?: (id: string) => void;
   isAddJobOpen: boolean;
   /** The calendar day a new job was opened from (its + button), its planned delivery. */
   addJobDate?: string | null;
@@ -124,6 +144,10 @@ export default function JobsTab({
   onAddJob,
   onEditJob,
   onDeleteJob,
+  settings,
+  onChangeStages,
+  onChangeColumns,
+  onDropTemplate,
   isAddJobOpen,
   addJobDate,
   onOpenAddJob,
@@ -149,7 +173,8 @@ export default function JobsTab({
   const [highlightedJobId, setHighlightedJobId] = useState<string | null>(null);
 
   // Filter panel values; the panel edits a draft copy and only "ใช้ตัวกรอง" applies it.
-  type JobFilters = { stages: JobStage[]; payments: PaymentLabel[]; types: string[] };
+  // `stages` also takes the person's own statuses, by their ids.
+  type JobFilters = { stages: string[]; payments: PaymentLabel[]; types: string[] };
   const emptyFilters: JobFilters = { stages: [], payments: [], types: [] };
   const [filters, setFilters] = useState<JobFilters>(emptyFilters);
   const [period, setPeriod] = useState<JobPeriod>(() => ({ kind: 'month', month: monthKeyOf() }));
@@ -173,16 +198,18 @@ export default function JobsTab({
     // A scroll that is still settling when the menu opens (momentum, the summary card snapping) must
     // not close it straight away; a real scroll afterwards still does.
     const openedAt = performance.now();
-    const onScroll = () => { if (performance.now() - openedAt > 450) close(); };
+    const onScroll = (event: Event) => { if (performance.now() - openedAt > 450 && !actionMenuRef.current?.contains(event.target as Node)) close(); };
+    // A phone's keyboard coming up for a new status makes the page shorter; the menu it is typed in stays.
+    const onResize = () => { if (!actionMenuRef.current?.contains(document.activeElement) || document.activeElement?.tagName !== 'INPUT') close(); };
     document.addEventListener('mousedown', onPointer);
     document.addEventListener('keydown', onKey);
     window.addEventListener('scroll', onScroll, true);
-    window.addEventListener('resize', close);
+    window.addEventListener('resize', onResize);
     return () => {
       document.removeEventListener('mousedown', onPointer);
       document.removeEventListener('keydown', onKey);
       window.removeEventListener('scroll', onScroll, true);
-      window.removeEventListener('resize', close);
+      window.removeEventListener('resize', onResize);
     };
   }, [actionMenu]);
   
@@ -267,6 +294,19 @@ export default function JobsTab({
     return { label: tr(s.label), behavior: s.behavior };
   };
 
+  // The same tools ตารางงาน has (useJobWork.tsx): the person's own statuses and columns, งานย่อย and คิดเงินเพิ่ม, worked on from the row.
+  const [opened, setOpened] = useState<{ job: string; part: string | null } | null>(null);
+  const work = useJobWork({
+    jobs, settings, phone: mobile, jobTypes, onChangeStages, onChangeColumns, onDropTemplate, reminderAccess,
+    onAddJobType: label => setJobTypes(prev => (prev.includes(label) ? prev : [...prev, label])),
+    onOpenJob: (job, part) => setOpened({ job, part: part ?? null }),
+    // The row stays where it is, as with every other change made on it.
+    onMoveJob: (id, patch, notice) => { setHeldOrder(order => order ?? sortedJobsRef.current.map(j => j.id)); onEditJob(id, patch, notice); },
+  });
+  const { stages, columnTools, stageEditing } = work, columns = work.columns;
+  const [managing, setManaging] = useState(false);
+  const take = useRemoval();
+
   // Stages: in progress (not delivered yet) -> awaiting payment (delivered, money outstanding) -> closed.
   const isWorking = (j: Job) => j.isPosted === false;
   const isAwaitingPayment = (j: Job) => j.isPosted !== false && j.pending > 0;
@@ -296,7 +336,7 @@ export default function JobsTab({
       || (j.client || '').toLowerCase().includes(query)
       || (j.type || '').toLowerCase().includes(query)
       || (mobile && (j.note || '').toLowerCase().includes(query)))
-    && (filters.stages.length === 0 || filters.stages.includes(stageOf(j)))
+    && (filters.stages.length === 0 || filters.stages.includes(stageOf(j)) || filters.stages.includes(ownStageOf(j, stages)?.id ?? ''))
     && (filters.payments.length === 0 || filters.payments.includes(paymentOf(j)))
     && (filters.types.length === 0 || filters.types.includes(j.type || 'ยังไม่ระบุ'));
 
@@ -308,13 +348,16 @@ export default function JobsTab({
   React.useEffect(() => { setHeldOrder(null); }, [searchTerm, subTab, period, filters, sortBy]);
 
   // filter -> sort pipeline, recomputed only when an input changes.
+  const outOfPeriod = React.useRef(0);
   const sortedJobs = React.useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
     const inTab = (j: Job) => subTab === 'all'
       || (subTab === 'working' && isWorking(j))
       || (subTab === 'waiting_payment' && isAwaitingPayment(j))
       || (subTab === 'closed' && isClosed(j));
-    const filtered = jobs.filter(j => inTab(j) && matchesPeriod(j, period, subTab) && matchesSearchAndFilters(j, query));
+    const wanted = jobs.filter(j => inTab(j) && matchesSearchAndFilters(j, query)), filtered = wanted.filter(j => matchesPeriod(j, period, subTab));
+    // Said at the foot of the list: the tab counts them, the chosen month leaves them out.
+    outOfPeriod.current = wanted.length - filtered.length;
     const sorted = sortJobs(filtered, sortBy, subTab);
     if (!heldOrder) return sorted;
     // Rows the list already showed keep their place; a row that was not there yet goes after them, in sorted order.
@@ -324,7 +367,7 @@ export default function JobsTab({
       .sort((a, b) => a.key - b.key)
       .map(row => row.job);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [jobs, statuses, searchTerm, subTab, period, filters, sortBy, mobile, heldOrder]);
+  }, [jobs, statuses, stages, searchTerm, subTab, period, filters, sortBy, mobile, heldOrder]);
   const sortedJobsRef = React.useRef(sortedJobs);
   sortedJobsRef.current = sortedJobs;
 
@@ -450,6 +493,9 @@ export default function JobsTab({
   const sortLabel = (option: (typeof SORT_OPTIONS)[number]) =>
     tr(subTab === 'waiting_payment' && option.waitingLabel ? option.waitingLabel : option.label);
 
+  const openedJob = opened ? jobs.find(j => j.id === opened.job) ?? null : null;
+  const closeOpened = React.useCallback(() => setOpened(null), []);
+
   const openAddJobForm = () => {
     setEditingJob(null);
     onOpenAddJob();
@@ -491,14 +537,13 @@ export default function JobsTab({
   const markPosted = (j: Job) => {
     const paid = outstanding(j) <= 0;
     if (j.postDate || paid) {
-      applyQuickChange(j, { isPosted: true, stageByHand: true, pending: outstanding(j), ...(j.postDate ? {} : { postDate: j.payDate || getLocalDateStr() }) }, tr("เสร็จแล้ว"));
+      applyQuickChange(j, { isPosted: true, stageByHand: true, workStageSent: false, pending: outstanding(j), ...(j.postDate ? {} : { postDate: j.payDate || getLocalDateStr() }) }, tr("เสร็จแล้ว"));
       return;
     }
     setDeliveryPromptJob(j);
   };
 
   const deliveryPaid = Boolean(deliveryPromptJob && getStatusDisplay(deliveryPromptJob.status).behavior === 'done');
-  const markWorking = (j: Job) => applyQuickChange(j, { isPosted: false, stageByHand: true }, tr("กลับเป็นกำลังทำ"));
 
   // Recording money needs a date (and an amount for a deposit) -- it moves the dashboard's
   // monthly totals, so it is never changed with a single click.
@@ -535,12 +580,14 @@ export default function JobsTab({
   // Work stage: a switch between the two, whatever the payment (owner, 2026-12-01: "สามารถสวิตช์โหมดได้เลย" — a closed job
   // used to need its payment cancelled first). The money is never touched here.
   const stageActions = (j: Job): MenuAction[] => {
-    const working = isWorking(j);
+    const working = isWorking(j), own = ownStageOf(j, stages);
     return [
-      { label: tr("กำลังทำ"), current: working, run: () => { if (!working) markWorking(j); } },
-      { label: tr("เสร็จแล้ว"), current: !working, run: () => { if (working) markPosted(j); } },
+      { label: tr("กำลังทำ"), current: working && !own, run: () => { if (!working) markWorking(j, true); else if (own) work.moveStage(j.id, NO_STAGE); } },
+      { label: tr("เสร็จแล้ว"), current: !working && !own, run: () => { if (working) markPosted(j); else if (own) work.moveStage(j.id, SENT_STAGE); } },
     ];
   };
+  // From ⋯ a job goes back to the status it was delivered from; กำลังทำ picked from the list of statuses is just that.
+  const markWorking = (j: Job, plainly = false) => applyQuickChange(j, { isPosted: false, stageByHand: true, ...(plainly && j.workStage ? { workStage: null, workStageSent: false } : {}) }, tr("กลับเป็นกำลังทำ"));
 
   // Payment only moves forward here; taking money back out stays in the edit form.
   const paymentActions = (j: Job): MenuAction[] => {
@@ -559,18 +606,59 @@ export default function JobsTab({
       { label: tr("ดูและแก้ไขรายละเอียด"), run: () => setEditingJob(j) },
       isWorking(j) ? { label: tr("ส่งงานแล้ว"), run: () => markPosted(j) } : { label: tr("กลับเป็นกำลังทำ"), run: () => markWorking(j) },
       ...paymentActions(j),
+      { label: tr("คิดเงินเพิ่ม"), run: () => work.openExtras(j) },
       { label: tr("ลบงาน"), run: () => onDeleteJob(j.id), danger: true },
     ];
   };
 
+  // คิดเงินเพิ่ม (owner, 2026-12-19: "มันต้องเข้ามาหลายขั้นตอนตรงตารางงานเท่านั้น"): here, where the job's money is, as well as in ตารางงาน.
+  // Then on the row itself, under the amount, not behind ⋯ (same day: "มันไม่สามารถเพิ่มตรงหน้างานได้หรอ").
+  const extrasButton = (j: Job) => (
+    <button type="button" className="job-extras" data-testid="job-extras-line" aria-label={tr("คิดเงินเพิ่มของงาน {0}", j.name)} onClick={event => { event.stopPropagation(); work.openExtras(j); }}>
+      {extrasTotal(j) > 0 ? tr("รวมคิดเพิ่ม {0}", formatCurrency(extrasTotal(j))) : <><Plus aria-hidden="true" />{tr("คิดเงินเพิ่ม")}</>}
+    </button>
+  );
+  // งานย่อย under their job, opened and folded where it stands.
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
+  const partsButton = (j: Job) => {
+    const { total, sent } = partsProgress(partsOf(j)), open = unfolded.has(j.id);
+    return total > 0 && (
+      <button type="button" className="job-parts-toggle" data-testid="job-parts-toggle" aria-expanded={open} aria-label={tr("งานย่อยของงาน {0}", j.name)}
+        onClick={event => { event.stopPropagation(); setUnfolded(now => { const next = new Set(now); if (!next.delete(j.id)) next.add(j.id); return next; }); }}>
+        {tr("งานย่อย")} {sent}/{total}<ChevronDown aria-hidden="true" />
+      </button>
+    );
+  };
+  const partsUnder = (j: Job) => unfolded.has(j.id) && partsOf(j).length > 0 && work.jobEditing && work.partsTools && (
+    <div className="job-parts-under" onClick={event => event.stopPropagation()}><JobPartsUnder job={j} editing={work.jobEditing} tools={work.partsTools} phone={mobile} onOpen={part => setOpened({ job: j.id, part })} /></div>
+  );
+
   const menuActions = (menu: { job: Job; kind: MenuKind }) =>
     menu.kind === 'stage' ? stageActions(menu.job) : menu.kind === 'payment' ? paymentActions(menu.job) : jobActions(menu.job);
+
+  // Under the two the app knows: the person's own words, shared with ตารางงาน, and a place to type a new one.
+  const ownStageItems = (j: Job) => {
+    const now = ownStageOf(j, stages);
+    return (
+      <div className="job-ownstages">
+        <p>{tr("สถานะของคุณ")}</p>
+        {stages.length > 0 && <div>{stages.map(stage => (
+          <button key={stage.id} type="button" role="menuitemradio" aria-checked={stage.id === now?.id} onClick={() => { setActionMenu(null); if (stage.id !== now?.id) work.moveStage(j.id, stage.id); }}>
+            <StageTag stage={stage} /><StageCharge stage={stage} />{stage.id === now?.id && <Check aria-hidden="true" />}
+          </button>
+        ))}</div>}
+        {stages.length < STAGES_MAX && <AddStage className="is-menu" onAdd={label => { setActionMenu(null); work.onAddStage?.(label, j.id); }} />}
+        {stages.length > 0 && <button type="button" role="menuitem" className="is-quiet" onClick={() => { setActionMenu(null); setManaging(true); }}>{tr("จัดการสถานะ")}</button>}
+      </div>
+    );
+  };
 
   const openActionMenu = (event: React.MouseEvent<HTMLButtonElement>, job: Job, kind: MenuKind = 'actions') => {
     event.stopPropagation();
     const rect = event.currentTarget.getBoundingClientRect();
-    const width = kind === 'actions' ? 224 : 200;
-    const up = rect.bottom + (kind === 'actions' ? 280 : 140) > window.innerHeight;
+    const width = kind === 'actions' ? 224 : kind === 'stage' ? 244 : 200;
+    const tall = kind === 'actions' ? 316 : kind === 'stage' ? 224 + Math.min(stages.length, 6) * 38 : 140;
+    const up = rect.bottom + tall > window.innerHeight && rect.top > window.innerHeight - rect.bottom;
     // The ⋯ menu hangs off the button's right edge; badge menus open under the badge itself.
     const anchor = kind === 'actions' ? rect.right - width : rect.left;
     setActionMenu(current => current?.job.id === job.id && current.kind === kind ? null : {
@@ -601,6 +689,18 @@ export default function JobsTab({
     );
   };
 
+  // One status on a row, never two: the person's own word when the job has one (the same as in ตารางงาน), else how the work stands. A
+  // delivered job says so under its own word.
+  const stageShown = (j: Job, stage: string, interactive: boolean) => {
+    const own = ownStageOf(j, stages);
+    if (!own) return stageBadge(stage, interactive);
+    return (
+      <span className="job-ownstage" title={own.label}>
+        <span><StageTag stage={own} />{interactive && <ChevronDown className="h-3 w-3 shrink-0 opacity-70" aria-hidden="true" />}</span>
+        {stage !== 'working' && <small>{stage === 'awaiting' ? tr("เสร็จแล้ว") : tr("ปิดงานแล้ว")}</small>}
+      </span>
+    );
+  };
   const stageBadge = (stage: string, interactive = false) => (
     <span className={`inline-flex items-center gap-0.5 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-medium ${
       stage === 'working'
@@ -643,11 +743,16 @@ export default function JobsTab({
   const accentShadow = (tone: DueTone) =>
     tone === 'overdue' ? 'shadow-[inset_3px_0_0_#E95454]' : tone === 'today' || tone === 'soon' ? 'shadow-[inset_3px_0_0_#F08A4B]' : '';
 
+  // A job due next month is not on this month's list (owner, 2026-12-19, could not find theirs here): said, with the way to it.
+  const outOfPeriodLine = period.kind !== 'all' && outOfPeriod.current > 0 && (
+    <p className="job-outside" data-testid="jobs-outside">{tr("อีก {0} งานอยู่นอกช่วงเวลานี้", outOfPeriod.current)}<button type="button" onClick={() => setPeriod({ kind: 'all' })}>{tr("ดูทั้งหมด")}</button></p>
+  );
+
   const typeLabel = (j: Job) => (j.type && j.type !== 'ยังไม่ระบุ' ? tr(j.type) : '');
 
   const exportItems = [
     { label: tr("รายรับรายเดือน / ทั้งปี (Excel)"), run: () => setIncomeExportOpen(true) },
-    { label: tr("ข้อมูลงานทั้งหมด (CSV)"), run: () => { if (!exportJobsToCSV(jobs)) triggerAlert(tr("ไม่พบข้อมูล"), tr("ยังไม่มีข้อมูลงานสำหรับส่งออก")); } },
+    { label: tr("ข้อมูลงานทั้งหมด (CSV)"), run: () => { if (!exportJobsToCSV(jobs, columns)) triggerAlert(tr("ไม่พบข้อมูล"), tr("ยังไม่มีข้อมูลงานสำหรับส่งออก")); } },
   ];
 
   // Phones: the terracotta summary at the top of งาน (owner, 2026-10-20: layered like the overview).
@@ -699,6 +804,8 @@ export default function JobsTab({
   };
 
   // Phones: the design's job card. Tapping it opens the job; the chevron opens the same actions as the table's ⋯.
+  // A phone has no columns: what is in the person's own is read on the card, and changed in the job.
+  const ownLine = (j: Job) => columns.map(column => [column, fieldWords(j, column)] as const).filter(([, words]) => words).map(([column, words]) => (column.kind === 'check' ? `✓ ${column.label}` : `${column.label} ${words}`)).join(' · ');
   const mobileJobCard = (j: Job) => {
     const info = describeJob(j);
     const owed = info.stage === 'closed' ? 0 : outstanding(j);
@@ -734,16 +841,18 @@ export default function JobsTab({
           <div className="ksm-jobmoney">
             <small>{owed > 0 ? tr("รอรับสุทธิ") : tr("รับแล้ว")}</small>
             <strong>{formatCurrency(owed > 0 ? owed : (j.received || netReceivable(j)))}</strong>
+            {extrasButton(j)}
           </div>
         </div>
+        {ownLine(j) && <p className="ksm-jobown" data-testid="job-own-line">{ownLine(j)}</p>}
         <div className="ksm-jobstatus">
           {/* Tapped, the stage switches right here (owner, 2026-12-01), as the computer's badge does. */}
           <button type="button" className="ksm-stateswitch" onClick={(event) => openActionMenu(event, j, 'stage')}
             aria-label={tr("เปลี่ยน{0}ของงาน {1}", tr("สถานะงาน"), j.name)} aria-haspopup="menu" aria-expanded={actionMenu?.job.id === j.id && actionMenu.kind === 'stage'}>
-            <span className={`ksm-statepill is-${info.stage}`} data-testid="job-stage-pill">
+            {ownStageOf(j, stages) ? <span data-testid="job-stage-pill">{stageShown(j, info.stage, true)}</span> : <span className={`ksm-statepill is-${info.stage}`} data-testid="job-stage-pill">
               {info.stage === 'working' ? tr("กำลังทำ") : info.stage === 'awaiting' ? tr("เสร็จแล้ว") : tr("ปิดงานแล้ว")}
               <ChevronDown size={13} aria-hidden="true" />
-            </span>
+            </span>}
           </button>
           <span className={`ksm-statepill ${paymentTone}`} data-testid="job-payment-pill">{tr(info.payment)}{info.payment === 'รับบางส่วน' && j.received > 0 ? ` ${formatCurrency(j.received)}` : ''}</span>
           {showWht50 && <Wht50Chip job={j} />}
@@ -772,6 +881,8 @@ export default function JobsTab({
             )}
           </div>
         )}
+        {partsButton(j)}
+        {partsUnder(j)}
       </div>
     );
   };
@@ -1007,6 +1118,7 @@ export default function JobsTab({
               <p className="mt-1 text-sm font-medium text-brand-text">
                 {period.kind === 'range' ? tr("ยังไม่มีงานในช่วงเวลานี้") : tr("ยังไม่มีงานในเดือนนี้")}
               </p>
+              {outOfPeriod.current > 0 && <p className="text-xs text-brand-muted">{tr("อีก {0} งานอยู่นอกช่วงเวลานี้", outOfPeriod.current)}</p>}
               <div className="mt-1 flex flex-wrap justify-center gap-2">
                 <button
                   type="button"
@@ -1037,47 +1149,65 @@ export default function JobsTab({
       ) : (
         <>
           {!mobile && (
-          <div className="hidden overflow-clip rounded-[14px] border border-brand-border bg-brand-white sm:block">
-            <table className="w-full table-fixed text-left text-[13px]">
+          <div className={`hidden rounded-[14px] border border-brand-border bg-brand-white sm:block ${columns.length ? 'job-tablebox' : 'overflow-clip'}`}>
+            <table className="w-full table-fixed text-left text-[13px]" style={columns.length ? { '--own': columns.length } as React.CSSProperties : undefined}>
               {/* Sticks while a long list scrolls (desktop shell only; the phone/tablet top bar would cover it). */}
               {/* -top-8 cancels the content panel's lg:pt-8 so the header meets the panel's top edge. */}
               <thead className="lg:sticky lg:-top-8 lg:z-10">
                 <tr className="border-b border-brand-border [&>th]:bg-brand-white [&>th]:shadow-[inset_0_-1px_0_var(--color-brand-border)]">
                   {/* iPads (below xl, owner 2026-11-02: "ช่องสถานะ ... ไม่ควรเป็นงี้"): the same columns as a computer minus the client one,
                       so each status chip has its own column and every row keeps one line. The job name takes the width left over. */}
-                  <th className="px-4 py-2.5 text-xs font-medium text-brand-muted xl:w-[23%]">{tr("งาน / แหล่งรายได้")}</th>
+                  <th className={`px-4 py-2.5 text-xs font-medium text-brand-muted ${columns.length ? 'job-namecell' : 'xl:w-[23%]'}`}>{tr("งาน / แหล่งรายได้")}</th>
                   <th className="hidden px-3 py-2.5 text-xs font-medium text-brand-muted xl:table-cell">{tr("ลูกค้า / ผู้จ่าย")}</th>
                   <th className="w-[136px] px-3 py-2.5 text-xs font-medium text-brand-muted">{tr("กำหนด")}</th>
                   <th className="w-[104px] px-3 py-2.5 text-xs font-medium text-brand-muted">{tr("สถานะงาน")}</th>
                   <th className="w-[108px] px-3 py-2.5 text-xs font-medium text-brand-muted">{tr("การชำระ")}</th>
                   <th className="w-[112px] px-3 py-2.5 text-right text-xs font-medium text-brand-muted">{tr("จำนวนเงิน")}</th>
-                  <th className="w-[48px] px-2 py-2.5 xl:w-[150px]"><span className="sr-only">{tr("การดำเนินการ")}</span></th>
+                  {columnTools && columns.map(column => { const Icon = columnIcon(column); return (
+                    <th key={column.id} data-column={column.id} className={`job-owncell w-[148px] px-3 py-1.5 text-xs font-medium text-brand-muted${isFigure(column) ? ' is-num' : ''}`} {...take.rightClick(column.label, () => [columnRemoval(columnTools, column)])}>
+                      <span className="wb-own-head"><Icon aria-hidden="true" /><span className="wb-own-name"><span title={column.label}>{column.label}</span><ColumnSum column={column} jobs={sortedJobs} /></span><ColumnMenu column={column} tools={columnTools} /></span>
+                    </th>
+                  ); })}
+                  <th className={`w-[48px] px-2 py-1.5 text-right ${columns.length ? '' : 'xl:w-[150px]'}`}><span className="sr-only">{tr("การดำเนินการ")}</span>{columnTools?.onChange && <>
+                    <span className={columns.length ? undefined : 'xl:hidden'}><AddColumn tools={columnTools} icon /></span>
+                    {!columns.length && <span className="hidden xl:inline"><AddColumn tools={columnTools} /></span>}
+                  </>}</th>
                 </tr>
               </thead>
               <tbody>
                 {sortedJobs.map((j) => {
                   const info = describeJob(j);
+                  const under = partsUnder(j);
                   return (
+                    <React.Fragment key={j.id}>
                     <tr
-                      key={j.id}
                       data-job-id={j.id}
                       onClick={() => setEditingJob(j)}
                       className={`cursor-pointer border-b border-brand-border last:border-b-0 transition-colors hover:bg-brand-faint/60 ${
                         highlightedJobId === j.id ? 'job-spotlight' : ''
                       }`}
                     >
-                      <td className={`px-4 py-3 ${accentShadow(info.dueTone)}`}>
+                      <td className={`px-4 py-3 ${columns.length ? 'job-namecell' : ''} ${accentShadow(info.dueTone)}`}>
                         <p className="truncate font-medium text-brand-text">{j.name}</p>
-                        <p className="mt-0.5 truncate text-[11px] text-brand-muted">
-                          <span className="xl:hidden">{j.client || '—'}{typeLabel(j) ? ' · ' : ''}</span>
-                          {typeLabel(j)}
-                        </p>
+                        <div className="mt-0.5 flex items-center gap-2">
+                          {partsButton(j)}
+                          <p className="min-w-0 truncate text-[11px] leading-[1.5] text-brand-muted">
+                            <span className="xl:hidden">{j.client || '—'}{typeLabel(j) ? ' · ' : ''}</span>
+                            {typeLabel(j)}
+                          </p>
+                        </div>
                       </td>
                       <td className="hidden truncate px-3 py-3 text-brand-muted xl:table-cell">{j.client || '—'}</td>
                       <td className={`truncate whitespace-nowrap px-3 py-3 ${dueClass(info.dueTone)}`} title={info.dueText}>{info.dueText}</td>
-                      <td className="px-3 py-3">{badgeMenu(j, 'stage', i => stageBadge(info.stage, i), tr("สถานะงาน"))}</td>
+                      <td className="px-3 py-3">{badgeMenu(j, 'stage', i => stageShown(j, info.stage, i), tr("สถานะงาน"))}</td>
                       <td className="px-3 py-3"><div className="flex flex-col items-start gap-1">{badgeMenu(j, 'payment', i => paymentBadge(info.payment, i), tr("การชำระ"))}{info.payment === 'รับบางส่วน' && j.received > 0 && <span className="whitespace-nowrap text-[11px] tabular-nums text-brand-muted" data-testid="job-partial-received">{tr("รับแล้ว {0}", formatCurrency(j.received))}</span>}{showWht50 && <Wht50Chip job={j} />}</div></td>
-                      <td className="whitespace-nowrap px-3 py-3 text-right font-mono font-semibold text-brand-text">{amountCell(j)}</td>
+                      <td className="whitespace-nowrap px-3 py-3 text-right font-mono font-semibold text-brand-text">{amountCell(j)}{extrasButton(j)}</td>
+                      {columnTools && columns.map(column => (
+                        <td key={column.id} data-cell={column.id} className={`job-owncell wb-own px-1.5 py-2${isFigure(column) ? ' is-num' : ''}`} onClick={event => event.stopPropagation()}
+                          {...take.rightClick(`${column.label} · ${j.name}`, () => [fieldRemoval(j, column, (patch, said) => work.saveCell(j, patch, said, true))])}>
+                          <ColumnField cell job={j} column={column} tools={columnTools} apply={patch => work.saveCell(j, patch)} />
+                        </td>
+                      ))}
                       <td className="px-2 py-3 text-right">
                         <div className="flex items-center justify-end gap-1">
                           {/* Owner, 2026-10-28: no receive button on computers or iPads; the การชำระ column and the
@@ -1095,6 +1225,8 @@ export default function JobsTab({
                         </div>
                       </td>
                     </tr>
+                    {under && <tr className="job-partsrow"><td colSpan={7 + columns.length}>{under}</td></tr>}
+                    </React.Fragment>
                   );
                 })}
               </tbody>
@@ -1122,11 +1254,11 @@ export default function JobsTab({
                       <p className="truncate text-sm font-medium text-brand-text">{j.name}</p>
                       <p className="mt-0.5 truncate text-xs text-brand-muted">{j.client || '—'}{typeLabel(j) ? ` · ${typeLabel(j)}` : ''}</p>
                     </div>
-                    <div className="shrink-0 text-right font-mono text-sm font-semibold text-brand-text">{amountCell(j)}</div>
+                    <div className="shrink-0 text-right font-mono text-sm font-semibold text-brand-text">{amountCell(j)}{extrasButton(j)}</div>
                   </div>
                   <div className="mt-2 flex items-center justify-between gap-2">
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                      {badgeMenu(j, 'stage', i => stageBadge(info.stage, i), tr("สถานะงาน"))}
+                      {badgeMenu(j, 'stage', i => stageShown(j, info.stage, i), tr("สถานะงาน"))}
                       {badgeMenu(j, 'payment', i => paymentBadge(info.payment, i, j.received), tr("การชำระ"))}
                       {showWht50 && <Wht50Chip job={j} />}
                       <span className={`text-[11px] ${dueClass(info.dueTone)}`}>{info.dueText}</span>
@@ -1147,6 +1279,7 @@ export default function JobsTab({
             })}
           </div>
           )}
+          {outOfPeriodLine}
         </>
       )}
       </div>
@@ -1237,7 +1370,7 @@ export default function JobsTab({
                   }] : []),
                   {
                     title: tr("สถานะงาน"),
-                    options: STAGE_FILTERS.map(option => ({ key: option.key, label: tr(option.label), active: draftFilters.stages.includes(option.key), toggle: () => toggleDraft('stages', option.key) })),
+                    options: [...STAGE_FILTERS.map(option => ({ key: option.key as string, label: tr(option.label) })), ...stages.map(stage => ({ key: stage.id, label: stage.label }))].map(option => ({ ...option, active: draftFilters.stages.includes(option.key), toggle: () => toggleDraft('stages', option.key) })),
                   },
                   {
                     title: tr("การชำระ"),
@@ -1318,7 +1451,7 @@ export default function JobsTab({
           ref={actionMenuRef}
           role="menu"
           aria-label={actionMenu.kind === 'stage' ? tr("เปลี่ยนสถานะงาน {0}", actionMenu.job.name) : actionMenu.kind === 'payment' ? tr("บันทึกการชำระ {0}", actionMenu.job.name) : tr("ตัวเลือกของงาน {0}", actionMenu.job.name)}
-          className={mobile ? 'ksm ksm-actionsheet' : `lg-glass is-menu fixed z-[150] ${actionMenu.kind === 'actions' ? 'w-56' : 'w-[200px]'} rounded-[20px] p-1.5`}
+          className={mobile ? 'ksm ksm-actionsheet' : `lg-glass is-menu fixed z-[150] ${actionMenu.kind === 'actions' ? 'w-56' : actionMenu.kind === 'stage' ? 'w-[244px]' : 'w-[200px]'} rounded-[20px] p-1.5`}
           style={mobile ? undefined : { top: actionMenu.top, left: actionMenu.left, transform: actionMenu.up ? 'translateY(-100%)' : undefined }}
         >
           {mobile && (
@@ -1345,6 +1478,7 @@ export default function JobsTab({
               {action.current && <Check className="h-4 w-4 shrink-0 text-[#E65F2B]" aria-hidden="true" />}
             </button>
           ))}
+          {actionMenu.kind === 'stage' && onChangeStages && ownStageItems(actionMenu.job)}
         </div>
         </>,
         document.body
@@ -1427,6 +1561,19 @@ export default function JobsTab({
         }}
       />
 
+      {work.dialogs}
+      {take.menu}
+      {/* A piece pressed under its job: the same page as in ตารางงาน. */}
+      {mobile ? (
+        <JobPeekSheet job={openedJob} editing={work.jobEditing} parts={work.partsTools} openPart={opened?.part ?? null} onClose={closeOpened}
+          work={{ stages, names: work.names, onStage: work.onStageHere, onAddStage: work.onAddStageHere, onSaveNote: work.saveNote }}
+          onEdit={j => { closeOpened(); setEditingJob(j); }} onDelete={j => { closeOpened(); onDeleteJob(j.id); }} />
+      ) : (
+        <CalendarJobPeek job={openedJob} stages={stages} names={work.names} onStage={work.onStageHere} onAddStage={work.onAddStageHere} stageEditing={stageEditing} editing={work.jobEditing} parts={work.partsTools} openPart={opened?.part ?? null} onClose={closeOpened} onSaveNote={work.saveNote}
+          onEdit={j => { closeOpened(); setEditingJob(j); }} onDelete={j => { closeOpened(); onDeleteJob(j.id); }} />
+      )}
+      {onChangeStages && <StageManager open={managing} stages={stages} names={work.names} order={settings.stageOrder} jobs={jobs} onClose={() => setManaging(false)} onSave={(next, order) => { setManaging(false); onChangeStages(next, false, order); }} />}
+
       {/* The bar waits while a menu is open: on phones it covered the menu's last choice (2026-12-01). */}
       {!actionMenu && undoBar}
 
@@ -1441,6 +1588,8 @@ export default function JobsTab({
         onClose={closeJobForm}
         onAdd={job => { const id = onAddJob(job); if (id) spotlightSaved(id); }}
         onEdit={(id, updated) => { onEditJob(id, updated); spotlightSaved(id); }}
+        onExtras={id => { const j = jobs.find(item => item.id === id); if (j) work.openExtras(j); }}
+        columns={columnTools}
         reminderAccess={reminderAccess}
         presetPostDate={editingJob ? null : addJobDate}
       />

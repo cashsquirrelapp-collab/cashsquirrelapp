@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlignLeft, Loader2, Paperclip, Plus } from 'lucide-react';
+import { AlignLeft, Check, Loader2, Paperclip, Plus } from 'lucide-react';
 import type { Job } from '../../../../shared/types';
 import { spaceLabel } from '../../../../shared/plans';
 import { VAULT_ACCEPT, VAULT_MAX_BYTES, type VaultFile } from '../../../../shared/vault';
@@ -15,8 +15,11 @@ import './board.css';
 // กูอยากให้มันเป็นแบบยืดได้"): the brief, an open white page to write on that grows with its words (same day: "ไว้หน้าโล่งๆขาวๆไว้ ...
 // เว้นไว้ให้คนพิมพ์ ... เอาลิงก์อะไรมาใส่ ... สามารถมาคลิกดูได้ตรงนั้นเลย"), each link opened by a press where it is written, and the
 // files kept with the job, whether attached here or sent in LINE. The same on computers and phones.
+// What is typed is kept by itself (owner, 2026-12-19: "ทำไมต้องกดว่าบันทึกบรีฟด้วย ในเมื่อกูพิมพ์ลงไปแล้ว"): once the typing rests, or the box is left.
 
 const BRIEF_MAX = 10000;
+/** How long the typing rests before it is kept. */
+const BRIEF_REST = 1000;
 
 /** A text box as tall as its words; its least height is the stylesheet's. */
 export function GrowingText({ value, onChange, className = '', ...rest }: { value: string; onChange: (value: string) => void }
@@ -55,46 +58,65 @@ export function JobWorkArea({ job, onSaveNote, flush, phone = false, noteMax = B
 }) {
   const saved = job.note ?? '';
   const [note, setNote] = React.useState(saved);
-  const dirty = note !== saved;
-  // What was typed is never lost: another job opened, or the page closed, keeps it (บันทึกบรีฟ is still there to press).
-  const latest = React.useRef({ job, note, saved, onSaveNote });
-  latest.current = { job, note, saved, onSaveNote };
-  const before = React.useRef(saved);
+  const latest = React.useRef({ job, note, onSaveNote });
+  latest.current = { job, note, onSaveNote };
+  const before = React.useRef(saved), sent = React.useRef(saved);
   React.useEffect(() => {
     // Saved elsewhere while nothing was being typed here: show it.
     if (latest.current.note === before.current) setNote(saved);
-    before.current = saved;
+    before.current = sent.current = saved;
   }, [saved]);
-  const kept = React.useRef<string | null>(null);
+  // The words as they were when this round of typing began, for เลิกทำ; a round ends when the box is left.
+  const round = React.useRef<string | null>(null);
+  const [undo, setUndo] = React.useState<string | null>(null);
   const keep = React.useCallback(() => {
-    const { job: last, note: typed, saved: was, onSaveNote: save } = latest.current;
-    if (typed === was || kept.current === typed) return;
-    kept.current = typed;
+    const { job: last, note: typed, onSaveNote: save } = latest.current;
+    if (typed === sent.current) return;
+    sent.current = typed;
+    setUndo(round.current);
     save(last, typed);
   }, []);
+  const change = (typed: string) => { round.current ??= note; setNote(typed); };
+  React.useEffect(() => {
+    if (note === sent.current) return;
+    const rest = window.setTimeout(keep, BRIEF_REST);
+    return () => window.clearTimeout(rest);
+  }, [note, keep]);
   if (flush) flush.current = keep;
-  React.useEffect(() => keep, [keep]);
+  // Nothing typed is lost: the page closed, another job opened, or the phone's app put away keeps it at once.
+  React.useEffect(() => {
+    const away = () => { if (document.visibilityState === 'hidden') keep(); };
+    document.addEventListener('visibilitychange', away);
+    return () => { document.removeEventListener('visibilitychange', away); keep(); };
+  }, [keep]);
+  const back = () => {
+    if (undo === null) return;
+    latest.current = { ...latest.current, note: undo };
+    setNote(undo);
+    keep();
+    round.current = null;
+    setUndo(null);
+  };
   const parts = React.useMemo(() => briefParts(note), [note]);
   const linked = parts.some(part => part.href);
   const id = React.useId();
   return (
     <div className={`wb-work${phone ? ' is-phone' : ''}`}>
       <section className="wb-briefpart">
-        <label htmlFor={id} className="wb-work-title"><AlignLeft aria-hidden="true" />{tr("บรีฟ / หมายเหตุ")}</label>
+        <div className="wb-brief-head">
+          <label htmlFor={id} className="wb-work-title"><AlignLeft aria-hidden="true" />{tr("บรีฟ / หมายเหตุ")}</label>
+          <p className="wb-saved" role="status" data-testid="brief-saved">
+            {note !== saved ? <span>{tr("กำลังบันทึก…")}</span> : undo !== null && <><Check aria-hidden="true" /><span>{tr("บันทึกแล้ว")}</span><button type="button" onMouseDown={event => event.preventDefault()} onClick={back}>{tr("เลิกทำ")}</button></>}
+          </p>
+        </div>
         <div className={`wb-note${linked ? ' is-linked' : ''}`}>
-          <GrowingText id={id} value={note} onChange={setNote} maxLength={noteMax} data-testid="job-brief"
+          <GrowingText id={id} value={note} onChange={change} onBlur={() => { keep(); round.current = null; }} maxLength={noteMax} data-testid="job-brief"
             placeholder={piece ? tr("จดบรีฟ ลิงก์ดราฟ หรือรายละเอียดของชิ้นนี้") : tr("จดบรีฟจากลูกค้า สิ่งที่ต้องส่ง ลิงก์ไฟล์ หรือรายละเอียดอื่นของงานนี้")} className="wb-brief" />
           {/* The same words over the box, letter for letter, for its links to be pressed; every other press reaches the box. */}
           {linked && <div className="wb-ink" data-testid="job-brief-ink">{parts.map((part, index) => part.href
             ? <a key={index} href={part.href} target="_blank" rel="noopener noreferrer" title={tr("เปิดลิงก์")}>{part.text}</a>
             : <span key={index} aria-hidden="true">{part.text}</span>)}</div>}
         </div>
-        {dirty && (
-          <div className="wb-brief-actions">
-            <button type="button" className="wb-btn" onClick={() => setNote(saved)}>{tr("ยกเลิก")}</button>
-            <button type="button" className="wb-btn is-strong" onClick={() => onSaveNote(job, note)}>{tr("บันทึกบรีฟ")}</button>
-          </div>
-        )}
       </section>
       <JobFiles job={job} piece={piece} />
     </div>

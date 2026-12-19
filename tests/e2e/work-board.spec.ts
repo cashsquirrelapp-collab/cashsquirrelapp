@@ -75,7 +75,8 @@ test('computer: the board shows each job in its stage; dragging moves it with �
  expect(await textOverlapIssues(page)).toEqual([]);
  await page.waitForTimeout(400);
  await shot(page,'job-page-wide');
- await side.getByRole('button',{name:'บันทึกบรีฟ'}).click();
+ // kept as it is typed (owner, 2026-12-19: "ไม่ต้องให้กูกดเสียเวลา")
+ await expect(side.getByTestId('brief-saved')).toContainText('บันทึกแล้ว');
  await expect.poll(()=>lastJob(saved,'j1')?.note).toContain('ข้อ 16');
  // the status in its list: opened beside the field, chosen with one press
  await side.getByRole('button',{name:/^สถานะของ คลิปรีวิวสกินแคร์/}).click();
@@ -287,11 +288,10 @@ for(const [width,height] of [[390,844],[360,740]] as const) test(`phone ${width}
  await shot(page,`phone-job-${width}`);
  const brief=page.getByTestId('job-brief');
  await brief.fill(Array.from({length:24},(_,i)=>`ข้อ ${i+1} รายละเอียดของงานที่ลูกค้าต้องการให้แก้`).join('\n'));
- await expect(page.getByRole('button',{name:'บันทึกบรีฟ'})).toBeInViewport();
- // the save strip closes the sheet: no words of the brief under it
- expect(await page.locator('.wb-brief-actions').evaluate(el=>Math.round(innerHeight-el.getBoundingClientRect().bottom))).toBeLessThanOrEqual(1);
+ // what says it is kept stays in sight while a long brief is typed
+ await expect(page.getByTestId('brief-saved')).toBeInViewport();
  await shot(page,`phone-brief-${width}`);
- await page.getByRole('button',{name:'บันทึกบรีฟ'}).click();
+ await expect(page.getByTestId('brief-saved')).toContainText('บันทึกแล้ว');
  await expect.poll(()=>lastJob(saved,'j1')?.note).toContain('ข้อ 24');
  await page.keyboard.press('Escape');
  await expect(page.getByTestId('job-files')).toHaveCount(0);
@@ -418,7 +418,7 @@ test('computer: a job is a window in the centre that fills the screen at a press
 test('computer: name, client, value, tax, days and the LINE reminder change in place, each with เลิกทำ',async({page})=>{
  const saved=await open(page,1440,900);await calm(page);
  await column(page,'st-d1').getByTestId('board-card').click();
- const side=page.getByTestId('calendar-job-peek'),line=side.getByRole('status');
+ const side=page.getByTestId('calendar-job-peek'),line=side.locator('.wb-saved:not([data-testid])');
  const value=side.getByRole('textbox',{name:'มูลค่างาน'});
  await value.fill('12500');await value.press('Enter');
  await expect(line).toContainText('บันทึกมูลค่างานแล้ว');
@@ -520,8 +520,8 @@ test('phone: the same fields change in the job\'s sheet',async({page})=>{
  const value=sheet.getByRole('textbox',{name:'มูลค่างาน'});
  await value.fill('8000');await value.press('Enter');
  await expect.poll(()=>lastJob(saved,'j1')).toMatchObject({value:8000,pending:8000});
- await expect(sheet.getByRole('status')).toContainText('บันทึกมูลค่างานแล้ว');
- await sheet.getByRole('status').scrollIntoViewIfNeeded();
+ await expect(sheet.locator('.wb-saved:not([data-testid])')).toContainText('บันทึกมูลค่างานแล้ว');
+ await sheet.locator('.wb-saved:not([data-testid])').scrollIntoViewIfNeeded();
  await shot(page,'phone-job-edit');
  await sheet.getByLabel('วันที่จะส่งงาน').fill('2026-12-24');
  await expect.poll(()=>lastJob(saved,'j1')).toMatchObject({postDate:'2026-12-24',payDate:'2026-12-31'});
@@ -558,8 +558,7 @@ for(const [device,width,height] of [['computer',1440,900],['phone',390,844]] as 
  });
  expect(fits.width[0]).toBe(fits.width[1]);expect(fits.font[0]).toBe(fits.font[1]);
  expect(Math.round(fits.box/fits.line)).toBe(Math.round(fits.words/fits.line));
- await page1.getByRole('button',{name:'บันทึกบรีฟ'}).click();
- await expect(page1.getByRole('button',{name:'บันทึกบรีฟ'})).toHaveCount(0);await calm(page);
+ await expect(page1.getByTestId('brief-saved')).toContainText('บันทึกแล้ว');await calm(page);
  expect(await textOverlapIssues(page)).toEqual([]);await noSideScroll(page);
  await brief.scrollIntoViewIfNeeded();
  await shot(page,`brief-${device}`);

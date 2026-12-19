@@ -170,3 +170,36 @@ test('เลขา puts money on a job by a condition, adds it to the value by i
   const edit = toolsFor('action').find(tool => tool.name === 'propose_edit_job')!;
   assert.ok('extra_charges' in edit.parameters.properties && !('extra_charges' in withoutBoard(edit).parameters.properties));
 });
+
+// Owner, 2026-12-19: "คลิป 1 ... เกินดราฟที่ 3 แล้ว".
+test('เลขา counts extra drafts on one clip of a lot, keeps the others free, and waits for ยืนยัน', async () => {
+  const { run, saved } = fixture(kept, [job({ parts: [1, 2, 3].map(n => ({ id: `p-${n}`, name: `คลิป ${n}` })) })]);
+  const charge = (extra_charges: unknown[]) => run('propose_edit_job', { job_id: 'job-1', extra_charges });
+  const asked = await charge([{ name: 'ดราฟ', price: 300, included: 3, piece: 'คลิป 1', times: 5 }]);
+  const record = saved.at(-1)!.record as unknown as Job;
+  assert.deepEqual([record.value, record.extras!.length, record.extras![0].each], [50600, 1, { 'p-1': 5 }]);
+  assert.equal(asked.card?.kind === 'confirm' && asked.card.board, undefined, 'money waits for the person');
+  assert.ok(saved.at(-1)!.changes.some(row => row.label === 'คิดเงินเพิ่ม' && row.value === 'คลิป 1: ดราฟ ครั้งละ ฿300 หลังครบ 3 ครั้ง · ทำแล้ว 5 ครั้ง = +฿600'), JSON.stringify(saved.at(-1)!.changes));
+  // The condition alone, for every clip: nothing is counted yet.
+  await charge([{ name: 'ดราฟ', price: 300, included: 3, piece: 'all' }]);
+  assert.deepEqual([(saved.at(-1)!.record as unknown as Job).value, (saved.at(-1)!.record as unknown as Job).extras![0].each], [50000, {}]);
+  // An amount alone is added once to the clip named.
+  await charge([{ name: 'ค่าเดินทาง', price: 500, piece: 'คลิป 2' }]);
+  assert.deepEqual((saved.at(-1)!.record as unknown as Job).extras![0].each, { 'p-2': 1 });
+  assert.match(String(result(await charge([{ name: 'ดราฟ', price: 300, piece: 'คลิป 9' }])).error), /ไม่พบงานย่อย/);
+  assert.match(String(result(await charge([{ name: 'ดราฟ', piece: 'คลิป 1', times: 5 }])).error), /ราคาต่อครั้ง/, 'no price known: it has to be asked');
+});
+
+test('เลขา adds one more on the saved count without being told the price again, and a clip deleted takes its money', async () => {
+  const parts = [1, 2].map(n => ({ id: `p-${n}`, name: `คลิป ${n}` }));
+  const { run, saved } = fixture(kept, [job({ value: 50600, pending: 50600, parts, extras: [{ id: 'ex-aaaa', name: 'ดราฟ', price: 300, free: 3, count: 5, each: { 'p-1': 5 } }] })]);
+  const last = () => saved.at(-1)!.record as unknown as Job;
+  await run('propose_edit_job', { job_id: 'job-1', extra_charges: [{ name: 'ดราฟ', piece: 'คลิป 1', more_times: 1 }] });
+  assert.deepEqual([last().value, last().extras![0].each], [50900, { 'p-1': 6 }]);
+  await run('propose_edit_job', { job_id: 'job-1', extra_charges: [{ name: 'ดราฟ', piece: '1-2', times: 4 }] });
+  assert.deepEqual([last().value, last().extras![0].each], [50600, { 'p-1': 4, 'p-2': 4 }]);
+  await run('propose_edit_job', { job_id: 'job-1', extra_charges: [{ name: 'ดราฟ', price: 0, piece: 'คลิป 1' }] });
+  assert.deepEqual([last().value, last().extras![0].each], [50000, {}]);
+  await run('propose_edit_job', { job_id: 'job-1', piece_changes: [{ piece: 'คลิป 1', remove: true }] });
+  assert.deepEqual([last().value, last().parts!.length], [50000, 1]);
+});

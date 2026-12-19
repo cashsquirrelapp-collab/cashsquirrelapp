@@ -2,7 +2,7 @@ import React from 'react';
 import { extrasTotal } from '../../../../shared/jobExtras';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { CalendarDays, ChevronDown, ChevronRight, X } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronRight, CirclePlus, X } from 'lucide-react';
 import { Job, JobInstallment, StatusOption } from '../../../../shared/types';
 import { calculatePayDate, formatCurrency, safeFormatThaiDate, DEFAULT_JOB_TYPES } from '../../utils';
 import NumberInput from '../../components/ui/NumberInput';
@@ -17,6 +17,8 @@ import { appointmentsOf, remindersInMonth } from '../../../../shared/appointment
 import JobReminderField, { reminderError, type ReminderAccess } from './JobReminderField';
 
 import { SheetRowLine } from '../labs/SheetSource';
+import { withField, type FieldValue } from '../../../../shared/jobColumns';
+import { ColumnRows, type ColumnTools } from '../calendar/JobColumns';
 import { tr, T } from '../../i18n/tr';
 type Payment = 'unpaid' | 'paid' | 'partial' | 'installment';
 type FieldKey = 'name' | 'value' | 'postDate' | 'received' | 'installments' | 'type' | 'wht' | 'remind';
@@ -80,6 +82,10 @@ interface JobFormDrawerProps {
   /** Relabels every job of one type (type manager rename). */
   onRenameJobType: (from: string, to: string) => void;
   onClose: () => void;
+  /** Opens คิดเงินเพิ่ม of the job, once what was typed here is kept. */
+  onExtras?: (id: string) => void;
+  /** The columns the person made for their own trade, filled in here too: a phone has no table. */
+  columns?: ColumnTools;
   onAdd: (job: Omit<Job, 'id'>) => void;
   onEdit: (id: string, updated: Partial<Job>) => void;
   /** เตือนใน LINE (JobReminderField): the plan and the LINE link; absent (a guest, a shared group), not offered. */
@@ -88,7 +94,7 @@ interface JobFormDrawerProps {
   presetPostDate?: string | null;
 }
 
-export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTypes, jobs, onRenameJobType, onClose, onAdd, onEdit, reminderAccess, presetPostDate }: JobFormDrawerProps) {
+export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTypes, jobs, onRenameJobType, onClose, onExtras, columns, onAdd, onEdit, reminderAccess, presetPostDate }: JobFormDrawerProps) {
   const isEdit = Boolean(job);
   const [name, setName] = React.useState('');
   const [client, setClient] = React.useState('');
@@ -116,6 +122,8 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
   const [type, setType] = React.useState('ยังไม่ระบุ');
   const [customType, setCustomType] = React.useState('');
   const [note, setNote] = React.useState('');
+  // What was typed in the person's own columns, by column: only these are saved over the job.
+  const [ownTyped, setOwnTyped] = React.useState<Record<string, FieldValue | null>>({});
   // เตือนใน LINE: written only when changed, so a job saved for something else keeps the reminder it had.
   const [remindDate, setRemindDate] = React.useState('');
   const [remindTime, setRemindTime] = React.useState('');
@@ -165,6 +173,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
     setType(job?.type || 'ยังไม่ระบุ');
     setCustomType('');
     setNote(job?.note ?? '');
+    setOwnTyped({});
     const savedDate = typeof job?.remindAt === 'string' && /^\d{4}-\d{2}-\d{2}/.test(job.remindAt) ? job.remindAt.slice(0, 10) : '';
     const savedTime = savedDate && typeof job?.remindTime === 'string' ? job.remindTime : '';
     const savedKind: ReminderKind | '' = savedTime && job?.remindKind ? reminderKindOf(job) : '';
@@ -235,10 +244,35 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
     return () => { viewport.removeEventListener('resize', fit); viewport.removeEventListener('scroll', fit); };
   }, [open, mobile]);
 
+  const ownFields = Object.entries(ownTyped).reduce((fields, [id, typed]) => withField({ fields }, id, typed), job?.fields ?? {});
+  const ownSection = columns && (columns.columns.length > 0 || columns.onChange) ? (
+    <div className="job-ownfields" data-testid="job-own-fields">
+      {columns.columns.length > 0 && <p>{tr("คอลัมน์ของคุณ")}</p>}
+      <ColumnRows tools={columns} phone={mobile} job={{ ...(job ?? {} as Job), id: job?.id ?? 'new', name: name || tr("งานใหม่"), fields: ownFields }}
+        apply={patch => { touched.current = true; const next = patch.fields ?? {}; setOwnTyped(now => ({ ...now, ...Object.fromEntries(columns.columns.filter(column => next[column.id] !== ownFields[column.id]).map(column => [column.id, next[column.id] ?? null])) })); }} />
+    </div>
+  ) : null;
   const gross = Math.max(0, parseFloat(value) || 0);
   // คิดเงินเพิ่ม is typed on the job's page in ตารางงาน; here the value is the whole of it.
   const extra = extrasTotal(job);
-  const extraText = extra > 0 ? <p className="mt-1 text-xs leading-5 text-brand-muted">{tr("รวมยอดคิดเพิ่ม {0} ไว้แล้ว", formatCurrency(extra))}</p> : null;
+  // Where the price is typed is where a person looks for charging more (owner, 2026-12-19: "เอาไปไว้ตรงไหนได้บ้าง"). Its money is kept on the job
+  // at once, so what was changed in this form is saved first.
+  const touched = React.useRef(false), toExtras = React.useRef(false);
+  React.useEffect(() => { touched.current = false; toExtras.current = false; }, [open, job?.id]);
+  const openExtras = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    if (!job) return;
+    if (!touched.current) { onClose(); onExtras?.(job.id); return; }
+    toExtras.current = true;
+    event.currentTarget.form?.requestSubmit();
+  };
+  const touch = { onChangeCapture: () => { touched.current = true; }, onClickCapture: (event: React.MouseEvent) => { if (!(event.target as Element).closest('.job-extras-open')) touched.current ||= Boolean((event.target as Element).closest('button, label, [role="radio"]')); } };
+  const extraText = (extra > 0 || (job && onExtras)) ? (
+    <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs leading-5 text-brand-muted">
+      {extra > 0 && <p>{tr("รวมยอดคิดเพิ่ม {0} ไว้แล้ว", formatCurrency(extra))}</p>}
+      {job && onExtras && <button type="button" onClick={openExtras} className="job-extras-open -mx-1 inline-flex min-h-8 items-center gap-1 rounded-lg px-1 text-[13px] font-medium text-[#C24A16] hover:underline pointer-coarse:min-h-11 dark:text-orange-300 cursor-pointer"><CirclePlus className="h-4 w-4" aria-hidden="true" />{tr("คิดเงินเพิ่ม")}</button>}
+    </div>
+  ) : null;
   const customRate = whtCustom === null ? null : whtCustom.trim() === '' ? NaN : Number(whtCustom);
   const customRateValid = customRate !== null && isValidWhtRate(customRate);
   // The rate that is saved and calculated with; an invalid custom entry counts as 0 until fixed.
@@ -297,6 +331,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
     setErrors(next);
     const firstInvalid = (['name', 'value', 'postDate', 'received', 'installments', 'type', 'wht', 'remind'] as FieldKey[]).find(key => next[key]);
     if (firstInvalid) {
+      toExtras.current = false;
       if (firstInvalid === 'wht') setAdvancedOpen(true);
       const tab = FIELD_TAB[firstInvalid];
       if (tab) { setMoreOpen(true); setExtraTab(tab); }
@@ -353,6 +388,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
       whtAmount,
       excludeHolidays: savedExcludeHolidays,
       installments: normalizedInstallments,
+      ...(Object.keys(ownTyped).length ? { fields: ownFields } : {}),
       ...(reminderAccess && remindChanged ? (() => {
         const timed = Boolean(remindDate && remindTime);
         return { remindAt: remindDate || null, remindTime: timed ? remindTime : null, remindKind: timed ? shownKind : null,
@@ -370,6 +406,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
         : receivedFinal > 0 ? {} : { depositDate: null, depositAmount: 0 };
       const stagePatch = (job.isPosted !== false) !== isPosted ? { stageByHand: true } : {};
       onEdit(job.id, { ...paymentStatusPatch, ...depositPatch, ...stagePatch, ...fields });
+      if (toExtras.current) onExtras?.(job.id);
     } else {
       onAdd({
         ...fields,
@@ -780,7 +817,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
       role="dialog"
       aria-modal="true"
       aria-labelledby="job-form-title"
-      onSubmit={submit}
+      {...touch} onSubmit={submit}
       noValidate
       initial={{ opacity: 0, y: 22 }}
       animate={{ opacity: 1, y: 0 }}
@@ -855,6 +892,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
         </details>
         {/* ตั้งเตือนใน LINE: its own block, out of the tabs (owner, 2026-12-11: "ทำช่องตั้งเวลาต่างหาก"). */}
         {reminderBlock && <div className="ksm-jobremind">{reminderBlock}</div>}
+        {ownSection}
         {effectiveWhtRate > 0 && gross > 0 && (
           <div className="ksm-net-review"><span>{tr("หลังหัก ณ ที่จ่าย {0}%", effectiveWhtRate)}</span><b>{formatMoney(net)}</b></div>
         )}
@@ -888,7 +926,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
             role="dialog"
             aria-modal="true"
             aria-labelledby="job-form-title"
-            onSubmit={submit}
+            {...touch} onSubmit={submit}
             noValidate
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
@@ -969,6 +1007,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
 
               {/* B2. ตั้งเตือนใน LINE, its own section (owner, 2026-12-11: "ทำช่องตั้งเวลาต่างหาก") */}
               {reminderBlock && <>{reminderBlock}<div className="border-t border-brand-border" /></>}
+              {ownSection && <>{ownSection}<div className="border-t border-brand-border" /></>}
 
               {/* C. การรับเงิน */}
               {paymentSection}

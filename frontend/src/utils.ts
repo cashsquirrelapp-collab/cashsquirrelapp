@@ -1,4 +1,5 @@
 import { Job, FixedExpenseItem } from '../../shared/types';
+import { fieldOf, type JobColumn } from '../../shared/jobColumns';
 import { currentLanguage } from './i18n/currentLanguage.js';
 import { tr, trc } from './i18n/tr';
 import { getOutstandingAmount } from '../../shared/installmentPayments';
@@ -189,9 +190,9 @@ export const csvCell = (value: unknown): string => {
 
 // Download all jobs as a CSV file (UTF-8 BOM so Excel/Google Sheets read Thai text correctly).
 // Returns false if there was nothing to export.
-export const exportJobsToCSV = (jobs: Job[]): boolean => {
+export const exportJobsToCSV = (jobs: Job[], own: readonly JobColumn[] = []): boolean => {
   if (!jobs || jobs.length === 0) return false;
-  const csvContent = jobsCsvText(jobs);
+  const csvContent = jobsCsvText(jobs, own);
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -207,8 +208,8 @@ export const exportJobsToCSV = (jobs: Job[]): boolean => {
   return true;
 };
 
-/** The jobs CSV as text: one row per job, or per installment for jobs paid in parts. */
-export const jobsCsvText = (jobs: Job[]): string => {
+/** The jobs CSV as text: one row per job, or per installment for jobs paid in parts. `own` adds the person's own columns (shared/jobColumns.ts). */
+export const jobsCsvText = (jobs: Job[], own: readonly JobColumn[] = []): string => {
   const headers = [
     tr("ชื่อโปรเจกต์"),
     tr("ประเภทงาน"),
@@ -226,10 +227,16 @@ export const jobsCsvText = (jobs: Job[]): string => {
     tr("งวดชำระ"),
     tr("สถานะงวด"),
     tr("วันรับเงินจริง"),
-    tr("หมายเหตุ")
+    tr("หมายเหตุ"),
+    ...own.map(column => csvCell(column.label))
   ];
 
   const escapeCSV = csvCell;
+  const ownCell = (j: Job, column: JobColumn) => {
+    const value = fieldOf(j, column);
+    if (typeof value === 'number') return value;
+    return escapeCSV(value === true ? tr("ใช่") : column.kind === 'choice' ? column.options?.find(option => option.id === value)?.label ?? '' : value || '');
+  };
 
   const rows = jobs.flatMap(j => {
     let statusText = j.status;
@@ -254,7 +261,8 @@ export const jobsCsvText = (jobs: Job[]): string => {
       escapeCSV(installmentLabel || '-'),
       escapeCSV(installmentStatus || '-'),
       escapeCSV(paidAt || '-'),
-      escapeCSV(j.note || '')
+      escapeCSV(j.note || ''),
+      ...own.map(column => ownCell(j, column))
     ];
     // "วันรับเงินจริง" is when money actually came in: the pay date of a paid job, the deposit date of
     // a part-paid one, nothing for an unpaid one (it used to repeat the due date, which read as paid).

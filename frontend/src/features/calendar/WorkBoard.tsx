@@ -15,6 +15,7 @@ import { StageEditButton, StageField, type StageEditing } from './StageMenu';
 import { StageCharge, StageTag, stageWords } from './StageTag';
 import { useFill } from './useFill';
 import { useSlide } from './useSlide';
+import { AddColumn, ColumnField, ColumnMenu, ColumnSum, columnIcon, columnRemoval, fieldRemoval, isFigure, type ColumnTools } from './JobColumns';
 import { buildBoard, daysToDeliver, endsOf, paymentOf, tableFilters, tableRows, type BoardColumn, type TableSort } from './boardData';
 import { stageRemoval, useRemoval, type Removal } from './RemoveMenu';
 import { tr, trc } from '../../i18n/tr';
@@ -64,6 +65,8 @@ interface CommonProps {
   removal?: (job: Job) => Removal | undefined;
   /** A job changed where it is seen; `words` when it is worth saying, with เลิกทำ for `undo`. */
   onSave?: (job: Job, patch: Partial<Job>, words?: string, undo?: boolean) => void;
+  /** คิดเงินเพิ่ม of a job, from its money menu. */
+  onExtras?: (job: Job) => void;
 }
 
 /** เลขา sets the board up for the person's own work (owner, 2026-12-19: "เผื่อคนใช้ไม่เป็น"), offered while it has no status. */
@@ -115,7 +118,7 @@ function ColumnName({ column, onRename }: { column: BoardColumn; onRename?: (typ
   );
 }
 
-export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, onOpen, onMove, onAddStage, onManage, editing, onRenameGroup, onOrder, onAdd, onCreate, onAsk, onSeeSent, removal, onSave, phone = false, pieces = false, cover }: CommonProps & {
+export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, onOpen, onMove, onAddStage, onManage, editing, onRenameGroup, onOrder, onAdd, onCreate, onAsk, onSeeSent, removal, onSave, onExtras, phone = false, pieces = false, cover }: CommonProps & {
   /** Where the columns stand (settings.stageOrder), and the ids on screen in a new order. */
   order?: readonly string[];
   onOrder?: (ids: string[]) => void;
@@ -222,7 +225,7 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
             {phone
               ? <button type="button" className="wb-field is-chip" onClick={() => setPicking(job)} aria-label={tr("ย้ายสถานะของ {0}", job.name)}>{column.id === NO_STAGE ? <span className="wb-field-empty"><Plus aria-hidden="true" />{tr("ใส่สถานะ")}</span> : <StageTag stage={column} />}<ChevronDown aria-hidden="true" /></button>
               : <StageField chip stages={stages} current={ownStageOf(job, stages)} ends={ends(job)} group={column.id} editing={editing} label={tr("สถานะของ {0}", job.name)} onPick={stageId => onMove(job.id, stageId)} onAdd={onAddStage && (label => onAddStage(label, job.id))} />}
-            {money && <PaymentCell chip phone={phone} job={job} onSave={(patch, said, undo) => money(job, patch, said, undo)} onOpen={() => onOpen(job)}><PaymentWords job={job} day={column.id === PAID_STAGE} /></PaymentCell>}
+            {money && <PaymentCell chip phone={phone} job={job} onSave={(patch, said, undo) => money(job, patch, said, undo)} onOpen={() => onOpen(job)} onExtras={onExtras && (() => onExtras(job))}><PaymentWords job={job} day={column.id === PAID_STAGE} /></PaymentCell>}
           </div>
         )}
       </li>
@@ -299,9 +302,12 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
   );
 }
 
-type Column = 'name' | 'stage' | 'post' | 'client' | 'value' | 'payment';
 
-export function WorkTable({ jobs, stages, names: groupNames, fileCounts, onOpen, onMove, onAddStage, onManage, editing, onCreate, onAsk, onNewStage, onSetDate, onSave, removal }: CommonProps & {
+const blanks = (count: number) => Array.from({ length: count }, (_, index) => <td key={index} />);
+
+export function WorkTable({ jobs, stages, names: groupNames, fileCounts, onOpen, onMove, onAddStage, onManage, editing, onCreate, onAsk, onNewStage, onSetDate, onSave, onExtras, removal, columns: ownTools }: CommonProps & {
+  /** The person's own columns, after the usual ones. */
+  columns?: ColumnTools;
   /** A status typed for a job not saved yet: its id. */
   onNewStage?: (label: string) => string | null;
   /** A delivery day chosen in the cell. */
@@ -314,7 +320,8 @@ export function WorkTable({ jobs, stages, names: groupNames, fileCounts, onOpen,
   const filters = React.useMemo(() => tableFilters(jobs, stages, groupNames), [jobs, stages, groupNames]);
   // The chosen group may empty while it is on screen (its last job moved on): back to the work in progress.
   const chosen = filters.some(item => item.id === filter) ? filter : 'open';
-  const rows = React.useMemo(() => tableRows(jobs, stages, { filter: chosen, query, sort }), [jobs, stages, chosen, query, sort]);
+  const own = ownTools?.columns ?? [], more = own.length + (ownTools?.onChange ? 1 : 0);
+  const rows = React.useMemo(() => tableRows(jobs, stages, { filter: chosen, query, sort, columns: ownTools?.columns }), [jobs, stages, chosen, query, sort, ownTools?.columns]);
   const box = React.useRef<HTMLDivElement>(null);
   useFill(box, true, 24);
   const [typing, setTyping] = React.useState(false);
@@ -325,18 +332,19 @@ export function WorkTable({ jobs, stages, names: groupNames, fileCounts, onOpen,
   const take = useRemoval();
   // Whichever cell is pressed: what is in that cell, then the job.
   const taken = (job: Job, on: Element): (Removal | false | null | undefined)[] => {
-    const cell = on.closest('td')?.dataset.cell, noDay = cell === 'post' && job.postDate ? deliveryEdit(job, '') : null;
+    const cell = on.closest('td')?.dataset.cell, noDay = cell === 'post' && job.postDate ? deliveryEdit(job, '') : null, column = own.find(item => item.id === cell);
     return [
       cell === 'stage' && onMove && ownStageOf(job, stages) && { label: tr("ล้างสถานะ"), clears: true, run: () => onMove(job.id, NO_STAGE) },
       noDay && onSave && { label: tr("เอาวันออก"), clears: true, run: () => onSave(job, noDay, tr("เอาวันส่งงานออกแล้ว"), true) },
       cell === 'client' && Boolean(job.client) && onSave && { label: tr("ล้างชื่อลูกค้า"), clears: true, run: () => onSave(job, { client: '' }, tr("ล้างชื่อลูกค้าแล้ว"), true) },
+      column && onSave && fieldRemoval(job, column, (patch, said) => onSave(job, patch, said, true)),
       removal?.(job),
     ];
   };
   const words: Record<string, string> = { open: tr("ยังไม่ส่ง"), delivered: tr("ส่งแล้ว"), all: tr("ทั้งหมด") };
   // One press sorts up, the next down, the third puts the rows back as they were.
-  const turn = (by: Column) => setSort(now => (now?.by !== by ? { by, down: false } : now.down ? null : { by, down: true }));
-  const head = (by: Column, Icon: typeof User, label: string, className = '') => (
+  const turn = (by: string) => setSort(now => (now?.by !== by ? { by, down: false } : now.down ? null : { by, down: true }));
+  const head = (by: string, Icon: React.ComponentType<{ className?: string }>, label: string, className = '') => (
     <th scope="col" className={className} aria-sort={sort?.by === by ? (sort.down ? 'descending' : 'ascending') : 'none'}>
       <button type="button" onClick={() => turn(by)} title={tr("กดเพื่อเรียง")}><Icon aria-hidden="true" /><span>{label}</span>{sort?.by === by && (sort.down ? <ArrowDown className="wb-sorted" aria-hidden="true" /> : <ArrowUp className="wb-sorted" aria-hidden="true" />)}</button>
     </th>
@@ -363,10 +371,16 @@ export function WorkTable({ jobs, stages, names: groupNames, fileCounts, onOpen,
       </div>
       {onAsk && stages.length === 0 && jobs.length > 0 && <AskForBoard onAsk={onAsk} />}
       <div ref={box} className="wb-tablebox" tabIndex={0} role="group" aria-label={tr("ตารางงานทั้งหมด")}>
-        <table>
+        <table className={own.length ? 'has-own' : undefined} style={{ '--own': own.length } as React.CSSProperties}>
           <thead><tr>
             {head('name', Briefcase, tr("ชื่องาน"))}{head('stage', CircleDot, trc("stage", "สถานะ"))}{head('post', CalendarDays, tr("กำหนดส่ง"))}
             {head('client', User, tr("ลูกค้า"))}{head('value', CircleDollarSign, tr("มูลค่างาน"), 'is-num')}{head('payment', Wallet, tr("การรับเงิน"))}
+            {ownTools && own.map(column => { const Icon = columnIcon(column); return (
+              <th key={column.id} scope="col" data-column={column.id} className={`wb-own${isFigure(column) ? ' is-num' : ''}`} aria-sort={sort?.by === column.id ? (sort.down ? 'descending' : 'ascending') : 'none'} {...take.rightClick(column.label, () => [columnRemoval(ownTools, column)])}>
+                <span className="wb-own-head"><button type="button" onClick={() => turn(column.id)} title={column.label}><Icon aria-hidden="true" /><span className="wb-own-name"><span>{column.label}</span><ColumnSum column={column} jobs={rows} /></span>{sort?.by === column.id && (sort.down ? <ArrowDown className="wb-sorted" aria-hidden="true" /> : <ArrowUp className="wb-sorted" aria-hidden="true" />)}</button><ColumnMenu column={column} tools={ownTools} /></span>
+              </th>
+            ); })}
+            {ownTools?.onChange && <th scope="col" className="wb-own-add"><AddColumn tools={ownTools} icon={own.length > 0} /></th>}
           </tr></thead>
           <tbody>
             {rows.map(job => {
@@ -381,20 +395,22 @@ export function WorkTable({ jobs, stages, names: groupNames, fileCounts, onOpen,
                   {onSave ? <>
                     <td className="is-field" data-cell="client"><ClientField cell job={job} apply={patch => onSave(job, patch)} /></td>
                     <td className={`is-num${hasInstallments(job) ? '' : ' is-field'}`} title={hasInstallments(job) ? tr("งานนี้แบ่งงวดไว้ แก้ยอดพร้อมงวดที่ปุ่มแก้ไขงาน") : undefined}>{hasInstallments(job) ? formatCurrency(job.value || 0) : <ValueField cell job={job} apply={patch => onSave(job, patch)} />}</td>
-                    <td className="is-field"><PaymentCell job={job} onSave={(patch, said, undo) => onSave(job, patch, said, undo)} onOpen={() => onOpen(job)}><PaymentWords job={job} /></PaymentCell></td>
+                    <td className="is-field"><PaymentCell job={job} onSave={(patch, said, undo) => onSave(job, patch, said, undo)} onOpen={() => onOpen(job)} onExtras={onExtras && (() => onExtras(job))}><PaymentWords job={job} /></PaymentCell></td>
                   </> : <>
                     <td className="wb-cut">{job.client || <span className="wb-field-none">—</span>}</td>
                     <td className="is-num">{formatCurrency(job.value || 0)}</td>
                     <td><PaymentWords job={job} /></td>
                   </>}
+                  {ownTools && own.map(column => <td key={column.id} className={`is-field wb-own${isFigure(column) ? ' is-num' : ''}`} data-cell={column.id}>{onSave && <ColumnField cell job={job} column={column} tools={ownTools} apply={patch => onSave(job, patch)} />}</td>)}
+                  {ownTools?.onChange && <td />}
                 </tr>
               );
             })}
-            {rows.length === 0 && <tr className="is-message"><td colSpan={6}>{query.trim() ? tr("ไม่พบงานที่ค้นหา") : tr("ไม่มีงานที่กำลังทำ")}</td></tr>}
-            {onCreate && typing && <NewJobRow stage={stages.some(stage => stage.id === chosen) ? chosen : null} stages={stages} editing={editing} onNewStage={onNewStage} onCreate={create} onClose={() => setTyping(false)} />}
-            {onCreate && !typing && !query && <tr className="is-add"><td className="wb-namecell"><button type="button" onClick={add}><Plus aria-hidden="true" />{tr("เพิ่มงาน")}</button></td><td /><td /><td /><td /><td /></tr>}
+            {rows.length === 0 && <tr className="is-message"><td colSpan={6 + more}>{query.trim() ? tr("ไม่พบงานที่ค้นหา") : tr("ไม่มีงานที่กำลังทำ")}</td></tr>}
+            {onCreate && typing && <NewJobRow stage={stages.some(stage => stage.id === chosen) ? chosen : null} stages={stages} editing={editing} onNewStage={onNewStage} onCreate={create} onClose={() => setTyping(false)} more={more} />}
+            {onCreate && !typing && !query && <tr className="is-add"><td className="wb-namecell"><button type="button" onClick={add}><Plus aria-hidden="true" />{tr("เพิ่มงาน")}</button></td>{blanks(5 + more)}</tr>}
             {/* The frame goes on to the foot of the page; its lines are drawn with the jobs, not before (owner, 2026-12-19: "ถ้ากดเพิ่มงานแล้วค่อยตี"). */}
-            <tr className="is-rest" aria-hidden="true"><td className="wb-namecell" /><td /><td /><td /><td /><td /></tr>
+            <tr className="is-rest" aria-hidden="true"><td className="wb-namecell" />{blanks(5 + more)}</tr>
           </tbody>
         </table>
       </div>

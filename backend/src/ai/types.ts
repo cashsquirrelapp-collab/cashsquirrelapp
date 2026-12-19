@@ -79,7 +79,8 @@ export interface BoardTag { label: string; tone?: number }
 /** What LINE's board card shows (lineBoardCard.ts): the board as set up, or one job moved on it. */
 export interface BoardCardInfo {
   about?: string; stages?: BoardTag[]; removed?: string[]; templates?: { name: string; pieces: string[] }[];
-  move?: { name: string; status?: BoardTag; pieces?: string };
+  /** `pieces`: the งานย่อย added; `lines`: what changed on them, or on the job's brief and files, a line each. */
+  move?: { name: string; status?: BoardTag; pieces?: string; lines?: string[] };
 }
 
 export type AssistantCard =

@@ -1765,3 +1765,22 @@ for (const [name, width, height] of [['computer', 1440, 900], ['phone', 390, 844
   await expect(page).toHaveURL(/\/calendar\/.*view=board/);
   if (name === 'computer') await expect(page.getByRole('tab', { name: 'บอร์ด' })).toHaveAttribute('aria-selected', 'true');
 });
+
+// Owner, 2026-12-19: two links for the first two clips of a lot go on those clips; the card says which went where, and each link opens.
+for (const [name, width, height] of [['computer', 1440, 900], ['phone', 390, 844]] as const) test(`${name}: links put on two งานย่อย are told piece by piece, and open from the card`, async ({ page }) => {
+  const link = (id: string) => `https://docs.google.com/document/d/${id.repeat(44)}/edit?usp=sharing`;
+  await open(page, { width, height, reply: body => ({ status: 200, json: body.action === 'message' ? {
+    text: 'อัปเดต เหมาตัดต่อ 12 คลิป ในตารางงานให้แล้วครับ', route: 'action', tokens: 4, tokensLeft: 990, trialLeft: 0, plan: 'pro',
+    cards: [{ kind: 'confirm', id: PROPOSAL, status: 'applied', path: '/calendar?view=board', title: 'แก้ไขงาน', changes: [{ label: 'งาน', value: 'เหมาตัดต่อ 12 คลิป' }],
+      board: { move: { name: 'เหมาตัดต่อ 12 คลิป', lines: [`คลิป 1: บรีฟ ${link('a')}`, `คลิป 2: บรีฟ ${link('b')}`, 'คลิป 3 ถึง คลิป 5 (3 ชิ้น): ส่งแล้ว'] } } }],
+  } : {} }) });
+  await ask(page, '2 คลิปนี้อยู่ในเหมา 12 คลิป เอาไปใส่ในบรีฟ 2 คลิปแรก');
+  const card = page.locator('.asx-rcard.is-confirm');
+  await expect(card.locator('.asx-board-line')).toHaveCount(3);
+  await expect(card.locator('.asx-board-line a').nth(1)).toHaveAttribute('href', link('b'));
+  await expect(card.getByRole('button', { name: 'ยืนยัน' })).toHaveCount(0);
+  const box = (await card.boundingBox())!;
+  for (const one of await card.locator('.asx-board-line').all()) { const at = (await one.boundingBox())!; expect(at.x + at.width).toBeLessThanOrEqual(box.x + box.width + 1); }
+  expect(await textOverlapIssues(page)).toEqual([]);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/chat-pieces-${name}.png` });
+});

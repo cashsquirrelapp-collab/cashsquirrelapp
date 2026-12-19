@@ -1,4 +1,5 @@
 import { deliveredNotInvoiced, type UninvoicedJob } from '../../../shared/briefing.js';
+import { partsOf } from '../../../shared/jobParts.js';
 import { todayInBangkok } from '../../../shared/dueJobs.js';
 import type { Invoice, Job } from '../../../shared/types.js';
 import type { UserRow } from '../services/lineAssistant.js';
@@ -31,8 +32,11 @@ export function weekPlan(user: UserRow, options: { next?: boolean; now?: Date } 
   const end = addDays(monday, 6);
   const jobs = (user.jobs || []) as unknown as Job[];
   const invoices = ((user as UserRow & { invoices?: Invoice[] }).invoices || []) as Invoice[];
-  const deliver = jobs.filter(job => job.isPosted === false && isDay(job.postDate) && job.postDate >= start && job.postDate <= end)
-    .map(job => ({ id: String(job.id), name: job.name || 'งาน', client: (job.client || '').trim(), due: job.postDate! }))
+  // A job sold as a lot is also due piece by piece (owner, 2026-12-19), each on its own day.
+  const deliver = jobs.filter(job => job.isPosted === false).flatMap(job => [{ name: job.name || 'งาน', due: job.postDate },
+    ...partsOf(job).filter(part => !part.sent).map(part => ({ name: `${part.name} (${job.name || 'งาน'})`, due: part.date }))]
+    .filter((item): item is { name: string; due: string } => isDay(item.due) && item.due >= start && item.due <= end)
+    .map(item => ({ id: String(job.id), name: item.name, client: (job.client || '').trim(), due: item.due })))
     .sort((a, b) => a.due.localeCompare(b.due));
   const owed = owedJobs(user, options.now);
   const money = owed.filter(job => job.due && job.due >= start && job.due <= end).sort((a, b) => a.due!.localeCompare(b.due!));

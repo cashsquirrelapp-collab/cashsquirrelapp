@@ -16,6 +16,7 @@ import { JobExtras, type UsedTerms } from './JobExtras';
 import { Anchored } from './StageMenu';
 import { GrowingText } from './JobWorkArea';
 import type { Removal } from './RemoveMenu';
+import { ColumnRows, type ColumnTools } from './JobColumns';
 import { tr } from '../../i18n/tr';
 import './board.css';
 
@@ -35,16 +36,19 @@ export interface JobEditing {
   reminder?: ReminderAccess;
   /** Timed LINE reminders set for that month, this job's own left out. */
   remindersUsed: (month: string, jobId: string) => number;
+  /** The person's own columns, after the job's facts. */
+  columns?: ColumnTools;
 }
 
 export type Apply = (patch: Partial<Job>, words: string, back?: boolean) => void;
 
-/** Keeps a change and says so in one line, with เลิกทำ for the last one. */
+/** Keeps a change and says so in one line, with เลิกทำ for the last one. Without words, where it was made says so itself, with its own เลิกทำ. */
 export function useSavedLine(job: Job | null, editing: JobEditing | undefined): { apply: Apply; line: React.ReactNode } {
   const [last, setLast] = React.useState<{ id: string; words: string; before: Partial<Job> } | null>(null);
   const apply: Apply = (patch, words, back) => {
     if (!job || !editing) return;
-    setLast({ id: job.id, words, before: fieldsBefore(job, patch) });
+    // An older line goes then: its เลิกทำ holds the fields as they were before this change too.
+    setLast(words ? { id: job.id, words, before: fieldsBefore(job, patch) } : null);
     editing.save(job.id, patch, back);
   };
   const said = last && last.id === job?.id ? last : null;
@@ -59,7 +63,7 @@ export function useSavedLine(job: Job | null, editing: JobEditing | undefined): 
 }
 
 /** What is typed in a field: shown as saved until it is touched, kept when it is left, dropped on Escape. */
-function useTyped(saved: string, commit: (typed: string) => string | null) {
+export function useTyped(saved: string, commit: (typed: string) => string | null) {
   const [typed, setTyped] = React.useState(saved);
   const [problem, setProblem] = React.useState<string | null>(null);
   const latest = React.useRef({ typed, saved, commit });
@@ -158,7 +162,7 @@ export function ValueField({ job, apply, big = false, cell = false }: { job: Job
 }
 
 /** A small list beside its field on computers, a sheet on phones. */
-function Choices({ anchor, onClose, label, phone, children }: { anchor: HTMLElement | null; onClose: () => void; label: string; phone: boolean; children: React.ReactNode }) {
+export function Choices({ anchor, onClose, label, phone, children }: { anchor: HTMLElement | null; onClose: () => void; label: string; phone: boolean; children: React.ReactNode }) {
   if (!phone) return <Anchored anchor={anchor} onClose={onClose} label={label}>{children}</Anchored>;
   return <Modal open={Boolean(anchor)} onClose={onClose} label={label} width={420}><div className="wb-pick is-touch"><h2>{label}</h2><div className="mt-3">{children}</div></div></Modal>;
 }
@@ -283,12 +287,14 @@ function PaymentField({ job, apply, phone }: { job: Job; apply: Apply; phone: bo
  * ทันที"): the ways it can stand. All of it in is recorded at once, today, and moves no job; another day, or a part of it, is asked for.
  * What is recorded at once can be undone.
  */
-export function PaymentCell({ job, onSave, onOpen, chip = false, phone = false, children }: {
+export function PaymentCell({ job, onSave, onOpen, onExtras, chip = false, phone = false, children }: {
   job: Job; onSave: (patch: Partial<Job>, words: string, undo?: boolean) => void;
   /** On a card; on a phone's card the list is a sheet. */
   chip?: boolean; phone?: boolean;
   /** The instalments are received one by one, on the job itself. */
   onOpen: () => void; children: React.ReactNode;
+  /** คิดเงินเพิ่ม, where the job's money already is (owner, 2026-12-19: "มันต้องเข้ามาหลายขั้นตอน"). */
+  onExtras?: () => void;
 }) {
   const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
   const [paying, setPaying] = React.useState<PaymentMode | null>(null);
@@ -305,6 +311,7 @@ export function PaymentCell({ job, onSave, onOpen, chip = false, phone = false, 
       {payment !== 'paid' && choice('partial', payment === 'partial' ? tr("รับแล้ว {0}", formatCurrency(job.received || 0)) : tr("รับมัดจำ / บางส่วน"), () => ask('partial'))}
       {choice('paid', tr("รับเงินครบ"), () => atOnce(paidEdit(job, toLocalDateKey()), tr("รับเงินครบแล้ว")), payment === 'paid' ? undefined : tr("วันนี้"))}
       {payment !== 'paid' && <li><button type="button" className="wb-option" onClick={() => ask('full')}><span>{tr("รับเงินครบวันอื่น")}</span></button></li>}
+      {onExtras && <li className="is-apart"><button type="button" className="wb-option" onClick={() => { close(); onExtras(); }}><CirclePlus className="wb-option-icon" aria-hidden="true" /><span>{tr("คิดเงินเพิ่ม")}</span>{extrasTotal(job) > 0 && <small>+{formatCurrency(extrasTotal(job))}</small>}</button></li>}
     </ul></div>
   );
   return (
@@ -365,7 +372,7 @@ function ReminderForm({ job, apply, editing, access, phone, onDone }: { job: Job
       <JobReminderField date={date} time={time} onDate={changed(setDate)} onTime={changed(setTime)} kind={kind} note={note} onKind={setKind} onNote={setNote} onClear={clear}
         access={access} usedThisMonth={used} deliveryDate={job.isPosted === false ? dayKey(job.postDate) || undefined : undefined} stacked={phone} error={problem} today={today} tomorrow={dayAfter(today)}
         inputClass={error => `h-11 rounded-[10px] border bg-brand-white px-3 text-sm pointer-coarse:text-base text-brand-text outline-none focus:border-[#E65F2B] dark:bg-neutral-950 ${error ? 'border-[#C43A3A]' : 'border-brand-border'}`} />
-      <div className="wb-brief-actions">
+      <div className="wb-remind-do">
         <button type="button" className="wb-btn" onClick={onDone}>{tr("ยกเลิก")}</button>
         <button type="button" className="wb-btn is-strong" disabled={!date || !REMIND_TIME_PATTERN.test(time)} onClick={save}>{tr("บันทึกการเตือน")}</button>
       </div>
@@ -412,6 +419,7 @@ export function JobFields({ job, editing, apply, phone = false, stage }: {
       )}
       {editing?.reminder ? <ReminderRow job={job} apply={apply} editing={editing} access={editing.reminder} phone={phone} />
         : reminderWords(job) && <PeekRow icon={BellRing} label={tr("เตือนใน LINE")}>{still(reminderWords(job))}</PeekRow>}
+      {editing?.columns && <ColumnRows job={job} tools={editing.columns} apply={apply} phone={phone} />}
     </div>
   );
 }

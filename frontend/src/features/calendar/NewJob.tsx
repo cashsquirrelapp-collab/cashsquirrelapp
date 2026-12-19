@@ -63,7 +63,9 @@ const day = (value: string) => safeFormatThaiDate(value, { day: 'numeric', month
 const text = { autoComplete: 'off', enterKeyHint: 'done' } as const;
 
 /** The last row of the table, its cells waiting to be filled. */
-export function NewJobRow({ stages, editing, onNewStage, ...rest }: NewJobProps & {
+export function NewJobRow({ stages, editing, onNewStage, more = 0, ...rest }: NewJobProps & {
+  /** Cells after the usual ones: the person's own columns, filled in once the job is there. */
+  more?: number;
   stages: readonly WorkStage[]; editing?: StageEditing; /** A status typed here: added to the account's list, its id given back. */ onNewStage?: (label: string) => string | null;
 }) {
   const { draft, set, box, name, next, drop, keys, enter } = useDraft<HTMLTableRowElement>(rest);
@@ -78,6 +80,7 @@ export function NewJobRow({ stages, editing, onNewStage, ...rest }: NewJobProps 
       <td className="is-field"><NumberInput {...text} className="wb-line is-cell is-num" value={draft.value} onChange={value => set({ value })} maxDecimals={2} allowNegative={false} aria-label={tr("มูลค่าของงานใหม่")} placeholder="฿0" onKeyDown={enter} /></td>
       <td className="is-field"><span className="wb-newdo"><button type="button" className="wb-btn is-strong" disabled={!draft.name.trim()} onClick={next}>{tr("บันทึก")}</button>
         <button type="button" className="wb-iconbtn" onClick={drop} aria-label={tr("ไม่เพิ่มงานนี้")} title={tr("ไม่เพิ่มงานนี้")}><X aria-hidden="true" /></button></span></td>
+      {Array.from({ length: more }, (_, index) => <td key={index} />)}
     </tr>
   );
 }

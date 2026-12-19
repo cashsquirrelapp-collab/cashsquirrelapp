@@ -630,6 +630,16 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
 - เลขา sets a board up for any trade when asked, in LINE and in the chat (owner, same day): statuses and sets of งานย่อย in the person's own
   words. Nothing ready-made is ever there by itself; an empty board only offers ให้เลขาช่วยจัดบอร์ด, which opens the chat with the words ready
   and sends nothing. The card, in the chat and in LINE, shows the statuses in the board's own colours, in order, with เปิดบอร์ด.
+- หน้างาน is worked on from its rows too (owner, 2026-12-19: "มันไม่สามารถเพิ่มตรงหน้างานได้หรอ ... ทำไมมันต้องเข้าไปตารางปฏิทิน"). One
+  status on a row, never two: the person's own word in its colour when the job has one, else กำลังทำ / เสร็จแล้ว; its menu has those two,
+  then สถานะของคุณ, then เพิ่มสถานะ. คิดเงินเพิ่ม stands under the amount, and becomes its sum once there is one. งานย่อย 1/3 unfolds the
+  pieces under the row. Jobs the chosen month leaves out are counted at the foot, with ดูทั้งหมด.
+- Own columns (owner, same day: "อยากให้มันครอบคลุมทุกอย่าง"): เพิ่มคอลัมน์ at the end of the heading row in ตาราง and หน้างาน, under the facts on
+  a job's page and in its form (a phone has no table). A name and one of six kinds, each with its icon; none are suggested. The job's name
+  stays in sight while the rest scrolls sideways. Money in them is a note: the form says it is not in มูลค่างาน or income, and the heading
+  adds it up. ··· renames, moves and deletes; a deleted column says how many jobs use it and comes back whole with เลิกทำ.
+- Nothing typed in place has a save button (owner, same day: "กูพิมพ์ลงไปไม่ต้องให้กูกดเสียเวลา"): the brief is kept a second after the
+  typing rests, and one green line says so.
 - ปฏิทิน shows a job's delivery as a small card: name, client, the status in its colour. Money stays a tinted line.
 - Each view has its own icon beside its name, on phones too.
 - A job opens in the middle of the screen, from every view (owner, same day: "ต้องขึ้นเป็นจอสี่เหลี่ยมตรงกลาง ... กดขยายมันก็จะกลายเป็น

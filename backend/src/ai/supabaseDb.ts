@@ -22,6 +22,7 @@ import { loadSmartSwitch } from '../repositories/aiSwitch.js';
 import { loadLabs } from '../repositories/labs.js';
 import { labState } from '../../../shared/labs.js';
 import type { UserRow } from '../services/lineAssistant.js';
+import { heldWorkFiles, keepWorkFiles } from '../services/lineWorkFiles.js';
 import { deleteExpenseSlips, deleteJobFiles, listVaultFiles, settleFixedCostSlips, planTierForUser } from '../services/vault.js';
 import { PLAN_LIMITS, paidTierOfPlan } from '../../../shared/plans.js';
 import type { AssistantDb, PlanInfo, StoredProposal } from './service.js';
@@ -199,6 +200,8 @@ export const supabaseAssistantDb: AssistantDb = {
   // Money in that is not work keeps its own type (shared/jobTypes.ts), never a job type to pick.
   keepOwnChoice: (userId, choice) => rememberOwnChoice(userId, {}, choice.jobType === OTHER_INCOME_TYPE ? { category: choice.category } : choice),
   dropJobFiles: (userId, jobId) => deleteJobFiles(userId, jobId),
+  heldFiles: userId => heldWorkFiles(userId),
+  keepWorkFiles: (userId, fileIds, job) => keepWorkFiles(userId, fileIds, job),
   settleFixedSlips: (userId, items) => settleFixedCostSlips(userId, items),
   async deleteSheetRows(userId, rows) {
     const [labs, owner] = await Promise.all([loadLabs(userId), isOwnerUserId(userId)]);

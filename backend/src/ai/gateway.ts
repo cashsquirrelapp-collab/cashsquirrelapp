@@ -22,9 +22,12 @@ import { geminiProvider } from './providers/gemini.js';
 import { openaiProvider } from './providers/openai.js';
 import { anthropicProvider } from './providers/anthropic.js';
 import { featureNavigation } from './navigation.js';
-import { clearMemoryCommand, decideRoute, routingRecord, wherePage, type Direct, type RoutingOutcome, type RoutingRecord } from './routingPolicy.js';
+import { hasLink, LinkBook } from './exactLinks.js';
+import { plannerBlock, readPlanner } from './planner.js';
+import { clearMemoryCommand, decideRoute, recentTurns, routingRecord, wherePage, type Direct, type RoutingOutcome, type RoutingRecord } from './routingPolicy.js';
 import { renameReply, renameRequest } from './rename.js';
-import { isBoardTool, withoutBoard } from './boardTools.js';
+import { isBoardTool, withoutBoard, type HeldFile } from './boardTools.js';
+import { todayInBangkok } from '../../../shared/dueJobs.js';
 import { workStagesOf } from '../../../shared/workStages.js';
 import type { AppSettings } from '../../../shared/types.js';
 import { accountContext, createToolbox, toolsFor, type MemoryStore, type ProposalStore, type ToolContext } from './tools.js';
@@ -150,6 +153,8 @@ export interface AssistantDependencies {
   reminderTier?: ToolContext['reminderTier'];
   /** LINE: the account's payment QR picture (payment_qr; services/lineQr.ts paymentQrFor). */
   paymentQr?: ToolContext['paymentQr'];
+  /** LINE: files sent in the chat and not kept yet, newest first; read only when the message is about work. */
+  heldFiles?: () => Promise<HeldFile[]>;
 }
 
 export interface ModelCall {
@@ -277,6 +282,15 @@ const DOCUMENT_WORDS = /(ใบ|เอกสาร|บิล|ผู้ออก|
 export const BOARD_WORDS = /(บอร์ด|สถานะ|งานย่อย|เทมเพล[ตท]|เท็มเพล[ตท]|แม่แบบ|ขั้นตอน(?:การ)?(?:ทำ)?งาน|ตารางงาน|ดราฟ|(?:คิด|เก็บ|บวก|ชาร์จ)\s*(?:เงิน|ค่า\S{0,12})?\s*เพิ่ม|เกิน\s*(?:รอบ|ครั้ง|จำนวน)|\bdraft|(?:สร้าง|ทำ|จัด|ออกแบบ)\s*ตาราง|\bboard\b|\btemplate|\bworkflow|\bkanban\b)/i;
 /** The lines the model writes in a proposal call's say field (closing line), never passed to the tool. */
 const SAY = { type: 'string', description: 'One or two short lines to the user about this card in their language: what it will change and the assumptions you made. Nothing is saved yet; never say it is.' };
+/** Answers that carry a brief, whose links get their words too. */
+const LINKED_READS = new Set(['get_job', 'account_data', 'search_jobs', 'work_board', 'check_schedule']);
+/** FILE1, FILE2 in a call's `files` as the files they are; one that is not in the list stays, and the tool refuses it. */
+function withFileIds(args: Record<string, unknown>, held: readonly HeldFile[]): Record<string, unknown> {
+  const ids = (value: unknown) => (Array.isArray(value) ? value.map(word => held[Number(/^\[?FILE ?(\d{1,2})\]?$/i.exec(String(word))?.[1]) - 1]?.id ?? String(word)) : value);
+  const item = (value: unknown) => (value && typeof value === 'object' && 'files' in value ? { ...value, files: ids((value as { files: unknown }).files) } : value);
+  if (!args || typeof args !== 'object') return args;
+  return { ...args, ...('files' in args ? { files: ids(args.files) } : {}), ...(Array.isArray(args.piece_changes) ? { piece_changes: args.piece_changes.map(item) } : {}) };
+}
 const withSay = (tool: ToolSpec): ToolSpec => (/^propose_/.test(tool.name) && tool.parameters && typeof tool.parameters === 'object'
   ? { ...tool, parameters: { ...tool.parameters, properties: { ...((tool.parameters as { properties?: Record<string, unknown> }).properties ?? {}), say: SAY } } } : tool);
 /** Four or more cards of one kind (a list): how many and their total in baht ("9 รายการ รวม ฿45,000"), else null. The
@@ -378,7 +392,10 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
   const policy = config.routingPolicy ?? 'v2';
   const sentFiles = turnFiles(request);
   const hasFile = request.hasAttachment || sentFiles.length > 0;
-  const decision = decideRoute({ text: request.text, history: request.history, hasAttachment: hasFile, pendingConfirmation: request.pendingConfirmation }, policy);
+  // About the person's work on ตารางงาน (planner.ts), told from their own jobs, pieces and statuses. A file sent in LINE comes with the
+  // app's own words, not the person's, so those never count.
+  const planner = hasFile && request.channel === 'line' ? null : readPlanner(request.user, request.text, recentTurns(request.history), BOARD_WORDS);
+  const decision = decideRoute({ text: request.text, history: request.history, hasAttachment: hasFile, pendingConfirmation: request.pendingConfirmation, ...(planner ? { planner } : {}) }, policy);
   const smartReady = Boolean(config.smartModel && keys[providerFor(config.smartModel)]);
   // Soft budget (cost brief, phase 7): past this share of the app's daily cap nothing optional calls Sonnet: no step
   // up from Gemini, and analysis or a long text that Sonnet would only do better stays light. Documents, deletes and
@@ -428,7 +445,8 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
   // Only pictures and PDFs can go to the vault: the text of a spreadsheet or document never becomes an attach card.
   const attachmentNames = (sentFiles.length ? sentFiles.map(file => file.name) : recentFiles).filter(isVaultFileName);
   const attachmentName = attachmentNames[0] || '';
-  const toolbox = createToolbox({ user: request.user, proposals: deps.proposals, memory: deps.memory, loadVaultFiles: deps.loadVaultFiles, now: deps.now,
+  const heldFiles = planner && request.channel === 'line' && deps.heldFiles ? (await deps.heldFiles().catch(() => [])).slice(0, 10) : [];
+  const toolbox = createToolbox({ user: request.user, heldFiles, proposals: deps.proposals, memory: deps.memory, loadVaultFiles: deps.loadVaultFiles, now: deps.now,
     isAdmin: request.plan === 'admin', requestText: request.text, hasAttachment: sentFiles.length > 0, accountName: request.accountName, channel: request.channel,
     attachmentName, attachmentNames, clientLink: deps.clientLink, reminderTier: deps.reminderTier, paymentQr: request.channel === 'line' ? deps.paymentQr : undefined });
   const memos: string[] = [];
@@ -611,11 +629,22 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
   // With it on, the closed ภาษี page no longer means "tax is not available" (knowledge.ts).
   const knowledge = knowledgeSnippets(lookupKnowledge(request.text, 3, { ui: decision.intent === 'feature_help' || (decision.asking && decision.intent !== 'analysis'), accounting: Boolean(accounting) }));
   const context = accountContext(request.user, deps.now, request.access);
-  const turns: ChatTurn[] = [...trimHistory(request.history, historyKeep), { role: 'user', text: request.text.slice(0, MAX_MESSAGE_CHARS), ...(sentFiles.length ? { attachments: sentFiles } : {}) }];
+  // Links are words to the model (exactLinks.ts): this message's first, then the person's earlier ones, the latest first. A link in an answer
+  // of ours is put back to the one it stood for before it gets a word, and one cut off at the end of a kept answer gets none.
+  const book = new LinkBook();
+  const words = (text: string) => (decision.web ? text : book.hide(text));
+  const asked = words(request.text);
+  const before = [...(request.history ?? [])].slice(-historyKeep).map(turn => ({ ...turn }));
+  for (const turn of [...before].reverse()) if (turn.role === 'user') turn.text = words(turn.text);
+  for (const turn of [...before].reverse()) if (turn.role === 'assistant') turn.text = words(book.show(turn.text.length >= 1000 ? turn.text.replace(/https?:\/\/\S+$/, '') : turn.text).text);
+  const plannerNow = planner ? plannerBlock(request.user, planner, todayInBangkok(deps.now), book) : undefined;
+  /** A link the model typed that is nobody's: not in the chat, not in the account. A file's own text may hold others. */
+  const strange = (link: string) => !hasFile && ![request.text, ...(request.history ?? []).map(turn => turn.text)].some(text => hasLink(text, link) || FILE_MARK.test(text)) && !hasLink(JSON.stringify(request.user), link);
+  const turns: ChatTurn[] = [...trimHistory(before, historyKeep), { role: 'user', text: asked.slice(0, MAX_MESSAGE_CHARS), ...(sentFiles.length ? { attachments: sentFiles } : {}) }];
   const recentUser = (request.history ?? []).filter(turn => turn.role === 'user').slice(-4).map(turn => turn.text);
   const files = hasFile || (request.history ?? []).slice(-12).some(turn => FILE_MARK.test(turn.text))
     || decision.intent === 'payment' || [request.text, ...recentUser.slice(-2)].some(text => MONEY_IN.test(text));
-  const shortTools = !accounting && !hasFile && !request.pendingConfirmation && decision.intent === 'chat'
+  const shortTools = !planner && !accounting && !hasFile && !request.pendingConfirmation && decision.intent === 'chat'
     && ![request.text, ...recentUser.slice(-2)].some(text => RECORD_WORDS.test(text));
   const qrHere = request.channel === 'line' && Boolean(deps.paymentQr)
     && [request.text, ...(request.history ?? []).slice(-4).map(turn => turn.text)].some(text => QR_WORDS.test(text));
@@ -624,7 +653,7 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
   // The person's own statuses are board words too ("เอางานพี่เมย์ไปไว้ดราฟ 2").
   const ownStatuses = workStagesOf(request.user.settings as AppSettings | null).map(stage => stage.label.toLowerCase()).filter(label => label.length > 2);
   const aboutBoard = (text: string) => BOARD_WORDS.test(text) || ownStatuses.some(label => text.toLowerCase().includes(label));
-  const boardTalk = !hasFile && (decision.reason === 'board_setup' || [request.text, ...(request.history ?? []).slice(-4).map(turn => turn.text)].some(aboutBoard));
+  const boardTalk = Boolean(planner) || !hasFile && (decision.reason === 'board_setup' || [request.text, ...(request.history ?? []).slice(-4).map(turn => turn.text)].some(aboutBoard));
   const sayLines: string[] = [];
   // Records of a list that got no card (propose_add_records): told to the user by the app, since a turn that made cards
   // ends before the model reads the tool's answer.
@@ -690,7 +719,12 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
       }
       const permitted = allowed.has(call.name);
       if (permitted) progress({ kind: 'tool', name: call.name });
-      const outcome = permitted ? await toolbox(call) : { result: { ok: false, error: 'เครื่องมือนี้ไม่เปิดให้ใช้ในคำขอนี้' } };
+      const exact = book.showIn(call.args);
+      const wrongLink = /^propose_/.test(call.name) && exact.unknown.some(strange);
+      call = { ...call, args: withFileIds(exact.value, heldFiles) };
+      const answered: ToolOutcome = !permitted ? { result: { ok: false, error: 'เครื่องมือนี้ไม่เปิดให้ใช้ในคำขอนี้' } }
+        : wrongLink ? { result: { ok: false, error: 'ลิงก์นี้ไม่ตรงกับลิงก์ในแชทหรือในข้อมูลเดิม เขียนเป็นคำจากรายการ LINKS (LINK1, LINK2) หรือขอให้ผู้ใช้ส่งลิงก์มาใหม่' } } : await toolbox(call);
+      const outcome = planner && LINKED_READS.has(call.name) ? { ...answered, result: book.hideIn(answered.result) } : answered;
       toolNames.push(call.name);
       const succeeded = permitted && (outcome.result as { ok?: unknown } | null)?.ok !== false;
       if (succeeded && LASTING.test(call.name)) { lasting += 1; lastingHere += 1; }
@@ -736,6 +770,9 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
       ...(route === 'action' ? { files, documents: docs, pastWork: pastWorkFor(handoff), ...(docs ? { issuer: issuerContext(request.user) } : {}) } : {}),
       ...(short ? { shortTools: true } : {}),
       ...(board ? { board: true } : {}),
+      ...(plannerNow ? { planner: plannerNow } : {}),
+      ...(planner || book.links.length ? { links: book.list() || '(none so far)' } : {}),
+      ...(heldFiles.length ? { waitingFiles: heldFiles.map((file, index) => `FILE${index + 1} = ${file.name}${file.sent ? `, sent ${file.sent}` : ''}`).join('\n') } : {}),
       ...(web ? { web: true } : {}),
     }) + (handoff ? `\n\nHANDOVER FROM THE CONVERSATION ASSISTANT: ${handoff}` : '') + (asLight ? `\n\n${LIGHT_STYLE}` : '') + briefStyle;
     // Gemini Flash-Lite thinks least by default; the action model reasons a little before changing data.
@@ -930,7 +967,7 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
   const styled = styleReply(cleanAnswerText(wht50FactText(spoken, cards, Boolean(request.hasAttachment || request.attachments?.length)), cards), { userText: request.text, preferences: [request.communicationProfile, ...(request.memories ?? [])], channel: request.channel });
   const checked = guardReply(styled, { userText: request.text, userData: () => JSON.stringify(request.user) });
   guardHits.push(...checked.hits);
-  const answer = hideCodes(checked.text, request.text);
+  const answer = book.show(hideCodes(checked.text, request.text)).text;
   const hasConfirm = cards.some(card => card.kind === 'confirm');
   const text = answer
     || (hasConfirm && result.cut ? cutCardsText(cards.filter(card => card.kind === 'confirm').length)

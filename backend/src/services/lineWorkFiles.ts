@@ -3,7 +3,11 @@ import { patchPrivate } from '../repositories/accounts.js';
 import { LINE_PENDING, type VaultFile } from '../../../shared/vault.js';
 import type { LineMessage } from './line.js';
 import { lineAppLink, lineCard, LINE_CARD_COLORS } from './lineCards.js';
+import { duePaymentDependencies } from './lineDuePayments.js';
 import { deleteVaultFile, listVaultFiles, updateVaultFile } from './vault.js';
+import { editPart, PART_FILES_MAX, partsOf } from '../../../shared/jobParts.js';
+import { todayInBangkok } from '../../../shared/dueJobs.js';
+import type { Job, JobPart } from '../../../shared/types.js';
 
 // ไฟล์งาน sent in LINE (owner, 2026-12-18: "เผื่อกูแนบไฟล์งานลงในไลน์ มันก็จะเอามาแนบใส่ตรง brief"): a picture that is not about
 // money used to be thrown away; now, when the person has work in progress, one question asks which job it belongs to, and
@@ -11,7 +15,7 @@ import { deleteVaultFile, listVaultFiles, updateVaultFile } from './vault.js';
 // คลังเอกสาร (kind `other` with the job on it). Nothing tapped, nothing kept: the morning clean-up takes it as before.
 // Several pictures sent at once are asked about once, by the first of them, and go to the job together.
 
-export interface WorkJob { id: string; name: string; client?: string | null; postDate?: string | null; isPosted?: boolean }
+export interface WorkJob { id: string; name: string; client?: string | null; postDate?: string | null; isPosted?: boolean; parts?: Job['parts'] }
 const JOB_ID = /^[A-Za-z0-9_-]{1,120}$/;
 const JOBS_SHOWN = 6;
 const FILE_KEY = 'lineWorkFile:';
@@ -46,12 +50,42 @@ export function workFileCard(target: { fileId: string } | { groupId: string; tot
   });
 }
 
+const PIECES_LISTED = 12;
+/** The pieces a file most likely belongs to: the ones still to hand over, the nearest day first, as they stand in the list otherwise. */
+const likely = (parts: readonly JobPart[]) => {
+  const open = parts.filter(part => !part.sent), rank = (part: JobPart) => part.date?.slice(0, 10) || '9999';
+  return (open.length ? open : [...parts]).map((part, index) => ({ part, index })).sort((a, b) => rank(a.part).localeCompare(rank(b.part)) || a.index - b.index).map(item => item.part);
+};
+/** Kept with a job sold as a lot (owner, 2026-12-19: "เก็บไฟล์หรือลิ้งไว้ให้หน่อย"): which piece it is for, or the whole job as it is. */
+export function workPieceCard(job: WorkJob, target: { fileId: string } | { groupId: string }, count: number): LineMessage {
+  const parts = partsOf(job as Job), shown = likely(parts).slice(0, PIECES_LISTED);
+  const to = 'groupId' in target ? `g:${target.groupId}` : `f:${target.fileId}`;
+  const button = (part: JobPart) => ({ type: 'button', style: 'secondary', color: LINE_CARD_COLORS.subtle, height: 'sm', flex: 1,
+    action: { type: 'postback', label: part.name.slice(0, 20), data: `vault:piece:${to}:${job.id}:${part.id}` } });
+  const rows = Array.from({ length: Math.ceil(shown.length / 2) }, (_, row) => shown.slice(row * 2, row * 2 + 2));
+  return lineCard({
+    compact: true, title: 'เป็นไฟล์ของชิ้นไหน', subtitle: job.name.slice(0, 60), character: 'document',
+    altText: `เก็บไฟล์ไว้กับ ${job.name} แล้ว เลือกชิ้นที่ไฟล์นี้เป็นของ`.slice(0, 300),
+    body: [
+      { type: 'text', text: count > 1 ? `เก็บ ${count} ไฟล์ไว้กับงานนี้แล้ว เลือกชิ้นเพื่อใส่ให้ตรงงานย่อย` : 'เก็บไว้กับงานนี้แล้ว เลือกชิ้นเพื่อใส่ให้ตรงงานย่อย', size: 'xs', color: LINE_CARD_COLORS.muted, wrap: true },
+      ...rows.map(row => ({ type: 'box', layout: 'horizontal', spacing: 'sm', margin: 'sm', contents: row.map(button) })),
+    ],
+    footer: lineAppLink(`/calendar?job=${encodeURIComponent(job.id)}`, 'เปิดงานนี้'),
+    note: parts.length > shown.length ? `แสดง ${shown.length} จาก ${parts.length} ชิ้น พิมพ์บอกเลขาได้ เช่น “ไฟล์นี้ของ ${parts[parts.length - 1].name.slice(0, 40)}”` : 'ถ้าเป็นของทั้งงาน ไม่ต้องเลือก',
+  });
+}
+
+/** A file just put with a job: kept, and when the job has pieces, which one. */
+export const workFileAnswer = (job: WorkJob, target: { fileId: string } | { groupId: string }, count: number): LineMessage =>
+  (partsOf(job as Job).length ? workPieceCard(job, target, count) : workFileKeptCard(job, count));
+
 /** Kept: how many, with which job, and the way to its page. */
-export function workFileKeptCard(job: { id: string; name: string }, count: number): LineMessage {
+export function workFileKeptCard(job: { id: string; name: string }, count: number, piece?: string): LineMessage {
   return lineCard({
     compact: true, title: count > 1 ? `เก็บไฟล์งาน ${count} ไฟล์แล้ว` : 'เก็บไฟล์งานแล้ว', character: 'document',
     altText: `เก็บไฟล์งานไว้กับ ${job.name} แล้ว`.slice(0, 300),
-    body: [{ type: 'text', text: job.name.slice(0, 200), size: 'sm', weight: 'bold', color: LINE_CARD_COLORS.text, wrap: true }],
+    body: [...(piece ? [{ type: 'text', text: piece.slice(0, 120), size: 'sm', weight: 'bold', color: LINE_CARD_COLORS.text, wrap: true }] : []),
+      { type: 'text', text: job.name.slice(0, 200), size: piece ? 'xs' : 'sm', ...(piece ? {} : { weight: 'bold' }), color: piece ? LINE_CARD_COLORS.muted : LINE_CARD_COLORS.text, wrap: true }],
     footer: lineAppLink(`/calendar?job=${encodeURIComponent(job.id)}`, 'เปิดงานนี้'),
   });
 }
@@ -72,6 +106,7 @@ async function claimFirst(key: string): Promise<boolean> {
 }
 
 export interface WorkFileDeps {
+  loadJob?: typeof duePaymentDependencies.loadJob; saveJob?: typeof duePaymentDependencies.saveJob;
   entries?: typeof privateEntries; patch?: typeof patchPrivate; first?: (key: string) => Promise<boolean>;
   files?: (userId: string) => Promise<VaultFile[]>;
   keep?: (userId: string, fileId: string, job: WorkJob) => Promise<void>;
@@ -117,5 +152,41 @@ export async function settleWorkSet(userId: string, groupId: string, job: WorkJo
     else if (file.jobId === LINE_PENDING) { await (deps.drop ?? dropFile)(userId, file.id); count += 1; }
   }
   if (!job) return { type: 'text', text: count ? 'ไม่เก็บรูปชุดนี้แล้วครับ' : 'รูปชุดนี้ไม่ได้ถูกเก็บไว้ครับ' };
-  return count ? workFileKeptCard(job, count) : { type: 'text', text: 'ไม่พบรูปชุดนี้แล้วครับ ส่งใหม่ได้เลย' };
+  return count ? workFileAnswer(job, { groupId }, count) : { type: 'text', text: 'ไม่พบรูปชุดนี้แล้วครับ ส่งใหม่ได้เลย' };
+}
+
+/** The files of a set that are with this job now. */
+async function filesOfSet(userId: string, groupId: string, jobId: string, deps: WorkFileDeps): Promise<string[]> {
+  const entries = await (deps.entries ?? privateEntries)(userId), start = `${FILE_KEY}${groupId}:`;
+  const noted = new Set(Object.keys(entries).filter(key => key.startsWith(start)).map(key => key.slice(start.length)));
+  return (await (deps.files ?? heldFiles)(userId)).filter(file => noted.has(file.id) && file.jobId === jobId).map(file => file.id);
+}
+
+/** A piece tapped: the file, or the whole set, goes on it. Tapped again on another piece, it moves there. */
+export async function settlePiece(userId: string, target: { fileId: string } | { groupId: string }, jobId: string, partId: string, deps: WorkFileDeps = {}): Promise<LineMessage> {
+  const ids = 'groupId' in target ? await filesOfSet(userId, target.groupId, jobId, deps)
+    : (await (deps.files ?? heldFiles)(userId)).filter(file => file.id === target.fileId && file.jobId === jobId).map(file => file.id);
+  if (!ids.length) return { type: 'text', text: 'ไม่พบไฟล์นี้แล้วครับ ส่งใหม่ได้เลย' };
+  // Twice at most: the job may be saved from another device in between.
+  for (let round = 0; round < 2; round += 1) {
+    const found = await (deps.loadJob ?? duePaymentDependencies.loadJob)(userId, jobId), part = partsOf(found?.data).find(item => item.id === partId);
+    if (!found || !part) return { type: 'text', text: 'ไม่พบงานย่อยนี้แล้วครับ ไฟล์ยังอยู่กับงานเหมือนเดิม' };
+    const fresh = ids.filter(id => !part.files?.includes(id));
+    if ((part.files?.length ?? 0) + fresh.length > PART_FILES_MAX) return { type: 'text', text: `${part.name} มีไฟล์ครบ ${PART_FILES_MAX} ไฟล์แล้วครับ ไฟล์นี้ยังอยู่กับงานเหมือนเดิม` };
+    const without = partsOf(found.data).map(item => (item.id !== partId && item.files?.some(id => ids.includes(id)) ? { ...item, files: item.files.filter(id => !ids.includes(id)) } : item));
+    const parts = editPart(without, partId, { files: [...(part.files ?? []), ...fresh] });
+    if (await (deps.saveJob ?? duePaymentDependencies.saveJob)(userId, jobId, found.version, { ...found.data, parts })) return workFileKeptCard({ id: jobId, name: found.data.name }, ids.length, part.name);
+  }
+  return { type: 'text', text: 'งานนี้เพิ่งถูกแก้จากอีกเครื่อง กดเลือกอีกครั้งได้เลยครับ' };
+}
+
+/** Files sent in LINE within the day that no one has said where to keep, the newest first, for เลขา to put where the person says. */
+export async function heldWorkFiles(userId: string, deps: WorkFileDeps = {}, now = new Date()): Promise<{ id: string; name: string; sent: string }[]> {
+  return (await (deps.files ?? heldFiles)(userId)).filter(file => file.jobId === LINE_PENDING && now.getTime() - Date.parse(file.createdAt) < TTL_MS)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 10)
+    .map(file => { const minutes = Math.max(0, Math.round((now.getTime() - Date.parse(file.createdAt)) / 60_000)); return { id: file.id, name: file.fileName, sent: minutes < 60 ? `${minutes} min ago` : `${Math.round(minutes / 60)} h ago (${todayInBangkok(new Date(file.createdAt))})` }; });
+}
+/** The person's own files put with a job they told เลขา about. One that fails leaves the others kept. */
+export async function keepWorkFiles(userId: string, fileIds: string[], job: { id: string; name: string; client?: string | null }, deps: WorkFileDeps = {}): Promise<void> {
+  for (const id of fileIds) await (deps.keep ?? keepFile)(userId, id, job).catch(() => console.error('line-work-files: a file was not kept'));
 }

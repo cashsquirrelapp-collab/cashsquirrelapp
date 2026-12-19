@@ -264,6 +264,8 @@ export function appointmentReminderLine(a: Pick<Appointment, 'title' | 'place' |
 export interface ScheduleJob {
   id: string; name?: string; client?: string; postDate?: string | null; isPosted?: boolean;
   payDate?: string | null; paymentStatus?: string; status?: string; received?: number; pending?: number;
+  /** Its งานย่อย: each undelivered one with a day is work due that day too (owner, 2026-12-19). */
+  parts?: readonly { name: string; date?: string | null; sent?: boolean }[];
 }
 
 export interface DaySchedule {
@@ -284,7 +286,9 @@ const unpaid = (job: ScheduleJob) => job.paymentStatus !== 'paid' && job.status 
 export function daySchedule(date: string, jobs: readonly ScheduleJob[], appointments: readonly Appointment[], lookAhead = 3): DaySchedule {
   const day = appointments.filter(item => occursOn(item, date)).sort(order)
     .map(item => ({ id: item.id, title: item.title, time: appointmentTimeShort(item), place: item.place || null }));
-  const toDeliver = jobs.filter(job => job.isPosted !== true && typeof job.postDate === 'string');
+  const pieces = jobs.filter(job => job.isPosted !== true && Array.isArray(job.parts))
+    .flatMap(job => job.parts!.filter(part => !part.sent && typeof part.date === 'string').map(part => ({ id: job.id, name: `${part.name} (${job.name || 'งาน'})`, client: job.client, postDate: part.date })));
+  const toDeliver = [...jobs.filter(job => job.isPosted !== true && typeof job.postDate === 'string'), ...pieces];
   const deliveries = toDeliver.filter(job => job.postDate!.slice(0, 10) === date)
     .map(job => ({ id: job.id, name: job.name || 'งาน', client: job.client || '' }));
   const paymentsDue = jobs.filter(job => typeof job.payDate === 'string' && job.payDate.slice(0, 10) === date && unpaid(job))

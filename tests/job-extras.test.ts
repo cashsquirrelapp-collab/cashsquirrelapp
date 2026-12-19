@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Job, JobExtra } from '../shared/types.js';
-import { addExtra, basePrice, editExtra, extraAmount, extraItems, extrasEdit, extrasTotal, stageExtras, termsUsed, tidyTerms } from '../shared/jobExtras.js';
+import { addExtra, addPieceExtra, basePrice, countEach, countPiece, dropPieces, editExtra, extraAmount, extraItems, extrasEdit, extrasTotal, pieceAmount, pieceExtras, pieceTimes, pieceTotal, stageExtras, termsUsed, tidyTerms, withoutPiece } from '../shared/jobExtras.js';
 import { editStage, tidyStages, workStagesOf } from '../shared/workStages.js';
 import { getJobPaymentEntries } from '../shared/installmentPayments.js';
 import { validateChanges } from '../shared/validation.js';
@@ -126,4 +126,83 @@ test('the server takes the lines as they are and nothing else', () => {
   ok(saved(job(), [drafts(6)]));
   assert.throws(() => ok({ ...job(), extras: [{ ...drafts(1), price: -5 }] }));
   assert.throws(() => ok({ ...job(), extras: [{ ...drafts(1), note: 'x' } as never] }));
+});
+
+// Owner, 2026-12-19: "กูเหมา 12 คลิปใช่ไหม ... คลิป 1 คลิป 2 คลิป 3 ไม่มีในการคิดเงินเพิ่มนะ สมมุติมันเกินดราฟที่ 3 แล้ว มันอยู่ไหนอ่ะ".
+const clips = (count: number) => Array.from({ length: count }, (_, index) => ({ id: `p-${index + 1}`, name: `คลิป ${index + 1}` }));
+const lot = (over: Partial<Job> = {}) => job({ value: 60000, pending: 60000, parts: clips(12), ...over });
+const condition = { name: 'ดราฟ', price: 300, free: 3, count: 0 };
+
+test('in a lot one condition holds for every clip, each with its own count, and the money is the job\'s', () => {
+  const first = addPieceExtra([], { ...condition, count: 5 }, ['p-1']), id = first[0].id;
+  let held = saved(lot(), first);
+  assert.deepEqual([held.value, held.pending, basePrice(held), pieceTotal(held, 'p-1'), pieceTotal(held, 'p-2')], [60600, 60600, 60000, 600, 0]);
+  // clip 2 already has the condition, at nothing done
+  assert.deepEqual(pieceExtras(held, 'p-2').map(extra => [extra.id, pieceTimes(extra, 'p-2')]), [[id, 0]]);
+  held = saved(held, countPiece(held.extras!, id, 'p-2', 3));
+  assert.equal(held.value, 60600, 'three on clip 2 are its own free ones, not spent by clip 1');
+  held = saved(held, countPiece(held.extras!, id, 'p-2', 4));
+  assert.deepEqual([held.value, pieceTotal(held, 'p-2'), extrasTotal(held)], [60900, 300, 900]);
+  ok(held);
+  // the same condition put on a third clip is the same line, not a second one
+  const third = addPieceExtra(held.extras!, { ...condition, count: 4 }, ['p-3']);
+  assert.deepEqual([third.length, third[0].each], [1, { 'p-1': 5, 'p-2': 4, 'p-3': 4 }]);
+  // a new price holds for every clip
+  assert.equal(saved(held, editExtra(held.extras!, id, { price: 500 })).value, 61500);
+  assert.equal(saved(held, countPiece(held.extras!, id, 'p-1', 0)).value, 60300);
+  assert.deepEqual(saved(held, editExtra(held.extras!, id, { free: 5 })).value, 60000);
+});
+
+test('an amount alone goes on the clip it is for, and is not shown on the others', () => {
+  const travel = { name: 'ค่าเดินทาง', price: 500, free: 0, count: 1 }, held = saved(lot(), addPieceExtra([], travel, ['p-4']));
+  assert.deepEqual([held.value, pieceExtras(held, 'p-4').length, pieceExtras(held, 'p-5').length], [60500, 1, 0]);
+  assert.deepEqual(addPieceExtra(held.extras!, travel, ['p-4'])[0].each, { 'p-4': 2 }, 'given again: one more');
+  const two = saved(held, addPieceExtra(held.extras!, travel, ['p-5']));
+  assert.deepEqual(saved(two, dropPieces(two.extras!, ['p-4'], two.extras![0].id)).extras![0].each, { 'p-5': 1 });
+  assert.deepEqual(dropPieces(held.extras!, ['p-4'], held.extras![0].id), [], 'the last one takes the line with it');
+});
+
+test('a condition first counted on the whole job can count clip by clip, and back, without losing what was done', () => {
+  const held = saved(lot(), [drafts(6)]);
+  const each = countEach(held.extras!, 'ex-aaaa', true, 'p-1');
+  assert.deepEqual([each[0].each, extrasTotal({ extras: each })], [{ 'p-1': 6 }, 600]);
+  const more = countPiece(each, 'ex-aaaa', 'p-2', 2), back = countEach(more, 'ex-aaaa', false)[0];
+  assert.deepEqual([back.count, 'each' in back], [8, false]);
+});
+
+test('a clip deleted takes its money with it; a paid one leaves what was received', () => {
+  const held = saved(lot(), countPiece(addPieceExtra([], { ...condition, count: 5 }, ['p-1']), '', 'p-1', 0));
+  const gone = { ...held, ...withoutPiece(held, 'p-1', TODAY) };
+  assert.deepEqual([gone.parts!.length, gone.value, gone.extras![0].each, gone.extras![0].free], [11, 60000, {}, 3], 'the condition stays for the others');
+  assert.deepEqual(Object.keys(withoutPiece(held, 'p-2', TODAY)), ['parts'], 'nothing counted there: no money is touched');
+  const part = { ...held, received: 60600, pending: 0, paymentStatus: 'partial' as const, status: 'partial', depositDate: TODAY, depositAmount: 60600 };
+  assert.deepEqual(withoutPiece(part, 'p-1', TODAY).value ?? 60600, 60600);
+  ok(gone);
+});
+
+test('a status that adds an amount shows on the clip it was added for, and comes off it alone', () => {
+  const [stage] = tidyStages([{ id: 'st-d5', label: 'ดราฟ 5', tone: 2, charge: 300 }]);
+  const one = stageExtras(lot(), stage, 'p-1')!, two = stageExtras({ extras: one }, stage, 'p-2')!;
+  assert.deepEqual([pieceAmount(two[0], 'p-1'), pieceAmount(two[0], 'p-3'), pieceExtras({ extras: two }, 'p-2').length], [300, 0, 1]);
+  const left = dropPieces(two, ['p-1'], two[0].id);
+  assert.deepEqual([left[0].count, left[0].from], [1, ['p-2']]);
+  assert.deepEqual(dropPieces(left, ['p-2'], two[0].id), []);
+});
+
+test('an invoice says which clips were charged, and still adds up to the job', () => {
+  let extras = addPieceExtra([], { ...condition, count: 5 }, ['p-1']);
+  extras = countPiece(extras, extras[0].id, 'p-4', 4);
+  const held = saved(lot(), extras), items = extraItems(held);
+  assert.deepEqual(items.map(item => [item.description, item.quantity, item.price]), [['ดราฟ (คลิป 1 ×2, คลิป 4)', 3, 300]]);
+  assert.equal(basePrice(held) + items.reduce((sum, item) => sum + item.quantity * item.price, 0), held.value);
+  const many = clips(40).reduce((all, part) => countPiece(all, all[0].id, part.id, 4), addPieceExtra([], condition, []));
+  assert.match(extraItems({ extras: many, parts: clips(40) })[0].description, /คลิป 12 \+28\)$/);
+});
+
+test('a full lot of pieces, each counted to the most, is still a number the server takes', () => {
+  const full = Array.from({ length: 100 }, (_, index) => `p-${index + 1}`).reduce((all, id) => countPiece(all, all[0].id, id, 500), addPieceExtra([], { ...condition, free: 0, price: 1 }, []));
+  assert.equal(full[0].count, 9900);
+  ok({ ...job(), extras: full });
+  assert.throws(() => ok({ ...job(), extras: [{ ...full[0], each: { 'P 1': 2 } }] }));
+  assert.throws(() => ok({ ...job(), extras: [{ ...full[0], each: { 'p-1': 2.5 } }] }));
 });

@@ -170,6 +170,8 @@ const ConnectSheetsPage = lazy(() => import('../features/labs/ConnectSheetsPage'
 /** The phone layout's height: what is really visible (app/visibleHeight.ts), 100dvh until it is measured. */
 const PHONE_HEIGHT: React.CSSProperties = { height: 'var(--ksm-vh, 100dvh)' };
 import { reorderGroups, tidyStages, workStagesOf, type WorkStage } from '../../../shared/workStages';
+import { tidyColumns, type JobColumn } from '../../../shared/jobColumns';
+import type { ColumnNotice } from '../features/calendar/JobColumns';
 import { appointmentsOf, tidyAppointments, type Appointment } from '../../../shared/appointments';
 import { fireMascot } from '../mascotBus';
 import { leafBus } from '../leafBus';
@@ -2864,7 +2866,10 @@ export default function App() {
     let oldJob: Job | undefined;
     const stamped = { ...updated, lastActivityAt: new Date().toISOString() };
     const sheetBefore = jobs.find(job => job.id === id);
-    if (sheetBefore?.sheetLink && sheetFieldsChanged(sheetBefore, updated, JOB_SHEET_FIELDS)) writeToSheet('job', { ...sheetBefore, ...stamped }, sheetBefore);
+    if (sheetBefore?.sheetLink && sheetFieldsChanged(sheetBefore, updated, JOB_SHEET_FIELDS)) {
+      if (Object.keys(updated).join() === 'note') writeNoteToSheet(id);
+      else { window.clearTimeout(noteToSheet.current.get(id)); noteToSheet.current.delete(id); writeToSheet('job', { ...sheetBefore, ...stamped }, sheetBefore); }
+    }
     setJobs(prev => {
       oldJob = prev.find(j => j.id === id);
       return prev.map(j => j.id === id ? { ...j, ...stamped } : j);
@@ -3290,6 +3295,11 @@ export default function App() {
     if (!quiet) fireMascot({ mood: 'happy', title: tr("บันทึกสถานะงานแล้ว"), message: tr("บอร์ดและตารางใช้สถานะชุดใหม่แล้ว") });
   };
 
+  // The person's own columns on their jobs (owner, 2026-12-19), kept in settings.jobColumns.
+  const updateJobColumns = (columns: JobColumn[], notice?: ColumnNotice) => {
+    setSettings(prev => ({ ...prev, jobColumns: tidyColumns(columns) }));
+    if (notice) fireMascot({ mood: 'happy', title: notice.title, message: notice.message, action: notice.action, duration: notice.action ? 6000 : undefined });
+  };
   const handleUpdateSettings = (newSettings: AppSettings) => {
     // Older snapshots may carry accumulatedRemainder, but that value mirrors money already
     // included in the live net-profit calculation. Retire it on the next ordinary settings write
@@ -3435,6 +3445,20 @@ export default function App() {
       }).catch(error => failed(tr("{0} รายการถูกบันทึกในแอปแล้ว", formatError(error))))
         .finally(() => sheetWritingRef.current.set(record.id, Date.now() + 30_000));
     });
+  };
+  // A brief is kept as it is typed (JobWorkArea.tsx), many times in a minute: its row is written once, when the typing is over. A page
+  // closed before that loses nothing: the next reading of the sheet finds the app's words newer and writes them.
+  const jobsLatest = useRef(jobs);
+  jobsLatest.current = jobs;
+  const noteToSheet = useRef(new Map<string, number>());
+  const writeNoteToSheet = (id: string) => {
+    window.clearTimeout(noteToSheet.current.get(id));
+    if (!sheetBusy(id)) sheetWritingRef.current.set(id, Date.now() + 8000);
+    noteToSheet.current.set(id, window.setTimeout(() => {
+      noteToSheet.current.delete(id);
+      const job = jobsLatest.current.find(item => item.id === id);
+      if (job?.sheetLink) writeToSheet('job', job, job);
+    }, 5000));
   };
   // Many at once (older records made before the sheet was connected, an Excel import): in chunks of 100, each chunk one
   // request, linked to their rows as they land; the oldest first, so the sheet stays in date order.
@@ -4176,6 +4200,10 @@ export default function App() {
                       onAddJob={job => handleAddJob(job)}
                       onEditJob={handleEditJob}
                       onDeleteJob={handleDeleteJob}
+                      settings={settings}
+                      onChangeStages={updateWorkStages}
+                      onChangeColumns={updateJobColumns}
+                      onDropTemplate={id => setSettings(prev => ({ ...prev, workTemplates: (prev.workTemplates ?? []).filter(set => set.id !== id) }))}
                       isAddJobOpen={isAddJobOpen}
                       addJobDate={addJobDate}
                       onOpenAddJob={() => { setAddJobDate(null); setIsAddJobOpen(true); }}
@@ -4380,6 +4408,7 @@ export default function App() {
                   onChangeStages={updateWorkStages}
                   onOrderColumns={ids => setSettings(prev => { const next = reorderGroups(workStagesOf(prev), prev.stageOrder, ids); return { ...prev, workStages: next.stages, stageOrder: next.order }; })}
                   onChangeStageNames={stageNames => setSettings(prev => ({ ...prev, stageNames }))}
+                  onChangeColumns={updateJobColumns}
                   onDropTemplate={id => setSettings(prev => ({ ...prev, workTemplates: (prev.workTemplates ?? []).filter(set => set.id !== id) }))}
                   jobTypes={jobTypes}
                   onAddJobType={label => setJobTypes(prev => (prev.includes(label) ? prev : [...prev, label]))}

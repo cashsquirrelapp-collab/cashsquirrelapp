@@ -8,10 +8,14 @@ import { jobNetReceivable, roundMoney, whtAmountFor } from './wht.js';
 // was done, and how many of those the price of the job already holds; only what goes past them is money. With none held it is
 // any amount at all (ค่าเดินทาง ฿500). Job.value stays the whole price, the lines in it, so the tax, the reports, the sheet
 // and LINE need not know about them. A status can hold an amount too (WorkStage.charge): a job moved to it gets that line once.
+// In a lot a line can count on each งานย่อย by itself (owner, same day: "เหมา 12 คลิป ... คลิป 1 มันเกินดราฟที่ 3 แล้ว มันอยู่ไหนอ่ะ มันไม่มีเลย"):
+// the condition is given once, every piece has the included times of its own, and the money is still the job's.
 
 export const EXTRAS_MAX = 30;
 export const EXTRA_NAME_MAX = 60;
 export const EXTRA_COUNT_MAX = 9999;
+/** Times one piece can be counted, so a full lot of them stays a number a line can hold. */
+export const PIECE_TIMES_MAX = 99;
 export const EXTRA_ID = /^ex-[a-z0-9]{4,20}$/;
 /** `from` of a line a status added: the job itself, beside the ids of its งานย่อย. */
 export const FROM_JOB = 'job';
@@ -42,7 +46,59 @@ export function addExtra(list: readonly JobExtra[], terms: ExtraTerms, random: (
   return list.length >= EXTRAS_MAX ? [...list] : [...list, { id: newId(list, random), ...terms }];
 }
 export const editExtra = (list: readonly JobExtra[], id: string, change: Partial<ExtraTerms>): JobExtra[] =>
-  list.map(extra => (extra.id === id ? { ...extra, ...change, ...(change.count === undefined ? {} : { count: whole(change.count) }) } : extra));
+  list.map(extra => (extra.id === id ? tally({ ...extra, ...change, ...(change.count === undefined ? {} : { count: whole(change.count) }) }) : extra));
+
+// ---- Counted on each งานย่อย by itself ----
+const some = (value: number) => Math.min(PIECE_TIMES_MAX, whole(value));
+/** The line's own count follows its pieces: what is included, and every time past it on any of them. */
+function tally(extra: JobExtra): JobExtra {
+  if (!extra.each) return extra;
+  const free = some(extra.free);
+  return { ...extra, free, count: whole(free + Object.values(extra.each).reduce((sum, times) => sum + Math.max(0, times - free), 0)) };
+}
+export const pieceTimes = (extra: Pick<JobExtra, 'each'>, piece: string): number => extra.each?.[piece] ?? 0;
+/** What one piece adds by one line: its own times past those included, or the amount of a status it came to. */
+export const pieceAmount = (extra: JobExtra, piece: string): number =>
+  (extra.each ? extraAmount({ ...extra, count: pieceTimes(extra, piece) }) : extra.from?.includes(piece) ? extra.price : 0);
+export const pieceTotal = (job: Pick<Job, 'extras'> | null | undefined, piece: string): number => roundMoney(extrasOf(job).reduce((sum, extra) => sum + pieceAmount(extra, piece), 0));
+/** The lines a piece's own page shows: every condition with times included, what was counted on it, and the statuses that added to it. */
+export const pieceExtras = (job: Pick<Job, 'extras'> | null | undefined, piece: string): JobExtra[] =>
+  extrasOf(job).filter(extra => (extra.each ? extra.free > 0 || pieceTimes(extra, piece) > 0 : Boolean(extra.from?.includes(piece))));
+export const countPiece = (list: readonly JobExtra[], id: string, piece: string, times: number): JobExtra[] => list.map(extra => {
+  if (extra.id !== id || !extra.each) return extra;
+  const { [piece]: _, ...others } = extra.each;
+  return tally({ ...extra, each: some(times) ? { ...others, [piece]: some(times) } : others });
+});
+/** A line that counts piece by piece, or the job as a whole. Back to the whole keeps all the times done; the other way they go on `piece`, or are counted again. */
+export const countEach = (list: readonly JobExtra[], id: string, each: boolean, piece?: string): JobExtra[] => list.map(extra => {
+  if (extra.id !== id || Boolean(extra.each) === each) return extra;
+  if (each) return tally({ ...extra, each: piece && some(extra.count) ? { [piece]: some(extra.count) } : {} });
+  const { each: pieces, ...rest } = extra;
+  return { ...rest, count: whole(Object.values(pieces ?? {}).reduce((sum, times) => sum + times, 0)) };
+});
+/** Put on one piece: on the line of the same name, price and included times when the job has one, so a condition is never there twice. `pieces` empty: the condition alone. */
+export function addPieceExtra(list: readonly JobExtra[], terms: ExtraTerms, pieces: readonly string[], random: () => number = Math.random): JobExtra[] {
+  const free = some(terms.free), same = list.find(extra => extra.each && extra.name.toLowerCase() === terms.name.toLowerCase() && extra.price === terms.price && extra.free === free);
+  if (!same && list.length >= EXTRAS_MAX) return [...list];
+  // Times done are typed as the whole so far when some are included; an amount given again is one more of it.
+  const now = (piece: string) => (!same ? terms.count : free ? Math.max(pieceTimes(same, piece), terms.count) : pieceTimes(same, piece) + terms.count);
+  const line: JobExtra = same ?? { id: newId(list, random), ...terms, free, each: {} };
+  return pieces.reduce((all, piece) => countPiece(all, line.id, piece, now(piece)), same ? [...list] : [...list, tally(line)]);
+}
+/** The lines without what these pieces added: for a piece taken out of the job, or one amount taken off it (`only`). A condition with times included stays for the others. */
+export function dropPieces(list: readonly JobExtra[], gone: readonly string[], only?: string): JobExtra[] {
+  return list.flatMap(extra => {
+    if (only && extra.id !== only) return [extra];
+    if (extra.each) {
+      if (!gone.some(piece => piece in extra.each!)) return [extra];
+      const next = gone.reduce((all, piece) => countPiece(all, extra.id, piece, 0), [extra])[0];
+      return next.free || Object.keys(next.each!).length ? [next] : [];
+    }
+    const from = extra.from?.filter(piece => !gone.includes(piece)), less = (extra.from?.length ?? 0) - (from?.length ?? 0);
+    if (!less) return [extra];
+    return extra.count > less ? [{ ...extra, from, count: extra.count - less }] : [];
+  });
+}
 
 /** The conditions used before on any job, the latest first, to be put on another at one press. A status's own line is not one: the status adds it. */
 export function termsUsed(jobs: readonly Pick<Job, 'id' | 'extras'>[], job: Pick<Job, 'id' | 'extras'>, most = 4): Pick<JobExtra, 'name' | 'price' | 'free'>[] {
@@ -60,6 +116,13 @@ export function stageExtras(job: Pick<Job, 'extras'>, stage: WorkStage | null | 
   const list = extrasOf(job), there = list.find(extra => extra.stage === stage.id);
   if (there) return there.from?.includes(from) ? null : list.map(extra => (extra === there ? { ...extra, count: whole(extra.count + 1), from: [...(extra.from ?? []), from] } : extra));
   return list.length >= EXTRAS_MAX ? null : [...list, { id: newId(list, random), name: stage.label, price: stage.charge, count: 1, free: 0, stage: stage.id, from: [from] }];
+}
+
+/** The job without one of its pieces, and without the money that piece added; money already received for it stays, with its line. */
+export function withoutPiece(job: Job, piece: string, today: string): Partial<Job> {
+  const parts = (job.parts ?? []).filter(part => part.id !== piece), extras = dropPieces(extrasOf(job), [piece]);
+  const same = extras.length === extrasOf(job).length && extras.every((extra, index) => extra === extrasOf(job)[index]);
+  return { parts, ...(same ? {} : extrasEdit(job, extras, today).patch) };
 }
 
 export type ExtrasEdit = { patch: Partial<Job>; problem?: undefined } | { problem: 'received'; patch?: undefined };
@@ -126,7 +189,19 @@ function movedInstalments(rows: readonly JobInstallment[], by: number): JobInsta
   return left > 0 ? null : next.filter(row => row.amount > 0);
 }
 
-/** The lines of a document made from the job: its own price, then each line that is money, as many times as it was done past those included. */
-export function extraItems(job: Pick<Job, 'extras'>): { id: string; description: string; quantity: number; price: number }[] {
-  return extrasOf(job).filter(extra => extraTimes(extra) > 0).map(extra => ({ id: extra.id, description: extra.name, quantity: extraTimes(extra), price: extra.price }));
+/** "คลิป 1 ×2, คลิป 4": the pieces a line charges for and how many times, as the client will ask; the first ones of a long list. */
+export function chargedPieces(job: Pick<Job, 'parts'>, extra: JobExtra, most = 12): { names: string[]; more: number } {
+  const all = (job.parts ?? []).flatMap(part => {
+    const times = extra.each ? extraTimes({ count: pieceTimes(extra, part.id), free: extra.free }) : extra.from?.includes(part.id) ? 1 : 0;
+    return times ? [times > 1 ? `${part.name} ×${times}` : part.name] : [];
+  });
+  return { names: all.slice(0, most), more: Math.max(0, all.length - most) };
+}
+
+/** The lines of a document made from the job: its own price, then each line that is money, as many times as it was done past those included, with the pieces it is for. */
+export function extraItems(job: Pick<Job, 'extras' | 'parts'>): { id: string; description: string; quantity: number; price: number }[] {
+  return extrasOf(job).filter(extra => extraTimes(extra) > 0).map(extra => {
+    const { names, more } = chargedPieces(job, extra);
+    return { id: extra.id, description: names.length ? `${extra.name} (${names.join(', ')}${more ? ` +${more}` : ''})` : extra.name, quantity: extraTimes(extra), price: extra.price };
+  });
 }

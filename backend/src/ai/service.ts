@@ -22,7 +22,7 @@ import { saveEntries, type EntryDone } from './entrySave.js';
 import { allExpenseCategories } from '../../../shared/expenseCategory.js';
 import { featureNavigation } from './navigation.js';
 import type { LabFeatureId } from '../../../shared/labs.js';
-import { BOARD_CHANGE_KEY, boardSavedText } from './boardTools.js';
+import { BOARD_CHANGE_KEY, boardAfterword, boardSavedText, filesOfCard, type HeldFile } from './boardTools.js';
 import { setUpBoard, type BoardSetup } from '../../../shared/workBoard.js';
 import { APPOINTMENT_AT_ONCE, appointmentSavedText, MONEY_AT_ONCE, SAVE_AT_ONCE, autoSaveCards, autoSaveText, enoughToSave, moneySavedText, savesAtOnce, wantsSaveNow } from './autoSave.js';
 import { recordRef } from './crossChannel.js';
@@ -109,6 +109,9 @@ export interface AssistantDb {
   keepOwnChoice?(userId: string, choice: { category?: string; jobType?: string }): Promise<void>;
   /** Deletes the files kept with a job deleted through เลขา (owner, 2026-12-06). */
   dropJobFiles?(userId: string, jobId: string): Promise<number>;
+  /** Files sent in LINE and not kept yet, newest first; and keeping some of them with a job (services/lineWorkFiles.ts). */
+  heldFiles?(userId: string): Promise<HeldFile[]>;
+  keepWorkFiles?(userId: string, fileIds: string[], job: { id: string; name: string; client?: string | null }): Promise<void>;
   /** Slips of fixed costs no longer in the list: moved or deleted (vault.ts settleFixedCostSlips). */
   settleFixedSlips?(userId: string, items: { id: string; name: string }[]): Promise<{ deleted: number; moved: number }>;
   reserve(input: { userId: string; cycle: string; requestId: string; tokens: number; tokenLimit: number | null; requestLimit: number | null; dailyCapUsd: number }): Promise<ReserveResult>;
@@ -751,6 +754,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     }, { config: smartForLight ? { ...config, smartForLight: true } : config, proposals, memory, providers: deps.providers, fetchImpl: deps.fetchImpl, now: deps.now, signal: deps.signal,
       loadVaultFiles: db.listVaultFiles ? () => db.listVaultFiles!(userId) : undefined, onProgress: deps.onProgress,
       clientLink: db.documentClientLink ? documentId => db.documentClientLink!(userId, documentId) : undefined,
+      heldFiles: db.heldFiles ? () => db.heldFiles!(userId) : undefined,
       reminderTier: db.reminderTier ? () => db.reminderTier!(userId) : undefined,
       // The payment QR เลขา sends itself in LINE (owner, 2026-12-15); the app's chat has none.
       paymentQr: input.channel === 'line' ? deps.paymentQr ?? (async (amount, note) => (await import('../services/lineQr.js')).paymentQrFor(userId, amount, note)) : undefined });
@@ -893,7 +897,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     const applied = (card: (typeof ready)[number], result: { kind?: string; recordId?: string; jobId?: string }) => {
       const info = card.board!;
       card.status = 'applied'; card.path = '/calendar?view=board';
-      card.saved = { kind: 'board', name: info.move ? [info.move.name, info.move.status?.label, info.move.pieces].filter(Boolean).join(' · ') : (info.stages ?? []).map(stage => stage.label).join(', ').slice(0, 300), ref: info.move ? recordRef(result) : null };
+      card.saved = { kind: 'board', name: info.move ? [info.move.name, info.move.status?.label, info.move.pieces, ...(info.move.lines ?? [])].filter(Boolean).join(' · ').slice(0, 400) : (info.stages ?? []).map(stage => stage.label).join(', ').slice(0, 300), ref: info.move ? recordRef(result) : null };
       done.push(info);
     };
     const setups = ready.filter(card => !card.board!.move), moves = ready.filter(card => card.board!.move);
@@ -906,7 +910,8 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     }
     if (done.length) {
       const others = reply.cards.some(card => card.kind === 'confirm' && !card.board), words = boardSavedText(done, others || hasOpenJobs);
-      reply = { ...reply, text: others ? `${reply.text}\n${words.split('\n')[0]}` : words };
+      const after = others ? '' : boardAfterword(reply.text);
+      reply = { ...reply, text: others ? `${reply.text}\n${words.split('\n')[0]}` : after && !words.includes('\n') ? `${words}\n${after}` : words };
     }
   }
   if (SAVE_AT_ONCE && channel === 'app' && reply.cards?.length && wantsSaveNow(input.text, input.history)) {
@@ -1170,6 +1175,9 @@ export async function confirmProposal(db: AssistantDb, userId: string, proposalI
     const choice = Object.fromEntries(Object.entries(ownChoice).filter(([, value]) => typeof value === 'string' && value.trim())) as { category?: string; jobType?: string };
     if (Object.keys(choice).length) await db.keepOwnChoice(userId, choice).catch(() => undefined);
   }
+  // Files sent in LINE and put on this job or one of its pieces (boardTools.ts): kept with the job now that it is saved.
+  const chatFiles = proposal.kind === 'add_job' || proposal.kind === 'edit_job' ? filesOfCard(proposal.args) : [];
+  if (chatFiles.length && db.keepWorkFiles) await db.keepWorkFiles(userId, chatFiles, { id: proposal.jobId, name: String(proposal.record?.name ?? ''), client: String(proposal.record?.client ?? '') }).catch(() => console.error('assistant: a chat file was not kept with its job'));
   if (proposal.kind === 'delete_job' && !isDeleteAll(proposal) && db.dropJobFiles) await db.dropJobFiles(userId, proposal.jobId).catch(() => 0);
   // A fixed cost taken out of the list takes its slips with it (owner, 2026-12-05); a month already paid keeps them on its expense.
   const appointment = proposal.kind === 'edit_settings' && APPOINTMENT_CARD_TITLE.test(proposal.title);

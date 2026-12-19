@@ -27,7 +27,8 @@ interface PageProps {
   parts?: PartsTools;
   /** Open on this piece of the job. */
   openPart?: string | null;
-  onOpenInJobs: (job: Job) => void;
+  /** Absent in หน้างาน itself. */
+  onOpenInJobs?: (job: Job) => void;
   onEdit: (job: Job) => void;
   onDelete: (job: Job) => void;
   onSaveNote: (job: Job, note: string) => void;
@@ -77,7 +78,7 @@ function JobPage({ job, apply, stages, names, onStage, onAddStage, stageEditing,
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-brand-border px-7 py-3">
         <button type="button" onClick={() => onDelete(job)} className="mr-auto inline-flex h-10 items-center gap-1.5 rounded-xl px-3 -ml-3 text-[13px] font-medium text-[#C43A3A] transition-colors hover:bg-[#FDEEEE] cursor-pointer dark:text-[#F19A9A] dark:hover:bg-[#F19A9A]/10"><Trash2 className="h-4 w-4" aria-hidden="true" />{tr("ลบงาน")}</button>
         <button type="button" onClick={() => { flush.current(); onEdit(job); }} className={`${uiSecondaryButton} h-10 gap-1.5 px-4 text-[13px]`}><Pencil className="h-4 w-4" aria-hidden="true" />{tr("แก้ไขงาน")}</button>
-        <button type="button" onClick={() => { flush.current(); onOpenInJobs(job); }} className={`${uiPrimaryButton} h-10 gap-1.5 px-4 text-[13px]`}>{tr("ดูในหน้างาน")}<ArrowRight className="h-4 w-4" aria-hidden="true" /></button>
+        {onOpenInJobs && <button type="button" onClick={() => { flush.current(); onOpenInJobs(job); }} className={`${uiPrimaryButton} h-10 gap-1.5 px-4 text-[13px]`}>{tr("ดูในหน้างาน")}<ArrowRight className="h-4 w-4" aria-hidden="true" /></button>}
       </div>
     </div>
   );

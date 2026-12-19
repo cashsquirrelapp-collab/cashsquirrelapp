@@ -42,7 +42,7 @@ export type ConfirmCard = { kind: 'confirm'; id: string; title: string; changes:
   /** Set when the app saved the card at once (the user said to save): where the saved record opens. */
   path?: string;
   /** The work board เลขา set up, or a job moved on it (backend boardTools.ts): saved at once. */
-  board?: { about?: string; stages?: BoardTag[]; removed?: string[]; templates?: { name: string; pieces: string[] }[]; move?: { name: string; status?: BoardTag; pieces?: string } };
+  board?: { about?: string; stages?: BoardTag[]; removed?: string[]; templates?: { name: string; pieces: string[] }[]; move?: { name: string; status?: BoardTag; pieces?: string; lines?: string[] } };
   /** One of several cards to pick from (a money-in slip's jobs, owner 2026-12-08): confirming one withdraws the rest. */
   choice?: { group: string; of: number; label?: string; detail?: string; total?: number } };
 /** A LINE notification card (LineCard.tsx), the same template the app sends to LINE. */

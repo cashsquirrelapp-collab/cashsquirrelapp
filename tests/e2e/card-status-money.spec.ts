@@ -65,7 +65,7 @@ test('computer: on the card itself the money is recorded at once and the job sta
  // paid, still worked on: it does not move
  await card.getByRole('button',{name:/^การรับเงินของ/}).click();
  const money=page.getByRole('dialog',{name:/^การรับเงินของ/});
- await expect(money.getByRole('button')).toHaveText(['ยังไม่รับเงิน','รับมัดจำ / บางส่วน',/^รับเงินครบ\s*วันนี้$/,'รับเงินครบวันอื่น']);
+ await expect(money.getByRole('button')).toHaveText(['ยังไม่รับเงิน','รับมัดจำ / บางส่วน',/^รับเงินครบ\s*วันนี้$/,'รับเงินครบวันอื่น','คิดเงินเพิ่ม']);
  await shot(page,'e-money-list');
  expect(await textOverlapIssues(page)).toEqual([]);
  await money.getByRole('button',{name:/^รับเงินครบ\s*วันนี้$/}).click();

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 Object.assign(process.env, { SUPABASE_URL: 'https://linework.supabase.co', SUPABASE_PUBLISHABLE_KEY: 'test', SUPABASE_SERVICE_ROLE_KEY: 'test-admin', APP_URL: 'https://krarok.test', LIFF_ID: '1234567890-abcdefgh' });
-const { askWorkJob, openWorkJobs, settleWorkSet, workFileCard, workFileKeptCard } = await import('../backend/src/services/lineWorkFiles');
+const { askWorkJob, heldWorkFiles, openWorkJobs, settlePiece, settleWorkSet, workFileAnswer, workFileCard, workFileKeptCard } = await import('../backend/src/services/lineWorkFiles');
 const { handleLineFileMessage, decodeVaultAction, fileSavedCard, vaultChooseCard } = await import('../backend/src/services/lineVaultChat');
 
 // ไฟล์งาน / บรีฟ sent in LINE (owner, 2026-12-18): asked which job it belongs to instead of being thrown away, and kept with it.
@@ -91,4 +91,43 @@ test('the older cards know ไฟล์งาน too: offered first, its jobs in
   const choose = JSON.stringify(vaultChooseCard({ id: A, fileName: 'brief.pdf' }, 'work', jobs));
   assert.deepEqual([...choose.matchAll(/vault:attach:work:[0-9a-f-]+:(\w+)/g)].map(match => match[1]), ['soon', 'late', 'none', 'old', 'done']);
   assert.match(JSON.stringify(fileSavedCard(A, 'brief.pdf', { fileKind: 'other', jobId: 'soon', jobName: 'งานใกล้' })), new RegExp(`vault:attach:work:${A}:soon`));
+});
+
+// Owner, 2026-12-19: "ฝากทำให้น้องเข้าใจละเก็บไฟล์หรือลิ้งไว้ให้หน่อย": a job sold as a lot asks which piece the file is for.
+const lot = { id: 'lot', name: 'เหมา 30 ชิ้น', isPosted: false, parts: Array.from({ length: 30 }, (_, index) => ({ id: `p-${index + 1}`, name: `ชิ้นงานลำดับที่ ${index + 1}`, sent: index < 2, date: index === 9 ? '2026-12-20' : null })) } as any;
+
+test('a job with pieces asks which one, the ones still to hand over and the nearest day first; a job without is simply kept', () => {
+  const card = JSON.stringify(workFileAnswer(lot, { fileId: A }, 1));
+  const data = [...card.matchAll(/"data":"([^"]+)"/g)].map(match => match[1]);
+  assert.deepEqual(data.slice(0, 2), [`vault:piece:f:${A}:lot:p-10`, `vault:piece:f:${A}:lot:p-3`]);
+  assert.equal(data.length, 12);
+  assert.ok(data.every(item => decodeVaultAction(item)?.step === 'piece' && Buffer.byteLength(item) <= 300));
+  assert.ok([...card.matchAll(/"label":"([^"]+)"/g)].every(match => match[1].length <= 20));
+  assert.deepEqual(decodeVaultAction('vault:piece:g:gABC123456:lot:p-3'), { step: 'piece', target: { groupId: 'gABC123456' }, jobId: 'lot', partId: 'p-3' });
+  assert.match(JSON.stringify(workFileAnswer(jobs[1], { fileId: A }, 1)), /เก็บไฟล์งานแล้ว/);
+});
+
+test('the piece tapped gets the files, another tap moves them, and a save from another device in between is not written over', async () => {
+  const { files, notes, deps } = store();
+  let row = { version: 1, data: structuredClone(lot) }, clash = 1;
+  const own = { ...deps, loadJob: async () => structuredClone(row), saveJob: async (_user: string, _id: string, version: number, data: any) => {
+    if (clash) { clash -= 1; row = { version: 2, data: { ...row.data, note: 'พิมพ์จากอีกเครื่อง' } }; return false; }
+    if (version !== row.version) return false;
+    row = { version: version + 1, data }; return true; } };
+  await askWorkJob(USER, A, openWorkJobs([lot]), { groupId: 'gABC123456', total: 2 }, deps, now);
+  await askWorkJob(USER, B, openWorkJobs([lot]), { groupId: 'gABC123456', total: 2 }, deps, now);
+  assert.match(JSON.stringify(await settleWorkSet(USER, 'gABC123456', lot, deps, now)), /เป็นไฟล์ของชิ้นไหน/);
+  assert.match(JSON.stringify(await settlePiece(USER, { groupId: 'gABC123456' }, 'lot', 'p-3', own)), /ชิ้นงานลำดับที่ 3/);
+  const of = (id: string) => row.data.parts.find((part: any) => part.id === id).files ?? [];
+  assert.deepEqual([of('p-3'), row.data.note], [[A, B], 'พิมพ์จากอีกเครื่อง']);
+  await settlePiece(USER, { fileId: A }, 'lot', 'p-4', own);
+  assert.deepEqual([of('p-3'), of('p-4')], [[B], [A]]);
+  assert.match((await settlePiece(USER, { fileId: C }, 'lot', 'p-4', own) as any).text, /ไม่พบไฟล์นี้/, 'a file that is not with this job is never put on it');
+  assert.ok(files.size === 3 && Object.keys(notes).length);
+});
+
+test('files waiting are told to เลขา by name and age, only those of today nobody placed', async () => {
+  const at = (hours: number) => new Date(now.getTime() - hours * 3600_000).toISOString();
+  const list = [{ id: A, jobId: 'line-pending', fileName: 'โลโก้.png', createdAt: at(0.1) }, { id: B, jobId: 'lot', fileName: 'เก็บแล้ว.pdf', createdAt: at(1) }, { id: C, jobId: 'line-pending', fileName: 'เก่า.pdf', createdAt: at(80) }];
+  assert.deepEqual((await heldWorkFiles(USER, { files: async () => list } as any, now)).map(file => [file.id, file.name]), [[A, 'โลโก้.png']]);
 });

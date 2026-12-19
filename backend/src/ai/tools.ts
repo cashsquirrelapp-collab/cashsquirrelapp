@@ -29,7 +29,7 @@ import { executeAccountingTool, isAccountingTool } from './accounting/tools.js';
 import { DOCUMENT_ACTION_TOOLS, executeDocumentAction, isDocumentActionTool } from './documentActions.js';
 import { RECORD_ACTION_TOOLS, executeRecordAction, isRecordActionTool } from './recordActions.js';
 import { APPOINTMENT_ACTION_TOOLS, APPOINTMENT_READ_TOOLS, executeAppointmentTool, isAppointmentTool } from './appointmentTools.js';
-import { applyBoardFields, BOARD_JOB_FIELDS, BOARD_READ_TOOL, BOARD_SETUP_TOOL, boardMoveOf, boardNow, executeBoardTool, isBoardTool } from './boardTools.js';
+import { applyBoardFields, BOARD_JOB_FIELDS, BOARD_READ_TOOL, BOARD_SETUP_TOOL, boardMoveOf, boardNow, executeBoardTool, isBoardTool, type HeldFile } from './boardTools.js';
 import { ownStageOf, workStagesOf } from '../../../shared/workStages.js';
 import { piecesWords, workAboutOf } from '../../../shared/workBoard.js';
 import { appointmentsOf, remindersInMonth } from '../../../shared/appointments.js';
@@ -215,7 +215,7 @@ const ACTION_TOOLS: ToolSpec[] = [
     date: str('Date received, YYYY-MM-DD (optional, default today)'),
   }) },
   { name: 'propose_edit_job', description: "Prepare all requested changes to one own job in ONE confirmation card: names, dates, value, withholding and payment status can be combined. For 'no withholding and already fully paid', pass wht_rate:0 and payment_status:'paid' together. Never changes money received just to change a calendar event. Installment financial corrections need the job editor. Nothing is saved until the user confirms.", parameters: obj({
-    job_id: str('job_id from search_jobs'), name: str('New name'), client: str('New client'), value: numArg('New value in baht'), pay_date: str('New payment due date, YYYY-MM-DD'), note: str('New note'),
+    job_id: str('job_id from search_jobs'), name: str('New name'), client: str('New client'), value: numArg('New value in baht'), pay_date: str('New payment due date, YYYY-MM-DD'), note: str('Replaces the whole note'),
     wht_rate: numArg('New withholding tax percent; 0 when the user says no withholding'),
     payment_status: { type: 'string', enum: ['unpaid', 'partial', 'paid'], description: 'Only if the user explicitly changes payment status. paid = fully received after the requested value/withholding changes; does not mean the work was delivered.' },
     received_amount: numArg('Cumulative amount actually received, only for payment_status partial; not an additional payment'),
@@ -283,7 +283,7 @@ export function accountContext(user: UserRow, now = new Date(), access?: { perio
   });
 }
 
-export interface ToolContext { user: UserRow; proposals: ProposalStore; memory: MemoryStore; loadVaultFiles?: VaultLoader; now?: Date; isAdmin?: boolean; requestText?: string; hasAttachment?: boolean;
+export interface ToolContext { /** Files sent in LINE and not kept yet, that a job or a piece can take. */ heldFiles?: readonly HeldFile[]; user: UserRow; proposals: ProposalStore; memory: MemoryStore; loadVaultFiles?: VaultLoader; now?: Date; isAdmin?: boolean; requestText?: string; hasAttachment?: boolean;
   /** The slip reader's own toolbox (slipFast.ts): its calls may group cards to pick from (choices.ts). Never a model's. */
   choices?: boolean;
   /** The name of the file in the chat (this message's, else the latest one): the attach card shows it. */
@@ -960,7 +960,7 @@ export function createToolbox(context: ToolContext) {
           else if (/เดือนละ/.test(refused)) reminderLines.push({ label: 'เตือนส่งงานใน LINE', value: 'ไม่ได้ตั้ง (โควต้าเตือนเดือนนี้ครบ)' });
         }
         const boardLines: Proposal['changes'] = [];
-        const boardRefused = args.type === OTHER_INCOME_TYPE ? null : applyBoardFields(args, job as unknown as Record<string, unknown>, boardLines, board, { today, fresh: true });
+        const boardRefused = args.type === OTHER_INCOME_TYPE ? null : applyBoardFields(args, job as unknown as Record<string, unknown>, boardLines, board, { today, fresh: true, held: context.heldFiles });
         if (boardRefused) return fail(boardRefused);
         const autoReminder = reminderLines.find(line => line.label === 'เตือนส่งงานใน LINE');
         const added = await propose('add_job', job, job as unknown as Record<string, unknown>, 'เพิ่มงานใหม่ 1 งาน', [
@@ -1090,7 +1090,7 @@ export function createToolbox(context: ToolContext) {
           changes.push({ label: 'กำหนดรับเงินตามเครดิต', value: thaiDate(String(record.payDate)) });
         }
         if (typeof args.note === 'string') { record.note = args.note; changes.push({ label: 'บันทึก', value: args.note || '-' }); }
-        const boardRefused = applyBoardFields(args, record, changes, board, { today: todayBangkok(context.now) });
+        const boardRefused = applyBoardFields(args, record, changes, board, { today: todayBangkok(context.now), held: context.heldFiles });
         if (boardRefused) return fail(boardRefused);
         if (changes.length === head.length) return fail('ไม่มีอะไรให้เปลี่ยน');
         const edited = await propose('edit_job', job, record, 'แก้ไขงาน', changes);

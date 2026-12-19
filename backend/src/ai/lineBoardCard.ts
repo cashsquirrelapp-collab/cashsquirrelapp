@@ -1,5 +1,6 @@
 import type { LineMessage } from '../services/line.js';
 import { LINE_CARD_COLORS, lineAppLink } from '../services/lineCards.js';
+import { linkLabel, linksIn } from './exactLinks.js';
 import type { BoardCardInfo, BoardTag } from './types.js';
 
 // The work board in LINE (owner, 2026-12-19: "คุยทั้งใน LINE แล้วก็ในเลขากระรอกได้เลย"): set up, it is one ticket in the reminder card's
@@ -15,7 +16,7 @@ export const TONE_COLORS: readonly (readonly [string, string])[] = [
   ['#ECB40D', '#241901'], ['#FB7C05', '#2C1303'], ['#C92228', '#FFFFFF'], ['#925D3C', '#FFFFFF'], ['#C02272', '#FFFFFF'], ['#6F6B65', '#FFFFFF'], ['#05844B', '#FFFFFF'], ['#046FC7', '#FFFFFF'], ['#8845CB', '#FFFFFF'], ['#017F7F', '#FFFFFF'], ['#9EC202', '#171E02'], ['#4A5CE0', '#FFFFFF'],
   ['#513C01', '#FFFFFF'], ['#652E00', '#FFFFFF'], ['#741919', '#FFFFFF'], ['#563825', '#FFFFFF'], ['#6F1942', '#FFFFFF'], ['#413F3D', '#FFFFFF'], ['#014D29', '#FFFFFF'], ['#024077', '#FFFFFF'], ['#4E2975', '#FFFFFF'], ['#034A4A', '#FFFFFF'], ['#384601', '#FFFFFF'], ['#2B3680', '#FFFFFF'],
 ];
-const STAGES_SHOWN = 12, SETS_SHOWN = 3, PIECES_SHOWN = 8, MOVES_SHOWN = 10;
+const STAGES_SHOWN = 12, SETS_SHOWN = 3, PIECES_SHOWN = 8, MOVES_SHOWN = 10, LINES_SHOWN = 12;
 const clip = (text: string, size: number) => ([...text].length > size ? `${[...text].slice(0, size - 1).join('')}…` : text);
 
 const tag = (stage: BoardTag) => {
@@ -51,12 +52,25 @@ function setUpBubble(info: BoardCardInfo) {
   ]);
 }
 
+/** One piece and what changed on it. Its links are told short and open when pressed, so the person can see they are the right ones. */
+function changed(line: string) {
+  const links = linksIn(line).filter(link => link.length <= 1000), at = line.indexOf(': ');
+  const words = links.reduce((text, link) => text.split(link).join(''), at > 0 ? line.slice(at + 2) : line).replace(/\s+/g, ' ').replace(/ ·(?= |$)/g, ' ·').trim();
+  return { type: 'box', layout: 'vertical', spacing: 'xs', margin: 'md', contents: [
+    ...(at > 0 ? [{ type: 'text', text: clip(line.slice(0, at), 80), size: 'xs', weight: 'bold', color: C.text, wrap: true }] : []),
+    ...(words ? [{ type: 'text', text: clip(words, 240), size: 'xs', color: MUTED, wrap: true }] : []),
+    ...links.slice(0, 5).map(link => ({ type: 'text', text: linkLabel(link), size: 'xs', color: TOP, decoration: 'underline', wrap: true, action: { type: 'uri', label: 'เปิดลิงก์', uri: link } })),
+  ] };
+}
+
 function movesBubble(moves: NonNullable<BoardCardInfo['move']>[]) {
-  return ticket(top(moves.length > 1 ? `อัปเดตบนบอร์ดแล้ว ${moves.length} งาน` : 'อัปเดตบนบอร์ดแล้ว'), [
+  return ticket(top(moves.length > 1 ? `อัปเดตตารางงานแล้ว ${moves.length} งาน` : 'อัปเดตตารางงานแล้ว'), [
     ...moves.slice(0, MOVES_SHOWN).map((move, index) => ({ type: 'box', layout: 'vertical', spacing: 'xs', margin: index ? 'lg' : 'md', contents: [
       { type: 'text', text: clip(move.name, 80), size: 'sm', weight: 'bold', color: C.text, wrap: true },
       ...(move.status ? [{ type: 'box', layout: 'horizontal', contents: [tag(move.status), { type: 'filler' }] }] : []),
       ...(move.pieces ? [{ type: 'text', text: clip(`งานย่อย: ${move.pieces}`, 200), size: 'xs', color: MUTED, wrap: true }] : []),
+      ...(move.lines ?? []).slice(0, LINES_SHOWN).map(changed),
+      ...((move.lines?.length ?? 0) > LINES_SHOWN ? [{ type: 'text', text: `และอีก ${move.lines!.length - LINES_SHOWN} ชิ้น`, size: 'xs', color: MUTED }] : []),
     ] })),
     ...(moves.length > MOVES_SHOWN ? [{ type: 'text', text: `และอีก ${moves.length - MOVES_SHOWN} งาน`, size: 'xs', color: MUTED, margin: 'md' }] : []),
   ]);
@@ -67,6 +81,6 @@ export function boardMessages(done: readonly BoardCardInfo[]): LineMessage[] {
   const setUp = done.filter(info => !info.move).at(-1), moves = done.flatMap(info => (info.move ? [info.move] : []));
   return [
     ...(setUp ? [{ type: 'flex', altText: `จัดบอร์ดแล้ว: ${(setUp.stages ?? []).map(stage => stage.label).join(', ')}`.slice(0, 400), contents: setUpBubble(setUp) } as LineMessage] : []),
-    ...(moves.length ? [{ type: 'flex', altText: `อัปเดตบนบอร์ดแล้ว: ${moves.map(move => move.name).join(', ')}`.slice(0, 400), contents: movesBubble(moves) } as LineMessage] : []),
+    ...(moves.length ? [{ type: 'flex', altText: `อัปเดตตารางงานแล้ว: ${moves.map(move => move.name).join(', ')}`.slice(0, 400), contents: movesBubble(moves) } as LineMessage] : []),
   ];
 }

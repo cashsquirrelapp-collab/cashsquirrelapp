@@ -3,15 +3,17 @@ import { calculateDocumentTotals } from '../../../frontend/src/features/invoices
 import { getJobPaymentEntries, getJobScheduledPendingEntries } from '../../../shared/installmentPayments.js';
 import { isValidDateKey } from '../../../shared/incomeExport.js';
 import { ownMonthlyExpense } from '../../../shared/monthlySummary.js';
-import type { Invoice, InvoiceItem, Job } from '../../../shared/types.js';
+import type { AppSettings, Invoice, InvoiceItem, Job } from '../../../shared/types.js';
 import { clientResponseText } from '../../../shared/quoteApproval.js';
 import { roundMoney } from '../../../shared/wht.js';
 import type { UserRow } from '../services/lineAssistant.js';
 import { deliveryReminderOn, wht50ReminderOn } from '../../../shared/notifDefaults.js';
 import { deliveryTime } from '../../../shared/deliveryTime.js';
 import type { ToolOutcome, ToolSpec } from './types.js';
-import { basePrice, extraAmount, extrasOf } from '../../../shared/jobExtras.js';
+import { basePrice, extraAmount, extrasOf, pieceAmount, pieceTimes } from '../../../shared/jobExtras.js';
 import { reminderKindOf } from '../../../shared/jobReminders.js';
+import { partsOf } from '../../../shared/jobParts.js';
+import { workStagesOf } from '../../../shared/workStages.js';
 
 // These reads only use the already authenticated account snapshot. Model arguments cannot select an owner,
 // table, SQL, URL or filesystem path. Never serialize the snapshot: it also contains private notification state.
@@ -127,6 +129,11 @@ export function executeAccountTool(name: string, args: Record<string, unknown>, 
     if (!job) return error('ไม่พบงานนี้ในบัญชีปัจจุบัน');
     const installments = records(job.installments).map(row => ({ id: text(row.id), label: text(row.label), amount: roundMoney(number(row.amount)),
       due_date: date(row.dueDate), paid_at: date(row.paidAt), status: text(row.status) }));
+    const stages = workStagesOf(user.settings as AppSettings | null);
+    // Its งานย่อย as they stand on ตารางงาน, each with its brief (owner, 2026-12-19); a long lot keeps the answer short with shorter briefs.
+    const parts = partsOf(job as unknown as Job), room = parts.length > 12 ? 300 : 1000;
+    const pieces = parts.map((part, index) => ({ number: index + 1, name: text(part.name), status: part.sent ? null : stages.find(stage => stage.id === part.stage)?.label ?? null, due_date: date(part.date),
+      delivered: part.sent === true, ...(part.sent ? { delivered_on: date(part.sentDate) } : {}), ...(part.note?.trim() ? { brief: text(part.note, room) } : {}), ...(part.files?.length ? { files: part.files.length } : {}) }));
     const receipts = getJobPaymentEntries(job as unknown as Job).map(row => ({ id: text(row.id), label: text(row.label), amount: roundMoney(row.amount), date: date(row.date), kind: row.kind }));
     return ok({ job: { ...jobSummary(job, user), note: text(job.note, 1200), start_date: date(job.startDate), credit_term_days: number(job.creditTerm),
       exclude_holidays: job.excludeHolidays === true, wht_rate: number(job.whtRate), wht_amount: optionalNumber(job.whtAmount), wht_document_id: text(job.whtDocId), hours_spent: optionalNumber(job.hoursSpent),
@@ -134,7 +141,9 @@ export function executeAccountTool(name: string, args: Record<string, unknown>, 
       remind_at: dateOrTimestamp(job.remindAt), remind_time: typeof job.remindTime === 'string' ? job.remindTime : null,
       remind_kind: typeof job.remindTime === 'string' ? reminderKindOf(job) : null, remind_note: text(job.remindNote, 80) || null, follow_up_count: number(job.followUpCount), last_follow_up_date: date(job.lastFollowUpDate),
       last_activity_at: dateOrTimestamp(job.lastActivityAt),
-      ...(extrasOf(job as unknown as Job).length ? { own_price: basePrice(job as unknown as Job), extra_charges_in_value: extrasOf(job as unknown as Job).map(extra => ({ name: text(extra.name), price: extra.price, included: extra.free, times: extra.count, amount: extraAmount(extra) })) } : {}) },
+      ...(extrasOf(job as unknown as Job).length ? { own_price: basePrice(job as unknown as Job), extra_charges_in_value: extrasOf(job as unknown as Job).map(extra => ({ name: text(extra.name), price: extra.price, included: extra.free, amount: extraAmount(extra),
+        ...(extra.each ? { counted_on_each_piece: true, pieces: partsOf(job as unknown as Job).filter(part => pieceTimes(extra, part.id)).map(part => ({ piece: text(part.name), times: pieceTimes(extra, part.id), amount: pieceAmount(extra, part.id) })) } : { times: extra.count }) })) } : {}) },
+      ...(pieces.length ? { work_pieces: pieces } : {}),
       installments: page(installments, input), received_entries: page(receipts, input),
       undated_received_amount: roundMoney(receipts.filter(row => !row.date).reduce((sum, row) => sum + row.amount, 0)),
       note: 'วันที่รับเงินที่ไม่ทราบเป็น null; ห้ามใช้วันครบกำหนดหรือวันส่งงานแทนวันที่รับเงินจริง' });

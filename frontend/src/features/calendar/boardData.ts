@@ -1,3 +1,4 @@
+import { fieldOf, fieldOrder, type JobColumn } from '../../../../shared/jobColumns';
 import type { Job } from '../../../../shared/types';
 import { NO_STAGE, PAID_STAGE, SENT_STAGE, groupNamesOf, groupOrder, isGroup, ownStageOf, paidInFull, stageIdOf, type GroupNames, type WorkStage } from '../../../../shared/workStages';
 import { jobNetReceivable } from '../../../../shared/wht';
@@ -59,16 +60,18 @@ export function tableFilters(jobs: readonly Job[], stages: readonly WorkStage[],
   ];
 }
 
-export interface TableSort { by: 'name' | 'stage' | 'post' | 'client' | 'value' | 'payment'; down: boolean }
+/** `by` is also the id of a column the person made (shared/jobColumns.ts). */
+export interface TableSort { by: 'name' | 'stage' | 'post' | 'client' | 'value' | 'payment' | (string & {}); down: boolean }
 /** The table's rows: the chosen group, the words looked for (name or client), and the column pressed; nothing to sort by stays last. */
-export function tableRows(jobs: readonly Job[], stages: readonly WorkStage[], { filter, query = '', sort = null }: { filter: string; query?: string; sort?: TableSort | null }): Job[] {
+export function tableRows(jobs: readonly Job[], stages: readonly WorkStage[], { filter, query = '', sort = null, columns = [] }: { filter: string; query?: string; sort?: TableSort | null; columns?: readonly JobColumn[] }): Job[] {
   const low = query.trim().toLowerCase();
   const rows = tableJobs(jobs, true)
     .filter(job => (filter === 'all' ? true : filter === 'open' ? job.isPosted === false : filter === 'delivered' ? job.isPosted !== false : stageIdOf(job, stages) === filter))
-    .filter(job => !low || `${job.name} ${job.client || ''}`.toLowerCase().includes(low));
+    .filter(job => !low || `${job.name} ${job.client || ''} ${columns.map(column => (column.kind === 'text' ? fieldOf(job, column) ?? '' : '')).join(' ')}`.toLowerCase().includes(low));
   if (!sort) return rows;
   const place = (job: Job) => { const own = ownStageOf(job, stages); return own ? stages.findIndex(stage => stage.id === own.id) : null; };
-  const value = (job: Job): string | number | null => (sort.by === 'name' ? job.name : sort.by === 'client' ? job.client || null : sort.by === 'post' ? day(job.postDate) || null
+  const own = columns.find(column => column.id === sort.by);
+  const value = (job: Job): string | number | null => (own ? fieldOrder(job, own) : sort.by === 'name' ? job.name : sort.by === 'client' ? job.client || null : sort.by === 'post' ? day(job.postDate) || null
     : sort.by === 'value' ? job.value || 0 : sort.by === 'payment' ? ['unpaid', 'partial', 'paid'].indexOf(paymentOf(job)) : place(job));
   return rows.map((job, at) => ({ job, at, value: value(job) })).sort((a, b) => {
     if (a.value === null || b.value === null) return a.value === b.value ? a.at - b.at : a.value === null ? 1 : -1;
