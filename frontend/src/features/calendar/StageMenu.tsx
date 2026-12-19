@@ -2,10 +2,13 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronLeft, MoreHorizontal, Plus, Search, Trash2, X } from 'lucide-react';
 import { NO_STAGE, STAGES_MAX, STAGE_LABEL_MAX, STAGE_TONES, editStage, nextTone, shiftStage, withStage, type WorkStage } from '../../../../shared/workStages';
+import { formatCurrency } from '../../utils';
 import { Modal } from '../../components/ui/Modal';
+import NumberInput from '../../components/ui/NumberInput';
 import { tr, T } from '../../i18n/tr';
 import { AddStage } from './AddStage';
-import { StageTag } from './StageTag';
+import { stageRemoval, useRemoval } from './RemoveMenu';
+import { StageCharge, StageTag } from './StageTag';
 import './board.css';
 
 // The status field as the owner's Notion has it (2026-12-18: "ทำให้มันคล้ายๆกัน ... จัดตารางให้มันง่ายแบบนี้หรือง่ายกว่า ... เพิ่มสถานะ
@@ -21,8 +24,14 @@ export interface StageEditing {
   count: (stageId: string) => number;
 }
 
+/** What a panel stands beside: the thing pressed, or the place the pointer was. */
+export interface Spot { getBoundingClientRect: () => DOMRect; focus?: (options?: FocusOptions) => void }
+
+/** The panels open now, the last one on top: Escape is for that one alone. */
+const panels: symbol[] = [];
+
 /** A small panel beside what opened it: under it, or above when there is no room; a press outside or Escape closes it. */
-export function Anchored({ anchor, onClose, label, width = 288, children }: { anchor: HTMLElement | null; onClose: () => void; label: string; width?: number; children: React.ReactNode }) {
+export function Anchored({ anchor, onClose, label, width = 288, children }: { anchor: Spot | null; onClose: () => void; label: string; width?: number; children: React.ReactNode }) {
   const panel = React.useRef<HTMLDivElement>(null);
   const close = React.useRef(onClose);
   close.current = onClose;
@@ -40,15 +49,25 @@ export function Anchored({ anchor, onClose, label, width = 288, children }: { an
     box.style.left = `${Math.max(edge, Math.min(from.left, window.innerWidth - box.offsetWidth - edge))}px`;
   }, [anchor]);
   React.useLayoutEffect(place);
+  // A line that comes or goes inside it (a hint, another page of it) changes its height without this being drawn again.
+  React.useEffect(() => {
+    if (!panel.current) return;
+    const watch = new MutationObserver(place);
+    watch.observe(panel.current, { childList: true, subtree: true });
+    return () => watch.disconnect();
+  }, [place]);
   React.useEffect(() => {
     if (!anchor) return;
     // Escape closes the panel alone, not the page under it.
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.stopImmediatePropagation(); event.preventDefault(); close.current(); } };
+    const self = Symbol('panel');
+    panels.push(self);
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && panels.at(-1) === self) { event.stopImmediatePropagation(); event.preventDefault(); close.current(); } };
     const onScroll = (event: Event) => { if (!panel.current?.contains(event.target as Node)) place(); };
     document.addEventListener('keydown', onKey, true);
     window.addEventListener('scroll', onScroll, true);
     window.addEventListener('resize', place);
     return () => {
+      panels.splice(panels.indexOf(self), 1);
       document.removeEventListener('keydown', onKey, true);
       window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', place);
@@ -57,31 +76,33 @@ export function Anchored({ anchor, onClose, label, width = 288, children }: { an
   }, [anchor, place]);
   if (!anchor) return null;
   return createPortal(
-    <div className="wb-pop-layer" onClick={event => { event.stopPropagation(); if (event.target === event.currentTarget) onClose(); }}>
+    <div className="wb-pop-layer" onClick={event => { event.stopPropagation(); if (event.target === event.currentTarget) onClose(); }}
+      onContextMenu={event => { if (event.target === event.currentTarget) { event.preventDefault(); onClose(); } }}>
       <div ref={panel} role="dialog" aria-label={label} className="wb-pop" style={{ width }}>{children}</div>
     </div>,
     document.body,
   );
 }
 
-/** One status: its name, its colour, its place and taking it out. Each change is kept at once. */
+/** One status: its name, its colour, the money it adds, its place and taking it out. Each change is kept at once. */
 export function StageEdit({ stage, stages, editing, onBack, onGone, columns, onOrder }: {
   stage: WorkStage; stages: readonly WorkStage[]; editing: StageEditing; onBack?: () => void; onGone: () => void;
   /** On the board: its columns from left to right, the app's own two among them, and the new order of them. */
   columns?: readonly string[]; onOrder?: (ids: string[]) => void;
 }) {
   const [label, setLabel] = React.useState(stage.label);
+  const [charge, setCharge] = React.useState(stage.charge ? String(stage.charge) : '');
   const [sure, setSure] = React.useState(false);
-  const latest = React.useRef({ label, stage, stages, editing });
-  latest.current = { label, stage, stages, editing };
+  const latest = React.useRef({ label, charge, stage, stages, editing });
+  latest.current = { label, charge, stage, stages, editing };
   const gone = React.useRef(false);
   const rename = React.useCallback(() => {
-    const now = latest.current, typed = now.label.trim();
-    if (gone.current || !typed || typed === now.stage.label) return;
-    now.editing.save(editStage(now.stages, now.stage.id, { label: typed }));
+    const now = latest.current, typed = now.label.trim() || now.stage.label, amount = Number(now.charge) || 0;
+    if (gone.current || (typed === now.stage.label && amount === (now.stage.charge ?? 0))) return;
+    now.editing.save(editStage(now.stages, now.stage.id, { label: typed, charge: amount }));
   }, []);
   React.useEffect(() => rename, [rename]);
-  const named = (): readonly WorkStage[] => (label.trim() ? editStage(stages, stage.id, { label }) : stages);
+  const named = (): readonly WorkStage[] => editStage(stages, stage.id, { label: label.trim() || stage.label, charge: Number(charge) || 0 });
   const sideways = Boolean(columns && onOrder), used = editing.count(stage.id);
   const line = sideways ? columns! : stages.map(item => item.id), at = line.indexOf(stage.id);
   const shift = (by: -1 | 1) => {
@@ -101,6 +122,12 @@ export function StageEdit({ stage, stages, editing, onBack, onGone, columns, onO
       </div>
       <p className="wb-menu-hint">{tr("สีของสถานะ")}</p>
       <ToneGrid tone={stage.tone ?? 0} onPick={tone => editing.save(editStage(named(), stage.id, { tone }))} />
+      {/* Money on a status is the person's own (owner, 2026-12-19: "เกินดราฟที่ 4 แล้ว กูจะคิดดราฟละ 300"): empty until they type one. */}
+      <label className="wb-edit-charge"><span>{tr("คิดเงินเพิ่มเมื่อย้ายมาสถานะนี้")}</span>
+        <span><i aria-hidden="true">฿</i><NumberInput value={charge} onChange={setCharge} maxDecimals={2} allowNegative={false} placeholder={tr("ไม่คิด")} aria-label={tr("ยอดที่คิดเพิ่มเมื่อย้ายมาสถานะนี้")} enterKeyHint="done" onBlur={rename}
+          onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); rename(); (onBack ?? onGone)(); } }} /></span>
+      </label>
+      {Number(charge) > 0 && <p className="wb-menu-hint">{tr("งานละครั้งเดียว รวม {0} เข้ามูลค่างานให้เอง", formatCurrency(Number(charge)))}</p>}
       <div className="wb-edit-foot">
         {line.length > 1 && <>
           <button type="button" disabled={at <= 0} onClick={() => shift(-1)}><ArrowLeft className={sideways ? '' : 'rotate-90'} aria-hidden="true" />{sideways ? tr("เลื่อนไปทางซ้าย") : tr("เลื่อนขึ้น")}</button>
@@ -137,6 +164,7 @@ export function StageMenu({ stages, current, onPick, onAdd, editing, touch = fal
 }) {
   const [typed, setTyped] = React.useState('');
   const [changing, setChanging] = React.useState<string | null>(null);
+  const gone = useRemoval();
   const [at, setAt] = React.useState(-1);
   const words = typed.replace(/\s+/g, ' ').trim(), low = words.toLowerCase();
   const found = stages.filter(stage => !low || stage.label.toLowerCase().includes(low));
@@ -173,9 +201,9 @@ export function StageMenu({ stages, current, onPick, onAdd, editing, touch = fal
         : found.length > 0 && <p className="wb-menu-hint">{tr("เลือกสถานะ")}</p>}
       <ul>
         {found.map((stage, index) => (
-          <li key={stage.id} className={index === at ? 'is-at' : undefined}>
+          <li key={stage.id} className={index === at ? 'is-at' : undefined} {...gone.rightClick(stage.label, () => [stageRemoval(stage.id, stages, editing)])}>
             <button type="button" className="wb-option" aria-pressed={stage.id === current?.id} onClick={() => onPick(stage.id)}>
-              <StageTag stage={stage} />{stage.id === current?.id && <Check aria-hidden="true" />}
+              <StageTag stage={stage} /><StageCharge stage={stage} />{stage.id === current?.id && <Check aria-hidden="true" />}
             </button>
             {editing && <button type="button" className="wb-iconbtn" onClick={() => setChanging(stage.id)} aria-label={tr("แก้ไขสถานะ {0}", stage.label)}><MoreHorizontal aria-hidden="true" /></button>}
           </li>
@@ -190,6 +218,7 @@ export function StageMenu({ stages, current, onPick, onAdd, editing, touch = fal
       {/* Said as a button too (owner, 2026-12-19: "ทำให้เพิ่มสถานะได้ด้วย"): not everyone sees that typing above adds one. */}
       {onAdd && !words && stages.length > 0 && stages.length < STAGES_MAX && <AddStage className="is-menu" onAdd={onAdd} />}
       {current && !words && <button type="button" className="wb-menu-none" onClick={() => onPick(NO_STAGE)}><X aria-hidden="true" />{tr("ไม่ใส่สถานะ")}</button>}
+      {gone.menu}
     </div>
   );
 }

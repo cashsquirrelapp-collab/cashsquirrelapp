@@ -34,7 +34,6 @@ async function open(page: Page, width: number, height: number, path: string, { d
     localStorage.setItem('cashflow_dark_mode', isDark ? 'true' : 'false');
     // The app switches theme on its own at 06:00 and 18:00; mark this half-day as done so it keeps the theme set here.
     localStorage.setItem('cashflow_theme_auto_period', String(Math.floor((Date.now() + 7 * 3600e3 - 6 * 3600e3) / (12 * 3600e3))));
-    localStorage.setItem('cashsquirrel_calendar_view', 'timeline');
   }, [dark]);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route('**/*', route => (['127.0.0.1', 'localhost'].includes(new URL(route.request().url()).hostname) ? route.continue() : route.abort()));
@@ -106,7 +105,7 @@ test('computer: deleting a job asks beside the mascot, centred, and cancelling k
 });
 
 test('computer: a job opened from the timeline is a centred window with its actions on the right', async ({ page }) => {
-  await open(page, 1280, 800, '/calendar');
+  await open(page, 1280, 800, '/calendar?view=timeline');
   await page.locator('section[aria-label] button').filter({ hasText: 'ถ่ายภาพแคมเปญ' }).first().click();
   const panel = page.getByRole('dialog', { name: 'ถ่ายภาพแคมเปญ' });
   await expect(panel).toBeVisible();

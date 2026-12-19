@@ -274,7 +274,7 @@ const PAST_WORK_INTENTS = new Set(['create', 'document', 'file']);
 const DOCUMENT_TOOLS_WRITE = new Set(['propose_add_document', 'propose_edit_document', 'propose_delete_document', 'propose_update_issuer']);
 const DOCUMENT_WORDS = /(ใบ|เอกสาร|บิล|ผู้ออก|ออกต่อ|ข้อมูลร้าน|ข้อมูลธุรกิจ|เลขผู้เสียภาษี|เลขประจำตัวผู้เสียภาษี|quotation|invoice|receipt|\bbill|issuer|\b(?:QT|INV|REC|IV)\b|\b(?:QT|INV|REC)-?\d)/i;
 /** The work board is talked about (boardTools.ts): its tools, the fields on a job and the rules go with this message only. */
-export const BOARD_WORDS = /(บอร์ด|สถานะ|งานย่อย|เทมเพล[ตท]|เท็มเพล[ตท]|แม่แบบ|ขั้นตอน(?:การ)?(?:ทำ)?งาน|ตารางงาน|(?:สร้าง|ทำ|จัด|ออกแบบ)\s*ตาราง|\bboard\b|\btemplate|\bworkflow|\bkanban\b)/i;
+export const BOARD_WORDS = /(บอร์ด|สถานะ|งานย่อย|เทมเพล[ตท]|เท็มเพล[ตท]|แม่แบบ|ขั้นตอน(?:การ)?(?:ทำ)?งาน|ตารางงาน|ดราฟ|(?:คิด|เก็บ|บวก|ชาร์จ)\s*(?:เงิน|ค่า\S{0,12})?\s*เพิ่ม|เกิน\s*(?:รอบ|ครั้ง|จำนวน)|\bdraft|(?:สร้าง|ทำ|จัด|ออกแบบ)\s*ตาราง|\bboard\b|\btemplate|\bworkflow|\bkanban\b)/i;
 /** The lines the model writes in a proposal call's say field (closing line), never passed to the tool. */
 const SAY = { type: 'string', description: 'One or two short lines to the user about this card in their language: what it will change and the assumptions you made. Nothing is saved yet; never say it is.' };
 const withSay = (tool: ToolSpec): ToolSpec => (/^propose_/.test(tool.name) && tool.parameters && typeof tool.parameters === 'object'

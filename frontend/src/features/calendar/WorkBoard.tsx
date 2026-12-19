@@ -5,17 +5,18 @@ import { NO_STAGE, SENT_STAGE, STAGES_MAX, STAGE_LABEL_MAX, editStage, ownStageO
 import { partAsJob, partsOf, partsProgress } from '../../../../shared/jobParts';
 import { formatCurrency, safeFormatThaiDate, toLocalDateKey } from '../../utils';
 import { ClientField, DayField, PaymentCell, ValueField } from './JobFields';
-import { hasInstallments } from '../jobs/jobFieldEdits';
+import { deliveryEdit, hasInstallments } from '../jobs/jobFieldEdits';
 import { NewJobCard, NewJobRow } from './NewJob';
 import type { JobDraft } from './jobDraft';
 import { uiPrimaryButton, uiSecondaryButton } from '../../components/ui/uiStyles';
 import { AddStage } from './AddStage';
 import { StageDialog } from './StagePicker';
 import { StageEditButton, StageField, type StageEditing } from './StageMenu';
-import { StageTag, stageWords } from './StageTag';
+import { StageCharge, StageTag, stageWords } from './StageTag';
 import { useFill } from './useFill';
 import { useSlide } from './useSlide';
 import { buildBoard, daysToDeliver, paymentOf, tableFilters, tableRows, type BoardColumn, type TableSort } from './boardData';
+import { stageRemoval, useRemoval, type Removal } from './RemoveMenu';
 import { tr, trc } from '../../i18n/tr';
 import './board.css';
 
@@ -57,6 +58,8 @@ interface CommonProps {
   onCreate?: (draft: JobDraft) => string | null;
   /** Asks เลขา to set the board up; only where เลขา is there. */
   onAsk?: () => void;
+  /** Taking one of them out: a right click on it, or its ✕. */
+  removal?: (job: Job) => Removal | undefined;
 }
 
 /** เลขา sets the board up for the person's own work (owner, 2026-12-19: "เผื่อคนใช้ไม่เป็น"), offered while it has no status. */
@@ -106,7 +109,7 @@ function ColumnName({ column, onRename }: { column: BoardColumn; onRename?: (typ
   );
 }
 
-export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, onOpen, onMove, onAddStage, onManage, editing, onRenameGroup, onOrder, onAdd, onCreate, onAsk, onSeeSent, phone = false, pieces = false, cover }: CommonProps & {
+export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, onOpen, onMove, onAddStage, onManage, editing, onRenameGroup, onOrder, onAdd, onCreate, onAsk, onSeeSent, removal, phone = false, pieces = false, cover }: CommonProps & {
   /** Where the columns stand (settings.stageOrder), and the ids on screen in a new order. */
   order?: readonly string[];
   onOrder?: (ids: string[]) => void;
@@ -145,6 +148,7 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
   const [typing, setTyping] = React.useState<string | null>(null);
   const { fresh, create } = useFresh(onCreate);
   const add = onCreate ? setTyping : onAdd;
+  const take = useRemoval();
   const [near, setNear] = React.useState(0);
   const endDrag = () => { dragged.current = null; setDragging(null); setOver(null); };
   const open = jobs.filter(job => job.isPosted === false).length;
@@ -185,7 +189,7 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
   const card = (job: Job, column: BoardColumn) => {
     const files = fileCounts.get(job.id) ?? 0;
     return (
-      <li key={job.id} className={`wb-card${dragging === job.id ? ' is-dragging' : ''}${fresh === job.id ? ' is-fresh' : ''}`} data-testid="board-card" data-job={job.id}
+      <li key={job.id} className={`wb-card${dragging === job.id ? ' is-dragging' : ''}${fresh === job.id ? ' is-fresh' : ''}`} data-testid="board-card" data-job={job.id} {...take.rightClick(job.name, () => [removal?.(job)])}
         draggable={!phone && Boolean(onMove)}
         onDragStart={event => { dragged.current = job.id; setDragging(job.id); event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', job.name); }}
         onDragEnd={endDrag}>
@@ -205,6 +209,7 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
             )}
           </span>
         </button>
+        {take.x(tr("ลบ {0}", job.name), removal?.(job))}
         {phone && onMove && (
           <button type="button" className="wb-move" onClick={() => setPicking(job)} aria-label={tr("ย้ายสถานะของ {0}", job.name)}>
             <StageTag stage={column} /><span>{tr("ย้าย")}<ChevronRight aria-hidden="true" /></span>
@@ -222,7 +227,7 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
     <div className={`wb${phone ? ' is-phone' : ''}${pieces ? ' is-pieces' : ''}`} data-testid="work-board">
       {!phone && !pieces && (
         <div className="wb-bar">
-          <p>{tr("ยังไม่ส่ง {0} งาน", open)}{onMove && stages.length > 0 && <span> · {movable ? tr("ลากการ์ดเพื่อย้ายสถานะ ลากชื่อช่องเพื่อสลับที่") : tr("ลากการ์ดเพื่อย้ายสถานะ กดการ์ดเพื่อดูบรีฟและไฟล์")}</span>}</p>
+          <p>{tr("ยังไม่ส่ง {0} งาน", open)}{onMove && stages.length > 0 && <span> · {movable ? tr("ลากการ์ดเพื่อย้ายสถานะ ลากชื่อช่องเพื่อสลับที่") : tr("ลากการ์ดเพื่อย้ายสถานะ กดการ์ดเพื่อดูบรีฟและไฟล์")}</span>}{removal && open > 0 && !phone && <span className="wb-mouse"> · {tr("คลิกขวาเพื่อลบ")}</span>}</p>
           <div>
             {onManage && stages.length > 0 && <button type="button" className={`${uiSecondaryButton} h-9 gap-1.5 px-3 text-[13px]`} onClick={onManage}><SlidersHorizontal className="h-4 w-4" aria-hidden="true" />{tr("จัดการสถานะ")}</button>}
             {add && <button type="button" className={`${uiPrimaryButton} h-9 gap-1.5 px-3.5 text-[13px]`} onClick={() => add(columns.find(column => column.id !== SENT_STAGE)?.id ?? NO_STAGE)}><Plus className="h-4 w-4" aria-hidden="true" />{tr("เพิ่มงาน")}</button>}
@@ -250,7 +255,7 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
               onDragOver={event => { if (!dragged.current) return; event.preventDefault(); event.dataTransfer.dropEffect = 'move'; if (over !== column.id) setOver(column.id); }}
               onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setOver(current => (current === column.id ? null : current)); }}
               onDrop={event => { const id = dragged.current; if (!id) return; event.preventDefault(); endDrag(); onMove?.(id, column.id); }}>
-              <header className={movable ? 'is-movable' : undefined} draggable={movable && renaming !== column.id}
+              <header className={movable ? 'is-movable' : undefined} draggable={movable && renaming !== column.id} {...take.rightClick(stageWords(column), () => [stageRemoval(column.id, stages, editing)])}
                 onFocusCapture={event => { if (event.target instanceof HTMLInputElement) setRenaming(column.id); }} onBlurCapture={() => setRenaming(null)}
                 onDragStart={event => {
                   const whole = event.currentTarget.parentElement as HTMLElement, at = whole.getBoundingClientRect();
@@ -261,7 +266,7 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
                   event.dataTransfer.setDragImage(whole, event.clientX - at.left, event.clientY - at.top);
                 }}
                 onDragEnd={letGo}>
-                <ColumnName column={column} onRename={rename} /><small>{column.jobs.length + column.hidden}</small>
+                <ColumnName column={column} onRename={rename} /><small>{column.jobs.length + column.hidden}</small><StageCharge stage={column} />
                 <span className="wb-col-tools">
                   {editing && own && <StageEditButton stage={column} stages={stages} editing={editing} phone={phone} columns={ids} onOrder={onOrder} />}
                   {add && column.id !== SENT_STAGE && <button type="button" className="wb-iconbtn" onClick={() => add(column.id)} aria-label={pieces ? tr("เพิ่มงานย่อยใน {0}", stageWords(column)) : tr("เพิ่มงานใน {0}", stageWords(column))} title={pieces ? tr("เพิ่มงานย่อย") : tr("เพิ่มงาน")}><Plus aria-hidden="true" /></button>}
@@ -278,6 +283,7 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
         })}
         {canAdd && !(phone && start) && <div className="wb-addcol"><AddStage stay onAdd={label => onAddStage?.(label)} />{start && <p>{startWords}</p>}{start && onAsk && <AskForBoard onAsk={onAsk} />}</div>}
       </div>
+      {take.menu}
       {phone && onMove && <StageDialog job={picking} stages={stages} editing={editing} onClose={() => setPicking(null)} onPick={onMove} onDeliver={jobId => onMove(jobId, SENT_STAGE)} onAdd={onAddStage && ((jobId, label) => onAddStage(label, jobId))} />}
     </div>
   );
@@ -285,7 +291,7 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
 
 type Column = 'name' | 'stage' | 'post' | 'client' | 'value' | 'payment';
 
-export function WorkTable({ jobs, stages, names: groupNames, fileCounts, onOpen, onMove, onAddStage, onManage, editing, onCreate, onAsk, onNewStage, onSetDate, onSave }: CommonProps & {
+export function WorkTable({ jobs, stages, names: groupNames, fileCounts, onOpen, onMove, onAddStage, onManage, editing, onCreate, onAsk, onNewStage, onSetDate, onSave, removal }: CommonProps & {
   /** A status typed for a job not saved yet: its id. */
   onNewStage?: (label: string) => string | null;
   /** A delivery day chosen in the cell. */
@@ -308,6 +314,17 @@ export function WorkTable({ jobs, stages, names: groupNames, fileCounts, onOpen,
   // A new job is work in progress: typed among the delivered, or while looking for another, it would be gone from sight at once.
   const add = () => { if (chosen === 'delivered') setFilter('open'); setQuery(''); setTyping(true); };
   React.useEffect(() => { if (fresh) box.current?.querySelector(`[data-job="${fresh}"]`)?.scrollIntoView({ block: 'nearest' }); }, [fresh]);
+  const take = useRemoval();
+  // Whichever cell is pressed: what is in that cell, then the job.
+  const taken = (job: Job, on: Element): (Removal | false | null | undefined)[] => {
+    const cell = on.closest('td')?.dataset.cell, noDay = cell === 'post' && job.postDate ? deliveryEdit(job, '') : null;
+    return [
+      cell === 'stage' && onMove && ownStageOf(job, stages) && { label: tr("ล้างสถานะ"), clears: true, run: () => onMove(job.id, NO_STAGE) },
+      noDay && onSave && { label: tr("เอาวันออก"), clears: true, run: () => onSave(job, noDay, tr("เอาวันส่งงานออกแล้ว"), true) },
+      cell === 'client' && Boolean(job.client) && onSave && { label: tr("ล้างชื่อลูกค้า"), clears: true, run: () => onSave(job, { client: '' }, tr("ล้างชื่อลูกค้าแล้ว"), true) },
+      removal?.(job),
+    ];
+  };
   const words: Record<string, string> = { open: tr("ยังไม่ส่ง"), delivered: tr("ส่งแล้ว"), all: tr("ทั้งหมด") };
   // One press sorts up, the next down, the third puts the rows back as they were.
   const turn = (by: Column) => setSort(now => (now?.by !== by ? { by, down: false } : now.down ? null : { by, down: true }));
@@ -321,7 +338,7 @@ export function WorkTable({ jobs, stages, names: groupNames, fileCounts, onOpen,
       <div className="wb-bar">
         <div className="wb-filters" role="group" aria-label={tr("กรองงาน")}>
           {filters.map(item => (
-            <button key={item.id} type="button" aria-pressed={item.id === chosen} onClick={() => setFilter(item.id)}>
+            <button key={item.id} type="button" aria-pressed={item.id === chosen} onClick={() => setFilter(item.id)} {...take.rightClick(item.stage ? stageWords(item.stage) : words[item.id], () => [stageRemoval(item.stage?.id, stages, editing)])}>
               {item.stage && <i className={`wb-tone is-${stageTone(item.stage)}`} aria-hidden="true" />}{item.stage ? stageWords(item.stage) : words[item.id]}<span>{item.count}</span>
             </button>
           ))}
@@ -348,13 +365,13 @@ export function WorkTable({ jobs, stages, names: groupNames, fileCounts, onOpen,
               const files = fileCounts.get(job.id) ?? 0;
               const dated = Boolean(onSetDate) && job.isPosted === false;
               return (
-                <tr key={job.id} data-testid="table-row" data-job={job.id} className={fresh === job.id ? 'is-fresh' : undefined}>
-                  <td className="wb-namecell"><button type="button" className="wb-name" onClick={() => onOpen(job)}><span>{job.name}</span>{job.parts?.length ? <small title={tr("งานย่อยที่ส่งแล้ว")}><ListChecks aria-hidden="true" />{partsProgress(job.parts).sent}/{job.parts.length}</small> : null}{files > 0 && <small><Paperclip aria-hidden="true" />{files}<span className="sr-only">{tr("ไฟล์")}</span></small>}</button></td>
-                  <td className="is-field"><StageField cell stages={stages} current={ownStageOf(job, stages)} disabled={!onMove} editing={editing} label={tr("สถานะของ {0}", job.name)} onPick={stageId => onMove?.(job.id, stageId)}
+                <tr key={job.id} data-testid="table-row" data-job={job.id} className={fresh === job.id ? 'is-fresh' : undefined} {...take.rightClick(job.name, on => taken(job, on))}>
+                  <td className="wb-namecell"><button type="button" className="wb-name" onClick={() => onOpen(job)}><span>{job.name}</span>{job.parts?.length ? <small title={tr("งานย่อยที่ส่งแล้ว")}><ListChecks aria-hidden="true" />{partsProgress(job.parts).sent}/{job.parts.length}</small> : null}{files > 0 && <small><Paperclip aria-hidden="true" />{files}<span className="sr-only">{tr("ไฟล์")}</span></small>}</button>{take.x(tr("ลบ {0}", job.name), removal?.(job))}</td>
+                  <td className="is-field" data-cell="stage"><StageField cell stages={stages} current={ownStageOf(job, stages)} disabled={!onMove} editing={editing} label={tr("สถานะของ {0}", job.name)} onPick={stageId => onMove?.(job.id, stageId)}
                     onAdd={onAddStage && (label => onAddStage(label, job.id))} /></td>
-                  <td className={dated ? 'is-field' : undefined}>{dated ? <DayField value={/^\d{4}-\d{2}-\d{2}/.test(job.postDate || '') ? job.postDate!.slice(0, 10) : ''} label={tr("กำหนดส่งของ {0}", job.name)} onSet={date => onSetDate?.(job, date)}><DeadlineWords job={job} todayKey={todayKey} /></DayField> : <DeadlineWords job={job} todayKey={todayKey} />}</td>
+                  <td className={dated ? 'is-field' : undefined} data-cell="post">{dated ? <DayField value={/^\d{4}-\d{2}-\d{2}/.test(job.postDate || '') ? job.postDate!.slice(0, 10) : ''} label={tr("กำหนดส่งของ {0}", job.name)} onSet={date => onSetDate?.(job, date)}><DeadlineWords job={job} todayKey={todayKey} /></DayField> : <DeadlineWords job={job} todayKey={todayKey} />}</td>
                   {onSave ? <>
-                    <td className="is-field"><ClientField cell job={job} apply={patch => onSave(job, patch)} /></td>
+                    <td className="is-field" data-cell="client"><ClientField cell job={job} apply={patch => onSave(job, patch)} /></td>
                     <td className={`is-num${hasInstallments(job) ? '' : ' is-field'}`} title={hasInstallments(job) ? tr("งานนี้แบ่งงวดไว้ แก้ยอดพร้อมงวดที่ปุ่มแก้ไขงาน") : undefined}>{hasInstallments(job) ? formatCurrency(job.value || 0) : <ValueField cell job={job} apply={patch => onSave(job, patch)} />}</td>
                     <td className="is-field"><PaymentCell job={job} onSave={(patch, said, undo) => onSave(job, patch, said, undo)} onOpen={() => onOpen(job)}><PaymentWords job={job} /></PaymentCell></td>
                   </> : <>
@@ -368,11 +385,12 @@ export function WorkTable({ jobs, stages, names: groupNames, fileCounts, onOpen,
             {rows.length === 0 && <tr className="is-message"><td colSpan={6}>{query.trim() ? tr("ไม่พบงานที่ค้นหา") : tr("ไม่มีงานที่กำลังทำ")}</td></tr>}
             {onCreate && typing && <NewJobRow stage={stages.some(stage => stage.id === chosen) ? chosen : null} stages={stages} editing={editing} onNewStage={onNewStage} onCreate={create} onClose={() => setTyping(false)} />}
             {onCreate && !typing && !query && <tr className="is-add"><td className="wb-namecell"><button type="button" onClick={add}><Plus aria-hidden="true" />{tr("เพิ่มงาน")}</button></td><td /><td /><td /><td /><td /></tr>}
-            {/* The sheet goes on to the foot of the page, its lines with it. */}
+            {/* The frame goes on to the foot of the page; its lines are drawn with the jobs, not before (owner, 2026-12-19: "ถ้ากดเพิ่มงานแล้วค่อยตี"). */}
             <tr className="is-rest" aria-hidden="true"><td className="wb-namecell" /><td /><td /><td /><td /><td /></tr>
           </tbody>
         </table>
       </div>
+      {take.menu}
     </div>
   );
 }

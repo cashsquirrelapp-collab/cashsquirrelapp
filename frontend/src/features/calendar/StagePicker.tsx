@@ -6,6 +6,7 @@ import { Modal } from '../../components/ui/Modal';
 import { tr } from '../../i18n/tr';
 import { AddStage } from './AddStage';
 import { StageMenu, type StageEditing } from './StageMenu';
+import { StageCharge } from './StageTag';
 import './board.css';
 
 // สถานะงาน as it is seen, chosen and added (owner, 2026-12-18: "ให้ลูกค้าเพิ่มเอง อย่าไปกำหนด ให้มันเป็นช่องสถานะเลย แล้วแต่ว่าจะเพิ่ม
@@ -33,7 +34,7 @@ export function StagePicker({ stages, current, onPick, onAdd }: {
         return (
           <button key={stage.id} type="button" aria-pressed={chosen} className={`wb-chip wb-tone is-${stageTone(stage)}`} title={chosen ? tr("กดเพื่อเอาสถานะออก") : undefined}
             onClick={() => onPick(chosen ? NO_STAGE : stage.id)}>
-            <i aria-hidden="true" />{stage.label}{chosen && <X aria-hidden="true" />}
+            <i aria-hidden="true" />{stage.label}<StageCharge stage={stage} />{chosen && <X aria-hidden="true" />}
           </button>
         );
       })}

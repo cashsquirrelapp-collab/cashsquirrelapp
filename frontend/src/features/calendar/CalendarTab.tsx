@@ -2,9 +2,9 @@ import { uiPrimaryButton, uiSurface } from '../../components/ui/uiStyles';
 import PageHeader from '../../components/ui/PageHeader';
 import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { AppSettings, Expense, Job } from '../../../../shared/types';
+import { AppSettings, Expense, Job, type JobPart } from '../../../../shared/types';
 import { dateLocale, formatCurrency } from '../../utils';
-import { CalendarDays, ChartNoAxesGantt, ChevronLeft, ChevronRight, Columns3, List, MapPin, Plus, Table2 } from 'lucide-react';
+import { CalendarDays, ChartNoAxesGantt, ChevronLeft, ChevronRight, Columns3, MapPin, Plus, Table2 } from 'lucide-react';
 import { appointmentDays, appointmentsOf, appointmentTimeShort, moveAppointment, remindChoiceWords, repeatWords, type Appointment } from '../../../../shared/appointments';
 import { AppointmentDialog } from './AppointmentDialog';
 import { CalendarJobPeek } from './CalendarJobPeek';
@@ -15,7 +15,7 @@ import { MonthMoneySummary } from './MonthMoneySummary';
 import { buildCalendarEvents, type CalendarDayEvent, type CalendarEventKind } from './calendarEvents';
 import { JobPeekSheet } from './JobPeekSheet';
 import type { PartsTools } from './JobParts';
-import { partAsJob, partsOf } from '../../../../shared/jobParts';
+import { editPart, partAsJob, partsOf } from '../../../../shared/jobParts';
 import { KsIcon } from '../mobile/icons';
 import { useMobileLayout } from '../mobile/useMobileLayout';
 import { MobilePageHero, type MobileHeroBox } from '../mobile/MobilePageHero';
@@ -24,7 +24,7 @@ import { workTemplatesOf } from '../../../../shared/workBoard';
 import { remindersInMonth } from '../../../../shared/appointments';
 import { timedReminderCount } from '../../../../shared/jobReminders';
 import type { JobEditing } from './JobFields';
-import { fieldsBefore } from '../jobs/jobFieldEdits';
+import { deliveryEdit, fieldsBefore } from '../jobs/jobFieldEdits';
 import { jobFromDraft, type JobDraft } from './jobDraft';
 import { useVaultMaybe } from '../vault/VaultProvider';
 import { buildCashTimeline } from './cashTimeline';
@@ -32,7 +32,9 @@ import { daysToDeliver } from './boardData';
 import { StageManager } from './StageManager';
 import { StageTag } from './StageTag';
 import type { StageEditing } from './StageMenu';
+import { termsUsed } from '../../../../shared/jobExtras';
 import { useStageMove } from './useStageMove';
+import { useRemoval, type Removal } from './RemoveMenu';
 import { WorkBoard, WorkTable } from './WorkBoard';
 
 import { tr, trc, T } from '../../i18n/tr';
@@ -41,22 +43,20 @@ import { tr, trc, T } from '../../i18n/tr';
 type PageView = 'calendar' | 'table' | 'board' | 'timeline';
 const PAGE_VIEWS: readonly PageView[] = ['calendar', 'table', 'board', 'timeline'];
 const isPageView = (value: string | null): value is PageView => PAGE_VIEWS.includes(value as PageView);
-const VIEW_STORAGE_KEY = 'cashsquirrel_calendar_view';
-// Phones have their own two views since 2026-12-14 (owner: "UI ตารางในมือถือแอบดูยากไป เปลี่ยนใหม่"): รายการ, a week and
-// its days as a list (the one everyone starts on, so a new key), and เดือน, the month with a word or an amount in each day.
-// Since 2026-12-18 also บอร์ด and ไทม์ไลน์ ("เอาไทม์ไลน์กูกลับคืนมา"), the month-by-month money the computer already had.
-type PhoneView = 'list' | 'month' | 'board' | 'timeline';
-const PHONE_VIEWS: readonly PhoneView[] = ['list', 'month', 'board', 'timeline'];
-const isPhoneView = (value: string | null): value is PhoneView => PHONE_VIEWS.includes(value as PhoneView);
-const PHONE_VIEW_KEY = 'krarok_schedule_phone_view';
-const initialPhoneView = (forceDay: boolean, linkedView?: PageView | null): PhoneView => {
-  if (forceDay) return 'list';
-  if (linkedView === 'timeline') return 'timeline';
-  const fromUrl = new URLSearchParams(window.location.search).get('view');
-  if (fromUrl === 'calendar') return 'month';
-  if (fromUrl === 'table') return 'board';
-  if (isPhoneView(fromUrl)) return fromUrl;
-  try { const kept = localStorage.getItem(PHONE_VIEW_KEY); return isPhoneView(kept) ? kept : 'list'; } catch { return 'list'; }
+// Phones have their own views since 2026-12-14 (owner: "UI ตารางในมือถือแอบดูยากไป เปลี่ยนใหม่"): ปฏิทิน, the month with a
+// word or an amount in each day, and รายการ, a week and its days as a list. Since 2026-12-18 also บอร์ด and ไทม์ไลน์
+// ("เอาไทม์ไลน์กูกลับคืนมา"), the month-by-month money the computer already had.
+type PhoneView = 'month' | 'list' | 'board' | 'timeline';
+const PHONE_VIEWS: readonly PhoneView[] = ['month', 'list', 'board', 'timeline'];
+const phoneViewOf = (view: string | null | undefined): PhoneView =>
+  view === 'table' ? 'board' : PHONE_VIEWS.find(name => name === view) ?? 'month';
+// The page always opens on the calendar, on every device, whatever was looked at last (owner, 2026-12-19: "กดเข้าฟีเจอร์นี้ไป
+// สิ่งที่ต้องทำให้เห็นเป็นอย่างแรกก็คือปฏิทิน"). Only an address that names a view (a link, a refresh, the back button) opens that one.
+const viewInAddress = () => new URLSearchParams(window.location.search).get('view');
+const keepViewInAddress = (view: string) => {
+  const url = new URL(window.location.href);
+  url.searchParams.set('view', view);
+  window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
 };
 /** A day's amount in the phone's month: whole baht, thousands as K from ฿10,000 (the day's list has the exact figure). */
 export const shortBaht = (amount: number) => {
@@ -72,17 +72,11 @@ const weekRangeWords = (start: Date, end: Date) => {
   return `${format.format(start)} – ${format.format(end)}`;
 };
 
-// ?view= wins (shareable link), then the last view used on this device, then the calendar.
-// The ยื่นภาษี view was taken out on 2026-12-05 (owner: "รื้อออกทั้งหมด"); a kept or linked 'tax' opens the calendar.
+// The ยื่นภาษี view was taken out on 2026-12-05 (owner: "รื้อออกทั้งหมด"); a linked 'tax' opens the calendar.
 const initialPageView = (forceCalendar: boolean, linkedView?: PageView | null): PageView => {
   if (forceCalendar) return 'calendar';
-  if (linkedView) return linkedView;
-  const fromUrl = new URLSearchParams(window.location.search).get('view');
-  if (isPageView(fromUrl)) return fromUrl;
-  try {
-    const kept = localStorage.getItem(VIEW_STORAGE_KEY);
-    return isPageView(kept) ? kept : 'calendar';
-  } catch { return 'calendar'; }
+  const asked = linkedView ?? viewInAddress();
+  return isPageView(asked) ? asked : 'calendar';
 };
 
 interface CalendarTabProps {
@@ -110,7 +104,7 @@ interface CalendarTabProps {
   /** A new job whose planned delivery is that day (the + of a day). */
   onAddJobOn?: (date: string) => void;
   /** A job dragged to another day (calendarMoves.ts); the notice carries its เลิกทำ. */
-  onMoveJob?: (jobId: string, patch: Partial<Job>, notice: { title: string; message: string; quiet?: boolean; action?: { label: string; onClick: () => void } }) => void;
+  onMoveJob?: (jobId: string, patch: Partial<Job>, notice: { title: string; message: string; quiet?: boolean; plain?: boolean; action?: { label: string; onClick: () => void } }) => void;
   /** Add, change, move or delete appointments (settings.appointments), on the latest list. */
   onChangeAppointments?: (change: (list: Appointment[]) => Appointment[], notice?: { title: string; message: string; action?: { label: string; onClick: () => void } }) => void;
   /** A job to open as a page on arrival (LINE's ดูไฟล์งาน, /calendar?job=). */
@@ -124,6 +118,8 @@ interface CalendarTabProps {
   onOrderColumns?: (ids: string[]) => void;
   /** The names of the board's own two groups (settings.stageNames). */
   onChangeStageNames?: (names: NonNullable<AppSettings['stageNames']>) => void;
+  /** A saved set of งานย่อย taken off the account's list (settings.workTemplates). */
+  onDropTemplate?: (id: string) => void;
   /** The account's own ประเภทงาน, and a new one typed on a job's page. */
   jobTypes?: readonly string[];
   onAddJobType?: (label: string) => void;
@@ -170,17 +166,14 @@ function addDays(date: Date, amount: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + amount);
 }
 
-export default function CalendarTab({ fullFeatureAccess = false, receivablesAccess = fullFeatureAccess, jobs, expenses, settings, onSwitchTab, onViewJob, onEditJob, onDeleteJob, onAddJob, initialDateKey, onInitialDateHandled, linkedView, askedView, onAskBuddy, onAddJobOn, onMoveJob, onChangeAppointments, reminderAccess, onChangeStageNames, jobTypes = [], onAddJobType, openJobId, onOpenJobHandled, onCreateJob, onChangeStages, onOrderColumns }: CalendarTabProps) {
+export default function CalendarTab({ fullFeatureAccess = false, receivablesAccess = fullFeatureAccess, jobs, expenses, settings, onSwitchTab, onViewJob, onEditJob, onDeleteJob, onAddJob, initialDateKey, onInitialDateHandled, linkedView, askedView, onAskBuddy, onAddJobOn, onMoveJob, onChangeAppointments, reminderAccess, onChangeStageNames, jobTypes = [], onAddJobType, openJobId, onOpenJobHandled, onCreateJob, onChangeStages, onOrderColumns, onDropTemplate }: CalendarTabProps) {
   const startKey = initialDateKey && /^\d{4}-\d{2}-\d{2}$/.test(initialDateKey) ? initialDateKey : null;
   // A specific day was requested (dashboard mini calendar), so that always opens the calendar.
   const [pageView, setPageView] = useState<PageView>(() => initialPageView(Boolean(startKey), linkedView));
   const [timelineMonths, setTimelineMonths] = useState(() => timelineSpan());
   const switchView = (next: PageView) => {
     setPageView(next);
-    try { localStorage.setItem(VIEW_STORAGE_KEY, next); } catch { /* private mode: just don't remember */ }
-    const url = new URL(window.location.href);
-    url.searchParams.set('view', next);
-    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    keepViewInAddress(next);
   };
   const [viewDate, setViewDate] = useState(() => (startKey ? fromDateKey(startKey) : new Date()));
   const [selectedKey, setSelectedKey] = useState<string>(() => startKey ?? toDateKey(new Date()));
@@ -188,13 +181,13 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
   React.useEffect(() => { if (initialDateKey) onInitialDateHandled?.(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [calendarView, setCalendarView] = useState<CalendarView>('month');
   const mobile = useMobileLayout();
-  const [phoneView, setPhoneView] = useState<PhoneView>(() => initialPhoneView(Boolean(startKey), linkedView));
+  const [phoneView, setPhoneView] = useState<PhoneView>(() => (startKey ? 'month' : phoneViewOf(linkedView ?? viewInAddress())));
   const asks = React.useRef(askedView?.n ?? 0);
   React.useEffect(() => {
     if (!askedView || askedView.n === asks.current || !isPageView(askedView.view)) return;
     asks.current = askedView.n;
     setPageView(askedView.view);
-    setPhoneView(askedView.view === 'board' || askedView.view === 'timeline' ? askedView.view : 'list');
+    setPhoneView(phoneViewOf(askedView.view));
   }, [askedView]);
   // Phones: a day tapped in the week strip is brought into view once its list is drawn.
   const scrollToDay = React.useRef<string | null>(null);
@@ -252,16 +245,17 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
   // A cell of the table shows what it was changed to, so only what is worth saying is said over it.
   const saveCell = (job: Job, patch: Partial<Job>, words?: string, canUndo = false) => {
     const before = fieldsBefore(job, patch);
-    onMoveJob?.(job.id, patch, { quiet: !words, title: words ?? '', message: job.name, action: canUndo ? undo(() => onMoveJob(job.id, before, { title: tr("ย้ายกลับแล้ว"), message: job.name })) : undefined });
+    onMoveJob?.(job.id, patch, { quiet: !words, title: words ?? '', message: job.name, action: canUndo ? undo(() => onMoveJob(job.id, before, { plain: true, title: tr("ย้ายกลับแล้ว"), message: job.name })) : undefined });
   };
   // Every field of a job changed on its own page (owner, 2026-12-18); the page says it is kept, so nothing is said over it.
   const jobsNow = React.useRef(jobs);
   jobsNow.current = jobs;
   const jobEditing: JobEditing | undefined = onMoveJob && {
-    save: (jobId, patch) => {
+    save: (jobId, patch, back) => {
       jobsNow.current = jobsNow.current.map(job => (job.id === jobId ? { ...job, ...patch } : job));
-      onMoveJob(jobId, patch, { quiet: true, title: tr("บันทึกการแก้ไขแล้ว"), message: '' });
+      onMoveJob(jobId, patch, { quiet: true, plain: back, title: tr("บันทึกการแก้ไขแล้ว"), message: '' });
     },
+    termsUsed: job => termsUsed(jobs, job),
     types: jobTypes, onAddType: onAddJobType, reminder: reminderAccess,
     remindersUsed: (month, jobId) => timedReminderCount([...jobs, ...remindersInMonth(appointments, month)], month, jobId),
   };
@@ -269,8 +263,8 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
   const templates = useMemo(() => workTemplatesOf(settings), [settings]);
   const askForBoard = onAskBuddy && onChangeStages && (() => onAskBuddy(tr("ช่วยจัดบอร์ดงานให้หน่อย เราทำงานเกี่ยวกับ ")));
   const partsTools: PartsTools | undefined = onMoveJob && {
-    stages, names: groupNames, order: settings.stageOrder, templates, stageEditing, onDeliver: job => moveStage(job.id, SENT_STAGE),
-    latest: jobId => partsOf(jobsNow.current.find(job => job.id === jobId)),
+    stages, names: groupNames, order: settings.stageOrder, templates, onDropTemplate, stageEditing, onDeliver: job => moveStage(job.id, SENT_STAGE),
+    latest: jobId => jobsNow.current.find(job => job.id === jobId),
   };
   const [managing, setManaging] = useState(false);
   const vaultFiles = useVaultMaybe()?.files;
@@ -321,6 +315,28 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       title: tr("ลบนัดแล้ว"), message: item.title,
       action: undo(() => onChangeAppointments?.(list => [...list.filter(other => other.id !== item.id), item], { title: tr("นำนัดกลับมาแล้ว"), message: item.title })),
     });
+  };
+  // Taking things out one at a time, from any view (RemoveMenu.tsx). The app asks before a job goes, for its files go with it.
+  const take = useRemoval();
+  const jobRemoval = (job: Job | string): Removal => ({ label: tr("ลบงาน"), run: () => onDeleteJob(typeof job === 'string' ? job : job.id) });
+  const appointmentRemoval = (item: Appointment): Removal => ({ label: tr("ลบนัด"), run: () => deleteAppointment(item), always: Boolean(item.repeat), ask: item.repeat ? tr("ลบ {0} ทุกครั้งที่นัดซ้ำหรือไม่", item.title) : tr("ลบ {0} หรือไม่", item.title) });
+  // What a day's card stands for: the piece, or the job; or only its day, which takes it off the calendar.
+  const eventRemovals = (event: CalendarDayEvent): Removal[] => {
+    const job = jobs.find(item => item.id === event.jobId), part = partsOf(job).find(item => item.id === event.partId);
+    if (!job) return [];
+    const change = (patch: Partial<Job>, title: string, message: string) => {
+      const before = fieldsBefore(job, patch);
+      onMoveJob?.(job.id, patch, { title, message, action: undo(() => onMoveJob(job.id, before, { plain: true, title: tr("นำกลับมาแล้ว"), message })) });
+    };
+    if (part) {
+      const pieces = (next: (list: JobPart[]) => JobPart[]): Partial<Job> => ({ parts: next(partsOf(jobsNow.current.find(item => item.id === job.id) ?? job)) });
+      return onMoveJob ? [
+        { label: tr("เอาวันออก"), clears: true, run: () => change(pieces(list => editPart(list, part.id, { date: null })), tr("เอาวันส่งงานออกแล้ว"), part.name) },
+        { label: tr("ลบงานย่อย"), ask: tr("ลบ {0} พร้อมบรีฟหรือไม่ ไฟล์จะยังอยู่ในหน้าของงาน", part.name), run: () => change(pieces(list => list.filter(item => item.id !== part.id)), tr("ลบงานย่อยแล้ว"), part.name) },
+      ] : [];
+    }
+    const noDay = onMoveJob && event.kind === 'post' ? deliveryEdit(job, '') : null;
+    return [...(noDay ? [{ label: tr("เอาวันออก"), clears: true, run: () => change(noDay, tr("เอาวันส่งงานออกแล้ว"), job.name) }] : []), jobRemoval(job)];
   };
   // A card dropped on another day (owner, 2026-12-12: "โยกวันได้").
   const dropOnDay = (date: string) => {
@@ -455,7 +471,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
     };
     const toneOf = (event: CalendarDayEvent): Tone => (event.kind === 'post' ? (event.date < todayKey ? 'past' : 'post')
       : event.kind === 'paid' ? 'paid' : event.kind === 'overdue' ? 'overdue' : 'due');
-    type Row = { key: string; tone: Tone; time: string | null; title: string; sub: string; stage?: WorkStage | null; amount: string | null; open: () => void };
+    type Row = { key: string; tone: Tone; time: string | null; title: string; sub: string; stage?: WorkStage | null; amount: string | null; open: () => void; removals: Removal[] };
     // A day's rows: appointments with a time first, by time, then the all-day ones, then the jobs' dates and money.
     const rowsOn = (key: string): Row[] => {
       const list = appointmentsOn(key);
@@ -463,7 +479,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
         ...[...list.filter(item => item.start), ...list.filter(item => !item.start)].map(item => ({
           key: item.id, tone: 'appointment' as Tone, time: item.start || null, title: item.title,
           sub: [item.place, item.repeat ? tr(repeatWords(item.repeat)) : '', item.remindBefore === null || item.remindBefore === undefined ? '' : tr("เตือนใน LINE {0}", tr(remindChoiceWords(item.remindBefore)))].filter(Boolean).join(' · '),
-          amount: null, open: () => setDialog({ appointment: item, date: item.date }),
+          amount: null, open: () => setDialog({ appointment: item, date: item.date }), removals: [appointmentRemoval(item)],
         })),
         ...eventsOn(key).map(event => {
           const money = event.kind !== 'post';
@@ -472,13 +488,14 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
             title: money ? event.client || event.jobName : event.jobName,
             sub: money ? (event.client ? event.jobName : '') : event.client, stage: stageOn(event),
             amount: money ? `${event.kind === 'paid' ? '+' : ''}${formatCurrency(event.amount)}` : null,
-            open: () => openPeek(event.jobId, event.partId),
+            open: () => openPeek(event.jobId, event.partId), removals: eventRemovals(event),
           };
         }),
       ];
     };
     const rowView = (row: Row) => (
-      <button key={row.key} type="button" className={`ksm-sched-row is-${row.tone}`} onClick={row.open}
+      <div key={row.key} className="ksm-sched-line" {...take.rightClick(row.title, () => row.removals)}>
+      <button type="button" className={`ksm-sched-row is-${row.tone}`} onClick={row.open}
         aria-label={[row.time ?? tr("ทั้งวัน"), KIND[row.tone], row.title, row.sub, row.stage?.label, row.amount].filter(Boolean).join(' ')}>
         <span className={`ksm-sched-time${row.time ? '' : ' is-allday'}`}>{row.time ?? tr("ทั้งวัน")}</span>
         <span className="ksm-grow">
@@ -487,8 +504,10 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
           {row.sub && <small>{row.sub}</small>}
           {row.stage && <StageTag stage={row.stage} />}
         </span>
-        {row.amount ? <strong className="ksm-sched-amount">{row.amount}</strong> : <KsIcon name="chevron" size={16} />}
+        {row.amount ? <strong className="ksm-sched-amount">{row.amount}</strong> : !row.removals.length && <KsIcon name="chevron" size={16} />}
       </button>
+      {take.x(tr("ลบ {0}", row.title), row.removals.at(-1))}
+      </div>
     );
     // One day: its heading (เพิ่มนัด on today and the chosen day, the count on the others) and its rows.
     const dayGroup = (key: string) => {
@@ -611,14 +630,14 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
     const switchPhoneView = (next: PhoneView) => {
       setPhoneView(next);
       setViewDate(fromDateKey(selectedKey));
-      try { localStorage.setItem(PHONE_VIEW_KEY, next); } catch { /* private mode: just don't remember */ }
+      keepViewInAddress(next === 'month' ? 'calendar' : next);
     };
+    // Under the header and over what it changes, as on the other phone pages (owner, 2026-12-19, of the pill that stood
+    // inside the terracotta: "ปกติ UI มันวางกันอย่างนี้หรอ ไม่น่าใช่นะ ไม่สวยเลย"). Words only: four fit a narrow phone.
+    const viewName: Record<PhoneView, string> = { month: tr("ปฏิทิน"), list: trc("schedule", "รายการ"), board: tr("บอร์ด"), timeline: tr("ไทม์ไลน์") };
     const viewSwitch = (
-      <div className="ksm-viewswitch is-row" role="group" aria-label={tr("มุมมอง")}>
-        <button type="button" aria-pressed={phoneView === 'list'} onClick={() => switchPhoneView('list')}><List aria-hidden="true" />{trc("schedule", "รายการ")}</button>
-        <button type="button" aria-pressed={phoneView === 'month'} onClick={() => switchPhoneView('month')}><CalendarDays aria-hidden="true" />{tr("เดือน")}</button>
-        <button type="button" aria-pressed={phoneView === 'board'} onClick={() => switchPhoneView('board')}><Columns3 aria-hidden="true" />{tr("บอร์ด")}</button>
-        <button type="button" aria-pressed={phoneView === 'timeline'} onClick={() => switchPhoneView('timeline')}><ChartNoAxesGantt aria-hidden="true" />{tr("ไทม์ไลน์")}</button>
+      <div className="ksm-scope" role="tablist" aria-label={tr("มุมมองตารางงาน")}>
+        {PHONE_VIEWS.map(view => <button key={view} type="button" role="tab" aria-selected={phoneView === view} onClick={() => switchPhoneView(view)}>{viewName[view]}</button>)}
       </div>
     );
     const overdueWords = overdue.count ? tr("เลยกำหนด {0} รายการ", overdue.count) : '';
@@ -627,7 +646,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       onOpen: () => onSwitchTab(receivablesAccess ? 'receivables' : 'jobs'),
       openLabel: [tr("เงินรอรับ {0} {1} · ดูรายการ", monthLabelShort, formatCurrency(mobileOwed)), overdue.count ? `${overdueWords} ${formatCurrency(overdue.total)}` : ''].filter(Boolean).join(' · '),
     };
-    // เดือน keeps the box to one line so the month has the room; รายการ shows the overdue part beside the amount.
+    // One line in every view, so the tabs under it stay where the finger left them.
     const timeline = phoneView === 'timeline' ? buildCashTimeline(jobs, { todayKey, fromMonth: timelineMonths.from, months: timelineMonths.months }) : null;
     const working = phoneView === 'board' ? jobs.filter(job => job.isPosted === false) : [];
     const late = working.filter(job => (daysToDeliver(job, todayKey) ?? 0) < 0).length;
@@ -635,17 +654,16 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       ? { label: tr("เงินที่จะได้รับ"), icon: 'income', amount: formatCurrency(timeline.months.reduce((sum, month) => sum + month.expected, 0)), compact: true, note: spanWords(timelineMonths) }
       : phoneView === 'board'
       ? { label: tr("งานที่ยังไม่ส่ง"), icon: 'briefcase', amount: tr("{0} งาน", working.length), compact: true, note: late ? tr("เลยกำหนดส่ง {0} งาน", late) : undefined }
-      : phoneView === 'month'
-      ? { ...owed, compact: true, note: overdue.count ? `${overdueWords} · ${formatCurrency(overdue.total)}` : undefined }
-      : { ...owed, side: overdue.count ? <><small>{overdueWords}</small><b>{formatCurrency(overdue.total)}</b></> : undefined };
+      : { ...owed, compact: true, note: overdue.count ? `${overdueWords} · ${formatCurrency(overdue.total)}` : undefined };
     return (
       <div className="page-content ksm ksm-screen">
-        <MobilePageHero title={tr("ตารางงาน")} box={box}>{viewSwitch}</MobilePageHero>
+        <MobilePageHero title={tr("ตารางงาน")} box={box} />
+        {viewSwitch}
         {timeline
-          ? <TimelineView phone jobs={jobs} expenses={expenses} settings={settings} onAddJob={onAddJob} span={timelineMonths} onSpan={setTimelineMonths} onOpenJob={id => openPeek(id)} />
+          ? <TimelineView phone jobs={jobs} expenses={expenses} settings={settings} onAddJob={onAddJob} span={timelineMonths} onSpan={setTimelineMonths} onOpenJob={id => openPeek(id)} removal={jobRemoval} />
           : phoneView === 'board'
           ? <WorkBoard phone jobs={jobs} stages={stages} names={groupNames} onRenameGroup={onRenameGroup} fileCounts={fileCounts} onOpen={job => openPeek(job.id)} onMove={onMoveJob && moveStage} onAddStage={onAddStage} editing={stageEditing}
-              onManage={onChangeStages && (() => setManaging(true))} onCreate={createJob} onAsk={askForBoard} onSeeSent={() => onSwitchTab('jobs')} order={settings.stageOrder} onOrder={onOrderColumns} />
+              onManage={onChangeStages && (() => setManaging(true))} onCreate={createJob} onAsk={askForBoard} onSeeSent={() => onSwitchTab('jobs')} order={settings.stageOrder} onOrder={onOrderColumns} removal={jobRemoval} />
           : phoneView === 'month' ? monthView : listView}
         <JobPeekSheet
           job={peekJob}
@@ -656,6 +674,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
           onEdit={job => { setPeekId(null); onEditJob(job.id); }}
           onDelete={job => { setPeekId(null); onDeleteJob(job.id); }}
         />
+        {take.menu}
         {appointmentDialog}
         {deliveryDialog}
         {stageManager}
@@ -681,17 +700,17 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       <AnimatePresence mode="wait" initial={false}>
       {pageView === 'timeline' ? (
         <motion.div key="timeline" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: 0.18 }}>
-          <TimelineView jobs={jobs} expenses={expenses} settings={settings} onAddJob={onAddJob} span={timelineMonths} onSpan={setTimelineMonths} onOpenJob={id => openPeek(id)} />
+          <TimelineView jobs={jobs} expenses={expenses} settings={settings} onAddJob={onAddJob} span={timelineMonths} onSpan={setTimelineMonths} onOpenJob={id => openPeek(id)} removal={jobRemoval} />
         </motion.div>
       ) : pageView === 'board' ? (
         <motion.div key="board" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: 0.18 }}>
           <WorkBoard jobs={jobs} stages={stages} names={groupNames} onRenameGroup={onRenameGroup} fileCounts={fileCounts} onOpen={job => openPeek(job.id)} onMove={onMoveJob && moveStage} onAddStage={onAddStage} editing={stageEditing}
-            onManage={onChangeStages && (() => setManaging(true))} onCreate={createJob} onAsk={askForBoard} onSeeSent={() => onSwitchTab('jobs')} order={settings.stageOrder} onOrder={onOrderColumns} />
+            onManage={onChangeStages && (() => setManaging(true))} onCreate={createJob} onAsk={askForBoard} onSeeSent={() => onSwitchTab('jobs')} order={settings.stageOrder} onOrder={onOrderColumns} removal={jobRemoval} />
         </motion.div>
       ) : pageView === 'table' ? (
         <motion.div key="table" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: 0.18 }}>
           <WorkTable jobs={jobs} stages={stages} names={groupNames} fileCounts={fileCounts} onOpen={job => openPeek(job.id)} onMove={onMoveJob && onStageHere} onAddStage={onAddStageHere} editing={stageEditing} onSetDate={onMoveJob && ((job, date) => moveJobDay({ kind: 'post', date: job.postDate ?? '', jobId: job.id }, date))}
-            onManage={onChangeStages && (() => setManaging(true))} onCreate={createJob} onAsk={askForBoard} onNewStage={newStage} onSave={onMoveJob && saveCell} />
+            onManage={onChangeStages && (() => setManaging(true))} onCreate={createJob} onAsk={askForBoard} onNewStage={newStage} onSave={onMoveJob && saveCell} removal={jobRemoval} />
         </motion.div>
       ) : (
       <motion.div key="calendar" className="space-y-4" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: 0.18 }}>
@@ -755,7 +774,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
             </span>
           ))}
         </div>
-        {canAppoint && <p className="text-[11px] text-brand-muted">{tr("ชี้ที่วันแล้วกด + เพื่อเพิ่ม · กดการ์ดเพื่อดูรายละเอียด · ลากการ์ดเพื่อย้ายวัน")}</p>}
+        {canAppoint && <p className="text-[11px] text-brand-muted">{tr("ชี้ที่วันแล้วกด + เพื่อเพิ่ม · กดการ์ดเพื่อดูรายละเอียด · ลากการ์ดเพื่อย้ายวัน")}<span className="wb-mouse"> · {tr("คลิกขวาเพื่อลบ")}</span></p>}
       </div>
 
       {/* A month like Notion's (owner, 2026-12-12): one table, the day's cards inside its cell, + to add, drag to move. */}
@@ -804,7 +823,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
                 </div>
                 <div className="flex min-w-0 flex-col gap-1">
                   {shownAppointments.map(item => (
-                    <button key={item.id} type="button" draggable={!item.repeat} data-testid="calendar-appointment"
+                    <button key={item.id} type="button" draggable={!item.repeat} data-testid="calendar-appointment" {...take.rightClick(item.title, () => [appointmentRemoval(item)])}
                       onDragStart={event => { dragged.current = { type: 'appointment', id: item.id }; event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', item.title); }}
                       onDragEnd={() => { dragged.current = null; setDropOn(null); }}
                       onClick={event => { event.stopPropagation(); setDialog({ appointment: item, date: item.date }); }}
@@ -823,6 +842,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
                         key={e.id}
                         type="button"
                         draggable={movable}
+                        {...take.rightClick(e.partId ? tr(e.label) : e.jobName, () => eventRemovals(e))}
                         onDragStart={movable ? event => { dragged.current = { type: 'job', event: e }; event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', e.jobName); } : undefined}
                         onDragEnd={() => { dragged.current = null; setDropOn(null); }}
                         onClick={event => { event.stopPropagation(); openJob(e.jobId, e.partId); }}
@@ -861,25 +881,30 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
           ) : (
             <>
               {selectedAppointments.map(item => (
-                <button key={item.id} type="button" onClick={() => setDialog({ appointment: item, date: item.date })}
-                  className="flex w-full items-start gap-2 border-t border-brand-border py-2 text-left first:border-t-0 cursor-pointer">
+                <div key={item.id} className="flex items-center border-t border-brand-border first:border-t-0" {...take.rightClick(item.title, () => [appointmentRemoval(item)])}>
+                <button type="button" onClick={() => setDialog({ appointment: item, date: item.date })}
+                  className="flex min-w-0 flex-1 items-start gap-2 py-2 text-left cursor-pointer">
                   <span className="mt-[5px] inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-brand-text" />
                   <span className="min-w-0 text-xs leading-5 text-brand-text">
                     <span className="font-medium">{item.title}</span>
                     <span className="block text-brand-muted">{item.start ? `${appointmentTimeShort(item)} ${tr("น.")}` : tr("ทั้งวัน")}{item.place ? <> · <MapPin className="inline h-3 w-3 align-[-1px]" aria-hidden="true" /> {item.place}</> : null}{item.remindBefore !== null && item.remindBefore !== undefined ? ` · ${tr("เตือนใน LINE")}` : ''}</span>
                   </span>
                 </button>
+                {take.x(tr("ลบ {0}", item.title), appointmentRemoval(item))}
+                </div>
               ))}
               {selectedEvents.map((e) => (
+                <div key={e.id} className="flex items-center border-t border-brand-border first:border-t-0" {...take.rightClick(e.jobName, () => eventRemovals(e))}>
                 <button
-                  key={e.id}
                   type="button"
                   onClick={() => openJob(e.jobId, e.partId)}
-                  className="flex w-full items-start gap-2 border-t border-brand-border py-2 text-left first:border-t-0 cursor-pointer"
+                  className="flex min-w-0 flex-1 items-start gap-2 py-2 text-left cursor-pointer"
                 >
                   <span className="mt-[5px] inline-block h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: EVENT_STYLES[e.kind].dot }} />
                   <span className="text-xs text-brand-text">{tr(e.label)}</span>
                 </button>
+                {take.x(tr("ลบ {0}", e.jobName), eventRemovals(e).at(-1))}
+                </div>
               ))}
             </>
           )}
@@ -894,6 +919,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       </motion.div>
       )}
       </AnimatePresence>
+      {take.menu}
       {appointmentDialog}
       {deliveryDialog}
       {stageManager}

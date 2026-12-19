@@ -1,12 +1,15 @@
 import type { AppSettings, Job } from './types.js';
+import { roundMoney } from './wht.js';
 
 // สถานะงาน (owner, 2026-12-18, with their own Notion "Flow Board"; then: "เริ่มจากที่ไม่มีอะไรก่อน ให้เขา add on สถานะของเขาเอง ...
 // คล้ายๆ Notion", and: "ให้ลูกค้าเพิ่มเอง อย่าไปกำหนด ให้มันเป็นช่องสถานะเลย แล้วแต่ว่าจะเพิ่มไม่เพิ่ม เผื่อเขาเขียนสถานะขนส่ง"): an empty field on
 // a job that takes the person's own words. The list starts empty; a name typed anywhere is added to it and stays for
-// every job. It never changes whether a job is delivered (isPosted) or paid (Job.status): a delivered job can be
+// every job. It never changes whether a job is delivered (isPosted) or paid (Job.status), and money only where the person gave it
+// an amount (charge): a delivered job can be
 // กำลังจัดส่ง. A status left from before the delivery is not shown after it; one chosen after it is (workStageSent).
 
-export interface WorkStage { id: string; label: string; /** Its colour, 0 to STAGE_TONES - 1: given once, changed only by the person, so it never moves with the order. */ tone?: number }
+export interface WorkStage { id: string; label: string; /** Its colour, 0 to STAGE_TONES - 1: given once, changed only by the person, so it never moves with the order. */ tone?: number;
+  /** Money a job gets once when it is moved here (owner, 2026-12-19; shared/jobExtras.ts). None unless the person sets one. */ charge?: number }
 
 /** The board's two groups for jobs without a status: in progress, and delivered. Not statuses, never offered as one. */
 export const NO_STAGE = 'none';
@@ -24,6 +27,7 @@ export const TONE_ORDER: readonly number[] = [7, 0, 8, 6, 1, 4, 9, 2, 3, 5];
 export const STAGE_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 const clean = (label: unknown) => String(label ?? '').replace(/\s+/g, ' ').trim().slice(0, STAGE_LABEL_MAX).trim();
+const chargeOk = (charge: unknown): charge is number => typeof charge === 'number' && Number.isFinite(charge) && charge > 0 && charge <= 1e12;
 const toneOk = (tone: unknown): tone is number => Number.isInteger(tone) && (tone as number) >= 0 && (tone as number) < STAGE_TONES;
 
 /** The colour a new status gets: the one used least so far. */
@@ -40,7 +44,7 @@ export function tidyStages(list: readonly Partial<WorkStage>[]): WorkStage[] {
     const id = String(item?.id ?? ''), label = clean(item?.label);
     if (!STAGE_ID.test(id) || !label || seen.has(id)) continue;
     seen.add(id);
-    kept.push({ id, label, tone: toneOk(item.tone) ? item.tone : nextTone(kept) });
+    kept.push({ id, label, tone: toneOk(item.tone) ? item.tone : nextTone(kept), ...(chargeOk(item.charge) ? { charge: roundMoney(item.charge) } : {}) });
     if (kept.length === STAGES_MAX) break;
   }
   return kept;
@@ -93,11 +97,16 @@ export function ownStageOf(job: Pick<Job, 'isPosted' | 'workStage' | 'workStageS
   return stages.find(stage => stage.id === id) ?? null;
 }
 
-/** One status renamed or given another colour; a name already used by another is left as it was. */
-export function editStage(stages: readonly WorkStage[], id: string, change: { label?: string; tone?: number }): WorkStage[] {
+/** One status renamed, given another colour or an amount (0 for none); a name already used by another is left as it was. */
+export function editStage(stages: readonly WorkStage[], id: string, change: { label?: string; tone?: number; charge?: number }): WorkStage[] {
   const label = change.label === undefined ? '' : clean(change.label);
   const taken = stages.some(stage => stage.id !== id && stage.label.toLowerCase() === label.toLowerCase());
-  return stages.map(stage => (stage.id !== id ? stage : { ...stage, ...(label && !taken ? { label } : {}), ...(toneOk(change.tone) ? { tone: change.tone } : {}) }));
+  return stages.map(stage => {
+    if (stage.id !== id) return stage;
+    const { charge, ...rest } = { ...stage, ...(label && !taken ? { label } : {}), ...(toneOk(change.tone) ? { tone: change.tone } : {}) };
+    const amount = change.charge === undefined ? charge : change.charge;
+    return chargeOk(amount) ? { ...rest, charge: roundMoney(amount) } : rest;
+  });
 }
 /**
  * The board's columns from left to right, by id, NO_STAGE and SENT_STAGE among them (owner, 2026-12-19: "โยกช่องสี่เหลี่ยมมาไว้ด้านหน้า

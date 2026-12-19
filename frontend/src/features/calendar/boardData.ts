@@ -5,7 +5,7 @@ import { jobNetReceivable } from '../../../../shared/wht';
 // ตารางงาน as a board and as a table (owner, 2026-12-18, their Notion "Flow Board"): every job in the column of its
 // สถานะงาน (shared/workStages.ts). Pure, so the order and the counts can be tested without a page.
 
-export interface BoardColumn { id: string; label: string; tone?: number; jobs: Job[]; /** Delivered jobs left out of the column. */ hidden: number }
+export interface BoardColumn { id: string; label: string; tone?: number; charge?: number; jobs: Job[]; /** Delivered jobs left out of the column. */ hidden: number }
 
 /** Delivered jobs shown on the board; the rest are in หน้างาน. */
 export const SENT_SHOWN = 8;

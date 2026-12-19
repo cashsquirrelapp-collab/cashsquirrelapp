@@ -2,11 +2,12 @@ import React from 'react';
 import { AlignLeft, Loader2, Paperclip, Plus } from 'lucide-react';
 import type { Job } from '../../../../shared/types';
 import { spaceLabel } from '../../../../shared/plans';
-import { VAULT_ACCEPT, VAULT_MAX_BYTES } from '../../../../shared/vault';
+import { VAULT_ACCEPT, VAULT_MAX_BYTES, type VaultFile } from '../../../../shared/vault';
 import { jobFiles } from '../../../../shared/vaultStatus';
 import { PART_FILES_MAX, partsOf } from '../../../../shared/jobParts';
 import { FileRow, isVaultFileType, readyVaultFiles, useVaultMaybe } from '../vault/VaultProvider';
 import { briefParts } from './boardData';
+import { useRemoval, type Removal } from './RemoveMenu';
 import { tr } from '../../i18n/tr';
 import './board.css';
 
@@ -110,7 +111,10 @@ function JobFiles({ job, piece }: { job: Job; piece?: PieceFiles }) {
   // A file sent in LINE a moment ago is already with the job on the server: the list is read again as the page opens.
   const reload = vault?.available ? vault.reload : null;
   React.useEffect(() => { void reload?.().catch(() => undefined); }, [job.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const take = useRemoval();
   if (!vault?.available) return null;
+  // The app asks before a file goes.
+  const removal = (file: VaultFile): Removal => ({ label: tr("ลบไฟล์"), run: () => vault.remove(file) });
   // What belongs to a piece is on the piece's own page; a file sent in LINE is the job's.
   const inPieces = new Set(partsOf(job).flatMap(part => part.files ?? []));
   const files = piece ? vault.files.filter(file => piece.files.includes(file.id)) : jobFiles(job, vault.files).filter(file => !inPieces.has(file.id));
@@ -147,8 +151,9 @@ function JobFiles({ job, piece }: { job: Job; piece?: PieceFiles }) {
           onChange={event => { const list = event.target.files ? Array.from(event.target.files) : []; event.target.value = ''; void attach(list); }} />
       </div>
       {files.length > 0
-        ? <ul className="wb-filelist">{files.map(file => <FileRow key={file.id} file={file} onRemove={vault.remove} />)}</ul>
+        ? <ul className="wb-filelist">{files.map(file => <FileRow key={file.id} file={file} onRemove={vault.remove} {...take.rightClick(file.fileName, () => [removal(file)])} after={take.x(tr("ลบ {0}", file.fileName), removal(file))} />)}</ul>
         : <p className="wb-files-empty">{vault.ready ? piece ? tr("ยังไม่มีไฟล์ แนบรูปหรือ PDF ของชิ้นนี้ได้ที่นี่") : tr("ยังไม่มีไฟล์ ส่งรูปหรือ PDF ให้เลขาใน LINE แล้วเลือกงานนี้ ไฟล์จะมาอยู่ตรงนี้") : tr("กำลังโหลดไฟล์…")}</p>}
+      {take.menu}
       {full && (
         <p role="alert" className="wb-files-note">{tr("คลังเอกสารใช้พื้นที่ครบ {0} แล้ว", spaceLabel(vault.fileLimit ?? 0))}{!vault.isPro && <>{' '}<button type="button" onClick={vault.upgrade}>{tr("ดูแพ็กเกจ")}</button></>}</p>
       )}

@@ -18,7 +18,7 @@ export interface JobInstallment {
   status: 'pending' | 'paid';
 }
 
-/** One piece of a job sold as a lot, งานย่อย (shared/jobParts.ts). It never holds money: that stays on the job, once. */
+/** One piece of a job sold as a lot, งานย่อย (shared/jobParts.ts). It never holds money: that stays on the job. */
 export interface JobPart {
   id: string;
   name: string;
@@ -31,6 +31,18 @@ export interface JobPart {
   note?: string;
   /** Its own files, by their ids in the vault; each is kept there under the job. */
   files?: string[];
+}
+
+/** One line of คิดเงินเพิ่ม (shared/jobExtras.ts): a price, the times it was done, and how many of them the job's price already holds. */
+export interface JobExtra {
+  id: string;
+  name: string;
+  price: number;
+  count: number;
+  free: number;
+  /** Added by a status that holds an amount, and what it was counted for: the job, or the ids of its งานย่อย. */
+  stage?: string;
+  from?: string[];
 }
 
 export interface Job {
@@ -79,6 +91,8 @@ export interface Job {
   installments?: JobInstallment[]; // ตารางรับเงินแต่ละงวด (มีเฉพาะงานที่แบ่งชำระ)
   /** งานย่อย, in the person's own order; the money above is for all of them together. */
   parts?: JobPart[];
+  /** คิดเงินเพิ่ม (shared/jobExtras.ts): already inside `value`. */
+  extras?: JobExtra[];
   lastActivityAt?: string; // ISO time of the last add/edit (e.g. recording a payment); orders same-day jobs
   /** Where the job sits in the account's connected sheet (หน้างานจากชีต, ฟีเจอร์ทดลอง; shared/googleSheets.ts SheetLink). */
   sheetLink?: { fileId: string; tab: string; row: number; gid?: number; missing?: true; sig?: string; wrote?: string };
@@ -182,7 +196,7 @@ export interface SheetSeen { fileId: string; jobs?: Record<string, number>; expe
 
 export interface AppSettings {
   /** The account's own สถานะงาน, in order (shared/workStages.ts); none until it adds some. */
-  workStages?: { id: string; label: string; tone?: number }[];
+  workStages?: { id: string; label: string; tone?: number; charge?: number }[];
   /** What the person does, in a few words, as they told เลขา (shared/workBoard.ts). */
   workAbout?: string;
   /** Sets of งานย่อย their kind of work repeats, put into a job at one press. */

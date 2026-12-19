@@ -1,4 +1,5 @@
 import React from 'react';
+import { extrasTotal } from '../../../../shared/jobExtras';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { CalendarDays, ChevronDown, ChevronRight, X } from 'lucide-react';
@@ -235,6 +236,9 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
   }, [open, mobile]);
 
   const gross = Math.max(0, parseFloat(value) || 0);
+  // คิดเงินเพิ่ม is typed on the job's page in ตารางงาน; here the value is the whole of it.
+  const extra = extrasTotal(job);
+  const extraText = extra > 0 ? <p className="mt-1 text-xs leading-5 text-brand-muted">{tr("รวมยอดคิดเพิ่ม {0} ไว้แล้ว", formatCurrency(extra))}</p> : null;
   const customRate = whtCustom === null ? null : whtCustom.trim() === '' ? NaN : Number(whtCustom);
   const customRateValid = customRate !== null && isValidWhtRate(customRate);
   // The rate that is saved and calculated with; an invalid custom entry counts as 0 until fixed.
@@ -272,6 +276,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
     if (!name.trim()) next.name = tr("กรุณาระบุชื่องาน");
     const jobValue = Number(value);
     if (!value.trim() || !Number.isFinite(jobValue) || jobValue <= 0) next.value = tr("กรุณาระบุมูลค่างาน");
+    else if (jobValue < extra) next.value = tr("มูลค่างานต้องไม่น้อยกว่ายอดคิดเพิ่ม {0}", formatCurrency(extra));
     // Phones ask the delivery date of delivered work; computers show no calendar for ส่งงานแล้ว, so it is today.
     if (isPosted && !postDate && mobile) next.postDate = tr("กรุณาเลือกวันที่ส่งงาน");
     const deliveredOn = isPosted && !postDate ? todayStr() : postDate;
@@ -821,7 +826,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
               aria-invalid={Boolean(errors.value)}
             />
           </div>
-          {errorText('value')}
+          {errorText('value')}{extraText}
         </div>
         <div className="ksm-field">
           <label htmlFor="job-form-client"><span>{tr("ลูกค้า")}</span><small>{tr("ไม่บังคับ")}</small></label>
@@ -950,7 +955,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
                         aria-invalid={Boolean(errors.value)}
                       />
                     </div>
-                    {errorText('value')}
+                    {errorText('value')}{extraText}
                   </div>
                 </div>
               </section>

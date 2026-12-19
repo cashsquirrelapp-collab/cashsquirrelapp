@@ -10,6 +10,7 @@ import type { UserRow } from '../services/lineAssistant.js';
 import { deliveryReminderOn, wht50ReminderOn } from '../../../shared/notifDefaults.js';
 import { deliveryTime } from '../../../shared/deliveryTime.js';
 import type { ToolOutcome, ToolSpec } from './types.js';
+import { basePrice, extraAmount, extrasOf } from '../../../shared/jobExtras.js';
 import { reminderKindOf } from '../../../shared/jobReminders.js';
 
 // These reads only use the already authenticated account snapshot. Model arguments cannot select an owner,
@@ -132,7 +133,8 @@ export function executeAccountTool(name: string, args: Record<string, unknown>, 
       payment_status: text(job.paymentStatus), deposit_date: date(job.depositDate), deposit_amount: optionalNumber(job.depositAmount),
       remind_at: dateOrTimestamp(job.remindAt), remind_time: typeof job.remindTime === 'string' ? job.remindTime : null,
       remind_kind: typeof job.remindTime === 'string' ? reminderKindOf(job) : null, remind_note: text(job.remindNote, 80) || null, follow_up_count: number(job.followUpCount), last_follow_up_date: date(job.lastFollowUpDate),
-      last_activity_at: dateOrTimestamp(job.lastActivityAt) },
+      last_activity_at: dateOrTimestamp(job.lastActivityAt),
+      ...(extrasOf(job as unknown as Job).length ? { own_price: basePrice(job as unknown as Job), extra_charges_in_value: extrasOf(job as unknown as Job).map(extra => ({ name: text(extra.name), price: extra.price, included: extra.free, times: extra.count, amount: extraAmount(extra) })) } : {}) },
       installments: page(installments, input), received_entries: page(receipts, input),
       undated_received_amount: roundMoney(receipts.filter(row => !row.date).reduce((sum, row) => sum + row.amount, 0)),
       note: 'วันที่รับเงินที่ไม่ทราบเป็น null; ห้ามใช้วันครบกำหนดหรือวันส่งงานแทนวันที่รับเงินจริง' });

@@ -1,4 +1,5 @@
 import PageHeader from '../../components/ui/PageHeader';
+import { basePrice, extraItems } from '../../../../shared/jobExtras';
 import { ContentLoadingSkeleton } from '../../components/ui/AppLoadingSkeleton';
 import { uiPrimaryButton, uiSurface } from '../../components/ui/uiStyles';
 import { privateCache } from '../../services/privateCache';
@@ -361,13 +362,16 @@ export const InvoiceTab: React.FC<InvoiceTabProps> = ({
     setClientName(job.client || '');
     const known = findSavedClient(clients, job.client || '');
     if (known) applySavedClient(known);
+    const lines = basePrice(job) > 0 ? extraItems(job) : [];
     setInvoiceItems([
       {
         id: 'job-item',
         description: tr("ค่าบริการงาน: {0} ({1})", job.name, job.type),
         quantity: 1,
-        price: job.value || 0
-      }
+        // คิดเงินเพิ่ม is told apart from the job's own price, as the client will ask about it.
+        price: lines.length ? basePrice(job) : job.value || 0
+      },
+      ...lines
     ]);
     setDueDate(job.payDate || '');
     setWhtRate(job.whtRate || 0);

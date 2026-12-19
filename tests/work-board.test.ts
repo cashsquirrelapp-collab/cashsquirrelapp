@@ -268,7 +268,9 @@ test('a due day picked by hand gives the credit term; only a paid job has the da
 test('เลิกทำ puts the same fields back, and never turns an old job with nothing owed into a payment', () => {
   const was = field({});
   assert.deepEqual(fieldsBefore(was, { value: 1, pending: 1 }), { value: 10000, pending: 10000 });
-  assert.deepEqual(fieldsBefore(field({ pending: 0, paymentStatus: undefined }), { value: 1, pending: 1 }), { value: 10000 });
+  // With the price put back, what is owed is worked out from it: left out, it would keep the sum of the price taken back.
+  assert.deepEqual(fieldsBefore(field({ pending: 0, paymentStatus: undefined }), { value: 1, pending: 1 }), { value: 10000, pending: 10000 });
+  assert.deepEqual(fieldsBefore(field({ pending: 0, paymentStatus: undefined }), { pending: 1 }), {});
 });
 
 test('ยังไม่มีสถานะ and ส่งงานแล้ว take the person\'s own names; what they hold stays', () => {

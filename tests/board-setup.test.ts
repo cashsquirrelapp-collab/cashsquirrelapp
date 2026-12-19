@@ -147,3 +147,26 @@ test('เปิดบอร์ด on the card is a path the app opens; an unknow
   assert.equal(safeAssistantPath('/calendar?view=board', context), '/calendar/me?view=board');
   assert.equal(safeAssistantPath('/calendar?view=evil', context), null);
 });
+
+// Owner, 2026-12-19: "สมมติกูเกินดราฟที่ 4 แล้ว กูจะคิดดราฟละ 300 ... สามารถใส่ยอดเงินได้ด้วย".
+test('เลขา puts money on a job by a condition, adds it to the value by itself, and waits for the person before saving', async () => {
+  const { run, saved } = fixture({ ...kept, workStages: [{ id: 'st-old', label: 'พาชม', tone: 3 }, { id: 'st-own', label: 'ดราฟ 5', tone: 7, charge: 300 }] });
+  const asked = await run('propose_edit_job', { job_id: 'job-1', extra_charges: [{ name: 'ดราฟ', price: 300, included: 4, times: 6 }, { name: 'ค่าเดินทาง', price: 500 }] });
+  const record = saved.at(-1)!.record as unknown as Job;
+  assert.deepEqual([record.value, record.pending, record.extras!.map(extra => [extra.name, extra.price, extra.free, extra.count])], [51100, 51100, [['ดราฟ', 300, 4, 6], ['ค่าเดินทาง', 500, 0, 1]]]);
+  assert.equal(asked.card?.kind === 'confirm' && asked.card.board, undefined, 'money on a saved job is not saved at once');
+  assert.ok(saved.at(-1)!.changes.some(row => row.label === 'คิดเงินเพิ่ม' && /หลังครบ 4 ครั้ง · ทำแล้ว 6 ครั้ง = \+฿600/.test(row.value)));
+  // The amount the person put on a status goes with a move there, and the card says so.
+  await run('propose_edit_job', { job_id: 'job-1', work_status: 'ดราฟ 5' });
+  const moved = saved.at(-1)!.record as unknown as Job;
+  assert.deepEqual([moved.workStage, moved.value, moved.extras![0].stage], ['st-own', 50300, 'st-own']);
+  assert.ok(saved.at(-1)!.changes.some(row => row.value === 'ดราฟ 5 +฿300'));
+  // A new job: the condition is kept, nothing is charged until it is passed; said as paid, it is paid with its extras.
+  await run('propose_add_job', { name: 'วิดีโอเปิดตัว', value: 20000, client: 'คุณนก', delivered: false, extra_charges: [{ name: 'ดราฟ', price: 300, included: 4 }] });
+  const fresh = saved.at(-1)!.record as unknown as Job;
+  assert.deepEqual([fresh.value, fresh.extras![0].count], [20000, 0]);
+  assert.match(String(result(await run('propose_edit_job', { job_id: 'job-1', extra_charges: [{ name: '', price: 300 }] })).error), /ต้องมีชื่อ/);
+  assert.ok(BOARD_WORDS.test('งานคุณนกเกินดราฟ 4 ไปอีก 2 คิดดราฟละ 300') && BOARD_WORDS.test('คิดค่าเดินทางเพิ่ม 500 งานคุณนก'));
+  const edit = toolsFor('action').find(tool => tool.name === 'propose_edit_job')!;
+  assert.ok('extra_charges' in edit.parameters.properties && !('extra_charges' in withoutBoard(edit).parameters.properties));
+});

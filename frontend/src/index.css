@@ -356,6 +356,8 @@ svg.lucide[stroke-width="2"] { stroke-width: 1.7; }
     transition: margin-right 0.34s cubic-bezier(0.22, 1, 0.36, 1);
   }
   .app-shell > .asx-panel-host > #main-content { background-color: transparent; }
+  /* It takes the focus from the skip link and from a press on the page; a browser's blue frame round everything says nothing. */
+  #main-content:focus-visible { outline: none; }
   /* The card's margin and rim (13px a side) come out of the page's side padding, so every page keeps the width
      its tables and grids were sized for. */
   .app-shell > .asx-panel-host:not(.is-chat-focus) > #main-content { padding-left: 19px; padding-right: 19px; }

@@ -1453,9 +1453,11 @@ test('mobile jobs and receivables follow the design; every job action is still r
  await expect(page.getByRole('heading',{name:'ตารางงาน',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'เครื่องมือทั้งหมด'})).toHaveCount(0); // on the bottom bar, not a tool page
  const todayKey='2026-10-15';
- // the box: the month's money still to receive, and beside it what is overdue
- await expect(page.locator('.ksm-toolhero .ksm-hero-side')).toContainText('เลยกำหนด 1 รายการ');
- await expect(page.locator('.ksm-toolhero .ksm-hero-side')).toContainText('฿12,000');
+ await expect(page.getByRole('tablist',{name:'มุมมองตารางงาน'}).getByRole('tab',{name:'ปฏิทิน',exact:true})).toHaveAttribute('aria-selected','true'); // always first (owner, 2026-12-19)
+ await page.getByRole('tablist',{name:'มุมมองตารางงาน'}).getByRole('tab',{name:'รายการ',exact:true}).click();
+ // the box: the month's money still to receive, and under its name what is overdue
+ await expect(page.locator('.ksm-toolhero .ksm-hero-note')).toContainText('เลยกำหนด 1 รายการ');
+ await expect(page.locator('.ksm-toolhero .ksm-hero-note')).toContainText('฿12,000');
  await expect(page.locator('.ksm-sched-days > button')).toHaveCount(7);
  await expect(page.locator('.ksm-sched-days > button.is-today')).toHaveAttribute('aria-pressed','true'); // opens on today
  await expect(page.locator(`#sched-${todayKey}`)).toContainText('฿4,000'); // the job due today
@@ -1467,7 +1469,7 @@ test('mobile jobs and receivables follow the design; every job action is still r
  await expect(page.locator('#sched-2026-10-12 .ksm-sched-row.is-overdue')).toContainText('฿12,000');
  await expect(page.locator('#sched-2026-10-12 .ksm-sched-row.is-overdue')).toContainText('เลยกำหนดรับเงิน');
  // เดือน: every day of the month, the amounts on their days
- await page.getByRole('group',{name:'มุมมอง'}).getByRole('button',{name:'เดือน',exact:true}).click();
+ await page.getByRole('tablist',{name:'มุมมองตารางงาน'}).getByRole('tab',{name:'ปฏิทิน',exact:true}).click();
  const today=new Date(MID_MONTH);
  await expect(page.locator('.ksm-sched-cells > button')).toHaveCount(new Date(today.getFullYear(),today.getMonth()+1,0).getDate());
  await expect(page.locator('.ksm-sched-cells > button.is-today .ksm-sched-tag.is-due')).toHaveText('฿4,000');

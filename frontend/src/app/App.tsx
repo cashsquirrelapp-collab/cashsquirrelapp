@@ -699,6 +699,8 @@ export default function App() {
     // 2026-12-06: "กดปุ๊บใบขึ้นปั๊บ").
     if (workspace && isUpdateReady() && reloadForUpdate(`${workspaceRoutePath(tab, workspace)}${keepSearch ? window.location.search : ''}`)) return;
     prefetchFeature(tab);
+    // ตารางงาน pressed while it is open on another of its views: the calendar again, as on arrival.
+    if (tab === 'calendar' && !keepSearch) setCalendarView(ask => ({ view: 'calendar', n: ask.n + 1 }));
     startTransition(() => setActiveTab(tab));
     if (workspace) navigatePath(workspaceRoutePath(tab, workspace));
   };
@@ -2857,7 +2859,7 @@ export default function App() {
 
   /** `notice` replaces the generic "saved" toast when the caller knows better what happened
    * (e.g. a reminder was set), so one toast says it instead of a toast plus a dialog. */
-  const handleEditJob = (id: string, updated: Partial<Job>, notice?: { title: string; message: string; quiet?: boolean; action?: { label: string; onClick: () => void } }) => {
+  const handleEditJob = (id: string, updated: Partial<Job>, notice?: { title: string; message: string; quiet?: boolean; plain?: boolean; action?: { label: string; onClick: () => void } }) => {
     // Use the latest state for local save feedback and preserve the existing payment transitions.
     let oldJob: Job | undefined;
     const stamped = { ...updated, lastActivityAt: new Date().toISOString() };
@@ -2868,14 +2870,15 @@ export default function App() {
       return prev.map(j => j.id === id ? { ...j, ...stamped } : j);
     });
 
-    const wasCompleted = (updated.status === 'done' && oldJob?.status !== 'done') ||
+    // `plain`: put back, or a price worked out again (คิดเงินเพิ่ม). Paid or part paid by that, no money came in.
+    const wasCompleted = !notice?.plain && ((updated.status === 'done' && oldJob?.status !== 'done') ||
                          (updated.paymentStatus === 'paid' && oldJob?.paymentStatus !== 'paid') ||
-                         (updated.pending === 0 && (oldJob?.pending ?? 0) > 0);
+                         (updated.pending === 0 && (oldJob?.pending ?? 0) > 0));
 
     // Keep in-app feedback distinct for delivery, deposits and full payment.
-    const wasDelivered = !wasCompleted && updated.isPosted === true && oldJob?.isPosted === false;
+    const wasDelivered = !notice?.plain && !wasCompleted && updated.isPosted === true && oldJob?.isPosted === false;
 
-    const wasPartialPayment = !wasCompleted && !wasDelivered && updated.status === 'partial'
+    const wasPartialPayment = !notice?.plain && !wasCompleted && !wasDelivered && updated.status === 'partial'
       && (oldJob?.status !== 'partial' || (updated.received ?? 0) > (oldJob?.received ?? 0));
 
     if (wasCompleted) {
@@ -4375,6 +4378,7 @@ export default function App() {
                   onChangeStages={updateWorkStages}
                   onOrderColumns={ids => setSettings(prev => { const next = reorderGroups(workStagesOf(prev), prev.stageOrder, ids); return { ...prev, workStages: next.stages, stageOrder: next.order }; })}
                   onChangeStageNames={stageNames => setSettings(prev => ({ ...prev, stageNames }))}
+                  onDropTemplate={id => setSettings(prev => ({ ...prev, workTemplates: (prev.workTemplates ?? []).filter(set => set.id !== id) }))}
                   jobTypes={jobTypes}
                   onAddJobType={label => setJobTypes(prev => (prev.includes(label) ? prev : [...prev, label]))}
                   openJobId={calendarJobId}
@@ -4387,7 +4391,7 @@ export default function App() {
                   }}
                   onSwitchTab={(id: string) => { if (NAV_ITEMS.some(item => item.key === id)) navigateTab(id as TabKey); }}
                   initialDateKey={calendarFocusDate}
-                  linkedView={calendarLinkView}
+                  linkedView={calendarView.n ? null : calendarLinkView}
                   askedView={calendarView}
                   onAskBuddy={showBuddy ? askBuddy : undefined}
                   onInitialDateHandled={() => setCalendarFocusDate(null)}
@@ -4486,8 +4490,6 @@ export default function App() {
             current={isMobileMenuOpen ? 'dashboard' : activeTab === 'dashboard' ? (phoneFinance ? 'finance' : 'dashboard') : activeTab === 'jobs' || activeTab === 'calendar' || activeTab === 'incomeExpense' ? activeTab : 'dashboard'}
             onSelect={tab => {
               if (tab === 'menu') { setIsMobileMenuOpen(true); return; }
-              // The bar's ปฏิทิน always opens the calendar view; ไทม์ไลน์ is one tap away on the page and in the menu.
-              if (tab === 'calendar') { try { localStorage.setItem('cashsquirrel_calendar_view', 'calendar'); } catch { /* the calendar falls back to its default view */ } }
               setIsMobileMenuOpen(false);
               // หน้าแรก and การเงิน are the two faces of the overview tab.
               if (tab === 'dashboard' || tab === 'finance') { setPhoneFinance(tab === 'finance'); navigateTab('dashboard'); return; }

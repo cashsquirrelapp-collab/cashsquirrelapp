@@ -1,6 +1,7 @@
 import React from 'react';
-import { BellRing, CalendarCheck, CalendarDays, Check, ChevronDown, CircleDollarSign, Clock, Percent, Plus, Search, Tag, User, Wallet, X } from 'lucide-react';
+import { BellRing, CalendarCheck, CalendarDays, Check, ChevronDown, CircleDollarSign, CirclePlus, Clock, Percent, Plus, Search, Tag, User, Wallet, X } from 'lucide-react';
 import type { Job } from '../../../../shared/types';
+import { extrasTotal } from '../../../../shared/jobExtras';
 import { jobNetReceivable, WHT_PRESET_RATES } from '../../../../shared/wht';
 import { REMIND_TIME_PATTERN, reminderKindOf, reminderKindWords, type ReminderKind } from '../../../../shared/jobReminders';
 import { DEFAULT_JOB_TYPES, formatCurrency, safeFormatThaiDate, toLocalDateKey } from '../../utils';
@@ -11,8 +12,10 @@ import JobReminderField, { reminderError, type ReminderAccess } from '../jobs/Jo
 import { dayKey, deliveryEdit, dueEdit, fieldsBefore, hasInstallments, moneyEdit, paidDayEdit, unpaidEdit, type MoneyProblem } from '../jobs/jobFieldEdits';
 import { paymentOf } from './boardData';
 import { PeekRow } from './CenterPeek';
+import { JobExtras, type UsedTerms } from './JobExtras';
 import { Anchored } from './StageMenu';
 import { GrowingText } from './JobWorkArea';
+import type { Removal } from './RemoveMenu';
 import { tr } from '../../i18n/tr';
 import './board.css';
 
@@ -22,7 +25,10 @@ import './board.css';
 // the instalments, and taking back a payment.
 
 export interface JobEditing {
-  save: (jobId: string, patch: Partial<Job>) => void;
+  /** `back`: put as it was, or a price worked out again. Not news, even when it makes the job paid again. */
+  save: (jobId: string, patch: Partial<Job>, back?: boolean) => void;
+  /** Conditions of คิดเงินเพิ่ม used on other jobs, to put on this one. */
+  termsUsed?: (job: Job) => UsedTerms;
   /** The account's own ประเภทงาน, beside the usual ones. */
   types: readonly string[];
   onAddType?: (label: string) => void;
@@ -31,22 +37,22 @@ export interface JobEditing {
   remindersUsed: (month: string, jobId: string) => number;
 }
 
-export type Apply = (patch: Partial<Job>, words: string) => void;
+export type Apply = (patch: Partial<Job>, words: string, back?: boolean) => void;
 
 /** Keeps a change and says so in one line, with เลิกทำ for the last one. */
 export function useSavedLine(job: Job | null, editing: JobEditing | undefined): { apply: Apply; line: React.ReactNode } {
   const [last, setLast] = React.useState<{ id: string; words: string; before: Partial<Job> } | null>(null);
-  const apply: Apply = (patch, words) => {
+  const apply: Apply = (patch, words, back) => {
     if (!job || !editing) return;
     setLast({ id: job.id, words, before: fieldsBefore(job, patch) });
-    editing.save(job.id, patch);
+    editing.save(job.id, patch, back);
   };
   const said = last && last.id === job?.id ? last : null;
   return {
     apply,
     line: (
       <p className="wb-saved" role="status">
-        {said && <><Check aria-hidden="true" /><span>{said.words}</span><button type="button" onClick={() => { editing?.save(said.id, said.before); setLast(null); }}>{tr("เลิกทำ")}</button></>}
+        {said && <><Check aria-hidden="true" /><span>{said.words}</span><button type="button" onClick={() => { editing?.save(said.id, said.before, true); setLast(null); }}>{tr("เลิกทำ")}</button></>}
       </p>
     ),
   };
@@ -117,7 +123,8 @@ export function ClientField({ job, apply, cell = false }: { job: Job; apply: App
     onChange={event => field.change(event.target.value)} onBlur={field.keep} onKeyDown={field.keys} />;
 }
 
-const moneyProblem = (problem: MoneyProblem) => ({
+const moneyProblem = (problem: MoneyProblem, job: Job) => ({
+  extras: tr("มูลค่างานต้องไม่น้อยกว่ายอดคิดเพิ่ม {0}", formatCurrency(extrasTotal(job))),
   value: tr("กรุณาระบุมูลค่างาน"), rate: tr("ใส่อัตรา 0–100% ทศนิยมไม่เกิน 2 ตำแหน่ง"), received: tr("ยอดที่รับแล้วต้องไม่เกินยอดรับสุทธิ"), installments: tr("งานนี้แบ่งงวดไว้ แก้ยอดพร้อมงวดที่ปุ่มแก้ไขงาน"),
 }[problem]);
 
@@ -127,7 +134,7 @@ export function ValueField({ job, apply, big = false, cell = false }: { job: Job
     const value = parseFloat(typed) || 0;
     if (value === job.value) return null;
     const edit = moneyEdit(job, { value });
-    if (edit.problem) return moneyProblem(edit.problem);
+    if (edit.problem) return moneyProblem(edit.problem, job);
     apply(edit.patch, tr("บันทึกมูลค่างานแล้ว"));
     return null;
   });
@@ -139,7 +146,7 @@ export function ValueField({ job, apply, big = false, cell = false }: { job: Job
       {field.problem && <b role="alert">{field.problem}</b>}
     </span>
   );
-  if (hasInstallments(job)) return <div className="wb-still"><span className={big ? 'wb-bigvalue' : 'tabular-nums'}>{formatCurrency(job.value || 0)}</span><small>{moneyProblem('installments')}</small></div>;
+  if (hasInstallments(job)) return <div className="wb-still"><span className={big ? 'wb-bigvalue' : 'tabular-nums'}>{formatCurrency(job.value || 0)}</span><small>{moneyProblem('installments', job)}</small></div>;
   return (
     <>
       <label className={`wb-line wb-moneyline${big ? ' is-big' : ''}`}><span aria-hidden="true">฿</span>
@@ -204,7 +211,7 @@ function RateField({ job, apply, phone }: { job: Job; apply: Apply; phone: boole
   const take = (rate: number) => {
     if (rate === now) { close(); return; }
     const edit = moneyEdit(job, { whtRate: rate });
-    if (edit.problem) { setProblem(moneyProblem(edit.problem)); return; }
+    if (edit.problem) { setProblem(moneyProblem(edit.problem, job)); return; }
     close();
     apply(edit.patch, tr("บันทึกหัก ณ ที่จ่ายแล้ว"));
   };
@@ -307,13 +314,14 @@ const reminderWords = (job: Job) => {
   return date ? `${safeFormatThaiDate(date)}${job.remindTime ? ` ${job.remindTime} ${tr("น.")} · ${tr(reminderKindWords(reminderKindOf(job), job.remindNote))}` : ''}` : null;
 };
 
+const NO_REMINDER: Partial<Job> = { remindAt: null, remindTime: null, remindKind: null, remindNote: null };
 /** เตือนใน LINE: the form's own block, opened in the page under its row. */
 function ReminderRow({ job, apply, editing, access, phone }: { job: Job; apply: Apply; editing: JobEditing; access: ReminderAccess; phone: boolean }) {
   const [open, setOpen] = React.useState(false);
   const said = reminderWords(job);
   return (
     <>
-      <PeekRow icon={BellRing} label={tr("เตือนใน LINE")}>
+      <PeekRow icon={BellRing} label={tr("เตือนใน LINE")} clear={Boolean(said) && { label: tr("ยกเลิกการเตือน"), clears: true, run: () => { setOpen(false); apply(NO_REMINDER, tr("ยกเลิกการเตือนแล้ว")); } }}>
         <button type="button" className={`wb-field is-line${open ? ' is-open' : ''}`} aria-expanded={open} aria-label={tr("เตือนใน LINE: {0}", said ?? tr("ไม่ได้ตั้ง"))} onClick={() => setOpen(!open)}>
           <span>{said ?? <span className="wb-field-empty"><Plus aria-hidden="true" />{tr("ตั้งเตือน")}</span>}</span><ChevronDown aria-hidden="true" />
         </button>
@@ -339,7 +347,7 @@ function ReminderForm({ job, apply, editing, access, phone, onDone }: { job: Job
     apply({ remindAt: date, remindTime: time, remindKind: kind, remindNote: kind === 'other' ? note.trim() || null : null }, tr("ตั้งเตือนใน LINE แล้ว"));
     onDone();
   };
-  const clear = () => { if (had) apply({ remindAt: null, remindTime: null, remindKind: null, remindNote: null }, tr("ยกเลิกการเตือนแล้ว")); onDone(); };
+  const clear = () => { if (had) apply(NO_REMINDER, tr("ยกเลิกการเตือนแล้ว")); onDone(); };
   const changed = <T,>(set: (value: T) => void) => (value: T) => { set(value); setProblem(undefined); };
   return (
     <div ref={box} className="wb-remind" data-testid="job-reminder">
@@ -366,19 +374,21 @@ export function JobFields({ job, editing, apply, phone = false, stage }: {
   const none = (words: string) => <span className="wb-field-none">{words}</span>;
   const sendLabel = open ? tr("วันที่จะส่งงาน") : tr("วันส่งงาน");
   const setPost = (date: string) => { const patch = deliveryEdit(job, date); if (patch) apply(patch, date ? tr("บันทึกวันส่งงานแล้ว") : tr("เอาวันส่งงานออกแล้ว")); };
+  const clear = (filled: unknown, label: string, patch: Partial<Job> | undefined, words: string): Removal | null => (editing && filled && patch ? { label, clears: true, run: () => apply(patch, words) } : null);
   const due = <>{pay ? safeFormatThaiDate(pay) : none(tr("ไม่มีกำหนด"))}{pay && post && (job.creditTerm ?? 0) > 0 && <small>{tr("เครดิต {0} วัน", job.creditTerm)}</small>}</>;
   return (
     <div className="wb-props">
-      <PeekRow icon={User} label={tr("ลูกค้า")}>{editing ? <ClientField job={job} apply={apply} /> : still(job.client)}</PeekRow>
-      <PeekRow icon={Tag} label={tr("ประเภทงาน")}>{editing ? <TypeField job={job} apply={apply} editing={editing} phone={phone} /> : still(tr(job.type || NO_TYPE))}</PeekRow>
+      <PeekRow icon={User} label={tr("ลูกค้า")} clear={clear(job.client, tr("ล้างชื่อลูกค้า"), { client: '' }, tr("ล้างชื่อลูกค้าแล้ว"))}>{editing ? <ClientField job={job} apply={apply} /> : still(job.client)}</PeekRow>
+      <PeekRow icon={Tag} label={tr("ประเภทงาน")} clear={clear(job.type && job.type !== NO_TYPE, tr("ล้างประเภทงาน"), { type: NO_TYPE }, tr("ล้างประเภทงานแล้ว"))}>{editing ? <TypeField job={job} apply={apply} editing={editing} phone={phone} /> : still(tr(job.type || NO_TYPE))}</PeekRow>
       {stage}
-      <PeekRow icon={CalendarDays} label={sendLabel}>
+      <PeekRow icon={CalendarDays} label={sendLabel} ownButton clear={editing && open && post ? { label: tr("เอาวันออก"), clears: true, run: () => setPost('') } : null}>
         {editing ? (
           <DayField line value={post} label={sendLabel} onSet={setPost} onClear={open ? () => setPost('') : undefined}><span>{post ? safeFormatThaiDate(post) : none(tr("ไม่มีกำหนดส่ง"))}</span></DayField>
         ) : still(post && safeFormatThaiDate(post))}
       </PeekRow>
       {!phone && <PeekRow icon={CircleDollarSign} label={tr("มูลค่างาน")}>{editing ? <ValueField job={job} apply={apply} /> : still(formatCurrency(job.value || 0))}</PeekRow>}
-      <PeekRow icon={Percent} label={tr("หัก ณ ที่จ่าย")}>{editing ? <RateField job={job} apply={apply} phone={phone} /> : still(job.whtRate ? `${job.whtRate}%` : tr("ไม่หัก"))}</PeekRow>
+      <div className="wb-extrasrow"><PeekRow icon={CirclePlus} label={tr("คิดเงินเพิ่ม")}><JobExtras job={job} apply={editing && apply} used={editing?.termsUsed} phone={phone} /></PeekRow></div>
+      <PeekRow icon={Percent} label={tr("หัก ณ ที่จ่าย")} clear={clear(!parts && job.whtRate, tr("ล้างอัตราหัก ณ ที่จ่าย"), moneyEdit(job, { whtRate: 0 }).patch, tr("บันทึกหัก ณ ที่จ่ายแล้ว"))}>{editing ? <RateField job={job} apply={apply} phone={phone} /> : still(job.whtRate ? `${job.whtRate}%` : tr("ไม่หัก"))}</PeekRow>
       <PeekRow icon={Wallet} label={tr("การรับเงิน")}>{editing ? <PaymentField job={job} apply={apply} phone={phone} /> : still(tr("รับแล้ว {0} จาก {1}", formatCurrency(job.received || 0), formatCurrency(jobNetReceivable(job))))}</PeekRow>
       {payment === 'paid' ? !parts && (
         <PeekRow icon={CalendarCheck} label={tr("วันที่รับเงิน")}>

@@ -2,12 +2,13 @@ import React from 'react';
 import { ArrowRight, CircleDot, Pencil, Trash2 } from 'lucide-react';
 import type { Job } from '../../../../shared/types';
 import { uiPrimaryButton, uiSecondaryButton } from '../../components/ui/uiStyles';
-import { ownStageOf, type WorkStage } from '../../../../shared/workStages';
+import { NO_STAGE, ownStageOf, type WorkStage } from '../../../../shared/workStages';
 import { JobFields, JobTitle, useSavedLine, type Apply, type JobEditing } from './JobFields';
 import { JobWorkArea } from './JobWorkArea';
 import { JobParts, PARTS_START, PartBar, PartPage, partAt, type PartsAt, type PartsTools } from './JobParts';
 import { CenterPeek, PeekRow } from './CenterPeek';
 import { StageField, type StageEditing } from './StageMenu';
+import { useRemoval } from './RemoveMenu';
 import { tr } from '../../i18n/tr';
 
 // A job opened on computers, from any view of ตารางงาน, as a window in the middle of the screen (owner, 2026-12-18: "ขึ้นเป็น
@@ -52,22 +53,25 @@ export function CalendarJobPeek({ job, onClose, ...page }: PageProps & { job: Jo
 
 function JobPage({ job, apply, stages, onStage, onAddStage, stageEditing, editing, parts, at, go, onOpenInJobs, onEdit, onDelete, onSaveNote }: PageProps & { job: Job; apply: Apply; at: PartsAt; go: (at: PartsAt) => void }) {
   const flush = React.useRef<() => void>(() => {});
+  const take = useRemoval();
   const part = parts && partAt(job, at);
   if (parts && part) return <PartPage job={job} part={part} tools={parts} apply={apply} at={at} onGo={go} />;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="wb-page">
+      {/* Anywhere on the page that is not a field of its own; a link and the brief keep the browser's list. */}
+      <div className="wb-page" {...take.rightClick(job.name, on => (on.closest('a, .wb-note') ? [] : [{ label: tr("ลบงาน"), run: () => onDelete(job) }]))}>
         <div className="wb-page-in">
           <div>
             <JobTitle job={job} apply={apply} disabled={!editing} />
             <JobFields job={job} editing={editing} apply={apply} stage={
-              <PeekRow icon={CircleDot} label={tr("สถานะงาน")}><StageField stages={stages} current={ownStageOf(job, stages)} disabled={!onStage} editing={stageEditing} label={tr("สถานะของ {0}", job.name)} onPick={stageId => onStage?.(job.id, stageId)} onAdd={onAddStage && (label => onAddStage(label, job.id))} /></PeekRow>
+              <PeekRow icon={CircleDot} label={tr("สถานะงาน")} clear={onStage && ownStageOf(job, stages) && { label: tr("ล้างสถานะ"), clears: true, run: () => onStage(job.id, NO_STAGE) }}><StageField stages={stages} current={ownStageOf(job, stages)} disabled={!onStage} editing={stageEditing} label={tr("สถานะของ {0}", job.name)} onPick={stageId => onStage?.(job.id, stageId)} onAdd={onAddStage && (label => onAddStage(label, job.id))} /></PeekRow>
             } />
           </div>
           {parts && <JobParts job={job} tools={parts} apply={apply} at={at} onGo={go} />}
           <JobWorkArea job={job} onSaveNote={onSaveNote} flush={flush} />
         </div>
       </div>
+      {take.menu}
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-brand-border px-7 py-3">
         <button type="button" onClick={() => onDelete(job)} className="mr-auto inline-flex h-10 items-center gap-1.5 rounded-xl px-3 -ml-3 text-[13px] font-medium text-[#C43A3A] transition-colors hover:bg-[#FDEEEE] cursor-pointer dark:text-[#F19A9A] dark:hover:bg-[#F19A9A]/10"><Trash2 className="h-4 w-4" aria-hidden="true" />{tr("ลบงาน")}</button>
         <button type="button" onClick={() => { flush.current(); onEdit(job); }} className={`${uiSecondaryButton} h-10 gap-1.5 px-4 text-[13px]`}><Pencil className="h-4 w-4" aria-hidden="true" />{tr("แก้ไขงาน")}</button>

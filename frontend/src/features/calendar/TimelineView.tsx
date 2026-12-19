@@ -5,6 +5,7 @@ import { firstActivityMonth, fixedExpenseForMonth } from '../../../../shared/mon
 import { dateLocale, formatCurrency, formatMonthKey, safeFormatThaiDate, toLocalDateKey } from '../../utils';
 import { Mascot } from '../../components/mascot/Mascot';
 import { buildCashTimeline, shiftMonthKey, type TimelineItem, type TimelineStatus } from './cashTimeline';
+import { useRemoval, type Removal } from './RemoveMenu';
 
 import { tr, T } from '../../i18n/tr';
 // Same status colours as the calendar legend (CalendarTab EVENT_STYLES): one language for both views.
@@ -62,9 +63,12 @@ interface TimelineViewProps {
   phone?: boolean;
   /** Opens a job's own page, the same one as from the other views. */
   onOpenJob: (jobId: string) => void;
+  /** Taking the job out: a right click on its line, or its ✕. */
+  removal?: (jobId: string) => Removal | undefined;
 }
 
-export function TimelineView({ jobs, expenses, settings, onAddJob, span, onSpan, phone = false, onOpenJob }: TimelineViewProps) {
+export function TimelineView({ jobs, expenses, settings, onAddJob, span, onSpan, phone = false, onOpenJob, removal }: TimelineViewProps) {
+  const take = useRemoval();
   const todayKey = toLocalDateKey();
   const currentMonth = todayKey.slice(0, 7);
   const { from: fromMonth, months: monthCount } = span;
@@ -94,7 +98,8 @@ export function TimelineView({ jobs, expenses, settings, onAddJob, span, onSpan,
   const small = phone ? 'text-[12.5px] leading-[1.55]' : 'text-[11px]', quiet = phone ? 'text-[13px] leading-[1.55]' : 'text-xs';
 
   return (
-    <div className={phone ? 'space-y-2' : 'space-y-4'} data-testid={phone ? 'phone-timeline' : undefined}>
+    <div className={phone ? 'mt-3 space-y-2' : 'space-y-4'} data-testid={phone ? 'phone-timeline' : undefined}>
+      {take.menu}
       {/* Controls: period + one compact filter (calendar's month/week toggle doesn't apply here). */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className={`flex items-center ${phone ? '-ml-2' : 'gap-1.5'}`}>
@@ -185,7 +190,7 @@ export function TimelineView({ jobs, expenses, settings, onAddJob, span, onSpan,
                     {[...carried, ...(carried.length > 0 && inMonth.length > 0 ? [null] : []), ...inMonth].map((item, index) =>
                       item === null
                         ? <p key="in-month" className={`px-1 pt-1 font-medium text-brand-muted ${small}`}>{tr("ครบกำหนดชำระเดือนนี้")}</p>
-                        : <TimelineRow key={`${item.id}-${index}`} item={item} phone={phone} onOpen={() => onOpenJob(item.jobId)} />
+                        : <TimelineRow key={`${item.id}-${index}`} item={item} phone={phone} onOpen={() => onOpenJob(item.jobId)} press={take.rightClick(item.jobName, () => [removal?.(item.jobId)])} x={take.x(tr("ลบ {0}", item.jobName), removal?.(item.jobId))} />
                     )}
                     {items.length === 0 && <p className={`px-1 text-brand-muted ${quiet}`}>{tr("ไม่มีรายการตามตัวกรองนี้")}</p>}
 
@@ -227,12 +232,13 @@ export function TimelineView({ jobs, expenses, settings, onAddJob, span, onSpan,
   );
 }
 
-function TimelineRow({ item, phone, onOpen }: { item: TimelineItem; phone: boolean; onOpen: () => void }) {
+function TimelineRow({ item, phone, onOpen, press, x }: { item: TimelineItem; phone: boolean; onOpen: () => void; press: React.HTMLAttributes<HTMLDivElement>; x: React.ReactNode }) {
   const style = STATUS[item.status];
   const received = item.status === 'received';
   // A narrow row has the name and the amount on one line, who and when under it beside how long is left.
   if (phone) return (
-    <button type="button" onClick={onOpen} className={`block w-full rounded-[14px] border border-brand-border bg-brand-white px-3.5 py-3 text-left active:bg-brand-faint ${item.status === 'overdue' ? 'shadow-[inset_3px_0_0_#E95454]' : ''}`}>
+    <div {...press} className={`flex items-center overflow-hidden rounded-[14px] border border-brand-border bg-brand-white ${item.status === 'overdue' ? 'shadow-[inset_3px_0_0_#E95454]' : ''}`}>
+    <button type="button" onClick={onOpen} className={`block min-w-0 flex-1 py-3 pl-3.5 text-left active:bg-brand-faint ${x ? 'pr-1' : 'pr-3.5'}`}>
       <span className="flex items-baseline gap-2.5">
         <span className="h-2 w-2 shrink-0 -translate-y-px rounded-full" style={{ background: style.dot }} aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate text-[15px] font-medium leading-[1.5] text-brand-text">{item.jobName}</span>
@@ -243,14 +249,17 @@ function TimelineRow({ item, phone, onOpen }: { item: TimelineItem; phone: boole
         <span className={`shrink-0 rounded-md px-1.5 text-[12.5px] font-medium leading-[1.65] ${style.chip}`}>{shortStatusText(item)}</span>
       </span>
     </button>
+    {x}
+    </div>
   );
   return (
+    <div {...press} className={`flex items-center overflow-hidden rounded-[14px] border border-brand-border bg-brand-white transition-colors hover:bg-brand-faint ${
+      item.status === 'overdue' ? 'shadow-[inset_3px_0_0_#E95454]' : ''
+    } ${received ? 'opacity-70' : ''}`}>
     <button
       type="button"
       onClick={onOpen}
-      className={`flex w-full items-center gap-3 rounded-[14px] border border-brand-border bg-brand-white px-4 py-3 text-left transition-colors hover:bg-brand-faint cursor-pointer ${
-        item.status === 'overdue' ? 'shadow-[inset_3px_0_0_#E95454]' : ''
-      } ${received ? 'opacity-70' : ''}`}
+      className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left cursor-pointer"
     >
       <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: style.dot }} aria-hidden="true" />
       <span className="min-w-0 flex-1">
@@ -270,5 +279,7 @@ function TimelineRow({ item, phone, onOpen }: { item: TimelineItem; phone: boole
         </span>
       </span>
     </button>
+    {x}
+    </div>
   );
 }

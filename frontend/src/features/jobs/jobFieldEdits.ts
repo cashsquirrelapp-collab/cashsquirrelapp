@@ -1,14 +1,15 @@
 import type { Job } from '../../../../shared/types';
 import { calculatePayDate } from '../../../../shared/calendar';
 import { daysBetween } from '../../../../shared/filingCalendar';
+import { extrasTotal } from '../../../../shared/jobExtras';
 import { isValidWhtRate, jobNetReceivable, roundMoney, whtAmountFor } from '../../../../shared/wht';
-import { paymentOf } from '../calendar/boardData';
+import { leftToReceive, paymentOf } from '../calendar/boardData';
 
 // One field of a job changed on the job's own page (owner, 2026-12-18: "เผื่อกูอยากแก้ยอด วันที่ส่ง แจ้งเตือน ให้กูสามารถกดแก้ได้
 // ตรงในหน้านั้นเลย ทุกตรง"). Each gives what is saved, by the same sums the job form does (JobFormDrawer submit), so a job
 // changed here and one changed in the form end up the same. Pure, so the money can be tested without a page.
 
-export type MoneyProblem = 'value' | 'rate' | 'received' | 'installments';
+export type MoneyProblem = 'value' | 'rate' | 'received' | 'installments' | 'extras';
 export type MoneyEdit = { patch: Partial<Job>; problem?: undefined } | { problem: MoneyProblem; patch?: undefined };
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -22,6 +23,8 @@ export function moneyEdit(job: Job, change: { value?: number; whtRate?: number }
   const value = change.value ?? (job.value || 0), rate = change.whtRate ?? (job.whtRate || 0);
   if (!Number.isFinite(value) || value <= 0) return { problem: 'value' };
   if (!isValidWhtRate(rate)) return { problem: 'rate' };
+  // The whole price holds the lines of คิดเงินเพิ่ม: it cannot be less than they are.
+  if (change.value !== undefined && value < extrasTotal(job)) return { problem: 'extras' };
   // The instalments add up to the old amount: they are changed together, in the form.
   if (hasInstallments(job)) return { problem: 'installments' };
   const whtAmount = whtAmountFor(value, rate), net = roundMoney(value - whtAmount);
@@ -75,6 +78,8 @@ export function unpaidEdit(job: Job): Partial<Job> | null {
 export function fieldsBefore(job: Job, patch: Partial<Job>): Partial<Job> {
   const before = Object.fromEntries((Object.keys(patch) as (keyof Job)[]).map(key => [key, job[key]])) as Partial<Job>;
   // Old jobs saved while in progress may carry nothing owed; putting that back would look like a payment.
-  if ('pending' in before && (before.pending || 0) <= 0 && paymentOf(job) !== 'paid') delete before.pending;
+  if ('pending' in before && (before.pending || 0) <= 0 && paymentOf(job) !== 'paid') {
+    if ('value' in patch) before.pending = leftToReceive(job); else delete before.pending;
+  }
   return before;
 }

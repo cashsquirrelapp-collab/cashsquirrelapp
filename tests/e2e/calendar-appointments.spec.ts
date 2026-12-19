@@ -165,10 +165,10 @@ test('computer: + เพิ่มงานส่งวันนี้ opens the 
  await expect(page.locator('#job-form-postDate-input')).toHaveValue('2026-12-22');
 });
 
-test('phone: ตารางงาน shows the appointment in its day, in เดือน and in รายการ, and เพิ่มนัด opens the sheet',async({page})=>{
- await open(page,390,844); // ?view=calendar opens เดือน on phones
- const views=page.getByRole('group',{name:'มุมมอง'});
- await expect(views.getByRole('button',{name:'เดือน',exact:true})).toHaveAttribute('aria-pressed','true');
+test('phone: ตารางงาน shows the appointment in its day, in ปฏิทิน and in รายการ, and เพิ่มนัด opens the sheet',async({page})=>{
+ await open(page,390,844); // ?view=calendar opens ปฏิทิน on phones
+ const views=page.getByRole('tablist',{name:'มุมมองตารางงาน'});
+ await expect(views.getByRole('tab',{name:'ปฏิทิน',exact:true})).toHaveAttribute('aria-selected','true');
  const cell=page.locator('.ksm-sched-cells > button').nth(14);
  await expect(cell).toContainText('15');
  await expect(cell.locator('.ksm-sched-tag.is-appointment')).toHaveText('นัด');
@@ -187,7 +187,7 @@ test('phone: ตารางงาน shows the appointment in its day, in เ�
  await page.keyboard.press('Escape');
  await expect(page.getByTestId('appointment-dialog')).toHaveCount(0);
  // รายการ opens on the week of the chosen day: the 15th chosen, the job's delivery on the 16th listed after it
- await views.getByRole('button',{name:'รายการ',exact:true}).click();
+ await views.getByRole('tab',{name:'รายการ',exact:true}).click();
  await expect(page.locator('.ksm-sched-days > button[aria-pressed="true"]')).toContainText('15');
  await expect(page.locator('#sched-2026-12-15 .ksm-sched-row.is-appointment')).toContainText('ประชุมลูกค้าแบรนด์เอ');
  await expect(page.locator('#sched-2026-12-16 .ksm-sched-row.is-post')).toContainText('คลิปรีวิวสกินแคร์');
@@ -226,5 +226,6 @@ test('phone: the repeat days fit the form without overlapping',async({page})=>{
  await expect(dialog.getByTestId('repeat-day-6')).toBeVisible();
  await dialog.getByTestId('repeat-day-1').click();
  await expect(dialog).toContainText('ทุกวันจันทร์');
+ await page.locator('#main-content').evaluate(el=>el.scrollTo(0,0)); // the press scrolled the page under its pinned header
  expect(await textOverlapIssues(page)).toEqual([]);
 });

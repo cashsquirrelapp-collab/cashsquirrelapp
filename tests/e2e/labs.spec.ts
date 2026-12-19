@@ -54,9 +54,8 @@ for (const device of [{ name: 'computer', width: 1440, height: 900 }, { name: 'p
   });
 }
 
-test('the calendar has no ยื่นภาษี view, even from an old kept view or link', async ({ page }) => {
+test('the calendar has no ยื่นภาษี view, even from an old link', async ({ page }) => {
   await open(page, { labs: { tester: true, on: [] } });
-  await page.evaluate(() => localStorage.setItem('cashsquirrel_calendar_view', 'tax'));
   await page.goto('/calendar?view=tax');
   await expect(page.getByRole('tab', { name: /ปฏิทิน/ }).first()).toBeVisible();
   await expect(page.getByText('ยื่นภาษี', { exact: false })).toHaveCount(0);

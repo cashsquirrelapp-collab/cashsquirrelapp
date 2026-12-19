@@ -539,14 +539,15 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
 - Under the grid: the chosen day's list (appointments first) and เงินเข้าเดือนนี้ side by side.
 - The page is called ตารางงาน (owner, 2026-12-14: "เปลี่ยนคำว่าปฏิทินเป็นอย่างอื่น คนจะได้เข้าใจถูก"); English "Schedule".
   The computer's tabs inside it keep ปฏิทิน / ไทม์ไลน์. Customers' words ปฏิทิน and ลงปฏิทิน still reach the page and เลขา.
-- Phones (owner, 2026-12-14: "UI ตารางในมือถือแอบดูยากไป", designs A and B): a รายการ / เดือน switch on the terracotta.
-  รายการ (the default) is a week strip (‹ week ›, วันนี้; seven day buttons with up to three dots, today filled rust)
+- Phones (owner, 2026-12-14: "UI ตารางในมือถือแอบดูยากไป", designs A and B): รายการ and ปฏิทิน (first called เดือน).
+  รายการ is a week strip (‹ week ›, วันนี้; seven day buttons with up to three dots, today filled rust)
   over that week's days as lists from today on: a day heading (วันนี้ · / พรุ่งนี้ · / the date) with เพิ่มนัด on today
   and the chosen day, the count on the others, then one card of rows: the time or ทั้งวัน, a kind chip (นัดหมาย, ส่งงาน,
   ครบกำหนดรับเงิน, รับเงินแล้ว, เลยกำหนดรับเงิน), the name, and money on the right (green coming in, red overdue).
-  เดือน is the month with a number pill and at most two short tags per day (money first, ฿12.5K from ฿10,000, "+N"
-  past two), a key for green and red, and the chosen day's list under it; its header box closes to one line.
-  The box holds เงินรอรับ of the month, and the overdue count and amount beside it (amber on the terracotta).
+  ปฏิทิน is the month with a number pill and at most two short tags per day (money first, ฿12.5K from ฿10,000, "+N"
+  past two), a key for green and red, and the chosen day's list under it.
+  The box is one line in all four views, so the tabs under it never move: เงินรอรับ of the month, and the overdue count
+  and amount under its name (amber on the terracotta).
 - การเงิน on phones: เงินรอรับ and รายจ่าย are two tiles side by side (owner, 2026-12-14: "ปุ่มดูรายจ่าย หายากไป"):
   the name, then one note (overdue count in red, or this month's expenses and how many), opening their pages.
 - A time is always reminded (owner, 2026-12-12: "ถ้าตั้งไปแล้วต้องเตือน ... ไม่จำเป็นต้องมีไม่เตือน"): one time per appointment
@@ -562,8 +563,12 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
 
 ### Views, board and work files (owner, 2026-12-18: Notion's Flow Board as the reference, "ปรับให้มันอิสระมากกว่านี้")
 
-- Computers/iPads: ปฏิทิน / บอร์ด / ตาราง / ไทม์ไลน์ are tabs of one page. Phones: รายการ / เดือน / บอร์ด / ไทม์ไลน์ on the
-  terracotta; the number box under them says what the view is about (money due, work not delivered, money to come).
+- Computers/iPads: ปฏิทิน / บอร์ด / ตาราง / ไทม์ไลน์ are tabs of one page. Phones: ปฏิทิน / รายการ / บอร์ด /
+  ไทม์ไลน์; the number box says what the view is about (money due, work not delivered, money to come).
+- The page always opens on ปฏิทิน, on every device (owner, 2026-12-19: "กดเข้าฟีเจอร์นี้ไป สิ่งที่ต้องทำให้เห็นเป็นอย่างแรกก็คือ
+  ปฏิทิน ไม่ใช่บอร์ด"): the last view is not remembered. Only an address that names a view (a link, a refresh, back) opens it.
+- A phone page's tabs stand under the terracotta, right over what they change (`.ksm-scope`: one grey track, equal widths, words
+  only), never inside the header (owner, same day: "ปกติ UI มันวางกันอย่างนี้หรอ ไม่น่าใช่นะ ไม่สวยเลย").
 - A job's status (`workStage`, shared/workStages.ts) is an empty, optional field for the person's own words (owner, same day:
   "ให้ลูกค้าเพิ่มเอง อย่าไปกำหนด ให้มันเป็นช่องสถานะเลย แล้วแต่ว่าจะเพิ่มไม่เพิ่ม เผื่อเขาเขียนสถานะขนส่ง"). Never ship a ready-made set or
   offer one of the app's own words as a status, and never let a status change the delivery or the payment: a delivered
@@ -598,6 +603,18 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
   the name staying in sight, groups to press (ยังไม่ส่ง, each status in use, ส่งแล้ว, ทั้งหมด), a search, and เพิ่มงาน as the last row.
   Every cell changes where it is (owner, 2026-12-19: "ต้องทำให้มันแก้ได้"): status, delivery day, client, value and การรับเงิน (which asks
   for the day and the amount before it takes money, and can be taken back), each with เลิกทำ. เพิ่มงาน opens a row to type in, right there.
+  Cell lines come with a job (owner, same day: "ตีแค่เส้นที่มันเป็นกรอบ ... ถ้ากดเพิ่มงานแล้วค่อยตี"): under the last one there is only the frame.
+- คิดเงินเพิ่ม (owner, 2026-12-19: "เกินดราฟที่ 4 แล้วคิดดราฟละ 300 ... ใส่ยอดเงินได้ด้วย ให้มันดูอิสระมากกว่าเดิม"): under มูลค่างาน in the job's page, one
+  line for each thing charged for, in the person's own words: its name, "ครั้งละ ฿300 หลังครบ 4 ครั้ง", − n ครั้ง + and its sum in green, then
+  one sentence adding it up. Any plain amount (ค่าเดินทาง) is the same line. A status may hold an amount too, empty until typed; its heading
+  then shows +฿300, a job moved there gets it once, and the notice says so with เลิกทำ. มูลค่างาน is always the whole price with these in it;
+  a document has them as lines of their own.
+- Taking one thing out (owner, 2026-12-19: "ลบทีละรายการได้ด้วยโดยการคลิกขวา ในมือถือก็มีปุ่มกา ... ไม่ว่าจะกดเข้าไปช่องไหนก็แล้วแต่"; RemoveMenu.tsx): a
+  right click on a job, งานย่อย, status heading, คิดเงินเพิ่ม line, file, saved set or appointment opens a short list at the pointer, its ลบ in
+  red; pressed in a cell or a field it first offers to empty that one alone (ล้างสถานะ, เอาวันออก). Where nothing can be right-clicked
+  (phones, iPads) a grey ✕ of 44px stands on the thing itself, clear of its words, and asks once, for a finger slips. What can be
+  put back says so with เลิกทำ; a job, a file, a repeating appointment and a status in use are always asked about. Words marked to copy,
+  links, the brief and a field being typed in keep the browser's own list. Anything new in ตารางงาน that can be added gets the same two.
 - ตาราง and บอร์ด reach the foot of the screen whatever is in them (owner, same day: "กรอบมันแอบเล็กไป ให้มันลงมาด้านล่างเลย"). Tabs on a
   computer: ปฏิทิน, ตาราง, บอร์ด, ไทม์ไลน์. A job filling the screen has its facts in two columns across the top, the brief under them and
   the files beside it, so no side stands empty.

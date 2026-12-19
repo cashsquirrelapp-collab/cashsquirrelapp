@@ -1,10 +1,11 @@
+import { extrasTotal } from '../../../shared/jobExtras.js';
 import { finishedStageQuietly } from '../../../shared/jobStage.js';
 import type { Job, StatusOption } from '../../../shared/types.js';
 import { isValidDateKey } from '../../../shared/incomeExport.js';
 import { isValidWhtRate, jobWhtAmount, roundMoney, whtAmountFor } from '../../../shared/wht.js';
 
 type FinancialJob = Pick<Job, 'value' | 'received'> &
-  Partial<Pick<Job, 'isPosted' | 'postDate' | 'pending' | 'status' | 'payDate' | 'whtRate' | 'whtAmount' | 'paymentStatus' | 'dueDate' | 'depositDate' | 'depositAmount' | 'installments'>>;
+  Partial<Pick<Job, 'isPosted' | 'postDate' | 'pending' | 'status' | 'payDate' | 'whtRate' | 'whtAmount' | 'paymentStatus' | 'dueDate' | 'depositDate' | 'depositAmount' | 'installments' | 'extras'>>;
 export type JobFinancialEditResult =
   | { ok: true; patch: Partial<Job>; changes: { label: string; value: string }[] }
   | { ok: false; error: string; missing?: string[] };
@@ -46,6 +47,7 @@ export function calculateJobFinancialEdit(
 
   const value = supplied('value') ? roundMoney(args.value as number) : job.value;
   if (supplied('value') && value <= 0) return fail('มูลค่างานต้องมากกว่า 0 หลังปัดเป็นสตางค์');
+  if (supplied('value') && value < extrasTotal(job)) return fail(`มูลค่างานรวมยอดคิดเพิ่ม ${baht(extrasTotal(job))} อยู่แล้ว จึงต้องไม่น้อยกว่านั้น`);
   const rate = supplied('wht_rate') ? args.wht_rate as number : job.whtRate ?? 0;
   const oldWht = jobWhtAmount(job);
   const withholding = supplied('value') || supplied('wht_rate') ? whtAmountFor(value, rate) : oldWht;

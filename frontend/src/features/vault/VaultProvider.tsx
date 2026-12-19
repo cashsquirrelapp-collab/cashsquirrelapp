@@ -349,9 +349,10 @@ export function PdfIcon({ className = '', large = false }: { className?: string;
 const typeLabel = (file: Pick<VaultFile, 'mimeType'>) => (file.mimeType === 'application/pdf' ? 'PDF' : file.mimeType.replace('image/', '').toUpperCase().replace('JPEG', 'JPG'));
 
 /** One file row with open / download / delete. */
-export function FileRow({ file, onRemove }: { file: VaultFile; onRemove?: (file: VaultFile) => void }) {
+/** `after`: a button of the page it is on, past its own list of choices. */
+export function FileRow({ file, onRemove, after, ...row }: { file: VaultFile; onRemove?: (file: VaultFile) => void; after?: React.ReactNode } & React.LiHTMLAttributes<HTMLLIElement>) {
   return (
-    <li className="flex items-center gap-3 py-2.5">
+    <li {...row} className="flex items-center gap-3 py-2.5">
       <a href={vaultFileUrl(file.id)} target="_blank" rel="noopener noreferrer" className="flex min-w-0 flex-1 items-center gap-3 rounded-lg hover:opacity-90">
         <FileThumb file={file} className="h-12 w-10 shrink-0 overflow-hidden rounded-md border border-brand-border" />
         <span className="min-w-0">
@@ -364,6 +365,7 @@ export function FileRow({ file, onRemove }: { file: VaultFile; onRemove?: (file:
         { label: tr("ดาวน์โหลด"), icon: Download, run: () => { window.location.href = vaultFileUrl(file.id, true); } },
         ...(onRemove ? [{ label: tr("ลบไฟล์"), icon: Trash2, danger: true, run: () => onRemove(file) }] : []),
       ]} />
+      {after}
     </li>
   );
 }

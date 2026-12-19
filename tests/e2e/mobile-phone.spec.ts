@@ -358,6 +358,9 @@ for (const width of [390, 320]) {
     await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('button', { name: 'ตารางงาน', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'ตารางงาน', exact: true })).toBeVisible();
     await expect(page.locator('header.ksm-header')).toHaveClass(/is-hero/);
+    const views = page.getByRole('tablist', { name: 'มุมมองตารางงาน' });
+    await expect(views.getByRole('tab', { name: 'ปฏิทิน', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await views.getByRole('tab', { name: 'รายการ', exact: true }).click();
     // One box, nothing else on it: b ฿7,000 and c ฿9,500 are due this month, as on the เงินรอรับ page; nothing overdue.
     const box = page.locator('.ksm-toolhero .ksm-hero');
     await expect(box.locator('[data-metric]')).toHaveCount(1);
@@ -373,8 +376,7 @@ for (const width of [390, 320]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
     // รายการ: the week strip, today chosen, and today's rows: what each is, the name and the money
-    const views = page.getByRole('group', { name: 'มุมมอง' });
-    await expect(views.getByRole('button', { name: 'รายการ', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(views.getByRole('tab', { name: 'รายการ', exact: true })).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('.ksm-sched-days > button')).toHaveCount(7);
     await expect(page.locator('.ksm-sched-days > button.is-today')).toHaveAttribute('aria-pressed', 'true');
     const todayList = page.locator('.ksm-sched-day.is-today');
@@ -391,9 +393,9 @@ for (const width of [390, 320]) {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
-    // เดือน: a number and short tags in each day (money first, "+N" past two); the box closes to one line
-    await views.getByRole('button', { name: 'เดือน', exact: true }).click();
-    await expect(views.getByRole('button', { name: 'เดือน', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    // ปฏิทิน: a number and short tags in each day (money first, "+N" past two); the box closes to one line
+    await views.getByRole('tab', { name: 'ปฏิทิน', exact: true }).click();
+    await expect(views.getByRole('tab', { name: 'ปฏิทิน', exact: true })).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('.ksm-sched-cells > button')).toHaveCount(new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate());
     const todayCell = page.locator('.ksm-sched-cells > button.is-today');
     await expect(todayCell).toHaveAttribute('aria-pressed', 'true');

@@ -2,6 +2,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Maximize2, Minimize2, X } from 'lucide-react';
+import { useRemoval, type Removal } from './RemoveMenu';
 import { tr } from '../../i18n/tr';
 
 // A job or an appointment on computers (owner, 2026-12-18: "เวลากูกดงานไหน มึงต้องขึ้นเป็นจอสี่เหลี่ยมตรงกลาง ... มีปุ่มขยาย
@@ -59,12 +60,20 @@ export function CenterPeek({ open, onClose, label, children, testId, bar, expand
 }
 
 /** One property of the page, as Notion lists them: a muted label with its icon, the value beside it. */
-export function PeekRow({ icon: Icon, label, htmlFor, children }: { icon: React.ComponentType<{ className?: string }>; label: string; htmlFor?: string; children: React.ReactNode }) {
+export function PeekRow({ icon: Icon, label, htmlFor, clear, ownButton = false, children }: {
+  icon: React.ComponentType<{ className?: string }>; label: string; htmlFor?: string; children: React.ReactNode;
+  /** Empties the field, when there is something in it: a right click on the row, or its ✕. */
+  clear?: Removal | null | false;
+  /** The field has a ✕ of its own. */
+  ownButton?: boolean;
+}) {
+  const take = useRemoval();
   const Label = htmlFor ? 'label' : 'span';
   return (
-    <div className="wb-prop grid min-h-10 grid-cols-[132px_minmax(0,1fr)] items-start gap-3 py-1">
+    <div className="wb-prop grid min-h-10 grid-cols-[132px_minmax(0,1fr)] items-start gap-3 py-1" {...(clear ? take.rightClick(label, () => [clear]) : {})}>
       <Label {...(htmlFor ? { htmlFor } : {})} className="flex items-center gap-2 pt-2.5 text-[13px] leading-5 text-brand-muted"><Icon className="h-4 w-4 shrink-0" aria-hidden="true" />{label}</Label>
-      <div className="min-w-0 text-[14px] leading-6 text-brand-text">{children}</div>
+      <div className={`min-w-0 text-[14px] leading-6 text-brand-text${clear && !ownButton ? ' wb-clearable' : ''}`}>{children}{clear && !ownButton && <button type="button" className="wb-iconbtn" onClick={clear.run} aria-label={clear.label} title={clear.label}><X aria-hidden="true" /></button>}</div>
+      {take.menu}
     </div>
   );
 }

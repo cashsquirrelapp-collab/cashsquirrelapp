@@ -662,15 +662,14 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .ksm-peek-btn.is-danger { background: var(--ksm-error-soft); color: var(--ksm-error); }
 .ksm-toolhero .ksm-yearselect { border-color: rgba(255, 255, 255, 0.6); }
 .ksm-toolhero + *, #main-content .ksm-toolhero + * { margin-top: 12px; }
+/* Tabs right under the header stand clear of its box's shadow. */
+#main-content .ksm-toolhero + .ksm-scope { margin-top: 18px; }
 
 @media (prefers-reduced-motion: reduce) { .ksm-minisum, .ksm-minisum strong { animation: none; } }
 
-/* ตารางงาน on phones (owner, 2026-12-14: "UI ตารางในมือถือแอบดูยากไป เปลี่ยนใหม่"; designs A and B). The view switch on the
-   terracotta; รายการ: a week strip and that week's days as lists; เดือน: the month with a word or an amount in each day.
+/* ตารางงาน on phones (owner, 2026-12-14: "UI ตารางในมือถือแอบดูยากไป เปลี่ยนใหม่"; designs A and B).
+   รายการ: a week strip and that week's days as lists; ปฏิทิน: the month with a word or an amount in each day.
    Money coming in is green (a deeper green on white, for contrast), overdue money red. */
-.ksm-viewswitch { display: inline-flex; flex: none; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
-.ksm-viewswitch > button { min-height: 36px; padding: 0 13px; border-radius: 999px; font-size: 13px; font-weight: 500; line-height: 1.5; color: rgba(255, 255, 255, 0.88); white-space: nowrap; cursor: pointer; transition: background-color 0.2s, color 0.2s; }
-.ksm-viewswitch > button[aria-pressed="true"] { background: #FFF1E8; color: #A63F1B; font-weight: 600; box-shadow: 0 2px 6px rgba(80, 26, 8, 0.25); }
 
 .ksm-screen { --ksm-in-text: #12724A; }
 .dark .ksm-screen { --ksm-in-text: var(--ksm-success); }
@@ -719,7 +718,10 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .ksm-sched-head .ksm-link { flex: none; }
 .ksm-sched-rows { overflow: hidden; border: 1px solid var(--ksm-border); border-radius: 16px; background: var(--ksm-surface); }
 .ksm-sched-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 11px 14px; color: var(--ksm-text); text-align: left; cursor: pointer; }
-.ksm-sched-row + .ksm-sched-row { border-top: 1px solid var(--ksm-border); }
+.ksm-sched-line { display: flex; align-items: center; }
+.ksm-sched-line + .ksm-sched-line { border-top: 1px solid var(--ksm-border); }
+.ksm-sched-line > .ksm-sched-row { flex: 1; min-width: 0; }
+.ksm-sched-line:has(> .wb-x) > .ksm-sched-row { padding-right: 4px; }
 .ksm-sched-row:active { background: var(--ksm-muted); }
 .ksm-sched-row .ksm-grow { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .ksm-sched-row b { max-width: 100%; font-size: 15px; font-weight: 600; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -759,7 +761,6 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .ksm-sched-key b.is-due { color: var(--ksm-in-text); }
 .ksm-sched-key b.is-overdue { color: var(--ksm-error); }
 @media (max-width: 360px) {
-  .ksm-viewswitch > button { padding: 0 10px; font-size: 12px; }
   .ksm-sched-row { gap: 10px; padding: 10px 12px; }
   .ksm-sched-time { width: 42px; }
   /* Narrow phones: the month's days take the card's whole width, so "฿16.5K" fits a day. */
@@ -768,7 +769,6 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
   .ksm-sched-cells > button { padding: 4px 1px; }
   .ksm-sched-tag { padding: 0; font-size: 10px; letter-spacing: -0.2px; }
 }
-@media (prefers-reduced-motion: reduce) { .ksm-viewswitch > button { transition: none; } }
 @media (max-width: 360px) {
   /* In line with the job cards under it. */
   .ksm-pagehero .ksm-hero { left: 16px; right: 16px; }

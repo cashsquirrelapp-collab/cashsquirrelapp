@@ -10,9 +10,11 @@ import { PeekRow } from './CenterPeek';
 import { Anchored, StageField, type StageEditing } from './StageMenu';
 import { StagePicker } from './StagePicker';
 import { StageTag, stageWords } from './StageTag';
+import { stageMoney } from './useStageMove';
 import { useVaultMaybe } from '../vault/VaultProvider';
 import { vaultFileUrl } from '../../services/vault';
 import { DeadlineWords, WorkBoard } from './WorkBoard';
+import { useRemoval, type Removal } from './RemoveMenu';
 import type { WorkTemplate } from '../../../../shared/workBoard';
 import { tr, trc } from '../../i18n/tr';
 import './board.css';
@@ -29,9 +31,10 @@ export interface PartsTools {
   order?: readonly string[];
   /** Sets of pieces this account's work repeats (settings.workTemplates), put in at one press. */
   templates?: readonly WorkTemplate[];
+  onDropTemplate?: (id: string) => void;
   stageEditing?: StageEditing;
-  /** The job's pieces as they are now, also when two changes are made before the page is drawn again. */
-  latest: (jobId: string) => JobPart[];
+  /** The job, its pieces as they are now, also when two changes are made before the page is drawn again. */
+  latest: (jobId: string) => Job | undefined;
   /** The whole job delivered, offered once every piece is. */
   onDeliver?: (job: Job) => void;
 }
@@ -46,7 +49,12 @@ interface PartsProps { job: Job; tools: PartsTools; apply: Apply; at: PartsAt; o
 function usePartsSave(job: Job, tools: PartsTools, apply: Apply) {
   const now = React.useRef({ job, tools, apply });
   now.current = { job, tools, apply };
-  return React.useCallback((change: (parts: JobPart[]) => JobPart[], words: string) => now.current.apply({ parts: change(now.current.tools.latest(now.current.job.id)) }, words), []);
+  return React.useCallback((change: (parts: JobPart[]) => JobPart[], words: string, moved?: { part: JobPart; stageId: string }) => {
+    const { job: shown, tools: { latest, stages }, apply: keep } = now.current, held = latest(shown.id) ?? shown;
+    // A status that holds an amount: a piece has no money of its own, so it goes on the job, once for each piece.
+    const money = moved && stageMoney(held, stages.find(stage => stage.id === moved.stageId), moved.part.id);
+    keep({ parts: change(partsOf(held)), ...money?.patch }, money ? `${words} ${money.words}` : words, Boolean(money));
+  }, []);
 }
 /** A status typed on a piece joins the account's list, where it stays for every job. */
 const stageNamed = ({ stages, stageEditing }: PartsTools, label: string): string | null => {
@@ -83,9 +91,19 @@ export function JobParts({ job, tools, apply, at, onGo, phone = false }: PartsPr
   const files = new Map(parts.map(part => [part.id, fileCount(part)]));
   const put = (id: string, stageId: string, typed?: string) => {
     const part = parts.find(item => item.id === id);
-    if (part) save(list => editPart(list, id, partStagePatch(stageId, todayKey)), movedWords(tools, part, stageId, typed));
+    if (part) save(list => editPart(list, id, partStagePatch(stageId, todayKey)), movedWords(tools, part, stageId, typed), { part, stageId });
   };
   const name = (id: string | undefined, label: string) => { const stageId = stageNamed(tools, label); if (id && stageId) put(id, stageId, label); };
+
+  // One piece taken out where it is seen: its row, its card, or only what its status or its day says.
+  const take = useRemoval();
+  const removal = (part: JobPart): Removal => ({ label: tr("ลบงานย่อย"), ask: tr("ลบ {0} พร้อมบรีฟหรือไม่ ไฟล์จะยังอยู่ในหน้าของงาน", part.name),
+    run: () => save(list => list.filter(item => item.id !== part.id), tr("ลบ {0} แล้ว", part.name)) });
+  const pressed = (part: JobPart) => take.rightClick(part.name, on => [
+    on.closest('.wb-part-day') ? Boolean(part.date) && { label: tr("เอาวันออก"), clears: true, run: () => save(list => editPart(list, part.id, { date: null }), tr("เอากำหนดส่งของ {0} ออกแล้ว", part.name)) }
+      : Boolean(on.closest('.wb-field') && part.stage && !part.sent) && { label: tr("ล้างสถานะ"), clears: true, run: () => put(part.id, NO_STAGE) },
+    removal(part),
+  ]);
 
   // What was out when the page opened is folded into one line; a piece ticked off now stays where it was pressed.
   const [settled] = React.useState(() => new Set(parts.filter(part => part.sent).map(part => part.id)));
@@ -127,17 +145,18 @@ export function JobParts({ job, tools, apply, at, onGo, phone = false }: PartsPr
   const line = (part: JobPart, out: boolean) => {
     const row = partAsJob(part), stage = ownStageOf(row, tools.stages);
     if (phone) return (
-      <li key={part.id} data-part={part.id} data-testid="job-part" className={`wb-part${part.sent ? ' is-sent' : ''}`}>
+      <li key={part.id} data-part={part.id} data-testid="job-part" className={`wb-part${part.sent ? ' is-sent' : ''}`} {...pressed(part)}>
         {check(part)}
         <button type="button" className="wb-part-open" onClick={() => open(part.id)}>
           <span><b>{part.name}</b><span className="wb-part-facts">{stage && <StageTag stage={stage} />}{(part.sent || part.date) && <DeadlineWords job={row} todayKey={todayKey} />}{part.note && <span className="wb-part-mark" title={tr("มีบรีฟ")}>{page(part)}{briefed(part)}</span>}{clips(part)}</span></span>
           {picture(part, null)}
           <ChevronRight aria-hidden="true" />
         </button>
+        {take.x(tr("ลบ {0}", part.name), removal(part))}
       </li>
     );
     return (
-      <li key={part.id} data-part={part.id} data-testid="job-part" className={`wb-part${part.sent ? ' is-sent' : ''}${dragging === part.id ? ' is-dragging' : ''}`} draggable={total > 1}
+      <li key={part.id} data-part={part.id} data-testid="job-part" className={`wb-part${part.sent ? ' is-sent' : ''}${dragging === part.id ? ' is-dragging' : ''}`} draggable={total > 1} {...pressed(part)}
         onDragStart={event => { event.stopPropagation(); carried.current = part.id; setDragging(part.id); event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', part.name); }}
         onDragOver={event => over(event, part.id)} onDragEnd={letGo}
         onDrop={event => { const next = wanted.current; if (!carried.current) return; event.preventDefault(); event.stopPropagation(); letGo(); if (next) save(() => next, tr("บันทึกลำดับงานย่อยแล้ว")); }}>
@@ -148,12 +167,13 @@ export function JobParts({ job, tools, apply, at, onGo, phone = false }: PartsPr
           <span className="wb-part-day"><DayField value={part.date ?? ''} label={tr("กำหนดส่งของ {0}", part.name)} onSet={date => save(list => editPart(list, part.id, { date }), tr("บันทึกกำหนดส่งของ {0} แล้ว", part.name))}>{part.date ? <DeadlineWords job={row} todayKey={todayKey} /> : <span className="wb-field-empty"><Plus aria-hidden="true" />{tr("ใส่วันส่ง")}</span>}</DayField></span>
         </>}
         {check(part)}
+        {take.x(tr("ลบ {0}", part.name), removal(part))}
       </li>
     );
   };
 
   const room = PARTS_MAX - total;
-  const form = adding && <AddParts key={`${adding.stage ?? ''}${adding.foot ?? ''}`} parts={parts} stage={adding.stage} templates={tools.templates} onClose={() => setAdding(null)}
+  const form = adding && <AddParts key={`${adding.stage ?? ''}${adding.foot ?? ''}`} parts={parts} stage={adding.stage} templates={tools.templates} onDrop={tools.onDropTemplate} onClose={() => setAdding(null)}
     onSet={set => { save(list => set.pieces.reduce((all, name) => addParts(all, { name, count: 1, stage: adding.stage }), [...list]), tr("เพิ่มงานย่อย {0} รายการแล้ว", set.pieces.length)); setAdding(null); }}
     onAdd={plan => {
       save(list => addParts(list, plan), tr("เพิ่มงานย่อย {0} รายการแล้ว", Math.min(plan.count, room)));
@@ -183,8 +203,9 @@ export function JobParts({ job, tools, apply, at, onGo, phone = false }: PartsPr
         <p className="wb-parts-all"><PackageCheck aria-hidden="true" /><span>{tr("ส่งครบทุกชิ้นแล้ว")}</span><button type="button" className="wb-btn is-strong" onClick={() => tools.onDeliver?.(job)}>{tr("ย้ายงานนี้ไป {0}", stageWords({ id: SENT_STAGE, label: tools.names.sent }))}</button></p>
       )}
       {!adding?.foot && form}
+      {take.menu}
       {at.view === 'board'
-        ? <WorkBoard pieces phone={phone} jobs={rows} stages={tools.stages} names={tools.names} order={tools.order} fileCounts={files} cover={id => { const own = pictures.get(id); return own && <span className="wb-card-cover"><Picture key={own} id={own} /></span>; }} onOpen={row => open(row.id)} onMove={put}
+        ? <WorkBoard pieces phone={phone} jobs={rows} stages={tools.stages} names={tools.names} order={tools.order} fileCounts={files} removal={row => { const part = parts.find(item => item.id === row.id); return part && removal(part); }} cover={id => { const own = pictures.get(id); return own && <span className="wb-card-cover"><Picture key={own} id={own} /></span>; }} onOpen={row => open(row.id)} onMove={put}
             onAddStage={tools.stageEditing && ((label, id) => name(id, label))} onAdd={room > 0 ? stageId => setAdding({ stage: stageId === NO_STAGE ? null : stageId }) : undefined} />
         : <div className="wb-partlist">
             {!phone && todo.length > 0 && <div className="wb-part is-head" aria-hidden="true">
@@ -203,7 +224,7 @@ export function JobParts({ job, tools, apply, at, onGo, phone = false }: PartsPr
 }
 
 /** A new row: one name and how many of it, คลิป × 30. The days are there for a lot delivered on a schedule, and may be left empty. */
-function AddParts({ parts, stage, templates = [], onAdd, onSet, onClose }: { templates?: readonly WorkTemplate[]; onSet: (set: WorkTemplate) => void; parts: readonly JobPart[]; stage: string | null; onAdd: (plan: NewParts) => void; onClose: () => void }) {
+function AddParts({ parts, stage, templates = [], onAdd, onSet, onDrop, onClose }: { templates?: readonly WorkTemplate[]; onSet: (set: WorkTemplate) => void; onDrop?: (id: string) => void; parts: readonly JobPart[]; stage: string | null; onAdd: (plan: NewParts) => void; onClose: () => void }) {
   const [name, setName] = React.useState(''), [count, setCount] = React.useState('1'), [first, setFirst] = React.useState(''), [every, setEvery] = React.useState('1');
   const form = React.useRef<HTMLFormElement>(null), typing = React.useRef<HTMLInputElement>(null);
   React.useEffect(() => { form.current?.scrollIntoView({ block: 'nearest' }); }, []);
@@ -213,6 +234,8 @@ function AddParts({ parts, stage, templates = [], onAdd, onSet, onClose }: { tem
   const digits = (value: string) => value.replace(/\D/g, '').slice(0, 3);
   const short = (day: string) => safeFormatThaiDate(day, { day: 'numeric', month: 'short' });
   const last = first && names.length > 1 ? addParts(parts, plan).at(-1)?.date : undefined;
+  const take = useRemoval();
+  const removal = (set: WorkTemplate): Removal | undefined => onDrop && { label: tr("ลบชุดงานย่อย"), always: true, ask: tr("ลบชุด {0} หรือไม่ งานย่อยที่ใส่ไว้ในงานแล้วยังอยู่ครบ", set.name), run: () => onDrop(set.id) };
   const dayLabel = asked > 1 ? tr("กำหนดส่งชิ้นแรก") : tr("กำหนดส่ง");
   return (
     <form ref={form} className="wb-partform" data-testid="add-parts"
@@ -229,7 +252,8 @@ function AddParts({ parts, stage, templates = [], onAdd, onSet, onClose }: { tem
       </div>
       {!name && templates.length > 0 && (
         <div className="wb-partsets" role="group" aria-label={tr("ชุดงานย่อยที่บันทึกไว้")}>
-          {templates.map(set => <button key={set.id} type="button" disabled={set.pieces.length > room} title={set.pieces.join(', ')} onClick={() => onSet(set)}><ListChecks aria-hidden="true" /><span>{set.name}</span><small>{set.pieces.length}</small></button>)}
+          {templates.map(set => <span key={set.id} className="wb-partset" {...take.rightClick(set.name, () => [removal(set)])}><button type="button" disabled={set.pieces.length > room} title={set.pieces.join(', ')} onClick={() => onSet(set)}><ListChecks aria-hidden="true" /><span>{set.name}</span><small>{set.pieces.length}</small></button>{take.x(tr("ลบ {0}", set.name), removal(set))}</span>)}
+          {take.menu}
         </div>
       )}
       <div className="wb-partform-foot">
@@ -286,17 +310,22 @@ export function PartBar({ job, part, tools, apply, at, onGo, phone = false, line
 
 /** A piece's own page, in place of the job's in the same window: nothing under it but the brief and the files. On computers its PartBar is the window's top line. */
 export function PartPage(props: PieceProps) {
-  const { job, part, tools, apply, phone = false, line } = props;
+  const { job, part, tools, apply, at, onGo, phone = false, line } = props;
   const row = partAsJob(part), todayKey = toLocalDateKey();
   const save = usePartsSave(job, tools, apply);
   const root = React.useRef<HTMLDivElement>(null);
   // Each piece's page opens at its top.
   React.useLayoutEffect(() => { (phone ? root.current?.closest('.ksm-peek') : root.current?.querySelector('.wb-page'))?.scrollTo(0, 0); }, [part.id, phone]);
-  const put = (stageId: string, typed?: string) => save(list => editPart(list, part.id, partStagePatch(stageId, todayKey)), movedWords(tools, part, stageId, typed));
+  const put = (stageId: string, typed?: string) => save(list => editPart(list, part.id, partStagePatch(stageId, todayKey)), movedWords(tools, part, stageId, typed), { part, stageId });
   const name = tools.stageEditing && ((label: string) => { const stageId = stageNamed(tools, label); if (stageId) put(stageId, label); });
   const attached = React.useCallback((ids: string[]) => save(list => editPart(list, part.id, { files: [...new Set([...(list.find(item => item.id === part.id)?.files ?? []), ...ids])].slice(0, PART_FILES_MAX) }), tr("แนบไฟล์แล้ว")), [save, part.id]);
   const stage = ownStageOf(row, tools.stages);
   const title = <JobTitle key={part.id} job={row} disabled={false} apply={(patch, words) => save(list => editPart(list, part.id, { name: patch.name }), words)} />;
+  // Anywhere on the page that is not a field of its own.
+  const take = useRemoval();
+  const pressed = take.rightClick(part.name, on => (on.closest('a, .wb-note') ? [] : [{ label: tr("ลบงานย่อย"), always: true, ask: tr("ลบ {0} พร้อมบรีฟหรือไม่ ไฟล์จะยังอยู่ในหน้าของงาน", part.name),
+    run: () => { onGo({ ...at, part: null, from: part.id }); save(list => list.filter(item => item.id !== part.id), tr("ลบ {0} แล้ว", part.name)); } }]));
+  const noDay = () => save(list => editPart(list, part.id, { date: null }), tr("เอากำหนดส่งของ {0} ออกแล้ว", part.name));
   const sentLine = (
     <button type="button" role="checkbox" aria-checked={part.sent === true} className="wb-part-sent" onClick={() => (part.sent ? save(list => editPart(list, part.id, { sent: false, sentDate: null }), tr("เอา {0} กลับมาทำต่อแล้ว", part.name)) : put(SENT_STAGE))}>
       <i><Check aria-hidden="true" /></i>{part.sent ? <DeadlineWords job={row} todayKey={todayKey} /> : <span>{tr("ยังไม่ส่ง")}</span>}
@@ -305,9 +334,9 @@ export function PartPage(props: PieceProps) {
   const fields = (
     <div className="wb-props">
       {phone ? !part.sent && <StagePicker stages={tools.stages} current={stage} onPick={put} onAdd={name} />
-        : !part.sent && <PeekRow icon={CircleDot} label={tr("สถานะงาน")}><StageField stages={tools.stages} current={stage} editing={tools.stageEditing} label={tr("สถานะของ {0}", part.name)} onPick={stageId => put(stageId)} onAdd={name} /></PeekRow>}
-      {!part.sent && <PeekRow icon={CalendarDays} label={tr("กำหนดส่ง")}><DayField line value={part.date ?? ''} label={tr("กำหนดส่งของ {0}", part.name)} onSet={date => save(list => editPart(list, part.id, { date }), tr("บันทึกกำหนดส่งของ {0} แล้ว", part.name))}
-        onClear={() => save(list => editPart(list, part.id, { date: null }), tr("เอากำหนดส่งของ {0} ออกแล้ว", part.name))}><DeadlineWords job={row} todayKey={todayKey} /></DayField></PeekRow>}
+        : !part.sent && <PeekRow icon={CircleDot} label={tr("สถานะงาน")} clear={stage && { label: tr("ล้างสถานะ"), clears: true, run: () => put(NO_STAGE) }}><StageField stages={tools.stages} current={stage} editing={tools.stageEditing} label={tr("สถานะของ {0}", part.name)} onPick={stageId => put(stageId)} onAdd={name} /></PeekRow>}
+      {!part.sent && <PeekRow icon={CalendarDays} label={tr("กำหนดส่ง")} ownButton clear={Boolean(part.date) && { label: tr("เอาวันออก"), clears: true, run: noDay }}><DayField line value={part.date ?? ''} label={tr("กำหนดส่งของ {0}", part.name)} onSet={date => save(list => editPart(list, part.id, { date }), tr("บันทึกกำหนดส่งของ {0} แล้ว", part.name))}
+        onClear={noDay}><DeadlineWords job={row} todayKey={todayKey} /></DayField></PeekRow>}
       <PeekRow icon={PackageCheck} label={tr("การส่งงาน")}>{sentLine}</PeekRow>
     </div>
   );
@@ -316,7 +345,8 @@ export function PartPage(props: PieceProps) {
   if (phone) return <div ref={root} className="wb-partpage is-phone" data-testid="part-page"><PartBar key={part.id} {...props} line={undefined} />{title}{line}{fields}<div className="ksm-peek-work">{work}</div></div>;
   return (
     <div ref={root} className="wb-partpage flex min-h-0 flex-1 flex-col" data-testid="part-page">
-      <div className="wb-page"><div className="wb-page-in"><div>{title}{fields}</div>{work}</div></div>
+      <div className="wb-page" {...pressed}><div className="wb-page-in"><div>{title}{fields}</div>{work}</div></div>
+      {take.menu}
     </div>
   );
 }

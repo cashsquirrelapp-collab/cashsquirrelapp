@@ -960,7 +960,7 @@ export function createToolbox(context: ToolContext) {
           else if (/เดือนละ/.test(refused)) reminderLines.push({ label: 'เตือนส่งงานใน LINE', value: 'ไม่ได้ตั้ง (โควต้าเตือนเดือนนี้ครบ)' });
         }
         const boardLines: Proposal['changes'] = [];
-        const boardRefused = args.type === OTHER_INCOME_TYPE ? null : applyBoardFields(args, job as unknown as Record<string, unknown>, boardLines, board);
+        const boardRefused = args.type === OTHER_INCOME_TYPE ? null : applyBoardFields(args, job as unknown as Record<string, unknown>, boardLines, board, { today, fresh: true });
         if (boardRefused) return fail(boardRefused);
         const autoReminder = reminderLines.find(line => line.label === 'เตือนส่งงานใน LINE');
         const added = await propose('add_job', job, job as unknown as Record<string, unknown>, 'เพิ่มงานใหม่ 1 งาน', [
@@ -1090,7 +1090,7 @@ export function createToolbox(context: ToolContext) {
           changes.push({ label: 'กำหนดรับเงินตามเครดิต', value: thaiDate(String(record.payDate)) });
         }
         if (typeof args.note === 'string') { record.note = args.note; changes.push({ label: 'บันทึก', value: args.note || '-' }); }
-        const boardRefused = applyBoardFields(args, record, changes, board);
+        const boardRefused = applyBoardFields(args, record, changes, board, { today: todayBangkok(context.now) });
         if (boardRefused) return fail(boardRefused);
         if (changes.length === head.length) return fail('ไม่มีอะไรให้เปลี่ยน');
         const edited = await propose('edit_job', job, record, 'แก้ไขงาน', changes);
