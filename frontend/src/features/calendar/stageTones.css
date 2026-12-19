@@ -1,7 +1,9 @@
 /* A status's own colours and its tag, apart from board.css: the เลขา chat shows them too (ChatCards.tsx), without the board's styles.
    LINE's card has the light ones by hand (backend/src/ai/lineBoardCard.ts TONE_COLORS). */
-/* The colours: a fill, the words on it, and a stronger one for small marks. */
-.wb-tone { --tone-bg: transparent; --tone-text: var(--wb-muted, var(--muted)); --tone-dot: #A8A29B; }
+/* The colours: a fill, the words on it, and a stronger one for small marks. Twelve in four shades (owner, 2026-12-19: "อยากให้มัน
+   หลายกว่านี้"): 0-11 the soft ones, then the same twelve medium, bright and deep. A saved number never changes its colour. A column
+   is washed with the soft one, more of it the stronger the shade (wash, mix), so the words on it (ink) stay readable. */
+.wb-tone { --tone-bg: transparent; --tone-text: var(--wb-muted, var(--muted)); --tone-dot: #A8A29B; --tone-wash: var(--tone-bg); --tone-ink: var(--tone-text); --tone-mix: 45%; }
 .wb-tone.is-t0 { --tone-bg: #FBEBB5; --tone-text: #6B4A00; --tone-dot: #E0A526; }
 .wb-tone.is-t1 { --tone-bg: #FFDDC6; --tone-text: #8F3A0F; --tone-dot: #EC7A35; }
 .wb-tone.is-t2 { --tone-bg: #FBD3D0; --tone-text: #932722; --tone-dot: #DB5349; }
@@ -12,7 +14,47 @@
 .wb-tone.is-t7 { --tone-bg: #CFE3FA; --tone-text: #17497A; --tone-dot: #4590DC; }
 .wb-tone.is-t8 { --tone-bg: #E4D7F7; --tone-text: #553088; --tone-dot: #9467D6; }
 .wb-tone.is-t9 { --tone-bg: #C5EAE8; --tone-text: #0B5251; --tone-dot: #2BA3A0; }
+.wb-tone.is-t10 { --tone-bg: #DDEFB7; --tone-text: #384602; --tone-dot: #94B32A; }
+.wb-tone.is-t11 { --tone-bg: #CCD8FE; --tone-text: #283380; --tone-dot: #5165D3; }
+.wb-tone.is-t12 { --tone-bg: #F6CF78; --tone-text: #382900; --tone-dot: #D2A329; --tone-wash: #FBEBB5; --tone-ink: #6B4A00; --tone-mix: 66%; }
+.wb-tone.is-t13 { --tone-bg: #FEB487; --tone-text: #471E00; --tone-dot: #EF8F51; --tone-wash: #FFDDC6; --tone-ink: #8F3A0F; --tone-mix: 66%; }
+.wb-tone.is-t14 { --tone-bg: #FEB0A8; --tone-text: #4A1917; --tone-dot: #F7857C; --tone-wash: #FBD3D0; --tone-ink: #932722; --tone-mix: 66%; }
+.wb-tone.is-t15 { --tone-bg: #E2BFAB; --tone-text: #38271D; --tone-dot: #CAA189; --tone-wash: #EBDACD; --tone-ink: #5E3F2A; --tone-mix: 66%; }
+.wb-tone.is-t16 { --tone-bg: #FFABC9; --tone-text: #47192C; --tone-dot: #EF83AE; --tone-wash: #F9D5E6; --tone-ink: #8C2A5C; --tone-mix: 66%; }
+.wb-tone.is-t17 { --tone-bg: #C9C7C3; --tone-text: #2C2B29; --tone-dot: #ADAAA6; --tone-wash: #E3E1DD; --tone-ink: #45423C; --tone-mix: 66%; }
+.wb-tone.is-t18 { --tone-bg: #87DEA6; --tone-text: #01351B; --tone-dot: #55C483; --tone-wash: #CBEBD8; --tone-ink: #145A38; --tone-mix: 66%; }
+.wb-tone.is-t19 { --tone-bg: #9ECCFF; --tone-text: #092C4F; --tone-dot: #66AFFF; --tone-wash: #CFE3FA; --tone-ink: #17497A; --tone-mix: 66%; }
+.wb-tone.is-t20 { --tone-bg: #D5B7FF; --tone-text: #33204A; --tone-dot: #BD94F3; --tone-wash: #E4D7F7; --tone-ink: #553088; --tone-mix: 66%; }
+.wb-tone.is-t21 { --tone-bg: #79DADA; --tone-text: #023333; --tone-dot: #3BC1C1; --tone-wash: #C5EAE8; --tone-ink: #0B5251; --tone-mix: 66%; }
+.wb-tone.is-t22 { --tone-bg: #C7E18A; --tone-text: #263001; --tone-dot: #9CB84B; --tone-wash: #DDEFB7; --tone-ink: #384602; --tone-mix: 66%; }
+.wb-tone.is-t23 { --tone-bg: #B4C5FE; --tone-text: #1F2750; --tone-dot: #8EA5FE; --tone-wash: #CCD8FE; --tone-ink: #283380; --tone-mix: 66%; }
+.wb-tone.is-t24 { --tone-bg: #ECB40D; --tone-text: #241901; --tone-dot: #ECB40D; --tone-wash: #FBEBB5; --tone-ink: #6B4A00; --tone-mix: 82%; }
+.wb-tone.is-t25 { --tone-bg: #FB7C05; --tone-text: #2C1303; --tone-dot: #FB7C05; --tone-wash: #FFDDC6; --tone-ink: #8F3A0F; --tone-mix: 82%; }
+.wb-tone.is-t26 { --tone-bg: #C92228; --tone-text: #FFFFFF; --tone-dot: #C92228; --tone-wash: #FBD3D0; --tone-ink: #932722; --tone-mix: 82%; }
+.wb-tone.is-t27 { --tone-bg: #925D3C; --tone-text: #FFFFFF; --tone-dot: #925D3C; --tone-wash: #EBDACD; --tone-ink: #5E3F2A; --tone-mix: 82%; }
+.wb-tone.is-t28 { --tone-bg: #C02272; --tone-text: #FFFFFF; --tone-dot: #C02272; --tone-wash: #F9D5E6; --tone-ink: #8C2A5C; --tone-mix: 82%; }
+.wb-tone.is-t29 { --tone-bg: #6F6B65; --tone-text: #FFFFFF; --tone-dot: #6F6B65; --tone-wash: #E3E1DD; --tone-ink: #45423C; --tone-mix: 82%; }
+.wb-tone.is-t30 { --tone-bg: #05844B; --tone-text: #FFFFFF; --tone-dot: #05844B; --tone-wash: #CBEBD8; --tone-ink: #145A38; --tone-mix: 82%; }
+.wb-tone.is-t31 { --tone-bg: #046FC7; --tone-text: #FFFFFF; --tone-dot: #046FC7; --tone-wash: #CFE3FA; --tone-ink: #17497A; --tone-mix: 82%; }
+.wb-tone.is-t32 { --tone-bg: #8845CB; --tone-text: #FFFFFF; --tone-dot: #8845CB; --tone-wash: #E4D7F7; --tone-ink: #553088; --tone-mix: 82%; }
+.wb-tone.is-t33 { --tone-bg: #017F7F; --tone-text: #FFFFFF; --tone-dot: #017F7F; --tone-wash: #C5EAE8; --tone-ink: #0B5251; --tone-mix: 82%; }
+.wb-tone.is-t34 { --tone-bg: #9EC202; --tone-text: #171E02; --tone-dot: #9EC202; --tone-wash: #DDEFB7; --tone-ink: #384602; --tone-mix: 82%; }
+.wb-tone.is-t35 { --tone-bg: #4A5CE0; --tone-text: #FFFFFF; --tone-dot: #4A5CE0; --tone-wash: #CCD8FE; --tone-ink: #283380; --tone-mix: 82%; }
+.wb-tone.is-t36 { --tone-bg: #513C01; --tone-text: #FFFFFF; --tone-dot: #513C01; --tone-wash: #FBEBB5; --tone-ink: #6B4A00; --tone-mix: 100%; }
+.wb-tone.is-t37 { --tone-bg: #652E00; --tone-text: #FFFFFF; --tone-dot: #652E00; --tone-wash: #FFDDC6; --tone-ink: #8F3A0F; --tone-mix: 100%; }
+.wb-tone.is-t38 { --tone-bg: #741919; --tone-text: #FFFFFF; --tone-dot: #741919; --tone-wash: #FBD3D0; --tone-ink: #932722; --tone-mix: 100%; }
+.wb-tone.is-t39 { --tone-bg: #563825; --tone-text: #FFFFFF; --tone-dot: #563825; --tone-wash: #EBDACD; --tone-ink: #5E3F2A; --tone-mix: 100%; }
+.wb-tone.is-t40 { --tone-bg: #6F1942; --tone-text: #FFFFFF; --tone-dot: #6F1942; --tone-wash: #F9D5E6; --tone-ink: #8C2A5C; --tone-mix: 100%; }
+.wb-tone.is-t41 { --tone-bg: #413F3D; --tone-text: #FFFFFF; --tone-dot: #413F3D; --tone-wash: #E3E1DD; --tone-ink: #45423C; --tone-mix: 100%; }
+.wb-tone.is-t42 { --tone-bg: #014D29; --tone-text: #FFFFFF; --tone-dot: #014D29; --tone-wash: #CBEBD8; --tone-ink: #145A38; --tone-mix: 100%; }
+.wb-tone.is-t43 { --tone-bg: #024077; --tone-text: #FFFFFF; --tone-dot: #024077; --tone-wash: #CFE3FA; --tone-ink: #17497A; --tone-mix: 100%; }
+.wb-tone.is-t44 { --tone-bg: #4E2975; --tone-text: #FFFFFF; --tone-dot: #4E2975; --tone-wash: #E4D7F7; --tone-ink: #553088; --tone-mix: 100%; }
+.wb-tone.is-t45 { --tone-bg: #034A4A; --tone-text: #FFFFFF; --tone-dot: #034A4A; --tone-wash: #C5EAE8; --tone-ink: #0B5251; --tone-mix: 100%; }
+.wb-tone.is-t46 { --tone-bg: #384601; --tone-text: #FFFFFF; --tone-dot: #384601; --tone-wash: #DDEFB7; --tone-ink: #384602; --tone-mix: 100%; }
+.wb-tone.is-t47 { --tone-bg: #2B3680; --tone-text: #FFFFFF; --tone-dot: #2B3680; --tone-wash: #CCD8FE; --tone-ink: #283380; --tone-mix: 100%; }
 .wb-tone.is-sent { --tone-bg: #CBEBD8; --tone-text: #145A38; --tone-dot: #18A66A; }
+.wb-tone.is-paid { --tone-bg: #17703F; --tone-text: #FFFFFF; --tone-dot: #17703F; --tone-wash: #CBEBD8; --tone-ink: #145A38; --tone-mix: 100%; }
+.dark .wb-tone { --tone-mix: 34%; }
 .dark .wb-tone.is-t0 { --tone-bg: #6E5418; --tone-text: #FDEBBB; }
 .dark .wb-tone.is-t1 { --tone-bg: #85461F; --tone-text: #FFE3D0; }
 .dark .wb-tone.is-t2 { --tone-bg: #863C36; --tone-text: #FFDEDB; }
@@ -23,7 +65,46 @@
 .dark .wb-tone.is-t7 { --tone-bg: #2C5787; --tone-text: #DBEBFD; }
 .dark .wb-tone.is-t8 { --tone-bg: #5B4182; --tone-text: #ECDFFC; }
 .dark .wb-tone.is-t9 { --tone-bg: #226060; --tone-text: #D2F3F2; }
+.dark .wb-tone.is-t10 { --tone-bg: #4D5C22; --tone-text: #E5F1CC; }
+.dark .wb-tone.is-t11 { --tone-bg: #37458E; --tone-text: #DCE4FD; }
+.dark .wb-tone.is-t12 { --tone-bg: #A68018; --tone-text: #160E00; --tone-dot: #A68018; --tone-wash: #6E5418; --tone-ink: #FDEBBB; --tone-mix: 50%; }
+.dark .wb-tone.is-t13 { --tone-bg: #BE6F3C; --tone-text: #1D0901; --tone-dot: #BE6F3C; --tone-wash: #85461F; --tone-ink: #FFE3D0; --tone-mix: 50%; }
+.dark .wb-tone.is-t14 { --tone-bg: #C4675F; --tone-text: #1E0806; --tone-dot: #C4675F; --tone-wash: #863C36; --tone-ink: #FFDEDB; --tone-mix: 50%; }
+.dark .wb-tone.is-t15 { --tone-bg: #9F7E6A; --tone-text: #150D09; --tone-dot: #9F7E6A; --tone-wash: #624C3D; --tone-ink: #F4E4D9; --tone-mix: 50%; }
+.dark .wb-tone.is-t16 { --tone-bg: #BE6588; --tone-text: #1C0710; --tone-dot: #BE6588; --tone-wash: #78405D; --tone-ink: #FCDFEC; --tone-mix: 50%; }
+.dark .wb-tone.is-t17 { --tone-bg: #888682; --tone-text: #100F0E; --tone-dot: #888682; --tone-wash: #52504C; --tone-ink: #EFEDE9; --tone-mix: 50%; }
+.dark .wb-tone.is-t18 { --tone-bg: #3F9B65; --tone-text: #011408; --tone-dot: #3F9B65; --tone-wash: #2A6246; --tone-ink: #D3F5E3; --tone-mix: 50%; }
+.dark .wb-tone.is-t19 { --tone-bg: #4C89CC; --tone-text: #031020; --tone-dot: #4C89CC; --tone-wash: #2C5787; --tone-ink: #DBEBFD; --tone-mix: 50%; }
+.dark .wb-tone.is-t20 { --tone-bg: #9573C1; --tone-text: #130A1E; --tone-dot: #9573C1; --tone-wash: #5B4182; --tone-ink: #ECDFFC; --tone-mix: 50%; }
+.dark .wb-tone.is-t21 { --tone-bg: #289898; --tone-text: #011313; --tone-dot: #289898; --tone-wash: #226060; --tone-ink: #D2F3F2; --tone-mix: 50%; }
+.dark .wb-tone.is-t22 { --tone-bg: #7A9136; --tone-text: #0D1200; --tone-dot: #7A9136; --tone-wash: #4D5C22; --tone-ink: #E5F1CC; --tone-mix: 50%; }
+.dark .wb-tone.is-t23 { --tone-bg: #6D80CE; --tone-text: #090E21; --tone-dot: #6D80CE; --tone-wash: #37458E; --tone-ink: #DCE4FD; --tone-mix: 50%; }
+.dark .wb-tone.is-t24 { --tone-bg: #F9C230; --tone-text: #1B1200; --tone-dot: #F9C230; --tone-wash: #6E5418; --tone-ink: #FDEBBB; --tone-mix: 62%; }
+.dark .wb-tone.is-t25 { --tone-bg: #FF9044; --tone-text: #230D01; --tone-dot: #FF9044; --tone-wash: #85461F; --tone-ink: #FFE3D0; --tone-mix: 62%; }
+.dark .wb-tone.is-t26 { --tone-bg: #FF8B81; --tone-text: #250A09; --tone-dot: #FF8B81; --tone-wash: #863C36; --tone-ink: #FFDEDB; --tone-mix: 62%; }
+.dark .wb-tone.is-t27 { --tone-bg: #D4A68A; --tone-text: #1B110C; --tone-dot: #D4A68A; --tone-wash: #624C3D; --tone-ink: #F4E4D9; --tone-mix: 62%; }
+.dark .wb-tone.is-t28 { --tone-bg: #FE82B4; --tone-text: #230A14; --tone-dot: #FE82B4; --tone-wash: #78405D; --tone-ink: #FCDFEC; --tone-mix: 62%; }
+.dark .wb-tone.is-t29 { --tone-bg: #B4B1AB; --tone-text: #141413; --tone-dot: #B4B1AB; --tone-wash: #52504C; --tone-ink: #EFEDE9; --tone-mix: 62%; }
+.dark .wb-tone.is-t30 { --tone-bg: #46CE83; --tone-text: #01190A; --tone-dot: #46CE83; --tone-wash: #2A6246; --tone-ink: #D3F5E3; --tone-mix: 62%; }
+.dark .wb-tone.is-t31 { --tone-bg: #73B5FF; --tone-text: #041427; --tone-dot: #73B5FF; --tone-wash: #2C5787; --tone-ink: #DBEBFD; --tone-mix: 62%; }
+.dark .wb-tone.is-t32 { --tone-bg: #C598FF; --tone-text: #180E24; --tone-dot: #C598FF; --tone-wash: #5B4182; --tone-ink: #ECDFFC; --tone-mix: 62%; }
+.dark .wb-tone.is-t33 { --tone-bg: #10CACA; --tone-text: #001818; --tone-dot: #10CACA; --tone-wash: #226060; --tone-ink: #D2F3F2; --tone-mix: 62%; }
+.dark .wb-tone.is-t34 { --tone-bg: #B9DA59; --tone-text: #101700; --tone-dot: #B9DA59; --tone-wash: #4D5C22; --tone-ink: #E5F1CC; --tone-mix: 62%; }
+.dark .wb-tone.is-t35 { --tone-bg: #96ACFF; --tone-text: #0D1228; --tone-dot: #96ACFF; --tone-wash: #37458E; --tone-ink: #DCE4FD; --tone-mix: 62%; }
+.dark .wb-tone.is-t36 { --tone-bg: #3E2D01; --tone-text: #EDDCB9; --tone-dot: #8E6C02; --tone-wash: #6E5418; --tone-ink: #FDEBBB; --tone-mix: 76%; }
+.dark .wb-tone.is-t37 { --tone-bg: #4E2201; --tone-text: #FAD6C0; --tone-dot: #AB5819; --tone-wash: #85461F; --tone-ink: #FFE3D0; --tone-mix: 76%; }
+.dark .wb-tone.is-t38 { --tone-bg: #571715; --tone-text: #FED2CD; --tone-dot: #B14E48; --tone-wash: #863C36; --tone-ink: #FFDEDB; --tone-mix: 76%; }
+.dark .wb-tone.is-t39 { --tone-bg: #412B1D; --tone-text: #EADBD2; --tone-dot: #8C6954; --tone-wash: #624C3D; --tone-ink: #F4E4D9; --tone-mix: 76%; }
+.dark .wb-tone.is-t40 { --tone-bg: #531632; --tone-text: #FBD1DF; --tone-dot: #AB4D74; --tone-wash: #78405D; --tone-ink: #FCDFEC; --tone-mix: 76%; }
+.dark .wb-tone.is-t41 { --tone-bg: #31302E; --tone-text: #DFDEDC; --tone-dot: #73716D; --tone-wash: #52504C; --tone-ink: #EFEDE9; --tone-mix: 76%; }
+.dark .wb-tone.is-t42 { --tone-bg: #023B1F; --tone-text: #C5E8D0; --tone-dot: #14874E; --tone-wash: #2A6246; --tone-ink: #D3F5E3; --tone-mix: 76%; }
+.dark .wb-tone.is-t43 { --tone-bg: #00315D; --tone-text: #C8E1FE; --tone-dot: #2F74BB; --tone-wash: #2C5787; --tone-ink: #DBEBFD; --tone-mix: 76%; }
+.dark .wb-tone.is-t44 { --tone-bg: #3A2157; --tone-text: #E4D7FA; --tone-dot: #815CAF; --tone-wash: #5B4182; --tone-ink: #ECDFFC; --tone-mix: 76%; }
+.dark .wb-tone.is-t45 { --tone-bg: #023838; --tone-text: #C0E7E6; --tone-dot: #0A8282; --tone-wash: #226060; --tone-ink: #D2F3F2; --tone-mix: 76%; }
+.dark .wb-tone.is-t46 { --tone-bg: #2A3600; --tone-text: #D8E4BF; --tone-dot: #657D0A; --tone-wash: #4D5C22; --tone-ink: #E5F1CC; --tone-mix: 76%; }
+.dark .wb-tone.is-t47 { --tone-bg: #212A60; --tone-text: #D2DDFF; --tone-dot: #586ABD; --tone-wash: #37458E; --tone-ink: #DCE4FD; --tone-mix: 76%; }
 .dark .wb-tone.is-sent { --tone-bg: #2A6246; --tone-text: #D3F5E3; }
+.dark .wb-tone.is-paid { --tone-bg: #58C48E; --tone-text: #0B2A1A; --tone-dot: #58C48E; --tone-wash: #2A6246; --tone-ink: #D3F5E3; --tone-mix: 76%; }
 
 .wb-tag { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; padding: 1px 8px; border-radius: 6px; background: var(--tone-bg); font-size: 13px; font-weight: 500; line-height: 1.65; color: var(--tone-text); }
 .wb-tag > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

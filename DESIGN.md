@@ -577,19 +577,28 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
   status opens it beside the field on computers and as a sheet on phones; type to find or to add, press to choose,
   ไม่ใส่สถานะ empties it, ··· renames, recolours, moves or removes (asked once when jobs have it). Each change is kept at once.
   The phone's job sheet keeps its one row of chips. จัดการสถานะ stays for changing many together.
-  The board adds two groups of its own for jobs without a status: ยังไม่มีสถานะ (first, hidden once nothing is in it) and
-  ส่งงานแล้ว (last); a drop there, or บันทึกว่าส่งงานแล้ว on phones, is the delivery itself.
+  The board adds three groups of its own for jobs without a status: ยังไม่มีสถานะ (first, hidden once nothing is in it), then
+  last ส่งงานแล้ว (delivered, money still to come) and รับเงินแล้ว (delivered and paid in full; owner, 2026-12-19: "มันต้องมีสถานะ
+  ต่างหาก"). Both stand under the person's own in the same list, behind a line; a drop or a press there is the delivery itself, and for
+  รับเงินแล้ว the money too, today. งานย่อย have no รับเงินแล้ว: they hold no money.
+- Work and money are two things (owner, 2026-12-19: "ถึงจะรับเงินแล้ว บางอันก็ยังทำไม่เสร็จ"): money received never moves a card, and a
+  status never says whether it is paid. A card's last line has both, the status on the left and the payment on the right, each a
+  small word with an arrow, changed by a press with the job not opened ("ไม่อยากกดเข้าไปเปลี่ยนสถานะ"). รับเงินครบ is recorded at once as
+  today with เลิกทำ; another day, or a part of it, is asked for. Beside รับเงินแล้ว the payment is only the day it came in, so the
+  status is never cut short. The table's two cells work the same way.
 - Status colours are the one place with many colours (owner, same day: "เพิ่มสถานะอะไรให้มันหลากหลายสีกว่านี้"; it replaces the
-  first version's warm dots): ten fills with their own readable words, `.wb-tone.is-t0`–`t9` in board.css, light and dark
-  (text 5.9:1 or more on its fill). A new status takes the least used, in `TONE_ORDER` so neighbours differ; the person can
-  change it. The saved number never changes meaning. ยังไม่มีสถานะ has no fill, ส่งงานแล้ว is green with a tick, and every colour has
-  its name for screen readers: the words carry the meaning, never the colour alone. Nothing else in the app uses them.
+  first version's warm dots; 2026-12-19: "สีเฉด อยากให้มันหลายกว่านี้"): twelve colours in four shades, soft, medium, bright and deep,
+  `.wb-tone.is-t0`–`t47` in stageTones.css, light and dark, each with its own readable words (4.5:1 or more on its fill, tested). A
+  column's wash is always the soft shade, more of it the stronger the status's own. A mouse picks from all 48 in one palette, a shade a
+  row; a finger from the twelve colours, then the four shades of the one chosen, 44px each. A new status takes the least used, in
+  `TONE_ORDER` so neighbours differ, the soft ones first; the person can change it. The saved number never changes meaning. ยังไม่มีสถานะ
+  has no fill, ส่งงานแล้ว is green with a tick, รับเงินแล้ว deep green with two, and every colour has its name for screen readers: the words carry the meaning, never the colour alone. Nothing else in the app uses them.
 - Board: one column per status on a pale wash of its colour, its tag, count, ··· and + at the head; white cards on it in
   light, the same colour deeper in dark. It scrolls sideways inside its own frame, never the page. A card shows the job,
-  client, price, planned delivery (red with "เลย N วัน" past it), payment, and small brief/file marks. Computers drag a
-  card; phones press the status row under it. Every move says where to, with เลิกทำ.
-- Columns stand wherever they are dragged (owner, 2026-12-19: "โยกช่องสี่เหลี่ยมมาไว้ด้านหน้าด้านหลังสามารถโยกได้หมดเลย"), ยังไม่มีสถานะ and
-  ส่งงานแล้ว too: carried by the heading on computers (the others slide aside, 180ms), with เลื่อนไปทางซ้าย / ขวา in ···, and with
+  client, price, planned delivery (red with "เลย N วัน" past it), small brief/file marks, and its status and payment to press.
+  Computers drag a card as well. Every move says where to, with เลิกทำ.
+- Columns stand wherever they are dragged (owner, 2026-12-19: "โยกช่องสี่เหลี่ยมมาไว้ด้านหน้าด้านหลังสามารถโยกได้หมดเลย"), ยังไม่มีสถานะ,
+  ส่งงานแล้ว and รับเงินแล้ว too: carried by the heading on computers (the others slide aside, 180ms), with เลื่อนไปทางซ้าย / ขวา in ···, and with
   the arrows in จัดการสถานะ on phones. The order is the account's (`stageOrder`).
 - งานย่อย (owner, 2026-12-19, a lot of 30 clips paid in one sum: "ไฟล์ในไฟล์"): a job holds up to 100 pieces, named by one word and a
   count. The money stays on the job, so a piece never shows an amount. On the board the job is ONE card: ส่งแล้ว 12/30 with a short thin

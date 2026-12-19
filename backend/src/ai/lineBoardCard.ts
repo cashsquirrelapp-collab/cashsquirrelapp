@@ -8,9 +8,13 @@ import type { BoardCardInfo, BoardTag } from './types.js';
 
 const C = LINE_CARD_COLORS;
 const TOP = '#A63F1B', TOP_SOFT = '#F6DCCD', MUTED = '#7D7772', LINE = '#E5E3DF';
-/** The ten status colours as they are on the page (frontend calendar/stageTones.css, light): the fill and the words on it. */
-export const TONE_COLORS: readonly (readonly [string, string])[] = [['#FBEBB5', '#6B4A00'], ['#FFDDC6', '#8F3A0F'], ['#FBD3D0', '#932722'], ['#EBDACD', '#5E3F2A'], ['#F9D5E6', '#8C2A5C'],
-  ['#E3E1DD', '#45423C'], ['#CBEBD8', '#145A38'], ['#CFE3FA', '#17497A'], ['#E4D7F7', '#553088'], ['#C5EAE8', '#0B5251']];
+/** The status colours as they are on the page (frontend calendar/stageTones.css, light): the fill and the words on it. Twelve in a row, a shade a row. */
+export const TONE_COLORS: readonly (readonly [string, string])[] = [
+  ['#FBEBB5', '#6B4A00'], ['#FFDDC6', '#8F3A0F'], ['#FBD3D0', '#932722'], ['#EBDACD', '#5E3F2A'], ['#F9D5E6', '#8C2A5C'], ['#E3E1DD', '#45423C'], ['#CBEBD8', '#145A38'], ['#CFE3FA', '#17497A'], ['#E4D7F7', '#553088'], ['#C5EAE8', '#0B5251'], ['#DDEFB7', '#384602'], ['#CCD8FE', '#283380'],
+  ['#F6CF78', '#382900'], ['#FEB487', '#471E00'], ['#FEB0A8', '#4A1917'], ['#E2BFAB', '#38271D'], ['#FFABC9', '#47192C'], ['#C9C7C3', '#2C2B29'], ['#87DEA6', '#01351B'], ['#9ECCFF', '#092C4F'], ['#D5B7FF', '#33204A'], ['#79DADA', '#023333'], ['#C7E18A', '#263001'], ['#B4C5FE', '#1F2750'],
+  ['#ECB40D', '#241901'], ['#FB7C05', '#2C1303'], ['#C92228', '#FFFFFF'], ['#925D3C', '#FFFFFF'], ['#C02272', '#FFFFFF'], ['#6F6B65', '#FFFFFF'], ['#05844B', '#FFFFFF'], ['#046FC7', '#FFFFFF'], ['#8845CB', '#FFFFFF'], ['#017F7F', '#FFFFFF'], ['#9EC202', '#171E02'], ['#4A5CE0', '#FFFFFF'],
+  ['#513C01', '#FFFFFF'], ['#652E00', '#FFFFFF'], ['#741919', '#FFFFFF'], ['#563825', '#FFFFFF'], ['#6F1942', '#FFFFFF'], ['#413F3D', '#FFFFFF'], ['#014D29', '#FFFFFF'], ['#024077', '#FFFFFF'], ['#4E2975', '#FFFFFF'], ['#034A4A', '#FFFFFF'], ['#384601', '#FFFFFF'], ['#2B3680', '#FFFFFF'],
+];
 const STAGES_SHOWN = 12, SETS_SHOWN = 3, PIECES_SHOWN = 8, MOVES_SHOWN = 10;
 const clip = (text: string, size: number) => ([...text].length > size ? `${[...text].slice(0, size - 1).join('')}…` : text);
 

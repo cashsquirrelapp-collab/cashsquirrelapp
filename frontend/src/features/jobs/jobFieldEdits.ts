@@ -67,6 +67,12 @@ export function paidDayEdit(job: Job, date: string): Partial<Job> | null {
   return DAY.test(date) && date !== dayKey(job.payDate) && !hasInstallments(job) && paymentOf(job) === 'paid' ? { payDate: date } : null;
 }
 
+/** All its money in on that day, the payment dialog's own fields; whether the work is delivered stays (owner, 2026-12-19: "ถึงจะรับเงินแล้ว บางอันก็ยังทำไม่เสร็จ"). */
+export function paidEdit(job: Job, date: string): Partial<Job> | null {
+  if (hasInstallments(job) || paymentOf(job) === 'paid') return null;
+  return { status: 'done', paymentStatus: 'paid', received: jobNetReceivable(job), pending: 0, payDate: date, ...(job.isPosted === false ? { stageByHand: true } : {}) };
+}
+
 /** Money recorded by mistake taken back: nothing received, and the due day as the delivery and the credit term give it. Whether the work is delivered stays. */
 export function unpaidEdit(job: Job): Partial<Job> | null {
   if (hasInstallments(job) || paymentOf(job) === 'unpaid') return null;

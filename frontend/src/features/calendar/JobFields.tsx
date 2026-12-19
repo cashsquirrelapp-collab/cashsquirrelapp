@@ -9,7 +9,7 @@ import NumberInput from '../../components/ui/NumberInput';
 import { Modal } from '../../components/ui/Modal';
 import JobPaymentDialog, { type PaymentMode } from '../jobs/JobPaymentDialog';
 import JobReminderField, { reminderError, type ReminderAccess } from '../jobs/JobReminderField';
-import { dayKey, deliveryEdit, dueEdit, fieldsBefore, hasInstallments, moneyEdit, paidDayEdit, unpaidEdit, type MoneyProblem } from '../jobs/jobFieldEdits';
+import { dayKey, deliveryEdit, dueEdit, fieldsBefore, hasInstallments, moneyEdit, paidDayEdit, paidEdit, unpaidEdit, type MoneyProblem } from '../jobs/jobFieldEdits';
 import { paymentOf } from './boardData';
 import { PeekRow } from './CenterPeek';
 import { JobExtras, type UsedTerms } from './JobExtras';
@@ -278,9 +278,15 @@ function PaymentField({ job, apply, phone }: { job: Job; apply: Apply; phone: bo
   );
 }
 
-/** การรับเงิน in a cell of the table (owner, 2026-12-19: "ต้องทำให้มันแก้ได้"): the three ways it can stand. Receiving asks for the day and the amount first; taking it back can be undone. */
-export function PaymentCell({ job, onSave, onOpen, children }: {
+/**
+ * การรับเงิน in a cell of the table (owner, 2026-12-19: "ต้องทำให้มันแก้ได้") and on a card of the board ("ไม่อยากกดเข้าไปเปลี่ยน ... กดเปลี่ยนได้เลย
+ * ทันที"): the ways it can stand. All of it in is recorded at once, today, and moves no job; another day, or a part of it, is asked for.
+ * What is recorded at once can be undone.
+ */
+export function PaymentCell({ job, onSave, onOpen, chip = false, phone = false, children }: {
   job: Job; onSave: (patch: Partial<Job>, words: string, undo?: boolean) => void;
+  /** On a card; on a phone's card the list is a sheet. */
+  chip?: boolean; phone?: boolean;
   /** The instalments are received one by one, on the job itself. */
   onOpen: () => void; children: React.ReactNode;
 }) {
@@ -289,19 +295,24 @@ export function PaymentCell({ job, onSave, onOpen, children }: {
   const payment = paymentOf(job), parts = hasInstallments(job), label = tr("การรับเงินของ {0}", job.name);
   const close = () => setAnchor(null);
   const ask = (mode: PaymentMode) => { close(); setPaying(mode); };
-  const choice = (id: 'unpaid' | 'partial' | 'paid', words: React.ReactNode, run: () => void) => (
-    <li><button type="button" className="wb-option" aria-pressed={payment === id} onClick={() => (payment === id ? close() : run())}><span>{words}</span>{payment === id && <Check aria-hidden="true" />}</button></li>
+  const choice = (id: 'unpaid' | 'partial' | 'paid', words: React.ReactNode, run: () => void, aside?: string) => (
+    <li><button type="button" className="wb-option" aria-pressed={payment === id} onClick={() => (payment === id ? close() : run())}><span>{words}</span>{aside && <small>{aside}</small>}{payment === id && <Check aria-hidden="true" />}</button></li>
+  );
+  const atOnce = (patch: Partial<Job> | null, words: string) => { close(); if (patch) onSave(patch, words, true); };
+  const menu = (
+    <div className={`wb-menu${phone ? ' is-touch' : ''}`}><ul>
+      {choice('unpaid', tr("ยังไม่รับเงิน"), () => atOnce(unpaidEdit(job), tr("เปลี่ยนเป็นยังไม่รับเงินแล้ว")))}
+      {payment !== 'paid' && choice('partial', payment === 'partial' ? tr("รับแล้ว {0}", formatCurrency(job.received || 0)) : tr("รับมัดจำ / บางส่วน"), () => ask('partial'))}
+      {choice('paid', tr("รับเงินครบ"), () => atOnce(paidEdit(job, toLocalDateKey()), tr("รับเงินครบแล้ว")), payment === 'paid' ? undefined : tr("วันนี้"))}
+      {payment !== 'paid' && <li><button type="button" className="wb-option" onClick={() => ask('full')}><span>{tr("รับเงินครบวันอื่น")}</span></button></li>}
+    </ul></div>
   );
   return (
     <>
-      <button type="button" className={`wb-field is-cell${anchor ? ' is-open' : ''}`} aria-haspopup="dialog" aria-expanded={Boolean(anchor)} aria-label={label} onClick={event => (parts ? onOpen() : setAnchor(anchor ? null : event.currentTarget))}>{children}<ChevronDown aria-hidden="true" /></button>
-      <Anchored anchor={anchor} onClose={close} label={label} width={232}>
-        <div className="wb-menu"><ul>
-          {choice('unpaid', tr("ยังไม่รับเงิน"), () => { close(); const patch = unpaidEdit(job); if (patch) onSave(patch, tr("เปลี่ยนเป็นยังไม่รับเงินแล้ว"), true); })}
-          {payment !== 'paid' && choice('partial', payment === 'partial' ? tr("รับแล้ว {0}", formatCurrency(job.received || 0)) : tr("รับมัดจำ / บางส่วน"), () => ask('partial'))}
-          {choice('paid', tr("รับเงินครบ"), () => ask('full'))}
-        </ul></div>
-      </Anchored>
+      <button type="button" className={`wb-field ${chip ? 'is-chip' : 'is-cell'}${anchor ? ' is-open' : ''}`} aria-haspopup="dialog" aria-expanded={Boolean(anchor)} aria-label={label} onClick={event => (parts ? onOpen() : setAnchor(anchor ? null : event.currentTarget))}>{children}<ChevronDown aria-hidden="true" /></button>
+      {phone
+        ? <Modal open={Boolean(anchor)} onClose={close} label={label} width={420}><div className="wb-pick is-touch"><h2>{tr("การรับเงิน")}</h2><p>{job.name}</p>{menu}</div></Modal>
+        : <Anchored anchor={anchor} onClose={close} label={label} width={232}>{menu}</Anchored>}
       <JobPaymentDialog job={paying ? job : null} initialMode={paying ?? 'full'} allowPartial={payment === 'unpaid'} onClose={() => setPaying(null)} onConfirm={(patch, words) => { setPaying(null); onSave(patch, words); }} />
     </>
   );

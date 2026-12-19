@@ -1,5 +1,5 @@
 import type { Job } from '../../../../shared/types';
-import { NO_STAGE, SENT_STAGE, groupNamesOf, groupOrder, ownStageOf, stageIdOf, type GroupNames, type WorkStage } from '../../../../shared/workStages';
+import { NO_STAGE, PAID_STAGE, SENT_STAGE, groupNamesOf, groupOrder, isGroup, ownStageOf, paidInFull, stageIdOf, type GroupNames, type WorkStage } from '../../../../shared/workStages';
 import { jobNetReceivable } from '../../../../shared/wht';
 
 // ตารางงาน as a board and as a table (owner, 2026-12-18, their Notion "Flow Board"): every job in the column of its
@@ -7,7 +7,7 @@ import { jobNetReceivable } from '../../../../shared/wht';
 
 export interface BoardColumn { id: string; label: string; tone?: number; charge?: number; jobs: Job[]; /** Delivered jobs left out of the column. */ hidden: number }
 
-/** Delivered jobs shown on the board; the rest are in หน้างาน. */
+/** Delivered jobs shown in a column; the rest are in หน้างาน. */
 export const SENT_SHOWN = 8;
 
 const day = (value: string | null | undefined) => (/^\d{4}-\d{2}-\d{2}/.test(value || '') ? value!.slice(0, 10) : '');
@@ -16,18 +16,26 @@ const byDeadline = (a: Job, b: Job) => (day(a.postDate) || '9999').localeCompare
 /** Delivered: the latest first. */
 const byDelivery = (a: Job, b: Job) => (day(b.postDate) || day(b.payDate)).localeCompare(day(a.postDate) || day(a.payDate)) || a.name.localeCompare(b.name, 'th');
 
-/** The columns in the person's own order (groupOrder); ยังไม่มีสถานะ only while it holds jobs, or is all there is. */
-export function buildBoard(jobs: readonly Job[], stages: readonly WorkStage[], names: GroupNames = groupNamesOf(null), order?: readonly string[] | null, sentShown = SENT_SHOWN): BoardColumn[] {
-  const groups = new Map<string, Job[]>([NO_STAGE, ...stages.map(stage => stage.id), SENT_STAGE].map(id => [id, []]));
+/** Paid: the money that came last first, so one just received is in sight. */
+const byPaid = (a: Job, b: Job) => (day(b.payDate) || day(b.postDate)).localeCompare(day(a.payDate) || day(a.postDate)) || byDelivery(a, b);
+
+/** The columns in the person's own order (groupOrder); ยังไม่มีสถานะ only while it holds jobs, or is all there is. `pieces` hold no money, so they have no รับเงินแล้ว. */
+export function buildBoard(jobs: readonly Job[], stages: readonly WorkStage[], names: GroupNames = groupNamesOf(null), order?: readonly string[] | null, pieces = false): BoardColumn[] {
+  const sentShown = pieces ? Infinity : SENT_SHOWN;
+  const groups = new Map<string, Job[]>([NO_STAGE, ...stages.map(stage => stage.id), SENT_STAGE, PAID_STAGE].map(id => [id, []]));
   for (const job of jobs) groups.get(stageIdOf(job, stages))!.push(job);
   // Work still to deliver first; of the delivered, the latest few.
   const column = (stage: WorkStage): BoardColumn => {
-    const all = groups.get(stage.id)!, sent = all.filter(job => job.isPosted !== false).sort(byDelivery);
+    const all = groups.get(stage.id)!, sent = all.filter(job => job.isPosted !== false).sort(stage.id === PAID_STAGE ? byPaid : byDelivery);
     return { ...stage, jobs: [...all.filter(job => job.isPosted === false).sort(byDeadline), ...sent.slice(0, sentShown)], hidden: Math.max(0, sent.length - sentShown) };
   };
   return groupOrder(stages, order).flatMap(id => (
-    id === NO_STAGE ? (groups.get(NO_STAGE)!.length || !stages.length ? [column({ id, label: names.none })] : [])
-      : id === SENT_STAGE ? [column({ id, label: names.sent })] : stages.filter(stage => stage.id === id).map(column)));
+    !isGroup(id) ? stages.filter(stage => stage.id === id).map(column)
+      : (id === NO_STAGE && !groups.get(id)!.length && stages.length) || (id === PAID_STAGE && pieces) ? [] : [column({ id, label: names[id as keyof GroupNames] })]));
+}
+/** Where finished work goes, as a job can be put there: instalments are received one by one, on the job itself. */
+export function endsOf(names: GroupNames, job: Pick<Job, 'installments' | 'pending' | 'received' | 'paymentStatus'>): WorkStage[] {
+  return [{ id: SENT_STAGE, label: names.sent }, ...(job.installments?.length && !paidInFull(job) ? [] : [{ id: PAID_STAGE, label: names.paid }])];
 }
 
 /** The table's rows: work in progress by its day, then (when asked for) the delivered, latest first. */
@@ -37,7 +45,7 @@ export function tableJobs(jobs: readonly Job[], withSent: boolean): Job[] {
 }
 
 export interface TableFilter { id: string; count: number; stage?: WorkStage }
-/** The table's groups to press: work in progress, the statuses in use, jobs in progress without one, the delivered, everything. */
+/** The table's groups to press: work in progress, the statuses in use, jobs in progress without one, the delivered, those of them in รับเงินแล้ว, everything. */
 export function tableFilters(jobs: readonly Job[], stages: readonly WorkStage[], names: GroupNames = groupNamesOf(null)): TableFilter[] {
   const open = jobs.filter(job => job.isPosted === false).length;
   const inStage = new Map<string, number>();
@@ -46,6 +54,7 @@ export function tableFilters(jobs: readonly Job[], stages: readonly WorkStage[],
     { id: 'open', count: open },
     ...[...stages, ...(stages.length ? [{ id: NO_STAGE, label: names.none }] : [])].filter(stage => inStage.get(stage.id)).map(stage => ({ id: stage.id, count: inStage.get(stage.id)!, stage })),
     { id: 'delivered', count: jobs.length - open },
+    ...(inStage.get(PAID_STAGE) ? [{ id: PAID_STAGE, count: inStage.get(PAID_STAGE)!, stage: { id: PAID_STAGE, label: names.paid } }] : []),
     { id: 'all', count: jobs.length },
   ];
 }
@@ -71,7 +80,7 @@ export function tableRows(jobs: readonly Job[], stages: readonly WorkStage[], { 
 export type JobPayment = 'paid' | 'partial' | 'unpaid';
 /** How the money of a job stands, the way the job's own page says it. */
 export function paymentOf(job: Job): JobPayment {
-  if ((job.pending || 0) <= 0 && ((job.received || 0) > 0 || job.paymentStatus === 'paid')) return 'paid';
+  if (paidInFull(job)) return 'paid';
   return (job.received || 0) > 0 ? 'partial' : 'unpaid';
 }
 /** What is still to come once the work is delivered (JobsTab's own rule: old jobs saved in progress may carry pending 0). */

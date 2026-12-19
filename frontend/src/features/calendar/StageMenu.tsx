@@ -1,21 +1,25 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronLeft, MoreHorizontal, Plus, Search, Trash2, X } from 'lucide-react';
-import { NO_STAGE, STAGES_MAX, STAGE_LABEL_MAX, STAGE_TONES, editStage, nextTone, shiftStage, withStage, type WorkStage } from '../../../../shared/workStages';
+import { NO_STAGE, STAGES_MAX, STAGE_LABEL_MAX, TONE_HUES, TONE_SHADES, editStage, nextTone, shiftStage, withStage, type WorkStage } from '../../../../shared/workStages';
 import { formatCurrency } from '../../utils';
 import { Modal } from '../../components/ui/Modal';
 import NumberInput from '../../components/ui/NumberInput';
 import { tr, T } from '../../i18n/tr';
 import { AddStage } from './AddStage';
 import { stageRemoval, useRemoval } from './RemoveMenu';
-import { StageCharge, StageTag } from './StageTag';
+import { StageCharge, StageTag, stageWords } from './StageTag';
 import './board.css';
 
 // The status field as the owner's Notion has it (2026-12-18: "ทำให้มันคล้ายๆกัน ... จัดตารางให้มันง่ายแบบนี้หรือง่ายกว่า ... เพิ่มสถานะ
 // ให้มันหลากหลายสีกว่านี้"): a press on it opens one small list where a status is chosen, a new one typed, and any of them
 // renamed, given another colour, moved or taken out. A popover beside the field on computers, a sheet on phones.
 
-export const TONE_NAMES: readonly string[] = [T("เหลือง"), T("ส้ม"), T("แดง"), T("น้ำตาล"), T("ชมพู"), T("เทา"), T("เขียว"), T("ฟ้า"), T("ม่วง"), T("เขียวอมฟ้า")];
+export const TONE_NAMES: readonly string[] = [T("เหลือง"), T("ส้ม"), T("แดง"), T("น้ำตาล"), T("ชมพู"), T("เทา"), T("เขียว"), T("ฟ้า"), T("ม่วง"), T("เขียวอมฟ้า"), T("เขียวมะนาว"), T("น้ำเงิน")];
+const SHADE_NAMES: readonly string[] = [T("อ่อน"), T("ปานกลาง"), T("สด"), T("เข้ม")];
+/** The colours side by side as a rainbow has them, whatever number each was given. */
+const RAINBOW: readonly number[] = [2, 1, 0, 10, 6, 9, 7, 11, 8, 4, 3, 5];
+const toneWords = (tone: number) => (tone < TONE_HUES ? tr(TONE_NAMES[tone]) : tr("{0} เฉด{1}", tr(TONE_NAMES[tone % TONE_HUES]), tr(SHADE_NAMES[Math.floor(tone / TONE_HUES)])));
 
 /** Changing the statuses themselves, from wherever one is in sight. */
 export interface StageEditing {
@@ -31,7 +35,7 @@ export interface Spot { getBoundingClientRect: () => DOMRect; focus?: (options?:
 const panels: symbol[] = [];
 
 /** A small panel beside what opened it: under it, or above when there is no room; a press outside or Escape closes it. */
-export function Anchored({ anchor, onClose, label, width = 288, children }: { anchor: Spot | null; onClose: () => void; label: string; width?: number; children: React.ReactNode }) {
+export function Anchored({ anchor, onClose, label, width = 304, children }: { anchor: Spot | null; onClose: () => void; label: string; width?: number; children: React.ReactNode }) {
   const panel = React.useRef<HTMLDivElement>(null);
   const close = React.useRef(onClose);
   close.current = onClose;
@@ -144,22 +148,31 @@ export function StageEdit({ stage, stages, editing, onBack, onGone, columns, onO
   );
 }
 
-/** The ten colours, each with its name for those who cannot tell them apart. */
+/**
+ * Every colour, each with its name for those who cannot tell them apart (owner, 2026-12-19: "สีเฉด อยากให้มันหลายกว่านี้"). A mouse has all of
+ * them in one palette, a shade a row. For a finger that would be too small: the twelve colours, then the four shades of the one chosen.
+ */
 export function ToneGrid({ tone, onPick }: { tone: number; onPick: (tone: number) => void }) {
-  return (
-    <div className="wb-tones" role="group" aria-label={tr("สีของสถานะ")}>
-      {Array.from({ length: STAGE_TONES }, (_, index) => (
-        <button key={index} type="button" aria-pressed={index === tone} aria-label={tr(TONE_NAMES[index])} title={tr(TONE_NAMES[index])} className={`wb-tone is-t${index}`} onClick={() => onPick(index)}>
-          {index === tone && <Check aria-hidden="true" />}
-        </button>
-      ))}
-    </div>
+  const finger = window.matchMedia?.('(pointer: coarse), (max-width: 743px)').matches ?? false;
+  const swatch = (index: number, on: boolean, words: string) => (
+    <button key={index} type="button" aria-pressed={on} aria-label={words} title={words} className={`wb-tone is-t${index}`} onClick={() => onPick(index)}>{on && <Check aria-hidden="true" />}</button>
   );
+  const hue = tone % TONE_HUES, shade = tone - hue, shades = Array.from({ length: TONE_SHADES }, (_, index) => index);
+  if (finger) return (
+    <>
+      <div className="wb-tones is-finger" role="group" aria-label={tr("สีของสถานะ")}>{RAINBOW.map(index => swatch(index + shade, index === hue, tr(TONE_NAMES[index])))}</div>
+      <p className="wb-menu-hint">{tr("เฉด")}</p>
+      <div className="wb-tones is-shades" role="group" aria-label={tr("เฉดของสี")}>{shades.map(index => swatch(hue + index * TONE_HUES, hue + index * TONE_HUES === tone, tr(SHADE_NAMES[index])))}</div>
+    </>
+  );
+  return <div className="wb-tones" role="group" aria-label={tr("สีของสถานะ")}>{shades.flatMap(index => RAINBOW.map(at => swatch(at + index * TONE_HUES, at + index * TONE_HUES === tone, toneWords(at + index * TONE_HUES))))}</div>;
 }
 
 /** The list itself: type to find or to add, press to choose, ··· to change one. */
-export function StageMenu({ stages, current, onPick, onAdd, editing, touch = false }: {
+export function StageMenu({ stages, current, ends = [], group, onPick, onAdd, editing, touch = false }: {
   stages: readonly WorkStage[]; current: WorkStage | null;
+  /** Where finished work goes, ส่งงานแล้ว and รับเงินแล้ว: under the person's own, and never changed here. `group` is where the job is now. */
+  ends?: readonly WorkStage[]; group?: string;
   onPick: (stageId: string) => void; onAdd?: (label: string) => void; editing?: StageEditing; touch?: boolean;
 }) {
   const [typed, setTyped] = React.useState('');
@@ -168,19 +181,19 @@ export function StageMenu({ stages, current, onPick, onAdd, editing, touch = fal
   const [at, setAt] = React.useState(-1);
   const words = typed.replace(/\s+/g, ' ').trim(), low = words.toLowerCase();
   const found = stages.filter(stage => !low || stage.label.toLowerCase().includes(low));
-  const exact = stages.some(stage => stage.label.toLowerCase() === low);
+  const finish = ends.filter(stage => !low || stageWords(stage).toLowerCase().includes(low));
+  const named = (stage: WorkStage) => stageWords(stage).toLowerCase() === low;
+  const exact = stages.some(named) || ends.some(named);
   const canAdd = Boolean(onAdd && words && !exact && stages.length < STAGES_MAX);
   const open = changing ? stages.find(stage => stage.id === changing) : null;
   if (open && editing) return <StageEdit key={open.id} stage={open} stages={stages} editing={editing} onBack={() => setChanging(null)} onGone={() => setChanging(null)} />;
-  const choices = found.length + (canAdd ? 1 : 0);
-  const take = (index: number) => {
-    if (index < found.length) onPick(found[index].id);
-    else if (canAdd) onAdd?.(words);
-  };
+  // From the top: the person's own, the name typed as a new one, the two ends.
+  const lines: readonly (WorkStage | null)[] = [...found, ...(canAdd ? [null] : []), ...finish], choices = lines.length;
+  const take = (index: number) => { const line = lines[index]; if (line) onPick(line.id); else onAdd?.(words); };
   const preview = canAdd ? withStage(stages, words)?.stage ?? { id: 'new', label: words, tone: nextTone(stages) } : null;
   const starting = stages.length === 0 && !words;
   return (
-    <div className={`wb-menu${touch ? ' is-touch' : ''}`}>
+    <div className={`wb-menu${touch ? ' is-touch' : ''}${ends.length ? ' has-ends' : ''}`}>
       {onAdd || stages.length > 6 ? (
         <label className="wb-menu-find">
           {stages.length ? <Search aria-hidden="true" /> : <Plus aria-hidden="true" />}
@@ -191,8 +204,8 @@ export function StageMenu({ stages, current, onPick, onAdd, editing, touch = fal
               if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); if (choices) setAt(now => (now + (event.key === 'ArrowDown' ? 1 : now < 0 ? 0 : -1) + choices) % choices); }
               else if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
                 event.preventDefault();
-                const same = found.findIndex(stage => stage.label.toLowerCase() === low);
-                if (at >= 0) take(at); else if (words) take(same >= 0 ? same : canAdd ? found.length : 0);
+                const same = lines.findIndex(line => line && named(line));
+                if (at >= 0) take(at); else if (words && choices) take(same >= 0 ? same : canAdd ? found.length : 0);
               }
             }} />
         </label>
@@ -217,6 +230,15 @@ export function StageMenu({ stages, current, onPick, onAdd, editing, touch = fal
       {words && !choices && <p className="wb-menu-hint">{tr("ไม่พบสถานะนี้")}</p>}
       {/* Said as a button too (owner, 2026-12-19: "ทำให้เพิ่มสถานะได้ด้วย"): not everyone sees that typing above adds one. */}
       {onAdd && !words && stages.length > 0 && stages.length < STAGES_MAX && <AddStage className="is-menu" onAdd={onAdd} />}
+      {finish.length > 0 && (
+        <ul className="wb-menu-ends" aria-label={tr("งานเสร็จแล้ว")}>
+          {finish.map((stage, index) => (
+            <li key={stage.id} className={at === choices - finish.length + index ? 'is-at' : undefined}>
+              <button type="button" className="wb-option" aria-pressed={stage.id === group} onClick={() => onPick(stage.id)}><StageTag stage={stage} />{stage.id === group && <Check aria-hidden="true" />}</button>
+            </li>
+          ))}
+        </ul>
+      )}
       {current && !words && <button type="button" className="wb-menu-none" onClick={() => onPick(NO_STAGE)}><X aria-hidden="true" />{tr("ไม่ใส่สถานะ")}</button>}
       {gone.menu}
     </div>
@@ -224,24 +246,27 @@ export function StageMenu({ stages, current, onPick, onAdd, editing, touch = fal
 }
 
 /** The field on computers: the job's status, or an empty place for one; a press opens the list beside it. */
-export function StageField({ stages, current, label, onPick, onAdd, editing, disabled = false, cell = false }: {
+export function StageField({ stages, current, ends, group, label, onPick, onAdd, editing, disabled = false, cell = false, chip = false }: {
   stages: readonly WorkStage[]; current: WorkStage | null; label: string; disabled?: boolean;
+  /** Also where finished work goes (StageMenu); a job there without a status of its own shows that. */
+  ends?: readonly WorkStage[]; group?: string;
   onPick: (stageId: string) => void; onAdd?: (label: string) => void; editing?: StageEditing;
-  /** Fills a cell of the table. */
-  cell?: boolean;
+  /** Fills a cell of the table; or sits on a card of the board. */
+  cell?: boolean; chip?: boolean;
 }) {
   const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
   const close = () => setAnchor(null);
-  if (disabled) return current ? <StageTag stage={current} /> : <span className="wb-field-none">—</span>;
+  const shown = current ?? ends?.find(stage => stage.id === group) ?? null;
+  if (disabled) return shown ? <StageTag stage={shown} /> : <span className="wb-field-none">—</span>;
   return (
     <>
-      <button type="button" className={`wb-field${cell ? ' is-cell' : ''}${anchor ? ' is-open' : ''}`} aria-haspopup="dialog" aria-expanded={Boolean(anchor)} aria-label={current ? `${label}: ${current.label}` : label}
+      <button type="button" className={`wb-field${cell ? ' is-cell' : ''}${chip ? ' is-chip' : ''}${anchor ? ' is-open' : ''}`} aria-haspopup="dialog" aria-expanded={Boolean(anchor)} aria-label={shown ? `${label}: ${stageWords(shown)}` : label}
         onClick={event => setAnchor(anchor ? null : event.currentTarget)}>
-        {current ? <StageTag stage={current} /> : <span className="wb-field-empty"><Plus aria-hidden="true" />{tr("ใส่สถานะ")}</span>}
+        {shown ? <StageTag stage={shown} /> : <span className="wb-field-empty"><Plus aria-hidden="true" />{tr("ใส่สถานะ")}</span>}
         <ChevronDown aria-hidden="true" />
       </button>
       <Anchored anchor={anchor} onClose={close} label={tr("เลือกสถานะ")}>
-        <StageMenu stages={stages} current={current} editing={editing} onPick={stageId => { close(); if (stageId !== current?.id) onPick(stageId); }} onAdd={onAdd && (typed => { close(); onAdd(typed); })} />
+        <StageMenu stages={stages} current={current} ends={ends} group={group} editing={editing} onPick={stageId => { close(); if (stageId !== current?.id) onPick(stageId); }} onAdd={onAdd && (typed => { close(); onAdd(typed); })} />
       </Anchored>
     </>
   );

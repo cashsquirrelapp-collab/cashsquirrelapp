@@ -5,8 +5,8 @@ import { ArrowRight, Pencil, Trash2 } from 'lucide-react';
 import type { Job } from '../../../../shared/types';
 import { jobNetReceivable } from '../../../../shared/wht';
 import { formatCurrency } from '../../utils';
-import { ownStageOf, type WorkStage } from '../../../../shared/workStages';
-import { paymentOf } from './boardData';
+import { ownStageOf, stageIdOf, type GroupNames, type WorkStage } from '../../../../shared/workStages';
+import { endsOf, paymentOf } from './boardData';
 import { JobFields, JobTitle, ValueField, useSavedLine, type JobEditing } from './JobFields';
 import { JobWorkArea } from './JobWorkArea';
 import { JobParts, PARTS_START, PartPage, partAt, type PartsTools } from './JobParts';
@@ -18,7 +18,7 @@ import { tr } from '../../i18n/tr';
 // fact changed where it is, as on computers (JobFields.tsx). It is pulled down by its top only, so the brief can be
 // scrolled and its words selected. Computers have CalendarJobPeek.tsx.
 
-export interface JobWork { stages: readonly WorkStage[]; onStage: (jobId: string, stageId: string) => void; onAddStage?: (label: string, jobId: string) => void; onSaveNote: (job: Job, note: string) => void }
+export interface JobWork { stages: readonly WorkStage[]; names: GroupNames; onStage: (jobId: string, stageId: string) => void; onAddStage?: (label: string, jobId: string) => void; onSaveNote: (job: Job, note: string) => void }
 
 interface SheetProps { work?: JobWork; editing?: JobEditing; parts?: PartsTools; /** Open on this piece of the job. */ openPart?: string | null; onOpenInJobs: (job: Job) => void; onEdit: (job: Job) => void; onDelete: (job: Job) => void }
 
@@ -76,7 +76,7 @@ function PhoneJobCard({ job, work, editing, parts, openPart = null, onPull, onOp
         <span className={`ksm-peek-status is-${badge.cls}`}>{badge.label}</span>
       </header>
       {line}
-      {work && <div className="ksm-peek-stage"><StagePicker stages={work.stages} current={ownStageOf(job, work.stages)} onPick={stageId => work.onStage(job.id, stageId)} onAdd={work.onAddStage && (label => work.onAddStage?.(label, job.id))} /></div>}
+      {work && <div className="ksm-peek-stage"><StagePicker stages={work.stages} current={ownStageOf(job, work.stages)} ends={endsOf(work.names, job)} group={stageIdOf(job, work.stages)} onPick={stageId => work.onStage(job.id, stageId)} onAdd={work.onAddStage && (label => work.onAddStage?.(label, job.id))} /></div>}
       <section className="ksm-peek-sum" aria-label={tr("ยอดเงินของงาน")}>
         <div className="ksm-peek-value"><small>{tr("มูลค่างาน")}</small>{editing ? <ValueField job={job} apply={apply} big /> : <strong>{formatCurrency(job.value || 0)}</strong>}</div>
         <div className="ksm-peek-bar" role="img" aria-label={tr("รับแล้ว {0} จาก {1}", formatCurrency(received), formatCurrency(net))}><i style={{ width: `${Math.round(share * 100)}%` }} /></div>

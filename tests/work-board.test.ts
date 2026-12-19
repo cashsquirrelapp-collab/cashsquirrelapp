@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NO_STAGE, NO_STAGE_LABEL, SENT_LABEL, SENT_STAGE, groupNamesOf, groupOrder, renameGroup, reorderGroups, STAGES_MAX, STAGE_TONES, TONE_ORDER, editStage, newStageId, nextTone, ownStageOf, shiftStage, stageBefore, stageIdOf, stagePatch, stageTone, tidyStages, withStage, workStagesOf, type WorkStage } from '../shared/workStages';
-import { deliveryEdit, dueEdit, fieldsBefore, moneyEdit, paidDayEdit } from '../frontend/src/features/jobs/jobFieldEdits';
-import { briefParts, buildBoard, daysToDeliver, leftToReceive, paymentOf, tableFilters, tableJobs, tableRows } from '../frontend/src/features/calendar/boardData';
+import { TONE_COLORS } from '../backend/src/ai/lineBoardCard';
+import { NO_STAGE, NO_STAGE_LABEL, PAID_LABEL, PAID_STAGE, SENT_LABEL, SENT_STAGE, TONE_HUES, groupNamesOf, groupOrder, renameGroup, reorderGroups, STAGES_MAX, STAGE_TONES, TONE_ORDER, editStage, newStageId, nextTone, ownStageOf, shiftStage, stageBefore, stageIdOf, stagePatch, stageTone, tidyStages, withStage, workStagesOf, type WorkStage } from '../shared/workStages';
+import { deliveryEdit, dueEdit, fieldsBefore, moneyEdit, paidDayEdit, paidEdit } from '../frontend/src/features/jobs/jobFieldEdits';
+import { briefParts, buildBoard, daysToDeliver, endsOf, leftToReceive, paymentOf, tableFilters, tableJobs, tableRows } from '../frontend/src/features/calendar/boardData';
 import { jobFiles } from '../shared/vaultStatus';
 import { safeLineDestination } from '../shared/lineDestination';
 import { validateChanges } from '../shared/validation';
@@ -43,27 +45,49 @@ test('nothing to add: no words, or a full list; any words of their own are fine'
 });
 
 test('a saved list is always usable: no repeats, no empty names, none of the app\'s own ids, a colour for each', () => {
-  const tidy = tidyStages([{ id: 'x', label: '  ดราฟ   1 ' }, { id: 'x', label: 'ซ้ำ' }, { id: 'sent', label: 'ของระบบ' }, { id: 'none', label: 'ของระบบ' }, { id: 'y', label: '   ' }, { id: '__proto__', label: 'ไม่ได้' }, { id: 'z', label: 'ก', tone: 99 }]);
+  const tidy = tidyStages([{ id: 'x', label: '  ดราฟ   1 ' }, { id: 'x', label: 'ซ้ำ' }, { id: 'sent', label: 'ของระบบ' }, { id: 'none', label: 'ของระบบ' }, { id: 'paid', label: 'ของระบบ' }, { id: 'y', label: '   ' }, { id: '__proto__', label: 'ไม่ได้' }, { id: 'z', label: 'ก', tone: 99 }]);
   assert.deepEqual(tidy, [{ id: 'x', label: 'ดราฟ 1', tone: TONE_ORDER[0] }, { id: 'z', label: 'ก', tone: TONE_ORDER[1] }]);
   assert.deepEqual(tidyStages([]), []);
 });
 
-test('colours: the least used next, kept when the order changes; the app\'s two have their own', () => {
+test('colours: the least used next, kept when the order changes; the app\'s own groups have theirs', () => {
   assert.deepEqual([...TONE_ORDER].sort((a, b) => a - b), Array.from({ length: STAGE_TONES }, (_, tone) => tone));
   assert.equal(nextTone(stages), 7);
-  // Ten in a row are ten different colours; the eleventh starts over.
-  const ten = Array.from({ length: 11 }, (_, at) => `สถานะ ${at}`).reduce<readonly WorkStage[]>((list, label) => withStage(list, label)!.stages, []);
-  assert.equal(new Set(ten.slice(0, 10).map(stage => stage.tone)).size, 10);
-  assert.equal(ten[10].tone, ten[0].tone);
+  // A full list never has a colour twice: the twelve soft ones first, then the stronger shades.
+  const full = Array.from({ length: STAGES_MAX }, (_, at) => `สถานะ ${at}`).reduce<readonly WorkStage[]>((list, label) => withStage(list, label)!.stages, []);
+  assert.equal(new Set(full.map(stage => stage.tone)).size, STAGES_MAX);
+  assert.ok(full.slice(0, TONE_HUES).every(stage => stage.tone! < TONE_HUES));
   assert.deepEqual(tidyStages([...stages].reverse()).map(stage => stage.tone), [3, 2, 1, 0]);
-  assert.deepEqual([stageTone(stages[2]), stageTone({ id: NO_STAGE }), stageTone({ id: SENT_STAGE }), stageTone({ id: 'st-x' })], ['t2', 'none', 'sent', 't0']);
+  assert.deepEqual([stageTone(stages[2]), stageTone({ id: NO_STAGE }), stageTone({ id: SENT_STAGE }), stageTone({ id: PAID_STAGE }), stageTone({ id: 'st-x' })], ['t2', 'none', 'sent', 'paid', 't0']);
+});
+
+// Owner, 2026-12-19: "สีเฉด อยากให้มันหลายกว่านี้ ให้มันเยอะกว่านี้".
+test('48 colours: no two alike, the words readable on every one in light and dark, and LINE\'s card has the same', () => {
+  const css = readFileSync(new URL('../frontend/src/features/calendar/stageTones.css', import.meta.url), 'utf8');
+  const read = (dark: boolean) => Array.from({ length: STAGE_TONES }, (_, tone) => {
+    const rule = css.split('\n').find(line => line.startsWith(`${dark ? '.dark ' : ''}.wb-tone.is-t${tone} {`)) ?? '';
+    const of = (name: string) => rule.match(new RegExp(`--tone-${name}: (#[0-9A-F]{6})`))?.[1] ?? '';
+    return { bg: of('bg'), text: of('text'), wash: of('wash') || of('bg'), ink: of('ink') || of('text') };
+  });
+  const light = (hex: string) => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16) / 255).map(part => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4)).reduce((sum, part, at) => sum + part * [0.2126, 0.7152, 0.0722][at], 0);
+  const contrast = (one: string, other: string) => { const [a, b] = [light(one), light(other)].sort((x, y) => y - x); return (a + 0.05) / (b + 0.05); };
+  for (const dark of [false, true]) {
+    const tones = read(dark);
+    assert.equal(new Set(tones.map(tone => tone.bg)).size, STAGE_TONES);
+    for (const [at, tone] of tones.entries()) {
+      assert.ok(contrast(tone.bg, tone.text) >= 4.5, `${dark ? 'dark ' : ''}t${at}`);
+      assert.ok(contrast(tone.wash, tone.ink) >= 4.5, `${dark ? 'dark ' : ''}t${at} on its column`);
+    }
+  }
+  assert.deepEqual(TONE_COLORS.map(tone => [...tone]), read(false).map(tone => [tone.bg, tone.text]));
 });
 
 test('one status changed where it is seen: its name, its colour, its place; never a name another one has', () => {
   assert.deepEqual(editStage(stages, 'st-d1', { label: '  ดราฟ   แรก ', tone: 8 })[1], { id: 'st-d1', label: 'ดราฟ แรก', tone: 8 });
   assert.equal(editStage(stages, 'st-d1', { label: 'approve' })[1].label, 'ดราฟ 1');
   assert.equal(editStage(stages, 'st-d1', { label: '   ' })[1].label, 'ดราฟ 1');
-  assert.equal(editStage(stages, 'st-d1', { tone: 10 })[1].tone, 1);
+  assert.equal(editStage(stages, 'st-d1', { tone: 47 })[1].tone, 47);
+  assert.equal(editStage(stages, 'st-d1', { tone: 48 })[1].tone, 1);
   assert.deepEqual(shiftStage(stages, 'st-d1', -1).map(stage => stage.id), ['st-d1', 'st-brief', 'st-d2', 'st-ok']);
   assert.deepEqual(shiftStage(stages, 'st-ok', 1), stages);
 });
@@ -79,6 +103,38 @@ test('where a job is: its own status, or the group of jobs without one, in progr
   assert.equal(ownStageOf(job({ workStage: 'st-d2' }), stages)!.label, 'ดราฟ 2');
   assert.equal(ownStageOf(job({}), stages), null);
   assert.equal(ownStageOf(job({ isPosted: true }), stages), null);
+});
+
+// Owner, 2026-12-19: "ถึงจะรับเงินแล้ว บางอันก็ยังทำไม่เสร็จ", "สถานะส่งงาน รับเงินแล้ว มันต้องมีสถานะต่างหาก".
+test('money alone moves no job: paid for and still worked on it stays where it is; delivered and paid it is in รับเงินแล้ว', () => {
+  const paid = { received: 1000, pending: 0, paymentStatus: 'paid' as const };
+  assert.equal(stageIdOf(job({ ...paid, workStage: 'st-d2' }), stages), 'st-d2');
+  assert.equal(stageIdOf(job(paid), stages), NO_STAGE);
+  assert.equal(stageIdOf(job({ ...paid, isPosted: true, workStage: 'st-d2', workStageSent: true }), stages), 'st-d2');
+  assert.equal(stageIdOf(job({ ...paid, isPosted: true }), stages), PAID_STAGE);
+  assert.equal(stageIdOf(job({ isPosted: true, received: 400, pending: 600, paymentStatus: 'partial' }), stages), SENT_STAGE);
+  // A piece of a job holds no money: delivered is all it can be.
+  assert.equal(stageIdOf({ isPosted: true }, stages), SENT_STAGE);
+  // Recorded at once, today: the money alone, net of the tax, and เลิกทำ has what was there before.
+  const open = job({ value: 1000, whtRate: 3, whtAmount: 30, pending: 970, payDate: '2026-12-31', workStage: 'st-d2' }), patch = paidEdit(open, '2026-12-19')!;
+  assert.deepEqual(patch, { status: 'done', paymentStatus: 'paid', received: 970, pending: 0, payDate: '2026-12-19', stageByHand: true });
+  assert.equal(stageIdOf({ ...open, ...patch }, stages), 'st-d2');
+  assert.deepEqual(fieldsBefore(open, patch), { status: 'pending', paymentStatus: undefined, received: 0, pending: 970, payDate: '2026-12-31', stageByHand: undefined });
+  assert.equal('isPosted' in patch, false);
+  assert.equal(paidEdit(job(paid), '2026-12-19'), null);
+  const split = job({ installments: [{ id: 'i1', label: 'งวด 1', amount: 1000, status: 'pending' }] as never });
+  assert.equal(paidEdit(split, '2026-12-19'), null);
+  // Finished work goes to one of the two ends; instalments are received on the job itself.
+  const names = groupNamesOf({ stageNames: { paid: 'ปิดงาน' } });
+  assert.deepEqual(endsOf(names, job({})), [{ id: SENT_STAGE, label: SENT_LABEL }, { id: PAID_STAGE, label: 'ปิดงาน' }]);
+  assert.deepEqual(endsOf(names, split).map(end => end.id), [SENT_STAGE]);
+});
+
+test('รับเงินแล้ว on the board: the money that came last first; none for the pieces of a job', () => {
+  const done = (id: string, payDate: string, postDate: string) => job({ id, isPosted: true, received: 1000, pending: 0, paymentStatus: 'paid', payDate, postDate });
+  const board = buildBoard([done('old', '2026-12-19', '2026-08-01'), done('new', '2026-12-10', '2026-12-09'), job({ id: 'wait', isPosted: true })], stages);
+  assert.deepEqual(board.slice(-2).map(column => [column.id, column.jobs.map(item => item.id)]), [[SENT_STAGE, ['wait']], [PAID_STAGE, ['old', 'new']]]);
+  assert.equal(buildBoard([job({})], stages, undefined, undefined, true).some(column => column.id === PAID_STAGE), false);
 });
 
 test('a status changes itself alone, never the delivery or the money; เลิกทำ has the old values', () => {
@@ -98,10 +154,10 @@ test('the board: jobs without a status first, a column per status in order, the 
   const sent = Array.from({ length: 11 }, (_, at) => job({ id: `s${at}`, name: `ส่ง ${at}`, isPosted: true, postDate: `2026-11-${String(at + 10)}` }));
   const board = buildBoard([job({ id: 'b', name: 'ไม่มีวัน', workStage: 'st-d1' }), job({ id: 'c', name: 'ทีหลัง', workStage: 'st-d1', postDate: '2026-12-25' }),
     job({ id: 'd', name: 'ก่อน', workStage: 'st-d1', postDate: '2026-12-19' }), job({ id: 'e', workStage: 'ที่ลบไปแล้ว' }), ...sent], stages);
-  assert.deepEqual(board.map(column => column.id), [NO_STAGE, ...stages.map(stage => stage.id), SENT_STAGE]);
+  assert.deepEqual(board.map(column => column.id), [NO_STAGE, ...stages.map(stage => stage.id), SENT_STAGE, PAID_STAGE]);
   assert.deepEqual(board.find(column => column.id === 'st-d1')!.jobs.map(item => item.id), ['d', 'c', 'b']);
   assert.deepEqual(board[0].jobs.map(item => item.id), ['e']);
-  const last = board.at(-1)!;
+  const last = board.at(-2)!;
   assert.deepEqual([last.jobs.length, last.hidden, last.jobs[0].id], [8, 3, 's10']);
   // Delivered jobs with a status of their own come after the work still to do, the latest few with the rest counted.
   const shipped = Array.from({ length: 10 }, (_, at) => job({ id: `p${at}`, name: `ส่ง ${at}`, isPosted: true, workStage: 'st-ok', workStageSent: true, postDate: `2026-11-${String(at + 10)}` }));
@@ -110,27 +166,30 @@ test('the board: jobs without a status first, a column per status in order, the 
   // With statuses and nothing waiting for one, the first column is the person's own.
   assert.equal(buildBoard(sent, stages)[0].id, 'st-brief');
   // Nothing added yet: every job in progress is still on the board.
-  assert.deepEqual(buildBoard([job({ id: 'a' })], []).map(column => [column.id, column.jobs.length]), [[NO_STAGE, 1], [SENT_STAGE, 0]]);
+  assert.deepEqual(buildBoard([job({ id: 'a' })], []).map(column => [column.id, column.jobs.length]), [[NO_STAGE, 1], [SENT_STAGE, 0], [PAID_STAGE, 0]]);
 });
 
-test('columns stand where they are dragged (owner: "โยกได้หมดเลย"): the app\'s own two among the person\'s, before or after any', () => {
+test('columns stand where they are dragged (owner: "โยกได้หมดเลย"): the app\'s own among the person\'s, before or after any', () => {
   const ids = stages.map(stage => stage.id);
-  assert.deepEqual(groupOrder(stages), [NO_STAGE, ...ids, SENT_STAGE]);
+  assert.deepEqual(groupOrder(stages), [NO_STAGE, ...ids, SENT_STAGE, PAID_STAGE]);
+  // An order kept from before there was a รับเงินแล้ว has it right after ส่งงานแล้ว, wherever that was.
+  assert.deepEqual(groupOrder(stages, [NO_STAGE, ...ids, SENT_STAGE]), [NO_STAGE, ...ids, SENT_STAGE, PAID_STAGE]);
+  assert.deepEqual(groupOrder(stages, [SENT_STAGE, ...ids, NO_STAGE]), [SENT_STAGE, PAID_STAGE, ...ids, NO_STAGE]);
   // รับบรีฟ in front of ยังไม่มีสถานะ, then ส่งงานแล้ว first of all.
-  const one = reorderGroups(stages, undefined, ['st-brief', NO_STAGE, 'st-d1', 'st-d2', 'st-ok', SENT_STAGE]);
-  assert.deepEqual(one, { stages, order: ['st-brief', NO_STAGE, 'st-d1', 'st-d2', 'st-ok', SENT_STAGE] });
-  const two = reorderGroups(one.stages, one.order, [SENT_STAGE, 'st-d2', 'st-brief', NO_STAGE, 'st-d1', 'st-ok']);
-  assert.deepEqual([two.stages.map(stage => stage.id), two.order], [['st-d2', 'st-brief', 'st-d1', 'st-ok'], [SENT_STAGE, 'st-d2', 'st-brief', NO_STAGE, 'st-d1', 'st-ok']]);
+  const one = reorderGroups(stages, undefined, ['st-brief', NO_STAGE, 'st-d1', 'st-d2', 'st-ok', SENT_STAGE, PAID_STAGE]);
+  assert.deepEqual(one, { stages, order: ['st-brief', NO_STAGE, 'st-d1', 'st-d2', 'st-ok', SENT_STAGE, PAID_STAGE] });
+  const two = reorderGroups(one.stages, one.order, [SENT_STAGE, 'st-d2', 'st-brief', NO_STAGE, PAID_STAGE, 'st-d1', 'st-ok']);
+  assert.deepEqual([two.stages.map(stage => stage.id), two.order], [['st-d2', 'st-brief', 'st-d1', 'st-ok'], [SENT_STAGE, 'st-d2', 'st-brief', NO_STAGE, PAID_STAGE, 'st-d1', 'st-ok']]);
   assert.deepEqual(buildBoard([job({ id: 'a' })], two.stages, undefined, two.order).map(column => column.id), two.order);
   // ยังไม่มีสถานะ is off the board while it is empty: it keeps its place when the others move.
-  assert.deepEqual(reorderGroups(stages, one.order, ['st-d1', 'st-brief', 'st-d2', 'st-ok', SENT_STAGE]).order, ['st-d1', NO_STAGE, 'st-brief', 'st-d2', 'st-ok', SENT_STAGE]);
-  // A status added later comes last of the person's own, before ส่งงานแล้ว while that is the last; one taken out leaves no gap.
+  assert.deepEqual(reorderGroups(stages, one.order, ['st-d1', 'st-brief', 'st-d2', 'st-ok', SENT_STAGE, PAID_STAGE]).order, ['st-d1', NO_STAGE, 'st-brief', 'st-d2', 'st-ok', SENT_STAGE, PAID_STAGE]);
+  // A status added later comes last of the person's own, before ส่งงานแล้ว and รับเงินแล้ว while those are; one taken out leaves no gap.
   const more = [...stages, { id: 'st-new', label: 'ส่งไฟล์', tone: 5 }];
-  assert.deepEqual(groupOrder(more, one.order).slice(-2), ['st-new', SENT_STAGE]);
+  assert.deepEqual(groupOrder(more, one.order).slice(-3), ['st-new', SENT_STAGE, PAID_STAGE]);
   assert.equal(groupOrder(more, two.order).at(-1), 'st-new');
-  assert.deepEqual(groupOrder(stages.slice(1), one.order), [NO_STAGE, 'st-d1', 'st-d2', 'st-ok', SENT_STAGE].sort((a, b) => one.order.indexOf(a) - one.order.indexOf(b)));
+  assert.deepEqual(groupOrder(stages.slice(1), one.order), [NO_STAGE, 'st-d1', 'st-d2', 'st-ok', SENT_STAGE, PAID_STAGE].sort((a, b) => one.order.indexOf(a) - one.order.indexOf(b)));
   // Something odd in the saved order changes nothing.
-  assert.deepEqual(groupOrder(stages, ['ไม่รู้จัก', SENT_STAGE, SENT_STAGE]), [NO_STAGE, ...ids, SENT_STAGE]);
+  assert.deepEqual(groupOrder(stages, ['ไม่รู้จัก', SENT_STAGE, SENT_STAGE]), [NO_STAGE, ...ids, SENT_STAGE, PAID_STAGE]);
 });
 
 test('the table: work in progress only, the delivered ones after it when asked for', () => {
@@ -142,6 +201,8 @@ test('the table: work in progress only, the delivered ones after it when asked f
 test('the table\'s groups: work in progress, the statuses in use, the jobs without one, the delivered, everything', () => {
   const jobs = [job({ id: 'a', workStage: 'st-d1' }), job({ id: 'b' }), job({ id: 'c', isPosted: true }), job({ id: 'd', isPosted: true, workStage: 'st-ok', workStageSent: true })];
   assert.deepEqual(tableFilters(jobs, stages).map(item => [item.id, item.count]), [['open', 2], ['st-d1', 1], ['st-ok', 1], [NO_STAGE, 1], ['delivered', 2], ['all', 4]]);
+  // Delivered and paid is a group to press as well, once there is one.
+  assert.deepEqual(tableFilters([...jobs, job({ id: 'e', isPosted: true, received: 1000, pending: 0 })], stages).slice(-3).map(item => [item.id, item.count]), [['delivered', 3], [PAID_STAGE, 1], ['all', 5]]);
   // No statuses yet: there is nothing to be without.
   assert.deepEqual(tableFilters([job({})], []).map(item => item.id), ['open', 'delivered', 'all']);
   const ids = (filter: string, query = '') => tableRows(jobs, stages, { filter, query }).map(item => item.id).sort();
@@ -201,21 +262,21 @@ test('a LINE link may open one job on ตารางงาน, and one of its v
 test('saving: a job\'s status and the account\'s own list pass the server\'s check; one that is not words does not', () => {
   const change = (table: string, id: string, data: unknown) => [{ table, id, op: 'set', version: 1, data }];
   assert.equal((validateChanges(change('cashflow_jobs', 'a', job({ workStage: 'st-d2' })))[0].data as Job).workStage, 'st-d2');
-  const settings = { monthlyExpense: 0, monthlyRevenueGoal: 0, savingsPercentage: 0, workStages: [{ id: 'st-1a2b3c', label: 'รอเสียงพากย์', tone: 9 }] };
+  const settings = { monthlyExpense: 0, monthlyRevenueGoal: 0, savingsPercentage: 0, workStages: [{ id: 'st-1a2b3c', label: 'รอเสียงพากย์', tone: 47 }] };
   assert.deepEqual((validateChanges(change('cashflow_documents', 'settings', settings))[0].data as typeof settings).workStages, settings.workStages);
-  // What a job's own page saves, and the names given to the board's own two groups.
+  // What a job's own page saves, and the names given to the board's own groups.
   const was = job({ value: 10000, pending: 10000, creditTerm: 30, postDate: '2026-12-01', payDate: '2026-12-31' });
   for (const patch of [moneyEdit(was, { value: 15000, whtRate: 1.5 }).patch, deliveryEdit(was, '2026-12-10'), deliveryEdit(was, ''), dueEdit(was, '2099-01-15')]) {
     assert.doesNotThrow(() => validateChanges(change('cashflow_jobs', 'a', { ...was, ...patch })));
   }
-  assert.deepEqual((validateChanges(change('cashflow_documents', 'settings', { ...settings, stageNames: { sent: 'ปิดงานแล้ว' } }))[0].data as { stageNames: unknown }).stageNames, { sent: 'ปิดงานแล้ว' });
+  assert.deepEqual((validateChanges(change('cashflow_documents', 'settings', { ...settings, stageNames: { sent: 'ปิดงานแล้ว', paid: 'เงินเข้าแล้ว' } }))[0].data as { stageNames: unknown }).stageNames, { sent: 'ปิดงานแล้ว', paid: 'เงินเข้าแล้ว' });
   assert.throws(() => validateChanges(change('cashflow_documents', 'settings', { ...settings, stageNames: { sent: '' } })));
   // Where the columns stand is kept with them.
   assert.deepEqual((validateChanges(change('cashflow_documents', 'settings', { ...settings, stageOrder: ['sent', 'none'] }))[0].data as { stageOrder: unknown }).stageOrder, ['sent', 'none']);
   assert.throws(() => validateChanges(change('cashflow_documents', 'settings', { ...settings, stageOrder: [''] })));
-  assert.throws(() => validateChanges(change('cashflow_documents', 'settings', { ...settings, workStages: [{ id: 'st-1a2b3c', label: 'ก', tone: 10 }] })));
+  assert.throws(() => validateChanges(change('cashflow_documents', 'settings', { ...settings, workStages: [{ id: 'st-1a2b3c', label: 'ก', tone: 48 }] })));
   assert.throws(() => validateChanges(change('cashflow_jobs', 'a', { ...job({}), workStage: { id: 1 } })));
-  assert.throws(() => validateChanges(change('cashflow_documents', 'settings', { ...settings, workStages: [{ id: 'st-1a2b3c', label: 'ก', tone: 10 }] })));
+  assert.throws(() => validateChanges(change('cashflow_documents', 'settings', { ...settings, workStages: [{ id: 'st-1a2b3c', label: 'ก', tone: 48 }] })));
   assert.throws(() => validateChanges(change('cashflow_jobs', 'a', { ...job({}), workStage: { id: 1 } })));
 });
 
@@ -274,12 +335,13 @@ test('เลิกทำ puts the same fields back, and never turns an old job w
 });
 
 test('ยังไม่มีสถานะ and ส่งงานแล้ว take the person\'s own names; what they hold stays', () => {
-  assert.deepEqual(groupNamesOf({}), { none: NO_STAGE_LABEL, sent: SENT_LABEL });
+  assert.deepEqual(groupNamesOf({}), { none: NO_STAGE_LABEL, sent: SENT_LABEL, paid: PAID_LABEL });
+  assert.deepEqual([renameGroup(undefined, PAID_STAGE, 'เงินเข้าแล้ว'), renameGroup({ paid: 'เงินเข้าแล้ว' }, PAID_STAGE, PAID_LABEL)], [{ paid: 'เงินเข้าแล้ว' }, {}]);
   const named = renameGroup(undefined, SENT_STAGE, '  ปิดงาน   แล้ว ');
   assert.deepEqual(named, { sent: 'ปิดงาน แล้ว' });
   assert.deepEqual(renameGroup(named, NO_STAGE, 'งานใหม่'), { sent: 'ปิดงาน แล้ว', none: 'งานใหม่' });
   assert.deepEqual(renameGroup(named, SENT_STAGE, ''), {});
   assert.deepEqual(renameGroup(named, SENT_STAGE, SENT_LABEL), {});
   const board = buildBoard([job({ id: 'a' }), job({ id: 'b', isPosted: true })], stages, groupNamesOf({ stageNames: { none: 'งานใหม่', sent: 'ปิดงานแล้ว' } }));
-  assert.deepEqual([board[0], board.at(-1)!].map(column => [column.id, column.label, column.jobs.map(item => item.id)]), [[NO_STAGE, 'งานใหม่', ['a']], [SENT_STAGE, 'ปิดงานแล้ว', ['b']]]);
+  assert.deepEqual([board[0], board.at(-2)!].map(column => [column.id, column.label, column.jobs.map(item => item.id)]), [[NO_STAGE, 'งานใหม่', ['a']], [SENT_STAGE, 'ปิดงานแล้ว', ['b']]]);
 });

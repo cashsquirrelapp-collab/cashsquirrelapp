@@ -2,10 +2,11 @@ import React from 'react';
 import { ArrowRight, CircleDot, Pencil, Trash2 } from 'lucide-react';
 import type { Job } from '../../../../shared/types';
 import { uiPrimaryButton, uiSecondaryButton } from '../../components/ui/uiStyles';
-import { NO_STAGE, ownStageOf, type WorkStage } from '../../../../shared/workStages';
+import { NO_STAGE, ownStageOf, stageIdOf, type GroupNames, type WorkStage } from '../../../../shared/workStages';
 import { JobFields, JobTitle, useSavedLine, type Apply, type JobEditing } from './JobFields';
 import { JobWorkArea } from './JobWorkArea';
 import { JobParts, PARTS_START, PartBar, PartPage, partAt, type PartsAt, type PartsTools } from './JobParts';
+import { endsOf } from './boardData';
 import { CenterPeek, PeekRow } from './CenterPeek';
 import { StageField, type StageEditing } from './StageMenu';
 import { useRemoval } from './RemoveMenu';
@@ -18,6 +19,7 @@ import { tr } from '../../i18n/tr';
 
 interface PageProps {
   stages: readonly WorkStage[];
+  names: GroupNames;
   onStage?: (jobId: string, stageId: string) => void;
   onAddStage?: (label: string, jobId: string) => void;
   stageEditing?: StageEditing;
@@ -51,7 +53,7 @@ export function CalendarJobPeek({ job, onClose, ...page }: PageProps & { job: Jo
   );
 }
 
-function JobPage({ job, apply, stages, onStage, onAddStage, stageEditing, editing, parts, at, go, onOpenInJobs, onEdit, onDelete, onSaveNote }: PageProps & { job: Job; apply: Apply; at: PartsAt; go: (at: PartsAt) => void }) {
+function JobPage({ job, apply, stages, names, onStage, onAddStage, stageEditing, editing, parts, at, go, onOpenInJobs, onEdit, onDelete, onSaveNote }: PageProps & { job: Job; apply: Apply; at: PartsAt; go: (at: PartsAt) => void }) {
   const flush = React.useRef<() => void>(() => {});
   const take = useRemoval();
   const part = parts && partAt(job, at);
@@ -64,7 +66,7 @@ function JobPage({ job, apply, stages, onStage, onAddStage, stageEditing, editin
           <div>
             <JobTitle job={job} apply={apply} disabled={!editing} />
             <JobFields job={job} editing={editing} apply={apply} stage={
-              <PeekRow icon={CircleDot} label={tr("สถานะงาน")} clear={onStage && ownStageOf(job, stages) && { label: tr("ล้างสถานะ"), clears: true, run: () => onStage(job.id, NO_STAGE) }}><StageField stages={stages} current={ownStageOf(job, stages)} disabled={!onStage} editing={stageEditing} label={tr("สถานะของ {0}", job.name)} onPick={stageId => onStage?.(job.id, stageId)} onAdd={onAddStage && (label => onAddStage(label, job.id))} /></PeekRow>
+              <PeekRow icon={CircleDot} label={tr("สถานะงาน")} clear={onStage && ownStageOf(job, stages) && { label: tr("ล้างสถานะ"), clears: true, run: () => onStage(job.id, NO_STAGE) }}><StageField stages={stages} current={ownStageOf(job, stages)} ends={endsOf(names, job)} group={stageIdOf(job, stages)} disabled={!onStage} editing={stageEditing} label={tr("สถานะของ {0}", job.name)} onPick={stageId => onStage?.(job.id, stageId)} onAdd={onAddStage && (label => onAddStage(label, job.id))} /></PeekRow>
             } />
           </div>
           {parts && <JobParts job={job} tools={parts} apply={apply} at={at} onGo={go} />}

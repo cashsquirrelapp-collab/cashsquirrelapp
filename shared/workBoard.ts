@@ -1,5 +1,5 @@
 import type { AppSettings, Job } from './types.js';
-import { groupOrder, SENT_STAGE, NO_STAGE, STAGE_LABEL_MAX, STAGES_MAX, tidyStages, withStage, workStagesOf, type WorkStage } from './workStages.js';
+import { groupOrder, isGroup, STAGE_LABEL_MAX, STAGES_MAX, tidyStages, withStage, workStagesOf, type WorkStage } from './workStages.js';
 import { PART_NAME_MAX } from './jobParts.js';
 
 // A board set up for the person's own line of work (owner, 2026-12-19: "ให้น้องกระรอกช่วยสร้างเทมเพลตขึ้นมาให้ได้ว่าทำงานเกี่ยวกับอะไร ...
@@ -78,7 +78,7 @@ export function setUpBoard(settings: BoardSettings | null | undefined, setup: Bo
   const rest = setup.replace && asked.length ? [] : all.filter(stage => !asked.includes(stage.id));
   const stages = tidyStages([...asked.map(pick), ...rest]);
   const removed = before.filter(stage => !stages.some(item => item.id === stage.id));
-  const order = settings?.stageOrder ? groupOrder(stages, settings.stageOrder.filter(id => id === NO_STAGE || id === SENT_STAGE || stages.some(stage => stage.id === id))) : undefined;
+  const order = settings?.stageOrder ? groupOrder(stages, settings.stageOrder.filter(id => isGroup(id) || stages.some(stage => stage.id === id))) : undefined;
 
   let templates = workTemplatesOf(settings).filter(item => !(setup.dropTemplates ?? []).some(name => same(words(name, TEMPLATE_NAME_MAX), item.name)));
   const changedTemplates: WorkTemplate[] = [];

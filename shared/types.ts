@@ -201,9 +201,9 @@ export interface AppSettings {
   workAbout?: string;
   /** Sets of งานย่อย their kind of work repeats, put into a job at one press. */
   workTemplates?: { id: string; name: string; pieces: string[] }[];
-  /** The person's own names for the board's two groups without a status, ยังไม่มีสถานะ and ส่งงานแล้ว. */
-  stageNames?: { none?: string; sent?: string };
-  /** The board's columns from left to right, its own two groups among them (workStages.ts groupOrder); absent, the usual order. */
+  /** The person's own names for the board's own groups, ยังไม่มีสถานะ, ส่งงานแล้ว and รับเงินแล้ว. */
+  stageNames?: { none?: string; sent?: string; paid?: string };
+  /** The board's columns from left to right, its own groups among them (workStages.ts groupOrder); absent, the usual order. */
   stageOrder?: string[];
   /** Names the person gave their bank accounts, by "BANK:1234" (shared/slipAccounts.ts accountKey). */
   accountNames?: Record<string, string>;

@@ -1,7 +1,7 @@
 import React from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import type { Job } from '../../../../shared/types';
-import { NO_STAGE, SENT_STAGE, STAGES_MAX, STAGE_LABEL_MAX, groupOrder, newStageId, nextTone, stageIdOf, stageTone, tidyStages, type GroupNames, type WorkStage } from '../../../../shared/workStages';
+import { STAGES_MAX, STAGE_LABEL_MAX, beforeEnds, groupOrder, isGroup as fixed, newStageId, nextTone, stageIdOf, stageTone, tidyStages, type GroupNames, type WorkStage } from '../../../../shared/workStages';
 import { uiPrimaryButton, uiSecondaryButton } from '../../components/ui/uiStyles';
 import { Modal } from '../../components/ui/Modal';
 import { tr } from '../../i18n/tr';
@@ -17,22 +17,21 @@ export function StageManager({ open, stages, names, order, jobs, onClose, onSave
   /** The statuses, and where every column of the board stands. */
   onSave: (stages: WorkStage[], order: string[]) => void;
 }) {
-  // ยังไม่มีสถานะ and ส่งงานแล้ว are in the list to be moved among the others, never removed.
-  const fixed = (id: string) => id === NO_STAGE || id === SENT_STAGE;
-  const held = (): WorkStage[] => groupOrder(stages, order).map(id => (id === NO_STAGE ? { id, label: names.none } : id === SENT_STAGE ? { id, label: names.sent } : { ...stages.find(stage => stage.id === id)! }));
+  // The board's own groups (`fixed`) are in the list to be moved among the others, never removed.
+  const held = (): WorkStage[] => groupOrder(stages, order).map(id => (fixed(id) ? { id, label: names[id as keyof GroupNames] } : { ...stages.find(stage => stage.id === id)! }));
   const [list, setList] = React.useState<WorkStage[]>([]);
   const fresh = React.useRef<string | null>(null);
   const [colouring, setColouring] = React.useState<string | null>(null);
   const blank = (current: readonly WorkStage[]) => { const id = newStageId([...stages, ...current]); fresh.current = id; return { id, label: '', tone: nextTone(current.filter(stage => !fixed(stage.id))) }; };
-  // A new one comes last, but before ส่งงานแล้ว while that is the last.
-  const withBlank = (current: WorkStage[]) => { const next = [...current]; next.splice(next.length - (next[next.length - 1]?.id === SENT_STAGE ? 1 : 0), 0, blank(current)); return next; };
+  // A new one comes last, but before ส่งงานแล้ว and รับเงินแล้ว while those are.
+  const withBlank = (current: WorkStage[]) => { const next = [...current]; next.splice(beforeEnds(next.map(stage => stage.id)), 0, blank(current)); return next; };
   // Nothing added yet: it opens ready for the first name.
   React.useEffect(() => { if (open) { fresh.current = null; setColouring(null); setList(stages.length ? held() : withBlank(held())); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const put = (index: number, to: number) => setList(current => { const next = [...current]; const [item] = next.splice(index, 1); next.splice(to, 0, item); return next; });
   const gone = stages.filter(stage => !list.some(item => item.id === stage.id));
   const moving = jobs.filter(job => gone.some(stage => stage.id === stageIdOf(job, stages))).length;
   const empty = list.some(stage => !stage.label.trim());
-  // Counted among the person's own: the two kept ones have names, not numbers.
+  // Counted among the person's own: the kept ones have names, not numbers.
   const number = (stage: WorkStage) => list.filter(item => !fixed(item.id)).indexOf(stage) + 1;
   const name = (stage: WorkStage) => (fixed(stage.id) ? stageWords(stage) : stage.label.trim() || String(number(stage)));
   return (
@@ -56,7 +55,7 @@ export function StageManager({ open, stages, names, order, jobs, onClose, onSave
             ))}
           </ul>
         )}
-        {list.length - 2 < STAGES_MAX && (
+        {list.filter(stage => !fixed(stage.id)).length < STAGES_MAX && (
           <button type="button" className="wb-add" onClick={() => setList(withBlank)}><Plus aria-hidden="true" />{tr("เพิ่มสถานะ")}</button>
         )}
         {moving > 0 && <p className="wb-manager-note" role="status">{tr("งาน {0} งานที่ใช้สถานะที่ลบยังอยู่ครบ แต่ช่องสถานะจะว่าง", moving)}</p>}

@@ -116,7 +116,7 @@ interface CalendarTabProps {
   onChangeStages?: (stages: WorkStage[], quiet?: boolean, order?: string[]) => void;
   /** The board's columns in the order they were dragged to, worked out on the latest list. */
   onOrderColumns?: (ids: string[]) => void;
-  /** The names of the board's own two groups (settings.stageNames). */
+  /** The names of the board's own groups (settings.stageNames). */
   onChangeStageNames?: (names: NonNullable<AppSettings['stageNames']>) => void;
   /** A saved set of งานย่อย taken off the account's list (settings.workTemplates). */
   onDropTemplate?: (id: string) => void;
@@ -226,7 +226,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
   const stages = useMemo(() => workStagesOf(settings), [settings]);
   const groupNames = useMemo(() => groupNamesOf(settings), [settings]);
   const onRenameGroup = onChangeStageNames && ((id: string, typed: string) => onChangeStageNames(renameGroup(settings.stageNames, id, typed)));
-  const { move: moveStage, add: addStage, dialog: deliveryDialog } = useStageMove({ jobs, stages, names: groupNames, onMoveJob, onChangeStages: onChangeStages && (next => onChangeStages(next, true)) });
+  const { move: moveStage, add: addStage, dialog: deliveryDialog } = useStageMove({ jobs, stages, names: groupNames, onMoveJob, onChangeStages: onChangeStages && (next => onChangeStages(next, true)), onOpenJob: openPeek });
   const onAddStage = onChangeStages ? addStage : undefined;
   // Where the status itself is in sight: the job's own page and the table.
   const onStageHere = (jobId: string, stageId: string) => moveStage(jobId, stageId, true);
@@ -662,13 +662,13 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
         {timeline
           ? <TimelineView phone jobs={jobs} expenses={expenses} settings={settings} onAddJob={onAddJob} span={timelineMonths} onSpan={setTimelineMonths} onOpenJob={id => openPeek(id)} removal={jobRemoval} />
           : phoneView === 'board'
-          ? <WorkBoard phone jobs={jobs} stages={stages} names={groupNames} onRenameGroup={onRenameGroup} fileCounts={fileCounts} onOpen={job => openPeek(job.id)} onMove={onMoveJob && moveStage} onAddStage={onAddStage} editing={stageEditing}
+          ? <WorkBoard phone onSave={onMoveJob && saveCell} jobs={jobs} stages={stages} names={groupNames} onRenameGroup={onRenameGroup} fileCounts={fileCounts} onOpen={job => openPeek(job.id)} onMove={onMoveJob && moveStage} onAddStage={onAddStage} editing={stageEditing}
               onManage={onChangeStages && (() => setManaging(true))} onCreate={createJob} onAsk={askForBoard} onSeeSent={() => onSwitchTab('jobs')} order={settings.stageOrder} onOrder={onOrderColumns} removal={jobRemoval} />
           : phoneView === 'month' ? monthView : listView}
         <JobPeekSheet
           job={peekJob}
           editing={jobEditing} parts={partsTools} openPart={peekPart}
-          work={onMoveJob && { stages, onStage: onStageHere, onAddStage: onAddStageHere, onSaveNote: saveNote }}
+          work={onMoveJob && { stages, names: groupNames, onStage: onStageHere, onAddStage: onAddStageHere, onSaveNote: saveNote }}
           onClose={() => setPeekId(null)}
           onOpenInJobs={job => { setPeekId(null); onViewJob(job.id); }}
           onEdit={job => { setPeekId(null); onEditJob(job.id); }}
@@ -704,7 +704,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
         </motion.div>
       ) : pageView === 'board' ? (
         <motion.div key="board" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: 0.18 }}>
-          <WorkBoard jobs={jobs} stages={stages} names={groupNames} onRenameGroup={onRenameGroup} fileCounts={fileCounts} onOpen={job => openPeek(job.id)} onMove={onMoveJob && moveStage} onAddStage={onAddStage} editing={stageEditing}
+          <WorkBoard onSave={onMoveJob && saveCell} jobs={jobs} stages={stages} names={groupNames} onRenameGroup={onRenameGroup} fileCounts={fileCounts} onOpen={job => openPeek(job.id)} onMove={onMoveJob && moveStage} onAddStage={onAddStage} editing={stageEditing}
             onManage={onChangeStages && (() => setManaging(true))} onCreate={createJob} onAsk={askForBoard} onSeeSent={() => onSwitchTab('jobs')} order={settings.stageOrder} onOrder={onOrderColumns} removal={jobRemoval} />
         </motion.div>
       ) : pageView === 'table' ? (
@@ -923,7 +923,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       {appointmentDialog}
       {deliveryDialog}
       {stageManager}
-      <CalendarJobPeek job={peekJob} stages={stages} onStage={onMoveJob && onStageHere} onAddStage={onAddStageHere} stageEditing={stageEditing} editing={jobEditing} parts={partsTools} openPart={peekPart} onClose={closeJob} onDelete={job => onDeleteJob(job.id)}
+      <CalendarJobPeek job={peekJob} stages={stages} names={groupNames} onStage={onMoveJob && onStageHere} onAddStage={onAddStageHere} stageEditing={stageEditing} editing={jobEditing} parts={partsTools} openPart={peekPart} onClose={closeJob} onDelete={job => onDeleteJob(job.id)}
         onOpenInJobs={job => { setPeekJobId(null); onViewJob(job.id); }}
         onEdit={job => { setPeekJobId(null); onEditJob(job.id); }}
         onSaveNote={saveNote} />

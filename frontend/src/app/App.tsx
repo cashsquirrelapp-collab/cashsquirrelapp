@@ -2888,7 +2888,9 @@ export default function App() {
         message: (updated.isPosted ?? oldJob?.isPosted) === false
           ? tr("ได้รับเงินครบถ้วนแล้ว งานยังอยู่ในสถานะกำลังทำ")
           : tr("ได้รับเงินครบถ้วน งานนี้ปิดเรียบร้อยแล้ว"),
-        amount: oldJob?.pending || undefined
+        amount: oldJob?.pending || undefined,
+        duration: notice?.action ? 6000 : undefined,
+        action: notice?.action,
       });
       leafBus.trigger({ count: 28, type: 'mixed', durationMs: 5000 });
       // A job with withholding tax: offer to attach its 50 ทวิ right away (the vault decides
