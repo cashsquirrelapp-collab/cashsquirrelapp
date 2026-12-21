@@ -177,7 +177,8 @@ export const supabaseAssistantDb: AssistantDb = {
       const next = change(current);
       if (next) await patchPrivate(userId, { [FILE_READS_KEY]: next });
       return current;
-    }, null, undefined, 15_000);
+      // Held for two quick calls: pictures sent together wait in short steps (owner, 2026-12-21: "ไม่ต้องรอนาน").
+    }, null, undefined, 15_000, { first: 40, most: 250 });
     return outcome;
   },
   saveTalk: async (userId, patch) => { await patchPrivate(userId, patch); },

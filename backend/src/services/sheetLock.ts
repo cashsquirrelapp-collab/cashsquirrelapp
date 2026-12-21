@@ -45,10 +45,10 @@ export async function withSheetLock<T, B>(userId: string, work: () => Promise<T>
 }
 
 /** `work` with `key` to itself (the same lease as the sheet's); `busy` when another held it the whole wait. */
-export async function withLease<T, B>(key: string, work: () => Promise<T>, busy: B, deps: LockDeps = realDeps, waitMs = SHEET_LOCK_WAIT_MS): Promise<T | B> {
+export async function withLease<T, B>(key: string, work: () => Promise<T>, busy: B, deps: LockDeps = realDeps, waitMs = SHEET_LOCK_WAIT_MS, pauses: { first: number; most: number } = { first: 250, most: 1500 }): Promise<T | B> {
   const until = deps.now() + waitMs;
   try {
-    for (let pause = 250; ; pause = Math.min(pause * 1.5, 1500)) {
+    for (let pause = pauses.first; ; pause = Math.min(pause * 1.5, pauses.most)) {
       const answer = await deps.claim(key);
       if (answer === 'claimed') break;
       // A key left "done" (this module never marks it so) would answer "done" for ever: cleared, then claimed again.

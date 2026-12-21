@@ -111,6 +111,8 @@ async function keepQuestions(userId: string, state: PendingAiQuestions): Promise
 export async function lineAssistantAnswer(user: UserRow, text: string, history: ChatTurn[], deps: LineBridgeDeps = {}, files: ChatFile[] = [], options: { slipFast?: boolean; limited?: boolean } = {}): Promise<LineAnswer | null> {
   const settings = aiConfig(deps.env ?? process.env);
   if (!settings.enabled) return null;
+  const agreed = (deps.consented ?? (id => hasConsent(id, 'ai')))(user.user_id);
+  agreed.catch(() => undefined);
   const plan = await (deps.plan ?? assistantPlanForUserId)(user.user_id);
   const config = aiConfigFor(settings, plan.plan, plan.email);
   if (plan.plan === 'none' || !config.enabled) return null;
@@ -121,7 +123,7 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
       return { messages: [{ type: 'text', text: balance }], text: balance };
     }
     // Not before the account has agreed to เลขากระรอก (owner, 2026-11-05): the agreement is made in the app, once.
-    if (!(await (deps.consented ?? (id => hasConsent(id, 'ai')))(user.user_id))) {
+    if (!(await agreed)) {
       const ask = `ก่อนคุยกับเลขากระรอกใน LINE กรุณาอ่านและกดยินยอมการใช้เลขาในแอปก่อนครับ (ครั้งเดียว) เปิดได้ที่ ${appOrigin()}/assistant`;
       return { messages: [{ type: 'text', text: ask }], text: ask, unavailable: 'consent' };
     }

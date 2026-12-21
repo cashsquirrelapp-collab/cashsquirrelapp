@@ -17,9 +17,9 @@ import { todayInBangkok } from '../../../shared/dueJobs.js';
 // (a question, a job to pick, a slip recorded before, not money) answers on its own as before, and is left out of the card.
 // Then the same night, with screenshots of a slip the check doubted answering with its own big card: "เวลาเอาใบสลิปลงเยอะๆ
 // ไม่ควรต้องขึ้นแบบนี้ มันควรที่จะขึ้นบันทึกการ์ดหลายรายการอันเดียว ถ้าหากมี 3 บิลขึ้นไป แต่ถ้าเป็นบัญชีเดียวกันขึ้นตรวจอ่ะถูกละ
-// ไม่ควรบันทึก อันนี้ดี": sets of three or more only, and a slip whose card waits for ยืนยัน joins the same card under
-// รอยืนยัน (ยืนยันที่รอ, the card's one button). A transfer between the person's own accounts, a picture that is not money, a job to
-// pick or a slip recorded before still answer on their own.
+// ไม่ควรบันทึก อันนี้ดี": sets of three or more (two or more since 2026-12-21), and a slip whose card waits for ยืนยัน joins
+// the same card under รอยืนยัน (ยืนยันที่รอ, the card's one button). Since 2026-12-21 a transfer between the person's own
+// accounts, a slip recorded before and a picture that is not money say nothing at all; a job to pick still answers by itself.
 // Never silent (owner, 2026-12-16: "ห้ามอ่านแล้วไม่ตอบ"): if the set is not complete a minute after its first quiet
 // picture (a run that died), the every-minute job sends the card of what was saved (sendOverdueSlipSets); a picture
 // that finishes after that answers on its own.
@@ -31,8 +31,9 @@ import { todayInBangkok } from '../../../shared/dueJobs.js';
 
 /** LINE's own most in one set is far below this; a larger number is not a set we trust. */
 export const SLIP_SET_MAX = 50;
-/** Fewer pictures than this answer one by one, as before (owner: "ถ้าหากมี 3 บิลขึ้นไป"). */
-export const SLIP_SET_MIN = 3;
+/** One picture answers by itself with its own card; two or more sent together get one card (owner, 2026-12-21: "ถ้าบันทึกสลิป
+ *  แค่รายการเดียวอ่ะคือต้องเป็นแบบการ์ดแบบเดิม แต่ถ้า 2 อันขึ้นอ่ะจะต้องนับรวมเป็นการ์ดเดียว"; was three or more since 12-16). */
+export const SLIP_SET_MIN = 2;
 const NOTE_PREFIX = 'lineSlipSet:';
 const NOTE_TTL_MS = 24 * 60 * 60_000;
 /** The lease cashflow_claim_webhook gives a claim (database/migrations/001_core.sql). */

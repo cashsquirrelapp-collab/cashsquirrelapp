@@ -382,6 +382,11 @@ export interface MessageResult extends Pick<AssistantReply, 'text' | 'cards' | '
   /** The model did not take this message: the day's fair use is used up (the text says so). LINE lets its rules take a paste then. */
   unavailable?: 'daily' }
 
+/** How many more bills than this turn's the month's count must have room for before a slip is read ahead of the count (the
+ *  other pictures of a set counted at the same moment). Free (10 a month) reads ahead up to its fifth bill; a set arriving
+ *  past that may pay for a few reads the count then refuses, a few satang each, never charged to the account. */
+const SLIP_READ_SPARE = 4;
+
 export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: string, value: AssistantPlan | PlanInfo, input: MessageInput): Promise<MessageResult> {
   const { config } = deps;
   const { plan } = asPlan(value);
@@ -486,6 +491,19 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     const refusalOf = (current: FileReads) => pdfPagesRefusal(tierNow, longestPdf) ?? fileReadsRefusal(tierNow, current, adding, Boolean(longestPdf));
     const countedOf = (current: FileReads) => ({ ...current, bills: current.bills + adding.bills, excel: current.excel + adding.excel });
     let filesRefused = files.length ? refusalOf(reads) : null;
+    // The short slip read, started before the month's count is raised when the count stored has room to spare: pictures sent
+    // together raise it one run at a time, and their reads waited in that line, up to two seconds for the last of eight (owner,
+    // 2026-12-21: "บันทึกขึ้นการ์ดมาแบบที่กูไม่ต้องรอนาน"). Near the limit the count comes first, so nothing past it is read.
+    let readsAt = 0;
+    const readSlips = () => {
+      readsAt = Date.now();
+      return Promise.all(slipFiles.map(file => slipFast({ user, accountName, file, apiKey: config.anthropicKey!, model: config.smartModel!, tokenUsd: config.tokenUsd, now: deps.now ?? new Date(),
+        execute: createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel, choices: true }),
+        provider: deps.providers?.anthropic, fetchImpl: deps.fetchImpl, signal: deps.signal, cert: channel === 'line' })
+        .catch(() => { console.warn('assistant: the short slip read failed, เลขา reads it instead'); return null; })));
+    };
+    const roomy = slipReady && !filesRefused && !refusalOf({ ...reads, bills: reads.bills + SLIP_READ_SPARE });
+    const earlyReads = roomy ? readSlips() : null;
     if (files.length && !filesRefused && db.changeFileReads) {
       // Pictures sent together in LINE each run at the same moment: the count is checked and raised by one run at a time,
       // from the count stored now, so the month's limit holds however many arrive at once.
@@ -511,14 +529,11 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     let slipTry: { reply: AssistantReply | null; costUsd: number } | null = null;
     let slipWarningsOne: string[] = [];
     if (slipReady && !filesRefused) {
-      const reading = Date.now();
-      const slipReads = await Promise.all(slipFiles.map(file => slipFast({ user, accountName, file, apiKey: config.anthropicKey!, model: config.smartModel!, tokenUsd: config.tokenUsd, now: deps.now ?? new Date(),
-        execute: createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel, choices: true }),
-        provider: deps.providers?.anthropic, fetchImpl: deps.fetchImpl, signal: deps.signal, cert: channel === 'line' })
-        .catch(() => { console.warn('assistant: the short slip read failed, เลขา reads it instead'); return null; })));
+      const counted = Date.now();
+      const slipReads = await (earlyReads ?? readSlips());
       const costUsd = slipReads.reduce((sum, read) => sum + (read?.costUsd ?? 0), 0);
       // How long before the short read started and how long it took (owner, 2026-12-21: "กว่าจะบันทึกได้คือใช้เวลานานมาก").
-      console.info('assistant: slip read', { beforeMs: reading - started, readMs: Date.now() - reading, pictures: slipFiles.length, answered: slipReads.filter(read => read?.reply).length });
+      console.info('assistant: slip read', { beforeMs: readsAt - started, countMs: counted - started, readMs: Date.now() - readsAt, early: Boolean(earlyReads), pictures: slipFiles.length, answered: slipReads.filter(read => read?.reply).length });
       const done = slipReads.every(read => read?.reply) ? slipReads.map(read => read!.reply!) : null;
       slipWarningsOne = slipFiles.length === 1 ? slipReads[0]?.check?.warnings ?? [] : [];
       const strays = slipReads.filter(read => read?.notMoney).length;

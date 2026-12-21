@@ -413,6 +413,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           // Many pictures at once said first that they were being saved (2026-12-17) until the owner, 2026-12-21, a screenshot of
           // that line: "กูไม่ได้ต้องการให้มึงตอบกลับ ... บันทึกขึ้นการ์ดมาแบบที่กูไม่ต้องรอนาน". The card alone answers.
           let messages: LineMessage[];
+          const handling = Date.now();
           try {
             messages = vaultAction ? [await handleLineVaultAction(lineUserId, vaultAction)]
               : await handleLineFileMessage(lineUserId, vaultFile!, accessToken);
@@ -423,7 +424,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (!vaultFile) throw error;
             messages = [(await import('../services/lineVaultChat.js')).slipFallbackCard('ระบบขัดข้องระหว่างบันทึกรูปนี้ครับ')];
           }
+          const handled = Date.now();
           if (vaultFile?.imageSet) messages = await (await import('../services/lineSlipSet.js')).answerWithSet(lineUserId, vaultFile, messages);
+          const gathered = Date.now();
           if (messages.length) {
             try { await send(messages); }
             catch (error) {
@@ -435,7 +438,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           }
           // How long a picture took and what it said, with no words from the chat: what to look at if many pictures feel slow
           // again (owner, 2026-12-21: "ช้ามาก").
-          if (vaultFile) console.info('line-webhook: picture answered', { ms: Date.now() - startedAt, set: Number(vaultFile.imageSet?.total) || 1, at: Number(vaultFile.imageSet?.index) || 1, sent: messages.length });
+          if (vaultFile) console.info('line-webhook: picture answered', { ms: Date.now() - startedAt, preMs: handling - startedAt, handlerMs: handled - handling, setMs: gathered - handled, set: Number(vaultFile.imageSet?.total) || 1, at: Number(vaultFile.imageSet?.index) || 1, sent: messages.length });
           await complete();
           // What may follow the answer (a saved slip's picture attached to its record): never before it.
           await (messages as { after?: () => Promise<void> }).after?.().catch(() => console.error('line-webhook: work after the answer failed'));

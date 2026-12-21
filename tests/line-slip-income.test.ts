@@ -82,7 +82,9 @@ test('one slip in LINE, one job to the baht: saved at once, "บันทึก�
   assert.match(JSON.stringify(reply[1]), /ตัดต่อคลิปรีวิว/);
   // Owner, 2026-12-09: "มันขึ้นว่าบันทึกแล้ว ... ก็ต้องทวนมันอีก". LINE's short history says it was saved, so "บันทึกยัง" is not
   // answered with "กดบันทึกรับเงินได้เลย": no card left waiting in it. Which job, by its id (owner, 2026-12-10), so a change
-  // asked next is made to it.
+  // asked next is made to it. Written once the answer is out (owner, 2026-12-21: "ไม่ต้องรอนาน").
+  assert.deepEqual(kept, [], 'not before the answer');
+  await (reply as unknown as { after: () => Promise<void> }).after();
   assert.deepEqual(kept, ['ตรงกับงานเดียว\n[บันทึกแล้ว: บันทึกรับเงินครบ · ตัดต่อคลิปรีวิว · job_id=j1]']);
 });
 

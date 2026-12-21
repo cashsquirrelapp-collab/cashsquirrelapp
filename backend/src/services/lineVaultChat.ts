@@ -343,7 +343,7 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
 }
 
 type FileAccess = Exclude<Awaited<ReturnType<typeof owner>>, LineMessage | LineMessage[]>;
-/** A picture that saved nothing and needs nothing (not money, not read): in a set of three or more it waits for the set's
+/** A picture that saved nothing and needs nothing (not money, not read): in a set of two or more it waits for the set's
  *  one card, which says so (lineSlipSet.ts); by itself, or late, it answers with `messages` as before. */
 const skipped = (messages: LineMessage[], kind: SkipKind): LineMessage[] => Object.assign(messages, { slipPart: { rows: [], quiet: true, skipped: kind } satisfies SlipPart });
 async function answerLineFile(access: FileAccess, event: LineFileEvent, token: string, deps: LineFileDeps): Promise<LineMessage[]> {
@@ -441,16 +441,17 @@ async function answerLineFile(access: FileAccess, event: LineFileEvent, token: s
       await (deps.markCert ?? markHeldCert)(access.user.user_id, saved.id).catch(() => console.error('line-vault: a held certificate was not marked'));
     }
     if (!answered.proposalIds?.length) {
-      await keepHistory(answered.text);
+      // The chat history is written once the answer is out (line-webhook.ts runs `after`): one wait less before a set's card.
+      const later = <T extends LineMessage[]>(messages: T) => Object.assign(messages, { after: () => keepHistory(answered.text) });
       // What เลขา read the file to be decides the card: no asking the type it already knows.
       const read = answered.reply?.cards.find(card => card.kind === 'attach');
       const card = read?.kind === 'attach' ? fileSavedCard(saved.id, saved.fileName, read) : answered.certs?.length ? fileSavedCard(saved.id, saved.fileName, { fileKind: 'wht50' }) : keep;
-      if (card !== keep) return [...answered.messages.slice(0, 4), card];
+      if (card !== keep) return later([...answered.messages.slice(0, 4), card]);
       // One of several pictures sent together with nothing to save (a slip recorded before, money moved between the person's
       // own accounts): not said, not counted on the set's card (owner, 2026-12-21: "รายการไหนที่มันซ้ำหรือรายการที่โอนให้กู ...
       // ไม่ต้องนับ ... ไม่ต้องไปบอกไปเตือนอะไร"); one that ran out of time is said there as not read. By itself, as before.
-      if (!answered.messages.length || answered.tooSlow) return answered.messages.length ? skipped([...answered.messages.slice(0, 4), keep], 'unread') : unread();
-      return skipped([...answered.messages.slice(0, 4), keep], 'nothing');
+      if (!answered.messages.length || answered.tooSlow) return later(answered.messages.length ? skipped([...answered.messages.slice(0, 4), keep], 'unread') : unread());
+      return later(skipped([...answered.messages.slice(0, 4), keep], 'nothing'));
     }
     // A slip: saved now with this file attached, and แก้ไข under it; anything else keeps its card and remembers the file.
     if (answered.reply?.cards.length) {
@@ -459,7 +460,7 @@ async function answerLineFile(access: FileAccess, event: LineFileEvent, token: s
         const left = rest.filter(card => card.kind !== 'attach');
         // With the amount and category the card showed, so เลขา asked "ตามที่เห็น" later knows the figure (owner, 2026-12-10).
         const shown = (card: AssistantCard, label: string) => (card.kind === 'confirm' ? card.changes.find(change => change.label === label)?.value : undefined);
-        await keepHistory(lineSavedHistoryText(answered.reply.text, left as ChannelTurn['cards'], done.map(({ card, done: result }) => ({
+        const history = () => keepHistory(lineSavedHistoryText(answered.reply!.text, left as ChannelTurn['cards'], done.map(({ card, done: result }) => ({
           title: card.title, name: [result.name, result.client, /expense/.test(result.kind) ? shown(card, 'จำนวนเงิน') : undefined,
             /expense/.test(result.kind) ? shown(card, 'หมวดหมู่') : undefined].filter(Boolean).join(' · ') || null, ref: recordRef(result) })),
           repeats.flatMap(card => (card.repeatOf ? [card.repeatOf] : []))));
@@ -474,12 +475,14 @@ async function answerLineFile(access: FileAccess, event: LineFileEvent, token: s
         const quoted: LineMessage[] = done.length && validQuote(event.quoteToken) ? [{ type: 'text', text: '✅ บันทึกเรียบร้อย!', quoteToken: event.quoteToken }] : [];
         // Saved, or recorded before, and nothing left to ask: one of several pictures sent at once waits for the set's one card
         // (lineSlipSet.ts), which lists slips recorded before too (owner, 2026-12-21: "ขึ้นแค่การ์ดเดียว"); so do cards left
-        // waiting for ยืนยัน when that is all there is, in a set of three or more.
+        // waiting for ยืนยัน when that is all there is, in a set of two or more.
         const quiet = !left.length;
         const waitingCards = left.filter((card): card is Extract<AssistantCard, { kind: 'confirm' }> => card.kind === 'confirm' && !isChoiceCard(card));
         const slipPart: SlipPart = { rows: slipRows(done), quiet, pending: waitingCards, pendingOnly: !answered.certs?.length && waitingCards.length === left.length,
           ...(repeats.length ? { repeats: repeatRows(repeats) } : {}) };
-        return Object.assign([...quoted, ...await slipMessages(done, repeats), ...(left.length ? lineAssistantReply('', left).slice(0, 3) : [])].slice(0, 5), after ? { after } : {}, { slipPart });
+        // The history once the answer is out, then the picture attached to its record (both after the reply, line-webhook.ts).
+        const afterAnswer = async () => { await history(); await after?.(); };
+        return Object.assign([...quoted, ...await slipMessages(done, repeats), ...(left.length ? lineAssistantReply('', left).slice(0, 3) : [])].slice(0, 5), { after: afterAnswer }, { slipPart });
       }
     }
     await keepHistory(answered.text);
@@ -495,7 +498,7 @@ async function answerLineFile(access: FileAccess, event: LineFileEvent, token: s
     const note = { type: 'text' as const, text: 'กดยืนยันแล้วผมเก็บไฟล์นี้ในคลังเอกสารและแนบกับรายการให้ ถ้าไม่ยืนยัน ไฟล์จะไม่ถูกเก็บครับ' };
     // A card that waits (not sure enough to save): the slip is quoted too, so the question shows which slip it is about.
     const asked: LineMessage[] = validQuote(event.quoteToken) ? [{ type: 'text', text: 'ขอให้ช่วยตรวจรายการนี้ก่อนบันทึกครับ', quoteToken: event.quoteToken }] : [];
-    // Only cards waiting for ยืนยัน: in a set of three or more they go on the set's one card instead (lineSlipSet.ts).
+    // Only cards waiting for ยืนยัน: in a set of two or more they go on the set's one card instead (lineSlipSet.ts).
     const cards = answered.reply?.cards ?? [];
     const waitingCards = cards.filter((card): card is Extract<AssistantCard, { kind: 'confirm' }> => card.kind === 'confirm' && !isChoiceCard(card));
     const slipPart: SlipPart = { rows: [], quiet: false, pending: waitingCards,

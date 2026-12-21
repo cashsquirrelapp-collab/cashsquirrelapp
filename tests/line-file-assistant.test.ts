@@ -520,3 +520,20 @@ test('an answer with nothing to save waits for the set quietly; one that ran out
   const slow = deps({ answer: async () => ({ messages: [{ type: 'text', text: 'ขอโทษครับ รอบนี้เลขาใช้เวลานานกว่าปกติ' }], text: 'ขอโทษครับ', tooSlow: true as const }) });
   assert.deepEqual((await handleLineFileMessage('U', { id: '2', type: 'image' }, 't', slow.deps) as any).slipPart, { rows: [], quiet: true, skipped: 'unread' });
 });
+
+// Owner, 2026-12-21: "บันทึกขึ้นการ์ดมาแบบที่กูไม่ต้องรอนาน". The step timings of eight slips showed the reads waiting in line for
+// the month's bill count; the count's lease is now waited for in short steps, the read starts ahead of it while the count has
+// room, and the chat history is written after the answer.
+test('speed: read ahead of the count with room to spare, short waits for the count, history after the answer', async () => {
+  const { readFileSync } = await import('node:fs');
+  const service = readFileSync('backend/src/ai/service.ts', 'utf8');
+  assert.match(service, /const earlyReads = roomy \? readSlips\(\) : null;/);
+  assert.match(service, /await \(earlyReads \?\? readSlips\(\)\)/);
+  assert.match(readFileSync('backend/src/ai/supabaseDb.ts', 'utf8'), /15_000, \{ first: 40, most: 250 \}/);
+  const said: string[] = [];
+  const { deps: d } = deps({ answer: async () => ({ messages: [{ type: 'text', text: 'สลิปนี้โอน ฿300 ระหว่างบัญชีของคุณเอง' }], text: 'สลิปนี้โอน ฿300' }) });
+  const reply = await handleLineFileMessage('U', { id: '3', type: 'image' }, 't', { ...d, saveHistory: async (_u: unknown, _s: string, text: string) => { said.push(text); } }) as any;
+  assert.deepEqual(said, [], 'not before the answer');
+  await reply.after();
+  assert.deepEqual(said, ['สลิปนี้โอน ฿300']);
+});

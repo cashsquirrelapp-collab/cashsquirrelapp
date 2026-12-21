@@ -44,7 +44,9 @@ test('a set of pictures is read from LINE imageSet; one picture or a bad set is 
   assert.deepEqual(slipSetOf({ imageSet: { id: 'Set12345678', index: 2, total: 30 } }), { groupId: GROUP, index: 2, total: 30 });
   assert.equal(slipSetOf({}), null);
   assert.equal(slipSetOf({ imageSet: { id: 'Set12345678', index: 1, total: 1 } }), null);
-  assert.equal(slipSetOf({ imageSet: { id: 'Set12345678', index: 1, total: 2 } }), null, 'two pictures answer one by one (owner: 3 บิลขึ้นไป)');
+  // Owner, 2026-12-21: "ถ้าบันทึกสลิปแค่รายการเดียว ... การ์ดแบบเดิม แต่ถ้า 2 อันขึ้น ... การ์ดเดียว" (was three or more).
+  assert.ok(slipSetOf({ imageSet: { id: 'Set12345678', index: 1, total: 2 } }), 'two pictures: one card');
+  assert.equal(slipSetOf({ imageSet: { id: 'Set12345678', index: 1, total: 1 } }), null, 'one picture answers with its own card');
   assert.equal(slipSetOf({ imageSet: { id: 'Set12345678', index: 4, total: 3 } }), null);
   assert.equal(slipSetOf({ imageSet: { id: 'Set12345678', index: 1, total: 51 } }), null);
 });
@@ -277,4 +279,18 @@ test('records waiting: one button under the card, the confirm; ✏️ and 🗑 s
   assert.match(many, /ยืนยันที่รอ 12 รายการ/); assert.match(many, /และอีก 2 รายการ/); assert.doesNotMatch(many, /ดูทีละใบ/);
   assert.deepEqual(buttons(savedEntriesMessage([], '2026-12-16', undefined, waiting(2))), ['ยืนยันที่รอ 2 รายการ']);
   assert.deepEqual(buttons(savedEntriesMessage(saved, '2026-12-16', 'gSaved123456')), ['ลบทั้งหมด', 'ดูในแอป'], 'nothing waiting: as before');
+});
+
+// Owner, 2026-12-21: "งานเหมือนกัน สมมติกูบันทึก 2 งานขึ้นอ่ะต้องเป็นการ์ดเดียวรวมกัน ถ้าเป็นงานเดียวก็การ์ดเดียวจบ".
+test('jobs saved at once: one job one card, two jobs one card that lists both', async () => {
+  const { savedMoneyMessage } = await import('../backend/src/ai/lineBridge');
+  const job = (id: string, name: string) => ({ kind: 'confirm', id, title: 'เพิ่มงาน', changes: [{ label: 'งาน', value: name }, { label: 'มูลค่างาน', value: '฿5,000' }],
+    saved: { kind: 'add_job', name, client: 'ลูกค้าตัวอย่าง' } }) as never;
+  const one = savedMoneyMessage([job('p1', 'ตัดต่อคลิปตัวอย่าง A')]);
+  assert.equal((one as { type: string }).type, 'flex');
+  assert.match(JSON.stringify(one), /ตัดต่อคลิปตัวอย่าง A/);
+  const two = savedMoneyMessage([job('p1', 'ตัดต่อคลิปตัวอย่าง A'), job('p2', 'ถ่ายภาพสินค้าตัวอย่าง B')]);
+  assert.equal((two as { type: string }).type, 'flex');
+  assert.notEqual((two as { contents: { type: string } }).contents.type, 'carousel', 'one card, not a card each');
+  assert.match(JSON.stringify(two), /ตัดต่อคลิปตัวอย่าง A[\s\S]*ถ่ายภาพสินค้าตัวอย่าง B/);
 });
