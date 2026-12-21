@@ -274,7 +274,8 @@ for(const [name,width,height,dark] of KINDS)test(`${name}: หน้างาน
  await expect.poll(()=>lastJob(saved,'lot')).toMatchObject({value:45600,pending:45600});
  await clear(page);await shot(page,`jobs-dialog-${name}`);
  await page.keyboard.press('Escape');await expect(box).toHaveCount(0);
- await expect(page.getByTestId('job-extras-line').filter({visible:true}).first()).toContainText('รวมคิดเพิ่ม');
+ // The phone's card says รวมคิดเพิ่ม; the computer's row is one pill "คิดเพิ่ม +฿600" (owner, 2026-12-22: "ปุ่มมันยังไม่ค่อย professional").
+ await expect(page.getByTestId('job-extras-line').filter({visible:true}).first()).toContainText(name.startsWith('phone')?'รวมคิดเพิ่ม ฿600':'คิดเพิ่ม+฿600');
  await clear(page);await shot(page,`jobs-list-${name}`);
  // The form: nothing typed, it only makes way; something typed is kept first.
  const openForm=async()=>{await page.getByText('แพ็กเกจคลิปสั้น').filter({visible:true}).first().click();await expect(page.getByText('รวมยอดคิดเพิ่ม ฿600 ไว้แล้ว')).toBeVisible();};

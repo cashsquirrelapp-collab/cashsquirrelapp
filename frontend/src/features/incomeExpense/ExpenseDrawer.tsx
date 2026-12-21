@@ -32,17 +32,9 @@ const OTHER_CATEGORY = T("อื่นๆ");
 const NEW_CATEGORY = '__new__';
 
 // Records saved before the Thai category list stored English keys.
-const LEGACY_CATEGORY_LABELS: Record<string, string> = {
-  Equipment: T("ค่าอุปกรณ์/ซอฟต์แวร์"),
-  Marketing: T("ค่าโฆษณา/ยิงแอด"),
-  Travel: T("ค่าเดินทาง/น้ำมัน"),
-  Tax: T("ภาษี/ธรรมเนียม"),
-  Fixed: T("ค่าบริการ/สาธารณูปโภค"),
-  Other: T("อื่นๆ"),
-};
-export const categoryLabel = (category: string) => LEGACY_CATEGORY_LABELS[category] || category;
-// The saved category stays Thai (it is data); this is how it reads in the app language.
-export const categoryText = (category: string) => tr(categoryLabel(category));
+// The saved category stays Thai (it is data); this is how it reads in the app language (categoryLabel.ts).
+import { categoryLabel, categoryText } from './categoryLabel';
+export { categoryLabel, categoryText };
 
 interface ExpenseDrawerProps {
   open: boolean;

@@ -4299,6 +4299,7 @@ export default function App() {
               {(activeTab === 'report' || activeTab === 'insight') && (
                 <ReportOverviewTab
                   jobs={jobs}
+                  expenses={expenses}
                   onSwitchTab={(id: string) => { if (NAV_ITEMS.some(item => item.key === id)) navigateTab(id as TabKey); }}
                   initialView={activeTab === 'insight' ? 'clients' : undefined}
                   isPro={isPro}

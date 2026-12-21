@@ -456,4 +456,8 @@ export const calendar: Record<string, string> = {
   'งานย่อยของงาน {0}': 'Sub-tasks of {0}',
   'สถานะของคุณ': 'Your statuses',
   'อีก {0} งานอยู่นอกช่วงเวลานี้': '{0} more jobs are outside this period',
+  'เงินที่เก็บลูกค้าเพิ่มจากราคางาน เช่น แก้งานเกินรอบที่ตกลง หรือชิ้นงานเพิ่ม ยอดจะรวมเข้ามูลค่างานให้เอง': 'Money charged to the client on top of the job price, such as revisions past the agreed rounds or extra pieces. It is added to the job value for you.',
+  'ราคางาน {0} + คิดเพิ่ม {1} = {2}': 'Job price {0} + extra {1} = {2}',
+  'เก็บเงินลูกค้าเพิ่มจากราคางาน เช่น แก้งานเกินรอบ หรือชิ้นงานเพิ่ม': 'Charge the client on top of the job price, such as extra revisions or pieces',
+  'คิดเพิ่ม': 'Extra',
 };

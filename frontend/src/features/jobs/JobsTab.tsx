@@ -21,7 +21,7 @@ import { JobDeliveryDialog } from './JobDeliveryDialog';
 import { Wht50Chip } from '../vault/VaultProvider';
 import { useQuickUndo } from './useQuickUndo';
 import { jobNetReceivable, jobWhtAmount } from '../../../../shared/wht';
-import { extrasTotal } from '../../../../shared/jobExtras';
+import { basePrice, extrasTotal } from '../../../../shared/jobExtras';
 import { partsOf, partsProgress } from '../../../../shared/jobParts';
 import { NO_STAGE, SENT_STAGE, STAGES_MAX, ownStageOf, type WorkStage } from '../../../../shared/workStages';
 import type { JobColumn } from '../../../../shared/jobColumns';
@@ -613,11 +613,23 @@ export default function JobsTab({
 
   // คิดเงินเพิ่ม (owner, 2026-12-19: "มันต้องเข้ามาหลายขั้นตอนตรงตารางงานเท่านั้น"): here, where the job's money is, as well as in ตารางงาน.
   // Then on the row itself, under the amount, not behind ⋯ (same day: "มันไม่สามารถเพิ่มตรงหน้างานได้หรอ").
-  const extrasButton = (j: Job) => (
-    <button type="button" className="job-extras" data-testid="job-extras-line" aria-label={tr("คิดเงินเพิ่มของงาน {0}", j.name)} onClick={event => { event.stopPropagation(); work.openExtras(j); }}>
-      {extrasTotal(j) > 0 ? tr("รวมคิดเพิ่ม {0}", formatCurrency(extrasTotal(j))) : <><Plus aria-hidden="true" />{tr("คิดเงินเพิ่ม")}</>}
-    </button>
-  );
+  // On the computer's rows (owner, 2026-12-22: "ปุ่มมันยังไม่ค่อย professional มันยังงงอยู่…คิดเงินเพิ่มคืออะไร"): quiet grey until the job
+  // has an amount, then one tinted pill "คิดเพิ่ม +฿300", and the sum spelled out on hover. The phone's card keeps its own line.
+  const extrasButton = (j: Job, phone = false) => {
+    const added = extrasTotal(j);
+    const open = (event: React.MouseEvent) => { event.stopPropagation(); work.openExtras(j); };
+    if (phone) return (
+      <button type="button" className="job-extras" data-testid="job-extras-line" aria-label={tr("คิดเงินเพิ่มของงาน {0}", j.name)} onClick={open}>
+        {added > 0 ? tr("รวมคิดเพิ่ม {0}", formatCurrency(added)) : <><Plus aria-hidden="true" />{tr("คิดเงินเพิ่ม")}</>}
+      </button>
+    );
+    return (
+      <button type="button" className={`job-extras is-pro${added > 0 ? ' has-amount' : ''}`} data-testid="job-extras-line" aria-label={tr("คิดเงินเพิ่มของงาน {0}", j.name)} onClick={open}
+        title={added > 0 ? tr("ราคางาน {0} + คิดเพิ่ม {1} = {2}", formatCurrency(basePrice(j)), formatCurrency(added), formatCurrency(j.value || 0)) : tr("เก็บเงินลูกค้าเพิ่มจากราคางาน เช่น แก้งานเกินรอบ หรือชิ้นงานเพิ่ม")}>
+        {added > 0 ? <><span>{tr("คิดเพิ่ม")}</span><b>+{formatCurrency(added)}</b></> : <><Plus aria-hidden="true" />{tr("คิดเงินเพิ่ม")}</>}
+      </button>
+    );
+  };
   // งานย่อย under their job, opened and folded where it stands.
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
   const partsButton = (j: Job) => {
@@ -689,15 +701,15 @@ export default function JobsTab({
     );
   };
 
-  // One status on a row, never two: the person's own word when the job has one (the same as in ตารางงาน), else how the work stands. A
-  // delivered job says so under its own word.
+  // One status on a row, one button: the person's own word when the job has one (the same as in ตารางงาน, where a word chosen after
+  // the delivery is the newer one), else how the work stands. The line "เสร็จแล้ว / ปิดงานแล้ว" under the word is gone (owner,
+  // 2026-12-22: "ตรงนี้บอกว่าปิดงานแล้วแต่ก็ขึ้นว่าสถานะกำลังทำอยู่…ให้มันเป็นสถานะอันเดียวได้ไหม มีปุ่มเดียว").
   const stageShown = (j: Job, stage: string, interactive: boolean) => {
     const own = ownStageOf(j, stages);
     if (!own) return stageBadge(stage, interactive);
     return (
       <span className="job-ownstage" title={own.label}>
         <span><StageTag stage={own} />{interactive && <ChevronDown className="h-3 w-3 shrink-0 opacity-70" aria-hidden="true" />}</span>
-        {stage !== 'working' && <small>{stage === 'awaiting' ? tr("เสร็จแล้ว") : tr("ปิดงานแล้ว")}</small>}
       </span>
     );
   };
@@ -841,7 +853,7 @@ export default function JobsTab({
           <div className="ksm-jobmoney">
             <small>{owed > 0 ? tr("รอรับสุทธิ") : tr("รับแล้ว")}</small>
             <strong>{formatCurrency(owed > 0 ? owed : (j.received || netReceivable(j)))}</strong>
-            {extrasButton(j)}
+            {extrasButton(j, true)}
           </div>
         </div>
         {ownLine(j) && <p className="ksm-jobown" data-testid="job-own-line">{ownLine(j)}</p>}

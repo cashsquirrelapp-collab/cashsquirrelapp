@@ -66,3 +66,31 @@ test('credit aging buckets money owed by due date and accounts for every baht', 
   ]);
   assert.deepEqual([a.total, a.count], [34000, 6]);
 });
+
+// Owner, 2026-12-22: "อยากให้มันสามารถรายงานรายจ่ายได้ด้วย จะจำแนกออกเป็นหมวดหมู่…สิ้นปีหรือสิ้นเดือน…ใช้จ่ายไปกับหมวดหมู่ไหนบ้างเยอะมากที่สุด
+// รายรับได้มาจากไหนเยอะมากที่สุด".
+test('หมวดหมู่: one month or one year, expenses by category and income by job type, largest first', async () => {
+  const { buildCategoryReport, shiftScope, UNCATEGORIZED } = await import('../frontend/src/features/report/reportData');
+  const job = (id: string, type: string, entries: [string, number][]) => ({ id, name: id, type, client: 'ลูกค้า', value: entries.reduce((s, [, a]) => s + a, 0), received: 0, pending: 0,
+    status: 'partial', installments: entries.map(([paidAt, amount], i) => ({ id: `${id}${i}`, label: `งวด ${i + 1}`, amount, status: 'paid', paidAt })) }) as any;
+  const jobs = [job('a', 'ตัดต่อวิดีโอ', [['2026-12-03', 3000], ['2026-11-20', 1000]]), job('b', 'ถ่ายภาพ', [['2026-12-10', 5000]]), job('c', '', [['2026-12-15', 500]])];
+  const spend = (category: string, amount: number, date: string) => ({ id: `${category}${date}`, name: 'x', category, amount, date }) as any;
+  const expenses = [spend('อาหาร', 120, '2026-12-01'), spend('อาหาร', 80, '2026-12-20'), spend('Travel', 300, '2026-12-05'), spend('', 50, '2026-12-06'),
+    spend('อาหาร', 999, '2026-11-30'), spend('ค่าอุปกรณ์/ซอฟต์แวร์', 0, '2026-12-07')];
+
+  const dec = buildCategoryReport(jobs, expenses, '2026-12');
+  assert.equal(dec.expense, 550);
+  assert.equal(dec.expenseCount, 4);
+  assert.deepEqual(dec.expenseBy.map(b => [b.key, b.received, b.count]), [['ค่าเดินทาง/น้ำมัน', 300, 1], ['อาหาร', 200, 2], [UNCATEGORIZED, 50, 1]]);
+  assert.equal(dec.income, 8500);
+  assert.deepEqual(dec.incomeBy.map(b => [b.key, b.received]), [['ถ่ายภาพ', 5000], ['ตัดต่อวิดีโอ', 3000], ['ยังไม่ระบุ', 500]]);
+
+  const year = buildCategoryReport(jobs, expenses, '2026');
+  assert.equal(year.expense, 1549);
+  assert.equal(year.income, 9500);
+  assert.equal(year.expenseBy[0].key, 'อาหาร');
+
+  assert.equal(shiftScope('2026-01', -1), '2025-12');
+  assert.equal(shiftScope('2026-12', 1), '2027-01');
+  assert.equal(shiftScope('2026', -1), '2025');
+});

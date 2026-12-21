@@ -343,6 +343,17 @@ td > .job-extras { display: flex; margin-left: auto; }
 .job-extras svg { flex: none; width: 12px; height: 12px; }
 .job-extras:hover { background: color-mix(in srgb, var(--wb-accent) 9%, transparent); }
 .job-extras:focus-visible, .job-parts-toggle:focus-visible { outline: 2px solid #E65F2B; }
+/* The computer's rows (owner, 2026-12-22: "ปุ่มมันยังไม่ค่อย professional"): quiet grey with a plus until there is an amount, then one
+   tinted pill, never wrapping under the figure. */
+.job-extras.is-pro { display: inline-flex; width: max-content; max-width: none; margin: 4px -4px -2px auto; padding: 1px 4px; gap: 4px; border-radius: 999px; font-size: 11.5px; font-weight: 500; line-height: 18px; white-space: nowrap; color: var(--wb-muted); }
+td > .job-extras.is-pro { display: flex; }
+.job-extras.is-pro:hover { color: var(--wb-accent); background: color-mix(in srgb, var(--wb-accent) 9%, transparent); }
+.job-extras.is-pro.has-amount { margin-right: 0; padding: 1px 8px; color: #B4471A; background: #FFF1E8; }
+.job-extras.is-pro.has-amount:hover { background: #FFE3D1; }
+.dark .job-extras.is-pro.has-amount { color: #FFB089; background: rgba(230, 95, 43, 0.16); }
+.dark .job-extras.is-pro.has-amount:hover { background: rgba(230, 95, 43, 0.24); }
+.job-extras.is-pro b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.wb-extrasbox > .wb-extrasbox-why { margin-top: 2px; font-size: 12.5px; line-height: 1.55; color: var(--wb-muted); }
 .ksm-jobmoney .job-extras { position: relative; display: flex; width: max-content; max-width: none; margin: 3px -4px 0 auto; font-size: 12.5px; white-space: nowrap; }
 .ksm-jobmoney .job-extras::after { content: ""; position: absolute; inset: -10px -8px; }
 .job-parts-toggle { display: inline-flex; flex: none; align-items: center; gap: 3px; padding: 1px 4px 1px 7px; border-radius: 6px; background: color-mix(in srgb, var(--wb-text) 7%, transparent); font-size: 11.5px; font-weight: 500; line-height: 1.6; color: var(--wb-text); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }

@@ -1,6 +1,7 @@
-import type { Job } from '../../../../shared/types';
+import type { Expense, Job } from '../../../../shared/types';
 import { getJobPaymentEntries, getJobPendingEntries } from '../../../../shared/installmentPayments';
 import { T } from '../../i18n/tr';
+import { categoryLabel } from '../incomeExpense/categoryLabel';
 
 // Everything the รายงาน page shows, computed from jobs only. Income means money actually received
 // (payment entries), counted in the month it arrived -- the same rule the in-depth analysis used.
@@ -147,6 +148,59 @@ export function jobsInBucket(jobs: Job[], period: ReportPeriod, dimension: 'clie
   const keyFn = dimension === 'client' ? clientKey : typeKey;
   return jobs.filter(job => keyFn(job) === key && (!start || [job.postDate || job.payDate, ...getJobPaymentEntries(job).map(e => e.date), ...getJobPendingEntries(job).map(e => e.dueDate)]
     .some(d => d && d >= start)));
+}
+
+// ---- หมวดหมู่: where the money of one month or one year went, and where it came from ----
+// Owner, 2026-12-22: "อยากให้มันสามารถรายงานรายจ่ายได้ด้วย จะจำแนกออกเป็นหมวดหมู่…สิ้นปีหรือสิ้นเดือนก็จะได้สรุปให้ผู้ใช้ทุกคนได้เห็นว่า…ใช้จ่ายไปกับ
+// หมวดหมู่ไหนบ้างเยอะมากที่สุด รายรับได้มาจากไหนเยอะมากที่สุด". Income is money received in that month or year (the payment entries,
+// the rule above), by the job's type; expenses by their category.
+
+export const UNCATEGORIZED = T("ไม่ระบุหมวด");
+
+export interface CategoryReport {
+  income: number;
+  expense: number;
+  expenseCount: number;
+  incomeBy: Bucket[];
+  expenseBy: Bucket[];
+}
+
+/** `scope` is a month ('2026-12') or a year ('2026'). Buckets are largest first. */
+export function buildCategoryReport(jobs: readonly Job[], expenses: readonly Expense[], scope: string): CategoryReport {
+  const inScope = (date: string | null | undefined) => typeof date === 'string' && date.startsWith(scope);
+  const add = (map: Map<string, Bucket>, key: string, amount: number) => {
+    const bucket = map.get(key) || { key, received: 0, count: 0 };
+    bucket.received += amount;
+    bucket.count += 1;
+    map.set(key, bucket);
+  };
+  const sorted = (map: Map<string, Bucket>) => [...map.values()].sort((a, b) => b.received - a.received || b.count - a.count || a.key.localeCompare(b.key, 'th'));
+  const income = new Map<string, Bucket>();
+  for (const job of jobs) {
+    const got = getJobPaymentEntries(job).filter(entry => inScope(entry.date)).reduce((sum, entry) => sum + entry.amount, 0);
+    if (got > 0) add(income, typeKey(job), got);
+  }
+  const spent = new Map<string, Bucket>();
+  let expenseCount = 0;
+  for (const expense of expenses) {
+    if (!inScope(expense.date) || !(expense.amount > 0)) continue;
+    add(spent, categoryLabel((expense.category || '').trim()) || UNCATEGORIZED, expense.amount);
+    expenseCount += 1;
+  }
+  const incomeBy = sorted(income), expenseBy = sorted(spent);
+  return {
+    income: incomeBy.reduce((sum, bucket) => sum + bucket.received, 0),
+    expense: expenseBy.reduce((sum, bucket) => sum + bucket.received, 0),
+    expenseCount, incomeBy, expenseBy,
+  };
+}
+
+/** A month ('2026-12') or a year ('2026') moved by `by`. */
+export function shiftScope(scope: string, by: number): string {
+  if (scope.length === 4) return String(Number(scope) + by);
+  const [year, month] = scope.split('-').map(Number);
+  const date = new Date(year, month - 1 + by, 1);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
 // ---- Credit term: when the money still owed is due ----

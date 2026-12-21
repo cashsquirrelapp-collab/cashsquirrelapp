@@ -22,6 +22,8 @@ export function ExtrasDialog({ job, jobs, phone, save, onClose }: {
         <div className={`wb-pick wb-extrasbox${phone ? ' is-touch' : ''}`} data-testid="extras-dialog">
           <h2>{tr("คิดเงินเพิ่ม")}</h2>
           <p>{item.name}{item.client ? ` · ${item.client}` : ''}</p>
+          {/* What it is, where the person lands (owner, 2026-12-22: "คิดเงินเพิ่มคืออะไร"). */}
+          <p className="wb-extrasbox-why">{tr("เงินที่เก็บลูกค้าเพิ่มจากราคางาน เช่น แก้งานเกินรอบที่ตกลง หรือชิ้นงานเพิ่ม ยอดจะรวมเข้ามูลค่างานให้เอง")}</p>
           <div className="wb-extrasbox-in">
             <JobExtras key={item.id} job={item} apply={apply} used={on => termsUsed(jobs, on)} phone={phone} start={!extrasOf(item).length} />
           </div>

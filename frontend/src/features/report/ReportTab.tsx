@@ -1,24 +1,26 @@
 import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { ArrowRight, ChevronDown, Download, Lock, X } from 'lucide-react';
-import { Job } from '../../../../shared/types';
+import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Download, Lock, X } from 'lucide-react';
+import type { Expense, Job } from '../../../../shared/types';
 import { csvCell, exportJobsToCSV, formatAxisBaht, formatCurrency, formatMonthKey, safeFormatThaiDate, toLocalDateKey } from '../../utils';
 import { Mascot } from '../../components/mascot/Mascot';
 import PageHeader from '../../components/ui/PageHeader';
 import { uiSurface } from '../../components/ui/uiStyles';
 import { IncomeExportDialog } from './IncomeExport';
-import { AGING_LABELS, UNNAMED_CLIENT, buildReport, creditAging, jobsInBucket, type AgingKey, type Bucket, type Report, type ReportPeriod } from './reportData';
+import { AGING_LABELS, UNNAMED_CLIENT, buildCategoryReport, buildReport, creditAging, jobsInBucket, shiftScope, type AgingKey, type Bucket, type Report, type ReportPeriod } from './reportData';
 
 import { tr, T } from '../../i18n/tr';
 // รายงาน: looking back. Where job income came from (clients, job types), how it moved month to
 // month, and when the money still owed falls due. Current to-dos stay on the dashboard and
 // following up on payments stays in เงินที่ยังไม่ได้รับ.
 
-export type ViewKey = 'overview' | 'clients' | 'types' | 'credit';
+export type ViewKey = 'overview' | 'categories' | 'clients' | 'types' | 'credit';
 
 interface ReportTabProps {
   jobs: Job[];
+  /** For หมวดหมู่: where the money went. */
+  expenses?: Expense[];
   onSwitchTab: (tabId: string) => void;
   /** Members get period filters, job drill-down and client mix; others see all-time figures. */
   isPro: boolean;
@@ -29,6 +31,7 @@ interface ReportTabProps {
 
 const VIEWS: { key: ViewKey; label: string }[] = [
   { key: 'overview', label: T("ภาพรวม") },
+  { key: 'categories', label: T("หมวดหมู่") },
   { key: 'clients', label: T("ลูกค้า") },
   { key: 'types', label: T("ประเภทงาน") },
   { key: 'credit', label: T("ระยะเวลารับเงิน") },
@@ -86,7 +89,7 @@ function exportReportCSV(report: Report, periodLabel: string): boolean {
   return true;
 }
 
-export default function ReportTab({ jobs, onSwitchTab, isPro, onUpgrade, initialView, triggerAlert }: ReportTabProps) {
+export default function ReportTab({ jobs, expenses = [], onSwitchTab, isPro, onUpgrade, initialView, triggerAlert }: ReportTabProps) {
   const [view, setView] = useState<ViewKey>(initialView ?? 'overview');
   const [period, setPeriod] = useState<ReportPeriod>(isPro ? '6' : 'all');
   const [exportOpen, setExportOpen] = useState(false);
@@ -144,7 +147,7 @@ export default function ReportTab({ jobs, onSwitchTab, isPro, onUpgrade, initial
             <button key={v.key} type="button" role="tab" aria-selected={view === v.key} onClick={() => setView(v.key)} className={chip(view === v.key)}>{tr(v.label)}</button>
           ))}
         </div>
-        {view !== 'credit' && (
+        {view !== 'credit' && view !== 'categories' && (
           <div className="flex w-fit items-center gap-0.5 rounded-xl border border-brand-border bg-brand-white p-0.5" role="radiogroup" aria-label={tr("ช่วงเวลา")}>
             {PERIODS.map(p => (
               <button key={p.key} type="button" role="radio" aria-checked={period === p.key} onClick={() => choosePeriod(p.key)}
@@ -157,7 +160,9 @@ export default function ReportTab({ jobs, onSwitchTab, isPro, onUpgrade, initial
         )}
       </div>
 
-      {view !== 'credit' && empty ? (
+      {view === 'categories' ? (
+        <Categories jobs={jobs} expenses={expenses} onSwitchTab={onSwitchTab} />
+      ) : view !== 'credit' && empty ? (
         <EmptyPeriod canChange={isPro && period !== 'all'} onShowAll={() => setPeriod('all')} onJobs={() => onSwitchTab('jobs')} />
       ) : view === 'overview' ? (
         <Overview report={report} />
@@ -291,7 +296,7 @@ function RankingBars({ buckets, total, onPick, meta }: { buckets: Bucket[]; tota
               </span>
             </span>
             <span className="flex items-baseline justify-end gap-2 self-end">
-              <span className="font-mono text-[13px] font-semibold text-brand-text">{formatCurrency(b.received)}</span>
+              <span className="min-w-[72px] text-right font-mono text-[13px] font-semibold text-brand-text">{formatCurrency(b.received)}</span>
               <span className="w-9 text-right text-[11px] text-brand-muted">{pct(b.received, total)}%</span>
             </span>
           </>
@@ -381,6 +386,90 @@ function Types({ report, onDrill }: { report: Report; onDrill?: (d: 'type', key:
       <div className="grid gap-3 sm:grid-cols-2">
         <Fact label={tr("ประเภทที่สร้างรายได้สูงสุด")} title={topType ? tr(topType.key) : '—'} value={topType ? formatCurrency(topType.received) : undefined} sub={topType ? tr("{0} งาน", topType.count) : undefined} />
         <Fact label={tr("ประเภทที่เฉลี่ยต่องานสูงสุด")} title={bestAvg ? tr(bestAvg.key) : '—'} value={bestAvg ? tr("{0} / งาน", formatCurrency(bestAvg.received / bestAvg.count)) : undefined} sub={bestAvg ? tr("จาก {0} งาน", bestAvg.count) : undefined} />
+      </div>
+    </>
+  );
+}
+
+// หมวดหมู่ (owner, 2026-12-22): one month or one year, every plan. How much came in and went out, then where it went (expense
+// categories) and where it came from (job types), largest first.
+const thisMonth = () => toLocalDateKey().slice(0, 7);
+/** At most TOP_N rows; the rest as one, named so it never meets the category อื่นๆ. */
+function topWithOthers(buckets: Bucket[]): Bucket[] {
+  if (buckets.length <= TOP_N) return buckets;
+  const rest = buckets.slice(TOP_N);
+  return [...buckets.slice(0, TOP_N), rest.reduce((acc, b) => ({ ...acc, received: acc.received + b.received, count: acc.count + b.count }),
+    { key: tr("อื่นๆ อีก {0} หมวด", rest.length), received: 0, count: 0 })];
+}
+
+function Categories({ jobs, expenses, onSwitchTab }: { jobs: Job[]; expenses: Expense[]; onSwitchTab: (tabId: string) => void }) {
+  const [scope, setScope] = useState(thisMonth);
+  const year = scope.length === 4;
+  const latest = year ? thisMonth().slice(0, 4) : thisMonth();
+  const data = useMemo(() => buildCategoryReport(jobs, expenses, scope), [jobs, expenses, scope]);
+  const label = year ? tr("ปี {0}", formatMonthKey(`${scope}-01`).split(' ').pop() ?? scope) : formatMonthKey(scope);
+  const left = data.income - data.expense;
+  const topSpend = data.expenseBy[0], topIncome = data.incomeBy[0];
+  const mode = (wantYear: boolean) => {
+    if (wantYear === year) return;
+    setScope(wantYear ? scope.slice(0, 4) : (scope === thisMonth().slice(0, 4) ? thisMonth() : `${scope}-12`));
+  };
+  const stepCls = 'flex h-8 w-8 items-center justify-center rounded-[10px] text-brand-muted transition-colors hover:bg-brand-faint hover:text-brand-text disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent cursor-pointer';
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex w-fit items-center gap-0.5 rounded-xl border border-brand-border bg-brand-white p-0.5" role="radiogroup" aria-label={tr("ช่วงเวลา")}>
+          {[{ yearly: false, text: tr("รายเดือน") }, { yearly: true, text: tr("รายปี") }].map(item => (
+            <button key={item.text} type="button" role="radio" aria-checked={year === item.yearly} onClick={() => mode(item.yearly)}
+              className={`flex h-8 items-center rounded-[10px] px-3 text-xs font-medium transition-colors cursor-pointer ${year === item.yearly
+                ? 'bg-[#FFF1E8] text-[#C24A16] dark:bg-orange-500/10 dark:text-orange-300' : 'text-brand-muted hover:text-brand-text'}`}>{item.text}</button>
+          ))}
+        </div>
+        <div className="flex items-center gap-1 rounded-xl border border-brand-border bg-brand-white p-0.5" data-testid="category-scope">
+          <button type="button" className={stepCls} onClick={() => setScope(shiftScope(scope, -1))} aria-label={year ? tr("ปีก่อนหน้า") : tr("เดือนก่อนหน้า")}><ChevronLeft className="h-4 w-4" /></button>
+          <span className="min-w-[124px] text-center text-[13px] font-semibold text-brand-text" aria-live="polite">{label}</span>
+          <button type="button" className={stepCls} onClick={() => setScope(shiftScope(scope, 1))} disabled={scope >= latest} aria-label={year ? tr("ปีถัดไป") : tr("เดือนถัดไป")}><ChevronRight className="h-4 w-4" /></button>
+        </div>
+      </div>
+
+      <SummaryStrip items={[
+        { label: tr("รายรับ"), value: formatCurrency(data.income) },
+        { label: tr("รายจ่าย"), value: formatCurrency(data.expense) },
+        { label: tr("คงเหลือ"), value: <span className={left < 0 ? 'text-[#C43A3A] dark:text-rose-300' : ''}>{formatCurrency(left)}</span> },
+        { label: tr("รายการรายจ่าย"), value: data.expenseCount.toLocaleString() },
+      ]} />
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Fact label={tr("ใช้จ่ายมากที่สุด")} title={topSpend ? tr(topSpend.key) : '—'} value={topSpend ? formatCurrency(topSpend.received) : undefined}
+          sub={topSpend ? tr("{0}% ของรายจ่าย", pct(topSpend.received, data.expense)) : undefined} />
+        <Fact label={tr("รายรับมากที่สุดจาก")} title={topIncome ? tr(topIncome.key) : '—'} value={topIncome ? formatCurrency(topIncome.received) : undefined}
+          sub={topIncome ? tr("{0}% ของรายรับ", pct(topIncome.received, data.income)) : undefined} />
+      </div>
+
+      <div className="grid gap-3 lg:grid-cols-2">
+        <section className={`${card} p-4 sm:p-5`} aria-label={tr("รายจ่ายตามหมวดหมู่")} data-testid="report-expense-categories">
+          <h2 className="text-[15px] font-semibold text-brand-text">{tr("รายจ่ายตามหมวดหมู่")}</h2>
+          <p className="mb-3 mt-0.5 text-xs text-brand-muted">{tr("ใช้จ่ายไปกับหมวดไหนมากที่สุด")}</p>
+          {data.expenseBy.length ? (
+            <RankingBars buckets={topWithOthers(data.expenseBy)} total={data.expense} meta={(b) => tr("{0} รายการ", b.count)} />
+          ) : (
+            <div className="flex flex-col items-center gap-2 py-6 text-center">
+              <p className="text-[13px] text-brand-muted">{tr("ยังไม่มีรายจ่ายใน {0}", label)}</p>
+              <button type="button" onClick={() => onSwitchTab('incomeExpense')} className="inline-flex items-center gap-1 text-xs font-medium text-[#C24A16] hover:underline cursor-pointer dark:text-orange-300">
+                {tr("บันทึกรายจ่าย")}{' '}<ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+        </section>
+        <section className={`${card} p-4 sm:p-5`} aria-label={tr("รายรับตามประเภทงาน")} data-testid="report-income-types">
+          <h2 className="text-[15px] font-semibold text-brand-text">{tr("รายรับตามประเภทงาน")}</h2>
+          <p className="mb-3 mt-0.5 text-xs text-brand-muted">{tr("รายรับมาจากงานแบบไหนมากที่สุด")}</p>
+          {data.incomeBy.length ? (
+            <RankingBars buckets={topWithOthers(data.incomeBy)} total={data.income} meta={(b) => tr("{0} งาน", b.count)} />
+          ) : (
+            <p className="py-6 text-center text-[13px] text-brand-muted">{tr("ยังไม่มีเงินเข้าใน {0}", label)}</p>
+          )}
+        </section>
       </div>
     </>
   );
