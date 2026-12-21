@@ -36,3 +36,35 @@ test('several saved jobs: one card, each job short like an expense (value · cli
   for (const word of ['บันทึกแล้ว 3 รายการ', '1. ตัดต่อวิดีโอ', '฿700 · ไม่มีชื่อลูกค้า', 'รับเงิน 23 ธ.ค. 2569', '฿5,000 · ร้านตัวอย่าง', 'รับเงินแล้ว 21 ธ.ค. 2569']) assert.ok(words.includes(word), word);
   assert.ok(!words.includes('วันรับเงิน'), 'no label rows in the short list');
 });
+
+// Owner, 2026-12-22: "รวมตั๋วเตือนส่งงานเข้าการ์ดงานเลย". A new job's delivery reminder is a line of its card with แก้ไขเวลาเตือน
+// (the ticket's picker); no ticket under it. Appointments and changed reminders keep their ticket.
+test('a new job\'s delivery reminder is inside its card, with แก้ไขเวลา; no ticket of its own', async () => {
+  const { lineAssistantAnswer } = await import('../backend/src/ai/lineBridge');
+  const remind = (card: any, id: string, at: string) => ({ ...card, status: 'applied', id: `p_${id}`,
+    saved: { ...card.saved, ref: `job_id=${id}` }, appointment: { id, jobId: id, title: card.saved.name, date: at, start: '09:00', remindAt: at, remindTime: '09:00', about: 'ส่งงาน' } });
+  const answerWith = async (cards: any[]) => (await lineAssistantAnswer({ user_id: 'u1' } as any, 'ตัดต่อวิดีโอ 700 บาท เข้าวันที่ 23', [], {
+    env: { AI_ENABLED: 'true', AI_ADMINS_ONLY: 'false', GEMINI_API_KEY: 'test-gemini' }, db: {} as never,
+    plan: async () => ({ plan: 'pro' as const, email: null }), rateLimit: async () => undefined, consented: async () => true,
+    run: (async () => ({ text: 'บันทึกงานให้แล้วครับ', cards, route: 'action', tokens: 20, tokensLeft: 900, trialLeft: null })) as never,
+    keepForApp: async () => 'Abcdefghijklmnopqrstuv', saveGroup: async () => undefined,
+  }))!;
+
+  const one = await answerWith([remind(edit, 'job-edit', '2026-12-23')]);
+  const flex = one.messages.filter(message => message.type === 'flex');
+  assert.equal(flex.length, 1, 'one card: the job, with its reminder');
+  const all = JSON.stringify(flex[0]);
+  assert.match(all, /เพิ่มงานแล้ว/);
+  assert.match(all, /"text":"เตือนส่งงาน".*"text":"พ\. 23 ธ\.ค\. 09:00 น\."/);
+  assert.match(all, /"type":"datetimepicker","label":"แก้ไขเวลาเตือน","data":"jrem:time:job-edit"/);
+  assert.doesNotMatch(all, /"size":"xl"/, 'no ticket stub');
+  assert.match((flex[0] as any).altText, /เตือนส่งงาน พ\. 23 ธ\.ค\. 09:00 น\./);
+
+  const two = await answerWith([remind(edit, 'job-edit', '2026-12-23'), remind(photo, 'job-photo', '2026-12-26')]);
+  const cards = two.messages.filter(message => message.type === 'flex');
+  assert.equal(cards.length, 1, 'several jobs: still one card');
+  const list = JSON.stringify(cards[0]);
+  assert.match(list, /เตือนส่งงาน พ\. 23 ธ\.ค\. 09:00 น\..*jrem:time:job-edit/);
+  assert.match(list, /เตือนส่งงาน ส\. 26 ธ\.ค\. 09:00 น\..*jrem:time:job-photo/);
+  assert.doesNotMatch(list, /ตั้งเตือนแล้ว 2 รายการ/);
+});

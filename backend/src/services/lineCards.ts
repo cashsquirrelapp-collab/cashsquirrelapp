@@ -180,10 +180,14 @@ export function lineProgressBar(percent: number, margin = 'sm'): Record<string, 
 }
 export function lineDoneCard(opts: {
   kind: DoneKind; status: string; altText: string;
-  rows: { name: string; lines?: (string | null | undefined | false)[]; bad?: boolean }[];
+  rows: { name: string; lines?: (string | null | undefined | false)[]; bad?: boolean;
+    /** A last line with a tap at its right (a saved job's reminder with แก้ไขเวลา, owner 2026-12-22). */
+    tail?: { text: string; link: { label: string; action: Record<string, unknown> } } }[];
   /** Figures under the records ("คงเหลือเดือนนี้"). */ extra?: { label: string; value: string; color?: string }[];
   /** Label-value lines right under the records: a saved job's client, value and pay day (owner, 2026-12-21). */
   facts?: { label: string; value: string; bold?: boolean; muted?: boolean }[];
+  /** A LINE action of its own above the links: a saved job's แก้ไขเวลาเตือน (LINE's date-and-time picker). */
+  picker?: Record<string, unknown>;
   more?: string; note?: string; footer?: { label: string; uri: string };
   /** A second button above the footer (a saved expense's ดูใบรับรองแทนใบเสร็จ). */
   action?: { label: string; uri: string };
@@ -191,7 +195,8 @@ export function lineDoneCard(opts: {
   progress?: number;
 }): LineMessage {
   const color = DONE_COLOR[opts.kind];
-  const buttons = [opts.action, opts.footer].filter((item): item is { label: string; uri: string } => Boolean(item));
+  const buttons = [...(opts.picker ? [opts.picker] : []), ...[opts.action, opts.footer]
+    .filter((item): item is { label: string; uri: string } => Boolean(item)).map(item => ({ type: 'uri', ...item }))];
   const mark = opts.kind === 'cancelled' ? '✕' : '✓';
   const rows = opts.rows.flatMap((row, at) => [
     ...(at > 0 ? [{ type: 'separator', color: C.border, margin: 'md' }] : []),
@@ -199,6 +204,10 @@ export function lineDoneCard(opts: {
       { type: 'text', text: excerpt(row.name, 160), size: 'sm', weight: 'bold', color: C.text, wrap: true },
       ...(row.lines ?? []).filter((line): line is string => typeof line === 'string' && line.length > 0)
         .map(line => ({ type: 'text', text: excerpt(line, 200), size: 'xs', color: row.bad ? C.negative : C.muted, wrap: true })),
+      ...(row.tail ? [{ type: 'box', layout: 'horizontal', spacing: 'md', contents: [
+        { type: 'text', text: excerpt(row.tail.text, 120), size: 'xs', color: C.muted, flex: 1, wrap: true },
+        { type: 'text', text: row.tail.link.label, size: 'xs', weight: 'bold', color: C.accent, flex: 0, action: row.tail.link.action },
+      ] }] : []),
     ] },
   ]);
   return { type: 'flex', altText: opts.altText.slice(0, 400), contents: {
@@ -219,7 +228,7 @@ export function lineDoneCard(opts: {
         ...(opts.extra?.length ? [{ type: 'separator', color: C.border, margin: 'lg' },
           ...opts.extra.map(item => lineValueRow(item.label, item.value, { bold: true, color: item.color }))] : []),
         ...(opts.note ? [{ type: 'text', text: opts.note, size: 'xs', color: C.muted, margin: 'md', wrap: true }] : []),
-        ...buttons.map((button, at) => ({ type: 'button', style: 'link', height: 'sm', color: C.accent, margin: at ? 'none' : 'sm', action: { type: 'uri', ...button } })),
+        ...buttons.map((action, at) => ({ type: 'button', style: 'link', height: 'sm', color: C.accent, margin: at ? 'none' : 'sm', action })),
       ] },
     ] },
     styles: { body: { backgroundColor: C.white } },

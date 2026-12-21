@@ -47,9 +47,9 @@ function rowNotes(info: AppointmentCardInfo): { text: string; color: string }[] 
 }
 
 /** แก้ไขเวลา: LINE's picker, opening at the reminder's own day and time. */
-function timePicker(info: AppointmentCardInfo) {
+export function timePicker(info: AppointmentCardInfo, label = 'แก้ไขเวลา') {
   const initial = `${info.jobId ? (info.remindAt || info.date) : info.date}T${(info.jobId ? info.remindTime : info.start) || UNTIMED_START}`;
-  return { type: 'datetimepicker', label: 'แก้ไขเวลา', data: info.jobId ? `jrem:time:${info.jobId}` : `apt:time:${info.id}`, mode: 'datetime', initial };
+  return { type: 'datetimepicker', label, data: info.jobId ? `jrem:time:${info.jobId}` : `apt:time:${info.id}`, mode: 'datetime', initial };
 }
 
 /** A tap as words: the main one in brick red and bold, the other quiet. */

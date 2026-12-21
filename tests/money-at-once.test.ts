@@ -86,7 +86,8 @@ test('LINE: a new job is saved at once, paid or not; the app keeps the card for 
   assert.match(moneySavedText(2, 0, 2), /บันทึกให้แล้ว 2 รายการครับ ตั้งเตือนวันส่งงานใน LINE ให้แล้ว 2 งาน/);
 });
 
-test('LINE: a job saved at once shows เพิ่มงานแล้ว with where it stands, then its reminder capsule with แก้ไขเวลา', async () => {
+// Owner, 2026-12-22: "รวมตั๋วเตือนส่งงานเข้าการ์ดงานเลย": the reminder is a line of the job's card, its แก้ไขเวลาเตือน the ticket's picker.
+test('LINE: a job saved at once shows เพิ่มงานแล้ว with where it stands and its reminder with แก้ไขเวลา, in one card', async () => {
   const { lineAssistantAnswer } = await import('../backend/src/ai/lineBridge');
   const job = { kind: 'confirm', id: 'p_00000003-0000-4000-8000-000000000000', title: 'เพิ่มงานใหม่ 1 งาน',
     changes: [{ label: 'งาน', value: 'ตัดต่อคลิป' }, { label: 'ลูกค้า', value: 'ไม่ระบุ' }, { label: 'มูลค่า', value: '฿2,000' }, { label: 'สถานะงาน', value: 'กำลังทำ · จะส่ง 18 ธ.ค. 2569' },
@@ -96,10 +97,11 @@ test('LINE: a job saved at once shows เพิ่มงานแล้ว with 
   const answer = (await lineAssistantAnswer({ user_id: 'u1' } as UserRow, 'ตัดต่อคลิป 2,000 ส่งศุกร์', [],
     deps([job], 'บันทึกงานและตั้งเตือนวันส่งงานใน LINE ให้แล้วครับ ถ้าต้องแก้ไข กดที่การ์ดได้เลย')))!;
   const all = JSON.stringify(answer.messages);
-  assert.equal(answer.messages.length, 3, 'the words, the done slip, the capsule');
+  assert.equal(answer.messages.length, 2, 'the words, the job card with its reminder');
   assert.match(JSON.stringify(answer.messages[1]), /เพิ่มงานแล้ว/);
   assert.match(JSON.stringify(answer.messages[1]), /กำลังทำ · จะส่ง 18 ธ.ค. 2569/);
-  assert.match(JSON.stringify(answer.messages[2]), /แก้ไขเวลา/);
+  assert.match(JSON.stringify(answer.messages[1]), /"text":"เตือนส่งงาน".*"text":"ศ\. 18 ธ\.ค\. 09:00 น\."/);
+  assert.match(JSON.stringify(answer.messages[1]), /"label":"แก้ไขเวลาเตือน","data":"jrem:time:j-1"/);
   assert.ok(!all.includes('ai:confirm:'), 'nothing to confirm');
   assert.equal(answer.proposalIds, undefined);
 });

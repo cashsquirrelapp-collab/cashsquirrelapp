@@ -35,7 +35,7 @@ import { createToolbox } from './tools.js';
 import { proposalBaseVersion } from './proposals.js';
 import { asksForTable, lineSheetCard } from '../services/lineSheetCard.js';
 import { loadGoogle } from '../repositories/google.js';
-import { appointmentSetMessage } from './lineAppointmentCard.js';
+import { appointmentSetMessage, shortDay, timePicker } from './lineAppointmentCard.js';
 import { boardMessages } from './lineBoardCard.js';
 
 // LINE talks to the same เลขากระรอก as the app: the same Gemini, rules, tools and Krarok Tokens (one pool per
@@ -178,9 +178,9 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
       const reminders = savedNow.filter(card => card.appointment && (card.saved?.kind === 'appointment' || card.saved?.kind === 'reminder'));
       const boards = savedNow.filter(card => card.board && card.saved?.kind === 'board');
       const money = savedNow.filter(card => !reminders.includes(card) && !boards.includes(card));
-      // A new job saved at once with its delivery-day reminder (owner, 2026-12-17): เพิ่มงานแล้ว, then the same capsule.
-      const jobReminders = money.filter(card => card.saved?.kind === 'add_job' && card.appointment?.jobId).map(card => card.appointment!);
-      const capsules = [...reminders.map(card => card.appointment!), ...jobReminders];
+      // A new job's delivery-day reminder is drawn inside the job's own card, with แก้ไขเวลา (owner, 2026-12-22: "รวมตั๋ว
+      // เตือนส่งงานเข้าการ์ดงานเลย"); the tickets are for appointments and changed reminders only.
+      const capsules = reminders.map(card => card.appointment!);
       const done = [...(money.length ? [savedMoneyMessage(money)] : []), ...(capsules.length ? [appointmentSetMessage(capsules)] : []),
         ...boardMessages(boards.map(card => card.board!))];
       const lead = messages[0]?.type === 'text' ? 1 : 0;
@@ -389,10 +389,13 @@ export function savedListMessage(saved: ConfirmCard[]): LineMessage {
       const name = card.saved?.name || row(card, 'งาน', 'ชื่องาน', 'รายการ', 'ชื่อรายการ') || card.title;
       // A job in the list (owner, 2026-12-21: "ถ้า…บันทึกงานเยอะๆหลายๆงานก็เอาเป็นข้อมูลย่อๆก็ได้เหมือนรายจ่าย"): value · client,
       // then when the money comes, as short as an expense's amount · category and date.
-      if (card.saved?.kind === 'add_job') return { name: `${at + 1}. ${name}`, lines: [
-        [row(card, ...MONEY_WORDS), allIncome ? null : 'รายรับ', clientOf(card) ?? NO_CLIENT].filter(Boolean).join(' · '),
-        jobPaymentLine(card),
-      ] };
+      if (card.saved?.kind === 'add_job') {
+        const reminder = jobReminderOf(card);
+        return { name: `${at + 1}. ${name}`, lines: [
+          [row(card, ...MONEY_WORDS), allIncome ? null : 'รายรับ', clientOf(card) ?? NO_CLIENT].filter(Boolean).join(' · '),
+          jobPaymentLine(card),
+        ], ...(reminder ? { tail: { text: `${reminderLabel(card)} ${reminderWhen(reminder)}`, link: { label: 'แก้ไขเวลา', action: timePicker(reminder) } } } : {}) };
+      }
       return { name: `${at + 1}. ${name}`, lines: [
         [row(card, ...MONEY_WORDS), expense ? row(card, 'หมวดหมู่', 'หมวด') : (allIncome ? null : 'รายรับ')].filter(Boolean).join(' · '),
         row(card, 'วันที่', 'วันที่รับเงิน', 'วันที่จ่าย'),
@@ -444,6 +447,16 @@ function jobPayment(card: ConfirmCard): { label: string; value: string } | null 
   if (paid && paid !== 'ยังไม่จ่าย') return { label: 'การชำระ', value: paid };
   return { label: 'วันรับเงิน', value: dueOf(card) ?? 'ยังไม่กำหนด' };
 }
+// The job's reminder inside its card (owner, 2026-12-22: "รวมตั๋วเตือนส่งงานเข้าการ์ดงานเลย"): when it comes, and แก้ไขเวลา, the
+// picker the ticket had; no ticket of its own under the card.
+const jobReminderOf = (card: ConfirmCard) => (card.appointment?.jobId && card.appointment.remindAt && card.appointment.remindTime ? card.appointment : null);
+const reminderLabel = (card: ConfirmCard) => `เตือน${card.appointment?.about || 'ส่งงาน'}`;
+const reminderWhen = (info: NonNullable<ReturnType<typeof jobReminderOf>>) => `${shortDay(info.remindAt!)} ${info.remindTime} น.`;
+/** "ไม่ได้ตั้ง (โควต้าเตือนเดือนนี้ครบแล้ว)": the card's own words when the reminder could not be set. */
+const reminderRefused = (card: ConfirmCard) => {
+  const value = fieldOf(card, 'เตือนส่งงานใน LINE');
+  return value && /^ไม่ได้ตั้ง/.test(value) ? value : null;
+};
 /** The short line of a job in a list card ("รับเงิน 23 ธ.ค. 2569"), like an expense's date. */
 function jobPaymentLine(card: ConfirmCard): string | null {
   const pay = jobPayment(card);
@@ -461,6 +474,8 @@ function savedJobMessage(card: ConfirmCard): LineMessage {
   const net = fieldOf(card, 'รับจริง');
   const status = other ? undefined : fieldOf(card, 'สถานะงาน');
   const title = DONE[card.saved!.kind]?.title ?? 'บันทึกแล้ว';
+  const reminder = jobReminderOf(card);
+  const refused = reminder ? null : reminderRefused(card);
   const facts = [
     other ? { label: 'ได้จาก', value: client ?? 'ไม่ระบุ', muted: !client } : { label: 'ลูกค้า', value: client ?? NO_CLIENT, muted: !client },
     ...(type ? [{ label: 'ประเภทงาน', value: type }] : []),
@@ -470,12 +485,17 @@ function savedJobMessage(card: ConfirmCard): LineMessage {
     ...(pay ? [pay] : []),
     ...card.changes.filter(item => /^งวด/.test(item.label) && item.value).slice(0, 6).map(item => ({ label: item.label, value: item.value })),
     ...(status ? [{ label: 'สถานะงาน', value: status }] : []),
+    ...(reminder ? [{ label: reminderLabel(card), value: reminderWhen(reminder), bold: true }]
+      : refused ? [{ label: reminderLabel(card), value: refused, muted: true }] : []),
   ];
   return lineDoneCard({
     kind: 'income', status: title,
-    altText: [`${title}: ${name}`, client ?? NO_CLIENT, fieldOf(card, ...MONEY_WORDS), jobPaymentLine(card)].filter(Boolean).join(' · '),
+    altText: [`${title}: ${name}`, client ?? NO_CLIENT, fieldOf(card, ...MONEY_WORDS), jobPaymentLine(card),
+      reminder ? `${reminderLabel(card)} ${reminderWhen(reminder)}` : null].filter(Boolean).join(' · '),
     rows: [{ name }], facts,
-    footer: lineAppLink(card.path || '/jobs', 'แก้ไข'),
+    // Beside แก้ไขเวลาเตือน, the job's own link says what it edits.
+    ...(reminder ? { picker: timePicker(reminder, 'แก้ไขเวลาเตือน') } : {}),
+    footer: lineAppLink(card.path || '/jobs', reminder ? 'แก้ไขงาน' : 'แก้ไข'),
   });
 }
 
