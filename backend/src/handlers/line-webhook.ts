@@ -506,19 +506,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const assistantReply = await withAfterReply(later, () => handleAssistantMessage(lineUserId, messageText, event.webhookEventId, undefined, linkedContext));
         if (assistantReply !== null) {
           // The first record ever (typed, a slip, a confirmed card): the start-steps card once, with step 3 ticked.
-          const firstSteps = assistantReply.length > 0 && assistantReply.length < 5 && assistantReply.some(message => message.type === 'flex')
-            ? await (await import('../services/lineStartSteps.js')).startStepsAfterFirst(lineUserId) : null;
-          if (firstSteps) assistantReply.push(firstSteps);
+          const firstStepsRead = assistantReply.length > 0 && assistantReply.length < 5 && assistantReply.some(message => message.type === 'flex')
+            ? import('../services/lineStartSteps.js').then(module => module.startStepsAfterFirst(lineUserId)).catch(() => null) : null;
           // The welcome question also follows the first record, beside the start-steps card, and money saved at once
           // (2026-12-12), which has no confirm tap (owner, 2026-12-15: almost nobody had been asked their kind of work,
           // because the question waited for a tap that saves no longer need). There it is the question alone, and only
-          // while the message has calls to spare.
-          if (assistantReply.length < 5) {
+          // while the message has calls to spare. Its reads go beside the start-steps card's instead of after them (owner,
+          // 2026-12-22: "บันทึกงานมันแอบจะช้าในไลน์"); it is kept as asked only once there is room for it in the reply.
+          const nudgeRead = assistantReply.length < 5 ? (async () => {
             const ready = nudges ? await nudges : null;
             const module = ready?.module ?? await import('../services/lineNudges.js').catch(() => null);
-            const nudge = ready && ready.module.savedByCommand(messageText, assistantReply) ? await ready.finish()
-              : !nudges && module?.savedAtOnce(assistantReply) && module.roomForQuestion()
-                ? await (await module.prepareNudge(lineUserId, undefined, { questionsOnly: true }))() : null;
+            if (ready && ready.module.savedByCommand(messageText, assistantReply)) return ready.finish;
+            return !nudges && module?.savedAtOnce(assistantReply) && module.roomForQuestion()
+              ? await module.prepareNudge(lineUserId, undefined, { questionsOnly: true }) : null;
+          })().catch(() => null) : null;
+          const [firstSteps, finishNudge] = await Promise.all([firstStepsRead, nudgeRead]);
+          if (firstSteps) assistantReply.push(firstSteps);
+          if (finishNudge && assistantReply.length < 5) {
+            const nudge = await finishNudge().catch(() => null);
             if (nudge) assistantReply.push(nudge);
           }
           // An empty answer is a linked message that needs no reply (an unrecognised message).

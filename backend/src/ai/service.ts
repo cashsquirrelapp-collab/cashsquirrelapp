@@ -49,6 +49,7 @@ import { isTalkMode, learnTalk, readLearned, talkInstruction, talkModeRequest, t
 import { choiceGroupOf, isChoiceCard } from './choices.js';
 import { activeSlipIncome, answerSlipIncome, askIncomeText, SLIP_INCOME_KEY, type PendingSlipIncome } from './slipIncomeAnswer.js';
 import { MEMORY_LIMIT, overLimit, replacedMemory, selectMemories, type MemoryKind, type MemoryRow } from './memory.js';
+import { afterReply } from '../services/afterReply.js';
 
 // What one เลขากระรอก request does around the model: who may use it, how many Krarok Tokens are left, charging the
 // real cost after the answer, and applying a proposal when the user presses confirm. The database sits behind
@@ -394,6 +395,15 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   if (plan === 'none') throw new HttpError(403, NO_ACCESS, 'ai_pro_only');
   const limits = allowance(value, config, deps.now);
   const requestId = randomUUID();
+  // What the model's turn reads besides the account, started together with the reservation instead of one after another
+  // (owner, 2026-12-22: "บันทึกงานมันแอบจะช้าในไลน์"). A typed message only: a picture's short read needs none of them.
+  const typed = turnFiles(input).length === 0;
+  const tier = dailyTier(value);
+  const usedTodayRead = tier && db.aiTurnsSince ? db.aiTurnsSince(userId, bangkokDayStart(deps.now ?? new Date()).toISOString()).catch(() => 0) : Promise.resolve(0);
+  const smartForLightRead = typed && db.smartForLight ? db.smartForLight().catch(() => false) : null;
+  const deepCapEarly = AI_BRAIN[brainTierOf(value)].deepPerMonth;
+  const deepUsedRead = typed && deepCapEarly && db.deepTurnsSince
+    ? db.deepTurnsSince(userId, bangkokMonthStart(deps.now ?? new Date()).toISOString()).catch(() => 0) : null;
   let reserved = await db.reserve({ userId, cycle: limits.cycle, requestId, tokens: limits.requestLimit !== null ? 0 : RESERVE_TOKENS,
     tokenLimit: limits.tokenLimit, requestLimit: limits.requestLimit, dailyCapUsd: config.dailyCostCapUsd });
   // Past the hidden AI allowance (owner, 2026-12-03: "ต้องให้เขาใช้เหมือนเดิม เพราะว่าเราต้องบันทึกบิลในเลขากระรอก"): recording by rules,
@@ -405,8 +415,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     reserved = await db.reserve({ userId, cycle: limits.cycle, requestId, tokens: 0, tokenLimit: null, requestLimit: null, dailyCapUsd: config.dailyCostCapUsd });
   }
   // The monthly allowance no longer stops the model (2026-12-03): it only stays the usage record. The day's fair use does.
-  const tier = dailyTier(value);
-  const usedToday = tier && db.aiTurnsSince ? await db.aiTurnsSince(userId, bangkokDayStart(deps.now ?? new Date()).toISOString()).catch(() => 0) : 0;
+  const usedToday = await usedTodayRead;
   const dailyOver = Boolean(tier && usedToday >= DAILY_AI_TURNS[tier]);
   if (!reserved.ok) refuse(reserved.reason, limits.resetsAt, plan === 'trial' && !asPlan(value).granted, plan === 'lapsed', Boolean(asPlan(value).signup));
   // Hard stop before the start (cost brief, phase 4/7): a request that could take the app past its daily cap is refused
@@ -437,6 +446,9 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   let chosenTalk: string | undefined;
   let talkAsked: TalkMode | null = null;
   const started = Date.now();
+  // When the model's turn began and how long it took, for the LINE timing line below (numbers only, never words).
+  let modelAt = 0;
+  let modelMs = 0;
   // The kind each card of this answer was prepared as, so what is being recorded is saved at once when the user says so.
   const preparedKinds = new Map<string, Proposal['kind']>();
   // ...and its record, to tell money (saved at once, autoSave.ts) from the rest.
@@ -752,11 +764,12 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     } else {
     const tokensLeft = limits.tokenLimit === null ? undefined : Math.max(0, limits.tokenLimit - reserved.usedTokens + RESERVE_TOKENS);
     // Off unless the owner pressed the button; a read error counts as off.
-    const smartForLight = (await db.smartForLight?.().catch(() => false)) === true;
+    const smartForLight = (await (smartForLightRead ?? db.smartForLight?.().catch(() => false))) === true;
     const brainTier = brainTierOf(value);
     const deepCap = AI_BRAIN[brainTier].deepPerMonth;
     const deepLeft = deepCap === null ? null : deepCap === 0 ? 0
-      : Math.max(0, deepCap - (await db.deepTurnsSince?.(userId, bangkokMonthStart(deps.now ?? new Date()).toISOString()).catch(() => 0) ?? 0));
+      : Math.max(0, deepCap - (await (deepUsedRead ?? db.deepTurnsSince?.(userId, bangkokMonthStart(deps.now ?? new Date()).toISOString()).catch(() => 0)) ?? 0));
+    modelAt = Date.now();
     reply = await runAssistant({
       brain: { tier: brainTier, deepLeft },
       user, plan, ...(asPlan(value).tier ? { planTier: asPlan(value).tier } : {}), text: input.text, history, pageName: input.pageName, channel: input.channel, attachments: turnFiles(input),
@@ -776,6 +789,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
       reminderTier: db.reminderTier ? () => db.reminderTier!(userId) : undefined,
       // The payment QR เลขา sends itself in LINE (owner, 2026-12-15); the app's chat has none.
       paymentQr: input.channel === 'line' ? deps.paymentQr ?? (async (amount, note) => (await import('../services/lineQr.js')).paymentQrFor(userId, amount, note)) : undefined });
+    modelMs = Date.now() - modelAt;
     if (carried && reply.routing) reply.routing = { ...reply.routing, continued_from: carried.from };
     // The first slip check (slipCheck.ts) on what เลขา prepared from the one picture: its warnings on each card, and said.
     if (slipWarningsOne.length && reply.cards.some(card => card.kind === 'confirm')) {
@@ -819,7 +833,9 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   // One more message learned from (shared/talkStyle.ts): counted by rules, nothing paid; a failure never costs the answer.
   if (talkBefore && input.text.trim()) {
     const after = learnTalk(talkBefore, input.text);
-    if (after.n !== talkBefore.n) await db.saveTalk?.(userId, { talkLearned: after }).catch(() => console.warn('ai: talk style not learned'));
+    const keepTalk = async () => { await db.saveTalk?.(userId, { talkLearned: after }).catch(() => console.warn('ai: talk style not learned')); };
+    // In LINE after the reply has gone out (services/afterReply.ts); the answer never waits for it.
+    if (after.n !== talkBefore.n && !afterReply(keepTalk)) await keepTalk();
   }
 
   // "บันทึกให้หน่อย" (owner, 2026-10-28): the new jobs, money received and expenses this answer prepared are saved now,
@@ -853,7 +869,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
       for (const card of sure) { const one = done.get(card.id); if (one) applied(card, one); }
     } else {
       for (const card of sure) {
-        try { applied(card, await confirmProposal(db, userId, card.id, { channel })); }
+        try { applied(card, await confirmProposal(db, userId, card.id, { channel, sheetAfterReply: channel === 'line' })); }
         catch { console.error('ai: money was not saved at once, its card stays'); }
       }
     }
@@ -982,7 +998,12 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   if (used.length) bookkeeping.push(db.touchMemories?.(userId, used)?.catch(() => undefined) ?? Promise.resolve());
   // What the feature knowledge missed, for the owner's weekly report (package D); never charged, never blocks.
   if (reply.signals?.length) bookkeeping.push(db.saveSignals?.(userId, reply.signals, input.channel === 'line' ? 'line' : 'app', reply.promptVersion)?.catch(() => undefined) ?? Promise.resolve());
-  await Promise.all(bookkeeping);
+  // In LINE the bookkeeping finishes after the reply has gone out (services/afterReply.ts); elsewhere it is waited for here.
+  const kept = Promise.all(bookkeeping);
+  if (!afterReply(() => kept)) await kept;
+  // Where a LINE answer's time went (owner, 2026-12-22: "บันทึกงานมันแอบจะช้าในไลน์"), numbers and model names only.
+  if (channel === 'line') console.info('ai: timing', { ms: Date.now() - started, beforeModelMs: modelAt ? modelAt - started : null, modelMs: modelAt ? modelMs : null,
+    afterModelMs: modelAt ? Date.now() - modelAt - modelMs : null, route: reply.route, handedOff: reply.handedOff, models: reply.calls.map(call => call.model).slice(0, 6) });
   return {
     text: reply.text, cards: reply.cards, route: reply.route, tokens: charged, ...(reply.memo ? { memo: reply.memo } : {}), ...(reply.slipAsk ? { slipAsk: reply.slipAsk } : {}), ...(notMoney ? { notMoney: true as const } : {}),
     ...(reply.certs?.length ? { certs: reply.certs } : certHint.length ? { certs: certHint } : {}),
@@ -1130,7 +1151,7 @@ async function rebasedAppointmentChanges(db: AssistantDb, userId: string, propos
 
 /** `sheet: false`: the sheet row is not written here; the result hands back what to write (`sheetLater`), so many pasted
  *  records go into the sheet in one go afterwards (entrySave.ts) instead of one slow write each. */
-export async function confirmProposal(db: AssistantDb, userId: string, proposalId: string, options: { channel?: 'app' | 'line'; sheet?: boolean } = {}): Promise<ConfirmResult> {
+export async function confirmProposal(db: AssistantDb, userId: string, proposalId: string, options: { channel?: 'app' | 'line'; sheet?: boolean; sheetAfterReply?: boolean } = {}): Promise<ConfirmResult> {
   const proposal = await db.claimProposal(userId, proposalId);
   if (!proposal) throw new HttpError(409, 'รายการนี้ยืนยันไปแล้วหรือหมดเวลา กรุณาขอให้เลขาเตรียมใหม่', 'ai_proposal_gone');
   if (proposal.userId !== userId) throw new HttpError(403, 'ข้อมูลบัญชีไม่ตรงกับผู้ใช้งาน', 'ai_account_mismatch');
@@ -1182,8 +1203,15 @@ export async function confirmProposal(db: AssistantDb, userId: string, proposalI
   // The customer's sheet too (owner, 2026-11-12: "ลงชีต + ในแอปด้วย"): saved in the app already, so the sheet never costs it.
   const rowKind = proposal.kind === 'add_job' ? 'job' as const : proposal.kind === 'add_expense' ? 'expense' as const : null;
   const later = options.sheet === false && rowKind && proposal.record ? { sheetLater: { kind: rowKind, record: proposal.record } } : {};
-  const sheet = rowKind && proposal.record && db.writeSheet && options.sheet !== false ? await db.writeSheet(userId, proposalId, rowKind, proposal.record).catch(() => null) : null;
-  if (sheet?.status === 'written' && rowKind && db.linkSheetRow) await db.linkSheetRow(userId, rowKind, proposal.jobId, sheet).catch(() => 0);
+  const writeRow = async () => {
+    const written = await db.writeSheet!(userId, proposalId, rowKind!, proposal.record!).catch(() => null);
+    if (written?.status === 'written' && db.linkSheetRow) await db.linkSheetRow(userId, rowKind!, proposal.jobId, written).catch(() => 0);
+    return written;
+  };
+  // `sheetAfterReply` (money saved at once in LINE, whose answer never shows the row): the row is written once LINE's reply
+  // has gone out (services/afterReply.ts), so the answer does not wait for Google (owner, 2026-12-22: "บันทึกงานมันแอบจะช้าในไลน์").
+  const sheetDue = Boolean(rowKind && proposal.record && db.writeSheet && options.sheet !== false);
+  const sheet = sheetDue && !(options.sheetAfterReply && afterReply(writeRow)) ? await writeRow() : null;
   if (sheetRow && db.deleteSheetRows) await db.deleteSheetRows(userId, [sheetRow]).catch(() => null);
   if (proposal.kind === 'delete_expense' && db.dropExpenseSlips) await db.dropExpenseSlips(userId, proposal.jobId).catch(() => 0);
   // A category or job type of เลขา's own on the card (owner, 2026-12-10: "มึงสามารถสร้างหมวดหมู่ขึ้นมาได้เอง"): the account keeps it.

@@ -2068,8 +2068,10 @@ async function handleAssistantMessageInner(
           try { await (dependencies.clearDocument ?? clearDocumentDraft)(user); }
           catch { console.error('line-document: the draft taken over by เลขา was not cleared'); }
         }
-        try { await saveChatHistory(user, question, answered.text.slice(0, 1000)); }
-        catch { console.error('line-assistant: chat history not saved'); }
+        // The exchange joins เลขา's memory right after the reply has gone out, first of what waits for it, so the answer is
+        // not slower and the next message still reads it (owner, 2026-12-22: "บันทึกงานมันแอบจะช้าในไลน์").
+        const keepHistory = () => saveChatHistory(user, question, answered.text.slice(0, 1000)).catch(() => console.error('line-assistant: chat history not saved'));
+        if (!afterReply(keepHistory, { first: true })) await keepHistory();
         return answered.messages;
       }
     } catch (error) {

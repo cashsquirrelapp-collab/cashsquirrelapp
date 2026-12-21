@@ -13,11 +13,13 @@ export function withAfterReply<T>(tasks: Task[], work: () => Promise<T>): Promis
   return queue.run(tasks, work);
 }
 
-/** Queues a task for after the reply. False when no reply is being prepared (the caller then does nothing extra). */
-export function afterReply(task: Task): boolean {
+/** Queues a task for after the reply. False when no reply is being prepared (the caller then does nothing extra). `first`:
+ *  ahead of what is queued already (the chat's history, which the next message reads, before a sheet's row). */
+export function afterReply(task: Task, options: { first?: boolean } = {}): boolean {
   const tasks = queue.getStore();
   if (!tasks) return false;
-  tasks.push(task);
+  if (options.first) tasks.unshift(task);
+  else tasks.push(task);
   return true;
 }
 

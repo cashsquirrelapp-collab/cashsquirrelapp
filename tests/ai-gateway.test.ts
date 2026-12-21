@@ -297,9 +297,9 @@ test('gateway: the chat model hands a change to the action model, which returns 
   const sent: Sent[] = [];
   const stores = memoryStores();
   const user = fixture();
-  // Routing V2 sends a clear change ("ช่วยจดงาน… 4,000 บาท") straight to the action tools; a statement like this one
-  // starts as conversation and is handed over.
-  const reply = await runAssistant({ user, plan: 'pro', text: 'ลูกค้าตัวอย่างจ้างแปลเอกสาร 4,000 บาท' }, {
+  // Routing V2 sends a clear change ("ช่วยจดงาน… 4,000 บาท", or work told with its amount in figures) straight to the action
+  // tools; a statement with the amount in words starts as conversation and is handed over.
+  const reply = await runAssistant({ user, plan: 'pro', text: 'ลูกค้าตัวอย่างจ้างแปลเอกสาร สี่พันบาท' }, {
     config: config(), ...stores,
     fetchImpl: fakeFetch([
       geminiCall('route_to_action', { summary: 'เพิ่มงานแปลเอกสาร 4,000 บาท ลูกค้าตัวอย่าง' }),

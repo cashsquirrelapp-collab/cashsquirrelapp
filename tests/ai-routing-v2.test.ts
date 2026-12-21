@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { aiConfig } from '../backend/src/ai/config';
 import { memoryStores, runAssistant } from '../backend/src/ai/gateway';
-import { clearMemoryCommand, decideRoute, wherePage } from '../backend/src/ai/routingPolicy';
+import { clearMemoryCommand, decideRoute, statedRecord, wherePage } from '../backend/src/ai/routingPolicy';
 import { handleMessage, type AssistantDb } from '../backend/src/ai/service';
 import type { RoutingRecord } from '../backend/src/ai/routingPolicy';
 import type { UserRow } from '../backend/src/services/lineAssistant';
@@ -378,4 +378,19 @@ test('a bare "ลบออก" right after an answer is a delete for the change 
   assert.notEqual(assessMessage({ text: 'ลบออก' }).intent, 'delete', 'with nothing said before, nothing to delete');
   assert.notEqual(assessMessage({ text: 'ลบออกได้ไหม', history: after }).intent, 'delete', 'a question stays a question');
   assert.notEqual(assessMessage({ text: 'ลบออกแล้วรายงานจะเปลี่ยนไหม', history: after }).intent, 'delete');
+});
+
+test('work or a cost told with its amount goes straight to the route that saves, one model run (owner, 2026-12-22: "บันทึกงานมันแอบจะช้าในไลน์")', () => {
+  for (const text of ['ตัดต่อวิดีโอ 700 บาท เข้าวันที่ 23', 'งานออกแบบโลโก้ 5000', 'ค่ากาแฟ 60', 'ถ่ายรูปงานแต่ง 12,500 ลูกค้าคุณเอ', 'ค่าน้ำมัน ฿350',
+    'รีวิวลิปสติก 3 พัน ส่ง 25 ธค', 'ตัดต่อคลิป 1.5k', 'ค่าประกันสังคม 750']) {
+    assert.equal(statedRecord(text), true, text);
+    const route = decideRoute({ text }, 'v2');
+    assert.deepEqual([route.tier, route.tools, route.risk], ['light', 'action', 'create'], text);
+  }
+  // A look at the records, a question, a year, a date, a phone number, a QR or a tax sum is not a record to save.
+  for (const text of ['ขอกราฟรายได้ 3 เดือนล่าสุด', 'เดือนนี้รายรับเท่าไหร่', 'สรุปปี 2569', 'งานปี 2026', 'ส่งงานวันที่ 23', 'โทร 0812345678', 'งานไหนได้ 5000',
+    'ยอดรวมเดือนนี้ 5000', 'คิวอาร์ยอด 11,800 บาทดิ', 'ขอ QR 2000', 'ถ้ารายได้ปีละ 500,000 ต้องเสียภาษีเท่าไหร่', 'คำนวณภาษีปีภาษี 2560 ให้หน่อย รายได้ 500,000',
+    'ค่าโทรศัพท์ 0812345678', 'สวัสดีครับ', 'รายการ\nค่ากาแฟ 60\nค่าข้าว 80']) {
+    assert.equal(statedRecord(text), false, text);
+  }
 });

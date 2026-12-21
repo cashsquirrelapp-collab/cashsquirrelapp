@@ -111,8 +111,15 @@ async function keepQuestions(userId: string, state: PendingAiQuestions): Promise
 export async function lineAssistantAnswer(user: UserRow, text: string, history: ChatTurn[], deps: LineBridgeDeps = {}, files: ChatFile[] = [], options: { slipFast?: boolean; limited?: boolean } = {}): Promise<LineAnswer | null> {
   const settings = aiConfig(deps.env ?? process.env);
   if (!settings.enabled) return null;
+  const began = Date.now();
   const agreed = (deps.consented ?? (id => hasConsent(id, 'ai')))(user.user_id);
   agreed.catch(() => undefined);
+  // The per-minute limit is checked beside the plan and the agreement, not after them (owner, 2026-12-22: "บันทึกงานมันแอบจะ
+  // ช้าในไลน์"); it is still waited for before anything is answered. A token question answers without it, as before.
+  // Never before the agreement (owner, 2026-11-05): it starts once the agreement is read, while the plan is still being read.
+  const limited = options.limited || isTokenQuestion(text) ? null
+    : agreed.then(ok => (ok ? (deps.rateLimit ?? rateLimit)(MESSAGE_RATE.scope, user.user_id, MESSAGE_RATE.limit, MESSAGE_RATE.seconds) : undefined));
+  limited?.catch(() => undefined);
   const plan = await (deps.plan ?? assistantPlanForUserId)(user.user_id);
   const config = aiConfigFor(settings, plan.plan, plan.email);
   if (plan.plan === 'none' || !config.enabled) return null;
@@ -129,9 +136,13 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
     }
     // The same per-minute limit as the app's chat: one bucket per account, wherever the message comes from.
     // A file sent in LINE has passed the LINE message limit and the file limit already (line-webhook.ts, lineVaultChat.ts).
-    if (!options.limited) await (deps.rateLimit ?? rateLimit)(MESSAGE_RATE.scope, user.user_id, MESSAGE_RATE.limit, MESSAGE_RATE.seconds);
+    if (limited) await limited;
+    const answerAt = Date.now();
     const reply = await (deps.run ?? handleMessage)(db, { config, now: deps.now, signal: AbortSignal.timeout(deps.budgetMs ?? LINE_AI_BUDGET_MS),
       onBillingIssue: issues => notifyBillingIssues(issues) }, user.user_id, plan, { text, history, channel: 'line', ...(files.length ? { attachments: files } : {}), ...(options.slipFast ? { slipFast: true } : {}) });
+    // Where a LINE answer's time went, numbers only (owner, 2026-12-22: "บันทึกงานมันแอบจะช้าในไลน์"): the plan, the agreement
+    // and the limit before เลขา, then เลขา itself (ai/service.ts logs its own parts as "ai: timing").
+    console.info('line-ai: timing', { setupMs: answerAt - began, answerMs: Date.now() - answerAt });
     // เลขา's questions come one at a time (owner, 2026-11-14): the first now, the rest as each is answered; the line it adds
     // when it only asks ("รบกวนตอบคำถามด้านล่าง…") is left out.
     const asking = reply.cards.find((card): card is Extract<AssistantCard, { kind: 'questions' }> => card.kind === 'questions');

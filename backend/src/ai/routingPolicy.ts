@@ -134,6 +134,18 @@ export function recordList(text: string): boolean {
   return lines.length >= 3 && lines.filter(line => AMOUNT_LINE.test(line.replace(/,/g, ''))).length >= 2;
 }
 
+// An amount as money: "ค่ากาแฟ 60", "700 บาท", "฿700", "3 พัน", "1.2k", "12,500", or a bare number of three to seven digits that is not a year
+// (2569, 2026), a time, a date, a percentage or a phone number. "3 เดือน" and "วันที่ 23" are not amounts.
+const MONEY_AMOUNT = /^ค่า[^\d\n]{1,40}\d{1,7}(?![\d/:%])|฿\s*\d|\d\s*(?:บาท|บ\.|฿|พัน|หมื่น|แสน|ล้าน|k\b)|(?:^|[^\d.,/:])\d{1,3}(?:,\d{3})+(?![\d/:%])|(?:^|[^\d.,/:-])(?!(?:25[5-9]\d|20[1-4]\d)(?!\d))\d{3,7}(?![\d/:%]|\.\d|,\d)/i;
+// Words that make a message with a figure a look at the records, not one: a summary, a chart, a comparison, a whole period,
+// a question word ("งานไหนได้ 5000", "ถ้ารายได้ปีละ 500,000 ต้องเสียภาษีเท่าไหร่"), a tax sum to work out ("คำนวณภาษี… รายได้ 500,000"), or a request for a payment QR ("คิวอาร์ยอด 11,800 บาทดิ").
+const LOOKS_AT = /(สรุป|กราฟ|สถิติ|สัดส่วน|รายงาน|เทียบ|ทั้งหมด|ทั้งเดือน|ทั้งปี|เดือนนี้|ปีนี้|ค้างรับ|ค้างจ่าย|ยอดรวม|รวมทั้ง|เหลือเท่า|แนวโน้ม|วิเคราะห์|คำนวณ|ลดหย่อน|ยื่นภาษี|ยื่นแบบ|ขอคืน|ต้องเสีย|ไหน|อะไร|ใคร|เท่าไหร่|เท่าไร|เท่าใด|กี่|ถ้า|สมมติ|สมมุติ|ไหม|มั้ย|หรือเปล่า|\?|？|คิวอาร์|[Qq][Rr]|พร้อมเพย์|^ขอ)/;
+/** One line, an amount told, nothing asked and no look at the records: a record to save (assessMessage). */
+export function statedRecord(text: string): boolean {
+  const line = text.trim();
+  return Boolean(line) && !/\n/.test(line) && line.length <= 200 && MONEY_AMOUNT.test(line) && !LOOKS_AT.test(line) && !isAsking(line);
+}
+
 /** The four axes of one message (brief, phase 3). Short does not mean safe: "ลบงานล่าสุด" is a delete. */
 export function assessMessage(input: RouteInput): Assessment {
   const text = input.text.trim();
@@ -170,6 +182,13 @@ export function assessMessage(input: RouteInput): Assessment {
   if (EDIT.test(text)) return result('update', 'update', IMPORTANT_FIELD.test(text) || DEPENDS.test(text) ? 'medium' : 'low');
   if (PAYMENT.test(text)) return result('payment', 'update', conditions >= 3 || (DEPENDS.test(text) && kinds >= 2) ? 'high' : conditions ? 'medium' : 'low');
   if (CREATE.test(text)) {
+    const complex = conditions >= 3 || (/งวด|ผ่อน/.test(text) && conditions >= 2) || (DEPENDS.test(text) && kinds >= 2);
+    return result('create', 'create', complex ? 'high' : conditions ? 'medium' : 'low');
+  }
+  // Work or a cost told with its amount and nothing asked ("ตัดต่อวิดีโอ 700 บาท เข้าวันที่ 23", "ค่ากาแฟ 60 บาท") is a record:
+  // straight to the route that saves. On the conversation route it took two model runs, the second only after the first had
+  // handed it over (owner, 2026-12-22: "บันทึกงานมันแอบจะช้าในไลน์ ทำให้มันเร็วๆหน่อยได้ป่ะ").
+  if (statedRecord(text)) {
     const complex = conditions >= 3 || (/งวด|ผ่อน/.test(text) && conditions >= 2) || (DEPENDS.test(text) && kinds >= 2);
     return result('create', 'create', complex ? 'high' : conditions ? 'medium' : 'low');
   }
