@@ -511,11 +511,14 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     let slipTry: { reply: AssistantReply | null; costUsd: number } | null = null;
     let slipWarningsOne: string[] = [];
     if (slipReady && !filesRefused) {
+      const reading = Date.now();
       const slipReads = await Promise.all(slipFiles.map(file => slipFast({ user, accountName, file, apiKey: config.anthropicKey!, model: config.smartModel!, tokenUsd: config.tokenUsd, now: deps.now ?? new Date(),
         execute: createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel, choices: true }),
         provider: deps.providers?.anthropic, fetchImpl: deps.fetchImpl, signal: deps.signal, cert: channel === 'line' })
         .catch(() => { console.warn('assistant: the short slip read failed, เลขา reads it instead'); return null; })));
       const costUsd = slipReads.reduce((sum, read) => sum + (read?.costUsd ?? 0), 0);
+      // How long before the short read started and how long it took (owner, 2026-12-21: "กว่าจะบันทึกได้คือใช้เวลานานมาก").
+      console.info('assistant: slip read', { beforeMs: reading - started, readMs: Date.now() - reading, pictures: slipFiles.length, answered: slipReads.filter(read => read?.reply).length });
       const done = slipReads.every(read => read?.reply) ? slipReads.map(read => read!.reply!) : null;
       slipWarningsOne = slipFiles.length === 1 ? slipReads[0]?.check?.warnings ?? [] : [];
       const strays = slipReads.filter(read => read?.notMoney).length;

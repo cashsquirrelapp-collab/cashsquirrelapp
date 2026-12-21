@@ -410,13 +410,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           // each slip gets its own "บันทึกเรียบร้อย". handleLineImageSetPart (one card for the set) is kept for a later plan.
           // Since 2026-12-16 (owner: "ทำการ์ดสรุปใบเดียวตอนส่งใบเสร็จหลายใบด้วย") each picture is still read in its own run,
           // and the slips saved at once answer together: one card from the picture that completes the set (lineSlipSet.ts).
-          // Many pictures at once (owner, 2026-12-17): the first to arrive says at once that they are being saved; its own
-          // answer, if it has one, is then pushed, since its reply was used.
-          let acked = false;
-          if (vaultFile?.imageSet) {
-            const ack = await (await import('../services/lineSlipSet.js')).slipSetAck(vaultFile).catch(() => null);
-            if (ack) { try { await send([ack]); acked = true; } catch { console.error('line-webhook: the wait line was not sent'); } }
-          }
+          // Many pictures at once said first that they were being saved (2026-12-17) until the owner, 2026-12-21, a screenshot of
+          // that line: "กูไม่ได้ต้องการให้มึงตอบกลับ ... บันทึกขึ้นการ์ดมาแบบที่กูไม่ต้องรอนาน". The card alone answers.
           let messages: LineMessage[];
           try {
             messages = vaultAction ? [await handleLineVaultAction(lineUserId, vaultAction)]
@@ -429,9 +424,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             messages = [(await import('../services/lineVaultChat.js')).slipFallbackCard('ระบบขัดข้องระหว่างบันทึกรูปนี้ครับ')];
           }
           if (vaultFile?.imageSet) messages = await (await import('../services/lineSlipSet.js')).answerWithSet(lineUserId, vaultFile, messages);
-          if (messages.length && acked) {
-            if ((await (await import('../services/line.js')).sendLineMessagesOutcome(lineUserId, messages.slice(0, 5))) === 'rejected') console.error('line-webhook: an answer after the wait line was refused');
-          } else if (messages.length) {
+          if (messages.length) {
             try { await send(messages); }
             catch (error) {
               // A set's card comes from its slowest picture, when that event's reply may have run out: pushed instead.

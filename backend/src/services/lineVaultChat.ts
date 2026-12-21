@@ -353,6 +353,7 @@ async function answerLineFile(access: FileAccess, event: LineFileEvent, token: s
   if (event.type === 'file' && documentFileKind(event.fileName || '')) return handleLineDocFile(access.user, event, token, deps);
   let bytes: Buffer;
   let saved: { id: string; fileName: string };
+  const begun = Date.now();
   try {
     bytes = await (deps.read ?? readLineFile)(event.id!, token);
     saved = await (deps.store ?? storeVaultFile)({ kind: 'user', id: access.user.user_id }, access.auth, bytes, {
@@ -385,7 +386,7 @@ async function answerLineFile(access: FileAccess, event: LineFileEvent, token: s
     const answer = deps.answer ?? (async (user, text, history, files) => (await import('../ai/lineBridge.js')).lineAssistantAnswer(user, text, history, {}, files, { slipFast: true, limited: true }));
     const reading = Date.now();
     const answered = await answer(access.user, LINE_FILE_REQUEST, lineMemoryTurns(access.user.notif_settings), [file]);
-    console.info('line-vault: read', { ms: Date.now() - reading, cards: answered?.proposalIds?.length ?? 0 });
+    console.info('line-vault: read', { fileMs: reading - begun, ms: Date.now() - reading, cards: answered?.proposalIds?.length ?? 0 });
     if (!answered) return unread();
     // Past the month's bills with several pictures sent together (owner, 2026-12-17: thirty slips on Free still read ten, the
     // rule as it was): the limit and the plans are said once, by the first picture past it; the others are not kept and say
@@ -444,7 +445,12 @@ async function answerLineFile(access: FileAccess, event: LineFileEvent, token: s
       // What เลขา read the file to be decides the card: no asking the type it already knows.
       const read = answered.reply?.cards.find(card => card.kind === 'attach');
       const card = read?.kind === 'attach' ? fileSavedCard(saved.id, saved.fileName, read) : answered.certs?.length ? fileSavedCard(saved.id, saved.fileName, { fileKind: 'wht50' }) : keep;
-      return card === keep && !answered.messages.length ? unread() : [...answered.messages.slice(0, 4), card];
+      if (card !== keep) return [...answered.messages.slice(0, 4), card];
+      // One of several pictures sent together with nothing to save (a slip recorded before, money moved between the person's
+      // own accounts): not said, not counted on the set's card (owner, 2026-12-21: "รายการไหนที่มันซ้ำหรือรายการที่โอนให้กู ...
+      // ไม่ต้องนับ ... ไม่ต้องไปบอกไปเตือนอะไร"); one that ran out of time is said there as not read. By itself, as before.
+      if (!answered.messages.length || answered.tooSlow) return answered.messages.length ? skipped([...answered.messages.slice(0, 4), keep], 'unread') : unread();
+      return skipped([...answered.messages.slice(0, 4), keep], 'nothing');
     }
     // A slip: saved now with this file attached, and แก้ไข under it; anything else keeps its card and remembers the file.
     if (answered.reply?.cards.length) {

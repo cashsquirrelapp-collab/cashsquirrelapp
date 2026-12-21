@@ -509,3 +509,14 @@ test('a slip recorded before, a picture not about money, one not read: each wait
   const limited = deps({ rateLimit: async () => { throw new HttpError(429, 'ทำรายการบ่อยเกินไป กรุณารอสักครู่'); }, dropFile: async () => {} });
   assert.equal((await handleLineFileMessage('U', { id: '5', type: 'image' }, 't', limited.deps) as any).slipPart, undefined);
 });
+
+// Owner, 2026-12-21, ten slips: transfers to his own accounts, a slip recorded in a job and "ใช้เวลานานกว่าปกติ" each answered with
+// the keep card before the set's card ("รายการไหนที่มันซ้ำหรือรายการที่โอนให้กู ... ไม่ต้องนับ ... ไม่ต้องไปบอกไปเตือนอะไร").
+test('an answer with nothing to save waits for the set quietly; one that ran out of time is said there as not read; alone, as before', async () => {
+  const transfer = deps({ answer: async () => ({ messages: [{ type: 'text', text: 'สลิปนี้โอน ฿300 ระหว่างบัญชีของคุณเอง เลยไม่บันทึกเป็นรายรับหรือรายจ่ายครับ' }], text: 'สลิปนี้โอน ฿300' }) });
+  const told = await handleLineFileMessage('U', { id: '1', type: 'image' }, 't', transfer.deps) as any;
+  assert.match(JSON.stringify(told), /ระหว่างบัญชีของคุณเอง/, 'by itself: said as before');
+  assert.deepEqual(told.slipPart, { rows: [], quiet: true, skipped: 'nothing' });
+  const slow = deps({ answer: async () => ({ messages: [{ type: 'text', text: 'ขอโทษครับ รอบนี้เลขาใช้เวลานานกว่าปกติ' }], text: 'ขอโทษครับ', tooSlow: true as const }) });
+  assert.deepEqual((await handleLineFileMessage('U', { id: '2', type: 'image' }, 't', slow.deps) as any).slipPart, { rows: [], quiet: true, skipped: 'unread' });
+});

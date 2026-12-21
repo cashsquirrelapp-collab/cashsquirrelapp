@@ -46,7 +46,8 @@ export interface LineAnswer { messages: LineMessage[]; text: string; /** The con
   /** เลขา's own answer, for a reply built differently (several pictures as one card). */ reply?: { text: string; cards: AssistantCard[]; slipAsk?: string };
   /** The picture had nothing to do with money (slipFast.ts level 1): the kept copy can go. */ notMoney?: true;
   /** ใบ 50 ทวิ among the files (slipFast.ts): what each says and which file it is (`at`). */ certs?: (CertRead & { at: number })[];
-  /** เลขา did not take the message (no agreement yet, or the day's fair use is used up): the text says why. */ unavailable?: 'consent' | 'daily' }
+  /** เลขา did not take the message (no agreement yet, or the day's fair use is used up): the text says why. */ unavailable?: 'consent' | 'daily';
+  /** เลขา did not answer in time (LINE_AI_BUDGET_MS): nothing was read; one of several pictures is said as not read. */ tooSlow?: true }
 
 /** Replaceable parts, for tests; production uses the real database, plan lookup and rate limiter. */
 export interface LineBridgeDeps {
@@ -235,7 +236,7 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
       ...(reply.certs?.length ? { certs: reply.certs } : {}), ...(reply.unavailable ? { unavailable: reply.unavailable } : {}) };
   } catch (error) {
     // Too slow this time: a plain line to send it again (a failed request costs no tokens).
-    if (error instanceof HttpError && error.code === 'ai_provider') return { messages: [{ type: 'text', text: LINE_TOO_SLOW }], text: LINE_TOO_SLOW };
+    if (error instanceof HttpError && error.code === 'ai_provider') return { messages: [{ type: 'text', text: LINE_TOO_SLOW }], text: LINE_TOO_SLOW, tooSlow: true };
     // Token, trial and pause answers are messages for the person.
     // Out of tokens: recording by typing still works, with no tokens (owner, 2026-11-14).
     if (error instanceof HttpError && error.status === 402) {

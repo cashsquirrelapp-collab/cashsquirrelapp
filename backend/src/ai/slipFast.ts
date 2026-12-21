@@ -197,7 +197,13 @@ export async function slipFast(input: SlipFastInput): Promise<{ reply: Assistant
   const reference = read.reference || (look.found === 'slip' ? look.qr.ref : '');
   const waiting = ((input.user.jobs ?? []) as IncomeJob[]).filter(job => isUnpaid(input.user, job as never));
   const direction = slipDirection(read, ownSides(input.user, input.accountName), waiting.map(job => job.client ?? ''));
-  if (direction === 'other') return { ...none, check };
+  // Moved between its own accounts (owner, 2026-12-21: "รายการที่โอนให้กูอะมึงก็ไม่ต้องนับ"): no record, said in one line here.
+  // It went on to a full read by เลขา before, 10–20 s a picture, and a set's one card waited for the slowest picture.
+  if (direction === 'other') {
+    return { ...none, check, reply: { route: 'action', handedOff: false, text: OWN_TRANSFER_TEXT(read.amount, read.sender_bank, read.receiver_bank), cards: [], calls: [],
+      costUsd: cost, billableUsd: cost, overheadUsd: 0, tokens: krarokTokens(cost, input.tokenUsd), promptVersion: SLIP_FAST_VERSION,
+      routing: routingRecord(decideRoute({ text: '', hasAttachment: true }, 'v2'), { tier: 'direct', reason: 'slip_own_transfer', outcome: 'direct', proposal_ids: [], tool_calls: [], latency_ms: Math.max(0, Date.now() - started) }) } as AssistantReply };
+  }
   // A date the slip cannot have (misread year, a day ahead of today) is not saved by itself.
   // An alert often shows only the time ("ตอนนี้", "22:40"): it is today's.
   const date = read.date && read.date <= today && read.date >= `${Number(today.slice(0, 4)) - 2}-01-01` ? read.date : read.money_alert && !read.date ? today : null;
@@ -225,6 +231,10 @@ export async function slipFast(input: SlipFastInput): Promise<{ reply: Assistant
     tokens: krarokTokens(cost, input.tokenUsd), promptVersion: SLIP_FAST_VERSION, routing,
   } as AssistantReply };
 }
+
+/** A slip of money moved between the account's own accounts: not a record (no income, no expense). */
+export const OWN_TRANSFER_TEXT = (amount: number, from: string, to: string) =>
+  `สลิปนี้โอน ${baht(amount)} ระหว่างบัญชีของคุณเอง${from && to ? ` (${from} → ${to})` : ''} เลยไม่บันทึกเป็นรายรับหรือรายจ่ายครับ`;
 
 type IncomeContext = { read: SlipRead; date: string; reference: string; waiting: IncomeJob[]; check: SlipCheck; input: SlipFastInput; started: number };
 

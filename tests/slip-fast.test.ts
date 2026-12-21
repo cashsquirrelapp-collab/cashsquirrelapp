@@ -40,10 +40,8 @@ test('the memo names the expense, and an unknown category is worked out from the
   assert.equal(other.calls[0].args.category, 'อื่นๆ');
 });
 
-test('not for the short path (money in has its own path, see slip-income): own to own, not a slip, no amount, a date ahead, an answer that is not JSON', async () => {
+test('not for the short path (money in has its own path, see slip-income): not a slip, no amount, a date ahead, an answer that is not JSON', async () => {
   for (const text of [
-    read({ receiver_name: 'นาย สมชาย จ***', receiver_last4: '0000' }),
-    read({ receiver_name: 'ร้านค้า', receiver_last4: '7890' }),
     read({ is_slip: false }), read({ amount: null }), read({ date: '2026-12-25' }), read({ date: '2569-11-27' }), 'ขออภัย อ่านไม่ได้',
   ]) {
     const { out, calls } = await run(text);
@@ -64,4 +62,16 @@ test('names and sides', () => {
   assert.equal(parseSlipRead(read({ amount: '6,000.00' }))!.amount, 6000);
   assert.equal(parseSlipRead(read({ sender_last4: 'XXX-X-XX879-1' }))!.sender_last4, '8791');
   assert.match(slipInstructions(['อื่นๆ'], '2026-12-03'), /subtract 543/);
+});
+
+// Owner, 2026-12-21: "รายการที่โอนให้กูอะมึงก็ไม่ต้องนับ". Money moved between the account's own accounts is answered by the short
+// read itself, nothing prepared; it went on to a full read by เลขา before (10–20 s a picture, and a LINE set's card waited for it).
+test('own to own: answered here in one line, nothing prepared, no full read', async () => {
+  for (const text of [read({ receiver_name: 'นาย สมชาย จ***', receiver_last4: '0000' }), read({ receiver_name: 'ร้านค้า', receiver_last4: '7890' })]) {
+    const { out, calls } = await run(text);
+    assert.equal(calls.length, 0, 'nothing prepared');
+    assert.deepEqual(out.reply?.cards, []);
+    assert.match(out.reply?.text ?? '', /^สลิปนี้โอน ฿[\d,.]+ ระหว่างบัญชีของคุณเอง.*เลยไม่บันทึกเป็นรายรับหรือรายจ่ายครับ$/);
+    assert.ok(out.costUsd > 0, 'the read is still paid for');
+  }
 });

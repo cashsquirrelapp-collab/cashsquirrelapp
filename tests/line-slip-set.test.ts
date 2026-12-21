@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { answerWithSet, gatherSlipSet, sendOverdueSlipSets, slipRows, slipSetOf, CLAIM_LEASE_MS, SLIP_SET_WAIT_MS, type SlipRow, type SlipSetDeps } from '../backend/src/services/lineSlipSet.js';
+import { answerWithSet, gatherSlipSet, sendOverdueSlipSets, slipRows, slipSetOf, CLAIM_LEASE_MS, NOTHING_NEW_TEXT, SLIP_SET_WAIT_MS, type SlipRow, type SlipSetDeps } from '../backend/src/services/lineSlipSet.js';
 import type { SavedSlip } from '../backend/src/ai/lineSlipSave.js';
 import type { LineMessage } from '../backend/src/services/line.js';
 import type { AssistantCard } from '../backend/src/ai/types.js';
@@ -186,19 +186,9 @@ test('wired in: the picture handler offers its waiting cards for the set\'s card
   assert.equal((vault.match(/pendingOnly:/g) ?? []).length, 2);
 });
 
-test('many pictures at once: the first says at once they are being saved; the card then lists all thirty', async () => {
+test('many pictures at once: no wait line, the card lists all thirty', async () => {
   // Owner, 2026-12-17: "ถ้าสมมติมันเยอะ … เอาข้อความหนึ่งทักไปก่อน ว่ารอสักครู่ เรากำลังบันทึกข้อมูลให้ แล้วพอมันบันทึกได้ มึงก็ค่อย
   // ส่งการ์ดแจ้งเตือนมา 30 ฉบับเป็นการ์ดเดียว".
-  const { slipSetAck } = await import('../backend/src/services/lineSlipSet');
-  const claimed = new Set<string>();
-  const deps = { claim: async (key: string) => (claimed.has(key) ? 'done' as const : (claimed.add(key), 'claimed' as const)), finish: async () => undefined };
-  const set = (index: number, total: number) => ({ imageSet: { id: 'set-abc-123', index, total } });
-  const first = await slipSetAck(set(2, 30), deps);
-  assert.match(JSON.stringify(first), /ได้รับรูปแล้ว 30 รูปครับ รอสักครู่/);
-  assert.equal(await slipSetAck(set(1, 30), deps), null, 'said once per set');
-  assert.equal(await slipSetAck({ imageSet: { id: 'set-small', index: 1, total: 3 } }, deps), null, 'a few pictures: the card alone');
-  assert.equal(await slipSetAck({}, deps), null);
-
   const { savedEntriesMessage } = await import('../backend/src/ai/lineEntrySaved');
   const rows = Array.from({ length: 30 }, (_, at) => ({ kind: 'expense' as const, name: `ร้านค้าตัวอย่างสาขาที่ ${at + 1} ซื้อของใช้ในบ้าน`, amount: 100 + at, date: '2026-12-17', category: 'ของใช้ส่วนตัว', path: `/incomeExpense?expense=e${at}`, deletable: true }));
   const card = savedEntriesMessage(rows, '2026-12-17', 'gabcdef0123456789abcdef01');
@@ -214,45 +204,42 @@ test('many pictures at once: the first says at once they are being saved; the ca
 
   const fs = await import('node:fs');
   const webhook = fs.readFileSync(new URL('../backend/src/handlers/line-webhook.ts', import.meta.url), 'utf8');
-  assert.match(webhook, /slipSetAck\(vaultFile\)/);
-  assert.match(webhook, /messages\.length && acked/);
+  // The wait line said first (2026-12-17) is gone (owner, 2026-12-21: "กูไม่ได้ต้องการให้มึงตอบกลับ"): the card alone answers.
+  assert.doesNotMatch(webhook, /slipSetAck|acked/);
 });
 
 // Owner, 2026-12-21, a LINE screenshot: seven slips, three of them recorded before, answered by three cards of their own and
-// then the set's card. Now nothing answers but the set's card, which says what saved nothing.
-test('seven slips, some recorded before, one not money, one not read: no card of their own, one card that says each', async () => {
+// then the set's card. Then the same night: "รายการไหนที่มันซ้ำหรือรายการที่โอนให้กู ... ไม่ต้องนับ ... ไม่ต้องไปบอกไปเตือนอะไร
+// ... กูต้องการแค่การ์ดมันเด้งขึ้นมาว่าบันทึกแล้วจบ". Nothing answers but the set's card, which shows what was saved; a slip recorded
+// before, money moved between one's own accounts and a picture not about money are not said; a picture not read is.
+test('ten slips, some recorded before, transfers to oneself, one not money, one not read: one card of what was saved', async () => {
   const { deps } = fakeStore();
-  const set = (index: number) => ({ groupId: GROUP, index, total: 5 });
-  const repeat = (name: string, amount: number) => ({ name, amount, expense: true });
+  const set = (index: number) => ({ groupId: GROUP, index, total: 6 });
   const quietOnes = [
     await gatherSlipSet('U1', USER, set(1), { rows: rows([expenseSlip(1, '฿20.00', '2026-12-19')]), quiet: true }, own('บันทึกเรียบร้อย'), deps),
-    await gatherSlipSet('U1', USER, set(2), { rows: [], quiet: true, repeats: [repeat('ร้านตัวอย่าง ก', 124)] }, own('สลิปนี้บันทึกไว้แล้ว'), deps),
+    await gatherSlipSet('U1', USER, set(2), { rows: [], quiet: true, repeats: [{ name: 'ร้านตัวอย่าง ก', amount: 124, expense: true }] }, own('สลิปนี้บันทึกไว้แล้ว'), deps),
     await gatherSlipSet('U1', USER, set(3), { rows: [], quiet: true, skipped: 'notMoney' }, own('รูปนี้ไม่ใช่สลิปครับ'), deps),
     await gatherSlipSet('U1', USER, set(4), { rows: [], quiet: true, skipped: 'unread' }, own('เลขาอ่านไฟล์นี้ไม่สำเร็จครับ'), deps),
+    await gatherSlipSet('U1', USER, set(5), { rows: [], quiet: true, skipped: 'nothing' }, own('สลิปนี้โอน ฿300 ระหว่างบัญชีของคุณเอง'), deps),
   ];
-  assert.deepEqual(quietOnes.map(reply => reply.length), [0, 0, 0, 0], 'nothing is said before the set is complete');
-  const last = await gatherSlipSet('U1', USER, set(5), { rows: rows([expenseSlip(5, '฿60.00', '2026-12-18')]), quiet: true, repeats: [repeat('ร้านตัวอย่าง ข', 60)] }, own('บันทึกเรียบร้อย'), deps);
+  assert.deepEqual(quietOnes.map(reply => reply.length), [0, 0, 0, 0, 0], 'nothing is said before the set is complete');
+  const last = await gatherSlipSet('U1', USER, set(6), { rows: rows([expenseSlip(6, '฿60.00', '2026-12-18')]), quiet: true }, own('บันทึกเรียบร้อย'), deps);
   assert.equal(last.length, 1, 'one card, nothing else');
   const card = JSON.stringify(last[0]);
   assert.match(card, /บันทึกแล้ว 2 รายการ/);
-  assert.match(card, /บันทึกไว้แล้ว 2 ใบ ไม่บันทึกซ้ำ/);
-  assert.match(card, /ร้านตัวอย่าง ก/); assert.match(card, /−฿124/);
-  assert.match(card, /ไม่ใช่สลิปหรือบิล ไม่ได้บันทึก: รูปที่ 3/);
   assert.match(card, /อ่านไม่สำเร็จ: รูปที่ 4 กรุณาส่งรูปนั้นใหม่อีกครั้ง/);
-  assert.doesNotMatch(card, /สลิปนี้บันทึกไว้แล้ว/, 'no card of their own');
+  assert.doesNotMatch(card, /บันทึกไว้แล้ว|ไม่บันทึกซ้ำ|ร้านตัวอย่าง ก|ไม่ใช่สลิป|ระหว่างบัญชี/, 'repeats, transfers and strays not said');
 });
 
-test('a whole set sent again: one card that every slip was recorded before, nothing saved twice', async () => {
+test('a whole set sent again, or only transfers to oneself: one short line, no card, nothing saved twice', async () => {
   const { deps } = fakeStore();
   const set = (index: number) => ({ groupId: GROUP, index, total: 3 });
   for (const index of [1, 2]) await gatherSlipSet('U1', USER, set(index), { rows: [], quiet: true, repeats: [{ name: `ร้าน ${index}`, amount: 10 * index, expense: true }] }, own('สลิปนี้บันทึกไว้แล้ว'), deps);
-  const last = await gatherSlipSet('U1', USER, set(3), { rows: [], quiet: true, repeats: [{ name: 'ร้าน 3', amount: 30, expense: true }] }, own('สลิปนี้บันทึกไว้แล้ว'), deps);
-  assert.equal(last.length, 1);
-  assert.equal((last[0] as { altText: string }).altText, 'บันทึกไว้แล้ว 3 ใบ ไม่บันทึกซ้ำ');
-  assert.doesNotMatch(JSON.stringify(last[0]), /รวม \d+ รายการ/, 'no total of nothing');
+  const last = await gatherSlipSet('U1', USER, set(3), { rows: [], quiet: true, skipped: 'nothing' }, own('สลิปนี้โอน ฿300 ระหว่างบัญชีของคุณเอง'), deps);
+  assert.deepEqual([...last], [{ type: 'text', text: NOTHING_NEW_TEXT }]);
 });
 
-test('the set\'s card stays inside LINE\'s size with thirty records, waiting cards and slips recorded before', () => {
+test('the set\'s card stays inside LINE\'s size with thirty records, waiting cards and pictures not read', () => {
   const many = Array.from({ length: 30 }, (_, at) => ({ kind: 'expense' as const, name: `ร้านค้าตัวอย่างชื่อยาว ${at + 1}`, amount: 100 + at, date: '2026-12-16', category: 'อาหาร', deletable: true }));
   const waiting = { groupId: 'gWait1234567', items: Array.from({ length: 10 }, (_, at) => ({ name: `รอยืนยัน ${at}`, amount: '฿50.00', expense: true, note: 'ไม่พบ QR ตรวจสอบของธนาคารบนสลิปนี้' })) };
   const extras = { repeats: Array.from({ length: 12 }, (_, at) => ({ name: `บันทึกไว้แล้ว ${at}`, amount: 20, expense: true })), notMoney: [31, 32], unread: [33] };
@@ -261,7 +248,7 @@ test('the set\'s card stays inside LINE\'s size with thirty records, waiting car
     const json = JSON.stringify(card.contents);
     let bytes = 0; for (let at = 0; at < json.length; at += 1) bytes += json.charCodeAt(at) < 128 ? 1 : 6;
     assert.ok(bytes <= 30_000, `bubble ${bytes} bytes`);
-    assert.match(json, /บันทึกไว้แล้ว 12 ใบ ไม่บันทึกซ้ำ/);
+    assert.doesNotMatch(json, /บันทึกไว้แล้ว/);
     assert.match(json, /อ่านไม่สำเร็จ: รูปที่ 33/);
   }
 });

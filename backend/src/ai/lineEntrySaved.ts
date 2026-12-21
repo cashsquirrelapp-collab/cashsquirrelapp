@@ -127,34 +127,17 @@ function waitingRow(item: WaitingEntries['items'][number], at: number) {
   ];
 }
 
-/** Pictures of a set that saved nothing (owner, 2026-12-21, a LINE screenshot of seven slips answered by three "สลิปนี้บันทึก
- *  ไว้แล้ว" cards and then the set's card: "ไม่ยอมทำเป็นการ์ดรวม ... บันทึกอะไรก็ไม่รู้แทนที่จะขึ้นแค่การ์ดเดียว"): said on the
- *  same card, under the records. `repeats`: slips the account recorded before; the rest by the picture's place in the set. */
+/** Pictures of a set that saved nothing (owner, 2026-12-21). First ask, seven slips answered by three "สลิปนี้บันทึกไว้แล้ว"
+ *  cards before the set's card: "ไม่ยอมทำเป็นการ์ดรวม ... แทนที่จะขึ้นแค่การ์ดเดียว". Second ask, the same night: "รายการไหนที่มันซ้ำ
+ *  หรือรายการที่โอนให้กู ... ไม่ต้องนับ ... ไม่ต้องไปบอกไปเตือนอะไร ... กูต้องการแค่การ์ดมันเด้งขึ้นมาว่าบันทึกแล้วจบ". So slips recorded
+ *  before and pictures not about money are counted for the set but not said; only a picture that could not be read is, since
+ *  its record may be missing. */
 export interface SetExtras { repeats: { name: string; amount: number | null; expense: boolean }[]; notMoney: number[]; unread: number[] }
-const MAX_REPEATS = 5;
 const places = (list: number[]) => `รูปที่ ${[...list].sort((a, b) => a - b).join(', ')}`;
-/** The lines for the pictures that saved nothing; `names` false keeps only the line that counts the repeats (a card near LINE's size). */
-function extrasBlock(extras: SetExtras | undefined, first: boolean, names = true): unknown[] {
-  if (!extras) return [];
-  const out: unknown[] = [];
-  const margin = () => (first && !out.length ? 'none' : 'xxl');
-  if (extras.repeats.length) {
-    out.push({ type: 'text', text: `บันทึกไว้แล้ว ${extras.repeats.length} ใบ ไม่บันทึกซ้ำ`, size: 'sm', weight: 'bold', color: C.text, margin: margin(), wrap: true });
-    if (names) {
-      for (const item of extras.repeats.slice(0, MAX_REPEATS)) {
-        out.push({ type: 'box', layout: 'horizontal', spacing: 'md', margin: 'md', contents: [
-          { type: 'text', text: item.name.slice(0, 60) || 'รายการ', size: 'sm', color: C.muted, flex: 1, wrap: false },
-          ...(item.amount !== null ? [{ type: 'text', text: `${item.expense ? '−' : '+'}${baht(item.amount)}`, size: 'sm', color: C.muted, flex: 0, align: 'end', wrap: false }] : []),
-        ] });
-      }
-      if (extras.repeats.length > MAX_REPEATS) out.push({ type: 'text', text: `อีก ${extras.repeats.length - MAX_REPEATS} ใบ`, size: 'xs', color: C.muted, margin: 'md' });
-    }
-  }
-  if (extras.notMoney.length) out.push({ type: 'text', text: `ไม่ใช่สลิปหรือบิล ไม่ได้บันทึก: ${places(extras.notMoney)}`, size: 'xs', color: C.muted, margin: margin(), wrap: true });
-  if (extras.unread.length) out.push({ type: 'text', text: `อ่านไม่สำเร็จ: ${places(extras.unread)} กรุณาส่งรูปนั้นใหม่อีกครั้ง`, size: 'xs', color: C.warning, margin: margin(), wrap: true });
-  return out;
+function extrasBlock(extras: SetExtras | undefined, first: boolean): unknown[] {
+  if (!extras?.unread.length) return [];
+  return [{ type: 'text', text: `อ่านไม่สำเร็จ: ${places(extras.unread)} กรุณาส่งรูปนั้นใหม่อีกครั้ง`, size: 'xs', color: C.warning, margin: first ? 'none' : 'xxl', wrap: true }];
 }
-const hasExtras = (extras?: SetExtras) => Boolean(extras && (extras.repeats.length || extras.notMoney.length || extras.unread.length));
 
 /** `groupId`: where the records are kept for 🗑 and ลบทั้งหมด (a day, like every card group); absent, no delete buttons.
  *  `extras`: the pictures of a set that saved nothing (a set's one card, lineSlipSet.ts). */
@@ -163,27 +146,25 @@ export function savedEntriesMessage(rows: SavedEntryRow[], today: string, groupI
   const card = (look: Look) => entriesCard(rows, today, groupId, waiting, extras, look);
   // Ten or fewer: each record full size, when the card fits.
   if (rows.length <= MAX_ROWS) {
-    for (const names of [true, false]) {
-      const full = card({ count: rows.length, slim: false, waits: MAX_ROWS, names });
-      if (fits(full)) return full;
-    }
+    const full = card({ count: rows.length, slim: false, waits: MAX_ROWS });
+    if (fits(full)) return full;
   }
   // Otherwise as many slim rows as one card holds; the rest are counted and open in the app. LINE refuses a card past its
   // size outright (2026-12-21: ten records and ten waiting were 31.9 KB, and nothing arrived), so the card always fits.
-  for (const [waits, names] of [[MAX_ROWS, true], [MAX_ROWS, false], [3, false]] as const) {
+  for (const waits of [MAX_ROWS, 3]) {
     for (let count = Math.min(rows.length, MOST_ROWS); count >= Math.min(rows.length, 1); count -= 1) {
-      const slim = card({ count, slim: true, waits, names });
+      const slim = card({ count, slim: true, waits });
       if (fits(slim)) return slim;
       if (!count) break;
     }
   }
-  return card({ count: Math.min(rows.length, 3), slim: true, waits: 3, names: false });
+  return card({ count: Math.min(rows.length, 3), slim: true, waits: 3 });
 }
 
-/** How a card is drawn: `count` records shown, slim rows or full ones, at most `waits` waiting rows, repeats named or counted. */
-interface Look { count: number; slim: boolean; waits: number; names: boolean }
+/** How a card is drawn: `count` records shown, slim rows or full ones, at most `waits` waiting rows. */
+interface Look { count: number; slim: boolean; waits: number }
 function entriesCard(rows: SavedEntryRow[], today: string, groupId: string | undefined, waiting: WaitingEntries | undefined, extras: SetExtras | undefined, look: Look): LineMessage {
-  const { count, names } = look;
+  const { count } = look;
   const shown = rows.slice(0, count);
   const slim = look.slim;
   const cash = sum(rows, 'income'), out = sum(rows, 'expense'), owed = sum(rows, 'job');
@@ -196,7 +177,6 @@ function entriesCard(rows: SavedEntryRow[], today: string, groupId: string | und
   const wait = waiting?.items.length ? waiting : undefined;
   const waitShown = wait ? wait.items.slice(0, look.waits) : [];
   const said = [rows.length ? `บันทึกแล้ว ${rows.length} รายการ${totals ? ` ${totals}` : ''}` : '', wait ? `รอยืนยัน ${wait.items.length} รายการ` : '',
-    extras?.repeats.length ? `บันทึกไว้แล้ว ${extras.repeats.length} ใบ ไม่บันทึกซ้ำ` : '', extras?.notMoney.length ? `ไม่ใช่สลิป ${extras.notMoney.length} รูป` : '',
     extras?.unread.length ? `อ่านไม่สำเร็จ ${extras.unread.length} รูป` : ''].filter(Boolean).join(' · ');
   // Records waiting: the one button confirms them all (owner, 2026-12-21). Nothing waiting: ลบทั้งหมด and ดูในแอป.
   const confirm = wait ? `ยืนยันที่รอ ${wait.items.length} รายการ`.slice(0, 40) : '';
@@ -214,7 +194,7 @@ function entriesCard(rows: SavedEntryRow[], today: string, groupId: string | und
         { type: 'text', text: 'จดให้เรียบร้อย', size: 'lg', weight: 'bold', color: C.white, wrap: false },
         { type: 'box', layout: 'horizontal', contents: [
           { type: 'box', layout: 'vertical', flex: 0, cornerRadius: '999px', backgroundColor: '#FFD166', paddingStart: '10px', paddingEnd: '10px', paddingTop: '3px', paddingBottom: '3px',
-            contents: [{ type: 'text', text: rows.length ? `บันทึกแล้ว ${rows.length} รายการ` : wait ? `รอยืนยัน ${wait.items.length} รายการ` : `บันทึกไว้แล้ว ${extras?.repeats.length ?? 0} ใบ`, size: 'xxs', weight: 'bold', color: '#5A3A00', wrap: false }] },
+            contents: [{ type: 'text', text: rows.length ? `บันทึกแล้ว ${rows.length} รายการ` : wait ? `รอยืนยัน ${wait.items.length} รายการ` : `อ่านไม่สำเร็จ ${extras?.unread.length ?? 0} รูป`, size: 'xxs', weight: 'bold', color: '#5A3A00', wrap: false }] },
         ] },
       ] },
       ...(mascot ? [{ type: 'image', url: mascot, size: '72px', aspectRatio: '1:1', aspectMode: 'fit', flex: 0 }] : []),
@@ -239,7 +219,7 @@ function entriesCard(rows: SavedEntryRow[], today: string, groupId: string | und
         ...(wait.items.length > waitShown.length ? [{ type: 'text', text: `และอีก ${wait.items.length - waitShown.length} รายการ`, size: 'xs', color: C.muted, margin: 'lg' }] : []),
       ] : []),
       // Pictures that saved nothing: one line each kind, on this card instead of cards of their own.
-      ...extrasBlock(extras, !rows.length && !wait, names),
+      ...extrasBlock(extras, !rows.length && !wait),
     ] },
     footer: { type: 'box', layout: 'vertical', spacing: 'sm', paddingAll: '20px', paddingTop: '0px', contents: [
       ...(buttons.length ? [{ type: 'box', layout: 'horizontal', spacing: 'sm', contents: buttons }] : []),
