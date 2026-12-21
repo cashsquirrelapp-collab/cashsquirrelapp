@@ -2,7 +2,7 @@ import { isTalkMode, talkHello, type TalkMode } from '../../../shared/talkStyle.
 import { isPersonalLending, PERSONAL_LENDING_REPLY } from '../ai/personalLending.js';
 import { planTierOf, type PlanTier } from '../../../shared/plans.js';
 import { allExpenseCategories, fitCategory, guessExpenseCategory } from '../../../shared/expenseCategory.js';
-import { asksAboutIt, categorySaid, justSavedRecord, justWaitingCard, pointsBack, saidAboutIt, seesSlip, shortQuestion, type SavedRef, type WaitingCard } from './lineSavedRecord.js';
+import { asksAboutIt, categorySaid, justSavedRecord, justWaitingCard, pointsBack, saidAboutIt, saysMoneyIn, seesSlip, shortQuestion, type SavedRef, type WaitingCard } from './lineSavedRecord.js';
 import { savedMark } from '../ai/crossChannel.js';
 import type { ChatTurn } from '../ai/types.js';
 import { noteRoomUser } from './lineRoom.js';
@@ -1493,7 +1493,7 @@ async function guessLineCategory(user: UserRow, name: string): Promise<string | 
   } catch { return null; }
 }
 
-async function continueExpenseDraft(user: UserRow, merged: ExpenseDraft, fresh: boolean, dependencies: LineAssistantDependencies): Promise<LineMessage | LineMessage[]> {
+async function continueExpenseDraft(user: UserRow, merged: ExpenseDraft, fresh: boolean, dependencies: LineAssistantDependencies, said = ''): Promise<LineMessage | LineMessage[]> {
   const draft: ExpenseDraft = { ...merged };
   // The category an everyday name already says (owner, 2026-11-15: "กะเพรา" is food, not a question); the card shows it.
   if (!draft.category && draft.name) { const guessed = fitCategory(guessExpenseCategory(draft.name), draft.name, user.settings); if (guessed) draft.category = guessed; }
@@ -1510,6 +1510,11 @@ async function continueExpenseDraft(user: UserRow, merged: ExpenseDraft, fresh: 
     if (!(await (dependencies.persistExpense ?? persistExpense)(user, expense))) return [{ type: 'text', text: 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้งนะครับ' }, buildLineDraftReview('expense', stored)];
     if (!allExpenseCategories(user.settings).includes(expense.category)) await (dependencies.rememberOwnChoice ?? rememberOwnChoice)(user.user_id, user as never, { category: expense.category });
     try { await (dependencies.clearExpenseDraft ?? clearExpenseDraft)(user); } catch { console.error('line-assistant: saved expense draft resolution failed'); }
+    // เลขา's short history learns the expense just saved, as it does a job (owner, 2026-12-21, a LINE screenshot: "เมื่อกี้คือ
+    // รายรับ" right after this save was answered about an older card still waiting, since this turn never reached the history).
+    try {
+      await (dependencies.saveHistory ?? saveChatHistory)(user, said.slice(0, 200), `บันทึกรายจ่าย “${expense.name || 'รายจ่าย'}” ${bahtText(expense.amount)} แล้วครับ\n${savedMark('เพิ่มรายจ่ายแล้ว', expense.name || null, `expense_id=${expense.id}`)}`.slice(0, 1000));
+    } catch { console.error('line-assistant: chat history not saved'); }
     return [buildExpenseSavedMessage(expense, computeMonthNetForUser(user, undefined, expense)),
       addMoreNote('บันทึกให้แล้วครับ ถ้าหมวดไม่ตรงหรืออยากเพิ่มหมายเหตุ กด “เพิ่มรายละเอียด” ได้เลย', `/incomeExpense?expense=${encodeURIComponent(expense.id)}`)];
   }
@@ -1524,7 +1529,8 @@ const bahtText = (value: unknown) => `฿${(Number(value) || 0).toLocaleString('
  * light guess only. Null when they cannot tell: เลขา answers then, with the record's id in the history.
  */
 async function savedRecordTurn(user: UserRow, text: string, saved: SavedRef, draft: ExpenseDraft | undefined, dependencies: LineAssistantDependencies): Promise<{ messages: LineMessage[]; text: string } | null> {
-  if (saved.kind !== 'expense' || /[\d๐-๙]/u.test(text)) return null;
+  // "เมื่อกี้คือรายรับ": the record was money in, not a category: เลขา reads it, with the record's id in the history.
+  if (saved.kind !== 'expense' || /[\d๐-๙]/u.test(text) || saysMoneyIn(text)) return null;
   const record = (user.expenses || []).find(expense => (expense as { id?: unknown }).id === saved.id) as { id: string; name?: string; amount?: number; category?: string } | undefined;
   if (!record) return null;
   const said = saidAboutIt(text);
@@ -2030,7 +2036,7 @@ async function handleAssistantMessageInner(
   }
   if (!aboutSaved && !freshRecord?.freshDraft && pendingExpenseDraft?.asking && (!pendingDraft || !jobNewest)) {
     const answer = answerExpenseQuestion(pendingExpenseDraft.asking as ExpenseQuestion, trimmed, pendingExpenseDraft, ownCategories(user.settings));
-    if (answer) return continueExpenseDraft(user, { ...pendingExpenseDraft, ...answer }, false, dependencies);
+    if (answer) return continueExpenseDraft(user, { ...pendingExpenseDraft, ...answer }, false, dependencies, trimmed);
   }
   // About the record just saved and not settled above: เลขา answers it, with that record's id in the history.
   const quickDraft = aboutSaved || aboutWaiting ? null : parseLineQuickDraft(trimmed, { pendingJob: pendingDraft, pendingExpense: pendingExpenseDraft }) ?? parseLineJobRequest(trimmed);
@@ -2153,7 +2159,7 @@ async function handleAssistantMessageInner(
       ...(result.expenseAmount !== undefined && { amount: result.expenseAmount }),
       ...(result.expenseDate !== undefined && { date: result.expenseDate }),
     };
-    return continueExpenseDraft(user, merged, quickDraft?.freshDraft || false, dependencies);
+    return continueExpenseDraft(user, merged, quickDraft?.freshDraft || false, dependencies, trimmed);
   }
 
   // Any intent's `answer` is usable here now, not just "question" -- lets a plain greeting or

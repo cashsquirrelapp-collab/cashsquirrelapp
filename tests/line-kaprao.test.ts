@@ -74,3 +74,11 @@ test('a 50 ทวิ for a job that already exists (file card only) is listed fr
   const { messages } = shapeLineReply(listed, attach) as any;
   assert.match(messages[0].text, /\n\n• ค่าบริการ: ฿1,500\n• ภาษีหัก ณ ที่จ่าย \(3%\): ฿45\n• วันที่: 29 กรกฎาคม 2569/);
 });
+
+test('an expense answer: one figure or name + figure; two figures or money coming in are left to เลขา (owner, 2026-12-21)', () => {
+  assert.deepEqual(answerExpenseQuestion('amount', 'กะเพรา 50 บาท', { name: 'ค่าอาหาร' } as any), { name: 'กะเพรา', amount: 50 });
+  assert.deepEqual(answerExpenseQuestion('amount', '1,200.50', { name: 'ค่าไฟ' } as any), { amount: 1200.5 });
+  assert.equal(answerExpenseQuestion('amount', 'ตัดต่อวิดีโอ 700 เข้าวันที่ 4', { name: 'ค่ากาแฟ' } as any), null);
+  assert.equal(answerExpenseQuestion('name', 'ตัดต่อวิดีโอ 700 เข้าวันที่ 4', {} as any), null);
+  assert.equal(answerExpenseQuestion('amount', 'เงินเข้า 700', { name: 'ค่ากาแฟ' } as any), null);
+});

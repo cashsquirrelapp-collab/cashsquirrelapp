@@ -2,6 +2,7 @@ import type { ExpenseDraft, JobDraft } from './lineAssistant.js';
 import type { LineMessage } from './line.js';
 import { isValidWhtRate, roundMoney, whtAmountFor } from '../../../shared/wht.js';
 import { LINE_MONEY, readMoney } from './lineDocumentDraft.js';
+import { saysMoneyIn } from './lineSavedRecord.js';
 
 // Recording a job or an expense in the LINE chat asks what is still missing one short question at a time, each with taps,
 // and shows the card once (owner, 2026-11-14: "กูไม่ชอบลักษณะการถามเลย" about a numbered list of questions; then "ตั้งชื่อ
@@ -109,6 +110,8 @@ const workName = (name: string) => (name.trim().startsWith('งาน') ? name.t
 const SKIP = /^(?:ข้าม|ไม่ระบุ|ไม่มี|ไม่ต้อง|ไม่ใส่|ไม่รู้|ยังไม่รู้|ยังไม่แน่ใจ|ไม่แน่ใจ|ยังไม่กำหนด|ไม่กำหนด|-|ไว้ก่อน|ทีหลัง)$/u;
 /** Words that begin a command or a new record: never taken as a name, a client or a project. */
 const NOT_AN_ANSWER = /^(?:บันทึก|เพิ่ม|จด|ลง|ยืนยัน|ยกเลิก|สรุป|รอรับเงิน|งานเดือนนี้|กำลังดำเนิน|เมนู|ช่วย|ขอ|ดู|เปิด|แก้|ลบ|ทำไม|อะไร|ยังไง|อย่างไร|สวัสดี|หวัดดี|ขอบคุณ|โอเค|ok)|[?？\n]|ไหม$|มั้ย$|%|^หัก|^เครดิต|^ยอด|^\d[\d,.]*\s*(?:บาท)?$/iu;
+/** "700 เข้าวันที่ 4", "2 จาน 100": two figures, never one plain answer ("1,200.50" is one). */
+const twoFigures = (text: string) => (text.match(/\d+(?:[.,]\d+)*/g) ?? []).length > 1;
 const plainAnswer = (text: string, max: number) => text.length > 0 && [...text].length <= max && !NOT_AN_ANSWER.test(text);
 const sameClient = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -339,6 +342,9 @@ export function everydayName(name: string): string {
 export function answerExpenseQuestion(question: ExpenseQuestion, input: string, draft: ExpenseDraft, own: readonly string[] = []): Partial<ExpenseDraft> | null {
   const text = tidy(input);
   if (!text || text.length > 300) return null;
+  // Two figures, or money coming in, is not an answer to an expense's question: the rules leave it to เลขา (owner,
+  // 2026-12-21, a LINE screenshot: an expense still waiting took "ตัดต่อวิดีโอ 700 เข้าวันที่ 4" as "ตัดต่อวิดีโอ 700 เข้าวันที่" ฿4).
+  if (twoFigures(text) || saysMoneyIn(text)) return null;
   // The name and the amount said together ("กะเพรา 50 บาท") answer both, whichever was asked (owner, 2026-12-06).
   const both = new RegExp(`^(.+?)\\s*(?:฿\\s*)?(${LINE_MONEY})\\s*(?:บาท|\\.-)?$`, 'u').exec(text);
   const bothName = both ? everydayName(both[1]) : '';

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 // by เลขา into confirmation cards that remember the file; the earlier "what is this file" card when nothing is prepared.
 
 Object.assign(process.env, { SUPABASE_URL: 'https://linefile.supabase.co', SUPABASE_PUBLISHABLE_KEY: 'test', SUPABASE_SERVICE_ROLE_KEY: 'test-admin' });
-const { handleLineFileMessage, LINE_FILE_REQUEST, fileSavedCard, decodeVaultAction } = await import('../backend/src/services/lineVaultChat');
+const { handleLineFileMessage, LINE_FILE_REQUEST, UNREAD_FILE_TEXT, fileSavedCard, decodeVaultAction } = await import('../backend/src/services/lineVaultChat');
 const { lineAssistantAnswer } = await import('../backend/src/ai/lineBridge');
 const links = await import('../backend/src/services/lineFileLinks');
 const { HttpError } = await import('../backend/src/http/guard');
@@ -52,12 +52,20 @@ test('nothing prepared (a contract, a ใบ 50 ทวิ): เลขา\'s word
   assert.ok(isKeepCard(reply[1]));
 });
 
-test('เลขา not on for the account, a file it cannot read, or one over 4 MB: kept, and the earlier card', async () => {
+test('เลขา not on for the account, a file it cannot read, or one over 4 MB: kept, one line why, and the earlier card', async () => {
+  // Never the card on its own (owner, 2026-12-21, a LINE screenshot of "เก็บไฟล์นี้ไว้ไหม" and nothing else).
   const off = deps({ answer: async () => null });
-  assert.ok(isKeepCard((await handleLineFileMessage('U', { id: '1', type: 'image' }, 't', off.deps))[0]));
+  const offReply = await handleLineFileMessage('U', { id: '1', type: 'image' }, 't', off.deps) as any[];
+  assert.equal(offReply[0].text, UNREAD_FILE_TEXT);
+  assert.ok(isKeepCard(offReply[1]));
+  const blank = deps({ answer: async () => ({ messages: [], text: '' }) });
+  const blankReply = await handleLineFileMessage('U', { id: '1', type: 'image' }, 't', blank.deps) as any[];
+  assert.equal(blankReply[0].text, UNREAD_FILE_TEXT);
+  assert.ok(isKeepCard(blankReply[1]));
   const odd = deps({ read: async () => Buffer.from('not a picture at all') });
-  const oddReply = await handleLineFileMessage('U', { id: '1', type: 'file' }, 't', odd.deps);
-  assert.equal(oddReply.length, 1);
+  const oddReply = await handleLineFileMessage('U', { id: '1', type: 'file' }, 't', odd.deps) as any[];
+  assert.equal(oddReply.length, 2);
+  assert.equal(oddReply[0].text, UNREAD_FILE_TEXT);
   assert.ok(!odd.calls.some(call => call.startsWith('answer')));
   const big = deps({ read: async () => jpeg(4 * 1024 * 1024 + 10) });
   const bigReply = await handleLineFileMessage('U', { id: '1', type: 'image' }, 't', big.deps) as any[];
@@ -66,11 +74,48 @@ test('เลขา not on for the account, a file it cannot read, or one over 4 
   assert.ok(!big.calls.some(call => call.startsWith('answer')));
 });
 
-test('out of tokens or too many files: said as it is, and the file is still kept', async () => {
-  const { deps: d } = deps({ answer: async () => { throw new HttpError(402, 'โทเคนเลขารอบนี้หมดแล้ว'); } });
+// Owner, 2026-12-21, a LINE screenshot of "ทำรายการบ่อยเกินไป กรุณารอสักครู่ครับ" then "เก็บไฟล์นี้ไว้ไหม": "หน้านี้เอาออก ... ใครที่ส่ง
+// เกินโคต้าอ่ะ ส่วนสลิปก็แจ้งเตือนแนะนำให้เขาเติมโปร จบๆ ละไม่ต้องขึ้นการ์ดนี้".
+const isPlans = (message: any) => message?.type === 'flex' && message.contents?.type === 'carousel';
+test('out of tokens or too many files: said as it is, the plans below Pro, and nothing kept: no keep card', async () => {
+  for (const [status, words] of [[402, 'โทเคนเลขารอบนี้หมดแล้ว'], [429, 'ทำรายการบ่อยเกินไป กรุณารอสักครู่']] as const) {
+    const dropped: string[] = [];
+    const { deps: d } = deps({ answer: async () => { throw new HttpError(status, words); }, dropFile: async (_u: string, id: string) => { dropped.push(id); } });
+    const reply = await handleLineFileMessage('U', { id: '1', type: 'image' }, 't', d) as any[];
+    assert.equal(reply[0].text, `${words}ครับ`);
+    assert.ok(isPlans(reply[1]), `plans after ${status}`);
+    assert.equal(reply.length, 2);
+    assert.ok(!reply.some(isKeepCard));
+    assert.deepEqual(dropped, [FILE]);
+  }
+  const pro = deps({ owner: async () => ({ user: { user_id: USER, notif_settings: {} }, auth: { id: USER }, tier: 'pro' }), rateLimit: async () => { throw new HttpError(429, 'ทำรายการบ่อยเกินไป กรุณารอสักครู่'); }, dropFile: async () => {} });
+  assert.deepEqual([...await handleLineFileMessage('U', { id: '1', type: 'image' }, 't', pro.deps)], [{ type: 'text', text: 'ทำรายการบ่อยเกินไป กรุณารอสักครู่ครับ' }]);
+});
+
+test('pictures sent together over a limit: said once with the plans, the others quiet; none kept', async () => {
+  const won = new Set<string>();
+  const dropped: string[] = [];
+  const { deps: d } = deps({ rateLimit: async () => { throw new HttpError(429, 'ทำรายการบ่อยเกินไป กรุณารอสักครู่'); }, dropFile: async (_u: string, id: string) => { dropped.push(id); },
+    once: async (key: string) => (won.has(key) ? false : (won.add(key), true)) });
+  const set = (index: number) => handleLineFileMessage('U', { id: String(index), type: 'image', imageSet: { id: 'set-1', index, total: 3 } }, 't', d) as Promise<any[]>;
+  const replies = [await set(1), await set(2), await set(3)];
+  assert.equal(replies[0][0].text, 'ทำรายการบ่อยเกินไป กรุณารอสักครู่ครับ');
+  assert.ok(isPlans(replies[0][1]));
+  assert.deepEqual([[...replies[1]], [...replies[2]]], [[], []]);
+  assert.equal(dropped.length, 3);
+  assert.ok(!replies.flat().some(isKeepCard));
+});
+
+test('past the month\'s bills with one picture: the limit and its plans only, and the picture is not kept', async () => {
+  const dropped: string[] = [];
+  const limitText = 'เดือนนี้ส่งบิลหรือสลิปให้เลขาอ่านครบ 10 ใบแล้ว อัปเกรดเป็น Plus เพื่อส่งได้มากขึ้น';
+  const { deps: d } = deps({ dropFile: async (_u: string, id: string) => { dropped.push(id); },
+    answer: async () => ({ messages: [{ type: 'text', text: limitText }, { type: 'flex', altText: 'แพ็กเกจ', contents: { type: 'carousel', contents: [] } }], text: limitText, reply: { text: limitText, cards: [] } }) });
   const reply = await handleLineFileMessage('U', { id: '1', type: 'image' }, 't', d) as any[];
-  assert.equal(reply[0].text, 'โทเคนเลขารอบนี้หมดแล้วครับ');
-  assert.ok(isKeepCard(reply[1]));
+  assert.equal(reply[0].text, limitText);
+  assert.ok(isPlans(reply[1]));
+  assert.ok(!reply.some(isKeepCard));
+  assert.deepEqual(dropped, [FILE]);
 });
 
 test('an account LINE cannot keep files for gets the reason, and nothing is read', async () => {
@@ -434,4 +479,33 @@ test('a file เลขา already knows: one button on its own to keep it as tha
     reply: { cards: [{ kind: 'attach', id: 'at_1', fileKind: 'wht50', fileName: 'ทวิ.pdf', jobId: 'job-1', jobName: 'รีวิวสินค้า' }] } }) });
   const reply = await handleLineFileMessage('Uline', { id: '77', type: 'file', fileName: 'ทวิ.pdf' }, 'token', d) as any[];
   assert.match(JSON.stringify(reply[1]), new RegExp(`vault:attach:wht50:${FILE}:job-1`));
+});
+
+// Owner, 2026-12-21, a LINE screenshot of seven slips sent together: three "สลิปนี้บันทึกไว้แล้ว" cards came before the set's
+// card ("ไม่ยอมทำเป็นการ์ดรวม ... บันทึกอะไรก็ไม่รู้แทนที่จะขึ้นแค่การ์ดเดียว"). What saved nothing and needs nothing waits for the
+// set's one card; by itself a picture still answers as before.
+test('a slip recorded before, a picture not about money, one not read: each waits for the set\'s card, saying what it is', async () => {
+  process.env.APP_URL = 'https://krarok.com';
+  const repeat = { kind: 'confirm', id: PROPOSAL, title: 'เพิ่มรายจ่าย', changes: [{ label: 'สลิปซ้ำ', value: 'สลิปนี้บันทึกไว้แล้ว' }, { label: 'รายการ', value: 'ร้านตัวอย่าง' }, { label: 'จำนวนเงิน', value: '฿124.00' }] };
+  const again = deps({ answer: async () => ({ messages: [], text: '', proposalIds: [PROPOSAL], reply: { text: '', cards: [repeat] } }), saveSlips: async () => ({ saved: [], rest: [], repeats: [repeat] }) });
+  const one = await handleLineFileMessage('U', { id: '1', type: 'image' }, 't', again.deps) as any;
+  assert.match(JSON.stringify(one[0]), /สลิปนี้บันทึกไว้แล้ว/, 'by itself: the short card as before');
+  assert.deepEqual(one.slipPart, { rows: [], quiet: true, pending: [], pendingOnly: true, repeats: [{ name: 'ร้านตัวอย่าง', amount: 124, expense: true }] });
+
+  const stray = deps({ answer: async () => ({ messages: [{ type: 'text', text: 'รูปนี้ไม่ใช่สลิปครับ' }], text: 'รูปนี้ไม่ใช่สลิปครับ', notMoney: true }), dropFile: async () => {} });
+  assert.deepEqual((await handleLineFileMessage('U', { id: '2', type: 'image' }, 't', stray.deps) as any).slipPart, { rows: [], quiet: true, skipped: 'notMoney' });
+
+  const blank = deps({ answer: async () => null });
+  const unread = await handleLineFileMessage('U', { id: '3', type: 'image' }, 't', blank.deps) as any;
+  assert.equal(unread[0].text, UNREAD_FILE_TEXT);
+  assert.deepEqual(unread.slipPart, { rows: [], quiet: true, skipped: 'unread' });
+
+  const broken = deps({ answer: async () => { throw new HttpError(503, 'เลขากระรอกตอบไม่ทันในตอนนี้'); } });
+  const failed = await handleLineFileMessage('U', { id: '4', type: 'image' }, 't', broken.deps) as any;
+  assert.equal(failed[0].text, 'เลขาอ่านไฟล์นี้ไม่สำเร็จครับ');
+  assert.deepEqual(failed.slipPart, { rows: [], quiet: true, skipped: 'unread' });
+
+  // A limit still says itself (once a set, with the plans): it never waits for the card.
+  const limited = deps({ rateLimit: async () => { throw new HttpError(429, 'ทำรายการบ่อยเกินไป กรุณารอสักครู่'); }, dropFile: async () => {} });
+  assert.equal((await handleLineFileMessage('U', { id: '5', type: 'image' }, 't', limited.deps) as any).slipPart, undefined);
 });

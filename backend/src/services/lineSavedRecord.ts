@@ -49,6 +49,13 @@ const ASKING = /อะไร|ค่าไร|ไร\s*(?:นะ|วะ|อะ|�
 // Words of another subject: "เดือนนี้ใช้ไปเท่าไหร่" is not about the slip.
 const OTHER_TOPIC = /เดือน|วันนี้|เมื่อวาน|สัปดาห์|อาทิตย์|ปีนี้|ทั้งหมด|สรุป|ภาษี|รายรับ|รายได้|งาน|ลูกค้า|ค้าง|เป้า|เอกสาร|ใบเสนอ|ใบแจ้ง|ใบเสร็จ|ใบกำกับ/u;
 
+// Words of money coming in (owner, 2026-12-21, a LINE screenshot: "ตัดต่อวิดีโอ 700 เข้าวันที่ 4" was taken as the answer to an
+// expense's question, then "เมื่อกี้คือรายรับ" was not understood). Such a message is never an expense's answer and never a
+// category for the expense just saved: เลขา reads it.
+const MONEY_IN = /รายรับ|รายได้|เงินเข้า|โอนเข้า|เข้าบัญชี|เข้าวันที่|ได้เงิน|รับเงิน|ลูกค้าโอน|ลูกค้าจ่าย/u;
+/** The message says money came in, or will ("เข้าวันที่ 4", "เมื่อกี้คือรายรับ"). */
+export const saysMoneyIn = (text: string) => MONEY_IN.test(text.normalize('NFC'));
+
 /** The message asks something ("อันนี้ค่าอะไร", "เท่าไหร่", "บันทึกยัง"). */
 export const asksAboutIt = (text: string) => ASKING.test(text.normalize('NFC').trim());
 /** A short question just after a record, with no pointing word and no other subject: "ค่าอะไร", "เท่าไหร่", "บันทึกยัง". */

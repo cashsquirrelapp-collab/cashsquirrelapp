@@ -47,3 +47,10 @@ test('food is everyday food unless a client is in it; the account\'s own food ca
   assert.equal(fitCategory(EXPENSE_CATEGORY.travel, 'แท็กซี่'), EXPENSE_CATEGORY.travel);
   assert.equal(fitCategory(null, 'อะไรสักอย่าง'), null);
 });
+
+test('"ข้าว" inside "เข้าวันที่" is not food; rice still is (owner, 2026-12-21)', () => {
+  assert.equal(guessExpenseCategory('ตัดต่อวิดีโอ 700 เข้าวันที่'), null);
+  assert.equal(guessExpenseCategory('เงินเข้าวันจันทร์'), null);
+  assert.equal(guessExpenseCategory('ข้าวมันไก่'), 'อาหาร/รับรองลูกค้า');
+  assert.equal(guessExpenseCategory('ค่าข้าวเย็น'), 'อาหาร/รับรองลูกค้า');
+});

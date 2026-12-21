@@ -243,3 +243,46 @@ test('LINE: "อันนี้เป็นโอนให้เพื่อน�
   await handleAssistantMessage('Uline', 'สลิปเมื่อกี้เป็นค่าปาร์ตี้วันเกิดเพื่อน', 'op-f3', { ...guessed.deps, async guessCategory() { return 'อาหาร/รับรองลูกค้า'; } } as LineAssistantDependencies);
   assert.deepEqual(guessed.calls.edited, [{ id: SLIP_ID, category: 'อาหาร' }]);
 });
+
+// Owner, 2026-12-21, LINE screenshots ("แก้ไขบั๊กพวกนี้ให้หน่อย"): a card waited for its confirm and an expense waited for its
+// answer; "ตัดต่อวิดีโอ 700 เข้าวันที่ 4" was saved as the expense "ตัดต่อวิดีโอ 700 เข้าวันที่" ฿4 under อาหาร ("ข้าว" read inside
+// "เข้าวันที่"), then "เมื่อกี้คือรายรับ" was answered about the waiting card. Synthetic data only.
+const CARD_WAITING_TURN = 'เตรียมการ์ดให้ตรวจแล้วครับ\n[การ์ดรอยืนยัน: เพิ่มรายจ่าย · รายการ: จ่ายร้านตัวอย่าง · จำนวนเงิน: ฿420.12 · หมวดหมู่: อื่นๆ · card_id=card-wait-1]';
+function moneyInChat(draft: any) {
+  const chat = lineChat('อาหาร', {
+    chatHistory: [{ role: 'user', text: '[ส่งไฟล์] รูปจาก LINE' }, { role: 'assistant', text: CARD_WAITING_TURN }],
+    pendingExpenseDraft: { createdAt: new Date().toISOString(), draft },
+  } as any);
+  const deps = {
+    ...chat.deps,
+    async cardWaiting() { return true; },
+    async persistExpense(u: UserRow, expense: any) { chat.calls.persisted.push(expense); u.expenses = [...(u.expenses ?? []), expense]; return true; },
+    async saveHistory(u: UserRow, said: string, answer: string) {
+      const kept = (u.notif_settings as any).chatHistory ?? [];
+      u.notif_settings = { ...u.notif_settings, chatHistoryUpdatedAt: new Date().toISOString(), chatHistory: [...kept, { role: 'user', text: said }, { role: 'assistant', text: answer }] } as any;
+    },
+  } as LineAssistantDependencies;
+  return { ...chat, deps };
+}
+
+test('LINE: money coming in with two figures is never the answer to an expense still waiting; เลขา reads it', async () => {
+  for (const asking of ['amount', 'name', 'category']) {
+    const chat = moneyInChat({ name: asking === 'name' ? undefined : 'ค่ากาแฟ', amount: asking === 'category' ? 60 : undefined, asking });
+    await handleAssistantMessage('Uline', 'ตัดต่อวิดีโอ 700 เข้าวันที่ 4', `op-two-${asking}`, chat.deps);
+    assert.deepEqual(chat.calls.persisted, [], asking);
+    assert.deepEqual(chat.calls.asked, ['ตัดต่อวิดีโอ 700 เข้าวันที่ 4'], asking);
+  }
+});
+
+test('LINE: an expense saved by the rules is remembered, so "เมื่อกี้คือรายรับ" is about it, not the card still waiting', async () => {
+  const chat = moneyInChat({ name: 'ค่ากาแฟ', asking: 'amount' });
+  await handleAssistantMessage('Uline', '60', 'op-save', chat.deps);
+  assert.equal(chat.calls.persisted.length, 1);
+  const saved = chat.calls.persisted[0];
+  assert.deepEqual(justSavedRecord((chat.user.notif_settings as any).chatHistory), { kind: 'expense', id: saved.id });
+  const reply = await handleAssistantMessage('Uline', 'เมื่อกี้คือรายรับ', 'op-income', chat.deps);
+  assert.doesNotMatch(textOf(reply), /ยังรอยืนยันอยู่/);
+  assert.deepEqual(chat.calls.asked, ['เมื่อกี้คือรายรับ']);
+  assert.deepEqual(chat.calls.edited, []);
+  assert.deepEqual(chat.calls.guessed, []);
+});

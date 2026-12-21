@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { answerWithSet, gatherSlipSet, sendOverdueSlipSets, slipRows, slipSetOf, SLIP_SET_GRACE_MS, type SlipRow, type SlipSetDeps } from '../backend/src/services/lineSlipSet.js';
+import { answerWithSet, gatherSlipSet, sendOverdueSlipSets, slipRows, slipSetOf, CLAIM_LEASE_MS, SLIP_SET_WAIT_MS, type SlipRow, type SlipSetDeps } from '../backend/src/services/lineSlipSet.js';
 import type { SavedSlip } from '../backend/src/ai/lineSlipSave.js';
 import type { LineMessage } from '../backend/src/services/line.js';
 import type { AssistantCard } from '../backend/src/ai/types.js';
@@ -104,7 +104,7 @@ test('anything failing on the way: the picture answers by itself; a single pictu
   assert.equal(await answerWithSet('U1', {}, answer, { note: async () => { throw new Error('never called'); } }), answer);
 });
 
-test('a set that never completes: two minutes after the first quiet picture the every-minute job pushes the card of what was saved', async () => {
+test('a set that never completes: a minute after the first quiet picture the every-minute job pushes the card of what was saved', async () => {
   const { deps, claims, notes, pushed } = fakeStore();
   await gatherSlipSet('U1', USER, { groupId: GROUP, index: 1, total: 3 }, { rows: rows([expenseSlip(1, '฿120.00', '2026-12-16')]), quiet: true }, own('บันทึกเรียบร้อย'), deps);
   const read = async () => ({ notes: new Map(notes.get(GROUP) ?? []) as never, stale: [] });
@@ -112,7 +112,8 @@ test('a set that never completes: two minutes after the first quiet picture the 
   const sent = await sendOverdueSlipSets({ ...deps, read, overdue: async before => { asked = before; return [`slipwait:${USER}:${GROUP}`]; },
     push: async (line, messages) => { pushed.push({ line, messages }); return 'accepted'; } });
   assert.equal(sent, 1);
-  assert.equal(Date.parse(asked), Date.parse('2026-12-16T05:00:00Z') - SLIP_SET_GRACE_MS);
+  assert.equal(Date.parse(asked), Date.parse('2026-12-16T05:00:00Z') + CLAIM_LEASE_MS - SLIP_SET_WAIT_MS);
+  assert.equal(SLIP_SET_WAIT_MS, 60_000, 'a minute, not two (owner, 2026-12-21: ช้า)');
   assert.equal(pushed[0].line, 'U1');
   assert.match(JSON.stringify(pushed[0].messages), /บันทึกแล้ว 1 รายการ/);
   assert.equal(claims.get(`slipwait:${USER}:${GROUP}`), 'done');
@@ -136,7 +137,7 @@ test('the every-minute job leaves a set being answered right now, and tries a re
 test('wired in: the file handler says its account and quiet slips, the webhook gathers sets and pushes when a late reply fails, the every-minute job checks', () => {
   const vault = readFileSync('backend/src/services/lineVaultChat.ts', 'utf8');
   assert.match(vault, /\{ userId: access\.user\.user_id \}/);
-  assert.match(vault, /const quiet = done\.length > 0 && !left\.length && !repeats\.length;/);
+  assert.match(vault, /const quiet = !left\.length;/);
   const hook = readFileSync('backend/src/handlers/line-webhook.ts', 'utf8');
   assert.match(hook, /answerWithSet\(lineUserId, vaultFile, messages\)/);
   assert.match(hook, /sendLineMessagesOutcome\(lineUserId, messages\.slice\(0, 5\)\)/);
@@ -159,7 +160,7 @@ test('owner\'s screenshots: a slip the check doubted joins the set\'s one card u
   assert.equal(last.length, 1, 'no big card of its own, no "ขอให้ช่วยตรวจ" line');
   const card = JSON.stringify(last[0]);
   assert.match(card, /แกร็บ|ร้านค้า 1/); assert.match(card, /รอยืนยัน/); assert.match(card, /เอไอเอสแพ็กเกจเสริม/); assert.match(card, /ไม่พบ QR ตรวจสอบ/);
-  assert.match(card, /ai:confirmall:g[0-9a-f]{24}/); assert.match(card, /ai:showall:g[0-9a-f]{24}/); assert.match(card, /ยืนยันที่รอ 1 รายการ/);
+  assert.match(card, /ai:confirmall:g[0-9a-f]{24}/); assert.doesNotMatch(card, /ai:showall/); assert.match(card, /ยืนยันที่รอ 1 รายการ/);
   assert.match(card, /บันทึกแล้ว 1 รายการ.*รอยืนยัน 1 รายการ/);
   const waitGroup = groups.find(group => group.cards.some(item => (item as { id?: string }).id === 'p_w1'));
   assert.equal(waitGroup?.files, 1, 'its picture is attached on ยืนยัน and dropped on ยกเลิก');
@@ -215,4 +216,78 @@ test('many pictures at once: the first says at once they are being saved; the ca
   const webhook = fs.readFileSync(new URL('../backend/src/handlers/line-webhook.ts', import.meta.url), 'utf8');
   assert.match(webhook, /slipSetAck\(vaultFile\)/);
   assert.match(webhook, /messages\.length && acked/);
+});
+
+// Owner, 2026-12-21, a LINE screenshot: seven slips, three of them recorded before, answered by three cards of their own and
+// then the set's card. Now nothing answers but the set's card, which says what saved nothing.
+test('seven slips, some recorded before, one not money, one not read: no card of their own, one card that says each', async () => {
+  const { deps } = fakeStore();
+  const set = (index: number) => ({ groupId: GROUP, index, total: 5 });
+  const repeat = (name: string, amount: number) => ({ name, amount, expense: true });
+  const quietOnes = [
+    await gatherSlipSet('U1', USER, set(1), { rows: rows([expenseSlip(1, '฿20.00', '2026-12-19')]), quiet: true }, own('บันทึกเรียบร้อย'), deps),
+    await gatherSlipSet('U1', USER, set(2), { rows: [], quiet: true, repeats: [repeat('ร้านตัวอย่าง ก', 124)] }, own('สลิปนี้บันทึกไว้แล้ว'), deps),
+    await gatherSlipSet('U1', USER, set(3), { rows: [], quiet: true, skipped: 'notMoney' }, own('รูปนี้ไม่ใช่สลิปครับ'), deps),
+    await gatherSlipSet('U1', USER, set(4), { rows: [], quiet: true, skipped: 'unread' }, own('เลขาอ่านไฟล์นี้ไม่สำเร็จครับ'), deps),
+  ];
+  assert.deepEqual(quietOnes.map(reply => reply.length), [0, 0, 0, 0], 'nothing is said before the set is complete');
+  const last = await gatherSlipSet('U1', USER, set(5), { rows: rows([expenseSlip(5, '฿60.00', '2026-12-18')]), quiet: true, repeats: [repeat('ร้านตัวอย่าง ข', 60)] }, own('บันทึกเรียบร้อย'), deps);
+  assert.equal(last.length, 1, 'one card, nothing else');
+  const card = JSON.stringify(last[0]);
+  assert.match(card, /บันทึกแล้ว 2 รายการ/);
+  assert.match(card, /บันทึกไว้แล้ว 2 ใบ ไม่บันทึกซ้ำ/);
+  assert.match(card, /ร้านตัวอย่าง ก/); assert.match(card, /−฿124/);
+  assert.match(card, /ไม่ใช่สลิปหรือบิล ไม่ได้บันทึก: รูปที่ 3/);
+  assert.match(card, /อ่านไม่สำเร็จ: รูปที่ 4 กรุณาส่งรูปนั้นใหม่อีกครั้ง/);
+  assert.doesNotMatch(card, /สลิปนี้บันทึกไว้แล้ว/, 'no card of their own');
+});
+
+test('a whole set sent again: one card that every slip was recorded before, nothing saved twice', async () => {
+  const { deps } = fakeStore();
+  const set = (index: number) => ({ groupId: GROUP, index, total: 3 });
+  for (const index of [1, 2]) await gatherSlipSet('U1', USER, set(index), { rows: [], quiet: true, repeats: [{ name: `ร้าน ${index}`, amount: 10 * index, expense: true }] }, own('สลิปนี้บันทึกไว้แล้ว'), deps);
+  const last = await gatherSlipSet('U1', USER, set(3), { rows: [], quiet: true, repeats: [{ name: 'ร้าน 3', amount: 30, expense: true }] }, own('สลิปนี้บันทึกไว้แล้ว'), deps);
+  assert.equal(last.length, 1);
+  assert.equal((last[0] as { altText: string }).altText, 'บันทึกไว้แล้ว 3 ใบ ไม่บันทึกซ้ำ');
+  assert.doesNotMatch(JSON.stringify(last[0]), /รวม \d+ รายการ/, 'no total of nothing');
+});
+
+test('the set\'s card stays inside LINE\'s size with thirty records, waiting cards and slips recorded before', () => {
+  const many = Array.from({ length: 30 }, (_, at) => ({ kind: 'expense' as const, name: `ร้านค้าตัวอย่างชื่อยาว ${at + 1}`, amount: 100 + at, date: '2026-12-16', category: 'อาหาร', deletable: true }));
+  const waiting = { groupId: 'gWait1234567', items: Array.from({ length: 10 }, (_, at) => ({ name: `รอยืนยัน ${at}`, amount: '฿50.00', expense: true, note: 'ไม่พบ QR ตรวจสอบของธนาคารบนสลิปนี้' })) };
+  const extras = { repeats: Array.from({ length: 12 }, (_, at) => ({ name: `บันทึกไว้แล้ว ${at}`, amount: 20, expense: true })), notMoney: [31, 32], unread: [33] };
+  for (const records of [many.slice(0, 10), many]) {
+    const card = savedEntriesMessage(records, '2026-12-16', 'gSaved123456', waiting, extras) as { contents: unknown; altText: string };
+    const json = JSON.stringify(card.contents);
+    let bytes = 0; for (let at = 0; at < json.length; at += 1) bytes += json.charCodeAt(at) < 128 ? 1 : 6;
+    assert.ok(bytes <= 30_000, `bubble ${bytes} bytes`);
+    assert.match(json, /บันทึกไว้แล้ว 12 ใบ ไม่บันทึกซ้ำ/);
+    assert.match(json, /อ่านไม่สำเร็จ: รูปที่ 33/);
+  }
+});
+
+// Owner, 2026-12-21, on the set's card with a slip waiting: "ตรงนี้เอาให้เห็นแค่ปุ่มเดียวพอก็คือยืนยันรายการไม่ต้องมีหลายปุ่ม".
+test('records waiting: one button under the card, the confirm; ✏️ and 🗑 stay; nothing waiting keeps ลบทั้งหมด and ดูในแอป', () => {
+  const buttons = (card: unknown) => {
+    const found: string[] = [];
+    const walk = (node: unknown) => {
+      if (!node || typeof node !== 'object') return;
+      if ((node as { type?: string }).type === 'button') found.push((node as { action: { label: string } }).action.label);
+      for (const value of Object.values(node)) walk(value);
+    };
+    walk((card as { contents: { footer: unknown } }).contents.footer);
+    return found;
+  };
+  const saved = [{ kind: 'expense' as const, name: 'ร้านค้าตัวอย่าง', amount: 60, date: '2026-12-16', category: 'อาหาร', deletable: true, path: '/incomeExpense?expense=e1' }];
+  const waiting = (count: number) => ({ groupId: 'gWait1234567', items: Array.from({ length: count }, (_, at) => ({ name: `รอยืนยัน ${at + 1}`, amount: '฿50.00', expense: true })) });
+  const card = savedEntriesMessage(saved, '2026-12-16', 'gSaved123456', waiting(1));
+  assert.deepEqual(buttons(card), ['ยืนยันที่รอ 1 รายการ']);
+  const json = JSON.stringify(card);
+  assert.match(json, /"data":"ai:confirmall:gWait1234567"/);
+  assert.doesNotMatch(json, /ai:showall|ดูทีละใบ|ลบทั้งหมด|"label":"ดูในแอป"/);
+  assert.match(json, /ai:del:gSaved123456:0/, '🗑 stays on the record'); assert.match(json, /"label":"แก้ไข"/, '✏️ stays');
+  const many = JSON.stringify(savedEntriesMessage(saved, '2026-12-16', 'gSaved123456', waiting(12)));
+  assert.match(many, /ยืนยันที่รอ 12 รายการ/); assert.match(many, /และอีก 2 รายการ/); assert.doesNotMatch(many, /ดูทีละใบ/);
+  assert.deepEqual(buttons(savedEntriesMessage([], '2026-12-16', undefined, waiting(2))), ['ยืนยันที่รอ 2 รายการ']);
+  assert.deepEqual(buttons(savedEntriesMessage(saved, '2026-12-16', 'gSaved123456')), ['ลบทั้งหมด', 'ดูในแอป'], 'nothing waiting: as before');
 });

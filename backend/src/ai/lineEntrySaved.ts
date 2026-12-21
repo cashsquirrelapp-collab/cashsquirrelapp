@@ -11,6 +11,8 @@ import type { EntryKind } from './batchEntries.js';
 // 2026-12-14 ("เอาเป็นฟอนต์เดียวกัน ... มินิมอล ... พร็อพที่เป็นบิลใบเสร็จ ไว้ข้างบน ... ธีมสี CI"): the head is one picture in
 // Prompt (scripts/render-line-saved-card.mts): the CI band, a receipt and the official squirrel; แก้ไข and ลบ are thin grey line
 // icons. The records stay text (LINE writes them in the phone's font), each with its รายรับ / รายจ่าย / รอรับเงิน tag.
+// 2026-12-21, on a set's card with a slip waiting ("ตรงนี้เอาให้เห็นแค่ปุ่มเดียวพอก็คือยืนยันรายการไม่ต้องมีหลายปุ่ม"): with records
+// waiting, the card has one button, ยืนยันที่รอ; ✏️ and 🗑 stay on each record. Nothing waiting keeps ลบทั้งหมด and ดูในแอป.
 
 const C = LINE_CARD_COLORS;
 export interface SavedEntryRow { kind: EntryKind; name: string; amount: number; date: string; category?: string | null; client?: string; path?: string;
@@ -103,8 +105,8 @@ function recordRow(row: SavedEntryRow, at: number, today: string, groupId?: stri
 }
 
 /** Records read but not saved, waiting for the person (receipts sent together, owner 2026-12-16: "มันควรที่จะขึ้นบันทึกการ์ด
- *  หลายรายการอันเดียว ถ้าหากมี 3 บิลขึ้นไป"): listed under the saved ones on the same card, with ยืนยันที่รอ and ดูทีละใบ
- *  for their card group (lineBridge.ts lineGroupCommand). */
+ *  หลายรายการอันเดียว ถ้าหากมี 3 บิลขึ้นไป"): listed under the saved ones on the same card, with ยืนยันที่รอ for
+ *  their card group (lineBridge.ts lineGroupCommand), the card's one button. */
 export interface WaitingEntries { groupId: string; items: { name: string; amount: string; expense: boolean; note?: string }[] }
 const WAITING = { word: 'รอยืนยัน', color: C.warning, fill: '#FDF6EC' };
 function waitingRow(item: WaitingEntries['items'][number], at: number) {
@@ -125,20 +127,65 @@ function waitingRow(item: WaitingEntries['items'][number], at: number) {
   ];
 }
 
-/** `groupId`: where the records are kept for 🗑 and ลบทั้งหมด (a day, like every card group); absent, no delete buttons. */
-export function savedEntriesMessage(rows: SavedEntryRow[], today: string, groupId?: string, waiting?: WaitingEntries): LineMessage {
-  if (rows.length <= MAX_ROWS) return entriesCard(rows, today, groupId, waiting, rows.length);
-  // As many slim rows as one card holds; the rest are counted and open in the app.
-  for (let count = Math.min(rows.length, MOST_ROWS); count > MAX_ROWS; count -= 1) {
-    const card = entriesCard(rows, today, groupId, waiting, count);
-    if (lineBytes((card as { contents?: unknown }).contents) <= BUBBLE_BYTES) return card;
+/** Pictures of a set that saved nothing (owner, 2026-12-21, a LINE screenshot of seven slips answered by three "สลิปนี้บันทึก
+ *  ไว้แล้ว" cards and then the set's card: "ไม่ยอมทำเป็นการ์ดรวม ... บันทึกอะไรก็ไม่รู้แทนที่จะขึ้นแค่การ์ดเดียว"): said on the
+ *  same card, under the records. `repeats`: slips the account recorded before; the rest by the picture's place in the set. */
+export interface SetExtras { repeats: { name: string; amount: number | null; expense: boolean }[]; notMoney: number[]; unread: number[] }
+const MAX_REPEATS = 5;
+const places = (list: number[]) => `รูปที่ ${[...list].sort((a, b) => a - b).join(', ')}`;
+/** The lines for the pictures that saved nothing; `names` false keeps only the line that counts the repeats (a card near LINE's size). */
+function extrasBlock(extras: SetExtras | undefined, first: boolean, names = true): unknown[] {
+  if (!extras) return [];
+  const out: unknown[] = [];
+  const margin = () => (first && !out.length ? 'none' : 'xxl');
+  if (extras.repeats.length) {
+    out.push({ type: 'text', text: `บันทึกไว้แล้ว ${extras.repeats.length} ใบ ไม่บันทึกซ้ำ`, size: 'sm', weight: 'bold', color: C.text, margin: margin(), wrap: true });
+    if (names) {
+      for (const item of extras.repeats.slice(0, MAX_REPEATS)) {
+        out.push({ type: 'box', layout: 'horizontal', spacing: 'md', margin: 'md', contents: [
+          { type: 'text', text: item.name.slice(0, 60) || 'รายการ', size: 'sm', color: C.muted, flex: 1, wrap: false },
+          ...(item.amount !== null ? [{ type: 'text', text: `${item.expense ? '−' : '+'}${baht(item.amount)}`, size: 'sm', color: C.muted, flex: 0, align: 'end', wrap: false }] : []),
+        ] });
+      }
+      if (extras.repeats.length > MAX_REPEATS) out.push({ type: 'text', text: `อีก ${extras.repeats.length - MAX_REPEATS} ใบ`, size: 'xs', color: C.muted, margin: 'md' });
+    }
   }
-  return entriesCard(rows, today, groupId, waiting, MAX_ROWS);
+  if (extras.notMoney.length) out.push({ type: 'text', text: `ไม่ใช่สลิปหรือบิล ไม่ได้บันทึก: ${places(extras.notMoney)}`, size: 'xs', color: C.muted, margin: margin(), wrap: true });
+  if (extras.unread.length) out.push({ type: 'text', text: `อ่านไม่สำเร็จ: ${places(extras.unread)} กรุณาส่งรูปนั้นใหม่อีกครั้ง`, size: 'xs', color: C.warning, margin: margin(), wrap: true });
+  return out;
+}
+const hasExtras = (extras?: SetExtras) => Boolean(extras && (extras.repeats.length || extras.notMoney.length || extras.unread.length));
+
+/** `groupId`: where the records are kept for 🗑 and ลบทั้งหมด (a day, like every card group); absent, no delete buttons.
+ *  `extras`: the pictures of a set that saved nothing (a set's one card, lineSlipSet.ts). */
+export function savedEntriesMessage(rows: SavedEntryRow[], today: string, groupId?: string, waiting?: WaitingEntries, extras?: SetExtras): LineMessage {
+  const fits = (card: LineMessage) => lineBytes((card as { contents?: unknown }).contents) <= BUBBLE_BYTES;
+  const card = (look: Look) => entriesCard(rows, today, groupId, waiting, extras, look);
+  // Ten or fewer: each record full size, when the card fits.
+  if (rows.length <= MAX_ROWS) {
+    for (const names of [true, false]) {
+      const full = card({ count: rows.length, slim: false, waits: MAX_ROWS, names });
+      if (fits(full)) return full;
+    }
+  }
+  // Otherwise as many slim rows as one card holds; the rest are counted and open in the app. LINE refuses a card past its
+  // size outright (2026-12-21: ten records and ten waiting were 31.9 KB, and nothing arrived), so the card always fits.
+  for (const [waits, names] of [[MAX_ROWS, true], [MAX_ROWS, false], [3, false]] as const) {
+    for (let count = Math.min(rows.length, MOST_ROWS); count >= Math.min(rows.length, 1); count -= 1) {
+      const slim = card({ count, slim: true, waits, names });
+      if (fits(slim)) return slim;
+      if (!count) break;
+    }
+  }
+  return card({ count: Math.min(rows.length, 3), slim: true, waits: 3, names: false });
 }
 
-function entriesCard(rows: SavedEntryRow[], today: string, groupId: string | undefined, waiting: WaitingEntries | undefined, count: number): LineMessage {
+/** How a card is drawn: `count` records shown, slim rows or full ones, at most `waits` waiting rows, repeats named or counted. */
+interface Look { count: number; slim: boolean; waits: number; names: boolean }
+function entriesCard(rows: SavedEntryRow[], today: string, groupId: string | undefined, waiting: WaitingEntries | undefined, extras: SetExtras | undefined, look: Look): LineMessage {
+  const { count, names } = look;
   const shown = rows.slice(0, count);
-  const slim = rows.length > MAX_ROWS;
+  const slim = look.slim;
   const cash = sum(rows, 'income'), out = sum(rows, 'expense'), owed = sum(rows, 'job');
   const totals = [cash ? `+${baht(cash)}` : '', out ? `−${baht(out)}` : '', owed ? `รอรับ ${baht(owed)}` : ''].filter(Boolean).join(' · ');
   const head = lineAppLink(SAVED_CARD_PICTURES.head.file)?.uri;
@@ -147,14 +194,17 @@ function entriesCard(rows: SavedEntryRow[], today: string, groupId: string | und
   const canDelete = Boolean(groupId) && rows.some(row => row.deletable);
   const figure = (text: string, color: string) => ({ type: 'text', text, size: 'md', weight: 'bold', color, align: 'end', wrap: false });
   const wait = waiting?.items.length ? waiting : undefined;
-  const waitShown = wait ? wait.items.slice(0, MAX_ROWS) : [];
-  const said = [rows.length ? `บันทึกแล้ว ${rows.length} รายการ${totals ? ` ${totals}` : ''}` : '', wait ? `รอยืนยัน ${wait.items.length} รายการ` : ''].filter(Boolean).join(' · ');
-  const waitButton = (label: string, action: string, primary: boolean) => ({ type: 'button', style: primary ? 'primary' : 'secondary', color: primary ? C.accent : C.subtle, height: 'sm', flex: 1,
-    action: { type: 'postback', label, data: `ai:${action}:${wait!.groupId}`, displayText: label } });
-  const bottom = [
+  const waitShown = wait ? wait.items.slice(0, look.waits) : [];
+  const said = [rows.length ? `บันทึกแล้ว ${rows.length} รายการ${totals ? ` ${totals}` : ''}` : '', wait ? `รอยืนยัน ${wait.items.length} รายการ` : '',
+    extras?.repeats.length ? `บันทึกไว้แล้ว ${extras.repeats.length} ใบ ไม่บันทึกซ้ำ` : '', extras?.notMoney.length ? `ไม่ใช่สลิป ${extras.notMoney.length} รูป` : '',
+    extras?.unread.length ? `อ่านไม่สำเร็จ ${extras.unread.length} รูป` : ''].filter(Boolean).join(' · ');
+  // Records waiting: the one button confirms them all (owner, 2026-12-21). Nothing waiting: ลบทั้งหมด and ดูในแอป.
+  const confirm = wait ? `ยืนยันที่รอ ${wait.items.length} รายการ`.slice(0, 40) : '';
+  const buttons = wait ? [{ type: 'button', style: 'primary', color: C.accent, height: 'sm', flex: 1,
+    action: { type: 'postback', label: confirm, data: `ai:confirmall:${wait.groupId}`, displayText: confirm } }] : [
     ...(canDelete ? [{ type: 'button', style: 'secondary', color: C.subtle, height: 'sm', flex: 1,
       action: { type: 'postback', label: 'ลบทั้งหมด', data: `ai:del:${groupId}:all`, displayText: 'ลบทั้งหมด' } }] : []),
-    ...(all ? [{ type: 'button', style: wait ? 'secondary' : 'primary', color: wait ? C.subtle : C.accent, height: 'sm', flex: 1, action: { type: 'uri', ...all } }] : []),
+    ...(all ? [{ type: 'button', style: 'primary', color: C.accent, height: 'sm', flex: 1, action: { type: 'uri', ...all } }] : []),
   ];
   return { type: 'flex', altText: said.slice(0, 400), contents: {
     type: 'bubble', size: 'mega',
@@ -164,14 +214,15 @@ function entriesCard(rows: SavedEntryRow[], today: string, groupId: string | und
         { type: 'text', text: 'จดให้เรียบร้อย', size: 'lg', weight: 'bold', color: C.white, wrap: false },
         { type: 'box', layout: 'horizontal', contents: [
           { type: 'box', layout: 'vertical', flex: 0, cornerRadius: '999px', backgroundColor: '#FFD166', paddingStart: '10px', paddingEnd: '10px', paddingTop: '3px', paddingBottom: '3px',
-            contents: [{ type: 'text', text: rows.length ? `บันทึกแล้ว ${rows.length} รายการ` : `รอยืนยัน ${wait?.items.length ?? 0} รายการ`, size: 'xxs', weight: 'bold', color: '#5A3A00', wrap: false }] },
+            contents: [{ type: 'text', text: rows.length ? `บันทึกแล้ว ${rows.length} รายการ` : wait ? `รอยืนยัน ${wait.items.length} รายการ` : `บันทึกไว้แล้ว ${extras?.repeats.length ?? 0} ใบ`, size: 'xxs', weight: 'bold', color: '#5A3A00', wrap: false }] },
         ] },
       ] },
       ...(mascot ? [{ type: 'image', url: mascot, size: '72px', aspectRatio: '1:1', aspectMode: 'fit', flex: 0 }] : []),
     ] } }),
     body: { type: 'box', layout: 'vertical', paddingAll: '20px', paddingTop: head ? '6px' : '18px', contents: [
       ...shown.flatMap((row, at) => (slim ? slimRow(row, at, today) : recordRow(row, at, today, groupId))),
-      ...(rows.length > shown.length ? [{ type: 'text', text: `อีก ${rows.length - shown.length} รายการ ดูในแอป`, size: 'xs', color: C.muted, margin: 'lg' }] : []),
+      // The rest open in the app by this line itself: a card with records waiting has no ดูในแอป button.
+      ...(rows.length > shown.length ? [{ type: 'text', text: `อีก ${rows.length - shown.length} รายการ ดูในแอป`, size: 'xs', color: C.muted, margin: 'lg', ...(all ? { action: { type: 'uri', ...all } } : {}) }] : []),
       ...(rows.length ? [{ type: 'separator', color: C.text, margin: 'xl' },
       { type: 'box', layout: 'horizontal', margin: 'lg', alignItems: 'center', contents: [
         { type: 'text', text: `รวม ${rows.length} รายการ`, size: 'sm', weight: 'bold', color: C.text, flex: 1 },
@@ -181,16 +232,17 @@ function entriesCard(rows: SavedEntryRow[], today: string, groupId: string | und
           ...(owed ? [figure(`รอรับ ${baht(owed)}`, C.accent)] : []),
         ] },
       ] }] : []),
-      // Not saved yet: what to check, then ยืนยันที่รอ below.
+      // Not saved yet: what to check, then ยืนยันที่รอ below, which confirms every one of them.
       ...(wait ? [
         { type: 'text', text: `ยังไม่บันทึก ${wait.items.length} รายการ ตรวจก่อนกดยืนยัน`, size: 'sm', weight: 'bold', color: C.text, margin: rows.length ? 'xxl' : 'none', wrap: true },
         ...waitShown.flatMap((item, at) => waitingRow(item, at)),
-        ...(wait.items.length > waitShown.length ? [{ type: 'text', text: `อีก ${wait.items.length - waitShown.length} รายการ กดดูทีละใบ`, size: 'xs', color: C.muted, margin: 'lg' }] : []),
+        ...(wait.items.length > waitShown.length ? [{ type: 'text', text: `และอีก ${wait.items.length - waitShown.length} รายการ`, size: 'xs', color: C.muted, margin: 'lg' }] : []),
       ] : []),
+      // Pictures that saved nothing: one line each kind, on this card instead of cards of their own.
+      ...extrasBlock(extras, !rows.length && !wait, names),
     ] },
     footer: { type: 'box', layout: 'vertical', spacing: 'sm', paddingAll: '20px', paddingTop: '0px', contents: [
-      ...(wait ? [{ type: 'box', layout: 'horizontal', spacing: 'sm', contents: [waitButton('ดูทีละใบ', 'showall', false), waitButton(`ยืนยันที่รอ ${wait.items.length} รายการ`.slice(0, 40), 'confirmall', true)] }] : []),
-      ...(bottom.length ? [{ type: 'box', layout: 'horizontal', spacing: 'sm', contents: bottom }] : []),
+      ...(buttons.length ? [{ type: 'box', layout: 'horizontal', spacing: 'sm', contents: buttons }] : []),
     ] },
     styles: { header: { backgroundColor: HEAD }, body: { backgroundColor: C.white }, footer: { backgroundColor: C.white } },
   } } as LineMessage;

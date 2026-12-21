@@ -5,7 +5,8 @@ import { checkLinkedAccountWriteAccess } from './linkedAccountAccess.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { deleteVaultFile, listVaultFiles, storeVaultFile, updateVaultFile } from './vault.js';
 import { LINE_PENDING, VAULT_KIND_LABEL, VAULT_MAX_BYTES, sniffVaultMime, type VaultKind } from '../../../shared/vault.js';
-import { PLAN_LIMITS } from '../../../shared/plans.js';
+import { PLAN_LIMITS, type PlanTier } from '../../../shared/plans.js';
+import { buildLineUpgradeMessages } from './lineUpgrade.js';
 import { lineSignupOn } from './lineFirst.js';
 import { buildConnectFirst } from './lineLinkCards.js';
 import { ATTACHMENT_MAX_BYTES, FILE_READS_PER_10_MIN, MAX_FILES, checkAttachment, checkAttachments } from '../ai/attachment.js';
@@ -24,7 +25,7 @@ import { sheetConvertTap } from './lineSheetConvert.js';
 import { sheetsOpenFor } from './lineSheetCards.js';
 import { askJobs, certAskCard, certAskText, certHistoryText, certKeptCard, certsKeptCard, markHeldCert, settleCerts, type CertDeps } from './lineCerts.js';
 import type { CertJob } from '../ai/wht50Match.js';
-import { slipRows, type SlipPart } from './lineSlipSet.js';
+import { repeatRows, slipRows, type SkipKind, type SlipPart } from './lineSlipSet.js';
 import { isBillLimitText } from '../ai/fileReads.js';
 import { askWorkJob, openWorkJobs, settlePiece, settleWorkSet, workFileAnswer, type WorkFileDeps, type WorkJob } from './lineWorkFiles.js';
 
@@ -69,7 +70,7 @@ export function decodeVaultAction(data: string): VaultAction | null {
 
 export interface LineFileEvent { id?: string; type: string; fileName?: string; fileSize?: number; quoteToken?: string; imageSet?: { id?: string; index?: number; total?: number } }
 
-async function owner(lineUserId: string): Promise<{ user: UserRow; auth: NonNullable<Awaited<ReturnType<ReturnType<typeof getSupabaseAdmin>['auth']['admin']['getUserById']>>['data']['user']>; maxFiles?: number } | LineMessage | LineMessage[]> {
+async function owner(lineUserId: string): Promise<{ user: UserRow; auth: NonNullable<Awaited<ReturnType<ReturnType<typeof getSupabaseAdmin>['auth']['admin']['getUserById']>>['data']['user']>; maxFiles?: number; tier?: PlanTier } | LineMessage | LineMessage[]> {
   const user = await findUserByLineId(lineUserId);
   // A picture or file from a chat without an account: connect first, like anything else it sends (owner, 2026-11-15).
   if (!user) return buildConnectFirst({ liffId: process.env.LIFF_ID, signup: lineSignupOn() });
@@ -85,7 +86,7 @@ async function owner(lineUserId: string): Promise<{ user: UserRow; auth: NonNull
   if (account.error || !account.data.user) {
     return { type: 'text', text: 'การแนบไฟล์ผ่าน LINE ใช้ได้ในช่วงทดลองหรือแพ็กเกจ Plus และ Pro ครับ' };
   }
-  return { user, auth: account.data.user, maxFiles: PLAN_LIMITS[tier].vaultBytes };
+  return { user, auth: account.data.user, maxFiles: PLAN_LIMITS[tier].vaultBytes, tier };
 }
 
 /** Limit the bytes while streaming; LINE may omit or misstate the Content-Length. */
@@ -172,6 +173,9 @@ export function fileSavedCard(fileId: string, fileName: string, known?: { fileKi
     note: 'ถ้าไม่เลือก ไฟล์จะไม่ถูกเก็บ',
   });
 }
+
+/** Said above the keep card when เลขา read nothing from the file. */
+export const UNREAD_FILE_TEXT = 'เลขายังอ่านรายการจากไฟล์นี้ไม่ได้ครับ ถ้าเป็นสลิปหรือบิล ลองส่งใหม่อีกครั้ง ถ้าต้องการเก็บไฟล์ไว้ เลือกประเภทด้านล่าง';
 
 /** What a person sending a picture or PDF in LINE asks of เลขา, in their words. */
 // Slips are recorded without questions (owner, 2026-12-03: "มันถามเยอะจนเกินไป ... ถ้ามันเป็นสลิปมันก็น่าจะมีอย่างเดียว ก็สลิป
@@ -339,6 +343,9 @@ export async function handleLineFileMessage(lineUserId: string, event: LineFileE
 }
 
 type FileAccess = Exclude<Awaited<ReturnType<typeof owner>>, LineMessage | LineMessage[]>;
+/** A picture that saved nothing and needs nothing (not money, not read): in a set of three or more it waits for the set's
+ *  one card, which says so (lineSlipSet.ts); by itself, or late, it answers with `messages` as before. */
+const skipped = (messages: LineMessage[], kind: SkipKind): LineMessage[] => Object.assign(messages, { slipPart: { rows: [], quiet: true, skipped: kind } satisfies SlipPart });
 async function answerLineFile(access: FileAccess, event: LineFileEvent, token: string, deps: LineFileDeps): Promise<LineMessage[]> {
   // A spreadsheet is read into text for เลขา (the vault keeps pictures and PDFs only).
   if (event.type === 'file' && sheetFileKind(event.fileName || '')) return handleLineSheetFile(access.user, event, token, deps);
@@ -352,37 +359,49 @@ async function answerLineFile(access: FileAccess, event: LineFileEvent, token: s
       kind: 'other', jobId: LINE_PENDING, fileName: event.fileName || (event.type === 'image' ? 'รูปจาก LINE' : 'ไฟล์จาก LINE'),
     }, access.maxFiles);
   } catch (error) {
-    // A free vault at its file count says so, as the website does.
-    if ((error as { code?: string } | null)?.code === 'vault_free_full') return [{ type: 'text', text: (error as Error).message }];
+    // A free vault at its file count says so, as the website does; pictures sent together say it once.
+    if ((error as { code?: string } | null)?.code === 'vault_free_full') {
+      if (event.imageSet?.id && !(await onceInSet(`vault-full:${access.user.user_id}:${groupIdFor(event.imageSet.id)}`, deps))) return [];
+      return [{ type: 'text', text: (error as Error).message }];
+    }
     console.error('line-vault: upload failed', { type: error instanceof Error ? error.message : 'unknown' });
-    return [{ type: 'text', text: 'ยังเก็บไฟล์ไม่สำเร็จครับ รองรับ PDF, JPG, PNG, WEBP ไม่เกิน 10 MB' }, slipFallbackCard('ส่งในแชทนี้ยังไม่สำเร็จครับ')];
+    return skipped([{ type: 'text', text: 'ยังเก็บไฟล์ไม่สำเร็จครับ รองรับ PDF, JPG, PNG, WEBP ไม่เกิน 10 MB' }, slipFallbackCard('ส่งในแชทนี้ยังไม่สำเร็จครับ')], 'unread');
   }
   // Held out of sight until the person agrees; the morning clean-up finds it by this link if nothing is tapped.
   await (deps.remember ?? rememberFileProposals)(access.user.user_id, saved.id, [selfLink(saved.id)]).catch(() => console.error('line-vault: a held file has no clean-up link'));
   const keep = fileSavedCard(saved.id, saved.fileName);
+  // Never the keep card on its own (owner, 2026-12-21, a LINE screenshot: a picture answered by "เก็บไฟล์นี้ไว้ไหม" and nothing
+  // else): when เลขา read nothing from it, one line says so first.
+  const unread = (): LineMessage[] => skipped([{ type: 'text', text: UNREAD_FILE_TEXT }, keep], 'unread');
+  const drop = (why: string) => (deps.dropFile ?? ((userId: string, id: string) => deleteVaultFile({ kind: 'user', id: userId }, id)))(access.user.user_id, saved.id)
+    .catch(() => console.error(`line-vault: ${why} stayed in the vault`));
+  const firstInSet = (key: string) => onceInSet(key, deps);
   const mime = sniffVaultMime(bytes.subarray(0, 16));
-  if (!mime) return [keep];
-  if (bytes.length > ATTACHMENT_MAX_BYTES) return [{ type: 'text', text: 'ไฟล์ใหญ่เกิน 4 MB เลขาอ่านให้ไม่ได้ครับ' }, keep];
+  if (!mime) return unread();
+  if (bytes.length > ATTACHMENT_MAX_BYTES) return skipped([{ type: 'text', text: 'ไฟล์ใหญ่เกิน 4 MB เลขาอ่านให้ไม่ได้ครับ' }, keep], 'unread');
   try {
     await (deps.rateLimit ?? rateLimit)('assistant-file', access.user.user_id, FILE_READS_PER_10_MIN, 600);
     const file = checkAttachment({ name: saved.fileName, mimeType: mime, data: bytes.toString('base64') });
     const answer = deps.answer ?? (async (user, text, history, files) => (await import('../ai/lineBridge.js')).lineAssistantAnswer(user, text, history, {}, files, { slipFast: true, limited: true }));
+    const reading = Date.now();
     const answered = await answer(access.user, LINE_FILE_REQUEST, lineMemoryTurns(access.user.notif_settings), [file]);
-    if (!answered) return [keep];
+    console.info('line-vault: read', { ms: Date.now() - reading, cards: answered?.proposalIds?.length ?? 0 });
+    if (!answered) return unread();
     // Past the month's bills with several pictures sent together (owner, 2026-12-17: thirty slips on Free still read ten, the
     // rule as it was): the limit and the plans are said once, by the first picture past it; the others are not kept and say
     // nothing, instead of the same answer twenty times.
     if (event.imageSet?.id && isBillLimitText(answered.reply?.text ?? answered.text) && !answered.proposalIds?.length) {
       const key = `bills-over:${access.user.user_id}:${groupIdFor(event.imageSet.id)}`;
-      const first = await (deps.once ?? (async (claimKey: string) => {
-        const won = await claimOnce(claimKey);
-        if (won) await finishClaim(claimKey).catch(() => undefined);
-        return won;
-      }))(key).catch(() => true);
-      if (!first) {
-        await (deps.dropFile ?? ((userId: string, id: string) => deleteVaultFile({ kind: 'user', id: userId }, id)))(access.user.user_id, saved.id).catch(() => console.error('line-vault: a picture past the limit stayed in the vault'));
+      if (!(await firstInSet(key))) {
+        await drop('a picture past the limit');
         return [];
       }
+    }
+    // Past the month's bills: the limit and the plans, and nothing kept (owner, 2026-12-21, a LINE screenshot of
+    // "เก็บไฟล์นี้ไว้ไหม" under a limit: "ใครที่ส่งเกินโคต้า ... แจ้งเตือนแนะนำให้เขาเติมโปร จบๆ ละไม่ต้องขึ้นการ์ดนี้").
+    if (isBillLimitText(answered.reply?.text ?? answered.text) && !answered.proposalIds?.length) {
+      await drop('a picture past the limit');
+      return answered.messages.slice(0, 5);
     }
     // Not a slip nor anything about money (owner, 2026-12-05: "ถ้าสมมุติไม่ใช่สลิปเราก็จะไม่บันทึก"): said so, and the copy kept a
     // moment ago leaves คลังเอกสาร again. With work in progress it may be that work's brief or file (owner, 2026-12-18):
@@ -399,7 +418,7 @@ async function answerLineFile(access: FileAccess, event: LineFileEvent, token: s
         }
       }
       await (deps.dropFile ?? ((userId: string, id: string) => deleteVaultFile({ kind: 'user', id: userId }, id)))(access.user.user_id, saved.id).catch(() => console.error('line-vault: a picture that is not a slip stayed in the vault'));
-      return answered.messages.slice(0, 5);
+      return skipped(answered.messages.slice(0, 5), 'notMoney');
     }
     // Kept once what happened to its cards is known: a slip saved at once is marked saved, not waiting (crossChannel.ts).
     const keepHistory = async (text: string) => {
@@ -424,7 +443,8 @@ async function answerLineFile(access: FileAccess, event: LineFileEvent, token: s
       await keepHistory(answered.text);
       // What เลขา read the file to be decides the card: no asking the type it already knows.
       const read = answered.reply?.cards.find(card => card.kind === 'attach');
-      return [...answered.messages.slice(0, 4), read?.kind === 'attach' ? fileSavedCard(saved.id, saved.fileName, read) : answered.certs?.length ? fileSavedCard(saved.id, saved.fileName, { fileKind: 'wht50' }) : keep];
+      const card = read?.kind === 'attach' ? fileSavedCard(saved.id, saved.fileName, read) : answered.certs?.length ? fileSavedCard(saved.id, saved.fileName, { fileKind: 'wht50' }) : keep;
+      return card === keep && !answered.messages.length ? unread() : [...answered.messages.slice(0, 4), card];
     }
     // A slip: saved now with this file attached, and แก้ไข under it; anything else keeps its card and remembers the file.
     if (answered.reply?.cards.length) {
@@ -446,11 +466,13 @@ async function answerLineFile(access: FileAccess, event: LineFileEvent, token: s
         // The slip itself quoted above "บันทึกเรียบร้อย!" (owner, 2026-12-07, from another LINE app): with several slips sent at
         // once, each answer shows which slip it is about.
         const quoted: LineMessage[] = done.length && validQuote(event.quoteToken) ? [{ type: 'text', text: '✅ บันทึกเรียบร้อย!', quoteToken: event.quoteToken }] : [];
-        // Saved and nothing left to ask: one of several pictures sent at once waits for the set's one card (lineSlipSet.ts);
-        // so do cards left waiting for ยืนยัน when that is all there is, in a set of three or more.
-        const quiet = done.length > 0 && !left.length && !repeats.length;
+        // Saved, or recorded before, and nothing left to ask: one of several pictures sent at once waits for the set's one card
+        // (lineSlipSet.ts), which lists slips recorded before too (owner, 2026-12-21: "ขึ้นแค่การ์ดเดียว"); so do cards left
+        // waiting for ยืนยัน when that is all there is, in a set of three or more.
+        const quiet = !left.length;
         const waitingCards = left.filter((card): card is Extract<AssistantCard, { kind: 'confirm' }> => card.kind === 'confirm' && !isChoiceCard(card));
-        const slipPart: SlipPart = { rows: slipRows(done), quiet, pending: waitingCards, pendingOnly: !repeats.length && !answered.certs?.length && waitingCards.length === left.length };
+        const slipPart: SlipPart = { rows: slipRows(done), quiet, pending: waitingCards, pendingOnly: !answered.certs?.length && waitingCards.length === left.length,
+          ...(repeats.length ? { repeats: repeatRows(repeats) } : {}) };
         return Object.assign([...quoted, ...await slipMessages(done, repeats), ...(left.length ? lineAssistantReply('', left).slice(0, 3) : [])].slice(0, 5), after ? { after } : {}, { slipPart });
       }
     }
@@ -480,8 +502,13 @@ async function answerLineFile(access: FileAccess, event: LineFileEvent, token: s
     const said = failure?.status && failure.status < 500 && failure.message ? failure.message : 'เลขาอ่านไฟล์นี้ไม่สำเร็จ';
     // A plan limit is said as it is; a breakdown points to เลขา's chat, where the same file can be sent again.
     const limit = failure?.status === 402 || failure?.status === 429;
-    return limit ? [{ type: 'text', text: `${said}ครับ` }, keep]
-      : [{ type: 'text', text: `${said}ครับ` }, keep, slipFallbackCard('ยังบันทึกจากรูปนี้ไม่สำเร็จครับ')];
+    // A breakdown: by itself the words, the keep card and the way to send it again; in a set, said on the set's card.
+    if (!limit) return skipped([{ type: 'text', text: `${said}ครับ` }, keep, slipFallbackCard('ยังบันทึกจากรูปนี้ไม่สำเร็จครับ')], 'unread');
+    // Over a limit ("ทำรายการบ่อยเกินไป", out of tokens): said once, with the plans below Pro, and the picture is not kept, so
+    // no "เก็บไฟล์นี้ไว้ไหม" (owner, 2026-12-21: "หน้านี้เอาออก ... ใครที่ส่งเกินโคต้า ... แนะนำให้เขาเติมโปร จบๆ").
+    await drop('a picture over a limit');
+    if (event.imageSet?.id && !(await firstInSet(`limit:${access.user.user_id}:${groupIdFor(event.imageSet.id)}`))) return [];
+    return [{ type: 'text', text: `${said}ครับ` }, ...(access.tier === 'pro' ? [] : buildLineUpgradeMessages('weekly', new Date(), 1))];
   }
 }
 
@@ -500,6 +527,16 @@ export interface LineImageSetDeps extends LineFileDeps {
 
 /** One event of all the pictures of a set reads them: the one that wins this claim (an event id, once), marked done after
  *  so the claim's 90-second lease never lets a late picture read the set again. */
+/** Pictures sent together say a limit once: the first to claim the key wins, the others say nothing; if the claim cannot be
+ *  reached, each says it. */
+async function onceInSet(key: string, deps: Pick<LineFileDeps, 'once'>): Promise<boolean> {
+  return (deps.once ?? (async (claimKey: string) => {
+    const won = await claimOnce(claimKey);
+    if (won) await finishClaim(claimKey).catch(() => undefined);
+    return won;
+  }))(key).catch(() => true);
+}
+
 async function claimOnce(key: string): Promise<boolean> {
   const { data, error } = await getSupabaseAdmin().rpc('cashflow_claim_webhook', { p_key: key });
   if (error) throw error;

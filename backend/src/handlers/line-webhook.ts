@@ -440,6 +440,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               answering.sent = true;
             }
           }
+          // How long a picture took and what it said, with no words from the chat: what to look at if many pictures feel slow
+          // again (owner, 2026-12-21: "ช้ามาก").
+          if (vaultFile) console.info('line-webhook: picture answered', { ms: Date.now() - startedAt, set: Number(vaultFile.imageSet?.total) || 1, at: Number(vaultFile.imageSet?.index) || 1, sent: messages.length });
           await complete();
           // What may follow the answer (a saved slip's picture attached to its record): never before it.
           await (messages as { after?: () => Promise<void> }).after?.().catch(() => console.error('line-webhook: work after the answer failed'));
