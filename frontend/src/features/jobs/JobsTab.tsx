@@ -14,7 +14,7 @@ import JobFormDrawer from './JobFormDrawer';
 import type { ReminderAccess } from './JobReminderField';
 import { KsIcon } from '../mobile/icons';
 import { useMobileLayout } from '../mobile/useMobileLayout';
-import { useFitFigures } from '../mobile/useFitFigures';
+import { DonutRing } from '../../components/ui/DonutRing';
 import { useCollapsingCard, useScrollTop } from '../mobile/useCollapsingCard';
 import JobPaymentDialog, { type PaymentMode } from './JobPaymentDialog';
 import { JobDeliveryDialog } from './JobDeliveryDialog';
@@ -771,14 +771,17 @@ export default function JobsTab({
   // Each stage adds up exactly the jobs its tab lists for the chosen period, search and filters, with
   // the amounts their cards show: still to receive (net) while working or awaiting payment, received
   // once closed. Tapping a stage opens its tab.
-  const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'closed' } as const;
+  /** The phone summary's ring: กำลังทำ in CI orange, รอรับเงิน in the money-owed red, ปิดงานแล้ว in the money-in green. */
+  const JOB_STAGE_COLORS = ['#E65F2B', '#B3261E', '#12804F'];
+const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'closed' } as const;
   const mobileSummary = React.useMemo(() => {
-    const sum = { working: 0, awaiting: 0, closed: 0, overdue: 0 };
+    const sum = { working: 0, awaiting: 0, closed: 0, overdue: 0, count: { working: 0, awaiting: 0, closed: 0 } };
     if (!mobile) return sum;
     const query = searchTerm.trim().toLowerCase();
     for (const j of jobs) {
       const stage = stageOf(j);
       if (!matchesPeriod(j, period, STAGE_TAB[stage]) || !matchesSearchAndFilters(j, query)) continue;
+      sum.count[stage] += 1;
       if (stage === 'closed') { sum.closed += j.received || netReceivable(j); continue; }
       sum[stage] += outstanding(j);
       if (describeJob(j).dueTone === 'overdue') sum.overdue += 1;
@@ -787,7 +790,6 @@ export default function JobsTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobs, statuses, searchTerm, period, filters, mobile]);
   const summaryRef = React.useRef<HTMLDivElement>(null);
-  useFitFigures(summaryRef, [mobile, mobileSummary.working, mobileSummary.awaiting, mobileSummary.closed, mobileSummary.overdue].join('|'));
   // The card closes into a bar as the list scrolls, exactly like the overview's (same hook, same timings).
   const card = useCollapsingCard<HTMLDivElement>();
   const summaryMetrics = useTransform(card.progress, [0, 0.45], [1, 0]);
@@ -924,40 +926,52 @@ export default function JobsTab({
             </button>
           </motion.div>
           {/* Shrinks into a one-line bar as the list scrolls, like the overview's card (useCollapsingCard). */}
-          <div className="ksm-hero" ref={summaryRef} role="group" aria-label={tr("สรุปงาน")} style={{ top: card.lead + 8 }}>
+          {/* The jobs in each stage as one ring with เลขากระรอก at work in the middle (owner's pick, 2026-12-22, design 3: "มีแต่
+              ตัวเลข…อยากให้ออกแบบให้ใหม่"). Each stage still adds up the jobs its tab lists, with its money under it, and tapping it
+              opens that tab. Shrinks into a one-line bar with the job count as the list scrolls (useCollapsingCard). */}
+          <div className="ksm-hero is-donut" ref={summaryRef} role="group" aria-label={tr("สรุปงาน")} style={{ top: card.lead + 8 }}>
             <motion.div className="ksm-hero-clip" style={{ height: card.expanded ? card.height : undefined, borderRadius: summaryRadius }}
               onClick={event => { if (card.progress.get() > 0.5 && !(event.target as HTMLElement).closest('button')) card.open(); }}>
               <div className="ksm-hero-inner" ref={card.innerRef}>
                 <div className="ksm-hero-row" ref={card.labelRef}>
-                  <div className="ksm-hero-label"><KsIcon name="coins" size={17} /><span>{tr("รอรับสุทธิ")}</span></div>
+                  <div className="ksm-hero-label"><KsIcon name="briefcase" size={17} /><span>{tr("สรุปงาน")}</span></div>
                   <motion.button type="button" className="ksm-hero-pill" onClick={(event) => openPanel(event, 'month')}
                     style={{ opacity: summaryFade, pointerEvents: summaryPointer }}
                     aria-haspopup="dialog" aria-expanded={panel?.kind === 'month'} aria-label={tr("ช่วงเวลา: {0}", periodLabel(period))}>
                     <span>{periodLabel(period)}</span><KsIcon name="down" size={15} />
                   </motion.button>
                 </div>
-                <div className="ksm-hero-figure">
-                  <motion.div ref={card.amountRef} className="ksm-net" style={{ x: card.amountX, y: card.amountY, scale: card.amountScale, transformOrigin: '0 0' }}>
-                    <strong data-metric="work" key={mobileSummary.working + mobileSummary.awaiting}>{formatCurrency(mobileSummary.working + mobileSummary.awaiting)}</strong>
+                <div className="ksm-jobs-ring">
+                  <motion.div className="ksm-jobs-ring-art" style={{ opacity: summaryMetrics }}>
+                    <DonutRing values={[mobileSummary.count.working, mobileSummary.count.awaiting, mobileSummary.count.closed]} colors={JOB_STAGE_COLORS} size={108} stroke={13}>
+                      <img src="/landing-v6/mascot/working.webp" alt="" width={56} height={56} />
+                    </DonutRing>
                   </motion.div>
-                  <motion.span className={`ksm-trend ${mobileSummary.overdue ? 'is-down' : 'is-plain'}`} style={{ opacity: summaryTrend }}>
-                    {mobileSummary.overdue ? tr("เลยกำหนด {0} งาน", mobileSummary.overdue) : tr("ไม่มีงานเลยกำหนด")}
-                  </motion.span>
+                  <div className="ksm-jobs-ring-side">
+                    <motion.div ref={card.amountRef} className="ksm-net" style={{ x: card.amountX, y: card.amountY, scale: card.amountScale, transformOrigin: '0 0' }}>
+                      <strong data-metric="count" key={mobileSummary.count.working + mobileSummary.count.awaiting + mobileSummary.count.closed}>
+                        {tr("{0} งาน", mobileSummary.count.working + mobileSummary.count.awaiting + mobileSummary.count.closed)}</strong>
+                    </motion.div>
+                    <motion.div className="ksm-jobs-legend" style={{ opacity: summaryMetrics, y: summaryMetricsY, pointerEvents: summaryPointer }}>
+                      {([
+                        { tab: 'working', label: tr("กำลังทำ"), value: mobileSummary.working, count: mobileSummary.count.working },
+                        { tab: 'waiting_payment', label: tr("รอรับเงิน"), value: mobileSummary.awaiting, count: mobileSummary.count.awaiting },
+                        { tab: 'closed', label: tr("ปิดงานแล้ว"), value: mobileSummary.closed, count: mobileSummary.count.closed },
+                      ] as const).map((metric, index) => (
+                        <button key={metric.tab} type="button" aria-pressed={subTab === metric.tab}
+                          onClick={() => setSubTab(subTab === metric.tab ? 'all' : metric.tab)}
+                          aria-label={tr("{0} {1} · แสดงงาน{2}", tr(metric.label), formatCurrency(metric.value), tr(metric.label))}>
+                          <i style={{ background: JOB_STAGE_COLORS[index] }} aria-hidden="true" />
+                          <span className="ksm-grow"><span>{tr(metric.label)}</span><small data-metric={metric.tab} key={metric.value}>{formatCurrency(metric.value)}</small></span>
+                          <b>{tr("{0} งาน", metric.count)}</b>
+                        </button>
+                      ))}
+                      <motion.span className={`ksm-jobs-late${mobileSummary.overdue ? ' is-late' : ''}`} style={{ opacity: summaryTrend }}>
+                        {mobileSummary.overdue ? tr("เลยกำหนด {0} งาน", mobileSummary.overdue) : tr("ไม่มีงานเลยกำหนด")}
+                      </motion.span>
+                    </motion.div>
+                  </div>
                 </div>
-                <motion.div className="ksm-hero-metrics" style={{ opacity: summaryMetrics, y: summaryMetricsY, pointerEvents: summaryPointer }}>
-                  {([
-                    { tab: 'working', label: tr("กำลังทำ"), value: mobileSummary.working },
-                    { tab: 'waiting_payment', label: tr("รอรับเงิน"), value: mobileSummary.awaiting },
-                    { tab: 'closed', label: tr("ปิดงานแล้ว"), value: mobileSummary.closed },
-                  ] as const).map(metric => (
-                    <button key={metric.tab} type="button" aria-pressed={subTab === metric.tab}
-                      onClick={() => setSubTab(subTab === metric.tab ? 'all' : metric.tab)}
-                      aria-label={tr("{0} {1} · แสดงงาน{2}", tr(metric.label), formatCurrency(metric.value), tr(metric.label))}>
-                      <span>{tr(metric.label)}</span>
-                      <b data-metric={metric.tab} key={metric.value}>{formatCurrency(metric.value)}</b>
-                    </button>
-                  ))}
-                </motion.div>
               </div>
             </motion.div>
           </div>
@@ -1034,6 +1048,11 @@ export default function JobsTab({
               onClick={() => setSubTab(tab.key)}
               className="ios-seg-item h-9 shrink-0 text-[13px]"
             >
+              {/* The phone ring's colours (2026-12-22): the same three stages, so the two pages read alike. */}
+              {tab.key !== 'all' && (
+                <i className="h-2 w-2 shrink-0 rounded-full" aria-hidden="true"
+                  style={{ background: JOB_STAGE_COLORS[tab.key === 'working' ? 0 : tab.key === 'waiting_payment' ? 1 : 2] }} />
+              )}
               {tr(tab.label)}
               <span>{tab.count}</span>
               {tab.amount !== undefined && tab.amount > 0 && (

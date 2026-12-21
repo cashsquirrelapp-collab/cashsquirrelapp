@@ -45,6 +45,7 @@ import {
 import { tr, T } from '../../i18n/tr';
 import { isPhaseOneFeatureAvailable } from '../../../../shared/featureAvailability';
 import type { StartTile } from '../mobile/MobileStart';
+import { buildCategoryReport } from '../report/reportData';
 interface DashboardTabProps {
   jobs: Job[];
   goals: Goal[];
@@ -67,7 +68,7 @@ interface DashboardTabProps {
   monthPicker?: React.ReactNode;
   onOpenTools?: () => void;
   /** Phones: หน้าแรก (banners and the menu grid) instead of the figures; the figures are the การเงิน tab. */
-  phoneStart?: Pick<MobileStartProps, 'banners' | 'tiles' | 'onFinance'>;
+  phoneStart?: Pick<MobileStartProps, 'banners' | 'tiles' | 'onFinance' | 'onReport'>;
   /** Phones: the plan whose member card การเงิน shows. */
   plan?: 'free' | 'plus' | 'pro';
   /** Phones' การเงิน: the money pages as หน้าแรก's round discs (App builds them with the menu's own rules). */
@@ -842,11 +843,14 @@ export default function DashboardTab({
       onOpen: () => onViewJob?.(nextEvent.jobId),
     } : null;
     if (phoneStart) {
+      // The same figures as รายงาน › หมวดหมู่, where the card leads.
+      const monthSpend = buildCategoryReport(jobs, expenses, selectedMonthKey);
       return (
         <MobileStart
           {...phoneStart}
           received={formatCurrency(totalReceived)}
           next={next}
+          spend={{ total: formatCurrency(monthSpend.expense), parts: monthSpend.expenseBy.map(bucket => bucket.received) }}
           onAddIncome={() => onQuickRecord?.('income')}
           onAddExpense={() => onQuickRecord?.('expense')}
           onCalendar={() => (onOpenCalendar ? onOpenCalendar() : onSwitchTab('calendar'))}

@@ -45,32 +45,58 @@ const shot=async(page:Page,name:string)=>{if(process.env.SHOTS){await page.waitF
 const calm=async(page:Page)=>{for(const close of await page.locator('.app-toast').getByRole('button',{name:/ปิด/}).all())await close.click().catch(()=>{});};
 const clear=async(page:Page)=>{await expect.poll(()=>textOverlapIssues(page)).toEqual([]);expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(0);};
 
-for(const [name,width,height,dark,pro] of [['computer',1440,900,false,true],['computer-dark',1440,900,true,true],['phone',390,844,false,true],['free',1440,900,false,false]] as const)
+// The look the owner picked (2026-12-22): the computer is formal design 3 "แนวโน้ม 6 เดือน" (money in, out and left beside six
+// months of bars, a tile per category with its change against last month, a note from เลขากระรอก); the phone is design 3
+// "วงโดนัท" (money out or in as one ring with the mascot in the middle and the categories under it).
+for(const [name,width,height,dark,pro] of [['computer',1440,900,false,true],['computer-dark',1440,900,true,true],['phone',390,844,false,true],['phone-320',320,700,false,true],['free',1440,900,false,false]] as const)
 test(`${name}: หมวดหมู่ shows a month's money in and out, where it went and where it came from, then the year`,async({page})=>{
+ const phone=width<744;
  await open(page,width,height,{dark,pro});
  const scope=page.getByTestId('category-scope');
  await expect(scope).toContainText('ธ.ค. 2569');
- await expect(page.getByText('฿34,500',{exact:true})).toBeVisible();
- await expect(page.getByText('฿12,629',{exact:true}).first()).toBeVisible();
- await expect(page.getByText('฿21,871',{exact:true})).toBeVisible();
  const spent=page.getByTestId('report-expense-categories');
  await expect(spent.locator('li')).toHaveCount(6);
  await expect(spent.locator('li').first()).toContainText('จ้างงานต่อ (Outsource)');
  await expect(spent.locator('li').nth(1)).toContainText('ค่าอุปกรณ์/ซอฟต์แวร์');
  await expect(spent.locator('li').nth(1)).toContainText('฿3,780');
  await expect(spent).toContainText('ค่าบริการ/สาธารณูปโภค');
- await expect(page.getByTestId('report-income-types').locator('li').first()).toContainText('ตัดต่อวิดีโอ');
- await expect(page.getByText('ใช้จ่ายมากที่สุด')).toBeVisible();
+ await expect(page.getByText('฿12,629',{exact:true}).first()).toBeVisible();
+ await expect(page.getByText('฿21,871',{exact:true})).toBeVisible();
+ if(phone){
+  // one ring, the mascot in its middle, nothing from the computer's tiles
+  await expect(spent.getByRole('img',{name:/รายจ่าย ฿12,629 ใน ธ.ค. 2569/})).toBeVisible();
+  await expect(page.getByTestId('category-trend')).toHaveCount(0);
+  await calm(page);await clear(page);await shot(page,`report-cat-${name}`);
+  await page.getByRole('tab',{name:'เงินเข้า',exact:true}).click();
+  const earned=page.getByTestId('report-income-types');
+  await expect(earned.locator('li').first()).toContainText('ตัดต่อวิดีโอ');
+  await expect(page.getByText('฿34,500',{exact:true})).toBeVisible();
+  await calm(page);await clear(page);await shot(page,`report-cat-in-${name}`);
+  await page.getByRole('tab',{name:'เงินออก',exact:true}).click();
+ }else{
+  await expect(page.getByText('฿34,500',{exact:true})).toBeVisible();
+  // six months on the axis; bars for Oct–Dec income and Nov–Dec spending (empty months draw none)
+  await expect(page.getByTestId('category-trend').locator('.recharts-xAxis .recharts-cartesian-axis-tick')).toHaveCount(6);
+  await expect(page.getByTestId('category-trend').locator('.recharts-bar-rectangle')).toHaveCount(5);
+  await expect(page.getByTestId('report-income-types').locator('li').first()).toContainText('ตัดต่อวิดีโอ');
+  // equipment went up ฿780 on November; the note names the two largest rises
+  await expect(spent.locator('li').nth(1).getByLabel('เพิ่มขึ้น ฿780 จากเดือนก่อน')).toBeVisible();
+  await expect(page.getByTestId('category-note')).toContainText('ข้อสังเกตจากเลขากระรอก');
+  await expect(page.getByTestId('category-note')).toContainText('จ้างงานต่อ (Outsource) เพิ่มขึ้น ฿5,000 และ ค่าโฆษณา/ยิงแอด เพิ่มขึ้น ฿1,500 จากเดือนก่อน');
+  await calm(page);await clear(page);await shot(page,`report-cat-${name}`);
+ }
  await expect(page.locator('main').getByText('อัปเกรด')).toHaveCount(0);
- await calm(page);await clear(page);await shot(page,`report-cat-${name}`);
  await page.getByRole('button',{name:'เดือนก่อนหน้า'}).click();
  await expect(scope).toContainText('พ.ย. 2569');
- await expect(page.getByText('฿6,000',{exact:true}).first()).toBeVisible();
  await expect(page.getByText('฿3,300',{exact:true}).first()).toBeVisible();
+ if(!phone)await expect(page.getByText('฿6,000',{exact:true}).first()).toBeVisible();
  await page.getByRole('radio',{name:'รายปี'}).click();
  await expect(scope).toContainText('ปี 2569');
- await expect(page.getByText('฿48,500',{exact:true}).first()).toBeVisible();
  await expect(page.getByText('฿15,929',{exact:true}).first()).toBeVisible();
+ if(!phone){
+  await expect(page.getByText('฿48,500',{exact:true}).first()).toBeVisible();
+  await expect(page.getByTestId('category-trend').locator('.recharts-xAxis .recharts-cartesian-axis-tick')).toHaveCount(12);
+ }
  await expect(spent.locator('li').first()).toContainText('ค่าอุปกรณ์/ซอฟต์แวร์');
  await expect(page.getByRole('button',{name:'ปีถัดไป'})).toBeDisabled();
  await calm(page);await clear(page);await shot(page,`report-cat-year-${name}`);

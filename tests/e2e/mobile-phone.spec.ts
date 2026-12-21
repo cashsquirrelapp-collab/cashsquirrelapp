@@ -134,7 +134,8 @@ test('390px phone: the menu\'s LINE section is for everyone, and the package liv
 });
 
 // งาน layered like the overview (owner, 2026-10-20): the bar's terracotta runs on behind the title and
-// half of a summary card. Each stage on the card adds up the jobs its tab lists, and tapping it opens that tab.
+// half of a summary card. Since 2026-12-22 (owner's pick, design 3) the card is a ring of how many jobs each stage has, with
+// the money of each stage under its name; each stage adds up the jobs its tab lists, and tapping it opens that tab.
 for (const width of [390, 320]) {
   test(`${width}px phone: งาน has the overview's terracotta header and a summary that follows its tabs`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
@@ -144,7 +145,10 @@ for (const width of [390, 320]) {
     await expect(page.locator('header.ksm-header')).toHaveClass(/is-hero/);
     const summary = page.getByRole('group', { name: 'สรุปงาน' });
     // b ฿7,000 and c ฿9,500 still to receive; a ฿18,000 received; nothing in progress, nothing late
-    await expect(summary.locator('[data-metric="work"]')).toHaveText('฿16,500');
+    await expect(summary.locator('[data-metric="count"]')).toHaveText('3 งาน');
+    await expect(summary.locator('[data-metric="waiting_payment"]')).toHaveText('฿16,500');
+    await expect(summary.getByRole('button', { name: /^รอรับเงิน/ })).toContainText('2 งาน');
+    await expect(summary.locator('img[src*="mascot/working"]')).toBeVisible();
     await expect(summary.getByRole('button', { name: /^กำลังทำ ฿0 / })).toBeVisible();
     await expect(summary.getByRole('button', { name: /^รอรับเงิน ฿16,500 / })).toBeVisible();
     await expect(summary.getByRole('button', { name: /^ปิดงานแล้ว ฿18,000 / })).toBeVisible();
@@ -199,7 +203,8 @@ for (const width of [390, 320]) {
     await page.getByRole('dialog', { name: 'เลือกช่วงเวลา' }).getByRole('button', { name: 'เดือนทั้งหมด', exact: true }).click();
     await expect(summary.getByRole('button', { name: 'ช่วงเวลา: เดือนทั้งหมด' })).toBeVisible();
     await page.getByRole('textbox', { name: 'ค้นหางาน' }).fill('ออกแบบ');
-    await expect(summary.locator('[data-metric="work"]')).toHaveText('฿9,500');
+    await expect(summary.locator('[data-metric="count"]')).toHaveText('1 งาน');
+    await expect(summary.locator('[data-metric="waiting_payment"]')).toHaveText('฿9,500');
     await expect(page.locator('.ksm-filter-note')).toBeVisible();
   });
 }
@@ -246,7 +251,7 @@ test('320px phone: งาน summary keeps every digit of hundreds of millions',
   await open(page, 10_000);
   await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('button', { name: 'งาน', exact: true }).click();
   const summary = page.getByRole('group', { name: 'สรุปงาน' });
-  await expect(summary.locator('[data-metric="work"]')).toHaveText('฿165,000,000');
+  await expect(summary.locator('[data-metric="waiting_payment"]')).toHaveText('฿165,000,000');
   await expect(summary.locator('[data-metric="closed"]')).toHaveText('฿180,000,000');
   await page.evaluate(() => document.fonts.ready);
   const cut = await summary.locator('[data-metric]').evaluateAll(nodes => nodes.filter(node => node.scrollWidth > node.clientWidth + 1).map(node => node.textContent));
@@ -439,40 +444,53 @@ for (const width of [390, 320]) {
   });
 }
 
-// หน้าแรก (owner, 2026-12-15, design 2): its menu keeps what การเงิน does not have, every icon is the one CI orange
-// ("ไปในทางทิศทางเดียวกันกับ CI"), and the rust bar keeps its rounded bottom while the page slides under it
-// ("ไม่อยากให้มันมีขอบตัด ... หดลง ... เป็นสี่เหลี่ยมโค้ง").
+// หน้าแรก (owner's pick, 2026-12-22, design ก): the menu sits on the rust header in a block with a rounded bottom, ten white
+// discs with the one CI orange (งาน and ตารางงาน are in the bottom bar; เลขากระรอก and เชื่อม LINE are left out), the bar keeps
+// its rounded bottom while the page slides under it, and the month's spending ring opens รายงาน › หมวดหมู่.
 for (const width of [390, 320]) {
-  test(`${width}px phone: หน้าแรก has the document buttons in CI orange under a rounded rust bar`, async ({ page }) => {
+  test(`${width}px phone: หน้าแรก has ten menu buttons on a rounded rust header and a spending ring`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await open(page, 1);
     await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('button', { name: 'หน้าแรก', exact: true }).click();
     const start = page.locator('.ksm-start');
     const menu = start.getByRole('navigation', { name: 'เมนู', exact: true });
-    await expect(menu.getByRole('button')).toHaveText(['เอกสาร', '50 ทวิ', 'คลังเอกสาร', 'ทั้งหมด']);
+    await expect(menu.getByRole('button')).toHaveText(['เงินรอรับ', 'รายจ่าย', 'รายงาน', 'ภาษี', 'เอกสาร', '50 ทวิ', 'คลังเอกสาร', 'แจ้งปัญหา', 'ตั้งค่า', 'ทั้งหมด']);
+    await expect(menu.getByRole('button', { name: /เลขากระรอก|LINE|^งาน$|ตารางงาน/ })).toHaveCount(0);
     const tops = await menu.getByRole('button').evaluateAll(buttons => buttons.map(button => Math.round(button.getBoundingClientRect().top)));
-    expect(new Set(tops).size).toBe(1);
-    const iconColours = await start.locator('.ksm-start-disc, .ksm-start-money-icon, .ksm-start-add.is-out .ksm-start-add-icon')
-      .evaluateAll(nodes => [...new Set(nodes.map(node => getComputedStyle(node).color))]);
-    // One colour, the CI orange of the theme on show (#E65F2B light, #FFA473 dark).
-    expect(iconColours).toHaveLength(1);
-    expect(['rgb(230, 95, 43)', 'rgb(255, 164, 115)']).toContain(iconColours[0]);
+    expect(new Set(tops).size).toBe(3);
+    // the first row starts below the bar with the ask box, not half under it
+    expect(await page.evaluate(() => document.querySelector('.ksm-start-disc')!.getBoundingClientRect().top - document.querySelector('.ksm-header')!.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(8);
+    const discs = await menu.locator('.ksm-start-disc').evaluateAll(nodes => [...new Set(nodes.map(node => `${getComputedStyle(node).color}|${getComputedStyle(node).backgroundColor}`))]);
+    // One look for all ten, in the theme on show (the app follows the time of day): CI orange on white, or on dark brown at night.
+    const dark = await page.evaluate(() => document.documentElement.classList.contains('dark'));
+    expect(discs).toEqual([dark ? 'rgb(255, 164, 115)|rgb(43, 33, 28)' : 'rgb(230, 95, 43)|rgb(255, 255, 255)']);
+    const hero = start.locator('.ksm-start-hero');
+    expect(await hero.evaluate(node => [getComputedStyle(node).borderBottomLeftRadius, getComputedStyle(node).backgroundColor])).toEqual(['34px', dark ? 'rgb(61, 23, 9)' : 'rgb(166, 63, 27)']);
+    // the money strip, the record buttons and กำหนดถัดไป stay; the banners moved under the spending card
+    await expect(start.getByRole('button', { name: /เดือนนี้รับเงินแล้ว/ })).toBeVisible();
+    await expect(start.getByRole('button', { name: /เพิ่มรายรับ/ })).toBeVisible();
+    await expect(start.getByRole('heading', { name: 'กำหนดถัดไป' })).toBeVisible();
+    const spend = start.locator('.ksm-start-spend');
+    await expect(spend).toContainText('เดือนนี้ใช้ไป');
+    expect((await start.locator('.ksm-banners').boundingBox())!.y).toBeGreaterThan((await spend.boundingBox())!.y);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(await textOverlapIssues(page)).toEqual([]);
 
+    // at the top the bar and the menu block are one rust frame; scrolled, the menu slides under the bar's rounded edge
     const header = page.locator('.ksm-header.has-ask');
     const radius = () => header.evaluate(node => getComputedStyle(node).borderBottomLeftRadius);
     expect(await radius()).toBe('30px');
-    await page.evaluate(() => { (document.querySelector('#main-content') as HTMLElement).scrollTop = 400; });
-    await expect.poll(async () => {
-      const bar = (await header.boundingBox())!;
-      const banner = (await start.locator('.ksm-banners').boundingBox())!;
-      return banner.y < bar.y + bar.height;
-    }).toBe(true);
+    const bar = (await header.boundingBox())!;
+    expect((await hero.boundingBox())!.y).toBeLessThan(bar.y + bar.height - 20);
+    await page.evaluate(() => { (document.querySelector('#main-content') as HTMLElement).scrollTop = 200; });
+    await expect.poll(async () => (await menu.getByRole('button').first().boundingBox())!.y < bar.y + bar.height).toBe(true);
     expect(await radius()).toBe('30px');
     await page.evaluate(() => { (document.querySelector('#main-content') as HTMLElement).scrollTop = 0; });
 
-    await menu.getByRole('button', { name: 'คลังเอกสาร', exact: true }).click();
+    await spend.click();
+    await expect(page.getByRole('tab', { name: 'หมวดหมู่', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('button', { name: 'หน้าแรก', exact: true }).click();
+    await page.locator('.ksm-start').getByRole('navigation', { name: 'เมนู', exact: true }).getByRole('button', { name: 'คลังเอกสาร', exact: true }).click();
     await expect(page.locator('.ksm-start')).toHaveCount(0);
   });
 }

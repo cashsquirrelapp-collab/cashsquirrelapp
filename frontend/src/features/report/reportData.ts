@@ -203,6 +203,57 @@ export function shiftScope(scope: string, by: number): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
+export interface CategoryTrend {
+  /** The months the bars stand for, oldest first: the six months up to a month, or the twelve months of a year. */
+  months: string[];
+  income: number[];
+  expense: number[];
+  /** Each category's (or job type's) amount in every month of `months`, keyed as in CategoryReport's buckets. */
+  expenseSeries: Map<string, number[]>;
+  incomeSeries: Map<string, number[]>;
+  /** The month or year before `scope`, for "compared with last month / last year". */
+  previous: CategoryReport;
+}
+
+/**
+ * The computer's หมวดหมู่ (owner's pick, 2026-12-22, formal design 3): how income and spending moved over the last six months
+ * (a year: its twelve months), and each category over the same months, beside the month or year before for comparison.
+ */
+export function buildCategoryTrend(jobs: readonly Job[], expenses: readonly Expense[], scope: string): CategoryTrend {
+  const months = scope.length === 4
+    ? Array.from({ length: 12 }, (_, index) => `${scope}-${String(index + 1).padStart(2, '0')}`)
+    : Array.from({ length: 6 }, (_, index) => shiftScope(scope, index - 5));
+  const reports = months.map(month => buildCategoryReport(jobs, expenses, month));
+  const series = (pick: (report: CategoryReport) => Bucket[]) => {
+    const map = new Map<string, number[]>();
+    reports.forEach((report, index) => {
+      for (const bucket of pick(report)) {
+        const row = map.get(bucket.key) ?? months.map(() => 0);
+        row[index] = bucket.received;
+        map.set(bucket.key, row);
+      }
+    });
+    return map;
+  };
+  return {
+    months,
+    income: reports.map(report => report.income),
+    expense: reports.map(report => report.expense),
+    expenseSeries: series(report => report.expenseBy),
+    incomeSeries: series(report => report.incomeBy),
+    previous: buildCategoryReport(jobs, expenses, shiftScope(scope, -1)),
+  };
+}
+
+/** The two categories that grew most against the period before (for เลขากระรอก's one-line note), largest rise first. */
+export function biggestRises(now: readonly Bucket[], before: readonly Bucket[], limit = 2): { key: string; by: number }[] {
+  const earlier = new Map(before.map(bucket => [bucket.key, bucket.received]));
+  return now.map(bucket => ({ key: bucket.key, by: bucket.received - (earlier.get(bucket.key) ?? 0) }))
+    .filter(rise => rise.by > 0)
+    .sort((a, b) => b.by - a.by || a.key.localeCompare(b.key, 'th'))
+    .slice(0, limit);
+}
+
 // ---- Credit term: when the money still owed is due ----
 
 export type AgingKey = 'overdue' | 'today' | 'within7' | 'within14' | 'within30' | 'later' | 'undated';

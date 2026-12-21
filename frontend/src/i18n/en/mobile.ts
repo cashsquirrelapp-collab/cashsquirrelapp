@@ -85,4 +85,6 @@ export const mobile: Record<string, string> = {
   "จดหรือส่งสลิป": "Type it or send a slip",
   "เดือนนี้รับเงินแล้ว": "Received this month",
   "ดูการเงิน": "See finance",
+  "เดือนนี้ใช้ไป": "Spent this month",
+  "ดูรายงานหมวดหมู่": "See categories report",
 };

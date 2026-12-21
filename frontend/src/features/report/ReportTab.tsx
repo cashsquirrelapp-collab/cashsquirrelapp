@@ -1,14 +1,16 @@
 import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Download, Lock, X } from 'lucide-react';
+import { BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Download, Lock, MoreHorizontal, X } from 'lucide-react';
 import type { Expense, Job } from '../../../../shared/types';
 import { csvCell, exportJobsToCSV, formatAxisBaht, formatCurrency, formatMonthKey, safeFormatThaiDate, toLocalDateKey } from '../../utils';
 import { Mascot } from '../../components/mascot/Mascot';
 import PageHeader from '../../components/ui/PageHeader';
 import { uiSurface } from '../../components/ui/uiStyles';
 import { IncomeExportDialog } from './IncomeExport';
-import { AGING_LABELS, UNNAMED_CLIENT, buildCategoryReport, buildReport, creditAging, jobsInBucket, shiftScope, type AgingKey, type Bucket, type Report, type ReportPeriod } from './reportData';
+import { AGING_LABELS, UNNAMED_CLIENT, biggestRises, buildCategoryReport, buildCategoryTrend, buildReport, creditAging, jobsInBucket, shiftScope, type AgingKey, type Bucket, type CategoryReport, type Report, type ReportPeriod } from './reportData';
+import { DonutRing, INCOME_COLORS, MiniBars, REST_COLOR, SPEND_COLORS, expenseIcon, incomeIcon } from './categoryVisuals';
+import { useMobileLayout } from '../mobile/useMobileLayout';
 
 import { tr, T } from '../../i18n/tr';
 // รายงาน: looking back. Where job income came from (clients, job types), how it moved month to
@@ -403,18 +405,26 @@ function topWithOthers(buckets: Bucket[]): Bucket[] {
 }
 
 function Categories({ jobs, expenses, onSwitchTab }: { jobs: Job[]; expenses: Expense[]; onSwitchTab: (tabId: string) => void }) {
+  const phone = useMobileLayout();
   const [scope, setScope] = useState(thisMonth);
   const year = scope.length === 4;
   const latest = year ? thisMonth().slice(0, 4) : thisMonth();
   const data = useMemo(() => buildCategoryReport(jobs, expenses, scope), [jobs, expenses, scope]);
   const label = year ? tr("ปี {0}", formatMonthKey(`${scope}-01`).split(' ').pop() ?? scope) : formatMonthKey(scope);
-  const left = data.income - data.expense;
-  const topSpend = data.expenseBy[0], topIncome = data.incomeBy[0];
   const mode = (wantYear: boolean) => {
     if (wantYear === year) return;
     setScope(wantYear ? scope.slice(0, 4) : (scope === thisMonth().slice(0, 4) ? thisMonth() : `${scope}-12`));
   };
   const stepCls = 'flex h-8 w-8 items-center justify-center rounded-[10px] text-brand-muted transition-colors hover:bg-brand-faint hover:text-brand-text disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent cursor-pointer';
+  const noExpense = (
+    <div className="flex flex-col items-center gap-2 py-6 text-center">
+      <p className="text-[13px] text-brand-muted">{tr("ยังไม่มีรายจ่ายใน {0}", label)}</p>
+      <button type="button" onClick={() => onSwitchTab('incomeExpense')} className="inline-flex items-center gap-1 text-xs font-medium text-[#C24A16] hover:underline cursor-pointer dark:text-orange-300">
+        {tr("บันทึกรายจ่าย")}{' '}<ArrowRight className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+  const noIncome = <p className="py-6 text-center text-[13px] text-brand-muted">{tr("ยังไม่มีเงินเข้าใน {0}", label)}</p>;
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -431,47 +441,211 @@ function Categories({ jobs, expenses, onSwitchTab }: { jobs: Job[]; expenses: Ex
           <button type="button" className={stepCls} onClick={() => setScope(shiftScope(scope, 1))} disabled={scope >= latest} aria-label={year ? tr("ปีถัดไป") : tr("เดือนถัดไป")}><ChevronRight className="h-4 w-4" /></button>
         </div>
       </div>
-
-      <SummaryStrip items={[
-        { label: tr("รายรับ"), value: formatCurrency(data.income) },
-        { label: tr("รายจ่าย"), value: formatCurrency(data.expense) },
-        { label: tr("คงเหลือ"), value: <span className={left < 0 ? 'text-[#C43A3A] dark:text-rose-300' : ''}>{formatCurrency(left)}</span> },
-        { label: tr("รายการรายจ่าย"), value: data.expenseCount.toLocaleString() },
-      ]} />
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Fact label={tr("ใช้จ่ายมากที่สุด")} title={topSpend ? tr(topSpend.key) : '—'} value={topSpend ? formatCurrency(topSpend.received) : undefined}
-          sub={topSpend ? tr("{0}% ของรายจ่าย", pct(topSpend.received, data.expense)) : undefined} />
-        <Fact label={tr("รายรับมากที่สุดจาก")} title={topIncome ? tr(topIncome.key) : '—'} value={topIncome ? formatCurrency(topIncome.received) : undefined}
-          sub={topIncome ? tr("{0}% ของรายรับ", pct(topIncome.received, data.income)) : undefined} />
-      </div>
-
-      <div className="grid gap-3 lg:grid-cols-2">
-        <section className={`${card} p-4 sm:p-5`} aria-label={tr("รายจ่ายตามหมวดหมู่")} data-testid="report-expense-categories">
-          <h2 className="text-[15px] font-semibold text-brand-text">{tr("รายจ่ายตามหมวดหมู่")}</h2>
-          <p className="mb-3 mt-0.5 text-xs text-brand-muted">{tr("ใช้จ่ายไปกับหมวดไหนมากที่สุด")}</p>
-          {data.expenseBy.length ? (
-            <RankingBars buckets={topWithOthers(data.expenseBy)} total={data.expense} meta={(b) => tr("{0} รายการ", b.count)} />
-          ) : (
-            <div className="flex flex-col items-center gap-2 py-6 text-center">
-              <p className="text-[13px] text-brand-muted">{tr("ยังไม่มีรายจ่ายใน {0}", label)}</p>
-              <button type="button" onClick={() => onSwitchTab('incomeExpense')} className="inline-flex items-center gap-1 text-xs font-medium text-[#C24A16] hover:underline cursor-pointer dark:text-orange-300">
-                {tr("บันทึกรายจ่าย")}{' '}<ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )}
-        </section>
-        <section className={`${card} p-4 sm:p-5`} aria-label={tr("รายรับตามประเภทงาน")} data-testid="report-income-types">
-          <h2 className="text-[15px] font-semibold text-brand-text">{tr("รายรับตามประเภทงาน")}</h2>
-          <p className="mb-3 mt-0.5 text-xs text-brand-muted">{tr("รายรับมาจากงานแบบไหนมากที่สุด")}</p>
-          {data.incomeBy.length ? (
-            <RankingBars buckets={topWithOthers(data.incomeBy)} total={data.income} meta={(b) => tr("{0} งาน", b.count)} />
-          ) : (
-            <p className="py-6 text-center text-[13px] text-brand-muted">{tr("ยังไม่มีเงินเข้าใน {0}", label)}</p>
-          )}
-        </section>
-      </div>
+      {phone
+        ? <PhoneCategories data={data} year={year} label={label} noExpense={noExpense} noIncome={noIncome} />
+        : <DeskCategories jobs={jobs} expenses={expenses} scope={scope} data={data} noExpense={noExpense} noIncome={noIncome} />}
     </>
+  );
+}
+
+const MASCOT = (pose: 'report' | 'received' | 'working') => `/landing-v6/mascot/${pose}.webp`;
+const signed = (sign: '+' | '−', amount: number) => <><span aria-hidden="true">{amount > 0 ? sign : ''}</span><span>{formatCurrency(amount)}</span></>;
+
+/** Up or down against the period before, coloured by what is good news: more spending is red, more income green. */
+function Change({ now, before, income, than }: { now: number; before: number; income: boolean; than: string }) {
+  const diff = now - before;
+  if (diff === 0) return <span className="text-brand-muted">{tr("เท่าเดิม")}</span>;
+  const up = diff > 0;
+  const good = up === income;
+  const Icon = up ? ArrowUpRight : ArrowDownRight;
+  return (
+    <span className={`inline-flex items-center gap-0.5 ${good ? 'text-[#12804F] dark:text-emerald-300' : 'text-[#B3261E] dark:text-rose-300'}`}
+      aria-label={up ? tr("เพิ่มขึ้น {0} {1}", formatCurrency(diff), than) : tr("ลดลง {0} {1}", formatCurrency(-diff), than)}>
+      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span className="font-mono" aria-hidden="true">{formatCurrency(Math.abs(diff))}</span>
+    </span>
+  );
+}
+
+// The computer (owner's pick, 2026-12-22, formal design 3 "แนวโน้ม 6 เดือน"): money in, out and left beside six months of bars
+// (a year: its twelve months), then a tile per category with its share, the change against last month and its own small bars,
+// and one plain note from เลขากระรอก on what grew most.
+function DeskCategories({ jobs, expenses, scope, data, noExpense, noIncome }: {
+  jobs: Job[]; expenses: Expense[]; scope: string; data: CategoryReport; noExpense: React.ReactNode; noIncome: React.ReactNode;
+}) {
+  const year = scope.length === 4;
+  const trend = useMemo(() => buildCategoryTrend(jobs, expenses, scope), [jobs, expenses, scope]);
+  const highlight = year ? null : trend.months.length - 1;
+  const than = year ? tr("จากปีก่อน") : tr("จากเดือนก่อน");
+  const left = data.income - data.expense;
+  const leftBefore = trend.previous.income - trend.previous.expense;
+  const rises = biggestRises(data.expenseBy, trend.previous.expenseBy);
+  const named = (key: string) => tr(key);
+  const note = rises.length >= 2 ? tr("รายจ่ายหมวด {0} เพิ่มขึ้น {1} และ {2} เพิ่มขึ้น {3} {4}", named(rises[0].key), formatCurrency(rises[0].by), named(rises[1].key), formatCurrency(rises[1].by), than)
+    : rises.length === 1 ? tr("รายจ่ายหมวด {0} เพิ่มขึ้น {1} {2}", named(rises[0].key), formatCurrency(rises[0].by), than)
+    : data.expense < trend.previous.expense ? tr("รายจ่ายรวมลดลง {0} {1}", formatCurrency(trend.previous.expense - data.expense), than)
+    : null;
+  const chart = trend.months.map((month, index) => ({ month, label: shortMonth(month), income: trend.income[index], expense: trend.expense[index], on: highlight === null || index === highlight }));
+  const before = (buckets: Bucket[], key: string) => buckets.find(bucket => bucket.key === key)?.received ?? 0;
+  const tiles = (buckets: Bucket[], total: number, income: boolean) => {
+    const shown = topWithOthers(buckets);
+    const series = income ? trend.incomeSeries : trend.expenseSeries;
+    const previous = income ? trend.previous.incomeBy : trend.previous.expenseBy;
+    return (
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {shown.map((bucket, index) => {
+          const rest = index === TOP_N;
+          const Icon = rest ? MoreHorizontal : income ? incomeIcon(bucket.key) : expenseIcon(bucket.key);
+          const values = rest ? null : series.get(bucket.key);
+          return (
+            <li key={bucket.key} className="flex min-w-0 flex-col gap-3 rounded-2xl border border-brand-border p-4">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${income ? 'bg-[#E7F4EC] text-[#12804F] dark:bg-emerald-500/10 dark:text-emerald-300' : 'bg-[#FBEDE6] text-[#C24A16] dark:bg-orange-500/10 dark:text-orange-300'}`}>
+                  <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                </span>
+                <span className="truncate text-[13.5px] font-medium text-brand-text">{tr(bucket.key)}</span>
+              </div>
+              <div className="flex items-end justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate font-mono text-xl font-semibold leading-tight text-brand-text">{formatCurrency(bucket.received)}</p>
+                  <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-brand-muted">
+                    <span>{pct(bucket.received, total)}%</span>
+                    {!rest && <><span aria-hidden="true">·</span><Change now={bucket.received} before={before(previous, bucket.key)} income={income} than={than} /></>}
+                  </p>
+                </div>
+                {values && <MiniBars values={values} highlight={highlight} color={income ? '#12804F' : '#E65F2B'} width={year ? 96 : 84} height={44} />}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  };
+  return (
+    <div className="space-y-4 [--minibar-rest:#E8DFD6] dark:[--minibar-rest:#3B3531]">
+      <section className={`${card} grid gap-6 p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.55fr)]`} aria-label={tr("รายรับ รายจ่าย และคงเหลือ")}>
+        <div className="flex min-w-0 flex-col justify-center">
+          <dl className="space-y-2.5">
+            {[
+              { name: tr("รายรับ"), value: signed('+', data.income), tone: 'text-[#12804F] dark:text-emerald-300' },
+              { name: tr("รายจ่าย"), value: signed('−', data.expense), tone: 'text-[#B3261E] dark:text-rose-300' },
+            ].map(row => (
+              <div key={row.name} className="flex items-baseline justify-between gap-4">
+                <dt className="text-[13px] text-brand-muted">{row.name}</dt>
+                <dd className={`font-mono text-lg font-semibold ${row.tone}`}>{row.value}</dd>
+              </div>
+            ))}
+            <div className="flex items-baseline justify-between gap-4 border-t border-brand-border pt-2.5">
+              <dt className="text-[13px] font-medium text-brand-text">{tr("คงเหลือ")}</dt>
+              <dd className={`font-mono text-2xl font-semibold ${left < 0 ? 'text-[#B3261E] dark:text-rose-300' : 'text-brand-text'}`}>{formatCurrency(left)}</dd>
+            </div>
+          </dl>
+          <p className="mt-3 flex flex-wrap items-center gap-x-1.5 text-xs text-brand-muted">
+            <span>{year ? tr("คงเหลือเทียบปีก่อน") : tr("คงเหลือเทียบเดือนก่อน")}</span>
+            <Change now={left} before={leftBefore} income than={than} />
+          </p>
+        </div>
+        <div className="min-w-0">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[15px] font-semibold text-brand-text">{year ? tr("รายเดือนของ{0}", tr("ปี {0}", formatMonthKey(`${scope}-01`).split(' ').pop() ?? scope)) : tr("6 เดือนล่าสุด")}</h2>
+            <span className="flex items-center gap-3 text-xs text-brand-muted">
+              <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[3px] bg-[#12804F]" aria-hidden="true" />{tr("รายรับ")}</span>
+              <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[3px] bg-[#C24A16]" aria-hidden="true" />{tr("รายจ่าย")}</span>
+            </span>
+          </div>
+          <div className="h-[190px] w-full" data-testid="category-trend">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chart} margin={{ top: 4, right: 4, left: -12, bottom: 0 }} barGap={3} barCategoryGap={year ? '22%' : '30%'}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-brand-border)" vertical={false} />
+                <XAxis dataKey="label" stroke="var(--color-brand-muted)" fontSize={11} tickLine={false} axisLine={false} interval={0} />
+                <YAxis stroke="var(--color-brand-muted)" fontSize={11} tickLine={false} axisLine={false} tickCount={4} tickFormatter={(v) => formatAxisBaht(Number(v))} />
+                <Tooltip cursor={{ fill: 'var(--color-brand-faint)' }} formatter={(v, name) => [formatCurrency(Number(v ?? 0)), name === 'income' ? tr("รายรับ") : tr("รายจ่าย")]}
+                  labelFormatter={(_, payload) => payload?.[0] ? formatMonthKey(payload[0].payload.month) : ''}
+                  contentStyle={{ borderRadius: 12, border: '1px solid var(--color-brand-border)', background: 'var(--color-brand-white)', fontSize: 12 }} />
+                <Bar dataKey="income" radius={[4, 4, 0, 0]} maxBarSize={18}>{chart.map(row => <Cell key={row.month} fill={row.on ? '#12804F' : '#9CCDB2'} />)}</Bar>
+                <Bar dataKey="expense" radius={[4, 4, 0, 0]} maxBarSize={18}>{chart.map(row => <Cell key={row.month} fill={row.on ? '#C24A16' : '#E8B49A'} />)}</Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </section>
+
+      <section className={`${card} p-4 sm:p-5`} aria-label={tr("รายจ่ายตามหมวดหมู่")} data-testid="report-expense-categories">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-[15px] font-semibold text-brand-text">{tr("รายจ่ายตามหมวดหมู่")}</h2>
+          {data.expenseBy.length > 0 && <span className="text-xs text-brand-muted">{tr("{0} รายการ", data.expenseCount)}</span>}
+        </div>
+        {data.expenseBy.length ? tiles(data.expenseBy, data.expense, false) : noExpense}
+        {note && (
+          <div className="mt-4 flex items-center gap-3 rounded-2xl bg-brand-faint px-4 py-3" data-testid="category-note">
+            <img src={MASCOT('report')} alt="" width={40} height={40} className="h-10 w-10 shrink-0 object-contain" />
+            <p className="min-w-0 text-[13px] leading-relaxed text-brand-text"><span className="font-semibold">{tr("ข้อสังเกตจากเลขากระรอก")}</span>{' '}<span className="text-brand-muted">{note}</span></p>
+          </div>
+        )}
+      </section>
+
+      <section className={`${card} p-4 sm:p-5`} aria-label={tr("รายรับตามประเภทงาน")} data-testid="report-income-types">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-[15px] font-semibold text-brand-text">{tr("รายรับตามประเภทงาน")}</h2>
+          <span className="text-xs text-brand-muted">{tr("รายรับมาจากงานแบบไหนมากที่สุด")}</span>
+        </div>
+        {data.incomeBy.length ? tiles(data.incomeBy, data.income, true) : noIncome}
+      </section>
+    </div>
+  );
+}
+
+// The phone (owner's pick, 2026-12-22, design 3 "วงโดนัท": "มือถือต้องทำให้มันดูง่าย"): money out or in as one ring with
+// เลขากระรอก in the middle, the list of categories under it, and what is left at the bottom.
+function PhoneCategories({ data, year, label, noExpense, noIncome }: { data: CategoryReport; year: boolean; label: string; noExpense: React.ReactNode; noIncome: React.ReactNode }) {
+  const [side, setSide] = useState<'out' | 'in'>('out');
+  const out = side === 'out';
+  const buckets = topWithOthers(out ? data.expenseBy : data.incomeBy);
+  const total = out ? data.expense : data.income;
+  const colors = out ? SPEND_COLORS : INCOME_COLORS;
+  const color = (index: number) => (index === TOP_N ? REST_COLOR : colors[index % colors.length]);
+  const left = data.income - data.expense;
+  return (
+    <section className={`${card} p-4 [--donut-track:#EFE8E1] dark:[--donut-track:#3B3531]`} aria-label={out ? tr("รายจ่ายตามหมวดหมู่") : tr("รายรับตามประเภทงาน")}
+      data-testid={out ? 'report-expense-categories' : 'report-income-types'}>
+      <div className="mx-auto mb-4 flex w-fit items-center gap-0.5 rounded-xl bg-brand-faint p-0.5" role="tablist" aria-label={tr("เงินออกหรือเงินเข้า")}>
+        {([['out', tr("เงินออก")], ['in', tr("เงินเข้า")]] as const).map(([key, text]) => (
+          <button key={key} type="button" role="tab" aria-selected={side === key} onClick={() => setSide(key)}
+            className={`flex h-9 min-w-[96px] items-center justify-center rounded-[10px] px-4 text-[13px] font-medium transition-colors cursor-pointer ${side === key
+              ? 'bg-brand-white text-brand-text shadow-[0_1px_3px_rgba(33,29,26,0.12)] dark:bg-stone-700' : 'text-brand-muted'}`}>{text}</button>
+        ))}
+      </div>
+      <div className="flex justify-center">
+        <DonutRing values={buckets.map(bucket => bucket.received)} colors={buckets.map((_, index) => color(index))} size={220} stroke={24}
+          label={out ? tr("รายจ่าย {0} ใน {1}", formatCurrency(total), label) : tr("รายรับ {0} ใน {1}", formatCurrency(total), label)}>
+          <img src={MASCOT(out ? 'report' : 'received')} alt="" width={68} height={68} className="h-[68px] w-[68px] object-contain" />
+          <span className="mt-0.5 text-xs text-brand-muted">{out ? (year ? tr("ใช้ไปทั้งปี") : tr("ใช้ไปทั้งเดือน")) : (year ? tr("รับทั้งปี") : tr("รับทั้งเดือน"))}</span>
+          <span className={`font-mono text-[22px] font-semibold leading-tight ${out ? 'text-brand-text' : 'text-[#12804F] dark:text-emerald-300'}`}>{formatCurrency(total)}</span>
+        </DonutRing>
+      </div>
+      {buckets.length ? (
+        <ul className="mt-4 space-y-2">
+          {buckets.map((bucket, index) => {
+            const Icon = index === TOP_N ? MoreHorizontal : out ? expenseIcon(bucket.key) : incomeIcon(bucket.key);
+            return (
+              <li key={bucket.key} className="flex min-w-0 items-center gap-3 rounded-2xl border border-brand-border bg-brand-faint/50 px-3 py-2.5">
+                <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full text-white" style={{ backgroundColor: color(index) }}>
+                  <Icon className="h-[17px] w-[17px]" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[14px] leading-snug text-brand-text">{tr(bucket.key)}</span>
+                  <span className="block text-[11.5px] text-brand-muted">{pct(bucket.received, total)}% · {out ? tr("{0} รายการ", bucket.count) : tr("{0} งาน", bucket.count)}</span>
+                </span>
+                <span className={`shrink-0 font-mono text-[15px] font-semibold ${out ? 'text-brand-text' : 'text-[#12804F] dark:text-emerald-300'}`}>{formatCurrency(bucket.received)}</span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : <div className="mt-2">{out ? noExpense : noIncome}</div>}
+      <div className="mt-4 flex items-baseline justify-between gap-3 border-t border-brand-border pt-3">
+        <span className="text-[13px] text-brand-muted">{year ? tr("คงเหลือทั้งปี") : tr("คงเหลือทั้งเดือน")}</span>
+        <span className={`font-mono text-base font-semibold ${left < 0 ? 'text-[#B3261E] dark:text-rose-300' : 'text-brand-text'}`}>{formatCurrency(left)}</span>
+      </div>
+    </section>
   );
 }
 

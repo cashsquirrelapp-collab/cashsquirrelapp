@@ -971,11 +971,8 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
    next date. Each tile's glyph carries its own colour; the disc behind it is one neutral grey (owner chose design 3:
    coloured frames looked "ก้องแก๊ง"). Flow layout only, so nothing can overlap. */
 .ksm-start { font-size: 15px; line-height: 1.5; color: var(--ksm-text); padding-bottom: 8px; }
-.ksm-banners { position: relative; margin: -10px -16px 0; padding-top: 6px; }
-/* The header's rust runs on behind the top half of the banner (owner's picture, 2026-12-06), and on upward out of
-   sight so a pull past the top never shows a light gap. */
-.ksm-banners::before { content: ''; position: absolute; left: 0; right: 0; bottom: calc(50% + 6px); height: 100vh; background: var(--ksm-hero); pointer-events: none; }
-.ksm-banners > * { position: relative; }
+/* The banners sit lower on the page since the menu moved onto the rust (owner's pick, 2026-12-22, design ก). */
+.ksm-banners { position: relative; margin: 16px -16px 0; }
 .ksm-start .ksm-start-money { margin-top: 14px; }
 .ksm-banner-rail { display: flex; gap: 10px; padding: 0 16px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-left: 16px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .ksm-banner-rail::-webkit-scrollbar { display: none; }
@@ -1040,8 +1037,32 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
    the top the rust behind the banner fills the bar's corners, so the two read as one frame; scrolling up, that rust rises
    into the bar and the banner slides under its rounded edge, so no straight cut line ever shows. */
 .ksm-header.is-hero.has-ask { z-index: 3; margin-bottom: -32px; }
-body:has(.ksm-header.has-ask) .ksm-start { padding-top: 32px; }
-body:has(.ksm-header.has-ask) .ksm-banners::before { bottom: 48%; border-radius: 0 0 30px 30px; background: var(--ksm-hero); }
+
+/* หน้าแรก's menu on the rust (owner's pick, 2026-12-22, design ก: "ครึ่งบน…เป็นจอโค้งสี่เหลี่ยมโค้ง", "หน้าแรกควรมีปุ่มเมนูที่เยอะกว่านี้").
+   The block reaches up under the bar's lower 32px, so at the top the two read as one rust frame with this block's rounded
+   bottom; scrolling up, the menu slides under the bar's own rounded edge, so no straight cut line ever shows. Its rust also
+   runs on upward out of sight, so a pull past the top never shows a light gap. */
+.ksm-start-hero { position: relative; margin: -10px -16px 0; padding: 12px 16px 22px; border-radius: 0 0 34px 34px; background: var(--ksm-hero); }
+.ksm-start-hero::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 100vh; background: var(--ksm-hero); pointer-events: none; }
+body:has(.ksm-header.has-ask) .ksm-start-hero { margin-top: -42px; padding-top: 78px; }
+.ksm-start-grid.is-on-hero { gap: 14px 4px; }
+.ksm-start-grid.is-on-hero .ksm-start-tile { color: #FFFFFF; }
+/* White discs with the CI-orange glyphs; the certificate's seal cut-out follows the disc through --ksm-muted. */
+.ksm-start-grid.is-on-hero .ksm-start-disc { --ksm-muted: #FFFFFF; width: 54px; height: 54px; background: #FFFFFF; color: #E65F2B; box-shadow: 0 4px 12px rgba(60, 20, 8, 0.18); }
+.ksm-start-grid.is-on-hero .ksm-start-disc svg { width: 28px; height: 28px; }
+.ksm-start-grid.is-on-hero .ksm-start-disc i { border-color: var(--ksm-hero); }
+.ksm-start-grid.is-on-hero .ksm-start-disc i.is-count { background: #B3261E; }
+.ksm-start-grid.is-on-hero .ksm-start-label { color: #FFFFFF; font-size: 12.5px; overflow-wrap: normal; }
+.dark .ksm-start-grid.is-on-hero .ksm-start-disc { --ksm-muted: #2B211C; background: #2B211C; color: var(--ksm-accent); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1); }
+.dark .ksm-start-grid.is-on-hero .ksm-start-label { color: #F5EDE6; }
+
+/* What the month's spending went to, as one ring; opens รายงาน › หมวดหมู่. */
+.ksm-start-spend { --donut-track: var(--ksm-muted); display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 14px; padding: 12px 14px; border: 1px solid var(--ksm-border); border-radius: 18px; background: var(--ksm-surface); color: var(--ksm-text); text-align: left; }
+button.ksm-start-spend { cursor: pointer; }
+button.ksm-start-spend:active { transform: scale(0.99); }
+.ksm-start-spend small { display: block; font-size: 12px; line-height: 1.5; color: var(--ksm-secondary); }
+.ksm-start-spend b { display: block; font-size: 20px; font-weight: 600; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.ksm-start-spend-link { display: inline-flex; align-items: center; gap: 2px; margin-top: 2px; font-size: 13px; font-weight: 600; line-height: 1.5; color: var(--ksm-accent-text); }
 
 .ksm-ask-wrap { position: relative; margin: 34px 0 12px; }
 /* The squirrel stands behind the box: only what is above its top edge shows. */
@@ -1194,3 +1215,40 @@ html.ksm-app-locked, html.ksm-app-locked body { height: 100%; overflow: hidden; 
 .ksf-icons.is-look-3 { padding: 16px 4px 14px; border: 1px solid var(--ksm-border); border-radius: 20px; background: var(--ksm-surface); }
 .ksf-icon-amount { margin-top: -3px; font-size: 12px; font-weight: 600; line-height: 1.4; color: var(--ksm-secondary); font-variant-numeric: tabular-nums; }
 
+
+/* งาน's summary as a ring of its stages on a plain card (owner's pick, 2026-12-22, design 3: "มีแต่ตัวเลข…อยากให้ออกแบบให้ใหม่").
+   It keeps the card's place, pill and collapse; the plan's member-card look stays on การเงิน only. */
+html body .ksm-pagehero .ksm-hero.is-donut { color: var(--ksm-text); --ksm-figure-base: 24px; }
+html body .ksm-pagehero .ksm-hero.is-donut .ksm-hero-clip { isolation: auto; background: var(--ksm-surface);
+  box-shadow: 0 0 0 1px var(--ksm-border), 0 12px 28px rgba(120, 40, 12, 0.16); }
+html body .ksm-pagehero .ksm-hero.is-donut .ksm-hero-clip::before, html body .ksm-pagehero .ksm-hero.is-donut .ksm-hero-clip::after { content: none; display: none; }
+.ksm-hero.is-donut .ksm-hero-label { color: var(--ksm-secondary); }
+.ksm-hero.is-donut .ksm-hero-label > svg { color: var(--ksm-accent); }
+.ksm-hero.is-donut .ksm-hero-pill { background: var(--ksm-muted); color: var(--ksm-text); }
+.ksm-hero.is-donut .ksm-hero-pill:hover { background: var(--ksm-border); }
+.ksm-hero.is-donut .ksm-net { color: var(--ksm-text); }
+.ksm-hero.is-donut .ksm-net strong { letter-spacing: -0.4px; }
+/* As wide as its words, so the bar can right-align it (useCollapsingCard measures this box); plain ink on the plain card,
+   never the Pro member card's light gradient lettering. */
+.ksm-hero.is-donut .ksm-net { width: fit-content; max-width: 100%; }
+html body .ksm-pagehero .ksm-hero.is-donut .ksm-net strong { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: inherit; }
+.ksm-jobs-ring { --donut-track: var(--ksm-muted); display: flex; align-items: center; gap: 14px; margin-top: 6px; }
+.ksm-jobs-ring-art img { width: 56px; height: 56px; object-fit: contain; }
+.ksm-jobs-ring-side { flex: 1; min-width: 0; }
+.ksm-jobs-legend { display: flex; flex-direction: column; margin-top: 4px; }
+.ksm-jobs-legend > button { display: flex; align-items: center; gap: 8px; min-height: 38px; margin: 0 -6px; padding: 1px 6px; border-radius: 10px; color: var(--ksm-text); text-align: left; cursor: pointer; }
+.ksm-jobs-legend > button[aria-pressed="true"] { background: var(--ksm-muted); }
+.ksm-jobs-legend > button:active { opacity: 0.8; }
+.ksm-jobs-legend i { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; }
+.ksm-jobs-legend .ksm-grow > span { display: block; font-size: 13px; line-height: 1.45; }
+.ksm-jobs-legend small { display: block; overflow: hidden; font-size: 11.5px; line-height: 1.45; color: var(--ksm-secondary); white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.ksm-jobs-legend b { flex-shrink: 0; font-size: 13px; font-weight: 600; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.ksm-jobs-late { display: block; margin-top: 2px; font-size: 11.5px; line-height: 1.5; color: var(--ksm-secondary); }
+.ksm-jobs-late.is-late { color: #B3261E; font-weight: 500; }
+.dark .ksm-jobs-late.is-late { color: #F2A29C; }
+@media (max-width: 359px) {
+  .ksm-jobs-ring { gap: 10px; }
+  .ksm-jobs-ring-art > div { width: 92px !important; height: 92px !important; }
+  .ksm-jobs-ring-art svg { width: 100%; height: 100%; }
+  .ksm-jobs-ring-art img { width: 48px; height: 48px; }
+}

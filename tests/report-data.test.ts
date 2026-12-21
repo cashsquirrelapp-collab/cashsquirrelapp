@@ -94,3 +94,37 @@ test('หมวดหมู่: one month or one year, expenses by category and 
   assert.equal(shiftScope('2026-12', 1), '2027-01');
   assert.equal(shiftScope('2026', -1), '2025');
 });
+
+// The computer's หมวดหมู่ (owner's pick, 2026-12-22, formal design 3): six months of income and spending, each category over
+// the same months, and what grew most against the month before.
+test('หมวดหมู่ trend: six months up to a month, twelve for a year, each category per month, and the biggest rises', async () => {
+  const { buildCategoryTrend, biggestRises } = await import('../frontend/src/features/report/reportData');
+  const job = (id: string, type: string, entries: [string, number][]) => ({ id, name: id, type, client: 'ลูกค้า', value: entries.reduce((s, [, a]) => s + a, 0), received: 0, pending: 0,
+    status: 'partial', installments: entries.map(([paidAt, amount], i) => ({ id: `${id}${i}`, label: `งวด ${i + 1}`, amount, status: 'paid', paidAt })) }) as any;
+  const spend = (category: string, amount: number, date: string) => ({ id: `${category}${date}${amount}`, name: 'x', category, amount, date }) as any;
+  const jobs = [job('a', 'ตัดต่อวิดีโอ', [['2026-12-03', 3000], ['2026-11-20', 1000], ['2026-07-02', 700]])];
+  const expenses = [spend('ค่าอุปกรณ์/ซอฟต์แวร์', 3780, '2026-12-01'), spend('ค่าอุปกรณ์/ซอฟต์แวร์', 1200, '2026-11-11'),
+    spend('จ้างงานต่อ (Outsource)', 5000, '2026-12-04'), spend('จ้างงานต่อ (Outsource)', 3000, '2026-11-04'), spend('ค่าเดินทาง/น้ำมัน', 1070, '2026-12-09'),
+    spend('ค่าเดินทาง/น้ำมัน', 1400, '2026-11-09'), spend('อาหาร', 90, '2026-06-30')];
+
+  const dec = buildCategoryTrend(jobs, expenses, '2026-12');
+  assert.deepEqual(dec.months, ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12']);
+  assert.deepEqual(dec.income, [700, 0, 0, 0, 1000, 3000]);
+  assert.deepEqual(dec.expense, [0, 0, 0, 0, 5600, 9850]);
+  assert.deepEqual(dec.expenseSeries.get('ค่าอุปกรณ์/ซอฟต์แวร์'), [0, 0, 0, 0, 1200, 3780]);
+  assert.equal(dec.expenseSeries.has('อาหาร'), false, 'June is outside the six months');
+  assert.deepEqual(dec.incomeSeries.get('ตัดต่อวิดีโอ'), [700, 0, 0, 0, 1000, 3000]);
+  assert.equal(dec.previous.expense, 5600);
+
+  const year = buildCategoryTrend(jobs, expenses, '2026');
+  assert.equal(year.months.length, 12);
+  assert.equal(year.months[0], '2026-01');
+  assert.equal(year.expense[5], 90);
+  assert.equal(year.previous.expense, 0);
+
+  assert.deepEqual(biggestRises(buildCategoryTrend(jobs, expenses, '2026-12').previous.expenseBy, []).map(r => r.key)[0], 'จ้างงานต่อ (Outsource)');
+  const now = [{ key: 'จ้าง', received: 5000, count: 1 }, { key: 'อุปกรณ์', received: 3780, count: 2 }, { key: 'เดินทาง', received: 1070, count: 1 }];
+  const before = [{ key: 'จ้าง', received: 3000, count: 1 }, { key: 'อุปกรณ์', received: 1200, count: 1 }, { key: 'เดินทาง', received: 1400, count: 1 }];
+  assert.deepEqual(biggestRises(now, before), [{ key: 'อุปกรณ์', by: 2580 }, { key: 'จ้าง', by: 2000 }]);
+  assert.deepEqual(biggestRises(before, now), [{ key: 'เดินทาง', by: 330 }]);
+});

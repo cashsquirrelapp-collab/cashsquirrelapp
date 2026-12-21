@@ -195,6 +195,8 @@ for(const [name,width,height,dark] of [['computer',1440,900,false],['computer-da
 for(const [name,width,height,dark] of [['phone',390,844,false],['phone-dark',390,844,true],['computer',1440,900,false]] as const)test(`${name}: the person's columns in a job's form and on its page`,async({page})=>{
  const saved=await open(page,width,height,'/jobs',{dark,jobs:FILLED,columns:COLUMNS.slice(0,3)});
  if(name!=='computer')await expect(row(page,'j2').getByTestId('job-own-line')).toContainText('ค่าคอมมิชชัน ฿3,600 · เลขที่ห้อง 12A/88 · ช่องทาง หน้าร้าน');
+ // a tall phone, so the list is not scrolled under its sticky top to reach the row (the summary ring made the card taller)
+ if(name!=='computer')await page.setViewportSize({width,height:1900});
  await row(page,'j2').getByText('บ้านเดี่ยวหลังมุม').click();
  const own=page.getByTestId('job-own-fields');
  await own.scrollIntoViewIfNeeded();

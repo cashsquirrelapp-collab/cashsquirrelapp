@@ -648,11 +648,14 @@ export default function App() {
   const [chatHandoff, setChatHandoff] = useState<ChatHandoff | null>(null);
   // The settings page a phone-menu entry asked for; `n` remounts the page when asked again.
   const [settingsEntry, setSettingsEntry] = useState<{ view: SettingsView; n: number; sheet?: 'display' }>({ view: 'home', n: 0 });
+  // หน้าแรก's spending card opens รายงาน on หมวดหมู่ (owner's pick, 2026-12-22); any other way in opens it as before.
+  const [reportEntry, setReportEntry] = useState<'categories' | undefined>(undefined);
   // Once the settings page is left, the next visit opens on its overview again. Only on leaving: the
   // tab switch runs in a transition, so the page asked for is not yet the active one when the entry is set.
   const lastTabRef = React.useRef(activeTab);
   useEffect(() => {
     if (lastTabRef.current === 'settings' && activeTab !== 'settings') setSettingsEntry(entry => (entry.view === 'home' && !entry.sheet ? entry : { ...entry, view: 'home', sheet: undefined }));
+    if (activeTab !== 'report') setReportEntry(undefined);
     lastTabRef.current = activeTab;
   }, [activeTab]);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
@@ -2763,14 +2766,23 @@ export default function App() {
   ] : undefined;
   const phoneStart = isPhone && !phoneFinance ? (() => {
     const banners = homeBanners, tile = startTile;
-    // หน้าแรก keeps what การเงิน does not have (owner, 2026-12-15, design 2): the money pages moved to การเงิน's own row.
+    // หน้าแรก's menu sits in the rust header (owner's pick, 2026-12-22, design ก: "หน้าแรกควรมีปุ่มเมนูที่เยอะกว่านี้"): the
+    // money pages are back beside the documents, งาน and ตารางงาน stay in the bottom bar only, and เลขากระรอก (the ask box)
+    // and เชื่อม LINE are left out ("ไอเมนูเลขากระรอกเอาออกแล้วก็เมนูเชื่อมกับไลน์เอาออก").
     const tiles: StartTile[] = [
+      ...receivablesTile(),
+      ...tile('incomeExpense', tr("รายจ่าย"), 'expense'),
+      ...tile('report', tr("รายงาน"), 'report'),
+      ...taxTile(),
       ...tile('invoice', tr("เอกสาร"), 'document'),
       ...tile('wht50', tr("50 ทวิ"), 'certificate'),
       ...tile('vault', tr("คลังเอกสาร"), 'vault'),
+      ...tile('feedback', tr("แจ้งปัญหา"), 'feedback'),
+      ...tile('settings', tr("ตั้งค่า"), 'settings'),
       { key: 'all', label: tr("ทั้งหมด"), glyph: 'all', onOpen: () => setIsMobileMenuOpen(true) },
     ];
-    return { banners, tiles, onFinance: () => setPhoneFinance(true) };
+    const onReport = startHas('report') ? startOpen('report', () => setReportEntry('categories')) : undefined;
+    return { banners, tiles, onFinance: () => setPhoneFinance(true), onReport };
   })() : undefined;
   useEffect(() => {
     if (!notificationsAccess || !(session?.user?.email && isLoadedForUser === session.user.email) || dueReminderJobs.length === 0) return;
@@ -4301,7 +4313,7 @@ export default function App() {
                   jobs={jobs}
                   expenses={expenses}
                   onSwitchTab={(id: string) => { if (NAV_ITEMS.some(item => item.key === id)) navigateTab(id as TabKey); }}
-                  initialView={activeTab === 'insight' ? 'clients' : undefined}
+                  initialView={activeTab === 'insight' ? 'clients' : reportEntry}
                   isPro={isPro}
                   onUpgrade={handleUpgrade}
                   triggerAlert={triggerAlert}
