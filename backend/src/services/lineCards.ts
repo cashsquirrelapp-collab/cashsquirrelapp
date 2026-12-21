@@ -182,6 +182,8 @@ export function lineDoneCard(opts: {
   kind: DoneKind; status: string; altText: string;
   rows: { name: string; lines?: (string | null | undefined | false)[]; bad?: boolean }[];
   /** Figures under the records ("คงเหลือเดือนนี้"). */ extra?: { label: string; value: string; color?: string }[];
+  /** Label-value lines right under the records: a saved job's client, value and pay day (owner, 2026-12-21). */
+  facts?: { label: string; value: string; bold?: boolean; muted?: boolean }[];
   more?: string; note?: string; footer?: { label: string; uri: string };
   /** A second button above the footer (a saved expense's ดูใบรับรองแทนใบเสร็จ). */
   action?: { label: string; uri: string };
@@ -211,6 +213,7 @@ export function lineDoneCard(opts: {
           { type: 'text', text: DONE_WORD[opts.kind], size: 'xs', color: C.muted, flex: 0, wrap: false },
         ] },
         ...rows,
+        ...(opts.facts ?? []).map(fact => lineValueRow(fact.label, fact.value, { bold: fact.bold ?? false, color: fact.muted ? C.muted : undefined })),
         ...(opts.progress !== undefined ? [lineProgressBar(opts.progress, 'md')] : []),
         ...(opts.more ? [{ type: 'text', text: opts.more, size: 'xs', color: C.muted, margin: 'md', wrap: true }] : []),
         ...(opts.extra?.length ? [{ type: 'separator', color: C.border, margin: 'lg' },
