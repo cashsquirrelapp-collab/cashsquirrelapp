@@ -201,13 +201,14 @@ test('LINE: the owner\'s paste is saved at once as one card: tags, categories, s
   let n = 0;
   const turn = (await lineEntryTurn(userWith(), paste, { db, now: NOW, guess: async () => 'เสื้อผ้า', saveGroup: async (...args: unknown[]) => { groups.push(args); },
     confirm: async () => { const id = `e${++n}`; return { kind: 'add_expense', recordId: id, path: `/incomeExpense?expense=${id}` }; } }))!;
-  assert.equal(turn.messages.length, 2, 'one line and one card, nothing to confirm');
-  assert.deepEqual(turn.messages[0], { type: 'text', text: 'บันทึกให้แล้ว 5 รายการครับ' });
-  const card = JSON.stringify(turn.messages[1]);
+  // The card alone (owner, 2026-12-22: "เอาข้อความออกให้เพิ่มแค่การ์ดพอ"); เลขา's history still says how many were saved.
+  assert.equal(turn.messages.length, 1, 'one card, no line above it, nothing to confirm');
+  assert.match(turn.text, /^บันทึกให้แล้ว 5 รายการครับ/);
+  const card = JSON.stringify(turn.messages[0]);
   // The head is one picture in Prompt (owner, 2026-12-14): the CI band, a receipt and the official squirrel, drawn from the app's own PNG.
   assert.match(card, /"hero":\{"type":"image","url":"[^"]+\/line\/saved-card\/head-v1\.png","size":"full","aspectRatio":"900:336"/);
   assert.match(fs.readFileSync(new URL('../scripts/render-line-saved-card.mts', import.meta.url), 'utf8'), /mascot-v6-received\.png/, 'the official squirrel, never redrawn');
-  assert.match(JSON.stringify((turn.messages[1] as { altText: string }).altText), /บันทึกแล้ว 5 รายการ/);
+  assert.match(JSON.stringify((turn.messages[0] as { altText: string }).altText), /บันทึกแล้ว 5 รายการ/);
   for (const name of ['ค่าเช่า', 'ค่าตัดต่อ', 'กาแฟ', 'ค่าวิน', 'ค่าผ้า']) assert.ok(card.includes(`"text":"${name}"`), name);
   assert.equal((card.match(/"text":"รายจ่าย"/g) ?? []).length, 4, 'a kind pill on each record, no icon');
   assert.equal((card.match(/"text":"รายรับ"/g) ?? []).length, 1);
@@ -236,7 +237,7 @@ test('LINE: 🗑 and ลบทั้งหมด delete at once, from the app an
   const turn = (await lineEntryTurn(userWith(), 'ค่าวิน 40\nค่าผ้า 50\nรับเงินค่าตัดต่อ 5000', { db, now: NOW, guess: async () => null,
     saveGroup: async (_user: string, id: string, group: { cards: unknown[]; files: number }) => { groups.push({ id, group }); },
     confirm: async () => { n += 1; return n === 3 ? { kind: 'record_payment', jobId: 'old-job', path: '/jobs' } : { kind: 'add_expense', recordId: `e${n}`, path: `/incomeExpense?expense=e${n}`, sheetRow: { fileId: 'f1', tab: 'รายจ่าย', row: 40 + n } }; } }))!;
-  const card = JSON.stringify(turn.messages[1]);
+  const card = JSON.stringify(turn.messages.find(message => message.type === "flex"));
   assert.equal(groups.length, 1);
   const { id, group } = groups[0];
   assert.deepEqual(group.cards.map(ref => (ref as { id: string }).id), ['e1', 'e2'], 'a payment on older work is not kept, so its job is never deleted');

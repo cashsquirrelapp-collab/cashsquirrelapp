@@ -5,6 +5,8 @@ import { HttpError } from '../http/guard.js';
 import type { LineMessage } from '../services/line.js';
 import { ROUND_SIZE, saveEntries, type EntryDone } from './entrySave.js';
 import { savedEntriesMessage, type SavedEntryRow } from './lineEntrySaved.js';
+import { withoutSavedWords } from './autoSave.js';
+import { amountOf, bahtText, lineSavedCard, lineSavedListCard, type SavedCardKind, type SavedListRow } from '../services/lineSavedCard.js';
 import type { SavedRecordRef } from './lineEntryDelete.js';
 import { lineAppLink, lineCard, lineDoneCard, lineReceiptLink, type DoneKind } from '../services/lineCards.js';
 import { goalPercent, goalProgressText } from '../../../shared/goalProgress.js';
@@ -156,7 +158,10 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
       try { await (deps.saveGroup ?? saveCardGroup)(user.user_id, card.id, { cards: [card], files: 0 }); }
       catch { console.error('line-assistant: a delete card was not kept'); }
     }
-    const shown = asking && reply.text.trim() === QUESTIONS_LEAD ? '' : reply.text;
+    // Saved at once, the card says it alone (owner, 2026-12-22: "เอาข้อความออกให้เพิ่มแค่การ์ดพอ"); the line is still kept in
+    // the history below, so เลขา knows what it said.
+    const savedAtOnce = reply.cards.some(card => card.kind === 'confirm' && card.status === 'applied' && Boolean(card.saved));
+    const shown = asking && reply.text.trim() === QUESTIONS_LEAD ? '' : savedAtOnce ? withoutSavedWords(reply.text) : reply.text;
     // The plans asked for in words only เลขา understood (owner, 2026-11-18, a screenshot: "มันขึ้นแบบนี้แทน", two "อัปเกรด Pro ·
     // เปิดหน้าในแอป" link cards under the answer): in LINE a link to the plans page becomes the Pro poster and the plan cards.
     const plansLink = reply.cards.some(isPlansLink);
@@ -183,7 +188,8 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
         if (link) shaped = shapeLineReply(shown, cards, undefined, { continueLink: link, why, focus });
       } catch { console.error('line-assistant: the conversation was not kept for the app'); }
     }
-    let messages = shaped.messages;
+    // Nothing to say beside the saved cards: not shapeLineReply's "ขออภัย…" stand-in for an empty answer either.
+    let messages = savedNow.length && !shown.trim() && !cards.length ? shaped.messages.filter(message => message.type !== 'text') : shaped.messages;
     if (savedNow.length) {
       // Reminders on the calendar get their own card with แก้ไขเวลา (lineAppointmentCard.ts); money its done slip.
       const reminders = savedNow.filter(card => card.appointment && (card.saved?.kind === 'appointment' || card.saved?.kind === 'reminder'));
@@ -368,7 +374,9 @@ export async function lineEntryTurn(user: UserRow, text: string, deps: { db?: As
   const deletable = new Set(kept ? refs.map(ref => ref.at) : []);
   const rows = savedItems.map((item, at): SavedEntryRow => ({ kind: item.entry.kind!, name: byId.get(item.proposalId!)!.saved?.name || item.entry.name, amount: item.entry.amount!, date: item.entry.date!, category: item.entry.category,
     client: item.entry.client, path: byId.get(item.proposalId!)!.path, deletable: deletable.has(at) }));
-  return { messages: [{ type: 'text', text: turn.text.slice(0, 4800) }, rows.length ? savedEntriesMessage(rows, turn.batch.today, kept ? deleteGroup : undefined) : savedListMessage(savedCards), ...rest].slice(0, 5) as LineMessage[],
+  // The card alone when everything was saved (owner, 2026-12-22: "เอาข้อความออกให้เพิ่มแค่การ์ดพอ"); what waits or failed is still said.
+  const words = withoutSavedWords(turn.text);
+  return { messages: [...(words ? [{ type: 'text', text: words.slice(0, 4800) }] : []), rows.length ? savedEntriesMessage(rows, turn.batch.today, kept ? deleteGroup : undefined) : savedListMessage(savedCards), ...rest].slice(0, 5) as LineMessage[],
     text: `${turn.text}${marks ? `\n[บันทึกแล้ว: ${marks}]` : ''}` };
 }
 
@@ -389,31 +397,32 @@ async function guessEntryCategory(user: UserRow, name: string): Promise<string |
  */
 export function savedListMessage(saved: ConfirmCard[]): LineMessage {
   if (saved.length === 1) return savedMoneyMessage(saved);
-  const shown = saved.slice(0, LIST_CARD_ROWS);
   const row = (card: ConfirmCard, ...labels: string[]) => card.changes.find(item => labels.includes(item.label) && item.value && item.value !== '—')?.value;
+  // The look of the card of many records (owner, 2026-12-22: "ออกแบบ UI ใหม่", services/lineSavedCard.ts): each record its kind
+  // pill, the name with the amount in its colour, a short line under it, a job's reminder in its cream box with แก้ไขเวลา.
+  const rows = saved.map((card): SavedListRow & { figure: number | null } => {
+    const name = card.saved?.name || row(card, 'งาน', 'ชื่องาน', 'รายการ', 'ชื่อรายการ') || card.title;
+    const amount = row(card, ...MONEY_WORDS) ?? '—';
+    // A job in the list (owner, 2026-12-21: "ถ้า…บันทึกงานเยอะๆหลายๆงานก็เอาเป็นข้อมูลย่อๆก็ได้เหมือนรายจ่าย"): its client, then
+    // when the money comes, as short as an expense's category and date.
+    if (card.saved?.kind === 'add_job') {
+      const reminder = jobReminderOf(card);
+      const kind: SavedCardKind = jobPaid(card) ? 'income' : 'job';
+      return { kind, name, amount: kind === 'income' ? `+${amount}` : amount, figure: amountOf(amount), label: clientOf(card) ?? NO_CLIENT, lines: [jobPaymentLine(card)],
+        reminder: reminder ? { label: reminderLabel(card), when: reminderWhen(reminder), action: timePicker(reminder) } : null };
+    }
+    const expense = card.saved?.kind === 'add_expense';
+    return { kind: expense ? 'expense' : 'income', name, amount: `${expense ? '−' : '+'}${amount}`, figure: amountOf(amount),
+      label: expense ? row(card, 'หมวดหมู่', 'หมวด') : clientOf(card), lines: [row(card, 'วันที่', 'วันที่รับเงิน', 'วันที่จ่าย')] };
+  });
+  const total = (kind: SavedCardKind) => rows.filter(item => item.kind === kind && item.figure !== null).reduce((sum, item) => sum + item.figure!, 0);
+  const totals = ([['income', '+'], ['expense', '−'], ['job', 'รอรับ ']] as const).flatMap(([kind, sign]) => (total(kind) ? [{ kind, text: `${sign}${bahtText(total(kind))}` }] : []));
   const allExpense = saved.every(card => card.saved?.kind === 'add_expense');
   const allIncome = saved.every(card => card.saved?.kind !== 'add_expense');
-  return lineDoneCard({
-    kind: allExpense ? 'expense' : 'income', status: `บันทึกแล้ว ${saved.length} รายการ`, altText: `บันทึกแล้ว ${saved.length} รายการ`,
-    rows: shown.map((card, at) => {
-      const expense = card.saved?.kind === 'add_expense';
-      const name = card.saved?.name || row(card, 'งาน', 'ชื่องาน', 'รายการ', 'ชื่อรายการ') || card.title;
-      // A job in the list (owner, 2026-12-21: "ถ้า…บันทึกงานเยอะๆหลายๆงานก็เอาเป็นข้อมูลย่อๆก็ได้เหมือนรายจ่าย"): value · client,
-      // then when the money comes, as short as an expense's amount · category and date.
-      if (card.saved?.kind === 'add_job') {
-        const reminder = jobReminderOf(card);
-        return { name: `${at + 1}. ${name}`, lines: [
-          [row(card, ...MONEY_WORDS), allIncome ? null : 'รายรับ', clientOf(card) ?? NO_CLIENT].filter(Boolean).join(' · '),
-          jobPaymentLine(card),
-        ], ...(reminder ? { tail: { text: `${reminderLabel(card)} ${reminderWhen(reminder)}`, link: { label: 'แก้ไขเวลา', action: timePicker(reminder) } } } : {}) };
-      }
-      return { name: `${at + 1}. ${name}`, lines: [
-        [row(card, ...MONEY_WORDS), expense ? row(card, 'หมวดหมู่', 'หมวด') : (allIncome ? null : 'รายรับ')].filter(Boolean).join(' · '),
-        row(card, 'วันที่', 'วันที่รับเงิน', 'วันที่จ่าย'),
-      ] };
-    }),
-    more: saved.length > shown.length ? `อีก ${saved.length - shown.length} รายการ ดูในแอป` : undefined,
-    footer: lineAppLink(allExpense ? '/incomeExpense' : allIncome ? '/jobs' : '/incomeExpense', 'แก้ไข'),
+  const open = lineAppLink(allExpense ? '/incomeExpense' : allIncome ? '/jobs' : '/incomeExpense', 'ดูในแอป');
+  return lineSavedListCard({
+    altText: `บันทึกแล้ว ${saved.length} รายการ`, rows, totals, ...(saved.every(card => card.saved?.kind === 'add_job') ? { head: 'job' as const } : {}),
+    buttons: open ? [{ label: open.label, action: { type: 'uri', uri: open.uri }, primary: true }] : [],
   });
 }
 
@@ -475,6 +484,8 @@ function jobPaymentLine(card: ConfirmCard): string | null {
   if (pay.label === 'วันรับเงิน') return pay.value === 'ยังไม่กำหนด' ? 'ยังไม่กำหนดวันรับเงิน' : `รับเงิน${pay.value.startsWith('เมื่อ') ? '' : ' '}${pay.value}`;
   return pay.label === 'รับเงินแล้ว' ? `รับเงินแล้ว ${pay.value}` : pay.value;
 }
+/** Money of a saved job already in (paid in full or in part): its card is money in. */
+const jobPaid = (card: ConfirmCard) => { const pay = jobPayment(card); return pay?.label === 'รับเงินแล้ว' || pay?.label === 'การชำระ'; };
 function savedJobMessage(card: ConfirmCard): LineMessage {
   const other = fieldOf(card, 'ประเภท') === 'รายรับอื่น (ไม่ใช่ค่างาน)';
   const name = card.saved?.name || fieldOf(card, 'งาน', 'ชื่องาน', 'รายรับ') || card.title;
@@ -487,53 +498,63 @@ function savedJobMessage(card: ConfirmCard): LineMessage {
   const title = DONE[card.saved!.kind]?.title ?? 'บันทึกแล้ว';
   const reminder = jobReminderOf(card);
   const refused = reminder ? null : reminderRefused(card);
+  const amount = fieldOf(card, ...MONEY_WORDS) ?? '—';
+  // A job paid already, or other income: the money-in card; otherwise the work card (owner, 2026-12-22: "ออกแบบ UI ใหม่").
+  const paid = jobPaid(card);
+  const kind: SavedCardKind = other || paid ? 'income' : 'job';
   const facts = [
-    other ? { label: 'ได้จาก', value: client ?? 'ไม่ระบุ', muted: !client } : { label: 'ลูกค้า', value: client ?? NO_CLIENT, muted: !client },
-    ...(type ? [{ label: 'ประเภทงาน', value: type }] : []),
-    { label: other ? 'จำนวนเงิน' : 'มูลค่า', value: fieldOf(card, ...MONEY_WORDS) ?? '—', bold: true },
     ...(wht && wht !== 'ไม่มี' ? [{ label: 'หัก ณ ที่จ่าย', value: wht }] : []),
     ...(net ? [{ label: 'รับจริง', value: net, bold: true }] : []),
     ...(pay ? [pay] : []),
     ...card.changes.filter(item => /^งวด/.test(item.label) && item.value).slice(0, 6).map(item => ({ label: item.label, value: item.value })),
     ...(status ? [{ label: 'สถานะงาน', value: status }] : []),
-    ...(reminder ? [{ label: reminderLabel(card), value: reminderWhen(reminder), bold: true }]
-      : refused ? [{ label: reminderLabel(card), value: refused, muted: true }] : []),
   ];
-  return lineDoneCard({
-    kind: 'income', status: title,
-    altText: [`${title}: ${name}`, client ?? NO_CLIENT, fieldOf(card, ...MONEY_WORDS), jobPaymentLine(card),
+  const edit = lineAppLink(card.path || '/jobs', 'แก้ไขงาน');
+  return lineSavedCard({
+    kind,
+    altText: [`${title}: ${name}`, client ?? NO_CLIENT, amount, jobPaymentLine(card),
       reminder ? `${reminderLabel(card)} ${reminderWhen(reminder)}` : null].filter(Boolean).join(' · '),
-    rows: [{ name }], facts,
-    // Beside แก้ไขเวลาเตือน, the job's own link says what it edits.
-    ...(reminder ? { picker: timePicker(reminder, 'แก้ไขเวลาเตือน') } : {}),
-    footer: lineAppLink(card.path || '/jobs', reminder ? 'แก้ไขงาน' : 'แก้ไข'),
+    tag: other ? { text: 'รายรับอื่น' } : paid ? { text: pay?.label === 'รับเงินแล้ว' ? 'รับเงินแล้ว' : 'รับบางส่วน' } : { text: 'งานใหม่' },
+    label: other ? null : type,
+    amount: kind === 'income' ? `+${amount}` : amount, name,
+    under: other ? (client ? { text: `ได้จาก ${client}` } : null) : { text: client ?? NO_CLIENT, muted: !client },
+    facts,
+    reminder: reminder ? { label: reminderLabel(card), when: reminderWhen(reminder), action: timePicker(reminder, 'แก้ไขเวลาเตือน') } : null,
+    note: refused ? `${reminderLabel(card)}: ${refused}` : null,
+    buttons: edit ? [{ label: edit.label, action: { type: 'uri', uri: edit.uri }, primary: true }] : [],
   });
 }
 
 export function savedMoneyMessage(saved: ConfirmCard[]): LineMessage {
   // Several saved together (owner, 2026-12-17: "ถ้าเป็นรายการยาวๆ แนะนำให้ทำการ์ดเดียว"): one card, a row each.
   if (saved.length > 1) return savedListMessage(saved);
-  if (saved.length === 1 && saved[0].saved?.kind === 'add_job') return savedJobMessage(saved[0]);
-  const bubbles = saved.slice(0, 10).map(card => {
-    const kind: DoneKind = card.saved!.kind === 'add_expense' ? 'expense' : 'income';
-    const row = (...labels: string[]) => card.changes.find(item => labels.includes(item.label) && item.value && item.value !== '—')?.value;
-    const name = card.saved!.name || row('งาน', 'ชื่องาน', 'รายการ', 'ชื่อรายการ') || card.title;
-    const client = card.saved!.client && card.saved!.client !== 'ไม่ระบุ' ? card.saved!.client : null;
-    const message = lineDoneCard({
-      kind, status: DONE[card.saved!.kind]?.title ?? 'บันทึกแล้ว', altText: `${DONE[card.saved!.kind]?.title ?? 'บันทึกแล้ว'}: ${name}`,
-      rows: [{ name: client ? `${name} · ${client}` : name, lines: [
-        [row(...MONEY_WORDS), row('หมวดหมู่', 'หมวด')].filter(Boolean).join(' · '),
-        [row('วันที่', 'วันที่รับเงิน', 'วันที่จ่าย'), row('บัญชี', 'จ่ายจากบัญชี'),
-          // A job not paid yet: where it stands ("กำลังทำ · จะส่ง …") instead of a pay date it does not have.
-          card.saved!.kind === 'add_job' && row('การชำระ') === 'ยังไม่จ่าย' ? row('สถานะงาน') : undefined].filter(Boolean).join(' · '),
-      ] }],
-      action: kind === 'expense' ? lineReceiptLink(card.path) : undefined,
-      footer: lineAppLink(card.path || (kind === 'expense' ? '/incomeExpense' : '/jobs'), 'แก้ไข'),
-    }) as Extract<LineMessage, { type: 'flex' }>;
-    return message;
+  const card = saved[0];
+  if (card.saved?.kind === 'add_job') return savedJobMessage(card);
+  // One expense or one payment (owner, 2026-12-22: "ถ้ารายจ่าย 1 รายการก็ไม่ค่อยมีสีสัน"): its own head, the amount large in its
+  // colour, the name, then the day and the account; แก้ไข opens it, an expense also has ดูใบรับรองแทนใบเสร็จ.
+  const expense = card.saved!.kind === 'add_expense';
+  const row = (...labels: string[]) => card.changes.find(item => labels.includes(item.label) && item.value && item.value !== '—')?.value;
+  const name = card.saved!.name || row('งาน', 'ชื่องาน', 'รายการ', 'ชื่อรายการ') || card.title;
+  const client = clientOf(card);
+  const amount = row(...MONEY_WORDS) ?? '—';
+  const title = DONE[card.saved!.kind]?.title ?? 'บันทึกแล้ว';
+  const receipt = expense ? lineReceiptLink(card.path) : undefined;
+  const edit = lineAppLink(card.path || (expense ? '/incomeExpense' : '/jobs'), 'แก้ไข');
+  return lineSavedCard({
+    kind: expense ? 'expense' : 'income',
+    altText: [`${title}: ${name}`, amount, expense ? row('หมวดหมู่', 'หมวด') : client].filter(Boolean).join(' · '),
+    label: expense ? row('หมวดหมู่', 'หมวด') : null,
+    amount: `${expense ? '−' : '+'}${amount}`, name,
+    under: client ? { text: expense ? client : `จาก ${client}` } : null,
+    facts: [
+      { label: expense ? 'วันที่จ่าย' : 'วันที่รับเงิน', value: row('วันที่', 'วันที่รับเงิน', 'วันที่จ่าย') ?? '' },
+      { label: expense ? 'จ่ายจากบัญชี' : 'เข้าบัญชี', value: row('บัญชี', 'จ่ายจากบัญชี') ?? '' },
+    ],
+    buttons: [
+      ...(receipt ? [{ label: receipt.label, action: { type: 'uri', uri: receipt.uri } }] : []),
+      ...(edit ? [{ label: edit.label, action: { type: 'uri', uri: edit.uri }, primary: true }] : []),
+    ],
   });
-  if (bubbles.length === 1) return bubbles[0];
-  return { type: 'flex', altText: `บันทึกแล้ว ${saved.length} รายการ`, contents: { type: 'carousel', contents: bubbles.map(message => message.contents) } } as LineMessage;
 }
 
 /** One line of the answer, when a list card carries the rest (owner, 2026-12-17: "ข้อความที่มึงตอบ…บรรทัดเดียวก็ได้"). */

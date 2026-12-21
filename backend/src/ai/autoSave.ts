@@ -73,6 +73,11 @@ export function moneySavedText(saved: number, waiting: number, reminded = 0): st
   return [`${head} ถ้าต้องแก้ไข กดที่การ์ดได้เลย`, waiting ? 'ส่วนรายการอื่นยังรอให้กดยืนยันบนการ์ดครับ' : ''].filter(Boolean).join(' ');
 }
 
+// LINE shows a saved record's card alone (owner, 2026-12-22: "เอาข้อความออกให้เพิ่มแค่การ์ดพอ"): the words saying it was saved
+// (moneySavedText above, batchEntries.ts entrySummary) are left out there; what still waits or could not be saved stays.
+const SAVED_WORDS = /^(?:บันทึกงานและตั้งเตือนวันส่งงานใน LINE ให้แล้วครับ|บันทึกให้แล้ว(?: \d+ รายการ)?ครับ(?: ตั้งเตือนวันส่งงานใน LINE ให้แล้ว \d+ งาน)?)(?: ถ้าต้องแก้ไข กดที่การ์ดได้เลย)?[ \t]*/;
+export const withoutSavedWords = (text: string) => text.split('\n').map(line => line.replace(SAVED_WORDS, '')).filter(line => line.trim()).join('\n');
+
 /** Recording, saved at once when the user says so; everything else waits for one go-ahead. */
 export const AUTO_SAVE_KINDS: ReadonlySet<ProposalKind> = new Set<ProposalKind>(['add_job', 'record_payment', 'add_expense']);
 

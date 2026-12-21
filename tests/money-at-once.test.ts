@@ -50,10 +50,11 @@ test('LINE: money saved at once is a slim done slip with แก้ไข, no ย
   const card = expenseCard('p_00000001-0000-4000-8000-000000000000');
   const answer = (await lineAssistantAnswer({ user_id: 'u1' } as UserRow, 'ค่ากาแฟ 60', [], deps([card])))!;
   const all = JSON.stringify(answer.messages);
-  assert.equal(answer.messages[0].type, 'text');
+  // The card alone (owner, 2026-12-22: "เอาข้อความออกให้เพิ่มแค่การ์ดพอ"), in the expense's own colours.
+  assert.deepEqual(answer.messages.map(message => message.type), ['flex']);
   assert.match(all, /บันทึกรายจ่ายแล้ว/);
-  assert.match(all, /ค่ากาแฟ/);
-  assert.match(all, /฿ 60 · อาหารและเครื่องดื่ม/);
+  assert.match(all, /"text":"ค่ากาแฟ"/);
+  assert.match(all, /"text":"รายจ่าย".*"text":"อาหารและเครื่องดื่ม".*"text":"−฿60"/);
   assert.match(all, /แก้ไข/);
   assert.ok(!all.includes('ai:confirm:'), 'no confirm button');
   assert.equal(answer.proposalIds, undefined, 'nothing waits');
@@ -97,11 +98,11 @@ test('LINE: a job saved at once shows เพิ่มงานแล้ว with 
   const answer = (await lineAssistantAnswer({ user_id: 'u1' } as UserRow, 'ตัดต่อคลิป 2,000 ส่งศุกร์', [],
     deps([job], 'บันทึกงานและตั้งเตือนวันส่งงานใน LINE ให้แล้วครับ ถ้าต้องแก้ไข กดที่การ์ดได้เลย')))!;
   const all = JSON.stringify(answer.messages);
-  assert.equal(answer.messages.length, 2, 'the words, the job card with its reminder');
-  assert.match(JSON.stringify(answer.messages[1]), /เพิ่มงานแล้ว/);
-  assert.match(JSON.stringify(answer.messages[1]), /กำลังทำ · จะส่ง 18 ธ.ค. 2569/);
-  assert.match(JSON.stringify(answer.messages[1]), /"text":"เตือนส่งงาน".*"text":"ศ\. 18 ธ\.ค\. 09:00 น\."/);
-  assert.match(JSON.stringify(answer.messages[1]), /"label":"แก้ไขเวลาเตือน","data":"jrem:time:j-1"/);
+  assert.equal(answer.messages.length, 1, 'the job card with its reminder, no words above it (owner, 2026-12-22)');
+  assert.match(JSON.stringify(answer.messages[0]), /เพิ่มงานแล้ว/);
+  assert.match(JSON.stringify(answer.messages[0]), /กำลังทำ · จะส่ง 18 ธ.ค. 2569/);
+  assert.match(JSON.stringify(answer.messages[0]), /"text":"เตือนส่งงาน".*"text":"ศ\. 18 ธ\.ค\. 09:00 น\."/);
+  assert.match(JSON.stringify(answer.messages[0]), /"label":"แก้ไขเวลาเตือน","data":"jrem:time:j-1"/);
   assert.ok(!all.includes('ai:confirm:'), 'nothing to confirm');
   assert.equal(answer.proposalIds, undefined);
 });

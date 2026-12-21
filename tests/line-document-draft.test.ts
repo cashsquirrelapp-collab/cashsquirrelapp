@@ -496,9 +496,9 @@ test('every job card has ยืนยันบันทึก; payment not said 
     async clearJobDraft() {}, async persistJob(_u: UserRow, job: any) { persisted.push(job); return true; } } as any) as any[];
   assert.equal(persisted.length, 1);
   assert.deepEqual([persisted[0].name, persisted[0].client, persisted[0].value, persisted[0].paymentStatus, persisted[0].isPosted], ['งานตัดต่อวิดีโอ', 'คุณบี', 6000, 'unpaid', false]);
-  assert.equal(done[0].type, 'flex');
-  assert.match(done[1].text, /บันทึกให้แล้ว/);
-  assert.equal(done[1].quickReply.items[0].action.label, 'เพิ่มรายละเอียด');
+  // The card alone (owner, 2026-12-22: "เอาข้อความออกให้เพิ่มแค่การ์ดพอ"); แก้ไขงาน on it opens the job to add more.
+  assert.deepEqual(done.map(message => message.type), ['flex']);
+  assert.match(JSON.stringify(done[0]), /"label":"แก้ไขงาน"/);
 });
 
 

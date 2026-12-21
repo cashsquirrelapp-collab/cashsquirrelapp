@@ -19,7 +19,7 @@ const cards = {
   jobEdited: A.buildJobEditedMessage({ id: 'j', name: 'งาน', client: 'ลูกค้า', value: 10000, status: 'pending', pending: 10000 }),
   goal: A.buildGoalCreatedMessage({ name: 'เงินสำรอง', target: 60000 }),
 };
-// Finished records are slim slips (design B, owner 2026-11-15: "เอาแบบ B เลย"): no header, a colour strip for the kind.
+// Finished records (owner 2026-12-22: "ออกแบบ UI ใหม่", services/lineSavedCard.ts).
 const slips = {
   jobSaved: A.buildJobSavedMessage({ id: 'j', name: 'งาน', client: 'ลูกค้า', value: 10000, received: 9700, status: 'done', whtRate: 3, whtAmount: 300 }, 1000),
 };
@@ -62,20 +62,41 @@ test('an unknown category colour falls back to the text colour', () => {
   assert.ok(!JSON.stringify(card).includes('#7C3AED'));
 });
 
-test('finished records are slim slips: no header, the strip red for money out and green for money in, palette colours only', () => {
-  const strip = (card: unknown) => (card as any).contents.body.contents[0];
-  for (const [name, card] of Object.entries(slips)) {
+// Owner, 2026-12-22, after the plain slips: "การ์ดในการเพิ่มงานกูอยากให้มันดูมีสีสันมากกว่านี้หน่อย…ถ้ารายจ่าย 1 รายการก็ไม่ค่อยมีสีสัน
+// เหมือนกัน กูอยากให้ออกแบบ UI ใหม่ให้หน่อย". A saved record wears its kind's picture head (the CI band, a prop and the official
+// squirrel), like the card of many records he likes, then its kind pill and its amount large in its colour.
+const SAVED_FILLS = ['#FBEDE6', '#FBEAE8', '#E7F2EB', '#FFF4EC', '#A8A29E']; // the pills and the reminder box (services/lineSavedCard.ts)
+test('saved records wear their kind\'s head: money in green, money out red, palette colours only, the main button CI', () => {
+  const allowed = new Set([...palette, ...SAVED_FILLS]);
+  const head = (card: any) => card.contents.hero;
+  for (const [name, card] of Object.entries({ ...slips, savedExpense })) {
     const json = JSON.stringify(card);
-    assert.equal((card as any).contents.header, undefined, `${name}: no big header on a finished record`);
-    assert.equal(strip(card).width, '6px');
+    assert.equal(head(card).type, 'image', `${name}: a picture head`);
+    assert.equal(head(card).aspectRatio, '900:336');
     assert.ok(!json.includes('linearGradient'));
     const colours = [...json.matchAll(/"(?:color|backgroundColor)":"(#[0-9A-Fa-f]{6})"/g)].map(m => m[1]);
-    for (const colour of colours) assert.ok(palette.has(colour.toUpperCase()), `${name}: ${colour} is outside the palette`);
-    assert.match(json, /"text":"✓"/);
+    for (const colour of colours) assert.ok(allowed.has(colour.toUpperCase()), `${name}: ${colour} is outside the palette`);
     assert.match(json, /คงเหลือเดือนนี้/);
+    const buttons = (card as any).contents.footer.contents;
+    assert.equal(buttons.filter((button: any) => button.style === 'primary').length, 1, `${name}: one main button`);
+    assert.equal(buttons.find((button: any) => button.style === 'primary').color, LINE_CARD_COLORS.accent);
   }
-  assert.equal(strip(slips.jobSaved).backgroundColor, LINE_CARD_THEMES.positive.amount, 'money in: the app green');
-  assert.match(JSON.stringify(slips.jobSaved), /"text":"งาน · ลูกค้า"/, 'the job by name and client');
+  // A job paid already is money in: the money-in head, the green amount, the job by name and client.
+  assert.match(head(slips.jobSaved).url, /\/line\/saved-card\/income-v1\.png$/);
+  const job = JSON.stringify(slips.jobSaved);
+  assert.match(job, /"text":"รับเงินแล้ว"/);
+  assert.match(job, new RegExp(`"text":"\\+฿9,700","size":"[^"]+","weight":"bold","color":"${LINE_CARD_COLORS.positive}"`));
+  assert.match(job, /"text":"งาน".*"text":"ลูกค้า"/);
+  assert.match(job, /jobs%3Fjob%3Dj|jobs\?job=j/, 'แก้ไขงาน opens the job');
+});
+
+test('a saved expense: its own head, the category beside its pill, what was paid in red, then ดูใบรับรองแทนใบเสร็จ and แก้ไข', () => {
+  const json = JSON.stringify(savedExpense);
+  assert.match((savedExpense as any).contents.hero.url, /\/line\/saved-card\/expense-v1\.png$/);
+  assert.match(json, /"text":"รายจ่าย".*"text":"ค่าบริการ"/);
+  assert.match(json, new RegExp(`"text":"−฿850","size":"[^"]+","weight":"bold","color":"${LINE_CARD_COLORS.negative}"`));
+  for (const words of ['ค่าโฮสติ้ง', 'วันที่จ่าย', '22 ต.ค. 2569', 'คงเหลือเดือนนี้']) assert.ok(json.includes(`"text":"${words}"`), words);
+  assert.match(json, /"label":"ดูใบรับรองแทนใบเสร็จ".*"label":"แก้ไข"/);
 });
 
 test('each document reads apart: quotation CI orange, invoice rust, receipt espresso, each with its own title picture', async () => {
@@ -101,17 +122,3 @@ test('without picture addresses the kind is written in words instead', async () 
   } finally { process.env.APP_URL = saved; }
 });
 
-test('a saved expense is the same slim slip as a saved income (owner, 2026-12-12: "ขึ้นการ์ดแบบเดียวกันกับรายรับ")', () => {
-  const card = (savedExpense as any).contents;
-  const income = (slips.jobSaved as any).contents;
-  const json = JSON.stringify(card);
-  assert.equal(card.header, undefined, 'no header, like the income slip');
-  assert.equal(income.header, undefined);
-  const stripe = (bubble: any) => bubble.body.contents[0];
-  assert.equal(stripe(card).width, stripe(income).width, 'the same colour strip');
-  assert.equal(stripe(card).backgroundColor, LINE_CARD_THEMES.expense.amount);
-  assert.equal(stripe(income).backgroundColor, LINE_CARD_THEMES.positive.amount);
-  for (const words of ['บันทึกรายจ่ายแล้ว', 'รายจ่าย', 'ค่าโฮสติ้ง', 'จ่าย ฿ 850 · ค่าบริการ', '22 ต.ค. 2569', 'คงเหลือเดือนนี้', 'แก้ไข', 'ดูใบรับรองแทนใบเสร็จ']) assert.ok(json.includes(words), words);
-  const colours = [...json.matchAll(/"(?:color|backgroundColor)":"(#[0-9A-Fa-f]{6})"/g)].map(m => m[1]);
-  for (const colour of colours) assert.ok(palette.has(colour.toUpperCase()), `${colour} is outside the palette`);
-});

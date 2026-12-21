@@ -17,7 +17,7 @@ test('one saved job: a card with the client (or ไม่มีชื่อล�
   const card = savedMoneyMessage([edit]) as any;
   assert.equal(card.contents.type, 'bubble');
   const words = texts(card);
-  for (const word of ['เพิ่มงานแล้ว', 'ตัดต่อวิดีโอ', 'ลูกค้า', 'ไม่มีชื่อลูกค้า', 'มูลค่า', '฿700', 'วันรับเงิน', '23 ธ.ค. 2569', 'สถานะงาน', 'กำลังทำ']) assert.ok(words.includes(word), word);
+  for (const word of ['บันทึกงานแล้ว', 'งานใหม่', 'ตัดต่อวิดีโอ', 'ไม่มีชื่อลูกค้า', '฿700', 'วันรับเงิน', '23 ธ.ค. 2569', 'สถานะงาน', 'กำลังทำ']) assert.ok(words.includes(word), word);
   assert.ok(!words.some(word => /เครดิต 0 วัน/.test(word)));
   assert.match(card.altText, /^เพิ่มงานแล้ว: ตัดต่อวิดีโอ · ไม่มีชื่อลูกค้า · ฿700 · รับเงิน 23 ธ.ค. 2569$/);
   assert.equal(savedAtOnce([card]), true);
@@ -25,15 +25,18 @@ test('one saved job: a card with the client (or ไม่มีชื่อล�
   const named = texts(savedMoneyMessage([photo]));
   for (const word of ['ร้านตัวอย่าง', '฿5,000', 'หัก ณ ที่จ่าย', '3% (฿150)', 'รับจริง', '฿4,850', '25 ม.ค. 2570 (เครดิต 30 วัน)', 'กำลังทำ · จะส่ง 26 ธ.ค. 2569']) assert.ok(named.includes(word), word);
   assert.ok(!named.includes('ไม่มีชื่อลูกค้า'));
+  // A job paid already is money in (owner, 2026-12-22: "ออกแบบ UI ใหม่"): its pill says so and its amount is signed.
   const paid = texts(savedMoneyMessage([logo]));
-  assert.ok(paid.includes('รับเงินแล้ว') && paid.includes('21 ธ.ค. 2569'));
+  assert.ok(paid.includes('รับเงินเข้าแล้ว') && paid.includes('รับเงินแล้ว') && paid.includes('+฿3,500') && paid.includes('21 ธ.ค. 2569'));
 });
 
 test('several saved jobs: one card, each job short like an expense (value · client, then when the money comes)', () => {
   const card = savedMoneyMessage([edit, photo, logo]) as any;
   assert.equal(card.contents.type, 'bubble');
   const words = texts(card);
-  for (const word of ['บันทึกแล้ว 3 รายการ', '1. ตัดต่อวิดีโอ', '฿700 · ไม่มีชื่อลูกค้า', 'รับเงิน 23 ธ.ค. 2569', '฿5,000 · ร้านตัวอย่าง', 'รับเงินแล้ว 21 ธ.ค. 2569']) assert.ok(words.includes(word), word);
+  assert.equal(card.altText, 'บันทึกแล้ว 3 รายการ');
+  // Each job as a record of the many-records card: its pill and client, the name with the amount, when the money comes.
+  for (const word of ['บันทึกงานแล้ว', '1. ตัดต่อวิดีโอ', '฿700', 'ไม่มีชื่อลูกค้า', 'รับเงิน 23 ธ.ค. 2569', '2. ถ่ายรูปสินค้า', '฿5,000', 'ร้านตัวอย่าง', '+฿3,500', 'รับเงินแล้ว 21 ธ.ค. 2569', 'รวม 3 รายการ', 'รอรับ ฿5,700']) assert.ok(words.includes(word), word);
   assert.ok(!words.includes('วันรับเงิน'), 'no label rows in the short list');
 });
 
@@ -64,7 +67,30 @@ test('a new job\'s delivery reminder is inside its card, with แก้ไขเ
   const cards = two.messages.filter(message => message.type === 'flex');
   assert.equal(cards.length, 1, 'several jobs: still one card');
   const list = JSON.stringify(cards[0]);
-  assert.match(list, /เตือนส่งงาน พ\. 23 ธ\.ค\. 09:00 น\..*jrem:time:job-edit/);
-  assert.match(list, /เตือนส่งงาน ส\. 26 ธ\.ค\. 09:00 น\..*jrem:time:job-photo/);
+  // In a list, one line in the cream box: "เตือนส่งงาน พ. 23 ธ.ค. 09:00 น.  แก้ไขเวลา", the whole box opening the picker.
+  assert.match(list, /jrem:time:job-edit.*"text":"เตือนส่งงาน ".*"text":"พ\. 23 ธ\.ค\. 09:00 น\.".*"text":"  แก้ไขเวลา"/);
+  assert.match(list, /jrem:time:job-photo.*"text":"เตือนส่งงาน ".*"text":"ส\. 26 ธ\.ค\. 09:00 น\."/);
   assert.doesNotMatch(list, /ตั้งเตือนแล้ว 2 รายการ/);
+});
+
+// Owner, 2026-12-22: "เอาข้อความออกให้เพิ่มแค่การ์ดพอ". The line saying it was saved is left out of LINE; what still waits stays.
+test('saved at once: LINE sends the card alone, without the line saying it was saved', async () => {
+  const { withoutSavedWords, moneySavedText } = await import('../backend/src/ai/autoSave');
+  assert.equal(withoutSavedWords(moneySavedText(1, 0)), '');
+  assert.equal(withoutSavedWords(moneySavedText(1, 0, 1)), '');
+  assert.equal(withoutSavedWords(moneySavedText(3, 0, 2)), '');
+  assert.equal(withoutSavedWords(moneySavedText(2, 1)), 'ส่วนรายการอื่นยังรอให้กดยืนยันบนการ์ดครับ');
+  assert.equal(withoutSavedWords('บันทึกให้แล้ว 5 รายการครับ\nข้อ 3 บันทึกไม่ได้: ข้อมูลไม่ครบ'), 'ข้อ 3 บันทึกไม่ได้: ข้อมูลไม่ครบ');
+  assert.equal(withoutSavedWords('ค่ากาแฟวันนี้ 60 บาทครับ'), 'ค่ากาแฟวันนี้ 60 บาทครับ', 'other words stay');
+
+  const { lineAssistantAnswer } = await import('../backend/src/ai/lineBridge');
+  const saved = { ...edit, status: 'applied', id: 'p_one', saved: { ...edit.saved, ref: 'job_id=one' } };
+  const answer = (await lineAssistantAnswer({ user_id: 'u1' } as any, 'ตัดต่อวิดีโอ 700', [], {
+    env: { AI_ENABLED: 'true', AI_ADMINS_ONLY: 'false', GEMINI_API_KEY: 'test-gemini' }, db: {} as never,
+    plan: async () => ({ plan: 'pro' as const, email: null }), rateLimit: async () => undefined, consented: async () => true,
+    run: (async () => ({ text: moneySavedText(1, 0), cards: [saved], route: 'action', tokens: 20, tokensLeft: 900, trialLeft: null })) as never,
+    keepForApp: async () => 'Abcdefghijklmnopqrstuv', saveGroup: async () => undefined,
+  }))!;
+  assert.deepEqual(answer.messages.map(message => message.type), ['flex'], 'the card alone');
+  assert.match(answer.text, /บันทึกให้แล้วครับ/, 'เลขา\'s history still has what it said');
 });

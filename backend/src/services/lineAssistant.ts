@@ -42,6 +42,7 @@ import { buildLineCashSummary, lineCashPosition, type LineCashPosition } from '.
 import { monthlyProfitSummary } from '../../../shared/monthlySummary.js';
 import type { CashOpening } from '../../../shared/cashBalance.js';
 import { type LineCardCharacter, lineCard, lineDoneCard, lineJobItem, lineValueRow, lineSection, lineDivider, lineAppLink, lineReceiptLink, lineMoneyCard, lineProgressBar, LINE_CARD_COLORS as C, MAX_LINE_ITEMS } from './lineCards.js';
+import { lineSavedCard } from './lineSavedCard.js';
 import { goalPercent } from '../../../shared/goalProgress.js';
 import { fullThaiDate } from '../ai/lineFormat.js';
 import { checkLinkedAccountWriteAccess } from './linkedAccountAccess.js';
@@ -1064,21 +1065,27 @@ export function buildJobSavedMessage(job: JobCardData, monthNet?: number): LineM
   // it) instead of implying the whole contract amount arrived.
   const displayAmount = isPaidSome ? (job.received ?? job.value) : job.value;
 
-  // A saved job is a slim slip (design B, owner 2026-11-15): green when money came in, CI orange otherwise; the job by name
-  // and client, what was saved under it, and the month's balance.
-  const status = isWip ? 'เพิ่มงานแล้ว · กำลังทำ' : isDone ? 'บันทึกรับเงินแล้ว' : isPartial ? (rows.length ? 'รับงวดแรกแล้ว' : 'ได้รับมัดจำแล้ว') : 'บันทึกงานแล้ว';
-  return lineDoneCard({
-    kind: !isWip && isPaidSome && displayAmount > 0 ? 'income' : 'job', status,
+  // A saved job in the look of the card of many records (owner, 2026-12-22: "การ์ดในการเพิ่มงานกูอยากให้มันดูมีสีสันมากกว่านี้หน่อย",
+  // services/lineSavedCard.ts): money that came in has the money-in head, new work the work head; the amount large, the job by
+  // name and client, what was saved under it, and the month's balance.
+  const money = !isWip && isPaidSome && displayAmount > 0;
+  // The job itself, to add what was not said (the old "เพิ่มรายละเอียด" tap, owner 2026-12-03: "บอกเพิ่มก็ได้").
+  const open = job.id ? lineAppLink(`/jobs?job=${encodeURIComponent(job.id)}`, 'แก้ไขงาน') : lineAppLink('/jobs', 'เปิดในแอป');
+  return lineSavedCard({
+    kind: money ? 'income' : 'job',
     altText: isWip ? `เพิ่มงาน \"${job.name}\" เป็นกำลังดำเนินการแล้วครับ` : `บันทึกงาน \"${job.name}\" สำเร็จแล้วครับ`,
-    rows: [{ name: job.client ? `${job.name} · ${job.client}` : job.name, lines: [
-      `${headerLabel} ${isPaidSome ? '+' : ''}${formatCurrency(displayAmount)}`,
-      statusLabel,
-      job.whtRate ? `หัก ณ ที่จ่าย ${job.whtRate}% -${formatCurrency(job.whtAmount || 0)}` : null,
-      rows.length && job.payDate ? `งวดถัดไป ${thaiDayText(job.payDate, bangkokDay())}` : null,
-      !isWip && (job.pending || 0) > 0 ? `ค้างรับ ${formatCurrency(job.pending || 0)}` : null,
-    ] }],
+    tag: { text: money ? (isDone ? 'รับเงินแล้ว' : rows.length ? 'รับงวดแรก' : 'รับมัดจำ') : 'งานใหม่' },
+    amount: `${money ? '+' : ''}${formatCurrency(displayAmount)}`, name: job.name,
+    under: { text: job.client || 'ไม่มีชื่อลูกค้า', muted: !job.client },
+    facts: [
+      { label: 'สถานะ', value: statusLabel },
+      ...(money && displayAmount !== job.value ? [{ label: 'มูลค่างาน', value: formatCurrency(job.value) }] : []),
+      ...(job.whtRate ? [{ label: `หัก ณ ที่จ่าย ${job.whtRate}%`, value: `-${formatCurrency(job.whtAmount || 0)}` }] : []),
+      ...(rows.length && job.payDate ? [{ label: 'งวดถัดไป', value: thaiDayText(job.payDate, bangkokDay()) }] : []),
+      ...(!isWip && (job.pending || 0) > 0 ? [{ label: 'ค้างรับ', value: formatCurrency(job.pending || 0) }] : []),
+    ],
     extra: !isWip && monthNet != null ? [{ label: 'คงเหลือเดือนนี้', value: formatCurrency(Math.max(0, monthNet)), color: C.positive }] : undefined,
-    footer: lineAppLink('/jobs', 'เปิดในแอป'),
+    buttons: open ? [{ label: open.label, action: { type: 'uri', uri: open.uri }, primary: true }] : [],
   });
 }
 
@@ -1133,21 +1140,27 @@ export function computeMonthNetForUser(user: UserRow, extraJob?: JobRow, extraEx
 // at a glance. No specific-record deep link yet (only jobs support ?job=<id> in App.tsx), so the
 // card confirms the saved expense without adding a navigation button.
 export function buildExpenseSavedMessage(expense: Expense, monthNet?: number): LineMessage {
-  // The same slim slip as a saved income (owner, 2026-12-12, a screenshot of the big บันทึกรายจ่าย card: "มันต้องขึ้นการ์ด
-  // แบบเดียวกันกับรายรับ"): a brick stripe and ✓ บันทึกรายจ่ายแล้ว, the expense by name, what was paid and under which
-  // category, its day and account, the month's balance, then ดูใบรับรองแทนใบเสร็จ and แก้ไข opening it in the app.
+  // The same card as a saved income (owner, 2026-12-12: "มันต้องขึ้นการ์ดแบบเดียวกันกับรายรับ"), in the look of the card of many
+  // records (owner, 2026-12-22: "ถ้ารายจ่าย 1 รายการก็ไม่ค่อยมีสีสัน", services/lineSavedCard.ts): the expense head, the category
+  // beside its pill, what was paid large in red, the expense by name, its day and account, the month's balance, then
+  // ดูใบรับรองแทนใบเสร็จ and แก้ไข opening it in the app.
   const extra = expense as Expense & { account?: string };
   const edit = expense.id ? lineAppLink(`/incomeExpense?expense=${encodeURIComponent(expense.id)}`, 'แก้ไข') : lineAppLink('/incomeExpense', 'แก้ไข');
-  return lineDoneCard({
-    kind: 'expense', status: 'บันทึกรายจ่ายแล้ว', altText: `บันทึกรายจ่าย "${expense.name}" ${formatCurrency(expense.amount)} แล้ว`,
-    rows: [{ name: expense.name, lines: [
-      [`จ่าย ${formatCurrency(expense.amount)}`, expense.category].filter(Boolean).join(' · '),
-      [expense.date ? fullThaiDate(expense.date) : null, extra.account ? `จากบัญชี ${extra.account}` : null].filter(Boolean).join(' · '),
-      expense.note ? `หมายเหตุ ${expense.note}` : null,
-    ] }],
+  const receipt = lineReceiptLink(expense.id);
+  return lineSavedCard({
+    kind: 'expense', altText: `บันทึกรายจ่าย "${expense.name}" ${formatCurrency(expense.amount)} แล้ว`,
+    label: expense.category || null,
+    amount: `−${formatCurrency(expense.amount)}`, name: expense.name,
+    facts: [
+      { label: 'วันที่จ่าย', value: expense.date ? fullThaiDate(expense.date) : '' },
+      { label: 'จ่ายจากบัญชี', value: extra.account ?? '' },
+      { label: 'หมายเหตุ', value: expense.note ?? '' },
+    ],
     extra: monthNet != null ? [{ label: 'คงเหลือเดือนนี้', value: formatCurrency(Math.max(0, monthNet)), color: C.positive }] : undefined,
-    action: lineReceiptLink(expense.id),
-    footer: edit,
+    buttons: [
+      ...(receipt ? [{ label: receipt.label, action: { type: 'uri', uri: receipt.uri } }] : []),
+      ...(edit ? [{ label: edit.label, action: { type: 'uri', uri: edit.uri }, primary: true }] : []),
+    ],
   });
 }
 
@@ -1474,8 +1487,8 @@ async function continueJobDraft(user: UserRow, merged: JobDraft, fresh: boolean,
       const named = job.name ? (job.client && job.client !== 'ไม่ระบุ' ? `${job.name} · ${job.client}` : job.name) : null;
       await (dependencies.saveHistory ?? saveChatHistory)(user, said.slice(0, 200), `บันทึกงาน “${job.name || 'งาน'}” แล้วครับ\n${savedMark('เพิ่มงานแล้ว', named, `job_id=${job.id}`)}`.slice(0, 1000));
     } catch { console.error('line-assistant: chat history not saved'); }
-    return [buildJobSavedMessage(job, computeMonthNetForUser(user, job)),
-      addMoreNote('บันทึกให้แล้วครับ ถ้ามีลูกค้า หัก ณ ที่จ่าย หรือวันรับเงิน พิมพ์บอกเพิ่ม หรือกด “เพิ่มรายละเอียด” ได้เลย', `/jobs?job=${encodeURIComponent(job.id)}`)];
+    // The card alone (owner, 2026-12-22: "เอาข้อความออกให้เพิ่มแค่การ์ดพอ"); its button opens the record to add more.
+    return [buildJobSavedMessage(job, computeMonthNetForUser(user, job))];
   }
   const question = jobQuestionMessage(next, draft, questionContext(user, lineDraftEditLink('job', stored)), opening);
   // "บันทึกงาน" alone still opens its empty card with the form (owner, 2026-10-30), and the first question under it.
@@ -1515,8 +1528,8 @@ async function continueExpenseDraft(user: UserRow, merged: ExpenseDraft, fresh: 
     try {
       await (dependencies.saveHistory ?? saveChatHistory)(user, said.slice(0, 200), `บันทึกรายจ่าย “${expense.name || 'รายจ่าย'}” ${bahtText(expense.amount)} แล้วครับ\n${savedMark('เพิ่มรายจ่ายแล้ว', expense.name || null, `expense_id=${expense.id}`)}`.slice(0, 1000));
     } catch { console.error('line-assistant: chat history not saved'); }
-    return [buildExpenseSavedMessage(expense, computeMonthNetForUser(user, undefined, expense)),
-      addMoreNote('บันทึกให้แล้วครับ ถ้าหมวดไม่ตรงหรืออยากเพิ่มหมายเหตุ กด “เพิ่มรายละเอียด” ได้เลย', `/incomeExpense?expense=${encodeURIComponent(expense.id)}`)];
+    // The card alone (owner, 2026-12-22: "เอาข้อความออกให้เพิ่มแค่การ์ดพอ"); its button opens the record to add more.
+    return [buildExpenseSavedMessage(expense, computeMonthNetForUser(user, undefined, expense))];
   }
   const question = expenseQuestionMessage(next, draft, questionContext(user, lineDraftEditLink('expense', stored)));
   return fresh && !draft.name && !draft.amount ? [buildLineDraftReview('expense', stored), question] : question;

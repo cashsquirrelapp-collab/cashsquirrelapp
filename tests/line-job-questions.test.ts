@@ -56,7 +56,7 @@ function chatDeps(user: UserRow): LineAssistantDependencies {
 // Owner, 2026-12-03: "บันทึกงานตัดต่อ 3,000 บาท ... ถามแค่ข้อมูลที่มันจำเป็นพอ ... ลูกค้าเป็นใคร หัก ณ ที่จ่ายไหม ... ไม่ใช่ข้อมูลที่จำเป็น
 // ... มึงก็บันทึกในสิ่งที่มันเป็นแบบนั้นเลย แต่แจ้งเขาด้วยว่า ... บอกเพิ่มก็ได้". The earlier one-question-at-a-time flow (2026-11-14) is
 // now only for what cannot be saved without.
-test('a job with its name and value is saved at once as it was said, with a note that more can be added', async () => {
+test('a job with its name and value is saved at once as it was said, its card opening the job to add more', async () => {
   const { say, user, calls } = chat([{ id: 'j1', name: 'x', client: 'คุณบี', status: 'done', pending: 0, payDate: null, postDate: '2026-11-01' } as any]);
   const persisted: any[] = [];
   const deps = { persistJob: async (_u: UserRow, job: any) => { persisted.push(job); return true; } };
@@ -64,8 +64,9 @@ test('a job with its name and value is saved at once as it was said, with a note
   assert.equal(persisted.length, 1);
   assert.deepEqual([persisted[0].name, persisted[0].value, persisted[0].client, persisted[0].whtRate, persisted[0].paymentStatus, persisted[0].isPosted],
     ['งานตัดต่อ', 3000, '', 0, 'unpaid', false]);
-  assert.equal(reply[0].type, 'flex');
-  assert.match(reply[1].text, /^บันทึกให้แล้วครับ ถ้ามีลูกค้า หัก ณ ที่จ่าย หรือวันรับเงิน/);
+  // The card alone (owner, 2026-12-22: "เอาข้อความออกให้เพิ่มแค่การ์ดพอ"); its main button opens the job to add more.
+  assert.deepEqual(reply.map(message => message.type), ['flex']);
+  assert.match(JSON.stringify(reply[0]), /"label":"แก้ไขงาน"/);
   assert.equal(user.notif_settings!.pendingJobDraft, undefined);
   assert.ok(!calls.includes('ai'), 'no model');
   assert.doesNotThrow(() => validateChanges([{ table: 'cashflow_jobs', id: persisted[0].id, op: 'set', version: null, data: persisted[0] }]));
