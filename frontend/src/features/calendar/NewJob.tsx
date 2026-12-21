@@ -62,7 +62,7 @@ const openPicker = (event: React.MouseEvent<HTMLInputElement>) => { try { event.
 const day = (value: string) => safeFormatThaiDate(value, { day: 'numeric', month: 'short' });
 const text = { autoComplete: 'off', enterKeyHint: 'done' } as const;
 
-/** The last row of the table, its cells waiting to be filled. */
+/** A row of the table, its cells waiting to be filled: the client under the name, as on the other rows. */
 export function NewJobRow({ stages, editing, onNewStage, more = 0, ...rest }: NewJobProps & {
   /** Cells after the usual ones: the person's own columns, filled in once the job is there. */
   more?: number;
@@ -71,12 +71,14 @@ export function NewJobRow({ stages, editing, onNewStage, more = 0, ...rest }: Ne
   const { draft, set, box, name, next, drop, keys, enter } = useDraft<HTMLTableRowElement>(rest);
   return (
     <tr ref={box} className="is-new" data-testid="new-job" onKeyDown={keys}>
-      <td className="wb-namecell is-field"><input ref={name} autoFocus {...text} className="wb-line is-cell is-strong" value={draft.name} maxLength={500} aria-label={tr("ชื่องานใหม่")} placeholder={tr("พิมพ์ชื่องาน")} onChange={event => set({ name: event.target.value })} onKeyDown={enter} /></td>
+      <td className="wb-namecell is-field">
+        <input ref={name} autoFocus {...text} className="wb-line is-cell is-strong" value={draft.name} maxLength={500} aria-label={tr("ชื่องานใหม่")} placeholder={tr("พิมพ์ชื่องาน")} onChange={event => set({ name: event.target.value })} onKeyDown={enter} />
+        <span className="wb-client"><input {...text} className="wb-line is-cell" value={draft.client} maxLength={200} aria-label={tr("ลูกค้าของงานใหม่")} placeholder={tr("ชื่อลูกค้า")} onChange={event => set({ client: event.target.value })} onKeyDown={enter} /></span>
+      </td>
       <td className="is-field"><StageField cell stages={stages} current={stages.find(item => item.id === draft.stage) ?? null} editing={editing} label={tr("สถานะของงานใหม่")} onPick={stage => set({ stage })}
         onAdd={onNewStage && (label => { const id = onNewStage(label); if (id) set({ stage: id }); })} /></td>
       <td className="is-field"><span className="wb-datefield">{draft.date ? <span className="wb-date"><CalendarDays aria-hidden="true" /><span>{day(draft.date)}</span></span> : <span className="wb-field-none">{tr("เลือกวัน")}</span>}
         <input type="date" value={draft.date} aria-label={tr("กำหนดส่งของงานใหม่")} onClick={openPicker} onChange={event => set({ date: event.target.value })} /></span></td>
-      <td className="is-field"><input {...text} className="wb-line is-cell" value={draft.client} maxLength={200} aria-label={tr("ลูกค้าของงานใหม่")} placeholder={tr("ชื่อลูกค้า")} onChange={event => set({ client: event.target.value })} onKeyDown={enter} /></td>
       <td className="is-field"><NumberInput {...text} className="wb-line is-cell is-num" value={draft.value} onChange={value => set({ value })} maxDecimals={2} allowNegative={false} aria-label={tr("มูลค่าของงานใหม่")} placeholder="฿0" onKeyDown={enter} /></td>
       <td className="is-field"><span className="wb-newdo"><button type="button" className="wb-btn is-strong" disabled={!draft.name.trim()} onClick={next}>{tr("บันทึก")}</button>
         <button type="button" className="wb-iconbtn" onClick={drop} aria-label={tr("ไม่เพิ่มงานนี้")} title={tr("ไม่เพิ่มงานนี้")}><X aria-hidden="true" /></button></span></td>

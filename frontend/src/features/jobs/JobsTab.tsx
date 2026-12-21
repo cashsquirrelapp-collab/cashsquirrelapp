@@ -20,12 +20,12 @@ import JobPaymentDialog, { type PaymentMode } from './JobPaymentDialog';
 import { JobDeliveryDialog } from './JobDeliveryDialog';
 import { Wht50Chip } from '../vault/VaultProvider';
 import { useQuickUndo } from './useQuickUndo';
-import { jobNetReceivable, jobWhtAmount } from '../../../../shared/wht';
+import { jobNetReceivable } from '../../../../shared/wht';
 import { basePrice, extrasTotal } from '../../../../shared/jobExtras';
 import { partsOf, partsProgress } from '../../../../shared/jobParts';
 import { NO_STAGE, SENT_STAGE, STAGES_MAX, ownStageOf, type WorkStage } from '../../../../shared/workStages';
 import type { JobColumn } from '../../../../shared/jobColumns';
-import { AddColumn, ColumnField, ColumnMenu, ColumnSum, columnIcon, columnRemoval, fieldRemoval, fieldWords, isFigure, type ColumnNotice } from '../calendar/JobColumns';
+import { fieldWords, type ColumnNotice } from '../calendar/JobColumns';
 import { AddStage } from '../calendar/AddStage';
 import { CalendarJobPeek } from '../calendar/CalendarJobPeek';
 import { JobPeekSheet } from '../calendar/JobPeekSheet';
@@ -33,7 +33,12 @@ import { JobPartsUnder } from '../calendar/JobPartsUnder';
 import { StageCharge, StageTag } from '../calendar/StageTag';
 import { StageManager } from '../calendar/StageManager';
 import { useJobWork } from '../calendar/useJobWork';
-import { useRemoval } from '../calendar/RemoveMenu';
+import { WorkTable } from '../calendar/WorkTable';
+import { WorkViewSwitch, type WorkView } from '../calendar/WorkViews';
+import { jobFromDraft } from '../calendar/jobDraft';
+import { tableOrder, type TableSort } from '../calendar/boardData';
+import { useFileCounts } from '../calendar/useFileCounts';
+import { deliveryEdit } from './jobFieldEdits';
 import type { MoveNotice } from '../calendar/useStageMove';
 import { sortJobs, matchesPeriod, periodMonths, monthKeyOf, type JobSort, type JobPeriod } from './jobSort';
 import {
@@ -77,6 +82,10 @@ const SORT_OPTIONS: { key: JobSort; label: string; waitingLabel?: string }[] = [
   { key: 'amountAsc', label: T("มูลค่าต่ำสุด") },
 ];
 
+// Said once to a person who used ตารางงาน while it was a page of its own (2026-12-19), until it is closed or the switch is used.
+const MOVED_KEY = 'krarok_schedule_moved_seen';
+const movedSeen = () => { try { return localStorage.getItem(MOVED_KEY) === '1'; } catch { return true; } };
+
 interface JobsTabProps {
   jobs: Job[];
   /** เตือนใน LINE in the job form (JobReminderField); absent, not offered. */
@@ -93,6 +102,10 @@ interface JobsTabProps {
   /** May return the new job's id, so the row can be lit up once it is saved. */
   onAddJob: (job: Omit<Job, 'id'>) => string | void;
   onEditJob: (id: string, updated: Partial<Job>, notice?: MoveNotice) => void;
+  /** A job typed straight into the table; gives its id back. */
+  onCreateJob?: (job: Omit<Job, 'id'>) => string;
+  /** The same jobs as a board, a calendar or a timeline (WorkViews.tsx). */
+  onSwitchView?: (view: WorkView) => void;
   onDeleteJob: (id: string) => void;
   settings: AppSettings;
   /** The account's own สถานะงาน, the same list ตารางงาน uses. */
@@ -143,6 +156,8 @@ export default function JobsTab({
   fullFeatureAccess = false,
   onAddJob,
   onEditJob,
+  onCreateJob,
+  onSwitchView,
   onDeleteJob,
   settings,
   onChangeStages,
@@ -177,9 +192,12 @@ export default function JobsTab({
   type JobFilters = { stages: string[]; payments: PaymentLabel[]; types: string[] };
   const emptyFilters: JobFilters = { stages: [], payments: [], types: [] };
   const [filters, setFilters] = useState<JobFilters>(emptyFilters);
-  const [period, setPeriod] = useState<JobPeriod>(() => ({ kind: 'month', month: monthKeyOf() }));
+  // The table shows every job still open, whatever its month (owner, 2026-12-19, could not find a job of next month); phones keep the month.
+  const [period, setPeriod] = useState<JobPeriod>(() => (mobile ? { kind: 'month', month: monthKeyOf() } : { kind: 'all' }));
   const [subTab, setSubTab] = useState<'all' | 'working' | 'waiting_payment' | 'closed'>('all');
   const [sortBy, setSortBy] = useState<JobSort>('recent');
+  // The table is sorted by its headings instead.
+  const [tableSort, setTableSort] = useState<TableSort | null>(null);
   // One popover for the row's ⋯ menu and for the clickable stage/payment badges.
   type MenuKind = 'actions' | 'stage' | 'payment';
   const [actionMenu, setActionMenu] = useState<{ job: Job; kind: MenuKind; top: number; left: number; up: boolean } | null>(null);
@@ -301,11 +319,13 @@ export default function JobsTab({
     onAddJobType: label => setJobTypes(prev => (prev.includes(label) ? prev : [...prev, label])),
     onOpenJob: (job, part) => setOpened({ job, part: part ?? null }),
     // The row stays where it is, as with every other change made on it.
-    onMoveJob: (id, patch, notice) => { setHeldOrder(order => order ?? sortedJobsRef.current.map(j => j.id)); onEditJob(id, patch, notice); },
+    onMoveJob: (id, patch, notice) => { holdOrder(); onEditJob(id, patch, notice); },
   });
   const { stages, columnTools, stageEditing } = work, columns = work.columns;
   const [managing, setManaging] = useState(false);
-  const take = useRemoval();
+  const fileCounts = useFileCounts();
+  const [moved, setMoved] = useState(() => !mobile && !movedSeen() && Boolean(settings.workStages?.length || settings.appointments?.length));
+  const movedDone = () => { setMoved(false); try { localStorage.setItem(MOVED_KEY, '1'); } catch { /* told again next time */ } };
 
   // Stages: in progress (not delivered yet) -> awaiting payment (delivered, money outstanding) -> closed.
   const isWorking = (j: Job) => j.isPosted === false;
@@ -344,8 +364,10 @@ export default function JobsTab({
   // at once moved the row away from under the pointer -- a paid job is dated today, so it jumped to the top as the
   // newest -- and the page scrolled up after it (owner, 2026-10-24: "เวลากดรับเงินทำไมมันเด้งขึ้นด้านบน"). The list
   // sorts itself again when the view changes (search, tab, month, filters, sort) or the page is opened again.
-  const [heldOrder, setHeldOrder] = useState<string[] | null>(null);
-  React.useEffect(() => { setHeldOrder(null); }, [searchTerm, subTab, period, filters, sortBy]);
+  // `closed` are the ones folded away at that moment: a job just paid stays in sight until then, with its เลิกทำ.
+  const [heldOrder, setHeldOrder] = useState<{ ids: string[]; closed: ReadonlySet<string> } | null>(null);
+  const holdOrder = () => setHeldOrder(order => order ?? { ids: sortedJobsRef.current.map(j => j.id), closed: new Set(sortedJobsRef.current.filter(isClosed).map(j => j.id)) });
+  React.useEffect(() => { setHeldOrder(null); }, [searchTerm, subTab, period, filters, sortBy, tableSort]);
 
   // filter -> sort pipeline, recomputed only when an input changes.
   const outOfPeriod = React.useRef(0);
@@ -358,20 +380,26 @@ export default function JobsTab({
     const wanted = jobs.filter(j => inTab(j) && matchesSearchAndFilters(j, query)), filtered = wanted.filter(j => matchesPeriod(j, period, subTab));
     // Said at the foot of the list: the tab counts them, the chosen month leaves them out.
     outOfPeriod.current = wanted.length - filtered.length;
-    const sorted = sortJobs(filtered, sortBy, subTab);
+    const sorted = mobile ? sortJobs(filtered, sortBy, subTab) : tableOrder(filtered, stages, tableSort, columns);
     if (!heldOrder) return sorted;
     // Rows the list already showed keep their place; a row that was not there yet goes after them, in sorted order.
-    const place = new Map(heldOrder.map((id, index) => [id, index]));
+    const place = new Map(heldOrder.ids.map((id, index) => [id, index]));
     return sorted
-      .map((job, index) => ({ job, key: place.get(job.id) ?? heldOrder.length + index }))
+      .map((job, index) => ({ job, key: place.get(job.id) ?? heldOrder.ids.length + index }))
       .sort((a, b) => a.key - b.key)
       .map(row => row.job);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [jobs, statuses, stages, searchTerm, subTab, period, filters, sortBy, mobile, heldOrder]);
+  }, [jobs, statuses, stages, columns, searchTerm, subTab, period, filters, sortBy, tableSort, mobile, heldOrder]);
   const sortedJobsRef = React.useRef(sortedJobs);
   sortedJobsRef.current = sortedJobs;
 
   const activeFilterCount = filters.stages.length + filters.payments.length + filters.types.length;
+  // With nothing asked for, the table is what is still to be done; the closed jobs wait under one line.
+  const asIs = subTab === 'all' && period.kind === 'all' && !searchTerm.trim() && activeFilterCount === 0;
+  const folded = (j: Job) => (heldOrder?.ids.includes(j.id) ? heldOrder.closed.has(j.id) : isClosed(j));
+  const openRows = asIs ? sortedJobs.filter(j => !folded(j)) : sortedJobs;
+  const closedRows = asIs ? sortedJobs.filter(folded) : [];
+  const [closedOpen, setClosedOpen] = useState(false);
   const currentMonth = monthKeyOf();
   const monthOptions = React.useMemo(() => periodMonths(jobs, subTab, currentMonth), [jobs, subTab, currentMonth]);
   const typeOptions = React.useMemo(
@@ -398,6 +426,7 @@ export default function JobsTab({
     // A job เลขา has just saved may reach the list a moment later: wait for it (the app stops waiting after 10 s).
     if (!jobs.some(j => j.id === scrollToJobId)) return;
     if (!sortedJobs.some(j => j.id === scrollToJobId)) clearFilters();
+    if (jobs.some(j => j.id === scrollToJobId && isClosed(j))) setClosedOpen(true);
     setSpotlightTarget(scrollToJobId);
     onScrollToJobHandled?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -510,24 +539,12 @@ export default function JobsTab({
   // can be taken back from the undo bar: it restores exactly the fields the change touched.
   const { apply: applyQuickChangeNow, bar: undoBar } = useQuickUndo(onEditJob);
   const applyQuickChange: typeof applyQuickChangeNow = (...args) => {
-    setHeldOrder(order => order ?? sortedJobsRef.current.map(j => j.id)); // the row stays where it is
+    holdOrder(); // the row stays where it is
     return applyQuickChangeNow(...args);
   };
 
   // Net amount the client actually pays (value minus withholding tax).
   const netReceivable = (j: Job) => jobNetReceivable(j);
-  // The amount a job brings in: after withholding tax when there is some, with the gross and the
-  // rate underneath so the deduction is still visible.
-  const amountCell = (j: Job, align: 'right' | 'left' = 'right') => {
-    const wht = jobWhtAmount(j);
-    return wht > 0 ? (
-      <span className={`inline-flex flex-col ${align === 'right' ? 'items-end' : 'items-start'}`}>
-        <span>{formatCurrency(jobNetReceivable(j))}</span>
-        <span className="font-sans text-[10.5px] font-normal text-brand-muted">{tr("หัก")}{' '}{j.whtRate}{tr("% จาก {0}", formatCurrency(j.value))}</span>
-      </span>
-    ) : formatCurrency(j.value);
-  };
-
   // Recomputed on delivery: jobs saved while in progress by older versions can carry pending 0,
   // which would wrongly land an unpaid job in "ปิดงานแล้ว".
   const outstanding = (j: Job) =>
@@ -682,78 +699,17 @@ export default function JobsTab({
     });
   };
 
-  // A badge becomes a small dropdown trigger when there is something it can change to.
-  const badgeMenu = (j: Job, kind: 'stage' | 'payment', badge: (interactive: boolean) => React.ReactNode, label: string) => {
-    const options = kind === 'stage' ? stageActions(j) : paymentActions(j);
-    if (options.length === 0) return badge(false);
-    const open = actionMenu?.job.id === j.id && actionMenu.kind === kind;
-    return (
-      <button
-        type="button"
-        onClick={(event) => openActionMenu(event, j, kind)}
-        aria-label={tr("เปลี่ยน{0}ของงาน {1}", label, j.name)}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        className={`group -my-1.5 inline-flex items-center rounded-lg py-1.5 transition-opacity cursor-pointer ${open ? '' : 'hover:opacity-80'}`}
-      >
-        {badge(true)}
-      </button>
-    );
-  };
-
   // One status on a row, one button: the person's own word when the job has one (the same as in ตารางงาน, where a word chosen after
   // the delivery is the newer one), else how the work stands. The line "เสร็จแล้ว / ปิดงานแล้ว" under the word is gone (owner,
   // 2026-12-22: "ตรงนี้บอกว่าปิดงานแล้วแต่ก็ขึ้นว่าสถานะกำลังทำอยู่…ให้มันเป็นสถานะอันเดียวได้ไหม มีปุ่มเดียว").
   const stageShown = (j: Job, stage: string, interactive: boolean) => {
     const own = ownStageOf(j, stages);
-    if (!own) return stageBadge(stage, interactive);
-    return (
+    return own && (
       <span className="job-ownstage" title={own.label}>
         <span><StageTag stage={own} />{interactive && <ChevronDown className="h-3 w-3 shrink-0 opacity-70" aria-hidden="true" />}</span>
       </span>
     );
   };
-  const stageBadge = (stage: string, interactive = false) => (
-    <span className={`inline-flex items-center gap-0.5 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-medium ${
-      stage === 'working'
-        ? 'bg-sky-500/10 text-sky-700 dark:text-sky-300'
-        : stage === 'awaiting'
-        ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-        : 'bg-brand-faint text-brand-muted'
-    }`}>
-      {stage === 'working' ? tr("กำลังทำ") : stage === 'awaiting' ? tr("เสร็จแล้ว") : tr("ปิดงานแล้ว")}
-      {interactive && <ChevronDown className="-mr-0.5 h-3 w-3 opacity-70" aria-hidden="true" />}
-    </span>
-  );
-
-  // One colour per payment state, always. Lateness is shown by the red due date and the row's
-  // left accent, so the badge doesn't also turn red (that made "ยังไม่จ่าย" look like two states).
-  const paymentBadge = (payment: string, interactive = false, received = 0) => (
-    <span className={`inline-flex items-center gap-0.5 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-medium ${
-      payment === 'รับครบแล้ว'
-        ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-        : payment === 'รับบางส่วน'
-        ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
-        : payment === 'แบ่งงวด'
-        ? 'bg-brand-faint text-brand-text'
-        : 'bg-[#FFF1E8] text-[#C24A16] dark:bg-orange-500/10 dark:text-orange-300'
-    }`}>
-      {tr(payment)}
-      {/* รับบางส่วน says how much came in (owner, 2026-11-24: "รับบางส่วนบอกด้วยว่ารับเท่าไหร่"). */}
-      {payment === 'รับบางส่วน' && received > 0 && <span className="ml-1 tabular-nums">{formatCurrency(received)}</span>}
-      {interactive && <ChevronDown className="-mr-0.5 h-3 w-3 opacity-70" aria-hidden="true" />}
-    </span>
-  );
-
-  const dueClass = (tone: DueTone) =>
-    tone === 'overdue' ? 'font-medium text-[#C43A3A] dark:text-rose-300'
-      : tone === 'today' ? 'font-medium text-[#C24A16] dark:text-orange-300'
-      : tone === 'soon' ? 'font-medium text-amber-700 dark:text-amber-300'
-      : 'text-brand-muted';
-
-  // Thin left accent only on rows that need attention; the row itself is never tinted.
-  const accentShadow = (tone: DueTone) =>
-    tone === 'overdue' ? 'shadow-[inset_3px_0_0_#E95454]' : tone === 'today' || tone === 'soon' ? 'shadow-[inset_3px_0_0_#F08A4B]' : '';
 
   // A job due next month is not on this month's list (owner, 2026-12-19, could not find theirs here): said, with the way to it.
   const outOfPeriodLine = period.kind !== 'all' && outOfPeriod.current > 0 && (
@@ -901,6 +857,13 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
     );
   };
 
+  // A job typed into the table's last row: only where it would be seen once saved.
+  const typeHere = onCreateJob && (asIs || (subTab === 'working' && period.kind === 'all' && !searchTerm.trim() && activeFilterCount === 0))
+    ? (draft: Parameters<typeof jobFromDraft>[0]) => { const job = jobFromDraft(draft, getLocalDateStr()); return job && onCreateJob(job); } : undefined;
+  const rowMenu = (j: Job) => (
+    <button type="button" className="wb-iconbtn" onClick={event => openActionMenu(event, j)} aria-label={tr("ตัวเลือกของงาน {0}", j.name)} aria-haspopup="menu" aria-expanded={actionMenu?.job.id === j.id && actionMenu.kind === 'actions'}><MoreHorizontal aria-hidden="true" /></button>
+  );
+
   return (
     <div className={mobile ? 'page-content ksm ksm-screen' : 'page-content'} ref={mobile ? card.rootRef : undefined}>
       {/* Page header */}
@@ -977,7 +940,7 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
           </div>
         </section>
       ) : (
-      <PageHeader page="jobs" className="mb-5">
+      <PageHeader page="jobs" className="mb-4">
         {onOpenImport && (
           <button type="button" onClick={onOpenImport} className={uiSecondaryButton} data-testid="jobs-import-button">
             <FileSpreadsheet className="h-4 w-4" /><span>{tr("นำเข้าจาก Excel")}</span>
@@ -1012,6 +975,7 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
 
       {mobile ? (
         <>
+          {onSwitchView && <WorkViewSwitch phone view="table" onSwitch={onSwitchView} />}
           {onSheetSync && <SheetJobsLine jobs={jobs} onSync={onSheetSync} onSendUnsynced={onSheetSend} busy={sheetBusy} confirm={triggerConfirm} mobile />}
           <div className="ksm-search">
             <KsIcon name="search" />
@@ -1034,97 +998,36 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
           )}
         </>
       ) : (<>
+      {/* The four views on the left, where they stay in each of them; what is looked for on the right. */}
+      <div className="work-bar">
+        {onSwitchView && <WorkViewSwitch view="table" onSwitch={view => { movedDone(); onSwitchView(view); }} />}
+        <div className="work-find">
+          <label className="wb-search"><Search aria-hidden="true" />
+            <input type="text" placeholder={tr("ค้นหางานหรือลูกค้า")} aria-label={tr("ค้นหางาน")} value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+            {searchTerm && <button type="button" onClick={() => setSearchTerm('')} aria-label={tr("ล้างคำค้นหา")}><X aria-hidden="true" /></button>}
+          </label>
+          <button type="button" className={`wb-btn${period.kind !== 'all' ? ' is-on' : ''}`} onClick={(event) => openPanel(event, 'month')} aria-haspopup="dialog" aria-expanded={panel?.kind === 'month'} aria-label={tr("ช่วงเวลา: {0}", periodLabel(period))}>
+            <CalendarDays aria-hidden="true" /><span>{periodLabel(period)}</span><ChevronDown aria-hidden="true" />
+          </button>
+          <button type="button" className={`wb-btn${activeFilterCount > 0 ? ' is-on' : ''}`} onClick={(event) => openPanel(event, 'filter')} aria-haspopup="dialog" aria-expanded={panel?.kind === 'filter'}>
+            <Filter aria-hidden="true" /><span>{tr("ตัวกรอง")}</span>{activeFilterCount > 0 && <b>{activeFilterCount}</b>}
+          </button>
+        </div>
+      </div>
       {onSheetSync && <SheetJobsLine jobs={jobs} onSync={onSheetSync} onSendUnsynced={onSheetSend} busy={sheetBusy} confirm={triggerConfirm} />}
-      {/* Stage tabs */}
-      <div className="ios-seg no-scrollbar mb-4 flex w-fit max-w-full overflow-x-auto" role="tablist" aria-label={tr("สถานะงาน")}>
-        {tabs.map(tab => {
-          const active = subTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setSubTab(tab.key)}
-              className="ios-seg-item h-9 shrink-0 text-[13px]"
-            >
-              {/* The phone ring's colours (2026-12-22): the same three stages, so the two pages read alike. */}
-              {tab.key !== 'all' && (
-                <i className="h-2 w-2 shrink-0 rounded-full" aria-hidden="true"
-                  style={{ background: JOB_STAGE_COLORS[tab.key === 'working' ? 0 : tab.key === 'waiting_payment' ? 1 : 2] }} />
-              )}
-              {tr(tab.label)}
-              <span>{tab.count}</span>
-              {tab.amount !== undefined && tab.amount > 0 && (
-                <span className={active ? 'font-normal' : 'text-brand-muted'}>· {formatCurrency(tab.amount)}</span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Search, month, sort and filter: one row on wide screens, search above the controls otherwise */}
-      <div className="mb-3 flex flex-col gap-2 lg:flex-row lg:items-center">
-        <div className="relative min-w-0 lg:flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-muted" />
-          <input
-            type="text"
-            placeholder={tr("ค้นหาชื่องาน ลูกค้า หรือแบรนด์...")}
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="ios-search h-10 w-full rounded-xl border pl-9 pr-3 text-[13px] text-brand-text placeholder:text-brand-muted outline-none transition-colors focus:border-[#E65F2B] focus:bg-brand-white"
-          />
+      {moved && onSwitchView && (
+        <div className="work-moved" data-testid="schedule-moved">
+          <p>{tr("ตารางงานย้ายมาอยู่ที่หน้านี้แล้ว กดบอร์ด ปฏิทิน หรือไทม์ไลน์ที่แถบด้านบนเพื่อสลับมุมมอง")}</p>
+          <button type="button" className="wb-iconbtn" onClick={movedDone} aria-label={tr("ปิด")}><X aria-hidden="true" /></button>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={(event) => openPanel(event, 'month')}
-            aria-haspopup="dialog"
-            aria-expanded={panel?.kind === 'month'}
-            aria-label={tr("ช่วงเวลา: {0}", periodLabel(period))}
-            className={`flex h-10 min-w-0 flex-1 items-center gap-2 rounded-xl border bg-brand-white px-3 text-xs transition-colors hover:bg-brand-faint cursor-pointer sm:flex-none sm:min-w-[150px] ${
-              period.kind !== 'all' ? 'border-[#F3B08C] font-medium text-[#C24A16] dark:border-orange-400/40 dark:text-orange-300' : 'border-brand-border text-brand-text'
-            }`}
-          >
-            <CalendarDays className="h-4 w-4 shrink-0 opacity-70" />
-            <span className="min-w-0 flex-1 truncate text-left">{periodLabel(period)}</span>
-            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-brand-muted" />
+      )}
+      <div className="wb-filters work-tabs" role="tablist" aria-label={tr("สถานะงาน")}>
+        {tabs.map(tab => (
+          <button key={tab.key} type="button" role="tab" aria-selected={subTab === tab.key} onClick={() => setSubTab(tab.key)}>
+            {tr(tab.label)}<span>{tab.count}</span>{tab.amount !== undefined && tab.amount > 0 && <span>· {formatCurrency(tab.amount)}</span>}
           </button>
-          {/* On phones sorting lives inside the filter sheet. */}
-          <div className="relative hidden shrink-0 sm:block">
-            <select
-              aria-label={tr("เรียงตาม")}
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as JobSort)}
-              className="h-10 appearance-none rounded-xl border border-brand-border bg-brand-white pl-3 pr-8 text-xs text-brand-text outline-none transition-colors hover:bg-brand-faint focus:border-[#E65F2B] cursor-pointer"
-            >
-              {SORT_OPTIONS.map(option => (
-                <option key={option.key} value={option.key}>{tr("เรียงตาม: {0}", sortLabel(option))}</option>
-              ))}
-            </select>
-            <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-brand-muted" />
-          </div>
-          <button
-            type="button"
-            onClick={(event) => openPanel(event, 'filter')}
-            aria-haspopup="dialog"
-            aria-expanded={panel?.kind === 'filter'}
-            className={`flex h-10 shrink-0 items-center gap-1.5 rounded-xl border bg-brand-white px-3 text-xs transition-colors hover:bg-brand-faint cursor-pointer ${
-              activeFilterCount > 0 ? 'border-[#F3B08C] font-medium text-[#C24A16] dark:border-orange-400/40 dark:text-orange-300' : 'border-brand-border text-brand-text'
-            }`}
-          >
-            <Filter className="h-4 w-4" />
-            {tr("ตัวกรอง")}{activeFilterCount > 0 && (
-              <span className="rounded-full bg-[#FFF1E8] px-1.5 text-[11px] leading-[18px] text-[#C24A16] dark:bg-orange-500/15 dark:text-orange-300">{activeFilterCount}</span>
-            )}
-            {/* Phones sort from inside this sheet, so flag a non-default sort here. */}
-            {activeFilterCount === 0 && sortBy !== 'recent' && (
-              <span className="h-1.5 w-1.5 rounded-full bg-[#E65F2B] sm:hidden" aria-label={tr("เปลี่ยนการเรียงแล้ว")} />
-            )}
-          </button>
-        </div>
+        ))}
       </div>
-
       </>)}
 
       {/* Jobs list: table from sm up, compact cards on phones */}
@@ -1177,141 +1080,18 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
             </>
           )}
         </div>
-      ) : (
+      ) : mobile ? (
         <>
-          {!mobile && (
-          <div className={`hidden rounded-[14px] border border-brand-border bg-brand-white sm:block ${columns.length ? 'job-tablebox' : 'overflow-clip'}`}>
-            <table className="w-full table-fixed text-left text-[13px]" style={columns.length ? { '--own': columns.length } as React.CSSProperties : undefined}>
-              {/* Sticks while a long list scrolls (desktop shell only; the phone/tablet top bar would cover it). */}
-              {/* -top-8 cancels the content panel's lg:pt-8 so the header meets the panel's top edge. */}
-              <thead className="lg:sticky lg:-top-8 lg:z-10">
-                <tr className="border-b border-brand-border [&>th]:bg-brand-white [&>th]:shadow-[inset_0_-1px_0_var(--color-brand-border)]">
-                  {/* iPads (below xl, owner 2026-11-02: "ช่องสถานะ ... ไม่ควรเป็นงี้"): the same columns as a computer minus the client one,
-                      so each status chip has its own column and every row keeps one line. The job name takes the width left over. */}
-                  <th className={`px-4 py-2.5 text-xs font-medium text-brand-muted ${columns.length ? 'job-namecell' : 'xl:w-[23%]'}`}>{tr("งาน / แหล่งรายได้")}</th>
-                  <th className="hidden px-3 py-2.5 text-xs font-medium text-brand-muted xl:table-cell">{tr("ลูกค้า / ผู้จ่าย")}</th>
-                  <th className="w-[136px] px-3 py-2.5 text-xs font-medium text-brand-muted">{tr("กำหนด")}</th>
-                  <th className="w-[104px] px-3 py-2.5 text-xs font-medium text-brand-muted">{tr("สถานะงาน")}</th>
-                  <th className="w-[108px] px-3 py-2.5 text-xs font-medium text-brand-muted">{tr("การชำระ")}</th>
-                  <th className="w-[112px] px-3 py-2.5 text-right text-xs font-medium text-brand-muted">{tr("จำนวนเงิน")}</th>
-                  {columnTools && columns.map(column => { const Icon = columnIcon(column); return (
-                    <th key={column.id} data-column={column.id} className={`job-owncell w-[148px] px-3 py-1.5 text-xs font-medium text-brand-muted${isFigure(column) ? ' is-num' : ''}`} {...take.rightClick(column.label, () => [columnRemoval(columnTools, column)])}>
-                      <span className="wb-own-head"><Icon aria-hidden="true" /><span className="wb-own-name"><span title={column.label}>{column.label}</span><ColumnSum column={column} jobs={sortedJobs} /></span><ColumnMenu column={column} tools={columnTools} /></span>
-                    </th>
-                  ); })}
-                  <th className={`w-[48px] px-2 py-1.5 text-right ${columns.length ? '' : 'xl:w-[150px]'}`}><span className="sr-only">{tr("การดำเนินการ")}</span>{columnTools?.onChange && <>
-                    <span className={columns.length ? undefined : 'xl:hidden'}><AddColumn tools={columnTools} icon /></span>
-                    {!columns.length && <span className="hidden xl:inline"><AddColumn tools={columnTools} /></span>}
-                  </>}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sortedJobs.map((j) => {
-                  const info = describeJob(j);
-                  const under = partsUnder(j);
-                  return (
-                    <React.Fragment key={j.id}>
-                    <tr
-                      data-job-id={j.id}
-                      onClick={() => setEditingJob(j)}
-                      className={`cursor-pointer border-b border-brand-border last:border-b-0 transition-colors hover:bg-brand-faint/60 ${
-                        highlightedJobId === j.id ? 'job-spotlight' : ''
-                      }`}
-                    >
-                      <td className={`px-4 py-3 ${columns.length ? 'job-namecell' : ''} ${accentShadow(info.dueTone)}`}>
-                        <p className="truncate font-medium text-brand-text">{j.name}</p>
-                        <div className="mt-0.5 flex items-center gap-2">
-                          {partsButton(j)}
-                          <p className="min-w-0 truncate text-[11px] leading-[1.5] text-brand-muted">
-                            <span className="xl:hidden">{j.client || '—'}{typeLabel(j) ? ' · ' : ''}</span>
-                            {typeLabel(j)}
-                          </p>
-                        </div>
-                      </td>
-                      <td className="hidden truncate px-3 py-3 text-brand-muted xl:table-cell">{j.client || '—'}</td>
-                      <td className={`truncate whitespace-nowrap px-3 py-3 ${dueClass(info.dueTone)}`} title={info.dueText}>{info.dueText}</td>
-                      <td className="px-3 py-3">{badgeMenu(j, 'stage', i => stageShown(j, info.stage, i), tr("สถานะงาน"))}</td>
-                      <td className="px-3 py-3"><div className="flex flex-col items-start gap-1">{badgeMenu(j, 'payment', i => paymentBadge(info.payment, i), tr("การชำระ"))}{info.payment === 'รับบางส่วน' && j.received > 0 && <span className="whitespace-nowrap text-[11px] tabular-nums text-brand-muted" data-testid="job-partial-received">{tr("รับแล้ว {0}", formatCurrency(j.received))}</span>}{showWht50 && <Wht50Chip job={j} />}</div></td>
-                      <td className="whitespace-nowrap px-3 py-3 text-right font-mono font-semibold text-brand-text">{amountCell(j)}{extrasButton(j)}</td>
-                      {columnTools && columns.map(column => (
-                        <td key={column.id} data-cell={column.id} className={`job-owncell wb-own px-1.5 py-2${isFigure(column) ? ' is-num' : ''}`} onClick={event => event.stopPropagation()}
-                          {...take.rightClick(`${column.label} · ${j.name}`, () => [fieldRemoval(j, column, (patch, said) => work.saveCell(j, patch, said, true))])}>
-                          <ColumnField cell job={j} column={column} tools={columnTools} apply={patch => work.saveCell(j, patch)} />
-                        </td>
-                      ))}
-                      <td className="px-2 py-3 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          {/* Owner, 2026-10-28: no receive button on computers or iPads; the การชำระ column and the
-                              ⋯ menu take the money. Phones keep it on the job card. */}
-                          <button
-                            type="button"
-                            onClick={(event) => openActionMenu(event, j)}
-                            aria-label={tr("ตัวเลือกของงาน {0}", j.name)}
-                            aria-haspopup="menu"
-                            aria-expanded={actionMenu?.job.id === j.id}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[rgba(118,118,128,0.12)] text-brand-text/75 transition-colors hover:bg-[rgba(118,118,128,0.2)] hover:text-brand-text aria-expanded:bg-[var(--glass-active)] aria-expanded:text-[#C24A16] dark:aria-expanded:text-[#FFA473] cursor-pointer"
-                          >
-                            <MoreHorizontal className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                    {under && <tr className="job-partsrow"><td colSpan={7 + columns.length}>{under}</td></tr>}
-                    </React.Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          )}
-
-          {mobile ? (
-            <div className="ksm-joblist">{sortedJobs.map(mobileJobCard)}</div>
-          ) : (
-          <div className="space-y-2 sm:hidden">
-            {sortedJobs.map((j) => {
-              const info = describeJob(j);
-              return (
-                <div
-                  key={j.id}
-                  data-job-id={j.id}
-                  onClick={() => setEditingJob(j)}
-                  className={`cursor-pointer overflow-hidden rounded-[14px] border border-brand-border bg-brand-white px-4 py-3 ${accentShadow(info.dueTone)} ${
-                    highlightedJobId === j.id ? 'job-spotlight' : ''
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-brand-text">{j.name}</p>
-                      <p className="mt-0.5 truncate text-xs text-brand-muted">{j.client || '—'}{typeLabel(j) ? ` · ${typeLabel(j)}` : ''}</p>
-                    </div>
-                    <div className="shrink-0 text-right font-mono text-sm font-semibold text-brand-text">{amountCell(j)}{extrasButton(j)}</div>
-                  </div>
-                  <div className="mt-2 flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                      {badgeMenu(j, 'stage', i => stageShown(j, info.stage, i), tr("สถานะงาน"))}
-                      {badgeMenu(j, 'payment', i => paymentBadge(info.payment, i, j.received), tr("การชำระ"))}
-                      {showWht50 && <Wht50Chip job={j} />}
-                      <span className={`text-[11px] ${dueClass(info.dueTone)}`}>{info.dueText}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={(event) => openActionMenu(event, j)}
-                      aria-label={tr("ตัวเลือกของงาน {0}", j.name)}
-                      aria-haspopup="menu"
-                      aria-expanded={actionMenu?.job.id === j.id}
-                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[rgba(118,118,128,0.12)] text-brand-text/75 hover:bg-[rgba(118,118,128,0.2)] hover:text-brand-text aria-expanded:bg-[var(--glass-active)] aria-expanded:text-[#C24A16] dark:aria-expanded:text-[#FFA473] cursor-pointer"
-                    >
-                      <MoreHorizontal className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          )}
+          <div className="ksm-joblist">{sortedJobs.map(mobileJobCard)}</div>
           {outOfPeriodLine}
         </>
+      ) : (
+        <WorkTable jobs={openRows} closed={asIs ? { jobs: closedRows, count: closedRows.length, open: closedOpen || openRows.length === 0, onToggle: openRows.length ? () => setClosedOpen(v => !v) : undefined } : undefined}
+          stages={stages} names={work.names} fileCounts={fileCounts} columns={columnTools} sort={tableSort} onSort={setTableSort} lit={highlightedJobId} foot={outOfPeriodLine || undefined}
+          onOpen={j => setOpened({ job: j.id, part: null })} onMove={work.onStageHere} onAddStage={work.onAddStageHere} editing={stageEditing} onNewStage={work.newStage} onCreate={typeHere}
+          onSetDate={(j, date) => { const patch = deliveryEdit(j, date); if (patch) work.saveCell(j, patch); }} onSave={work.saveCell} onInstalment={openInstallmentPayment}
+          extras={extrasButton} certificate={showWht50 ? j => <Wht50Chip job={j} /> : undefined} pieces={{ button: partsButton, under: partsUnder }} menu={rowMenu}
+          removal={j => ({ label: tr("ลบงาน"), run: () => onDeleteJob(j.id) })} />
       )}
       </div>
 
@@ -1593,7 +1373,6 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
       />
 
       {work.dialogs}
-      {take.menu}
       {/* A piece pressed under its job: the same page as in ตารางงาน. */}
       {mobile ? (
         <JobPeekSheet job={openedJob} editing={work.jobEditing} parts={work.partsTools} openPart={opened?.part ?? null} onClose={closeOpened}

@@ -30,7 +30,7 @@ export function mobileBottomTabs(canOpenCalendar: boolean): { left: MobileBottom
     right: [
       { key: 'jobs', label: tr("งาน"), icon: 'briefcase' },
       canOpenCalendar
-        ? { key: 'calendar', label: tr("ตารางงาน"), icon: 'calendar' }
+        ? { key: 'calendar', label: tr("ปฏิทิน"), icon: 'calendar' }
         : { key: 'incomeExpense', label: tr("รับ–จ่าย"), icon: 'transfer' },
     ],
   };

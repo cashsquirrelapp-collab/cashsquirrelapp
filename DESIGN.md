@@ -573,8 +573,8 @@ Earlier rounds, for the parts that remain:
   the credit term), money still to come on a one-payment job. Money received, delivered work and installments stay. Every
   move or delete shows a notification with เลิกทำ.
 - Under the grid: the chosen day's list (appointments first) and เงินเข้าเดือนนี้ side by side.
-- The page is called ตารางงาน (owner, 2026-12-14: "เปลี่ยนคำว่าปฏิทินเป็นอย่างอื่น คนจะได้เข้าใจถูก"); English "Schedule".
-  The computer's tabs inside it keep ปฏิทิน / ไทม์ไลน์. Customers' words ปฏิทิน and ลงปฏิทิน still reach the page and เลขา.
+- It was a page of its own called ตารางงาน from 2026-12-14; since 2026-12-19 it is a view of งาน (next section). Customers' words ตารางงาน,
+  ปฏิทิน and ลงปฏิทิน still reach it and เลขา, and the LINE menu's picture still says ตารางงาน.
 - Phones (owner, 2026-12-14: "UI ตารางในมือถือแอบดูยากไป", designs A and B): รายการ and ปฏิทิน (first called เดือน).
   รายการ is a week strip (‹ week ›, วันนี้; seven day buttons with up to three dots, today filled rust)
   over that week's days as lists from today on: a day heading (วันนี้ · / พรุ่งนี้ · / the date) with เพิ่มนัด on today
@@ -596,6 +596,19 @@ Earlier rounds, for the parts that remain:
 - An appointment reminder shares the month's count with job reminders (Free 5, Plus 20, Pro unlimited) and is one spoken
   line in LINE ("อีก 30 นาที มีนัด … นะครับ"). เลขา answers ว่างไหม from check_schedule and prepares เพิ่มนัด / แก้ไขนัด / ลบนัด
   as confirm cards (บันทึกนัด, เปิดตารางงาน).
+
+### งาน: one page, four views (owner, 2026-12-19: "เอามารวมกับงานนั่นแหละ ... แต่ทำให้มันดูง่ายนะเว้ย")
+
+- One line in the menu, งาน, with เงินค้างรับ under it. `WorkViewSwitch` stands first under the page's heading, in the same place on every view:
+  ตาราง / บอร์ด / ปฏิทิน / ไทม์ไลน์ (phones: รายการ / บอร์ด / ปฏิทิน / ไทม์ไลน์, the cards being their table). งาน opens on the table,
+  ปฏิทิน in the phone's bar and the LINE menu on the calendar. The addresses stay: /jobs is the table, /calendar?view= the others.
+- The table (`WorkTable.tsx`) starts with five columns and no more: ชื่องาน with the client small under it, สถานะ, กำหนดส่ง, จำนวนเงิน,
+  การรับเงิน. Anything else is a column the person adds. Every cell is changed where it is; the name opens the job's page.
+- What is left to do is what it shows: work by its delivery day, then money still to come by its due day. Closed jobs fold under one line,
+  ปิดงานแล้ว {n} งาน. No month hides a job unless one is picked. A pressed heading sorts up, then down, then as it was. A row changed
+  stays where it is until the view changes.
+- All five columns are read on an iPad held upright without moving the table sideways; the name gives way first.
+- Phones: เดือน / สัปดาห์ over the calendar, as on computers; the week was the tab รายการ before.
 
 ### Views, board and work files (owner, 2026-12-18: Notion's Flow Board as the reference, "ปรับให้มันอิสระมากกว่านี้")
 
@@ -711,7 +724,7 @@ Earlier rounds, for the parts that remain:
   words. Nothing ready-made is ever there by itself; an empty board only offers ให้เลขาช่วยจัดบอร์ด, which opens the chat with the words ready
   and sends nothing. The card, in the chat and in LINE, shows the statuses in the board's own colours, in order, with เปิดบอร์ด.
 - หน้างาน is worked on from its rows too (owner, 2026-12-19: "มันไม่สามารถเพิ่มตรงหน้างานได้หรอ ... ทำไมมันต้องเข้าไปตารางปฏิทิน"). One
-  status on a row, never two: the person's own word in its colour when the job has one, else กำลังทำ / เสร็จแล้ว; its menu has those two,
+  status on a phone's card, never two: the person's own word in its colour when the job has one, else กำลังทำ / เสร็จแล้ว; its menu has those two,
   then สถานะของคุณ, then เพิ่มสถานะ. คิดเงินเพิ่ม stands under the amount, and becomes its sum once there is one. งานย่อย 1/3 unfolds the
   pieces under the row. Jobs the chosen month leaves out are counted at the foot, with ดูทั้งหมด.
 - Own columns (owner, same day: "อยากให้มันครอบคลุมทุกอย่าง"): เพิ่มคอลัมน์ at the end of the heading row in ตาราง and หน้างาน, under the facts on

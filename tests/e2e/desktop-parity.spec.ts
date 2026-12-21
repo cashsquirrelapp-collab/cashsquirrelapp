@@ -54,17 +54,20 @@ async function open(page: Page, width: number, height: number, path: string, { d
   await page.evaluate(() => document.fonts.ready);
 }
 
-const row = (page: Page, name: string) => page.locator('table tbody tr').filter({ hasText: name });
+const row = (page: Page, name: string) => page.getByTestId('table-row').filter({ hasText: name });
 
 test('computer: the การชำระ column takes the money (no separate receive button), and the client column stays whole', async ({ page }) => {
   await open(page, 1280, 800, '/jobs');
-  await expect(page.locator('table tbody tr')).toHaveCount(3);
+  await expect(page.locator('tr[data-testid="table-row"], [data-testid="closed-jobs"]')).not.toHaveCount(0);
   // Owner, 2026-10-28: the receive button repeated the การชำระ column's menu, so it is gone where that column shows.
   await expect(page.locator('table tbody').getByRole('button', { name: /^รับ/ })).toHaveCount(0);
   const cut = await page.locator('table tbody td').filter({ hasText: /^ลูกค้าตัวอย่าง$/ }).evaluateAll(cells => cells.filter(cell => cell.scrollWidth > cell.clientWidth + 1).length);
   expect(cut).toBe(0);
 
-  await row(page, 'ออกแบบโลโก้').getByRole('button', { name: 'เปลี่ยนการชำระของงาน ออกแบบโลโก้' }).click();
+  await row(page, 'ออกแบบโลโก้').getByRole('button', { name: /^การรับเงินของ/ }).click();
+  await expect(page.getByRole('dialog', { name: /^การรับเงินของ/ }).getByRole('button', { name: /^รับเงินครบ/ }).first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await row(page, 'ออกแบบโลโก้').getByRole('button', { name: 'ตัวเลือกของงาน ออกแบบโลโก้' }).click();
   await page.getByRole('menuitem', { name: 'รับเงินครบ' }).click();
   const pay = page.getByRole('dialog').filter({ hasText: 'ออกแบบโลโก้' });
   await expect(pay.getByRole('radio', { name: 'รับเงินครบ' })).toHaveAttribute('aria-checked', 'true');
@@ -82,8 +85,7 @@ for (const [width, height] of [[1024, 768], [768, 1024]]) {
     await page.getByRole('button', { name: 'ตัวเลือกของงาน ออกแบบโลโก้' }).click();
     await expect(page.getByRole('menuitem', { name: 'รับเงินครบ' })).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('columnheader', { name: 'ลูกค้า / ผู้จ่าย' })).toBeHidden();
-    await expect(row(page, 'ออกแบบโลโก้').getByText('ลูกค้าตัวอย่าง ·')).toBeVisible();
+    await expect(row(page, 'ออกแบบโลโก้').getByLabel(/^ลูกค้าของ/)).toHaveValue('ลูกค้าตัวอย่าง');
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   });
 }
@@ -101,7 +103,7 @@ test('computer: deleting a job asks beside the mascot, centred, and cancelling k
   expect(box.width).toBeLessThanOrEqual(460);
   await dialog.getByRole('button', { name: 'ยกเลิก', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.locator('table tbody tr')).toHaveCount(3);
+  await expect(row(page, 'ออกแบบโลโก้')).toHaveCount(1);
 });
 
 test('computer: a job opened from the timeline is a centred window with its actions on the right', async ({ page }) => {

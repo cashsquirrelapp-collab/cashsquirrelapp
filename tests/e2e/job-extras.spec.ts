@@ -144,7 +144,7 @@ test('the table draws its lines with the jobs; the empty part under them is only
  expect((await lines('tr.is-add')).every(([left])=>left===0)).toBe(true);
  expect((await lines('tr[data-job="j1"]')).slice(1).every(([left])=>left===1)).toBe(true);
  await clear(page);await shot(page,'table-no-lines');
- await page.locator('.wb-tablebox').getByRole('button',{name:'เพิ่มงาน'}).click();
+ await page.locator('.wb-tablebox').getByRole('button',{name:'พิมพ์งานใหม่ตรงนี้'}).click();
  await expect(page.getByTestId('new-job')).toBeVisible();
  expect((await lines('tr.is-new')).slice(1).some(([left])=>left===1)).toBe(true);
  await shot(page,'table-adding');

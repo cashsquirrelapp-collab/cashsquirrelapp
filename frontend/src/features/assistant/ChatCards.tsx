@@ -617,7 +617,7 @@ function openLabel(path: string): string {
   if (page === 'incomeExpense') return tr("เปิดดูรายการ");
   if (page === 'split') return tr("เปิดดูเป้าหมาย");
   if (page === 'settings') return tr("เปิดการตั้งค่า");
-  if (page === 'calendar') return path.includes('view=board') ? tr("เปิดบอร์ด") : tr("เปิดตารางงาน");
+  if (page === 'calendar') return path.includes('view=board') ? tr("เปิดบอร์ด") : tr("เปิดปฏิทิน");
   return tr("เปิดเอกสาร");
 }
 

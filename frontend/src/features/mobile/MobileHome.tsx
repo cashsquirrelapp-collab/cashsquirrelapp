@@ -121,7 +121,7 @@ export function MobileHome(props: MobileHomeProps) {
     isPhaseOneFeatureAvailable('split', fullFeatureAccess)
       ? { title: tr("เป้าหมายออม"), description: tr("แบ่งเงินและติดตามความคืบหน้า"), icon: 'piggy', run: props.onGoals }
       : { title: tr("แจ้งปัญหา"), description: tr("แจ้งปัญหา เสนอไอเดีย หรือติดต่อทีมงาน"), icon: 'report', run: props.onFeedback ?? props.onTools },
-    { title: tr("ตารางงาน"), description: receivablesAccess ? tr("วันส่งงาน นัดหมาย และวันครบกำหนดรับเงิน") : tr("วันส่งงานและนัดหมาย"), icon: 'calendar', run: props.onCalendar },
+    { title: tr("ปฏิทิน"), description: receivablesAccess ? tr("วันส่งงาน นัดหมาย และวันครบกำหนดรับเงิน") : tr("วันส่งงานและนัดหมาย"), icon: 'calendar', run: props.onCalendar },
   ];
   const card = useCollapsingCard();
   // Large amounts stay whole, only smaller; the layout never changes (useFitFigures).
@@ -205,7 +205,7 @@ export function MobileHome(props: MobileHomeProps) {
 
       <div className="ksm-section-title">
         <h3>{tr("กำหนดถัดไป")}</h3>
-        <button type="button" className="ksm-link" onClick={props.onCalendar}>{tr("ตารางงาน")}{' '}<KsIcon name="chevron" size={17} /></button>
+        <button type="button" className="ksm-link" onClick={props.onCalendar}>{tr("ปฏิทิน")}{' '}<KsIcon name="chevron" size={17} /></button>
       </div>
       {props.next ? (
         <button type="button" className="ksm-agenda" onClick={props.next.onOpen}>
@@ -236,7 +236,7 @@ export function MobileHome(props: MobileHomeProps) {
 
       {!props.finance && <button type="button" className="ksm-tools-entry" onClick={props.onTools}>
         <span><KsIcon name="grid" size={17} />{tr("เครื่องมือทั้งหมด")}</span>
-        <small>{fullFeatureAccess ? tr("เอกสาร · รายงาน · ภาษี") : tr("เอกสาร · ตารางงาน · แจ้งปัญหา")}</small>
+        <small>{fullFeatureAccess ? tr("เอกสาร · รายงาน · ภาษี") : tr("เอกสาร · ปฏิทิน · แจ้งปัญหา")}</small>
         <KsIcon name="chevron" size={17} />
       </button>}
 

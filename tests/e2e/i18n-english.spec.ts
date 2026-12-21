@@ -125,7 +125,7 @@ test('English computer: drawers, menus and dialogs show no Thai', async ({ page 
   test.setTimeout(120_000);
   const found = new Set<string>();
   await open(page, 1280, 900, '/jobs');
-  await page.locator('table tbody tr').first().click().catch(() => {});
+  await page.locator('[data-testid="table-row"] .wb-name').first().click().catch(() => {});
   await page.waitForTimeout(300);
   for (const line of await thaiLines(page)) found.add(`jobs > edit drawer: ${line}`);
   await page.keyboard.press('Escape');

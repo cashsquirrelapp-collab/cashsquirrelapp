@@ -206,10 +206,10 @@ for(const [name,width,dark] of [['phone',390,false],['phone-small',320,false],['
  await expect.poll(()=>gone.length).toBe(1);
 });
 
-test('phone: รายการ, ปฏิทิน and ไทม์ไลน์ have the ✕ too',async({page})=>{
+test('phone: the week, the month and ไทม์ไลน์ have the ✕ too',async({page})=>{
  const {saved}=await open(page,390,844,'/calendar?view=calendar');
- const switchTo=(view:string)=>page.getByRole('tablist',{name:'มุมมองตารางงาน'}).getByRole('tab',{name:view}).click();
- await switchTo('รายการ');
+ const switchTo=(view:string)=>page.getByRole('tablist',{name:'มุมมองงาน'}).getByRole('tab',{name:view}).click();
+ await page.getByRole('group',{name:'ช่วงของปฏิทิน'}).getByRole('button',{name:'สัปดาห์'}).click();
  await page.getByRole('button',{name:'สัปดาห์ถัดไป'}).click();
  const list=page.locator('.ksm-sched-list');
  await expect(list.getByText('ประชุมลูกค้า')).toBeVisible();await clear(page);await shot(page,'remove-list-phone');

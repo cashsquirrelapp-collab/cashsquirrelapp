@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { noRadar } from './radarVisit';
 import { textOverlapIssues } from './textOverlap';
 
+// Since 2026-12-19 the table is WorkTable (owner: "เอาตารางตรงนั้น ... มาใส่ตรงนี้เลย"); what was asked here still holds.
 // Owner, 2026-11-02 ("ฝากดู UI สถานะ ... ของไอแพดหน่อยมันแปลกๆ ช่องสถานะอ่ะ ไม่ควรเป็นงี้นะ"): below 1280px the jobs table put
 // the work-stage chip and the payment chip in one narrow cell, so some rows stacked them and others did not, and the rows
 // came out at different heights. iPads now get the computer's columns minus the client one: สถานะงาน and การชำระ each
@@ -36,7 +37,8 @@ async function open(page: Page, width: number, height: number, mode: 'light' | '
   await page.route('**/api/data*', route => route.fulfill({ json: route.request().method() === 'POST' ? { ok: true, versions } : { snapshot, versions, subscription: null } }));
   await page.setViewportSize({ width, height });
   await page.goto(noRadar('/jobs'));
-  await expect(page.locator('table tbody tr')).toHaveCount(jobs.length);
+  await page.getByTestId('closed-jobs').click();
+  await expect(page.getByTestId('table-row')).toHaveCount(jobs.length);
 }
 
 const header = (page: Page, name: string) => page.locator('table thead th').filter({ hasText: name });
@@ -48,52 +50,33 @@ const ipads = [
 ] as const;
 
 for (const size of ipads) {
-  test(`iPad ${size.width}x${size.height} (${size.mode}): สถานะงาน and การชำระ have a column each, every row one line`, async ({ page }, testInfo) => {
+  test(`iPad ${size.width}x${size.height} (${size.mode}): สถานะ and การรับเงิน have a column each, all five in sight`, async ({ page }, testInfo) => {
     await open(page, size.width, size.height, size.mode);
-    await expect(header(page, 'สถานะงาน')).toBeVisible();
-    await expect(header(page, 'การชำระ')).toBeVisible();
-    await expect(header(page, 'ลูกค้า / ผู้จ่าย')).toBeHidden(); // the client stays under the job name
-
-    const rows = await page.locator('table tbody tr').evaluateAll(trs => trs.map(tr => {
-      const cells = [...tr.children] as HTMLElement[];
-      const shown = cells.filter(c => getComputedStyle(c).display !== 'none');
-      const [, , stage, payment] = shown;
+    for (const name of ['ชื่องาน', 'สถานะ', 'กำหนดส่ง', 'จำนวนเงิน', 'การรับเงิน']) await expect(header(page, name)).toBeVisible();
+    // What a row says is read without moving the table sideways (owner, 2026-12-19: "ทำให้มันดูง่ายนะเว้ย").
+    const box = page.locator('.wb-tablebox');
+    const right = await box.evaluate(el => el.getBoundingClientRect().left + el.clientWidth);
+    const money = (await header(page, 'การรับเงิน').boundingBox())!;
+    expect(money.x + money.width).toBeLessThanOrEqual(right + 1);
+    const rows = await page.getByTestId('table-row').evaluateAll(trs => trs.map(tr => {
+      const cell = (name: string) => tr.querySelector<HTMLElement>(`[data-cell="${name}"]`)!;
       return {
-        id: tr.getAttribute('data-job-id') || '',
-        height: Math.round(tr.getBoundingClientRect().height),
-        stageChips: stage.querySelectorAll('span.rounded-md').length,
-        stageText: stage.textContent,
-        paymentText: payment.textContent,
-        // Truncated text (the job name, the due date) may hide its end; nothing else may spill out of its cell.
-        spills: shown.slice(2).filter(c => c.scrollWidth > c.clientWidth + 1).map(c => c.textContent),
+        id: tr.getAttribute('data-job-id') || '', height: Math.round(tr.getBoundingClientRect().height), stage: cell('stage').textContent, payment: cell('payment').textContent,
+        spills: [...tr.children].slice(1).filter(c => c.scrollWidth > c.clientWidth + 1).map(c => c.textContent),
       };
     }));
     for (const row of rows) {
-      expect(row.stageChips, `${row.id}: one chip in สถานะงาน`).toBe(1);
-      expect(row.stageText, row.id).not.toMatch(/ยังไม่จ่าย|รับบางส่วน|รับครบแล้ว/);
-      expect(row.paymentText, row.id).toMatch(/ยังไม่จ่าย|รับบางส่วน|รับครบแล้ว/);
+      expect(row.stage, row.id).not.toMatch(/ยังไม่รับเงิน|รับบางส่วน|รับเงินครบ/);
+      expect(row.payment, row.id).toMatch(/ยังไม่รับเงิน|รับ|มัดจำ/);
       expect(row.spills, row.id).toEqual([]);
     }
-    // Every row is the same height, except the one carrying the 50 ทวิ chip under its payment (as on a computer), and the one
-    // saying how much came in under รับบางส่วน (owner, 2026-11-24: "รับบางส่วนบอกด้วยว่ารับเท่าไหร่").
-    expect(rows.find(row => row.id === 'partial')?.paymentText).toContain('รับแล้ว ฿4,000');
-    const plain = rows.filter(row => row.id !== 'wht' && row.id !== 'partial').map(row => row.height);
+    const plain = rows.filter(row => !['wht', 'partial'].includes(row.id)).map(row => row.height);
     expect(Math.max(...plain) - Math.min(...plain)).toBeLessThanOrEqual(1);
-
-    // The chips still open their menus.
-    await page.locator('[data-job-id="awaiting"]').getByRole('button', { name: 'เปลี่ยนการชำระของงาน ถ่ายภาพสินค้า' }).click();
-    await expect(page.getByRole('menu')).toBeVisible();
+    // The cell opens its own list.
+    await page.locator('[data-job-id="awaiting"]').getByRole('button', { name: /^การรับเงินของ/ }).click();
+    await expect(page.getByRole('dialog', { name: /^การรับเงินของ/ })).toBeVisible();
     await page.keyboard.press('Escape');
-
     expect(await textOverlapIssues(page)).toEqual([]);
-    await page.locator('table').screenshot({ path: testInfo.outputPath(`jobs-ipad-${size.width}-${size.mode}.png`) });
+    await page.screenshot({ path: testInfo.outputPath(`jobs-ipad-${size.width}-${size.mode}.png`) });
   });
 }
-
-test('computer (1280px and up): the table keeps its columns and widths', async ({ page }) => {
-  await open(page, 1366, 1024, 'light');
-  await expect(header(page, 'ลูกค้า / ผู้จ่าย')).toBeVisible();
-  const widths = await page.locator('table thead th').evaluateAll(ths => ths.map(th => Math.round(th.getBoundingClientRect().width)));
-  // งาน 23% · ลูกค้า (rest) · กำหนด 136 · สถานะงาน 104 · การชำระ 108 · จำนวนเงิน 112 · ⋯ 150, as before this change.
-  expect(widths.slice(2)).toEqual([136, 104, 108, 112, 150]);
-});

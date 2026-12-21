@@ -155,7 +155,7 @@ export function MobileStart(props: MobileStartProps) {
 
       <div className="ksm-section-title">
         <h3>{tr("กำหนดถัดไป")}</h3>
-        <button type="button" className="ksm-link" onClick={props.onCalendar}>{tr("ตารางงาน")}{' '}<KsIcon name="chevron" size={17} /></button>
+        <button type="button" className="ksm-link" onClick={props.onCalendar}>{tr("ปฏิทิน")}{' '}<KsIcon name="chevron" size={17} /></button>
       </div>
       {props.next ? (
         <button type="button" className="ksm-agenda" onClick={props.next.onOpen}>

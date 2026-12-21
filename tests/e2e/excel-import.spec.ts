@@ -139,7 +139,7 @@ test('computer: the chat reads the file, says what matched and what has no field
   await expect(chat.getByTestId('import-save-state')).toHaveAttribute('data-state', 'undone');
   await expect.poll(() => changes(saved).filter((c: any) => c.op === 'delete').length).toBe(3);
   await chat.getByRole('button', { name: 'ปิด', exact: true }).last().click();
-  await expect(page.locator('table tbody tr')).toHaveCount(0);
+  await expect(page.getByTestId('table-row')).toHaveCount(0);
 });
 
 test('settings: one import takes Excel and the .json backup, which still asks before replacing data', async ({ page }) => {

@@ -135,7 +135,7 @@ test('computer: a job card opens as a page with its brief, written and saved the
  expect(await textOverlapIssues(page)).toEqual([]);
  await page.keyboard.press('Escape');
  await expect(peek).toHaveCount(0);
- await expect(page.getByRole('heading',{name:'ตารางงาน',level:1})).toBeVisible(); // still on the schedule
+ await expect(page.getByRole('heading',{name:'งาน',level:1})).toBeVisible(); // still on the calendar
 });
 
 test('computer: Free with its five reminders used still puts appointments on the calendar, without a reminder',async({page})=>{
@@ -165,9 +165,9 @@ test('computer: + เพิ่มงานส่งวันนี้ opens the 
  await expect(page.locator('#job-form-postDate-input')).toHaveValue('2026-12-22');
 });
 
-test('phone: ตารางงาน shows the appointment in its day, in ปฏิทิน and in รายการ, and เพิ่มนัด opens the sheet',async({page})=>{
+test('phone: ปฏิทิน shows the appointment in its day, by the month and by the week, and เพิ่มนัด opens the sheet',async({page})=>{
  await open(page,390,844); // ?view=calendar opens ปฏิทิน on phones
- const views=page.getByRole('tablist',{name:'มุมมองตารางงาน'});
+ const views=page.getByRole('tablist',{name:'มุมมองงาน'});
  await expect(views.getByRole('tab',{name:'ปฏิทิน',exact:true})).toHaveAttribute('aria-selected','true');
  const cell=page.locator('.ksm-sched-cells > button').nth(14);
  await expect(cell).toContainText('15');
@@ -187,7 +187,7 @@ test('phone: ตารางงาน shows the appointment in its day, in ป�
  await page.keyboard.press('Escape');
  await expect(page.getByTestId('appointment-dialog')).toHaveCount(0);
  // รายการ opens on the week of the chosen day: the 15th chosen, the job's delivery on the 16th listed after it
- await views.getByRole('tab',{name:'รายการ',exact:true}).click();
+ await page.getByRole('group',{name:'ช่วงของปฏิทิน'}).getByRole('button',{name:'สัปดาห์'}).click();
  await expect(page.locator('.ksm-sched-days > button[aria-pressed="true"]')).toContainText('15');
  await expect(page.locator('#sched-2026-12-15 .ksm-sched-row.is-appointment')).toContainText('ประชุมลูกค้าแบรนด์เอ');
  await expect(page.locator('#sched-2026-12-16 .ksm-sched-row.is-post')).toContainText('คลิปรีวิวสกินแคร์');

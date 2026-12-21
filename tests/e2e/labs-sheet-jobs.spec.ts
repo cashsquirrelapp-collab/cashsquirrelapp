@@ -102,7 +102,7 @@ for (const device of [{ name: 'computer', width: 1440, height: 900 }, { name: 'p
     await expect(line).toContainText('อัปเดต 09:12');
     await expect(line.getByRole('link', { name: 'เปิดชีต' })).toHaveAttribute('href', `${FILE.url}#gid=812`);
     // Three rows, the total row left out, the chat's job linked: three jobs, not four.
-    const titles = device.name === 'computer' ? page.locator('table tbody tr td:first-child > p:first-child') : page.locator('.ksm-jobtitle');
+    const titles = device.name === 'computer' ? page.locator('[data-testid="table-row"] .wb-name') : page.locator('.ksm-jobtitle');
     await expect(titles).toHaveCount(3);
     await expect(titles).toContainText(['ตัดต่อคลิปรีวิวคาเฟ่ EP.3']);
     await expect.poll(() => JSON.stringify(posts)).toContain('"sheetLink":{"fileId":"file-12345678","tab":"รายรับ","row":4,"gid":812,"sig":');
@@ -126,10 +126,10 @@ for (const device of [{ name: 'computer', width: 1440, height: 900 }, { name: 'p
 // came back from its sheet row at the next reading. What the app took from the sheet is now counted in the settings.
 test('a job deleted in the app stays deleted: its sheet row is deleted too, and reading the sheet again or opening the app afresh never brings it back', async ({ page }) => {
   const { posts, deletes, reads } = await open(page, { width: 1440, height: 900 }, ['sheets', 'sheetMap', 'sheetJobs']);
-  const titles = page.locator('table tbody tr td:first-child > p:first-child');
+  const titles = page.locator('[data-testid="table-row"] .wb-name');
   await expect(titles).toHaveCount(3);
   await expect.poll(() => JSON.stringify(posts)).toContain('"sheetSeen":{"fileId":"file-12345678"');
-  const row = page.locator('table tbody tr').filter({ hasText: 'ออกแบบโลโก้ร้านกาแฟ' }).first();
+  const row = page.getByTestId('table-row').filter({ hasText: 'ออกแบบโลโก้ร้านกาแฟ' }).first();
   await row.hover();
   await row.getByRole('button', { name: /เมนู|ตัวเลือก|เพิ่มเติม/ }).first().click();
   await page.getByRole('menuitem', { name: 'ลบ' }).click();
@@ -180,9 +180,9 @@ test('a job deleted in the app stays deleted: its sheet row is deleted too, and 
 
 test('a sheet row that cannot be found is said, and the job is deleted from the app all the same', async ({ page }) => {
   const { deletes } = await open(page, { width: 1440, height: 900 }, ['sheets', 'sheetMap', 'sheetJobs'], { deleted: 0, notFound: 1 });
-  const titles = page.locator('table tbody tr td:first-child > p:first-child');
+  const titles = page.locator('[data-testid="table-row"] .wb-name');
   await expect(titles).toHaveCount(3);
-  const row = page.locator('table tbody tr').filter({ hasText: 'ออกแบบโลโก้ร้านกาแฟ' }).first();
+  const row = page.getByTestId('table-row').filter({ hasText: 'ออกแบบโลโก้ร้านกาแฟ' }).first();
   await row.hover();
   await row.getByRole('button', { name: /เมนู|ตัวเลือก|เพิ่มเติม/ }).first().click();
   await page.getByRole('menuitem', { name: 'ลบ' }).click();
@@ -203,7 +203,7 @@ test('a sheet row that cannot be found is said, and the job is deleted from the 
 // Owner, 2026-11-18: "ค่าใน Google Sheet กับค่าในโปรแกรมกูมันทำไมไม่เหมือนกัน ... กูอยากทำให้มันแบบเหมือนกัน".
 test('a job added in the app goes into the sheet as a new row; a job from the sheet changed in the app is written over its own row', async ({ page }) => {
   const { saves, posts } = await open(page, { width: 1440, height: 900 }, ['sheets', 'sheetMap', 'sheetJobs', 'sheetWrite']);
-  const titles = page.locator('table tbody tr td:first-child > p:first-child');
+  const titles = page.locator('[data-testid="table-row"] .wb-name');
   await expect(titles).toHaveCount(3);
   await page.getByRole('button', { name: 'เพิ่มงาน', exact: true }).first().click();
   await page.getByLabel('ชื่องาน / โปรเจกต์').fill('ถ่ายรูปเมนูใหม่');
@@ -231,7 +231,7 @@ test('a job added in the app goes into the sheet as a new row; a job from the sh
 // Owner, 2026-11-18: "ถ้ากูลบใน Google Sheet ออก ยอดในโปรแกรมก็ต้องออก".
 test('a row deleted in the sheet takes its job out of the app; many rows gone at once wait for one tap', async ({ page }) => {
   const { reads, setRows } = await open(page, { width: 1440, height: 900 }, ['sheets', 'sheetMap', 'sheetJobs']);
-  const titles = page.locator('table tbody tr td:first-child > p:first-child');
+  const titles = page.locator('[data-testid="table-row"] .wb-name');
   await expect(titles).toHaveCount(3);
   setRows(ROWS.filter(row => row[1]?.text !== 'ออกแบบโลโก้ร้านกาแฟ'));
   await page.clock.setFixedTime(new Date('2026-11-14T09:13:30+07:00'));
@@ -247,7 +247,7 @@ test('many rows gone from the sheet at one reading: the jobs stay until ลบ�
   const many = [ROWS[0], ...Array.from({ length: 8 }, (_, i) => [d('1/11/2569', '2026-11-01'), c(`งานรายเดือน ${i + 1}`), c('ร้านเอ'), c(String(1000 + i)), c('0'), c(String(1000 + i), { formula: true }), c('0'), c(''), c('')])];
   for (const device of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     const { reads, setRows } = await open(page, device, ['sheets', 'sheetMap', 'sheetJobs'], undefined, many);
-    const titles = device.width > 700 ? page.locator('table tbody tr td:first-child > p:first-child') : page.locator('.ksm-jobtitle');
+    const titles = device.width > 700 ? page.locator('[data-testid="table-row"] .wb-name') : page.locator('.ksm-jobtitle');
     await expect(titles).toHaveCount(9);
     setRows(many.slice(0, 2));
     await page.clock.setFixedTime(new Date('2026-11-14T09:14:30+07:00'));
@@ -293,7 +293,7 @@ test('a sheet made with example rows: they never become jobs, and the app takes 
   const example = [d('05/02/2026', '2026-02-05'), c('รีวิวสินค้า 2 คลิป'), c('บริษัท ตัวอย่างมีเดีย จำกัด (ตัวอย่าง)'), c('12,000'), c('360'), c('11,640', { formula: true }), c('0'), c(''), c('')];
   const withExamples = [ROWS[0], example, ...ROWS.slice(1)];
   const { reads, deletedExamples } = await open(page, { width: 1440, height: 900 }, ['sheets', 'sheetMap', 'sheetJobs', 'sheetWrite'], undefined, withExamples);
-  const titles = page.locator('table tbody tr td:first-child > p:first-child');
+  const titles = page.locator('[data-testid="table-row"] .wb-name');
   await expect(titles).toHaveCount(3);
   await expect(titles.filter({ hasText: 'รีวิวสินค้า 2 คลิป' })).toHaveCount(0);
   await expect.poll(deletedExamples).toBe(1);
@@ -305,9 +305,10 @@ test('a sheet made with example rows: they never become jobs, and the app takes 
 
 test('without the feature the jobs page is as before and the sheet is never read', async ({ page }) => {
   const { reads } = await open(page, { width: 1440, height: 900 }, ['sheets', 'sheetMap']);
-  await expect(page.locator('table tbody tr')).toHaveCount(1);
+  await expect(page.getByTestId('table-row')).toHaveCount(1);
   await expect(page.getByTestId('sheet-jobs-line')).toHaveCount(0);
-  await page.locator('table tbody tr').first().click();
+  await page.getByRole('button', { name: /^ตัวเลือกของงาน/ }).first().click();
+  await page.getByRole('menuitem', { name: 'ดูและแก้ไขรายละเอียด' }).click();
   await expect(page.getByRole('heading', { name: 'แก้ไขงาน' })).toBeVisible();
   await expect(page.getByTestId('sheet-row-line')).toHaveCount(0);
   expect(reads()).toBe(0);

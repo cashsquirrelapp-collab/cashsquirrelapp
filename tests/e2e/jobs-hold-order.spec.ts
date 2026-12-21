@@ -38,23 +38,26 @@ const scrollTop = (page: Page) => page.evaluate(() => (document.querySelector('#
 
 test('receiving money from a row keeps the row and the page where they were; the list sorts again when the view changes', async ({ page }) => {
   await open(page);
+  // The closed jobs stand under one line; opened, so there is a page to stay still in.
+  await page.getByTestId('closed-jobs').click();
   const row = page.locator('[data-job-id="late"]').filter({ visible: true }).first();
   await row.scrollIntoViewIfNeeded();
   const before = { index: (await order(page)).indexOf('late'), scroll: await scrollTop(page), y: (await row.boundingBox())!.y };
-  expect(before.index).toBe((await order(page)).length - 1); // overdue and oldest: the last row
+  expect(before.index).toBe(0); // the only money still to come: the first row
   // Computers and iPads have no receive button in the table since 2026-10-28 (owner: "เอาปุ่มรับเงินออก ... iPad ก็ไม่ต้อง");
   // the row's ⋯ menu takes the money with the same form.
   await row.getByRole('button', { name: 'ตัวเลือกของงาน งานค้างจ่ายตัวอย่าง', exact: true }).click();
   await page.getByRole('menu', { name: 'ตัวเลือกของงาน งานค้างจ่ายตัวอย่าง' }).getByRole('menuitem', { name: 'รับเงินครบ', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: /บันทึก|ยืนยัน|รับเงินครบ/ }).last().click();
   await expect(page.getByText(/รับเงินครบแล้ว · งานค้างจ่ายตัวอย่าง/)).toBeVisible();
-  await expect(row).toContainText('รับครบแล้ว');
+  await expect(row).toContainText('รับเงินครบ');
   expect((await order(page)).indexOf('late')).toBe(before.index);
   expect(Math.abs((await scrollTop(page)) - before.scroll)).toBeLessThan(2);
   expect(Math.abs((await row.boundingBox())!.y - before.y)).toBeLessThan(2);
-  // Changing the view sorts again: paid today, it is now the newest.
+  // Changing the view sorts again: it goes under the line with the other closed jobs.
   const tabs = page.getByRole('tablist', { name: 'สถานะงาน' }).filter({ visible: true }).first();
   await tabs.getByRole('tab', { name: /รอรับเงิน/ }).click();
+  await expect(page.locator('[data-job-id="late"]')).toHaveCount(0);
   await tabs.getByRole('tab', { name: /ทั้งหมด/ }).click();
-  await expect.poll(async () => (await order(page)).indexOf('late')).toBe(0);
+  await expect(page.getByTestId('closed-jobs')).toHaveText('ปิดงานแล้ว 15 งาน');
 });

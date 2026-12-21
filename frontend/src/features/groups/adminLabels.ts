@@ -15,7 +15,7 @@ export const featureLabels: Record<UsageFeatureKey, [string, string]> = {
   plans: ['หน้าอัปเกรด', 'Upgrade'],
   groups: ['ทีมและสมาชิก', 'Groups and members'],
   clients: ['ลูกค้า', 'Clients'],
-  calendar: ['ตารางงาน', 'Schedule'],
+  calendar: ['ปฏิทิน', 'Calendar'],
   receivables: ['รายการรอรับเงิน', 'Receivables'],
   incomeExpense: ['รายรับและรายจ่าย', 'Income and expenses'],
 };

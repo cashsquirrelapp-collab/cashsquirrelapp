@@ -719,6 +719,9 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 /* The week strip, and the month's step row: arrows round the period's name, วันนี้ on the right. */
 .ksm-sched-week { margin-top: 12px; padding: 6px 8px 10px; border: 1px solid var(--ksm-border); border-radius: 18px; background: var(--ksm-surface); }
 .ksm-sched-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-right: 6px; }
+.ksm-sched-span { display: flex; gap: 6px; margin-top: 12px; }
+.ksm-sched-span > button { min-height: 44px; padding: 0 16px; border: 1px solid var(--ksm-border); border-radius: 999px; background: var(--ksm-surface); font-size: 14px; line-height: 1.5; color: var(--ksm-secondary); cursor: pointer; }
+.ksm-sched-span > button[aria-pressed="true"] { border-color: #F3B08C; background: var(--ksm-accent-soft, #FFF1E8); color: var(--ksm-accent-text); font-weight: 600; }
 .ksm-sched-nav.is-month { margin-top: 10px; padding-right: 2px; }
 .ksm-sched-step { display: flex; align-items: center; min-width: 0; }
 .ksm-sched-step h3 { min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.5; color: var(--ksm-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

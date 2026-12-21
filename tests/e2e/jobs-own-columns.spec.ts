@@ -118,6 +118,9 @@ for(const [name,width,height,dark] of [['computer',1440,900,false],['ipad',834,1
 
 test('a job outside the chosen month is said, one press shows it',async({page})=>{
  await open(page,1440,900,'/jobs');
+ await expect(row(page,'next')).toBeVisible(); // every job is there until a month is picked
+ await page.getByRole('button',{name:'เดือนทั้งหมด'}).click();
+ await page.getByRole('dialog').getByRole('button',{name:/^เดือนนี้/}).click();
  await expect(page.locator('[data-job-id="next"]')).toHaveCount(0);
  await expect(page.getByTestId('jobs-outside')).toContainText('อีก 1 งานอยู่นอกช่วงเวลานี้');
  await page.getByTestId('jobs-outside').getByRole('button',{name:'ดูทั้งหมด'}).click();
@@ -125,14 +128,14 @@ test('a job outside the chosen month is said, one press shows it',async({page})=
  await expect(page.getByTestId('jobs-outside')).toHaveCount(0);
 });
 
-for(const path of ['/jobs','/calendar?view=table'])test(`${path}: a column of the person's own is made, filled, sorted, renamed, deleted and brought back`,async({page})=>{
+for(const path of ['/jobs'])test(`${path}: a column of the person's own is made, filled, sorted, renamed, deleted and brought back`,async({page})=>{
  const saved=await open(page,1440,900,path);
  await page.getByRole('button',{name:'เพิ่มคอลัมน์'}).filter({visible:true}).first().click();
  const form=page.getByTestId('new-column');
  await form.getByLabel('ชื่อคอลัมน์').fill('ค่าคอมมิชชัน');
  await form.getByRole('radio',{name:'จำนวนเงิน'}).click();
  await expect(form).toContainText('ไม่รวมในมูลค่างานและรายได้');
- await shot(page,`h-col-new-${path.includes('table')?'table':'jobs'}`);await clear(page);
+ await shot(page,`h-col-new-${'jobs'}`);await clear(page);
  await form.getByRole('button',{name:'เพิ่มคอลัมน์'}).click();
  await expect.poll(()=>lastSettings(saved)?.jobColumns?.map((c:any)=>[c.label,c.kind])).toEqual([['ค่าคอมมิชชัน','money']]);
  const id=lastSettings(saved).jobColumns[0].id;
@@ -146,7 +149,7 @@ for(const path of ['/jobs','/calendar?view=table'])test(`${path}: a column of th
  expect(lastJob(saved,'j1').value).toBe(5000);expect(lastJob(saved,'j1').received).toBe(0);
  await expect(page.locator('form[role="dialog"]')).toHaveCount(0);
  await clear(page);
- if(path.includes('table')){
+ {
   await page.locator(`th[data-column="${id}"] .wb-own-head > button`).first().click();await page.locator(`th[data-column="${id}"] .wb-own-head > button`).first().click();
   await expect(page.locator('.wb-tablebox tbody .wb-namecell').first()).toContainText('แพ็กเกจคลิปสั้น');
  }
@@ -169,7 +172,7 @@ for(const [name,width,height,dark] of [['computer',1440,900,false],['computer-da
  await expect(cells.getByLabel(/^เลขที่ห้อง ของ/)).toHaveValue('12A/88');
  await expect(cells.getByRole('button',{name:/^ช่องทาง ของ/})).toContainText('หน้าร้าน');
  await expect(cells.getByRole('checkbox')).toHaveAttribute('aria-checked','true');
- await page.locator('.job-tablebox').evaluate(box=>{box.scrollLeft=0;});
+ await page.locator('.wb-tablebox').evaluate(box=>{box.scrollLeft=0;});
  await shot(page,`h-cols-jobs-${name}`);await clear(page);
  await cells.getByRole('checkbox').scrollIntoViewIfNeeded();await shot(page,`h-cols-jobs-right-${name}`);
  await cells.getByRole('checkbox').click();
@@ -197,7 +200,8 @@ for(const [name,width,height,dark] of [['phone',390,844,false],['phone-dark',390
  if(name!=='computer')await expect(row(page,'j2').getByTestId('job-own-line')).toContainText('ค่าคอมมิชชัน ฿3,600 · เลขที่ห้อง 12A/88 · ช่องทาง หน้าร้าน');
  // a tall phone, so the list is not scrolled under its sticky top to reach the row (the summary ring made the card taller)
  if(name!=='computer')await page.setViewportSize({width,height:1900});
- await row(page,'j2').getByText('บ้านเดี่ยวหลังมุม').click();
+ if(name==='computer'){await row(page,'j2').getByRole('button',{name:/^ตัวเลือกของงาน/}).click();await page.getByRole('menuitem',{name:'ดูและแก้ไขรายละเอียด'}).click();}
+ else await row(page,'j2').getByText('บ้านเดี่ยวหลังมุม').click();
  const own=page.getByTestId('job-own-fields');
  await own.scrollIntoViewIfNeeded();
  await expect(own.getByLabel('เลขที่ห้อง',{exact:true})).toHaveValue('12A/88');

@@ -6,7 +6,7 @@ import type { ToolContext } from './tools.js';
 // The model selects a feature, never a URL, workspace, origin or account ID.
 export const FEATURES = {
   dashboard: ['ภาพรวม', '/dashboard'], incomeExpense: ['รายรับรายจ่าย', '/incomeExpense'],
-  jobs: ['งาน', '/jobs'], calendar: ['ตารางงาน', '/calendar'], receivables: ['เงินรอรับ', '/receivables'],
+  jobs: ['งาน', '/jobs'], calendar: ['ปฏิทิน', '/calendar'], receivables: ['เงินรอรับ', '/receivables'],
   invoice: ['เอกสาร', '/invoice'], quotation: ['ใบเสนอราคา', '/invoice?type=quotation'],
   expenses: ['รายจ่าย', '/incomeExpense'], feedback: ['แจ้งปัญหา', '/feedback'],
   settings: ['ตั้งค่า', '/settings'], notifications: ['การแจ้งเตือน', '/settings?view=notif'],

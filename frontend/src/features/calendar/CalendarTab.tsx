@@ -4,7 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AppSettings, Expense, Job, type JobPart } from '../../../../shared/types';
 import { dateLocale, formatCurrency } from '../../utils';
-import { CalendarDays, ChartNoAxesGantt, ChevronLeft, ChevronRight, Columns3, MapPin, Plus, Table2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, MapPin, Plus } from 'lucide-react';
 import { appointmentDays, appointmentsOf, appointmentTimeShort, moveAppointment, remindChoiceWords, repeatWords, type Appointment } from '../../../../shared/appointments';
 import { AppointmentDialog } from './AppointmentDialog';
 import { CalendarJobPeek } from './CalendarJobPeek';
@@ -23,7 +23,6 @@ import { SENT_STAGE, groupNamesOf, ownStageOf, renameGroup, stageIdOf, withStage
 import { workTemplatesOf } from '../../../../shared/workBoard';
 import { deliveryEdit, fieldsBefore } from '../jobs/jobFieldEdits';
 import { jobFromDraft, type JobDraft } from './jobDraft';
-import { useVaultMaybe } from '../vault/VaultProvider';
 import { buildCashTimeline } from './cashTimeline';
 import { daysToDeliver } from './boardData';
 import { StageManager } from './StageManager';
@@ -34,24 +33,26 @@ import type { JobColumn } from '../../../../shared/jobColumns';
 import type { ColumnNotice } from './JobColumns';
 import { useJobWork } from './useJobWork';
 import { useRemoval, type Removal } from './RemoveMenu';
-import { WorkBoard, WorkTable } from './WorkBoard';
+import { WorkBoard } from './WorkBoard';
 import { BoardCover } from './BoardCover';
 import { BoardDresser } from './BoardDresser';
 import { boardLookOf, hasCover, ownCover, type BoardLook } from '../../../../shared/boardLook';
+import { WorkViewSwitch, type WorkView } from './WorkViews';
+import { useFileCounts } from './useFileCounts';
 
 import { tr, trc, T } from '../../i18n/tr';
 // Four ways to look at the same jobs (owner, 2026-12-18, their Notion as the reference: "อยากให้มันแบบเป็นปุ่มอิสระมากกว่านี้ ...
-// ไม่ใช่มีแค่ตาราง"): the calendar, a table beside it (owner, 2026-12-19), a board by สถานะงาน, and the money timeline.
-type PageView = 'calendar' | 'table' | 'board' | 'timeline';
-const PAGE_VIEWS: readonly PageView[] = ['calendar', 'table', 'board', 'timeline'];
+// ไม่ใช่มีแค่ตาราง"). Since 2026-12-19 they are one page, งาน (WorkViews.tsx): the table is JobsTab, and the calendar, the board by
+// สถานะงาน and the money timeline are here, on the address they always had.
+type PageView = Exclude<WorkView, 'table'>;
+const PAGE_VIEWS: readonly PageView[] = ['calendar', 'board', 'timeline'];
 const isPageView = (value: string | null): value is PageView => PAGE_VIEWS.includes(value as PageView);
 // Phones have their own views since 2026-12-14 (owner: "UI ตารางในมือถือแอบดูยากไป เปลี่ยนใหม่"): ปฏิทิน, the month with a
 // word or an amount in each day, and รายการ, a week and its days as a list. Since 2026-12-18 also บอร์ด and ไทม์ไลน์
 // ("เอาไทม์ไลน์กูกลับคืนมา"), the month-by-month money the computer already had.
 type PhoneView = 'month' | 'list' | 'board' | 'timeline';
 const PHONE_VIEWS: readonly PhoneView[] = ['month', 'list', 'board', 'timeline'];
-const phoneViewOf = (view: string | null | undefined): PhoneView =>
-  view === 'table' ? 'board' : PHONE_VIEWS.find(name => name === view) ?? 'month';
+const phoneViewOf = (view: string | null | undefined): PhoneView => PHONE_VIEWS.find(name => name === view) ?? 'month';
 // The page always opens on the calendar, on every device, whatever was looked at last (owner, 2026-12-19: "กดเข้าฟีเจอร์นี้ไป
 // สิ่งที่ต้องทำให้เห็นเป็นอย่างแรกก็คือปฏิทิน"). Only an address that names a view (a link, a refresh, the back button) opens that one.
 const viewInAddress = () => new URLSearchParams(window.location.search).get('view');
@@ -179,7 +180,9 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
   // A specific day was requested (dashboard mini calendar), so that always opens the calendar.
   const [pageView, setPageView] = useState<PageView>(() => initialPageView(Boolean(startKey), linkedView));
   const [timelineMonths, setTimelineMonths] = useState(() => timelineSpan());
-  const switchView = (next: PageView) => {
+  const switchView = (next: WorkView) => {
+    if (next === 'table') { onSwitchTab('jobs'); return; }
+    if (next === 'timeline' && pageView !== 'timeline') setTimelineMonths(timelineSpan());
     setPageView(next);
     keepViewInAddress(next);
   };
@@ -232,7 +235,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
   const openPeek = (jobId: string, partId?: string) => { setPeekPart(partId ?? null); if (mobile) setPeekId(jobId); else setPeekJobId(jobId); };
   // สถานะงาน, the facts, the งานย่อย, คิดเงินเพิ่ม and the person's own columns: the same tools as หน้างาน (useJobWork.tsx).
   const work = useJobWork({ jobs, settings, phone: mobile, onOpenJob: openPeek, onMoveJob, onChangeStages, onChangeStageNames, onDropTemplate, onChangeColumns, jobTypes, onAddJobType, reminderAccess });
-  const { stages, names: groupNames, onRenameGroup, moveStage, onStageHere, onAddStage, onAddStageHere, stageEditing, newStage, saveCell, jobEditing, partsTools, saveNote } = work;
+  const { stages, names: groupNames, onRenameGroup, moveStage, onStageHere, onAddStage, onAddStageHere, stageEditing, saveCell, jobEditing, partsTools, saveNote } = work;
   const createJob = onCreateJob && ((draft: JobDraft) => { const job = jobFromDraft(draft, todayKey); return job && onCreateJob(job); });
   const askForBoard = onAskBuddy && onChangeStages && (() => onAskBuddy(tr("ช่วยจัดบอร์ดงานให้หน่อย เราทำงานเกี่ยวกับ ")));
   const [managing, setManaging] = useState(false);
@@ -250,12 +253,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
   const boardCover = covered && <BoardCover phone={mobile} top={crowned} late={lateToSend} look={look} jobs={jobs} onDress={dress} />;
   React.useLayoutEffect(() => { onCrown?.(crowned); return () => onCrown?.(false); }, [crowned, onCrown]);
   const boardDress = { paper: look.paper, onDress: covered ? undefined : dress };
-  const vaultFiles = useVaultMaybe()?.files;
-  const fileCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const file of vaultFiles ?? []) if (file.kind !== 'expense' && file.jobId) counts.set(file.jobId, (counts.get(file.jobId) ?? 0) + 1);
-    return counts;
-  }, [vaultFiles]);
+  const fileCounts = useFileCounts();
   // The job's own status beside its delivery day, as the owner's own calendar did ("จะได้เห็นสถานะด้วย").
   const stageOn = (event: CalendarDayEvent) => {
     const job = event.kind === 'post' ? jobs.find(item => item.id === event.jobId) : undefined;
@@ -340,7 +338,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
     }
     moveJobDay(what.event, date);
   };
-  /** A job's delivery or due day, changed by a card dropped on another day or in its cell of the table. */
+  /** A job's delivery or due day, changed by a card dropped on another day. */
   const moveJobDay = (event: Pick<CalendarDayEvent, 'kind' | 'date' | 'jobId' | 'partId'>, date: string) => {
     const job = jobs.find(other => other.id === event.jobId);
     const patch = jobMoveFor(event, job, date);
@@ -409,9 +407,6 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
     setCalendarView(nextView);
     setViewDate(selectedDate);
   };
-
-  // iOS segmented control (index.css .ios-seg); the chosen option is styled from aria-selected.
-  const segment = (_active: boolean) => 'ios-seg-item h-8 gap-1.5 px-3 text-xs';
 
   // Phones: the box on the terracotta holds the month's money still to receive, the same figure as the เงินรอรับ page
   // (owner, 2026-10-20: "เหลือแค่ช่องเดียวก็คือเงินที่รอรับ"), and beside it what is already overdue, from any month.
@@ -518,7 +513,23 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       </div>
     );
 
-    // รายการ (design A): the week of viewDate. Past days of this week are left out unless tapped.
+    const switchPhoneView = (next: PhoneView) => {
+      setPhoneView(next);
+      setViewDate(fromDateKey(selectedKey));
+      keepViewInAddress(next === 'month' ? 'calendar' : next);
+    };
+    // Under the header and over what it changes, as on the other phone pages (owner, 2026-12-19, of the pill that stood
+    // inside the terracotta: "ปกติ UI มันวางกันอย่างนี้หรอ ไม่น่าใช่นะ ไม่สวยเลย"). Words only: four fit a narrow phone.
+    const workView: WorkView = phoneView === 'month' || phoneView === 'list' ? 'calendar' : phoneView;
+    const viewSwitch = <WorkViewSwitch phone view={workView} onSwitch={next => { if (next === 'table') onSwitchTab('jobs'); else if (next !== workView) switchPhoneView(next === 'calendar' ? 'month' : next); }} />;
+    // The calendar by the month or by the week, as on a computer. The week was a tab of its own until รายการ became the jobs.
+    const spanSwitch = (
+      <div className="ksm-sched-span" role="group" aria-label={tr("ช่วงของปฏิทิน")}>
+        {([['month', tr("เดือน")], ['list', tr("สัปดาห์")]] as const).map(([view, label]) => <button key={view} type="button" aria-pressed={phoneView === view} onClick={() => switchPhoneView(view)}>{label}</button>)}
+      </div>
+    );
+
+    // สัปดาห์ (design A): the week of viewDate. Past days of this week are left out unless tapped.
     const weekStartDate = startOfWeek(viewDate);
     const weekKeys = Array.from({ length: 7 }, (_, index) => toDateKey(addDays(weekStartDate, index)));
     const thisWeek = weekKeys.includes(todayKey);
@@ -534,6 +545,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
     const shownDays = weekKeys.filter(key => key === selectedKey || key === todayKey || (countOn(key) > 0 && !(thisWeek && key < todayKey)));
     const listView = (
       <>
+        {spanSwitch}
         <div className="ksm-sched-week">
           <div className="ksm-sched-nav">
             {step(weekRangeWords(weekStartDate, addDays(weekStartDate, 6)), tr("สัปดาห์ก่อนหน้า"), tr("สัปดาห์ถัดไป"), direction => showWeek(addDays(viewDate, direction * 7)))}
@@ -579,6 +591,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
     };
     const monthView = (
       <>
+        {spanSwitch}
         <div className="ksm-sched-nav is-month">
           {step(viewDate.toLocaleDateString(dateLocale(), { month: 'long', year: 'numeric' }), tr("เดือนก่อนหน้า"), tr("เดือนถัดไป"),
             direction => showMonth(new Date(viewDate.getFullYear(), viewDate.getMonth() + direction, 1)))}
@@ -610,19 +623,6 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       </>
     );
 
-    const switchPhoneView = (next: PhoneView) => {
-      setPhoneView(next);
-      setViewDate(fromDateKey(selectedKey));
-      keepViewInAddress(next === 'month' ? 'calendar' : next);
-    };
-    // Under the header and over what it changes, as on the other phone pages (owner, 2026-12-19, of the pill that stood
-    // inside the terracotta: "ปกติ UI มันวางกันอย่างนี้หรอ ไม่น่าใช่นะ ไม่สวยเลย"). Words only: four fit a narrow phone.
-    const viewName: Record<PhoneView, string> = { month: tr("ปฏิทิน"), list: trc("schedule", "รายการ"), board: tr("บอร์ด"), timeline: tr("ไทม์ไลน์") };
-    const viewSwitch = (
-      <div className="ksm-views" role="tablist" aria-label={tr("มุมมองตารางงาน")}>
-        {PHONE_VIEWS.map(view => <button key={view} type="button" role="tab" aria-selected={phoneView === view} onClick={() => switchPhoneView(view)}>{viewName[view]}</button>)}
-      </div>
-    );
     const overdueWords = overdue.count ? tr("เลยกำหนด {0} รายการ", overdue.count) : '';
     const owed = {
       label: tr("เงินรอรับ · {0}", monthLabelShort), icon: 'calendar' as const, amount: formatCurrency(mobileOwed),
@@ -640,7 +640,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       : { ...owed, compact: true, note: overdue.count ? `${overdueWords} · ${formatCurrency(overdue.total)}` : undefined };
     return (
       <div className={`page-content ksm ksm-screen${crowned ? ' is-crowned-phone' : ''}`}>
-        {crowned ? boardCover : <MobilePageHero title={tr("ตารางงาน")} box={box} />}
+        {crowned ? boardCover : <MobilePageHero title={tr("งานของฉัน")} box={box} />}
         {viewSwitch}
         {timeline
           ? <TimelineView phone jobs={jobs} expenses={expenses} settings={settings} onAddJob={onAddJob} span={timelineMonths} onSpan={setTimelineMonths} onOpenJob={id => openPeek(id)} removal={jobRemoval} />
@@ -669,18 +669,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
   return (
     <div className={`page-content space-y-4${crowned ? ' is-crowned' : ''}`}>
       {crowned && <div className={`bd-beside${dressing ? ' is-open' : ''}`}>{boardCover}</div>}
-      <PageHeader page="calendar">
-        <div className="ios-seg flex w-fit items-center" role="tablist" aria-label={tr("มุมมองตารางงาน")}>
-          <button type="button" role="tab" aria-selected={pageView === 'calendar'} onClick={() => switchView('calendar')} className={segment(pageView === 'calendar')}>
-            <CalendarDays className="h-4 w-4" /> {tr("ปฏิทิน")}</button>
-          <button type="button" role="tab" aria-selected={pageView === 'table'} onClick={() => switchView('table')} className={segment(pageView === 'table')}>
-            <Table2 className="h-4 w-4" /> {trc("view", "ตาราง")}</button>
-          <button type="button" role="tab" aria-selected={pageView === 'board'} onClick={() => switchView('board')} className={segment(pageView === 'board')}>
-            <Columns3 className="h-4 w-4" /> {tr("บอร์ด")}</button>
-          <button type="button" role="tab" aria-selected={pageView === 'timeline'} onClick={() => { setTimelineMonths(timelineSpan()); switchView('timeline'); }} className={segment(pageView === 'timeline')}>
-            <ChartNoAxesGantt className="h-4 w-4" /> {tr("ไทม์ไลน์")}</button>
-        </div>
-      </PageHeader>
+      <PageHeader page="jobs"><WorkViewSwitch view={pageView} onSwitch={switchView} /></PageHeader>
 
       <AnimatePresence mode="wait" initial={false}>
       {pageView === 'timeline' ? (
@@ -694,11 +683,6 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
           <WorkBoard {...boardDress} onSave={onMoveJob && saveCell} onExtras={job => work.openExtras(job)} jobs={jobs} stages={stages} names={groupNames} onRenameGroup={onRenameGroup} fileCounts={fileCounts} onOpen={job => openPeek(job.id)} onMove={onMoveJob && moveStage} onAddStage={onAddStage} editing={stageEditing}
             onManage={onChangeStages && (() => setManaging(true))} onCreate={createJob} onAsk={askForBoard} onSeeSent={() => onSwitchTab('jobs')} order={settings.stageOrder} onOrder={onOrderColumns} removal={jobRemoval} />
           </div>
-        </motion.div>
-      ) : pageView === 'table' ? (
-        <motion.div key="table" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: 0.18 }}>
-          <WorkTable columns={work.columnTools} onExtras={job => work.openExtras(job)} jobs={jobs} stages={stages} names={groupNames} fileCounts={fileCounts} onOpen={job => openPeek(job.id)} onMove={onMoveJob && onStageHere} onAddStage={onAddStageHere} editing={stageEditing} onSetDate={onMoveJob && ((job, date) => moveJobDay({ kind: 'post', date: job.postDate ?? '', jobId: job.id }, date))}
-            onManage={onChangeStages && (() => setManaging(true))} onCreate={createJob} onAsk={askForBoard} onNewStage={newStage} onSave={onMoveJob && saveCell} removal={jobRemoval} />
         </motion.div>
       ) : (
       <motion.div key="calendar" className="space-y-4" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: 0.18 }}>
@@ -900,7 +884,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
         <MonthMoneySummary
           jobs={jobs}
           monthKey={toDateKey(viewDate).slice(0, 7)}
-          onOpenTimeline={() => { setTimelineMonths(timelineSpan(toDateKey(viewDate).slice(0, 7))); switchView('timeline'); }}
+          onOpenTimeline={() => { switchView('timeline'); setTimelineMonths(timelineSpan(toDateKey(viewDate).slice(0, 7))); }}
           className="self-start"
         />
       </div>

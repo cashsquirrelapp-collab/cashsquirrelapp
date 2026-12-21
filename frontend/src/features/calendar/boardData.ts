@@ -1,4 +1,4 @@
-import { fieldOf, fieldOrder, type JobColumn } from '../../../../shared/jobColumns';
+import { fieldOrder, type JobColumn } from '../../../../shared/jobColumns';
 import type { Job } from '../../../../shared/types';
 import { NO_STAGE, PAID_STAGE, SENT_STAGE, groupNamesOf, groupOrder, isGroup, ownStageOf, paidInFull, stageIdOf, type GroupNames, type WorkStage } from '../../../../shared/workStages';
 import { jobNetReceivable } from '../../../../shared/wht';
@@ -20,6 +20,11 @@ const byDelivery = (a: Job, b: Job) => (day(b.postDate) || day(b.payDate)).local
 /** Paid: the money that came last first, so one just received is in sight. */
 const byPaid = (a: Job, b: Job) => (day(b.payDate) || day(b.postDate)).localeCompare(day(a.payDate) || day(a.postDate)) || byDelivery(a, b);
 
+/** Delivered, the money still to come (หน้างาน's own รอรับเงิน). */
+const owing = (job: Job) => (job.pending || 0) > 0;
+/** The money that falls due first; no day last. */
+const byDue = (a: Job, b: Job) => (day(a.payDate) || '9999').localeCompare(day(b.payDate) || '9999') || byDelivery(a, b);
+
 /** The columns in the person's own order (groupOrder); ยังไม่มีสถานะ only while it holds jobs, or is all there is. `pieces` hold no money, so they have no รับเงินแล้ว. */
 export function buildBoard(jobs: readonly Job[], stages: readonly WorkStage[], names: GroupNames = groupNamesOf(null), order?: readonly string[] | null, pieces = false): BoardColumn[] {
   const sentShown = pieces ? Infinity : SENT_SHOWN;
@@ -39,35 +44,16 @@ export function endsOf(names: GroupNames, job: Pick<Job, 'installments' | 'pendi
   return [{ id: SENT_STAGE, label: names.sent }, ...(job.installments?.length && !paidInFull(job) ? [] : [{ id: PAID_STAGE, label: names.paid }])];
 }
 
-/** The table's rows: work in progress by its day, then (when asked for) the delivered, latest first. */
-export function tableJobs(jobs: readonly Job[], withSent: boolean): Job[] {
-  const open = jobs.filter(job => job.isPosted === false).sort(byDeadline);
-  return withSent ? [...open, ...jobs.filter(job => job.isPosted !== false).sort(byDelivery)] : open;
-}
-
-export interface TableFilter { id: string; count: number; stage?: WorkStage }
-/** The table's groups to press: work in progress, the statuses in use, jobs in progress without one, the delivered, those of them in รับเงินแล้ว, everything. */
-export function tableFilters(jobs: readonly Job[], stages: readonly WorkStage[], names: GroupNames = groupNamesOf(null)): TableFilter[] {
-  const open = jobs.filter(job => job.isPosted === false).length;
-  const inStage = new Map<string, number>();
-  for (const job of jobs) inStage.set(stageIdOf(job, stages), (inStage.get(stageIdOf(job, stages)) ?? 0) + 1);
-  return [
-    { id: 'open', count: open },
-    ...[...stages, ...(stages.length ? [{ id: NO_STAGE, label: names.none }] : [])].filter(stage => inStage.get(stage.id)).map(stage => ({ id: stage.id, count: inStage.get(stage.id)!, stage })),
-    { id: 'delivered', count: jobs.length - open },
-    ...(inStage.get(PAID_STAGE) ? [{ id: PAID_STAGE, count: inStage.get(PAID_STAGE)!, stage: { id: PAID_STAGE, label: names.paid } }] : []),
-    { id: 'all', count: jobs.length },
-  ];
-}
-
 /** `by` is also the id of a column the person made (shared/jobColumns.ts). */
 export interface TableSort { by: 'name' | 'stage' | 'post' | 'client' | 'value' | 'payment' | (string & {}); down: boolean }
-/** The table's rows: the chosen group, the words looked for (name or client), and the column pressed; nothing to sort by stays last. */
-export function tableRows(jobs: readonly Job[], stages: readonly WorkStage[], { filter, query = '', sort = null, columns = [] }: { filter: string; query?: string; sort?: TableSort | null; columns?: readonly JobColumn[] }): Job[] {
-  const low = query.trim().toLowerCase();
-  const rows = tableJobs(jobs, true)
-    .filter(job => (filter === 'all' ? true : filter === 'open' ? job.isPosted === false : filter === 'delivered' ? job.isPosted !== false : stageIdOf(job, stages) === filter))
-    .filter(job => !low || `${job.name} ${job.client || ''} ${columns.map(column => (column.kind === 'text' ? fieldOf(job, column) ?? '' : '')).join(' ')}`.toLowerCase().includes(low));
+/**
+ * งาน as a table (owner, 2026-12-19: "เอาตารางตรงนั้น ... มาใส่ตรงนี้เลย"): the work still to do first, the nearest day on top; then the delivered
+ * whose money is not in yet, the first to fall due on top; then the closed, the latest on top. Or by the column pressed, what has
+ * nothing to sort by last.
+ */
+export function tableOrder(jobs: readonly Job[], stages: readonly WorkStage[], sort: TableSort | null = null, columns: readonly JobColumn[] = []): Job[] {
+  const open = jobs.filter(job => job.isPosted === false), sent = jobs.filter(job => job.isPosted !== false);
+  const rows = [...open.sort(byDeadline), ...sent.filter(owing).sort(byDue), ...sent.filter(job => !owing(job)).sort(byPaid)];
   if (!sort) return rows;
   const place = (job: Job) => { const own = ownStageOf(job, stages); return own ? stages.findIndex(stage => stage.id === own.id) : null; };
   const own = columns.find(column => column.id === sort.by);

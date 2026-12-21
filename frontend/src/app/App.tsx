@@ -173,6 +173,7 @@ import { reorderGroups, tidyStages, workStagesOf, type WorkStage } from '../../.
 import { boardLookOf, editLook } from '../../../shared/boardLook';
 import { tidyColumns, type JobColumn } from '../../../shared/jobColumns';
 import type { ColumnNotice } from '../features/calendar/JobColumns';
+import type { WorkView } from '../features/calendar/WorkViews';
 import { appointmentsOf, tidyAppointments, type Appointment } from '../../../shared/appointments';
 import { fireMascot } from '../mascotBus';
 import { leafBus } from '../leafBus';
@@ -378,9 +379,11 @@ const NAV_ITEMS: { key: TabKey; labelKey: string; icon: React.ComponentType<{ cl
   { key: 'dashboard', labelKey: 'nav.dashboard', icon: Home, group: 'core' },
   { key: 'adminDashboard', labelKey: 'nav.adminDashboard', icon: LayoutDashboard, group: 'core' },
   { key: 'jobs', labelKey: 'nav.jobs', icon: Briefcase, group: 'core' },
+  // The calendar, the board and the timeline of งาน (owner, 2026-12-19: "เอามารวมกับงานนั่นแหละ"): a page of its own to links and to
+  // what an account may open, but not a line of the sidebar (renderNavGroup); the switch on งาน opens it.
   { key: 'calendar', labelKey: 'nav.calendar', icon: CalendarDays, group: 'core' },
-  // Money still owed follows the payment calendar, so it opens as a sub-item under ปฏิทิน.
-  { key: 'receivables', labelKey: 'nav.receivables', icon: Clock, group: 'sub', parent: 'calendar' },
+  // Money still owed belongs to the jobs, so it opens as a sub-item under งาน.
+  { key: 'receivables', labelKey: 'nav.receivables', icon: Clock, group: 'sub', parent: 'jobs' },
   // Recording an expense is a primary action, so รายจ่าย is always in the main row.
   { key: 'incomeExpense', labelKey: 'nav.incomeExpense', icon: Receipt, group: 'core' },
   { key: 'split', labelKey: 'nav.split', icon: PiggyBank, group: 'more' },
@@ -707,11 +710,26 @@ export default function App() {
     // 2026-12-06: "กดปุ๊บใบขึ้นปั๊บ").
     if (workspace && isUpdateReady() && reloadForUpdate(`${workspaceRoutePath(tab, workspace)}${keepSearch ? window.location.search : ''}`)) return;
     prefetchFeature(tab);
-    // ตารางงาน pressed while it is open on another of its views: the calendar again, as on arrival.
+    // ปฏิทิน pressed while it is open on another of its views: the calendar again, as on arrival.
     if (tab === 'calendar' && !keepSearch) setCalendarView(ask => ({ view: 'calendar', n: ask.n + 1 }));
     startTransition(() => setActiveTab(tab));
     if (workspace) navigatePath(workspaceRoutePath(tab, workspace));
   };
+  // The switch on งาน: the table is the page itself, the other three are the calendar's address with the view's name in it.
+  const openWorkView = (view: WorkView) => {
+    navigateTab(view === 'table' ? 'jobs' : 'calendar');
+    if (view === 'table' || view === 'calendar') return;
+    setCalendarView(ask => ({ view, n: ask.n + 1 }));
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}?view=${view}`);
+  };
+  // ตารางงาน's old table (/calendar?view=table) is งาน now.
+  useEffect(() => {
+    if (activeTab !== 'calendar' || new URLSearchParams(window.location.search).get('view') !== 'table') return;
+    const workspace = parseWorkspaceRoute(window.location.pathname).workspaceSlug;
+    if (!workspace) return; // wait until the address carries the workspace
+    window.history.replaceState(window.history.state, '', window.location.pathname);
+    navigateTab('jobs');
+  }, [activeTab, pathname]); // eslint-disable-line react-hooks/exhaustive-deps
   // Old links to the vault (/invoice?area=vault) open its own page now.
   useEffect(() => {
     if (!isPhaseOneFeatureAvailable('vault', fullFeatureAccess) || activeTab !== 'invoice' || new URLSearchParams(window.location.search).get('area') !== 'vault') return;
@@ -888,7 +906,7 @@ export default function App() {
     const firstPathSegment = pathname.split('/').filter(Boolean)[0];
     const routeHasExplicitTab = isTabKey(firstPathSegment) || !!(firstPathSegment && RETIRED_TAB_ALIASES[firstPathSegment]);
     const navActiveTab = resolvePhaseOneTab(routeHasExplicitTab ? parseWorkspaceRoute(pathname).tab : activeTab, fullFeatureAccess, adminPageOpen);
-    const isActive = navActiveTab === item.key;
+    const isActive = navActiveTab === item.key || (item.key === 'jobs' && navActiveTab === 'calendar');
     return (
       <button
         key={item.key}
@@ -928,10 +946,10 @@ export default function App() {
 
   // Core items, each followed by its sub-items. Sub-items appear (indented on a guide line)
   // only while their parent or one of them is the open page.
-  const renderNavGroup = (group: 'core' | 'more', closeMobileOnClick: boolean) => navItems.filter(item => item.group === group).map(item => {
+  const renderNavGroup = (group: 'core' | 'more', closeMobileOnClick: boolean) => navItems.filter(item => item.group === group && item.key !== 'calendar').map(item => {
     const subs = navItems.filter(sub => sub.group === 'sub' && sub.parent === item.key);
     if (!subs.length) return renderNavButton(item, closeMobileOnClick);
-    const open = activeTab === item.key || subs.some(sub => sub.key === activeTab);
+    const open = activeTab === item.key || (item.key === 'jobs' && activeTab === 'calendar') || subs.some(sub => sub.key === activeTab);
     return (
       <React.Fragment key={item.key}>
         {renderNavButton(item, closeMobileOnClick, open)}
@@ -4215,6 +4233,8 @@ export default function App() {
                       sheetBusy={sheetBusy}
                       onAddJob={job => handleAddJob(job)}
                       onEditJob={handleEditJob}
+                      onCreateJob={job => handleAddJob(job, true)}
+                      onSwitchView={navItems.some(item => item.key === 'calendar') ? openWorkView : undefined}
                       onDeleteJob={handleDeleteJob}
                       settings={settings}
                       onChangeStages={updateWorkStages}

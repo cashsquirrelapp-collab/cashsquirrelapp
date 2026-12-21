@@ -1015,7 +1015,7 @@ export default function DashboardTab({
               isPhaseOneFeatureAvailable('split', fullFeatureAccess)
                 ? { label: tr("เป้าหมายออม"), icon: PiggyBank, action: () => onSwitchTab('split') }
                 : { label: tr("แจ้งปัญหา"), icon: MessageSquareWarning, action: () => onSwitchTab('feedback') },
-              { label: tr("ตารางงาน"), icon: CalendarDays, action: () => onSwitchTab('calendar') },
+              { label: tr("ปฏิทิน"), icon: CalendarDays, action: () => onSwitchTab('calendar') },
             ].map(({ label, icon: Icon, action }) => (
               <button
                 key={label}
@@ -1157,7 +1157,7 @@ export default function DashboardTab({
           <div className="mb-0.5 flex items-center justify-between">
             <h4 className="text-[13px] font-medium text-brand-text">{tr("ปฏิทินการเงิน")}</h4>
             <button type="button" onClick={() => (onOpenCalendar ? onOpenCalendar() : onSwitchTab('calendar'))} className="inline-flex items-center gap-1 text-[11px] text-brand-muted hover:text-[#E65F2B] cursor-pointer">
-              <CalendarDays className="h-3.5 w-3.5" /> {tr("ดูตารางงาน →")}</button>
+              <CalendarDays className="h-3.5 w-3.5" /> {tr("ดูปฏิทิน →")}</button>
           </div>
           <p className="mb-2.5 text-[11px] text-brand-muted">{formatMonthKey(currentMonthKeyForCalendar)}</p>
           <div className="grid grid-cols-7 gap-1 text-center text-[10px] text-brand-muted">
@@ -1170,7 +1170,7 @@ export default function DashboardTab({
                 key={i}
                 type="button"
                 onClick={() => (onOpenCalendar ? onOpenCalendar(cell.key) : onSwitchTab('calendar'))}
-                aria-label={tr("ดูตารางงานวันที่ {0}", safeFormatThaiDate(cell.key, { day: 'numeric', month: 'long', year: 'numeric' }))}
+                aria-label={tr("ดูปฏิทินวันที่ {0}", safeFormatThaiDate(cell.key, { day: 'numeric', month: 'long', year: 'numeric' }))}
                 className="rounded-md py-1 transition-shadow hover:ring-1 hover:ring-[#F3B08C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65F2B] cursor-pointer"
                 style={{ background: cell.bg, color: cell.color }}
               >

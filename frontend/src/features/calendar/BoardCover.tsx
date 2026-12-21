@@ -87,7 +87,7 @@ export function BoardCover({ look, jobs = NO_JOBS, phone = false, onDress, sampl
       <div className="bc-on">
         {label && (
           <div className="bc-label">
-            {(look.title || top) && <h2>{look.title || tr("ตารางงาน")}</h2>}
+            {(look.title || top) && <h2>{look.title || tr("งานของฉัน")}</h2>}
             {look.line && <p>{look.line}</p>}
             {(top || !look.hideMoney) && (
               <dl>

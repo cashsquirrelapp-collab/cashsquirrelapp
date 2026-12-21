@@ -73,9 +73,10 @@ test('retired duplicate finance tabs resolve to the current calendar and income 
  const sidebar=page.locator('aside');
  await expect(sidebar.getByRole('button',{name:'ไทม์ไลน์ปฏิทินงาน'})).toHaveCount(0);
  await expect(sidebar.getByRole('button',{name:'สรุปยอดรายรับ & ออม'})).toHaveCount(0);
- // The page is ตารางงาน since 2026-12-14; its tabs keep ปฏิทิน / ไทม์ไลน์.
- await sidebar.getByRole('button',{name:'ตารางงาน',exact:true}).click();
- await expect(page.getByRole('heading',{name:'ตารางงาน',exact:true,level:1})).toBeVisible();
+ // The calendar is a view of งาน since 2026-12-19: the switch on that page opens it.
+ await sidebar.getByRole('button',{name:'งาน',exact:true}).click();
+ await page.getByRole('tab',{name:'ปฏิทิน'}).click();
+ await expect(page.getByRole('heading',{name:'งาน',exact:true,level:1})).toBeVisible();
  // Calendar view is the default; its period heading (month / week range) is the page's h2.
  await expect(page.getByRole('tab',{name:'ปฏิทิน'})).toHaveAttribute('aria-selected','true');
  const calendarHeading=page.getByRole('heading',{level:2});
@@ -95,7 +96,7 @@ test('retired duplicate finance tabs resolve to the current calendar and income 
  await expect(page.getByRole('heading',{name:'รายจ่าย',exact:true,level:1})).toBeVisible();
  // The retired /timeline page now opens the calendar's Timeline view.
  await page.goto('/timeline');
- await expect(page.getByRole('heading',{name:'ตารางงาน',exact:true,level:1})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'งาน',exact:true,level:1})).toBeVisible();
  await expect(page.getByRole('tab',{name:'ไทม์ไลน์'})).toHaveAttribute('aria-selected','true');
  await page.goto('/summary');
  await expect(page.getByRole('heading',{name:'รายจ่าย',exact:true,level:1})).toBeVisible();
@@ -692,7 +693,7 @@ test('a job can be paid in full while still in progress and keeps its payment da
  await page.locator('aside').getByRole('button',{name:'งาน',exact:true}).click();
  await page.getByRole('tab',{name:/^กำลังทำ/}).click();
  const main=page.locator('#main-content');
- await main.getByRole('button',{name:'เปลี่ยนการชำระของงาน ถ่ายคลิปรีวิว'}).first().click();
+ await main.getByRole('button',{name:'ตัวเลือกของงาน ถ่ายคลิปรีวิว'}).first().click();
  await page.getByRole('menuitem',{name:'รับเงินครบ'}).click();
  await page.locator('input[type=date]').last().fill('2026-10-02');
  // paid in full finishes the job unless the person says the work goes on (owner, 2026-12-01)
@@ -701,19 +702,18 @@ test('a job can be paid in full while still in progress and keeps its payment da
  await page.getByRole('button',{name:'บันทึกรับเงิน'}).click();
  await expect.poll(()=>saved.some(c=>c.id==='wip-job'&&c.data.status==='done'&&c.data.pending===0&&c.data.payDate==='2026-10-02'&&c.data.isPosted===false)).toBe(true);
  await expect(page.getByRole('tab',{name:/^กำลังทำ/})).toContainText('1');
- await expect(main.getByRole('button',{name:'เปลี่ยนสถานะงานของงาน ถ่ายคลิปรีวิว'}).first()).toContainText('กำลังทำ');
  // the stage is a switch, both ways, and the money is never touched (owner, 2026-12-01)
- const stage=main.getByRole('button',{name:'เปลี่ยนสถานะงานของงาน ถ่ายคลิปรีวิว'}).first();
+ const stage=main.getByRole('button',{name:/^สถานะของ ถ่ายคลิปรีวิว/}).first(),list=page.getByRole('dialog',{name:'เลือกสถานะ'});
+ await expect(stage).toContainText('ใส่สถานะ');
  await stage.click();
- await expect(page.getByRole('menuitemradio',{name:'กำลังทำ'})).toHaveAttribute('aria-checked','true');
- await page.getByRole('menuitemradio',{name:'เสร็จแล้ว'}).click();
+ await list.getByRole('button',{name:'ส่งงานแล้ว',exact:true}).click();
  await expect.poll(()=>saved.some(c=>c.id==='wip-job'&&c.data.isPosted===true&&c.data.payDate==='2026-10-02')).toBe(true);
  await page.getByRole('tab',{name:/^ปิดงานแล้ว/}).click();
- await expect(stage).toContainText('ปิดงานแล้ว');
+ await expect(stage).toContainText('รับเงินแล้ว');
  await stage.click();
- await page.getByRole('menuitemradio',{name:'กำลังทำ'}).click();
+ await list.getByRole('button',{name:'ไม่ใส่สถานะ',exact:true}).click();
  await page.getByRole('tab',{name:/^กำลังทำ/}).click();
- await expect(stage).toContainText('กำลังทำ');
+ await expect(stage).toContainText('ใส่สถานะ');
  await expect.poll(()=>saved.filter(c=>c.id==='wip-job').at(-1)?.data).toMatchObject({isPosted:false,status:'done',pending:0,payDate:'2026-10-02',paymentStatus:'paid'});
 });
 
@@ -775,8 +775,8 @@ test('marking work as done previews the expected payment date with the same calc
  await page.goto('/');await expect(page.locator('#dashboard-top')).toBeVisible();
  await page.locator('aside').getByRole('button',{name:'งาน',exact:true}).click();
  await page.getByRole('tab',{name:/^กำลังทำ/}).click();
- await page.locator('#main-content').getByRole('button',{name:'เปลี่ยนสถานะงานของงาน ตัดต่อวิดีโอ'}).first().click();
- await page.getByRole('menuitemradio',{name:'เสร็จแล้ว'}).click();
+ await page.locator('#main-content').getByRole('button',{name:/^สถานะของ ตัดต่อวิดีโอ/}).first().click();
+ await page.getByRole('dialog',{name:'เลือกสถานะ'}).getByRole('button',{name:'ส่งงานแล้ว',exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'บันทึกว่างานเสร็จแล้ว'});
  await expect(dialog.getByRole('radio',{name:'30 วัน'})).toHaveAttribute('aria-checked','true');
  await dialog.getByLabel('วันที่ส่งงาน / ให้บริการ').fill('2026-12-15');
@@ -1210,8 +1210,8 @@ test('mobile shell: top bar, bottom bar with the squirrel add button, tools scre
  await nav.getByRole('button',{name:'งาน',exact:true}).click();
  await expect(page.getByRole('heading',{name:'งานของฉัน'})).toBeVisible();
  // the fourth slot is the calendar (owner, 2026-10-20); เงินรอรับ opens from the overview's card and the menu
- await nav.getByRole('button',{name:'ตารางงาน',exact:true}).click();
- await expect(nav.getByRole('button',{name:'ตารางงาน',exact:true})).toHaveAttribute('aria-current','page');
+ await nav.getByRole('button',{name:'ปฏิทิน',exact:true}).click();
+ await expect(nav.getByRole('button',{name:'ปฏิทิน',exact:true})).toHaveAttribute('aria-current','page');
  await expect(nav.getByRole('button',{name:'รอรับ',exact:true})).toHaveCount(0);
  // the menu (2026-10-23 design): the page title เมนู, a search, and only the tools this account can open; one group
  // open at a time, and every tool goes to its real page
@@ -1458,12 +1458,12 @@ test('mobile jobs and receivables follow the design; every job action is still r
  await page.getByRole('tab',{name:/เลยกำหนดรับเงิน/}).click();
  await expect(page.getByText('งานที่เลยกำหนดรับเงิน')).toBeVisible();
  // ตารางงาน (owner, 2026-12-14): รายการ, the week and its days as lists, and เดือน, a word or an amount in each day
- await nav.getByRole('button',{name:'ตารางงาน',exact:true}).click();
- await expect(page.getByRole('heading',{name:'ตารางงาน',exact:true})).toBeVisible();
+ await nav.getByRole('button',{name:'ปฏิทิน',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'งานของฉัน',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'เครื่องมือทั้งหมด'})).toHaveCount(0); // on the bottom bar, not a tool page
  const todayKey='2026-10-15';
- await expect(page.getByRole('tablist',{name:'มุมมองตารางงาน'}).getByRole('tab',{name:'ปฏิทิน',exact:true})).toHaveAttribute('aria-selected','true'); // always first (owner, 2026-12-19)
- await page.getByRole('tablist',{name:'มุมมองตารางงาน'}).getByRole('tab',{name:'รายการ',exact:true}).click();
+ await expect(page.getByRole('tablist',{name:'มุมมองงาน'}).getByRole('tab',{name:'ปฏิทิน',exact:true})).toHaveAttribute('aria-selected','true'); // always first (owner, 2026-12-19)
+ await page.getByRole('group',{name:'ช่วงของปฏิทิน'}).getByRole('button',{name:'สัปดาห์'}).click();
  // the box: the month's money still to receive, and under its name what is overdue
  await expect(page.locator('.ksm-toolhero .ksm-hero-note')).toContainText('เลยกำหนด 1 รายการ');
  await expect(page.locator('.ksm-toolhero .ksm-hero-note')).toContainText('฿12,000');
@@ -1478,7 +1478,7 @@ test('mobile jobs and receivables follow the design; every job action is still r
  await expect(page.locator('#sched-2026-10-12 .ksm-sched-row.is-overdue')).toContainText('฿12,000');
  await expect(page.locator('#sched-2026-10-12 .ksm-sched-row.is-overdue')).toContainText('เลยกำหนดรับเงิน');
  // เดือน: every day of the month, the amounts on their days
- await page.getByRole('tablist',{name:'มุมมองตารางงาน'}).getByRole('tab',{name:'ปฏิทิน',exact:true}).click();
+ await page.getByRole('group',{name:'ช่วงของปฏิทิน'}).getByRole('button',{name:'เดือน'}).click();
  const today=new Date(MID_MONTH);
  await expect(page.locator('.ksm-sched-cells > button')).toHaveCount(new Date(today.getFullYear(),today.getMonth()+1,0).getDate());
  await expect(page.locator('.ksm-sched-cells > button.is-today .ksm-sched-tag.is-due')).toHaveText('฿4,000');

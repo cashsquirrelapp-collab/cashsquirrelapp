@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { TONE_COLORS } from '../backend/src/ai/lineBoardCard';
 import { NO_STAGE, NO_STAGE_LABEL, PAID_LABEL, PAID_STAGE, SENT_LABEL, SENT_STAGE, TONE_HUES, groupNamesOf, groupOrder, renameGroup, reorderGroups, STAGES_MAX, STAGE_TONES, TONE_ORDER, editStage, newStageId, nextTone, ownStageOf, shiftStage, stageBefore, stageIdOf, stagePatch, stageTone, tidyStages, withStage, workStagesOf, type WorkStage } from '../shared/workStages';
 import { deliveryEdit, dueEdit, fieldsBefore, moneyEdit, paidDayEdit, paidEdit } from '../frontend/src/features/jobs/jobFieldEdits';
-import { briefParts, buildBoard, daysToDeliver, endsOf, leftToReceive, nextPayDay, paymentOf, tableFilters, tableJobs, tableRows } from '../frontend/src/features/calendar/boardData';
+import { briefParts, buildBoard, daysToDeliver, endsOf, leftToReceive, nextPayDay, paymentOf, tableOrder } from '../frontend/src/features/calendar/boardData';
 import { cardPictures } from '../frontend/src/features/calendar/cardPicture';
 import { BOARD_COVERS } from '../shared/boardLook';
 import { jobFiles } from '../shared/vaultStatus';
@@ -194,28 +194,18 @@ test('columns stand where they are dragged (owner: "โยกได้หมด�
   assert.deepEqual(groupOrder(stages, ['ไม่รู้จัก', SENT_STAGE, SENT_STAGE]), [NO_STAGE, ...ids, SENT_STAGE, PAID_STAGE]);
 });
 
-test('the table: work in progress only, the delivered ones after it when asked for', () => {
-  const jobs = [job({ id: 'x', isPosted: true, postDate: '2026-12-01' }), job({ id: 'y', postDate: '2026-12-20' }), job({ id: 'z', postDate: '2026-12-19' })];
-  assert.deepEqual(tableJobs(jobs, false).map(item => item.id), ['z', 'y']);
-  assert.deepEqual(tableJobs(jobs, true).map(item => item.id), ['z', 'y', 'x']);
+test('the table: work still to do by its day, then the money still to come by its due day, then the closed, the latest first', () => {
+  const jobs = [job({ id: 'closed-old', isPosted: true, received: 1000, pending: 0, payDate: '2026-11-01' }), job({ id: 'due-late', isPosted: true, pending: 1000, payDate: '2026-12-30' }), job({ id: 'no-day' }),
+    job({ id: 'y', postDate: '2026-12-20' }), job({ id: 'due-soon', isPosted: true, pending: 1000, payDate: '2026-12-05' }), job({ id: 'z', postDate: '2026-12-19' }), job({ id: 'closed-new', isPosted: true, received: 1000, pending: 0, payDate: '2026-12-10' })];
+  assert.deepEqual(tableOrder(jobs, stages).map(item => item.id), ['z', 'y', 'no-day', 'due-soon', 'due-late', 'closed-new', 'closed-old']);
+  // The list it is given is left as it was.
+  assert.equal(jobs[0].id, 'closed-old');
 });
 
-test('the table\'s groups: work in progress, the statuses in use, the jobs without one, the delivered, everything', () => {
-  const jobs = [job({ id: 'a', workStage: 'st-d1' }), job({ id: 'b' }), job({ id: 'c', isPosted: true }), job({ id: 'd', isPosted: true, workStage: 'st-ok', workStageSent: true })];
-  assert.deepEqual(tableFilters(jobs, stages).map(item => [item.id, item.count]), [['open', 2], ['st-d1', 1], ['st-ok', 1], [NO_STAGE, 1], ['delivered', 2], ['all', 4]]);
-  // Delivered and paid is a group to press as well, once there is one.
-  assert.deepEqual(tableFilters([...jobs, job({ id: 'e', isPosted: true, received: 1000, pending: 0 })], stages).slice(-3).map(item => [item.id, item.count]), [['delivered', 3], [PAID_STAGE, 1], ['all', 5]]);
-  // No statuses yet: there is nothing to be without.
-  assert.deepEqual(tableFilters([job({})], []).map(item => item.id), ['open', 'delivered', 'all']);
-  const ids = (filter: string, query = '') => tableRows(jobs, stages, { filter, query }).map(item => item.id).sort();
-  assert.deepEqual([ids('open'), ids('st-ok'), ids(NO_STAGE), ids('delivered'), ids('all')], [['a', 'b'], ['d'], ['b'], ['c', 'd'], ['a', 'b', 'c', 'd']]);
-});
-
-test('the table: found by the job or the client, sorted by a column, what has no value last either way', () => {
+test('the table sorted by a column: what has no value last either way', () => {
   const jobs = [job({ id: 'a', name: 'คลิป', client: 'ร้านกาแฟ', value: 900, postDate: '2026-12-20', workStage: 'st-ok' }), job({ id: 'b', name: 'โลโก้', client: '', value: 5000, workStage: 'st-brief' }),
     job({ id: 'c', name: 'ภาพนิ่ง', client: 'แบรนด์ บี', value: 1200, postDate: '2026-12-19', received: 1200, pending: 0 })];
-  const ids = (by: 'name' | 'stage' | 'post' | 'client' | 'value' | 'payment', down = false) => tableRows(jobs, stages, { filter: 'all', sort: { by, down } }).map(item => item.id);
-  assert.deepEqual(tableRows(jobs, stages, { filter: 'all', query: ' กาแฟ ' }).map(item => item.id), ['a']);
+  const ids = (by: string, down = false) => tableOrder(jobs, stages, { by, down }).map(item => item.id);
   assert.deepEqual([ids('value'), ids('value', true)], [['a', 'c', 'b'], ['b', 'c', 'a']]);
   assert.deepEqual([ids('post'), ids('post', true)], [['c', 'a', 'b'], ['a', 'c', 'b']]);
   assert.deepEqual([ids('stage'), ids('stage', true)], [['b', 'a', 'c'], ['a', 'b', 'c']]);
