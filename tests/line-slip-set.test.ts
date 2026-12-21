@@ -294,3 +294,13 @@ test('jobs saved at once: one job one card, two jobs one card that lists both', 
   assert.notEqual((two as { contents: { type: string } }).contents.type, 'carousel', 'one card, not a card each');
   assert.match(JSON.stringify(two), /ตัดต่อคลิปตัวอย่าง A[\s\S]*ถ่ายภาพสินค้าตัวอย่าง B/);
 });
+
+// Owner, 2026-12-21, a LINE screenshot: "ตัดต่อวิดีโอ 700 บาท เข้าวันที่ 23" was put on the calendar as "รอรับเงิน ฿11,800
+// (ตัดต่อวิดีโอ)", an older job's money, instead of a new job of ฿700.
+test('work with an amount is a new job: the rule in เลขา\'s instructions, and no appointment for money still to receive', async () => {
+  const { MONEY_TO_RECEIVE } = await import('../backend/src/ai/appointmentTools');
+  for (const title of ['รอรับเงิน ฿11,800 (ตัดต่อวิดีโอ)', 'เงินเข้า งานตัดต่อ', 'ลูกค้าโอนค่างาน', 'ค้างรับงานโลโก้']) assert.match(title, MONEY_TO_RECEIVE, title);
+  for (const title of ['นัดถ่ายสินค้า', 'จ่ายค่าเช่าห้อง 5,000', 'จ่ายค่าจ้างช่างแอร์', 'ส่งงานตัดต่อ', 'ประชุมลูกค้า']) assert.doesNotMatch(title, MONEY_TO_RECEIVE, title);
+  const { readFileSync } = await import('node:fs');
+  assert.match(readFileSync('backend/src/ai/prompt.ts', 'utf8'), /WORK \+ AMOUNT = A NEW JOB/);
+});

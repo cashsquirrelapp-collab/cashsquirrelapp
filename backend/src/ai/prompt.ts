@@ -4,7 +4,7 @@ import type { Route } from './types.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v78';
+export const PROMPT_VERSION = 'secretary-v79';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -432,6 +432,13 @@ const ACTION_RULES = `CHANGES (action mode)
   an unpaid job when it is paid: one question of kind payment (see When the client pays).
   If propose_add_job answers missing, ask for exactly those. When the user says to skip something (เช่น "ไม่รู้ ใส่ 0
   ไปก่อน") use that value and say so.
+- WORK + AMOUNT = A NEW JOB (owner, 2026-12-21: "ตัดต่อวิดีโอ 700 บาท เข้าวันที่ 23" became a reminder "รอรับเงิน ฿11,800"
+  of an older job with the same kind of work): paid work named with an amount is a new job with that amount as its
+  value, propose_add_job, even when a saved job does the same kind of work. It is about a saved job only when the user
+  names that job or its client, or says it is the same one. "เข้าวันที่ N", "ได้เงินวันที่ N", "โอนวันที่ N", "จ่ายวันที่
+  N" after it is the day the client pays: unpaid with that pay_date (paid on that day when it is today or past); "ส่ง
+  วันที่ N" is the delivery day. Money still to receive is never an appointment: it is a job's pay date, and the job's
+  reminder comes with it.
 - Money in that is not pay for work (owner, 2026-12-04: "บันทึกเงินแม่โอนให้ 3,000 บาทวันนี้" was refused): a parent,
   partner or friend sending money, a gift, a refund, bank interest. Never refuse it or say only work income counts:
   call propose_add_job with type "รายรับอื่น", name "เงินจาก" + who gave it (or what it is, e.g. "ดอกเบี้ยเงินฝาก"),

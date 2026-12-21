@@ -52,6 +52,9 @@ export const isAppointmentTool = (name: string) => NAMES.has(name);
 export const APPOINTMENT_PROPOSAL_TOOLS = new Set(APPOINTMENT_ACTION_TOOLS.map(tool => tool.name));
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** An appointment's title about money the user is owed (รอรับเงิน ฿…, เงินเข้า, ค่าจ้าง…): that is a job's pay date. */
+export const MONEY_TO_RECEIVE = /รอรับเงิน|ค้างรับ|รับเงิน(?:ค่า|จาก|งาน)|เงินเข้า|เงิน(?:ค่า)?งานเข้า|ค่าจ้างเข้า|เก็บเงินลูกค้า|ลูกค้า(?:จะ)?(?:โอน|จ่าย)/;
+const MONEY_IS_A_JOB = 'เงินที่รอรับเป็นวันรับเงินของงาน ไม่ใช่นัด: งานใหม่ที่มีราคา ใช้ propose_add_job (ราคาเป็น value วันนั้นเป็น pay_date) งานที่บันทึกไว้แล้วที่ผู้ใช้ระบุชื่อ ใช้ propose_edit_job pay_date';
 const validDate = (value: unknown): value is string => typeof value === 'string' && DATE.test(value) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
 const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const DAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
@@ -121,6 +124,9 @@ export async function executeAppointmentTool(name: string, args: Record<string, 
     if (typeof args[field] === 'string' && args[field] !== '' && !REMIND_TIME_PATTERN.test(String(args[field]))) return fail('เวลาต้องเป็นรูปแบบ 24 ชั่วโมง HH:MM เช่น 14:00');
   }
   if (args.date !== undefined && !validDate(args.date)) return fail('ระบุวันที่เป็น YYYY-MM-DD');
+  // Money still to receive is a job's pay date, not an appointment (owner, 2026-12-21: "ตัดต่อวิดีโอ 700 บาท เข้าวันที่ 23"
+  // was put on the calendar as "รอรับเงิน ฿11,800 (ตัดต่อวิดีโอ)", an older job's money, instead of a new job of ฿700).
+  if (typeof args.title === 'string' && MONEY_TO_RECEIVE.test(args.title)) return fail(MONEY_IS_A_JOB);
   const remind = args.remind_before_minutes;
   const merged: Record<string, unknown> = { ...(old ?? {}) };
   for (const field of ['title', 'date', 'place', 'note'] as const) if (typeof args[field] === 'string') merged[field] = args[field];
