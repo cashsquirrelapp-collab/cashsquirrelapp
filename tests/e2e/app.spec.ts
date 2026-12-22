@@ -1133,15 +1133,16 @@ test('กำไรสุทธิ opens the monthly statement without the curren
 // repository but no longer shown, so these check the page people see now. Its parts as of 2026-12-08 (the owner took out the
 // chat, reminder, spending and profit parts and the start-free block; the stage, the sign-off link and every feature by topic
 // came in):
-const LANDING_HEADINGS=['ครบจบในแอปเดียว','ออกเอกสารต่อกัน','ส่งลิงก์ให้ลูกค้าเซ็นกลับมาได้','เงินจะเข้าเท่าไร','เก็บเอกสารทั้งปีไว้ที่เดียว','ดูทุกอย่างที่เลขากระรอกทำได้','แค่รับงานก็เหนื่อยพอแล้ว','วันละไม่ถึง','คำถามที่พบบ่อย'];
+// ตารางงาน, the month on one page and the latest features came in on 2026-12-22, and the calendar part went into ตารางงาน.
+const LANDING_HEADINGS=['หนึ่งวันของฟรีแลนซ์','งานเข้ามาทางแชต','พิมพ์บอกเลขา','งานขึ้นบอร์ดทันที','ลูกค้าขอแก้เพิ่ม','ถึงเวลาส่ง','เงินยังไม่เข้า','เงินเข้าบัญชีแล้ว','ถึงหน้าภาษี','เปิดบอร์ดใหญ่ในคอม','ดูทุกอย่างที่เลขากระรอกทำได้','แค่รับงานก็เหนื่อยพอแล้ว','วันละไม่ถึง','คำถามที่พบบ่อย'];
 test('landing: the hero says what the app does and opens LINE at once; the page reads no account data',async({page})=>{
  const api:string[]=[];
  page.on('request',r=>{const u=new URL(r.url());if(u.pathname.startsWith('/api/'))api.push(`${r.method()} ${u.pathname}`);});
  await page.route('**/api/auth',route=>route.fulfill({json:{session:null}}));
  await page.goto('/');
  const h1=page.getByRole('heading',{level:1});
- await expect(h1).toContainText('ตั้งแต่รับงาน จนถึงรับเงิน'); // the headline since 2026-10-29
- await expect(h1).toContainText('เลขากระรอก');
+ await expect(h1).toContainText('ผู้ช่วยจัดการงานของฟรีแลนซ์'); // the headline since 2026-12-22
+ await expect(h1).toContainText('ตั้งแต่รับงาน จนเงินเข้าบัญชี');
  // the start button adds เลขากระรอก in LINE (2026-12-08), in a new tab
  const start=page.locator('#top').getByRole('link',{name:/เพิ่มเพื่อนใน LINE/});
  await expect(start).toBeInViewport(); // no intro to sit through
@@ -1169,8 +1170,8 @@ test('landing without motion: every section, its pictures and the questions are 
  await page.route('**/api/auth',route=>route.fulfill({json:{session:null}}));
  await page.goto('/');
  for(const name of [...LANDING_HEADINGS,'ตั้งแต่วันนี้'])await expect(page.getByRole('heading',{name:new RegExp(name)})).toBeVisible();
- // the motions show where they end, each one described as a picture
- for(const name of [/ใบเสนอราคา ใบแจ้งหนี้ และใบเสร็จ/,/ลูกค้าเปิดลิงก์ พิมพ์ชื่อ เซ็นบนจอ/,/ปฏิทินเดือนตุลาคม/,/เก็บเข้าคลังเอกสาร/])await expect(page.getByRole('img',{name})).toBeVisible();
+ // each example described as a picture
+ for(const name of [/หน้าตารางงานแบบบอร์ดของแอปบนมือถือ/,/^หน้าตารางงานแบบบอร์ดบนคอม$/])await expect(page.getByRole('img',{name})).toBeVisible();
  await expect(page.getByText('เริ่มใช้งานฟรีได้ไหม?')).toBeVisible();
  expect(await page.locator('main img').count()).toBeGreaterThan(5);
  await expect(page.locator('#top').getByRole('link',{name:/เพิ่มเพื่อนใน LINE/})).toBeVisible();

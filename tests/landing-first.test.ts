@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { opensOnLanding, sessionOpen } from '../frontend/src/app/landingFirst';
 import { englishLoaded, loadEnglish, tr } from '../frontend/src/i18n/tr';
 import { setCurrentLanguage } from '../frontend/src/i18n/currentLanguage';
@@ -45,22 +45,51 @@ test('English is its own download: Thai until it arrives, English after', async 
   assert.equal(tr('ยกเลิก'), 'ยกเลิก');
 });
 
-test('the landing shows small copies of the official mascot pictures, never the 1024 px originals', () => {
-  const sources = ['frontend/src/features/marketing/v6/ChatStageLanding.tsx', 'frontend/src/features/marketing/v6/LineChatWindow.tsx', 'frontend/src/features/marketing/v6/lineParts.tsx', 'frontend/src/features/marketing/v5/CleanLanding.tsx'];
+test('the landing never downloads the 1024 px mascot pictures; LINE\'s own heads are small copies of the official ones', () => {
+  const v6 = 'frontend/src/features/marketing/v6', v7 = 'frontend/src/features/marketing/v7';
+  const sources = [...['ChatStageLanding', 'LineChatWindow', 'lineParts', 'FeatureExamples', 'PlanCards'].map(name => `${v6}/${name}.tsx`), 'frontend/src/features/marketing/v5/CleanLanding.tsx',
+    ...readdirSync(v7).filter(name => name.endsWith('.tsx')).map(name => `${v7}/${name}`)];
   const poses = new Set<string>();
   for (const file of sources) {
     const text = readFileSync(file, 'utf8');
     assert.doesNotMatch(text, /\/line\/mascot-v6-/, file);
-    for (const [, pose] of text.matchAll(/\/landing-v6\/mascot\/([a-z]+)\.webp/g)) poses.add(pose);
+    for (const [, pose] of text.matchAll(/\/landing-v6\/mascot\/([a-z]+)\.webp|<Head [^>]*pose="([a-z]+)"/g)) if (pose) poses.add(pose);
+    for (const [, pose] of text.matchAll(/<Head [^>]*pose="([a-z]+)"/g)) poses.add(pose);
   }
-  for (const file of ['frontend/src/features/marketing/v6/LineChatWindow.tsx', 'frontend/src/features/marketing/v6/FeatureExamples.tsx']) {
-    for (const [, pose] of readFileSync(file, 'utf8').matchAll(/<Head [^>]*pose="([a-z]+)"/g)) poses.add(pose);
-  }
-  assert.ok(poses.size >= 6);
   for (const pose of poses) {
     assert.ok(existsSync(`frontend/public/landing-v6/mascot/${pose}.webp`), pose);
     assert.ok(existsSync(`frontend/public/line/mascot-v6-${pose}.png`), `${pose}: copied from an official picture`);
   }
+});
+
+// Owner, 2026-12-22: "Don't draw a new squirrel. Go back to our original squirrel mascot, the one the app already uses ... use that same squirrel
+// everywhere on the landing page". The page's squirrel is the app's own Mascot, in four of its own poses, from one place, and every
+// picture of the app that the page names is there.
+test('the app\'s own squirrel on the whole landing, in four poses; the app\'s pictures all exist', () => {
+  const page = 'frontend/src/features/marketing';
+  const squirrel = readFileSync(`${page}/v7/SiteSquirrel.tsx`, 'utf8');
+  assert.deepEqual([...squirrel.matchAll(/^  (\w+): \{ mood/gm)].map(match => match[1]), ['wave', 'stand', 'check', 'baht']);
+  assert.match(squirrel, /from '\.\.\/\.\.\/\.\.\/components\/mascot\/Mascot'/);
+  assert.match(squirrel, /<Mascot \{\.\.\.POSES\[pose\]\} outfit="none" size=\{200\} \/>/);
+  assert.doesNotMatch(squirrel, /<svg|<path|gear=/, 'nothing of it is drawn for the landing');
+  // The one that moves (2026-12-22: "ให้กระรอกตัวเดิมขยับได้ด้วย") is the same Mascot in the same poses, with its own walk and jump.
+  const live = readFileSync(`${page}/v7/LiveSquirrel.tsx`, 'utf8');
+  assert.match(live, /from '\.\.\/\.\.\/\.\.\/components\/mascot\/Mascot'/);
+  assert.match(live, /import \{ POSES, type SquirrelPose \} from '\.\/SiteSquirrel'/);
+  assert.match(live, /<Mascot [^>]*outfit="none" size=\{200\}/);
+  assert.doesNotMatch(live, /<svg|<path|gear=/, 'nothing of it is drawn for the landing');
+  for (const file of ['v5/CleanLanding.tsx', 'v5/SignupCount.tsx', 'v6/PlanCards.tsx', 'v7/Hero.tsx', 'v7/Story.tsx', 'v7/BigBoard.tsx']) {
+    const text = readFileSync(`${page}/${file}`, 'utf8');
+    assert.match(text, /<(?:Site|Live)Squirrel\b/, file);
+    assert.doesNotMatch(text, /<Mascot\b|\/plans\/outfit-|landing-v6\/profile\.png/, `${file} shows the squirrel through SiteSquirrel or LiveSquirrel`);
+  }
+  const names = new Set<string>();
+  for (const file of ['v7/Hero.tsx', 'v7/Story.tsx', 'v7/views.ts', 'v6/FeatureExamples.tsx']) for (const [, name] of readFileSync(`${page}/${file}`, 'utf8').matchAll(/(?:<Shot name=|\bshot: |\bpc: |\bphone: )["']([a-z-]+)["']/g)) names.add(name);
+  assert.ok(names.size >= 9, [...names].join(' '));
+  for (const name of names) assert.ok(existsSync(`frontend/public/landing-v7/${name}.webp`), name);
+  // no picture left behind that nothing shows
+  const shown = ['v7/Hero.tsx', 'v7/Story.tsx', 'v7/views.ts', 'v7/Frames.tsx', 'v6/FeatureExamples.tsx', 'v6/LineChatWindow.tsx', 'v6/lineSamples.json'].map(file => readFileSync(`${page}/${file}`, 'utf8')).join('\n');
+  for (const file of readdirSync('frontend/public/landing-v7')) assert.ok(shown.includes(file.replace('.webp', '').replace(/^phone-(?=job-)/, '')), file);
 });
 
 test('the landing\'s first download leaves out the app, and the typefaces load beside the stylesheet', () => {

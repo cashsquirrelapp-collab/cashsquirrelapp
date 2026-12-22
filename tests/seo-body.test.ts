@@ -17,7 +17,7 @@ test('the home page arrives with its heading, the owner\'s description, what the
   assert.equal((html.match(/id="root"/g) || []).length, 1);
   assert.match(html, /<div id="root"><style>#ssr\{/);
   const words = text(html);
-  assert.ok(words.includes('ตั้งแต่รับงาน จนถึงรับเงิน ให้เลขากระรอกดูแล'));
+  assert.ok(words.includes('ผู้ช่วยจัดการงานของฟรีแลนซ์ ตั้งแต่รับงาน จนเงินเข้าบัญชี'));
   assert.ok(words.includes(SEO_PAGES['/'].description));
   // The page itself says Krarok only (owner, 2026-12-11); the old name stays only in the search data's alternateName.
   const page = text(html.slice(html.indexOf('<div id="root">')).replace(/<script[\s\S]*?<\/script>/g, ''));
@@ -27,10 +27,12 @@ test('the home page arrives with its heading, the owner\'s description, what the
 });
 
 test('what the home block says the app does is what the landing says', () => {
-  const landing = fs.readFileSync('frontend/src/features/marketing/v5/CleanLanding.tsx', 'utf8');
+  const landing = ['v5/CleanLanding.tsx', 'v7/Story.tsx', 'v7/BigBoard.tsx'].map(file => fs.readFileSync(`frontend/src/features/marketing/${file}`, 'utf8')).join('\n');
   // The questions were brought up to date on 2026-12-09 (three plans, LINE sign-up, every document's client link).
   for (const said of ['ใบกำกับภาษี', 'ไม่ต้องใช้บัตร', 'สมัครด้วย LINE, Google, Facebook หรืออีเมล', 'ฟรีแลนซ์ ครีเอเตอร์ ติวเตอร์ และคนที่รับงานจากหลายลูกค้า',
-    'ใช้เลขากระรอกใน LINE ได้', 'เลขาเตือนส่งงานและเงินเข้าทุกเช้า', 'ทุกฉบับมีลิงก์ให้ลูกค้าเปิดดูหรือเซ็นยืนยันได้ทันที', 'เห็นเงิน', 'ผูกกับงานอัตโนมัติ ค้นหาง่าย ดาวน์โหลดพร้อมใช้']) {
+    'ใช้เลขากระรอกใน LINE ได้', 'เลขาเตือนส่งงานและเงินเข้าทุกเช้า', 'ทุกฉบับมีลิงก์ให้ลูกค้าเปิดดูหรือเซ็นยืนยันได้ทันที',
+    // the day in the order of the work (owner, 2026-12-22: managing jobs first, money as the end of the same story)
+    'เลขาจดงานกับยอดเงิน แล้วตั้งเตือนเวลาส่งให้', 'เลือกดูได้ 4 แบบ ใช้ได้ทุกแพ็กเกจ', 'ขอ QR พร้อมยอดเงินได้ในแชต แล้วส่งต่อให้ลูกค้าสแกน', 'เลขาบันทึกยอดที่ได้รับจริง พร้อมภาษีที่ถูกหักไว้', 'ส่งรูปใบ 50 ทวิเข้าแชต เลขาเก็บไว้กับงานนั้นให้เอง']) {
     assert.ok(landing.includes(said), `the landing says: ${said}`);
   }
 });

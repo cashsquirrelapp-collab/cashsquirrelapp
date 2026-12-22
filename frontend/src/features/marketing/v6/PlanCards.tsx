@@ -7,6 +7,8 @@ import React from 'react';
 import { AlarmClock, BarChart3, ChevronRight, BellRing, Calculator, FileSpreadsheet, FileText, FolderOpen, Infinity as InfinityIcon, Layers, MessageCircle, NotebookPen, Palette, PenLine, Receipt, Send, Star } from 'lucide-react';
 import { PLAN_PITCH } from '../../../../../shared/planPitch';
 import { PLUS_CHECKOUT_OPEN, PRO_CHECKOUT_OPEN, formatBaht, planPriceDetails, type ProPeriod } from '../../../../../shared/proPricing';
+import { keep } from '../v7/keep';
+import { SiteSquirrel, type SquirrelPose } from '../v7/SiteSquirrel';
 import { tr } from '../../../i18n/tr';
 import { FEATURE_KEYS, FeaturePeek } from './FeatureExamples';
 
@@ -32,6 +34,9 @@ const lines = (tier: Tier) => {
   return [...(pitch.from ? [tr(pitch.from)] : []), ...pitch.lines.map(line => tr(line.text, ...line.args)), ...EXTRA[tier].map(line => tr(line))];
 };
 const isExtra = (tier: Tier, index: number) => index >= lines(tier).length - EXTRA[tier].length;
+
+/** One squirrel on the whole landing, a pose per plan (owner, 2026-12-22); the app's plans page keeps its outfits. */
+const POSE: Record<'free' | 'plus' | 'pro', SquirrelPose> = { free: 'wave', plus: 'check', pro: 'baht' };
 
 export function PlanCards({ loginHref, lineHref }: { loginHref: string; lineHref: string }) {
   const [period, setPeriod] = React.useState<ProPeriod>('month');
@@ -67,7 +72,7 @@ export function PlanCards({ loginHref, lineHref }: { loginHref: string; lineHref
             <article key={tier} className={`pc6-card is-${tier}`} data-tier={tier}>
               <div className="pc6-hero">
                 <span className="pc6-glow" aria-hidden="true" />
-                <img className="pc6-char" src={`/plans/outfit-${tier}-v1.png`} alt="" aria-hidden="true" width={520} height={515} decoding="async" loading="lazy" />
+                <SiteSquirrel pose={POSE[tier]} className="pc6-char" />
                 <span className="pc6-badge">{tr(BADGE[tier])}</span>
                 <h3 className="pc6-name">{tier === 'free' ? 'Free' : tier === 'plus' ? 'Plus' : 'Pro'}</h3>
                 <p className="pc6-for">{tr(PLAN_PITCH[tier].lead)}</p>
@@ -79,7 +84,7 @@ export function PlanCards({ loginHref, lineHref }: { loginHref: string; lineHref
                   const ItemIcon = ICONS[tier][index] ?? FileText;
                   const isFrom = index === 0 && tier !== 'free';
                   const example = isFrom ? -1 : tier === 'free' ? index : index - 1;
-                  const inner = <><span className="pc6-icon" aria-hidden="true"><ItemIcon size={16} strokeWidth={2.2} /></span><span className="pc6-text">{line}{isExtra(tier, index) ? <span className="pc6-new">{tr('ใหม่')}</span> : null}</span></>;
+                  const inner = <><span className="pc6-icon" aria-hidden="true"><ItemIcon size={16} strokeWidth={2.2} /></span><span className="pc6-text">{keep(line)}{isExtra(tier, index) ? <span className="pc6-new">{tr('ใหม่')}</span> : null}</span></>;
                   return (
                     <li key={line} className={isFrom ? 'is-lead' : undefined}>
                       {example < 0 || !FEATURE_KEYS[tier][example] ? inner : (

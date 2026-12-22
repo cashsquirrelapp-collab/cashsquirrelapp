@@ -2,10 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { FULL_LAUNCH_AT } from '../../frontend/src/features/marketing/v5/launch';
 import { textOverlapIssues } from './textOverlap';
 
-// The landing's hero after the owner's review of 2026-10-29 night: the headline "ตั้งแต่รับงาน จนถึงรับเงิน / ให้เลขากระรอกดูแล"
-// (two lines on phones too), no line of copy under it (typing or speaking to เลขา is Pro only), เริ่มใช้ฟรี, and a
-// countdown to the full launch on 1 December 2569 that goes on the day. LINE, Gmail, the document and the squirrel float
-// with no glass around them; the menu's links have no pill; phones have no help button in the bar.
+// The landing's first screen (owner, 2026-12-22): managing jobs first, on a phone. The headline says what Krarok is for, one line says
+// where it lives (LINE on the phone), then the start button. The picture is ตารางงาน's board on a phone on every screen, the app's own
+// squirrel large beside it, and two cards about the same job, never over the board, the words or the button; no floating logos.
 
 async function open(page: Page, size: { width: number; height: number }, at = FULL_LAUNCH_AT - 90061000) {
   await page.clock.setFixedTime(at);
@@ -15,29 +14,29 @@ async function open(page: Page, size: { width: number; height: number }, at = FU
   await page.goto('/');
 }
 
-test('the hero: the new headline, no copy line under it, and the launch countdown', async ({ page }) => {
+const HERO = 'ผู้ช่วยจัดการงานของฟรีแลนซ์ ตั้งแต่รับงาน จนเงินเข้าบัญชี';
+
+test('the hero: managing jobs in the headline, LINE on the phone under it, and the launch countdown', async ({ page }) => {
   await open(page, { width: 1440, height: 900 });
   const hero = page.locator('.cl-hero');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('ตั้งแต่รับงาน จนถึงรับเงิน ให้เลขากระรอกดูแล');
-  await expect(hero.locator('p')).toHaveText(['พร้อมให้ใช้งานเต็มรูปแบบ 1 ธันวาคม 2569']); // the only line of copy is the countdown's
+  await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName(HERO);
+  await expect(hero.locator('p')).toHaveText(['ใช้ใน LINE บนมือถือได้เลย ไม่ต้องโหลดแอปเพิ่ม', 'พร้อมให้ใช้งานเต็มรูปแบบ 1 ธันวาคม 2569']);
   await expect(hero.getByText('แค่พิมพ์หรือพูดภาษาปกติ')).toHaveCount(0);
   const timer = hero.getByRole('timer');
   await expect(timer).toHaveAttribute('data-seconds-left', '90061');
   await expect(timer).toHaveAccessibleName('เวลาที่เหลือ 1 วัน 1 ชั่วโมง 1 นาที 1 วินาที');
   await expect(timer.locator(':scope > span b')).toHaveText(['01', '01', '01', '01']);
-  // เลขากระรอก stands at the end of its line, waving, beside the words and never over them
+  // ตารางงาน's board on a phone, the squirrel large on its left, both standing on one line
   await page.evaluate(() => document.fonts.ready); // measured in the page's own type, not a fallback
-  const perch = await page.locator('.cl-perch').boundingBox();
-  const words = await page.locator('#cl-h1 .cl-w').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON() as DOMRect));
-  expect(perch && perch.width > 40).toBe(true);
-  expect(words.every(word => perch!.x >= word.right - 1 || perch!.x + perch!.width <= word.left || perch!.y >= word.bottom || perch!.y + perch!.height <= word.top)).toBe(true);
-  // เลขากระรอก keeps running its colours (stopped only with reduced motion, as here)
-  await expect(hero.locator('.cl-grad.is-flow')).toHaveText('เลขากระรอก');
-  // LINE, Gmail and the document float with no glass around them; no second squirrel among the cards (it is in the headline)
-  for (const n of [1, 4, 5]) await expect(page.locator(`.cl-tile.is-${n} .cl-tile-card`)).not.toHaveClass(/cl-glass/);
-  await expect(page.locator('.cl-tile.is-6')).toHaveCount(0);
-  await expect(page.locator('.cl-tiles svg')).toHaveCount(await page.locator('.cl-tiles .cl-tile svg').count());
-  await expect(page.locator('.cl-hero .cl-perch')).toHaveCount(1);
+  await expect(page.locator('.v7-hero').getByRole('img', { name: /หน้าตารางงานแบบบอร์ดของแอปบนมือถือ/ })).toBeVisible();
+  await expect(page.locator('.v7-hero .v7-window')).toHaveCount(0); // the computer comes later
+  const squirrel = (await page.locator('.v7-hero-sq').boundingBox())!, phone = (await page.locator('.v7-hero-phone').boundingBox())!;
+  expect(squirrel.width).toBeGreaterThanOrEqual(280);
+  expect(squirrel.x + squirrel.width).toBeLessThanOrEqual(phone.x + 10);
+  expect(Math.abs(squirrel.y + squirrel.height - phone.y - phone.height)).toBeLessThan(40);
+  await expect(page.locator('.v7-hero .v7-card')).toHaveCount(2);
+  await expect(page.locator('.cl-tile, .cl-perch')).toHaveCount(0);
+  await expect(page.locator('.v7-hero .v7-with')).toHaveCount(0); // what it works with has its own row, further down
   await expect(page.locator('.cl-links')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   expect(await textOverlapIssues(page)).toEqual([]);
   // on the day it goes
@@ -46,40 +45,40 @@ test('the hero: the new headline, no copy line under it, and the launch countdow
   await expect(hero.getByText('พร้อมให้ใช้งานเต็มรูปแบบ 1 ธันวาคม 2569')).toHaveCount(0);
 });
 
-// Owner, 2026-12-01 (design A): once the countdown had gone the first screen looked empty. The phone now stands right
-// under the words, and the cards gather round it, clear of the words, the phone and each other, as they move.
-for (const { width, height } of [{ width: 1200, height: 700 }, { width: 1280, height: 640 }, { width: 1440, height: 800 }, { width: 1920, height: 1080 }, { width: 1024, height: 768 }, { width: 1024, height: 1366 }]) {
-  test(`after the launch, ${width}×${height}: the phone right under the words, nothing covering anything`, async ({ page }) => {
+// Nothing covers anything on the first screen, and the phone is whole on it on computers.
+for (const { width, height } of [{ width: 1100, height: 700 }, { width: 1200, height: 700 }, { width: 1280, height: 640 }, { width: 1440, height: 800 }, { width: 1920, height: 1080 }, { width: 1024, height: 768 }, { width: 820, height: 1180 }, { width: 390, height: 844 }, { width: 320, height: 568 }]) {
+  test(`${width}×${height}: the cards clear of the words, the button, the squirrel and the phone`, async ({ page }) => {
     await page.route('**/api/auth*', route => route.fulfill({ json: { session: null } }));
-    await page.route('**/api/public-stats', route => route.fulfill({ json: { signups: 68, countedAt: new Date(FULL_LAUNCH_AT).toISOString() } }));
+    await page.route('**/api/public-stats', route => route.fulfill({ json: { signups: 1068, countedAt: new Date(FULL_LAUNCH_AT).toISOString() } }));
     await page.clock.install({ time: FULL_LAUNCH_AT + 3_600_000 });
     await page.setViewportSize({ width, height });
     await page.goto('/');
     await page.locator('.cl-cta').waitFor();
-    await page.clock.runFor(6000); // the arrival is over; the cards bob and the button may wiggle
+    await page.clock.runFor(3000);
+    await page.evaluate(() => document.fonts.ready);
     const look = await page.evaluate(() => {
       const boxes = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].map(node => ({ name: node.className, box: node.getBoundingClientRect() })).filter(item => item.box.width > 0);
-      const cards = boxes('.cl-tile');
-      const others = [...boxes('.cl-hero .cl-w'), ...boxes('.cl-perch'), ...boxes('.cl-signups'), ...boxes('.cl-device-frame'), ...boxes('.cl-bar-in'), ...cards];
+      const cards = boxes('.v7-hero .v7-card');
+      const others = [...boxes('#cl-h1 .gl-nw'), ...boxes('.v7-hero-line'), ...boxes('.v7-hero .cl-btn'), ...boxes('.cl-signups'), ...boxes('.v7-hero-phone'), ...boxes('.v7-hero-sq'), ...boxes('.cl-bar-in'), ...cards];
       const covered: string[] = [];
-      for (const card of cards) for (const other of others) if (card !== other && card.box.left < other.box.right && other.box.left < card.box.right && card.box.top < other.box.bottom && other.box.top < card.box.bottom) covered.push(`${card.name} / ${other.name}`);
-      const hero = boxes('.cl-hero')[0].box, device = boxes('.cl-device-frame')[0].box;
-      const last = Math.max(hero.bottom, ...cards.filter(() => getComputedStyle(document.querySelector('.cl-tiles')!).position !== 'absolute').map(card => card.box.bottom));
-      return { covered, gap: device.top - last, side: document.documentElement.scrollWidth - innerWidth };
+      for (const card of cards) for (const other of others) if (card !== other && card.box.left < other.box.right - 1 && other.box.left < card.box.right - 1 && card.box.top < other.box.bottom - 1 && other.box.top < card.box.bottom - 1) covered.push(`${card.name} over ${other.name}`);
+      const phone = boxes('.v7-hero-phone')[0].box;
+      return { covered, cards: cards.length, inside: [...cards.map(card => card.box), phone].every(box => box.left >= 0 && box.right <= innerWidth), side: document.documentElement.scrollWidth - innerWidth, phoneBottom: phone.bottom };
     });
-    expect(look.covered).toEqual([]);
-    expect(look.gap).toBeGreaterThan(10);
-    expect(look.gap).toBeLessThan(80);
-    expect(look.side).toBe(0);
+    expect(look).toEqual({ covered: [], cards: 2, inside: true, side: 0, phoneBottom: expect.any(Number) });
+    if (width >= 1000) expect(look.phoneBottom).toBeLessThanOrEqual(height); // the whole phone on the first screen
+    expect(await textOverlapIssues(page)).toEqual([]);
   });
 }
 
 for (const width of [320, 360, 390, 430]) {
-  test(`${width}px phone: the headline on two lines, the countdown inside the screen, no help button in the bar`, async ({ page }) => {
+  test(`${width}px phone: the headline whole, the countdown inside the screen, no help button in the bar`, async ({ page }) => {
     await open(page, { width, height: 844 });
     const h1 = page.getByRole('heading', { level: 1 });
     const lines = await h1.evaluate(node => Math.round(node.getBoundingClientRect().height / parseFloat(getComputedStyle(node).lineHeight)));
-    expect(lines).toBe(2);
+    expect(lines).toBeLessThanOrEqual(4);
+    const parts = await h1.locator('.gl-nw').evaluateAll(nodes => nodes.map(node => { const box = node.getBoundingClientRect(); return { rects: node.getClientRects().length, left: box.left, right: box.right }; }));
+    expect(parts.every(part => part.rects === 1 && part.left >= 0 && part.right <= width)).toBe(true);
     const ticks = await page.locator('.cl-hero [role="timer"] > span').evaluateAll(nodes => nodes.map(node => {
       const box = node.getBoundingClientRect();
       return { left: box.left, right: box.right, top: box.top, fits: node.scrollWidth <= node.clientWidth };
@@ -87,20 +86,17 @@ for (const width of [320, 360, 390, 430]) {
     expect(ticks).toHaveLength(4);
     expect(ticks.every(tick => tick.left >= 0 && tick.right <= width && tick.fits && Math.abs(tick.top - ticks[0].top) < 1)).toBe(true);
     await expect(page.locator('.cl-bar').getByRole('link', { name: 'ช่วยเหลือ' })).toBeHidden();
-    // design E (owner, 2026-12-01): LINE, Gmail, 08:00 and +฿5,000 hold on to the phone's edges, inside the screen
-    for (const n of [1, 2, 3, 5]) {
-      const tile = (await page.locator(`.cl-tile.is-${n}`).boundingBox())!;
-      expect(tile.x >= 0 && tile.x + tile.width <= width).toBe(true);
+    // the squirrel on the phone's top edge, the two cards beside it
+    const phone = (await page.locator('.v7-hero-phone').boundingBox())!, squirrel = (await page.locator('.v7-hero-sq').boundingBox())!;
+    for (const card of await page.locator('.v7-hero .v7-card').all()) {
+      const box = (await card.boundingBox())!;
+      expect(box.x >= 0 && box.x + box.width <= width && box.y + box.height <= phone.y + 1).toBe(true);
     }
-    await expect(page.locator('.cl-tile.is-4')).toBeHidden();
-    const device = (await page.locator('.cl-device-frame').boundingBox())!;
-    expect(device.x >= 0 && device.x + device.width <= width).toBe(true);
-    expect(device.y).toBeGreaterThan((await page.locator('.cl-hero').boundingBox())!.y + (await page.locator('.cl-hero').boundingBox())!.height);
-    expect(device.y + device.height).toBeLessThan((await page.locator('.cl-side.is-left').boundingBox())!.y);
+    expect(phone.x >= 0 && phone.x + phone.width <= width).toBe(true);
+    expect(squirrel.width).toBeGreaterThan(80);
+    expect(squirrel.x >= 0 && squirrel.x + squirrel.width <= width).toBe(true);
     // one start button on the first screen
     await expect(page.locator('.cl-bar-cta')).toHaveAttribute('inert', '');
-    const perch = await page.locator('.cl-perch').boundingBox();
-    expect(perch && perch.x + perch.width <= width).toBe(true); // the waving squirrel stays inside the screen
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(await textOverlapIssues(page)).toEqual([]);
   });
@@ -111,6 +107,7 @@ test('the problems: เคยเป็นแบบนี้ไหม? and the ow
   const problem = page.locator('.cl-problem');
   await expect(problem.getByText('เคยเป็นแบบนี้ไหม?')).toBeVisible();
   await expect(problem.getByRole('heading', { level: 2 })).toHaveAccessibleName('แค่รับงานก็เหนื่อยพอแล้ว…');
+  await expect(problem).toContainText('เรื่องที่เหลือ ให้เลขากระรอกจัดการ');
   const notes = problem.locator('.cl-note');
   await expect(notes).toHaveText([
     /โอ๊ย จ่ายอะไรไปบ้างเนี่ย\s*ไม่ได้จดอีกแล้ว/,
@@ -120,31 +117,10 @@ test('the problems: เคยเป็นแบบนี้ไหม? and the ow
     /ทำงานมาตั้งเยอะ\s*ตกลงเหลือกำไรเท่าไรกันแน่/,
   ]);
   await problem.scrollIntoViewIfNeeded();
-  const lines = await problem.locator('.cl-note .gl-hand').evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().height / parseFloat(getComputedStyle(node).lineHeight))));
+  // plain upright type in dark ink (owner, 2026-12-22: no more slanted hand)
+  await expect(notes.first()).toHaveCSS('font-style', 'normal');
+  expect(await notes.first().evaluate(node => getComputedStyle(node).fontFamily)).not.toMatch(/Sriracha/);
+  const lines = await problem.locator('.cl-note .cl-note-text').evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().height / parseFloat(getComputedStyle(node).lineHeight))));
   expect(lines).toEqual([2, 2, 2, 2, 2]);
   expect(await textOverlapIssues(page)).toEqual([]);
-});
-
-// The chat, reminder and spending pages and the rust band of nine cards went on 2026-12-08 (owner: say each thing once): the
-// LINE chat stage (รับงาน เตือน ออก จด ตาม รับเงิน) shows them, with every feature by topic further down (landing-stage.spec.ts).
-test('the features: the chat stage first, the documents as the app\'s own A4 sheets, each page with its plan; nothing sent anywhere', async ({ page }) => {
-  const api: string[] = [];
-  page.on('request', request => { const url = new URL(request.url()); if (url.pathname.startsWith('/api/')) api.push(`${request.method()} ${url.pathname}`); });
-  await open(page, { width: 1440, height: 900 });
-  await expect(page.getByRole('heading', { name: 'ครบจบในแอปเดียว' })).toBeVisible();
-  await expect(page.locator('#cl-features .cs6v-panel .cs6-chat')).toHaveCount(1);
-  await expect(page.locator('.cl-feat.is-chat, .cl-feat.is-remind, .cl-feat.is-expense, .cap, .cl-jobs')).toHaveCount(0);
-  // no legend line under the heading (taken out, owner 2026-10-30); each feature carries its own label
-  await expect(page.locator('#cl-features')).not.toContainText('คือฟีเจอร์ในแพ็กเกจ Pro');
-  await expect(page.locator('.cl-feat.is-docs .cl-tier')).toHaveText('ฟรี 10 ใบต่อเดือน · Plus และ Pro ไม่จำกัด');
-  await expect(page.locator('.cl-feat.is-sign .cl-tier')).toHaveText('ใช้ได้ทุกแพ็กเกจ');
-  await expect(page.locator('.cl-feat.is-calendar .cl-tier')).toHaveText('ใช้ฟรี');
-  // the documents are the app's own A4 sheets, not pictures
-  const docs = page.locator('.cl-feat.is-docs');
-  await docs.scrollIntoViewIfNeeded();
-  await expect(docs.locator('.da4-page')).toHaveCount(3);
-  await expect(docs).toContainText('QT-2569-001');
-  await expect(docs.locator('.gl-doc > img')).toHaveCount(0);
-  // the page reads only who is signed in, the signup total and the owner's banners for the website
-  expect(api.filter(call => call !== 'GET /api/auth' && call !== 'GET /api/public-stats' && call !== 'GET /api/popup-banners')).toEqual([]);
 });

@@ -5,22 +5,14 @@ import { gsap } from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { CustomEase } from 'gsap/CustomEase';
 import { CustomWiggle } from 'gsap/CustomWiggle';
-import { ExpoScaleEase, SlowMo } from 'gsap/EasePack';
-import { Observer } from 'gsap/Observer';
-import { PhysicsPropsPlugin } from 'gsap/PhysicsPropsPlugin';
 import { ScrollToPlugin } from 'gsap/ScrollToPlugin';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ScrambleTextPlugin } from 'gsap/ScrambleTextPlugin';
 import { DrawSVGPlugin } from 'gsap/DrawSVGPlugin';
 import { MotionPathPlugin } from 'gsap/MotionPathPlugin';
-import { Physics2DPlugin } from 'gsap/Physics2DPlugin';
-import { Draggable } from 'gsap/Draggable';
-import { Bell, BookOpen, FileCheck2, FolderArchive, Bug, Check, CircleHelp, Coins, Facebook, FileText, Instagram, Mail, Music2, NotebookPen, Plus, ReceiptText, Smartphone, Wallet } from 'lucide-react';
+import { BookOpen, Bug, CircleHelp, Coins, Facebook, FileText, Instagram, Mail, Music2, NotebookPen, Plus, Wallet } from 'lucide-react';
 import { BrandLockup } from '../../../components/brand/BrandLogo';
-import { Mascot } from '../../../components/mascot/Mascot';
 import { LineLogo } from '../../../components/ui/LineLogo';
-import { GmailLogo } from '../../../components/ui/GmailLogo';
-import { PRO_REGULAR_MONTHLY, formatBaht, proPriceParts } from '../../../../../shared/proPricing';
+import { formatBaht, proPriceParts } from '../../../../../shared/proPricing';
 import { PLAN_LIMITS, spaceLabel } from '../../../../../shared/plans';
 import { monthPromoCountdown, useMonthPromoRunning } from '../../billing/promoNotice';
 import { currentLanguage } from '../../../i18n/currentLanguage';
@@ -30,34 +22,36 @@ import { HelpForm } from './HelpForm';
 import { BRAND_LINKS, OPERATOR } from './brandLinks';
 import { FULL_LAUNCH_AT } from './launch';
 import { SignupCount } from './SignupCount';
-import { CalendarViews } from './MoneyDemos';
-import { VaultStory } from './VaultStory';
 import { FounderTeaser } from './FounderStory';
 import { useLightOnly } from './lightOnly';
 import { SafeData } from './TryLines';
 // TryLines (pick your job) and Capabilities (the rust band) were taken off on 2026-12-08: the chat stage says the same.
-import { ChatStage, Plans } from '../v6/ChatStageLanding';
+import { Plans } from '../v6/ChatStageLanding';
 import { FeatureShowcase } from '../v6/FeatureShowcase';
+import { BigBoard } from '../v7/BigBoard';
+import { HeroPhone } from '../v7/Hero';
+import { keep } from '../v7/keep';
+import { LiveSquirrel } from '../v7/LiveSquirrel';
+import { Story } from '../v7/Story';
 
-// The live chat and the A4 documents load only when their sections come near (they bring the app's chat and document code).
-const DocsLive = React.lazy(() => import('./DocsLive').then(module => ({ default: module.DocsLive })));
-// The client's sign-off link playing (v6/DocExamples.tsx, the app's own sign page and quotation drawing).
-const SignExample = React.lazy(() => import('../v6/DocExamples').then(module => ({ default: module.SignExample })));
 import type { PublicFeedbackKind } from '../../../../../shared/feedbackPublic';
 import './clean.css';
+import '../v7/v7.css';
 
 // The landing page, round 5 (owner, 2026-10-29): clean and white, modern and Gen Z, liquid glass cards and a finance
 // feel, after a premium-site reference the owner sent, moved by GSAP ("เอา Gsap ไปศึกษาละทำออกมา"). Round 5b, the
 // owner's review the same evening: no soft orange glows anywhere ("ถ้าจะส้มก็ส้มไปเลย ... ให้มันหน้ามันขาวไปเลย"), the top
 // bar a rounded liquid glass capsule, no comparison with hiring a real secretary (accountants will use Krarok too), the
 // chat with เลขา as the real screen, big, on a page of its own, the morning reminder on another, and a hero of the
-// headline and เริ่มใช้ฟรี alone, the button magnetic like GSAP's demo. On computers the top is one pinned scroll scene:
-// the words lift away, the floating cards fly into the phone and the phone rises to the middle. Phones and reduced motion
-// get the same page laid out in order. Nothing that moves ever passes over text. Only features every account has today
-// (the vault and 50 ทวิ since 2026-10-31). The previous landing stays in ../v4.
+// headline and เริ่มใช้ฟรี alone, the button magnetic like GSAP's demo. Only features every account has today (the vault and
+// 50 ทวิ since 2026-10-31). The previous landing stays in ../v4.
+//
+// Round 7 (owner, 2026-12-22): the page sells job management first and reads as one story. ตารางงาน on a phone at the top, one day of
+// a freelancer from the client's message to the tax paper (v7/Story.tsx), the computer once after it as the big board (v7/BigBoard.tsx),
+// then every feature by topic, the problems, the price and the questions. Money is the end of the story, never a pitch of its own. The
+// app's own squirrel everywhere, never redrawn (v7/SiteSquirrel.tsx). Scenes come in with the scroll (v7/motion.ts).
 
-gsap.registerPlugin(useGSAP, ScrollTrigger, ScrambleTextPlugin, DrawSVGPlugin, MotionPathPlugin, Physics2DPlugin, PhysicsPropsPlugin, Draggable, Observer,
-  ScrollToPlugin, CustomEase, CustomWiggle, ExpoScaleEase, SlowMo);
+gsap.registerPlugin(useGSAP, ScrollTrigger, DrawSVGPlugin, MotionPathPlugin, ScrollToPlugin, CustomEase, CustomWiggle);
 // Krarok's own ease for everything that rises into place: quick to leave, long and soft to land.
 CustomEase.create('krarok', '0.16, 1, 0.3, 1');
 // GSDevTools and MotionPathHelper are tools for building animations; GSAP advises against shipping them, so they are not here.
@@ -65,8 +59,6 @@ CustomEase.create('krarok', '0.16, 1, 0.3, 1');
 /** กระรอก's LINE account (the same link as Settings › LINE). */
 const LINE_ADD = 'https://line.me/R/ti/p/@859mlugf';
 const LOGIN = '/login';
-/** Where the top is one pinned scene. The stylesheet uses the same query (clean.css, "pinned scene"). */
-const SCENE = '(min-width: 960px) and (min-height: 600px) and (prefers-reduced-motion: no-preference)';
 const MOTION = '(prefers-reduced-motion: no-preference)';
 const FINE_POINTER = '(hover: hover) and (pointer: fine)';
 
@@ -95,55 +87,11 @@ const FAQ: { q: string; a: string; args?: (string | number)[]; named?: true }[] 
   { q: T('ยกเลิก Plus หรือ Pro ได้ไหม?'), a: T('ได้ทุกเมื่อ ปิดการต่ออายุได้ที่หน้าแพ็กเกจ และใช้งานต่อได้จนถึงสิ้นรอบที่ชำระแล้ว') },
 ];
 
-/** Example events for the money ticker: what a week in the app looks like. */
-
 /** Thai lines that must break where they were written; each piece stays whole. */
 const lines = (text: string) => text.split('\n').map((line, at) => <React.Fragment key={at}>{at > 0 && <br />}<span className="gl-nw">{line}</span></React.Fragment>);
 
-/**
- * Words for the reveal. Thai has no spaces, so the words come from the browser's own word segmenter. React draws the
- * pieces itself (SplitText would rewrite markup React owns); each word sits in a one-line mask it rises out of, and
- * breaks only fall between words, as in Thai. A heading split this way carries its whole text as its name
- * (aria-label) and hides the pieces, as SplitText does, so it is read as one sentence.
- */
-function splitWords(text: string): string[] {
-  const Segmenter = (Intl as unknown as { Segmenter?: new (lang: string, options: { granularity: 'word' }) => { segment(text: string): Iterable<{ segment: string }> } }).Segmenter;
-  if (!Segmenter) return [text];
-  return Array.from(new Segmenter(currentLanguage === 'en' ? 'en' : 'th', { granularity: 'word' }).segment(text), part => part.segment);
-}
-function Words({ text }: { text: string }) {
-  return <>{splitWords(text).map((part, at) => <React.Fragment key={at}>{/^\s+$/.test(part) ? part : <span className="cl-wm"><span className="cl-w">{part}</span></span>}</React.Fragment>)}</>;
-}
-/** A gradient phrase rises as one word (its colour runs across the whole phrase). */
-const MaskedGrad = ({ text, className = '' }: { text: string; className?: string }) => <span className="cl-wm"><span className={`cl-w cl-grad ${className}`}>{text}</span></span>;
-/** A feature heading: the key word in CI colour, then the rest, each line kept whole; split for the reveal. */
-function FeatureTitle({ id, word, rest }: { id: string; word: string; rest: string }) {
-  const parts = rest.split('\n');
-  // English words are spaced: the space after the coloured word goes outside its mask (a trailing space inside an
-  // inline block is dropped, which made "Talkto"), and the spoken name has a space where the lines break.
-  const coloured = word.trimEnd();
-  const gap = coloured !== word ? ' ' : '';
-  return (
-    <h2 id={id} data-words aria-label={`${coloured}${gap}${parts.join(currentLanguage === 'en' ? ' ' : '')}`}>
-      <span aria-hidden="true">{parts.map((line, at) => (
-        <React.Fragment key={at}>{at > 0 && <br />}<span className="gl-nw">{at === 0 && <><MaskedGrad text={coloured} />{gap}</>}<Words text={line} /></span></React.Fragment>
-      ))}</span>
-    </h2>
-  );
-}
-
 /** Text that rolls up to a copy of itself on hover (the copy is hidden from screen readers). */
 const Roll = ({ text }: { text: string }) => <span className="cl-roll"><span>{text}</span><span aria-hidden="true">{text}</span></span>;
-
-function useSriracha() {
-  React.useEffect(() => {
-    if (document.getElementById('gl-hand-font')) return;
-    const link = document.createElement('link');
-    link.id = 'gl-hand-font'; link.rel = 'stylesheet';
-    link.href = 'https://fonts.googleapis.com/css2?family=Sriracha&display=swap';
-    document.head.appendChild(link);
-  }, []);
-}
 
 function usePromoSeconds(running: boolean) {
   const [seconds, setSeconds] = React.useState(() => monthPromoCountdown().totalSeconds);
@@ -209,27 +157,6 @@ function LaunchCountdown() {
   );
 }
 
-/** A floating glass card in the hero. Three layers: place (scroll), float (idle bob), card (entrance). A bare tile is
- *  just its icon, as large as a card, with no glass around it (owner, 2026-10-29: LINE, Gmail and the document). */
-function Tile({ n, text, bare, tone = '', children }: { n: number; text?: boolean; bare?: boolean; tone?: string; children: React.ReactNode }) {
-  return <span className={`cl-tile is-${n}${text ? ' has-text' : ''}${bare ? ' is-bare' : ''}`}><span className="cl-tile-float"><span className={`cl-tile-card${bare ? '' : ' cl-glass'} ${tone}`}>{bare ? <span className="cl-tile-bare">{children}</span> : children}</span></span></span>;
-}
-
-/** Which plan a feature is in (owner, 2026-10-29: "ฟีเจอร์โปร ฝากบอกด้วย"): KRAROK PRO, or what Free gives. */
-function Tier({ pro, children }: { pro?: boolean; children?: React.ReactNode }) {
-  return pro
-    ? <span className="cl-tier is-pro"><img src="/kv/symbol.svg" alt="" />KRAROK PRO</span>
-    : <span className="cl-tier">{children}</span>;
-}
-
-function Sparkline() {
-  return (
-    <svg className="cl-spark" viewBox="0 0 120 36" aria-hidden="true">
-      <path className="cl-spark-line" d="M2 30 L18 26 L34 28 L50 18 L66 21 L82 12 L98 14 L118 4" fill="none" stroke="#18A66A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 /** The one action: a CI pill inside a larger magnetic zone (GSAP's magnetic-button demo): the button follows the pointer,
  *  its label a little further, and springs back when the pointer leaves; now and then it wiggles for attention. */
 function StartButton({ light = false }: { light?: boolean }) {
@@ -245,25 +172,18 @@ function StartButton({ light = false }: { light?: boolean }) {
 }
 
 /** The bar's start button (owner, 2026-10-30; phones too since 2026-12-01): not while another start button is on screen.
- *  So it is not there on the first screen (the big one is), slides in once the page moves on to the phone (the hero's words
- *  lift away in the pinned scene, so the big button's fade counts, not only where it sits), and steps aside again wherever
- *  the page shows its own start button (under the price, the closing card). */
+ *  So it is not there on the first screen (the big one is), slides in once the page moves on, and steps aside again wherever
+ *  the page shows its own start button (the closing card). */
 function useBarStart(root: React.RefObject<HTMLDivElement | null>) {
   React.useEffect(() => {
     const page = root.current;
     const bar = page?.querySelector<HTMLElement>('.cl-bar'), slot = page?.querySelector<HTMLElement>('.cl-bar-cta');
     if (!page || !bar || !slot) return;
-    let frame = 0, settle = 0, shown: boolean | null = null;
+    let frame = 0, shown: boolean | null = null;
     const onScreen = (button: HTMLElement) => {
       const box = button.getBoundingClientRect();
       if (!box.height) return false;
-      const room = Math.min(box.bottom, window.innerHeight) - Math.max(box.top, bar.getBoundingClientRect().bottom);
-      if (room < box.height / 2) return false;
-      // the hero's words fade away as the scene moves on; the button goes with them
-      const hero = button.closest('.cl-hero');
-      if (!hero) return true;
-      const look = getComputedStyle(hero);
-      return look.visibility !== 'hidden' && parseFloat(look.opacity) > 0.5;
+      return Math.min(box.bottom, window.innerHeight) - Math.max(box.top, bar.getBoundingClientRect().bottom) >= box.height / 2;
     };
     const update = () => {
       frame = 0;
@@ -275,71 +195,16 @@ function useBarStart(root: React.RefObject<HTMLDivElement | null>) {
       bar.classList.toggle('has-start', show);
       slot.inert = !show;
     };
-    const ask = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-      // the scene follows the scroll a moment behind (scrub), so look once more after it settles
-      window.clearTimeout(settle); settle = window.setTimeout(update, 900);
-    };
+    const ask = () => { if (!frame) frame = requestAnimationFrame(update); };
     update();
     window.addEventListener('scroll', ask, { passive: true });
     window.addEventListener('resize', ask);
     return () => {
-      cancelAnimationFrame(frame); window.clearTimeout(settle);
+      cancelAnimationFrame(frame);
       window.removeEventListener('scroll', ask); window.removeEventListener('resize', ask);
     };
   }, [root]);
 }
-
-/** True while the element is within `margin` of the screen (once = stays true after the first time). */
-function useNear(ref: React.RefObject<HTMLElement | null>, margin: string, once = false) {
-  const [near, setNear] = React.useState(false);
-  React.useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === 'undefined') { setNear(true); return; }
-    const observer = new IntersectionObserver(([entry]) => {
-      setNear(entry.isIntersecting);
-      if (once && entry.isIntersecting) observer.disconnect();
-    }, { rootMargin: margin });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [ref, margin, once]);
-  return near;
-}
-
-/** The documents, drawn once they come near the screen (the A4 renderer loads then). */
-function LiveDocs() {
-  const box = React.useRef<HTMLDivElement>(null);
-  const near = useNear(box, '600px 0px', true);
-  return (
-    <div ref={box} className="cl-docs-live" role="img" aria-label={tr('ตัวอย่าง: ใบเสนอราคา ใบแจ้งหนี้ และใบเสร็จ ออกต่อกันจากงานเดียว')}>
-      {near ? <React.Suspense fallback={<div className="gl-demo gl-docs" />}><DocsLive /></React.Suspense> : <div className="gl-demo gl-docs" />}
-    </div>
-  );
-}
-
-/** The sign-off link playing: its drawing loads as it comes near, and it starts once it is on screen, so the visitor sees
- * it from the first step (typing the name). */
-function LiveSign() {
-  const box = React.useRef<HTMLDivElement>(null);
-  const near = useNear(box, '600px 0px', true);
-  const seen = useNear(box, '0px 0px -25% 0px', true);
-  React.useEffect(() => { if (near) void import('../v6/DocExamples'); }, [near]);
-  return (
-    <div ref={box} className="cl-sign-live" role="img" aria-label={tr('ตัวอย่าง: ลูกค้าเปิดลิงก์ พิมพ์ชื่อ เซ็นบนจอ แล้วกดยืนยันใบเสนอราคา')}>
-      {seen ? <React.Suspense fallback={<div className="cl-sign-wait" />}><SignExample /></React.Suspense> : <div className="cl-sign-wait" />}
-    </div>
-  );
-}
-
-/** An element's place inside an ancestor, ignoring transforms (so it can be measured mid-animation). */
-function offsetIn(el: HTMLElement, root: HTMLElement) {
-  let x = 0, y = 0;
-  for (let node: HTMLElement | null = el; node && node !== root; node = node.offsetParent as HTMLElement | null) { x += node.offsetLeft; y += node.offsetTop; }
-  return { x: x + el.offsetWidth / 2, y: y + el.offsetHeight / 2 };
-}
-
-/** The landing is light only. The app turns dark by itself in the evening (a class on <html>), which would turn the live
- *  chat screen dark too: it is kept off while the landing is shown, and put back when the landing goes. */
 
 /** In English, "Krarok Assistant" in the headline is set in a rounded type (Nunito), as เลขากระรอก is in Thai's looped
  *  type: friendly but formal (owner, 2026-10-30). Loaded only for English. */
@@ -354,7 +219,6 @@ function useRoundedLatin() {
 }
 
 export default function CleanLanding() {
-  useSriracha();
   useRoundedLatin();
   useLightOnly();
   const promoRunning = useMonthPromoRunning();
@@ -375,148 +239,24 @@ export default function CleanLanding() {
     const reserved = () => parseFloat(getComputedStyle(page).getPropertyValue('--bar')) || 88;
     const mm = gsap.matchMedia(page);
 
-    // Without motion: everything shows where it ends, and the motions show their last frame (demos.css).
-    mm.add('(prefers-reduced-motion: reduce)', () => { q('.cl-feat').forEach(section => section.classList.add('is-in')); });
-
-    // The pinned scene comes first: ScrollTriggers are measured in the order they are made, and every later section
-    // sits below this one's scroll room (GSAP's ScrollTrigger guidance: create them from the top of the page down).
-    mm.add(SCENE, () => {
-      const scene = q('.cl-scene')[0], pin = q('.cl-pin')[0], device = q('.cl-device')[0], hero = q('.cl-hero')[0], tiles = q('.cl-tiles')[0];
-      if (!scene || !pin || !device || !hero || !tiles) return;
-      // The phone first peeks up from below the words (and the cards, when they sit under the words), then rises.
-      const frame = q('.cl-device-frame')[0], deck = q('.cl-deck')[0];
-      if (!frame || !deck) return;
-      // The device sits centred below the bar (CSS left/top); GSAP keeps it centred while it changes size.
-      gsap.set(device, { xPercent: -50, yPercent: -50 });
-      const peek = () => {
-        const pinHeight = pin.offsetHeight, height = device.offsetHeight;
-        const strip = getComputedStyle(tiles).position === 'absolute' ? 0 : tiles.offsetTop + tiles.offsetHeight;
-        const above = Math.max(hero.offsetTop + hero.offsetHeight, strip);
-        // Right under the words, its first amounts in view (owner, 2026-12-01, design A: once the launch countdown ended, the
-        // room it left above a phone that only peeked up 170px looked empty).
-        return Math.max(0, above + 40 - (pinHeight / 2 + reserved() / 2 - height / 2));
-      };
-      // The computer it becomes: its width from the stylesheet (--cl-lw), a 16:10 screen in the same 10px bezel.
-      // (A custom property reads back as its formula, so a hidden probe of that width gives the pixels.)
-      const laptop = () => { const width = q('.cl-lw-probe')[0]?.offsetWidth || 760; return { width, height: (width - 20) * 0.625 + 20 }; };
-      const toPhone = (el: HTMLElement, axis: 'x' | 'y') => {
-        const at = offsetIn(el, pin);
-        return axis === 'x' ? pin.offsetWidth / 2 - at.x : pin.offsetHeight / 2 + reserved() / 2 - at.y;
-      };
-      const scroll = gsap.timeline({
-        defaults: { ease: 'none' },
-        scrollTrigger: { trigger: scene, start: 'top top', end: '+=1900', pin, scrub: 0.7, invalidateOnRefresh: true, anticipatePin: 1 },
-      });
-      // autoAlpha: once gone, the words and cards are hidden too, so nothing unseen sits over what is shown.
-      const snowfall = q('.xm-land');
-      if (snowfall.length) scroll.to(snowfall, { autoAlpha: 0, duration: 0.3 }, 0.1);
-      scroll.to(hero, { autoAlpha: 0, y: -120, duration: 0.2, ease: 'power1.in' }, 0)
-        .fromTo(device, { y: peek }, { y: 0, duration: 0.5, ease: 'power2.inOut' }, 0.16)
-        .to(q('.cl-tile'), { x: (_i, el) => toPhone(el, 'x'), y: (_i, el) => toPhone(el, 'y'), rotation: (at: number) => (at % 2 ? 24 : -24), duration: 0.42, ease: 'power2.in' }, 0.18)
-        // ExpoScaleEase: a shrink from 1 to 0.3 that looks even all the way, instead of most of it happening at the end
-        .to(q('.cl-tile'), { scale: 0.3, duration: 0.42, ease: 'expoScale(1, 0.3, power1.in)' }, 0.18)
-        .to(q('.cl-tile.has-text'), { autoAlpha: 0, duration: 0.16 }, 0.18)
-        .to(q('.cl-tile:not(.has-text)'), { autoAlpha: 0, duration: 0.1 }, 0.5)
-        .from(q('.cl-side.is-left .cl-w'), { yPercent: 115, duration: 0.16, stagger: 0.02, ease: 'power3.out' }, 0.56)
-        .from(q('.cl-side'), { opacity: 0, x: (at: number) => (at ? 48 : -48), duration: 0.22, ease: 'power2.out' }, 0.56)
-        .from(q('.cl-notice'), { opacity: 0, y: 26, scale: 0.88, duration: 0.14, ease: 'back.out(2)' }, 0.72)
-        // Then the phone turns into a computer, the words beside it staying where they are: the notice goes, the body
-        // stretches into the screen's lid, the island shrinks to the camera, the phone's screen gives way to the computer's,
-        // and the keyboard deck opens out underneath.
-        .to(q('.cl-notice'), { autoAlpha: 0, y: 14, duration: 0.07 }, 0.93)
-        .to(frame, { width: () => laptop().width, height: () => laptop().height, borderRadius: 18, duration: 0.34, ease: 'power2.inOut' }, 0.98)
-        .to(q('.cl-island'), { width: 7, height: 7, top: 3, borderRadius: 4, duration: 0.2, ease: 'power2.inOut' }, 1.0)
-        // the computer's screen comes in over the phone's (never both see-through over the dark bezel), then the phone's goes
-        .to(q('.cl-screen.is-desk'), { opacity: 1, duration: 0.16 }, 1.03)
-        .set(q('.cl-screen.is-phone'), { opacity: 0 }, 1.2)
-        .fromTo(deck, { scaleX: 0.25, autoAlpha: 0 }, { scaleX: 1, autoAlpha: 1, duration: 0.18, ease: 'power3.out' }, 1.16)
-        .to({}, { duration: 0.16 }, 1.34);
-      // Leaving the pinned layout (the window made narrower or shorter): GSAP's revert leaves some values inline, the
-      // computer-sized frame and the words' -50% lift among them, which put the phone over its own words (owner's
-      // screenshot, 2026-12-08). Once the revert has run, the stacked layout gets its stylesheet values back.
-      const moved = [device, frame, deck, hero, ...q('.cl-island'), ...q('.cl-screen'), ...q('.cl-side'), ...q('.cl-side .cl-w'), ...q('.cl-tile'), ...q('.cl-notice'), ...snowfall];
-      return () => { window.requestAnimationFrame(() => gsap.set(moved, { clearProps: 'all' })); };
-    });
-
     mm.add(MOTION, () => {
       const off: (() => void)[] = [];
       // The capsule bar firms up once the page moves, with a thin CI line showing how far down the page is.
       ScrollTrigger.create({ start: 8, end: 'max', toggleClass: { targets: q('.cl-bar'), className: 'is-scrolled' } });
       gsap.fromTo(q('.cl-progress'), { scaleX: 0 }, { scaleX: 1, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: 0.3 } });
 
-      // 1 · the hero arrives: each word rises out of its own mask, the floating cards pop in, their amounts roll like a
-      // money screen (ScrambleText, digits only) and the month's line draws itself (DrawSVG).
-      const intro = gsap.timeline({ defaults: { ease: 'power3.out' } });
-      intro.from(q('.cl-hero h1 .cl-w'), { yPercent: 115, rotation: 5, transformOrigin: '0% 100%', duration: 1.2, ease: 'krarok', stagger: 0.07 }, 0.05)
-        .from(q('.cl-launch'), { y: 16, autoAlpha: 0, duration: 0.8 }, 0.6)
-        .from(q('.cl-cta'), { y: 18, autoAlpha: 0, scale: 0.92, duration: 0.8, ease: 'back.out(1.8)' }, 0.78)
-        .from(q('.cl-perch'), { autoAlpha: 0, y: 24, scale: 0.6, transformOrigin: '50% 100%', duration: 0.9, ease: 'back.out(1.8)' }, 0.95)
-        .from(q('.cl-tile-card'), { autoAlpha: 0, scale: 0.55, rotation: () => gsap.utils.random(-14, 14), duration: 1, ease: 'back.out(1.7)', stagger: { each: 0.08, from: 'random' } }, 0.35)
-        .from(q('.cl-device-frame'), { opacity: 0, duration: 0.8 }, 0.5)
-        .from(q('.cl-spark-line'), { drawSVG: 0, duration: 1.3, ease: 'power2.inOut' }, 0.9);
-      q('[data-scramble]').forEach((el, at) => intro.to(el, { duration: 1.2, ease: 'none', scrambleText: { text: el.textContent ?? '', chars: '0123456789', speed: 0.7, revealDelay: 0.3 } }, 0.6 + at * 0.12));
-      gsap.to(q('.cl-tile-float'), { y: 'random(-10, 10)', rotation: 'random(-3, 3)', duration: 'random(2.6, 4.2)', ease: 'sine.inOut', yoyo: true, repeat: -1, repeatRefresh: true, delay: 1.2 });
-
       // The buttons wiggle now and then for attention (CustomWiggle); the magnet below only moves x and y
       // (overwrite: "auto"), so the wiggle keeps going while the pointer pulls.
       q('.cl-btn.is-big').forEach((button, at) => gsap.to(button, { rotation: 7, duration: 1.3, ease: 'wiggle({wiggles: 7, type: easeOut})', repeat: -1, repeatDelay: 2.8, delay: 1.8 + at * 0.4 }));
 
-      // Headings: each word rises out of its mask as the heading reaches the screen.
-      q('[data-words]').forEach(heading => gsap.from(heading.querySelectorAll('.cl-w'), {
-        yPercent: 115, rotation: 4, transformOrigin: '0% 100%', duration: 1.1, ease: 'krarok', stagger: 0.05,
-        scrollTrigger: { trigger: heading, start: 'top 88%' },
-      }));
-      // Without the pinned scene (phones, iPads held upright) the phone's heading rises like the others.
-      if (!window.matchMedia(SCENE).matches) q('.cl-side.is-left h2').forEach(heading => gsap.from(heading.querySelectorAll('.cl-w'), {
-        yPercent: 115, rotation: 4, transformOrigin: '0% 100%', duration: 1.1, ease: 'krarok', stagger: 0.05, scrollTrigger: { trigger: heading, start: 'top 88%' },
-      }));
-      // Blocks rise into place.
-      gsap.set(q('[data-rise]'), { y: 40, opacity: 0 });
-      ScrollTrigger.batch(q('[data-rise]'), {
-        start: 'top 90%', once: true,
-        onEnter: batch => gsap.to(batch, { y: 0, opacity: 1, duration: 1, ease: 'krarok', stagger: 0.1, overwrite: 'auto' }),
-      });
-
-
-      // 3 · the problems: each note drifts in from outside, never across the heading, then bobs.
-      q('.cl-note').forEach((note, at) => {
-        gsap.from(note, { opacity: 0, x: at % 2 ? 60 : -60, y: 30, scale: 0.9, duration: 0.9, ease: 'back.out(1.5)', delay: at * 0.08, scrollTrigger: { trigger: q('.cl-problem')[0], start: 'top 70%' } });
-      });
-      gsap.to(q('.cl-note-in'), { y: 'random(-7, 7)', duration: 'random(2.8, 4)', ease: 'sine.inOut', yoyo: true, repeat: -1, repeatRefresh: true });
-
-      // 4 · the price: the line under "วันละไม่ถึง" draws itself; while the deal runs the Pro price counts down to it and
-      // a few coins jump out (Physics2D) when it lands.
+      // The price: the line under "วันละไม่ถึง" draws itself.
       const underline = page.querySelector<SVGPathElement>('.cl-underline path');
       if (underline) gsap.from(underline, { drawSVG: 0, duration: 1.1, ease: 'power2.inOut', scrollTrigger: { trigger: underline, start: 'top 85%' } });
-      const figure = q('.cl-price strong')[0];
-      const from = PRO_REGULAR_MONTHLY, to = price.price;
-      const coins: HTMLElement[] = [];
-      const burst = safe(() => {
-        const card = figure?.closest<HTMLElement>('.cl-plan');
-        if (!figure || !card) return;
-        const box = card.getBoundingClientRect(), at = figure.getBoundingClientRect();
-        for (let n = 0; n < 12; n++) {
-          const coin = document.createElement('span');
-          coin.className = 'cl-pop-coin'; coin.setAttribute('aria-hidden', 'true');
-          coin.style.left = `${at.left - box.left + at.width * gsap.utils.random(0.25, 0.8)}px`; coin.style.top = `${at.top - box.top + at.height * 0.45}px`;
-          card.appendChild(coin); coins.push(coin);
-          // Physics2D throws each coin up and lets it fall; PhysicsProps spins it and lets the spin wind down.
-          gsap.to(coin, { duration: gsap.utils.random(1.1, 1.6), ease: 'power1.in', autoAlpha: 0, physicsProps: { rotation: { velocity: gsap.utils.random(-520, 520), friction: 0.08 } },
-            physics2D: { velocity: gsap.utils.random(200, 380), angle: gsap.utils.random(235, 305), gravity: 560 }, onComplete: () => coin.remove() });
-        }
-      });
-      if (figure && promoRunning && from > to) {
-        const value = { v: from };
-        gsap.to(value, { v: to, duration: 1.4, ease: 'power3.out', snap: { v: 1 }, onUpdate: () => { figure.textContent = formatBaht(value.v); }, onComplete: burst,
-          scrollTrigger: { trigger: figure, start: 'top 88%', once: true } });
-        off.push(() => { figure.textContent = formatBaht(to); });
-      }
-      off.push(() => coins.forEach(coin => coin.remove()));
-      // SlowMo: the light lingers as it crosses the price, then slips away.
-      gsap.fromTo(q('.cl-plan-sheen'), { xPercent: -160 }, { xPercent: 260, duration: 2.2, ease: 'slow(0.5, 0.75, false)', repeat: -1, repeatDelay: 3, delay: 1 });
 
-      // 5 · each feature page: its motion starts as it comes into view (the live chat runs by itself while it is near).
-      q('.cl-feat').forEach(section => ScrollTrigger.create({ trigger: section, start: 'top 75%', once: true, onEnter: () => section.classList.add('is-in') }));
+      // Headings, the problem notes and the closing card come up with the scroll and are settled by two thirds of the screen; words never fade.
+      q('.cl-head, .cl-problem-head, .cl-faq-side').forEach(head => gsap.fromTo(head, { y: 46 }, { y: 0, ease: 'power1.out', scrollTrigger: { trigger: head, start: 'top 100%', end: 'top 66%', scrub: 0.4 } }));
+      q('.cl-note').forEach((note, at) => gsap.fromTo(note, { x: at % 2 ? 44 : -44, rotation: at % 2 ? 3 : -3 }, { x: 0, rotation: 0, ease: 'power1.out', scrollTrigger: { trigger: note, start: 'top 100%', end: 'top 70%', scrub: 0.4 } }));
+      gsap.fromTo(q('.cl-final-card'), { scale: 0.88 }, { scale: 1, ease: 'none', transformOrigin: '50% 0%', scrollTrigger: { trigger: q('.cl-final')[0], start: 'top bottom', end: 'top 40%', scrub: 0.4 } });
 
       // Questions open and close smoothly instead of jumping.
       q('.cl-faq details').forEach(item => {
@@ -577,13 +317,11 @@ export default function CleanLanding() {
             } }).progress(at / riders.length);
         });
       }
-      gsap.from(q('.cl-final-in > *'), { y: 30, opacity: 0, duration: 0.8, ease: 'power3.out', stagger: 0.1, scrollTrigger: { trigger: q('.cl-final')[0], start: 'top 70%' } });
       return () => off.forEach(undo => undo());
     });
 
     // With a mouse: the start buttons are magnetic (GSAP's magnetic-button demo: the button follows at 0.4 of the
-    // pointer, its label at 0.24 more, and springs back with elastic.out), the glass cards tilt and catch a light, the
-    // hero's cards drift against the pointer at different depths, and the problem notes can be picked up (they spring back).
+    // pointer, its label at 0.24 more, and springs back with elastic.out).
     mm.add(`${MOTION} and ${FINE_POINTER}`, () => {
       const off: (() => void)[] = [];
       const listen = (el: EventTarget, type: string, handler: (event: PointerEvent) => void) => { el.addEventListener(type, handler as EventListener); off.push(() => el.removeEventListener(type, handler as EventListener)); };
@@ -602,30 +340,6 @@ export default function CleanLanding() {
           gsap.to(label, { x: 0, y: 0, duration: 0.7, ease: 'elastic.out(1, 0.4)', overwrite: true });
         });
       });
-      q('.cl-plan, .cl-feat-card').forEach(card => {
-        gsap.set(card, { transformPerspective: 1100 });
-        const tiltX = gsap.quickTo(card, 'rotationX', { duration: 0.6, ease: 'power3.out' }), tiltY = gsap.quickTo(card, 'rotationY', { duration: 0.6, ease: 'power3.out' });
-        listen(card, 'pointermove', event => {
-          const box = card.getBoundingClientRect(), x = (event.clientX - box.left) / box.width, y = (event.clientY - box.top) / box.height;
-          card.style.setProperty('--mx', `${event.clientX - box.left}px`); card.style.setProperty('--my', `${event.clientY - box.top}px`);
-          tiltX((0.5 - y) * 4); tiltY((x - 0.5) * 5);
-        });
-        listen(card, 'pointerleave', () => { tiltX(0); tiltY(0); });
-      });
-      const tiles = q('.cl-tiles')[0], scene = q('.cl-scene')[0];
-      if (tiles && scene) {
-        gsap.set(tiles, { '--px': 0, '--py': 0 });
-        const px = gsap.quickTo(tiles, '--px', { duration: 1, ease: 'power3.out' }), py = gsap.quickTo(tiles, '--py', { duration: 1, ease: 'power3.out' });
-        listen(scene, 'pointermove', event => { px((event.clientX / innerWidth - 0.5) * -2); py((event.clientY / innerHeight - 0.5) * -2); });
-      }
-      q('.cl-note').forEach(note => {
-        const [drag] = Draggable.create(note, {
-          type: 'x,y', zIndexBoost: true, cursor: 'grab', activeCursor: 'grabbing',
-          onPress: safe(() => { gsap.to(note, { scale: 1.06, duration: 0.25, overwrite: 'auto' }); }),
-          onRelease: safe(() => { gsap.to(note, { x: 0, y: 0, scale: 1, duration: 1.2, ease: 'elastic.out(1, 0.45)', overwrite: 'auto' }); }),
-        });
-        off.push(() => drag.kill());
-      });
       return () => off.forEach(undo => undo());
     });
 
@@ -635,7 +349,7 @@ export default function CleanLanding() {
     window.addEventListener('load', refresh);
     return () => { window.removeEventListener('load', refresh); mm.revert(); };
     // The page is built once; the language and the deal re-render it through the app.
-  }, { scope: root, dependencies: [promoRunning, price.price], revertOnUpdate: true });
+  }, { scope: root, dependencies: [promoRunning], revertOnUpdate: true });
 
   return (
     <div className={`cl${currentLanguage === 'en' ? ' is-en' : ''}`} ref={root}>
@@ -644,7 +358,7 @@ export default function CleanLanding() {
       <header className="cl-bar">
         <div className="cl-bar-in">
           <a href="#top" className="cl-logo" aria-label={tr('Krarok หน้าแรก')}><BrandLockup size={28} /></a>
-          <nav className="cl-links" aria-label={tr('เมนูหลัก')}><a href="#cl-features"><Roll text={tr('ฟีเจอร์')} /></a><a href="#pricing"><Roll text={tr('ราคา')} /></a><a href="#cl-faq"><Roll text={tr('คำถาม')} /></a><a href="#cl-help"><Roll text={tr('ช่วยเหลือ')} /></a></nav>
+          <nav className="cl-links" aria-label={tr('เมนูหลัก')}><a href="#cl-story"><Roll text={tr('วิธีใช้')} /></a><a href="#cl-all"><Roll text={tr('ฟีเจอร์')} /></a><a href="#pricing"><Roll text={tr('ราคา')} /></a><a href="#cl-faq"><Roll text={tr('คำถาม')} /></a><a href="#cl-help"><Roll text={tr('ช่วยเหลือ')} /></a></nav>
           <span className="cl-bar-right"><a className="cl-help-link" href="#cl-help" aria-label={tr('ช่วยเหลือ')}><CircleHelp size={17} aria-hidden="true" /><span>{tr('ช่วยเหลือ')}</span></a>
             {/* The start buttons open LINE since 2026-12-08, so เข้าสู่ระบบ is back as a quiet link for accounts made on the web;
                 the bar's start button comes and goes with the page (useBarStart) */}
@@ -655,134 +369,34 @@ export default function CleanLanding() {
       </header>
 
       <main id="cl-main">
-        {/* 1 · the hero and the phone, one scene */}
-        <section id="top" className="cl-scene" aria-labelledby="cl-h1">
-          <div className="cl-pin">
-            <ChristmasLanding />
-            <div className="cl-top">
-              <div className="cl-hero">
-                <h1 id="cl-h1" aria-label={`${trc('hero', 'ตั้งแต่รับงาน')} ${trc('hero', 'จนถึงรับเงิน')} ${trc('hero', 'ให้')}${tr('เลขากระรอก')}${trc('hero', 'ดูแล')}`}><span aria-hidden="true"><span className="cl-h1-top"><span className="gl-nw"><Words text={trc('hero', 'ตั้งแต่รับงาน')} /></span> <span className="gl-nw"><Words text={trc('hero', 'จนถึงรับเงิน')} /></span></span><br /><span className="gl-nw cl-h1-end"><Words text={trc('hero', 'ให้')} /><MaskedGrad text={tr('เลขากระรอก')} className="gl-loop is-flow" /><Words text={trc('hero', 'ดูแล')} />
-                  {/* เลขากระรอก itself, standing at the end of its line and waving (owner, 2026-10-29: the words say เลขากระรอก, so
-                      the squirrel should be there too). The locked mascot, its own wave; sized with the type. */}
-                  <span className="cl-perch"><Mascot gear="headset" mood="wave" action="wave" size={120} /></span></span></span></h1>
-                {/* No line of copy under the headline (owner, 2026-10-29): typing or speaking to เลขา is Pro only, and the
-                    hero must not suggest it comes free. */}
-                {/* The countdown under the headline, then the start button, bigger, with the real signup total beside it (under it
-                    on phones; owner, 2026-10-30: "ยอดมีผู้สมัคร ... ด้านล่างของเขาดาว ... เริ่มใช้งานฟรีให้มันเด่นๆ"). The two side by
-                    side are as tall as the button, so the first screen grows no taller. SignupCount.tsx */}
-                <LaunchCountdown />
-                <div className="cl-cta"><StartButton /><SignupCount /></div>
-              </div>
-              <div className="cl-tiles" aria-hidden="true">
-                <Tile n={1} bare><LineLogo size={62} /></Tile>
-                <Tile n={2} text tone="is-solid"><span className="cl-tile-icon is-white"><Bell size={16} /></span><span className="cl-tile-pair"><b className="gl-num" data-scramble>08:00</b><small>{tr('เตือนรับเงิน')}</small></span></Tile>
-                <Tile n={3} text><span className="cl-tile-icon is-green"><Plus size={16} strokeWidth={3} /></span><span className="cl-tile-pair"><b className="gl-num is-green" data-scramble>+฿5,000</b><small>{tr('รับแล้ว')}</small></span></Tile>
-                <Tile n={4} bare><span className="cl-tile-doc"><FileText size={30} /></span></Tile>
-                <Tile n={5} bare><GmailLogo size={62} bare /></Tile>
-                {/* Google Sheets and Excel beside LINE and Gmail (owner, 2026-12-08): the sheet connects, the old Excel file moves in */}
-                <Tile n={9} bare><img className="cl-tile-app" src="/brand/partners/google-sheets.png" alt="" width={62} height={62} /></Tile>
-                <Tile n={10} bare><img className="cl-tile-app" src="/brand/partners/excel.png" alt="" width={62} height={62} /></Tile>
-                {/* no squirrel card here: เลขากระรอก stands at the end of the headline (owner, 2026-10-30: "มันซ้ำ") */}
-                <Tile n={7} text><span className="cl-tile-stat"><small><i className="is-due" />{tr('เงินรอรับ')}</small><b className="gl-num" data-scramble>฿12,500</b><em>{tr('{0} งาน', 2)}</em></span></Tile>
-                <Tile n={8} text><span className="cl-tile-stat"><small><i className="is-in" />{tr('เงินเข้าเดือนนี้')}</small><b className="gl-num" data-scramble>฿38,500</b><Sparkline /></span></Tile>
-              </div>
-            </div>
-            <div className="cl-stage">
-              <div className="cl-side is-left">
-                <span className="cl-eyebrow">{tr('ภาพรวม')}</span>
-                <h2 aria-label={`${trc('stage', 'เห็นเงิน')}${trc('stage', 'ทั้งเดือน')}${trc('stage', 'ในหน้าเดียว')}`}><span aria-hidden="true"><span className="gl-nw"><Words text={trc('stage', 'เห็นเงิน')} /></span><wbr /><span className="gl-nw"><Words text={trc('stage', 'ทั้งเดือน')} /></span><wbr /><span className="gl-nw"><MaskedGrad text={trc('stage', 'ในหน้าเดียว')} /></span></span></h2>
-              </div>
-              {/* The phone; on computers it turns into a computer as the page scrolls on (owner: "ให้มันแปลงร่างให้กลายเป็นคอม
-                  ... ข้อความฝั่งซ้ายฝั่งขวาให้อยู่ที่เดิม"). Both screens are the app's real overview with the same example data. */}
-              <div className="cl-device">
-                <div className="cl-device-frame">
-                  <span className="cl-island" aria-hidden="true" />
-                  <img className="cl-screen is-phone" src="/landing-v5/overview-phone-v2.webp" width={1170} height={2532} loading="lazy" decoding="async" alt={tr('หน้าภาพรวมของแอปบนมือถือ')} />
-                  <img className="cl-screen is-desk" src="/landing-v5/overview-desktop-v2.webp" width={2400} height={1500} loading="lazy" decoding="async" alt={tr('หน้าภาพรวมของแอปบนคอม')} />
-                </div>
-                <span className="cl-deck" aria-hidden="true" />
-                <span className="cl-lw-probe" aria-hidden="true" />
-                <div className="cl-notice cl-glass" aria-hidden="true">
-                  <span className="cl-notice-icon"><Check size={16} strokeWidth={3} /></span>
-                  <span className="cl-notice-text"><b>{tr('รับเงินแล้ว')}<em className="gl-num">+฿5,000</em></b><small>{tr('รีวิวสินค้า · คุณเอ')}</small></span>
-                </div>
-              </div>
-              <div className="cl-side is-right">
-                <p>{tr('มูลค่างาน รับเงินจริง รายจ่าย และกำไรสุทธิของเดือนนี้ เทียบกับเดือนก่อนให้ทันที')}</p>
-                <p className="cl-side-note">{tr('ใช้ได้ทั้งคอม iPad และมือถือ')}</p>
-              </div>
-            </div>
+        {/* 1 · managing jobs, in one line, and ตารางงาน on a phone (owner, 2026-12-22) */}
+        <section id="top" className="v7-hero" aria-labelledby="cl-h1">
+          <ChristmasLanding />
+          <div className="cl-hero">
+            <h1 id="cl-h1" aria-label={`${trc('hero', 'ผู้ช่วยจัดการงาน')}${trc('hero', 'ของฟรีแลนซ์')} ${trc('hero', 'ตั้งแต่รับงาน')} ${trc('hero', 'จนเงินเข้าบัญชี')}`}>
+              <span className="gl-nw">{trc('hero', 'ผู้ช่วยจัดการงาน')}</span><wbr /><span className="gl-nw">{trc('hero', 'ของฟรีแลนซ์')}</span><br />
+              <span className="gl-nw cl-grad">{trc('hero', 'ตั้งแต่รับงาน')}</span> <span className="gl-nw cl-grad">{trc('hero', 'จนเงินเข้าบัญชี')}</span>
+            </h1>
+            {/* Where it lives (owner: "it's unclear whether the app is for the computer or the phone") */}
+            <p className="v7-hero-line">{keep(tr('ใช้ใน LINE บนมือถือได้เลย ไม่ต้องโหลดแอปเพิ่ม'))}</p>
+            <LaunchCountdown />
+            <div className="cl-cta"><StartButton /><SignupCount /></div>
           </div>
+          <HeroPhone />
         </section>
 
-        {/* 4 · what it does: each feature on a page of its own (owner: "เอาไว้คนละหน้าเลย") */}
-        <section id="cl-features" className="cl-features" aria-labelledby="cl-features-title">
-          <div className="cl-head">
-            <span className="cl-eyebrow">{tr('ฟีเจอร์')}</span>
-            <h2 id="cl-features-title" data-words aria-label={tr('ครบจบในแอปเดียว')}><span aria-hidden="true"><Words text={tr('ครบจบในแอปเดียว')} /></span></h2>
-          </div>
-          {/* the LINE chat stage (ออก จด เตือน ตุน) in place of the chat, reminder and spending pages it repeats (owner, 2026-12-08:
-              "อันไหนที่แจ้งไปแล้วรอบหนึ่ง ... เอาออกได้เลย") */}
-          <ChatStage />
-        </section>
+        {/* 2 · one day, one job */}
+        <Story />
 
-        {/* documents, one after another */}
-        <section className="cl-feat is-docs" aria-labelledby="cl-feat-docs">
-          <div className="cl-feat-visual gl-feature-visual is-docs" data-rise><LiveDocs /></div>
-          <div className="cl-feat-text">
-            <Tier>{tr('ฟรี {0} ใบต่อเดือน · Plus และ Pro ไม่จำกัด', PLAN_LIMITS.free.documentsPerMonth)}</Tier>
-            <FeatureTitle id="cl-feat-docs" word={tr('ออก')} rest={tr('เอกสารต่อกัน\nได้ทันที')} />
-            <p>{tr('ใบเสนอราคา → ใบแจ้งหนี้ → ใบเสร็จ จากงานเดียวกัน ข้อมูลลูกค้าเติมให้เอง')}</p>
-          </div>
-        </section>
-
-        {/* the client's sign-off link, right after the documents (owner, 2026-12-08: "ส่งให้ลูกค้าแล้วก็สามารถเซ็นกลับมาได้
-            เอาแอนิเมชันนั้นมาใส่ด้วย"); free on every plan */}
-        <section className="cl-feat is-sign" aria-labelledby="cl-feat-sign">
-          <div className="cl-feat-text">
-            <Tier>{tr('ใช้ได้ทุกแพ็กเกจ')}</Tier>
-            <FeatureTitle id="cl-feat-sign" word={trc('feat', 'ส่ง')} rest={tr('ลิงก์ให้ลูกค้า\nเซ็นกลับมาได้')} />
-            <p>{tr('ลูกค้าเปิดลิงก์ได้ทันที ไม่ต้องสมัครหรือโหลดแอป พิมพ์ชื่อ เซ็นบนจอ แล้วกดยืนยัน ลายเซ็นขึ้นในใบเสนอราคา และในแอปของคุณทันที')}</p>
-            <span className="cl-feat-apps">
-              <span><Smartphone size={18} strokeWidth={2.2} aria-hidden="true" />{tr('เซ็นบนมือถือได้')}</span>
-              <span><ReceiptText size={18} strokeWidth={2.2} aria-hidden="true" />{tr('ใบแจ้งหนี้ ลูกค้ากดรับทราบได้')}</span>
-            </span>
-          </div>
-          <div className="cl-feat-visual is-sign" data-rise><LiveSign /></div>
-        </section>
-
-        {/* the month on a calendar, and the same money as a timeline (owner, 2026-10-29: both views) */}
-        <section className="cl-feat is-calendar" aria-labelledby="cl-feat-calendar">
-          <div className="cl-feat-text">
-            <Tier>{tr('ใช้ฟรี')}</Tier>
-            <FeatureTitle id="cl-feat-calendar" word={tr('รู้')} rest={tr('วันไหน\nเงินจะเข้าเท่าไร')} />
-            <p>{tr('หน้าตารางงานบอกว่างานไหนจะได้เงินวันไหน ดูได้ทั้งแบบปฏิทินและไทม์ไลน์ ยอดรอรับเรียงตามวันครบกำหนด รับเงินบางส่วนหรือทั้งหมดได้ทันที')}</p>
-          </div>
-          <div className="cl-feat-visual gl-feature-visual is-calendar" data-rise><CalendarViews /></div>
-        </section>
-
-        {/* the vault and ใบ 50 ทวิ (owner, 2026-10-31: "ไม่รู้จะเก็บไว้ที่ไหน สิ้นปีต้องมานั่งไล่หา ... เรารวมให้คุณไว้ในที่เดียว
-            คุณก็เอาไปยื่นหรือเป็นหลักฐาน จบ"): drawn, not a screenshot */}
-        <section className="cl-feat is-vault" aria-labelledby="cl-feat-vault">
-          <div className="cl-feat-text">
-            <Tier>{tr('พื้นที่ฟรี {0} · Plus {1} · Pro {2}', spaceLabel(PLAN_LIMITS.free.vaultBytes), spaceLabel(PLAN_LIMITS.plus.vaultBytes), spaceLabel(PLAN_LIMITS.pro.vaultBytes))}</Tier>
-            <FeatureTitle id="cl-feat-vault" word={trc('feat', 'เก็บ')} rest={tr('เอกสารทั้งปี\nไว้ที่เดียว')} />
-            {/* The owner's own sentence (2026-10-31). */}
-            <p>{tr('ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ และสัญญา ทุกไฟล์จัดเก็บเป็นระเบียบ ผูกกับงานอัตโนมัติ ค้นหาง่าย ดาวน์โหลดพร้อมใช้ ไม่ต้องเสียเวลาตามหาเอกสารอีกต่อไป')}</p>
-            <span className="cl-feat-apps" aria-hidden="true">
-              <span><FileCheck2 size={18} strokeWidth={2.2} />{tr('บอกงานที่ยังรอใบ 50 ทวิ')}</span>
-              <span><FolderArchive size={18} strokeWidth={2.2} />{tr('ZIP แยกตามงาน')}</span>
-            </span>
-          </div>
-          <div className="cl-feat-visual gl-feature-visual is-vault" data-rise><VaultStory /></div>
-        </section>
+        {/* 3 · the computer, once: the big board */}
+        <BigBoard />
 
         {/* every feature, by topic, for visitors who want the details (owner, 2026-12-08: "ทำหมวดฟีเจอร์ต่างๆอีกมากมาย ...
             โชว์ได้เต็มที่เลย แต่ว่าต้องทำเป็นหมวดไป") */}
         <section id="cl-all" className="cl-all" aria-labelledby="cl-all-title">
           <div className="cl-head">
             <span className="cl-eyebrow">{tr('ฟีเจอร์ทั้งหมด')}</span>
-            <h2 id="cl-all-title" data-words aria-label={tr('ดูทุกอย่างที่เลขากระรอกทำได้')}><span aria-hidden="true"><Words text={tr('ดูทุกอย่างที่เลขากระรอกทำได้')} /></span></h2>
+            <h2 id="cl-all-title">{keep(tr('ดูทุกอย่างที่เลขากระรอกทำได้'))}</h2>
             <p>{tr('เลือกหมวด แล้วกดแต่ละข้อเพื่อดูตัวอย่างจริง')}</p>
           </div>
           <FeatureShowcase />
@@ -793,13 +407,12 @@ export default function CleanLanding() {
           <div className="cl-problem-stage">
             <div className="cl-problem-head">
               <span className="cl-eyebrow">{tr('เคยเป็นแบบนี้ไหม?')}</span>
-              <h2 id="cl-problem-title" data-words aria-label={`${trc('problem', 'แค่รับงาน')}${trc('problem', 'ก็เหนื่อยพอแล้ว…')}`}><span aria-hidden="true"><span className="gl-nw"><Words text={trc('problem', 'แค่รับงาน')} /></span><wbr /><span className="gl-nw"><Words text={trc('problem', 'ก็เหนื่อยพอแล้ว…')} /></span></span></h2>
-              <p>{tr('เรื่องเงินที่เหลือ ให้เลขากระรอกจัดการ')}</p>
+              <h2 id="cl-problem-title"><span className="gl-nw">{trc('problem', 'แค่รับงาน')}</span><wbr /><span className="gl-nw">{trc('problem', 'ก็เหนื่อยพอแล้ว…')}</span></h2>
+              <p>{keep(tr('เรื่องที่เหลือ ให้เลขากระรอกจัดการ'))}</p>
+              <LiveSquirrel pose="check" enter="jump" className="v7-problem-sq" />
             </div>
-            <ul className="cl-notes">{NOTES.map(({ icon: Icon, text }, at) => (
-              <li key={text} className={`cl-note is-${at + 1}`}>
-                <span className="cl-note-in cl-glass"><span className="cl-note-icon" aria-hidden="true"><Icon size={18} /></span><span className="gl-hand">{lines(tr(text))}</span></span>
-              </li>
+            <ul className="cl-notes">{NOTES.map(({ icon: Icon, text }) => (
+              <li key={text} className="cl-note"><span className="cl-note-icon" aria-hidden="true"><Icon size={22} strokeWidth={2} /></span><span className="cl-note-text">{lines(tr(text))}</span></li>
             ))}</ul>
           </div>
         </section>
@@ -824,13 +437,13 @@ export default function CleanLanding() {
         <section id="cl-faq" className="cl-faq" aria-labelledby="cl-faq-title">
           <div className="cl-faq-side">
             <span className="cl-eyebrow">{trc('eyebrow', 'คำถาม')}</span>
-            <h2 id="cl-faq-title" data-words aria-label={trc('faq', 'คำถามที่พบบ่อย')}><span aria-hidden="true"><Words text={trc('faq', 'คำถามที่พบบ่อย')} /></span></h2>
+            <h2 id="cl-faq-title">{trc('faq', 'คำถามที่พบบ่อย')}</h2>
             <p>{tr('ทุกอย่างที่ควรรู้ก่อนเริ่มใช้')}</p>
           </div>
           <div className="cl-faq-list">{FAQ.map(item => (
             <details key={item.q} className="cl-glass"><summary>{tr(item.q)}<span aria-hidden="true"><Plus size={18} /></span></summary><div className="cl-faq-a"><p>{tr(item.a, ...(item.args ?? [])).split('\n').map((line, at) => {
               const space = line.indexOf(' ');
-              return <span key={at} className="cl-faq-line">{item.named && space > 0 ? <><b>{line.slice(0, space)}</b>{line.slice(space)}</> : line}</span>;
+              return <span key={at} className="cl-faq-line">{item.named && space > 0 ? <><b>{line.slice(0, space)}</b>{keep(line.slice(space))}</> : keep(line)}</span>;
             })}</p></div></details>
           ))}</div>
         </section>
@@ -843,8 +456,8 @@ export default function CleanLanding() {
             </svg>
             {[0, 1, 2, 3].map(at => <span key={at} className="cl-coin" aria-hidden="true"><img src="/kv/symbol.svg" alt="" /></span>)}
             <div className="cl-final-in">
-              <Mascot gear="headset" mood="wave" action="wave" size={140} />
-              <h2 id="cl-final-title"><span className="gl-nw">{trc('final', 'ให้เลขากระรอก')}</span><wbr /><span className="gl-nw">{trc('final', 'ช่วยดูแลเงินของคุณ')}</span>{' '}<br /><span className="cl-final-em">{tr('ตั้งแต่วันนี้')}</span></h2>
+              <LiveSquirrel pose="wave" enter="jump" className="v7-final-sq" />
+              <h2 id="cl-final-title"><span className="gl-nw">{trc('final', 'ให้เลขากระรอก')}</span><wbr /><span className="gl-nw">{trc('final', 'ช่วยดูแลงานของคุณ')}</span>{' '}<br /><span className="cl-final-em">{tr('ตั้งแต่วันนี้')}</span></h2>
               <Countdown />
               <div className="cl-final-cta"><StartButton light /></div>
             </div>

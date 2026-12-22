@@ -69,6 +69,8 @@ html:not([data-season="christmas"]) :is(.xm-shell, .xm-sidebar, .xm-banner, .xm-
 .xm-l-snow i { position: absolute; top: -12px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 0.5px rgba(200, 160, 140, 0.35); animation: xm-fall linear infinite; }
 @keyframes xm-fall { from { transform: translate(0, 0); } 50% { transform: translate(16px, 52svh); } to { transform: translate(-6px, 104svh); } }
 [data-season="christmas"] .cl-hero .cl-btn-label::after { content: ' →'; font-weight: 500; }
+/* From 744px the words and the sign-up total stand on the left: the gift goes by the tree. */
+@media (min-width: 744px) { .xm-l-gift { left: auto; right: clamp(84px, 13vw, 190px); } }
 @media (min-width: 1200px) {
   .xm-l-santa { display: block; position: absolute; right: max(4.5%, calc(50% - 660px)); top: 190px; width: 176px; }
   [data-season="christmas"] .cl-perch, [data-season="christmas"] .cl-tile.is-1, [data-season="christmas"] .cl-tile.is-2, [data-season="christmas"] .cl-tile.is-3, [data-season="christmas"] .cl-tile.is-4 { display: none; }

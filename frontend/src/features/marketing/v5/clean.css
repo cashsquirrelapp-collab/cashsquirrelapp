@@ -3,7 +3,7 @@
    capsule bar, each feature on a page of its own. Wide screens 1200px and up place the hero's cards beside the words;
    960 to 1199px put them in a row under the words; below 960px everything is in order. The pinned scene (computers and
    iPads held sideways) is its own block near the end. Thai line-height is never under 1.45. */
-.cl { --ink: #1C1917; --muted: #6B645F; --faint: #A39C96; --orange: #E65F2B; --rust: #C24A16; --deep: #A63F1B; --cream: #FFF4EC;
+.cl { --ink: #1C1917; --muted: #4A4440; --faint: #6B645F; --orange: #E65F2B; --rust: #C24A16; --deep: #A63F1B; --cream: #FFF4EC;
   --green: #137A4E; --green-bg: #E5F6EC; --caramel: #A35F0C; --bar: 92px;
   --cl-pw: 280px; --cl-ph: calc((var(--cl-pw) - 20px) * 2.164 + 20px);
   --cl-shadow: 0 0 0 1px rgba(28, 25, 23, 0.06), 0 1px 2px rgba(28, 25, 23, 0.04), 0 22px 46px -22px rgba(28, 25, 23, 0.22);
@@ -15,13 +15,8 @@
 :where(.cl) img { display: block; max-width: none; }
 :where(.cl) p { text-wrap: pretty; }
 .cl .gl-nw { white-space: nowrap; }
-.cl .gl-hand { font-family: 'Sriracha', 'IBM Plex Sans Thai Looped', 'IBM Plex Sans Thai', cursive; font-weight: 400; }
 .cl .gl-loop { font-family: 'IBM Plex Sans Thai Looped', 'IBM Plex Sans Thai', var(--font-sans); }
 .cl .gl-num { font-family: 'IBM Plex Sans', var(--font-sans); font-variant-numeric: tabular-nums; }
-/* Each word in its own mask, so it can rise into place (GSAP). The mask is one line tall, which at Thai line-heights
-   of 1.45 and up still holds every tone mark. */
-.cl-wm { display: inline-block; overflow: clip; vertical-align: top; }
-.cl-w { display: inline-block; }
 /* Text that rolls up to its copy on hover */
 .cl-roll { display: inline-grid; overflow: clip; vertical-align: top; }
 .cl-roll > span { grid-area: 1 / 1; transition: translate 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
@@ -108,13 +103,8 @@ a:hover > .cl-roll > span + span, a:focus-visible > .cl-roll > span + span { tra
 .cl-lang:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 .cl-lang svg { color: var(--muted); }
 
-/* ── 1 · the hero and the phone ───────────────────────────────────────────────────────────────────── */
-.cl-scene { position: relative; }
-.cl-pin { position: relative; }
-.cl-top { position: relative; z-index: 2; max-width: 1360px; margin: 0 auto; padding: calc(var(--bar) + 64px) 24px 36px; }
-/* 880px: the headline's first line (ตั้งแต่รับงาน จนถึงรับเงิน, since 2026-10-29) stays on one line at every size. */
-.cl-hero { position: relative; z-index: 2; max-width: 880px; margin: 0 auto; text-align: center; }
-/* a little smaller than before (owner, 2026-10-29 night), still the first thing on the screen */
+/* ── 1 · the hero (its layout is in v7/v7.css) ────────────────────────────────────────────────────── */
+.cl-hero { position: relative; z-index: 2; }
 .cl-hero h1 { font-size: clamp(48px, 4.6vw, 68px); font-weight: 600; line-height: 1.45; }
 .cl-cta { display: flex; justify-content: center; margin-top: 8px; }
 /* The hero's start button, a size up and the first thing to press (owner, 2026-10-30: "ให้มันเด่นๆไปเลย"): larger, a
@@ -125,11 +115,6 @@ a:hover > .cl-roll > span + span, a:focus-visible > .cl-roll > span + span { tra
   animation: cl-btn-light 4.8s ease-in-out 2s infinite; }
 @keyframes cl-btn-light { 0%, 62% { background-position: 130% 0; } 86%, 100% { background-position: -30% 0; } }
 @media (prefers-reduced-motion: reduce) { .cl-hero .cl-btn.is-big::after { animation: none; } }
-/* เลขากระรอก standing at the end of "…ดูแล", feet on the line, waving; sized with the type (1.3 times, 1.25 on phones),
-   so it stays clear of the line above. */
-.cl-h1-end { position: relative; }
-.cl-perch { position: absolute; left: calc(100% + 0.06em); bottom: 0.12em; width: 1.3em; height: 1.3em; line-height: 0; pointer-events: none; }
-.cl-perch > div { width: 100% !important; height: 100% !important; }
 /* The launch countdown under the start button (owner, 2026-10-29): the closing card's four tiles, here as the hero's
    frosted white glass with ink digits. */
 .cl-launch { margin-top: 20px; }
@@ -140,65 +125,7 @@ a:hover > .cl-roll > span + span, a:focus-visible > .cl-roll > span + span { tra
 .cl-launch .cl-tick b { color: var(--ink); font-size: 38px; }
 .cl-launch .cl-tick small { color: var(--muted); font-size: 13.5px; }
 
-/* The floating cards: in a row under the words, or (1200px and up) beside them. */
-.cl-tiles { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 12px; }
-.cl-tile { position: relative; display: block; }
-.cl-tile-float { display: block; }
-/* depth for the pointer (wide screens only): each card drifts against the pointer by its own amount */
-.cl-tile-float { translate: calc(var(--px, 0) * var(--dx, 0) * 1px) calc(var(--py, 0) * var(--dy, 0) * 1px); }
-.cl-tile-card { display: flex; align-items: center; gap: 10px; min-height: 62px; padding: 10px 16px 10px 12px; border-radius: 22px; }
-.cl-tile:not(.has-text) .cl-tile-card { justify-content: center; width: 62px; padding: 0; }
-.cl-tile-card.is-solid { border-color: transparent; background: linear-gradient(140deg, #E65F2B, #C24A16); color: #FFFFFF; }
-.cl-tile.is-7, .cl-tile.is-8 { display: none; }
-.cl-tile-icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; }
-.cl-tile-icon.is-white { background: rgba(255, 255, 255, 0.2); color: #FFFFFF; }
-.cl-tile-icon.is-green { background: var(--green-bg); color: var(--green); }
-.cl-tile-pair { display: flex; flex-direction: column; gap: 2px; }
-.cl-tile-pair b { font-size: 16px; font-weight: 600; line-height: 1.45; }
-.cl-tile-pair b.is-green { color: var(--green); }
-.cl-tile-pair small { color: var(--muted); font-size: 12px; line-height: 1.45; }
-.cl-tile-card.is-solid .cl-tile-pair small { color: #FFE7D6; }
-.cl-tile-doc { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: linear-gradient(160deg, #E65F2B, #C24A16); color: #FFFFFF; }
-/* LINE, Gmail and the document with no glass around them: the icon itself is as large as a card (owner, 2026-10-29),
-   with only a soft shadow under it so it still floats. On phones the 62px icon is drawn at the 52px card size. */
-.cl-tile.is-bare .cl-tile-card { width: 62px; height: 62px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
-.cl-tile-bare { display: grid; place-items: center; width: 62px; height: 62px; flex: none; filter: drop-shadow(0 10px 14px rgba(28, 25, 23, 0.14)); }
-.cl-tile.is-bare .cl-tile-doc { width: 62px; height: 62px; border-radius: 15px; }
-.cl-tile-app { display: block; width: 62px; height: 62px; object-fit: contain; }
-.cl-tile-stat { display: flex; flex-direction: column; min-width: 158px; padding: 4px 2px; }
-.cl-tile-stat small { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; font-weight: 500; line-height: 1.45; }
-.cl-tile-stat small i { width: 8px; height: 8px; border-radius: 50%; }
-.cl-tile-stat small i.is-due { background: #F2B76B; }
-.cl-tile-stat small i.is-in { background: #18A66A; }
-.cl-tile-stat b { margin-top: 2px; font-size: 26px; font-weight: 600; line-height: 1.3; }
-.cl-tile-stat em { color: var(--caramel); font-size: 12px; font-style: normal; font-weight: 600; line-height: 1.45; }
-.cl-spark { display: block; width: 158px; height: 36px; margin-top: 4px; }
-
-/* The phone: the app's own overview, with a payment just received in a glass notice. */
-.cl-stage { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 72px; max-width: 1200px; margin: 0 auto; padding: 50px 24px 110px; }
 .cl-eyebrow { display: inline-flex; padding: 4px 14px; border-radius: 999px; background: var(--cream); color: var(--deep); font-size: 13.5px; font-weight: 600; line-height: 1.5; }
-.cl-side h2 { margin-top: 14px; font-size: 44px; font-weight: 600; line-height: 1.45; }
-.cl-side.is-left { justify-self: end; max-width: 360px; }
-.cl-side.is-right { max-width: 340px; }
-.cl-side p { color: var(--muted); font-size: 18px; line-height: 1.7; }
-.cl-side .cl-side-note { margin-top: 16px; color: var(--deep); font-size: 15px; font-weight: 600; line-height: 1.5; }
-.cl-device { position: relative; width: var(--cl-pw); height: var(--cl-ph); }
-.cl-device-frame { position: relative; width: 100%; height: 100%; padding: 10px; border-radius: calc(var(--cl-pw) * 0.17); background: #141210;
-  box-shadow: inset 0 0 0 2px #3A3330, 0 50px 90px -34px rgba(28, 25, 23, 0.45); }
-.cl-island { position: absolute; left: 50%; top: 18px; z-index: 2; width: 30%; height: 22px; translate: -50% 0; border-radius: 12px; background: #000000; }
-.cl-screen { display: block; width: 100%; height: 100%; border-radius: calc(var(--cl-pw) * 0.17 - 10px); object-fit: cover; object-position: top; }
-.cl-screen.is-desk, .cl-deck, .cl-lw-probe { display: none; }
-/* the computer's keyboard deck, under the lid once the phone has turned into it */
-.cl-deck { position: absolute; left: -4%; top: 100%; width: 108%; height: 16px; border-radius: 0 0 16px 16px / 0 0 12px 12px; transform-origin: 50% 0;
-  background: linear-gradient(180deg, #ECEAE7, #CFCBC6 70%, #B9B4AE); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 20px 30px -18px rgba(28, 25, 23, 0.45); }
-.cl-deck::before { content: ''; position: absolute; left: 50%; top: 0; width: 15%; height: 6px; translate: -50% 0; border-radius: 0 0 8px 8px; background: #B5B0AA; }
-.cl-notice { position: absolute; left: -30px; bottom: 21%; z-index: 3; display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 10px; border-radius: 18px; }
-.cl-notice-icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: #18A66A; color: #FFFFFF; }
-.cl-notice-text { display: flex; flex-direction: column; }
-.cl-notice-text b { display: flex; gap: 8px; font-size: 14px; font-weight: 600; line-height: 1.45; white-space: nowrap; }
-.cl-notice-text em { color: var(--green); font-style: normal; }
-.cl-notice-text small { color: var(--muted); font-size: 12px; line-height: 1.45; white-space: nowrap; }
-
 /* Who it is for: a small heading over the kinds of work moving past, each with a plain icon (owner, 2026-10-30) */
 .cl-jobs { padding: 40px 0 6px; }
 .cl-jobs-title { margin: 0 0 14px; padding: 0 20px; color: var(--ink); font-size: 16px; font-weight: 600; line-height: 1.5; text-align: center; }
@@ -214,26 +141,19 @@ a:hover > .cl-roll > span + span, a:focus-visible > .cl-roll > span + span { tra
 .cl-head h2 { margin-top: 16px; font-size: 52px; font-weight: 600; line-height: 1.45; }
 .cl-head > p { margin-top: 10px; color: var(--muted); font-size: 18.5px; line-height: 1.65; }
 
-/* ── 2 · the problems: glass notes around the heading ─────────────────────────────────────────────── */
-.cl-problem { position: relative; overflow: hidden; padding: 120px 24px 130px; }
-.cl-problem-stage { position: relative; z-index: 1; max-width: 1160px; margin: 0 auto; }
-.cl-problem-head { position: relative; z-index: 1; text-align: center; }
-.cl-problem-head h2 { margin-top: 16px; font-size: 56px; font-weight: 600; line-height: 1.45; }
+/* ── 2 · the problems: the owner's five lines, upright and dark, beside the heading ───────────────── */
+.cl-problem { position: relative; padding: 88px 24px 0; }
+.cl-problem-stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 72px; max-width: 1160px; margin: 0 auto; }
+.cl-problem-head h2 { margin-top: 14px; font-size: 52px; font-weight: 600; line-height: 1.45; }
 .cl-problem-head p { margin-top: 10px; color: var(--muted); font-size: 19px; line-height: 1.6; }
-.cl-notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 700px; margin: 48px auto 0; }
-.cl-note { display: block; }
-/* The owner's line breaks are kept; a line longer than its note wraps inside it rather than running out. */
-.cl-note .gl-hand .gl-nw { white-space: normal; }
-.cl-note-in { display: flex; flex-direction: column; gap: 10px; height: 100%; padding: 18px 20px 20px; border-radius: 24px; font-size: 21px; line-height: 1.75; }
-.cl-note-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: #FFE2D1; color: var(--rust); }
-.cl-note.is-1 { rotate: -3deg; }
-.cl-note.is-2 { rotate: 2deg; }
-.cl-note.is-3 { rotate: 2deg; }
-.cl-note.is-4 { rotate: -2deg; }
-.cl-note.is-5 { rotate: -1.5deg; }
+.cl-notes { display: grid; }
+.cl-note { display: flex; align-items: center; gap: 20px; padding: 20px 0; border-top: 1px solid rgba(28, 25, 23, 0.12); color: var(--ink); font-size: 21px; font-weight: 500; line-height: 1.6; }
+.cl-note:last-child { border-bottom: 1px solid rgba(28, 25, 23, 0.12); }
+.cl-note-icon { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 16px; background: #FFE2D1; color: var(--rust); }
+.cl-note-text { min-width: 0; }
 
 /* ── 3 · the price ────────────────────────────────────────────────────────────────────────────────── */
-.cl-pricing { position: relative; overflow: hidden; padding: 120px 24px 110px; }
+.cl-pricing { position: relative; overflow: hidden; padding: 88px 24px 72px; }
 .cl-underline { position: relative; display: inline-block; }
 .cl-underline svg { position: absolute; left: -2%; bottom: -8px; width: 104%; height: 18px; overflow: visible; }
 .cl-underline path { fill: none; stroke: var(--orange); stroke-width: 5; stroke-linecap: round; }
@@ -263,39 +183,14 @@ a:hover > .cl-roll > span + span, a:focus-visible > .cl-roll > span + span { tra
 .cl-center { position: relative; z-index: 1; display: flex; justify-content: center; margin-top: 18px; }
 
 /* ── 4 · what it does: each feature on a page of its own ─────────────────────────────────────────── */
-.cl-features { position: relative; padding: 120px 24px 10px; }
-.cl-feat { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 80px; max-width: 1200px; min-height: min(86svh, 820px); margin: 0 auto; padding: 70px 24px; }
-.cl-feat.is-chat { display: block; max-width: 1320px; min-height: 0; }
-.cl-feat-text h2 { font-size: 54px; font-weight: 600; line-height: 1.45; }
-.cl-feat-text p { margin-top: 16px; max-width: 520px; color: var(--muted); font-size: 18.5px; line-height: 1.7; }
-.cl-feat-text.is-center { max-width: 820px; margin: 0 auto; text-align: center; }
-.cl-feat-text.is-center p { margin-inline: auto; max-width: 640px; }
-.cl-feat-apps { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
 /* Which plan a feature is in (owner, 2026-10-29): KRAROK PRO as on the Pro card, or what Free gives, above the title. */
-.cl-tier { display: inline-flex; align-items: center; gap: 7px; padding: 4px 14px; border-radius: 999px; background: #F2F1EF; color: var(--ink); font-size: 13.5px; font-weight: 600; line-height: 1.5; }
-.cl-tier.is-pro { padding: 4px 14px 4px 6px; background: var(--cream); color: var(--deep); font-family: 'IBM Plex Sans', var(--font-sans); font-size: 12.5px; letter-spacing: 0.14em; }
-.cl-tier.is-pro img { width: 20px; height: 20px; }
-.cl-tier + h2 { margin-top: 14px; }
 /* The live chat screen (ChatLive.tsx), drawn at the app's window size and scaled to the figure; it fills its stage. */
 .cl-chatlive { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .cl-chatlive-stage { position: relative; overflow: hidden; background: var(--white, #FFFFFF); text-align: left; } /* the app's own alignment, not the section's centring */
 .cl-chatlive-stage > .asx { position: absolute !important; inset: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; }
-/* The A4 documents (DocsLive.tsx): each sheet drawn at its real size and scaled to its card. */
-.cl .gl-doc .cl-sheet { position: relative; width: 100%; aspect-ratio: 210 / 297; overflow: hidden; border-radius: 10px; background: #FFFFFF;
-  box-shadow: 0 0 0 1px rgba(28, 25, 23, 0.06), 0 26px 50px -18px rgba(28, 25, 23, 0.28); }
-.cl .gl-doc .cl-sheet-in { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-.cl-docs-live { width: 100%; display: flex; justify-content: center; }
 /* the chips only (the logos inside are spans too and keep their own look) */
-.cl-feat-apps > span { display: inline-flex; align-items: center; gap: 8px; padding: 7px 16px 7px 10px; border-radius: 999px; background: #F7F6F5; font-size: 14.5px; font-weight: 600; line-height: 1.5; }
-.cl-feat-visual { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; }
-.cl-feat:not(.is-in) .gl-demo, .cl-feat:not(.is-in) .gl-demo * { animation-play-state: paused !important; }
-.cl-feat.is-remind .gl-phone-demo { scale: 1.12; margin: 36px 0; }
-/* each document drops in from a little above its place: room for that */
-.cl-feat.is-docs .cl-feat-visual { padding-top: 34px; }
-.cl .gl-docs { width: 100%; max-width: 620px; }
 .cl .gl-cal { width: 100%; max-width: 580px; }
 /* The real chat screen, big */
-.cl-feat-shot { margin: 52px auto 0; }
 .cl-chatshot { position: relative; overflow: hidden; aspect-ratio: 1440 / 900; border-radius: 30px; background: #FBFAF9;
   box-shadow: 0 0 0 1px rgba(28, 25, 23, 0.08), 0 46px 90px -46px rgba(28, 25, 23, 0.4); }
 /* เลขากระรอก beside the recording, doing what it does there (the chat's own figure and motions, assistant.css) */
@@ -322,7 +217,6 @@ a:hover > .cl-roll > span + span, a:focus-visible > .cl-roll > span + span { tra
 @keyframes cl-hop { 0% { transform: translateY(0); } 40% { transform: translateY(-10px); } 70% { transform: translateY(0); } 85% { transform: translateY(-3px); } 100% { transform: translateY(0); } }
 @keyframes cl-glow { 0%, 100% { opacity: 0.75; transform: scale(0.94); } 50% { opacity: 1; transform: scale(1.06); } }
 @keyframes cl-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
-.cl-feat-shot figcaption { margin-top: 16px; color: var(--faint); font-size: 13.5px; line-height: 1.5; text-align: center; }
 /* the motions, on white with quiet grey shadows */
 .cl .gl-chat { box-shadow: var(--cl-shadow); }
 .cl .gl-device { box-shadow: inset 0 0 0 2px #3A3330, 0 40px 80px -30px rgba(28, 25, 23, 0.45); }
@@ -332,7 +226,7 @@ a:hover > .cl-roll > span + span, a:focus-visible > .cl-roll > span + span { tra
 .cl .gl-cal { box-shadow: var(--cl-shadow); }
 
 /* ── 5 · questions ────────────────────────────────────────────────────────────────────────────────── */
-.cl-faq { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 60px; max-width: 1200px; margin: 0 auto; padding: 120px 24px; }
+.cl-faq { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 60px; max-width: 1200px; margin: 0 auto; padding: 88px 24px 80px; }
 .cl-faq-side { align-self: start; position: sticky; top: calc(var(--bar) + 30px); }
 .cl-faq-side h2 { margin-top: 16px; font-size: 48px; font-weight: 600; line-height: 1.45; }
 .cl-faq-side p { margin-top: 10px; color: var(--muted); font-size: 18px; line-height: 1.65; }
@@ -353,7 +247,7 @@ a:hover > .cl-roll > span + span, a:focus-visible > .cl-roll > span + span { tra
 
 /* ── 6 · the close: a solid CI card with a ribbon running through it ─────────────────────────────── */
 .cl-final { padding: 0 24px 40px; }
-.cl-final-card { position: relative; overflow: hidden; max-width: 1240px; margin: 0 auto; padding: 100px 24px 80px; border-radius: 44px; text-align: center;
+.cl-final-card { position: relative; overflow: hidden; max-width: 1240px; margin: 0 auto; padding: 64px 24px 56px; border-radius: 44px; text-align: center;
   background: linear-gradient(140deg, #A63F1B 0%, #C24A16 40%, #E65F2B 100%); box-shadow: 0 30px 60px -36px rgba(28, 25, 23, 0.5); }
 .cl-ribbon { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .cl-ribbon path { fill: none; stroke: rgba(255, 231, 191, 0.3); stroke-width: 46; stroke-linecap: round; }
@@ -449,121 +343,39 @@ a:hover > .cl-roll > span + span, a:focus-visible > .cl-roll > span + span { tra
 .cl.is-en .cl-hero .gl-loop { font-family: 'Nunito', 'IBM Plex Sans', var(--font-sans); font-weight: 800; letter-spacing: -0.005em; }
 /* Lines of a heading or a short paragraph come out about the same length, never one word left alone (owner, 2026-10-30:
    "ให้มันทัดมันเท่ากัน ... เป็นระเบียบ") */
-.cl h1, .cl h2, .cl h3, .cl-head > p, .cl-feat-text p, .cl-problem-head p, .cl-plan-text, .cl-side p, .cl-final p { text-wrap: balance; }
-.cl.is-en .cl-feat-text h2 { font-size: clamp(36px, 3.4vw, 46px); }
-.cl.is-en .cl-feat-text h2 .gl-nw { white-space: normal; }
+.cl h1, .cl h2, .cl h3, .cl-head > p, .cl-problem-head p, .cl-final p { text-wrap: balance; }
 
 /* The narrowest phones: taller calendar days, so the day and its amount keep apart. */
 @media (max-width: 360px) { .cl .gl-cal-cell { aspect-ratio: 1 / 1.3; } }
-
-/* Wide screens: the hero's cards float beside the words; the notes around the problem heading. */
-@media (min-width: 1200px) {
-  .cl-top { min-height: 720px; }
-  .cl-tiles { position: absolute; inset: 0; display: block; max-width: 1400px; margin: 0 auto; }
-  .cl-tile { position: absolute; }
-  .cl-tile.is-7, .cl-tile.is-8 { display: block; }
-  /* Design A (owner, 2026-12-01, after the launch countdown ended): a size up, and the cards gather round the phone,
-     which now stands right under the words. */
-  .cl-hero { max-width: 960px; }
-  .cl-hero h1 { font-size: clamp(60px, 5.2vw, 76px); }
-  .cl.is-en .cl-hero h1 { font-size: clamp(44px, 4.1vw, 62px); }
-  .cl-cta { margin-top: 18px; }
-  .cl-tile.is-1 { left: 11%; top: 17%; }
-  .cl-tile.is-7 { left: 2.5%; top: 46%; }
-  .cl-tile.is-4 { left: 15%; top: 67%; }
-  .cl-tile.is-3 { left: 21%; top: 84%; }
-  .cl-tile.is-8 { right: 2.5%; top: 38%; }
-  .cl-tile.is-5 { right: 16%; top: 65%; }
-  .cl-tile.is-2 { right: 21%; top: 83%; }
-  .cl-tile.is-9 { right: 11%; top: 17%; }
-  .cl-tile.is-10 { left: 5%; top: 30%; }
-  .cl-tile.is-1 { --dx: 6; --dy: 18; } .cl-tile.is-7 { --dx: 4; --dy: 10; } .cl-tile.is-4 { --dx: 7; --dy: 22; } .cl-tile.is-3 { --dx: 5; --dy: 14; }
-  .cl-tile.is-8 { --dx: 4; --dy: 12; } .cl-tile.is-5 { --dx: 7; --dy: 20; } .cl-tile.is-2 { --dx: 5; --dy: 16; }
-  .cl-tile.is-9 { --dx: 6; --dy: 18; } .cl-tile.is-10 { --dx: 6; --dy: 16; }
-  .cl-problem-stage { height: 620px; }
-  .cl-problem-head { position: absolute; left: 50%; top: 170px; width: 520px; margin-left: -260px; }
-  .cl-notes { display: block; max-width: none; margin: 0; }
-  /* Each note is as wide as its longest line (the owner's lines, 2026-10-29), between 270px and 340px. */
-  .cl-note { position: absolute; width: max-content; min-width: 270px; max-width: 340px; }
-  .cl.is-en .cl-note { width: 270px; min-width: 0; max-width: none; } /* English wraps; the heading beside it is wider */
-  .cl-note.is-1 { left: 0; top: 40px; }
-  .cl-note.is-2 { right: 0; top: 10px; }
-  .cl-note.is-3 { left: 0; top: 380px; }
-  .cl-note.is-4 { right: 30px; top: 330px; }
-  .cl-note.is-5 { left: 0; right: 0; top: 470px; margin-inline: auto; }
-}
-
-/* Below the wide layout the notes sit in rows: a smaller tilt and more room, so tilted, bobbing notes never meet. */
-@media (max-width: 1199px) {
-  .cl-notes { gap: 30px 18px; }
-  .cl-note.is-1, .cl-note.is-4 { rotate: -1.5deg; }
-  .cl-note.is-2, .cl-note.is-3 { rotate: 1.5deg; }
-  .cl-note.is-5 { rotate: -1deg; }
-}
 
 /* iPads and smaller computers */
 @media (max-width: 1099px) {
   .cl-links { display: none; }
   .cl-help-link { display: inline-flex; }
-  .cl-feat { grid-template-columns: minmax(0, 1fr); gap: 40px; max-width: 680px; min-height: 0; padding: 80px 24px; text-align: center; }
-  .cl-feat-text { order: -1; }
-  .cl-feat-text p { margin-inline: auto; }
-  .cl-feat-apps { justify-content: center; }
-  .cl-feat.is-remind .gl-phone-demo { scale: none; margin: 0; }
   .cl-faq { grid-template-columns: minmax(0, 1fr); gap: 32px; max-width: 760px; }
   .cl-faq-side { position: static; text-align: center; }
 }
 @media (max-width: 959px) {
-  .cl-hero h1 { font-size: 46px; }
-  .cl-stage { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 30px; padding: 30px 24px 90px; text-align: center; }
-  .cl-side.is-left, .cl-side.is-right { justify-self: center; max-width: 560px; }
-  .cl-side h2 { font-size: 38px; }
-  .cl-head h2, .cl-problem-head h2, .cl-feat-text h2 { font-size: 42px; }
+  .cl-problem-stage { grid-template-columns: minmax(0, 1fr); gap: 24px; max-width: 620px; }
+  .cl-problem-head { text-align: center; }
+  .cl-head h2, .cl-problem-head h2 { font-size: 42px; }
   .cl-plans { grid-template-columns: minmax(0, 1fr); max-width: 560px; }
   .cl-final h2 { font-size: 42px; }
 }
 
 /* Phones */
 @media (max-width: 743px) {
-  .cl { --bar: 78px; --cl-pw: min(272px, 70vw); }
+  .cl { --bar: 78px; }
   .cl-bar { top: 10px; padding: 0 10px; }
   .cl-bar-in { height: 56px; padding: 0 6px 0 16px; }
   .cl-progress { left: 20px; right: 20px; }
-  /* Design E (owner, 2026-12-01, over the rust panel of design D): white, a start button of its own width, the total as a
-     plain line, the phone right under them and LINE, Gmail, 08:00 and +฿5,000 holding on to its edges (the owner's picture;
-     the amounts in the screen stay readable). */
-  .cl-top { z-index: 3; padding: calc(var(--bar) + 26px) 18px 0; }
   .cl-hero .cl-btn.is-big { width: 232px; min-height: 58px; }
   .cl-hero .cl-mag { justify-content: center; }
-  .cl-stage .cl-notice { display: none; }
-  .cl-tiles { position: absolute; left: 50%; top: calc(100% + 26px); width: min(100%, 390px); height: 0; margin: 0; translate: -50% 0; display: block; pointer-events: none; }
-  .cl-tile { position: absolute; }
-  .cl-tile-card { min-height: 52px; padding: 8px 12px 8px 8px; border-radius: 17px; }
-  .cl-tile:not(.has-text) .cl-tile-card { width: 52px; }
-  .cl-tile.is-bare .cl-tile-card { height: 52px; }
-  .cl-tile-bare { scale: 0.8387; }
-  .cl-tile-icon { width: 30px; height: 30px; }
-  .cl-tile-pair b { font-size: 14px; }
-  .cl-tile-pair small { font-size: 11px; }
-  .cl-tile.is-4 { display: none; }
-  /* from the phone's top, in phone widths (--cl-pw), so they keep their place on every phone */
-  .cl-tile.is-5 { right: 12px; top: calc(var(--cl-pw) * 0.1); }
-  .cl-tile.is-1 { left: 14px; top: calc(var(--cl-pw) * 0.38); }
-  .cl-tile.is-2 { right: 6px; top: calc(var(--cl-pw) * 0.9); }
-  .cl-tile.is-3 { left: 6px; top: calc(var(--cl-pw) * 1.17); }
-  .cl-tile.is-9 { left: 10px; top: calc(var(--cl-pw) * 0.88); }
-  .cl-tile.is-10 { right: 10px; top: calc(var(--cl-pw) * 0.52); }
-  /* Two lines on phones (owner, 2026-10-29): the first line (about 10.6 times the type size wide) fits the screen. */
-  .cl-hero h1 { font-size: min(32px, calc((100vw - 36px) / 11.4)); line-height: 1.45; }
   .cl-launch { margin-top: 16px; }
   .cl-hero .cl-btn.is-big { min-height: 60px; padding: 0 28px; font-size: 18px; }
-  .cl-perch { width: 1.25em; height: 1.25em; bottom: 0.16em; }
   .cl-launch .cl-tiles-count { gap: 8px; }
-  /* English on phones: the headline sized to its two lines (the wider, with the squirrel, is 12.45 type-widths), headings a
-     size down from Thai's */
-  .cl.is-en .cl-hero h1 { font-size: min(34px, calc((100vw - 36px) / 12.7)); }
-  .cl.is-en .cl-feat-text h2 { font-size: 28px; }
-  .cl.is-en .cl-head h2, .cl.is-en .cl-problem-head h2, .cl.is-en .cl-side h2, .cl.is-en .cl-final h2 { font-size: 27px; }
+  /* English on phones: headings a size down from Thai's */
+  .cl.is-en .cl-head h2, .cl.is-en .cl-problem-head h2, .cl.is-en .cl-final h2 { font-size: 27px; }
   .cl-launch-label { font-size: 15px; }
   .cl-launch .cl-tick { width: min(78px, calc((100vw - 36px - 24px) / 4)); height: 72px; border-radius: 19px; }
   .cl-launch .cl-tick b { font-size: 30px; }
@@ -571,20 +383,14 @@ a:hover > .cl-roll > span + span, a:focus-visible > .cl-roll > span + span { tra
   .cl-mag { display: flex; width: 100%; padding: 0; }
   .cl-mag .cl-btn { width: 100%; }
   .cl-btn.is-big { min-height: 56px; font-size: 17px; }
-  .cl-stage { gap: 24px; padding: 26px 18px 70px; }
-  .cl-device { order: -1; } /* the phone first, right under the words; its heading and lines after it */
-  .cl-side h2 { font-size: 30px; }
-  .cl-side p { font-size: 15.5px; }
   .cl-ticker { padding: 14px 0; }
   .cl-tick-item { font-size: 13px; }
   .cl-head h2, .cl-problem-head h2 { font-size: 30px; }
-  .cl-head > p, .cl-problem-head p { font-size: 15.5px; }
-  .cl-problem { padding: 76px 16px 86px; }
-  .cl-notes { grid-template-columns: minmax(0, 1fr); gap: 28px; max-width: 340px; margin-top: 34px; }
-  .cl-note-in { flex-direction: row; align-items: flex-start; gap: 12px; padding: 14px 16px; border-radius: 20px; font-size: 18px; }
-  .cl-note:nth-child(even) { margin-left: 18px; }
-  .cl-note:nth-child(odd) { margin-right: 18px; }
-  .cl-pricing { padding: 76px 14px 70px; }
+  .cl-head > p, .cl-problem-head p { font-size: 16px; }
+  .cl-problem { padding: 64px 16px 0; }
+  .cl-note { gap: 14px; padding: 15px 0; font-size: 17px; }
+  .cl-note-icon { width: 42px; height: 42px; border-radius: 14px; }
+  .cl-pricing { padding: 64px 14px 52px; }
   .cl-head .cl-underline { display: block; width: fit-content; margin: 0 auto; }
   .cl-plans { margin-top: 40px; gap: 14px; }
   .cl-plan { padding: 26px 22px 26px; border-radius: 26px; }
@@ -595,25 +401,20 @@ a:hover > .cl-roll > span + span, a:focus-visible > .cl-roll > span + span { tra
   .cl-price-was { font-size: 16px; }
   .cl-price > span { font-size: 14px; }
   .cl-center { margin-top: 28px; }
-  .cl-features { padding: 76px 16px 0; }
-  .cl-feat { gap: 28px; padding: 64px 16px; }
-  .cl-feat-text h2 { font-size: 32px; }
-  .cl-feat-text p { font-size: 15.5px; }
-  .cl-feat-shot { margin-top: 32px; }
   /* a phone in the page, not the page itself (owner, 2026-10-30: "มันเต็มจอจนเกินไป ลดขนาดลง"): smaller, with the hero
      phone's dark bezel */
   .cl-chatshot { max-width: 272px; margin: 0 auto; aspect-ratio: 390 / 844; border-radius: 40px; box-shadow: 0 0 0 7px #1C1917, 0 0 0 8px rgba(28, 25, 23, 0.25), 0 36px 60px -30px rgba(28, 25, 23, 0.5); }
   .cl-buddy { position: relative; left: auto; bottom: auto; width: fit-content; margin: 0 auto 16px; padding-right: 20px; }
   .cl-buddy-face { width: 68px; height: 68px; }
   .cl-buddy-text { min-width: 150px; }
-  .cl-faq { padding: 70px 16px; }
+  .cl-faq { padding: 60px 16px 56px; }
   .cl-faq-side h2 { font-size: 30px; }
   .cl-faq-side p { font-size: 15px; }
   .cl-faq summary { padding: 16px 16px 16px 20px; font-size: 15.5px; }
   .cl-faq summary span { width: 30px; height: 30px; }
   .cl-faq details p { padding: 0 20px 18px; font-size: 14.5px; }
   .cl-final { padding: 0 10px 24px; }
-  .cl-final-card { padding: 64px 16px 48px; border-radius: 32px; }
+  .cl-final-card { padding: 40px 16px 40px; border-radius: 32px; }
   .cl-final h2 { font-size: 30px; }
   .cl-ribbon path { stroke-width: 34; }
   .cl-tiles-count { gap: 7px; }
@@ -641,35 +442,6 @@ a:hover > .cl-roll > span + span, a:focus-visible > .cl-roll > span + span { tra
   .cl-help-actions { display: grid; grid-template-columns: 1fr 1.4fr; }
 }
 
-/* The pinned scene: computers and iPads held sideways, with motion. GSAP moves the parts (CleanLanding.tsx, SCENE).
-   The floating bar sits over the scene; the scene keeps its room clear. */
-@media (min-width: 960px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) {
-  .cl { --cl-pw: clamp(232px, calc((100svh - var(--bar) - 48px) * 0.47), 300px); --cl-lw: min(54vw, 880px, calc((100svh - var(--bar) - 90px) * 1.42)); }
-  .cl-pin { height: 100svh; overflow: hidden; }
-  .cl-top { position: absolute; inset: 0; max-width: none; min-height: 0; padding: calc(var(--bar) + clamp(20px, 6svh, 70px)) 24px 0; }
-  .cl-stage { position: absolute; inset: 0; z-index: 1; display: block; max-width: none; margin: 0; padding: 0; }
-  /* The device is centred below the bar (GSAP keeps it centred with xPercent/yPercent while it changes size). */
-  .cl-device { position: absolute; left: 50%; top: calc(50% + var(--bar) / 2); width: auto; height: auto; }
-  .cl-device-frame { width: var(--cl-pw); height: var(--cl-ph); }
-  .cl-screen { position: absolute; left: 10px; top: 10px; width: calc(100% - 20px); height: calc(100% - 20px); }
-  .cl-screen.is-desk { display: block; opacity: 0; border-radius: 9px; }
-  .cl-deck { display: block; visibility: hidden; }
-  .cl-lw-probe { display: block; position: absolute; left: 0; top: 0; width: var(--cl-lw); height: 1px; visibility: hidden; pointer-events: none; }
-  .cl-island { width: 84px; }
-  /* The words sit outside the computer it becomes, so they never move while it changes. */
-  .cl-side { position: absolute; top: calc(50% + var(--bar) / 2); translate: 0 -50%; width: min(320px, calc(50% - var(--cl-lw) / 2 - 56px - 4vw)); max-width: none; }
-  .cl-side.is-left { right: calc(50% + var(--cl-lw) / 2 + 56px); justify-self: auto; }
-  .cl-side.is-right { left: calc(50% + var(--cl-lw) / 2 + 56px); }
-  .cl-side h2 { font-size: clamp(26px, 2.4vw, 38px); }
-  .cl-side p { font-size: 16.5px; }
-  .cl.is-en .cl-side h2 .gl-nw { white-space: normal; }
-}
-@media (min-width: 960px) and (max-width: 1199px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) {
-  .cl { --cl-lw: min(50vw, calc((100svh - var(--bar) - 90px) * 1.42)); }
-  .cl-hero h1 { font-size: 48px; }
-  .cl-tiles { margin-top: 20px; } /* clear of the launch countdown while the cards bob */
-}
-
 /* Without motion everything is simply in place (GSAP does nothing then). */
 @media (prefers-reduced-motion: reduce) {
   .cl-roll > span { transition: none; }
@@ -695,24 +467,17 @@ a:hover > .cl-roll > span + span, a:focus-visible > .cl-roll > span + span { tra
 }
 @media (max-width: 359px) { .cl-bar .krarok-brand-name { display: none; } }
 .cl-plans-v6 { scroll-margin-top: 90px; margin-top: 28px; }
-.cl-signups-mark img[src*="profile"] { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.cl-signups-mark .v7-sq { --sq: 58px; margin-top: 4px; }
 
 /* The client's sign-off link (owner, 2026-12-08), right after the documents: the app's sign page playing (v6/DocExamples.tsx)
    on a flat light panel, drawn a little larger than on the plan cards. The panel keeps its size while the drawing loads. */
-.cl-feat-visual.is-sign { align-self: center; padding: 48px 40px; border-radius: 36px; background: #F4F2F0; }
-.cl-sign-live { zoom: 1.18; }
-.cl-sign-live .fx6-sign { box-shadow: 0 0 0 1px rgba(28, 25, 23, 0.06), 0 34px 60px -26px rgba(28, 25, 23, 0.4); }
-.cl-sign-wait { width: 318px; height: 506px; border-radius: 16px; background: #FFFFFF; box-shadow: 0 0 0 1px rgba(28, 25, 23, 0.06); }
 /* Every feature, by topic (v6/FeatureShowcase.tsx) */
-.cl-all { position: relative; padding: 120px 0 40px; }
+.cl-all { position: relative; padding: 88px 0 0; }
 @media (max-width: 1099px) {
-  .cl-feat-visual.is-sign { justify-self: center; width: min(100%, 560px); box-sizing: border-box; }
 }
 @media (max-width: 959px) {
-  .cl-all { padding: 76px 0 16px; }
+  .cl-all { padding: 64px 0 0; }
 }
 @media (max-width: 743px) {
-  .cl-feat-visual.is-sign { padding: 28px 12px; border-radius: 28px; }
-  .cl-sign-live { zoom: 1; }
 }
-@media (max-width: 374px) { .cl-sign-live { zoom: 0.82; } }
+@media (max-width: 374px) { .v7-signed-live { zoom: 0.84; } }

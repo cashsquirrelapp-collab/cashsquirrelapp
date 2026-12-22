@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 test.use({ serviceWorkers: 'block' });
 
-const HERO = 'ตั้งแต่รับงาน จนถึงรับเงิน ให้เลขากระรอกดูแล';
+const HERO = 'ผู้ช่วยจัดการงานของฟรีแลนซ์ ตั้งแต่รับงาน จนเงินเข้าบัญชี';
 
 function watch(page: Page) {
   const urls: string[] = [];
@@ -28,17 +28,14 @@ test('a visitor gets the landing from its own files: no app, no 1024 px mascot p
   await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName(HERO);
   await expect(page.locator('a[href^="https://line.me/"]').first()).toBeVisible();
   // Down the whole page, so every lazy picture has its turn.
-  for (let y = 0; y < 16000; y += 700) { await page.evaluate(top => window.scrollTo(0, top), y); await page.waitForTimeout(60); }
+  for (let y = 0; y < 18000; y += 700) { await page.evaluate(top => window.scrollTo(0, top), y); await page.waitForTimeout(60); }
   await page.waitForTimeout(800);
   expect(seen.app()).toBe(false);
   expect(seen.bigMascots()).toEqual([]);
-  expect(seen.urls.some(path => path.startsWith('/landing-v6/mascot/'))).toBe(true);
-  // The topic buttons show the small copies, drawn whole (on a computer: phones show the words only, and since 2026-12-16
-  // the chats are LINE's own cards, with LINE's own pictures).
-  await page.setViewportSize({ width: 1365, height: 900 });
-  const topic = page.locator('img[src="/landing-v6/mascot/document.webp"]:visible').first();
-  await topic.scrollIntoViewIfNeeded();
-  await expect.poll(() => topic.evaluate(img => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth)).toBe(162);
+  // The app's pictures: a phone gets the phone's, and of the computer's only the big board's four views (owner's new landing, 2026-12-22).
+  const shots = seen.urls.filter(path => path.startsWith('/landing-v7/')).map(path => path.slice('/landing-v7/'.length));
+  expect(shots).toEqual(expect.arrayContaining(['phone-board.webp', 'phone-edit.webp', 'phone-calendar.webp', 'board.webp']));
+  expect(shots.filter(name => !name.startsWith('phone-') && !['qr.webp', 'board.webp', 'calendar.webp', 'table.webp', 'timeline.webp'].includes(name))).toEqual([]);
 });
 
 test('signed in on the server but not yet in this browser (back from Google sign-in at /): the app opens, not the landing', async ({ page }) => {

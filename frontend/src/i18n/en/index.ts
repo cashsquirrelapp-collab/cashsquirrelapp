@@ -26,6 +26,7 @@ import { landing } from './landing';
 import { landing4 } from './landing4';
 import { landing5 } from './landing5';
 import { landing6 } from './landing6';
+import { landing7 } from './landing7';
 import { misc } from './misc';
 import { mobile } from './mobile';
 import { onboarding } from './onboarding';
@@ -43,6 +44,7 @@ import { jobReminder } from './jobReminder';
 export const EN: Record<string, string> = {
   // first, so the app's own wording wins wherever the landing's examples share a Thai word
   ...landing6,
+  ...landing7,
   ...documentsPhone,
   ...consent,
   ...labs,

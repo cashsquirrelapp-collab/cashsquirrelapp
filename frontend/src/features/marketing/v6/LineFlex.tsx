@@ -101,7 +101,8 @@ function Picture({ node, style }: { node: Node; style: React.CSSProperties }) {
   const [w, h] = String(node.aspectRatio ?? '1:1').split(':').map(Number);
   const css: React.CSSProperties = { ...style, flex: '0 0 auto', width, maxWidth: '100%', aspectRatio: `${w} / ${h}`, objectFit: node.aspectMode === 'cover' ? 'cover' : 'contain',
     alignSelf: node.align === 'start' ? 'flex-start' : node.align === 'end' ? 'flex-end' : width === '100%' ? 'stretch' : 'center', background: str(node.backgroundColor), display: 'block' };
-  return <img src={String(node.url)} alt="" loading="lazy" decoding="async" style={css} />;
+  // the official 1024 px mascot pictures, from their small copies (landing-v6/mascot)
+  return <img src={String(node.url).replace(/^\/line\/mascot-v6-(\w+)\.png$/, '/landing-v6/mascot/$1.webp')} alt="" loading="lazy" decoding="async" style={css} />;
 }
 
 function Button({ node, style }: { node: Node; style: React.CSSProperties }) {
@@ -146,6 +147,7 @@ export function FlexBubble({ bubble }: { bubble: Node }) {
 /** A LINE message: text as LINE's grey-less white bubble, a Flex card as its bubble or a row of them (a carousel). */
 export function FlexMessage({ message }: { message: Node }) {
   if (message.type === 'text') return <div className="fx6-says"><div className="fx6-says-text">{words(message.text)}</div></div>;
+  if (message.type === 'image') return <img className="lf6-photo is-sent" src={String(message.originalContentUrl)} alt={tr('รูป QR รับเงินตัวอย่าง')} loading="lazy" decoding="async" />;
   const contents = message.contents as Node | undefined;
   if (!contents) return null;
   const alt = <span className="lf6-sr">{words(message.altText)}</span>;

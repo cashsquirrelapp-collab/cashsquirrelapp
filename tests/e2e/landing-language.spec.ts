@@ -15,7 +15,7 @@ test('Thai only: no language switch, and Thai even when English was chosen befor
   await page.addInitScript(() => { try { localStorage.setItem('cashflow_language', 'en'); } catch { /* private window */ } });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('ตั้งแต่รับงาน จนถึงรับเงิน ให้เลขากระรอกดูแล');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('ผู้ช่วยจัดการงานของฟรีแลนซ์ ตั้งแต่รับงาน จนเงินเข้าบัญชี');
   await expect(page.locator('.cl-lang')).toHaveCount(0);
   await expect(page.locator('.cl-bar').getByRole('button', { name: /Switch to/ })).toHaveCount(0);
 });

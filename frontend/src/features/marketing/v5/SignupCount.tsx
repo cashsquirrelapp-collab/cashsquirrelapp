@@ -1,9 +1,10 @@
 import React from 'react';
+import { SiteSquirrel } from '../v7/SiteSquirrel';
 import { apiJson } from '../../../services/api';
 import { tr } from '../../../i18n/tr';
 import './signups.css';
 
-// "มีผู้สมัครแล้ว {จำนวน} คน · มาเริ่มจัดการเรื่องเงินไปด้วยกัน" (owner, 2026-10-29), above the start button under the
+// "มีผู้สมัครแล้ว {จำนวน} คน · มาเริ่มจัดการงานไปด้วยกัน" (owner, 2026-10-29), above the start button under the
 // price. The number is the real total from /api/public-stats (only the total; the server counts at most once a minute).
 // The page asks again every 60 seconds while it is open and in view; it is not called live or real time. A new total
 // rolls the digits from the old number to the new one (never from zero). While the first answer is on its way the line
@@ -63,15 +64,15 @@ export function SignupCount() {
   if (settled && count === null) {
     return (
       <div className="cl-signups is-plain">
-        <span className="cl-signups-mark" aria-hidden="true"><img src="/landing-v6/profile.png" alt="" /></span>
-        <span className="cl-signups-text"><span className="cl-signups-sub">{tr('มาเริ่มจัดการเรื่องเงินไปด้วยกัน')}</span></span>
+        <span className="cl-signups-mark" aria-hidden="true"><SiteSquirrel pose="stand" /></span>
+        <span className="cl-signups-text"><span className="cl-signups-sub">{tr('มาเริ่มจัดการงานไปด้วยกัน')}</span></span>
       </div>
     );
   }
   const [before, after] = tr('มีผู้สมัครแล้ว {0} คน', '\u0000').split('\u0000');
   return (
     <div className={`cl-signups${count === null ? ' is-waiting' : ''}`}>
-      <span key={changed} className={`cl-signups-mark${changed ? ' is-new' : ''}`} aria-hidden="true"><img src="/landing-v6/profile.png" alt="" /></span>
+      <span key={changed} className={`cl-signups-mark${changed ? ' is-new' : ''}`} aria-hidden="true"><SiteSquirrel pose="stand" /></span>
       <span className="cl-signups-text">
         {count === null
           ? <span className="cl-signups-count is-wait" aria-hidden="true" />
@@ -81,7 +82,7 @@ export function SignupCount() {
               <span aria-hidden="true">{before.trim()} <Odometer value={count} /> {after.trim()}</span>
             </span>
           )}
-        <span className="cl-signups-sub">{tr('มาเริ่มจัดการเรื่องเงินไปด้วยกัน')}</span>
+        <span className="cl-signups-sub">{tr('มาเริ่มจัดการงานไปด้วยกัน')}</span>
       </span>
     </div>
   );

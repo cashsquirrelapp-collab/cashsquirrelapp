@@ -8,7 +8,7 @@
 .cl-signups-mark { display: grid; place-items: center; flex: none; width: 50px; height: 50px; border-radius: 50%; background: var(--cream); }
 .cl-signups-mark img { width: 30px; height: 30px; }
 /* a new total: the coin turns over once */
-.cl-signups-mark.is-new img { animation: cl-signups-flip 0.9s cubic-bezier(0.22, 1, 0.36, 1) 1; }
+.cl-signups-mark.is-new .v7-sq { animation: cl-signups-flip 0.9s cubic-bezier(0.22, 1, 0.36, 1) 1; }
 @keyframes cl-signups-flip { from { transform: perspective(200px) rotateY(0deg); } to { transform: perspective(200px) rotateY(360deg); } }
 .cl-signups-text { display: flex; flex-direction: column; gap: 0; min-width: 200px; }
 .cl-signups-count { display: block; min-height: 1.45em; color: var(--ink); font-size: 18px; font-weight: 600; line-height: 1.45; }
@@ -25,7 +25,7 @@
 .cl-odo-sep { display: inline-block; padding: 0 0.06em; } /* the comma's ink stays inside its own room */
 @media (prefers-reduced-motion: reduce) {
   .cl-odo-strip { transition: none; }
-  .cl-signups-mark.is-new img, .cl-signups-count.is-wait { animation: none; }
+  .cl-signups-mark.is-new .v7-sq, .cl-signups-count.is-wait { animation: none; }
 }
 @media (max-width: 743px) {
   /* phones (design E, 2026-12-01): one plain line under the button */

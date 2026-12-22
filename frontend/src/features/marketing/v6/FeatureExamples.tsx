@@ -5,11 +5,14 @@
 import React from 'react';
 import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { PLAN_LIMITS, spaceLabel, type PlanTier } from '../../../../../shared/plans';
+import { PhoneScreen, Shot, shot } from '../v7/Frames';
+import { keep } from '../v7/keep';
 import { tr } from '../../../i18n/tr';
 import { LineChatWindow, type ChatScene, type ChatThread } from './LineChatWindow';
+import { useMedia } from './useMedia';
 import { Ask, Big, Bot, Btn, CI, Head, KV, Me, Rule, Saved } from './lineParts';
 
-export type FeatureKey = 'chat' | 'records' | 'slip' | 'docs' | 'sign' | 'brand' | 'remind' | 'chase' | 'monthly' | 'slipPro' | 'tax' | 'report' | 'import' | 'vault' | 'alarm';
+export type FeatureKey = 'board' | 'parts' | 'extra' | 'setup' | 'qr' | 'cats' | 'chat' | 'records' | 'slip' | 'docs' | 'sign' | 'brand' | 'remind' | 'chase' | 'monthly' | 'slipPro' | 'tax' | 'report' | 'import' | 'vault' | 'alarm';
 /** The examples in the order of each plan's lines in shared/planPitch.ts (paid plans' "ทุกอย่างใน … และ" has none), then
  * the landing's own extra lines (PlanCards.tsx EXTRA). */
 export const FEATURE_KEYS: Record<PlanTier, FeatureKey[]> = {
@@ -44,6 +47,15 @@ const docExample = (Example: React.ComponentType) => () => <React.Suspense fallb
 const chat = (thread: React.ReactNode) => () => <div className="fx6-phone"><LineChatWindow>{thread}</LineChatWindow></div>;
 const scene = (name: ChatScene | 'month') => () => <div className="fx6-phone"><LineChatWindow scene={name} /></div>;
 const thread = (name: ChatThread) => () => <div className="fx6-phone"><LineChatWindow thread={name} /></div>;
+
+/* ---------- ตารางงาน: the app's own pictures (scripts/landing/planner-shots.ts) ---------- */
+/** The job's own page cut to the part told about; phones get the phone's page. */
+function JobPart({ name, alt }: { name: 'job-parts' | 'job-extra'; alt: string }) {
+  const wide = useMedia('(min-width: 744px)');
+  return <div className={`v7-crop is-${name}`}><img src={shot(wide ? name : `phone-${name}`)} alt={alt} loading="lazy" decoding="async" /></div>;
+}
+const inPhone = (name: string, alt: string) => () => <div className="v7-example"><PhoneScreen><Shot name={name} phone alt={tr(alt)} /></PhoneScreen></div>;
+const EVERY: Record<PlanTier, Value> = { free: true, plus: true, pro: true };
 
 /* ---------- the reminder, as LINE really shows it ---------- */
 // Owner, 2026-12-13: "ทำ motion สำหรับฟังก์ชัน Pro หรือ Plus หรือฟรีของการแจ้งเตือน", then "ทำอันอื่นให้ดูด้วย แบบว่าตั้งเตือน
@@ -80,6 +92,32 @@ function AlarmExample({ tier }: { tier: PlanTier }) {
 }
 
 export const FEATURES: Record<FeatureKey, Feature> = {
+  // Owner, 2026-12-22: "lead with job management". On every plan; phones and computers alike.
+  board: {
+    title: 'ตารางงาน 4 มุมมอง', about: 'บอร์ด ปฏิทิน ตาราง และไทม์ไลน์ของงานชุดเดียวกัน ตั้งชื่อขั้นตอนและเลือกสีเองได้ งานขยับก็เลื่อนการ์ดไปช่องถัดไป',
+    row: 'ตารางงานและนัดหมาย', values: { free: 'ไม่จำกัด', plus: 'ไม่จำกัด', pro: 'ไม่จำกัด' },
+    example: inPhone('phone-calendar', 'หน้าตารางงานแบบปฏิทินของแอปบนมือถือ'),
+  },
+  parts: {
+    title: 'งานหลายชิ้น แยกเป็นงานย่อย', about: 'รับ 10 คลิปในงานเดียว แต่ละคลิปมีสถานะ วันส่ง บรีฟ และไฟล์ของตัวเอง เห็นทันทีว่าส่งแล้วกี่ชิ้น',
+    row: 'งานย่อยในแต่ละงาน', values: EVERY, example: () => <JobPart name="job-parts" alt={tr('งานคลิปสั้น 10 คลิป แยกเป็นงานย่อย ส่งแล้ว 4 จาก 10')} />,
+  },
+  extra: {
+    title: 'แก้เกินที่ตกลง คิดเงินเพิ่มให้', about: 'ตั้งไว้ว่าฟรี 4 ดราฟ เกินแล้วดราฟละ 300 ทุกครั้งที่แก้กดบวกหนึ่ง ยอดของงานขยับตามทันที',
+    row: 'คิดเงินเพิ่มตามที่ตกลง', values: EVERY, example: () => <JobPart name="job-extra" alt={tr('งานรีวิวสกินแคร์ แก้ 6 ดราฟ คิดเงินเพิ่ม 600 บาท')} />,
+  },
+  setup: {
+    title: 'เลขาจัดบอร์ดให้ตรงกับงาน', about: 'ถ่ายงานแต่ง ตัดต่อคลิป รับออกแบบ หรือขายบ้าน บอกเลขาว่าทำงานอะไร เลขาตั้งขั้นตอนและงานย่อยให้',
+    row: 'ให้เลขาจัดบอร์ดใน LINE', values: EVERY, example: thread('board'),
+  },
+  qr: {
+    title: 'QR พร้อมเพย์พร้อมยอดเงิน', about: 'พิมพ์ขอ QR ในแชต ได้ QR พร้อมเพย์ของคุณพร้อมยอดเงิน ส่งต่อให้ลูกค้าสแกนได้ทันที',
+    row: 'ขอ QR รับเงินใน LINE', values: EVERY, example: thread('qr'),
+  },
+  cats: {
+    title: 'รู้ว่าเงินหมดไปกับอะไร', about: 'เทียบรายรับกับรายจ่ายย้อนหลัง 6 เดือน แต่ละหมวดเพิ่มหรือลดจากเดือนก่อนเท่าไร',
+    row: 'รายงานตามหมวดหมู่', values: EVERY, example: inPhone('phone-report', 'หน้ารายงานหมวดหมู่บนมือถือ วงโดนัทรายจ่ายของเดือน'),
+  },
   chat: {
     title: 'เลขากระรอกใน LINE', about: 'พิมพ์เหมือนคุยกับเพื่อน เลขาแยกให้เองว่าเป็นรายรับหรือรายจ่าย หมวดไหน แล้วบันทึกให้ทันที ไม่ต้องเปิดแอปหรือกรอกตาราง',
     row: 'คุยกับเลขาใน LINE', values: { free: true, plus: true, pro: true },
@@ -213,7 +251,7 @@ export function FeaturePeek({ tier, keys: given, index, onMove, onClose, ctaHref
         <div className="fx6-info">
           <span className={`fx6-plan is-${look}`}>{tier ? NAMES[tier] : tr('ฟีเจอร์')} · {index + 1}/{keys.length}</span>
           <h3 id="fx6-title">{tr(feature.title)}</h3>
-          <p>{tr(feature.about)}</p>
+          <p>{keep(tr(feature.about))}</p>
           <div className="fx6-compare" role="table" aria-label={tr('เทียบแต่ละแพ็กเกจ')}>
             <div className="fx6-compare-label" role="row"><span role="columnheader">{tr(feature.row)}</span></div>
             {TIERS.map(each => {

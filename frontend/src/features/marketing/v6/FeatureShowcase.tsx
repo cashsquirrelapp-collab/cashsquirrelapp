@@ -8,19 +8,30 @@ import { useMedia } from './useMedia';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { CalendarDays, Check, ChevronDown, HandCoins, MonitorSmartphone, X } from 'lucide-react';
 import type { PlanTier } from '../../../../../shared/plans';
+import { keep } from '../v7/keep';
 import { tr, T } from '../../../i18n/tr';
 import { FEATURES, type FeatureKey } from './FeatureExamples';
 import './featureShowcase.css';
 
+// Managing jobs first (owner, 2026-12-22), then what the day after it needs. The first line of each topic is on Free.
 const GROUPS: { name: string; keys: FeatureKey[] }[] = [
-  { name: T('จดรายรับรายจ่าย'), keys: ['chat', 'slip', 'records', 'import'] },
+  { name: T('จัดการงาน'), keys: ['board', 'parts', 'extra', 'setup'] },
+  { name: T('เตือนและตามเงิน'), keys: ['alarm', 'qr', 'remind', 'chase'] },
   { name: T('เอกสาร'), keys: ['docs', 'sign', 'brand', 'vault'] },
-  { name: T('ตั้งเตือนและตามเงิน'), keys: ['alarm', 'remind', 'chase'] },
-  { name: T('สรุปและภาษี'), keys: ['monthly', 'report', 'tax'] },
+  { name: T('รายรับรายจ่าย'), keys: ['chat', 'slip', 'records', 'import'] },
+  { name: T('สรุปและภาษี'), keys: ['cats', 'monthly', 'report', 'tax'] },
 ];
+// The documents large enough to read, and the client's sign-off finished from the start (owner, 2026-12-22).
+const DocsLive = React.lazy(() => import('../v5/DocsLive').then(m => ({ default: m.DocsLive })));
+const SignedExample = React.lazy(() => import('./DocExamples').then(m => ({ default: m.SignedExample })));
+const LARGE: Partial<Record<FeatureKey, () => React.ReactNode>> = {
+  docs: () => <React.Suspense fallback={null}><DocsLive /></React.Suspense>,
+  sign: () => <div className="v7-signing" role="img" aria-label={tr('ตัวอย่าง: ลูกค้าเปิดลิงก์ พิมพ์ชื่อ เซ็นบนจอ แล้วใบเสนอราคาขึ้นว่ายืนยันแล้ว')}><React.Suspense fallback={null}><SignedExample drawing /></React.Suspense></div>,
+};
+const exampleOf = (key: FeatureKey) => (LARGE[key] ?? FEATURES[key].example)();
 /** Things every plan has that need no example of their own. */
 const EXTRAS = [
-  { icon: CalendarDays, text: T('ตารางงานและนัดหมาย') },
+  { icon: CalendarDays, text: T('นัดหมายที่ซ้ำทุกสัปดาห์') },
   { icon: HandCoins, text: T('รับเงินบางส่วนหรือแบ่งงวด') },
   { icon: MonitorSmartphone, text: T('ใช้ได้ทั้งคอม iPad มือถือ และ LINE') },
 ];
@@ -78,7 +89,6 @@ export function FeatureShowcase() {
     watch.observe(el);
     return () => { watch.disconnect(); window.clearTimeout(timer); };
   }, []);
-  const feature = FEATURES[pick];
   return (
     <div className="cs6 cs6-inline fs6" ref={root}>
       <div className="fs6-groups" role="group" aria-label={tr('หมวดฟีเจอร์')}>
@@ -101,9 +111,9 @@ export function FeatureShowcase() {
                 <div className="fs6-more" id={`fs6-more-${key}`} aria-hidden={!on} inert={!on}>
                   <div className="fs6-more-in">
                     <div className="fs6-more-body">
-                      <p>{tr(item.about)}</p>
+                      <p>{keep(tr(item.about))}</p>
                       <PlanValues feature={item} />
-                      {on && !wide ? <div className="fs6-stage is-inline">{item.example()}</div> : null}
+                      {on && !wide ? <div className="fs6-stage is-inline">{exampleOf(key)}</div> : null}
                     </div>
                   </div>
                 </div>
@@ -111,7 +121,7 @@ export function FeatureShowcase() {
             );
           })}
         </ul>
-        {wide ? <div className="fs6-stage" key={pick}>{feature.example()}</div> : null}
+        {wide ? <div className="fs6-stage" key={pick}>{exampleOf(pick)}</div> : null}
       </div>
       <div className="fs6-extra">
         <span className="fs6-extra-label">{tr('และยังมี')}</span>

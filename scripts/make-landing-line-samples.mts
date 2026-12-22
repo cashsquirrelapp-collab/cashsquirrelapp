@@ -3,7 +3,9 @@
 // written to frontend/src/features/marketing/v6/lineSamples.json, which v6/LineFlex.tsx draws as LINE draws it.
 // Run again after a LINE card's look changes:  npx tsx scripts/make-landing-line-samples.mts
 import { writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 
 process.env.APP_URL = 'https://krarok.com';
 delete process.env.LIFF_ID;
@@ -13,12 +15,18 @@ const D = await import('../backend/src/services/lineDocumentDraft.ts');
 const { appointmentSetMessage } = await import('../backend/src/ai/lineAppointmentCard.ts');
 const { savedEntriesMessage } = await import('../backend/src/ai/lineEntrySaved.ts');
 const { buildTaxSeasonMessage } = await import('../backend/src/services/taxSeason.ts');
+const { boardMessages } = await import('../backend/src/ai/lineBoardCard.ts');
+const { setUpBoard } = await import('../shared/workBoard.ts');
+const { certKeptCard } = await import('../backend/src/services/lineCerts.ts');
+const { qrPicturePng } = await import('../backend/src/services/qrPicture.ts');
 
-type Said = { from: 'me'; text?: string; image?: string; images?: number; at: string } | { from: 'bot'; message: unknown; at: string };
+type Said = { from: 'me'; text?: string; image?: string; images?: number; cert?: true; at: string } | { from: 'bot'; message: unknown; at: string };
 const me = (at: string, text: string): Said => ({ from: 'me', text, at });
 const pic = (at: string, image: string, images?: number): Said => ({ from: 'me', image, images, at });
 const bot = (at: string, ...messages: unknown[]): Said[] => messages.map(message => ({ from: 'bot', message, at }));
 
+/** The site's address, padded to the length of a PromptPay code so the QR has its usual size. */
+const QR_HOLDS = 'https://krarok.com/?from=landing-example-qr-not-a-payment-0000'.padEnd(66, '0');
 const TODAY = '2026-12-16';
 const NOW = new Date(`${TODAY}T01:00:00Z`);
 const ISSUER = { name: 'สตูดิโอตัวอย่าง', address: 'กรุงเทพฯ', taxId: '0-1055-12345-67-8', phone: '089-000-0000' };
@@ -130,7 +138,56 @@ const tax: Said[] = [
   ...bot('08:00', buildTaxSeasonMessage({ taxYear: 2569, gross: 420000, withheld: 12600, receipts: 18 }, 'open')),
 ];
 
-const scenes = { take, remind, docs, note, follow, followFree, paid, chat, slip, alarmJob, alarmJobFree, alarmMeeting, alarmErrand, chase, tax };
+// ตารางงาน (v6/FeatureExamples.tsx, 2026-12-22): what they do in one line, and the board is set up; the ids are fixed so a new run
+// changes nothing else in the file.
+let turn = 0;
+const wedding = setUpBoard({}, { about: 'รับถ่ายงานแต่ง', stages: ['รับบรีฟ', 'นัดถ่าย', 'แต่งภาพ', 'รอลูกค้าเลือก', 'ส่งไฟล์'],
+  templates: [{ name: 'แพ็กเกจงานแต่ง', pieces: ['พรีเวดดิ้ง', 'พิธีเช้า', 'งานเลี้ยงเย็น', 'วิดีโอไฮไลต์'] }] }, () => ((turn += 1) % 97) / 97);
+const board: Said[] = [
+  me('13:20', 'รับถ่ายงานแต่ง ช่วยจัดบอร์ดให้หน่อย'),
+  ...bot('13:20', ...boardMessages([{ about: wedding.about, stages: wedding.stages.map(({ label, tone }) => ({ label, tone })), templates: wedding.templates.map(({ name, pieces }) => ({ name, pieces })) } as never])),
+];
+
+// QR รับเงิน from the chat. The picture is the server's own drawing; what it holds is this site's address, not an account.
+const qrPng = join(tmpdir(), 'krarok-landing-qr.png');
+await writeFile(qrPng, await qrPicturePng(QR_HOLDS, 9215, { payee: { name: 'สตูดิโอตัวอย่าง', number: '0xx-xxx-0000' }, note: 'ตัดคลิปโปรโมต · ร้านกาแฟดี' }));
+execFileSync('cwebp', ['-quiet', '-q', '90', qrPng, '-o', resolve('frontend/public/landing-v7/qr.webp')]);
+const qr: Said[] = [
+  me('17:46', 'ขอ QR 9,215'),
+  ...bot('17:46', { type: 'image', originalContentUrl: '/landing-v7/qr.webp' }, { type: 'text', text: 'QR 9,215 บาท ส่งต่อให้ลูกค้าสแกนได้เลยครับ' }),
+];
+
+// The story (v7/Story.tsx, owner 2026-12-22: "one day of a freelancer"): one job from the client's chat in the morning to the tax
+// paper at night, the same job, client and figures as in the app's pictures (scripts/landing/plannerData.ts, STORY).
+// 9,000 for three clips, two rounds of edits free, the third 500: 9,500, less 3% withheld (285) = 9,215 in the account.
+const DAY = '2026-12-14';
+const clip = { id: 'job-story', name: 'ตัดคลิปโปรโมต', client: 'ร้านกาแฟดี', value: 9000, received: 0, pending: 9000, status: 'pending', isPosted: false, postDate: DAY, payDate: DAY };
+const storyTake: Said[] = [
+  me('09:15', 'รับงานตัดคลิปโปรโมต ร้านกาแฟดี 9,000 ส่งวันนี้ 4 โมงครึ่ง'),
+  ...bot('09:15', A.buildJobSavedMessage(clip as never), appointmentSetMessage([{ id: 'apt-demo0007', jobId: clip.id, about: 'ส่งงาน', title: 'ตัดคลิปโปรโมต · ร้านกาแฟดี',
+    date: DAY, start: '16:30', remindAt: DAY, remindTime: '16:30' } as never])),
+];
+const storySend: Said[] = [
+  ...bot('16:30', R.jobReminderBubble('ถึงเวลาส่งงานตัดคลิปโปรโมตให้ร้านกาแฟดีแล้วนะครับ', { id: clip.id, name: clip.name, isPosted: false, remindKind: 'deliver' })),
+  me('16:32', 'ส่งงานแล้ว · ตัดคลิปโปรโมต'),
+  ...bot('16:32', { type: 'text', text: 'เรียบร้อยครับ เปลี่ยน "ตัดคลิปโปรโมต" เป็นส่งแล้ว\nยอดรอรับ ฿9,500 ดูวันรับเงินได้ในแอปครับ' }),
+  me('16:33', 'เตือนตามเงินร้านกาแฟดี 5 โมง 45'),
+  ...bot('16:33', appointmentSetMessage([{ id: 'apt-demo0008', jobId: clip.id, about: 'ลูกค้าชำระเงิน', title: 'ตัดคลิปโปรโมต · ร้านกาแฟดี', date: DAY, start: '17:45', remindAt: DAY, remindTime: '17:45' } as never])),
+];
+const storyChase: Said[] = [
+  ...bot('17:45', R.jobReminderBubble('ถึงเวลาตามเงินค่าตัดคลิปโปรโมตจากร้านกาแฟดีแล้วนะครับ', { id: clip.id, name: clip.name, pending: 9500, remindKind: 'payment' } as never)),
+  ...qr,
+];
+const storyPaid: Said[] = [
+  me('18:20', 'ร้านกาแฟดีโอนมาแล้ว 9,215'),
+  ...bot('18:20', A.buildJobSavedMessage({ ...clip, value: 9500, status: 'done', isPosted: true, received: 9215, pending: 0, whtRate: 3, whtAmount: 285 } as never)),
+];
+const storyTax: Said[] = [
+  { from: 'me', cert: true, at: '20:05' },
+  ...bot('20:05', certKeptCard('demo-cert', 'ใบ 50 ทวิ ร้านกาแฟดี.jpg', { id: clip.id, name: clip.name, client: clip.client } as never, { payer: 'ร้านกาแฟดี', paid: 9500, tax: 285, date: DAY } as never)),
+];
+
+const scenes = { storyTake, storySend, storyChase, storyPaid, storyTax, take, remind, docs, note, follow, followFree, paid, chat, slip, alarmJob, alarmJobFree, alarmMeeting, alarmErrand, chase, tax, board, qr };
 // Pictures on krarok.com are the site's own files: kept as paths, so the landing loads them from itself.
 const json = JSON.stringify(scenes, null, 1).replaceAll('https://krarok.com/', '/');
 await writeFile(resolve('frontend/src/features/marketing/v6/lineSamples.json'), json + '\n');

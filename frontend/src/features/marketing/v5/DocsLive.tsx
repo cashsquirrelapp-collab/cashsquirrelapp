@@ -1,11 +1,13 @@
 import React from 'react';
 import type { Invoice, InvoiceProfile } from '../../../../../shared/types';
 import { A4_HEIGHT_PX, A4_WIDTH_PX, DOCUMENT_CSS, DOCUMENT_FONT_URL, DocumentA4 } from '../../invoices/DocumentA4';
-import { tr } from '../../../i18n/tr';
+import { tr, T } from '../../../i18n/tr';
 
 // The landing's documents (owner, 2026-10-29: the pictures looked blurred, like screenshots; "สร้างมันขึ้นมาเองเลย"):
 // the app's own A4 document, drawn live with sample data at its real size and scaled down, so every line stays sharp
-// at any zoom. A quotation, the invoice issued from it, and its receipt, one after another.
+// at any zoom. A quotation, the invoice issued from it, and its receipt. Since 2026-12-22 one sheet shows at a time, large
+// enough to read, opened on the receipt with its total and ชำระแล้ว in view (owner: "เล็กจนอ่านไม่ออก ให้ซูมเห็นยอดเงินกับตรา");
+// nothing plays by itself.
 
 const ISSUER: InvoiceProfile = {
   name: 'สตูดิโอตัวอย่าง', address: '99/9 ถนนสุขุมวิท แขวงคลองตันเหนือ เขตวัฒนา กรุงเทพฯ 10110', phone: '081-234-5678',
@@ -20,11 +22,12 @@ const ITEMS: Invoice['items'] = [
   { id: 'i2', description: 'ตัดต่อวิดีโอสั้น', detail: 'ความยาว 30 วินาที 1 ชิ้น', quantity: 1, unit: 'ชิ้น', price: 1500 },
 ];
 const base = { issuer: ISSUER, client: CLIENT, items: ITEMS, vatRate: 0, whtRate: 0 };
-const DOCS: { invoice: Invoice; label: string }[] = [
-  { label: 'ใบเสนอราคา', invoice: { ...base, id: 'qt', documentType: 'quotation', documentNo: 'QT-2569-001', createdDate: '2026-10-01', responseDate: '2026-10-08',
+/** The three documents, and where the money stands on each. */
+const DOCS: { invoice: Invoice; label: string; state: string }[] = [
+  { label: 'ใบเสนอราคา', state: T('รอลูกค้ายืนยัน'), invoice: { ...base, id: 'qt', documentType: 'quotation', documentNo: 'QT-2569-001', createdDate: '2026-10-01', responseDate: '2026-10-08',
     paymentTerm: 'ชำระเต็มจำนวนหลังส่งงาน', deliveryTerm: 'ส่งงานภายใน 7 วันหลังยืนยัน' } },
-  { label: 'ใบแจ้งหนี้', invoice: { ...base, id: 'inv', documentType: 'invoice', documentNo: 'INV-2569-001', createdDate: '2026-10-10', dueDate: '2026-10-25', refNo: 'QT-2569-001' } },
-  { label: 'ใบเสร็จ', invoice: { ...base, id: 'rc', documentType: 'receipt', documentNo: 'RC-2569-001', createdDate: '2026-10-24', refNo: 'INV-2569-001',
+  { label: 'ใบแจ้งหนี้', state: T('รอรับเงิน'), invoice: { ...base, id: 'inv', documentType: 'invoice', documentNo: 'INV-2569-001', createdDate: '2026-10-10', dueDate: '2026-10-25', refNo: 'QT-2569-001' } },
+  { label: 'ใบเสร็จ', state: T('ชำระแล้ว'), invoice: { ...base, id: 'rc', documentType: 'receipt', documentNo: 'RC-2569-001', createdDate: '2026-10-24', refNo: 'INV-2569-001',
     paidDate: '2026-10-24', paymentMethod: 'โอนเงิน' } },
 ];
 
@@ -47,19 +50,19 @@ function useDocumentStyles() {
 /** One A4 sheet at its real size, scaled to the width of its box (measured, so it follows the layout). */
 function Sheet({ invoice }: { invoice: Invoice }) {
   const box = React.useRef<HTMLDivElement>(null);
-  const [scale, setScale] = React.useState(0.3);
+  const [scale, setScale] = React.useState(0.8);
   React.useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    const fit = () => setScale(el.clientWidth / A4_WIDTH_PX || 0.3);
+    const fit = () => setScale(el.clientWidth / A4_WIDTH_PX || 0.8);
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
   return (
-    <div className="cl-sheet" ref={box}>
-      <div className="cl-sheet-in" style={{ width: A4_WIDTH_PX, height: A4_HEIGHT_PX, transform: `scale(${scale})` }}>
+    <div className="cl-sheet v7-sheet" ref={box}>
+      <div style={{ width: A4_WIDTH_PX, height: A4_HEIGHT_PX, transform: `scale(${scale})`, transformOrigin: '0 0' }}>
         <DocumentA4 invoice={invoice} print />
       </div>
     </div>
@@ -68,15 +71,25 @@ function Sheet({ invoice }: { invoice: Invoice }) {
 
 export function DocsLive() {
   useDocumentStyles();
+  const [at, setAt] = React.useState(DOCS.length - 1);
+  const { invoice } = DOCS[at];
   return (
-    <div className="gl-demo gl-docs" aria-hidden="true">
-      {DOCS.map(({ invoice, label }, at) => (
-        <figure key={invoice.id} className={`gl-doc is-${at + 1}`} aria-hidden="true">
-          <Sheet invoice={invoice} />
-          <figcaption>{at > 0 && <span className="gl-doc-arrow">→</span>}{tr(label)}</figcaption>
-          {at === 2 && <span className="gl-stamp">{tr('ชำระแล้ว')}</span>}
-        </figure>
-      ))}
+    <div className="v7-papers">
+      <div className="v7-tabs is-steps" role="group" aria-label={tr('ชนิดเอกสาร')}>
+        {DOCS.map(({ label }, index) => (
+          <React.Fragment key={label}>
+            {index > 0 && <span className="v7-step-arrow" aria-hidden="true">→</span>}
+            <button type="button" aria-pressed={index === at} onClick={() => setAt(index)}>{tr(label)}</button>
+          </React.Fragment>
+        ))}
+      </div>
+      <div className="v7-paper" role="img" aria-label={tr('ตัวอย่าง{0} ยอดรวม 7,500 บาท', tr(DOCS[at].label))}>
+        <Sheet key={invoice.id} invoice={invoice} />
+        <div className="v7-total">
+          <span><small>{tr('ยอดรวม')}</small><b className="gl-num">฿7,500.00</b></span>
+          <i className={at === DOCS.length - 1 ? 'v7-stamp' : 'v7-state'}>{tr(DOCS[at].state)}</i>
+        </div>
+      </div>
     </div>
   );
 }

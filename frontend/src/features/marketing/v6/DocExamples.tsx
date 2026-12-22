@@ -173,3 +173,56 @@ export function SignExample() {
     </div>
   );
 }
+
+/** The client's own box on the signed quotation, brought up to the width of its frame (measured, so it follows the layout). */
+function SignatureZoom({ invoice }: { invoice: Invoice }) {
+  const frame = React.useRef<HTMLDivElement>(null);
+  const page = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const box = frame.current, sheet = page.current;
+    if (!box || !sheet) return;
+    const fit = () => {
+      sheet.style.transform = 'none';
+      const part = sheet.querySelector<HTMLElement>('.da4-sig > div:nth-child(4)');
+      if (!part || !box.clientWidth) return;
+      const from = sheet.getBoundingClientRect(), at = part.getBoundingClientRect();
+      const unit = from.width / A4_WIDTH_PX || 1; // an ancestor's zoom
+      const scale = (box.clientWidth * 0.94) / (at.width / unit);
+      sheet.style.transform = `translate(${box.clientWidth * 0.03 - ((at.left - from.left) / unit) * scale}px, ${14 - ((at.top - from.top) / unit) * scale}px) scale(${scale})`;
+      box.style.height = `${(at.height / unit) * scale + 28}px`;
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(box);
+    document.fonts?.ready.then(fit).catch(() => undefined);
+    return () => observer.disconnect();
+  }, [invoice]);
+  return <div className="v7-signature" ref={frame}><div ref={page} style={{ width: A4_WIDTH_PX, transformOrigin: '0 0' }}><DocumentA4 invoice={invoice} /></div></div>;
+}
+
+/** The same link for the landing (owner, 2026-12-22: "เป็นกล่องขาวเปล่าหลายวินาที ให้โชว์ภาพเสร็จตั้งแต่แรก ขยับแค่จุดเล็ก"): what the client
+ *  filled in and the signed quotation, both there from the start. Only the signature's own line draws, once it is seen. */
+export function SignedExample({ drawing }: { drawing: boolean }) {
+  const signed = React.useMemo(() => sample('quotation', { signed: true }), []);
+  return (
+    <div className="v7-signed">
+      <SheetStyle />
+      <div className="fx6-sign">
+        <div className="fx6-sign-bar"><Lock size={11} aria-hidden="true" /><span>krarok.com/q/aB3kQ9xLm2Tp</span></div>
+        <div className="fx6-sign-body">
+          <div className="fx6-sign-head"><b>{tr('ใบเสนอราคา')} QT-2569-0012</b><span>{tr('จาก {0}', ISSUER.name)}</span></div>
+          <label className="fx6-sign-label">{tr('ชื่อผู้อนุมัติ')}</label>
+          <div className="fx6-sign-input"><span>{SIGNER}</span></div>
+          <label className="fx6-sign-label">{tr('ลายเซ็น')}</label>
+          <div className="fx6-sign-pad"><svg viewBox="0 0 200 90" aria-hidden="true"><path className={`v7-ink${drawing ? ' is-drawing' : ''}`} d={SIGN_PATH} pathLength={1} /></svg></div>
+          <div className="fx6-sign-tick is-on"><span><Check size={12} strokeWidth={3} aria-hidden="true" /></span>{tr('ข้าพเจ้าตรวจรายการและยอดเงินในใบเสนอราคานี้แล้ว และยืนยันการสั่งซื้อหรือว่าจ้างตามใบเสนอราคานี้')}</div>
+          <div className="fx6-sign-btn">{tr('ยืนยันใบเสนอราคา')}</div>
+        </div>
+      </div>
+      <div className="v7-signed-result">
+        <div className="fx6-sign-ok"><CheckCircle2 size={22} aria-hidden="true" /><div><b>{tr('ยืนยันแล้ว')}</b><span>{tr('โดย {0}', SIGNER)} · 8 ธ.ค. 2569 14:32</span></div></div>
+        <SignatureZoom invoice={signed} />
+      </div>
+    </div>
+  );
+}

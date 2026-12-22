@@ -307,6 +307,40 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
 
 ### Landing page (owner, 2026-10-29; clean liquid glass, `features/marketing/v5`)
 
+**The page as it is now (owner's review, 2026-12-22; `features/marketing/v7` with the parts kept from `v5` and `v6`).** Where an
+older note below says otherwise, this one holds.
+
+- It sells job management first (owner: "lead with job management ... Money comes after it as the end of the same story"). The words: "ผู้ช่วย
+  จัดการงานของฟรีแลนซ์ ตั้งแต่รับงาน จนเงินเข้าบัญชี".
+- One story, not a list of features: `v7/Story.tsx`, one day of a freelancer from 09:12 to 20:05 in eight scenes, one job with the same client
+  and figures all the way (9,000, a third round of edits 500, 9,500, 3% withheld 285, 9,215 received). Krarok reminds the person; the person
+  talks to the client.
+- Phone first (owner: "Krarok lives in LINE, so show it on a phone"): the first screen and the whole story are on a phone, on every size. The
+  computer comes once, after the day, as the place for the big board (`v7/BigBoard.tsx`), then ใช้ร่วมกับ in one row.
+- The squirrel is the app's own `Mascot`, never redrawn, without headset or costume (owner, after a version drawn for the page: "Don't draw a new
+  squirrel"). `SiteSquirrel` stands still in one of four poses; `LiveSquirrel` moves it with the app's own walk and jump.
+- The light of the day: each scene is a flat tile (phones) or panel (computers): #F4F2F0 by day, `--rust` for the board and at sunset (the money
+  arriving), #3D1709 at night (tax). No gradient, no peach. Words on the dark ones are white.
+- Motion (owner, same day: "แบบหน้า iPhone ของ Apple ที่แต่ละฉากค่อยๆ ขยับเข้ามาตอนเลื่อนจอ ให้กระรอกตัวเดิมขยับได้ด้วย เน้นดูดีบนมือถือก่อน"):
+  - What comes in follows the finger (scrub) and is in its place by the middle of the screen. Words move, they never fade. A chat always has
+    its first message. This keeps the owner's earlier review true: no heading half up, no empty box.
+  - Each scene has one moment of its own that means something: messages arrive, the job drops into its column, the page draws back from the new
+    amount, the phone buzzes at 16:30, coins jump when the money lands. Do not add a second one to a scene.
+  - The board is the one part that holds on phones: its four views go by with the scroll (`.v7-hold`), the board for longest.
+  - The squirrel climbs up from behind the phone, walks along an edge as the page scrolls and stops when it stops, jumps when tapped. It has room
+    above it: nothing that moves passes over words (check with a real scroll at 320, 390, 820 and 1440).
+  - Reduced motion: everything finished, nothing held.
+- Order: first screen, the day, the big board with ใช้ร่วมกับ, every feature by topic, the problems, plans, founder, safe data, questions, the
+  close. A feature is told once: in the day or in the list, not in a part of its own.
+- The app's screens are pictures of the app with made-up data (`public/landing-v7`, made by `scripts/landing/planner-shots.ts`), one
+  set for computers and one for phones; whole, never cut at a side. Documents are the app's own A4 sheet, one at a time, large,
+  opened on the receipt, with the total and ชำระแล้ว repeated large beside it.
+- Type: upright only (no handwriting, no slant). Small text is `--muted` #4A4440 or `--faint` #6B645F, never lighter. Whole Thai words
+  stay on one line through `keep()` (`v7/keep.tsx`); add a word to its list when it breaks.
+- Space between parts: about 100px on computers, 64px on phones.
+
+Earlier rounds, for the parts that remain:
+
 - Clean and white, modern and Gen Z, with liquid glass cards and a finance feel (owner, after a premium-site reference:
   "คลีนๆขาวๆ ... ทันสมัย ... ลิควิดการ์ด ... ไฟแนนซ์"). Our own content, CI colours and squirrel, never a copy of
   another site (owner: "อย่าทำเหมือนเขา ... มันจะถือว่าเป็นการก๊อปปี้"). The first own-style landing stays in `v4`.

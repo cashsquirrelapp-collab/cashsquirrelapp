@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { textOverlapIssues } from './textOverlap';
 
-// The landing's signup total (owner, 2026-10-29/30): "มีผู้สมัครแล้ว {จำนวน} คน · มาเริ่มจัดการเรื่องเงินไปด้วยกัน" beside
+// The landing's signup total (owner, 2026-10-29/30): "มีผู้สมัครแล้ว {จำนวน} คน · มาเริ่มจัดการงานไปด้วยกัน" beside
 // the start button on the first screen (under it on phones). Only the total comes from /api/public-stats; asked again every 60 seconds; a new total
 // rolls from the old one; while loading the room is kept; with no real total there is no number (never 0).
 
@@ -25,11 +25,12 @@ test('the real total, read out once; asked again a minute later, the digits roll
   page.on('request', request => { const url = new URL(request.url()); if (url.pathname === '/api/public-stats') calls.push(request.method()); });
   const row = await open(page, () => ({ json: { signups: total, countedAt: '2026-10-30T00:00:00.000Z' } }));
   await expect(row).toContainText('มีผู้สมัครแล้ว 128 คน');
-  await expect(row).toContainText('มาเริ่มจัดการเรื่องเงินไปด้วยกัน');
+  await expect(row).toContainText('มาเริ่มจัดการงานไปด้วยกัน');
   await expect(row.locator('.cl-odo-wheel')).toHaveCount(3);
   // never called live or real time; no faces, no reviews
   await expect(row).not.toContainText(/เรียลไทม์|ออนไลน์|กำลังใช้งาน|real.?time|online/i);
-  await expect(row.locator('img')).toHaveCount(1); // the Krarok coin only
+  await expect(row.locator('img')).toHaveCount(0);
+  await expect(row.locator('.cl-signups-mark .v7-sq[data-pose="stand"] svg')).toHaveCount(1); // the app's own squirrel only
   await expect(page.locator('.cl-signups')).toHaveCount(1); // once on the page, on the first screen
   expect((await row.boundingBox())!.y + 66).toBeLessThan(900);
   const height = (await row.boundingBox())!.height;
@@ -58,7 +59,7 @@ test('while the total is on its way the room is kept; with no real total there i
   const waiting = (await row.boundingBox())!;
   const button = (await page.locator('.cl-hero .cl-btn.is-big').boundingBox())!;
   release();
-  await expect(row).toHaveText('มาเริ่มจัดการเรื่องเงินไปด้วยกัน');
+  await expect(row).toHaveText('มาเริ่มจัดการงานไปด้วยกัน');
   await expect(row).not.toContainText(/\d/);
   // nothing moves: the capsule keeps its size and the start button its place
   const after = (await row.boundingBox())!;
@@ -70,7 +71,7 @@ test('while the total is on its way the room is kept; with no real total there i
 test('a total of 0 or a broken answer shows no number either; a later failure keeps the last real total', async ({ page }) => {
   let answer: { status?: number; json: unknown } = { json: { signups: 0 } };
   const row = await open(page, () => answer);
-  await expect(row).toHaveText('มาเริ่มจัดการเรื่องเงินไปด้วยกัน');
+  await expect(row).toHaveText('มาเริ่มจัดการงานไปด้วยกัน');
   answer = { json: { signups: 57 } };
   await page.clock.fastForward(61_000);
   await expect(row).toContainText('มีผู้สมัครแล้ว 57 คน');
