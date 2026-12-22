@@ -2,6 +2,7 @@ import type { VaultFile } from '../../../shared/vault.js';
 import { isWht50Trackable, wht50StatusOf, wht50WaitingDays, type WhtTrackingJob } from '../../../shared/vaultStatus.js';
 import type { LineMessage } from './line.js';
 import { LINE_CARD_COLORS as C, MAX_LINE_ITEMS, lineAppLink, lineCard, lineJobItem, lineSection } from './lineCards.js';
+import { lineMenuCard } from './lineMenuCard.js';
 import { buildLineUpgradeMessages } from './lineUpgrade.js';
 import { supportLineUrl } from '../../../shared/support.js';
 
@@ -14,10 +15,12 @@ export interface LineFeatureContext {
 }
 
 const normalize = (text: string) => text.normalize('NFKC').trim().replace(/\s+/g, '').toLocaleLowerCase();
-const commands: Record<string, 'vault' | 'wht50' | 'extras' | 'help' | 'invoice' | 'calendar' | 'upload' | 'record' | 'slip' | 'plans' | 'support' | 'reminder'> = {
+const commands: Record<string, 'vault' | 'wht50' | 'menu' | 'help' | 'invoice' | 'calendar' | 'upload' | 'record' | 'slip' | 'plans' | 'support' | 'reminder'> = {
   คลังเอกสาร: 'vault', เอกสารของฉัน: 'vault',
   '50ทวิ': 'wht50', ใบ50ทวิ: 'wht50', ติดตาม50ทวิ: 'wht50',
-  เมนูเพิ่มเติม: 'extras', เมนูอื่นๆ: 'extras',
+  // เมนู (owner, 2026-12-23): the card with every feature (lineMenuCard.ts), from the menu's own tile or typed.
+  เมนู: 'menu', เมนูทั้งหมด: 'menu', เมนูหลัก: 'menu', ดูเมนู: 'menu', ขอเมนู: 'menu', ขอดูเมนู: 'menu', menu: 'menu', เมนูเพิ่มเติม: 'menu', เมนูอื่นๆ: 'menu',
+  ฟีเจอร์: 'menu', ฟีเจอร์ทั้งหมด: 'menu', ดูฟีเจอร์: 'menu', ดูทุกฟีเจอร์: 'menu', มีฟีเจอร์อะไรบ้าง: 'menu', มีเมนูอะไรบ้าง: 'menu',
   วิธีบันทึก: 'help', วิธีใช้: 'help', สั่งงานเลขา: 'help', เพิ่มรายการ: 'help', เพิ่มงาน: 'help',
   ออกเอกสาร: 'invoice', ใบแจ้งหนี้: 'invoice',
   ปฏิทินเงิน: 'calendar', ตารางงาน: 'calendar',
@@ -88,12 +91,12 @@ export function isLineWhtShortcut(text: string): boolean {
   return commandOf(text) === 'wht50';
 }
 
-/** The area a shortcut belongs to when that area may not be open yet; 'extras' only links to the vault. */
-export function lineShortcutArea(text: string): 'vault' | 'wht50' | 'extras' | null {
+/** The area a shortcut belongs to when that area may not be open yet; 'menu' only links to the vault. */
+export function lineShortcutArea(text: string): 'vault' | 'wht50' | 'menu' | null {
   const command = commandOf(text);
   if (command === 'wht50') return 'wht50';
   if (command === 'vault' || command === 'upload') return 'vault';
-  return command === 'extras' ? 'extras' : null;
+  return command === 'menu' ? 'menu' : null;
 }
 
 function secondaryLink(path: string, label: string): any[] {
@@ -144,19 +147,7 @@ export function buildLineFeatureShortcut(
       footer: lineAppLink('/feedback', 'แจ้งปัญหา'), note: 'เปิดด้วยบัญชีที่คุณเชื่อมกับ LINE ไว้',
     });
   }
-  if (command === 'extras') {
-    const links = [
-      { type: 'button', style: 'primary', height: 'sm', margin: 'md', color: C.accent, action: { type: 'message', label: 'ดูแพ็กเกจ Plus / Pro', text: 'แพ็กเกจ' } },
-      ...(context.vaultOpen === false ? [] : secondaryLink('/line-documents', 'จัดเอกสารของฉัน')),
-      ...secondaryLink('/invoice', 'ออกเอกสาร'),
-      ...secondaryLink('/calendar', 'ตารางงาน'),
-    ];
-    return lineCard({
-    title: 'ทำต่อในแอป', subtitle: 'เลือกเฉพาะสิ่งที่ต้องใช้ตอนนี้', character: 'guide', altText: context.vaultOpen === false ? 'ออกเอกสาร · ตารางงาน' : 'คลังเอกสาร · ใบ 50 ทวิ · ออกเอกสาร · ตารางงาน',
-    body: links.length ? links : [paragraph('เมนูนี้ยังไม่พร้อมใช้งาน กรุณาลองใหม่ภายหลัง')],
-    note: 'เปิดด้วยบัญชีที่คุณเชื่อมกับ LINE ไว้',
-    });
-  }
+  if (command === 'menu') return lineMenuCard({ vaultOpen: context.vaultOpen });
   if (command === 'vault') return lineCard({
     title: 'เอกสารของฉัน', subtitle: 'แนบไฟล์และจัดให้ตรงงาน', character: 'document', altText: 'ดูไฟล์ที่จัดแล้ว และงานรอเอกสาร',
     body: [paragraph('ดูไฟล์ที่จัดแล้ว หรืองานรอเอกสาร เลือกงานแล้วแนบไฟล์ได้เลย'),

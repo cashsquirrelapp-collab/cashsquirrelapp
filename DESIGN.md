@@ -516,6 +516,9 @@ Earlier rounds, for the parts that remain:
 - Lists of jobs (รอรับเงิน, กำลังดำเนินงาน, งานเดือนนี้, several saved, moves on the board) have the job's photograph at 44px beside its
   name; the first letter where the others have one and it does not; words alone when the account has no pictures.
 - The 08:00 reminders and one-line answers stay words (owner: "ไม่ต้องส่งมาเป็นการ์ด มันดูรกไป").
+- เมนู (`lineMenuCard.ts`, owner 2026-12-23: "ฟีเจอร์ทุกฟีเจอร์ก็จะขึ้นมาในการ์ดนั้น"): one card, rows of four icons with a name under each (งานและเงิน,
+  เอกสาร, ภาพรวม, อื่น ๆ), every one opens its page or its answer. The icons are the phone home menu's own (`features/mobile/glyphs.ts`),
+  CI orange on a peach disc, no headings, no counts. It comes from the menu's เมนู tile, the first quick reply, or the word typed.
 - LINE shows JPEG and PNG only and keeps a picture by its address: a changed picture gets a new `-vN` name.
 
 ### Quotations and invoices in LINE (owner, 2026-10-30, after a competitor's LINE: cards, not question after question)

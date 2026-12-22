@@ -252,6 +252,6 @@ export function buildLineDisconnected(): LineMessage {
       lineValueRow('ข้อมูลในแอป', 'อยู่ครบ ไม่มีการลบ', { bold: false }),
     ],
     note: 'ต้องการเชื่อมต่ออีกครั้ง ไปที่ ตั้งค่า > เชื่อมต่อ LINE ในแอป',
-    footer: lineAppLink('/settings', 'เปิดหน้าตั้งค่า'),
+    footer: lineAppLink('/settings', 'เปิดหน้าตั้งค่า', 'web'),
   });
 }

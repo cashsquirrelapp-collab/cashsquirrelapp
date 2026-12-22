@@ -38,7 +38,9 @@ import { supportLineUrl } from '../../../shared/support.js';
 // since 2026-12-14; a new version name so LINE gets the new picture.
 // 2026-12-15b (owner: "ตรงติดต่อซัพพอร์ต ... เอาโลโก้ไลน์ที่เป็นโลโก้ซัพพอร์ตมาใส่แทนหูฟัง ... เขียนว่าแจ้งปัญหา"): the support
 // tile wears the support account's profile picture and says แจ้งปัญหา.
-export const MENU_VERSION = '2026-12-15b';
+// 2026-12-23 (owner: "อยากให้มีปุ่มเมนู ... กดเข้าที่ปุ่มเมนูปั๊บฟีเจอร์ทุกฟีเจอร์ก็จะขึ้นมาในการ์ดนั้น"): รอรับเงิน's tile split in two on the
+// bottom row's columns, รอรับเงิน and เมนู, which sends เมนู (lineMenuCard.ts); every other tile stays where it was.
+export const MENU_VERSION = '2026-12-23';
 // With sign-up in LINE on (LINE_SIGNUP, owner 2026-11-13), a chat without an account gets its own small menu as LINE's
 // default: เริ่มใช้งาน, คุยกับเลขา (answered with the connect-first card since 2026-11-15), รู้จักกระรอก. Every linked chat then
 // gets the members' menu attached to it (its pictures unchanged). With sign-up off, nothing changes.
@@ -54,7 +56,7 @@ export const CHRISTMAS_SWITCHED_OFF = true;
 export const menuSeason = (now = Date.now()): 'christmas' | '' => (!CHRISTMAS_SWITCHED_OFF && now >= CHRISTMAS_FROM && now < CHRISTMAS_UNTIL ? 'christmas' : '');
 const tag = (now?: number) => `${MENU_VERSION}${supportLineUrl() ? ' s' : ''}${menuSeason(now) ? ' xmas' : ''}`;
 const nameOf = (kind: MenuKind, now?: number) => ({ everyone: `Krarok ทุกบัญชี ${tag(now)}`, admin: `Krarok แอดมิน ${tag(now)}`, guest: `Krarok ยังไม่สมัคร ${MENU_VERSION}` })[kind];
-const imageOf = (kind: MenuKind, now?: number) => (kind === 'guest' ? '/line/richmenu-guest-2026-12-05c.jpg' : menuSeason(now) ? '/line/richmenu-members-xmas-2026-12-15b.jpg' : '/line/richmenu-members-2026-12-15b.jpg');
+const imageOf = (kind: MenuKind, now?: number) => (kind === 'guest' ? '/line/richmenu-guest-2026-12-05c.jpg' : menuSeason(now) ? '/line/richmenu-members-xmas-2026-12-23.jpg' : '/line/richmenu-members-2026-12-23.jpg');
 /** The tile the guest menu's คุยกับเลขา sends (line-webhook.ts answers it with the connect-first card). */
 export const GUEST_CHAT_TEXT = 'คุยกับเลขา';
 type MenuIds = Record<'everyone' | 'admin', string> & { guest?: string };
@@ -87,7 +89,8 @@ export function menuPayload(kind: MenuKind, liffId: string) {
     // ตั้งแจ้งเตือน is answered by rules (lineFeatureShortcuts.ts); slips are still read when sent in the chat.
     { bounds: { x: 0, y: 560, width: 1450, height: 560 }, action: { type: 'message', label: 'ตั้งแจ้งเตือน', text: 'ตั้งแจ้งเตือน' } },
     { bounds: { x: 1450, y: 0, width: 1050, height: 560 }, action: { type: 'message', label: 'ดูแพ็กเกจ', text: 'ดูแพ็กเกจ' } },
-    { bounds: { x: 1450, y: 560, width: 1050, height: 560 }, action: { type: 'message', label: 'รอรับเงิน', text: 'รอรับเงิน' } },
+    { bounds: { x: 1450, y: 560, width: 526, height: 560 }, action: { type: 'message', label: 'รอรับเงิน', text: 'รอรับเงิน' } },
+    { bounds: { x: 1976, y: 560, width: 524, height: 560 }, action: { type: 'message', label: 'เมนู', text: 'เมนู' } },
   ];
   // ดูแพ็กเกจ (owner, same day: "เราต้องทำปุ่มดูแพ็กเกจด้วย"): the plans page, with the Pro squirrel. The bottom row then
   // stood on the picture's two columns instead of five crowded tiles (owner: "มันเบียดกันเยอะมาก"): ส่งสลิป and ออกเอกสาร

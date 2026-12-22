@@ -124,7 +124,7 @@ test('typing แพ็กเกจ (or pressing it in เมนูเพิ่�
     assert.equal(isLineFeatureShortcut(word), true, word);
     assert.match(json(buildLineFeatureShortcut(word, [], NOW)), /สมัคร Plus/, word);
   }
-  assert.match(json(buildLineFeatureShortcut('เมนูเพิ่มเติม', [], NOW)), /"label":"ดูแพ็กเกจ Plus \/ Pro","text":"แพ็กเกจ"/);
+  assert.match(json(buildLineFeatureShortcut('เมนูเพิ่มเติม', [], NOW)), /"label":"แพ็กเกจ","text":"ดูแพ็กเกจ"/);
 });
 
 test('asked in a sentence ("การ์ดแพ็กเกจ", "แพ็กเกจมีอะไรบ้าง", "Pro ราคาเท่าไหร่") the cards come too; records, other packages and own-plan questions go on to เลขา', () => {

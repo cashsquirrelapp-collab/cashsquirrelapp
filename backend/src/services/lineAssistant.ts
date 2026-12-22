@@ -616,7 +616,8 @@ ${JSON.stringify(compactLineAiContext(formatted, text, !!(pendingJobDraft || pen
 // zero AI calls involved anywhere in this flow. The add button exchanges a verified LINE
 // identity for the linked owner's session, then opens the real in-app add-job form.
 export function getQuickReply(): import('./line.js').LineQuickReply {
-  const items: import('./line.js').LineQuickReply['items'] = [];
+  // เมนู first (owner, 2026-12-23): the card with every feature, one tap from any answer.
+  const items: import('./line.js').LineQuickReply['items'] = [{ type: 'action', action: { type: 'message', label: 'เมนู', text: 'เมนู' } }];
   const addJob = lineAppLink('/jobs?openAddJob=1', 'เพิ่มงาน');
   if (addJob) {
     items.push({ type: 'action', action: { type: 'uri', ...addJob } });
@@ -625,8 +626,7 @@ export function getQuickReply(): import('./line.js').LineQuickReply {
     { type: 'action', action: { type: 'message', label: 'รอรับเงิน', text: 'รอรับเงิน' } },
     { type: 'action', action: { type: 'message', label: 'สรุปเดือนนี้', text: 'สรุปเดือนนี้' } },
     { type: 'action', action: { type: 'message', label: 'งานเดือนนี้', text: 'งานเดือนนี้' } },
-    { type: 'action', action: { type: 'message', label: 'กำลังดำเนินงาน', text: 'กำลังดำเนินการ' } },
-    { type: 'action', action: { type: 'message', label: 'เมนูเพิ่มเติม', text: 'เมนูเพิ่มเติม' } }
+    { type: 'action', action: { type: 'message', label: 'กำลังดำเนินงาน', text: 'กำลังดำเนินการ' } }
   );
   return { items: items.slice(0, 13) };
 }
@@ -1893,7 +1893,7 @@ async function handleAssistantMessageInner(
   // The document vault and 50 ทวิ are not on the website for ordinary accounts yet: LINE does not offer them either.
   const shortcutArea = lineShortcutArea(trimmed);
   const vaultOpen = shortcutArea ? await (dependencies.lineAreaOpen ?? lineAreaOpen)(shortcutArea === 'wht50' ? 'wht50' : 'vault', user.user_id) : undefined;
-  if (vaultOpen === false && shortcutArea !== 'extras') return { type: 'text', text: NOT_OPEN_TEXT };
+  if (vaultOpen === false && shortcutArea !== 'menu') return { type: 'text', text: NOT_OPEN_TEXT };
   let vaultFiles;
   if (isLineWhtShortcut(trimmed)) {
     try { vaultFiles = await (dependencies.listVaultFiles ?? listVaultFiles)({ kind: 'user', id: user.user_id }); }
