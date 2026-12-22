@@ -19,6 +19,12 @@ const MAP = { fileId: FILE.id, at: '2026-11-14T02:00:00.000Z', tabs: [{ name: '�
   col(5, 'ยอดโอนจริง', 'keep', { formula: true }), col(6, 'รับแล้ว', 'received'), col(7, 'วันที่โอน', 'paidDate'), col(8, 'หมายเหตุ', 'note')] }] };
 const c = (text: string, extra: Record<string, unknown> = {}) => ({ raw: /^[\d,.]+$/.test(text) ? Number(text.replace(/,/g, '')) : (text || null), text, ...extra });
 const d = (text: string, iso: string) => c(text, { date: iso });
+// A job written by the app, as its row reads back (dates in Thai years, as the sheet shows them).
+const thaiDate = (iso: unknown) => { const [y, m, day] = String(iso || '').split('-').map(Number); return y ? d(`${day}/${m}/${y + 543}`, String(iso)) : c(''); };
+const sheetRow = (job: Record<string, unknown>) => {
+  const value = Number(job.value) || 0, wht = Number(job.whtAmount) || 0;
+  return [thaiDate(job.postDate), c(String(job.name ?? '')), c(String(job.client ?? '')), c(String(value)), c(String(wht)), c(String(value - wht), { formula: true }), c(String(Number(job.received) || 0)), thaiDate(job.paidDate), c(String(job.note ?? ''))];
+};
 const ROWS = [
   ['วันที่ส่งงาน', 'ชื่อโปรเจกต์', 'ลูกค้า', 'ค่าจ้าง', 'หัก ณ ที่จ่าย', 'ยอดโอนจริง', 'รับแล้ว', 'วันที่โอน', 'หมายเหตุ'].map(t => c(t)),
   [d('31/10/2569', '2026-10-31'), c('ที่ปรึกษาคอนเทนต์ เดือน ต.ค.'), c('บริษัท โกลว์อัพ จำกัด'), c('20,000'), c('600'), c('19,400', { formula: true }), c('19,400'), d('2/11/2569', '2026-11-02'), c('ได้ 50 ทวิ แล้ว')],
@@ -64,14 +70,21 @@ async function open(page: Page, size: { width: number; height: number }, labsOn:
     if (body.action === 'saveRows') {
       const batch = body as unknown as { kind: string; records: Record<string, unknown>[] };
       batches.push(batch);
-      return route.fulfill({ json: { ...status, result: { status: 'written', fileId: FILE.id, tab: 'รายรับ', rows: batch.records.map((_, i) => 6 + i), gid: 812 } } });
+      // New rows go after the sheet's last row, as Google appends them, and the next reading sees them. A fixed row
+      // number landed on a row another job already had, which the app takes for two jobs written into one row and sends
+      // both again (sheetSync sharingRow, 2026-12-17).
+      const first = sheetRows.length + 1;
+      sheetRows = [...sheetRows, ...batch.records.map(sheetRow)];
+      return route.fulfill({ json: { ...status, result: { status: 'written', fileId: FILE.id, tab: 'รายรับ', rows: batch.records.map((_, i) => first + i), gid: 812 } } });
     }
     if (body.action === 'saveRow') {
       const save = body as unknown as { kind: string; record: Record<string, unknown>; before: Record<string, unknown> | null; serverHad?: unknown };
       // What the app's server held for this record when the row was written (it is written after the save lands, 2026-11-24).
       save.serverHad = (dataServer.snapshot.jobs as Record<string, unknown>[]).find(job => job.id === save.record.id)?.value;
       saves.push(save);
-      return route.fulfill({ json: { ...status, result: { status: 'written', fileId: FILE.id, tab: 'รายรับ', row: save.before ? Number(save.before.row) : 6, gid: 812 } } });
+      if (save.before) return route.fulfill({ json: { ...status, result: { status: 'written', fileId: FILE.id, tab: 'รายรับ', row: Number(save.before.row), gid: 812 } } });
+      sheetRows = [...sheetRows, sheetRow(save.record)];
+      return route.fulfill({ json: { ...status, result: { status: 'written', fileId: FILE.id, tab: 'รายรับ', row: sheetRows.length, gid: 812 } } });
     }
     return route.fulfill({ json: status });
   });
@@ -89,7 +102,7 @@ for (const device of [{ name: 'computer', width: 1440, height: 900 }, { name: 'p
     await expect(line).toContainText('อัปเดต 09:12');
     await expect(line.getByRole('link', { name: 'เปิดชีต' })).toHaveAttribute('href', `${FILE.url}#gid=812`);
     // Three rows, the total row left out, the chat's job linked: three jobs, not four.
-    const titles = device.name === 'computer' ? page.locator('table tbody tr td:first-child p:first-child') : page.locator('.ksm-jobtitle');
+    const titles = device.name === 'computer' ? page.locator('table tbody tr td:first-child > p:first-child') : page.locator('.ksm-jobtitle');
     await expect(titles).toHaveCount(3);
     await expect(titles).toContainText(['ตัดต่อคลิปรีวิวคาเฟ่ EP.3']);
     await expect.poll(() => JSON.stringify(posts)).toContain('"sheetLink":{"fileId":"file-12345678","tab":"รายรับ","row":4,"gid":812,"sig":');
@@ -113,7 +126,7 @@ for (const device of [{ name: 'computer', width: 1440, height: 900 }, { name: 'p
 // came back from its sheet row at the next reading. What the app took from the sheet is now counted in the settings.
 test('a job deleted in the app stays deleted: its sheet row is deleted too, and reading the sheet again or opening the app afresh never brings it back', async ({ page }) => {
   const { posts, deletes, reads } = await open(page, { width: 1440, height: 900 }, ['sheets', 'sheetMap', 'sheetJobs']);
-  const titles = page.locator('table tbody tr td:first-child p:first-child');
+  const titles = page.locator('table tbody tr td:first-child > p:first-child');
   await expect(titles).toHaveCount(3);
   await expect.poll(() => JSON.stringify(posts)).toContain('"sheetSeen":{"fileId":"file-12345678"');
   const row = page.locator('table tbody tr').filter({ hasText: 'ออกแบบโลโก้ร้านกาแฟ' }).first();
@@ -167,7 +180,7 @@ test('a job deleted in the app stays deleted: its sheet row is deleted too, and 
 
 test('a sheet row that cannot be found is said, and the job is deleted from the app all the same', async ({ page }) => {
   const { deletes } = await open(page, { width: 1440, height: 900 }, ['sheets', 'sheetMap', 'sheetJobs'], { deleted: 0, notFound: 1 });
-  const titles = page.locator('table tbody tr td:first-child p:first-child');
+  const titles = page.locator('table tbody tr td:first-child > p:first-child');
   await expect(titles).toHaveCount(3);
   const row = page.locator('table tbody tr').filter({ hasText: 'ออกแบบโลโก้ร้านกาแฟ' }).first();
   await row.hover();
@@ -185,7 +198,7 @@ test('a sheet row that cannot be found is said, and the job is deleted from the 
 // Owner, 2026-11-18: "ค่าใน Google Sheet กับค่าในโปรแกรมกูมันทำไมไม่เหมือนกัน ... กูอยากทำให้มันแบบเหมือนกัน".
 test('a job added in the app goes into the sheet as a new row; a job from the sheet changed in the app is written over its own row', async ({ page }) => {
   const { saves, posts } = await open(page, { width: 1440, height: 900 }, ['sheets', 'sheetMap', 'sheetJobs', 'sheetWrite']);
-  const titles = page.locator('table tbody tr td:first-child p:first-child');
+  const titles = page.locator('table tbody tr td:first-child > p:first-child');
   await expect(titles).toHaveCount(3);
   await page.getByRole('button', { name: 'เพิ่มงาน', exact: true }).first().click();
   await page.getByLabel('ชื่องาน / โปรเจกต์').fill('ถ่ายรูปเมนูใหม่');
@@ -213,7 +226,7 @@ test('a job added in the app goes into the sheet as a new row; a job from the sh
 // Owner, 2026-11-18: "ถ้ากูลบใน Google Sheet ออก ยอดในโปรแกรมก็ต้องออก".
 test('a row deleted in the sheet takes its job out of the app; many rows gone at once wait for one tap', async ({ page }) => {
   const { reads, setRows } = await open(page, { width: 1440, height: 900 }, ['sheets', 'sheetMap', 'sheetJobs']);
-  const titles = page.locator('table tbody tr td:first-child p:first-child');
+  const titles = page.locator('table tbody tr td:first-child > p:first-child');
   await expect(titles).toHaveCount(3);
   setRows(ROWS.filter(row => row[1]?.text !== 'ออกแบบโลโก้ร้านกาแฟ'));
   await page.clock.setFixedTime(new Date('2026-11-14T09:13:30+07:00'));
@@ -229,7 +242,7 @@ test('many rows gone from the sheet at one reading: the jobs stay until ลบ�
   const many = [ROWS[0], ...Array.from({ length: 8 }, (_, i) => [d('1/11/2569', '2026-11-01'), c(`งานรายเดือน ${i + 1}`), c('ร้านเอ'), c(String(1000 + i)), c('0'), c(String(1000 + i), { formula: true }), c('0'), c(''), c('')])];
   for (const device of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     const { reads, setRows } = await open(page, device, ['sheets', 'sheetMap', 'sheetJobs'], undefined, many);
-    const titles = device.width > 700 ? page.locator('table tbody tr td:first-child p:first-child') : page.locator('.ksm-jobtitle');
+    const titles = device.width > 700 ? page.locator('table tbody tr td:first-child > p:first-child') : page.locator('.ksm-jobtitle');
     await expect(titles).toHaveCount(9);
     setRows(many.slice(0, 2));
     await page.clock.setFixedTime(new Date('2026-11-14T09:14:30+07:00'));
@@ -275,7 +288,7 @@ test('a sheet made with example rows: they never become jobs, and the app takes 
   const example = [d('05/02/2026', '2026-02-05'), c('รีวิวสินค้า 2 คลิป'), c('บริษัท ตัวอย่างมีเดีย จำกัด (ตัวอย่าง)'), c('12,000'), c('360'), c('11,640', { formula: true }), c('0'), c(''), c('')];
   const withExamples = [ROWS[0], example, ...ROWS.slice(1)];
   const { reads, deletedExamples } = await open(page, { width: 1440, height: 900 }, ['sheets', 'sheetMap', 'sheetJobs', 'sheetWrite'], undefined, withExamples);
-  const titles = page.locator('table tbody tr td:first-child p:first-child');
+  const titles = page.locator('table tbody tr td:first-child > p:first-child');
   await expect(titles).toHaveCount(3);
   await expect(titles.filter({ hasText: 'รีวิวสินค้า 2 คลิป' })).toHaveCount(0);
   await expect.poll(deletedExamples).toBe(1);

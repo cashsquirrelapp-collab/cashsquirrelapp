@@ -120,8 +120,7 @@ for (const size of [{ name: 'computer', width: 1440, height: 900 }, { name: 'iPa
     await expect(sub.getByRole('button', { name: 'ผู้ใช้ประจำ', exact: true })).toHaveCount(0);
     // Opens on ผู้ใช้ › ผู้ใช้งาน; the owner's buttons are not there.
     await expect(sub.getByRole('button', { name: 'ผู้ใช้งาน', exact: true })).toHaveAttribute('aria-current', 'page');
-    // Back office only (owner, 2026-11-04): the admin page is in the menu, unreleased pages are not (เป้าหมาย is open to
-    // every plan since 2026-12-07, b0f5f8a, so it is in everyone's menu now).
+    // Back office only (owner, 2026-11-04): the admin page is in the menu, unreleased pages (ทีม) are not.
     await expect(page.getByRole('button', { name: 'แดชบอร์ดแอดมิน', exact: true })).toBeVisible();
     for (const name of ['ทีม']) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
     await expect(page.getByTestId('admin-line-samples')).toHaveCount(0);
@@ -152,8 +151,10 @@ for (const size of [{ name: 'computer', width: 1440, height: 900 }, { name: 'iPa
     await open(page, owner, posts);
     const nav = page.getByRole('navigation', { name: 'หมวดการวิเคราะห์' });
     for (const name of ['ภาพรวม', 'ผู้ใช้', 'เงินและ AI', 'ข้อความ', 'บัญชีและทีม']) await expect(nav.getByRole('button', { name, exact: true })).toBeVisible();
-    // The owner keeps the unreleased pages.
-    await expect(page.getByRole('button', { name: 'เป้าหมาย', exact: true })).toHaveCount(1);
+    // The owner keeps the unreleased pages (ทีม). เป้าหมาย is taken out for every account, the owner's too, since 2026-12-14
+    // (shared/featureAvailability.ts RETIRED).
+    await expect(page.getByRole('button', { name: 'ทีม', exact: true })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'เป้าหมาย', exact: true })).toHaveCount(0);
     await nav.getByRole('button', { name: 'บัญชีและทีม', exact: true }).click();
     await page.getByRole('navigation', { name: 'หัวข้อย่อย' }).getByRole('button', { name: 'ทีมงานและโทเคน', exact: true }).click();
     await expect(page.getByTestId('team-admins')).toContainText('Krarok team');

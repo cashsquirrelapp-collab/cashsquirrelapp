@@ -54,7 +54,8 @@ for (const width of [1440, 390]) {
     await expect(view).not.toContainText('slip-10.jpg');
     await view.getByRole('button', { name: 'ดูอีก 2 ไฟล์' }).click();
     await expect(view).toContainText('slip-10.jpg');
-    expect(await textOverlapIssues(page)).toEqual([]);
+    // The chat scrolls the opened list into view: measured once it has come to rest, not while it still slides under the composer.
+    await expect.poll(() => textOverlapIssues(page)).toEqual([]);
     await page.screenshot({ path: `test-results/vault-delete-${width}.png`, fullPage: false });
     expect(posts).toEqual([]);
     await view.getByRole('button', { name: 'ลบ 10 ไฟล์' }).click();

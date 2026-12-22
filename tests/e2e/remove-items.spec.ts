@@ -72,7 +72,9 @@ test('computer: a right click takes out a card, whichever cell of the table is p
  // a status, by its heading; its jobs stay
  await right(page,page.locator('.wb-col[data-stage="st-d4"] > header'),'ลบสถานะ');
  await expect.poll(()=>lastSettings(saved)?.workStages?.map((s:any)=>s.id)).toEqual(['st-d1']);
- await page.goto('/calendar?view=table');
+ // The table is opened from the view switch, not by loading the page again: after a second load the test clock's
+ // performance.now runs ahead of the page's animation timeline, so a closed notification's exit never ends.
+ await page.getByRole('tab',{name:'ตาราง',exact:true}).click();
  const row=page.locator('[data-testid="table-row"][data-job="j1"]'),cells=row.locator('td');
  await expect(row).toBeVisible();
  const count=await cells.count();expect(count).toBeGreaterThanOrEqual(6);

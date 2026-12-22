@@ -1438,7 +1438,10 @@ test('mobile jobs and receivables follow the design; every job action is still r
  await expect(page.getByRole('heading',{name:'เงินรอรับ',exact:true})).toBeVisible();
  await expect(page.getByRole('tablist',{name:'กรองเงินรอรับ'}).getByRole('tab')).toHaveCount(2);
  await expect(page.getByText(/เงินรอรับของเดือน/)).toBeVisible();
- await expect(page.locator('.ksm-due')).toHaveCount(2); // the two delivered, unpaid jobs; work in progress is not owed yet
+ // every job still owed money, delivered or not (2026-12-13, 9fc4f30d): the two delivered ones and the one in progress, tagged
+ await expect(page.locator('.ksm-due')).toHaveCount(3);
+ await expect(page.locator('.ksm-due').filter({hasText:'งานกำลังทำ'})).toContainText('ยังไม่ส่งงาน');
+ await expect(page.locator('.ksm-due').filter({hasText:'งานเลยกำหนด'})).not.toContainText('ยังไม่ส่งงาน');
  // the reminder is still there, as a quiet link on the card
  await page.locator('.ksm-due').first().getByRole('button',{name:'เตือนฉัน'}).click();
  await expect(page.getByRole('button',{name:'อีก 3 วัน'})).toBeVisible();
