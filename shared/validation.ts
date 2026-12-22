@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { isValidWhtRate } from './wht.js';
 import { isDocumentColorValue } from './documentColors.js';
 import { onboardingRecordSchema } from './onboarding.js';
-import { BOARD_COVERS, BOARD_FILE_ID, BOARD_LINE_MAX, BOARD_NOTE_MAX, BOARD_NOTE_TONES, BOARD_PAPERS, BOARD_PIN_ID, BOARD_PINS_MAX, BOARD_TITLE_MAX } from './boardLook.js';
+import { BOARD_COVERS_SAVED, BOARD_FILE_ID, BOARD_LINE_MAX, BOARD_NOTE_MAX, BOARD_NOTE_TONES, BOARD_PAPERS, BOARD_PIN_ID, BOARD_PINS_MAX, BOARD_TITLE_MAX } from './boardLook.js';
 import { businessProfileSchema } from './businessProfile.js';
 import { EXTRAS_MAX, EXTRA_COUNT_MAX, EXTRA_ID, EXTRA_NAME_MAX, PIECE_TIMES_MAX } from './jobExtras.js';
 import { PARTS_MAX, PART_FILES_MAX, PART_NAME_MAX, PART_NOTE_MAX } from './jobParts.js';
@@ -43,7 +43,7 @@ const settings=z.object({monthlyExpense:money,monthlyRevenueGoal:money,savingsPe
  stageNames:z.object({none:z.string().trim().min(1).max(30).optional(),sent:z.string().trim().min(1).max(30).optional(),paid:z.string().trim().min(1).max(30).optional()}).strict().optional(),
  stageOrder:z.array(z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/)).max(33).optional(),
  // How the board is dressed (shared/boardLook.ts, 2026-12-22).
- boardLook:z.object({cover:z.enum(BOARD_COVERS).optional(),picture:z.string().regex(BOARD_FILE_ID).optional(),focus:z.number().int().min(0).max(100).optional(),title:z.string().trim().min(1).max(BOARD_TITLE_MAX).optional(),line:z.string().trim().min(1).max(BOARD_LINE_MAX).optional(),hideMoney:z.boolean().optional(),paper:z.enum(BOARD_PAPERS).optional(),
+ boardLook:z.object({cover:z.enum(BOARD_COVERS_SAVED).optional(),picture:z.string().regex(BOARD_FILE_ID).optional(),focus:z.number().int().min(0).max(100).optional(),title:z.string().trim().min(1).max(BOARD_TITLE_MAX).optional(),line:z.string().trim().min(1).max(BOARD_LINE_MAX).optional(),hideMoney:z.boolean().optional(),paper:z.enum(BOARD_PAPERS).optional(),
   pins:z.array(z.object({id:z.string().regex(BOARD_PIN_ID),file:z.string().regex(BOARD_FILE_ID).optional(),text:z.string().trim().min(1).max(BOARD_NOTE_MAX).optional(),tone:z.number().int().min(0).max(BOARD_NOTE_TONES-1).optional()}).strict().refine(pin=>Boolean(pin.file||pin.text),'an empty pin')).max(BOARD_PINS_MAX).optional()}).strict().optional(),
  // What they do, and the sets of งานย่อย it repeats (shared/workBoard.ts, 2026-12-19).
  workAbout:z.string().max(200).optional(),

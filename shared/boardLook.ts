@@ -6,14 +6,14 @@ import { getOutstandingAmount, getReceivedForMonth } from './installmentPayments
 // notes pinned to it. Kept in the account's settings; a picture of their own is a private file in คลังเอกสาร, named here by its id.
 // Nothing is there until they choose it.
 
-/** The covers the app draws (BoardArt.tsx). A saved id never changes meaning. */
-export const BOARD_DRAWN = ['sunrise', 'calendar', 'coins', 'receipts', 'hills', 'path', 'desk', 'acorns'] as const;
-/** The photographs it brings (public/board-covers; owner, 2026-12-22: "หาภาพประมาณนี้ให้หน่อยแล้วก็เอามาใส่ได้เลย"). */
-export const BOARD_PHOTOS = ['seadesk', 'camera', 'coffee', 'lamp', 'peaks', 'dusk', 'sandbar', 'harbor'] as const;
-export const BOARD_COVERS = [...BOARD_PHOTOS, ...BOARD_DRAWN] as const;
-export type BoardDrawnId = typeof BOARD_DRAWN[number];
-export type BoardPhotoId = typeof BOARD_PHOTOS[number];
+/** The covers the app brings: photographs of real places and real work (public/board-covers; owner, 2026-12-22: "เอารูปที่มึงทำออกให้หมด
+ *  เอากราฟิกจริงๆที่เป็นโลกคนจริงๆมาใส่"). A saved id never changes meaning. */
+export const BOARD_COVERS = ['seadesk', 'notes', 'seacafe', 'bangkok', 'surfers', 'camera', 'garden', 'watarun', 'mist', 'roses', 'clay', 'music', 'resort', 'dusk', 'road', 'filmset', 'coffee', 'flowers', 'flight', 'peaks', 'sandbar', 'cat', 'lamp', 'summit', 'rain', 'harbor', 'lake'] as const;
 export type BoardCoverId = typeof BOARD_COVERS[number];
+/** The eight covers the app drew on 2026-12-22 before the photographs took their place: a board that saved one shows the photograph
+ *  nearest to it, and an app opened before the change can still save it. */
+export const BOARD_DRAWN_ONCE: Record<string, BoardCoverId> = { sunrise: 'mist', calendar: 'notes', coins: 'bangkok', receipts: 'coffee', hills: 'peaks', path: 'road', desk: 'seadesk', acorns: 'garden' };
+export const BOARD_COVERS_SAVED = [...BOARD_COVERS, ...Object.keys(BOARD_DRAWN_ONCE)] as [string, ...string[]];
 /** What lies under the columns. */
 export const BOARD_PAPERS = ['plain', 'dots', 'grid', 'lines'] as const;
 export type BoardPaper = typeof BOARD_PAPERS[number];
@@ -30,7 +30,7 @@ export const BOARD_PIN_ID = /^pin-[a-z0-9]{4,20}$/;
 export interface BoardPin { id: string; file?: string; text?: string; tone?: number }
 export interface BoardLook {
   cover?: BoardCoverId;
-  /** The person's own picture, shown while no drawn cover is chosen: its id in คลังเอกสาร, and how far down it is shown from (0–100). */
+  /** The person's own picture, shown while none of the app's covers is chosen: its id in คลังเอกสาร, and how far down it is shown from (0–100). */
   picture?: string;
   focus?: number;
   title?: string;
@@ -47,7 +47,8 @@ const words = (value: unknown, max: number) => (typeof value === 'string' ? valu
 export function boardLookOf(settings: { boardLook?: unknown } | null | undefined): BoardLook {
   const saved = (settings?.boardLook ?? {}) as Record<string, unknown>;
   const look: BoardLook = {};
-  if ((BOARD_COVERS as readonly unknown[]).includes(saved.cover)) look.cover = saved.cover as BoardCoverId;
+  const cover = typeof saved.cover === 'string' && Object.hasOwn(BOARD_DRAWN_ONCE, saved.cover) ? BOARD_DRAWN_ONCE[saved.cover] : saved.cover;
+  if ((BOARD_COVERS as readonly unknown[]).includes(cover)) look.cover = cover as BoardCoverId;
   if (typeof saved.picture === 'string' && BOARD_FILE_ID.test(saved.picture)) look.picture = saved.picture;
   if (look.picture && typeof saved.focus === 'number' && saved.focus >= 0 && saved.focus <= 100) look.focus = Math.round(saved.focus);
   const title = words(saved.title, BOARD_TITLE_MAX), line = words(saved.line, BOARD_LINE_MAX);

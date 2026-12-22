@@ -229,6 +229,28 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0) 48%);
   --glass-active: rgba(255, 164, 115, 0.15);
 }
+/* Clear glass, for what lies on a picture (a dressed board, owner, 2026-12-22: "มันต้องเป็น liquid card ... มันจะดูแกรมดูไฮโซ"): the picture is
+   seen through it, bent soft, with light caught along the rim, strongest at two corners. The words on it stay the app's ink. */
+:root {
+  --lq-fill: rgba(255, 255, 255, 0.5);
+  --lq-blur: blur(16px) saturate(185%) brightness(1.08);
+  --lq-ink: #1C1917;
+  --lq-on: rgba(255, 255, 255, 0.88);
+  --lq-rim: linear-gradient(135deg, rgba(255, 255, 255, 1) 0%, rgba(255, 255, 255, 0.4) 30%, rgba(255, 255, 255, 0.25) 62%, rgba(255, 255, 255, 0.95) 100%);
+  --lq-depth: inset 0 1px 1px rgba(255, 255, 255, 0.75), inset 0 -6px 12px -8px rgba(255, 255, 255, 0.7), 0 10px 28px rgba(20, 18, 16, 0.16), 0 1px 3px rgba(20, 18, 16, 0.12);
+}
+.dark {
+  --lq-fill: rgba(22, 22, 26, 0.56);
+  --lq-blur: blur(16px) saturate(170%) brightness(0.62);
+  --lq-ink: #F5F2EE;
+  --lq-on: rgba(255, 255, 255, 0.17);
+  --lq-rim: linear-gradient(135deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.12) 32%, rgba(255, 255, 255, 0.07) 62%, rgba(255, 255, 255, 0.42) 100%);
+  --lq-depth: inset 0 1px 1px rgba(255, 255, 255, 0.14), inset 0 -6px 12px -8px rgba(255, 255, 255, 0.12), 0 10px 28px rgba(0, 0, 0, 0.36), 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --lq-fill: #FFFFFF; --lq-blur: none; --lq-on: #EFEDEA; }
+  .dark { --lq-fill: #1F2024; --lq-blur: none; --lq-on: #3A3B41; }
+}
 @layer components {
   .lg-glass {
     position: relative;
@@ -398,6 +420,25 @@ svg.lucide[stroke-width="2"] { stroke-width: 1.7; }
      becomes the page's own, so everything else stays where it was. */
   .app-shell > .asx-panel-host:not(.is-chat-focus):has(> #main-content .page-content.is-crowned) { padding-left: 0; }
   .app-shell > .asx-panel-host:not(.is-chat-focus) > #main-content:has(.page-content.is-crowned) { padding-left: calc(15rem + 12px + 19px); }
+  /* The whole card stands on the picture's own colours, easing back to the page's towards its foot, so the glass over it has
+     something to show all the way down. */
+  .app-shell > .asx-panel-host:not(.is-chat-focus):has(> #main-content .page-content.is-crowned) { background: linear-gradient(180deg, transparent 0, transparent 44%, color-mix(in srgb, var(--bg) 62%, transparent) 100%), var(--wash-light, none) center / 100% 100% no-repeat, var(--bg); }
+  .dark .app-shell > .asx-panel-host:not(.is-chat-focus):has(> #main-content .page-content.is-crowned) { background: linear-gradient(180deg, transparent 0, transparent 44%, color-mix(in srgb, var(--bg) 62%, transparent) 100%), var(--wash-dark, none) center / 100% 100% no-repeat, var(--bg); }
+  .app-shell:has(#main-content .page-content.is-crowned) .app-sidebar:not(.is-folded) {
+    border-color: transparent;
+    background: color-mix(in srgb, var(--lq-fill) 94%, var(--white));
+    -webkit-backdrop-filter: blur(26px) saturate(145%) brightness(1.02);
+    backdrop-filter: blur(26px) saturate(145%) brightness(1.02);
+    box-shadow: var(--lq-depth);
+  }
+  .dark .app-shell:has(#main-content .page-content.is-crowned) .app-sidebar:not(.is-folded) { -webkit-backdrop-filter: blur(26px) saturate(150%) brightness(0.66); backdrop-filter: blur(26px) saturate(150%) brightness(0.66); }
+  /* The rim's light instead of the sheen, which would whiten the picture at the top. */
+  .app-shell:has(#main-content .page-content.is-crowned) .app-sidebar:not(.is-folded)::before { inset: -1px; z-index: 1; padding: 1.25px; background: var(--lq-rim); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+  .app-shell:has(#main-content .page-content.is-crowned) .app-sidebar button:not([aria-current]) { color: color-mix(in srgb, var(--lq-ink) 86%, transparent); }
+  .app-shell:has(#main-content .page-content.is-crowned) .app-sidebar button:not([aria-current]) .app-nav-label { color: var(--lq-ink); }
+  .dark .app-shell:has(#main-content .page-content.is-crowned) .app-sidebar button[aria-current] { color: #FFBE99; }
+  /* The page they are on is the lit piece of glass, as the chosen view is on the picture. */
+  .app-shell:has(#main-content .page-content.is-crowned) .app-sidebar { --glass-active: var(--lq-on); }
 }
 @media (min-width: 1280px) {
   .app-shell > .asx-panel-host:not(.is-chat-focus) > #main-content:has(.page-content.is-crowned) { padding-left: calc(15rem + 12px + 27px); }

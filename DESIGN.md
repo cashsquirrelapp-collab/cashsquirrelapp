@@ -82,7 +82,7 @@ owner's approval to change.
   readable at a glance and never ambiguous.
 - Warm neutrals with one orange. Depth comes from surfaces (white on warm wash), not from heavy shadows.
 - **Liquid glass is chrome only (owner, 2026-10-23):** the sidebar, menus, toasts, the phone's bottom capsule and the
-  floating เลขา window. Content cards are solid.
+  floating เลขา window. Content cards are solid. On a dressed board, whatever lies on the picture is clear glass (`--lq-*` in index.css, 2026-12-22).
 - No glows, neon, gradient text, emoji as icons, or decorative gradients on content. The sanctioned gradients are the
   overview's rust hero band, the LINE card header, the chat greeting heading (CI rust, orange and caramel since
   2026-10-29), the Pro arrival's greeting (เลขา's looped type in a warm pastel, cream and peach into the orbs' rose,
@@ -317,7 +317,7 @@ older note below says otherwise, this one holds.
   talks to the client.
 - Phone first (owner: "Krarok lives in LINE, so show it on a phone"): the first screen and the whole story are on a phone, on every size. The
   computer comes once, after the day, as the place for the big board (`v7/BigBoard.tsx`), then แต่งบอร์ด to try
-  (`v7/DressStage.tsx`: the app's own cover, live, in its eight drawings; they go by until one is pressed), then ใช้ร่วมกับ in one row.
+  (`v7/DressStage.tsx`: the app's own cover, live, in eight of its photographs; they go by until one is pressed), then ใช้ร่วมกับ in one row.
   Every board picture is the dressed board.
 - The squirrel is the app's own `Mascot`, never redrawn, without headset or costume (owner, after a version drawn for the page: "Don't draw a new
   squirrel"). `SiteSquirrel` stands still in one of four poses; `LiveSquirrel` moves it with the app's own walk and jump.
@@ -630,24 +630,35 @@ Earlier rounds, for the parts that remain:
   `TONE_ORDER` so neighbours differ, the soft ones first; the person can change it. The saved number never changes meaning. ยังไม่มีสถานะ
   has no fill, ส่งงานแล้ว is green with a tick, รับเงินแล้ว deep green with two, and every colour has its name for screen readers: the words carry the meaning, never the colour alone. Nothing else in the app uses them.
 - Board: one column per status on a pale wash of its colour, its tag, count, ··· and + at the head; white cards on it in
-  light, the same colour deeper in dark. Cards have no line round them: a hairline and a small neutral shadow, radius 14, the
-  name 15px and the price 18px (owner, 2026-12-22: "ทำให้สวยกว่านี้ได้อีก อยากให้ดูอินเตอร์มากขึ้น"); columns 260px, radius 18, four beside each
-  other at 1440. It scrolls sideways inside its own frame, never the page. A card shows the job,
+  light, the same colour deeper in dark. Cards have no line or hairline round them, only a soft neutral shadow, radius 18 (phones 22), and no
+  icon before a word (owner, 2026-12-22: "อยากให้ดูอินเตอร์มากขึ้น", then of the icons, square tags and loose arrows: "แอบดูเก่าดูเซอร์ ... ไม่ค่อยอินเตอร์"):
+  the name 15px, the client under it, the price 19px (phones 22) with its day at the other end of the line, then two pills, the status on its
+  own colour and the money grey until some is in, each with its arrow inside. Columns 260px, radius 18, four beside each
+  other at 1440. Phones (owner, same day: "ในมือถือยังไม่ค่อยสวย"): one row of status names is the only heading, the chosen one on white; the cards
+  lie on the page itself, in no box, the next column's edge in sight; ยังไม่มีสถานะ, ส่งงานแล้ว and รับเงินแล้ว are renamed in จัดการสถานะ. It scrolls sideways inside its own frame, never the page. A card shows the job,
   client, price, planned delivery (red with "เลย N วัน" past it), small brief/file marks, and its status and payment to press.
   Computers drag a card as well. Every move says where to, with เลิกทำ.
 - แต่งบอร์ด (owner, 2026-12-22: "ให้ผู้ใช้แต่งบอร์ดของตัวเองได้ เช่นใส่ปก ตกแต่งเองได้ คล้ายวิชั่นบอร์ด แต่เป็นบอร์ดเกี่ยวกับงานและการรับเงิน"): a cover, the
   board's name, a line of their own, pictures and notes pinned to it (8 at most) and the paper under the columns (`settings.boardLook`,
-  shared/boardLook.ts). Nothing stands over the board until they choose it. The app's own covers are eight flat drawings of a working life
-  in solid colours (`BoardArt.tsx`), never with เลขากระรอก redrawn on them, and eight photographs (`public/board-covers`, shown first): warm or calm light,
-  no face, no brand name or writing to read, free for commercial use with the source noted in BoardArt.tsx. What each shows stands on the right, the label on the left.
+  shared/boardLook.ts). Nothing stands over the board until they choose it. The app's own covers are 27 photographs of the real world, people at work
+  and places to go (`public/board-covers`, `BoardArt.tsx`), and no drawings (owner, 2026-12-22: "เอารูปที่มึงทำออกให้หมดเอากราฟิกจริงๆที่เป็นโลกคนจริงๆมาใส่"; a drawing
+  chosen before is the photograph nearest to it): warm or calm light, no face to know, no brand name or writing to read, free for commercial use with the source noted in BoardArt.tsx. What each shows stands on the right, the label on the left.
   A board with words and no picture has them on a solid white label (dark in dark). The label holds the money that came in this month, the money to
   come and the work not delivered; the money can be left out. Pins lean one or two degrees; nothing else in the app leans.
 - With a picture on it, the cover is the top of the page (owner, 2026-12-22, with a TikTok profile: "ทำให้มันขึ้นไฮไลท์สวยๆเลยแบบ tiktok ...
-  ด้านบนอ่ะ"; `.bc.is-top`): edge to edge, behind the phone's bar or under the computer's sidebar, then it fades into the page's own ground.
+  ด้านบนอ่ะ"; `.bc.is-top`): edge to edge, behind the phone's bar or under the computer's sidebar, then it fades into the page's ground.
   The name (28px phones, 38px computers), the line and the figures (figure first, what it is under it) stand on the faded part
   without a card. This is the one page top that fades: every other phone header stays solid rust, and so does the board without a picture.
-  - Phones: the bar is clear, with the logo and each button on a dark round of its own (`.ksm-header.is-over`); past the picture it takes the
-    page's ground. The four views stay under the figures. Each photograph has a cut of its own (`-tall.webp`, the main thing in the
+  - One mood and tone (owner, same day: "ปรับให้มันเป็นมูดโทนเดียวกัน"): the whole page stands on the picture's own colours, spread soft and held pale in the light and
+    deep in the dark (`boardWash.ts`, worked out on the device from any picture, a person's own too), easing back to the page's ground towards
+    the foot. The columns let it through at 76%; job cards stay solid. So the words need nothing behind them: no text shadow, halo or
+    scrim ("เอา eyeshadow ตรง text ออก"). The picture is gone before the name begins.
+  - What lies on the picture is liquid glass (owner, same day: "มันต้องเป็น liquid card ... ด้านข้างก็ต้องเป็น liquid card"): แต่งบอร์ด, the views, the phone bar's logo and
+    buttons, the iPad's menu button and the computer's sidebar. One recipe, `--lq-*`: half-clear white (dark: black) fill, 16px blur (sidebar 26px),
+    a bright rim strongest at two corners, ink words; the chosen one is the lit piece. Every word is measured against what is painted behind it on
+    every cover (`tests/e2e/pictureContrast.ts`): 4.5, or 3 for large words and icons. Reduced transparency gives solid fills.
+  - Phones: the bar is clear, with the logo and each button on glass of its own (`.ksm-header.is-over`); past the picture it is one strip of
+    glass. The four views stay under the figures. Each photograph has a cut of its own (`-tall.webp`, the main thing in the
     clear upper half). Pins lie on the clear part.
   - Computers and iPads: แต่งบอร์ด at the picture's top left, the views at its top right, pins at its foot on the right. The page's
     own title is there for screen readers only.
@@ -1047,7 +1058,7 @@ Earlier rounds, for the parts that remain:
 | 3 | glass + shadow | sidebar (on the page card), menus, toasts, floating เลขา window |
 | 4 | dialog with scrim | confirmations, forms |
 
-Never stack two glass layers on content. Level-2 cards carry exactly one shadow, `--shadow-card`, on phones and
+Never stack two glass layers on content (on a dressed board the glass lies on the picture, never on other glass). Level-2 cards carry exactly one shadow, `--shadow-card`, on phones and
 computers alike (owner, 2026-12-06: "เงาบางเงาไม่ตรง"); cards inside cards stay flat. Computer dark mode (Onyx) uses its
 hairline and sheen instead, by the owner's 2026-10-30 choice.
 

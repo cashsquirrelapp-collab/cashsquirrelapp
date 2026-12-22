@@ -604,7 +604,9 @@ test('phone: จัดการสถานะ moves any column with the arrows,
  const saved=await open(page,390,844,'/calendar?view=board');await calm(page);
  await page.getByRole('button',{name:'จัดการสถานะ'}).first().click();
  const dialog=page.getByRole('dialog',{name:'จัดการสถานะ'});
- await expect(dialog).toContainText('ยังไม่มีสถานะ');await expect(dialog).toContainText('ส่งงานแล้ว');
+ // The board's own groups are called something else here: on a phone their columns have no heading to press.
+ await expect(dialog.getByLabel('ชื่อใหม่ของ ยังไม่มีสถานะ')).toHaveValue('ยังไม่มีสถานะ');
+ await dialog.getByLabel('ชื่อใหม่ของ ส่งงานแล้ว').fill('ปิดงานแล้ว');
  await page.waitForTimeout(300);
  expect(await textOverlapIssues(page)).toEqual([]);await noSideScroll(page);
  await shot(page,'phone-manager');
@@ -612,6 +614,8 @@ test('phone: จัดการสถานะ moves any column with the arrows,
  await dialog.getByRole('button',{name:/^บันทึก/}).click();
  await expect.poll(()=>lastSettings(saved)?.stageOrder?.slice(0,2)).toEqual(['st-brief','none']);
  await expect(page.getByRole('group',{name:'ไปที่สถานะ'}).getByRole('button').first()).toContainText('รับบรีฟ');
+ expect(lastSettings(saved)?.stageNames).toEqual({sent:'ปิดงานแล้ว'});
+ await expect(page.getByRole('group',{name:'ไปที่สถานะ'})).toContainText('ปิดงานแล้ว');
 });
 
 // Owner, 2026-12-19: "ตรงของลูกค้า มูลค่า แล้วก็การรับเงิน ยังแก้อะไรไม่ได้เลย ต้องทำให้มันแก้ได้", "กดเพิ่มงานด้านล่างก็ต้องเพิ่มงานได้ตรงนั้นเลย",

@@ -68,7 +68,7 @@ export function MobileHeader({ dark, onToggleTheme, alerts, onOpenAlerts, onHome
       {greeting && <ChristmasPhoneTop />}
       <div className="ksm-top">
         <button type="button" className="ksm-brand" onClick={onHome} aria-label={tr("Krarok ไปหน้าภาพรวม")}>
-          <span className="ksm-brand-mark"><BrandLogo size={greeting ? 34 : 36} inverse={isHero || (over && !passed)} /></span>
+          <span className="ksm-brand-mark"><BrandLogo size={greeting ? 34 : 36} inverse={isHero} /></span>
           <span className="ksm-wordmark" aria-hidden="true">Krarok</span>
         </button>
         <span className="ksm-spacer" />

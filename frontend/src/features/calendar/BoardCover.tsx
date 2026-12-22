@@ -5,7 +5,8 @@ import { boardFigures, ownCover, type BoardLook, type BoardPin } from '../../../
 import { vaultFileUrl } from '../../services/vault';
 import { formatCurrency, toLocalDateKey } from '../../utils';
 import { Modal } from '../../components/ui/Modal';
-import { BoardArt } from './BoardArt';
+import { BoardArt, coverWash } from './BoardArt';
+import { boardWash } from './boardWash';
 import { tr } from '../../i18n/tr';
 import './boardLook.css';
 
@@ -40,11 +41,30 @@ function useEdges(on: boolean) {
   return ref;
 }
 
-export function BoardCover({ look, jobs = NO_JOBS, phone = false, onDress, sample, top = false, late = 0 }: {
+/** While the cover is the page's top, the page stands on the cover's colours (boardWash.ts; index.css and boardLook.css paint them). */
+function useWash(src: string | null) {
+  React.useEffect(() => {
+    if (!src) return;
+    const root = document.documentElement.style;
+    let on = true;
+    void boardWash(src).then(wash => {
+      if (!on || !wash) return;
+      root.setProperty('--wash-light', wash.light);
+      root.setProperty('--wash-dark', wash.dark);
+    });
+    return () => { on = false; };
+  }, [src]);
+  const worn = Boolean(src);
+  React.useEffect(() => (worn ? () => { for (const name of ['--wash-light', '--wash-dark']) document.documentElement.style.removeProperty(name); } : undefined), [worn]);
+}
+
+export function BoardCover({ look, jobs = NO_JOBS, phone = false, onDress, sample, top = false, preview = false, late = 0 }: {
   look: BoardLook; jobs?: readonly Job[]; phone?: boolean; onDress?: () => void;
   /** The cover is the top of the page (owner, 2026-12-22, with a TikTok profile: "ทำให้มันขึ้นไฮไลท์สวยๆเลยแบบ tiktok ... ด้านบนอ่ะ"): the
    *  picture runs to the edges and behind the bar, then fades into the page, where the name and the figures stand. */
   top?: boolean;
+  /** The small one inside แต่งบอร์ด: it leaves the page's own colours to the cover on the page. */
+  preview?: boolean;
   /** Jobs past their delivery day, said under ยังไม่ส่ง while the cover stands in for the page's header. */
   late?: number;
   /** The landing's example board (marketing/v7/DressStage.tsx): its own figures, and where its pictures are. */
@@ -59,10 +79,11 @@ export function BoardCover({ look, jobs = NO_JOBS, phone = false, onDress, sampl
   const pins = (look.pins ?? []).filter(pin => !pin.file || !gone.includes(pin.file));
   const label = top || look.title || look.line || !look.hideMoney;
   const edges = useEdges(top);
+  useWash(top && !preview ? (picture ? vaultFileUrl(picture) : look.cover ? coverWash(look.cover) : null) : null);
   return (
     <section ref={edges} className={`bc${phone ? ' is-phone' : ''}${top ? ' is-top' : ''}${pins.length > 0 ? ' has-pins' : ''}${pins.length > 4 ? ' has-many' : ''}${picture || look.cover ? '' : ' is-bare'}`} data-testid="board-cover" aria-label={look.title || tr("ปกบอร์ด")}>
       <div className="bc-art">
-        {picture ? <Picture id={picture} alt="" onGone={lost} style={{ objectPosition: `50% ${look.focus ?? 50}%` }} /> : look.cover && <BoardArt cover={look.cover} tall={top && phone} />}
+        {picture ? <Picture id={picture} alt="" onGone={lost} style={{ objectPosition: `50% ${look.focus ?? 50}%` }} /> : look.cover && <BoardArt cover={look.cover} tall={top && phone} wide={top && !phone} />}
       </div>
       {onDress && <button type="button" className="bc-dress" onClick={onDress} aria-label={tr("แต่งบอร์ด")}><Palette aria-hidden="true" />{!phone && <span>{tr("แต่งบอร์ด")}</span>}</button>}
       <div className="bc-on">

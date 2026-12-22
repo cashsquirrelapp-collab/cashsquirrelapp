@@ -59,7 +59,7 @@ function Screen({ scene, view }: { scene: Scene; view: View }) {
   const { show, time } = scene;
   if ('views' in show || 'shot' in show) {
     return (
-      <PhoneScreen time={time} className="v7-stack">
+      <PhoneScreen time={time} className="v7-stack" tone={'views' in show && view === 'board' ? 'board' : 'app'}>
         {'shot' in show
           ? <Shot name={show.shot} phone className="is-on" alt={tr(show.alt)} />
           : <>{VIEWS.map(item => <Shot key={item.id} name={item.phone} phone className={item.id === view ? 'is-on' : undefined} alt={tr('หน้าตารางงานแบบ{0}บนมือถือ', phoneName(item))} />)}{view === 'board' && <DropCard />}</>}

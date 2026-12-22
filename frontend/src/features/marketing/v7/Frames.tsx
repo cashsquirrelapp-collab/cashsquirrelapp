@@ -9,7 +9,7 @@ export function AppScreen({ children, className = '' }: { children: React.ReactN
 }
 /** A phone (its width is --pn, a bare number, so a chat inside can be sized from it). With `time`, its clock shows it: in the story
  *  the clock is what moves the day on. `tone` colours the clock's strip like the page under it. */
-export function PhoneScreen({ children, className = '', time, tone = 'app' }: { children: React.ReactNode; className?: string; time?: string; tone?: 'app' | 'chat' }) {
+export function PhoneScreen({ children, className = '', time, tone = 'app' }: { children: React.ReactNode; className?: string; time?: string; tone?: 'app' | 'board' | 'chat' }) {
   return (
     <div className={`v7-phone ${className}`}>
       <div className="v7-phone-page">

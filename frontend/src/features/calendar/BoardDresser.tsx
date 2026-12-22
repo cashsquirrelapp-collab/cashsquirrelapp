@@ -79,18 +79,11 @@ export function BoardDresser({ open, look, jobs, phone = false, onChange, onClos
   return (
     <Drawer open={open} title={tr("แต่งบอร์ด")} onClose={onClose} width={phone ? undefined : 392} clear={!phone}>
       <div className={`bd${phone ? ' is-phone' : ''}`}>
-        {phone && hasCover(look) && <div className="bd-preview"><BoardCover phone top={Boolean(look.cover || ownCover(look))} look={look} jobs={jobs} /></div>}
+        {phone && hasCover(look) && <div className="bd-preview"><BoardCover phone preview top={Boolean(look.cover || ownCover(look))} look={look} jobs={jobs} /></div>}
         {problem && <p className="bd-problem" role="alert">{problem}</p>}
 
         <section>
           <h3>{tr("ปก")}</h3>
-          <div className="bd-covers">
-            {BOARD_COVERS.map(cover => {
-              const chosen = look.cover === cover;
-              return <button key={cover} type="button" aria-pressed={chosen} aria-label={tr("ปก {0}", tr(COVER_NAMES[cover]))} onClick={() => onChange(now => ({ cover: now.cover === cover ? undefined : cover }))}><BoardArt cover={cover} small />{chosen && <i aria-hidden="true"><Check /></i>}</button>;
-            })}
-            {look.picture && <button type="button" aria-pressed={Boolean(own)} aria-label={tr("ปกรูปของฉัน")} onClick={() => onChange(() => ({ cover: undefined }))}><img src={vaultFileUrl(look.picture)} alt="" />{own && <i aria-hidden="true"><Check /></i>}</button>}
-          </div>
           {canUpload && (
             <button type="button" className="bd-add" disabled={busy !== null} onClick={() => coverInput.current?.click()}>
               {busy === 'cover' ? <Loader2 className="animate-spin" aria-hidden="true" /> : <ImagePlus aria-hidden="true" />}{busy === 'cover' ? tr("กำลังใส่รูป") : look.picture ? tr("เปลี่ยนรูปปก") : tr("ใช้รูปของฉัน")}
@@ -102,6 +95,13 @@ export function BoardDresser({ open, look, jobs, phone = false, onChange, onClos
               <button type="button" onClick={clearPicture}><Trash2 aria-hidden="true" />{tr("เอารูปออก")}</button>
             </div>
           )}
+          <div className="bd-covers">
+            {BOARD_COVERS.map(cover => {
+              const chosen = look.cover === cover;
+              return <button key={cover} type="button" aria-pressed={chosen} aria-label={tr("ปก {0}", tr(COVER_NAMES[cover]))} onClick={() => onChange(now => ({ cover: now.cover === cover ? undefined : cover }))}><BoardArt cover={cover} small />{chosen && <i aria-hidden="true"><Check /></i>}</button>;
+            })}
+            {look.picture && <button type="button" aria-pressed={Boolean(own)} aria-label={tr("ปกรูปของฉัน")} onClick={() => onChange(() => ({ cover: undefined }))}><img src={vaultFileUrl(look.picture)} alt="" />{own && <i aria-hidden="true"><Check /></i>}</button>}
+          </div>
         </section>
 
         <section>

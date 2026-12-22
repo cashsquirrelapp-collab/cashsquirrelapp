@@ -1,4 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
+import { BOARD_COVERS } from '../../shared/boardLook';
+import { pictureContrast } from './pictureContrast';
 import { textOverlapIssues } from './textOverlap';
 
 // แต่งบอร์ด (owner, 2026-12-22): "ให้ผู้ใช้แต่งบอร์ดของตัวเองได้ เช่นใส่ปก ตกแต่งเองได้ คล้ายวิชั่นบอร์ด แต่เป็นบอร์ดเกี่ยวกับงานและการรับเงิน".
@@ -7,7 +9,7 @@ const job = (id: string, name: string, over: object = {}) => ({ id, name, value:
 const JOBS = [job('j1', 'คลิปรีวิวสกินแคร์', { workStage: 'st-cut' }), job('j2', 'ถ่ายภาพสินค้า', { value: 18500, pending: 18500 }), job('j3', 'โลโก้ร้านกาแฟ', { isPosted: true, value: 7000, received: 7000, pending: 0, paymentStatus: 'paid', status: 'done', postDate: '2026-12-01', payDate: '2026-12-02', receivedDate: '2026-12-02' })];
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const FILE = '22222222-2222-4222-8222-222222222222', PINNED = '33333333-3333-4333-8333-333333333333';
-const FULL = { cover: 'desk', title: 'งานของมิ้นท์ 2570', line: 'รับแต่งานที่อยากทำ ส่งตรงเวลา เงินเข้าครบ', paper: 'dots', pins: [{ id: 'pin-aaaa', file: PINNED, text: 'กล้องตัวใหม่' }, { id: 'pin-bbbb', text: 'งานเสร็จก่อนห้าโมง', tone: 1 }] };
+const FULL = { cover: 'seadesk', title: 'งานของมิ้นท์ 2570', line: 'รับแต่งานที่อยากทำ ส่งตรงเวลา เงินเข้าครบ', paper: 'dots', pins: [{ id: 'pin-aaaa', file: PINNED, text: 'กล้องตัวใหม่' }, { id: 'pin-bbbb', text: 'งานเสร็จก่อนห้าโมง', tone: 1 }] };
 
 /** The server as it is: settings saved here come back after a reload, and so do the files. */
 async function open(page: Page, width: number, height: number, look?: object, dark = false) {
@@ -58,7 +60,7 @@ test('computer: nothing over the board until it is chosen; a cover, a name, a no
   const { kept } = await open(page, 1440, 900);
   await expect(cover(page)).toHaveCount(0);
   await page.getByRole('button', { name: 'แต่งบอร์ด' }).click();
-  await panel(page).getByRole('button', { name: 'ปก ยอดเขา' }).click();
+  await panel(page).getByRole('button', { name: 'ปก ทิวเขา' }).click();
   await expect(cover(page)).toBeVisible();
   // The board moves over, so the cover is seen whole beside the panel.
   await expect.poll(async () => { const at = (await cover(page).boundingBox())!, side = (await panel(page).boundingBox())!; return at.x + at.width <= side.x; }).toBe(true);
@@ -72,7 +74,7 @@ test('computer: nothing over the board until it is chosen; a cover, a name, a no
   await expect(cover(page)).toContainText('฿7,000'); // in this month
   await expect(cover(page)).toContainText('฿23,500'); // still to come
   await expect(page.getByTestId('work-board')).toHaveClass(/is-grid/);
-  await expect.poll(() => kept.settings.boardLook).toMatchObject({ cover: 'hills', title: 'งานของฉัน 2570', paper: 'grid', pins: [{ text: 'เก็บเงินซื้อกล้อง' }] });
+  await expect.poll(() => kept.settings.boardLook).toMatchObject({ cover: 'peaks', title: 'งานของฉัน 2570', paper: 'grid', pins: [{ text: 'เก็บเงินซื้อกล้อง' }] });
   await panel(page).getByRole('button', { name: 'ปิด' }).click();
   await expect(panel(page)).toHaveCount(0);
   await page.reload();
@@ -90,10 +92,10 @@ test('computer: a picture of their own goes up small as a private file, becomes 
   await expect.poll(() => kept.settings.boardLook).toMatchObject({ picture: FILE });
   expect(sent).toEqual([{ kind: 'other', fileName: 'ปกบอร์ด.jpg', type: 'ffd8ff' }]);
   await expect(cover(page).locator('.bc-art img')).toHaveAttribute('src', new RegExp(FILE));
-  // A drawn cover over it keeps the picture to go back to; pressed again, it goes.
-  await panel(page).getByRole('button', { name: 'ปก ลูกโอ๊ก' }).click();
-  await expect(cover(page).locator('.bc-art svg')).toBeVisible();
-  await panel(page).getByRole('button', { name: 'ปก ลูกโอ๊ก' }).click();
+  // One of the app's covers over it keeps the picture to go back to; pressed again, it goes.
+  await panel(page).getByRole('button', { name: 'ปก ดอยเช้าหมอก' }).click();
+  await expect(cover(page).locator('.bc-art img')).toHaveAttribute('src', /mist/);
+  await panel(page).getByRole('button', { name: 'ปก ดอยเช้าหมอก' }).click();
   await expect(cover(page).locator('.bc-art img')).toBeVisible();
   await panel(page).getByRole('button', { name: 'เอารูปออก' }).click();
   await expect.poll(() => gone).toEqual([FILE]);
@@ -137,7 +139,7 @@ for (const [width, height, dark] of [[390, 844, false], [390, 844, true], [320, 
     const dress = cover(page).getByRole('button', { name: 'แต่งบอร์ด' });
     if (width < 744) { const box = (await dress.boundingBox())!; expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44); }
     await dress.click();
-    await expect(panel(page).getByRole('button', { name: 'ปก โต๊ะทำงาน' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(panel(page).getByRole('button', { name: 'ปก โต๊ะริมทะเล' })).toHaveAttribute('aria-pressed', 'true');
     // Phones cover the page with the panel, so the cover is shown at its top.
     if (width < 744) await expect(panel(page).getByTestId('board-cover')).toBeVisible();
     await page.waitForTimeout(400);
@@ -152,20 +154,20 @@ test('phone: the palette beside the statuses opens it while the board is plain',
   const { kept } = await open(page, 390, 844);
   await expect(cover(page)).toHaveCount(0);
   await page.getByRole('button', { name: 'แต่งบอร์ด' }).click();
-  await panel(page).getByRole('button', { name: 'ปก เงินเข้า' }).click();
+  await panel(page).getByRole('button', { name: 'ปก กรุงเทพยามเย็น' }).click();
   await panel(page).getByRole('button', { name: 'ปิด' }).click();
   await expect(cover(page)).toBeVisible();
-  await expect.poll(() => kept.settings.boardLook).toEqual({ cover: 'coins' });
+  await expect.poll(() => kept.settings.boardLook).toEqual({ cover: 'bangkok' });
 });
 
 // Owner, 2026-12-22: "หาภาพประมาณนี้ให้หน่อยแล้วก็เอามาใส่ได้เลย". SHOTS=<folder> keeps a picture of each.
 for (const [width, height] of [[1440, 900], [390, 844]] as const) {
   test(`${width}px: each photograph loads as the cover, and the one chosen is there after a reload`, async ({ page }) => {
     const shoot = async (name: string) => { if (!process.env.SHOTS) return; await page.waitForTimeout(600); await page.screenshot({ path: `${process.env.SHOTS}/${name}-${width}.png` }); };
-    const { kept } = await open(page, width, height, { cover: 'desk', title: 'งานของฉัน 2570', line: 'ส่งงานตรงเวลา แล้วไปทะเล', pins: [{ id: 'pin-aaaa', text: 'งานเสร็จก่อนห้าโมง', tone: 1 }, { id: 'pin-bbbb', text: 'หยุดวันอาทิตย์', tone: 4 }] });
+    const { kept } = await open(page, width, height, { cover: 'seadesk', title: 'งานของฉัน 2570', line: 'ส่งงานตรงเวลา แล้วไปทะเล', pins: [{ id: 'pin-aaaa', text: 'งานเสร็จก่อนห้าโมง', tone: 1 }, { id: 'pin-bbbb', text: 'หยุดวันอาทิตย์', tone: 4 }] });
     await cover(page).getByRole('button', { name: 'แต่งบอร์ด' }).click();
     const loaded = (within: ReturnType<typeof panel>) => within.locator('img[src*="/board-covers/"]').evaluateAll(all => all.map(one => (one as HTMLImageElement).complete && (one as HTMLImageElement).naturalWidth > 0));
-    await expect.poll(() => loaded(panel(page).locator('.bd-covers'))).toEqual(Array(8).fill(true));
+    await expect.poll(() => loaded(panel(page).locator('.bd-covers'))).toEqual(BOARD_COVERS.map(() => true));
     await page.waitForTimeout(400);
     await shoot('panel');
     for (const [id, name] of [['camera', 'กล้อง'], ['coffee', 'กาแฟ'], ['lamp', 'แดดบ่าย'], ['peaks', 'ทิวเขา'], ['dusk', 'ทะเลยามเย็น'], ['sandbar', 'หาดทราย'], ['harbor', 'หน้าต่างริมทะเล'], ['seadesk', 'โต๊ะริมทะเล']]) {
@@ -204,6 +206,7 @@ for (const [width, height, dark, id] of [[390, 844, false, 'seadesk'], [390, 844
     await shoot('board');
     if (phone) {
       await page.setViewportSize({ width, height: 520 });
+      await expect.poll(() => page.locator('#main-content').evaluate(at => at.clientHeight)).toBeLessThanOrEqual(520); // shorter first, or there is nothing to scroll yet
       await page.locator('#main-content').evaluate(at => { at.scrollTop = 200; });
       await expect(page.locator('.ksm-header')).toHaveClass(/is-passed/);
       await page.waitForTimeout(300);
@@ -217,3 +220,27 @@ for (const [width, height, dark, id] of [[390, 844, false, 'seadesk'], [390, 844
     await expect(page.locator('.is-over')).toHaveCount(0);
   });
 }
+
+// Owner, same day: "มันต้องเป็น liquid card ... ด้านข้างก็ต้องเป็น liquid card ... เอา eyeshadow ตรง text ออก ... มูดโทนเดียวกัน". Glass on the picture, no halo
+// behind the words, the page in the picture's colours, and every word still read: on the darkest, the palest and the brightest covers.
+for (const [width, height, dark, id] of [[1440, 900, false, 'filmset'], [1440, 900, true, 'coffee'], [390, 844, false, 'rain'], [390, 844, true, 'resort'], [820, 1180, false, 'garden']] as const) {
+  test(`${width}px${dark ? ' dark' : ''}: over ${id}, the buttons and the menu are glass and every word is read`, async ({ page }) => {
+    await open(page, width, height, { cover: id, title: 'งานของฉัน 2570', line: 'ส่งงานตรงเวลา แล้วไปทะเล' }, dark);
+    await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--wash-light').startsWith('url("data:image/png'))).toBe(true);
+    await page.waitForTimeout(500);
+    const glass = (selector: string) => page.locator(selector).first().evaluate(node => getComputedStyle(node).backdropFilter);
+    for (const selector of width < 744 ? ['.ksm-brand', '.ksm-scope', '.bc-dress'] : width < 1024 ? ['.app-menu-float', '.ios-seg', '.bc-dress'] : ['.app-sidebar', '.ios-seg', '.bc-dress']) expect(await glass(selector), selector).toContain('blur');
+    expect(await cover(page).locator('.bc-label h2').evaluate(node => getComputedStyle(node).textShadow)).toBe('none');
+    const spots = await pictureContrast(page);
+    expect(spots.length).toBeGreaterThan(8);
+    expect(spots.filter(spot => spot.ratio < spot.need)).toEqual([]);
+    // The colours leave with the board.
+    await page.getByRole('tab', { name: 'ปฏิทิน', exact: true }).click();
+    await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--wash-light'))).toBe('');
+  });
+}
+
+test('a board dressed with one of the old drawings opens with the photograph nearest to it', async ({ page }) => {
+  await open(page, 1440, 900, { cover: 'hills', title: 'งานของฉัน 2570' });
+  await expect(cover(page).locator('.bc-art img')).toHaveAttribute('src', /peaks/);
+});

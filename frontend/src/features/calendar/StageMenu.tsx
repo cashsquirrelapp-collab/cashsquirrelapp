@@ -1,7 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronLeft, MoreHorizontal, Plus, Search, Trash2, X } from 'lucide-react';
-import { NO_STAGE, STAGES_MAX, STAGE_LABEL_MAX, TONE_HUES, TONE_SHADES, editStage, nextTone, shiftStage, withStage, type WorkStage } from '../../../../shared/workStages';
+import { NO_STAGE, STAGES_MAX, STAGE_LABEL_MAX, TONE_HUES, TONE_SHADES, editStage, nextTone, shiftStage, stageTone, withStage, type WorkStage } from '../../../../shared/workStages';
 import { formatCurrency } from '../../utils';
 import { Modal } from '../../components/ui/Modal';
 import NumberInput from '../../components/ui/NumberInput';
@@ -260,7 +260,7 @@ export function StageField({ stages, current, ends, group, label, onPick, onAdd,
   if (disabled) return shown ? <StageTag stage={shown} /> : <span className="wb-field-none">—</span>;
   return (
     <>
-      <button type="button" className={`wb-field${cell ? ' is-cell' : ''}${chip ? ' is-chip' : ''}${anchor ? ' is-open' : ''}`} aria-haspopup="dialog" aria-expanded={Boolean(anchor)} aria-label={shown ? `${label}: ${stageWords(shown)}` : label}
+      <button type="button" className={`wb-field${cell ? ' is-cell' : ''}${chip ? ` is-chip wb-tone is-${shown ? stageTone(shown) : 'none'}` : ''}${anchor ? ' is-open' : ''}`} aria-haspopup="dialog" aria-expanded={Boolean(anchor)} aria-label={shown ? `${label}: ${stageWords(shown)}` : label}
         onClick={event => setAnchor(anchor ? null : event.currentTarget)}>
         {shown ? <StageTag stage={shown} /> : <span className="wb-field-empty"><Plus aria-hidden="true" />{tr("ใส่สถานะ")}</span>}
         <ChevronDown aria-hidden="true" />

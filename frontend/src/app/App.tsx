@@ -4011,7 +4011,7 @@ export default function App() {
         <div className={`pointer-events-none absolute inset-x-0 top-0 flex select-none items-start justify-between p-3 ${isProfileMenuOpen ? 'z-[110]' : 'z-40'}`}>
           <button
             onClick={() => setIsMobileMenuOpen(true)}
-            className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-brand-border/60 bg-brand-white/90 text-brand-muted shadow-sm backdrop-blur-md transition-all hover:text-brand-text lg:hidden"
+            className="app-menu-float pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-brand-border/60 bg-brand-white/90 text-brand-muted shadow-sm backdrop-blur-md transition-all hover:text-brand-text lg:hidden"
             title={t('header.openMenu')}
           >
             <Menu className="h-4.5 w-4.5 text-[#E65F2B] dark:text-[#FFA473]" />

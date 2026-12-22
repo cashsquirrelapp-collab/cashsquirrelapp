@@ -42,9 +42,9 @@ const categories = async (page: Page) => {
   await page.clock.runFor(1500);
   await page.waitForTimeout(300);
 };
-/** The board on a phone from its cover down, so the first job is whole; its card's place is what DropCard cuts out (v7/Frames.tsx, v7.css). */
+/** The board on a phone from its top, the whole cover and the first job; its card's place is what DropCard cuts out (v7/Frames.tsx, v7.css). */
 const nearCover = async (page: Page) => {
-  await page.evaluate(() => { for (const el of [document.scrollingElement!, ...document.querySelectorAll('#main-content, main')]) (el as HTMLElement).scrollTop = 126; });
+  await page.evaluate(() => { for (const el of [document.scrollingElement!, ...document.querySelectorAll('#main-content, main')]) (el as HTMLElement).scrollTop = 0; });
   await page.clock.runFor(1500);
   await page.waitForTimeout(400);
   const { x, y, width, height } = (await page.locator('[data-testid="board-card"][data-job="job-story"]').boundingBox())!;
@@ -100,7 +100,7 @@ try {
     await page.route('**/api/auth*', route => route.fulfill({ json: { session: { user: plannerUser } } }));
     await page.route('**/api/profile', route => route.fulfill({ json: { userId: plannerUser.id, publicId: 'SQ-0000000001', displayName: 'มิ้นท์', lineLinked: true } }));
     await page.route('**/api/vault', route => route.fulfill({ json: { files: [] } }));
-    await page.route('**/api/vault-file*', route => { const id = new URL(route.request().url()).searchParams.get('id') as keyof typeof PIN_FILES; return route.fulfill({ contentType: 'image/svg+xml', path: path.join(TARGET, 'pins', `${PIN_FILES[id]}.svg`) }); });
+    await page.route('**/api/vault-file*', route => { const id = new URL(route.request().url()).searchParams.get('id') as keyof typeof PIN_FILES; return route.fulfill({ contentType: 'image/webp', path: path.join(TARGET, 'pins', `${PIN_FILES[id]}.webp`) }); });
     await page.route('**/api/groups?*', route => route.fulfill({ json: { systemRole: 'user', groups: [], invitations: [], total: 0, page: 0 } }));
     await page.route('**/api/data*', route => (route.request().method() === 'GET'
       ? route.fulfill({ json: { snapshot: plannerSnapshot(shot.past, shot.at), versions: plannerVersions(shot.past), subscription: SUBSCRIPTION.free } })

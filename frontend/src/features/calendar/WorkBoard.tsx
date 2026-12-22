@@ -94,13 +94,14 @@ export function PaymentWords({ job, day = false }: { job: Job; day?: boolean }) 
 }
 
 /** The delivery day: how near or late it is, or that the work is delivered, since a status never says so. */
-export function DeadlineWords({ job, todayKey }: { job: Job; todayKey: string }) {
-  if (job.isPosted !== false) return <span className="wb-date"><PackageCheck aria-hidden="true" /><span>{job.postDate ? tr("ส่งแล้ว {0}", safeFormatThaiDate(job.postDate, { day: 'numeric', month: 'short' })) : tr("ส่งแล้ว")}</span></span>;
+/** `plain`: on a card, where the words say it and no icon does. */
+export function DeadlineWords({ job, todayKey, plain = false }: { job: Job; todayKey: string; plain?: boolean }) {
+  if (job.isPosted !== false) return <span className="wb-date">{!plain && <PackageCheck aria-hidden="true" />}<span>{job.postDate ? tr("ส่งแล้ว {0}", safeFormatThaiDate(job.postDate, { day: 'numeric', month: 'short' })) : tr("ส่งแล้ว")}</span></span>;
   if (!job.postDate) return <span className="wb-date is-none">{tr("ไม่มีกำหนดส่ง")}</span>;
   const left = daysToDeliver(job, todayKey);
   const day = safeFormatThaiDate(job.postDate, { day: 'numeric', month: 'short' });
   const near = left === null ? '' : left < 0 ? tr("เลย {0} วัน", -left) : left === 0 ? tr("วันนี้") : left === 1 ? tr("พรุ่งนี้") : '';
-  return <span className={`wb-date${left !== null && left < 0 ? ' is-late' : left !== null && left <= 1 ? ' is-near' : ''}`}><CalendarDays aria-hidden="true" /><span>{day}{near && ` · ${near}`}</span></span>;
+  return <span className={`wb-date${left !== null && left < 0 ? ' is-late' : left !== null && left <= 1 ? ' is-near' : ''}`}>{!plain && <CalendarDays aria-hidden="true" />}<span>{plain && !near ? tr("ส่ง {0}", day) : day}{near && ` · ${near}`}</span></span>;
 }
 
 /** A column's name: pressed, it is typed over where it is. Enter or leaving it keeps it, Escape does not. */
@@ -212,24 +213,25 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
         <button type="button" className="wb-card-open" onClick={() => onOpen(job)}>
           {cover?.(job.id)}
           <b>{job.name}</b>
-          {job.client && <span className="wb-client"><User aria-hidden="true" /><span>{job.client}</span></span>}
-          {!pieces && <span className="wb-money"><strong>{formatCurrency(job.value || 0)}</strong>{!money && <PaymentWords job={job} />}</span>}
+          {(job.client || job.note || files > 0) && (
+            <span className="wb-sub">
+              {job.client && <span className="wb-client">{job.client}</span>}
+              {(job.note || files > 0) && (
+                <span className="wb-marks">
+                  {job.note && <span title={tr("มีบรีฟ")}><AlignLeft aria-hidden="true" /><span className="sr-only">{tr("มีบรีฟ")}</span></span>}
+                  {files > 0 && <span title={tr("{0} ไฟล์", files)}><Paperclip aria-hidden="true" />{files}<span className="sr-only">{tr("ไฟล์")}</span></span>}
+                </span>
+              )}
+            </span>
+          )}
           <PartsLine job={job} todayKey={todayKey} />
-          <span className="wb-foot">
-            <DeadlineWords job={job} todayKey={todayKey} />
-            {(job.note || files > 0) && (
-              <span className="wb-marks">
-                {job.note && <span title={tr("มีบรีฟ")}><AlignLeft aria-hidden="true" /><span className="sr-only">{tr("มีบรีฟ")}</span></span>}
-                {files > 0 && <span title={tr("{0} ไฟล์", files)}><Paperclip aria-hidden="true" />{files}<span className="sr-only">{tr("ไฟล์")}</span></span>}
-              </span>
-            )}
-          </span>
+          <span className="wb-money">{!pieces && <strong>{formatCurrency(job.value || 0)}</strong>}<DeadlineWords plain job={job} todayKey={todayKey} />{!pieces && !money && <PaymentWords job={job} />}</span>
         </button>
         {take.x(tr("ลบ {0}", job.name), removal?.(job))}
         {onMove && (
           <div className="wb-card-do">
             {phone
-              ? <button type="button" className="wb-field is-chip" onClick={() => setPicking(job)} aria-label={tr("ย้ายสถานะของ {0}", job.name)}>{column.id === NO_STAGE ? <span className="wb-field-empty"><Plus aria-hidden="true" />{tr("ใส่สถานะ")}</span> : <StageTag stage={column} />}<ChevronDown aria-hidden="true" /></button>
+              ? <button type="button" className={`wb-field is-chip wb-tone is-${stageTone(column)}`} onClick={() => setPicking(job)} aria-label={tr("ย้ายสถานะของ {0}", job.name)}>{column.id === NO_STAGE ? <span className="wb-field-empty"><Plus aria-hidden="true" />{tr("ใส่สถานะ")}</span> : <StageTag stage={column} />}<ChevronDown aria-hidden="true" /></button>
               : <StageField chip stages={stages} current={ownStageOf(job, stages)} ends={ends(job)} group={column.id} editing={editing} label={tr("สถานะของ {0}", job.name)} onPick={stageId => onMove(job.id, stageId)} onAdd={onAddStage && (label => onAddStage(label, job.id))} />}
             {money && <PaymentCell chip phone={phone} job={job} onSave={(patch, said, undo) => money(job, patch, said, undo)} onOpen={() => onOpen(job)} onExtras={onExtras && (() => onExtras(job))}><PaymentWords job={job} day={column.id === PAID_STAGE} /></PaymentCell>}
           </div>
@@ -242,8 +244,10 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
   // Nothing added yet: what a status is for, said once, where the first one is typed.
   const start = canAdd && stages.length === 0;
   const startWords = tr("พิมพ์สถานะของคุณเองได้ เช่น รอลูกค้าตรวจ หรือกำลังจัดส่ง จะใส่หรือไม่ก็ได้ เพิ่มแล้วเลือกใช้ได้กับทุกงาน");
+  // On a phone the row of names above says which column this is: the column needs no heading of its own under it.
+  const tabs = phone && stages.length > 0;
   return (
-    <div className={`wb${phone ? ' is-phone' : ''}${pieces ? ' is-pieces' : ''}${paper && paper !== 'plain' ? ` has-paper is-${paper}` : ''}`} data-testid="work-board">
+    <div className={`wb${phone ? ' is-phone' : ''}${tabs ? ' has-tabs' : ''}${pieces ? ' is-pieces' : ''}${paper && paper !== 'plain' ? ` has-paper is-${paper}` : ''}`} data-testid="work-board">
       {!phone && !pieces && (
         <div className="wb-bar">
           <p>{tr("ยังไม่ส่ง {0} งาน", open)}{onMove && stages.length > 0 && <span> · {movable ? tr("ลากการ์ดเพื่อย้ายสถานะ ลากชื่อช่องเพื่อสลับที่") : tr("ลากการ์ดเพื่อย้ายสถานะ กดการ์ดเพื่อดูบรีฟและไฟล์")}</span>}{removal && open > 0 && !phone && <span className="wb-mouse"> · {tr("คลิกขวาเพื่อลบ")}</span>}</p>
@@ -256,11 +260,11 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
       )}
       {phone && onDress && stages.length === 0 && <button type="button" className="wb-dress" onClick={onDress}><Palette aria-hidden="true" />{tr("ใส่ปกและแต่งบอร์ด")}</button>}
       {phone && start && <div className="wb-start"><p>{startWords}</p><AddStage stay onAdd={label => onAddStage?.(label)} />{onAsk && <AskForBoard onAsk={onAsk} />}</div>}
-      {phone && stages.length > 0 && (
+      {tabs && (
         <div className="wb-jump">
           <div ref={names} role="group" aria-label={tr("ไปที่สถานะ")}>
             {columns.map((column, index) => (
-              <button key={column.id} type="button" aria-pressed={index === near} onClick={() => jump(index)}><i className={`wb-tone is-${stageTone(column)}`} aria-hidden="true" />{stageWords(column)}<span>{column.jobs.length + column.hidden}</span></button>
+              <button key={column.id} type="button" aria-pressed={index === near} onClick={() => jump(index)}><i className={`wb-tone is-${stageTone(column)}`} aria-hidden="true" />{stageWords(column)}<span>{column.jobs.length + column.hidden}</span><StageCharge stage={column} /></button>
             ))}
           </div>
           {onDress && <button type="button" className="wb-manage" onClick={onDress} aria-label={tr("แต่งบอร์ด")}><Palette aria-hidden="true" /></button>}
@@ -277,7 +281,7 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
               onDragOver={event => { if (!dragged.current) return; event.preventDefault(); event.dataTransfer.dropEffect = 'move'; if (over !== column.id) setOver(column.id); }}
               onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setOver(current => (current === column.id ? null : current)); }}
               onDrop={event => { const id = dragged.current; if (!id) return; event.preventDefault(); endDrag(); onMove?.(id, column.id); }}>
-              <header className={movable ? 'is-movable' : undefined} draggable={movable && renaming !== column.id} {...take.rightClick(stageWords(column), () => [stageRemoval(column.id, stages, editing)])}
+              {tabs ? <h3 className="sr-only">{stageWords(column)}</h3> : <header className={movable ? 'is-movable' : undefined} draggable={movable && renaming !== column.id} {...take.rightClick(stageWords(column), () => [stageRemoval(column.id, stages, editing)])}
                 onFocusCapture={event => { if (event.target instanceof HTMLInputElement) setRenaming(column.id); }} onBlurCapture={() => setRenaming(null)}
                 onDragStart={event => {
                   const whole = event.currentTarget.parentElement as HTMLElement, at = whole.getBoundingClientRect();
@@ -293,7 +297,7 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
                   {editing && own && <StageEditButton stage={column} stages={stages} editing={editing} phone={phone} columns={ids} onOrder={onOrder} />}
                   {add && !isEnd(column.id) && <button type="button" className="wb-iconbtn" onClick={() => add(column.id)} aria-label={pieces ? tr("เพิ่มงานย่อยใน {0}", stageWords(column)) : tr("เพิ่มงานใน {0}", stageWords(column))} title={pieces ? tr("เพิ่มงานย่อย") : tr("เพิ่มงาน")}><Plus aria-hidden="true" /></button>}
                 </span>
-              </header>
+              </header>}
               {column.jobs.length > 0 && <ul>{column.jobs.map(job => card(job, column))}</ul>}
               {column.hidden > 0 && <button type="button" className="wb-more" onClick={onSeeSent}>{tr("อีก {0} งาน ดูในหน้างาน", column.hidden)}</button>}
               {!isEnd(column.id) && add

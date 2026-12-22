@@ -265,7 +265,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
   }, [openJobId, jobs]); // eslint-disable-line react-hooks/exhaustive-deps
   const stageManager = onChangeStages && (
     <StageManager open={managing} stages={stages} names={groupNames} order={settings.stageOrder} jobs={jobs} onClose={() => setManaging(false)}
-      onSave={(next, order) => { setManaging(false); onChangeStages(next, false, order); }} />
+      onSave={(next, order) => { setManaging(false); onChangeStages(next, false, order); }} onNames={onChangeStageNames} />
   );
   const boardDresser = onDressBoard && <BoardDresser phone={mobile} open={dressing} look={look} jobs={jobs} onChange={onDressBoard} onClose={() => setDressing(false)} />;
   const [dropOn, setDropOn] = useState<string | null>(null);
@@ -635,7 +635,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       ? { label: tr("งานที่ยังไม่ส่ง"), icon: 'briefcase', amount: tr("{0} งาน", working.length), compact: true, note: late ? tr("เลยกำหนดส่ง {0} งาน", late) : undefined }
       : { ...owed, compact: true, note: overdue.count ? `${overdueWords} · ${formatCurrency(overdue.total)}` : undefined };
     return (
-      <div className="page-content ksm ksm-screen">
+      <div className={`page-content ksm ksm-screen${crowned ? ' is-crowned-phone' : ''}`}>
         {crowned ? boardCover : <MobilePageHero title={tr("ตารางงาน")} box={box} />}
         {viewSwitch}
         {timeline

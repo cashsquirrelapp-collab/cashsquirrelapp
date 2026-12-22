@@ -82,15 +82,15 @@
 .bc.is-phone .bc-pins :is(button, li > p) { box-shadow: 0 3px 10px rgba(20, 18, 16, 0.16); }
 
 /* The cover as the top of the page (owner, 2026-12-22, with a TikTok profile: "ทำให้มันขึ้นไฮไลท์สวยๆเลยแบบ tiktok"): the picture runs to
-   the edges, behind whatever stands at the top, and fades into the page's own ground, where the name and the figures stand
-   without a card. --edge-* is how far the page is set in (BoardCover.tsx). */
-.bc.is-top { --fade: linear-gradient(180deg, #000 0, #000 38%, rgba(0, 0, 0, 0.86) 50%, rgba(0, 0, 0, 0.6) 62%, rgba(0, 0, 0, 0.32) 74%, rgba(0, 0, 0, 0.12) 86%, transparent 97%);
+   the edges, behind whatever stands at the top, and is gone into the ground before the name begins: the ground wears the
+   picture's own colours (boardWash.ts), so nothing is needed behind the words (owner, same day, of the halo that was there:
+   "เอา eyeshadow ตรง text ออก"). --edge-* is how far the page is set in (BoardCover.tsx). */
+.bc.is-top { --fade: linear-gradient(180deg, #000 0, #000 36%, rgba(0, 0, 0, 0.84) 44%, rgba(0, 0, 0, 0.56) 53%, rgba(0, 0, 0, 0.27) 62%, rgba(0, 0, 0, 0.09) 70%, transparent 78%);
   margin: calc(-1 * var(--edge-top, 0px)) calc(-1 * var(--edge-right, 0px)) 0 calc(-1 * var(--edge-left, 0px)); border-radius: 0; background: none; overflow: visible; }
 .bc.is-top .bc-art { background: none; -webkit-mask-image: var(--fade); mask-image: var(--fade); }
 /* A picture of theirs that is gone from คลังเอกสาร leaves the brand's rust in its place. */
 .bc.is-top.is-bare .bc-art { background: #A63F1B; }
 .bc.is-top .bc-label { max-width: none; padding: 0; border-radius: 0; background: none; box-shadow: none; }
-.bc.is-top .bc-label :is(h2, p) { text-shadow: 0 0 14px var(--bg), 0 0 5px var(--bg); }
 .bc.is-top .bc-label p { color: var(--bc-ink); }
 .bc.is-top .bc-label dl { gap: 4px 30px; }
 .bc.is-top .bc-label :is(h2, p) + dl { margin-top: 12px; padding-top: 0; border-top: 0; }
@@ -103,13 +103,14 @@
 .bc.is-phone.is-top { --h: clamp(232px, 36vh, 304px); --pins-top: 66px; margin-bottom: 0; }
 .bc.is-phone.is-top.has-pins { --h: clamp(264px, 36vh, 304px); }
 .bc.is-phone.is-top .bc-art { height: var(--h); border-radius: 0; }
-.bc.is-phone.is-top .bc-dress { top: auto; right: 16px; bottom: auto; margin-top: -92px; background: rgba(20, 18, 16, 0.46); box-shadow: none; color: #FFFFFF; }
+.bc.is-phone.is-top .bc-dress { top: auto; right: 16px; bottom: auto; margin-top: -92px; }
 .bc.is-phone.is-top .bc-label { margin: -84px 16px 0; padding: 0; }
 .bc.is-phone.is-top .bc-label h2 { padding-right: 56px; font-size: 28px; font-weight: 700; line-height: 1.4; }
 .bc.is-phone.is-top .bc-label p { font-size: 14px; }
 .bc.is-phone.is-top .bc-label dl { justify-content: flex-start; gap: 4px 26px; }
 .bc.is-phone.is-top .bc-label dl .is-open { display: flex; }
 .bc.is-phone.is-top .bc-label dd { font-size: 20px; }
+@media (max-width: 350px) { .bc.is-phone.is-top .bc-label dl { flex-wrap: nowrap; gap: 0 14px; } .bc.is-phone.is-top .bc-label dd { font-size: 16.5px; } .bc.is-phone.is-top .bc-label dt { font-size: 11.5px; } }
 /* What they pinned lies on the clear part of the picture, under the bar and over the name. */
 .bc.is-phone.is-top .bc-pins, .bc.is-phone.is-top.has-many .bc-pins { margin: calc(var(--pins-top) - var(--h)) 0 0; }
 .bc.is-phone.is-top.has-pins .bc-label { margin-top: max(4px, calc(var(--h) - 192px - var(--pins-top))); }
@@ -118,16 +119,45 @@
 .page-content.is-crowned { position: relative; display: flow-root; }
 .page-content.is-crowned > .ui-page-header { position: absolute; top: -8px; right: 0; z-index: 3; margin: 0; padding: 0; border: 0; }
 .page-content.is-crowned > .ui-page-header > .min-w-0 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.page-content.is-crowned > .ui-page-header .ios-seg { background: rgba(255, 255, 255, 0.94); }
-.dark .page-content.is-crowned > .ui-page-header .ios-seg { background: rgba(28, 28, 32, 0.92); }
-.bc.is-top:not(.is-phone) .bc-art { min-height: 372px; }
+.page-content.is-crowned > .ui-page-header .ios-seg { padding: 4px; }
+.page-content.is-crowned > .ui-page-header .ios-seg-item { color: var(--lq-ink); }
+.bc.is-top:not(.is-phone) .bc-art { min-height: 396px; }
 .bc.is-top:not(.is-phone) .bc-dress { top: calc(var(--edge-top, 0px) - 8px); right: auto; left: var(--edge-left, 0px); }
-.bc.is-top:not(.is-phone) .bc-on { padding: 120px var(--edge-right, 0px) 0 var(--edge-left, 0px); }
+.bc.is-top:not(.is-phone) .bc-on { padding: 262px var(--edge-right, 0px) 0 var(--edge-left, 0px); }
 /* Beside the open panel the picture ends where the board does. */
 @media (min-width: 1200px) { .bd-beside.is-open .bc.is-top:not(.is-phone) { margin-right: calc(7px - var(--edge-right, 0px)); } }
 .bc.is-top:not(.is-phone) .bc-label h2 { font-size: 38px; font-weight: 700; line-height: 1.4; }
 .bc.is-top:not(.is-phone) .bc-label p { font-size: 15px; }
 .bc.is-top:not(.is-phone) .bc-label dd { font-size: 24px; }
+
+/* What is pressed over the picture is clear glass (index.css, --lq-*): แต่งบอร์ด and the views, on computers and phones alike. */
+:is(.bc.is-top .bc-dress, .page-content.is-crowned > .ui-page-header .ios-seg, .is-crowned-phone > .ksm-scope), .asx-panel-host:has(.page-content.is-crowned) .app-menu-float { background: var(--lq-fill); -webkit-backdrop-filter: var(--lq-blur); backdrop-filter: var(--lq-blur); box-shadow: var(--lq-depth); color: var(--lq-ink); }
+:is(.page-content.is-crowned > .ui-page-header .ios-seg, .is-crowned-phone > .ksm-scope) { position: relative; }
+:is(.bc.is-top .bc-dress, .page-content.is-crowned > .ui-page-header .ios-seg, .is-crowned-phone > .ksm-scope)::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.25px; background: var(--lq-rim); pointer-events: none; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.bc.is-top .bc-dress:hover { background: var(--lq-on); }
+.asx-panel-host:has(.page-content.is-crowned) .app-menu-float { border-color: transparent; }
+.asx-panel-host:has(.page-content.is-crowned) .app-menu-float svg { color: var(--lq-ink); }
+:is(.page-content.is-crowned > .ui-page-header .ios-seg-item, .is-crowned-phone > .ksm-scope > button)[aria-selected="true"] { background: var(--lq-on); color: var(--lq-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 2px 8px rgba(20, 18, 16, 0.14); }
+/* On a phone the glass lies on the page's soft colours: less of them drawn into it, so it stays white, and the fade over the tab bar no taller than the bar. */
+:is(.is-crowned-phone > .ksm-scope, .bc.is-phone.is-top .bc-dress) { --lq-fill: rgba(255, 255, 255, 0.6); --lq-blur: blur(16px) saturate(115%); --lq-depth: inset 0 1px 1px rgba(255, 255, 255, 0.75), 0 6px 18px -4px rgba(20, 18, 16, 0.12); }
+.dark :is(.is-crowned-phone > .ksm-scope, .bc.is-phone.is-top .bc-dress) { --lq-fill: rgba(22, 22, 26, 0.5); --lq-depth: inset 0 1px 1px rgba(255, 255, 255, 0.14), 0 6px 18px -4px rgba(0, 0, 0, 0.36); }
+.app-shell:has(.is-crowned-phone) .ksm-nav-fade { height: calc(104px + var(--ksm-sab, 0px)); background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--ksm-page) 72%, transparent) 34%, color-mix(in srgb, var(--ksm-page) 94%, transparent) 78%); }
+.is-crowned-phone > .ksm-scope { border-radius: 999px; }
+.is-crowned-phone > .ksm-scope > button { border-radius: 999px; color: var(--lq-ink); }
+/* Phones, and an iPad held upright: the page behind the board wears the picture's colours too. */
+@media (max-width: 1023px) {
+  .app-shell > .asx-panel-host:has(.page-content:is(.is-crowned, .is-crowned-phone)) { background: linear-gradient(180deg, transparent 0, transparent 44%, color-mix(in srgb, var(--bg) 62%, transparent) 100%), var(--wash-light, none) center / 100% 100% no-repeat, var(--bg); }
+  .dark .app-shell > .asx-panel-host:has(.page-content:is(.is-crowned, .is-crowned-phone)) { background: linear-gradient(180deg, transparent 0, transparent 44%, color-mix(in srgb, var(--bg) 62%, transparent) 100%), var(--wash-dark, none) center / 100% 100% no-repeat, var(--bg); }
+  #main-content:has(.page-content:is(.is-crowned, .is-crowned-phone)) { background: none; }
+}
+
+/* The quiet words over the board stand on colour here, not on the page's plain ground, so they are a step stronger. */
+:is(.is-crowned, .is-crowned-phone) .wb { --wb-muted: color-mix(in srgb, var(--text) 74%, transparent); }
+/* The board itself lets the ground through: every column keeps its status's colour, thinner, and the one without a status is white. */
+:is(.is-crowned, .is-crowned-phone) .wb-col { background: color-mix(in srgb, var(--col-bg) 76%, transparent); }
+:is(.is-crowned, .is-crowned-phone) .wb-col.is-none { background: rgba(255, 255, 255, 0.52); }
+.dark :is(.is-crowned, .is-crowned-phone) .wb-col.is-none { background: rgba(255, 255, 255, 0.07); }
+:is(.is-crowned, .is-crowned-phone) .wb.has-paper .wb-rail { background-color: color-mix(in srgb, var(--wp, #F7F6F4) 48%, transparent); }
 
 .bc-large { display: grid; gap: 12px; padding: 20px 20px 18px; }
 .bc-large img { width: 100%; max-height: 70vh; border-radius: 12px; object-fit: contain; }
@@ -148,9 +178,10 @@
 .bd { display: grid; gap: 26px; padding-bottom: 24px; color: var(--bc-ink); }
 .bd-preview { margin: -14px 0 -4px; }
 /* The panel's own look at it: the same picture and fade, shorter, inside the panel. */
-.bd-preview .bc.is-phone.is-top { --h: 196px; --pins-top: 10px; margin: 14px 0 0; }
+.bd-preview .bc.is-phone.is-top { --h: 196px; --pins-top: 10px; margin: 14px 0 0; padding-bottom: 14px; border-radius: 20px; background: var(--wash-light, none) center / 100% 100% no-repeat; }
+.dark .bd-preview .bc.is-phone.is-top { background-image: var(--wash-dark, none); }
 .bd-preview .bc.is-phone.is-top .bc-art { border-radius: 20px 20px 0 0; }
-.bd-preview .bc.is-phone.is-top .bc-label { margin-inline: 4px; }
+.bd-preview .bc.is-phone.is-top .bc-label { margin-inline: 16px; }
 .bd-preview .bc.is-phone.is-top .bc-label h2 { padding-right: 0; }
 .bd section { display: grid; gap: 12px; }
 .bd h3 { display: flex; align-items: baseline; justify-content: space-between; font-size: 15px; font-weight: 600; line-height: 1.5; }

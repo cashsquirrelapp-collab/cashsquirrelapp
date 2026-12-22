@@ -30,7 +30,7 @@ export function HeroPhone() {
         <span className="v7-card is-line"><LineLogo size={34} /><span><b>{tr('ถึงเวลาส่งงานแล้ว')}</b><small>{tr('เลขาเตือนใน LINE')}</small></span></span>
         <LiveSquirrel pose="wave" enter="jump" className="v7-hero-sq" />
       </div>
-      <PhoneScreen className="v7-hero-phone" time="09:16"><Shot name="phone-board" phone alt={tr('หน้าตารางงานแบบบอร์ดของแอปบนมือถือ แต่ละงานอยู่ในช่องตามขั้นตอน')} eager /><DropCard /></PhoneScreen>
+      <PhoneScreen className="v7-hero-phone" time="09:16" tone="board"><Shot name="phone-board" phone alt={tr('หน้าตารางงานแบบบอร์ดของแอปบนมือถือ แต่ละงานอยู่ในช่องตามขั้นตอน')} eager /><DropCard /></PhoneScreen>
     </div>
   );
 }

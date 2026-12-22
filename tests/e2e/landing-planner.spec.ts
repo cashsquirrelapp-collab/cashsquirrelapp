@@ -247,7 +247,7 @@ test('with reduced motion nothing waits: no card in the air, no coins, the board
 });
 
 // แต่งบอร์ด (owner, 2026-12-22: "บอร์ดเป็นจุดขายหลักของหน้า landing ด้วย เลยอยากให้ส่วนนี้สวยที่สุด"): the app's own cover, to try.
-const DRESSED = [['เช้าวันใหม่', 'สตูดิโอของฉัน'], ['ยอดเขา', 'ปี 2570'], ['โต๊ะทำงาน', 'งานของมิ้นท์ 2570'], ['ลูกโอ๊ก', 'บอร์ดของมิ้นท์']] as const;
+const DRESSED = [['ห้องอัดเพลง', 'สตูดิโอของฉัน'], ['ดอยเช้าหมอก', 'ปี 2570'], ['โต๊ะริมทะเล', 'งานของมิ้นท์ 2570'], ['คาเฟ่ริมทะเล', 'บอร์ดของมิ้นท์']] as const;
 const shoot = async (page: Page, name: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }); };
 for (const [width, height] of [[1440, 900], [820, 1180], [390, 844], [320, 568]] as const) {
   test(`${width}×${height}: the board dressed eight ways, a press changes it, nothing covered or cut`, async ({ page }) => {
@@ -257,7 +257,7 @@ for (const [width, height] of [[1440, 900], [820, 1180], [390, 844], [320, 568]]
     await bring(page, '.v7-dress'); await page.locator('.v7-dress-covers').waitFor();
     const stage = page.locator('.v7-dress-stage'), covers = page.locator('.v7-dress-covers button');
     await expect(covers).toHaveCount(8);
-    await expect(stage).toHaveAccessibleName(/เช้าวันใหม่/);
+    await expect(stage).toHaveAccessibleName(/โต๊ะริมทะเล/);
     for (const [name, title] of DRESSED) {
       await covers.and(page.getByRole('button', { name: `ปก ${name}` })).click();
       await expect(covers.and(page.getByRole('button', { name: `ปก ${name}` }))).toHaveAttribute('aria-pressed', 'true');
@@ -281,11 +281,11 @@ test('with motion on, the covers go by by themselves until one is pressed, then 
   await open(page, 390, 844, true);
   await bring(page, '.v7-dress'); await page.locator('.v7-dress-covers').waitFor(); await bring(page, '.v7-dress');
   const now = page.locator('.v7-dress-covers button[aria-pressed="true"]');
-  await expect(now).toHaveAccessibleName('ปก เช้าวันใหม่');
-  await expect(now).toHaveAccessibleName('ปก ปฏิทิน', { timeout: 6000 });
-  await page.getByRole('button', { name: 'ปก โต๊ะทำงาน' }).click();
+  await expect(now).toHaveAccessibleName('ปก โต๊ะริมทะเล');
+  await expect(now).toHaveAccessibleName('ปก กรุงเทพยามเย็น', { timeout: 6000 });
+  await page.getByRole('button', { name: 'ปก สมุดจดงาน' }).click();
   await page.waitForTimeout(260); await shoot(page, '390-turn');
   await page.waitForTimeout(4200);
-  await expect(now).toHaveAccessibleName('ปก โต๊ะทำงาน');
+  await expect(now).toHaveAccessibleName('ปก สมุดจดงาน');
   await expect(page.locator('.v7-dress-layer')).toHaveCount(1);
 });
