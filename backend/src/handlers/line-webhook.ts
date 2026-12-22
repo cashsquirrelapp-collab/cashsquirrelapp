@@ -9,8 +9,11 @@ import crypto from 'crypto';
 import { supabaseAdmin } from '../config/supabase.js';
 import { findUserByLineId, getQuickReply, handleAssistantMessage, isProUser, prefetchLinkedContext } from '../services/lineAssistant.js';
 import { runAfterReply, withAfterReply } from '../services/afterReply.js';
-import { buildConnectFirst, buildLineHello, buildLineWelcome } from '../services/lineLinkCards.js';
+import { buildConnectFirst, buildLineHello, buildLineNotice, buildLineWelcome } from '../services/lineLinkCards.js';
+import { LINE_READY_TEXT } from '../services/lineTry.js';
+import { arriveInLine, beginWords, isEmptyLineAccount, noticeShown, releaseLine } from '../services/lineArrival.js';
 import { lineSignupOn } from '../services/lineFirst.js';
+import { linkedLineAccount } from '../services/lineSession.js';
 import { TRY_POSTBACK, parseTry, type UseType } from '../services/lineTry.js';
 import type { LineMessage } from '../services/line.js';
 import { toneLineMessages } from '../services/lineTone.js';
@@ -59,6 +62,19 @@ export interface LineEvent {
   source?: { type: string; userId?: string };
   message?: { type: string; text?: string; id?: string; fileName?: string; fileSize?: number; quoteToken?: string; imageSet?: { id?: string; index?: number; total?: number } };
   postback?: { data?: string; params?: { date?: string; datetime?: string } };
+}
+
+/**
+ * ใช้งานเลย on the welcome card (services/lineArrival.ts) sends on the words the person wrote before the terms were shown:
+ * the tap becomes that message, so everything after reads and keeps their own words. True when it was that button.
+ */
+export function openBegin(event: LineEvent): boolean {
+  const words = event.type === 'postback' ? beginWords(event.postback?.data) : null;
+  if (words === null) return false;
+  event.type = 'message';
+  event.message = { type: 'text', text: words };
+  delete event.postback;
+  return true;
 }
 
 export function lineEventCommand(event: LineEvent): string | null {
@@ -189,7 +205,11 @@ export interface LinkCodeDeps {
   linkedTo(lineUserId: string): Promise<string | null>;
   codeOwner(code: string): Promise<string | null>;
   limit(lineUserId: string): Promise<void>;
+  /** Lets the chat go from an account LINE made by itself that holds nothing yet; false when it holds something. */
+  release?(lineUserId: string, userId: string): Promise<boolean>;
 }
+/** The chat is free now: the code links it as usual. */
+export const LINK_NOW = 'link-now';
 const linkCodeDeps: LinkCodeDeps = {
   async linkedTo(lineUserId) {
     const linked = await supabaseAdmin.from('cashflow_line_links').select('user_id').eq('line_user_id', lineUserId).maybeSingle();
@@ -203,6 +223,11 @@ const linkCodeDeps: LinkCodeDeps = {
     return (challenge.data as { user_id?: string } | null)?.user_id ?? null;
   },
   limit: async lineUserId => { await rateLimit('line-claim', lineUserId, 5, 900); },
+  async release(lineUserId, userId) {
+    if (!(await isEmptyLineAccount(userId))) return false;
+    await releaseLine(lineUserId, userId);
+    return true;
+  },
 };
 
 export async function linkCodeWhileLinked(lineUserId: string, messageText: string, deps: LinkCodeDeps = linkCodeDeps): Promise<string | null> {
@@ -212,6 +237,8 @@ export async function linkCodeWhileLinked(lineUserId: string, messageText: strin
   const owner = await deps.codeOwner(messageText.trim().toUpperCase());
   if (!owner) return 'ไม่พบรหัสนี้ หรือรหัสหมดอายุแล้วครับ รหัสใช้ได้ 5 นาที และต้องขอจากเว็บเดียวกับ LINE นี้ ขอรหัสใหม่ได้ที่ ตั้งค่า › เชื่อมต่อ LINE';
   if (owner === current) return 'LINE นี้เชื่อมกับบัญชีนี้อยู่แล้วครับ พิมพ์บอกเลขาได้เลย';
+  // Since 2026-12-23 writing here makes an account by itself: someone with a web account who said hello first still links it.
+  if (await deps.release?.(lineUserId, current)) return LINK_NOW;
   return 'LINE นี้เชื่อมกับอีกบัญชีหนึ่งอยู่ครับ ถ้าจะย้ายมาใช้บัญชีที่ขอรหัสนี้ ให้ยกเลิกการเชื่อมต่อในบัญชีเดิมก่อน (กดเมนูเปิดแอป › ตั้งค่า › เชื่อมต่อ LINE › ยกเลิกการเชื่อมต่อ) แล้วขอรหัสใหม่และส่งมาอีกครั้ง';
 }
 
@@ -246,15 +273,23 @@ export function connectFirstFor(messageText: string | null): LineMessage[] {
 }
 
 /**
- * A follow (someone added the OA), for a chat without an account (owner, 2026-11-15: "ขึ้นข้อความทักหาเขาว่าเราคืออะไร ...
- * สอนวิธีการล็อกอิน"): a hello and a tour of cards (since 2026-11-15 evening: "ไม่มีความน่าสนใจ"), what Krarok does and how to
- * connect. Someone already linked gets nothing extra.
+ * A follow (someone added the OA): one welcome card with the short terms, and nothing to fill in (owner, 2026-12-23;
+ * services/lineArrival.ts). The next thing the person sends is answered. With sign-up in LINE off, the tour and the
+ * website's way in as before.
  */
 async function answerFollow(event: LineEvent, accessToken: string): Promise<void> {
   const lineUserId = event.source?.userId;
   if (event.source?.type !== 'user' || !lineUserId || !event.replyToken || !stagingLineAllowed(lineUserId)) return;
   if (!(await claimOnce(event.webhookEventId))) return;
-  if (!(await findUserByLineId(lineUserId))) {
+  const linked = await findUserByLineId(lineUserId);
+  if (lineSignupOn()) {
+    await reply(accessToken, event.replyToken, [buildLineNotice({ liffId: process.env.LIFF_ID, linked: Boolean(linked) })]);
+    // Kept only once the card is in the chat: it is what the person agrees to by writing.
+    if (!linked) await noticeShown(lineUserId);
+    // LINE drops a chat's own menu when it is blocked.
+    forgetLineMenu(lineUserId);
+    await syncMenu(lineUserId);
+  } else if (!linked) {
     const { sheetsForNewcomers } = await import('../services/lineSheetCards.js');
     await reply(accessToken, event.replyToken, buildLineHello({ liffId: process.env.LIFF_ID, signup: lineSignupOn(), sheets: sheetsForNewcomers() }));
   } else {
@@ -267,15 +302,16 @@ async function answerFollow(event: LineEvent, accessToken: string): Promise<void
   await markDone(event.webhookEventId!);
 }
 
-/** A sticker, voice message, video or place (nothing เลขา reads): connect first for a chat without an account; a linked
- * chat gets no reply, as before. */
+/** A sticker, voice message, video or place (nothing เลขา reads): the welcome card, or one line once it was shown, for a chat
+ * without an account; a linked chat gets no reply, as before. */
 async function answerOtherMessage(event: LineEvent, accessToken: string): Promise<void> {
   const lineUserId = event.source?.userId;
   if (event.type !== 'message' || event.source?.type !== 'user' || !lineUserId || !event.replyToken || !stagingLineAllowed(lineUserId)) return;
   if (await findUserByLineId(lineUserId)) return;
   if (!(await claimOnce(event.webhookEventId))) return;
   await rateLimit('line-message', lineUserId, LINE_MESSAGES_A_MINUTE, 60);
-  await reply(accessToken, event.replyToken, connectFirstFor(null));
+  const answer = lineSignupOn() ? await arriveInLine(lineUserId, { words: null }) : connectFirstFor(null);
+  if (answer?.length) await reply(accessToken, event.replyToken, answer);
   await markDone(event.webhookEventId!);
 }
 
@@ -361,7 +397,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // failure anywhere after still gets one line back (answerFailed).
         const answering = { claimed: false, sent: false };
         try {
-        // A new friend: what Krarok is and how to connect, once per follow; someone already linked gets nothing extra.
+        const agreed = openBegin(event);
+        // A new friend: the welcome card, once per follow.
         if (event.type === 'follow') { await answerFollow(event, accessToken); return; }
         const messageText = lineEventCommand(event);
         if (messageText === null) { await answerOtherMessage(event, accessToken); return; }
@@ -375,7 +412,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           ? event.message : null;
         // Start the assistant's reads now (they only read) so they overlap the claim and rate-limit round
         // trips below instead of following them. A duplicate delivery just ignores the result.
-        const linkedContext = vaultAction || vaultFile ? undefined : prefetchLinkedContext(lineUserId);
+        let linkedContext = vaultAction || vaultFile ? undefined : prefetchLinkedContext(lineUserId);
+        const known = lineSignupOn() ? (linkedContext ? linkedContext.then(context => context.user) : Promise.allSettled([linkedLineAccount(lineUserId)]).then(([user]) => user)) : null;
         const claim = await supabaseAdmin.rpc('cashflow_claim_webhook', { p_key: event.webhookEventId });
         if (claim.error) throw claim.error;
         if (claim.data === 'done') return;
@@ -397,6 +435,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           await send([{ type: 'text', text: 'ส่งข้อความเข้ามาถี่เกินไปครับ รอสักครู่แล้วส่งใหม่อีกครั้งนะครับ' }]);
           await complete();
           return;
+        }
+
+        // A chat without an account (owner, 2026-12-23): the terms once, then the account is made and this very message is
+        // answered below like any other. A 16-character code goes on to be linked instead.
+        const holder = await known;
+        if (agreed && holder?.status === 'fulfilled' && holder.value) { await send([{ type: 'text', text: LINE_READY_TEXT }]); await complete(); return; }
+        if (holder?.status === 'fulfilled' && !holder.value && !(event.type === 'message' && LINK_CODE.test(messageText.trim().toUpperCase()))) {
+          const answer = await arriveInLine(lineUserId, { words: event.type === 'message' && !vaultFile ? messageText : null, tap: event.type === 'postback',
+            file: Boolean(vaultFile), set: vaultFile?.imageSet && Number(vaultFile.imageSet.total) > 1 ? vaultFile.imageSet.id ?? null : null, agreed });
+          if (answer) { if (answer.length) await send(answer); await complete(); return; }
+          if (linkedContext) linkedContext = prefetchLinkedContext(lineUserId);
         }
 
         // Already-linked accounts go through the AI assistant (add job / query / report).
@@ -454,7 +503,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // could only guess): say plainly what the code means here instead.
         if (event.type === 'message' && LINK_CODE.test(messageText.trim().toUpperCase())) {
           const answer = await linkCodeWhileLinked(lineUserId, messageText);
-          if (answer) { await send([{ type: 'text', text: answer }]); await complete(); return; }
+          if (answer === LINK_NOW) linkedContext = undefined;
+          else if (answer) { await send([{ type: 'text', text: answer }]); await complete(); return; }
         }
         // "เชื่อมชีต" (owner, 2026-11-13): the card that connects the person's Google Sheet, where the feature is open to them.
         if (event.type === 'message' && CONNECT_SHEET.test(messageText.trim())) {
@@ -526,11 +576,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const nudge = await finishNudge().catch(() => null);
             if (nudge) assistantReply.push(nudge);
           }
+          // The kind of work under any answer in the chat, from the second day (owner, 2026-12-23): no reads of its own.
+          const asked = event.type === 'message' && linkedContext && nudgeRead && !firstSteps
+            ? await Promise.all([linkedContext, import('../services/lineNudges.js')]).then(([context, module]) => (
+              context.user.status === 'fulfilled' ? module.chatQuestion(context.user.value, assistantReply) : null)).catch(() => null) : null;
+          if (asked) assistantReply.push(asked.message);
           // An empty answer is a linked message that needs no reply (an unrecognised message).
           if (assistantReply.length) await send(assistantReply);
           // How long the answer took, with no words from the chat: what to look at if LINE feels slow again.
           console.info('line-webhook: answered', { ms: Date.now() - startedAt, kind: event.type, replied: assistantReply.length > 0 });
           await runAfterReply(later);
+          await asked?.keep().catch(() => console.error('line-webhook: the question date was not kept'));
           await complete();
           await syncMenu(lineUserId);
           return;

@@ -1,6 +1,7 @@
 import { isStaging } from '../security/staging.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { removeVaultFolder } from './vault.js';
+import { forgetNotice } from './lineArrival.js';
 import { HttpError } from '../http/guard.js';
 import { REPORTS_BUCKET } from './reportStorage.js';
 import { beginStripeBillingClosure, ensureStripeBillingClosed } from './subscriptionClosure.js';
@@ -64,11 +65,15 @@ export async function deleteAccountPermanently(userId: string) {
   await beginStripeBillingClosure(userId);
   await removeStoredReports(userId);
   await removeVaultFolder('user', userId);
+  // The LINE chat goes with the account. Writing there again brings the welcome card and its choice, never a new account by itself.
+  const chat = await admin.from('cashflow_line_links').select('line_user_id').eq('user_id', userId).maybeSingle();
   const deleted = await admin.auth.admin.deleteUser(userId);
   if (deleted.error) {
     if (/last_leader/i.test(deleted.error.message)) throw new HttpError(409, 'กรุณาตั้งหัวหน้ากลุ่มคนอื่นหรือลบกลุ่มก่อนลบบัญชี');
     throw new HttpError(503, 'ลบบัญชีไม่สำเร็จ กรุณาลองอีกครั้ง');
   }
+  const lineUserId = (chat.data as { line_user_id?: string } | null)?.line_user_id;
+  if (lineUserId) await forgetNotice(lineUserId);
   // Delivery deduplication keys contain the old account ID and have no FK to
   // auth.users. Remove them after successful deletion as well.
   const cleared = await admin.from('cashflow_delivery_claims').delete().like('key', `%:${userId}:%`);

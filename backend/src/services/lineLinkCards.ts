@@ -242,6 +242,56 @@ export function buildConnectFirst(options: { liffId?: string; signup: boolean; t
   ] as LineMessage[];
 }
 
+/** ใช้งานเลย on the welcome card carries the person's own words, so they are answered without being typed again. LINE allows
+ *  300 characters in a tap. */
+export const BEGIN_PREFIX = 'begin:';
+export const BEGIN_WORDS_MAX = 290;
+
+/**
+ * The welcome of a chat without an account (owner, 2026-12-23: "มีข้อความไลน์ขึ้นยินดีต้อนรับแล้วก็มีกฎเงื่อนไขแจ้งรายละเอียดนิดๆ
+ * หน่อยๆแล้วก็ไม่ต้องบอกอะไรเขาละ ไม่ต้องให้เขาบันทึกอะไรทั้งนั้น ... ไม่ต้องกรอกสามารถใช้งานได้เลย"): one card in place of the
+ * welcome picture and the ten-card tour, with the picture the owner approved, one line that says to just write, and the
+ * short terms with protections first. No start button: writing is the start. `agree`: someone who added the account before
+ * this card existed, and wrote before seeing the terms; one button agrees and sends their words on. `linked`: someone with
+ * an account who added LINE again.
+ */
+export function buildLineNotice(options: { liffId?: string; agree?: { words: string | null; file?: boolean } | null; linked?: boolean }): LineMessage {
+  const picture = lineAppLink('/line/tour-v4/welcome-hero.jpg')?.uri;
+  const site = (path: string, label: string) => lineAppLink(path, label);
+  const terms = site('/terms.html', 'เงื่อนไขการใช้งาน'), privacy = site('/privacy.html', 'ความเป็นส่วนตัว');
+  const line = (text: string) => ({ type: 'box', layout: 'horizontal', spacing: 'sm', contents: [
+    { type: 'text', text: '•', size: 'xs', color: C.muted, flex: 0 },
+    { type: 'text', text, size: 'xs', color: C.muted, wrap: true, flex: 1 },
+  ] });
+  const link = (action: Link) => ({ type: 'text', text: action.label, size: 'xs', color: C.accent, align: 'center', flex: 1, action: { type: 'uri', ...action } });
+  const { agree, linked } = options;
+  const lead = linked ? 'บัญชีและรายการเดิมของคุณยังอยู่ครบ\nพิมพ์บอกเลขาต่อในแชทนี้ได้เลย' : !agree ? 'มีอะไรให้เลขาช่วย พิมพ์บอกในแชทนี้ได้เลย\nไม่ต้องกรอกข้อมูลอะไร'
+    : `อ่านข้อตกลงสั้น ๆ แล้วแตะ ใช้งานเลย\nไม่ต้องกรอกข้อมูลอะไร${agree.file ? ' จากนั้นส่งไฟล์มาอีกครั้งได้เลย' : ''}`;
+  // LINE refuses a footer with nothing in it.
+  const buttons = [
+    ...(agree ? [{ type: 'button', style: 'primary', color: C.accent, height: 'sm',
+      action: { type: 'postback', label: 'ใช้งานเลย', data: `${BEGIN_PREFIX}${agree.words ?? ''}`, displayText: 'ใช้งานเลย' } }] : []),
+    ...(options.liffId && !linked ? [{ type: 'button', style: 'secondary', color: C.subtle, height: 'sm',
+      action: { type: 'uri', label: 'มีบัญชีบนเว็บอยู่แล้ว', uri: `https://liff.line.me/${options.liffId}?start=1&link=1` } }] : []),
+  ];
+  return { type: 'flex', altText: 'ยินดีต้อนรับครับ พิมพ์คุยกับเลขาในแชทนี้ได้เลย ไม่ต้องกรอกข้อมูล', contents: {
+    type: 'bubble', size: 'giga',
+    ...(picture ? { hero: { type: 'image', url: picture, size: 'full', aspectRatio: '1040:600', aspectMode: 'cover' } } : {}),
+    body: { type: 'box', layout: 'vertical', paddingAll: '20px', spacing: 'md', contents: [
+      { type: 'text', text: 'ยินดีต้อนรับครับ', size: 'lg', weight: 'bold', color: C.text, wrap: true },
+      { type: 'text', text: lead, size: 'sm', color: C.text, wrap: true },
+      { type: 'separator', color: C.border, margin: 'lg' },
+      { type: 'box', layout: 'vertical', spacing: 'xs', margin: 'lg', contents: [
+        line('ข้อมูลของคุณใช้เพื่อตอบคุณเท่านั้น ไม่ถูกนำไปฝึก AI'),
+        line('รายการที่บันทึก แก้ไขหรือลบได้ทุกเมื่อ'),
+        line(linked ? 'การใช้งานเป็นไปตามเงื่อนไขการใช้งานและนโยบายความเป็นส่วนตัว' : `${agree ? 'เมื่อแตะ ใช้งานเลย' : 'เมื่อเริ่มคุย'} เลขาเปิดบัญชีให้ด้วย LINE นี้ และถือว่ายอมรับเงื่อนไขการใช้งานและนโยบายความเป็นส่วนตัว`),
+      ] },
+      ...(terms && privacy ? [{ type: 'box', layout: 'horizontal', spacing: 'md', margin: 'lg', contents: [link(terms), link(privacy)] }] : []),
+    ] },
+    ...(buttons.length ? { footer: { type: 'box', layout: 'vertical', spacing: 'sm', paddingAll: '20px', paddingTop: '0px', contents: buttons } } : {}),
+  } } as LineMessage;
+}
+
 export function buildLineDisconnected(): LineMessage {
   return lineCard({
     title: 'ยกเลิกการเชื่อมต่อแล้ว', subtitle: 'LINE นี้ไม่ได้เชื่อมกับบัญชีแล้ว', character: 'disconnected',

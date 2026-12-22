@@ -10,7 +10,7 @@ import { safeLineDestination } from '../../shared/lineDestination';
 
 test.use({ serviceWorkers: 'block' });
 
-async function open(page: Page, opts: { linked?: boolean; signup?: boolean; query?: string; width?: number; reply?: Record<string, unknown>; status?: number } = {}) {
+async function open(page: Page, opts: { linked?: boolean; replaceable?: boolean; signup?: boolean; query?: string; width?: number; reply?: Record<string, unknown>; status?: number } = {}) {
   const sent: any[] = [];
   await page.setViewportSize({ width: opts.width ?? 390, height: 844 });
   await page.addInitScript(() => {
@@ -26,7 +26,7 @@ async function open(page: Page, opts: { linked?: boolean; signup?: boolean; quer
     // As the real server (shared/lineDestination.ts): only the app's own LINE destinations.
     if (!safeLineDestination(body.destination)) return route.fulfill({ status: 400, json: { error: 'ลิงก์เปิดแอปไม่ถูกต้อง กรุณาเปิดใหม่จาก LINE' } });
     return opts.linked
-      ? route.fulfill({ json: { ok: true, destination: '/app?from=line' } })
+      ? route.fulfill({ json: { ok: true, destination: '/app?from=line', ...(opts.replaceable ? { replaceable: true } : {}) } })
       : route.fulfill({ status: 403, json: { error: 'LINE นี้ยังไม่ได้ผูกกับบัญชี', code: 'line_not_linked' } });
   });
   await page.route('**/api/line-signup', route => {
@@ -199,15 +199,16 @@ test('ข้ามก่อน in LINE keeps what was picked, goes to the agreem
 // One tap on ?quick=1 (the website's full welcome is the default in LINE again, owner 2026-11-13: "กูชอบธีมเดิม").
 const KEEP = Buffer.from(JSON.stringify({ k: 'e', n: 'ข้าวมันไก่', a: 50 })).toString('base64url');
 for (const device of [{ name: 'phone', width: 390 }, { name: 'iPad', width: 768 }]) {
-  test(`one tap: the LINE name in, only the name asked, the tried record kept as the first (${device.name})`, async ({ page }) => {
+  test(`one tap: nothing to fill in, the LINE name goes along, the tried record kept as the first (${device.name})`, async ({ page }) => {
     const sent = await open(page, { width: device.width, query: `?start=1&use=personal&keep=${KEEP}` });
     await expect(page).toHaveURL(/\/line-start$/);
     // The website's full welcome is the default again (owner, 2026-11-13); the one-tap screen is on ?quick=1.
     await expect(page.getByTestId('line-quick-start')).toHaveCount(0);
     await page.goto('/line-start?quick=1');
     const screen = page.getByTestId('line-quick-start');
-    await expect(screen.locator('#lq-name')).toHaveValue('Park LINE');
-    // Only the name (owner, 2026-12-10): the three ใช้แบบไหน buttons are gone; a choice from the greeting card still goes along.
+    // Nothing to fill in (owner, 2026-12-23: "ไม่ต้องกรอกสามารถใช้งานได้เลย"); a choice from an older greeting card still goes along.
+    await expect(screen.locator('input')).toHaveCount(0);
+    await expect(screen.getByText('ไม่ต้องกรอกข้อมูล เลขาใช้ชื่อจาก LINE ของคุณให้เลย')).toBeVisible();
     await expect(screen.getByRole('radio')).toHaveCount(0);
     for (const words of ['ใช้ส่วนตัว', 'ฟรีแลนซ์ / ร้านค้า', 'บริษัท / สำนักงาน']) await expect(screen.getByText(words)).toHaveCount(0);
     await expect(screen.getByTestId('line-quick-keep')).toContainText('ข้าวมันไก่');
@@ -223,19 +224,24 @@ for (const device of [{ name: 'phone', width: 390 }, { name: 'iPad', width: 768 
   });
 }
 
-test('one tap asks for a name of two letters, and works without a greeting choice or a tried record', async ({ page }) => {
+test('one tap works without a greeting choice or a tried record', async ({ page }) => {
   const sent = await open(page);
   await expect(page).toHaveURL(/\/line-start$/); // the LINE page moves on here by itself: opening another address before that breaks off
   await page.goto('/line-start?quick=1');
   const screen = page.getByTestId('line-quick-start');
   await expect(screen.getByTestId('line-quick-keep')).toHaveCount(0);
-  await screen.locator('#lq-name').fill('ก');
-  await screen.getByRole('button', { name: 'ยอมรับและเริ่มใช้งาน' }).click();
-  await expect(screen.locator('.wob-error')).toHaveText('กรุณาใส่ชื่ออย่างน้อย 2 ตัวอักษร');
-  await screen.locator('#lq-name').fill('ปาร์ค');
   await screen.getByRole('button', { name: 'ยอมรับและเริ่มใช้งาน' }).click();
   await page.waitForURL(/liff-add\.html\?done=1/, { timeout: 15_000 });
-  expect(sent.find(item => item.url === 'line-signup')?.body).toEqual({ idToken: 'token', name: 'ปาร์ค', skippedAtStep: 2, agreed: true });
+  expect(sent.find(item => item.url === 'line-signup')?.body).toEqual({ idToken: 'token', name: 'Park LINE', skippedAtStep: 2, agreed: true });
+});
+
+// Writing in LINE makes an account by itself (owner, 2026-12-23); while it holds nothing, มีบัญชีบนเว็บอยู่แล้ว still connects the
+// website's account, and the start page only asks: it never makes one.
+test('มีบัญชีบนเว็บอยู่แล้ว opens the sign-in screen even after the chat was used, while its account is empty', async ({ page }) => {
+  const sent = await open(page, { linked: true, replaceable: true, query: '?start=1&link=1' });
+  await expect(page).toHaveURL(/\/line-start$/);
+  await expect(page.getByTestId('line-link-existing')).toBeVisible();
+  expect(sent.find(item => item.url === 'line-session')?.body).toMatchObject({ check: true, link: true });
 });
 
 for (const device of [{ name: 'phone', width: 390 }, { name: 'iPad', width: 768 }]) {
@@ -252,7 +258,7 @@ for (const device of [{ name: 'phone', width: 390 }, { name: 'iPad', width: 768 
     await page.screenshot({ path: `test-results/line-link-existing-${device.name}.png` });
     // Back to signing up and in again: nothing is lost.
     await form.getByRole('button', { name: 'ยังไม่มีบัญชี สมัครใหม่' }).click();
-    await expect(page.locator('#lq-name')).toBeVisible();
+    await expect(page.getByTestId('line-quick-start')).toBeVisible();
     await page.getByTestId('line-have-account').click();
     await page.locator('#lq-email').fill('park@example.com');
     await page.locator('#lq-password').fill('krarok2569');
@@ -292,7 +298,7 @@ for (const device of [{ name: 'phone', width: 390 }, { name: 'iPad', width: 768 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     await page.screenshot({ path: `test-results/line-link-first-${device.name}.png` });
     await form.getByRole('button', { name: 'ยังไม่มีบัญชี สมัครใหม่' }).click();
-    await expect(page.locator('#lq-name')).toBeVisible();
+    await expect(page.getByTestId('line-quick-start')).toBeVisible();
     expect(sent.filter(item => item.url === 'line-signup')).toEqual([]);
   });
 }
@@ -301,6 +307,6 @@ for (const device of [{ name: 'phone', width: 390 }, { name: 'iPad', width: 768 
 test('เริ่มใช้งาน without link=1 still opens signing up, not the sign-in screen', async ({ page }) => {
   await open(page);
   await expect(page).toHaveURL(/\/line-start$/);
-  await expect(page.locator('#lq-name')).toBeVisible();
+  await expect(page.getByTestId('line-quick-start')).toBeVisible();
   await expect(page.getByTestId('line-link-existing')).toHaveCount(0);
 });

@@ -13,7 +13,9 @@ import { assertLinkedLineAccess, issueLinkedLineSession } from '../services/line
 import type { TryDraft } from '../services/lineTry.js';
 import { createAuthClient, getSupabaseAdmin } from '../config/supabase.js';
 import { saveConsent } from '../repositories/consents.js';
+import { patchPrivate } from '../repositories/accounts.js';
 import { linkedLineAccount } from '../services/lineSession.js';
+import { isEmptyLineAccount, releaseLine } from '../services/lineArrival.js';
 
 // POST /api/line-signup — the เริ่มใช้งาน page inside LINE (liff-add.js signup view). The LINE identity comes only from
 // LINE's own ID-token check, never from the request. Off unless LINE_SIGNUP=enabled (services/lineFirst.ts).
@@ -41,6 +43,8 @@ export interface ExistingLinkDeps {
   /** The account already linked to this LINE chat, if any. */
   accountOf: (lineUserId: string) => Promise<string | null>;
   link: (userId: string, lineUserId: string) => Promise<void>;
+  /** Lets the chat go from an account LINE made by itself that holds nothing yet; false when it holds something. */
+  release?: (lineUserId: string, userId: string) => Promise<boolean>;
   consent: (userId: string) => Promise<void>;
   /** The card sent to the chat once it is linked, and the account's LINE menu; best effort. */
   welcome: (lineUserId: string) => Promise<void>;
@@ -75,6 +79,11 @@ const existingDeps: ExistingLinkDeps = {
   },
   accountOf: linkedLineAccount,
   link: (userId, lineUserId) => lineSignupDeps.link(userId, lineUserId),
+  async release(lineUserId, userId) {
+    if (!(await isEmptyLineAccount(userId))) return false;
+    await releaseLine(lineUserId, userId);
+    return true;
+  },
   async consent(userId) { await saveConsent(userId, 'line', true); },
   async welcome(lineUserId) {
     const [{ welcomeAfterLink }, { sendLineMessagePayload }, menus] = await Promise.all([
@@ -91,14 +100,15 @@ async function sendWelcome(lineUserId: string, userId: string, recordsIn?: strin
   const [{ sendLineMessagesOutcome }, menus, tryCards] = await Promise.all([
     import('../services/line.js'), import('../services/lineRichMenus.js'), import('../services/lineTry.js'),
   ]);
-  // Straight into the chat (owner, 2026-12-17): the tried record if any, then one message asking for a job they took.
-  // No start-steps card, no old-records question and no sheet card at sign-up: the sheet and the kind of work are asked
-  // after a few days of use (services/lineNudges.ts).
+  // Straight into the chat (owner, 2026-12-17): the tried record if any, then one line that it is ready. No start-steps
+  // card, now or after the first record, no old-records question and no sheet card: the kind of work and the sheet are asked
+  // in the chat after a day or more of use (services/lineNudges.ts).
+  await patchPrivate(userId, { lineStart: { firstShown: true } }).catch(() => console.error('line-signup: the start card was not switched off'));
   await sendLineMessagesOutcome(lineUserId, tryCards.buildTryWelcomeBack(first ?? null, name ?? null));
   menus.forgetLineMenu(lineUserId);
   const menuDeps = menus.lineMenuDeps();
   if (menuDeps) await menus.syncLineMenuFor(lineUserId, menuDeps);
-  void userId; void recordsIn;
+  void recordsIn;
 }
 
 const defaults = (deps: LineSignupDeps = lineSignupDeps): LineSignupHandlerDeps => ({
@@ -125,7 +135,9 @@ async function linkExisting(req: Parameters<Handler>[0], res: Parameters<Handler
   // Password guesses are slowed per LINE chat and per address.
   await deps.limit('line-link-existing', lineId, 5, 900);
   await deps.limit('line-link-existing-email', emailKey(email), 5, 900);
-  if (await deps.existing.accountOf(lineId)) throw new HttpError(409, 'LINE นี้เชื่อมกับบัญชีอยู่แล้ว กดเมนูเปิดแอปในแชทได้เลย');
+  const holder = await deps.existing.accountOf(lineId);
+  // Checked again when the chat is let go below, after the password proved who is asking.
+  if (holder && !deps.existing.release) throw new HttpError(409, 'LINE นี้เชื่อมกับบัญชีอยู่แล้ว กดเมนูเปิดแอปในแชทได้เลย');
   const found = await deps.existing.signIn(email, password);
   if (!found) throw new HttpError(401, 'อีเมลหรือรหัสผ่านไม่ถูกต้อง');
   try {
@@ -133,7 +145,8 @@ async function linkExisting(req: Parameters<Handler>[0], res: Parameters<Handler
     const other = await deps.existing.lineOf(found.userId);
     if (other && other !== lineId) throw new HttpError(409, 'บัญชีนี้เชื่อมกับ LINE อื่นอยู่แล้ว ถ้าจะย้ายมาใช้ LINE นี้ ให้ยกเลิกการเชื่อมต่อที่ ตั้งค่า › เชื่อมต่อ LINE บนเว็บก่อน');
     await deps.access(found.userId);
-    await deps.existing.link(found.userId, lineId);
+    if (holder && holder !== found.userId && !(await deps.existing.release!(lineId, holder))) throw new HttpError(409, 'LINE นี้เชื่อมกับบัญชีอยู่แล้ว กดเมนูเปิดแอปในแชทได้เลย');
+    if (holder !== found.userId) await deps.existing.link(found.userId, lineId);
     await deps.existing.consent(found.userId);
   } finally {
     // The password check's own session is never kept: the account opens through LINE as every LINE sign-in does.

@@ -1,4 +1,4 @@
-import { GOALS, OCCUPATIONS, RECORD_PLACES, UNRELEASED_GOALS, WORK_TYPES, onboardingRecordSchema, personaForWorkType, type OnboardingRecord, type WorkTypeId } from '../../../shared/onboarding.js';
+import { GOALS, OCCUPATIONS, RECORD_PLACES, UNRELEASED_GOALS, WORK_TYPES, jobTypesForOccupations, onboardingRecordSchema, personaForWorkType, type OccupationId, type OnboardingRecord, type WorkTypeId } from '../../../shared/onboarding.js';
 import { validateChanges } from '../../../shared/validation.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { patchPrivate } from '../repositories/accounts.js';
@@ -8,10 +8,12 @@ import type { LineMessage } from './line.js';
 import { LINE_CARD_COLORS as C, lineCard } from './lineCards.js';
 import { sheetsBadge, sheetsOpenFor } from './lineSheetCards.js';
 import { USE_LABELS, USE_TYPES } from './lineTry.js';
+import { addJobTypes } from './lineOwnChoices.js';
+import type { UserRow } from './lineAssistant.js';
 
 // เลขาเสนอตอนที่ใช่ (owner, 2026-11-13: "ทำขั้นต่อไปเลย"; unlike the competitor's checklist): after a record is saved in
 // LINE, at most one thing a day — the next welcome question nobody answered yet (one tap, skippable), or, once five
-// records are in, the offer to put them in the person's own sheet. Neither in the account's first two days (SETTLE_MS). Only for accounts made in LINE (they skipped the
+// records are in, the offer to put them in the person's own sheet. Never in the account's first day (ASK_AFTER_MS, SETTLE_MS). Only for accounts made in LINE (they skipped the
 // web's questions); nothing is asked twice, and ข้าม / ไว้ก่อน are kept.
 
 export type AskKey = 'use' | 'work' | 'occupation' | 'goal' | 'records';
@@ -25,9 +27,12 @@ export const ASK_POSTBACK = /^ask:(use|work|occupation|goal|records):([a-z_]{2,2
 export const SHEET_LATER = 'nudge:sheet:later';
 const DAY = 86_400_000;
 const GAP_MS = 20 * 3_600_000;
-// The sheet and the kind of work wait until the account has been used for a couple of days (owner, 2026-12-17: "เรื่อง Google
-// Sheet และถามว่ารับงานประเภทไหน ให้ย้ายไปถามหลังผู้ใช้ใช้งานไปแล้ว 2-3 วัน"): nothing is asked in the first two days.
+// The sheet waits until the account has been used for a couple of days (owner, 2026-12-17: "เรื่อง Google Sheet และถามว่ารับงาน
+// ประเภทไหน ให้ย้ายไปถามหลังผู้ใช้ใช้งานไปแล้ว 2-3 วัน"). The kind of work is asked from the second day, while the person is
+// talking to เลขา and never by a message sent to them (owner, 2026-12-23: "ประมาณ 2-3 วันแรกค่อยถามข้อมูลเขาเนาะเวลาที่เขาคุยด้วยนะ
+// ไม่ต้องส่งไปหาเขา").
 export const SETTLE_MS = 2 * DAY;
+export const ASK_AFTER_MS = DAY;
 const SHEET_RECORDS = 5;
 
 // Quick-reply labels are at most 20 characters in LINE: short words for the same stable ids.
@@ -42,7 +47,7 @@ const SHORT: Record<AskKey, Record<string, string>> = {
 };
 const QUESTION: Record<AskKey, string> = {
   use: 'ขอถามนิดนึงครับ ใช้กระรอกแบบไหน?',
-  work: 'ขอถามนิดนึงครับ ตอนนี้ทำงานแบบไหน?',
+  work: 'เลขาจะได้จัดให้เหมาะกับงานของคุณ ตอนนี้ทำงานประเภทไหนครับ?',
   occupation: 'งานหลักของคุณด้านไหนครับ?',
   goal: 'อยากให้เลขาช่วยเรื่องไหนที่สุดครับ?',
   records: 'ก่อนหน้านี้จดรายรับรายจ่ายไว้ที่ไหนครับ?',
@@ -129,11 +134,13 @@ export async function prepareNudge(lineUserId: string, deps: NudgeDeps = nudgeDe
     const [{ record, nudges }, sheetsOpen] = await Promise.all([deps.state(userId), options.questionsOnly ? false : deps.sheetsOpen(userId)]);
     const now = deps.now().getTime();
     if (nudges.at && now - Date.parse(nudges.at) < GAP_MS) return none;
+    let settled = true;
     if (deps.joinedAt) {
       const joined = Date.parse(await deps.joinedAt(userId).catch(() => null) ?? '');
-      if (!Number.isFinite(joined) || now - joined < SETTLE_MS) return none;
+      if (!Number.isFinite(joined) || now - joined < ASK_AFTER_MS) return none;
+      settled = now - joined >= SETTLE_MS;
     }
-    const sheetDue = !options.questionsOnly && sheetsOpen && (!nudges.sheetLaterAt || now - Date.parse(nudges.sheetLaterAt) > 14 * DAY)
+    const sheetDue = !options.questionsOnly && settled && sheetsOpen && (!nudges.sheetLaterAt || now - Date.parse(nudges.sheetLaterAt) > 14 * DAY)
       && (!nudges.sheetOfferedAt || now - Date.parse(nudges.sheetOfferedAt) > 3 * DAY) && (!deps.canConnectSheets || await deps.canConnectSheets(userId).catch(() => false)) && !(await deps.hasSheet(userId));
     const key = nextQuestion(record, nudges);
     if (!sheetDue && !key) return none;
@@ -161,6 +168,39 @@ export async function prepareNudge(lineUserId: string, deps: NudgeDeps = nudgeDe
     console.error('line-nudges: nothing offered after a save');
     return none;
   }
+}
+
+// An answer that waits for the person (a card to confirm, a question, choices to tap) or that could not do what was asked is
+// not followed by another question.
+const WAITING = /รอยืนยัน|ยืนยันรายการเลขา p_|บันทึกทั้งหมดเลขา g/;
+const ASKING = /(?:[?？]|ไหม|มั้ย|มั๊ย|หรือเปล่า|รึเปล่า|หรือยัง|รึยัง|อะไร|เท่าไหร่|เท่าไร|เมื่อไหร่|ตอนไหน|วันไหน|งานไหน|อันไหน|แบบไหน|ยังไง)(?:ดี)?(?:ครับ|คับ|ค่ะ|คะ|นะ|เอ่ย)*[\s?？!.…”"]*$/;
+const FAILED = /ไม่สำเร็จ|ขัดข้อง|ลองใหม่|ถี่เกินไป/;
+export function answerLeavesRoom(reply: readonly LineMessage[]): boolean {
+  const last = reply[reply.length - 1];
+  if (!last || reply.length >= 5 || WAITING.test(JSON.stringify(reply))) return false;
+  const choices = (last as { quickReply?: { items: { action: { label?: string } }[] } }).quickReply?.items;
+  if (choices?.length && choices[0].action.label !== 'เมนู') return false;
+  const texts = reply.flatMap(message => (message.type === 'text' ? [String((message as { text?: unknown }).text ?? '')] : []));
+  return !texts.some(text => FAILED.test(text)) && !(last.type === 'text' && ASKING.test(texts[texts.length - 1].trim()));
+}
+
+/**
+ * The kind of work, then the trade, asked under an answer in the chat: once a day, from the day after the account was made.
+ * All it needs came with the account's own read for this message, so the answer is not slower; the date is kept after the
+ * reply (`keep`). Null when there is nothing to ask or the answer leaves no room.
+ */
+export function chatQuestion(user: Pick<UserRow, 'user_id' | 'settings' | 'notif_settings'> | null | undefined, reply: readonly LineMessage[], now = new Date(),
+  save: (userId: string, nudges: NudgeState) => Promise<void> = nudgeDeps.saveNudges): { message: LineMessage; keep: () => Promise<void> } | null {
+  const parsed = onboardingRecordSchema.safeParse((user?.settings as { onboarding?: unknown } | null | undefined)?.onboarding);
+  if (!user || !parsed.success || parsed.data.channel !== 'line' || !answerLeavesRoom(reply)) return null;
+  const record = parsed.data;
+  const nudges = readNudgeState((user.notif_settings as { lineNudges?: unknown } | null | undefined)?.lineNudges);
+  // The record is made with the account, and only an answer changes its date.
+  const since = now.getTime() - Date.parse(record.updated_at);
+  if (!(since >= ASK_AFTER_MS) || (nudges.at && now.getTime() - Date.parse(nudges.at) < GAP_MS)) return null;
+  const skipped = nudges.skipped ?? [];
+  const key: AskKey | null = !record.work_type ? (skipped.includes('work') ? null : 'work') : !record.occupations.length && !skipped.includes('occupation') ? 'occupation' : null;
+  return key && { message: buildQuestion(key, false), keep: () => save(user.user_id, { ...nudges, at: now.toISOString() }) };
 }
 
 /** After a record is saved in LINE: one well-timed thing, or nothing. */
@@ -191,7 +231,8 @@ export function savedByCommand(command: string, reply: readonly LineMessage[]): 
 
 export interface AnswerDeps {
   userOf(lineUserId: string): Promise<string | null>;
-  answer(userId: string, key: AskKey, id: string): Promise<void>;
+  /** `next`: the trade is still to be asked. `arranged`: the kinds of work added to the account's list for that trade. */
+  answer(userId: string, key: AskKey, id: string): Promise<{ next?: boolean; arranged?: string[] } | void>;
   skip(userId: string, key: AskKey): Promise<void>;
   later(userId: string): Promise<void>;
 }
@@ -206,7 +247,10 @@ export async function handleNudgeTap(lineUserId: string, data: string, deps: Ans
   const key = ask[1] as AskKey;
   if (ask[2] === 'skip') { await deps.skip(userId, key); return { type: 'text', text: 'ได้ครับ ไม่เป็นไร' }; }
   if (!OPTIONS[key].some(option => option.id === ask[2])) return { type: 'text', text: 'ตัวเลือกนี้ใช้ไม่ได้แล้วครับ' };
-  await deps.answer(userId, key, ask[2]);
+  const done = await deps.answer(userId, key, ask[2]) ?? {};
+  // The trade right after the kind of work, while the person is answering, instead of another day.
+  if (key === 'work' && done.next) { const next = buildQuestion('occupation', false) as Extract<LineMessage, { type: 'text' }>; return { ...next, text: `ขอบคุณครับ ${next.text}` }; }
+  if (done.arranged?.length) return { type: 'text', text: `จัดให้แล้วครับ เพิ่มประเภทงาน ${done.arranged.join(', ')} ไว้ให้เลือกตอนบันทึกงาน และเลขาจะช่วยให้ตรงกับงานของคุณ` };
   return { type: 'text', text: 'ขอบคุณครับ เลขาจะช่วยให้ตรงกับงานของคุณมากขึ้น' };
 }
 
@@ -277,6 +321,22 @@ export const nudgeDeps: NudgeDeps = {
   now: () => new Date(),
 };
 
+/** The trade as one of the account's own memories (Settings lists it, and it can be deleted there), so เลขา answers to fit. */
+export function tradeMemory(record: OnboardingRecord): string | null {
+  const trade = record.occupations.filter(id => id !== 'other').map(id => OCCUPATIONS.find(item => item.id === id)?.label).filter(Boolean).join(', ');
+  const work = record.work_type && record.work_type !== 'other' ? WORK_TYPES.find(item => item.id === record.work_type)?.label : null;
+  return trade ? `ทำงานด้าน ${trade}${work ? ` (${work})` : ''}` : null;
+}
+async function rememberTrade(userId: string, record: OnboardingRecord): Promise<void> {
+  const value = tradeMemory(record);
+  if (!value) return;
+  const [{ supabaseAssistantDb }, { MEMORY_LIMIT, overLimit, replacedMemory }] = await Promise.all([import('../ai/supabaseDb.js'), import('../ai/memory.js')]);
+  const existing = await supabaseAssistantDb.memories(userId);
+  const replace = replacedMemory(existing, 'role', value);
+  const evict = replace ? [] : overLimit(existing, MEMORY_LIMIT - 1);
+  await supabaseAssistantDb.saveMemory!(userId, { kind: 'role', value, source: 'explicit', channel: 'line', ...(replace ? { replace } : {}), ...(evict.length ? { evict } : {}) });
+}
+
 export const answerDeps: AnswerDeps = {
   userOf,
   async answer(userId, key, id) {
@@ -291,8 +351,16 @@ export const answerDeps: AnswerDeps = {
       const changes = validateChanges([{ table: 'cashflow_documents', id: 'settings', op: 'set', version: settings.version,
         data: { ...settings.data, onboarding, ...(persona ? { userPersona: persona } : {}) } }]);
       const { error } = await getSupabaseAdmin().rpc('cashflow_apply_changes', { p_user_id: userId, p_changes: changes });
-      if (!error) return;
-      if (error.code !== '40001') throw error;
+      if (error && error.code !== '40001') throw error;
+      if (error) continue;
+      if (key === 'work') return { next: !onboarding.occupations.length };
+      if (key !== 'occupation') return;
+      // What the answer changes: the trade's own kinds of work are in the list from now on, and เลขา remembers the trade.
+      const [arranged] = await Promise.all([
+        addJobTypes(userId, existing => jobTypesForOccupations(onboarding.occupations as OccupationId[], existing)).catch(() => { console.error('line-nudges: job types were not added'); return []; }),
+        rememberTrade(userId, onboarding).catch(() => console.error('line-nudges: the trade was not remembered')),
+      ]);
+      return { arranged };
     }
   },
   async skip(userId, key) {

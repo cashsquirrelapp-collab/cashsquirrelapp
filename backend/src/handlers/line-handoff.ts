@@ -9,6 +9,7 @@ import { verifyLiffIdToken } from '../security/lineIdentity.js';
 import { rateLimit } from '../security/rateLimit.js';
 import { revokeSession, storeSession } from '../security/session.js';
 import { assertLinkedLineAccess, issueLinkedLineSession, linkedLineAccount } from '../services/lineSession.js';
+import { accountForLine } from '../services/lineArrival.js';
 import { consumeHandoff, createHandoff } from '../services/webHandoff.js';
 
 // /api/line-handoff — เชื่อมชีตจาก LINE (owner, 2026-11-13). POST, from the LINE page: a LINE-verified, linked account with
@@ -18,6 +19,8 @@ import { consumeHandoff, createHandoff } from '../services/webHandoff.js';
 export interface LineHandoffDeps {
   verify: typeof verifyLiffIdToken;
   linked: typeof linkedLineAccount;
+  /** The account to open: made now when the terms were already shown in the chat (services/lineArrival.ts). */
+  account?: (lineUserId: string) => Promise<string | null>;
   sheetsOn: (userId: string) => Promise<boolean>;
   limit: typeof rateLimit;
   create: typeof createHandoff;
@@ -30,7 +33,7 @@ export interface LineHandoffDeps {
 }
 
 const defaults: LineHandoffDeps = {
-  verify: verifyLiffIdToken, linked: linkedLineAccount,
+  verify: verifyLiffIdToken, linked: linkedLineAccount, account: accountForLine,
   sheetsOn: async userId => {
     const [record, owner] = await Promise.all([loadLabs(userId), isOwnerUserId(userId)]);
     return labState(record, owner).on.includes('sheets');
@@ -65,7 +68,7 @@ export function createLineHandoffHandler(deps: LineHandoffDeps = defaults): Hand
     const lineId = await deps.verify(idToken);
     if (!lineId) throw new HttpError(401, 'ยืนยัน LINE ไม่สำเร็จ กรุณาเปิดใหม่จากแชท');
     await deps.limit('line-handoff', lineId, 10, 600);
-    const userId = await deps.linked(lineId);
+    const userId = await (deps.account ?? deps.linked)(lineId);
     if (!userId) throw new HttpError(403, 'LINE นี้ยังไม่มีบัญชี กดเริ่มใช้งานในแชทก่อน', 'line_not_linked');
     await deps.access(userId);
     // A test feature for now: only accounts it is open to (customers never see unreleased features).

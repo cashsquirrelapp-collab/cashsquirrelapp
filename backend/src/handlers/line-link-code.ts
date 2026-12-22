@@ -6,6 +6,7 @@ import { rateLimit,challengeHash } from '../security/rateLimit.js';
 import { sendLineMessagePayload } from '../services/line.js';
 import { buildLineDisconnected } from '../services/lineLinkCards.js';
 import { resetLineMenu } from '../services/lineRichMenus.js';
+import { forgetNotice } from '../services/lineArrival.js';
 import { hasConsent, saveConsent } from '../repositories/consents.js';
 export default withGuard(async(req,res)=>{
  if(req.method!=='POST')throw new HttpError(405,'Method not allowed');
@@ -25,6 +26,8 @@ export default withGuard(async(req,res)=>{
    catch{console.error('line-link-code: disconnect notice was not sent');}
    // The disconnected chat goes back to LINE's default menu (an admin's menu has แนบเอกสาร).
    await resetLineMenu(lineUserId);
+   // Writing there again brings the welcome card and its choice, not a new account by itself.
+   await forgetNotice(lineUserId);
   }
   // Disconnecting is withdrawing the LINE consent (shared/consents.ts); the link is already gone if this fails.
   try{await saveConsent(user.id,'line',false);}catch{console.error('line-link-code: consent withdrawal was not recorded');}

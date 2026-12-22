@@ -316,10 +316,13 @@
     var response = await fetch('/api/line-session', {
       method: 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', 'X-CSRF-Protection': '1' },
-      // A destination the server accepts (shared/lineDestination.ts); nothing is opened from this answer.
-      body: JSON.stringify({ idToken: idToken, destination: '/app' })
+      // A destination the server accepts (shared/lineDestination.ts); nothing is opened from this answer. check: only
+      // asked whether there is an account, none is made.
+      body: JSON.stringify({ idToken: idToken, destination: '/app', check: true, link: startExtras().link })
     });
     var result = await response.json().catch(function () { return {}; });
+    // The account LINE made by itself holds nothing yet: an account from the website can take this chat.
+    if (response.ok && result.replaceable === true) { showSignup(null); return; }
     if (response.ok) { showStatus('บัญชีนี้พร้อมใช้อยู่แล้ว', 'กลับไปที่แชทแล้วพิมพ์บอกเลขาได้เลยครับ', true, 'review'); return; }
     if (result.code === 'line_not_linked') { showSignup(null); return; }
     showStatus('เปิดหน้านี้ไม่ได้', result.error || 'กรุณาลองเปิดใหม่จาก LINE', true, 'urgent');

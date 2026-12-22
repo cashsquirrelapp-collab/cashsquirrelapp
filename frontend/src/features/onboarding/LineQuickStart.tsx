@@ -7,9 +7,9 @@ import { OnboardingBackdrop } from './OnboardingBackdrop';
 import './onboarding.css';
 
 // Signing up in LINE in one tap (owner, 2026-11-13: "ใช้ง่าย เข้าใจได้รวดเร็ว สะดวก", and unlike the competitor's forms):
-// the website's welcome look on one screen — the LINE name already in and one button that agrees and starts. Only the
-// name is asked (owner, 2026-12-10: the three ใช้แบบไหน buttons were taken out, "ให้ตั้งแค่ชื่อ"); a choice already made
-// on an older greeting card still goes along with the sign-up.
+// the website's welcome look on one screen, with one button that agrees and starts. Nothing to fill in (owner, 2026-12-23:
+// "ไม่ต้องกรอกสามารถใช้งานได้เลย"): the account takes the LINE name, which Settings can change. A choice already made on an
+// older greeting card still goes along with the sign-up.
 // A record tried in the chat before is shown and kept as the first one. The rest of the welcome questions come later,
 // one at a time in the chat.
 
@@ -38,19 +38,18 @@ export default function LineQuickStart({ mobile, initialName, initialUse, keep, 
   onStart: (input: { name: string; use: QuickUse | null }) => Promise<void>;
 }) {
   const reduce = useReducedMotion() ?? false;
-  const [name, setName] = React.useState(initialName);
   const [busy, setBusy] = React.useState(false);
   const [done, setDone] = React.useState(false);
   const [error, setError] = React.useState('');
-  const trimmed = name.replace(/\s+/g, ' ').trim();
+  const given = initialName.replace(/\s+/g, ' ').trim();
+  const name = given.length >= 2 ? given : 'ผู้ใช้ LINE';
   const titleId = React.useId();
 
   const start = async () => {
     if (busy) return;
-    if (trimmed.length < 2) { setError(tr("กรุณาใส่ชื่ออย่างน้อย 2 ตัวอักษร")); return; }
     setBusy(true); setError(''); setDone(true);
     // Straight on to the chat (owner, 2026-12-17): the account is made while the done screen shows, no wait before it.
-    try { await onStart({ name: trimmed, use: initialUse }); }
+    try { await onStart({ name, use: initialUse }); }
     catch (failure) { setDone(false); setError(failure instanceof Error && failure.message ? failure.message : tr("เริ่มใช้งานไม่สำเร็จ กรุณาลองอีกครั้ง")); }
     finally { setBusy(false); }
   };
@@ -59,7 +58,7 @@ export default function LineQuickStart({ mobile, initialName, initialUse, keep, 
     <motion.div className={`wob-stage is-name-step lq${mobile ? ' is-phone' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId}
       initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35 }} data-testid="line-quick-start">
       {/* Phones: the form needs the whole screen, so the floating cards step back (clean, nothing behind the words). */}
-      <OnboardingBackdrop phone={mobile} still={reduce} quiet={mobile} name={trimmed} lit={new Set()} />
+      <OnboardingBackdrop phone={mobile} still={reduce} quiet={mobile} name={given} lit={new Set()} />
       <div className="wob-layer">
         <div className="wob-name">
           <div className="wob-name-center lq-center">
@@ -69,9 +68,7 @@ export default function LineQuickStart({ mobile, initialName, initialUse, keep, 
             </div>
             <form className="wob-name-form lq-form" noValidate onSubmit={event => { event.preventDefault(); void start(); }}>
               <h2 id={titleId} className="wob-ask">{tr("เริ่มใช้งานในแตะเดียว")}</h2>
-              <label className="lq-label" htmlFor="lq-name">{tr("ให้เลขาเรียกคุณว่า")}</label>
-              <input id="lq-name" className="wob-field lq-name" value={name} maxLength={60} autoComplete="nickname" placeholder={tr("เช่น ปาร์ค, มายด์, บอส")}
-                onChange={event => { setName(event.target.value); setError(''); }} />
+              <p className="lq-lead">{tr("ไม่ต้องกรอกข้อมูล เลขาใช้ชื่อจาก LINE ของคุณให้เลย")}</p>
               {keep && (
                 <div className="lq-keep" data-testid="line-quick-keep">
                   <span>{tr("จะเก็บเป็นรายการแรก")}</span>
@@ -94,7 +91,7 @@ export default function LineQuickStart({ mobile, initialName, initialUse, keep, 
         <motion.div className="wob-done" role="status" initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
           <span className="wob-done-mascot" aria-hidden="true"><Mascot mood="celebrate" action="celebrate" gear="headset" animated={!reduce} size={mobile ? 110 : 140} viewBox="10 14 82 82" /></span>
           <p className="wob-done-title">{tr("พร้อมแล้วครับ")}</p>
-          <p className="wob-done-sub">{tr("กลับไปที่แชท แล้วลองพิมพ์งานที่รับมาสักงานได้เลย")}</p>
+          <p className="wob-done-sub">{tr("กลับไปที่แชท แล้วพิมพ์บอกเลขาได้เลย")}</p>
         </motion.div>
       )}
     </motion.div>

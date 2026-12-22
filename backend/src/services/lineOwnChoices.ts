@@ -59,6 +59,17 @@ async function keep(userId: string, id: 'settings' | 'job_types', next: (data: u
   }
 }
 
+/** Adds the job types `pick` names to the account's list (none are added twice); gives those added. */
+export async function addJobTypes(userId: string, pick: (existing: string[]) => string[]): Promise<string[]> {
+  let added: string[] = [];
+  await keep(userId, 'job_types', data => {
+    const list = Array.isArray(data) ? data.map(tidy).filter(Boolean) : [...DEFAULT_JOB_TYPES];
+    added = pick(list);
+    return added.length ? [...list, ...added].slice(0, 100) : null;
+  });
+  return added;
+}
+
 /** Keeps a category or job type the form typed, when the account does not have it yet. Never fails the save. */
 export async function rememberOwnChoice(userId: string, user: ChoiceSource, choice: { category?: string; jobType?: string }): Promise<void> {
   try {

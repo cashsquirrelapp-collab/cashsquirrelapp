@@ -10,6 +10,7 @@ import { isStaging, stagingLineAllowed } from '../security/staging.js';
 import { hasConsent } from '../repositories/consents.js';
 import { assertLinkedLineAccess, issueLinkedLineSession, linkedLineAccount } from '../services/lineSession.js';
 import { lineSignupDeps } from '../services/lineSignup.js';
+import { isEmptyLineAccount, releaseLine } from '../services/lineArrival.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { isLineOnlyEmail } from '../../../shared/lineAccount.js';
 
@@ -52,6 +53,8 @@ export interface LineLoginDeps {
   /** Opens the session, putting the account already open here aside for the switcher. */
   adopt: (req: VercelRequest, res: VercelResponse, session: Session) => Promise<void>;
   link: (userId: string, sub: string) => Promise<void>;
+  /** Lets the chat go from an account LINE made by itself that holds nothing yet; false when it holds something. */
+  release?: (sub: string, userId: string) => Promise<boolean>;
   /** The card in the LINE chat once it is linked, and its menu; best effort. */
   welcome: (sub: string) => Promise<void>;
 }
@@ -110,6 +113,11 @@ const defaults: LineLoginDeps = {
     rememberAccount(req, res, { id: session.user.id, email: isLineOnlyEmail(session.user.email) ? null : session.user.email, ...(name ? { name: name.trim().slice(0, 80) } : {}) });
   },
   link: (userId, sub) => lineSignupDeps.link(userId, sub),
+  async release(sub, userId) {
+    if (!(await isEmptyLineAccount(userId))) return false;
+    await releaseLine(sub, userId);
+    return true;
+  },
   async welcome(sub) {
     const [{ welcomeAfterLink }, { sendLineMessagePayload }, menus] = await Promise.all([
       import('./line-webhook.js'), import('../services/line.js'), import('../services/lineRichMenus.js'),
@@ -174,9 +182,10 @@ export function createLineLoginHandler(deps: LineLoginDeps = defaults): Handler 
     try { user = await deps.user(req, res); } catch { go('/login'); return; }
     if (user.id !== pending.userId) { fail('failed'); return; }
     if (holder === user.id) { go('/settings?line=linked'); return; }
-    if (holder) { fail('taken'); return; }
     const current = await deps.lineOf(user.id);
-    if (current && current !== identity.sub) { fail('other'); return; }
+    if (current && current !== identity.sub) { fail(holder ? 'taken' : 'other'); return; }
+    // Writing in LINE makes an account by itself (2026-12-23): one that holds nothing yet gives its chat to this account.
+    if (holder && !(await deps.release?.(identity.sub, holder))) { fail('taken'); return; }
     await deps.link(user.id, identity.sub);
     try { await deps.welcome(identity.sub); } catch { console.error('line-login: the linked welcome card was not sent'); }
     go('/settings?line=linked');

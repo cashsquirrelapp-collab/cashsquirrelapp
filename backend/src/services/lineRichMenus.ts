@@ -1,7 +1,6 @@
 import { isPhaseOneFeatureAvailable } from '../../../shared/featureAvailability.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { appOrigin } from '../config/env.js';
-import { lineSignupOn } from './lineFirst.js';
 import { isOwnerUserId } from '../repositories/roles.js';
 import { supportLineUrl } from '../../../shared/support.js';
 
@@ -41,10 +40,10 @@ import { supportLineUrl } from '../../../shared/support.js';
 // 2026-12-23 (owner: "อยากให้มีปุ่มเมนู ... กดเข้าที่ปุ่มเมนูปั๊บฟีเจอร์ทุกฟีเจอร์ก็จะขึ้นมาในการ์ดนั้น"): รอรับเงิน's tile split in two on the
 // bottom row's columns, รอรับเงิน and เมนู, which sends เมนู (lineMenuCard.ts); every other tile stays where it was.
 export const MENU_VERSION = '2026-12-23';
-// With sign-up in LINE on (LINE_SIGNUP, owner 2026-11-13), a chat without an account gets its own small menu as LINE's
-// default: เริ่มใช้งาน, คุยกับเลขา (answered with the connect-first card since 2026-11-15), รู้จักกระรอก. Every linked chat then
-// gets the members' menu attached to it (its pictures unchanged). With sign-up off, nothing changes.
-export type MenuKind = 'everyone' | 'admin' | 'guest';
+// 2026-12-23b (owner: "กูจะลดขั้นตอนในการใช้ไลน์ ไม่ต้องกรอก สามารถใช้งานได้เลย"): the members' menu for everyone who adds the
+// account; writing or tapping is the start (lineArrival.ts), so the one-tile เริ่มใช้งาน menu for chats without an account is
+// no longer published. A chat's own menu is taken off again, back to LINE's default.
+export type MenuKind = 'everyone' | 'admin';
 // The members' menu wears the app's Christmas theme while the app does (owner, 2026-12-03: "อย่าลืมทำตีมคริสมาสด้วย"; the
 // same two moments as frontend/src/features/season/season.ts), and goes back by itself: the season is part of each menu's
 // name and of the publishing key, so the first message or the daily run after either moment publishes the other picture.
@@ -55,24 +54,16 @@ const CHRISTMAS_UNTIL = Date.parse('2026-12-28T00:00:00+07:00');
 export const CHRISTMAS_SWITCHED_OFF = true;
 export const menuSeason = (now = Date.now()): 'christmas' | '' => (!CHRISTMAS_SWITCHED_OFF && now >= CHRISTMAS_FROM && now < CHRISTMAS_UNTIL ? 'christmas' : '');
 const tag = (now?: number) => `${MENU_VERSION}${supportLineUrl() ? ' s' : ''}${menuSeason(now) ? ' xmas' : ''}`;
-const nameOf = (kind: MenuKind, now?: number) => ({ everyone: `Krarok ทุกบัญชี ${tag(now)}`, admin: `Krarok แอดมิน ${tag(now)}`, guest: `Krarok ยังไม่สมัคร ${MENU_VERSION}` })[kind];
-const imageOf = (kind: MenuKind, now?: number) => (kind === 'guest' ? '/line/richmenu-guest-2026-12-05c.jpg' : menuSeason(now) ? '/line/richmenu-members-xmas-2026-12-23.jpg' : '/line/richmenu-members-2026-12-23.jpg');
-/** The tile the guest menu's คุยกับเลขา sends (line-webhook.ts answers it with the connect-first card). */
-export const GUEST_CHAT_TEXT = 'คุยกับเลขา';
-type MenuIds = Record<'everyone' | 'admin', string> & { guest?: string };
-const kinds = (): MenuKind[] => (lineSignupOn() ? ['everyone', 'admin', 'guest'] : ['everyone', 'admin']);
+const nameOf = (kind: MenuKind, now?: number) => ({ everyone: `Krarok ทุกบัญชี ${tag(now)}`, admin: `Krarok แอดมิน ${tag(now)}` })[kind];
+const imageOf = (kind: MenuKind, now?: number) => (menuSeason(now) ? '/line/richmenu-members-xmas-2026-12-23.jpg' : '/line/richmenu-members-2026-12-23.jpg');
+type MenuIds = Record<MenuKind, string>;
+const kinds = (): MenuKind[] => ['everyone', 'admin'];
 const BULK = 500;
 
 const vaultOpenToAll = () => isPhaseOneFeatureAvailable('vault', false);
 
 /** The menu LINE shows: the same tiles and actions as the image (2500x1686). */
 export function menuPayload(kind: MenuKind, liffId: string) {
-  if (kind === 'guest') {
-    // 2500x843, LINE's compact size: the chat stays in view for someone who is only looking.
-    return { size: { width: 2500, height: 843 }, selected: true, name: nameOf('guest'), chatBarText: 'เริ่มใช้งาน', areas: [
-      { bounds: { x: 0, y: 0, width: 2500, height: 843 }, action: { type: 'uri', label: 'เริ่มใช้งาน', uri: `https://liff.line.me/${liffId}?start=1` } },
-    ] };
-  }
   const liff = (path: string) => `https://liff.line.me/${liffId}?openPath=${encodeURIComponent(path)}`;
   // Owner, 2026-12-03: a tile opens its function straight away, with no message for เลขา to answer first; only รอรับเงิน
   // and สรุปเดือนนี้ send a message, which is answered by itself. บันทึก opens LINE's own form (liff-add.js ?form=job: the design-B form, empty, with a งาน / รายจ่าย switch), ส่งสลิป the photo album,
@@ -150,12 +141,9 @@ async function createMenu(deps: MenuDeps, kind: MenuKind): Promise<string> {
 
 let known: { key: string; ids: MenuIds } | null = null;
 
-/** The members' menu for a linked chat: the 6 tiles for everyone once the vault is open, else by admin or not. */
-const memberMenu = (ids: MenuIds, admin: boolean) => (vaultOpenToAll() || admin ? ids.admin : ids.everyone);
-
 /** The menus, published if needed, with the right one as LINE's default. null while another Worker is publishing. */
 export async function ensureLineMenus(deps: MenuDeps): Promise<MenuIds | null> {
-  const key = `line-menu:${tag()}:${vaultOpenToAll() ? 'all' : 'admins'}${lineSignupOn() ? ':guest' : ''}`;
+  const key = `line-menu:${tag()}:${vaultOpenToAll() ? 'all' : 'admins'}`;
   if (known?.key === key) return known.ids;
   const claim = await deps.store.claim(key);
   if (claim !== 'claimed' && claim !== 'done') return null;
@@ -166,7 +154,7 @@ export async function ensureLineMenus(deps: MenuDeps): Promise<MenuIds | null> {
   }
   for (const kind of kinds()) found[kind] ??= await createMenu(deps, kind);
   const ids = found as MenuIds;
-  const wanted = lineSignupOn() && ids.guest ? ids.guest : ids[vaultOpenToAll() ? 'admin' : 'everyone'];
+  const wanted = ids[vaultOpenToAll() ? 'admin' : 'everyone'];
   const current = await deps.api('user/all/richmenu');
   const currentId = current.ok ? (await current.json() as { richMenuId?: string }).richMenuId : null;
   if (currentId !== wanted) await ok(await deps.api(`user/all/richmenu/${wanted}`, { method: 'POST' }), 'default menu');
@@ -186,15 +174,7 @@ export async function syncLineMenuFor(lineUserId: string, deps: MenuDeps): Promi
   if (checked.has(lineUserId)) return;
   const ids = await ensureLineMenus(deps);
   if (!ids) return;
-  if (lineSignupOn() && ids.guest) {
-    // A linked chat wears the members' menu; a chat without an account falls back to the guest menu (LINE's default).
-    const userId = await deps.store.userIdForLine(lineUserId);
-    const current = await deps.api(`user/${encodeURIComponent(lineUserId)}/richmenu`);
-    const currentId = current.ok ? (await current.json() as { richMenuId?: string }).richMenuId : null;
-    const wanted = userId ? memberMenu(ids, await deps.store.isAdmin(userId)) : null;
-    if (wanted && currentId !== wanted) await ok(await deps.api(`user/${encodeURIComponent(lineUserId)}/richmenu/${wanted}`, { method: 'POST' }), 'member menu link');
-    if (!wanted && currentId) await ok(await deps.api(`user/${encodeURIComponent(lineUserId)}/richmenu`, { method: 'DELETE' }), 'menu unlink');
-  } else if (!vaultOpenToAll()) {
+  if (!vaultOpenToAll()) {
     const userId = await deps.store.userIdForLine(lineUserId);
     const admin = userId ? await deps.store.isAdmin(userId) : false;
     const current = await deps.api(`user/${encodeURIComponent(lineUserId)}/richmenu`);
@@ -212,17 +192,6 @@ export async function syncAllLineMenus(deps: MenuDeps): Promise<{ processed: num
   const ids = await ensureLineMenus(deps);
   if (!ids) return { processed: 0, sent: 0, skipped: 1, failed: 0 };
   const [links, admins] = await Promise.all([deps.store.linkedAccounts(), deps.store.adminIds()]);
-  if (lineSignupOn() && ids.guest) {
-    // Every linked chat gets the members' menu (the default is the guest one).
-    const groups = new Map<string, string[]>();
-    for (const link of links) { const menu = memberMenu(ids, admins.has(link.userId)); groups.set(menu, [...(groups.get(menu) ?? []), link.lineUserId]); }
-    for (const [menu, chats] of groups) {
-      for (let at = 0; at < chats.length; at += BULK) {
-        await ok(await deps.api('richmenu/bulk/link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ richMenuId: menu, userIds: chats.slice(at, at + BULK) }) }), 'bulk link');
-      }
-    }
-    return { processed: links.length, sent: links.length, skipped: 0, failed: 0 };
-  }
   const adminChats = vaultOpenToAll() ? [] : links.filter(link => admins.has(link.userId)).map(link => link.lineUserId);
   const otherChats = links.map(link => link.lineUserId).filter(id => !adminChats.includes(id));
   for (let at = 0; at < adminChats.length; at += BULK) {

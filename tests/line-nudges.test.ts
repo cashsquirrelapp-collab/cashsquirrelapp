@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ASK_POSTBACK, SHEET_LATER, buildQuestion, buildSheetOffer, handleNudgeTap, nextQuestion, nudgeAfterSave, prepareNudge, readNudgeState,
+  ASK_POSTBACK, SHEET_LATER, answerLeavesRoom, buildQuestion, chatQuestion, tradeMemory, buildSheetOffer, handleNudgeTap, nextQuestion, nudgeAfterSave, prepareNudge, readNudgeState,
   roomForQuestion, savedAtOnce, savedByCommand, withAnswer, type AnswerDeps, type AskKey, type NudgeDeps, type NudgeState,
 } from '../backend/src/services/lineNudges.js';
+import { checkMemory } from '../backend/src/ai/memory.js';
 import { lineEventCommand } from '../backend/src/handlers/line-webhook.js';
 import { settingsFor } from '../backend/src/services/lineSignup.js';
 import { onboardingRecordSchema, type OnboardingRecord } from '../shared/onboarding.js';
@@ -69,7 +70,7 @@ test('every question is one tap: short labels that fit LINE (20 characters), ids
 test('after a save: one question, then nothing for 20 hours', async () => {
   const first = deps();
   const message = await nudgeAfterSave('U1', first.value) as any;
-  assert.equal(message.text, 'ขอถามนิดนึงครับ ตอนนี้ทำงานแบบไหน?');
+  assert.equal(message.text, 'เลขาจะได้จัดให้เหมาะกับงานของคุณ ตอนนี้ทำงานประเภทไหนครับ?');
   assert.equal(message.quickReply.items[0].action.data, 'ask:work:freelance');
   assert.equal(first.saved[0].at, NOW.toISOString());
   const soon = deps({ nudges: { at: new Date(NOW.getTime() - 3 * 3_600_000).toISOString() } });
@@ -194,7 +195,7 @@ test('after money saved at once: the question alone, without the sheet offer\'s 
     records: async () => { reads.push('records'); return 9; },
   });
   const message = await (await prepareNudge('U1', run.value, { questionsOnly: true }))() as any;
-  assert.equal(message.text, 'ขอถามนิดนึงครับ ตอนนี้ทำงานแบบไหน?');
+  assert.equal(message.text, 'เลขาจะได้จัดให้เหมาะกับงานของคุณ ตอนนี้ทำงานประเภทไหนครับ?');
   assert.deepEqual(reads, []);
   assert.equal(run.saved[0].at, NOW.toISOString());
   // Still once in 20 hours, and the goal question still reads whether ลงชีตที่ใช้อยู่ may be offered.
@@ -211,20 +212,72 @@ test('the question is left out when the message has already used most of its cal
   assert.equal(roomForQuestion(43), false);
 });
 
-test('nothing is asked in the first two days: the kind of work and the sheet wait until the account has been used a while', async () => {
+test('nothing on the first day; the kind of work from the second, the sheet after two', async () => {
   // Owner, 2026-12-17: "เรื่อง Google Sheet และถามว่ารับงานประเภทไหน ให้ย้ายไปถามหลังผู้ใช้ใช้งานไปแล้ว 2-3 วัน".
   const day = 86_400_000;
   const joined = (ms: number) => async () => new Date(NOW.getTime() - ms).toISOString();
   assert.equal(await nudgeAfterSave('U1', deps({ joinedAt: joined(0) }).value), null, 'just signed up');
-  assert.equal(await nudgeAfterSave('U1', deps({ joinedAt: joined(2 * day - 60_000) }).value), null, 'a minute short of two days');
-  const asked = await nudgeAfterSave('U1', deps({ joinedAt: joined(2 * day) }).value) as any;
-  assert.match(asked.text, /ทำงานแบบไหน/);
+  assert.equal(await nudgeAfterSave('U1', deps({ joinedAt: joined(day - 60_000) }).value), null, 'a minute short of a day');
+  const asked = await nudgeAfterSave('U1', deps({ joinedAt: joined(day) }).value) as any;
+  assert.match(asked.text, /ทำงานประเภทไหน/);
   const sheet = deps({ joinedAt: joined(0), sheetsOpen: async () => true, canConnectSheets: async () => true, records: async () => 9 });
   assert.equal(await nudgeAfterSave('U1', sheet.value), null, 'no sheet offer on the first day either');
   assert.equal(sheet.saved.length, 0);
+  const second = deps({ joinedAt: joined(1.5 * day), sheetsOpen: async () => true, canConnectSheets: async () => true, records: async () => 9 });
+  assert.match(((await nudgeAfterSave('U1', second.value)) as any).text, /ทำงานประเภทไหน/, 'the question, not the sheet');
   const later = deps({ joinedAt: joined(3 * day), sheetsOpen: async () => true, canConnectSheets: async () => true, records: async () => 9 });
   assert.match(JSON.stringify(await nudgeAfterSave('U1', later.value)), /อยากให้ลงชีตของคุณด้วยไหม/);
   // The sign-up date cannot be read: nothing is asked rather than asking too early.
   assert.equal(await nudgeAfterSave('U1', deps({ joinedAt: async () => { throw new Error('down'); } }).value), null);
   assert.equal(await nudgeAfterSave('U1', deps({ joinedAt: async () => null }).value), null);
+});
+
+// Owner, 2026-12-23: "ประมาณ 2-3 วันแรกค่อยถามข้อมูลเขาเนาะเวลาที่เขาคุยด้วยนะไม่ต้องส่งไปหาเขา ... คุณทำงานประเภทไหนตอนนี้เราจะจัดสรร
+// ปันส่วนให้".
+const person = (hoursAgo: number, over: Partial<OnboardingRecord> = {}, nudges: NudgeState = {}) => ({ user_id: 'u1',
+  settings: { onboarding: lineRecord({ updated_at: new Date(NOW.getTime() - hoursAgo * 3_600_000).toISOString(), ...over }) }, notif_settings: { lineNudges: nudges } }) as never;
+const said = (text: string) => [{ type: 'text', text }] as never[];
+
+test('while chatting, from the second day: the kind of work under an answer, once a day, never in a message of its own', async () => {
+  const kept: NudgeState[] = [];
+  const save = async (_user: string, nudges: NudgeState) => { kept.push(nudges); };
+  assert.equal(chatQuestion(person(5), said('เดือนนี้รับแล้ว ฿12,000 ครับ'), NOW, save), null, 'not on the first day');
+  const asked = chatQuestion(person(25), said('เดือนนี้รับแล้ว ฿12,000 ครับ'), NOW, save)!;
+  assert.equal((asked.message as any).text, 'เลขาจะได้จัดให้เหมาะกับงานของคุณ ตอนนี้ทำงานประเภทไหนครับ?');
+  assert.equal(kept.length, 0, 'the date is kept after the reply');
+  await asked.keep();
+  assert.equal(kept[0].at, NOW.toISOString());
+  assert.equal(chatQuestion(person(25, {}, { at: new Date(NOW.getTime() - 3 * 3_600_000).toISOString() }), said('ได้ครับ'), NOW, save), null, 'once a day');
+  assert.equal(chatQuestion(person(25, {}, { skipped: ['work'] }), said('ได้ครับ'), NOW, save), null, 'ข้าม is kept, and the trade is not asked instead');
+  assert.match((chatQuestion(person(25, { work_type: 'freelance' }), said('ได้ครับ'), NOW, save)!.message as any).text, /งานหลักของคุณด้านไหน/);
+  assert.equal(chatQuestion(person(25, { work_type: 'freelance', occupations: ['photo_video'] }), said('ได้ครับ'), NOW, save), null);
+  // An account from the website answered its own questions there.
+  const web = person(25) as any; delete web.settings.onboarding.channel;
+  assert.equal(chatQuestion(web, said('ได้ครับ'), NOW, save), null);
+  assert.equal(chatQuestion(null, said('ได้ครับ'), NOW, save), null);
+});
+
+test('no question on top of a question, a card to confirm, choices to tap, or an answer that could not help', () => {
+  const card = (data: string) => [{ type: 'flex', altText: 'x', contents: { type: 'bubble', footer: { type: 'box', contents: [{ type: 'button', action: { type: 'message', text: data } }] } } }] as never[];
+  for (const text of ['งานนี้ส่งวันไหนครับ', 'เก็บเงินได้หรือยังครับ?', 'วันนี้เป็นยังไงบ้างครับ ให้ช่วยอะไรไหม', 'บันทึกไม่สำเร็จครับ ลองใหม่อีกครั้ง']) assert.equal(answerLeavesRoom(said(text)), false, text);
+  for (const text of ['บันทึกให้แล้วครับ', 'ตอนนี้มีเงินรอรับ 3 งานครับ']) assert.equal(answerLeavesRoom(said(text)), true, text);
+  assert.equal(answerLeavesRoom(card('ยืนยันรายการเลขา p_12')), false);
+  assert.equal(answerLeavesRoom(card('ดูรายการ')), true);
+  assert.equal(answerLeavesRoom([{ type: 'text', text: 'เลือกงานครับ', quickReply: { items: [{ type: 'action', action: { type: 'message', label: 'งานเอ', text: 'งานเอ' } }] } }] as never[]), false);
+  assert.equal(answerLeavesRoom([{ type: 'text', text: 'ได้ครับ', quickReply: { items: [{ type: 'action', action: { type: 'message', label: 'เมนู', text: 'เมนู' } }] } }] as never[]), true);
+  assert.equal(answerLeavesRoom([]), false);
+});
+
+test('the trade is asked right after the kind of work, and its answer says what was arranged', async () => {
+  const answers: AnswerDeps = { userOf: async () => 'u1', skip: async () => undefined, later: async () => undefined,
+    answer: async (_user, key) => (key === 'work' ? { next: true } : { arranged: ['ถ่ายภาพ / วิดีโอ'] }) };
+  const next = await handleNudgeTap('U1', 'ask:work:freelance', answers) as any;
+  assert.equal(next.text, 'ขอบคุณครับ งานหลักของคุณด้านไหนครับ?');
+  assert.ok(next.quickReply.items.some((item: any) => item.action.data === 'ask:occupation:photo_video'));
+  assert.match((await handleNudgeTap('U1', 'ask:occupation:photo_video', answers) as any).text, /เพิ่มประเภทงาน ถ่ายภาพ \/ วิดีโอ ไว้ให้เลือก/);
+  // What เลขา remembers: a memory it may keep (memory.ts), in plain words, listed in Settings like the others.
+  const value = tradeMemory(lineRecord({ work_type: 'freelance', occupations: ['photo_video'] }))!;
+  assert.equal(value, 'ทำงานด้าน ช่างภาพ / วิดีโอ (ฟรีแลนซ์ / อาชีพอิสระ)');
+  assert.equal(checkMemory('role', value).ok, true);
+  assert.equal(tradeMemory(lineRecord({ work_type: 'freelance', occupations: ['other'] })), null);
 });

@@ -51,6 +51,8 @@ export interface LineSignupDeps {
   link(userId: string, lineUserId: string): Promise<void>;
   consent(userId: string, key: ConsentKey): Promise<void>;
   profile(userId: string, name: string): Promise<void>;
+  /** Whether the account already has a name (an account found again, not made now). */
+  named?(userId: string): Promise<boolean>;
   /** Writes the first settings; an account that already has them keeps its own. */
   settings(userId: string, settings: AppSettings): Promise<void>;
   /** The first job type list; an account that already has one keeps it. */
@@ -92,15 +94,19 @@ export async function signUpFromLine(lineUserId: string, input: Answers & Pick<L
   const existing = await deps.linked(lineUserId);
   if (existing) return { userId: existing, created: false };
   const email = lineOnlyEmail(lineUserId, deps.key());
-  const userId = (await deps.createUser(email)) ?? (await deps.findUser(email));
+  const made = await deps.createUser(email);
+  const userId = made ?? (await deps.findUser(email));
   if (!userId) throw new HttpError(503, 'สร้างบัญชีไม่สำเร็จ กรุณาลองอีกครั้ง');
-  await deps.link(userId, lineUserId);
-  for (const key of CONSENT_KEYS) await deps.consent(userId, key);
-  await deps.profile(userId, input.name);
-  await deps.settings(userId, settingsFor(input, deps.now()));
+  // The link comes last (2026-12-23): a chat is linked only to an account that has its agreements and settings, so a message
+  // sent at the same moment never finds half of one, and a sign-up that broke on the way is finished by the next try.
   const jobTypes = jobTypesFor(input);
-  if (jobTypes) await deps.jobTypes(userId, jobTypes);
-  if (deps.stagingLabs) await deps.stagingLabs(userId);
+  await Promise.all([
+    (async () => { for (const key of CONSENT_KEYS) await deps.consent(userId, key); if (deps.stagingLabs) await deps.stagingLabs(userId); })(),
+    // Someone coming back to the account LINE made for them keeps the name they gave it.
+    (async () => { if (made || !(await deps.named?.(userId))) await deps.profile(userId, input.name); })(),
+    deps.settings(userId, settingsFor(input, deps.now())).then(() => (jobTypes ? deps.jobTypes(userId, jobTypes) : undefined)),
+  ]);
+  await deps.link(userId, lineUserId);
   // The record tried in LINE before signing up becomes the first one (owner: "ลองก่อน แล้วเก็บไว้ในแตะเดียว").
   const first = decodeTry(input.keep);
   if (first) {
@@ -152,6 +158,11 @@ export const lineSignupDeps: LineSignupDeps = {
   async profile(userId, name) {
     const { error } = await getSupabaseAdmin().rpc('cashflow_profile_update', { p_actor: userId, p_display_name: name });
     if (error) throw error;
+  },
+  async named(userId) {
+    const { data, error } = await getSupabaseAdmin().from('cashflow_profiles').select('display_name').eq('user_id', userId).maybeSingle();
+    if (error) throw error;
+    return Boolean((data as { display_name?: string | null } | null)?.display_name?.trim());
   },
   async settings(userId, settings) {
     const changes = validateChanges([{ table: 'cashflow_documents', id: 'settings', op: 'set', version: null, data: settings }]);

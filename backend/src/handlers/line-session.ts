@@ -5,11 +5,16 @@ import { verifyLiffIdToken } from '../security/lineIdentity.js';
 import { rateLimit } from '../security/rateLimit.js';
 import { requireUser, revokeSession, storeSession } from '../security/session.js';
 import { linkedLineAccount, issueLinkedLineSession, assertLinkedLineAccess } from '../services/lineSession.js';
+import { accountForLine, isEmptyLineAccount } from '../services/lineArrival.js';
 import { safeLineDestination } from '../../../shared/lineDestination.js';
 
 export interface LineSessionDependencies {
   verify: typeof verifyLiffIdToken;
   lookup: typeof linkedLineAccount;
+  /** The account to open: made now when the terms were already shown in the chat (services/lineArrival.ts). */
+  account?: (lineUserId: string) => Promise<string | null>;
+  /** An account LINE made by itself that holds nothing yet: another account may take its chat. */
+  empty?: (userId: string) => Promise<boolean>;
   access: typeof assertLinkedLineAccess;
   limit: typeof rateLimit;
   existing: (req: VercelRequest, res: VercelResponse) => Promise<string | null>;
@@ -18,7 +23,7 @@ export interface LineSessionDependencies {
   revoke: (session: Session) => Promise<void>;
 }
 const defaults: LineSessionDependencies = {
-  verify: verifyLiffIdToken, lookup: linkedLineAccount, access: assertLinkedLineAccess, limit: rateLimit,
+  verify: verifyLiffIdToken, lookup: linkedLineAccount, account: accountForLine, empty: isEmptyLineAccount, access: assertLinkedLineAccess, limit: rateLimit,
   async existing(req, res) {
     try { return (await requireUser(req, res, false, true)).id; }
     catch (error) { if (error instanceof HttpError && error.status === 401) return null; throw error; }
@@ -35,9 +40,12 @@ export function createLineSessionHandler(deps: LineSessionDependencies = default
     const lineId = await deps.verify(idToken);
     if (!lineId) throw new HttpError(401, 'ยืนยัน LINE ไม่สำเร็จ กรุณาเปิดใหม่จากแชท');
     await deps.limit('line-session', lineId, 15, 60);
-    const userId = await deps.lookup(lineId);
+    // check: the start page only asks whether this chat has an account; it never makes one.
+    const check = req.body?.check === true;
+    const userId = await (check ? deps.lookup : deps.account ?? deps.lookup)(lineId);
     if (!userId) throw new HttpError(403, 'LINE นี้ยังไม่ได้ผูกกับบัญชี กรุณาเชื่อมในตั้งค่าเว็บไซต์ครั้งแรก', 'line_not_linked');
     await deps.access(userId);
+    if (check && req.body?.link === true && deps.empty && await deps.empty(userId)) { res.json({ ok: true, destination, replaceable: true }); return; }
     if (await deps.existing(req, res) === userId) { res.json({ ok: true, destination }); return; }
     const session = await deps.issue(userId);
     try {

@@ -102,7 +102,9 @@ test('sign-up makes the account, links this LINE, keeps all three agreements, th
   const { deps, calls } = fakeDeps();
   const result = await signUpFromLine(LINE_ID, { name: 'ปาร์ค', workType: 'freelance', occupations: ['photo_video'] }, deps);
   assert.deepEqual(result, { userId: 'user-1', created: true });
-  assert.deepEqual(calls, [`create:${LINE_ONLY_DOMAIN}`, 'link:user-1:true', 'consent:terms', 'consent:ai', 'consent:line', 'profile:ปาร์ค', 'settings:freelance', 'jobTypes:6']);
+  assert.deepEqual([...calls].sort(), [`create:${LINE_ONLY_DOMAIN}`, 'link:user-1:true', 'consent:terms', 'consent:ai', 'consent:line', 'profile:ปาร์ค', 'settings:freelance', 'jobTypes:6'].sort());
+  // The chat is linked last: a message sent at the same moment never finds an account without its agreements.
+  assert.equal(calls.at(-1), 'link:user-1:true');
 });
 
 test('a LINE chat already linked makes nothing new; a half-finished sign-up is picked up, not doubled', async () => {
@@ -112,6 +114,11 @@ test('a LINE chat already linked makes nothing new; a half-finished sign-up is p
   const retry = fakeDeps({ createUser: async () => null });
   assert.deepEqual(await signUpFromLine(LINE_ID, { name: 'ปาร์ค', workType: 'student' }, retry.deps), { userId: 'user-old', created: true });
   assert.equal(retry.calls[0], 'find');
+  assert.equal(retry.calls.at(-1), 'link:user-old:true');
+  // Coming back to the account LINE made: the name given there stays.
+  const named = fakeDeps({ createUser: async () => null, named: async () => true });
+  await signUpFromLine(LINE_ID, { name: 'ชื่อใน LINE', skippedAtStep: 2 }, named.deps);
+  assert.ok(!named.calls.some(call => call.startsWith('profile:')));
 });
 
 test('the answers must have a name and the terms ticked; the questions may be skipped as on the website', () => {

@@ -19,6 +19,7 @@ import {
   clearExpenseDraft,
 } from '../services/lineAssistant.js';
 import { sendLineMessagePayload, type LineMessage } from '../services/line.js';
+import { accountForLine } from '../services/lineArrival.js';
 import { ownChoices, rememberOwnChoice } from '../services/lineOwnChoices.js';
 import { checkLinkedAccountWriteAccess } from '../services/linkedAccountAccess.js';
 import { lineDraftKey, lineDraftOperationId } from '../services/lineDraftReview.js';
@@ -36,6 +37,8 @@ export interface LiffSubmitDependencies {
   startStepsAfterFirst?: (lineUserId: string) => Promise<LineMessage | null>;
   verifyLiffIdToken: typeof verifyLiffIdToken;
   findUserByLineId: typeof findUserByLineId;
+  /** Makes the account when the terms were already shown in the chat (services/lineArrival.ts). */
+  accountForLine?: typeof accountForLine;
   checkLinkedAccountWriteAccess: typeof checkLinkedAccountWriteAccess;
   rateLimit: typeof rateLimit;
   isProUser: typeof isProUser;
@@ -77,6 +80,7 @@ async function toSheet(dependencies: LiffSubmitDependencies, userId: string, kin
 const defaultDependencies: LiffSubmitDependencies = {
   verifyLiffIdToken,
   findUserByLineId,
+  accountForLine,
   checkLinkedAccountWriteAccess,
   rateLimit,
   isProUser,
@@ -342,6 +346,7 @@ export async function handleLiffSubmit(
   let user;
   try {
     user = await dependencies.findUserByLineId(lineUserId);
+    if (!user && await dependencies.accountForLine?.(lineUserId)) user = await dependencies.findUserByLineId(lineUserId);
   } catch (err) {
     console.error('liff-submit: findUserByLineId failed', { type: err instanceof Error ? err.name : 'UnknownError' });
     res.status(500).json({ error: 'ระบบมีปัญหาชั่วคราว ลองใหม่อีกครั้งครับ' });

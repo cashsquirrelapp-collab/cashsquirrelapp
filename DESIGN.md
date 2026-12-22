@@ -521,6 +521,18 @@ Earlier rounds, for the parts that remain:
   CI orange on a peach disc, no headings, no counts. It comes from the menu's เมนู tile, the first quick reply, or the word typed.
 - LINE shows JPEG and PNG only and keeps a picture by its address: a changed picture gets a new `-vN` name.
 
+### Adding the LINE account (owner, 2026-12-23: "กูจะลดขั้นตอนในการใช้ไลน์ไม่ต้องกรอกสามารถใช้งานได้เลย")
+- One welcome card on adding (`buildLineNotice`): the picture พิมพ์มา เลขาจดให้, ยินดีต้อนรับครับ, one line that says to just write, then
+  the short terms with protections first and both documents to open. No tour, no start button, no invitation to record something.
+  Its one grey button, มีบัญชีบนเว็บอยู่แล้ว, connects the website's account.
+- Writing is the start: the first message or picture makes the account (LINE's name, `services/lineArrival.ts`) and is answered like any
+  other. Nothing a person wrote is read before that card was in their chat: someone who added LINE earlier gets the card first, with
+  ใช้งานเลย, which agrees and sends their own words on.
+- The full menu from the first moment; a page opened from it is signed in, or shows `/line-start`: one button, no field.
+- From the second day, under an answer and never in a message of its own, เลขา asks the kind of work, then the trade right after, once a
+  day at most and not under a question, a card to confirm or a failure (`lineNudges.ts` `chatQuestion`). The answer adds the trade's
+  kinds of work to the list, and เลขา remembers it. The sheet is still offered after two days.
+
 ### Quotations and invoices in LINE (owner, 2026-10-30, after a competitor's LINE: cards, not question after question)
 - "ทำ / ออก / สร้าง / ขอ + ใบเสนอราคา / ใบแจ้งหนี้ / ใบวางบิล" in LINE is read by fixed rules, with no model call
   (`backend/src/services/lineDocumentDraft.ts`): the client, line items ("20 รูป รูปละ 300"), the amount ("ยอด 4,000"),

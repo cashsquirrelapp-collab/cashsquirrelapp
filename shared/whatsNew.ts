@@ -7,6 +7,7 @@
 export interface WhatsNewEntry { date: string; area: string; th: string }
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
+  { date: '2026-12-23', area: 'line', th: 'เพิ่ม Krarok เป็นเพื่อนใน LINE แล้วพิมพ์คุยกับเลขาได้เลย ไม่ต้องสมัครหรือกรอกข้อมูลก่อน' },
   { date: '2026-12-23', area: 'jobs', th: 'เพิ่มคอลัมน์แบบ สูตรคำนวณ ในงานได้ เช่น คอมมิชชัน 10% หรือกำไรหลังหักต้นทุน ระบบคิดให้ทุกงาน' },
   { date: '2026-12-23', area: 'jobs', th: 'เปิด Google Sheets ที่เชื่อมไว้ได้จากโลโก้ข้างปุ่มเครื่องมือในหน้างานและรายจ่าย' },
   { date: '2026-12-23', area: 'line', th: 'ปุ่ม เมนู ใน LINE กดแล้วขึ้นการ์ดรวมทุกฟีเจอร์ กดที่รูปเพื่อเปิดได้เลย' },

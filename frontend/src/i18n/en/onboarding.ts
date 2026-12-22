@@ -100,7 +100,7 @@ export const onboarding: Record<string, string> = {
   "กรุณากดยอมรับเงื่อนไขก่อนเริ่มใช้งาน": "Please accept the terms to start",
   "กำลังเตรียมบัญชี…": "Setting up your account…",
   "กลับไปที่แชทแล้วพิมพ์บอกเลขาได้เลย": "Go back to the chat and tell the assistant what to do",
-  "กลับไปที่แชท แล้วลองพิมพ์งานที่รับมาสักงานได้เลย": "Go back to the chat and type a job you took on",
+  "กลับไปที่แชท แล้วพิมพ์บอกเลขาได้เลย": "Go back to the chat and just type to the assistant.",
   "กรุณาเปิดหน้านี้ใหม่จากแชท LINE": "Please open this page again from the LINE chat",
   "เริ่มใช้งานไม่สำเร็จ กรุณาลองอีกครั้ง": "Could not start. Please try again",
   "เปิดหน้านี้จากแชท LINE": "Open this page from the LINE chat",
@@ -150,7 +150,7 @@ export const onboarding: Record<string, string> = {
   "ใช้ส่วนตัว": "Personal",
   "ฟรีแลนซ์ / ร้านค้า": "Freelance / shop",
   "บริษัท / สำนักงาน": "Company / office",
-  "ให้เลขาเรียกคุณว่า": "What should the assistant call you",
+  "ไม่ต้องกรอกข้อมูล เลขาใช้ชื่อจาก LINE ของคุณให้เลย": "Nothing to fill in. The assistant uses your LINE name.",
   // มีบัญชีอยู่แล้ว (LineLinkExisting.tsx)
   "เคยใช้บนเว็บแล้ว? เชื่อมบัญชีเดิม": "Already use the website? Link that account",
   "ยังไม่มีบัญชี สมัครใหม่": "No account yet? Sign up",

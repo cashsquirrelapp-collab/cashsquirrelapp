@@ -81,15 +81,16 @@ export const SHEETS_TILE = () => greetingTile('document', 'มีชีตหร
 // The first thing a new account is asked to try (owner, 2026-12-17): one job they took, typed as they would say it.
 export const FIRST_JOB_EXAMPLE = 'ตัดต่อคลิป 2,000 ส่งศุกร์';
 
+/** The one line of a chat that is ready to use: nothing to try first, nothing to fill in (owner, 2026-12-23). */
+export const LINE_READY_TEXT = 'พร้อมใช้งานแล้วครับ มีอะไรให้เลขาช่วย พิมพ์บอกในแชทนี้ได้เลย';
+
 /**
- * Right after signing up in LINE (owner, 2026-12-17: name only, then straight into the chat): the record they tried, if
- * any, now saved, and one message inviting them to type a job they took. เลขา saves it and sets its delivery-day reminder
- * at once (ai/autoSave.ts LINE_JOB_AT_ONCE). Nothing about old records or a sheet here: those come after a few days of use
- * (lineNudges.ts).
+ * Right after starting on the page inside LINE: the record tried on an older greeting card, if any, now saved, and one line
+ * that the chat is ready. Nobody is asked to record something first any more (owner, 2026-12-23: "ไม่ต้องให้เขาบันทึกอะไร
+ * ทั้งนั้น"); the kind of work and the sheet are asked in the chat later (lineNudges.ts).
  */
 export function buildTryWelcomeBack(first: TryDraft | null, name: string | null): LineMessage[] {
-  const hello = first ? 'เรียบร้อยครับ ✓' : `ยินดีต้อนรับครับ${name ? ` คุณ${name}` : ''}`;
-  const text = `${hello}\nลองพิมพ์งานที่รับมาสักงานได้เลยครับ เช่น\n“${FIRST_JOB_EXAMPLE}”\nเลขาจะจดงานให้ และตั้งเตือนวันส่งงานให้ทันที`;
+  const text = first ? LINE_READY_TEXT : `ยินดีต้อนรับครับ${name ? ` คุณ${name}` : ''}\n${LINE_READY_TEXT}`;
   if (!first) return [{ type: 'text', text }];
   const income = first.kind === 'income';
   return [

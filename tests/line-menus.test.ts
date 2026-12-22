@@ -163,46 +163,16 @@ async function withSignup<T>(run: () => Promise<T> | T): Promise<T> {
   try { return await run(); } finally { if (before === undefined) delete process.env.LINE_SIGNUP; else process.env.LINE_SIGNUP = before; }
 }
 
-// Owner, 2026-12-05: "ให้เหลือแค่ปุ่มเดียว".
-test('guest menu: one เริ่มใช้งาน tile across a 2500x843 picture under 1 MB, opening sign-up in LIFF', async () => {
-  const payload = menuPayload('guest', 'LIFF-1') as unknown as { size: { width: number; height: number }; chatBarText: string; areas: { bounds: { x: number; y: number; width: number; height: number }; action: Record<string, string> }[] };
-  assert.deepEqual(payload.size, { width: 2500, height: 843 });
-  assert.equal(payload.chatBarText, 'เริ่มใช้งาน');
-  assert.deepEqual(payload.areas.map(area => area.action.label), ['เริ่มใช้งาน']);
-  assert.equal(payload.areas[0].action.uri, 'https://liff.line.me/LIFF-1?start=1');
-  // The tile covers the picture exactly, with no gaps or overlaps.
-  assert.equal(payload.areas.reduce((sum, area) => sum + area.bounds.width * area.bounds.height, 0), 2500 * 843);
-  const image = readFileSync(new URL('../frontend/public/line/richmenu-guest-2026-12-05c.jpg', import.meta.url));
-  assert.deepEqual([...image.subarray(0, 3)], [0xff, 0xd8, 0xff]);
-  assert.ok(image.length < 1_000_000);
-  let at = 2;
-  while (at < image.length && !(image[at] === 0xff && [0xc0, 0xc2].includes(image[at + 1]))) at += 2 + image.readUInt16BE(at + 2);
-  assert.deepEqual([image.readUInt16BE(at + 7), image.readUInt16BE(at + 5)], [2500, 843]);
-});
-
-test('sign-up on: the guest menu is LINE\'s default; linked chats get the members\' menu, one by one and daily', async () => {
+// Owner, 2026-12-23: "กูจะลดขั้นตอนในการใช้ไลน์ไม่ต้องกรอก สามารถใช้งานได้เลย": the full menu from the first moment.
+test('sign-up on: a chat without an account wears the same menu as everyone, as LINE\'s default', async () => {
   await withSignup(async () => {
-    const line = fakeLine({ links: [{ lineUserId: 'U-admin', userId: 'admin-1' }, { lineUserId: 'U-member', userId: 'member-1' }], perUser: { 'U-guest': 'menu-old' } });
+    const line = fakeLine({ links: [{ lineUserId: 'U-member', userId: 'member-1' }], perUser: { 'U-new': 'menu-old' } });
     const ids = await ensureLineMenus(line.deps);
-    assert.ok(ids?.guest);
-    assert.equal(line.defaultMenu(), ids!.guest);
-    assert.ok(line.images.includes('/line/richmenu-guest-2026-12-05c.jpg'));
-    await syncLineMenuFor('U-member', line.deps);
-    await syncLineMenuFor('U-guest', line.deps);
-    assert.equal(line.perUser['U-member'], vaultOpen ? ids!.admin : ids!.everyone, 'a member wears the members\' menu');
-    assert.equal(line.perUser['U-guest'], undefined, 'no account: back to the guest default');
-    line.calls.length = 0;
-    const daily = await syncAllLineMenus(line.deps);
-    assert.deepEqual(daily, { processed: 2, sent: 2, skipped: 0, failed: 0 });
-    assert.ok(line.calls.includes('POST richmenu/bulk/link'));
-    assert.ok(!line.calls.includes('POST richmenu/bulk/unlink'));
+    assert.equal(line.defaultMenu(), vaultOpen ? ids!.admin : ids!.everyone);
+    assert.ok(!line.images.some(path => path.includes('guest')), 'the one-button menu is not published');
+    await syncLineMenuFor('U-new', line.deps);
+    assert.equal(line.perUser['U-new'], undefined, 'back to the default, whatever the chat wore before');
   });
-  // Sign-up off (the real site today): no guest menu, the same as before.
-  clearLineMenuCache();
-  const off = fakeLine();
-  const ids = await ensureLineMenus(off.deps);
-  assert.equal(ids?.guest, undefined);
-  assert.ok(!off.images.includes('/line/richmenu-guest-2026-12-05c.jpg'));
 });
 
 test('the ออกเอกสาร tile\'s hint travels with the link into the app, and nothing else rides along', async () => {
