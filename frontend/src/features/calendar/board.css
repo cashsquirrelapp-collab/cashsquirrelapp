@@ -85,10 +85,19 @@
 .jd-covers i svg { width: 12px; height: 12px; stroke-width: 3.2; }
 .jd-auto { justify-self: start; min-height: 32px; color: inherit; font-size: 13px; line-height: 1.5; text-decoration: underline; text-underline-offset: 3px; opacity: 0.72; cursor: pointer; }
 .jd-auto:hover { opacity: 1; }
+.jd-ways { display: flex; flex-wrap: wrap; gap: 0 18px; }
+/* A job with no picture (owner, 2026-12-23: "ไม่จำเป็นต้องบังคับให้เขาใส่รูปก็ได้"): one small way to put one on, and nothing asks for it. */
+.jd-add { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 32px; padding: 0 13px 0 11px; border-radius: 999px; background: rgba(118, 118, 128, 0.1); color: inherit; font-size: 13px; line-height: 1.5; white-space: nowrap; cursor: pointer; }
+.jd-add:hover { background: rgba(118, 118, 128, 0.18); }
+.jd-add svg { width: 15px; height: 15px; opacity: 0.72; }
+.jd-bare { display: flex; padding-top: 16px; }
+.job-formpage > .jd-bare + * { margin-top: 14px; }
+.ksm-jobform-scroll > .jd-bare { padding: 14px 52px 14px 0; }
+.ksm-peek > .jd-add { margin: 2px 0 10px; }
 .wb-page-in .jd { padding: 16px 0 4px; }
 .ksm-peek > .jd { margin: 8px 0 16px; }
 @media (pointer: coarse), (max-width: 743px) {
-  .jd-change, .jd-moods button { min-height: 40px; }
+  .jd-change, .jd-moods button, .jd-add { min-height: 40px; }
   .jd-close { width: 44px; height: 44px; top: 4px; right: 8px; }
   .jd-auto { min-height: 44px; }
 }

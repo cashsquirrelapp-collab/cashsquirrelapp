@@ -67,7 +67,7 @@ export interface Job {
   workStage?: string | null;
   /** The status was chosen after the job was delivered, so it is still the one to show. */
   workStageSent?: boolean;
-  /** The picture the person chose for it (features/calendar/JobDress.tsx); none, the one its name suggests. */
+  /** The picture the person chose for it (features/calendar/JobDress.tsx), or 'none' for no picture; without either, the one its name suggests. */
   cover?: string | null;
   payDate: string | null; // ISO date string
   dueDate?: string | null; // ISO date string (same as payDate for backward compatibility)

@@ -39,7 +39,7 @@ import { jobFromDraft } from '../calendar/jobDraft';
 import { tableOrder, type TableSort } from '../calendar/boardData';
 import { useFileCounts } from '../calendar/useFileCounts';
 import { useBoardTop } from '../calendar/useBoardTop';
-import { picturesOf } from '../calendar/cardPicture';
+import { autoPictures, picturesOf } from '../calendar/cardPicture';
 import { JobThumb } from '../calendar/JobPicture';
 import type { BoardLook } from '../../../../shared/boardLook';
 import { deliveryEdit } from './jobFieldEdits';
@@ -334,7 +334,7 @@ export default function JobsTab({
   const [managing, setManaging] = useState(false);
   const fileCounts = useFileCounts();
   const top = useBoardTop({ settings, jobs, phone: mobile, onDressBoard, onCrown });
-  const pictures = picturesOf(jobs);
+  const pictures = picturesOf(jobs, autoPictures(settings));
   const [moved, setMoved] = useState(() => !mobile && !movedSeen() && Boolean(settings.workStages?.length || settings.appointments?.length));
   const movedDone = () => { setMoved(false); try { localStorage.setItem(MOVED_KEY, '1'); } catch { /* told again next time */ } };
 
@@ -1403,11 +1403,11 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
       {work.dialogs}
       {/* A piece pressed under its job: the same page as in ตารางงาน. */}
       {mobile ? (
-        <JobPeekSheet job={openedJob} picture={openedJob ? pictures.get(openedJob.id) : undefined} editing={work.jobEditing} parts={work.partsTools} openPart={opened?.part ?? null} onClose={closeOpened}
+        <JobPeekSheet autoPictures={autoPictures(settings)} job={openedJob} picture={openedJob ? pictures.get(openedJob.id) : undefined} editing={work.jobEditing} parts={work.partsTools} openPart={opened?.part ?? null} onClose={closeOpened}
           work={{ stages, names: work.names, onStage: work.onStageHere, onAddStage: work.onAddStageHere, onSaveNote: work.saveNote }}
           onEdit={j => { closeOpened(); setEditingJob(j); }} onDelete={j => { closeOpened(); onDeleteJob(j.id); }} />
       ) : (
-        <CalendarJobPeek job={openedJob} picture={openedJob ? pictures.get(openedJob.id) : undefined} stages={stages} names={work.names} onStage={work.onStageHere} onAddStage={work.onAddStageHere} stageEditing={stageEditing} editing={work.jobEditing} parts={work.partsTools} openPart={opened?.part ?? null} onClose={closeOpened} onSaveNote={work.saveNote}
+        <CalendarJobPeek autoPictures={autoPictures(settings)} job={openedJob} picture={openedJob ? pictures.get(openedJob.id) : undefined} stages={stages} names={work.names} onStage={work.onStageHere} onAddStage={work.onAddStageHere} stageEditing={stageEditing} editing={work.jobEditing} parts={work.partsTools} openPart={opened?.part ?? null} onClose={closeOpened} onSaveNote={work.saveNote}
           onEdit={j => { closeOpened(); setEditingJob(j); }} onDelete={j => { closeOpened(); onDeleteJob(j.id); }} />
       )}
       {onChangeStages && <StageManager open={managing} stages={stages} names={work.names} order={settings.stageOrder} jobs={jobs} onClose={() => setManaging(false)} onSave={(next, order) => { setManaging(false); onChangeStages(next, false, order); }} />}
@@ -1416,6 +1416,7 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
       {!actionMenu && undoBar}
 
       <JobFormDrawer
+        autoPictures={autoPictures(settings)}
         open={isAddJobOpen || Boolean(editingJob)}
         job={editingJob}
         statuses={statuses}

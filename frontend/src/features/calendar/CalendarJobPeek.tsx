@@ -11,7 +11,7 @@ import { CenterPeek, PeekRow } from './CenterPeek';
 import { StageField, type StageEditing } from './StageMenu';
 import { useRemoval } from './RemoveMenu';
 import { JobCover } from './JobPicture';
-import { CoverButton, CoverChoice } from './JobDress';
+import { AddCover, CoverButton, CoverChoice, coverWords } from './JobDress';
 import { JobSheetRow } from './JobSheetRow';
 import type { BoardCoverId } from '../../../../shared/boardLook';
 import { tr } from '../../i18n/tr';
@@ -36,6 +36,8 @@ interface PageProps {
   onEdit: (job: Job) => void;
   onDelete: (job: Job) => void;
   onSaveNote: (job: Job, note: string) => void;
+  /** Jobs get a picture by themselves (แต่งบอร์ด). */
+  autoPictures?: boolean;
 }
 
 export function CalendarJobPeek({ job, picture, onClose, ...page }: PageProps & { job: Job | null; /** The job's own photograph, as on its card. */ picture?: BoardCoverId; onClose: () => void }) {
@@ -53,13 +55,13 @@ export function CalendarJobPeek({ job, picture, onClose, ...page }: PageProps & 
   const worn = shown.current?.picture, cover = worn && <JobCover picture={worn} />;
   const [dressing, setDressing] = React.useState(false);
   React.useLayoutEffect(() => { setDressing(false); }, [key, isOpen]);
-  const canDress = Boolean(cover && page.editing && !part);
+  const canDress = Boolean(page.editing && !part);
   return (
     <CenterPeek open={isOpen} onClose={onClose} label={item?.name ?? tr("งาน")} testId="calendar-job-peek" expandable covered={Boolean(cover)}
-      tools={canDress && <CoverButton open={dressing} onToggle={() => setDressing(now => !now)} />}
+      tools={canDress && (cover ? <CoverButton open={dressing} onToggle={() => setDressing(now => !now)} /> : <AddCover open={dressing} onToggle={() => setDressing(now => !now)} />)}
       bar={item && part && page.parts ? <PartBar key={part.id} job={item} part={part} tools={page.parts} apply={apply} at={at} onGo={go} line={line} /> : line}>
       {item && <JobPage key={key} job={item} apply={apply} at={at} go={go} cover={cover} {...page}
-        dress={canDress && dressing && <CoverChoice picture={worn} chosen={Boolean(item.cover)} onChoose={cover => apply({ cover }, tr("เปลี่ยนภาพของงานแล้ว"))} />} />}
+        dress={canDress && dressing && <CoverChoice picture={worn} chosen={Boolean(item.cover)} auto={page.autoPictures} onChoose={cover => apply({ cover }, coverWords(cover, page.autoPictures))} />} />}
     </CenterPeek>
   );
 }

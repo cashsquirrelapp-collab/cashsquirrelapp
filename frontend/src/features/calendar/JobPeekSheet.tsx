@@ -12,7 +12,7 @@ import { JobWorkArea } from './JobWorkArea';
 import { JobParts, PARTS_START, PartPage, partAt, type PartsTools } from './JobParts';
 import { StagePicker } from './StagePicker';
 import { JobCover } from './JobPicture';
-import { CoverButton, CoverChoice } from './JobDress';
+import { AddCover, CoverButton, CoverChoice, coverWords } from './JobDress';
 import { JobSheetRow } from './JobSheetRow';
 import type { BoardCoverId } from '../../../../shared/boardLook';
 
@@ -24,7 +24,7 @@ import { tr } from '../../i18n/tr';
 
 export interface JobWork { stages: readonly WorkStage[]; names: GroupNames; onStage: (jobId: string, stageId: string) => void; onAddStage?: (label: string, jobId: string) => void; onSaveNote: (job: Job, note: string) => void }
 
-interface SheetProps { /** The job's own photograph, as on its card. */ picture?: BoardCoverId; work?: JobWork; editing?: JobEditing; parts?: PartsTools; /** Open on this piece of the job. */ openPart?: string | null; /** Absent in หน้างาน itself. */ onOpenInJobs?: (job: Job) => void; onEdit: (job: Job) => void; onDelete: (job: Job) => void }
+interface SheetProps { /** The job's own photograph, as on its card. */ picture?: BoardCoverId; /** Jobs get a picture by themselves (แต่งบอร์ด). */ autoPictures?: boolean; work?: JobWork; editing?: JobEditing; parts?: PartsTools; /** Open on this piece of the job. */ openPart?: string | null; /** Absent in หน้างาน itself. */ onOpenInJobs?: (job: Job) => void; onEdit: (job: Job) => void; onDelete: (job: Job) => void }
 
 export function JobPeekSheet({ job, onClose, ...rest }: SheetProps & { job: Job | null; onClose: () => void }) {
   const pull = useDragControls();
@@ -62,7 +62,7 @@ export function JobPeekSheet({ job, onClose, ...rest }: SheetProps & { job: Job 
   );
 }
 
-function PhoneJobCard({ job, picture, work, editing, parts, openPart = null, onPull, onOpenInJobs, onEdit, onDelete }: SheetProps & { job: Job; onPull: (event: React.PointerEvent) => void }) {
+function PhoneJobCard({ job, picture, autoPictures, work, editing, parts, openPart = null, onPull, onOpenInJobs, onEdit, onDelete }: SheetProps & { job: Job; onPull: (event: React.PointerEvent) => void }) {
   const net = jobNetReceivable(job), received = job.received || 0, pending = Math.max(0, job.pending || 0), payment = paymentOf(job);
   const badge = { paid: { cls: 'done', label: tr("รับเงินครบแล้ว") }, partial: { cls: 'partial', label: tr("รับบางส่วน") }, unpaid: { cls: 'pending', label: tr("ยังไม่ได้รับเงิน") } }[payment];
   const share = net > 0 ? Math.min(1, received / net) : 0;
@@ -70,13 +70,14 @@ function PhoneJobCard({ job, picture, work, editing, parts, openPart = null, onP
   const { apply, line } = useSavedLine(job, editing);
   const [at, go] = React.useState({ ...PARTS_START, part: openPart });
   const part = parts && partAt(job, at);
-  const [dressing, setDressing] = React.useState(false), canDress = Boolean(picture && editing && !part);
-  const pull = <div className={`ksm-peek-pull${picture ? ' has-cover' : ''}`} onPointerDown={onPull}><JobCover picture={picture} /><span className="ksm-peek-grip" aria-hidden="true" />{canDress && <CoverButton open={dressing} onToggle={() => setDressing(now => !now)} />}</div>;
+  const [dressing, setDressing] = React.useState(false), canDress = Boolean(editing && !part);
+  const pull = <div className={`ksm-peek-pull${picture ? ' has-cover' : ''}`} onPointerDown={onPull}><JobCover picture={picture} /><span className="ksm-peek-grip" aria-hidden="true" />{canDress && picture && <CoverButton open={dressing} onToggle={() => setDressing(now => !now)} />}</div>;
   if (parts && part) return <div className="ksm ksm-peek">{pull}<PartPage phone job={job} part={part} tools={parts} apply={apply} at={at} onGo={go} line={line} /></div>;
   return (
     <div className="ksm ksm-peek">
       {pull}
-      {canDress && dressing && <CoverChoice picture={picture} chosen={Boolean(job.cover)} onChoose={cover => apply({ cover }, tr("เปลี่ยนภาพของงานแล้ว"))} />}
+      {canDress && !picture && <AddCover open={dressing} onToggle={() => setDressing(now => !now)} />}
+      {canDress && dressing && <CoverChoice picture={picture} chosen={Boolean(job.cover)} auto={autoPictures} onChoose={cover => apply({ cover }, coverWords(cover, autoPictures))} />}
       <header className="ksm-peek-titlerow">
         <div className="min-w-0 flex-1"><JobTitle job={job} apply={apply} disabled={!editing} /></div>
         <span className={`ksm-peek-status is-${badge.cls}`}>{badge.label}</span>

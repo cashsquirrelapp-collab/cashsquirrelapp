@@ -5,7 +5,7 @@ import { TONE_COLORS } from '../backend/src/ai/lineBoardCard';
 import { NO_STAGE, NO_STAGE_LABEL, PAID_LABEL, PAID_STAGE, SENT_LABEL, SENT_STAGE, TONE_HUES, groupNamesOf, groupOrder, renameGroup, reorderGroups, STAGES_MAX, STAGE_TONES, TONE_ORDER, editStage, newStageId, nextTone, ownStageOf, shiftStage, stageBefore, stageIdOf, stagePatch, stageTone, tidyStages, withStage, workStagesOf, type WorkStage } from '../shared/workStages';
 import { deliveryEdit, dueEdit, fieldsBefore, moneyEdit, paidDayEdit, paidEdit } from '../frontend/src/features/jobs/jobFieldEdits';
 import { briefParts, buildBoard, daysToDeliver, endsOf, leftToReceive, nextPayDay, paymentOf, tableOrder } from '../frontend/src/features/calendar/boardData';
-import { cardPictures } from '../frontend/src/features/calendar/cardPicture';
+import { autoPictures, cardPictures } from '../frontend/src/features/calendar/cardPicture';
 import { BOARD_COVERS } from '../shared/boardLook';
 import { jobFiles } from '../shared/vaultStatus';
 import { safeLineDestination } from '../shared/lineDestination';
@@ -363,4 +363,11 @@ test('a card\'s photograph suits what the job is called, is the same every time,
   // Chosen by the person: worn by that job alone, whatever its name; one the app does not know is as none.
   const dressed = cardPictures(jobs.map(one => (one.id === 'c' ? { ...one, cover: 'sandbar' } : one.id === 'd' ? { ...one, cover: 'nothing' } : one)));
   assert.deepEqual([...dressed].sort(), [...new Map([...pictures, ['c', 'sandbar'] as const])].sort());
+  // None is forced (owner, 2026-12-23): one job without, the others as they were; or none by itself, and only what was chosen stays.
+  const bare = cardPictures(jobs.map(one => (one.id === 'c' ? { ...one, cover: 'none' } : one)));
+  assert.equal(bare.has('c'), false);
+  assert.deepEqual([...bare].sort(), [...pictures].filter(([id]) => id !== 'c').sort());
+  assert.deepEqual([...cardPictures(jobs.map(one => (one.id === 'c' ? { ...one, cover: 'sandbar' } : one)), false)], [['c', 'sandbar']]);
+  assert.equal(autoPictures({ boardLook: { noPictures: true } }), false);
+  assert.equal(autoPictures({}), true);
 });

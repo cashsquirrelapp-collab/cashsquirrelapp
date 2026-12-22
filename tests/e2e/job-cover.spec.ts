@@ -12,12 +12,12 @@ const JOBS=[
  job('j6','พิธีกรงานเปิดตัวสินค้า','บริษัทตัวอย่าง','2026-12-05','2026-12-18',20000,{isPosted:true,received:20000,pending:0,status:'done',paymentStatus:'paid'}),
 ];
 const STAGES=[['st-1','เตรียมงาน'],['st-2','กำลังตัด'],['st-3','รอตรวจ']].map(([id,label],tone)=>({id,label,tone}));
-async function open(page:Page,width:number,height:number,path:string,saved:any[],dark=false){
+async function open(page:Page,width:number,height:number,path:string,saved:any[],dark=false,look?:object){
  await page.clock.install({time:new Date('2026-12-12T05:00:00Z')});
  await page.route('**/api/**',r=>r.fulfill({json:{}}));
  for(const [p,j] of [['**/api/groups?*',{systemRole:'user',groups:[],invitations:[],total:0,page:0}],['**/api/profile',{userId:user.id,publicId:'SQ-1111111111',displayName:'Test user'}],['**/api/vault',{files:[]}],['**/api/popup-banners',{banners:[]}],['**/api/auth',{session:{user}}]] as const)await page.route(p,r=>r.fulfill({json:j}));
  await page.route('**/api/data*',r=>r.request().method()==='POST'?(saved.push(...r.request().postDataJSON().changes),r.fulfill({json:{ok:true}})):r.fulfill({json:{snapshot:{jobs:JOBS,expenses:[],goals:[],invoices:[],
-  settings:{monthlyExpense:0,monthlyRevenueGoal:20000,savingsPercentage:40,profileSetupCompleted:true,userPersona:'freelance',workStages:STAGES,},
+  settings:{monthlyExpense:0,monthlyRevenueGoal:20000,savingsPercentage:40,profileSetupCompleted:true,userPersona:'freelance',workStages:STAGES,...(look?{boardLook:look}:{})},
   statuses:[{id:'done',label:'จ่ายเงินครบแล้ว',behavior:'done'},{id:'pending',label:'ยังไม่จ่าย',behavior:'pending'}],job_types:['Sponsored Post'],
   notif_settings:{enabled:true,alertEmail:user.email,serviceType:'mailto',pendingQueue:[],lineUserId:'U1'},avatar_data_url:null,issuer_profile:null},
   versions:{cashflow_jobs:Object.fromEntries(JOBS.map(j=>[j.id,1])),cashflow_expenses:{},cashflow_goals:{},cashflow_invoices:{},cashflow_documents:{settings:1,statuses:1,job_types:1,notif_settings:1}},
@@ -79,4 +79,73 @@ test('computer: a job no picture was chosen for keeps the one its name gives, in
  await expect(page.locator('form[role="dialog"]')).toHaveCount(0);
  await page.waitForTimeout(400);
  expect(JSON.stringify(saved)).not.toContain('"cover":"');
+});
+
+// A picture is never forced (owner, 2026-12-23: "ถ้าไม่มีรูปก็ไม่จำเป็นต้องบังคับให้เขาใส่รูปก็ได้").
+for(const [device,w,h] of [['computer',1440,900],['phone',390,844],['iPad',834,1112]] as const){
+ const phone=w<744;
+ test(`${device}: a job's picture is taken off, its page and card stand without one, and it can come back`,async({page})=>{
+  const saved:any[]=[];
+  await open(page,w,h,'/jobs',saved);
+  const row=page.locator('[data-job-id="j1"]').first();
+  await expect(row.locator('.job-thumb')).toHaveCount(1);
+  await row.locator(phone?'.ksm-jobtitle':'.wb-name').click();
+  const sheet=page.getByRole('dialog',{name:'คลิปรีวิวครีมกันแดด'});
+  await sheet.getByRole('button',{name:'เปลี่ยนภาพ'}).click();
+  await sheet.getByRole('button',{name:'ไม่ใส่ภาพ'}).click();
+  await expect(sheet.getByText('เอาภาพของงานออกแล้ว')).toBeVisible();
+  await expect.poll(()=>kept(saved,'"j1"')).toBe('"none"');
+  await expect(sheet.getByTestId('job-cover')).toHaveCount(0);
+  await expect(row.locator('.job-thumb')).toHaveCount(0);
+  if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/bare-${device}-page.png`});
+  if(!phone)await expect.poll(()=>textOverlapIssues(page)).toEqual([]);
+  await sheet.getByRole('button',{name:'กลับไปใช้ภาพตามชื่องาน'}).click();
+  await expect(sheet.getByTestId('job-cover')).toBeVisible();
+  await sheet.getByRole('button',{name:'ไม่ใส่ภาพ'}).click();
+  await sheet.getByRole('button',{name:'เสร็จแล้ว'}).click();
+  await expect(sheet.getByRole('button',{name:'ใส่ภาพ',exact:true})).toBeVisible();
+  if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/bare-${device}-done.png`});
+  await page.keyboard.press('Escape');
+  if(phone)await page.mouse.click(w/2,40);
+  await expect(sheet).toHaveCount(0);
+  if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/bare-${device}-list.png`});
+  await page.getByRole('tab',{name:'บอร์ด'}).or(page.getByRole('button',{name:'บอร์ด',exact:true})).first().click();
+  await expect(page.locator('[data-testid="board-card"][data-job="j1"]')).toBeVisible();
+  await expect(page.locator('[data-testid="board-card"][data-job="j1"] .wb-face')).toHaveCount(0);
+  await expect(page.locator('[data-testid="board-card"] .wb-face').first()).toBeAttached();
+  await expect.poll(()=>textOverlapIssues(page)).toEqual([]);
+  if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/bare-${device}-board.png`});
+ });
+ test(`${device}: with pictures off for every job, only a chosen one shows, and the form starts with its words`,async({page})=>{
+  const saved:any[]=[];
+  await open(page,w,h,'/jobs',saved,false,{noPictures:true});
+  await expect(page.locator('[data-job-id="j1"]').first()).toBeVisible();
+  await expect(page.locator('.job-thumb')).toHaveCount(0);
+  await page.getByRole('button',{name:'เพิ่มงาน',exact:true}).first().click();
+  await expect(page.getByRole('button',{name:'ใส่ภาพ',exact:true})).toBeVisible();
+  await expect(page.getByTestId('form-cover')).toHaveCount(0);
+  if(!phone)await expect.poll(()=>textOverlapIssues(page)).toEqual([]);
+  if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/off-${device}-form.png`});
+  await page.getByRole('button',{name:'ใส่ภาพ',exact:true}).click();
+  await page.getByTestId('cover-choice').getByRole('button',{name:'ภาพ',exact:false}).first().click();
+  await expect(page.getByTestId('form-cover')).toBeVisible();
+  await page.getByTestId('cover-choice').getByRole('button',{name:'ไม่ใส่ภาพ'}).click();
+  await expect(page.getByTestId('form-cover')).toHaveCount(0);
+ });
+}
+
+test('computer: แต่งบอร์ด › พื้น turns the pictures of every job off and on',async({page})=>{
+ const saved:any[]=[];
+ await open(page,1440,900,'/jobs',saved);
+ await page.getByRole('tab',{name:'บอร์ด'}).or(page.getByRole('button',{name:'บอร์ด',exact:true})).first().click();
+ await expect(page.locator('.wb-face').first()).toBeAttached();
+ await page.getByRole('button',{name:'แต่งบอร์ด'}).first().click();
+ const panel=page.getByRole('dialog',{name:'แต่งบอร์ด'});
+ await panel.getByRole('tab',{name:'พื้น'}).click();
+ await panel.getByRole('switch',{name:'ใส่ภาพให้ทุกงานอัตโนมัติ'}).click();
+ await expect(page.locator('.wb-face')).toHaveCount(0);
+ if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/off-computer-board.png`});
+ await expect.poll(()=>JSON.stringify(saved)).toContain('"noPictures":true');
+ await panel.getByRole('switch',{name:'ใส่ภาพให้ทุกงานอัตโนมัติ'}).click();
+ await expect(page.locator('.wb-face').first()).toBeAttached();
 });

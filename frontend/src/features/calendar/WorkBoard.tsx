@@ -18,7 +18,7 @@ import { useSlide } from './useSlide';
 import { AddColumn, ColumnField, ColumnMenu, ColumnSum, columnIcon, columnRemoval, fieldRemoval, isFigure, type ColumnTools } from './JobColumns';
 import { buildBoard, daysToDeliver, endsOf, nextPayDay, paymentOf, type BoardColumn } from './boardData';
 import { stageRemoval, useRemoval, type Removal } from './RemoveMenu';
-import type { BoardPaper } from '../../../../shared/boardLook';
+import type { BoardCoverId, BoardPaper } from '../../../../shared/boardLook';
 import { tr, trc } from '../../i18n/tr';
 import './board.css';
 import { BoardArt } from './BoardArt';
@@ -132,7 +132,7 @@ function ColumnName({ column, onRename }: { column: BoardColumn; onRename?: (typ
   );
 }
 
-export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, onOpen, onMove, onAddStage, onManage, editing, onRenameGroup, onOrder, onAdd, onCreate, onAsk, onSeeSent, removal, onSave, onExtras, phone = false, pieces = false, cover, paper, onDress }: CommonProps & {
+export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, onOpen, onMove, onAddStage, onManage, editing, onRenameGroup, onOrder, onAdd, onCreate, onAsk, onSeeSent, removal, onSave, onExtras, pictures, phone = false, pieces = false, cover, paper, onDress }: CommonProps & {
   /** Where the columns stand (settings.stageOrder), and the ids on screen in a new order. */
   order?: readonly string[];
   onOrder?: (ids: string[]) => void;
@@ -148,11 +148,13 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
   paper?: BoardPaper;
   /** Opens แต่งบอร์ด; given only while the board has no cover, which has the button itself. */
   onDress?: () => void;
+  /** The jobs' photographs, as every view of งาน shows them. */
+  pictures?: ReadonlyMap<string, BoardCoverId>;
   /** A card's own picture, across its top. */
   cover?: (id: string) => React.ReactNode;
 }) {
   const todayKey = toLocalDateKey();
-  const photographs = React.useMemo(() => picturesOf(pieces ? [] : jobs), [jobs, pieces]);
+  const photographs = React.useMemo(() => pictures ?? picturesOf(pieces ? [] : jobs), [jobs, pieces, pictures]);
   const kept = React.useMemo(() => buildBoard(jobs, stages, groupNames, order, pieces), [jobs, stages, groupNames, order, pieces]);
   // A column being carried, and the order it would leave if let go here.
   const carried = React.useRef<string | null>(null);
@@ -234,6 +236,7 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
         </span>
       </>
     );
+    const photo = pieces ? undefined : photographs.get(job.id);
     return (
       <li key={job.id} className={`wb-card${dragging === job.id ? ' is-dragging' : ''}${fresh === job.id ? ' is-fresh' : ''}`} data-testid="board-card" data-job={job.id} {...take.rightClick(job.name, () => [removal?.(job)])}
         draggable={!phone && Boolean(onMove)}
@@ -241,7 +244,7 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
         onDragEnd={endDrag}>
         <button type="button" className="wb-card-open" onClick={() => onOpen(job)}>
           {cover?.(job.id)}
-          {pieces ? words : <span className="wb-face"><BoardArt card cover={photographs.get(job.id)!} /><span className="wb-face-words">{words}</span></span>}
+          {!photo ? words : <span className="wb-face"><BoardArt card cover={photo} /><span className="wb-face-words">{words}</span></span>}
           <PartsLine job={job} todayKey={todayKey} />
           {!pieces && <span className="wb-money"><PayDayWords job={job} todayKey={todayKey} /><strong>{formatCurrency(job.value || 0)}</strong>{!money && <PaymentWords job={job} />}</span>}
         </button>

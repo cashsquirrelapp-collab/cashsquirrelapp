@@ -14,6 +14,9 @@ export type BoardCoverId = typeof BOARD_COVERS[number];
  *  nearest to it, and an app opened before the change can still save it. */
 export const BOARD_DRAWN_ONCE: Record<string, BoardCoverId> = { sunrise: 'mist', calendar: 'notes', coins: 'bangkok', receipts: 'coffee', hills: 'peaks', path: 'road', desk: 'seadesk', acorns: 'garden' };
 export const BOARD_COVERS_SAVED = [...BOARD_COVERS, ...Object.keys(BOARD_DRAWN_ONCE)] as [string, ...string[]];
+/** A job the person wants no picture on (owner, 2026-12-23: "ไม่จำเป็นต้องบังคับให้เขาใส่รูปก็ได้"); saved as the job's `cover`. */
+export const NO_PICTURE = 'none';
+export const JOB_COVERS_SAVED = [...BOARD_COVERS_SAVED, NO_PICTURE] as [string, ...string[]];
 /** What lies under the columns. */
 export const BOARD_PAPERS = ['plain', 'dots', 'grid', 'lines'] as const;
 export type BoardPaper = typeof BOARD_PAPERS[number];
@@ -37,6 +40,8 @@ export interface BoardLook {
   line?: string;
   /** The money on the cover is left out (someone else is looking at the screen). */
   hideMoney?: boolean;
+  /** No picture is put on a job by itself; one the person chose for a job stays. */
+  noPictures?: boolean;
   paper?: BoardPaper;
   pins?: BoardPin[];
 }
@@ -55,6 +60,7 @@ export function boardLookOf(settings: { boardLook?: unknown } | null | undefined
   if (title) look.title = title;
   if (line) look.line = line;
   if (saved.hideMoney === true) look.hideMoney = true;
+  if (saved.noPictures === true) look.noPictures = true;
   if (saved.paper !== 'plain' && (BOARD_PAPERS as readonly unknown[]).includes(saved.paper)) look.paper = saved.paper as BoardPaper;
   const seen = new Set<string>();
   const pins = (Array.isArray(saved.pins) ? saved.pins : []).flatMap((pin: Record<string, unknown> | null): BoardPin[] => {

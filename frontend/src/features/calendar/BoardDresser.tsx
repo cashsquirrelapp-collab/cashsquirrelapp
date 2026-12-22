@@ -173,9 +173,12 @@ export function BoardDresser({ open, look, phone = false, onChange, onClose }: {
                   ) : <p className="bd-hint">{tr("รูปของที่อยากได้ ที่ที่อยากไป หรือคำที่อยากเห็นทุกวันตอนทำงาน")}</p>}
                 </>
               ) : (
+                <>
                 <div className="bd-papers">
                   {BOARD_PAPERS.map(paper => <button key={paper} type="button" aria-pressed={(look.paper ?? 'plain') === paper} onClick={() => onChange(() => ({ paper }))}><i className={`is-${paper}`} aria-hidden="true" />{tr(PAPER_NAMES[paper])}</button>)}
                 </div>
+                <label className="bd-switch"><span>{tr("ใส่ภาพให้ทุกงานอัตโนมัติ")}</span><input type="checkbox" role="switch" checked={!look.noPictures} onChange={event => { const none = !event.target.checked; onChange(() => ({ noPictures: none || undefined })); }} /></label>
+                </>
               )}
               {canUpload && !clearing && (tab === 'cover' || tab === 'pins') && <p className="bd-hint">{tr("รูปของคุณเป็นไฟล์ส่วนตัว เก็บในคลังเอกสาร")}</p>}
             </div>

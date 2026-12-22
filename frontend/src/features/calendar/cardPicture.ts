@@ -1,5 +1,5 @@
 import type { Job } from '../../../../shared/types';
-import { BOARD_COVERS, type BoardCoverId } from '../../../../shared/boardLook';
+import { BOARD_COVERS, boardLookOf, NO_PICTURE, type BoardCoverId } from '../../../../shared/boardLook';
 
 // The photograph on a job's card (owner, 2026-12-23, of six looks: "ที่ 5"). Chosen by what the job is called, then by its kind of work, else any of
 // them. Nothing is saved unless the person chooses one (JobDress.tsx): the same jobs always get the same pictures, so a card is known by its own wherever it moves.
@@ -27,7 +27,8 @@ const from = <Item,>(list: readonly Item[], at: number) => [...list.slice(at % l
 type Pictured = Pick<Job, 'id' | 'name' | 'type' | 'startDate' | 'cover'>;
 const ownCover = (job: Pictured) => BOARD_COVERS.find(one => one === job.cover);
 
-export function cardPictures(jobs: readonly Pictured[]): Map<string, BoardCoverId> {
+/** `auto` false: only the pictures people chose (แต่งบอร์ด › พื้น). */
+export function cardPictures(jobs: readonly Pictured[], auto = true): Map<string, BoardCoverId> {
   const chosen = new Map<string, BoardCoverId>(), before: BoardCoverId[] = [];
   for (const job of [...jobs].sort((a, b) => (a.startDate || '').localeCompare(b.startDate || '') || (a.id < b.id ? -1 : 1))) {
     const at = spread(job.id), about = [job.name, job.type].map(words => ABOUT.find(([says]) => says.test(words || ''))).find(Boolean);
@@ -38,16 +39,18 @@ export function cardPictures(jobs: readonly Pictured[]): Map<string, BoardCoverI
     if (before.length > APART) before.shift();
   }
   // What the person chose comes last, so choosing for one job never changes the picture of another.
-  for (const job of jobs) { const own = ownCover(job); if (own) chosen.set(job.id, own); }
+  for (const job of jobs) { const own = ownCover(job); if (own) chosen.set(job.id, own); else if (!auto || job.cover === NO_PICTURE) chosen.delete(job.id); }
   return chosen;
 }
 
-const known = new WeakMap<readonly Pictured[], Map<string, BoardCoverId>>();
+const known = [new WeakMap<readonly Pictured[], Map<string, BoardCoverId>>(), new WeakMap<readonly Pictured[], Map<string, BoardCoverId>>()];
+/** Whether jobs get a picture by themselves in this account. */
+export const autoPictures = (settings: Parameters<typeof boardLookOf>[0]) => !boardLookOf(settings).noPictures;
 /** The pictures of the whole list, worked out once for it: every view shows a job with the same one. */
-export function picturesOf(jobs: readonly Pictured[]): Map<string, BoardCoverId> {
-  const had = known.get(jobs);
+export function picturesOf(jobs: readonly Pictured[], auto = true): Map<string, BoardCoverId> {
+  const held = known[auto ? 1 : 0], had = held.get(jobs);
   if (had) return had;
-  const made = cardPictures(jobs);
-  known.set(jobs, made);
+  const made = cardPictures(jobs, auto);
+  held.set(jobs, made);
   return made;
 }

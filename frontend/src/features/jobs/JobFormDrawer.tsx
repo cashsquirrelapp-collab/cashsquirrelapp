@@ -20,7 +20,7 @@ import { SheetRowLine } from '../labs/SheetSource';
 import { withField, type FieldValue } from '../../../../shared/jobColumns';
 import { ColumnRows, type ColumnTools } from '../calendar/JobColumns';
 import { cardPictures } from '../calendar/cardPicture';
-import { CoverButton, CoverChoice, FormCover } from '../calendar/JobDress';
+import { AddCover, CoverButton, CoverChoice, FormCover } from '../calendar/JobDress';
 import { tr, T } from '../../i18n/tr';
 type Payment = 'unpaid' | 'paid' | 'partial' | 'installment';
 type FieldKey = 'name' | 'value' | 'postDate' | 'received' | 'installments' | 'type' | 'wht' | 'remind';
@@ -88,6 +88,8 @@ interface JobFormDrawerProps {
   onExtras?: (id: string) => void;
   /** The columns the person made for their own trade, filled in here too: a phone has no table. */
   columns?: ColumnTools;
+  /** Jobs get a picture by themselves (แต่งบอร์ด); false, only one the person chooses. */
+  autoPictures?: boolean;
   onAdd: (job: Omit<Job, 'id'> & { id?: string }) => void;
   onEdit: (id: string, updated: Partial<Job>) => void;
   /** เตือนใน LINE (JobReminderField): the plan and the LINE link; absent (a guest, a shared group), not offered. */
@@ -96,7 +98,7 @@ interface JobFormDrawerProps {
   presetPostDate?: string | null;
 }
 
-export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTypes, jobs, onRenameJobType, onClose, onExtras, columns, onAdd, onEdit, reminderAccess, presetPostDate }: JobFormDrawerProps) {
+export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTypes, jobs, onRenameJobType, onClose, onExtras, columns, autoPictures = true, onAdd, onEdit, reminderAccess, presetPostDate }: JobFormDrawerProps) {
   const isEdit = Boolean(job);
   const [name, setName] = React.useState('');
   const [client, setClient] = React.useState('');
@@ -132,8 +134,8 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
   const picture = React.useMemo(() => {
     if (!open) return undefined;
     const wearing = { id: job?.id ?? newId, name: calledNow, type, startDate, cover };
-    return cardPictures([...jobs.filter(item => item.id !== wearing.id), wearing]).get(wearing.id);
-  }, [open, job?.id, newId, calledNow, type, startDate, cover, jobs]);
+    return cardPictures([...jobs.filter(item => item.id !== wearing.id), wearing], autoPictures).get(wearing.id);
+  }, [open, job?.id, newId, calledNow, type, startDate, cover, jobs, autoPictures]);
   // What was typed in the person's own columns, by column: only these are saved over the job.
   const [ownTyped, setOwnTyped] = React.useState<Record<string, FieldValue | null>>({});
   // เตือนใน LINE: written only when changed, so a job saved for something else keeps the reminder it had.
@@ -434,8 +436,9 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
     onClose();
   };
 
-  const coverTop = picture && <FormCover picture={picture}><CoverButton open={dressing} onToggle={() => setDressing(now => !now)} /></FormCover>;
-  const coverChoice = dressing && <CoverChoice picture={picture} chosen={Boolean(cover)} onChoose={setCover} />;
+  const coverTop = picture ? <FormCover picture={picture}><CoverButton open={dressing} onToggle={() => setDressing(now => !now)} /></FormCover>
+    : <div className="jd-bare"><AddCover open={dressing} onToggle={() => setDressing(now => !now)} /></div>;
+  const coverChoice = dressing && <CoverChoice picture={picture} chosen={Boolean(cover)} auto={autoPictures} onChoose={setCover} />;
 
   const labelClass = 'mb-1.5 block text-[13px] font-medium text-brand-text';
   const inputClass = (error?: string) =>

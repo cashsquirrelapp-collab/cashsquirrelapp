@@ -664,6 +664,9 @@ Earlier rounds, for the parts that remain:
   into another as the name is typed, before anything is saved. เปลี่ยนภาพ on it, at the left, opens four tones as word pills (โทนอุ่น, โทนสดใส, โทนสงบ, โทนเข้ม) and the six to
   eight pictures of one, four in a row; the chosen has the orange ring and tick of the board's covers. The same button is on the opened job. A chosen picture is
   kept on the job (`cover`) and never changes another job's; "กลับไปใช้ภาพตามชื่องาน" takes it off.
+- A picture is never forced (owner, 2026-12-23: "ถ้าไม่มีรูปก็ไม่จำเป็นต้องบังคับให้เขาใส่รูปก็ได้"): "ไม่ใส่ภาพ" under the choice takes it off that job (`cover: 'none'`), and แต่งบอร์ด › พื้น has
+  "ใส่ภาพให้ทุกงานอัตโนมัติ" for all of them (`boardLook.noPictures`; pictures people chose stay). Without one the board's card is the plain card with its name in ink, the opened job and
+  the form begin with their words, and one small grey "ใส่ภาพ" is the way back. No empty frame, no words asking for a picture.
 - แต่งบอร์ด (owner, 2026-12-22: "ให้ผู้ใช้แต่งบอร์ดของตัวเองได้ เช่นใส่ปก ตกแต่งเองได้ คล้ายวิชั่นบอร์ด แต่เป็นบอร์ดเกี่ยวกับงานและการรับเงิน"): a cover, the
   board's name, a line of their own, pictures and notes pinned to it (8 at most) and the paper under the columns (`settings.boardLook`,
   shared/boardLook.ts). Nothing stands over the board until they choose it. The app's own covers are 27 photographs of the real world, people at work

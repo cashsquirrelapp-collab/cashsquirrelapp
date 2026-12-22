@@ -1,7 +1,7 @@
 import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check } from 'lucide-react';
-import type { BoardCoverId } from '../../../../shared/boardLook';
+import { Check, ImagePlus } from 'lucide-react';
+import { NO_PICTURE, type BoardCoverId } from '../../../../shared/boardLook';
 import { T, tr } from '../../i18n/tr';
 import { BoardArt } from './BoardArt';
 import { COVER_NAMES } from './coverNames';
@@ -21,7 +21,11 @@ const MOODS: readonly { id: Mood; label: string; covers: readonly BoardCoverId[]
 export const moodOf = (cover: BoardCoverId | undefined): Mood => MOODS.find(mood => cover && mood.covers.includes(cover))?.id ?? 'warm';
 
 /** The four tones, and the pictures of the one that is open. */
-export function CoverChoice({ picture, chosen, onChoose }: { /** What the job wears now. */ picture: BoardCoverId | undefined; /** The person chose it. */ chosen: boolean; onChoose: (cover: BoardCoverId | null) => void }) {
+export function CoverChoice({ picture, chosen, auto = true, onChoose }: {
+  /** What the job wears now. */ picture: BoardCoverId | undefined; /** The person chose it, or chose none. */ chosen: boolean;
+  /** Jobs get a picture by themselves: a job without one says so ('none'), and can go back to the one its name gives. */ auto?: boolean;
+  onChoose: (cover: string | null) => void;
+}) {
   const [mood, setMood] = React.useState<Mood>(() => moodOf(picture));
   const open = MOODS.find(item => item.id === mood)!;
   return (
@@ -36,7 +40,12 @@ export function CoverChoice({ picture, chosen, onChoose }: { /** What the job we
           </button>
         ))}
       </div>
-      {chosen && <button type="button" className="jd-auto" onClick={() => onChoose(null)}>{tr("กลับไปใช้ภาพตามชื่องาน")}</button>}
+      {(picture || (auto && chosen)) && (
+        <div className="jd-ways">
+          {picture && <button type="button" className="jd-auto" onClick={() => onChoose(auto ? NO_PICTURE : null)}>{tr("ไม่ใส่ภาพ")}</button>}
+          {auto && chosen && <button type="button" className="jd-auto" onClick={() => onChoose(null)}>{tr("กลับไปใช้ภาพตามชื่องาน")}</button>}
+        </div>
+      )}
     </div>
   );
 }
@@ -45,6 +54,13 @@ export function CoverChoice({ picture, chosen, onChoose }: { /** What the job we
 export const CoverButton = ({ open, onToggle }: { open: boolean; onToggle: () => void }) => (
   <button type="button" className="jd-change" aria-expanded={open} onPointerDown={event => event.stopPropagation()} onClick={onToggle}>{open ? tr("เสร็จแล้ว") : tr("เปลี่ยนภาพ")}</button>
 );
+
+/** Where a job has no picture: the way to put one on, small, never asked for. */
+export const AddCover = ({ open, onToggle }: { open: boolean; onToggle: () => void }) => (
+  <button type="button" className="jd-add" aria-expanded={open} onClick={onToggle}><ImagePlus aria-hidden="true" />{open ? tr("เสร็จแล้ว") : tr("ใส่ภาพ")}</button>
+);
+/** What is said once the picture was changed or taken off (`auto` as in CoverChoice). */
+export const coverWords = (cover: string | null, auto = true) => (cover === NO_PICTURE || (!cover && !auto) ? tr("เอาภาพของงานออกแล้ว") : tr("เปลี่ยนภาพของงานแล้ว"));
 
 /** Across the top of the form: the picture the job is going to wear, one melting into the next. */
 export function FormCover({ picture, children }: { picture: BoardCoverId; children?: React.ReactNode }) {

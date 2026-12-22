@@ -35,7 +35,7 @@ import { useJobWork } from './useJobWork';
 import { useRemoval, type Removal } from './RemoveMenu';
 import { WorkBoard } from './WorkBoard';
 import { useBoardTop } from './useBoardTop';
-import { picturesOf } from './cardPicture';
+import { autoPictures, picturesOf } from './cardPicture';
 import { JobThumb } from './JobPicture';
 import type { BoardLook } from '../../../../shared/boardLook';
 import { WorkViewSwitch, type WorkView } from './WorkViews';
@@ -245,7 +245,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
   const askForBoard = onAskBuddy && onChangeStages && (() => onAskBuddy(tr("ช่วยจัดบอร์ดงานให้หน่อย เราทำงานเกี่ยวกับ ")));
   const [managing, setManaging] = useState(false);
   const top = useBoardTop({ settings, jobs, phone: mobile, onDressBoard, onCrown });
-  const pictures = picturesOf(jobs);
+  const pictures = picturesOf(jobs, autoPictures(settings));
   const fileCounts = useFileCounts();
   // The job's own status beside its delivery day, as the owner's own calendar did ("จะได้เห็นสถานะด้วย").
   const stageOn = (event: CalendarDayEvent) => {
@@ -637,10 +637,11 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
         {timeline
           ? <TimelineView phone pictures={pictures} jobs={jobs} expenses={expenses} settings={settings} onAddJob={onAddJob} span={timelineMonths} onSpan={setTimelineMonths} onOpenJob={id => openPeek(id)} removal={jobRemoval} />
           : phoneView === 'board'
-          ? <>{top.plain}<WorkBoard phone {...top.board} onSave={onMoveJob && saveCell} onExtras={job => work.openExtras(job)} jobs={jobs} stages={stages} names={groupNames} onRenameGroup={onRenameGroup} fileCounts={fileCounts} onOpen={job => openPeek(job.id)} onMove={onMoveJob && moveStage} onAddStage={onAddStage} editing={stageEditing}
+          ? <>{top.plain}<WorkBoard phone pictures={pictures} {...top.board} onSave={onMoveJob && saveCell} onExtras={job => work.openExtras(job)} jobs={jobs} stages={stages} names={groupNames} onRenameGroup={onRenameGroup} fileCounts={fileCounts} onOpen={job => openPeek(job.id)} onMove={onMoveJob && moveStage} onAddStage={onAddStage} editing={stageEditing}
               onManage={onChangeStages && (() => setManaging(true))} onCreate={createJob} onAsk={askForBoard} onSeeSent={() => onSwitchTab('jobs')} order={settings.stageOrder} onOrder={onOrderColumns} removal={jobRemoval} /></>
           : phoneView === 'month' ? monthView : listView}
         <JobPeekSheet
+          autoPictures={autoPictures(settings)}
           job={peekJob} picture={peekJob ? pictures.get(peekJob.id) : undefined}
           editing={jobEditing} parts={partsTools} openPart={peekPart}
           work={onMoveJob && { stages, names: groupNames, onStage: onStageHere, onAddStage: onAddStageHere, onSaveNote: saveNote }}
@@ -672,7 +673,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
         <motion.div key="board" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: 0.18 }}>
           <div className={top.beside}>
           {top.plain}
-          <WorkBoard {...top.board} onSave={onMoveJob && saveCell} onExtras={job => work.openExtras(job)} jobs={jobs} stages={stages} names={groupNames} onRenameGroup={onRenameGroup} fileCounts={fileCounts} onOpen={job => openPeek(job.id)} onMove={onMoveJob && moveStage} onAddStage={onAddStage} editing={stageEditing}
+          <WorkBoard pictures={pictures} {...top.board} onSave={onMoveJob && saveCell} onExtras={job => work.openExtras(job)} jobs={jobs} stages={stages} names={groupNames} onRenameGroup={onRenameGroup} fileCounts={fileCounts} onOpen={job => openPeek(job.id)} onMove={onMoveJob && moveStage} onAddStage={onAddStage} editing={stageEditing}
             onManage={onChangeStages && (() => setManaging(true))} onCreate={createJob} onAsk={askForBoard} onSeeSent={() => onSwitchTab('jobs')} order={settings.stageOrder} onOrder={onOrderColumns} removal={jobRemoval} />
           </div>
         </motion.div>
@@ -889,7 +890,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       {work.dialogs}
       {stageManager}
       {top.dresser}
-      <CalendarJobPeek job={peekJob} picture={peekJob ? pictures.get(peekJob.id) : undefined} stages={stages} names={groupNames} onStage={onMoveJob && onStageHere} onAddStage={onAddStageHere} stageEditing={stageEditing} editing={jobEditing} parts={partsTools} openPart={peekPart} onClose={closeJob} onDelete={job => onDeleteJob(job.id)}
+      <CalendarJobPeek autoPictures={autoPictures(settings)} job={peekJob} picture={peekJob ? pictures.get(peekJob.id) : undefined} stages={stages} names={groupNames} onStage={onMoveJob && onStageHere} onAddStage={onAddStageHere} stageEditing={stageEditing} editing={jobEditing} parts={partsTools} openPart={peekPart} onClose={closeJob} onDelete={job => onDeleteJob(job.id)}
         onOpenInJobs={job => { setPeekJobId(null); onViewJob(job.id); }}
         onEdit={job => { setPeekJobId(null); onEditJob(job.id); }}
         onSaveNote={saveNote} />

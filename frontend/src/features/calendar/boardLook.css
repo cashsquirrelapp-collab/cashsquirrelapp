@@ -281,6 +281,7 @@
 .bd-papers button { display: grid; justify-items: center; gap: 6px; font-size: 12.5px; line-height: 1.5; cursor: pointer; }
 .bd-papers i { width: 100%; height: 84px; border-radius: 13px; background-color: #F7F6F4; box-shadow: inset 0 0 0 1px var(--bc-line); }
 .dark .bd-papers i { background-color: #141519; }
+.bd-papers + .bd-switch { margin-top: 12px; }
 .bd-papers i.is-plain { background-color: var(--bc-card); }
 .bd-papers i.is-dots { background-image: radial-gradient(#B9B3AC 1.2px, transparent 1.5px); background-size: 11px 11px; }
 .bd-papers i.is-grid { background-image: linear-gradient(#CFCAC4 1px, transparent 1px), linear-gradient(90deg, #CFCAC4 1px, transparent 1px); background-size: 13px 13px; }
