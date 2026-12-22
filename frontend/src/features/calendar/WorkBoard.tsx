@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlignLeft, ArrowDown, ArrowUp, Briefcase, CalendarDays, Check, ChevronDown, ChevronRight, CircleDollarSign, CircleDot, ListChecks, PackageCheck, Paperclip, Plus, Search, SlidersHorizontal, Sparkles, User, Wallet, X } from 'lucide-react';
+import { AlignLeft, ArrowDown, ArrowUp, Briefcase, CalendarDays, Check, ChevronDown, ChevronRight, CircleDollarSign, CircleDot, ListChecks, PackageCheck, Palette, Paperclip, Plus, Search, SlidersHorizontal, Sparkles, User, Wallet, X } from 'lucide-react';
 import type { Job } from '../../../../shared/types';
 import { NO_STAGE, PAID_STAGE, STAGES_MAX, STAGE_LABEL_MAX, editStage, isEnd, isGroup, ownStageOf, stageIdOf, stageTone, type GroupNames, type WorkStage } from '../../../../shared/workStages';
 import { partAsJob, partsOf, partsProgress } from '../../../../shared/jobParts';
@@ -18,8 +18,10 @@ import { useSlide } from './useSlide';
 import { AddColumn, ColumnField, ColumnMenu, ColumnSum, columnIcon, columnRemoval, fieldRemoval, isFigure, type ColumnTools } from './JobColumns';
 import { buildBoard, daysToDeliver, endsOf, paymentOf, tableFilters, tableRows, type BoardColumn, type TableSort } from './boardData';
 import { stageRemoval, useRemoval, type Removal } from './RemoveMenu';
+import type { BoardPaper } from '../../../../shared/boardLook';
 import { tr, trc } from '../../i18n/tr';
 import './board.css';
+import './boardLook.css';
 
 // The board and the table of ตารางงาน (owner, 2026-12-18, their Notion "Flow Board": "มี flowboard แบบนี้ ... จะได้เห็นสถานะด้วย"):
 // a column per สถานะงาน with its jobs as cards, dragged from one to the next on computers and moved with the card's own
@@ -118,7 +120,7 @@ function ColumnName({ column, onRename }: { column: BoardColumn; onRename?: (typ
   );
 }
 
-export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, onOpen, onMove, onAddStage, onManage, editing, onRenameGroup, onOrder, onAdd, onCreate, onAsk, onSeeSent, removal, onSave, onExtras, phone = false, pieces = false, cover }: CommonProps & {
+export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, onOpen, onMove, onAddStage, onManage, editing, onRenameGroup, onOrder, onAdd, onCreate, onAsk, onSeeSent, removal, onSave, onExtras, phone = false, pieces = false, cover, paper, onDress }: CommonProps & {
   /** Where the columns stand (settings.stageOrder), and the ids on screen in a new order. */
   order?: readonly string[];
   onOrder?: (ids: string[]) => void;
@@ -130,6 +132,10 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
   phone?: boolean;
   /** The pieces of one job (JobParts.tsx) rather than the jobs: no client, no money, every delivered one shown. */
   pieces?: boolean;
+  /** The paper under the columns (settings.boardLook). */
+  paper?: BoardPaper;
+  /** Opens แต่งบอร์ด; given only while the board has no cover, which has the button itself. */
+  onDress?: () => void;
   /** A card's own picture, across its top. */
   cover?: (id: string) => React.ReactNode;
 }) {
@@ -237,16 +243,18 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
   const start = canAdd && stages.length === 0;
   const startWords = tr("พิมพ์สถานะของคุณเองได้ เช่น รอลูกค้าตรวจ หรือกำลังจัดส่ง จะใส่หรือไม่ก็ได้ เพิ่มแล้วเลือกใช้ได้กับทุกงาน");
   return (
-    <div className={`wb${phone ? ' is-phone' : ''}${pieces ? ' is-pieces' : ''}`} data-testid="work-board">
+    <div className={`wb${phone ? ' is-phone' : ''}${pieces ? ' is-pieces' : ''}${paper && paper !== 'plain' ? ` has-paper is-${paper}` : ''}`} data-testid="work-board">
       {!phone && !pieces && (
         <div className="wb-bar">
           <p>{tr("ยังไม่ส่ง {0} งาน", open)}{onMove && stages.length > 0 && <span> · {movable ? tr("ลากการ์ดเพื่อย้ายสถานะ ลากชื่อช่องเพื่อสลับที่") : tr("ลากการ์ดเพื่อย้ายสถานะ กดการ์ดเพื่อดูบรีฟและไฟล์")}</span>}{removal && open > 0 && !phone && <span className="wb-mouse"> · {tr("คลิกขวาเพื่อลบ")}</span>}</p>
           <div>
+            {onDress && <button type="button" className={`${uiSecondaryButton} h-9 gap-1.5 px-3 text-[13px]`} onClick={onDress}><Palette className="h-4 w-4" aria-hidden="true" />{tr("แต่งบอร์ด")}</button>}
             {onManage && stages.length > 0 && <button type="button" className={`${uiSecondaryButton} h-9 gap-1.5 px-3 text-[13px]`} onClick={onManage}><SlidersHorizontal className="h-4 w-4" aria-hidden="true" />{tr("จัดการสถานะ")}</button>}
             {add && <button type="button" className={`${uiPrimaryButton} h-9 gap-1.5 px-3.5 text-[13px]`} onClick={() => add(columns.find(column => !isEnd(column.id))?.id ?? NO_STAGE)}><Plus className="h-4 w-4" aria-hidden="true" />{tr("เพิ่มงาน")}</button>}
           </div>
         </div>
       )}
+      {phone && onDress && stages.length === 0 && <button type="button" className="wb-dress" onClick={onDress}><Palette aria-hidden="true" />{tr("ใส่ปกและแต่งบอร์ด")}</button>}
       {phone && start && <div className="wb-start"><p>{startWords}</p><AddStage stay onAdd={label => onAddStage?.(label)} />{onAsk && <AskForBoard onAsk={onAsk} />}</div>}
       {phone && stages.length > 0 && (
         <div className="wb-jump">
@@ -255,6 +263,7 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
               <button key={column.id} type="button" aria-pressed={index === near} onClick={() => jump(index)}><i className={`wb-tone is-${stageTone(column)}`} aria-hidden="true" />{stageWords(column)}<span>{column.jobs.length + column.hidden}</span></button>
             ))}
           </div>
+          {onDress && <button type="button" className="wb-manage" onClick={onDress} aria-label={tr("แต่งบอร์ด")}><Palette aria-hidden="true" /></button>}
           {onManage && <button type="button" className="wb-manage" onClick={onManage} aria-label={tr("จัดการสถานะ")}><SlidersHorizontal aria-hidden="true" /></button>}
         </div>
       )}

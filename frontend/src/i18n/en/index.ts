@@ -11,6 +11,7 @@ import { calendar } from './calendar';
 import { common } from './common';
 import { data } from './data';
 import { extra } from './extra';
+import { boardLook } from './boardLook';
 import { briefing } from './briefing';
 import { flex } from './flex';
 import { server } from './server';
@@ -62,6 +63,7 @@ export const EN: Record<string, string> = {
   ...dashboard,
   ...expenses,
   ...goals,
+  ...boardLook,
   ...invoices,
   ...jobs,
   ...landing,

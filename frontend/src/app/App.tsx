@@ -170,6 +170,7 @@ const ConnectSheetsPage = lazy(() => import('../features/labs/ConnectSheetsPage'
 /** The phone layout's height: what is really visible (app/visibleHeight.ts), 100dvh until it is measured. */
 const PHONE_HEIGHT: React.CSSProperties = { height: 'var(--ksm-vh, 100dvh)' };
 import { reorderGroups, tidyStages, workStagesOf, type WorkStage } from '../../../shared/workStages';
+import { boardLookOf, editLook } from '../../../shared/boardLook';
 import { tidyColumns, type JobColumn } from '../../../shared/jobColumns';
 import type { ColumnNotice } from '../features/calendar/JobColumns';
 import { appointmentsOf, tidyAppointments, type Appointment } from '../../../shared/appointments';
@@ -4421,6 +4422,7 @@ export default function App() {
                   onChangeStages={updateWorkStages}
                   onOrderColumns={ids => setSettings(prev => { const next = reorderGroups(workStagesOf(prev), prev.stageOrder, ids); return { ...prev, workStages: next.stages, stageOrder: next.order }; })}
                   onChangeStageNames={stageNames => setSettings(prev => ({ ...prev, stageNames }))}
+                  onDressBoard={change => setSettings(prev => { const look = boardLookOf(prev); return { ...prev, boardLook: editLook(look, change(look)) }; })}
                   onChangeColumns={updateJobColumns}
                   onDropTemplate={id => setSettings(prev => ({ ...prev, workTemplates: (prev.workTemplates ?? []).filter(set => set.id !== id) }))}
                   jobTypes={jobTypes}

@@ -63,6 +63,8 @@ interface VaultApi {
   update: (file: VaultFile, patch: Partial<VaultMeta>) => Promise<void>;
   /** Keeps slips with an expense straight from its form (admins, 2026-10-29); the expense may be seconds old. */
   attachToExpense: (expense: Pick<Expense, 'id' | 'name'>, files: File[], onProgress?: (done: number, total: number) => void) => Promise<{ saved: number; failed: string[]; proRequired: boolean }>;
+  /** Keeps a picture the person put on their board (shared/boardLook.ts), under อื่น ๆ with no job. */
+  keepBoardPicture: (file: File) => Promise<VaultFile>;
   /** Keeps work files with a job straight from its page on ตารางงาน (owner, 2026-12-18). */
   attachToJob: (job: Pick<Job, 'id' | 'name' | 'client'>, files: File[], onProgress?: (done: number, total: number) => void) => Promise<{ saved: number; ids: string[]; failed: string[]; proRequired: boolean }>;
 }
@@ -172,6 +174,12 @@ export function VaultProvider({ financeKey, available, tier, jobs, expenses, onU
   const attachToJob = React.useCallback<VaultApi['attachToJob']>((job, list, onProgress) =>
     keepWith({ kind: 'other', jobId: job.id, jobName: job.name.slice(0, 200), client: job.client?.slice(0, 200) || null }, list, onProgress), [keepWith]);
 
+  const keepBoardPicture = React.useCallback<VaultApi['keepBoardPicture']>(async file => {
+    const stored = await uploadVault(financeKey, file, { kind: 'other' });
+    setFiles(current => [stored, ...current.filter(item => item.id !== stored.id)]);
+    return stored;
+  }, [financeKey]);
+
   // The vault is counted by space (owner, 2026-12-03): Free 100 MB, Plus 1 GB, Pro 5 GB (shared/plans.ts). The server
   // checks it too. `fileLimit` is the plan's space in bytes, `freeLeft` the bytes still free.
   const isPro = tier === 'pro';
@@ -187,7 +195,7 @@ export function VaultProvider({ financeKey, available, tier, jobs, expenses, onU
     // Only worth asking when the workspace can actually keep the file.
     // 1% is e-WHT: there is no certificate to ask for (see isEWhtJob).
     promptAfterPayment: job => { if (available && freeLeft !== 0 && jobWhtAmount(job) > 0 && !isEWhtJob(job) && job.wht50NotNeeded !== true) setPaidPrompt(job); },
-    remove, removeQuietly, reload, removeMany, update, attachToExpense, attachToJob,
+    remove, removeQuietly, reload, removeMany, update, attachToExpense, attachToJob, keepBoardPicture,
   };
   // เลขา's attach card hands over the file sent in the chat (2026-10-31): open the upload window with it and its link.
   const jobsRef = React.useRef(jobs); jobsRef.current = jobs;

@@ -1,0 +1,158 @@
+import { test, expect, type Page } from '@playwright/test';
+import { textOverlapIssues } from './textOverlap';
+
+// แต่งบอร์ด (owner, 2026-12-22): "ให้ผู้ใช้แต่งบอร์ดของตัวเองได้ เช่นใส่ปก ตกแต่งเองได้ คล้ายวิชั่นบอร์ด แต่เป็นบอร์ดเกี่ยวกับงานและการรับเงิน".
+const user = { id: '11111111-1111-4111-8111-111111111111', email: 'test@example.com', role: 'user', created_at: '2026-01-01T00:00:00Z', user_metadata: {} };
+const job = (id: string, name: string, over: object = {}) => ({ id, name, value: 5000, received: 0, pending: 5000, client: 'แบรนด์ บี', type: 'Sponsored Post', status: 'pending', paymentStatus: 'unpaid', creditTerm: 7, note: '', postDate: '2026-12-16', payDate: '2026-12-23', isPosted: false, wht: false, whtRate: 0, vat: false, ...over });
+const JOBS = [job('j1', 'คลิปรีวิวสกินแคร์', { workStage: 'st-cut' }), job('j2', 'ถ่ายภาพสินค้า', { value: 18500, pending: 18500 }), job('j3', 'โลโก้ร้านกาแฟ', { isPosted: true, value: 7000, received: 7000, pending: 0, paymentStatus: 'paid', status: 'done', postDate: '2026-12-01', payDate: '2026-12-02', receivedDate: '2026-12-02' })];
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+const FILE = '22222222-2222-4222-8222-222222222222', PINNED = '33333333-3333-4333-8333-333333333333';
+const FULL = { cover: 'desk', title: 'งานของมิ้นท์ 2570', line: 'รับแต่งานที่อยากทำ ส่งตรงเวลา เงินเข้าครบ', paper: 'dots', pins: [{ id: 'pin-aaaa', file: PINNED, text: 'กล้องตัวใหม่' }, { id: 'pin-bbbb', text: 'งานเสร็จก่อนห้าโมง', tone: 1 }] };
+
+/** The server as it is: settings saved here come back after a reload, and so do the files. */
+async function open(page: Page, width: number, height: number, look?: object, dark = false) {
+  await page.clock.setFixedTime(new Date('2026-12-12T05:00:00Z'));
+  const kept = { settings: { monthlyExpense: 0, monthlyRevenueGoal: 20000, savingsPercentage: 40, profileSetupCompleted: true, userPersona: 'freelance', workStages: [{ id: 'st-cut', label: 'กำลังตัด', tone: 1 }], ...(look ? { boardLook: look } : {}) } as Record<string, any> };
+  const files: any[] = look ? [{ id: PINNED, kind: 'other', fileName: 'รูปบนบอร์ด.jpg', mimeType: 'image/jpeg', sizeBytes: 900, jobId: null, jobName: null, client: null, createdAt: '2026-12-10T00:00:00Z' }] : [];
+  const sent: any[] = [], gone: string[] = [];
+  await page.route('**/api/**', route => route.fulfill({ json: {} }));
+  await page.route('**/api/groups?*', route => route.fulfill({ json: { systemRole: 'user', groups: [], invitations: [], total: 0, page: 0 } }));
+  await page.route('**/api/profile', route => route.fulfill({ json: { userId: user.id, publicId: 'SQ-1111111111', displayName: 'Test user' } }));
+  await page.route('**/api/popup-banners', route => route.fulfill({ json: { banners: [] } }));
+  await page.route('**/api/auth', route => route.fulfill({ json: { session: { user } } }));
+  await page.route('**/api/vault', route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { files } });
+    const body = route.request().postDataJSON();
+    if (body.action === 'delete') { gone.push(body.id); files.splice(files.findIndex(file => file.id === body.id), 1); }
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.route('**/api/vault-upload', route => {
+    const meta = JSON.parse(decodeURIComponent(route.request().headers()['x-vault-meta']));
+    sent.push({ ...meta, type: route.request().postDataBuffer()?.subarray(0, 3).toString('hex') });
+    const file = { id: FILE, mimeType: 'image/jpeg', sizeBytes: 900, jobId: null, jobName: null, client: null, createdAt: '2026-12-12T05:00:00Z', ...meta };
+    files.unshift(file);
+    return route.fulfill({ json: { file } });
+  });
+  await page.route('**/api/vault-file*', route => route.fulfill({ contentType: 'image/png', body: PNG }));
+  await page.route('**/api/data*', route => {
+    if (route.request().method() === 'POST') {
+      for (const change of route.request().postDataJSON().changes) if (change.id === 'settings') kept.settings = change.data;
+      return route.fulfill({ json: { ok: true } });
+    }
+    return route.fulfill({ json: { snapshot: { jobs: JOBS, expenses: [], goals: [], invoices: [], settings: kept.settings, statuses: [{ id: 'done', label: 'จ่ายเงินครบแล้ว', behavior: 'done' }, { id: 'pending', label: 'ยังไม่จ่าย', behavior: 'pending' }], job_types: ['Sponsored Post'],
+      notif_settings: { enabled: true, alertEmail: user.email, serviceType: 'mailto', pendingQueue: [], lineUserId: 'U1' }, avatar_data_url: null, issuer_profile: null },
+      versions: { cashflow_jobs: Object.fromEntries(JOBS.map(item => [item.id, 1])), cashflow_expenses: {}, cashflow_goals: {}, cashflow_invoices: {}, cashflow_documents: { settings: 1, statuses: 1, job_types: 1, notif_settings: 1 } },
+      subscription: { status: 'active', current_period_end: '2027-01-01T00:00:00Z' } } });
+  });
+  await page.addInitScript(isDark => { if (isDark) localStorage.setItem('cashflow_theme_pref', JSON.stringify({ mode: 'dark', darkFrom: '18:00', lightFrom: '06:00', asked: true })); }, dark);
+  await page.setViewportSize({ width, height });
+  await page.goto('/calendar?view=board');
+  await page.getByTestId('work-board').waitFor();
+  return { kept, sent, gone };
+}
+const noSideScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+const panel = (page: Page) => page.getByRole('dialog', { name: 'แต่งบอร์ด' });
+const cover = (page: Page) => page.getByTestId('board-cover').first();
+
+test('computer: nothing over the board until it is chosen; a cover, a name, a note and a paper are kept at once and after a reload', async ({ page }) => {
+  const { kept } = await open(page, 1440, 900);
+  await expect(cover(page)).toHaveCount(0);
+  await page.getByRole('button', { name: 'แต่งบอร์ด' }).click();
+  await panel(page).getByRole('button', { name: 'ปก ยอดเขา' }).click();
+  await expect(cover(page)).toBeVisible();
+  // The board moves over, so the cover is seen whole beside the panel.
+  await expect.poll(async () => { const at = (await cover(page).boundingBox())!, side = (await panel(page).boundingBox())!; return at.x + at.width <= side.x; }).toBe(true);
+  await panel(page).getByLabel('ชื่อบอร์ด').fill('งานของฉัน 2570');
+  await panel(page).getByRole('button', { name: 'แปะข้อความ' }).click();
+  await panel(page).getByLabel('ข้อความที่จะแปะ').fill('เก็บเงินซื้อกล้อง');
+  await panel(page).getByRole('button', { name: 'แปะ', exact: true }).click();
+  await panel(page).getByRole('button', { name: 'ตาราง', exact: true }).click();
+  await expect(cover(page).getByRole('heading', { name: 'งานของฉัน 2570' })).toBeVisible();
+  await expect(cover(page).getByRole('list', { name: 'ที่แปะไว้บนบอร์ด' })).toContainText('เก็บเงินซื้อกล้อง');
+  await expect(cover(page)).toContainText('฿7,000'); // in this month
+  await expect(cover(page)).toContainText('฿23,500'); // still to come
+  await expect(page.getByTestId('work-board')).toHaveClass(/is-grid/);
+  await expect.poll(() => kept.settings.boardLook).toMatchObject({ cover: 'hills', title: 'งานของฉัน 2570', paper: 'grid', pins: [{ text: 'เก็บเงินซื้อกล้อง' }] });
+  await panel(page).getByRole('button', { name: 'ปิด' }).click();
+  await expect(panel(page)).toHaveCount(0);
+  await page.reload();
+  await expect(cover(page).getByRole('heading', { name: 'งานของฉัน 2570' })).toBeVisible();
+  // The work is as it was.
+  await expect(page.locator('.wb-col[data-stage="st-cut"]').getByTestId('board-card')).toContainText('คลิปรีวิวสกินแคร์');
+  expect(await textOverlapIssues(page)).toEqual([]);
+  await noSideScroll(page);
+});
+
+test('computer: a picture of their own goes up small as a private file, becomes the cover, and leaves คลังเอกสาร when taken off', async ({ page }) => {
+  const { kept, sent, gone } = await open(page, 1440, 900);
+  await page.getByRole('button', { name: 'แต่งบอร์ด' }).click();
+  await panel(page).getByTestId('board-cover-file').setInputFiles({ name: 'IMG_1234.png', mimeType: 'image/png', buffer: PNG });
+  await expect.poll(() => kept.settings.boardLook).toMatchObject({ picture: FILE });
+  expect(sent).toEqual([{ kind: 'other', fileName: 'ปกบอร์ด.jpg', type: 'ffd8ff' }]);
+  await expect(cover(page).locator('.bc-art img')).toHaveAttribute('src', new RegExp(FILE));
+  // A drawn cover over it keeps the picture to go back to; pressed again, it goes.
+  await panel(page).getByRole('button', { name: 'ปก ลูกโอ๊ก' }).click();
+  await expect(cover(page).locator('.bc-art svg')).toBeVisible();
+  await panel(page).getByRole('button', { name: 'ปก ลูกโอ๊ก' }).click();
+  await expect(cover(page).locator('.bc-art img')).toBeVisible();
+  await panel(page).getByRole('button', { name: 'เอารูปออก' }).click();
+  await expect.poll(() => gone).toEqual([FILE]);
+  await expect.poll(() => kept.settings.boardLook).toBeUndefined();
+  await expect(cover(page)).toHaveCount(0);
+});
+
+test('ล้างที่แต่งไว้ asks once, then the board is plain again with every job on it', async ({ page }) => {
+  const { kept, gone } = await open(page, 1440, 900, FULL);
+  await cover(page).getByRole('button', { name: 'แต่งบอร์ด' }).click();
+  await panel(page).getByRole('button', { name: 'ล้างที่แต่งไว้' }).click();
+  await panel(page).getByRole('button', { name: 'ยกเลิก' }).click();
+  await expect(cover(page)).toBeVisible();
+  await panel(page).getByRole('button', { name: 'ล้างที่แต่งไว้' }).click();
+  await panel(page).getByRole('button', { name: 'เอาออกทั้งหมด' }).click();
+  await expect(cover(page)).toHaveCount(0);
+  await expect.poll(() => kept.settings.boardLook).toBeUndefined();
+  await expect.poll(() => gone).toEqual([PINNED]);
+  await expect(page.getByTestId('board-card')).toHaveCount(3);
+});
+
+test('the money can be left out; a pinned picture opens large', async ({ page }) => {
+  const { kept } = await open(page, 1440, 900, FULL);
+  await expect(cover(page)).toContainText('฿23,500');
+  await cover(page).getByRole('button', { name: 'ดูรูป กล้องตัวใหม่' }).click();
+  await expect(page.getByRole('dialog', { name: 'กล้องตัวใหม่' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await cover(page).getByRole('button', { name: 'แต่งบอร์ด' }).click();
+  await panel(page).getByRole('switch', { name: 'แสดงยอดเงินบนปก' }).click();
+  await expect(cover(page)).not.toContainText('฿');
+  await expect.poll(() => kept.settings.boardLook?.hideMoney).toBe(true);
+});
+
+for (const [width, height, dark] of [[390, 844, false], [390, 844, true], [320, 568, false], [820, 1180, false], [1180, 820, true]] as const) {
+  test(`${width}px${dark ? ' dark' : ''}: a dressed board and its panel, no words over each other, nothing off the side`, async ({ page }) => {
+    await open(page, width, height, FULL, dark);
+    await expect(cover(page).getByRole('heading', { name: 'งานของมิ้นท์ 2570' })).toBeVisible();
+    await expect.poll(() => textOverlapIssues(page)).toEqual([]);
+    await noSideScroll(page);
+    const dress = cover(page).getByRole('button', { name: 'แต่งบอร์ด' });
+    if (width < 744) { const box = (await dress.boundingBox())!; expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44); }
+    await dress.click();
+    await expect(panel(page).getByRole('button', { name: 'ปก โต๊ะทำงาน' })).toHaveAttribute('aria-pressed', 'true');
+    // Phones cover the page with the panel, so the cover is shown at its top.
+    if (width < 744) await expect(panel(page).getByTestId('board-cover')).toBeVisible();
+    await page.waitForTimeout(400);
+    await expect.poll(() => textOverlapIssues(page)).toEqual([]);
+    await panel(page).getByLabel('ชื่อบอร์ด').scrollIntoViewIfNeeded();
+    await expect(panel(page).getByLabel('ชื่อบอร์ด')).toHaveValue('งานของมิ้นท์ 2570');
+    await noSideScroll(page);
+  });
+}
+
+test('phone: the palette beside the statuses opens it while the board is plain', async ({ page }) => {
+  const { kept } = await open(page, 390, 844);
+  await expect(cover(page)).toHaveCount(0);
+  await page.getByRole('button', { name: 'แต่งบอร์ด' }).click();
+  await panel(page).getByRole('button', { name: 'ปก เงินเข้า' }).click();
+  await panel(page).getByRole('button', { name: 'ปิด' }).click();
+  await expect(cover(page)).toBeVisible();
+  await expect.poll(() => kept.settings.boardLook).toEqual({ cover: 'coins' });
+});

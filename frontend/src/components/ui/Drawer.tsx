@@ -9,8 +9,10 @@ import { tr } from '../../i18n/tr';
  * `viewKey` swaps its content in place (with `onBack` for a back arrow) rather than opening a
  * second panel on top.
  */
-export function Drawer({ open, title, onClose, onBack, children, footer, width = 520, z = 200, viewKey }: {
+export function Drawer({ open, title, onClose, onBack, children, footer, width = 520, z = 200, viewKey, clear = false }: {
   open: boolean; title: string; onClose: () => void; onBack?: () => void; children: React.ReactNode; footer?: React.ReactNode; width?: number; z?: number; viewKey?: string;
+  /** The page beside it changes as things are chosen here, so it is not dimmed. */
+  clear?: boolean;
 }) {
   React.useEffect(() => {
     if (!open) return;
@@ -22,7 +24,7 @@ export function Drawer({ open, title, onClose, onBack, children, footer, width =
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0" style={{ zIndex: z }}>
-          <motion.div className="absolute inset-0 bg-[rgba(20,18,16,0.38)]" onClick={onClose}
+          <motion.div className={`absolute inset-0 ${clear ? '' : 'bg-[rgba(20,18,16,0.38)]'}`} onClick={onClose}
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} />
           <motion.div role="dialog" aria-modal="true" aria-label={title}
             initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}

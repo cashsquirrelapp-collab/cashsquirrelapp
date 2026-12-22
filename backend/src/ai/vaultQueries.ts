@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { VAULT_DELETE_MAX, VAULT_KINDS, VAULT_MAX_FILES, type VaultFile } from '../../../shared/vault.js';
 import { paidYearOf, receivedPaymentDateOf, wht50StatusOf, wht50WaitingDays } from '../../../shared/vaultStatus.js';
 import { jobWhtAmount } from '../../../shared/wht.js';
+import { boardLookOf, lookFiles } from '../../../shared/boardLook.js';
 import type { UserRow } from '../services/lineAssistant.js';
 import type { AssistantCard, ToolOutcome, ToolSpec } from './types.js';
 
@@ -128,10 +129,12 @@ async function deleteCard(args: Record<string, unknown>, user: UserRow, load: Va
   const records = new Map<string, string>();
   for (const job of user.jobs || []) records.set(job.id, text(job.name, 120));
   for (const expense of (user.expenses || []) as { id?: string; name?: string }[]) if (expense.id) records.set(expense.id, text(expense.name, 120));
+  // Pictures the person put on their board (แต่งบอร์ด) belong to it, not to a record: "ลบไฟล์ที่ไม่ได้ผูก" leaves them.
+  const onBoard = new Set(lookFiles(boardLookOf(user.settings as Parameters<typeof boardLookOf>[0])));
   const wanted = new Set(ids);
   const picked = files.filter(file => (kind === 'all' || file.kind === kind)
     && (ids.length ? wanted.has(file.id) : true)
-    && (!unlinked || !file.jobId || !records.has(file.jobId)))
+    && (!unlinked || (!onBoard.has(file.id) && (!file.jobId || !records.has(file.jobId)))))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const unknown = ids.filter(id => !files.some(file => file.id === id));
   if (!picked.length) return { result: { ok: true, card_shown: 'none', matched: 0, ...(unknown.length ? { unknown_file_ids: unknown.length } : {}), note: 'No file matches, so no card is shown. Say so plainly; nothing was deleted.' } };

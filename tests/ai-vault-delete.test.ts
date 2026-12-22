@@ -34,6 +34,13 @@ test('unlinked picks files with no record or whose record is gone, and the card 
   assert.equal((slips.card as any).files.length, 1);
 });
 
+test('a picture on the board (แต่งบอร์ด) is not an unlinked file; it goes only when named', async () => {
+  const dressed = { ...(user as object), settings: { boardLook: { picture: '33333333-3333-4333-8333-333333333333' } } } as unknown as UserRow;
+  const rows = async (args: Record<string, unknown>) => ((await executeVaultTool(VAULT_DELETE_TOOL.name, args, dressed, async () => files)).card as any).files.map((row: any) => row.id);
+  assert.deepEqual(await rows({ unlinked: true }), ['22222222-2222-4222-8222-222222222222']);
+  assert.deepEqual(await rows({ file_ids: ['33333333-3333-4333-8333-333333333333'] }), ['33333333-3333-4333-8333-333333333333']);
+});
+
 test('file_ids keep only the account\'s own files; a made-up id is never put on the card', async () => {
   const outcome = await run({ file_ids: ['11111111-1111-4111-8111-111111111111', 'made-up'] });
   assert.deepEqual((outcome.card as any).files.map((row: any) => row.recordName), ['ค่าไฟ']);

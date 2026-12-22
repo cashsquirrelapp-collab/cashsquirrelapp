@@ -1,3 +1,4 @@
+import type { BoardLook } from './boardLook.js';
 import type { DocumentColorKey } from './documentColors.js';
 import type { QuoteApproval, QuoteLinkRecord } from './quoteApproval.js';
 import type { OnboardingRecord } from './onboarding.js';
@@ -211,6 +212,8 @@ export interface AppSettings {
   stageNames?: { none?: string; sent?: string; paid?: string };
   /** The board's columns from left to right, its own groups among them (workStages.ts groupOrder); absent, the usual order. */
   stageOrder?: string[];
+  /** The board's cover, name, paper and what is pinned to it (shared/boardLook.ts); none until the person dresses it. */
+  boardLook?: BoardLook;
   /** Names the person gave their bank accounts, by "BANK:1234" (shared/slipAccounts.ts accountKey). */
   accountNames?: Record<string, string>;
   monthlyExpense: number; // kept in sync as the sum of fixedExpenseItems whenever that list is edited

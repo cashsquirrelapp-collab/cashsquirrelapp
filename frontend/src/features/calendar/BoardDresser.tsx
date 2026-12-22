@@ -1,0 +1,165 @@
+import React from 'react';
+import { Check, ImagePlus, Loader2, StickyNote, Trash2, X } from 'lucide-react';
+import type { Job } from '../../../../shared/types';
+import { BOARD_COVERS, BOARD_LINE_MAX, BOARD_NOTE_MAX, BOARD_NOTE_TONES, BOARD_PAPERS, BOARD_PINS_MAX, BOARD_TITLE_MAX, hasCover, lookFiles, newPinId, ownCover, type BoardCoverId, type BoardLook, type BoardPaper, type BoardPin } from '../../../../shared/boardLook';
+import { vaultFileUrl } from '../../services/vault';
+import { useVaultMaybe } from '../vault/VaultProvider';
+import { Drawer } from '../../components/ui/Drawer';
+import { BoardArt } from './BoardArt';
+import { BoardCover } from './BoardCover';
+import { PICTURE_ACCEPT, boardPicture } from './boardPicture';
+import { T, tr } from '../../i18n/tr';
+import './boardLook.css';
+
+// แต่งบอร์ด (owner, 2026-12-22): the cover, the name, the paper and what is pinned, each kept the moment it is chosen, as everywhere else on
+// ตารางงาน. On computers the board beside it changes at once and is not dimmed; on phones the cover is shown at the top of the sheet.
+
+const COVER_NAMES: Record<BoardCoverId, string> = { sunrise: T("เช้าวันใหม่"), calendar: T("ปฏิทิน"), coins: T("เงินเข้า"), receipts: T("บิล"), hills: T("ยอดเขา"), path: T("เส้นทาง"), desk: T("โต๊ะทำงาน"), acorns: T("ลูกโอ๊ก") };
+const PAPER_NAMES: Record<BoardPaper, string> = { plain: T("เรียบ"), dots: T("จุด"), grid: T("ตาราง"), lines: T("เส้น") };
+
+/** A field that keeps what is typed a moment after the last letter, and at once when it is left. */
+function Words({ label, value, max, placeholder, onKeep }: { label: string; value: string; max: number; placeholder: string; onKeep: (value: string) => void }) {
+  const [typed, setTyped] = React.useState(value);
+  const kept = React.useRef(value), keep = React.useRef(onKeep);
+  keep.current = onKeep;
+  // Changed elsewhere (another device, ลบปก): shown, unless this field is what changed it.
+  React.useEffect(() => { if (value !== kept.current) { kept.current = value; setTyped(value); } }, [value]);
+  const save = React.useCallback((next: string) => { const tidy = next.replace(/\s+/g, ' ').trim(); if (tidy !== kept.current) { kept.current = tidy; keep.current(tidy); } }, []);
+  React.useEffect(() => { const wait = window.setTimeout(() => save(typed), 350); return () => window.clearTimeout(wait); }, [typed, save]);
+  const last = React.useRef(typed); last.current = typed;
+  React.useEffect(() => () => save(last.current), [save]);
+  return <label className="bd-words"><span>{label}</span><input value={typed} maxLength={max} placeholder={placeholder} autoComplete="off" enterKeyHint="done" onChange={event => setTyped(event.target.value)} onBlur={() => save(typed)}
+    onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.currentTarget.blur(); }} /></label>;
+}
+
+export function BoardDresser({ open, look, jobs, phone = false, onChange, onClose }: {
+  open: boolean; look: BoardLook; jobs: readonly Job[]; phone?: boolean;
+  /** Worked out on the latest look, so two quick changes never lose one. */
+  onChange: (change: (look: BoardLook) => Partial<BoardLook>) => void;
+  onClose: () => void;
+}) {
+  const vault = useVaultMaybe();
+  const canUpload = Boolean(vault?.available && vault.ready);
+  const [busy, setBusy] = React.useState<'cover' | 'pin' | null>(null);
+  const [problem, setProblem] = React.useState('');
+  const [note, setNote] = React.useState<{ text: string; tone: number } | null>(null);
+  const [clearing, setClearing] = React.useState(false);
+  const coverInput = React.useRef<HTMLInputElement>(null), pinInput = React.useRef<HTMLInputElement>(null);
+  React.useEffect(() => { if (open) { setProblem(''); setNote(null); setClearing(false); } }, [open]);
+  const own = ownCover(look), pins = look.pins ?? [], full = pins.length >= BOARD_PINS_MAX;
+
+  /** A picture taken off the board is the board's own file: it leaves คลังเอกสาร too, unless it is used twice. */
+  const drop = (id: string | undefined, left: readonly (string | undefined)[]) => {
+    const file = id && !left.includes(id) ? vault?.files.find(item => item.id === id) : undefined;
+    if (file) void vault?.removeQuietly(file).catch(() => { /* stays in คลังเอกสาร */ });
+  };
+  const take = async (picked: File | undefined, use: 'cover' | 'pin') => {
+    if (!picked || !vault) return;
+    setBusy(use); setProblem('');
+    try {
+      const file = await vault.keepBoardPicture(await boardPicture(picked, use));
+      if (use === 'cover') { const before = look.picture; onChange(() => ({ picture: file.id, focus: 50, cover: undefined })); drop(before, pins.map(pin => pin.file)); }
+      else onChange(now => ({ pins: [...(now.pins ?? []), { id: newPinId(), file: file.id }] }));
+    } catch (error) { setProblem((error as Error).message); }
+    finally { setBusy(null); }
+  };
+  const clearPicture = () => { const before = look.picture; onChange(() => ({ picture: undefined, focus: undefined })); drop(before, pins.map(pin => pin.file)); };
+  const pinWords = (id: string, text: string) => onChange(now => ({ pins: (now.pins ?? []).flatMap((pin): BoardPin[] => (pin.id !== id ? [pin] : pin.file || text ? [{ ...pin, text: text || undefined }] : [pin])) }));
+  const unpin = (pin: BoardPin) => { const left = pins.filter(item => item.id !== pin.id); onChange(now => ({ pins: (now.pins ?? []).filter(item => item.id !== pin.id) })); drop(pin.file, [look.picture, ...left.map(item => item.file)]); };
+  const keepNote = () => { const text = note?.text.replace(/\s+/g, ' ').trim(); if (note && text) onChange(now => ({ pins: [...(now.pins ?? []), { id: newPinId(), text, tone: note.tone }] })); setNote(null); };
+  /** Back to the board as it was before any of this, its own pictures taken out of คลังเอกสาร. */
+  const clearAll = () => {
+    const files = new Set(lookFiles(look));
+    onChange(() => ({ cover: undefined, picture: undefined, focus: undefined, title: undefined, line: undefined, hideMoney: undefined, paper: undefined, pins: undefined }));
+    files.forEach(id => drop(id, []));
+    setClearing(false);
+  };
+  const pictureOf = (event: React.ChangeEvent<HTMLInputElement>, use: 'cover' | 'pin') => { const file = event.target.files?.[0]; event.target.value = ''; void take(file, use); };
+
+  return (
+    <Drawer open={open} title={tr("แต่งบอร์ด")} onClose={onClose} width={phone ? undefined : 392} clear={!phone}>
+      <div className={`bd${phone ? ' is-phone' : ''}`}>
+        {phone && hasCover(look) && <div className="bd-preview"><BoardCover phone look={look} jobs={jobs} /></div>}
+        {problem && <p className="bd-problem" role="alert">{problem}</p>}
+
+        <section>
+          <h3>{tr("ปก")}</h3>
+          <div className="bd-covers">
+            {BOARD_COVERS.map(cover => {
+              const chosen = look.cover === cover;
+              return <button key={cover} type="button" aria-pressed={chosen} aria-label={tr("ปก {0}", tr(COVER_NAMES[cover]))} onClick={() => onChange(now => ({ cover: now.cover === cover ? undefined : cover }))}><BoardArt cover={cover} />{chosen && <i aria-hidden="true"><Check /></i>}</button>;
+            })}
+            {look.picture && <button type="button" aria-pressed={Boolean(own)} aria-label={tr("ปกรูปของฉัน")} onClick={() => onChange(() => ({ cover: undefined }))}><img src={vaultFileUrl(look.picture)} alt="" />{own && <i aria-hidden="true"><Check /></i>}</button>}
+          </div>
+          {canUpload && (
+            <button type="button" className="bd-add" disabled={busy !== null} onClick={() => coverInput.current?.click()}>
+              {busy === 'cover' ? <Loader2 className="animate-spin" aria-hidden="true" /> : <ImagePlus aria-hidden="true" />}{busy === 'cover' ? tr("กำลังใส่รูป") : look.picture ? tr("เปลี่ยนรูปปก") : tr("ใช้รูปของฉัน")}
+            </button>
+          )}
+          {own && (
+            <div className="bd-own">
+              <label><span>{tr("เลื่อนรูปขึ้นลง")}</span><input type="range" min={0} max={100} value={look.focus ?? 50} onChange={event => { const focus = Number(event.target.value); onChange(() => ({ focus })); }} /></label>
+              <button type="button" onClick={clearPicture}><Trash2 aria-hidden="true" />{tr("เอารูปออก")}</button>
+            </div>
+          )}
+        </section>
+
+        <section>
+          <h3>{tr("ข้อความบนปก")}</h3>
+          <Words label={tr("ชื่อบอร์ด")} value={look.title ?? ''} max={BOARD_TITLE_MAX} placeholder={tr("เช่น งานของฉัน 2570")} onKeep={title => onChange(() => ({ title: title || undefined }))} />
+          <Words label={tr("ข้อความใต้ชื่อ")} value={look.line ?? ''} max={BOARD_LINE_MAX} placeholder={tr("เช่น ปีนี้เลือกรับแต่งานที่อยากทำ")} onKeep={line => onChange(() => ({ line: line || undefined }))} />
+          <label className="bd-switch"><span>{tr("แสดงยอดเงินบนปก")}</span><input type="checkbox" role="switch" checked={!look.hideMoney} onChange={event => { const hide = !event.target.checked; onChange(() => ({ hideMoney: hide || undefined })); }} /></label>
+        </section>
+
+        <section>
+          <h3>{tr("แปะบนบอร์ด")}<small>{pins.length}/{BOARD_PINS_MAX}</small></h3>
+          <p className="bd-hint">{tr("รูปของที่อยากได้ ที่ที่อยากไป หรือคำที่อยากเห็นทุกวันตอนทำงาน")}</p>
+          {pins.length > 0 && (
+            <ul className="bd-pins">
+              {pins.map(pin => (
+                <li key={pin.id}>
+                  {pin.file ? <img src={vaultFileUrl(pin.file)} alt="" /> : <span className={`bd-paper is-n${pin.tone ?? 0}`} aria-hidden="true" />}
+                  <Words label={pin.file ? tr("คำใต้รูป") : tr("ข้อความ")} value={pin.text ?? ''} max={BOARD_NOTE_MAX} placeholder={pin.file ? tr("ใส่คำใต้รูปได้") : tr("พิมพ์ข้อความ")} onKeep={text => pinWords(pin.id, text)} />
+                  <button type="button" onClick={() => unpin(pin)} aria-label={pin.text ? tr("เอา {0} ออก", pin.text) : tr("เอารูปนี้ออก")}><X aria-hidden="true" /></button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {note ? (
+            <form className="bd-note" onSubmit={event => { event.preventDefault(); keepNote(); }}>
+              <input autoFocus className={`is-n${note.tone}`} value={note.text} maxLength={BOARD_NOTE_MAX} placeholder={tr("เช่น เก็บเงินซื้อกล้องใหม่")} aria-label={tr("ข้อความที่จะแปะ")} onChange={event => { const text = event.target.value; setNote(now => now && { ...now, text }); }} />
+              <div>
+                <span role="group" aria-label={tr("สีกระดาษ")}>{Array.from({ length: BOARD_NOTE_TONES }, (_, tone) => <button key={tone} type="button" className={`bd-paper is-n${tone}`} aria-pressed={note.tone === tone} aria-label={tr("กระดาษสีที่ {0}", tone + 1)} onClick={() => setNote(now => now && { ...now, tone })} />)}</span>
+                <button type="button" className="bd-quiet" onClick={() => setNote(null)}>{tr("ยกเลิก")}</button>
+                <button type="submit" className="bd-strong" disabled={!note.text.trim()}>{tr("แปะ")}</button>
+              </div>
+            </form>
+          ) : !full && (
+            <div className="bd-adds">
+              {canUpload && <button type="button" className="bd-add" disabled={busy !== null} onClick={() => pinInput.current?.click()}>{busy === 'pin' ? <Loader2 className="animate-spin" aria-hidden="true" /> : <ImagePlus aria-hidden="true" />}{busy === 'pin' ? tr("กำลังใส่รูป") : tr("แปะรูป")}</button>}
+              <button type="button" className="bd-add" onClick={() => setNote({ text: '', tone: pins.length % BOARD_NOTE_TONES })}><StickyNote aria-hidden="true" />{tr("แปะข้อความ")}</button>
+            </div>
+          )}
+        </section>
+
+        <section>
+          <h3>{tr("พื้นบอร์ด")}</h3>
+          <div className="bd-papers">
+            {BOARD_PAPERS.map(paper => <button key={paper} type="button" aria-pressed={(look.paper ?? 'plain') === paper} onClick={() => onChange(() => ({ paper }))}><i className={`is-${paper}`} aria-hidden="true" />{tr(PAPER_NAMES[paper])}</button>)}
+          </div>
+        </section>
+
+        {(hasCover(look) || look.paper) && (clearing ? (
+          <div className="bd-clear" role="group" aria-label={tr("ล้างที่แต่งไว้")}>
+            <p>{tr("เอาปก ข้อความ และของที่แปะออกทั้งหมด งานบนบอร์ดยังอยู่ครบ")}</p>
+            <div><button type="button" className="bd-quiet" onClick={() => setClearing(false)}>{tr("ยกเลิก")}</button><button type="button" className="bd-strong" onClick={clearAll}>{tr("เอาออกทั้งหมด")}</button></div>
+          </div>
+        ) : <button type="button" className="bd-reset" onClick={() => setClearing(true)}><Trash2 aria-hidden="true" />{tr("ล้างที่แต่งไว้")}</button>)}
+
+        {canUpload && <p className="bd-hint">{tr("รูปของคุณเก็บเป็นไฟล์ส่วนตัวในคลังเอกสาร เห็นได้เฉพาะผู้ที่เปิดบอร์ดนี้ได้")}</p>}
+        <input ref={coverInput} type="file" accept={PICTURE_ACCEPT} hidden onChange={event => pictureOf(event, 'cover')} data-testid="board-cover-file" />
+        <input ref={pinInput} type="file" accept={PICTURE_ACCEPT} hidden onChange={event => pictureOf(event, 'pin')} data-testid="board-pin-file" />
+      </div>
+    </Drawer>
+  );
+}

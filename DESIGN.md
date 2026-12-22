@@ -628,9 +628,21 @@ Earlier rounds, for the parts that remain:
   `TONE_ORDER` so neighbours differ, the soft ones first; the person can change it. The saved number never changes meaning. ยังไม่มีสถานะ
   has no fill, ส่งงานแล้ว is green with a tick, รับเงินแล้ว deep green with two, and every colour has its name for screen readers: the words carry the meaning, never the colour alone. Nothing else in the app uses them.
 - Board: one column per status on a pale wash of its colour, its tag, count, ··· and + at the head; white cards on it in
-  light, the same colour deeper in dark. It scrolls sideways inside its own frame, never the page. A card shows the job,
+  light, the same colour deeper in dark. Cards have no line round them: a hairline and a small neutral shadow, radius 14, the
+  name 15px and the price 18px (owner, 2026-12-22: "ทำให้สวยกว่านี้ได้อีก อยากให้ดูอินเตอร์มากขึ้น"); columns 260px, radius 18, four beside each
+  other at 1440. It scrolls sideways inside its own frame, never the page. A card shows the job,
   client, price, planned delivery (red with "เลย N วัน" past it), small brief/file marks, and its status and payment to press.
   Computers drag a card as well. Every move says where to, with เลิกทำ.
+- แต่งบอร์ด (owner, 2026-12-22: "ให้ผู้ใช้แต่งบอร์ดของตัวเองได้ เช่นใส่ปก ตกแต่งเองได้ คล้ายวิชั่นบอร์ด แต่เป็นบอร์ดเกี่ยวกับงานและการรับเงิน"): a cover, the
+  board's name, a line of their own, pictures and notes pinned to it (8 at most) and the paper under the columns (`settings.boardLook`,
+  shared/boardLook.ts). Nothing stands over the board until they choose it. The app's own covers are eight flat drawings of a working life
+  in solid colours (`BoardArt.tsx`), never with เลขากระรอก redrawn on them; what each shows stands on the right, the label on the left.
+  The label is solid white (dark in dark), so its words are read on any picture, and holds the money that came in this month, the money to
+  come and the work not delivered; the money can be left out. Pins lean one or two degrees; nothing else in the app leans.
+- Computers: แต่งบอร์ด opens a 392px panel with the page not dimmed and the board moved over beside it (from 1200px). Phones: the panel is
+  the whole screen with the cover at its top; on the board the pins lie on the cover, a row to swipe, so the work is still near. Every choice is
+  kept at once; the chosen cover pressed again comes off; ล้างที่แต่งไว้ asks once. A picture of their own is made small on the device and kept as
+  a private file in คลังเอกสาร, counted in the plan's space, and leaves it when taken off the board.
 - Columns stand wherever they are dragged (owner, 2026-12-19: "โยกช่องสี่เหลี่ยมมาไว้ด้านหน้าด้านหลังสามารถโยกได้หมดเลย"), ยังไม่มีสถานะ,
   ส่งงานแล้ว and รับเงินแล้ว too: carried by the heading on computers (the others slide aside, 180ms), with เลื่อนไปทางซ้าย / ขวา in ···, and with
   the arrows in จัดการสถานะ on phones. The order is the account's (`stageOrder`).
