@@ -51,7 +51,7 @@ test('the cover\'s figures: money in this month, money to come, work not deliver
   assert.deepEqual(figures, { received: 5000, owed: 12000, open: 1 });
 });
 
-test('every photograph is there in its three sizes, and no cover has another\'s id', () => {
-  for (const id of BOARD_PHOTOS) for (const size of ['', '-1100', '-440']) assert.ok(existsSync(`frontend/public/board-covers/${id}${size}.webp`), `${id}${size}`);
+test('every photograph is there in its three sizes and its phone cut, and no cover has another\'s id', () => {
+  for (const id of BOARD_PHOTOS) for (const size of ['', '-1100', '-440', '-tall']) assert.ok(existsSync(`frontend/public/board-covers/${id}${size}.webp`), `${id}${size}`);
   assert.equal(new Set(BOARD_COVERS).size, BOARD_PHOTOS.length + BOARD_DRAWN.length);
 });

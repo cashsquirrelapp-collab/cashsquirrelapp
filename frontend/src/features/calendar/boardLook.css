@@ -81,6 +81,54 @@
 .bc.is-phone .bc-pins button span { padding-inline: 0; font-size: 12px; -webkit-line-clamp: 1; }
 .bc.is-phone .bc-pins :is(button, li > p) { box-shadow: 0 3px 10px rgba(20, 18, 16, 0.16); }
 
+/* The cover as the top of the page (owner, 2026-12-22, with a TikTok profile: "ทำให้มันขึ้นไฮไลท์สวยๆเลยแบบ tiktok"): the picture runs to
+   the edges, behind whatever stands at the top, and fades into the page's own ground, where the name and the figures stand
+   without a card. --edge-* is how far the page is set in (BoardCover.tsx). */
+.bc.is-top { --fade: linear-gradient(180deg, #000 0, #000 38%, rgba(0, 0, 0, 0.86) 50%, rgba(0, 0, 0, 0.6) 62%, rgba(0, 0, 0, 0.32) 74%, rgba(0, 0, 0, 0.12) 86%, transparent 97%);
+  margin: calc(-1 * var(--edge-top, 0px)) calc(-1 * var(--edge-right, 0px)) 0 calc(-1 * var(--edge-left, 0px)); border-radius: 0; background: none; overflow: visible; }
+.bc.is-top .bc-art { background: none; -webkit-mask-image: var(--fade); mask-image: var(--fade); }
+/* A picture of theirs that is gone from คลังเอกสาร leaves the brand's rust in its place. */
+.bc.is-top.is-bare .bc-art { background: #A63F1B; }
+.bc.is-top .bc-label { max-width: none; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+.bc.is-top .bc-label :is(h2, p) { text-shadow: 0 0 14px var(--bg), 0 0 5px var(--bg); }
+.bc.is-top .bc-label p { color: var(--bc-ink); }
+.bc.is-top .bc-label dl { gap: 4px 30px; }
+.bc.is-top .bc-label :is(h2, p) + dl { margin-top: 12px; padding-top: 0; border-top: 0; }
+/* The figure first and what it is under it. */
+.bc.is-top .bc-label dl > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; align-items: flex-start; gap: 0; min-width: 0; }
+.bc.is-top .bc-label dd { font-weight: 700; line-height: 1.45; }
+.bc.is-top .bc-label .is-late { color: #B3372B; }
+.dark .bc.is-top .bc-label .is-late { color: #F5A79B; }
+
+.bc.is-phone.is-top { --h: clamp(232px, 36vh, 304px); --pins-top: 66px; margin-bottom: 0; }
+.bc.is-phone.is-top.has-pins { --h: clamp(264px, 36vh, 304px); }
+.bc.is-phone.is-top .bc-art { height: var(--h); border-radius: 0; }
+.bc.is-phone.is-top .bc-dress { top: auto; right: 16px; bottom: auto; margin-top: -92px; background: rgba(20, 18, 16, 0.46); box-shadow: none; color: #FFFFFF; }
+.bc.is-phone.is-top .bc-label { margin: -84px 16px 0; padding: 0; }
+.bc.is-phone.is-top .bc-label h2 { padding-right: 56px; font-size: 28px; font-weight: 700; line-height: 1.4; }
+.bc.is-phone.is-top .bc-label p { font-size: 14px; }
+.bc.is-phone.is-top .bc-label dl { justify-content: flex-start; gap: 4px 26px; }
+.bc.is-phone.is-top .bc-label dl .is-open { display: flex; }
+.bc.is-phone.is-top .bc-label dd { font-size: 20px; }
+/* What they pinned lies on the clear part of the picture, under the bar and over the name. */
+.bc.is-phone.is-top .bc-pins, .bc.is-phone.is-top.has-many .bc-pins { margin: calc(var(--pins-top) - var(--h)) 0 0; }
+.bc.is-phone.is-top.has-pins .bc-label { margin-top: max(4px, calc(var(--h) - 192px - var(--pins-top))); }
+
+/* Computers and iPads: the page's name gives way to the board's, and the views stand on the picture at its top right. */
+.page-content.is-crowned { position: relative; display: flow-root; }
+.page-content.is-crowned > .ui-page-header { position: absolute; top: -8px; right: 0; z-index: 3; margin: 0; padding: 0; border: 0; }
+.page-content.is-crowned > .ui-page-header > .min-w-0 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.page-content.is-crowned > .ui-page-header .ios-seg { background: rgba(255, 255, 255, 0.94); }
+.dark .page-content.is-crowned > .ui-page-header .ios-seg { background: rgba(28, 28, 32, 0.92); }
+.bc.is-top:not(.is-phone) .bc-art { min-height: 372px; }
+.bc.is-top:not(.is-phone) .bc-dress { top: calc(var(--edge-top, 0px) - 8px); right: auto; left: var(--edge-left, 0px); }
+.bc.is-top:not(.is-phone) .bc-on { padding: 120px var(--edge-right, 0px) 0 var(--edge-left, 0px); }
+/* Beside the open panel the picture ends where the board does. */
+@media (min-width: 1200px) { .bd-beside.is-open .bc.is-top:not(.is-phone) { margin-right: calc(7px - var(--edge-right, 0px)); } }
+.bc.is-top:not(.is-phone) .bc-label h2 { font-size: 38px; font-weight: 700; line-height: 1.4; }
+.bc.is-top:not(.is-phone) .bc-label p { font-size: 15px; }
+.bc.is-top:not(.is-phone) .bc-label dd { font-size: 24px; }
+
 .bc-large { display: grid; gap: 12px; padding: 20px 20px 18px; }
 .bc-large img { width: 100%; max-height: 70vh; border-radius: 12px; object-fit: contain; }
 .bc-large figcaption { padding-right: 40px; font-size: 15px; line-height: 1.6; }
@@ -99,6 +147,11 @@
 /* แต่งบอร์ด: the panel. */
 .bd { display: grid; gap: 26px; padding-bottom: 24px; color: var(--bc-ink); }
 .bd-preview { margin: -14px 0 -4px; }
+/* The panel's own look at it: the same picture and fade, shorter, inside the panel. */
+.bd-preview .bc.is-phone.is-top { --h: 196px; --pins-top: 10px; margin: 14px 0 0; }
+.bd-preview .bc.is-phone.is-top .bc-art { border-radius: 20px 20px 0 0; }
+.bd-preview .bc.is-phone.is-top .bc-label { margin-inline: 4px; }
+.bd-preview .bc.is-phone.is-top .bc-label h2 { padding-right: 0; }
 .bd section { display: grid; gap: 12px; }
 .bd h3 { display: flex; align-items: baseline; justify-content: space-between; font-size: 15px; font-weight: 600; line-height: 1.5; }
 .bd h3 small { font-size: 13px; font-weight: 400; color: var(--bc-soft); font-variant-numeric: tabular-nums; }

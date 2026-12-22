@@ -120,10 +120,11 @@ const ART: Record<BoardDrawnId, () => React.JSX.Element> = { sunrise: Sunrise, c
 const PHOTO: Record<BoardPhotoId, string> = { seadesk: '#D9A877', camera: '#C99A72', coffee: '#EFEDE8', lamp: '#6B5A1E', peaks: '#B07A5C', dusk: '#E2A9A0', sandbar: '#3E9C97', harbor: '#59625F' };
 const isPhoto = (cover: BoardCoverId): cover is BoardPhotoId => (BOARD_PHOTOS as readonly string[]).includes(cover);
 
-/** `small`: a cover to choose, not the one on the board. */
-export function BoardArt({ cover, small = false }: { cover: BoardCoverId; small?: boolean }) {
+/** `small`: a cover to choose, not the one on the board. `tall`: at the top of a phone, where a photograph has a cut of its own. */
+export function BoardArt({ cover, small = false, tall = false }: { cover: BoardCoverId; small?: boolean; tall?: boolean }) {
   if (isPhoto(cover)) {
     const at = `/board-covers/${cover}`;
+    if (tall) return <img key="tall" src={`${at}-tall.webp`} style={{ backgroundColor: PHOTO[cover] }} alt="" decoding="async" draggable={false} />;
     return <img key={cover} src={`${at}-440.webp`} srcSet={`${at}-440.webp 440w, ${at}-1100.webp 1100w, ${at}.webp 2200w`} sizes={small ? '120px' : '(max-width: 743px) 100vw, 1100px'} style={{ backgroundColor: PHOTO[cover] }} alt="" decoding="async" draggable={false} />;
   }
   const Drawn = ART[cover];

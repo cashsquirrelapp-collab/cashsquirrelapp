@@ -133,6 +133,7 @@ for (const [width, height, dark] of [[390, 844, false], [390, 844, true], [320, 
     await expect(cover(page).getByRole('heading', { name: 'งานของมิ้นท์ 2570' })).toBeVisible();
     await expect.poll(() => textOverlapIssues(page)).toEqual([]);
     await noSideScroll(page);
+    if (process.env.SHOTS) { await page.waitForTimeout(500); await page.screenshot({ path: `${process.env.SHOTS}/pins-${width}${dark ? '-dark' : ''}.png` }); }
     const dress = cover(page).getByRole('button', { name: 'แต่งบอร์ด' });
     if (width < 744) { const box = (await dress.boundingBox())!; expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44); }
     await dress.click();
@@ -181,5 +182,38 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     await expect(cover(page).locator('.bc-art img')).toHaveAttribute('src', /seadesk/);
     expect(await textOverlapIssues(page)).toEqual([]);
     await noSideScroll(page);
+  });
+}
+
+// Owner, 2026-12-22, with a TikTok profile: "ทำให้มันขึ้นไฮไลท์สวยๆเลยแบบ tiktok ... ด้านบนอ่ะ".
+for (const [width, height, dark, id] of [[390, 844, false, 'seadesk'], [390, 844, true, 'dusk'], [320, 568, false, 'peaks'], [1440, 900, false, 'seadesk'], [1440, 900, true, 'lamp'], [820, 1180, false, 'sandbar']] as const) {
+  test(`${width}px${dark ? ' dark' : ''}: the cover is the top of the page, from edge to edge, with nothing lost on it`, async ({ page }) => {
+    const shoot = async (name: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/top-${name}-${width}${dark ? '-dark' : ''}.png` }); };
+    await open(page, width, height, { cover: id, title: 'งานของฉัน 2570', line: 'ส่งงานตรงเวลา แล้วไปทะเล' }, dark);
+    await expect.poll(() => cover(page).locator('.bc-art img').evaluate(one => (one as HTMLImageElement).complete && (one as HTMLImageElement).naturalWidth > 0)).toBe(true);
+    const phone = width < 744, art = (await cover(page).locator('.bc-art').boundingBox())!, edge = (await page.locator('#main-content').boundingBox())!;
+    expect(Math.abs(art.y - edge.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(art.x + art.width - edge.x - edge.width)).toBeLessThanOrEqual(1);
+    if (phone) { expect(art.y).toBeLessThanOrEqual(1); expect(art.width).toBe(width); }
+    await expect(cover(page)).toContainText('รับแล้วเดือนนี้');
+    await expect(cover(page)).toContainText('งาน');
+    await expect(page.getByRole('tab', { name: 'บอร์ด', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await page.waitForTimeout(500);
+    expect(await textOverlapIssues(page)).toEqual([]);
+    await noSideScroll(page);
+    await shoot('board');
+    if (phone) {
+      await page.setViewportSize({ width, height: 520 });
+      await page.locator('#main-content').evaluate(at => { at.scrollTop = 200; });
+      await expect(page.locator('.ksm-header')).toHaveClass(/is-passed/);
+      await page.waitForTimeout(300);
+      await shoot('scrolled');
+      await page.locator('#main-content').evaluate(at => { at.scrollTop = 0; });
+      await expect(page.locator('.ksm-header')).not.toHaveClass(/is-passed/);
+    }
+    // The other views keep the page's own header.
+    await page.getByRole('tab', { name: 'ปฏิทิน', exact: true }).click();
+    await expect(page.locator('.bc.is-top')).toHaveCount(0);
+    await expect(page.locator('.is-over')).toHaveCount(0);
   });
 }

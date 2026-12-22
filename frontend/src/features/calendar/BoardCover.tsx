@@ -20,8 +20,33 @@ function Picture({ id, src = vaultFileUrl(id), className, style, alt, onGone }: 
   return <img className={className} style={style} src={src} alt={alt} decoding="async" draggable={false} onError={() => onGone(id)} />;
 }
 
-export function BoardCover({ look, jobs = NO_JOBS, phone = false, onDress, sample }: {
+/** How far the page is set in from the edges of what scrolls, so the picture can run to them. The cover is the page's first thing. */
+function useEdges(on: boolean) {
+  const ref = React.useRef<HTMLElement>(null);
+  React.useLayoutEffect(() => {
+    const at = ref.current, page = at?.closest<HTMLElement>('#main-content');
+    if (!on || !at || !page) return;
+    const measure = () => {
+      const pad = getComputedStyle(page);
+      at.style.setProperty('--edge-top', pad.paddingTop);
+      at.style.setProperty('--edge-left', pad.paddingLeft);
+      at.style.setProperty('--edge-right', pad.paddingRight);
+    };
+    measure();
+    const seen = new ResizeObserver(measure);
+    seen.observe(page);
+    return () => seen.disconnect();
+  }, [on]);
+  return ref;
+}
+
+export function BoardCover({ look, jobs = NO_JOBS, phone = false, onDress, sample, top = false, late = 0 }: {
   look: BoardLook; jobs?: readonly Job[]; phone?: boolean; onDress?: () => void;
+  /** The cover is the top of the page (owner, 2026-12-22, with a TikTok profile: "ทำให้มันขึ้นไฮไลท์สวยๆเลยแบบ tiktok ... ด้านบนอ่ะ"): the
+   *  picture runs to the edges and behind the bar, then fades into the page, where the name and the figures stand. */
+  top?: boolean;
+  /** Jobs past their delivery day, said under ยังไม่ส่ง while the cover stands in for the page's header. */
+  late?: number;
   /** The landing's example board (marketing/v7/DressStage.tsx): its own figures, and where its pictures are. */
   sample?: { figures: ReturnType<typeof boardFigures>; src: (id: string) => string };
 }) {
@@ -32,23 +57,24 @@ export function BoardCover({ look, jobs = NO_JOBS, phone = false, onDress, sampl
   const figures = sample?.figures ?? counted;
   const own = ownCover(look), picture = own && !gone.includes(own) ? own : null;
   const pins = (look.pins ?? []).filter(pin => !pin.file || !gone.includes(pin.file));
-  const label = look.title || look.line || !look.hideMoney;
+  const label = top || look.title || look.line || !look.hideMoney;
+  const edges = useEdges(top);
   return (
-    <section className={`bc${phone ? ' is-phone' : ''}${pins.length > 0 ? ' has-pins' : ''}${pins.length > 4 ? ' has-many' : ''}${picture || look.cover ? '' : ' is-bare'}`} data-testid="board-cover" aria-label={look.title || tr("ปกบอร์ด")}>
+    <section ref={edges} className={`bc${phone ? ' is-phone' : ''}${top ? ' is-top' : ''}${pins.length > 0 ? ' has-pins' : ''}${pins.length > 4 ? ' has-many' : ''}${picture || look.cover ? '' : ' is-bare'}`} data-testid="board-cover" aria-label={look.title || tr("ปกบอร์ด")}>
       <div className="bc-art">
-        {picture ? <Picture id={picture} alt="" onGone={lost} style={{ objectPosition: `50% ${look.focus ?? 50}%` }} /> : look.cover && <BoardArt cover={look.cover} />}
+        {picture ? <Picture id={picture} alt="" onGone={lost} style={{ objectPosition: `50% ${look.focus ?? 50}%` }} /> : look.cover && <BoardArt cover={look.cover} tall={top && phone} />}
       </div>
       {onDress && <button type="button" className="bc-dress" onClick={onDress} aria-label={tr("แต่งบอร์ด")}><Palette aria-hidden="true" />{!phone && <span>{tr("แต่งบอร์ด")}</span>}</button>}
       <div className="bc-on">
         {label && (
           <div className="bc-label">
-            {look.title && <h2>{look.title}</h2>}
+            {(look.title || top) && <h2>{look.title || tr("ตารางงาน")}</h2>}
             {look.line && <p>{look.line}</p>}
-            {!look.hideMoney && (
+            {(top || !look.hideMoney) && (
               <dl>
-                <div><dt>{tr("รับแล้วเดือนนี้")}</dt><dd className="is-in">{formatCurrency(figures.received)}</dd></div>
-                <div><dt>{tr("รอรับ")}</dt><dd>{formatCurrency(figures.owed)}</dd></div>
-                <div className="is-open"><dt>{tr("ยังไม่ส่ง")}</dt><dd>{tr("{0} งาน", figures.open)}</dd></div>
+                {!look.hideMoney && <div><dt>{tr("รับแล้วเดือนนี้")}</dt><dd className="is-in">{formatCurrency(figures.received)}</dd></div>}
+                {!look.hideMoney && <div><dt>{tr("รอรับ")}</dt><dd>{formatCurrency(figures.owed)}</dd></div>}
+                <div className="is-open"><dt>{top && late > 0 ? <span className="is-late">{tr("เลยกำหนดส่ง {0} งาน", late)}</span> : tr("ยังไม่ส่ง")}</dt><dd>{tr("{0} งาน", figures.open)}</dd></div>
               </dl>
             )}
           </div>

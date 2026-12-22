@@ -37,7 +37,7 @@ import { useRemoval, type Removal } from './RemoveMenu';
 import { WorkBoard, WorkTable } from './WorkBoard';
 import { BoardCover } from './BoardCover';
 import { BoardDresser } from './BoardDresser';
-import { boardLookOf, hasCover, type BoardLook } from '../../../../shared/boardLook';
+import { boardLookOf, hasCover, ownCover, type BoardLook } from '../../../../shared/boardLook';
 
 import { tr, trc, T } from '../../i18n/tr';
 // Four ways to look at the same jobs (owner, 2026-12-18, their Notion as the reference: "อยากให้มันแบบเป็นปุ่มอิสระมากกว่านี้ ...
@@ -122,6 +122,8 @@ interface CalendarTabProps {
   onChangeStageNames?: (names: NonNullable<AppSettings['stageNames']>) => void;
   /** The board's cover, paper and pins (settings.boardLook), worked out on the latest ones. */
   onDressBoard?: (change: (look: BoardLook) => Partial<BoardLook>) => void;
+  /** The board's cover stands at the very top of the page, so the phone's bar lies on it. */
+  onCrown?: (on: boolean) => void;
   /** The columns the person made (settings.jobColumns). */
   onChangeColumns?: (columns: JobColumn[], notice?: ColumnNotice) => void;
   /** A saved set of งานย่อย taken off the account's list (settings.workTemplates). */
@@ -172,7 +174,7 @@ function addDays(date: Date, amount: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + amount);
 }
 
-export default function CalendarTab({ fullFeatureAccess = false, receivablesAccess = fullFeatureAccess, jobs, expenses, settings, onSwitchTab, onViewJob, onEditJob, onDeleteJob, onAddJob, initialDateKey, onInitialDateHandled, linkedView, askedView, onAskBuddy, onAddJobOn, onMoveJob, onChangeAppointments, reminderAccess, onChangeStageNames, jobTypes = [], onAddJobType, openJobId, onOpenJobHandled, onCreateJob, onChangeStages, onOrderColumns, onDropTemplate, onChangeColumns, onDressBoard }: CalendarTabProps) {
+export default function CalendarTab({ fullFeatureAccess = false, receivablesAccess = fullFeatureAccess, jobs, expenses, settings, onSwitchTab, onViewJob, onEditJob, onDeleteJob, onAddJob, initialDateKey, onInitialDateHandled, linkedView, askedView, onAskBuddy, onAddJobOn, onMoveJob, onChangeAppointments, reminderAccess, onChangeStageNames, jobTypes = [], onAddJobType, openJobId, onOpenJobHandled, onCreateJob, onChangeStages, onOrderColumns, onDropTemplate, onChangeColumns, onCrown, onDressBoard }: CalendarTabProps) {
   const startKey = initialDateKey && /^\d{4}-\d{2}-\d{2}$/.test(initialDateKey) ? initialDateKey : null;
   // A specific day was requested (dashboard mini calendar), so that always opens the calendar.
   const [pageView, setPageView] = useState<PageView>(() => initialPageView(Boolean(startKey), linkedView));
@@ -238,7 +240,11 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
   const [dressing, setDressing] = useState(false);
   const look = useMemo(() => boardLookOf(settings), [settings.boardLook]); // eslint-disable-line react-hooks/exhaustive-deps
   const covered = hasCover(look), dress = onDressBoard && (() => setDressing(true));
-  const boardCover = covered && <BoardCover phone={mobile} look={look} jobs={jobs} onDress={dress} />;
+  // With a picture on it the cover is the top of the page: the picture runs behind the bar and fades into the board.
+  const crowned = Boolean(look.cover || ownCover(look)) && (mobile ? phoneView === 'board' : pageView === 'board');
+  const lateToSend = crowned ? jobs.filter(job => job.isPosted === false && (daysToDeliver(job, todayKey) ?? 0) < 0).length : 0;
+  const boardCover = covered && <BoardCover phone={mobile} top={crowned} late={lateToSend} look={look} jobs={jobs} onDress={dress} />;
+  React.useLayoutEffect(() => { onCrown?.(crowned); return () => onCrown?.(false); }, [crowned, onCrown]);
   const boardDress = { paper: look.paper, onDress: covered ? undefined : dress };
   const vaultFiles = useVaultMaybe()?.files;
   const fileCounts = useMemo(() => {
@@ -630,12 +636,12 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       : { ...owed, compact: true, note: overdue.count ? `${overdueWords} · ${formatCurrency(overdue.total)}` : undefined };
     return (
       <div className="page-content ksm ksm-screen">
-        <MobilePageHero title={tr("ตารางงาน")} box={box} />
+        {crowned ? boardCover : <MobilePageHero title={tr("ตารางงาน")} box={box} />}
         {viewSwitch}
         {timeline
           ? <TimelineView phone jobs={jobs} expenses={expenses} settings={settings} onAddJob={onAddJob} span={timelineMonths} onSpan={setTimelineMonths} onOpenJob={id => openPeek(id)} removal={jobRemoval} />
           : phoneView === 'board'
-          ? <>{boardCover}<WorkBoard phone {...boardDress} onSave={onMoveJob && saveCell} onExtras={job => work.openExtras(job)} jobs={jobs} stages={stages} names={groupNames} onRenameGroup={onRenameGroup} fileCounts={fileCounts} onOpen={job => openPeek(job.id)} onMove={onMoveJob && moveStage} onAddStage={onAddStage} editing={stageEditing}
+          ? <>{!crowned && boardCover}<WorkBoard phone {...boardDress} onSave={onMoveJob && saveCell} onExtras={job => work.openExtras(job)} jobs={jobs} stages={stages} names={groupNames} onRenameGroup={onRenameGroup} fileCounts={fileCounts} onOpen={job => openPeek(job.id)} onMove={onMoveJob && moveStage} onAddStage={onAddStage} editing={stageEditing}
               onManage={onChangeStages && (() => setManaging(true))} onCreate={createJob} onAsk={askForBoard} onSeeSent={() => onSwitchTab('jobs')} order={settings.stageOrder} onOrder={onOrderColumns} removal={jobRemoval} /></>
           : phoneView === 'month' ? monthView : listView}
         <JobPeekSheet
@@ -657,7 +663,8 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
   }
 
   return (
-    <div className="page-content space-y-4">
+    <div className={`page-content space-y-4${crowned ? ' is-crowned' : ''}`}>
+      {crowned && <div className={`bd-beside${dressing ? ' is-open' : ''}`}>{boardCover}</div>}
       <PageHeader page="calendar">
         <div className="ios-seg flex w-fit items-center" role="tablist" aria-label={tr("มุมมองตารางงาน")}>
           <button type="button" role="tab" aria-selected={pageView === 'calendar'} onClick={() => switchView('calendar')} className={segment(pageView === 'calendar')}>
@@ -679,7 +686,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       ) : pageView === 'board' ? (
         <motion.div key="board" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: 0.18 }}>
           <div className={`bd-beside${dressing ? ' is-open' : ''}`}>
-          {boardCover}
+          {!crowned && boardCover}
           <WorkBoard {...boardDress} onSave={onMoveJob && saveCell} onExtras={job => work.openExtras(job)} jobs={jobs} stages={stages} names={groupNames} onRenameGroup={onRenameGroup} fileCounts={fileCounts} onOpen={job => openPeek(job.id)} onMove={onMoveJob && moveStage} onAddStage={onAddStage} editing={stageEditing}
             onManage={onChangeStages && (() => setManaging(true))} onCreate={createJob} onAsk={askForBoard} onSeeSent={() => onSwitchTab('jobs')} order={settings.stageOrder} onOrder={onOrderColumns} removal={jobRemoval} />
           </div>

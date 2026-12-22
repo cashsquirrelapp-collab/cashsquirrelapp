@@ -79,7 +79,7 @@ export function BoardDresser({ open, look, jobs, phone = false, onChange, onClos
   return (
     <Drawer open={open} title={tr("แต่งบอร์ด")} onClose={onClose} width={phone ? undefined : 392} clear={!phone}>
       <div className={`bd${phone ? ' is-phone' : ''}`}>
-        {phone && hasCover(look) && <div className="bd-preview"><BoardCover phone look={look} jobs={jobs} /></div>}
+        {phone && hasCover(look) && <div className="bd-preview"><BoardCover phone top={Boolean(look.cover || ownCover(look))} look={look} jobs={jobs} /></div>}
         {problem && <p className="bd-problem" role="alert">{problem}</p>}
 
         <section>

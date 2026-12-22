@@ -18,12 +18,28 @@ export type { MobileTab } from './mobileNavigation';
 
 export type MobileGreeting = { name: string; avatarUrl?: string; onOpen: () => void };
 
-export function MobileHeader({ dark, onToggleTheme, alerts, onOpenAlerts, onHome, greeting, hero = false, alertsAccess = false, setup, ask }: {
+/** The page has scrolled past the picture under the bar: from there the bar needs a ground of its own. */
+function usePassed(over: boolean) {
+  const [passed, setPassed] = React.useState(false);
+  React.useEffect(() => {
+    const page = over ? document.getElementById('main-content') : null;
+    if (!page) return;
+    const look = () => setPassed(page.scrollTop > 140);
+    look();
+    page.addEventListener('scroll', look, { passive: true });
+    return () => page.removeEventListener('scroll', look);
+  }, [over]);
+  return over && passed;
+}
+
+export function MobileHeader({ dark, onToggleTheme, alerts, onOpenAlerts, onHome, greeting, hero = false, over = false, alertsAccess = false, setup, ask }: {
   dark: boolean; onToggleTheme: () => void; alerts: number; onOpenAlerts: () => void; onHome: () => void;
   /** The overview: the bar takes the header's terracotta and adds a greeting under the logo. */
   greeting?: MobileGreeting;
   /** A page with its own terracotta header under the bar (งาน): the bar takes that colour, without a greeting. */
   hero?: boolean;
+  /** The bar lies on the picture at the top of the page (a dressed board), clear until the picture has scrolled away. */
+  over?: boolean;
   /** The bell (due-payment reminders) is open to this account. */
   alertsAccess?: boolean;
   /** ตั้งค่าให้ครบ's progress wheel, first among the bar's buttons. */
@@ -44,20 +60,21 @@ export function MobileHeader({ dark, onToggleTheme, alerts, onOpenAlerts, onHome
       {alerts > 0 && <i className="ksm-dot" aria-hidden="true" />}
     </button>
   );
-  const isHero = Boolean(greeting) || hero;
+  const passed = usePassed(over);
+  const isHero = !over && (Boolean(greeting) || hero);
   return (
-    <header className={`ksm ksm-header${isHero ? ' is-hero' : ''}${ask ? ' has-ask' : ''}`}>
+    <header className={`ksm ksm-header${isHero ? ' is-hero' : ''}${over ? ` is-over${passed ? ' is-passed' : ''}` : ''}${ask ? ' has-ask' : ''}`}>
       {/* No faint squirrel behind the greeting any more (owner, 2026-12-15: "เอาไอ้เงากระรอกข้างหลังออกด้วย"). */}
       {greeting && <ChristmasPhoneTop />}
       <div className="ksm-top">
         <button type="button" className="ksm-brand" onClick={onHome} aria-label={tr("Krarok ไปหน้าภาพรวม")}>
-          <span className="ksm-brand-mark"><BrandLogo size={greeting ? 34 : 36} inverse={isHero} /></span>
+          <span className="ksm-brand-mark"><BrandLogo size={greeting ? 34 : 36} inverse={isHero || (over && !passed)} /></span>
           <span className="ksm-wordmark" aria-hidden="true">Krarok</span>
         </button>
         <span className="ksm-spacer" />
         {setup}
         {/* The terracotta bar puts the bell first, as in the overview's reference; other pages keep theme, then bell. */}
-        {isHero ? [bell, theme] : [theme, bell]}
+        {isHero || over ? [bell, theme] : [theme, bell]}
       </div>
       {greeting && (
         <button type="button" className="ksm-hello" onClick={greeting.onOpen} aria-label={tr("โปรไฟล์ของ {0}", greeting.name)}>

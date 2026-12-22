@@ -633,6 +633,8 @@ export default function App() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   // Phones: the overview tab shows หน้าแรก (banners, menu grid) or, from the bar's การเงิน, the month's figures.
   const [phoneFinance, setPhoneFinance] = useState(false);
+  // A dressed board's picture is the top of its page (CalendarTab): the phone's bar lies on it.
+  const [boardCrowned, setBoardCrowned] = useState(false);
   // From the LINE menu's ออกเอกสาร tile (?hint=new, shared/lineDestination.ts): a light blinks on the phone's ออกเอกสาร
   // button until it is pressed, or for 20 seconds.
   const [newDocumentHint, setNewDocumentHint] = useState(() => { try { return new URLSearchParams(window.location.search).get('hint') === 'new'; } catch { return false; } });
@@ -4057,6 +4059,7 @@ export default function App() {
             } : undefined}
             // Every phone page has a terracotta header under the bar, like the overview (owner, 2026-10-20: one mood).
             hero
+            over={boardCrowned && activeTab === 'calendar' && !isMobileMenuOpen}
             // หน้าแรก: เลขากระรอก's ask box in the header, the squirrel in the plan's outfit (owner's pick, 2026-12-06).
             ask={activeTab === 'dashboard' && phoneStart && startHas('assistant') && !isMobileMenuOpen
               ? <AskBox outfit={planTier === 'free' ? 'none' : planTier} onOpen={startOpen('assistant')} onIdle={() => prefetchFeature('assistant')} /> : undefined}
@@ -4422,6 +4425,7 @@ export default function App() {
                   onChangeStages={updateWorkStages}
                   onOrderColumns={ids => setSettings(prev => { const next = reorderGroups(workStagesOf(prev), prev.stageOrder, ids); return { ...prev, workStages: next.stages, stageOrder: next.order }; })}
                   onChangeStageNames={stageNames => setSettings(prev => ({ ...prev, stageNames }))}
+                  onCrown={setBoardCrowned}
                   onDressBoard={change => setSettings(prev => { const look = boardLookOf(prev); return { ...prev, boardLook: editLook(look, change(look)) }; })}
                   onChangeColumns={updateJobColumns}
                   onDropTemplate={id => setSettings(prev => ({ ...prev, workTemplates: (prev.workTemplates ?? []).filter(set => set.id !== id) }))}
