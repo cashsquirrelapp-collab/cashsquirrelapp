@@ -59,5 +59,7 @@ test('receiving money from a row keeps the row and the page where they were; the
   await tabs.getByRole('tab', { name: /รอรับเงิน/ }).click();
   await expect(page.locator('[data-job-id="late"]')).toHaveCount(0);
   await tabs.getByRole('tab', { name: /ทั้งหมด/ }).click();
-  await expect(page.getByTestId('closed-jobs')).toHaveText('ปิดงานแล้ว 15 งาน');
+  // Nothing is left to be done, so the closed ones stand there without a line to open.
+  await expect(page.getByTestId('closed-jobs')).toHaveCount(0);
+  await expect(page.getByTestId('table-row')).toHaveCount(15);
 });

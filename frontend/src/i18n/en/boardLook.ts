@@ -69,4 +69,15 @@ export const boardLook: Record<string, string> = {
   'รูปของคุณเป็นไฟล์ส่วนตัว เก็บในคลังเอกสาร': 'Your pictures are kept as private files in Documents, seen only by people who can open this board',
   'รูปใหญ่เกิน 25 MB กรุณาเลือกรูปที่เล็กลง': 'This picture is over 25 MB. Please choose a smaller one',
   'เปิดรูปนี้ไม่ได้ กรุณาเลือกไฟล์ JPG หรือ PNG': 'This picture could not be opened. Please choose a JPG or PNG file',
+  // A job's own picture (features/calendar/JobDress.tsx).
+  'เปลี่ยนภาพ': 'Change picture',
+  'เปลี่ยนภาพของงานแล้ว': 'Picture changed',
+  'กลับไปใช้ภาพตามชื่องาน': 'Use the picture that suits the name',
+  'โทนของภาพ': 'Tone of the picture',
+  'ภาพของงาน': 'Pictures for the job',
+  'ภาพ {0}': 'Picture: {0}',
+  'โทนอุ่น': 'Warm',
+  'โทนสดใส': 'Bright',
+  'โทนสงบ': 'Calm',
+  'โทนเข้ม': 'Deep',
 };

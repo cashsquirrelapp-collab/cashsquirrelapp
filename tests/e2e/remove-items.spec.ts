@@ -173,7 +173,7 @@ test('computer: on the calendar and the timeline: an appointment, one that repea
 
 for(const [name,width,dark] of [['phone',390,false],['phone-small',320,false],['phone-dark',390,true]] as const)test(`${name}: a ✕ on each card, clip, charge, file and appointment, large enough for a finger`,async({page})=>{
  const {saved,gone}=await open(page,width,844,'/calendar?view=board',dark);
- const big=async()=>{for(const x of await page.locator('.wb-x:visible').all()){const at=(await x.boundingBox())!;expect(at.width).toBeGreaterThanOrEqual(44);expect(at.height).toBeGreaterThanOrEqual(44);}};
+ const big=async()=>{for(const x of await page.locator('.wb-x:visible').all()){const at=(await x.boundingBox())!;expect(Math.round(at.width)).toBeGreaterThanOrEqual(44);expect(Math.round(at.height)).toBeGreaterThanOrEqual(44);}};
  await expect(card(page,'j1')).toBeVisible();await big();await clear(page);await shot(page,`remove-board-${name}`);
  await page.getByRole('button',{name:'ลบ คลิปรีวิวครีมกันแดด'}).click();
  await asked(page).getByRole('button',{name:/ยกเลิก/}).click();

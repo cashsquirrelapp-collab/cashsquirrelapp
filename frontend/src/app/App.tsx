@@ -170,7 +170,7 @@ const ConnectSheetsPage = lazy(() => import('../features/labs/ConnectSheetsPage'
 /** The phone layout's height: what is really visible (app/visibleHeight.ts), 100dvh until it is measured. */
 const PHONE_HEIGHT: React.CSSProperties = { height: 'var(--ksm-vh, 100dvh)' };
 import { reorderGroups, tidyStages, workStagesOf, type WorkStage } from '../../../shared/workStages';
-import { boardLookOf, editLook } from '../../../shared/boardLook';
+import { boardLookOf, editLook, type BoardLook } from '../../../shared/boardLook';
 import { tidyColumns, type JobColumn } from '../../../shared/jobColumns';
 import type { ColumnNotice } from '../features/calendar/JobColumns';
 import type { WorkView } from '../features/calendar/WorkViews';
@@ -638,6 +638,8 @@ export default function App() {
   const [phoneFinance, setPhoneFinance] = useState(false);
   // A dressed board's picture is the top of its page (CalendarTab): the phone's bar lies on it.
   const [boardCrowned, setBoardCrowned] = useState(false);
+  /** Which of the four views of งาน is open: the phone's bar lights งาน for the board and the timeline, ปฏิทิน for the calendar alone. */
+  const [shownWorkView, setShownWorkView] = useState<WorkView>('calendar');
   // From the LINE menu's ออกเอกสาร tile (?hint=new, shared/lineDestination.ts): a light blinks on the phone's ออกเอกสาร
   // button until it is pressed, or for 20 seconds.
   const [newDocumentHint, setNewDocumentHint] = useState(() => { try { return new URLSearchParams(window.location.search).get('hint') === 'new'; } catch { return false; } });
@@ -716,6 +718,7 @@ export default function App() {
     if (workspace) navigatePath(workspaceRoutePath(tab, workspace));
   };
   // The switch on งาน: the table is the page itself, the other three are the calendar's address with the view's name in it.
+  const dressBoard = (change: (look: BoardLook) => Partial<BoardLook>) => setSettings(prev => { const look = boardLookOf(prev); return { ...prev, boardLook: editLook(look, change(look)) }; });
   const openWorkView = (view: WorkView) => {
     navigateTab(view === 'table' ? 'jobs' : 'calendar');
     if (view === 'table' || view === 'calendar') return;
@@ -2827,13 +2830,13 @@ export default function App() {
   // Web edits acknowledge locally. LINE receipts are sent only by the LINE chat/LIFF flows.
   // Core functions
   /** Returns the new job's id so the Jobs list can light up the row just saved. `quiet`: typed on ตารางงาน, where it is already seen. */
-  const handleAddJob = (newJob: Omit<Job, 'id'>, quiet = false): string => {
+  const handleAddJob = (newJob: Omit<Job, 'id'> & { id?: string }, quiet = false): string => {
     const jobWithId: Job = {
       ...newJob,
-      id: crypto.randomUUID(),
+      id: newJob.id ?? crypto.randomUUID(),
       lastActivityAt: new Date().toISOString(),
     };
-    setJobs(prev => [jobWithId, ...prev]);
+    setJobs(prev => (prev.some(held => held.id === jobWithId.id) ? prev : [jobWithId, ...prev]));
     writeToSheet('job', jobWithId, null);
     if (quiet) return jobWithId.id;
     fireMascot({
@@ -4077,7 +4080,7 @@ export default function App() {
             } : undefined}
             // Every phone page has a terracotta header under the bar, like the overview (owner, 2026-10-20: one mood).
             hero
-            over={boardCrowned && activeTab === 'calendar' && !isMobileMenuOpen}
+            over={boardCrowned && (activeTab === 'calendar' || activeTab === 'jobs') && !isMobileMenuOpen}
             // หน้าแรก: เลขากระรอก's ask box in the header, the squirrel in the plan's outfit (owner's pick, 2026-12-06).
             ask={activeTab === 'dashboard' && phoneStart && startHas('assistant') && !isMobileMenuOpen
               ? <AskBox outfit={planTier === 'free' ? 'none' : planTier} onOpen={startOpen('assistant')} onIdle={() => prefetchFeature('assistant')} /> : undefined}
@@ -4235,6 +4238,8 @@ export default function App() {
                       onEditJob={handleEditJob}
                       onCreateJob={job => handleAddJob(job, true)}
                       onSwitchView={navItems.some(item => item.key === 'calendar') ? openWorkView : undefined}
+                      onDressBoard={dressBoard}
+                      onCrown={setBoardCrowned}
                       onDeleteJob={handleDeleteJob}
                       settings={settings}
                       onChangeStages={updateWorkStages}
@@ -4445,8 +4450,9 @@ export default function App() {
                   onChangeStages={updateWorkStages}
                   onOrderColumns={ids => setSettings(prev => { const next = reorderGroups(workStagesOf(prev), prev.stageOrder, ids); return { ...prev, workStages: next.stages, stageOrder: next.order }; })}
                   onChangeStageNames={stageNames => setSettings(prev => ({ ...prev, stageNames }))}
+                  onView={setShownWorkView}
                   onCrown={setBoardCrowned}
-                  onDressBoard={change => setSettings(prev => { const look = boardLookOf(prev); return { ...prev, boardLook: editLook(look, change(look)) }; })}
+                  onDressBoard={dressBoard}
                   onChangeColumns={updateJobColumns}
                   onDropTemplate={id => setSettings(prev => ({ ...prev, workTemplates: (prev.workTemplates ?? []).filter(set => set.id !== id) }))}
                   jobTypes={jobTypes}
@@ -4557,7 +4563,7 @@ export default function App() {
           <MobileBottomNav
             calendarAccess={navItems.some(item => item.key === 'calendar')}
             // Pages opened from หน้าแรก's tiles and its ทั้งหมด menu belong under หน้าแรก (owner, 2026-12-06: เมนู left the bar).
-            current={isMobileMenuOpen ? 'dashboard' : activeTab === 'dashboard' ? (phoneFinance ? 'finance' : 'dashboard') : activeTab === 'jobs' || activeTab === 'calendar' || activeTab === 'incomeExpense' ? activeTab : 'dashboard'}
+            current={isMobileMenuOpen ? 'dashboard' : activeTab === 'dashboard' ? (phoneFinance ? 'finance' : 'dashboard') : activeTab === 'calendar' ? (shownWorkView === 'calendar' ? 'calendar' : 'jobs') : activeTab === 'jobs' || activeTab === 'incomeExpense' ? activeTab : 'dashboard'}
             onSelect={tab => {
               if (tab === 'menu') { setIsMobileMenuOpen(true); return; }
               setIsMobileMenuOpen(false);

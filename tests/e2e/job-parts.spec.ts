@@ -134,7 +134,7 @@ test('computer: the pieces have a board of their own, also with the window filli
  await settled(page);await shot(page,'parts-board-full');
  await column('st-ok').getByText('Approve').scrollIntoViewIfNeeded(); // both columns in sight, as a hand needs them
  // let go far under a short column's last line, still in sight above the foot of the window: it is that column's
- await column('st-d1').locator('[data-job="p-13"]').dragTo(column('st-ok'),{targetPosition:{x:100,y:330}});
+ await column('st-d1').locator('[data-job="p-13"]').dragTo(column('st-ok'),{targetPosition:{x:100,y:290}});
  await expect.poll(()=>parts(saved)?.[12]).toMatchObject({stage:'st-ok',sent:false});
  expect(lastJob(saved).workStage).toBe('st-brief');
  await board.getByRole('button',{name:'เพิ่มงานย่อยใน Approve'}).click();

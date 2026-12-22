@@ -46,7 +46,8 @@ const clear=async(page:Page)=>{await page.addStyleTag({content:'details:not([ope
 const COLUMNS=[{id:'cf-comm01',label:'ค่าคอมมิชชัน',kind:'money'},{id:'cf-room01',label:'เลขที่ห้อง',kind:'text'},{id:'cf-type01',label:'ช่องทาง',kind:'choice',options:[{id:'st-shop1',label:'หน้าร้าน',tone:3},{id:'st-live1',label:'ไลฟ์',tone:7}]},{id:'cf-date01',label:'วันโอน',kind:'date'},{id:'cf-done01',label:'เซ็นสัญญา',kind:'check'}];
 const FILLED=JOBS.map(item=>item.id==='j2'?{...item,fields:{'cf-comm01':3600,'cf-room01':'12A/88','cf-type01':'st-shop1','cf-date01':'2026-12-28','cf-done01':true}}:item.id==='j1'?{...item,fields:{'cf-comm01':500}}:item);
 
-for(const [name,width,height,dark] of [['computer',1440,900,false],['computer-dark',1440,900,true],['ipad',834,1112,false],['phone',390,844,false],['phone-dark',390,844,true]] as const)test(`${name}: หน้างาน shows the person's own status, changed and added from the row`,async({page})=>{
+// The table of computers and iPads changes it in its own cell: work-views.spec.ts.
+for(const [name,width,height,dark] of [['phone',390,844,false],['phone-dark',390,844,true]] as const)test(`${name}: หน้างาน shows the person's own status, changed and added from the row`,async({page})=>{
  const saved=await open(page,width,height,'/jobs',{dark});
  const phone=name.startsWith('phone');
  const status=(id:string)=>phone?row(page,id).getByTestId('job-stage-pill'):row(page,id).getByRole('button',{name:/^เปลี่ยนสถานะงานของงาน/});
@@ -86,6 +87,8 @@ for(const [name,width,height,dark] of [['computer',1440,900,false],['computer-da
 for(const [name,width,height,dark] of [['computer',1440,900,false],['ipad',834,1112,false],['phone',390,844,false],['phone-dark',390,844,true]] as const)test(`${name}: งานย่อย open under their job in หน้างาน, and คิดเงินเพิ่ม from the row`,async({page})=>{
  const saved=await open(page,width,height,'/jobs',{dark});
  const phone=name.startsWith('phone');
+ // a tall phone, so the list is not scrolled under its sticky top
+ if(phone)await page.setViewportSize({width,height:1900});
  await expect(row(page,'j1').getByTestId('job-parts-toggle')).toHaveCount(0);
  await row(page,'lot').getByTestId('job-parts-toggle').click();
  const under=page.locator('.job-parts-under:visible');
@@ -201,10 +204,12 @@ for(const [name,width,height,dark] of [['phone',390,844,false],['phone-dark',390
  // a tall phone, so the list is not scrolled under its sticky top to reach the row (the summary ring made the card taller)
  if(name!=='computer')await page.setViewportSize({width,height:1900});
  if(name==='computer'){await row(page,'j2').getByRole('button',{name:/^ตัวเลือกของงาน/}).click();await page.getByRole('menuitem',{name:'ดูและแก้ไขรายละเอียด'}).click();}
- else await row(page,'j2').getByText('บ้านเดี่ยวหลังมุม').click();
+ else{await row(page,'j2').getByText('บ้านเดี่ยวหลังมุม').click();await page.getByRole('dialog').getByRole('button',{name:'แก้ไขงาน'}).click();}
  const own=page.getByTestId('job-own-fields');
  await own.scrollIntoViewIfNeeded();
  await expect(own.getByLabel('เลขที่ห้อง',{exact:true})).toHaveValue('12A/88');
+ // the table behind stands where its last column was pressed, the status under the name that stays
+ if(name==='computer')await page.locator('.wb-tablebox').evaluate(el=>el.scrollTo(0,0));
  await page.waitForTimeout(300);await shot(page,`h-form-${name}`);await clear(page);
  await own.getByLabel('เลขที่ห้อง',{exact:true}).fill('12A/99');
  await own.getByRole('button',{name:'เพิ่มคอลัมน์'}).click();

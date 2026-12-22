@@ -44,7 +44,7 @@ async function open(page: Page, size: { width: number; height: number }, options
   await page.addStyleTag({ content: '.asx-hello-say, .asx-buddy-tip, .asx-brief-tip { display: none !important; }' });
   const row = page.locator('[data-job-id="job-a"]').filter({ visible: true }).first();
   await expect(row).toBeVisible();
-  if (size.width < 744) await row.click();
+  if (size.width < 744) { await row.locator('.ksm-jobtitle').click(); await page.getByRole('dialog').getByRole('button', { name: 'แก้ไขงาน' }).click(); }
   else {
     await row.hover();
     await row.getByRole('button', { name: /เมนู|ตัวเลือก|เพิ่มเติม/ }).first().click();

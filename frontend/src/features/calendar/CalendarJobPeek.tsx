@@ -10,6 +10,10 @@ import { endsOf } from './boardData';
 import { CenterPeek, PeekRow } from './CenterPeek';
 import { StageField, type StageEditing } from './StageMenu';
 import { useRemoval } from './RemoveMenu';
+import { JobCover } from './JobPicture';
+import { CoverButton, CoverChoice } from './JobDress';
+import { JobSheetRow } from './JobSheetRow';
+import type { BoardCoverId } from '../../../../shared/boardLook';
 import { tr } from '../../i18n/tr';
 
 // A job opened on computers, from any view of ตารางงาน, as a window in the middle of the screen (owner, 2026-12-18: "ขึ้นเป็น
@@ -34,10 +38,10 @@ interface PageProps {
   onSaveNote: (job: Job, note: string) => void;
 }
 
-export function CalendarJobPeek({ job, onClose, ...page }: PageProps & { job: Job | null; onClose: () => void }) {
-  const shown = React.useRef<Job | null>(null);
-  if (job) shown.current = job;
-  const item = job ?? shown.current;
+export function CalendarJobPeek({ job, picture, onClose, ...page }: PageProps & { job: Job | null; /** The job's own photograph, as on its card. */ picture?: BoardCoverId; onClose: () => void }) {
+  const shown = React.useRef<{ job: Job; picture?: BoardCoverId } | null>(null);
+  if (job) shown.current = { job, picture };
+  const item = job ?? shown.current?.job ?? null;
   const { apply, line } = useSavedLine(item, page.editing);
   // The piece being looked at, if any: on the window's top line and in the page under it. Forgotten once the window is opened again.
   const key = `${item?.id ?? ''}:${page.openPart ?? ''}`, isOpen = Boolean(job);
@@ -46,29 +50,38 @@ export function CalendarJobPeek({ job, onClose, ...page }: PageProps & { job: Jo
   const at = held.key === key ? held.at : { ...PARTS_START, part: page.openPart ?? null };
   const go = (next: PartsAt) => setHeld({ key, at: next });
   const part = item && page.parts && partAt(item, at);
+  const worn = shown.current?.picture, cover = worn && <JobCover picture={worn} />;
+  const [dressing, setDressing] = React.useState(false);
+  React.useLayoutEffect(() => { setDressing(false); }, [key, isOpen]);
+  const canDress = Boolean(cover && page.editing && !part);
   return (
-    <CenterPeek open={isOpen} onClose={onClose} label={item?.name ?? tr("งาน")} testId="calendar-job-peek" expandable
+    <CenterPeek open={isOpen} onClose={onClose} label={item?.name ?? tr("งาน")} testId="calendar-job-peek" expandable covered={Boolean(cover)}
+      tools={canDress && <CoverButton open={dressing} onToggle={() => setDressing(now => !now)} />}
       bar={item && part && page.parts ? <PartBar key={part.id} job={item} part={part} tools={page.parts} apply={apply} at={at} onGo={go} line={line} /> : line}>
-      {item && <JobPage key={key} job={item} apply={apply} at={at} go={go} {...page} />}
+      {item && <JobPage key={key} job={item} apply={apply} at={at} go={go} cover={cover} {...page}
+        dress={canDress && dressing && <CoverChoice picture={worn} chosen={Boolean(item.cover)} onChoose={cover => apply({ cover }, tr("เปลี่ยนภาพของงานแล้ว"))} />} />}
     </CenterPeek>
   );
 }
 
-function JobPage({ job, apply, stages, names, onStage, onAddStage, stageEditing, editing, parts, at, go, onOpenInJobs, onEdit, onDelete, onSaveNote }: PageProps & { job: Job; apply: Apply; at: PartsAt; go: (at: PartsAt) => void }) {
+function JobPage({ job, apply, stages, names, onStage, onAddStage, stageEditing, editing, parts, at, go, onOpenInJobs, onEdit, onDelete, onSaveNote, cover, dress }: PageProps & { job: Job; apply: Apply; at: PartsAt; go: (at: PartsAt) => void; cover?: React.ReactNode; dress?: React.ReactNode }) {
   const flush = React.useRef<() => void>(() => {});
   const take = useRemoval();
   const part = parts && partAt(job, at);
-  if (parts && part) return <PartPage job={job} part={part} tools={parts} apply={apply} at={at} onGo={go} />;
+  if (parts && part) return <PartPage job={job} part={part} tools={parts} apply={apply} at={at} onGo={go} cover={cover} />;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* Anywhere on the page that is not a field of its own; a link and the brief keep the browser's list. */}
       <div className="wb-page" {...take.rightClick(job.name, on => (on.closest('a, .wb-note') ? [] : [{ label: tr("ลบงาน"), run: () => onDelete(job) }]))}>
+        {cover}
         <div className="wb-page-in">
           <div>
+            {dress}
             <JobTitle job={job} apply={apply} disabled={!editing} />
             <JobFields job={job} editing={editing} apply={apply} stage={
               <PeekRow icon={CircleDot} label={tr("สถานะงาน")} clear={onStage && ownStageOf(job, stages) && { label: tr("ล้างสถานะ"), clears: true, run: () => onStage(job.id, NO_STAGE) }}><StageField stages={stages} current={ownStageOf(job, stages)} ends={endsOf(names, job)} group={stageIdOf(job, stages)} disabled={!onStage} editing={stageEditing} label={tr("สถานะของ {0}", job.name)} onPick={stageId => onStage?.(job.id, stageId)} onAdd={onAddStage && (label => onAddStage(label, job.id))} /></PeekRow>
             } />
+            <JobSheetRow job={job} />
           </div>
           {parts && <JobParts job={job} tools={parts} apply={apply} at={at} onGo={go} />}
           <JobWorkArea job={job} onSaveNote={onSaveNote} flush={flush} />

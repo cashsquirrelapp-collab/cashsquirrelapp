@@ -324,7 +324,7 @@ export function PartBar({ job, part, tools, apply, at, onGo, phone = false, line
 }
 
 /** A piece's own page, in place of the job's in the same window: nothing under it but the brief and the files. On computers its PartBar is the window's top line. */
-export function PartPage(props: PieceProps) {
+export function PartPage({ cover, ...props }: PieceProps & { /** The job's picture, across the top of the page. */ cover?: React.ReactNode }) {
   const { job, part, tools, apply, at, onGo, phone = false, line } = props;
   const row = partAsJob(part), todayKey = toLocalDateKey();
   const save = usePartsSave(job, tools, apply);
@@ -362,7 +362,7 @@ export function PartPage(props: PieceProps) {
   if (phone) return <div ref={root} className="wb-partpage is-phone" data-testid="part-page"><PartBar key={part.id} {...props} line={undefined} />{title}{line}{fields}<div className="ksm-peek-work">{work}</div></div>;
   return (
     <div ref={root} className="wb-partpage flex min-h-0 flex-1 flex-col" data-testid="part-page">
-      <div className="wb-page" {...pressed}><div className="wb-page-in"><div>{title}{fields}</div>{work}</div></div>
+      <div className="wb-page" {...pressed}>{cover}<div className="wb-page-in"><div>{title}{fields}</div>{work}</div></div>
       {take.menu}
     </div>
   );

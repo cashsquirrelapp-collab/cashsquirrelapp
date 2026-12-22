@@ -360,4 +360,7 @@ test('a card\'s photograph suits what the job is called, is the same every time,
   assert.equal(new Set(cardPictures(twelve).values()).size, 12, 'twelve jobs of one kind, no picture twice');
   for (const one of cardPictures(Array.from({ length: 200 }, (_, at) => named(`n${at}`, 'งาน', 1 + at % 28))).values()) assert.ok(BOARD_COVERS.includes(one));
   assert.ok(['filmset', 'camera'].includes(cardPictures([named('t', '', 1, 'Video Production')]).get('t')!), 'a job with no telling name goes by its kind');
+  // Chosen by the person: worn by that job alone, whatever its name; one the app does not know is as none.
+  const dressed = cardPictures(jobs.map(one => (one.id === 'c' ? { ...one, cover: 'sandbar' } : one.id === 'd' ? { ...one, cover: 'nothing' } : one)));
+  assert.deepEqual([...dressed].sort(), [...new Map([...pictures, ['c', 'sandbar'] as const])].sort());
 });

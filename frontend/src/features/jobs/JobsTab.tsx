@@ -38,6 +38,10 @@ import { WorkViewSwitch, type WorkView } from '../calendar/WorkViews';
 import { jobFromDraft } from '../calendar/jobDraft';
 import { tableOrder, type TableSort } from '../calendar/boardData';
 import { useFileCounts } from '../calendar/useFileCounts';
+import { useBoardTop } from '../calendar/useBoardTop';
+import { picturesOf } from '../calendar/cardPicture';
+import { JobThumb } from '../calendar/JobPicture';
+import type { BoardLook } from '../../../../shared/boardLook';
 import { deliveryEdit } from './jobFieldEdits';
 import type { MoveNotice } from '../calendar/useStageMove';
 import { sortJobs, matchesPeriod, periodMonths, monthKeyOf, type JobSort, type JobPeriod } from './jobSort';
@@ -100,12 +104,15 @@ interface JobsTabProps {
   sheetBusy?: (id: string) => boolean;
   fullFeatureAccess?: boolean;
   /** May return the new job's id, so the row can be lit up once it is saved. */
-  onAddJob: (job: Omit<Job, 'id'>) => string | void;
+  onAddJob: (job: Omit<Job, 'id'> & { id?: string }) => string | void;
   onEditJob: (id: string, updated: Partial<Job>, notice?: MoveNotice) => void;
   /** A job typed straight into the table; gives its id back. */
   onCreateJob?: (job: Omit<Job, 'id'>) => string;
   /** The same jobs as a board, a calendar or a timeline (WorkViews.tsx). */
   onSwitchView?: (view: WorkView) => void;
+  /** The cover over the four views (useBoardTop.tsx), and that it stands at the top of the page. */
+  onDressBoard?: (change: (look: BoardLook) => Partial<BoardLook>) => void;
+  onCrown?: (on: boolean) => void;
   onDeleteJob: (id: string) => void;
   settings: AppSettings;
   /** The account's own สถานะงาน, the same list ตารางงาน uses. */
@@ -158,6 +165,8 @@ export default function JobsTab({
   onEditJob,
   onCreateJob,
   onSwitchView,
+  onDressBoard,
+  onCrown,
   onDeleteJob,
   settings,
   onChangeStages,
@@ -324,6 +333,8 @@ export default function JobsTab({
   const { stages, columnTools, stageEditing } = work, columns = work.columns;
   const [managing, setManaging] = useState(false);
   const fileCounts = useFileCounts();
+  const top = useBoardTop({ settings, jobs, phone: mobile, onDressBoard, onCrown });
+  const pictures = picturesOf(jobs);
   const [moved, setMoved] = useState(() => !mobile && !movedSeen() && Boolean(settings.workStages?.length || settings.appointments?.length));
   const movedDone = () => { setMoved(false); try { localStorage.setItem(MOVED_KEY, '1'); } catch { /* told again next time */ } };
 
@@ -799,11 +810,13 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
         data-job-id={j.id}
         role="button"
         tabIndex={0}
-        onClick={() => setEditingJob(j)}
-        onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); setEditingJob(j); } }}
+        // The job's own page with its picture across the top, the same one as from the other views (owner, 2026-12-23); แก้ไขงาน is on it.
+        onClick={() => setOpened({ job: j.id, part: null })}
+        onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); setOpened({ job: j.id, part: null }); } }}
         className={`ksm-jobcard ${tone} ${highlightedJobId === j.id ? 'job-spotlight' : ''}`}
       >
         <div className="ksm-jobcard-top">
+          <JobThumb picture={pictures.get(j.id)} />
           <div className="ksm-grow">
             <p className="ksm-jobclient">{j.client || tr("ไม่ระบุลูกค้า")}{typeLabel(j) ? ` · ${typeLabel(j)}` : ''}</p>
             <p className="ksm-jobtitle">{j.name}</p>
@@ -865,9 +878,10 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
   );
 
   return (
-    <div className={mobile ? 'page-content ksm ksm-screen' : 'page-content'} ref={mobile ? card.rootRef : undefined}>
-      {/* Page header */}
-      {mobile ? (
+    <div className={mobile ? `page-content ksm ksm-screen${top.crowned ? ' is-crowned-phone' : ''}` : `page-content${top.crowned ? ' is-crowned' : ''}`} ref={mobile ? card.rootRef : undefined}>
+      {/* The picture the person chose is the top of every view of งาน, in place of the header and its figures: it says the same ones. */}
+      {!mobile && top.crown && <div className={top.beside}>{top.crown}</div>}
+      {mobile && top.crown ? top.crown : mobile ? (
         <section className="ksm-summary ksm-pagehero" aria-labelledby="jobs-title"
           style={card.expanded ? { height: card.lead + 8 + card.expanded + 18, top: -(10 + card.lead) } : undefined}>
           {/* The terracotta of the top bar runs on behind the title and the card's upper part, as on the overview. */}
@@ -941,6 +955,63 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
         </section>
       ) : (
       <PageHeader page="jobs" className="mb-4">
+        {onSwitchView && <WorkViewSwitch view="table" onSwitch={view => { movedDone(); onSwitchView(view); }} />}
+      </PageHeader>
+      )}
+      {top.dresser}
+      <IncomeExportDialog open={incomeExportOpen} jobs={jobs} onClose={() => setIncomeExportOpen(false)} notify={triggerAlert} />
+
+      {mobile ? (
+        <>
+          {onSwitchView && <WorkViewSwitch phone view="table" onSwitch={onSwitchView} />}
+          {onSheetSync && <SheetJobsLine jobs={jobs} onSync={onSheetSync} onSendUnsynced={onSheetSend} busy={sheetBusy} confirm={triggerConfirm} mobile />}
+          <div className={top.crowned ? 'ksm-findrow' : undefined}>
+            <div className="ksm-search">
+              <KsIcon name="search" />
+              <input type="text" inputMode="search" placeholder={top.crowned ? tr("ค้นหางาน") : tr("ค้นหางาน ลูกค้า หรือบันทึก")} value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} aria-label={tr("ค้นหางาน")} enterKeyHint="search" />
+            </div>
+            {/* The month and the tools, which stand in the header when there is no picture in its place. */}
+            {top.crowned && <>
+              <button type="button" className="ksm-findbtn" onClick={(event) => openPanel(event, 'month')} aria-haspopup="dialog" aria-expanded={panel?.kind === 'month'} aria-label={tr("ช่วงเวลา: {0}", periodLabel(period))}>
+                <span>{periodLabel(period)}</span><KsIcon name="down" size={15} />
+              </button>
+              <button type="button" className={`ksm-findbtn is-icon${activeFilterCount > 0 || sortBy !== 'recent' ? ' is-active' : ''}`} onClick={(event) => openPanel(event, 'filter')} aria-haspopup="dialog" aria-expanded={panel?.kind === 'filter'} aria-label={tr("ตัวกรองและเครื่องมืองาน")}>
+                <KsIcon name="filter" size={18} />{(activeFilterCount > 0 || sortBy !== 'recent') && <i aria-hidden="true" />}
+              </button>
+            </>}
+          </div>
+          <div className="ksm-tabs" role="tablist" aria-label={tr("สถานะงาน")}>
+            {tabs.map(tab => (
+              <button key={tab.key} type="button" role="tab" aria-selected={subTab === tab.key} onClick={() => setSubTab(tab.key)}>
+                {tab.key === 'waiting_payment' ? tr("รอรับ") : tab.key === 'closed' ? tr("ปิดงาน") : tr(tab.label)}<span className="ksm-count">{tab.count}</span>
+              </button>
+            ))}
+          </div>
+          {(activeFilterCount > 0 || searchTerm.trim() !== '') && (
+            <div className="ksm-filter-note">
+              <button type="button" onClick={(event) => openPanel(event, 'month')} aria-haspopup="dialog" aria-expanded={panel?.kind === 'month'} aria-label={tr("ช่วงเวลา: {0}", periodLabel(period))}>
+                {tr("กรอง:")}{' '}{activeFilterCount > 0 ? tr("{0} ตัวกรอง", activeFilterCount) : tr("ทุกประเภท")} · {period.kind === 'all' ? tr("ทุกเดือน") : periodLabel(period)}
+              </button>
+              <button type="button" className="ksm-link" onClick={clearFilters}>{tr("ล้าง")}</button>
+            </div>
+          )}
+        </>
+      ) : (<>
+      {/* What is looked for on the left, what is done on the right; the four views stand in the header, as in each of them. */}
+      <div className="work-bar">
+        <div className="work-find">
+          <label className="wb-search"><Search aria-hidden="true" />
+            <input type="text" placeholder={tr("ค้นหางานหรือลูกค้า")} aria-label={tr("ค้นหางาน")} value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+            {searchTerm && <button type="button" onClick={() => setSearchTerm('')} aria-label={tr("ล้างคำค้นหา")}><X aria-hidden="true" /></button>}
+          </label>
+          <button type="button" className={`wb-btn${period.kind !== 'all' ? ' is-on' : ''}`} onClick={(event) => openPanel(event, 'month')} aria-haspopup="dialog" aria-expanded={panel?.kind === 'month'} aria-label={tr("ช่วงเวลา: {0}", periodLabel(period))}>
+            <CalendarDays aria-hidden="true" /><span>{periodLabel(period)}</span><ChevronDown aria-hidden="true" />
+          </button>
+          <button type="button" className={`wb-btn${activeFilterCount > 0 ? ' is-on' : ''}`} onClick={(event) => openPanel(event, 'filter')} aria-haspopup="dialog" aria-expanded={panel?.kind === 'filter'}>
+            <Filter aria-hidden="true" /><span>{tr("ตัวกรอง")}</span>{activeFilterCount > 0 && <b>{activeFilterCount}</b>}
+          </button>
+        </div>
+        <div data-toast-under className="work-acts">
         {onOpenImport && (
           <button type="button" onClick={onOpenImport} className={uiSecondaryButton} data-testid="jobs-import-button">
             <FileSpreadsheet className="h-4 w-4" /><span>{tr("นำเข้าจาก Excel")}</span>
@@ -969,49 +1040,6 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
           <span className="hidden sm:inline">{tr("เพิ่มงาน")}</span>
           <span className="sm:hidden">{tr("เพิ่ม")}</span>
         </button>
-      </PageHeader>
-      )}
-      <IncomeExportDialog open={incomeExportOpen} jobs={jobs} onClose={() => setIncomeExportOpen(false)} notify={triggerAlert} />
-
-      {mobile ? (
-        <>
-          {onSwitchView && <WorkViewSwitch phone view="table" onSwitch={onSwitchView} />}
-          {onSheetSync && <SheetJobsLine jobs={jobs} onSync={onSheetSync} onSendUnsynced={onSheetSend} busy={sheetBusy} confirm={triggerConfirm} mobile />}
-          <div className="ksm-search">
-            <KsIcon name="search" />
-            <input type="text" inputMode="search" placeholder={tr("ค้นหางาน ลูกค้า หรือบันทึก")} value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} aria-label={tr("ค้นหางาน")} enterKeyHint="search" />
-          </div>
-          <div className="ksm-tabs" role="tablist" aria-label={tr("สถานะงาน")}>
-            {tabs.map(tab => (
-              <button key={tab.key} type="button" role="tab" aria-selected={subTab === tab.key} onClick={() => setSubTab(tab.key)}>
-                {tab.key === 'waiting_payment' ? tr("รอรับ") : tab.key === 'closed' ? tr("ปิดงาน") : tr(tab.label)}<span className="ksm-count">{tab.count}</span>
-              </button>
-            ))}
-          </div>
-          {(activeFilterCount > 0 || searchTerm.trim() !== '') && (
-            <div className="ksm-filter-note">
-              <button type="button" onClick={(event) => openPanel(event, 'month')} aria-haspopup="dialog" aria-expanded={panel?.kind === 'month'} aria-label={tr("ช่วงเวลา: {0}", periodLabel(period))}>
-                {tr("กรอง:")}{' '}{activeFilterCount > 0 ? tr("{0} ตัวกรอง", activeFilterCount) : tr("ทุกประเภท")} · {period.kind === 'all' ? tr("ทุกเดือน") : periodLabel(period)}
-              </button>
-              <button type="button" className="ksm-link" onClick={clearFilters}>{tr("ล้าง")}</button>
-            </div>
-          )}
-        </>
-      ) : (<>
-      {/* The four views on the left, where they stay in each of them; what is looked for on the right. */}
-      <div className="work-bar">
-        {onSwitchView && <WorkViewSwitch view="table" onSwitch={view => { movedDone(); onSwitchView(view); }} />}
-        <div className="work-find">
-          <label className="wb-search"><Search aria-hidden="true" />
-            <input type="text" placeholder={tr("ค้นหางานหรือลูกค้า")} aria-label={tr("ค้นหางาน")} value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
-            {searchTerm && <button type="button" onClick={() => setSearchTerm('')} aria-label={tr("ล้างคำค้นหา")}><X aria-hidden="true" /></button>}
-          </label>
-          <button type="button" className={`wb-btn${period.kind !== 'all' ? ' is-on' : ''}`} onClick={(event) => openPanel(event, 'month')} aria-haspopup="dialog" aria-expanded={panel?.kind === 'month'} aria-label={tr("ช่วงเวลา: {0}", periodLabel(period))}>
-            <CalendarDays aria-hidden="true" /><span>{periodLabel(period)}</span><ChevronDown aria-hidden="true" />
-          </button>
-          <button type="button" className={`wb-btn${activeFilterCount > 0 ? ' is-on' : ''}`} onClick={(event) => openPanel(event, 'filter')} aria-haspopup="dialog" aria-expanded={panel?.kind === 'filter'}>
-            <Filter aria-hidden="true" /><span>{tr("ตัวกรอง")}</span>{activeFilterCount > 0 && <b>{activeFilterCount}</b>}
-          </button>
         </div>
       </div>
       {onSheetSync && <SheetJobsLine jobs={jobs} onSync={onSheetSync} onSendUnsynced={onSheetSend} busy={sheetBusy} confirm={triggerConfirm} />}
@@ -1031,7 +1059,7 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
       </>)}
 
       {/* Jobs list: table from sm up, compact cards on phones */}
-      <div>
+      <div className={mobile ? undefined : top.beside}>
       {jobs.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-[14px] border border-brand-border bg-brand-white px-6 py-10 text-center">
           <Mascot mood="happy" size={72} />
@@ -1087,9 +1115,9 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
         </>
       ) : (
         <WorkTable jobs={openRows} closed={asIs ? { jobs: closedRows, count: closedRows.length, open: closedOpen || openRows.length === 0, onToggle: openRows.length ? () => setClosedOpen(v => !v) : undefined } : undefined}
-          stages={stages} names={work.names} fileCounts={fileCounts} columns={columnTools} sort={tableSort} onSort={setTableSort} lit={highlightedJobId} foot={outOfPeriodLine || undefined}
-          onOpen={j => setOpened({ job: j.id, part: null })} onMove={work.onStageHere} onAddStage={work.onAddStageHere} editing={stageEditing} onNewStage={work.newStage} onCreate={typeHere}
-          onSetDate={(j, date) => { const patch = deliveryEdit(j, date); if (patch) work.saveCell(j, patch); }} onSave={work.saveCell} onInstalment={openInstallmentPayment}
+          stages={stages} names={work.names} fileCounts={fileCounts} columns={columnTools} sort={tableSort} onSort={setTableSort} lit={highlightedJobId} foot={outOfPeriodLine || undefined} pictures={pictures}
+          onOpen={j => setOpened({ job: j.id, part: null })} onMove={work.onStageHere} onAddStage={work.onAddStageHere} onTakeBack={j => markWorking(j, true)} editing={stageEditing} onNewStage={work.newStage} onCreate={typeHere}
+          onSetDate={(j, date) => { const patch = deliveryEdit(j, date); if (patch) work.saveCell(j, patch, date ? tr("ย้ายวันส่งงานแล้ว") : tr("เอากำหนดส่งของ {0} ออกแล้ว", j.name), true); }} onSave={work.saveCell} onInstalment={openInstallmentPayment}
           extras={extrasButton} certificate={showWht50 ? j => <Wht50Chip job={j} /> : undefined} pieces={{ button: partsButton, under: partsUnder }} menu={rowMenu}
           removal={j => ({ label: tr("ลบงาน"), run: () => onDeleteJob(j.id) })} />
       )}
@@ -1375,11 +1403,11 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
       {work.dialogs}
       {/* A piece pressed under its job: the same page as in ตารางงาน. */}
       {mobile ? (
-        <JobPeekSheet job={openedJob} editing={work.jobEditing} parts={work.partsTools} openPart={opened?.part ?? null} onClose={closeOpened}
+        <JobPeekSheet job={openedJob} picture={openedJob ? pictures.get(openedJob.id) : undefined} editing={work.jobEditing} parts={work.partsTools} openPart={opened?.part ?? null} onClose={closeOpened}
           work={{ stages, names: work.names, onStage: work.onStageHere, onAddStage: work.onAddStageHere, onSaveNote: work.saveNote }}
           onEdit={j => { closeOpened(); setEditingJob(j); }} onDelete={j => { closeOpened(); onDeleteJob(j.id); }} />
       ) : (
-        <CalendarJobPeek job={openedJob} stages={stages} names={work.names} onStage={work.onStageHere} onAddStage={work.onAddStageHere} stageEditing={stageEditing} editing={work.jobEditing} parts={work.partsTools} openPart={opened?.part ?? null} onClose={closeOpened} onSaveNote={work.saveNote}
+        <CalendarJobPeek job={openedJob} picture={openedJob ? pictures.get(openedJob.id) : undefined} stages={stages} names={work.names} onStage={work.onStageHere} onAddStage={work.onAddStageHere} stageEditing={stageEditing} editing={work.jobEditing} parts={work.partsTools} openPart={opened?.part ?? null} onClose={closeOpened} onSaveNote={work.saveNote}
           onEdit={j => { closeOpened(); setEditingJob(j); }} onDelete={j => { closeOpened(); onDeleteJob(j.id); }} />
       )}
       {onChangeStages && <StageManager open={managing} stages={stages} names={work.names} order={settings.stageOrder} jobs={jobs} onClose={() => setManaging(false)} onSave={(next, order) => { setManaging(false); onChangeStages(next, false, order); }} />}

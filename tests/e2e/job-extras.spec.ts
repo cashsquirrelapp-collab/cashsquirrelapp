@@ -245,9 +245,9 @@ for(const [name,width,height,dark] of KINDS)test(`${name}: on a card of the boar
 
 test('from a row of the table, and from the job page in full',async({page})=>{
  const saved=await open(page,1440,900,'/calendar?view=table',{jobs:COUNTED});
- await page.locator('tr[data-job="lot"]').getByRole('button',{name:/^การรับเงินของ/}).click();
- await expect(page.getByRole('dialog',{name:/^การรับเงินของ/}).getByRole('button',{name:/^คิดเงินเพิ่ม/})).toContainText('+฿600');
- await page.getByRole('dialog',{name:/^การรับเงินของ/}).getByRole('button',{name:/^คิดเงินเพิ่ม/}).click();
+ const extra=page.locator('tr[data-job="lot"]').getByTestId('job-extras-line');
+ await expect(extra).toContainText('+฿600');
+ await extra.click();
  const box=page.getByTestId('extras-dialog');
  await box.getByRole('button',{name:'ลด ดราฟ · คลิป 1 หนึ่งครั้ง'}).click();
  await expect.poll(()=>lastJob(saved,'lot')).toMatchObject({value:45300});
@@ -275,10 +275,12 @@ for(const [name,width,height,dark] of KINDS)test(`${name}: หน้างาน
  await clear(page);await shot(page,`jobs-dialog-${name}`);
  await page.keyboard.press('Escape');await expect(box).toHaveCount(0);
  // The phone's card says รวมคิดเพิ่ม; the computer's row is one pill "คิดเพิ่ม +฿600" (owner, 2026-12-22: "ปุ่มมันยังไม่ค่อย professional").
- await expect(page.getByTestId('job-extras-line').filter({visible:true}).first()).toContainText(name.startsWith('phone')?'รวมคิดเพิ่ม ฿600':'คิดเพิ่ม+฿600');
+ await expect(page.locator('[data-job-id="lot"]').filter({visible:true}).first().getByTestId('job-extras-line')).toContainText(name.startsWith('phone')?'รวมคิดเพิ่ม ฿600':'คิดเพิ่ม+฿600');
  await clear(page);await shot(page,`jobs-list-${name}`);
  // The form: nothing typed, it only makes way; something typed is kept first.
- const openForm=async()=>{await page.getByText('แพ็กเกจคลิปสั้น').filter({visible:true}).first().click();await expect(page.getByText('รวมยอดคิดเพิ่ม ฿600 ไว้แล้ว')).toBeVisible();};
+ // the name opens the job's own page, and แก้ไขงาน on it the form
+ const toForm=async(called:string)=>{await page.locator('[data-job-id="lot"]').filter({visible:true}).first().getByText(called).first().click();await page.getByRole('dialog').getByRole('button',{name:'แก้ไขงาน'}).click();};
+ const openForm=async()=>{await toForm('แพ็กเกจคลิปสั้น');await expect(page.getByText('รวมยอดคิดเพิ่ม ฿600 ไว้แล้ว')).toBeVisible();};
  await openForm();
  await clear(page);await shot(page,`jobs-form-${name}`);
  const before=saved.length;
@@ -295,7 +297,7 @@ for(const [name,width,height,dark] of KINDS)test(`${name}: หน้างาน
  await expect.poll(()=>lastJob(saved,'lot')).toMatchObject({name:'แพ็กเกจคลิปสั้น รอบสอง',value:45900});
  await page.keyboard.press('Escape');await expect(box).toHaveCount(0);
  // Something missing: the form says so and stays; saved later with its own button, nothing opens over the list.
- await page.getByText('แพ็กเกจคลิปสั้น รอบสอง').filter({visible:true}).first().click();
+ await toForm('แพ็กเกจคลิปสั้น รอบสอง');
  const title=page.locator('form').getByRole('textbox',{name:/^ชื่องาน/});
  await title.fill('');
  await page.locator('.job-extras-open').click();

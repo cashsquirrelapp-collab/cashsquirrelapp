@@ -11,6 +11,10 @@ import { JobFields, JobTitle, ValueField, useSavedLine, type JobEditing } from '
 import { JobWorkArea } from './JobWorkArea';
 import { JobParts, PARTS_START, PartPage, partAt, type PartsTools } from './JobParts';
 import { StagePicker } from './StagePicker';
+import { JobCover } from './JobPicture';
+import { CoverButton, CoverChoice } from './JobDress';
+import { JobSheetRow } from './JobSheetRow';
+import type { BoardCoverId } from '../../../../shared/boardLook';
 
 import { tr } from '../../i18n/tr';
 // A job opened on a phone from any view of ตารางงาน: a sheet from the bottom, set like a statement (owner, 2026-10-21:
@@ -20,7 +24,7 @@ import { tr } from '../../i18n/tr';
 
 export interface JobWork { stages: readonly WorkStage[]; names: GroupNames; onStage: (jobId: string, stageId: string) => void; onAddStage?: (label: string, jobId: string) => void; onSaveNote: (job: Job, note: string) => void }
 
-interface SheetProps { work?: JobWork; editing?: JobEditing; parts?: PartsTools; /** Open on this piece of the job. */ openPart?: string | null; /** Absent in หน้างาน itself. */ onOpenInJobs?: (job: Job) => void; onEdit: (job: Job) => void; onDelete: (job: Job) => void }
+interface SheetProps { /** The job's own photograph, as on its card. */ picture?: BoardCoverId; work?: JobWork; editing?: JobEditing; parts?: PartsTools; /** Open on this piece of the job. */ openPart?: string | null; /** Absent in หน้างาน itself. */ onOpenInJobs?: (job: Job) => void; onEdit: (job: Job) => void; onDelete: (job: Job) => void }
 
 export function JobPeekSheet({ job, onClose, ...rest }: SheetProps & { job: Job | null; onClose: () => void }) {
   const pull = useDragControls();
@@ -58,7 +62,7 @@ export function JobPeekSheet({ job, onClose, ...rest }: SheetProps & { job: Job 
   );
 }
 
-function PhoneJobCard({ job, work, editing, parts, openPart = null, onPull, onOpenInJobs, onEdit, onDelete }: SheetProps & { job: Job; onPull: (event: React.PointerEvent) => void }) {
+function PhoneJobCard({ job, picture, work, editing, parts, openPart = null, onPull, onOpenInJobs, onEdit, onDelete }: SheetProps & { job: Job; onPull: (event: React.PointerEvent) => void }) {
   const net = jobNetReceivable(job), received = job.received || 0, pending = Math.max(0, job.pending || 0), payment = paymentOf(job);
   const badge = { paid: { cls: 'done', label: tr("รับเงินครบแล้ว") }, partial: { cls: 'partial', label: tr("รับบางส่วน") }, unpaid: { cls: 'pending', label: tr("ยังไม่ได้รับเงิน") } }[payment];
   const share = net > 0 ? Math.min(1, received / net) : 0;
@@ -66,11 +70,13 @@ function PhoneJobCard({ job, work, editing, parts, openPart = null, onPull, onOp
   const { apply, line } = useSavedLine(job, editing);
   const [at, go] = React.useState({ ...PARTS_START, part: openPart });
   const part = parts && partAt(job, at);
-  const pull = <div className="ksm-peek-pull" onPointerDown={onPull} aria-hidden="true"><span className="ksm-peek-grip" /></div>;
+  const [dressing, setDressing] = React.useState(false), canDress = Boolean(picture && editing && !part);
+  const pull = <div className={`ksm-peek-pull${picture ? ' has-cover' : ''}`} onPointerDown={onPull}><JobCover picture={picture} /><span className="ksm-peek-grip" aria-hidden="true" />{canDress && <CoverButton open={dressing} onToggle={() => setDressing(now => !now)} />}</div>;
   if (parts && part) return <div className="ksm ksm-peek">{pull}<PartPage phone job={job} part={part} tools={parts} apply={apply} at={at} onGo={go} line={line} /></div>;
   return (
     <div className="ksm ksm-peek">
       {pull}
+      {canDress && dressing && <CoverChoice picture={picture} chosen={Boolean(job.cover)} onChoose={cover => apply({ cover }, tr("เปลี่ยนภาพของงานแล้ว"))} />}
       <header className="ksm-peek-titlerow">
         <div className="min-w-0 flex-1"><JobTitle job={job} apply={apply} disabled={!editing} /></div>
         <span className={`ksm-peek-status is-${badge.cls}`}>{badge.label}</span>
@@ -85,7 +91,7 @@ function PhoneJobCard({ job, work, editing, parts, openPart = null, onPull, onOp
           <div><small>{tr("ค้างรับ")}</small><b className={pending > 0 ? 'is-owed' : ''}>{formatCurrency(pending)}</b></div>
         </div>
       </section>
-      <div className="ksm-peek-rows"><JobFields phone job={job} editing={editing} apply={apply} /></div>
+      <div className="ksm-peek-rows"><JobFields phone job={job} editing={editing} apply={apply} /><JobSheetRow phone job={job} /></div>
       {parts && <JobParts phone job={job} tools={parts} apply={apply} at={at} onGo={go} />}
       {work ? <div className="ksm-peek-work"><JobWorkArea job={job} onSaveNote={work.onSaveNote} flush={flush} phone /></div> : job.note && <p className="ksm-peek-note">{tr("หมายเหตุ: {0}", job.note)}</p>}
       <div className="ksm-peek-actions">

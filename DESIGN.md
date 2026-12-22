@@ -654,9 +654,16 @@ Earlier rounds, for the parts that remain:
   the day its money comes (14.5px, phones 16.5px; the next instalment's, never a delivery day in its place); how much (13.5px, phones 15px).
   Client, planned delivery (red with "เลย N วัน" past it) and brief/file marks are small, then its status and payment to press.
   A photograph runs across the card's top with the name, client and delivery on its foot in white (owner, 2026-12-23, of six looks: "ที่ 5"): one of the
-  board's 27, chosen by what the job is called (`cardPicture.ts`), no picture twice among any twelve jobs begun in a row; nothing is saved. The dark under the words belongs to
+  board's 27, chosen by what the job is called (`cardPicture.ts`), no picture twice among any twelve jobs begun in a row; nothing is saved until the person chooses one (below). The dark under the words belongs to
   the words and grows with them; every photograph is measured at 4.5 (`board-look.spec.ts`). A piece's card keeps its own picture, or none.
   Computers drag a card as well. Every move says where to, with เลิกทำ.
+- The job's picture goes with it everywhere (owner, 2026-12-23: "ฝากทำส่วนของปฏิทิน ตาราง และ ไทม์ไลน์ รวมด้วยนะ ... จะต้องเห็นปกข้างบนด้วย"): 40px beside the name in the
+  table, the timeline and a day's cards (iPads 32px, phones 48px), and across the top of the opened job (`JobPicture.tsx`): edge to edge, 104–176px, the
+  buttons on it as round white glass. It scrolls away with the page down to a 52px strip, so the buttons always stand on the picture and never on words.
+- เพิ่มงาน and แก้ไขงาน wear it too (owner, 2026-12-23, of the plain form: "มันดูเลี่ยนและดูเฉยไปนิดนึง ... เพิ่มมูดโทนให้คนตกแต่งได้ด้วยก็ดี"; `JobDress.tsx`): the picture melts
+  into another as the name is typed, before anything is saved. เปลี่ยนภาพ on it, at the left, opens four tones as word pills (โทนอุ่น, โทนสดใส, โทนสงบ, โทนเข้ม) and the six to
+  eight pictures of one, four in a row; the chosen has the orange ring and tick of the board's covers. The same button is on the opened job. A chosen picture is
+  kept on the job (`cover`) and never changes another job's; "กลับไปใช้ภาพตามชื่องาน" takes it off.
 - แต่งบอร์ด (owner, 2026-12-22: "ให้ผู้ใช้แต่งบอร์ดของตัวเองได้ เช่นใส่ปก ตกแต่งเองได้ คล้ายวิชั่นบอร์ด แต่เป็นบอร์ดเกี่ยวกับงานและการรับเงิน"): a cover, the
   board's name, a line of their own, pictures and notes pinned to it (8 at most) and the paper under the columns (`settings.boardLook`,
   shared/boardLook.ts). Nothing stands over the board until they choose it. The app's own covers are 27 photographs of the real world, people at work

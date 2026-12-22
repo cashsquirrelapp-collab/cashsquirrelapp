@@ -19,6 +19,8 @@ import JobReminderField, { reminderError, type ReminderAccess } from './JobRemin
 import { SheetRowLine } from '../labs/SheetSource';
 import { withField, type FieldValue } from '../../../../shared/jobColumns';
 import { ColumnRows, type ColumnTools } from '../calendar/JobColumns';
+import { cardPictures } from '../calendar/cardPicture';
+import { CoverButton, CoverChoice, FormCover } from '../calendar/JobDress';
 import { tr, T } from '../../i18n/tr';
 type Payment = 'unpaid' | 'paid' | 'partial' | 'installment';
 type FieldKey = 'name' | 'value' | 'postDate' | 'received' | 'installments' | 'type' | 'wht' | 'remind';
@@ -86,7 +88,7 @@ interface JobFormDrawerProps {
   onExtras?: (id: string) => void;
   /** The columns the person made for their own trade, filled in here too: a phone has no table. */
   columns?: ColumnTools;
-  onAdd: (job: Omit<Job, 'id'>) => void;
+  onAdd: (job: Omit<Job, 'id'> & { id?: string }) => void;
   onEdit: (id: string, updated: Partial<Job>) => void;
   /** เตือนใน LINE (JobReminderField): the plan and the LINE link; absent (a guest, a shared group), not offered. */
   reminderAccess?: ReminderAccess;
@@ -122,6 +124,16 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
   const [type, setType] = React.useState('ยังไม่ระบุ');
   const [customType, setCustomType] = React.useState('');
   const [note, setNote] = React.useState('');
+  // The picture it wears: the one chosen here, else the one its name suggests, worked out with the id it is going to have so the board shows the same.
+  const [cover, setCover] = React.useState<string | null>(null);
+  const [dressing, setDressing] = React.useState(false);
+  const [newId, setNewId] = React.useState(() => crypto.randomUUID() as string);
+  const calledNow = React.useDeferredValue(name);
+  const picture = React.useMemo(() => {
+    if (!open) return undefined;
+    const wearing = { id: job?.id ?? newId, name: calledNow, type, startDate, cover };
+    return cardPictures([...jobs.filter(item => item.id !== wearing.id), wearing]).get(wearing.id);
+  }, [open, job?.id, newId, calledNow, type, startDate, cover, jobs]);
   // What was typed in the person's own columns, by column: only these are saved over the job.
   const [ownTyped, setOwnTyped] = React.useState<Record<string, FieldValue | null>>({});
   // เตือนใน LINE: written only when changed, so a job saved for something else keeps the reminder it had.
@@ -173,6 +185,9 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
     setType(job?.type || 'ยังไม่ระบุ');
     setCustomType('');
     setNote(job?.note ?? '');
+    setCover(job?.cover ?? null);
+    setDressing(false);
+    setNewId(crypto.randomUUID());
     setOwnTyped({});
     const savedDate = typeof job?.remindAt === 'string' && /^\d{4}-\d{2}-\d{2}/.test(job.remindAt) ? job.remindAt.slice(0, 10) : '';
     const savedTime = savedDate && typeof job?.remindTime === 'string' ? job.remindTime : '';
@@ -405,17 +420,22 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
         ? { depositDate: depositDate || todayStr(), depositAmount: receivedFinal }
         : receivedFinal > 0 ? {} : { depositDate: null, depositAmount: 0 };
       const stagePatch = (job.isPosted !== false) !== isPosted ? { stageByHand: true } : {};
-      onEdit(job.id, { ...paymentStatusPatch, ...depositPatch, ...stagePatch, ...fields });
+      onEdit(job.id, { ...paymentStatusPatch, ...depositPatch, ...stagePatch, ...fields, ...(cover !== (job.cover ?? null) ? { cover } : {}) });
       if (toExtras.current) onExtras?.(job.id);
     } else {
       onAdd({
         ...fields,
+        id: newId,
+        ...(cover ? { cover } : {}),
         paymentStatus: derivedPaymentStatus,
         ...(payment === 'partial' && receivedFinal > 0 ? { depositDate: depositDate || todayStr(), depositAmount: receivedFinal } : {}),
       });
     }
     onClose();
   };
+
+  const coverTop = picture && <FormCover picture={picture}><CoverButton open={dressing} onToggle={() => setDressing(now => !now)} /></FormCover>;
+  const coverChoice = dressing && <CoverChoice picture={picture} chosen={Boolean(cover)} onChoose={setCover} />;
 
   const labelClass = 'mb-1.5 block text-[13px] font-medium text-brand-text';
   const inputClass = (error?: string) =>
@@ -825,12 +845,13 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
       transition={{ duration: 0.22, ease: 'easeOut' }}
       className="ksm ksm-sheet ksm-jobsheet"
     >
+      {/* On the picture, which goes up with the form as far as a strip these stand on. */}
       <div className="ksm-sheet-grip" aria-hidden="true" />
-      <header className="ksm-sheet-header">
-        <h2 id="job-form-title">{isEdit ? tr("แก้ไขงาน") : tr("เพิ่มงาน")}</h2>
-        <button type="button" className="ksm-sheet-close" onClick={onClose} aria-label={tr("ปิด")}><KsIcon name="close" /></button>
-      </header>
+      <button type="button" className="ksm-sheet-close" onClick={onClose} aria-label={tr("ปิด")}><KsIcon name="close" /></button>
       <div className="ksm-jobform-scroll" ref={formScrollRef}>
+        {coverTop}
+        {coverChoice}
+        <h2 id="job-form-title">{isEdit ? tr("แก้ไขงาน") : tr("เพิ่มงาน")}</h2>
         <p className="ksm-jobform-intro">{isEdit ? tr("ปรับข้อมูลงานนี้ แล้วกดบันทึก") : tr("กรอกชื่องานและมูลค่า ก็เริ่มได้เลย")}</p>
         {isEdit && job && <SheetRowLine job={job} mobile />}
         <div className="ksm-field">
@@ -934,19 +955,16 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
             transition={{ type: 'spring', damping: 30, stiffness: 300 }}
             className="absolute inset-y-0 right-0 flex w-full flex-col bg-brand-white shadow-[0_0_40px_rgba(33,29,26,0.18)] sm:max-w-[540px] dark:bg-stone-900"
           >
-            <div className="flex items-start justify-between gap-3 border-b border-brand-border px-6 py-5">
-              <div>
+            <button type="button" onClick={onClose} aria-label={tr("ปิด")} className="jd-close"><X aria-hidden="true" /></button>
+            <div className="job-formpage flex-1 space-y-7 overflow-y-auto px-6 pb-6">
+              {coverTop}
+              {coverChoice}
+              <div className="jd-heading">
                 <h2 id="job-form-title" className="text-lg font-semibold text-brand-text">{isEdit ? tr("แก้ไขงาน") : tr("เพิ่มงาน")}</h2>
                 <p className="mt-0.5 text-[13px] text-brand-muted">
                   {isEdit ? tr("ปรับข้อมูลงานนี้ แล้วกดบันทึก") : tr("กรอกข้อมูลหลักก่อน รายละเอียดอื่นเพิ่มภายหลังได้")}
                 </p>
               </div>
-              <button type="button" onClick={onClose} aria-label={tr("ปิด")} className="rounded-lg p-1.5 text-brand-muted hover:bg-brand-faint hover:text-brand-text cursor-pointer">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="flex-1 space-y-7 overflow-y-auto px-6 py-6">
               {isEdit && job && <SheetRowLine job={job} />}
               {/* A. ข้อมูลงาน */}
               <section className="space-y-4" aria-label={tr("ข้อมูลงาน")}>

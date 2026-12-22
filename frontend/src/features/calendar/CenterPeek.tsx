@@ -9,10 +9,14 @@ import { tr } from '../../i18n/tr';
 // ก็จะกลายเป็นจอใหญ่ทันที"): a window in the middle of the screen over the page. It always opens there; `expandable` adds the
 // button that makes it fill the screen. Until that day it slid in from the right side. Escape, the close button or a press
 // outside closes it, unless another dialog is open on top of it.
-export function CenterPeek({ open, onClose, label, children, testId, bar, expandable = false }: {
+export function CenterPeek({ open, onClose, label, children, testId, bar, tools, covered = false, expandable = false }: {
   open: boolean; onClose: () => void; label: string; children: React.ReactNode; testId?: string; expandable?: boolean;
   /** What the top line says, beside the buttons. */
   bar?: React.ReactNode;
+  /** Before the window's own buttons. */
+  tools?: React.ReactNode;
+  /** A picture stands across the top of the page inside, and the buttons stand on it (owner, 2026-12-23: "จะต้องเห็นปกข้างบนด้วย"). */
+  covered?: boolean;
 }) {
   const panel = React.useRef<HTMLDivElement>(null);
   const [full, setFull] = React.useState(false);
@@ -41,8 +45,9 @@ export function CenterPeek({ open, onClose, label, children, testId, bar, expand
             className={`flex min-h-0 flex-col overflow-hidden bg-brand-white dark:bg-[#1B1C20] ${full
               ? 'h-full w-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]'
               : 'max-h-[min(100%,900px)] w-full max-w-[760px] rounded-2xl border border-brand-border shadow-xl'}`}>
-            <div className="flex min-h-12 shrink-0 items-center justify-end gap-2 py-2 pl-7 pr-3">
+            <div className={`flex min-h-12 shrink-0 items-center justify-end gap-2 py-2 pl-7 pr-3${covered ? ' peek-top' : ''}`}>
               <div className="min-w-0 flex-1">{bar}</div>
+              {tools}
               {expandable && (
                 <button type="button" onClick={() => setFull(!full)} aria-pressed={full} aria-label={full ? tr("ย่อกลับเป็นกล่อง") : tr("ขยายเต็มจอ")} title={full ? tr("ย่อกลับเป็นกล่อง") : tr("ขยายเต็มจอ")} className={round}>
                   {full ? <Minimize2 className="h-4 w-4" aria-hidden="true" /> : <Maximize2 className="h-4 w-4" aria-hidden="true" />}</button>

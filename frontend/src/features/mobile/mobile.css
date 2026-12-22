@@ -399,8 +399,14 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 
 /* Add / edit job sheet */
 .ksm-jobsheet { bottom: var(--ksm-keyboard-lift, 0px); max-height: calc(var(--ksm-visible-height, 100dvh) - 16px); }
-.ksm-jobsheet .ksm-sheet-header { min-height: 55px; padding: 7px 20px 4px; border-bottom: 0; }
-.ksm-jobsheet .ksm-sheet-header h2 { letter-spacing: -0.5px; line-height: 1.4; }
+/* เพิ่มงาน: the job's own picture lies across the top, the grip and the ✕ on it (JobDress.tsx). */
+.ksm-jobsheet > .ksm-sheet-grip { position: absolute; top: 9px; left: 50%; z-index: 4; width: 40px; margin: 0; background: rgba(255, 255, 255, 0.94); box-shadow: 0 1px 4px rgba(20, 18, 16, 0.34); transform: translateX(-50%); }
+.ksm-jobsheet > .ksm-sheet-close { position: absolute; top: 4px; right: 8px; z-index: 4; }
+.ksm-jobsheet > .ksm-sheet-close::before { position: absolute; inset: 5px; z-index: -1; border-radius: 50%; background: rgba(255, 255, 255, 0.9); box-shadow: 0 1px 6px rgba(20, 18, 16, 0.18); content: ''; }
+.ksm-jobsheet > .ksm-sheet-close:hover { background: none; }
+.ksm-jobsheet > .ksm-sheet-close { color: #1C1917; }
+.ksm-jobform-scroll { scroll-padding-top: 60px; }
+.ksm-jobform-scroll > h2 { font-size: 22px; font-weight: 600; line-height: 1.45; }
 .ksm-jobform-scroll { flex: 1; min-height: 0; padding: 0 20px 4px; overflow-y: auto; overscroll-behavior: contain; }
 .ksm-jobform-intro { margin: 0 0 14px; font-size: 12px; line-height: 1.65; color: var(--ksm-secondary); }
 .ksm-field + .ksm-field { margin-top: 14px; }
@@ -439,7 +445,6 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .dark .ksm-primary:hover { background: #FFA473; filter: brightness(1.05); }
 @media (max-width: 359px) {
   .ksm-jobform-scroll, .ksm-jobform-footer { padding-left: 16px; padding-right: 16px; }
-  .ksm-jobsheet .ksm-sheet-header { padding-left: 16px; padding-right: 16px; }
   .ksm-jobmore > summary small { font-size: 10px; }
   .ksm-amount input { font-size: 26px; }
 }
@@ -452,6 +457,14 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .ksm-toolbtn.is-active { border-color: #F3B08C; color: var(--ksm-accent-text); }
 .ksm-toolbtn > i { position: absolute; top: 8px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--ksm-accent); }
 .ksm-screen > .ksm-search { margin-top: 12px; }
+/* งาน under its own cover: the month and the tools beside what is looked for, the header being the picture. */
+.ksm-findrow { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.ksm-findrow > .ksm-search { flex: 1; min-width: 0; }
+.ksm-findbtn { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 4px; min-height: 44px; padding: 0 12px; border-radius: 14px; background: rgba(118, 118, 128, 0.12); font-size: 14px; font-weight: 500; line-height: 1.5; color: var(--ksm-text); white-space: nowrap; cursor: pointer; }
+.ksm-findbtn.is-icon { width: 44px; padding: 0; }
+.ksm-findbtn.is-active { background: var(--ksm-selected); color: var(--ksm-accent-text); }
+.ksm-findbtn > i { position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--ksm-accent); }
+.dark .ksm-findbtn:not(.is-active) { background: rgba(118, 118, 128, 0.24); }
 /* iOS segmented control (owner, 2026-10-23): grey track, white pill on the chosen status. */
 .ksm-tabs { display: flex; gap: 2px; margin-top: 10px; padding: 2px; border-radius: 999px; background: rgba(118, 118, 128, 0.12); }
 .ksm-tabs > button { position: relative; flex: 1; min-width: 0; min-height: 36px; padding: 6px 4px; border-radius: 999px; font-size: 13px; line-height: 1.5; letter-spacing: -0.2px; color: color-mix(in srgb, var(--ksm-text) 78%, transparent); text-align: center; white-space: nowrap; cursor: pointer; }
@@ -469,13 +482,14 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .ksm-jobcard.is-overdue { padding-left: 9px; border-color: var(--ksm-error); border-left-width: 4px; background: var(--ksm-error-soft); }
 .ksm-jobcard.is-due-soon { padding-left: 9px; border-left: 4px solid var(--ksm-warning); }
 .ksm-jobcard-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.ksm-jobcard-top > .job-thumb { width: 48px; height: 48px; border-radius: 12px; }
 .ksm-jobclient { margin-bottom: 3px; font-size: 12px; line-height: 1.5; color: var(--ksm-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ksm-jobtitle { font-size: 15px; font-weight: 600; line-height: 1.5; letter-spacing: -0.15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ksm-jobtitle { font-size: 16.5px; font-weight: 700; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ksm-jobmoney { flex: none; padding-left: 4px; text-align: right; }
 .ksm-jobmoney small { display: block; margin-bottom: 3px; font-size: 11px; line-height: 1.4; color: var(--ksm-secondary); }
-.ksm-jobmoney strong { font-size: 22px; font-weight: 600; line-height: 1.25; letter-spacing: -0.5px; color: var(--ksm-accent-text); font-variant-numeric: tabular-nums; }
+.ksm-jobmoney strong { font-size: 16px; font-weight: 600; line-height: 1.45; color: var(--ksm-accent-text); font-variant-numeric: tabular-nums; }
 .ksm-jobcard.is-overdue .ksm-jobmoney strong { color: var(--ksm-error); }
-.ksm-jobcard.is-paid .ksm-jobmoney strong { font-size: 19px; font-weight: 500; color: var(--ksm-secondary); }
+.ksm-jobcard.is-paid .ksm-jobmoney strong { font-size: 15.5px; font-weight: 500; color: var(--ksm-secondary); }
 .ksm-jobstatus { display: flex; align-items: center; gap: 8px; min-height: 24.5px; margin-top: 10px; font-size: 12px; }
 .ksm-workstate { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; line-height: 1.5; color: var(--ksm-text); white-space: nowrap; }
 .ksm-badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 12px; background: var(--ksm-muted); color: var(--ksm-secondary); font-size: 11px; font-weight: 500; line-height: 1.5; white-space: nowrap; }
@@ -566,7 +580,7 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .ksm-group-title span { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .ksm-micro { margin-top: 10px; font-size: 11px; line-height: 1.6; color: var(--ksm-secondary); text-align: center; }
 @media (max-width: 360px) {
-  .ksm-jobmoney strong, .ksm-due-money strong { font-size: 20px; }
+  .ksm-due-money strong { font-size: 20px; }
   .ksm-scope > button { font-size: 13px; }
   .ksm-tabs > button { font-size: 12px; padding: 6px 2px; }
 }
@@ -721,7 +735,8 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .ksm-sched-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-right: 6px; }
 .ksm-sched-span { display: flex; gap: 6px; margin-top: 12px; }
 .ksm-sched-span > button { min-height: 44px; padding: 0 16px; border: 1px solid var(--ksm-border); border-radius: 999px; background: var(--ksm-surface); font-size: 14px; line-height: 1.5; color: var(--ksm-secondary); cursor: pointer; }
-.ksm-sched-span > button[aria-pressed="true"] { border-color: #F3B08C; background: var(--ksm-accent-soft, #FFF1E8); color: var(--ksm-accent-text); font-weight: 600; }
+.ksm-sched-span > button[aria-pressed="true"] { border-color: #F3B08C; background: var(--ksm-selected); color: var(--ksm-accent-text); font-weight: 600; }
+.dark .ksm-sched-span > button[aria-pressed="true"] { border-color: rgba(255, 154, 107, 0.45); }
 .ksm-sched-nav.is-month { margin-top: 10px; padding-right: 2px; }
 .ksm-sched-step { display: flex; align-items: center; min-width: 0; }
 .ksm-sched-step h3 { min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.5; color: var(--ksm-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

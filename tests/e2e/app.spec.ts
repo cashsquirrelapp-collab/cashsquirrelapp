@@ -711,7 +711,7 @@ test('a job can be paid in full while still in progress and keeps its payment da
  await page.getByRole('tab',{name:/^ปิดงานแล้ว/}).click();
  await expect(stage).toContainText('รับเงินแล้ว');
  await stage.click();
- await list.getByRole('button',{name:'ไม่ใส่สถานะ',exact:true}).click();
+ await list.getByRole('button',{name:'ยังไม่ได้ส่งงาน',exact:true}).click();
  await page.getByRole('tab',{name:/^กำลังทำ/}).click();
  await expect(stage).toContainText('ใส่สถานะ');
  await expect.poll(()=>saved.filter(c=>c.id==='wip-job').at(-1)?.data).toMatchObject({isPosted:false,status:'done',pending:0,payDate:'2026-10-02',paymentStatus:'paid'});
@@ -859,8 +859,7 @@ test('document vault: files are listed, uploaded to a job, and a paid job with w
  // pay the job: the 50 ทวิ prompt follows and attaches straight to that job
  await page.locator('aside').getByRole('button',{name:'งาน',exact:true}).click();
  await page.getByRole('tab',{name:/^ทั้งหมด/}).click();
- await page.getByRole('button',{name:'ล้างตัวกรองเดือน'}).click();
- await page.locator('#main-content').getByRole('button',{name:'เปลี่ยนการชำระของงาน TikTok Campaign'}).first().click();
+ await page.locator('#main-content').getByRole('button',{name:'ตัวเลือกของงาน TikTok Campaign'}).first().click();
  await page.getByRole('menuitem',{name:'รับเงินครบ'}).click();
  await page.getByRole('button',{name:'บันทึกรับเงิน'}).click();
  const prompt=page.getByRole('dialog',{name:'รับเงินเรียบร้อยแล้ว'});
@@ -1066,15 +1065,15 @@ test('a job clicked in the calendar day list opens its page; ดูในหน�
  await expect(row).toBeInViewport();
 });
 
-test('jobs with withholding tax list the amount after the deduction, with the gross underneath',async({page})=>{
+test('jobs with withholding tax list their price, with what arrives after the deduction underneath',async({page})=>{
  const t=new Date();const today=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
  const job={id:'sak',name:'ผลิตภัณฑ์ Sak A',value:2500,whtRate:3,whtAmount:75,received:0,pending:2425,client:'jammie',type:'Sponsored Post',status:'pending',paymentStatus:'unpaid',creditTerm:0,note:'',postDate:today,payDate:today,isPosted:true};
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
  await page.route('**/api/data*',route=>route.request().method()==='POST'?route.fulfill({json:{ok:true}}):route.fulfill({json:{snapshot:{...snapshot,jobs:[job]},versions:{...versions,cashflow_jobs:{sak:1}},subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}}));
  await page.goto('/jobs');
  const row=page.locator('[data-job-id="sak"]:visible');
- await expect(row).toContainText('฿2,425');
- await expect(row).toContainText('หัก 3% จาก ฿2,500');
+ await expect(row).toContainText('฿2,500');
+ await expect(row).toContainText('หัก 3% รับ ฿2,425');
 });
 
 test('a document with withholding tax highlights the net amount to transfer, and has no empty note section',async({page})=>{
@@ -1436,6 +1435,7 @@ test('mobile jobs and receivables follow the design; every job action is still r
  await expect(menu.getByRole('menuitem',{name:'ลบงาน'})).toBeVisible();
  await page.keyboard.press('Escape');
  await cards.first().locator('.ksm-jobtitle').click();
+ await page.getByRole('dialog').getByRole('button',{name:'แก้ไขงาน'}).click();
  await expect(page.getByRole('dialog',{name:'แก้ไขงาน'})).toBeVisible();
  await page.keyboard.press('Escape');
  // receivables: month card, two scopes, one card per outstanding amount (opened from the overview's card)
@@ -1554,14 +1554,16 @@ test('saving says it once: a reminder is told in the toast, the saved job lights
  // phone: saving a job from the sheet lights its card too
  await page.goto('/jobs');
  const card=page.locator('.ksm-jobcard[data-job-id="c"]');
- await card.click();
+ await card.locator('.ksm-jobtitle').click();
+ await page.getByRole('dialog').getByRole('button',{name:'แก้ไขงาน'}).click();
  await page.getByRole('button',{name:'บันทึกงาน',exact:true}).click();
  await expect(card).toHaveClass(/job-spotlight/);
  // desktop: saving a job from the form lights its row, and the toast sits below เพิ่มงาน
  await page.setViewportSize({width:1440,height:900});
  await page.goto('/jobs');
  const row=page.locator('tr[data-job-id="b"]');
- await row.click();
+ await row.locator('.wb-name').click();
+ await page.getByTestId('calendar-job-peek').getByRole('button',{name:'แก้ไขงาน'}).click();
  await page.getByRole('button',{name:/^บันทึก/}).last().click();
  await expect(row).toHaveClass(/job-spotlight/);
  const saved=page.locator('.app-toast').filter({hasText:'บันทึกการแก้ไขแล้ว'});

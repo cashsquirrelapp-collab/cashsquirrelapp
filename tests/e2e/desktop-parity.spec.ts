@@ -178,9 +178,8 @@ test('computer: the job form asks when the money comes in, and saves the date pi
   await open(page, 1280, 800, '/jobs');
   const sent: string[] = [];
   page.on('request', request => { if (request.method() === 'POST' && request.url().includes('/api/data')) sent.push(request.postData() ?? ''); });
-  await row(page, 'ออกแบบโลโก้').click();
-  const edit = page.getByRole('button', { name: 'แก้ไขงาน' }).first();
-  if (await edit.isVisible().catch(() => false)) await edit.click();
+  await row(page, 'ออกแบบโลโก้').locator('.wb-name').click();
+  await page.getByTestId('calendar-job-peek').getByRole('button', { name: 'แก้ไขงาน' }).click();
   const drawer = page.getByRole('dialog', { name: 'แก้ไขงาน' });
   await expect(drawer).toBeVisible();
   await expect(drawer.getByText('ส่งงานวันไหน?')).toHaveCount(0);

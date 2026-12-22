@@ -1,6 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronLeft, MoreHorizontal, Plus, Search, Trash2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronLeft, MoreHorizontal, Plus, Search, Trash2, Undo2, X } from 'lucide-react';
 import { NO_STAGE, STAGES_MAX, STAGE_LABEL_MAX, TONE_HUES, TONE_SHADES, editStage, nextTone, shiftStage, stageTone, withStage, type WorkStage } from '../../../../shared/workStages';
 import { formatCurrency } from '../../utils';
 import { Modal } from '../../components/ui/Modal';
@@ -169,11 +169,13 @@ export function ToneGrid({ tone, onPick }: { tone: number; onPick: (tone: number
 }
 
 /** The list itself: type to find or to add, press to choose, ··· to change one. */
-export function StageMenu({ stages, current, ends = [], group, onPick, onAdd, editing, touch = false }: {
+export function StageMenu({ stages, current, ends = [], group, onPick, onAdd, onTakeBack, editing, touch = false }: {
   stages: readonly WorkStage[]; current: WorkStage | null;
   /** Where finished work goes, ส่งงานแล้ว and รับเงินแล้ว: under the person's own, and never changed here. `group` is where the job is now. */
   ends?: readonly WorkStage[]; group?: string;
   onPick: (stageId: string) => void; onAdd?: (label: string) => void; editing?: StageEditing; touch?: boolean;
+  /** Delivered: what makes it work in progress again. The money is not touched. */
+  onTakeBack?: () => void;
 }) {
   const [typed, setTyped] = React.useState('');
   const [changing, setChanging] = React.useState<string | null>(null);
@@ -240,17 +242,18 @@ export function StageMenu({ stages, current, ends = [], group, onPick, onAdd, ed
         </ul>
       )}
       {current && !words && <button type="button" className="wb-menu-none" onClick={() => onPick(NO_STAGE)}><X aria-hidden="true" />{tr("ไม่ใส่สถานะ")}</button>}
+      {onTakeBack && !words && <button type="button" className="wb-menu-none" onClick={onTakeBack}><Undo2 aria-hidden="true" />{tr("ยังไม่ได้ส่งงาน")}</button>}
       {gone.menu}
     </div>
   );
 }
 
 /** The field on computers: the job's status, or an empty place for one; a press opens the list beside it. */
-export function StageField({ stages, current, ends, group, label, onPick, onAdd, editing, disabled = false, cell = false, chip = false }: {
+export function StageField({ stages, current, ends, group, label, onPick, onAdd, onTakeBack, editing, disabled = false, cell = false, chip = false }: {
   stages: readonly WorkStage[]; current: WorkStage | null; label: string; disabled?: boolean;
   /** Also where finished work goes (StageMenu); a job there without a status of its own shows that. */
   ends?: readonly WorkStage[]; group?: string;
-  onPick: (stageId: string) => void; onAdd?: (label: string) => void; editing?: StageEditing;
+  onPick: (stageId: string) => void; onAdd?: (label: string) => void; onTakeBack?: () => void; editing?: StageEditing;
   /** Fills a cell of the table; or sits on a card of the board. */
   cell?: boolean; chip?: boolean;
 }) {
@@ -266,7 +269,7 @@ export function StageField({ stages, current, ends, group, label, onPick, onAdd,
         <ChevronDown aria-hidden="true" />
       </button>
       <Anchored anchor={anchor} onClose={close} label={tr("เลือกสถานะ")}>
-        <StageMenu stages={stages} current={current} ends={ends} group={group} editing={editing} onPick={stageId => { close(); if (stageId !== current?.id) onPick(stageId); }} onAdd={onAdd && (typed => { close(); onAdd(typed); })} />
+        <StageMenu stages={stages} current={current} ends={ends} group={group} editing={editing} onPick={stageId => { close(); if (stageId !== current?.id) onPick(stageId); }} onAdd={onAdd && (typed => { close(); onAdd(typed); })} onTakeBack={onTakeBack && (() => { close(); onTakeBack(); })} />
       </Anchored>
     </>
   );

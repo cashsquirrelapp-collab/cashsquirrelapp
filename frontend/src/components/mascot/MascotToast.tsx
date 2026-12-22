@@ -19,12 +19,20 @@ const TONES: Record<ToastTone, { icon: typeof Info; chip: string; line: string }
 const toneOf = (toast: MascotToastEvent): ToastTone =>
   toast.tone ?? (toast.mood === 'alert' ? 'warning' : toast.mood === 'sleepy' ? 'info' : 'success');
 
+/** A page whose buttons stand lower than its header marks them (`data-toast-under`): the notification goes under those. */
+const underButtons = () => {
+  const box = window.innerWidth >= 744 ? document.querySelector('[data-toast-under]')?.getBoundingClientRect() : undefined;
+  return box && box.width > 0 && box.bottom > 110 && box.bottom < window.innerHeight * 0.6 ? Math.round(box.bottom + 11) : undefined;
+};
+
 export function MascotToast() {
   const { t } = useLanguage();
   const [toasts, setToasts] = useState<MascotToastEvent[]>([]);
+  const [top, setTop] = useState<number | undefined>(undefined);
 
   useEffect(() => {
     const unsubscribe = mascotBus.subscribe((newToast) => {
+      setTop(underButtons());
       setToasts((prev) => [...prev, newToast].slice(-3)); // Limit to last 3 active toasts
 
       const timer = setTimeout(() => {
@@ -44,7 +52,7 @@ export function MascotToast() {
   return (
     // From 744px (46.5rem, in rem so it sorts after sm:) the toast sits just below the page header so it never covers its buttons
     // (เพิ่มงาน, ส่งออก): they end at 106px on desktop (the page sits in a card 13px down) and 122px under the tablet top bar.
-    <div aria-live="polite" className="fixed top-4 inset-x-4 sm:top-20 min-[46.5rem]:top-[132px] lg:top-[117px] sm:right-6 sm:left-auto z-[9999] flex flex-col gap-2.5 max-w-[calc(100vw-2rem)] sm:max-w-[380px] w-auto sm:w-full pointer-events-none">
+    <div aria-live="polite" style={{ top }} className="fixed top-4 inset-x-4 sm:top-20 min-[46.5rem]:top-[132px] lg:top-[117px] sm:right-6 sm:left-auto z-[9999] flex flex-col gap-2.5 max-w-[calc(100vw-2rem)] sm:max-w-[380px] w-auto sm:w-full pointer-events-none">
       <AnimatePresence mode="popLayout">
         {toasts.map((toast) => {
           const tone = toneOf(toast);

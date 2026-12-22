@@ -225,10 +225,18 @@ for (const [width, height, dark, id] of [[390, 844, false, 'seadesk'], [390, 844
       await page.locator('#main-content').evaluate(at => { at.scrollTop = 0; });
       await expect(page.locator('.ksm-header')).not.toHaveClass(/is-passed/);
     }
-    // The other views keep the page's own header.
-    await page.getByRole('tab', { name: 'ปฏิทิน', exact: true }).click();
-    await expect(page.locator('.bc.is-top')).toHaveCount(0);
-    await expect(page.locator('.is-over')).toHaveCount(0);
+    // The same picture stays at the top of every view of งาน, in the same place (owner, 2026-12-23), and leaves with them.
+    for (const [view, name] of [['calendar', 'ปฏิทิน'], ['timeline', 'ไทม์ไลน์'], ['table', phone ? 'รายการ' : 'ตาราง']] as const) {
+      await page.getByRole('tab', { name, exact: true }).click();
+      await expect(page.getByRole('tab', { name, exact: true })).toHaveAttribute('aria-selected', 'true');
+      await expect(page.locator('.bc.is-top')).toHaveCount(1);
+      if (phone) await expect(page.locator('.is-over')).toHaveCount(1);
+      await expect.poll(async () => { const at = (await cover(page).locator('.bc-art').boundingBox())!; return [at.x, at.y, at.width].map(Math.round); }).toEqual([art.x, art.y, art.width].map(Math.round));
+      await page.waitForTimeout(500);
+      expect(await textOverlapIssues(page), view).toEqual([]);
+      await noSideScroll(page);
+      await shoot(view);
+    }
   });
 }
 
@@ -245,9 +253,17 @@ for (const [width, height, dark, id] of [[1440, 900, false, 'filmset'], [1440, 9
     const spots = await pictureContrast(page);
     expect(spots.length).toBeGreaterThan(8);
     expect(spots.filter(spot => spot.ratio < spot.need)).toEqual([]);
-    // The colours leave with the board.
-    await page.getByRole('tab', { name: 'ปฏิทิน', exact: true }).click();
-    await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--wash-light'))).toBe('');
+    // The other views are read as well on the same colours, which leave with the pages of งาน.
+    for (const name of ['ปฏิทิน', 'ไทม์ไลน์', width < 744 ? 'รายการ' : 'ตาราง']) {
+      await page.getByRole('tab', { name, exact: true }).click();
+      await expect(page.getByRole('tab', { name, exact: true })).toHaveAttribute('aria-selected', 'true');
+      await page.waitForTimeout(500);
+      expect((await pictureContrast(page)).filter(spot => spot.ratio < spot.need), name).toEqual([]);
+    }
+    if (width >= 1024) {
+      await page.locator('.app-sidebar').getByRole('button', { name: 'รายจ่าย' }).click();
+      await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--wash-light'))).toBe('');
+    }
   });
 }
 

@@ -13,6 +13,8 @@ import { AddColumn, ColumnField, ColumnMenu, ColumnSum, columnIcon, columnRemova
 import { endsOf, leftToReceive, type TableSort } from './boardData';
 import { useRemoval, type Removal } from './RemoveMenu';
 import { DeadlineWords, PaymentWords, useFresh, type CommonProps } from './WorkBoard';
+import { JobThumb } from './JobPicture';
+import type { BoardCoverId } from '../../../../shared/boardLook';
 import { tr, trc } from '../../i18n/tr';
 import './board.css';
 
@@ -31,7 +33,7 @@ export function DueWords({ job, todayKey }: { job: Job; todayKey: string }) {
 
 const blanks = (count: number) => Array.from({ length: count }, (_, index) => <td key={index} />);
 
-export function WorkTable({ jobs, closed, stages, names: groupNames, fileCounts, onOpen, onMove, onAddStage, editing, onCreate, onNewStage, onSetDate, onSave, removal, columns: ownTools, sort, onSort, onInstalment, extras, certificate, pieces, menu, lit, foot }: Omit<CommonProps, 'onAsk' | 'onManage' | 'onExtras'> & {
+export function WorkTable({ jobs, closed, stages, names: groupNames, fileCounts, onOpen, onMove, onAddStage, onTakeBack, editing, onCreate, onNewStage, onSetDate, onSave, removal, columns: ownTools, sort, onSort, onInstalment, extras, certificate, pieces, menu, lit, foot, pictures }: Omit<CommonProps, 'onAsk' | 'onManage' | 'onExtras'> & {
   /** Closed jobs, folded under the rest; `count` while they are folded. */
   closed?: { jobs: readonly Job[]; count: number; open: boolean; onToggle?: () => void };
   /** The person's own columns, after the usual ones. */
@@ -39,6 +41,8 @@ export function WorkTable({ jobs, closed, stages, names: groupNames, fileCounts,
   sort: TableSort | null; onSort: (next: TableSort | null) => void;
   /** A status typed for a job not saved yet: its id. */
   onNewStage?: (label: string) => string | null;
+  /** Makes a delivered job work in progress again. */
+  onTakeBack?: (job: Job) => void;
   /** A delivery day chosen in the cell. */
   onSetDate?: (job: Job, date: string) => void;
   /** The money of a job in instalments, received one by one. */
@@ -54,6 +58,8 @@ export function WorkTable({ jobs, closed, stages, names: groupNames, fileCounts,
   lit?: string | null;
   /** Said at the foot of the list. */
   foot?: React.ReactNode;
+  /** Each job's photograph (cardPicture.ts), small beside its name. */
+  pictures?: ReadonlyMap<string, BoardCoverId>;
 }) {
   const todayKey = toLocalDateKey();
   const own = ownTools?.columns ?? [], more = own.length + 1;
@@ -89,14 +95,15 @@ export function WorkTable({ jobs, closed, stages, names: groupNames, fileCounts,
     return (
       <React.Fragment key={job.id}>
         <tr data-testid="table-row" data-job={job.id} data-job-id={job.id} className={[fresh === job.id && 'is-fresh', lit === job.id && 'job-spotlight', under && 'is-unfolded'].filter(Boolean).join(' ') || undefined} {...take.rightClick(job.name, on => taken(job, on))}>
-          <td className="wb-namecell">
-            <span className="wb-nametop">
+          <td className="wb-namecell"><div className="wb-namerow">
+            <JobThumb picture={pictures?.get(job.id)} />
+            <div className="wb-namewords"><span className="wb-nametop">
               <button type="button" className="wb-name" onClick={() => onOpen(job)} title={job.name}><span>{job.name}</span>{files > 0 && <small><Paperclip aria-hidden="true" />{files}<span className="sr-only">{tr("ไฟล์")}</span></small>}</button>
               {pieces.button(job)}{take.x(tr("ลบ {0}", job.name), removal?.(job))}
             </span>
-            <span className="wb-client" data-cell="client">{onSave ? <ClientField cell job={job} apply={patch => onSave(job, patch)} /> : job.client}</span>
-          </td>
-          <td className="is-field" data-cell="stage"><StageField cell stages={stages} current={ownStageOf(job, stages)} ends={endsOf(groupNames, job)} group={stageIdOf(job, stages)} disabled={!onMove} editing={editing} label={tr("สถานะของ {0}", job.name)} onPick={stageId => onMove?.(job.id, stageId)}
+            <span className="wb-client" data-cell="client">{onSave ? <ClientField cell job={job} apply={patch => onSave(job, patch)} /> : job.client}</span></div>
+          </div></td>
+          <td className="is-field" data-cell="stage"><StageField cell stages={stages} current={ownStageOf(job, stages)} ends={endsOf(groupNames, job)} group={stageIdOf(job, stages)} disabled={!onMove} editing={editing} label={tr("สถานะของ {0}", job.name)} onPick={stageId => onMove?.(job.id, stageId)} onTakeBack={onTakeBack && job.isPosted !== false ? () => onTakeBack(job) : undefined}
             onAdd={onAddStage && (label => onAddStage(label, job.id))} /></td>
           <td className={dated ? 'is-field' : undefined} data-cell="post">{dated ? <DayField value={/^\d{4}-\d{2}-\d{2}/.test(job.postDate || '') ? job.postDate!.slice(0, 10) : ''} label={tr("กำหนดส่งของ {0}", job.name)} onSet={date => onSetDate?.(job, date)}><DeadlineWords job={job} todayKey={todayKey} /></DayField> : <DeadlineWords job={job} todayKey={todayKey} />}</td>
           <td className="is-num is-field" title={inParts ? tr("งานนี้แบ่งงวดไว้ แก้ยอดพร้อมงวดที่ปุ่มแก้ไขงาน") : undefined}>

@@ -22,7 +22,7 @@ import type { BoardPaper } from '../../../../shared/boardLook';
 import { tr, trc } from '../../i18n/tr';
 import './board.css';
 import { BoardArt } from './BoardArt';
-import { cardPictures } from './cardPicture';
+import { picturesOf } from './cardPicture';
 import './boardLook.css';
 
 // The board and the table of ตารางงาน (owner, 2026-12-18, their Notion "Flow Board": "มี flowboard แบบนี้ ... จะได้เห็นสถานะด้วย"):
@@ -152,7 +152,7 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
   cover?: (id: string) => React.ReactNode;
 }) {
   const todayKey = toLocalDateKey();
-  const photographs = React.useMemo(() => cardPictures(pieces ? [] : jobs), [jobs, pieces]);
+  const photographs = React.useMemo(() => picturesOf(pieces ? [] : jobs), [jobs, pieces]);
   const kept = React.useMemo(() => buildBoard(jobs, stages, groupNames, order, pieces), [jobs, stages, groupNames, order, pieces]);
   // A column being carried, and the order it would leave if let go here.
   const carried = React.useRef<string | null>(null);

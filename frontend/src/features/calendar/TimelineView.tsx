@@ -6,6 +6,8 @@ import { dateLocale, formatCurrency, formatMonthKey, safeFormatThaiDate, toLocal
 import { Mascot } from '../../components/mascot/Mascot';
 import { buildCashTimeline, shiftMonthKey, type TimelineItem, type TimelineStatus } from './cashTimeline';
 import { useRemoval, type Removal } from './RemoveMenu';
+import { JobThumb } from './JobPicture';
+import type { BoardCoverId } from '../../../../shared/boardLook';
 
 import { tr, T } from '../../i18n/tr';
 // Same status colours as the calendar legend (CalendarTab EVENT_STYLES): one language for both views.
@@ -65,9 +67,11 @@ interface TimelineViewProps {
   onOpenJob: (jobId: string) => void;
   /** Taking the job out: a right click on its line, or its ✕. */
   removal?: (jobId: string) => Removal | undefined;
+  /** Each job's photograph (cardPicture.ts). */
+  pictures?: ReadonlyMap<string, BoardCoverId>;
 }
 
-export function TimelineView({ jobs, expenses, settings, onAddJob, span, onSpan, phone = false, onOpenJob, removal }: TimelineViewProps) {
+export function TimelineView({ jobs, expenses, settings, onAddJob, span, onSpan, phone = false, onOpenJob, removal, pictures }: TimelineViewProps) {
   const take = useRemoval();
   const todayKey = toLocalDateKey();
   const currentMonth = todayKey.slice(0, 7);
@@ -190,7 +194,7 @@ export function TimelineView({ jobs, expenses, settings, onAddJob, span, onSpan,
                     {[...carried, ...(carried.length > 0 && inMonth.length > 0 ? [null] : []), ...inMonth].map((item, index) =>
                       item === null
                         ? <p key="in-month" className={`px-1 pt-1 font-medium text-brand-muted ${small}`}>{tr("ครบกำหนดชำระเดือนนี้")}</p>
-                        : <TimelineRow key={`${item.id}-${index}`} item={item} phone={phone} onOpen={() => onOpenJob(item.jobId)} press={take.rightClick(item.jobName, () => [removal?.(item.jobId)])} x={take.x(tr("ลบ {0}", item.jobName), removal?.(item.jobId))} />
+                        : <TimelineRow key={`${item.id}-${index}`} item={item} phone={phone} picture={pictures?.get(item.jobId)} onOpen={() => onOpenJob(item.jobId)} press={take.rightClick(item.jobName, () => [removal?.(item.jobId)])} x={take.x(tr("ลบ {0}", item.jobName), removal?.(item.jobId))} />
                     )}
                     {items.length === 0 && <p className={`px-1 text-brand-muted ${quiet}`}>{tr("ไม่มีรายการตามตัวกรองนี้")}</p>}
 
@@ -232,21 +236,24 @@ export function TimelineView({ jobs, expenses, settings, onAddJob, span, onSpan,
   );
 }
 
-function TimelineRow({ item, phone, onOpen, press, x }: { item: TimelineItem; phone: boolean; onOpen: () => void; press: React.HTMLAttributes<HTMLDivElement>; x: React.ReactNode }) {
+function TimelineRow({ item, phone, picture, onOpen, press, x }: { item: TimelineItem; phone: boolean; picture?: BoardCoverId; onOpen: () => void; press: React.HTMLAttributes<HTMLDivElement>; x: React.ReactNode }) {
   const style = STATUS[item.status];
   const received = item.status === 'received';
   // A narrow row has the name and the amount on one line, who and when under it beside how long is left.
   if (phone) return (
     <div {...press} className={`flex items-center overflow-hidden rounded-[14px] border border-brand-border bg-brand-white ${item.status === 'overdue' ? 'shadow-[inset_3px_0_0_#E95454]' : ''}`}>
-    <button type="button" onClick={onOpen} className={`block min-w-0 flex-1 py-3 pl-3.5 text-left active:bg-brand-faint ${x ? 'pr-1' : 'pr-3.5'}`}>
+    <button type="button" onClick={onOpen} className={`flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-2.5 text-left active:bg-brand-faint ${x ? 'pr-1' : 'pr-3.5'}`}>
+      <JobThumb picture={picture} className="is-row" />
+      <span className="block min-w-0 flex-1">
       <span className="flex items-baseline gap-2.5">
-        <span className="h-2 w-2 shrink-0 -translate-y-px rounded-full" style={{ background: style.dot }} aria-hidden="true" />
+        {!picture && <span className="h-2 w-2 shrink-0 -translate-y-px rounded-full" style={{ background: style.dot }} aria-hidden="true" />}
         <span className="min-w-0 flex-1 truncate text-[15px] font-medium leading-[1.5] text-brand-text">{item.jobName}</span>
         <span className="shrink-0 text-[15px] font-semibold leading-[1.5] tabular-nums text-brand-text">{formatCurrency(item.amount)}</span>
       </span>
-      <span className="mt-1 flex items-center gap-2 pl-[18px]">
+      <span className={`mt-1 flex items-center gap-2 ${picture ? '' : 'pl-[18px]'}`}>
         <span className="min-w-0 flex-1 truncate text-[12.5px] leading-[1.55] text-brand-muted">{[safeFormatThaiDate(item.date, { day: 'numeric', month: 'short' }), item.part, item.client].filter(Boolean).join(' · ')}</span>
         <span className={`shrink-0 rounded-md px-1.5 text-[12.5px] font-medium leading-[1.65] ${style.chip}`}>{shortStatusText(item)}</span>
+      </span>
       </span>
     </button>
     {x}
@@ -259,9 +266,9 @@ function TimelineRow({ item, phone, onOpen, press, x }: { item: TimelineItem; ph
     <button
       type="button"
       onClick={onOpen}
-      className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left cursor-pointer"
+      className={`flex min-w-0 flex-1 items-center gap-3 py-2.5 pr-4 text-left cursor-pointer ${picture ? 'pl-2.5' : 'pl-4'}`}
     >
-      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: style.dot }} aria-hidden="true" />
+      {picture ? <JobThumb picture={picture} className="is-row" /> : <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: style.dot }} aria-hidden="true" />}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[13px] font-medium text-brand-text">
           {item.jobName}
