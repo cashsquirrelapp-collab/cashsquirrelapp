@@ -180,6 +180,25 @@ function markBriefingSeen(accountId: string | undefined, day: string, key: strin
   try { window.localStorage.setItem(briefingStore(accountId), JSON.stringify({ ...briefingSeen(accountId, day), [key]: day })); } catch { /* private mode */ }
 }
 
+// The squirrel's bubbles float over the page (the hello, and the day's note on computers and iPads). One that would sit
+// on the page's words, numbers or buttons waits, hidden, until that corner is free (owner, 2026-12-22, "แก้เลย": on a phone
+// the hello covered รับเงิน on เงินรอรับ; on the jobs table the day's note covered the amounts). Points across the bubble
+// ask what is under them, the squirrel itself left out.
+const PAGE_CONTROL = 'button, a[href], input, select, textarea, label, summary, [role="button"], [role="tab"], [role="link"], [role="menuitem"], [role="switch"], [role="checkbox"]';
+function bubbleCovers(bubble: Element, own: Element): boolean {
+  const box = bubble.getBoundingClientRect();
+  if (box.width < 2 || box.height < 2) return false;
+  for (const fx of [0.05, 0.27, 0.5, 0.73, 0.95]) {
+    for (const fy of [0.12, 0.38, 0.62, 0.88]) {
+      const under = document.elementsFromPoint(box.left + box.width * fx, box.top + box.height * fy).find(el => !own.contains(el));
+      if (!under || under === document.body || under === document.documentElement) continue;
+      if (under.closest(PAGE_CONTROL) || under.closest('svg, img, canvas, video')) return true;
+      if ([...under.childNodes].some(node => node.nodeType === Node.TEXT_NODE && Boolean(node.textContent?.trim()))) return true;
+    }
+  }
+  return false;
+}
+
 const balanceShare = (balance: TokenBalance) => (balance.total ? Math.max(0, Math.min(100, Math.round(balance.remaining / balance.total * 100))) : 0);
 
 export default function AssistantBuddy({ mobile, page, pageName, userName, hidden = false, arrival = 0, onPanelChange, onOpenChat, onNavigate, transport: given, accountId, workspaceSlug, fullFeatureAccess, connecting = false, briefing, carried, onCarried }: Props) {
@@ -365,11 +384,13 @@ export default function AssistantBuddy({ mobile, page, pageName, userName, hidde
     }, 1500);
     return () => window.clearTimeout(show);
   }, [briefNext?.key, briefing?.day, open, hidden, tip, telling, accountId]);
+  // Its 6 seconds count only while it can be seen: a note waiting for a free corner (bubbleCovers) is not used up.
+  const [crowded, setCrowded] = React.useState(false);
   React.useEffect(() => {
-    if (!briefTip) return;
+    if (!briefTip || crowded) return;
     const hide = window.setTimeout(() => setBriefTip(null), 6000);
     return () => window.clearTimeout(hide);
-  }, [briefTip]);
+  }, [briefTip, crowded]);
   React.useEffect(() => { if (open || hidden) setBriefTip(null); }, [open, hidden]);
   // Follow the conversation as it grows. Before anything is asked, computers and iPads open at the top, so the greeting
   // card is whole under the header (phones keep their sheet as it was).
@@ -516,6 +537,7 @@ export default function AssistantBuddy({ mobile, page, pageName, userName, hidde
   // Its hello, in a bubble beside it now and then while nothing else is said (owner: "มีอะไรให้ช่วยไหมครับ" and only
   // "กดที่ผม" under it, no shortcut).
   const sayHello = !climb && !busy && !open && !minimized && !hidden && !tip && !briefTip;
+  const showBrief = Boolean(briefTip && !tip && !open && !hidden && !telling);
 
   // Computers and iPads: the standing squirrel can be dragged anywhere with the mouse (owner, 2026-10-28) and stays there.
   // A drag is not a tap; the arrow keys move it too. The bubble goes to its right when its left has no room.
@@ -533,6 +555,28 @@ export default function AssistantBuddy({ mobile, page, pageName, userName, hidde
     window.addEventListener('resize', fit);
     return () => window.removeEventListener('resize', fit);
   }, [mobile, standSpot === null]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Asked again as the page scrolls or changes size, and every second for what loads or moves on its own.
+  React.useEffect(() => {
+    const root = buddyRef.current;
+    if (!root || !(sayHello || showBrief)) { setCrowded(false); return; }
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      const bubble = root.querySelector('.asx-brief-tip, .asx-hello-say');
+      setCrowded(bubble ? bubbleCovers(bubble, root) : false);
+    };
+    const soon = () => { if (!frame) frame = window.requestAnimationFrame(check); };
+    check();
+    const every = window.setInterval(soon, 1000);
+    window.addEventListener('scroll', soon, true);
+    window.addEventListener('resize', soon);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearInterval(every);
+      window.removeEventListener('scroll', soon, true);
+      window.removeEventListener('resize', soon);
+    };
+  }, [sayHello, showBrief, briefTip?.key, standSpot]);
   const keepStand = (spot: StandSpot) => {
     const next = clampStand(spot);
     setStandSpot(next);
@@ -747,8 +791,8 @@ export default function AssistantBuddy({ mobile, page, pageName, userName, hidde
               {mobile ? <Pointer size={14} aria-hidden="true" /> : <MousePointerClick size={14} aria-hidden="true" />}{tr("แตะผมได้ทุกหน้า")}{!mobile && <kbd>{shortcut}</kbd>}
             </motion.span>
           )}
-          {briefTip && !tip && !open && !hidden && !telling && (
-            <motion.div key={briefTip.key} className="asx-brief-tip lg-glass is-menu" role="status"
+          {showBrief && briefTip && (
+            <motion.div key={briefTip.key} className={`asx-brief-tip lg-glass is-menu${crowded ? ' is-crowded' : ''}`} role="status"
               initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4, transition: { duration: 0.25 } }}
               transition={{ duration: reduce ? 0.2 : 0.4, ease: [0.22, 1, 0.36, 1] }}>
               <button type="button" className="asx-brief-tip-main" onClick={() => { setBriefTip(null); setOpen(true); }}>
@@ -781,7 +825,7 @@ export default function AssistantBuddy({ mobile, page, pageName, userName, hidde
             // A speech bubble out of the squirrel (owner, 2026-10-27: "กล่องข้อความโค้ง ๆ ออกมาจากตัวน้อง ... ให้คลิกเพื่อใช้งาน
             // น้อง"): its tail curls toward it, and pressing it opens เลขา as the squirrel does. Computers and iPads keep it
             // up while nothing else is said; phones show it now and then, as it covers the page there.
-            <span className="asx-hello-say" aria-hidden="true" onClick={() => setOpen(true)}>
+            <span className={`asx-hello-say${crowded ? ' is-crowded' : ''}`} aria-hidden="true" onClick={() => setOpen(true)}>
               {tr("มีอะไรให้ช่วยไหมครับ")}<small>{tr("กดที่ผม")}</small>{sayTail}
             </span>
           )}

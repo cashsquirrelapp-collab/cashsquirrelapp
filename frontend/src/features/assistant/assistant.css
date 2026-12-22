@@ -924,6 +924,11 @@ textarea.asx-q-input { resize: vertical; min-height: 60px; line-height: 1.5; }
 .asx-brief-tip-main span { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
 .asx-brief-tip-x { display: grid; place-items: center; flex: none; width: 28px; height: 28px; margin-top: 4px; border-radius: 50%; color: var(--muted); cursor: pointer; }
 .asx-brief-tip-x:hover { background: rgba(118, 118, 128, 0.12); color: var(--text); }
+/* A bubble that would sit on the page's words or buttons waits hidden for a free corner (AssistantBuddy bubbleCovers,
+   owner 2026-12-22); the note fades back in when the corner frees up, and the hello's own animation starts again. */
+.asx-brief-tip { animation: asx-tip-back 0.3s ease-out backwards; }
+@keyframes asx-tip-back { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .asx-brief-tip { animation: none; } }
 
 /* Chat cards, direction A "Grouped" (owner, 2026-10-27: "เอาแบบ A เลย เป็นระเบียบดี"; brief: formal, global, simple).
    One anatomy for every card (DESIGN.md §4): the kind and its state on top, the figure large, the facts in a grey
@@ -2012,3 +2017,8 @@ button.asx-party-tile:hover:not(:disabled) .asx-party-copy strong { color: var(-
 /* Phones: เลขา's words stop short of the right edge like the Claude app (owner, 2026-12-05, a line drawn on its screenshot at
    about 87% of the width): sentences, lists and headings keep 46px on the right; tables and cards still use the full width. */
 .asx.is-mobile .asx-msg.is-bot .asx-md > :is(p, ul, ol, h1, h2, h3, h4, h5, blockquote) { padding-inline-end: 28px; }
+
+/* A bubble waiting for a free corner (AssistantBuddy bubbleCovers): last in the file and specific enough to beat the hello's
+   phone and computer animations. */
+.asx-buddy .asx-brief-tip.is-crowded, .asx-buddy.is-stand .asx-hello-say.is-crowded, .asx-buddy.is-pill.is-stand .asx-hello-say.is-crowded,
+.asx-buddy.is-mobile.is-stand .asx-hello-say.is-crowded { visibility: hidden; pointer-events: none; animation: none; }
