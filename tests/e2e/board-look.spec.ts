@@ -156,3 +156,30 @@ test('phone: the palette beside the statuses opens it while the board is plain',
   await expect(cover(page)).toBeVisible();
   await expect.poll(() => kept.settings.boardLook).toEqual({ cover: 'coins' });
 });
+
+// Owner, 2026-12-22: "หาภาพประมาณนี้ให้หน่อยแล้วก็เอามาใส่ได้เลย". SHOTS=<folder> keeps a picture of each.
+for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+  test(`${width}px: each photograph loads as the cover, and the one chosen is there after a reload`, async ({ page }) => {
+    const shoot = async (name: string) => { if (!process.env.SHOTS) return; await page.waitForTimeout(600); await page.screenshot({ path: `${process.env.SHOTS}/${name}-${width}.png` }); };
+    const { kept } = await open(page, width, height, { cover: 'desk', title: 'งานของฉัน 2570', line: 'ส่งงานตรงเวลา แล้วไปทะเล', pins: [{ id: 'pin-aaaa', text: 'งานเสร็จก่อนห้าโมง', tone: 1 }, { id: 'pin-bbbb', text: 'หยุดวันอาทิตย์', tone: 4 }] });
+    await cover(page).getByRole('button', { name: 'แต่งบอร์ด' }).click();
+    const loaded = (within: ReturnType<typeof panel>) => within.locator('img[src*="/board-covers/"]').evaluateAll(all => all.map(one => (one as HTMLImageElement).complete && (one as HTMLImageElement).naturalWidth > 0));
+    await expect.poll(() => loaded(panel(page).locator('.bd-covers'))).toEqual(Array(8).fill(true));
+    await page.waitForTimeout(400);
+    await shoot('panel');
+    for (const [id, name] of [['camera', 'กล้อง'], ['coffee', 'กาแฟ'], ['lamp', 'แดดบ่าย'], ['peaks', 'ทิวเขา'], ['dusk', 'ทะเลยามเย็น'], ['sandbar', 'หาดทราย'], ['harbor', 'หน้าต่างริมทะเล'], ['seadesk', 'โต๊ะริมทะเล']]) {
+      await panel(page).getByRole('button', { name: `ปก ${name}`, exact: true }).click();
+      await expect.poll(() => loaded(cover(page).locator('.bc-art'))).toEqual([true]);
+      await expect.poll(() => kept.settings.boardLook.cover).toBe(id);
+      if (width > 744) await cover(page).screenshot(process.env.SHOTS ? { path: `${process.env.SHOTS}/cover-${id}.png` } : {});
+    }
+    await panel(page).getByRole('button', { name: 'ปิด' }).click();
+    await expect(panel(page)).toHaveCount(0);
+    await shoot('board');
+    await page.reload();
+    await expect.poll(() => loaded(cover(page).locator('.bc-art'))).toEqual([true]);
+    await expect(cover(page).locator('.bc-art img')).toHaveAttribute('src', /seadesk/);
+    expect(await textOverlapIssues(page)).toEqual([]);
+    await noSideScroll(page);
+  });
+}

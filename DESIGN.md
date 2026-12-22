@@ -638,7 +638,8 @@ Earlier rounds, for the parts that remain:
 - แต่งบอร์ด (owner, 2026-12-22: "ให้ผู้ใช้แต่งบอร์ดของตัวเองได้ เช่นใส่ปก ตกแต่งเองได้ คล้ายวิชั่นบอร์ด แต่เป็นบอร์ดเกี่ยวกับงานและการรับเงิน"): a cover, the
   board's name, a line of their own, pictures and notes pinned to it (8 at most) and the paper under the columns (`settings.boardLook`,
   shared/boardLook.ts). Nothing stands over the board until they choose it. The app's own covers are eight flat drawings of a working life
-  in solid colours (`BoardArt.tsx`), never with เลขากระรอก redrawn on them; what each shows stands on the right, the label on the left.
+  in solid colours (`BoardArt.tsx`), never with เลขากระรอก redrawn on them, and eight photographs (`public/board-covers`, shown first): warm or calm light,
+  no face, no brand name or writing to read, free for commercial use with the source noted in BoardArt.tsx. What each shows stands on the right, the label on the left.
   The label is solid white (dark in dark), so its words are read on any picture, and holds the money that came in this month, the money to
   come and the work not delivered; the money can be left out. Pins lean one or two degrees; nothing else in the app leans.
 - Computers: แต่งบอร์ด opens a 392px panel with the page not dimmed and the board moved over beside it (from 1200px). Phones: the panel is

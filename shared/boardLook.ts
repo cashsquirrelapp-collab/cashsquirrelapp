@@ -7,7 +7,12 @@ import { getOutstandingAmount, getReceivedForMonth } from './installmentPayments
 // Nothing is there until they choose it.
 
 /** The covers the app draws (BoardArt.tsx). A saved id never changes meaning. */
-export const BOARD_COVERS = ['sunrise', 'calendar', 'coins', 'receipts', 'hills', 'path', 'desk', 'acorns'] as const;
+export const BOARD_DRAWN = ['sunrise', 'calendar', 'coins', 'receipts', 'hills', 'path', 'desk', 'acorns'] as const;
+/** The photographs it brings (public/board-covers; owner, 2026-12-22: "หาภาพประมาณนี้ให้หน่อยแล้วก็เอามาใส่ได้เลย"). */
+export const BOARD_PHOTOS = ['seadesk', 'camera', 'coffee', 'lamp', 'peaks', 'dusk', 'sandbar', 'harbor'] as const;
+export const BOARD_COVERS = [...BOARD_PHOTOS, ...BOARD_DRAWN] as const;
+export type BoardDrawnId = typeof BOARD_DRAWN[number];
+export type BoardPhotoId = typeof BOARD_PHOTOS[number];
 export type BoardCoverId = typeof BOARD_COVERS[number];
 /** What lies under the columns. */
 export const BOARD_PAPERS = ['plain', 'dots', 'grid', 'lines'] as const;

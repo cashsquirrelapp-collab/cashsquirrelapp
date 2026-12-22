@@ -87,7 +87,7 @@ export function BoardDresser({ open, look, jobs, phone = false, onChange, onClos
           <div className="bd-covers">
             {BOARD_COVERS.map(cover => {
               const chosen = look.cover === cover;
-              return <button key={cover} type="button" aria-pressed={chosen} aria-label={tr("ปก {0}", tr(COVER_NAMES[cover]))} onClick={() => onChange(now => ({ cover: now.cover === cover ? undefined : cover }))}><BoardArt cover={cover} />{chosen && <i aria-hidden="true"><Check /></i>}</button>;
+              return <button key={cover} type="button" aria-pressed={chosen} aria-label={tr("ปก {0}", tr(COVER_NAMES[cover]))} onClick={() => onChange(now => ({ cover: now.cover === cover ? undefined : cover }))}><BoardArt cover={cover} small />{chosen && <i aria-hidden="true"><Check /></i>}</button>;
             })}
             {look.picture && <button type="button" aria-pressed={Boolean(own)} aria-label={tr("ปกรูปของฉัน")} onClick={() => onChange(() => ({ cover: undefined }))}><img src={vaultFileUrl(look.picture)} alt="" />{own && <i aria-hidden="true"><Check /></i>}</button>}
           </div>

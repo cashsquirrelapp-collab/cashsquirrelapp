@@ -105,8 +105,8 @@
 .bd-hint { font-size: 13px; line-height: 1.6; color: var(--bc-soft); }
 .bd-problem { padding: 10px 14px; border-radius: 12px; background: #FDECEC; font-size: 13.5px; line-height: 1.6; color: #A32B2B; }
 .dark .bd-problem { background: rgba(241, 154, 154, 0.14); color: #F5B5B5; }
-.bd-covers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.bd-covers button { position: relative; height: 74px; border-radius: 12px; overflow: hidden; cursor: pointer; }
+.bd-covers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.bd-covers button { position: relative; height: 62px; border-radius: 12px; overflow: hidden; cursor: pointer; }
 .bd-covers button > :is(svg, img) { display: block; width: 100%; height: 100%; object-fit: cover; }
 .bd-covers button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bc-card), 0 0 0 4.5px #E65F2B; }
 .bd-covers button > i { position: absolute; right: 7px; bottom: 7px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #E65F2B; color: #FFFFFF; }

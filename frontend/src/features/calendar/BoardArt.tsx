@@ -1,5 +1,5 @@
 import React from 'react';
-import type { BoardCoverId } from '../../../../shared/boardLook';
+import { BOARD_PHOTOS, type BoardCoverId, type BoardDrawnId, type BoardPhotoId } from '../../../../shared/boardLook';
 
 // The covers the app draws for a board (owner, 2026-12-22: "เช่นใส่ปก ตกแต่งเองได้ คล้ายวิชั่นบอร์ด แต่เป็นบอร์ดเกี่ยวกับงานและการรับเงิน"). Each is
 // something from a working day: the morning, the month, the money, the bills, the climb, the way there, the desk, the acorns
@@ -111,9 +111,21 @@ function Acorns() {
   </>;
 }
 
-const ART: Record<BoardCoverId, () => React.JSX.Element> = { sunrise: Sunrise, calendar: Calendar, coins: Coins, receipts: Receipts, hills: Hills, path: Path, desk: Desk, acorns: Acorns };
+const ART: Record<BoardDrawnId, () => React.JSX.Element> = { sunrise: Sunrise, calendar: Calendar, coins: Coins, receipts: Receipts, hills: Hills, path: Path, desk: Desk, acorns: Acorns };
 
-export function BoardArt({ cover }: { cover: BoardCoverId }) {
+// The photographs (owner, 2026-12-22: "หาภาพประมาณนี้ ... ไม่ติดลิขสิทธิ์"), cut so what each shows stands on the right like the drawings.
+// seadesk is the owner's own picture. The others are free for commercial use under the Unsplash License (unsplash.com/license): camera
+// Tim Schmidbauer mTiMpuUyxL8, coffee Hrushi Chavhan UfIQnvGQQtc, lamp Romina Mosquera 4tKkBX4PvwA, peaks Karthik B K 6yzwQhC1bJE, dusk
+// Harli Marten n7a2OJDSZns, sandbar Johnny Africa DSqXpNwzJgk, harbor De An Sun y8O_ecI34eY. The colour is what is seen until one has loaded.
+const PHOTO: Record<BoardPhotoId, string> = { seadesk: '#D9A877', camera: '#C99A72', coffee: '#EFEDE8', lamp: '#6B5A1E', peaks: '#B07A5C', dusk: '#E2A9A0', sandbar: '#3E9C97', harbor: '#59625F' };
+const isPhoto = (cover: BoardCoverId): cover is BoardPhotoId => (BOARD_PHOTOS as readonly string[]).includes(cover);
+
+/** `small`: a cover to choose, not the one on the board. */
+export function BoardArt({ cover, small = false }: { cover: BoardCoverId; small?: boolean }) {
+  if (isPhoto(cover)) {
+    const at = `/board-covers/${cover}`;
+    return <img key={cover} src={`${at}-440.webp`} srcSet={`${at}-440.webp 440w, ${at}-1100.webp 1100w, ${at}.webp 2200w`} sizes={small ? '120px' : '(max-width: 743px) 100vw, 1100px'} style={{ backgroundColor: PHOTO[cover] }} alt="" decoding="async" draggable={false} />;
+  }
   const Drawn = ART[cover];
   return <svg className="bc-drawn" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false"><Drawn /></svg>;
 }

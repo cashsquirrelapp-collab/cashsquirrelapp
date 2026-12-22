@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import test from 'node:test';
-import { BOARD_COVERS, BOARD_PINS_MAX, boardFigures, boardLookOf, editLook, hasCover, lookFiles, newPinId, ownCover, BOARD_PIN_ID } from '../shared/boardLook.ts';
+import { BOARD_COVERS, BOARD_DRAWN, BOARD_PHOTOS, BOARD_PINS_MAX, boardFigures, boardLookOf, editLook, hasCover, lookFiles, newPinId, ownCover, BOARD_PIN_ID } from '../shared/boardLook.ts';
 import { validateChanges } from '../shared/validation.ts';
 import type { Job } from '../shared/types.ts';
 
@@ -48,4 +49,9 @@ test('the cover\'s figures: money in this month, money to come, work not deliver
   const job = (over: object) => ({ id: 'j', name: 'งาน', value: 5000, received: 0, pending: 5000, client: '', type: '', status: 'pending', paymentStatus: 'unpaid', creditTerm: 7, note: '', postDate: '2026-12-10', payDate: '2026-12-20', isPosted: false, ...over }) as unknown as Job;
   const figures = boardFigures([job({}), job({ isPosted: true, received: 5000, pending: 0, paymentStatus: 'paid', status: 'done', receivedDate: '2026-12-02', payDate: '2026-12-02' }), job({ isPosted: true, value: 7000, pending: 7000 })], '2026-12');
   assert.deepEqual(figures, { received: 5000, owed: 12000, open: 1 });
+});
+
+test('every photograph is there in its three sizes, and no cover has another\'s id', () => {
+  for (const id of BOARD_PHOTOS) for (const size of ['', '-1100', '-440']) assert.ok(existsSync(`frontend/public/board-covers/${id}${size}.webp`), `${id}${size}`);
+  assert.equal(new Set(BOARD_COVERS).size, BOARD_PHOTOS.length + BOARD_DRAWN.length);
 });
