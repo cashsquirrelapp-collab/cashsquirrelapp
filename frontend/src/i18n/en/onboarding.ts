@@ -150,7 +150,7 @@ export const onboarding: Record<string, string> = {
   "ใช้ส่วนตัว": "Personal",
   "ฟรีแลนซ์ / ร้านค้า": "Freelance / shop",
   "บริษัท / สำนักงาน": "Company / office",
-  "ไม่ต้องกรอกข้อมูล เลขาใช้ชื่อจาก LINE ของคุณให้เลย": "Nothing to fill in. The assistant uses your LINE name.",
+  "ให้เลขาเรียกคุณว่า": "What should the assistant call you",
   // มีบัญชีอยู่แล้ว (LineLinkExisting.tsx)
   "เคยใช้บนเว็บแล้ว? เชื่อมบัญชีเดิม": "Already use the website? Link that account",
   "ยังไม่มีบัญชี สมัครใหม่": "No account yet? Sign up",

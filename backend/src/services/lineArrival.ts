@@ -9,12 +9,14 @@ import { lineSignupOn } from './lineFirst.js';
 import { BEGIN_PREFIX, BEGIN_WORDS_MAX, buildLineNotice } from './lineLinkCards.js';
 import { linkedLineAccount } from './lineSession.js';
 import { lineSignupDeps, signUpFromLine } from './lineSignup.js';
+import { ASK_NAME_TEXT, askName, givenName, isGreeting, metText, USE_LINE_NAME } from './lineName.js';
 import { LINE_READY_TEXT } from './lineTry.js';
 
 // Adding the LINE account and using it at once (owner, 2026-12-23: "กูจะลดขั้นตอนในการใช้ไลน์ไม่ต้องกรอก สามารถใช้งานได้เลย"):
 // the follow brings one welcome card with the short terms (lineLinkCards.ts buildLineNotice), and the first thing the
-// person sends makes the account and is answered like any other message. No form, no name to type, nothing to record first;
-// the kind of work is asked in the chat a day or more later (lineNudges.ts).
+// person sends makes the account. The one thing asked, and asked first, is what to call them (same day: "ถ้าอันแรกให้ตั้งชื่อพออันเดียว",
+// lineName.ts): a name is kept and greeted; anything else is answered like any other message, under the LINE name. No form and
+// nothing to record first; the kind of work is asked in the chat a day or more later (lineNudges.ts).
 // Nothing a person writes is read by the assistant before the terms were shown in that chat: someone who added the account
 // before this gets the card first, with one button that agrees and sends their own words on.
 
@@ -23,6 +25,7 @@ export const NOTICE_VERSION = 1;
 const noticeKey = (lineUserId: string) => `line-notice:${NOTICE_VERSION}:${lineKeyOf(lineUserId)}`;
 const beginKey = (lineUserId: string) => `line-begin:${NOTICE_VERSION}:${lineKeyOf(lineUserId)}`;
 const openKey = (lineUserId: string) => `line-open:${lineKeyOf(lineUserId)}`;
+const askedKey = (lineUserId: string) => `line-name:${NOTICE_VERSION}:${lineKeyOf(lineUserId)}`;
 const setKey = (lineUserId: string, set: string) => `line-notice-set:${lineKeyOf(lineUserId)}:${set.slice(0, 60)}`;
 
 export const LINE_NAME_FALLBACK = 'ผู้ใช้ LINE';
@@ -55,6 +58,8 @@ export interface ArrivalDeps {
   name(lineUserId: string): Promise<string>;
   /** Makes the account with its agreements and links this chat (lineSignup.ts); the same account on a retry. */
   open(lineUserId: string, name: string): Promise<{ userId: string; created: boolean }>;
+  /** The name the person gave, on an account that is already there. */
+  rename(userId: string, name: string): Promise<void>;
   /** No start-steps card later: nobody is asked to try a record first. */
   settled(userId: string): Promise<void>;
 }
@@ -74,6 +79,7 @@ export const arrivalDeps: ArrivalDeps = {
   limit: async lineUserId => { await rateLimit('line-signup', lineUserId, 6, 3600); },
   name: askLineName,
   open: (lineUserId, name) => signUpFromLine(lineUserId, { name, skippedAtStep: 2 }, lineSignupDeps),
+  rename: lineSignupDeps.profile,
   settled: userId => patchPrivate(userId, { lineStart: { firstShown: true } }),
 };
 
@@ -84,13 +90,13 @@ export async function noticeShown(lineUserId: string, deps: Pick<ArrivalDeps, 'c
 
 /** A chat that was disconnected chooses again: the card, not a new account by itself. Never fails what it follows. */
 export async function forgetNotice(lineUserId: string, deps: Pick<ArrivalDeps, 'forget'> = arrivalDeps): Promise<void> {
-  try { await deps.forget([noticeKey(lineUserId), beginKey(lineUserId), openKey(lineUserId)]); }
+  try { await deps.forget([noticeKey(lineUserId), beginKey(lineUserId), openKey(lineUserId), askedKey(lineUserId)]); }
   catch { console.error('line-arrival: the notice mark was not cleared'); }
 }
 
 /** Pictures sent together, or lines typed fast, come as events at the same moment: one makes the account, the rest wait for
  *  it. If it never comes (that run broke), the next makes it; making it again finds the same account (lineSignup.ts). */
-async function openAccount(lineUserId: string, deps: ArrivalDeps): Promise<string> {
+async function openAccount(lineUserId: string, deps: ArrivalDeps, given?: string): Promise<string> {
   if (!(await deps.claim(openKey(lineUserId)))) {
     for (let turn = 0; turn < 20; turn += 1) {
       const linked = await deps.linked(lineUserId);
@@ -100,7 +106,7 @@ async function openAccount(lineUserId: string, deps: ArrivalDeps): Promise<strin
   }
   try {
     await deps.limit(lineUserId);
-    const { userId, created } = await deps.open(lineUserId, await deps.name(lineUserId));
+    const { userId, created } = await deps.open(lineUserId, given ?? await deps.name(lineUserId));
     if (created) await deps.settled(userId).catch(() => console.error('line-arrival: the start card was not switched off'));
     return userId;
   } catch (error) {
@@ -138,12 +144,15 @@ const NO_WORDS = /^(คุยกับเลขา|เริ่มใช้ง�
 export async function arriveInLine(lineUserId: string, event: ArrivalEvent, deps: ArrivalDeps = arrivalDeps): Promise<LineMessage[] | null> {
   const ready: LineMessage[] = [{ type: 'text', text: LINE_READY_TEXT }];
   const words = event.words?.trim() || null;
+  // Nothing to do in them yet: a hello, a sticker, ใช้งานเลย with no words of their own. The name is asked.
+  const idle = !words || NO_WORDS.test(words) || isGreeting(words);
   if (event.agreed) {
     if (await deps.linked(lineUserId)) return ready;
-    await openAccount(lineUserId, deps);
     await deps.claim(noticeKey(lineUserId));
+    if (idle) { await deps.claim(askedKey(lineUserId)); return [askName()]; }
+    await openAccount(lineUserId, deps);
     // Once: two taps at the same moment must not record the same words twice.
-    return await deps.claim(beginKey(lineUserId)) && words ? null : ready;
+    return await deps.claim(beginKey(lineUserId)) ? null : ready;
   }
   const card = (carried: string | null) => [buildLineNotice({ liffId: process.env.LIFF_ID, agree: { words: carried, file: event.file === true } })];
   if (event.tap) return card(null);
@@ -153,9 +162,22 @@ export async function arriveInLine(lineUserId: string, event: ArrivalEvent, deps
     return card(words && !NO_WORDS.test(words) && words.length <= BEGIN_WORDS_MAX ? words : null);
   }
   if (event.set && await deps.has(setKey(lineUserId, event.set))) return [];
-  if (!words && !event.file) return ready;
+  if (words === USE_LINE_NAME) {
+    const name = await deps.name(lineUserId);
+    await openAccount(lineUserId, deps, name);
+    return [{ type: 'text', text: metText(name === LINE_NAME_FALLBACK ? null : name) }];
+  }
+  const given = words ? givenName(words) : null;
+  if (given) {
+    // Another message sent at the same moment may have made the account under the LINE name.
+    await deps.rename(await openAccount(lineUserId, deps, given), given);
+    return [{ type: 'text', text: metText(given) }];
+  }
+  if (!words && !event.file) return [askName()];
+  // A hello is met with the question once more; a second one is answered, so nobody is held at it.
+  if (idle && !event.file && await deps.claim(askedKey(lineUserId))) return [askName(`สวัสดีครับ ${ASK_NAME_TEXT}`)];
   await openAccount(lineUserId, deps);
-  return words && NO_WORDS.test(words) ? ready : null;
+  return null;
 }
 
 /** The words ใช้งานเลย carries, '' when it carries none; null when the tap is not that button. */

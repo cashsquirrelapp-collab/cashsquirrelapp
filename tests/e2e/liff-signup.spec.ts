@@ -199,16 +199,16 @@ test('ข้ามก่อน in LINE keeps what was picked, goes to the agreem
 // One tap on ?quick=1 (the website's full welcome is the default in LINE again, owner 2026-11-13: "กูชอบธีมเดิม").
 const KEEP = Buffer.from(JSON.stringify({ k: 'e', n: 'ข้าวมันไก่', a: 50 })).toString('base64url');
 for (const device of [{ name: 'phone', width: 390 }, { name: 'iPad', width: 768 }]) {
-  test(`one tap: nothing to fill in, the LINE name goes along, the tried record kept as the first (${device.name})`, async ({ page }) => {
+  test(`one tap: the LINE name in, only the name asked, the tried record kept as the first (${device.name})`, async ({ page }) => {
     const sent = await open(page, { width: device.width, query: `?start=1&use=personal&keep=${KEEP}` });
     await expect(page).toHaveURL(/\/line-start$/);
     // The website's full welcome is the default again (owner, 2026-11-13); the one-tap screen is on ?quick=1.
     await expect(page.getByTestId('line-quick-start')).toHaveCount(0);
     await page.goto('/line-start?quick=1');
     const screen = page.getByTestId('line-quick-start');
-    // Nothing to fill in (owner, 2026-12-23: "ไม่ต้องกรอกสามารถใช้งานได้เลย"); a choice from an older greeting card still goes along.
-    await expect(screen.locator('input')).toHaveCount(0);
-    await expect(screen.getByText('ไม่ต้องกรอกข้อมูล เลขาใช้ชื่อจาก LINE ของคุณให้เลย')).toBeVisible();
+    // Only the name is asked (owner, 2026-12-23: "ถ้าอันแรกให้ตั้งชื่อพออันเดียว"), the LINE one already in; a choice from an older card goes along.
+    await expect(screen.locator('input')).toHaveCount(1);
+    await expect(screen.getByLabel('ให้เลขาเรียกคุณว่า')).toHaveValue('Park LINE');
     await expect(screen.getByRole('radio')).toHaveCount(0);
     for (const words of ['ใช้ส่วนตัว', 'ฟรีแลนซ์ / ร้านค้า', 'บริษัท / สำนักงาน']) await expect(screen.getByText(words)).toHaveCount(0);
     await expect(screen.getByTestId('line-quick-keep')).toContainText('ข้าวมันไก่');
@@ -224,15 +224,19 @@ for (const device of [{ name: 'phone', width: 390 }, { name: 'iPad', width: 768 
   });
 }
 
-test('one tap works without a greeting choice or a tried record', async ({ page }) => {
+test('one tap asks for a name of two letters, and works without a greeting choice or a tried record', async ({ page }) => {
   const sent = await open(page);
   await expect(page).toHaveURL(/\/line-start$/); // the LINE page moves on here by itself: opening another address before that breaks off
   await page.goto('/line-start?quick=1');
   const screen = page.getByTestId('line-quick-start');
   await expect(screen.getByTestId('line-quick-keep')).toHaveCount(0);
+  await screen.locator('#lq-name').fill('ก');
+  await screen.getByRole('button', { name: 'ยอมรับและเริ่มใช้งาน' }).click();
+  await expect(screen.locator('.wob-error')).toHaveText('กรุณาใส่ชื่ออย่างน้อย 2 ตัวอักษร');
+  await screen.locator('#lq-name').fill('ปาร์ค');
   await screen.getByRole('button', { name: 'ยอมรับและเริ่มใช้งาน' }).click();
   await page.waitForURL(/liff-add\.html\?done=1/, { timeout: 15_000 });
-  expect(sent.find(item => item.url === 'line-signup')?.body).toEqual({ idToken: 'token', name: 'Park LINE', skippedAtStep: 2, agreed: true });
+  expect(sent.find(item => item.url === 'line-signup')?.body).toEqual({ idToken: 'token', name: 'ปาร์ค', skippedAtStep: 2, agreed: true });
 });
 
 // Writing in LINE makes an account by itself (owner, 2026-12-23); while it holds nothing, มีบัญชีบนเว็บอยู่แล้ว still connects the

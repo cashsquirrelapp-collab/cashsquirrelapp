@@ -36,8 +36,8 @@ export default function LineStartPage() {
   // มีบัญชีอยู่แล้ว (owner, 2026-11-14: one account however you come in): link the website's account instead of a new one.
   // Opened from มีบัญชีอยู่แล้ว on a connect card (link=1; on the preview too) it starts on the sign-in screen.
   const [linking, setLinking] = React.useState(() => handoff?.link === true || (preview && new URLSearchParams(window.location.search).get('link') === '1'));
-  // One screen is the default (owner, 2026-12-04: "ใช้แบบสั้น", after the 2026-11-13 full welcome): the agreements and one
-  // button, nothing to fill in (2026-12-23). Then straight to the chat (services/lineTry.ts buildTryWelcomeBack); the
+  // One screen is the default (owner, 2026-12-04: "ใช้แบบสั้น", after the 2026-11-13 full welcome): a name, the
+  // agreements and one button. Then straight to the chat (services/lineTry.ts buildTryWelcomeBack); the
   // sheet and the kind of work are asked there after a day or more of use (services/lineNudges.ts). The website's own welcome, every question, stays on ?full=1.
   const [full] = React.useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('full'));
   const mobile = typeof window !== 'undefined' && window.innerWidth < 744;

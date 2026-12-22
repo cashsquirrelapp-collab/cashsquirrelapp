@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { accountForLine, arriveInLine, beginWords, forgetNotice, lineAccountName, noticeShown, type ArrivalDeps } from '../backend/src/services/lineArrival.js';
 import { BEGIN_WORDS_MAX, buildLineNotice } from '../backend/src/services/lineLinkCards.js';
 import { LINE_READY_TEXT } from '../backend/src/services/lineTry.js';
+import { ASK_NAME_TEXT, givenName, isGreeting, metText, USE_LINE_NAME } from '../backend/src/services/lineName.js';
 import { linkCodeWhileLinked, LINK_NOW, openBegin, type LineEvent } from '../backend/src/handlers/line-webhook.js';
 
 // Adding the LINE account and using it at once (owner, 2026-12-23: "มีข้อความไลน์ขึ้นยินดีต้อนรับแล้วก็มีกฎเงื่อนไข ... ไม่ต้องให้เขา
@@ -17,7 +18,7 @@ process.env.SESSION_SECRET ??= 'test-only-session-secret-0123456789abcdef';
 
 function line(over: Partial<ArrivalDeps> = {}) {
   const marks = new Set<string>();
-  const state = { account: null as string | null, opened: [] as string[], settled: 0, waits: 0 };
+  const state = { account: null as string | null, opened: [] as string[], renamed: [] as string[], settled: 0, waits: 0 };
   const deps: ArrivalDeps = {
     linked: async () => state.account,
     claim: async key => { if (marks.has(key)) return false; marks.add(key); return true; },
@@ -27,6 +28,7 @@ function line(over: Partial<ArrivalDeps> = {}) {
     limit: async () => undefined,
     name: async () => 'มายด์',
     open: async (_line, name) => { state.opened.push(name); await new Promise(resolve => { setTimeout(resolve, 3); }); state.account = 'u-1'; return { userId: 'u-1', created: true }; },
+    rename: async (_user, name) => { state.renamed.push(name); },
     settled: async () => { state.settled += 1; },
     ...over,
   };
@@ -35,11 +37,11 @@ function line(over: Partial<ArrivalDeps> = {}) {
 const json = (value: unknown) => JSON.stringify(value);
 const buttons = (card: any) => (card.contents.footer?.contents ?? []) as any[];
 
-test('the welcome: one card with the short terms, nothing to fill in and nothing to record', () => {
+test('the welcome: one card with the short terms, a name to give and nothing to record', () => {
   const card = buildLineNotice({ liffId: 'LIFF-1' }) as any;
   assert.equal(card.contents.type, 'bubble');
   assert.match(json(card), /ยินดีต้อนรับครับ/);
-  assert.match(json(card), /ไม่ต้องกรอกข้อมูลอะไร/);
+  assert.match(json(card), /ตั้งชื่อให้เลขาเรียก แล้วใช้งานในแชทนี้ได้เลย/);
   // Protections first, then what starting to chat means, with both documents to open.
   const lines = card.contents.body.contents[3].contents.map((row: any) => row.contents[1].text);
   assert.match(lines[0], /ใช้เพื่อตอบคุณเท่านั้น ไม่ถูกนำไปฝึก AI/);
@@ -64,13 +66,57 @@ test('a new friend: the card, then the first message makes the account and is an
   assert.equal(state.settled, 1, 'no start-steps card later');
 });
 
-test('a sticker after the card is answered in one line and makes no account; a picture makes one and is read', async () => {
+test('a sticker after the card is answered with the name question and makes no account; a picture makes one and is read', async () => {
   const { deps, state } = line();
   await noticeShown(U, deps);
-  assert.deepEqual(await arriveInLine(U, { words: null }, deps), [{ type: 'text', text: LINE_READY_TEXT }]);
+  const [asked] = await arriveInLine(U, { words: null }, deps) as any[];
+  assert.equal(asked.text, ASK_NAME_TEXT);
+  assert.deepEqual(asked.quickReply.items.map((item: any) => item.action.text), [USE_LINE_NAME]);
   assert.equal(state.opened.length, 0);
   assert.equal(await arriveInLine(U, { words: null, file: true }, deps), null);
   assert.equal(state.opened.length, 1);
+});
+
+test('the one thing asked is the name, first: it is kept and greeted, and holds nobody', async () => {
+  const named = line();
+  await noticeShown(U, named.deps);
+  assert.deepEqual(await arriveInLine(U, { words: 'เรียกว่าบอสครับ' }, named.deps), [{ type: 'text', text: metText('บอส') }]);
+  assert.deepEqual([named.state.opened, named.state.renamed, named.state.settled], [['บอส'], ['บอส'], 1], 'the name given, not the one LINE shows');
+  // One tap for the name LINE already shows.
+  const tapped = line();
+  await noticeShown(U, tapped.deps);
+  assert.deepEqual(await arriveInLine(U, { words: USE_LINE_NAME }, tapped.deps), [{ type: 'text', text: metText('มายด์') }]);
+  assert.deepEqual(tapped.state.opened, ['มายด์']);
+  // A hello is met with the question once; the next one is answered.
+  const hello = line();
+  await noticeShown(U, hello.deps);
+  assert.match(json(await arriveInLine(U, { words: 'สวัสดีครับ' }, hello.deps)), /สวัสดีครับ ให้เลขาเรียกคุณว่าอะไรดีครับ/);
+  assert.equal(hello.state.opened.length, 0);
+  assert.equal(await arriveInLine(U, { words: 'สวัสดี' }, hello.deps), null);
+  assert.equal(hello.state.opened.length, 1);
+  // A name and a record sent at the same moment: one account, and it carries the name whichever came first.
+  const both = line();
+  await noticeShown(U, both.deps);
+  await Promise.all([arriveInLine(U, { words: 'ข้าวมันไก่ 50' }, both.deps), arriveInLine(U, { words: 'บอส' }, both.deps)]);
+  assert.deepEqual([both.state.opened.length, both.state.renamed], [1, ['บอส']]);
+  // ใช้งานเลย with nothing to answer yet asks the name too.
+  const old = line();
+  const [card] = await arriveInLine(U, { words: null }, old.deps) as any[];
+  assert.equal(buttons(card)[0].action.data, 'begin:');
+  assert.match(json(await arriveInLine(U, { words: beginWords('begin:'), agreed: true }, old.deps)), /ให้เลขาเรียกคุณว่าอะไรดีครับ/);
+  assert.deepEqual(await arriveInLine(U, { words: 'มะลิ' }, old.deps), [{ type: 'text', text: metText('มะลิ') }]);
+});
+
+test('a name is read from the answer; a record, a request or a question never is', () => {
+  const names: [string, string][] = [['มายด์', 'มายด์'], ['ปาร์ค', 'ปาร์ค'], ['บอสครับ', 'บอส'], ['ผมชื่อต้น', 'ต้น'], ['ชื่อเล่น แก้มค่ะ', 'แก้ม'], ['แก้ว', 'แก้ว'], ['ใบเตย', 'ใบเตย'],
+    ['ขอบฟ้า', 'ขอบฟ้า'], ['เดือน', 'เดือน'], ['มีน', 'มีน'], ['ชนะ', 'ชนะ'], ['ไหม', 'ไหม'], ['คุณมะลิ', 'มะลิ'], ['คุณากร', 'คุณากร'], ['พี่หนึ่ง', 'พี่หนึ่ง'], ['เรียก บอส ก็ได้ครับ', 'บอส'], ['เรียกว่ามิ้นท์ก็ได้', 'มิ้นท์'],
+    ['สวัสดีครับ ผมชื่อเอก', 'เอก'], ['สวัสดีค่ะ มายด์', 'มายด์'], ['Mild', 'Mild'], ['call me Boss', 'Boss'], ["I'm Jane", 'Jane'], ['Anna Lee', 'Anna Lee'], ['วันเพ็ญ', 'วันเพ็ญ']];
+  for (const [words, name] of names) assert.equal(givenName(words), name, words);
+  for (const words of ['ข้าวมันไก่ 50', 'กาแฟ60', 'สรุปเดือนนี้', 'สรุปเดือนนี้ให้หน่อย', 'ตั้งแจ้งเตือน', 'ดูแพ็กเกจ', 'รอรับเงิน', 'เมนู', 'ติดต่อซัพพอร์ต', 'ขอใบเสนอราคา คุณเอ', 'ใบแจ้งหนี้', 'บันทึกงาน', 'มีงานถ่ายภาพ',
+    'แก้ไขงาน', 'ใช้ยังไง', 'ทำอะไรได้บ้าง', 'ราคาเท่าไหร่', 'คุณเป็นใคร', 'ฟรีไหม', 'จดรายจ่ายให้หน่อย', 'วันนี้มีอะไรบ้าง', 'เรียกเก็บเงินลูกค้า', 'พรุ่งนี้ถ่ายงานลูกค้า', 'https://example.com', 'สวัสดี', 'ครับ', '👍', 'ก', USE_LINE_NAME,
+    'รับถ่ายรูปงานแต่งที่เชียงใหม่เดือนหน้า']) assert.equal(givenName(words), null, words);
+  for (const words of ['สวัสดี', 'สวัสดีครับ', 'ดีค่ะ', 'หวัดดี', 'Hello', 'hi!', 'ทดสอบ']) assert.ok(isGreeting(words), words);
+  for (const words of ['Hima', 'ดีไซน์โลโก้ 500', 'สวัสดี มีงานใหม่']) assert.ok(!isGreeting(words), words);
 });
 
 test('someone who added LINE before the terms were on a card sees them first; one tap sends their own words on, once', async () => {
@@ -118,9 +164,9 @@ test('an account that could not be made is made by the next message, without a w
   const open = deps.open;
   deps.open = async (id, name) => { if (broken) throw new Error('down'); return open(id, name); };
   await noticeShown(U, deps);
-  await assert.rejects(arriveInLine(U, { words: 'สวัสดี' }, deps));
+  await assert.rejects(arriveInLine(U, { words: 'สรุปเดือนนี้' }, deps));
   broken = false;
-  assert.equal(await arriveInLine(U, { words: 'สวัสดี' }, deps), null);
+  assert.equal(await arriveInLine(U, { words: 'สรุปเดือนนี้' }, deps), null);
   assert.equal(state.waits, 0);
 });
 

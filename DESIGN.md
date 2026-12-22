@@ -522,13 +522,15 @@ Earlier rounds, for the parts that remain:
 - LINE shows JPEG and PNG only and keeps a picture by its address: a changed picture gets a new `-vN` name.
 
 ### Adding the LINE account (owner, 2026-12-23: "กูจะลดขั้นตอนในการใช้ไลน์ไม่ต้องกรอกสามารถใช้งานได้เลย")
-- One welcome card on adding (`buildLineNotice`): the picture พิมพ์มา เลขาจดให้, ยินดีต้อนรับครับ, one line that says to just write, then
+- One welcome card on adding (`buildLineNotice`): the picture พิมพ์มา เลขาจดให้, ยินดีต้อนรับครับ, one line, then
   the short terms with protections first and both documents to open. No tour, no start button, no invitation to record something.
   Its one grey button, มีบัญชีบนเว็บอยู่แล้ว, connects the website's account.
-- Writing is the start: the first message or picture makes the account (LINE's name, `services/lineArrival.ts`) and is answered like any
-  other. Nothing a person wrote is read before that card was in their chat: someone who added LINE earlier gets the card first, with
+- Right under it the one thing asked, first and alone (same day: "ถ้าอันแรกให้ตั้งชื่อพออันเดียว ... ถามอันแรก"): ให้เลขาเรียกคุณว่าอะไรดีครับ, with
+  one button, ใช้ชื่อใน LINE. A name is greeted (ยินดีที่ได้รู้จักครับ คุณ…). It never holds anyone: a record, a question or a picture sent instead
+  is answered at once under the LINE name (`services/lineName.ts`, no model call), and a hello is met with the question once more, not twice.
+- Writing is the start: the first message or picture makes the account (`services/lineArrival.ts`). Nothing a person wrote is read before that card was in their chat: someone who added LINE earlier gets the card first, with
   ใช้งานเลย, which agrees and sends their own words on.
-- The full menu from the first moment; a page opened from it is signed in, or shows `/line-start`: one button, no field.
+- The full menu from the first moment; a page opened from it is signed in, or shows `/line-start`: the name, with LINE's already in, and one button.
 - From the second day, under an answer and never in a message of its own, เลขา asks the kind of work, then the trade right after, once a
   day at most and not under a question, a card to confirm or a failure (`lineNudges.ts` `chatQuestion`). The answer adds the trade's
   kinds of work to the list, and เลขา remembers it. The sheet is still offered after two days.
