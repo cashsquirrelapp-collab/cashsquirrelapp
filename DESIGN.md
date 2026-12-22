@@ -503,6 +503,21 @@ Earlier rounds, for the parts that remain:
   "แนบรูปกับรายการ N รูป", and ดูทีละใบ's ยืนยัน says "แนบกับ … ในคลังเอกสารแล้ว". A picture no card claims, a ใบ 50 ทวิ
   or a contract stays in คลังเอกสาร unattached, never a guess.
 
+### A picture on every LINE card (owner, 2026-12-23: "ให้มันสมูทมากกว่านี้แล้วก็มีรูปภาพ ... การ์ดทุกการ์ด")
+- A card about one job wears that job's photograph, the same one it has on the board (`shared/jobPicture.ts`,
+  `backend/src/services/lineJobPicture.ts`): the photograph with a dark foot, ✓ and what happened in a yellow chip, the name (two
+  lines; a longer one is written in full under it) and the client on it, the official squirrel small at the right, the white torn
+  edge. Under it มูลค่างาน and วันรับเงิน side by side, then the other facts. A job without a picture, or an account that took the
+  pictures away, gets the drawn head (`/line/saved-card/job-v1.png`); nothing asks for a picture.
+- Money keeps its own heads: a receipt for money out, banknotes for money in.
+- Every other card has a small picture of what it is on its band (`lineScenes.ts`, `scripts/render-line-scenes.mts`): a job sheet, a
+  receipt, a quotation, a folder, a calendar page, a bell, a chart. The official squirrel stands beside it, the app's own picture. No
+  figure on the calendar page: a day there reads as the day of the reminder. "รอยืนยัน" is only on cards that wait.
+- Lists of jobs (รอรับเงิน, กำลังดำเนินงาน, งานเดือนนี้, several saved, moves on the board) have the job's photograph at 44px beside its
+  name; the first letter where the others have one and it does not; words alone when the account has no pictures.
+- The 08:00 reminders and one-line answers stay words (owner: "ไม่ต้องส่งมาเป็นการ์ด มันดูรกไป").
+- LINE shows JPEG and PNG only and keeps a picture by its address: a changed picture gets a new `-vN` name.
+
 ### Quotations and invoices in LINE (owner, 2026-10-30, after a competitor's LINE: cards, not question after question)
 - "ทำ / ออก / สร้าง / ขอ + ใบเสนอราคา / ใบแจ้งหนี้ / ใบวางบิล" in LINE is read by fixed rules, with no model call
   (`backend/src/services/lineDocumentDraft.ts`): the client, line items ("20 รูป รูปละ 300"), the amount ("ยอด 4,000"),

@@ -189,14 +189,14 @@ export function buildLineFeatureShortcut(
     quickReply: { items: [{ type: 'action', action: { type: 'camera', label: 'ถ่ายรูป' } }, { type: 'action', action: { type: 'cameraRoll', label: 'เลือกรูป' } }] },
   };
   if (command === 'calendar') return lineCard({
-    title: 'ตารางงาน', subtitle: 'ดูวันนัด วันส่งงาน และวันรับเงิน', character: 'reminder', altText: 'เปิดตารางงานในแอป',
+    title: 'ตารางงาน', subtitle: 'ดูวันนัด วันส่งงาน และวันรับเงิน', character: 'reminder', scene: 'calendar', altText: 'เปิดตารางงานในแอป',
     body: [paragraph('ดูรายการตามวันในตารางงาน และเปิดงานที่ต้องการจัดการต่อได้เลย')],
     footer: lineAppLink('/calendar', 'เปิดตารางงาน'),
   });
   if (command === 'help') {
     const form = lineAppLink('/jobs?openAddJob=1', 'เพิ่มงานในแอป');
     return lineCard({
-      title: 'เพิ่มงาน', character: 'review', altText: 'เปิดฟอร์มเพิ่มงานในแอปด้วยบัญชีที่เชื่อม LINE ไว้',
+      title: 'เพิ่มงาน', character: 'working', altText: 'เปิดฟอร์มเพิ่มงานในแอปด้วยบัญชีที่เชื่อม LINE ไว้',
       body: [paragraph('เปิดฟอร์มเพิ่มงานในแอป กรอกข้อมูลงานและการรับเงินได้เลย')],
       footer: form, note: 'ใช้บัญชีที่คุณเชื่อมกับ LINE ไว้',
     });
@@ -205,7 +205,7 @@ export function buildLineFeatureShortcut(
   // A job's withholding amount alone cannot establish whether its certificate is missing.
   // Keep the link useful while refusing to report false zeroes when vault metadata is absent.
   if (context.vaultFiles === undefined) return lineCard({
-    title: 'ติดตามใบ 50 ทวิ', character: 'document', altText: 'ดูงานที่รอใบ 50 ทวิและแนบเอกสารในแอป',
+    title: 'ติดตามใบ 50 ทวิ', character: 'document', scene: 'wht50', altText: 'ดูงานที่รอใบ 50 ทวิและแนบเอกสารในแอป',
     body: [paragraph('ดูงานที่รอใบ 50 ทวิ แนบเอกสารให้ตรงงาน และรวมไฟล์ที่ได้รับแล้วในหน้าเดียว')],
     footer: lineAppLink('/line-documents?view=missing', 'ดูใบ 50 ทวิ'),
     note: 'เปิดหน้าในแอปเพื่อตรวจสถานะเอกสารล่าสุด',
@@ -217,7 +217,7 @@ export function buildLineFeatureShortcut(
     .map(job => ({ job, days: wht50WaitingDays(job, today) }))
     .sort((a, b) => (b.days ?? -1) - (a.days ?? -1));
   return lineCard({
-    title: 'ติดตามใบ 50 ทวิ', subtitle: 'งานที่บันทึกว่ารับเงินแล้วและมีหัก ณ ที่จ่าย', character: 'document',
+    title: 'ติดตามใบ 50 ทวิ', subtitle: 'งานที่บันทึกว่ารับเงินแล้วและมีหัก ณ ที่จ่าย', character: 'document', scene: 'wht50',
     altText: `รอใบ 50 ทวิ ${waiting.length} งาน`,
     metric: { label: 'ยังไม่มีไฟล์ใบ 50 ทวิแนบกับงาน', value: `${waiting.length} งาน`, note: `จาก ${trackable.length} งานที่ต้องติดตาม · ทุกปีในบัญชี` },
     body: waiting.length ? waiting.slice(0, MAX_LINE_ITEMS).map(({ job, days }) => lineJobItem({

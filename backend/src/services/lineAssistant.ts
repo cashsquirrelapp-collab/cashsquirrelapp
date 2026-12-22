@@ -43,6 +43,8 @@ import { monthlyProfitSummary } from '../../../shared/monthlySummary.js';
 import type { CashOpening } from '../../../shared/cashBalance.js';
 import { type LineCardCharacter, lineCard, lineDoneCard, lineJobItem, lineValueRow, lineSection, lineDivider, lineAppLink, lineReceiptLink, lineMoneyCard, lineProgressBar, LINE_CARD_COLORS as C, MAX_LINE_ITEMS } from './lineCards.js';
 import { lineSavedCard } from './lineSavedCard.js';
+import type { BoardCoverId } from '../../../shared/boardLook.js';
+import { jobPictureOf, jobPicturesOf, jobPictureUrl } from './lineJobPicture.js';
 import { goalPercent } from '../../../shared/goalProgress.js';
 import { fullThaiDate } from '../ai/lineFormat.js';
 import { checkLinkedAccountWriteAccess } from './linkedAccountAccess.js';
@@ -258,14 +260,15 @@ async function callWithRetry<T>(fn: () => Promise<T>, attempt = 0): Promise<T> {
 
 export interface DataSnapshot {
   cash: LineCashPosition;
-  wip: { name: string; client: string; value: number }[];
-  unpaid: { name: string; client: string; pending: number; dueDate: string | null; dueText: string }[];
+  /** `picture`: the job's photograph on the board, for LINE's lists (lineJobPicture.ts); null for a job without one. */
+  wip: { name: string; client: string; value: number; picture?: BoardCoverId | null }[];
+  unpaid: { name: string; client: string; pending: number; dueDate: string | null; dueText: string; picture?: BoardCoverId | null }[];
   overdue: { name: string; client: string; pending: number; overdueText: string }[];
   dueToday: { name: string; client: string; pending: number }[];
   dueSoon: { name: string; client: string; pending: number; dueText: string; daysCount: number }[];
   thisMonth: ReturnType<typeof computeMonthlySummary> & { monthKey: string };
   lastMonth: ReturnType<typeof computeMonthlySummary> & { monthKey: string };
-  thisMonthJobs: { name: string; client: string; value: number; pending: number; status: string; isPosted?: boolean; isUnpaid: boolean }[];
+  thisMonthJobs: { name: string; client: string; value: number; pending: number; status: string; isPosted?: boolean; isUnpaid: boolean; picture?: BoardCoverId | null }[];
   upcomingForecast: { monthKey: string; expectedIncome: number }[];
   goals: { name: string; type: string; target: number; current: number; deadline: string; allocatedPercentage?: number }[];
   totalPendingAllTime: number;
@@ -304,16 +307,18 @@ function addMonthsToKey(monthKey: string, n: number): string {
 export function buildDataSnapshot(user: UserRow, now = new Date()): DataSnapshot {
   const jobs = user.jobs || [];
   const statuses = user.statuses || [];
+  const pictures = jobPicturesOf(user);
+  const pictured = (job: { id: string }) => (pictures.size ? { picture: pictures.get(job.id) ?? null } : {});
   const isUnpaidBehavior = (statusId: string) => statusBehavior(statuses, statusId) !== 'done';
 
   const wip = jobs
     .filter((j) => j.isPosted === false)
-    .map((j) => ({ name: j.name, client: j.client || '', value: j.value || 0 }));
+    .map((j) => ({ name: j.name, client: j.client || '', value: j.value || 0, ...pictured(j) }));
 
   const unpaidJobs = jobs.filter((j) => (j.pending || 0) > 0 && isUnpaidBehavior(j.status || ''));
   const unpaid = unpaidJobs.map((j) => {
     const dateStr = j.dueDate || j.payDate;
-    return { name: j.name, client: j.client || '', pending: j.pending || 0, dueDate: dateStr || null, dueText: dateStr ? getRelativeDaysText(dateStr).text : 'ไม่ระบุวันครบกำหนด' };
+    return { name: j.name, client: j.client || '', pending: j.pending || 0, dueDate: dateStr || null, dueText: dateStr ? getRelativeDaysText(dateStr).text : 'ไม่ระบุวันครบกำหนด', ...pictured(j) };
   });
 
   const overdue = unpaidJobs
@@ -363,6 +368,7 @@ export function buildDataSnapshot(user: UserRow, now = new Date()): DataSnapshot
     status: j.status || '',
     isPosted: j.isPosted,
     isUnpaid: (j.pending || 0) > 0 && isUnpaidBehavior(j.status || ''),
+    ...pictured(j),
   }));
 
   const totalPendingAllTime = unpaidJobs.reduce((sum, j) => sum + (j.pending || 0), 0);
@@ -649,13 +655,15 @@ function buildReceiptCard(bodyContents: any[], altText: string, character: LineC
   });
 }
 
+/** The small photograph of a job in a list; left out where no job has one. */
+const listPicture = (job: { picture?: BoardCoverId | null }) => (job.picture === undefined ? {} : { picture: (job.picture && jobPictureUrl(job.picture, true)) || null });
 export function buildUnpaidJobsMessage(snapshot: Pick<DataSnapshot, 'unpaid' | 'totalPendingAllTime'>): LineMessage {
   const jobs = [...snapshot.unpaid].sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999'));
   const shown = jobs.slice(0, MAX_LINE_ITEMS);
   return lineCard({
-    title: 'รอรับเงิน', subtitle: 'ติดตามยอดที่ยังไม่ได้รับจากลูกค้า', character: 'reminder',
+    title: 'รอรับเงิน', subtitle: 'ติดตามยอดที่ยังไม่ได้รับจากลูกค้า', character: 'reminder', scene: 'income',
     metric: { label: 'ยอดรอรับทั้งหมด', value: formatCurrency(snapshot.totalPendingAllTime), note: `${jobs.length} งาน` },
-    body: shown.length ? shown.map(j => lineJobItem({ name: j.name, client: j.client, amount: formatCurrency(j.pending),
+    body: shown.length ? shown.map(j => lineJobItem({ ...listPicture(j), name: j.name, client: j.client, amount: formatCurrency(j.pending),
       meta: j.dueDate ? `กำหนดรับ ${j.dueText}` : 'ยังไม่ระบุวันรับเงิน',
       metaColor: (j.dueText.includes('เลยกำหนด') || j.dueText.includes('overdue')) ? C.negative : C.muted,
     })) : [{ type: 'text', text: 'ไม่มีงานรอรับเงินในขณะนี้', size: 'sm', color: C.muted, wrap: true, margin: 'lg' }],
@@ -681,7 +689,7 @@ export function buildWipJobsMessage(snapshot: Pick<DataSnapshot, 'wip'>): LineMe
   return lineCard({
     title: 'กำลังดำเนินงาน', subtitle: 'งานที่ยังอยู่ระหว่างดำเนินการ', character: 'working',
     metric: { label: 'งานระหว่างดำเนินการ', value: `${snapshot.wip.length} งาน` },
-    body: snapshot.wip.length ? snapshot.wip.slice(0, MAX_LINE_ITEMS).map(j => lineJobItem({ name: j.name, client: j.client, amount: formatCurrency(j.value) }))
+    body: snapshot.wip.length ? snapshot.wip.slice(0, MAX_LINE_ITEMS).map(j => lineJobItem({ ...listPicture(j), name: j.name, client: j.client, amount: formatCurrency(j.value) }))
       : [{ type: 'text', text: 'ไม่มีงานระหว่างดำเนินการในขณะนี้', size: 'sm', color: C.muted, wrap: true, margin: 'lg' }],
     note: snapshot.wip.length > MAX_LINE_ITEMS ? `แสดง ${MAX_LINE_ITEMS} จาก ${snapshot.wip.length} งาน · ดูรายการที่เหลือในแอป` : undefined,
     footer: lineAppLink('/jobs', 'ดูงานทั้งหมด'), altText: `กำลังดำเนินงาน ${snapshot.wip.length} งาน`,
@@ -702,7 +710,7 @@ export function buildThisMonthJobsMessage(snapshot: Pick<DataSnapshot, 'thisMont
     if (!group.jobs.length) continue;
     const shown = group.jobs.slice(0, remaining);
     if (shown.length) body.push(lineSection(`${group.label} · ${group.jobs.length} งาน`));
-    body.push(...shown.map(j => lineJobItem({ name: j.name, client: j.client, amount: formatCurrency(group.pending ? j.pending : j.value) })));
+    body.push(...shown.map(j => lineJobItem({ ...listPicture(j), name: j.name, client: j.client, amount: formatCurrency(group.pending ? j.pending : j.value) })));
     remaining -= shown.length;
   }
   if (!snapshot.thisMonthJobs.length) body.push({ type: 'text', text: 'เดือนนี้ยังไม่มีงาน', size: 'sm', color: C.muted, margin: 'lg' });
@@ -1042,7 +1050,8 @@ export interface JobCardData {
 // a running "คงเหลือเดือนนี้" line -- receivedAfterVariableExpense from computeMonthlySummary
 // (received minus already-logged variable expenses, not netFlow), matching the Dashboard's
 // "คงเหลือหลังหักรายจ่าย" figure. Computed by the caller so this stays a pure display function.
-export function buildJobSavedMessage(job: JobCardData, monthNet?: number): LineMessage {
+/** `cover`: the job's photograph on the board (jobPictureOf), for work not paid yet. */
+export function buildJobSavedMessage(job: JobCardData, monthNet?: number, cover?: BoardCoverId | null): LineMessage {
   const isWip = job.isPosted === false;
   const isDone = job.status === 'done';
   // Instalments (owner, 2026-11-14: "รับเป็นงวด"): how many, how many paid, and the next due day, never "มัดจำ".
@@ -1072,7 +1081,7 @@ export function buildJobSavedMessage(job: JobCardData, monthNet?: number): LineM
   // The job itself, to add what was not said (the old "เพิ่มรายละเอียด" tap, owner 2026-12-03: "บอกเพิ่มก็ได้").
   const open = job.id ? lineAppLink(`/jobs?job=${encodeURIComponent(job.id)}`, 'แก้ไขงาน') : lineAppLink('/jobs', 'เปิดในแอป');
   return lineSavedCard({
-    kind: money ? 'income' : 'job',
+    kind: money ? 'income' : 'job', cover: money ? null : cover ?? null,
     altText: isWip ? `เพิ่มงาน \"${job.name}\" เป็นกำลังดำเนินการแล้วครับ` : `บันทึกงาน \"${job.name}\" สำเร็จแล้วครับ`,
     tag: { text: money ? (isDone ? 'รับเงินแล้ว' : rows.length ? 'รับงวดแรก' : 'รับมัดจำ') : 'งานใหม่' },
     amount: `${money ? '+' : ''}${formatCurrency(displayAmount)}`, name: job.name,
@@ -1196,7 +1205,7 @@ export function buildJobEditedMessage(job: JobCardData, monthNet?: number): Line
     ...(!isWip && (job.pending || 0) > 0 ? [buildStatementRow('ยอดค้างรับ', formatCurrency(job.pending || 0), { bold: false, color: C.warning })] : []),
     ...(!isWip && monthNet != null ? [{ type: 'separator', margin: 'md', color: C.border }, buildStatementRow('คงเหลือเดือนนี้', formatCurrency(Math.max(0, monthNet)), { color: C.positive })] : []),
   ];
-  return buildReceiptCard(bodyContents, `แก้ไขงาน "${job.name}" แล้วครับ`, 'review');
+  return buildReceiptCard(bodyContents, `แก้ไขงาน "${job.name}" แล้วครับ`, 'working');
 }
 
 // Same idea as buildJobDeletedMessage, for a deleted variable expense.
@@ -1488,7 +1497,7 @@ async function continueJobDraft(user: UserRow, merged: JobDraft, fresh: boolean,
       await (dependencies.saveHistory ?? saveChatHistory)(user, said.slice(0, 200), `บันทึกงาน “${job.name || 'งาน'}” แล้วครับ\n${savedMark('เพิ่มงานแล้ว', named, `job_id=${job.id}`)}`.slice(0, 1000));
     } catch { console.error('line-assistant: chat history not saved'); }
     // The card alone (owner, 2026-12-22: "เอาข้อความออกให้เพิ่มแค่การ์ดพอ"); its button opens the record to add more.
-    return [buildJobSavedMessage(job, computeMonthNetForUser(user, job))];
+    return [buildJobSavedMessage(job, computeMonthNetForUser(user, job), jobPictureOf(user, job))];
   }
   const question = jobQuestionMessage(next, draft, questionContext(user, lineDraftEditLink('job', stored)), opening);
   // "บันทึกงาน" alone still opens its empty card with the form (owner, 2026-10-30), and the first question under it.
@@ -1953,7 +1962,7 @@ async function handleAssistantMessageInner(
       if (!(await (dependencies.persistJob ?? persistJob)(user, job))) return { type: 'text', text: 'บันทึกไม่สำเร็จ ลองยืนยันอีกครั้งนะครับ' };
       try { await (dependencies.clearJobDraft ?? clearJobDraft)(user); }
       catch { console.error('line-assistant: saved job draft resolution failed'); }
-      return buildJobSavedMessage(job, computeMonthNetForUser(user, job));
+      return buildJobSavedMessage(job, computeMonthNetForUser(user, job), jobPictureOf(user, job));
     }
     if (!pendingExpenseDraft?.name || !pendingExpenseDraft.amount) {
       const missing = [!pendingExpenseDraft?.name && 'ชื่อรายการ', !pendingExpenseDraft?.amount && 'จำนวนเงิน'].filter(Boolean);

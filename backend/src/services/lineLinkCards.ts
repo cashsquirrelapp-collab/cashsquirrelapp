@@ -26,7 +26,7 @@ export function buildLineWelcome(options: { pro: boolean; sheets?: boolean; quic
   const footer = lineAppLink('/jobs?openAddJob=1', 'เพิ่มงานในแอป');
   const card: LineMessage = { type: 'flex', altText: 'ยินดีต้อนรับครับ เชื่อมต่อ LINE กับ Krarok เรียบร้อยแล้ว', contents: {
     type: 'bubble', size: 'mega', styles: { body: { backgroundColor: '#FFFFFF' }, footer: { backgroundColor: '#FFFFFF' } },
-    header: greetingHeader('ยินดีต้อนรับครับ', 'เชื่อมต่อ LINE เรียบร้อยแล้ว', 'guide'),
+    header: greetingHeader('ยินดีต้อนรับครับ', 'เชื่อมต่อ LINE เรียบร้อยแล้ว'),
     body: { type: 'box', layout: 'vertical', paddingAll: '20px', paddingTop: '10px', contents: [
       { type: 'text', text: 'ผมคือเลขากระรอก ผู้ช่วยดูแลงานและรายรับของคุณ มีอะไรให้ช่วย พิมพ์บอกได้เลยครับ', size: 'sm', color: C.text, wrap: true, margin: 'md' },
       greetingTile('working', 'บันทึกงาน', `พิมพ์ “${LINE_JOB_EXAMPLES[0]}” แล้วตรวจก่อนบันทึก`),
@@ -140,7 +140,7 @@ function documentStep(color: string, name: string, detail: string) {
 }
 
 /** One card of the tour in the card family's look, with the button that starts. */
-function tourCard(look: { theme: LineCardTheme; title: LineTitleKey; pose: string }, subtitle: string, body: unknown[], footer?: unknown) {
+function tourCard(look: { theme: LineCardTheme; title: LineTitleKey }, subtitle: string, body: unknown[], footer?: unknown) {
   const card = lineCard({ title: LINE_TITLE_IMAGES[look.title].words, subtitle, altText: subtitle, body, look }) as LineMessage & { contents: Record<string, unknown> };
   if (footer) card.contents.footer = footer;
   return card.contents;
@@ -187,7 +187,7 @@ export function buildLineHello(options: { liffId?: string; signup: boolean; shee
     // The buttons on the first card only (owner, 2026-12-04: "หน้าที่สองจนถึงหน้าสุดท้าย ปุ่มเริ่มใช้งาน ตัดออกให้หมด").
     : undefined));
   // Without sign-up in LINE, the last card still teaches the website's way in (the 16-character code).
-  if (!options.signup) cards.push(tourCard({ theme: 'espresso', title: 'start', pose: 'guide' }, 'เชื่อมต่อบัญชี 3 ขั้นตอน', [
+  if (!options.signup) cards.push(tourCard({ theme: 'espresso', title: 'start' }, 'เชื่อมต่อบัญชี 3 ขั้นตอน', [
     ...steps,
     ...(options.sheets ? [SHEETS_TILE()] : []),
     ...(existing ? [caption(existing)] : []),

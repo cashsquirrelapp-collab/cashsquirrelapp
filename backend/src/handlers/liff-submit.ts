@@ -22,6 +22,7 @@ import { sendLineMessagePayload, type LineMessage } from '../services/line.js';
 import { ownChoices, rememberOwnChoice } from '../services/lineOwnChoices.js';
 import { checkLinkedAccountWriteAccess } from '../services/linkedAccountAccess.js';
 import { lineDraftKey, lineDraftOperationId } from '../services/lineDraftReview.js';
+import { jobPictureOf } from '../services/lineJobPicture.js';
 import { isActiveLineDraft } from '../services/lineDraftState.js';
 import { isValidWhtRate, roundMoney, whtAmountFor } from '../../../shared/wht.js';
 
@@ -298,7 +299,7 @@ async function handleDraftEditor(
   if (!duplicate) {
     try {
       const message = kind === 'job'
-        ? dependencies.buildJobSavedMessage(record as ReturnType<typeof buildJobFromDraft>, dependencies.computeMonthNetForUser(user, record as ReturnType<typeof buildJobFromDraft>))
+        ? dependencies.buildJobSavedMessage(record as ReturnType<typeof buildJobFromDraft>, dependencies.computeMonthNetForUser(user, record as ReturnType<typeof buildJobFromDraft>), jobPictureOf(user, record as ReturnType<typeof buildJobFromDraft>))
         : dependencies.buildExpenseSavedMessage(record as ReturnType<typeof buildExpenseFromDraft>, dependencies.computeMonthNetForUser(user, undefined, record as ReturnType<typeof buildExpenseFromDraft>));
       notificationSent = await dependencies.sendLineMessagePayload(lineUserId, message);
     } catch { console.error('liff-submit: saved draft notification failed'); }
@@ -439,7 +440,7 @@ export async function handleLiffSubmit(
     await dependencies.rememberOwnChoice(user.user_id, user, { jobType: draft.type });
     await toSheet(dependencies, user.user_id, 'job', job);
     try {
-      await dependencies.sendLineMessagePayload(lineUserId, dependencies.buildJobSavedMessage(job, dependencies.computeMonthNetForUser(user, job)));
+      await dependencies.sendLineMessagePayload(lineUserId, dependencies.buildJobSavedMessage(job, dependencies.computeMonthNetForUser(user, job), jobPictureOf(user, job)));
     } catch { console.error('liff-submit: saved job notification failed'); }
     res.status(200).json({ ok: true });
   } catch (err) {

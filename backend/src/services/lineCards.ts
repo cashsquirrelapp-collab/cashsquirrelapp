@@ -1,5 +1,6 @@
-import { safeLineDestination } from '../../../shared/lineDestination.js';
 import type { LineMessage } from './line.js';
+import { lineAppLink } from './lineLinks.js';
+import { sceneBand, sceneImage, type LineScene } from './lineScenes.js';
 import { LINE_TITLE_IMAGES, type LineTitleKey } from './lineTitleImages.js';
 
 // Formal statement cards (owner, 2026-10-22: "clean แล้วก็ดูเป็นทางการ ... ไม่เอาน่ารักแล้ว", then "เพิ่ม
@@ -15,6 +16,7 @@ export type LineCardCharacter = 'expense' | 'income' | 'guide' | 'review' | 'wor
   | 'quotation' | 'invoice' | 'taxInvoice' | 'receipt' | 'receiptTaxInvoice';
 export const MAX_LINE_ITEMS = 5;
 const C = LINE_CARD_COLORS;
+export { lineAppLink };
 function excerpt(value: string, limit = 120): string {
   return value.length > limit ? `${value.slice(0, limit - 1)}…` : value;
 }
@@ -58,9 +60,24 @@ export function lineValueRow(label: string, value: string, opts?: { color?: stri
   };
 }
 
-export function lineJobItem(item: { name: string; client?: string; amount: string; meta?: string; metaColor?: string }) {
+/** The small square beside a job's name in a list: its photograph (lineJobPicture.ts), or its first letter where the others have one
+ *  and it has none, so the names stay in line. */
+export function lineJobSquare(url: string | null | undefined, name: string, side = 44) {
+  const letter = [...name.replace(/^[\d.\s]+/, '')].find(char => /[ก-ฮA-Za-z0-9]/.test(char)) ?? 'ง';
+  return { type: 'box', layout: 'vertical', width: `${side}px`, height: `${side}px`, flex: 0, cornerRadius: '10px', backgroundColor: '#FBEDE6', justifyContent: 'center', alignItems: 'center', contents: [
+    url ? { type: 'image', url, size: 'full', aspectRatio: '1:1', aspectMode: 'cover' } : { type: 'text', text: letter.toUpperCase(), size: 'md', weight: 'bold', color: C.accent, align: 'center' },
+  ] };
+}
+
+/** `picture`: the job's small photograph; null when it has none but others in the list do; left out, the row is words alone. */
+export function lineJobItem(item: { name: string; client?: string; amount: string; meta?: string; metaColor?: string; picture?: string | null }) {
+  const words = jobItemWords(item);
+  if (item.picture === undefined) return { ...words, margin: 'lg' };
+  return { type: 'box', layout: 'horizontal', margin: 'lg', spacing: 'md', alignItems: 'center', contents: [lineJobSquare(item.picture, item.name), { ...words, flex: 1 }] };
+}
+function jobItemWords(item: Parameters<typeof lineJobItem>[0]) {
   return {
-    type: 'box', layout: 'vertical', margin: 'lg', spacing: 'xs',
+    type: 'box', layout: 'vertical', spacing: 'xs',
     contents: [
       { type: 'box', layout: item.amount.length > 14 ? 'vertical' : 'horizontal', spacing: 'sm', contents: [
         { type: 'text', text: excerpt(item.name || 'ไม่ระบุชื่องาน'), size: 'sm', weight: 'regular', color: C.text, wrap: true, maxLines: 2, flex: 1 },
@@ -70,22 +87,6 @@ export function lineJobItem(item: { name: string; client?: string; amount: strin
       ...(item.meta ? [{ type: 'text', text: excerpt(item.meta), size: 'xs', color: item.metaColor ? lineTone(item.metaColor) : C.muted, wrap: true }] : []),
     ],
   };
-}
-
-export function lineAppLink(path: string, label = 'ดูรายละเอียดในแอป'): { label: string; uri: string } | undefined {
-  try {
-    if (!process.env.APP_URL) return undefined;
-    const origin = new URL(process.env.APP_URL);
-    if (origin.protocol !== 'https:') return undefined;
-    const target = new URL(path, origin.origin);
-    if (target.origin !== origin.origin) return undefined;
-    const destination = safeLineDestination(path);
-    const liffId = process.env.LIFF_ID;
-    if (destination && liffId && /^[A-Za-z0-9-]+$/.test(liffId)) {
-      return { label, uri: `https://liff.line.me/${liffId}?openPath=${encodeURIComponent(destination)}` };
-    }
-    return { label, uri: target.href };
-  } catch { return undefined; }
 }
 
 /** ดูใบรับรองแทนใบเสร็จ on a saved expense's card (owner, 2026-12-06: "แนบไปในการ์ดด้วยทุกอัน"): every expense has one, made by itself; opens the expense's
@@ -117,20 +118,19 @@ export type LineCardTheme = keyof typeof LINE_CARD_THEMES;
 /** The brick the greeting band (with its office buildings) and the monthly report email were approved in; they keep it. */
 export const LINE_BRICK = '#B8481A';
 const PASTEL: ReadonlySet<LineCardTheme> = new Set(['expense', 'positive']);
-// One category per card: its theme, its title picture in the CI typeface (lineTitleImages.ts, made by
-// scripts/render-line-titles.mjs), and `pose`, the official mascot picture when it differs from the card type. `same`
-// lists titles that only repeat the title picture, so they are not written again under it.
-type Category = { theme: LineCardTheme; title: LineTitleKey; pose?: string; same?: string[] };
+// One category per card: its theme, its words (lineTitleImages.ts), and `scene`, the picture at its top when it differs from the card
+// type (lineScenes.ts). `same` lists titles that only repeat the words, so they are not written again under them.
+type Category = { theme: LineCardTheme; title: LineTitleKey; scene?: LineScene; same?: string[] };
 const CATEGORIES: Record<Exclude<LineCardCharacter, 'income' | 'expense'>, Category> = {
-  guide: { theme: 'brand', title: 'assistant', pose: 'review' },
-  welcome: { theme: 'brand', title: 'line', pose: 'review' },
-  disconnected: { theme: 'neutral', title: 'line', pose: 'cancelled' },
+  guide: { theme: 'brand', title: 'assistant', scene: 'chat' },
+  welcome: { theme: 'brand', title: 'line', scene: 'chat' },
+  disconnected: { theme: 'neutral', title: 'line', scene: 'update' },
   review: { theme: 'brand', title: 'review' },
-  working: { theme: 'brand', title: 'work', same: ['งาน'] },
+  working: { theme: 'brand', title: 'work', scene: 'job', same: ['งาน'] },
   // Money in: the squirrel in sunglasses with a coin, the liveliest official picture (owner: "น้องหน้านิ่งเกิน").
-  received: { theme: 'positive', title: 'income', pose: 'guide', same: ['รับเงิน', 'รายรับ'] },
-  spent: { theme: 'expense', title: 'expense', same: ['รายจ่าย'] },
-  cancelled: { theme: 'neutral', title: 'update' },
+  received: { theme: 'positive', title: 'income', scene: 'income', same: ['รับเงิน', 'รายรับ'] },
+  spent: { theme: 'expense', title: 'expense', scene: 'expense', same: ['รายจ่าย'] },
+  cancelled: { theme: 'neutral', title: 'update', scene: 'update' },
   saving: { theme: 'positive', title: 'saving' },
   withdraw: { theme: 'expense', title: 'withdraw' },
   report: { theme: 'brand', title: 'report', same: ['รายงาน'] },
@@ -138,11 +138,11 @@ const CATEGORIES: Record<Exclude<LineCardCharacter, 'income' | 'expense'>, Categ
   urgent: { theme: 'alert', title: 'reminder', same: ['แจ้งเตือน'] },
   document: { theme: 'brand', title: 'document', same: ['เอกสาร'] },
   // Each document reads apart at a glance (owner, 2026-11-14: "ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ ... ควรทำให้มันต่างกัน").
-  quotation: { theme: 'brand', title: 'quotation', pose: 'document', same: ['ใบเสนอราคา'] },
-  invoice: { theme: 'alert', title: 'invoice', pose: 'reminder', same: ['ใบแจ้งหนี้'] },
-  taxInvoice: { theme: 'alert', title: 'tax-invoice', pose: 'document', same: ['ใบกำกับภาษี'] },
-  receipt: { theme: 'espresso', title: 'receipt', pose: 'received', same: ['ใบเสร็จรับเงิน', 'ใบเสร็จ'] },
-  receiptTaxInvoice: { theme: 'espresso', title: 'receipt-tax-invoice', pose: 'received', same: ['ใบเสร็จรับเงิน/ใบกำกับภาษี', 'ใบเสร็จ / ใบกำกับภาษี'] },
+  quotation: { theme: 'brand', title: 'quotation', scene: 'quotation', same: ['ใบเสนอราคา'] },
+  invoice: { theme: 'alert', title: 'invoice', scene: 'invoice', same: ['ใบแจ้งหนี้'] },
+  taxInvoice: { theme: 'alert', title: 'tax-invoice', scene: 'taxInvoice', same: ['ใบกำกับภาษี'] },
+  receipt: { theme: 'espresso', title: 'receipt', scene: 'receipt', same: ['ใบเสร็จรับเงิน', 'ใบเสร็จ'] },
+  receiptTaxInvoice: { theme: 'espresso', title: 'receipt-tax-invoice', scene: 'receipt', same: ['ใบเสร็จรับเงิน/ใบกำกับภาษี', 'ใบเสร็จ / ใบกำกับภาษี'] },
 };
 /** The words of a card kind's title picture ("งาน", "รายจ่าย"): a title of exactly these is not written again under it. */
 export function lineKindWords(character: LineCardCharacter): string {
@@ -169,6 +169,7 @@ const ON_LIGHT = { text: LINE_CARD_COLORS.text, soft: LINE_CARD_COLORS.muted };
  */
 export type DoneKind = 'job' | 'expense' | 'income' | 'document' | 'goal' | 'cancelled';
 const DONE_COLOR: Record<DoneKind, string> = { job: LINE_CARD_THEMES.brand.center, expense: LINE_CARD_THEMES.expense.amount, income: LINE_CARD_THEMES.positive.amount, document: LINE_CARD_THEMES.brand.center, goal: LINE_CARD_THEMES.brand.center, cancelled: C.muted };
+const DONE_SCENE: Record<DoneKind, LineScene> = { job: 'job', expense: 'expense', income: 'income', document: 'document', goal: 'saving', cancelled: 'update' };
 const DONE_WORD: Record<DoneKind, string> = { job: 'งาน', expense: 'รายจ่าย', income: 'รายรับ', document: 'เอกสาร', goal: 'เป้าหมาย', cancelled: 'ยกเลิก' };
 
 /** A goal's progress bar (goals open to every plan, 2026-12-07): CI orange on a hairline track, green once reached. */
@@ -193,6 +194,8 @@ export function lineDoneCard(opts: {
   action?: { label: string; uri: string };
   /** A saved goal's progress, a bar under its row. */
   progress?: number;
+  /** The picture when it is not the kind's own. */
+  scene?: LineScene;
 }): LineMessage {
   const color = DONE_COLOR[opts.kind];
   const buttons = [...(opts.picker ? [opts.picker] : []), ...[opts.action, opts.footer]
@@ -214,12 +217,13 @@ export function lineDoneCard(opts: {
     type: 'bubble', size: 'mega',
     body: { type: 'box', layout: 'horizontal', paddingAll: '0px', contents: [
       { type: 'box', layout: 'vertical', width: '6px', flex: 0, backgroundColor: color, contents: [] },
-      { type: 'box', layout: 'vertical', flex: 1, paddingAll: '18px', paddingBottom: buttons.length ? '6px' : '18px', contents: [
+      { type: 'box', layout: 'vertical', flex: 1, paddingAll: '18px', paddingTop: '12px', paddingBottom: buttons.length ? '6px' : '18px', contents: [
         { type: 'box', layout: 'horizontal', spacing: 'sm', alignItems: 'center', contents: [
           { type: 'box', layout: 'vertical', width: '22px', height: '22px', flex: 0, cornerRadius: '999px', backgroundColor: color, justifyContent: 'center', alignItems: 'center',
             contents: [{ type: 'text', text: mark, size: 'xs', weight: 'bold', color: C.white, align: 'center' }] },
           { type: 'text', text: excerpt(opts.status, 80), size: 'sm', weight: 'bold', color, flex: 1, wrap: true },
-          { type: 'text', text: DONE_WORD[opts.kind], size: 'xs', color: C.muted, flex: 0, wrap: false },
+          // What it was, as a picture (owner, 2026-12-23: "มีรูปภาพ ... การ์ดทุกการ์ด"); the word where a picture cannot be served.
+          sceneImage(opts.scene ?? DONE_SCENE[opts.kind], 74) ?? { type: 'text', text: DONE_WORD[opts.kind], size: 'xs', color: C.muted, flex: 0, wrap: false },
         ] },
         ...rows,
         ...(opts.facts ?? []).map(fact => lineValueRow(fact.label, fact.value, { bold: fact.bold ?? false, color: fact.muted ? C.muted : undefined })),
@@ -235,6 +239,12 @@ export function lineDoneCard(opts: {
   } };
 }
 
+/** The status pill on a band, as wide as its words. */
+export function bandTag(text: string, fill: string, ink: string) {
+  return { type: 'box', layout: 'horizontal', contents: [{ type: 'box', layout: 'vertical', flex: 0, cornerRadius: '999px', backgroundColor: fill, paddingStart: '8px', paddingEnd: '8px', paddingTop: '2px', paddingBottom: '2px',
+    contents: [{ type: 'text', text, size: 'xxs', weight: 'bold', color: ink, wrap: false }] }, { type: 'filler' }] };
+}
+
 export function lineCard(opts: {
   title: string; subtitle?: string; altText: string; body: any[];
   character?: LineCardCharacter;
@@ -246,7 +256,9 @@ export function lineCard(opts: {
   /** 'secondary' when the card already has its own primary buttons (the 08:00 reminder). */
   footerStyle?: 'primary' | 'secondary';
   /** A look outside the card kinds (the greeting tour): one of the themes, a title picture and an official pose. */
-  look?: { theme: LineCardTheme; title: LineTitleKey; pose: string };
+  look?: { theme: LineCardTheme; title: LineTitleKey };
+  /** The picture at the top when it is not the kind's own (lineScenes.ts). */
+  scene?: LineScene;
 }): LineMessage {
   const requested = opts.character || 'guide';
   // Legacy draft kinds do not imply that money has already changed hands.
@@ -256,22 +268,19 @@ export function lineCard(opts: {
   const theme = LINE_CARD_THEMES[themeKey];
   const pastel = PASTEL.has(themeKey);
   const ink = pastel ? ON_LIGHT : ON_DARK;
-  // The official mascot in the pose made for this event (/line/mascot-v6-*.png, never redrawn), small on the header's right.
-  const mascot = lineAppLink(`/line/mascot-v6-${category.pose || character}.png`)?.uri;
+  // What the card is, as a picture with the official squirrel (owner, 2026-12-23: "มีรูปภาพ ... การ์ดทุกการ์ด"; lineScenes.ts).
+  const scene: LineScene = opts.scene ?? category.scene ?? (character === 'reminder' || character === 'urgent' || character === 'report' || character === 'document' || character === 'saving' || character === 'withdraw' ? character : 'review');
   const picture = LINE_TITLE_IMAGES[category.title];
   // A title that only repeats the kind is not written again; a status title becomes the pill.
   const statusTag = STATUS_TAGS[opts.title];
   const tag = opts.tag || statusTag;
   const repeats = !!statusTag || category.same?.includes(opts.title) || picture.words === opts.title
     || (!!opts.tag && opts.title.includes(picture.words));
-  // Every card's header is short (owner, 2026-12-07: "ปรับการ์ดทุกการ์ด ... เอาการ์ดอันเล็กๆ"), the way the รายรับ/รายจ่าย
-  // cards are: the kind in words with its status pill, the title and one quiet line under it, the squirrel small on the right.
+  // Every card's header is short (owner, 2026-12-07: "ปรับการ์ดทุกการ์ด ... เอาการ์ดอันเล็กๆ"): the kind in words, its status pill, the
+  // title and one quiet line under them, as tall as the picture beside them.
   const words = { type: 'box', layout: 'vertical', flex: 1, spacing: 'xs', justifyContent: 'center', contents: [
-    { type: 'box', layout: 'horizontal', spacing: 'sm', alignItems: 'center', contents: [
-      { type: 'text', text: picture.words, size: 'md', weight: 'bold', color: ink.text, flex: 0, wrap: false },
-      ...(tag ? [{ type: 'box', layout: 'vertical', flex: 0, cornerRadius: '999px', backgroundColor: theme.tagBg, paddingStart: '8px', paddingEnd: '8px', paddingTop: '2px', paddingBottom: '2px',
-        contents: [{ type: 'text', text: tag, size: 'xxs', weight: 'bold', color: theme.tagText, wrap: false }] }] : []),
-    ] },
+    { type: 'text', text: picture.words, size: 'md', weight: 'bold', color: ink.text, wrap: true },
+    ...(tag ? [bandTag(tag, theme.tagBg, theme.tagText)] : []),
     ...(repeats ? [] : [{ type: 'text', text: opts.title, size: 'sm', weight: 'bold', color: ink.text, wrap: true }]),
     ...(opts.subtitle ? [{ type: 'text', text: opts.subtitle, size: 'xxs', color: ink.soft, wrap: true }] : []),
   ] };
@@ -287,11 +296,8 @@ export function lineCard(opts: {
   const rest = opts.body[0]?.type === 'separator' ? opts.body.slice(1) : opts.body;
   return { type: 'flex', altText: opts.altText.slice(0, 400), contents: {
     type: 'bubble', size: 'mega',
-    header: { type: 'box', layout: 'horizontal', paddingStart: '18px', paddingEnd: '12px', paddingTop: '10px', paddingBottom: '10px', backgroundColor: theme.center, alignItems: 'center', contents: [
-      words,
-      ...(mascot ? [{ type: 'image', url: mascot, size: '44px', aspectRatio: '1:1', aspectMode: 'fit', flex: 0 }] : []),
-    ] },
-    body: { type: 'box', layout: 'vertical', paddingAll: '20px', paddingTop: '16px', contents: [
+    header: sceneBand(theme.center, words, scene),
+    body: { type: 'box', layout: 'vertical', paddingAll: '20px', paddingTop: '14px', contents: [
       ...metric,
       ...rest,
       ...(opts.note ? [{ type: 'separator', color: C.border, margin: 'xl' }, { type: 'text', text: opts.note, size: 'xs', color: C.muted, wrap: true, margin: 'lg' }] : []),
@@ -313,8 +319,8 @@ export function lineCard(opts: {
  */
 export type MoneyKind = 'income' | 'expense';
 const MONEY = {
-  income: { color: '#12804F', words: 'บันทึกรายรับ', under: 'เงินเข้าบัญชี', pose: 'received' },
-  expense: { color: '#B3261E', words: 'บันทึกรายจ่าย', under: 'เงินออกจากบัญชี', pose: 'spent' },
+  income: { color: '#12804F', words: 'บันทึกรายรับ', under: 'เงินเข้าบัญชี', scene: 'income' },
+  expense: { color: '#B3261E', words: 'บันทึกรายจ่าย', under: 'เงินออกจากบัญชี', scene: 'expense' },
 } as const;
 export type LineButton = { label: string; style: 'primary' | 'secondary'; flex?: number;
   action: { type: 'postback'; data: string; displayText?: string } | { type: 'uri'; uri: string } | { type: 'message'; text: string } };
@@ -327,23 +333,16 @@ export function lineMoneyCard(opts: {
   /** Buttons one under another (long labels such as ดูใบรับรองแทนใบเสร็จ). */ stack?: boolean;
 }): LineMessage {
   const look = MONEY[opts.kind];
-  const mascot = lineAppLink(`/line/mascot-v6-${look.pose}.png`)?.uri;
   const head = { type: 'box', layout: 'vertical', flex: 1, spacing: 'xs', justifyContent: 'center', contents: [
-    { type: 'box', layout: 'horizontal', spacing: 'sm', alignItems: 'center', contents: [
-      { type: 'text', text: look.words, size: 'md', weight: 'bold', color: C.white, flex: 0, wrap: false },
-      { type: 'box', layout: 'vertical', flex: 0, cornerRadius: '999px', backgroundColor: C.white, paddingStart: '8px', paddingEnd: '8px', paddingTop: '2px', paddingBottom: '2px',
-        contents: [{ type: 'text', text: opts.tag, size: 'xxs', weight: 'bold', color: look.color, wrap: false }] },
-    ] },
+    { type: 'text', text: look.words, size: 'md', weight: 'bold', color: C.white, wrap: true },
+    bandTag(opts.tag, C.white, look.color),
     { type: 'text', text: look.under, size: 'xxs', color: ON_DARK.soft, wrap: false },
   ] };
   const rows = opts.rows.map(row => lineValueRow(row.label || 'รายละเอียด', row.value || '—', { bold: false }));
   const named = opts.name || opts.client;
   return { type: 'flex', altText: opts.altText.slice(0, 400), contents: {
     type: 'bubble', size: 'mega',
-    header: { type: 'box', layout: 'horizontal', paddingStart: '18px', paddingEnd: '12px', paddingTop: '10px', paddingBottom: '10px', backgroundColor: look.color, alignItems: 'center', contents: [
-      head,
-      ...(mascot ? [{ type: 'image', url: mascot, size: '44px', aspectRatio: '1:1', aspectMode: 'fit', flex: 0 }] : []),
-    ] },
+    header: sceneBand(look.color, head, look.scene),
     body: { type: 'box', layout: 'vertical', paddingAll: '18px', paddingTop: '14px', contents: [
       ...(opts.amount ? [
         { type: 'text', text: opts.amount.label, size: 'xs', color: C.muted, wrap: true },

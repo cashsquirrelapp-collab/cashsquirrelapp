@@ -1,4 +1,4 @@
-import { LINE_CARD_COLORS, lineAppLink } from '../services/lineCards.js';
+import { lineJobSquare, LINE_CARD_COLORS, lineAppLink } from '../services/lineCards.js';
 import type { LineMessage } from '../services/line.js';
 import type { EntryKind } from './batchEntries.js';
 
@@ -16,7 +16,8 @@ import type { EntryKind } from './batchEntries.js';
 
 const C = LINE_CARD_COLORS;
 export interface SavedEntryRow { kind: EntryKind; name: string; amount: number; date: string; category?: string | null; client?: string; path?: string;
-  /** A record of its own made by this paste (not a payment on older work): 🗑 may remove it. */ deletable?: boolean }
+  /** A record of its own made by this paste (not a payment on older work): 🗑 may remove it. */ deletable?: boolean;
+  /** New work's small photograph (services/lineJobPicture.ts); null when it has none but other work here does. */ picture?: string | null }
 const TAG: Record<EntryKind, { word: string; color: string; fill: string }> = {
   income: { word: 'รายรับ', color: C.positive, fill: '#E7F2EB' },
   expense: { word: 'รายจ่าย', color: C.negative, fill: '#FBEAE8' },
@@ -93,6 +94,7 @@ function recordRow(row: SavedEntryRow, at: number, today: string, groupId?: stri
         ...(label ? [{ type: 'text', text: label.slice(0, 40), size: 'xs', color: C.muted, flex: 1, wrap: false }] : [{ type: 'filler' }]),
       ] },
       { type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', contents: [
+        ...(row.picture === undefined ? [] : [lineJobSquare(row.picture, row.name, 40)]),
         { type: 'text', text: row.name.slice(0, 60), size: 'md', weight: 'bold', color: C.text, flex: 1, wrap: true, maxLines: 2 },
         { type: 'text', text: `${sign}${baht(row.amount)}`, size: 'md', weight: 'bold', color: tag.color, flex: 0, align: 'end', wrap: false },
       ] },

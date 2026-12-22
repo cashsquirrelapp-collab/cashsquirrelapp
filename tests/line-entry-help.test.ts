@@ -27,10 +27,9 @@ test('the welcome after linking promises only what the plan includes', async () 
   // No plans on the welcome (owner, 2026-12-08: no Pro offer in the first days), even when the account could not be read.
   assert.doesNotMatch(JSON.stringify(free), /Pro|\/plans|แพ็กเกจ/);
   assert.ok(JSON.stringify(free.contents.footer).includes('openAddJob'));
-  // The greeting's brick band, short like every card since 2026-12-07 (small mascot, no city picture); the sheet line only
+  // The greeting's brick band, short like every card since 2026-12-07 (no city picture; one small picture since 2026-12-23); the sheet line only
   // where the features are shown.
-  assert.equal(pro.contents.header.paddingTop, '10px');
-  assert.ok(JSON.stringify(pro.contents.header).includes('mascot-v6-') && !JSON.stringify(pro).includes('/line/greeting-city-v1.png'));
+  assert.ok(JSON.stringify(pro.contents.header).includes('/line/scene/chat-v1.png') && !JSON.stringify(pro).includes('/line/greeting-city-v1.png'));
   assert.ok(!JSON.stringify(pro).includes('มีชีตหรือ Excel อยู่แล้ว?'));
   assert.ok(JSON.stringify(buildLineWelcome({ pro: true, sheets: true })).includes('มีชีตหรือ Excel อยู่แล้ว?'));
   assert.equal(parseLineQuickDraft(LINE_JOB_EXAMPLES[0])?.intent, 'add_job');

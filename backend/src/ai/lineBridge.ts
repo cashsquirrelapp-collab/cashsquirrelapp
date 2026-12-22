@@ -17,6 +17,9 @@ import { isChoiceCard } from './choices.js';
 import { cardKind, cardLine, confirmAllMessage, LIST_CARD_ROWS, lineAssistantReply, listFocus, shapeLineReply } from './lineFormat.js';
 import { continueTurns, continueWhy, keepForApp } from './lineContinue.js';
 import { LINE_CARD_COLORS } from '../services/lineCards.js';
+import type { BoardCoverId } from '../../../shared/boardLook.js';
+import { jobPicturesOf, jobPictureUrl } from '../services/lineJobPicture.js';
+import { todayInBangkok } from '../../../shared/dueJobs.js';
 import { rateLimit } from '../security/rateLimit.js';
 import { confirmProposal, handleMessage, MESSAGE_RATE, thaiDay, usageStatus, type AssistantDb, type ConfirmResult, type PlanInfo, type UsageStatus } from './service.js';
 import { assistantPlanForUserId, supabaseAssistantDb } from './supabaseDb.js';
@@ -198,8 +201,9 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
       // A new job's delivery-day reminder is drawn inside the job's own card, with แก้ไขเวลา (owner, 2026-12-22: "รวมตั๋ว
       // เตือนส่งงานเข้าการ์ดงานเลย"); the tickets are for appointments and changed reminders only.
       const capsules = reminders.map(card => card.appointment!);
-      const done = [...(money.length ? [savedMoneyMessage(money)] : []), ...(capsules.length ? [appointmentSetMessage(capsules)] : []),
-        ...boardMessages(boards.map(card => card.board!))];
+      const boardPictures = boards.length ? jobPicturesOf(user) : new Map<string, BoardCoverId>();
+      const done = [...(money.length ? [savedMoneyMessage(money, user)] : []), ...(capsules.length ? [appointmentSetMessage(capsules)] : []),
+        ...boardMessages(boards.map(card => card.board!), boardPictures.size ? id => pictureSquare(boardPictures.get(id)) : undefined)];
       const lead = messages[0]?.type === 'text' ? 1 : 0;
       messages = [...messages.slice(0, lead), ...done, ...messages.slice(lead)].slice(0, 5);
     }
@@ -372,11 +376,12 @@ export async function lineEntryTurn(user: UserRow, text: string, deps: { db?: As
   const deleteGroup = `g${randomBytes(12).toString('hex')}`;
   const kept = refs.length ? await (deps.saveGroup ?? saveCardGroup)(user.user_id, deleteGroup, { cards: refs, files: 0 }).then(() => true, () => false) : false;
   const deletable = new Set(kept ? refs.map(ref => ref.at) : []);
-  const rows = savedItems.map((item, at): SavedEntryRow => ({ kind: item.entry.kind!, name: byId.get(item.proposalId!)!.saved?.name || item.entry.name, amount: item.entry.amount!, date: item.entry.date!, category: item.entry.category,
+  const pictures = savedJobPictures(savedCards, user);
+  const rows = savedItems.map((item, at): SavedEntryRow => ({ ...(pictures.size && item.entry.kind === 'job' ? { picture: pictureSquare(pictures.get(item.proposalId!)) } : {}), kind: item.entry.kind!, name: byId.get(item.proposalId!)!.saved?.name || item.entry.name, amount: item.entry.amount!, date: item.entry.date!, category: item.entry.category,
     client: item.entry.client, path: byId.get(item.proposalId!)!.path, deletable: deletable.has(at) }));
   // The card alone when everything was saved (owner, 2026-12-22: "เอาข้อความออกให้เพิ่มแค่การ์ดพอ"); what waits or failed is still said.
   const words = withoutSavedWords(turn.text);
-  return { messages: [...(words ? [{ type: 'text', text: words.slice(0, 4800) }] : []), rows.length ? savedEntriesMessage(rows, turn.batch.today, kept ? deleteGroup : undefined) : savedListMessage(savedCards), ...rest].slice(0, 5) as LineMessage[],
+  return { messages: [...(words ? [{ type: 'text', text: words.slice(0, 4800) }] : []), rows.length ? savedEntriesMessage(rows, turn.batch.today, kept ? deleteGroup : undefined) : savedListMessage(savedCards, user), ...rest].slice(0, 5) as LineMessage[],
     text: `${turn.text}${marks ? `\n[บันทึกแล้ว: ${marks}]` : ''}` };
 }
 
@@ -395,8 +400,9 @@ async function guessEntryCategory(user: UserRow, name: string): Promise<string |
  * Several records saved at once, as one card numbered 1, 2, 3 … (owner, 2026-12-13: "ถ้ามันจะเยอะ ... ทำเป็นการ์ดมาเลย แบบว่า
  * 1234"): each row its amount, category and day; แก้ไข opens the records. One record is its own done slip.
  */
-export function savedListMessage(saved: ConfirmCard[]): LineMessage {
-  if (saved.length === 1) return savedMoneyMessage(saved);
+export function savedListMessage(saved: ConfirmCard[], user: PictureAccount = {}): LineMessage {
+  if (saved.length === 1) return savedMoneyMessage(saved, user);
+  const pictures = savedJobPictures(saved, user);
   const row = (card: ConfirmCard, ...labels: string[]) => card.changes.find(item => labels.includes(item.label) && item.value && item.value !== '—')?.value;
   // The look of the card of many records (owner, 2026-12-22: "ออกแบบ UI ใหม่", services/lineSavedCard.ts): each record its kind
   // pill, the name with the amount in its colour, a short line under it, a job's reminder in its cream box with แก้ไขเวลา.
@@ -408,7 +414,7 @@ export function savedListMessage(saved: ConfirmCard[]): LineMessage {
     if (card.saved?.kind === 'add_job') {
       const reminder = jobReminderOf(card);
       const kind: SavedCardKind = jobPaid(card) ? 'income' : 'job';
-      return { kind, name, amount: kind === 'income' ? `+${amount}` : amount, figure: amountOf(amount), label: clientOf(card) ?? NO_CLIENT, lines: [jobPaymentLine(card)],
+      return { ...(pictures.size ? { picture: pictureSquare(pictures.get(card.id)) } : {}), kind, name, amount: kind === 'income' ? `+${amount}` : amount, figure: amountOf(amount), label: clientOf(card) ?? NO_CLIENT, lines: [jobPaymentLine(card)],
         reminder: reminder ? { label: reminderLabel(card), when: reminderWhen(reminder), action: timePicker(reminder) } : null };
     }
     const expense = card.saved?.kind === 'add_expense';
@@ -486,7 +492,20 @@ function jobPaymentLine(card: ConfirmCard): string | null {
 }
 /** Money of a saved job already in (paid in full or in part): its card is money in. */
 const jobPaid = (card: ConfirmCard) => { const pay = jobPayment(card); return pay?.label === 'รับเงินแล้ว' || pay?.label === 'การชำระ'; };
-function savedJobMessage(card: ConfirmCard): LineMessage {
+// A saved job wears the photograph it has on the board (owner, 2026-12-23; services/lineJobPicture.ts). The jobs just saved are not in
+// the account as it was read, so they are added to it: the board picks each picture knowing the jobs begun around it.
+type PictureAccount = { jobs?: readonly unknown[]; settings?: unknown };
+const savedJobId = (card: ConfirmCard) => /^job_id=([\w-]{1,128})$/.exec(card.saved?.ref ?? '')?.[1] ?? new URLSearchParams(card.path?.split('?')[1] ?? '').get('job');
+function savedJobPictures(saved: ConfirmCard[], user: PictureAccount): Map<string, BoardCoverId> {
+  const jobs = saved.filter(card => card.saved?.kind === 'add_job').flatMap(card => {
+    const id = savedJobId(card);
+    return id ? [{ card: card.id, id, name: card.saved?.name || fieldOf(card, 'งาน', 'ชื่องาน') || '', type: fieldOf(card, 'ประเภทงาน') ?? '', startDate: card.saved?.startDate ?? todayInBangkok() }] : [];
+  });
+  const all = jobs.length ? jobPicturesOf(user, jobs) : new Map<string, BoardCoverId>();
+  return new Map(jobs.flatMap(job => (all.has(job.id) ? [[job.card, all.get(job.id)!] as const] : [])));
+}
+const pictureSquare = (cover: BoardCoverId | undefined) => (cover && jobPictureUrl(cover, true)) || null;
+function savedJobMessage(card: ConfirmCard, user: PictureAccount): LineMessage {
   const other = fieldOf(card, 'ประเภท') === 'รายรับอื่น (ไม่ใช่ค่างาน)';
   const name = card.saved?.name || fieldOf(card, 'งาน', 'ชื่องาน', 'รายรับ') || card.title;
   const client = clientOf(card);
@@ -502,16 +521,17 @@ function savedJobMessage(card: ConfirmCard): LineMessage {
   // A job paid already, or other income: the money-in card; otherwise the work card (owner, 2026-12-22: "ออกแบบ UI ใหม่").
   const paid = jobPaid(card);
   const kind: SavedCardKind = other || paid ? 'income' : 'job';
+  const cover = kind === 'job' ? savedJobPictures([card], user).get(card.id) ?? null : null;
   const facts = [
     ...(wht && wht !== 'ไม่มี' ? [{ label: 'หัก ณ ที่จ่าย', value: wht }] : []),
     ...(net ? [{ label: 'รับจริง', value: net, bold: true }] : []),
-    ...(pay ? [pay] : []),
+    ...(pay ? [{ ...pay, day: pay.label === 'วันรับเงิน' }] : []),
     ...card.changes.filter(item => /^งวด/.test(item.label) && item.value).slice(0, 6).map(item => ({ label: item.label, value: item.value })),
     ...(status ? [{ label: 'สถานะงาน', value: status }] : []),
   ];
   const edit = lineAppLink(card.path || '/jobs', 'แก้ไขงาน');
   return lineSavedCard({
-    kind,
+    kind, cover,
     altText: [`${title}: ${name}`, client ?? NO_CLIENT, amount, jobPaymentLine(card),
       reminder ? `${reminderLabel(card)} ${reminderWhen(reminder)}` : null].filter(Boolean).join(' · '),
     tag: other ? { text: 'รายรับอื่น' } : paid ? { text: pay?.label === 'รับเงินแล้ว' ? 'รับเงินแล้ว' : 'รับบางส่วน' } : { text: 'งานใหม่' },
@@ -525,11 +545,11 @@ function savedJobMessage(card: ConfirmCard): LineMessage {
   });
 }
 
-export function savedMoneyMessage(saved: ConfirmCard[]): LineMessage {
+export function savedMoneyMessage(saved: ConfirmCard[], user: PictureAccount = {}): LineMessage {
   // Several saved together (owner, 2026-12-17: "ถ้าเป็นรายการยาวๆ แนะนำให้ทำการ์ดเดียว"): one card, a row each.
-  if (saved.length > 1) return savedListMessage(saved);
+  if (saved.length > 1) return savedListMessage(saved, user);
   const card = saved[0];
-  if (card.saved?.kind === 'add_job') return savedJobMessage(card);
+  if (card.saved?.kind === 'add_job') return savedJobMessage(card, user);
   // One expense or one payment (owner, 2026-12-22: "ถ้ารายจ่าย 1 รายการก็ไม่ค่อยมีสีสัน"): its own head, the amount large in its
   // colour, the name, then the day and the account; แก้ไข opens it, an expense also has ดูใบรับรองแทนใบเสร็จ.
   const expense = card.saved!.kind === 'add_expense';

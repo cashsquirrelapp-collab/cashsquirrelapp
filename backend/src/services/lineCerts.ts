@@ -44,7 +44,7 @@ const factRows = (cert: CertRead) => [
 /** The certificate kept with its job: what was kept and with which job, then a way to move it to another job. */
 export function certKeptCard(fileId: string, fileName: string, job: CertJob, cert: CertRead, near = false): LineMessage {
   return lineCard({
-    compact: true, title: 'แนบเอกสารเรียบร้อย', character: 'document',
+    compact: true, title: 'แนบเอกสารเรียบร้อย', character: 'document', scene: 'wht50',
     altText: `เก็บใบ 50 ทวิ ${fileName} แนบกับงาน ${nameOf(job)} แล้ว`,
     body: [
       { type: 'text', text: `ใบ 50 ทวิ · ${clip(nameOf(job), 80)}`, size: 'sm', weight: 'bold', color: LINE_CARD_COLORS.text, wrap: true },
@@ -59,7 +59,7 @@ export function certKeptCard(fileId: string, fileName: string, job: CertJob, cer
 /** Several certificates of one message kept at once: one card, a line each. */
 export function certsKeptCard(kept: { job: CertJob; cert: CertRead }[]): LineMessage {
   return lineCard({
-    compact: true, title: 'แนบเอกสารเรียบร้อย', character: 'document',
+    compact: true, title: 'แนบเอกสารเรียบร้อย', character: 'document', scene: 'wht50',
     altText: `เก็บใบ 50 ทวิ ${kept.length} ใบ แนบกับงานแล้ว`,
     body: kept.map(({ job, cert }) => lineValueRow(clip(`ใบ 50 ทวิ · ${nameOf(job)}`, 60), cert.paid !== null ? baht(cert.paid) : cert.tax !== null ? `หัก ${baht(cert.tax)}` : 'แนบแล้ว', { bold: false })),
     note: 'ดูและดาวน์โหลดใบ 50 ทวิ ทั้งปีได้ที่หน้าติดตามใบ 50 ทวิ ในแอป',
@@ -83,7 +83,7 @@ export const askJobs = (ask: Extract<CertMatch, { how: 'ask' }>): CertJob[] => (
 export function certAskCard(fileId: string, fileName: string, cert: CertRead, jobs: CertJob[]): LineMessage {
   const offered = jobs.filter(job => TARGET.test(job.id));
   return lineCard({
-    compact: true, title: 'ใบ 50 ทวิ นี้ของงานไหน', subtitle: 'ยังไม่ได้เก็บในคลังเอกสาร', character: 'document',
+    compact: true, title: 'ใบ 50 ทวิ นี้ของงานไหน', subtitle: 'ยังไม่ได้เก็บในคลังเอกสาร', character: 'document', scene: 'wht50',
     altText: `ใบ 50 ทวิ ${fileName} เป็นของงานไหน: ${offered.map(nameOf).join(' · ')}`,
     body: [
       ...factRows(cert),

@@ -1,5 +1,6 @@
 import type { LineMessage } from '../services/line.js';
-import { LINE_CARD_COLORS, lineAppLink } from '../services/lineCards.js';
+import { LINE_CARD_COLORS, lineAppLink, lineJobSquare } from '../services/lineCards.js';
+import { sceneBand } from '../services/lineScenes.js';
 import { linkLabel, linksIn } from './exactLinks.js';
 import type { BoardCardInfo, BoardTag } from './types.js';
 
@@ -24,14 +25,14 @@ const tag = (stage: BoardTag) => {
   return { type: 'box', layout: 'vertical', flex: 0, backgroundColor: fill, cornerRadius: '6px', paddingTop: '2px', paddingBottom: '2px', paddingStart: '8px', paddingEnd: '8px',
     contents: [{ type: 'text', text: clip(stage.label, 30), size: 'sm', color: ink, flex: 0 }] };
 };
-const top = (title: string, note?: string) => ({ type: 'box', layout: 'vertical', backgroundColor: TOP, paddingAll: '16px', paddingTop: '14px', paddingBottom: '14px', contents: [
-  { type: 'text', text: title, size: 'md', weight: 'bold', color: C.white },
+const top = (title: string, note?: string) => sceneBand(TOP, { type: 'box', layout: 'vertical', flex: 1, spacing: 'xs', justifyContent: 'center', contents: [
+  { type: 'text', text: title, size: 'md', weight: 'bold', color: C.white, wrap: true },
   ...(note ? [{ type: 'text', text: clip(note, 120), size: 'xs', color: TOP_SOFT, wrap: true }] : []),
-] });
+] }, 'job');
 const small = (text: string, margin = 'lg') => ({ type: 'text', text, size: 'xs', weight: 'bold', color: MUTED, margin });
 function ticket(head: ReturnType<typeof top>, contents: Record<string, unknown>[]): Record<string, unknown> {
   const open = lineAppLink('/calendar?view=board', 'เปิดบอร์ด');
-  return { type: 'bubble', size: 'mega', body: { type: 'box', layout: 'vertical', paddingAll: '0px', spacing: 'none', backgroundColor: C.white, contents: [head,
+  return { type: 'bubble', size: 'mega', header: head, body: { type: 'box', layout: 'vertical', paddingAll: '0px', spacing: 'none', backgroundColor: C.white, contents: [
     { type: 'box', layout: 'vertical', paddingAll: '16px', paddingTop: '4px', contents: [...contents,
       ...(open ? [{ type: 'separator', color: LINE, margin: 'lg' }, { type: 'text', text: open.label, size: 'sm', weight: 'bold', color: TOP, margin: 'md', action: { type: 'uri', ...open } }] : []),
     ] }] }, styles: { body: { backgroundColor: C.white } } };
@@ -63,10 +64,13 @@ function changed(line: string) {
   ] };
 }
 
-function movesBubble(moves: NonNullable<BoardCardInfo['move']>[]) {
+/** `picture`: the job's small photograph (services/lineJobPicture.ts); null for a job without one where others have theirs. */
+type Moved = NonNullable<BoardCardInfo['move']> & { picture?: string | null };
+function movesBubble(moves: Moved[]) {
   return ticket(top(moves.length > 1 ? `อัปเดตตารางงานแล้ว ${moves.length} งาน` : 'อัปเดตตารางงานแล้ว'), [
     ...moves.slice(0, MOVES_SHOWN).map((move, index) => ({ type: 'box', layout: 'vertical', spacing: 'xs', margin: index ? 'lg' : 'md', contents: [
-      { type: 'text', text: clip(move.name, 80), size: 'sm', weight: 'bold', color: C.text, wrap: true },
+      ...(move.picture === undefined ? [{ type: 'text', text: clip(move.name, 80), size: 'sm', weight: 'bold', color: C.text, wrap: true }]
+        : [{ type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', contents: [lineJobSquare(move.picture, move.name), { type: 'text', text: clip(move.name, 80), size: 'sm', weight: 'bold', color: C.text, wrap: true, flex: 1 }] }]),
       ...(move.status ? [{ type: 'box', layout: 'horizontal', contents: [tag(move.status), { type: 'filler' }] }] : []),
       ...(move.pieces ? [{ type: 'text', text: clip(`งานย่อย: ${move.pieces}`, 200), size: 'xs', color: MUTED, wrap: true }] : []),
       ...(move.lines ?? []).slice(0, LINES_SHOWN).map(changed),
@@ -77,8 +81,8 @@ function movesBubble(moves: NonNullable<BoardCardInfo['move']>[]) {
 }
 
 /** The board just set up, then the jobs moved on it: one card each, nothing when neither. */
-export function boardMessages(done: readonly BoardCardInfo[]): LineMessage[] {
-  const setUp = done.filter(info => !info.move).at(-1), moves = done.flatMap(info => (info.move ? [info.move] : []));
+export function boardMessages(done: readonly BoardCardInfo[], pictureOf?: (jobId: string) => string | null): LineMessage[] {
+  const setUp = done.filter(info => !info.move).at(-1), moves = done.flatMap((info): Moved[] => (info.move ? [{ ...info.move, ...(pictureOf && info.move.id ? { picture: pictureOf(info.move.id) } : {}) }] : []));
   return [
     ...(setUp ? [{ type: 'flex', altText: `จัดบอร์ดแล้ว: ${(setUp.stages ?? []).map(stage => stage.label).join(', ')}`.slice(0, 400), contents: setUpBubble(setUp) } as LineMessage] : []),
     ...(moves.length ? [{ type: 'flex', altText: `อัปเดตตารางงานแล้ว: ${moves.map(move => move.name).join(', ')}`.slice(0, 400), contents: movesBubble(moves) } as LineMessage] : []),

@@ -66,7 +66,7 @@ export function buildWht50ReminderMessage(waiting: WaitingWht50Job[]): LineMessa
   const visible = waiting.slice(0, 3);
   let hasButtons = false;
   const card = lineCard({
-    compact: true, character: 'document', title: 'เอกสารที่รอติดตาม', subtitle: 'สรุปใบ 50 ทวิประจำเดือน',
+    compact: true, character: 'document', scene: 'wht50', title: 'เอกสารที่รอติดตาม', subtitle: 'สรุปใบ 50 ทวิประจำเดือน',
     altText: `ติดตามใบ 50 ทวิ: ยังไม่มีไฟล์แนบ ${waiting.length} งาน`,
     metric: { label: 'รับเงินแล้ว · ยังไม่มีใบ 50 ทวิแนบ', value: `${waiting.length} งาน`, note: 'รวมงานทุกปีในบัญชีส่วนตัว' },
     body: visible.map(({ job, days }) => {

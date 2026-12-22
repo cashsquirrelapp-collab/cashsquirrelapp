@@ -1,5 +1,6 @@
 import type { LineMessage } from '../services/line.js';
 import { LINE_CARD_COLORS, lineAppLink } from '../services/lineCards.js';
+import { sceneBand } from '../services/lineScenes.js';
 import type { UserRow } from '../services/lineAssistant.js';
 import { UNTIMED_START } from '../../../shared/appointments.js';
 import { thaiDay } from './appointmentTools.js';
@@ -26,8 +27,8 @@ export const JOB_REMINDER_TIME_COMMAND = /^เปลี่ยนเวลาเ�
 // Design B, the ticket (owner, 2026-12-16, on the espresso capsule: "UI ของการแจ้งเตือนเรื่องของเวลาอันนี้กูไม่ชอบเลย ... มันดูเหมือน
 // AI เกิน มันดูไม่พรีเมียม", then picked "B" of three drawn options): a white ticket, the day and time on a brick-red stub at the
 // left, what it is at the right, แก้ไขเวลา and the page as plain words, no icon, no pills. Several are one list ticket.
-const TICKET: Readonly<Record<'stub' | 'stubSoft' | 'ink' | 'muted' | 'line' | 'link' | 'done' | 'warn', string>> = {
-  stub: '#A63F1B', stubSoft: '#F6DCCD', ink: C.text, muted: '#7D7772', line: '#E5E3DF', link: '#A63F1B', done: '#12804F', warn: '#8A5A0B' };
+const TICKET: Readonly<Record<'stub' | 'stubSoft' | 'ink' | 'muted' | 'line' | 'link' | 'warn', string>> = {
+  stub: '#A63F1B', stubSoft: '#F6DCCD', ink: C.text, muted: '#7D7772', line: '#E5E3DF', link: '#A63F1B', warn: '#8A5A0B' };
 const SHORT_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
 const SHORT_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 /** "อ. 15 ธ.ค." */
@@ -56,15 +57,21 @@ export function timePicker(info: AppointmentCardInfo, label = 'แก้ไข�
 const wordLink = (label: string, action: Record<string, unknown>, main: boolean, size = 'sm') => ({
   type: 'text', text: label, size, weight: main ? 'bold' : 'regular', color: main ? TICKET.link : TICKET.muted, flex: 0, action });
 
+/** What was done, with a calendar page and the squirrel holding its clock (owner, 2026-12-23: every card has a picture; services/lineScenes.ts). */
+const ticketBand = (title: string, note: string) => sceneBand(TICKET.stub, { type: 'box', layout: 'vertical', flex: 1, spacing: 'xs', justifyContent: 'center', contents: [
+  { type: 'text', text: title, size: 'md', weight: 'bold', color: C.white, wrap: true },
+  { type: 'text', text: note, size: 'xxs', color: TICKET.stubSoft, wrap: true },
+] }, 'calendar');
+
 /** One reminder (an appointment, or a job's reminder) as a ticket. */
 function appointmentBubble(info: AppointmentCardInfo): Record<string, unknown> {
   const reminded = Boolean(info.remindAt && info.remindTime);
   const what = info.jobId && info.about ? `เตือน${info.about} ${info.title}` : info.title;
-  const status = info.edited ? { text: 'เปลี่ยนเวลาแล้ว', color: TICKET.done }
-    : reminded ? { text: 'ตั้งเตือนแล้ว', color: TICKET.done } : { text: 'ลงตารางงานแล้ว', color: TICKET.warn };
+  const status = { text: info.edited ? 'เปลี่ยนเวลาแล้ว' : reminded ? 'ตั้งเตือนแล้ว' : 'ลงตารางงานแล้ว' };
   const open = info.jobId ? lineAppLink(`/jobs?job=${encodeURIComponent(info.jobId)}`, 'เปิดงาน') : lineAppLink('/calendar', 'เปิดตารางงาน');
   return {
     type: 'bubble', size: 'kilo',
+    header: ticketBand(status.text, info.jobId ? 'เตือนงานใน LINE' : 'ตารางงานของคุณ'),
     body: { type: 'box', layout: 'horizontal', paddingAll: '0px', spacing: 'none', backgroundColor: C.white, contents: [
       // The stub: the day, then the time large.
       { type: 'box', layout: 'vertical', width: '84px', flex: 0, backgroundColor: TICKET.stub, justifyContent: 'center', alignItems: 'center',
@@ -74,8 +81,7 @@ function appointmentBubble(info: AppointmentCardInfo): Record<string, unknown> {
         ] },
       { type: 'separator', color: TICKET.line },
       { type: 'box', layout: 'vertical', flex: 1, paddingAll: '14px', paddingBottom: '12px', spacing: 'xs', contents: [
-        { type: 'text', text: status.text, size: 'xs', weight: 'bold', color: status.color },
-        { type: 'text', text: clip(what, 80), size: 'sm', color: TICKET.ink, wrap: true },
+        { type: 'text', text: clip(what, 80), size: 'md', weight: 'bold', color: TICKET.ink, wrap: true },
         ...rowNotes(info).map(note => ({ type: 'text', text: note.text, size: 'xxs', color: note.color, wrap: true })),
         { type: 'box', layout: 'horizontal', spacing: 'lg', margin: 'md', contents: [
           wordLink('แก้ไขเวลา', timePicker(info), true),
@@ -109,12 +115,9 @@ function appointmentListBubble(saved: AppointmentCardInfo[]): Record<string, unk
   };
   return {
     type: 'bubble', size: 'mega',
+    // The band along the top: what was done, how many.
+    header: ticketBand(`${all ? 'ตั้งเตือนแล้ว' : 'ลงตารางงานแล้ว'} ${sorted.length} รายการ`, 'เรียงตามเวลา'),
     body: { type: 'box', layout: 'vertical', paddingAll: '0px', spacing: 'none', backgroundColor: C.white, contents: [
-      // The stub along the top: what was done, how many.
-      { type: 'box', layout: 'vertical', backgroundColor: TICKET.stub, paddingAll: '16px', paddingTop: '14px', paddingBottom: '14px', contents: [
-        { type: 'text', text: `${all ? 'ตั้งเตือนแล้ว' : 'ลงตารางงานแล้ว'} ${sorted.length} รายการ`, size: 'md', weight: 'bold', color: C.white },
-        { type: 'text', text: 'เรียงตามเวลา', size: 'xxs', color: TICKET.stubSoft },
-      ] },
       { type: 'box', layout: 'vertical', paddingAll: '16px', paddingTop: '4px', contents: [
         ...days.flatMap((day, index) => [
           ...(index ? [{ type: 'separator', color: TICKET.line, margin: 'lg' }] : []),

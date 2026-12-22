@@ -1095,7 +1095,7 @@ export function createToolbox(context: ToolContext) {
         if (changes.length === head.length) return fail('ไม่มีอะไรให้เปลี่ยน');
         const edited = await propose('edit_job', job, record, 'แก้ไขงาน', changes);
         // Only a move on the board: no money, no delivery, so it is saved at once (service.ts).
-        const move = edited.card?.kind === 'confirm' ? boardMoveOf(changes, String(record.name ?? job.name), board) : null;
+        const move = edited.card?.kind === 'confirm' ? boardMoveOf(changes, String(record.name ?? job.name), board, job.id) : null;
         if (move && edited.card?.kind === 'confirm') edited.card.board = move;
         return edited;
       }

@@ -852,7 +852,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     const applied = (card: (typeof sure)[number], done: EntryDone) => {
       card.status = 'applied';
       if (done.path) card.path = done.path;
-      card.saved = { kind: done.kind, ...(done.name ? { name: done.name } : {}), ...(done.client ? { client: done.client } : {}), ref: recordRef(done), ...(done.sheetRow ? { sheetRow: done.sheetRow } : {}) };
+      card.saved = { kind: done.kind, ...(done.name ? { name: done.name } : {}), ...(done.client ? { client: done.client } : {}), ...(done.startDate ? { startDate: done.startDate } : {}), ref: recordRef(done), ...(done.sheetRow ? { sheetRow: done.sheetRow } : {}) };
       // A new job's delivery-day reminder, as saved: LINE shows the reminder capsule with แก้ไขเวลา under its done slip.
       const reminder = (done as { reminder?: { at: string; time: string; about?: string } }).reminder;
       if (channel === 'line' && reminder && done.jobId && done.kind === 'add_job') {
@@ -1061,6 +1061,8 @@ export type ConfirmResult = { status: 'applied'; kind: Proposal['kind']; jobId?:
   sheetLater?: { kind: 'job' | 'expense'; record: Record<string, unknown> };
   /** Its client, so a name such as "คลิปที่ 1" still says which project. */
   client?: string;
+  /** When a new job begins: with the jobs around it, what picks its photograph (shared/jobPicture.ts). */
+  startDate?: string;
   /** A job's LINE reminder as saved (Bangkok day and time). */
   reminder?: { at: string; time: string; about?: string };
   /** บันทึกลงชีตของคุณ (ฟีเจอร์ทดลอง sheetWrite): the same record written into the account's connected sheet. */
@@ -1237,6 +1239,7 @@ export async function confirmProposal(db: AssistantDb, userId: string, proposalI
   const named = {
     ...(typeof proposal.record?.name === 'string' && proposal.record.name.trim() ? { name: proposal.record.name.trim().slice(0, 120) } : {}),
     ...(typeof proposal.record?.client === 'string' && proposal.record.client.trim() ? { client: proposal.record.client.trim().slice(0, 120) } : {}),
+    ...(proposal.kind === 'add_job' && typeof proposal.record?.startDate === 'string' ? { startDate: proposal.record.startDate } : {}),
   };
   const appointmentName = appointment ? proposal.changes.find(change => change.label === 'นัด')?.value : undefined;
   const withSheet = { ...(sheet ? { sheet } : {}), ...later, ...named, ...(appointment ? { title: proposal.title, ...(appointmentName ? { name: appointmentName } : {}) } : {}) };

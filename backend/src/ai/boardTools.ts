@@ -286,13 +286,13 @@ export function filesOfCard(args: Record<string, unknown> | undefined): string[]
 }
 
 /** A job card that only moves the job on the board, or gives it pieces, briefs or files: what LINE's card says of it, or null. */
-export function boardMoveOf(changes: Proposal['changes'], name: string, board: BoardNow): BoardCardInfo | null {
+export function boardMoveOf(changes: Proposal['changes'], name: string, board: BoardNow, id?: string): BoardCardInfo | null {
   const rows = changes.filter(row => row.label !== 'งาน' && row.label !== 'ลูกค้า');
   if (!rows.length || !changes.every(row => BOARD_ONLY_ROWS.has(row.label))) return null;
   const now = rows.find(row => row.label === STATUS_ROW)?.value.split(' → ').at(-1);
   const added = rows.find(row => row.label === PIECES_ROW && row.value.startsWith('เพิ่ม '));
   const lines = rows.filter(row => row !== added && row.label !== STATUS_ROW).map(row => (row.label === PIECES_ROW ? row.value : `${row.label}: ${row.value}`));
-  return { move: { name, ...(now ? { status: { label: now, tone: stageNamed(workStagesOf(board.settings), now)?.tone } } : {}), ...(added ? { pieces: added.value } : {}), ...(lines.length ? { lines } : {}) } };
+  return { move: { ...(id ? { id } : {}), name, ...(now ? { status: { label: now, tone: stageNamed(workStagesOf(board.settings), now)?.tone } } : {}), ...(added ? { pieces: added.value } : {}), ...(lines.length ? { lines } : {}) } };
 }
 
 /** What the model added after a board change: a line worth knowing, never one about a card to check, since it is saved already. */

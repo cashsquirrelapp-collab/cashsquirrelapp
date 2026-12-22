@@ -1,5 +1,6 @@
 import type { LineMessage } from '../services/line.js';
-import { LINE_CARD_COLORS as C, LINE_CARD_THEMES } from '../services/lineCards.js';
+import { bandTag, LINE_CARD_COLORS as C, LINE_CARD_THEMES } from '../services/lineCards.js';
+import { sceneBand } from '../services/lineScenes.js';
 import { QUESTION_DATE_DATA } from '../services/lineJobQuestions.js';
 import { KIND_WORDS, type EntryKind, type PreparedEntry } from './batchEntries.js';
 import type { EntryTurn } from './batchTurn.js';
@@ -78,17 +79,12 @@ function kindBubble(groupId: string, kind: EntryKind, items: PreparedEntry[], al
   // The total and the button in the footer: side by side, LINE makes the cards one height, so every button lines up.
   return {
     type: 'bubble', size: 'mega',
-    body: { type: 'box', layout: 'horizontal', paddingAll: '0px', contents: [
-      { type: 'box', layout: 'vertical', width: '6px', flex: 0, backgroundColor: color, contents: [] },
-      { type: 'box', layout: 'vertical', flex: 1, paddingAll: '18px', contents: [
-        { type: 'box', layout: 'horizontal', spacing: 'sm', alignItems: 'center', contents: [
-          { type: 'text', text: `${KIND_WORDS[kind]} ${count} รายการ${part.of > 1 ? ` (${part.at}/${part.of})` : ''}`, size: 'md', weight: 'bold', color, flex: 1, wrap: true },
-          { type: 'box', layout: 'vertical', flex: 0, cornerRadius: '999px', backgroundColor: C.subtle, paddingStart: '8px', paddingEnd: '8px', paddingTop: '2px', paddingBottom: '2px',
-            contents: [{ type: 'text', text: 'รอยืนยัน', size: 'xxs', color: C.muted, wrap: false }] },
-        ] },
-        ...rows,
-      ] },
-    ] },
+    // What kind they are, as a picture on the kind's own colour (services/lineScenes.ts), like every waiting card.
+    header: sceneBand(color, { type: 'box', layout: 'vertical', flex: 1, spacing: 'xs', justifyContent: 'center', contents: [
+      { type: 'text', text: `${KIND_WORDS[kind]} ${count} รายการ${part.of > 1 ? ` (${part.at}/${part.of})` : ''}`, size: 'md', weight: 'bold', color: C.white, wrap: true },
+      bandTag('รอยืนยัน', C.white, color),
+    ] }, kind),
+    body: { type: 'box', layout: 'vertical', paddingAll: '18px', paddingTop: '6px', contents: rows },
     footer: { type: 'box', layout: 'vertical', paddingAll: '18px', paddingTop: '0px', spacing: 'md', contents: [
       { type: 'separator', color: C.border },
       last ? { type: 'box', layout: 'horizontal', contents: [
@@ -111,8 +107,11 @@ function confirmAllBubble(groupId: string, prepared: PreparedEntry[], kinds: { k
     type: 'flex', altText: `ยืนยันทั้งหมด ${ready} รายการ`,
     contents: {
       type: 'bubble', size: 'mega',
-      body: { type: 'box', layout: 'vertical', paddingAll: '18px', spacing: 'sm', contents: [
-        { type: 'text', text: `ยืนยันทั้งหมด ${ready} รายการ`, size: 'md', weight: 'bold', color: C.text, wrap: true },
+      header: sceneBand(C.accent, { type: 'box', layout: 'vertical', flex: 1, spacing: 'xs', justifyContent: 'center', contents: [
+        { type: 'text', text: `ยืนยันทั้งหมด ${ready} รายการ`, size: 'md', weight: 'bold', color: C.white, wrap: true },
+        bandTag('รอยืนยัน', '#FFD166', '#5A3A00'),
+      ] }, 'review'),
+      body: { type: 'box', layout: 'vertical', paddingAll: '18px', paddingTop: '12px', spacing: 'sm', contents: [
         ...kinds.map(row => ({ type: 'box', layout: 'horizontal', contents: [
           { type: 'text', text: `${KIND_WORDS[row.kind]} ${row.count} รายการ`, size: 'sm', color: C.muted, flex: 1 },
           { type: 'text', text: baht(row.total), size: 'sm', weight: 'bold', color: KIND_COLOR[row.kind], align: 'end', flex: 0 },

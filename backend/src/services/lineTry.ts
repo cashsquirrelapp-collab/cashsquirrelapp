@@ -1,5 +1,7 @@
 import type { LineMessage } from './line.js';
 import { LINE_CARD_COLORS as C, LINE_BRICK, lineAppLink } from './lineCards.js';
+import { lineSavedCard } from './lineSavedCard.js';
+import { sceneBand, type LineScene } from './lineScenes.js';
 
 // The first minute in LINE (owner, 2026-11-13: "ใช้ง่าย เข้าใจได้รวดเร็ว สะดวก"): the greeting's look (design C) and the
 // record a newcomer types before signing up. Since 2026-11-15 the follow card says what Krarok is and how to connect, and
@@ -65,18 +67,12 @@ export const greetingTile = (icon: string, title: string, detail: string) => ({ 
     { type: 'text', text: detail, size: 'xs', color: C.muted, wrap: true },
   ] },
 ] });
-/** The greeting's band: the brick colour, office buildings along the bottom, the official mascot standing in front. */
-export function greetingHeader(title: string, subtitle: string, pose = 'review') {
-  // Short like every card (owner, 2026-12-07: "ปรับการ์ดทุกการ์ด ... เอาการ์ดอันเล็กๆ"): the greeting and one line on the
-  // band's brick, the squirrel small on the right.
-  const mascot = asset(`/line/mascot-v6-${pose}.png`);
-  return { type: 'box', layout: 'horizontal', backgroundColor: LINE_BRICK, paddingStart: '18px', paddingEnd: '12px', paddingTop: '10px', paddingBottom: '10px', alignItems: 'center', contents: [
-    { type: 'box', layout: 'vertical', flex: 1, spacing: 'xs', justifyContent: 'center', contents: [
-      { type: 'text', text: title, size: 'md', weight: 'bold', color: '#FFFFFF', wrap: true },
-      { type: 'text', text: subtitle, size: 'xxs', color: '#FFFFFFD9', wrap: true },
-    ] },
-    ...(mascot ? [{ type: 'image', url: mascot, size: '44px', aspectRatio: '1:1', aspectMode: 'fit', flex: 0 }] : []),
-  ] };
+/** The greeting's band: the brick colour, the greeting and one line, the squirrel saying hello (lineScenes.ts). */
+export function greetingHeader(title: string, subtitle: string, scene: LineScene = 'chat') {
+  return sceneBand(LINE_BRICK, { type: 'box', layout: 'vertical', flex: 1, spacing: 'xs', justifyContent: 'center', contents: [
+    { type: 'text', text: title, size: 'md', weight: 'bold', color: '#FFFFFF', wrap: true },
+    { type: 'text', text: subtitle, size: 'xxs', color: '#FFFFFFD9', wrap: true },
+  ] }, scene);
 }
 
 /** The line telling a newcomer an existing sheet or Excel file can be used (shown where the Sheets features are). */
@@ -97,20 +93,9 @@ export function buildTryWelcomeBack(first: TryDraft | null, name: string | null)
   if (!first) return [{ type: 'text', text }];
   const income = first.kind === 'income';
   return [
-    { type: 'flex', altText: `บันทึกแล้ว ${first.name} ${income ? '+' : '−'}${baht(first.amount)}`, contents: {
-      type: 'bubble', size: 'kilo',
-      body: { type: 'box', layout: 'vertical', spacing: 'sm', paddingAll: '16px', contents: [
-        { type: 'text', text: 'บันทึกแล้ว', size: 'xs', weight: 'bold', color: C.positive },
-        { type: 'box', layout: 'horizontal', contents: [
-          { type: 'text', text: first.name, size: 'sm', color: C.text, flex: 3, wrap: true },
-          { type: 'text', text: `${income ? '+' : '−'}${baht(first.amount)}`, size: 'sm', weight: 'bold', color: income ? C.positive : C.negative, align: 'end', flex: 2 },
-        ] },
-        { type: 'box', layout: 'horizontal', contents: [
-          { type: 'text', text: income ? 'เดือนนี้รับแล้ว' : 'เดือนนี้จ่ายไป', size: 'xs', color: C.muted, flex: 3 },
-          { type: 'text', text: baht(first.amount), size: 'xs', color: C.text, align: 'end', flex: 2 },
-        ] },
-      ] },
-    } },
+    lineSavedCard({ kind: income ? 'income' : 'expense', altText: `บันทึกแล้ว ${first.name} ${income ? '+' : '−'}${baht(first.amount)}`,
+      amount: `${income ? '+' : '−'}${baht(first.amount)}`, name: first.name,
+      facts: [{ label: income ? 'เดือนนี้รับแล้ว' : 'เดือนนี้จ่ายไป', value: baht(first.amount) }], buttons: [] }),
     { type: 'text', text },
   ];
 }

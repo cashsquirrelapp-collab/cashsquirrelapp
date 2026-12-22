@@ -30,18 +30,16 @@ for (const theme of Object.values(LINE_CARD_THEMES)) for (const c of Object.valu
 const themeColours = new Set<string>(Object.values(LINE_CARD_THEMES).map(t => t.center));
 
 for (const [name, card] of Object.entries(cards)) {
-  // Every card's header is short (owner, 2026-12-07: "ปรับการ์ดทุกการ์ด ... เอาการ์ดอันเล็กๆ"): the kind in words, a small mascot.
-  test(`${name}: a short flat CI header, the kind in words and a small mascot, palette colours only, no gradient`, () => {
+  // Every card's header is short (owner, 2026-12-07: "ปรับการ์ดทุกการ์ด ... เอาการ์ดอันเล็กๆ"): the kind in words, and since 2026-12-23
+  // ("มีรูปภาพ ... การ์ดทุกการ์ด") one small picture of what the card is, the official squirrel in it (lineScenes.ts).
+  test(`${name}: a short flat CI header, the kind in words and one picture of what it is, palette colours only, no gradient`, () => {
     const json = JSON.stringify(card);
     const header = (card as any).contents.header;
     const pastel = header.backgroundColor === LINE_CARD_THEMES.expense.center || header.backgroundColor === LINE_CARD_THEMES.positive.center;
-    assert.equal(header.paddingTop, '10px'); assert.equal(header.paddingBottom, '10px');
-    assert.ok(!JSON.stringify(header).includes('/line/titles-v1/'), 'no big title picture');
-    assert.ok(!JSON.stringify(header).includes('"104px"'), 'no big mascot');
-    assert.equal(header.contents[0].contents[0].contents[0].color, pastel ? LINE_CARD_COLORS.text : '#FFFFFF', 'the kind in words, readable on its header');
-    // The mascot appears once, standing in the header (no frame).
-    assert.equal(json.match(/mascot-v6-/g)?.length, 1, 'one mascot');
-    assert.ok(JSON.stringify(header).includes('mascot-v6-') && JSON.stringify(header).includes('"44px"'), 'the mascot is small in the header');
+    const words = JSON.stringify(header).match(/"type":"text","text":"[^"]+","size":"md","weight":"bold","color":"(#[0-9A-F]{6})"/i);
+    assert.equal(words?.[1], pastel ? LINE_CARD_COLORS.text : '#FFFFFF', 'the kind in words, readable on its header');
+    assert.equal(json.match(/\/line\/scene\/(?!edge)[a-zA-Z0-9]+-v\d+\.png/g)?.length, 1, 'one picture');
+    assert.ok(!json.includes('mascot-v6-') && !JSON.stringify(header).includes('/line/titles-v1/'), 'no second mascot, no title picture');
     assert.ok(themeColours.has(header.backgroundColor), 'the header uses one of the CI themes');
     assert.ok(!json.includes('linearGradient'), 'no gradient anywhere on the card');
     // Plain colours must come from the palette; translucent white/black (8-digit) only lights the band.

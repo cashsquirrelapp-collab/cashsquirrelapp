@@ -1,4 +1,7 @@
-import { LINE_CARD_COLORS, lineAmountSize, lineAppLink, lineValueRow } from './lineCards.js';
+import type { BoardCoverId } from '../../../shared/boardLook.js';
+import { LINE_CARD_COLORS, lineAmountSize, lineAppLink, lineJobSquare, lineValueRow } from './lineCards.js';
+import { JOB_PICTURE, jobPictureUrl } from './lineJobPicture.js';
+import { BAND_EDGE } from './lineScenes.js';
 import type { LineMessage } from './line.js';
 
 // A record saved at once, said in LINE (owner, 2026-12-22, after the plain slips: "การ์ดในการเพิ่มงานกูอยากให้มันดูมีสีสันมากกว่านี้หน่อย
@@ -9,6 +12,8 @@ import type { LineMessage } from './line.js';
 // sheet and the squirrel at work, จดรายจ่ายแล้ว with a receipt, รับเงินเข้าแล้ว with banknotes. The record stays text, since LINE
 // writes text in the phone's own font: the kind pill, the amount large in its colour, the name and client, then every saved
 // fact as a label-value line, a job's delivery reminder in a cream box with แก้ไขเวลา, and the buttons.
+// Since 2026-12-23 ("การ์ดในไลน์ ... ให้มันสมูทมากกว่านี้แล้วก็มีรูปภาพ") saved work wears the job's own photograph, the one it has on the board
+// (lineJobPicture.ts), its name and client written on it, and under it the two things asked first: how much, and when it comes.
 
 const C = LINE_CARD_COLORS;
 export type SavedCardKind = 'job' | 'expense' | 'income';
@@ -32,7 +37,8 @@ const clip = (text: string, size: number) => ([...text].length > size ? `${[...t
 /** "฿ 800" (the app's formatCurrency) and "฿800" read the same on every card. */
 const tight = (amount: string) => amount.replace(/฿\s+/g, '฿');
 
-export interface SavedFact { label: string; value: string; bold?: boolean; muted?: boolean; color?: string }
+/** `day`: when the money comes, beside the amount on a card with the job's photograph. */
+export interface SavedFact { label: string; value: string; bold?: boolean; muted?: boolean; color?: string; day?: boolean }
 export interface SavedReminder { label: string; when: string; action?: Record<string, unknown> }
 export interface SavedButton { label: string; action: Record<string, unknown>; primary?: boolean }
 
@@ -71,6 +77,28 @@ function head(picture: { file: string; width: number; height: number }, words: s
   ] } };
 }
 
+/** How much of a name the photograph holds (two lines); a longer one is written in full under it as well. */
+const NAME_ON_PHOTO = 42;
+/** The top of a saved job's card: its photograph, what happened, the squirrel at work, and the name and client at the foot of it. */
+function photoHead(url: string, words: string, name: string, under?: { text: string; muted?: boolean } | null) {
+  const mascot = lineAppLink('/line/mascot-v6-working.png')?.uri, edge = lineAppLink(BAND_EDGE.file)?.uri;
+  return { hero: { type: 'box', layout: 'vertical', paddingAll: '0px', contents: [
+    { type: 'image', url, size: 'full', aspectRatio: `${JOB_PICTURE.width}:${JOB_PICTURE.height + 54}`, aspectMode: 'cover' },
+    { type: 'box', layout: 'vertical', position: 'absolute', offsetTop: '0px', offsetBottom: '0px', offsetStart: '0px', offsetEnd: '0px', justifyContent: 'flex-end',
+      paddingStart: '20px', paddingEnd: mascot ? '72px' : '20px', paddingBottom: '15px',
+      background: { type: 'linearGradient', angle: '0deg', startColor: '#0C0A09D9', centerColor: '#0C0A0999', centerPosition: '55%', endColor: '#0C0A091A' }, contents: [
+        { type: 'text', text: clip(name, 160), size: 'lg', weight: 'bold', color: C.white, wrap: true, maxLines: 2 },
+        ...(under?.text ? [{ type: 'text', text: clip(under.text, 120), size: 'xs', color: '#FFFFFFE6', wrap: false }] : []),
+      ] },
+    { type: 'box', layout: 'vertical', position: 'absolute', offsetTop: '12px', offsetStart: '20px', cornerRadius: '999px', backgroundColor: '#FFD166', paddingAll: '3px', paddingStart: '10px', paddingEnd: '10px',
+      contents: [{ type: 'text', text: `✓ ${words}`, size: 'xxs', weight: 'bold', color: '#5A3A00' }] },
+    ...(edge ? [{ type: 'box', layout: 'vertical', position: 'absolute', offsetBottom: '0px', offsetStart: '0px', offsetEnd: '0px', contents: [
+      { type: 'image', url: edge, size: 'full', aspectRatio: `${BAND_EDGE.width}:${BAND_EDGE.height}`, aspectMode: 'cover' }] }] : []),
+    ...(mascot ? [{ type: 'box', layout: 'vertical', position: 'absolute', offsetBottom: '5px', offsetEnd: '12px', width: '56px', contents: [
+      { type: 'image', url: mascot, size: '56px', aspectRatio: '1:1', aspectMode: 'fit' }] }] : []),
+  ] } };
+}
+
 function footer(buttons: SavedButton[]) {
   if (!buttons.length) return {};
   // Short labels side by side; a long one (ดูใบรับรองแทนใบเสร็จ) puts them one under another. The main one is CI orange.
@@ -84,6 +112,8 @@ function footer(buttons: SavedButton[]) {
 /** One record saved at once: its head, the kind pill, the amount, the name and client, the facts, the reminder, the buttons. */
 export function lineSavedCard(opts: {
   kind: SavedCardKind; altText: string;
+  /** The job's own photograph (lineJobPicture.ts); without one, the kind's drawn head. */
+  cover?: BoardCoverId | null;
   /** The pill's word and colour when it differs from the kind's (a job already paid: รับเงินแล้ว in green). */
   tag?: { text: string; tone?: SavedCardKind };
   /** Beside the pill, quiet: the category of an expense, the kind of work. */
@@ -101,20 +131,40 @@ export function lineSavedCard(opts: {
 }): LineMessage {
   const tone = SAVED_TONE[opts.kind];
   const tagTone = SAVED_TONE[opts.tag?.tone ?? opts.kind];
-  const facts = (opts.facts ?? []).filter(fact => fact.value);
+  const photo = opts.cover ? jobPictureUrl(opts.cover) : undefined;
+  const day = photo ? (opts.facts ?? []).find(fact => fact.day && fact.value) : undefined;
+  const facts = (opts.facts ?? []).filter(fact => fact.value && fact !== day);
+  const amount = tight(opts.amount);
+  // On a photograph: the kind of work, then the amount and the day side by side. On a drawn head: the pill, the amount, the name.
+  const lead = photo ? [
+    ...([...opts.name].length > NAME_ON_PHOTO ? [{ type: 'text', text: clip(opts.name, 160), size: 'sm', weight: 'bold', color: C.text, wrap: true, margin: 'sm' }] : []),
+    { type: 'box', layout: 'horizontal', spacing: 'lg', margin: 'sm', contents: [
+      { type: 'box', layout: 'vertical', flex: day ? 5 : 1, contents: [
+        { type: 'text', text: 'มูลค่างาน', size: 'xs', color: C.muted },
+        { type: 'text', text: clip(amount, 24), size: day && [...amount].length > 9 ? 'lg' : 'xl', weight: 'bold', color: tone.color, wrap: false },
+      ] },
+      ...(day ? [{ type: 'separator', color: C.border }, { type: 'box', layout: 'vertical', flex: 5, contents: [
+        { type: 'text', text: day.label, size: 'xs', color: C.muted },
+        { type: 'text', text: clip(day.value, 60), size: 'sm', weight: 'bold', color: C.text, wrap: true, margin: 'sm' },
+      ] }] : []),
+    ] },
+  ] : [
+    { type: 'box', layout: 'horizontal', spacing: 'sm', alignItems: 'center', contents: [
+      pill(opts.tag?.text ?? tone.pill, tagTone),
+      ...(opts.label ? [{ type: 'text', text: clip(opts.label, 40), size: 'xs', color: C.muted, flex: 1, wrap: false }] : [{ type: 'filler' }]),
+    ] },
+    { type: 'text', text: clip(amount, 24), size: lineAmountSize(amount), weight: 'bold', color: tone.color, margin: 'md', wrap: false },
+    { type: 'text', text: clip(opts.name, 160), size: 'md', weight: 'bold', color: C.text, wrap: true, margin: 'xs' },
+    ...(opts.under?.text ? [{ type: 'text', text: clip(opts.under.text, 120), size: 'xs', color: opts.under.muted ? '#A8A29E' : C.muted, wrap: true }] : []),
+  ];
+  const rows = photo && opts.label ? [{ label: 'ประเภทงาน', value: opts.label }, ...facts] : facts;
   return { type: 'flex', altText: opts.altText.slice(0, 400), contents: {
     type: 'bubble', size: 'mega',
-    ...head(SAVED_HEADS[opts.kind], tone.words),
+    ...(photo ? photoHead(photo, tone.words, opts.name, opts.under) : head(SAVED_HEADS[opts.kind], tone.words)),
     body: { type: 'box', layout: 'vertical', paddingAll: '20px', paddingTop: '8px', paddingBottom: opts.buttons.length ? '12px' : '20px', contents: [
-      { type: 'box', layout: 'horizontal', spacing: 'sm', alignItems: 'center', contents: [
-        pill(opts.tag?.text ?? tone.pill, tagTone),
-        ...(opts.label ? [{ type: 'text', text: clip(opts.label, 40), size: 'xs', color: C.muted, flex: 1, wrap: false }] : [{ type: 'filler' }]),
-      ] },
-      { type: 'text', text: clip(tight(opts.amount), 24), size: lineAmountSize(tight(opts.amount)), weight: 'bold', color: tone.color, margin: 'md', wrap: false },
-      { type: 'text', text: clip(opts.name, 160), size: 'md', weight: 'bold', color: C.text, wrap: true, margin: 'xs' },
-      ...(opts.under?.text ? [{ type: 'text', text: clip(opts.under.text, 120), size: 'xs', color: opts.under.muted ? '#A8A29E' : C.muted, wrap: true }] : []),
-      ...(facts.length ? [{ type: 'separator', color: C.border, margin: 'lg' }] : []),
-      ...facts.map(fact => lineValueRow(fact.label, fact.value, { bold: fact.bold ?? false, color: fact.muted ? C.muted : fact.color })),
+      ...lead,
+      ...(rows.length ? [{ type: 'separator', color: C.border, margin: 'lg' }] : []),
+      ...rows.map((fact: SavedFact) => lineValueRow(fact.label, fact.value, { bold: fact.bold ?? false, color: fact.muted ? C.muted : fact.color })),
       ...(opts.reminder ? [reminderBox(opts.reminder)] : []),
       ...(opts.note ? [{ type: 'text', text: clip(opts.note, 200), size: 'xs', color: C.muted, margin: 'md', wrap: true }] : []),
       ...(opts.extra?.length ? [{ type: 'separator', color: C.border, margin: 'lg' },
@@ -130,6 +180,7 @@ export interface SavedListRow {
   /** Beside the pill, quiet: the category, the client. */ label?: string | null;
   /** Quiet lines under the name: when the money comes, the day. */ lines?: (string | null | undefined)[];
   reminder?: SavedReminder | null;
+  /** The job's small photograph; null when it has none but others here do. */ picture?: string | null;
 }
 
 /** Several records saved at once, as one card (owner, 2026-12-17 and 2026-12-21): the kind's head (the many-records head when
@@ -157,17 +208,21 @@ function savedListCard(opts: ListOptions, count: number): LineMessage {
   const rows = opts.rows.slice(0, count).flatMap((row, at) => {
     const tone = SAVED_TONE[row.kind];
     const lines = (row.lines ?? []).filter((line): line is string => typeof line === 'string' && line.length > 0);
+    const words = [
+      { type: 'box', layout: 'horizontal', spacing: 'sm', alignItems: 'center', contents: [
+        pill(tone.pill, tone),
+        ...(row.label ? [{ type: 'text', text: clip(row.label, 40), size: 'xs', color: C.muted }] : []),
+      ] },
+      { type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', contents: [
+        { type: 'text', text: clip(`${at + 1}. ${row.name}`, 70), size: 'md', weight: 'bold', color: C.text, wrap: true, maxLines: 2 },
+        { type: 'text', text: clip(tight(row.amount), 20), size: 'md', weight: 'bold', color: tone.color, flex: 0, align: 'end' },
+      ] },
+    ];
     return [
       ...(at ? [{ type: 'separator', color: C.border, margin: 'lg' }] : []),
       { type: 'box', layout: 'vertical', spacing: 'sm', margin: at ? 'lg' : 'none', contents: [
-        { type: 'box', layout: 'horizontal', spacing: 'sm', alignItems: 'center', contents: [
-          pill(tone.pill, tone),
-          ...(row.label ? [{ type: 'text', text: clip(row.label, 40), size: 'xs', color: C.muted }] : []),
-        ] },
-        { type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', contents: [
-          { type: 'text', text: clip(`${at + 1}. ${row.name}`, 70), size: 'md', weight: 'bold', color: C.text, wrap: true, maxLines: 2 },
-          { type: 'text', text: clip(tight(row.amount), 20), size: 'md', weight: 'bold', color: tone.color, flex: 0, align: 'end' },
-        ] },
+        ...(row.picture === undefined ? words : [{ type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', contents: [
+          lineJobSquare(row.picture, row.name, 48), { type: 'box', layout: 'vertical', spacing: 'sm', flex: 1, contents: words }] }]),
         ...lines.map(line => ({ type: 'text', text: clip(line, 120), size: 'xs', color: C.muted, wrap: true })),
         ...(row.reminder ? [reminderBox(row.reminder, 'sm', true)] : []),
       ] },

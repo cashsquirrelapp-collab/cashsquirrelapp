@@ -49,7 +49,7 @@ test('LINE: typing เป้าหมาย answers with the goals card before a
 
 test('a saved goal card in LINE says เป้าหมาย and draws its progress', () => {
   const text = JSON.stringify(lineDoneCard({ kind: 'goal', status: 'บันทึกเงินเข้าเป้าหมายแล้ว', altText: 'x', rows: [{ name: 'ทริปญี่ปุ่น', lines: [goalProgressText(38500, 60000)] }], progress: 64 }));
-  assert.match(text, /"text":"เป้าหมาย"/);
+  assert.match(text, /บันทึกเงินเข้าเป้าหมายแล้ว/);
   assert.match(text, /"width":"64%"/);
   assert.match(text, /฿38,500 จาก ฿60,000 · 64%/);
 });
