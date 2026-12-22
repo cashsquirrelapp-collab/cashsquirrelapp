@@ -575,7 +575,11 @@ for(const [device,width,height] of [['computer',1440,900],['phone',390,844]] as 
 
 // The columns stand wherever they are put (owner, 2026-12-19: "โยกช่องสี่เหลี่ยมมาไว้ด้านหน้าด้านหลังสามารถโยกได้หมดเลย").
 const columns=(page:Page)=>page.locator('.wb-col').evaluateAll(all=>all.map(el=>(el as HTMLElement).dataset.stage));
-const carry=(page:Page,from:string,to:string,side:'before'|'after')=>column(page,from).locator('header').dragTo(column(page,to).locator('header'),{targetPosition:side==='before'?{x:6,y:12}:{x:200,y:12}});
+// once the columns have stopped sliding from the move before, as a hand would find them
+const carry=async(page:Page,from:string,to:string,side:'before'|'after')=>{
+ await page.waitForFunction(()=>[...document.querySelectorAll('.wb-col')].every(column=>column.getAnimations().length===0));
+ await column(page,from).locator('header').dragTo(column(page,to).locator('header'),{targetPosition:side==='before'?{x:6,y:12}:{x:200,y:12}});
+};
 test('computer: any column is dragged by its heading to any place, the app\'s own as well; a card still changes status; the order is the account\'s',async({page})=>{
  const saved=await open(page,2240,900,'/calendar?view=board',false,STAGES.slice(0,3));await calm(page);
  await expect.poll(()=>columns(page)).toEqual(['none','st-brief','st-cut','st-d1','sent','paid']);

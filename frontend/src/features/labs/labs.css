@@ -127,7 +127,7 @@
 .lab-gs-head { display: flex; align-items: center; gap: 12px; padding-right: 40px; }
 .lab-gs-head h2 { font-size: 20px; font-weight: 700; }
 .lab-gs-icon { flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--lab-tint); color: var(--lab-brick-ink); }
-.lab-gs-email { overflow-wrap: anywhere; }
+.lab .lab-gs-email { margin-top: 2px; overflow-wrap: anywhere; }
 .lab-gs-notice { align-items: center; }
 .lab-gs-notice.is-green { background: var(--lab-green-bg); color: var(--lab-green); }
 .lab-gs-notice.is-red { background: var(--lab-red-bg); color: var(--lab-red); }

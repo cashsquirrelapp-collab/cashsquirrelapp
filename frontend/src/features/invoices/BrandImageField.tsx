@@ -23,7 +23,7 @@ export const BrandImageField: React.FC<{
   <div className="space-y-3">
     <div>
       <h4 className="text-[14px] font-medium text-brand-text">{title}</h4>
-      <p className="mt-0.5 text-xs text-brand-muted">{hint}</p>
+      <p className="mt-1 text-xs text-brand-muted">{hint}</p>
     </div>
 
     <div className="flex flex-col sm:flex-row gap-5 items-center">

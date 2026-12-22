@@ -877,6 +877,11 @@ test('document vault: files are listed, uploaded to a job, and a paid job with w
  await expect(page.locator('#main-content').getByRole('button',{name:/50 ทวิ/})).toBeVisible();
  // The tax page has no duplicate 50 ทวิ tab; document management keeps its own page.
  await page.locator('aside').getByRole('button',{name:'ภาษี',exact:true}).click();
+ // The first visit opens the questions over the whole page (TaxGuide.tsx); closed, the menu can be pressed again.
+ const questions=page.locator('.tgi-stage');
+ await expect(questions).toBeVisible();
+ await questions.getByRole('button',{name:'ปิด',exact:true}).click();
+ await expect(questions).toHaveCount(0);
  await expect(page.getByRole('tab',{name:'50 ทวิ'})).toHaveCount(0);
  await page.locator('aside').getByRole('button',{name:'เอกสาร',exact:true}).click();
  await page.locator('aside').getByRole('button',{name:'ติดตามใบ 50 ทวิ'}).click();

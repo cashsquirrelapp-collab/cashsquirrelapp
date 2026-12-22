@@ -34,6 +34,10 @@ export type TextIssue = { kind: 'TOUCH' | 'CLOSE' | 'PEEK' | 'COVERED'; a: strin
 
 export async function textOverlapIssues(page: Page): Promise<TextIssue[]> {
   await loadLayoutFonts(page);
-  const result = await page.evaluate(code => (0, eval)(code), CHECK) as { issues: TextIssue[] };
-  return result.issues;
+  const measure = async () => (await page.evaluate(code => (0, eval)(code), CHECK) as { issues: TextIssue[] }).issues;
+  let issues = await measure();
+  // A page still moving (a notice sliding in, a box taking its new height once the fonts are there) is measured again when it
+  // has had time to stop. What is on the page to stay is found every time.
+  for (let again = 0; issues.length > 0 && again < 3; again++) { await page.waitForTimeout(250); issues = await measure(); }
+  return issues;
 }

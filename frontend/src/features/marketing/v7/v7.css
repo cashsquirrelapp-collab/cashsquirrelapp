@@ -40,7 +40,7 @@
 /* ── the first screen ── */
 .v7-hero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 32px; max-width: 1208px; margin: 0 auto; padding: calc(var(--bar) + 30px) 24px 0; }
 .v7-hero .cl-hero { max-width: none; margin: 0; text-align: left; }
-.v7-hero .cl-hero h1 { font-size: clamp(38px, 4vw, 54px); line-height: 1.5; }
+.v7-hero .cl-hero h1 { font-size: clamp(38px, 4vw, 54px); line-height: 1.54; }
 .cl.is-en .v7-hero .cl-hero h1 { font-size: clamp(34px, 3.5vw, 48px); }
 .v7-hero-line { margin-top: 14px; color: var(--ink); font-size: 20px; line-height: 1.65; }
 .v7-hero .cl-cta { justify-content: flex-start; margin-top: 10px; }

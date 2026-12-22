@@ -87,14 +87,12 @@ for (const width of [320, 360, 390, 430]) {
     expect(ticks.every(tick => tick.left >= 0 && tick.right <= width && tick.fits && Math.abs(tick.top - ticks[0].top) < 1)).toBe(true);
     await expect(page.locator('.cl-bar').getByRole('link', { name: 'ช่วยเหลือ' })).toBeHidden();
     // the squirrel on the phone's top edge, the two cards beside it
-    const phone = (await page.locator('.v7-hero-phone').boundingBox())!, squirrel = (await page.locator('.v7-hero-sq').boundingBox())!;
-    for (const card of await page.locator('.v7-hero .v7-card').all()) {
-      const box = (await card.boundingBox())!;
-      expect(box.x >= 0 && box.x + box.width <= width && box.y + box.height <= phone.y + 1).toBe(true);
-    }
-    expect(phone.x >= 0 && phone.x + phone.width <= width).toBe(true);
-    expect(squirrel.width).toBeGreaterThan(80);
-    expect(squirrel.x >= 0 && squirrel.x + squirrel.width <= width).toBe(true);
+    // all measured at one moment, once the cards have come in and the headline's font has set its height
+    await expect.poll(() => page.evaluate(wide => {
+      const at = (what: string) => [...document.querySelectorAll(`.v7-hero ${what}`)].map(node => node.getBoundingClientRect());
+      const inside = (box: DOMRect) => box.left >= 0 && box.right <= wide, [phone] = at('.v7-hero-phone'), [squirrel] = at('.v7-hero-sq');
+      return { cards: at('.v7-card').every(box => inside(box) && box.bottom <= phone.top + 1), phone: inside(phone), squirrel: inside(squirrel) && squirrel.width > 80 };
+    }, width)).toEqual({ cards: true, phone: true, squirrel: true });
     // one start button on the first screen
     await expect(page.locator('.cl-bar-cta')).toHaveAttribute('inert', '');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

@@ -567,7 +567,7 @@ export const assistant: Record<string, string> = {
   "วันนี้อยากเช็กเงินที่ยังไม่ได้รับไหมครับ": "Would you like to check what is still unpaid today?",
   "วันนี้มีงานไหนต้องตามเงินไหมครับ": "Any job to chase payment for today?",
   "วันนี้อยากดูกำหนดส่งงานหรือวันรับเงินไหมครับ": "Would you like to see your deadlines and payment dates?",
-  "วันนี้อยากให้เลขากระรอกช่วยอะไรครับ": "What can the assistant help you with today?",
+  "วันนี้อยากให้เลขากระรอกช่วยอะไรครับ": "How can I help you today?",
   "กำลังเชื่อมต่อเลขากระรอก…": "Connecting to Krarok Assistant…",
   // The standing squirrel's hello at the corner (2026-10-27).
   "กดที่ผม": "Tap me",

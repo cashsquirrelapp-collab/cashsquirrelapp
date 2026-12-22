@@ -89,7 +89,8 @@ test('/connect-sheets: sign in with Google, pick the file, save the map, then ba
   await panel.getByRole('button', { name: 'เชื่อมบัญชี Google' }).click();
   await expect(page).toHaveURL(/\/connect-sheets$/);
   expect(posts.find(post => post.action === 'start')).toEqual({ action: 'start', back: 'connect' });
-  await expect(panel.getByRole('status')).toContainText('เชื่อม Google แล้ว');
+  // The list under it may still say กำลังโหลด…, a status too.
+  await expect(panel.getByRole('status').filter({ hasText: 'เชื่อม Google แล้ว' })).toBeVisible();
   await panel.getByTestId('sheets-pick').click();
   // เลขา says what it read; with nothing to ask, ใช้ตามนี้ saves the map in one tap.
   await expect(panel.getByTestId('sheet-chat-setup')).toContainText('เข้าใจทั้งหมด', { timeout: 10_000 });

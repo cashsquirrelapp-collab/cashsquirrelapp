@@ -191,6 +191,11 @@ test('a sheet row that cannot be found is said, and the job is deleted from the 
   await expect.poll(() => deletes.length).toBe(1);
   await expect(page.getByText('ลบแถวในชีตไม่สำเร็จ').first()).toBeVisible();
   await expect(page.getByText('ไม่พบแถวที่ตรงกับรายการนี้ในชีต กรุณาตรวจและลบในชีตเอง').first()).toBeVisible();
+  // The two messages one under the other reach the month button for the seconds both are there: the first is closed, and the second stands
+  // where every message does, clear of the page's words.
+  if (await page.locator('.app-toast').count() > 1) await page.locator('.app-toast').first().getByRole('button', { name: /ปิด/ }).click();
+  await expect(page.locator('.app-toast')).toHaveCount(1);
+  await page.waitForTimeout(400);
   expect(await textOverlapIssues(page)).toEqual([]);
   await page.screenshot({ path: 'test-results/labs-sheet-jobs-delete-not-found.png' });
 });

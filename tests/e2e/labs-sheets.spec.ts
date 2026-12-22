@@ -156,7 +156,7 @@ for (const device of [{ name: 'computer', width: 1440, height: 900 }, { name: 'p
     await page.waitForURL(/\/settings/);
     panel = page.getByTestId('sheets-panel');
     await expect(panel).toBeVisible();
-    await expect(panel.getByRole('status').filter({ hasText: 'เชื่อม Google แล้ว' }).first()).toBeVisible(); // the loading line is a status too, for a moment
+    await expect(panel.getByRole('status').filter({ hasText: 'เชื่อม Google แล้ว' }).first()).toBeVisible({ timeout: 20_000 }); // the whole app opens again first; the loading line is a status too, for a moment
     await expect(panel).toContainText('เชื่อมกับ shop@example.com');
     await expect.poll(() => page.url()).not.toContain('google=');
 
@@ -164,7 +164,7 @@ for (const device of [{ name: 'computer', width: 1440, height: 900 }, { name: 'p
     // Picked and not mapped yet: straight to เลขา's chat, no button to press (owner, 2026-11-14).
     await page.waitForURL(/\/assistant/);
     await expect(page.getByTestId('sheets-panel')).toHaveCount(0);
-    await expect(page.getByRole('log', { name: 'บทสนทนากับเลขากระรอก' })).toContainText(`อ่านชีต ${FILE.name} แล้วครับ`);
+    await expect(page.getByRole('log', { name: 'บทสนทนากับเลขากระรอก' })).toContainText(`อ่านชีต ${FILE.name} แล้วครับ`, { timeout: 15_000 });
     expect(posts.find(post => post.action === 'pick')).toEqual({ action: 'pick', fileId: FILE.id });
     expect(await page.evaluate(() => (window as unknown as { __pickerToken?: string }).__pickerToken)).toBe('ya29.test');
     // Google checks the picker key against the site's address: the origin is sent only while the picker is open.

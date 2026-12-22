@@ -225,6 +225,7 @@ for (const device of [{ name: 'phone', width: 390 }, { name: 'iPad', width: 768 
 
 test('one tap asks for a name of two letters, and works without a greeting choice or a tried record', async ({ page }) => {
   const sent = await open(page);
+  await expect(page).toHaveURL(/\/line-start$/); // the LINE page moves on here by itself: opening another address before that breaks off
   await page.goto('/line-start?quick=1');
   const screen = page.getByTestId('line-quick-start');
   await expect(screen.getByTestId('line-quick-keep')).toHaveCount(0);

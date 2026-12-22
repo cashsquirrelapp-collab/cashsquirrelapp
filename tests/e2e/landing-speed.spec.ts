@@ -35,7 +35,7 @@ test('a visitor gets the landing from its own files: no app, no 1024 px mascot p
   // The app's pictures: a phone gets the phone's, and of the computer's only the big board's four views, and the two small drawings pinned to the cover to try (owner's new landing, 2026-12-22).
   const shots = seen.urls.filter(path => path.startsWith('/landing-v7/')).map(path => path.slice('/landing-v7/'.length));
   expect(shots).toEqual(expect.arrayContaining(['phone-board.webp', 'phone-edit.webp', 'phone-calendar.webp', 'board.webp']));
-  expect(shots.filter(name => !name.startsWith('phone-') && !['qr.webp', 'board.webp', 'calendar.webp', 'table.webp', 'timeline.webp', 'pins/camera.svg', 'pins/sea.svg'].includes(name))).toEqual([]);
+  expect(shots.filter(name => !name.startsWith('phone-') && !['qr.webp', 'board.webp', 'calendar.webp', 'table.webp', 'timeline.webp', 'pins/camera.webp', 'pins/sea.webp'].includes(name))).toEqual([]);
 });
 
 test('signed in on the server but not yet in this browser (back from Google sign-in at /): the app opens, not the landing', async ({ page }) => {

@@ -1641,16 +1641,29 @@ test('preview: a picture before sending opens large; a PDF before and after send
 
   const pdf = Buffer.from('%PDF-1.4\n% ใบเสนอราคา ตัวอย่าง\n');
   await input.setInputFiles({ name: 'ใบเสนอราคา.pdf', mimeType: 'application/pdf', buffer: pdf });
+  // What the new tab is given is read from the call: the tab has no address yet when it appears, and a browser without a
+  // PDF viewer (GitHub's) never gives it one.
+  await page.evaluate(() => {
+    const opened: string[][] = (window as any).__opened = [];
+    const blobs = new Map<string, Blob>();
+    const address = URL.createObjectURL.bind(URL), open = window.open.bind(window);
+    URL.createObjectURL = (file: Blob) => { const url = address(file); blobs.set(url, file); return url; };
+    window.open = (url, target, features) => { opened.push([String(url).slice(0, 5), String(target), blobs.get(String(url))?.type ?? '', String(blobs.get(String(url))?.size)]); return open(url, target, features); };
+  });
+  const opened = () => page.evaluate(() => (window as any).__opened);
+  const asPdf = ['blob:', '_blank', 'application/pdf', String(pdf.length)];
   const before = context.waitForEvent('page');
   await page.getByRole('button', { name: 'เปิดดู ใบเสนอราคา.pdf' }).click();
-  expect((await before).url()).toMatch(/^blob:/);
+  await before;
+  expect(await opened()).toEqual([asPdf]);
   await page.locator('#asx-message').fill('ช่วยเพิ่มงานจากใบนี้');
   await page.locator('.asx-send').click();
   const sent = page.locator('.asx-msg.is-me').getByRole('button', { name: 'เปิดดู ใบเสนอราคา.pdf' });
   await expect(sent).toContainText('แตะเพื่อเปิดดู');
   const after = context.waitForEvent('page');
   await sent.click();
-  expect((await after).url()).toMatch(/^blob:/);
+  await after;
+  expect(await opened()).toEqual([asPdf, asPdf]);
 });
 
 // Owner, 2026-12-03 (in LINE): dragging on the full-screen chat pulled the page and its Christmas band down from behind it.

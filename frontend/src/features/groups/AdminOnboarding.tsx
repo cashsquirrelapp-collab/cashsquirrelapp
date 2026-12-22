@@ -36,7 +36,7 @@ function SegmentTable({ title, note, rows, list, total, copy, th }: { title: str
     <section className={`${uiSurface} overflow-hidden`} aria-label={title}>
       <div className="border-b border-brand-border/60 px-5 py-4 sm:px-6">
         <h2 className="text-[15px] font-semibold leading-[1.45]">{title}</h2>
-        <p className="mt-0.5 text-xs leading-[1.55] text-brand-muted">{note}</p>
+        <p className="mt-1 text-xs leading-[1.55] text-brand-muted">{note}</p>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] text-left text-sm">

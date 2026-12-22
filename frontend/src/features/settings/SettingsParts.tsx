@@ -133,7 +133,7 @@ export function Choice({ selected, label, hint, onClick }: { selected: boolean; 
   return (
     <button type="button" role="radio" aria-checked={selected} onClick={onClick}
       className={`flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3.5 text-left transition-colors cursor-pointer ${selected ? 'border-[#F3B08C] bg-[#FFF5EE] dark:border-[#E65F2B]/50 dark:bg-[#E65F2B]/10' : 'border-brand-border hover:bg-brand-faint'}`}>
-      <span><span className="block text-[14px] font-medium text-brand-text">{label}</span>{hint && <span className="mt-0.5 block text-xs text-brand-muted">{hint}</span>}</span>
+      <span><span className="block text-[14px] font-medium text-brand-text">{label}</span>{hint && <span className="mt-1 block text-xs text-brand-muted">{hint}</span>}</span>
       <span className={`flex h-5 w-5 items-center justify-center rounded-full border-2 ${selected ? 'border-[#E65F2B]' : 'border-brand-border'}`}>{selected && <span className="h-2.5 w-2.5 rounded-full bg-[#E65F2B]" />}</span>
     </button>
   );

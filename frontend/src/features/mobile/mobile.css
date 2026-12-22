@@ -630,7 +630,7 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .ksm-hero-open { display: block; width: 100%; color: #FFFFFF; text-align: left; cursor: pointer; }
 .ksm-hero-open:active { opacity: 0.9; }
 .ksm-hero-go { position: absolute; right: 13px; top: 50%; margin-top: -9px; display: inline-flex; color: rgba(255, 255, 255, 0.85); }
-.ksm-toolhero .ksm-pagehero-title p { margin-top: 1px; font-size: 12px; line-height: 1.5; color: rgba(255, 255, 255, 0.8); }
+.ksm-toolhero .ksm-pagehero-title p { margin-top: 3px; font-size: 12px; line-height: 1.5; color: rgba(255, 255, 255, 0.8); }
 /* รายจ่าย: ประจำ or ทั่วไป on every row (owner, 2026-10-20). */
 .ksm-typepill { display: inline-flex; align-items: center; margin-right: 6px; padding: 0 7px; border-radius: 999px; font-size: 10.5px; font-weight: 600; line-height: 17px; vertical-align: 1px; }
 .ksm-typepill.is-recurring { background: var(--ksm-selected); color: var(--ksm-accent-text); }
