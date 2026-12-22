@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlignLeft, Check, Loader2, Paperclip, Plus } from 'lucide-react';
+import { AlignLeft, Loader2, Paperclip, Plus } from 'lucide-react';
 import type { Job } from '../../../../shared/types';
 import { spaceLabel } from '../../../../shared/plans';
 import { VAULT_ACCEPT, VAULT_MAX_BYTES, type VaultFile } from '../../../../shared/vault';
@@ -16,6 +16,7 @@ import './board.css';
 // เว้นไว้ให้คนพิมพ์ ... เอาลิงก์อะไรมาใส่ ... สามารถมาคลิกดูได้ตรงนั้นเลย"), each link opened by a press where it is written, and the
 // files kept with the job, whether attached here or sent in LINE. The same on computers and phones.
 // What is typed is kept by itself (owner, 2026-12-19: "ทำไมต้องกดว่าบันทึกบรีฟด้วย ในเมื่อกูพิมพ์ลงไปแล้ว"): once the typing rests, or the box is left.
+// Nothing beside it says so (owner, 2026-12-23: "ไม่จำเป็นต้องบอก กูพิมพ์ก็คือพิมพ์ กูลบก็คือลบ"); a save that fails is told by the app.
 
 const BRIEF_MAX = 10000;
 /** How long the typing rests before it is kept. */
@@ -66,17 +67,12 @@ export function JobWorkArea({ job, onSaveNote, flush, phone = false, noteMax = B
     if (latest.current.note === before.current) setNote(saved);
     before.current = sent.current = saved;
   }, [saved]);
-  // The words as they were when this round of typing began, for เลิกทำ; a round ends when the box is left.
-  const round = React.useRef<string | null>(null);
-  const [undo, setUndo] = React.useState<string | null>(null);
   const keep = React.useCallback(() => {
     const { job: last, note: typed, onSaveNote: save } = latest.current;
     if (typed === sent.current) return;
     sent.current = typed;
-    setUndo(round.current);
     save(last, typed);
   }, []);
-  const change = (typed: string) => { round.current ??= note; setNote(typed); };
   React.useEffect(() => {
     if (note === sent.current) return;
     const rest = window.setTimeout(keep, BRIEF_REST);
@@ -89,28 +85,15 @@ export function JobWorkArea({ job, onSaveNote, flush, phone = false, noteMax = B
     document.addEventListener('visibilitychange', away);
     return () => { document.removeEventListener('visibilitychange', away); keep(); };
   }, [keep]);
-  const back = () => {
-    if (undo === null) return;
-    latest.current = { ...latest.current, note: undo };
-    setNote(undo);
-    keep();
-    round.current = null;
-    setUndo(null);
-  };
   const parts = React.useMemo(() => briefParts(note), [note]);
   const linked = parts.some(part => part.href);
   const id = React.useId();
   return (
     <div className={`wb-work${phone ? ' is-phone' : ''}`}>
       <section className="wb-briefpart">
-        <div className="wb-brief-head">
-          <label htmlFor={id} className="wb-work-title"><AlignLeft aria-hidden="true" />{tr("บรีฟ / หมายเหตุ")}</label>
-          <p className="wb-saved" role="status" data-testid="brief-saved">
-            {note !== saved ? <span>{tr("กำลังบันทึก…")}</span> : undo !== null && <><Check aria-hidden="true" /><span>{tr("บันทึกแล้ว")}</span><button type="button" onMouseDown={event => event.preventDefault()} onClick={back}>{tr("เลิกทำ")}</button></>}
-          </p>
-        </div>
+        <label htmlFor={id} className="wb-work-title"><AlignLeft aria-hidden="true" />{tr("บรีฟ / หมายเหตุ")}</label>
         <div className={`wb-note${linked ? ' is-linked' : ''}`}>
-          <GrowingText id={id} value={note} onChange={change} onBlur={() => { keep(); round.current = null; }} maxLength={noteMax} data-testid="job-brief"
+          <GrowingText id={id} value={note} onChange={setNote} onBlur={keep} maxLength={noteMax} data-testid="job-brief"
             placeholder={piece ? tr("จดบรีฟ ลิงก์ดราฟ หรือรายละเอียดของชิ้นนี้") : tr("จดบรีฟจากลูกค้า สิ่งที่ต้องส่ง ลิงก์ไฟล์ หรือรายละเอียดอื่นของงานนี้")} className="wb-brief" />
           {/* The same words over the box, letter for letter, for its links to be pressed; every other press reaches the box. */}
           {linked && <div className="wb-ink" data-testid="job-brief-ink">{parts.map((part, index) => part.href

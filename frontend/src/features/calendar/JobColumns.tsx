@@ -44,7 +44,8 @@ interface FieldProps { job: Job; column: JobColumn; apply: Apply; tools: ColumnT
 /** One value, typed or chosen where it is read. */
 export function ColumnField(props: FieldProps) {
   const { job, column, apply, cell = false } = props;
-  const keep = (value: FieldValue | null) => apply({ fields: withField(job, column.id, value) }, tr("บันทึก {0} แล้ว", column.label));
+  const typedIn = column.kind === 'text' || column.kind === 'number' || column.kind === 'money';
+  const keep = (value: FieldValue | null) => apply({ fields: withField(job, column.id, value) }, typedIn ? '' : tr("บันทึก {0} แล้ว", column.label));
   const label = cell ? tr("{0} ของ {1}", column.label, job.name) : column.label, value = fieldOf(job, column);
   // Worked out, never typed: a formula left without one of its columns says to set it again.
   if (column.kind === 'formula') return (

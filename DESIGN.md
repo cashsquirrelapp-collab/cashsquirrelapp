@@ -687,6 +687,10 @@ Earlier rounds, for the parts that remain:
   board's 27, chosen by what the job is called (`cardPicture.ts`), no picture twice among any twelve jobs begun in a row; nothing is saved until the person chooses one (below). The dark under the words belongs to
   the words and grows with them; every photograph is measured at 4.5 (`board-look.spec.ts`). A piece's card keeps its own picture, or none.
   Computers drag a card as well. Every move says where to, with เลิกทำ.
+- Phones carry a card too (owner, 2026-12-23: "เวลาย้ายโปรเจคในมือถือขอให้มันลากง่ายกว่านี้หน่อย"; `CarryCard.tsx`): held a fifth of a second it lifts,
+  a small one follows the finger, never under it, and every status comes up at the foot of the screen on its own colour, two to a row (three past
+  eight), at least 58px tall and with no gap to miss. At the edge of the screen the board turns to the next column and letting go there works too.
+  Anywhere else it goes back. A swipe still turns the board and a slow tap still opens the job. One muted line says so until the first card has been moved.
 - The job's picture goes with it everywhere (owner, 2026-12-23: "ฝากทำส่วนของปฏิทิน ตาราง และ ไทม์ไลน์ รวมด้วยนะ ... จะต้องเห็นปกข้างบนด้วย"): 40px beside the name in the
   table, the timeline and a day's cards (iPads 32px, phones 48px), and across the top of the opened job (`JobPicture.tsx`): edge to edge, 104–176px, the
   buttons on it as round white glass. It scrolls away with the page down to a 52px strip, so the buttons always stand on the picture and never on words.
@@ -787,7 +791,8 @@ Earlier rounds, for the parts that remain:
   brief moves beside the facts; it always opens in the centre again. Appointments open the same way. Phones keep the sheet.
 - Every fact on that page is changed where it is read (`JobFields`, owner: "กดแก้ได้ตรงในหน้านั้นเลย ทุกตรง"): plain words that show a
   soft wash under the pointer and an orange ring while typing, never a row of boxes. Enter or leaving keeps it at once,
-  Escape does not; one green line at the top says what was kept, with เลิกทำ, and no toast covers the page. A wrong value is
+  Escape does not. What is typed, the brief too, is kept without a word (owner, 2026-12-23: "กูพิมพ์ก็คือพิมพ์ กูลบก็คือลบ"); what is chosen with a
+  press (a day, a kind, a payment) is said in one green line at the top, with เลิกทำ, and no toast covers the page. A wrong value is
   said under its field and is not saved. The sums are the form's own (`jobFieldEdits.ts`, tested). Receiving money keeps its
   dialog, and instalments stay in the form. A new field of a job is added here too.
 - Every column's name is typed over with a press on it, ยังไม่มีสถานะ and ส่งงานแล้ว too (`settings.stageNames`); what the two

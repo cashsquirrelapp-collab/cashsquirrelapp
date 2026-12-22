@@ -10,6 +10,7 @@ import { NewJobCard, NewJobRow } from './NewJob';
 import type { JobDraft } from './jobDraft';
 import { AddStage } from './AddStage';
 import { AddJobButton, ManageStagesButton } from './BoardActs';
+import { CarryLayer, useCarry } from './CarryCard';
 import { StageDialog } from './StagePicker';
 import { StageEditButton, StageField, type StageEditing } from './StageMenu';
 import { StageCharge, StageTag, stageWords } from './StageTag';
@@ -32,7 +33,7 @@ import './boardLook.css';
 // table cell is changed where it is. Every column's name is changed by a press on it, the app's own two as well, and a new
 // status is added at the far end, never between the columns ("ใน Notion มันมีแต่ new group").
 // A whole column is dragged by its name to any place, the app's own two as well (owner, 2026-12-19: "โยกได้หมดเลย"); the others
-// make room while it is held. On phones, where a column fills the screen, จัดการสถานะ moves them.
+// make room while it is held. On phones, where a column fills the screen, จัดการสถานะ moves them, and a card is held and carried (CarryCard.tsx).
 // A card's last line is its work on the left and its money on the right, each changed by a press on it, the job not opened (owner,
 // 2026-12-19: "ไม่อยากกดเข้าไปเปลี่ยนสถานะ"). The one never moves the other: a job paid for may still be in ดราฟ 3.
 
@@ -132,6 +133,14 @@ function ColumnName({ column, onRename }: { column: BoardColumn; onRename?: (typ
   );
 }
 
+const HOLD_LEARNED = 'krarok_board_hold';
+/** The one line that says a card can be carried, until the first one has been. */
+function useHoldHint(on: boolean) {
+  const [learned, setLearned] = React.useState(() => { try { return localStorage.getItem(HOLD_LEARNED) === '1'; } catch { return false; } });
+  const learn = () => { if (learned) return; setLearned(true); try { localStorage.setItem(HOLD_LEARNED, '1'); } catch { /* a private window */ } };
+  return { hinting: on && !learned, learn };
+}
+
 export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, onOpen, onMove, onAddStage, onManage, editing, onRenameGroup, onOrder, onAdd, onCreate, onAsk, onSeeSent, removal, onSave, onExtras, pictures, phone = false, pieces = false, cover, paper, onDress }: CommonProps & {
   /** Where the columns stand (settings.stageOrder), and the ids on screen in a new order. */
   order?: readonly string[];
@@ -210,6 +219,13 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
     const all = shownColumns(), from = all.map(column => Math.abs(column.offsetLeft - all[0].offsetLeft - box.scrollLeft));
     setNear(box.scrollLeft + box.clientWidth >= box.scrollWidth - 4 ? all.length - 1 : from.indexOf(Math.min(...from)));
   };
+  const carry = useCarry(rail, {
+    on: phone && Boolean(onMove),
+    onDrop: (id, stageId) => { learn(); onMove?.(id, stageId); },
+    onTurn: by => { const to = near + by; if (to < 0 || to >= columns.length) return false; jump(to); return true; },
+  });
+  const lifted = carry.carried ? jobs.find(job => job.id === carry.carried?.id) : undefined;
+  const { hinting, learn } = useHoldHint(phone && Boolean(onMove));
   const names = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
     const row = names.current, name = row?.children[near] as HTMLElement | undefined;
@@ -238,7 +254,7 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
     );
     const photo = pieces ? undefined : photographs.get(job.id);
     return (
-      <li key={job.id} className={`wb-card${dragging === job.id ? ' is-dragging' : ''}${fresh === job.id ? ' is-fresh' : ''}`} data-testid="board-card" data-job={job.id} {...take.rightClick(job.name, () => [removal?.(job)])}
+      <li key={job.id} className={`wb-card${dragging === job.id ? ' is-dragging' : ''}${carry.carried?.id === job.id ? carry.carried.shown ? ' is-lifted is-away' : ' is-lifted' : ''}${fresh === job.id ? ' is-fresh' : ''}`} data-testid="board-card" data-job={job.id} {...take.rightClick(job.name, () => [removal?.(job)])}
         draggable={!phone && Boolean(onMove)}
         onDragStart={event => { dragged.current = job.id; setDragging(job.id); event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', job.name); }}
         onDragEnd={endDrag}>
@@ -292,13 +308,14 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
           {onManage && <button type="button" className="wb-manage" onClick={onManage} aria-label={tr("จัดการสถานะ")}><SlidersHorizontal aria-hidden="true" /></button>}
         </div>
       )}
+      {tabs && hinting && jobs.length > 0 && <p className="wb-holdhint">{tr("แตะการ์ดค้างไว้ แล้วลากไปวางที่สถานะอื่นได้")}</p>}
       <div className="wb-rail" ref={rail} onScroll={phone ? follow : undefined} tabIndex={phone ? undefined : 0} role="group" aria-label={pieces ? tr("บอร์ดงานย่อย") : tr("บอร์ดสถานะงาน")}
         onDragOver={carryOver} onDrop={event => { if (!carried.current) return; event.preventDefault(); const next = wanted.current; letGo(); if (next) onOrder?.(next); }}>
         {columns.map(column => {
           const own = !isGroup(column.id);
           const rename = own ? editing && ((typed: string) => editing.save(editStage(stages, column.id, { label: typed }))) : onRenameGroup && ((typed: string) => onRenameGroup(column.id, typed));
           return (
-            <section key={column.id} className={`wb-col wb-tone is-${stageTone(column)}${over === column.id ? ' is-over' : ''}${carrying === column.id ? ' is-carried' : ''}`} data-stage={column.id} aria-label={stageWords(column)}
+            <section key={column.id} className={`wb-col wb-tone is-${stageTone(column)}${over === column.id || (carry.over === column.id && !carry.listed) ? ' is-over' : ''}${carrying === column.id ? ' is-carried' : ''}`} data-stage={column.id} aria-label={stageWords(column)}
               onDragOver={event => { if (!dragged.current) return; event.preventDefault(); event.dataTransfer.dropEffect = 'move'; if (over !== column.id) setOver(column.id); }}
               onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setOver(current => (current === column.id ? null : current)); }}
               onDrop={event => { const id = dragged.current; if (!id) return; event.preventDefault(); endDrag(); onMove?.(id, column.id); }}>
@@ -331,6 +348,7 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
         {canAdd && !(phone && start) && <div className="wb-addcol"><AddStage stay onAdd={label => onAddStage?.(label)} />{start && <p>{startWords}</p>}{start && onAsk && <AskForBoard onAsk={onAsk} />}</div>}
       </div>
       {take.menu}
+      {carry.carried && lifted && <CarryLayer name={lifted.name} picture={pieces ? undefined : photographs.get(lifted.id)} carried={carry.carried} over={carry.over} listed={carry.listed} ghost={carry.ghost} columns={columns} />}
       {phone && onMove && <StageDialog job={picking} stages={stages} editing={editing} ends={picking ? ends(picking) : undefined} onClose={() => setPicking(null)} onPick={onMove} onAdd={onAddStage && ((jobId, label) => onAddStage(label, jobId))} />}
     </div>
   );

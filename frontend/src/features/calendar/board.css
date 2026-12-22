@@ -1,8 +1,8 @@
 /* ตารางงาน's board, table and job page (owner, 2026-12-18, their Notion "Flow Board"). One set of tokens for computers and
    phones. A status is its name on a colour of its own (stageTones.css), and its column on the board wears the same
    colour (owner, same day: "หลากหลายสีกว่านี้"); everything else stays in the app's neutrals. */
-.wb, .wb-work, .wb-picker, .wb-manager, .wb-pick, .wb-pop, .wb-field, .wb-tag, .wb-props, .wb-title, .wb-saved, .wb-moneyline, .wb-problem, .wb-still, .wb-parts, .wb-partpage, .wb-partnav, .wb-own, .wb-own-check, .wb-addown, .job-ownfields, .job-ownstage, .job-ownstages, .job-extras, .job-parts-toggle, .job-parts-under, .job-outside, .work-find, .work-tabs, .work-moved { --wb-text: var(--text); --wb-muted: var(--muted); --wb-line: var(--border); --wb-soft: var(--faint); --wb-card: var(--white); --wb-accent: #C24A16; --wb-in: #12724A; --wb-late: #C43A3A; }
-.dark :is(.wb, .wb-work, .wb-picker, .wb-manager, .wb-pick, .wb-pop, .wb-field, .wb-tag, .wb-props, .wb-title, .wb-saved, .wb-moneyline, .wb-problem, .wb-still, .wb-parts, .wb-partpage, .wb-partnav, .wb-own, .wb-own-check, .wb-addown, .job-ownfields, .job-ownstage, .job-ownstages, .job-extras, .job-parts-toggle, .job-parts-under, .job-outside, .work-find, .work-tabs, .work-moved) { --wb-accent: #FF9A6B; --wb-in: #6FD3A3; --wb-late: #F19A9A; }
+.wb, .wb-drop, .wb-ghost, .wb-work, .wb-picker, .wb-manager, .wb-pick, .wb-pop, .wb-field, .wb-tag, .wb-props, .wb-title, .wb-saved, .wb-moneyline, .wb-problem, .wb-still, .wb-parts, .wb-partpage, .wb-partnav, .wb-own, .wb-own-check, .wb-addown, .job-ownfields, .job-ownstage, .job-ownstages, .job-extras, .job-parts-toggle, .job-parts-under, .job-outside, .work-find, .work-tabs, .work-moved { --wb-text: var(--text); --wb-muted: var(--muted); --wb-line: var(--border); --wb-soft: var(--faint); --wb-card: var(--white); --wb-accent: #C24A16; --wb-in: #12724A; --wb-late: #C43A3A; }
+.dark :is(.wb, .wb-drop, .wb-ghost, .wb-work, .wb-picker, .wb-manager, .wb-pick, .wb-pop, .wb-field, .wb-tag, .wb-props, .wb-title, .wb-saved, .wb-moneyline, .wb-problem, .wb-still, .wb-parts, .wb-partpage, .wb-partnav, .wb-own, .wb-own-check, .wb-addown, .job-ownfields, .job-ownstage, .job-ownstages, .job-extras, .job-parts-toggle, .job-parts-under, .job-outside, .work-find, .work-tabs, .work-moved) { --wb-accent: #FF9A6B; --wb-in: #6FD3A3; --wb-late: #F19A9A; }
 
 /* A job's delivery on the computer's calendar. */
 .wb-daycard { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-width: 0; padding: 5px 7px 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--white); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05); color: var(--text); text-align: left; transition: box-shadow 0.15s; }
@@ -265,6 +265,35 @@
 .wb.is-phone :is(.wb-add, .wb-more) { min-height: 44px; font-size: 14px; }
 .wb.is-phone .wb-col > header { min-height: 44px; }
 .wb.is-phone .wb-iconbtn, .is-touch .wb-iconbtn { width: 44px; height: 44px; }
+
+/* A card carried by a finger (CarryCard.tsx): it lifts, a small one follows the finger, and the statuses come up at the foot. */
+.wb.is-phone .wb-card { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: transform 0.16s ease-out, opacity 0.16s ease-out, box-shadow 0.16s ease-out; }
+.wb.is-phone .wb-card img { -webkit-user-drag: none; }
+.wb.is-phone .wb-card.is-lifted { transform: scale(0.97); box-shadow: 0 0 0 2px #E65F2B, 0 16px 34px -8px rgba(20, 18, 16, 0.28); }
+.wb.is-phone .wb-card.is-away { opacity: 0.42; box-shadow: 0 0 0 2px color-mix(in srgb, #E65F2B 60%, transparent); }
+.wb.is-phone .wb-col.is-over { border-radius: 22px; }
+.wb-holdhint { margin: -2px 0 10px; font-size: 13px; line-height: 1.5; color: var(--wb-muted); }
+.wb-ghost { position: fixed; top: 0; left: 0; z-index: 262; max-width: min(264px, calc(100vw - 32px)); pointer-events: none; will-change: transform; }
+.wb-ghost > span { display: flex; align-items: center; gap: 10px; padding: 9px 16px 9px 9px; border-radius: 18px; background: var(--wb-card); box-shadow: 0 2px 6px rgba(20, 18, 16, 0.12), 0 20px 44px -8px rgba(20, 18, 16, 0.36); color: var(--wb-text); transform-origin: 50% 100%; transition: transform 0.14s ease-out; }
+.wb-ghost.is-small > span { transform: scale(0.62); }
+.wb-ghost b { display: -webkit-box; min-width: 0; overflow: hidden; font-size: 15.5px; font-weight: 700; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.wb-ghost b:only-child { padding-left: 7px; }
+.dark .wb-ghost > span { background: #2B2C31; }
+.wb-drop { position: fixed; right: 0; bottom: 0; left: 0; z-index: 260; display: flex; flex-direction: column; max-height: 62vh; padding: 12px 10px calc(12px + env(safe-area-inset-bottom, 0px)); border-radius: 24px 24px 0 0; background: var(--wb-card); box-shadow: 0 -1px 2px rgba(20, 18, 16, 0.05), 0 -18px 44px -10px rgba(20, 18, 16, 0.26); color: var(--wb-text); animation: wb-drop-up 0.2s cubic-bezier(0.22, 0.8, 0.3, 1); touch-action: none; }
+.dark .wb-drop { background: #1F2024; }
+@keyframes wb-drop-up { from { transform: translateY(40%); opacity: 0; } }
+.wb-drop > p { flex: none; padding: 0 8px 6px; font-size: 13px; line-height: 1.5; color: var(--wb-muted); }
+.wb-drop > div { display: grid; grid-template-columns: 1fr 1fr; min-height: 0; overflow-y: auto; }
+.wb-drop.is-many > div { grid-template-columns: 1fr 1fr 1fr; }
+/* The room between two of them belongs to one or the other: there is nowhere to miss. */
+.wb-drop > div > span { display: grid; min-width: 0; padding: 4px; }
+.wb-drop > div > span > b { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 54px; padding: 6px 12px; border-radius: 15px; background: color-mix(in srgb, var(--tone-wash) 60%, var(--wb-card)); font-size: 14.5px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; transition: transform 0.12s ease-out, box-shadow 0.12s ease-out; }
+.wb-drop.is-many > div > span > b { gap: 7px; min-height: 50px; padding: 5px 9px; font-size: 13px; }
+.wb-drop > div > span i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--tone-dot); }
+.wb-drop > div > span.is-none > b { background: var(--wb-soft); }
+.wb-drop > div > span.is-here > b { background: none; box-shadow: inset 0 0 0 1px var(--wb-line); font-weight: 400; color: var(--wb-muted); }
+.wb-drop > div > span.is-over > b { transform: scale(1.03); background: var(--tone-wash); box-shadow: 0 0 0 2.5px #E65F2B; }
+@media (prefers-reduced-motion: reduce) { .wb-drop { animation: none; } .wb.is-phone .wb-card, .wb-drop > div > span > b, .wb-ghost > span { transition: none; } }
 
 /* The table: a grid of cells like a sheet, each changed where it is; it scrolls inside its own box. */
 .wb-filters { display: flex; flex: 1 1 320px; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
@@ -740,11 +769,6 @@ td > .job-parts-under { padding: 6px 16px 14px; }
 .wb-work.is-phone :is(.wb-brief, .wb-ink) { font-size: 16px; }
 .wb-work.is-phone .wb-brief { min-height: 180px; }
 /* Kept by itself: said beside the title, in sight while a long brief scrolls. */
-.wb-brief-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; margin-bottom: 2px; background: var(--wb-card); }
-.wb-brief-head > .wb-work-title { flex: none; margin-bottom: 0; }
-.wb-brief-head > .wb-saved > span:only-child { color: var(--wb-muted); }
-.dark .wb-work:not(.is-phone) .wb-brief-head { background: #1B1C20; }
-.wb-work.is-phone .wb-brief-head { top: 8px; min-height: 44px; background: var(--ksm-surface); }
 .wb-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 13px; border: 1px solid var(--wb-line); border-radius: 10px; background: var(--wb-card); font-size: 13px; font-weight: 500; line-height: 1.5; color: var(--wb-text); white-space: nowrap; cursor: pointer; }
 .wb-btn:hover { background: var(--wb-soft); }
 .wb-btn:disabled { opacity: 0.6; cursor: default; }

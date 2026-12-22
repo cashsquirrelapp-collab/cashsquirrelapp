@@ -130,8 +130,8 @@ test('computer: a job card opens as a page with its brief, written and saved the
  await expect(peek.getByRole('textbox',{name:'ลูกค้า'})).toHaveValue('แบรนด์ บี');
  await expect(peek.getByTestId('job-brief')).toHaveValue('บรีฟ: คลิป 60 วิ เน้นเนื้อครีม');
  await peek.getByTestId('job-brief').fill('บรีฟ: คลิป 60 วิ เน้นเนื้อครีม\nส่งไฟล์ทาง Drive');
- await expect(peek.getByTestId('brief-saved')).toContainText('บันทึกแล้ว');
  await expect.poll(()=>saved.filter(c=>c.table==='cashflow_jobs').at(-1)?.data?.note).toBe('บรีฟ: คลิป 60 วิ เน้นเนื้อครีม\nส่งไฟล์ทาง Drive');
+ await expect(peek.getByText(/บันทึกแล้ว|กำลังบันทึก/)).toHaveCount(0); // kept without a word (owner, 2026-12-23)
  expect(await textOverlapIssues(page)).toEqual([]);
  await page.keyboard.press('Escape');
  await expect(peek).toHaveCount(0);

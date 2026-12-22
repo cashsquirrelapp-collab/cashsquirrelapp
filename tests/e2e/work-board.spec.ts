@@ -78,7 +78,6 @@ test('computer: the board shows each job in its stage; dragging moves it with �
  await page.waitForTimeout(400);
  await shot(page,'job-page-wide');
  // kept as it is typed (owner, 2026-12-19: "ไม่ต้องให้กูกดเสียเวลา")
- await expect(side.getByTestId('brief-saved')).toContainText('บันทึกแล้ว');
  await expect.poll(()=>lastJob(saved,'j1')?.note).toContain('ข้อ 16');
  // the status in its list: opened beside the field, chosen with one press
  await side.getByRole('button',{name:/^สถานะของ คลิปรีวิวสกินแคร์/}).click();
@@ -289,11 +288,10 @@ for(const [width,height] of [[390,844],[360,740]] as const) test(`phone ${width}
  await shot(page,`phone-job-${width}`);
  const brief=page.getByTestId('job-brief');
  await brief.fill(Array.from({length:24},(_,i)=>`ข้อ ${i+1} รายละเอียดของงานที่ลูกค้าต้องการให้แก้`).join('\n'));
- // what says it is kept stays in sight while a long brief is typed
- await expect(page.getByTestId('brief-saved')).toBeInViewport();
  await shot(page,`phone-brief-${width}`);
- await expect(page.getByTestId('brief-saved')).toContainText('บันทึกแล้ว');
  await expect.poll(()=>lastJob(saved,'j1')?.note).toContain('ข้อ 24');
+ // kept without a word (owner, 2026-12-23: "กูพิมพ์ก็คือพิมพ์ กูลบก็คือลบ")
+ await expect(page.getByRole('dialog').getByText(/บันทึกแล้ว|กำลังบันทึก/)).toHaveCount(0);
  await page.keyboard.press('Escape');
  await expect(page.getByTestId('job-files')).toHaveCount(0);
 
@@ -416,17 +414,16 @@ test('computer: a job is a window in the centre that fills the screen at a press
  await expect.poll(centred).toBe(true);
 });
 
-test('computer: name, client, value, tax, days and the LINE reminder change in place, each with เลิกทำ',async({page})=>{
+test('computer: name, client, value, tax, days and the LINE reminder change in place; what is typed is kept in silence, a day says so with เลิกทำ',async({page})=>{
  const saved=await open(page,1440,900);await calm(page);
  await column(page,'st-d1').getByTestId('board-card').click();
- const side=page.getByTestId('calendar-job-peek'),line=side.locator('.wb-saved:not([data-testid])');
+ const side=page.getByTestId('calendar-job-peek'),line=side.locator('.wb-saved');
  const value=side.getByRole('textbox',{name:'มูลค่างาน'});
  await value.fill('12500');await value.press('Enter');
- await expect(line).toContainText('บันทึกมูลค่างานแล้ว');
  await expect.poll(()=>lastJob(saved,'j1')).toMatchObject({value:12500,received:0,pending:12500,isPosted:false});
  await expect(side).toContainText('รับแล้ว ฿0 จาก ฿12,500');
- await line.getByRole('button',{name:'เลิกทำ'}).click();
- await expect(value).toHaveValue('5,000');
+ await expect(line).toBeEmpty();
+ await value.fill('5000');await value.press('Enter');
  await expect.poll(()=>lastJob(saved,'j1')).toMatchObject({value:5000,pending:5000});
  // nothing is not a value, and Escape leaves it as it was without closing the page
  await value.fill('');await value.press('Enter');
@@ -453,6 +450,10 @@ test('computer: name, client, value, tax, days and the LINE reminder change in p
  await side.getByLabel('วันที่จะส่งงาน').fill('2026-12-22');
  await expect(line).toContainText('บันทึกวันส่งงานแล้ว');
  await expect.poll(()=>lastJob(saved,'j1')).toMatchObject({postDate:'2026-12-22',payDate:'2026-12-29',creditTerm:7});
+ await line.getByRole('button',{name:'เลิกทำ'}).click();
+ await expect.poll(()=>lastJob(saved,'j1')).toMatchObject({postDate:'2026-12-16',payDate:'2026-12-23'});
+ await side.getByLabel('วันที่จะส่งงาน').fill('2026-12-22');
+ await expect.poll(()=>lastJob(saved,'j1')).toMatchObject({postDate:'2026-12-22'});
  await side.getByLabel('ครบกำหนดรับเงิน').fill('2027-01-05');
  await expect.poll(()=>lastJob(saved,'j1')).toMatchObject({payDate:'2027-01-05',creditTerm:14});
  await side.getByRole('button',{name:/^เตือนใน LINE/}).click();
@@ -521,8 +522,7 @@ test('phone: the same fields change in the job\'s sheet',async({page})=>{
  const value=sheet.getByRole('textbox',{name:'มูลค่างาน'});
  await value.fill('8000');await value.press('Enter');
  await expect.poll(()=>lastJob(saved,'j1')).toMatchObject({value:8000,pending:8000});
- await expect(sheet.locator('.wb-saved:not([data-testid])')).toContainText('บันทึกมูลค่างานแล้ว');
- await sheet.locator('.wb-saved:not([data-testid])').scrollIntoViewIfNeeded();
+ await expect(sheet.getByText(/บันทึกมูลค่างานแล้ว/)).toHaveCount(0);
  await shot(page,'phone-job-edit');
  await sheet.getByLabel('วันที่จะส่งงาน').fill('2026-12-24');
  await expect.poll(()=>lastJob(saved,'j1')).toMatchObject({postDate:'2026-12-24',payDate:'2026-12-31'});
@@ -543,7 +543,7 @@ test('phone: the same fields change in the job\'s sheet',async({page})=>{
 // The brief is a page to write on, its links opened where they are written (owner: "สามารถมาคลิกดูรายละเอียดงานได้ตรงนั้นเลย").
 for(const [device,width,height] of [['computer',1440,900],['phone',390,844]] as const)test(`${device}: a link in the brief opens with a press on it, and the words over the box stay on their letters`,async({page,context})=>{
  await context.route('https://example.com/**',route=>route.fulfill({contentType:'text/html',body:'<title>งาน</title>'}));
- await open(page,width,height,'/calendar?view=board');await calm(page);
+ const saved=await open(page,width,height,'/calendar?view=board');await calm(page);
  await column(page,'st-d1').locator(device==='phone'?'.wb-card-open':'[data-testid=board-card]').click();
  const page1=page.getByRole('dialog',{name:'คลิปรีวิวสกินแคร์'}),brief=page1.getByTestId('job-brief'),ink=page1.getByTestId('job-brief-ink');
  const note=`บรีฟคลิปรีวิวครีมกันแดดสำหรับช่วงหน้าร้อน ถ่ายแนวตั้ง ความยาวไม่เกิน 60 วินาที เน้นเนื้อครีมและวิธีใช้ให้เห็นชัด\n\nตัวอย่าง https://example.com/ref/${'long-path-'.repeat(14)}end และไฟล์โลโก้อยู่ที่ https://example.com/logo, ส่งก่อนวันศุกร์\n- ฉากที่ 1 เปิดกล่อง\n- ฉากที่ 2 ทาครีม`;
@@ -559,7 +559,7 @@ for(const [device,width,height] of [['computer',1440,900],['phone',390,844]] as 
  });
  expect(fits.width[0]).toBe(fits.width[1]);expect(fits.font[0]).toBe(fits.font[1]);
  expect(Math.round(fits.box/fits.line)).toBe(Math.round(fits.words/fits.line));
- await expect(page1.getByTestId('brief-saved')).toContainText('บันทึกแล้ว');await calm(page);
+ await expect.poll(()=>lastJob(saved,'j1')?.note).toBe(note);await calm(page);
  expect(await textOverlapIssues(page)).toEqual([]);await noSideScroll(page);
  await brief.scrollIntoViewIfNeeded();
  await shot(page,`brief-${device}`);
@@ -570,6 +570,99 @@ for(const [device,width,height] of [['computer',1440,900],['phone',390,844]] as 
  await page.bringToFront();
  await brief.click({position:{x:6,y:8}});
  await expect(brief).toBeFocused();
+});
+
+// Carried with a finger (owner, 2026-12-23: "เวลาย้ายโปรเจคในมือถือขอให้มันลากง่ายกว่านี้หน่อย"): real touches, as a phone sends them.
+test.describe('phone: a card is held and carried',()=>{
+ test.use({hasTouch:true});
+ const finger=async(page:Page)=>{
+  const cdp=await page.context().newCDPSession(page);
+  let at={x:0,y:0};
+  const send=(type:'touchStart'|'touchMove'|'touchEnd',points:{x:number;y:number}[])=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points});
+  return {
+   down:async(x:number,y:number)=>{at={x,y};await send('touchStart',[at]);},
+   to:async(x:number,y:number,steps=8)=>{const from=at;for(let i=1;i<=steps;i+=1){at={x:from.x+(x-from.x)*i/steps,y:from.y+(y-from.y)*i/steps};await send('touchMove',[at]);await page.waitForTimeout(12);}},
+   up:()=>send('touchEnd',[]),
+  };
+ };
+ const middle=async(page:Page,selector:string)=>{const box=(await page.locator(selector).first().boundingBox())!;return [box.x+box.width/2,box.y+Math.min(box.height/2,90)] as const;};
+ const begin=async(page:Page,width=390,height=844,dark=false,stages:unknown=STAGES)=>{
+  const saved=await open(page,width,height,'/calendar?view=board',dark,stages);await calm(page);
+  await page.getByRole('group',{name:'ไปที่สถานะ'}).getByRole('button',{name:/ดราฟ 1/}).click();
+  await expect(page.getByRole('group',{name:'ไปที่สถานะ'}).getByRole('button',{name:/ดราฟ 1/})).toHaveAttribute('aria-pressed','true');
+  await page.waitForTimeout(500);
+  return {saved,hand:await finger(page)};
+ };
+ const CARD='.wb-col[data-stage="st-d1"] .wb-card[data-job="j1"]';
+ for(const [name,width,height,dark] of [['390',390,844,false],['320 dark',320,640,true]] as const)test(`${name}: every status comes up under the thumb; let go on one, the job goes there with เลิกทำ`,async({page})=>{
+  const {saved,hand}=await begin(page,width,height,dark);
+  await expect(page.getByText('แตะการ์ดค้างไว้ แล้วลากไปวางที่สถานะอื่นได้')).toBeVisible();
+  await hand.down(...await middle(page,CARD));
+  await page.waitForTimeout(260);
+  const tray=page.getByTestId('board-drop');
+  await hand.to(width/2,height*0.6);
+  await expect(tray).toBeVisible();
+  await expect(tray.locator('[data-drop]')).toHaveCount(8);
+  const spot=(await tray.locator('[data-drop="st-d2"]').boundingBox())!;
+  await page.waitForTimeout(260);
+  const still=(await tray.locator('[data-drop="st-d2"]').boundingBox())!;
+  expect(still.height).toBeGreaterThanOrEqual(56);expect(spot.width).toBeGreaterThan(120);
+  await hand.to(still.x+still.width/2,still.y+still.height/2);
+  await expect(tray.locator('[data-drop="st-d2"]')).toHaveClass(/is-over/);
+  const ghost=(await page.getByTestId('board-ghost').boundingBox())!;
+  expect(ghost.y+ghost.height).toBeLessThanOrEqual(still.y+still.height/2); // never under the finger
+  await shot(page,`phone-carry-${width}`);
+  expect(lastJob(saved,'j1')).toBeUndefined();
+  await hand.up();
+  await expect.poll(()=>lastJob(saved,'j1')?.workStage).toBe('st-d2');
+  await expect(tray).toHaveCount(0);
+  await expect(page.getByRole('dialog',{name:'คลิปรีวิวสกินแคร์'})).toHaveCount(0); // carried, not opened
+  await expect(page.getByText('แตะการ์ดค้างไว้ แล้วลากไปวางที่สถานะอื่นได้')).toHaveCount(0); // said until it is known
+  await page.locator('.app-toast').getByTestId('toast-action').click();
+  await expect.poll(()=>lastJob(saved,'j1')?.workStage).toBe('st-d1');
+ });
+ test('held at the edge, the board turns to the next status, and letting go there moves it',async({page})=>{
+  const {saved,hand}=await begin(page);
+  const [x,y]=await middle(page,CARD);
+  await hand.down(x,y);await page.waitForTimeout(260);
+  await hand.to(380,y);
+  await expect(page.getByRole('group',{name:'ไปที่สถานะ'}).getByRole('button',{name:/ดราฟ 2/})).toHaveAttribute('aria-pressed','true');
+  await hand.to(190,y);await page.waitForTimeout(500);
+  await expect(column(page,'st-d2')).toHaveClass(/is-over/);
+  await hand.up();
+  await expect.poll(()=>lastJob(saved,'j1')?.workStage).toBe('st-d2');
+ });
+ test('let go anywhere else it stays; a swipe turns the board, a tap and a slow tap open the job',async({page})=>{
+  const {saved,hand}=await begin(page);
+  const [x,y]=await middle(page,CARD);
+  await hand.down(x,y);await page.waitForTimeout(260);await hand.to(x+40,y+30);
+  await expect(page.getByTestId('board-drop')).toBeVisible();
+  await hand.up();
+  await expect(page.getByTestId('board-drop')).toHaveCount(0);
+  expect(lastJob(saved,'j1')).toBeUndefined();
+  await expect(page.getByRole('dialog',{name:'คลิปรีวิวสกินแคร์'})).toHaveCount(0);
+  await hand.down(x,y);await hand.to(x-240,y,10);await hand.up();
+  await expect(page.getByTestId('board-drop')).toHaveCount(0);
+  await expect(page.getByRole('group',{name:'ไปที่สถานะ'}).getByRole('button',{name:/ดราฟ 2/})).toHaveAttribute('aria-pressed','true');
+  await page.getByRole('group',{name:'ไปที่สถานะ'}).getByRole('button',{name:/ดราฟ 1/}).click();
+  await page.waitForTimeout(600);
+  await hand.down(x,y);await page.waitForTimeout(300);await hand.up();
+  await expect(page.getByRole('dialog',{name:'คลิปรีวิวสกินแคร์'})).toBeVisible();
+ });
+ test('twenty statuses: smaller, three to a row, and the list goes on under a finger at its foot',async({page})=>{
+  const many=[...STAGES,...Array.from({length:15},(_,n)=>({id:`st-x${n}`,label:`ขั้นตอนที่ ${n+1}`,tone:n%12}))];
+  const {hand}=await begin(page,360,640,false,many);
+  await hand.down(...await middle(page,CARD));await page.waitForTimeout(260);await hand.to(180,330);
+  const tray=page.getByTestId('board-drop');
+  await expect(tray).toBeVisible();await page.waitForTimeout(260);
+  const box=(await tray.boundingBox())!;
+  expect(box.y).toBeGreaterThan(640*0.35);
+  await shot(page,'phone-carry-many');
+  const list=tray.locator('> div'),foot=(await list.boundingBox())!;
+  await hand.to(180,foot.y+foot.height-8);
+  await expect.poll(()=>list.evaluate(el=>el.scrollTop)).toBeGreaterThan(40);
+  await hand.up();
+ });
 });
 
 // The columns stand wherever they are put (owner, 2026-12-19: "โยกช่องสี่เหลี่ยมมาไว้ด้านหน้าด้านหลังสามารถโยกได้หมดเลย").

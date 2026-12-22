@@ -22,7 +22,7 @@ import './board.css';
 
 // Every field of a job changed where it is read (owner, 2026-12-18: "มูลค่างาน ... วันที่ส่ง แจ้งเตือน ให้กูสามารถกดแก้ได้ตรงในหน้า
 // นั้นเลย ทุกตรงอ่ะ"), the same on computers and phones. A press turns the words into a field; leaving it, or Enter, keeps it at
-// once, and the page says so with เลิกทำ. The sums are the job form's (jobFieldEdits.ts). What needs the form is said there:
+// once. What is typed is kept in silence (owner, 2026-12-23: "กูพิมพ์ก็คือพิมพ์ กูลบก็คือลบ"); what is chosen with a press the page says, with เลิกทำ. The sums are the job form's (jobFieldEdits.ts). What needs the form is said there:
 // the instalments, and taking back a payment.
 
 export interface JobEditing {
@@ -103,7 +103,7 @@ export function JobTitle({ job, apply, disabled }: { job: Job; apply: Apply; dis
   const field = useTyped(job.name, typed => {
     const name = typed.replace(/\s+/g, ' ').trim();
     if (!name) return tr("กรุณาระบุชื่องาน");
-    if (name !== job.name) apply({ name }, tr("บันทึกชื่องานแล้ว"));
+    if (name !== job.name) apply({ name }, '');
     return null;
   });
   if (disabled) return <h2 className="wb-title">{job.name}</h2>;
@@ -120,7 +120,7 @@ export function JobTitle({ job, apply, disabled }: { job: Job; apply: Apply; dis
 export function ClientField({ job, apply, cell = false }: { job: Job; apply: Apply; cell?: boolean }) {
   const field = useTyped(job.client || '', typed => {
     const client = typed.replace(/\s+/g, ' ').trim();
-    if (client !== (job.client || '')) apply({ client }, tr("บันทึกลูกค้าแล้ว"));
+    if (client !== (job.client || '')) apply({ client }, '');
     return null;
   });
   return <input className={`wb-line${cell ? ' is-cell' : ''}`} value={field.typed} maxLength={200} title={cell ? field.typed : undefined} aria-label={cell ? tr("ลูกค้าของ {0}", job.name) : tr("ลูกค้า")} placeholder={cell ? tr("ใส่ลูกค้า") : tr("ใส่ชื่อลูกค้า")} enterKeyHint="done" autoComplete="off"
@@ -139,7 +139,7 @@ export function ValueField({ job, apply, big = false, cell = false }: { job: Job
     if (value === job.value) return null;
     const edit = moneyEdit(job, { value });
     if (edit.problem) return moneyProblem(edit.problem, job);
-    apply(edit.patch, tr("บันทึกมูลค่างานแล้ว"));
+    apply(edit.patch, '');
     return null;
   });
   // The table's own cell: the amount with its sign, the bare number while it is typed.
