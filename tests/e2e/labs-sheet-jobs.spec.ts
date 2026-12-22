@@ -5,7 +5,7 @@ import { textOverlapIssues } from './textOverlap';
 import { loadLayoutFonts } from './testFonts';
 
 // หน้างานจากชีต (ฟีเจอร์ทดลอง sheetJobs; owner, 2026-11-14: the sheet is the database, "โอเคนะ" to the mocks, "ทำเลย"): the
-// Jobs page as it is with one line on top, ข้อมูลจากชีต <file> · อัปเดต 09:12 · เปิดชีต; the sheet's job rows become jobs
+// Jobs page as it is with the sheet's logo among its buttons; the sheet's job rows become jobs
 // (the one เลขา already saved is linked, not added twice); a job's details say its tab and row, with ดูในชีต opening that
 // very row. Google and the backend are mocked.
 
@@ -104,10 +104,14 @@ async function open(page: Page, size: { width: number; height: number }, labsOn:
 for (const device of [{ name: 'computer', width: 1440, height: 900 }, { name: 'phone', width: 390, height: 844 }]) {
   test(`the jobs page on the ${device.name} keeps a copy of the sheet; a job says its row and ดูในชีต opens it`, async ({ page }) => {
     const { posts, reads } = await open(page, device, ['sheets', 'sheetMap', 'sheetJobs']);
-    const line = page.getByTestId('sheet-jobs-line');
-    await expect(line).toContainText('ข้อมูลจากชีต งานลูกค้า 2569');
-    await expect(line).toContainText('อัปเดต 09:12');
-    await expect(line.getByRole('link', { name: 'เปิดชีต' })).toHaveAttribute('href', `${FILE.url}#gid=812`);
+    // Its logo among the page's buttons (owner, 2026-12-23: "กดโลโก้มันก็ได้"), no line over the list.
+    const logo = page.getByTestId('sheet-jobs-open');
+    await expect(logo).toHaveAccessibleName('เปิดชีต · ข้อมูลจากชีต งานลูกค้า 2569 · อัปเดต 09:12');
+    await expect(logo).toHaveAttribute('href', `${FILE.url}#gid=812`);
+    await expect(page.locator('.lab-sheetline')).toHaveCount(0);
+    const spot = (await logo.boundingBox())!;
+    expect(Math.min(spot.width, spot.height)).toBeGreaterThanOrEqual(device.name === 'computer' ? 36 : 44);
+    if (device.name === 'computer') { await logo.hover(); await expect(logo.getByText('งานลูกค้า 2569')).toBeVisible(); await page.screenshot({ path: `test-results/labs-sheet-jobs-hover.png` }); await page.mouse.move(0, 0); }
     // Three rows, the total row left out, the chat's job linked: three jobs, not four.
     const titles = device.name === 'computer' ? page.locator('[data-testid="table-row"] .wb-name') : page.locator('.ksm-jobtitle');
     if (device.name === 'computer') await showClosed(page);
@@ -323,7 +327,7 @@ test('a sheet made with example rows: they never become jobs, and the app takes 
 test('without the feature the jobs page is as before and the sheet is never read', async ({ page }) => {
   const { reads } = await open(page, { width: 1440, height: 900 }, ['sheets', 'sheetMap']);
   await expect(page.getByTestId('table-row')).toHaveCount(1);
-  await expect(page.getByTestId('sheet-jobs-line')).toHaveCount(0);
+  await expect(page.getByTestId('sheet-jobs-open')).toHaveCount(0);
   await page.getByRole('button', { name: /^ตัวเลือกของงาน/ }).first().click();
   await page.getByRole('menuitem', { name: 'ดูและแก้ไขรายละเอียด' }).click();
   await expect(page.getByRole('heading', { name: 'แก้ไขงาน' })).toBeVisible();

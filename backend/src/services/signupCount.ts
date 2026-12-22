@@ -1,13 +1,14 @@
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { LINE_ONLY_DOMAIN } from '../../../shared/lineAccount.js';
 
-// "มีผู้สมัครแล้ว {จำนวน} คน" on the landing (owner, 2026-10-29): the real number of accounts that signed up, each
-// counted once. Not counted: accounts that never confirmed their email (they cannot sign in), guest sessions, the team
-// (admin accounts, and the account that keeps reports from the public page), accounts on their way to deletion, and
-// test accounts. Deleted accounts are gone from the system already. The system has no "test account" mark, so a test
-// account is one on a reserved test domain (.test, .example, .invalid, .localhost, example.com/.net/.org), or one the
-// owner lists in SIGNUP_COUNT_EXCLUDE (a Worker secret: account ids or emails, comma-separated; never in the repository).
-// Only the total ever leaves the server.
+// "มีผู้สมัครแล้ว {จำนวน} คน" on the landing: every account that is open, the same number as the admin page's บัญชีที่สมัครทั้งหมด (owner,
+// 2026-12-23: "ด้านหน้ามันขึ้นแค่ 93 คน ทั้งที่ตอนนี้มีคนสมัครมาที่ 102 คน"; until then the team, unconfirmed addresses and a few others were left
+// out of it, so the two never agreed). A closed account leaves both. Only the total ever leaves the server.
+//
+// countsAsSignup is the stricter rule kept for the admin's own lists and funnel (new today, campaign links): confirmed, not a guest,
+// not the team, not a test account. The system has no "test account" mark, so a test account is one on a reserved test domain
+// (.test, .example, .invalid, .localhost, example.com/.net/.org), or one the owner lists in SIGNUP_COUNT_EXCLUDE (a Worker secret:
+// account ids or emails, comma-separated; never in the repository).
 
 export type AuthUserLike = { id: string; email?: string | null; is_anonymous?: boolean | null; email_confirmed_at?: string | null; confirmed_at?: string | null };
 
@@ -36,30 +37,12 @@ export function listedExclusions(env: Record<string, string | undefined> = proce
   return intake ? [...listed, intake] : listed;
 }
 
-const PAGE = 1000;
-
-/** Counts the signups now (reads the accounts with the server's own key; nothing of them is returned). */
-export async function countSignups(db = getSupabaseAdmin()): Promise<number> {
-  const [admins, leaving] = await Promise.all([
-    db.from('cashflow_user_roles').select('user_id').eq('role', 'admin'),
-    db.from('cashflow_account_pauses').select('user_id').eq('closure_kind', 'deletion').eq('state', 'paused'),
-  ]);
-  if (admins.error) throw admins.error;
-  if (leaving.error) throw leaving.error;
-  const excluded = new Set<string>([
-    ...listedExclusions(),
-    ...(admins.data || []).map(row => String((row as { user_id: string }).user_id).toLowerCase()),
-    ...(leaving.data || []).map(row => String((row as { user_id: string }).user_id).toLowerCase()),
-  ]);
-  let total = 0;
-  for (let page = 1; page <= 200; page++) {
-    const { data, error } = await db.auth.admin.listUsers({ page, perPage: PAGE });
-    if (error) throw error;
-    const users = (data?.users || []) as AuthUserLike[];
-    for (const user of users) if (countsAsSignup({ ...user, id: String(user.id).toLowerCase() }, excluded)) total++;
-    if (users.length < PAGE) return total;
-  }
-  throw new Error('Too many accounts to count in one go');
+/** How many accounts are open now (a count only: no row of them is read). */
+export async function countSignups(db: Pick<ReturnType<typeof getSupabaseAdmin>, 'from'> = getSupabaseAdmin()): Promise<number> {
+  const { count, error } = await db.from('cashflow_profiles').select('user_id', { count: 'exact', head: true });
+  if (error) throw error;
+  if (typeof count !== 'number') throw new Error('The accounts could not be counted');
+  return count;
 }
 
 /** The total kept for a minute, so visitors never each reach the database; one count at a time. */

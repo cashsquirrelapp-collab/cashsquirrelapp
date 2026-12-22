@@ -240,3 +240,68 @@ test('a new job takes what is typed in the person\'s columns',async({page})=>{
  await page.locator('form[role="dialog"]').getByRole('button',{name:/^(บันทึก|เพิ่ม)/}).last().click();
  await expect.poll(()=>saved.filter(c=>c.table==='cashflow_jobs'&&c.data?.name==='งานทดสอบคอลัมน์').at(-1)?.data?.fields).toEqual({'cf-comm01':150});
 });
+
+// Owner, 2026-12-23: "เพิ่มคอลัมน์สูตรตามงาน ... ของตัวเองยังใช้ไม่ได้จริง".
+test('a formula of the person\'s own is chosen, worked out for every job, and follows what is typed',async({page})=>{
+ const saved=await open(page,1440,900,'/jobs');
+ const add=page.getByRole('button',{name:'เพิ่มคอลัมน์'}).filter({visible:true}).first();
+ await add.click();
+ const form=page.getByTestId('new-column');
+ await form.getByLabel('ชื่อคอลัมน์').fill('คอมมิชชัน');
+ await form.getByRole('radio',{name:/สูตรคำนวณ/}).click();
+ // it opens on จำนวนเงิน × 10%, already worked out on one of their jobs
+ await expect(form.getByTestId('formula-sample')).toContainText('฿5,000 × 10% = ฿500');
+ await shot(page,'formula-new');await clear(page);
+ await form.getByRole('button',{name:'เพิ่มคอลัมน์'}).click();
+ await expect.poll(()=>lastSettings(saved)?.jobColumns?.[0]?.formula).toEqual([{op:'+',of:'value'},{op:'%',of:10}]);
+ const cell=(id:string,label:string)=>row(page,id).getByRole('status',{name:new RegExp(`^${label} ของ`)});
+ await expect(cell('j1','คอมมิชชัน')).toHaveText('฿500');
+ await expect(cell('j2','คอมมิชชัน')).toHaveText('฿12,000');
+ // profit, with the cost column made on the way
+ await add.click();
+ await form.getByLabel('ชื่อคอลัมน์').fill('กำไร');
+ await form.getByRole('radio',{name:/สูตรคำนวณ/}).click();
+ await form.getByLabel('ขั้นที่ 2 ทำอะไร').selectOption('-');
+ await form.getByLabel('ขั้นที่ 2 ใช้ตัวเลขจากไหน').selectOption('fresh');
+ await expect(form.getByRole('button',{name:'เพิ่มคอลัมน์'})).toBeDisabled();
+ await form.getByLabel('ชื่อช่องกรอกใหม่').fill('ต้นทุน');
+ await shot(page,'formula-profit');await clear(page);
+ await form.getByRole('button',{name:'เพิ่มคอลัมน์'}).click();
+ await expect.poll(()=>lastSettings(saved)?.jobColumns?.map((c:any)=>[c.label,c.kind])).toEqual([['คอมมิชชัน','formula'],['ต้นทุน','money'],['กำไร','formula']]);
+ const cost=page.getByLabel('ต้นทุน ของ คลิปรีวิวครีมกันแดด');await cost.click();await cost.fill('1200');await cost.press('Enter');
+ await expect(cell('j1','กำไร')).toHaveText('฿3,800');
+ await expect(cell('j2','กำไร')).toHaveText('฿120,000');
+ // a note: the job's own money is as it was, and nothing is kept on the job for a formula
+ await expect.poll(()=>Object.values(lastJob(saved,'j1')?.fields??{})).toEqual([1200]);
+ const kept=lastJob(saved,'j1');expect(kept.value).toBe(5000);expect(kept.received).toBe(0);
+ await shot(page,'formula-table');await clear(page);
+ // changed from its heading, kept as it is chosen
+ await page.getByRole('button',{name:'แก้ไขคอลัมน์ คอมมิชชัน'}).click();
+ const edit=page.getByRole('dialog',{name:'แก้ไขคอลัมน์ คอมมิชชัน'});
+ await edit.getByLabel('ตัวเลขของขั้นที่ 2').fill('15');
+ await expect(cell('j1','คอมมิชชัน')).toHaveText('฿750');
+ await shot(page,'formula-edit');
+ await page.keyboard.press('Escape');
+ // taking out the column it counts with says so
+ await page.getByRole('button',{name:'แก้ไขคอลัมน์ ต้นทุน'}).click();
+ await page.getByRole('button',{name:'ลบคอลัมน์'}).click();
+ await expect(page.locator('.wb-sure')).toContainText('สูตร กำไร ใช้คอลัมน์นี้อยู่');
+ await page.locator('.wb-sure').getByRole('button',{name:'ลบคอลัมน์'}).click();
+ await expect(cell('j1','กำไร')).toHaveText('ตั้งสูตรใหม่');
+ await page.locator('.app-toast').getByRole('button',{name:'เลิกทำ'}).click();
+ await expect(cell('j1','กำไร')).toHaveText('฿3,800');
+});
+test('on a phone a formula is made on the job\'s own form',async({page})=>{
+ const saved=await open(page,390,844,'/jobs');
+ await page.locator('.ksm-jobtitle').filter({hasText:'คลิปรีวิวครีมกันแดด'}).first().click();
+ await page.getByRole('button',{name:'เพิ่มคอลัมน์'}).filter({visible:true}).first().click();
+ const form=page.getByTestId('new-column');
+ await form.getByLabel('ชื่อคอลัมน์').fill('คอมมิชชัน');
+ await form.getByRole('radio',{name:/สูตรคำนวณ/}).click();
+ await expect(form.getByTestId('formula-sample')).toContainText('= ฿500');
+ await page.waitForTimeout(400);await shot(page,'formula-phone');await noSideScroll(page);
+ await form.getByRole('button',{name:'เพิ่มคอลัมน์'}).click();
+ await expect.poll(()=>lastSettings(saved)?.jobColumns?.[0]?.kind).toBe('formula');
+ await expect(page.getByRole('status',{name:/^คอมมิชชัน/}).filter({visible:true}).first()).toHaveText('฿500');
+ await page.waitForTimeout(300);await shot(page,'formula-phone-job');
+});

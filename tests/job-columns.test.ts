@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Job } from '../shared/types.ts';
-import { COLUMNS_MAX, FIELDS_MAX, columnSum, columnUse, editColumn, fieldOf, fieldOrder, jobColumnsOf, shiftColumn, tidyColumns, withColumn, withField, type JobColumn } from '../shared/jobColumns.ts';
+import { COLUMNS_MAX, FIELDS_MAX, columnSum, columnUse, editColumn, fieldOf, fieldOrder, jobColumnsOf, shiftColumn, tidyColumns, withColumn, withField, withFormula, formulaValue, formulasOf, tidyFormula, FORMULA_STEPS_MAX, type FormulaStep, type JobColumn } from '../shared/jobColumns.ts';
 import { validateChanges } from '../shared/validation.ts';
 import { jobsCsvText } from '../frontend/src/utils.ts';
 
@@ -62,7 +62,54 @@ test('saved data: a job and the settings take them, and refuse what no column ma
   assert.equal(held({ [TEXT.id]: 'ก'.repeat(501) }), false);
   assert.equal(settings([MONEY, PICK]), true);
   assert.equal(settings([MONEY, { ...TEXT, id: MONEY.id }]), false);
-  assert.equal(settings([{ ...MONEY, kind: 'formula' }]), false);
+  assert.equal(settings([{ ...MONEY, kind: 'sum' }]), false);
+  assert.equal(settings([MONEY, { id: 'cf-gain', label: 'กำไร', kind: 'formula', formula: [{ op: '+', of: 'value' }, { op: '-', of: MONEY.id }, { op: '%', of: 10 }], as: 'number' }]), true);
+  for (const formula of [[], [{ op: '^', of: 'value' }], [{ op: '+', of: 'client' }], [{ op: '+', of: Infinity }], [{ op: '+', of: 'value', then: 1 }]]) assert.equal(settings([{ id: 'cf-gain', label: 'กำไร', kind: 'formula', formula }]), false, JSON.stringify(formula));
+});
+// Owner, 2026-12-23: "เพิ่มคอลัมน์สูตรตามงาน ... ของตัวเองยังใช้ไม่ได้จริง".
+test('a formula is worked out for every job, step after step, and follows its figures', () => {
+  const ten: FormulaStep[] = [{ op: '+', of: 'value' }, { op: '%', of: 10 }], gain: FormulaStep[] = [{ op: '+', of: 'value' }, { op: '-', of: MONEY.id }];
+  const list = withFormula([MONEY], 'คอมมิชชัน', ten)!, made = list[1];
+  assert.deepEqual([made.kind, made.formula, made.as], ['formula', ten, undefined]);
+  assert.equal(fieldOf(job('a'), made), 500);
+  assert.equal(fieldOf({ ...job('a'), value: 1234.56 }, made), 123.46);
+  assert.equal(fieldOf(job('a', { [made.id]: 9 }), made), 500, 'nothing typed under it counts');
+  // price − cost; an empty cost is nothing taken away, as in a sheet
+  assert.equal(formulaValue(job('a', { [MONEY.id]: 1200.5 }), gain), 3799.5);
+  assert.equal(formulaValue(job('a'), gain), 5000);
+  // (price − cost) ÷ price × 100, in the order it reads
+  assert.equal(formulaValue(job('a', { [MONEY.id]: 1000 }), [...gain, { op: '/', of: 'value' }, { op: '*', of: 100 }]), 80);
+  // no answer rather than a made-up one
+  assert.equal(formulaValue({ ...job('a'), value: 0 }, [{ op: '+', of: 100 }, { op: '/', of: 'value' }]), null);
+  assert.equal(formulaValue(job('a'), [{ op: '+', of: MONEY.id }, { op: '*', of: 3 }]), null);
+  assert.equal(formulaValue({ ...job('a'), whtRate: 3 }, [{ op: '+', of: 'net' }]), 4850);
+  assert.equal(formulaValue({ ...job('a'), parts: [{ id: 'p-1', name: '1' }, { id: 'p-2', name: '2' }] }, [{ op: '+', of: 'parts' }, { op: '*', of: 300 }]), 600);
+  const jobs = [job('a'), { ...job('b'), value: 700 }];
+  assert.equal(columnSum(jobs, made), 570);
+  assert.equal(columnUse(jobs, made), 0);
+  assert.deepEqual(jobs.map(item => fieldOrder(item, made)), [500, 70]);
+  assert.match(jobsCsvText(jobs, list).split('\n')[1], /500"?$/);
+});
+test('a formula only counts with figures and number columns that are there; taking one out empties it until it is set again', () => {
+  const list = withFormula([MONEY, TEXT], 'กำไร', [{ op: '+', of: 'value' }, { op: '-', of: MONEY.id }], 'number')!, made = list[2];
+  assert.equal(made.as, 'number');
+  assert.equal(tidyFormula([{ op: '+', of: TEXT.id }], list), null, 'words cannot be counted');
+  assert.equal(tidyFormula([{ op: '+', of: made.id }], list), null, 'no formula of a formula, so none can go round');
+  assert.equal(tidyFormula(Array.from({ length: FORMULA_STEPS_MAX + 1 }, () => ({ op: '+', of: 1 })), list), null);
+  assert.deepEqual(formulasOf(list, MONEY.id).map(item => item.label), ['กำไร']);
+  const without = tidyColumns(list.filter(item => item.id !== MONEY.id));
+  assert.equal(without[1].formula, undefined);
+  assert.equal(fieldOf(job('a', { [MONEY.id]: 200 }), without[1]), null, 'what the jobs still keep of it is not counted');
+  assert.deepEqual(tidyColumns(list)[2].formula, made.formula, 'เลิกทำ puts the whole list back');
+  assert.deepEqual(editColumn(list, made.id, { formula: [{ op: '-', of: 'received' }], as: 'money' })[2], { ...made, formula: [{ op: '+', of: 'received' }], as: undefined });
+  assert.equal(editColumn(list, made.id, { formula: [{ op: '+', of: 'cf-gone' }] })[2].formula, made.formula);
+});
+test('a formula can make the column it needs, once', () => {
+  const list = withFormula([], 'กำไร', [{ op: '+', of: 'value' }, { op: '-', fresh: 'ต้นทุน' }])!;
+  assert.deepEqual(list.map(item => [item.label, item.kind]), [['ต้นทุน', 'money'], ['กำไร', 'formula']]);
+  assert.equal(list[1].formula![1].of, list[0].id);
+  assert.equal(withFormula([MONEY], 'กำไร', [{ op: '+', of: 'value' }, { op: '-', fresh: MONEY.label }]), null);
+  assert.equal(withFormula([], 'กำไร', [{ op: '+', of: 'value' }, { op: '-', fresh: 'กำไร' }]), null);
 });
 test('the CSV carries them after its own columns, safe to open in a sheet', () => {
   const lines = jobsCsvText([job('a', { [MONEY.id]: 3600, [TEXT.id]: '=1+1', [PICK.id]: 'st-live', [TICK.id]: true }), job('b')], [MONEY, TEXT, PICK, TICK]).split('\n');

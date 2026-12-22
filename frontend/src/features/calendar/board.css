@@ -360,6 +360,8 @@ tr:hover > td > .wb-client > .wb-line.is-cell::placeholder { opacity: 1; }
 .dark .work-find .wb-btn.is-on { border-color: rgba(255, 154, 107, 0.45); background: rgba(255, 154, 107, 0.14); color: #FF9A6B; }
 .work-find .wb-btn > b { min-width: 18px; border-radius: 999px; background: #E65F2B; font-size: 11.5px; font-weight: 600; line-height: 18px; color: #fff; text-align: center; }
 .work-bar > .work-find { margin-left: 0; }
+/* One height and one corner across the bar, what is looked for and what is done (owner, 2026-12-23). */
+.work-bar .work-find :is(.wb-btn, .wb-search input) { height: 40px; min-height: 40px; border-radius: 12px; }
 .page-content.is-crowned > .work-bar { margin-top: 18px; }
 .work-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
 .work-tabs { margin: 0 0 10px; }
@@ -520,7 +522,45 @@ tr:hover .wb-own-none, :is(.wb-field, .wb-datefield):focus-within .wb-own-none, 
 .wb-colform > div > button[aria-checked="true"] { border-color: #F3B08C; background: #FFF1E8; color: #C24A16; font-weight: 600; }
 .dark .wb-colform > div > button[aria-checked="true"] { border-color: rgba(251, 146, 60, 0.4); background: rgba(249, 115, 22, 0.1); color: #FDBA74; }
 .wb-colform > div svg { flex: none; width: 16px; height: 16px; }
+.wb-colform > div > button.is-wide { grid-column: 1 / -1; }
+.wb-colform > div small { margin-left: auto; font-size: 12px; font-weight: 400; color: var(--wb-muted); }
+.wb-colform > div > button[aria-checked="true"] small { color: inherit; }
 .wb-colform > .wb-menu-hint { padding: 0; }
+/* A formula: one step a line, and one of the person's jobs worked out under it. */
+.wb-pop:has(.wb-formula) { width: 360px !important; }
+.wb-colform-kind { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 6px 0 10px; border: 1px solid #F3B08C; border-radius: 9px; background: #FFF1E8; font-size: 13px; line-height: 1.5; color: #C24A16; }
+.dark .wb-colform-kind { border-color: rgba(251, 146, 60, 0.4); background: rgba(249, 115, 22, 0.1); color: #FDBA74; }
+.wb-colform-kind > svg { flex: none; width: 16px; height: 16px; }
+.wb-colform-kind > b { font-weight: 600; }
+.wb-colform-kind > button { min-height: 28px; margin-left: auto; padding: 0 8px; border-radius: 7px; font-size: 12.5px; color: inherit; cursor: pointer; }
+.wb-colform-kind > button:hover { background: rgba(194, 74, 22, 0.1); }
+.is-touch .wb-colform-kind { min-height: 46px; font-size: 14px; }
+.is-touch .wb-colform-kind > button { min-height: 44px; font-size: 14px; }
+.wb-formula { display: grid; gap: 8px; padding: 10px; border-radius: 12px; background: var(--wb-soft); }
+.wb-edit > .wb-formula { margin: 0 12px 10px; }
+.wb-formula ol { display: grid; gap: 6px; }
+.wb-formula li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.wb-formula :is(select, input) { height: 36px; min-width: 0; padding: 0 10px; border: 1px solid var(--wb-line); border-radius: 9px; background: var(--wb-card); font-size: 13px; line-height: 1.5; color: var(--wb-text); outline: none; }
+.wb-formula :is(select, input):focus { border-color: #E65F2B; }
+.wb-formula li > select { flex: 1 1 0; cursor: pointer; }
+.wb-formula li > select.is-op { flex: 0 0 98px; }
+.wb-formula .is-number { position: relative; flex: 0 0 82px; }
+.wb-formula .is-number input { width: 100%; text-align: right; font-variant-numeric: tabular-nums; }
+.wb-formula .is-number i { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); font-size: 13px; font-style: normal; color: var(--wb-muted); pointer-events: none; }
+.wb-formula .is-number:has(i) input { padding-right: 26px; }
+.wb-formula .is-fresh { flex: 1 0 100%; }
+.wb-formula-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wb-formula-foot > div { display: flex; gap: 2px; }
+.wb-formula-foot > div > button { min-height: 32px; padding: 0 12px; border-radius: 999px; font-size: 12.5px; line-height: 1.5; color: var(--wb-muted); cursor: pointer; }
+.wb-formula-foot > div > button[aria-checked="true"] { background: var(--wb-card); color: var(--wb-text); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+.wb-formula-sample { display: grid; gap: 1px; padding-top: 8px; border-top: 1px solid var(--wb-line); font-size: 12.5px; line-height: 1.55; color: var(--wb-muted); }
+.wb-formula-sample > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-formula-sample > b { font-size: 14px; font-weight: 600; color: var(--wb-text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.is-touch .wb-formula :is(select, input) { height: 44px; font-size: 16px; }
+.is-touch .wb-formula-foot > div > button { min-height: 44px; font-size: 14px; }
+.wb-own-result { display: inline-block; font-variant-numeric: tabular-nums; color: var(--wb-text); }
+.wb-own-result.is-cell { display: block; padding: 0 12px; text-align: right; }
+.wb-own-result.is-none { color: var(--wb-muted); }
 .wb-colform > .wb-btn { justify-content: center; width: 100%; min-height: 38px; }
 .is-touch .wb-colform { padding: 0; }
 .is-touch .wb-colform > input { height: 46px; font-size: 16px; }

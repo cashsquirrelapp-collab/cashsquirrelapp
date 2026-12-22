@@ -265,7 +265,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
   const ownSection = columns && (columns.columns.length > 0 || columns.onChange) ? (
     <div className="job-ownfields" data-testid="job-own-fields">
       {columns.columns.length > 0 && <p>{tr("คอลัมน์ของคุณ")}</p>}
-      <ColumnRows tools={columns} phone={mobile} job={{ ...(job ?? {} as Job), id: job?.id ?? 'new', name: name || tr("งานใหม่"), fields: ownFields }}
+      <ColumnRows tools={columns} phone={mobile} job={{ ...(job ?? {} as Job), id: job?.id ?? 'new', name: name || tr("งานใหม่"), value: Math.max(0, parseFloat(value) || 0), fields: ownFields }}
         apply={patch => { touched.current = true; const next = patch.fields ?? {}; setOwnTyped(now => ({ ...now, ...Object.fromEntries(columns.columns.filter(column => next[column.id] !== ownFields[column.id]).map(column => [column.id, next[column.id] ?? null])) })); }} />
     </div>
   ) : null;

@@ -233,12 +233,45 @@ export function useSheetEngine(input: {
   }, [readyKey, sync]);
 }
 
+/** The sheet a page's list is kept from: its file, its tab and when it was last read, or null when there is none. */
+function useSheetOf(kind: 'jobs' | 'expenses') {
+  const account = getCurrentAccount() ?? null;
+  const on = Boolean(account) && labOn(useLabs(account), 'sheetJobs');
+  const status = useGoogleStatus(account, on);
+  const engine = useView();
+  const file = status?.connected ? status.file ?? null : null;
+  const map = file && status?.map?.fileId === file.id ? status.map : null;
+  const tab = kind === 'jobs' ? jobTabOf(map) : expenseTabOf(map);
+  return on && account && file && map && tab ? { account, file, map, tab, engine, fresh: engine.fileId === file.id } : null;
+}
+
 /**
- * The line over a list kept from the sheet: when it was last read, and what waits for the person (rows gone all at once,
- * the template's example rows, records not in the sheet yet). The reading itself is the app's (useSheetEngine).
+ * The connected sheet as its own logo among the page's buttons (owner, 2026-12-23, of the white line over the list: "รู้สึกว่ามันโดด ...
+ * ถ้าใครอยากจะดูข้อมูลใน Google Sheet ก็กดโลโก้มันก็ได้"): one press opens the sheet at this page's tab. Its name and when it was last
+ * read come on hover or focus; a red dot says it could not be read (SheetSourceLine says so in words).
  */
-function SheetSourceLine({ testId, kind, tabOf, onRemoveHeld, unsynced, confirm, mobile }: {
-  testId: string; kind: 'jobs' | 'expenses'; tabOf: (map: SheetMap | null | undefined) => SheetMap['tabs'][number] | null;
+export function SheetOpenButton({ kind, mobile = false }: { kind: 'jobs' | 'expenses'; mobile?: boolean }) {
+  const sheet = useSheetOf(kind);
+  if (!sheet) return null;
+  const { file, tab, engine, fresh } = sheet;
+  const when = engine.problem ? tr("อ่านชีตไม่ได้") : fresh && engine.readAt ? tr("อัปเดต {0}", timeOf(engine.readAt)) : engine.reading ? tr("กำลังอ่านชีต…") : '';
+  const name = tr("ข้อมูลจากชีต {0}", file.name);
+  return (
+    <a className={`lab lab-sheetopen${mobile ? ' is-phone' : ''}${engine.problem ? ' is-off' : ''}`} href={sheetRowUrl(file.id, tab.gid)} target="_blank" rel="noopener noreferrer"
+      aria-label={[tr("เปิดชีต"), name, when].filter(Boolean).join(' · ')} data-testid={`sheet-${kind}-open`}>
+      <img src="/brand/partners/google-sheets.png" alt="" width={20} height={20} />
+      {engine.problem && <i aria-hidden="true" />}
+      {!mobile && <span aria-hidden="true"><b>{file.name}</b>{when && <small>{when}</small>}</span>}
+    </a>
+  );
+}
+
+/**
+ * What waits for the person over a list kept from the sheet (rows gone all at once, the template's example rows, records not in
+ * the sheet yet, a sheet that cannot be read); nothing at all otherwise. The reading itself is the app's (useSheetEngine).
+ */
+function SheetSourceLine({ testId, kind, onRemoveHeld, unsynced, confirm, mobile }: {
+  testId: string; kind: 'jobs' | 'expenses';
   onRemoveHeld: (ids: string[], fileId: string) => void;
   /** Records in the app that are not in the sheet yet, and sending them there (owner, 2026-11-18). */
   unsynced?: { count: number; send: () => void };
@@ -246,19 +279,15 @@ function SheetSourceLine({ testId, kind, tabOf, onRemoveHeld, unsynced, confirm,
   confirm?: Confirm;
   mobile: boolean;
 }) {
-  const account = getCurrentAccount() ?? null;
-  const labs = useLabs(account);
-  const on = Boolean(account) && labOn(labs, 'sheetJobs');
-  const status = useGoogleStatus(account, on);
-  const file = status?.connected ? status.file ?? null : null;
-  const map = file && status?.map?.fileId === file.id ? status.map : null;
-  const tab = tabOf(map);
+  const sheet = useSheetOf(kind);
   const engine = useView();
-  const fresh = engine.fileId === file?.id;
+  const { account = null, file = null, fresh = false } = sheet ?? {};
+  const ready = Boolean(sheet);
+  const fileId = file?.id;
   const held = fresh ? engine.held[kind] : [];
   const examples = fresh ? engine.examples : 0;
   // Opening the page later asks for a reading too (at most every 20 seconds); the app's own first reading covers the start.
-  React.useEffect(() => { if (on && file && map && tab && view.readAt) void runSync?.(); }, [on, file, map, tab]);
+  React.useEffect(() => { if (ready && view.readAt) void runSync?.(); }, [ready, fileId]);
 
   // ไม่ต้อง hides the offer on this device until more records are missing from the sheet than when it was hidden.
   const hideKey = account && file ? `krarok.sheetCopy.${account}.${file.id}.${testId}` : '';
@@ -282,18 +311,14 @@ function SheetSourceLine({ testId, kind, tabOf, onRemoveHeld, unsynced, confirm,
     else void go();
   };
 
-  if (!on || !file || !map || !tab) return null;
-  const when = engine.problem ? tr("อ่านชีตไม่ได้ จะลองใหม่เมื่อกลับมาที่หน้านี้") : fresh && engine.readAt ? tr("อัปเดต {0}", timeOf(engine.readAt)) : engine.reading ? tr("กำลังอ่านชีต…") : '';
+  if (!file) return null;
   return (
     <>
-      <div className={`lab lab-sheetline${mobile ? ' is-phone' : ''}`} data-testid={testId}>
-        <img src="/brand/partners/google-sheets.png" alt="" width={20} height={20} />
-        <p>
-          <b>{tr("ข้อมูลจากชีต {0}", file.name)}</b>
-          {when && <span className={engine.problem ? 'is-red' : undefined}>{mobile ? '' : ' · '}{when}</span>}
-        </p>
-        <a className="lab-sheetline-btn" href={sheetRowUrl(file.id, tab.gid)} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} aria-hidden="true" />{tr("เปิดชีต")}</a>
-      </div>
+      {engine.problem && (
+        <div className={`lab lab-sheetline is-held${mobile ? ' is-phone' : ''}`} data-testid={`${testId}-problem`} role="status">
+          <p><span className="is-red">{tr("อ่านชีตไม่ได้ จะลองใหม่เมื่อกลับมาที่หน้านี้")}</span></p>
+        </div>
+      )}
       {/* Many rows went from the sheet at one reading: the records stay until the person says so (sheetSync.ts goneOrHeld). */}
       {held.length > 0 && (
         <div className={`lab lab-sheetline is-held${mobile ? ' is-phone' : ''}`} data-testid={`${testId}-held`} role="status">
@@ -337,7 +362,7 @@ export function SheetJobsLine({ jobs, onSync, onSendUnsynced, busy, confirm, mob
   onSendUnsynced?: (jobs: Job[]) => void; busy?: (id: string) => boolean; confirm?: Confirm; mobile?: boolean;
 }) {
   const notInSheet = jobs.filter(job => !job.sheetLink && !busy?.(job.id));
-  return <SheetSourceLine testId="sheet-jobs-line" kind="jobs" tabOf={jobTabOf} onRemoveHeld={(ids, fileId) => onSync(asked(fileId, ids))} confirm={confirm} mobile={mobile}
+  return <SheetSourceLine testId="sheet-jobs-line" kind="jobs" onRemoveHeld={(ids, fileId) => onSync(asked(fileId, ids))} confirm={confirm} mobile={mobile}
     unsynced={onSendUnsynced && notInSheet.length ? { count: notInSheet.length, send: () => onSendUnsynced(notInSheet) } : undefined} />;
 }
 
@@ -347,7 +372,7 @@ export function SheetExpensesLine({ expenses, onSync, onSendUnsynced, busy, conf
   onSendUnsynced?: (expenses: Expense[]) => void; busy?: (id: string) => boolean; confirm?: Confirm; mobile?: boolean;
 }) {
   const notInSheet = expenses.filter(expense => !expense.sheetLink && !busy?.(expense.id));
-  return <SheetSourceLine testId="sheet-expenses-line" kind="expenses" tabOf={expenseTabOf} onRemoveHeld={(ids, fileId) => onSync(asked(fileId, ids))} confirm={confirm} mobile={mobile}
+  return <SheetSourceLine testId="sheet-expenses-line" kind="expenses" onRemoveHeld={(ids, fileId) => onSync(asked(fileId, ids))} confirm={confirm} mobile={mobile}
     unsynced={onSendUnsynced && notInSheet.length ? { count: notInSheet.length, send: () => onSendUnsynced(notInSheet) } : undefined} />;
 }
 

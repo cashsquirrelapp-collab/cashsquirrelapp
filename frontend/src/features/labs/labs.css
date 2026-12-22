@@ -345,6 +345,20 @@
 .dark .lab-sp-one-cell.is-formula b { color: #4ADE80; }
 
 /* หน้างานจากชีต (sheetJobs): one line over the jobs list, and the row line in a job's details. */
+/* The connected sheet among the page's buttons: its own logo, one press away; its name and last reading come on hover or focus. */
+.lab-sheetopen { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 12px; background: var(--white); box-shadow: inset 0 0 0 1px var(--border); transition: box-shadow 0.15s, transform 0.15s; }
+.lab-sheetopen:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, #188038 45%, var(--border)), 0 4px 12px rgba(0, 0, 0, 0.08); }
+.lab-sheetopen:active { transform: scale(0.96); }
+.lab-sheetopen:focus-visible { outline: 2px solid #E65F2B; outline-offset: 2px; }
+.lab-sheetopen > img { width: 20px; height: 20px; object-fit: contain; }
+.lab-sheetopen > i { position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--lab-red); box-shadow: 0 0 0 2px var(--white); }
+.lab-sheetopen > span { position: absolute; top: calc(100% + 8px); right: 0; z-index: 40; display: grid; width: max-content; max-width: 280px; padding: 8px 12px; border-radius: 12px; background: var(--white); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14), 0 0 0 1px var(--border); font-size: 13px; line-height: 1.55; color: var(--text); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.15s; }
+.lab-sheetopen:is(:hover, :focus-visible) > span { opacity: 1; visibility: visible; }
+.lab-sheetopen > span > b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.lab-sheetopen > span > small { font-size: 12px; color: var(--muted); }
+.lab-sheetopen.is-phone { width: 44px; height: 44px; border-radius: 14px; }
+.dark .lab-sheetopen > span { box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--border); }
+@media (prefers-reduced-motion: reduce) { .lab-sheetopen, .lab-sheetopen > span { transition: none; } .lab-sheetopen:active { transform: none; } }
 .lab-sheetline { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 6px 8px 6px 12px; border-radius: 14px; background: var(--white); box-shadow: inset 0 0 0 1px var(--border); }
 .lab-sheetline img { flex: none; width: 20px; height: 20px; }
 .lab-sheetline p { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; }

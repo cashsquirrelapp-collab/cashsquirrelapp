@@ -1,12 +1,12 @@
 import { getSupabaseAdmin } from '../config/supabase.js';
-import { countsAsSignup, isTestEmail, listedExclusions } from './signupCount.js';
+import { countsAsSignup, countSignups, isTestEmail, listedExclusions } from './signupCount.js';
 import { type SignupFeed, type SignupFeedItem, type SignupVia } from '../../../shared/signupFeed.js';
 import { LINE_ONLY_DOMAIN } from '../../../shared/lineAccount.js';
 import { fillLinePictures, pictureOf } from './linePictures.js';
 import { cleanSignupSource } from '../../../shared/signupSource.js';
 
 // The admin page's live sign-ups (owner, 2026-11-28: "เห็นผู้สมัครเข้ามาแบบ real time เหมือนด้านหน้า landing page"). The
-// total and today's count follow the landing's rule (services/signupCount.ts), so the two numbers agree. The list shows
+// total is the landing's own (services/signupCount.ts), so the two numbers agree; today's count leaves the team and tests out. The list shows
 // the newest accounts, including ones that have not confirmed their email yet (marked as such), and never the team,
 // test addresses or accounts on their way to deletion. Name and Public ID only: no email leaves the server.
 
@@ -92,6 +92,7 @@ export async function signupFeed(db = getSupabaseAdmin(), now = new Date(), with
     if (batch.length < 1000) break;
   }
   const summary = summarizeSignups(users, excluded, now, 8, withEmail);
+  summary.total = await countSignups(db).catch(() => summary.total);
   const ids = summary.latest.map(item => item.userId);
   // The newest LINE sign-ups get their LINE picture (linePictures.ts); asked once a week at most, best effort.
   const links = ids.length ? await db.from('cashflow_line_links').select('user_id,line_user_id').in('user_id', ids) : { data: [], error: null };

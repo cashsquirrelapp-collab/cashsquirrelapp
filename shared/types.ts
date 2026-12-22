@@ -209,7 +209,7 @@ export interface AppSettings {
   /** Sets of งานย่อย their kind of work repeats, put into a job at one press. */
   workTemplates?: { id: string; name: string; pieces: string[] }[];
   /** The columns the person made for their own trade, in order (shared/jobColumns.ts); none until they make one. */
-  jobColumns?: { id: string; label: string; kind: 'text' | 'money' | 'number' | 'date' | 'choice' | 'check'; options?: { id: string; label: string; tone?: number }[] }[];
+  jobColumns?: { id: string; label: string; kind: 'text' | 'money' | 'number' | 'date' | 'choice' | 'check' | 'formula'; options?: { id: string; label: string; tone?: number }[]; formula?: { op: '+' | '-' | '*' | '/' | '%'; of: string | number }[]; as?: 'number' }[];
   /** The person's own names for the board's own groups, ยังไม่มีสถานะ, ส่งงานแล้ว and รับเงินแล้ว. */
   stageNames?: { none?: string; sent?: string; paid?: string };
   /** The board's columns from left to right, its own groups among them (workStages.ts groupOrder); absent, the usual order. */

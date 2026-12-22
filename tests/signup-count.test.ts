@@ -1,13 +1,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { countsAsSignup, isTestEmail, listedExclusions, signupCache } from '../backend/src/services/signupCount.js';
+import { countsAsSignup, countSignups, isTestEmail, listedExclusions, signupCache } from '../backend/src/services/signupCount.js';
 
-// The landing's "มีผู้สมัครแล้ว {จำนวน} คน" (owner, 2026-10-29): real accounts once each, never the team, tests, guests or
-// accounts on their way out; only the total leaves the server, counted at most once a minute.
+// The landing's "มีผู้สมัครแล้ว {จำนวน} คน" (owner, 2026-10-29): only the total leaves the server, counted at most once a minute. The admin's
+// own lists keep the stricter rule: never the team, tests, guests or unconfirmed addresses.
 
 const confirmed = '2026-10-01T00:00:00Z';
 const person = (id: string, email: string, more: Record<string, unknown> = {}) => ({ id, email, email_confirmed_at: confirmed, ...more });
+
+// Owner, 2026-12-23: the landing said 93 while the admin page said 102; both count the open accounts now, and no row is read.
+test("the landing's total is every open account, the admin page's own number", async () => {
+  const asked: unknown[] = [];
+  const db = (reply: { count: number | null; error: Error | null }) => ({ from: (table: string) => ({ select: (what: string, how: unknown) => { asked.push([table, what, how]); return Promise.resolve(reply); } }) }) as never;
+  assert.equal(await countSignups(db({ count: 102, error: null })), 102);
+  assert.deepEqual(asked, [['cashflow_profiles', 'user_id', { count: 'exact', head: true }]]);
+  await assert.rejects(countSignups(db({ count: null, error: null })));
+  await assert.rejects(countSignups(db({ count: null, error: new Error('db down') })));
+});
 
 test('an account counts once it is confirmed, and not when it is a guest, a test address or excluded', () => {
   const none = new Set<string>();

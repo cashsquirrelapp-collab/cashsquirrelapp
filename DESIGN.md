@@ -401,8 +401,8 @@ Earlier rounds, for the parts that remain:
 - The first screen (owner, 2026-10-30): headline, the launch countdown, then the start button a size up (a white light
   crosses it now and then) with the real signup total beside it (under it on phones). The duplicate squirrel card is gone
   (the squirrel stands in the headline). The signup total (`v5/SignupCount.tsx`, `/api/public-stats`): "มีผู้สมัครแล้ว N คน
-  · มาเริ่มจัดการเรื่องเงินไปด้วยกัน", every confirmed account once (not Pro), without guests, admins, the report inbox,
-  accounts on their way out or test addresses (and any listed in the SIGNUP_COUNT_EXCLUDE secret); only the total leaves
+  · มาเริ่มจัดการเรื่องเงินไปด้วยกัน", every open account, the same number as the admin
+  page's (owner, 2026-12-23: 93 there and 102 here never agreed); only the total leaves
   the server, counted at most once a minute; asked again every 60 s, never called live; digits roll from the old
   number; no number at all when there is none (never 0). On phones the chat is a phone in the page (272px, the hero
   phone's bezel), its own left alignment.
@@ -756,9 +756,16 @@ Earlier rounds, for the parts that remain:
   then สถานะของคุณ, then เพิ่มสถานะ. คิดเงินเพิ่ม stands under the amount, and becomes its sum once there is one. งานย่อย 1/3 unfolds the
   pieces under the row. Jobs the chosen month leaves out are counted at the foot, with ดูทั้งหมด.
 - Own columns (owner, same day: "อยากให้มันครอบคลุมทุกอย่าง"): เพิ่มคอลัมน์ at the end of the heading row in ตาราง and หน้างาน, under the facts on
-  a job's page and in its form (a phone has no table). A name and one of six kinds, each with its icon; none are suggested. The job's name
+  a job's page and in its form (a phone has no table). A name and one of seven kinds, each with its icon; none are suggested. The job's name
   stays in sight while the rest scrolls sideways. Money in them is a note: the form says it is not in มูลค่างาน or income, and the heading
   adds it up. ··· renames, moves and deletes; a deleted column says how many jobs use it and comes back whole with เลิกทำ.
+- สูตรคำนวณ (`FormulaBuilder.tsx`, owner 2026-12-23: "เพิ่มคอลัมน์สูตรตามงาน ... ยังใช้ไม่ได้จริง"), the seventh kind: chosen, never typed as signs. One step a
+  line, worked from top to bottom as on a calculator: a figure of the job, one of the person's number columns, a number, or a new column
+  made on the way (ต้นทุน). It opens on จำนวนเงิน × 10% with one of their own jobs worked out under it. Read-only in the table, nothing kept on the
+  job, never income. Taking out a column a formula counts with says so.
+- The connected Google Sheet is its own logo among the page's buttons (owner, same day, of the white line over the list: "รู้สึกว่ามันโดด"), 40px on a
+  computer and 44px on a phone, in หน้างาน and รายจ่าย: one press opens it; its name and last reading on hover. Only what waits for the person
+  (rows gone, a sheet that cannot be read) is a line. The bar's buttons and search field share one height and corner.
 - Nothing typed in place has a save button (owner, same day: "กูพิมพ์ลงไปไม่ต้องให้กูกดเสียเวลา"): the brief is kept a second after the
   typing rests, and one green line says so.
 - ปฏิทิน shows a job's delivery as a small card: name, client, the status in its colour. Money stays a tinted line.

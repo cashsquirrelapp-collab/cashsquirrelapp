@@ -5,7 +5,7 @@ import { textOverlapIssues } from './textOverlap';
 import { loadLayoutFonts } from './testFonts';
 
 // รายจ่ายจากชีต (owner, 2026-11-14: "ทำดึงรายจ่ายจากชีตต่อเลย"), the same as the jobs page: the expenses page as it is with
-// one line on top, ข้อมูลจากชีต <file> · อัปเดต 09:12 · เปิดชีต (the expense tab); the sheet's expense rows become expenses
+// the sheet's logo among its buttons (the expense tab); the sheet's expense rows become expenses
 // (the one เลขา already saved is linked, not added twice; the total row and a personal row stay out); an expense's details
 // say its tab and row, with ดูในชีต opening that very row. Google and the backend are mocked.
 
@@ -73,10 +73,14 @@ async function open(page: Page, size: { width: number; height: number }, labsOn:
 for (const device of [{ name: 'computer', width: 1440, height: 900 }, { name: 'phone', width: 390, height: 844 }]) {
   test(`the expenses page on the ${device.name} keeps a copy of the sheet's expenses; an expense says its row and ดูในชีต opens it`, async ({ page }) => {
     const { posts, reads } = await open(page, device, ['sheets', 'sheetMap', 'sheetJobs']);
-    const line = page.getByTestId('sheet-expenses-line');
-    await expect(line).toContainText('ข้อมูลจากชีต บัญชีร้าน 2569');
-    await expect(line).toContainText('อัปเดต 09:12');
-    await expect(line.getByRole('link', { name: 'เปิดชีต' })).toHaveAttribute('href', `${FILE.url}#gid=905`);
+    // Its logo among the page's buttons (owner, 2026-12-23: "กดโลโก้มันก็ได้"), no line over the list.
+    const logo = page.getByTestId('sheet-expenses-open');
+    await expect(logo).toHaveAccessibleName('เปิดชีต · ข้อมูลจากชีต บัญชีร้าน 2569 · อัปเดต 09:12');
+    await expect(logo).toHaveAttribute('href', `${FILE.url}#gid=905`);
+    await expect(page.locator('.lab-sheetline')).toHaveCount(0);
+    const spot = (await logo.boundingBox())!;
+    expect(Math.min(spot.width, spot.height)).toBeGreaterThanOrEqual(device.name === 'computer' ? 36 : 44);
+    if (device.name === 'computer') { await logo.hover(); await expect(logo.getByText('บัญชีร้าน 2569')).toBeVisible(); await page.screenshot({ path: `test-results/labs-sheet-expenses-hover.png` }); await page.mouse.move(0, 0); }
     // Four rows, the personal row and the total row left out, the chat's expense linked: three expenses, not four.
     const rows = device.name === 'computer' ? page.locator('table tbody tr[data-expense-id]') : page.locator('.ksm-moneylist [data-expense-id]');
     await expect(rows).toHaveCount(3);
@@ -104,7 +108,7 @@ for (const device of [{ name: 'computer', width: 1440, height: 900 }, { name: 'p
 test('without the feature the expenses page is as before and the sheet is never read', async ({ page }) => {
   const { reads } = await open(page, { width: 1440, height: 900 }, ['sheets', 'sheetMap']);
   await expect(page.locator('table tbody tr[data-expense-id]')).toHaveCount(1);
-  await expect(page.getByTestId('sheet-expenses-line')).toHaveCount(0);
+  await expect(page.getByTestId('sheet-expenses-open')).toHaveCount(0);
   await page.locator('table tbody tr[data-expense-id]').first().click();
   await expect(page.getByText('รายละเอียดรายจ่าย')).toBeVisible();
   await expect(page.getByTestId('sheet-row-line')).toHaveCount(0);

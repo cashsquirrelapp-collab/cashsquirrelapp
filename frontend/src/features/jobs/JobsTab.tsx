@@ -61,7 +61,7 @@ import {
 } from 'lucide-react';
 
 import { tr, T } from '../../i18n/tr';
-import { SheetJobsLine } from '../labs/SheetSource';
+import { SheetJobsLine, SheetOpenButton } from '../labs/SheetSource';
 import type { SheetSyncChanges } from '../labs/sheetSync';
 // Local (not UTC) YYYY-MM-DD -- avoids the date shifting by a day near midnight in UTC+7,
 // same convention already used inline elsewhere in this file's quick-action handlers.
@@ -964,8 +964,7 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
       {mobile ? (
         <>
           {onSwitchView && <WorkViewSwitch phone view="table" onSwitch={onSwitchView} />}
-          {onSheetSync && <SheetJobsLine jobs={jobs} onSync={onSheetSync} onSendUnsynced={onSheetSend} busy={sheetBusy} confirm={triggerConfirm} mobile />}
-          <div className={top.crowned ? 'ksm-findrow' : undefined}>
+          <div className="ksm-findrow">
             <div className="ksm-search">
               <KsIcon name="search" />
               <input type="text" inputMode="search" placeholder={top.crowned ? tr("ค้นหางาน") : tr("ค้นหางาน ลูกค้า หรือบันทึก")} value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} aria-label={tr("ค้นหางาน")} enterKeyHint="search" />
@@ -979,7 +978,9 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
                 <KsIcon name="filter" size={18} />{(activeFilterCount > 0 || sortBy !== 'recent') && <i aria-hidden="true" />}
               </button>
             </>}
+            {onSheetSync && <SheetOpenButton kind="jobs" mobile />}
           </div>
+          {onSheetSync && <SheetJobsLine jobs={jobs} onSync={onSheetSync} onSendUnsynced={onSheetSend} busy={sheetBusy} confirm={triggerConfirm} mobile />}
           <div className="ksm-tabs" role="tablist" aria-label={tr("สถานะงาน")}>
             {tabs.map(tab => (
               <button key={tab.key} type="button" role="tab" aria-selected={subTab === tab.key} onClick={() => setSubTab(tab.key)}>
@@ -1012,6 +1013,7 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
           </button>
         </div>
         <div data-toast-under className="work-acts">
+        {onSheetSync && <SheetOpenButton kind="jobs" />}
         {onOpenImport && (
           <button type="button" onClick={onOpenImport} className={uiSecondaryButton} data-testid="jobs-import-button">
             <FileSpreadsheet className="h-4 w-4" /><span>{tr("นำเข้าจาก Excel")}</span>

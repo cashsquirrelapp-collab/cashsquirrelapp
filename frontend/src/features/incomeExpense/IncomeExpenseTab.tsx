@@ -15,7 +15,7 @@ import NumberInput from '../../components/ui/NumberInput';
 import { DashboardPeriodPicker } from '../dashboard/DashboardPeriodPicker';
 import ExpenseDrawer, { EXPENSE_CATEGORIES, categoryLabel, categoryText } from './ExpenseDrawer';
 import { ownCategories } from '../../../../shared/expenseCategory';
-import { SheetExpensesLine, SheetRowLine } from '../labs/SheetSource';
+import { SheetExpensesLine, SheetOpenButton, SheetRowLine } from '../labs/SheetSource';
 import type { SheetExpenseChanges } from '../labs/sheetSync';
 import { LEGACY_FIXED_NAME, buildExpenseMonth, sortExpenseRows, type ExpenseRow, type ExpenseSort } from './expenseMonth';
 import { IncomeExportDialog } from '../report/IncomeExport';
@@ -369,10 +369,13 @@ export default function IncomeExpenseTab(props: IncomeExpenseTabProps) {
         <DashboardPeriodPicker monthKey={monthKey} onChange={setMonthKey} compact />
         <button type="button" className="ksm-primary is-compact" onClick={() => openAdd()}><KsIcon name="plus" size={19} />{tr("เพิ่มรายจ่าย")}</button>
         {props.onSheetSync && <SheetExpensesLine expenses={expenses} onSync={props.onSheetSync} onSendUnsynced={props.onSheetSend} busy={props.sheetBusy} confirm={triggerConfirm} mobile />}
+        <div className="ksm-row-between">
         <div className="ksm-chips" role="tablist" aria-label={tr("ประเภทรายจ่าย")}>
           {([['all', tr("ทั้งหมด")], ['recurring', tr("ประจำ")], ['general', tr("ทั่วไป")]] as const).map(([key, label]) => (
             <button key={key} type="button" role="tab" aria-selected={typeFilter === key} onClick={() => setTypeFilter(key)}>{label}</button>
           ))}
+        </div>
+        {props.onSheetSync && <SheetOpenButton kind="expenses" mobile />}
         </div>
         {rows.length > 0 ? (
           <div className="ksm-list ksm-moneylist">
@@ -465,6 +468,7 @@ export default function IncomeExpenseTab(props: IncomeExpenseTabProps) {
       {/* Header */}
       <PageHeader page="incomeExpense">
         <div className="flex shrink-0 items-center gap-2">
+          {props.onSheetSync && <SheetOpenButton kind="expenses" />}
           <div className="relative" data-expense-menu>
             <button type="button" onClick={() => setExportOpen(v => !v)} aria-haspopup="menu" aria-expanded={exportOpen} aria-label={tr("ส่งออก")}
               className={uiSecondaryButton}>

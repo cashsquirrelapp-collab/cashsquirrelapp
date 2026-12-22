@@ -151,6 +151,7 @@ export const labs: Record<string, string> = {
   'ย้อนกลับไม่ได้แล้ว เกิน 30 นาทีหรือไฟล์เปลี่ยนไป': 'Cannot undo any more: over 30 minutes, or the file changed.',
   'ลงชีต {0} › {1} แถว {2} แล้ว': 'Written into {0} › {1}, row {2}',
   'เปิดชีต': 'Open the sheet',
+  'อ่านชีตไม่ได้': 'The sheet could not be read',
   'เขียนแล้ว': 'Written',
   'ย้อนกลับแล้ว': 'Undone',
   'กำลังเขียน…': 'Writing…',
