@@ -76,7 +76,7 @@ test('phone: the hello waits while a card is under it, and says hello where the 
 test('computer: the day\'s note waits off the jobs table\'s amounts, is not used up meanwhile, and comes out when the corner frees', async ({ page }) => {
   const jobs = Array.from({ length: 12 }, (_, i) => job(`งานลูกค้า ${i + 1}`, { value: 1000 + i, pending: 1000 + i, payDate: `2026-10-${String(8 + i).padStart(2, '0')}` }));
   await open(page, 1280, 820, '/jobs', jobs);
-  await expect(page.locator('table tbody tr td:first-child > p:first-child')).toHaveCount(12);
+  await expect(page.getByTestId('table-row')).toHaveCount(12);
   const note = page.locator('.asx-brief-tip');
   await expect(note).toHaveCount(1, { timeout: 6000 });
   await expect(note).toContainText('เลยกำหนดรับเงิน 12 รายการ');

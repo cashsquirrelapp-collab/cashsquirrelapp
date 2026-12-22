@@ -377,6 +377,17 @@ tr:hover > td > .wb-client > .wb-line.is-cell::placeholder { opacity: 1; }
   .wb-jobs .wb-tablebox .wb-namewords { max-width: 172px; }
   .wb-jobs .wb-underprice > small { white-space: normal; text-align: right; }
 }
+/* An iPad mini held upright has 8px to spare for the five columns, less in some browsers: the name's own margins give 14 more, and
+   the words of the empty row reach over the empty cells beside them, so they never set how wide the name is. */
+@media (max-width: 800px) {
+  .wb-jobs .wb-tablebox td.wb-namecell, .wb-jobs .wb-tablebox th:first-child > button { padding-inline: 8px; }
+  .wb-jobs .wb-tablebox .is-add td.wb-namecell { padding: 0; }
+  .wb-jobs .wb-tablebox .is-add button { padding-left: 8px; }
+  .wb-namerow { gap: 6px; }
+  .wb-namerow > .job-thumb { width: 28px; height: 28px; }
+  .wb-jobs .wb-tablebox .is-add td:first-child { max-width: 0; }
+  .wb-jobs .wb-tablebox .is-add button { position: relative; z-index: 1; width: max-content; }
+}
 .wb-narrow { display: inline; }
 .wb-wide { display: none; }
 @media (min-width: 1280px) { .wb-narrow { display: none; } .wb-wide { display: inline; } .wb-narrow:only-of-type { display: inline; } }

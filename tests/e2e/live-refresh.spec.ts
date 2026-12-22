@@ -126,7 +126,8 @@ for (const [device, size] of [['phone', { width: 390, height: 844 }], ['computer
       await row.getByRole('button', { name: /เมนู|ตัวเลือก|เพิ่มเติม/ }).first().click();
       await page.getByRole('menuitem', { name: 'ดูและแก้ไขรายละเอียด' }).click();
     }
-    const amount = page.locator('#job-form-value-input').filter({ visible: true });
+    // A phone types the amount on the job's own page (one page since 2026-12-23), a computer here in the form.
+    const amount = device === 'phone' ? page.getByRole('dialog').getByLabel('มูลค่างาน', { exact: true }) : page.locator('#job-form-value-input').filter({ visible: true });
     await expect(amount).toHaveValue(/5,?000/);
     await amount.fill('7500');
     // Another device changed job B meanwhile: the refresh lands with a new job list and a new statuses list.
@@ -137,5 +138,10 @@ for (const [device, size] of [['phone', { width: 390, height: 844 }], ['computer
     await expect.poll(() => mock.reads()).toBeGreaterThan(before);
     await page.waitForTimeout(800);
     await expect(amount, 'the amount being typed stays').toHaveValue(/7,?500/);
+    if (device === 'phone') {
+      // Left, it is kept by itself: what goes to the server is what was typed.
+      await amount.blur();
+      await expect.poll(() => mock.posts.filter(change => change.id === 'job-a').at(-1)?.data?.value).toBe(7500);
+    }
   });
 }

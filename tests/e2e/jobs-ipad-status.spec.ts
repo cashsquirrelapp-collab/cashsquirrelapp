@@ -58,6 +58,9 @@ for (const size of ipads) {
     const right = await box.evaluate(el => el.getBoundingClientRect().left + el.clientWidth);
     const money = (await header(page, 'การรับเงิน').boundingBox())!;
     expect(money.x + money.width).toBeLessThanOrEqual(right + 1);
+    // With room to spare: letters come out a pixel or two wider in another browser (GitHub's cut the last column by 4px).
+    const least = await box.evaluate(el => { const table = el.querySelector('table')!, was = table.style.width; table.style.width = '1px'; const sum = [...table.querySelectorAll('thead th')].slice(0, 5).reduce((all, th) => all + th.getBoundingClientRect().width, 0); table.style.width = was; return sum; });
+    if (process.platform === 'darwin') expect(least).toBeLessThanOrEqual(await box.evaluate(el => el.clientWidth) - 18);
     const rows = await page.getByTestId('table-row').evaluateAll(trs => trs.map(tr => {
       const cell = (name: string) => tr.querySelector<HTMLElement>(`[data-cell="${name}"]`)!;
       return {
