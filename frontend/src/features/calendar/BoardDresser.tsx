@@ -177,7 +177,7 @@ export function BoardDresser({ open, look, phone = false, onChange, onClose }: {
                   {BOARD_PAPERS.map(paper => <button key={paper} type="button" aria-pressed={(look.paper ?? 'plain') === paper} onClick={() => onChange(() => ({ paper }))}><i className={`is-${paper}`} aria-hidden="true" />{tr(PAPER_NAMES[paper])}</button>)}
                 </div>
               )}
-              {canUpload && !clearing && (tab === 'cover' || tab === 'pins') && <p className="bd-hint">{tr("รูปของคุณเก็บเป็นไฟล์ส่วนตัวในคลังเอกสาร เห็นได้เฉพาะผู้ที่เปิดบอร์ดนี้ได้")}</p>}
+              {canUpload && !clearing && (tab === 'cover' || tab === 'pins') && <p className="bd-hint">{tr("รูปของคุณเป็นไฟล์ส่วนตัว เก็บในคลังเอกสาร")}</p>}
             </div>
             <input ref={coverInput} type="file" accept={PICTURE_ACCEPT} hidden onChange={event => pictureOf(event, 'cover')} data-testid="board-cover-file" />
             <input ref={pinInput} type="file" accept={PICTURE_ACCEPT} hidden onChange={event => pictureOf(event, 'pin')} data-testid="board-pin-file" />

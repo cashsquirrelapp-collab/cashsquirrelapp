@@ -91,6 +91,14 @@ export function leftToReceive(job: Job): number {
   return paymentOf(job) === 'paid' ? 0 : Math.max(0, jobNetReceivable(job) - (job.received || 0));
 }
 
+/** The day a job's money comes next: the first instalment still to come, or the job's own day; once all of it is in, the day it came. '' with none. */
+export function nextPayDay(job: Job): string {
+  // Only a day the person gave: a delivery day never stands in for one.
+  const next = paymentOf(job) === 'paid' ? '' : (job.installments ?? []).filter(part => part.status !== 'paid').map(part => day(part.dueDate)).filter(Boolean).sort()[0];
+  if (next) return next;
+  return day(job.payDate) || day(job.dueDate) || (job.installments ?? []).map(part => day(part.paidAt)).filter(Boolean).sort().at(-1) || '';
+}
+
 /** Days from today to the delivery day; null with no day, or once delivered. */
 export function daysToDeliver(job: Job, todayKey: string): number | null {
   const key = day(job.postDate);

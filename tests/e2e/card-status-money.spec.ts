@@ -93,7 +93,8 @@ test('computer: on the card itself the money is recorded at once and the job sta
  await list.getByRole('button',{name:'รับเงินแล้ว',exact:true}).click();
  await expect.poll(()=>lastJob(saved,'j1')).toMatchObject({isPosted:true,workStageSent:false,paymentStatus:'paid',received:5000,pending:0,payDate:'2026-12-12',postDate:'2026-12-16'});
  await expect(column(page,'paid').getByTestId('board-card').first()).toContainText('คลิปรีวิวสกินแคร์');
- await expect(cardOf(page,'j1').getByRole('button',{name:/^การรับเงินของ/})).toHaveText('12 ธ.ค.'); // the status already says it is in: only the day
+ await expect(cardOf(page,'j1').getByRole('button',{name:/^การรับเงินของ/})).toHaveText('รับครบ');
+ await expect(cardOf(page,'j1').locator('.wb-payday')).toHaveText('เงินเข้าแล้ว 12 ธ.ค.'); // the day it came is where its pay day was
  await allWords(page);
  await undo(page);
  await expect.poll(()=>lastJob(saved,'j1')).toMatchObject({isPosted:false,workStage:'st-d2',received:0,pending:5000,payDate:'2026-12-23'});
@@ -110,14 +111,14 @@ test('computer: ส่งงานแล้ว waits for money; received, the ca
  await expect(column(page,'sent').getByTestId('board-card')).toHaveCount(0);
  await expect.poll(()=>lastJob(saved,'j4')).toMatchObject({isPosted:true,received:7000,pending:0,postDate:'2026-12-01'});
  await calm(page);
- await cardOf(page,'j4').dragTo(column(page,'sent'));
+ await cardOf(page,'j4').dragTo(column(page,'sent'),{targetPosition:{x:120,y:90}});
  await expect.poll(()=>lastJob(saved,'j4')).toMatchObject({isPosted:true,received:0,pending:7000,paymentStatus:'unpaid',postDate:'2026-12-01'});
  await expect(page.locator('.app-toast')).toContainText('เปลี่ยนเป็นยังไม่รับเงินแล้ว');
  await undo(page);
  await expect.poll(()=>lastJob(saved,'j4')).toMatchObject({received:7000,pending:0,paymentStatus:'paid'});
  await calm(page);
  // dropped on รับเงินแล้ว from a status of the person's own
- await cardOf(page,'j2').dragTo(column(page,'paid'));
+ await cardOf(page,'j2').dragTo(column(page,'paid'),{targetPosition:{x:120,y:90}});
  await expect.poll(()=>lastJob(saved,'j2')).toMatchObject({isPosted:true,pending:0,paymentStatus:'paid',workStageSent:false});
  await shot(page,'e-paid-column');
  await calm(page);
@@ -142,7 +143,7 @@ test('computer: instalments are received on the job, so the card opens it and �
   await expect(job).toContainText('แบ่ง 2 งวด');
   await page.keyboard.press('Escape');
   await expect(job).toHaveCount(0);
-  await card.dragTo(column(page,'paid'));
+  await card.dragTo(column(page,'paid'),{targetPosition:{x:120,y:90}});
   await expect(job).toContainText('แบ่ง 2 งวด');
   expect(lastJob(saved,'j1')).toBeUndefined(); // nothing was changed
   await page.keyboard.press('Escape');

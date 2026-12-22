@@ -16,11 +16,13 @@ import { StageCharge, StageTag, stageWords } from './StageTag';
 import { useFill } from './useFill';
 import { useSlide } from './useSlide';
 import { AddColumn, ColumnField, ColumnMenu, ColumnSum, columnIcon, columnRemoval, fieldRemoval, isFigure, type ColumnTools } from './JobColumns';
-import { buildBoard, daysToDeliver, endsOf, paymentOf, tableFilters, tableRows, type BoardColumn, type TableSort } from './boardData';
+import { buildBoard, daysToDeliver, endsOf, nextPayDay, paymentOf, tableFilters, tableRows, type BoardColumn, type TableSort } from './boardData';
 import { stageRemoval, useRemoval, type Removal } from './RemoveMenu';
 import type { BoardPaper } from '../../../../shared/boardLook';
 import { tr, trc } from '../../i18n/tr';
 import './board.css';
+import { BoardArt } from './BoardArt';
+import { cardPictures } from './cardPicture';
 import './boardLook.css';
 
 // The board and the table of ตารางงาน (owner, 2026-12-18, their Notion "Flow Board": "มี flowboard แบบนี้ ... จะได้เห็นสถานะด้วย"):
@@ -87,10 +89,19 @@ function useFresh(onCreate: CommonProps['onCreate']) {
 /** `day`: beside a status that already says the money is in, only the day it came. */
 export function PaymentWords({ job, day = false }: { job: Job; day?: boolean }) {
   const payment = paymentOf(job);
-  if (payment === 'paid' && day && job.payDate) return <span className="wb-partial">{safeFormatThaiDate(job.payDate, { day: 'numeric', month: 'short' })}</span>;
+  if (payment === 'paid' && day) return <span className="wb-partial">{tr("รับครบ")}</span>;
   if (payment === 'paid') return <span className="wb-paid"><Check aria-hidden="true" />{tr("รับเงินครบ")}</span>;
   if (payment === 'partial') return <span className="wb-partial">{tr("รับแล้ว {0}", formatCurrency(job.received || 0))}</span>;
   return <span className="wb-unpaid">{tr("ยังไม่รับเงิน")}</span>;
+}
+
+/** A card's second line: the day its money comes (the next instalment's, when it is paid in parts), or came. */
+function PayDayWords({ job, todayKey }: { job: Job; todayKey: string }) {
+  const at = nextPayDay(job), day = at && safeFormatThaiDate(at, { day: 'numeric', month: 'short' });
+  if (paymentOf(job) === 'paid') return <span className="wb-payday is-in">{day ? tr("เงินเข้าแล้ว {0}", day) : tr("เงินเข้าแล้ว")}</span>;
+  if (!at) return <span className="wb-payday is-none">{tr("ยังไม่มีวันรับเงิน")}</span>;
+  const late = Math.round((Date.parse(`${todayKey}T00:00:00Z`) - Date.parse(`${at}T00:00:00Z`)) / 86_400_000);
+  return <span className={`wb-payday${late > 0 ? ' is-late' : ''}`}>{late > 0 ? tr("เลยวันรับเงิน {0} วัน", late) : late === 0 ? tr("รับเงินวันนี้") : tr("รับเงิน {0}", day as string)}</span>;
 }
 
 /** The delivery day: how near or late it is, or that the work is delivered, since a status never says so. */
@@ -141,6 +152,7 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
   cover?: (id: string) => React.ReactNode;
 }) {
   const todayKey = toLocalDateKey();
+  const photographs = React.useMemo(() => cardPictures(pieces ? [] : jobs), [jobs, pieces]);
   const kept = React.useMemo(() => buildBoard(jobs, stages, groupNames, order, pieces), [jobs, stages, groupNames, order, pieces]);
   // A column being carried, and the order it would leave if let go here.
   const carried = React.useRef<string | null>(null);
@@ -205,6 +217,23 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
   const ends = (job: Job) => (pieces ? endsOf(groupNames, job).slice(0, 1) : endsOf(groupNames, job));
   const card = (job: Job, column: BoardColumn) => {
     const files = fileCounts.get(job.id) ?? 0, money = !pieces && onMove ? onSave : undefined;
+    // Read from the top, each step quieter than the one before (owner, 2026-12-22): the job, the day its money comes, how much; who for and when
+    // it is due stay small, and only a day that is near or past takes a colour. A job's name lies on its photograph (owner, 2026-12-23).
+    const words = (
+      <>
+        <b>{job.name}</b>
+        <span className="wb-sub">
+          {job.client && <span className="wb-client">{job.client}</span>}
+          {(job.note || files > 0) && (
+            <span className="wb-marks">
+              {job.note && <span title={tr("มีบรีฟ")}><AlignLeft aria-hidden="true" /><span className="sr-only">{tr("มีบรีฟ")}</span></span>}
+              {files > 0 && <span title={tr("{0} ไฟล์", files)}><Paperclip aria-hidden="true" />{files}<span className="sr-only">{tr("ไฟล์")}</span></span>}
+            </span>
+          )}
+          <DeadlineWords plain job={job} todayKey={todayKey} />
+        </span>
+      </>
+    );
     return (
       <li key={job.id} className={`wb-card${dragging === job.id ? ' is-dragging' : ''}${fresh === job.id ? ' is-fresh' : ''}`} data-testid="board-card" data-job={job.id} {...take.rightClick(job.name, () => [removal?.(job)])}
         draggable={!phone && Boolean(onMove)}
@@ -212,20 +241,9 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
         onDragEnd={endDrag}>
         <button type="button" className="wb-card-open" onClick={() => onOpen(job)}>
           {cover?.(job.id)}
-          <b>{job.name}</b>
-          {(job.client || job.note || files > 0) && (
-            <span className="wb-sub">
-              {job.client && <span className="wb-client">{job.client}</span>}
-              {(job.note || files > 0) && (
-                <span className="wb-marks">
-                  {job.note && <span title={tr("มีบรีฟ")}><AlignLeft aria-hidden="true" /><span className="sr-only">{tr("มีบรีฟ")}</span></span>}
-                  {files > 0 && <span title={tr("{0} ไฟล์", files)}><Paperclip aria-hidden="true" />{files}<span className="sr-only">{tr("ไฟล์")}</span></span>}
-                </span>
-              )}
-            </span>
-          )}
+          {pieces ? words : <span className="wb-face"><BoardArt card cover={photographs.get(job.id)!} /><span className="wb-face-words">{words}</span></span>}
           <PartsLine job={job} todayKey={todayKey} />
-          <span className="wb-money">{!pieces && <strong>{formatCurrency(job.value || 0)}</strong>}<DeadlineWords plain job={job} todayKey={todayKey} />{!pieces && !money && <PaymentWords job={job} />}</span>
+          {!pieces && <span className="wb-money"><PayDayWords job={job} todayKey={todayKey} /><strong>{formatCurrency(job.value || 0)}</strong>{!money && <PaymentWords job={job} />}</span>}
         </button>
         {take.x(tr("ลบ {0}", job.name), removal?.(job))}
         {onMove && (

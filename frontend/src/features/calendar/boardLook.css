@@ -213,7 +213,7 @@
 .bd-body { display: grid; flex: 1; align-content: start; gap: 12px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 14px 16px; scrollbar-width: none; }
 .bd-body::-webkit-scrollbar { display: none; }
 .bd.is-phone .bd-body { min-height: 262px; padding: 14px 16px 16px; }
-.bd-hint { font-size: 12px; line-height: 1.6; color: var(--bc-soft); text-wrap: balance; }
+.bd-hint { font-size: 12px; line-height: 1.6; color: var(--bc-soft); text-wrap: pretty; }
 .bd-problem { padding: 10px 14px; border-radius: 12px; background: #FDECEC; font-size: 13px; line-height: 1.6; color: #A32B2B; }
 .dark .bd-problem { background: rgba(241, 154, 154, 0.14); color: #F5B5B5; }
 /* Covers stand upright, as wallpapers do; on phones two rows go by sideways, so the sheet stays low. */

@@ -19,9 +19,10 @@ const TONE: Record<BoardCoverId, string> = {
 /** The smallest cut of a cover: what the glass and the page's own ground take their colour from. */
 export const coverWash = (cover: BoardCoverId) => `/board-covers/${cover}-440.webp`;
 
-/** `small`: a cover to choose, not the one on the board. `tall`: at the top of a phone, where a photograph has a cut of its own. `wide`: across the whole page of a computer. */
-export function BoardArt({ cover, small = false, tall = false, wide = false }: { cover: BoardCoverId; small?: boolean; tall?: boolean; wide?: boolean }) {
+/** `card`: across the top of a job's card (cardPicture.ts); its words lie on it, so the colour stands in until it is there. `small`: a cover to choose, not the one on the board. `tall`: at the top of a phone, where a photograph has a cut of its own. `wide`: across the whole page of a computer. */
+export function BoardArt({ cover, card = false, small = false, tall = false, wide = false }: { cover: BoardCoverId; card?: boolean; small?: boolean; tall?: boolean; wide?: boolean }) {
   const at = `/board-covers/${cover}`, style = { backgroundColor: TONE[cover] };
+  if (card) return <img src={`${at}-440.webp`} srcSet={`${at}-440.webp 440w, ${at}-1100.webp 1100w`} sizes="(max-width: 743px) 88vw, 220px" style={style} alt="" loading="lazy" decoding="async" draggable={false} />;
   if (small) return <img src={`${at}-thumb.webp`} style={style} alt="" decoding="async" draggable={false} />;
   if (tall) return <img key="tall" src={`${at}-tall.webp`} style={style} alt="" decoding="async" draggable={false} />;
   return <img key={cover} src={`${at}-440.webp`} srcSet={`${at}-440.webp 440w, ${at}-1100.webp 1100w, ${at}.webp 2200w`} sizes={wide ? '100vw' : '(max-width: 743px) 100vw, 1100px'} style={style} alt="" decoding="async" draggable={false} />;

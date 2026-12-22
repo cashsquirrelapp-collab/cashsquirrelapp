@@ -16,6 +16,8 @@ const JOBS=[
 const STAGES=[['st-brief','รับบรีฟ'],['st-cut','กำลังตัด'],['st-d1','ดราฟ 1'],['st-d2','ดราฟ 2'],['st-ok','Approve']].map(([id,label],tone)=>({id,label,tone}));
 const FILE={id:'22222222-2222-4222-8222-222222222222',kind:'other',fileName:'บรีฟจากลูกค้า.pdf',mimeType:'application/pdf',sizeBytes:120000,jobId:'j1',jobName:'คลิปรีวิวสกินแคร์',client:null,createdAt:'2026-12-11T03:00:00Z'};
 
+// Where a hand lets go: near the column's top. Aimed at its middle, a column taller than the screen is scrolled to while the button is held, and no drag starts.
+const NEAR_TOP={targetPosition:{x:120,y:90}};
 async function open(page:Page,width:number,height:number,path='/calendar?view=board',dark=false,workStages:unknown=STAGES){
  await page.clock.install({time:new Date('2026-12-12T05:00:00Z')});
  for(const [p,j] of [['**/api/groups?*',{systemRole:'user',groups:[],invitations:[],total:0,page:0}],['**/api/profile',{userId:user.id,publicId:'SQ-1111111111',displayName:'Test user'}],['**/api/vault',{files:[FILE]}],['**/api/usage-analytics',{ok:true}],['**/api/account',{backupEmail:null}],['**/api/auth',{session:{user}}]] as const) await page.route(p,r=>r.fulfill({json:j}));
@@ -55,7 +57,7 @@ test('computer: the board shows each job in its stage; dragging moves it with �
  await expect(column(page,'none').getByTestId('board-card')).toContainText('ตัดต่อวิดีโอองค์กร');
  expect(await textOverlapIssues(page)).toEqual([]);await noSideScroll(page);
  await shot(page,'board-computer');
- await column(page,'st-d1').getByTestId('board-card').dragTo(column(page,'st-cut'));
+ await column(page,'st-d1').getByTestId('board-card').dragTo(column(page,'st-cut'),NEAR_TOP);
  await expect(column(page,'st-cut').getByTestId('board-card')).toContainText('คลิปรีวิวสกินแคร์');
  await expect.poll(()=>lastJob(saved,'j1')).toMatchObject({workStage:'st-cut',isPosted:false,postDate:'2026-12-16',pending:5000});
  await page.getByTestId('toast-action').filter({hasText:'เลิกทำ'}).first().click();
@@ -103,7 +105,7 @@ test('computer: it starts with no statuses; a typed name stays as a column, on t
  expect(lastSettings(saved).monthlyRevenueGoal).toBe(20000);
  const [first,second]=lastSettings(saved).workStages;
  expect(first.tone).not.toBe(second.tone);
- await page.locator('.wb-card',{hasText:'ตัดต่อวิดีโอองค์กร'}).dragTo(column(page,first.id));
+ await page.locator('.wb-card',{hasText:'ตัดต่อวิดีโอองค์กร'}).dragTo(column(page,first.id),NEAR_TOP);
  await expect.poll(()=>lastJob(saved,'j3')?.workStage).toBe(first.id);
 
  // on a job's page: their own words, with the two ends apart under them; one typed there is taken by the job
@@ -219,7 +221,7 @@ test('computer: a column of the board is renamed, moved and removed where it is,
 
 test('computer: a delivered job takes a status of its own (กำลังจัดส่ง) and stays delivered, with its money as it was',async({page})=>{
  const saved=await open(page,1365,900,'/calendar?view=board',false,[{id:'st-ship',label:'กำลังจัดส่ง',tone:0}]);
- await page.getByTestId('board-card').filter({hasText:'โลโก้ร้านกาแฟ'}).dragTo(column(page,'st-ship'));
+ await page.getByTestId('board-card').filter({hasText:'โลโก้ร้านกาแฟ'}).dragTo(column(page,'st-ship'),NEAR_TOP);
  const card=column(page,'st-ship').getByTestId('board-card');
  await expect(card).toContainText('โลโก้ร้านกาแฟ');
  await expect(card).toContainText('ส่งแล้ว 1 ธ.ค.');
@@ -228,7 +230,7 @@ test('computer: a delivered job takes a status of its own (กำลังจั
  expect(await textOverlapIssues(page)).toEqual([]);
  await shot(page,'board-shipping');
  // back to ส่งงานแล้ว: the status comes off, the delivery stays
- await card.dragTo(column(page,'sent'));
+ await card.dragTo(column(page,'sent'),NEAR_TOP);
  await expect(column(page,'sent').getByTestId('board-card')).toHaveCount(1); // the other delivered one is paid for
  await expect(column(page,'paid').getByTestId('board-card')).toHaveCount(1);
  await expect.poll(()=>lastJob(saved,'j4')).toMatchObject({workStage:null,isPosted:true,pending:7000});
@@ -500,7 +502,7 @@ test('computer: every column is renamed by a press on its name, the app\'s own t
  await page.keyboard.press('Escape');
  await expect(column(page,'none').locator('header')).toContainText('ยังไม่มีสถานะ');
  // what the group means stays: a job dropped there is delivered
- await column(page,'st-d1').getByTestId('board-card').dragTo(column(page,'sent'));
+ await column(page,'st-d1').getByTestId('board-card').dragTo(column(page,'sent'),NEAR_TOP);
  await expect.poll(()=>lastJob(saved,'j1')).toMatchObject({isPosted:true});
  await expect(column(page,'sent').locator('header')).toContainText('ปิดงานแล้ว');
  // after the last column, not between them
@@ -593,7 +595,7 @@ test('computer: any column is dragged by its heading to any place, the app\'s ow
  await expect.poll(()=>lastSettings(saved)?.workStages?.map((s:any)=>s.id)).toEqual(['st-cut','st-brief','st-d1']);
  expect(saved.filter(c=>c.table==='cashflow_jobs')).toEqual([]);
  // a card is still a card, and a name is still renamed by a press
- await column(page,'st-d1').getByTestId('board-card').dragTo(column(page,'st-cut'));
+ await column(page,'st-d1').getByTestId('board-card').dragTo(column(page,'st-cut'),NEAR_TOP);
  await expect.poll(()=>lastJob(saved,'j1')?.workStage).toBe('st-cut');
  expect(await columns(page)).toEqual(['sent','st-cut','st-brief','st-d1','none','paid']);
  await column(page,'st-brief').getByRole('button',{name:'เปลี่ยนชื่อ รับบรีฟ'}).click();
@@ -722,4 +724,14 @@ for(const [name,width,height,dark] of [['390',390,844,false],['320',320,640,fals
  await page.goBack();await chosen('บอร์ด'); // back to where it was left
  await bar.getByRole('button',{name:'งาน',exact:true}).click();await expect(views).toHaveCount(0);
  await bar.getByRole('button',{name:'ตารางงาน',exact:true}).click();await chosen('ปฏิทิน');
+});
+// Owner, 2026-12-22: "ชื่อโปรเจกต์จะต้องใหญ่มากกว่ามูลค่าถูกไหม แล้วก็รองลงมา ... วันรับเงิน". The eye goes down the card in that order.
+for(const [name,width,height,dark] of [['computer',1440,900,false],['iPad',820,1180,false],['phone 390',390,844,false],['phone 320 dark',320,640,true]] as const)test(`${name}: on a card the job's name is the largest, then the day its money comes, then how much`,async({page})=>{
+ await open(page,width,height,'/calendar?view=board',dark);
+ const card=page.locator('.wb-card').filter({has:page.locator('.wb-money')}).first();await expect(card).toBeVisible();
+ const size=(selector:string)=>card.locator(selector).first().evaluate(el=>{const s=getComputedStyle(el),b=el.getBoundingClientRect();return {px:parseFloat(s.fontSize),weight:Number(s.fontWeight),top:b.top};});
+ const title=await size('.wb-card-open b'),day=await size('.wb-payday'),money=await size('.wb-money strong'),client=await size('.wb-client');
+ expect(title.px).toBeGreaterThan(day.px);expect(day.px).toBeGreaterThan(money.px);expect(money.px).toBeGreaterThan(client.px);
+ expect(title.weight).toBeGreaterThan(day.weight);expect(day.weight).toBeGreaterThan(money.weight);expect(title.top).toBeLessThan(day.top);
+ expect(await textOverlapIssues(page)).toEqual([]);await noSideScroll(page);await shot(page,`order-${name.replace(/ /g,'-')}`);
 });

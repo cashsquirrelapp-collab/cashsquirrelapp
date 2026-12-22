@@ -636,8 +636,13 @@ Earlier rounds, for the parts that remain:
   the name 15px, the client under it, the price 19px (phones 22) with its day at the other end of the line, then two pills, the status on its
   own colour and the money grey until some is in, each with its arrow inside. Columns 260px, radius 18, four beside each
   other at 1440. Phones (owner, same day: "ในมือถือยังไม่ค่อยสวย"): one row of status names is the only heading, the chosen one on white; the cards
-  lie on the page itself, in no box, the next column's edge in sight; ยังไม่มีสถานะ, ส่งงานแล้ว and รับเงินแล้ว are renamed in จัดการสถานะ. It scrolls sideways inside its own frame, never the page. A card shows the job,
-  client, price, planned delivery (red with "เลย N วัน" past it), small brief/file marks, and its status and payment to press.
+  lie on the page itself, in no box, the next column's edge in sight; ยังไม่มีสถานะ, ส่งงานแล้ว and รับเงินแล้ว are renamed in จัดการสถานะ. It scrolls sideways inside its own frame, never the page. A card leads the
+  eye down (owner, 2026-12-22: "ชื่อโปรเจกต์จะต้องใหญ่มากกว่ามูลค่า ... รองลงมาก็อาจจะเป็นวันรับเงิน"): the job's name, largest and heaviest (17.5px, phones 21px);
+  the day its money comes (14.5px, phones 16.5px; the next instalment's, never a delivery day in its place); how much (13.5px, phones 15px).
+  Client, planned delivery (red with "เลย N วัน" past it) and brief/file marks are small, then its status and payment to press.
+  A photograph runs across the card's top with the name, client and delivery on its foot in white (owner, 2026-12-23, of six looks: "ที่ 5"): one of the
+  board's 27, chosen by what the job is called (`cardPicture.ts`), no picture twice among any twelve jobs begun in a row; nothing is saved. The dark under the words belongs to
+  the words and grows with them; every photograph is measured at 4.5 (`board-look.spec.ts`). A piece's card keeps its own picture, or none.
   Computers drag a card as well. Every move says where to, with เลิกทำ.
 - แต่งบอร์ด (owner, 2026-12-22: "ให้ผู้ใช้แต่งบอร์ดของตัวเองได้ เช่นใส่ปก ตกแต่งเองได้ คล้ายวิชั่นบอร์ด แต่เป็นบอร์ดเกี่ยวกับงานและการรับเงิน"): a cover, the
   board's name, a line of their own, pictures and notes pinned to it (8 at most) and the paper under the columns (`settings.boardLook`,

@@ -255,3 +255,17 @@ test('a board dressed with one of the old drawings opens with the photograph nea
   await open(page, 1440, 900, { cover: 'hills', title: 'งานของฉัน 2570' });
   await expect(cover(page).locator('.bc-art img')).toHaveAttribute('src', /peaks/);
 });
+
+// Owner, 2026-12-23: "ที่ 5". Every photograph can be a job's, so its name and client are read on all of them.
+for (const [width, height] of [[1440, 900], [390, 844]] as const) test(`${width}px: a job's name is read on every photograph a card can have`, async ({ page }) => {
+  test.setTimeout(60_000);
+  await open(page, width, height, { cover: 'seadesk' });
+  const face = page.locator('.wb-card .wb-face').first();
+  await face.scrollIntoViewIfNeeded();
+  for (const cover of BOARD_COVERS) {
+    await face.locator('img').evaluate(async (img: HTMLImageElement, at) => { img.removeAttribute('srcset'); img.loading = 'eager'; img.src = at; await img.decode(); }, `/board-covers/${cover}-1100.webp`);
+    const spots = (await pictureContrast(page)).filter(spot => spot.what.startsWith('board '));
+    expect(spots.length, cover).toBeGreaterThan(3);
+    expect(spots.filter(spot => spot.ratio < spot.need), cover).toEqual([]);
+  }
+});

@@ -105,7 +105,7 @@ test('a status is given an amount: a job dragged there gets it once, and เล�
  await amount.press('Enter');
  await expect.poll(()=>lastSettings(saved)?.workStages?.map((stage:any)=>stage.charge)).toEqual([undefined,undefined,300]);
  await expect(column(page,'st-d5').locator('header')).toContainText('+฿300');
- await card(page,'j1').dragTo(column(page,'st-d5'));
+ await card(page,'j1').dragTo(column(page,'st-d5'),{targetPosition:{x:120,y:90}});
  await expect.poll(()=>lastJob(saved,'j1')).toMatchObject({workStage:'st-d5',value:5300,pending:5300,extras:[{name:'ดราฟ 5',price:300,count:1,stage:'st-d5',from:['job']}]});
  await expect(page.locator('.app-toast')).toContainText('คิดเงินเพิ่ม ฿300');
  await clear(page);await shot(page,'status-charged');
@@ -113,13 +113,13 @@ test('a status is given an amount: a job dragged there gets it once, and เล�
  await expect.poll(()=>lastJob(saved,'j1')).toMatchObject({workStage:'st-d4',value:5000,pending:5000});
  expect(lastJob(saved,'j1').extras??[]).toEqual([]);
  await calm(page);
- await card(page,'j1').dragTo(column(page,'st-d5'));
+ await card(page,'j1').dragTo(column(page,'st-d5'),{targetPosition:{x:120,y:90}});
  await expect.poll(()=>lastJob(saved,'j1')?.value).toBe(5300);
  await calm(page); // the message lies over the last column
- await card(page,'j1').dragTo(column(page,'st-d1'));
+ await card(page,'j1').dragTo(column(page,'st-d1'),{targetPosition:{x:120,y:90}});
  await expect.poll(()=>lastJob(saved,'j1')).toMatchObject({workStage:'st-d1',value:5300});
  await calm(page);
- await card(page,'j1').dragTo(column(page,'st-d5'));
+ await card(page,'j1').dragTo(column(page,'st-d5'),{targetPosition:{x:120,y:90}});
  await expect.poll(()=>lastJob(saved,'j1')).toMatchObject({workStage:'st-d5',value:5300});
 });
 

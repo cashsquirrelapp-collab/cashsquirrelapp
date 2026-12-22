@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { TONE_COLORS } from '../backend/src/ai/lineBoardCard';
 import { NO_STAGE, NO_STAGE_LABEL, PAID_LABEL, PAID_STAGE, SENT_LABEL, SENT_STAGE, TONE_HUES, groupNamesOf, groupOrder, renameGroup, reorderGroups, STAGES_MAX, STAGE_TONES, TONE_ORDER, editStage, newStageId, nextTone, ownStageOf, shiftStage, stageBefore, stageIdOf, stagePatch, stageTone, tidyStages, withStage, workStagesOf, type WorkStage } from '../shared/workStages';
 import { deliveryEdit, dueEdit, fieldsBefore, moneyEdit, paidDayEdit, paidEdit } from '../frontend/src/features/jobs/jobFieldEdits';
-import { briefParts, buildBoard, daysToDeliver, endsOf, leftToReceive, paymentOf, tableFilters, tableJobs, tableRows } from '../frontend/src/features/calendar/boardData';
+import { briefParts, buildBoard, daysToDeliver, endsOf, leftToReceive, nextPayDay, paymentOf, tableFilters, tableJobs, tableRows } from '../frontend/src/features/calendar/boardData';
+import { cardPictures } from '../frontend/src/features/calendar/cardPicture';
+import { BOARD_COVERS } from '../shared/boardLook';
 import { jobFiles } from '../shared/vaultStatus';
 import { safeLineDestination } from '../shared/lineDestination';
 import { validateChanges } from '../shared/validation';
@@ -344,4 +346,28 @@ test('ยังไม่มีสถานะ and ส่งงานแล้ว
   assert.deepEqual(renameGroup(named, SENT_STAGE, SENT_LABEL), {});
   const board = buildBoard([job({ id: 'a' }), job({ id: 'b', isPosted: true })], stages, groupNamesOf({ stageNames: { none: 'งานใหม่', sent: 'ปิดงานแล้ว' } }));
   assert.deepEqual([board[0], board.at(-2)!].map(column => [column.id, column.label, column.jobs.map(item => item.id)]), [[NO_STAGE, 'งานใหม่', ['a']], [SENT_STAGE, 'ปิดงานแล้ว', ['b']]]);
+});
+
+// Owner, 2026-12-22, of what the eye meets on a card after the job's name: "รองลงมาก็อาจจะเป็นวันรับเงิน".
+test('a card says the day the money comes: the next instalment, or the job\'s own day, never its delivery day', () => {
+  const part = (id: string, dueDate: string | null, paidAt: string | null = null) => ({ id, label: id, amount: 500, dueDate, paidAt, status: paidAt ? 'paid' : 'pending' }) as const;
+  assert.equal(nextPayDay(job({ payDate: '2026-12-29', postDate: '2026-12-23' })), '2026-12-29');
+  assert.equal(nextPayDay(job({ payDate: '', postDate: '2026-12-23' })), '', 'a delivery day is not a pay day');
+  assert.equal(nextPayDay(job({ payDate: '2027-01-30', installments: [part('i1', '2026-12-10', '2026-12-10'), part('i3', '2027-01-30'), part('i2', '2027-01-05')] })), '2027-01-05');
+  assert.equal(nextPayDay(job({ payDate: '2026-12-14', status: 'done', paymentStatus: 'paid', received: 1000, pending: 0 })), '2026-12-14', 'paid: the day it came');
+});
+
+// Owner, 2026-12-23, of six looks for the card: "ที่ 5", the one with a photograph.
+test('a card\'s photograph suits what the job is called, is the same every time, and is not the one beside it', () => {
+  const named = (id: string, name: string, day: number, type = '') => job({ id, name, type, startDate: `2026-12-${String(day).padStart(2, '0')}` });
+  const jobs = [named('a', 'ถ่ายภาพสินค้า', 1), named('b', 'ภาพงานอีเวนต์', 2), named('c', 'ตัดต่อวิดีโอ', 3), named('d', 'คลิปเปิดร้าน', 4), named('e', 'วิดีโอสัมภาษณ์', 5), named('f', 'ซื้อของ', 6), named('g', 'คลิปสั้น', 7)];
+  const pictures = cardPictures(jobs);
+  assert.equal(pictures.get('a'), 'camera');
+  assert.equal(new Set(jobs.slice(0, 6).map(one => pictures.get(one.id))).size, 6, 'six in a row, six pictures');
+  assert.deepEqual([...cardPictures([...jobs].reverse())].sort(), [...pictures].sort(), 'the order on the screen changes nothing');
+  assert.deepEqual([...cardPictures(jobs.slice(0, 5))], [...pictures].slice(0, 5), 'a new job leaves the others their pictures');
+  const twelve = Array.from({ length: 12 }, (_, at) => named(`v${at}`, 'คลิปรีวิว', at + 1));
+  assert.equal(new Set(cardPictures(twelve).values()).size, 12, 'twelve jobs of one kind, no picture twice');
+  for (const one of cardPictures(Array.from({ length: 200 }, (_, at) => named(`n${at}`, 'งาน', 1 + at % 28))).values()) assert.ok(BOARD_COVERS.includes(one));
+  assert.ok(['filmset', 'camera'].includes(cardPictures([named('t', '', 1, 'Video Production')]).get('t')!), 'a job with no telling name goes by its kind');
 });

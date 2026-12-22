@@ -66,7 +66,7 @@ export const boardLook: Record<string, string> = {
   'ล้างที่แต่งไว้': 'Clear decorations',
   'เอาปก ข้อความ และของที่แปะออกทั้งหมด งานบนบอร์ดยังอยู่ครบ': 'Remove the cover, words and everything pinned? Your jobs stay on the board.',
   'เอาออกทั้งหมด': 'Remove all',
-  'รูปของคุณเก็บเป็นไฟล์ส่วนตัวในคลังเอกสาร เห็นได้เฉพาะผู้ที่เปิดบอร์ดนี้ได้': 'Your pictures are kept as private files in Documents, seen only by people who can open this board',
+  'รูปของคุณเป็นไฟล์ส่วนตัว เก็บในคลังเอกสาร': 'Your pictures are kept as private files in Documents, seen only by people who can open this board',
   'รูปใหญ่เกิน 25 MB กรุณาเลือกรูปที่เล็กลง': 'This picture is over 25 MB. Please choose a smaller one',
   'เปิดรูปนี้ไม่ได้ กรุณาเลือกไฟล์ JPG หรือ PNG': 'This picture could not be opened. Please choose a JPG or PNG file',
 };
