@@ -688,7 +688,7 @@ test('computer: ตารางงาน opens on ปฏิทิน every time,
  await menu.click();await expect(tab('ปฏิทิน')).toHaveAttribute('aria-selected','true');await expect(page.locator('[data-calendar-view="month"]')).toBeVisible();
 });
 // Same day, of the pill inside the terracotta: "ในมือถือไอ้ตรงแท็บ ปกติ UI มันวางกันอย่างนี้หรอ ไม่น่าใช่นะ ไม่สวยเลย".
-for(const [name,width,height,dark] of [['390',390,844,false],['320',320,640,false],['dark',390,844,true]] as const)test(`phone ${name}: ปฏิทิน first every time, and the four tabs in one even row under the header`,async({page})=>{
+for(const [name,width,height,dark] of [['390',390,844,false],['320',320,640,false],['dark',390,844,true]] as const)test(`phone ${name}: ปฏิทิน first every time, and the four tabs in one row of words under the header`,async({page})=>{
  await open(page,width,height,'/calendar',dark);
  const views=page.getByRole('tablist',{name:'มุมมองตารางงาน'}),bar=page.getByRole('navigation',{name:'เมนูหลัก'});
  const tops:number[]=[];
@@ -697,9 +697,11 @@ for(const [name,width,height,dark] of [['390',390,844,false],['320',320,640,fals
  for(const view of ['ปฏิทิน','รายการ','บอร์ด','ไทม์ไลน์']){
   if(view!=='ปฏิทิน')await views.getByRole('tab',{name:view,exact:true}).click();
   await chosen(view);await clearFromTop(page);await noSideScroll(page);
-  const boxes=await views.getByRole('tab').evaluateAll(all=>all.map(el=>{const r=el.getBoundingClientRect();return {top:Math.round(r.top),width:Math.round(r.width),height:r.height,fits:el.scrollWidth<=el.clientWidth};}));
+  const boxes=await views.getByRole('tab').evaluateAll(all=>all.map(el=>{const r=el.getBoundingClientRect();return {top:Math.round(r.top),left:r.left,right:r.right,height:r.height,fits:el.scrollWidth<=el.clientWidth};}));
   expect(new Set(boxes.map(b=>b.top)).size).toBe(1);
-  expect(Math.max(...boxes.map(b=>b.width))-Math.min(...boxes.map(b=>b.width))).toBeLessThanOrEqual(1);
+  boxes.forEach((one,at)=>{if(at)expect(one.left).toBeGreaterThanOrEqual(boxes[at-1].right);});expect(boxes[3].right).toBeLessThanOrEqual(width);
+  // no box round them (owner, 2026-12-22: "มันไม่ควรเป็นแบบนี้"): the one shown is known by the line under it
+  expect(await views.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
   for(const one of boxes){expect(one.height).toBeGreaterThanOrEqual(44);expect(one.fits).toBe(true);}
   const header=(await page.locator('.ksm-toolhero .ksm-hero-backdrop').boundingBox())!;
   await expect.poll(async()=>(await views.boundingBox())!.y-header.y-header.height).toBeGreaterThanOrEqual(6); // below the terracotta, not on it

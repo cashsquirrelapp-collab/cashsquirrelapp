@@ -239,7 +239,11 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
   // แต่งบอร์ด (owner, 2026-12-22): nothing stands over the board until the person puts it there.
   const [dressing, setDressing] = useState(false);
   const look = useMemo(() => boardLookOf(settings), [settings.boardLook]); // eslint-disable-line react-hooks/exhaustive-deps
-  const covered = hasCover(look), dress = onDressBoard && (() => setDressing(true));
+  const covered = hasCover(look), dress = onDressBoard && (() => {
+    // The sheet leaves the upper half of a phone in sight: the cover is brought there, so it is seen changing.
+    if (mobile) document.getElementById('main-content')?.scrollTo({ top: 0, behavior: 'smooth' });
+    setDressing(true);
+  });
   // With a picture on it the cover is the top of the page: the picture runs behind the bar and fades into the board.
   const crowned = Boolean(look.cover || ownCover(look)) && (mobile ? phoneView === 'board' : pageView === 'board');
   const lateToSend = crowned ? jobs.filter(job => job.isPosted === false && (daysToDeliver(job, todayKey) ?? 0) < 0).length : 0;
@@ -267,7 +271,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
     <StageManager open={managing} stages={stages} names={groupNames} order={settings.stageOrder} jobs={jobs} onClose={() => setManaging(false)}
       onSave={(next, order) => { setManaging(false); onChangeStages(next, false, order); }} onNames={onChangeStageNames} />
   );
-  const boardDresser = onDressBoard && <BoardDresser phone={mobile} open={dressing} look={look} jobs={jobs} onChange={onDressBoard} onClose={() => setDressing(false)} />;
+  const boardDresser = onDressBoard && <BoardDresser phone={mobile} open={dressing} look={look} onChange={onDressBoard} onClose={() => setDressing(false)} />;
   const [dropOn, setDropOn] = useState<string | null>(null);
   const dragged = React.useRef<{ type: 'appointment'; id: string } | { type: 'job'; event: CalendarDayEvent } | null>(null);
   const dayWords = (key: string) => fromDateKey(key).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
@@ -615,7 +619,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
     // inside the terracotta: "ปกติ UI มันวางกันอย่างนี้หรอ ไม่น่าใช่นะ ไม่สวยเลย"). Words only: four fit a narrow phone.
     const viewName: Record<PhoneView, string> = { month: tr("ปฏิทิน"), list: trc("schedule", "รายการ"), board: tr("บอร์ด"), timeline: tr("ไทม์ไลน์") };
     const viewSwitch = (
-      <div className="ksm-scope" role="tablist" aria-label={tr("มุมมองตารางงาน")}>
+      <div className="ksm-views" role="tablist" aria-label={tr("มุมมองตารางงาน")}>
         {PHONE_VIEWS.map(view => <button key={view} type="button" role="tab" aria-selected={phoneView === view} onClick={() => switchPhoneView(view)}>{viewName[view]}</button>)}
       </div>
     );

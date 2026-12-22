@@ -8,8 +8,8 @@ import { ClientField, DayField, PaymentCell, ValueField } from './JobFields';
 import { deliveryEdit, hasInstallments } from '../jobs/jobFieldEdits';
 import { NewJobCard, NewJobRow } from './NewJob';
 import type { JobDraft } from './jobDraft';
-import { uiPrimaryButton, uiSecondaryButton } from '../../components/ui/uiStyles';
 import { AddStage } from './AddStage';
+import { AddJobButton, ManageStagesButton } from './BoardActs';
 import { StageDialog } from './StagePicker';
 import { StageEditButton, StageField, type StageEditing } from './StageMenu';
 import { StageCharge, StageTag, stageWords } from './StageTag';
@@ -252,9 +252,9 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
         <div className="wb-bar">
           <p>{tr("ยังไม่ส่ง {0} งาน", open)}{onMove && stages.length > 0 && <span> · {movable ? tr("ลากการ์ดเพื่อย้ายสถานะ ลากชื่อช่องเพื่อสลับที่") : tr("ลากการ์ดเพื่อย้ายสถานะ กดการ์ดเพื่อดูบรีฟและไฟล์")}</span>}{removal && open > 0 && !phone && <span className="wb-mouse"> · {tr("คลิกขวาเพื่อลบ")}</span>}</p>
           <div>
-            {onDress && <button type="button" className={`${uiSecondaryButton} h-9 gap-1.5 px-3 text-[13px]`} onClick={onDress}><Palette className="h-4 w-4" aria-hidden="true" />{tr("แต่งบอร์ด")}</button>}
-            {onManage && stages.length > 0 && <button type="button" className={`${uiSecondaryButton} h-9 gap-1.5 px-3 text-[13px]`} onClick={onManage}><SlidersHorizontal className="h-4 w-4" aria-hidden="true" />{tr("จัดการสถานะ")}</button>}
-            {add && <button type="button" className={`${uiPrimaryButton} h-9 gap-1.5 px-3.5 text-[13px]`} onClick={() => add(columns.find(column => !isEnd(column.id))?.id ?? NO_STAGE)}><Plus className="h-4 w-4" aria-hidden="true" />{tr("เพิ่มงาน")}</button>}
+            {onDress && <button type="button" className="wb-act" onClick={onDress}><Palette aria-hidden="true" />{tr("แต่งบอร์ด")}</button>}
+            {onManage && stages.length > 0 && <ManageStagesButton stages={stages} onClick={onManage} />}
+            {add && <AddJobButton onClick={() => add(columns.find(column => !isEnd(column.id))?.id ?? NO_STAGE)} />}
           </div>
         </div>
       )}
@@ -378,8 +378,8 @@ export function WorkTable({ jobs, stages, names: groupNames, fileCounts, onOpen,
             <input type="search" value={query} onChange={event => setQuery(event.target.value)} aria-label={tr("ค้นหางานหรือลูกค้า")} placeholder={tr("ค้นหางานหรือลูกค้า")} />
             {query && <button type="button" onClick={() => setQuery('')} aria-label={tr("ล้างคำค้นหา")}><X aria-hidden="true" /></button>}
           </span>
-          {onManage && stages.length > 0 && <button type="button" className={`${uiSecondaryButton} h-9 gap-1.5 px-3 text-[13px]`} onClick={onManage}><SlidersHorizontal className="h-4 w-4" aria-hidden="true" />{tr("จัดการสถานะ")}</button>}
-          {onCreate && <button type="button" className={`${uiPrimaryButton} h-9 gap-1.5 px-3.5 text-[13px]`} onClick={add}><Plus className="h-4 w-4" aria-hidden="true" />{tr("เพิ่มงาน")}</button>}
+          {onManage && stages.length > 0 && <ManageStagesButton stages={stages} onClick={onManage} />}
+          {onCreate && <AddJobButton onClick={add} />}
         </div>
       </div>
       {onAsk && stages.length === 0 && jobs.length > 0 && <AskForBoard onAsk={onAsk} />}

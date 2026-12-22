@@ -72,17 +72,21 @@
    stands on its own clear glass (index.css, --lq-*), so it is read on any picture. Once the picture has gone up, the bar is glass. */
 .ksm-header.is-over { position: absolute; top: 0; left: 0; right: 0; z-index: 25; padding-bottom: 6px; background: none; pointer-events: none; transition: background-color 0.18s ease-out, box-shadow 0.18s ease-out; }
 .ksm-header.is-over button { pointer-events: auto; }
-.ksm-header.is-over .ksm-top { gap: 8px; }
-.ksm-header.is-over .ksm-brand { height: 40px; padding: 0 13px 0 5px; border-radius: 999px; }
-.ksm-header.is-over .ksm-brand-mark { display: inline-flex; transform: scale(0.88); }
-.ksm-header.is-over .ksm-wordmark { font-size: 16px; color: var(--lq-ink); }
+.ksm-header.is-over .ksm-top { gap: 0; }
+/* Small (owner, same day: "มันใหญ่ไปแล้วมันก็ดูไม่ค่อยแกม"): 32px to look at, 44 to press. */
+.ksm-header.is-over .ksm-brand { position: relative; gap: 5px; height: 32px; padding: 0 11px 0 6px; border-radius: 999px; }
+.ksm-header.is-over .ksm-brand::after { content: ''; position: absolute; inset: -6px 0; }
+.ksm-header.is-over .ksm-brand-mark { display: inline-flex; margin: -8px; transform: scale(0.56); }
+.ksm-header.is-over .ksm-wordmark { font-size: 13.5px; color: var(--lq-ink); }
 .ksm-header.is-over .ksm-iconbtn { width: 44px; min-width: 44px; color: var(--lq-ink); }
-.ksm-header.is-over .ksm-iconbtn::before { content: ''; position: absolute; inset: 2px; border-radius: 50%; }
+.ksm-header.is-over .ksm-iconbtn:last-child { margin-right: -6px; }
+.ksm-header.is-over .ksm-iconbtn::before { content: ''; position: absolute; inset: 6px; border-radius: 50%; }
+.ksm-header.is-over .ksm-iconbtn > svg { width: 17px; height: 17px; }
 .ksm-header.is-over .ksm-brand { background: var(--lq-fill); -webkit-backdrop-filter: var(--lq-blur); backdrop-filter: var(--lq-blur); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.32), var(--lq-depth); }
 .ksm-header.is-over .ksm-iconbtn::before { background: var(--lq-fill); -webkit-backdrop-filter: var(--lq-blur); backdrop-filter: var(--lq-blur); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.32), var(--lq-depth); }
 .ksm-header.is-over .ksm-iconbtn:hover { background: none; }
 .ksm-header.is-over .ksm-iconbtn > * { position: relative; }
-.ksm-header.is-over .ksm-dot { position: absolute; top: 9px; right: 9px; box-shadow: none; }
+.ksm-header.is-over .ksm-dot { position: absolute; top: 10px; right: 10px; box-shadow: none; }
 .ksm-header.is-over.is-passed { background: color-mix(in srgb, var(--ksm-page) 78%, transparent); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); box-shadow: 0 1px 0 var(--ksm-border); }
 .ksm-header.is-over.is-passed .ksm-brand { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
 .ksm-header.is-over.is-passed .ksm-iconbtn::before { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
@@ -518,6 +522,15 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .ksm-moneycard > span { font-size: 14px; font-weight: 500; line-height: 1.5; }
 .ksm-moneycard > strong { display: block; margin-top: 5px; font-size: 36px; font-weight: 600; line-height: 1.2; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
 .ksm-moneycard > p { margin-top: 8px; font-size: 12px; line-height: 1.5; }
+/* ตารางงาน's four views: words on the page with a short line under the one shown, in no box (owner, 2026-12-22, of the box they were in: "มันไม่ควรเป็นแบบนี้"),
+   so they are not taken for the row of statuses under them. */
+.ksm-views { display: flex; gap: 2px; margin: 10px -12px 0; }
+.ksm-views > button { position: relative; min-height: 44px; padding: 0 12px; font-size: 15.5px; font-weight: 500; line-height: 1.5; color: color-mix(in srgb, var(--ksm-text) 68%, transparent); white-space: nowrap; cursor: pointer; }
+.ksm-views > button::after { content: ''; position: absolute; bottom: 4px; left: 50%; width: 20px; height: 3px; border-radius: 999px; background: #E65F2B; transform: translateX(-50%) scaleX(0); transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
+.ksm-views > button[aria-selected="true"] { font-weight: 700; color: var(--ksm-text); }
+.ksm-views > button[aria-selected="true"]::after { transform: translateX(-50%) scaleX(1); }
+.ksm-views > button:focus-visible { outline: 2px solid #E65F2B; outline-offset: -4px; border-radius: 10px; }
+@media (prefers-reduced-motion: reduce) { .ksm-views > button::after { transition: none; } }
 .ksm-scope { display: flex; align-items: center; gap: 4px; margin-top: 12px; padding: 4px; border-radius: 12px; background: var(--ksm-muted); }
 .ksm-scope > button { flex: 1; min-width: 0; min-height: 44px; border-radius: 8px; font-size: 14px; font-weight: 500; color: var(--ksm-secondary); text-align: center; cursor: pointer; }
 .ksm-scope > button[aria-selected="true"] { background: var(--ksm-surface); color: var(--ksm-accent-text); font-weight: 600; box-shadow: 0 1px 4px var(--ksm-shadow-near); }
@@ -681,7 +694,7 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .ksm-toolhero .ksm-yearselect { border-color: rgba(255, 255, 255, 0.6); }
 .ksm-toolhero + *, #main-content .ksm-toolhero + * { margin-top: 12px; }
 /* Tabs right under the header stand clear of its box's shadow. */
-#main-content .ksm-toolhero + .ksm-scope { margin-top: 18px; }
+#main-content .ksm-toolhero + :is(.ksm-scope, .ksm-views) { margin-top: 18px; }
 
 @media (prefers-reduced-motion: reduce) { .ksm-minisum, .ksm-minisum strong { animation: none; } }
 

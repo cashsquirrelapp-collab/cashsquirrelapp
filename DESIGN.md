@@ -603,8 +603,9 @@ Earlier rounds, for the parts that remain:
   ไทม์ไลน์; the number box says what the view is about (money due, work not delivered, money to come).
 - The page always opens on ปฏิทิน, on every device (owner, 2026-12-19: "กดเข้าฟีเจอร์นี้ไป สิ่งที่ต้องทำให้เห็นเป็นอย่างแรกก็คือ
   ปฏิทิน ไม่ใช่บอร์ด"): the last view is not remembered. Only an address that names a view (a link, a refresh, back) opens it.
-- A phone page's tabs stand under the terracotta, right over what they change (`.ksm-scope`: one grey track, equal widths, words
-  only), never inside the header (owner, same day: "ปกติ UI มันวางกันอย่างนี้หรอ ไม่น่าใช่นะ ไม่สวยเลย").
+- ตารางงาน's four views on a phone are words on the page with a short orange line under the one shown (`.ksm-views`), in no box (owner,
+  2026-12-22, of the grey track they were in: "มันไม่ควรเป็นแบบนี้"): boxed, they looked like a second row of the statuses under them. Other
+  phone pages keep the grey track (`.ksm-scope`). Either stands under the terracotta, right over what it changes, never inside the header (owner, same day: "ปกติ UI มันวางกันอย่างนี้หรอ ไม่น่าใช่นะ ไม่สวยเลย").
 - A job's status (`workStage`, shared/workStages.ts) is an empty, optional field for the person's own words (owner, same day:
   "ให้ลูกค้าเพิ่มเอง อย่าไปกำหนด ให้มันเป็นช่องสถานะเลย แล้วแต่ว่าจะเพิ่มไม่เพิ่ม เผื่อเขาเขียนสถานะขนส่ง"). Never ship a ready-made set or
   offer one of the app's own words as a status, and never let a status change the delivery or the payment: a delivered
@@ -653,7 +654,7 @@ Earlier rounds, for the parts that remain:
     deep in the dark (`boardWash.ts`, worked out on the device from any picture, a person's own too), easing back to the page's ground towards
     the foot. The columns let it through at 76%; job cards stay solid. So the words need nothing behind them: no text shadow, halo or
     scrim ("เอา eyeshadow ตรง text ออก"). The picture is gone before the name begins.
-  - What lies on the picture is liquid glass (owner, same day: "มันต้องเป็น liquid card ... ด้านข้างก็ต้องเป็น liquid card"): แต่งบอร์ด, the views, the phone bar's logo and
+  - What lies on the picture is liquid glass (owner, same day: "มันต้องเป็น liquid card ... ด้านข้างก็ต้องเป็น liquid card"): แต่งบอร์ด, the computer's views, the phone bar's logo and
     buttons, the iPad's menu button and the computer's sidebar. One recipe, `--lq-*`: half-clear white (dark: black) fill, 16px blur (sidebar 26px),
     a bright rim strongest at two corners, ink words; the chosen one is the lit piece. Every word is measured against what is painted behind it on
     every cover (`tests/e2e/pictureContrast.ts`): 4.5, or 3 for large words and icons. Reduced transparency gives solid fills.
@@ -662,9 +663,14 @@ Earlier rounds, for the parts that remain:
     clear upper half). Pins lie on the clear part.
   - Computers and iPads: แต่งบอร์ด at the picture's top left, the views at its top right, pins at its foot on the right. The page's
     own title is there for screen readers only.
-- Computers: แต่งบอร์ด opens a 392px panel with the page not dimmed and the board moved over beside it (from 1200px). Phones: the panel is
-  the whole screen with the cover at its top; on the board the pins lie on the cover, a row to swipe, so the work is still near. Every choice is
-  kept at once; the chosen cover pressed again comes off; ล้างที่แต่งไว้ asks once. A picture of their own is made small on the device and kept as
+- The top is small (owner, 2026-12-22, of the first size: "มันใหญ่ไปแล้วมันก็ดูไม่ค่อยแกม"): phone bar pieces 32px to look at and 44 to press, the
+  board's name 24px on phones and 30px on computers, the sidebar's logo 27px, so the first job is higher on the screen.
+- แต่งบอร์ด is small too, one thing at a time behind four tabs (ปก, ข้อความ, ของแปะ, พื้น): on computers a 312px glass panel over the page's right,
+  the page not dimmed and what is on it moved over (from 1200px); on phones half a sheet, so the board itself shows each change. Covers stand
+  upright, as wallpapers do (`-thumb.webp`); on phones two rows go by sideways.
+- จัดการสถานะ and เพิ่มงาน over the board, table and timeline are 34px glass pills (`BoardActs.tsx`): the first wears the board's first three
+  colours, the second is flat orange with its plus on a white disc.
+- On the board the pins lie on the cover, on phones a row to swipe. Every choice is kept at once; the chosen cover pressed again comes off; ล้างที่แต่งไว้ asks once. A picture of their own is made small on the device and kept as
   a private file in คลังเอกสาร, counted in the plan's space, and leaves it when taken off the board.
 - Columns stand wherever they are dragged (owner, 2026-12-19: "โยกช่องสี่เหลี่ยมมาไว้ด้านหน้าด้านหลังสามารถโยกได้หมดเลย"), ยังไม่มีสถานะ,
   ส่งงานแล้ว and รับเงินแล้ว too: carried by the heading on computers (the others slide aside, 180ms), with เลื่อนไปทางซ้าย / ขวา in ···, and with

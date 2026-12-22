@@ -55,6 +55,7 @@ async function open(page: Page, width: number, height: number, look?: object, da
 const noSideScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 const panel = (page: Page) => page.getByRole('dialog', { name: 'แต่งบอร์ด' });
 const cover = (page: Page) => page.getByTestId('board-cover').first();
+const tab = (page: Page, name: 'ปก' | 'ข้อความ' | 'ของแปะ' | 'พื้น') => panel(page).getByRole('tab', { name }).click();
 
 test('computer: nothing over the board until it is chosen; a cover, a name, a note and a paper are kept at once and after a reload', async ({ page }) => {
   const { kept } = await open(page, 1440, 900);
@@ -62,12 +63,15 @@ test('computer: nothing over the board until it is chosen; a cover, a name, a no
   await page.getByRole('button', { name: 'แต่งบอร์ด' }).click();
   await panel(page).getByRole('button', { name: 'ปก ทิวเขา' }).click();
   await expect(cover(page)).toBeVisible();
-  // The board moves over, so the cover is seen whole beside the panel.
-  await expect.poll(async () => { const at = (await cover(page).boundingBox())!, side = (await panel(page).boundingBox())!; return at.x + at.width <= side.x; }).toBe(true);
+  // The panel is small, and what stands on the cover, the views and the board move over beside it.
+  await expect.poll(async () => { const side = (await panel(page).boundingBox())!; const ends = await Promise.all([page.getByRole('tab', { name: 'ไทม์ไลน์' }), page.getByTestId('work-board'), page.getByRole('button', { name: 'เพิ่มงาน', exact: true }).first()].map(async item => { const at = (await item.boundingBox())!; return at.x + at.width; })); return side.width <= 320 && side.height < 600 && ends.every(end => end <= side.x); }).toBe(true);
+  await tab(page, 'ข้อความ');
   await panel(page).getByLabel('ชื่อบอร์ด').fill('งานของฉัน 2570');
+  await tab(page, 'ของแปะ');
   await panel(page).getByRole('button', { name: 'แปะข้อความ' }).click();
   await panel(page).getByLabel('ข้อความที่จะแปะ').fill('เก็บเงินซื้อกล้อง');
   await panel(page).getByRole('button', { name: 'แปะ', exact: true }).click();
+  await tab(page, 'พื้น');
   await panel(page).getByRole('button', { name: 'ตาราง', exact: true }).click();
   await expect(cover(page).getByRole('heading', { name: 'งานของฉัน 2570' })).toBeVisible();
   await expect(cover(page).getByRole('list', { name: 'ที่แปะไว้บนบอร์ด' })).toContainText('เก็บเงินซื้อกล้อง');
@@ -124,6 +128,7 @@ test('the money can be left out; a pinned picture opens large', async ({ page })
   await expect(page.getByRole('dialog', { name: 'กล้องตัวใหม่' })).toBeVisible();
   await page.keyboard.press('Escape');
   await cover(page).getByRole('button', { name: 'แต่งบอร์ด' }).click();
+  await tab(page, 'ข้อความ');
   await panel(page).getByRole('switch', { name: 'แสดงยอดเงินบนปก' }).click();
   await expect(cover(page)).not.toContainText('฿');
   await expect.poll(() => kept.settings.boardLook?.hideMoney).toBe(true);
@@ -137,14 +142,20 @@ for (const [width, height, dark] of [[390, 844, false], [390, 844, true], [320, 
     await noSideScroll(page);
     if (process.env.SHOTS) { await page.waitForTimeout(500); await page.screenshot({ path: `${process.env.SHOTS}/pins-${width}${dark ? '-dark' : ''}.png` }); }
     const dress = cover(page).getByRole('button', { name: 'แต่งบอร์ด' });
-    if (width < 744) { const box = (await dress.boundingBox())!; expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44); }
+    // 32px to look at, 44 to press: a touch six pixels outside the circle still opens it.
+    if (width < 744) expect(await dress.evaluate(button => { const at = button.getBoundingClientRect(); return [[-5, 16], [16, -5], [at.width + 5, 16], [16, at.height + 5]].every(([x, y]) => button.contains(document.elementFromPoint(at.x + x, at.y + y))); })).toBe(true);
     await dress.click();
     await expect(panel(page).getByRole('button', { name: 'ปก โต๊ะริมทะเล' })).toHaveAttribute('aria-pressed', 'true');
-    // Phones cover the page with the panel, so the cover is shown at its top.
-    if (width < 744) await expect(panel(page).getByTestId('board-cover')).toBeVisible();
     await page.waitForTimeout(400);
-    await expect.poll(() => textOverlapIssues(page)).toEqual([]);
-    await panel(page).getByLabel('ชื่อบอร์ด').scrollIntoViewIfNeeded();
+    // Half a sheet on phones: the cover's name is still in sight over it, and changes as it is typed.
+    if (width === 390) { const name = (await cover(page).getByRole('heading').boundingBox())!, sheet = (await panel(page).boundingBox())!; expect(name.y + name.height).toBeLessThan(sheet.y); expect(sheet.y).toBeGreaterThan(height * 0.45); }
+    const inside = () => textOverlapIssues(page);
+    for (const name of ['ปก', 'ของแปะ', 'พื้น', 'ข้อความ'] as const) {
+      await tab(page, name);
+      await expect.poll(inside).toEqual([]);
+      if (width < 744) for (const button of await panel(page).locator('.bd-add, .bd-words input, .bd-pins li > button').all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/dress-${width}${dark ? '-dark' : ''}-${name}.png` });
+    }
     await expect(panel(page).getByLabel('ชื่อบอร์ด')).toHaveValue('งานของมิ้นท์ 2570');
     await noSideScroll(page);
   });
@@ -229,7 +240,7 @@ for (const [width, height, dark, id] of [[1440, 900, false, 'filmset'], [1440, 9
     await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--wash-light').startsWith('url("data:image/png'))).toBe(true);
     await page.waitForTimeout(500);
     const glass = (selector: string) => page.locator(selector).first().evaluate(node => getComputedStyle(node).backdropFilter);
-    for (const selector of width < 744 ? ['.ksm-brand', '.ksm-scope', '.bc-dress'] : width < 1024 ? ['.app-menu-float', '.ios-seg', '.bc-dress'] : ['.app-sidebar', '.ios-seg', '.bc-dress']) expect(await glass(selector), selector).toContain('blur');
+    for (const selector of width < 744 ? ['.ksm-brand', '.bc-dress'] : width < 1024 ? ['.app-menu-float', '.ios-seg', '.bc-dress'] : ['.app-sidebar', '.ios-seg', '.bc-dress']) expect(await glass(selector), selector).toContain('blur');
     expect(await cover(page).locator('.bc-label h2').evaluate(node => getComputedStyle(node).textShadow)).toBe('none');
     const spots = await pictureContrast(page);
     expect(spots.length).toBeGreaterThan(8);

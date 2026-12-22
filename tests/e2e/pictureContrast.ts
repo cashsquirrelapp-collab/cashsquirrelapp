@@ -14,13 +14,13 @@ export async function pictureContrast(page: Page): Promise<{ what: string; need:
       const big = parseFloat(style.fontSize) >= 24 || (parseFloat(style.fontSize) >= 18.6 && Number(style.fontWeight) >= 700);
       found.push({ what, ink: rgb(style.color), need: need ?? (big ? 3 : 4.5), box: [box.left, box.top, box.width, box.height] });
     };
-    for (const node of document.querySelectorAll('.bc-label :is(h2, p, dt, dd), .bc-dress, .ios-seg-item, .wb-bar p > span, .app-nav-label, .ksm-scope > button, .ksm-wordmark')) if (node.textContent?.trim()) add(`${node.className || node.tagName} ${node.textContent.trim().slice(0, 14)}`, node);
+    for (const node of document.querySelectorAll('.bc-label :is(h2, p, dt, dd), .bc-dress, .ios-seg-item, .wb-bar p > span, .app-nav-label, .ksm-views > button, .ksm-wordmark')) if (node.textContent?.trim()) add(`${node.className || node.tagName} ${node.textContent.trim().slice(0, 14)}`, node);
     for (const node of document.querySelectorAll('.app-sidebar button svg, .ksm-iconbtn svg, .bc-dress svg, .app-menu-float svg')) add(`icon ${node.closest('button')?.textContent?.trim().slice(0, 14) || node.closest('button')?.getAttribute('aria-label')}`, node, 3);
     // The names of the statuses on a phone, and a card: its client, day and pills, on whatever is under them.
-    for (const node of document.querySelectorAll('.wb-jump > div > button, .wb-card:first-child :is(.wb-client, .wb-date, .wb-field.is-chip), .wb-col > .wb-add')) if (node.getBoundingClientRect().right < innerWidth - 60 && node.getBoundingClientRect().bottom < innerHeight - 100) add(`board ${node.textContent?.trim().slice(0, 18)}`, node);
+    for (const node of document.querySelectorAll('.wb-jump > div > button, .wb-card:first-child :is(.wb-client, .wb-date, .wb-field.is-chip), .wb-col > .wb-add, .wb-act:not(.is-add)')) if (node.getBoundingClientRect().right < innerWidth - 60 && node.getBoundingClientRect().bottom < innerHeight - 100) add(`board ${node.textContent?.trim().slice(0, 18)}`, node);
     return found;
   });
-  const hide = await page.addStyleTag({ content: '#app-splash { display: none !important; } .bc-label *, .bc-dress, .ios-seg-item, .wb-bar p, .wb-bar p *, .app-sidebar button, .app-sidebar .app-nav-label, .ksm-scope > button, .ksm-wordmark, .wb-jump button, .wb-jump button *, .wb-card *, .wb-add { color: transparent !important; } .app-sidebar svg, .ksm-iconbtn svg, .ksm-brand-mark, .bc-dress svg, .ios-seg svg, .app-menu-float svg, .wb-card svg, .wb-add svg, .wb-jump i { visibility: hidden !important; } * { transition: none !important; }' });
+  const hide = await page.addStyleTag({ content: '#app-splash { display: none !important; } .bc-label *, .bc-dress, .ios-seg-item, .wb-bar p, .wb-bar p *, .app-sidebar button, .app-sidebar .app-nav-label, .ksm-views > button, .ksm-wordmark, .wb-jump button, .wb-jump button *, .wb-card *, .wb-add, .wb-act { color: transparent !important; } .app-sidebar svg, .ksm-iconbtn svg, .ksm-brand-mark, .bc-dress svg, .ios-seg svg, .app-menu-float svg, .wb-card svg, .wb-add svg, .wb-jump i, .wb-act-dots { visibility: hidden !important; } * { transition: none !important; }' });
   await page.waitForTimeout(80);
   const shot = (await page.screenshot()).toString('base64');
   await hide.evaluate(node => (node as Element).remove());

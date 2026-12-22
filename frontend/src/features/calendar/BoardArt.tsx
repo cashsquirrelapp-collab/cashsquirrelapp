@@ -22,6 +22,7 @@ export const coverWash = (cover: BoardCoverId) => `/board-covers/${cover}-440.we
 /** `small`: a cover to choose, not the one on the board. `tall`: at the top of a phone, where a photograph has a cut of its own. `wide`: across the whole page of a computer. */
 export function BoardArt({ cover, small = false, tall = false, wide = false }: { cover: BoardCoverId; small?: boolean; tall?: boolean; wide?: boolean }) {
   const at = `/board-covers/${cover}`, style = { backgroundColor: TONE[cover] };
+  if (small) return <img src={`${at}-thumb.webp`} style={style} alt="" decoding="async" draggable={false} />;
   if (tall) return <img key="tall" src={`${at}-tall.webp`} style={style} alt="" decoding="async" draggable={false} />;
-  return <img key={cover} src={`${at}-440.webp`} srcSet={`${at}-440.webp 440w, ${at}-1100.webp 1100w, ${at}.webp 2200w`} sizes={small ? '120px' : wide ? '100vw' : '(max-width: 743px) 100vw, 1100px'} style={style} alt="" decoding="async" loading={small ? 'lazy' : undefined} draggable={false} />;
+  return <img key={cover} src={`${at}-440.webp`} srcSet={`${at}-440.webp 440w, ${at}-1100.webp 1100w, ${at}.webp 2200w`} sizes={wide ? '100vw' : '(max-width: 743px) 100vw, 1100px'} style={style} alt="" decoding="async" draggable={false} />;
 }

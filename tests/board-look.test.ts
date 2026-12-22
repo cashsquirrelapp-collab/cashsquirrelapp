@@ -52,10 +52,10 @@ test('the cover\'s figures: money in this month, money to come, work not deliver
   assert.deepEqual(figures, { received: 5000, owed: 12000, open: 1 });
 });
 
-test('every photograph is there in its three sizes and its phone cut, and no cover has another\'s id', () => {
-  for (const id of BOARD_COVERS) for (const size of ['', '-1100', '-440', '-tall']) assert.ok(existsSync(`frontend/public/board-covers/${id}${size}.webp`), `${id}${size}`);
+test('every photograph is there in its three sizes, its phone cut and the small one to choose it by, and no cover has another\'s id', () => {
+  for (const id of BOARD_COVERS) for (const size of ['', '-1100', '-440', '-tall', '-thumb']) assert.ok(existsSync(`frontend/public/board-covers/${id}${size}.webp`), `${id}${size}`);
   assert.equal(new Set(BOARD_COVERS).size, BOARD_COVERS.length);
-  assert.equal(readdirSync('frontend/public/board-covers').length, BOARD_COVERS.length * 4, 'no picture left behind that no cover shows');
+  assert.equal(readdirSync('frontend/public/board-covers').length, BOARD_COVERS.length * 5, 'no picture left behind that no cover shows');
 });
 
 // Owner, 2026-12-22: "เอารูปที่มึงทำออกให้หมด". A board dressed with one of the drawings before that day keeps a cover.

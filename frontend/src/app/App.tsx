@@ -3820,7 +3820,7 @@ export default function App() {
           className="flex items-center gap-2.5 mb-7 px-2 cursor-pointer text-left hover:opacity-80 transition-opacity"
           title={t("nav.backToDashboard")}
         >
-          <BrandLockup size={34} />
+          <BrandLockup size={27} />
         </button>
 
         {/* Desktop Sidebar Navigation List */}
@@ -3902,7 +3902,7 @@ export default function App() {
                     className="flex items-center gap-2.5 cursor-pointer text-left"
                     title={t("nav.backToDashboard")}
                   >
-                    <BrandLockup size={32} />
+                    <BrandLockup size={27} />
                   </button>
                   <button
                     onClick={() => setIsMobileMenuOpen(false)}

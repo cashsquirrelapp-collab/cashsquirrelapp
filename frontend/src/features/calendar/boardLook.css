@@ -97,53 +97,65 @@
 /* The figure first and what it is under it. */
 .bc.is-top .bc-label dl > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; align-items: flex-start; gap: 0; min-width: 0; }
 .bc.is-top .bc-label dd { font-weight: 700; line-height: 1.45; }
+.bc.is-top .bc-label dd.is-in { color: #0B6139; }
+.dark .bc.is-top .bc-label dd.is-in { color: var(--bc-in); }
 .bc.is-top .bc-label .is-late { color: #B3372B; }
 .dark .bc.is-top .bc-label .is-late { color: #F5A79B; }
 
-.bc.is-phone.is-top { --h: clamp(232px, 36vh, 304px); --pins-top: 66px; margin-bottom: 0; }
-.bc.is-phone.is-top.has-pins { --h: clamp(264px, 36vh, 304px); }
+.bc.is-phone.is-top { --h: clamp(204px, 30vh, 254px); --pins-top: 58px; margin-bottom: 0; }
+.bc.is-phone.is-top.has-pins { --h: clamp(244px, 31vh, 264px); }
+.bc.is-phone.is-top .bc-pins, .bc.is-phone.is-top.has-many .bc-pins { --pin: 74px; }
 .bc.is-phone.is-top .bc-art { height: var(--h); border-radius: 0; }
-.bc.is-phone.is-top .bc-dress { top: auto; right: 16px; bottom: auto; margin-top: -92px; }
-.bc.is-phone.is-top .bc-label { margin: -84px 16px 0; padding: 0; }
-.bc.is-phone.is-top .bc-label h2 { padding-right: 56px; font-size: 28px; font-weight: 700; line-height: 1.4; }
-.bc.is-phone.is-top .bc-label p { font-size: 14px; }
+.bc.is-phone.is-top .bc-dress { top: auto; right: 10px; bottom: auto; width: 32px; min-height: 32px; margin: 0 6px 0 0; transform: translateY(-74px); }
+.bc.is-phone.is-top .bc-dress::after { content: ''; position: absolute; inset: -6px; }
+.bc.is-phone.is-top .bc-dress svg { width: 16px; height: 16px; }
+.bc.is-phone.is-top .bc-label { margin: -76px 16px 0; padding: 0; }
+.bc.is-phone.is-top .bc-label h2 { padding-right: 48px; font-size: 24px; font-weight: 700; line-height: 1.4; }
+.bc.is-phone.is-top .bc-label p { font-size: 13.5px; }
 .bc.is-phone.is-top .bc-label dl { justify-content: flex-start; gap: 4px 26px; }
 .bc.is-phone.is-top .bc-label dl .is-open { display: flex; }
-.bc.is-phone.is-top .bc-label dd { font-size: 20px; }
+.bc.is-phone.is-top .bc-label dd { font-size: 18px; }
 @media (max-width: 350px) { .bc.is-phone.is-top .bc-label dl { flex-wrap: nowrap; gap: 0 14px; } .bc.is-phone.is-top .bc-label dd { font-size: 16.5px; } .bc.is-phone.is-top .bc-label dt { font-size: 11.5px; } }
 /* What they pinned lies on the clear part of the picture, under the bar and over the name. */
 .bc.is-phone.is-top .bc-pins, .bc.is-phone.is-top.has-many .bc-pins { margin: calc(var(--pins-top) - var(--h)) 0 0; }
-.bc.is-phone.is-top.has-pins .bc-label { margin-top: max(4px, calc(var(--h) - 192px - var(--pins-top))); }
+.bc.is-phone.is-top.has-pins .bc-label { margin-top: max(4px, calc(var(--h) - 176px - var(--pins-top))); }
 
 /* Computers and iPads: the page's name gives way to the board's, and the views stand on the picture at its top right. */
 .page-content.is-crowned { position: relative; display: flow-root; }
 .page-content.is-crowned > .ui-page-header { position: absolute; top: -8px; right: 0; z-index: 3; margin: 0; padding: 0; border: 0; }
 .page-content.is-crowned > .ui-page-header > .min-w-0 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.page-content.is-crowned > .ui-page-header .ios-seg { padding: 4px; }
+.page-content.is-crowned > .ui-page-header .ios-seg { padding: 3px; }
+.page-content.is-crowned > .ui-page-header .ios-seg-item { min-height: 28px; height: 28px; padding: 0 11px; font-size: 12.5px; }
+.page-content.is-crowned > .ui-page-header .ios-seg-item svg { width: 14px; height: 14px; }
 .page-content.is-crowned > .ui-page-header .ios-seg-item { color: var(--lq-ink); }
-.bc.is-top:not(.is-phone) .bc-art { min-height: 396px; }
+.bc.is-top:not(.is-phone) .bc-art { min-height: 326px; }
 .bc.is-top:not(.is-phone) .bc-dress { top: calc(var(--edge-top, 0px) - 8px); right: auto; left: var(--edge-left, 0px); }
-.bc.is-top:not(.is-phone) .bc-on { padding: 262px var(--edge-right, 0px) 0 var(--edge-left, 0px); }
-/* Beside the open panel the picture ends where the board does. */
-@media (min-width: 1200px) { .bd-beside.is-open .bc.is-top:not(.is-phone) { margin-right: calc(7px - var(--edge-right, 0px)); } }
-.bc.is-top:not(.is-phone) .bc-label h2 { font-size: 38px; font-weight: 700; line-height: 1.4; }
-.bc.is-top:not(.is-phone) .bc-label p { font-size: 15px; }
-.bc.is-top:not(.is-phone) .bc-label dd { font-size: 24px; }
+.bc.is-top:not(.is-phone) .bc-on { padding: 196px var(--edge-right, 0px) 0 var(--edge-left, 0px); }
+/* Beside the open panel the picture still runs to the page's edge, under the glass; what stands on it moves over. */
+@media (min-width: 1200px) {
+  .bc.is-top:not(.is-phone) .bc-on, .page-content.is-crowned > .ui-page-header { transition: padding-right 0.26s cubic-bezier(0.22, 1, 0.36, 1), right 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
+  .bd-beside.is-open .bc.is-top .bc-on { padding-right: calc(var(--edge-right, 0px) + 322px); }
+  .page-content.is-crowned:has(> .bd-beside.is-open) > .ui-page-header { right: 322px; }
+}
+.bc.is-top:not(.is-phone) .bc-label h2 { font-size: 30px; font-weight: 700; line-height: 1.4; }
+.bc.is-top:not(.is-phone) .bc-label p { font-size: 14px; }
+.bc.is-top:not(.is-phone) .bc-label dd { font-size: 20px; }
+.bc.is-top:not(.is-phone) .bc-pins { --pin: 112px; }
+.bc.is-top:not(.is-phone) .bc-dress { min-height: 32px; padding: 0 12px; font-size: 12.5px; }
+.bc.is-top:not(.is-phone) .bc-dress svg { width: 15px; height: 15px; }
 
-/* What is pressed over the picture is clear glass (index.css, --lq-*): แต่งบอร์ด and the views, on computers and phones alike. */
-:is(.bc.is-top .bc-dress, .page-content.is-crowned > .ui-page-header .ios-seg, .is-crowned-phone > .ksm-scope), .asx-panel-host:has(.page-content.is-crowned) .app-menu-float { background: var(--lq-fill); -webkit-backdrop-filter: var(--lq-blur); backdrop-filter: var(--lq-blur); box-shadow: var(--lq-depth); color: var(--lq-ink); }
-:is(.page-content.is-crowned > .ui-page-header .ios-seg, .is-crowned-phone > .ksm-scope) { position: relative; }
-:is(.bc.is-top .bc-dress, .page-content.is-crowned > .ui-page-header .ios-seg, .is-crowned-phone > .ksm-scope)::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.25px; background: var(--lq-rim); pointer-events: none; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+/* What is pressed over the picture is clear glass (index.css, --lq-*): แต่งบอร์ด, and on computers the views. */
+:is(.bc.is-top .bc-dress, .page-content.is-crowned > .ui-page-header .ios-seg), .asx-panel-host:has(.page-content.is-crowned) .app-menu-float { background: var(--lq-fill); -webkit-backdrop-filter: var(--lq-blur); backdrop-filter: var(--lq-blur); box-shadow: var(--lq-depth); color: var(--lq-ink); }
+.page-content.is-crowned > .ui-page-header .ios-seg { position: relative; }
+:is(.bc.is-top .bc-dress, .page-content.is-crowned > .ui-page-header .ios-seg)::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.25px; background: var(--lq-rim); pointer-events: none; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 .bc.is-top .bc-dress:hover { background: var(--lq-on); }
 .asx-panel-host:has(.page-content.is-crowned) .app-menu-float { border-color: transparent; }
 .asx-panel-host:has(.page-content.is-crowned) .app-menu-float svg { color: var(--lq-ink); }
-:is(.page-content.is-crowned > .ui-page-header .ios-seg-item, .is-crowned-phone > .ksm-scope > button)[aria-selected="true"] { background: var(--lq-on); color: var(--lq-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 2px 8px rgba(20, 18, 16, 0.14); }
-/* On a phone the glass lies on the page's soft colours: less of them drawn into it, so it stays white, and the fade over the tab bar no taller than the bar. */
-:is(.is-crowned-phone > .ksm-scope, .bc.is-phone.is-top .bc-dress) { --lq-fill: rgba(255, 255, 255, 0.6); --lq-blur: blur(16px) saturate(115%); --lq-depth: inset 0 1px 1px rgba(255, 255, 255, 0.75), 0 6px 18px -4px rgba(20, 18, 16, 0.12); }
-.dark :is(.is-crowned-phone > .ksm-scope, .bc.is-phone.is-top .bc-dress) { --lq-fill: rgba(22, 22, 26, 0.5); --lq-depth: inset 0 1px 1px rgba(255, 255, 255, 0.14), 0 6px 18px -4px rgba(0, 0, 0, 0.36); }
+.page-content.is-crowned > .ui-page-header .ios-seg-item[aria-selected="true"] { background: var(--lq-on); color: var(--lq-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 2px 8px rgba(20, 18, 16, 0.14); }
+/* On a phone the glass is smaller and lies lower: less of the picture drawn into it, so it stays white, and the fade over the tab bar no taller than the bar. */
+.bc.is-phone.is-top .bc-dress { --lq-fill: rgba(255, 255, 255, 0.6); --lq-blur: blur(16px) saturate(115%); --lq-depth: inset 0 1px 1px rgba(255, 255, 255, 0.75), 0 6px 18px -4px rgba(20, 18, 16, 0.12); }
+.dark .bc.is-phone.is-top .bc-dress { --lq-fill: rgba(22, 22, 26, 0.5); --lq-depth: inset 0 1px 1px rgba(255, 255, 255, 0.14), 0 6px 18px -4px rgba(0, 0, 0, 0.36); }
 .app-shell:has(.is-crowned-phone) .ksm-nav-fade { height: calc(104px + var(--ksm-sab, 0px)); background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--ksm-page) 72%, transparent) 34%, color-mix(in srgb, var(--ksm-page) 94%, transparent) 78%); }
-.is-crowned-phone > .ksm-scope { border-radius: 999px; }
-.is-crowned-phone > .ksm-scope > button { border-radius: 999px; color: var(--lq-ink); }
 /* Phones, and an iPad held upright: the page behind the board wears the picture's colours too. */
 @media (max-width: 1023px) {
   .app-shell > .asx-panel-host:has(.page-content:is(.is-crowned, .is-crowned-phone)) { background: linear-gradient(180deg, transparent 0, transparent 44%, color-mix(in srgb, var(--bg) 62%, transparent) 100%), var(--wash-light, none) center / 100% 100% no-repeat, var(--bg); }
@@ -165,7 +177,7 @@
 
 /* Computers: the board stands beside the open panel, so what is chosen is seen as it is chosen. */
 .bd-beside { transition: padding-right 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
-@media (min-width: 1200px) { .bd-beside.is-open { padding-right: 372px; } }
+@media (min-width: 1200px) { .bd-beside.is-open:not(:has(> .bc.is-top)) { padding-right: 322px; } }
 
 /* The paper the columns lie on. */
 .wb.has-paper .wb-rail { padding: 14px 14px 14px; border-radius: 20px; background-color: var(--wp, #F7F6F4); }
@@ -174,76 +186,100 @@
 .wb.is-grid .wb-rail { background-image: linear-gradient(var(--wp-ink, #E1DDD8) 1px, transparent 1px), linear-gradient(90deg, var(--wp-ink, #E1DDD8) 1px, transparent 1px); background-size: 24px 24px; }
 .wb.is-lines .wb-rail { background-image: linear-gradient(var(--wp-ink, #DDD9D3) 1px, transparent 1px); background-size: 100% 28px; }
 
-/* แต่งบอร์ด: the panel. */
-.bd { display: grid; gap: 26px; padding-bottom: 24px; color: var(--bc-ink); }
-.bd-preview { margin: -14px 0 -4px; }
-/* The panel's own look at it: the same picture and fade, shorter, inside the panel. */
-.bd-preview .bc.is-phone.is-top { --h: 196px; --pins-top: 10px; margin: 14px 0 0; padding-bottom: 14px; border-radius: 20px; background: var(--wash-light, none) center / 100% 100% no-repeat; }
-.dark .bd-preview .bc.is-phone.is-top { background-image: var(--wash-dark, none); }
-.bd-preview .bc.is-phone.is-top .bc-art { border-radius: 20px 20px 0 0; }
-.bd-preview .bc.is-phone.is-top .bc-label { margin-inline: 16px; }
-.bd-preview .bc.is-phone.is-top .bc-label h2 { padding-right: 0; }
-.bd section { display: grid; gap: 12px; }
-.bd h3 { display: flex; align-items: baseline; justify-content: space-between; font-size: 15px; font-weight: 600; line-height: 1.5; }
-.bd h3 small { font-size: 13px; font-weight: 400; color: var(--bc-soft); font-variant-numeric: tabular-nums; }
-.bd-hint { font-size: 13px; line-height: 1.6; color: var(--bc-soft); }
-.bd-problem { padding: 10px 14px; border-radius: 12px; background: #FDECEC; font-size: 13.5px; line-height: 1.6; color: #A32B2B; }
+/* แต่งบอร์ด: a small glass panel over the page's right on computers, half a sheet on phones; one tab's things at a time. */
+.bd-shell { position: fixed; inset: 0; z-index: 200; }
+.bd-away { position: absolute; inset: 0; }
+.bd { position: absolute; top: 24px; right: 24px; display: flex; flex-direction: column; width: 312px; max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); overflow: hidden; border-radius: 24px; background: rgba(255, 255, 255, 0.8); -webkit-backdrop-filter: blur(28px) saturate(170%); backdrop-filter: blur(28px) saturate(170%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7), 0 24px 60px -12px rgba(20, 18, 16, 0.3), 0 2px 8px rgba(20, 18, 16, 0.08); color: var(--bc-ink); --bc-field: rgba(20, 18, 16, 0.055); }
+.dark .bd { background: rgba(28, 29, 33, 0.82); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 24px 60px -12px rgba(0, 0, 0, 0.6); --bc-field: rgba(255, 255, 255, 0.08); }
+.bd.is-phone { top: auto; right: 0; bottom: 0; left: 0; width: auto; max-height: 62vh; padding-bottom: env(safe-area-inset-bottom, 0px); border-radius: 26px 26px 0 0; background: rgba(255, 255, 255, 0.9); }
+.dark .bd.is-phone { background: rgba(28, 29, 33, 0.92); }
+@media (prefers-reduced-transparency: reduce) { .bd, .bd.is-phone { background: #FFFFFF; -webkit-backdrop-filter: none; backdrop-filter: none; } .dark :is(.bd, .bd.is-phone) { background: #1F2024; } }
+.bd > header { position: relative; display: flex; flex: none; align-items: center; gap: 6px; padding: 12px 12px 8px 18px; }
+.bd.is-phone > header { padding: 16px 12px 6px 18px; touch-action: none; }
+.bd.is-phone > header::before { content: ''; position: absolute; top: 7px; left: 50%; width: 34px; height: 4px; margin-left: -17px; border-radius: 999px; background: color-mix(in srgb, var(--bc-ink) 20%, transparent); }
+.bd h2 { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.5; }
+.bd-round { position: relative; display: grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--bc-field); color: var(--bc-ink); cursor: pointer; }
+.bd-round::after { content: ''; position: absolute; inset: -7px -3px; }
+.bd.is-phone .bd-round { margin: 0 4px; }
+.bd.is-phone .bd-round::after { inset: -7px; }
+.bd-round:hover { background: color-mix(in srgb, var(--bc-ink) 12%, transparent); }
+.bd-round svg { width: 15px; height: 15px; }
+.bd-tabs { display: flex; flex: none; gap: 2px; margin: 0 14px; padding: 3px; border-radius: 999px; background: var(--bc-field); }
+.bd-tabs button { position: relative; flex: 1; min-width: 0; height: 30px; border-radius: 999px; font-size: 13px; font-weight: 500; line-height: 1.5; color: color-mix(in srgb, var(--bc-ink) 78%, transparent); white-space: nowrap; cursor: pointer; }
+.bd.is-phone .bd-tabs button { height: 34px; }
+.bd.is-phone .bd-tabs button::after { content: ''; position: absolute; inset: -5px 0; }
+.bd-tabs button[aria-selected="true"] { background: var(--bc-card); box-shadow: 0 1px 4px rgba(20, 18, 16, 0.14); font-weight: 600; color: var(--bc-ink); }
+.dark .bd-tabs button[aria-selected="true"] { background: rgba(255, 255, 255, 0.17); box-shadow: none; }
+.bd-body { display: grid; flex: 1; align-content: start; gap: 12px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 14px 16px; scrollbar-width: none; }
+.bd-body::-webkit-scrollbar { display: none; }
+.bd.is-phone .bd-body { min-height: 262px; padding: 14px 16px 16px; }
+.bd-hint { font-size: 12px; line-height: 1.6; color: var(--bc-soft); text-wrap: balance; }
+.bd-problem { padding: 10px 14px; border-radius: 12px; background: #FDECEC; font-size: 13px; line-height: 1.6; color: #A32B2B; }
 .dark .bd-problem { background: rgba(241, 154, 154, 0.14); color: #F5B5B5; }
-.bd-covers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.bd-covers button { position: relative; height: 62px; border-radius: 12px; overflow: hidden; cursor: pointer; }
-.bd-covers button > :is(svg, img) { display: block; width: 100%; height: 100%; object-fit: cover; }
-.bd-covers button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bc-card), 0 0 0 4.5px #E65F2B; }
-.bd-covers button > i { position: absolute; right: 7px; bottom: 7px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #E65F2B; color: #FFFFFF; }
-.bd-covers button > i svg { width: 14px; height: 14px; stroke-width: 3; }
+/* Covers stand upright, as wallpapers do; on phones two rows go by sideways, so the sheet stays low. */
+.bd-covers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 84px; gap: 8px; max-height: 352px; margin: -4px; padding: 4px; overflow-y: auto; scrollbar-width: none; }
+.bd-covers::-webkit-scrollbar { display: none; }
+.bd.is-phone .bd-covers { grid-template-rows: repeat(2, 96px); grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 74px; grid-auto-rows: auto; max-height: none; margin: -4px -16px; padding: 4px 16px; overflow-x: auto; }
+.bd-covers button { position: relative; border-radius: 13px; overflow: hidden; cursor: pointer; }
+.bd-covers button > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.bd-covers button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bc-card), 0 0 0 4px #E65F2B; }
+.bd-covers button > i { position: absolute; right: 5px; bottom: 5px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #E65F2B; color: #FFFFFF; }
+.bd-covers button > i svg { width: 11px; height: 11px; stroke-width: 3.4; }
+.bd-covers .bd-mine { display: grid; align-content: center; justify-items: center; gap: 5px; padding: 0 5px; background: var(--bc-field); font-size: 11.5px; font-weight: 500; line-height: 1.45; text-align: center; text-wrap: balance; color: var(--bc-ink); }
+.bd-covers .bd-mine svg { width: 19px; height: 19px; }
 .bd :is(button, input):focus-visible { outline: 2px solid #E65F2B; outline-offset: 2px; }
-.bd-adds { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
-.bd-add { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--bc-line); border-radius: 12px; background: var(--bc-card); font-size: 14px; font-weight: 500; line-height: 1.5; cursor: pointer; }
-.bd-add:hover:not(:disabled) { background: var(--bc-bed); }
+.bd-adds { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.bd-add { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; padding: 0 12px; border-radius: 999px; background: var(--bc-field); font-size: 13px; font-weight: 500; line-height: 1.5; cursor: pointer; }
+.bd.is-phone .bd-add { min-height: 44px; }
+.bd-add:hover:not(:disabled) { background: color-mix(in srgb, var(--bc-ink) 11%, transparent); }
 .bd-add:disabled { opacity: 0.6; cursor: default; }
-.bd-add svg { width: 17px; height: 17px; }
-.bd-own { display: grid; gap: 8px; }
-.bd-own label { display: grid; gap: 4px; font-size: 13px; line-height: 1.5; color: var(--bc-soft); }
+.bd-add svg { width: 16px; height: 16px; }
+.bd-own { display: flex; align-items: flex-end; gap: 14px; }
+.bd-own label { display: grid; flex: 1; gap: 2px; font-size: 12.5px; line-height: 1.5; color: var(--bc-soft); }
 .bd-own input { width: 100%; height: 28px; accent-color: #E65F2B; cursor: pointer; }
-.bd-own button { display: inline-flex; align-items: center; justify-self: start; gap: 6px; min-height: 40px; font-size: 13.5px; line-height: 1.5; color: #C43A3A; cursor: pointer; }
+.bd-own button { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 36px; font-size: 13px; line-height: 1.5; color: #B93434; cursor: pointer; }
+.bd.is-phone .bd-own button { min-height: 44px; }
 .dark .bd-own button { color: #F19A9A; }
-.bd-own button svg { width: 16px; height: 16px; }
-.bd-words { display: grid; gap: 4px; min-width: 0; font-size: 13px; line-height: 1.5; color: var(--bc-soft); }
-.bd-words input { width: 100%; min-width: 0; height: 44px; padding: 0 13px; border: 1px solid var(--bc-line); border-radius: 10px; background: var(--bc-card); font-size: 15px; color: var(--bc-ink); }
+.bd-own button svg { width: 15px; height: 15px; }
+.bd-words { display: grid; gap: 4px; min-width: 0; font-size: 12.5px; line-height: 1.5; color: var(--bc-soft); }
+.bd-words input { width: 100%; min-width: 0; height: 38px; padding: 0 13px; border-radius: 12px; background: var(--bc-field); font-size: 14px; color: var(--bc-ink); }
+.bd.is-phone .bd-words input { height: 44px; }
 .bd.is-phone :is(.bd-words input, .bd-note input) { font-size: 16px; }
-.bd input::placeholder { color: var(--bc-soft); opacity: 0.85; }
-.bd-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-size: 14.5px; line-height: 1.5; cursor: pointer; }
-.bd-switch input { position: relative; flex: none; width: 48px; height: 28px; border-radius: 999px; background: #CFCAC4; appearance: none; transition: background 0.18s; cursor: pointer; }
+.bd input::placeholder { color: var(--bc-soft); opacity: 0.9; }
+.bd-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; font-size: 13.5px; line-height: 1.5; cursor: pointer; }
+.bd.is-phone .bd-switch { min-height: 44px; font-size: 14.5px; }
+.bd-switch input { position: relative; flex: none; width: 42px; height: 26px; border-radius: 999px; background: #CFCAC4; appearance: none; transition: background 0.18s; cursor: pointer; }
 .dark .bd-switch input { background: #4A4B52; }
-.bd-switch input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); transition: transform 0.18s; }
+.bd-switch input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); transition: transform 0.18s; }
 .bd-switch input:checked { background: #E65F2B; }
-.bd-switch input:checked::after { transform: translateX(20px); }
-.bd-pins { display: grid; gap: 12px; }
-.bd-pins li { display: grid; grid-template-columns: 58px minmax(0, 1fr) 44px; align-items: end; gap: 10px; }
-.bd-pins li > :is(img, .bd-paper) { width: 58px; height: 58px; border-radius: 8px; object-fit: cover; }
-.bd-pins li > button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; color: var(--bc-soft); cursor: pointer; }
-.bd-pins li > button:hover { background: var(--bc-bed); color: var(--bc-ink); }
-.bd-pins li > button svg { width: 18px; height: 18px; }
+.bd-switch input:checked::after { transform: translateX(16px); }
+.bd-pins { display: grid; gap: 8px; }
+.bd-pins li { display: grid; grid-template-columns: 38px minmax(0, 1fr) 36px; align-items: center; gap: 9px; }
+.bd.is-phone .bd-pins li { grid-template-columns: 44px minmax(0, 1fr) 44px; }
+.bd-pins li > :is(img, .bd-paper) { width: 100%; aspect-ratio: 1; border-radius: 10px; object-fit: cover; }
+.bd-pins li > button { display: grid; place-items: center; height: 36px; border-radius: 50%; color: var(--bc-soft); cursor: pointer; }
+.bd.is-phone .bd-pins li > button { height: 44px; }
+.bd-pins li > button:hover { background: var(--bc-field); color: var(--bc-ink); }
+.bd-pins li > button svg { width: 16px; height: 16px; }
 .bd-paper { display: block; box-shadow: inset 0 0 0 1px rgba(20, 18, 16, 0.14); }
 .bd-note { display: grid; gap: 10px; }
-.bd-note > input { width: 100%; height: 64px; padding: 0 16px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(20, 18, 16, 0.14); font-size: 15px; font-weight: 500; color: #1C1917; text-align: center; }
+.bd-note > input { width: 100%; height: 56px; padding: 0 16px; border-radius: 12px; box-shadow: inset 0 0 0 1px rgba(20, 18, 16, 0.14); font-size: 14.5px; font-weight: 500; color: #1C1917; text-align: center; }
 .bd-note > input::placeholder { font-weight: 400; color: #5C5550; }
-.bd-note > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bd-note > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .bd-note > div > span { display: flex; gap: 6px; margin-right: auto; }
-.bd-note .bd-paper { width: 30px; height: 30px; border-radius: 8px; cursor: pointer; }
-.bd.is-phone .bd-note .bd-paper { width: 40px; height: 44px; }
+.bd-note .bd-paper { width: 24px; height: 24px; border-radius: 50%; cursor: pointer; }
+.bd.is-phone .bd-note .bd-paper { width: 34px; height: 44px; border: 5px solid transparent; border-width: 10px 5px; background-clip: padding-box; box-shadow: none; }
 .bd-note .bd-paper[aria-pressed="true"] { box-shadow: inset 0 0 0 2.5px #E65F2B; }
-.bd-quiet, .bd-strong { min-height: 44px; padding: 0 16px; border-radius: 10px; font-size: 14px; font-weight: 500; line-height: 1.5; cursor: pointer; }
+.bd-quiet, .bd-strong { min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 500; line-height: 1.5; cursor: pointer; }
+.bd.is-phone :is(.bd-quiet, .bd-strong) { min-height: 44px; padding: 0 16px; }
 .bd-quiet { color: var(--bc-soft); }
-.bd-strong { background: #E65F2B; color: #FFFFFF; }
-.bd-strong:disabled { background: var(--bc-bed); color: var(--bc-soft); cursor: default; }
-.bd-reset { display: inline-flex; align-items: center; justify-self: start; gap: 7px; min-height: 44px; font-size: 14px; line-height: 1.5; color: var(--bc-soft); cursor: pointer; }
-.bd-reset svg { width: 16px; height: 16px; }
-.bd-reset:hover { color: var(--bc-ink); }
-.bd-clear { display: grid; gap: 10px; padding: 14px 16px; border-radius: 14px; background: var(--bc-bed); font-size: 14px; line-height: 1.6; color: var(--bc-ink); }
+.bd-strong { background: #E65F2B; color: #FFFFFF; font-weight: 600; }
+.bd-strong:disabled { background: var(--bc-field); color: var(--bc-soft); cursor: default; }
+.bd-clear { display: grid; gap: 12px; padding: 14px 16px; border-radius: 16px; background: var(--bc-field); font-size: 13.5px; line-height: 1.6; color: var(--bc-ink); }
 .bd-clear > div { display: flex; justify-content: flex-end; gap: 8px; }
-.bd-papers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.bd-papers button { display: grid; justify-items: center; gap: 6px; font-size: 13px; line-height: 1.5; cursor: pointer; }
-.bd-papers i { width: 100%; height: 52px; border-radius: 10px; background-color: #F7F6F4; box-shadow: inset 0 0 0 1px var(--bc-line); }
+.bd-papers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.bd-papers button { display: grid; justify-items: center; gap: 6px; font-size: 12.5px; line-height: 1.5; cursor: pointer; }
+.bd-papers i { width: 100%; height: 84px; border-radius: 13px; background-color: #F7F6F4; box-shadow: inset 0 0 0 1px var(--bc-line); }
 .dark .bd-papers i { background-color: #141519; }
 .bd-papers i.is-plain { background-color: var(--bc-card); }
 .bd-papers i.is-dots { background-image: radial-gradient(#B9B3AC 1.2px, transparent 1.5px); background-size: 11px 11px; }
@@ -251,4 +287,21 @@
 .bd-papers i.is-lines { background-image: linear-gradient(#CFCAC4 1px, transparent 1px); background-size: 100% 13px; }
 .bd-papers button[aria-pressed="true"] i { box-shadow: inset 0 0 0 2.5px #E65F2B; }
 .bd-papers button[aria-pressed="true"] { font-weight: 600; }
-@media (prefers-reduced-motion: reduce) { .bc-pins li, .bd-beside, .bd-switch input, .bd-switch input::after { transition: none; } }
+
+/* จัดการสถานะ and เพิ่มงาน over the board, the table and the timeline (BoardActs.tsx). */
+.wb-act { --rim: linear-gradient(135deg, #FFFFFF 0%, rgba(255, 255, 255, 0.35) 34%, rgba(20, 18, 16, 0.06) 66%, rgba(255, 255, 255, 0.9) 100%); position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 8px; height: 34px; padding: 0 14px 0 12px; border-radius: 999px; background: color-mix(in srgb, var(--wb-card) 62%, transparent); -webkit-backdrop-filter: blur(14px) saturate(150%); backdrop-filter: blur(14px) saturate(150%); box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.8), 0 0 0 0.5px rgba(20, 18, 16, 0.09), 0 6px 16px -4px rgba(20, 18, 16, 0.16); font-size: 13px; font-weight: 500; line-height: 1.5; color: var(--wb-text); white-space: nowrap; cursor: pointer; transition: transform 0.16s, box-shadow 0.16s, background-color 0.16s; }
+.wb-act::before { content: ''; position: absolute; inset: 0; padding: 1.25px; border-radius: inherit; background: var(--rim); pointer-events: none; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.wb-act:hover { transform: translateY(-1px); background: color-mix(in srgb, var(--wb-card) 88%, transparent); box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.8), 0 0 0 0.5px rgba(20, 18, 16, 0.1), 0 10px 22px -5px rgba(20, 18, 16, 0.24); }
+.wb-act:active { transform: scale(0.97); }
+.wb-act:focus-visible { outline: 2px solid #E65F2B; outline-offset: 2px; }
+.wb-act > svg { width: 15px; height: 15px; }
+.dark .wb-act { --rim: linear-gradient(135deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.1) 34%, rgba(255, 255, 255, 0.05) 66%, rgba(255, 255, 255, 0.36) 100%); background: rgba(255, 255, 255, 0.1); box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.4); }
+.dark .wb-act:hover { background: rgba(255, 255, 255, 0.16); }
+.wb-act-dots { display: inline-flex; }
+.wb-act-dots i { width: 13px; height: 13px; border-radius: 50%; background: var(--tone-dot); box-shadow: 0 0 0 2px color-mix(in srgb, var(--wb-card) 88%, transparent); }
+.wb-act-dots i + i { margin-left: -4px; }
+.wb-act.is-add, .dark .wb-act.is-add { --rim: linear-gradient(135deg, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0.12) 36%, rgba(255, 255, 255, 0) 66%, rgba(255, 255, 255, 0.5) 100%); gap: 7px; padding: 0 15px 0 6px; background: #E65F2B; box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.35), 0 8px 18px -5px rgba(20, 18, 16, 0.34); font-weight: 600; color: #FFFFFF; }
+.wb-act.is-add:hover, .dark .wb-act.is-add:hover { background: #D9551F; }
+.wb-act.is-add > i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; color: #D35221; }
+.wb-act.is-add > i svg { width: 13px; height: 13px; stroke-width: 3; }
+@media (prefers-reduced-motion: reduce) { .bc-pins li, .bd-beside, .bd-switch input, .bd-switch input::after, .wb-act { transition: none; } .wb-act:hover, .wb-act:active { transform: none; } }
