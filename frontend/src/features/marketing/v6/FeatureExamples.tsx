@@ -12,7 +12,7 @@ import { LineChatWindow, type ChatScene, type ChatThread } from './LineChatWindo
 import { useMedia } from './useMedia';
 import { Ask, Big, Bot, Btn, CI, Head, KV, Me, Rule, Saved } from './lineParts';
 
-export type FeatureKey = 'board' | 'parts' | 'extra' | 'setup' | 'qr' | 'cats' | 'chat' | 'records' | 'slip' | 'docs' | 'sign' | 'brand' | 'remind' | 'chase' | 'monthly' | 'slipPro' | 'tax' | 'report' | 'import' | 'vault' | 'alarm';
+export type FeatureKey = 'board' | 'dress' | 'parts' | 'extra' | 'setup' | 'qr' | 'cats' | 'chat' | 'records' | 'slip' | 'docs' | 'sign' | 'brand' | 'remind' | 'chase' | 'monthly' | 'slipPro' | 'tax' | 'report' | 'import' | 'vault' | 'alarm';
 /** The examples in the order of each plan's lines in shared/planPitch.ts (paid plans' "ทุกอย่างใน … และ" has none), then
  * the landing's own extra lines (PlanCards.tsx EXTRA). */
 export const FEATURE_KEYS: Record<PlanTier, FeatureKey[]> = {
@@ -97,6 +97,10 @@ export const FEATURES: Record<FeatureKey, Feature> = {
     title: 'ตารางงาน 4 มุมมอง', about: 'บอร์ด ปฏิทิน ตาราง และไทม์ไลน์ของงานชุดเดียวกัน ตั้งชื่อขั้นตอนและเลือกสีเองได้ งานขยับก็เลื่อนการ์ดไปช่องถัดไป',
     row: 'ตารางงานและนัดหมาย', values: { free: 'ไม่จำกัด', plus: 'ไม่จำกัด', pro: 'ไม่จำกัด' },
     example: inPhone('phone-calendar', 'หน้าตารางงานแบบปฏิทินของแอปบนมือถือ'),
+  },
+  dress: {
+    title: 'แต่งบอร์ดเป็นของตัวเอง', about: 'เลือกปก 8 แบบหรือใช้รูปของคุณ ตั้งชื่อบอร์ด แปะรูปกับข้อความ และเปลี่ยนพื้นบอร์ดได้',
+    row: 'แต่งบอร์ดเอง', values: EVERY, example: inPhone('phone-dress', 'หน้าแต่งบอร์ดของแอปบนมือถือ มีปกให้เลือก 8 แบบ'),
   },
   parts: {
     title: 'งานหลายชิ้น แยกเป็นงานย่อย', about: 'รับ 10 คลิปในงานเดียว แต่ละคลิปมีสถานะ วันส่ง บรีฟ และไฟล์ของตัวเอง เห็นทันทีว่าส่งแล้วกี่ชิ้น',

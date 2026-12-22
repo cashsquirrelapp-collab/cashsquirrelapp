@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { CONSENT_VERSIONS } from '../../shared/consents';
 import { SUBSCRIPTION } from './sampleData';
-import { PLANNER_NOW, type StoryAt, plannerSnapshot, plannerUser, plannerVersions } from './plannerData';
+import { PIN_FILES, PLANNER_NOW, type StoryAt, plannerSnapshot, plannerUser, plannerVersions } from './plannerData';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const PNGS = path.resolve(process.argv[2] ?? path.join(ROOT, 'build/landing-shots'));
@@ -20,7 +20,7 @@ fs.mkdirSync(PNGS, { recursive: true }); fs.mkdirSync(TARGET, { recursive: true 
 const server = spawn('node', ['build/backend/server.js'], { cwd: ROOT, stdio: 'ignore', env: { ...process.env, NODE_ENV: 'production', APP_URL: 'https://cash-squirrel.test', PORT, HOST: '127.0.0.1' } });
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined });
 
-type Shot = { name: string; path: string; width: number; height: number; scale: number; past?: true; at?: StoryAt; before?: (page: Page) => Promise<void>; clip?: (page: Page) => Promise<{ x: number; y: number; width: number; height: number }>; quality?: number };
+type Shot = { name: string; path: string; width: number; height: number; scale: number; past?: true; at?: StoryAt; before?: (page: Page) => Promise<void>; clip?: (page: Page) => Promise<{ x: number; y: number; width: number; height: number }>; quality?: number; still?: true; resize?: [number, number] };
 const PC = { width: 1440, height: 800, scale: 2, clip: async () => ({ x: 268, y: 14, width: 1156, height: 772 }) }, PHONE = { width: 390, height: 844, scale: 3 };
 const peek = (id: string) => async (page: Page) => {
   await page.locator(`[data-testid="board-card"][data-job="${id}"] .wb-card-open`).first().click();
@@ -42,8 +42,22 @@ const categories = async (page: Page) => {
   await page.clock.runFor(1500);
   await page.waitForTimeout(300);
 };
+/** The board on a phone from its cover down, so the first job is whole; its card's place is what DropCard cuts out (v7/Frames.tsx, v7.css). */
+const nearCover = async (page: Page) => {
+  await page.evaluate(() => { for (const el of [document.scrollingElement!, ...document.querySelectorAll('#main-content, main')]) (el as HTMLElement).scrollTop = 126; });
+  await page.clock.runFor(1500);
+  await page.waitForTimeout(400);
+  const { x, y, width, height } = (await page.locator('[data-testid="board-card"][data-job="job-story"]').boundingBox())!;
+  console.log('job-story lies at', [x * 3, y * 3, width * 3, height * 3].map(Math.round).join(', '), 'of 1170 x 2532');
+};
+const dressPanel = async (page: Page) => {
+  await page.getByRole('button', { name: 'แต่งบอร์ด' }).first().click();
+  await page.getByRole('dialog', { name: 'แต่งบอร์ด' }).waitFor();
+  await page.waitForTimeout(900);
+};
 const SHOTS: Shot[] = [
-  { name: 'board', path: '/calendar?view=board', ...PC },
+  // The dressed board wants more room under its cover: a larger window, made as large as the other three views' pictures.
+  { name: 'board', path: '/calendar?view=board', width: 1600, height: 907, scale: 2, clip: async () => ({ x: 268, y: 14, width: 1316, height: 879 }), resize: [2312, 1544] },
   { name: 'calendar', path: '/calendar?view=calendar', ...PC },
   { name: 'table', path: '/calendar?view=table', ...PC },
   { name: 'timeline', path: '/calendar?view=timeline', ...PC },
@@ -54,7 +68,8 @@ const SHOTS: Shot[] = [
   { name: 'phone-job-parts', path: '/calendar?view=board', ...PHONE, before: phoneJob('job-lot', 'งานย่อย') },
   { name: 'phone-job-extra', path: '/calendar?view=board', ...PHONE, before: phoneJob('job-review', 'คิดเงินเพิ่ม') },
   // the story's phone (v7/Story.tsx): the board in the morning, the job while it is edited
-  { name: 'phone-board', path: '/calendar?view=board', ...PHONE, at: 'morning' },
+  { name: 'phone-board', path: '/calendar?view=board', ...PHONE, at: 'morning', before: nearCover },
+  { name: 'phone-dress', path: '/calendar?view=board', ...PHONE, still: true, before: dressPanel },
   { name: 'phone-calendar', path: '/calendar?view=calendar', ...PHONE, at: 'morning' },
   { name: 'phone-list', path: '/calendar?view=list', ...PHONE, at: 'morning' },
   { name: 'phone-timeline', path: '/calendar?view=timeline', ...PHONE, at: 'morning' },
@@ -68,7 +83,8 @@ try {
     const phone = shot.width < 600;
     const context = await browser.newContext({ viewport: { width: shot.width, height: shot.height }, deviceScaleFactor: shot.scale, locale: 'th-TH', timezoneId: 'Asia/Bangkok', isMobile: phone, hasTouch: phone, reducedMotion: 'reduce', serviceWorkers: 'block' });
     const page = await context.newPage();
-    await page.clock.install({ time: new Date(PLANNER_NOW) });
+    // A panel that slides in needs the real clock running to finish (still); the rest have it moved on by hand.
+    if (shot.still) await page.clock.setFixedTime(new Date(PLANNER_NOW)); else await page.clock.install({ time: new Date(PLANNER_NOW) });
     await page.addInitScript(([email, id, consent]) => {
       const today = new Date().toISOString().split('T')[0];
       localStorage.setItem('cashflow_dark_mode', 'false');
@@ -84,20 +100,21 @@ try {
     await page.route('**/api/auth*', route => route.fulfill({ json: { session: { user: plannerUser } } }));
     await page.route('**/api/profile', route => route.fulfill({ json: { userId: plannerUser.id, publicId: 'SQ-0000000001', displayName: 'มิ้นท์', lineLinked: true } }));
     await page.route('**/api/vault', route => route.fulfill({ json: { files: [] } }));
+    await page.route('**/api/vault-file*', route => { const id = new URL(route.request().url()).searchParams.get('id') as keyof typeof PIN_FILES; return route.fulfill({ contentType: 'image/svg+xml', path: path.join(TARGET, 'pins', `${PIN_FILES[id]}.svg`) }); });
     await page.route('**/api/groups?*', route => route.fulfill({ json: { systemRole: 'user', groups: [], invitations: [], total: 0, page: 0 } }));
     await page.route('**/api/data*', route => (route.request().method() === 'GET'
       ? route.fulfill({ json: { snapshot: plannerSnapshot(shot.past, shot.at), versions: plannerVersions(shot.past), subscription: SUBSCRIPTION.free } })
       : route.fulfill({ json: { ok: true } })));
     await page.goto(`${BASE}${shot.path}`, { waitUntil: 'networkidle' });
     await page.evaluate(() => document.fonts.ready);
-    await page.clock.runFor(9000); // the corner squirrel's morning words come and go
+    if (!shot.still) await page.clock.runFor(9000); // the corner squirrel's morning words come and go
     await page.waitForTimeout(500);
     // the corner helper stands over the page's edge; the pictures show the page itself
     await page.addStyleTag({ content: '.asx-buddy, .asx-buddy-wrap, [data-testid="assistant-buddy"] { display: none !important } [data-testid="calendar-job-peek"], :has(> [data-testid="calendar-job-peek"]) { opacity: 1 !important; transform: none !important }' });
     await shot.before?.(page);
     const png = path.join(PNGS, `${shot.name}.png`);
     await page.screenshot({ path: png, clip: await shot.clip?.(page) });
-    execFileSync('cwebp', ['-quiet', '-q', String(shot.quality ?? 86), '-m', '6', png, '-o', path.join(TARGET, `${shot.name}.webp`)]);
+    execFileSync('cwebp', ['-quiet', '-q', String(shot.quality ?? 86), '-m', '6', ...(shot.resize ? ['-resize', ...shot.resize.map(String)] : []), png, '-o', path.join(TARGET, `${shot.name}.webp`)]);
     console.log(shot.name, Math.round(fs.statSync(path.join(TARGET, `${shot.name}.webp`)).size / 1024), 'KB');
     await context.close();
   };

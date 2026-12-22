@@ -1,0 +1,70 @@
+import React from 'react';
+import { BOARD_COVERS, type BoardCoverId, type BoardLook } from '../../../../../shared/boardLook';
+import { T, tr } from '../../../i18n/tr';
+import { BoardArt } from '../../calendar/BoardArt';
+import { BoardCover } from '../../calendar/BoardCover';
+import { COVER_NAMES } from '../../calendar/coverNames';
+import { useMedia } from '../v6/useMedia';
+
+// แต่งบอร์ด on the landing (owner, 2026-12-22: "บอร์ดเป็นจุดขายหลักของหน้า landing ด้วย เลยอยากให้ส่วนนี้สวยที่สุด"): the app's own cover, not a
+// picture of it, dressed eight ways by eight made-up people. The covers go by one by one until a visitor presses one.
+const CAMERA = 'camera', SEA = 'sea';
+const LOOKS: Record<BoardCoverId, { title: string; line: string; pins: { file?: string; text: string; tone?: number }[] }> = {
+  sunrise: { title: T('สตูดิโอของฉัน'), line: T('เริ่มเช้า เลิกตรงเวลา'), pins: [{ text: T('หยุดวันอาทิตย์'), tone: 4 }, { file: CAMERA, text: T('กล้องตัวใหม่') }, { text: T('ลูกค้าประจำ 5 ราย'), tone: 3 }] },
+  calendar: { title: T('คิวงานปีหน้า'), line: T('เดือนละ 8 งานกำลังดี'), pins: [{ file: SEA, text: T('ทะเลเมษา') }, { text: T('รับงานถึงวันที่ 20'), tone: 1 }, { text: T('หยุดวันอาทิตย์'), tone: 2 }] },
+  coins: { title: T('ปีนี้ต้องได้กล้อง'), line: T('เก็บจากค่างานทุกเดือน'), pins: [{ file: CAMERA, text: T('กล้องตัวใหม่') }, { text: T('เดือนละ 3,000'), tone: 1 }, { file: SEA, text: T('ถ่ายที่ทะเล') }] },
+  receipts: { title: T('เก็บเงินให้ครบทุกงาน'), line: T('ส่งงานวันไหน วางบิลวันนั้น'), pins: [{ text: T('ขอมัดจำก่อนเริ่ม'), tone: 0 }, { text: T('ลูกค้าประจำ 5 ราย'), tone: 3 }, { file: CAMERA, text: T('กล้องตัวใหม่') }] },
+  hills: { title: T('ปี 2570'), line: T('ขึ้นดอยให้ได้สักครั้ง'), pins: [{ text: T('พักร้อน 10 วัน'), tone: 1 }, { file: CAMERA, text: T('กล้องตัวใหม่') }, { file: SEA, text: T('ทะเลเมษา') }] },
+  path: { title: T('จากฟรีแลนซ์สู่สตูดิโอ'), line: T('ทีละงาน ทีละก้าว'), pins: [{ text: T('หาทีมตัดต่อ 1 คน'), tone: 4 }, { file: CAMERA, text: T('กล้องตัวใหม่') }, { text: T('เช่าห้องทำงาน'), tone: 1 }] },
+  desk: { title: T('งานของมิ้นท์ 2570'), line: T('รับแต่งานที่อยากทำ'), pins: [{ file: CAMERA, text: T('กล้องตัวใหม่') }, { text: T('งานเสร็จก่อนห้าโมง'), tone: 1 }, { file: SEA, text: T('ทะเลเมษา') }] },
+  acorns: { title: T('บอร์ดของมิ้นท์'), line: T('งานดี ลูกค้าดี นอนเร็ว'), pins: [{ file: SEA, text: T('ทะเลเมษา') }, { text: T('นอนก่อนเที่ยงคืน'), tone: 4 }, { file: CAMERA, text: T('กล้องตัวใหม่') }] },
+};
+// The figures of the same made-up December as the board's picture above (scripts/landing/plannerData.ts).
+const SAMPLE = { figures: { received: 43500, owed: 93100, open: 6 }, src: (id: string) => `/landing-v7/pins/${id}.svg` };
+const lookOf = (cover: BoardCoverId): BoardLook => {
+  const { title, line, pins } = LOOKS[cover];
+  return { cover, title: tr(title), line: tr(line), pins: pins.map((pin, at) => ({ id: `pin-${cover}${at}`, ...pin, text: tr(pin.text) })) };
+};
+/** How long each cover stays while nobody has pressed one. */
+const STAY = 3200, TURN = 700;
+
+export default function DressStage() {
+  const phone = useMedia('(max-width: 743px)');
+  const [cover, setCover] = React.useState<BoardCoverId>('sunrise');
+  /** The cover before, kept under the new one while that one opens over it. */
+  const [under, setUnder] = React.useState<BoardCoverId | null>(null);
+  const [picked, setPicked] = React.useState(false);
+  const [seen, setSeen] = React.useState(false);
+  const stage = React.useRef<HTMLDivElement>(null);
+  const show = React.useCallback((next: BoardCoverId) => { setUnder(cover); setCover(next); }, [cover]);
+  React.useEffect(() => {
+    if (!stage.current || typeof IntersectionObserver === 'undefined') return;
+    const watch = new IntersectionObserver(([entry]) => setSeen(entry.isIntersecting), { threshold: 0.6 });
+    watch.observe(stage.current);
+    return () => watch.disconnect();
+  }, []);
+  React.useEffect(() => {
+    if (!under) return;
+    const timer = window.setTimeout(() => setUnder(null), TURN);
+    return () => window.clearTimeout(timer);
+  }, [under, cover]);
+  React.useEffect(() => {
+    if (picked || !seen || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = window.setTimeout(() => show(BOARD_COVERS[(BOARD_COVERS.indexOf(cover) + 1) % BOARD_COVERS.length]), STAY);
+    return () => window.clearTimeout(timer);
+  }, [cover, picked, seen, show]);
+  const layer = (id: BoardCoverId, className: string) => <div key={id} className={className} inert aria-hidden="true"><BoardCover look={lookOf(id)} phone={phone} sample={SAMPLE} /></div>;
+  return (
+    <>
+      <div className="v7-dress-stage" ref={stage} role="img" aria-label={tr('ตัวอย่างบอร์ดที่แต่งแล้ว ปก {0}', tr(COVER_NAMES[cover]))}>
+        {under && under !== cover && layer(under, 'v7-dress-layer is-under')}
+        {layer(cover, `v7-dress-layer${under ? ' is-new' : ''}`)}
+      </div>
+      <div className="v7-dress-covers" role="group" aria-label={tr('ปก')}>
+        {BOARD_COVERS.map(id => (
+          <button key={id} type="button" aria-pressed={id === cover} aria-label={tr('ปก {0}', tr(COVER_NAMES[id]))} onClick={() => { setPicked(true); if (id !== cover) show(id); }}><BoardArt cover={id} /></button>
+        ))}
+      </div>
+    </>
+  );
+}

@@ -5,6 +5,7 @@ import { BOARD_COVERS, BOARD_LINE_MAX, BOARD_NOTE_MAX, BOARD_NOTE_TONES, BOARD_P
 import { vaultFileUrl } from '../../services/vault';
 import { useVaultMaybe } from '../vault/VaultProvider';
 import { Drawer } from '../../components/ui/Drawer';
+import { COVER_NAMES } from './coverNames';
 import { BoardArt } from './BoardArt';
 import { BoardCover } from './BoardCover';
 import { PICTURE_ACCEPT, boardPicture } from './boardPicture';
@@ -14,7 +15,6 @@ import './boardLook.css';
 // แต่งบอร์ด (owner, 2026-12-22): the cover, the name, the paper and what is pinned, each kept the moment it is chosen, as everywhere else on
 // ตารางงาน. On computers the board beside it changes at once and is not dimmed; on phones the cover is shown at the top of the sheet.
 
-const COVER_NAMES: Record<BoardCoverId, string> = { sunrise: T("เช้าวันใหม่"), calendar: T("ปฏิทิน"), coins: T("เงินเข้า"), receipts: T("บิล"), hills: T("ยอดเขา"), path: T("เส้นทาง"), desk: T("โต๊ะทำงาน"), acorns: T("ลูกโอ๊ก") };
 const PAPER_NAMES: Record<BoardPaper, string> = { plain: T("เรียบ"), dots: T("จุด"), grid: T("ตาราง"), lines: T("เส้น") };
 
 /** A field that keeps what is typed a moment after the last letter, and at once when it is left. */

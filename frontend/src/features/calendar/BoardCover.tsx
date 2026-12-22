@@ -13,16 +13,23 @@ import './boardLook.css';
 // and where the work and the money stand, and what they pinned. The label is solid, so its words are read on any picture. Everything stands in
 // the flow: the label and the pins never lie on each other.
 
+const NO_JOBS: readonly Job[] = [];
+
 /** A picture from คลังเอกสาร; one deleted there is simply not on the board any more. */
-function Picture({ id, className, style, alt, onGone }: { id: string; className?: string; style?: React.CSSProperties; alt: string; onGone: (id: string) => void }) {
-  return <img className={className} style={style} src={vaultFileUrl(id)} alt={alt} decoding="async" draggable={false} onError={() => onGone(id)} />;
+function Picture({ id, src = vaultFileUrl(id), className, style, alt, onGone }: { id: string; src?: string; className?: string; style?: React.CSSProperties; alt: string; onGone: (id: string) => void }) {
+  return <img className={className} style={style} src={src} alt={alt} decoding="async" draggable={false} onError={() => onGone(id)} />;
 }
 
-export function BoardCover({ look, jobs, phone = false, onDress }: { look: BoardLook; jobs: readonly Job[]; phone?: boolean; onDress?: () => void }) {
+export function BoardCover({ look, jobs = NO_JOBS, phone = false, onDress, sample }: {
+  look: BoardLook; jobs?: readonly Job[]; phone?: boolean; onDress?: () => void;
+  /** The landing's example board (marketing/v7/DressStage.tsx): its own figures, and where its pictures are. */
+  sample?: { figures: ReturnType<typeof boardFigures>; src: (id: string) => string };
+}) {
   const [gone, setGone] = React.useState<readonly string[]>([]);
   const lost = (id: string) => setGone(list => (list.includes(id) ? list : [...list, id]));
   const [large, setLarge] = React.useState<BoardPin | null>(null);
-  const figures = React.useMemo(() => boardFigures(jobs, toLocalDateKey().slice(0, 7)), [jobs]);
+  const counted = React.useMemo(() => boardFigures(jobs, toLocalDateKey().slice(0, 7)), [jobs]);
+  const figures = sample?.figures ?? counted;
   const own = ownCover(look), picture = own && !gone.includes(own) ? own : null;
   const pins = (look.pins ?? []).filter(pin => !pin.file || !gone.includes(pin.file));
   const label = look.title || look.line || !look.hideMoney;
@@ -51,7 +58,7 @@ export function BoardCover({ look, jobs, phone = false, onDress }: { look: Board
             {pins.map(pin => (
               <li key={pin.id} className={pin.file ? 'is-picture' : `is-note is-n${pin.tone ?? 0}`}>
                 {pin.file
-                  ? <button type="button" onClick={() => setLarge(pin)} aria-label={pin.text ? tr("ดูรูป {0}", pin.text) : tr("ดูรูปที่แปะไว้")}><Picture id={pin.file} alt="" onGone={lost} />{pin.text && <span>{pin.text}</span>}</button>
+                  ? <button type="button" onClick={() => setLarge(pin)} aria-label={pin.text ? tr("ดูรูป {0}", pin.text) : tr("ดูรูปที่แปะไว้")}><Picture id={pin.file} src={sample?.src(pin.file)} alt="" onGone={lost} />{pin.text && <span>{pin.text}</span>}</button>
                   : <p>{pin.text}</p>}
               </li>
             ))}

@@ -15,7 +15,7 @@ import './featureShowcase.css';
 
 // Managing jobs first (owner, 2026-12-22), then what the day after it needs. The first line of each topic is on Free.
 const GROUPS: { name: string; keys: FeatureKey[] }[] = [
-  { name: T('จัดการงาน'), keys: ['board', 'parts', 'extra', 'setup'] },
+  { name: T('จัดการงาน'), keys: ['board', 'dress', 'parts', 'extra', 'setup'] },
   { name: T('เตือนและตามเงิน'), keys: ['alarm', 'qr', 'remind', 'chase'] },
   { name: T('เอกสาร'), keys: ['docs', 'sign', 'brand', 'vault'] },
   { name: T('รายรับรายจ่าย'), keys: ['chat', 'slip', 'records', 'import'] },

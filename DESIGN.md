@@ -316,7 +316,9 @@ older note below says otherwise, this one holds.
   and figures all the way (9,000, a third round of edits 500, 9,500, 3% withheld 285, 9,215 received). Krarok reminds the person; the person
   talks to the client.
 - Phone first (owner: "Krarok lives in LINE, so show it on a phone"): the first screen and the whole story are on a phone, on every size. The
-  computer comes once, after the day, as the place for the big board (`v7/BigBoard.tsx`), then ใช้ร่วมกับ in one row.
+  computer comes once, after the day, as the place for the big board (`v7/BigBoard.tsx`), then แต่งบอร์ด to try
+  (`v7/DressStage.tsx`: the app's own cover, live, in its eight drawings; they go by until one is pressed), then ใช้ร่วมกับ in one row.
+  Every board picture is the dressed board.
 - The squirrel is the app's own `Mascot`, never redrawn, without headset or costume (owner, after a version drawn for the page: "Don't draw a new
   squirrel"). `SiteSquirrel` stands still in one of four poses; `LiveSquirrel` moves it with the app's own walk and jump.
 - The light of the day: each scene is a flat tile (phones) or panel (computers): #F4F2F0 by day, `--rust` for the board and at sunset (the money

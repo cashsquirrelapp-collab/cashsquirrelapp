@@ -1,3 +1,4 @@
+import type { BoardLook } from '../../shared/boardLook';
 import type { Appointment } from '../../shared/appointments';
 import type { Job, JobPart } from '../../shared/types';
 import { sampleUser } from './sampleData';
@@ -66,9 +67,15 @@ export const plannerAppointments: Appointment[] = [
   meet('ap-1', 'ประชุมแบรนด์เอ', 15, '14:00', '15:00'), meet('ap-2', 'ถ่ายงานแบรนด์อี', 18, '10:00', '12:00'), meet('ap-3', 'รับบรีฟคุณบีม', 22, '13:00', '14:00'),
 ];
 
+/** Their board, dressed (แต่งบอร์ด): the two pictures are drawn, frontend/public/landing-v7/pins. */
+export const PIN_FILES = { '00000000-0000-4000-8000-000000000001': 'camera', '00000000-0000-4000-8000-000000000002': 'sea' } as const;
+const [CAMERA, SEA] = Object.keys(PIN_FILES);
+export const plannerLook: BoardLook = { cover: 'desk', title: 'งานของมิ้นท์ 2570', line: 'รับแต่งานที่อยากทำ ส่งตรงเวลา เงินเข้าครบ', paper: 'dots', pins: [
+  { id: 'pin-camera', file: CAMERA, text: 'กล้องตัวใหม่' }, { id: 'pin-note', text: 'งานเสร็จก่อนห้าโมง', tone: 1 }, { id: 'pin-beach', file: SEA, text: 'ทะเลเมษา' }] };
+
 export const plannerSettings = {
   monthlyExpense: 0, monthlyRevenueGoal: 30000, savingsPercentage: 20, profileSetupCompleted: true, userPersona: 'freelance',
-  workStages: STAGES, stageNames: STAGE_NAMES, appointments: plannerAppointments,
+  workStages: STAGES, stageNames: STAGE_NAMES, appointments: plannerAppointments, boardLook: plannerLook,
 };
 /** Five months before, for the report's six-month trend only (the board and the calendar keep to December). */
 const PAST = [[7, 42000, 9800], [8, 38500, 7400], [9, 51000, 11200], [10, 47500, 8600], [11, 62000, 12900]];

@@ -7,6 +7,8 @@ import { LiveSquirrel } from './LiveSquirrel';
 import { gsap, MOTION, useGSAP } from './motion';
 import { VIEWS, type View } from './views';
 
+const DressStage = React.lazy(() => import('./DressStage'));
+
 // The computer, once, after the day on the phone (owner, 2026-12-22: "Bring in the computer only near the end, as the place to open the
 // big board"): the same jobs in ตารางงาน's four views, whole pictures of the app. Phones see the same window, whole. It stands up as the
 // page scrolls, like a laptop's lid opening, while เลขากระรอก walks along its top edge.
@@ -42,6 +44,11 @@ export function BigBoard() {
           </div>
         </div>
         <p className="v7-views-line" aria-live="polite">{keep(tr(now.line))}</p>
+      </div>
+      <div className="v7-dress">
+        <h3>{keep(tr('แต่งบอร์ดให้เป็นของคุณ'))}</h3>
+        <p>{keep(tr('เลือกปกหรือใช้รูปของตัวเอง แปะสิ่งที่อยากได้ไว้ข้างงาน'))}</p>
+        <React.Suspense fallback={<div className="v7-dress-wait" aria-hidden="true" />}><DressStage /></React.Suspense>
       </div>
       <WorksWith />
     </section>

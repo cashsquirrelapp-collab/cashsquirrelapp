@@ -34,7 +34,7 @@ async function bring(page: Page, selector: string, at = 0, middle = false) {
 
 test('one story in order: the day on the phone, the big board, every feature, the problems, the price; the bar goes to the day', async ({ page }) => {
   await open(page, 1440, 900);
-  const order = await page.evaluate(() => [...document.querySelectorAll('main section')].map(el => el.id || el.classList[0]));
+  const order = await page.evaluate(() => [...document.querySelectorAll('main section:not(.bc)')].map(el => el.id || el.classList[0]));
   expect(order.slice(0, 5)).toEqual(['top', 'cl-story', 'cl-planner', 'cl-all', 'cl-problem']);
   expect(await page.evaluate(() => document.querySelector('.cl-problem')!.compareDocumentPosition(document.querySelector('#pricing')!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
   // the parts that told the same things apart are gone
@@ -127,7 +127,7 @@ for (const [width, height] of [[1440, 900], [1024, 768], [820, 1180], [390, 844]
     await expect(part.getByRole('heading', { level: 2 })).toHaveText(/อยากเห็นทุกงานพร้อมกัน\s*เปิดบอร์ดใหญ่ในคอม/);
     const title = await part.locator('h2 .gl-nw').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect()).every(box => box.left >= 0 && box.right <= innerWidth));
     expect(title).toBe(true);
-    await expect(part.getByRole('button')).toHaveText(names);
+    await expect(part.locator('.v7-tabs').getByRole('button')).toHaveText(names);
     await bring(page, '#cl-planner .v7-tabs');
     const lines = new Set<string>();
     for (const name of names) {
@@ -244,4 +244,48 @@ test('with reduced motion nothing waits: no card in the air, no coins, the board
   await expect(page.locator('.v7-tile.is-held')).toHaveCSS('position', 'relative');
   await expect(page.locator('.is-behind')).toHaveCount(0);
   expect(await page.locator('.lc6-thread > *').evaluateAll(nodes => nodes.every(node => getComputedStyle(node).opacity === '1'))).toBe(true);
+});
+
+// แต่งบอร์ด (owner, 2026-12-22: "บอร์ดเป็นจุดขายหลักของหน้า landing ด้วย เลยอยากให้ส่วนนี้สวยที่สุด"): the app's own cover, to try.
+const DRESSED = [['เช้าวันใหม่', 'สตูดิโอของฉัน'], ['ยอดเขา', 'ปี 2570'], ['โต๊ะทำงาน', 'งานของมิ้นท์ 2570'], ['ลูกโอ๊ก', 'บอร์ดของมิ้นท์']] as const;
+const shoot = async (page: Page, name: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }); };
+for (const [width, height] of [[1440, 900], [820, 1180], [390, 844], [320, 568]] as const) {
+  test(`${width}×${height}: the board dressed eight ways, a press changes it, nothing covered or cut`, async ({ page }) => {
+    await open(page, width, height);
+    await shoot(page, `${width}-hero`);
+    await bring(page, '.v7-desk', 0, true); await shoot(page, `${width}-desk`);
+    await bring(page, '.v7-dress'); await page.locator('.v7-dress-covers').waitFor();
+    const stage = page.locator('.v7-dress-stage'), covers = page.locator('.v7-dress-covers button');
+    await expect(covers).toHaveCount(8);
+    await expect(stage).toHaveAccessibleName(/เช้าวันใหม่/);
+    for (const [name, title] of DRESSED) {
+      await covers.and(page.getByRole('button', { name: `ปก ${name}` })).click();
+      await expect(covers.and(page.getByRole('button', { name: `ปก ${name}` }))).toHaveAttribute('aria-pressed', 'true');
+      await expect(stage).toContainText(title);
+      await expect(stage).toContainText('฿43,500');
+      await expect(page.locator('.v7-dress-layer')).toHaveCount(1); // the cover before is gone once this one is open
+      await bring(page, '.v7-dress'); await shoot(page, `${width}-${name}`);
+      expect(await textOverlapIssues(page), name).toEqual([]);
+      // the label and every pin whole on the stage
+      const out = await stage.evaluate(node => { const box = node.getBoundingClientRect(); return [...node.querySelectorAll('.bc-label, .bc-pins li')].map(item => item.getBoundingClientRect()).filter(item => item.left < box.left - 1 || item.right > box.right + 1).length; });
+      expect(out, name).toBe(0);
+      const cut = await stage.evaluate(node => [...node.querySelectorAll('.bc-pins button span, .bc-pins li > p')].filter(item => item.scrollWidth > item.clientWidth + 1 || item.scrollHeight > item.clientHeight + 2).map(item => item.textContent));
+      expect(cut, name).toEqual([]);
+    }
+    for (const box of await covers.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()))) { expect(box.height).toBeGreaterThanOrEqual(width < 744 ? 34 : 44); expect(box.right).toBeLessThanOrEqual(width); }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
+
+test('with motion on, the covers go by by themselves until one is pressed, then that one stays', async ({ page }) => {
+  await open(page, 390, 844, true);
+  await bring(page, '.v7-dress'); await page.locator('.v7-dress-covers').waitFor(); await bring(page, '.v7-dress');
+  const now = page.locator('.v7-dress-covers button[aria-pressed="true"]');
+  await expect(now).toHaveAccessibleName('ปก เช้าวันใหม่');
+  await expect(now).toHaveAccessibleName('ปก ปฏิทิน', { timeout: 6000 });
+  await page.getByRole('button', { name: 'ปก โต๊ะทำงาน' }).click();
+  await page.waitForTimeout(260); await shoot(page, '390-turn');
+  await page.waitForTimeout(4200);
+  await expect(now).toHaveAccessibleName('ปก โต๊ะทำงาน');
+  await expect(page.locator('.v7-dress-layer')).toHaveCount(1);
 });

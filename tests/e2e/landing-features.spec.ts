@@ -43,10 +43,11 @@ for (const [width, height] of [[1440, 900], [1280, 720], [1024, 768], [390, 844]
       const stage = (await all.locator('.fs6-stage').boundingBox())!, box = (await all.locator(selector).first().boundingBox())!;
       expect(box.x >= stage.x && box.x + box.width <= stage.x + stage.width + 1, `${selector} inside its panel`).toBe(true);
     };
-    // จัดการงาน: the four views, งานย่อย, คิดเงินเพิ่ม, เลขาจัดบอร์ด
-    await expect(lines).toHaveText([/ตารางงาน 4 มุมมอง/, /งานย่อย/, /คิดเงินเพิ่ม/, /เลขาจัดบอร์ด/]);
-    for (const line of [1, 2]) { await press(line); await within('.v7-crop'); }
-    await press(3);
+    // จัดการงาน: the four views, แต่งบอร์ด, งานย่อย, คิดเงินเพิ่ม, เลขาจัดบอร์ด
+    await expect(lines).toHaveText([/ตารางงาน 4 มุมมอง/, /แต่งบอร์ดเป็นของตัวเอง/, /งานย่อย/, /คิดเงินเพิ่ม/, /เลขาจัดบอร์ด/]);
+    await press(1); await within('.v7-example');
+    for (const line of [2, 3]) { await press(line); await within('.v7-crop'); }
+    await press(4);
     await expect(all.locator('.fs6-stage')).toContainText('จัดบอร์ดแล้ว');
     // เตือนและตามเงิน › ขอ QR
     await topics.nth(1).click();

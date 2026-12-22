@@ -89,7 +89,10 @@ test('the app\'s own squirrel on the whole landing, in four poses; the app\'s pi
   for (const name of names) assert.ok(existsSync(`frontend/public/landing-v7/${name}.webp`), name);
   // no picture left behind that nothing shows
   const shown = ['v7/Hero.tsx', 'v7/Story.tsx', 'v7/views.ts', 'v7/Frames.tsx', 'v6/FeatureExamples.tsx', 'v6/LineChatWindow.tsx', 'v6/lineSamples.json'].map(file => readFileSync(`${page}/${file}`, 'utf8')).join('\n');
-  for (const file of readdirSync('frontend/public/landing-v7')) assert.ok(shown.includes(file.replace('.webp', '').replace(/^phone-(?=job-)/, '')), file);
+  for (const file of readdirSync('frontend/public/landing-v7').filter(name => name !== 'pins')) assert.ok(shown.includes(file.replace('.webp', '').replace(/^phone-(?=job-)/, '')), file);
+  // the drawings pinned to the cover to try (v7/DressStage.tsx)
+  const pinned = readFileSync(`${page}/v7/DressStage.tsx`, 'utf8');
+  for (const file of readdirSync('frontend/public/landing-v7/pins')) assert.ok(pinned.includes(`'${file.replace('.svg', '')}'`), file);
 });
 
 test('the landing\'s first download leaves out the app, and the typefaces load beside the stylesheet', () => {
