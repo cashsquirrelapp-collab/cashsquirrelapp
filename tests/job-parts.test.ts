@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Job, JobPart } from '../shared/types';
-import { PARTS_MAX, PART_FILES_MAX, PART_NAME_MAX, PART_NOTE_MAX, addParts, editPart, movePart, partAsJob, partClosed, partNames, partStagePatch, partTickPatch, partsAllOut, partsOf, partsGroups, partsProgress, partsShown, pieceStageIdOf, withPartFields } from '../shared/jobParts';
+import { PARTS_MAX, PART_FILES_MAX, PART_NAME_MAX, PART_NOTE_MAX, PART_TICKS_MAX, addParts, editPart, movePart, partAsJob, partBackPatch, partClosed, partNames, partSentDayPatch, partStagePatch, partTickPatch, partsAllOut, partsOf, partsGroups, partsProgress, partsShown, pieceStageIdOf, withPartFields } from '../shared/jobParts';
 import { PART_COLUMNS_MAX, PART_FIELDS_MAX, partColumnsOf, withColumn } from '../shared/jobColumns';
 import { NO_STAGE, SENT_STAGE, stageIdOf } from '../shared/workStages';
 import { validateChanges } from '../shared/validation';
@@ -50,23 +50,80 @@ test('a piece is delivered and taken back alone; the job and its money do not ch
 
 const stages = [{ id: 'st-d1', label: 'ดราฟ 1' }, { id: 'st-d2', label: 'ดราฟ 2' }];
 const change = (part: JobPart, patch: Partial<JobPart>): JobPart => ({ ...part, ...patch });
-test('ticking a piece as sent only writes it down: its status and its day stay, and no status takes the tick off', () => {
+test('ticking a piece as sent only writes it down, under the status it has: its status and its planned day stay', () => {
   const draft: JobPart = { id: 'a', name: 'คลิป 1', stage: 'st-d1', date: '2026-12-22' };
   const ticked = change(draft, partTickPatch(draft, '2026-12-21'));
   assert.deepEqual([ticked.sent, ticked.sentDate, ticked.stage, ticked.date, partClosed(ticked)], [true, '2026-12-21', 'st-d1', '2026-12-22', false]);
   assert.equal(pieceStageIdOf(partAsJob(ticked), stages), 'st-d1');
   assert.deepEqual([partAsJob(ticked).isPosted, partAsJob(ticked).postDate], [true, '2026-12-21']);
-  // The client asks for another round: the status moves, what was sent and when is still there.
-  const next = change(ticked, partStagePatch(ticked, 'st-d2', '2026-12-23'));
-  assert.deepEqual([next.sent, next.sentDate, next.stage], [true, '2026-12-21', 'st-d2']);
-  // Passed: under ส่งงานแล้ว, on the day it was sent, and out of there by unticking, where it was before.
-  const closed = change(next, partStagePatch(next, SENT_STAGE, '2026-12-24'));
-  assert.deepEqual([partClosed(closed), closed.sentDate, pieceStageIdOf(partAsJob(closed), stages)], [true, '2026-12-21', SENT_STAGE]);
-  const open = change(closed, partTickPatch(closed, '2026-12-25'));
-  assert.deepEqual([open.sent, open.sentDate, pieceStageIdOf(partAsJob(open), stages)], [false, null, 'st-d2']);
   // One without a status stays without one; one kept before ticks were apart still stands under ส่งงานแล้ว.
   assert.equal(pieceStageIdOf(partAsJob(change({ id: 'b', name: 'ข' }, partTickPatch({}, '2026-12-21'))), stages), NO_STAGE);
   assert.equal(pieceStageIdOf(partAsJob({ id: 'c', name: 'ค', stage: 'st-d1', sent: true, sentDate: '2026-12-19' }), stages), SENT_STAGE);
+});
+
+// Owner, 2026-12-23: "กูอยู่ดราฟต์หนึ่ง กูติ๊กคำว่าส่งแล้ว ... ลูกค้าฟีดแบ็กมา ... กูแก้สถานะเป็นดราฟต์สอง ตรงที่ติ๊กคำว่าส่งแล้วจะยังไม่ติ๊ก เพราะว่าเราส่งแค่ดราฟต์หนึ่ง
+// ถ้าเราเปลี่ยนสถานะกลับเป็นดราฟต์หนึ่ง แสดงว่ามันส่งแล้วก็จะติ๊ก".
+test('the tick is the status\'s own: ดราฟ 2 is not sent because ดราฟ 1 was, and back at ดราฟ 1 it is sent again, on its day', () => {
+  const draft: JobPart = { id: 'a', name: 'คลิป 1', stage: 'st-d1', date: '2026-12-22' };
+  const ticked = change(draft, partTickPatch(draft, '2026-12-21'));
+  // The client asks for another round: at ดราฟ 2 nothing has gone out yet, and the piece counts as still to send.
+  const second = change(ticked, partStagePatch(ticked, 'st-d2', '2026-12-23'));
+  assert.deepEqual([second.stage, second.sent, second.sentDate, second.stageSent, second.date], ['st-d2', false, null, false, '2026-12-22']);
+  assert.deepEqual(partsProgress([second]), { total: 1, sent: 0, next: second });
+  assert.equal(pieceStageIdOf(partAsJob(second), stages), 'st-d2');
+  // Back at ดราฟ 1: that one was sent, on the 21st.
+  const first = change(second, partStagePatch(second, 'st-d1', '2026-12-24'));
+  assert.deepEqual([first.stage, first.sent, first.sentDate, first.stageSent], ['st-d1', true, '2026-12-21', true]);
+  // ดราฟ 2 sent on its own day; each status then shows its own.
+  const sentTwo = change(second, partTickPatch(second, '2026-12-25'));
+  assert.deepEqual([sentTwo.sent, sentTwo.sentDate, sentTwo.sentAt], [true, '2026-12-25', { 'st-d1': '2026-12-21', 'st-d2': '2026-12-25' }]);
+  assert.equal(change(sentTwo, partStagePatch(sentTwo, 'st-d1', '2026-12-26')).sentDate, '2026-12-21');
+  // Unticked at ดราฟ 2: only ดราฟ 2 forgets, ดราฟ 1 is still sent.
+  const untwo = change(sentTwo, partTickPatch(sentTwo, '2026-12-26'));
+  assert.deepEqual([untwo.sent, untwo.sentDate, untwo.sentAt], [false, null, { 'st-d1': '2026-12-21' }]);
+  assert.equal(change(untwo, partStagePatch(untwo, 'st-d1', '2026-12-26')).sent, true);
+  // Without a status is a place of its own too: a tick made there is not ดราฟ 1's, and is there again when the status is taken off.
+  const plain = change({ id: 'b', name: 'ข' }, partTickPatch({}, '2026-12-20'));
+  const named = change(plain, partStagePatch(plain, 'st-d1', '2026-12-21'));
+  assert.deepEqual([named.sent, named.stage], [false, 'st-d1']);
+  assert.deepEqual([change(named, partStagePatch(named, NO_STAGE, '2026-12-22')).sent, change(named, partStagePatch(named, NO_STAGE, '2026-12-22')).sentDate], [true, '2026-12-20']);
+  // Another day given to the tick is the day its status remembers.
+  const redated = change(ticked, partSentDayPatch(ticked, '2026-12-19'));
+  assert.equal(change(change(redated, partStagePatch(redated, 'st-d2', '2026-12-23')), partStagePatch({ ...redated, ...partStagePatch(redated, 'st-d2', '2026-12-23') }, 'st-d1', '2026-12-24')).sentDate, '2026-12-19');
+});
+
+test('ส่งงานแล้ว is the end: sent whatever was ticked on the way, and taken back the piece is at its status with that status\'s tick', () => {
+  const draft: JobPart = { id: 'a', name: 'คลิป 1', stage: 'st-d1' };
+  const ticked = change(draft, partTickPatch(draft, '2026-12-21'));
+  const second = change(ticked, partStagePatch(ticked, 'st-d2', '2026-12-23'));
+  // Passed at ดราฟ 2 without a tick there: sent on the day it is closed.
+  const closed = change(second, partStagePatch(second, SENT_STAGE, '2026-12-24'));
+  assert.deepEqual([partClosed(closed), closed.sent, closed.sentDate, pieceStageIdOf(partAsJob(closed), stages)], [true, true, '2026-12-24', SENT_STAGE]);
+  // "ยังไม่ได้ส่งงาน": ดราฟ 2 again, which was never sent; ดราฟ 1 still was.
+  const open = change(closed, partBackPatch(closed, '2026-12-25'));
+  assert.deepEqual([open.sent, open.sentDate, open.stage, pieceStageIdOf(partAsJob(open), stages)], [false, null, 'st-d2', 'st-d2']);
+  assert.equal(change(open, partStagePatch(open, 'st-d1', '2026-12-25')).sent, true);
+  // Closed from a ticked status it keeps that day, and taken back it is ticked there as before.
+  const closedOne = change(ticked, partStagePatch(ticked, SENT_STAGE, '2026-12-24'));
+  assert.deepEqual([partClosed(closedOne), closedOne.sentDate], [true, '2026-12-21']);
+  const backOne = change(closedOne, partBackPatch(closedOne, '2026-12-25'));
+  assert.deepEqual([backOne.sent, backOne.stageSent, backOne.sentDate, partClosed(backOne)], [true, true, '2026-12-21', false]);
+  // The tick itself pressed off on a closed piece: not sent, and its status forgets.
+  const off = change(closedOne, partTickPatch(closedOne, '2026-12-25'));
+  assert.deepEqual([off.sent, off.sentDate, off.sentAt, pieceStageIdOf(partAsJob(off), stages)], [false, null, {}, 'st-d1']);
+});
+
+test('a tick made before ticks were kept by status belongs to the status the piece stood at', () => {
+  const old: JobPart = { id: 'a', name: 'คลิป 1', stage: 'st-d1', sent: true, stageSent: true, sentDate: '2026-12-20' };
+  const second = change(old, partStagePatch(old, 'st-d2', '2026-12-23'));
+  assert.deepEqual([second.sent, second.sentAt], [false, { 'st-d1': '2026-12-20' }]);
+  assert.deepEqual([change(second, partStagePatch(second, 'st-d1', '2026-12-24')).sent, change(second, partStagePatch(second, 'st-d1', '2026-12-24')).sentDate], [true, '2026-12-20']);
+  // Unticked where it stands, nothing is kept; a piece that never had a tick is saved with no list of them.
+  assert.deepEqual(partTickPatch(old, '2026-12-23'), { sent: false, sentDate: null, stageSent: false });
+  assert.equal('sentAt' in partStagePatch({ id: 'b', name: 'ข' } as JobPart, 'st-d1', '2026-12-23'), false);
+  // Never more ticks than the list of statuses can hold.
+  const many: JobPart = { id: 'm', name: 'ม', stage: 'st-0', sentAt: Object.fromEntries(Array.from({ length: PART_TICKS_MAX }, (_, n) => [`st-${n}`, `2026-11-${String(n % 28 + 1).padStart(2, '0')}`])) };
+  assert.equal(Object.keys(partStagePatch({ ...many, stage: 'st-x', sent: true, stageSent: true, sentDate: '2026-12-01' }, 'st-1', '2026-12-23').sentAt!).length, PART_TICKS_MAX);
 });
 
 test('the job is offered to move on only when every piece is out and none waits under a status of its own', () => {

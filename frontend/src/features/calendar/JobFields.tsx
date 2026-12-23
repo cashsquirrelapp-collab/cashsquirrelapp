@@ -1,6 +1,6 @@
 import React from 'react';
 import { BellRing, CalendarCheck, CalendarDays, Check, ChevronDown, CircleDollarSign, CirclePlus, Clock, Percent, Plus, Search, Tag, User, Wallet, X } from 'lucide-react';
-import type { Job } from '../../../../shared/types';
+import type { Job, JobPart } from '../../../../shared/types';
 import { deliveryDayOf } from '../../../../shared/deliveryDay';
 import { extrasTotal } from '../../../../shared/jobExtras';
 import { jobNetReceivable, WHT_PRESET_RATES } from '../../../../shared/wht';
@@ -44,8 +44,13 @@ export interface JobEditing {
 export type Apply = (patch: Partial<Job>, words: string, back?: boolean) => void;
 
 const MONEY_FIELDS: readonly (keyof Job)[] = ['value', 'received', 'pending', 'paymentStatus', 'installments', 'extras', 'whtRate', 'whtAmount'];
-/** Worth a line of its own: money that changed, or a piece that is gone. Anything else is seen right where it was pressed. */
-const worthSaying = (job: Job, patch: Partial<Job>) => MONEY_FIELDS.some(key => key in patch) || Boolean(patch.parts && patch.parts.length < (job.parts?.length ?? 0));
+/** A piece whose ส่งแล้ว changed because its status did: the tick is the status's own (shared/jobParts.ts), and nobody pressed it. */
+const tickFollowed = (job: Job, parts: readonly JobPart[]) => parts.some(part => {
+  const was = job.parts?.find(item => item.id === part.id);
+  return Boolean(was) && (was!.stage ?? null) !== (part.stage ?? null) && (was!.sent === true) !== (part.sent === true);
+});
+/** Worth a line of its own: money that changed, a piece that is gone, or a tick that followed a status. Anything else is seen right where it was pressed. */
+const worthSaying = (job: Job, patch: Partial<Job>) => MONEY_FIELDS.some(key => key in patch) || Boolean(patch.parts && (patch.parts.length < (job.parts?.length ?? 0) || tickFollowed(job, patch.parts)));
 
 /**
  * Keeps a change. Money and what was taken out are said in one line, with เลิกทำ for the last one; the rest is only read out (owner, 2026-12-23: "ไม่จำเป็นต้องบอก

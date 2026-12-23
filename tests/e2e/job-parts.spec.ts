@@ -183,36 +183,50 @@ test('computer: a job becomes 30 pieces with one name and a count, on days of th
  await expect(box).toContainText('1 จาก 30');
 });
 
-test('ส่งแล้ว is only written down: the status and the due day stay, whatever is pressed after it',async({page})=>{
+// The tick is the status's own (owner, 2026-12-23: "กูอยู่ดราฟต์หนึ่ง กูติ๊กคำว่าส่งแล้ว ... กูแก้สถานะเป็นดราฟต์สอง ตรงที่ติ๊กคำว่าส่งแล้วจะยังไม่ติ๊ก เพราะว่าเราส่งแค่
+// ดราฟต์หนึ่ง ถ้าเราเปลี่ยนสถานะกลับเป็นดราฟต์หนึ่ง แสดงว่ามันส่งแล้วก็จะติ๊ก"). The job's money has no part in it.
+test('ส่งแล้ว is written down under the status it has: another status is not sent yet, and back at the first one it is, on its day',async({page})=>{
  const {saved}=await open(page,1440,900);
  await card(page,'lot').locator('.wb-card-open').click();
- const box=page.getByTestId('calendar-job-peek'),piece=row(page,'คลิป 14');
- await piece.getByRole('checkbox').click();
+ const box=page.getByTestId('calendar-job-peek'),piece=row(page,'คลิป 14'),tick=piece.getByRole('checkbox');
+ const pick=async(name:string)=>{await piece.getByRole('button',{name:'สถานะของ คลิป 14'}).click();await page.getByRole('dialog',{name:'เลือกสถานะ'}).getByRole('button',{name,exact:true}).click();};
+ await tick.click();
  await expect.poll(()=>parts(saved)?.[13]).toMatchObject({sent:true,sentDate:'2026-12-12',stage:'st-d1',date:'2026-12-14'});
  await expect(piece).toContainText('ดราฟ 1');await expect(piece).toContainText('14 ธ.ค.');await expect(piece).toContainText('12 ธ.ค.');
  // it was sent the day before
  await piece.getByLabel('วันที่ส่ง คลิป 14').fill('2026-12-11');
  await expect.poll(()=>parts(saved)?.[13].sentDate).toBe('2026-12-11');
- // the client passed the draft: only the status moves
- await piece.getByRole('button',{name:'สถานะของ คลิป 14'}).click();
- await page.getByRole('dialog',{name:'เลือกสถานะ'}).getByRole('button',{name:'Approve',exact:true}).click();
- await expect.poll(()=>parts(saved)?.[13]).toMatchObject({sent:true,sentDate:'2026-12-11',stage:'st-ok',date:'2026-12-14'});
+ // the client answers and the status moves on: nothing has gone out at that one yet, and the words say so
+ await pick('Approve');
+ await expect.poll(()=>parts(saved)?.[13]).toMatchObject({sent:false,sentDate:null,stage:'st-ok',date:'2026-12-14'});
+ await expect(tick).toHaveAttribute('aria-checked','false');
+ await expect(box.locator('.wb-saved')).toContainText('ย้าย คลิป 14 ไป Approve แล้ว · ยังไม่ได้ส่ง');
+ await expect(box.getByTestId('job-parts')).toContainText('ส่งแล้ว 12/30');
+ // back at ดราฟ 1: that one was sent, on the 11th
+ await pick('ดราฟ 1');
+ await expect.poll(()=>parts(saved)?.[13]).toMatchObject({sent:true,sentDate:'2026-12-11',stage:'st-d1',stageSent:true});
+ await expect(tick).toHaveAttribute('aria-checked','true');
+ await expect(box.locator('.wb-saved')).toContainText('ย้าย คลิป 14 ไป ดราฟ 1 แล้ว · ส่งแล้ว 11 ธ.ค.');
+ await expect(box.getByTestId('job-parts')).toContainText('ส่งแล้ว 13/30');
  await expect(box.getByRole('button',{name:'ส่งงานแล้ว 12'})).toBeVisible(); // it is not put away by the tick
  // on their board it stands under its status, with the day it was sent
  await box.getByRole('button',{name:'บอร์ด'}).click();
- const there=box.locator('.wb-col[data-stage="st-ok"] [data-job="p-14"]');
- await expect(there).toContainText('ส่งแล้ว 11 ธ.ค.');
+ await expect(box.locator('.wb-col[data-stage="st-d1"] [data-job="p-14"]')).toContainText('ส่งแล้ว 11 ธ.ค.');
  await box.getByRole('button',{name:'รายการ'}).click();
- // unticked, everything else is as it was
- await piece.getByRole('checkbox').click();
+ // Approve sent too, on its own day: each status shows its own
+ await pick('Approve');
+ await tick.click();
+ await expect.poll(()=>parts(saved)?.[13]).toMatchObject({sent:true,sentDate:'2026-12-12',stage:'st-ok',sentAt:{'st-d1':'2026-12-11','st-ok':'2026-12-12'}});
+ // unticked there, only that status forgets; everything else is as it was
+ await tick.click();
  await expect.poll(()=>parts(saved)?.[13].sent??false).toBe(false);
- expect(parts(saved)?.[13]).toMatchObject({stage:'st-ok',date:'2026-12-14'});
- // put under ส่งงานแล้ว by its status, it is finished and folded with the others once the page is opened again
- await piece.getByRole('button',{name:'สถานะของ คลิป 14'}).click();
- await page.getByRole('dialog',{name:'เลือกสถานะ'}).getByRole('button',{name:'ส่งงานแล้ว',exact:true}).click();
+ expect(parts(saved)?.[13]).toMatchObject({stage:'st-ok',date:'2026-12-14',sentAt:{'st-d1':'2026-12-11'}});
+ // put under ส่งงานแล้ว by its status, it is finished: sent, whatever was ticked on the way
+ await pick('ส่งงานแล้ว');
  await expect.poll(()=>parts(saved)?.[13].sent).toBe(true);
  expect(parts(saved)?.[13].stageSent??false).toBe(false);
- expect(lastJob(saved)).toMatchObject({value:45000,received:20000,isPosted:false,workStage:'st-brief'});
+ // none of it touched the job or its money
+ expect(lastJob(saved)).toMatchObject({value:45000,received:20000,pending:25000,paymentStatus:'partial',isPosted:false,workStage:'st-brief'});
 });
 
 test('columns of their own on the pieces: made there, written in, ticked, shared by every job, and never the job\'s money',async({page})=>{

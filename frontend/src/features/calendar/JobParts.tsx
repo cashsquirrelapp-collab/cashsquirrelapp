@@ -1,7 +1,7 @@
 import React from 'react';
 import { ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleDot, CirclePlus, Columns3, File, FileText, GripVertical, List, ListChecks, Minus, MoreHorizontal, PackageCheck, Paperclip, Plus, Trash2 } from 'lucide-react';
 import type { Job, JobPart } from '../../../../shared/types';
-import { PARTS_MAX, PART_NAME_MAX, PART_FILES_MAX, PART_NOTE_MAX, addParts, editPart, movePart, partAsJob, partClosed, partNames, partStagePatch, partTickPatch, partsAllOut, partsOf, partsGroups, partsProgress, partsShown, pieceStageIdOf, withPartFields, type NewParts } from '../../../../shared/jobParts';
+import { PARTS_MAX, PART_NAME_MAX, PART_FILES_MAX, PART_NOTE_MAX, addParts, editPart, movePart, partAsJob, partBackPatch, partClosed, partNames, partSentDayPatch, partStagePatch, partTickPatch, partsAllOut, partsOf, partsGroups, partsProgress, partsShown, pieceStageIdOf, withPartFields, type NewParts } from '../../../../shared/jobParts';
 import { NO_STAGE, SENT_STAGE, ownStageOf, withStage, type GroupNames, type WorkStage } from '../../../../shared/workStages';
 import { pieceTotal, withoutPiece } from '../../../../shared/jobExtras';
 import { formatCurrency, safeFormatThaiDate, toLocalDateKey } from '../../utils';
@@ -77,7 +77,7 @@ function DueWords({ part, todayKey, closed }: { part: JobPart; todayKey: string;
 /** The day it went out, beside its tick. */
 function SentDay({ part, save, line = false }: { part: JobPart; save: ReturnType<typeof usePartsSave>; line?: boolean }) {
   return (
-    <DayField value={part.sentDate ?? ''} label={tr("วันที่ส่ง {0}", part.name)} onSet={sentDate => save(list => editPart(list, part.id, { sentDate }), tr("บันทึกวันที่ส่งของ {0} แล้ว", part.name))}>
+    <DayField value={part.sentDate ?? ''} label={tr("วันที่ส่ง {0}", part.name)} onSet={sentDate => save(list => list.map(item => (item.id === part.id ? { ...item, ...partSentDayPatch(item, sentDate) } : item)), tr("บันทึกวันที่ส่งของ {0} แล้ว", part.name))}>
       <span className={`wb-date${part.sentDate ? '' : ' is-none'}`}><span>{part.sentDate ? shortDay(part.sentDate) : line ? tr("ใส่วันที่ส่ง") : '–'}</span></span>
     </DayField>
   );
@@ -104,8 +104,13 @@ const stageNamed = ({ stages, stageEditing }: PartsTools, label: string): string
 };
 const movedWords = ({ stages, names }: PartsTools, part: JobPart, stageId: string, typed?: string) => {
   const label = typed ?? (stageId === SENT_STAGE ? stageWords({ id: SENT_STAGE, label: names.sent }) : stageId === NO_STAGE ? stageWords({ id: NO_STAGE, label: names.none }) : stages.find(stage => stage.id === stageId)?.label ?? '');
-  return tr("ย้าย {0} ไป {1} แล้ว", part.name, label);
+  // The tick is the status's own (shared/jobParts.ts): when it changes with the status, the words say why.
+  const next = stageId === SENT_STAGE ? null : partStagePatch(part, stageId, toLocalDateKey());
+  const tick = !next || Boolean(next.sent) === (part.sent === true) ? '' : next.sent && next.sentDate ? tr("ส่งแล้ว {0}", shortDay(next.sentDate)) : tr("ยังไม่ได้ส่ง");
+  return [tr("ย้าย {0} ไป {1} แล้ว", part.name, label), tick].filter(Boolean).join(' · ');
 };
+/** One piece changed as it is now, not as it was when the page was drawn. */
+const onPiece = (id: string, change: (part: JobPart) => Partial<JobPart>) => (list: JobPart[]) => list.map(item => (item.id === id ? { ...item, ...change(item) } : item));
 
 /** A piece's own picture: its newest, in place of the page's mark. One that cannot be drawn here leaves the mark. */
 function Picture({ id, children = null }: { id: string; children?: React.ReactNode }) {
@@ -133,7 +138,9 @@ export function JobParts({ job, tools, apply, at, onGo, phone = false }: PartsPr
     const part = parts.find(item => item.id === id);
     if (part) save(list => list.map(item => (item.id === id ? { ...item, ...partStagePatch(item, stageId, todayKey) } : item)), movedWords(tools, part, stageId, typed), { part, stageId });
   };
-  const tick = (part: JobPart) => save(list => editPart(list, part.id, partTickPatch(part, todayKey)), tickWords(part));
+  const tick = (part: JobPart) => save(onPiece(part.id, item => partTickPatch(item, todayKey)), tickWords(part));
+  // Out of ส่งงานแล้ว, at its own status again with the tick that status had.
+  const back = (part: JobPart) => save(onPiece(part.id, item => partBackPatch(item, todayKey)), tr("ย้าย {0} กลับมาทำต่อแล้ว", part.name));
   const name = (id: string | undefined, label: string) => { const stageId = stageNamed(tools, label); if (id && stageId) put(id, stageId, label); };
 
   const own = tools.columns?.columns ?? [];
@@ -207,7 +214,7 @@ export function JobParts({ job, tools, apply, at, onGo, phone = false }: PartsPr
         onDrop={event => { const next = wanted.current; if (!carried.current) return; event.preventDefault(); event.stopPropagation(); letGo(); if (next) save(() => next, tr("บันทึกลำดับงานย่อยแล้ว")); }}>
         <span className="wb-part-grip" title={tr("ลากเพื่อสลับลำดับ")}><GripVertical aria-hidden="true" /></span>
         <button type="button" className="wb-part-name" title={part.name} onClick={() => open(part.id)}><i>{picture(part, page(part))}</i><span>{part.name}</span>{part.note && pictures.has(part.id) ? <small title={tr("มีบรีฟ")}><FileText aria-hidden="true" />{briefed(part)}</small> : briefed(part)}{clips(part)}{charged(part)}</button>
-        <StageField cell stages={tools.stages} current={stage} ends={endsOf(tools.names, row).slice(0, 1)} group={pieceStageIdOf(row, tools.stages)} editing={tools.stageEditing} label={tr("สถานะของ {0}", part.name)} onPick={stageId => put(part.id, stageId)} onAdd={tools.stageEditing && (label => name(part.id, label))} onTakeBack={partClosed(part) ? () => tick(part) : undefined} />
+        <StageField cell stages={tools.stages} current={stage} ends={endsOf(tools.names, row).slice(0, 1)} group={pieceStageIdOf(row, tools.stages)} editing={tools.stageEditing} label={tr("สถานะของ {0}", part.name)} onPick={stageId => put(part.id, stageId)} onAdd={tools.stageEditing && (label => name(part.id, label))} onTakeBack={partClosed(part) ? () => back(part) : undefined} />
         <span className="wb-part-day"><DayField value={part.date ?? ''} label={tr("กำหนดส่งของ {0}", part.name)} onSet={date => save(list => editPart(list, part.id, { date }), tr("บันทึกกำหนดส่งของ {0} แล้ว", part.name))}>{part.date ? <DueWords part={part} todayKey={todayKey} closed={closed} /> : <span className="wb-field-empty"><Plus aria-hidden="true" />{tr("ใส่วันส่ง")}</span>}</DayField></span>
         <span className="wb-part-out">{check(part)}{part.sent && <SentDay part={part} save={save} />}</span>
         {tools.columns && own.map(column => <span key={column.id} className="wb-part-own" data-own={column.id}><ColumnField cell job={row} column={column} apply={ownFields(save, part)} tools={tools.columns!} /></span>)}
@@ -377,8 +384,9 @@ export function PartPage({ cover, ...props }: PieceProps & { /** The job's pictu
   const pressed = take.rightClick(part.name, on => (on.closest('a, .wb-note') ? [] : [{ label: tr("ลบงานย่อย"), always: true, ask: partRemovalWords(job, part),
     run: () => { onGo({ ...at, part: null, from: part.id }); drop(part); } }]));
   const noDay = () => save(list => editPart(list, part.id, { date: null }), tr("เอากำหนดส่งของ {0} ออกแล้ว", part.name));
-  // Only written down: its status and its planned day stay as they are.
-  const tick = () => save(list => editPart(list, part.id, partTickPatch(part, todayKey)), tickWords(part));
+  // Only written down: its status and its planned day stay as they are. The tick is this status's own.
+  const tick = () => save(onPiece(part.id, item => partTickPatch(item, todayKey)), tickWords(part));
+  const back = () => save(onPiece(part.id, item => partBackPatch(item, todayKey)), tr("ย้าย {0} กลับมาทำต่อแล้ว", part.name));
   const sentLine = (
     <div className="wb-part-sentline">
       <button type="button" role="checkbox" aria-checked={part.sent === true} className="wb-part-sent" onClick={tick}><i><Check aria-hidden="true" /></i><span>{part.sent ? tr("ส่งแล้ว") : tr("ยังไม่ส่ง")}</span></button>
@@ -389,7 +397,7 @@ export function PartPage({ cover, ...props }: PieceProps & { /** The job's pictu
   const fields = (
     <div className={`wb-props${phone ? ' ksm-peek-rows' : ''}`}>
       {phone ? <StagePicker stages={tools.stages} current={stage} ends={ends} group={group} onPick={put} onAdd={name} />
-        : <PeekRow icon={CircleDot} label={tr("สถานะงาน")} clear={stage && { label: tr("ล้างสถานะ"), clears: true, run: () => put(NO_STAGE) }}><StageField stages={tools.stages} current={stage} ends={ends} group={group} editing={tools.stageEditing} label={tr("สถานะของ {0}", part.name)} onPick={stageId => put(stageId)} onAdd={name} onTakeBack={partClosed(part) ? tick : undefined} /></PeekRow>}
+        : <PeekRow icon={CircleDot} label={tr("สถานะงาน")} clear={stage && { label: tr("ล้างสถานะ"), clears: true, run: () => put(NO_STAGE) }}><StageField stages={tools.stages} current={stage} ends={ends} group={group} editing={tools.stageEditing} label={tr("สถานะของ {0}", part.name)} onPick={stageId => put(stageId)} onAdd={name} onTakeBack={partClosed(part) ? back : undefined} /></PeekRow>}
       <PeekRow icon={CalendarDays} label={tr("กำหนดส่ง")} ownButton clear={Boolean(part.date) && { label: tr("เอาวันออก"), clears: true, run: noDay }}><DayField line value={part.date ?? ''} label={tr("กำหนดส่งของ {0}", part.name)} onSet={date => save(list => editPart(list, part.id, { date }), tr("บันทึกกำหนดส่งของ {0} แล้ว", part.name))}
         onClear={noDay}><DueWords part={part} todayKey={todayKey} closed={job.isPosted !== false} /></DayField></PeekRow>
       <PeekRow icon={PackageCheck} label={tr("การส่งงาน")} ownButton>{sentLine}</PeekRow>

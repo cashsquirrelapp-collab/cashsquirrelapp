@@ -819,9 +819,18 @@ Earlier rounds, for the parts that remain:
 - A piece is ticked ส่งแล้ว by the person alone (owner, 2026-12-23, of clips ticked when their job was closed: "พวกสถานะคลิปต่างๆ ที่กูยังไม่ได้ติ๊ก มึงอย่าติ๊กดิ"). A job said to be
   delivered or closed as a whole goes where it was put and stays there (`sentWhole`), its pieces as they were: ส่งแล้ว 8/12 is shown as it is, and none of them is late any more.
 - ส่งแล้ว on a piece is a note, not a status (owner, 2026-12-23: "กูสามารถติ๊กได้ด้วยว่ากูส่งแล้วแต่ว่าสถานะอาจจะยังไม่เปลี่ยน"): the tick writes the day it was
-  sent, which can be changed beside it, and leaves the status and กำหนดส่ง as they are; a status never takes the tick off. Once ticked, its กำหนดส่ง is
+  sent, which can be changed beside it, and leaves the status and กำหนดส่ง as they are. Once ticked, its กำหนดส่ง is
   no longer late and its name goes quiet, but it stays in the list under its status. Only the status ส่งงานแล้ว, or a tick on a piece without
   a status, puts it in the folded line. ส่งแล้ว 12/30 counts the ticks.
+- The tick is the status's own (owner, 2026-12-23, later the same day: "กูอยู่ดราฟต์หนึ่ง กูติ๊กคำว่าส่งแล้ว ... กูแก้สถานะเป็นดราฟต์สอง ตรงที่ติ๊กคำว่าส่งแล้วจะยังไม่ติ๊ก
+  เพราะว่าเราส่งแค่ดราฟต์หนึ่ง ถ้าเราเปลี่ยนสถานะกลับเป็นดราฟต์หนึ่ง แสดงว่ามันส่งแล้วก็จะติ๊ก"). This replaces "a status never takes the tick off": every status
+  keeps its own tick and its own day (`sentAt` on the piece, `shared/jobParts.ts`). A piece put at another status shows that status's tick, so ดราฟ 2 is
+  not sent because ดราฟ 1 was, the piece counts as still to send and its กำหนดส่ง can be late again; put back at ดราฟ 1 it is ticked, on the day it was.
+  When the tick changes with the status, nobody pressed it, so the saved line is shown (not only read out) and says so: "ย้าย คลิป 14 ไป ดราฟ 2 แล้ว · ยังไม่ได้ส่ง" or
+  "… · ส่งแล้ว 11 ธ.ค.", with เลิกทำ. Without a status is a
+  place of its own. ส่งงานแล้ว is the end: sent, whatever was ticked on the way, and "ยังไม่ได้ส่งงาน" puts the piece back at its status with that status's tick.
+  Only the delivery says any of this ("อย่าเอาไปสับสนกับสถานะรับเงินกับส่งงาน ... ส่งงานคือที่สิ้นสุด แต่ถ้ารับเงินยังไม่สิ้นสุด"): money received never ticks or
+  unticks a piece, and never ends its rounds. เลขา follows the same rule and says the same words.
 - Columns of the person's own on งานย่อย (owner, same day: "คอลัมน์แบบอิสระ ... อันนี้เป็นของคนงานคนไหน ... เป็นช่องเอาไว้เขียนหรือเอาไว้ติ๊กก็ได้"): the + at the end of the
   column names adds one, of the same kinds as the jobs' but no formula, at most 8, shared by the pieces of every job and apart from the jobs' own.
   The sheet then goes by sideways inside its frame with the names staying in sight and a line beside them; on phones what is filled is said

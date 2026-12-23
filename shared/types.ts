@@ -31,6 +31,8 @@ export interface JobPart {
   sentDate?: string | null;
   /** Ticked as sent while its status stays its own ("ส่งให้ตรวจดราฟ"); without it a sent piece stands under ส่งงานแล้ว. */
   stageSent?: boolean;
+  /** The statuses it was ticked ส่งแล้ว under, each with the day (the status's id, or 'none' without one): the tick is that status's own (shared/jobParts.ts). */
+  sentAt?: Record<string, string>;
   /** What the person's columns for งานย่อย hold for this piece, by the column's id (settings.partColumns). */
   fields?: Record<string, string | number | boolean>;
   note?: string;

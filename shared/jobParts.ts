@@ -89,16 +89,45 @@ export function movePart(parts: readonly JobPart[], id: string, to: number): Job
 }
 
 // ส่งแล้ว is a tick of its own (owner, 2026-12-23: "ติ๊กได้ด้วยว่ากูส่งแล้วแต่ว่าสถานะอาจจะยังไม่เปลี่ยน ... กูอาจจะส่งให้ตรวจดราฟ ... ผ่านไม่ผ่านอันนี้ยังไม่ติ๊ก"):
-// it writes down that the piece went out and when. Its status and its planned day stay as they are, and a status never takes the tick off.
-type Tick = Pick<JobPart, 'sent' | 'sentDate' | 'stageSent'>;
+// it writes down that the piece went out and when; its planned day stays as it is. The tick belongs to the status it was made under (owner,
+// later that day: "กูอยู่ดราฟต์หนึ่ง กูติ๊กคำว่าส่งแล้ว ... ลูกค้าฟีดแบ็กมา ... กูแก้สถานะเป็นดราฟต์สอง ตรงที่ติ๊กคำว่าส่งแล้วจะยังไม่ติ๊ก เพราะว่าเราส่งแค่
+// ดราฟต์หนึ่ง ถ้าเราเปลี่ยนสถานะกลับเป็นดราฟต์หนึ่ง แสดงว่ามันส่งแล้วก็จะติ๊ก"): every status keeps its own tick and day (sentAt), so a piece put
+// at ดราฟต์ 2 is not sent yet, and put back at ดราฟต์ 1 it is, on the day it was. ส่งงานแล้ว is the end: sent, whatever was ticked on the way.
+// Only the delivery says any of this. The job's money never ticks or unticks a piece ("อย่าเอาไปสับสนกับสถานะรับเงินกับส่งงาน").
+type Tick = Pick<JobPart, 'sent' | 'sentDate' | 'stageSent' | 'stage' | 'sentAt'>;
+/** One tick for each of the account's statuses and one for no status. */
+export const PART_TICKS_MAX = 31;
+const tickKey = (part: Pick<JobPart, 'stage'>): string => part.stage || NO_STAGE;
+/** The ticks kept by status. One made before they were kept belongs to the status the piece stands at. */
+function ticksOf(part: Tick, todayKey: string): Record<string, string> {
+  const key = tickKey(part), kept = { ...part.sentAt };
+  if (part.sent && part.stageSent && !kept[key]) kept[key] = part.sentDate ?? todayKey;
+  return kept;
+}
+/** As it is saved: nothing where nothing was ever kept, and never more than the list of statuses can hold (the oldest days go first). */
+function keeping(part: Tick, ticks: Record<string, string>): Partial<JobPart> {
+  const days = Object.entries(ticks);
+  if (!days.length && !part.sentAt) return {};
+  return { sentAt: Object.fromEntries(days.length > PART_TICKS_MAX ? days.sort((a, b) => b[1].localeCompare(a[1])).slice(0, PART_TICKS_MAX) : days) };
+}
 /** Put under ส่งงานแล้ว itself, rather than only ticked. */
 export const partClosed = (part: Pick<JobPart, 'sent' | 'stageSent'>): boolean => part.sent === true && !part.stageSent;
-export const partTickPatch = (part: Tick, todayKey: string): Partial<JobPart> => (part.sent ? { sent: false, sentDate: null, stageSent: false } : { sent: true, sentDate: todayKey, stageSent: true });
-/** What putting a piece in a column changes. ส่งงานแล้ว is sent too, on the day it was ticked when it was. */
-export function partStagePatch(part: Tick, stageId: string, todayKey: string): Partial<JobPart> {
-  if (stageId === SENT_STAGE) return { sent: true, sentDate: part.sentDate ?? todayKey, stageSent: false };
-  return { stage: stageId === NO_STAGE ? null : stageId, ...(part.sent ? { stageSent: true } : {}) };
+/** The tick pressed: on for the status it stands at, today; or off, and that status forgets it. */
+export function partTickPatch(part: Tick, todayKey: string): Partial<JobPart> {
+  const key = tickKey(part), { [key]: _had, ...others } = part.sentAt ?? {};
+  return part.sent ? { sent: false, sentDate: null, stageSent: false, ...keeping(part, others) } : { sent: true, sentDate: todayKey, stageSent: true, sentAt: { ...others, [key]: todayKey } };
 }
+/** What putting a piece in a column changes. ส่งงานแล้ว is sent too, on the day it was ticked when it was; any other status shows its own tick. */
+export function partStagePatch(part: Tick, stageId: string, todayKey: string): Partial<JobPart> {
+  const ticks = ticksOf(part, todayKey);
+  if (stageId === SENT_STAGE) return { sent: true, sentDate: part.sentDate ?? todayKey, stageSent: false, ...keeping(part, ticks) };
+  const stage = stageId === NO_STAGE ? null : stageId, day = ticks[stage ?? NO_STAGE];
+  return { stage, sent: Boolean(day), sentDate: day ?? null, stageSent: Boolean(day), ...keeping(part, ticks) };
+}
+/** Taken back from ส่งงานแล้ว ("ยังไม่ได้ส่งงาน"): at its own status again, with the tick that status had. */
+export const partBackPatch = (part: Tick, todayKey: string): Partial<JobPart> => partStagePatch(part, part.stage ?? NO_STAGE, todayKey);
+/** Another day for the tick: the status it was made under remembers that day. */
+export const partSentDayPatch = (part: Tick, sentDate: string | null): Partial<JobPart> => ({ sentDate, ...(sentDate && part.sent && part.stageSent ? { sentAt: { ...part.sentAt, [tickKey(part)]: sentDate } } : {}) });
 /** Every piece is out and none still waits under a status of its own. */
 export const partsAllOut = (parts: readonly JobPart[]): boolean => parts.length > 0 && parts.every(part => part.sent && (partClosed(part) || !part.stage));
 

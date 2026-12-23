@@ -205,6 +205,30 @@ test('เลขา adds one more on the saved count without being told the price
 });
 
 // Owner, 2026-12-23: "บางโปรเจกต์ที่กูปรับสถานะกลับมาเป็นกำลังทำ มันไม่เด้งเข้าในหมวดกำลังทำเลย". Asked of เลขา it works as it does on the page.
+// Owner, 2026-12-23: "กูอยู่ดราฟต์หนึ่ง กูติ๊กคำว่าส่งแล้ว ... กูแก้สถานะเป็นดราฟต์สอง ตรงที่ติ๊กคำว่าส่งแล้วจะยังไม่ติ๊ก ... เปลี่ยนสถานะกลับเป็นดราฟต์หนึ่ง แสดงว่ามันส่งแล้วก็จะติ๊ก".
+test('เลขา moves a piece to another status and its ส่งแล้ว follows that status; the job and its money stay as they were', async () => {
+  const drafts = { workStages: [{ id: 'st-d1', label: 'ดราฟ 1', tone: 1 }, { id: 'st-d2', label: 'ดราฟ 2', tone: 2 }] } as Pick<AppSettings, 'workStages'>;
+  const lot = job({ received: 20000, pending: 30000, paymentStatus: 'partial', parts: [{ id: 'p-1', name: 'คลิป 1', stage: 'st-d1', sent: true, stageSent: true, sentDate: '2026-12-17', sentAt: { 'st-d1': '2026-12-17' } }, { id: 'p-2', name: 'คลิป 2', stage: 'st-d1' }] });
+  const { run, saved } = fixture(drafts, [lot]);
+  const change = async (piece_changes: unknown[]) => { await run('propose_edit_job', { job_id: 'job-1', piece_changes }); return saved.at(-1)!; };
+  const first = (proposal: Proposal) => (proposal.record as unknown as Job).parts![0];
+  // Feedback came: ดราฟ 2 has not gone out, and the card says so.
+  const second = await change([{ piece: 'คลิป 1', status: 'ดราฟ 2' }]);
+  assert.deepEqual([first(second).stage, first(second).sent, first(second).sentDate], ['st-d2', false, null]);
+  assert.ok(second.changes.some(row => /สถานะ ดราฟ 2/.test(String(row.value)) && /ยังไม่ได้ส่ง/.test(String(row.value))), JSON.stringify(second.changes));
+  const record = second.record as unknown as Job;
+  assert.deepEqual([record.received, record.pending, record.paymentStatus, record.isPosted], [20000, 30000, 'partial', false], 'money and the job are not touched');
+  // Sent in the same breath: ticked at ดราฟ 2 today, ดราฟ 1 keeps its own day.
+  const both = await change([{ piece: 'คลิป 1', status: 'ดราฟ 2', delivered: true }]);
+  assert.deepEqual([first(both).sent, first(both).sentDate, first(both).sentAt], [true, '2026-12-19', { 'st-d1': '2026-12-17', 'st-d2': '2026-12-19' }]);
+  // Back at ดราฟ 1 from ดราฟ 2: that one was sent, on the 17th.
+  const { run: again, saved: kept2 } = fixture(drafts, [job({ parts: [first(second)] })]);
+  await again('propose_edit_job', { job_id: 'job-1', piece_changes: [{ piece: 'คลิป 1', status: 'ดราฟ 1' }] });
+  const back = first(kept2.at(-1)!);
+  assert.deepEqual([back.stage, back.sent, back.sentDate], ['st-d1', true, '2026-12-17']);
+  assert.ok(kept2.at(-1)!.changes.some(row => /ส่งแล้ว 17 ธ\.ค\./.test(String(row.value))), JSON.stringify(kept2.at(-1)!.changes));
+});
+
 test('a paid job เลขา sets back to a status of the work is in progress again; one said to be delivered, or on its way, stays delivered', async () => {
   const paid = { isPosted: true, received: 50000, pending: 0, status: 'done', paymentStatus: 'paid', payDate: '2026-12-10', postDate: '2026-12-08' } as Partial<Job>;
   const { run, saved } = fixture({ workStages: [{ id: 'st-old', label: 'พาชม', tone: 3 }, { id: 'st-ship', label: 'กำลังจัดส่ง', tone: 7 }] }, [job(paid)]);

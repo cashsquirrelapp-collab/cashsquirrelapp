@@ -378,6 +378,8 @@ export const calendar: Record<string, string> = {
   'เพิ่มงานย่อย {0} รายการแล้ว': '{0} sub-tasks added',
   'เพิ่มได้อีก {0} ชิ้นในงานนี้': 'This job has room for {0} more',
   'เอาเครื่องหมายส่งแล้วของ {0} ออกแล้ว': '{0} is no longer marked as sent',
+  'ย้าย {0} กลับมาทำต่อแล้ว': '{0} is back in progress',
+  'ยังไม่ได้ส่ง': 'Not delivered yet',
   'วันที่ส่ง {0}': 'Date {0} was sent',
   'บันทึกวันที่ส่งของ {0} แล้ว': 'Saved the date {0} was sent',
   'ใส่วันที่ส่ง': 'Add date sent',

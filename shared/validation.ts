@@ -5,7 +5,7 @@ import { onboardingRecordSchema } from './onboarding.js';
 import { BOARD_COVERS_SAVED, JOB_COVERS_SAVED, BOARD_FILE_ID, BOARD_GOAL_MAX, BOARD_LINE_MAX, BOARD_NOTE_MAX, BOARD_NOTE_TONES, BOARD_PAPERS, BOARD_PIN_ID, BOARD_PINS_MAX, BOARD_TITLE_MAX } from './boardLook.js';
 import { businessProfileSchema } from './businessProfile.js';
 import { EXTRAS_MAX, EXTRA_COUNT_MAX, EXTRA_ID, EXTRA_NAME_MAX, PIECE_TIMES_MAX } from './jobExtras.js';
-import { PARTS_MAX, PART_FILES_MAX, PART_NAME_MAX, PART_NOTE_MAX } from './jobParts.js';
+import { PARTS_MAX, PART_FILES_MAX, PART_NAME_MAX, PART_NOTE_MAX,PART_TICKS_MAX} from './jobParts.js';
 import { PART_COLUMNS_MAX, PART_COLUMN_KINDS, PART_FIELDS_MAX, COLUMNS_MAX, COLUMN_ID, COLUMN_KINDS, COLUMN_LABEL_MAX, FIELDS_MAX, FIELD_TEXT_MAX, FORMULA_NUMBER_MAX, FORMULA_OPS, FORMULA_STEPS_MAX, JOB_FIGURES } from './jobColumns.js';
 export const entityTables = ['cashflow_jobs','cashflow_expenses','cashflow_goals','cashflow_invoices','cashflow_documents'] as const;
 const id=z.string().min(1).max(128).refine(value=>!['__proto__','prototype','constructor'].includes(value));
@@ -25,7 +25,7 @@ const slipRef=z.string().regex(/^[A-Z0-9]{6,40}$/);
 const installment=z.object({id:text,label:z.string().min(1).max(100),amount:money,dueDate:z.string().nullable(),paidAt:z.string().nullable(),status:z.enum(['pending','paid'])});
 // งานย่อย (shared/jobParts.ts): the limits together keep a full job well inside one request.
 const partDay=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional();
-const part=z.object({id:z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/),name:z.string().min(1).max(PART_NAME_MAX),stage:z.string().max(40).regex(/^[a-z0-9][a-z0-9-]*$/).nullable().optional(),date:partDay,sent:z.boolean().optional(),sentDate:partDay,stageSent:z.boolean().optional(),fields:z.record(z.string().regex(COLUMN_ID),z.union([z.string().max(FIELD_TEXT_MAX),z.number().finite(),z.boolean()])).refine(held=>Object.keys(held).length<=PART_FIELDS_MAX,'too many columns').optional(),note:z.string().max(PART_NOTE_MAX).optional(),files:z.array(z.string().min(1).max(60)).max(PART_FILES_MAX).optional()}).strict();
+const part=z.object({id:z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/),name:z.string().min(1).max(PART_NAME_MAX),stage:z.string().max(40).regex(/^[a-z0-9][a-z0-9-]*$/).nullable().optional(),date:partDay,sent:z.boolean().optional(),sentDate:partDay,stageSent:z.boolean().optional(),sentAt:z.record(z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/),z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).refine(held=>Object.keys(held).length<=PART_TICKS_MAX,'too many statuses').optional(),fields:z.record(z.string().regex(COLUMN_ID),z.union([z.string().max(FIELD_TEXT_MAX),z.number().finite(),z.boolean()])).refine(held=>Object.keys(held).length<=PART_FIELDS_MAX,'too many columns').optional(),note:z.string().max(PART_NOTE_MAX).optional(),files:z.array(z.string().min(1).max(60)).max(PART_FILES_MAX).optional()}).strict();
 // คิดเงินเพิ่ม (shared/jobExtras.ts).
 const times=z.number().int().min(0).max(EXTRA_COUNT_MAX);
 const extra=z.object({id:z.string().regex(EXTRA_ID),name:z.string().trim().min(1).max(EXTRA_NAME_MAX),price:money,count:times,free:times,stage:z.string().max(40).regex(/^[a-z0-9][a-z0-9-]*$/).optional(),from:z.array(z.string().max(40)).max(PARTS_MAX+1).optional(),each:z.record(z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/),z.number().int().min(0).max(PIECE_TIMES_MAX)).refine(value=>Object.keys(value).length<=PARTS_MAX).optional()}).strict();
