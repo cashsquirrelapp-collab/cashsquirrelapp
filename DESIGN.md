@@ -340,9 +340,16 @@ otherwise (phone first on every size, the problems after the features), this one
     page of the app where a message ends up behind the phone.
   - Phones: the line stays "ใช้ใน LINE บนมือถือได้เลย ไม่ต้องโหลดแอปเพิ่ม", the picture is that chat on a phone with the squirrel and the two cards.
     The day comes first, the big board after the LINE part, which is headed "ใช้ใน LINE ที่เปิดอยู่ทุกวัน" and shows the phone only.
-- How it is better is words only, large: three rows, the old way on `#F4F2F0` in `--muted`, the new way on flat `--rust` in white, side by side
-  on computers and the new under the old on phones. Each side is written in the pieces it may break at. Nothing here is a picture, because
-  each row is shown in the day; nothing says ทวง.
+- How it is better: three rows, the old way on `#F4F2F0` in `--muted`, the new way on flat `--rust` in white, side by side on computers and
+  the new under the old on phones. Each side is written in the pieces it may break at; nothing says ทวง. Each side has its picture (owner,
+  2026-12-23, of the rows in words only: "หน้านี้ออกแบบด้วยภาพดีกว่านะ ... ยังไม่น่าดูพอ อาจจะต้องเสริมด้วยภาพกราฟฟิกเข้าไป"), and the two sides
+  are drawn differently on purpose. The old way is a drawing (`.v8-old`, `aria-hidden`): white scraps in greys, askew, a note with a chat
+  and a thought, the client's "งานได้ยังคะ", the month's last day beside a balance nobody knows; nothing of the app is in it and no colour.
+  The new way is the real thing, straight and in colour (`.v8-new`): two columns of the board with the day's job (`better-board.webp`), the
+  reminder the server really sends at the time, drawn by `LineFlex` with the account's own picture (`storySend` in `v6/lineSamples.json`),
+  and the month's รายรับ รายจ่าย คงเหลือ from the report (`better-month.webp`). The two pictures are taken from the app by
+  `scripts/landing/planner-shots.ts`, framed by the page's own elements. Words beside the picture on computers; words over the picture on
+  upright iPads (744 to 959px) and, for the new way, on phones. No squirrel is added here: the reminder carries its face.
 - Why connect LINE: three reasons as buttons (`aria-pressed`, the chosen one on `--rust`), each switching the phone to the chat the server
   really sends (`chat`, `alarmJobFree`, `slip` in `v6/lineSamples.json`) and, on computers, the window to the page it ends up on. Every reason
   is something Free gets. One sentence says the web and LINE hold the same data. Its start button is the page's own (adds เลขากระรอก in LINE),

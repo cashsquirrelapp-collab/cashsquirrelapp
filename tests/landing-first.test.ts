@@ -87,8 +87,11 @@ test('the app\'s own squirrel on the whole landing, in four poses; the app\'s pi
   for (const file of ['v7/Hero.tsx', 'v7/Story.tsx', 'v7/views.ts', 'v6/FeatureExamples.tsx']) for (const [, name] of readFileSync(`${page}/${file}`, 'utf8').matchAll(/(?:<Shot name=|\bshot: |\bpc: |\bphone: )["']([a-z-]+)["']/g)) names.add(name);
   assert.ok(names.size >= 9, [...names].join(' '));
   for (const name of names) assert.ok(existsSync(`frontend/public/landing-v7/${name}.webp`), name);
+  // the two close-ups beside "ดีกว่าจดเองยังไง" (v7/Better.tsx, 2026-12-23), cut from the app by the same script
+  const better = readFileSync(`${page}/v7/Better.tsx`, 'utf8');
+  for (const name of ['better-board', 'better-month']) { assert.ok(better.includes(`'${name}'`), name); assert.ok(existsSync(`frontend/public/landing-v7/${name}.webp`), name); }
   // no picture left behind that nothing shows
-  const shown = ['v7/Hero.tsx', 'v7/Story.tsx', 'v7/views.ts', 'v7/Frames.tsx', 'v6/FeatureExamples.tsx', 'v6/LineChatWindow.tsx', 'v6/lineSamples.json'].map(file => readFileSync(`${page}/${file}`, 'utf8')).join('\n');
+  const shown = ['v7/Hero.tsx', 'v7/Story.tsx', 'v7/views.ts', 'v7/Frames.tsx', 'v7/Better.tsx', 'v6/FeatureExamples.tsx', 'v6/LineChatWindow.tsx', 'v6/lineSamples.json'].map(file => readFileSync(`${page}/${file}`, 'utf8')).join('\n');
   for (const file of readdirSync('frontend/public/landing-v7').filter(name => name !== 'pins')) assert.ok(shown.includes(file.replace('.webp', '').replace(/^phone-(?=job-)/, '')), file);
   // the photographs pinned to the cover to try (v7/DressStage.tsx)
   const pinned = readFileSync(`${page}/v7/DressStage.tsx`, 'utf8');

@@ -475,19 +475,51 @@
 
 /* ── how it is better: as it was on grey, as it is on brick ── */
 .v8-better { max-width: 1208px; margin: 0 auto; padding: 118px 24px 0; scroll-margin-top: 20px; }
-.v8-rows { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); column-gap: 14px; max-width: 1040px; margin: 40px auto 0; }
+.v8-rows { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); column-gap: 14px; max-width: 1160px; margin: 40px auto 0; }
 .v8-rows li { display: contents; }
-.v8-rows p { display: flex; flex-direction: column; justify-content: center; min-height: 128px; padding: 22px 36px; }
+.v8-rows li > div { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 204px; padding: 22px 32px; }
+.v8-rows p { display: flex; flex-direction: column; min-width: 0; }
 .v8-rows p > span { text-wrap: balance; }
 .v8-rows small { display: none; margin-bottom: 4px; font-size: 14.5px; font-weight: 600; line-height: 1.5; }
 .v8-rows li:first-child small { display: block; }
-.v8-was { background: #F4F2F0; color: var(--muted); font-size: 20px; line-height: 1.6; }
+.v8-was { background: #F4F2F0; color: var(--muted); font-size: 19px; line-height: 1.6; }
 .v8-was small { color: var(--faint); }
 .v8-now { background: var(--rust); color: #FFFFFF; font-size: 28px; font-weight: 600; line-height: 1.5; }
 .v8-rows li + li .v8-was { border-top: 1px solid #E4DFDA; }
 .v8-rows li + li .v8-now { border-top: 1px solid rgba(255, 255, 255, 0.3); }
-.v8-rows li:first-child p { padding-top: 30px; border-radius: 32px 32px 0 0; }
-.v8-rows li:last-child p { padding-bottom: 30px; border-radius: 0 0 32px 32px; }
+.v8-rows li:first-child > div { padding-top: 30px; border-radius: 32px 32px 0 0; }
+.v8-rows li:last-child > div { padding-bottom: 30px; border-radius: 0 0 32px 32px; }
+/* The pictures. The old way: scraps drawn in grey, askew (--u is their unit, so one number sizes a whole drawing). */
+.v8-old { --u: 1.1px; position: relative; flex: none; width: calc(150 * var(--u)); height: calc(118 * var(--u)); font-weight: 600; line-height: 1; color: #8A847E; }
+.v8-old i, .v8-old b, .v8-old u { font-style: normal; text-decoration: none; }
+.v8-scrap { position: absolute; display: flex; flex-direction: column; border: 1px solid #E2DDD7; background: #FFFFFF; box-shadow: 0 calc(5 * var(--u)) calc(12 * var(--u)) rgba(54, 44, 34, 0.09); }
+.v8-scrap.is-note { left: calc(2 * var(--u)); top: calc(16 * var(--u)); width: calc(78 * var(--u)); height: calc(94 * var(--u)); gap: calc(8 * var(--u)); padding: calc(13 * var(--u)) calc(11 * var(--u)); border-radius: calc(7 * var(--u)); transform: rotate(-7deg); }
+.v8-scrap.is-note u, .v8-scrap.is-chat u { display: block; height: calc(5 * var(--u)); border-radius: 99px; background: #DAD5CF; }
+.v8-scrap.is-note u:nth-child(1) { width: 58%; height: calc(7 * var(--u)); background: #BDB7B0; }
+.v8-scrap.is-note u:nth-child(3) { width: 82%; }
+.v8-scrap.is-note u:nth-child(4) { width: 46%; }
+.v8-scrap.is-chat { right: 0; top: calc(2 * var(--u)); width: calc(82 * var(--u)); gap: calc(6 * var(--u)); padding: calc(11 * var(--u)) calc(13 * var(--u)); border-radius: calc(16 * var(--u)) calc(16 * var(--u)) calc(4 * var(--u)) calc(16 * var(--u)); transform: rotate(5deg); }
+.v8-scrap.is-chat u:nth-child(2) { width: 62%; }
+.v8-scrap.is-head { right: calc(10 * var(--u)); bottom: 0; align-items: center; justify-content: center; width: calc(50 * var(--u)); height: calc(50 * var(--u)); border-radius: 50%; font-size: calc(26 * var(--u)); font-weight: 700; transform: rotate(-4deg); }
+.v8-scrap.is-head::before, .v8-scrap.is-head::after { content: ''; position: absolute; border: 1px solid #E2DDD7; border-radius: 50%; background: #FFFFFF; }
+.v8-scrap.is-head::before { left: calc(-9 * var(--u)); bottom: calc(-2 * var(--u)); width: calc(12 * var(--u)); height: calc(12 * var(--u)); }
+.v8-scrap.is-head::after { left: calc(-19 * var(--u)); bottom: calc(-9 * var(--u)); width: calc(7 * var(--u)); height: calc(7 * var(--u)); }
+.v8-old.is-remind { display: flex; align-items: center; gap: calc(8 * var(--u)); height: calc(74 * var(--u)); }
+.v8-who-said { display: grid; place-items: center; flex: none; align-self: flex-start; width: calc(30 * var(--u)); height: calc(30 * var(--u)); border-radius: 50%; background: #DCD7D1; color: #6B6560; font-size: calc(14 * var(--u)); font-weight: 700; }
+.v8-scrap.is-said { position: relative; padding: calc(11 * var(--u)) calc(14 * var(--u)); border-radius: calc(4 * var(--u)) calc(17 * var(--u)) calc(17 * var(--u)) calc(17 * var(--u)); color: #57514C; font-size: calc(14.5 * var(--u)); font-weight: 500; white-space: nowrap; transform: rotate(-3deg); }
+.v8-old.is-remind b { position: absolute; right: calc(-4 * var(--u)); top: calc(2 * var(--u)); display: grid; place-items: center; width: calc(22 * var(--u)); height: calc(22 * var(--u)); border-radius: 50%; background: #8A847E; color: #FFFFFF; font-size: calc(12.5 * var(--u)); font-weight: 700; }
+.v8-scrap.is-leaf { left: calc(6 * var(--u)); top: calc(6 * var(--u)); width: calc(70 * var(--u)); height: calc(80 * var(--u)); overflow: hidden; border-radius: calc(10 * var(--u)); transform: rotate(-6deg); }
+.v8-scrap.is-leaf u { display: grid; place-items: center; height: calc(24 * var(--u)); background: #BDB7B0; color: #FFFFFF; font-size: calc(12 * var(--u)); }
+.v8-scrap.is-leaf b { display: grid; place-items: center; flex: 1; color: #57514C; font-size: calc(31 * var(--u)); font-weight: 700; }
+.v8-scrap.is-left { right: 0; bottom: calc(4 * var(--u)); gap: calc(7 * var(--u)); padding: calc(11 * var(--u)) calc(13 * var(--u)); border-radius: calc(10 * var(--u)); transform: rotate(4deg); }
+.v8-scrap.is-left u { color: #8A847E; font-size: calc(11.5 * var(--u)); font-weight: 500; white-space: nowrap; }
+.v8-scrap.is-left b { color: #57514C; font-size: calc(21 * var(--u)); font-weight: 700; white-space: nowrap; }
+/* The new way: the app's own pictures and the real reminder, straight. */
+.v8-new { flex: none; width: 312px; font-weight: 400; }
+.v8-shot { display: block; width: 100%; height: auto; border-radius: 16px; background: #FFFFFF; box-shadow: 0 14px 30px rgba(74, 24, 2, 0.32); }
+.v8-new.is-remind { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; line-height: 1.5; text-wrap: balance; }
+.v8-new.is-remind .lf6-msg { flex: 1 1 auto; max-width: none; }
+.v8-new.is-remind .lf6-bubble { width: 100% !important; box-shadow: 0 14px 30px rgba(74, 24, 2, 0.32); }
 
 /* ── why connect LINE: the words and three reasons, the web behind and the chat in front ── */
 .v8-line { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); align-items: center; gap: 48px; max-width: 1208px; margin: 0 auto; padding: 130px 24px 0; scroll-margin-top: 20px; }
@@ -534,8 +566,13 @@
 
 @media (max-width: 1099px) {
   .v8-who { font-size: 20px; gap: 6px 24px; }
-  .v8-rows p { padding: 20px 28px; }
-  .v8-now { font-size: 24px; }
+  .v8-rows li > div { gap: 18px; min-height: 184px; padding: 20px 26px; }
+  .v8-rows li:first-child > div { padding-top: 26px; }
+  .v8-rows li:last-child > div { padding-bottom: 26px; }
+  .v8-was { font-size: 17.5px; }
+  .v8-now { font-size: 23px; }
+  .v8-old { --u: 0.86px; }
+  .v8-new { width: 258px; }
   .v8-line { gap: 30px; }
   .v8-line-words h2 { font-size: 42px; }
   .v8-line-phone { --pn: 250; }
@@ -559,6 +596,11 @@
   .v8-docs-paper .v7-total b { font-size: 25px; }
   .v8-docs-paper .v7-stamp { font-size: 18px; padding: 3px 10px; }
 }
+/* iPads upright: each side's words over its picture */
+@media (min-width: 744px) and (max-width: 959px) {
+  .v8-rows li > div { flex-direction: column; align-items: flex-start; justify-content: center; gap: 16px; }
+  .v8-new { width: 100%; max-width: 326px; }
+}
 /* Phones */
 @media (max-width: 743px) {
   .v8-who { gap: 2px 16px; margin-bottom: 26px; font-size: 16.5px; }
@@ -566,9 +608,12 @@
   .v8-rows { grid-template-columns: minmax(0, 1fr); row-gap: 12px; margin-top: 24px; }
   .v8-rows li { display: grid; }
   .v8-rows small, .v8-rows li:first-child small { display: block; font-size: 13.5px; }
-  .v8-rows li p { min-height: 0; padding: 14px 20px 16px; border-top: 0; }
-  .v8-rows li p.v8-was { border-radius: 24px 24px 0 0; font-size: 16.5px; }
-  .v8-rows li p.v8-now { border-radius: 0 0 24px 24px; font-size: 20.5px; }
+  .v8-rows li > div, .v8-rows li:first-child > div, .v8-rows li:last-child > div { min-height: 0; padding: 16px 20px 18px; border-top: 0; }
+  .v8-rows li > div.v8-was { gap: 12px; border-radius: 24px 24px 0 0; font-size: 16.5px; }
+  .v8-rows li > div.v8-now { flex-direction: column; align-items: stretch; gap: 14px; padding-bottom: 20px; border-radius: 0 0 24px 24px; font-size: 20.5px; }
+  .v8-old { --u: 0.76px; }
+  .v8-new { width: auto; }
+  .v8-new.is-remind { max-width: 330px; }
   .v8-line { gap: 28px; padding: 76px 16px 0; }
   .v8-line-words h2 { margin-top: 12px; font-size: min(30px, calc((100vw - 32px) / 11.4)); }
   .v8-line-words > p { font-size: 16px; }
@@ -601,4 +646,10 @@
   .v8-docs-paper .v7-state { font-size: 14px; padding: 5px 11px; }
   .v8-docs-plan { margin-top: 36px; }
 }
-@media (max-width: 374px) { .v8-docs-phone { --pn: 252; } .v8-docs-paper .v7-total { gap: 8px; padding: 9px 12px; } .v8-docs-paper .v7-total b { font-size: 20px; } .v8-docs-paper .v7-state { font-size: 12.5px; padding: 4px 9px; } .v8-docs-paper .v7-stamp { font-size: 15px; padding: 3px 7px; } .v8-line-phone { --pn: 252; } .v8-who { font-size: 15px; } .v8-rows li p.v8-now { font-size: 18.5px; } }
+@media (max-width: 374px) { .v8-docs-phone { --pn: 252; } .v8-docs-paper .v7-total { gap: 8px; padding: 9px 12px; } .v8-docs-paper .v7-total b { font-size: 20px; } .v8-docs-paper .v7-state { font-size: 12.5px; padding: 4px 9px; } .v8-docs-paper .v7-stamp { font-size: 15px; padding: 3px 7px; } .v8-line-phone { --pn: 252; } .v8-who { font-size: 15px; } .v8-rows li > div.v8-now { font-size: 18.5px; }
+  /* the old way's drawing beside its label, its words under both: the longest piece needs the whole line */
+  .v8-rows li > div.v8-was { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 6px 12px; }
+  .v8-was p { display: contents; }
+  .v8-was p > span { grid-area: 2 / 1 / 3 / -1; }
+  .v8-old { --u: 0.62px; grid-area: 1 / 2; }
+}

@@ -45,12 +45,28 @@ for (const [width, height] of SIZES) {
     await open(page, width, height);
     const part = page.locator('#cl-better');
     await expect(part.getByRole('heading', { level: 2 })).toHaveText(/มีเลขากระรอกแล้ว\s*ดีกว่าจดเองยังไง/);
-    await expect(part.locator('.v8-was > span')).toHaveText([/จดงานไว้ในโน้ต\s*ในแชต ในหัว/, /ลูกค้าทักมา\s*ถึงนึกได้ว่าต้องส่งวันนี้/, /สิ้นเดือน\s*ถึงรู้ว่าเงินไม่พอ/]);
-    await expect(part.locator('.v8-now > span')).toHaveText([/พิมพ์บอกครั้งเดียว\s*งานอยู่ครบในตารางงาน/, /ถึงเวลาส่ง\s*เลขาเตือนก่อน/, /เห็นทั้งเดือน\s*เงินเข้าเท่าไร จ่ายไปเท่าไร/]);
+    await expect(part.locator('.v8-was p > span')).toHaveText([/จดงานไว้ในโน้ต\s*ในแชต ในหัว/, /ลูกค้าทักมา\s*ถึงนึกได้ว่าต้องส่งวันนี้/, /สิ้นเดือน\s*ถึงรู้ว่าเงินไม่พอ/]);
+    await expect(part.locator('.v8-now p > span')).toHaveText([/พิมพ์บอกครั้งเดียว\s*งานอยู่ครบในตารางงาน/, /ถึงเวลาส่ง\s*เลขาเตือนก่อน/, /เห็นทั้งเดือน\s*เงินเข้าเท่าไร จ่ายไปเท่าไร/]);
     // Krarok reminds the person; it never writes to the client and never chases anyone
     await expect(part).not.toContainText('ทวง');
     await bring(page, '#cl-better');
     expect(await pieces(page, '#cl-better')).toBe(true);
+    // Each side has its picture (owner, 2026-12-23: "ออกแบบด้วยภาพดีกว่า ... เสริมด้วยภาพกราฟฟิกเข้าไป"): the old way drawn and kept from readers, the
+    // new way the app's own board and report and the reminder the server really sends for the day's job.
+    await expect(part.locator('.v8-was > .v8-old[aria-hidden="true"]')).toHaveCount(3);
+    await expect(part.locator('.v8-now > .v8-new')).toHaveCount(3);
+    await expect(part.getByRole('img', { name: /ตารางงานแบบบอร์ด/ })).toHaveAttribute('src', '/landing-v7/better-board.webp');
+    await expect(part.getByRole('img', { name: /หน้ารายงานของเดือน/ })).toHaveAttribute('src', '/landing-v7/better-month.webp');
+    await expect(part.locator('.v8-new.is-remind')).toContainText('ถึงเวลาส่งงานตัดคลิปโปรโมตให้ร้านกาแฟดีแล้วนะครับ');
+    await expect(part.locator('.v8-new.is-remind')).toContainText('ส่งแล้ว');
+    await expect.poll(() => part.locator('img').evaluateAll(all => all.every(img => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0))).toBe(true);
+    // no picture lies on its words or leaves its side
+    expect(await part.locator('.v8-rows li > div').evaluateAll(sides => sides.map(side => {
+      const room = side.getBoundingClientRect(), picture = side.querySelector('.v8-old, .v8-new')!.getBoundingClientRect();
+      const words = [...side.querySelectorAll('p .gl-nw, p small')].filter(node => node.getClientRects().length).map(node => node.getBoundingClientRect());
+      return picture.width > 60 && picture.left >= room.left && picture.right <= room.right + 0.5 && picture.top >= room.top && picture.bottom <= room.bottom + 0.5
+        && words.every(word => word.right <= picture.left + 0.5 || word.left >= picture.right - 0.5 || word.bottom <= picture.top + 0.5 || word.top >= picture.bottom - 0.5);
+    }))).toEqual([true, true, true, true, true, true]);
     const rows = await part.locator('.v8-rows li').evaluateAll(nodes => nodes.map(node => { const was = node.querySelector('.v8-was')!.getBoundingClientRect(), now = node.querySelector('.v8-now')!.getBoundingClientRect(); return { beside: was.right <= now.left + 1 && Math.abs(was.top - now.top) < 1, under: was.bottom <= now.top + 1 }; }));
     expect(rows).toHaveLength(3);
     // side by side on computers and iPads, the new way under the old one on phones

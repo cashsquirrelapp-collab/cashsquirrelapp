@@ -55,6 +55,19 @@ const dressPanel = async (page: Page) => {
   await page.getByRole('dialog', { name: 'แต่งบอร์ด' }).waitFor();
   await page.waitForTimeout(900);
 };
+/** For "ดีกว่าจดเองยังไง" (v7/Better.tsx), small and cut close so they read at a third of a screen: the story's job in its column with the
+ *  column before it, from their heads into the second row of cards; and the month's money in and out, the sums on the left of the report's card. */
+const twoColumns = async (page: Page) => {
+  const mine = page.locator('.wb-col', { has: page.locator('[data-job="job-story"]') });
+  const [before, own] = [(await mine.locator('xpath=preceding-sibling::section[1]').boundingBox())!, (await mine.boundingBox())!];
+  const width = own.x + own.width - before.x;
+  return { x: before.x, y: before.y, width, height: Math.round(width * 0.567) };
+};
+const monthMoney = async (page: Page) => {
+  const sums = page.locator('section[aria-label^="รายรับ รายจ่าย"] > :first-child');
+  const [side, first, last] = [(await sums.boundingBox())!, (await sums.locator(':scope > *').first().boundingBox())!, (await sums.locator(':scope > *').last().boundingBox())!];
+  return { x: side.x - 18, y: first.y - 22, width: side.width + 38, height: last.y + last.height - first.y + 44 };
+};
 const SHOTS: Shot[] = [
   // The dressed board wants more room under its cover: a larger window, made as large as the other three views' pictures.
   { name: 'board', path: '/calendar?view=board', width: 1600, height: 907, scale: 2, clip: async () => ({ x: 268, y: 14, width: 1316, height: 879 }), resize: [2312, 1544] },
@@ -65,6 +78,8 @@ const SHOTS: Shot[] = [
   { name: 'job-extra', path: '/calendar?view=board', width: 1440, height: 1000, scale: 2, before: peek('job-review'), clip: peekBox },
   { name: 'report', path: '/report', ...PC, past: true, before: categories },
   { name: 'phone-report', path: '/report', ...PHONE, past: true, before: categories },
+  { name: 'better-board', path: '/calendar?view=board', width: 1600, height: 907, scale: 2, clip: twoColumns, resize: [720, 0] },
+  { name: 'better-month', path: '/report', ...PC, past: true, before: categories, clip: monthMoney, resize: [720, 0], quality: 90 },
   { name: 'phone-job-parts', path: '/calendar?view=board', ...PHONE, before: phoneJob('job-lot', 'งานย่อย') },
   { name: 'phone-job-extra', path: '/calendar?view=board', ...PHONE, before: phoneJob('job-review', 'คิดเงินเพิ่ม') },
   // the story's phone (v7/Story.tsx): the board in the morning, the job while it is edited
