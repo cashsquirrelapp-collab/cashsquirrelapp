@@ -57,7 +57,7 @@ export function BroadcastWindow({ notice, open, onClose, onAnswer }: {
   const sentOn = new Date(notice.createdAt).toLocaleDateString(language === 'th' ? 'th-TH' : 'en-GB', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'long', year: 'numeric' });
 
   return (
-    <Modal open={open} onClose={close} label={tr("ข้อความจากทีมกระรอก")} width={460}>
+    <Modal open={open} realMoney onClose={close} label={tr("ข้อความจากทีมกระรอก")} width={460}>
       <div className="bcp">
         <header className="bcp-head">
           <span className="bcp-avatar" aria-hidden="true"><BrandLogo size={22} /></span>

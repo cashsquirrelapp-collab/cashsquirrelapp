@@ -235,7 +235,7 @@ function RateField({ job, apply, phone }: { job: Job; apply: Apply; phone: boole
         <div className="wb-menu">
           <ul>{[...new Set([...WHT_PRESET_RATES, now])].map(rate => <li key={rate}><button type="button" className="wb-option" aria-pressed={rate === now} onClick={() => take(rate)}>{words(rate)}{rate === now && <Check aria-hidden="true" />}</button></li>)}</ul>
           <form className="wb-rate" onSubmit={event => { event.preventDefault(); event.stopPropagation(); take(typed.trim() ? Number(typed) : NaN); }}>
-            <label><span>{tr("อัตราอื่น")}</span><NumberInput value={typed} onChange={next => { setTyped(next); setProblem(null); }} maxDecimals={2} maxIntegerDigits={3} allowNegative={false} aria-label={tr("อัตราหัก ณ ที่จ่าย (%)")} /><span aria-hidden="true">%</span></label>
+            <label><span>{tr("อัตราอื่น")}</span><NumberInput data-not-money value={typed} onChange={next => { setTyped(next); setProblem(null); }} maxDecimals={2} maxIntegerDigits={3} allowNegative={false} aria-label={tr("อัตราหัก ณ ที่จ่าย (%)")} /><span aria-hidden="true">%</span></label>
             <button type="submit" className="wb-btn" disabled={!typed.trim()}>{tr("ใช้")}</button>
           </form>
           <Problem text={problem} />

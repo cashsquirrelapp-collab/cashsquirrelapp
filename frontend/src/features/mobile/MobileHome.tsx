@@ -7,16 +7,13 @@ import { useFitFigures } from './useFitFigures';
 import { StartMenu, type StartTile } from './MobileStart';
 
 import { tr } from '../../i18n/tr';
+import { toggleMoneyHidden, useMoneyHidden } from '../../moneyPrivacy';
 import { isPhaseOneFeatureAvailable } from '../../../../shared/featureAvailability';
 // "ภาพรวม" on phones. It only draws: every figure and every handler comes from DashboardTab, so the
 // numbers are the same ones the desktop shows. Layout follows the owner's "02 — Bold header"
 // reference (2026-10-20): a terracotta header holding net profit and three month figures, four round
 // shortcuts under it, then money owed, the next date and the latest money in and out. The logo,
 // greeting and bell sit in the top bar above (MobileHeader's hero variant), in the same colour.
-
-const HIDE_KEY = 'ksm_hide_amounts';
-// Hiding the figures is a per-device convenience, so browser storage is enough; it may be unavailable.
-const readHidden = () => { try { return localStorage.getItem(HIDE_KEY) === '1'; } catch { return false; } };
 
 /** The design's bottom sheet: grip, title, close button, scrolling content. */
 export function MobileSheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
@@ -101,11 +98,7 @@ export interface MobileHomeProps {
 export function MobileHome(props: MobileHomeProps) {
   const { fullFeatureAccess = false, receivablesAccess = fullFeatureAccess, quotationAccess = fullFeatureAccess } = props;
   const [moreOpen, setMoreOpen] = React.useState(false);
-  const [hidden, setHidden] = React.useState(readHidden);
-  const toggleHidden = () => setHidden(current => {
-    try { localStorage.setItem(HIDE_KEY, current ? '0' : '1'); } catch { /* still hides for this visit */ }
-    return !current;
-  });
+  const hidden = useMoneyHidden(); // the same eye as on every other page
   const money = (value: string) => (hidden ? '฿••••••' : value);
   const closeMore = React.useCallback(() => setMoreOpen(false), []);
   const quick: { label: string; icon: KsIconName; level: 'primary' | 'secondary' | 'tertiary'; run: () => void }[] = [
@@ -159,8 +152,8 @@ export function MobileHome(props: MobileHomeProps) {
                   <KsIcon name="bars" size={17} />
                   <span>{props.workLabel}</span>
                   {props.plan && <span className={`ksm-planmark is-${props.plan}`}>{props.plan === 'pro' ? 'Pro' : props.plan === 'plus' ? 'Plus' : 'Free'}</span>}
-                  <button type="button" className="ksm-eye" onClick={toggleHidden} aria-pressed={hidden}
-                    aria-label={hidden ? tr("แสดงตัวเลข") : tr("ซ่อนตัวเลข")} title={hidden ? tr("แสดงตัวเลข") : tr("ซ่อนตัวเลข")}>
+                  <button type="button" className="ksm-eye" onClick={toggleMoneyHidden} aria-pressed={hidden}
+                    aria-label={hidden ? tr("แสดงยอดเงิน") : tr("ซ่อนยอดเงิน")} title={hidden ? tr("แสดงยอดเงิน") : tr("ซ่อนยอดเงิน")}>
                     <KsIcon name={hidden ? 'eyeOff' : 'eye'} size={17} />
                   </button>
                 </div>

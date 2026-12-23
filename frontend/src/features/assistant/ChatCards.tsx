@@ -172,7 +172,7 @@ function Upgrade({ card, onNavigate }: { card: UpgradeCard; onNavigate: (path: s
   };
   const price = (tier: 'plus' | 'pro') => (tier === 'plus' ? PLUS_PRICE.price : proPriceDetails('month').price);
   return (
-    <div className={`asx-upgrade${tiers.length === 1 ? ' is-one' : ''}`} data-testid="chat-upgrade">
+    <div className={`asx-upgrade${tiers.length === 1 ? ' is-one' : ''}`} data-testid="chat-upgrade" data-real-money>
       {tiers.map(tier => (
         <article key={tier} className={`asx-plan is-${tier}`} data-tier={tier}>
           <img className="asx-plan-char" src={`/plans/outfit-${tier}-v1.png`} alt="" aria-hidden="true" width={520} height={515} decoding="async" />
@@ -763,7 +763,7 @@ function Confirm({ card, state, onConfirm, onCancel, onAsk, confirmedPath, onNav
                     <option value="other">{tr("อัตราอื่น")}</option>
                   </select>
                   {other && <span className="asx-edit-rate">
-                    <input type="text" inputMode="decimal" aria-label={tr("อัตราหัก ณ ที่จ่าย (%)")} value={values[field.field] ?? ''} maxLength={6} placeholder="10"
+                    <input type="text" inputMode="decimal" data-not-money aria-label={tr("อัตราหัก ณ ที่จ่าย (%)")} value={values[field.field] ?? ''} maxLength={6} placeholder="10"
                       onChange={event => changeValue(field.field, event.target.value.replace(/[^\d.]/g, ''))} />
                     <span aria-hidden="true">%</span>
                   </span>}

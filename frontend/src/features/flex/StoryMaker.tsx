@@ -131,7 +131,7 @@ export default function StoryMaker({ jobs, invoices, onClose }: { jobs: Job[]; i
   };
 
   return (
-    <div className="kst-maker" role="dialog" aria-modal="true" aria-label={tr("ทำภาพ Story")}>
+    <div className="kst-maker" data-real-money role="dialog" aria-modal="true" aria-label={tr("ทำภาพ Story")}>
       <div className="kst-panel lg-glass is-menu">
         <header className="kst-head"><b>{tr("ทำภาพ Story")}</b>
           <button type="button" className="kfx-ctl is-icon" onClick={onClose} aria-label={tr("ปิด")}><X size={18} aria-hidden="true" /></button></header>

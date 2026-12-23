@@ -13,7 +13,7 @@ import { tr } from '../../i18n/tr';
 import { confirmationDetail } from './confirmationDetail';
 /** Show the selected package immediately while the server validates/prepares it. */
 export function PreparingCardModal({ amount, months, tier = 'pro', onClose }: { amount: number; months: number; tier?: PaidTier; onClose: () => void }) {
-  return <Modal open onClose={onClose} label={tr("ชำระด้วยบัตร")} width={520}>
+  return <Modal open realMoney onClose={onClose} label={tr("ชำระด้วยบัตร")} width={520}>
     <div className="p-6 pt-9 font-sans sm:p-7 sm:pt-10">
       <CardHeader duration={months === 12 ? tr("1 ปี") : tr("{0} เดือน", months)} tier={tier} />
       <AmountSummary amount={amount.toLocaleString('th-TH')} parts={proPricePartsForCharge(months, amount, tier)} />
@@ -206,7 +206,7 @@ export function CardPaymentModal({ checkout, busy, onOptions, onClose, onComplet
     : stepUp ? tr("รอบถัดไป ฿{0} · ตั้งแต่ {1} ฿{2} ทุกเดือน · ปิดการต่ออายุได้", amount, promoDay(PRO_MONTH_PROMO_NEXT_DAY), regular)
     : checkout.months === 1 ? tr("รอบถัดไป ฿{0} ทุกเดือน · ปิดการต่ออายุได้", amount)
     : tr("รอบถัดไป ฿{0} ทุก 6 เดือน · ปิดการต่ออายุได้", amount);
-  return <Modal open onClose={paying ? () => {} : onClose} label={tr("ชำระด้วยบัตร")} width={520}>
+  return <Modal open realMoney onClose={paying ? () => {} : onClose} label={tr("ชำระด้วยบัตร")} width={520}>
     <div className="overflow-y-auto p-6 pt-9 font-sans sm:p-7 sm:pt-10">
       <CardHeader duration={duration} tier={tier} />
       <AmountSummary amount={amount} note={completed ? undefined : nextRound} parts={proPricePartsForCharge(checkout.months, checkout.amount / 100, tier)} />

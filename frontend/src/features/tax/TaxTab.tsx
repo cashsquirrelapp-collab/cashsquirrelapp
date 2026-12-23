@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { printWithMoney } from '../../moneyPrivacy';
 import { Download, FileSpreadsheet, FileText, X } from 'lucide-react';
 import PageHeader from '../../components/ui/PageHeader';
 import { uiPrimaryButton, uiSecondaryButton } from '../../components/ui/uiStyles';
@@ -101,7 +102,7 @@ export default function TaxTab({ jobs, expenses = [], settings, onUpdateSettings
             <p className="tg-print-note">{tr("ตัวเลขทั้งหมดเป็นการประมาณการเบื้องต้น ไม่ใช่คำปรึกษาทางภาษี ตรวจกับเอกสารจริงหรือสำนักงานบัญชีก่อนยื่น ยื่นแบบได้ที่ efiling.rd.go.th")}</p>
             <div className="tg-print-actions print:hidden">
               <button type="button" className={uiSecondaryButton} onClick={() => setPrinting(false)}>{tr("ปิดหน้าต่าง")}</button>
-              <button type="button" className={uiPrimaryButton} onClick={() => window.print()}><FileText className="w-4 h-4" /><span>{tr("บันทึกเป็น PDF")}</span></button>
+              <button type="button" className={uiPrimaryButton} onClick={printWithMoney}><FileText className="w-4 h-4" /><span>{tr("บันทึกเป็น PDF")}</span></button>
             </div>
           </div>
         </div>

@@ -289,7 +289,7 @@ export const PlansTab: React.FC<PlansTabProps> = ({
   if (!showPlus) tierCards.splice(1, 1);
   if (phone) tierCards.reverse();
   return (
-    <div className={`page-content pf-page mx-auto max-w-5xl ${phone ? 'is-phone pb-16' : 'pb-12'}`}>
+    <div data-real-money className={`page-content pf-page mx-auto max-w-5xl ${phone ? 'is-phone pb-16' : 'pb-12'}`}>
       {/* Phones name the page on the app's terracotta header (this one stays hidden there); wider screens read it here. */}
       {phone ? <PageHeader page="plans" title={isPaidActive ? t('nav.plansMember') : undefined} />
         : <h1 className="sr-only">{isPaidActive ? t('nav.plansMember') : t('nav.plans')}</h1>}

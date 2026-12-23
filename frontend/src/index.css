@@ -460,12 +460,25 @@ svg.lucide[stroke-width="2"] { stroke-width: 1.7; }
   html.has-kfw-dock .app-sidebar nav .ml-\[21px\] { margin-left: 0; padding-left: 0; border-left: 0; }
   html.has-kfw-dock .app-sidebar .krarok-brand-name, html.has-kfw-dock .app-sidebar .app-account-picker,
   html.has-kfw-dock .app-sidebar .app-account-name, html.has-kfw-dock .app-sidebar .app-account-more { display: none; }
-  html.has-kfw-dock .app-sidebar > button:first-child { justify-content: center; padding-left: 0; padding-right: 0; }
+  html.has-kfw-dock .app-sidebar .app-sidebar-top { flex-direction: column; gap: 10px; }
+  html.has-kfw-dock .app-sidebar .app-sidebar-top > button { justify-content: center; margin-right: 0; padding-left: 0; padding-right: 0; }
   html.has-kfw-dock .app-sidebar .app-account-card button { justify-content: center; }
 }
 @media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
   .app-shell > .asx-panel-host { transition: none; }
 }
+
+/* The eye is closed (moneyPrivacy.ts): a filled amount shows four dots until it is being typed in, however long it is
+   (a .wb-cellmoney cell draws its own figure over its field, and that one already has them). */
+html[data-money-hidden] input:is([inputmode="decimal"], [data-money]):not([data-not-money], :focus, [value=""], [data-real-money] input, .wb-cellmoney > input) {
+  --dot: radial-gradient(circle, var(--text) 0 2.2px, transparent 2.9px); --dots-x: 0px;
+  -webkit-text-fill-color: transparent; background-image: var(--dot), var(--dot), var(--dot), var(--dot); background-origin: content-box; background-repeat: no-repeat; background-size: 8px 8px;
+  background-position: 0 50%, 9px 50%, 18px 50%, 27px 50%;
+}
+html[data-money-hidden] input:is([inputmode="decimal"], [data-money]):is(.text-right, .is-num, .tg-input):not([data-not-money], :focus, [value=""], [data-real-money] input, .wb-cellmoney > input) { background-position: 100% 50%, calc(100% - 9px) 50%, calc(100% - 18px) 50%, calc(100% - 27px) 50%; }
+
+/* The person's own words that tell an amount, in a name or a note: covered whole until pressed. */
+html[data-money-hidden] [data-money-said]:not(:focus) { -webkit-text-security: disc; }
 
 /* Shared workspace primitives; utilities remain available for each page's layout. */
 @layer components {

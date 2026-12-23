@@ -211,6 +211,18 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
   Every main button is CI orange whatever the header (`lineTone.ts`); the rest are grey. The greeting band and the
   monthly email keep their approved brick (`LINE_BRICK`).
 
+### The eye (owner, 2026-12-23: "อยากให้มันมีปุ่มตาเพื่อปิดเลขจำนวนเงินด้วย ... จำนวนเงินทั้งหมดได้")
+
+- One eye in sight on every page: beside the logo on computers (`MoneyEye` in the sidebar), in the floating bar on iPads, between the bell and
+  the theme on phones, and on the money card of the phone's การเงิน (never two at once). Open eye = amounts shown; struck eye = covered.
+  Labels: ซ่อนยอดเงิน / แสดงยอดเงิน. The choice stays on the device (`ksm_hide_amounts`).
+- Covered, every amount is four dots after its ฿ (`฿••••`), however large it is; the layout does not move. Counts, dates, percentages and
+  document numbers stay. A filled amount field shows the dots until it is pressed; a name or a note that tells an amount is covered whole.
+- It covers the screen, never the data (`moneyPrivacy.ts` turns the drawn text into dots before the browser paints), so a new page needs
+  nothing. What leaves the app (PDF, print, copied words, exports) carries the real figures.
+- `data-real-money` on what must never be covered: our own prices and payment windows (`<Modal realMoney>`), a page being turned into a PDF.
+  `data-money` on a number that is money without saying so; `data-not-money` on a number field that is a rate or a count.
+
 ### Forms
 
 - Inputs and selects: radius 10, min-height 42, hairline border, 16px text on phones (no iOS zoom).

@@ -174,7 +174,7 @@ export function TaxEstimateFlow({ compute, initial, salary, married, gross, dueD
                   <label key={field.key} className={`tge-field${extras[field.key] ? ' is-filled' : ''}`}>
                     <span className="tge-field-label">{field.label}<small>{field.hint}</small></span>
                     <span className="tge-field-box"><i aria-hidden="true">฿</i>
-                      <input inputMode="numeric" autoComplete="off" placeholder="0" value={extras[field.key] ? Number(extras[field.key]).toLocaleString('en-US') : ''} aria-label={field.label}
+                      <input data-money inputMode="numeric" autoComplete="off" placeholder="0" value={extras[field.key] ? Number(extras[field.key]).toLocaleString('en-US') : ''} aria-label={field.label}
                         onChange={event => { const digits = event.target.value.replace(/\D/g, '').slice(0, 9); set(field.key, digits ? Number(digits) : undefined); }} /></span>
                   </label>
                 ))}</div>

@@ -1293,9 +1293,9 @@ test('mobile overview and add-job sheet follow the design and stay wired to the 
  await expect(page.locator('.ksm-header.is-hero .ksm-wordmark')).toBeVisible();
  // the eye hides every figure on the card and brings them back
  const work=await summary.locator('[data-metric="work"]').innerText();
- await summary.getByRole('button',{name:'ซ่อนตัวเลข'}).click();
+ await summary.getByRole('button',{name:'ซ่อนยอดเงิน'}).click();
  await expect(summary.locator('[data-metric]').filter({hasText:/\d/})).toHaveCount(0);
- await summary.getByRole('button',{name:'แสดงตัวเลข'}).click();
+ await summary.getByRole('button',{name:'แสดงยอดเงิน'}).click();
  await expect(summary.locator('[data-metric="work"]')).toHaveText(work);
  await expect(summary.locator('.ksm-hero-metrics > button')).toHaveCount(3);
  await expect(summary.getByText('รับเงินจริง',{exact:true})).toBeVisible();

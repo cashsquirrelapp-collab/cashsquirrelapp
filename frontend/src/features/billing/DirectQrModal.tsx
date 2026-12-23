@@ -74,7 +74,7 @@ export function DirectQrModal({ period, tier = 'pro', checkout, status, error, o
       setSaving('done');
     } catch { setSaving('failed'); }
   };
-  return <Modal open onClose={onClose} label={tr("สแกนเพื่อชำระเงิน")} width={440}>
+  return <Modal open realMoney onClose={onClose} label={tr("สแกนเพื่อชำระเงิน")} width={440}>
     <div className="overflow-y-auto px-5 pb-4 pt-10 sm:px-7 sm:pb-5">
       <h2 className="text-xl font-bold text-brand-text dark:text-white">{tr("สแกนเพื่อชำระเงิน")}</h2>
       <p className="mt-1 text-sm text-brand-muted">{plus ? tr("แพ็กเกจ Plus ·") : tr("แพ็กเกจ Pro ·")}{' '}{plan.months === 12 ? tr("1 ปี") : tr("{0} เดือน", plan.months)}</p>

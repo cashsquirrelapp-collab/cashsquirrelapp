@@ -59,7 +59,7 @@ export function FormulaBuilder({ draft, onChange, as, onAs, columns, jobs, canMa
               {figures.length > 0 && <optgroup label={tr("คอลัมน์ของคุณ")}>{figures.map(column => <option key={column.id} value={column.id}>{column.label}</option>)}</optgroup>}
               <optgroup label={tr("อื่น ๆ")}><option value="typed">{item.of === 'typed' ? tr("ตัวเลข") : tr("ใส่ตัวเลขเอง")}</option>{canMake && <option value="fresh">{tr("สร้างช่องกรอกใหม่")}</option>}</optgroup>
             </select>
-            {item.of === 'typed' && <span className="is-number"><NumberInput value={item.typed} onChange={typed => set(item.key, { typed })} maxDecimals={2} allowNegative aria-label={tr("ตัวเลขของขั้นที่ {0}", at + 1)} placeholder="0" autoComplete="off" />{item.op === '%' && at > 0 && <i aria-hidden="true">%</i>}</span>}
+            {item.of === 'typed' && <span className="is-number"><NumberInput data-not-money value={item.typed} onChange={typed => set(item.key, { typed })} maxDecimals={2} allowNegative aria-label={tr("ตัวเลขของขั้นที่ {0}", at + 1)} placeholder="0" autoComplete="off" />{item.op === '%' && at > 0 && <i aria-hidden="true">%</i>}</span>}
             {at > 0 && <button type="button" className="wb-iconbtn" onClick={() => onChange(draft.filter(other => other.key !== item.key))} aria-label={tr("เอาขั้นที่ {0} ออก", at + 1)}><X aria-hidden="true" /></button>}
             {item.of === 'fresh' && <input className="is-fresh" value={item.fresh} maxLength={COLUMN_LABEL_MAX} autoComplete="off" aria-label={tr("ชื่อช่องกรอกใหม่")} placeholder={tr("ชื่อช่อง เช่น ต้นทุน")} onChange={event => set(item.key, { fresh: event.target.value })} />}
           </li>

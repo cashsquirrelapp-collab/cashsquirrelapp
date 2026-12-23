@@ -45,7 +45,7 @@ export function PromptPayCheckoutModal({
   const expired = checkout.status === 'expired' || remaining === 0;
 
   return (
-    <Modal open onClose={onClose} label="ชำระด้วย QR พร้อมเพย์" width={480}>
+    <Modal open realMoney onClose={onClose} label="ชำระด้วย QR พร้อมเพย์" width={480}>
       <div className="space-y-5 overflow-y-auto p-6 pt-10 text-center">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FDE8DD] text-[#C24A16] dark:bg-[#E65F2B]/15 dark:text-[#FFA473]">
           <QrCode className="h-7 w-7" aria-hidden="true" />

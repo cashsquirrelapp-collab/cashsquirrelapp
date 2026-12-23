@@ -66,7 +66,7 @@ export function PopupWindow({ banner, onClose, onOpen }: { banner: Card; onClose
     };
   }, [onClose]);
   return createPortal(
-    <div className="pop-layer" data-testid="popup-banner">
+    <div className="pop-layer" data-testid="popup-banner" data-real-money>
       <div className="pop-scrim" onClick={onClose} aria-hidden="true" />
       <div ref={boxRef} className="pop-box" role="dialog" aria-modal="true" {...(banner.title ? { 'aria-labelledby': titleId } : { 'aria-label': tr('ประกาศจากทีมกระรอก') })}>
         <PopupCard banner={banner} onClose={onClose} onOpen={onOpen} titleId={titleId} />

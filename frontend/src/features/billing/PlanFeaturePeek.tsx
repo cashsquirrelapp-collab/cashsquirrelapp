@@ -12,7 +12,7 @@ export default function PlanFeaturePeek({ tier, index, onMove, onClose, ctaLabel
   tier: PlanTier; index: number; onMove: (index: number) => void; onClose: () => void; ctaLabel?: string; onCta?: () => void;
 }) {
   return createPortal(
-    <div className="pf-peek-layer"><FeaturePeek tier={tier} index={index} onMove={onMove} onClose={onClose} ctaLabel={ctaLabel} onCta={onCta} /></div>,
+    <div className="pf-peek-layer" data-real-money><FeaturePeek tier={tier} index={index} onMove={onMove} onClose={onClose} ctaLabel={ctaLabel} onCta={onCta} /></div>,
     document.body,
   );
 }

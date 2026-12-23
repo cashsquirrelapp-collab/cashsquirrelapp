@@ -1465,7 +1465,7 @@ export const InvoiceTab: React.FC<InvoiceTabProps> = ({
                       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                         <label className="block">
                           <span className={formMiniLabel}>{tr("จำนวน")}</span>
-                          <ItemNumberInput value={item.quantity} onValue={(n) => handleItemFieldChange(item.id, 'quantity', n)} toValue={quantityValue} placeholder="1" aria-label={tr("จำนวนของรายการที่ {0}", idx + 1)} className={`${formInput} text-center font-mono`} />
+                          <ItemNumberInput data-not-money value={item.quantity} onValue={(n) => handleItemFieldChange(item.id, 'quantity', n)} toValue={quantityValue} placeholder="1" aria-label={tr("จำนวนของรายการที่ {0}", idx + 1)} className={`${formInput} text-center font-mono`} />
                         </label>
                         <label className="block">
                           <span className={formMiniLabel}>{tr("หน่วย")}</span>

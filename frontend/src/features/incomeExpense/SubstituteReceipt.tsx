@@ -117,6 +117,7 @@ export async function renderSubstituteReceiptPdf(receipts: SubstituteReceipt[], 
   ensureFont();
   const host = document.createElement('div');
   host.setAttribute('aria-hidden', 'true');
+  host.dataset.realMoney = ''; // the eye covers the screen, never a document
   host.style.cssText = `position:fixed;left:-10000px;top:0;width:${A4_WIDTH_PX}px;pointer-events:none;z-index:-1;background:#fff`;
   document.body.appendChild(host);
   const root = createRoot(host);

@@ -782,7 +782,7 @@ function FormScreen({ m, step, setStep, onBack, onIssuer, onPickJob, onSaved }: 
                   <div className="dp-item-math">
                     <div className="dp-stepper" role="group" aria-label={tr("จำนวนของรายการที่ {0}", index + 1)}>
                       <button type="button" onClick={() => d.setItemField(item.id, 'quantity', Math.max(1, item.quantity - 1))} aria-label={tr("ลดจำนวน")} disabled={item.quantity <= 1}><Minus size={16} /></button>
-                      <ItemNumberInput value={item.quantity} onValue={n => d.setItemField(item.id, 'quantity', n)} toValue={quantityValue} placeholder="1" aria-label={tr("จำนวน")} />
+                      <ItemNumberInput data-not-money value={item.quantity} onValue={n => d.setItemField(item.id, 'quantity', n)} toValue={quantityValue} placeholder="1" aria-label={tr("จำนวน")} />
                       <button type="button" onClick={() => d.setItemField(item.id, 'quantity', item.quantity + 1)} aria-label={tr("เพิ่มจำนวน")}><Plus size={16} /></button>
                     </div>
                     <span className="dp-muted" aria-hidden="true">×</span>

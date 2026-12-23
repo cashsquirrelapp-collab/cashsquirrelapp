@@ -75,7 +75,7 @@ function TypedField({ job, column, label, keep, cell }: Kept) {
   });
   const shared = { 'aria-label': label, 'aria-invalid': Boolean(field.problem), enterKeyHint: 'done' as const, autoComplete: 'off', onBlur: field.keep, onKeyDown: field.keys };
   if (plain) return <input {...shared} className={`wb-line${cell ? ' is-cell' : ''}`} value={field.typed} maxLength={FIELD_TEXT_MAX} title={cell ? field.typed : undefined} placeholder={tr("ใส่ข้อความ")} onChange={event => field.change(event.target.value)} />;
-  const number = <NumberInput {...shared} className={cell ? 'wb-line is-cell is-num' : money ? undefined : 'wb-line'} value={field.typed} onChange={field.change} maxDecimals={2} allowNegative={!money} placeholder={money ? tr("ใส่จำนวนเงิน") : tr("ใส่ตัวเลข")} />;
+  const number = <NumberInput {...shared} data-not-money={money ? undefined : ''} className={cell ? 'wb-line is-cell is-num' : money ? undefined : 'wb-line'} value={field.typed} onChange={field.change} maxDecimals={2} allowNegative={!money} placeholder={money ? tr("ใส่จำนวนเงิน") : tr("ใส่ตัวเลข")} />;
   if (cell) return <span className="wb-cellmoney">{number}{field.typed && <span aria-hidden="true">{figure(column, Number(field.typed) || 0)}</span>}</span>;
   return money ? <label className="wb-line wb-moneyline"><span aria-hidden="true">฿</span>{number}</label> : number;
 }

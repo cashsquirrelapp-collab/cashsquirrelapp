@@ -4,6 +4,7 @@ import { BrandLogo } from '../../components/brand/BrandLogo';
 import { KsIcon, SquirrelAdd, type KsIconName } from './icons';
 import { mobileBottomTabs, type MobileBottomTab, type MobileTab } from './mobileNavigation';
 import { MobilePageHero } from './MobilePageHero';
+import { toggleMoneyHidden, useMoneyHidden } from '../../moneyPrivacy';
 // The one place the mobile stylesheet is loaded (App imports this file), so page components that
 // unit tests import for their pure functions never pull a .css file into Node.
 import './mobile.css';
@@ -32,7 +33,7 @@ function usePassed(over: boolean) {
   return over && passed;
 }
 
-export function MobileHeader({ dark, onToggleTheme, alerts, onOpenAlerts, onHome, greeting, hero = false, over = false, alertsAccess = false, setup, ask }: {
+export function MobileHeader({ dark, onToggleTheme, alerts, onOpenAlerts, onHome, greeting, hero = false, over = false, alertsAccess = false, setup, ask, eye = false }: {
   dark: boolean; onToggleTheme: () => void; alerts: number; onOpenAlerts: () => void; onHome: () => void;
   /** The overview: the bar takes the header's terracotta and adds a greeting under the logo. */
   greeting?: MobileGreeting;
@@ -46,11 +47,19 @@ export function MobileHeader({ dark, onToggleTheme, alerts, onOpenAlerts, onHome
   setup?: React.ReactNode;
   /** หน้าแรก: เลขากระรอก's ask box under the greeting, on a CI gradient (owner, 2026-12-06). */
   ask?: React.ReactNode;
+  /** The eye that covers every amount (the money overview has it on its own card instead). */
+  eye?: boolean;
 }) {
   const themeLabel = dark ? tr("เปลี่ยนเป็นโหมดสว่าง") : tr("เปลี่ยนเป็นโหมดมืด");
   const theme = (
     <button key="theme" type="button" className="ksm-iconbtn" onClick={onToggleTheme} aria-label={themeLabel} title={themeLabel} aria-pressed={dark}>
       <KsIcon name={dark ? 'moon' : 'sun'} />
+    </button>
+  );
+  const hidden = useMoneyHidden(), eyeLabel = hidden ? tr("แสดงยอดเงิน") : tr("ซ่อนยอดเงิน");
+  const cover = eye && (
+    <button key="eye" type="button" className="ksm-iconbtn" onClick={toggleMoneyHidden} aria-label={eyeLabel} title={eyeLabel} aria-pressed={hidden} data-testid="money-eye">
+      <KsIcon name={hidden ? 'eyeOff' : 'eye'} />
     </button>
   );
   const bell = alertsAccess && (
@@ -74,7 +83,7 @@ export function MobileHeader({ dark, onToggleTheme, alerts, onOpenAlerts, onHome
         <span className="ksm-spacer" />
         {setup}
         {/* The terracotta bar puts the bell first, as in the overview's reference; other pages keep theme, then bell. */}
-        {isHero || over ? [bell, theme] : [theme, bell]}
+        {isHero || over ? [bell, cover, theme] : [theme, cover, bell]}
       </div>
       {greeting && (
         <button type="button" className="ksm-hello" onClick={greeting.onOpen} aria-label={tr("โปรไฟล์ของ {0}", greeting.name)}>

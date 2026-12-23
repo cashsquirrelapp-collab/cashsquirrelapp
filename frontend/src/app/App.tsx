@@ -180,6 +180,8 @@ import { fireMascot } from '../mascotBus';
 import { leafBus } from '../leafBus';
 import { DashboardPeriodPicker } from '../features/dashboard/DashboardPeriodPicker';
 import { BrandLockup } from '../components/brand/BrandLogo';
+import { MoneyEye } from '../components/ui/MoneyEye';
+import { setMoneyInApp } from '../moneyPrivacy';
 import { ChristmasShell, ChristmasSidebar } from '../features/season/Christmas';
 import type { GroupSummary, PublicProfile, SystemRole } from '../../../shared/groups';
 import { applyGoalTransaction, applyGoalTransfer, hasLinkedGoalTransactions, undoGoalTransaction } from '../../../shared/goalLedger';
@@ -3738,6 +3740,9 @@ export default function App() {
   useEffect(() => { if (notifSettings.lineUserId && proKvOpen) setProKvOpen(false); }, [notifSettings.lineUserId, proKvOpen]);
   // The LINE poster keeps its turn: an owner's banner waits until it has been shown and closed on this load.
   const kvWaiting = proKvEligible && !kvShownRef.current && !(navigator.webdriver && kvParamRef.current !== 'auto' && kvParamRef.current !== 'pro');
+  // The eye covers amounts in the signed-in app only, never on the front page or a client's page (moneyPrivacy.ts).
+  const moneyInApp = Boolean(session) && !loadingSession && !/^\/(q|founder|guides|line-start|connect-sheets)(\/|$)/.test(pathname);
+  useLayoutEffect(() => { setMoneyInApp(moneyInApp); }, [moneyInApp]);
   const popupViewer: PopupViewer | null = session?.user?.id && !session.isGuest ? {
     plan: popupPlanOf({ trial: isInFreeTrial, paidTier: isPaidActive ? (subscription!.plan === 'admin_grant' ? 'pro' : paidTierOfPlan(subscription!.plan)) : null }),
     lineLinked: Boolean(notifSettings.lineUserId), createdAt: session.user.created_at ?? null,
@@ -3836,14 +3841,18 @@ export default function App() {
           it stays put while the main content (e.g. a 100-job list) scrolls independently */}
       <aside className={`app-sidebar lg-glass hidden lg:flex flex-col w-60 shrink-0 select-none my-3 ml-3 rounded-[28px] px-3 pt-5 pb-3 relative overflow-y-auto no-scrollbar${chatFocus ? ' is-folded' : ''}`} aria-hidden={chatFocus || undefined} inert={chatFocus || undefined}>
         <ChristmasSidebar />
-        <button
-          type="button"
-          onClick={() => navigateTab('dashboard')}
-          className="flex items-center gap-2.5 mb-7 px-2 cursor-pointer text-left hover:opacity-80 transition-opacity"
-          title={t("nav.backToDashboard")}
-        >
-          <BrandLockup size={27} />
-        </button>
+        <div className="app-sidebar-top mb-7 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => navigateTab('dashboard')}
+            className="flex items-center gap-2.5 px-2 cursor-pointer text-left hover:opacity-80 transition-opacity"
+            title={t("nav.backToDashboard")}
+          >
+            <BrandLockup size={27} />
+          </button>
+          {/* On every page: covers every amount in the app (owner, 2026-12-23). */}
+          <MoneyEye className="-my-1.5 mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-brand-muted transition-colors hover:bg-brand-faint hover:text-brand-text cursor-pointer" />
+        </div>
 
         {/* Desktop Sidebar Navigation List */}
         <nav className="space-y-1 flex-1">
@@ -4046,6 +4055,7 @@ export default function App() {
               </div>
             )}
             {setupWheel('bar')}
+            <MoneyEye className="app-menu-float flex h-10 w-10 items-center justify-center rounded-full border border-brand-border/60 bg-brand-white/90 text-brand-muted shadow-sm backdrop-blur-md transition-all hover:text-brand-text" />
             <div className="relative">
               <button
                 type="button"
@@ -4082,6 +4092,7 @@ export default function App() {
             // Every phone page has a terracotta header under the bar, like the overview (owner, 2026-10-20: one mood).
             hero
             over={boardCrowned && (activeTab === 'calendar' || activeTab === 'jobs') && !isMobileMenuOpen}
+            eye={activeTab !== 'dashboard' || Boolean(phoneStart) || isMobileMenuOpen}
             // หน้าแรก: เลขากระรอก's ask box in the header, the squirrel in the plan's outfit (owner's pick, 2026-12-06).
             ask={activeTab === 'dashboard' && phoneStart && startHas('assistant') && !isMobileMenuOpen
               ? <AskBox outfit={planTier === 'free' ? 'none' : planTier} onOpen={startOpen('assistant')} onIdle={() => prefetchFeature('assistant')} /> : undefined}

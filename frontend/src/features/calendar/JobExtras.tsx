@@ -190,8 +190,8 @@ function ExtraForm({ extra, times, part, choice, used, onSave, onRemove, removeW
       )}
       <label htmlFor={`${id}n`} className="is-wide"><span>{tr("คิดเพิ่มค่าอะไร")}</span><input id={`${id}n`} autoFocus value={name} maxLength={EXTRA_NAME_MAX} autoComplete="off" enterKeyHint="next" placeholder={tr("เช่น แก้เกินดราฟ หรือค่าเดินทาง")} onChange={event => setName(event.target.value)} /></label>
       <label htmlFor={`${id}p`}><span>{tr("ครั้งละกี่บาท")}</span><NumberInput id={`${id}p`} value={price} onChange={setPrice} maxDecimals={2} allowNegative={false} placeholder="300" enterKeyHint="next" /></label>
-      <label htmlFor={`${id}f`}><span>{tr("รวมในราคาแล้วกี่ครั้ง")}</span><NumberInput id={`${id}f`} value={free} onChange={setFree} maxDecimals={0} allowNegative={false} placeholder="0" enterKeyHint={counts ? 'next' : 'done'} /></label>
-      {counts && <label htmlFor={`${id}c`}><span>{part ? tr("ชิ้นนี้ทำไปแล้วกี่ครั้ง") : tr("ทำไปแล้วกี่ครั้ง")}</span><NumberInput id={`${id}c`} value={done} onChange={setCount} maxDecimals={0} allowNegative={false} enterKeyHint="done" /></label>}
+      <label htmlFor={`${id}f`}><span>{tr("รวมในราคาแล้วกี่ครั้ง")}</span><NumberInput data-not-money id={`${id}f`} value={free} onChange={setFree} maxDecimals={0} allowNegative={false} placeholder="0" enterKeyHint={counts ? 'next' : 'done'} /></label>
+      {counts && <label htmlFor={`${id}c`}><span>{part ? tr("ชิ้นนี้ทำไปแล้วกี่ครั้ง") : tr("ทำไปแล้วกี่ครั้ง")}</span><NumberInput data-not-money id={`${id}c`} value={done} onChange={setCount} maxDecimals={0} allowNegative={false} enterKeyHint="done" /></label>}
       {choice && !part && (
         <div className="wb-eachpick is-wide" role="group" aria-label={tr("นับจำนวนครั้ง")}>
           <button type="button" aria-pressed={each} onClick={() => setPicked(true)}>{tr("นับแยกแต่ละชิ้น")}</button>

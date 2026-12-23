@@ -54,7 +54,7 @@ export function EmbeddedPaymentModal({ checkout, onClose, onComplete, onRetry }:
     }).catch(() => { if (!canceled) setError(true); });
     return () => { canceled = true; embedded?.destroy(); };
   }, [checkout.clientSecret, checkout.publishableKey, expired]);
-  return <Modal open onClose={onClose} label={checkout.method === 'card' ? tr("ชำระด้วยบัตร") : tr("ชำระด้วย QR พร้อมเพย์")} width={760}>
+  return <Modal open realMoney onClose={onClose} label={checkout.method === 'card' ? tr("ชำระด้วยบัตร") : tr("ชำระด้วย QR พร้อมเพย์")} width={760}>
     <div className="overflow-y-auto p-4 pt-10 sm:p-6 sm:pt-10">
       <h2 className="text-xl font-bold text-brand-text dark:text-white">{checkout.method === 'card' ? tr("ชำระด้วยบัตร") : tr("ชำระด้วย QR พร้อมเพย์")}</h2>
       <p className="mb-4 mt-1 text-sm text-brand-muted">{PLAN_NAMES[checkout.tier ?? 'pro']} {checkout.months === 12 ? tr("1 ปี") : tr("{0} เดือน", checkout.months)}{' '}{tr("· ฿{0} จ่ายครั้งเดียว ไม่ต่ออายุอัตโนมัติ", (checkout.amount / 100).toLocaleString('th-TH'))}</p>
