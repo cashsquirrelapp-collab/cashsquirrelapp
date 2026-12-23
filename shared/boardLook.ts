@@ -26,6 +26,7 @@ export const BOARD_LINE_MAX = 80;
 export const BOARD_PINS_MAX = 8;
 export const BOARD_NOTE_MAX = 60;
 export const BOARD_NOTE_TONES = 5;
+export const BOARD_GOAL_MAX = 999_999_999;
 export const BOARD_FILE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const BOARD_PIN_ID = /^pin-[a-z0-9]{4,20}$/;
 
@@ -40,6 +41,9 @@ export interface BoardLook {
   line?: string;
   /** The money on the cover is left out (someone else is looking at the screen). */
   hideMoney?: boolean;
+  /** What they want to earn a month, in baht (owner, 2026-12-23: "ให้ผู้ใช้ตั้งเป้าได้ เช่น เดือนละ 40,000"): one bar under the figures. Kept here and
+   *  not read from `monthlyRevenueGoal`, which accounts carry from the start without anyone having set it. */
+  goal?: number;
   /** No picture is put on a job by itself; one the person chose for a job stays. */
   noPictures?: boolean;
   paper?: BoardPaper;
@@ -60,6 +64,7 @@ export function boardLookOf(settings: { boardLook?: unknown } | null | undefined
   if (title) look.title = title;
   if (line) look.line = line;
   if (saved.hideMoney === true) look.hideMoney = true;
+  if (typeof saved.goal === 'number' && saved.goal >= 1 && saved.goal <= BOARD_GOAL_MAX) look.goal = Math.round(saved.goal);
   if (saved.noPictures === true) look.noPictures = true;
   if (saved.paper !== 'plain' && (BOARD_PAPERS as readonly unknown[]).includes(saved.paper)) look.paper = saved.paper as BoardPaper;
   const seen = new Set<string>();
@@ -79,13 +84,16 @@ export function editLook(look: BoardLook, patch: Partial<BoardLook>): BoardLook 
   const next = boardLookOf({ boardLook: { ...look, ...patch } });
   return Object.keys(next).length ? next : undefined;
 }
-/** A cover stands on the board once there is a picture, a name, a line or something pinned. */
-export const hasCover = (look: BoardLook) => Boolean(look.cover || look.picture || look.title || look.line || look.pins?.length);
+/** A cover stands on the board once there is a picture, a name, a line, something pinned or a goal to show. */
+export const hasCover = (look: BoardLook) => Boolean(look.cover || look.picture || look.title || look.line || look.pins?.length || (look.goal && !look.hideMoney));
 /** The person's own picture while it is the one shown. */
 export const ownCover = (look: BoardLook) => (look.cover ? undefined : look.picture);
 /** The files the board shows; คลังเอกสาร says so beside them. */
 export const lookFiles = (look: BoardLook) => [look.picture, ...(look.pins ?? []).map(pin => pin.file)].filter((id): id is string => Boolean(id));
 export const newPinId = () => `pin-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`.slice(0, 24);
+
+/** How much of the month's goal has come in, in whole percent and never rounded up: 100% is said only when it is reached. */
+export const goalPercent = (received: number, goal: number) => Math.max(0, Math.floor((received * 100) / goal + 1e-9));
 
 /** The three figures on the cover: the money that came in this month, all that is still to come, and the work not delivered. */
 export function boardFigures(jobs: readonly Job[], monthKey: string): { received: number; owed: number; open: number } {

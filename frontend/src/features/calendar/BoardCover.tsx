@@ -1,7 +1,7 @@
 import React from 'react';
 import { Palette } from 'lucide-react';
 import type { Job } from '../../../../shared/types';
-import { boardFigures, ownCover, type BoardLook, type BoardPin } from '../../../../shared/boardLook';
+import { boardFigures, goalPercent, ownCover, type BoardLook, type BoardPin } from '../../../../shared/boardLook';
 import { vaultFileUrl } from '../../services/vault';
 import { formatCurrency, toLocalDateKey } from '../../utils';
 import { Modal } from '../../components/ui/Modal';
@@ -75,6 +75,7 @@ export function BoardCover({ look, jobs = NO_JOBS, phone = false, onDress, sampl
   const figures = sample?.figures ?? counted;
   const own = ownCover(look), picture = own && !gone.includes(own) ? own : null;
   const pins = (look.pins ?? []).filter(pin => !pin.file || !gone.includes(pin.file));
+  const reached = look.goal && !look.hideMoney ? goalPercent(figures.received, look.goal) : null;
   const label = top || look.title || look.line || !look.hideMoney;
   const edges = useEdges(top);
   useWash(top ? (picture ? vaultFileUrl(picture) : look.cover ? coverWash(look.cover) : null) : null);
@@ -95,6 +96,12 @@ export function BoardCover({ look, jobs = NO_JOBS, phone = false, onDress, sampl
                 {!look.hideMoney && <div><dt>{tr("รอรับ")}</dt><dd>{formatCurrency(figures.owed)}</dd></div>}
                 <div className="is-open"><dt>{top && late > 0 ? <span className="is-late">{tr("เลยกำหนดส่ง {0} งาน", late)}</span> : tr("ยังไม่ส่ง")}</dt><dd>{tr("{0} งาน", figures.open)}</dd></div>
               </dl>
+            )}
+            {reached !== null && (
+              <div className="bc-goal">
+                <span><b>{reached}%</b> {tr("ของเป้าเดือนละ {0}", formatCurrency(look.goal!))}</span>
+                <i role="progressbar" aria-label={tr("รายได้เดือนนี้เทียบกับเป้า")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, reached)} aria-valuetext={`${reached}%`}><i style={{ width: `${Math.min(100, reached)}%` }} /></i>
+              </div>
             )}
           </div>
         )}

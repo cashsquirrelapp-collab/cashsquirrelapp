@@ -733,7 +733,9 @@ Earlier rounds, for the parts that remain:
   and places to go (`public/board-covers`, `BoardArt.tsx`), and no drawings (owner, 2026-12-22: "เอารูปที่มึงทำออกให้หมดเอากราฟิกจริงๆที่เป็นโลกคนจริงๆมาใส่"; a drawing
   chosen before is the photograph nearest to it): warm or calm light, no face to know, no brand name or writing to read, free for commercial use with the source noted in BoardArt.tsx. What each shows stands on the right, the label on the left.
   A board with words and no picture has them on a solid white label (dark in dark). The label holds the money that came in this month, the money to
-  come and the work not delivered; the money can be left out. Pins lean one or two degrees; nothing else in the app leans.
+  come and the work not delivered; the money can be left out. Who sets a monthly goal (แต่งบอร์ด › ข้อความ, `boardLook.goal`) gets one 8px bar under
+  those figures (owner, 2026-12-23: "ทำแค่แถบเดียวพอ"): "75% ของเป้าเดือนละ ฿40,000", in the green of the money that came in, full from 100% on while the words go on
+  counting. Nobody sees a goal they did not set: `monthlyRevenueGoal`, which accounts start with, is not read. Pins lean one or two degrees; nothing else in the app leans.
 - With a picture on it, the cover is the top of the page (owner, 2026-12-22, with a TikTok profile: "ทำให้มันขึ้นไฮไลท์สวยๆเลยแบบ tiktok ...
   ด้านบนอ่ะ"; `.bc.is-top`): edge to edge, behind the phone's bar or under the computer's sidebar, then it fades into the page's ground.
   The name (28px phones, 38px computers), the line and the figures (figure first, what it is under it) stand on the faded part

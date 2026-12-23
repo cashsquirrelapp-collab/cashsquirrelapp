@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import test from 'node:test';
-import { BOARD_COVERS, BOARD_DRAWN_ONCE, BOARD_PINS_MAX, boardFigures, boardLookOf, editLook, hasCover, lookFiles, newPinId, ownCover, BOARD_PIN_ID } from '../shared/boardLook.ts';
+import { BOARD_COVERS, BOARD_DRAWN_ONCE, BOARD_PINS_MAX, boardFigures, boardLookOf, editLook, goalPercent, hasCover, lookFiles, newPinId, ownCover, BOARD_PIN_ID } from '../shared/boardLook.ts';
 import { validateChanges } from '../shared/validation.ts';
 import type { Job } from '../shared/types.ts';
 import { washPixel } from '../frontend/src/features/calendar/boardWash.ts';
@@ -50,6 +50,26 @@ test('the cover\'s figures: money in this month, money to come, work not deliver
   const job = (over: object) => ({ id: 'j', name: 'งาน', value: 5000, received: 0, pending: 5000, client: '', type: '', status: 'pending', paymentStatus: 'unpaid', creditTerm: 7, note: '', postDate: '2026-12-10', payDate: '2026-12-20', isPosted: false, ...over }) as unknown as Job;
   const figures = boardFigures([job({}), job({ isPosted: true, received: 5000, pending: 0, paymentStatus: 'paid', status: 'done', receivedDate: '2026-12-02', payDate: '2026-12-02' }), job({ isPosted: true, value: 7000, pending: 7000 })], '2026-12');
   assert.deepEqual(figures, { received: 5000, owed: 12000, open: 1 });
+});
+
+test('a goal is shown only to who set one: kept in whole baht, taken by the server, and never read from what every account starts with', () => {
+  assert.deepEqual(boardLookOf({ boardLook: { goal: 40000 } }), { goal: 40000 });
+  assert.deepEqual(boardLookOf({ monthlyRevenueGoal: 35000 } as never), {});
+  for (const wrong of [0, -5, NaN, Infinity, '40000', null, 1e12]) assert.deepEqual(boardLookOf({ boardLook: { goal: wrong } }), {}, String(wrong));
+  assert.equal(taken({ goal: 40000 }), true);
+  for (const wrong of [0, -5, 1.5, '40000', 1e12]) assert.equal(taken({ goal: wrong }), false, String(wrong));
+  assert.equal(hasCover({ goal: 40000 }), true);
+  assert.equal(hasCover({ goal: 40000, hideMoney: true }), false, 'with the money left out there is nothing to show');
+  assert.equal(editLook({ goal: 40000 }, { goal: undefined }), undefined);
+});
+
+test('the share of the goal is a whole percent, and 100 is said only when it is reached', () => {
+  assert.equal(goalPercent(30000, 40000), 75);
+  assert.equal(goalPercent(39999.99, 40000), 99);
+  assert.equal(goalPercent(40000, 40000), 100);
+  assert.equal(goalPercent(46000, 40000), 115);
+  assert.equal(goalPercent(0, 40000), 0);
+  for (let share = 1; share <= 100; share++) assert.equal(goalPercent(share * 333.33, 33333), share, String(share));
 });
 
 test('every photograph is there in its three sizes, its phone cut and the small one to choose it by, and no cover has another\'s id', () => {

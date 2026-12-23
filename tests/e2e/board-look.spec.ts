@@ -134,6 +134,54 @@ test('the money can be left out; a pinned picture opens large', async ({ page })
   await expect.poll(() => kept.settings.boardLook?.hideMoney).toBe(true);
 });
 
+// Owner, 2026-12-23: "แถบความคืบหน้าเป้าหมายรายได้รายเดือน ... ได้แล้ว 30,000 ขึ้นว่า 75%", "ทำแค่แถบเดียวพอ". ฿7,000 came in this month.
+for (const [width, height, dark] of [[1440, 900, false], [1180, 820, true], [820, 1180, false], [390, 844, false], [390, 844, true], [320, 568, false]] as const) {
+  test(`${width}px${dark ? ' dark' : ''}: a monthly goal is one bar on the cover, there only once it is set`, async ({ page }) => {
+    const { kept } = await open(page, width, height, { cover: 'sandbar', title: 'ปีนี้เอาจริง 2570' }, dark);
+    const bar = cover(page).getByRole('progressbar');
+    await expect(cover(page)).toContainText('฿7,000');
+    await expect(bar).toHaveCount(0);
+    await cover(page).getByRole('button', { name: 'แต่งบอร์ด' }).click();
+    await tab(page, 'ข้อความ');
+    const field = panel(page).getByLabel('เป้ารายได้ต่อเดือน (บาท)');
+    await field.pressSequentially('14000');
+    await expect(field).toHaveValue('14,000');
+    await expect(cover(page)).toContainText('50% ของเป้าเดือนละ ฿14,000');
+    await expect(bar).toHaveAttribute('aria-valuenow', '50');
+    await expect.poll(() => kept.settings.boardLook?.goal).toBe(14000);
+    if (process.env.SHOTS) { await page.waitForTimeout(700); await page.screenshot({ path: `${process.env.SHOTS}/goal-panel-${width}${dark ? '-dark' : ''}.png` }); }
+    await panel(page).getByRole('button', { name: 'ปิด' }).click();
+    await page.reload();
+    await expect(cover(page)).toContainText('50% ของเป้าเดือนละ ฿14,000');
+    await page.clock.setFixedTime(new Date('2026-12-12T05:00:10Z')); // the opening logo counts its time by the clock this test holds still
+    await expect(page.locator('#app-splash')).toHaveCount(0); // the opening logo has gone, so what is measured is what is seen
+    // Half the bar is filled, and nothing on the page is pushed over anything.
+    await expect.poll(() => bar.evaluate(at => Math.round((at.firstElementChild!.getBoundingClientRect().width / at.getBoundingClientRect().width) * 100))).toBe(50);
+    await expect.poll(() => textOverlapIssues(page)).toEqual([]);
+    await noSideScroll(page);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/goal-${width}${dark ? '-dark' : ''}.png` });
+  });
+}
+
+test('a goal passed fills the bar and says how far; without the money, or emptied, there is no bar', async ({ page }) => {
+  const { kept } = await open(page, 1440, 900, { goal: 5000 });
+  const bar = cover(page).getByRole('progressbar');
+  // A goal alone, without a picture, stands on the plain label.
+  await expect(cover(page)).toContainText('140% ของเป้าเดือนละ ฿5,000');
+  await expect(bar).toHaveAttribute('aria-valuenow', '100');
+  await cover(page).getByRole('button', { name: 'แต่งบอร์ด' }).click();
+  await panel(page).getByRole('button', { name: 'ปก ทิวเขา' }).click();
+  await tab(page, 'ข้อความ');
+  await panel(page).getByRole('switch', { name: 'แสดงยอดเงินบนปก' }).click();
+  await expect(bar).toHaveCount(0);
+  await expect(panel(page).getByLabel('เป้ารายได้ต่อเดือน (บาท)')).toHaveCount(0);
+  await panel(page).getByRole('switch', { name: 'แสดงยอดเงินบนปก' }).click();
+  await expect(bar).toHaveCount(1);
+  await panel(page).getByLabel('เป้ารายได้ต่อเดือน (บาท)').fill('');
+  await expect(bar).toHaveCount(0);
+  await expect.poll(() => kept.settings.boardLook).toEqual({ cover: 'peaks' });
+});
+
 for (const [width, height, dark] of [[390, 844, false], [390, 844, true], [320, 568, false], [820, 1180, false], [1180, 820, true]] as const) {
   test(`${width}px${dark ? ' dark' : ''}: a dressed board and its panel, no words over each other, nothing off the side`, async ({ page }) => {
     await open(page, width, height, FULL, dark);

@@ -26,6 +26,15 @@
 .bc-label dt { font-size: 12.5px; line-height: 1.5; color: var(--bc-soft); }
 .bc-label dd { font-size: 17px; font-weight: 600; line-height: 1.5; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bc-label dd.is-in { color: var(--bc-in); }
+/* The month's goal: one bar under the figures, in the green of the money that came in (owner, 2026-12-23: "ทำแค่แถบเดียวพอ"). */
+.bc-goal { --got: var(--bc-in); display: grid; gap: 5px; width: 340px; max-width: 100%; margin-top: 10px; font-size: 13px; line-height: 1.5; color: var(--bc-ink); }
+.bc-goal b { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bc-goal > i { display: block; height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--bc-ink) 16%, transparent); overflow: hidden; }
+.bc-goal > i > i { display: block; height: 100%; border-radius: inherit; background: var(--got); transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1); }
+.bc.is-phone .bc-goal { width: auto; margin-top: 7px; }
+.bc.is-top .bc-goal { --got: #0B6139; }
+.bc.is-top:not(.is-phone) .bc-goal { padding-bottom: 4px; }
+.dark .bc.is-top .bc-goal { --got: var(--bc-in); }
 
 /* Photos and notes, each a little askew as a hand would leave them. */
 .bc-pins { --pin: 128px; display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 14px; max-width: calc(4 * var(--pin) + 42px); }
@@ -318,4 +327,4 @@
 .wb-act.is-add:hover, .dark .wb-act.is-add:hover { background: #D9551F; }
 .wb-act.is-add > i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; color: #D35221; }
 .wb-act.is-add > i svg { width: 13px; height: 13px; stroke-width: 3; }
-@media (prefers-reduced-motion: reduce) { .bc-pins li, .bd-beside, .bd-switch input, .bd-switch input::after, .wb-act { transition: none; } .wb-act:hover, .wb-act:active { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .bc-pins li, .bc-goal > i > i, .bd-beside, .bd-switch input, .bd-switch input::after, .wb-act { transition: none; } .wb-act:hover, .wb-act:active { transform: none; } }

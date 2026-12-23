@@ -2,10 +2,11 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useDragControls } from 'motion/react';
 import { Check, ImagePlus, Loader2, StickyNote, Trash2, X } from 'lucide-react';
-import { BOARD_COVERS, BOARD_LINE_MAX, BOARD_NOTE_MAX, BOARD_NOTE_TONES, BOARD_PAPERS, BOARD_PINS_MAX, BOARD_TITLE_MAX, hasCover, lookFiles, newPinId, ownCover, type BoardCoverId, type BoardLook, type BoardPaper, type BoardPin } from '../../../../shared/boardLook';
+import { BOARD_COVERS, BOARD_GOAL_MAX, BOARD_LINE_MAX, BOARD_NOTE_MAX, BOARD_NOTE_TONES, BOARD_PAPERS, BOARD_PINS_MAX, BOARD_TITLE_MAX, hasCover, lookFiles, newPinId, ownCover, type BoardCoverId, type BoardLook, type BoardPaper, type BoardPin } from '../../../../shared/boardLook';
 import { vaultFileUrl } from '../../services/vault';
 import { useVaultMaybe } from '../vault/VaultProvider';
 import { COVER_NAMES } from './coverNames';
+import NumberInput from '../../components/ui/NumberInput';
 import { BoardArt } from './BoardArt';
 import { PICTURE_ACCEPT, boardPicture } from './boardPicture';
 import { T, tr } from '../../i18n/tr';
@@ -20,19 +21,32 @@ const PAPER_NAMES: Record<BoardPaper, string> = { plain: T("เรียบ"), d
 type DressTab = 'cover' | 'words' | 'pins' | 'paper';
 const TABS: readonly { id: DressTab; label: string }[] = [{ id: 'cover', label: T("ปก") }, { id: 'words', label: T("ข้อความ") }, { id: 'pins', label: T("ของแปะ") }, { id: 'paper', label: T("พื้น") }];
 
-/** A field that keeps what is typed a moment after the last letter, and at once when it is left. */
-function Words({ label, value, max, placeholder, onKeep, bare = false }: { /** The label is only read out: what is beside the field says it. */ bare?: boolean; label: string; value: string; max: number; placeholder: string; onKeep: (value: string) => void }) {
+const tidyWords = (typed: string) => typed.replace(/\s+/g, ' ').trim();
+const tidyBaht = (typed: string) => { const baht = Math.min(BOARD_GOAL_MAX, Math.round(Number(typed) || 0)); return baht > 0 ? String(baht) : ''; };
+
+/** What is typed is kept a moment after the last letter, and at once when the field is left. */
+function useKept(value: string, tidy: (typed: string) => string, onKeep: (value: string) => void) {
   const [typed, setTyped] = React.useState(value);
   const kept = React.useRef(value), keep = React.useRef(onKeep);
   keep.current = onKeep;
   // Changed elsewhere (another device, ลบปก): shown, unless this field is what changed it.
   React.useEffect(() => { if (value !== kept.current) { kept.current = value; setTyped(value); } }, [value]);
-  const save = React.useCallback((next: string) => { const tidy = next.replace(/\s+/g, ' ').trim(); if (tidy !== kept.current) { kept.current = tidy; keep.current(tidy); } }, []);
+  const save = React.useCallback((next: string) => { const clean = tidy(next); if (clean !== kept.current) { kept.current = clean; keep.current(clean); } }, [tidy]);
   React.useEffect(() => { const wait = window.setTimeout(() => save(typed), 350); return () => window.clearTimeout(wait); }, [typed, save]);
   const last = React.useRef(typed); last.current = typed;
   React.useEffect(() => () => save(last.current), [save]);
-  return <label className="bd-words"><span className={bare ? 'sr-only' : undefined}>{label}</span><input value={typed} maxLength={max} placeholder={placeholder} autoComplete="off" enterKeyHint="done" onChange={event => setTyped(event.target.value)} onBlur={() => save(typed)}
-    onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.currentTarget.blur(); }} /></label>;
+  return { typed, setTyped, field: { onBlur: () => save(typed), onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.currentTarget.blur(); } } };
+}
+
+function Words({ label, value, max, placeholder, onKeep, bare = false }: { /** The label is only read out: what is beside the field says it. */ bare?: boolean; label: string; value: string; max: number; placeholder: string; onKeep: (value: string) => void }) {
+  const { typed, setTyped, field } = useKept(value, tidyWords, onKeep);
+  return <label className="bd-words"><span className={bare ? 'sr-only' : undefined}>{label}</span><input value={typed} maxLength={max} placeholder={placeholder} autoComplete="off" enterKeyHint="done" onChange={event => setTyped(event.target.value)} {...field} /></label>;
+}
+
+/** The month's goal, in whole baht. Emptied, the bar leaves the cover. */
+function Goal({ value, onKeep }: { value?: number; onKeep: (goal: number | undefined) => void }) {
+  const { typed, setTyped, field } = useKept(value ? String(value) : '', tidyBaht, next => onKeep(Number(next) || undefined));
+  return <label className="bd-words"><span>{tr("เป้ารายได้ต่อเดือน (บาท)")}</span><NumberInput value={typed} onChange={setTyped} maxDecimals={0} maxIntegerDigits={9} allowNegative={false} placeholder={tr("เช่น 40,000")} autoComplete="off" enterKeyHint="done" {...field} /></label>;
 }
 
 export function BoardDresser({ open, look, phone = false, onChange, onClose }: {
@@ -75,13 +89,13 @@ export function BoardDresser({ open, look, phone = false, onChange, onClose }: {
   /** Back to the board as it was before any of this, its own pictures taken out of คลังเอกสาร. */
   const clearAll = () => {
     const files = new Set(lookFiles(look));
-    onChange(() => ({ cover: undefined, picture: undefined, focus: undefined, title: undefined, line: undefined, hideMoney: undefined, paper: undefined, pins: undefined }));
+    onChange(() => ({ cover: undefined, picture: undefined, focus: undefined, title: undefined, line: undefined, hideMoney: undefined, goal: undefined, paper: undefined, pins: undefined }));
     files.forEach(id => drop(id, []));
     setClearing(false);
   };
   const pictureOf = (event: React.ChangeEvent<HTMLInputElement>, use: 'cover' | 'pin') => { const file = event.target.files?.[0]; event.target.value = ''; void take(file, use); };
 
-  const dressed = hasCover(look) || Boolean(look.paper);
+  const dressed = hasCover(look) || Boolean(look.paper || look.goal);
   const tabKeys = (event: React.KeyboardEvent) => {
     const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
     if (!step) return;
@@ -113,7 +127,7 @@ export function BoardDresser({ open, look, phone = false, onChange, onClose }: {
               {problem && <p className="bd-problem" role="alert">{problem}</p>}
               {clearing ? (
                 <div className="bd-clear" role="group" aria-label={tr("ล้างที่แต่งไว้")}>
-                  <p>{tr("เอาปก ข้อความ และของที่แปะออกทั้งหมด งานบนบอร์ดยังอยู่ครบ")}</p>
+                  <p>{tr("เอาปก ข้อความ เป้ารายได้ และของที่แปะออกทั้งหมด งานบนบอร์ดยังอยู่ครบ")}</p>
                   <div><button type="button" className="bd-quiet" onClick={() => setClearing(false)}>{tr("ยกเลิก")}</button><button type="button" className="bd-strong" onClick={clearAll}>{tr("เอาออกทั้งหมด")}</button></div>
                 </div>
               ) : tab === 'cover' ? (
@@ -142,6 +156,7 @@ export function BoardDresser({ open, look, phone = false, onChange, onClose }: {
                   <Words label={tr("ชื่อบอร์ด")} value={look.title ?? ''} max={BOARD_TITLE_MAX} placeholder={tr("เช่น งานของฉัน 2570")} onKeep={title => onChange(() => ({ title: title || undefined }))} />
                   <Words label={tr("ข้อความใต้ชื่อ")} value={look.line ?? ''} max={BOARD_LINE_MAX} placeholder={tr("เช่น ปีนี้เลือกรับแต่งานที่อยากทำ")} onKeep={line => onChange(() => ({ line: line || undefined }))} />
                   <label className="bd-switch"><span>{tr("แสดงยอดเงินบนปก")}</span><input type="checkbox" role="switch" checked={!look.hideMoney} onChange={event => { const hide = !event.target.checked; onChange(() => ({ hideMoney: hide || undefined })); }} /></label>
+                  {!look.hideMoney && <Goal value={look.goal} onKeep={goal => onChange(() => ({ goal }))} />}
                 </>
               ) : tab === 'pins' ? (
                 <>
