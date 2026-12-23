@@ -415,6 +415,9 @@ test('computer: a job is a window in the centre that fills the screen at a press
 });
 
 test('computer: name, client, value, tax, days and the LINE reminder change in place; what is typed or chosen is kept in silence',async({page})=>{
+ // Twelve silent saves, each after the second and a half the app waits before it saves: 28 seconds on a quick computer,
+ // over the usual 30 on GitHub's (2026-12-23, the last save had not gone out when the time was up).
+ test.setTimeout(75_000);
  const saved=await open(page,1440,900);await calm(page);
  await column(page,'st-d1').getByTestId('board-card').click();
  const side=page.getByTestId('calendar-job-peek'),line=side.locator('.wb-saved');
