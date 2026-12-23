@@ -35,17 +35,22 @@ async function bring(page: Page, selector: string, at = 0, middle = false) {
 
 // The order answers the owner's four questions (2026-12-23): what it does, whose problems, how it is better, why connect LINE. A computer
 // is shown the big board before the day in LINE; a phone the day first, and the computer after the words about LINE.
-test('a phone: who it is for, the day in LINE, how it is better, why connect LINE, then the big board and every feature', async ({ page }) => {
+test('a phone: who it is for, the day in LINE, how it is better, why connect LINE, then the big board and the price', async ({ page }) => {
   await open(page, 390, 844);
   const order = await page.evaluate(() => [...document.querySelectorAll('main section:not(.bc)')].map(el => el.id || el.classList[0]));
-  expect(order.slice(0, 8)).toEqual(['top', 'cl-problem', 'cl-story', 'cl-docs', 'cl-better', 'cl-line', 'cl-planner', 'cl-all']);
+  expect(order.slice(0, 8)).toEqual(['top', 'cl-problem', 'cl-story', 'cl-docs', 'cl-better', 'cl-line', 'cl-planner', 'cl-pricing']);
 });
 
-test('a computer: who it is for, the big board, the day, how it is better, why connect LINE, every feature, the price; the bar goes to the day', async ({ page }) => {
+test('a computer: who it is for, the big board, the day, how it is better, why connect LINE, the price; the bar goes to the day', async ({ page }) => {
   await open(page, 1440, 900);
   const order = await page.evaluate(() => [...document.querySelectorAll('main section:not(.bc)')].map(el => el.id || el.classList[0]));
-  expect(order.slice(0, 8)).toEqual(['top', 'cl-problem', 'cl-planner', 'cl-story', 'cl-docs', 'cl-better', 'cl-line', 'cl-all']);
-  expect(await page.evaluate(() => document.querySelector('#cl-all')!.compareDocumentPosition(document.querySelector('#pricing')!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
+  expect(order.slice(0, 8)).toEqual(['top', 'cl-problem', 'cl-planner', 'cl-story', 'cl-docs', 'cl-better', 'cl-line', 'cl-pricing']);
+  // The list of every feature by topic is gone, with its place in the menu (owner, 2026-12-23, of that part: "ตัดทิ้งเลยหน้านี้").
+  await expect(page.locator('#cl-all, .fs6-body, .fs6-groups')).toHaveCount(0);
+  const menu = await page.locator('.cl-links a').evaluateAll(links => links.map(link => link.getAttribute('href')!));
+  expect(menu).toEqual(['#cl-story', '#pricing', '#cl-faq', '#cl-help']);
+  for (const place of menu) await expect(page.locator(place)).toHaveCount(1);
+  await expect(page.locator('.cl-links').getByRole('link', { name: 'ฟีเจอร์' })).toHaveCount(0);
   // the parts that told the same things apart are gone
   await expect(page.locator('#cl-features, .cl-feat, .cs6v, .cs6-split, .gl-vault, .v7-latest, .v7-overview')).toHaveCount(0);
   await expect(page.locator('.v7-scene time')).toHaveText(TIMES);
@@ -182,7 +187,7 @@ const look = (page: Page, part: string) => page.locator(part).first().evaluate(n
 test('with motion on: every part in its place once it is read, words never faded, whole Thai words on one line', async ({ page }) => {
   test.setTimeout(75_000);
   await open(page, 390, 844, true);
-  for (const part of ['.v7-scene .v7-tile', '[data-scene="note"] h3', '[data-scene="note"] .v7-rise', '[data-scene="tax"] .v7-rise', '#cl-planner .cl-head', '.v7-desk-in', '#cl-all .cl-head', '.cl-problem-head', '.cl-note', '.cl-faq-side', '.cl-final-card']) {
+  for (const part of ['.v7-scene .v7-tile', '[data-scene="note"] h3', '[data-scene="note"] .v7-rise', '[data-scene="tax"] .v7-rise', '#cl-planner .cl-head', '.v7-desk-in', '.cl-problem-head', '.cl-note', '.cl-faq-side', '.cl-final-card']) {
     await page.evaluate(sel => { const el = document.querySelector(sel)!; window.scrollTo(0, el.getBoundingClientRect().top + scrollY - innerHeight * 0.8); }, part);
     await page.waitForTimeout(120);
     expect((await look(page, part)).opacity, `${part}, coming in`).toBe(1);

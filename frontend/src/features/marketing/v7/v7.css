@@ -185,22 +185,8 @@
 .v7-signed .fx6-sign-body { height: auto; }
 .v7-signed .fx6-sign-btn { margin-top: 10px; }
 
-/* ── the examples in the list of features ── */
-.fs6-stage .v7-example { align-self: start; padding-top: 40px; }
+/* ── the examples (the plan cards' windows) ── */
 .v7-example .v7-phone { --pn: 280; }
-.fs6-stage .v7-crop { width: min(100% - 56px, 560px); }
-.fs6-stage .v7-papers { width: min(100% - 56px, 520px); }
-.fs6-stage .v7-tabs.is-steps { color: #FFFFFF; }
-.fs6-stage .v7-tabs.is-steps button { background: #FFFFFF; color: var(--ink); }
-.fs6-stage .v7-tabs.is-steps button[aria-pressed='true'] { background: #3D1709; color: #FFFFFF; }
-.fs6-stage .v7-step-arrow { color: #FFFFFF; }
-/* the form and what comes of it: side by side on computers, one under the other on phones */
-.v7-signing { display: grid; place-items: center; width: 100%; }
-.fs6-stage .v7-signed { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; width: min(100% - 40px, 540px); }
-.fs6-stage .v7-signed .fx6-sign { width: 100%; }
-@media (min-width: 900px) and (max-width: 1199px) { .fs6-stage .v7-signed { zoom: 0.8; } .fs6-stage .v7-tabs.is-steps button { padding: 0 11px; font-size: 14px; } }
-@media (min-width: 900px) and (max-height: 859px) { .fs6-stage .v7-signed { zoom: 0.82; } .fs6-stage .v7-papers { gap: 14px; width: 400px; } }
-@media (min-width: 900px) and (max-height: 779px) { .fs6-stage .v7-signed { zoom: 0.74; } .fs6-stage .v7-papers { gap: 10px; width: 360px; } }
 
 /* the squirrel elsewhere */
 .v7-problem-sq { --sq: 250px; margin-top: 10px; }
@@ -332,9 +318,7 @@
   .v7-with ul { display: grid; grid-template-columns: repeat(2, auto); justify-content: center; gap: 14px 28px; }
   .v7-with li { font-size: 15.5px; }
 
-  .fs6-stage .v7-example { padding-top: 0; }
   .v7-example .v7-phone { --pn: 252; }
-  .fs6-stage .v7-crop, .fs6-stage .v7-papers { width: 100%; }
   .v7-crop { border-radius: 16px; }
   /* the phone's own page (390 x 844): งานย่อย, and คิดเงินเพิ่ม */
   .v7-crop.is-job-parts { aspect-ratio: 390 / 325; }
@@ -352,7 +336,6 @@
   .v7-total b { font-size: 26px; }
   .v7-stamp { font-size: 18px; padding: 3px 10px; border-width: 3px; border-radius: 10px; }
   .v7-state { font-size: 14px; padding: 5px 11px; }
-  .fs6-stage .v7-signed { grid-template-columns: minmax(0, 1fr); width: min(100% - 28px, 318px); }
   .v7-problem-sq { --sq: 180px; margin-top: 4px; }
   .v7-final-sq { --sq: 160px; }
 }

@@ -27,7 +27,6 @@ import { useLightOnly } from './lightOnly';
 import { SafeData } from './TryLines';
 // TryLines (pick your job) and Capabilities (the rust band) were taken off on 2026-12-08: the chat stage says the same.
 import { Plans } from '../v6/ChatStageLanding';
-import { FeatureShowcase } from '../v6/FeatureShowcase';
 import { useMedia } from '../v6/useMedia';
 import { BigBoard } from '../v7/BigBoard';
 import { Better } from '../v7/Better';
@@ -367,7 +366,7 @@ export default function CleanLanding() {
       <header className="cl-bar">
         <div className="cl-bar-in">
           <a href="#top" className="cl-logo" aria-label={tr('Krarok หน้าแรก')}><BrandLockup size={28} /></a>
-          <nav className="cl-links" aria-label={tr('เมนูหลัก')}><a href="#cl-story"><Roll text={tr('วิธีใช้')} /></a><a href="#cl-all"><Roll text={tr('ฟีเจอร์')} /></a><a href="#pricing"><Roll text={tr('ราคา')} /></a><a href="#cl-faq"><Roll text={tr('คำถาม')} /></a><a href="#cl-help"><Roll text={tr('ช่วยเหลือ')} /></a></nav>
+          <nav className="cl-links" aria-label={tr('เมนูหลัก')}><a href="#cl-story"><Roll text={tr('วิธีใช้')} /></a><a href="#pricing"><Roll text={tr('ราคา')} /></a><a href="#cl-faq"><Roll text={tr('คำถาม')} /></a><a href="#cl-help"><Roll text={tr('ช่วยเหลือ')} /></a></nav>
           <span className="cl-bar-right"><a className="cl-help-link" href="#cl-help" aria-label={tr('ช่วยเหลือ')}><CircleHelp size={17} aria-hidden="true" /><span>{tr('ช่วยเหลือ')}</span></a>
             {/* The start buttons open LINE since 2026-12-08, so เข้าสู่ระบบ is back as a quiet link for accounts made on the web;
                 the bar's start button comes and goes with the page (useBarStart) */}
@@ -431,16 +430,8 @@ export default function CleanLanding() {
 
         {!wide && <BigBoard />}
 
-        {/* every feature, by topic, for visitors who want the details (owner, 2026-12-08: "ทำหมวดฟีเจอร์ต่างๆอีกมากมาย ...
-            โชว์ได้เต็มที่เลย แต่ว่าต้องทำเป็นหมวดไป") */}
-        <section id="cl-all" className="cl-all" aria-labelledby="cl-all-title">
-          <div className="cl-head">
-            <span className="cl-eyebrow">{tr('ฟีเจอร์ทั้งหมด')}</span>
-            <h2 id="cl-all-title">{keep(tr('ดูทุกอย่างที่เลขากระรอกทำได้'))}</h2>
-            <p>{tr('เลือกหมวด แล้วกดแต่ละข้อเพื่อดูตัวอย่างจริง')}</p>
-          </div>
-          <FeatureShowcase />
-        </section>
+        {/* The list of every feature by topic stood here until 2026-12-23 (owner, of that part: "ตัดทิ้งเลยหน้านี้"): the story above and
+            the plan cards below, where every line opens its example, tell it. */}
 
         {/* 3 · the price (no comparison with hiring a person: owner, accountants will use Krarok too) */}
         <section className="cl-pricing" aria-labelledby="cl-price-title">

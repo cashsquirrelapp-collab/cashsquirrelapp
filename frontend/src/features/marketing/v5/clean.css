@@ -471,12 +471,9 @@ a:hover > .cl-roll > span + span, a:focus-visible > .cl-roll > span + span { tra
 
 /* The client's sign-off link (owner, 2026-12-08), right after the documents: the app's sign page playing (v6/DocExamples.tsx)
    on a flat light panel, drawn a little larger than on the plan cards. The panel keeps its size while the drawing loads. */
-/* Every feature, by topic (v6/FeatureShowcase.tsx) */
-.cl-all { position: relative; padding: 88px 0 0; }
 @media (max-width: 1099px) {
 }
 @media (max-width: 959px) {
-  .cl-all { padding: 64px 0 0; }
 }
 @media (max-width: 743px) {
 }

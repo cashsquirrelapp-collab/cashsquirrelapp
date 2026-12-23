@@ -332,7 +332,10 @@ otherwise (phone first on every size, the problems after the features), this one
 
 - The page answers four things in this order: what it does (the first screen), whose problems (`.cl-problem`, now straight after the first
   screen, with a line of kinds of work over the five notes: `WHO` in `v5/CleanLanding.tsx`; kinds of work, never "ฟรีแลนซ์" again), how it
-  is better than writing things down (`v7/Better.tsx`), and why connect LINE (`v7/LineWhy.tsx`). Every feature, the price and the rest follow.
+  is better than writing things down (`v7/Better.tsx`), and why connect LINE (`v7/LineWhy.tsx`). The price and the rest follow. The list of every feature by topic (`#cl-all`,
+  `v6/FeatureShowcase.tsx`) that stood before the price was cut, with its place in the menu (owner, 2026-12-23, of that part: "ตัดทิ้งเลยหน้านี้"):
+  the menu is วิธีใช้, ราคา, คำถาม, ช่วยเหลือ, and the examples live on in the plan cards, where every line opens its own (`v6/FeatureExamples.tsx`).
+  Do not bring a list of features back without the owner asking.
 - Each screen is sold its own way, chosen by width (744px, as everywhere on the page), never by guessing the device:
   - Computers and iPads: the first screen's line is "ใช้บนคอมได้เต็มจอ เชื่อม LINE ไว้บอกงานได้ทุกที่" and its picture (`HeroCast`) is ตารางงาน's
     board in a computer window, the app's squirrel standing on the window's top edge, and the LINE chat that made the job on a small phone at
@@ -395,8 +398,8 @@ otherwise (phone first on every size, the problems after the features), this one
   - The squirrel climbs up from behind the phone, walks along an edge as the page scrolls and stops when it stops, jumps when tapped. It has room
     above it: nothing that moves passes over words (check with a real scroll at 320, 390, 820 and 1440).
   - Reduced motion: everything finished, nothing held.
-- Order: first screen, the day, the big board with ใช้ร่วมกับ, every feature by topic, the problems, plans, founder, safe data, questions, the
-  close. A feature is told once: in the day or in the list, not in a part of its own.
+- Order: first screen, the day, the big board with ใช้ร่วมกับ, the problems, plans, founder, safe data, questions, the close (the list of
+  every feature by topic stood after the big board until 2026-12-23). A feature is told once: in the day, not in a part of its own.
 - The app's screens are pictures of the app with made-up data (`public/landing-v7`, made by `scripts/landing/planner-shots.ts`), one
   set for computers and one for phones; whole, never cut at a side. Documents are the app's own A4 sheet, one at a time, large,
   opened on the receipt, with the total and ชำระแล้ว repeated large beside it.

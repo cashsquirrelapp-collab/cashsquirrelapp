@@ -19,6 +19,10 @@ const barStart = (page: Page) => page.evaluate(() => {
   return { shown: document.querySelector('.cl-bar')!.classList.contains('has-start'), inert: slot.inert, width: Math.round(slot.getBoundingClientRect().width) };
 });
 const away = { shown: false, inert: true, width: 0 };
+/** The part fills the screen from under the bar. */
+async function fill(page: Page, selector: string) {
+  await page.evaluate(sel => { const el = document.querySelector(sel)!; window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 96); }, selector);
+}
 async function centre(page: Page, selector: string) {
   await page.evaluate(sel => { const el = document.querySelector(sel)!; window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - window.innerHeight / 2); }, selector);
 }
@@ -33,8 +37,9 @@ for (const [width, height] of [[1440, 900], [1024, 768], [768, 1024], [390, 844]
     await page.mouse.wheel(0, 1500);
     await expect.poll(() => barStart(page).then(state => state.shown && !state.inert && state.width > 60), { timeout: 4000 }).toBe(true);
     await expect(page.locator('.cl-bar .cl-btn.is-small')).toHaveAttribute('href', /^https:\/\/line\.me\//);
-    // the plan cards: the bar's button stays
-    await centre(page, '#pricing');
+    // the plan cards: the bar's button stays. They fill the screen: on computers the words about LINE end just above the price
+    // since 2026-12-23 (the list of every feature between them was cut), and while their start button shows, the bar's is away.
+    await fill(page, '#pricing');
     await expect.poll(() => barStart(page).then(state => state.shown), { timeout: 4000 }).toBe(true);
     await centre(page, '.cl-final-cta .cl-btn');
     await expect.poll(() => barStart(page), { timeout: 4000 }).toEqual(away);

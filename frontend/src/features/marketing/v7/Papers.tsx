@@ -11,8 +11,8 @@ import papers from './storyPapers.json';
 
 const PaperSheet = React.lazy(() => import('./PaperSheet'));
 
-// The documents (owner, 2026-12-23: "ในหน้า landing page ยังไม่มีพวกข้อมูลเอกสาร พวกใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จเลย"). They were only inside
-// "ดูทุกอย่าง" at the foot of the page; here they are part of the story, right after the day of the job, and they are that job's own
+// The documents (owner, 2026-12-23: "ในหน้า landing page ยังไม่มีพวกข้อมูลเอกสาร พวกใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จเลย"). They stood only in
+// the list of every feature at the foot of the page (cut the same day); here they are part of the story, right after the day of the job, and they are that job's own
 // papers: ร้านกาแฟดี's quotation before the work, its invoice once the clips are delivered, its receipt once the money is in. Each is
 // read left to right: the one line typed in LINE with the draft the server really answers (v6/lineSamples.json), then the document
 // that pressing สร้างเอกสาร makes, the whole A4 page drawn on the app's own sheet from the record the server saves (storyPapers.json).
