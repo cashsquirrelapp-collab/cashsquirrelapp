@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlignLeft, ArrowDown, ArrowUp, Briefcase, CalendarDays, Check, ChevronDown, ChevronRight, CircleDollarSign, CircleDot, ListChecks, PackageCheck, Palette, Paperclip, Plus, Search, SlidersHorizontal, Sparkles, User, Wallet, X } from 'lucide-react';
 import type { Job } from '../../../../shared/types';
+import { deliveryDayOf } from '../../../../shared/deliveryDay';
 import { NO_STAGE, PAID_STAGE, STAGES_MAX, STAGE_LABEL_MAX, editStage, isEnd, isGroup, ownStageOf, stageIdOf, stageTone, type GroupNames, type WorkStage } from '../../../../shared/workStages';
 import { partAsJob, partsOf, partsProgress } from '../../../../shared/jobParts';
 import { formatCurrency, safeFormatThaiDate, toLocalDateKey } from '../../utils';
@@ -109,7 +110,7 @@ function PayDayWords({ job, todayKey }: { job: Job; todayKey: string }) {
 /** `plain`: on a card, where the words say it and no icon does. */
 export function DeadlineWords({ job, todayKey, plain = false }: { job: Job; todayKey: string; plain?: boolean }) {
   if (job.isPosted !== false) return <span className="wb-date">{!plain && <PackageCheck aria-hidden="true" />}<span>{job.postDate ? tr("ส่งแล้ว {0}", safeFormatThaiDate(job.postDate, { day: 'numeric', month: 'short' })) : tr("ส่งแล้ว")}</span></span>;
-  if (!job.postDate) return <span className="wb-date is-none">{tr("ไม่มีกำหนดส่ง")}</span>;
+  if (!deliveryDayOf(job)) return <span className="wb-date is-none">{tr("ไม่มีกำหนดส่ง")}</span>;
   const left = daysToDeliver(job, todayKey);
   const day = safeFormatThaiDate(job.postDate, { day: 'numeric', month: 'short' });
   const near = left === null ? '' : left < 0 ? tr("เลย {0} วัน", -left) : left === 0 ? tr("วันนี้") : left === 1 ? tr("พรุ่งนี้") : '';

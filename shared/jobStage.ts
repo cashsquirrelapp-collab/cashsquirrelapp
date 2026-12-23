@@ -1,4 +1,5 @@
 import type { Job } from './types.js';
+import { todayInBangkok } from './dueJobs.js';
 import { partsOf } from './jobParts.js';
 import { isAfterDelivery, ownStageOf, paidInFull, type WorkStage } from './workStages.js';
 
@@ -27,11 +28,10 @@ export function partsSentWithJob(job: Pick<Job, 'parts'>, day: string): Partial<
   return partsLeft(job) ? { parts: partsOf(job).map(part => (part.sent ? part : { ...part, sent: true, sentDate: day, stageSent: true })) } : {};
 }
 
-/**
- * A delivered job taken up again. A delivery day that is only the day the money came was filled in by the payment, and is no deadline.
- */
-export function backToWork(job: Pick<Job, 'postDate' | 'payDate' | 'pending' | 'received' | 'paymentStatus'>): Partial<Job> {
-  return { isPosted: false, stageByHand: true, workStageSent: false, ...(paidInFull(job) && job.postDate && job.postDate.slice(0, 10) === job.payDate?.slice(0, 10) ? { postDate: '' } : {}) };
+/** A delivered job taken up again. The day it went out stays on it as that, and is no deadline (deliveryDay.ts); one still ahead is the plan it always was. */
+export function backToWork(job: Pick<Job, 'postDate'>, today = todayInBangkok()): Partial<Job> {
+  const day = job.postDate?.slice(0, 10);
+  return { isPosted: false, stageByHand: true, workStageSent: false, ...(day ? { sentBefore: day <= today ? day : null } : {}) };
 }
 
 /** Whether a status chosen now takes the job up again: it is delivered, and the status is a word of the work itself. */
@@ -45,11 +45,14 @@ export const takesUpAgain = (job: Pick<Job, 'isPosted'>, stage: WorkStage | null
  * payment before finishedStage looked at the pieces; with money owed and no such status it stays where the money is asked for.
  * Nothing is saved by this; the job's next change saves it so.
  */
-export function asWorkStands<T extends Job>(job: T, stages: readonly WorkStage[]): T {
+export function asWorkStands<T extends Job>(job: T, stages: readonly WorkStage[], today?: string): T {
   // In progress no status is "from after the delivery": left on, it would take the job up again at its next delivery.
   if (job.isPosted === false) return job.workStageSent ? { ...job, workStageSent: false } : job;
   const again = Boolean(job.workStageSent) && takesUpAgain(job, ownStageOf(job, stages));
-  return again || (partsLeft(job) && paidInFull(job)) ? { ...job, ...backToWork(job) } : job;
+  if (again) return { ...job, ...backToWork(job, today) };
+  if (!partsLeft(job) || !paidInFull(job)) return job;
+  // Finished only by the payment: a delivery day after it was still to come.
+  return { ...job, ...backToWork(job, today), ...(job.postDate && job.payDate && job.postDate.slice(0, 10) > job.payDate.slice(0, 10) ? { sentBefore: null } : {}) };
 }
 /** The same list when nothing in it changes. */
 export function jobsAsWorkStands<T extends Job>(jobs: readonly T[], stages: readonly WorkStage[]): T[] {

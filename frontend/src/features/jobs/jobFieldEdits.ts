@@ -1,4 +1,5 @@
 import type { Job } from '../../../../shared/types';
+import { dayGiven, deliveryDayOf } from '../../../../shared/deliveryDay';
 import { calculatePayDate } from '../../../../shared/calendar';
 import { daysBetween } from '../../../../shared/filingCalendar';
 import { extrasTotal } from '../../../../shared/jobExtras';
@@ -42,8 +43,8 @@ export function moneyEdit(job: Job, change: { value?: number; whtRate?: number }
 /** The delivery day, or '' for none while the work is in progress. The due day follows it unless it was picked by hand. */
 export function deliveryEdit(job: Job, date: string): Partial<Job> | null {
   const before = dayKey(job.postDate);
-  if (date === before || (date ? !DAY.test(date) : job.isPosted !== false)) return null;
-  const patch: Partial<Job> = { postDate: date };
+  if (date === deliveryDayOf(job) || (date ? !DAY.test(date) : job.isPosted !== false)) return null;
+  const patch: Partial<Job> = { postDate: date, ...dayGiven(job) };
   if (hasInstallments(job) || paymentOf(job) === 'paid') return patch;
   const term = job.creditTerm ?? 0, due = dayKey(job.payDate);
   if (!due || due === calculatePayDate(before, term, job.excludeHolidays ?? false)) {

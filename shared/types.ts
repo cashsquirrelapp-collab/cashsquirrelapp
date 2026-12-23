@@ -67,6 +67,8 @@ export interface Job {
   isPosted?: boolean; // Whether the deal is posted/aired yet
   /** The person set the work stage themselves: the connected sheet's guess (from dates and payment) never moves it back. */
   stageByHand?: boolean;
+  /** Taken up again after a delivery: the day it had gone out (postDate then), no deadline. Null once a new day was given (shared/deliveryDay.ts). */
+  sentBefore?: string | null;
   /** สถานะงาน (shared/workStages.ts), one of the account's own words. Never the payment status or the delivery. */
   workStage?: string | null;
   /** The status was chosen after the job was delivered, so it is still the one to show. */

@@ -1,5 +1,6 @@
 import { daySchedule, appointmentsOf } from '../../../shared/appointments.js';
 import { looseName } from '../../../shared/looseName.js';
+import { dueDay, oldDelivery } from '../../../shared/deliveryDay.js';
 import { extraAmount, extrasOf, pieceAmount, pieceTimes } from '../../../shared/jobExtras.js';
 import { partClosed, partsOf } from '../../../shared/jobParts.js';
 import { groupNamesOf, ownStageOf, paidInFull, workStagesOf, type WorkStage } from '../../../shared/workStages.js';
@@ -125,7 +126,7 @@ function chargeFacts(job: Job, extra: JobExtra): string {
 export function plannerBlock(user: Pick<UserRow, 'jobs' | 'settings'>, read: PlannerRead, today: string, links: LinkBook): string {
   const settings = user.settings as AppSettings | null, stages = workStagesOf(settings), names = groupNamesOf(settings);
   const all = (user.jobs ?? []) as unknown as Job[];
-  const nextDay = (job: Job) => [job.postDate, ...partsOf(job).filter(part => !part.sent).map(part => part.date)].filter(isDay).map(day => day.slice(0, 10)).sort()[0] ?? '9999';
+  const nextDay = (job: Job) => [dueDay(job), ...partsOf(job).filter(part => !part.sent).map(part => part.date)].filter(isDay).map(day => day.slice(0, 10)).sort()[0] ?? '9999';
   const jobs = all.filter(open).sort((a, b) => Number(read.jobs.includes(b)) - Number(read.jobs.includes(a)) || nextDay(a).localeCompare(nextDay(b)));
   const lines = [
     `today ${today}; statuses in order: ${stages.length ? stages.map(stage => stage.label).join(' > ') : 'none yet'}; delivered jobs stand under "${names.sent}"`,
@@ -136,7 +137,7 @@ export function plannerBlock(user: Pick<UserRow, 'jobs' | 'settings'>, read: Pla
   const brief = (text: unknown) => { const full = links.hide(String(text ?? '')).replace(/\s+/g, ' ').trim(); return full.length > BRIEF_SHOWN ? `${full.slice(0, BRIEF_SHOWN).replace(/\S*$/, '')}…` : full; };
   for (const job of jobs.slice(0, JOBS_LISTED)) {
     const parts = partsOf(job), sent = parts.filter(part => part.sent).length, about = read.jobs.includes(job);
-    lines.push(`- job_id ${job.id} | ${one(job.name, 90)} | client ${one(job.client, 50) || '-'} | status ${ownStageOf(job, stages)?.label ?? '-'} | deliver ${isDay(job.postDate) ? dayWords(job.postDate, today) : 'no day'} | ${paidInFull(job) ? 'paid in full' : (job.received || 0) > 0 ? 'part paid' : 'not paid'}${job.note?.trim() ? ' | has brief' : ''}${parts.length ? ` | pieces ${sent}/${parts.length} delivered` : ''}`);
+    lines.push(`- job_id ${job.id} | ${one(job.name, 90)} | client ${one(job.client, 50) || '-'} | status ${ownStageOf(job, stages)?.label ?? '-'} | deliver ${dueDay(job) ? dayWords(dueDay(job), today) : oldDelivery(job) ? `no day (went out once on ${job.postDate!.slice(0, 10)})` : 'no day'} | ${paidInFull(job) ? 'paid in full' : (job.received || 0) > 0 ? 'part paid' : 'not paid'}${job.note?.trim() ? ' | has brief' : ''}${parts.length ? ` | pieces ${sent}/${parts.length} delivered` : ''}`);
     if (about && job.note?.trim()) lines.push(`  brief: ${brief(job.note)}`);
     if (about && extrasOf(job).length) lines.push(`  extra charges, in its value already: ${extrasOf(job).map(extra => chargeFacts(job, extra)).join('; ')}`);
     if (parts.length && (about || parts.length <= 6)) lines.push(`  pieces: ${pieceLine(job, stages, today)}`);

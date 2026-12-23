@@ -7,6 +7,7 @@ import { duePaymentDependencies } from './lineDuePayments.js';
 import { deleteVaultFile, listVaultFiles, updateVaultFile } from './vault.js';
 import { editPart, PART_FILES_MAX, partsOf } from '../../../shared/jobParts.js';
 import { todayInBangkok } from '../../../shared/dueJobs.js';
+import { deliveryDayOf } from '../../../shared/deliveryDay.js';
 import type { Job, JobPart } from '../../../shared/types.js';
 
 // ไฟล์งาน sent in LINE (owner, 2026-12-18: "เผื่อกูแนบไฟล์งานลงในไลน์ มันก็จะเอามาแนบใส่ตรง brief"): a picture that is not about
@@ -15,7 +16,7 @@ import type { Job, JobPart } from '../../../shared/types.js';
 // คลังเอกสาร (kind `other` with the job on it). Nothing tapped, nothing kept: the morning clean-up takes it as before.
 // Several pictures sent at once are asked about once, by the first of them, and go to the job together.
 
-export interface WorkJob { id: string; name: string; client?: string | null; postDate?: string | null; isPosted?: boolean; parts?: Job['parts'] }
+export interface WorkJob { id: string; name: string; client?: string | null; postDate?: string | null; isPosted?: boolean; sentBefore?: string | null; stageByHand?: boolean; parts?: Job['parts'] }
 const JOB_ID = /^[A-Za-z0-9_-]{1,120}$/;
 const JOBS_SHOWN = 6;
 const FILE_KEY = 'lineWorkFile:';
@@ -24,7 +25,7 @@ const TTL_MS = 24 * 60 * 60_000;
 
 /** Work in progress a file can go to, the nearest delivery first. */
 export function openWorkJobs(jobs: unknown): WorkJob[] {
-  const day = (job: WorkJob) => (/^\d{4}-\d{2}-\d{2}/.test(job.postDate || '') ? job.postDate!.slice(0, 10) : '9999');
+  const day = (job: WorkJob) => deliveryDayOf(job) || '9999';
   return (Array.isArray(jobs) ? jobs as WorkJob[] : [])
     .filter(job => job && job.isPosted === false && typeof job.name === 'string' && JOB_ID.test(String(job.id ?? '')))
     .sort((a, b) => day(a).localeCompare(day(b)));

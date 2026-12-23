@@ -1,4 +1,5 @@
-import { partsLeft, partsSentWithJob } from '../../../../shared/jobStage';
+import { backToWork, partsLeft, partsSentWithJob } from '../../../../shared/jobStage';
+import { oldDelivery } from '../../../../shared/deliveryDay';
 import React from 'react';
 import { extrasTotal } from '../../../../shared/jobExtras';
 import { createPortal } from 'react-dom';
@@ -167,7 +168,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
     setName(job?.name ?? '');
     setClient(job?.client ?? '');
     setValue(job ? String(job.value) : '');
-    setPostDate(job?.postDate ?? presetPostDate ?? '');
+    setPostDate(job && oldDelivery(job) ? '' : job?.postDate ?? presetPostDate ?? '');
     setPayment(job ? paymentOf(job.status, statuses) : 'unpaid');
     setOriginalStatus(job ? status : null);
     setReceived(job && job.received ? String(job.received) : '');
@@ -300,7 +301,10 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
   const receivedNum = parseFloat(received) || 0;
   const installmentTotal = installments.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
   const installmentsMatch = installments.length > 0 && installments.every(row => Number(row.amount) > 0) && Math.abs(installmentTotal - net) <= 0.01;
-  const expectedPayDate = postDate ? calculatePayDate(postDate, creditTerm, excludeHolidays) : null;
+  // The day a job taken up again had gone out on is not shown as the day to send it, and still counts for its credit term.
+  const oldDay = job && oldDelivery(job) ? job.postDate!.slice(0, 10) : '';
+  const countedFrom = postDate || oldDay;
+  const expectedPayDate = countedFrom ? calculatePayDate(countedFrom, creditTerm, excludeHolidays) : null;
   const shownDue = manualDue ?? expectedPayDate ?? '';
   const customTypes = Array.from(new Set(jobTypes)).filter(t => t && !DEFAULT_JOB_TYPES.includes(t));
   const typeOptions = Array.from(new Set(['ยังไม่ระบุ', ...DEFAULT_JOB_TYPES, ...customTypes, ...(type !== CUSTOM_TYPE ? [type] : [])]));
@@ -331,7 +335,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
     else if (jobValue < extra) next.value = tr("มูลค่างานต้องไม่น้อยกว่ายอดคิดเพิ่ม {0}", formatCurrency(extra));
     // Phones ask the delivery date of delivered work; computers show no calendar for ส่งงานแล้ว, so it is today.
     if (isPosted && !postDate && mobile) next.postDate = tr("กรุณาเลือกวันที่ส่งงาน");
-    const deliveredOn = isPosted && !postDate ? todayStr() : postDate;
+    const deliveredOn = countedFrom || (isPosted ? todayStr() : '');
     if (payment === 'partial' && (receivedNum <= 0 || receivedNum > net)) next.received = receivedNum <= 0 ? tr("กรุณาระบุยอดที่รับแล้ว") : tr("ยอดที่รับแล้วต้องไม่เกินยอดรับสุทธิ");
     if (payment === 'installment' && !installmentsMatch) {
       const diff = net - installmentTotal;
@@ -422,7 +426,8 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
       const depositPatch = payment === 'partial' && receivedFinal > 0
         ? { depositDate: depositDate || todayStr(), depositAmount: receivedFinal }
         : receivedFinal > 0 ? {} : { depositDate: null, depositAmount: 0 };
-      const stagePatch = (job.isPosted !== false) !== isPosted ? { stageByHand: true, ...(isPosted ? partsSentWithJob(job, deliveredOn) : {}) } : {};
+      const stagePatch = (job.isPosted !== false) !== isPosted ? { stageByHand: true, ...(isPosted ? partsSentWithJob(job, deliveredOn) : deliveredOn === job.postDate ? backToWork(job) : { sentBefore: null }) }
+        : oldDay && deliveredOn !== oldDay ? { sentBefore: null } : {};
       onEdit(job.id, { ...paymentStatusPatch, ...depositPatch, ...stagePatch, ...fields, ...(cover !== (job.cover ?? null) ? { cover } : {}) });
       if (toExtras.current) onExtras?.(job.id);
     } else {
@@ -639,7 +644,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
                 setIsPosted(option.posted);
                 clearError('postDate');
                 // Delivered work almost always went out today; saves a trip to the date picker.
-                if (option.posted && !postDate) setPostDate(todayStr());
+                if (option.posted && !postDate) setPostDate(oldDay || todayStr());
                 // Computers show no calendar for ส่งงานแล้ว (owner, 2026-10-30): a planned date still ahead becomes today,
                 // and comes back if กำลังทำ is picked again.
                 if (!mobile && option.posted && postDate > todayStr()) { plannedPostDate.current = postDate; setPostDate(todayStr()); }

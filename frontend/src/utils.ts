@@ -26,8 +26,9 @@ export const formatCurrency = (val: number): string => {
 export const toLocalDateKey = (date = new Date()): string =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
+/** Time to follow up its money. A reminder set for sending the work or for something else is not about money (owner, 2026-12-23: "มันแค่เป็นการแจ้งเตือนเฉยๆ"). */
 export const isReminderDue = (job: Job, todayKey = toLocalDateKey()): boolean =>
-  !!job.remindAt && job.remindAt <= todayKey && getOutstandingAmount(job) > 0;
+  !!job.remindAt && (!job.remindKind || job.remindKind === 'payment') && job.remindAt <= todayKey && getOutstandingAmount(job) > 0;
 
 export const formatAxisBaht = (val: number, symbol = '฿'): string => {
   const abs = Math.abs(val);

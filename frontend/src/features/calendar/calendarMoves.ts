@@ -8,6 +8,7 @@
 // Money already received, a delivery that already happened and installment rows stay where they are.
 
 import type { Job } from '../../../../shared/types';
+import { dayGiven } from '../../../../shared/deliveryDay';
 import { calculatePayDate } from '../../../../shared/calendar';
 import { editPart, partsOf } from '../../../../shared/jobParts';
 import type { CalendarDayEvent } from './calendarEvents';
@@ -26,7 +27,7 @@ export function jobMoveFor(event: Pick<CalendarDayEvent, 'kind' | 'date' | 'part
   if (!job || !canMoveJobEvent(event, job) || event.date === date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
   if (event.partId) return { parts: editPart(partsOf(job), event.partId, { date }) };
   if (event.kind === 'post') {
-    const patch: Partial<Job> = { postDate: date };
+    const patch: Partial<Job> = { postDate: date, ...dayGiven(job) };
     // The due day follows the delivery only while it was the one the credit term gives (not a day typed by hand).
     const auto = job.payDate && job.postDate ? calculatePayDate(job.postDate, job.creditTerm ?? 0, job.excludeHolidays ?? false) : null;
     if (job.payDate && auto === job.payDate && !(job.installments && job.installments.length)) {

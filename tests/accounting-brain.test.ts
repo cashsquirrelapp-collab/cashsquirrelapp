@@ -361,7 +361,9 @@ test('prompt: without the accounting slot the prompt is byte-identical to the ap
   // secretary-v79 (owner, 2026-12-21, "ตัดต่อวิดีโอ 700 บาท เข้าวันที่ 23" became a reminder of an older job's money): paid work
   // named with an amount is a new job; money still to receive is never an appointment. The action prompt recaptured; the
   // conversation prompt is byte-identical.
-  const v30 = ['0cd9a1ca1e70327da0a90ca9ecf2da9d7f55383905489def7ad4bc1b6425e941', '671312fae9db7df168b6c3b633dbae2baa6a2d5884665d235c57ccb1f72c323a'];
+  // secretary-v80 (owner, 2026-12-23: "กูแค่ตั้งเตือนไว้ 15 ธันวาเฉยๆ"): a day said only for a reminder is never the delivery day.
+  // Both recaptured.
+  const v30 = ['61f37c2d8cd9afc8402ed7e16ab14fa8bc7e4b52ad70fc1eb309c930ef41ff08', '82cdb74d7a6f899d81ed1800a9c5e2958ae7c70192eb991e4dd950282c1129a2'];
   slots.forEach((slot, index) => assert.equal(createHash('sha256').update(buildSystemPrompt(slot)).digest('hex'), v30[index]));
   const withAccounting = buildSystemPrompt({ ...slots[0], accounting: 'REF' });
   assert.match(withAccounting, /ACCOUNTING REFERENCE \(selected for this message; general information with sources, not a ruling\)\n\nREF\n\nACCOUNT CONTEXT/);

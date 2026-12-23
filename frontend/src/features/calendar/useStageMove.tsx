@@ -50,7 +50,7 @@ export function useStageMove({ jobs, stages, names, onMoveJob, onChangeStages, o
     // A delivered job given a status of the work is in progress again. It leaves the finished ones, so that is said wherever it was pressed.
     const again = takesUpAgain(job, stage);
     apply(job, { ...stagePatch(job, stageId), ...(again ? backToWork(job) : {}), ...money?.patch },
-      { ...stageBefore(job), ...(again ? { isPosted: true, stageByHand: job.stageByHand === true, postDate: job.postDate } : {}), ...(money ? fieldsBefore(job, money.patch) : {}) },
+      { ...stageBefore(job), ...(again ? { isPosted: true, stageByHand: job.stageByHand === true, sentBefore: job.sentBefore ?? null } : {}), ...(money ? fieldsBefore(job, money.patch) : {}) },
       label, here && !again, money?.words, again ? tr("กลับเป็นกำลังทำ") : null);
   };
   // Said to be delivered as a whole, the pieces left are ticked with it, and that is said.

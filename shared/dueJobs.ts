@@ -2,6 +2,8 @@
 // reminder (backend/src/services/lineReminders.ts), the app's notifications thread and the briefing (shared/briefing.ts),
 // so all three say the same thing. Moved here unchanged from lineReminders.ts (2026-10-25).
 
+import { dueDay } from './deliveryDay.js';
+
 export interface JobRow {
   id: string;
   name: string;
@@ -16,6 +18,9 @@ export interface JobRow {
   /** Still being worked on when false (กำลังทำ); postDate is then the day the work is due to the client (วันส่งงาน). */
   isPosted?: boolean;
   postDate?: string;
+  sentBefore?: string | null;
+  stageByHand?: boolean;
+  parts?: readonly { sent?: boolean }[];
   value?: number;
   installments?: Array<{
     id: string;
@@ -89,13 +94,14 @@ export const DELIVERY_LATE_DAYS = 7;
 
 /**
  * The work to deliver (owner, 2026-11-15: "แจ้งเตือนเดดไลน์ในการส่งงาน"): jobs still being worked on (isPosted false) whose
- * delivery date is today or up to DELIVERY_LATE_DAYS late; never days ahead (owner, 2026-12-13). The latest delivery first.
+ * delivery date is today or up to DELIVERY_LATE_DAYS late; never days ahead (owner, 2026-12-13), nor work that already went out
+ * (deliveryDay.ts). The latest delivery first.
  */
 export function findDeliveriesDue(jobs: JobRow[], now = new Date()): DeliveryDue[] {
   const today = todayInBangkok(now);
   return jobs
     .flatMap((j) => {
-      if (j.isPosted !== false || !j.postDate) return [];
+      if (!j.postDate || !dueDay(j)) return [];
       const diffDays = diffDaysFromToday(j.postDate, today);
       // Owner, 2026-12-13: what nobody asked to hear about days ahead is reminded on its deadline ("ให้แจ้งเตือนวันนั้นเลย
       // ก็คือวันที่เป็นเดดไลน์"); a reminder the person set for an earlier day is their own job reminder.

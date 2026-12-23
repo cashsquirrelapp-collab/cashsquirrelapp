@@ -6,6 +6,7 @@
 // (owner, 2026-12-12: "เอาตามนั้น").
 
 import { thaiClock } from './jobReminderWords.js';
+import { oldDelivery } from './deliveryDay.js';
 import { REMIND_TIME_PATTERN } from './jobReminders.js';
 
 export interface Appointment {
@@ -262,7 +263,7 @@ export function appointmentReminderLine(a: Pick<Appointment, 'title' | 'place' |
 // and the work due in the days right after it, from what the person keeps with Krarok (jobs and appointments only).
 
 export interface ScheduleJob {
-  id: string; name?: string; client?: string; postDate?: string | null; isPosted?: boolean;
+  id: string; name?: string; client?: string; postDate?: string | null; isPosted?: boolean; sentBefore?: string | null; stageByHand?: boolean;
   payDate?: string | null; paymentStatus?: string; status?: string; received?: number; pending?: number;
   /** Its งานย่อย: each undelivered one with a day is work due that day too (owner, 2026-12-19). */
   parts?: readonly { name: string; date?: string | null; sent?: boolean }[];
@@ -288,7 +289,7 @@ export function daySchedule(date: string, jobs: readonly ScheduleJob[], appointm
     .map(item => ({ id: item.id, title: item.title, time: appointmentTimeShort(item), place: item.place || null }));
   const pieces = jobs.filter(job => job.isPosted !== true && Array.isArray(job.parts))
     .flatMap(job => job.parts!.filter(part => !part.sent && typeof part.date === 'string').map(part => ({ id: job.id, name: `${part.name} (${job.name || 'งาน'})`, client: job.client, postDate: part.date })));
-  const toDeliver = [...jobs.filter(job => job.isPosted !== true && typeof job.postDate === 'string'), ...pieces];
+  const toDeliver = [...jobs.filter(job => job.isPosted !== true && typeof job.postDate === 'string' && !oldDelivery(job)), ...pieces];
   const deliveries = toDeliver.filter(job => job.postDate!.slice(0, 10) === date)
     .map(job => ({ id: job.id, name: job.name || 'งาน', client: job.client || '' }));
   const paymentsDue = jobs.filter(job => typeof job.payDate === 'string' && job.payDate.slice(0, 10) === date && unpaid(job))

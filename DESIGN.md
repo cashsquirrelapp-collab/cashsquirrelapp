@@ -672,6 +672,9 @@ Earlier rounds, for the parts that remain:
   มันไม่เด้งเข้าในหมวดกำลังทำเลย"): a delivered job, paid or not, given a word of the work is in progress again at once, on every page and for
   เลขา, its money untouched; its row leaves the closed ones and a line with เลิกทำ says so. Only a word about the time after the delivery
   (กำลังจัดส่ง, รอวางบิล, เสร็จแล้ว, Done: `isAfterDelivery`) leaves it delivered.
+- Late is only for work never sent, past a day given for sending it (owner, 2026-12-23: "มันเลยกำหนดส่งงานยังไงทั้งที่กูส่งแล้ว ... กูแค่ตั้งเตือนไว้
+  15 ธันวาเฉยๆ"; `shared/deliveryDay.ts`): a job taken up again reads ไม่มีกำหนดส่ง until a new day is given, a reminder's day is never a
+  deadline, and with every งานย่อย ticked ส่งแล้ว the day is shown without "เลย". The same on every view, phones, the 08:00 reminders and เลขา.
 - One list everywhere (`StageMenu`, after the owner's own Notion the same day: "แกะหน้าตารางให้หมด ทำให้มันคล้ายๆกัน"): a press on a
   status opens it beside the field on computers and as a sheet on phones; type to find or to add, press to choose,
   ไม่ใส่สถานะ empties it, ··· renames, recolours, moves or removes (asked once when jobs have it). Each change is kept at once.

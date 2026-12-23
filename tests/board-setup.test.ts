@@ -210,7 +210,7 @@ test('a paid job เลขา sets back to a status of the work is in progress a
   const { run, saved } = fixture({ workStages: [{ id: 'st-old', label: 'พาชม', tone: 3 }, { id: 'st-ship', label: 'กำลังจัดส่ง', tone: 7 }] }, [job(paid)]);
   assert.equal(result(await run('propose_edit_job', { job_id: 'job-1', work_status: 'พาชม' })).ok, true);
   const back = saved.at(-1)!.record as unknown as Job;
-  assert.deepEqual([back.workStage, back.isPosted, back.workStageSent, back.received, back.pending, back.postDate], ['st-old', false, false, 50000, 0, '2026-12-08']);
+  assert.deepEqual([back.workStage, back.isPosted, back.workStageSent, back.received, back.pending, back.postDate, back.sentBefore], ['st-old', false, false, 50000, 0, '2026-12-08', '2026-12-08']);
   for (const args of [{ work_status: 'กำลังจัดส่ง' }, { work_status: 'พาชม', delivered: true }]) {
     assert.equal(result(await run('propose_edit_job', { job_id: 'job-1', ...args })).ok, true);
     assert.equal((saved.at(-1)!.record as unknown as Job).isPosted, true);

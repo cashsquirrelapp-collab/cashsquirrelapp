@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { calculateDocumentTotals } from '../../../frontend/src/features/invoices/documentMath.js';
 import { getJobPaymentEntries, getJobScheduledPendingEntries } from '../../../shared/installmentPayments.js';
 import { isValidDateKey } from '../../../shared/incomeExport.js';
+import { deliveryDayOf } from '../../../shared/deliveryDay.js';
 import { ownMonthlyExpense } from '../../../shared/monthlySummary.js';
 import type { AppSettings, Invoice, InvoiceItem, Job } from '../../../shared/types.js';
 import { clientResponseText } from '../../../shared/quoteApproval.js';
@@ -77,7 +78,7 @@ function jobSummary(row: Row, user: UserRow) {
   return { id: text(row.id), name: text(row.name), client: text(row.client), type: text(row.type),
     contract_value: roundMoney(number(row.value)), received: roundMoney(number(row.received)), pending: roundMoney(number(row.pending)),
     status: text(status?.label || row.status), status_behavior: ['done', 'partial', 'pending'].includes(String(status?.behavior)) ? status?.behavior : null,
-    delivered: row.isPosted !== false, delivery_date: date(row.postDate), due_or_paid_date: date(row.payDate || row.dueDate) };
+    delivered: row.isPosted !== false, delivery_date: date(deliveryDayOf(row)), due_or_paid_date: date(row.payDate || row.dueDate) };
 }
 function goalSummary(row: Row) {
   return { id: text(row.id), name: text(row.name), type: text(row.type), target: roundMoney(number(row.target)), current: roundMoney(number(row.current)),
@@ -202,7 +203,7 @@ export function executeAccountTool(name: string, args: Record<string, unknown>, 
       const add = (day: string | null, entry: Omit<(typeof events)[number], 'date' | 'job_id' | 'job_name' | 'client' | 'future_dated'>) => {
         if (day && day >= from && day <= to) events.push({ date: day, job_id: text(row.id), job_name: text(row.name), client: text(row.client), future_dated: day > today, ...entry });
       };
-      add(date(job.postDate), { kind: 'delivery', label: job.isPosted === false ? 'กำหนดส่งงาน' : 'ส่งงานแล้ว', amount: null, delivered: job.isPosted !== false });
+      add(date(deliveryDayOf(job)), { kind: 'delivery', label: job.isPosted === false ? 'กำหนดส่งงาน' : 'ส่งงานแล้ว', amount: null, delivered: job.isPosted !== false });
       for (const entry of getJobPaymentEntries(job)) {
         const day = date(entry.date); if (!day) undatedReceipts += entry.amount;
         add(day, { kind: 'received', label: text(entry.label), amount: roundMoney(entry.amount) });

@@ -1,4 +1,5 @@
 import type { Job } from '../../../../shared/types';
+import { deliveryDayOf } from '../../../../shared/deliveryDay';
 import { getJobPaymentEntries, getJobPendingEntries } from '../../../../shared/installmentPayments';
 import { partsOf } from '../../../../shared/jobParts';
 import { installmentLabel, formatCurrency } from '../../utils';
@@ -70,7 +71,7 @@ export function buildCalendarEvents(jobs: Job[], todayKey: string): Map<string, 
   };
 
   for (const job of jobs) {
-    const postDate = dateKey(job.postDate);
+    const postDate = dateKey(deliveryDayOf(job));
     if (postDate) {
       push({
         id: `post:${job.id}`,

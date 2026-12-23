@@ -1,4 +1,5 @@
-import { finishedStage, partsLeft, partsSentWithJob } from '../../../../shared/jobStage';
+import { backToWork, finishedStage, partsLeft, partsSentWithJob } from '../../../../shared/jobStage';
+import { deliveryDayOf, dueDay } from '../../../../shared/deliveryDay';
 import PageHeader from '../../components/ui/PageHeader';
 import { uiPrimaryButton, uiSecondaryButton } from '../../components/ui/uiStyles';
 import { IncomeExportDialog } from '../report/IncomeExport';
@@ -588,12 +589,12 @@ export default function JobsTab({
     const statusInfo = getStatusDisplay(j.status);
     const isInstallment = j.status === 'installment' && Boolean(j.installments?.length);
     const stage = stageOf(j);
-    const dateStr = stage === 'working' ? j.postDate : (j.payDate || j.postDate);
+    const dateStr = stage === 'working' ? deliveryDayOf(j) : (j.payDate || j.postDate);
     let dueText = tr("ยังไม่ระบุ");
     let dueTone: DueTone = 'normal';
     if (dateStr) {
       const longDate = safeFormatThaiDate(dateStr, { day: 'numeric', month: 'short', year: 'numeric' });
-      if (stage === 'closed') {
+      if (stage === 'closed' || (stage === 'working' && !dueDay(j))) {
         dueText = longDate;
       } else {
         const today = new Date();
@@ -620,7 +621,7 @@ export default function JobsTab({
     ];
   };
   // From ⋯ a job goes back to the status it was delivered from; กำลังทำ picked from the list of statuses is just that.
-  const markWorking = (j: Job, plainly = false) => applyQuickChange(j, { isPosted: false, stageByHand: true, ...(plainly && j.workStage ? { workStage: null, workStageSent: false } : {}) }, tr("กลับเป็นกำลังทำ"));
+  const markWorking = (j: Job, plainly = false) => applyQuickChange(j, { ...backToWork(j), ...(plainly && j.workStage ? { workStage: null, workStageSent: false } : {}) }, tr("กลับเป็นกำลังทำ"));
 
   // Payment only moves forward here; taking money back out stays in the edit form.
   const paymentActions = (j: Job): MenuAction[] => {
@@ -799,7 +800,7 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
     const tone = info.stage === 'closed' ? 'is-paid'
       : info.stage === 'awaiting' && urgent ? 'is-overdue'
       : info.stage === 'awaiting' && info.dueTone !== 'normal' ? 'is-due-soon' : '';
-    const dateStr = info.stage === 'working' ? j.postDate : (j.payDate || j.postDate);
+    const dateStr = info.stage === 'working' ? deliveryDayOf(j) : (j.payDate || j.postDate);
     const shortDate = dateStr ? safeFormatThaiDate(dateStr, { day: 'numeric', month: 'short' }) : '';
     const deadline = info.stage === 'closed' || !dateStr ? null
       : info.stage === 'working' ? { icon: 'calendar' as const, text: urgent ? tr("เลยกำหนดส่งงาน") : tr("กำหนดส่งงาน"), tone: urgent ? 'is-urgent' : '', right: shortDate }

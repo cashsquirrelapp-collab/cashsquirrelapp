@@ -217,15 +217,43 @@ for(const [name,width,height] of [['computer',1440,900],['ipad',834,1112],['phon
  await row(page,'shut').getByRole('button',{name:phone?/^เปลี่ยนสถานะงานของงาน/:/^สถานะของ/}).click();
  if(phone)await page.getByRole('menuitemradio',{name:'Draft6',exact:true}).click();else await page.getByRole('dialog').getByRole('button',{name:'Draft6',exact:true}).click();
  await expect(tab(/^กำลังทำ/)).toContainText('4');await expect(tab(/^ปิดงาน/)).toContainText('1');
- await expect.poll(()=>lastJob(saved,'shut')).toMatchObject({workStage:'st-d6',workStageSent:false,isPosted:false,received:5000,pending:0,paymentStatus:'paid',postDate:'2026-12-08',payDate:'2026-12-10'});
+ await expect.poll(()=>lastJob(saved,'shut')).toMatchObject({workStage:'st-d6',workStageSent:false,isPosted:false,received:5000,pending:0,paymentStatus:'paid',postDate:'2026-12-08',sentBefore:'2026-12-08',payDate:'2026-12-10'});
  const said=page.locator('.app-toast').filter({hasText:'กลับเป็นกำลังทำ'});
  await expect(said).toBeVisible();await noSideScroll(page); // the message lies over the page for a moment; what is under it is looked at once it is gone
 await shot(page,`back-${name}-after`);
  await said.getByRole('button',{name:'เลิกทำ'}).click();
  await expect(tab(/^กำลังทำ/)).toContainText('3');
- await expect.poll(()=>lastJob(saved,'shut')).toMatchObject({workStage:null,isPosted:true,received:5000,pending:0,postDate:'2026-12-08'});
+ await expect.poll(()=>lastJob(saved,'shut')).toMatchObject({workStage:null,isPosted:true,received:5000,pending:0,postDate:'2026-12-08',sentBefore:null});
  await calm(page);
  await tab(/^กำลังทำ/).click();
  await expect(row(page,'clips')).toBeVisible();await expect(row(page,'d6')).toBeVisible();await expect(page.locator('[data-job-id="shut"]:visible')).toHaveCount(0);
  await clear(page);await shot(page,`back-${name}`);
+});
+
+// Owner, 2026-12-23, of the same two jobs, then in red "15 ธ.ค. · เลย 8 วัน": "มันเลยกำหนดส่งงานยังไงทั้งที่กูส่งแล้ว ... กูแค่ตั้งเตือนไว้ 15 ธันวาเฉยๆ".
+const LATE=job('late','ออกแบบเมนูร้านก๋วยเตี๋ยว','2026-12-09','2026-12-16',{workStage:'st-do'});
+const REMIND=job('ring','ถ่ายภาพสินค้า','','',{postDate:'',payDate:null,dueDate:null,startDate:'2026-12-08',workStage:'st-do',remindAt:'2026-12-10',remindTime:'09:00',remindKind:'deliver'});
+for(const [name,width,height] of [['computer',1440,900],['ipad',834,1112],['phone',390,844],['phone-small',360,740]] as const)test(`${name}: only work never sent is late; work sent before and a reminder's day are not`,async({page})=>{
+ const phone=name.startsWith('phone'),saved=await open(page,width,height,'/jobs',{stages:OWN,jobs:[...BACK,LATE,REMIND]});
+ await page.getByRole('tablist',{name:'สถานะงาน'}).getByRole('tab',{name:/^กำลังทำ/}).click();
+ if(phone)await page.setViewportSize({width,height:2200});
+ await expect(row(page,'late')).toContainText(phone?'เลยกำหนดส่งงาน':'เลย 3 วัน');
+ for(const id of ['clips','d6','ring']){await expect(row(page,id)).toBeVisible();await expect(row(page,id)).not.toContainText(/เลย|9 ธ.ค./);if(!phone)await expect(row(page,id)).toContainText('ไม่มีกำหนดส่ง');}
+ if(phone)await expect(page.getByText('เลยกำหนด 1 งาน')).toBeVisible();
+ await clear(page);await shot(page,`late-${name}`);
+ // the same on the board, and on the calendar the day it went out is no longer a day to send
+ await views(page).getByRole('tab',{name:'บอร์ด'}).click();
+ if(phone)await page.getByRole('button',{name:/^กำลังทำ/}).first().click().catch(()=>{});
+ await expect(page.locator('.wb-date.is-late:visible')).toHaveCount(1);
+ await clear(page);await shot(page,`late-board-${name}`);
+ expect(saved.filter(change=>change.table==='cashflow_jobs')).toEqual([]);
+});
+
+test('computer: a new day given to work sent before is a deadline again, and can be taken off',async({page})=>{
+ const saved=await open(page,1440,900,'/jobs',{stages:OWN,jobs:BACK});
+ await row(page,'d6').locator('[data-cell="post"] input[type="date"]').fill('2026-12-11');
+ await expect.poll(()=>lastJob(saved,'d6')).toMatchObject({postDate:'2026-12-11',sentBefore:null,isPosted:false,received:5000,pending:0,payDate:'2026-12-11'});
+ await expect(row(page,'d6')).toContainText('เลย 1 วัน');
+ await row(page,'d6').getByRole('button',{name:/วิดีโอเพลงประกอบ/}).first().click();
+ await expect(page.getByRole('dialog')).toBeVisible();
 });

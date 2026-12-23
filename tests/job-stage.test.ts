@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { asWorkStands, finishedStage, finishedStageQuietly, jobsAsWorkStands, partsSentWithJob } from '../shared/jobStage';
+import { dueDay } from '../shared/deliveryDay.js';
 import type { Job } from '../shared/types';
 import { isAfterDelivery } from '../shared/workStages';
 import { applyDelivered } from '../backend/src/services/lineDeliveryActions';
@@ -48,8 +49,9 @@ test('money received in full does not finish a job with pieces still to send, an
 test('a paid job saved as finished stands as work in progress until its pieces are out', () => {
   const shown = asWorkStands(paid({ parts: clips(0) }), STAGES);
   assert.equal(shown.isPosted, false);
-  assert.equal(shown.postDate, '', 'the day the money came is no deadline');
-  assert.equal(asWorkStands(paid({ parts: clips(0), postDate: '2026-12-28' }), STAGES).postDate, '2026-12-28', 'a day of its own stays');
+  assert.deepEqual([shown.postDate, shown.sentBefore, dueDay(shown)], ['2026-12-17', '2026-12-17', ''], 'the day the money came is no deadline');
+  const ahead = asWorkStands(paid({ parts: clips(0), postDate: '2026-12-28' }), STAGES);
+  assert.deepEqual([ahead.sentBefore, dueDay(ahead)], [null, '2026-12-28'], 'a day after the payment is still the plan');
   assert.equal(jobMonthDate(shown), jobMonthDate(paid({ parts: clips(0) })), 'the money stays in its month');
   for (const same of [paid({ parts: clips(3) }), paid(), paid({ parts: clips(0), received: 400, pending: 600, paymentStatus: 'partial', status: 'partial' }), job({ parts: clips(0) }) as unknown as Job]) assert.equal(asWorkStands(same, STAGES), same);
   const list = [paid(), job() as unknown as Job];
@@ -70,6 +72,7 @@ test('a delivered job set back to a status of the work is work in progress, paid
     const saved = paid({ workStage: stage, workStageSent: true, postDate: '2026-12-15', parts: clips(3) }), shown = asWorkStands(saved, STAGES);
     assert.deepEqual([shown.isPosted, shown.workStage, shown.workStageSent, shown.postDate, shown.received, shown.pending], [false, stage, false, '2026-12-15', 1000, 0]);
     assert.equal(jobMonthDate(shown), jobMonthDate(saved));
+    assert.deepEqual([shown.sentBefore, dueDay(shown)], ['2026-12-15', ''], 'the day it went out is not the day it is late from');
   }
   const owed = asWorkStands(job({ isPosted: true, workStage: 'st-1', workStageSent: true }) as unknown as Job, STAGES);
   assert.deepEqual([owed.isPosted, owed.pending], [false, 1000]);

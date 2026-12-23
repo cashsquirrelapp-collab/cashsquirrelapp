@@ -8,6 +8,7 @@
 import { addParts, addToBrief, editPart, partsCalled, partsOf, partClosed, partStagePatch, partTickPatch, PART_FILES_MAX, PART_NAME_MAX, PART_NOTE_MAX, PARTS_MAX } from '../../../shared/jobParts.js';
 import { PIECE_TIMES_MAX, addExtra, addPieceExtra, basePrice, countPiece, dropPieces, editExtra, extraAmount, extrasEdit, extrasOf, pieceAmount, pieceTimes, stageExtras, tidyTerms } from '../../../shared/jobExtras.js';
 import { backToWork, takesUpAgain } from '../../../shared/jobStage.js';
+import { deliveryDayOf } from '../../../shared/deliveryDay.js';
 import { ownStageOf, stagePatch, NO_STAGE, workStagesOf, type WorkStage } from '../../../shared/workStages.js';
 import { piecesWords, setUpBoard, stageNamed, workAboutOf, workTemplatesOf, type BoardSetup } from '../../../shared/workBoard.js';
 import { roundMoney } from '../../../shared/wht.js';
@@ -87,7 +88,7 @@ export async function executeBoardTool(name: string, args: Record<string, unknow
     return { result: { ok: true, about_work: workAboutOf(board.settings) || null, statuses: stages.map(stage => ({ name: stage.label, jobs: count(stage), ...(stage.charge ? { adds_baht_to_a_job_moved_here: stage.charge } : {}) })),
       jobs_without_status: open.filter(job => !ownStageOf(job, stages)).length, templates: workTemplatesOf(board.settings).map(({ name: label, pieces }) => ({ name: label, pieces })),
       jobs_in_progress: open.length, jobs: open.slice(0, 40).map(job => ({ job_id: job.id, name: job.name, client: job.client || '', status: ownStageOf(job, stages)?.label ?? null,
-        delivery: job.postDate || null, ...(job.parts?.length ? { pieces: piecesWords(job) } : {}) })) } };
+        delivery: deliveryDayOf(job) || null, ...(job.parts?.length ? { pieces: piecesWords(job) } : {}) })) } };
   }
   const list = (value: unknown) => (Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && Boolean(item.trim())) : []);
   const templates = (Array.isArray(args.templates) ? args.templates : []).filter((item): item is { name: string; pieces: unknown } => Boolean(item) && typeof item === 'object' && typeof (item as { name?: unknown }).name === 'string')

@@ -1,6 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { Job, StatusOption } from '../../../../shared/types';
+import { deliveryDayOf } from '../../../../shared/deliveryDay';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { formatCurrency, safeFormatThaiDate, getRelativeDaysText } from '../../utils';
 import { motion, AnimatePresence } from 'motion/react';
@@ -122,7 +123,7 @@ export function JobDetailModal({ job, statuses, onClose, onEdit, onDelete }: Job
               <div className="flex items-center gap-2 text-[11px] text-brand-muted font-medium border-t border-brand-faint pt-3 flex-wrap">
                 <span>{t('jobs.startedOn', { date: safeFormatThaiDate(job.startDate || job.postDate, { day: 'numeric', month: 'short' }) })}</span>
                 <span className="opacity-40">|</span>
-                <span>{job.postDate ? t('jobs.targetOnAir', { date: safeFormatThaiDate(job.postDate, { day: 'numeric', month: 'short' }) }) : t('jobs.statusUnspecifiedLabel')}</span>
+                <span>{deliveryDayOf(job) ? t('jobs.targetOnAir', { date: safeFormatThaiDate(deliveryDayOf(job), { day: 'numeric', month: 'short' }) }) : t('jobs.statusUnspecifiedLabel')}</span>
                 <span className="opacity-40">|</span>
                 <span className="font-bold">
                   {t('jobs.creditColon', { text: job.creditTerm === 0 ? t('jobs.creditImmediate') : t('jobs.creditDaysSuffix', { n: job.creditTerm }) })}

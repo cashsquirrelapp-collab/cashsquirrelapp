@@ -1,6 +1,7 @@
 import React from 'react';
 import { BellRing, CalendarCheck, CalendarDays, Check, ChevronDown, CircleDollarSign, CirclePlus, Clock, Percent, Plus, Search, Tag, User, Wallet, X } from 'lucide-react';
 import type { Job } from '../../../../shared/types';
+import { deliveryDayOf } from '../../../../shared/deliveryDay';
 import { extrasTotal } from '../../../../shared/jobExtras';
 import { jobNetReceivable, WHT_PRESET_RATES } from '../../../../shared/wht';
 import { REMIND_TIME_PATTERN, reminderKindOf, reminderKindWords, type ReminderKind } from '../../../../shared/jobReminders';
@@ -377,7 +378,7 @@ function ReminderForm({ job, apply, editing, access, phone, onDone }: { job: Job
   return (
     <div ref={box} className="wb-remind" data-testid="job-reminder">
       <JobReminderField date={date} time={time} onDate={changed(setDate)} onTime={changed(setTime)} kind={kind} note={note} onKind={setKind} onNote={setNote} onClear={clear}
-        access={access} usedThisMonth={used} deliveryDate={job.isPosted === false ? dayKey(job.postDate) || undefined : undefined} stacked={phone} error={problem} today={today} tomorrow={dayAfter(today)}
+        access={access} usedThisMonth={used} deliveryDate={job.isPosted === false ? deliveryDayOf(job) || undefined : undefined} stacked={phone} error={problem} today={today} tomorrow={dayAfter(today)}
         inputClass={error => `h-11 rounded-[10px] border bg-brand-white px-3 text-sm pointer-coarse:text-base text-brand-text outline-none focus:border-[#E65F2B] dark:bg-neutral-950 ${error ? 'border-[#C43A3A]' : 'border-brand-border'}`} />
       <div className="wb-remind-do">
         <button type="button" className="wb-btn" onClick={onDone}>{tr("ยกเลิก")}</button>
@@ -393,7 +394,7 @@ export function JobFields({ job, editing, apply, phone = false, stage }: {
   /** A phone's sheet has the statuses and the amount above the rows. */
   phone?: boolean; stage?: React.ReactNode;
 }) {
-  const payment = paymentOf(job), parts = hasInstallments(job), post = dayKey(job.postDate), pay = dayKey(job.payDate);
+  const payment = paymentOf(job), parts = hasInstallments(job), post = deliveryDayOf(job), pay = dayKey(job.payDate);
   const open = job.isPosted === false;
   const still = (words: React.ReactNode) => <div className="wb-still"><span>{words || '—'}</span></div>;
   const none = (words: string) => <span className="wb-field-none">{words}</span>;

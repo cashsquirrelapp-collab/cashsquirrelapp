@@ -1,5 +1,6 @@
 import { deliveredNotInvoiced, type UninvoicedJob } from '../../../shared/briefing.js';
 import { partsOf } from '../../../shared/jobParts.js';
+import { dueDay } from '../../../shared/deliveryDay.js';
 import { todayInBangkok } from '../../../shared/dueJobs.js';
 import type { Invoice, Job } from '../../../shared/types.js';
 import type { UserRow } from '../services/lineAssistant.js';
@@ -33,7 +34,7 @@ export function weekPlan(user: UserRow, options: { next?: boolean; now?: Date } 
   const jobs = (user.jobs || []) as unknown as Job[];
   const invoices = ((user as UserRow & { invoices?: Invoice[] }).invoices || []) as Invoice[];
   // A job sold as a lot is also due piece by piece (owner, 2026-12-19), each on its own day.
-  const deliver = jobs.filter(job => job.isPosted === false).flatMap(job => [{ name: job.name || 'งาน', due: job.postDate },
+  const deliver = jobs.filter(job => job.isPosted === false).flatMap(job => [{ name: job.name || 'งาน', due: dueDay(job) },
     ...partsOf(job).filter(part => !part.sent).map(part => ({ name: `${part.name} (${job.name || 'งาน'})`, due: part.date }))]
     .filter((item): item is { name: string; due: string } => isDay(item.due) && item.due >= start && item.due <= end)
     .map(item => ({ id: String(job.id), name: item.name, client: (job.client || '').trim(), due: item.due })))

@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowDown, ArrowUp, Briefcase, CalendarDays, ChevronDown, CircleDollarSign, CircleDot, Paperclip, Plus, Wallet } from 'lucide-react';
 import type { Job } from '../../../../shared/types';
+import { deliveryDayOf } from '../../../../shared/deliveryDay';
 import { jobNetReceivable, jobWhtAmount } from '../../../../shared/wht';
 import { NO_STAGE, ownStageOf, stageIdOf } from '../../../../shared/workStages';
 import { formatCurrency, safeFormatThaiDate, toLocalDateKey } from '../../utils';
@@ -105,7 +106,7 @@ export function WorkTable({ jobs, closed, stages, names: groupNames, fileCounts,
           </div></td>
           <td className="is-field" data-cell="stage"><StageField cell stages={stages} current={ownStageOf(job, stages)} ends={endsOf(groupNames, job)} group={stageIdOf(job, stages)} disabled={!onMove} editing={editing} label={tr("สถานะของ {0}", job.name)} onPick={stageId => onMove?.(job.id, stageId)} onTakeBack={onTakeBack && job.isPosted !== false ? () => onTakeBack(job) : undefined}
             onAdd={onAddStage && (label => onAddStage(label, job.id))} /></td>
-          <td className={dated ? 'is-field' : undefined} data-cell="post">{dated ? <DayField value={/^\d{4}-\d{2}-\d{2}/.test(job.postDate || '') ? job.postDate!.slice(0, 10) : ''} label={tr("กำหนดส่งของ {0}", job.name)} onSet={date => onSetDate?.(job, date)}><DeadlineWords job={job} todayKey={todayKey} /></DayField> : <DeadlineWords job={job} todayKey={todayKey} />}</td>
+          <td className={dated ? 'is-field' : undefined} data-cell="post">{dated ? <DayField value={deliveryDayOf(job)} label={tr("กำหนดส่งของ {0}", job.name)} onSet={date => onSetDate?.(job, date)}><DeadlineWords job={job} todayKey={todayKey} /></DayField> : <DeadlineWords job={job} todayKey={todayKey} />}</td>
           <td className="is-num is-field" title={inParts ? tr("งานนี้แบ่งงวดไว้ แก้ยอดพร้อมงวดที่ปุ่มแก้ไขงาน") : undefined}>
             {inParts || !onSave ? <span className="wb-still-value">{formatCurrency(job.value || 0)}</span> : <ValueField cell job={job} apply={patch => onSave(job, patch)} />}
             <span className="wb-underprice">

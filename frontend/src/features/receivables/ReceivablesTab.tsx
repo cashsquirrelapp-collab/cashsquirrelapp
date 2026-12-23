@@ -96,7 +96,8 @@ export default function ReceivablesTab({ jobs, onEditJob, onViewJob, triggerConf
     at.setDate(at.getDate() + daysAhead);
     const remindAt = toLocalDateKey(at);
     // Said in the save toast; a dialog on top of it repeated the news and had to be dismissed.
-    onEditJob(j.id, { remindAt }, {
+    // Asked for here it is about the money, whatever the reminder before it was for.
+    onEditJob(j.id, { remindAt, ...(j.remindKind && j.remindKind !== 'payment' ? { remindKind: 'payment' as const, remindNote: null } : {}) }, {
       title: tr("ตั้งการแจ้งเตือนแล้ว"),
       message: tr("แอปจะเตือนให้ตามเงินจาก \"{0}\" วันที่ {1}", j.client || j.name, safeFormatThaiDate(remindAt)),
     });

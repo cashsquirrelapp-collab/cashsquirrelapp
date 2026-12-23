@@ -1,5 +1,7 @@
 import { spokenWeekdayDate } from '../../../shared/spokenWeekday.js';
-import { finishedStageQuietly, partsSentWithJob } from '../../../shared/jobStage.js';
+import { onlyRemindsOn } from '../../../shared/reminderDay.js';
+import { backToWork, finishedStageQuietly, partsSentWithJob } from '../../../shared/jobStage.js';
+import { dayGiven, deliveryDayOf } from '../../../shared/deliveryDay.js';
 import { looselyIncludes } from '../../../shared/looseName.js';
 import { OTHER_INCOME_TYPE } from '../../../shared/jobTypes.js';
 import { callStop, callsSoFar } from '../security/callCount.js';
@@ -99,7 +101,7 @@ function onBoard(user: UserRow, job: Job): { work_status?: string; pieces?: stri
 const jobRow = (user: UserRow, job: Job) => ({
   job_id: job.id, name: job.name, client: job.client || '', value: baht(job.value || 0), pending: baht(job.pending || 0),
   stage: isWorking(job) ? 'กำลังทำ' : 'ส่งงานแล้ว', payment: isUnpaid(user, job) ? ((job.received || 0) > 0 ? 'รับบางส่วน' : 'ยังไม่รับเงิน') : 'รับครบแล้ว',
-  delivery_date: thaiDate(job.postDate), pay_date: thaiDate(job.payDate || job.dueDate), ...onBoard(user, job),
+  delivery_date: thaiDate(deliveryDayOf(job)), pay_date: thaiDate(job.payDate || job.dueDate), ...onBoard(user, job),
 });
 const capped = <T,>(rows: T[], args: Record<string, unknown> = {}) => {
   const offset = Number(args.offset ?? 0), limit = Number(args.limit ?? MAX_ROWS);
@@ -179,7 +181,7 @@ const ACTION_TOOLS: ToolSpec[] = [
     name: str('Job name'), value: numArg('Job value in baht, before withholding tax'),
     client: str('Client name. If the user says there is none, pass "ไม่ระบุ".'),
     delivered: { type: 'boolean', description: 'true = the work is already delivered (ส่งงานแล้ว); false = still in progress (กำลังทำ)' },
-    delivery_date: str('YYYY-MM-DD. Delivered: the day it was delivered (required). In progress: the planned delivery day, if the user gave one.'),
+    delivery_date: str('YYYY-MM-DD. Delivered: the day it was delivered (required). In progress: the planned delivery day, if the user gave one; never a day they only asked to be reminded on (remind_date).'),
     payment_status: { type: 'string', enum: ['unpaid', 'partial', 'paid'], description: 'unpaid = no money yet; partial = some received (give received_amount); paid = fully paid' },
     received_amount: numArg('Baht already received, when payment_status is partial'),
     paid_date: str('YYYY-MM-DD the money arrived, when payment_status is paid, or the deposit\'s day when partial (default today)'),
@@ -220,7 +222,7 @@ const ACTION_TOOLS: ToolSpec[] = [
     payment_status: { type: 'string', enum: ['unpaid', 'partial', 'paid'], description: 'Only if the user explicitly changes payment status. paid = fully received after the requested value/withholding changes; does not mean the work was delivered.' },
     received_amount: numArg('Cumulative amount actually received, only for payment_status partial; not an additional payment'),
     paid_date: str('Actual receipt date YYYY-MM-DD; preserve known dates, default today only for a newly recorded receipt'),
-    delivery_date: str('Delivery/planned delivery date YYYY-MM-DD'), remind_date: str('Reminder YYYY-MM-DD, or empty string to clear. Without remind_time, เลขา reminds in LINE that day at 09:00'),
+    delivery_date: str('Delivery/planned delivery date YYYY-MM-DD; never a day given only for the reminder'), remind_date: str('Reminder YYYY-MM-DD, or empty string to clear. Without remind_time, เลขา reminds in LINE that day at 09:00'),
     remind_time: str('Reminder time HH:MM, any minute, 24-hour Bangkok time: at that time on remind_date เลขา sends a LINE message. Pass it whenever the user gives a time; empty string clears it'),
     remind_kind: REMIND_KIND_PARAMETER, remind_note: REMIND_NOTE_PARAMETER,
     delivered: { type: 'boolean', description: 'Whether the job has actually been delivered; true requires a known delivery date' },
@@ -627,6 +629,12 @@ export function createToolbox(context: ToolContext) {
         const said = args[field];
         if (typeof said === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(said) && said !== named
           && Math.abs(Date.parse(`${said}T00:00:00Z`) - Date.parse(`${named}T00:00:00Z`)) <= 3 * 86_400_000) args[field] = named;
+      }
+      // A day given only to be reminded on is no delivery day (owner, 2026-12-23).
+      const day = args.delivered === true ? null : args.delivery_date;
+      if (typeof day === 'string' && onlyRemindsOn(context.requestText, day, todayBangkok(context.now ?? new Date()))) {
+        if (args.remind_date === undefined || args.remind_date === '') args.remind_date = day;
+        delete args.delivery_date;
       }
     }
     if (isAppointmentTool(call.name)) return executeAppointmentTool(call.name, args, context);
@@ -1061,12 +1069,13 @@ export function createToolbox(context: ToolContext) {
         }
         if (args.delivery_date !== undefined) {
           if (!validDate(args.delivery_date)) return fail('วันที่ส่งงานต้องเป็นวันที่จริง YYYY-MM-DD');
-          record.postDate = args.delivery_date;
-          changes.push({ label: 'วันที่ส่งงาน / แผนส่ง', value: `${thaiDate(job.postDate)} → ${thaiDate(args.delivery_date)}` });
+          Object.assign(record, { postDate: args.delivery_date, ...dayGiven(job as unknown as SharedJob) });
+          changes.push({ label: 'วันที่ส่งงาน / แผนส่ง', value: `${thaiDate(deliveryDayOf(job as unknown as SharedJob))} → ${thaiDate(args.delivery_date)}` });
         }
         if (args.delivered !== undefined) {
           if (typeof args.delivered !== 'boolean') return fail('สถานะส่งงานต้องเป็น true หรือ false');
           if (args.delivered && !validDate(record.postDate)) return fail('ระบุวันที่ส่งงานก่อนเปลี่ยนเป็นส่งงานแล้ว');
+          if (!args.delivered && job.isPosted !== false && args.delivery_date === undefined) Object.assign(record, backToWork(job as unknown as SharedJob));
           record.isPosted = args.delivered; record.stageByHand = true;
           changes.push({ label: 'สถานะงาน', value: args.delivered ? 'ส่งงานแล้ว' : 'กำลังทำ' });
           const out = args.delivered ? partsSentWithJob(job as unknown as SharedJob, String(record.postDate)) : {};

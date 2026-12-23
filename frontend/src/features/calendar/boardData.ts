@@ -1,6 +1,7 @@
 import { pieceStageIdOf } from '../../../../shared/jobParts';
 import { fieldOrder, type JobColumn } from '../../../../shared/jobColumns';
 import type { Job } from '../../../../shared/types';
+import { deliveryDayOf, dueDay } from '../../../../shared/deliveryDay';
 import { NO_STAGE, PAID_STAGE, SENT_STAGE, groupNamesOf, groupOrder, isGroup, ownStageOf, paidInFull, stageIdOf, type GroupNames, type WorkStage } from '../../../../shared/workStages';
 import { jobNetReceivable } from '../../../../shared/wht';
 
@@ -14,7 +15,7 @@ export const SENT_SHOWN = 8;
 
 const day = (value: string | null | undefined) => (/^\d{4}-\d{2}-\d{2}/.test(value || '') ? value!.slice(0, 10) : '');
 /** In progress: the nearest delivery first, jobs with no day last. */
-const byDeadline = (a: Job, b: Job) => (day(a.postDate) || '9999').localeCompare(day(b.postDate) || '9999') || a.name.localeCompare(b.name, 'th');
+const byDeadline = (a: Job, b: Job) => (deliveryDayOf(a) || '9999').localeCompare(deliveryDayOf(b) || '9999') || a.name.localeCompare(b.name, 'th');
 /** Delivered: the latest first. */
 const byDelivery = (a: Job, b: Job) => (day(b.postDate) || day(b.payDate)).localeCompare(day(a.postDate) || day(a.payDate)) || a.name.localeCompare(b.name, 'th');
 
@@ -58,7 +59,7 @@ export function tableOrder(jobs: readonly Job[], stages: readonly WorkStage[], s
   if (!sort) return rows;
   const place = (job: Job) => { const own = ownStageOf(job, stages); return own ? stages.findIndex(stage => stage.id === own.id) : null; };
   const own = columns.find(column => column.id === sort.by);
-  const value = (job: Job): string | number | null => (own ? fieldOrder(job, own) : sort.by === 'name' ? job.name : sort.by === 'client' ? job.client || null : sort.by === 'post' ? day(job.postDate) || null
+  const value = (job: Job): string | number | null => (own ? fieldOrder(job, own) : sort.by === 'name' ? job.name : sort.by === 'client' ? job.client || null : sort.by === 'post' ? deliveryDayOf(job) || null
     : sort.by === 'value' ? job.value || 0 : sort.by === 'payment' ? ['unpaid', 'partial', 'paid'].indexOf(paymentOf(job)) : place(job));
   return rows.map((job, at) => ({ job, at, value: value(job) })).sort((a, b) => {
     if (a.value === null || b.value === null) return a.value === b.value ? a.at - b.at : a.value === null ? 1 : -1;
@@ -86,10 +87,10 @@ export function nextPayDay(job: Job): string {
   return day(job.payDate) || day(job.dueDate) || (job.installments ?? []).map(part => day(part.paidAt)).filter(Boolean).sort().at(-1) || '';
 }
 
-/** Days from today to the delivery day; null with no day, or once delivered. */
+/** Days from today to the day the work has to go out by; null with none (shared/deliveryDay.ts), so only a day given for work never sent is late. */
 export function daysToDeliver(job: Job, todayKey: string): number | null {
-  const key = day(job.postDate);
-  if (!key || job.isPosted !== false) return null;
+  const key = dueDay(job);
+  if (!key) return null;
   return Math.round((Date.parse(`${key}T00:00:00Z`) - Date.parse(`${todayKey}T00:00:00Z`)) / 86_400_000);
 }
 
