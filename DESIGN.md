@@ -727,7 +727,7 @@ Earlier rounds, for the parts that remain:
     clear upper half). Pins lie on the clear part.
   - Computers and iPads: แต่งบอร์ด at the picture's top left, pins at its foot on the right. The four views stand under the figures at the
     right, never on the picture (owner, 2026-12-23: "เอาแท็บลงมาข้างล่างเพราะว่าถ้ามองไปดูด้านบนแล้วมองไม่เห็น", then "เอาไว้ด้านขวาสิ มันหนักซ้ายแล้ว"),
-    and clear of แต่งบอร์ด's panel while it is open:
+    on computers in the figures' own row (below it when pins hang there), and clear of แต่งบอร์ด's panel while it is open:
     the same glass with a smaller shadow, the open one lit and in the sidebar's orange. The page's own title is there for screen readers only.
 - The top is small (owner, 2026-12-22, of the first size: "มันใหญ่ไปแล้วมันก็ดูไม่ค่อยแกม"): phone bar pieces 32px to look at and 44 to press, the
   board's name 24px on phones and 30px on computers, the sidebar's logo 27px, so the first job is higher on the screen.

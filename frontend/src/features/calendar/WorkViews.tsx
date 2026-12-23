@@ -19,7 +19,7 @@ export function WorkViewSwitch({ view, onSwitch, phone = false }: { view: WorkVi
         const Icon = ICONS[item];
         return (
           <button key={item} type="button" role="tab" aria-selected={view === item} onClick={() => onSwitch(item)} className={phone ? undefined : 'ios-seg-item h-9 gap-1.5 px-3.5 text-[13px]'}>
-            {!phone && <Icon className="h-4 w-4" aria-hidden="true" />}{words[item]}
+            {!phone && <Icon className="h-4 w-4" aria-hidden="true" />}{phone ? words[item] : <span className="wb-viewword" data-words={words[item]}>{words[item]}</span>}
           </button>
         );
       })}

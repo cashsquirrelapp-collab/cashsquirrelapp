@@ -228,10 +228,15 @@ for (const [width, height, dark, id] of [[390, 844, false, 'seadesk'], [390, 844
     // Owner, 2026-12-23: "เอาแท็บลงมาข้างล่างเพราะว่าถ้ามองไปดูด้านบนแล้วมองไม่เห็น": the views stand under the figures, off the picture, and stay there;
     // on computers at the right ("เอาไว้ด้านขวาสิ มันหนักซ้ายแล้ว").
     const views = page.getByRole('tablist', { name: 'มุมมองงาน' }), stood = (await views.boundingBox())!, figures = (await cover(page).locator('.bc-label dl').boundingBox())!;
-    expect(stood.y).toBeGreaterThanOrEqual(figures.y + figures.height + 4);
-    expect(stood.y - figures.y - figures.height).toBeLessThanOrEqual(32);
+    if (width >= 1200) { // in the figures' own row, well clear of them
+      expect(Math.abs(stood.y + stood.height / 2 - figures.y - figures.height / 2)).toBeLessThanOrEqual(6);
+      expect(stood.x).toBeGreaterThanOrEqual(figures.x + figures.width + 24);
+    } else {
+      expect(stood.y).toBeGreaterThanOrEqual(figures.y + figures.height + 4);
+      expect(stood.y - figures.y - figures.height).toBeLessThanOrEqual(32);
+    }
     if (phone) expect(Math.abs(stood.x - figures.x)).toBeLessThanOrEqual(14);
-    else { const under = (await page.locator('.bd-beside').boundingBox())!; expect(Math.abs(stood.x + stood.width - under.x - under.width)).toBeLessThanOrEqual(1); }
+    else expect(Math.abs(stood.x + stood.width - await page.locator('.page-content.is-crowned').evaluate(at => at.getBoundingClientRect().right - parseFloat(getComputedStyle(at).paddingRight)))).toBeLessThanOrEqual(1);
     // The same picture stays at the top of every view of งาน, in the same place (owner, 2026-12-23), and leaves with them.
     for (const [view, name] of [['calendar', 'ปฏิทิน'], ['timeline', 'ไทม์ไลน์'], ['table', phone ? 'รายการ' : 'ตาราง']] as const) {
       await page.getByRole('tab', { name, exact: true }).click();
@@ -245,6 +250,21 @@ for (const [width, height, dark, id] of [[390, 844, false, 'seadesk'], [390, 844
       expect(await textOverlapIssues(page), view).toEqual([]);
       await noSideScroll(page);
       await shoot(view);
+    }
+    // With แต่งบอร์ด's panel open the views move clear of it, on a wide screen and on a narrower one.
+    if (width >= 1200) {
+      await page.getByRole('tab', { name: 'บอร์ด', exact: true }).click();
+      await page.getByRole('button', { name: 'แต่งบอร์ด', exact: true }).click();
+      for (const wide of [1440, 1280]) {
+        await page.setViewportSize({ width: wide, height });
+        await page.waitForTimeout(600);
+        const at = (await views.boundingBox())!, panel = (await page.locator('.bd').first().boundingBox())!, words = (await cover(page).locator('.bc-label dl').boundingBox())!;
+        expect(at.x + at.width, String(wide)).toBeLessThanOrEqual(panel.x - 6);
+        expect(at.x >= words.x + words.width + 12 || at.y >= words.y + words.height + 4, String(wide)).toBe(true);
+        expect(await textOverlapIssues(page), String(wide)).toEqual([]);
+        await noSideScroll(page);
+        await shoot(`panel-${wide}`);
+      }
     }
   });
 }
