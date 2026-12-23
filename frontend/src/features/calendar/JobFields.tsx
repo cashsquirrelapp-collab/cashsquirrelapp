@@ -42,19 +42,26 @@ export interface JobEditing {
 
 export type Apply = (patch: Partial<Job>, words: string, back?: boolean) => void;
 
-/** Keeps a change and says so in one line, with เลิกทำ for the last one. Without words, where it was made says so itself, with its own เลิกทำ. */
+const MONEY_FIELDS: readonly (keyof Job)[] = ['value', 'received', 'pending', 'paymentStatus', 'installments', 'extras', 'whtRate', 'whtAmount'];
+/** Worth a line of its own: money that changed, or a piece that is gone. Anything else is seen right where it was pressed. */
+const worthSaying = (job: Job, patch: Partial<Job>) => MONEY_FIELDS.some(key => key in patch) || Boolean(patch.parts && patch.parts.length < (job.parts?.length ?? 0));
+
+/**
+ * Keeps a change. Money and what was taken out are said in one line, with เลิกทำ for the last one; the rest is only read out (owner, 2026-12-23: "ไม่จำเป็นต้องบอก
+ * กูพิมก็คือพิม กูลบก็คือลบ", then of "ย้าย คลิป 4 ไป Draft1 แล้ว": "ตรงนี้เอาออก"). Without words, where it was made says so itself.
+ */
 export function useSavedLine(job: Job | null, editing: JobEditing | undefined): { apply: Apply; line: React.ReactNode } {
-  const [last, setLast] = React.useState<{ id: string; words: string; before: Partial<Job> } | null>(null);
+  const [last, setLast] = React.useState<{ id: string; words: string; before: Partial<Job>; shown: boolean } | null>(null);
   const apply: Apply = (patch, words, back) => {
     if (!job || !editing) return;
     // An older line goes then: its เลิกทำ holds the fields as they were before this change too.
-    setLast(words ? { id: job.id, words, before: fieldsBefore(job, patch) } : null);
+    setLast(words ? { id: job.id, words, before: fieldsBefore(job, patch), shown: worthSaying(job, patch) } : null);
     editing.save(job.id, patch, back);
   };
   const said = last && last.id === job?.id ? last : null;
   return {
     apply,
-    line: (
+    line: said && !said.shown ? <p className="sr-only" role="status">{said.words}</p> : (
       <p className="wb-saved" role="status">
         {said && <><Check aria-hidden="true" /><span>{said.words}</span><button type="button" onClick={() => { editing?.save(said.id, said.before, true); setLast(null); }}>{tr("เลิกทำ")}</button></>}
       </p>

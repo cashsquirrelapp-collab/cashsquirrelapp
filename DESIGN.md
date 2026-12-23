@@ -726,7 +726,8 @@ Earlier rounds, for the parts that remain:
     glass. The four views stay under the figures. Each photograph has a cut of its own (`-tall.webp`, the main thing in the
     clear upper half). Pins lie on the clear part.
   - Computers and iPads: แต่งบอร์ด at the picture's top left, pins at its foot on the right. The four views stand under the figures at the
-    left, right over what they change, as on a phone, never on the picture (owner, 2026-12-23: "เอาแท็บลงมาข้างล่างเพราะว่าถ้ามองไปดูด้านบนแล้วมองไม่เห็น"):
+    right, never on the picture (owner, 2026-12-23: "เอาแท็บลงมาข้างล่างเพราะว่าถ้ามองไปดูด้านบนแล้วมองไม่เห็น", then "เอาไว้ด้านขวาสิ มันหนักซ้ายแล้ว"),
+    and clear of แต่งบอร์ด's panel while it is open:
     the same glass with a smaller shadow, the open one lit and in the sidebar's orange. The page's own title is there for screen readers only.
 - The top is small (owner, 2026-12-22, of the first size: "มันใหญ่ไปแล้วมันก็ดูไม่ค่อยแกม"): phone bar pieces 32px to look at and 44 to press, the
   board's name 24px on phones and 30px on computers, the sidebar's logo 27px, so the first job is higher on the screen.
@@ -794,8 +795,10 @@ Earlier rounds, for the parts that remain:
   brief moves beside the facts; it always opens in the centre again. Appointments open the same way. Phones keep the sheet.
 - Every fact on that page is changed where it is read (`JobFields`, owner: "กดแก้ได้ตรงในหน้านั้นเลย ทุกตรง"): plain words that show a
   soft wash under the pointer and an orange ring while typing, never a row of boxes. Enter or leaving keeps it at once,
-  Escape does not. What is typed, the brief too, is kept without a word (owner, 2026-12-23: "กูพิมพ์ก็คือพิมพ์ กูลบก็คือลบ"); what is chosen with a
-  press (a day, a kind, a payment) is said in one green line at the top, with เลิกทำ, and no toast covers the page. A wrong value is
+  Escape does not. What is typed, the brief too, is kept without a word (owner, 2026-12-23: "กูพิมพ์ก็คือพิมพ์ กูลบก็คือลบ"); so is what is
+  chosen with a press and seen where it was pressed: a status, a tick, a day, a kind, a picture (owner, 2026-12-23, of "ย้าย คลิป 4 ไป Draft1 แล้ว":
+  "ตรงนี้เอาออก"); screen readers still hear it. Only money that changed and a piece taken out are said in one green line at the top, with
+  เลิกทำ, and no toast covers the page. A wrong value is
   said under its field and is not saved. The sums are the form's own (`jobFieldEdits.ts`, tested). Receiving money keeps its
   dialog, and instalments stay in the form. A new field of a job is added here too.
 - Every column's name is typed over with a press on it, ยังไม่มีสถานะ and ส่งงานแล้ว too (`settings.stageNames`); what the two

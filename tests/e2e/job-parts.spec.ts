@@ -71,7 +71,10 @@ test('computer: the lot is one card; inside, a piece is ticked, moved in the ord
  await expect(box.getByTestId('job-parts')).toContainText('ส่งแล้ว 13/30');
  await expect.poll(()=>parts(saved)?.[12]).toMatchObject({sent:true,sentDate:'2026-12-12'});
  await expect(row(page,'คลิป 13')).toBeVisible(); // it stays in sight where it was ticked
- await box.getByRole('button',{name:'เลิกทำ'}).click();
+ // what can be seen where it was pressed is not said over the page as well (owner, 2026-12-23: "ตรงนี้เอาออก"); pressed again, it is not sent
+ await expect(box.locator('.wb-saved:not(:empty)')).toHaveCount(0);
+ await expect(box.getByRole('button',{name:'เลิกทำ'})).toHaveCount(0);
+ await row(page,'คลิป 13').getByRole('checkbox').click();
  await expect.poll(()=>parts(saved)?.[12].sent??false).toBe(false);
  // another place in the order
  await row(page,'คลิป 15').dragTo(row(page,'คลิป 13'));

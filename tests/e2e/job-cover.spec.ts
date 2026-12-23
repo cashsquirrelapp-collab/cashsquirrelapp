@@ -61,10 +61,9 @@ for(const [device,w,h,dark] of [['computer',1440,900,false],['computer dark',144
   await page.getByRole('dialog').getByRole('button',{name:'เปลี่ยนภาพ'}).click();
   await page.getByRole('button',{name:'โทนเข้ม'}).click();
   await page.getByRole('button',{name:'ภาพ กรุงเทพยามเย็น'}).click();
-  await expect(page.getByRole('dialog').getByText('เปลี่ยนภาพของงานแล้ว')).toBeVisible();
   await expect.poll(()=>kept(saved,'ถ่ายวิดีโอคาเฟ่ริมทะเล')).not.toBe('"sandbar"');
-  await page.getByRole('dialog').getByRole('button',{name:'เลิกทำ'}).click();
-  await expect.poll(()=>kept(saved,'ถ่ายวิดีโอคาเฟ่ริมทะเล')).toBe('"sandbar"');
+  // The new picture says it is chosen: nothing is said over it.
+  await expect(page.getByRole('dialog').getByRole('button',{name:'เลิกทำ'})).toHaveCount(0);
  });
 
 test('computer: a job no picture was chosen for keeps the one its name gives, in every view, and saving it writes no cover',async({page})=>{

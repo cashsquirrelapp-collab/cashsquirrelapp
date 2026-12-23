@@ -414,7 +414,7 @@ test('computer: a job is a window in the centre that fills the screen at a press
  await expect.poll(centred).toBe(true);
 });
 
-test('computer: name, client, value, tax, days and the LINE reminder change in place; what is typed is kept in silence, a day says so with เลิกทำ',async({page})=>{
+test('computer: name, client, value, tax, days and the LINE reminder change in place; what is typed or chosen is kept in silence',async({page})=>{
  const saved=await open(page,1440,900);await calm(page);
  await column(page,'st-d1').getByTestId('board-card').click();
  const side=page.getByTestId('calendar-job-peek'),line=side.locator('.wb-saved');
@@ -448,9 +448,9 @@ test('computer: name, client, value, tax, days and the LINE reminder change in p
  await expect.poll(()=>lastJob(saved,'j1')).toMatchObject({type:'งานอีเวนต์'});
  // a new delivery day takes the due day along, as the credit term says
  await side.getByLabel('วันที่จะส่งงาน').fill('2026-12-22');
- await expect(line).toContainText('บันทึกวันส่งงานแล้ว');
  await expect.poll(()=>lastJob(saved,'j1')).toMatchObject({postDate:'2026-12-22',payDate:'2026-12-29',creditTerm:7});
- await line.getByRole('button',{name:'เลิกทำ'}).click();
+ await expect(side.getByRole('button',{name:'เลิกทำ'})).toHaveCount(0); // the new day is there to see: nothing is said over it
+ await side.getByLabel('วันที่จะส่งงาน').fill('2026-12-16');
  await expect.poll(()=>lastJob(saved,'j1')).toMatchObject({postDate:'2026-12-16',payDate:'2026-12-23'});
  await side.getByLabel('วันที่จะส่งงาน').fill('2026-12-22');
  await expect.poll(()=>lastJob(saved,'j1')).toMatchObject({postDate:'2026-12-22'});
