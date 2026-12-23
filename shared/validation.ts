@@ -6,7 +6,7 @@ import { BOARD_COVERS_SAVED, JOB_COVERS_SAVED, BOARD_FILE_ID, BOARD_LINE_MAX, BO
 import { businessProfileSchema } from './businessProfile.js';
 import { EXTRAS_MAX, EXTRA_COUNT_MAX, EXTRA_ID, EXTRA_NAME_MAX, PIECE_TIMES_MAX } from './jobExtras.js';
 import { PARTS_MAX, PART_FILES_MAX, PART_NAME_MAX, PART_NOTE_MAX } from './jobParts.js';
-import { COLUMNS_MAX, COLUMN_ID, COLUMN_KINDS, COLUMN_LABEL_MAX, FIELDS_MAX, FIELD_TEXT_MAX, FORMULA_NUMBER_MAX, FORMULA_OPS, FORMULA_STEPS_MAX, JOB_FIGURES } from './jobColumns.js';
+import { PART_COLUMNS_MAX, PART_COLUMN_KINDS, PART_FIELDS_MAX, COLUMNS_MAX, COLUMN_ID, COLUMN_KINDS, COLUMN_LABEL_MAX, FIELDS_MAX, FIELD_TEXT_MAX, FORMULA_NUMBER_MAX, FORMULA_OPS, FORMULA_STEPS_MAX, JOB_FIGURES } from './jobColumns.js';
 export const entityTables = ['cashflow_jobs','cashflow_expenses','cashflow_goals','cashflow_invoices','cashflow_documents'] as const;
 const id=z.string().min(1).max(128).refine(value=>!['__proto__','prototype','constructor'].includes(value));
 const money=z.number().finite().min(0).max(1_000_000_000_000);
@@ -25,7 +25,7 @@ const slipRef=z.string().regex(/^[A-Z0-9]{6,40}$/);
 const installment=z.object({id:text,label:z.string().min(1).max(100),amount:money,dueDate:z.string().nullable(),paidAt:z.string().nullable(),status:z.enum(['pending','paid'])});
 // งานย่อย (shared/jobParts.ts): the limits together keep a full job well inside one request.
 const partDay=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional();
-const part=z.object({id:z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/),name:z.string().min(1).max(PART_NAME_MAX),stage:z.string().max(40).regex(/^[a-z0-9][a-z0-9-]*$/).nullable().optional(),date:partDay,sent:z.boolean().optional(),sentDate:partDay,note:z.string().max(PART_NOTE_MAX).optional(),files:z.array(z.string().min(1).max(60)).max(PART_FILES_MAX).optional()}).strict();
+const part=z.object({id:z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/),name:z.string().min(1).max(PART_NAME_MAX),stage:z.string().max(40).regex(/^[a-z0-9][a-z0-9-]*$/).nullable().optional(),date:partDay,sent:z.boolean().optional(),sentDate:partDay,stageSent:z.boolean().optional(),fields:z.record(z.string().regex(COLUMN_ID),z.union([z.string().max(FIELD_TEXT_MAX),z.number().finite(),z.boolean()])).refine(held=>Object.keys(held).length<=PART_FIELDS_MAX,'too many columns').optional(),note:z.string().max(PART_NOTE_MAX).optional(),files:z.array(z.string().min(1).max(60)).max(PART_FILES_MAX).optional()}).strict();
 // คิดเงินเพิ่ม (shared/jobExtras.ts).
 const times=z.number().int().min(0).max(EXTRA_COUNT_MAX);
 const extra=z.object({id:z.string().regex(EXTRA_ID),name:z.string().trim().min(1).max(EXTRA_NAME_MAX),price:money,count:times,free:times,stage:z.string().max(40).regex(/^[a-z0-9][a-z0-9-]*$/).optional(),from:z.array(z.string().max(40)).max(PARTS_MAX+1).optional(),each:z.record(z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/),z.number().int().min(0).max(PIECE_TIMES_MAX)).refine(value=>Object.keys(value).length<=PARTS_MAX).optional()}).strict();
@@ -40,6 +40,7 @@ const settings=z.object({monthlyExpense:money,monthlyRevenueGoal:money,savingsPe
  // สถานะงาน (shared/workStages.ts, 2026-12-18): the account's own list.
  workStages:z.array(z.object({id:z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/),label:z.string().trim().min(1).max(30),tone:z.number().int().min(0).max(47).optional(),charge:money.optional()}).strict()).max(30).optional(),
  jobColumns:z.array(z.object({id:z.string().regex(COLUMN_ID),label:z.string().trim().min(1).max(COLUMN_LABEL_MAX),kind:z.enum(COLUMN_KINDS as [string,...string[]]),options:z.array(z.object({id:z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/),label:z.string().trim().min(1).max(30),tone:z.number().int().min(0).max(47).optional()}).strict()).max(30).optional(),formula:z.array(z.object({op:z.enum(FORMULA_OPS as [string,...string[]]),of:z.union([z.enum(JOB_FIGURES),z.string().regex(COLUMN_ID),z.number().min(-FORMULA_NUMBER_MAX).max(FORMULA_NUMBER_MAX)])}).strict()).min(1).max(FORMULA_STEPS_MAX).optional(),as:z.literal('number').optional()}).strict()).max(COLUMNS_MAX).refine(list=>new Set(list.map(item=>item.id)).size===list.length,'the same column twice').optional(),
+ partColumns:z.array(z.object({id:z.string().regex(COLUMN_ID),label:z.string().trim().min(1).max(COLUMN_LABEL_MAX),kind:z.enum(PART_COLUMN_KINDS as [string,...string[]]),options:z.array(z.object({id:z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/),label:z.string().trim().min(1).max(30),tone:z.number().int().min(0).max(47).optional()}).strict()).max(30).optional()}).strict()).max(PART_COLUMNS_MAX).refine(list=>new Set(list.map(item=>item.id)).size===list.length,'the same column twice').optional(),
  stageNames:z.object({none:z.string().trim().min(1).max(30).optional(),sent:z.string().trim().min(1).max(30).optional(),paid:z.string().trim().min(1).max(30).optional()}).strict().optional(),
  stageOrder:z.array(z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/)).max(33).optional(),
  // How the board is dressed (shared/boardLook.ts, 2026-12-22).

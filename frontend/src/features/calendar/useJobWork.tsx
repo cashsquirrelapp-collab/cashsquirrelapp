@@ -2,7 +2,8 @@ import React from 'react';
 import type { AppSettings, Job } from '../../../../shared/types';
 import { SENT_STAGE, groupNamesOf, renameGroup, stageIdOf, withStage, workStagesOf, type WorkStage } from '../../../../shared/workStages';
 import { workTemplatesOf } from '../../../../shared/workBoard';
-import { jobColumnsOf, type JobColumn } from '../../../../shared/jobColumns';
+import { jobColumnsOf, partColumnsOf, type JobColumn } from '../../../../shared/jobColumns';
+import { partAsJob, partsOf } from '../../../../shared/jobParts';
 import { appointmentsOf, remindersInMonth } from '../../../../shared/appointments';
 import { timedReminderCount } from '../../../../shared/jobReminders';
 import { termsUsed } from '../../../../shared/jobExtras';
@@ -30,12 +31,14 @@ export interface JobWorkSource {
   onDropTemplate?: (id: string) => void;
   /** The person's own columns (settings.jobColumns). */
   onChangeColumns?: (columns: JobColumn[], notice?: ColumnNotice) => void;
+  /** Those of งานย่อย (settings.partColumns), shared by the pieces of every job. */
+  onChangePartColumns?: (columns: JobColumn[], notice?: ColumnNotice) => void;
   jobTypes?: readonly string[];
   onAddJobType?: (label: string) => void;
   reminderAccess?: ReminderAccess;
 }
 
-export function useJobWork({ jobs, settings, phone, onOpenJob, onMoveJob, onChangeStages, onChangeStageNames, onDropTemplate, onChangeColumns, jobTypes = [], onAddJobType, reminderAccess }: JobWorkSource & {
+export function useJobWork({ jobs, settings, phone, onOpenJob, onMoveJob, onChangeStages, onChangeStageNames, onDropTemplate, onChangeColumns, onChangePartColumns, jobTypes = [], onAddJobType, reminderAccess }: JobWorkSource & {
   jobs: readonly Job[]; phone: boolean; onOpenJob: (jobId: string, partId?: string) => void;
 }) {
   const stages = React.useMemo(() => workStagesOf(settings), [settings]);
@@ -78,7 +81,10 @@ export function useJobWork({ jobs, settings, phone, onOpenJob, onMoveJob, onChan
   };
   // งานย่อย of a job sold as a lot (owner, 2026-12-19), worked on with the same statuses.
   const templates = React.useMemo(() => workTemplatesOf(settings), [settings]);
+  const partColumns = React.useMemo(() => partColumnsOf(settings), [settings]);
+  const pieces = React.useMemo(() => (partColumns.length ? jobs.flatMap(job => partsOf(job).map(partAsJob)) : []), [jobs, partColumns]);
   const partsTools: PartsTools | undefined = onMoveJob && {
+    columns: { columns: partColumns, jobs: pieces, onChange: onChangePartColumns, pieces: true },
     stages, names, order: settings.stageOrder, templates, onDropTemplate, stageEditing, onDeliver: job => move(job.id, SENT_STAGE),
     latest: jobId => jobsNow.current.find(job => job.id === jobId), termsUsed: job => termsUsed(jobs, job),
   };

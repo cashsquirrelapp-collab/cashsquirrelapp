@@ -172,7 +172,7 @@ const ConnectSheetsPage = lazy(() => import('../features/labs/ConnectSheetsPage'
 const PHONE_HEIGHT: React.CSSProperties = { height: 'var(--ksm-vh, 100dvh)' };
 import { reorderGroups, tidyStages, workStagesOf, type WorkStage } from '../../../shared/workStages';
 import { boardLookOf, editLook, type BoardLook } from '../../../shared/boardLook';
-import { tidyColumns, type JobColumn } from '../../../shared/jobColumns';
+import { tidyColumns, tidyPartColumns, type JobColumn } from '../../../shared/jobColumns';
 import type { ColumnNotice } from '../features/calendar/JobColumns';
 import type { WorkView } from '../features/calendar/WorkViews';
 import { appointmentsOf, tidyAppointments, type Appointment } from '../../../shared/appointments';
@@ -3335,10 +3335,12 @@ export default function App() {
   };
 
   // The person's own columns on their jobs (owner, 2026-12-19), kept in settings.jobColumns.
-  const updateJobColumns = (columns: JobColumn[], notice?: ColumnNotice) => {
-    setSettings(prev => ({ ...prev, jobColumns: tidyColumns(columns) }));
+  const saveColumns = (change: Partial<AppSettings>, notice?: ColumnNotice) => {
+    setSettings(prev => ({ ...prev, ...change }));
     if (notice) fireMascot({ mood: 'happy', title: notice.title, message: notice.message, action: notice.action, duration: notice.action ? 6000 : undefined });
   };
+  const updateJobColumns = (columns: JobColumn[], notice?: ColumnNotice) => saveColumns({ jobColumns: tidyColumns(columns) }, notice);
+  const updatePartColumns = (columns: JobColumn[], notice?: ColumnNotice) => saveColumns({ partColumns: tidyPartColumns(columns) }, notice);
   const handleUpdateSettings = (newSettings: AppSettings) => {
     // Older snapshots may carry accumulatedRemainder, but that value mirrors money already
     // included in the live net-profit calculation. Retire it on the next ordinary settings write
@@ -4255,7 +4257,7 @@ export default function App() {
                       onDeleteJob={handleDeleteJob}
                       settings={settings}
                       onChangeStages={updateWorkStages}
-                      onChangeColumns={updateJobColumns}
+                      onChangeColumns={updateJobColumns} onChangePartColumns={updatePartColumns}
                       onDropTemplate={id => setSettings(prev => ({ ...prev, workTemplates: (prev.workTemplates ?? []).filter(set => set.id !== id) }))}
                       isAddJobOpen={isAddJobOpen}
                       addJobDate={addJobDate}
@@ -4465,7 +4467,7 @@ export default function App() {
                   onView={setShownWorkView}
                   onCrown={setBoardCrowned}
                   onDressBoard={dressBoard}
-                  onChangeColumns={updateJobColumns}
+                  onChangeColumns={updateJobColumns} onChangePartColumns={updatePartColumns}
                   onDropTemplate={id => setSettings(prev => ({ ...prev, workTemplates: (prev.workTemplates ?? []).filter(set => set.id !== id) }))}
                   jobTypes={jobTypes}
                   onAddJobType={label => setJobTypes(prev => (prev.includes(label) ? prev : [...prev, label]))}

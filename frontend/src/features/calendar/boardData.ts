@@ -1,3 +1,4 @@
+import { pieceStageIdOf } from '../../../../shared/jobParts';
 import { fieldOrder, type JobColumn } from '../../../../shared/jobColumns';
 import type { Job } from '../../../../shared/types';
 import { NO_STAGE, PAID_STAGE, SENT_STAGE, groupNamesOf, groupOrder, isGroup, ownStageOf, paidInFull, stageIdOf, type GroupNames, type WorkStage } from '../../../../shared/workStages';
@@ -29,7 +30,7 @@ const byDue = (a: Job, b: Job) => (day(a.payDate) || '9999').localeCompare(day(b
 export function buildBoard(jobs: readonly Job[], stages: readonly WorkStage[], names: GroupNames = groupNamesOf(null), order?: readonly string[] | null, pieces = false): BoardColumn[] {
   const sentShown = pieces ? Infinity : SENT_SHOWN;
   const groups = new Map<string, Job[]>([NO_STAGE, ...stages.map(stage => stage.id), SENT_STAGE, PAID_STAGE].map(id => [id, []]));
-  for (const job of jobs) groups.get(stageIdOf(job, stages))!.push(job);
+  for (const job of jobs) groups.get(pieces ? pieceStageIdOf(job, stages) : stageIdOf(job, stages))!.push(job);
   // Work still to deliver first; of the delivered, the latest few.
   const column = (stage: WorkStage): BoardColumn => {
     const all = groups.get(stage.id)!, sent = all.filter(job => job.isPosted !== false).sort(stage.id === PAID_STAGE ? byPaid : byDelivery);

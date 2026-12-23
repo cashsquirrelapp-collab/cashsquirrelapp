@@ -83,7 +83,7 @@ test('the planner the model reads: pieces and briefs of the job talked about, th
     ...Array.from({ length: 40 }, (_, index) => job({ id: `job-${index}`, name: `งานอื่นลำดับที่ ${index}`, client: `ลูกค้า ${index}` }))]);
   const book = new LinkBook(), text = plannerBlock(user, said('คลิป 2 ถึงไหนแล้ว', [], user)!, '2026-12-19', book);
   assert.match(text, /statuses in order: กำลังตัด > รอลูกค้าตรวจ/);
-  assert.match(text, /#1 คลิป 1: delivered 2026-12-18/);
+  assert.match(text, /#1 คลิป 1: sent 2026-12-18/);
   assert.match(text, /#2 คลิป 2: กำลังตัด, due 2026-12-21 \(in 2d\), has brief/);
   assert.match(text, /#3 คลิป 3: due 2026-12-17 \(2d late\)/);
   assert.match(text, /#4-12 คลิป 4 to คลิป 12: nothing yet/);

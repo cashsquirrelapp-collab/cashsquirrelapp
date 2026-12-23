@@ -761,6 +761,14 @@ Earlier rounds, for the parts that remain:
   delivered folded into one line under them. A piece with a picture among its files shows it, the newest, by its name and across its card. New ones are typed as a row (name, how many, first day). A press on a name opens the
   piece's own page in the same window: the way back, the one before and after and ··· on the window's top line, its three facts, then
   an open page for the brief and the files, with no row of buttons under it. Delivering every piece offers to deliver the job, never does it.
+- ส่งแล้ว on a piece is a note, not a status (owner, 2026-12-23: "กูสามารถติ๊กได้ด้วยว่ากูส่งแล้วแต่ว่าสถานะอาจจะยังไม่เปลี่ยน"): the tick writes the day it was
+  sent, which can be changed beside it, and leaves the status and กำหนดส่ง as they are; a status never takes the tick off. Once ticked, its กำหนดส่ง is
+  no longer late and its name goes quiet, but it stays in the list under its status. Only the status ส่งงานแล้ว, or a tick on a piece without
+  a status, puts it in the folded line. ส่งแล้ว 12/30 counts the ticks.
+- Columns of the person's own on งานย่อย (owner, same day: "คอลัมน์แบบอิสระ ... อันนี้เป็นของคนงานคนไหน ... เป็นช่องเอาไว้เขียนหรือเอาไว้ติ๊กก็ได้"): the + at the end of the
+  column names adds one, of the same kinds as the jobs' but no formula, at most 8, shared by the pieces of every job and apart from the jobs' own.
+  The sheet then goes by sideways inside its frame with the names staying in sight and a line beside them; on phones what is filled is said
+  small under the name and changed on the piece's page. An amount in one is a note and never joins the job's money.
 - ตาราง is the same jobs as a sheet: an icon and a name on each column (a press sorts up, down, then back), cell lines,
   the name staying in sight, groups to press (ยังไม่ส่ง, each status in use, ส่งแล้ว, ทั้งหมด), a search, and เพิ่มงาน as the last row.
   Every cell changes where it is (owner, 2026-12-19: "ต้องทำให้มันแก้ได้"): status, delivery day, client, value and การรับเงิน (which asks

@@ -1,7 +1,7 @@
 import React from 'react';
 import { AlignLeft, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Calculator, CalendarDays, Check, ChevronDown, ChevronLeft, CircleDollarSign, CircleDot, Hash, MoreHorizontal, Plus, Search, SquareCheck, Trash2, X } from 'lucide-react';
 import type { Job } from '../../../../shared/types';
-import { COLUMNS_MAX, COLUMN_KINDS, COLUMN_LABEL_MAX, FIELD_TEXT_MAX, columnSum, columnUse, editColumn, fieldOf, formulasOf, isMoney, nameTaken, shiftColumn, withColumn, withField, withFormula, type ColumnKind, type FieldValue, type JobColumn } from '../../../../shared/jobColumns';
+import { COLUMNS_MAX, COLUMN_KINDS, PART_COLUMNS_MAX, PART_COLUMN_KINDS, COLUMN_LABEL_MAX, FIELD_TEXT_MAX, columnSum, columnUse, editColumn, fieldOf, formulasOf, isMoney, nameTaken, shiftColumn, withColumn, withField, withFormula, type ColumnKind, type FieldValue, type JobColumn } from '../../../../shared/jobColumns';
 import { STAGES_MAX, STAGE_LABEL_MAX, editStage, nextTone, withStage, type WorkStage } from '../../../../shared/workStages';
 import { formatCurrency, safeFormatThaiDate } from '../../utils';
 import NumberInput from '../../components/ui/NumberInput';
@@ -22,7 +22,10 @@ export interface ColumnTools {
   columns: readonly JobColumn[];
   jobs: readonly Job[];
   onChange?: (columns: JobColumn[], notice?: ColumnNotice) => void;
+  /** The columns of งานย่อย (settings.partColumns), `jobs` being the pieces of every job in the shape of one. */
+  pieces?: boolean;
 }
+const roomFor = (tools: ColumnTools) => (tools.pieces ? PART_COLUMNS_MAX : COLUMNS_MAX);
 
 const KIND_WORDS: Record<ColumnKind, string> = { text: T("ข้อความ"), money: T("จำนวนเงิน"), number: T("ตัวเลข"), date: T("วันที่"), choice: T("ตัวเลือก"), check: T("ช่องติ๊ก"), formula: T("สูตรคำนวณ") };
 const KIND_ICONS: Record<ColumnKind, React.ComponentType<{ className?: string }>> = { text: AlignLeft, money: CircleDollarSign, number: Hash, date: CalendarDays, choice: CircleDot, check: SquareCheck, formula: Calculator };
@@ -93,7 +96,7 @@ function ChoiceField({ job, column, tools, label, keep, cell, phone = false }: K
   const add = () => { const made = withStage(options, words); if (!made) return; save(made.stages); pick(made.stage.id); };
   const used = (id: string) => tools.jobs.filter(item => item.fields?.[column.id] === id).length;
   const removal = (option: WorkStage): Removal | false => Boolean(tools.onChange) && {
-    label: tr("ลบตัวเลือก"), always: used(option.id) > 0, ask: tr("ลบ {0} หรือไม่ งาน {1} งานที่เลือกไว้จะว่างในคอลัมน์นี้", option.label, used(option.id)), run: () => save(options.filter(item => item.id !== option.id)),
+    label: tr("ลบตัวเลือก"), always: used(option.id) > 0, ask: tools.pieces ? tr("ลบ {0} หรือไม่ งานย่อย {1} ชิ้นที่เลือกไว้จะว่างในคอลัมน์นี้", option.label, used(option.id)) : tr("ลบ {0} หรือไม่ งาน {1} งานที่เลือกไว้จะว่างในคอลัมน์นี้", option.label, used(option.id)), run: () => save(options.filter(item => item.id !== option.id)),
   };
   const open = options.find(option => option.id === changing);
   return (
@@ -107,7 +110,7 @@ function ChoiceField({ job, column, tools, label, keep, cell, phone = false }: K
             <label className="wb-menu-find"><Search aria-hidden="true" />
               <input autoFocus={!phone || !options.length} value={typed} maxLength={STAGE_LABEL_MAX} autoComplete="off" enterKeyHint="done" aria-label={tr("ค้นหาหรือพิมพ์ตัวเลือกใหม่")} placeholder={tr("ค้นหาหรือพิมพ์ตัวเลือกใหม่")} onChange={event => setTyped(event.target.value)}
                 onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && words) { event.preventDefault(); if (same) pick(same.id); else if (fresh) add(); else if (found[0]) pick(found[0].id); } }} /></label>
-            {!options.length && !words && <p className="wb-menu-hint">{tr("พิมพ์ตัวเลือกของคุณเองได้ เพิ่มแล้วเลือกใช้ได้กับทุกงาน")}</p>}
+            {!options.length && !words && <p className="wb-menu-hint">{tools.pieces ? tr("พิมพ์ตัวเลือกของคุณเองได้ เพิ่มแล้วเลือกใช้ได้กับงานย่อยทุกชิ้น") : tr("พิมพ์ตัวเลือกของคุณเองได้ เพิ่มแล้วเลือกใช้ได้กับทุกงาน")}</p>}
             <ul>
               {found.map(option => (
                 <li key={option.id} {...take.rightClick(option.label, () => [removal(option)])}>
@@ -150,18 +153,19 @@ function ColumnForm({ tools, onDone }: { tools: ColumnTools; onDone: () => void 
   const taken = nameTaken(tools.columns, label), next = kind === 'formula' ? steps && withFormula(tools.columns, label, steps, as) : withColumn(tools.columns, label, kind);
   return (
     <form className={`wb-colform${kind === 'formula' ? ' is-formula' : ''}`} data-testid="new-column" onSubmit={event => { event.preventDefault(); event.stopPropagation(); if (!next) return; tools.onChange?.(next); onDone(); }}>
-      <input autoFocus value={label} maxLength={COLUMN_LABEL_MAX} autoComplete="off" enterKeyHint="done" aria-label={tr("ชื่อคอลัมน์")} placeholder={kind === 'formula' ? tr("ชื่อ เช่น คอมมิชชัน หรือกำไร") : tr("ชื่อ เช่น ค่าคอมมิชชัน หรือเลขที่ห้อง")} onChange={event => setLabel(event.target.value)} />
+      <input autoFocus value={label} maxLength={COLUMN_LABEL_MAX} autoComplete="off" enterKeyHint="done" aria-label={tr("ชื่อคอลัมน์")} placeholder={kind === 'formula' ? tr("ชื่อ เช่น คอมมิชชัน หรือกำไร") : tools.pieces ? tr("ชื่อ เช่น คนทำ หรือค่าจ้าง") : tr("ชื่อ เช่น ค่าคอมมิชชัน หรือเลขที่ห้อง")} onChange={event => setLabel(event.target.value)} />
       {label.trim() && taken && <p role="alert" className="wb-problem">{tr("มีคอลัมน์ชื่อนี้แล้ว")}</p>}
       {kind === 'formula' ? (
         // The other kinds step aside: the panel is short, and the formula is what is being made.
         <p className="wb-colform-kind"><Calculator aria-hidden="true" /><b>{tr("สูตรคำนวณ")}</b><button type="button" onClick={() => setKind('text')}>{tr("เปลี่ยนชนิด")}</button></p>
       ) : <div role="radiogroup" aria-label={tr("คอลัมน์นี้เก็บอะไร")}>
-        {COLUMN_KINDS.map(item => { const Icon = KIND_ICONS[item]; return <button key={item} type="button" role="radio" aria-checked={item === kind} className={item === 'formula' ? 'is-wide' : undefined} onClick={() => setKind(item)}><Icon aria-hidden="true" />{tr(KIND_WORDS[item])}{item === 'formula' && <small>{tr("คิดให้เองทุกงาน")}</small>}</button>; })}
+        {(tools.pieces ? PART_COLUMN_KINDS : COLUMN_KINDS).map(item => { const Icon = KIND_ICONS[item]; return <button key={item} type="button" role="radio" aria-checked={item === kind} className={item === 'formula' ? 'is-wide' : undefined} onClick={() => setKind(item)}><Icon aria-hidden="true" />{tr(KIND_WORDS[item])}{item === 'formula' && <small>{tr("คิดให้เองทุกงาน")}</small>}</button>; })}
       </div>}
       {kind === 'formula' && <FormulaBuilder draft={draft} onChange={setDraft} as={as} onAs={setAs} columns={tools.columns} jobs={tools.jobs} canMake={tools.columns.length < COLUMNS_MAX - 1} />}
       {kind === 'formula' && <p className="wb-menu-hint">{tr("คิดทีละขั้นจากบนลงล่าง ไม่รวมในมูลค่างานและรายได้")}</p>}
       {kind === 'money' && <p className="wb-menu-hint">{tr("จดไว้ดูเท่านั้น ไม่รวมในมูลค่างานและรายได้")}</p>}
-      {kind === 'choice' && <p className="wb-menu-hint">{tr("เพิ่มตัวเลือกของคุณเองได้ตอนกดช่องนี้ในแต่ละงาน")}</p>}
+      {kind === 'choice' && <p className="wb-menu-hint">{tools.pieces ? tr("เพิ่มตัวเลือกของคุณเองได้ตอนกดช่องนี้ในแต่ละงานย่อย") : tr("เพิ่มตัวเลือกของคุณเองได้ตอนกดช่องนี้ในแต่ละงาน")}</p>}
+      {tools.pieces && <p className="wb-menu-hint">{tr("งานย่อยของทุกงานใช้คอลัมน์ชุดนี้ร่วมกัน")}</p>}
       <button type="submit" className="wb-btn is-strong" disabled={!next}>{tr("เพิ่มคอลัมน์")}</button>
     </form>
   );
@@ -172,7 +176,7 @@ export function AddColumn({ tools, phone = false, icon = false }: { tools: Colum
   const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
   const close = () => setAnchor(null);
   if (!tools.onChange) return null;
-  const full = tools.columns.length >= COLUMNS_MAX, words = full ? tr("เพิ่มได้ไม่เกิน {0} คอลัมน์", COLUMNS_MAX) : tr("เพิ่มคอลัมน์");
+  const full = tools.columns.length >= roomFor(tools), words = full ? tr("เพิ่มได้ไม่เกิน {0} คอลัมน์", roomFor(tools)) : tr("เพิ่มคอลัมน์");
   return (
     <>
       <button type="button" className={`wb-addown${icon ? ' is-icon' : ''}`} disabled={full} aria-haspopup="dialog" aria-expanded={Boolean(anchor)} aria-label={tr("เพิ่มคอลัมน์")} title={words} onClick={event => { event.stopPropagation(); setAnchor(anchor ? null : event.currentTarget); }}><Plus aria-hidden="true" />{!icon && words}</button>
@@ -232,7 +236,7 @@ function ColumnEdit({ column, tools, phone, onDone }: { column: JobColumn; tools
 /** What goes with a column: what the jobs hold in it, and the formulas that count with it. Nothing to ask when neither. */
 function columnAsk(tools: ColumnTools, column: JobColumn): string | undefined {
   const used = columnUse(tools.jobs, column), formulas = formulasOf(tools.columns, column.id).map(item => item.label).join(', ');
-  return [formulas && tr("สูตร {0} ใช้คอลัมน์นี้อยู่ ลบแล้วต้องตั้งสูตรใหม่", formulas), used > 0 && tr("มีข้อมูลในคอลัมน์นี้ {0} งาน ลบคอลัมน์หรือไม่ งานยังอยู่ครบ", used)].filter(Boolean).join(' ') || undefined;
+  return [formulas && tr("สูตร {0} ใช้คอลัมน์นี้อยู่ ลบแล้วต้องตั้งสูตรใหม่", formulas), used > 0 && (tools.pieces ? tr("มีข้อมูลในคอลัมน์นี้ {0} งานย่อย ลบคอลัมน์หรือไม่ งานย่อยยังอยู่ครบ", used) : tr("มีข้อมูลในคอลัมน์นี้ {0} งาน ลบคอลัมน์หรือไม่ งานยังอยู่ครบ", used))].filter(Boolean).join(' ') || undefined;
 }
 function removeColumn(tools: ColumnTools, column: JobColumn) {
   const before = [...tools.columns];

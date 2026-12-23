@@ -130,6 +130,7 @@ interface CalendarTabProps {
   onView?: (view: WorkView) => void;
   /** The columns the person made (settings.jobColumns). */
   onChangeColumns?: (columns: JobColumn[], notice?: ColumnNotice) => void;
+  onChangePartColumns?: (columns: JobColumn[], notice?: ColumnNotice) => void;
   /** A saved set of งานย่อย taken off the account's list (settings.workTemplates). */
   onDropTemplate?: (id: string) => void;
   /** The account's own ประเภทงาน, and a new one typed on a job's page. */
@@ -178,7 +179,7 @@ function addDays(date: Date, amount: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + amount);
 }
 
-export default function CalendarTab({ fullFeatureAccess = false, receivablesAccess = fullFeatureAccess, jobs, expenses, settings, onSwitchTab, onViewJob, onEditJob, onDeleteJob, onAddJob, initialDateKey, onInitialDateHandled, linkedView, askedView, onAskBuddy, onAddJobOn, onMoveJob, onChangeAppointments, reminderAccess, onChangeStageNames, jobTypes = [], onAddJobType, openJobId, onOpenJobHandled, onCreateJob, onChangeStages, onOrderColumns, onDropTemplate, onChangeColumns, onCrown, onDressBoard, onView }: CalendarTabProps) {
+export default function CalendarTab({ fullFeatureAccess = false, receivablesAccess = fullFeatureAccess, jobs, expenses, settings, onSwitchTab, onViewJob, onEditJob, onDeleteJob, onAddJob, initialDateKey, onInitialDateHandled, linkedView, askedView, onAskBuddy, onAddJobOn, onMoveJob, onChangeAppointments, reminderAccess, onChangeStageNames, jobTypes = [], onAddJobType, openJobId, onOpenJobHandled, onCreateJob, onChangeStages, onOrderColumns, onDropTemplate, onChangeColumns, onChangePartColumns, onCrown, onDressBoard, onView }: CalendarTabProps) {
   const startKey = initialDateKey && /^\d{4}-\d{2}-\d{2}$/.test(initialDateKey) ? initialDateKey : null;
   // A specific day was requested (dashboard mini calendar), so that always opens the calendar.
   const [pageView, setPageView] = useState<PageView>(() => initialPageView(Boolean(startKey), linkedView));
@@ -239,7 +240,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
   const [peekPart, setPeekPart] = useState<string | null>(null);
   const openPeek = (jobId: string, partId?: string) => { setPeekPart(partId ?? null); if (mobile) setPeekId(jobId); else setPeekJobId(jobId); };
   // สถานะงาน, the facts, the งานย่อย, คิดเงินเพิ่ม and the person's own columns: the same tools as หน้างาน (useJobWork.tsx).
-  const work = useJobWork({ jobs, settings, phone: mobile, onOpenJob: openPeek, onMoveJob, onChangeStages, onChangeStageNames, onDropTemplate, onChangeColumns, jobTypes, onAddJobType, reminderAccess });
+  const work = useJobWork({ jobs, settings, phone: mobile, onOpenJob: openPeek, onMoveJob, onChangeStages, onChangeStageNames, onDropTemplate, onChangeColumns, onChangePartColumns, jobTypes, onAddJobType, reminderAccess });
   const { stages, names: groupNames, onRenameGroup, moveStage, onStageHere, onAddStage, onAddStageHere, stageEditing, saveCell, jobEditing, partsTools, saveNote } = work;
   const createJob = onCreateJob && ((draft: JobDraft) => { const job = jobFromDraft(draft, todayKey); return job && onCreateJob(job); });
   const askForBoard = onAskBuddy && onChangeStages && (() => onAskBuddy(tr("ช่วยจัดบอร์ดงานให้หน่อย เราทำงานเกี่ยวกับ ")));

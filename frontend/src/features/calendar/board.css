@@ -659,6 +659,7 @@ td > .job-extras.is-pro { display: flex; }
 .ksm-jobown { margin-top: 6px; font-size: 12.5px; line-height: 1.5; color: var(--ksm-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wb-tablebox .job-partsrow > td { height: auto; padding: 0; white-space: normal; background: color-mix(in srgb, var(--color-brand-faint) 55%, transparent); }
 .job-parts-under { cursor: default; }
+td > .job-parts-under { --wb-sheet: color-mix(in srgb, var(--color-brand-faint) 55%, var(--wb-card)); }
 td > .job-parts-under { padding: 6px 16px 14px; }
 .ksm-jobcard .job-parts-under { margin-top: 8px; }
 .job-outside { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; padding: 12px 4px 4px; font-size: 13px; line-height: 1.5; color: var(--wb-muted); }
@@ -955,13 +956,28 @@ textarea.wb-title:focus { background: transparent; box-shadow: inset 0 0 0 2px #
 :is(.wb-parts-tabs button, .wb-parts-more, .wb-parts-group, .wb-parts-start, .wb-partmenu button):focus-visible { outline: 2px solid #E65F2B; outline-offset: -2px; border-radius: 8px; }
 
 /* The rows. The dots to carry one by stand outside the sheet, seen when the row is pointed at. */
-.wb-part { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 168px 158px 72px; align-items: stretch; min-width: 0; min-height: 38px; border-bottom: 1px solid var(--wb-line); }
+.wb-part { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 160px 150px 122px var(--wb-part-own, ) 40px; align-items: stretch; min-width: 0; min-height: 38px; border-bottom: 1px solid var(--wb-line); }
 .wb-part > :nth-child(n + 3), .wb-part.is-head > :nth-child(n + 2) { border-left: 1px solid var(--wb-line); }
+/* With columns of the person's own the sheet goes by sideways, each piece's name staying in sight; the dots to carry a row by stand inside it. */
+.wb-partlist.is-wide { overflow-x: auto; overscroll-behavior-x: contain; container-type: inline-size; }
+.wb-partlist.is-wide :is(.wb-part-name, .wb-part.is-head > span:first-child) { position: sticky; left: 0; z-index: 1; padding-left: 20px; background: var(--wb-sheet, var(--wb-card)); }
+.wb-partlist.is-wide .wb-part:hover > .wb-part-name { background: color-mix(in srgb, var(--wb-text) 2.5%, var(--wb-sheet, var(--wb-card))); }
+.wb-partlist.is-wide :is(.wb-part-name, .wb-part.is-head > span:first-child) { border-right: 1px solid var(--wb-line); }
+.wb-partlist.is-wide :is(.wb-part:not(.is-head) > :nth-child(3), .wb-part.is-head > :nth-child(2)) { border-left: 0; }
+.wb-partlist.is-wide .wb-part-grip { left: 0; z-index: 2; }
+.wb-partlist.is-wide .wb-parts-more { position: sticky; left: 0; width: 100cqw; padding-left: 24px; }
+.wb-partlist.is-wide .wb-parts-group { position: sticky; left: 0; }
 .wb-part:not(.is-head):hover { background: color-mix(in srgb, var(--wb-text) 2.5%, transparent); }
 .wb-part.is-head { min-height: 34px; }
 .wb-part.is-head > span { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0 12px; font-size: 13px; line-height: 1.5; color: var(--wb-muted); white-space: nowrap; }
 .wb-part.is-head > span:first-child { gap: 11px; padding-left: 5px; }
-.wb-part.is-head > span:last-child { justify-content: center; padding: 0; }
+.wb-part.is-head > .wb-part-plus { justify-content: center; padding: 0; }
+.wb-part.is-head > .wb-part-ownhead { padding-right: 4px; }
+.wb-part-ownhead > b { flex: 1; min-width: 0; overflow: hidden; font-weight: inherit; text-overflow: ellipsis; }
+.wb-part-ownhead { position: relative; }
+.wb-part-ownhead .wb-own-more { opacity: 0; }
+@media (hover: hover) and (pointer: fine) { .wb-part-ownhead .wb-own-more { position: absolute; right: 4px; margin: 0; background: var(--wb-sheet, var(--wb-card)); } }
+.wb-part-ownhead:is(:hover, :focus-within) .wb-own-more, .wb-part-ownhead .wb-own-more[aria-expanded="true"] { opacity: 1; }
 .wb-part.is-head svg { flex: none; width: 15px; height: 15px; }
 .wb-part.is-dragging { opacity: 0.45; box-shadow: inset 0 0 0 2px #E65F2B; }
 .wb-part-grip { position: absolute; top: 0; bottom: 0; left: -21px; display: inline-flex; align-items: center; justify-content: center; width: 21px; color: var(--wb-muted); opacity: 0; cursor: grab; }
@@ -984,16 +1000,28 @@ textarea.wb-title:focus { background: transparent; box-shadow: inset 0 0 0 2px #
 .wb-part.is-sent :is(.wb-part-name > span:not(.sr-only), .wb-part-open b) { font-weight: 400; color: var(--wb-muted); }
 .wb-part > .wb-field.is-cell { max-width: none; min-height: 37px; }
 .wb-part .wb-datefield { min-height: 37px; height: 100%; }
-.wb-part-day { min-width: 0; }
+.wb-part-day, .wb-part-own { min-width: 0; }
+.wb-part-own { display: grid; align-items: center; }
+.wb-part-own > * { min-width: 0; }
+.wb-part-own .wb-line.is-cell { min-height: 37px; font-size: 13.5px; }
+.wb-part-own :is(.wb-line.is-cell, .wb-cellmoney > input)::placeholder { opacity: 0; }
+.wb-part:hover .wb-part-own :is(.wb-line.is-cell, .wb-cellmoney > input)::placeholder, .wb-part-own .wb-line.is-cell:focus::placeholder { opacity: 1; }
+.wb-part-own .wb-cellmoney { font-size: 13.5px; }
+.wb-part-own .wb-cellmoney > span { inset: 0; height: auto; }
+.wb-part-own > .wb-field.is-cell { max-width: none; min-height: 37px; }
+.wb-part-own > .wb-own-check.is-cell { min-height: 37px; }
+.wb-part:is(:hover, :focus-within) .wb-own-none { opacity: 1; }
+.wb-part-out { display: flex; align-items: stretch; min-width: 0; }
+.wb-part-out .wb-datefield { flex: 1; min-width: 0; padding-left: 0; }
 /* The column, or the fact, already has its calendar. */
-:is(.wb-part-day, .wb-part-facts, .wb-partpage .wb-dayline, .wb-part-sent) .wb-date > svg { display: none; }
-:is(.wb-part-day, .wb-part-still, .wb-part-facts).wb-date, :is(.wb-part-day, .wb-part-facts) .wb-date { font-size: 13px; }
-.wb-partpage :is(.wb-dayline, .wb-part-sent) .wb-date { font-size: inherit; }
-.wb-part-still { display: flex; align-items: center; min-width: 0; padding: 0 12px; }
+:is(.wb-part-day, .wb-part-facts, .wb-partpage .wb-dayline, .wb-part-sentline) .wb-date > svg { display: none; }
+:is(.wb-part-day, .wb-part-out, .wb-part-facts, .wb-part-own) .wb-date, .wb-part-own .wb-datefield { font-size: 13px; }
+.wb-partpage :is(.wb-dayline, .wb-part-sentline) .wb-date { font-size: inherit; }
 /* An empty cell is empty: what to press for shows when the row is pointed at. */
 .wb-part .wb-field-empty { opacity: 0; }
 .wb-part:is(:hover, :focus-within) .wb-field-empty { opacity: 1; }
-.wb-part-check { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.wb-part-check { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 41px; cursor: pointer; }
+.wb-part-check:only-child { width: 100%; justify-content: flex-start; padding-left: 12px; }
 :is(.wb-part-check, .wb-part-sent) > i { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 17px; height: 17px; border: 1.5px solid color-mix(in srgb, var(--wb-text) 34%, transparent); border-radius: 5px; }
 :is(.wb-part-check, .wb-part-sent) > i svg { width: 12px; height: 12px; stroke-width: 3; color: #fff; opacity: 0; }
 :is(.wb-part-check, .wb-part-sent)[aria-checked="true"] > i { border-color: #18A66A; background: #18A66A; }
@@ -1063,6 +1091,9 @@ textarea.wb-title:focus { background: transparent; box-shadow: inset 0 0 0 2px #
 .wb-partnav .wb-saved { flex: 0 1 auto; margin: 0 6px; }
 .wb-partcount { flex: none; padding: 0 6px; font-size: 12.5px; line-height: 1.5; color: var(--wb-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .wb-partnav .wb-iconbtn:disabled { opacity: 0.3; cursor: default; }
+.wb-part-sentline { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
+.wb-part-sentline .wb-datefield { width: auto; min-width: 0; min-height: 32px; padding: 0 8px; border-radius: 7px; }
+.wb-part-sentline > :first-child { min-height: 32px; }
 .wb-part-sent { display: inline-flex; align-items: center; gap: 9px; min-height: 32px; font-size: 14px; line-height: 1.5; color: var(--wb-text); cursor: pointer; }
 .wb-partmenu { display: grid; padding: 6px; outline: none; }
 .wb-partmenu > button { display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 0 9px; border-radius: 8px; font-size: 13.5px; line-height: 1.5; color: var(--wb-text); text-align: left; cursor: pointer; }
@@ -1099,6 +1130,9 @@ textarea.wb-title:focus { background: transparent; box-shadow: inset 0 0 0 2px #
 .wb-part-open > svg { flex: none; width: 17px; height: 17px; color: var(--wb-muted); }
 .wb-part-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; min-width: 0; }
 .wb-part-mark { display: inline-flex; color: var(--wb-muted); }
+.wb-part-fact { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; overflow: hidden; font-size: 13px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+.wb-part-fact > i { font-style: normal; color: var(--wb-muted); }
+.wb-part-fact > svg { flex: none; width: 13px; height: 13px; color: var(--wb-muted); }
 .wb-part-mark svg { width: 14px; height: 14px; }
 .is-phone :is(.wb-parts-tabs button, .wb-parts-more, .wb-parts-group, .wb-parts-start, .wb-partback, .wb-part-sent, .wb-partform-chip, .wb-partform .wb-btn), .wb-partnav.is-phone .wb-partback { min-height: 44px; font-size: 14px; }
 .is-phone .wb-partform input:not([type="date"]) { height: 44px; font-size: 16px; }
@@ -1254,7 +1288,9 @@ button.wb-extra-name:hover { background: color-mix(in srgb, var(--wb-text) 5%, t
   .wb-client > .wb-line.is-cell:not(:focus) { font-size: 13px; }
   .wb-rowmenu > .wb-iconbtn { width: 44px; height: 44px; }
   .wb-tablebox .is-fold button, .wb-filters > button, .work-find :is(.wb-btn, .wb-search input) { min-height: 44px; }
-  .wb-part { grid-template-columns: minmax(0, 1fr) 160px 150px 64px 44px; }
+  .wb-part { grid-template-columns: minmax(0, 1fr) 160px 150px 126px var(--wb-part-own, ) 44px; }
+  .wb-part-own :is(.wb-line.is-cell, .wb-field.is-cell, .wb-own-check.is-cell) { min-height: 45px; }
+  .wb-part-ownhead .wb-own-more { opacity: 1; }
   .wb-part > .wb-x { border-left: 0; }
   .wb-extras:not(.is-phone) li:not(.is-open) { grid-template-columns: minmax(0, 1fr) auto 96px 44px; }
   .wb-eachpick button { min-height: 44px; }

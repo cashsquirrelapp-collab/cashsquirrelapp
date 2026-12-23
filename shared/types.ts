@@ -29,6 +29,10 @@ export interface JobPart {
   date?: string | null;
   sent?: boolean;
   sentDate?: string | null;
+  /** Ticked as sent while its status stays its own ("ส่งให้ตรวจดราฟ"); without it a sent piece stands under ส่งงานแล้ว. */
+  stageSent?: boolean;
+  /** What the person's columns for งานย่อย hold for this piece, by the column's id (settings.partColumns). */
+  fields?: Record<string, string | number | boolean>;
   note?: string;
   /** Its own files, by their ids in the vault; each is kept there under the job. */
   files?: string[];
@@ -210,6 +214,8 @@ export interface AppSettings {
   workTemplates?: { id: string; name: string; pieces: string[] }[];
   /** The columns the person made for their own trade, in order (shared/jobColumns.ts); none until they make one. */
   jobColumns?: { id: string; label: string; kind: 'text' | 'money' | 'number' | 'date' | 'choice' | 'check' | 'formula'; options?: { id: string; label: string; tone?: number }[]; formula?: { op: '+' | '-' | '*' | '/' | '%'; of: string | number }[]; as?: 'number' }[];
+  /** The same for the pieces inside a job (งานย่อย), one list for every job's pieces: who does it, ticked or typed. No formulas. */
+  partColumns?: AppSettings['jobColumns'];
   /** The person's own names for the board's own groups, ยังไม่มีสถานะ, ส่งงานแล้ว and รับเงินแล้ว. */
   stageNames?: { none?: string; sent?: string; paid?: string };
   /** The board's columns from left to right, its own groups among them (workStages.ts groupOrder); absent, the usual order. */

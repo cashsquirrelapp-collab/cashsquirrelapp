@@ -5,9 +5,9 @@
 // no other message pays for it. Set-ups and moves are saved at once (service.ts). Neither touches the delivery, and money only
 // where the person put an amount on a status, or asks for one on a job (extra_charges, shared/jobExtras.ts).
 
-import { addParts, addToBrief, editPart, partsCalled, partsOf, partStagePatch, PART_FILES_MAX, PART_NAME_MAX, PART_NOTE_MAX, PARTS_MAX } from '../../../shared/jobParts.js';
+import { addParts, addToBrief, editPart, partsCalled, partsOf, partClosed, partStagePatch, partTickPatch, PART_FILES_MAX, PART_NAME_MAX, PART_NOTE_MAX, PARTS_MAX } from '../../../shared/jobParts.js';
 import { PIECE_TIMES_MAX, addExtra, addPieceExtra, basePrice, countPiece, dropPieces, editExtra, extraAmount, extrasEdit, extrasOf, pieceAmount, pieceTimes, stageExtras, tidyTerms } from '../../../shared/jobExtras.js';
-import { ownStageOf, stagePatch, NO_STAGE, SENT_STAGE, workStagesOf, type WorkStage } from '../../../shared/workStages.js';
+import { ownStageOf, stagePatch, NO_STAGE, workStagesOf, type WorkStage } from '../../../shared/workStages.js';
 import { piecesWords, setUpBoard, stageNamed, workAboutOf, workTemplatesOf, type BoardSetup } from '../../../shared/workBoard.js';
 import { roundMoney } from '../../../shared/wht.js';
 import type { AppSettings, Job, JobExtra, JobPart } from '../../../shared/types.js';
@@ -36,7 +36,7 @@ export const BOARD_JOB_FIELDS = {
     piece: str('Which: its name ("คลิป 3"), its place in the list ("3"), a run ("1-5") or "all"'),
     add_to_brief: str('Put under its brief, what is there stays: what they told you about this piece, in their words, and its links as LINK1'),
     status: str('Its status, by name; empty string for none'), date: str('YYYY-MM-DD it is planned for; empty string takes the day off'),
-    delivered: { type: 'boolean', description: 'true: handed over to the client; false: back to work' },
+    delivered: { type: 'boolean', description: 'true: it went out to the client, for a check or for good; its status stays what it is. false: not sent after all' },
     files: { type: 'array', maxItems: PART_FILES_MAX, items: { type: 'string' }, description: 'Files waiting in this chat, as FILE1' },
     name: str('A new name'), new_brief: str('Only when they ask to rewrite or clear the brief: replaces all of it'), remove: { type: 'boolean', description: 'Only when they ask to delete the piece' },
   }, required: ['piece'] } },
@@ -141,9 +141,9 @@ function applyPieceChanges(list: readonly Record<string, unknown>[], record: Rec
       const patch: Partial<JobPart> = {}, words: string[] = [];
       let loss = false;
       if (renamed && renamed !== part.name) { patch.name = renamed; words.push(`เปลี่ยนชื่อเป็น ${renamed}`); }
-      if (status !== undefined && !item.delivered && (part.sent || (part.stage ?? null) !== (stage?.id ?? null))) { Object.assign(patch, partStagePatch(stage?.id ?? NO_STAGE, today)); words.push(stage ? `สถานะ ${stage.label}` : 'ไม่มีสถานะ'); }
-      if (item.delivered === true && !part.sent) { Object.assign(patch, partStagePatch(SENT_STAGE, today)); words.push('ส่งแล้ว'); }
-      if (item.delivered === false && part.sent && !('sent' in patch)) { Object.assign(patch, { sent: false, sentDate: null }); words.push('กลับมาทำต่อ'); }
+      if (status !== undefined && (partClosed(part) || (part.stage ?? null) !== (stage?.id ?? null))) { Object.assign(patch, partStagePatch(part, stage?.id ?? NO_STAGE, today)); words.push(stage ? `สถานะ ${stage.label}` : 'ไม่มีสถานะ'); }
+      if (item.delivered === true && !part.sent) { Object.assign(patch, partTickPatch(part, today)); words.push('ส่งแล้ว'); }
+      if (item.delivered === false && part.sent) { Object.assign(patch, partTickPatch(part, today)); words.push('กลับมาทำต่อ'); }
       if (typeof item.date === 'string' && (item.date || null) !== (part.date ?? null)) { patch.date = item.date || null; words.push(item.date ? `วันที่ ${shortDay(item.date)}` : 'เอาวันออก'); }
       if (typeof item.new_brief === 'string' && item.new_brief.trim() !== (part.note ?? '').trim()) { patch.note = item.new_brief.trim(); loss = Boolean(part.note?.trim()); words.push(patch.note ? `บรีฟใหม่: ${patch.note}` : 'ล้างบรีฟ'); }
       if (added) {

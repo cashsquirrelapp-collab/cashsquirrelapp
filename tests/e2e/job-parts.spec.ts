@@ -15,9 +15,11 @@ const JOBS=[
 ];
 const FILE={id:'22222222-2222-4222-8222-222222222222',kind:'other',fileName:'สัญญา.pdf',mimeType:'application/pdf',sizeBytes:120000,jobId:'lot',jobName:'แพ็กเกจคลิปสั้น 30 คลิป',client:null,createdAt:'2026-12-11T03:00:00Z'};
 
+// What the person writes on every piece in their own words (owner, 2026-12-23: "ว่าอันนี้เป็นของคนงานคนไหน ... เป็นช่องเอาไว้เขียนหรือเอาไว้ติ๊กก็ได้").
+const PART_COLUMNS=[{id:'cf-who001',label:'คนทำ',kind:'choice',options:[{id:'st-mint',label:'มิ้นท์',tone:3}]},{id:'cf-link01',label:'ลิงก์งาน',kind:'text'},{id:'cf-paid01',label:'จ่ายช่างแล้ว',kind:'check'},{id:'cf-fee001',label:'ค่าจ้าง',kind:'money'}];
 const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==','base64');
 
-async function open(page:Page,width:number,height:number,{path='/calendar?view=board',dark=false}={}){
+async function open(page:Page,width:number,height:number,{path='/calendar?view=board',dark=false,columns=undefined as undefined|typeof PART_COLUMNS}={}){
  await page.clock.install({time:new Date('2026-12-12T05:00:00Z')});
  const jobs=structuredClone(JOBS) as any[],saved:any[]=[],files:any[]=[FILE],uploads:any[]=[];
  for(const [p,j] of [['**/api/groups?*',{systemRole:'user',groups:[],invitations:[],total:0,page:0}],['**/api/profile',{userId:user.id,publicId:'SQ-1111111111',displayName:'Test user'}],['**/api/usage-analytics',{ok:true}],['**/api/account',{backupEmail:null}],['**/api/auth',{session:{user}}]] as const)await page.route(p,r=>r.fulfill({json:j}));
@@ -27,7 +29,7 @@ async function open(page:Page,width:number,height:number,{path='/calendar?view=b
  await page.route('**/api/data*',async r=>{
   if(r.request().method()==='POST'){saved.push(...r.request().postDataJSON().changes);return r.fulfill({json:{ok:true}});}
   return r.fulfill({json:{snapshot:{jobs,expenses:[],goals:[],invoices:[],
-   settings:{monthlyExpense:0,monthlyRevenueGoal:20000,savingsPercentage:40,profileSetupCompleted:true,userPersona:'freelance',workStages:STAGES},
+   settings:{monthlyExpense:0,monthlyRevenueGoal:20000,savingsPercentage:40,profileSetupCompleted:true,userPersona:'freelance',workStages:STAGES,...(columns?{partColumns:columns}:{})},
    statuses:[{id:'done',label:'จ่ายเงินครบแล้ว',behavior:'done'},{id:'pending',label:'ยังไม่จ่าย',behavior:'pending'}],job_types:['Sponsored Post'],
    notif_settings:{enabled:true,alertEmail:user.email,serviceType:'mailto',pendingQueue:[],lineUserId:'U1'},avatar_data_url:null,issuer_profile:null},
    versions:{cashflow_jobs:Object.fromEntries(jobs.map(item=>[item.id,1])),cashflow_expenses:{},cashflow_goals:{},cashflow_invoices:{},cashflow_documents:{settings:1,statuses:1,job_types:1,notif_settings:1}},
@@ -138,7 +140,8 @@ test('computer: the pieces have a board of their own, also with the window filli
  await column('st-ok').getByText('Approve').scrollIntoViewIfNeeded(); // both columns in sight, as a hand needs them
  // let go far under a short column's last line, still in sight above the foot of the window: it is that column's
  await column('st-d1').locator('[data-job="p-13"]').dragTo(column('st-ok'),{targetPosition:{x:100,y:290}});
- await expect.poll(()=>parts(saved)?.[12]).toMatchObject({stage:'st-ok',sent:false});
+ await expect.poll(()=>parts(saved)?.[12]).toMatchObject({stage:'st-ok'});
+ expect(parts(saved)?.[12].sent??false).toBe(false);
  expect(lastJob(saved).workStage).toBe('st-brief');
  await board.getByRole('button',{name:'เพิ่มงานย่อยใน Approve'}).click();
  await box.getByLabel('ชื่องานย่อย').fill('ปกคลิป');
@@ -178,6 +181,109 @@ test('computer: a job becomes 30 pieces with one name and a count, on days of th
  await settled(page);await shot(page,'parts-calendar');
  await piece.click();
  await expect(box).toContainText('1 จาก 30');
+});
+
+test('ส่งแล้ว is only written down: the status and the due day stay, whatever is pressed after it',async({page})=>{
+ const {saved}=await open(page,1440,900);
+ await card(page,'lot').locator('.wb-card-open').click();
+ const box=page.getByTestId('calendar-job-peek'),piece=row(page,'คลิป 14');
+ await piece.getByRole('checkbox').click();
+ await expect.poll(()=>parts(saved)?.[13]).toMatchObject({sent:true,sentDate:'2026-12-12',stage:'st-d1',date:'2026-12-14'});
+ await expect(piece).toContainText('ดราฟ 1');await expect(piece).toContainText('14 ธ.ค.');await expect(piece).toContainText('12 ธ.ค.');
+ // it was sent the day before
+ await piece.getByLabel('วันที่ส่ง คลิป 14').fill('2026-12-11');
+ await expect.poll(()=>parts(saved)?.[13].sentDate).toBe('2026-12-11');
+ // the client passed the draft: only the status moves
+ await piece.getByRole('button',{name:'สถานะของ คลิป 14'}).click();
+ await page.getByRole('dialog',{name:'เลือกสถานะ'}).getByRole('button',{name:'Approve',exact:true}).click();
+ await expect.poll(()=>parts(saved)?.[13]).toMatchObject({sent:true,sentDate:'2026-12-11',stage:'st-ok',date:'2026-12-14'});
+ await expect(box.getByRole('button',{name:'ส่งงานแล้ว 12'})).toBeVisible(); // it is not put away by the tick
+ // on their board it stands under its status, with the day it was sent
+ await box.getByRole('button',{name:'บอร์ด'}).click();
+ const there=box.locator('.wb-col[data-stage="st-ok"] [data-job="p-14"]');
+ await expect(there).toContainText('ส่งแล้ว 11 ธ.ค.');
+ await box.getByRole('button',{name:'รายการ'}).click();
+ // unticked, everything else is as it was
+ await piece.getByRole('checkbox').click();
+ await expect.poll(()=>parts(saved)?.[13].sent??false).toBe(false);
+ expect(parts(saved)?.[13]).toMatchObject({stage:'st-ok',date:'2026-12-14'});
+ // put under ส่งงานแล้ว by its status, it is finished and folded with the others once the page is opened again
+ await piece.getByRole('button',{name:'สถานะของ คลิป 14'}).click();
+ await page.getByRole('dialog',{name:'เลือกสถานะ'}).getByRole('button',{name:'ส่งงานแล้ว',exact:true}).click();
+ await expect.poll(()=>parts(saved)?.[13].sent).toBe(true);
+ expect(parts(saved)?.[13].stageSent??false).toBe(false);
+ expect(lastJob(saved)).toMatchObject({value:45000,received:20000,isPosted:false,workStage:'st-brief'});
+});
+
+test('columns of their own on the pieces: made there, written in, ticked, shared by every job, and never the job\'s money',async({page})=>{
+ const {saved}=await open(page,1440,900);
+ await card(page,'lot').locator('.wb-card-open').click();
+ const box=page.getByTestId('calendar-job-peek'),settings=()=>saved.filter(c=>c.id==='settings').at(-1)?.data;
+ const add=async(label:string,kind:string)=>{
+  await box.locator('.wb-part-plus button').click();
+  const form=page.getByTestId('new-column');
+  await form.getByLabel('ชื่อคอลัมน์').fill(label);
+  await expect(form.getByRole('radio',{name:'สูตรคำนวณ'})).toHaveCount(0);
+  await form.getByRole('radio',{name:kind,exact:true}).click();
+  await form.getByRole('button',{name:'เพิ่มคอลัมน์'}).click();
+  await expect(form).toHaveCount(0);
+ };
+ await add('คนทำ','ตัวเลือก');await add('จ่ายช่างแล้ว','ช่องติ๊ก');await add('ค่าจ้าง','จำนวนเงิน');
+ await expect.poll(()=>settings()?.partColumns?.map((c:any)=>[c.label,c.kind])).toEqual([['คนทำ','choice'],['จ่ายช่างแล้ว','check'],['ค่าจ้าง','money']]);
+ expect(settings()?.jobColumns??[]).toEqual([]);
+ const [who,paid,fee]=settings().partColumns.map((c:any)=>c.id as string);
+ const piece=row(page,'คลิป 13'),cell=(id:string)=>piece.locator(`[data-own="${id}"]`);
+ await cell(who).getByRole('button').first().click();
+ await page.getByRole('dialog').last().getByRole('textbox').fill('มิ้นท์');await page.keyboard.press('Enter');
+ await expect(cell(who)).toContainText('มิ้นท์');
+ await cell(paid).getByRole('checkbox').click();
+ await cell(fee).locator('input').fill('1500');await cell(fee).locator('input').press('Enter');
+ await expect.poll(()=>settings()?.partColumns?.[0].options?.[0]?.label).toBe('มิ้นท์');
+ await expect.poll(()=>parts(saved)?.[12].fields).toEqual({[who]:settings().partColumns[0].options[0].id,[paid]:true,[fee]:1500});
+ await expect(cell(fee)).toContainText('฿1,500');
+ expect(lastJob(saved)).toMatchObject({value:45000,received:20000,pending:25000});
+ expect(lastJob(saved).fields??{}).toEqual({});
+ // the name stays in sight when the sheet goes by sideways, and the page itself never does
+ await box.locator('.wb-partlist').evaluate(el=>{el.scrollLeft=9999;});
+ expect((await piece.locator('.wb-part-name').boundingBox())!.x).toBeGreaterThanOrEqual((await box.locator('.wb-partlist').boundingBox())!.x-1);
+ await page.waitForTimeout(350);await shot(page,'parts-own');await noSideScroll(page);
+ await box.locator('.wb-partlist').evaluate(el=>{el.scrollLeft=0;}); // measured as it opens: the name lies over what has gone by under it
+ await settled(page);
+ // on the piece's own page too
+ await piece.locator('.wb-part-name').click();
+ const own=page.getByTestId('part-page');
+ for(const word of ['คนทำ','มิ้นท์','จ่ายช่างแล้ว','ค่าจ้าง'])await expect(own).toContainText(word);
+ await settled(page);await shot(page,'parts-own-piece');
+ await box.getByRole('button',{name:'แพ็กเกจคลิปสั้น 30 คลิป'}).click();
+ // taken away, after it says how much is in it; back with one press
+ await box.locator('.wb-partlist').evaluate(el=>{el.scrollLeft=9999;});
+ await box.getByRole('button',{name:'แก้ไขคอลัมน์ ค่าจ้าง'}).click();
+ await page.getByRole('button',{name:'ลบคอลัมน์'}).click();
+ await expect(page.getByText('มีข้อมูลในคอลัมน์นี้ 1 งานย่อย ลบคอลัมน์หรือไม่ งานย่อยยังอยู่ครบ')).toBeVisible();
+ await page.locator('.wb-sure').getByRole('button',{name:'ลบคอลัมน์'}).click();
+ await expect.poll(()=>settings()?.partColumns?.length).toBe(2);
+ await page.locator('.app-toast').getByRole('button',{name:'เลิกทำ'}).click();
+ await expect.poll(()=>settings()?.partColumns?.length).toBe(3);
+});
+
+for(const [device,width,height,dark] of [['computer-dark',1440,900,true],['ipad',820,1180,false],['ipad-wide',1180,820,false],['phone',390,844,false],['phone-dark',360,700,true]] as const)test(`${device}: the pieces with columns of their own, nothing over anything`,async({page})=>{
+ const phone=width<744,{saved}=await open(page,width,height,{dark,columns:PART_COLUMNS});
+ await card(page,'lot').locator('.wb-card-open').click();
+ const box=page.getByRole('dialog',{name:'แพ็กเกจคลิปสั้น 30 คลิป'});
+ await box.getByTestId('job-parts').scrollIntoViewIfNeeded();
+ await settled(page);await shot(page,`parts-own-${device}`);
+ await row(page,'คลิป 13').locator(phone?'.wb-part-open':'.wb-part-name').click();
+ const own=page.getByTestId('part-page');
+ const link=own.getByLabel('ลิงก์งาน',{exact:true});await link.fill('drive รอบ 2');await link.press('Enter');
+ await own.getByRole('checkbox',{name:/จ่ายช่างแล้ว/}).click();
+ await expect.poll(()=>parts(saved)?.[12].fields).toEqual({'cf-link01':'drive รอบ 2','cf-paid01':true});
+ await settled(page);await shot(page,`parts-own-${device}-piece`);
+ await box.getByRole('button',{name:'แพ็กเกจคลิปสั้น 30 คลิป'}).click();
+ // back at the row, the sheet stands where it did, at its names
+ if(!phone)expect(await box.locator('.wb-partlist').evaluate(el=>el.scrollLeft)).toBe(0);
+ // a phone says them under the name
+ if(phone){await expect(row(page,'คลิป 13')).toContainText('drive รอบ 2');await expect(row(page,'คลิป 13')).toContainText('จ่ายช่างแล้ว');}
+ await settled(page);await shot(page,`parts-own-${device}-list`);
 });
 
 test('every piece out: the job is offered as delivered, never delivered by itself',async({page})=>{

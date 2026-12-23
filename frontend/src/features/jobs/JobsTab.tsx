@@ -119,6 +119,8 @@ interface JobsTabProps {
   onChangeStages?: (stages: WorkStage[], quiet?: boolean, order?: string[]) => void;
   /** The columns the person made for their own trade (settings.jobColumns). */
   onChangeColumns?: (columns: JobColumn[], notice?: ColumnNotice) => void;
+  /** Those of the pieces inside a job (settings.partColumns). */
+  onChangePartColumns?: (columns: JobColumn[], notice?: ColumnNotice) => void;
   onDropTemplate?: (id: string) => void;
   isAddJobOpen: boolean;
   /** The calendar day a new job was opened from (its + button), its planned delivery. */
@@ -171,6 +173,7 @@ export default function JobsTab({
   settings,
   onChangeStages,
   onChangeColumns,
+  onChangePartColumns,
   onDropTemplate,
   isAddJobOpen,
   addJobDate,
@@ -324,7 +327,7 @@ export default function JobsTab({
   // The same tools ตารางงาน has (useJobWork.tsx): the person's own statuses and columns, งานย่อย and คิดเงินเพิ่ม, worked on from the row.
   const [opened, setOpened] = useState<{ job: string; part: string | null } | null>(null);
   const work = useJobWork({
-    jobs, settings, phone: mobile, jobTypes, onChangeStages, onChangeColumns, onDropTemplate, reminderAccess,
+    jobs, settings, phone: mobile, jobTypes, onChangeStages, onChangeColumns, onChangePartColumns, onDropTemplate, reminderAccess,
     onAddJobType: label => setJobTypes(prev => (prev.includes(label) ? prev : [...prev, label])),
     onOpenJob: (job, part) => setOpened({ job, part: part ?? null }),
     // The row stays where it is, as with every other change made on it.

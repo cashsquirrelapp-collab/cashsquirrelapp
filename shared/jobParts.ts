@@ -1,5 +1,6 @@
 import type { Job, JobPart } from './types.js';
-import { NO_STAGE, SENT_STAGE } from './workStages.js';
+import { PART_FIELDS_MAX, withField, type FieldValue } from './jobColumns.js';
+import { NO_STAGE, SENT_STAGE, ownStageOf, stageIdOf, type WorkStage } from './workStages.js';
 
 // งานย่อย (owner, 2026-12-19: "เขาเหมา 30 คลิป ... มันต้องแยกเป็นแต่ละโปรเจกต์ แต่ว่ามันเป็นเงินก้อนเดียวกัน ... 30 คลิปนั้นมันก็จะมีดราฟที่ต้องส่ง
 // ของแต่ละอัน", and "ไม่ว่าจะงานอะไรก็แล้วแต่"): the pieces of a job sold as one lot. The money, the client and the tax stay on the
@@ -87,10 +88,24 @@ export function movePart(parts: readonly JobPart[], id: string, to: number): Job
   return rest;
 }
 
-/** What putting a piece in a column changes. Unlike a job it holds no money, so it goes back to work as easily as it was delivered. */
-export function partStagePatch(stageId: string, todayKey: string): Partial<JobPart> {
-  if (stageId === SENT_STAGE) return { sent: true, sentDate: todayKey };
-  return { sent: false, sentDate: null, stage: stageId === NO_STAGE ? null : stageId };
+// ส่งแล้ว is a tick of its own (owner, 2026-12-23: "ติ๊กได้ด้วยว่ากูส่งแล้วแต่ว่าสถานะอาจจะยังไม่เปลี่ยน ... กูอาจจะส่งให้ตรวจดราฟ ... ผ่านไม่ผ่านอันนี้ยังไม่ติ๊ก"):
+// it writes down that the piece went out and when. Its status and its planned day stay as they are, and a status never takes the tick off.
+type Tick = Pick<JobPart, 'sent' | 'sentDate' | 'stageSent'>;
+/** Put under ส่งงานแล้ว itself, rather than only ticked. */
+export const partClosed = (part: Pick<JobPart, 'sent' | 'stageSent'>): boolean => part.sent === true && !part.stageSent;
+export const partTickPatch = (part: Tick, todayKey: string): Partial<JobPart> => (part.sent ? { sent: false, sentDate: null, stageSent: false } : { sent: true, sentDate: todayKey, stageSent: true });
+/** What putting a piece in a column changes. ส่งงานแล้ว is sent too, on the day it was ticked when it was. */
+export function partStagePatch(part: Tick, stageId: string, todayKey: string): Partial<JobPart> {
+  if (stageId === SENT_STAGE) return { sent: true, sentDate: part.sentDate ?? todayKey, stageSent: false };
+  return { stage: stageId === NO_STAGE ? null : stageId, ...(part.sent ? { stageSent: true } : {}) };
+}
+/** Every piece is out and none still waits under a status of its own. */
+export const partsAllOut = (parts: readonly JobPart[]): boolean => parts.length > 0 && parts.every(part => part.sent && (partClosed(part) || !part.stage));
+
+/** One change to what a piece holds in the person's columns, put on the piece as it is now: `before` is what was on screen. */
+export function withPartFields(part: JobPart, before: JobPart['fields'], after: JobPart['fields']): JobPart {
+  const changed = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])].filter(id => before?.[id] !== after?.[id]);
+  return changed.reduce<JobPart>((held, id) => ({ ...held, fields: withField(held, id, (after?.[id] ?? null) as FieldValue | null, PART_FIELDS_MAX) }), part);
 }
 
 /** How many are delivered, and the undelivered piece whose day comes first. */
@@ -102,13 +117,17 @@ export function partsProgress(parts: readonly JobPart[]): { total: number; sent:
   };
 }
 
-/** How many pieces still to do a long list shows before all of it is asked for; two more than that are simply shown. */
+/** How many pieces still to send a long list shows before all of it is asked for; the ticked among them take no room, and two more than that are simply shown. */
 export const PARTS_SHOWN = 10;
-export const partsShown = (count: number) => (count > PARTS_SHOWN + 2 ? PARTS_SHOWN : count);
+export function partsShown(list: readonly JobPart[]): number {
+  const open = list.flatMap((part, at) => (part.sent ? [] : [at]));
+  const short = Math.max(PARTS_SHOWN, (open[PARTS_SHOWN - 1] ?? open.at(-1) ?? 0) + 1);
+  return list.length > short + 2 ? short : list.length;
+}
 
-/** The list's two groups: what is still to do, and what was already out when the list was opened. One ticked off since then stays where it was pressed. */
+/** The list's two groups: what is still to do, and what already stood under ส่งงานแล้ว when the list was opened. One put there since stays where it was pressed. */
 export function partsGroups(parts: readonly JobPart[], settled: ReadonlySet<string>): { todo: JobPart[]; done: JobPart[] } {
-  const out = (part: JobPart) => part.sent === true && settled.has(part.id);
+  const out = (part: JobPart) => partClosed(part) && settled.has(part.id);
   return { todo: parts.filter(part => !out(part)), done: parts.filter(out) };
 }
 
@@ -116,6 +135,8 @@ export function partsGroups(parts: readonly JobPart[], settled: ReadonlySet<stri
 export function partAsJob(part: JobPart): Job {
   return {
     id: part.id, name: part.name, type: '', client: '', value: 0, received: 0, pending: 0, status: 'pending', creditTerm: 0, payDate: null, note: part.note ?? '',
-    isPosted: part.sent === true, postDate: (part.sent ? part.sentDate : part.date) || undefined, workStage: part.sent ? null : part.stage ?? null,
+    isPosted: part.sent === true, postDate: (part.sent ? part.sentDate : part.date) || undefined, workStage: partClosed(part) ? null : part.stage ?? null, ...(part.sent && part.stageSent ? { workStageSent: true } : {}), ...(part.fields ? { fields: part.fields } : {}),
   };
 }
+/** The column such a piece stands in: a tick moves it nowhere, so one ticked before it had a status is still without one. */
+export const pieceStageIdOf = (row: Job, stages: readonly WorkStage[]): string => (row.workStageSent && !ownStageOf(row, stages) ? NO_STAGE : stageIdOf(row, stages));

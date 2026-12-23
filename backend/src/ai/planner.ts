@@ -1,7 +1,7 @@
 import { daySchedule, appointmentsOf } from '../../../shared/appointments.js';
 import { looseName } from '../../../shared/looseName.js';
 import { extraAmount, extrasOf, pieceAmount, pieceTimes } from '../../../shared/jobExtras.js';
-import { partsOf } from '../../../shared/jobParts.js';
+import { partClosed, partsOf } from '../../../shared/jobParts.js';
 import { groupNamesOf, ownStageOf, paidInFull, workStagesOf, type WorkStage } from '../../../shared/workStages.js';
 import { workTemplatesOf } from '../../../shared/workBoard.js';
 import type { AppSettings, Job, JobExtra, JobPart } from '../../../shared/types.js';
@@ -100,8 +100,8 @@ const dayWords = (day: string, today: string) => { const left = daysTo(day, toda
 
 /** What one piece holds, without its name; pieces with nothing to tell apart are listed together. */
 function pieceFacts(part: JobPart, stages: readonly WorkStage[], today: string): string {
-  const stage = part.sent ? `delivered${isDay(part.sentDate) ? ` ${part.sentDate}` : ''}` : stages.find(item => item.id === part.stage)?.label ?? '';
-  return [stage, !part.sent && isDay(part.date) ? `due ${dayWords(part.date, today)}` : '', part.note?.trim() ? 'has brief' : '', part.files?.length ? `${part.files.length} files` : ''].filter(Boolean).join(', ') || 'nothing yet';
+  const stage = partClosed(part) ? '' : stages.find(item => item.id === part.stage)?.label ?? '';
+  return [stage, part.sent ? `sent${isDay(part.sentDate) ? ` ${part.sentDate}` : ''}` : '', !part.sent && isDay(part.date) ? `due ${dayWords(part.date, today)}` : '', part.note?.trim() ? 'has brief' : '', part.files?.length ? `${part.files.length} files` : ''].filter(Boolean).join(', ') || 'nothing yet';
 }
 function pieceLine(job: Job, stages: readonly WorkStage[], today: string): string {
   const groups: { from: number; to: number; first: string; last: string; facts: string }[] = [];

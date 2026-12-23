@@ -92,6 +92,16 @@ export function jobColumnsOf(settings: Pick<AppSettings, 'jobColumns'> | null | 
   return Array.isArray(settings?.jobColumns) ? tidyColumns(settings.jobColumns) : [];
 }
 
+// Columns of งานย่อย (owner, 2026-12-23: "อยากได้เพิ่มแบบคอลัมน์แบบอิสระ ... เป็นของคนงานคนไหนทำ ... เอาไว้เขียนหรือเอาไว้ติ๊กก็ได้"): the same kinds but the
+// formula, since a piece has no figures of its own to count with. Fewer of them, so a hundred pieces still save in one request.
+export const PART_COLUMNS_MAX = 8;
+export const PART_FIELDS_MAX = 16;
+export const PART_COLUMN_KINDS: readonly ColumnKind[] = COLUMN_KINDS.filter(kind => kind !== 'formula');
+export const tidyPartColumns = (list: readonly Partial<JobColumn>[]): JobColumn[] => tidyColumns(list.filter(column => column?.kind !== 'formula')).slice(0, PART_COLUMNS_MAX);
+export function partColumnsOf(settings: Pick<AppSettings, 'partColumns'> | null | undefined): JobColumn[] {
+  return Array.isArray(settings?.partColumns) ? tidyPartColumns(settings.partColumns) : [];
+}
+
 /** A typed name as a new column, last. Null when empty, taken, or the list is full. */
 export function withColumn(columns: readonly JobColumn[], typed: string, kind: ColumnKind, random: () => number = Math.random): JobColumn[] | null {
   const label = clean(typed);
@@ -138,12 +148,12 @@ export function fieldOf(job: Figures, column: JobColumn): FieldValue | null {
   return column.kind === 'choice' ? column.options?.some(option => option.id === value) ? value : null : value;
 }
 /** A job's values with one of them changed; null empties it. What is there under a column since taken out is kept while there is room. */
-export function withField(job: Pick<Job, 'fields'>, columnId: string, value: FieldValue | null): Record<string, FieldValue> {
+export function withField(job: Pick<Job, 'fields'>, columnId: string, value: FieldValue | null, room = FIELDS_MAX): Record<string, FieldValue> {
   const next = { ...job.fields };
   delete next[columnId];
   if (value !== null && value !== '' && value !== false) next[columnId] = typeof value === 'string' ? value.slice(0, FIELD_TEXT_MAX) : value;
   const ids = Object.keys(next);
-  for (const id of ids.slice(0, Math.max(0, ids.length - FIELDS_MAX))) if (id !== columnId) delete next[id];
+  for (const id of ids.slice(0, Math.max(0, ids.length - room))) if (id !== columnId) delete next[id];
   return next;
 }
 /** How many jobs hold something under it; a formula holds nothing of its own. */

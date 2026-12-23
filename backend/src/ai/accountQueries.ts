@@ -12,7 +12,7 @@ import { deliveryTime } from '../../../shared/deliveryTime.js';
 import type { ToolOutcome, ToolSpec } from './types.js';
 import { basePrice, extraAmount, extrasOf, pieceAmount, pieceTimes } from '../../../shared/jobExtras.js';
 import { reminderKindOf } from '../../../shared/jobReminders.js';
-import { partsOf } from '../../../shared/jobParts.js';
+import { partClosed, partsOf } from '../../../shared/jobParts.js';
 import { workStagesOf } from '../../../shared/workStages.js';
 
 // These reads only use the already authenticated account snapshot. Model arguments cannot select an owner,
@@ -132,7 +132,7 @@ export function executeAccountTool(name: string, args: Record<string, unknown>, 
     const stages = workStagesOf(user.settings as AppSettings | null);
     // Its งานย่อย as they stand on ตารางงาน, each with its brief (owner, 2026-12-19); a long lot keeps the answer short with shorter briefs.
     const parts = partsOf(job as unknown as Job), room = parts.length > 12 ? 300 : 1000;
-    const pieces = parts.map((part, index) => ({ number: index + 1, name: text(part.name), status: part.sent ? null : stages.find(stage => stage.id === part.stage)?.label ?? null, due_date: date(part.date),
+    const pieces = parts.map((part, index) => ({ number: index + 1, name: text(part.name), status: partClosed(part) ? null : stages.find(stage => stage.id === part.stage)?.label ?? null, due_date: date(part.date),
       delivered: part.sent === true, ...(part.sent ? { delivered_on: date(part.sentDate) } : {}), ...(part.note?.trim() ? { brief: text(part.note, room) } : {}), ...(part.files?.length ? { files: part.files.length } : {}) }));
     const receipts = getJobPaymentEntries(job as unknown as Job).map(row => ({ id: text(row.id), label: text(row.label), amount: roundMoney(row.amount), date: date(row.date), kind: row.kind }));
     return ok({ job: { ...jobSummary(job, user), note: text(job.note, 1200), start_date: date(job.startDate), credit_term_days: number(job.creditTerm),
