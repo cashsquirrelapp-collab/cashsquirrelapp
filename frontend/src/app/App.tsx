@@ -27,7 +27,7 @@ import { useIssuerName } from '../features/incomeExpense/useIssuerName';
 import { validateChanges, notificationPreferences } from '../../../shared/validation';
 import { safeDocumentReturnPath } from '../../../shared/documentReturnPath';
 import { hasFullFeatureAccess, isPhaseOneFeatureAvailable, resolvePhaseOneTab } from '../../../shared/featureAvailability';
-import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, lazy, Suspense, startTransition } from 'react';
+import React, { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef, lazy, Suspense, startTransition } from 'react';
 import { releasePush } from '../services/push';
 import { markSetup } from '../features/setup/setupFlags';
 import { createPortal } from 'react-dom';
@@ -173,6 +173,7 @@ const ConnectSheetsPage = lazy(() => import('../features/labs/ConnectSheetsPage'
 const PHONE_HEIGHT: React.CSSProperties = { height: 'var(--ksm-vh, 100dvh)' };
 import { reorderGroups, tidyStages, workStagesOf, type WorkStage } from '../../../shared/workStages';
 import { boardLookOf, editLook, type BoardLook } from '../../../shared/boardLook';
+import { keepPhotos } from '../../../shared/jobPicture';
 import { tidyColumns, tidyPartColumns, type JobColumn } from '../../../shared/jobColumns';
 import type { ColumnNotice } from '../features/calendar/JobColumns';
 import type { WorkView } from '../features/calendar/WorkViews';
@@ -1361,7 +1362,9 @@ export default function App() {
   },[session, fullFeatureAccess]);
 
   // Load working state from defaults, then the authenticated cloud snapshot.
-  const [jobs, setJobs] = useState<Job[]>(cleanJobs(defaultJobs));
+  const [jobs, setJobsAsRead] = useState<Job[]>(cleanJobs(defaultJobs));
+  // Whatever changes the list here keeps every job's picture (owner, 2026-12-23: "กูเซ็ตค่าไหนไว้ ควรเป็นแบบนั้นนะ"); what is read from the server goes in as it is.
+  const setJobs = useCallback((change: React.SetStateAction<Job[]>) => setJobsAsRead(prev => keepPhotos(prev, typeof change === 'function' ? change(prev) : change)), []);
 
   const [goals, setGoals] = useState<Goal[]>(defaultGoals);
 
@@ -2124,7 +2127,7 @@ export default function App() {
   sessionRef.current = session;
   // The account's records as the server has them, into the screens (the first load, and each live refresh).
   const applyCloudRecords = (data: any, user: { email?: string | null; created_at?: string }) => {
-    setJobs(cleanJobs(data.jobs || [])); setGoals(data.goals || []); setExpenses(data.expenses || []);
+    setJobsAsRead(cleanJobs(data.jobs || [])); setGoals(data.goals || []); setExpenses(data.expenses || []);
     const loadedSettings = data.settings || defaultSettings;
     setSettings(financeGroupId
       ? { ...loadedSettings, profileSetupCompleted: true }
@@ -2224,7 +2227,7 @@ export default function App() {
       }
       setIsLoadedForUser(null);setCloudSyncStatus('pending');
       setLoadedFinanceOwner('');financeConflictRef.current=false;
-      setJobs([]);setExpenses([]);setGoals([]);
+      setJobsAsRead([]);setExpenses([]);setGoals([]);
       setSettings({...defaultSettings,profileSetupCompleted:!!groupId});
       setIsAddJobOpen(false);setInitialSelectedGoalId(null);setScrollToJobId(null);setScrollToExpenseId(null);setAutoOpenAddExpense(false);
     } catch(error:any) {triggerAlert(tr("เปลี่ยนบัญชีการเงินไม่สำเร็จ"),error.message);}
@@ -2316,7 +2319,7 @@ export default function App() {
         // previous demo visit left behind. Nothing from a guest session is read from or written
         // to browser storage, so there is no previous financial cache to load.
         const sample = buildSampleData();
-        setJobs(cleanJobs(sample.jobs));
+        setJobsAsRead(cleanJobs(sample.jobs));
         setGoals(sample.goals);
         setSettings(sample.settings);
         setExpenses(sample.expenses);
@@ -2340,7 +2343,7 @@ export default function App() {
         return;
       }
 
-      setJobs(cleanJobs(defaultJobs));
+      setJobsAsRead(cleanJobs(defaultJobs));
       setGoals(defaultGoals);
       setSettings(defaultSettings);
       setExpenses([]);
@@ -2357,7 +2360,7 @@ export default function App() {
       setIsLoadedForUser(null);
       setUserAvatar('');
       setSubscription(null);
-      setJobs(cleanJobs(defaultJobs));
+      setJobsAsRead(cleanJobs(defaultJobs));
       setGoals(defaultGoals);
       setSettings(defaultSettings);
       setExpenses([]);
@@ -3004,7 +3007,7 @@ export default function App() {
         }
         let freshJobs: Job[] = jobs;
         setJobs(prev => {
-          freshJobs = prev.filter(j => j.id !== id);
+          freshJobs = keepPhotos(prev, prev.filter(j => j.id !== id));
           return freshJobs;
         });
         fireMascot({

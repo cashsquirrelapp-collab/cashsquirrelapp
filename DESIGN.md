@@ -722,6 +722,8 @@ Earlier rounds, for the parts that remain:
   into another as the name is typed, before anything is saved. เปลี่ยนภาพ on it, at the left, opens four tones as word pills (โทนอุ่น, โทนสดใส, โทนสงบ, โทนเข้ม) and the six to
   eight pictures of one, four in a row; the chosen has the orange ring and tick of the board's covers. The same button is on the opened job. A chosen picture is
   kept on the job (`cover`) and never changes another job's; "กลับไปใช้ภาพตามชื่องาน" takes it off.
+- A picture never changes by itself (owner, 2026-12-23: "เรื่องปกอ่ะ กูเซ็ตค่าไหนไว้ ควรเป็นแบบนั้นนะ"): the one a job was given is kept on it (`photo`, `keepPhotos` in shared/jobPicture.ts), so adding, deleting,
+  renaming or moving any job leaves every picture on the screen as it is. Only a new job's follows its name, while the form is open. The board's own cover changes in แต่งบอร์ด alone.
 - A picture is never forced (owner, 2026-12-23: "ถ้าไม่มีรูปก็ไม่จำเป็นต้องบังคับให้เขาใส่รูปก็ได้"): "ไม่ใส่ภาพ" under the choice takes it off that job (`cover: 'none'`), and แต่งบอร์ด › พื้น has
   "ใส่ภาพให้ทุกงานอัตโนมัติ" for all of them (`boardLook.noPictures`; pictures people chose stay). Without one the board's card is the plain card with its name in ink, the opened job and
   the form begin with their words, and one small grey "ใส่ภาพ" is the way back. No empty frame, no words asking for a picture.
@@ -773,7 +775,9 @@ Earlier rounds, for the parts that remain:
   an open page for the brief and the files, with no row of buttons under it. Delivering every piece offers to deliver the job, never does it.
 - A job with pieces still to send is work in progress, its money in or not (owner, 2026-12-23, of a paid job at ส่งแล้ว 0/12 under ปิดงานแล้ว: "ทำไมกำลังทำ
   มันไม่ขึ้นโปรเจคกู"): it counts under กำลังทำ on every page, in every view and for เลขา, and money received never closes it (`shared/jobStage.ts`). The payment
-  window then starts on ยังทำอยู่. Said to be delivered as a whole, the pieces left are ticked with it, and the line with เลิกทำ says so.
+  window then starts on ยังทำอยู่.
+- A piece is ticked ส่งแล้ว by the person alone (owner, 2026-12-23, of clips ticked when their job was closed: "พวกสถานะคลิปต่างๆ ที่กูยังไม่ได้ติ๊ก มึงอย่าติ๊กดิ"). A job said to be
+  delivered or closed as a whole goes where it was put and stays there (`sentWhole`), its pieces as they were: ส่งแล้ว 8/12 is shown as it is, and none of them is late any more.
 - ส่งแล้ว on a piece is a note, not a status (owner, 2026-12-23: "กูสามารถติ๊กได้ด้วยว่ากูส่งแล้วแต่ว่าสถานะอาจจะยังไม่เปลี่ยน"): the tick writes the day it was
   sent, which can be changed beside it, and leaves the status and กำหนดส่ง as they are; a status never takes the tick off. Once ticked, its กำหนดส่ง is
   no longer late and its name goes quiet, but it stays in the list under its status. Only the status ส่งงานแล้ว, or a tick on a piece without

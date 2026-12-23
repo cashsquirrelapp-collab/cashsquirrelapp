@@ -2,7 +2,8 @@ import type { Job } from './types.js';
 import { BOARD_COVERS, boardLookOf, NO_PICTURE, type BoardCoverId } from './boardLook.js';
 
 // The photograph on a job's card, in the app and in LINE (owner, 2026-12-23, of six looks: "ที่ 5"). Chosen by what the job is called, then by its kind of work, else any of
-// them. Nothing is saved unless the person chooses one (JobDress.tsx): the same jobs always get the same pictures, so a card is known by its own wherever it moves.
+// them. Once given, it stays (owner, 2026-12-23: "กูเซ็ตค่าไหนไว้ ควรเป็นแบบนั้นนะ"; a job's photograph changed because another job was added): it is kept on
+// the job (`photo`), so adding, deleting, renaming or moving any job changes no picture. What the person chose (`cover`, JobDress.tsx) stands over it.
 /** What a name says, the pictures nearest to it, and those that still suit it when these are on a job beside it. */
 const ABOUT: readonly [RegExp, readonly BoardCoverId[], readonly BoardCoverId[]][] = [
   [/แต่งงาน|งานแต่ง|พรีเวดดิ้ง|งานหมั้น|รับปริญญา|ดอกไม้|wedding|flower/i, ['roses', 'flowers'], ['garden', 'resort', 'dusk']],
@@ -24,20 +25,47 @@ const APART = 11;
 const spread = (text: string) => { let sum = 2166136261; for (const letter of text) sum = Math.imul(sum ^ letter.codePointAt(0)!, 16777619); return (sum ^ (sum >>> 15)) >>> 0; };
 const from = <Item,>(list: readonly Item[], at: number) => [...list.slice(at % list.length), ...list.slice(0, at % list.length)];
 
-type Pictured = Pick<Job, 'id' | 'name' | 'type' | 'startDate' | 'cover'>;
+export type Pictured = Pick<Job, 'id' | 'name' | 'type' | 'startDate' | 'cover' | 'photo'>;
 const ownCover = (job: Pictured) => BOARD_COVERS.find(one => one === job.cover);
-
-/** `auto` false: only the pictures people chose (แต่งบอร์ด › พื้น). */
-export function cardPictures(jobs: readonly Pictured[], auto = true): Map<string, BoardCoverId> {
-  const chosen = new Map<string, BoardCoverId>(), before: BoardCoverId[] = [];
-  for (const job of [...jobs].sort((a, b) => (a.startDate || '').localeCompare(b.startDate || '') || (a.id < b.id ? -1 : 1))) {
-    const at = spread(job.id), about = [job.name, job.type].map(words => ABOUT.find(([says]) => says.test(words || ''))).find(Boolean);
-    const all = [...(about ? [...from(about[1], at), ...from(about[2], at)] : []), ...from(BOARD_COVERS, at)];
-    const picture = all.find(one => !before.includes(one))!;
-    chosen.set(job.id, picture);
+const kept = (job: Pictured) => BOARD_COVERS.find(one => one === job.photo);
+const inOrder = <Item extends Pictured>(jobs: readonly Item[]) => [...jobs].sort((a, b) => (a.startDate || '').localeCompare(b.startDate || '') || (a.id < b.id ? -1 : 1));
+/** The picture nearest to what a job is called that none of these has. */
+function suited(job: Pictured, taken: readonly BoardCoverId[]): BoardCoverId {
+  const at = spread(job.id), about = [job.name, job.type].map(words => ABOUT.find(([says]) => says.test(words || ''))).find(Boolean);
+  const all = [...(about ? [...from(about[1], at), ...from(about[2], at)] : []), ...from(BOARD_COVERS, at)];
+  return all.find(one => !taken.includes(one))!;
+}
+/** What each job was given, before any choice. Jobs from before pictures were kept are worked out among themselves alone, so one with its own never moves them. */
+function given(jobs: readonly Pictured[]): Map<string, BoardCoverId> {
+  const all = new Map<string, BoardCoverId>(), before: BoardCoverId[] = [];
+  for (const job of inOrder(jobs)) {
+    const own = kept(job), picture = own ?? suited(job, before);
+    all.set(job.id, picture);
+    if (own) continue;
     before.push(picture);
     if (before.length > APART) before.shift();
   }
+  return all;
+}
+
+/** The list after a change, every job in it with its picture kept: those that were there as they were shown, a new one with its own, unlike those begun just before it. */
+export function keepPhotos<Item extends Pictured>(before: readonly Pictured[], after: Item[]): Item[] {
+  if (before === after || after.every(kept)) return after;
+  const had = given(before), now = new Map<string, BoardCoverId>(), near: BoardCoverId[] = [];
+  for (const job of inOrder(after)) {
+    const picture = kept(job) ?? had.get(job.id) ?? suited(job, near);
+    now.set(job.id, picture);
+    near.push(picture);
+    if (near.length > APART) near.shift();
+  }
+  return after.map(job => (kept(job) ? job : { ...job, photo: now.get(job.id) }));
+}
+/** The picture a new job is given among these. */
+export const photoFor = (jobs: readonly Pictured[], job: Pictured): BoardCoverId => kept(job) ?? kept(keepPhotos(jobs, [...jobs.filter(one => one.id !== job.id), job]).find(one => one.id === job.id)!)!;
+
+/** `auto` false: only the pictures people chose (แต่งบอร์ด › พื้น). */
+export function cardPictures(jobs: readonly Pictured[], auto = true): Map<string, BoardCoverId> {
+  const chosen = given(jobs);
   // What the person chose comes last, so choosing for one job never changes the picture of another.
   for (const job of jobs) { const own = ownCover(job); if (own) chosen.set(job.id, own); else if (!auto || job.cover === NO_PICTURE) chosen.delete(job.id); }
   return chosen;

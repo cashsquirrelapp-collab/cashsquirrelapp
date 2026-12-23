@@ -67,6 +67,8 @@ export interface Job {
   isPosted?: boolean; // Whether the deal is posted/aired yet
   /** The person set the work stage themselves: the connected sheet's guess (from dates and payment) never moves it back. */
   stageByHand?: boolean;
+  /** Said to be delivered as a whole while งานย่อย were not ticked ส่งแล้ว: it stays closed, and the ticks stay the person's own (shared/jobStage.ts). */
+  sentWhole?: boolean | null;
   /** Taken up again after a delivery: the day it had gone out (postDate then), no deadline. Null once a new day was given (shared/deliveryDay.ts). */
   sentBefore?: string | null;
   /** สถานะงาน (shared/workStages.ts), one of the account's own words. Never the payment status or the delivery. */
@@ -75,6 +77,8 @@ export interface Job {
   workStageSent?: boolean;
   /** The picture the person chose for it (features/calendar/JobDress.tsx), or 'none' for no picture; without either, the one its name suggests. */
   cover?: string | null;
+  /** The picture it was given by itself, kept so nothing done to another job changes it (shared/jobPicture.ts keepPhotos). */
+  photo?: string | null;
   payDate: string | null; // ISO date string
   dueDate?: string | null; // ISO date string (same as payDate for backward compatibility)
   paymentStatus?: 'paid' | 'partial' | 'unpaid' | string; // payment status flag (same as status behavior)

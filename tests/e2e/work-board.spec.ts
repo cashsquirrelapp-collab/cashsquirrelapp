@@ -213,7 +213,7 @@ test('computer: a column of the board is renamed, moved and removed where it is,
  await column(page,'st-cut').getByTestId('new-job').getByLabel('ชื่องานใหม่').fill('ตัดคลิปงานแต่ง');
  await page.keyboard.press('Enter');
  await expect(column(page,'st-cut').getByTestId('board-card').filter({hasText:'ตัดคลิปงานแต่ง'})).toBeVisible();
- await expect.poll(()=>saved.filter(c=>c.table==='cashflow_jobs').at(-1)?.data).toMatchObject({name:'ตัดคลิปงานแต่ง',workStage:'st-cut',isPosted:false,received:0});
+ await expect.poll(()=>saved.filter(c=>c.data?.name==='ตัดคลิปงานแต่ง').at(-1)?.data).toMatchObject({name:'ตัดคลิปงานแต่ง',workStage:'st-cut',isPosted:false,received:0});
  expect(new URL(page.url()).pathname).toContain('/calendar');
 });
 

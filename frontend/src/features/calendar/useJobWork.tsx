@@ -82,7 +82,7 @@ export function useJobWork({ jobs, settings, phone, onOpenJob, onMoveJob, onChan
   // งานย่อย of a job sold as a lot (owner, 2026-12-19), worked on with the same statuses.
   const templates = React.useMemo(() => workTemplatesOf(settings), [settings]);
   const partColumns = React.useMemo(() => partColumnsOf(settings), [settings]);
-  const pieces = React.useMemo(() => (partColumns.length ? jobs.flatMap(job => partsOf(job).map(partAsJob)) : []), [jobs, partColumns]);
+  const pieces = React.useMemo(() => (partColumns.length ? jobs.flatMap(job => partsOf(job).map(part => partAsJob(part))) : []), [jobs, partColumns]);
   const partsTools: PartsTools | undefined = onMoveJob && {
     columns: { columns: partColumns, jobs: pieces, onChange: onChangePartColumns, pieces: true },
     stages, names, order: settings.stageOrder, templates, onDropTemplate, stageEditing, onDeliver: job => move(job.id, SENT_STAGE),

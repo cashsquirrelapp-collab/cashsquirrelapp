@@ -351,7 +351,7 @@ const PREPAID=[
  job('lot','แพ็กเกจคลิปสั้น 12 คลิป','2026-12-10','2026-12-10',{...PAID,parts:Array.from({length:12},(_,i)=>({id:`p-${i+1}`,name:`คลิป ${i+1}`,...(i<2?{date:day(20+i)}:{})}))}),
  job('done','โลโก้ร้านกาแฟ','2026-12-01','2026-12-08',{...PAID,parts:[{id:'d-1',name:'โลโก้',sent:true,sentDate:'2026-12-01'}]}),
 ];
-for(const [name,width,height] of [['computer',1440,900],['ipad',834,1112],['phone',390,844],['phone-small',320,640]] as const)test(`${name}: a job paid in full with pieces still to send is under กำลังทำ, and closes when the person says it is done`,async({page})=>{
+for(const [name,width,height] of [['computer',1440,900],['ipad',834,1112],['phone',390,844],['phone-small',320,640]] as const)test(`${name}: a job paid in full with pieces still to send is under กำลังทำ, and closes when the person says it is done, no piece ticked for them`,async({page})=>{
  const phone=width<744,{saved}=await open(page,width,height,{path:'/jobs',list:PREPAID});
  const tab=(label:RegExp)=>page.getByRole('tablist',{name:'สถานะงาน'}).getByRole('tab',{name:label});
  await expect(tab(/^กำลังทำ/)).toContainText('1');await expect(tab(/^ปิดงาน/)).toContainText('1');
@@ -366,14 +366,33 @@ for(const [name,width,height] of [['computer',1440,900],['ipad',834,1112],['phon
  await said.evaluate(el=>el.scrollIntoView({block:'center'}));await page.waitForTimeout(300); // a page still moving closes the menu
  await said.click();await page.getByRole(phone?'menuitemradio':'menuitem',{name:phone?'เสร็จแล้ว':'ส่งงานแล้ว'}).click();
  await expect(tab(/^กำลังทำ/)).toContainText('0');await expect(tab(/^ปิดงาน/)).toContainText('2');
- await expect(page.getByRole('status').filter({hasText:'งานย่อยส่งครบ'})).toBeVisible();
+ // Owner, 2026-12-23: "พวกสถานะคลิปต่างๆ ที่กูยังไม่ได้ติ๊ก มึงอย่าติ๊กดิ"
  await expect.poll(()=>lastJob(saved)?.isPosted).toBe(true);
- expect(parts(saved)!.every(part=>part.sent&&part.sentDate==='2026-12-12')).toBe(true);
+ expect(parts(saved)).toEqual((PREPAID[0] as any).parts);expect(lastJob(saved)?.sentWhole).toBe(true);
  expect(lastJob(saved)).toMatchObject({received:10800,pending:0,payDate:'2026-12-10',postDate:'2026-12-10'});
  await page.getByRole('button',{name:'เลิกทำ',exact:true}).click();
  await expect(tab(/^กำลังทำ/)).toContainText('1');
- await expect.poll(()=>parts(saved)!.some(part=>part.sent)).toBe(false);
+ await expect.poll(()=>lastJob(saved)?.isPosted).toBe(false);
+ expect(parts(saved)).toEqual((PREPAID[0] as any).parts);
  if(phone)await noSideScroll(page);
+});
+
+// Owner, 2026-12-23, of a lot at ส่งแล้ว 8/12 whose other clips had been ticked with the job: "ที่กูยังไม่ได้ติ๊ก มึงอย่าติ๊กดิ".
+for(const [end,money] of [['ส่งงานแล้ว','owed'],['รับเงินแล้ว','owed'],['ส่งงานแล้ว','paid']] as const)test(`computer: a job with ${money} money put at ${end} keeps its ticks as the person left them, stays there after a reload, and comes back the same`,async({page})=>{
+ const lot={...(PREPAID[0] as any),isPosted:false,postDate:'2026-12-10',sentBefore:null,parts:(PREPAID[0] as any).parts.map((part:any,i:number)=>(i<2?{...part,sent:true,sentDate:day(9),stageSent:true}:i===2?{...part,date:day(9)}:part)),...(money==='owed'?{received:0,pending:10800,status:'pending',paymentStatus:'unpaid',payDate:'2026-12-27'}:{})};
+ const {saved}=await open(page,1440,900,{path:'/jobs',list:[lot]});
+ const tag=page.getByRole('button',{name:/^สถานะของ แพ็กเกจคลิปสั้น 12 คลิป/}).first();
+ await tag.click();await page.getByRole('dialog',{name:'เลือกสถานะ'}).getByRole('button',{name:end,exact:true}).click();
+ await expect.poll(()=>lastJob(saved)).toMatchObject({isPosted:true,sentWhole:true,parts:lot.parts});
+ const tab=(label:RegExp)=>page.getByRole('tablist',{name:'สถานะงาน'}).getByRole('tab',{name:label});
+ await expect(tab(/^กำลังทำ/)).toContainText('0');
+ await page.getByText('แพ็กเกจคลิปสั้น 12 คลิป',{exact:true}).filter({visible:true}).first().click();
+ const box=page.getByTestId('calendar-job-peek');
+ await expect(box).toContainText('ส่งแล้ว 2/12');
+ await expect(row(page,'คลิป 1').getByRole('checkbox')).toHaveAttribute('aria-checked','true');
+ await expect(row(page,'คลิป 3').getByRole('checkbox')).toHaveAttribute('aria-checked','false');
+ await expect(box).not.toContainText('เลย'); // closed: a clip's old day is only a day
+ await settled(page);await shot(page,`closed-untouched-${end==='รับเงินแล้ว'?'paid':money}`);
 });
 
 test('computer: the board and the calendar have a paid job with pieces left as work to do; the last tick offers to deliver it',async({page})=>{

@@ -12,15 +12,17 @@ const JOBS=[
  job('j6','พิธีกรงานเปิดตัวสินค้า','บริษัทตัวอย่าง','2026-12-05','2026-12-18',20000,{isPosted:true,received:20000,pending:0,status:'done',paymentStatus:'paid'}),
 ];
 const STAGES=[['st-1','เตรียมงาน'],['st-2','กำลังตัด'],['st-3','รอตรวจ']].map(([id,label],tone)=>({id,label,tone}));
-async function open(page:Page,width:number,height:number,path:string,saved:any[],dark=false,look?:object){
+/** `held`: jobs of the test's own, that what is saved is put into, as the server does. */
+async function open(page:Page,width:number,height:number,path:string,saved:any[],dark=false,look?:object,held?:any[]){
+ const JOBS_NOW=()=>held?[...new Map([...held.map(one=>[one.id,one] as const),...saved.filter(change=>change.table==='cashflow_jobs').map(change=>[change.id,change.op==='delete'?null:change.data] as const)]).values()].filter(Boolean) as any[]:JOBS;
  await page.clock.install({time:new Date('2026-12-12T05:00:00Z')});
  await page.route('**/api/**',r=>r.fulfill({json:{}}));
  for(const [p,j] of [['**/api/groups?*',{systemRole:'user',groups:[],invitations:[],total:0,page:0}],['**/api/profile',{userId:user.id,publicId:'SQ-1111111111',displayName:'Test user'}],['**/api/vault',{files:[]}],['**/api/popup-banners',{banners:[]}],['**/api/auth',{session:{user}}]] as const)await page.route(p,r=>r.fulfill({json:j}));
- await page.route('**/api/data*',r=>r.request().method()==='POST'?(saved.push(...r.request().postDataJSON().changes),r.fulfill({json:{ok:true}})):r.fulfill({json:{snapshot:{jobs:JOBS,expenses:[],goals:[],invoices:[],
+ await page.route('**/api/data*',r=>r.request().method()==='POST'?(saved.push(...r.request().postDataJSON().changes),r.fulfill({json:{ok:true}})):r.fulfill({json:{snapshot:{jobs:JOBS_NOW(),expenses:[],goals:[],invoices:[],
   settings:{monthlyExpense:0,monthlyRevenueGoal:20000,savingsPercentage:40,profileSetupCompleted:true,userPersona:'freelance',workStages:STAGES,...(look?{boardLook:look}:{})},
   statuses:[{id:'done',label:'จ่ายเงินครบแล้ว',behavior:'done'},{id:'pending',label:'ยังไม่จ่าย',behavior:'pending'}],job_types:['Sponsored Post'],
   notif_settings:{enabled:true,alertEmail:user.email,serviceType:'mailto',pendingQueue:[],lineUserId:'U1'},avatar_data_url:null,issuer_profile:null},
-  versions:{cashflow_jobs:Object.fromEntries(JOBS.map(j=>[j.id,1])),cashflow_expenses:{},cashflow_goals:{},cashflow_invoices:{},cashflow_documents:{settings:1,statuses:1,job_types:1,notif_settings:1}},
+  versions:{cashflow_jobs:Object.fromEntries(JOBS_NOW().map(j=>[j.id,1])),cashflow_expenses:{},cashflow_goals:{},cashflow_invoices:{},cashflow_documents:{settings:1,statuses:1,job_types:1,notif_settings:1}},
   subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}}));
  await page.addInitScript(([email,isDark])=>{sessionStorage.setItem(`cashflow_queue_checked_${email}_2026-12-12`,'1');if(isDark)localStorage.setItem('cashflow_theme_pref',JSON.stringify({mode:'dark',darkFrom:'18:00',lightFrom:'06:00',asked:true}));},[user.email,dark] as const);
  await page.setViewportSize({width,height});
@@ -148,3 +150,39 @@ test('computer: แต่งบอร์ด › พื้น turns the pictures 
  await panel.getByRole('switch',{name:'ใส่ภาพให้ทุกงานอัตโนมัติ'}).click();
  await expect(page.locator('.wb-face').first()).toBeAttached();
 });
+
+// Owner, 2026-12-23: "เรื่องปกอ่ะ กูเซ็ตค่าไหนไว้ ควรเป็นแบบนั้นนะ". Adding or deleting a job changed the pictures of others.
+for(const [device,w,h] of [['computer',1440,900],['phone',390,844]] as const)
+ test(`${device}: every job keeps its picture when others are added, deleted and changed, and after the page is read again`,async({page})=>{
+  const saved:any[]=[],phone=w<744;
+  const many=Array.from({length:14},(_,i)=>job(`k${i}`,['ตัดต่อคลิป','แก้ดราฟ 4','ถ่ายภาพสินค้า','รีวิวลิปเซรั่ม'][i%4]+` ${i+1}`,'ร้านตัวอย่าง',`2026-12-${20+i%8}`,'2026-12-30',1000+i,{startDate:`2026-12-${String(1+i%10).padStart(2,'0')}`}));
+  await open(page,w,h,'/jobs',saved,false,undefined,many);
+  const row=(id:string)=>page.locator(`[data-job-id="${id}"] .job-thumb img`).first();
+  const seen=async()=>Object.fromEntries(await Promise.all(many.filter(one=>one.id!=='k2').map(async one=>[one.id,await row(one.id).getAttribute('src')])));
+  await expect(row('k13')).toBeAttached();
+  const before=await seen();
+  // A new job that began before all of them.
+  await page.getByRole('button',{name:'เพิ่มงาน',exact:true}).first().click();
+  await page.getByLabel(/^ชื่องาน/).last().fill('ตัดต่อคลิปเปิดร้าน');
+  await page.locator('#job-form-value-input').fill('9000');
+  // Said by the form itself: while one picture melts into the next, both are on it.
+  const promised=await page.getByTestId('form-cover').getAttribute('data-cover');
+  await page.locator('form[role="dialog"] button[type="submit"]').click();
+  await expect(page.locator('form[role="dialog"]')).toHaveCount(0);
+  const added=page.locator(phone?'[data-job-id]:has-text("ตัดต่อคลิปเปิดร้าน")':'tr:has-text("ตัดต่อคลิปเปิดร้าน")').first();
+  await expect(added.locator('.job-thumb')).toHaveCount(1);
+  expect(await added.locator('.job-thumb img').getAttribute('src')).toBe(`/board-covers/${promised}-thumb.webp`);
+  expect(await seen()).toEqual(before);
+  // One deleted.
+  await page.locator('[data-job-id="k2"]').first().locator(phone?'.ksm-jobtitle':'.wb-name').click();
+  await page.getByRole('dialog').getByRole('button',{name:/^ลบงาน/}).first().click();
+  await page.getByRole('button',{name:/^(ยืนยัน|ลบ|ตกลง)/}).last().click();
+  await expect(page.locator('[data-job-id="k2"]')).toHaveCount(0);
+  expect(await seen()).toEqual(before);
+  // Read again from the server, on this or any other device.
+  await expect.poll(()=>saved.filter(change=>change.table==='cashflow_jobs'&&change.op==='set'&&change.data.photo).length).toBeGreaterThanOrEqual(many.length);
+  await page.reload();
+  await expect(row('k13')).toBeAttached();
+  await expect(page.locator('[data-job-id="k2"]')).toHaveCount(0);
+  expect(await seen()).toEqual(before);
+ });

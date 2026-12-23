@@ -1,6 +1,6 @@
 import { spokenWeekdayDate } from '../../../shared/spokenWeekday.js';
 import { onlyRemindsOn } from '../../../shared/reminderDay.js';
-import { backToWork, finishedStageQuietly, partsSentWithJob } from '../../../shared/jobStage.js';
+import { backToWork, closedWhole, finishedStageQuietly } from '../../../shared/jobStage.js';
 import { dayGiven, deliveryDayOf } from '../../../shared/deliveryDay.js';
 import { looselyIncludes } from '../../../shared/looseName.js';
 import { OTHER_INCOME_TYPE } from '../../../shared/jobTypes.js';
@@ -28,6 +28,7 @@ import { ACCOUNT_TOOLS, executeAccountTool, isAccountTool } from './accountQueri
 import { FINANCIAL_TOOLS, executeFinancialTool, isFinancialTool } from './financialQueries.js';
 import { ATTACH_TOOL, VAULT_DELETE_TOOL, VAULT_TOOLS, executeVaultTool, isVaultTool, type VaultLoader } from './vaultQueries.js';
 import { executeAccountingTool, isAccountingTool } from './accounting/tools.js';
+import { photoFor, type Pictured } from '../../../shared/jobPicture.js';
 import { DOCUMENT_ACTION_TOOLS, executeDocumentAction, isDocumentActionTool } from './documentActions.js';
 import { RECORD_ACTION_TOOLS, executeRecordAction, isRecordActionTool } from './recordActions.js';
 import { APPOINTMENT_ACTION_TOOLS, APPOINTMENT_READ_TOOLS, executeAppointmentTool, isAppointmentTool } from './appointmentTools.js';
@@ -537,6 +538,7 @@ export function createToolbox(context: ToolContext) {
   const { user } = context;
   const jobs = () => (user.jobs || []) as Job[];
   const findJob = (id: unknown) => jobs().find(job => job.id === id);
+  const born: Pictured[] = [];
   // The work board as this answer has it so far (boardTools.ts).
   const board = boardNow(context);
   // Reuse the same read within one answer. A failed read remains an error, never an empty list.
@@ -560,6 +562,8 @@ export function createToolbox(context: ToolContext) {
       // Older jobs can lack fields the app now requires; fill them the way the app's job form does.
       record.type ??= 'ยังไม่ระบุ';
       record.note ??= '';
+      // A new job's picture is given once and stays with it (shared/jobPicture.ts); several in one answer are unlike each other.
+      if (kind === 'add_job') { record.photo = photoFor([...(jobs() as unknown as Pictured[]), ...born], record as unknown as Pictured); born.push(record as unknown as Pictured); }
       // Only a new job is checked as new: a saved job from before the above-0 rule may be worth 0.
       try { validateChanges([{ table: 'cashflow_jobs', id: job.id, op: 'set', version: kind === 'add_job' ? null : 1, data: record }]); }
       catch (error) {
@@ -1078,8 +1082,9 @@ export function createToolbox(context: ToolContext) {
           if (!args.delivered && job.isPosted !== false && args.delivery_date === undefined) Object.assign(record, backToWork(job as unknown as SharedJob));
           record.isPosted = args.delivered; record.stageByHand = true;
           changes.push({ label: 'สถานะงาน', value: args.delivered ? 'ส่งงานแล้ว' : 'กำลังทำ' });
-          const out = args.delivered ? partsSentWithJob(job as unknown as SharedJob, String(record.postDate)) : {};
-          if (out.parts) { Object.assign(record, out); changes.push({ label: 'งานย่อย', value: `ส่งแล้วครบ ${out.parts.length} รายการ` }); }
+          // Its งานย่อย are ticked by the person alone.
+          if (args.delivered) Object.assign(record, closedWhole(job as unknown as SharedJob));
+          else if (job.sentWhole) record.sentWhole = false;
         }
         // A reminder to deliver on the old delivery day moves with it (the automatic 09:00 one, owner 2026-12-13).
         const followsDelivery = args.delivery_date !== undefined && args.remind_date === undefined && args.remind_time === undefined

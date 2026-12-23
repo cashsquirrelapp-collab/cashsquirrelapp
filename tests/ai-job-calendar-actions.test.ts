@@ -60,3 +60,15 @@ test('invalid dates or installment financial changes are refused while clearing 
   assert.equal(cleared.card?.kind, 'confirm');
   assert.equal(f.saved[0].record!.remindAt, null);
 });
+
+// Owner, 2026-12-23: "พวกสถานะคลิปต่างๆ ที่กูยังไม่ได้ติ๊ก มึงอย่าติ๊กดิ".
+test('a whole job said to be delivered to เลขา closes it and ticks none of its pieces; back to work, it is no longer closed', async () => {
+  const parts = [{ id: 'p-1', name: 'คลิป 1', sent: true, sentDate: '2026-10-18' }, { id: 'p-2', name: 'คลิป 2' }];
+  const f = fixture({ parts });
+  const reply = await f.run({ delivery_date: '2026-10-20', delivered: true });
+  assert.equal(reply.card?.kind, 'confirm');
+  assert.deepEqual([f.saved[0].record!.isPosted, f.saved[0].record!.sentWhole, f.saved[0].record!.parts], [true, true, parts]);
+  const back = fixture({ parts, isPosted: true, sentWhole: true });
+  await back.run({ delivered: false, delivery_date: '2026-10-28' });
+  assert.deepEqual([back.saved[0].record!.isPosted, back.saved[0].record!.sentWhole, back.saved[0].record!.parts], [false, false, parts]);
+});

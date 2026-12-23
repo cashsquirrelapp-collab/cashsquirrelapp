@@ -343,7 +343,6 @@ export const calendar: Record<string, string> = {
   'กลับไปที่ {0}': 'Back to {0}',
   'การส่งงาน': 'Delivered',
   'งานย่อย': 'Sub-tasks',
-  'งานย่อยส่งครบ': 'All sub-tasks delivered',
   'กำหนดส่งชิ้นแรก': 'First delivery day',
   'สำหรับงานเหมาหรืองานที่ส่งหลายชิ้น': 'For a package deal or work delivered in several pieces',
   'ดูอีก {0} ชิ้น': '{0} more',

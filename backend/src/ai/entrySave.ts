@@ -10,7 +10,7 @@ import { callStopAt } from './gateway.js';
 
 /** Where a saved record's row went in the connected sheet, so 🗑 removes that row too (lineEntryDelete.ts). */
 export interface EntrySheetRow { fileId: string; tab: string; row: number }
-export interface EntryDone { kind: string; path?: string; name?: string; client?: string; startDate?: string; recordId?: string; jobId?: string; sheetRow?: EntrySheetRow;
+export interface EntryDone { kind: string; path?: string; name?: string; client?: string; startDate?: string; photo?: string; recordId?: string; jobId?: string; sheetRow?: EntrySheetRow;
   sheetLater?: { kind: 'job' | 'expense'; record: Record<string, unknown> } }
 type SelfBinding = { fetch(input: string, init?: RequestInit): Promise<Response> };
 const selfBinding = () => (globalThis as { __krarokSelf?: SelfBinding }).__krarokSelf;

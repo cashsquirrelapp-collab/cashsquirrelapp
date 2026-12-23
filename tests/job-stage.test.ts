@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { asWorkStands, finishedStage, finishedStageQuietly, jobsAsWorkStands, partsSentWithJob } from '../shared/jobStage';
+import { asWorkStands, backToWork, closedWhole, finishedStage, finishedStageQuietly, jobsAsWorkStands } from '../shared/jobStage';
 import { dueDay } from '../shared/deliveryDay.js';
 import type { Job } from '../shared/types';
 import { isAfterDelivery } from '../shared/workStages';
+import { partAsJob } from '../shared/jobParts';
 import { applyDelivered } from '../backend/src/services/lineDeliveryActions';
 import { jobMonthDate } from '../shared/monthlySummary';
 import { applyFullPayment } from '../backend/src/services/lineDuePayments';
@@ -58,12 +59,28 @@ test('a paid job saved as finished stands as work in progress until its pieces a
   assert.equal(jobsAsWorkStands(list, STAGES), list);
 });
 
-test('the whole job said to be delivered ticks what is left, statuses and earlier days kept, so a later payment closes it', () => {
-  const { parts } = partsSentWithJob({ parts: clips(1) }, '2026-12-17');
-  assert.deepEqual(parts!.map(part => [part.sent, part.sentDate, part.stage]), [[true, '2026-12-10', 'st-1'], [true, '2026-12-17', 'st-1'], [true, '2026-12-17', 'st-1']]);
-  assert.deepEqual(partsSentWithJob({ parts: clips(3) }, '2026-12-17'), {});
-  const sent = applyDelivered(job({ parts: clips(1) }) as never, '2026-12-17T03:00:00.000Z');
-  assert.ok(!('error' in sent) && sent.isPosted === true && sent.parts!.every(part => part.sent));
+// Owner, 2026-12-23, of clips ticked ส่งแล้ว when the job was closed: "พวกสถานะคลิปต่างๆ ที่กูยังไม่ได้ติ๊ก มึงอย่าติ๊กดิ".
+test('the whole job said to be delivered ticks no piece; it is closed, and stays so when it is paid, until it is taken up again', () => {
+  assert.deepEqual([closedWhole({ parts: clips(1) }), closedWhole({ parts: clips(3) }), closedWhole({})], [{ sentWhole: true }, {}, {}]);
+  const before = clips(1), sent = applyDelivered(job({ parts: before }) as never, '2026-12-17T03:00:00.000Z');
+  assert.ok(!('error' in sent) && sent.isPosted === true);
+  assert.deepEqual(sent.parts, before);
+  assert.equal(asWorkStands(sent as unknown as Job, STAGES), sent, 'delivered with money owed');
+  const settled = applyFullPayment(sent as never, undefined, '2026-12-20', 'now');
+  assert.ok('job' in settled);
+  const closed = settled.job as unknown as Job;
+  assert.deepEqual([asWorkStands(closed, STAGES).isPosted, closed.parts], [true, before]);
+  assert.deepEqual(finishedStage({ isPosted: false, parts: before, ...closedWhole({ parts: before }) }, '2026-12-17'), { isPosted: true, postDate: '2026-12-17' }, 'เสร็จแล้ว chosen in the payment window');
+  // Taken up again, the pieces say how the work goes once more.
+  const again = asWorkStands({ ...closed, ...backToWork(closed) }, STAGES);
+  assert.deepEqual([again.isPosted, again.sentWhole, again.parts], [false, false, before]);
+  assert.equal(asWorkStands({ ...closed, isPosted: false }, STAGES).sentWhole, false, 'left on by any other way back to work');
+  assert.equal(asWorkStands({ ...closed, workStage: 'st-1', workStageSent: true }, STAGES).isPosted, false, 'a status of the work chosen after it');
+});
+
+test('a piece not ticked is late only while its job is open', () => {
+  const piece = { id: 'p', name: 'คลิป 1', date: '2026-12-20' };
+  assert.deepEqual([dueDay(partAsJob(piece)), dueDay(partAsJob(piece, true)), partAsJob(piece, true).isPosted], ['2026-12-20', '', false]);
 });
 
 // Owner, 2026-12-23, of paid jobs at กำลังทำ and Draft6 under ปิดงานแล้ว: "ปรับสถานะกลับมาเป็นกำลังทำ มันไม่เด้งเข้าในหมวดกำลังทำเลย".

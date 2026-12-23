@@ -5,7 +5,7 @@ import { jobNetReceivable, roundMoney } from '../../../../shared/wht';
 import { formatCurrency } from '../../utils';
 import NumberInput from '../../components/ui/NumberInput';
 
-import { finishedStage, partsLeft, partsSentWithJob } from '../../../../shared/jobStage';
+import { closedWhole, finishedStage, partsLeft } from '../../../../shared/jobStage';
 import { tr } from '../../i18n/tr';
 export type PaymentMode = 'full' | 'partial';
 
@@ -64,7 +64,7 @@ export default function JobPaymentDialog({ job, initialMode, allowPartial, allow
   if (!job) return null;
 
   const net = jobNetReceivable(job);
-  const asksStage = job.isPosted === false || partsLeft(job) > 0;
+  const asksStage = job.isPosted === false || (partsLeft(job) > 0 && !job.sentWhole);
   const received = job.received || 0;
   const remaining = roundMoney(Math.max(0, net - received));
   const partialAmount = parseFloat(amount.replace(/,/g, '')) || 0;
@@ -83,7 +83,7 @@ export default function JobPaymentDialog({ job, initialMode, allowPartial, allow
         paymentStatus: 'paid',
         payDate: date,
         // Paid in full finishes the job (owner, 2026-12-01). A client who paid before delivery: ยังทำอยู่ keeps it in progress.
-        ...(!asksStage ? {} : finished ? { ...finishedStage({ ...job, ...partsSentWithJob(job, date) }, date), ...partsSentWithJob(job, date), stageByHand: true } : { isPosted: false, stageByHand: true }),
+        ...(!asksStage ? {} : finished ? { ...finishedStage({ ...job, ...closedWhole(job) }, date), ...closedWhole(job), stageByHand: true } : { isPosted: false, stageByHand: true }),
       }, tr("รับเงินครบแล้ว"));
     } else {
       onConfirm({

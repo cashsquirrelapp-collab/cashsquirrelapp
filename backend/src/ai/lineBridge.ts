@@ -499,7 +499,7 @@ const savedJobId = (card: ConfirmCard) => /^job_id=([\w-]{1,128})$/.exec(card.sa
 function savedJobPictures(saved: ConfirmCard[], user: PictureAccount): Map<string, BoardCoverId> {
   const jobs = saved.filter(card => card.saved?.kind === 'add_job').flatMap(card => {
     const id = savedJobId(card);
-    return id ? [{ card: card.id, id, name: card.saved?.name || fieldOf(card, 'งาน', 'ชื่องาน') || '', type: fieldOf(card, 'ประเภทงาน') ?? '', startDate: card.saved?.startDate ?? todayInBangkok() }] : [];
+    return id ? [{ card: card.id, id, name: card.saved?.name || fieldOf(card, 'งาน', 'ชื่องาน') || '', type: fieldOf(card, 'ประเภทงาน') ?? '', startDate: card.saved?.startDate ?? todayInBangkok(), photo: card.saved?.photo }] : [];
   });
   const all = jobs.length ? jobPicturesOf(user, jobs) : new Map<string, BoardCoverId>();
   return new Map(jobs.flatMap(job => (all.has(job.id) ? [[job.card, all.get(job.id)!] as const] : [])));

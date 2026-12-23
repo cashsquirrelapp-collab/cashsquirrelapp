@@ -5,7 +5,8 @@ import { TONE_COLORS } from '../backend/src/ai/lineBoardCard';
 import { NO_STAGE, NO_STAGE_LABEL, PAID_LABEL, PAID_STAGE, SENT_LABEL, SENT_STAGE, TONE_HUES, groupNamesOf, groupOrder, renameGroup, reorderGroups, STAGES_MAX, STAGE_TONES, TONE_ORDER, editStage, newStageId, nextTone, ownStageOf, shiftStage, stageBefore, stageIdOf, stagePatch, stageTone, tidyStages, withStage, workStagesOf, type WorkStage } from '../shared/workStages';
 import { deliveryEdit, dueEdit, fieldsBefore, moneyEdit, paidDayEdit, paidEdit } from '../frontend/src/features/jobs/jobFieldEdits';
 import { briefParts, buildBoard, daysToDeliver, endsOf, leftToReceive, nextPayDay, paymentOf, tableOrder } from '../frontend/src/features/calendar/boardData';
-import { autoPictures, cardPictures } from '../frontend/src/features/calendar/cardPicture';
+import { autoPictures, cardPictures, photoFor } from '../frontend/src/features/calendar/cardPicture';
+import { keepPhotos } from '../shared/jobPicture';
 import { BOARD_COVERS } from '../shared/boardLook';
 import { jobFiles } from '../shared/vaultStatus';
 import { safeLineDestination } from '../shared/lineDestination';
@@ -370,4 +371,34 @@ test('a card\'s photograph suits what the job is called, is the same every time,
   assert.deepEqual([...cardPictures(jobs.map(one => (one.id === 'c' ? { ...one, cover: 'sandbar' } : one)), false)], [['c', 'sandbar']]);
   assert.equal(autoPictures({ boardLook: { noPictures: true } }), false);
   assert.equal(autoPictures({}), true);
+});
+
+// Owner, 2026-12-23: "เรื่องปกอ่ะ กูเซ็ตค่าไหนไว้ ควรเป็นแบบนั้นนะ". A picture changed by itself when another job was added, deleted, renamed or moved.
+test('a job keeps its picture whatever is done to the others, and the ones on the screen today are kept as they are', () => {
+  const at = (id: string, name: string, day: string) => job({ id, name, type: '', startDate: day });
+  const jobs = Array.from({ length: 40 }, (_, i) => at(`j${String(i * 37 % 40).padStart(2, '0')}`, ['ตัดต่อคลิป', 'แก้ดราฟ 4', 'ถ่ายภาพสินค้า', 'ORN'][i % 4], `2026-${String(1 + i % 12).padStart(2, '0')}-${String(1 + i * 5 % 28).padStart(2, '0')}`));
+  const today = cardPictures(jobs), same = (list: typeof jobs, but = '') => { const now = cardPictures(list); for (const one of list) if (one.id !== but && today.has(one.id)) assert.equal(now.get(one.id), today.get(one.id), one.id); };
+  const fresh = at('new', 'ตัดต่อคลิปเปิดร้าน', '2026-01-02');
+  const added = keepPhotos(jobs, [fresh, ...jobs]);
+  same(added);
+  assert.equal(cardPictures(added).get('new'), photoFor(jobs, fresh), 'the form shows the picture the job is going to have');
+  same(keepPhotos(jobs, jobs.slice(3)));
+  same(keepPhotos(jobs, jobs.map((one, i) => (i === 5 ? { ...one, startDate: '2026-12-30' } : one))));
+  same(keepPhotos(jobs, jobs.map((one, i) => (i === 7 ? { ...one, name: 'ถ่ายภาพงานแต่ง' } : one))));
+  // Kept once, they stand by themselves: read back in any order, with others gone or come in from LINE, nothing is worked out again.
+  assert.ok(added.every(one => one.photo));
+  same(added.filter((_, i) => i % 3 === 0).reverse());
+  assert.equal(keepPhotos(added, added), added);
+  // A job LINE saved, with its own already, moves none of those not kept yet.
+  same([...jobs, { ...at('line', 'ตัดต่อคลิป', '2026-01-01'), photo: photoFor(jobs, at('line', 'ตัดต่อคลิป', '2026-01-01')) }]);
+  // What the person chose stands over it, on that job alone, and taking it off gives back the one it had.
+  const chosen = keepPhotos(added, added.map(one => (one.id === 'j05' ? { ...one, cover: 'surfers' } : one)));
+  assert.equal(cardPictures(chosen).get('j05'), 'surfers');
+  same(chosen, 'j05');
+  same(keepPhotos(chosen, chosen.map(one => ({ ...one, cover: null }))));
+  // Several at once (a file, a list pasted) are unlike each other.
+  const many = keepPhotos([], Array.from({ length: 12 }, (_, i) => at(`m${i}`, 'คลิปรีวิว', '2026-12-01')));
+  assert.equal(new Set(many.map(one => one.photo)).size, 12);
+  // A picture the app does not have is as none.
+  assert.ok(BOARD_COVERS.includes(cardPictures([{ ...fresh, photo: 'castle' }]).get('new')!));
 });

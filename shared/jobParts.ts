@@ -131,11 +131,11 @@ export function partsGroups(parts: readonly JobPart[], settled: ReadonlySet<stri
   return { todo: parts.filter(part => !out(part)), done: parts.filter(out) };
 }
 
-/** A piece in the shape of a job, for the board, the status field and the brief, which already know how to draw one. */
-export function partAsJob(part: JobPart): Job {
+/** A piece in the shape of a job, for the board, the status field and the brief, which already know how to draw one. In a closed job (`closed`) its day is never late. */
+export function partAsJob(part: JobPart, closed = false): Job {
   return {
     id: part.id, name: part.name, type: '', client: '', value: 0, received: 0, pending: 0, status: 'pending', creditTerm: 0, payDate: null, note: part.note ?? '',
-    isPosted: part.sent === true, postDate: (part.sent ? part.sentDate : part.date) || undefined, workStage: partClosed(part) ? null : part.stage ?? null, ...(part.sent && part.stageSent ? { workStageSent: true } : {}), ...(part.fields ? { fields: part.fields } : {}),
+    isPosted: part.sent === true, postDate: (part.sent ? part.sentDate : part.date) || undefined, workStage: partClosed(part) ? null : part.stage ?? null, ...(part.sent && part.stageSent ? { workStageSent: true } : {}), ...(part.fields ? { fields: part.fields } : {}), ...(closed ? { ofClosed: true } : {}),
   };
 }
 /** The column such a piece stands in: a tick moves it nowhere, so one ticked before it had a status is still without one. */

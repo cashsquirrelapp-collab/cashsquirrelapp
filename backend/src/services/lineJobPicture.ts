@@ -7,7 +7,7 @@ import { lineAppLink } from './lineLinks.js';
 // pictures away. LINE shows JPEG and PNG only, so each cover has its own cuts under /line/job-cover: `<id>-v1.jpg` 900×346 for the
 // top of a card, `<id>-s-v1.jpg` 144×144 beside a job in a list (made from public/board-covers with ffmpeg).
 
-type PicturedJob = { id: string; name?: string; type?: string; startDate?: string | null; cover?: string | null };
+type PicturedJob = { id: string; name?: string; type?: string; startDate?: string | null; cover?: string | null; photo?: string | null };
 type Account = { jobs?: readonly unknown[]; settings?: unknown };
 
 /** Every job's picture in this account; `added` are jobs saved a moment ago, not in the account as it was read. */

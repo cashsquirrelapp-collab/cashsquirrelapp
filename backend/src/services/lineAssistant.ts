@@ -47,6 +47,7 @@ import { type LineCardCharacter, lineCard, lineDoneCard, lineJobItem, lineValueR
 import { lineSavedCard } from './lineSavedCard.js';
 import type { BoardCoverId } from '../../../shared/boardLook.js';
 import { jobPictureOf, jobPicturesOf, jobPictureUrl } from './lineJobPicture.js';
+import { photoFor, type Pictured } from '../../../shared/jobPicture.js';
 import { goalPercent } from '../../../shared/goalProgress.js';
 import { fullThaiDate } from '../ai/lineFormat.js';
 import { checkLinkedAccountWriteAccess } from './linkedAccountAccess.js';
@@ -857,6 +858,8 @@ function sheetAfterReply(userId: string, kind: 'job' | 'expense', record: Record
 export async function persistJob(user: UserRow, job: ReturnType<typeof buildJobFromDraft>): Promise<boolean> {
   try {
     if (user.operationId) job.id = createHash('sha256').update(`job:${user.user_id}:${user.operationId}`).digest('hex');
+    // Its picture is given once, here, and stays with it (shared/jobPicture.ts).
+    (job as { photo?: string }).photo = photoFor((user.jobs ?? []) as unknown as Pictured[], job as unknown as Pictured);
     validateChanges([{table:'cashflow_jobs',id:job.id,op:'set',version:null,data:job}]);
     const saved = await insertRecord('cashflow_jobs',user.user_id,job,!!user.operationId);
     user.lastWriteWasDuplicate = !saved.inserted;

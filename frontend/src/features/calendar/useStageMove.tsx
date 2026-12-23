@@ -1,7 +1,7 @@
 import React from 'react';
 import type { Job } from '../../../../shared/types';
 import { extrasEdit, extrasTotal, stageExtras } from '../../../../shared/jobExtras';
-import { backToWork, partsLeft, partsSentWithJob, takesUpAgain } from '../../../../shared/jobStage';
+import { backToWork, closedWhole, takesUpAgain } from '../../../../shared/jobStage';
 import { NO_STAGE, PAID_STAGE, SENT_STAGE, isEnd, isGroup, paidInFull, type GroupNames, stageBefore, stageIdOf, stagePatch, withStage, type WorkStage } from '../../../../shared/workStages';
 import { calculatePayDate, formatCurrency, toLocalDateKey } from '../../utils';
 import { fieldsBefore, paidEdit, unpaidEdit } from '../jobs/jobFieldEdits';
@@ -50,19 +50,17 @@ export function useStageMove({ jobs, stages, names, onMoveJob, onChangeStages, o
     // A delivered job given a status of the work is in progress again. It leaves the finished ones, so that is said wherever it was pressed.
     const again = takesUpAgain(job, stage);
     apply(job, { ...stagePatch(job, stageId), ...(again ? backToWork(job) : {}), ...money?.patch },
-      { ...stageBefore(job), ...(again ? { isPosted: true, stageByHand: job.stageByHand === true, sentBefore: job.sentBefore ?? null } : {}), ...(money ? fieldsBefore(job, money.patch) : {}) },
+      { ...stageBefore(job), ...(again ? { isPosted: true, stageByHand: job.stageByHand === true, sentBefore: job.sentBefore ?? null, ...(job.sentWhole ? { sentWhole: true } : {}) } : {}), ...(money ? fieldsBefore(job, money.patch) : {}) },
       label, here && !again, money?.words, again ? tr("กลับเป็นกำลังทำ") : null);
   };
-  // Said to be delivered as a whole, the pieces left are ticked with it, and that is said.
-  const partsWords = (job: Job) => (partsLeft(job) ? tr("งานย่อยส่งครบ") : null);
   const deliver = (job: Job, given: Partial<Job>) => {
-    const values = { ...given, ...partsSentWithJob(job, toLocalDateKey()) };
+    const values = { ...given, ...closedWhole(job) };
     const before: Partial<Job> = {
       ...fieldsBefore(job, values), ...stageBefore(job), isPosted: job.isPosted !== false, stageByHand: job.stageByHand === true, postDate: job.postDate, creditTerm: job.creditTerm, excludeHolidays: job.excludeHolidays, payDate: job.payDate,
       // Old jobs saved while in progress may carry nothing owed; putting that back would look like a payment.
       ...((job.pending || 0) > 0 || leftToReceive(job) === 0 ? { pending: job.pending } : {}),
     };
-    apply(job, { isPosted: true, stageByHand: true, workStageSent: false, pending: leftToReceive(job), ...values }, before, endWords(paidInFull({ ...job, ...values })), false, null, partsWords(job));
+    apply(job, { isPosted: true, stageByHand: true, workStageSent: false, pending: leftToReceive(job), ...values }, before, endWords(paidInFull({ ...job, ...values })));
   };
   const move = (jobId: string, stageId: string, here = false) => {
     const job = jobs.find(item => item.id === jobId);
@@ -74,7 +72,7 @@ export function useStageMove({ jobs, stages, names, onMoveJob, onChangeStages, o
       const paid = paidEdit(job, toLocalDateKey());
       if (!paid) onOpenJob?.(job.id);
       else if (!sent) deliver(job, { ...paid, postDate: job.postDate || toLocalDateKey() });
-      else { const values = { ...paid, ...partsSentWithJob(job, toLocalDateKey()) }; apply(job, { ...stagePatch(job, stageId), ...values }, { ...stageBefore(job), ...fieldsBefore(job, values) }, endWords(true), false, null, partsWords(job)); }
+      else { const values = { ...paid, ...closedWhole(job) }; apply(job, { ...stagePatch(job, stageId), ...values }, { ...stageBefore(job), ...fieldsBefore(job, values) }, endWords(true)); }
       return;
     }
     if (now === PAID_STAGE && stageId === SENT_STAGE) {

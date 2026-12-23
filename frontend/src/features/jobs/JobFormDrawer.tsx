@@ -1,4 +1,4 @@
-import { backToWork, partsLeft, partsSentWithJob } from '../../../../shared/jobStage';
+import { backToWork, closedWhole, partsLeft } from '../../../../shared/jobStage';
 import { oldDelivery } from '../../../../shared/deliveryDay';
 import React from 'react';
 import { extrasTotal } from '../../../../shared/jobExtras';
@@ -21,7 +21,7 @@ import JobReminderField, { reminderError, type ReminderAccess } from './JobRemin
 import { SheetRowLine } from '../labs/SheetSource';
 import { withField, type FieldValue } from '../../../../shared/jobColumns';
 import { ColumnRows, type ColumnTools } from '../calendar/JobColumns';
-import { cardPictures } from '../calendar/cardPicture';
+import { cardPictures, photoFor, picturesOf } from '../calendar/cardPicture';
 import { AddCover, CoverButton, CoverChoice, FormCover } from '../calendar/JobDress';
 import { tr, T } from '../../i18n/tr';
 type Payment = 'unpaid' | 'paid' | 'partial' | 'installment';
@@ -135,8 +135,10 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
   const calledNow = React.useDeferredValue(name);
   const picture = React.useMemo(() => {
     if (!open) return undefined;
+    // A saved job keeps the one it has, whatever it is called now; a new one's follows the name as it is typed.
     const wearing = { id: job?.id ?? newId, name: calledNow, type, startDate, cover };
-    return cardPictures([...jobs.filter(item => item.id !== wearing.id), wearing], autoPictures).get(wearing.id);
+    const photo = job ? picturesOf(jobs.map(item => (item.cover ? { ...item, cover: null } : item))).get(job.id) : photoFor(jobs, wearing);
+    return cardPictures([{ ...wearing, photo }], autoPictures).get(wearing.id);
   }, [open, job?.id, newId, calledNow, type, startDate, cover, jobs, autoPictures]);
   // What was typed in the person's own columns, by column: only these are saved over the job.
   const [ownTyped, setOwnTyped] = React.useState<Record<string, FieldValue | null>>({});
@@ -426,7 +428,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
       const depositPatch = payment === 'partial' && receivedFinal > 0
         ? { depositDate: depositDate || todayStr(), depositAmount: receivedFinal }
         : receivedFinal > 0 ? {} : { depositDate: null, depositAmount: 0 };
-      const stagePatch = (job.isPosted !== false) !== isPosted ? { stageByHand: true, ...(isPosted ? partsSentWithJob(job, deliveredOn) : deliveredOn === job.postDate ? backToWork(job) : { sentBefore: null }) }
+      const stagePatch = (job.isPosted !== false) !== isPosted ? { stageByHand: true, ...(isPosted ? closedWhole(job) : deliveredOn === job.postDate ? backToWork(job) : { sentBefore: null, ...(job.sentWhole ? { sentWhole: false } : {}) }) }
         : oldDay && deliveredOn !== oldDay ? { sentBefore: null } : {};
       onEdit(job.id, { ...paymentStatusPatch, ...depositPatch, ...stagePatch, ...fields, ...(cover !== (job.cover ?? null) ? { cover } : {}) });
       if (toExtras.current) onExtras?.(job.id);

@@ -9,6 +9,8 @@ export interface DayJob {
   sentBefore?: string | null;
   stageByHand?: boolean;
   parts?: readonly { sent?: boolean }[];
+  /** Only on a งานย่อย drawn as a job (partAsJob): the job it belongs to is closed. */
+  ofClosed?: boolean;
 }
 
 const keyOf = (value: unknown): string => (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : '');
@@ -25,8 +27,8 @@ export function oldDelivery(job: DayJob): boolean {
 /** The day to show: when it was delivered, or when it is to be; '' with none. */
 export const deliveryDayOf = (job: DayJob): string => (oldDelivery(job) ? '' : keyOf(job.postDate));
 
-/** The day the work still has to go out by, the only one that can be late; '' with none, or with every งานย่อย ticked ส่งแล้ว. */
-export const dueDay = (job: DayJob): string => (job.isPosted !== false || (job.parts?.length && job.parts.every(part => part.sent)) ? '' : deliveryDayOf(job));
+/** The day the work still has to go out by, the only one that can be late; '' with none, with every งานย่อย ticked ส่งแล้ว, or on a งานย่อย of a closed job. */
+export const dueDay = (job: DayJob): string => (job.isPosted !== false || job.ofClosed || (job.parts?.length && job.parts.every(part => part.sent)) ? '' : deliveryDayOf(job));
 
 /** Goes with a day the person gives a job, also when it is the same day again. */
 export const dayGiven = (job: DayJob): { sentBefore?: null } => (oldDelivery(job) ? { sentBefore: null } : {});
