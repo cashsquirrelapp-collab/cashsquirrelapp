@@ -191,3 +191,41 @@ for(const [name,width,height] of [['phone',390,844],['phone-small',360,740]] as 
  await views(page).getByRole('tab',{name:'รายการ'}).click();
  await expect(page.locator('.ksm-jobcard').first()).toBeVisible();
 });
+
+// Owner, 2026-12-23, of paid jobs at กำลังทำ and Draft6 that stood under ปิดงานแล้ว: "บางโปรเจกต์ที่กูปรับสถานะกลับมาเป็นกำลังทำ
+// มันไม่เด้งเข้าในหมวดกำลังทำเลย".
+const OWN=[{id:'st-brief',label:'รับบรีฟ',tone:0},{id:'st-do',label:'กำลังทำ',tone:7},{id:'st-d6',label:'Draft6',tone:2}];
+const IN={received:5000,pending:0,status:'done',paymentStatus:'paid',isPosted:true};
+const BACK=[
+ job('brief','รีวิวลิปเซรั่ม','2027-01-20','2027-01-27',{workStage:'st-brief'}),
+ job('clips','งาน 12 คลิป','2026-12-09','2026-12-11',{...IN,workStage:'st-do',workStageSent:true,parts:[{id:'p-1',name:'คลิป 1',sent:true,sentDate:'2026-12-09'}]}),
+ job('d6','วิดีโอเพลงประกอบ','2026-12-09','2026-12-11',{...IN,workStage:'st-d6',workStageSent:true}),
+ job('shut','ตัดต่อเบื้องหลัง','2026-12-08','2026-12-10',IN),
+ job('shut2','งานละครคุณธรรม','2026-12-07','2026-12-10',{...IN,workStage:'st-d6'}),
+];
+for(const [name,width,height] of [['computer',1440,900],['ipad',834,1112],['phone',390,844],['phone-small',360,740]] as const)test(`${name}: a closed job set back to a status of the work goes to กำลังทำ at once, its money as it was`,async({page})=>{
+ const phone=name.startsWith('phone'),saved=await open(page,width,height,'/jobs',{stages:OWN,jobs:BACK});
+ const tab=(label:RegExp)=>page.getByRole('tablist',{name:'สถานะงาน'}).getByRole('tab',{name:label});
+ // the two set back before today are there without anything pressed, and nothing is saved by looking
+ await expect(tab(/^กำลังทำ/)).toContainText('3');await expect(tab(/^ปิดงาน/)).toContainText('2');
+ await page.waitForTimeout(1500);expect(saved.filter(change=>change.table==='cashflow_jobs')).toEqual([]);
+ await clear(page);await shot(page,`back-${name}-before`);
+ if(phone)await page.setViewportSize({width,height:1900}); // a tall phone, so the list is not scrolled under its sticky top
+ const closed=page.getByRole('button',{name:/^ปิดงานแล้ว 2 งาน/});
+ if(await closed.count()&&await closed.getAttribute('aria-expanded')==='false')await closed.click();
+ await row(page,'shut').evaluate(el=>el.scrollIntoView({block:'nearest'}));await page.waitForTimeout(400);
+ await row(page,'shut').getByRole('button',{name:phone?/^เปลี่ยนสถานะงานของงาน/:/^สถานะของ/}).click();
+ if(phone)await page.getByRole('menuitemradio',{name:'Draft6',exact:true}).click();else await page.getByRole('dialog').getByRole('button',{name:'Draft6',exact:true}).click();
+ await expect(tab(/^กำลังทำ/)).toContainText('4');await expect(tab(/^ปิดงาน/)).toContainText('1');
+ await expect.poll(()=>lastJob(saved,'shut')).toMatchObject({workStage:'st-d6',workStageSent:false,isPosted:false,received:5000,pending:0,paymentStatus:'paid',postDate:'2026-12-08',payDate:'2026-12-10'});
+ const said=page.locator('.app-toast').filter({hasText:'กลับเป็นกำลังทำ'});
+ await expect(said).toBeVisible();await noSideScroll(page); // the message lies over the page for a moment; what is under it is looked at once it is gone
+await shot(page,`back-${name}-after`);
+ await said.getByRole('button',{name:'เลิกทำ'}).click();
+ await expect(tab(/^กำลังทำ/)).toContainText('3');
+ await expect.poll(()=>lastJob(saved,'shut')).toMatchObject({workStage:null,isPosted:true,received:5000,pending:0,postDate:'2026-12-08'});
+ await calm(page);
+ await tab(/^กำลังทำ/).click();
+ await expect(row(page,'clips')).toBeVisible();await expect(row(page,'d6')).toBeVisible();await expect(page.locator('[data-job-id="shut"]:visible')).toHaveCount(0);
+ await clear(page);await shot(page,`back-${name}`);
+});

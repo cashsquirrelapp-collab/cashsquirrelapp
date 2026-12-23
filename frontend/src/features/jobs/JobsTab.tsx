@@ -378,7 +378,8 @@ export default function JobsTab({
   // at once moved the row away from under the pointer -- a paid job is dated today, so it jumped to the top as the
   // newest -- and the page scrolled up after it (owner, 2026-10-24: "เวลากดรับเงินทำไมมันเด้งขึ้นด้านบน"). The list
   // sorts itself again when the view changes (search, tab, month, filters, sort) or the page is opened again.
-  // `closed` are the ones folded away at that moment: a job just paid stays in sight until then, with its เลิกทำ.
+  // `closed` are the ones folded away at that moment: a job just paid stays in sight until then, with its เลิกทำ. One taken up again
+  // leaves them at once (owner, 2026-12-23: "ปรับสถานะกลับมาเป็นกำลังทำ มันไม่เด้งเข้าในหมวดกำลังทำเลย").
   const [heldOrder, setHeldOrder] = useState<{ ids: string[]; closed: ReadonlySet<string> } | null>(null);
   const holdOrder = () => setHeldOrder(order => order ?? { ids: sortedJobsRef.current.map(j => j.id), closed: new Set(sortedJobsRef.current.filter(isClosed).map(j => j.id)) });
   React.useEffect(() => { setHeldOrder(null); }, [searchTerm, subTab, period, filters, sortBy, tableSort]);
@@ -410,7 +411,7 @@ export default function JobsTab({
   const activeFilterCount = filters.stages.length + filters.payments.length + filters.types.length;
   // With nothing asked for, the table is what is still to be done; the closed jobs wait under one line.
   const asIs = subTab === 'all' && period.kind === 'all' && !searchTerm.trim() && activeFilterCount === 0;
-  const folded = (j: Job) => (heldOrder?.ids.includes(j.id) ? heldOrder.closed.has(j.id) : isClosed(j));
+  const folded = (j: Job) => isClosed(j) && (!heldOrder?.ids.includes(j.id) || heldOrder.closed.has(j.id));
   const openRows = asIs ? sortedJobs.filter(j => !folded(j)) : sortedJobs;
   const closedRows = asIs ? sortedJobs.filter(folded) : [];
   const [closedOpen, setClosedOpen] = useState(false);

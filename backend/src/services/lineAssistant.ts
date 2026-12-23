@@ -1,4 +1,5 @@
 import { jobsAsWorkStands } from '../../../shared/jobStage.js';
+import { workStagesOf } from '../../../shared/workStages.js';
 import { isTalkMode, talkHello, type TalkMode } from '../../../shared/talkStyle.js';
 import { isPersonalLending, PERSONAL_LENDING_REPLY } from '../ai/personalLending.js';
 import { planTierOf, type PlanTier } from '../../../shared/plans.js';
@@ -233,7 +234,7 @@ export async function findUserByLineId(lineUserId: string): Promise<UserRow | nu
   }
   // Whose LINE room this message belongs to (services/lineRoom.ts), while a LINE message is being answered.
   if (data) noteRoomUser((data as UserRow).user_id);
-  return data ? { ...(data as UserRow), jobs: jobsAsWorkStands((data.jobs ?? []) as Job[]) as unknown as UserRow['jobs'] } : null;
+  return data ? { ...(data as UserRow), jobs: jobsAsWorkStands((data.jobs ?? []) as Job[], workStagesOf(data.settings)) as unknown as UserRow['jobs'] } : null;
 }
 
 function getClaudeClient(): Anthropic | null {

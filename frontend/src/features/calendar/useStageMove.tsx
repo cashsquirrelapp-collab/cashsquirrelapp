@@ -1,7 +1,7 @@
 import React from 'react';
 import type { Job } from '../../../../shared/types';
 import { extrasEdit, extrasTotal, stageExtras } from '../../../../shared/jobExtras';
-import { partsLeft, partsSentWithJob } from '../../../../shared/jobStage';
+import { backToWork, partsLeft, partsSentWithJob, takesUpAgain } from '../../../../shared/jobStage';
 import { NO_STAGE, PAID_STAGE, SENT_STAGE, isEnd, isGroup, paidInFull, type GroupNames, stageBefore, stageIdOf, stagePatch, withStage, type WorkStage } from '../../../../shared/workStages';
 import { calculatePayDate, formatCurrency, toLocalDateKey } from '../../utils';
 import { fieldsBefore, paidEdit, unpaidEdit } from '../jobs/jobFieldEdits';
@@ -11,7 +11,8 @@ import { stageWords } from './StageTag';
 import { tr } from '../../i18n/tr';
 
 // Changing a job's สถานะงาน from the board, the table or the job's page, with เลิกทำ. It is the person's own word, so it
-// changes nothing else, unless the person gave the status an amount (คิดเงินเพิ่ม, shared/jobExtras.ts). ส่งงานแล้ว is not one of them but a delivery, so it works as it does in หน้างาน: at once when the job
+// changes nothing else, unless the person gave the status an amount (คิดเงินเพิ่ม, shared/jobExtras.ts) or the job was delivered: a word of
+// the work takes it up again (shared/jobStage.ts). ส่งงานแล้ว is not one of them but a delivery, so it works as it does in หน้างาน: at once when the job
 // has its day (or is already paid), and with the day and the credit term asked first when it has not.
 // รับเงินแล้ว is a delivery with all the money in, today (owner, 2026-12-19: "กดเปลี่ยนสถานะได้เลยทันที"); taken from there back to
 // ส่งงานแล้ว the money is not in after all. Both with เลิกทำ.
@@ -46,7 +47,11 @@ export function useStageMove({ jobs, stages, names, onMoveJob, onChangeStages, o
     const money = stageMoney(job, stage);
     // A delivered job without a status is in ส่งงานแล้ว or รับเงินแล้ว, whichever its money says.
     const label = stage?.label ?? (isEnd(stageId) ? endWords(paidInFull(job)) : null);
-    apply(job, { ...stagePatch(job, stageId), ...money?.patch }, { ...stageBefore(job), ...(money ? fieldsBefore(job, money.patch) : {}) }, label, here, money?.words);
+    // A delivered job given a status of the work is in progress again. It leaves the finished ones, so that is said wherever it was pressed.
+    const again = takesUpAgain(job, stage);
+    apply(job, { ...stagePatch(job, stageId), ...(again ? backToWork(job) : {}), ...money?.patch },
+      { ...stageBefore(job), ...(again ? { isPosted: true, stageByHand: job.stageByHand === true, postDate: job.postDate } : {}), ...(money ? fieldsBefore(job, money.patch) : {}) },
+      label, here && !again, money?.words, again ? tr("กลับเป็นกำลังทำ") : null);
   };
   // Said to be delivered as a whole, the pieces left are ticked with it, and that is said.
   const partsWords = (job: Job) => (partsLeft(job) ? tr("งานย่อยส่งครบ") : null);

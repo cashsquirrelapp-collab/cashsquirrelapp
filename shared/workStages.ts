@@ -4,9 +4,9 @@ import { roundMoney } from './wht.js';
 // สถานะงาน (owner, 2026-12-18, with their own Notion "Flow Board"; then: "เริ่มจากที่ไม่มีอะไรก่อน ให้เขา add on สถานะของเขาเอง ...
 // คล้ายๆ Notion", and: "ให้ลูกค้าเพิ่มเอง อย่าไปกำหนด ให้มันเป็นช่องสถานะเลย แล้วแต่ว่าจะเพิ่มไม่เพิ่ม เผื่อเขาเขียนสถานะขนส่ง"): an empty field on
 // a job that takes the person's own words. The list starts empty; a name typed anywhere is added to it and stays for
-// every job. It never changes whether a job is delivered (isPosted) or paid (Job.status), and money only where the person gave it
-// an amount (charge): a delivered job can be
-// กำลังจัดส่ง. A status left from before the delivery is not shown after it; one chosen after it is (workStageSent).
+// every job. It never changes whether a job is paid (Job.status), and money only where the person gave it
+// an amount (charge). A delivered job given a word of the work is in progress again (jobStage.ts); one about after the delivery
+// (isAfterDelivery) leaves it delivered: a delivered job can be กำลังจัดส่ง. A status left from before the delivery is not shown after it; one chosen after it is (workStageSent).
 
 export interface WorkStage { id: string; label: string; /** Its colour, 0 to STAGE_TONES - 1: given once, changed only by the person, so it never moves with the order. */ tone?: number;
   /** Money a job gets once when it is moved here (owner, 2026-12-19; shared/jobExtras.ts). None unless the person sets one. */ charge?: number }
@@ -165,7 +165,7 @@ export function shiftStage(stages: readonly WorkStage[], id: string, by: -1 | 1)
   return next;
 }
 
-/** What choosing a status (or NO_STAGE, to empty the field) changes: the field alone, never the delivery. */
+/** What choosing a status (or NO_STAGE, to empty the field) changes in the field itself; for a delivered job see also backToWork (jobStage.ts). */
 export function stagePatch(job: Pick<Job, 'isPosted'>, stageId: string): Partial<Job> {
   const own = !isGroup(stageId);
   return { workStage: own ? stageId : null, workStageSent: own && job.isPosted !== false };
@@ -174,6 +174,14 @@ export function stagePatch(job: Pick<Job, 'isPosted'>, stageId: string): Partial
 export function stageBefore(job: Pick<Job, 'workStage' | 'workStageSent'>): Partial<Job> {
   return { workStage: job.workStage ?? null, workStageSent: job.workStageSent === true };
 }
+
+/**
+ * Names that speak of the time after the delivery: finished, on its way to the customer, or waiting for the money. Any other status of the
+ * person's own put on a delivered job says the work goes on again (owner, 2026-12-23, jobStage.ts).
+ */
+const AFTER_DELIVERY = /^(งาน|ทำ)?(เสร็จ|เรียบร้อย|สำเร็จ)|^(จบ|ปิด)(งาน|จ๊อบ|โปรเจ|แล้ว|$)|จัดส่ง|ขนส่ง|กำลังส่ง|ส่งของ|ส่งมอบ|ส่ง(งาน|ครบ)?แล้ว|(โพสต์|ลง(งาน|คลิป)?|เผยแพร่)แล้ว|วางบิล|เก็บเงิน|รับเงิน|(รอ|ค้าง)(เงิน|โอน|จ่าย|ชำระ)|(จ่าย|โอน|ชำระ)(เงิน)?แล้ว|^(done|completed?|finished|closed|delivered|shipp(ed|ing)|posted|published|paid|invoiced?|archived?)\b/i;
+const BEFORE_DELIVERY = /^(ยัง|ใกล้|เกือบ|ก่อน|เตรียม|รอ(จัด)?ส่ง)/;
+export const isAfterDelivery = (stage: Pick<WorkStage, 'label'>): boolean => { const label = stage.label.trim(); return AFTER_DELIVERY.test(label) && !BEFORE_DELIVERY.test(label); };
 
 /** The colour of a status as a class name: none, sent, paid, or t0 to t47. */
 export function stageTone(stage: { id: string; tone?: number }): string {

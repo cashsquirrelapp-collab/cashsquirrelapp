@@ -1362,12 +1362,14 @@ export default function App() {
 
   // Load working state from defaults, then the authenticated cloud snapshot.
   const [jobs, setJobs] = useState<Job[]>(cleanJobs(defaultJobs));
-  // For the pages where work is done: a paid job with งานย่อย still to send is in progress. What is saved, the sheet and the money read `jobs`.
-  const workJobs = useMemo(() => jobsAsWorkStands(jobs), [jobs]);
 
   const [goals, setGoals] = useState<Goal[]>(defaultGoals);
 
   const [settings, setSettings] = useState<AppSettings>(defaultSettings);
+  // For the pages where work is done: a job set back to a status of the work, or paid with งานย่อย still to send, is in progress
+  // (shared/jobStage.ts). What is saved, the sheet and the money read `jobs`.
+  const workStages = useMemo(() => workStagesOf(settings), [settings]);
+  const workJobs = useMemo(() => jobsAsWorkStands(jobs, workStages), [jobs, workStages]);
 
   // Persona-adjusted nav grouping -- everything stays reachable, this just decides what
   // shows up in the always-visible row by default (see PERSONA_CORE_KEYS above).
@@ -2914,7 +2916,7 @@ export default function App() {
     }
     setJobs(prev => {
       oldJob = prev.find(j => j.id === id);
-      return prev.map(j => j.id === id ? { ...asWorkStands(j), ...stamped } : j);
+      return prev.map(j => j.id === id ? { ...asWorkStands(j, workStages), ...stamped } : j);
     });
 
     // `plain`: put back, or a price worked out again (คิดเงินเพิ่ม). Paid or part paid by that, no money came in.
@@ -2932,7 +2934,7 @@ export default function App() {
       fireMascot({
         mood: 'celebrate',
         title: tr("บันทึกการรับเงินแล้ว"),
-        message: oldJob && asWorkStands({ ...oldJob, ...updated }).isPosted === false
+        message: oldJob && asWorkStands({ ...oldJob, ...updated }, workStages).isPosted === false
           ? tr("ได้รับเงินครบถ้วนแล้ว งานยังอยู่ในสถานะกำลังทำ")
           : tr("ได้รับเงินครบถ้วน งานนี้ปิดเรียบร้อยแล้ว"),
         amount: oldJob?.pending || undefined,

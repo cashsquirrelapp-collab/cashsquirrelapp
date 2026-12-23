@@ -1,4 +1,5 @@
 import { jobsAsWorkStands } from '../../../shared/jobStage.js';
+import { workStagesOf } from '../../../shared/workStages.js';
 import { rememberOwnChoice } from '../services/lineOwnChoices.js';
 import { OTHER_INCOME_TYPE } from '../../../shared/jobTypes.js';
 import { deleteSheetRows, writeEditedRecordToSheet, writeRecordToSheet } from '../services/sheetWrite.js';
@@ -222,7 +223,7 @@ export const supabaseAssistantDb: AssistantDb = {
     const absentRecords = documentVersions && typeof documentVersions === 'object'
       ? ['settings', 'issuer_profile', 'notif_settings'].filter(id => !Object.prototype.hasOwnProperty.call(documentVersions, id)).map(id => `cashflow_documents:${id}`)
       : [];
-    return { user: { ...snapshot, jobs: jobsAsWorkStands(snapshot.jobs ?? []) } as unknown as UserRow, versions, absentRecords };
+    return { user: { ...snapshot, jobs: jobsAsWorkStands(snapshot.jobs ?? [], workStagesOf(snapshot.settings)) } as unknown as UserRow, versions, absentRecords };
   },
   async reserve(input) {
     const { data, error } = await getSupabaseAdmin().rpc('cashflow_ai_reserve', {

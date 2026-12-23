@@ -203,3 +203,16 @@ test('เลขา adds one more on the saved count without being told the price
   await run('propose_edit_job', { job_id: 'job-1', piece_changes: [{ piece: 'คลิป 1', remove: true }] });
   assert.deepEqual([last().value, last().parts!.length], [50000, 1]);
 });
+
+// Owner, 2026-12-23: "บางโปรเจกต์ที่กูปรับสถานะกลับมาเป็นกำลังทำ มันไม่เด้งเข้าในหมวดกำลังทำเลย". Asked of เลขา it works as it does on the page.
+test('a paid job เลขา sets back to a status of the work is in progress again; one said to be delivered, or on its way, stays delivered', async () => {
+  const paid = { isPosted: true, received: 50000, pending: 0, status: 'done', paymentStatus: 'paid', payDate: '2026-12-10', postDate: '2026-12-08' } as Partial<Job>;
+  const { run, saved } = fixture({ workStages: [{ id: 'st-old', label: 'พาชม', tone: 3 }, { id: 'st-ship', label: 'กำลังจัดส่ง', tone: 7 }] }, [job(paid)]);
+  assert.equal(result(await run('propose_edit_job', { job_id: 'job-1', work_status: 'พาชม' })).ok, true);
+  const back = saved.at(-1)!.record as unknown as Job;
+  assert.deepEqual([back.workStage, back.isPosted, back.workStageSent, back.received, back.pending, back.postDate], ['st-old', false, false, 50000, 0, '2026-12-08']);
+  for (const args of [{ work_status: 'กำลังจัดส่ง' }, { work_status: 'พาชม', delivered: true }]) {
+    assert.equal(result(await run('propose_edit_job', { job_id: 'job-1', ...args })).ok, true);
+    assert.equal((saved.at(-1)!.record as unknown as Job).isPosted, true);
+  }
+});

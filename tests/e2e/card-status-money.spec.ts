@@ -122,10 +122,10 @@ test('computer: ส่งงานแล้ว waits for money; received, the ca
  await expect.poll(()=>lastJob(saved,'j2')).toMatchObject({isPosted:true,pending:0,paymentStatus:'paid',workStageSent:false});
  await shot(page,'e-paid-column');
  await calm(page);
- // a paid job takes one of the person's own again and stays paid
+ // a paid job takes one of the person's own again: work in progress once more, and still paid
  await cardOf(page,'j2').getByRole('button',{name:/^สถานะของ/}).click();
  await page.getByRole('dialog',{name:'เลือกสถานะ'}).getByRole('button',{name:'Approve',exact:true}).click();
- await expect.poll(()=>lastJob(saved,'j2')).toMatchObject({workStage:'st-ok',workStageSent:true,pending:0,paymentStatus:'paid'});
+ await expect.poll(()=>lastJob(saved,'j2')).toMatchObject({workStage:'st-ok',workStageSent:false,isPosted:false,pending:0,paymentStatus:'paid'});
  await expect(column(page,'st-ok').getByTestId('board-card')).toContainText('รับเงินครบ');
 });
 

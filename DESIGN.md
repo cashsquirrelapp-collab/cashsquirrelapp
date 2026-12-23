@@ -667,8 +667,11 @@ Earlier rounds, for the parts that remain:
   phone pages keep the grey track (`.ksm-scope`). Either stands under the terracotta, right over what it changes, never inside the header (owner, same day: "ปกติ UI มันวางกันอย่างนี้หรอ ไม่น่าใช่นะ ไม่สวยเลย").
 - A job's status (`workStage`, shared/workStages.ts) is an empty, optional field for the person's own words (owner, same day:
   "ให้ลูกค้าเพิ่มเอง อย่าไปกำหนด ให้มันเป็นช่องสถานะเลย แล้วแต่ว่าจะเพิ่มไม่เพิ่ม เผื่อเขาเขียนสถานะขนส่ง"). Never ship a ready-made set or
-  offer one of the app's own words as a status, and never let a status change the delivery or the payment: a delivered
-  job can be กำลังจัดส่ง. A name typed once stays in the list for every job.
+  offer one of the app's own words as a status, and never let a status change the payment. A name typed once stays in the list for every job.
+- The status says where the job stands (owner, 2026-12-23, of paid jobs at กำลังทำ and Draft6 under ปิดงานแล้ว: "ปรับสถานะกลับมาเป็นกำลังทำ
+  มันไม่เด้งเข้าในหมวดกำลังทำเลย"): a delivered job, paid or not, given a word of the work is in progress again at once, on every page and for
+  เลขา, its money untouched; its row leaves the closed ones and a line with เลิกทำ says so. Only a word about the time after the delivery
+  (กำลังจัดส่ง, รอวางบิล, เสร็จแล้ว, Done: `isAfterDelivery`) leaves it delivered.
 - One list everywhere (`StageMenu`, after the owner's own Notion the same day: "แกะหน้าตารางให้หมด ทำให้มันคล้ายๆกัน"): a press on a
   status opens it beside the field on computers and as a sheet on phones; type to find or to add, press to choose,
   ไม่ใส่สถานะ empties it, ··· renames, recolours, moves or removes (asked once when jobs have it). Each change is kept at once.

@@ -7,6 +7,7 @@
 
 import { addParts, addToBrief, editPart, partsCalled, partsOf, partClosed, partStagePatch, partTickPatch, PART_FILES_MAX, PART_NAME_MAX, PART_NOTE_MAX, PARTS_MAX } from '../../../shared/jobParts.js';
 import { PIECE_TIMES_MAX, addExtra, addPieceExtra, basePrice, countPiece, dropPieces, editExtra, extraAmount, extrasEdit, extrasOf, pieceAmount, pieceTimes, stageExtras, tidyTerms } from '../../../shared/jobExtras.js';
+import { backToWork, takesUpAgain } from '../../../shared/jobStage.js';
 import { ownStageOf, stagePatch, NO_STAGE, workStagesOf, type WorkStage } from '../../../shared/workStages.js';
 import { piecesWords, setUpBoard, stageNamed, workAboutOf, workTemplatesOf, type BoardSetup } from '../../../shared/workBoard.js';
 import { roundMoney } from '../../../shared/wht.js';
@@ -207,7 +208,9 @@ export function applyBoardFields(args: Record<string, unknown>, record: Record<s
     const typed = args.work_status.trim(), stage = typed ? stageNamed(stages, typed) : undefined;
     if (typed && !stage) return unknownStatus(stages, typed);
     const now = ownStageOf(record as unknown as Job, stages);
-    Object.assign(record, stagePatch(record as unknown as Job, stage?.id ?? NO_STAGE));
+    // Said to be delivered in the same breath, it stays delivered; else a status of the work takes a delivered job up again.
+    const again = !fresh && args.delivered !== true && takesUpAgain(record as unknown as Job, stage);
+    Object.assign(record, stagePatch(record as unknown as Job, stage?.id ?? NO_STAGE), again ? backToWork(record as unknown as Job) : {});
     if (now?.id !== stage?.id) {
       changes.push({ label: STATUS_ROW, value: now ? `${now.label} → ${stage?.label ?? 'ไม่มีสถานะ'}` : stage?.label ?? 'ไม่มีสถานะ' });
       // A status the person gave an amount: the same line the board adds when the job is moved there.

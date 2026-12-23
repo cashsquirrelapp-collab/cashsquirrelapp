@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { asWorkStands, finishedStage, finishedStageQuietly, jobsAsWorkStands, partsSentWithJob } from '../shared/jobStage';
 import type { Job } from '../shared/types';
+import { isAfterDelivery } from '../shared/workStages';
 import { applyDelivered } from '../backend/src/services/lineDeliveryActions';
 import { jobMonthDate } from '../shared/monthlySummary';
 import { applyFullPayment } from '../backend/src/services/lineDuePayments';
@@ -31,6 +32,7 @@ test('a job paid in full counts in the month the money came, whatever its stage'
   assert.equal(jobMonthDate(job({ pending: 0, payDate: '2026-12-01' }) as never), '2026-11-30', 'an old in-progress record with pending 0 and nothing received');
 });
 
+const STAGES = [{ id: 'st-1', label: 'Draft6' }, { id: 'st-2', label: 'กำลังทำ' }, { id: 'st-3', label: 'กำลังจัดส่ง' }];
 // Owner, 2026-12-23, of a paid job at ส่งแล้ว 0/12 under ปิดงานแล้ว: "ทำไมกำลังทำ มันไม่ขึ้นโปรเจคกู".
 const clips = (sent: number, total = 3) => Array.from({ length: total }, (_, at) => ({ id: `p${at}`, name: `คลิป ${at + 1}`, stage: 'st-1', ...(at < sent ? { sent: true, sentDate: '2026-12-10' } : {}) }));
 const paid = (over = {}) => job({ received: 1000, pending: 0, status: 'done', paymentStatus: 'paid', isPosted: true, postDate: '2026-12-17', payDate: '2026-12-17', ...over }) as unknown as Job;
@@ -44,14 +46,14 @@ test('money received in full does not finish a job with pieces still to send, an
 });
 
 test('a paid job saved as finished stands as work in progress until its pieces are out', () => {
-  const shown = asWorkStands(paid({ parts: clips(0) }));
+  const shown = asWorkStands(paid({ parts: clips(0) }), STAGES);
   assert.equal(shown.isPosted, false);
   assert.equal(shown.postDate, '', 'the day the money came is no deadline');
-  assert.equal(asWorkStands(paid({ parts: clips(0), postDate: '2026-12-28' })).postDate, '2026-12-28', 'a day of its own stays');
+  assert.equal(asWorkStands(paid({ parts: clips(0), postDate: '2026-12-28' }), STAGES).postDate, '2026-12-28', 'a day of its own stays');
   assert.equal(jobMonthDate(shown), jobMonthDate(paid({ parts: clips(0) })), 'the money stays in its month');
-  for (const same of [paid({ parts: clips(3) }), paid(), paid({ parts: clips(0), received: 400, pending: 600, paymentStatus: 'partial', status: 'partial' }), job({ parts: clips(0) }) as unknown as Job]) assert.equal(asWorkStands(same), same);
+  for (const same of [paid({ parts: clips(3) }), paid(), paid({ parts: clips(0), received: 400, pending: 600, paymentStatus: 'partial', status: 'partial' }), job({ parts: clips(0) }) as unknown as Job]) assert.equal(asWorkStands(same, STAGES), same);
   const list = [paid(), job() as unknown as Job];
-  assert.equal(jobsAsWorkStands(list), list);
+  assert.equal(jobsAsWorkStands(list, STAGES), list);
 });
 
 test('the whole job said to be delivered ticks what is left, statuses and earlier days kept, so a later payment closes it', () => {
@@ -60,4 +62,29 @@ test('the whole job said to be delivered ticks what is left, statuses and earlie
   assert.deepEqual(partsSentWithJob({ parts: clips(3) }, '2026-12-17'), {});
   const sent = applyDelivered(job({ parts: clips(1) }) as never, '2026-12-17T03:00:00.000Z');
   assert.ok(!('error' in sent) && sent.isPosted === true && sent.parts!.every(part => part.sent));
+});
+
+// Owner, 2026-12-23, of paid jobs at กำลังทำ and Draft6 under ปิดงานแล้ว: "ปรับสถานะกลับมาเป็นกำลังทำ มันไม่เด้งเข้าในหมวดกำลังทำเลย".
+test('a delivered job set back to a status of the work is work in progress, paid or not; its money and its month stay', () => {
+  for (const stage of ['st-1', 'st-2']) {
+    const saved = paid({ workStage: stage, workStageSent: true, postDate: '2026-12-15', parts: clips(3) }), shown = asWorkStands(saved, STAGES);
+    assert.deepEqual([shown.isPosted, shown.workStage, shown.workStageSent, shown.postDate, shown.received, shown.pending], [false, stage, false, '2026-12-15', 1000, 0]);
+    assert.equal(jobMonthDate(shown), jobMonthDate(saved));
+  }
+  const owed = asWorkStands(job({ isPosted: true, workStage: 'st-1', workStageSent: true }) as unknown as Job, STAGES);
+  assert.deepEqual([owed.isPosted, owed.pending], [false, 1000]);
+});
+
+test('a status about after the delivery, one left from before it, or one no longer in the list leaves the job delivered', () => {
+  for (const over of [{ workStage: 'st-3', workStageSent: true }, { workStage: 'st-1' }, { workStage: 'gone', workStageSent: true }]) { const same = paid(over); assert.equal(asWorkStands(same, STAGES), same); }
+  for (const label of ['กำลังจัดส่ง', 'จัดส่งแล้ว', 'เสร็จแล้ว', 'งานเสร็จสมบูรณ์', 'จบงาน', 'ปิดงาน', 'ส่งแล้ว', 'รอวางบิล', 'รอโอน', 'รอลูกค้าโอนแล้ว', 'โพสต์แล้ว', 'Done', 'Completed', 'Posted']) assert.equal(isAfterDelivery({ label }), true, label);
+  for (const label of ['กำลังทำ', 'Draft6', 'ดราฟ 3', 'รับบรีฟ', 'Approve', 'แก้งาน', 'ถ่ายเสร็จ', 'ยังไม่เสร็จ', 'ใกล้เสร็จ', 'รอจัดส่ง', 'รอลูกค้าตรวจ', 'ส่งดราฟแล้ว', 'รอโพสต์', 'Post production']) assert.equal(isAfterDelivery({ label }), false, label);
+});
+
+test('back in progress and delivered again, the status it was at does not take it up a second time', () => {
+  const working = asWorkStands(job({ workStage: 'st-1', workStageSent: true }) as unknown as Job, STAGES);
+  assert.equal(working.workStageSent, false);
+  const sent = applyDelivered(working as never, '2026-12-17T03:00:00.000Z');
+  assert.ok(!('error' in sent));
+  assert.equal(asWorkStands(sent as unknown as Job, STAGES).isPosted, true);
 });
