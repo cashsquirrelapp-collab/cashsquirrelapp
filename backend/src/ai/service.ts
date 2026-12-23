@@ -643,7 +643,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     // model cannot take it, so the rules keep it as before.
     const entry = !lending && channel === 'app' && !turnFiles(input).length && !(askAgain && pending?.length) && !waiting.length && mayBeEntryTurn(input.text, batchState, deps.now, { always: dailyOver })
       ? await entryTurn({ text: input.text, user, now: deps.now ?? new Date(), channel, always: dailyOver,
-        execute: createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel }),
+        execute: createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel, reminderTier: db.reminderTier ? () => db.reminderTier!(userId) : undefined }),
         confirm: id => confirmProposal(db, userId, id, { channel }),
         saveMany: ids => saveEntries(ids, { userId, channel, confirm: id => confirmProposal(db, userId, id, { channel }) }),
         guess: dailyOver ? undefined : async name => { const guessed = await guessCategory(config, name, allExpenseCategories(user.settings), { fetchImpl: deps.fetchImpl, signal: deps.signal }); guessUsd += guessed.costUsd; return guessed.choice; } })
@@ -658,7 +658,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     const slipAsk = !lending && !turnFiles(input).length && !talkAsked && !entry
       ? activeSlipIncome((user.notif_settings as Record<string, unknown> | undefined)?.[SLIP_INCOME_KEY], nowMs) : null;
     const slipAnswer = slipAsk ? await answerSlipIncome(slipAsk, input.text, {
-      execute: createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel }),
+      execute: createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel, reminderTier: db.reminderTier ? () => db.reminderTier!(userId) : undefined }),
       confirm: id => confirmProposal(db, userId, id, { channel }),
       cancelGroup: (group, exceptId) => (db.cancelChoices ? db.cancelChoices(userId, group, exceptId) : Promise.resolve(0)),
       taken: group => (db.choiceTaken ? db.choiceTaken(userId, group) : Promise.resolve(false)),
@@ -747,7 +747,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
         text: paid.text,
         routing: routingRecord(decideRoute({ text: input.text }, config.routingPolicy ?? 'v2'), { tier: 'direct', reason: 'preset_payment', outcome: 'direct', proposal_ids: paid.card ? [(paid.card as { id: string }).id] : [] }) };
     } else if (channel === 'app' && !turnFiles(input).length && !waiting.length && !(askAgain && pending?.length)
-      && (record = await presetRecord(input.text, createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel }), undefined,
+      && (record = await presetRecord(input.text, createToolbox({ user, proposals, memory: { remember: async () => undefined }, now: deps.now, channel, reminderTier: db.reminderTier ? () => db.reminderTier!(userId) : undefined }), undefined,
         dailyOver ? undefined : async name => { const guessed = await guessCategory(config, name, allExpenseCategories(user.settings), { fetchImpl: deps.fetchImpl, signal: deps.signal }); guessUsd += guessed.costUsd; return guessed.choice; }))) {
       // One clear record typed in the chat ("บันทึกงานตัดต่อ 3000", "ค่ากาแฟ 60"): the card from the rules, no model (owner,
       // 2026-12-03); a category the rules could not tell is the light model's short guess (guessCategory.ts).

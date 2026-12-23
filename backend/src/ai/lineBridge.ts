@@ -37,6 +37,7 @@ import { activeEntryBatch, ENTRY_BATCH_KEY, entryTurn, handedOverPaste, mayBeEnt
 import { KIND_WORDS, type EntryKind } from './batchEntries.js';
 import { entryQuestionMessages, entryReviewMessages } from './lineEntries.js';
 import { createToolbox } from './tools.js';
+import { presetRecordCall } from './presetRecord.js';
 import { proposalBaseVersion } from './proposals.js';
 import { asksForTable, lineSheetCard } from '../services/lineSheetCard.js';
 import { loadGoogle } from '../repositories/google.js';
@@ -340,7 +341,7 @@ export async function lineEntryTurn(user: UserRow, text: string, deps: { db?: As
   const reader = { ...account, notif_settings: { ...(account.notif_settings ?? {}), ...(user.notif_settings ?? {}) } } as UserRow;
   const proposals = { save: (proposal: Parameters<AssistantDb['saveProposal']>[0]) => db.saveProposal({ ...proposal, baseVersion: proposalBaseVersion(proposal, versions, absentRecords) }) };
   const turn = await entryTurn({ text, user: reader, now, channel: 'line', always: deps.always,
-    execute: createToolbox({ user: reader, proposals, memory: { remember: async () => undefined }, now, channel: 'line' }),
+    execute: createToolbox({ user: reader, proposals, memory: { remember: async () => undefined }, now, channel: 'line', reminderTier: db.reminderTier ? () => db.reminderTier!(user.user_id) : undefined }),
     confirm: deps.confirm ?? (id => confirmProposal(db, user.user_id, id, { channel: 'line' })),
     // In runs of their own (entrySave.ts), so a paste of ten still fits Workers Free's 50 calls a run.
     ...(deps.confirm ? {} : { saveMany: (ids: string[]) => saveEntries(ids, { userId: user.user_id, channel: 'line', confirm: id => confirmProposal(db, user.user_id, id, { channel: 'line' }) }) }),
@@ -378,11 +379,46 @@ export async function lineEntryTurn(user: UserRow, text: string, deps: { db?: As
   const deletable = new Set(kept ? refs.map(ref => ref.at) : []);
   const pictures = savedJobPictures(savedCards, user);
   const rows = savedItems.map((item, at): SavedEntryRow => ({ ...(pictures.size && item.entry.kind === 'job' ? { picture: pictureSquare(pictures.get(item.proposalId!)) } : {}), kind: item.entry.kind!, name: byId.get(item.proposalId!)!.saved?.name || item.entry.name, amount: item.entry.amount!, date: item.entry.date!, category: item.entry.category,
-    client: item.entry.client, path: byId.get(item.proposalId!)!.path, deletable: deletable.has(at) }));
+    client: item.entry.client, path: byId.get(item.proposalId!)!.path, deletable: deletable.has(at),
+    ...(item.entry.kind === 'job' && item.entry.deliverBy ? { sendOn: item.entry.deliverBy, ...reminderOfRow(byId.get(item.proposalId!)!) } : {}) }));
   // The card alone when everything was saved (owner, 2026-12-22: "เอาข้อความออกให้เพิ่มแค่การ์ดพอ"); what waits or failed is still said.
   const words = withoutSavedWords(turn.text);
   return { messages: [...(words ? [{ type: 'text', text: words.slice(0, 4800) }] : []), rows.length ? savedEntriesMessage(rows, turn.batch.today, kept ? deleteGroup : undefined) : savedListMessage(savedCards, user), ...rest].slice(0, 5) as LineMessage[],
     text: `${turn.text}${marks ? `\n[บันทึกแล้ว: ${marks}]` : ''}` };
+}
+
+/**
+ * One job typed with the day it is sent ("รับงานถ่ายเมนูคาเฟ่ 6,000 ส่ง 8 ม.ค.", owner 2026-12-23): read by the rules
+ * (services/jobLine.ts), prepared and saved with เลขา's own tool, so it is the card เลขา makes: its photograph, the pay day, the
+ * delivery reminder with แก้ไขเวลา. No model, no tokens. Null when nothing was prepared (the draft saves it as before).
+ */
+export async function lineDatedJob(user: UserRow, text: string, deps: { db?: AssistantDb; now?: Date; confirm?: (proposalId: string) => Promise<ConfirmResult> } = {}): Promise<{ messages: LineMessage[]; text: string } | null> {
+  const now = deps.now ?? new Date();
+  const call = presetRecordCall(text, todayInBangkok(now));
+  if (call?.name !== 'propose_add_job' || !(call.args as { delivery_date?: string }).delivery_date) return null;
+  const db = deps.db ?? supabaseAssistantDb;
+  const { user: account, versions, absentRecords } = await db.loadAccount(user.user_id);
+  if (account.user_id !== user.user_id) return null;
+  const reader = { ...account, notif_settings: { ...(account.notif_settings ?? {}), ...(user.notif_settings ?? {}) } } as UserRow;
+  const proposals = { save: (proposal: Parameters<AssistantDb['saveProposal']>[0]) => db.saveProposal({ ...proposal, baseVersion: proposalBaseVersion(proposal, versions, absentRecords) }) };
+  const run = createToolbox({ user: reader, proposals, memory: { remember: async () => undefined }, now, channel: 'line', reminderTier: db.reminderTier ? () => db.reminderTier!(user.user_id) : undefined });
+  const card = (await run(call)).card as ConfirmCard | undefined;
+  if (card?.kind !== 'confirm') return null;
+  let done: ConfirmResult;
+  try { done = await (deps.confirm ?? (id => confirmProposal(db, user.user_id, id, { channel: 'line', sheetAfterReply: true })))(card.id); }
+  catch {
+    // It may have been saved before the failure: said, never saved a second time.
+    console.error('line-assistant: a dated job was not saved');
+    const sorry = 'บันทึกงานนี้ไม่สำเร็จ กรุณาตรวจในหน้างานก่อนส่งใหม่อีกครั้ง';
+    return { messages: [{ type: 'text', text: sorry }], text: sorry };
+  }
+  const ref = recordRef(done);
+  const saved: ConfirmCard = { ...card, status: 'applied', ...(done.path ? { path: done.path } : {}),
+    saved: { kind: done.kind, ...(done.name ? { name: done.name } : {}), ...(done.client ? { client: done.client } : {}), ...(done.startDate ? { startDate: done.startDate } : {}), ...(done.photo ? { photo: done.photo } : {}), ref },
+    ...(done.reminder && done.jobId ? { appointment: { id: done.jobId, jobId: done.jobId, title: done.name || 'งาน', date: done.reminder.at, start: done.reminder.time,
+      remindAt: done.reminder.at, remindTime: done.reminder.time, ...(done.reminder.about ? { about: done.reminder.about } : {}) } } : {}) };
+  const named = [done.name, done.client].filter(Boolean).join(' · ');
+  return { messages: [savedMoneyMessage([saved], reader)], text: `บันทึกงาน “${done.name || 'งาน'}” แล้วครับ\n${savedMark('เพิ่มงานแล้ว', named, ref)}` };
 }
 
 /** The light model's category guess for an account that agreed to เลขา (guessCategory.ts, about USD 0.0002); null otherwise. */
@@ -483,6 +519,12 @@ const reminderRefused = (card: ConfirmCard) => {
   const value = fieldOf(card, 'เตือนส่งงานใน LINE');
   return value && /^ไม่ได้ตั้ง/.test(value) ? value : null;
 };
+/** A pasted job's reminder, for its row: the time it was set for, or that the month's reminders were used up. */
+function reminderOfRow(card: ConfirmCard): Pick<SavedEntryRow, 'remind' | 'noReminder'> {
+  if (reminderRefused(card)) return /โควต้า/.test(reminderRefused(card)!) ? { noReminder: true } : {};
+  const time = /เวลา (\d{1,2}:\d{2})/.exec(fieldOf(card, 'เตือนส่งงานใน LINE') ?? '')?.[1];
+  return time ? { remind: time } : {};
+}
 /** The short line of a job in a list card ("รับเงิน 23 ธ.ค. 2569"), like an expense's date. */
 function jobPaymentLine(card: ConfirmCard): string | null {
   const pay = jobPayment(card);

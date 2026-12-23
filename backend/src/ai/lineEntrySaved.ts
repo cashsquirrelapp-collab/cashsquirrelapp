@@ -17,7 +17,8 @@ import type { EntryKind } from './batchEntries.js';
 const C = LINE_CARD_COLORS;
 export interface SavedEntryRow { kind: EntryKind; name: string; amount: number; date: string; category?: string | null; client?: string; path?: string;
   /** A record of its own made by this paste (not a payment on older work): 🗑 may remove it. */ deletable?: boolean;
-  /** New work's small photograph (services/lineJobPicture.ts); null when it has none but other work here does. */ picture?: string | null }
+  /** New work's small photograph (services/lineJobPicture.ts); null when it has none but other work here does. */ picture?: string | null;
+  /** The day the work is sent, its reminder's time that day, or that the month's reminders were used up (owner, 2026-12-23). */ sendOn?: string; remind?: string; noReminder?: boolean }
 const TAG: Record<EntryKind, { word: string; color: string; fill: string }> = {
   income: { word: 'รายรับ', color: C.positive, fill: '#E7F2EB' },
   expense: { word: 'รายจ่าย', color: C.negative, fill: '#FBEAE8' },
@@ -32,6 +33,10 @@ export function entryDay(day: string, today: string): string {
   const text = `${Number(day.slice(8, 10))} ${SHORT[Number(day.slice(5, 7)) - 1]}`;
   return day.slice(0, 4) === today.slice(0, 4) ? text : `${text} ${Number(day.slice(0, 4)) + 543}`;
 }
+/** What a row says of its day: when the record happened; for work with a day to send it, that day and its reminder. */
+const rowDay = (row: SavedEntryRow, today: string) => (row.sendOn ? `ส่ง ${sendDay(row.sendOn, today)}` : entryDay(row.date, today));
+/** A coming day within the year needs no year ("8 ม.ค." said in December), so its reminder's time fits on the line. */
+const sendDay = (day: string, today: string) => { const near = Date.parse(day) - Date.parse(today) < 330 * 86_400_000; return near ? entryDay(day, today).replace(/ \d{4}$/, '') : entryDay(day, today); };
 const baht = (value: number) => `฿${value.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 const MAX_ROWS = 10;
 /** Many records (owner, 2026-12-17: "ส่งการ์ดแจ้งเตือนมา 30 ฉบับเป็นการ์ดเดียว"): past ten, each is one slim row, as many as one
@@ -53,7 +58,7 @@ function slimRow(row: SavedEntryRow, at: number, today: string): unknown[] {
         { type: 'text', text: `${at + 1}. ${row.name.slice(0, 50)}`, size: 'sm', weight: 'bold', color: C.text, flex: 1, wrap: false },
         { type: 'text', text: `${sign}${baht(row.amount)}`, size: 'sm', weight: 'bold', color: tag.color, flex: 0, align: 'end', wrap: false },
       ] },
-      { type: 'text', text: `${entryDay(row.date, today)} · ${label.slice(0, 30)}`, size: 'xxs', color: C.muted, wrap: false },
+      { type: 'text', text: `${rowDay(row, today)} · ${label.slice(0, 30)}`, size: 'xxs', color: C.muted, wrap: false },
     ] },
   ];
 }
@@ -99,7 +104,7 @@ function recordRow(row: SavedEntryRow, at: number, today: string, groupId?: stri
         { type: 'text', text: `${sign}${baht(row.amount)}`, size: 'md', weight: 'bold', color: tag.color, flex: 0, align: 'end', wrap: false },
       ] },
       { type: 'box', layout: 'horizontal', spacing: 'sm', alignItems: 'center', contents: [
-        { type: 'text', text: entryDay(row.date, today), size: 'xs', color: C.muted, flex: 1, wrap: false },
+        { type: 'text', text: `${rowDay(row, today)}${row.remind ? ` · เตือน ${row.remind} น.` : ''}`, size: 'xs', color: C.muted, flex: 1, wrap: false },
         ...buttons,
       ] },
     ] },
@@ -214,6 +219,7 @@ function entriesCard(rows: SavedEntryRow[], today: string, groupId: string | und
           ...(owed ? [figure(`รอรับ ${baht(owed)}`, C.accent)] : []),
         ] },
       ] }] : []),
+      ...(rows.some(row => row.noReminder) ? [{ type: 'text', text: `ไม่ได้ตั้งเตือนวันส่ง ${rows.filter(row => row.noReminder).length} งาน เพราะโควต้าเตือนเดือนนั้นครบแล้ว`, size: 'xs', color: C.muted, margin: 'lg', wrap: true }] : []),
       // Not saved yet: what to check, then ยืนยันที่รอ below, which confirms every one of them.
       ...(wait ? [
         { type: 'text', text: `ยังไม่บันทึก ${wait.items.length} รายการ ตรวจก่อนกดยืนยัน`, size: 'sm', weight: 'bold', color: C.text, margin: rows.length ? 'xxl' : 'none', wrap: true },

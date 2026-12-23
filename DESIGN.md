@@ -589,7 +589,12 @@ Earlier rounds, for the parts that remain:
 - Jobs in LINE work the same way: "บันทึกงาน / เพิ่มงาน / จดงาน / มีงาน / รับงาน / ได้งาน …" in everyday words becomes
   the draft card (ยืนยันบันทึก even when everything is there; เติมข้อมูล / แก้ไข and tap answers when something is
   missing), never questions; "เครดิต 30 วัน", "หัก 3%", "ให้ร้านบี", "มัดจำ 2000", "ยอด 6000 ยังไม่ได้รับเงิน" typed
-  afterwards fill it. Several jobs or a date in one message stay with เลขา (it can record them all and their dates).
+  afterwards fill it. Two jobs on one line, or a day a rule cannot place, stay with เลขา.
+- Work with a day to send it (owner, 2026-12-23): "ส่ง 8 ม.ค." is read as a day still to come, never as the amount. One job is
+  its own full card (photograph, pay day, kind of work, status, the 09:00 delivery reminder with แก้ไขเวลา), the same card
+  เลขา makes. Several jobs in one message, a line each, are one card however many: each row its photograph, client, amount
+  and "ส่ง 8 ม.ค. · เตือน 09:00 น." (no year for a day within the coming year, so the line fits). When the month's reminders
+  run out, one line under the total says how many jobs have none.
 - The confirm button is on every job and expense card (owner, 2026-10-30: "ปุ่มเสร็จสิ้นมันยังไม่มี"): a job needs only
   its name and amount; payment not said shows and saves as ยังไม่ได้รับเงิน (tap answers change it). Complete: ยืนยันบันทึก
   first, then แก้ไขรายการ and ยกเลิก. Missing the name or amount: เติมข้อมูล / แก้ไข first, then ยืนยันบันทึก and

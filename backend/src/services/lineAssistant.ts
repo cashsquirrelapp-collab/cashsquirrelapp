@@ -430,6 +430,8 @@ export interface ClassifyResult {
   jobWhtRate?: number;
   /** The day money already in arrived ("แม่โอนให้ 3000 เมื่อวาน"). */
   jobPaidDate?: string;
+  /** The day the work is to be sent ("ส่ง 8 ม.ค."): saved with เลขา's own tool, so its reminder is set too (presetRecord.ts). */
+  jobDeliveryDate?: string;
   expenseName?: string;
   expenseCategory?: string;
   expenseAmount?: number;
@@ -1333,6 +1335,8 @@ export interface LineAssistantDependencies {
   deliveredTurn?: (user: UserRow, text: string) => Promise<{ messages: LineMessage[]; text: string } | null>;
   /** A paste of many records and the answers to its questions (ai/batchTurn.ts); null when the message is neither. */
   entryTurn?: (user: UserRow, text: string, options?: { always?: boolean }) => Promise<{ messages: LineMessage[]; text: string } | null>;
+  /** One job typed with the day it is sent, saved with เลขา's tool (ai/lineBridge.ts lineDatedJob). */
+  datedJob?: (user: UserRow, text: string) => Promise<{ messages: LineMessage[]; text: string } | null>;
   /** A paste of records the rules stepped away from, for เลขา to read (ai/lineBridge.ts linePastedForAssistant). */
   pastedForAssistant?: (user: UserRow, text: string) => Promise<boolean>;
   /** Drops the rule-made document draft once เลขา has prepared the document itself (tests replace the write). */
@@ -1413,6 +1417,8 @@ const lineDeliveredTurn: NonNullable<LineAssistantDependencies['deliveredTurn']>
   (await import('../ai/lineDelivered.js')).lineDeliveredTurn(user, text);
 const lineEntryTurn: NonNullable<LineAssistantDependencies['entryTurn']> = async (user, text, options) =>
   (await import('../ai/lineBridge.js')).lineEntryTurn(user, text, options);
+const lineDatedJob: NonNullable<LineAssistantDependencies['datedJob']> = async (user, text) =>
+  (await import('../ai/lineBridge.js')).lineDatedJob(user, text);
 const linePastedForAssistant: NonNullable<LineAssistantDependencies['pastedForAssistant']> = async (user, text) =>
   (await import('../ai/lineBridge.js')).linePastedForAssistant(user, text);
 const LINE_AI_COMMAND = /^(ยืนยัน|ยกเลิก)รายการเลขา (p_[0-9a-f-]{36})$/;
@@ -2133,6 +2139,18 @@ async function handleAssistantMessageInner(
   if (result.intent === 'add_job' && pendingExpenseDraft) await (dependencies.clearExpenseDraft ?? clearExpenseDraft)(user);
   if (result.intent === 'add_expense' && pendingDraft) await (dependencies.clearJobDraft ?? clearJobDraft)(user);
 
+  if (result.intent === 'add_job' && result.jobDeliveryDate) {
+    // "ส่ง 8 ม.ค.": the card เลขา makes, with its reminder (owner, 2026-12-23). Not prepared: the draft below keeps the day.
+    const dated = await (dependencies.datedJob ?? lineDatedJob)(user, trimmed)
+      .catch(() => { console.error('line-assistant: a dated job was not prepared'); return null; });
+    if (dated) {
+      if (pendingDraft) { try { await (dependencies.clearJobDraft ?? clearJobDraft)(user); } catch { console.error('line-assistant: the older job draft was not cleared'); } }
+      const keep = () => (dependencies.saveHistory ?? saveChatHistory)(user, trimmed.slice(0, 200), dated.text.slice(0, 1000)).catch(() => console.error('line-assistant: chat history not saved'));
+      if (!afterReply(keep, { first: true })) await keep();
+      return dated.messages;
+    }
+  }
+
   if (result.intent === 'add_job') {
     // Merge onto whatever was already captured from an earlier incomplete message -- a field
     // this message provides always overrides the stored one, but a field it doesn't mention
@@ -2150,6 +2168,7 @@ async function handleAssistantMessageInner(
       ...(result.jobInstallmentCount !== undefined && { installmentCount: result.jobInstallmentCount }),
       ...(result.jobWhtRate !== undefined && { whtRate: result.jobWhtRate }),
       ...(result.jobPaidDate !== undefined && { paidDate: result.jobPaidDate }),
+      ...(result.jobDeliveryDate !== undefined && { deliveryDate: result.jobDeliveryDate }),
     };
     // An explicit status change supersedes an earlier deposit amount.
     if (result.jobPaymentStatus === 'pending' || result.jobPaymentStatus === 'paid') delete merged.receivedAmount;

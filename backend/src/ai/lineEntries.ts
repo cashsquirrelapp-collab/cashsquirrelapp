@@ -49,7 +49,7 @@ function rowDetail(item: PreparedEntry, today: string): { line: string; note: st
   const parts = [day(entry.date, today)];
   if (entry.kind !== 'expense') parts.push(entry.client || 'ไม่ระบุลูกค้า');
   if (entry.kind === 'expense' && entry.category) parts.push(entry.category);
-  if (entry.kind === 'job') parts.push(entry.delivered ? `ส่งแล้ว ${day(entry.deliveredOn ?? entry.date, today)}` : 'ยังไม่ส่งงาน', `เครดิต ${entry.creditDays ?? 0} วัน`);
+  if (entry.kind === 'job') parts.push(entry.delivered ? `ส่งแล้ว ${day(entry.deliveredOn ?? entry.date, today)}` : entry.deliverBy ? `ส่ง ${day(entry.deliverBy, today)}` : 'ยังไม่ส่งงาน', `เครดิต ${entry.creditDays ?? 0} วัน`);
   if (entry.kind === 'income' && entry.jobId) parts.push('เงินของงานที่รอรับอยู่');
   if (entry.kind === 'income' && entry.total) parts.push(`มัดจำของงาน ${baht(entry.total)}`);
   if (entry.whtRate) parts.push(`หัก ณ ที่จ่าย ${entry.whtRate}%`);

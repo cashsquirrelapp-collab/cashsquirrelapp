@@ -72,13 +72,13 @@ const FILLER = /(?:\s*(?:ให้หน่อย|หน่อย|ด้วย|�
  * Words that start a client's name, kept with the word after them ("บริษัท แบรนด์เอ", "นาย A"). A person's title too
  * (owner, 2026-11-13: "ลูกค้านาย A" was read as a client called "นาย"); นางสาว before นาง, and นายหน้า / นายจ้าง are words.
  */
-const COMPANY = /^(?:บริษัท|บจก\.?|หจก\.?|ห้างหุ้นส่วน(?:จำกัด)?|ร้าน|คุณ|นางสาว|น\.ส\.|นาง|นาย(?!หน้า|จ้าง)|ดร\.|โรงแรม|โรงเรียน|มูลนิธิ|สำนักงาน|สตูดิโอ|คลินิก|สมาคม|กลุ่ม)/u;
+export const COMPANY = /^(?:บริษัท|บจก\.?|หจก\.?|ห้างหุ้นส่วน(?:จำกัด)?|ร้าน|คุณ|นางสาว|น\.ส\.|นาง|นาย(?!หน้า|จ้าง)|ดร\.|โรงแรม|โรงเรียน|มูลนิธิ|สำนักงาน|สตูดิโอ|คลินิก|สมาคม|กลุ่ม)/u;
 /**
  * How people name a person they work for (owner, 2026-11-13): พี่บี, น้องเอ, อาจารย์สมชาย, อ.สมชาย, ครู, หมอ, เจ๊แดง, เฮีย,
  * ป้า, ลุง, ผศ./รศ./ศ., Mr./Mrs./Ms./Miss/Dr. Read as the start of a client's name only after ให้ / ลูกค้า / สำหรับ (never
  * on their own: "ครูสอนพิเศษ" is work), and kept with the word after them unless that word starts the work.
  */
-const PERSON = /^(?:พี่|น้อง|อาจารย์|อ\.|ครู|หมอ|เจ๊|เฮีย|ป้า|ลุง|ผศ\.|รศ\.|ศ\.|(?:[Mm](?:rs?|s|iss)|[Dd]r)(?![a-z])\.?)/u;
+export const PERSON = /^(?:พี่|น้อง|อาจารย์|อ\.|ครู|หมอ|เจ๊|เฮีย|ป้า|ลุง|ผศ\.|รศ\.|ศ\.|(?:[Mm](?:rs?|s|iss)|[Dd]r)(?![a-z])\.?)/u;
 /** Words that name the amount ("ยอด 4,000", "มูลค่างาน 5,000", "ราคาอยู่ที่ 3,000"), shared with jobs (lineQuickDraft.ts). */
 export const AMOUNT_WORD = '(?:ยอด(?:เงิน|รวม)?|ราคา(?:งาน)?|มูลค่า(?:งาน)?|ค่างาน|ค่าจ้าง|จำนวนเงิน|รวม)\\s*(?:อยู่ที่|ที่|คือ)?';
 /** A word that begins what the work is ("งานรื้อ…", "ค่าออกแบบ"). */

@@ -1,5 +1,6 @@
 import { OTHER_INCOME_TYPE } from '../../../shared/jobTypes.js';
 import { fitCategory, guessExpenseCategory } from '../../../shared/expenseCategory.js';
+import { headsJobs, jobWords, namesADay, startsAsWork, takeDelivery, workTypeOf } from '../services/jobLine.js';
 import { addDays, EXPENSE_CATEGORIES, parseThaiDate, thaiDayText } from '../services/lineJobQuestions.js';
 
 // Many records pasted at once (owner, 2026-11-16: "ถ้าสมมติบันทึกประมาณ 10 ถึง 20 ถึง 30 งาน ... ยังไม่แม่นยำ ... มันนับเอาแค่อันที่
@@ -32,6 +33,10 @@ export interface Entry {
   total: number | null;
   delivered: boolean | null;
   deliveredOn: string | null;
+  /** The day the work is to be sent ("ส่ง 8 ม.ค."), still to come; a batch kept from before 2026-12-23 has none. */
+  deliverBy?: string | null;
+  /** The line names a day the rules cannot place (two days, "ส่งอาทิตย์หน้า"): the paste goes to เลขา. */
+  unclear?: boolean;
   category: string | null;
   /** Income for a job already waiting for payment in the account (asked, never guessed). */
   jobId: string | null;
@@ -136,6 +141,8 @@ function lastMonth(date: string): string {
 
 // Numbers that count something other than baht ("5 คลิป", "2 แก้ว", "3 วัน"): never the amount unless marked as baht.
 const UNIT_AFTER = /^\s*(?:คลิป|ชิ้น|วัน|ครั้ง|คน|ชม\.?|ชั่วโมง|เดือน|ปี|%|งวด|รูป|ภาพ|ตัว|อัน|แก้ว|กล่อง|ขวด|ห่อ|จาน|ที่|ลิตร|กม\.?|กิโล|โมง|นาที|ตอน|เรื่อง|บท|หน้า|ไฟล์|โพสต์|สตอรี่|แผ่น|ใบ|ชุด|คัน|ห้อง|เครื่อง|เพลง|ข้อ|รอบ|คอร์ส|คาบ|วิดีโอ|วีดีโอ|รีล|ep\b|reel|post|story|x\b|×)/i;
+/** "งานใหม่ 5 งาน", "2 โปรเจกต์": how many jobs, never ฿5. */
+const JOBS_AFTER = /^\s*(?:งาน|รายการ|โปรเจกต์|โปรเจ็กต์|โปรเจค|ดีล|เจ้า)(?![ก-๛])/u;
 const NUMBER = /(฿\s*)?(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?\s*(k|K|พัน|หมื่น|แสน)?(?![\d.])(\s*(?:บาท|บ\.|฿|\.-))?/g;
 const SCALE: Record<string, number> = { k: 1000, K: 1000, พัน: 1000, หมื่น: 10_000, แสน: 100_000 };
 
@@ -146,7 +153,7 @@ export function takeAmount(text: string): { amount: number | null; rest: string 
     const index = match.index ?? 0;
     const after = text.slice(index + match[0].length);
     const marked = Boolean(match[1] || match[5]);
-    if (!marked && !match[4] && UNIT_AFTER.test(after)) continue;
+    if (!marked && !match[4] && (UNIT_AFTER.test(after) || (Number(match[2]) < 100 && JOBS_AFTER.test(after)))) continue;
     const value = Number(`${match[2].replace(/,/g, '')}${match[3] ?? ''}`) * (match[4] ? SCALE[match[4]] : 1);
     if (!Number.isFinite(value) || value <= 0) continue;
     found.push({ value: Math.round(value * 100) / 100, marked, index, length: match[0].length });
@@ -161,7 +168,7 @@ const INCOME_START = /^(?:รับเงิน|ได้รับเงิน|�
 const PAYER = /^(ลูกค้า\S*?|คุณ\S+|พี่\S+|น้อง\S+|บริษัท\s?\S+|บจก\.?\s?\S+|หจก\.?\s?\S+|ร้าน\S+)\s*(?:โอน(?:เงิน)?(?:มา|ให้)?|จ่าย(?:เงิน)?(?:มา|ให้)?|ชำระ(?:เงิน)?)(?:แล้ว)?/;
 const UNPAID = /ยังไม่(?:ได้)?(?:จ่าย|โอน|ชำระ|รับเงิน)|ค้าง(?:จ่าย|รับ|ชำระ)|รอรับเงิน|รอโอน|วางบิล|เครดิต/;
 const HIRED = /^(.*?)(?:จ้าง|ว่าจ้าง)(?!งานต่อ)\s*(.*)$/;
-const GOT_JOB = /^(?:ได้งาน|รับงาน|รับจ้าง|งานใหม่)\s*/;
+const GOT_JOB = /^(?:(?:ช่วย|รบกวน|ขอ|ฝาก)\s*)?(?:(?:บันทึก|เพิ่ม|จด|ลง|มี|ได้|รับ)\s*(?:งาน|โปรเจกต์|โปรเจ็กต์|โปรเจค)(?:ใหม่)?|รับจ้าง|งานใหม่)\s*/;
 const INCOME_ANY = /รับเงิน|ได้รับ|ได้เงิน|เงินเข้า|รายรับ|รายได้|รับโอน|โอนเข้า|มัดจำ|รับชำระ|รับจาก|ขายได้|ดอกเบี้ย|ปันผล|อั่งเปา|แต๊ะเอีย|เงินคืน/;
 const EXPENSE_ANY = /จ่าย|ซื้อ|เสียค่า|รายจ่าย/;
 // Owner, 2026-12-16: "ค่าคอมร้าน… 6,000 จ่ายวันที่ 28" was read as an expense (จ่าย is the day the shop pays). Commission is
@@ -183,11 +190,17 @@ function splitFrom(text: string): { name: string; client: string } {
   return { name: before && !/^(?:เงิน|ค่า)$/.test(before) ? `${before} ${after}` : after, client: '' };
 }
 
-/** One record line read by the rules (the day of a heading line above it when the line says none). */
-export function readEntry(raw: string, line: number, today: string, headingDay: string | null): Entry {
+/** One record line read by the rules (the day of a heading line above it when the line says none). `asJob`: the list around it
+ *  says it is work, though the line itself does not. */
+export function readEntry(raw: string, line: number, today: string, headingDay: string | null, asJob = false): Entry {
   const text = tidy(raw).replace(BULLET, '');
   const assumed: string[] = [];
-  let { date, rest } = takeDate(text, today);
+  // "ส่ง 8 ม.ค." is the day the work goes out, still to come: never the day of the record (owner, 2026-12-23).
+  const sending = takeDelivery(text, today);
+  let { date, rest } = takeDate(sending ? sending.rest : text, today);
+  // Another day beside it (when the money comes, when it is shot), or a day that could be two: not for a rule to say.
+  const unclear = Boolean(sending && (!sending.day || date || namesADay(rest)));
+  if (sending) date = null;
   if (!date && headingDay) date = headingDay;
   let creditDays: number | null = null;
   const credit = /เครดิต\s*(?:เทอม)?\s*(\d{1,3})\s*วัน/.exec(rest);
@@ -204,6 +217,8 @@ export function readEntry(raw: string, line: number, today: string, headingDay: 
   let client = '';
   let deposit = false;
   let delivered: boolean | null = null;
+  // Work with a day to send it, or work by the list around it; money already in, or paid out, is still read as that.
+  const work = (sending || asJob) && !EXPENSE_START.test(rest) && !INCOME_START.test(rest) && !COMMISSION.test(rest);
   const payer = PAYER.exec(rest);
   if (/^ลูกค้า\S*\s*ยังไม่/.test(rest)) kind = 'job';
   else if (payer) {
@@ -227,7 +242,7 @@ export function readEntry(raw: string, line: number, today: string, headingDay: 
   } else if (INCOME_START.test(rest)) {
     kind = 'income';
     name = clean(rest.replace(/^(?:รับเงิน|ได้รับเงิน|ได้รับ|ได้เงิน|เงินเข้า|รับโอน|โอนเข้า|รับชำระ|รับ|ขายได้)\s*/, ''));
-  } else if (HIRED.test(rest) || GOT_JOB.test(rest) || UNPAID.test(rest) || creditDays !== null) {
+  } else if (work || HIRED.test(rest) || GOT_JOB.test(rest) || UNPAID.test(rest) || creditDays !== null) {
     kind = 'job';
   } else if (INCOME_ANY.test(rest)) {
     kind = 'income';
@@ -246,7 +261,7 @@ export function readEntry(raw: string, line: number, today: string, headingDay: 
     if (DELIVERED.test(name)) delivered = true;
     else if (NOT_DELIVERED.test(name)) delivered = false;
     name = clean(name.replace(DELIVERED, '').replace(NOT_DELIVERED, '').replace(UNPAID, '').replace(/ยังไม่(?:ได้)?/, ''));
-    const hired = HIRED.exec(name);
+    const hired = GOT_JOB.test(name) ? null : HIRED.exec(name);
     if (hired) {
       const who = clean(hired[1]);
       client = /^ลูกค้า$/.test(who) ? '' : clean(who.replace(/^ลูกค้า\s*/, ''));
@@ -254,8 +269,9 @@ export function readEntry(raw: string, line: number, today: string, headingDay: 
     } else {
       name = clean(name.replace(GOT_JOB, ''));
       const from = splitFrom(name);
-      name = from.name;
-      client = from.client;
+      const named = from.client ? from : jobWords(sending ? sending.rest : text, from.name);
+      name = named.name;
+      client = named.client;
     }
     if (/^ลูกค้า\S*$/.test(name)) name = '';
   }
@@ -265,7 +281,8 @@ export function readEntry(raw: string, line: number, today: string, headingDay: 
   if (kind !== 'expense' && !client) assumed.push('ไม่ระบุลูกค้า');
   if (kind !== 'expense' && !wht) assumed.push('ไม่หัก ณ ที่จ่าย');
   return { line, text, kind, name: name.slice(0, 200), amount, date, client: client.slice(0, 200), creditDays, whtRate, deposit, total: null,
-    delivered, deliveredOn: null, category, jobId: null, settled: [], skip: false, assumed };
+    delivered, deliveredOn: null, ...(sending ? { deliverBy: sending.day } : {}), ...(unclear || (sending && kind !== 'job') ? { unclear: true } : {}),
+    category, jobId: null, settled: [], skip: false, assumed };
 }
 
 const isDateLine = (text: string, today: string) => {
@@ -284,7 +301,18 @@ const secondAmount = (entry: Entry) => entry.amount !== null && (takeAmount(entr
 /** The lines are not plainly one record each: names or headings on lines of their own, or lines with more than one amount. */
 export function unsureEntries(entries: Entry[]): boolean {
   // A commission line may hold a percentage of sales ("5% จากยอดขาย 120,000"): เลขา works the sum out, not a rule.
-  return entries.filter(entry => entry.amount === null).length >= 2 || entries.some(secondAmount) || entries.some(entry => COMMISSION.test(entry.text));
+  return entries.filter(entry => entry.amount === null).length >= 2 || entries.some(secondAmount) || entries.some(entry => entry.unclear || COMMISSION.test(entry.text));
+}
+
+/** A line that is only a detail ("ส่ง 8 ม.ค.", "เครดิต 30 วัน", "หัก 3%") belongs to the record written above it. */
+function withDetails(lines: string[], today: string): string[] {
+  const out: string[] = [];
+  for (const line of lines) {
+    const left = clean((takeDelivery(line, today)?.rest ?? line).replace(/เครดิต\s*(?:เทอม)?\s*\d{1,3}\s*วัน|หัก\s*(?:ณ\s*ที่\s*จ่าย)?\s*\d{1,2}\s*%/g, ''));
+    if (!left && out.length && takeAmount(takeDate(out[out.length - 1], today).rest).amount !== null) out[out.length - 1] += ` ${line}`;
+    else out.push(line);
+  }
+  return out;
 }
 
 /**
@@ -294,7 +322,7 @@ export function unsureEntries(entries: Entry[]): boolean {
  * (when เลขา cannot take it: not on for the account, or past the day's fair use).
  */
 export function parseEntries(input: string, today: string, now = new Date(), options: { always?: boolean } = {}): EntryBatch | null {
-  const lines = input.split(/\r?\n/).map(line => tidy(line).replace(BULLET, '')).filter(Boolean);
+  const lines = withDetails(input.split(/\r?\n/).map(line => tidy(line).replace(BULLET, '')).filter(Boolean), today);
   if (lines.length < 2) return null;
   if (lines.some(line => QUESTION.test(line) || DOCUMENT.test(line) || EDIT.test(line))) return null;
   const withAmount = lines.filter(line => takeAmount(takeDate(line, today).rest).amount !== null).length;
@@ -302,6 +330,8 @@ export function parseEntries(input: string, today: string, now = new Date(), opt
   const entries: Entry[] = [];
   let heading: string | null = null;
   let ignored = 0;
+  // "งานใหม่ 5 งาน" above the list: every line under it is work unless it says otherwise.
+  let jobsBelow = false;
   lines.forEach((text, index) => {
     const hasAmount = takeAmount(takeDate(text, today).rest).amount !== null;
     if (!hasAmount) {
@@ -312,6 +342,7 @@ export function parseEntries(input: string, today: string, now = new Date(), opt
       if (index === 0 || (index === lines.length - 1 && CLOSING.test(text)) || CLOSING.test(text)) {
         const said = takeDate(text, today).date;
         if (index === 0 && said) heading = said;
+        if (index === 0 && headsJobs(text)) jobsBelow = true;
         ignored += 1;
         return;
       }
@@ -319,6 +350,15 @@ export function parseEntries(input: string, today: string, now = new Date(), opt
     entries.push(readEntry(text, entries.length + 1, today, heading));
   });
   if (entries.length < 2) return null;
+  // A line that does not say what it is, in a list of jobs (a heading that says so, or work first and nothing else said), or one
+  // that begins as paid work does ("ตัดต่อคลิป 3,000"), is a job (owner, 2026-12-23: five jobs on five lines became expenses).
+  // Everyday spending the rules know ("แท็กซี่ 120") stays an expense, and so does anything else with no kind (settleEntries).
+  const jobsOnly = entries[0].kind === 'job' && entries.every(entry => entry.kind === 'job' || !entry.kind);
+  entries.forEach((entry, at) => {
+    // "ถ่ายเมนูคาเฟ่" is work though คาเฟ่ alone would be food; "กาแฟ 60" among jobs is still coffee.
+    if (entry.kind || !(jobsBelow || startsAsWork(entry.name) || (jobsOnly && !guessExpenseCategory(entry.name)))) return;
+    entries[at] = readEntry(entry.text, entry.line, today, entry.date, true);
+  });
   if (!options.always && lines.length <= HAND_OVER_MAX_LINES && unsureEntries(entries)) return null;
   // No day said (owner, 2026-12-13: "ถ้าเค้าไม่ได้แจ้งวัน ... บันทึกให้เค้าในนี้อัตโนมัติโดยไม่ต้องถาม"): today, said in the summary.
   for (const entry of entries) if (!entry.date) { entry.date = today; entry.assumed.push(DATE_TODAY); }
@@ -583,8 +623,9 @@ export function entryCall(entry: Entry, jobs: OpenJob[] = []): { name: string; a
     return { name: 'propose_add_job', args: { name: entry.name, value: entry.amount, client, delivered: true, delivery_date: entry.date, payment_status: 'paid',
       paid_date: entry.date, start_date: entry.date, wht_rate: entry.whtRate } };
   }
-  return { name: 'propose_add_job', args: { name: entry.name, value: entry.amount, client, delivered: entry.delivered === true,
-    ...(entry.delivered ? { delivery_date: entry.deliveredOn ?? entry.date } : {}), payment_status: 'unpaid', credit_term_days: entry.creditDays ?? 0,
+  const type = entry.deliverBy ? workTypeOf(entry.name) : undefined;
+  return { name: 'propose_add_job', args: { name: entry.name, value: entry.amount, client, ...(type ? { type } : {}), delivered: entry.delivered === true,
+    ...(entry.delivered ? { delivery_date: entry.deliveredOn ?? entry.date } : entry.deliverBy ? { delivery_date: entry.deliverBy } : {}), payment_status: 'unpaid', credit_term_days: entry.creditDays ?? 0,
     start_date: entry.date, wht_rate: entry.whtRate } };
 }
 
@@ -604,12 +645,13 @@ export function listedRecordCall(item: Record<string, unknown>, today: string): 
   const day = (raw: unknown) => (typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw) && !Number.isNaN(Date.parse(raw)) ? raw : null);
   const date = day(item.date) ?? today;
   const due = kind === 'job' ? day(item.due_date) : null;
-  // Money that is owed has its work done; work with no due date said is still being done.
-  const delivered = kind === 'job' ? (typeof item.delivered === 'boolean' ? item.delivered : Boolean(due)) : null;
+  const sent = kind === 'job' ? day(item.delivery_date) : null;
+  // Money that is owed has its work done; work with no due date said, or with a day still to come to send it, is being done.
+  const delivered = kind === 'job' ? (typeof item.delivered === 'boolean' ? item.delivered : sent ? sent < today : Boolean(due)) : null;
   const said = typeof item.category === 'string' ? item.category.replace(/\s+/g, ' ').trim().slice(0, 60) : '';
   const category = kind === 'expense' ? said || fitCategory(guessExpenseCategory(name), name) || 'อื่นๆ' : null;
   const call = entryCall({ line: 0, text: name, kind, name, amount, date, client: String(item.client ?? '').replace(/\s+/g, ' ').trim().slice(0, 200),
-    creditDays: null, whtRate: 0, deposit: false, total: null, delivered, deliveredOn: null, category, jobId: null, settled: [], skip: false, assumed: [] });
+    creditDays: null, whtRate: 0, deposit: false, total: null, delivered, deliveredOn: delivered ? sent : null, deliverBy: sent, category, jobId: null, settled: [], skip: false, assumed: [] });
   if (!call) return null;
   if (call.name !== 'propose_add_job') return call;
   const note = typeof item.note === 'string' ? item.note.replace(/\s+/g, ' ').trim().slice(0, 300) : '';

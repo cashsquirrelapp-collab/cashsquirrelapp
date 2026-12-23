@@ -16,7 +16,7 @@ const baht = (value: number) => value.toLocaleString('th-TH', { maximumFractionD
 export function presetRecordCall(text: string, today = todayBangkok()): ToolCall | null {
   const said = text.trim();
   if (!said || said.includes('\n') || [...said].length > 120 || /[?？]|ไหม|มั้ย|หรือเปล่า|ยังไง|อย่างไร|เท่าไร|เท่าไหร่/.test(said)) return null;
-  const read = parseLineQuickDraft(said, { today }) ?? parseLineJobRequest(said);
+  const read = parseLineQuickDraft(said, { today }) ?? parseLineJobRequest(said, today);
   if (!read) return null;
   if (read.intent === 'add_expense' && read.expenseName && Number(read.expenseAmount) > 0) {
     const category = read.expenseCategory || fitCategory(guessExpenseCategory(read.expenseName), String(read.expenseName ?? '')) || 'อื่นๆ';
@@ -30,10 +30,12 @@ export function presetRecordCall(text: string, today = todayBangkok()): ToolCall
   const partial = read.jobPaymentStatus === 'partial';
   // Money in that is not work ("แม่โอนให้ 3000 เมื่อวาน") is dated the day it came.
   const paidOn = read.jobPaidDate || today;
+  // "ส่ง 8 ม.ค.": still to be sent, even with the money in; the tool sets its reminder for that morning.
+  const sendOn = read.jobDeliveryDate;
   return { id: 'preset-record', name: 'propose_add_job', args: {
     name: read.jobName, value: Number(read.jobValue), client: read.jobClient || 'ไม่ระบุ', wht_rate: read.jobWhtRate ?? 0,
     ...(read.jobType ? { type: read.jobType } : {}),
-    delivered: paid, ...(paid ? { delivery_date: paidOn, paid_date: paidOn } : {}),
+    delivered: paid && !sendOn, ...(sendOn ? { delivery_date: sendOn } : paid ? { delivery_date: paidOn } : {}), ...(paid ? { paid_date: paidOn } : {}),
     payment_status: paid ? 'paid' : partial ? 'partial' : 'unpaid',
     ...(partial ? { received_amount: Number(read.jobReceivedAmount), paid_date: today } : {}),
     ...(!paid ? { credit_term_days: read.jobCreditTerm ?? 0 } : {}),

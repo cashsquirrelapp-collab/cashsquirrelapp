@@ -208,7 +208,7 @@ const ACTION_TOOLS: ToolSpec[] = [
       kind: { type: 'string', enum: ['expense', 'income', 'job'], description: 'expense: money paid out. income: money already received. job: work, or money still to come in (not received yet).' },
       name: str('What it is, in the user\'s words'), amount: numArg('Baht, above 0'),
       date: str('YYYY-MM-DD it happened (omit: today)'), client: str('income/job: who pays, when the list says'),
-      due_date: str('job: YYYY-MM-DD the money is due, when the list says'), delivered: { type: 'boolean', description: 'job: the work is already done (omit when not said)' },
+      delivery_date: str('job: YYYY-MM-DD the work is to be sent ("ส่ง 8 ม.ค."), or was sent'), due_date: str('job: YYYY-MM-DD the money is due, when the list says'), delivered: { type: 'boolean', description: 'job: the work is already done (omit when not said)' },
       category: str('expense: its category, when clear'), note: str('job: a short note, e.g. how the amount adds up'),
     }, ['kind', 'name', 'amount']) },
   }, ['records']) },
@@ -539,6 +539,8 @@ export function createToolbox(context: ToolContext) {
   const jobs = () => (user.jobs || []) as Job[];
   const findJob = (id: unknown) => jobs().find(job => job.id === id);
   const born: Pictured[] = [];
+  /** The account with the jobs this answer has prepared: ten jobs in one message share the month's reminders (Free five). */
+  const withBorn = () => ({ ...user, jobs: [...jobs(), ...(born as unknown as Job[])] }) as typeof user;
   // The work board as this answer has it so far (boardTools.ts).
   const board = boardNow(context);
   // Reuse the same read within one answer. A failed read remains an error, never an empty list.
@@ -956,14 +958,14 @@ export function createToolbox(context: ToolContext) {
         if ((args.remind_date !== undefined && args.remind_date !== '') || (args.remind_time !== undefined && args.remind_time !== '')) {
           const asked = { remind_date: args.remind_date === undefined || args.remind_date === '' ? today : args.remind_date, remind_time: args.remind_time,
             remind_kind: args.remind_kind, remind_note: args.remind_note };
-          const reminderRefused = await applyJobReminderOrDefault(asked, job as unknown as Record<string, unknown>, reminderLines, user, context, job.id);
+          const reminderRefused = await applyJobReminderOrDefault(asked, job as unknown as Record<string, unknown>, reminderLines, withBorn(), context, job.id);
           if (reminderRefused) return fail(reminderRefused);
         } else if (!delivered && postDate && args.type !== OTHER_INCOME_TYPE) {
           // Not asked (owner, 2026-12-13: "ยูเซอร์ทั่วไปไม่รู้หรอกว่ามันจะแจ้งเตือนหรือไม่"): reminded on the delivery day at 09:00,
           // with the same checks; one that cannot be set leaves the job as it was and says why on the card.
           const trial = { ...(job as unknown as Record<string, unknown>) };
           const lines: Proposal['changes'] = [];
-          const refused = await applyJobReminder({ remind_date: postDate, remind_time: DELIVERY_REMIND_TIME, remind_kind: 'deliver' }, trial, lines, user, context, job.id);
+          const refused = await applyJobReminder({ remind_date: postDate, remind_time: DELIVERY_REMIND_TIME, remind_kind: 'deliver' }, trial, lines, withBorn(), context, job.id);
           if (!refused) {
             Object.assign(job as unknown as Record<string, unknown>, trial);
             reminderLines.push(...lines.map(line => (line.label === 'เตือนใน LINE' ? { label: 'เตือนส่งงานใน LINE', value: `${line.value} (ตั้งให้อัตโนมัติ)` } : line))

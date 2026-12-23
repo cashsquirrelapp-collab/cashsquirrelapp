@@ -3,7 +3,8 @@ import { OTHER_INCOME_TYPE } from '../../../shared/jobTypes.js';
 import { validateChanges } from '../../../shared/validation.js';
 import { roundMoney, whtAmountFor } from '../../../shared/wht.js';
 import type { ClassifyResult, ExpenseDraft, JobDraft } from './lineAssistant.js';
-import { AMOUNT_WORD, LINE_MONEY, normalizeLineText, readMoney, splitClientWork } from './lineDocumentDraft.js';
+import { AMOUNT_WORD, COMPANY, LINE_MONEY, PERSON, normalizeLineText, readMoney, splitClientWork } from './lineDocumentDraft.js';
+import { jobWords, namesADay, namesATime, takeDelivery, workTypeOf } from './jobLine.js';
 import { everydayName, parseThaiDate } from './lineJobQuestions.js';
 
 export interface LineQuickDraftContext {
@@ -196,7 +197,7 @@ function parseUndated(input: string, context: LineQuickDraftContext): LineQuickD
     const job = body.match(explicitTotal ? jobNamedAmount : jobAmount);
     if (!job) return safeName(body) ? validated({ intent: 'add_job', jobName: body, freshDraft: true }, context) : null;
     const value = amount(job[2]);
-    if (value === null || /ยอด|[+*/฿]|บาท|\b\d+(?:[,.]\d+)*\b/.test(job[1]) || (!explicitTotal && /[\d.,\-−]/.test(job[1]))) return null;
+    if (value === null || /ส่ง$/.test(job[1]) || /ยอด|[+*/฿]|บาท|\b\d+(?:[,.]\d+)*\b/.test(job[1]) || (!explicitTotal && /[\d.,\-−]/.test(job[1]))) return null;
     const parties = job[1].trim().split(/\s+ให้\s*/);
     if (parties.length > 2 || !parties[0] || (parties.length === 2 && !parties[1])) return null;
     const status = job[3] ? payment(job[3].trim(), value) : {};
@@ -253,15 +254,25 @@ function parseUndated(input: string, context: LineQuickDraftContext): LineQuickD
 // Recording a job in everyday words (owner, 2026-10-30: "เวลาบันทึกงานก็ให้การ์ดมาเหมือนกัน ... ถ้าไม่ครบ ... ไม่ต้องถาม
 // ให้เขากรอกให้ครบ"): "บันทึกงาน ถ่ายรูปให้ร้านบี 8,000 เครดิต 30 วัน หัก 3%", "มีงานใหม่ ตัดต่อวิดีโอ ให้คุณบี",
 // "รับงาน ออกแบบโลโก้ 5 ชิ้น ชิ้นละ 1,500 ยังไม่ได้รับเงิน". It always becomes the draft card (ยืนยันบันทึก even when
-// everything is there; the form for whatever is missing), never questions. Several jobs or a date in one message
-// stay with เลขา, which can record them all and their dates.
+// everything is there; the form for whatever is missing), never questions. Several jobs in one message stay with เลขา, which
+// can record them all. A day stays with เลขา too, unless it is plainly the day the work is sent (owner, 2026-12-23:
+// "รับงานถ่ายเมนูคาเฟ่ 6,000 ส่ง 8 ม.ค." was saved at ฿8): that one is read here (jobLine.ts), with or without "รับงาน" in front,
+// and becomes the same card เลขา makes, its reminder set (presetRecord.ts).
 const JOB_START = /^(?:(?:ช่วย|รบกวน|ขอ)\s*)?(?:(?:บันทึก|เพิ่ม|จด|ลง)\s*(?:งาน|โปรเจกต์|โปรเจ็กต์|โปรเจค)(?:ใหม่)?|(?:มี|รับ|ได้)\s*(?:งาน|โปรเจกต์|โปรเจ็กต์|โปรเจค)(?:ใหม่)?|งานใหม่)\s*(?:ให้หน่อย|หน่อย)?\s*/u;
 const SEVERAL_OR_DATED = /งานละ|กับงาน|และงาน|อีกงาน|\d+\s*งาน(?:\s|$)|พรุ่งนี้|มะรืน|เมื่อวาน|วันนี้|วันที่|สัปดาห์|อาทิตย์|เดือนหน้า|ปีหน้า|เมื่อไร|เมื่อไหร่|[?？]|ไหม|มั้ย|เท่าไร|เท่าไหร่/u;
+/** With a sending day: words that change or ask about a job already here, or that a rule cannot weigh ("อัลบั้ม" is no ลบ). */
+const DATED_UNSURE = /เลื่อน|แก้|เปลี่ยน|ลบ(?!ั)|ยกเลิก|เตือน|นัด|ใบ(?:เสนอ|แจ้ง|วาง|เสร็จ|กำกับ)|บิล|ถ้า|หาก|หรือ|อาจ|ประมาณ|ราวๆ|ยังไม่แน่|สมมติ|ลืม|ทวง|ไม่ต้อง|งวด|แถม/u;
+const NOT_PAID_WORK = /^(?:ค่า|ซื้อ|จ่าย|โอน|เสีย|เติม|ผ่อน|ยืม|กู้|ส่ง|พัสดุ|ของ|รายจ่าย|รายรับ)/u;
+/** A figure left beside the amount that reads as money too ("5,000 … 3,000"): which is which is not for a rule to say. */
+const MORE_MONEY = /(?:^|\s)(?:฿\s*)?(?:\d{1,3}(?:,\d{3})+|(?!(?:25|20)\d{2}(?!\d))\d{4,})(?:\.\d{1,2})?(?=\s|$|บาท)|฿\s*\d|\d\s*บาท/u;
 const JOB_FILLER = /(?:\s*(?:ให้หน่อย|หน่อย|ด้วย|นะ|น้า|จ้า|ครับ|คับ|ค่ะ|คะ))+$/u;
 
-export function parseLineJobRequest(input: string): LineQuickDraftResult | null {
+export function parseLineJobRequest(input: string, today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10)): LineQuickDraftResult | null {
   if (input.length > 600) return null;
-  const text = normalizeLineText(input).replace(JOB_FILLER, '').trim();
+  const whole = normalizeLineText(input).replace(JOB_FILLER, '').trim();
+  const sending = takeDelivery(whole, today);
+  if (sending && (!sending.day || takeDelivery(sending.rest, today) || DATED_UNSURE.test(whole) || namesATime(sending.rest))) return null;
+  const text = sending ? sending.rest.replace(JOB_FILLER, '').trim() : whole;
   const start = JOB_START.exec(text);
   // "ได้เงินค่าตัดต่อ 3000": money in for a job, paid. "งานตัดต่อ 3000 บาท": a job named by its work with an amount (owner,
   // 2026-11-14: it went to เลขา, which asked a numbered list); "งานเดือนนี้" and other lookups stay commands.
@@ -269,9 +280,13 @@ export function parseLineJobRequest(input: string): LineQuickDraftResult | null 
   const hasAmount = new RegExp(`(?:^|\\s)(?:฿\\s*)?${LINE_MONEY}\\s*(?:บาท|\\.-)?(?:\\s|$)`, 'u').test(text);
   const bare = !start && !paidFor && hasAmount && /^งาน(?=[^\s\d])/u.test(text)
     && !/^งาน(?:เดือน|ที่|ทั้งหมด|ค้าง|รอ|ล่าสุด|วันนี้|นี้|ของ|ใน|เก่า|สรุป)/u.test(text);
-  if (!start && !(paidFor && hasAmount) && !bare) return null;
+  // "ถ่ายเมนูคาเฟ่ ให้คาเฟ่ริมคลอง 6,000 ส่ง 8 ม.ค.": words of work, an amount and the day it is sent.
+  // Or who it is for ("อัลบั้มงานหมั้น คุณบีม 5,000 ส่ง 20 ม.ค.").
+  const dated = Boolean(sending) && hasAmount && !NOT_PAID_WORK.test(text) && (WORK_WORDS.test(text) || text.split(' ').slice(1).some(word => COMPANY.test(word) || PERSON.test(word)));
+  if (!start && !(paidFor && hasAmount) && !bare && !dated) return null;
   let rest = start ? text.slice(start[0].length).trim() : paidFor ? text.slice(paidFor[0].length).trim() : text.replace(/^งาน/u, '').trim();
-  if (SEVERAL_OR_DATED.test(rest)) return null;
+  if (SEVERAL_OR_DATED.test(rest) || namesADay(rest)) return null;
+  const said = rest;
   const result: LineQuickDraftResult = { intent: 'add_job', freshDraft: true, ...(paidFor ? { jobPaymentStatus: 'paid' as const } : {}) };
   // Payment first, so "ยังไม่ได้รับเงิน" or "มัดจำ 2,000" never becomes part of the work's name or its amount.
   const deposit = new RegExp(`(?:ได้|รับ)?มัดจำ(?:มา)?\\s*(?:฿\\s*)?(${LINE_MONEY})\\s*(?:บาท)?(?:แล้ว)?`, 'u').exec(rest);
@@ -314,6 +329,14 @@ export function parseLineJobRequest(input: string): LineQuickDraftResult | null 
     // A deposit is part paid only when it is less than the whole; otherwise the words are unclear: ask through the card.
     if (result.jobValue && result.jobReceivedAmount < result.jobValue) result.jobPaymentStatus = 'partial';
     else delete result.jobReceivedAmount;
+  }
+  if (MORE_MONEY.test(rest)) return null;
+  if (sending) {
+    // Without its amount เลขา asks for it, keeping the day.
+    if (!result.jobValue) return null;
+    const words = jobWords(said, rest.replace(/\s+/g, ' ').trim());
+    if (!words.name) return null;
+    return validated({ ...result, jobName: words.name.replace(/^งาน\s+/u, '').slice(0, 500), ...(words.client ? { jobClient: words.client.slice(0, 500) } : {}), jobDeliveryDate: sending.day!, ...(result.jobType || !workTypeOf(words.name) ? {} : { jobType: workTypeOf(words.name) }) }, {});
   }
   const { client, work } = splitClientWork(rest);
   if (work) result.jobName = work.replace(/^งาน\s+/u, '').slice(0, 500);
