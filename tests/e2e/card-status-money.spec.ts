@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { textOverlapIssues } from './textOverlap';
 
 // ตารางงาน as a board, a table, a job's page with its brief and files, and the phone timeline (owner, 2026-12-18:
@@ -189,11 +189,16 @@ for(const [width,height,dark] of [[390,844,false],[320,640,false],[390,844,true]
  await page.waitForTimeout(400);
  await shot(page,`e-phone-board-${width}${dark?'-dark':''}`);
  await clearFromTop(page);await noSideScroll(page);
+ // Scrolled to the card as it is when pressed, the page is measured before the sheet is there, and each sheet below by its own words: with a
+ // sheet over everything the checker cannot tell that the tabs gone up behind the solid header are not seen.
+ await money.scrollIntoViewIfNeeded();
+ expect(await textOverlapIssues(page)).toEqual([]);
+ const onSheet=async(sheet:Locator)=>{const words=(await sheet.innerText()).replace(/\s+/g,' ');return(await textOverlapIssues(page)).filter(issue=>[issue.a,issue.b].some(text=>text&&words.includes(text.replace(/\s+/g,' ').trim())));};
  await money.click();
  const sheet=page.getByRole('dialog',{name:/^การรับเงินของ/});
  await page.waitForTimeout(400);
  await shot(page,`e-phone-money-${width}${dark?'-dark':''}`);
- expect(await textOverlapIssues(page)).toEqual([]);
+ expect(await onSheet(sheet)).toEqual([]);
  for(const row of await sheet.locator('.wb-option').all())expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
  await sheet.getByRole('button',{name:/^รับเงินครบ\s*วันนี้$/}).click();
  await expect.poll(()=>lastJob(saved,'j1')).toMatchObject({paymentStatus:'paid',received:5000,isPosted:false,workStage:'st-d1'});
@@ -203,7 +208,7 @@ for(const [width,height,dark] of [[390,844,false],[320,640,false],[390,844,true]
  const list=page.getByRole('dialog',{name:'สถานะงาน'});
  await page.waitForTimeout(400);
  await shot(page,`e-phone-status-${width}${dark?'-dark':''}`);
- expect(await textOverlapIssues(page)).toEqual([]);
+ expect(await onSheet(list)).toEqual([]);
  await list.getByRole('button',{name:'แก้ไขสถานะ ดราฟ 1'}).click();
  await list.getByRole('button',{name:'ชมพู',exact:true}).click();
  await expect.poll(()=>lastSettings(saved)?.workStages?.[2]?.tone).toBe(4);
@@ -214,7 +219,7 @@ for(const [width,height,dark] of [[390,844,false],[320,640,false],[390,844,true]
  await expect.poll(()=>lastSettings(saved)?.workStages?.[2]?.tone).toBe(35);
  for(const name of ['สีของสถานะ','เฉดของสี'])for(const swatch of await list.getByRole('group',{name}).getByRole('button').all()){const box=(await swatch.boundingBox())!;expect(Math.min(box.width,box.height)).toBeGreaterThanOrEqual(width<360?40:44);}
  await shot(page,`e-phone-colours-${width}${dark?'-dark':''}`);
- expect(await textOverlapIssues(page)).toEqual([]);
+ expect(await onSheet(list)).toEqual([]);
  await list.getByRole('button',{name:'กลับ'}).click();
  // already paid: finishing the work puts it in รับเงินแล้ว
  await list.getByRole('button',{name:'ส่งงานแล้ว',exact:true}).click();
