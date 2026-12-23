@@ -76,7 +76,7 @@ test('เลขา: "สอนพิเศษทุกเสาร์อาท�
   assert.equal(card.appointment?.repeat, 'ทุกวันเสาร์ อาทิตย์');
   assert.equal(appointmentSavedText([{ repeat: 'ทุกวันเสาร์ อาทิตย์' }]), 'ตั้งเตือนซ้ำทุกวันเสาร์ อาทิตย์ให้แล้วครับ ถ้าต้องเปลี่ยนเวลา กดแก้ไขเวลาที่การ์ดได้เลย');
   const line = JSON.stringify(appointmentSetMessage([{ id: 'apt-tutor001', title: 'สอนพิเศษน้องมิว', date: '2026-12-19', start: '10:00', remindAt: '2026-12-19', remindTime: '10:00', repeat: 'ทุกวันเสาร์ อาทิตย์' }]));
-  assert.match(line, /เตือนซ้ำ ทุกวันเสาร์ อาทิตย์/);
+  assert.match(line, /"text":"ทุกวันเสาร์ อาทิตย์"/);
   // Once (no repeat_days) stays once; today's time already gone starts it at the next.
   const { run: again, saved: more } = tools();
   await again({ title: 'วิ่ง', date: '2026-12-14', start: '07:00', repeat_days: ['mon'] });

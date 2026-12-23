@@ -529,6 +529,11 @@ Earlier rounds, for the parts that remain:
 - Every other card has a small picture of what it is on its band (`lineScenes.ts`, `scripts/render-line-scenes.mts`): a job sheet, a
   receipt, a quotation, a folder, a calendar page, a bell, a chart. The official squirrel stands beside it, the app's own picture. No
   figure on the calendar page: a day there reads as the day of the reminder. "รอยืนยัน" is only on cards that wait.
+- The card of one reminder (`backend/src/ai/lineAppointmentCard.ts`) is the exception: no band, no picture (owner, 2026-12-23: "เอาหัวการ์ดด้านบนออก
+  ให้เหลือแค่เวลาด้านซ้าย ชื่อโปรเจกต์งาน ปุ่มแก้ไข และปุ่มเปิดตารางงาน แค่นั้น"). The day and time on the brick stub at the left, with a repeat or an
+  earlier reminder under them; the name; แก้ไขเวลา and เปิดตารางงาน as words. The only other line allowed is ยังไม่ได้ตั้งเตือน with its reason, so
+  a card never looks like a reminder that will not come. Several keep the band with the calendar and the rows under each day (owner, the same
+  day, on a picture of it: "หลายรายการเอาแบบนี้").
 - Lists of jobs (รอรับเงิน, กำลังดำเนินงาน, งานเดือนนี้, several saved, moves on the board) have the job's photograph at 44px beside its
   name; the first letter where the others have one and it does not; words alone when the account has no pictures.
 - The 08:00 reminders and one-line answers stay words (owner: "ไม่ต้องส่งมาเป็นการ์ด มันดูรกไป").

@@ -16,7 +16,8 @@ after(() => { for (const [key, value] of Object.entries(saved)) { if (value === 
 const info = (over: Partial<AppointmentCardInfo> = {}): AppointmentCardInfo => ({
   id: 'apt-abc12345', title: 'ส่งงานสุขะ เรื่องระบบสืบพันธุ์', date: '2026-12-14', start: '10:00', remindAt: '2026-12-14', remindTime: '10:00', ...over });
 
-test('the reminder card: the time large, the day, when เลขา will remind, and แก้ไขเวลา as LINE\'s own picker', async () => {
+// Owner, 2026-12-23: "เอาหัวการ์ดด้านบนออก ให้เหลือแค่เวลาด้านซ้าย ชื่อโปรเจกต์งาน ปุ่มแก้ไข และปุ่มเปิดตารางงาน แค่นั้น".
+test('the reminder card: only the day and time, the name, แก้ไขเวลา as LINE\'s own picker and เปิดตารางงาน; no header', async () => {
   const { appointmentSetMessage } = await import('../backend/src/ai/lineAppointmentCard');
   const message = appointmentSetMessage([info({ timeSetForYou: true })]) as { type: string; altText: string; contents: Record<string, unknown> };
   const all = JSON.stringify(message);
@@ -27,17 +28,25 @@ test('the reminder card: the time large, the day, when เลขา will remind,
   assert.equal((message.contents as { size: string }).size, 'kilo');
   assert.match(all, /"backgroundColor":"#A63F1B"/);
   assert.doesNotMatch(all, /reminder-clock|"cornerRadius":"999px"/, 'no clock icon, no pills');
-  assert.match(all, /"text":"ตั้งเตือนแล้ว"/);
+  assert.ok(!('header' in message.contents) && !('hero' in message.contents), 'no band on top');
   assert.match(all, /"text":"10:00","size":"xl"/);
   assert.match(all, /"text":"จ\. 14 ธ\.ค\."/);
   assert.doesNotMatch(all, /"text":"เตือน /, 'reminded at the time shown, so no second time');
-  assert.match(all, /ไม่ได้ระบุเวลา เลยตั้ง 10:00 น\. ไว้ก่อน/);
+  const texts = (node: unknown): string[] => (Array.isArray(node) ? node.flatMap(texts) : node && typeof node === 'object'
+    ? [...((node as { type?: string; text?: string }).type === 'text' ? [(node as { text: string }).text] : []), ...texts((node as { contents?: unknown }).contents)] : []);
+  const words = (over: Partial<AppointmentCardInfo> = {}) => texts([(appointmentSetMessage([info(over)]) as { contents: { body: unknown } }).contents.body]);
+  assert.deepEqual(words({ timeSetForYou: true }), ['จ. 14 ธ.ค.', '10:00', 'ส่งงานสุขะ เรื่องระบบสืบพันธุ์', 'แก้ไขเวลา', 'เปิดตารางงาน'], 'nothing else on the card');
+  assert.deepEqual(words({ jobId: 'job-1', about: 'ส่งงาน', title: 'ถ่ายเมนูคาเฟ่' }), ['จ. 14 ธ.ค.', '10:00', 'ถ่ายเมนูคาเฟ่', 'แก้ไขเวลา', 'เปิดตารางงาน'], 'a job\'s reminder: its name alone, the same two taps');
+  // What else there is about time stands with the time at the left.
+  assert.deepEqual(words({ start: '14:30', remindTime: '14:00' }).slice(0, 3), ['จ. 14 ธ.ค.', '14:30', 'เตือน 14:00']);
+  assert.deepEqual(words({ start: null, remindAt: '2026-12-13', remindTime: '08:00' }).slice(0, 3), ['จ. 14 ธ.ค.', 'ทั้งวัน', 'เตือน 13 ธ.ค.\n08:00']);
+  assert.deepEqual(words({ repeat: 'ทุกวันจันทร์' }).slice(0, 3), ['จ. 14 ธ.ค.', '10:00', 'ทุกวันจันทร์']);
   assert.match(all, /"type":"datetimepicker","label":"แก้ไขเวลา","data":"apt:time:apt-abc12345","mode":"datetime","initial":"2026-12-14T10:00"/);
   assert.match(all, /เปิดตารางงาน/);
   assert.doesNotMatch(all, /ai:confirm|ราคา|ลูกค้า/, 'no confirm button, no price or client');
   // Without a reminder it says why; several are one list.
   const off = JSON.stringify(appointmentSetMessage([info({ remindAt: null, remindTime: null, noReminder: 'บัญชีฟรีเตือนได้เดือนละ 5 ครั้ง เดือนนี้ครบแล้ว' })]));
-  assert.match(off, /ลงตารางงานแล้ว/);
+  assert.match(off, /"altText":"ลงตารางงานแล้ว/);
   assert.match(off, /ยังไม่ได้ตั้งเตือน: บัญชีฟรี/);
   const two = appointmentSetMessage([info(), info({ id: 'apt-def67890', title: 'ไลฟ์สด', date: '2026-12-15', start: '00:00', remindAt: '2026-12-15', remindTime: '00:00' })]) as { altText: string; contents: { type: string } };
   assert.equal(two.contents.type, 'bubble', 'several are one list card (owner, 2026-12-15; appointments-several.test.ts)');
@@ -53,7 +62,7 @@ test('the picker\'s answer becomes a command; anything else is ignored', async (
   assert.equal(tap('apt:time:../x', '2026-12-14T15:30'), null);
 });
 
-test('แก้ไขเวลา: the new time comes back as the card, said as changed; a refusal is one plain line', async () => {
+test('แก้ไขเวลา: the new time comes back as the card; a refusal is one plain line', async () => {
   const { lineAppointmentTimeCommand } = await import('../backend/src/ai/lineAppointmentCard');
   const user = { user_id: 'u1' } as UserRow;
   const asked: unknown[] = [];

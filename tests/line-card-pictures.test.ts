@@ -68,7 +68,9 @@ test('lists show each job\'s small photograph: several saved, รอรับเ
 
 test('reminders and pasted records carry a picture of what they are', () => {
   const info = { id: 'a1', title: 'ประชุมลูกค้า', date: '2026-12-24', start: '14:00', remindAt: '2026-12-24', remindTime: '13:00' };
-  for (const message of [appointmentSetMessage([info] as never), appointmentSetMessage([info, { ...info, id: 'a2' }] as never)]) assert.match(JSON.stringify(message), /\/line\/scene\/calendar-v1\.png/);
+  // One reminder has no band and no picture (owner, 2026-12-23: "เอาหัวการ์ดด้านบนออก"); several keep theirs ("หลายรายการเอาแบบนี้").
+  assert.doesNotMatch(JSON.stringify(appointmentSetMessage([info] as never)), /\/line\/scene\/|"header"/);
+  assert.match(JSON.stringify(appointmentSetMessage([info, { ...info, id: 'a2' }] as never)), /\/line\/scene\/calendar-v1\.png/);
   const rows = savedEntriesMessage([{ kind: 'job', name: 'ตัดต่อคลิป', amount: 2000, date: '2026-12-23', picture: null }], '2026-12-23');
   assert.match(JSON.stringify(rows), /"text":"ต","size":"md"/, 'the first letter where the others have a photograph');
 });

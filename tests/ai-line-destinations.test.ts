@@ -151,7 +151,7 @@ test('a confirmed new job with a reminder comes as เพิ่มงานแ�
   assert.doesNotMatch(done, /เตือนใน LINE/, 'the reminder is the capsule\'s, not a line on the done card');
   assert.match(capsule, /"data":"jrem:time:job-orn"/);
   assert.match(capsule, /"text":"09:00","size":"xl"/);
-  assert.match(capsule, /เตือนส่งงาน ORN Thngthai/);
+  assert.match(capsule, /"text":"ORN Thngthai"/);
   // An edit that does not touch the reminder gets the done card alone.
   proposal = { ...proposal, kind: 'edit_job', base_version: 1, title: 'แก้ไขงาน', changes: [{ label: 'งาน', value: 'ORN Thngthai' }, { label: 'ชื่อใหม่', value: 'ORN' }] };
   assert.equal((await lineAssistantCommand(user(owner), { action: 'confirm', proposalId })).length, 1);

@@ -90,8 +90,8 @@ test('LINE: the saved job says when เลขา will remind; แก้ไขเ
   const info = { id: 'job-orn', jobId: 'job-orn', title: 'ORN Thngthai', date: '2026-12-15', start: '09:00', remindAt: '2026-12-15', remindTime: '09:00', about: 'ส่งงาน' };
   const all = JSON.stringify(appointmentSetMessage([info]));
   assert.match(all, /"data":"jrem:time:job-orn"/);
-  assert.match(all, /เตือนส่งงาน ORN Thngthai/);
-  assert.match(all, /เปิดงาน/);
+  assert.match(all, /"text":"ORN Thngthai"/);
+  assert.match(all, /"label":"เปิดตารางงาน"/);
   const tap = lineEventCommand({ type: 'postback', source: { type: 'user', userId: 'U1' }, postback: { data: 'jrem:time:job-orn', params: { datetime: '2026-12-15T13:00' } } } as never);
   assert.equal(tap, 'เปลี่ยนเวลาเตือนงานเลขา job-orn 2026-12-15T13:00');
   const moved = await lineJobReminderTimeCommand({ user_id: 'u1' } as UserRow, { jobId: 'job-orn', date: '2026-12-15', time: '13:00' }, { move: async () => ({ ...info, start: '13:00', remindTime: '13:00' }) });
