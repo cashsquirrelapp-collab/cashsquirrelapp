@@ -167,6 +167,8 @@ export const jobs: Record<string, string> = {
   'เลือกหมวดที่ต้องการกรอก': 'Choose a section to fill in',
   'เลือกเฉพาะงวดที่ได้รับเงินแล้ว ระบบจะคำนวณยอดค้างและงวดถัดไปให้': 'Select only the installments already paid. The balance and next installment are worked out for you.',
   'เสร็จแล้ว': 'Done',
+  'เสร็จแล้ว งานย่อยส่งครบ': 'Done, all sub-tasks delivered',
+  'ส่งงานแล้ว งานย่อยส่งครบ': 'Delivered, all sub-tasks included',
   'แก้ชื่อ': 'Rename',
   'แบ่งกี่งวด?': 'How many installments?',
   'แบ่งงวด': 'Split into installments',

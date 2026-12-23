@@ -1,3 +1,4 @@
+import { jobsAsWorkStands } from '../../../shared/jobStage.js';
 import { isTalkMode, talkHello, type TalkMode } from '../../../shared/talkStyle.js';
 import { isPersonalLending, PERSONAL_LENDING_REPLY } from '../ai/personalLending.js';
 import { planTierOf, type PlanTier } from '../../../shared/plans.js';
@@ -17,7 +18,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { supabaseAdmin } from '../config/supabase.js';
 import { calculatePayDate, getRelativeDaysText, formatMonthKey, DEFAULT_JOB_TYPES } from '../../../shared/calendar.js';
 import { OTHER_INCOME_TYPE } from '../../../shared/jobTypes.js';
-import type { Expense, Goal } from '../../../shared/types.js';
+import type { Expense, Goal, Job } from '../../../shared/types.js';
 import type { LineMessage } from './line.js';
 import { appOrigin } from '../config/env.js';
 import { parseLineJobRequest, parseLineQuickDraft } from './lineQuickDraft.js';
@@ -232,7 +233,7 @@ export async function findUserByLineId(lineUserId: string): Promise<UserRow | nu
   }
   // Whose LINE room this message belongs to (services/lineRoom.ts), while a LINE message is being answered.
   if (data) noteRoomUser((data as UserRow).user_id);
-  return (data as UserRow) || null;
+  return data ? { ...(data as UserRow), jobs: jobsAsWorkStands((data.jobs ?? []) as Job[]) as unknown as UserRow['jobs'] } : null;
 }
 
 function getClaudeClient(): Anthropic | null {

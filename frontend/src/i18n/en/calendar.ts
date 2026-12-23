@@ -343,6 +343,7 @@ export const calendar: Record<string, string> = {
   'กลับไปที่ {0}': 'Back to {0}',
   'การส่งงาน': 'Delivered',
   'งานย่อย': 'Sub-tasks',
+  'งานย่อยส่งครบ': 'All sub-tasks delivered',
   'กำหนดส่งชิ้นแรก': 'First delivery day',
   'สำหรับงานเหมาหรืองานที่ส่งหลายชิ้น': 'For a package deal or work delivered in several pieces',
   'ดูอีก {0} ชิ้น': '{0} more',
@@ -436,7 +437,7 @@ export const calendar: Record<string, string> = {
   // The person's own columns, and หน้างาน worked on from its rows (2026-12-19).
   'ข้อความ': 'Text',
   'ตัวเลข': 'Number',
-  'ช่องทำเครื่องหมาย': 'Checkbox',
+  'ทำเครื่องหมาย': 'Checkbox',
   '{0} ของ {1}': '{0} of {1}',
   'กรุณาระบุเป็นตัวเลข': 'Enter a number',
   'ใส่ข้อความ': 'Enter text',

@@ -5,7 +5,7 @@ import { jobNetReceivable, roundMoney } from '../../../../shared/wht';
 import { formatCurrency } from '../../utils';
 import NumberInput from '../../components/ui/NumberInput';
 
-import { finishedStage } from '../../../../shared/jobStage';
+import { finishedStage, partsLeft, partsSentWithJob } from '../../../../shared/jobStage';
 import { tr } from '../../i18n/tr';
 export type PaymentMode = 'full' | 'partial';
 
@@ -53,7 +53,8 @@ export default function JobPaymentDialog({ job, initialMode, allowPartial, allow
     setMode(!allowFull ? 'partial' : !allowPartial ? 'full' : initialMode);
     setAmount('');
     setDate(todayKey());
-    setFinished(true);
+    // Pieces still to send: the work goes on unless the person says otherwise.
+    setFinished(!(job && partsLeft(job)));
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onCloseRef.current(); };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -63,6 +64,7 @@ export default function JobPaymentDialog({ job, initialMode, allowPartial, allow
   if (!job) return null;
 
   const net = jobNetReceivable(job);
+  const asksStage = job.isPosted === false || partsLeft(job) > 0;
   const received = job.received || 0;
   const remaining = roundMoney(Math.max(0, net - received));
   const partialAmount = parseFloat(amount.replace(/,/g, '')) || 0;
@@ -81,7 +83,7 @@ export default function JobPaymentDialog({ job, initialMode, allowPartial, allow
         paymentStatus: 'paid',
         payDate: date,
         // Paid in full finishes the job (owner, 2026-12-01). A client who paid before delivery: ยังทำอยู่ keeps it in progress.
-        ...(job.isPosted === false ? (finished ? { ...finishedStage(job, date), stageByHand: true } : { stageByHand: true }) : {}),
+        ...(!asksStage ? {} : finished ? { ...finishedStage({ ...job, ...partsSentWithJob(job, date) }, date), ...partsSentWithJob(job, date), stageByHand: true } : { isPosted: false, stageByHand: true }),
       }, tr("รับเงินครบแล้ว"));
     } else {
       onConfirm({
@@ -161,7 +163,7 @@ export default function JobPaymentDialog({ job, initialMode, allowPartial, allow
           />
         </label>
 
-        {mode === 'full' && job.isPosted === false && (
+        {mode === 'full' && asksStage && (
           <div>
             <span className="mb-1.5 block text-xs font-medium text-brand-text">{tr("สถานะงาน")}</span>
             <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label={tr("สถานะงาน")}>

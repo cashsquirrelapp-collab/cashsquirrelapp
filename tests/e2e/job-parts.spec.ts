@@ -19,9 +19,9 @@ const FILE={id:'22222222-2222-4222-8222-222222222222',kind:'other',fileName:'ส
 const PART_COLUMNS=[{id:'cf-who001',label:'คนทำ',kind:'choice',options:[{id:'st-mint',label:'มิ้นท์',tone:3}]},{id:'cf-link01',label:'ลิงก์งาน',kind:'text'},{id:'cf-paid01',label:'จ่ายช่างแล้ว',kind:'check'},{id:'cf-fee001',label:'ค่าจ้าง',kind:'money'}];
 const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==','base64');
 
-async function open(page:Page,width:number,height:number,{path='/calendar?view=board',dark=false,columns=undefined as undefined|typeof PART_COLUMNS}={}){
+async function open(page:Page,width:number,height:number,{path='/calendar?view=board',dark=false,columns=undefined as undefined|typeof PART_COLUMNS,list=JOBS as object[]}={}){
  await page.clock.install({time:new Date('2026-12-12T05:00:00Z')});
- const jobs=structuredClone(JOBS) as any[],saved:any[]=[],files:any[]=[FILE],uploads:any[]=[];
+ const jobs=structuredClone(list) as any[],saved:any[]=[],files:any[]=[FILE],uploads:any[]=[];
  for(const [p,j] of [['**/api/groups?*',{systemRole:'user',groups:[],invitations:[],total:0,page:0}],['**/api/profile',{userId:user.id,publicId:'SQ-1111111111',displayName:'Test user'}],['**/api/usage-analytics',{ok:true}],['**/api/account',{backupEmail:null}],['**/api/auth',{session:{user}}]] as const)await page.route(p,r=>r.fulfill({json:j}));
  await page.route('**/api/vault',r=>r.fulfill({json:{files}}));
  await page.route('**/api/vault-file*',r=>r.fulfill({contentType:'image/png',body:PNG}));
@@ -228,7 +228,7 @@ test('columns of their own on the pieces: made there, written in, ticked, shared
   await form.getByRole('button',{name:'เพิ่มคอลัมน์'}).click();
   await expect(form).toHaveCount(0);
  };
- await add('คนทำ','ตัวเลือก');await add('จ่ายช่างแล้ว','ช่องทำเครื่องหมาย');await add('ค่าจ้าง','จำนวนเงิน');
+ await add('คนทำ','ตัวเลือก');await add('จ่ายช่างแล้ว','ทำเครื่องหมาย');await add('ค่าจ้าง','จำนวนเงิน');
  await expect.poll(()=>settings()?.partColumns?.map((c:any)=>[c.label,c.kind])).toEqual([['คนทำ','choice'],['จ่ายช่างแล้ว','check'],['ค่าจ้าง','money']]);
  expect(settings()?.jobColumns??[]).toEqual([]);
  const [who,paid,fee]=settings().partColumns.map((c:any)=>c.id as string);
@@ -343,4 +343,60 @@ for(const [device,width,height,dark] of [['phone',390,844,false],['phone-dark',3
  }
  await box.getByRole('button',{name:'เพิ่มงานย่อย',exact:true}).first().click();
  await settled(page);await shot(page,`parts-${device}-form`);
+});
+
+// Owner, 2026-12-23, of a job at ส่งแล้ว 0/12 under ปิดงานแล้ว because its money was in: "ทำไมกำลังทำ มันไม่ขึ้นโปรเจคกู".
+const PAID={received:10800,pending:0,value:10800,status:'done',paymentStatus:'paid',isPosted:true};
+const PREPAID=[
+ job('lot','แพ็กเกจคลิปสั้น 12 คลิป','2026-12-10','2026-12-10',{...PAID,parts:Array.from({length:12},(_,i)=>({id:`p-${i+1}`,name:`คลิป ${i+1}`,...(i<2?{date:day(20+i)}:{})}))}),
+ job('done','โลโก้ร้านกาแฟ','2026-12-01','2026-12-08',{...PAID,parts:[{id:'d-1',name:'โลโก้',sent:true,sentDate:'2026-12-01'}]}),
+];
+for(const [name,width,height] of [['computer',1440,900],['ipad',834,1112],['phone',390,844],['phone-small',320,640]] as const)test(`${name}: a job paid in full with pieces still to send is under กำลังทำ, and closes when the person says it is done`,async({page})=>{
+ const phone=width<744,{saved}=await open(page,width,height,{path:'/jobs',list:PREPAID});
+ const tab=(label:RegExp)=>page.getByRole('tablist',{name:'สถานะงาน'}).getByRole('tab',{name:label});
+ await expect(tab(/^กำลังทำ/)).toContainText('1');await expect(tab(/^ปิดงาน/)).toContainText('1');
+ await tab(/^กำลังทำ/).click();
+ const lot=page.getByText('แพ็กเกจคลิปสั้น 12 คลิป',{exact:true}).filter({visible:true}).first();
+ await expect(lot).toBeVisible();await expect(page.getByText('โลโก้ร้านกาแฟ',{exact:true}).filter({visible:true})).toHaveCount(0);
+ // the day its money came is not a day it is late for
+ await expect(page.locator('body')).not.toContainText('เกินกำหนด');await expect(page.locator('body')).not.toContainText('เลย 2 วัน');
+ await page.waitForTimeout(1800);expect(saved.filter(change=>change.table==='cashflow_jobs')).toEqual([]); // looking changes nothing
+ await settled(page);await shot(page,`prepaid-${name}`);
+ const said=page.getByRole('button',{name:phone?'เปลี่ยนสถานะงานของงาน แพ็กเกจคลิปสั้น 12 คลิป':'ตัวเลือกของงาน แพ็กเกจคลิปสั้น 12 คลิป',exact:true}).filter({visible:true}).first();
+ await said.evaluate(el=>el.scrollIntoView({block:'center'}));await page.waitForTimeout(300); // a page still moving closes the menu
+ await said.click();await page.getByRole(phone?'menuitemradio':'menuitem',{name:phone?'เสร็จแล้ว':'ส่งงานแล้ว'}).click();
+ await expect(tab(/^กำลังทำ/)).toContainText('0');await expect(tab(/^ปิดงาน/)).toContainText('2');
+ await expect(page.getByRole('status').filter({hasText:'งานย่อยส่งครบ'})).toBeVisible();
+ await expect.poll(()=>lastJob(saved)?.isPosted).toBe(true);
+ expect(parts(saved)!.every(part=>part.sent&&part.sentDate==='2026-12-12')).toBe(true);
+ expect(lastJob(saved)).toMatchObject({received:10800,pending:0,payDate:'2026-12-10',postDate:'2026-12-10'});
+ await page.getByRole('button',{name:'เลิกทำ',exact:true}).click();
+ await expect(tab(/^กำลังทำ/)).toContainText('1');
+ await expect.poll(()=>parts(saved)!.some(part=>part.sent)).toBe(false);
+ if(phone)await noSideScroll(page);
+});
+
+test('computer: the board and the calendar have a paid job with pieces left as work to do; the last tick offers to deliver it',async({page})=>{
+ const {saved}=await open(page,1440,900,{list:PREPAID.map((item:any)=>item.id==='lot'?{...item,parts:item.parts.map((part:any,i:number)=>i<11?{...part,sent:true,sentDate:day(9)}:part)}:item)});
+ await expect(card(page,'lot')).toContainText('ส่งแล้ว 11/12');
+ await expect(page.locator('.wb-col').filter({has:card(page,'lot')})).toContainText('ยังไม่มีสถานะ');
+ await card(page,'lot').locator('.wb-card-open').click();
+ const box=page.getByTestId('calendar-job-peek');
+ await row(page,'คลิป 12').getByRole('checkbox').click();
+ await expect(box).toContainText('ส่งครบทุกชิ้นแล้ว');
+ await expect.poll(()=>lastJob(saved)?.isPosted).toBe(false);
+ expect(lastJob(saved)).toMatchObject({received:10800,pending:0,payDate:'2026-12-10'});
+});
+
+test('computer: a payment in full asks how the work stands, and starts on ยังทำอยู่ while pieces are left',async({page})=>{
+ const {saved}=await open(page,1440,900,{path:'/jobs',list:[{...(PREPAID[0] as any),received:0,pending:10800,status:'pending',paymentStatus:'unpaid',postDate:'2026-12-20',payDate:'2026-12-27'}]});
+ await page.getByRole('button',{name:'ตัวเลือกของงาน แพ็กเกจคลิปสั้น 12 คลิป'}).click();
+ await page.getByRole('menuitem',{name:'รับเงินครบ'}).click();
+ const box=page.getByRole('dialog',{name:'บันทึกรับเงิน'});
+ await expect(box.getByRole('radio',{name:'ยังทำอยู่'})).toHaveAttribute('aria-checked','true');
+ await settled(page);await shot(page,'prepaid-window');
+ await box.getByRole('button',{name:/^บันทึก/}).click();
+ await expect.poll(()=>lastJob(saved)).toMatchObject({isPosted:false,pending:0,received:10800});
+ expect(parts(saved)!.some(part=>part.sent)).toBe(false);
+ await expect(page.getByRole('tablist',{name:'สถานะงาน'}).getByRole('tab',{name:/^กำลังทำ/})).toContainText('1');
 });

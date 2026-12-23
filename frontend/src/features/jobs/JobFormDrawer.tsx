@@ -1,3 +1,4 @@
+import { partsLeft, partsSentWithJob } from '../../../../shared/jobStage';
 import React from 'react';
 import { extrasTotal } from '../../../../shared/jobExtras';
 import { createPortal } from 'react-dom';
@@ -421,7 +422,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
       const depositPatch = payment === 'partial' && receivedFinal > 0
         ? { depositDate: depositDate || todayStr(), depositAmount: receivedFinal }
         : receivedFinal > 0 ? {} : { depositDate: null, depositAmount: 0 };
-      const stagePatch = (job.isPosted !== false) !== isPosted ? { stageByHand: true } : {};
+      const stagePatch = (job.isPosted !== false) !== isPosted ? { stageByHand: true, ...(isPosted ? partsSentWithJob(job, deliveredOn) : {}) } : {};
       onEdit(job.id, { ...paymentStatusPatch, ...depositPatch, ...stagePatch, ...fields, ...(cover !== (job.cover ?? null) ? { cover } : {}) });
       if (toExtras.current) onExtras?.(job.id);
     } else {
@@ -676,8 +677,8 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
             aria-checked={payment === option.key}
             onClick={() => {
               setPayment(option.key); clearError('received'); clearError('installments');
-              // Paid in full finishes the job (owner, 2026-12-01); สถานะงาน above can be set back to กำลังทำ.
-              if (option.key === 'paid' && payment !== 'paid' && !isPosted) { setIsPosted(true); if (!postDate) setPostDate(todayStr()); clearError('postDate'); }
+              // Paid in full finishes the job (owner, 2026-12-01), unless งานย่อย are still to send; สถานะงาน above can be set back to กำลังทำ.
+              if (option.key === 'paid' && payment !== 'paid' && !isPosted && !(job && partsLeft(job))) { setIsPosted(true); if (!postDate) setPostDate(todayStr()); clearError('postDate'); }
             }}
             className={segment(payment === option.key)}
           >

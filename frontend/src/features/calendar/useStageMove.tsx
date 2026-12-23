@@ -1,6 +1,7 @@
 import React from 'react';
 import type { Job } from '../../../../shared/types';
 import { extrasEdit, extrasTotal, stageExtras } from '../../../../shared/jobExtras';
+import { partsLeft, partsSentWithJob } from '../../../../shared/jobStage';
 import { NO_STAGE, PAID_STAGE, SENT_STAGE, isEnd, isGroup, paidInFull, type GroupNames, stageBefore, stageIdOf, stagePatch, withStage, type WorkStage } from '../../../../shared/workStages';
 import { calculatePayDate, formatCurrency, toLocalDateKey } from '../../utils';
 import { fieldsBefore, paidEdit, unpaidEdit } from '../jobs/jobFieldEdits';
@@ -35,9 +36,9 @@ export function useStageMove({ jobs, stages, names, onMoveJob, onChangeStages, o
   onOpenJob?: (jobId: string) => void;
 }) {
   const [delivering, setDelivering] = React.useState<Job | null>(null);
-  const apply = (job: Job, patch: Partial<Job>, before: Partial<Job>, label: string | null, quiet = false, money: string | null = null) => onMoveJob?.(job.id, patch, {
+  const apply = (job: Job, patch: Partial<Job>, before: Partial<Job>, label: string | null, quiet = false, money: string | null = null, also: string | null = null) => onMoveJob?.(job.id, patch, {
     // Money is always said, also where the status in sight shows the move.
-    quiet: quiet && !money, plain: Boolean(money), title: label === null ? tr("เอาสถานะออกแล้ว") : tr("ย้ายไป {0} แล้ว", label), message: money ? `${job.name} · ${money}` : job.name,
+    quiet: quiet && !money, plain: Boolean(money), title: label === null ? tr("เอาสถานะออกแล้ว") : tr("ย้ายไป {0} แล้ว", label), message: [job.name, money, also].filter(Boolean).join(' · '),
     action: { label: tr("เลิกทำ"), onClick: () => onMoveJob(job.id, before, { plain: true, title: tr("ย้ายกลับแล้ว"), message: job.name }) },
   });
   const endWords = (paid: boolean) => stageWords(paid ? { id: PAID_STAGE, label: names.paid } : { id: SENT_STAGE, label: names.sent });
@@ -47,13 +48,16 @@ export function useStageMove({ jobs, stages, names, onMoveJob, onChangeStages, o
     const label = stage?.label ?? (isEnd(stageId) ? endWords(paidInFull(job)) : null);
     apply(job, { ...stagePatch(job, stageId), ...money?.patch }, { ...stageBefore(job), ...(money ? fieldsBefore(job, money.patch) : {}) }, label, here, money?.words);
   };
-  const deliver = (job: Job, values: Partial<Job>) => {
+  // Said to be delivered as a whole, the pieces left are ticked with it, and that is said.
+  const partsWords = (job: Job) => (partsLeft(job) ? tr("งานย่อยส่งครบ") : null);
+  const deliver = (job: Job, given: Partial<Job>) => {
+    const values = { ...given, ...partsSentWithJob(job, toLocalDateKey()) };
     const before: Partial<Job> = {
       ...fieldsBefore(job, values), ...stageBefore(job), isPosted: job.isPosted !== false, stageByHand: job.stageByHand === true, postDate: job.postDate, creditTerm: job.creditTerm, excludeHolidays: job.excludeHolidays, payDate: job.payDate,
       // Old jobs saved while in progress may carry nothing owed; putting that back would look like a payment.
       ...((job.pending || 0) > 0 || leftToReceive(job) === 0 ? { pending: job.pending } : {}),
     };
-    apply(job, { isPosted: true, stageByHand: true, workStageSent: false, pending: leftToReceive(job), ...values }, before, endWords(paidInFull({ ...job, ...values })));
+    apply(job, { isPosted: true, stageByHand: true, workStageSent: false, pending: leftToReceive(job), ...values }, before, endWords(paidInFull({ ...job, ...values })), false, null, partsWords(job));
   };
   const move = (jobId: string, stageId: string, here = false) => {
     const job = jobs.find(item => item.id === jobId);
@@ -65,7 +69,7 @@ export function useStageMove({ jobs, stages, names, onMoveJob, onChangeStages, o
       const paid = paidEdit(job, toLocalDateKey());
       if (!paid) onOpenJob?.(job.id);
       else if (!sent) deliver(job, { ...paid, postDate: job.postDate || toLocalDateKey() });
-      else apply(job, { ...stagePatch(job, stageId), ...paid }, { ...stageBefore(job), ...fieldsBefore(job, paid) }, endWords(true));
+      else { const values = { ...paid, ...partsSentWithJob(job, toLocalDateKey()) }; apply(job, { ...stagePatch(job, stageId), ...values }, { ...stageBefore(job), ...fieldsBefore(job, values) }, endWords(true), false, null, partsWords(job)); }
       return;
     }
     if (now === PAID_STAGE && stageId === SENT_STAGE) {

@@ -1,4 +1,6 @@
 import type { Job } from '../../../shared/types.js';
+import { partsLeft, partsSentWithJob } from '../../../shared/jobStage.js';
+import { todayInBangkok } from '../../../shared/dueJobs.js';
 import { jobNetReceivable, roundMoney } from '../../../shared/wht.js';
 import type { LineMessage } from './line.js';
 import { duePaymentDependencies, type DuePaymentDependencies } from './lineDuePayments.js';
@@ -31,7 +33,7 @@ export function applyDelivered(job: Job, nowIso: string): Job | Refused {
   if (job.isPosted !== false) return { error: 'already_delivered' };
   // Recomputed on delivery, as the app does: jobs saved while in progress by older versions can carry pending 0.
   const pending = job.status === 'done' ? 0 : Math.max(0, roundMoney(jobNetReceivable(job) - (Number(job.received) || 0)));
-  return { ...job, isPosted: true, stageByHand: true, pending, lastActivityAt: nowIso };
+  return { ...job, isPosted: true, stageByHand: true, pending, ...(partsLeft(job) ? partsSentWithJob(job, todayInBangkok(new Date(nowIso))) : {}), lastActivityAt: nowIso };
 }
 
 const baht = (amount: number) => `฿${amount.toLocaleString('th-TH', { minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2 })}`;

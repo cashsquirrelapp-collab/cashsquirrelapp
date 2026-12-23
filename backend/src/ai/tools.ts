@@ -1,5 +1,5 @@
 import { spokenWeekdayDate } from '../../../shared/spokenWeekday.js';
-import { finishedStageQuietly } from '../../../shared/jobStage.js';
+import { finishedStageQuietly, partsSentWithJob } from '../../../shared/jobStage.js';
 import { looselyIncludes } from '../../../shared/looseName.js';
 import { OTHER_INCOME_TYPE } from '../../../shared/jobTypes.js';
 import { callStop, callsSoFar } from '../security/callCount.js';
@@ -1069,6 +1069,8 @@ export function createToolbox(context: ToolContext) {
           if (args.delivered && !validDate(record.postDate)) return fail('ระบุวันที่ส่งงานก่อนเปลี่ยนเป็นส่งงานแล้ว');
           record.isPosted = args.delivered; record.stageByHand = true;
           changes.push({ label: 'สถานะงาน', value: args.delivered ? 'ส่งงานแล้ว' : 'กำลังทำ' });
+          const out = args.delivered ? partsSentWithJob(job as unknown as SharedJob, String(record.postDate)) : {};
+          if (out.parts) { Object.assign(record, out); changes.push({ label: 'งานย่อย', value: `ส่งแล้วครบ ${out.parts.length} รายการ` }); }
         }
         // A reminder to deliver on the old delivery day moves with it (the automatic 09:00 one, owner 2026-12-13).
         const followsDelivery = args.delivery_date !== undefined && args.remind_date === undefined && args.remind_time === undefined

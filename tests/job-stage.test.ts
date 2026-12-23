@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { finishedStage, finishedStageQuietly } from '../shared/jobStage';
+import { asWorkStands, finishedStage, finishedStageQuietly, jobsAsWorkStands, partsSentWithJob } from '../shared/jobStage';
+import type { Job } from '../shared/types';
+import { applyDelivered } from '../backend/src/services/lineDeliveryActions';
 import { jobMonthDate } from '../shared/monthlySummary';
 import { applyFullPayment } from '../backend/src/services/lineDuePayments';
 
@@ -27,4 +29,35 @@ test('a job paid in full counts in the month the money came, whatever its stage'
   assert.equal(jobMonthDate(job({ received: 1000, pending: 0, status: 'done', payDate: '2026-12-01' }) as never), '2026-12-01');
   assert.equal(jobMonthDate(job() as never), '2026-11-30', 'still by its delivery day while unpaid');
   assert.equal(jobMonthDate(job({ pending: 0, payDate: '2026-12-01' }) as never), '2026-11-30', 'an old in-progress record with pending 0 and nothing received');
+});
+
+// Owner, 2026-12-23, of a paid job at ส่งแล้ว 0/12 under ปิดงานแล้ว: "ทำไมกำลังทำ มันไม่ขึ้นโปรเจคกู".
+const clips = (sent: number, total = 3) => Array.from({ length: total }, (_, at) => ({ id: `p${at}`, name: `คลิป ${at + 1}`, stage: 'st-1', ...(at < sent ? { sent: true, sentDate: '2026-12-10' } : {}) }));
+const paid = (over = {}) => job({ received: 1000, pending: 0, status: 'done', paymentStatus: 'paid', isPosted: true, postDate: '2026-12-17', payDate: '2026-12-17', ...over }) as unknown as Job;
+
+test('money received in full does not finish a job with pieces still to send, anywhere', () => {
+  assert.deepEqual(finishedStage({ isPosted: false, parts: clips(2) }, '2026-12-17'), {});
+  assert.deepEqual(finishedStageQuietly({ isPosted: false, parts: clips(0) }, '2026-12-17'), {});
+  assert.deepEqual(finishedStage({ isPosted: false, parts: clips(3) }, '2026-12-17'), { isPosted: true, postDate: '2026-12-17' });
+  const line = applyFullPayment(job({ parts: clips(1) }) as never, undefined, '2026-12-17', 'now');
+  assert.ok('job' in line && line.job.isPosted === false && line.job.pending === 0);
+});
+
+test('a paid job saved as finished stands as work in progress until its pieces are out', () => {
+  const shown = asWorkStands(paid({ parts: clips(0) }));
+  assert.equal(shown.isPosted, false);
+  assert.equal(shown.postDate, '', 'the day the money came is no deadline');
+  assert.equal(asWorkStands(paid({ parts: clips(0), postDate: '2026-12-28' })).postDate, '2026-12-28', 'a day of its own stays');
+  assert.equal(jobMonthDate(shown), jobMonthDate(paid({ parts: clips(0) })), 'the money stays in its month');
+  for (const same of [paid({ parts: clips(3) }), paid(), paid({ parts: clips(0), received: 400, pending: 600, paymentStatus: 'partial', status: 'partial' }), job({ parts: clips(0) }) as unknown as Job]) assert.equal(asWorkStands(same), same);
+  const list = [paid(), job() as unknown as Job];
+  assert.equal(jobsAsWorkStands(list), list);
+});
+
+test('the whole job said to be delivered ticks what is left, statuses and earlier days kept, so a later payment closes it', () => {
+  const { parts } = partsSentWithJob({ parts: clips(1) }, '2026-12-17');
+  assert.deepEqual(parts!.map(part => [part.sent, part.sentDate, part.stage]), [[true, '2026-12-10', 'st-1'], [true, '2026-12-17', 'st-1'], [true, '2026-12-17', 'st-1']]);
+  assert.deepEqual(partsSentWithJob({ parts: clips(3) }, '2026-12-17'), {});
+  const sent = applyDelivered(job({ parts: clips(1) }) as never, '2026-12-17T03:00:00.000Z');
+  assert.ok(!('error' in sent) && sent.isPosted === true && sent.parts!.every(part => part.sent));
 });

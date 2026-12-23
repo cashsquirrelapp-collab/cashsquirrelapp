@@ -140,7 +140,7 @@ The CSS tokens kept older names: `--blue-acc` is the CI **orange**, `--pink-acc`
 - UI copy is formal Thai **(owner)**: no ค้าบ/น้า in system messages; toasts are icon + heading + one line;
   a deletion notice is information, not a warning.
 - Labels, hints and examples use the words of a business document (owner, 2026-12-23, of the new-column window: "ใช้ภาษาที่ทางการหน่อย เอาภาษาวงการ
-  business"): ผู้รับผิดชอบ, not คนทำ; ประเภทข้อมูล, not ชนิด; ช่องทำเครื่องหมาย, not ช่องติ๊ก; คำนวณอัตโนมัติ, not คิดให้เอง; ใช้เพื่ออ้างอิง, not จดไว้ดู.
+  business"): ผู้รับผิดชอบ, not คนทำ; ประเภทข้อมูล, not ชนิด; ทำเครื่องหมาย, not ช่องติ๊ก; คำนวณอัตโนมัติ, not คิดให้เอง; ใช้เพื่ออ้างอิง, not จดไว้ดู.
 - The plans menu and page title (owner, 2026-10-28): "อัปเกรด Pro" for free and trial accounts, "แพ็กเกจ Pro" for
   members who already pay (`nav.plansMember`). Phones say "แพ็กเกจ Pro" for everyone.
 
@@ -763,6 +763,9 @@ Earlier rounds, for the parts that remain:
   delivered folded into one line under them. A piece with a picture among its files shows it, the newest, by its name and across its card. New ones are typed as a row (name, how many, first day). A press on a name opens the
   piece's own page in the same window: the way back, the one before and after and ··· on the window's top line, its three facts, then
   an open page for the brief and the files, with no row of buttons under it. Delivering every piece offers to deliver the job, never does it.
+- A job with pieces still to send is work in progress, its money in or not (owner, 2026-12-23, of a paid job at ส่งแล้ว 0/12 under ปิดงานแล้ว: "ทำไมกำลังทำ
+  มันไม่ขึ้นโปรเจคกู"): it counts under กำลังทำ on every page, in every view and for เลขา, and money received never closes it (`shared/jobStage.ts`). The payment
+  window then starts on ยังทำอยู่. Said to be delivered as a whole, the pieces left are ticked with it, and the line with เลิกทำ says so.
 - ส่งแล้ว on a piece is a note, not a status (owner, 2026-12-23: "กูสามารถติ๊กได้ด้วยว่ากูส่งแล้วแต่ว่าสถานะอาจจะยังไม่เปลี่ยน"): the tick writes the day it was
   sent, which can be changed beside it, and leaves the status and กำหนดส่ง as they are; a status never takes the tick off. Once ticked, its กำหนดส่ง is
   no longer late and its name goes quiet, but it stays in the list under its status. Only the status ส่งงานแล้ว, or a tick on a piece without

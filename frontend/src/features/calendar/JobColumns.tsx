@@ -27,7 +27,7 @@ export interface ColumnTools {
 }
 const roomFor = (tools: ColumnTools) => (tools.pieces ? PART_COLUMNS_MAX : COLUMNS_MAX);
 
-const KIND_WORDS: Record<ColumnKind, string> = { text: T("ข้อความ"), money: T("จำนวนเงิน"), number: T("ตัวเลข"), date: T("วันที่"), choice: T("ตัวเลือก"), check: T("ช่องทำเครื่องหมาย"), formula: T("สูตรคำนวณ") };
+const KIND_WORDS: Record<ColumnKind, string> = { text: T("ข้อความ"), money: T("จำนวนเงิน"), number: T("ตัวเลข"), date: T("วันที่"), choice: T("ตัวเลือก"), check: T("ทำเครื่องหมาย"), formula: T("สูตรคำนวณ") };
 const KIND_ICONS: Record<ColumnKind, React.ComponentType<{ className?: string }>> = { text: AlignLeft, money: CircleDollarSign, number: Hash, date: CalendarDays, choice: CircleDot, check: SquareCheck, formula: Calculator };
 export const columnIcon = (column: JobColumn) => KIND_ICONS[column.kind];
 export const isFigure = (column: JobColumn) => column.kind === 'money' || column.kind === 'number' || column.kind === 'formula';

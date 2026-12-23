@@ -104,6 +104,7 @@ import { VAULT_FREE_FILES } from '../../../shared/vault';
 import { useFeedbackWaiting } from '../features/feedback/useFeedbackWaiting';
 import { applyFields, carriesBatch, recentImports, undoUpdate } from '../features/import/importBatches';
 import type { ImportCommit, ImportResult, SaveOutcome } from '../features/import/importShared';
+import { asWorkStands, jobsAsWorkStands } from '../../../shared/jobStage';
 import { EXPENSE_SHEET_FIELDS, JOB_SHEET_FIELDS, writtenSig, type SheetExpenseChanges, type SheetSyncChanges } from '../features/labs/sheetSync';
 import { sheetReadyFor, useSheetEngine } from '../features/labs/SheetSource';
 import { deletedRowOf, type DeletedRecordRow } from '../../../shared/sheetRow';
@@ -1361,6 +1362,8 @@ export default function App() {
 
   // Load working state from defaults, then the authenticated cloud snapshot.
   const [jobs, setJobs] = useState<Job[]>(cleanJobs(defaultJobs));
+  // For the pages where work is done: a paid job with งานย่อย still to send is in progress. What is saved, the sheet and the money read `jobs`.
+  const workJobs = useMemo(() => jobsAsWorkStands(jobs), [jobs]);
 
   const [goals, setGoals] = useState<Goal[]>(defaultGoals);
 
@@ -2911,7 +2914,7 @@ export default function App() {
     }
     setJobs(prev => {
       oldJob = prev.find(j => j.id === id);
-      return prev.map(j => j.id === id ? { ...j, ...stamped } : j);
+      return prev.map(j => j.id === id ? { ...asWorkStands(j), ...stamped } : j);
     });
 
     // `plain`: put back, or a price worked out again (คิดเงินเพิ่ม). Paid or part paid by that, no money came in.
@@ -2929,7 +2932,7 @@ export default function App() {
       fireMascot({
         mood: 'celebrate',
         title: tr("บันทึกการรับเงินแล้ว"),
-        message: (updated.isPosted ?? oldJob?.isPosted) === false
+        message: oldJob && asWorkStands({ ...oldJob, ...updated }).isPosted === false
           ? tr("ได้รับเงินครบถ้วนแล้ว งานยังอยู่ในสถานะกำลังทำ")
           : tr("ได้รับเงินครบถ้วน งานนี้ปิดเรียบร้อยแล้ว"),
         amount: oldJob?.pending || undefined,
@@ -4202,7 +4205,7 @@ export default function App() {
                   fullFeatureAccess={fullFeatureAccess}
                   receivablesAccess={receivablesAccess}
                   quotationAccess={quotationAccess}
-                  jobs={jobs}
+                  jobs={workJobs}
                   goals={goals}
                   settings={settings}
                   expenses={expenses}
@@ -4239,7 +4242,7 @@ export default function App() {
               {activeTab === 'jobs' && (
                     <JobsTab
                       fullFeatureAccess={fullFeatureAccess}
-                      jobs={jobs}
+                      jobs={workJobs}
                       reminderAccess={session?.isGuest || financeGroupId ? undefined : {
                         tier: planTier, lineLinked: Boolean(notifSettings.lineUserId), others: settings.appointments ?? [],
                         onConnectLine: () => { setSettingsEntry(entry => ({ view: 'line', n: entry.n + 1 })); navigateTab('settings'); },
@@ -4452,7 +4455,7 @@ export default function App() {
                 <CalendarTab
                   fullFeatureAccess={fullFeatureAccess}
                   receivablesAccess={receivablesAccess}
-                  jobs={jobs}
+                  jobs={workJobs}
                   expenses={expenses}
                   settings={settings}
                   onViewJob={handleViewJob}

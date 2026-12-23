@@ -1,4 +1,4 @@
-import { finishedStage } from '../../../../shared/jobStage';
+import { finishedStage, partsLeft, partsSentWithJob } from '../../../../shared/jobStage';
 import PageHeader from '../../components/ui/PageHeader';
 import { uiPrimaryButton, uiSecondaryButton } from '../../components/ui/uiStyles';
 import { IncomeExportDialog } from '../report/IncomeExport';
@@ -568,7 +568,8 @@ export default function JobsTab({
   const markPosted = (j: Job) => {
     const paid = outstanding(j) <= 0;
     if (j.postDate || paid) {
-      applyQuickChange(j, { isPosted: true, stageByHand: true, workStageSent: false, pending: outstanding(j), ...(j.postDate ? {} : { postDate: j.payDate || getLocalDateStr() }) }, tr("เสร็จแล้ว"));
+      applyQuickChange(j, { isPosted: true, stageByHand: true, workStageSent: false, pending: outstanding(j), ...(j.postDate ? {} : { postDate: j.payDate || getLocalDateStr() }), ...partsSentWithJob(j, getLocalDateStr()) },
+        partsLeft(j) ? tr("เสร็จแล้ว งานย่อยส่งครบ") : tr("เสร็จแล้ว"));
       return;
     }
     setDeliveryPromptJob(j);
@@ -1457,11 +1458,12 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
             postDate,
             creditTerm,
             excludeHolidays,
+            ...partsSentWithJob(job, postDate),
             // A job paid in full before delivery keeps its real payment date.
             payDate: getStatusDisplay(job.status).behavior === 'done' && job.payDate
               ? job.payDate
               : calculatePayDate(postDate, creditTerm, excludeHolidays)
-          }, tr("ส่งงานแล้ว"));
+          }, partsLeft(job) ? tr("ส่งงานแล้ว งานย่อยส่งครบ") : tr("ส่งงานแล้ว"));
           setDeliveryPromptJob(null);
         }}
       />
