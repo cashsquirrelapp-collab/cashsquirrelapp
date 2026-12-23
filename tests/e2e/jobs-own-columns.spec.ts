@@ -162,7 +162,7 @@ for(const path of ['/jobs'])test(`${path}: a column of the person's own is made,
  await expect.poll(()=>lastSettings(saved)?.jobColumns?.[0]?.label).toBe('ค่าคอม');
  await page.getByRole('button',{name:'แก้ไขคอลัมน์ ค่าคอม'}).click();
  await page.getByRole('button',{name:'ลบคอลัมน์'}).click();
- await expect(page.getByText('มีข้อมูลในคอลัมน์นี้ 2 งาน ลบคอลัมน์หรือไม่ งานยังอยู่ครบ')).toBeVisible();
+ await expect(page.getByText('คอลัมน์นี้มีข้อมูลใน 2 งาน ต้องการลบหรือไม่ รายการงานจะยังคงอยู่ครบถ้วน')).toBeVisible();
  await page.locator('.wb-sure').getByRole('button',{name:'ลบคอลัมน์'}).click();
  await expect(page.locator(`th[data-column="${id}"]`)).toHaveCount(0);
  await page.locator('.app-toast').getByRole('button',{name:'เลิกทำ'}).click();
@@ -285,9 +285,9 @@ test('a formula of the person\'s own is chosen, worked out for every job, and fo
  // taking out the column it counts with says so
  await page.getByRole('button',{name:'แก้ไขคอลัมน์ ต้นทุน'}).click();
  await page.getByRole('button',{name:'ลบคอลัมน์'}).click();
- await expect(page.locator('.wb-sure')).toContainText('สูตร กำไร ใช้คอลัมน์นี้อยู่');
+ await expect(page.locator('.wb-sure')).toContainText('สูตร กำไร อ้างอิงคอลัมน์นี้');
  await page.locator('.wb-sure').getByRole('button',{name:'ลบคอลัมน์'}).click();
- await expect(cell('j1','กำไร')).toHaveText('ตั้งสูตรใหม่');
+ await expect(cell('j1','กำไร')).toHaveText('กำหนดสูตรใหม่');
  await page.locator('.app-toast').getByRole('button',{name:'เลิกทำ'}).click();
  await expect(cell('j1','กำไร')).toHaveText('฿3,800');
 });

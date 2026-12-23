@@ -27,7 +27,7 @@ export interface ColumnTools {
 }
 const roomFor = (tools: ColumnTools) => (tools.pieces ? PART_COLUMNS_MAX : COLUMNS_MAX);
 
-const KIND_WORDS: Record<ColumnKind, string> = { text: T("ข้อความ"), money: T("จำนวนเงิน"), number: T("ตัวเลข"), date: T("วันที่"), choice: T("ตัวเลือก"), check: T("ช่องติ๊ก"), formula: T("สูตรคำนวณ") };
+const KIND_WORDS: Record<ColumnKind, string> = { text: T("ข้อความ"), money: T("จำนวนเงิน"), number: T("ตัวเลข"), date: T("วันที่"), choice: T("ตัวเลือก"), check: T("ช่องทำเครื่องหมาย"), formula: T("สูตรคำนวณ") };
 const KIND_ICONS: Record<ColumnKind, React.ComponentType<{ className?: string }>> = { text: AlignLeft, money: CircleDollarSign, number: Hash, date: CalendarDays, choice: CircleDot, check: SquareCheck, formula: Calculator };
 export const columnIcon = (column: JobColumn) => KIND_ICONS[column.kind];
 export const isFigure = (column: JobColumn) => column.kind === 'money' || column.kind === 'number' || column.kind === 'formula';
@@ -52,7 +52,7 @@ export function ColumnField(props: FieldProps) {
   const label = cell ? tr("{0} ของ {1}", column.label, job.name) : column.label, value = fieldOf(job, column);
   // Worked out, never typed: a formula left without one of its columns says to set it again.
   if (column.kind === 'formula') return (
-    <output aria-live="off" className={`wb-own-result${cell ? ' is-cell' : ''}${value === null ? ' is-none' : ''}`} aria-label={label} title={formulaWords(column.formula, props.tools.columns) || undefined}>{typeof value === 'number' ? figure(column, value) : column.formula ? '–' : tr("ตั้งสูตรใหม่")}</output>
+    <output aria-live="off" className={`wb-own-result${cell ? ' is-cell' : ''}${value === null ? ' is-none' : ''}`} aria-label={label} title={formulaWords(column.formula, props.tools.columns) || undefined}>{typeof value === 'number' ? figure(column, value) : column.formula ? '–' : tr("กำหนดสูตรใหม่")}</output>
   );
   if (column.kind === 'check') return (
     <button type="button" role="checkbox" aria-checked={value === true} aria-label={label} className={`wb-own-check${cell ? ' is-cell' : ''}`} onClick={() => keep(value !== true)}><i><Check aria-hidden="true" /></i></button>
@@ -72,7 +72,7 @@ function TypedField({ job, column, label, keep, cell }: Kept) {
   const value = fieldOf(job, column), money = column.kind === 'money', plain = column.kind === 'text';
   const field = useTyped(value === null ? '' : String(value), typed => {
     const words = typed.replace(/\s+/g, ' ').trim(), next = !words ? null : plain ? words : Number(words);
-    if (typeof next === 'number' && !Number.isFinite(next)) return tr("ใส่เป็นตัวเลข");
+    if (typeof next === 'number' && !Number.isFinite(next)) return tr("กรุณาระบุเป็นตัวเลข");
     if (next !== value) keep(next);
     return null;
   });
@@ -96,7 +96,7 @@ function ChoiceField({ job, column, tools, label, keep, cell, phone = false }: K
   const add = () => { const made = withStage(options, words); if (!made) return; save(made.stages); pick(made.stage.id); };
   const used = (id: string) => tools.jobs.filter(item => item.fields?.[column.id] === id).length;
   const removal = (option: WorkStage): Removal | false => Boolean(tools.onChange) && {
-    label: tr("ลบตัวเลือก"), always: used(option.id) > 0, ask: tools.pieces ? tr("ลบ {0} หรือไม่ งานย่อย {1} ชิ้นที่เลือกไว้จะว่างในคอลัมน์นี้", option.label, used(option.id)) : tr("ลบ {0} หรือไม่ งาน {1} งานที่เลือกไว้จะว่างในคอลัมน์นี้", option.label, used(option.id)), run: () => save(options.filter(item => item.id !== option.id)),
+    label: tr("ลบตัวเลือก"), always: used(option.id) > 0, ask: tools.pieces ? tr("ต้องการลบ {0} หรือไม่ งานย่อย {1} รายการที่ใช้ตัวเลือกนี้จะไม่มีข้อมูลในคอลัมน์นี้", option.label, used(option.id)) : tr("ต้องการลบ {0} หรือไม่ งาน {1} รายการที่ใช้ตัวเลือกนี้จะไม่มีข้อมูลในคอลัมน์นี้", option.label, used(option.id)), run: () => save(options.filter(item => item.id !== option.id)),
   };
   const open = options.find(option => option.id === changing);
   return (
@@ -110,7 +110,7 @@ function ChoiceField({ job, column, tools, label, keep, cell, phone = false }: K
             <label className="wb-menu-find"><Search aria-hidden="true" />
               <input autoFocus={!phone || !options.length} value={typed} maxLength={STAGE_LABEL_MAX} autoComplete="off" enterKeyHint="done" aria-label={tr("ค้นหาหรือพิมพ์ตัวเลือกใหม่")} placeholder={tr("ค้นหาหรือพิมพ์ตัวเลือกใหม่")} onChange={event => setTyped(event.target.value)}
                 onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && words) { event.preventDefault(); if (same) pick(same.id); else if (fresh) add(); else if (found[0]) pick(found[0].id); } }} /></label>
-            {!options.length && !words && <p className="wb-menu-hint">{tools.pieces ? tr("พิมพ์ตัวเลือกของคุณเองได้ เพิ่มแล้วเลือกใช้ได้กับงานย่อยทุกชิ้น") : tr("พิมพ์ตัวเลือกของคุณเองได้ เพิ่มแล้วเลือกใช้ได้กับทุกงาน")}</p>}
+            {!options.length && !words && <p className="wb-menu-hint">{tools.pieces ? tr("พิมพ์เพื่อเพิ่มตัวเลือกใหม่ ใช้ร่วมกันได้ในงานย่อยทั้งหมด") : tr("พิมพ์เพื่อเพิ่มตัวเลือกใหม่ ใช้ร่วมกันได้ในทุกงาน")}</p>}
             <ul>
               {found.map(option => (
                 <li key={option.id} {...take.rightClick(option.label, () => [removal(option)])}>
@@ -153,19 +153,19 @@ function ColumnForm({ tools, onDone }: { tools: ColumnTools; onDone: () => void 
   const taken = nameTaken(tools.columns, label), next = kind === 'formula' ? steps && withFormula(tools.columns, label, steps, as) : withColumn(tools.columns, label, kind);
   return (
     <form className={`wb-colform${kind === 'formula' ? ' is-formula' : ''}`} data-testid="new-column" onSubmit={event => { event.preventDefault(); event.stopPropagation(); if (!next) return; tools.onChange?.(next); onDone(); }}>
-      <input autoFocus value={label} maxLength={COLUMN_LABEL_MAX} autoComplete="off" enterKeyHint="done" aria-label={tr("ชื่อคอลัมน์")} placeholder={kind === 'formula' ? tr("ชื่อ เช่น คอมมิชชัน หรือกำไร") : tools.pieces ? tr("ชื่อ เช่น คนทำ หรือค่าจ้าง") : tr("ชื่อ เช่น ค่าคอมมิชชัน หรือเลขที่ห้อง")} onChange={event => setLabel(event.target.value)} />
-      {label.trim() && taken && <p role="alert" className="wb-problem">{tr("มีคอลัมน์ชื่อนี้แล้ว")}</p>}
+      <input autoFocus value={label} maxLength={COLUMN_LABEL_MAX} autoComplete="off" enterKeyHint="done" aria-label={tr("ชื่อคอลัมน์")} placeholder={kind === 'formula' ? tr("ชื่อคอลัมน์ เช่น กำไรต่องาน") : tools.pieces ? tr("ชื่อคอลัมน์ เช่น ผู้รับผิดชอบ") : tr("ชื่อคอลัมน์ เช่น ค่าคอมมิชชัน")} onChange={event => setLabel(event.target.value)} />
+      {label.trim() && taken && <p role="alert" className="wb-problem">{tr("มีคอลัมน์ชื่อนี้อยู่แล้ว")}</p>}
       {kind === 'formula' ? (
         // The other kinds step aside: the panel is short, and the formula is what is being made.
-        <p className="wb-colform-kind"><Calculator aria-hidden="true" /><b>{tr("สูตรคำนวณ")}</b><button type="button" onClick={() => setKind('text')}>{tr("เปลี่ยนชนิด")}</button></p>
-      ) : <div role="radiogroup" aria-label={tr("คอลัมน์นี้เก็บอะไร")}>
-        {(tools.pieces ? PART_COLUMN_KINDS : COLUMN_KINDS).map(item => { const Icon = KIND_ICONS[item]; return <button key={item} type="button" role="radio" aria-checked={item === kind} className={item === 'formula' ? 'is-wide' : undefined} onClick={() => setKind(item)}><Icon aria-hidden="true" />{tr(KIND_WORDS[item])}{item === 'formula' && <small>{tr("คิดให้เองทุกงาน")}</small>}</button>; })}
+        <p className="wb-colform-kind"><Calculator aria-hidden="true" /><b>{tr("สูตรคำนวณ")}</b><button type="button" onClick={() => setKind('text')}>{tr("เปลี่ยนประเภท")}</button></p>
+      ) : <div role="radiogroup" aria-label={tr("ประเภทข้อมูลของคอลัมน์")}>
+        {(tools.pieces ? PART_COLUMN_KINDS : COLUMN_KINDS).map(item => { const Icon = KIND_ICONS[item]; return <button key={item} type="button" role="radio" aria-checked={item === kind} className={item === 'formula' ? 'is-wide' : undefined} onClick={() => setKind(item)}><Icon aria-hidden="true" />{tr(KIND_WORDS[item])}{item === 'formula' && <small>{tr("คำนวณอัตโนมัติทุกงาน")}</small>}</button>; })}
       </div>}
       {kind === 'formula' && <FormulaBuilder draft={draft} onChange={setDraft} as={as} onAs={setAs} columns={tools.columns} jobs={tools.jobs} canMake={tools.columns.length < COLUMNS_MAX - 1} />}
-      {kind === 'formula' && <p className="wb-menu-hint">{tr("คิดทีละขั้นจากบนลงล่าง ไม่รวมในมูลค่างานและรายได้")}</p>}
-      {kind === 'money' && <p className="wb-menu-hint">{tr("จดไว้ดูเท่านั้น ไม่รวมในมูลค่างานและรายได้")}</p>}
-      {kind === 'choice' && <p className="wb-menu-hint">{tools.pieces ? tr("เพิ่มตัวเลือกของคุณเองได้ตอนกดช่องนี้ในแต่ละงานย่อย") : tr("เพิ่มตัวเลือกของคุณเองได้ตอนกดช่องนี้ในแต่ละงาน")}</p>}
-      {tools.pieces && <p className="wb-menu-hint">{tr("งานย่อยของทุกงานใช้คอลัมน์ชุดนี้ร่วมกัน")}</p>}
+      {kind === 'formula' && <p className="wb-menu-hint">{tr("คำนวณตามลำดับจากบนลงล่าง ไม่รวมในมูลค่างานและรายได้")}</p>}
+      {kind === 'money' && <p className="wb-menu-hint">{tr("ใช้เพื่ออ้างอิงเท่านั้น ไม่รวมในมูลค่างานและรายได้")}</p>}
+      {kind === 'choice' && <p className="wb-menu-hint">{tools.pieces ? tr("กำหนดตัวเลือกได้จากช่องนี้ในแต่ละงานย่อย") : tr("กำหนดตัวเลือกได้จากช่องนี้ในแต่ละงาน")}</p>}
+      {tools.pieces && <p className="wb-menu-hint">{tr("คอลัมน์นี้จะแสดงในงานย่อยของทุกงาน")}</p>}
       <button type="submit" className="wb-btn is-strong" disabled={!next}>{tr("เพิ่มคอลัมน์")}</button>
     </form>
   );
@@ -216,7 +216,7 @@ function ColumnEdit({ column, tools, phone, onDone }: { column: JobColumn; tools
   return (
     <div className="wb-edit">
       <div className="wb-edit-top"><input value={label} maxLength={COLUMN_LABEL_MAX} aria-label={tr("ชื่อคอลัมน์")} aria-invalid={taken} onChange={event => setLabel(event.target.value)} onBlur={rename} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); rename(); onDone(); } }} /></div>
-      {taken ? <p role="alert" className="wb-problem">{tr("มีคอลัมน์ชื่อนี้แล้ว")}</p> : <p className="wb-menu-hint">{column.kind === 'formula' ? tr("คิดทีละขั้นจากบนลงล่าง ไม่รวมในมูลค่างานและรายได้") : tr("เก็บเป็น{0}", tr(KIND_WORDS[column.kind]))}</p>}
+      {taken ? <p role="alert" className="wb-problem">{tr("มีคอลัมน์ชื่อนี้อยู่แล้ว")}</p> : <p className="wb-menu-hint">{column.kind === 'formula' ? tr("คำนวณตามลำดับจากบนลงล่าง ไม่รวมในมูลค่างานและรายได้") : tr("ประเภทข้อมูล: {0}", tr(KIND_WORDS[column.kind]))}</p>}
       {column.kind === 'formula' && <FormulaBuilder draft={draft} onChange={redraw} as={as} onAs={next => tools.onChange?.(editColumn(tools.columns, column.id, { as: next }))} columns={tools.columns} jobs={tools.jobs} />}
       <div className="wb-edit-foot">
         {tools.columns.length > 1 && <>
@@ -236,7 +236,7 @@ function ColumnEdit({ column, tools, phone, onDone }: { column: JobColumn; tools
 /** What goes with a column: what the jobs hold in it, and the formulas that count with it. Nothing to ask when neither. */
 function columnAsk(tools: ColumnTools, column: JobColumn): string | undefined {
   const used = columnUse(tools.jobs, column), formulas = formulasOf(tools.columns, column.id).map(item => item.label).join(', ');
-  return [formulas && tr("สูตร {0} ใช้คอลัมน์นี้อยู่ ลบแล้วต้องตั้งสูตรใหม่", formulas), used > 0 && (tools.pieces ? tr("มีข้อมูลในคอลัมน์นี้ {0} งานย่อย ลบคอลัมน์หรือไม่ งานย่อยยังอยู่ครบ", used) : tr("มีข้อมูลในคอลัมน์นี้ {0} งาน ลบคอลัมน์หรือไม่ งานยังอยู่ครบ", used))].filter(Boolean).join(' ') || undefined;
+  return [formulas && tr("สูตร {0} อ้างอิงคอลัมน์นี้ หากลบต้องกำหนดสูตรใหม่", formulas), used > 0 && (tools.pieces ? tr("คอลัมน์นี้มีข้อมูลใน {0} งานย่อย ต้องการลบหรือไม่ รายการงานย่อยจะยังคงอยู่ครบถ้วน", used) : tr("คอลัมน์นี้มีข้อมูลใน {0} งาน ต้องการลบหรือไม่ รายการงานจะยังคงอยู่ครบถ้วน", used))].filter(Boolean).join(' ') || undefined;
 }
 function removeColumn(tools: ColumnTools, column: JobColumn) {
   const before = [...tools.columns];

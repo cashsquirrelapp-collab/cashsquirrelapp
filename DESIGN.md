@@ -139,6 +139,8 @@ The CSS tokens kept older names: `--blue-acc` is the CI **orange**, `--pink-acc`
 - Card scale: title 14.5/600, hero amount 26/600, label 12.5-13.5 muted, value 14/500, body 15/400.
 - UI copy is formal Thai **(owner)**: no ค้าบ/น้า in system messages; toasts are icon + heading + one line;
   a deletion notice is information, not a warning.
+- Labels, hints and examples use the words of a business document (owner, 2026-12-23, of the new-column window: "ใช้ภาษาที่ทางการหน่อย เอาภาษาวงการ
+  business"): ผู้รับผิดชอบ, not คนทำ; ประเภทข้อมูล, not ชนิด; ช่องทำเครื่องหมาย, not ช่องติ๊ก; คำนวณอัตโนมัติ, not คิดให้เอง; ใช้เพื่ออ้างอิง, not จดไว้ดู.
 - The plans menu and page title (owner, 2026-10-28): "อัปเกรด Pro" for free and trial accounts, "แพ็กเกจ Pro" for
   members who already pay (`nav.plansMember`). Phones say "แพ็กเกจ Pro" for everyone.
 

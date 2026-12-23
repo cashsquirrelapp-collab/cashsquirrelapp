@@ -228,7 +228,7 @@ test('columns of their own on the pieces: made there, written in, ticked, shared
   await form.getByRole('button',{name:'เพิ่มคอลัมน์'}).click();
   await expect(form).toHaveCount(0);
  };
- await add('คนทำ','ตัวเลือก');await add('จ่ายช่างแล้ว','ช่องติ๊ก');await add('ค่าจ้าง','จำนวนเงิน');
+ await add('คนทำ','ตัวเลือก');await add('จ่ายช่างแล้ว','ช่องทำเครื่องหมาย');await add('ค่าจ้าง','จำนวนเงิน');
  await expect.poll(()=>settings()?.partColumns?.map((c:any)=>[c.label,c.kind])).toEqual([['คนทำ','choice'],['จ่ายช่างแล้ว','check'],['ค่าจ้าง','money']]);
  expect(settings()?.jobColumns??[]).toEqual([]);
  const [who,paid,fee]=settings().partColumns.map((c:any)=>c.id as string);
@@ -259,7 +259,7 @@ test('columns of their own on the pieces: made there, written in, ticked, shared
  await box.locator('.wb-partlist').evaluate(el=>{el.scrollLeft=9999;});
  await box.getByRole('button',{name:'แก้ไขคอลัมน์ ค่าจ้าง'}).click();
  await page.getByRole('button',{name:'ลบคอลัมน์'}).click();
- await expect(page.getByText('มีข้อมูลในคอลัมน์นี้ 1 งานย่อย ลบคอลัมน์หรือไม่ งานย่อยยังอยู่ครบ')).toBeVisible();
+ await expect(page.getByText('คอลัมน์นี้มีข้อมูลใน 1 งานย่อย ต้องการลบหรือไม่ รายการงานย่อยจะยังคงอยู่ครบถ้วน')).toBeVisible();
  await page.locator('.wb-sure').getByRole('button',{name:'ลบคอลัมน์'}).click();
  await expect.poll(()=>settings()?.partColumns?.length).toBe(2);
  await page.locator('.app-toast').getByRole('button',{name:'เลิกทำ'}).click();
