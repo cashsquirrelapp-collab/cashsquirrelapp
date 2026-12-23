@@ -564,6 +564,10 @@ test('every document the app makes is read from everyday words; a lookup still s
   const receipt = parseLineDocumentCreate('ออกใบเสร็จ คุณบี ค่าตัดต่อ 5000 รับเงินสดแล้ว')!;
   assert.deepEqual([receipt.client.name, receipt.items, receipt.paymentMethod], ['คุณบี', [{ description: 'ค่าตัดต่อ', quantity: 1, price: 5000 }], 'เงินสด']);
   assert.equal(parseLineDocumentCreate('ออกใบเสร็จให้คุณบี 3000 โอนแล้ว')!.paymentMethod, 'โอนเงิน');
+  // A receipt with tax withheld: "ที่จ่าย" is part of the tax's name, and the tax is read (it used to be left in the item's name).
+  const withheld = parseLineDocumentCreate('ออกใบเสร็จให้ร้านกาแฟดี ตัดคลิปโปรโมต 9,500 หัก ณ ที่จ่าย 3% โอนแล้ว')!;
+  assert.deepEqual([withheld.whtRate, withheld.items[0].description, withheld.items[0].price, withheld.paymentMethod], [3, 'ตัดคลิปโปรโมต', 9500, 'โอนเงิน']);
+  assert.equal(parseLineDocumentCreate('ออกใบเสร็จให้คุณบี ค่าตัดต่อ 5000 จ่ายแล้ว')!.items[0].description, 'ค่าตัดต่อ');
   assert.equal(parseLineDocumentCreate('ออกใบเสร็จให้คุณบี 3000 เครดิต 30 วัน')!.creditTerm, undefined, 'a receipt has no credit days');
   assert.equal(parseLineDocumentCreate('ทำใบกำกับภาษีให้ บริษัท เอ จำกัด ค่าออกแบบ 10000')!.vatRate, 7);
   assert.deepEqual([isReceiptType('receiptTaxInvoice'), isTaxType('receiptTaxInvoice'), isReceiptType('invoice'), isTaxType('receipt')], [true, true, false, false]);

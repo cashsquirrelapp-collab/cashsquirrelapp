@@ -116,7 +116,8 @@ export function parseLineDocumentCreate(input: string): LineDocumentDraft | null
   if (isReceiptType(type)) {
     const method = METHOD.exec(rest);
     if (method) { draft.paymentMethod = paymentMethodOf(method[1]); rest = rest.replace(method[0], ' '); }
-    rest = rest.replace(/(?:ได้)?(?:รับเงิน|ชำระ(?:เงิน)?|จ่าย(?:เงิน)?)(?:ครบ)?(?:แล้ว)?/gu, ' ').replace(/\s+/g, ' ').trim();
+    // "หัก ณ ที่จ่าย 3%" is the tax, not a word for having been paid: its จ่าย stays for the tax to be read below.
+    rest = rest.replace(/(?:ได้)?(?:รับเงิน|ชำระ(?:เงิน)?|(?<!ที่\s{0,2})จ่าย(?:เงิน)?)(?:ครบ)?(?:แล้ว)?/gu, ' ').replace(/\s+/g, ' ').trim();
   }
 
   // Taxes and terms, taken out of the words once read.
