@@ -402,7 +402,6 @@ tr:hover > td > .wb-client > .wb-line.is-cell::placeholder { opacity: 1; }
 .work-bar > .work-find { margin-left: 0; }
 /* One height and one corner across the bar, what is looked for and what is done (owner, 2026-12-23). */
 .work-bar .work-find :is(.wb-btn, .wb-search input) { height: 40px; min-height: 40px; border-radius: 12px; }
-.page-content.is-crowned > .work-bar { margin-top: 18px; }
 .work-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
 .work-tabs { margin: 0 0 10px; }
 .work-moved { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 4px 6px 4px 14px; border-radius: 12px; background: var(--wb-soft); font-size: 13px; line-height: 1.6; color: var(--wb-text); }

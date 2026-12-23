@@ -718,15 +718,16 @@ Earlier rounds, for the parts that remain:
     deep in the dark (`boardWash.ts`, worked out on the device from any picture, a person's own too), easing back to the page's ground towards
     the foot. The columns let it through at 76%; job cards stay solid. So the words need nothing behind them: no text shadow, halo or
     scrim ("เอา eyeshadow ตรง text ออก"). The picture is gone before the name begins.
-  - What lies on the picture is liquid glass (owner, same day: "มันต้องเป็น liquid card ... ด้านข้างก็ต้องเป็น liquid card"): แต่งบอร์ด, the computer's views, the phone bar's logo and
+  - What lies on the picture is liquid glass (owner, same day: "มันต้องเป็น liquid card ... ด้านข้างก็ต้องเป็น liquid card"): แต่งบอร์ด, the phone bar's logo and
     buttons, the iPad's menu button and the computer's sidebar. One recipe, `--lq-*`: half-clear white (dark: black) fill, 16px blur (sidebar 26px),
     a bright rim strongest at two corners, ink words; the chosen one is the lit piece. Every word is measured against what is painted behind it on
     every cover (`tests/e2e/pictureContrast.ts`): 4.5, or 3 for large words and icons. Reduced transparency gives solid fills.
   - Phones: the bar is clear, with the logo and each button on glass of its own (`.ksm-header.is-over`); past the picture it is one strip of
     glass. The four views stay under the figures. Each photograph has a cut of its own (`-tall.webp`, the main thing in the
     clear upper half). Pins lie on the clear part.
-  - Computers and iPads: แต่งบอร์ด at the picture's top left, the views at its top right, pins at its foot on the right. The page's
-    own title is there for screen readers only.
+  - Computers and iPads: แต่งบอร์ด at the picture's top left, pins at its foot on the right. The four views stand under the figures at the
+    left, right over what they change, as on a phone, never on the picture (owner, 2026-12-23: "เอาแท็บลงมาข้างล่างเพราะว่าถ้ามองไปดูด้านบนแล้วมองไม่เห็น"):
+    the same glass with a smaller shadow, the open one lit and in the sidebar's orange. The page's own title is there for screen readers only.
 - The top is small (owner, 2026-12-22, of the first size: "มันใหญ่ไปแล้วมันก็ดูไม่ค่อยแกม"): phone bar pieces 32px to look at and 44 to press, the
   board's name 24px on phones and 30px on computers, the sidebar's logo 27px, so the first job is higher on the screen.
 - แต่งบอร์ด is small too, one thing at a time behind four tabs (ปก, ข้อความ, ของแปะ, พื้น): on computers a 312px glass panel over the page's right,

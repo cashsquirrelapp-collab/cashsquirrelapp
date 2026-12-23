@@ -225,6 +225,11 @@ for (const [width, height, dark, id] of [[390, 844, false, 'seadesk'], [390, 844
       await page.locator('#main-content').evaluate(at => { at.scrollTop = 0; });
       await expect(page.locator('.ksm-header')).not.toHaveClass(/is-passed/);
     }
+    // Owner, 2026-12-23: "เอาแท็บลงมาข้างล่างเพราะว่าถ้ามองไปดูด้านบนแล้วมองไม่เห็น": the views stand under the figures, off the picture, and stay there.
+    const views = page.getByRole('tablist', { name: 'มุมมองงาน' }), stood = (await views.boundingBox())!, figures = (await cover(page).locator('.bc-label dl').boundingBox())!;
+    expect(stood.y).toBeGreaterThanOrEqual(figures.y + figures.height + 4);
+    expect(stood.y - figures.y - figures.height).toBeLessThanOrEqual(32);
+    expect(Math.abs(stood.x - figures.x)).toBeLessThanOrEqual(phone ? 14 : 1);
     // The same picture stays at the top of every view of งาน, in the same place (owner, 2026-12-23), and leaves with them.
     for (const [view, name] of [['calendar', 'ปฏิทิน'], ['timeline', 'ไทม์ไลน์'], ['table', phone ? 'รายการ' : 'ตาราง']] as const) {
       await page.getByRole('tab', { name, exact: true }).click();
@@ -233,6 +238,8 @@ for (const [width, height, dark, id] of [[390, 844, false, 'seadesk'], [390, 844
       if (phone) await expect(page.locator('.is-over')).toHaveCount(1);
       await expect.poll(async () => { const at = (await cover(page).locator('.bc-art').boundingBox())!; return [at.x, at.y, at.width].map(Math.round); }).toEqual([art.x, art.y, art.width].map(Math.round));
       await page.waitForTimeout(500);
+      const at = (await views.boundingBox())!;
+      expect([at.x, at.y].map(Math.round), view).toEqual([stood.x, stood.y].map(Math.round));
       expect(await textOverlapIssues(page), view).toEqual([]);
       await noSideScroll(page);
       await shoot(view);

@@ -120,22 +120,20 @@
 .bc.is-phone.is-top .bc-pins, .bc.is-phone.is-top.has-many .bc-pins { margin: calc(var(--pins-top) - var(--h)) 0 0; }
 .bc.is-phone.is-top.has-pins .bc-label { margin-top: max(4px, calc(var(--h) - 176px - var(--pins-top))); }
 
-/* Computers and iPads: the page's name gives way to the board's, and the views stand on the picture at its top right. */
+/* Computers and iPads: the page's name gives way to the board's, and the views stand under its figures, right over what they change, as on a
+   phone (owner, 2026-12-23: "เอาแท็บลงมาข้างล่างเพราะว่าถ้ามองไปดูด้านบนแล้วมองไม่เห็น"; on the picture they were lost). */
 .page-content.is-crowned { position: relative; display: flow-root; }
-.page-content.is-crowned > .ui-page-header { position: absolute; top: -8px; right: 0; z-index: 3; margin: 0; padding: 0; border: 0; }
+.page-content.is-crowned > .ui-page-header { position: relative; display: flex; justify-content: flex-start; margin: 18px 0 14px; padding: 0; border: 0; }
 .page-content.is-crowned > .ui-page-header > .min-w-0 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .page-content.is-crowned > .ui-page-header .ios-seg { padding: 3px; }
-.page-content.is-crowned > .ui-page-header .ios-seg-item { min-height: 28px; height: 28px; padding: 0 11px; font-size: 12.5px; }
-.page-content.is-crowned > .ui-page-header .ios-seg-item svg { width: 14px; height: 14px; }
 .page-content.is-crowned > .ui-page-header .ios-seg-item { color: var(--lq-ink); }
 .bc.is-top:not(.is-phone) .bc-art { min-height: 326px; }
 .bc.is-top:not(.is-phone) .bc-dress { top: calc(var(--edge-top, 0px) - 8px); right: auto; left: var(--edge-left, 0px); }
 .bc.is-top:not(.is-phone) .bc-on { padding: 196px var(--edge-right, 0px) 0 var(--edge-left, 0px); }
 /* Beside the open panel the picture still runs to the page's edge, under the glass; what stands on it moves over. */
 @media (min-width: 1200px) {
-  .bc.is-top:not(.is-phone) .bc-on, .page-content.is-crowned > .ui-page-header { transition: padding-right 0.26s cubic-bezier(0.22, 1, 0.36, 1), right 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
+  .bc.is-top:not(.is-phone) .bc-on { transition: padding-right 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
   .bd-beside.is-open .bc.is-top .bc-on { padding-right: calc(var(--edge-right, 0px) + 322px); }
-  .page-content.is-crowned:has(> .bd-beside.is-open) > .ui-page-header { right: 322px; }
 }
 .bc.is-top:not(.is-phone) .bc-label h2 { font-size: 30px; font-weight: 700; line-height: 1.4; }
 .bc.is-top:not(.is-phone) .bc-label p { font-size: 14px; }
@@ -144,14 +142,17 @@
 .bc.is-top:not(.is-phone) .bc-dress { min-height: 32px; padding: 0 12px; font-size: 12.5px; }
 .bc.is-top:not(.is-phone) .bc-dress svg { width: 15px; height: 15px; }
 
-/* What is pressed over the picture is clear glass (index.css, --lq-*): แต่งบอร์ด, and on computers the views. */
+/* What is pressed over the picture is clear glass (index.css, --lq-*): แต่งบอร์ด; and on computers the views, on the picture's colours. */
 :is(.bc.is-top .bc-dress, .page-content.is-crowned > .ui-page-header .ios-seg), .asx-panel-host:has(.page-content.is-crowned) .app-menu-float { background: var(--lq-fill); -webkit-backdrop-filter: var(--lq-blur); backdrop-filter: var(--lq-blur); box-shadow: var(--lq-depth); color: var(--lq-ink); }
-.page-content.is-crowned > .ui-page-header .ios-seg { position: relative; }
+.page-content.is-crowned > .ui-page-header .ios-seg { position: relative; --lq-depth: inset 0 1px 1px rgba(255, 255, 255, 0.75), 0 3px 12px -2px rgba(20, 18, 16, 0.13), 0 1px 2px rgba(20, 18, 16, 0.08); }
+.dark .page-content.is-crowned > .ui-page-header .ios-seg { --lq-depth: inset 0 1px 1px rgba(255, 255, 255, 0.14), 0 3px 12px -2px rgba(0, 0, 0, 0.36); }
 :is(.bc.is-top .bc-dress, .page-content.is-crowned > .ui-page-header .ios-seg)::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.25px; background: var(--lq-rim); pointer-events: none; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 .bc.is-top .bc-dress:hover { background: var(--lq-on); }
 .asx-panel-host:has(.page-content.is-crowned) .app-menu-float { border-color: transparent; }
 .asx-panel-host:has(.page-content.is-crowned) .app-menu-float svg { color: var(--lq-ink); }
-.page-content.is-crowned > .ui-page-header .ios-seg-item[aria-selected="true"] { background: var(--lq-on); color: var(--lq-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 2px 8px rgba(20, 18, 16, 0.14); }
+/* The open one is lit and in the orange of the sidebar's open page. */
+.page-content.is-crowned > .ui-page-header .ios-seg-item[aria-selected="true"] { background: var(--lq-on); color: #A63F1B; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 2px 8px rgba(20, 18, 16, 0.16); }
+.dark .page-content.is-crowned > .ui-page-header .ios-seg-item[aria-selected="true"] { color: #FFBE99; }
 /* On a phone the glass is smaller and lies lower: less of the picture drawn into it, so it stays white, and the fade over the tab bar no taller than the bar. */
 .bc.is-phone.is-top .bc-dress { --lq-fill: rgba(255, 255, 255, 0.6); --lq-blur: blur(16px) saturate(115%); --lq-depth: inset 0 1px 1px rgba(255, 255, 255, 0.75), 0 6px 18px -4px rgba(20, 18, 16, 0.12); }
 .dark .bc.is-phone.is-top .bc-dress { --lq-fill: rgba(22, 22, 26, 0.5); --lq-depth: inset 0 1px 1px rgba(255, 255, 255, 0.14), 0 6px 18px -4px rgba(0, 0, 0, 0.36); }
