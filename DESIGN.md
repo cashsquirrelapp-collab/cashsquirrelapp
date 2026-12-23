@@ -83,6 +83,8 @@ owner's approval to change.
 - Warm neutrals with one orange. Depth comes from surfaces (white on warm wash), not from heavy shadows.
 - **Liquid glass is chrome only (owner, 2026-10-23):** the sidebar, menus, toasts, the phone's bottom capsule and the
   floating เลขา window. Content cards are solid. On a dressed board, whatever lies on the picture is clear glass (`--lq-*` in index.css, 2026-12-22).
+  On computers and iPads the full เลขา chat has the same glass on its four start cards, the message box and the history (owner, 2026-12-23:
+  "กูแค่ให้มึงทำ liquid card เฉยๆ"), over a soft light behind the cards; its places, sizes, words, greeting and squirrel stay as they were.
 - No glows, neon, gradient text, emoji as icons, or decorative gradients on content. The sanctioned gradients are the
   overview's rust hero band, the LINE card header, the chat greeting heading (CI rust, orange and caramel since
   2026-10-29), the Pro arrival's greeting (เลขา's looped type in a warm pastel, cream and peach into the orbs' rose,

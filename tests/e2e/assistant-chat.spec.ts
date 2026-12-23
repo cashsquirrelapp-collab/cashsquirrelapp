@@ -709,3 +709,31 @@ test('chat history: rename, pin to the top and archive from the row menu', async
   await expect(chatOf(page).getByRole('button', { name: 'ตัวเลือกของ “สรุปงานของวันนี้”' })).toBeVisible();
   expect(await textOverlapIssues(page)).toEqual([]);
 });
+
+// Owner, 2026-12-23: "กูแค่ให้มึงทำ liquid card เฉยๆ เอาแบบเดิมกูกลับมา": the page as it was, its cards the clear glass of หน้างาน.
+for (const [name, width, height, dark] of [['computer', 1440, 900, false], ['computer-dark', 1440, 900, true], ['ipad', 834, 1112, false], ['phone', 390, 844, false]] as const) test(`${name}: the start's cards and the message box are clear glass on computers and iPads only`, async ({ page }) => {
+  await open(page, width, height, { dark });
+  const chat = chatOf(page), phone = name === 'phone';
+  await expect(chat.getByRole('heading', { name: WELCOME })).toBeVisible();
+  const glass = (selector: string) => chat.locator(selector).first().evaluate(el => {
+    const own = getComputedStyle(el), rim = getComputedStyle(el, '::before');
+    return { blur: /blur\(16px\)/.test(own.backdropFilter || (own as any).webkitBackdropFilter || ''), clear: /rgba\(.*0\.\d+\)/.test(own.backgroundColor), rim: rim.display !== 'none' && rim.backgroundImage.startsWith('linear-gradient') };
+  });
+  const clear = { blur: true, clear: true, rim: true };
+  if (phone) expect((await glass('.asx-prompts > button')).blur).toBe(false);
+  else for (const selector of ['.asx-prompts > button', '.asx-composer']) expect(await glass(selector), selector).toEqual(clear);
+  if (name.startsWith('computer')) expect(await glass('.asx-side')).toEqual(clear);
+  // The rest is as it was: the squirrel over its name, the greeting's colours, four cards two by two.
+  await expect(chat.locator('.asx-perch-name')).toHaveText('เลขากระรอก');
+  expect(await chat.locator('.asx-welcome h2').evaluate(el => getComputedStyle(el).backgroundClip)).toBe('text');
+  // Typing keeps the orange ring; a closed history leaves no edge on an iPad.
+  await chat.getByRole('textbox', { name: 'ข้อความถึงเลขากระรอก' }).focus();
+  if (!phone) await expect.poll(() => chat.locator('.asx-composer').evaluate(el => getComputedStyle(el).boxShadow)).toMatch(/0px 0px 0px 1\.5px/);
+  if (name === 'ipad') {
+    await expect(chat.locator('.asx-side')).toHaveCSS('opacity', '0');
+    await chat.getByRole('button', { name: 'ประวัติและค้นหาแชต' }).click();
+    await expect(chat.locator('.asx-side.is-open')).toHaveCSS('opacity', '1');
+  }
+  expect(await textOverlapIssues(page)).toEqual([]);
+  if (process.env.SHOTS) { await page.waitForTimeout(700); await page.screenshot({ path: `${process.env.SHOTS}/glass-${name}.png` }); }
+});

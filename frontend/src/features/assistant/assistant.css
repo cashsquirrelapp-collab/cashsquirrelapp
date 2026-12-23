@@ -2022,3 +2022,39 @@ button.asx-party-tile:hover:not(:disabled) .asx-party-copy strong { color: var(-
    phone and computer animations. */
 .asx-buddy .asx-brief-tip.is-crowded, .asx-buddy.is-stand .asx-hello-say.is-crowded, .asx-buddy.is-pill.is-stand .asx-hello-say.is-crowded,
 .asx-buddy.is-mobile.is-stand .asx-hello-say.is-crowded { visibility: hidden; pointer-events: none; animation: none; }
+
+/* Liquid cards on the full chat, computers and iPads (owner, 2026-12-23: "กูแค่ให้มึงทำ liquid card เฉยๆ"): the four buttons, the message box
+   and the history are the clear glass of หน้างาน (index.css, --lq-*). Nothing else of the page changes: places, sizes, words, the glow and
+   the greeting stay (a page head, a ruled row and ink words in หน้างาน's manner were made the same day and refused: "มันไม่สวย").
+   Phones and the small window keep theirs. */
+@media (min-width: 744px) {
+  .asx.asx:not(.is-mobile):not(.is-following) { --lq-depth: inset 0 1px 1px rgba(255, 255, 255, 0.9), inset 0 -6px 12px -8px rgba(255, 255, 255, 0.8), 0 10px 26px -6px rgba(20, 18, 16, 0.14), 0 1px 3px rgba(20, 18, 16, 0.08); }
+  .dark .asx.asx:not(.is-mobile):not(.is-following) { --lq-depth: inset 0 1px 1px rgba(255, 255, 255, 0.16), inset 0 -6px 12px -8px rgba(255, 255, 255, 0.12), 0 10px 26px -6px rgba(0, 0, 0, 0.5); }
+  .asx.asx:not(.is-mobile):not(.is-following) .asx-welcome > .asx-prompts > button:not(:disabled),
+  .asx.asx:not(.is-mobile):not(.is-following) .asx-composer.lg-glass.is-menu,
+  .asx.asx:not(.is-mobile):not(.is-following) .asx-side.lg-glass {
+    background: var(--lq-fill); -webkit-backdrop-filter: var(--lq-blur); backdrop-filter: var(--lq-blur); box-shadow: var(--lq-depth); }
+  .asx.asx:not(.is-mobile):not(.is-following) .asx-welcome > .asx-prompts > button:not(:disabled) { position: relative; }
+  /* The bright rim: light from the top left, back again at the bottom right. */
+  .asx.asx:not(.is-mobile):not(.is-following) .asx-welcome > .asx-prompts > button:not(:disabled)::before,
+  .asx.asx:not(.is-mobile):not(.is-following) .asx-composer.lg-glass.is-menu::before,
+  .asx.asx:not(.is-mobile):not(.is-following) .asx-side.lg-glass::before {
+    content: ''; display: block; position: absolute; inset: 0; width: auto; height: auto; border-radius: inherit; padding: 1.25px; background: var(--lq-rim); pointer-events: none;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+  .asx.asx:not(.is-mobile):not(.is-following) .asx-welcome > .asx-prompts > button:hover:not(:disabled) { background: var(--lq-on); }
+  .asx.asx:not(.is-mobile):not(.is-following) .asx-composer.lg-glass.is-menu:focus-within { box-shadow: 0 0 0 1.5px rgba(230, 95, 43, 0.45), var(--lq-depth); }
+  .dark .asx.asx:not(.is-mobile):not(.is-following) .asx-composer.lg-glass.is-menu:focus-within { box-shadow: 0 0 0 1.5px rgba(255, 150, 100, 0.45), var(--lq-depth); }
+  /* Clear glass on a white page is only white: the greeting's own light goes on softly behind the four cards, so it shows through them. */
+  .asx.asx:not(.is-mobile):not(.is-following) .asx-welcome > .asx-prompts { isolation: isolate; }
+  .asx.asx:not(.is-mobile):not(.is-following) .asx-welcome > .asx-prompts::before { content: ''; position: absolute; inset: -44px -56px -30px; z-index: -1; pointer-events: none;
+    background: radial-gradient(closest-side, rgba(236, 112, 58, 0.26), rgba(236, 112, 58, 0.1) 55%, rgba(236, 112, 58, 0)) 0 50% / 64% 100% no-repeat, radial-gradient(closest-side, rgba(238, 160, 84, 0.28), rgba(238, 160, 84, 0.1) 55%, rgba(238, 160, 84, 0)) 100% 50% / 64% 100% no-repeat; }
+  .dark .asx.asx:not(.is-mobile):not(.is-following) .asx-welcome > .asx-prompts::before {
+    background: radial-gradient(closest-side, rgba(240, 116, 64, 0.34), rgba(240, 116, 64, 0.12) 55%, rgba(240, 116, 64, 0)) 0 50% / 64% 100% no-repeat, radial-gradient(closest-side, rgba(242, 160, 90, 0.28), rgba(242, 160, 90, 0.1) 55%, rgba(242, 160, 90, 0)) 100% 50% / 64% 100% no-repeat; }
+  .asx.asx:not(.is-mobile):not(.is-following) .asx-welcome:has(.asx-prompts > button:disabled) > .asx-prompts::before { display: none; }
+  /* On pure black the rim is a thread of light, not an outline. */
+  .dark .asx.asx:not(.is-mobile):not(.is-following) { --lq-rim: linear-gradient(135deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.09) 32%, rgba(255, 255, 255, 0.05) 62%, rgba(255, 255, 255, 0.26) 100%); }
+  /* A closed history on an iPad stays out of sight: its edge showed at the left of the page. */
+  .asx.asx:not(.is-mobile):not(.is-following) .asx-side.is-overlay { transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s; }
+  .asx.asx:not(.is-mobile):not(.is-following) .asx-side.is-overlay:not(.is-open) { opacity: 0; }
+  .asx.asx:not(.is-mobile):not(.is-following) .asx-side.is-overlay.lg-glass { background: color-mix(in srgb, var(--lq-fill) 40%, var(--white)); }
+}
