@@ -28,7 +28,7 @@ test('a visitor gets the landing from its own files: no app, no 1024 px mascot p
   await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName(HERO);
   await expect(page.locator('a[href^="https://line.me/"]').first()).toBeVisible();
   // Down the whole page, so every lazy picture has its turn.
-  for (let y = 0; y < 18000; y += 700) { await page.evaluate(top => window.scrollTo(0, top), y); await page.waitForTimeout(60); }
+  for (let y = 0; y < 21000; y += 700) { await page.evaluate(top => window.scrollTo(0, top), y); await page.waitForTimeout(60); }
   await page.waitForTimeout(800);
   expect(seen.app()).toBe(false);
   expect(seen.bigMascots()).toEqual([]);

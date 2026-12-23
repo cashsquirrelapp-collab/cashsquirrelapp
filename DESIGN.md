@@ -326,6 +326,34 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
 **The page as it is now (owner's review, 2026-12-22; `features/marketing/v7` with the parts kept from `v5` and `v6`).** Where an
 older note below says otherwise, this one holds.
 
+**Round 8 (owner, 2026-12-23: "ความสวยต้องวัดจาก story ... เราต้องเล่ามาว่าเว็บไซต์ของเรามันทำอะไรได้ มันแก้ปัญหาให้ใครได้บ้าง และมันดียังไง ... ตัวไลน์
+ทำไมต้องให้คนเชื่อม แล้วมันดียังไง ... บนเว็บไซต์อยากจะขายให้คนใช้ในคอม คนที่ใช้ในมือถือจะขายให้คนใช้ในไลน์").** Where a round 7 note below says
+otherwise (phone first on every size, the problems after the features), this one holds.
+
+- The page answers four things in this order: what it does (the first screen), whose problems (`.cl-problem`, now straight after the first
+  screen, with a line of kinds of work over the five notes: `WHO` in `v5/CleanLanding.tsx`; kinds of work, never "ฟรีแลนซ์" again), how it
+  is better than writing things down (`v7/Better.tsx`), and why connect LINE (`v7/LineWhy.tsx`). Every feature, the price and the rest follow.
+- Each screen is sold its own way, chosen by width (744px, as everywhere on the page), never by guessing the device:
+  - Computers and iPads: the first screen's line is "ใช้บนคอมได้เต็มจอ เชื่อม LINE ไว้บอกงานได้ทุกที่" and its picture (`HeroCast`) is ตารางงาน's
+    board in a computer window, the app's squirrel standing on the window's top edge, and the LINE chat that made the job on a small phone at
+    the window's right corner. The big board comes before the day in LINE. The LINE part is headed "จัดงานบนคอม บอกงานใน LINE" and shows the
+    page of the app where a message ends up behind the phone.
+  - Phones: the line stays "ใช้ใน LINE บนมือถือได้เลย ไม่ต้องโหลดแอปเพิ่ม", the picture is that chat on a phone with the squirrel and the two cards.
+    The day comes first, the big board after the LINE part, which is headed "ใช้ใน LINE ที่เปิดอยู่ทุกวัน" and shows the phone only.
+- How it is better is words only, large: three rows, the old way on `#F4F2F0` in `--muted`, the new way on flat `--rust` in white, side by side
+  on computers and the new under the old on phones. Each side is written in the pieces it may break at. Nothing here is a picture, because
+  each row is shown in the day; nothing says ทวง.
+- Why connect LINE: three reasons as buttons (`aria-pressed`, the chosen one on `--rust`), each switching the phone to the chat the server
+  really sends (`chat`, `alarmJobFree`, `slip` in `v6/lineSamples.json`) and, on computers, the window to the page it ends up on. Every reason
+  is something Free gets. One sentence says the web and LINE hold the same data. Its start button is the page's own (adds เลขากระรอก in LINE),
+  in its own wrapper `.v8-line-cta` (`.cl-cta` is the first screen's only), and the bar's button steps aside while it is on the screen.
+- New classes are `v8-…` in `v7/v7.css` under "Round 8"; the round 7 rules above them are untouched. Motion follows the same two rules: the new
+  way slides in beside the old as its row comes up, the two screens of the LINE part come up one after the other, both settled well before the
+  middle of the screen, and no word fades.
+- The start button stays "เพิ่มเพื่อนใน LINE" on every screen (owner, 2026-12-08): the account begins in LINE, also for a computer.
+- Tests: `tests/e2e/landing-story8.spec.ts` (the three new parts at five sizes), `landing-hero.spec.ts` (the first screen per device),
+  `landing-planner.spec.ts` (the order per device).
+
 - It sells job management first (owner: "lead with job management ... Money comes after it as the end of the same story"). The words: "ผู้ช่วย
   จัดการงานของฟรีแลนซ์ ตั้งแต่รับงาน จนเงินเข้าบัญชี".
 - One story, not a list of features: `v7/Story.tsx`, one day of a freelancer from 09:12 to 20:05 in eight scenes, one job with the same client

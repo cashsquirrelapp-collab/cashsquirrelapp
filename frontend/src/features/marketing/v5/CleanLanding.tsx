@@ -28,9 +28,12 @@ import { SafeData } from './TryLines';
 // TryLines (pick your job) and Capabilities (the rust band) were taken off on 2026-12-08: the chat stage says the same.
 import { Plans } from '../v6/ChatStageLanding';
 import { FeatureShowcase } from '../v6/FeatureShowcase';
+import { useMedia } from '../v6/useMedia';
 import { BigBoard } from '../v7/BigBoard';
-import { HeroPhone } from '../v7/Hero';
+import { Better } from '../v7/Better';
+import { HeroCast } from '../v7/Hero';
 import { keep } from '../v7/keep';
+import { LineWhy } from '../v7/LineWhy';
 import { LiveSquirrel } from '../v7/LiveSquirrel';
 import { Story } from '../v7/Story';
 
@@ -64,6 +67,8 @@ const FINE_POINTER = '(hover: hover) and (pointer: fine)';
 
 // The five problems, in the owner's words and order (2026-10-29): forgot to note it, documents, money mixed up,
 // chasing who has paid, not knowing the real profit.
+// Who it is for (owner, 2026-12-23). Kinds of work, never "ฟรีแลนซ์" again: the headline says that once.
+const WHO = [T('คนตัดต่อ'), T('ช่างภาพ'), T('ครีเอเตอร์'), T('ติวเตอร์'), T('แอดมินเพจ'), T('คนรับงานเสริม')];
 const NOTES = [
   { icon: NotebookPen, text: T('โอ๊ย จ่ายอะไรไปบ้างเนี่ย\nไม่ได้จดอีกแล้ว') },
   { icon: FileText, text: T('แค่ทำใบเสนอราคา\nทำไมมันยุ่งยากจัง') },
@@ -224,6 +229,9 @@ export default function CleanLanding() {
   const promoRunning = useMonthPromoRunning();
   const price = proPriceParts('month');
   const root = React.useRef<HTMLDivElement>(null);
+  // Owner, 2026-12-23: a computer is sold the web, a phone is sold LINE. The first screen's line and picture, the place of the big
+  // board and the words about LINE follow the visitor's own screen.
+  const wide = useMedia('(min-width: 744px)');
   useBarStart(root);
   // The report form, opened from the menu's ช่วยเหลือ, the buttons under the price and the footer (one form for all).
   const [help, setHelp] = React.useState<PublicFeedbackKind | null>(null);
@@ -378,32 +386,20 @@ export default function CleanLanding() {
               <span className="gl-nw cl-grad">{trc('hero', 'ตั้งแต่รับงาน')}</span> <span className="gl-nw cl-grad">{trc('hero', 'จนเงินเข้าบัญชี')}</span>
             </h1>
             {/* Where it lives (owner: "it's unclear whether the app is for the computer or the phone") */}
-            <p className="v7-hero-line">{keep(tr('ใช้ใน LINE บนมือถือได้เลย ไม่ต้องโหลดแอปเพิ่ม'))}</p>
+            <p className="v7-hero-line">{keep(tr(wide ? 'ใช้บนคอมได้เต็มจอ เชื่อม LINE ไว้บอกงานได้ทุกที่' : 'ใช้ใน LINE บนมือถือได้เลย ไม่ต้องโหลดแอปเพิ่ม'))}</p>
             <LaunchCountdown />
             <div className="cl-cta"><StartButton /><SignupCount /></div>
           </div>
-          <HeroPhone />
+          <HeroCast />
         </section>
 
-        {/* 2 · one day, one job */}
-        <Story />
-
-        {/* 3 · the computer, once: the big board */}
-        <BigBoard />
-
-        {/* every feature, by topic, for visitors who want the details (owner, 2026-12-08: "ทำหมวดฟีเจอร์ต่างๆอีกมากมาย ...
-            โชว์ได้เต็มที่เลย แต่ว่าต้องทำเป็นหมวดไป") */}
-        <section id="cl-all" className="cl-all" aria-labelledby="cl-all-title">
-          <div className="cl-head">
-            <span className="cl-eyebrow">{tr('ฟีเจอร์ทั้งหมด')}</span>
-            <h2 id="cl-all-title">{keep(tr('ดูทุกอย่างที่เลขากระรอกทำได้'))}</h2>
-            <p>{tr('เลือกหมวด แล้วกดแต่ละข้อเพื่อดูตัวอย่างจริง')}</p>
-          </div>
-          <FeatureShowcase />
-        </section>
-
-        {/* the problems (after the features since 2026-12-08: features first, prices near the end) */}
+        {/* 2 · whose problems these are (owner, 2026-12-23: "มันแก้ปัญหาให้ใครได้บ้าง"): the people first, then the owner's five notes.
+            Straight after the first screen since then; it stood after the features from 2026-12-08. */}
         <section className="cl-problem" aria-labelledby="cl-problem-title">
+          <ul className="v8-who" aria-label={tr('เหมาะกับใคร')}>
+            <li className="v8-who-label" aria-hidden="true">{tr('เหมาะกับ')}</li>
+            {WHO.map(who => <li key={who}>{tr(who)}</li>)}
+          </ul>
           <div className="cl-problem-stage">
             <div className="cl-problem-head">
               <span className="cl-eyebrow">{tr('เคยเป็นแบบนี้ไหม?')}</span>
@@ -415,6 +411,30 @@ export default function CleanLanding() {
               <li key={text} className="cl-note"><span className="cl-note-icon" aria-hidden="true"><Icon size={22} strokeWidth={2} /></span><span className="cl-note-text">{lines(tr(text))}</span></li>
             ))}</ul>
           </div>
+        </section>
+
+        {/* 3 · what it does. A computer sees the big board first, then the day in LINE; a phone sees the day first and the computer after
+            the words about LINE (owner, 2026-12-23: "บนเว็บไซต์อยากจะขายให้ ... คนใช้ในคอม คนที่ใช้ในมือถือจะขายให้คนใช้ในไลน์") */}
+        {wide && <BigBoard />}
+        <Story />
+
+        {/* 4 · how it is better than writing things down */}
+        <Better />
+
+        {/* 5 · why connect LINE: the web and LINE hold the same data */}
+        <LineWhy start={<StartButton />} />
+
+        {!wide && <BigBoard />}
+
+        {/* every feature, by topic, for visitors who want the details (owner, 2026-12-08: "ทำหมวดฟีเจอร์ต่างๆอีกมากมาย ...
+            โชว์ได้เต็มที่เลย แต่ว่าต้องทำเป็นหมวดไป") */}
+        <section id="cl-all" className="cl-all" aria-labelledby="cl-all-title">
+          <div className="cl-head">
+            <span className="cl-eyebrow">{tr('ฟีเจอร์ทั้งหมด')}</span>
+            <h2 id="cl-all-title">{keep(tr('ดูทุกอย่างที่เลขากระรอกทำได้'))}</h2>
+            <p>{tr('เลือกหมวด แล้วกดแต่ละข้อเพื่อดูตัวอย่างจริง')}</p>
+          </div>
+          <FeatureShowcase />
         </section>
 
         {/* 3 · the price (no comparison with hiring a person: owner, accountants will use Krarok too) */}

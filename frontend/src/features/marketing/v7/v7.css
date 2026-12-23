@@ -454,3 +454,98 @@
   .v7-tile.is-held { position: sticky; top: min(calc(var(--bar) + 6px), calc(100svh - var(--tile-h, 0px) - 10px)); }
   .v7-hold { display: block; height: 116svh; }
 }
+
+/* ══ Round 8 (owner, 2026-12-23): the story answers four things in order (what it does, whose problems, how it is better, why connect
+   LINE), and each screen is sold its own way: a computer the web, a phone LINE. Flat colour only: #F4F2F0, --rust, white. ══ */
+
+/* ── the first screen on computers and iPads: the board in a computer window, the squirrel on its top edge, the chat on a phone ── */
+.v7-cast.is-desk { align-items: flex-end; padding-top: 146px; }
+.v8-hero-desk { position: relative; flex: none; width: min(42vw, 560px); }
+.v7-cast.is-desk .v7-hero-sq { --sq: 160px; position: absolute; z-index: 1; left: 20px; top: -134px; margin: 0; }
+.v7-cast.is-desk .v7-hero-phone { --pn: 196; position: relative; z-index: 2; margin: 0 0 -26px -64px; }
+@media (min-width: 744px) and (max-height: 819px) { .v7-cast.is-desk { padding-top: 118px; } .v8-hero-desk { width: min(40vw, 480px); } .v7-cast.is-desk .v7-hero-sq { --sq: 130px; top: -109px; } .v7-cast.is-desk .v7-hero-phone { --pn: 176; } }
+@media (min-width: 744px) and (max-height: 719px) { .v7-cast.is-desk { padding-top: 92px; } .v8-hero-desk { width: min(36vw, 400px); } .v7-cast.is-desk .v7-hero-sq { --sq: 100px; top: -84px; } .v7-cast.is-desk .v7-hero-phone { --pn: 150; margin-left: -52px; } }
+@media (max-width: 1099px) { .v8-hero-desk { width: min(42vw, 430px); } .v7-cast.is-desk .v7-hero-phone { --pn: 170; margin-left: -56px; } }
+@media (max-width: 959px) { .v8-hero-desk { width: min(70vw, 600px); } .v7-cast.is-desk .v7-hero-phone { --pn: 196; margin-left: -64px; } }
+@media (prefers-reduced-motion: no-preference) { .v8-hero-window { animation: v7-up 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; } .v7-cast.is-desk .v7-hero-phone { animation-delay: 0.18s; } }
+
+/* ── who it is for, over the problems ── */
+.v8-who { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 30px; max-width: 1160px; margin: 0 auto 46px; color: var(--ink); font-size: 22px; font-weight: 600; line-height: 1.6; }
+.v8-who-label { color: var(--faint); font-weight: 500; }
+
+/* ── how it is better: as it was on grey, as it is on brick ── */
+.v8-better { max-width: 1208px; margin: 0 auto; padding: 118px 24px 0; scroll-margin-top: 20px; }
+.v8-rows { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); column-gap: 14px; max-width: 1040px; margin: 40px auto 0; }
+.v8-rows li { display: contents; }
+.v8-rows p { display: flex; flex-direction: column; justify-content: center; min-height: 128px; padding: 22px 36px; }
+.v8-rows p > span { text-wrap: balance; }
+.v8-rows small { display: none; margin-bottom: 4px; font-size: 14.5px; font-weight: 600; line-height: 1.5; }
+.v8-rows li:first-child small { display: block; }
+.v8-was { background: #F4F2F0; color: var(--muted); font-size: 20px; line-height: 1.6; }
+.v8-was small { color: var(--faint); }
+.v8-now { background: var(--rust); color: #FFFFFF; font-size: 28px; font-weight: 600; line-height: 1.5; }
+.v8-rows li + li .v8-was { border-top: 1px solid #E4DFDA; }
+.v8-rows li + li .v8-now { border-top: 1px solid rgba(255, 255, 255, 0.3); }
+.v8-rows li:first-child p { padding-top: 30px; border-radius: 32px 32px 0 0; }
+.v8-rows li:last-child p { padding-bottom: 30px; border-radius: 0 0 32px 32px; }
+
+/* ── why connect LINE: the words and three reasons, the web behind and the chat in front ── */
+.v8-line { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); align-items: center; gap: 48px; max-width: 1208px; margin: 0 auto; padding: 130px 24px 0; scroll-margin-top: 20px; }
+.v8-line-words h2 { margin-top: 16px; font-size: 52px; font-weight: 600; line-height: 1.45; }
+.v8-line-words > p { max-width: 470px; margin-top: 10px; color: var(--muted); font-size: 18.5px; line-height: 1.65; text-wrap: balance; }
+.v8-reasons { display: grid; gap: 10px; max-width: 470px; margin-top: 26px; }
+.v8-reasons button { display: grid; gap: 2px; padding: 14px 20px; border: 0; border-radius: 20px; background: #F4F2F0; color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: background-color 0.2s, color 0.2s; }
+.v8-reasons button:hover { background: #EBE8E5; }
+.v8-reasons b { font-size: 19px; font-weight: 600; line-height: 1.5; }
+.v8-reasons span { color: var(--muted); font-size: 15.5px; line-height: 1.6; }
+.v8-reasons button[aria-pressed='true'] { background: var(--rust); color: #FFFFFF; }
+.v8-reasons button[aria-pressed='true'] span { color: #FFFFFF; }
+.v8-reasons button:focus-visible { outline: 2px solid var(--orange); outline-offset: 3px; }
+.v8-line-cta { display: flex; justify-content: flex-start; margin-top: 12px; }
+.v8-line .cl-mag { padding: 18px 0; }
+.v8-line-screens { position: relative; isolation: isolate; display: flex; align-items: flex-end; justify-content: flex-end; padding: 44px 28px 0 24px; min-width: 0; }
+.v8-line-screens::before { content: ''; position: absolute; z-index: -1; inset: 0 0 -28px; border-radius: 44px; background: #F4F2F0; }
+.v8-line-window { flex: 1 1 0; min-width: 0; max-width: 520px; margin: 0 -150px 76px 0; }
+.v8-line-phone { --pn: 296; position: relative; z-index: 1; }
+@media (min-width: 744px) and (max-height: 819px) { .v8-line-phone { --pn: 262; } }
+
+@media (max-width: 1099px) {
+  .v8-who { font-size: 20px; gap: 6px 24px; }
+  .v8-rows p { padding: 20px 28px; }
+  .v8-now { font-size: 24px; }
+  .v8-line { gap: 30px; }
+  .v8-line-words h2 { font-size: 42px; }
+  .v8-line-phone { --pn: 250; }
+}
+@media (max-width: 959px) {
+  .v8-line { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 40px; }
+  .v8-line-words { display: grid; justify-items: center; text-align: center; }
+  .v8-reasons { width: min(100%, 470px); }
+  .v8-line-cta { justify-content: center; }
+  .v8-line-screens { justify-content: center; width: min(100%, 640px); padding: 44px 28px 0 24px; }
+  .v8-line-phone { --pn: 296; }
+}
+/* Phones */
+@media (max-width: 743px) {
+  .v8-who { gap: 2px 16px; margin-bottom: 26px; font-size: 16.5px; }
+  .v8-better { padding: 72px 16px 0; }
+  .v8-rows { grid-template-columns: minmax(0, 1fr); row-gap: 12px; margin-top: 24px; }
+  .v8-rows li { display: grid; }
+  .v8-rows small, .v8-rows li:first-child small { display: block; font-size: 13.5px; }
+  .v8-rows li p { min-height: 0; padding: 14px 20px 16px; border-top: 0; }
+  .v8-rows li p.v8-was { border-radius: 24px 24px 0 0; font-size: 16.5px; }
+  .v8-rows li p.v8-now { border-radius: 0 0 24px 24px; font-size: 20.5px; }
+  .v8-line { gap: 28px; padding: 76px 16px 0; }
+  .v8-line-words h2 { margin-top: 12px; font-size: min(30px, calc((100vw - 32px) / 11.4)); }
+  .v8-line-words > p { font-size: 16px; }
+  .v8-reasons { gap: 8px; margin-top: 20px; }
+  .v8-reasons button { padding: 12px 16px; border-radius: 18px; }
+  .v8-reasons b { font-size: 17px; }
+  .v8-reasons span { font-size: 14.5px; }
+  .v8-line-cta { margin-top: 20px; }
+  .v8-line .cl-mag { padding: 0; }
+  .v8-line-screens { width: auto; padding: 0; }
+  .v8-line-screens::before { inset: 84px -4px -20px; border-radius: 36px; }
+  .v8-line-phone { --pn: 290; }
+}
+@media (max-width: 374px) { .v8-line-phone { --pn: 252; } .v8-who { font-size: 15px; } .v8-rows li p.v8-now { font-size: 18.5px; } }

@@ -3,7 +3,8 @@ import { PLAN_LIMITS, spaceLabel } from '../../shared/plans';
 import { textOverlapIssues } from './textOverlap';
 
 // The landing as one story (owner, 2026-12-22: "One storyline, not a set of separate features ... Tell it as one day of a freelancer", "Phone
-// first ... Bring in the computer only near the end, as the place to open the big board", "lead with job management"). One job on one
+// first ... Bring in the computer only near the end, as the place to open the big board", "lead with job management"; since 2026-12-23 a
+// computer sees the big board before the day, tests/e2e/landing-story8.spec.ts). One job on one
 // phone from 09:12 to 20:05, with the same client and figures all the way: 9,000, a third round of edits for 500 (9,500), 3% withheld (285),
 // 9,215 received. Then ตารางงาน's four views on a computer. With reduced motion everything is there from the start; the last tests are the motion.
 
@@ -32,11 +33,19 @@ async function bring(page: Page, selector: string, at = 0, middle = false) {
   await page.waitForTimeout(300);
 }
 
-test('one story in order: the day on the phone, the big board, every feature, the problems, the price; the bar goes to the day', async ({ page }) => {
+// The order answers the owner's four questions (2026-12-23): what it does, whose problems, how it is better, why connect LINE. A computer
+// is shown the big board before the day in LINE; a phone the day first, and the computer after the words about LINE.
+test('a phone: who it is for, the day in LINE, how it is better, why connect LINE, then the big board and every feature', async ({ page }) => {
+  await open(page, 390, 844);
+  const order = await page.evaluate(() => [...document.querySelectorAll('main section:not(.bc)')].map(el => el.id || el.classList[0]));
+  expect(order.slice(0, 7)).toEqual(['top', 'cl-problem', 'cl-story', 'cl-better', 'cl-line', 'cl-planner', 'cl-all']);
+});
+
+test('a computer: who it is for, the big board, the day, how it is better, why connect LINE, every feature, the price; the bar goes to the day', async ({ page }) => {
   await open(page, 1440, 900);
   const order = await page.evaluate(() => [...document.querySelectorAll('main section:not(.bc)')].map(el => el.id || el.classList[0]));
-  expect(order.slice(0, 5)).toEqual(['top', 'cl-story', 'cl-planner', 'cl-all', 'cl-problem']);
-  expect(await page.evaluate(() => document.querySelector('.cl-problem')!.compareDocumentPosition(document.querySelector('#pricing')!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
+  expect(order.slice(0, 7)).toEqual(['top', 'cl-problem', 'cl-planner', 'cl-story', 'cl-better', 'cl-line', 'cl-all']);
+  expect(await page.evaluate(() => document.querySelector('#cl-all')!.compareDocumentPosition(document.querySelector('#pricing')!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
   // the parts that told the same things apart are gone
   await expect(page.locator('#cl-features, .cl-feat, .cs6v, .cs6-split, .gl-vault, .v7-latest, .v7-overview')).toHaveCount(0);
   await expect(page.locator('.v7-scene time')).toHaveText(TIMES);
@@ -235,7 +244,9 @@ test('with motion on, a computer: the squirrel walks along the window while the 
   await expect(squirrel).not.toHaveAttribute('data-act', /./);
   await to(0.2); await settle(page);
   expect((await squirrel.boundingBox())!.x).toBeGreaterThan(from + 300);
-  await expect(page.locator('.v7-stage-in')).toHaveAttribute('data-day', 'night'); // the light of the day behind the last scene
+  // the day comes after the board on a computer (2026-12-23): once it has gone by, the light of the day behind its last scene
+  await page.evaluate(() => window.scrollTo(0, document.querySelector('#cl-better')!.getBoundingClientRect().top + scrollY - innerHeight * 0.4));
+  await expect(page.locator('.v7-stage-in')).toHaveAttribute('data-day', 'night');
 });
 
 test('with reduced motion nothing waits: no card in the air, no coins, the board\'s tile scrolls like the others', async ({ page }) => {
