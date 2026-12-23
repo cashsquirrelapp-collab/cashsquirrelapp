@@ -12,6 +12,7 @@ delete process.env.LIFF_ID;
 const A = await import('../backend/src/services/lineAssistant.ts');
 const R = await import('../backend/src/services/lineReminders.ts');
 const D = await import('../backend/src/services/lineDocumentDraft.ts');
+const { calculateDocumentTotals } = await import('../frontend/src/features/invoices/documentMath.ts');
 const { appointmentSetMessage } = await import('../backend/src/ai/lineAppointmentCard.ts');
 const { savedEntriesMessage } = await import('../backend/src/ai/lineEntrySaved.ts');
 const { buildTaxSeasonMessage } = await import('../backend/src/services/taxSeason.ts');
@@ -187,8 +188,32 @@ const storyTax: Said[] = [
   ...bot('20:05', certKeptCard('demo-cert', 'ใบ 50 ทวิ ร้านกาแฟดี.jpg', { id: clip.id, name: clip.name, client: clip.client } as never, { payer: 'ร้านกาแฟดี', paid: 9500, tax: 285, date: DAY } as never)),
 ];
 
-const scenes = { storyTake, storySend, storyChase, storyPaid, storyTax, take, remind, docs, note, follow, followFree, paid, chat, slip, alarmJob, alarmJobFree, alarmMeeting, alarmErrand, chase, tax, board, qr };
+// The story's papers (v7/Papers.tsx, owner 2026-12-23: "ยังไม่มีพวกข้อมูลเอกสาร พวกใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จเลย"): the same job's quotation before the
+// work, its invoice once it is delivered and its receipt once it is paid: the one line typed and the draft the server answers with. Pressing
+// สร้างเอกสาร on it makes the document the landing draws beside the chat.
+const STORY_NOW = new Date(`${DAY}T01:00:00Z`);
+/** A receipt's draft says "วันนี้ (…)" off the clock: the clock is the story's day while its cards are made. */
+function onStoryDay<T>(make: () => T): T {
+  const Real = Date;
+  globalThis.Date = class extends Real { constructor(...given: unknown[]) { super(...((given.length ? given : [STORY_NOW.getTime()]) as [number])); } static now() { return STORY_NOW.getTime(); } } as DateConstructor;
+  try { return make(); } finally { globalThis.Date = Real; }
+}
+/** The documents those lines make, as the server saves them, each with what the client pays as the server's card says it: the landing draws
+ *  them on the app's own A4 sheet (v7/storyPapers.json). The amount is written here so the landing's first load carries no document sums. */
+const papers: { due: string; invoice: unknown }[] = [];
+const paper = (asked: string, line: string, id: string): Said[] => onStoryDay(() => {
+  const stored = D.newDocumentDraft(D.parseLineDocumentCreate(line)!, STORY_NOW);
+  const record = D.buildLineDocumentRecord(stored.draft, D.documentIssuer(ISSUER), STORY_NOW, id);
+  papers.push({ due: D.baht(calculateDocumentTotals(record.items, record.vatRate, record.whtRate).payable), invoice: record });
+  return [me(asked, line), ...bot(asked, D.buildDocumentDraftCard(stored, ISSUER))];
+});
+const storyQuote = paper('09:20', 'ออกใบเสนอราคาให้ร้านกาแฟดี ตัดคลิปโปรโมต 9,000', '5c1e7a02-0000-4000-8000-00000000d0c1');
+const storyBill = paper('16:35', 'ออกใบแจ้งหนี้ให้ร้านกาแฟดี ตัดคลิปโปรโมต 9,500 หัก ณ ที่จ่าย 3%', '8b3f2d14-0000-4000-8000-00000000d0c2');
+const storyReceipt = paper('18:25', 'ออกใบเสร็จให้ร้านกาแฟดี ตัดคลิปโปรโมต 9,500 หัก ณ ที่จ่าย 3% โอนแล้ว', 'e94a6c38-0000-4000-8000-00000000d0c3');
+
+const scenes = { storyTake, storySend, storyChase, storyPaid, storyTax, storyQuote, storyBill, storyReceipt, take, remind, docs, note, follow, followFree, paid, chat, slip, alarmJob, alarmJobFree, alarmMeeting, alarmErrand, chase, tax, board, qr };
 // Pictures on krarok.com are the site's own files: kept as paths, so the landing loads them from itself.
 const json = JSON.stringify(scenes, null, 1).replaceAll('https://krarok.com/', '/');
 await writeFile(resolve('frontend/src/features/marketing/v6/lineSamples.json'), json + '\n');
+await writeFile(resolve('frontend/src/features/marketing/v7/storyPapers.json'), JSON.stringify(papers, null, 1) + '\n');
 console.log(Object.fromEntries(Object.entries(scenes).map(([k, v]) => [k, v.length])), `${Math.round(json.length / 1024)} KB`);

@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 test.use({ serviceWorkers: 'block' });
 
-const HERO = 'ผู้ช่วยจัดการงานของฟรีแลนซ์ ตั้งแต่รับงาน จนเงินเข้าบัญชี';
+const HERO = 'ผู้ช่วยจัดการงานของฟรีแลนซ์'; // tightened 2026-12-23 (owner: "มันยาวไป มันเยอะไป")
 
 function watch(page: Page) {
   const urls: string[] = [];

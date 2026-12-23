@@ -1139,15 +1139,14 @@ test('กำไรสุทธิ opens the monthly statement without the curren
 // came in):
 // ตารางงาน, the month on one page and the latest features came in on 2026-12-22, and the calendar part went into ตารางงาน.
 // How it is better and why connect LINE came in on 2026-12-23, and a computer's first screen shows the board in a computer window.
-const LANDING_HEADINGS=['หนึ่งวันของฟรีแลนซ์','งานเข้ามาทางแชต','พิมพ์บอกเลขา','งานขึ้นบอร์ดทันที','ลูกค้าขอแก้เพิ่ม','ถึงเวลาส่ง','เงินยังไม่เข้า','เงินเข้าบัญชีแล้ว','ถึงหน้าภาษี','เปิดบอร์ดใหญ่ในคอม','ดีกว่าจดเองยังไง','บอกงานใน LINE','ดูทุกอย่างที่เลขากระรอกทำได้','แค่รับงานก็เหนื่อยพอแล้ว','วันละไม่ถึง','คำถามที่พบบ่อย'];
+const LANDING_HEADINGS=['หนึ่งวันของฟรีแลนซ์','งานเข้ามาทางแชต','พิมพ์บอกเลขา','งานขึ้นบอร์ดทันที','ลูกค้าขอแก้เพิ่ม','ถึงเวลาส่ง','เงินยังไม่เข้า','เงินเข้าบัญชีแล้ว','ถึงหน้าภาษี','เปิดบอร์ดใหญ่ในคอม','ใบเสนอราคาถึงใบเสร็จ','ดีกว่าจดเองยังไง','บอกงานใน LINE','ดูทุกอย่างที่เลขากระรอกทำได้','แค่รับงานก็เหนื่อยพอแล้ว','วันละไม่ถึง','คำถามที่พบบ่อย'];
 test('landing: the hero says what the app does and opens LINE at once; the page reads no account data',async({page})=>{
  const api:string[]=[];
  page.on('request',r=>{const u=new URL(r.url());if(u.pathname.startsWith('/api/'))api.push(`${r.method()} ${u.pathname}`);});
  await page.route('**/api/auth',route=>route.fulfill({json:{session:null}}));
  await page.goto('/');
  const h1=page.getByRole('heading',{level:1});
- await expect(h1).toContainText('ผู้ช่วยจัดการงานของฟรีแลนซ์'); // the headline since 2026-12-22
- await expect(h1).toContainText('ตั้งแต่รับงาน จนเงินเข้าบัญชี');
+ await expect(h1).toHaveText('ผู้ช่วยจัดการงานของฟรีแลนซ์'); // the headline since 2026-12-22, two short lines since 12-23
  // the start button adds เลขากระรอก in LINE (2026-12-08), in a new tab
  const start=page.locator('#top').getByRole('link',{name:/เพิ่มเพื่อนใน LINE/});
  await expect(start).toBeInViewport(); // no intro to sit through

@@ -60,7 +60,7 @@ const HOME_FEATURES = [
 ];
 
 function homePage(description: string): string {
-  return '<h1>ผู้ช่วยจัดการงานของฟรีแลนซ์ ตั้งแต่รับงาน จนเงินเข้าบัญชี</h1><p><strong>Krarok</strong> สำหรับฟรีแลนซ์ ครีเอเตอร์ ติวเตอร์ และคนที่รับงานจากหลายลูกค้า</p>'
+  return '<h1>ผู้ช่วยจัดการงานของฟรีแลนซ์</h1><p><strong>Krarok</strong> ดูแลตั้งแต่รับงานจนเงินเข้าบัญชี สำหรับฟรีแลนซ์ ครีเอเตอร์ ติวเตอร์ และคนที่รับงานจากหลายลูกค้า</p>'
     + `<p>${esc(description)}</p><h2>Krarok ช่วยอะไรได้บ้าง</h2><ul>${HOME_FEATURES.map(text => `<li>${esc(text)}</li>`).join('')}</ul>`
     + '<p><a href="/login">เริ่มใช้ฟรี</a> สมัครด้วย LINE, Google, Facebook หรืออีเมล ไม่ต้องใช้บัตร</p>'
     + `<h2>ความรู้เรื่องงานและเงิน</h2>${guideLinks(GUIDES)}<h2>เรื่องราวจากผู้ก่อตั้ง</h2><p>${esc(HERO.lead.th)} <a href="/founder">อ่านเรื่องราวจากผู้ก่อตั้ง</a></p>`;

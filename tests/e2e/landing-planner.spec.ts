@@ -38,13 +38,13 @@ async function bring(page: Page, selector: string, at = 0, middle = false) {
 test('a phone: who it is for, the day in LINE, how it is better, why connect LINE, then the big board and every feature', async ({ page }) => {
   await open(page, 390, 844);
   const order = await page.evaluate(() => [...document.querySelectorAll('main section:not(.bc)')].map(el => el.id || el.classList[0]));
-  expect(order.slice(0, 7)).toEqual(['top', 'cl-problem', 'cl-story', 'cl-better', 'cl-line', 'cl-planner', 'cl-all']);
+  expect(order.slice(0, 8)).toEqual(['top', 'cl-problem', 'cl-story', 'cl-docs', 'cl-better', 'cl-line', 'cl-planner', 'cl-all']);
 });
 
 test('a computer: who it is for, the big board, the day, how it is better, why connect LINE, every feature, the price; the bar goes to the day', async ({ page }) => {
   await open(page, 1440, 900);
   const order = await page.evaluate(() => [...document.querySelectorAll('main section:not(.bc)')].map(el => el.id || el.classList[0]));
-  expect(order.slice(0, 7)).toEqual(['top', 'cl-problem', 'cl-planner', 'cl-story', 'cl-better', 'cl-line', 'cl-all']);
+  expect(order.slice(0, 8)).toEqual(['top', 'cl-problem', 'cl-planner', 'cl-story', 'cl-docs', 'cl-better', 'cl-line', 'cl-all']);
   expect(await page.evaluate(() => document.querySelector('#cl-all')!.compareDocumentPosition(document.querySelector('#pricing')!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
   // the parts that told the same things apart are gone
   await expect(page.locator('#cl-features, .cl-feat, .cs6v, .cs6-split, .gl-vault, .v7-latest, .v7-overview')).toHaveCount(0);

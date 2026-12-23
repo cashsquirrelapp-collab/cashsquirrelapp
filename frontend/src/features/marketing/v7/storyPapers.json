@@ -1,0 +1,115 @@
+[
+ {
+  "due": "฿9,000.00",
+  "invoice": {
+   "id": "5c1e7a02-0000-4000-8000-00000000d0c1",
+   "assistantDraft": true,
+   "documentType": "quotation",
+   "documentNo": "QT-2569-5C1E7A02",
+   "createdDate": "2026-12-14",
+   "issuer": {
+    "name": "สตูดิโอตัวอย่าง",
+    "address": "กรุงเทพฯ",
+    "phone": "089-000-0000",
+    "email": "",
+    "taxId": "0-1055-12345-67-8",
+    "bankName": "",
+    "bankAccount": "",
+    "bankAccountName": ""
+   },
+   "client": {
+    "name": "ร้านกาแฟดี",
+    "address": "",
+    "phone": "",
+    "email": "",
+    "taxId": ""
+   },
+   "items": [
+    {
+     "id": "87bb2816-df77-4bbb-b568-aace156c92e6",
+     "description": "ตัดคลิปโปรโมต",
+     "quantity": 1,
+     "price": 9000
+    }
+   ],
+   "vatRate": 0,
+   "whtRate": 0
+  }
+ },
+ {
+  "due": "฿9,215.00",
+  "invoice": {
+   "id": "8b3f2d14-0000-4000-8000-00000000d0c2",
+   "assistantDraft": true,
+   "documentType": "invoice",
+   "documentNo": "INV-2569-8B3F2D14",
+   "createdDate": "2026-12-14",
+   "issuer": {
+    "name": "สตูดิโอตัวอย่าง",
+    "address": "กรุงเทพฯ",
+    "phone": "089-000-0000",
+    "email": "",
+    "taxId": "0-1055-12345-67-8",
+    "bankName": "",
+    "bankAccount": "",
+    "bankAccountName": ""
+   },
+   "client": {
+    "name": "ร้านกาแฟดี",
+    "address": "",
+    "phone": "",
+    "email": "",
+    "taxId": ""
+   },
+   "items": [
+    {
+     "id": "c6367c2d-6bfc-45ef-a551-79087658689b",
+     "description": "ตัดคลิปโปรโมต",
+     "quantity": 1,
+     "price": 9500
+    }
+   ],
+   "vatRate": 0,
+   "whtRate": 3
+  }
+ },
+ {
+  "due": "฿9,215.00",
+  "invoice": {
+   "id": "e94a6c38-0000-4000-8000-00000000d0c3",
+   "assistantDraft": true,
+   "documentType": "receipt",
+   "documentNo": "REC-2569-E94A6C38",
+   "createdDate": "2026-12-14",
+   "issuer": {
+    "name": "สตูดิโอตัวอย่าง",
+    "address": "กรุงเทพฯ",
+    "phone": "089-000-0000",
+    "email": "",
+    "taxId": "0-1055-12345-67-8",
+    "bankName": "",
+    "bankAccount": "",
+    "bankAccountName": ""
+   },
+   "client": {
+    "name": "ร้านกาแฟดี",
+    "address": "",
+    "phone": "",
+    "email": "",
+    "taxId": ""
+   },
+   "items": [
+    {
+     "id": "16c081f3-3e76-47f1-b304-fadd36525927",
+     "description": "ตัดคลิปโปรโมต",
+     "quantity": 1,
+     "price": 9500
+    }
+   ],
+   "vatRate": 0,
+   "whtRate": 3,
+   "paidDate": "2026-12-14",
+   "paymentMethod": "โอนเงิน"
+  }
+ }
+]

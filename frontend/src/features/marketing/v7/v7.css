@@ -509,6 +509,29 @@
 .v8-line-phone { --pn: 296; position: relative; z-index: 1; }
 @media (min-width: 744px) and (max-height: 819px) { .v8-line-phone { --pn: 262; } }
 
+/* ── the documents: the job's own quotation, invoice and receipt. The line typed in LINE on the left, the A4 page it makes on the right ── */
+.v8-docs { display: grid; justify-items: center; max-width: 1208px; margin: 0 auto; padding: 130px 24px 0; scroll-margin-top: 20px; text-align: center; }
+.v8-docs-words h2 { margin-top: 16px; font-size: 52px; font-weight: 600; line-height: 1.45; }
+.v8-docs-words > p { max-width: 640px; margin: 10px auto 0; color: var(--muted); font-size: 18.5px; line-height: 1.65; text-wrap: balance; }
+.v8-docs-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(100%, 920px); max-width: none; margin-top: 30px; }
+.v8-docs-steps button { align-content: start; }
+.v8-docs-steps small { color: var(--faint); font-size: 13.5px; font-weight: 600; line-height: 1.5; }
+.v8-docs-steps button[aria-pressed='true'] small { color: #FFFFFF; }
+.v8-docs-stage { position: relative; isolation: isolate; display: flex; align-items: flex-end; justify-content: center; gap: 44px; width: min(100%, 920px); margin-top: 12px; padding: 52px 40px 0; }
+.v8-docs-stage::before { content: ''; position: absolute; z-index: -1; inset: 0 0 -28px; border-radius: 44px; background: #F4F2F0; }
+.v8-docs-phone { --pn: 300; position: relative; flex: none; }
+/* The card a touch smaller than the model draws it, as LINE's wider bubble shows it: its longest line, the tax number, stays whole. */
+.v8-docs-phone .lc6-thread > * { zoom: calc(var(--fit, 1) * 0.9); }
+.v8-docs-paper { flex: none; width: 440px; margin-bottom: 30px; border-radius: 8px; text-align: left; }
+.v8-docs-paper .v7-sheet { aspect-ratio: 794 / 1123; }
+.v8-docs-paper .v7-total { top: 41%; bottom: auto; left: 22px; right: 22px; padding: 14px 20px; border-radius: 18px; }
+.v8-docs-paper .v7-total small { font-size: 14.5px; }
+.v8-docs-paper .v7-total b { font-size: 30px; }
+.v8-docs-paper .v7-stamp { font-size: 21px; padding: 4px 14px; border-width: 3px; border-radius: 12px; }
+.v8-docs-paper .v7-state { font-size: 15px; padding: 5px 13px; }
+.v8-docs-plan { margin-top: 46px; }
+@media (min-width: 744px) and (max-height: 819px) { .v8-docs-phone { --pn: 262; } .v8-docs-paper { width: 384px; } .v8-docs-paper .v7-total b { font-size: 26px; } }
+
 @media (max-width: 1099px) {
   .v8-who { font-size: 20px; gap: 6px 24px; }
   .v8-rows p { padding: 20px 28px; }
@@ -516,6 +539,7 @@
   .v8-line { gap: 30px; }
   .v8-line-words h2 { font-size: 42px; }
   .v8-line-phone { --pn: 250; }
+  .v8-docs-words h2 { font-size: 42px; }
 }
 @media (max-width: 959px) {
   .v8-line { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 40px; }
@@ -524,6 +548,16 @@
   .v8-line-cta { justify-content: center; }
   .v8-line-screens { justify-content: center; width: min(100%, 640px); padding: 44px 28px 0 24px; }
   .v8-line-phone { --pn: 296; }
+  .v8-docs-steps { width: 100%; }
+  .v8-docs-steps button { padding: 12px 14px; }
+  .v8-docs-steps b { font-size: 17.5px; }
+  .v8-docs-steps span { font-size: 14.5px; }
+  .v8-docs-stage { gap: 26px; padding: 44px 24px 0; }
+  .v8-docs-phone { --pn: 260; }
+  .v8-docs-paper { width: 372px; }
+  .v8-docs-paper .v7-total { left: 16px; right: 16px; padding: 12px 16px; }
+  .v8-docs-paper .v7-total b { font-size: 25px; }
+  .v8-docs-paper .v7-stamp { font-size: 18px; padding: 3px 10px; }
 }
 /* Phones */
 @media (max-width: 743px) {
@@ -547,5 +581,24 @@
   .v8-line-screens { width: auto; padding: 0; }
   .v8-line-screens::before { inset: 84px -4px -20px; border-radius: 36px; }
   .v8-line-phone { --pn: 290; }
+  .v8-docs { padding: 76px 16px 0; }
+  .v8-docs-words h2 { margin-top: 12px; font-size: min(30px, calc((100vw - 32px) / 11.4)); }
+  .v8-docs-words > p { font-size: 16px; }
+  .v8-docs-steps { grid-template-columns: minmax(0, 1fr); width: min(100%, 470px); margin-top: 20px; }
+  .v8-docs-steps button { padding: 12px 16px; }
+  .v8-docs-steps b { font-size: 17px; }
+  .v8-docs-steps span { font-size: 14.5px; }
+  .v8-docs-steps small { font-size: 12.5px; }
+  .v8-docs-stage { flex-direction: column; align-items: center; gap: 26px; width: 100%; margin-top: 28px; padding: 0; }
+  .v8-docs-stage::before { inset: 84px -4px -20px; border-radius: 36px; }
+  .v8-docs-phone { --pn: 290; }
+  .v8-docs-paper { width: min(100% - 24px, 420px); margin: 0; border-radius: 14px; }
+  .v8-docs-paper .v7-sheet { width: 150%; margin: -8% 0 0 -50%; aspect-ratio: 794 / 560; }
+  .v8-docs-paper .v7-total { top: auto; bottom: 12px; left: 12px; right: 12px; padding: 10px 14px; border-radius: 14px; }
+  .v8-docs-paper .v7-total small { font-size: 14px; }
+  .v8-docs-paper .v7-total b { font-size: 26px; }
+  .v8-docs-paper .v7-stamp { font-size: 18px; padding: 3px 10px; border-radius: 10px; }
+  .v8-docs-paper .v7-state { font-size: 14px; padding: 5px 11px; }
+  .v8-docs-plan { margin-top: 36px; }
 }
-@media (max-width: 374px) { .v8-line-phone { --pn: 252; } .v8-who { font-size: 15px; } .v8-rows li p.v8-now { font-size: 18.5px; } }
+@media (max-width: 374px) { .v8-docs-phone { --pn: 252; } .v8-docs-paper .v7-total { gap: 8px; padding: 9px 12px; } .v8-docs-paper .v7-total b { font-size: 20px; } .v8-docs-paper .v7-state { font-size: 12.5px; padding: 4px 9px; } .v8-docs-paper .v7-stamp { font-size: 15px; padding: 3px 7px; } .v8-line-phone { --pn: 252; } .v8-who { font-size: 15px; } .v8-rows li p.v8-now { font-size: 18.5px; } }

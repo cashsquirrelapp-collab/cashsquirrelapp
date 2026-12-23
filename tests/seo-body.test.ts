@@ -17,7 +17,9 @@ test('the home page arrives with its heading, the owner\'s description, what the
   assert.equal((html.match(/id="root"/g) || []).length, 1);
   assert.match(html, /<div id="root"><style>#ssr\{/);
   const words = text(html);
-  assert.ok(words.includes('ผู้ช่วยจัดการงานของฟรีแลนซ์ ตั้งแต่รับงาน จนเงินเข้าบัญชี'));
+  // the headline as the page shows it since 2026-12-23 (two short lines), and the rest of the old one in the line under it
+  assert.ok(words.includes('ผู้ช่วยจัดการงานของฟรีแลนซ์'));
+  assert.ok(words.includes('ดูแลตั้งแต่รับงานจนเงินเข้าบัญชี'));
   assert.ok(words.includes(SEO_PAGES['/'].description));
   // The page itself says Krarok only (owner, 2026-12-11); the old name stays only in the search data's alternateName.
   const page = text(html.slice(html.indexOf('<div id="root">')).replace(/<script[\s\S]*?<\/script>/g, ''));

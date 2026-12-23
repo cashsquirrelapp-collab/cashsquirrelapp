@@ -16,7 +16,7 @@ async function open(page: Page, size: { width: number; height: number }, at = FU
   await page.goto('/');
 }
 
-const HERO = 'ผู้ช่วยจัดการงานของฟรีแลนซ์ ตั้งแต่รับงาน จนเงินเข้าบัญชี';
+const HERO = 'ผู้ช่วยจัดการงานของฟรีแลนซ์'; // tightened 2026-12-23 (owner: "มันยาวไป มันเยอะไป")
 
 test('the hero on a computer: managing jobs in the headline, the board in a computer window with the LINE chat beside it, and the launch countdown', async ({ page }) => {
   await open(page, { width: 1440, height: 900 });
@@ -84,7 +84,7 @@ for (const width of [320, 360, 390, 430]) {
     await open(page, { width, height: 844 });
     const h1 = page.getByRole('heading', { level: 1 });
     const lines = await h1.evaluate(node => Math.round(node.getBoundingClientRect().height / parseFloat(getComputedStyle(node).lineHeight)));
-    expect(lines).toBeLessThanOrEqual(4);
+    expect(lines).toBeLessThanOrEqual(2);
     const parts = await h1.locator('.gl-nw').evaluateAll(nodes => nodes.map(node => { const box = node.getBoundingClientRect(); return { rects: node.getClientRects().length, left: box.left, right: box.right }; }));
     expect(parts.every(part => part.rects === 1 && part.left >= 0 && part.right <= width)).toBe(true);
     const ticks = await page.locator('.cl-hero [role="timer"] > span').evaluateAll(nodes => nodes.map(node => {

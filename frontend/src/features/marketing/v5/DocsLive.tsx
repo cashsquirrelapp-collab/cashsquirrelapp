@@ -32,7 +32,7 @@ const DOCS: { invoice: Invoice; label: string; state: string }[] = [
 ];
 
 /** The document type's own font and styles, once for the page. */
-function useDocumentStyles() {
+export function useDocumentStyles() {
   React.useEffect(() => {
     if (!document.getElementById('da4-font')) {
       const link = document.createElement('link');
@@ -48,7 +48,7 @@ function useDocumentStyles() {
 }
 
 /** One A4 sheet at its real size, scaled to the width of its box (measured, so it follows the layout). */
-function Sheet({ invoice }: { invoice: Invoice }) {
+export function Sheet({ invoice }: { invoice: Invoice }) {
   const box = React.useRef<HTMLDivElement>(null);
   const [scale, setScale] = React.useState(0.8);
   React.useLayoutEffect(() => {

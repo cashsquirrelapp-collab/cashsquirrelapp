@@ -34,6 +34,7 @@ import { Better } from '../v7/Better';
 import { HeroCast } from '../v7/Hero';
 import { keep } from '../v7/keep';
 import { LineWhy } from '../v7/LineWhy';
+import { Papers } from '../v7/Papers';
 import { LiveSquirrel } from '../v7/LiveSquirrel';
 import { Story } from '../v7/Story';
 
@@ -381,9 +382,10 @@ export default function CleanLanding() {
         <section id="top" className="v7-hero" aria-labelledby="cl-h1">
           <ChristmasLanding />
           <div className="cl-hero">
-            <h1 id="cl-h1" aria-label={`${trc('hero', 'ผู้ช่วยจัดการงาน')}${trc('hero', 'ของฟรีแลนซ์')} ${trc('hero', 'ตั้งแต่รับงาน')} ${trc('hero', 'จนเงินเข้าบัญชี')}`}>
-              <span className="gl-nw">{trc('hero', 'ผู้ช่วยจัดการงาน')}</span><wbr /><span className="gl-nw">{trc('hero', 'ของฟรีแลนซ์')}</span><br />
-              <span className="gl-nw cl-grad">{trc('hero', 'ตั้งแต่รับงาน')}</span> <span className="gl-nw cl-grad">{trc('hero', 'จนเงินเข้าบัญชี')}</span>
+            {/* The headline in two short lines (owner, 2026-12-23: "กูว่ามันยาวไป มันเยอะไป อาจจะต้องกระชับคำหน่อย"): what it is and whose. "ตั้งแต่รับงาน
+                จนเงินเข้าบัญชี" left the headline; the day of the job under it tells that part. */}
+            <h1 id="cl-h1" aria-label={`${trc('hero', 'ผู้ช่วยจัดการงาน')}${trc('hero', 'ของฟรีแลนซ์')}`}>
+              <span className="gl-nw">{trc('hero', 'ผู้ช่วยจัดการงาน')}</span><wbr /><span className="gl-nw cl-grad">{trc('hero', 'ของฟรีแลนซ์')}</span>
             </h1>
             {/* Where it lives (owner: "it's unclear whether the app is for the computer or the phone") */}
             <p className="v7-hero-line">{keep(tr(wide ? 'ใช้บนคอมได้เต็มจอ เชื่อม LINE ไว้บอกงานได้ทุกที่' : 'ใช้ใน LINE บนมือถือได้เลย ไม่ต้องโหลดแอปเพิ่ม'))}</p>
@@ -417,6 +419,9 @@ export default function CleanLanding() {
             the words about LINE (owner, 2026-12-23: "บนเว็บไซต์อยากจะขายให้ ... คนใช้ในคอม คนที่ใช้ในมือถือจะขายให้คนใช้ในไลน์") */}
         {wide && <BigBoard />}
         <Story />
+
+        {/* the same job's papers: quotation, invoice, receipt (owner, 2026-12-23) */}
+        <Papers />
 
         {/* 4 · how it is better than writing things down */}
         <Better />

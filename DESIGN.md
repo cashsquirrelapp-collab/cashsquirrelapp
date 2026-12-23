@@ -347,6 +347,17 @@ otherwise (phone first on every size, the problems after the features), this one
   really sends (`chat`, `alarmJobFree`, `slip` in `v6/lineSamples.json`) and, on computers, the window to the page it ends up on. Every reason
   is something Free gets. One sentence says the web and LINE hold the same data. Its start button is the page's own (adds เลขากระรอก in LINE),
   in its own wrapper `.v8-line-cta` (`.cl-cta` is the first screen's only), and the bar's button steps aside while it is on the screen.
+- The documents (owner, 2026-12-23: "ในหน้า landing page ยังไม่มีพวกข้อมูลเอกสาร พวกใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จเลย"): `v7/Papers.tsx`, `#cl-docs`,
+  right after the day of the job on every size, and they are that job's own papers: ร้านกาแฟดี's quotation before the work (9,000), its
+  invoice once delivered (9,500 less 3% withheld = 9,215) and its receipt once paid. Three buttons (`aria-pressed`, the chosen one on
+  `--rust`) say when each is made and switch both screens: a phone with the one line typed in LINE and the draft card the server really
+  answers (`storyQuote`, `storyBill`, `storyReceipt` in `v6/lineSamples.json`), then the whole A4 page that pressing สร้างเอกสาร makes, drawn
+  on the app's own sheet from the record the server saves (`v7/storyPapers.json`). Chat then paper: left to right on computers and iPads,
+  top to bottom on phones (where the paper is cropped to its top). The page's small print is not meant to be read at that size, so the
+  amount and where the money stands (รอลูกค้ายืนยัน, รอรับเงิน, the ชำระแล้ว stamp) lie large on it. Both files come from
+  `scripts/make-landing-line-samples.mts`, which also writes each amount from the server's own sum, so chat and paper never disagree; the
+  script's older samples are kept as they were. The sheet with its font is fetched only when the part is within a screen and a half
+  (`v7/PaperSheet.tsx`); its place is kept so nothing moves. One small line says what Free gets, from `PLAN_LIMITS`. Nothing says ทวง.
 - New classes are `v8-…` in `v7/v7.css` under "Round 8"; the round 7 rules above them are untouched. Motion follows the same two rules: the new
   way slides in beside the old as its row comes up, the two screens of the LINE part come up one after the other, both settled well before the
   middle of the screen, and no word fades.
@@ -354,8 +365,9 @@ otherwise (phone first on every size, the problems after the features), this one
 - Tests: `tests/e2e/landing-story8.spec.ts` (the three new parts at five sizes), `landing-hero.spec.ts` (the first screen per device),
   `landing-planner.spec.ts` (the order per device).
 
-- It sells job management first (owner: "lead with job management ... Money comes after it as the end of the same story"). The words: "ผู้ช่วย
-  จัดการงานของฟรีแลนซ์ ตั้งแต่รับงาน จนเงินเข้าบัญชี".
+- It sells job management first (owner: "lead with job management ... Money comes after it as the end of the same story"). The headline is two
+  short lines, "ผู้ช่วยจัดการงาน / ของฟรีแลนซ์" (owner, 2026-12-23: the longer one with "ตั้งแต่รับงาน จนเงินเข้าบัญชี" was "ยาวไป เยอะไป");
+  the day of the job under it tells the rest.
 - One story, not a list of features: `v7/Story.tsx`, one day of a freelancer from 09:12 to 20:05 in eight scenes, one job with the same client
   and figures all the way (9,000, a third round of edits 500, 9,500, 3% withheld 285, 9,215 received). Krarok reminds the person; the person
   talks to the client.
