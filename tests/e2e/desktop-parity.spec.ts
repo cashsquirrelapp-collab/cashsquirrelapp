@@ -196,7 +196,7 @@ test('computer: the job form asks when the money comes in, and saves the date pi
   await drawer.getByRole('button', { name: 'บันทึกงาน' }).click();
   await expect(drawer).toHaveCount(0);
   await expect.poll(() => sent.join('')).toContain(`"payDate":"${day(10)}"`);
-  const saved = JSON.parse(sent.find(body => body.includes(`"payDate":"${day(10)}"`))!).changes.find((change: { table: string }) => change.table === 'cashflow_jobs').data;
+  const saved = JSON.parse(sent.find(body => body.includes(`"payDate":"${day(10)}"`))!).changes.find((change: { table: string; data?: { name?: string } }) => change.table === 'cashflow_jobs' && change.data?.name === 'ออกแบบโลโก้').data; // the other jobs may be saved with it once, to keep their pictures
   expect({ payDate: saved.payDate, creditTerm: saved.creditTerm, postDate: saved.postDate }).toEqual({ payDate: day(10), creditTerm: 10, postDate: day(0) });
 });
 
