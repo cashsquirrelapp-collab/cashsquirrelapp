@@ -385,6 +385,11 @@ export const supabaseAssistantDb: AssistantDb = {
   },
   documentClientLink: (userId, documentId) => ensureDocumentClientLink(userId, documentId),
   reminderTier: userId => reminderTierFor(userId),
+  async savedJobs(userId) {
+    const snapshot = await accountSnapshot(userId);
+    const versions = (snapshot.versions?.cashflow_jobs || {}) as Record<string, number>;
+    return { jobs: (Array.isArray(snapshot.jobs) ? snapshot.jobs : []) as Record<string, unknown>[], versions };
+  },
   async applyChanges(userId, changes) {
     return applyWithDocumentQuota(userId, changes, {
       limit: async owner => {

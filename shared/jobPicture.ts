@@ -60,6 +60,13 @@ export function keepPhotos<Item extends Pictured>(before: readonly Pictured[], a
   }
   return after.map(job => (kept(job) ? job : { ...job, photo: now.get(job.id) }));
 }
+/** The jobs with no picture kept yet, each with the one it shows now. They are kept all at once or not at all: theirs are worked out among themselves, so keeping
+ *  only some of them, or removing or renaming one, would move the rest (the server does this before it changes a job: backend/src/ai/service.ts). */
+export function photosToKeep<Item extends Pictured>(jobs: readonly Item[]): (Item & { photo: BoardCoverId })[] {
+  if (jobs.every(kept)) return [];
+  const shown = given(jobs);
+  return jobs.filter(job => !kept(job)).map(job => ({ ...job, photo: shown.get(job.id)! }));
+}
 /** The picture a new job is given among these. */
 export const photoFor = (jobs: readonly Pictured[], job: Pictured): BoardCoverId => kept(job) ?? kept(keepPhotos(jobs, [...jobs.filter(one => one.id !== job.id), job]).find(one => one.id === job.id)!)!;
 

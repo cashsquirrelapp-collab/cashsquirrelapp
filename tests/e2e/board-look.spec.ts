@@ -344,6 +344,48 @@ for (const [width, height, dark, id] of [[1440, 900, false, 'filmset'], [1440, 9
   });
 }
 
+// Owner, 2026-12-23, of a cover picked and the page reloaded: "เวลากูปรับอันไหนแล้ว ... เปลี่ยนเป็นวิวบรรยากาศทิวทัศน์อื่น มึงจะเปลี่ยนทำไม ในเมื่อกูเลือกอันนั้นแล้ว".
+// The app saves 1.5 s after the last change and once more as the page goes away; the browser dropped that last request with the page (Chrome
+// leaves it within a millisecond), so the choice never reached the server and the older cover came back. The save now goes out as a request
+// the browser finishes without the page, and the page that comes back reads after it has landed. (A request made while the page goes away
+// is out of this test's pretend server's reach, so what the browser was asked to send is read from the page itself.)
+test('a cover chosen and the page reloaded at once: the choice goes out as a save the browser finishes, and the page reads after it', async ({ page }) => {
+  await page.addInitScript(() => {
+    const send = window.fetch.bind(window);
+    window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/api/data') && init?.method === 'POST') {
+        const cover = JSON.parse(String(init.body)).changes.find((change: { id: string }) => change.id === 'settings')?.data.boardLook?.cover;
+        sessionStorage.setItem('test_saves', JSON.stringify([...JSON.parse(sessionStorage.getItem('test_saves') || '[]'), { keepalive: init.keepalive === true, cover }]));
+      }
+      return send(input, init);
+    }) as typeof fetch;
+  });
+  const reads: number[] = [];
+  page.on('request', request => { if (request.method() === 'GET' && request.url().includes('/api/data')) reads.push(Date.now()); });
+  await open(page, 1440, 900, { cover: 'seadesk' });
+  await page.waitForTimeout(2200); // what the first load saves by itself is out of the way
+  await page.evaluate(() => sessionStorage.removeItem('test_saves'));
+  await cover(page).getByRole('button', { name: 'แต่งบอร์ด' }).click();
+  await panel(page).getByRole('button', { name: 'ปก แดดบ่าย', exact: true }).click();
+  await expect(cover(page).locator('.bc-art img')).toHaveAttribute('src', /lamp/);
+  const reloaded = Date.now();
+  reads.length = 0;
+  await page.reload();
+  await page.getByTestId('work-board').waitFor();
+  const saves = await page.evaluate(() => JSON.parse(sessionStorage.getItem('test_saves') || '[]'));
+  expect(saves[0]).toEqual({ keepalive: true, cover: 'lamp' });
+  expect(reads[0] - reloaded, 'the page that came back gave the save time to land before it read').toBeGreaterThanOrEqual(1300);
+  expect(await page.evaluate(() => sessionStorage.getItem('krarok_save_out'))).toBeNull();
+  // A save answered while the page is still there leaves nothing to wait for: the next reload reads at once.
+  await cover(page).getByRole('button', { name: 'แต่งบอร์ด' }).click();
+  await panel(page).getByRole('button', { name: 'ปก ทิวเขา', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem('test_saves') || '[]').at(-1)?.cover), { timeout: 5000 }).toBe('peaks');
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('krarok_save_out'))).toBeNull();
+  await page.reload();
+  await page.getByTestId('work-board').waitFor();
+  await expect(cover(page).locator('.bc-art img')).toHaveAttribute('src', /peaks/);
+});
+
 test('a board dressed with one of the old drawings opens with the photograph nearest to it', async ({ page }) => {
   await open(page, 1440, 900, { cover: 'hills', title: 'งานของฉัน 2570' });
   await expect(cover(page).locator('.bc-art img')).toHaveAttribute('src', /peaks/);

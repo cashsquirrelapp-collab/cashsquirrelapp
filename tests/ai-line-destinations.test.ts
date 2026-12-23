@@ -48,6 +48,11 @@ beforeEach(() => {
       kept.push(url.searchParams.get('id') ?? '');
       return json([]);
     }
+    // An old job changed or deleted keeps every old job's picture (owner, 2026-12-23): the owner's own jobs are read for it, none here.
+    if (url.pathname.endsWith('/cashflow_account_snapshot')) {
+      assert.equal(url.searchParams.get('user_id'), `eq.${owner}`);
+      return json({ user_id: owner, jobs: [], versions: { cashflow_jobs: {} } });
+    }
     // A deleted job's files (owner, 2026-12-06): the owner's own rows only, none kept here.
     if (url.pathname.endsWith('/cashflow_vault_files') && (init?.method ?? 'GET') === 'GET') {
       assert.equal(url.searchParams.get('user_id'), `eq.${owner}`);

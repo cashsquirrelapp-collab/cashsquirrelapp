@@ -784,6 +784,13 @@ Earlier rounds, for the parts that remain:
   kept on the job (`cover`) and never changes another job's; "กลับไปใช้ภาพตามชื่องาน" takes it off.
 - A picture never changes by itself (owner, 2026-12-23: "เรื่องปกอ่ะ กูเซ็ตค่าไหนไว้ ควรเป็นแบบนั้นนะ"): the one a job was given is kept on it (`photo`, `keepPhotos` in shared/jobPicture.ts), so adding, deleting,
   renaming or moving any job leaves every picture on the screen as it is. Only a new job's follows its name, while the form is open. The board's own cover changes in แต่งบอร์ด alone.
+  - Owner again the same day, of the board's long cover: "ถ้าบัญชีไหนปรับปกหรือโปรไฟล์เป็นยังไง ก็ควรเป็นอย่างนั้นนะ มึงอย่าเปลี่ยนรูปไปเรื่อย ... เวลากูกดรีเซ็ต เปลี่ยนเป็นวิวบรรยากาศ
+    ทิวทัศน์อื่น มึงจะเปลี่ยนทำไม ในเมื่อกูเลือกอันนั้นแล้ว". What a person chose is the one thing shown, after a reload too: a choice made a moment before the page is
+    reloaded or closed is saved by a request the browser finishes without the page (`services/cloud.ts`, fetch keepalive), and the page that comes back reads after it.
+  - Jobs from before pictures were kept have theirs saved all at once, never some of them: by the app at its first change, and by the server in the same save when
+    LINE or เลขา deletes or changes one (`photosToKeep`, `withPhotosKept` in backend/src/ai/service.ts).
+  - A photograph's name never changes meaning and none is taken away (`BOARD_COVERS` only grows at its end; tests/job-photos-kept.test.ts). Never give an account a
+    cover, a job picture or a profile picture it did not choose, and never replace one it has.
 - A picture is never forced (owner, 2026-12-23: "ถ้าไม่มีรูปก็ไม่จำเป็นต้องบังคับให้เขาใส่รูปก็ได้"): "ไม่ใส่ภาพ" under the choice takes it off that job (`cover: 'none'`), and แต่งบอร์ด › พื้น has
   "ใส่ภาพให้ทุกงานอัตโนมัติ" for all of them (`boardLook.noPictures`; pictures people chose stay). Without one the board's card is the plain card with its name in ink, the opened job and
   the form begin with their words, and one small grey "ใส่ภาพ" is the way back. No empty frame, no words asking for a picture.

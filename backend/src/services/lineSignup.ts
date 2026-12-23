@@ -7,6 +7,7 @@ import { GOALS, OCCUPATIONS, ONBOARDING_STEPS, OTHER_TEXT_MAX, RECORD_PLACES, WO
 import { DEFAULT_JOB_TYPES } from '../../../shared/jobTypes.js';
 import type { AppSettings } from '../../../shared/types.js';
 import { validateChanges } from '../../../shared/validation.js';
+import { photoFor } from '../../../shared/jobPicture.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { sessionSecret } from '../config/env.js';
 import { HttpError } from '../http/guard.js';
@@ -177,9 +178,10 @@ export const lineSignupDeps: LineSignupDeps = {
   },
   async firstRecord(userId, draft, today) {
     const id = randomUUID();
+    // Its picture is given once, here, and stays with it (shared/jobPicture.ts): the account's first record, so there is no other job to be unlike.
     const change = draft.kind === 'income'
       ? { table: 'cashflow_jobs', id, op: 'set', version: null, data: { id, name: draft.name, value: draft.amount, received: draft.amount, pending: 0, client: '',
-          type: 'งานทั่วไปอื่นๆ', status: 'done', paymentStatus: 'paid', creditTerm: 0, note: '', payDate: today } }
+          type: 'งานทั่วไปอื่นๆ', status: 'done', paymentStatus: 'paid', creditTerm: 0, note: '', payDate: today, photo: photoFor([], { id, name: draft.name, type: 'งานทั่วไปอื่นๆ' }) } }
       : { table: 'cashflow_expenses', id, op: 'set', version: null, data: { id, name: draft.name, amount: draft.amount, category: draft.category ?? '', date: today, note: '' } };
     const changes = validateChanges([change]);
     const { error } = await getSupabaseAdmin().rpc('cashflow_apply_changes', { p_user_id: userId, p_changes: changes });

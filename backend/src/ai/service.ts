@@ -38,6 +38,8 @@ import { krarokTokens } from './cost.js';
 import { ProviderError, isTextFile, turnFiles, type AssistantCard, type BoardCardInfo, type ChatFile, type ChatTurn, type Provider, type ProviderName } from './types.js';
 import type { VaultFile } from '../../../shared/vault.js';
 import { bulkDeleteChanges, isDeleteAll, proposalBaseVersion, proposalChanges, proposalTarget } from './proposals.js';
+import { photosToKeep, type Pictured } from '../../../shared/jobPicture.js';
+import { validateChanges, type Change } from '../../../shared/validation.js';
 import { documentPath } from './documentActions.js';
 import { documentLinkIntro, documentLinkKind, documentLinkRecord, documentLinkUrl, type DocumentLinkKind } from '../../../shared/quoteApproval.js';
 import { appOrigin } from '../config/env.js';
@@ -139,6 +141,8 @@ export interface AssistantDb {
   getProposal?(userId: string, id: string): Promise<StoredProposal | null>;
   /** The app's own save (cashflow_apply_changes): false when the job changed since the version given. */
   applyChanges(userId: string, changes: unknown[]): Promise<boolean>;
+  /** The account's jobs exactly as they are saved, each with its version (keeping their pictures: `withPhotosKept` below). */
+  savedJobs?(userId: string): Promise<{ jobs: Record<string, unknown>[]; versions: Record<string, number> }>;
   memories(userId: string): Promise<MemoryRow[]>;
   remember(userId: string, kind: string, value: string, limit: number): Promise<void>;
   /** Memory v2 (20261025090000_ai_learning.sql): save or replace one memory with its history; evict the given rows. */
@@ -1153,6 +1157,35 @@ async function rebasedAppointmentChanges(db: AssistantDb, userId: string, propos
   return proposalChanges({ ...proposal, record }, proposalBaseVersion({ ...proposal, record }, versions, absentRecords));
 }
 
+/**
+ * A picture never changes by itself (owner, 2026-12-23: "ถ้าบัญชีไหนปรับปกหรือโปรไฟล์เป็นยังไง ก็ควรเป็นอย่างนั้น ... อย่าเปลี่ยนรูปไปเรื่อย"). Jobs from before
+ * pictures were kept on them have theirs worked out among themselves until the app saves them (shared/jobPicture.ts), so one of them
+ * removed, renamed or moved to another day in LINE or by เลขา moved the pictures of those after it. Such a change now saves, in the
+ * same save, the picture each of them shows: all of them or none, since keeping only some would move the rest. Null: nothing to keep,
+ * or it cannot be done safely, and the change is saved as it always was.
+ */
+/** The read for the pictures never holds a change up: an account that does not answer within this has its change saved alone, as before. */
+const PHOTOS_READ_MS = 3000;
+async function withPhotosKept(db: AssistantDb, userId: string, proposal: StoredProposal, changes: Change[]): Promise<Change[] | null> {
+  if (!db.savedJobs || (proposal.kind !== 'delete_job' && proposal.kind !== 'edit_job')) return null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const slow = new Promise<never>((_, fail) => { timer = setTimeout(() => fail(new Error('slow')), PHOTOS_READ_MS); });
+    const { jobs, versions } = await Promise.race([db.savedJobs(userId), slow]);
+    const keep = photosToKeep(jobs as unknown as Pictured[]) as unknown as (Record<string, unknown> & { id: string; photo: string })[];
+    if (!keep.length) return null;
+    const own = keep.find(job => job.id === proposal.jobId)?.photo;
+    const others = keep.filter(job => job.id !== proposal.jobId);
+    if (others.some(job => !Number.isInteger(versions[job.id]))) return null;
+    return validateChanges([
+      ...changes.map(change => (own && change.op === 'set' && change.table === 'cashflow_jobs' && change.id === proposal.jobId
+        ? { ...change, data: { ...(change.data as Record<string, unknown>), photo: own } } : change)),
+      // Jobs from before `type` and `note` were asked of every job get them the way a job the assistant edits does (tools.ts).
+      ...others.map(job => ({ table: 'cashflow_jobs', id: job.id, op: 'set', version: versions[job.id], data: { ...job, type: job.type ?? 'ยังไม่ระบุ', note: job.note ?? '' } })),
+    ]);
+  } catch { return null; } finally { clearTimeout(timer); }
+}
+
 /** `sheet: false`: the sheet row is not written here; the result hands back what to write (`sheetLater`), so many pasted
  *  records go into the sheet in one go afterwards (entrySave.ts) instead of one slow write each. */
 export async function confirmProposal(db: AssistantDb, userId: string, proposalId: string, options: { channel?: 'app' | 'line'; sheet?: boolean; sheetAfterReply?: boolean } = {}): Promise<ConfirmResult> {
@@ -1178,7 +1211,10 @@ export async function confirmProposal(db: AssistantDb, userId: string, proposalI
   const sheetRow = proposal.kind === 'delete_job' || proposal.kind === 'delete_expense' ? deletedRowFromCard(proposal.record) : null;
   let applied: boolean;
   try {
-    applied = await db.applyChanges(userId, changes);
+    // With the pictures of the other jobs first; a job of theirs saved from elsewhere meanwhile, and the change goes alone as before.
+    const kept = await withPhotosKept(db, userId, proposal, changes);
+    applied = kept ? await db.applyChanges(userId, kept) : false;
+    if (!applied) applied = await db.applyChanges(userId, changes);
     if (!applied && appointmentChange) {
       const again = await rebasedAppointmentChanges(db, userId, saving, appointmentChange);
       if (again) applied = await db.applyChanges(userId, again);

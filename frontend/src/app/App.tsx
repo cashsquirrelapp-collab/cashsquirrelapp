@@ -2645,7 +2645,9 @@ export default function App() {
   // edit (e.g. a newly-added job) never reaches Supabase — the next load then overwrites it
   // with the stale cloud copy. Flush immediately (no debounce) the moment the page starts
   // hiding, using both visibilitychange and pagehide since neither fires reliably alone across
-  // every browser (pagehide is the one that actually fires on iOS Safari tab close).
+  // every browser (pagehide is the one that actually fires on iOS Safari tab close). The request
+  // itself has to outlive the page (services/cloud.ts sends it with keepalive): until 2026-12-23 a
+  // reload dropped it, and a board cover chosen a moment before came back as the older one.
   useEffect(() => {
     if (!(session?.user?.email && isLoadedForUser === session.user.email && (cloudSyncStatus === 'synced' || cloudSyncStatus === 'failed'))) return;
     const email = session.user.email;

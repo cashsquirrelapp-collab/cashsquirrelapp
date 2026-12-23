@@ -24,11 +24,31 @@ const saving = new Map<string, number>();
 function activeAccount(userId: string) {
   assertFinanceWorkspace(userId);
 }
+// What was chosen stays chosen across a reload (owner, 2026-12-23, of a board cover picked and the page reloaded: "กูเลือกอันนั้นแล้ว
+// มึงจะเปลี่ยนทำไม"). The app saves 1.5 s after the last change and once more as the page goes away, but the browser dropped that last
+// request with the page, so a choice made just before a reload never reached the server and the older one came back. A save now goes
+// out as a request the browser finishes without the page (fetch keepalive). Browsers allow 64 KB for all such requests in flight
+// together and refuse the one that goes over, so only an ordinary save (a choice, a job, a few records; saves go one at a time)
+// is sent this way, with room left for anything else; a larger one goes out as before.
+const KEEPALIVE_MAX = 32_000;
+// And the page that comes back reads after that save has landed: the time it went out stays in this tab until it is answered.
+const SAVE_OUT = 'krarok_save_out';
+const SAVE_SETTLE_MS = 1500;
+function saveOut(on: boolean) {
+  try { if (on) sessionStorage.setItem(SAVE_OUT, String(Date.now())); else sessionStorage.removeItem(SAVE_OUT); } catch { /* no storage: nothing to wait for */ }
+}
+async function saveBeforeReloadLanded() {
+  let out = 0;
+  try { out = Number(sessionStorage.getItem(SAVE_OUT)) || 0; sessionStorage.removeItem(SAVE_OUT); } catch { return; }
+  const wait = out + SAVE_SETTLE_MS - Date.now();
+  if (out && wait > 0 && wait <= SAVE_SETTLE_MS) await new Promise(done => setTimeout(done, wait));
+}
 export async function readCloud(userId: string) {
   const epoch = workspaceEpoch();
   activeAccount(userId);
   const request = (reads.get(userId) || 0) + 1;
   reads.set(userId, request);
+  await saveBeforeReloadLanded();
   const result = await apiJson<any>("/api/data?includeInvoices=0", {
     headers: financeHeaders(userId),
   });
@@ -149,12 +169,19 @@ export function saveCloud(
       }
       const changes = diffSnapshot(baseline, immutable);
       if (!changes.length) return undefined;
+      const body = JSON.stringify({ changes });
+      const outlives = new Blob([body]).size <= KEEPALIVE_MAX;
+      saveOut(true);
       // The reply may carry a Free account's updated document quota.
-      const reply = await apiJson<{ document_quota?: DocumentQuota | null }>("/api/data", {
-        method: "POST",
-        headers: financeHeaders(userId),
-        body: JSON.stringify({ changes }),
-      });
+      let reply;
+      try {
+        reply = await apiJson<{ document_quota?: DocumentQuota | null }>("/api/data", {
+          method: "POST",
+          headers: financeHeaders(userId),
+          body,
+          ...(outlives ? { keepalive: true } : {}),
+        });
+      } finally { saveOut(false); }
       assertFinanceWorkspace(userId, epoch);
       if (baselines.get(userId) === baseline) commitChanges(baseline, changes);
       return reply;
