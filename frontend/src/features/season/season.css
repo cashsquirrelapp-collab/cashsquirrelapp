@@ -93,8 +93,8 @@ html:not([data-season="christmas"]) :is(.xm-shell, .xm-sidebar, .xm-banner, .xm-
   html[data-season="christmas"] .ksm-home .ksm-hero::before { content: ''; position: absolute; z-index: 2; left: 6px; right: 6px; top: -10px; height: 19px; background: url(/season/snowcap.svg) center / 100% 100% no-repeat; pointer-events: none; }
   .xm-phone-top { display: block; position: absolute !important; inset: 0; pointer-events: none; overflow: hidden; }
   .xm-phone-top .xm-flake { opacity: 0.5; }
-  .xm-phone-top .xm-p-santa { position: absolute; right: 98px; top: calc(max(10px, env(safe-area-inset-top, 0px)) - 2px); width: 58px; }
-  .xm-phone-top .xm-p-tree { position: absolute; right: 148px; top: calc(max(10px, env(safe-area-inset-top, 0px)) + 10px); width: 36px; }
+  .xm-phone-top .xm-p-santa { position: absolute; right: 142px; top: calc(max(10px, env(safe-area-inset-top, 0px)) - 2px); width: 58px; }
+  .xm-phone-top .xm-p-tree { position: absolute; right: 192px; top: calc(max(10px, env(safe-area-inset-top, 0px)) + 10px); width: 36px; }
   html[data-season="christmas"] .ksm-home .ksm-quick { position: relative; }
   html[data-season="christmas"] .ksm-home .ksm-quick-icon { position: relative; background: #FFE3DA; color: #C9281B; }
   html[data-season="christmas"].dark .ksm-home .ksm-quick-icon { background: rgba(217, 41, 31, 0.22); color: #FF9D8C; }
@@ -121,7 +121,7 @@ html:not([data-season="christmas"]) :is(.xm-shell, .xm-sidebar, .xm-banner, .xm-
   .xm-phone .xm-p-left { left: -22px; width: 54px; } .xm-phone .xm-p-left2 { left: 16px; width: 36px; } .xm-phone .xm-p-gift { display: none; } .xm-phone .xm-p-right { right: -24px; width: 54px; }
   .dark .xm-phone::after { opacity: 0.14; } .dark .xm-phone img { opacity: 0.75; }
   body:has(.fbc.is-mobile, .asx.is-mobile) .xm-phone { display: none; }
-  @media (max-width: 374px) { .xm-phone-top .xm-p-tree { display: none; } .xm-phone-top .xm-p-santa { right: 92px; width: 50px; } }
+  @media (max-width: 374px) { .xm-phone-top .xm-p-tree { display: none; } .xm-phone-top .xm-p-santa { right: 136px; width: 50px; } }
   /* 320px phones: the first flake sat 3px over the end of the wordmark (2026-12-07); it moves into the gap before Santa. */
   @media (max-width: 374px) { .xm-phone-top > .xm-flake:first-child { left: 52% !important; } }
 }
