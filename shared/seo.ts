@@ -35,20 +35,29 @@ const BRAND_PROFILES = ['https://www.instagram.com/kraroktunngern/', 'https://ww
 
 const HOME_DESCRIPTION = 'จัดการงานและการเงินอย่างชาญฉลาด พร้อมเลขากระรอก ผู้ช่วยส่วนตัวที่ช่วยทำงานแทนคุณ ติดตามเงินค้างรับ แจ้งเตือนเครดิตเทอมอัตโนมัติ และออกเอกสารได้ง่ายในที่เดียว';
 
-export type SeoPage = { title: string; description: string; image?: ShareImage; type?: 'website' | 'profile' };
+export type SeoPage = {
+  title: string; description: string; image?: ShareImage; type?: 'website' | 'profile';
+  /** YYYY-MM-DD the page's own words or pictures last changed: change it when they do. Only pages with this day are in the
+   *  sitemap (shared/sitemap.ts); a day that does not match the page makes search engines ignore all of them. */
+  updated?: string;
+  /** The page's own pictures, named in the sitemap. */
+  pictures?: string[];
+};
 export const SEO_PAGES: Record<string, SeoPage> = {
   // Krarok alone since the rename (owner, 2026-12-11); the old Thai name stays findable only through
   // SITE_ALTERNATE_NAMES (search data; the page itself says Krarok).
-  '/': { title: 'Krarok | ให้ทุกเรื่องงานและเงิน ง่ายขึ้นในที่เดียว', description: HOME_DESCRIPTION },
+  '/': { title: 'Krarok | ให้ทุกเรื่องงานและเงิน ง่ายขึ้นในที่เดียว', description: HOME_DESCRIPTION, updated: '2026-12-23' },
   // The founder's name leads, so a search for it finds this page (owner, 2026-11-01).
   '/founder': {
     title: 'นพรัตน์ นาวะบุตร (ปาร์ค) ผู้ก่อตั้ง Krarok | เรื่องราวจากผู้ก่อตั้ง',
     description: 'เรื่องราวของนพรัตน์ นาวะบุตร (ปาร์ค) ผู้ก่อตั้ง Krarok จากฟรีแลนซ์ตัดต่อวิดีโอที่ต้องทำบัญชีและเอกสารเองจนล้นมือ สู่แอปที่อยากช่วยให้เรื่องงานและเงินง่ายขึ้นสำหรับทุกคน',
-    image: FOUNDER_SHARE_IMAGE, type: 'profile',
+    image: FOUNDER_SHARE_IMAGE, type: 'profile', updated: '2026-12-11',
+    pictures: [...['portrait', 'grandma', 'desk', 'night', 'sign'].map(name => `${SITE_URL}/landing-v5/founder/${name}.webp`), FOUNDER_SHARE_IMAGE.url],
   },
   '/login': { title: 'เข้าสู่ระบบ | Krarok', description: HOME_DESCRIPTION },
-  [GUIDES_PATH]: { title: GUIDES_INDEX.seoTitle, description: GUIDES_INDEX.description },
-  ...Object.fromEntries(GUIDES.map(guide => [guide.path, { title: guide.seoTitle, description: guide.description }])),
+  // The list changes when a guide does.
+  [GUIDES_PATH]: { title: GUIDES_INDEX.seoTitle, description: GUIDES_INDEX.description, updated: GUIDES.map(guide => guide.updated).sort().at(-1) },
+  ...Object.fromEntries(GUIDES.map(guide => [guide.path, { title: guide.seoTitle, description: guide.description, updated: guide.updated }])),
 };
 
 export const seoPage = (path: string): SeoPage | undefined => Object.prototype.hasOwnProperty.call(SEO_PAGES, path) ? SEO_PAGES[path] : undefined;
@@ -82,7 +91,7 @@ export function seoHead(path: string): string {
   if (path === '/founder') {
     // A profile page about the founder: who they are, what they founded, their photo and the Krarok profiles.
     tags.push(`<meta property="profile:first_name" content="${FOUNDER.givenName}" />`, `<meta property="profile:last_name" content="${FOUNDER.familyName}" />`);
-    tags.push(json({ '@context': 'https://schema.org', '@type': 'ProfilePage', url, name: page.title, inLanguage: 'th', dateModified: '2026-11-01',
+    tags.push(json({ '@context': 'https://schema.org', '@type': 'ProfilePage', url, name: page.title, inLanguage: 'th', dateModified: page.updated,
       mainEntity: { '@type': 'Person', name: FOUNDER.name, givenName: FOUNDER.givenName, familyName: FOUNDER.familyName,
         alternateName: FOUNDER.alternateNames, jobTitle: FOUNDER.jobTitle, url: FOUNDER.url, image: FOUNDER.image, description: HERO.hello.th,
         worksFor: { '@type': 'Organization', name: SITE_NAME, alternateName: SITE_ALTERNATE_NAMES[0], url: `${SITE_URL}/`, sameAs: BRAND_PROFILES } } }));
@@ -91,7 +100,7 @@ export function seoHead(path: string): string {
   if (guide) {
     // A guide is an article from the site, dated, for search engines that show articles.
     const data = { '@context': 'https://schema.org', '@type': 'Article', headline: guide.title, description: guide.description, inLanguage: 'th',
-      datePublished: '2026-10-31', dateModified: '2026-10-31', image: SHARE_IMAGE.url, mainEntityOfPage: url,
+      datePublished: guide.published, dateModified: guide.updated, image: SHARE_IMAGE.url, mainEntityOfPage: url,
       author: { '@type': 'Organization', name: SITE_NAME, url: `${SITE_URL}/` }, publisher: { '@type': 'Organization', name: SITE_NAME, logo: { '@type': 'ImageObject', url: LOGO } } };
     tags.push(`<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`);
   }

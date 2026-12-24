@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { FOUNDER, SEO_PAGES, seoHead, withSeoHead } from '../shared/seo.js';
+import { sitemapXml } from '../shared/sitemap.js';
 
 // Search results (owner, 2026-10-31: "ทำเลย"): the home page's title and description are the owner's words, each public
 // page has its own title, a canonical address on krarok.com and a link preview, and the home page names the site.
@@ -105,9 +106,24 @@ test('search engines learn who the founder is, from the founder page and from th
 });
 
 test('the sitemap lists the founder page with its pictures, and every picture exists', () => {
-  const sitemap = fs.readFileSync('frontend/public/sitemap.xml', 'utf8');
+  const sitemap = sitemapXml();
   const block = sitemap.match(/<url>\s*<loc>https:\/\/krarok\.com\/founder<\/loc>[\s\S]*?<\/url>/)?.[0] || '';
   const pictures = [...block.matchAll(/<image:loc>https:\/\/krarok\.com\/([^<]+)<\/image:loc>/g)].map(match => match[1]);
   assert.ok(pictures.length >= 5);
   for (const file of pictures) assert.ok(fs.existsSync(`frontend/public/${file}`), file);
+});
+
+test('the sitemap is the public pages themselves, each with the day it last changed', () => {
+  const sitemap = sitemapXml();
+  const listed = [...sitemap.matchAll(/<url>\n    <loc>https:\/\/krarok\.com([^<]*)<\/loc>\n    <lastmod>(\d{4}-\d\d-\d\d)<\/lastmod>/g)].map(match => [match[1], match[2]]);
+  // Signing in is a door, not a page to find; every other page with words of its own is there.
+  assert.deepEqual(listed.map(([path]) => path), Object.keys(SEO_PAGES).filter(path => path !== '/login'));
+  assert.equal(listed.length, (sitemap.match(/<url>/g) || []).length);
+  const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+  for (const [path, day] of listed) assert.ok(day >= '2026-10-31' && day <= today, `${path} ${day}`);
+  assert.ok(!/changefreq|priority/.test(sitemap));
+  // One answer only: the file it replaced would win over the Worker's.
+  assert.ok(!fs.existsSync('frontend/public/sitemap.xml'));
+  assert.match(fs.readFileSync('frontend/public/robots.txt', 'utf8'), /^Sitemap: https:\/\/krarok\.com\/sitemap\.xml$/m);
+  assert.ok(seoHead('/founder').includes(`"dateModified":"${SEO_PAGES['/founder'].updated}"`));
 });

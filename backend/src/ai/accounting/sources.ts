@@ -22,6 +22,8 @@ export const SOURCES: Readonly<Record<string, Source>> = {
     url: 'https://www.rd.go.th/59670.html', checked: '2026-10-26' },
   wht_order: { id: 'wht_order', title: 'คำสั่งกรมสรรพากร ท.ป.4/2528 (การหักภาษี ณ ที่จ่าย)', publisher: 'กรมสรรพากร',
     url: 'https://www.rd.go.th/3479.html', checked: '2026-10-26' },
+  ewht_rate: { id: 'ewht_rate', title: 'กฎกระทรวง ฉบับที่ 402 (พ.ศ. 2569) อัตรา 1% เมื่อนำส่งผ่าน e-Withholding Tax', publisher: 'กรมสรรพากร',
+    url: 'https://www.rd.go.th/fileadmin/user_upload/kormor/newlaw/mr402.pdf', checked: '2026-12-24' },
   vat_register: { id: 'vat_register', title: 'ผู้มีหน้าที่จดทะเบียนภาษีมูลค่าเพิ่ม และกำหนดเวลาการจดทะเบียน', publisher: 'กรมสรรพากร',
     url: 'https://www.rd.go.th/7061.html', checked: '2026-10-26' },
   tax_invoice: { id: 'tax_invoice', title: 'คู่มือใบกำกับภาษี', publisher: 'กรมสรรพากร',

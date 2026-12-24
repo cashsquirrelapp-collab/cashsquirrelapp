@@ -7,6 +7,8 @@ import { answerWithin } from './deferred.js';
 import { LINE_PART_HEADER, splitLineWebhook } from './lineSplit.js';
 import { runScheduledJobs } from '../migration/scheduled-runner.js';
 import { enforceHttps, toMainHost } from './transport.js';
+import { askInFull, fileAnswer, isFileAddress, isHiddenPage, isPublicPage, isSpareHost, ownershipFileRequest, toOneAddress } from './publicPages.js';
+import { sitemapXml } from '../shared/sitemap.js';
 import { seoPage, withQuoteShareHead, withSeoPage, type QuoteShareInfo } from '../shared/seo.js';
 
 // Production on Cloudflare Workers: the same Express backend Vercel runs (backend/src/http/app.ts),
@@ -52,7 +54,9 @@ function finish(response: Response, path: string, staging = false): Response {
   if (NO_STORE.test(path) && !immutablePublic) headers.set('Cache-Control', 'no-store');
   // A quotation's confirmation page (/q/<link>) is private to whoever holds the link.
   if (path.startsWith('/q/')) { headers.set('X-Robots-Tag', 'noindex, nofollow'); headers.set('Cache-Control', 'no-store'); }
-  // The test site is never shown in search results.
+  // The app's own pages are not search results (publicPages.ts).
+  else if (isHiddenPage(path)) headers.set('X-Robots-Tag', 'noindex');
+  // The test site, and the real site's spare address at Cloudflare, are never shown in search results.
   if (staging) headers.set('X-Robots-Tag', 'noindex, nofollow');
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
@@ -64,7 +68,18 @@ async function pageAsset(request: Request, env: Env, path: string, ctx: Executio
   // The LINE form is answered at its registered address, not redirected (liffPage.ts).
   const liffPage = liffPageRequest(request, path);
   if (liffPage) return env.ASSETS.fetch(liffPage);
+  const ownershipFile = ownershipFileRequest(request, path);
+  if (ownershipFile) return env.ASSETS.fetch(ownershipFile);
+  if (path === '/sitemap.xml' && (request.method === 'GET' || request.method === 'HEAD')) {
+    return new Response(request.method === 'HEAD' ? null : sitemapXml(), { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
+  }
   if (request.method === 'GET' && path.startsWith('/q/')) return quotePage(request, env, path, ctx);
+  if (isFileAddress(path) && (request.method === 'GET' || request.method === 'HEAD')) return fileAnswer(await env.ASSETS.fetch(request), path);
+  // A guide that does not exist: the list of guides opens, and search engines are told there is no such page.
+  if (path.startsWith('/guides/') && !isPublicPage(path)) {
+    const list = await env.ASSETS.fetch(askInFull(request));
+    return new Response(list.body, { status: list.status === 200 ? 404 : list.status, headers: list.headers });
+  }
   if (request.method !== 'GET' || !seoPage(path)) return env.ASSETS.fetch(request);
   const headers = new Headers(request.headers);
   headers.delete('If-None-Match');
@@ -110,12 +125,14 @@ export default {
     if (httpsResponse) return httpsResponse;
     const wwwResponse = toMainHost(request);
     if (wwwResponse) return wwwResponse;
+    const oneAddress = toOneAddress(request);
+    if (oneAddress) return oneAddress;
     // The LINE menu job reads its pictures from the asset store (services/lineRichMenus.ts).
     (globalThis as { __krarokAssets?: Fetcher }).__krarokAssets = env.ASSETS;
     (globalThis as { __krarokBrowser?: unknown }).__krarokBrowser = env.BROWSER;
     // The sheet write after a save runs as a run of its own (backend/src/services/sheetWrite.ts, sheetWriteElsewhere).
     (globalThis as { __krarokSelf?: Fetcher }).__krarokSelf = env.SELF;
-    const path = new URL(request.url).pathname;
+    const { pathname: path, hostname } = new URL(request.url);
     if (request.method === 'POST' && path === '/api/line-webhook') {
       // Answer LINE within its time limit; the handler keeps running and sends the reply (see deferred.ts). The body is
       // read in full first: once LINE has its answer, the request body can no longer be read (TypeError, every LINE
@@ -148,7 +165,7 @@ export default {
     const response = path === '/api' || path.startsWith('/api/')
       ? await withCloudflareClientIp(request as Request & { cf?: unknown }, () => nodeFetch(request as never, env, ctx))
       : await pageAsset(request, env, path, ctx);
-    return finish(response, path, Boolean(env.STAGING_MODE));
+    return finish(response, path, Boolean(env.STAGING_MODE) || isSpareHost(hostname));
   },
 
   // Off until cutover (CRON_ENABLED=true): while Vercel still runs the same jobs, two schedulers

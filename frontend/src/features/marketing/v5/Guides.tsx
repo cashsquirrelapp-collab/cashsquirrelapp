@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, BookOpen, CalendarClock, Check, FileText, Messag
 import { BrandLockup, BrandLogo } from '../../../components/brand/BrandLogo';
 import { useLanguage } from '../../../i18n/LanguageContext';
 import { tr } from '../../../i18n/tr';
-import { GUIDES, GUIDES_INDEX, GUIDES_PATH, guideByPath, type Guide, type GuideBlock } from '../../../../../shared/guides';
+import { GUIDES, GUIDES_INDEX, GUIDES_PATH, guideByPath, guideDate, type Guide, type GuideBlock } from '../../../../../shared/guides';
 import { SEO_PAGES } from '../../../../../shared/seo';
 import { useLightOnly } from './lightOnly';
 import './founder.css';
@@ -127,7 +127,7 @@ function GuidePage({ guide }: { guide: Guide }) {
         </nav>
         <h1><Phrases text={guide.title} /></h1>
         <p className="gd-lead"><Words text={guide.lead} /></p>
-        <p className="gd-updated">{tr('อัปเดตล่าสุด {0}', guide.updated)}</p>
+        <p className="gd-updated">{tr('อัปเดตล่าสุด {0}', guideDate(guide.updated))}</p>
       </header>
       <article className="fs-article">
         {guide.sections.map((section, at) => (

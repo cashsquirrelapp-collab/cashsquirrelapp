@@ -1,14 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { GUIDES, GUIDES_PATH } from '../shared/guides.js';
+import { GUIDES, GUIDES_PATH, guideDate } from '../shared/guides.js';
+import { PLAN_LIMITS, spaceLabel } from '../shared/plans.js';
 import { SEO_PAGES, SHARE_IMAGE, seoHead } from '../shared/seo.js';
+import { sitemapXml } from '../shared/sitemap.js';
 import { FREE_DOCUMENT_LIMIT } from '../backend/src/services/documentQuota.js';
-import { VAULT_FREE_FILES } from '../shared/vault.js';
 
 // The guides on the website (owner, 2026-10-31): every figure matches the verified accounting knowledge and the app's own
-// limits, features open only to Pro say so, no vendor names or free trial, and every guide is in the search data and the
-// sitemap with its own title.
+// limits, what each plan gives is what shared/plans.ts says today, no vendor names or free trial, and every guide is in the
+// search data and the sitemap with its own title and its true dates.
 
 const words = (guide: (typeof GUIDES)[number]) => [guide.title, guide.lead, guide.description, guide.summary,
   ...guide.sections.flatMap(section => [section.title, ...section.blocks.flatMap(block => {
@@ -23,17 +24,19 @@ const all = GUIDES.flatMap(words);
 const knowledge = fs.readFileSync('backend/src/ai/accounting/knowledge.ts', 'utf8');
 
 test('every guide has its own path, title and description, in the search data and the sitemap', () => {
-  const sitemap = fs.readFileSync('frontend/public/sitemap.xml', 'utf8');
+  const sitemap = sitemapXml();
   assert.ok(sitemap.includes(`<loc>https://krarok.com${GUIDES_PATH}</loc>`));
   assert.equal(new Set(GUIDES.map(guide => guide.path)).size, GUIDES.length);
   assert.equal(new Set(GUIDES.map(guide => guide.seoTitle)).size, GUIDES.length);
   for (const guide of GUIDES) {
     assert.equal(guide.path, `${GUIDES_PATH}/${guide.slug}`);
-    assert.deepEqual(SEO_PAGES[guide.path], { title: guide.seoTitle, description: guide.description });
-    assert.ok(sitemap.includes(`<loc>https://krarok.com${guide.path}</loc>`), guide.path);
+    assert.deepEqual(SEO_PAGES[guide.path], { title: guide.seoTitle, description: guide.description, updated: guide.updated });
+    assert.ok(sitemap.includes(`<loc>https://krarok.com${guide.path}</loc>\n    <lastmod>${guide.updated}</lastmod>`), guide.path);
+    assert.ok(guide.published <= guide.updated, guide.slug);
     assert.ok(guide.description.length <= 170, `${guide.slug}: description fits a search result`);
     const head = seoHead(guide.path);
     assert.match(head, /"@type":"Article"/);
+    assert.ok(head.includes(`"datePublished":"${guide.published}","dateModified":"${guide.updated}"`), guide.slug);
     assert.ok(head.includes(`<link rel="canonical" href="https://krarok.com${guide.path}" />`));
   }
 });
@@ -48,23 +51,35 @@ test('the withholding rates in the 50 ทวิ guide are the verified ones', ()
   }
   assert.ok(knowledge.includes('ท.ป.4/2528') && all.some(text => text.includes('ท.ป.4/2528')));
   assert.ok(knowledge.includes('ใช้อัตราลด 1%') && all.some(text => text.includes('อัตราลดเหลือ 1%')));
+  // The 1% rule's dates are the regulation's, in the guide and in what เลขา knows (กฎกระทรวง ฉบับที่ 402, read 2026-12-24).
+  assert.ok(knowledge.includes('ตั้งแต่ 1 ม.ค. 2569 ถึง 31 ธ.ค. 2570 (กฎกระทรวง ฉบับที่ 402'));
+  assert.ok(all.some(text => text.includes('ตั้งแต่ 1 มกราคม 2569 ถึง 31 ธันวาคม 2570 ตามกฎกระทรวง ฉบับที่ 402')));
   // The example: 3% of 10,000 is 300, leaving 9,700.
   assert.ok(all.some(text => text.includes('3% = 300 บาท')) && all.some(text => text.includes('9,700 บาท')));
 });
 
 test('the app\'s own limits and the pricing example are right', () => {
   assert.ok(all.some(text => text.includes(`${FREE_DOCUMENT_LIMIT} ฉบับต่อเดือน`)), 'the free document limit');
-  assert.ok(all.some(text => text.includes(`แพ็กเกจฟรี ${VAULT_FREE_FILES} ไฟล์ Pro ไม่จำกัด`)), 'the free vault limit');
+  assert.equal(PLAN_LIMITS.free.documentsPerMonth, FREE_DOCUMENT_LIMIT);
+  assert.deepEqual([PLAN_LIMITS.plus.documentsPerMonth, PLAN_LIMITS.pro.documentsPerMonth], [null, null]);
+  assert.ok(all.some(text => text.includes('แพ็กเกจ Plus และ Pro ไม่จำกัด')), 'documents without a limit');
+  const space = { free: spaceLabel(PLAN_LIMITS.free.vaultBytes), plus: spaceLabel(PLAN_LIMITS.plus.vaultBytes), pro: spaceLabel(PLAN_LIMITS.pro.vaultBytes) };
+  assert.ok(all.some(text => text.includes(`แพ็กเกจฟรี ${space.free} Plus ${space.plus} Pro ${space.pro}`)), 'the room in the vault');
+  assert.ok(all.some(text => text.includes(`แพ็กเกจฟรีเก็บได้ ${space.free}`)), 'the free room in the vault');
+  assert.ok(!all.some(text => /\d+ ไฟล์/.test(text)), 'the vault is counted by its size, not by files');
   assert.ok(all.some(text => text.includes('7,000 ÷ (1 − 0.30) = 10,000')));
   assert.equal(Math.round(7000 / (1 - 0.3)), 10000);
   assert.equal(7000 * 1.3, 9100);
 });
 
-test('features only Pro has are named as Pro; no vendor names, no free trial', () => {
+test('what each plan gives is what the plans say today; no vendor names, no free trial', () => {
+  // เลขา works on every plan, in the app and in LINE; the morning reminders and the 50 ทวิ follow-up are Plus's and Pro's.
+  assert.deepEqual([PLAN_LIMITS.free.dailyReminders, PLAN_LIMITS.plus.dailyReminders, PLAN_LIMITS.pro.dailyReminders], [false, true, true]);
+  assert.deepEqual([PLAN_LIMITS.free.proReminders, PLAN_LIMITS.plus.proReminders, PLAN_LIMITS.pro.proReminders], [false, true, true]);
   for (const text of all) {
-    if (/เลขากระรอก/.test(text)) assert.match(text, /Pro/, text);
-    // Chatting, documents and reminders through LINE are Pro (backend/src/services/lineAssistant.ts, notify.ts).
-    if (/LINE/.test(text)) assert.match(text, /Pro/, text);
+    if (/ทุกเช้า|ทุกต้นเดือน/.test(text)) assert.match(text, /สมาชิก Plus และ Pro/, text);
+    // Nothing in the guides is Pro's alone: a sentence naming Pro names Plus beside it.
+    if (/Pro/.test(text)) assert.match(text, /Plus/, text);
     assert.doesNotMatch(text, /Gemini|Claude|Anthropic|OpenAI|Supabase|Cloudflare|Stripe|Vercel|ทดลองฟรี|ทดลองใช้ฟรี|\bAI\b/i, text);
   }
 });
@@ -91,4 +106,10 @@ test('the share picture is a 1200×630 PNG and every public page names it', () =
 test('the landing footer links to the guides, and the app opens them', () => {
   assert.match(fs.readFileSync('frontend/src/features/marketing/v5/CleanLanding.tsx', 'utf8'), /<a href="\/guides">/);
   assert.match(fs.readFileSync('frontend/src/app/App.tsx', 'utf8'), /pathname === '\/guides' \|\| pathname\.startsWith\('\/guides\/'\)/);
+});
+
+test('the page shows the day a guide last changed, in words', () => {
+  assert.equal(guideDate('2026-12-24'), '24 ธันวาคม 2569');
+  assert.equal(guideDate('2027-01-05'), '5 มกราคม 2570');
+  for (const guide of GUIDES) assert.match(guideDate(guide.updated), /^\d{1,2} \S+ 25\d\d$/);
 });

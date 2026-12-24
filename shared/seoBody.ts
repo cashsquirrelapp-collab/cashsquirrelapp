@@ -1,5 +1,5 @@
 import { HERO, SECTIONS, SIGN } from './founderStory.js';
-import { GUIDES, GUIDES_INDEX, GUIDES_PATH, guideByPath, type Guide, type GuideBlock } from './guides.js';
+import { GUIDES, GUIDES_INDEX, GUIDES_PATH, guideByPath, guideDate, type Guide, type GuideBlock } from './guides.js';
 
 // The page's words as plain HTML, sent inside the page (owner, 2026-10-31: "ทำให้เสร็จ"). The site was not found on
 // Google because every page arrived empty until its scripts ran; now a search engine reads the words on its first
@@ -35,7 +35,7 @@ function block(item: GuideBlock): string {
 
 function guidePage(guide: Guide): string {
   return `<article><p><a href="${GUIDES_PATH}">ความรู้เรื่องงานและเงิน</a> › ${esc(guide.title)}</p><h1>${esc(guide.title)}</h1><p>${esc(guide.lead)}</p>`
-    + `<p>อัปเดตล่าสุด ${esc(guide.updated)}</p>`
+    + `<p>อัปเดตล่าสุด ${esc(guideDate(guide.updated))}</p>`
     + guide.sections.map(section => `<section><h2>${esc(section.title)}</h2>${section.blocks.map(block).join('')}</section>`).join('')
     + `</article><section><h2>อ่านต่อ</h2>${guideLinks(GUIDES.filter(other => other.slug !== guide.slug))}</section>`;
 }
