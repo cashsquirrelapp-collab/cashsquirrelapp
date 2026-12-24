@@ -433,6 +433,8 @@ export interface ClassifyResult {
   jobPaidDate?: string;
   /** The day the work is to be sent ("ส่ง 8 ม.ค."): saved with เลขา's own tool, so its reminder is set too (presetRecord.ts). */
   jobDeliveryDate?: string;
+  /** "ยังไม่ส่ง", "กำลังทำ" or "ส่งแล้ว", when the message says it. */
+  jobWorkStatus?: 'delivered' | 'wip';
   expenseName?: string;
   expenseCategory?: string;
   expenseAmount?: number;
@@ -1048,10 +1050,18 @@ export interface JobCardData {
   whtAmount?: number;
   isPosted?: boolean; // false = "สต็อกเตรียมผลิต" (WIP), same flag as JobsTab.tsx's formIsPosted
   payDate?: string | null;
+  creditTerm?: number;
   postDate?: string | null; // delivered on, or to be
   workStage?: string | null;
   type?: string;
   installments?: Array<{ amount: number; status: string; dueDate: string | null }>;
+}
+
+/** "23 ม.ค. 2570 (เครดิต 30 วัน)", the days after delivery while it is still being worked on, or that nobody has said a day. */
+function payDayWords(job: Pick<JobCardData, 'payDate' | 'creditTerm' | 'isPosted'>, today: string): string {
+  const term = job.creditTerm || 0;
+  if (job.payDate) return `${thaiDayText(job.payDate, today)}${term > 0 ? ` (เครดิต ${term} วัน)` : ''}`;
+  return term > 0 && job.isPosted === false ? `${term} วันหลังส่งงาน` : 'ยังไม่กำหนด';
 }
 
 // Squirrel-branded Flex "receipt" card shown right after a job is saved -- styled like a bank
@@ -1103,10 +1113,12 @@ export function buildJobSavedMessage(job: JobCardData, monthNet?: number, cover?
       ...(rows.length ? [{ label: 'แบ่งงวด', value: `รับแล้ว ${paidRows} จาก ${rows.length} งวด` }] : []),
       ...(money && displayAmount !== job.value ? [{ label: 'มูลค่างาน', value: formatCurrency(job.value) }] : []),
       ...(job.whtRate ? [{ label: `หัก ณ ที่จ่าย ${job.whtRate}%`, value: `-${formatCurrency(job.whtAmount || 0)}` }] : []),
+      // When the money comes (owner, 2026-12-24: "ก็ควรที่จะแจ้งด้วยว่าเงินจะได้วันที่เท่าไร"), beside the amount on a photograph.
+      ...(!rows.length && !isDone && (job.pending || 0) > 0 ? [{ label: 'วันรับเงิน', value: payDayWords(job, today), day: !money }] : []),
       ...(rows.length && job.payDate ? [{ label: 'งวดถัดไป', value: thaiDayText(job.payDate, bangkokDay()) }] : []),
-      ...(!isWip && (job.pending || 0) > 0 ? [{ label: 'ค้างรับ', value: formatCurrency(job.pending || 0) }] : []),
+      ...(money && (job.pending || 0) > 0 ? [{ label: 'ค้างรับ', value: formatCurrency(job.pending || 0) }] : []),
     ],
-    extra: !isWip && monthNet != null ? [{ label: 'คงเหลือเดือนนี้', value: formatCurrency(Math.max(0, monthNet)), color: C.positive }] : undefined,
+    extra: money && monthNet != null ? [{ label: 'คงเหลือเดือนนี้', value: formatCurrency(Math.max(0, monthNet)), color: C.positive }] : undefined,
     buttons: open ? [{ label: open.label, action: { type: 'uri', uri: open.uri }, primary: true }] : [],
   });
 }
@@ -1377,7 +1389,7 @@ const updateLineDocument: NonNullable<LineAssistantDependencies['updateDocument'
   // The same draft (its buttons and form link keep working), with the detail filled in and its time renewed.
   let issuer = null;
   let known = draft;
-  // "ลูกค้า ปล่อยจอย" typed for a client the account already has: its saved details come with the name.
+  // "ลูกค้า ร้านกาแฟ" typed for a client the account already has: its saved details come with the name.
   try { const account = await loadDocumentAccount(user.user_id); issuer = account.issuer; known = fillKnownClient(draft, account.clients); }
   catch { console.error('line-document: issuer profile unavailable'); }
   const next: StoredDocumentDraft = { ...stored, createdAt: new Date().toISOString(), draft: known };
@@ -1499,11 +1511,13 @@ async function continueJobDraft(user: UserRow, merged: JobDraft, fresh: boolean,
   await (dependencies.saveJobDraft ?? saveJobDraft)(user, draft, fresh);
   const stored = user.notif_settings!.pendingJobDraft!;
   if (!next) {
-    // Saved as it was said: no client, no withholding and not paid yet unless the message said so; a job not paid is one
-    // still being worked on, with no dates, so nothing is called late before the person sets its days.
+    // Saved as it was said: no client, no withholding and not paid yet unless the message said so. The work is sent unless it
+    // was said not to be (owner, 2026-12-24: "กูไม่ได้บอกว่ายังไม่ส่ง"), so a credit term gives the day the money comes; with
+    // neither a term nor a day said the money has no day yet, and nothing is called late before the person sets one.
     user.operationId = lineDraftOperationId('job', stored);
     const job = buildJobFromDraft({ ...draft, paymentStatus: draft.paymentStatus || 'pending',
-      ...(draft.workStatus || (draft.paymentStatus && draft.paymentStatus !== 'pending') ? {} : { workStatus: 'wip' as const }) });
+      ...(!draft.workStatus && draft.deliveryDate && draft.deliveryDate > bangkokDay() ? { workStatus: 'wip' as const } : {}) });
+    if (job.paymentStatus !== 'paid' && job.isPosted && !job.installments && draft.creditTerm === undefined && !draft.dueDate) job.payDate = null;
     if (!(await (dependencies.persistJob ?? persistJob)(user, job))) return [{ type: 'text', text: 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้งนะครับ' }, buildLineDraftReview('job', stored)];
     try { await (dependencies.clearJobDraft ?? clearJobDraft)(user); } catch { console.error('line-assistant: saved job draft resolution failed'); }
     // เลขา's short history learns the job just saved, by its id (owner, 2026-12-11, a screenshot: "บันทึกงานอิเวนต์" saved
@@ -2175,6 +2189,7 @@ async function handleAssistantMessageInner(
       ...(result.jobWhtRate !== undefined && { whtRate: result.jobWhtRate }),
       ...(result.jobPaidDate !== undefined && { paidDate: result.jobPaidDate }),
       ...(result.jobDeliveryDate !== undefined && { deliveryDate: result.jobDeliveryDate }),
+      ...(result.jobWorkStatus !== undefined && { workStatus: result.jobWorkStatus }),
     };
     // An explicit status change supersedes an earlier deposit amount.
     if (result.jobPaymentStatus === 'pending' || result.jobPaymentStatus === 'paid') delete merged.receivedAmount;

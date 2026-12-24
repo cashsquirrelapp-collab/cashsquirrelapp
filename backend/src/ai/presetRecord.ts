@@ -3,11 +3,12 @@ import { OTHER_INCOME_TYPE } from '../../../shared/jobTypes.js';
 import { parseLineJobRequest, parseLineQuickDraft, parseOtherIncome } from '../services/lineQuickDraft.js';
 import type { AssistantCard, ToolCall, ToolOutcome } from './types.js';
 import { looselyIncludes } from '../../../shared/looseName.js';
+import { notReceivedNow, PAY_DAY_UNSAID } from './moneyAhead.js';
 
 // One clear record typed in the app's chat ("บันทึกงานตัดต่อ 3000", "ค่ากาแฟ 60", "รายรับ สอนพิเศษ 1500 รับแล้ว"): the
 // same rule reader LINE uses and เลขา's own tool, so the card is the one เลขา would make, with no model and no tokens
 // (owner, 2026-12-03: "เวลาพิมพ์ขอบันทึกงาน ... รายรับรายจ่าย ... ให้มันเป็น preset ... เปลืองโทเค็นน้อยที่สุด"). What the
-// message did not say is filled the LINE way (no client, no withholding, not paid yet, still being worked on); the card
+// message did not say is filled the LINE way (no client, no withholding, not paid yet, sent: owner, 2026-12-24); the card
 // can be edited before it is confirmed. Anything the rules are unsure of goes to เลขา as before.
 
 const todayBangkok = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
@@ -32,13 +33,15 @@ export function presetRecordCall(text: string, today = todayBangkok()): ToolCall
   const paidOn = read.jobPaidDate || today;
   // "ส่ง 8 ม.ค.": still to be sent, even with the money in; the tool sets its reminder for that morning.
   const sendOn = read.jobDeliveryDate;
+  // A deposit is work still to do; anything else is sent unless the message says it is not.
+  const sent = !sendOn && (read.jobWorkStatus ? read.jobWorkStatus === 'delivered' : !partial);
   return { id: 'preset-record', name: 'propose_add_job', args: {
     name: read.jobName, value: Number(read.jobValue), client: read.jobClient || 'ไม่ระบุ', wht_rate: read.jobWhtRate ?? 0,
     ...(read.jobType ? { type: read.jobType } : {}),
-    delivered: paid && !sendOn, ...(sendOn ? { delivery_date: sendOn } : paid ? { delivery_date: paidOn } : {}), ...(paid ? { paid_date: paidOn } : {}),
+    delivered: sent, ...(sendOn ? { delivery_date: sendOn } : sent ? { delivery_date: paid ? paidOn : today } : {}), ...(paid ? { paid_date: paidOn } : {}),
     payment_status: paid ? 'paid' : partial ? 'partial' : 'unpaid',
     ...(partial ? { received_amount: Number(read.jobReceivedAmount), paid_date: today } : {}),
-    ...(!paid ? { credit_term_days: read.jobCreditTerm ?? 0 } : {}),
+    ...(!paid ? { credit_term_days: read.jobCreditTerm ?? 0, ...(read.jobCreditTerm === undefined ? { [PAY_DAY_UNSAID]: true } : {}) } : {}),
     start_date: paid ? paidOn : today,
   } };
 }
@@ -88,6 +91,8 @@ export type PaymentMatch = { call: ToolCall; job: OpenJobLike; mode: 'full' | 'p
 export function matchPayment(text: string, jobs: OpenJobLike[], today = todayBangkok()): PaymentMatch {
   const said = text.normalize('NFC').replace(/\s+/g, ' ').trim();
   if (!said || said.includes('\n') || [...said].length > 120 || !PAID_WORDS.test(said) || NOT_PAYMENT.test(said) || NEW_RECORD.test(said)) return null;
+  // "ตัดต่อ 3000 รับเงินวันที่ 27", "ลูกค้าจะโอน 3000": not received today (owner, 2026-12-24); เลขา reads the day.
+  if (notReceivedNow(said)) return null;
   // "แม่โอนมา 3000" is money from family, not a client paying a job that happens to owe 3,000.
   if (parseOtherIncome(said, today)) return null;
   const found = AMOUNT.exec(said);

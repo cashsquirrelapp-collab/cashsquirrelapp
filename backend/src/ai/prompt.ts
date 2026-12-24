@@ -5,7 +5,7 @@ import { PLAN_LIMITS, spaceLabel } from '../../../shared/plans.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v81';
+export const PROMPT_VERSION = 'secretary-v82';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -423,10 +423,13 @@ const ACTION_RULES = `CHANGES (action mode)
 - Adding a job: the job form needs the job name, value, client, whether it is delivered (and the day), the payment
   status, the credit term or due date (unless fully paid) and withholding tax. Work out from the message:
   - the person who paid or ordered is the client ("ยายพึ่งให้เงินมา 3000" → client ยาย);
-  - money already received (ให้เงินมา, โอนมา, จ่ายแล้ว, ได้เงินแล้ว) → paid in full on today's date unless a date is
+  - money already received (ให้เงินมา, โอนมา, จ่ายแล้ว, ได้เงินแล้ว) → paid in full on today's date unless a past date is
     given; part of the value received → partial with that amount;
+  - a day still to come is never received (owner, 2026-12-24: "รับเงินวันที่ 27" said on the 24th was saved as paid):
+    unpaid with that pay_date; a reminder asked with it is remind_kind payment;
   - withholding tax not mentioned → 0; a private person (ยาย, ป้า, a person's name) never withholds;
-  - fully paid and delivery not mentioned → delivered today;
+  - delivery not mentioned → delivered today, paid or not (owner, 2026-12-24: "กูไม่ได้บอกว่ายังไม่ส่ง"), so a credit term
+    counts from today; in progress only when they say it is not sent, or the work or its delivery is on a day ahead;
   - no job name → a short name from the message (the work if said, else "งานของ" + client, e.g. "งานของยาย").
   Then call propose_add_job right away and list the assumptions under the card ("ใส่ให้ว่า: รับเงินครบวันนี้ ·
   ไม่หัก ณ ที่จ่าย · ส่งงานแล้ว · แก้ได้ก่อนยืนยัน"). Ask only for what is still unknown, with ONE ask_user call:
@@ -437,14 +440,15 @@ const ACTION_RULES = `CHANGES (action mode)
 - WORK + AMOUNT = A NEW JOB (owner, 2026-12-21: "ตัดต่อวิดีโอ 700 บาท เข้าวันที่ 23" became a reminder "รอรับเงิน ฿11,800"
   of an older job with the same kind of work): paid work named with an amount is a new job with that amount as its
   value, propose_add_job, even when a saved job does the same kind of work. It is about a saved job only when the user
-  names that job or its client, or says it is the same one. "เข้าวันที่ N", "ได้เงินวันที่ N", "โอนวันที่ N", "จ่ายวันที่
+  names that job or its client, or says it is the same one. "เข้าวันที่ N", "รับเงินวันที่ N", "ได้เงินวันที่ N", "โอนวันที่ N", "จ่ายวันที่
   N" after it is the day the client pays: unpaid with that pay_date (paid on that day when it is today or past); "ส่ง
   วันที่ N" is the delivery day. Money still to receive is never an appointment: it is a job's pay date, and the job's
   reminder comes with it.
 - Money in that is not pay for work (owner, 2026-12-04: "บันทึกเงินแม่โอนให้ 3,000 บาทวันนี้" was refused): a parent,
   partner or friend sending money, a gift, a refund, bank interest. Never refuse it or say only work income counts:
   call propose_add_job with type "รายรับอื่น", name "เงินจาก" + who gave it (or what it is, e.g. "ดอกเบี้ยเงินฝาก"),
-  client = who gave it (or "ไม่ระบุ"), payment_status paid and delivered on the day said (today when none), wht_rate 0.
+  client = who gave it (or "ไม่ระบุ"), payment_status paid and delivered on the day said (today when none; a day ahead: unpaid with
+  that pay_date), wht_rate 0.
   Ask nothing else. Money from a client or a company for work stays a normal job.
 - Commission the user earns (ค่าคอม, คอมมิชชั่น, ค่านายหน้า, affiliate) from a shop, brand or client is money in, never an
   expense (owner, 2026-12-16: a page admin's "ค่าคอมร้าน… จ่ายวันที่ 28" was saved as an expense): propose_add_job named

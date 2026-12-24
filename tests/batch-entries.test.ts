@@ -52,11 +52,11 @@ test('the owner\'s paste: every one of the ten lines is a record, "วันน�
   assert.equal(batch.entries[1].category, 'อาหาร');
   assert.equal(batch.entries[9].category, null, 'a name no rule knows is left to entryTurn (a guess, else อื่นๆ)');
   // Nothing is asked (owner, 2026-12-13: "ที่กูส่งให้แล้วแม่งมึงบันทึกเลย"): the deposit with no job value is income, the
-  // job is not delivered yet; a category is never asked ("มึงควรคิดเอง").
+  // job is sent since its line does not say otherwise (owner, 2026-12-24); a category is never asked ("มึงควรคิดเอง").
   assert.deepEqual(batch.entries.flatMap(entry => missingOf(entry)), []);
   settleEntries(batch, []);
   assert.equal(batch.entries[3].deposit, false, 'no job value: recorded as the money received');
-  assert.deepEqual([batch.entries[8].delivered, batch.entries[8].creditDays], [false, 30]);
+  assert.deepEqual([batch.entries[8].delivered, batch.entries[8].creditDays], [true, 30]);
 });
 
 test('every line gets its tool without a question: kinds, deposit, delivery and credit settled', () => {
@@ -68,7 +68,7 @@ test('every line gets its tool without a question: kinds, deposit, delivery and 
   assert.deepEqual(entryCall(done.entries[1]), { name: 'propose_add_expense', args: { name: 'ค่าอาหาร', amount: 120, category: 'อาหาร', date: '2026-11-15' } });
   assert.deepEqual(entryCall(done.entries[3])?.args, { name: 'งานตัดต่อ', value: 2000, client: 'ไม่ระบุ', delivered: true, delivery_date: '2026-11-14', payment_status: 'paid',
     paid_date: '2026-11-14', start_date: '2026-11-14', wht_rate: 0 });
-  assert.deepEqual(entryCall(done.entries[8])?.args, { name: 'ตัดต่อ 5 คลิป', value: 3500, client: 'ไม่ระบุ', delivered: false, payment_status: 'unpaid', credit_term_days: 30,
+  assert.deepEqual(entryCall(done.entries[8])?.args, { name: 'ตัดต่อ 5 คลิป', value: 3500, client: 'ไม่ระบุ', delivered: true, delivery_date: '2026-11-11', payment_status: 'unpaid', credit_term_days: 30,
     start_date: '2026-11-11', wht_rate: 0 });
   // A line that says neither in nor out is an expense ("ค่าผ้า 50"), said in its notes.
   const plain = parseEntries('ค่าผ้า 50\nเสื้อ 300', TODAY, NOW)!;
@@ -183,7 +183,7 @@ test('LINE: nothing asked; when saving fails, the summary, one card per kind wit
   assert.match(carousel, /ยืนยันรายรับ 3 รายการ/);
   assert.match(carousel, /ยืนยันรายจ่าย 6 รายการ/);
   assert.match(carousel, /"text":"1. ค่าตัดต่อคลิป"/);
-  assert.match(carousel, /ยังไม่ส่งงาน · เครดิต 30 วัน/);
+  assert.match(carousel, /ส่งแล้ว [^"]+ · รับเงิน [^"]+ \(เครดิต 30 วัน\)/, 'the day the money comes, not only its term');
   assert.match(carousel, /"text":"฿2,954"/, 'each kind\'s total');
   assert.match(JSON.stringify(last.messages[2]), new RegExp(`ai:confirmall:${groupId}`));
   assert.match(JSON.stringify(last.messages[2]), new RegExp(`ai:showall:${groupId}`), 'ดูและแก้ทีละใบ');

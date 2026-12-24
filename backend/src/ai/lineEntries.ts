@@ -1,3 +1,4 @@
+import { calculatePayDate } from '../../../shared/calendar.js';
 import type { LineMessage } from '../services/line.js';
 import { bandTag, LINE_CARD_COLORS as C, LINE_CARD_THEMES } from '../services/lineCards.js';
 import { sceneBand } from '../services/lineScenes.js';
@@ -43,13 +44,20 @@ export function entryQuestionMessages(turn: EntryTurn): LineMessage[] {
   ];
 }
 
+/** When a job's money comes: the day itself once the work is sent (owner, 2026-12-24), its term before that, or that none was said. */
+function payDayWords(entry: PreparedEntry['entry'], today: string): string {
+  if (entry.creditDays === null) return 'ยังไม่กำหนดวันรับเงิน';
+  const due = entry.delivered && entry.creditDays > 0 ? calculatePayDate(entry.deliveredOn ?? entry.date, entry.creditDays, false) : null;
+  return due ? `รับเงิน ${day(due, today)} (เครดิต ${entry.creditDays} วัน)` : `เครดิต ${entry.creditDays} วัน`;
+}
+
 /** What a row says under its name: the day, the client, and for a job what is still to come. */
 function rowDetail(item: PreparedEntry, today: string): { line: string; note: string | null } {
   const entry = item.entry;
   const parts = [day(entry.date, today)];
   if (entry.kind !== 'expense') parts.push(entry.client || 'ไม่ระบุลูกค้า');
   if (entry.kind === 'expense' && entry.category) parts.push(entry.category);
-  if (entry.kind === 'job') parts.push(entry.delivered ? `ส่งแล้ว ${day(entry.deliveredOn ?? entry.date, today)}` : entry.deliverBy ? `ส่ง ${day(entry.deliverBy, today)}` : 'ยังไม่ส่งงาน', `เครดิต ${entry.creditDays ?? 0} วัน`);
+  if (entry.kind === 'job') parts.push(entry.delivered ? `ส่งแล้ว ${day(entry.deliveredOn ?? entry.date, today)}` : entry.deliverBy ? `ส่ง ${day(entry.deliverBy, today)}` : 'ยังไม่ส่งงาน', payDayWords(entry, today));
   if (entry.kind === 'income' && entry.jobId) parts.push('เงินของงานที่รอรับอยู่');
   if (entry.kind === 'income' && entry.total) parts.push(`มัดจำของงาน ${baht(entry.total)}`);
   if (entry.whtRate) parts.push(`หัก ณ ที่จ่าย ${entry.whtRate}%`);

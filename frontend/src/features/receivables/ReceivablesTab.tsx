@@ -5,6 +5,7 @@ import PageHeader from '../../components/ui/PageHeader';
 import React, { useMemo, useState } from 'react';
 import { Job } from '../../../../shared/types';
 import { jobNetReceivable } from '../../../../shared/wht';
+import { payDayOf } from '../../../../shared/payDay';
 import { installmentLabel, formatCurrency, formatMonthKey, getRelativeDaysText, safeFormatThaiDate, toLocalDateKey, isReminderDue, currentMonthKeyNow } from '../../utils';
 import { getJobPendingEntries, type JobPendingEntry } from '../../../../shared/installmentPayments';
 import { DashboardPeriodPicker } from '../dashboard/DashboardPeriodPicker';
@@ -47,8 +48,8 @@ export default function ReceivablesTab({ jobs, onEditJob, onViewJob, triggerConf
   const groups = useMemo(() => {
     const buckets: Record<GroupKey, Job[]> = { overdue: [], dueToday: [], dueSoon: [], normal: [] };
     unpaidJobs.forEach(j => {
-      const rel = getRelativeDaysText(j.payDate || j.postDate);
-      const key: GroupKey = rel.isOverdue ? 'overdue' : rel.daysCount === 0 ? 'dueToday' : rel.daysCount <= 7 ? 'dueSoon' : 'normal';
+      const rel = getRelativeDaysText(payDayOf(j));
+      const key: GroupKey = rel.isOverdue ? 'overdue' : !payDayOf(j) ? 'normal' : rel.daysCount === 0 ? 'dueToday' : rel.daysCount <= 7 ? 'dueSoon' : 'normal';
       buckets[key].push(j);
     });
     return buckets;
@@ -256,7 +257,7 @@ export default function ReceivablesTab({ jobs, onEditJob, onViewJob, triggerConf
               </div>
               <div className="space-y-2">
                 {items.map(j => {
-                  const rel = getRelativeDaysText(j.payDate || j.postDate);
+                  const rel = getRelativeDaysText(payDayOf(j));
                   return (
                     <div key={j.id} className={`${uiSurface} px-[18px] py-4`}>
                       <div className="flex items-start justify-between gap-3">
@@ -267,7 +268,7 @@ export default function ReceivablesTab({ jobs, onEditJob, onViewJob, triggerConf
                         <p className="whitespace-nowrap text-[15px] font-semibold text-brand-text">{formatCurrency(j.pending)}</p>
                       </div>
                       <div className="mt-2.5 flex flex-wrap gap-4 border-t border-brand-border pt-2.5 text-[11px] text-brand-muted">
-                        <span>{j.creditTerm === 0 ? tr("รับเงินทันที") : tr("ระยะเวลารับเงิน {0} วัน", j.creditTerm)}</span>
+                        {(j.creditTerm !== 0 || payDayOf(j)) && <span>{j.creditTerm === 0 ? tr("รับเงินทันที") : tr("ระยะเวลารับเงิน {0} วัน", j.creditTerm)}</span>}
                         <span>{tr("เริ่มนับ {0}", safeFormatThaiDate(j.postDate, { day: 'numeric', month: 'short' }))}</span>
                         {j.payDate && <span>{tr("ครบกำหนด {0}", safeFormatThaiDate(j.payDate, { day: 'numeric', month: 'short' }))}</span>}
                       </div>

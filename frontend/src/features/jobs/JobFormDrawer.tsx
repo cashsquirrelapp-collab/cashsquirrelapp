@@ -2,6 +2,7 @@ import { backToWork, closedWhole, partsLeft } from '../../../../shared/jobStage'
 import { oldDelivery } from '../../../../shared/deliveryDay';
 import React from 'react';
 import { extrasTotal } from '../../../../shared/jobExtras';
+import { payDayOf } from '../../../../shared/payDay';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { CalendarDays, ChevronDown, ChevronRight, CirclePlus, X } from 'lucide-react';
@@ -115,6 +116,8 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
   // "รับเงินวันไหน?" is asked in the payment section (computers and iPads since 2026-10-28, phones since 2026-12-15). A date picked there is
   // kept as is; null means it follows the payment term from the delivery date.
   const [manualDue, setManualDue] = React.useState<string | null>(null);
+  // Sent, with no pay day said yet (shared/payDay.ts): kept so until a day or a term is picked here.
+  const [dueUnset, setDueUnset] = React.useState(false);
   const [excludeHolidays, setExcludeHolidays] = React.useState(false);
   const [installments, setInstallments] = React.useState<JobInstallment[]>([]);
   const [isPosted, setIsPosted] = React.useState(false);
@@ -180,6 +183,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
     setExcludeHolidays(job?.excludeHolidays ?? false);
     const waitingPay = job && (paymentOf(job.status, statuses) === 'unpaid' || paymentOf(job.status, statuses) === 'partial') ? job.payDate : null;
     setManualDue(waitingPay && waitingPay !== calculatePayDate(job?.postDate, job?.creditTerm ?? 0, job?.excludeHolidays ?? false) ? waitingPay : null);
+    setDueUnset(Boolean(job && job.isPosted !== false && behaviorOf(job.status, statuses) !== 'done' && !payDayOf(job)));
     setInstallments(job?.installments ?? []);
     setIsPosted(job ? job.isPosted !== false : false);
     setStartDate(job ? job.startDate ?? '' : todayStr());
@@ -306,7 +310,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
   // The day a job taken up again had gone out on is not shown as the day to send it, and still counts for its credit term.
   const oldDay = job && oldDelivery(job) ? job.postDate!.slice(0, 10) : '';
   const countedFrom = postDate || oldDay;
-  const expectedPayDate = countedFrom ? calculatePayDate(countedFrom, creditTerm, excludeHolidays) : null;
+  const expectedPayDate = countedFrom && !dueUnset ? calculatePayDate(countedFrom, creditTerm, excludeHolidays) : null;
   const shownDue = manualDue ?? expectedPayDate ?? '';
   const customTypes = Array.from(new Set(jobTypes)).filter(t => t && !DEFAULT_JOB_TYPES.includes(t));
   const typeOptions = Array.from(new Set(['ยังไม่ระบุ', ...DEFAULT_JOB_TYPES, ...customTypes, ...(type !== CUSTOM_TYPE ? [type] : [])]));
@@ -389,7 +393,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
       ? (nextInstallmentDue || null)
       : payment === 'paid'
       ? paidDate || todayStr()
-      : pickedDue || calculatePayDate(deliveredOn, creditTerm, excludeHolidays);
+      : pickedDue || (dueUnset ? null : calculatePayDate(deliveredOn, creditTerm, excludeHolidays));
     const derivedPaymentStatus = behavior === 'done' || (net > 0 && receivedFinal >= net)
       ? 'paid'
       : behavior === 'partial' && receivedFinal > 0 ? 'partial' : 'unpaid';
@@ -482,7 +486,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
       <p className="pt-1 text-[13px] font-medium text-brand-text">{tr("ระยะเวลารับเงิน (นับจากวันส่งงาน)")}</p>
       <div className="grid grid-cols-5 gap-1.5">
         {CREDIT_TERMS.map(days => (
-          <button key={days} type="button" onClick={() => { setCreditTerm(days); setManualDue(null); }} className={segment(manualDue === null && creditTerm === days)}>
+          <button key={days} type="button" onClick={() => { setCreditTerm(days); setManualDue(null); setDueUnset(false); }} className={segment(manualDue === null && !dueUnset && creditTerm === days)}>
             {days === 0 ? tr("0 วัน") : days}
           </button>
         ))}
@@ -490,7 +494,7 @@ export default function JobFormDrawer({ open, job, statuses, jobTypes, setJobTyp
       <div className="rounded-[10px] bg-[#FFF7F1] px-3 py-2 text-[13px] dark:bg-orange-500/10">
         {shownDue
           ? <span className="text-brand-text">{tr("คาดว่าจะได้รับเงิน")}{' '}<strong className="font-semibold">{safeFormatThaiDate(shownDue)}</strong></span>
-          : <span className="text-brand-muted">{tr("ยังไม่รู้ก็เว้นไว้ได้ ค่อยใส่ตอนส่งงาน")}</span>}
+          : <span className="text-brand-muted">{isPosted ? tr("ยังไม่กำหนดวันรับเงิน") : tr("ยังไม่รู้ก็เว้นไว้ได้ ค่อยใส่ตอนส่งงาน")}</span>}
       </div>
       {manualDue === null && creditTerm > 0 && (
         <div>

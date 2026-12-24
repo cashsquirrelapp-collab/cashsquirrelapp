@@ -1,5 +1,7 @@
 import { spokenWeekdayDate } from '../../../shared/spokenWeekday.js';
 import { onlyRemindsOn } from '../../../shared/reminderDay.js';
+import { payDayOf } from '../../../shared/payDay.js';
+import { isAhead, moneyStillToCome, PAY_DAY_UNSAID, payDayUnsaid, sentUnlessSaid } from './moneyAhead.js';
 import { backToWork, closedWhole, finishedStageQuietly } from '../../../shared/jobStage.js';
 import { dayGiven, deliveryDayOf } from '../../../shared/deliveryDay.js';
 import { looselyIncludes } from '../../../shared/looseName.js';
@@ -182,11 +184,11 @@ const ACTION_TOOLS: ToolSpec[] = [
   { name: 'propose_add_job', description: 'Prepare a new job for the user to confirm, with the same details as the job form in the app. Pass what the message clearly implies (who paid is the client; money already received means paid today; no withholding mentioned means 0; fully paid means delivered today) and tell the user those assumptions; never invent an amount or a name. Money in that is not pay for work (a parent or friend transferring money, a gift, a refund, bank interest) is recorded with this tool too, never refused: type "รายรับอื่น", client = who gave it (or "ไม่ระบุ"), paid on the day said, delivered that day, wht_rate 0. If something needed is still missing the tool answers ok:false with `missing`, and you ask the user for all of it in one short message. Nothing is saved until the user confirms the card.', parameters: obj({
     name: str('Job name'), value: numArg('Job value in baht, before withholding tax'),
     client: str('Client name. If the user says there is none, pass "ไม่ระบุ".'),
-    delivered: { type: 'boolean', description: 'true = the work is already delivered (ส่งงานแล้ว); false = still in progress (กำลังทำ)' },
-    delivery_date: str('YYYY-MM-DD. Delivered: the day it was delivered (required). In progress: the planned delivery day, if the user gave one; never a day they only asked to be reminded on (remind_date).'),
+    delivered: { type: 'boolean', description: 'true = the work is already delivered (ส่งงานแล้ว), also when the user says nothing about it; false = still in progress (กำลังทำ): they say it is not sent, or the work or its delivery is on a day ahead' },
+    delivery_date: str('YYYY-MM-DD. Delivered: the day it was delivered (required; today when not said). In progress: the planned delivery day, if the user gave one; never a day they only asked to be reminded on (remind_date).'),
     payment_status: { type: 'string', enum: ['unpaid', 'partial', 'paid'], description: 'unpaid = no money yet; partial = some received (give received_amount); paid = fully paid' },
     received_amount: numArg('Baht already received, when payment_status is partial'),
-    paid_date: str('YYYY-MM-DD the money arrived, when payment_status is paid, or the deposit\'s day when partial (default today)'),
+    paid_date: str('YYYY-MM-DD the money arrived, when payment_status is paid, or the deposit\'s day when partial (default today). Never a day still to come: that is unpaid with pay_date'),
     start_date: str('YYYY-MM-DD the job was taken on, if the user said (default today)'),
     credit_term_days: numArg('Credit term: days after delivery until payment is due (เครดิตเทอม), e.g. 0, 7, 15, 30, 45, 60, 90'),
     pay_date: str('YYYY-MM-DD the client must pay by, if the user gave a date instead of a credit term'),
@@ -209,7 +211,7 @@ const ACTION_TOOLS: ToolSpec[] = [
       kind: { type: 'string', enum: ['expense', 'income', 'job'], description: 'expense: money paid out. income: money already received. job: work, or money still to come in (not received yet).' },
       name: str('What it is, in the user\'s words'), amount: numArg('Baht, above 0'),
       date: str('YYYY-MM-DD it happened (omit: today)'), client: str('income/job: who pays, when the list says'),
-      delivery_date: str('job: YYYY-MM-DD the work is to be sent ("ส่ง 8 ม.ค."), or was sent'), due_date: str('job: YYYY-MM-DD the money is due, when the list says'), delivered: { type: 'boolean', description: 'job: the work is already done (omit when not said)' },
+      delivery_date: str('job: YYYY-MM-DD the work is to be sent ("ส่ง 8 ม.ค."), or was sent'), due_date: str('job: YYYY-MM-DD the money is due, when the list says'), delivered: { type: 'boolean', description: 'job: false when the list says it is not sent yet (omit when not said: sent)' },
       category: str('expense: its category, when clear'), note: str('job: a short note, e.g. how the amount adds up'),
     }, ['kind', 'name', 'amount']) },
   }, ['records']) },
@@ -306,6 +308,9 @@ export interface ToolContext { /** Files sent in LINE and not kept yet, that a j
   paymentQr?: (amount: number | null, note?: string) => Promise<{ imageUrl?: string; text: string }> }
 
 const fail = (message: string): ToolOutcome => ({ result: { ok: false, error: message } });
+/** A payment dated ahead (owner, 2026-12-24): nothing is received before its day; the day is when the client pays. */
+const notYetReceived = (day: string): ToolOutcome => ({ result: { ok: false, error: `วันที่ ${thaiDate(day)} ยังมาไม่ถึง จึงยังบันทึกว่ารับเงินแล้วไม่ได้`,
+  note: 'The money has not come in yet: set the day with propose_edit_job pay_date on that job instead. Never record it as received today.' } });
 /** Payments one propose_record_payments call prepares at most (the rest in the next answer). */
 const BULK_PAYMENTS = 50;
 /** A store that writes one card a call: propose_add_records prepares no card past this many outside calls in the run
@@ -605,6 +610,9 @@ export function createToolbox(context: ToolContext) {
     if (isAccountingTool(call.name)) return typeof args === 'object' && !Array.isArray(args) ? executeAccountingTool(call.name, args, user, context.now) : fail('ตัวกรองไม่ถูกต้อง');
     const spec = [...toolsFor('chat'), ...toolsFor('action')].find(tool => tool.name === call.name);
     if (!spec) return fail('ไม่รู้จักเครื่องมือนี้');
+    // Written by the rules that read a line, not a field of the tool: put back where a new job reads it.
+    const noPayDay = call.name === 'propose_add_job' && args[PAY_DAY_UNSAID] === true;
+    delete args[PAY_DAY_UNSAID];
     if (typeof args !== 'object' || Array.isArray(args) || Object.keys(args).some(key => !Object.prototype.hasOwnProperty.call(spec.parameters.properties, key))) return fail('ตัวกรองไม่ถูกต้อง เครื่องมืออ่านได้เฉพาะบัญชีที่เข้าสู่ระบบ');
     if (isFinancialTool(call.name)) {
       const outcome = executeFinancialTool(call.name, args, user, context.now);
@@ -873,17 +881,22 @@ export function createToolbox(context: ToolContext) {
         const value = Number(args.value);
         const name = String(args.name || '').trim();
         const isDate = (raw: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(raw || ''));
+        if (noPayDay) args[PAY_DAY_UNSAID] = true;
+        // Money dated ahead has not come: it is the day the client pays (owner, 2026-12-24; moneyAhead.ts).
+        const toCome = moneyStillToCome(args, todayBangkok(context.now), context.requestText);
+        // Work with its day still ahead has not been sent, paid for or not.
+        if (args.delivered === true && isAhead(args.delivery_date, todayBangkok(context.now))) args.delivered = false;
         // In LINE only a job's name and value are needed (owner, 2026-12-03: "ถามแค่ข้อมูลที่มันจำเป็น ... ถ้าลูกค้าไม่ได้บอกเอง
         // มึงก็บันทึกในสิ่งที่มันเป็นแบบนั้นเลย"): what the message did not say is saved as unknown, not asked: no client, no
-        // withholding, not paid yet and still being worked on, with no dates. The app's chat keeps asking as before.
+        // withholding, not paid yet, sent (moneyAhead.ts) and no day for the money. The app's chat keeps asking as before.
         if (context.channel === 'line') {
           // The call is the model's own object for this request: filled in place.
           if (args.client === undefined || args.client === null || String(args.client).trim() === '') args.client = 'ไม่ระบุ';
           if (args.wht_rate === undefined || args.wht_rate === null || String(args.wht_rate) === '') args.wht_rate = 0;
           if (!Array.isArray(args.installments) && !['unpaid', 'partial', 'paid'].includes(String(args.payment_status))) args.payment_status = 'unpaid';
-          if (typeof args.delivered !== 'boolean') args.delivered = args.payment_status === 'paid';
-          if (args.delivered === true && !isDate(args.delivery_date)) args.delivery_date = todayBangkok();
-          if (args.payment_status === 'unpaid' && args.credit_term_days === undefined && !isDate(args.pay_date)) args.credit_term_days = 0;
+          sentUnlessSaid(args, todayBangkok(context.now));
+          if (args.delivered === true && !isDate(args.delivery_date)) args.delivery_date = todayBangkok(context.now);
+          if (args.payment_status === 'unpaid' && args.credit_term_days === undefined && !isDate(args.pay_date)) Object.assign(args, { credit_term_days: 0, [PAY_DAY_UNSAID]: true });
         }
         const missing: string[] = [];
         if (!name) missing.push('ชื่องาน');
@@ -897,7 +910,7 @@ export function createToolbox(context: ToolContext) {
         // every installment above 0, together exactly the amount after withholding.
         const plan = Array.isArray(args.installments) && args.installments.length > 0 ? (args.installments as Record<string, unknown>[]).slice(0, 24) : null;
         if (plan && plan.length < 2) missing.push('จำนวนงวด (อย่างน้อย 2 งวด)');
-        if (plan?.some(row => !row.paid && !isDate(row.due_date))) missing.push('วันครบกำหนดของแต่ละงวดที่ยังไม่ได้รับ');
+        if (plan?.some((row, index) => !row.paid && !isDate(row.due_date) && !(toCome.rest && index === plan.length - 1))) missing.push('วันครบกำหนดของแต่ละงวดที่ยังไม่ได้รับ');
         const payment = plan ? 'installment' as const : ['unpaid', 'partial', 'paid'].includes(String(args.payment_status)) ? String(args.payment_status) as 'unpaid' | 'partial' | 'paid' : null;
         if (!payment) missing.push('สถานะการชำระ (ยังไม่จ่าย / จ่ายบางส่วน / จ่ายครบแล้ว / แบ่งงวด)');
         if (payment === 'partial' && !(Number(args.received_amount) > 0)) missing.push('ยอดที่ได้รับแล้ว');
@@ -946,7 +959,7 @@ export function createToolbox(context: ToolContext) {
         const payDate = payment === 'installment' ? (nextDue || null)
           : payment === 'paid' ? (isDate(args.paid_date) ? String(args.paid_date) : today)
           : isDate(args.pay_date) ? String(args.pay_date)
-          : postDate ? calculatePayDate(postDate, creditTerm, false) : null;
+          : postDate && !(delivered && payDayUnsaid(args)) ? calculatePayDate(postDate, creditTerm, false) : null;
         const job = {
           id: randomUUID(), name, type: args.type ? String(args.type).trim() : 'ยังไม่ระบุ', client: client === 'ไม่ระบุ' ? '' : client,
           value, received, pending: roundMoney(Math.max(0, net - received)), status, creditTerm, postDate, startDate: isDate(args.start_date) ? String(args.start_date) : today,
@@ -985,7 +998,7 @@ export function createToolbox(context: ToolContext) {
           ...(args.type === OTHER_INCOME_TYPE ? [] : [{ label: 'สถานะงาน', value: delivered ? `ส่งงานแล้ว ${thaiDate(postDate)}` : postDate ? `กำลังทำ · จะส่ง ${thaiDate(postDate)}` : 'กำลังทำ' }]),
           { label: 'การชำระ', value: payment === 'installment' ? `แบ่ง ${installments.length} งวด · รับแล้ว ${baht(received)} · ค้าง ${baht(net - received)}` : payment === 'paid' ? `จ่ายครบแล้ว ${thaiDate(payDate)}` : payment === 'partial' ? `รับแล้ว ${baht(received)} · ค้าง ${baht(net - received)}` : 'ยังไม่จ่าย' },
           ...installments.map(row => ({ label: row.label, value: `${baht(row.amount)} · ${row.status === 'paid' ? `รับแล้ว ${thaiDate(row.paidAt)}` : row.dueDate ? `ครบกำหนด ${thaiDate(row.dueDate)}` : 'ยังไม่กำหนดวัน'}` })),
-          ...(payment !== 'paid' && payment !== 'installment' ? [{ label: 'ครบกำหนดรับเงิน', value: payDate ? `${thaiDate(payDate)} (เครดิต ${creditTerm} วัน)` : `เครดิต ${creditTerm} วันหลังส่งงาน` }] : []),
+          ...(payment !== 'paid' && payment !== 'installment' ? [{ label: 'ครบกำหนดรับเงิน', value: payDate ? `${thaiDate(payDate)}${hasTerm ? ` (เครดิต ${creditTerm} วัน)` : ''}` : delivered ? 'ยังไม่กำหนด' : `เครดิต ${creditTerm} วันหลังส่งงาน` }] : []),
           { label: 'หัก ณ ที่จ่าย', value: wht ? `${wht}% (${baht(whtAmount)})` : 'ไม่มี' },
           // What actually comes in after withholding (the card's ยอดรับจริง row, owner's design 2026-11-26).
           ...(wht ? [{ label: 'รับจริง', value: baht(net) }] : []),
@@ -993,6 +1006,9 @@ export function createToolbox(context: ToolContext) {
           ...reminderLines,
         ]);
         if (added.card?.kind === 'confirm' && args.type !== OTHER_INCOME_TYPE) added.card.now = jobNow(job as unknown as SharedJob, board.settings, today);
+        if (toCome.day && (added.result as { ok?: boolean } | null)?.ok) {
+          (added.result as Record<string, unknown>).still_to_come = `The money has not come in: recorded as not received yet, to be paid on ${thaiDate(toCome.day)}. Say that, never that it was received.`;
+        }
         if (autoReminder && (added.result as { ok?: boolean } | null)?.ok) {
           (added.result as Record<string, unknown>).delivery_reminder = /^ไม่ได้ตั้ง/.test(autoReminder.value)
             ? `No delivery reminder: ${autoReminder.value}. Say so in a few words.`
@@ -1005,7 +1021,8 @@ export function createToolbox(context: ToolContext) {
         if (!job) return fail('ไม่พบงานนี้ในบัญชี');
         if (!isUnpaid(user, job)) return fail('งานนี้รับเงินครบแล้ว');
         const net = netOf(job);
-        const date = /^\d{4}-\d{2}-\d{2}$/.test(String(args.date || '')) ? String(args.date) : todayBangkok();
+        const date = /^\d{4}-\d{2}-\d{2}$/.test(String(args.date || '')) ? String(args.date) : todayBangkok(context.now);
+        if (isAhead(date, todayBangkok(context.now))) return notYetReceived(date);
         // A job paid in installments: tick installments as the app's planner does, never a deposit (owner, 2026-10-24).
         if (job.installments?.length) {
           const rows = job.installments.map(row => ({ ...row }));
@@ -1071,7 +1088,7 @@ export function createToolbox(context: ToolContext) {
         if (args.pay_date !== undefined) {
           if (!validDate(args.pay_date)) return fail('วันที่ต้องเป็นวันที่จริง YYYY-MM-DD');
           if (args.payment_status === 'paid') return fail('เมื่อบันทึกรับครบ ให้ระบุวันที่รับเงินจริง ไม่ต้องเปลี่ยนวันครบกำหนดรับเงิน');
-          if (!isUnpaid(user, job) && (job.received || 0) > 0) return fail('งานนี้รับเงินครบแล้ว วันที่รับเงินจริงให้ตรวจและแก้ในหน้าแก้ไขงาน');
+          if (!isUnpaid(user, job) && (job.received || 0) > 0 && financial.patch.paymentStatus !== 'unpaid') return fail('งานนี้รับเงินครบแล้ว วันที่รับเงินจริงให้ตรวจและแก้ในหน้าแก้ไขงาน');
           record.payDate = String(args.pay_date);
           changes.push({ label: 'ครบกำหนดรับเงิน', value: `${thaiDate(job.payDate)} → ${thaiDate(record.payDate as string)}` });
         }
@@ -1105,7 +1122,8 @@ export function createToolbox(context: ToolContext) {
           record.creditTerm = args.credit_term_days;
           changes.push({ label: 'เครดิตเทอม', value: `${args.credit_term_days} วัน` });
         }
-        if (args.pay_date === undefined && record.paymentStatus !== 'paid' && (args.delivery_date !== undefined || args.credit_term_days !== undefined) && !job.installments?.length && isUnpaid(user, job) && validDate(record.postDate)) {
+        if (args.pay_date === undefined && record.paymentStatus !== 'paid' && (args.delivery_date !== undefined || args.credit_term_days !== undefined) && !job.installments?.length && isUnpaid(user, job) && validDate(record.postDate)
+          && (args.credit_term_days !== undefined || job.isPosted === false || Boolean(payDayOf(job as unknown as SharedJob)))) {
           record.payDate = calculatePayDate(record.postDate, Number(record.creditTerm || 0), Boolean(record.excludeHolidays));
           changes.push({ label: 'กำหนดรับเงินตามเครดิต', value: thaiDate(String(record.payDate)) });
         }
@@ -1180,6 +1198,7 @@ export function createToolbox(context: ToolContext) {
         if (!wanted.length) return fail(all ? 'ไม่มีงานที่รอรับเงินในบัญชีนี้' : 'ต้องระบุงานที่ได้รับเงิน');
         const batch = wanted.slice(0, BULK_PAYMENTS);
         const date = /^\d{4}-\d{2}-\d{2}$/.test(String(args.date || '')) ? String(args.date) : undefined;
+        if (isAhead(date, todayBangkok(context.now))) return notYetReceived(date);
         const cards: AssistantCard[] = [];
         const skipped: { job: string; error: string }[] = [];
         for (const [index, jobId] of batch.entries()) {

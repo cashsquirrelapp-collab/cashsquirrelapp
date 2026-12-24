@@ -85,7 +85,7 @@ export function financialRadar(input: BriefingInput): FinancialRadar {
   const month = today.slice(0, 7);
   const end = addDays(today, 29);
   const receivedThisMonth = round(input.jobs.flatMap(getJobPaymentEntries).reduce((sum, entry) => (entry.date?.startsWith(month) ? sum + entry.amount : sum), 0));
-  const pending = input.jobs.flatMap(getJobScheduledPendingEntries);
+  const pending = input.jobs.flatMap(getJobScheduledPendingEntries).filter(entry => !entry.undated);
   const overdue = round(pending.reduce((sum, entry) => (entry.dueDate && entry.dueDate < today ? sum + entry.amount : sum), 0));
   const expected30 = round(pending.reduce((sum, entry) => (entry.dueDate && entry.dueDate >= today && entry.dueDate <= end ? sum + entry.amount : sum), 0));
   const nextMonth = end.slice(0, 7) !== month ? end.slice(0, 7) : null;

@@ -1,3 +1,4 @@
+import { incomeStillToCome, PAY_DAY_UNSAID } from './moneyAhead.js';
 import { OTHER_INCOME_TYPE } from '../../../shared/jobTypes.js';
 import { fitCategory, guessExpenseCategory } from '../../../shared/expenseCategory.js';
 import { headsJobs, jobWords, namesADay, startsAsWork, takeDelivery, workTypeOf } from '../services/jobLine.js';
@@ -278,10 +279,12 @@ export function readEntry(raw: string, line: number, today: string, headingDay: 
   if (kind === 'expense') name = clean(name.replace(/^ค่า\s*$/, ''));
   if (!name) name = clean(rest) || text;
   const category = kind === 'expense' ? fitCategory(guessExpenseCategory(name), name) : null;
+  // Money in that has not come yet ("ได้เงินวันที่ 30", "จะโอน 3,000") is no income to record: เลขา reads the paste (owner, 2026-12-24).
+  const toCome = kind === 'income' && incomeStillToCome(text, date, today);
   if (kind !== 'expense' && !client) assumed.push('ไม่ระบุลูกค้า');
   if (kind !== 'expense' && !wht) assumed.push('ไม่หัก ณ ที่จ่าย');
   return { line, text, kind, name: name.slice(0, 200), amount, date, client: client.slice(0, 200), creditDays, whtRate, deposit, total: null,
-    delivered, deliveredOn: null, ...(sending ? { deliverBy: sending.day } : {}), ...(unclear || (sending && kind !== 'job') ? { unclear: true } : {}),
+    delivered, deliveredOn: null, ...(sending ? { deliverBy: sending.day } : {}), ...(unclear || toCome || (sending && kind !== 'job') ? { unclear: true } : {}),
     category, jobId: null, settled: [], skip: false, assumed };
 }
 
@@ -387,7 +390,7 @@ export function openJobsFor(entry: Entry, jobs: OpenJob[]): OpenJob[] {
 
 /** What เลขา settles without asking (owner, 2026-12-13): a line with no kind is an expense; money that names exactly one job
  *  still owed that same amount is that job's payment, otherwise new income; a deposit with no job value is income; new work
- *  is not delivered yet, with no credit. The person corrects anything with แก้ไข. */
+ *  is sent unless its line says otherwise or has a day ahead (owner, 2026-12-24). The person corrects anything with แก้ไข. */
 export const KIND_EXPENSE = 'ไม่บอกว่ารับหรือจ่าย ลงเป็นรายจ่าย';
 export function settleEntries(batch: EntryBatch, jobs: OpenJob[]): void {
   for (const entry of batch.entries) {
@@ -398,7 +401,7 @@ export function settleEntries(batch: EntryBatch, jobs: OpenJob[]): void {
       if (named.length === 1 && Math.abs(named[0].pending - entry.amount) < 0.01) entry.jobId = named[0].id;
     }
     if (entry.kind === 'income' && entry.deposit && entry.total === null && !entry.jobId) entry.deposit = false;
-    if (entry.kind === 'job') { entry.delivered ??= false; entry.creditDays ??= 0; }
+    if (entry.kind === 'job') entry.delivered ??= !entry.deliverBy && !(entry.date && entry.date > batch.today);
   }
 }
 
@@ -626,6 +629,7 @@ export function entryCall(entry: Entry, jobs: OpenJob[] = []): { name: string; a
   const type = entry.deliverBy ? workTypeOf(entry.name) : undefined;
   return { name: 'propose_add_job', args: { name: entry.name, value: entry.amount, client, ...(type ? { type } : {}), delivered: entry.delivered === true,
     ...(entry.delivered ? { delivery_date: entry.deliveredOn ?? entry.date } : entry.deliverBy ? { delivery_date: entry.deliverBy } : {}), payment_status: 'unpaid', credit_term_days: entry.creditDays ?? 0,
+    ...(entry.creditDays === null ? { [PAY_DAY_UNSAID]: true } : {}),
     start_date: entry.date, wht_rate: entry.whtRate } };
 }
 
@@ -646,8 +650,8 @@ export function listedRecordCall(item: Record<string, unknown>, today: string): 
   const date = day(item.date) ?? today;
   const due = kind === 'job' ? day(item.due_date) : null;
   const sent = kind === 'job' ? day(item.delivery_date) : null;
-  // Money that is owed has its work done; work with no due date said, or with a day still to come to send it, is being done.
-  const delivered = kind === 'job' ? (typeof item.delivered === 'boolean' ? item.delivered : sent ? sent < today : Boolean(due)) : null;
+  // Sent unless the list says otherwise or gives a day still to come to send it (owner, 2026-12-24).
+  const delivered = kind === 'job' ? (typeof item.delivered === 'boolean' ? item.delivered : sent ? sent < today : date <= today) : null;
   const said = typeof item.category === 'string' ? item.category.replace(/\s+/g, ' ').trim().slice(0, 60) : '';
   const category = kind === 'expense' ? said || fitCategory(guessExpenseCategory(name), name) || 'อื่นๆ' : null;
   const call = entryCall({ line: 0, text: name, kind, name, amount, date, client: String(item.client ?? '').replace(/\s+/g, ' ').trim().slice(0, 200),
@@ -655,9 +659,9 @@ export function listedRecordCall(item: Record<string, unknown>, today: string): 
   if (!call) return null;
   if (call.name !== 'propose_add_job') return call;
   const note = typeof item.note === 'string' ? item.note.replace(/\s+/g, ' ').trim().slice(0, 300) : '';
-  const { credit_term_days: term, ...rest } = call.args;
-  // A due date said on the list is the day the money is expected; without one the job form's "no credit term".
-  return { name: call.name, args: { ...rest, ...(due && call.args.payment_status === 'unpaid' ? { pay_date: due } : term !== undefined ? { credit_term_days: term } : {}), ...(note ? { note } : {}) } };
+  const { credit_term_days: term, [PAY_DAY_UNSAID]: unsaid, ...rest } = call.args;
+  // A due date said on the list is the day the money is expected; without one it has no day yet.
+  return { name: call.name, args: { ...rest, ...(due && call.args.payment_status === 'unpaid' ? { pay_date: due } : term !== undefined ? { credit_term_days: term, ...(unsaid ? { [PAY_DAY_UNSAID]: true } : {}) } : {}), ...(note ? { note } : {}) } };
 }
 
 const FAMILY = /^(?:คุณ)?(?:แม่|พ่อ|ป้า|ลุง|น้า|อา|ยาย|ตา|ปู่|ย่า|ญาติ|แฟน|สามี|ภรรยา|เพื่อน|พี่สาว|พี่ชาย|น้องสาว|น้องชาย)\S{0,12}$/;

@@ -63,7 +63,7 @@ test('a job with its name and value is saved at once as it was said, its card op
   const reply = await handleAssistantMessage('Uline', 'บันทึกงานตัดต่อ 3,000 บาท', 'op-quick', { ...(chatDeps(user)), ...deps } as any) as any[];
   assert.equal(persisted.length, 1);
   assert.deepEqual([persisted[0].name, persisted[0].value, persisted[0].client, persisted[0].whtRate, persisted[0].paymentStatus, persisted[0].isPosted],
-    ['งานตัดต่อ', 3000, '', 0, 'unpaid', false]);
+    ['งานตัดต่อ', 3000, '', 0, 'unpaid', true], 'sent: the message did not say otherwise (owner, 2026-12-24)');
   // The card alone (owner, 2026-12-22: "เอาข้อความออกให้เพิ่มแค่การ์ดพอ"); its main button opens the job to add more.
   assert.deepEqual(reply.map(message => message.type), ['flex']);
   assert.match(JSON.stringify(reply[0]), /"label":"แก้ไขงาน"/);

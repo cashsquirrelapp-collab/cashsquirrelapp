@@ -1,4 +1,5 @@
 import type { Job } from '../../../../../shared/types';
+import { payDayOf } from '../../../../../shared/payDay';
 
 // What the Credit Radar shows (owner's brief "KRAROK — FULLSCREEN HOLOGRAPHIC CREDIT RADAR", 2026-10-30), worked out from
 // the jobs as they are saved, with the receivables page's own rules: a job is owed while it has money pending and has
@@ -58,7 +59,7 @@ export function buildCreditRadar(jobs: Job[], today: string): CreditRadarData {
     const base = { id: job.id, name: job.name || '', client: job.client || '', sentOn: dateOnly(job.postDate) };
     const owed = (job.pending || 0) > 0 && job.isPosted !== false;
     if (owed) {
-      const dueOn = dateOnly(job.payDate) ?? dateOnly(job.dueDate) ?? dateOnly(job.postDate);
+      const dueOn = dateOnly(payDayOf(job));
       if (!dueOn) { later.push({ ...base, amount: job.pending, status: 'later', dueOn: null, paidOn: null, days: Number.POSITIVE_INFINITY }); continue; }
       const left = day(dueOn) - now;
       const item = { ...base, amount: job.pending, dueOn, paidOn: null };

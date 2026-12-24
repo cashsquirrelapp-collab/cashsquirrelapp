@@ -397,7 +397,9 @@ export async function lineEntryTurn(user: UserRow, text: string, deps: { db?: As
 export async function lineDatedJob(user: UserRow, text: string, deps: { db?: AssistantDb; now?: Date; confirm?: (proposalId: string) => Promise<ConfirmResult> } = {}): Promise<{ messages: LineMessage[]; text: string } | null> {
   const now = deps.now ?? new Date();
   const call = presetRecordCall(text, todayInBangkok(now));
-  if (call?.name !== 'propose_add_job' || !(call.args as { delivery_date?: string }).delivery_date) return null;
+  // Only a day still to send it on; a job sent already is the draft's.
+  const asked = call?.args as { delivery_date?: string; delivered?: boolean } | undefined;
+  if (call?.name !== 'propose_add_job' || !asked?.delivery_date || asked.delivered) return null;
   const db = deps.db ?? supabaseAssistantDb;
   const { user: account, versions, absentRecords } = await db.loadAccount(user.user_id);
   if (account.user_id !== user.user_id) return null;
@@ -564,8 +566,9 @@ function savedJobMessage(card: ConfirmCard, user: PictureAccount): LineMessage {
   const amount = fieldOf(card, ...MONEY_WORDS) ?? '—';
   // A job paid already, or other income: the money-in card; otherwise the work card (owner, 2026-12-22: "ออกแบบ UI ใหม่").
   const paid = jobPaid(card);
-  const kind: SavedCardKind = other || paid ? 'income' : 'job';
-  const cover = kind === 'job' ? savedJobPictures([card], user).get(card.id) ?? null : null;
+  // Money still to come is never the money-in card, whoever sends it (owner, 2026-12-24).
+  const kind: SavedCardKind = paid ? 'income' : 'job';
+  const cover = kind === 'job' && !other ? savedJobPictures([card], user).get(card.id) ?? null : null;
   const facts = [
     // Its status, its day and whether it is paid, as in the computer's table (owner, 2026-12-24); a card prepared without them says the old line.
     ...(other ? [] : card.now ? savedJobNow(card.now, pay?.label === 'วันรับเงิน') : status ? [{ label: 'สถานะงาน', value: status }] : []),

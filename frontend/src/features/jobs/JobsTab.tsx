@@ -1,5 +1,6 @@
 import { backToWork, finishedStage, closedWhole } from '../../../../shared/jobStage';
 import { deliveryDayOf, dueDay } from '../../../../shared/deliveryDay';
+import { payDayOf } from '../../../../shared/payDay';
 import PageHeader from '../../components/ui/PageHeader';
 import { uiPrimaryButton, uiSecondaryButton } from '../../components/ui/uiStyles';
 import { IncomeExportDialog } from '../report/IncomeExport';
@@ -588,7 +589,7 @@ export default function JobsTab({
     const statusInfo = getStatusDisplay(j.status);
     const isInstallment = j.status === 'installment' && Boolean(j.installments?.length);
     const stage = stageOf(j);
-    const dateStr = stage === 'working' ? deliveryDayOf(j) : (j.payDate || j.postDate);
+    const dateStr = stage === 'working' ? deliveryDayOf(j) : stage === 'awaiting' ? payDayOf(j) : (j.payDate || j.postDate);
     let dueText = tr("ยังไม่ระบุ");
     let dueTone: DueTone = 'normal';
     if (dateStr) {
@@ -799,7 +800,7 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
     const tone = info.stage === 'closed' ? 'is-paid'
       : info.stage === 'awaiting' && urgent ? 'is-overdue'
       : info.stage === 'awaiting' && info.dueTone !== 'normal' ? 'is-due-soon' : '';
-    const dateStr = info.stage === 'working' ? deliveryDayOf(j) : (j.payDate || j.postDate);
+    const dateStr = info.stage === 'working' ? deliveryDayOf(j) : info.stage === 'awaiting' ? payDayOf(j) : (j.payDate || j.postDate);
     const shortDate = dateStr ? safeFormatThaiDate(dateStr, { day: 'numeric', month: 'short' }) : '';
     const deadline = info.stage === 'closed' || !dateStr ? null
       : info.stage === 'working' ? { icon: 'calendar' as const, text: urgent ? tr("เลยกำหนดส่งงาน") : tr("กำหนดส่งงาน"), tone: urgent ? 'is-urgent' : '', right: shortDate }

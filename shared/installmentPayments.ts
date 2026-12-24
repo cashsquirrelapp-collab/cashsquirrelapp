@@ -1,3 +1,4 @@
+import { payDayOf } from './payDay';
 import type { Job } from './types';
 
 export interface JobPaymentEntry {
@@ -13,6 +14,8 @@ export interface JobPaymentEntry {
 
 export interface JobPendingEntry extends JobPaymentEntry {
   dueDate: string | null;
+  /** Sent work whose pay day nobody has said (payDay.ts): its date is only the month it is counted in, never a day it is late by. */
+  undated?: true;
 }
 
 // `dueDate` is the legacy alias for `payDate`. Workflow dates are useful only as a last-resort
@@ -99,11 +102,12 @@ const pendingEntriesWithDate = (job: Job, fallback: string | null): JobPendingEn
     date: fallback,
     dueDate: fallback,
     kind: 'single',
+    ...(job.isPosted !== false && !payDayOf(job) ? { undated: true as const } : {}),
   }] : [];
 };
 
 export const getJobPendingEntries = (job: Job): JobPendingEntry[] =>
-  pendingEntriesWithDate(job, dueFallbackDate(job));
+  pendingEntriesWithDate(job, dueFallbackDate(job)).map((entry) => entry.undated ? { ...entry, dueDate: null } : entry);
 
 /** A scheduled balance belongs to its payment month even while work is in progress.
  * Delivery is the fallback when no payment date exists; starting work alone sets no due date.
@@ -122,4 +126,4 @@ export const getReceivedForMonth = (job: Job, monthKey: string): number =>
   getJobPaymentEntries(job).filter((entry) => getMonthKeyFromDate(entry.date) === monthKey).reduce((sum, entry) => sum + entry.amount, 0);
 
 export const getPendingForMonth = (job: Job, monthKey: string): number =>
-  getJobPendingEntries(job).filter((entry) => getMonthKeyFromDate(entry.dueDate) === monthKey).reduce((sum, entry) => sum + entry.amount, 0);
+  getJobPendingEntries(job).filter((entry) => getMonthKeyFromDate(entry.date) === monthKey).reduce((sum, entry) => sum + entry.amount, 0);

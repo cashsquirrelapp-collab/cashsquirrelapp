@@ -1,5 +1,6 @@
 import type { Expense, Job } from '../../../../shared/types';
 import { getJobPaymentEntries, getJobPendingEntries } from '../../../../shared/installmentPayments';
+import { payDayOf } from '../../../../shared/payDay';
 import { T } from '../../i18n/tr';
 import { categoryLabel } from '../incomeExpense/categoryLabel';
 
@@ -284,7 +285,7 @@ export function creditAging(jobs: Job[], today: string): { buckets: AgingBucket[
     if (!(job.pending > 0) || job.isPosted === false) continue;
     count += 1;
     for (const entry of getJobPendingEntries(job)) {
-      const due = entry.dueDate || job.payDate || job.postDate || null;
+      const due = entry.dueDate || payDayOf(job);
       let key: AgingKey = 'undated';
       if (due) {
         const days = Math.round((toDate(due).getTime() - toDate(today).getTime()) / dayMs);

@@ -580,6 +580,9 @@ Earlier rounds, for the parts that remain:
   the status on its own board colour (`backend/src/services/lineJobNow.ts`; never a second set of words or colours). A day past is red
   with "เลย N วัน", money all in is green with ✓. On อัปเดตตารางงานแล้ว a งานย่อย that changed comes first, by name, always with the status it is at
   now (a brief added too), whether it went out and its day; the job's own four follow under a rule, its status then called สถานะของงาน.
+- Every card that saves a job still owed money says วันรับเงิน (owner, 2026-12-24: "ก็ควรที่จะแจ้งด้วยว่าเงินจะได้วันที่เท่าไร"): the day itself, with its
+  credit term after it ("23 ม.ค. 2570 (เครดิต 30 วัน)"), "30 วันหลังส่งงาน" while the work is not sent, or "ยังไม่กำหนด". Work is sent unless the
+  person says it is not; a day still ahead is never รับเงินแล้ว; a job with no pay day is never late for it (`shared/payDay.ts`).
   Several jobs in one card: two short lines each (status and day, amount and payment). Work still to do shows its price, never the deposit.
 - Money keeps its own heads: a receipt for money out, banknotes for money in.
 - Every other card has a small picture of what it is on its band (`lineScenes.ts`, `scripts/render-line-scenes.mts`): a job sheet, a

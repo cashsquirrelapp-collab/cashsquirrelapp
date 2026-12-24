@@ -209,7 +209,7 @@ export function executeAccountTool(name: string, args: Record<string, unknown>, 
         add(day, { kind: 'received', label: text(entry.label), amount: roundMoney(entry.amount) });
       }
       for (const entry of getJobScheduledPendingEntries(job)) {
-        const day = date(entry.dueDate); if (!day) undatedDue += entry.amount;
+        const day = entry.undated ? null : date(entry.dueDate); if (!day) undatedDue += entry.amount;
         add(day, { kind: 'due', label: text(entry.label), amount: roundMoney(entry.amount) });
       }
     }

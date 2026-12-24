@@ -47,6 +47,8 @@ export function deliveryEdit(job: Job, date: string): Partial<Job> | null {
   const patch: Partial<Job> = { postDate: date, ...dayGiven(job) };
   if (hasInstallments(job) || paymentOf(job) === 'paid') return patch;
   const term = job.creditTerm ?? 0, due = dayKey(job.payDate);
+  // Sent, with no pay day said (shared/payDay.ts): the day it was sent is put right, and the money still has none.
+  if (!due && !term && before && job.isPosted !== false) return patch;
   if (!due || due === calculatePayDate(before, term, job.excludeHolidays ?? false)) {
     patch.payDate = patch.dueDate = calculatePayDate(date, term, job.excludeHolidays ?? false);
   } else if (date) {

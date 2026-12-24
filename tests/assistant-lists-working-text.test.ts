@@ -220,7 +220,7 @@ test('one record of a list becomes the same call a typed line makes', async () =
   assert.deepEqual(listedRecordCall(RECORDS[1], TODAY), { name: 'propose_add_job', args: { name: 'ค่างาน ส้ม', value: 10400, client: 'ส้ม', delivered: true, delivery_date: TODAY,
     payment_status: 'unpaid', start_date: TODAY, wht_rate: 0, pay_date: '2026-12-31', note: 'ตัดต่อ 8,000 + ปก 2,400' } });
   assert.deepEqual(listedRecordCall({ kind: 'job', name: 'ออกแบบโลโก้', amount: 5000 }, TODAY), { name: 'propose_add_job', args: { name: 'ออกแบบโลโก้', value: 5000, client: 'ไม่ระบุ',
-    delivered: false, payment_status: 'unpaid', start_date: TODAY, wht_rate: 0, credit_term_days: 0 } }, 'work with no due date said is still being done');
+    delivered: true, delivery_date: TODAY, payment_status: 'unpaid', start_date: TODAY, wht_rate: 0, credit_term_days: 0, pay_day_unsaid: true } }, 'owner, 2026-12-24: sent unless said otherwise, with no day made up for its money');
   assert.deepEqual(listedRecordCall({ kind: 'expense', name: 'ค่าโฆษณาเพจ', amount: 500, category: 'การตลาด', date: '2026-12-10' }, TODAY),
     { name: 'propose_add_expense', args: { name: 'ค่าโฆษณาเพจ', amount: 500, category: 'การตลาด', date: '2026-12-10' } });
   const coffee = listedRecordCall({ kind: 'expense', name: 'ค่ากาแฟ', amount: 60 }, TODAY)!;

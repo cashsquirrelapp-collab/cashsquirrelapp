@@ -267,6 +267,9 @@ const NOT_PAID_WORK = /^(?:ค่า|ซื้อ|จ่าย|โอน|เส�
 const MORE_MONEY = /(?:^|\s)(?:฿\s*)?(?:\d{1,3}(?:,\d{3})+|(?!(?:25|20)\d{2}(?!\d))\d{4,})(?:\.\d{1,2})?(?=\s|$|บาท)|฿\s*\d|\d\s*บาท/u;
 const JOB_FILLER = /(?:\s*(?:ให้หน่อย|หน่อย|ด้วย|นะ|น้า|จ้า|ครับ|คับ|ค่ะ|คะ))+$/u;
 
+const NOT_SENT = /(?:ตอนนี้)?\s*(?:ยังไม่(?:ได้)?(?:ส่ง(?:งาน|มอบ)?|เสร็จ|เริ่ม(?:ทำ)?)|ยัง(?:ทำ)?ไม่เสร็จ|(?:ยัง|กำลัง)ทำ(?:อยู่)?)/u;
+const SENT = /(?:ส่ง(?:งาน|ไฟล์|มอบ)?(?:ให้ลูกค้า)?(?:ไป)?|(?:ทำ)?เสร็จ|ปิดงาน)(?:เรียบร้อย)?แล้ว/u;
+
 export function parseLineJobRequest(input: string, today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10)): LineQuickDraftResult | null {
   if (input.length > 600) return null;
   const whole = normalizeLineText(input).replace(JOB_FILLER, '').trim();
@@ -291,6 +294,10 @@ export function parseLineJobRequest(input: string, today = new Date(Date.now() +
   // Payment first, so "ยังไม่ได้รับเงิน" or "มัดจำ 2,000" never becomes part of the work's name or its amount.
   const deposit = new RegExp(`(?:ได้|รับ)?มัดจำ(?:มา)?\\s*(?:฿\\s*)?(${LINE_MONEY})\\s*(?:บาท)?(?:แล้ว)?`, 'u').exec(rest);
   if (deposit) { result.jobReceivedAmount = readMoney(deposit[1]) ?? undefined; rest = rest.replace(deposit[0], ' '); }
+  // Whether the work went out, never part of its name; unsaid, it is sent (owner, 2026-12-24).
+  const unsent = NOT_SENT.exec(rest), sent = unsent ? null : SENT.exec(rest);
+  if (unsent) { result.jobWorkStatus = 'wip'; rest = rest.replace(unsent[0], ' '); }
+  else if (sent) { result.jobWorkStatus = 'delivered'; rest = rest.replace(sent[0], ' '); }
   const pending = /ยังไม่(?:ได้)?(?:รับ|ได้)(?:เงิน)?|ยังไม่จ่าย|ยังไม่โอน|รอรับ(?:เงิน)?|ค้าง(?:จ่าย|รับ)(?:อยู่)?/u.exec(rest);
   const paid = /(?:ได้รับ(?:เงิน)?|รับเงิน|ได้เงิน|ลูกค้าโอน(?:มา)?|โอน(?:มา)?|จ่าย(?:มา)?)(?:ครบ)?แล้ว|รับครบแล้ว/u.exec(rest);
   if (pending) { result.jobPaymentStatus = 'pending'; rest = rest.replace(pending[0], ' '); }
@@ -309,7 +316,7 @@ export function parseLineJobRequest(input: string, today = new Date(Date.now() +
     result.jobPaymentStatus = 'partial';
     rest = rest.replace(partialWords[0], ' ');
   }
-  const credit = /เครดิต(?:เทอม)?\s*(\d{1,4})\s*วัน/u.exec(rest);
+  const credit = /(?:(?:ชำระ(?:เงิน)?|จ่าย(?:เงิน)?)\s*)?(?:แบบ|เป็น)?\s*เครดิต(?:เทอม)?\s*(\d{1,4})\s*วัน/u.exec(rest);
   if (credit) { result.jobCreditTerm = Math.min(3650, Number(credit[1])); rest = rest.replace(credit[0], ' '); }
   const wht = /หัก\s*(?:ณ\s*ที่\s*จ่าย)?\s*([1-5])\s*%/u.exec(rest);
   if (wht && [1, 2, 3, 5].includes(Number(wht[1]))) { result.jobWhtRate = Number(wht[1]); rest = rest.replace(wht[0], ' '); }

@@ -495,7 +495,7 @@ test('every job card has ยืนยันบันทึก; payment not said 
     async saveJobDraft(u: UserRow, draft: any) { u.notif_settings = { ...u.notif_settings, pendingJobDraft: { createdAt: new Date().toISOString(), draft } }; },
     async clearJobDraft() {}, async persistJob(_u: UserRow, job: any) { persisted.push(job); return true; } } as any) as any[];
   assert.equal(persisted.length, 1);
-  assert.deepEqual([persisted[0].name, persisted[0].client, persisted[0].value, persisted[0].paymentStatus, persisted[0].isPosted], ['งานตัดต่อวิดีโอ', 'คุณบี', 6000, 'unpaid', false]);
+  assert.deepEqual([persisted[0].name, persisted[0].client, persisted[0].value, persisted[0].paymentStatus, persisted[0].isPosted], ['งานตัดต่อวิดีโอ', 'คุณบี', 6000, 'unpaid', true]);
   // The card alone (owner, 2026-12-22: "เอาข้อความออกให้เพิ่มแค่การ์ดพอ"); แก้ไขงาน on it opens the job to add more.
   assert.deepEqual(done.map(message => message.type), ['flex']);
   assert.match(JSON.stringify(done[0]), /"label":"แก้ไขงาน"/);

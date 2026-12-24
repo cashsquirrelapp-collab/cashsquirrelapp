@@ -60,7 +60,7 @@ export const shiftMonthKey = (monthKey: string, delta: number) => {
 // Use the same schedule as dashboard/LINE, including WIP with a payment or delivery date.
 function outstandingEntries(job: Job): { id: string; part: string; amount: number; date: string | null }[] {
   return getJobScheduledPendingEntries(job).map(entry => ({
-    id: entry.id, part: entry.kind === 'installment' ? installmentLabel(entry.label) : '', amount: entry.amount, date: entry.dueDate,
+    id: entry.id, part: entry.kind === 'installment' ? installmentLabel(entry.label) : '', amount: entry.amount, date: entry.undated ? null : entry.dueDate,
   }));
 }
 

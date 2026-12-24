@@ -43,7 +43,7 @@ export function calculateJobFinancialEdit(
   if (supplied('payment_status') && (typeof payment !== 'string' || !['paid', 'partial', 'unpaid'].includes(payment))) return fail('สถานะการชำระต้องเป็น paid, partial หรือ unpaid');
   if (supplied('received_amount') && payment !== 'partial') return fail('ยอดรับสะสมใช้กับสถานะรับบางส่วนเท่านั้น ถ้ารับครบระบบจะคำนวณจากยอดสุทธิ');
   if (supplied('paid_date') && payment !== 'paid' && payment !== 'partial') return fail('ระบุสถานะรับครบหรือรับบางส่วนพร้อมวันที่รับเงินจริง', ['สถานะการชำระ']);
-  if (supplied('paid_date') && (!date(args.paid_date) || args.paid_date > today)) return fail('วันที่รับเงินต้องเป็นวันที่จริง YYYY-MM-DD และไม่เกินวันนี้');
+  if (supplied('paid_date') && (!date(args.paid_date) || args.paid_date > today)) return fail('วันที่รับเงินต้องเป็นวันที่จริง YYYY-MM-DD และไม่เกินวันนี้ ถ้าเงินจะเข้าวันข้างหน้า ให้ตั้งวันครบกำหนดรับเงินแทน (pay_date)');
 
   const value = supplied('value') ? roundMoney(args.value as number) : job.value;
   if (supplied('value') && value <= 0) return fail('มูลค่างานต้องมากกว่า 0 หลังปัดเป็นสตางค์');
@@ -68,7 +68,13 @@ export function calculateJobFinancialEdit(
   changes.push({ label: 'ยอดรับสุทธิทั้งงาน', value: `${baht(roundMoney(job.value - oldWht))} → ${baht(net)}` });
 
   let finalReceived = received;
-  if (payment === 'unpaid') {
+  // Recorded as received on a day still to come (before 2026-12-24 a new job could be): that money never came, so "ยังไม่ได้รับเงิน"
+  // puts it right and nothing real is erased. The day stays as the day the client pays.
+  const neverCame = wasPaid && date(job.payDate) && job.payDate > today && !job.depositDate && !(job.depositAmount ?? 0);
+  if (payment === 'unpaid' && neverCame) {
+    finalReceived = 0;
+    Object.assign(patch, { status: statusFor(job, statuses, 'pending'), paymentStatus: 'unpaid' });
+  } else if (payment === 'unpaid') {
     if (received > 0 || wasPaid || (job.depositAmount ?? 0) > 0 || job.depositDate) return fail('งานนี้มีประวัติรับเงินแล้ว จึงเปลี่ยนเป็นยังไม่จ่ายโดยล้างประวัติไม่ได้ กรุณาตรวจในหน้าแก้ไขงาน');
     Object.assign(patch, { status: statusFor(job, statuses, 'pending'), paymentStatus: 'unpaid' });
   } else if (payment === 'paid' || payment === 'partial') {

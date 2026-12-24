@@ -28,7 +28,7 @@ test('questions about the account, records, hellos and tax still go to เลข
 
 test('one clear record becomes เลขา\'s own tool call with the LINE defaults', () => {
   assert.deepEqual(presetRecordCall('บันทึกงานตัดต่อ 3000', '2026-12-03')?.args,
-    { name: 'ตัดต่อ', value: 3000, client: 'ไม่ระบุ', wht_rate: 0, delivered: false, payment_status: 'unpaid', credit_term_days: 0, start_date: '2026-12-03' });
+    { name: 'ตัดต่อ', value: 3000, client: 'ไม่ระบุ', wht_rate: 0, delivered: true, delivery_date: '2026-12-03', payment_status: 'unpaid', credit_term_days: 0, pay_day_unsaid: true, start_date: '2026-12-03' });
   const coffee = presetRecordCall('เมื่อวาน ค่ากาแฟ 60', '2026-12-03');
   assert.equal(coffee?.name, 'propose_add_expense');
   assert.deepEqual(coffee?.args, { name: 'ค่ากาแฟ', amount: 60, category: 'อาหาร', date: '2026-12-02' });

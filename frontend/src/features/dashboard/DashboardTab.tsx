@@ -5,6 +5,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { Job, Goal, AppSettings, StatusOption, NotifSettings, Expense } from '../../../../shared/types';
 import { jobNetReceivable } from '../../../../shared/wht';
+import { payDayOf } from '../../../../shared/payDay';
 import { installmentLabel, formatCurrency, formatMonthKey, getRelativeDaysText, getMonthKey, safeFormatThaiDate, withMonth, currentMonthKeyNow, dateLocale, toLocalDateKey } from '../../utils';
 import { motion } from 'motion/react';
 import { X } from 'lucide-react';
@@ -428,8 +429,8 @@ export default function DashboardTab({
     if (j.isPosted === false && !j.postDate) {
       return { ...j, daysText: tr("ยังไม่ส่งงาน"), isOverdue: false, daysCount: Number.MAX_SAFE_INTEGER, noDueDate: true };
     }
-    const rel = getRelativeDaysText(j.payDate || j.postDate);
-    return { ...j, daysText: rel.text, isOverdue: rel.isOverdue, daysCount: rel.daysCount, noDueDate: !(j.payDate || j.postDate) };
+    const due = payDayOf(j), rel = getRelativeDaysText(due);
+    return { ...j, daysText: rel.text, isOverdue: rel.isOverdue, daysCount: due ? rel.daysCount : Number.MAX_SAFE_INTEGER, noDueDate: !due };
   };
 
   const filteredUnpaidJobs = React.useMemo(() => {
@@ -463,9 +464,9 @@ export default function DashboardTab({
     let onTrackCount = 0;
 
     const mapped = unpaidJobs.map(j => {
-      const rel = getRelativeDaysText(j.payDate || j.postDate);
+      const due = payDayOf(j), rel = getRelativeDaysText(due);
       const isOverdue = rel.isOverdue;
-      const isDueSoon = !isOverdue && rel.daysCount >= 0 && rel.daysCount <= 7;
+      const isDueSoon = Boolean(due) && !isOverdue && rel.daysCount >= 0 && rel.daysCount <= 7;
       const isOnTrack = !isOverdue && !isDueSoon;
 
       totalUnpaid += j.pending;
@@ -755,12 +756,12 @@ export default function DashboardTab({
   const upcomingPayments = React.useMemo(() => jobs
     .filter(j => j.pending > 0 && j.isPosted !== false)
     .map(j => {
-      const rel = getRelativeDaysText(j.payDate || j.postDate);
+      const due = payDayOf(j), rel = getRelativeDaysText(due);
       return {
         ...j,
         daysText: rel.text,
         isOverdue: rel.isOverdue,
-        daysCount: rel.daysCount,
+        daysCount: due ? rel.daysCount : Number.MAX_SAFE_INTEGER,
       };
     })
     .sort((a, b) => {
