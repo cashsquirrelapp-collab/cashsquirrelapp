@@ -1,6 +1,6 @@
 import React from 'react';
 import WelcomeOnboarding, { type OnboardingResult } from './WelcomeOnboarding';
-import LineQuickStart, { readKeep, type QuickUse } from './LineQuickStart';
+import { readKeep, type QuickUse } from './lineKeep';
 import LineLinkExisting from './LineLinkExisting';
 import { tr, trServer } from '../../i18n/tr';
 
@@ -36,8 +36,8 @@ export default function LineStartPage() {
   // มีบัญชีอยู่แล้ว (owner, 2026-11-14: one account however you come in): link the website's account instead of a new one.
   // Opened from มีบัญชีอยู่แล้ว on a connect card (link=1; on the preview too) it starts on the sign-in screen.
   const [linking, setLinking] = React.useState(() => handoff?.link === true || (preview && new URLSearchParams(window.location.search).get('link') === '1'));
-  // One screen is the default (owner, 2026-12-04: "ใช้แบบสั้น", after the 2026-11-13 full welcome): a name, the
-  // agreements and one button. Then straight to the chat (services/lineTry.ts buildTryWelcomeBack); the
+  // One screen is the default (owner, 2026-12-04: "ใช้แบบสั้น"): the welcome's own first step, the name (2026-12-24: "เอาแบบเดิมกูกลับคืนมา",
+  // after a plainer form of mine), with the agreements under it. Then straight to the chat (services/lineTry.ts buildTryWelcomeBack); the
   // sheet and the kind of work are asked there after a day or more of use (services/lineNudges.ts). The website's own welcome, every question, stays on ?full=1.
   const [full] = React.useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('full'));
   const mobile = typeof window !== 'undefined' && window.innerWidth < 744;
@@ -70,11 +70,11 @@ export default function LineStartPage() {
     window.location.replace(target && target.origin === window.location.origin && !target.hash ? target.href : '/liff-add.html?done=1');
   };
 
-  const quick = async ({ name, use }: { name: string; use: QuickUse | null }) => {
+  const quick = async (name: string) => {
     if (!handoff) throw new Error(tr("กรุณาเปิดหน้านี้ใหม่จากแชท LINE"));
     // The rest of the welcome questions come later, one at a time in the chat: the record says so (skipped at step 2).
     const body: Record<string, unknown> = { idToken: handoff.idToken, name, skippedAtStep: 2, agreed: true };
-    if (use) body.use = use;
+    if (handoff.use) body.use = handoff.use;
     if (handoff.keep) body.keep = handoff.keep;
     if (handoff.destination) body.destination = handoff.destination;
     const response = await fetch('/api/line-signup', {
@@ -86,7 +86,7 @@ export default function LineStartPage() {
     if (!response.ok) throw new Error(reply.error || tr("เริ่มใช้งานไม่สำเร็จ กรุณาลองอีกครั้ง"));
     try { sessionStorage.removeItem(LINE_SIGNUP_KEY); } catch { /* the token expires on its own */ }
     const target = reply.destination ? new URL(reply.destination, window.location.origin) : null;
-    window.location.replace(target && target.origin === window.location.origin && !target.hash ? target.href : '/liff-add.html?done=1');
+    return () => window.location.replace(target && target.origin === window.location.origin && !target.hash ? target.href : '/liff-add.html?done=1');
   };
 
   const linkExisting = async ({ email, password }: { email: string; password: string }) => {
@@ -117,7 +117,8 @@ export default function LineStartPage() {
       </main>
     );
     if (linking) return <LineLinkExisting mobile={mobile} onLink={async () => { setPreviewDone(true); }} onBack={() => setLinking(false)} />;
-    if (!full) return <LineQuickStart mobile={mobile} initialName="" initialUse={null} keep={readKeep(new URLSearchParams(window.location.search).get('keep'))} onStart={async () => { setPreviewDone(true); }} onHaveAccount={() => setLinking(true)} />;
+    if (!full) return <WelcomeOnboarding mode="line" mobile={mobile} accountName="" onFinish={async () => undefined} onSkip={async () => undefined} onClose={() => undefined} onHaveAccount={() => setLinking(true)}
+      nameOnly={{ keep: readKeep(new URLSearchParams(window.location.search).get('keep')), onStart: async () => () => setPreviewDone(true) }} />;
     return <WelcomeOnboarding mode="line" mobile={mobile} accountName="" showUnreleased={showUnreleased} onFinish={async () => { setPreviewDone(true); }} onSkip={async () => undefined} onClose={() => undefined} onHaveAccount={() => setLinking(true)} />;
   }
   if (!handoff) {
@@ -131,6 +132,7 @@ export default function LineStartPage() {
     );
   }
   if (linking) return <LineLinkExisting mobile={mobile} onLink={linkExisting} onBack={() => setLinking(false)} />;
-  if (!full) return <LineQuickStart mobile={mobile} initialName={handoff.name} initialUse={handoff.use} keep={readKeep(handoff.keep)} onStart={quick} onHaveAccount={() => setLinking(true)} />;
+  if (!full) return <WelcomeOnboarding mode="line" mobile={mobile} accountName={handoff.name} onFinish={finish} onSkip={async () => undefined} onClose={() => undefined} onHaveAccount={() => setLinking(true)}
+    nameOnly={{ keep: readKeep(handoff.keep), onStart: quick }} />;
   return <WelcomeOnboarding mode="line" mobile={mobile} accountName={handoff.name} showUnreleased={showUnreleased} onFinish={finish} onSkip={async () => undefined} onClose={() => undefined} onHaveAccount={() => setLinking(true)} />;
 }

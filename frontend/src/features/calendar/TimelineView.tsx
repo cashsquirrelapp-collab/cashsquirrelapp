@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, Info, Plus } from 'lucide-react';
+import { DressButton } from './BoardActs';
 import { AppSettings, Expense, Job } from '../../../../shared/types';
 import { firstActivityMonth, fixedExpenseForMonth } from '../../../../shared/monthlySummary';
 import { dateLocale, formatCurrency, formatMonthKey, safeFormatThaiDate, toLocalDateKey } from '../../utils';
@@ -61,6 +62,8 @@ interface TimelineViewProps {
   onAddJob: () => void;
   span: TimelineSpan;
   onSpan: (span: TimelineSpan) => void;
+  /** แต่งบอร์ด, while no picture stands over the page (computers; a phone has it in the header). */
+  onDress?: () => void;
   /** Phones (owner, 2026-12-18: "อยากให้มันเหมือนคอม ... จะได้ดูง่ายมากกว่า"): the same timeline in a narrow column, larger words. */
   phone?: boolean;
   /** Opens a job's own page, the same one as from the other views. */
@@ -71,7 +74,7 @@ interface TimelineViewProps {
   pictures?: ReadonlyMap<string, BoardCoverId>;
 }
 
-export function TimelineView({ jobs, expenses, settings, onAddJob, span, onSpan, phone = false, onOpenJob, removal, pictures }: TimelineViewProps) {
+export function TimelineView({ jobs, expenses, settings, onAddJob, span, onSpan, onDress, phone = false, onOpenJob, removal, pictures }: TimelineViewProps) {
   const take = useRemoval();
   const todayKey = toLocalDateKey();
   const currentMonth = todayKey.slice(0, 7);
@@ -115,6 +118,8 @@ export function TimelineView({ jobs, expenses, settings, onAddJob, span, onSpan,
               {tr("เดือนนี้")}</button>
           )}
         </div>
+        <div className="flex items-center gap-2">
+        {!phone && onDress && <DressButton onClick={onDress} />}
         <div className="relative">
           <select
             aria-label={tr("กรองรายการในไทม์ไลน์")}
@@ -125,6 +130,7 @@ export function TimelineView({ jobs, expenses, settings, onAddJob, span, onSpan,
             {FILTERS.map(f => <option key={f.key} value={f.key}>{phone && f.key === 'overdue' ? tr("เกินกำหนด") : tr(f.label)}</option>)}
           </select>
           <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-brand-muted" />
+        </div>
         </div>
       </div>
 

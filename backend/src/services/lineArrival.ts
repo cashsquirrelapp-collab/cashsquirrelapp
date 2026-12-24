@@ -9,6 +9,7 @@ import { lineSignupOn } from './lineFirst.js';
 import { BEGIN_PREFIX, BEGIN_WORDS_MAX, buildLineNotice } from './lineLinkCards.js';
 import { linkedLineAccount } from './lineSession.js';
 import { lineSignupDeps, signUpFromLine } from './lineSignup.js';
+import { helloPictures } from './lineHello.js';
 import { ASK_NAME_TEXT, askName, givenName, isGreeting, metText, USE_LINE_NAME } from './lineName.js';
 import { LINE_READY_TEXT } from './lineTry.js';
 
@@ -165,13 +166,13 @@ export async function arriveInLine(lineUserId: string, event: ArrivalEvent, deps
   if (words === USE_LINE_NAME) {
     const name = await deps.name(lineUserId);
     await openAccount(lineUserId, deps, name);
-    return [{ type: 'text', text: metText(name === LINE_NAME_FALLBACK ? null : name) }];
+    return [{ type: 'text', text: metText(name === LINE_NAME_FALLBACK ? null : name) }, ...helloPictures()];
   }
   const given = words ? givenName(words) : null;
   if (given) {
     // Another message sent at the same moment may have made the account under the LINE name.
     await deps.rename(await openAccount(lineUserId, deps, given), given);
-    return [{ type: 'text', text: metText(given) }];
+    return [{ type: 'text', text: metText(given) }, ...helloPictures()];
   }
   if (!words && !event.file) return [askName()];
   // A hello is met with the question once more; a second one is answered, so nobody is held at it.

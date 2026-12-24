@@ -281,9 +281,8 @@
 .wob-ico.is-logo, .wob-tile.is-picked .wob-ico.is-logo { background: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(28, 25, 23, 0.08); }
 .wob-ico.is-logo img { display: block; object-fit: contain; }
 
-/* ── Signing up in LINE in one tap (LineQuickStart): the welcome look, one screen ───────────────────────────────── */
+/* ── Signing up in LINE in one tap (WelcomeOnboarding nameOnly, LineLinkExisting) ───────────────────────────────── */
 .lq .lq-center { padding: 24px 20px 6vh; }
-.lq .lq-hello { font-size: 56px; }
 .lq-form { width: min(420px, 100%); gap: 0; }
 .lq-label { align-self: flex-start; margin: 22px 0 8px; color: var(--wob-muted); font-size: 13.5px; font-weight: 500; line-height: 1.5; }
 .lq-name { box-shadow: 0 0 0 1px rgba(28, 25, 23, 0.1), 0 14px 30px -20px rgba(28, 25, 23, 0.25); }
@@ -294,12 +293,39 @@
 .lq-keep b { display: flex; justify-content: space-between; gap: 12px; color: var(--wob-ink); font-size: 15px; font-weight: 500; line-height: 1.5; }
 .lq-keep em { font-style: normal; font-weight: 600; }
 .lq-keep em.is-out { color: #C43A3A; } .lq-keep em.is-in { color: #12804F; }
-/* The one-tap start is LINE's default now (owner, 2026-12-04): flat CI orange, no gradient (DESIGN.md flat brick red). */
+/* Flat CI orange, no gradient (DESIGN.md flat brick red). */
 .lq-go { width: 100%; margin-top: 20px; background: #E65F2B; background-image: none; box-shadow: none; }
 .lq-go:hover:not(:disabled) { background: #D4521F; filter: none; }
 .lq-consent { margin-top: 14px !important; color: var(--wob-muted); font-size: 12.5px; line-height: 1.6; }
 .lq-consent a { color: var(--wob-rust); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-.lq.is-phone .lq-hello { font-size: 40px; }
+/* The name alone (owner, 2026-12-24: "จัดองค์ประกอบใหม่ ... ให้เป็นระเบียบ"): the greeting and the field alone in the middle, the small print
+   together at the foot, and the cards straight, in rows, on the same edges as the field. */
+.wob-name-foot { display: flex; flex: none; flex-direction: column; align-items: center; gap: 8px; padding: 0 22px calc(22px + env(safe-area-inset-bottom, 0px)); text-align: center; animation: wob-up 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.94s both; }
+.wob-name-foot .wob-have-account { margin: 0; }
+.wob-consent { color: var(--wob-muted); font-size: 12px; line-height: 1.6; }
+.wob-consent a { color: inherit; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
+.wob-consent > span { display: block; }
+.is-name-only .wob-name-center { padding-bottom: 24px; }
+.is-name-only .wob-name-form .wob-note { margin-top: 16px; }
+.is-name-only .wob-name-form .lq-keep { max-width: 420px; }
+.is-name-only .wob-card { --rr: 0deg !important; }
+.is-name-only .wob-card-float { --fr: 0deg !important; --fy: -5px !important; }
+.is-name-only:not(.is-phone) .wob-card { right: auto; bottom: auto; left: max(24px, calc(50% - 640px)); }
+.is-name-only:not(.is-phone) :is(.wob-card.is-income, .wob-card.is-chat, .wob-card.is-work, .wob-card.is-alarm) { right: max(24px, calc(50% - 640px)); left: auto; }
+.is-name-only:not(.is-phone) :is(.wob-card.is-line, .wob-card.is-income) { top: 14%; }
+.is-name-only:not(.is-phone) :is(.wob-card.is-owed, .wob-card.is-chat) { top: 33%; }
+.is-name-only:not(.is-phone) :is(.wob-card.is-quote, .wob-card.is-work) { top: 54%; }
+.is-name-only:not(.is-phone) :is(.wob-card.is-paid, .wob-card.is-alarm) { top: 73%; }
+.is-name-only.is-phone .wob-name-center { padding-top: calc(clamp(122px, 122px + (100svh - 660px) * 0.35, 200px) + env(safe-area-inset-top, 0px)); }
+.is-name-only.is-phone .wob-card.is-line { left: 22px; top: calc(38px + env(safe-area-inset-top, 0px)); }
+.is-name-only.is-phone .wob-card.is-owed { right: 22px; top: calc(24px + env(safe-area-inset-top, 0px)); }
+.is-name-only.is-phone :is(.wob-card.is-chat, .wob-card.is-alarm) { bottom: calc(140px + env(safe-area-inset-bottom, 0px)); display: block; }
+.is-name-only.is-phone .wob-card.is-chat { left: 22px; width: calc(100% - 44px - 12px - 116px); }
+.is-name-only.is-phone .wob-card.is-chat .wob-card-glass { width: 100%; height: 104px; padding: 13px 14px; }
+.is-name-only.is-phone .wob-card.is-alarm { right: 22px; width: 116px; }
+.is-name-only.is-phone .wob-card.is-alarm .wob-card-orange { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 4px; height: 104px; padding: 12px 14px; border-radius: 22px; }
+.wob-stage.is-phone .wob-card.is-away { opacity: 0; visibility: hidden; }
+@media (max-width: 350px) { .wob-stage.is-phone .wob-hello-line { font-size: 44px; } .wob-stage.is-phone .wob-mascot { width: 50px; height: 50px; } .wob-stage.is-phone .wob-mascot svg { width: 50px; height: 50px; } .wob-stage.is-phone .wob-hello-name { font-size: 38px; } }
 
 /* มีบัญชีอยู่แล้ว (LineLinkExisting.tsx, 2026-11-14): the way to an account made on the website, and back. */
 .wob-have-account { margin-top: 18px; padding: 6px 4px; border: 0; background: none; color: var(--wob-rust); font: inherit; font-size: 14px; font-weight: 600; line-height: 1.5; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

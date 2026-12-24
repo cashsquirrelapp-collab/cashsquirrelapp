@@ -602,12 +602,20 @@ Earlier rounds, for the parts that remain:
 - LINE shows JPEG and PNG only and keeps a picture by its address: a changed picture gets a new `-vN` name.
 
 ### Adding the LINE account (owner, 2026-12-23: "กูจะลดขั้นตอนในการใช้ไลน์ไม่ต้องกรอกสามารถใช้งานได้เลย")
-- One welcome card on adding (`buildLineNotice`): the picture พิมพ์มา เลขาจดให้, ยินดีต้อนรับครับ, one line, then
-  the short terms with protections first and both documents to open. No tour, no start button, no invitation to record something.
-  Its one grey button, มีบัญชีบนเว็บอยู่แล้ว, connects the website's account.
-- Right under it the one thing asked, first and alone (same day: "ถ้าอันแรกให้ตั้งชื่อพออันเดียว ... ถามอันแรก"): ให้เลขาเรียกคุณว่าอะไรดีครับ, with
-  one button, ใช้ชื่อใน LINE. A name is greeted (ยินดีที่ได้รู้จักครับ คุณ…). It never holds anyone: a record, a question or a picture sent instead
-  is answered at once under the LINE name (`services/lineName.ts`, no model call), and a hello is met with the question once more, not twice.
+- Two beats (owner, 2026-12-24: "อยากให้ขึ้นภาพกราฟิกเหมือนเมื่อก่อน ... ถามชื่อเขาก่อน ... น้องก็กระรอกแอนิเมชันตึ้งนึงแล้วเข้าไลน์เลย"). On adding, ONE card (`buildLineNotice`):
+  the big ยินดีต้อนรับครับ picture, one line, the short terms with protections first and both documents, the button ตั้งชื่อและเริ่มใช้งาน and,
+  small, มีบัญชีบนเว็บอยู่แล้ว. The card is kept short: LINE opens its menu by itself, and the squirrel, the terms and the button should all be in sight above it.
+- The button opens the name page: the website welcome's own first step (`WelcomeOnboarding` `nameOnly`), exactly as it was: สวัสดีครับ, the name rising as it is
+  typed, the glass field, the floating cards, then พร้อมแล้วครับ with the squirrel and coins. Owner, 2026-12-24, on two plainer or newer versions of mine: "เอาแบบเดิมกู
+  กลับคืนมา ไม่ชอบแบบนี้". Never replace this page. Laid out in order (same day: "จัดองค์ประกอบใหม่ ... ให้เป็นระเบียบ"): only the greeting, the name and the field stand in the middle;
+  the way to an existing account and the terms are together at the foot, small and grey; the cards stand straight, in rows, on the field's own left and right edges
+  (two above, two below on phones, two columns on computers), and step out when the words need the room. Then the page closes into the chat, where a greeting by name comes with four pictures to swipe (`services/lineHello.ts`). Nothing is asked to be recorded, no plan is sold.
+- Writing works too: a name typed in the chat (or ใช้ชื่อใน LINE) gets the same greeting and pictures. The name holds nobody: a record, a question or
+  a picture sent instead is answered at once under the LINE name (`services/lineName.ts`, no model call), and a hello is met with the question once.
+- The pictures (`scripts/render-line-hello.mts`, `public/line/hello-vN`): Prompt, one theme, หนึ่งวันกับเลขา, on real photographs, the app's own board covers from the
+  desk by the sea to the evening (owner, 2026-12-24, of a drawn sun and ground: "ไม่ชอบพื้นหลังแบบนี้", then "ค" of three). On the welcome the squirrel stands on the
+  photograph's desk with the sun behind it and the words are on the front of the desk. The photographs darken only where words stand, one thing to look at on each,
+  the headline is two lines at most, and everything on them is a real card, screen or document.
 - Writing is the start: the first message or picture makes the account (`services/lineArrival.ts`). Nothing a person wrote is read before that card was in their chat: someone who added LINE earlier gets the card first, with
   ใช้งานเลย, which agrees and sends their own words on.
 - The full menu from the first moment; a page opened from it is signed in, or shows `/line-start`: the name, with LINE's already in, and one button.
@@ -805,7 +813,8 @@ Earlier rounds, for the parts that remain:
   the form begin with their words, and one small grey "ใส่ภาพ" is the way back. No empty frame, no words asking for a picture.
 - แต่งบอร์ด (owner, 2026-12-22: "ให้ผู้ใช้แต่งบอร์ดของตัวเองได้ เช่นใส่ปก ตกแต่งเองได้ คล้ายวิชั่นบอร์ด แต่เป็นบอร์ดเกี่ยวกับงานและการรับเงิน"): a cover, the
   board's name, a line of their own, pictures and notes pinned to it (8 at most) and the paper under the columns (`settings.boardLook`,
-  shared/boardLook.ts). Nothing stands over the board until they choose it. The app's own covers are 27 photographs of the real world, people at work
+  shared/boardLook.ts). Nothing stands over the board until they choose it. Until then the button แต่งบอร์ด is in
+  every view of งาน (owner, 2026-12-24: "ใส่ปุ่มแต่งบอร์ดให้"): a pill with its word on computers, the palette in the header on phones; with a picture, on the picture alone. The app's own covers are 27 photographs of the real world, people at work
   and places to go (`public/board-covers`, `BoardArt.tsx`), and no drawings (owner, 2026-12-22: "เอารูปที่มึงทำออกให้หมดเอากราฟิกจริงๆที่เป็นโลกคนจริงๆมาใส่"; a drawing
   chosen before is the photograph nearest to it): warm or calm light, no face to know, no brand name or writing to read, free for commercial use with the source noted in BoardArt.tsx. What each shows stands on the right, the label on the left.
   A board with words and no picture has them on a solid white label (dark in dark). The label holds the money that came in this month, the money to

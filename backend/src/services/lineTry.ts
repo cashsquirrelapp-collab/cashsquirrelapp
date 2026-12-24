@@ -1,5 +1,6 @@
 import type { LineMessage } from './line.js';
 import { LINE_CARD_COLORS as C, LINE_BRICK, lineAppLink } from './lineCards.js';
+import { helloPictures } from './lineHello.js';
 import { lineSavedCard } from './lineSavedCard.js';
 import { sceneBand, type LineScene } from './lineScenes.js';
 
@@ -87,11 +88,12 @@ export const LINE_READY_TEXT = 'พร้อมใช้งานแล้วค
 /**
  * Right after starting on the page inside LINE: the record tried on an older greeting card, if any, now saved, and one line
  * that the chat is ready. Nobody is asked to record something first any more (owner, 2026-12-23: "ไม่ต้องให้เขาบันทึกอะไร
- * ทั้งนั้น"); the kind of work and the sheet are asked in the chat later (lineNudges.ts).
+ * ทั้งนั้น"); the kind of work and the sheet are asked in the chat later (lineNudges.ts). Under it, the four pictures of what เลขา does
+ * (owner, 2026-12-24; lineHello.ts), in the same push.
  */
 export function buildTryWelcomeBack(first: TryDraft | null, name: string | null): LineMessage[] {
   const text = first ? LINE_READY_TEXT : `ยินดีต้อนรับครับ${name ? ` คุณ${name}` : ''}\n${LINE_READY_TEXT}`;
-  if (!first) return [{ type: 'text', text }];
+  if (!first) return [{ type: 'text', text }, ...helloPictures()];
   const income = first.kind === 'income';
   return [
     lineSavedCard({ kind: income ? 'income' : 'expense', altText: `บันทึกแล้ว ${first.name} ${income ? '+' : '−'}${baht(first.amount)}`,

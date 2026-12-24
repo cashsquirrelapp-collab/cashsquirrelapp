@@ -362,6 +362,8 @@ for (const [width, height, dark, id] of [[1440, 900, false, 'filmset'], [1440, 9
     for (const name of ['ปฏิทิน', 'ไทม์ไลน์', width < 744 ? 'รายการ' : 'ตาราง']) {
       await page.getByRole('tab', { name, exact: true }).click();
       await expect(page.getByRole('tab', { name, exact: true })).toHaveAttribute('aria-selected', 'true');
+      // The board fades out first, slowly where there is no graphics card; its words are not read while they leave.
+      await expect(page.getByTestId('board-card')).toHaveCount(0, { timeout: 15_000 });
       await page.waitForTimeout(500);
       expect((await pictureContrast(page)).filter(spot => spot.ratio < spot.need), name).toEqual([]);
     }
@@ -430,5 +432,33 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) test(`${width}
     const spots = (await pictureContrast(page)).filter(spot => spot.what.startsWith('board '));
     expect(spots.length, cover).toBeGreaterThan(3);
     expect(spots.filter(spot => spot.ratio < spot.need), cover).toEqual([]);
+  }
+});
+
+// Owner, 2026-12-24: "ใส่ปุ่มแต่งบอร์ดให้". The button stood on บอร์ด alone, so whoever opened งาน on another view never met it.
+for (const [device, width, height] of [['computer', 1440, 900], ['iPad', 820, 1180], ['phone', 390, 844], ['phone 320', 320, 640]] as const) test(`${device}: every view has แต่งบอร์ด while there is no picture, and the picture's own once there is`, async ({ page }) => {
+  await open(page, width, height);
+  const views = [[width < 744 ? 'รายการ' : 'ตาราง', 'table'], ['ปฏิทิน', 'calendar'], ['ไทม์ไลน์', 'timeline'], ['บอร์ด', 'board']] as const;
+  for (const [name, file] of views) {
+    await page.getByRole('tab', { name, exact: true }).click();
+    const dress = page.getByRole('button', { name: 'แต่งบอร์ด', exact: true });
+    await expect(dress, name).toHaveCount(1);
+    await expect(dress, name).toBeInViewport();
+    expect((await dress.boundingBox())!.height, name).toBeGreaterThanOrEqual(width < 744 ? 40 : 32);
+    await page.waitForTimeout(700);
+    expect(await textOverlapIssues(page), name).toEqual([]);
+    await noSideScroll(page);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/dress-${device.replace(' ', '')}-${file}.png` });
+  }
+  // From the calendar: the panel opens there, and the picture is over every view after.
+  await page.getByRole('tab', { name: 'ปฏิทิน', exact: true }).click();
+  await page.getByRole('button', { name: 'แต่งบอร์ด', exact: true }).click();
+  await panel(page).getByRole('button', { name: 'ปก ทิวเขา' }).click();
+  await panel(page).getByRole('button', { name: /^(ปิด|เสร็จ)$/ }).first().click();
+  await expect(panel(page)).toHaveCount(0);
+  for (const [name] of views) {
+    await page.getByRole('tab', { name, exact: true }).click();
+    await expect(cover(page), name).toBeVisible();
+    await expect(page.getByRole('button', { name: 'แต่งบอร์ด', exact: true }), name).toHaveCount(1);
   }
 });

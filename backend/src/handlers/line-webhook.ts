@@ -274,8 +274,8 @@ export function connectFirstFor(messageText: string | null): LineMessage[] {
 }
 
 /**
- * A follow (someone added the OA): one welcome card with the short terms, and nothing to fill in (owner, 2026-12-23;
- * services/lineArrival.ts). The next thing the person sends is answered. With sign-up in LINE off, the tour and the
+ * A follow (someone added the OA): one welcome card with the big picture, the short terms and one button to the page that asks
+ * their name (owner, 2026-12-24). The next thing the person sends is answered too, pressed or not (services/lineArrival.ts). With sign-up in LINE off, the tour and the
  * website's way in as before.
  */
 async function answerFollow(event: LineEvent, accessToken: string): Promise<void> {
@@ -284,7 +284,7 @@ async function answerFollow(event: LineEvent, accessToken: string): Promise<void
   if (!(await claimOnce(event.webhookEventId))) return;
   const linked = await findUserByLineId(lineUserId);
   if (lineSignupOn()) {
-    await reply(accessToken, event.replyToken, [buildLineNotice({ liffId: process.env.LIFF_ID, linked: Boolean(linked) }), ...(linked ? [] : [askName()])]);
+    await reply(accessToken, event.replyToken, [buildLineNotice({ liffId: process.env.LIFF_ID, linked: Boolean(linked) }), ...(linked || process.env.LIFF_ID ? [] : [askName()])]);
     // Kept only once the card is in the chat: it is what the person agrees to by writing.
     if (!linked) await noticeShown(lineUserId);
     // LINE drops a chat's own menu when it is blocked.

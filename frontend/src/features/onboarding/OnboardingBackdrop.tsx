@@ -100,13 +100,33 @@ function CardBody({ id, name }: { id: BackdropCard; name: string }) {
   }
 }
 
-export function OnboardingBackdrop({ phone, still, quiet, name, lit }: {
-  phone: boolean; still: boolean; quiet: boolean; name: string; lit: ReadonlySet<BackdropCard>;
+/** Phones: a card steps out while the words reach down to it (a long name, a small screen, a record carried along). */
+function useClearOf(phone: boolean, quiet: boolean, words?: React.RefObject<HTMLElement | null>) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  // After the page is painted: the form beside this one is only there then.
+  React.useEffect(() => {
+    const board = ref.current, form = words?.current;
+    if (!phone || quiet || !board || !form || typeof ResizeObserver === 'undefined') return undefined;
+    const look = () => {
+      const end = form.getBoundingClientRect().bottom - board.getBoundingClientRect().top;
+      for (const card of board.querySelectorAll<HTMLElement>('.wob-card.is-chat, .wob-card.is-alarm')) card.classList.toggle('is-away', end + 20 > card.offsetTop);
+    };
+    const watch = new ResizeObserver(look);
+    watch.observe(board); watch.observe(form); if (form.parentElement?.firstElementChild) watch.observe(form.parentElement.firstElementChild);
+    look();
+    return () => watch.disconnect();
+  }, [phone, quiet, words]);
+  return ref;
+}
+
+export function OnboardingBackdrop({ phone, still, quiet, name, lit, words }: {
+  phone: boolean; still: boolean; quiet: boolean; name: string; lit: ReadonlySet<BackdropCard>; words?: React.RefObject<HTMLElement | null>;
 }) {
+  const board = useClearOf(phone, quiet, words);
   // Phones: the questions need the whole screen, so the cards stay on the name step only.
   const places = phone ? (quiet ? [] : PHONE) : WIDE;
   return (
-    <div className={`wob-backdrop${quiet ? ' is-quiet' : ''}${still ? ' is-still' : ''}`} aria-hidden="true">
+    <div ref={board} className={`wob-backdrop${quiet ? ' is-quiet' : ''}${still ? ' is-still' : ''}`} aria-hidden="true">
       {places.map(place => (
         <div key={place.id} className={`wob-card is-${place.id}${lit.has(place.id) ? ' is-lit' : ''}`}
           style={{ '--d': `${place.delay}s`, '--r': `${place.tilt}deg`, '--rr': `${place.rest}deg` } as React.CSSProperties}>

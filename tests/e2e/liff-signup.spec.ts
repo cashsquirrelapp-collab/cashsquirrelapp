@@ -196,29 +196,41 @@ test('ข้ามก่อน in LINE keeps what was picked, goes to the agreem
   expect(sent.find(item => item.url === 'line-signup')?.body).toEqual({ idToken: 'token', name: 'Park LINE', workType: 'student', occupations: [], goals: [], skippedAtStep: 3, agreed: true });
 });
 
-// One tap on ?quick=1 (the website's full welcome is the default in LINE again, owner 2026-11-13: "กูชอบธีมเดิม").
+// The name alone, on the welcome's own first step; every question is on ?full=1.
 const KEEP = Buffer.from(JSON.stringify({ k: 'e', n: 'ข้าวมันไก่', a: 50 })).toString('base64url');
-for (const device of [{ name: 'phone', width: 390 }, { name: 'iPad', width: 768 }]) {
+for (const device of [{ name: 'phone', width: 390 }, { name: 'small phone', width: 320 }, { name: 'iPad', width: 768 }, { name: 'computer', width: 1440 }]) {
   test(`one tap: the LINE name in, only the name asked, the tried record kept as the first (${device.name})`, async ({ page }) => {
     const sent = await open(page, { width: device.width, query: `?start=1&use=personal&keep=${KEEP}` });
     await expect(page).toHaveURL(/\/line-start$/);
-    // The website's full welcome is the default again (owner, 2026-11-13); the one-tap screen is on ?quick=1.
-    await expect(page.getByTestId('line-quick-start')).toHaveCount(0);
-    await page.goto('/line-start?quick=1');
+    // The welcome's own first step, as it always was (owner, 2026-12-24: "หน้าจอสวัสดีครับแล้วพิมพ์ชื่อเอาแบบเดิมกูกลับคืนมา"), then straight to the chat.
     const screen = page.getByTestId('line-quick-start');
     // Only the name is asked (owner, 2026-12-23: "ถ้าอันแรกให้ตั้งชื่อพออันเดียว"), the LINE one already in; a choice from an older card goes along.
     await expect(screen.locator('input')).toHaveCount(1);
-    await expect(screen.getByLabel('ให้เลขาเรียกคุณว่า')).toHaveValue('Park LINE');
+    await expect(screen.locator('#wob-name')).toHaveValue('Park LINE');
+    await expect(screen.locator('.wob-hello-name')).toContainText('Park LINE');
+    await expect(screen.getByRole('link', { name: 'เงื่อนไขการใช้งาน' })).toHaveAttribute('href', '/terms.html');
+    await expect(screen.getByRole('link', { name: 'นโยบายความเป็นส่วนตัว' })).toHaveAttribute('href', '/privacy.html');
     await expect(screen.getByRole('radio')).toHaveCount(0);
     for (const words of ['ใช้ส่วนตัว', 'ฟรีแลนซ์ / ร้านค้า', 'บริษัท / สำนักงาน']) await expect(screen.getByText(words)).toHaveCount(0);
     await expect(screen.getByTestId('line-quick-keep')).toContainText('ข้าวมันไก่');
     await expect(screen.getByTestId('line-quick-keep')).toContainText('−฿50');
-    await page.waitForTimeout(1600);
+    await page.waitForTimeout(2200);
     expect(await textOverlapIssues(page)).toEqual([]);
+    // The floating cards behind keep clear of the words, a long name and a record carried along included.
+    const met = () => page.evaluate(() => { const words = document.querySelector('.wob-name')!, boxes = [...words.querySelectorAll('.wob-hello-words, .wob-hello-name > span, .wob-name-form > *, .wob-name-foot > *')].map(node => node.getBoundingClientRect());
+      return [...document.querySelectorAll<HTMLElement>('.wob-card')].filter(card => getComputedStyle(card).visibility !== 'hidden' && card.offsetParent).filter(card => { const c = card.getBoundingClientRect();
+        return boxes.some(b => b.left < c.right && b.right > c.left && b.top < c.bottom && b.bottom > c.top); }).map(card => card.className); });
+    if (device.width < 744) {
+      expect(await met()).toEqual([]);
+      await screen.locator('#wob-name').fill('คุณหนูมายด์ สตูดิโอถ่ายภาพ');
+      await expect.poll(met).toEqual([]);
+      await screen.locator('#wob-name').fill('Park LINE');
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     await page.screenshot({ path: `test-results/line-quick-start-${device.name}.png` });
     await screen.getByRole('button', { name: 'ยอมรับและเริ่มใช้งาน' }).click();
-    await expect(page.getByText('พร้อมแล้วครับ')).toBeVisible();
+    // The squirrel cheers by name, then the page closes into the chat.
+    await expect(page.locator('.wob-done-title')).toHaveText('พร้อมแล้วครับ คุณ Park LINE');
     await page.waitForURL(/liff-add\.html\?done=1/, { timeout: 15_000 });
     expect(sent.find(item => item.url === 'line-signup')?.body).toEqual({ idToken: 'token', name: 'Park LINE', skippedAtStep: 2, agreed: true, use: 'personal', keep: KEEP });
   });
@@ -227,13 +239,13 @@ for (const device of [{ name: 'phone', width: 390 }, { name: 'iPad', width: 768 
 test('one tap asks for a name of two letters, and works without a greeting choice or a tried record', async ({ page }) => {
   const sent = await open(page);
   await expect(page).toHaveURL(/\/line-start$/); // the LINE page moves on here by itself: opening another address before that breaks off
-  await page.goto('/line-start?quick=1');
+  await page.goto('/line-start');
   const screen = page.getByTestId('line-quick-start');
   await expect(screen.getByTestId('line-quick-keep')).toHaveCount(0);
-  await screen.locator('#lq-name').fill('ก');
+  await screen.locator('#wob-name').fill('ก');
   await screen.getByRole('button', { name: 'ยอมรับและเริ่มใช้งาน' }).click();
-  await expect(screen.locator('.wob-error')).toHaveText('กรุณาใส่ชื่ออย่างน้อย 2 ตัวอักษร');
-  await screen.locator('#lq-name').fill('ปาร์ค');
+  await expect(screen.locator('.wob-note')).toHaveText('ชื่อต้องมีอย่างน้อย 2 ตัวอักษร');
+  await screen.locator('#wob-name').fill('ปาร์ค');
   await screen.getByRole('button', { name: 'ยอมรับและเริ่มใช้งาน' }).click();
   await page.waitForURL(/liff-add\.html\?done=1/, { timeout: 15_000 });
   expect(sent.find(item => item.url === 'line-signup')?.body).toEqual({ idToken: 'token', name: 'ปาร์ค', skippedAtStep: 2, agreed: true });

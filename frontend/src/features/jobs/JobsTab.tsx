@@ -41,6 +41,7 @@ import { jobFromDraft } from '../calendar/jobDraft';
 import { tableOrder, type TableSort } from '../calendar/boardData';
 import { useFileCounts } from '../calendar/useFileCounts';
 import { useBoardTop } from '../calendar/useBoardTop';
+import { DressButton } from '../calendar/BoardActs';
 import { autoPictures, picturesOf } from '../calendar/cardPicture';
 import { JobThumb } from '../calendar/JobPicture';
 import type { BoardLook } from '../../../../shared/boardLook';
@@ -896,6 +897,7 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
             {/* The original mascot as a faint white shape, as on the overview's header. */}
             <span className="ksm-pagehero-mascot" aria-hidden="true"><Mascot mood="happy" action="hold-baht" animated={false} size={48} /></span>
             <h2 id="jobs-title">{tr("งานของฉัน")}</h2>
+            {top.onDress && <DressButton phone onClick={top.onDress} />}
             <button
               type="button"
               className={`ksm-toolbtn${activeFilterCount > 0 || sortBy !== 'recent' ? ' is-active' : ''}`}
@@ -1019,6 +1021,7 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
           </button>
         </div>
         <div data-toast-under className="work-acts">
+        {top.onDress && <DressButton onClick={top.onDress} />}
         {onSheetSync && <SheetOpenButton kind="jobs" />}
         {onOpenImport && (
           <button type="button" onClick={onOpenImport} className={uiSecondaryButton} data-testid="jobs-import-button">

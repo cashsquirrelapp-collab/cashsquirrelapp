@@ -61,6 +61,12 @@ function Part({ node, dir, index, spacing }: { node: Node; dir: Dir; index: numb
   }
 }
 
+/** The dark foot under the words on a job's photograph. */
+function shade(value: unknown): string | undefined {
+  const g = value as { type?: string; angle?: string; startColor?: string; centerColor?: string; centerPosition?: string; endColor?: string } | undefined;
+  return g?.type === 'linearGradient' ? `linear-gradient(${g.angle}, ${g.startColor}${g.centerColor ? `, ${g.centerColor} ${g.centerPosition ?? '50%'}` : ''}, ${g.endColor})` : undefined;
+}
+
 function Box({ node, style }: { node: Node; style?: React.CSSProperties }) {
   const dir = (str(node.layout) ?? 'vertical') as Dir;
   const kids = (node.contents as Node[] | undefined) ?? [];
@@ -71,7 +77,7 @@ function Box({ node, style }: { node: Node; style?: React.CSSProperties }) {
     justifyContent: str(node.justifyContent) as React.CSSProperties['justifyContent'],
     padding: pad, paddingTop: px(node.paddingTop) ?? pad, paddingBottom: px(node.paddingBottom) ?? pad,
     paddingLeft: px(node.paddingStart) ?? pad, paddingRight: px(node.paddingEnd) ?? pad,
-    background: str(node.backgroundColor), borderRadius: px(node.cornerRadius),
+    background: shade(node.background) ?? str(node.backgroundColor), borderRadius: px(node.cornerRadius),
     borderStyle: node.borderWidth ? 'solid' : undefined, borderWidth: node.borderWidth ? (BORDER[String(node.borderWidth)] ?? String(node.borderWidth)) : undefined,
     borderColor: str(node.borderColor), width: str(node.width), height: str(node.height), maxWidth: str(node.maxWidth),
     overflow: node.cornerRadius ? 'hidden' : undefined, boxSizing: 'border-box', ...style,

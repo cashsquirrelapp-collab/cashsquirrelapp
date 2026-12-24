@@ -37,6 +37,8 @@ export function useBoardTop({ settings, jobs, phone, onDressBoard, onCrown }: {
     /** What there is without a picture, over the board only. */
     plain: !crowned && cover,
     board: { paper: look.paper, onDress: covered ? undefined : dress },
+    /** แต่งบอร์ด in the page's own bar while there is no picture, in every view. */
+    onDress: crowned ? undefined : dress,
     dresser: onDressBoard && <BoardDresser phone={phone} open={dressing} look={look} onChange={onDressBoard} onClose={() => setDressing(false)} />,
   };
 }

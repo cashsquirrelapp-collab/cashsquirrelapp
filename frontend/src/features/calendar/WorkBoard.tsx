@@ -10,7 +10,7 @@ import { deliveryEdit, hasInstallments } from '../jobs/jobFieldEdits';
 import { NewJobCard, NewJobRow } from './NewJob';
 import type { JobDraft } from './jobDraft';
 import { AddStage } from './AddStage';
-import { AddJobButton, ManageStagesButton } from './BoardActs';
+import { AddJobButton, DressButton, ManageStagesButton } from './BoardActs';
 import { CarryLayer, useCarry } from './CarryCard';
 import { StageDialog } from './StagePicker';
 import { StageEditButton, StageField, type StageEditing } from './StageMenu';
@@ -290,7 +290,7 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
         <div className="wb-bar">
           <p>{tr("ยังไม่ส่ง {0} งาน", open)}{onMove && stages.length > 0 && <span> · {movable ? tr("ลากการ์ดเพื่อย้ายสถานะ ลากชื่อช่องเพื่อสลับที่") : tr("ลากการ์ดเพื่อย้ายสถานะ กดการ์ดเพื่อดูบรีฟและไฟล์")}</span>}{removal && open > 0 && !phone && <span className="wb-mouse"> · {tr("คลิกขวาเพื่อลบ")}</span>}</p>
           <div>
-            {onDress && <button type="button" className="wb-act" onClick={onDress}><Palette aria-hidden="true" />{tr("แต่งบอร์ด")}</button>}
+            {onDress && <DressButton onClick={onDress} />}
             {onManage && stages.length > 0 && <ManageStagesButton stages={stages} onClick={onManage} />}
             {add && <AddJobButton onClick={() => add(columns.find(column => !isEnd(column.id))?.id ?? NO_STAGE)} />}
           </div>

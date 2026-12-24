@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { accountForLine, arriveInLine, beginWords, forgetNotice, lineAccountName, noticeShown, type ArrivalDeps } from '../backend/src/services/lineArrival.js';
 import { BEGIN_WORDS_MAX, buildLineNotice } from '../backend/src/services/lineLinkCards.js';
+import { helloPictures, LINE_HELLO } from '../backend/src/services/lineHello.js';
 import { LINE_READY_TEXT } from '../backend/src/services/lineTry.js';
 import { ASK_NAME_TEXT, givenName, isGreeting, metText, USE_LINE_NAME } from '../backend/src/services/lineName.js';
 import { linkCodeWhileLinked, LINK_NOW, openBegin, type LineEvent } from '../backend/src/handlers/line-webhook.js';
@@ -37,19 +38,24 @@ function line(over: Partial<ArrivalDeps> = {}) {
 const json = (value: unknown) => JSON.stringify(value);
 const buttons = (card: any) => (card.contents.footer?.contents ?? []) as any[];
 
-test('the welcome: one card with the short terms, a name to give and nothing to record', () => {
+test('the welcome: the big picture, the short terms, one button to the name page and nothing to record', () => {
   const card = buildLineNotice({ liffId: 'LIFF-1' }) as any;
   assert.equal(card.contents.type, 'bubble');
-  assert.match(json(card), /ยินดีต้อนรับครับ/);
+  assert.match(card.altText, /ยินดีต้อนรับครับ/);
+  // The picture says the welcome; the words are not said twice.
+  assert.equal(card.contents.hero.url, `https://cards.example.com/line/${LINE_HELLO}/welcome.jpg`);
+  assert.doesNotMatch(json(card.contents.body), /ยินดีต้อนรับ/);
   assert.match(json(card), /ตั้งชื่อให้เลขาเรียก แล้วใช้งานในแชทนี้ได้เลย/);
   // Protections first, then what starting to chat means, with both documents to open.
-  const lines = card.contents.body.contents[3].contents.map((row: any) => row.contents[1].text);
+  const lines = card.contents.body.contents[1].contents.map((row: any) => row.contents[1].text);
   assert.match(lines[0], /ใช้เพื่อตอบคุณเท่านั้น ไม่ถูกนำไปฝึก AI/);
-  assert.match(lines[2], /เมื่อเริ่มคุย .*ยอมรับเงื่อนไขการใช้งานและนโยบายความเป็นส่วนตัว/);
+  assert.match(lines[2], /เมื่อเริ่มใช้งานหรือเริ่มคุย .*ยอมรับเงื่อนไขการใช้งานและนโยบายความเป็นส่วนตัว/);
   assert.ok(json(card).includes('https://cards.example.com/terms.html') && json(card).includes('https://cards.example.com/privacy.html'));
   assert.doesNotMatch(json(card), /ลองพิมพ์|ลองบันทึก|Pro|แพ็กเกจ|นอกประเทศ/);
-  assert.deepEqual(buttons(card).map(button => button.action.label), ['มีบัญชีบนเว็บอยู่แล้ว']);
-  assert.equal(buttons(card)[0].action.uri, 'https://liff.line.me/LIFF-1?start=1&link=1');
+  assert.deepEqual(card.contents.footer.contents.map((item: any) => [item.type, item.action.label, item.action.uri]), [
+    ['button', 'ตั้งชื่อและเริ่มใช้งาน', 'https://liff.line.me/LIFF-1?start=1'], ['text', 'มีบัญชีบนเว็บอยู่แล้ว', 'https://liff.line.me/LIFF-1?start=1&link=1']]);
+  // Without the LINE page there is nothing to press: the name is asked in the chat.
+  assert.equal((buildLineNotice({}) as any).contents.footer, undefined);
   assert.ok(!/\p{Extended_Pictographic}/u.test(json(card)));
   // Someone with an account who added LINE again: their data is still there, no button, and no empty footer (LINE refuses one).
   const again = buildLineNotice({ liffId: 'LIFF-1', linked: true }) as any;
@@ -80,12 +86,12 @@ test('a sticker after the card is answered with the name question and makes no a
 test('the one thing asked is the name, first: it is kept and greeted, and holds nobody', async () => {
   const named = line();
   await noticeShown(U, named.deps);
-  assert.deepEqual(await arriveInLine(U, { words: 'เรียกว่าบอสครับ' }, named.deps), [{ type: 'text', text: metText('บอส') }]);
+  assert.deepEqual(await arriveInLine(U, { words: 'เรียกว่าบอสครับ' }, named.deps), [{ type: 'text', text: metText('บอส') }, ...helloPictures()]);
   assert.deepEqual([named.state.opened, named.state.renamed, named.state.settled], [['บอส'], ['บอส'], 1], 'the name given, not the one LINE shows');
   // One tap for the name LINE already shows.
   const tapped = line();
   await noticeShown(U, tapped.deps);
-  assert.deepEqual(await arriveInLine(U, { words: USE_LINE_NAME }, tapped.deps), [{ type: 'text', text: metText('มายด์') }]);
+  assert.deepEqual(await arriveInLine(U, { words: USE_LINE_NAME }, tapped.deps), [{ type: 'text', text: metText('มายด์') }, ...helloPictures()]);
   assert.deepEqual(tapped.state.opened, ['มายด์']);
   // A hello is met with the question once; the next one is answered.
   const hello = line();
@@ -104,7 +110,21 @@ test('the one thing asked is the name, first: it is kept and greeted, and holds 
   const [card] = await arriveInLine(U, { words: null }, old.deps) as any[];
   assert.equal(buttons(card)[0].action.data, 'begin:');
   assert.match(json(await arriveInLine(U, { words: beginWords('begin:'), agreed: true }, old.deps)), /ให้เลขาเรียกคุณว่าอะไรดีครับ/);
-  assert.deepEqual(await arriveInLine(U, { words: 'มะลิ' }, old.deps), [{ type: 'text', text: metText('มะลิ') }]);
+  assert.deepEqual(await arriveInLine(U, { words: 'มะลิ' }, old.deps), [{ type: 'text', text: metText('มะลิ') }, ...helloPictures()]);
+});
+
+test('what เลขา does, in four pictures under the greeting: one row, one size, each with a line of its own and its file there', () => {
+  const [row, ...more] = helloPictures() as any[];
+  assert.equal(more.length, 0);
+  assert.equal(row.contents.type, 'carousel');
+  const cards = row.contents.contents;
+  assert.equal(cards.length, 4);
+  assert.deepEqual([...new Set(cards.map((card: any) => `${card.size} ${card.hero.aspectRatio}`))], ['mega 360:440'], 'LINE draws a row at one height');
+  assert.equal(new Set(cards.map((card: any) => card.body.contents[0].text)).size, 4);
+  for (const card of cards) assert.equal(readFileSync(`frontend/public${new URL(card.hero.url).pathname}`).subarray(0, 2).toString('hex'), 'ffd8', 'a real JPEG, the only kind beside PNG that LINE shows');
+  // Nothing to record first, no plan sold, and only what LINE does: a voice message is not read.
+  assert.doesNotMatch(json(row), /ลองพิมพ์|ลองบันทึก|Pro|แพ็กเกจ|พูด|เสียง/);
+  assert.ok(Buffer.byteLength(json(row)) < 28_000);
 });
 
 test('a name is read from the answer; a record, a request or a question never is', () => {

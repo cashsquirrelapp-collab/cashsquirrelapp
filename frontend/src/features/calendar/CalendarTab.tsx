@@ -35,6 +35,7 @@ import { useJobWork } from './useJobWork';
 import { useRemoval, type Removal } from './RemoveMenu';
 import { WorkBoard } from './WorkBoard';
 import { useBoardTop } from './useBoardTop';
+import { DressButton } from './BoardActs';
 import { autoPictures, picturesOf } from './cardPicture';
 import { JobThumb } from './JobPicture';
 import type { BoardLook } from '../../../../shared/boardLook';
@@ -634,7 +635,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       : { ...owed, compact: true, note: overdue.count ? `${overdueWords} · ${formatCurrency(overdue.total)}` : undefined };
     return (
       <div className={`page-content ksm ksm-screen${top.crowned ? ' is-crowned-phone' : ''}`}>
-        {top.crown || <MobilePageHero title={tr("งานของฉัน")} box={box} />}
+        {top.crown || <MobilePageHero title={tr("งานของฉัน")} box={box} actions={top.onDress && phoneView !== 'board' && <DressButton phone onClick={top.onDress} />} />}
         {viewSwitch}
         {timeline
           ? <TimelineView phone pictures={pictures} jobs={jobs} expenses={expenses} settings={settings} onAddJob={onAddJob} span={timelineMonths} onSpan={setTimelineMonths} onOpenJob={id => openPeek(id)} removal={jobRemoval} />
@@ -669,7 +670,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       <AnimatePresence mode="wait" initial={false}>
       {pageView === 'timeline' ? (
         <motion.div key="timeline" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: 0.18 }}>
-          <TimelineView pictures={pictures} jobs={jobs} expenses={expenses} settings={settings} onAddJob={onAddJob} span={timelineMonths} onSpan={setTimelineMonths} onOpenJob={id => openPeek(id)} removal={jobRemoval} />
+          <TimelineView onDress={top.onDress} pictures={pictures} jobs={jobs} expenses={expenses} settings={settings} onAddJob={onAddJob} span={timelineMonths} onSpan={setTimelineMonths} onOpenJob={id => openPeek(id)} removal={jobRemoval} />
         </motion.div>
       ) : pageView === 'board' ? (
         <motion.div key="board" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: 0.18 }}>
@@ -722,6 +723,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
               className="ios-seg-item h-8 px-3.5 text-xs"
             >{tr("สัปดาห์")}</button>
           </div>
+          {top.onDress && <DressButton onClick={top.onDress} />}
           {canAppoint && (
             <button type="button" onClick={() => setDialog({ appointment: null, date: selectedKey })} className={`${uiPrimaryButton} h-9 gap-1.5 px-3.5 text-[13px]`}>
               <Plus className="h-4 w-4" aria-hidden="true" />{tr("เพิ่มนัด")}</button>

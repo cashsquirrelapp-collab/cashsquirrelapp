@@ -12,6 +12,7 @@ import {
 } from '../../../../shared/onboarding';
 import { Mascot } from '../../components/mascot/Mascot';
 import { OnboardingBackdrop, type BackdropCard } from './OnboardingBackdrop';
+import { keepBaht, type QuickKeep } from './lineKeep';
 import './onboarding.css';
 
 // Welcome Onboarding (owner brief, 2026-10-28): four short questions after the first sign-in, on the whole screen of
@@ -144,6 +145,13 @@ const COINS = [[-220, -170, 0.2], [230, -150, 0.26], [-260, 60, 0.32], [250, 90,
 const NAME_MIN = 2;
 const NAME_MAX = 60;
 
+/** 'line', the name alone (owner, 2026-12-24: "หน้าจอสวัสดีครับแล้วพิมพ์ชื่อเอาแบบเดิมกูกลับคืนมา"): the same first step, then "พร้อมแล้วครับ" and
+ *  straight to the chat. The button there agrees to the terms, which stand under the field. */
+export type NameOnly = {
+  keep: QuickKeep | null;
+  /** Signs up while the done screen shows, and answers with how to leave; throws with the server's own words when it cannot. */
+  onStart: (name: string) => Promise<() => void>;
+};
 export type OnboardingResult = { answers: OnboardingAnswers; name: string | null; skippedAtStep?: number };
 
 type Props = {
@@ -163,9 +171,10 @@ type Props = {
   showUnreleased?: boolean;
   /** 'line': มีบัญชีอยู่แล้ว, the way to link an account made on the website instead (LineLinkExisting.tsx). */
   onHaveAccount?: () => void;
+  nameOnly?: NameOnly;
 };
 
-export default function WelcomeOnboarding({ mode, mobile, accountName = '', previous, onFinish, onSkip, onClose, showUnreleased = false, onHaveAccount }: Props) {
+export default function WelcomeOnboarding({ mode, mobile, accountName = '', previous, onFinish, onSkip, onClose, showUnreleased = false, onHaveAccount, nameOnly }: Props) {
   const reduce = useReducedMotion() ?? false;
   const [step, setStep] = React.useState(0);
   const [answers, setAnswers] = React.useState<OnboardingAnswers>(() => answersOf(previous));
@@ -183,6 +192,7 @@ export default function WelcomeOnboarding({ mode, mobile, accountName = '', prev
   const otherRef = React.useRef<HTMLInputElement>(null);
   const nameRef = React.useRef<HTMLInputElement>(null);
   const bodyRef = React.useRef<HTMLDivElement>(null);
+  const formRef = React.useRef<HTMLDivElement>(null);
 
   const trimmed = name.replace(/\s+/g, ' ').trim();
   const nameOk = trimmed.length >= NAME_MIN;
@@ -217,6 +227,18 @@ export default function WelcomeOnboarding({ mode, mobile, accountName = '', prev
   const next = async () => {
     if (busy) return;
     if (step === 0 && !nameOk) { setNameTried(true); nameRef.current?.focus(); return; }
+    if (nameOnly) {
+      setBusy('finish'); setError(''); setCelebrating(true);
+      // The account is made while "พร้อมแล้วครับ" shows (owner, 2026-12-17), so nobody waits twice.
+      try {
+        const [leave] = await Promise.all([nameOnly.onStart(trimmed), new Promise(resolve => window.setTimeout(resolve, reduce ? 700 : 1700))]);
+        leave();
+      } catch (failure) {
+        setCelebrating(false);
+        setError(failure instanceof Error && failure.message ? failure.message : tr("เริ่มใช้งานไม่สำเร็จ กรุณาลองอีกครั้ง"));
+      } finally { setBusy(null); }
+      return;
+    }
     // In LINE the agreements are needed to start.
     if (agreeStep && !agreed) { setError(tr("กรุณากดยอมรับเงื่อนไขก่อนเริ่มใช้งาน")); return; }
     if (!last) { setStep(value => value + 1); setError(''); return; }
@@ -297,25 +319,42 @@ export default function WelcomeOnboarding({ mode, mobile, accountName = '', prev
           </p>
         </div>
         {/* The name line keeps its height before a name is typed, so the field never moves. */}
-        <div className="wob-name-form">
+        <div ref={formRef} className="wob-name-form">
           <h2 id={titleId} className="wob-ask">{tr("อยากให้เราเรียกคุณว่าอะไร?")}</h2>
           <form className={`wob-capsule${trimmed ? ' is-filled' : ''}${nameError ? ' is-error' : ''}`} noValidate
             onSubmit={event => { event.preventDefault(); void next(); }}>
             <input id="wob-name" ref={nameRef} className="wob-capsule-input" value={name} maxLength={NAME_MAX} autoComplete="nickname"
-              enterKeyHint="next" placeholder={tr("เช่น ปาร์ค, มายด์, บอส")} aria-label={tr("ชื่อที่ให้เลขากระรอกเรียก")}
+              enterKeyHint={nameOnly ? 'go' : 'next'} placeholder={tr("เช่น ปาร์ค, มายด์, บอส")} aria-label={tr("ชื่อที่ให้เลขากระรอกเรียก")}
               aria-invalid={Boolean(nameError) || undefined} aria-describedby="wob-name-note" onChange={event => setName(event.target.value)} />
-            <button type="submit" className={`wob-go${nameOk ? ' is-ready' : ''}`} disabled={Boolean(busy)} aria-label={mobile ? tr("ถัดไป") : undefined}>
-              {!mobile && <span>{tr("ถัดไป")}</span>}
+            <button type="submit" className={`wob-go${nameOk ? ' is-ready' : ''}`} disabled={Boolean(busy)} aria-label={nameOnly ? tr("ยอมรับและเริ่มใช้งาน") : mobile ? tr("ถัดไป") : undefined}>
+              {!mobile && <span>{nameOnly ? tr("เริ่มใช้งาน") : tr("ถัดไป")}</span>}
               <ArrowRight size={mobile ? 20 : 18} strokeWidth={2.3} aria-hidden="true" />
             </button>
           </form>
           <p id="wob-name-note" className={`wob-note${nameError ? ' is-error' : ''}`} role={nameError ? 'alert' : undefined}>
             {nameError || tr("ใช้ทั้งในแอปและ LINE ไม่ใช้แทนชื่อจริงในเอกสาร")}
           </p>
+          {nameOnly?.keep && (
+            <div className="lq-keep" data-testid="line-quick-keep">
+              <span>{tr("จะเก็บเป็นรายการแรก")}</span>
+              <b>{nameOnly.keep.name} <em className={nameOnly.keep.kind === 'income' ? 'is-in' : 'is-out'}>{nameOnly.keep.kind === 'income' ? '+' : '−'}{keepBaht(nameOnly.keep.amount)}</em></b>
+            </div>
+          )}
           {errorLine}
-          {line && onHaveAccount && <button type="button" className="wob-have-account" onClick={onHaveAccount} data-testid="line-have-account">{tr("เคยใช้บนเว็บแล้ว? เชื่อมบัญชีเดิม")}</button>}
+          {line && !nameOnly && onHaveAccount && <button type="button" className="wob-have-account" onClick={onHaveAccount} data-testid="line-have-account">{tr("เคยใช้บนเว็บแล้ว? เชื่อมบัญชีเดิม")}</button>}
         </div>
       </div>
+      {/* The small print stands together at the foot, so the name and its field are the one thing in the middle (owner, 2026-12-24: "ให้เป็นระเบียบ"). */}
+      {nameOnly && (
+        <footer className="wob-name-foot">
+          {onHaveAccount && <button type="button" className="wob-have-account" onClick={onHaveAccount} data-testid="line-have-account">{tr("เคยใช้บนเว็บแล้ว? เชื่อมบัญชีเดิม")}</button>}
+          <p className="wob-consent">
+            {tr("เริ่มใช้งานคือยอมรับ")} <a href="/terms.html" target="_blank" rel="noopener noreferrer">{tr("เงื่อนไขการใช้งาน")}</a>{' '}{tr("และ")}{' '}
+            <a href="/privacy.html" target="_blank" rel="noopener noreferrer">{tr("นโยบายความเป็นส่วนตัว")}</a>
+            <span>{tr("ข้อมูลใช้เพื่อตอบคุณเท่านั้น ไม่ถูกนำไปฝึก AI")}</span>
+          </p>
+        </footer>
+      )}
     </div>
   );
 
@@ -405,9 +444,9 @@ export default function WelcomeOnboarding({ mode, mobile, accountName = '', prev
   );
 
   return createPortal(
-    <motion.div className={`wob-stage${mobile ? ' is-phone' : ''}${step === 0 ? ' is-name-step' : ''}`} role="dialog" aria-modal="true"
+    <motion.div className={`wob-stage${mobile ? ' is-phone' : ''}${step === 0 ? ' is-name-step' : ''}${nameOnly ? ' is-name-only' : ''}`} role="dialog" aria-modal="true" data-testid={nameOnly ? 'line-quick-start' : undefined}
       aria-labelledby={titleId} initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35 }}>
-      <OnboardingBackdrop phone={mobile} still={reduce} quiet={step > 0} name={trimmed ? `${gap}${trimmed}` : ''} lit={lit} />
+      <OnboardingBackdrop phone={mobile} still={reduce} quiet={step > 0} name={trimmed ? `${gap}${trimmed}` : ''} lit={lit} words={formRef} />
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={step === 0 ? 'name' : 'questions'} className="wob-layer" initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }}
           exit={{ opacity: 0 }} transition={{ duration: 0.22 }}>

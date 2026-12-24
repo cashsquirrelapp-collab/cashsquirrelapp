@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildTryWelcomeBack, decodeTry, encodeTry, parseTry, TRY_POSTBACK } from '../backend/src/services/lineTry.js';
+import { helloPictures } from '../backend/src/services/lineHello.js';
 import { buildConnectFirst, buildLineHello } from '../backend/src/services/lineLinkCards.js';
 import { connectFirstFor, lineEventCommand } from '../backend/src/handlers/line-webhook.js';
 import { settingsFor } from '../backend/src/services/lineSignup.js';
@@ -110,12 +111,12 @@ test('anything before connecting: a text, then one button; a typed record rides 
   }
 });
 
-test('after signing up: the tried record saved, or a welcome, and one line that the chat is ready; nothing to try first', () => {
+test('after signing up: the tried record saved, or a welcome with the four pictures, and one line that the chat is ready; nothing to try first', () => {
   const [saved, next] = buildTryWelcomeBack({ kind: 'expense', name: 'ข้าวมันไก่', amount: 50 }, 'ปาร์ค') as any[];
   assert.ok(JSON.stringify(saved).includes('บันทึกแล้ว'));
   assert.match(next.text, /^พร้อมใช้งานแล้วครับ/);
   const [only, ...rest] = buildTryWelcomeBack(null, 'ปาร์ค') as any[];
-  assert.equal(rest.length, 0, 'one message');
+  assert.deepEqual(rest, helloPictures(), 'the greeting, then what เลขา does');
   assert.match(only.text, /^ยินดีต้อนรับครับ คุณปาร์ค/);
   // Owner, 2026-12-23: "ไม่ต้องให้เขาบันทึกอะไรทั้งนั้น".
   assert.match(only.text, /พิมพ์บอกในแชทนี้ได้เลย/);

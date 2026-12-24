@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus } from 'lucide-react';
+import { Palette, Plus } from 'lucide-react';
 import { PAID_STAGE, SENT_STAGE, stageTone, type WorkStage } from '../../../../shared/workStages';
 import { tr } from '../../i18n/tr';
 
@@ -12,4 +12,12 @@ export function ManageStagesButton({ stages, onClick }: { stages: readonly WorkS
 
 export function AddJobButton({ onClick }: { onClick: () => void }) {
   return <button type="button" className="wb-act is-add" onClick={onClick}><i aria-hidden="true"><Plus /></i>{tr("เพิ่มงาน")}</button>;
+}
+
+/** แต่งบอร์ด where no picture stands yet (owner, 2026-12-24: "ใส่ปุ่มแต่งบอร์ดให้"): in each view's bar on a computer, in the header's tools on a
+ *  phone. Once there is a picture, the picture carries its own. */
+export function DressButton({ onClick, phone = false }: { onClick: () => void; phone?: boolean }) {
+  return phone
+    ? <button type="button" className="ksm-toolbtn" onClick={onClick} aria-label={tr("แต่งบอร์ด")}><Palette size={20} strokeWidth={1.9} aria-hidden="true" /></button>
+    : <button type="button" className="wb-act" onClick={onClick}><Palette aria-hidden="true" />{tr("แต่งบอร์ด")}</button>;
 }

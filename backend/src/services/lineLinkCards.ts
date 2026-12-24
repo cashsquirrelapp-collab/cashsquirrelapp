@@ -1,5 +1,6 @@
 import type { LineMessage, LineQuickReply } from './line.js';
 import { LINE_BRICK, LINE_CARD_COLORS as C, lineAppLink, lineCard, lineValueRow, type LineCardTheme } from './lineCards.js';
+import { helloHero } from './lineHello.js';
 import { LINE_TITLE_IMAGES, type LineTitleKey } from './lineTitleImages.js';
 import { LINE_JOB_EXAMPLES } from './lineEntryRouting.js';
 import { encodeTry, greetingHeader, greetingTile, SHEETS_TILE, type TryDraft, type UseType } from './lineTry.js';
@@ -248,15 +249,15 @@ export const BEGIN_PREFIX = 'begin:';
 export const BEGIN_WORDS_MAX = 290;
 
 /**
- * The welcome of a chat without an account (owner, 2026-12-23: "มีข้อความไลน์ขึ้นยินดีต้อนรับแล้วก็มีกฎเงื่อนไขแจ้งรายละเอียดนิดๆ
- * หน่อยๆแล้วก็ไม่ต้องบอกอะไรเขาละ ไม่ต้องให้เขาบันทึกอะไรทั้งนั้น ... ไม่ต้องกรอกสามารถใช้งานได้เลย"): one card in place of the
- * welcome picture and the ten-card tour, with the picture the owner approved, one line, and the short terms with protections
- * first. No start button: writing is the start, and the question under the card (lineName.ts) asks only for a name. `agree`: someone who added the account before
- * this card existed, and wrote before seeing the terms; one button agrees and sends their words on. `linked`: someone with
- * an account who added LINE again.
+ * The welcome of a chat without an account: one card, the big picture first (owner, 2026-12-24: "ขึ้นภาพกราฟิกยินดีต้อนรับอันใหญ่ๆมาก่อน ... มีเงื่อนไข
+ * รายละเอียดให้เขาอ่านนิดๆหน่อยแล้วให้เขาเริ่มใช้งานได้เลย"), the short terms with protections first, and one button to the page where the name is typed
+ * and the squirrel greets them ("เข้าไปมันจะมีเว็บไซต์ปุ๊บแล้วก็ให้พิมพ์ชื่อ ... แล้วเข้าไลน์เลย"). Writing in the chat is a start too: nobody has to press it.
+ * Without the LINE page the name is asked in the chat (lineName.ts). `agree`: someone who added the account before this card
+ * existed, and wrote before seeing the terms; one button agrees and sends their words on. `linked`: someone with an account
+ * who added LINE again.
  */
 export function buildLineNotice(options: { liffId?: string; agree?: { words: string | null; file?: boolean } | null; linked?: boolean }): LineMessage {
-  const picture = lineAppLink('/line/tour-v4/welcome-hero.jpg')?.uri;
+  const picture = helloHero('welcome');
   const site = (path: string, label: string) => lineAppLink(path, label);
   const terms = site('/terms.html', 'เงื่อนไขการใช้งาน'), privacy = site('/privacy.html', 'ความเป็นส่วนตัว');
   const line = (text: string) => ({ type: 'box', layout: 'horizontal', spacing: 'sm', contents: [
@@ -267,28 +268,30 @@ export function buildLineNotice(options: { liffId?: string; agree?: { words: str
   const { agree, linked } = options;
   const lead = linked ? 'บัญชีและรายการเดิมของคุณยังอยู่ครบ\nพิมพ์บอกเลขาต่อในแชทนี้ได้เลย' : !agree ? 'ตั้งชื่อให้เลขาเรียก แล้วใช้งานในแชทนี้ได้เลย'
     : `อ่านข้อตกลงสั้น ๆ แล้วแตะ ใช้งานเลย${agree.file ? '\nจากนั้นส่งไฟล์มาอีกครั้งได้เลย' : ''}`;
+  const page = options.liffId && !linked ? `https://liff.line.me/${options.liffId}?start=1` : null;
   // LINE refuses a footer with nothing in it.
   const buttons = [
     ...(agree ? [{ type: 'button', style: 'primary', color: C.accent, height: 'sm',
       action: { type: 'postback', label: 'ใช้งานเลย', data: `${BEGIN_PREFIX}${agree.words ?? ''}`, displayText: 'ใช้งานเลย' } }] : []),
-    ...(options.liffId && !linked ? [{ type: 'button', style: 'secondary', color: C.subtle, height: 'sm',
-      action: { type: 'uri', label: 'มีบัญชีบนเว็บอยู่แล้ว', uri: `https://liff.line.me/${options.liffId}?start=1&link=1` } }] : []),
+    ...(page && !agree ? [{ type: 'button', style: 'primary', color: C.accent, height: 'sm', action: { type: 'uri', label: 'ตั้งชื่อและเริ่มใช้งาน', uri: page } }] : []),
+    ...(page ? [{ type: 'text', text: 'มีบัญชีบนเว็บอยู่แล้ว', size: 'sm', color: C.accent, align: 'center', margin: 'md',
+      action: { type: 'uri', label: 'มีบัญชีบนเว็บอยู่แล้ว', uri: `${page}&link=1` } }] : []),
   ];
   return { type: 'flex', altText: 'ยินดีต้อนรับครับ พิมพ์คุยกับเลขาในแชทนี้ได้เลย', contents: {
     type: 'bubble', size: 'giga',
-    ...(picture ? { hero: { type: 'image', url: picture, size: 'full', aspectRatio: '1040:600', aspectMode: 'cover' } } : {}),
-    body: { type: 'box', layout: 'vertical', paddingAll: '20px', spacing: 'md', contents: [
-      { type: 'text', text: 'ยินดีต้อนรับครับ', size: 'lg', weight: 'bold', color: C.text, wrap: true },
-      { type: 'text', text: lead, size: 'sm', color: C.text, wrap: true },
-      { type: 'separator', color: C.border, margin: 'lg' },
-      { type: 'box', layout: 'vertical', spacing: 'xs', margin: 'lg', contents: [
+    ...(picture ? { hero: picture } : {}),
+    body: { type: 'box', layout: 'vertical', paddingAll: '20px', paddingTop: '14px', paddingBottom: '12px', contents: [
+      // Kept short: with LINE's menu open the whole card should still be in sight. The picture says it already.
+      ...(picture ? [] : [{ type: 'text', text: 'ยินดีต้อนรับครับ', size: 'lg', weight: 'bold', color: C.text, wrap: true }]),
+      { type: 'text', text: lead, size: 'md', weight: 'bold', color: C.text, wrap: true },
+      { type: 'box', layout: 'vertical', spacing: 'xs', margin: 'sm', contents: [
         line('ข้อมูลของคุณใช้เพื่อตอบคุณเท่านั้น ไม่ถูกนำไปฝึก AI'),
         line('รายการที่บันทึก แก้ไขหรือลบได้ทุกเมื่อ'),
-        line(linked ? 'การใช้งานเป็นไปตามเงื่อนไขการใช้งานและนโยบายความเป็นส่วนตัว' : `${agree ? 'เมื่อแตะ ใช้งานเลย' : 'เมื่อเริ่มคุย'} เลขาเปิดบัญชีให้ด้วย LINE นี้ และถือว่ายอมรับเงื่อนไขการใช้งานและนโยบายความเป็นส่วนตัว`),
+        line(linked ? 'การใช้งานเป็นไปตามเงื่อนไขการใช้งานและนโยบายความเป็นส่วนตัว' : `${agree ? 'เมื่อแตะ ใช้งานเลย' : 'เมื่อเริ่มใช้งานหรือเริ่มคุย'} เลขาเปิดบัญชีให้ด้วย LINE นี้ และถือว่ายอมรับเงื่อนไขการใช้งานและนโยบายความเป็นส่วนตัว`),
       ] },
-      ...(terms && privacy ? [{ type: 'box', layout: 'horizontal', spacing: 'md', margin: 'lg', contents: [link(terms), link(privacy)] }] : []),
+      ...(terms && privacy ? [{ type: 'box', layout: 'horizontal', spacing: 'md', margin: 'sm', contents: [link(terms), link(privacy)] }] : []),
     ] },
-    ...(buttons.length ? { footer: { type: 'box', layout: 'vertical', spacing: 'sm', paddingAll: '20px', paddingTop: '0px', contents: buttons } } : {}),
+    ...(buttons.length ? { footer: { type: 'box', layout: 'vertical', spacing: 'sm', paddingAll: '20px', paddingTop: '0px', paddingBottom: '14px', contents: buttons } } : {}),
   } } as LineMessage;
 }
 
