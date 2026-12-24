@@ -562,6 +562,10 @@ test('phones: scrolling the add-job form up opens its status and details by itse
   const form = page.locator('.ksm-jobform-scroll');
   const box = (await form.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  // It opens for a push at the form's end. The form still has a little to scroll, and whether one push from the top is heard before or after the
+  // browser has moved the form is chance (GitHub, 2026-12-24), so the form is at its end first, and that alone opens nothing.
+  await form.evaluate(node => { node.scrollTop = node.scrollHeight; });
+  await expect(more).not.toHaveAttribute('open', '');
   await page.mouse.wheel(0, 300);
   await expect(more).toHaveAttribute('open', '');
   await expect(page.getByRole('tablist', { name: 'หมวดรายละเอียดของงาน' })).toBeInViewport();

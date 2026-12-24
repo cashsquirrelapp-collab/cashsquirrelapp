@@ -289,6 +289,9 @@ for (const width of [1440, 820]) test(`Gemini out (${width}px): the owner switch
   const strip = page.getByRole('status').filter({ hasText: 'เลขากำลังใช้ Claude ตอบแทน Gemini ทุกข้อความ' });
   await expect(strip).toBeVisible();
   await expect(turnOn).toHaveCount(0);
+  // Pressing the button scrolled the page to it; the strip is at the top, where the page keeps clear of the iPad's floating buttons.
+  await page.locator('#main-content').evaluate(at => at.scrollTo(0, 0));
+  await expect(strip).toBeInViewport({ ratio: 1 });
   expect(await textOverlapIssues(page)).toEqual([]);
   await strip.getByRole('button', { name: 'กลับไปใช้ Gemini' }).click();
   await expect.poll(() => state.posts).toEqual([{ smartForLight: true }, { smartForLight: false }]);
