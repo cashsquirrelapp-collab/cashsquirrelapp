@@ -1,3 +1,4 @@
+import type { JobNow, PieceNow } from '../services/lineJobNow.js';
 import type { MoneyChartCard } from './moneyChart.js';
 import type { AskQuestion } from '../../../shared/askQuestions.js';
 // เลขากระรอก AI Gateway: the shapes every part of the gateway shares. Nothing here calls a provider.
@@ -74,13 +75,19 @@ export interface AppointmentCardInfo {
   about?: string;
 }
 
+/** One of a move's `lines` that is about งานย่อย: `now` when all of them stand alike, `words` for what the status and the day do not say. */
+export interface TouchedPiece { line: string; name: string; now?: PieceNow; words: string[] }
 /** A status as its own page shows it: the word, and its colour (shared/workStages.ts tone). */
 export interface BoardTag { label: string; tone?: number }
 /** What LINE's board card shows (lineBoardCard.ts): the board as set up, or one job moved on it. */
 export interface BoardCardInfo {
   about?: string; stages?: BoardTag[]; removed?: string[]; templates?: { name: string; pieces: string[] }[];
   /** `pieces`: the งานย่อย added; `lines`: what changed on them, or on the job's brief and files, a line each. */
-  move?: { id?: string; name: string; status?: BoardTag; pieces?: string; lines?: string[] };
+  move?: { id?: string; name: string; status?: BoardTag; pieces?: string; lines?: string[];
+    /** How the job stands once it is saved, for LINE's card (services/lineJobNow.ts), and its client. */
+    now?: JobNow; client?: string;
+    /** The งานย่อย changed, for the `lines` that are about them: how each stands now, and the words left to say. */
+    touched?: TouchedPiece[] };
 }
 
 export type AssistantCard =
@@ -118,6 +125,8 @@ export type AssistantCard =
       appointment?: AppointmentCardInfo;
       /** The work board set up, or a job moved on it (boardTools.ts): saved at once. */
       board?: BoardCardInfo;
+      /** A new job as it is saved: its status, its day and its money, for LINE's card (services/lineJobNow.ts). */
+      now?: JobNow;
       /** One of several cards to pick from (choices.ts): confirming one withdraws the rest of its group. */
       choice?: { group: string; of: number; label?: string; detail?: string; total?: number };
       /** A slip recorded before (same reference): the record it already is, so LINE's history can name it (crossChannel.ts). */

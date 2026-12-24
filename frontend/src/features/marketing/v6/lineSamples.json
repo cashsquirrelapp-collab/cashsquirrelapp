@@ -92,10 +92,49 @@
         "layout": "horizontal",
         "spacing": "md",
         "margin": "md",
+        "alignItems": "center",
         "contents": [
          {
           "type": "text",
           "text": "สถานะ",
+          "size": "xs",
+          "color": "#6B6560",
+          "flex": 0
+         },
+         {
+          "type": "filler"
+         },
+         {
+          "type": "box",
+          "layout": "vertical",
+          "flex": 0,
+          "backgroundColor": "#EFEDEA",
+          "cornerRadius": "6px",
+          "paddingTop": "2px",
+          "paddingBottom": "2px",
+          "paddingStart": "8px",
+          "paddingEnd": "8px",
+          "contents": [
+           {
+            "type": "text",
+            "text": "กำลังทำ",
+            "size": "sm",
+            "color": "#45423C",
+            "flex": 0
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "box",
+        "layout": "horizontal",
+        "spacing": "md",
+        "margin": "md",
+        "contents": [
+         {
+          "type": "text",
+          "text": "กำหนดส่ง",
           "size": "xs",
           "color": "#6B6560",
           "flex": 1,
@@ -103,10 +142,36 @@
          },
          {
           "type": "text",
-          "text": "กำลังดำเนินการ",
+          "text": "14 ธ.ค. · วันนี้",
           "size": "sm",
           "color": "#1C1917",
-          "weight": "regular",
+          "weight": "bold",
+          "flex": 0,
+          "align": "end",
+          "wrap": true
+         }
+        ]
+       },
+       {
+        "type": "box",
+        "layout": "horizontal",
+        "spacing": "md",
+        "margin": "md",
+        "contents": [
+         {
+          "type": "text",
+          "text": "การรับเงิน",
+          "size": "xs",
+          "color": "#6B6560",
+          "flex": 1,
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "ยังไม่รับเงิน",
+          "size": "sm",
+          "color": "#1C1917",
+          "weight": "bold",
           "flex": 2,
           "align": "end",
           "wrap": true
@@ -726,10 +791,49 @@
         "layout": "horizontal",
         "spacing": "md",
         "margin": "md",
+        "alignItems": "center",
         "contents": [
          {
           "type": "text",
           "text": "สถานะ",
+          "size": "xs",
+          "color": "#6B6560",
+          "flex": 0
+         },
+         {
+          "type": "filler"
+         },
+         {
+          "type": "box",
+          "layout": "vertical",
+          "flex": 0,
+          "backgroundColor": "#17703F",
+          "cornerRadius": "6px",
+          "paddingTop": "2px",
+          "paddingBottom": "2px",
+          "paddingStart": "8px",
+          "paddingEnd": "8px",
+          "contents": [
+           {
+            "type": "text",
+            "text": "รับเงินแล้ว",
+            "size": "sm",
+            "color": "#FFFFFF",
+            "flex": 0
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "box",
+        "layout": "horizontal",
+        "spacing": "md",
+        "margin": "md",
+        "contents": [
+         {
+          "type": "text",
+          "text": "กำหนดส่ง",
           "size": "xs",
           "color": "#6B6560",
           "flex": 1,
@@ -737,10 +841,36 @@
          },
          {
           "type": "text",
-          "text": "จ่ายครบแล้ว",
+          "text": "ส่งแล้ว 14 ธ.ค.",
           "size": "sm",
           "color": "#1C1917",
-          "weight": "regular",
+          "weight": "bold",
+          "flex": 2,
+          "align": "end",
+          "wrap": true
+         }
+        ]
+       },
+       {
+        "type": "box",
+        "layout": "horizontal",
+        "spacing": "md",
+        "margin": "md",
+        "contents": [
+         {
+          "type": "text",
+          "text": "การรับเงิน",
+          "size": "xs",
+          "color": "#6B6560",
+          "flex": 1,
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "✓ รับเงินครบ",
+          "size": "sm",
+          "color": "#1D7347",
+          "weight": "bold",
           "flex": 2,
           "align": "end",
           "wrap": true
@@ -854,26 +984,26 @@
      "size": "mega",
      "header": {
       "type": "box",
-      "layout": "horizontal",
-      "paddingStart": "18px",
-      "paddingEnd": "12px",
-      "paddingTop": "10px",
-      "paddingBottom": "10px",
+      "layout": "vertical",
+      "paddingAll": "0px",
       "backgroundColor": "#C24A16",
-      "alignItems": "center",
       "contents": [
        {
         "type": "box",
-        "layout": "vertical",
-        "flex": 1,
-        "spacing": "xs",
-        "justifyContent": "center",
+        "layout": "horizontal",
+        "paddingStart": "18px",
+        "paddingEnd": "10px",
+        "paddingTop": "10px",
+        "paddingBottom": "3px",
+        "alignItems": "center",
+        "spacing": "sm",
         "contents": [
          {
           "type": "box",
-          "layout": "horizontal",
-          "spacing": "sm",
-          "alignItems": "center",
+          "layout": "vertical",
+          "flex": 1,
+          "spacing": "xs",
+          "justifyContent": "center",
           "contents": [
            {
             "type": "text",
@@ -881,28 +1011,34 @@
             "size": "md",
             "weight": "bold",
             "color": "#FFFFFF",
-            "flex": 0,
-            "wrap": false
+            "wrap": true
+           },
+           {
+            "type": "text",
+            "text": "แนบเอกสารเรียบร้อย",
+            "size": "sm",
+            "weight": "bold",
+            "color": "#FFFFFF",
+            "wrap": true
            }
           ]
          },
          {
-          "type": "text",
-          "text": "แนบเอกสารเรียบร้อย",
-          "size": "sm",
-          "weight": "bold",
-          "color": "#FFFFFF",
-          "wrap": true
+          "type": "image",
+          "url": "/line/scene/wht50-v1.png",
+          "size": "104px",
+          "aspectRatio": "104:76",
+          "aspectMode": "fit",
+          "flex": 0
          }
         ]
        },
        {
         "type": "image",
-        "url": "/line/mascot-v6-document.png",
-        "size": "44px",
-        "aspectRatio": "1:1",
-        "aspectMode": "fit",
-        "flex": 0
+        "url": "/line/scene/edge-v1.png",
+        "size": "full",
+        "aspectRatio": "300:7",
+        "aspectMode": "cover"
        }
       ]
      },
@@ -910,7 +1046,7 @@
       "type": "box",
       "layout": "vertical",
       "paddingAll": "20px",
-      "paddingTop": "16px",
+      "paddingTop": "14px",
       "contents": [
        {
         "type": "text",
@@ -1364,7 +1500,7 @@
         "action": {
          "type": "postback",
          "label": "สร้างเอกสาร",
-         "data": "doc:create:78d0a8ff9fac8330",
+         "data": "doc:create:4feaf4010dc53750",
          "displayText": "สร้างใบเสนอราคา"
         }
        },
@@ -1382,7 +1518,7 @@
           "action": {
            "type": "postback",
            "label": "ยกเลิก",
-           "data": "doc:cancel:78d0a8ff9fac8330",
+           "data": "doc:cancel:4feaf4010dc53750",
            "displayText": "ยกเลิกเอกสาร"
           }
          }
@@ -1717,7 +1853,7 @@
         "action": {
          "type": "postback",
          "label": "สร้างเอกสาร",
-         "data": "doc:create:d19bf0c164da5a93",
+         "data": "doc:create:4e95fd7872b9e9cc",
          "displayText": "สร้างใบแจ้งหนี้"
         }
        },
@@ -1735,7 +1871,7 @@
           "action": {
            "type": "postback",
            "label": "ยกเลิก",
-           "data": "doc:cancel:d19bf0c164da5a93",
+           "data": "doc:cancel:4e95fd7872b9e9cc",
            "displayText": "ยกเลิกเอกสาร"
           }
          }
@@ -2122,7 +2258,7 @@
         "action": {
          "type": "postback",
          "label": "สร้างเอกสาร",
-         "data": "doc:create:372bcd6eed0a88cf",
+         "data": "doc:create:d1c0f8953c95a01f",
          "displayText": "สร้างใบเสร็จรับเงิน"
         }
        },
@@ -2140,7 +2276,7 @@
           "action": {
            "type": "postback",
            "label": "ยกเลิก",
-           "data": "doc:cancel:372bcd6eed0a88cf",
+           "data": "doc:cancel:d1c0f8953c95a01f",
            "displayText": "ยกเลิกเอกสาร"
           }
          }
@@ -2246,10 +2382,49 @@
         "layout": "horizontal",
         "spacing": "md",
         "margin": "md",
+        "alignItems": "center",
         "contents": [
          {
           "type": "text",
           "text": "สถานะ",
+          "size": "xs",
+          "color": "#6B6560",
+          "flex": 0
+         },
+         {
+          "type": "filler"
+         },
+         {
+          "type": "box",
+          "layout": "vertical",
+          "flex": 0,
+          "backgroundColor": "#EFEDEA",
+          "cornerRadius": "6px",
+          "paddingTop": "2px",
+          "paddingBottom": "2px",
+          "paddingStart": "8px",
+          "paddingEnd": "8px",
+          "contents": [
+           {
+            "type": "text",
+            "text": "กำลังทำ",
+            "size": "sm",
+            "color": "#45423C",
+            "flex": 0
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "box",
+        "layout": "horizontal",
+        "spacing": "md",
+        "margin": "md",
+        "contents": [
+         {
+          "type": "text",
+          "text": "กำหนดส่ง",
           "size": "xs",
           "color": "#6B6560",
           "flex": 1,
@@ -2257,10 +2432,36 @@
          },
          {
           "type": "text",
-          "text": "กำลังดำเนินการ",
+          "text": "18 ธ.ค.",
           "size": "sm",
           "color": "#1C1917",
-          "weight": "regular",
+          "weight": "bold",
+          "flex": 0,
+          "align": "end",
+          "wrap": true
+         }
+        ]
+       },
+       {
+        "type": "box",
+        "layout": "horizontal",
+        "spacing": "md",
+        "margin": "md",
+        "contents": [
+         {
+          "type": "text",
+          "text": "การรับเงิน",
+          "size": "xs",
+          "color": "#6B6560",
+          "flex": 1,
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "ยังไม่รับเงิน",
+          "size": "sm",
+          "color": "#1C1917",
+          "weight": "bold",
           "flex": 2,
           "align": "end",
           "wrap": true
@@ -2577,26 +2778,26 @@
      "size": "mega",
      "header": {
       "type": "box",
-      "layout": "horizontal",
-      "paddingStart": "18px",
-      "paddingEnd": "12px",
-      "paddingTop": "10px",
-      "paddingBottom": "10px",
+      "layout": "vertical",
+      "paddingAll": "0px",
       "backgroundColor": "#8A3315",
-      "alignItems": "center",
       "contents": [
        {
         "type": "box",
-        "layout": "vertical",
-        "flex": 1,
-        "spacing": "xs",
-        "justifyContent": "center",
+        "layout": "horizontal",
+        "paddingStart": "18px",
+        "paddingEnd": "10px",
+        "paddingTop": "10px",
+        "paddingBottom": "3px",
+        "alignItems": "center",
+        "spacing": "sm",
         "contents": [
          {
           "type": "box",
-          "layout": "horizontal",
-          "spacing": "sm",
-          "alignItems": "center",
+          "layout": "vertical",
+          "flex": 1,
+          "spacing": "xs",
+          "justifyContent": "center",
           "contents": [
            {
             "type": "text",
@@ -2604,48 +2805,63 @@
             "size": "md",
             "weight": "bold",
             "color": "#FFFFFF",
-            "flex": 0,
-            "wrap": false
+            "wrap": true
            },
            {
             "type": "box",
-            "layout": "vertical",
-            "flex": 0,
-            "cornerRadius": "999px",
-            "backgroundColor": "#FFF1E8",
-            "paddingStart": "8px",
-            "paddingEnd": "8px",
-            "paddingTop": "2px",
-            "paddingBottom": "2px",
+            "layout": "horizontal",
             "contents": [
              {
-              "type": "text",
-              "text": "แบบร่าง",
-              "size": "xxs",
-              "weight": "bold",
-              "color": "#8A3315",
-              "wrap": false
+              "type": "box",
+              "layout": "vertical",
+              "flex": 0,
+              "cornerRadius": "999px",
+              "backgroundColor": "#FFF1E8",
+              "paddingStart": "8px",
+              "paddingEnd": "8px",
+              "paddingTop": "2px",
+              "paddingBottom": "2px",
+              "contents": [
+               {
+                "type": "text",
+                "text": "แบบร่าง",
+                "size": "xxs",
+                "weight": "bold",
+                "color": "#8A3315",
+                "wrap": false
+               }
+              ]
+             },
+             {
+              "type": "filler"
              }
             ]
+           },
+           {
+            "type": "text",
+            "text": "พร้อมสร้างเอกสาร",
+            "size": "xxs",
+            "color": "#FFFFFFD9",
+            "wrap": true
            }
           ]
          },
          {
-          "type": "text",
-          "text": "พร้อมสร้างเอกสาร",
-          "size": "xxs",
-          "color": "#FFFFFFD9",
-          "wrap": true
+          "type": "image",
+          "url": "/line/scene/invoice-v1.png",
+          "size": "104px",
+          "aspectRatio": "104:76",
+          "aspectMode": "fit",
+          "flex": 0
          }
         ]
        },
        {
         "type": "image",
-        "url": "/line/mascot-v6-reminder.png",
-        "size": "44px",
-        "aspectRatio": "1:1",
-        "aspectMode": "fit",
-        "flex": 0
+        "url": "/line/scene/edge-v1.png",
+        "size": "full",
+        "aspectRatio": "300:7",
+        "aspectMode": "cover"
        }
       ]
      },
@@ -2653,7 +2869,7 @@
       "type": "box",
       "layout": "vertical",
       "paddingAll": "20px",
-      "paddingTop": "16px",
+      "paddingTop": "14px",
       "contents": [
        {
         "type": "box",
@@ -2868,7 +3084,7 @@
         "action": {
          "type": "postback",
          "label": "สร้างเอกสาร",
-         "data": "doc:create:effd10c0bfd8f2b0",
+         "data": "doc:create:ec2ee0f8481aba96",
          "displayText": "สร้างใบแจ้งหนี้"
         }
        },
@@ -2886,7 +3102,7 @@
           "action": {
            "type": "postback",
            "label": "ยกเลิก",
-           "data": "doc:cancel:effd10c0bfd8f2b0",
+           "data": "doc:cancel:ec2ee0f8481aba96",
            "displayText": "ยกเลิกเอกสาร"
           }
          }
@@ -2913,26 +3129,26 @@
      "size": "mega",
      "header": {
       "type": "box",
-      "layout": "horizontal",
-      "paddingStart": "18px",
-      "paddingEnd": "12px",
-      "paddingTop": "10px",
-      "paddingBottom": "10px",
+      "layout": "vertical",
+      "paddingAll": "0px",
       "backgroundColor": "#8A3315",
-      "alignItems": "center",
       "contents": [
        {
         "type": "box",
-        "layout": "vertical",
-        "flex": 1,
-        "spacing": "xs",
-        "justifyContent": "center",
+        "layout": "horizontal",
+        "paddingStart": "18px",
+        "paddingEnd": "10px",
+        "paddingTop": "10px",
+        "paddingBottom": "3px",
+        "alignItems": "center",
+        "spacing": "sm",
         "contents": [
          {
           "type": "box",
-          "layout": "horizontal",
-          "spacing": "sm",
-          "alignItems": "center",
+          "layout": "vertical",
+          "flex": 1,
+          "spacing": "xs",
+          "justifyContent": "center",
           "contents": [
            {
             "type": "text",
@@ -2940,48 +3156,63 @@
             "size": "md",
             "weight": "bold",
             "color": "#FFFFFF",
-            "flex": 0,
-            "wrap": false
+            "wrap": true
            },
            {
             "type": "box",
-            "layout": "vertical",
-            "flex": 0,
-            "cornerRadius": "999px",
-            "backgroundColor": "#FFF1E8",
-            "paddingStart": "8px",
-            "paddingEnd": "8px",
-            "paddingTop": "2px",
-            "paddingBottom": "2px",
+            "layout": "horizontal",
             "contents": [
              {
-              "type": "text",
-              "text": "สร้างแล้ว",
-              "size": "xxs",
-              "weight": "bold",
-              "color": "#8A3315",
-              "wrap": false
+              "type": "box",
+              "layout": "vertical",
+              "flex": 0,
+              "cornerRadius": "999px",
+              "backgroundColor": "#FFF1E8",
+              "paddingStart": "8px",
+              "paddingEnd": "8px",
+              "paddingTop": "2px",
+              "paddingBottom": "2px",
+              "contents": [
+               {
+                "type": "text",
+                "text": "สร้างแล้ว",
+                "size": "xxs",
+                "weight": "bold",
+                "color": "#8A3315",
+                "wrap": false
+               }
+              ]
+             },
+             {
+              "type": "filler"
              }
             ]
+           },
+           {
+            "type": "text",
+            "text": "INV-2569-A3F91C07",
+            "size": "xxs",
+            "color": "#FFFFFFD9",
+            "wrap": true
            }
           ]
          },
          {
-          "type": "text",
-          "text": "INV-2569-A3F91C07",
-          "size": "xxs",
-          "color": "#FFFFFFD9",
-          "wrap": true
+          "type": "image",
+          "url": "/line/scene/invoice-v1.png",
+          "size": "104px",
+          "aspectRatio": "104:76",
+          "aspectMode": "fit",
+          "flex": 0
          }
         ]
        },
        {
         "type": "image",
-        "url": "/line/mascot-v6-reminder.png",
-        "size": "44px",
-        "aspectRatio": "1:1",
-        "aspectMode": "fit",
-        "flex": 0
+        "url": "/line/scene/edge-v1.png",
+        "size": "full",
+        "aspectRatio": "300:7",
+        "aspectMode": "cover"
        }
       ]
      },
@@ -2989,7 +3220,7 @@
       "type": "box",
       "layout": "vertical",
       "paddingAll": "20px",
-      "paddingTop": "16px",
+      "paddingTop": "14px",
       "contents": [
        {
         "type": "box",
@@ -3609,26 +3840,26 @@
      "size": "mega",
      "header": {
       "type": "box",
-      "layout": "horizontal",
-      "paddingStart": "18px",
-      "paddingEnd": "12px",
-      "paddingTop": "10px",
-      "paddingBottom": "10px",
+      "layout": "vertical",
+      "paddingAll": "0px",
       "backgroundColor": "#8A3315",
-      "alignItems": "center",
       "contents": [
        {
         "type": "box",
-        "layout": "vertical",
-        "flex": 1,
-        "spacing": "xs",
-        "justifyContent": "center",
+        "layout": "horizontal",
+        "paddingStart": "18px",
+        "paddingEnd": "10px",
+        "paddingTop": "10px",
+        "paddingBottom": "3px",
+        "alignItems": "center",
+        "spacing": "sm",
         "contents": [
          {
           "type": "box",
-          "layout": "horizontal",
-          "spacing": "sm",
-          "alignItems": "center",
+          "layout": "vertical",
+          "flex": 1,
+          "spacing": "xs",
+          "justifyContent": "center",
           "contents": [
            {
             "type": "text",
@@ -3636,35 +3867,41 @@
             "size": "md",
             "weight": "bold",
             "color": "#FFFFFF",
-            "flex": 0,
-            "wrap": false
+            "wrap": true
+           },
+           {
+            "type": "text",
+            "text": "เตือนรับเงิน",
+            "size": "sm",
+            "weight": "bold",
+            "color": "#FFFFFF",
+            "wrap": true
+           },
+           {
+            "type": "text",
+            "text": "ครบกำหนดและเลยกำหนดชำระ · 16 ธ.ค. 69",
+            "size": "xxs",
+            "color": "#FFFFFFD9",
+            "wrap": true
            }
           ]
          },
          {
-          "type": "text",
-          "text": "เตือนรับเงิน",
-          "size": "sm",
-          "weight": "bold",
-          "color": "#FFFFFF",
-          "wrap": true
-         },
-         {
-          "type": "text",
-          "text": "ครบกำหนดและเลยกำหนดชำระ · 16 ธ.ค. 69",
-          "size": "xxs",
-          "color": "#FFFFFFD9",
-          "wrap": true
+          "type": "image",
+          "url": "/line/scene/urgent-v1.png",
+          "size": "104px",
+          "aspectRatio": "104:76",
+          "aspectMode": "fit",
+          "flex": 0
          }
         ]
        },
        {
         "type": "image",
-        "url": "/line/mascot-v6-urgent.png",
-        "size": "44px",
-        "aspectRatio": "1:1",
-        "aspectMode": "fit",
-        "flex": 0
+        "url": "/line/scene/edge-v1.png",
+        "size": "full",
+        "aspectRatio": "300:7",
+        "aspectMode": "cover"
        }
       ]
      },
@@ -3672,7 +3909,7 @@
       "type": "box",
       "layout": "vertical",
       "paddingAll": "20px",
-      "paddingTop": "16px",
+      "paddingTop": "14px",
       "contents": [
        {
         "type": "box",
@@ -3748,7 +3985,6 @@
            {
             "type": "box",
             "layout": "vertical",
-            "margin": "none",
             "spacing": "xs",
             "contents": [
              {
@@ -3786,7 +4022,8 @@
               "wrap": true,
               "maxLines": 1
              }
-            ]
+            ],
+            "margin": "none"
            },
            {
             "type": "box",
@@ -3888,7 +4125,6 @@
            {
             "type": "box",
             "layout": "vertical",
-            "margin": "none",
             "spacing": "xs",
             "contents": [
              {
@@ -3926,7 +4162,8 @@
               "wrap": true,
               "maxLines": 1
              }
-            ]
+            ],
+            "margin": "none"
            },
            {
             "type": "box",
@@ -4062,7 +4299,6 @@
            {
             "type": "box",
             "layout": "vertical",
-            "margin": "none",
             "spacing": "xs",
             "contents": [
              {
@@ -4107,7 +4343,8 @@
               "color": "#B42318",
               "wrap": true
              }
-            ]
+            ],
+            "margin": "none"
            },
            {
             "type": "box",
@@ -4586,10 +4823,49 @@
         "layout": "horizontal",
         "spacing": "md",
         "margin": "md",
+        "alignItems": "center",
         "contents": [
          {
           "type": "text",
           "text": "สถานะ",
+          "size": "xs",
+          "color": "#6B6560",
+          "flex": 0
+         },
+         {
+          "type": "filler"
+         },
+         {
+          "type": "box",
+          "layout": "vertical",
+          "flex": 0,
+          "backgroundColor": "#17703F",
+          "cornerRadius": "6px",
+          "paddingTop": "2px",
+          "paddingBottom": "2px",
+          "paddingStart": "8px",
+          "paddingEnd": "8px",
+          "contents": [
+           {
+            "type": "text",
+            "text": "รับเงินแล้ว",
+            "size": "sm",
+            "color": "#FFFFFF",
+            "flex": 0
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "box",
+        "layout": "horizontal",
+        "spacing": "md",
+        "margin": "md",
+        "contents": [
+         {
+          "type": "text",
+          "text": "กำหนดส่ง",
           "size": "xs",
           "color": "#6B6560",
           "flex": 1,
@@ -4597,10 +4873,36 @@
          },
          {
           "type": "text",
-          "text": "จ่ายครบแล้ว",
+          "text": "ส่งแล้ว 18 ธ.ค.",
           "size": "sm",
           "color": "#1C1917",
-          "weight": "regular",
+          "weight": "bold",
+          "flex": 2,
+          "align": "end",
+          "wrap": true
+         }
+        ]
+       },
+       {
+        "type": "box",
+        "layout": "horizontal",
+        "spacing": "md",
+        "margin": "md",
+        "contents": [
+         {
+          "type": "text",
+          "text": "การรับเงิน",
+          "size": "xs",
+          "color": "#6B6560",
+          "flex": 1,
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "✓ รับเงินครบ",
+          "size": "sm",
+          "color": "#1D7347",
+          "weight": "bold",
           "flex": 2,
           "align": "end",
           "wrap": true
@@ -4981,10 +5283,49 @@
         "layout": "horizontal",
         "spacing": "md",
         "margin": "md",
+        "alignItems": "center",
         "contents": [
          {
           "type": "text",
           "text": "สถานะ",
+          "size": "xs",
+          "color": "#6B6560",
+          "flex": 0
+         },
+         {
+          "type": "filler"
+         },
+         {
+          "type": "box",
+          "layout": "vertical",
+          "flex": 0,
+          "backgroundColor": "#17703F",
+          "cornerRadius": "6px",
+          "paddingTop": "2px",
+          "paddingBottom": "2px",
+          "paddingStart": "8px",
+          "paddingEnd": "8px",
+          "contents": [
+           {
+            "type": "text",
+            "text": "รับเงินแล้ว",
+            "size": "sm",
+            "color": "#FFFFFF",
+            "flex": 0
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "box",
+        "layout": "horizontal",
+        "spacing": "md",
+        "margin": "md",
+        "contents": [
+         {
+          "type": "text",
+          "text": "กำหนดส่ง",
           "size": "xs",
           "color": "#6B6560",
           "flex": 1,
@@ -4992,10 +5333,36 @@
          },
          {
           "type": "text",
-          "text": "จ่ายครบแล้ว",
+          "text": "ส่งแล้ว 16 ธ.ค.",
           "size": "sm",
           "color": "#1C1917",
-          "weight": "regular",
+          "weight": "bold",
+          "flex": 2,
+          "align": "end",
+          "wrap": true
+         }
+        ]
+       },
+       {
+        "type": "box",
+        "layout": "horizontal",
+        "spacing": "md",
+        "margin": "md",
+        "contents": [
+         {
+          "type": "text",
+          "text": "การรับเงิน",
+          "size": "xs",
+          "color": "#6B6560",
+          "flex": 1,
+          "wrap": true
+         },
+         {
+          "type": "text",
+          "text": "✓ รับเงินครบ",
+          "size": "sm",
+          "color": "#1D7347",
+          "weight": "bold",
           "flex": 2,
           "align": "end",
           "wrap": true
@@ -5933,26 +6300,26 @@
      "size": "mega",
      "header": {
       "type": "box",
-      "layout": "horizontal",
-      "paddingStart": "18px",
-      "paddingEnd": "12px",
-      "paddingTop": "10px",
-      "paddingBottom": "10px",
+      "layout": "vertical",
+      "paddingAll": "0px",
       "backgroundColor": "#8A3315",
-      "alignItems": "center",
       "contents": [
        {
         "type": "box",
-        "layout": "vertical",
-        "flex": 1,
-        "spacing": "xs",
-        "justifyContent": "center",
+        "layout": "horizontal",
+        "paddingStart": "18px",
+        "paddingEnd": "10px",
+        "paddingTop": "10px",
+        "paddingBottom": "3px",
+        "alignItems": "center",
+        "spacing": "sm",
         "contents": [
          {
           "type": "box",
-          "layout": "horizontal",
-          "spacing": "sm",
-          "alignItems": "center",
+          "layout": "vertical",
+          "flex": 1,
+          "spacing": "xs",
+          "justifyContent": "center",
           "contents": [
            {
             "type": "text",
@@ -5960,35 +6327,41 @@
             "size": "md",
             "weight": "bold",
             "color": "#FFFFFF",
-            "flex": 0,
-            "wrap": false
+            "wrap": true
+           },
+           {
+            "type": "text",
+            "text": "เตือนรับเงิน",
+            "size": "sm",
+            "weight": "bold",
+            "color": "#FFFFFF",
+            "wrap": true
+           },
+           {
+            "type": "text",
+            "text": "ครบกำหนดและเลยกำหนดชำระ · 16 ธ.ค. 69",
+            "size": "xxs",
+            "color": "#FFFFFFD9",
+            "wrap": true
            }
           ]
          },
          {
-          "type": "text",
-          "text": "เตือนรับเงิน",
-          "size": "sm",
-          "weight": "bold",
-          "color": "#FFFFFF",
-          "wrap": true
-         },
-         {
-          "type": "text",
-          "text": "ครบกำหนดและเลยกำหนดชำระ · 16 ธ.ค. 69",
-          "size": "xxs",
-          "color": "#FFFFFFD9",
-          "wrap": true
+          "type": "image",
+          "url": "/line/scene/urgent-v1.png",
+          "size": "104px",
+          "aspectRatio": "104:76",
+          "aspectMode": "fit",
+          "flex": 0
          }
         ]
        },
        {
         "type": "image",
-        "url": "/line/mascot-v6-urgent.png",
-        "size": "44px",
-        "aspectRatio": "1:1",
-        "aspectMode": "fit",
-        "flex": 0
+        "url": "/line/scene/edge-v1.png",
+        "size": "full",
+        "aspectRatio": "300:7",
+        "aspectMode": "cover"
        }
       ]
      },
@@ -5996,7 +6369,7 @@
       "type": "box",
       "layout": "vertical",
       "paddingAll": "20px",
-      "paddingTop": "16px",
+      "paddingTop": "14px",
       "contents": [
        {
         "type": "box",
@@ -6072,7 +6445,6 @@
            {
             "type": "box",
             "layout": "vertical",
-            "margin": "none",
             "spacing": "xs",
             "contents": [
              {
@@ -6117,7 +6489,8 @@
               "color": "#B42318",
               "wrap": true
              }
-            ]
+            ],
+            "margin": "none"
            },
            {
             "type": "box",
@@ -6287,26 +6660,26 @@
      "size": "mega",
      "header": {
       "type": "box",
-      "layout": "horizontal",
-      "paddingStart": "18px",
-      "paddingEnd": "12px",
-      "paddingTop": "10px",
-      "paddingBottom": "10px",
+      "layout": "vertical",
+      "paddingAll": "0px",
       "backgroundColor": "#C24A16",
-      "alignItems": "center",
       "contents": [
        {
         "type": "box",
-        "layout": "vertical",
-        "flex": 1,
-        "spacing": "xs",
-        "justifyContent": "center",
+        "layout": "horizontal",
+        "paddingStart": "18px",
+        "paddingEnd": "10px",
+        "paddingTop": "10px",
+        "paddingBottom": "3px",
+        "alignItems": "center",
+        "spacing": "sm",
         "contents": [
          {
           "type": "box",
-          "layout": "horizontal",
-          "spacing": "sm",
-          "alignItems": "center",
+          "layout": "vertical",
+          "flex": 1,
+          "spacing": "xs",
+          "justifyContent": "center",
           "contents": [
            {
             "type": "text",
@@ -6314,35 +6687,41 @@
             "size": "md",
             "weight": "bold",
             "color": "#FFFFFF",
-            "flex": 0,
-            "wrap": false
+            "wrap": true
+           },
+           {
+            "type": "text",
+            "text": "ฤดูยื่นภาษีมาแล้ว",
+            "size": "sm",
+            "weight": "bold",
+            "color": "#FFFFFF",
+            "wrap": true
+           },
+           {
+            "type": "text",
+            "text": "ปีภาษี 2569 · ภาษีเงินได้บุคคลธรรมดา",
+            "size": "xxs",
+            "color": "#FFFFFFD9",
+            "wrap": true
            }
           ]
          },
          {
-          "type": "text",
-          "text": "ฤดูยื่นภาษีมาแล้ว",
-          "size": "sm",
-          "weight": "bold",
-          "color": "#FFFFFF",
-          "wrap": true
-         },
-         {
-          "type": "text",
-          "text": "ปีภาษี 2569 · ภาษีเงินได้บุคคลธรรมดา",
-          "size": "xxs",
-          "color": "#FFFFFFD9",
-          "wrap": true
+          "type": "image",
+          "url": "/line/scene/report-v1.png",
+          "size": "104px",
+          "aspectRatio": "104:76",
+          "aspectMode": "fit",
+          "flex": 0
          }
         ]
        },
        {
         "type": "image",
-        "url": "/line/mascot-v6-report.png",
-        "size": "44px",
-        "aspectRatio": "1:1",
-        "aspectMode": "fit",
-        "flex": 0
+        "url": "/line/scene/edge-v1.png",
+        "size": "full",
+        "aspectRatio": "300:7",
+        "aspectMode": "cover"
        }
       ]
      },
@@ -6350,7 +6729,7 @@
       "type": "box",
       "layout": "vertical",
       "paddingAll": "20px",
-      "paddingTop": "16px",
+      "paddingTop": "14px",
       "contents": [
        {
         "type": "box",
@@ -6531,6 +6910,65 @@
     "contents": {
      "type": "bubble",
      "size": "mega",
+     "header": {
+      "type": "box",
+      "layout": "vertical",
+      "paddingAll": "0px",
+      "backgroundColor": "#A63F1B",
+      "contents": [
+       {
+        "type": "box",
+        "layout": "horizontal",
+        "paddingStart": "18px",
+        "paddingEnd": "10px",
+        "paddingTop": "10px",
+        "paddingBottom": "3px",
+        "alignItems": "center",
+        "spacing": "sm",
+        "contents": [
+         {
+          "type": "box",
+          "layout": "vertical",
+          "flex": 1,
+          "spacing": "xs",
+          "justifyContent": "center",
+          "contents": [
+           {
+            "type": "text",
+            "text": "จัดบอร์ดแล้ว",
+            "size": "md",
+            "weight": "bold",
+            "color": "#FFFFFF",
+            "wrap": true
+           },
+           {
+            "type": "text",
+            "text": "รับถ่ายงานแต่ง",
+            "size": "xs",
+            "color": "#F6DCCD",
+            "wrap": true
+           }
+          ]
+         },
+         {
+          "type": "image",
+          "url": "/line/scene/job-v1.png",
+          "size": "104px",
+          "aspectRatio": "104:76",
+          "aspectMode": "fit",
+          "flex": 0
+         }
+        ]
+       },
+       {
+        "type": "image",
+        "url": "/line/scene/edge-v1.png",
+        "size": "full",
+        "aspectRatio": "300:7",
+        "aspectMode": "cover"
+       }
+      ]
+     },
      "body": {
       "type": "box",
       "layout": "vertical",
@@ -6538,30 +6976,6 @@
       "spacing": "none",
       "backgroundColor": "#FFFFFF",
       "contents": [
-       {
-        "type": "box",
-        "layout": "vertical",
-        "backgroundColor": "#A63F1B",
-        "paddingAll": "16px",
-        "paddingTop": "14px",
-        "paddingBottom": "14px",
-        "contents": [
-         {
-          "type": "text",
-          "text": "จัดบอร์ดแล้ว",
-          "size": "md",
-          "weight": "bold",
-          "color": "#FFFFFF"
-         },
-         {
-          "type": "text",
-          "text": "รับถ่ายงานแต่ง",
-          "size": "xs",
-          "color": "#F6DCCD",
-          "wrap": true
-         }
-        ]
-       },
        {
         "type": "box",
         "layout": "vertical",

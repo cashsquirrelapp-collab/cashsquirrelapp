@@ -44,7 +44,8 @@ import { buildLineCashSummary, lineCashPosition, type LineCashPosition } from '.
 import { monthlyProfitSummary } from '../../../shared/monthlySummary.js';
 import type { CashOpening } from '../../../shared/cashBalance.js';
 import { type LineCardCharacter, lineCard, lineDoneCard, lineJobItem, lineValueRow, lineSection, lineDivider, lineAppLink, lineReceiptLink, lineMoneyCard, lineProgressBar, LINE_CARD_COLORS as C, MAX_LINE_ITEMS } from './lineCards.js';
-import { lineSavedCard } from './lineSavedCard.js';
+import { lineSavedCard, savedJobNow } from './lineSavedCard.js';
+import { jobNow } from './lineJobNow.js';
 import type { BoardCoverId } from '../../../shared/boardLook.js';
 import { jobPictureOf, jobPicturesOf, jobPictureUrl } from './lineJobPicture.js';
 import { photoFor, type Pictured } from '../../../shared/jobPicture.js';
@@ -1047,6 +1048,9 @@ export interface JobCardData {
   whtAmount?: number;
   isPosted?: boolean; // false = "สต็อกเตรียมผลิต" (WIP), same flag as JobsTab.tsx's formIsPosted
   payDate?: string | null;
+  postDate?: string | null; // delivered on, or to be
+  workStage?: string | null;
+  type?: string;
   installments?: Array<{ amount: number; status: string; dueDate: string | null }>;
 }
 
@@ -1057,8 +1061,8 @@ export interface JobCardData {
 // a running "คงเหลือเดือนนี้" line -- receivedAfterVariableExpense from computeMonthlySummary
 // (received minus already-logged variable expenses, not netFlow), matching the Dashboard's
 // "คงเหลือหลังหักรายจ่าย" figure. Computed by the caller so this stays a pure display function.
-/** `cover`: the job's photograph on the board (jobPictureOf), for work not paid yet. */
-export function buildJobSavedMessage(job: JobCardData, monthNet?: number, cover?: BoardCoverId | null): LineMessage {
+/** `cover`: the job's photograph on the board (jobPictureOf), for work not paid yet. `settings`: the account's, for its statuses. */
+export function buildJobSavedMessage(job: JobCardData, monthNet?: number, cover?: BoardCoverId | null, settings?: UserRow['settings'], today = bangkokDay()): LineMessage {
   const isWip = job.isPosted === false;
   const isDone = job.status === 'done';
   // Instalments (owner, 2026-11-14: "รับเป็นงวด"): how many, how many paid, and the next due day, never "มัดจำ".
@@ -1066,8 +1070,6 @@ export function buildJobSavedMessage(job: JobCardData, monthNet?: number, cover?
   const paidRows = rows.filter(row => row.status === 'paid').length;
   const isPartial = job.status === 'partial' || (job.status === 'installment' && (job.received || 0) > 0);
   const isPaidSome = isDone || isPartial;
-  const statusLabel = rows.length ? `แบ่ง ${rows.length} งวด · รับแล้ว ${paidRows} งวด`
-    : isWip ? 'กำลังดำเนินการ' : isDone ? 'จ่ายครบแล้ว' : isPartial ? 'ได้รับมัดจำแล้ว' : 'ยังไม่ได้รับเงิน';
   // Four distinct moments, four distinct badges: WIP (indigo), posted with nothing received yet
   // (teal "ดีลงาน"), a deposit landed but the job isn't fully paid (amber "ได้รับมัดจำ" -- kept
   // separate from full payment per direct feedback: a deposit shouldn't read as "รับเงินแล้ว" the
@@ -1085,16 +1087,20 @@ export function buildJobSavedMessage(job: JobCardData, monthNet?: number, cover?
   // services/lineSavedCard.ts): money that came in has the money-in head, new work the work head; the amount large, the job by
   // name and client, what was saved under it, and the month's balance.
   const money = !isWip && isPaidSome && displayAmount > 0;
+  // Work still to do is told by its price; what came in of it is on the การรับเงิน line (a deposit once stood there as มูลค่างาน).
+  const shown = money ? displayAmount : job.value;
   // The job itself, to add what was not said (the old "เพิ่มรายละเอียด" tap, owner 2026-12-03: "บอกเพิ่มก็ได้").
   const open = job.id ? lineAppLink(`/jobs?job=${encodeURIComponent(job.id)}`, 'แก้ไขงาน') : lineAppLink('/jobs', 'เปิดในแอป');
   return lineSavedCard({
     kind: money ? 'income' : 'job', cover: money ? null : cover ?? null,
     altText: isWip ? `เพิ่มงาน \"${job.name}\" เป็นกำลังดำเนินการแล้วครับ` : `บันทึกงาน \"${job.name}\" สำเร็จแล้วครับ`,
     tag: { text: money ? (isDone ? 'รับเงินแล้ว' : rows.length ? 'รับงวดแรก' : 'รับมัดจำ') : 'งานใหม่' },
-    amount: `${money ? '+' : ''}${formatCurrency(displayAmount)}`, name: job.name,
+    amount: `${money ? '+' : ''}${formatCurrency(shown)}`, name: job.name,
     under: { text: job.client || 'ไม่มีชื่อลูกค้า', muted: !job.client },
     facts: [
-      { label: 'สถานะ', value: statusLabel },
+      // As in the computer's table (owner, 2026-12-24); money that is not work has no status and no delivery.
+      ...(job.type === OTHER_INCOME_TYPE ? [] : savedJobNow(jobNow(job as Parameters<typeof jobNow>[0], settings, today))),
+      ...(rows.length ? [{ label: 'แบ่งงวด', value: `รับแล้ว ${paidRows} จาก ${rows.length} งวด` }] : []),
       ...(money && displayAmount !== job.value ? [{ label: 'มูลค่างาน', value: formatCurrency(job.value) }] : []),
       ...(job.whtRate ? [{ label: `หัก ณ ที่จ่าย ${job.whtRate}%`, value: `-${formatCurrency(job.whtAmount || 0)}` }] : []),
       ...(rows.length && job.payDate ? [{ label: 'งวดถัดไป', value: thaiDayText(job.payDate, bangkokDay()) }] : []),
@@ -1508,7 +1514,7 @@ async function continueJobDraft(user: UserRow, merged: JobDraft, fresh: boolean,
       await (dependencies.saveHistory ?? saveChatHistory)(user, said.slice(0, 200), `บันทึกงาน “${job.name || 'งาน'}” แล้วครับ\n${savedMark('เพิ่มงานแล้ว', named, `job_id=${job.id}`)}`.slice(0, 1000));
     } catch { console.error('line-assistant: chat history not saved'); }
     // The card alone (owner, 2026-12-22: "เอาข้อความออกให้เพิ่มแค่การ์ดพอ"); its button opens the record to add more.
-    return [buildJobSavedMessage(job, computeMonthNetForUser(user, job), jobPictureOf(user, job))];
+    return [buildJobSavedMessage(job, computeMonthNetForUser(user, job), jobPictureOf(user, job), user.settings)];
   }
   const question = jobQuestionMessage(next, draft, questionContext(user, lineDraftEditLink('job', stored)), opening);
   // "บันทึกงาน" alone still opens its empty card with the form (owner, 2026-10-30), and the first question under it.
@@ -1973,7 +1979,7 @@ async function handleAssistantMessageInner(
       if (!(await (dependencies.persistJob ?? persistJob)(user, job))) return { type: 'text', text: 'บันทึกไม่สำเร็จ ลองยืนยันอีกครั้งนะครับ' };
       try { await (dependencies.clearJobDraft ?? clearJobDraft)(user); }
       catch { console.error('line-assistant: saved job draft resolution failed'); }
-      return buildJobSavedMessage(job, computeMonthNetForUser(user, job), jobPictureOf(user, job));
+      return buildJobSavedMessage(job, computeMonthNetForUser(user, job), jobPictureOf(user, job), user.settings);
     }
     if (!pendingExpenseDraft?.name || !pendingExpenseDraft.amount) {
       const missing = [!pendingExpenseDraft?.name && 'ชื่อรายการ', !pendingExpenseDraft?.amount && 'จำนวนเงิน'].filter(Boolean);

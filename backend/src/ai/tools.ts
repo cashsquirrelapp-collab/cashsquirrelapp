@@ -22,7 +22,8 @@ import { mergePairs, pairsFromEdit, type LearnPair } from './learning.js';
 import { executePastWork, isPastWorkTool, PAST_WORK_TOOLS } from './pastWork.js';
 import { checkMemory, isMemoryKind, MEMORY_KINDS, MEMORY_LIMIT, memoryRefs, USER_KINDS, type MemoryRow } from './memory.js';
 import { renameReply } from './rename.js';
-import type { AssistantCard, EditField, Route, ToolCall, ToolOutcome, ToolSpec } from './types.js';
+import type { AssistantCard, EditField, Route, ToolCall, ToolOutcome, ToolSpec, TouchedPiece } from './types.js';
+import { jobNow } from '../services/lineJobNow.js';
 import type { DocumentLinkReply } from '../services/documentClientLink.js';
 import { ACCOUNT_TOOLS, executeAccountTool, isAccountTool } from './accountQueries.js';
 import { FINANCIAL_TOOLS, executeFinancialTool, isFinancialTool } from './financialQueries.js';
@@ -991,6 +992,7 @@ export function createToolbox(context: ToolContext) {
           ...boardLines,
           ...reminderLines,
         ]);
+        if (added.card?.kind === 'confirm' && args.type !== OTHER_INCOME_TYPE) added.card.now = jobNow(job as unknown as SharedJob, board.settings, today);
         if (autoReminder && (added.result as { ok?: boolean } | null)?.ok) {
           (added.result as Record<string, unknown>).delivery_reminder = /^ไม่ได้ตั้ง/.test(autoReminder.value)
             ? `No delivery reminder: ${autoReminder.value}. Say so in a few words.`
@@ -1108,12 +1110,13 @@ export function createToolbox(context: ToolContext) {
           changes.push({ label: 'กำหนดรับเงินตามเครดิต', value: thaiDate(String(record.payDate)) });
         }
         if (typeof args.note === 'string') { record.note = args.note; changes.push({ label: 'บันทึก', value: args.note || '-' }); }
-        const boardRefused = applyBoardFields(args, record, changes, board, { today: todayBangkok(context.now), held: context.heldFiles });
+        const touched: TouchedPiece[] = [];
+        const boardRefused = applyBoardFields(args, record, changes, board, { today: todayBangkok(context.now), held: context.heldFiles, touched });
         if (boardRefused) return fail(boardRefused);
         if (changes.length === head.length) return fail('ไม่มีอะไรให้เปลี่ยน');
         const edited = await propose('edit_job', job, record, 'แก้ไขงาน', changes);
         // Only a move on the board: no money, no delivery, so it is saved at once (service.ts).
-        const move = edited.card?.kind === 'confirm' ? boardMoveOf(changes, String(record.name ?? job.name), board, job.id) : null;
+        const move = edited.card?.kind === 'confirm' ? boardMoveOf(changes, String(record.name ?? job.name), board, job.id, { record, today: todayBangkok(context.now), touched }) : null;
         if (move && edited.card?.kind === 'confirm') edited.card.board = move;
         return edited;
       }

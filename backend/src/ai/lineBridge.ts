@@ -6,7 +6,7 @@ import type { LineMessage } from '../services/line.js';
 import { ROUND_SIZE, saveEntries, type EntryDone } from './entrySave.js';
 import { savedEntriesMessage, type SavedEntryRow } from './lineEntrySaved.js';
 import { withoutSavedWords } from './autoSave.js';
-import { amountOf, bahtText, lineSavedCard, lineSavedListCard, type SavedCardKind, type SavedListRow } from '../services/lineSavedCard.js';
+import { amountOf, bahtText, lineSavedCard, lineSavedListCard, savedJobNow, type SavedCardKind, type SavedListRow } from '../services/lineSavedCard.js';
 import type { SavedRecordRef } from './lineEntryDelete.js';
 import { lineAppLink, lineCard, lineDoneCard, lineReceiptLink, type DoneKind } from '../services/lineCards.js';
 import { goalPercent, goalProgressText } from '../../../shared/goalProgress.js';
@@ -18,8 +18,10 @@ import { cardKind, cardLine, confirmAllMessage, LIST_CARD_ROWS, lineAssistantRep
 import { continueTurns, continueWhy, keepForApp } from './lineContinue.js';
 import { LINE_CARD_COLORS } from '../services/lineCards.js';
 import type { BoardCoverId } from '../../../shared/boardLook.js';
+import { jobNow, jobNowRows } from '../services/lineJobNow.js';
 import { jobPicturesOf, jobPictureUrl } from '../services/lineJobPicture.js';
 import { todayInBangkok } from '../../../shared/dueJobs.js';
+import { OTHER_INCOME_TYPE } from '../../../shared/jobTypes.js';
 import { rateLimit } from '../security/rateLimit.js';
 import { confirmProposal, handleMessage, MESSAGE_RATE, thaiDay, usageStatus, type AssistantDb, type ConfirmResult, type PlanInfo, type UsageStatus } from './service.js';
 import { assistantPlanForUserId, supabaseAssistantDb } from './supabaseDb.js';
@@ -565,11 +567,12 @@ function savedJobMessage(card: ConfirmCard, user: PictureAccount): LineMessage {
   const kind: SavedCardKind = other || paid ? 'income' : 'job';
   const cover = kind === 'job' ? savedJobPictures([card], user).get(card.id) ?? null : null;
   const facts = [
+    // Its status, its day and whether it is paid, as in the computer's table (owner, 2026-12-24); a card prepared without them says the old line.
+    ...(other ? [] : card.now ? savedJobNow(card.now, pay?.label === 'วันรับเงิน') : status ? [{ label: 'สถานะงาน', value: status }] : []),
     ...(wht && wht !== 'ไม่มี' ? [{ label: 'หัก ณ ที่จ่าย', value: wht }] : []),
     ...(net ? [{ label: 'รับจริง', value: net, bold: true }] : []),
     ...(pay ? [{ ...pay, day: pay.label === 'วันรับเงิน' }] : []),
     ...card.changes.filter(item => /^งวด/.test(item.label) && item.value).slice(0, 6).map(item => ({ label: item.label, value: item.value })),
-    ...(status ? [{ label: 'สถานะงาน', value: status }] : []),
   ];
   const edit = lineAppLink(card.path || '/jobs', 'แก้ไขงาน');
   return lineSavedCard({
@@ -693,6 +696,8 @@ export async function lineAssistantCommand(user: UserRow, command: { action: 'co
     return [lineDoneCard({
       kind, status: label.title, altText: name ? `${label.title}: ${name}` : label.title,
       rows: [{ name: name ? (client ? `${name} · ${client}` : name) : label.title, lines: [done.goal ? goalProgressText(done.goal.current, done.goal.target) : 'บันทึกในแอปแล้ว', attached ? `แนบกับ ${attached} ในคลังเอกสารแล้ว` : null, sheetLine] }],
+      // How the job stands now, as in the computer's table (owner, 2026-12-24).
+      ...(done.job && done.job.type !== OTHER_INCOME_TYPE ? { rowsUnder: jobNowRows(jobNow(done.job, user.settings, todayInBangkok())) } : {}),
       ...(done.goal ? { progress: goalPercent(done.goal.current, done.goal.target) } : {}),
       action: kind === 'expense' && done.kind === 'add_expense' && !attached ? lineReceiptLink(done.path) : undefined,
       footer: lineAppLink(done.path || '/jobs', kind === 'goal' ? 'ดูเป้าหมาย' : appointment ? 'เปิดตารางงาน' : 'เปิดในแอป'),

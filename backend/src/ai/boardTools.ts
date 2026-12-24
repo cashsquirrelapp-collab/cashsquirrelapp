@@ -14,7 +14,8 @@ import { piecesWords, setUpBoard, stageNamed, workAboutOf, workTemplatesOf, type
 import { roundMoney } from '../../../shared/wht.js';
 import type { AppSettings, Job, JobExtra, JobPart } from '../../../shared/types.js';
 import type { ToolContext } from './tools.js';
-import type { BoardCardInfo, ToolOutcome, ToolSpec } from './types.js';
+import { jobNow, pieceNow } from '../services/lineJobNow.js';
+import type { BoardCardInfo, ToolOutcome, ToolSpec, TouchedPiece } from './types.js';
 import { prepareProposal, type Proposal } from './proposals.js';
 
 const str = (description: string) => ({ type: 'string', description });
@@ -126,13 +127,13 @@ const heldOf = (value: unknown, held: readonly HeldFile[]) => (Array.isArray(val
 const NO_FILE = 'ไม่พบไฟล์นี้ในแชท ใช้ได้เฉพาะไฟล์ที่อยู่ในรายการ FILES WAITING ถ้าไม่มี ให้ผู้ใช้ส่งไฟล์เข้ามาใหม่';
 
 /** piece_changes put on the job's pieces (owner, 2026-12-19: "น้องยังไม่สามารถลงงานให้เราได้ ... เก็บไฟล์หรือลิ้งไว้ให้หน่อย"), a row of the card for each. */
-function applyPieceChanges(list: readonly Record<string, unknown>[], record: Record<string, unknown>, changes: Proposal['changes'], stages: readonly WorkStage[], held: readonly HeldFile[], today: string): string | null {
+function applyPieceChanges(list: readonly Record<string, unknown>[], record: Record<string, unknown>, changes: Proposal['changes'], stages: readonly WorkStage[], held: readonly HeldFile[], today: string, board: BoardNow, touched?: TouchedPiece[]): string | null {
   let parts = partsOf(record as unknown as Job);
-  const rows: { names: string[]; words: string; loss: boolean }[] = [];
+  const rows: { names: string[]; words: string; loss: boolean; ids: string[]; own: string[] }[] = [];
   for (const item of list) {
     const called = partsCalled(parts, String(item?.piece ?? ''));
     if (!called.length) return `ไม่พบงานย่อย "${String(item?.piece ?? '')}" ในงานนี้ ${parts.length ? `ที่มีคือ ${parts.slice(0, 40).map((part, index) => `${index + 1}. ${part.name}`).join(', ')}` : 'งานนี้ยังไม่มีงานย่อย เพิ่มด้วย pieces ในครั้งเดียวกันได้'}`;
-    if (item.remove === true) { parts = parts.filter(part => !called.includes(part)); rows.push({ names: called.map(part => part.name), words: 'ลบออก', loss: true }); continue; }
+    if (item.remove === true) { parts = parts.filter(part => !called.includes(part)); rows.push({ names: called.map(part => part.name), words: 'ลบออก', loss: true, ids: [], own: ['ลบออก'] }); continue; }
     const status = typeof item.status === 'string' ? item.status.trim() : undefined, stage = status ? stageNamed(stages, status) : undefined;
     if (status && !stage) return unknownStatus(stages, status);
     if (typeof item.date === 'string' && item.date && !day(item.date)) return 'วันของงานย่อยต้องเป็น YYYY-MM-DD';
@@ -140,9 +141,11 @@ function applyPieceChanges(list: readonly Record<string, unknown>[], record: Rec
     if (files.includes(null)) return NO_FILE;
     const added = typeof item.add_to_brief === 'string' ? item.add_to_brief.trim() : '', renamed = typeof item.name === 'string' && called.length === 1 ? item.name.replace(/\s+/g, ' ').trim().slice(0, PART_NAME_MAX) : '';
     for (const part of called) {
-      const patch: Partial<JobPart> = {}, words: string[] = [];
+      const patch: Partial<JobPart> = {}, words: string[] = [], own: string[] = [];
+      /** Said on the row, and on LINE's card too, where the status, the tick and the day are drawn. */
+      const say = (line: string) => { words.push(line); own.push(line); };
       let loss = false;
-      if (renamed && renamed !== part.name) { patch.name = renamed; words.push(`เปลี่ยนชื่อเป็น ${renamed}`); }
+      if (renamed && renamed !== part.name) { patch.name = renamed; say(`เปลี่ยนชื่อเป็น ${renamed}`); }
       if (status !== undefined && (partClosed(part) || (part.stage ?? null) !== (stage?.id ?? null))) { Object.assign(patch, partStagePatch(part, stage?.id ?? NO_STAGE, today)); words.push(stage ? `สถานะ ${stage.label}` : 'ไม่มีสถานะ'); }
       // The tick is the status's own (shared/jobParts.ts): it is read after the status has moved, and said when the move alone changed it.
       const moved: JobPart = { ...part, ...patch };
@@ -150,25 +153,29 @@ function applyPieceChanges(list: readonly Record<string, unknown>[], record: Rec
       else if (item.delivered === false && moved.sent) { Object.assign(patch, partTickPatch(moved, today)); words.push('กลับมาทำต่อ'); }
       else if (item.delivered === undefined && !partClosed(moved) && Boolean(moved.sent) !== Boolean(part.sent)) words.push(moved.sent ? `ส่งแล้ว ${shortDay(moved.sentDate ?? today)}` : 'ยังไม่ได้ส่ง');
       if (typeof item.date === 'string' && (item.date || null) !== (part.date ?? null)) { patch.date = item.date || null; words.push(item.date ? `วันที่ ${shortDay(item.date)}` : 'เอาวันออก'); }
-      if (typeof item.new_brief === 'string' && item.new_brief.trim() !== (part.note ?? '').trim()) { patch.note = item.new_brief.trim(); loss = Boolean(part.note?.trim()); words.push(patch.note ? `บรีฟใหม่: ${patch.note}` : 'ล้างบรีฟ'); }
+      if (typeof item.new_brief === 'string' && item.new_brief.trim() !== (part.note ?? '').trim()) { patch.note = item.new_brief.trim(); loss = Boolean(part.note?.trim()); say(patch.note ? `บรีฟใหม่: ${patch.note}` : 'ล้างบรีฟ'); }
       if (added) {
         const base = patch.note ?? part.note ?? '', note = addToBrief(base, added.split('\n'));
-        if (note !== base.trimEnd()) { patch.note = note; words.push(`บรีฟ ${added}`); }
+        if (note !== base.trimEnd()) { patch.note = note; say(`บรีฟ ${added}`); }
       }
       if ((patch.note ?? '').length > PART_NOTE_MAX) return `บรีฟของ ${part.name} ยาวได้ไม่เกิน ${PART_NOTE_MAX.toLocaleString('en-US')} ตัวอักษร`;
       const fresh = files.filter((file): file is HeldFile => Boolean(file) && !part.files?.includes(file!.id));
       if ((part.files?.length ?? 0) + fresh.length > PART_FILES_MAX) return `งานย่อยหนึ่งชิ้นเก็บไฟล์ได้ไม่เกิน ${PART_FILES_MAX} ไฟล์`;
-      if (fresh.length) { patch.files = [...(part.files ?? []), ...fresh.map(file => file.id)]; words.push(`ไฟล์ ${fresh.map(file => file.name).join(', ')}`); }
+      if (fresh.length) { patch.files = [...(part.files ?? []), ...fresh.map(file => file.id)]; say(`ไฟล์ ${fresh.map(file => file.name).join(', ')}`); }
       if (!words.length) continue;
       parts = editPart(parts, part.id, patch);
       const said = words.join(' · '), last = rows.at(-1);
-      if (last && last.words === said && last.loss === loss) last.names.push(part.name); else rows.push({ names: [part.name], words: said, loss });
+      if (last && last.words === said && last.loss === loss) { last.names.push(part.name); last.ids.push(part.id); } else rows.push({ names: [part.name], words: said, loss, ids: [part.id], own });
     }
   }
   record.parts = parts;
   for (const row of rows) {
     const names = row.names.length > 3 ? `${row.names[0]} ถึง ${row.names.at(-1)} (${row.names.length} ชิ้น)` : row.names.join(', ');
-    changes.push({ label: row.loss ? PIECE_LOSS_ROW : PIECES_ROW, value: `${names}: ${row.words}` });
+    const line = `${names}: ${row.words}`;
+    changes.push({ label: row.loss ? PIECE_LOSS_ROW : PIECES_ROW, value: line });
+    // How they stand once saved, when they all stand alike.
+    const now = row.ids.map(id => pieceNow(parts.find(part => part.id === id)!, board.settings, today)), alike = now.length > 0 && new Set(now.map(({ name: _, ...rest }) => JSON.stringify(rest))).size === 1;
+    touched?.push({ line, name: names, ...(alike ? { now: now[0] } : {}), words: alike ? row.own : [row.words] });
   }
   return null;
 }
@@ -198,7 +205,7 @@ function chargePieces(item: Record<string, unknown>, called: string, extras: Job
 }
 
 /** work_status, pieces and extra_charges put on a job being prepared (`fresh`: a new one); says what is wrong, or null. */
-export function applyBoardFields(args: Record<string, unknown>, record: Record<string, unknown>, changes: Proposal['changes'], board: BoardNow, { today, fresh = false, held = [] }: { today: string; fresh?: boolean; held?: readonly HeldFile[] }): string | null {
+export function applyBoardFields(args: Record<string, unknown>, record: Record<string, unknown>, changes: Proposal['changes'], board: BoardNow, { today, fresh = false, held = [], touched }: { today: string; fresh?: boolean; held?: readonly HeldFile[]; touched?: TouchedPiece[] }): string | null {
   const stages = workStagesOf(board.settings), priced = Number(record.value) || 0;
   const charge = (extras: JobExtra[]): string | null => {
     const job = record as unknown as Job, edit = extrasEdit(job, extras, today);
@@ -241,7 +248,7 @@ export function applyBoardFields(args: Record<string, unknown>, record: Record<s
   }
   if (Array.isArray(args.piece_changes) && args.piece_changes.length) {
     const before = partsOf(record as unknown as Job);
-    const refused = applyPieceChanges((args.piece_changes as unknown[]).filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object'), record, changes, stages, held, today);
+    const refused = applyPieceChanges((args.piece_changes as unknown[]).filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object'), record, changes, stages, held, today, board, touched);
     if (refused) return refused;
     // A piece deleted takes the money it added with it; what was already received for it stays.
     const left = new Set(partsOf(record as unknown as Job).map(part => part.id)), gone = before.filter(part => !left.has(part.id)).map(part => part.id);
@@ -292,14 +299,15 @@ export function filesOfCard(args: Record<string, unknown> | undefined): string[]
   return [...new Set([...list(args?.files), ...(Array.isArray(args?.piece_changes) ? args.piece_changes as { files?: unknown }[] : []).flatMap(item => list(item?.files))])];
 }
 
-/** A job card that only moves the job on the board, or gives it pieces, briefs or files: what LINE's card says of it, or null. */
-export function boardMoveOf(changes: Proposal['changes'], name: string, board: BoardNow, id?: string): BoardCardInfo | null {
+/** A job card that only moves the job on the board, or gives it pieces, briefs or files: what LINE's card says of it, or null. `as`: the job as it will be saved. */
+export function boardMoveOf(changes: Proposal['changes'], name: string, board: BoardNow, id?: string, as?: { record: Record<string, unknown>; today: string; touched?: TouchedPiece[] }): BoardCardInfo | null {
   const rows = changes.filter(row => row.label !== 'งาน' && row.label !== 'ลูกค้า');
   if (!rows.length || !changes.every(row => BOARD_ONLY_ROWS.has(row.label))) return null;
   const now = rows.find(row => row.label === STATUS_ROW)?.value.split(' → ').at(-1);
   const added = rows.find(row => row.label === PIECES_ROW && row.value.startsWith('เพิ่ม '));
   const lines = rows.filter(row => row !== added && row.label !== STATUS_ROW).map(row => (row.label === PIECES_ROW ? row.value : `${row.label}: ${row.value}`));
-  return { move: { ...(id ? { id } : {}), name, ...(now ? { status: { label: now, tone: stageNamed(workStagesOf(board.settings), now)?.tone } } : {}), ...(added ? { pieces: added.value } : {}), ...(lines.length ? { lines } : {}) } };
+  return { move: { ...(id ? { id } : {}), name, ...(now ? { status: { label: now, tone: stageNamed(workStagesOf(board.settings), now)?.tone } } : {}), ...(added ? { pieces: added.value } : {}), ...(lines.length ? { lines } : {}),
+    ...(as ? { now: jobNow(as.record as unknown as Job, board.settings, as.today), ...(typeof as.record.client === 'string' && as.record.client.trim() ? { client: as.record.client.trim() } : {}), ...(as.touched?.length ? { touched: as.touched } : {}) } : {}) } };
 }
 
 /** What the model added after a board change: a line worth knowing, never one about a card to check, since it is saved already. */

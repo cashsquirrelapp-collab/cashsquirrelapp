@@ -187,6 +187,8 @@ export function lineDoneCard(opts: {
   /** Figures under the records ("คงเหลือเดือนนี้"). */ extra?: { label: string; value: string; color?: string }[];
   /** Label-value lines right under the records: a saved job's client, value and pay day (owner, 2026-12-21). */
   facts?: { label: string; value: string; bold?: boolean; muted?: boolean }[];
+  /** Rows drawn elsewhere, under the facts: how a job stands (lineJobNow.ts). */
+  rowsUnder?: Record<string, unknown>[];
   /** A LINE action of its own above the links: a saved job's แก้ไขเวลาเตือน (LINE's date-and-time picker). */
   picker?: Record<string, unknown>;
   more?: string; note?: string; footer?: { label: string; uri: string };
@@ -227,6 +229,7 @@ export function lineDoneCard(opts: {
         ] },
         ...rows,
         ...(opts.facts ?? []).map(fact => lineValueRow(fact.label, fact.value, { bold: fact.bold ?? false, color: fact.muted ? C.muted : undefined })),
+        ...(opts.rowsUnder?.length ? [{ type: 'separator', color: C.border, margin: 'lg' }, ...opts.rowsUnder] : []),
         ...(opts.progress !== undefined ? [lineProgressBar(opts.progress, 'md')] : []),
         ...(opts.more ? [{ type: 'text', text: opts.more, size: 'xs', color: C.muted, margin: 'md', wrap: true }] : []),
         ...(opts.extra?.length ? [{ type: 'separator', color: C.border, margin: 'lg' },

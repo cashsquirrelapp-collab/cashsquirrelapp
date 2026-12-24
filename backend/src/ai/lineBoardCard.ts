@@ -1,30 +1,25 @@
 import type { LineMessage } from '../services/line.js';
 import { LINE_CARD_COLORS, lineAppLink, lineJobSquare } from '../services/lineCards.js';
+import { BUBBLE_BYTES, lineBytes } from '../services/lineSavedCard.js';
 import { sceneBand } from '../services/lineScenes.js';
+import { jobNowRows, stagePill, toneColor, type JobNow, type JobNowFact } from '../services/lineJobNow.js';
 import { linkLabel, linksIn } from './exactLinks.js';
-import type { BoardCardInfo, BoardTag } from './types.js';
+import type { BoardCardInfo, BoardTag, TouchedPiece } from './types.js';
+
+export { TONE_COLORS } from '../services/lineJobNow.js';
 
 // The work board in LINE (owner, 2026-12-19: "คุยทั้งใน LINE แล้วก็ในเลขากระรอกได้เลย"): set up, it is one ticket in the reminder card's
 // style (lineAppointmentCard.ts): what they do on the brick top, the statuses in order in their own colours, then the sets of
-// งานย่อย. Jobs moved on it are one list, a row each. Both open the board.
+// งานย่อย. Jobs moved on it are one list, a row each. Both open the board. Since 2026-12-24 a job on it says how it stands as on the
+// computer (owner: "ช่องของสถานะมันไม่เห็นคล้ายๆบนคอม ... ชื่องาน สถานะ วันกำหนดส่ง จำนวนเงิน รับเงินหรือยัง"; services/lineJobNow.ts): one job in four
+// lines under what changed on it, several each in two.
 
 const C = LINE_CARD_COLORS;
 const TOP = '#A63F1B', TOP_SOFT = '#F6DCCD', MUTED = '#7D7772', LINE = '#E5E3DF';
-/** The status colours as they are on the page (frontend calendar/stageTones.css, light): the fill and the words on it. Twelve in a row, a shade a row. */
-export const TONE_COLORS: readonly (readonly [string, string])[] = [
-  ['#FBEBB5', '#6B4A00'], ['#FFDDC6', '#8F3A0F'], ['#FBD3D0', '#932722'], ['#EBDACD', '#5E3F2A'], ['#F9D5E6', '#8C2A5C'], ['#E3E1DD', '#45423C'], ['#CBEBD8', '#145A38'], ['#CFE3FA', '#17497A'], ['#E4D7F7', '#553088'], ['#C5EAE8', '#0B5251'], ['#DDEFB7', '#384602'], ['#CCD8FE', '#283380'],
-  ['#F6CF78', '#382900'], ['#FEB487', '#471E00'], ['#FEB0A8', '#4A1917'], ['#E2BFAB', '#38271D'], ['#FFABC9', '#47192C'], ['#C9C7C3', '#2C2B29'], ['#87DEA6', '#01351B'], ['#9ECCFF', '#092C4F'], ['#D5B7FF', '#33204A'], ['#79DADA', '#023333'], ['#C7E18A', '#263001'], ['#B4C5FE', '#1F2750'],
-  ['#ECB40D', '#241901'], ['#FB7C05', '#2C1303'], ['#C92228', '#FFFFFF'], ['#925D3C', '#FFFFFF'], ['#C02272', '#FFFFFF'], ['#6F6B65', '#FFFFFF'], ['#05844B', '#FFFFFF'], ['#046FC7', '#FFFFFF'], ['#8845CB', '#FFFFFF'], ['#017F7F', '#FFFFFF'], ['#9EC202', '#171E02'], ['#4A5CE0', '#FFFFFF'],
-  ['#513C01', '#FFFFFF'], ['#652E00', '#FFFFFF'], ['#741919', '#FFFFFF'], ['#563825', '#FFFFFF'], ['#6F1942', '#FFFFFF'], ['#413F3D', '#FFFFFF'], ['#014D29', '#FFFFFF'], ['#024077', '#FFFFFF'], ['#4E2975', '#FFFFFF'], ['#034A4A', '#FFFFFF'], ['#384601', '#FFFFFF'], ['#2B3680', '#FFFFFF'],
-];
 const STAGES_SHOWN = 12, SETS_SHOWN = 3, PIECES_SHOWN = 8, MOVES_SHOWN = 10, LINES_SHOWN = 12;
 const clip = (text: string, size: number) => ([...text].length > size ? `${[...text].slice(0, size - 1).join('')}…` : text);
 
-const tag = (stage: BoardTag) => {
-  const [fill, ink] = TONE_COLORS[stage.tone ?? 5] ?? TONE_COLORS[5];
-  return { type: 'box', layout: 'vertical', flex: 0, backgroundColor: fill, cornerRadius: '6px', paddingTop: '2px', paddingBottom: '2px', paddingStart: '8px', paddingEnd: '8px',
-    contents: [{ type: 'text', text: clip(stage.label, 30), size: 'sm', color: ink, flex: 0 }] };
-};
+const tag = (stage: BoardTag) => stagePill(stage.label, toneColor(stage.tone));
 const top = (title: string, note?: string) => sceneBand(TOP, { type: 'box', layout: 'vertical', flex: 1, spacing: 'xs', justifyContent: 'center', contents: [
   { type: 'text', text: title, size: 'md', weight: 'bold', color: C.white, wrap: true },
   ...(note ? [{ type: 'text', text: clip(note, 120), size: 'xs', color: TOP_SOFT, wrap: true }] : []),
@@ -53,31 +48,65 @@ function setUpBubble(info: BoardCardInfo) {
   ]);
 }
 
-/** One piece and what changed on it. Its links are told short and open when pressed, so the person can see they are the right ones. */
-function changed(line: string) {
-  const links = linksIn(line).filter(link => link.length <= 1000), at = line.indexOf(': ');
-  const words = links.reduce((text, link) => text.split(link).join(''), at > 0 ? line.slice(at + 2) : line).replace(/\s+/g, ' ').replace(/ ·(?= |$)/g, ' ·').trim();
-  return { type: 'box', layout: 'vertical', spacing: 'xs', margin: 'md', contents: [
-    ...(at > 0 ? [{ type: 'text', text: clip(line.slice(0, at), 80), size: 'xs', weight: 'bold', color: C.text, wrap: true }] : []),
-    ...(words ? [{ type: 'text', text: clip(words, 240), size: 'xs', color: MUTED, wrap: true }] : []),
-    ...links.slice(0, 5).map(link => ({ type: 'text', text: linkLabel(link), size: 'xs', color: TOP, decoration: 'underline', wrap: true, action: { type: 'uri', label: 'เปิดลิงก์', uri: link } })),
-  ] };
+/** The words of a change; its links are told short and open when pressed, so the person can see they are the right ones. */
+function said(typed: string): Record<string, unknown>[] {
+  const links = linksIn(typed).filter(link => link.length <= 1000);
+  const words = links.reduce((text, link) => text.split(link).join(''), typed).replace(/\s+/g, ' ').replace(/ ·(?= |$)/g, ' ·').trim();
+  return [...(words ? [{ type: 'text', text: clip(words, 240), size: 'xs', color: MUTED, wrap: true }] : []),
+    ...links.slice(0, 5).map(link => ({ type: 'text', text: linkLabel(link), size: 'xs', color: TOP, decoration: 'underline', wrap: true, action: { type: 'uri', label: 'เปิดลิงก์', uri: link } }))];
+}
+const named = (name: string) => ({ type: 'text', text: clip(name, 80), size: 'xs', weight: 'bold', color: C.text, wrap: true });
+/** One thing changed, by its name: a งานย่อย with its status in its colour, whether it went out and its day, then the words. */
+function changed(line: string, piece?: TouchedPiece) {
+  const at = line.indexOf(': '), now = piece?.now;
+  return { type: 'box', layout: 'vertical', spacing: 'xs', margin: 'md', contents: piece ? [named(piece.name),
+    ...(now ? [{ type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', contents: [...(now.status?.color ? [stagePill(now.status.text, now.status.color, 24)] : []),
+      { type: 'text', text: now.sent, size: 'xs', color: MUTED, wrap: true, flex: 1 }] }] : []),
+    ...(now?.due ? [{ type: 'text', text: `กำหนดส่ง ${now.due.text}`, size: 'xs', color: now.due.tone === 'late' ? C.negative : MUTED, wrap: true }] : []),
+    ...piece.words.flatMap(said),
+  ] : [...(at > 0 ? [named(line.slice(0, at))] : []), ...said(at > 0 ? line.slice(at + 2) : line)] };
 }
 
 /** `picture`: the job's small photograph (services/lineJobPicture.ts); null for a job without one where others have theirs. */
 type Moved = NonNullable<BoardCardInfo['move']> & { picture?: string | null };
+/** What was changed on a job, a line each. */
+const changes = (move: Moved, shown = LINES_SHOWN) => [
+  ...(move.pieces ? [{ type: 'text', text: clip(`งานย่อย: ${move.pieces}`, 200), size: 'xs', color: MUTED, wrap: true }] : []),
+  ...(move.lines ?? []).slice(0, shown).map(line => changed(line, move.touched?.find(piece => piece.line === line))),
+  ...((move.lines?.length ?? 0) > shown ? [{ type: 'text', text: `และอีก ${move.lines!.length - shown} ชิ้น`, size: 'xs', color: MUTED }] : []),
+];
+/** The job by its photograph, its name and its client. */
+function title(move: Moved, margin: string) {
+  const words = [{ type: 'text', text: clip(move.name, 80), size: 'sm', weight: 'bold', color: C.text, wrap: true },
+    ...(move.client ? [{ type: 'text', text: clip(move.client, 60), size: 'xs', color: MUTED, wrap: false }] : [])];
+  return move.picture === undefined ? { type: 'box', layout: 'vertical', margin, contents: words }
+    : { type: 'box', layout: 'horizontal', spacing: 'md', margin, alignItems: 'center', contents: [lineJobSquare(move.picture, move.name), { type: 'box', layout: 'vertical', flex: 1, contents: words }] };
+}
+const words = (fact: JobNowFact) => ({ type: 'text', text: fact.text, size: 'xs', color: fact.tone === 'late' ? C.negative : fact.tone === 'good' ? C.positive : MUTED, flex: 0 });
+/** Among several: the status and the day, then the amount and whether it came. */
+const inShort = (now: JobNow) => [
+  { type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', contents: [...(now.status.color ? [stagePill(now.status.text, now.status.color, 24)] : [words(now.status)]), words({ ...now.due, text: now.due.tone === 'none' ? 'ไม่มีกำหนดส่ง' : /^ส่งแล้ว/.test(now.due.text) ? now.due.text : `ส่ง ${now.due.text}` }), { type: 'filler' }] },
+  { type: 'box', layout: 'horizontal', spacing: 'md', contents: [{ type: 'text', text: now.amount, size: 'xs', weight: 'bold', color: C.text, flex: 0 }, words(now.paid), { type: 'filler' }] },
+];
+const status = (move: Moved) => (move.status ? [{ type: 'box', layout: 'horizontal', contents: [tag(move.status), { type: 'filler' }] }] : []);
+
+/** One job: what it is, what changed on it, and how it stands now in the four lines of the computer's table. */
+function moveBubble(move: Moved) {
+  const what = changes(move);
+  return ticket(top('อัปเดตตารางงานแล้ว'), [title(move, 'md'), ...(move.now ? [] : status(move)), ...what,
+    ...(move.now ? [...(what.length ? [{ type: 'separator', color: LINE, margin: 'lg' }] : []), ...jobNowRows(move.now, Boolean(move.touched?.some(piece => piece.now?.status)))] : [])]);
+}
 function movesBubble(moves: Moved[]) {
-  return ticket(top(moves.length > 1 ? `อัปเดตตารางงานแล้ว ${moves.length} งาน` : 'อัปเดตตารางงานแล้ว'), [
-    ...moves.slice(0, MOVES_SHOWN).map((move, index) => ({ type: 'box', layout: 'vertical', spacing: 'xs', margin: index ? 'lg' : 'md', contents: [
-      ...(move.picture === undefined ? [{ type: 'text', text: clip(move.name, 80), size: 'sm', weight: 'bold', color: C.text, wrap: true }]
-        : [{ type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', contents: [lineJobSquare(move.picture, move.name), { type: 'text', text: clip(move.name, 80), size: 'sm', weight: 'bold', color: C.text, wrap: true, flex: 1 }] }]),
-      ...(move.status ? [{ type: 'box', layout: 'horizontal', contents: [tag(move.status), { type: 'filler' }] }] : []),
-      ...(move.pieces ? [{ type: 'text', text: clip(`งานย่อย: ${move.pieces}`, 200), size: 'xs', color: MUTED, wrap: true }] : []),
-      ...(move.lines ?? []).slice(0, LINES_SHOWN).map(changed),
-      ...((move.lines?.length ?? 0) > LINES_SHOWN ? [{ type: 'text', text: `และอีก ${move.lines!.length - LINES_SHOWN} ชิ้น`, size: 'xs', color: MUTED }] : []),
+  // As many as one card holds (LINE refuses a card past its size outright); the rest are counted.
+  const made = (count: number) => ticket(top(`อัปเดตตารางงานแล้ว ${moves.length} งาน`), [
+    ...moves.slice(0, count).map((move, index) => ({ type: 'box', layout: 'vertical', spacing: 'sm', margin: index ? 'xl' : 'md', contents: [
+      title(move, 'none'), ...(move.now ? inShort(move.now) : status(move)), ...changes(move, moves.length > 3 ? 3 : LINES_SHOWN),
     ] })),
-    ...(moves.length > MOVES_SHOWN ? [{ type: 'text', text: `และอีก ${moves.length - MOVES_SHOWN} งาน`, size: 'xs', color: MUTED, margin: 'md' }] : []),
+    ...(moves.length > count ? [{ type: 'text', text: `และอีก ${moves.length - count} งาน`, size: 'xs', color: MUTED, margin: 'md' }] : []),
   ]);
+  let count = Math.min(MOVES_SHOWN, moves.length), card = made(count);
+  while (count > 1 && lineBytes(card) > BUBBLE_BYTES) card = made(count -= 1);
+  return card;
 }
 
 /** The board just set up, then the jobs moved on it: one card each, nothing when neither. */
@@ -85,6 +114,6 @@ export function boardMessages(done: readonly BoardCardInfo[], pictureOf?: (jobId
   const setUp = done.filter(info => !info.move).at(-1), moves = done.flatMap((info): Moved[] => (info.move ? [{ ...info.move, ...(pictureOf && info.move.id ? { picture: pictureOf(info.move.id) } : {}) }] : []));
   return [
     ...(setUp ? [{ type: 'flex', altText: `จัดบอร์ดแล้ว: ${(setUp.stages ?? []).map(stage => stage.label).join(', ')}`.slice(0, 400), contents: setUpBubble(setUp) } as LineMessage] : []),
-    ...(moves.length ? [{ type: 'flex', altText: `อัปเดตตารางงานแล้ว: ${moves.map(move => move.name).join(', ')}`.slice(0, 400), contents: movesBubble(moves) } as LineMessage] : []),
+    ...(moves.length ? [{ type: 'flex', altText: `อัปเดตตารางงานแล้ว: ${moves.map(move => [move.name, move.touched?.length === 1 ? [move.touched[0].name, move.touched[0].now?.status?.text].filter(Boolean).join(' ') : move.now?.status.text].filter(Boolean).join(' · ')).join(', ')}`.slice(0, 400), contents: moves.length > 1 ? movesBubble(moves) : moveBubble(moves[0]) } as LineMessage] : []),
   ];
 }

@@ -303,7 +303,7 @@ async function handleDraftEditor(
   if (!duplicate) {
     try {
       const message = kind === 'job'
-        ? dependencies.buildJobSavedMessage(record as ReturnType<typeof buildJobFromDraft>, dependencies.computeMonthNetForUser(user, record as ReturnType<typeof buildJobFromDraft>), jobPictureOf(user, record as ReturnType<typeof buildJobFromDraft>))
+        ? dependencies.buildJobSavedMessage(record as ReturnType<typeof buildJobFromDraft>, dependencies.computeMonthNetForUser(user, record as ReturnType<typeof buildJobFromDraft>), jobPictureOf(user, record as ReturnType<typeof buildJobFromDraft>), user.settings)
         : dependencies.buildExpenseSavedMessage(record as ReturnType<typeof buildExpenseFromDraft>, dependencies.computeMonthNetForUser(user, undefined, record as ReturnType<typeof buildExpenseFromDraft>));
       notificationSent = await dependencies.sendLineMessagePayload(lineUserId, message);
     } catch { console.error('liff-submit: saved draft notification failed'); }
@@ -445,7 +445,7 @@ export async function handleLiffSubmit(
     await dependencies.rememberOwnChoice(user.user_id, user, { jobType: draft.type });
     await toSheet(dependencies, user.user_id, 'job', job);
     try {
-      await dependencies.sendLineMessagePayload(lineUserId, dependencies.buildJobSavedMessage(job, dependencies.computeMonthNetForUser(user, job), jobPictureOf(user, job)));
+      await dependencies.sendLineMessagePayload(lineUserId, dependencies.buildJobSavedMessage(job, dependencies.computeMonthNetForUser(user, job), jobPictureOf(user, job), user.settings));
     } catch { console.error('liff-submit: saved job notification failed'); }
     res.status(200).json({ ok: true });
   } catch (err) {

@@ -575,6 +575,12 @@ Earlier rounds, for the parts that remain:
   lines; a longer one is written in full under it) and the client on it, the official squirrel small at the right, the white torn
   edge. Under it มูลค่างาน and วันรับเงิน side by side, then the other facts. A job without a picture, or an account that took the
   pictures away, gets the drawn head (`/line/saved-card/job-v1.png`); nothing asks for a picture.
+- How a job stands is on every card that saves or updates it (owner, 2026-12-24: "ช่องของสถานะมันไม่เห็นคล้ายๆบนคอม ... ชื่องาน สถานะ วันกำหนดส่ง
+  จำนวนเงิน รับเงินหรือยัง ... จะได้รู้ว่ามันอยู่ดราฟต์ 1"): สถานะ, กำหนดส่ง, จำนวนเงิน, การรับเงิน, one line each, in the words of the computer's table and with
+  the status on its own board colour (`backend/src/services/lineJobNow.ts`; never a second set of words or colours). A day past is red
+  with "เลย N วัน", money all in is green with ✓. On อัปเดตตารางงานแล้ว a งานย่อย that changed comes first, by name, always with the status it is at
+  now (a brief added too), whether it went out and its day; the job's own four follow under a rule, its status then called สถานะของงาน.
+  Several jobs in one card: two short lines each (status and day, amount and payment). Work still to do shows its price, never the deposit.
 - Money keeps its own heads: a receipt for money out, banknotes for money in.
 - Every other card has a small picture of what it is on its band (`lineScenes.ts`, `scripts/render-line-scenes.mts`): a job sheet, a
   receipt, a quotation, a folder, a calendar page, a bell, a chart. The official squirrel stands beside it, the app's own picture. No

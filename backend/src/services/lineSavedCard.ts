@@ -3,6 +3,7 @@ import { LINE_CARD_COLORS, lineAmountSize, lineAppLink, lineJobSquare, lineValue
 import { JOB_PICTURE, jobPictureUrl } from './lineJobPicture.js';
 import { BAND_EDGE } from './lineScenes.js';
 import type { LineMessage } from './line.js';
+import { factRow, type JobNow, type JobNowFact } from './lineJobNow.js';
 
 // A record saved at once, said in LINE (owner, 2026-12-22, after the plain slips: "การ์ดในการเพิ่มงานกูอยากให้มันดูมีสีสันมากกว่านี้หน่อย
 // มันไม่มีสีสันไม่มีเอกลักษณ์เหมือนรายจ่าย ถ้ารายจ่าย 1 รายการก็ไม่ค่อยมีสีสันเหมือนกัน กูอยากให้ออกแบบ UI ใหม่ให้หน่อย"). The card of
@@ -38,7 +39,11 @@ const clip = (text: string, size: number) => ([...text].length > size ? `${[...t
 const tight = (amount: string) => amount.replace(/฿\s+/g, '฿');
 
 /** `day`: when the money comes, beside the amount on a card with the job's photograph. */
-export interface SavedFact { label: string; value: string; bold?: boolean; muted?: boolean; color?: string; day?: boolean }
+export interface SavedFact { label: string; value: string; bold?: boolean; muted?: boolean; color?: string; day?: boolean;
+  /** Drawn as it is on the board: a status on its own colour (lineJobNow.ts). */ as?: JobNowFact }
+/** A saved job's status and day, and whether the money came where the card does not say it otherwise (owner, 2026-12-24: the four columns of the computer's table). */
+export const savedJobNow = (now: JobNow, paid = true): SavedFact[] => [['สถานะ', now.status] as const, ['กำหนดส่ง', now.due] as const, ...(paid ? [['การรับเงิน', now.paid] as const] : [])]
+  .map(([label, fact]) => ({ label, value: fact.text, as: fact }));
 export interface SavedReminder { label: string; when: string; action?: Record<string, unknown> }
 export interface SavedButton { label: string; action: Record<string, unknown>; primary?: boolean }
 
@@ -164,7 +169,7 @@ export function lineSavedCard(opts: {
     body: { type: 'box', layout: 'vertical', paddingAll: '20px', paddingTop: '8px', paddingBottom: opts.buttons.length ? '12px' : '20px', contents: [
       ...lead,
       ...(rows.length ? [{ type: 'separator', color: C.border, margin: 'lg' }] : []),
-      ...rows.map((fact: SavedFact) => lineValueRow(fact.label, fact.value, { bold: fact.bold ?? false, color: fact.muted ? C.muted : fact.color })),
+      ...rows.map((fact: SavedFact) => fact.as ? factRow(fact.label, fact.as) : lineValueRow(fact.label, fact.value, { bold: fact.bold ?? false, color: fact.muted ? C.muted : fact.color })),
       ...(opts.reminder ? [reminderBox(opts.reminder)] : []),
       ...(opts.note ? [{ type: 'text', text: clip(opts.note, 200), size: 'xs', color: C.muted, margin: 'md', wrap: true }] : []),
       ...(opts.extra?.length ? [{ type: 'separator', color: C.border, margin: 'lg' },
@@ -195,8 +200,8 @@ export function lineSavedListCard(opts: ListOptions): LineMessage {
   return savedListCard(opts, 1);
 }
 /** Measured as LINE does: every character outside ASCII as an escaped \uXXXX, six bytes (ai/lineEntrySaved.ts). */
-const BUBBLE_BYTES = 28_000;
-const lineBytes = (value: unknown) => { const json = JSON.stringify(value); let bytes = 0; for (let at = 0; at < json.length; at += 1) bytes += json.charCodeAt(at) < 128 ? 1 : 6; return bytes; };
+export const BUBBLE_BYTES = 28_000;
+export const lineBytes = (value: unknown) => { const json = JSON.stringify(value); let bytes = 0; for (let at = 0; at < json.length; at += 1) bytes += json.charCodeAt(at) < 128 ? 1 : 6; return bytes; };
 
 /** `head`: the kind whose head the card wears (a list of jobs, some paid already, is still the work head); otherwise the rows'
  *  one kind, or the many-records head when they differ. */

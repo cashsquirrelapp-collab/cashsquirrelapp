@@ -35,6 +35,7 @@ import type { KnowledgeSignal } from './signals.js';
 import { detectProblem, stuckProblem, withProblem } from './problems.js';
 import { CERT_TEXT, markSlipCard, NOT_MONEY_TEXT, slipFast, SUSPICIOUS_TEXT } from './slipFast.js';
 import { krarokTokens } from './cost.js';
+import { jobFields } from '../services/lineJobNow.js';
 import { ProviderError, isTextFile, turnFiles, type AssistantCard, type BoardCardInfo, type ChatFile, type ChatTurn, type Provider, type ProviderName } from './types.js';
 import type { VaultFile } from '../../../shared/vault.js';
 import { bulkDeleteChanges, isDeleteAll, proposalBaseVersion, proposalChanges, proposalTarget } from './proposals.js';
@@ -1059,6 +1060,8 @@ export async function reviseProposal(db: AssistantDb, userId: string, proposalId
 export type ConfirmResult = { status: 'applied'; kind: Proposal['kind']; jobId?: string; recordId?: string; documentId?: string; path?: string; allJobs?: true; count?: number;
   /** A new document's link for its client (krarok.com/q/<code>), the line telling the user which link it is, and what the client can do. */
   clientLink?: { url: string; intro: string; kind: DocumentLinkKind };
+  /** A job added or edited, as saved: what LINE's card needs to say how it stands (services/lineJobNow.ts). */
+  job?: Record<string, unknown>;
   /** The saved job's or expense's name, so LINE's "แก้ไขงานแล้ว" card says which one (owner, 2026-11-15). */
   name?: string;
   /** Confirmed with `sheet: false`: the row still to write in the sheet. */
@@ -1289,7 +1292,8 @@ export async function confirmProposal(db: AssistantDb, userId: string, proposalI
   const reminder = target.table === 'cashflow_jobs' && reminderShown && typeof reminderAt === 'string' && typeof reminderTime === 'string' && reminderTime
     ? { reminder: { at: reminderAt.slice(0, 10), time: reminderTime,
       about: reminderKindWords(reminderKindOf(proposal.record as { remindKind?: string; isPosted?: boolean; pending?: number }), (proposal.record?.remindNote as string | null) ?? null) } } : {};
-  if (target.table === 'cashflow_jobs') return { status: 'applied', kind: proposal.kind, jobId: proposal.jobId, path: jobPath(proposal.kind, proposal.jobId), ...withSheet, ...reminder };
+  if (target.table === 'cashflow_jobs') return { status: 'applied', kind: proposal.kind, jobId: proposal.jobId, path: jobPath(proposal.kind, proposal.jobId), ...withSheet, ...reminder,
+    ...(options.channel === 'line' && (proposal.kind === 'add_job' || proposal.kind === 'edit_job') && proposal.record ? { job: jobFields(proposal.record) } : {}) };
   const path = target.table === 'cashflow_invoices' ? (target.op === 'delete' ? '/invoice' : documentPath({ id: proposal.jobId, documentType: proposal.record!.documentType as 'quotation' | 'invoice' }))
     : target.table === 'cashflow_expenses' ? (target.op === 'delete' ? '/incomeExpense' : `/incomeExpense?expense=${encodeURIComponent(proposal.jobId)}`)
     : target.table === 'cashflow_goals' ? '/split' : proposal.kind === 'edit_issuer_profile' ? '/invoice' : appointment ? '/calendar' : boardChange ? '/calendar?view=board' : '/settings';

@@ -31,12 +31,12 @@ const QR_HOLDS = 'https://krarok.com/?from=landing-example-qr-not-a-payment-0000
 const TODAY = '2026-12-16';
 const NOW = new Date(`${TODAY}T01:00:00Z`);
 const ISSUER = { name: 'สตูดิโอตัวอย่าง', address: 'กรุงเทพฯ', taxId: '0-1055-12345-67-8', phone: '089-000-0000' };
-const job = { id: 'demo-brand-a', name: 'ถ่ายรูปสินค้า', client: 'Brand A', value: 15000, received: 0, pending: 15000, status: 'pending', isPosted: false, payDate: '2026-12-30' };
+const job = { id: 'demo-brand-a', name: 'ถ่ายรูปสินค้า', client: 'Brand A', value: 15000, received: 0, pending: 15000, status: 'pending', isPosted: false, postDate: '2026-12-18', payDate: '2026-12-30' };
 
 // 1 · รับงาน: one line in the chat, the job is saved and its delivery reminded.
 const take: Said[] = [
   me('10:12', 'รับงานถ่ายรูปสินค้า Brand A 15,000 ส่งศุกร์นี้ เงินเข้า 30 ธ.ค.'),
-  ...bot('10:12', A.buildJobSavedMessage(job as never), appointmentSetMessage([{ id: 'apt-demo0001', jobId: job.id, about: 'ส่งงาน', title: 'ถ่ายรูปสินค้า · Brand A',
+  ...bot('10:12', A.buildJobSavedMessage(job as never, undefined, null, undefined, TODAY), appointmentSetMessage([{ id: 'apt-demo0001', jobId: job.id, about: 'ส่งงาน', title: 'ถ่ายรูปสินค้า · Brand A',
     date: '2026-12-18', start: '10:00', remindAt: '2026-12-18', remindTime: '10:00' } as never])),
 ];
 
@@ -92,7 +92,7 @@ const followFree: Said[] = [
 // 6 · รับเงิน: the client's transfer arrives; the job is paid in full, the tax withheld noted.
 const paid: Said[] = [
   me('15:42', 'Brand A โอนมาแล้ว 14,550'),
-  ...bot('15:42', A.buildJobSavedMessage({ ...job, status: 'done', isPosted: true, received: 14550, pending: 0, whtRate: 3, whtAmount: 450 } as never, 32400)),
+  ...bot('15:42', A.buildJobSavedMessage({ ...job, status: 'done', isPosted: true, received: 14550, pending: 0, whtRate: 3, whtAmount: 450 } as never, 32400, null, undefined, '2026-12-30')),
 ];
 
 // The feature examples further down (v6/FeatureExamples.tsx).
@@ -100,7 +100,7 @@ const chat: Said[] = [
   me('12:20', 'ค่าข้าวกับลูกค้า 240'),
   ...bot('12:20', A.buildExpenseSavedMessage({ id: 'demo-e1', name: 'ค่าข้าวกับลูกค้า', category: 'อาหาร', amount: 240, date: TODAY, note: '' } as never)),
   me('17:45', 'รับค่าตัดต่อคลิปจากคุณเอ 3,500'),
-  ...bot('17:45', A.buildJobSavedMessage({ id: 'demo-j1', name: 'ตัดต่อคลิป', client: 'คุณเอ', value: 3500, received: 3500, pending: 0, status: 'done', isPosted: true } as never)),
+  ...bot('17:45', A.buildJobSavedMessage({ id: 'demo-j1', name: 'ตัดต่อคลิป', client: 'คุณเอ', value: 3500, received: 3500, pending: 0, status: 'done', isPosted: true, postDate: TODAY } as never)),
 ];
 const slip: Said[] = [
   pic('22:06', '/landing-v6/slip.jpg'),
@@ -165,7 +165,7 @@ const DAY = '2026-12-14';
 const clip = { id: 'job-story', name: 'ตัดคลิปโปรโมต', client: 'ร้านกาแฟดี', value: 9000, received: 0, pending: 9000, status: 'pending', isPosted: false, postDate: DAY, payDate: DAY };
 const storyTake: Said[] = [
   me('09:15', 'รับงานตัดคลิปโปรโมต ร้านกาแฟดี 9,000 ส่งวันนี้ 4 โมงครึ่ง'),
-  ...bot('09:15', A.buildJobSavedMessage(clip as never), appointmentSetMessage([{ id: 'apt-demo0007', jobId: clip.id, about: 'ส่งงาน', title: 'ตัดคลิปโปรโมต · ร้านกาแฟดี',
+  ...bot('09:15', A.buildJobSavedMessage(clip as never, undefined, null, undefined, DAY), appointmentSetMessage([{ id: 'apt-demo0007', jobId: clip.id, about: 'ส่งงาน', title: 'ตัดคลิปโปรโมต · ร้านกาแฟดี',
     date: DAY, start: '16:30', remindAt: DAY, remindTime: '16:30' } as never])),
 ];
 const storySend: Said[] = [

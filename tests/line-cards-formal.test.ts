@@ -1,3 +1,4 @@
+import { PAID_COLOR, SENT_COLOR } from '../backend/src/services/lineJobNow.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -63,7 +64,8 @@ test('an unknown category colour falls back to the text colour', () => {
 // Owner, 2026-12-22, after the plain slips: "การ์ดในการเพิ่มงานกูอยากให้มันดูมีสีสันมากกว่านี้หน่อย…ถ้ารายจ่าย 1 รายการก็ไม่ค่อยมีสีสัน
 // เหมือนกัน กูอยากให้ออกแบบ UI ใหม่ให้หน่อย". A saved record wears its kind's picture head (the CI band, a prop and the official
 // squirrel), like the card of many records he likes, then its kind pill and its amount large in its colour.
-const SAVED_FILLS = ['#FBEDE6', '#FBEAE8', '#E7F2EB', '#FFF4EC', '#A8A29E']; // the pills and the reminder box (services/lineSavedCard.ts)
+const SAVED_FILLS = ['#FBEDE6', '#FBEAE8', '#E7F2EB', '#FFF4EC', '#A8A29E', // the pills and the reminder box (services/lineSavedCard.ts)
+  ...SENT_COLOR, ...PAID_COLOR]; // the board's own colours of งานส่งแล้ว and รับเงินแล้ว (services/lineJobNow.ts, owner 2026-12-24)
 test('saved records wear their kind\'s head: money in green, money out red, palette colours only, the main button CI', () => {
   const allowed = new Set([...palette, ...SAVED_FILLS]);
   const head = (card: any) => card.contents.hero;

@@ -31,12 +31,12 @@ type Scene = {
 };
 const SCENES: Scene[] = [
   { id: 'come', time: '09:12', title: [T('งานเข้ามาทางแชต')], line: T('ลูกค้าทักมา ตกลงราคากันเหมือนทุกวัน'), pose: 'stand', cut: 430, show: { client: true } },
-  { id: 'note', time: '09:15', title: [T('พิมพ์บอกเลขา'), T('ประโยคเดียว')], line: T('เลขาจดงานกับยอดเงิน แล้วตั้งเตือนเวลาส่งให้ใน LINE'), plan: [T('Free ตั้งเตือนได้ {0} ครั้งต่อเดือน'), PLAN_LIMITS.free.timedRemindersPerMonth ?? 0], pose: 'check', cut: 700, show: { chat: 'storyTake' } },
+  { id: 'note', time: '09:15', title: [T('พิมพ์บอกเลขา'), T('ประโยคเดียว')], line: T('เลขาจดงานกับยอดเงิน แล้วตั้งเตือนเวลาส่งให้ใน LINE'), plan: [T('Free ตั้งเตือนได้ {0} ครั้งต่อเดือน'), PLAN_LIMITS.free.timedRemindersPerMonth ?? 0], pose: 'check', cut: 752, show: { chat: 'storyTake' } },
   { id: 'board', time: '09:16', title: [T('งานขึ้นบอร์ดทันที')], line: T('งานไหนรับบรีฟ งานไหนกำลังทำ งานไหนส่งแล้ว เห็นหมดในตารางงาน'), pose: 'wave', cut: 604, day: 'board', show: { views: true } },
   { id: 'edit', time: '14:20', title: [T('ลูกค้าขอแก้เพิ่ม'), T('ยอดขยับให้เอง')], line: T('ตกลงไว้ว่าแก้ฟรี 2 ครั้ง ครั้งที่ 3 คิด 500 งานนี้จึงเป็น 9,500'), pose: 'check', cut: 784, show: { shot: 'phone-edit', alt: T('หน้างานตัดคลิปโปรโมตบนมือถือ แก้ 3 ครั้ง คิดเงินเพิ่ม 500 บาท ยอดเป็น 9,500 บาท') } },
   { id: 'send', time: '16:30', title: [T('ถึงเวลาส่ง'), T('เลขาเตือนใน LINE')], line: T('ส่งแล้วกดปุ่มเดียว จะให้เตือนตามเงินต่อก็พิมพ์บอกได้เลย'), pose: 'wave', cut: 610, show: { chat: 'storySend' } },
   { id: 'chase', time: '17:45', title: [T('เงินยังไม่เข้า'), T('เลขาไม่ลืม')], line: T('ขอ QR พร้อมยอดเงินได้ในแชต แล้วส่งต่อให้ลูกค้าสแกน'), pose: 'wave', cut: 690, show: { chat: 'storyChase' } },
-  { id: 'paid', time: '18:20', title: [T('เงินเข้าบัญชีแล้ว')], line: T('เลขาบันทึกยอดที่ได้รับจริง พร้อมภาษีที่ถูกหักไว้ ไม่ต้องจดซ้ำ'), pose: 'baht', cut: 650, day: 'sunset', show: { chat: 'storyPaid' } },
+  { id: 'paid', time: '18:20', title: [T('เงินเข้าบัญชีแล้ว')], line: T('เลขาบันทึกยอดที่ได้รับจริง พร้อมภาษีที่ถูกหักไว้ ไม่ต้องจดซ้ำ'), pose: 'baht', cut: 690, day: 'sunset', show: { chat: 'storyPaid' } },
   { id: 'tax', time: '20:05', title: [T('ถึงหน้าภาษี'), T('เอกสารก็พร้อม')], line: T('ส่งรูปใบ 50 ทวิเข้าแชต เลขาเก็บไว้กับงานนั้นให้เอง'), plan: [T('พื้นที่เก็บไฟล์ Free {0} · ผู้ช่วยภาษีอยู่ใน Pro'), spaceLabel(PLAN_LIMITS.free.vaultBytes)], pose: 'check', cut: 660, day: 'night', show: { chat: 'storyTax' } },
 ];
 

@@ -73,7 +73,7 @@ test('LINE: one dated job is one full card, with its photograph, pay day and del
   const answer = (await lineDatedJob(user, 'ถ่ายเมนูคาเฟ่ ให้คาเฟ่ริมคลอง 6,000 ส่ง 8 ม.ค. เครดิต 7 วัน', deps))!;
   assert.equal(answer.messages.length, 1);
   const card = JSON.stringify(answer.messages[0]), words = said(answer.messages[0]);
-  for (const word of ['ถ่ายเมนูคาเฟ่', 'คาเฟ่ริมคลอง', '฿6,000', '15 ม.ค. 2570 (เครดิต 7 วัน)', 'ถ่ายภาพ', 'กำลังทำ · จะส่ง 8 ม.ค. 2570', 'เตือนส่งงาน', 'ศ. 8 ม.ค. 09:00 น.', 'แก้ไขเวลา']) assert.ok(words.includes(word), word);
+  for (const word of ['ถ่ายเมนูคาเฟ่', 'คาเฟ่ริมคลอง', '฿6,000', '15 ม.ค. 2570 (เครดิต 7 วัน)', 'ถ่ายภาพ', 'สถานะ', 'กำลังทำ', 'กำหนดส่ง', '8 ม.ค.', 'การรับเงิน', 'ยังไม่รับเงิน', 'เตือนส่งงาน', 'ศ. 8 ม.ค. 09:00 น.', 'แก้ไขเวลา']) assert.ok(words.includes(word), word);
   assert.match(card, /\/line\/job-cover\/[a-z]+-v1\.jpg/, 'the job\'s photograph');
   assert.deepEqual([user.jobs[0].value, user.jobs[0].postDate, user.jobs[0].remindAt, user.jobs[0].remindTime], [6000, '2027-01-08', '2027-01-08', '09:00']);
   assert.match(answer.text, /\[บันทึกแล้ว: เพิ่มงานแล้ว · ถ่ายเมนูคาเฟ่ · คาเฟ่ริมคลอง · job_id=/);
