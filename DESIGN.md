@@ -829,7 +829,8 @@ Earlier rounds, for the parts that remain:
   upright, as wallpapers do (`-thumb.webp`); on phones two rows go by sideways.
 - จัดการสถานะ and เพิ่มงาน over the board, table and timeline are 34px glass pills (`BoardActs.tsx`): the first wears the board's first three
   colours, the second is flat orange with its plus on a white disc.
-- On the board the pins lie on the cover, on phones a row to swipe. Every choice is kept at once; the chosen cover pressed again comes off; ล้างที่แต่งไว้ asks once. A picture of their own is made small on the device and kept as
+- On the board the pins lie on the cover, on phones a row to swipe. Every choice is kept at once. The chosen cover pressed again stays (owner, 2026-12-24, whose
+  cover had gone: "กูตั้งปกทะเลไว้ เวลากูเข้าไปมันก็ยังจะเป็นปกทะเลเหมือนเดิม ... มึงห้ามเปลี่ยนเอง"): it comes off by เอาปกออก under the covers alone, never by a second press; ล้างที่แต่งไว้ asks once. A picture of their own is made small on the device and kept as
   a private file in คลังเอกสาร, counted in the plan's space, and leaves it when taken off the board.
 - Columns stand wherever they are dragged (owner, 2026-12-19: "โยกช่องสี่เหลี่ยมมาไว้ด้านหน้าด้านหลังสามารถโยกได้หมดเลย"), ยังไม่มีสถานะ,
   ส่งงานแล้ว and รับเงินแล้ว too: carried by the heading on computers (the others slide aside, 180ms), with เลื่อนไปทางซ้าย / ขวา in ···, and with

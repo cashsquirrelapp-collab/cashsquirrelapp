@@ -96,16 +96,44 @@ test('computer: a picture of their own goes up small as a private file, becomes 
   await expect.poll(() => kept.settings.boardLook).toMatchObject({ picture: FILE });
   expect(sent).toEqual([{ kind: 'other', fileName: 'ปกบอร์ด.jpg', type: 'ffd8ff' }]);
   await expect(cover(page).locator('.bc-art img')).toHaveAttribute('src', new RegExp(FILE));
-  // One of the app's covers over it keeps the picture to go back to; pressed again, it goes.
+  // One of the app's covers over it keeps the picture to go back to, by a press on the picture itself; the cover pressed again stays.
   await panel(page).getByRole('button', { name: 'ปก ดอยเช้าหมอก' }).click();
   await expect(cover(page).locator('.bc-art img')).toHaveAttribute('src', /mist/);
   await panel(page).getByRole('button', { name: 'ปก ดอยเช้าหมอก' }).click();
-  await expect(cover(page).locator('.bc-art img')).toBeVisible();
+  await expect(cover(page).locator('.bc-art img')).toHaveAttribute('src', /mist/);
+  await panel(page).getByRole('button', { name: 'ปกรูปของฉัน' }).click();
+  await expect(cover(page).locator('.bc-art img')).toHaveAttribute('src', new RegExp(FILE));
   await panel(page).getByRole('button', { name: 'เอารูปออก' }).click();
   await expect.poll(() => gone).toEqual([FILE]);
   await expect.poll(() => kept.settings.boardLook).toBeUndefined();
   await expect(cover(page)).toHaveCount(0);
 });
+
+// Owner, 2026-12-24, whose board had lost its cover: "กูตั้งปกทะเลไว้ เวลากูเข้าไปมันก็ยังจะเป็นปกทะเลเหมือนเดิม ... มึงห้ามเปลี่ยนเอง". The chosen
+// cover pressed a second time came off without a word, so a double click took it away.
+for (const [name, width, height] of [['computer', 1440, 900], ['phone', 390, 844]] as const) {
+  test(`${name}: the chosen cover pressed again, or pressed twice, stays, after a reload too; only เอาปกออก takes it off`, async ({ page }) => {
+    const { kept } = await open(page, width, height, { cover: 'sandbar', paper: 'dots' });
+    const pick = (cover: string) => panel(page).getByRole('button', { name: `ปก ${cover}`, exact: true });
+    await page.getByRole('button', { name: 'แต่งบอร์ด' }).first().click();
+    await pick('หาดทราย').click();
+    await pick('หาดทราย').dblclick();
+    await expect(pick('หาดทราย')).toHaveAttribute('aria-pressed', 'true');
+    await expect(cover(page).locator('.bc-art img')).toHaveAttribute('src', /sandbar/);
+    await pick('ทะเลยามเย็น').dblclick();
+    await expect(cover(page).locator('.bc-art img')).toHaveAttribute('src', /dusk/);
+    await expect.poll(() => kept.settings.boardLook).toEqual({ cover: 'dusk', paper: 'dots' });
+    expect(await textOverlapIssues(page)).toEqual([]);
+    await noSideScroll(page);
+    await page.reload();
+    await expect(cover(page).locator('.bc-art img')).toHaveAttribute('src', /dusk/);
+    await page.getByRole('button', { name: 'แต่งบอร์ด' }).first().click();
+    await panel(page).getByRole('button', { name: 'เอาปกออก' }).click();
+    await expect.poll(() => kept.settings.boardLook).toEqual({ paper: 'dots' });
+    await expect(cover(page)).toHaveCount(0);
+    await expect(panel(page).getByRole('button', { name: 'เอาปกออก' })).toHaveCount(0);
+  });
+}
 
 test('ล้างที่แต่งไว้ asks once, then the board is plain again with every job on it', async ({ page }) => {
   const { kept, gone } = await open(page, 1440, 900, FULL);

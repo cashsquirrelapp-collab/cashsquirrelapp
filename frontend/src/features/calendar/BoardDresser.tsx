@@ -139,11 +139,14 @@ export function BoardDresser({ open, look, phone = false, onChange, onClose }: {
                       </button>
                     )}
                     {look.picture && <button type="button" aria-pressed={Boolean(own)} aria-label={tr("ปกรูปของฉัน")} onClick={() => onChange(() => ({ cover: undefined }))}><img src={vaultFileUrl(look.picture)} alt="" />{own && <i aria-hidden="true"><Check /></i>}</button>}
+                    {/* The chosen one pressed again, or pressed twice, stays (owner, 2026-12-24, of a cover gone from the board: "มึงห้ามเปลี่ยนเอง"): until then
+                        it came off without a word. It comes off by เอาปกออก alone. */}
                     {BOARD_COVERS.map(cover => {
                       const chosen = look.cover === cover;
-                      return <button key={cover} type="button" aria-pressed={chosen} aria-label={tr("ปก {0}", tr(COVER_NAMES[cover]))} onClick={() => onChange(now => ({ cover: now.cover === cover ? undefined : cover }))}><BoardArt cover={cover} small />{chosen && <i aria-hidden="true"><Check /></i>}</button>;
+                      return <button key={cover} type="button" aria-pressed={chosen} aria-label={tr("ปก {0}", tr(COVER_NAMES[cover]))} onClick={() => onChange(() => ({ cover }))}><BoardArt cover={cover} small />{chosen && <i aria-hidden="true"><Check /></i>}</button>;
                     })}
                   </div>
+                  {look.cover && !look.picture && <div className="bd-own is-app"><button type="button" onClick={() => onChange(() => ({ cover: undefined }))}><Trash2 aria-hidden="true" />{tr("เอาปกออก")}</button></div>}
                   {own && (
                     <div className="bd-own">
                       <label><span>{tr("เลื่อนรูปขึ้นลง")}</span><input type="range" min={0} max={100} value={look.focus ?? 50} onChange={event => { const focus = Number(event.target.value); onChange(() => ({ focus })); }} /></label>

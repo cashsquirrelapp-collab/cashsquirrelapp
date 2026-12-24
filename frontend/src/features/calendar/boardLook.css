@@ -257,6 +257,7 @@
 .bd-add:disabled { opacity: 0.6; cursor: default; }
 .bd-add svg { width: 16px; height: 16px; }
 .bd-own { display: flex; align-items: flex-end; gap: 14px; }
+.bd-own.is-app { justify-content: flex-end; }
 .bd-own label { display: grid; flex: 1; gap: 2px; font-size: 12.5px; line-height: 1.5; color: var(--bc-soft); }
 .bd-own input { width: 100%; height: 28px; accent-color: #E65F2B; cursor: pointer; }
 .bd-own button { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 36px; font-size: 13px; line-height: 1.5; color: #B93434; cursor: pointer; }

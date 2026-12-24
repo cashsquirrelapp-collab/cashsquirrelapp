@@ -88,4 +88,5 @@ export const boardLook: Record<string, string> = {
   'โทนสดใส': 'Bright',
   'โทนสงบ': 'Calm',
   'โทนเข้ม': 'Deep',
+  'เอาปกออก': 'Remove cover',
 };
