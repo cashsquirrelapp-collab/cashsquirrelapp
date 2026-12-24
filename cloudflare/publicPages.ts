@@ -7,10 +7,16 @@ import { seoPage } from '../shared/seo.js';
 /** Pages for everyone that are files of their own, without words from shared/seo.ts. */
 const LEGAL_PAGES = new Set(['/privacy', '/terms']);
 
-/** The pages a search engine may list. */
+/** The pages for everyone, each with one address. (The legal pages carry their own noindex, by the owner's choice.) */
 export const isPublicPage = (path: string): boolean => Boolean(seoPage(path)) || LEGAL_PAGES.has(path);
 
 const isRead = (request: Request) => request.method === 'GET' || request.method === 'HEAD';
+
+/** The one address of the public page this path names, however it is written; null for any other path. */
+export function onePublicPath(path: string): string | null {
+  const one = path.toLowerCase().replace(/\/+$/, '') || '/';
+  return isPublicPage(one) ? one : null;
+}
 
 /**
  * A public page written another way (/Guides, /founder/) goes to its one address, with its query. Any other address is
@@ -19,15 +25,17 @@ const isRead = (request: Request) => request.method === 'GET' || request.method 
 export function toOneAddress(request: Request): Response | null {
   if (!isRead(request)) return null;
   const url = new URL(request.url);
-  const one = url.pathname.toLowerCase().replace(/\/+$/, '') || '/';
-  if (one === url.pathname || !isPublicPage(one)) return null;
+  const one = onePublicPath(url.pathname);
+  if (!one || one === url.pathname) return null;
   url.pathname = one;
   return new Response(null, { status: 301, headers: { Location: url.toString(), 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' } });
 }
 
-/** Search Console's proof-of-ownership file, answered at its own address instead of sent on to the one without .html. */
+/** Search Console's proof-of-ownership file (frontend/public), answered at its own address instead of sent on to the one
+ *  without .html. A new proof file needs its name here; any other address like it is a file that does not exist. */
+const OWNERSHIP_FILE = '/google575796ef6fa0c758.html';
 export function ownershipFileRequest(request: Request, path: string): Request | null {
-  if (!isRead(request) || !/^\/google[0-9a-f]+\.html$/.test(path)) return null;
+  if (!isRead(request) || path !== OWNERSHIP_FILE) return null;
   const url = new URL(request.url);
   url.pathname = path.slice(0, -'.html'.length);
   return new Request(url.toString(), request);

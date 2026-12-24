@@ -30,7 +30,7 @@ async function fakeBrowser(page: Page, answer: 'granted' | 'denied' = 'granted')
   }, answer);
 }
 
-async function open(page: Page, path: string, opts: { size?: { width: number; height: number }; dark?: boolean; card?: boolean; connected?: boolean; sheet?: boolean; line?: boolean } = {}) {
+async function open(page: Page, path: string, opts: { size?: { width: number; height: number }; dark?: boolean; card?: boolean; connected?: boolean; sheet?: boolean; line?: boolean; plan?: 'plus_prepaid' | 'pro_prepaid' } = {}) {
   const google = { connected: Boolean(opts.connected || opts.sheet), file: (opts.sheet ? FILE : null) as typeof FILE | null, map: null as unknown };
   const push: Record<string, unknown>[] = []; const posts: Record<string, unknown>[] = [];
   const status = () => ({ google: { configured: true, connected: google.connected, file: google.file, map: google.map } });
@@ -66,7 +66,8 @@ async function open(page: Page, path: string, opts: { size?: { width: number; he
     jobs: [{ id: 'a', name: 'ตัดต่อคลิป', client: 'ร้านกาแฟ', type: 'Sponsored Post', creditTerm: 0, note: '', value: 5000, received: 0, pending: 5000, status: 'pending', paymentStatus: 'unpaid', isPosted: true, postDate: '2026-11-09', payDate: '2026-11-20' }],
     expenses: [], goals: [], invoices: [], settings: { monthlyExpense: 0, monthlyRevenueGoal: 20000, savingsPercentage: 40, profileSetupCompleted: true, userPersona: 'freelance' },
     statuses: [{ id: 'done', label: 'จ่ายครบ', behavior: 'done' }, { id: 'pending', label: 'ยังไม่จ่าย', behavior: 'pending' }], job_types: ['Sponsored Post'], notif_settings: { enabled: false, pendingQueue: [], ...(opts.line ? { lineUserId: 'U-test-line' } : {}) }, avatar_data_url: null, issuer_profile: null },
-    versions: { cashflow_jobs: {}, cashflow_expenses: {}, cashflow_goals: {}, cashflow_invoices: {}, cashflow_documents: { settings: 1, statuses: 1, job_types: 1, notif_settings: 1 } }, subscription: null } }));
+    versions: { cashflow_jobs: {}, cashflow_expenses: {}, cashflow_goals: {}, cashflow_invoices: {}, cashflow_documents: { settings: 1, statuses: 1, job_types: 1, notif_settings: 1 } },
+    subscription: opts.plan ? { status: 'active', plan: opts.plan, current_period_end: new Date(Date.now() + 20 * 86400_000).toISOString(), cancel_at_period_end: false } : null } }));
   await page.goto(path);
   return { push, posts };
 }
@@ -178,6 +179,22 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) 
     expect(push[0].detail).toBe(true);
     expect(push[2]).toEqual({ action: 'detail', endpoint: 'https://fcm.googleapis.com/fcm/send/test-device', detail: false });
     expect(push[4].detail).toBe(false);
+  });
+}
+
+for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  test(`Settings at ${size.width}: Plus has every reminder Pro has, and nothing is named as Pro's alone`, async ({ page }) => {
+    await fakeBrowser(page);
+    await open(page, '/settings', { size, card: false, plan: 'plus_prepaid' });
+    await page.getByRole('region', { name: 'LINE · การแจ้งเตือน' }).getByRole('button', { name: 'การแจ้งเตือน', exact: true }).click();
+    const panel = page.getByTestId('push-panel');
+    await expect(panel.locator('.push-items li')).toHaveCount(5);
+    await expect(panel).toContainText('สรุปการเงินรายเดือน');
+    await expect(panel).toContainText('50 ทวิ');
+    await expect(page.getByTestId('push-paid')).toHaveCount(0);
+    await expect(page.locator('#app-splash')).toHaveCount(0);
+    await clean(page);
+    await page.screenshot({ path: `test-results/push-settings-plus-${size.width}.png`, animations: 'disabled' });
   });
 }
 

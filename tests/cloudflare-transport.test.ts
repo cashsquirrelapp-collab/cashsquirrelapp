@@ -28,6 +28,9 @@ test('www.krarok.com page loads go to krarok.com, same path and query; other hos
   const page = toMainHost(new Request('https://www.krarok.com/founder?x=1#top'));
   assert.equal(page?.status, 301);
   assert.equal(page?.headers.get('location'), 'https://krarok.com/founder?x=1');
+  // A public page written another way gets there in one step; a workspace's name is left as it is.
+  assert.equal(toMainHost(new Request('https://www.krarok.com/Founder/?x=1'))?.headers.get('location'), 'https://krarok.com/founder?x=1');
+  assert.equal(toMainHost(new Request('https://www.krarok.com/MyShop/'))?.headers.get('location'), 'https://krarok.com/MyShop/');
   assert.equal(toMainHost(new Request('https://www.krarok.com/'))?.headers.get('location'), 'https://krarok.com/');
   const post = toMainHost(new Request('https://www.krarok.com/api/auth', { method: 'POST', body: '{}' }));
   assert.equal(post?.status, 421);

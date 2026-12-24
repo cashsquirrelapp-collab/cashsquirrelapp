@@ -1,3 +1,5 @@
+import { onePublicPath } from './publicPages.js';
+
 /** Keep HTTP requests from ever receiving the application shell or reaching an API handler. */
 export function enforceHttps(request: Request): Response | null {
   const url = new URL(request.url);
@@ -42,6 +44,8 @@ export function toMainHost(request: Request): Response | null {
     return new Response('Use https://krarok.com', { status: 421, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
   }
   url.hostname = MAIN_HOST;
+  // A public page written another way goes straight to its one address, not there in two steps.
+  url.pathname = onePublicPath(url.pathname) ?? url.pathname;
   url.protocol = 'https:';
   url.port = '';
   url.hash = '';

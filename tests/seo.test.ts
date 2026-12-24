@@ -125,5 +125,5 @@ test('the sitemap is the public pages themselves, each with the day it last chan
   // One answer only: the file it replaced would win over the Worker's.
   assert.ok(!fs.existsSync('frontend/public/sitemap.xml'));
   assert.match(fs.readFileSync('frontend/public/robots.txt', 'utf8'), /^Sitemap: https:\/\/krarok\.com\/sitemap\.xml$/m);
-  assert.ok(seoHead('/founder').includes(`"dateModified":"${SEO_PAGES['/founder'].updated}"`));
+  assert.ok(seoHead('/founder').includes(`"dateModified":"${SEO_PAGES['/founder'].updated}T00:00:00+07:00"`));
 });

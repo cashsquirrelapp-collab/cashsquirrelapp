@@ -75,7 +75,7 @@ test('Search Console\'s proof file is answered at its own address', () => {
   const asked = ownershipFileRequest(new Request(`${site}/google575796ef6fa0c758.html`), '/google575796ef6fa0c758.html')!;
   assert.equal(asked.url, `${site}/google575796ef6fa0c758`);
   assert.equal(ownershipFileRequest(new Request(`${site}/privacy.html`), '/privacy.html'), null);
-  assert.equal(ownershipFileRequest(new Request(`${site}/google-x.html`), '/google-x.html'), null);
+  for (const other of ['/google-x.html', '/google0000000000000000.html']) assert.equal(ownershipFileRequest(new Request(site + other), other), null);
   assert.ok(readdirSync('frontend/public').includes('google575796ef6fa0c758.html'));
 });
 

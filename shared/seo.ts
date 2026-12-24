@@ -55,14 +55,17 @@ export const SEO_PAGES: Record<string, SeoPage> = {
     pictures: [...['portrait', 'grandma', 'desk', 'night', 'sign'].map(name => `${SITE_URL}/landing-v5/founder/${name}.webp`), FOUNDER_SHARE_IMAGE.url],
   },
   '/login': { title: 'เข้าสู่ระบบ | Krarok', description: HOME_DESCRIPTION },
-  // The list changes when a guide does.
-  [GUIDES_PATH]: { title: GUIDES_INDEX.seoTitle, description: GUIDES_INDEX.description, updated: GUIDES.map(guide => guide.updated).sort().at(-1) },
+  // The list's own day: change it when a guide is added or removed, or when a title, a summary or the list's words change.
+  [GUIDES_PATH]: { title: GUIDES_INDEX.seoTitle, description: GUIDES_INDEX.description, updated: '2026-12-11' },
   ...Object.fromEntries(GUIDES.map(guide => [guide.path, { title: guide.seoTitle, description: guide.description, updated: guide.updated }])),
 };
 
 export const seoPage = (path: string): SeoPage | undefined => Object.prototype.hasOwnProperty.call(SEO_PAGES, path) ? SEO_PAGES[path] : undefined;
 
 const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** A day as search engines ask for it in structured data: with a time and Thailand's time zone. */
+const dayStart = (day: string | undefined) => day && `${day}T00:00:00+07:00`;
 
 /** The head tags for one public page: title, description, canonical address, link preview, and on the home page the
  *  site's name and logo as structured data. */
@@ -91,7 +94,7 @@ export function seoHead(path: string): string {
   if (path === '/founder') {
     // A profile page about the founder: who they are, what they founded, their photo and the Krarok profiles.
     tags.push(`<meta property="profile:first_name" content="${FOUNDER.givenName}" />`, `<meta property="profile:last_name" content="${FOUNDER.familyName}" />`);
-    tags.push(json({ '@context': 'https://schema.org', '@type': 'ProfilePage', url, name: page.title, inLanguage: 'th', dateModified: page.updated,
+    tags.push(json({ '@context': 'https://schema.org', '@type': 'ProfilePage', url, name: page.title, inLanguage: 'th', dateModified: dayStart(page.updated),
       mainEntity: { '@type': 'Person', name: FOUNDER.name, givenName: FOUNDER.givenName, familyName: FOUNDER.familyName,
         alternateName: FOUNDER.alternateNames, jobTitle: FOUNDER.jobTitle, url: FOUNDER.url, image: FOUNDER.image, description: HERO.hello.th,
         worksFor: { '@type': 'Organization', name: SITE_NAME, alternateName: SITE_ALTERNATE_NAMES[0], url: `${SITE_URL}/`, sameAs: BRAND_PROFILES } } }));
@@ -100,7 +103,7 @@ export function seoHead(path: string): string {
   if (guide) {
     // A guide is an article from the site, dated, for search engines that show articles.
     const data = { '@context': 'https://schema.org', '@type': 'Article', headline: guide.title, description: guide.description, inLanguage: 'th',
-      datePublished: guide.published, dateModified: guide.updated, image: SHARE_IMAGE.url, mainEntityOfPage: url,
+      datePublished: dayStart(guide.published), dateModified: dayStart(guide.updated), image: SHARE_IMAGE.url, mainEntityOfPage: url,
       author: { '@type': 'Organization', name: SITE_NAME, url: `${SITE_URL}/` }, publisher: { '@type': 'Organization', name: SITE_NAME, logo: { '@type': 'ImageObject', url: LOGO } } };
     tags.push(`<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`);
   }

@@ -36,7 +36,7 @@ export function PushPanel({ account, settings, pro, paid, wht50, onChange, onUpg
   const [detail, setDetail] = React.useState(pushDetail);
   const [saving, setSaving] = React.useState(false);
   const [detailError, setDetailError] = React.useState('');
-  const keys = noticeKeys({ pro, paid, wht50 });
+  const keys = noticeKeys({ paid, wht50 });
   // This device counts where it can be switched from here: not where the browser cannot, or has refused.
   const deviceCounts = push.status === 'on' || push.status === 'off';
   const parts = [...(deviceCounts ? [push.status === 'on'] : []), ...keys.map(key => noticeOn(settings, key))];
@@ -68,14 +68,14 @@ export function PushPanel({ account, settings, pro, paid, wht50, onChange, onUpg
   };
 
   const time = deliveryTime(settings);
-  const items: { text: string; need: 'Plus' | 'Pro' | null }[] = [
+  const items: { text: string; need: 'Plus' | null }[] = [
     { text: tr("วันส่งงานและวันรับเงิน บนเครื่องนี้ ช่วงเช้า"), need: null },
     ...(paid ? [
       { text: tr("เครดิตเทอม ทางอีเมลและ LINE ประมาณ 08:00 น."), need: null },
       { text: time === MORNING_TIME ? tr("วันส่งงาน ทางอีเมลและ LINE ประมาณ 08:00 น.") : tr("วันส่งงาน ทางอีเมลและ LINE เวลา {0}", timeLabel(time)), need: null },
     ] : [{ text: tr("เครดิตเทอมและวันส่งงาน ทางอีเมลและ LINE ประมาณ 08:00 น."), need: 'Plus' as const }]),
-    { text: tr("สรุปการเงินรายเดือน ทุกวันที่ 1"), need: pro ? null : 'Pro' },
-    ...(wht50 ? [{ text: tr("งานที่ยังรอใบ 50 ทวิ ทาง LINE ทุกวันที่ 1"), need: pro ? null : 'Pro' as const }] : []),
+    { text: tr("สรุปการเงินรายเดือน ทุกวันที่ 1"), need: paid ? null : 'Plus' },
+    ...(wht50 ? [{ text: tr("งานที่ยังรอใบ 50 ทวิ ทาง LINE ทุกวันที่ 1"), need: paid ? null : 'Plus' as const }] : []),
   ];
 
   const mine = items.filter(item => !item.need), paidOnly = items.filter(item => item.need);
@@ -119,7 +119,7 @@ export function PushPanel({ account, settings, pro, paid, wht50, onChange, onUpg
     </section>
     {paidOnly.length > 0 && (
       <section className={`${uiSurface} push-panel`} data-testid="push-paid" aria-labelledby="push-paid-title">
-        <h3 id="push-paid-title">{paid ? tr("เพิ่มได้ในแพ็กเกจ Pro") : tr("เพิ่มได้ในแพ็กเกจ Plus และ Pro")}</h3>
+        <h3 id="push-paid-title">{tr("เพิ่มได้ในแพ็กเกจ Plus และ Pro")}</h3>
         <ul className="push-items is-locked">
           {paidOnly.map(item => <li key={item.text}><span>{item.text}</span>{item.need && <ProBadge name={item.need} />}</li>)}
         </ul>

@@ -5,6 +5,7 @@ import { KNOWLEDGE_BASE } from '../backend/src/ai/knowledgeBase.js';
 import { knowledgeSnippets, lookupKnowledge } from '../backend/src/ai/knowledge.js';
 import { buildSystemPrompt } from '../backend/src/ai/prompt.js';
 import { isPhaseOneFeatureAvailable } from '../shared/featureAvailability.js';
+import { PLAN_LIMITS, spaceLabel } from '../shared/plans.js';
 
 // เลขา speaks only about areas open to every account (owner, 2026-10-24: "ขอจำกัดความไว้แค่ฟีเจอร์ที่มันมีบนเว็บไซต์ของ
 // ยูสเซอร์ธรรมดาที่ไม่ใช่แอดมินก่อน"). Each check holds before and after an area joins the launch policy.
@@ -89,7 +90,7 @@ test('knowledge follows the launch policy and describes what the website actuall
   assert.equal(KNOWLEDGE_BASE.features.find(item => item.id === 'expenses')?.name_th, 'รายจ่าย');
   assert.equal(KNOWLEDGE_BASE.features.find(item => item.id === 'receivables')?.name_th, 'เงินค้างรับ');
   const assistant = knowledgeSnippets(lookupKnowledge('assistant', 1));
-  assert.match(assistant, /Pro\/ทดลองใช้\/ผู้ดูแล/);
+  assert.match(assistant, /ใช้ได้ทุกแพ็กเกจ/);
   assert.match(assistant, /เฉพาะข้อมูลส่วนตัวของบัญชีปัจจุบัน/);
   assert.match(assistant, /หยุด → รอถอดเสียง → ตรวจและแก้ข้อความ → กดส่งเอง/);
   assert.match(assistant, /ไม่ส่งแชตอัตโนมัติ/);
@@ -214,4 +215,17 @@ test('LINE keeps compact phone formatting without weakening complete-card confir
   assert.match(prompt, /Do not tell a LINE user that plain-text ยืนยัน saves the proposal/);
   assert.match(prompt, /or that an app link loads the same pending LINE card/);
   assert.doesNotMatch(buildSystemPrompt(slots), /CHANNEL: LINE chat on a phone/);
+});
+
+test('what เลขา is told about the plans is what the plans give (shared/plans.ts)', () => {
+  const plus = buildSystemPrompt({ ...slots, plan: 'pro', tier: 'plus' });
+  const line = plus.split('\n').find(text => text.startsWith('PLAN: '))!;
+  assert.deepEqual([PLAN_LIMITS.plus.documentsPerMonth, PLAN_LIMITS.plus.proReminders, PLAN_LIMITS.plus.taxPage, PLAN_LIMITS.plus.proPages], [null, true, false, false]);
+  assert.match(line, /new documents without limit/);
+  assert.ok(line.includes(`${spaceLabel(PLAN_LIMITS.plus.vaultBytes)} in the vault`));
+  assert.match(line, /the monthly summary and the 50 ทวิ follow-up; reports by period, the tax page and the tax-season reminder are Pro only/);
+  const facts = JSON.stringify(KNOWLEDGE_BASE.features);
+  for (const tier of ['free', 'plus', 'pro'] as const) assert.ok(facts.includes(spaceLabel(PLAN_LIMITS[tier].vaultBytes)), tier);
+  // Said before Plus existed: files counted one by one, and เลขา, LINE and the 50 ทวิ follow-up as Pro's alone.
+  assert.doesNotMatch(facts, /5 ไฟล์|LINE \(Pro\)|50 ทวิ เป็นของ Pro|\(Pro \+ เชื่อม LINE\)|ต้องเป็น Pro|สำหรับ Pro\/ทดลองใช้/);
 });

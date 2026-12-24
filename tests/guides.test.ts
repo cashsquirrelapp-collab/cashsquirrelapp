@@ -36,7 +36,7 @@ test('every guide has its own path, title and description, in the search data an
     assert.ok(guide.description.length <= 170, `${guide.slug}: description fits a search result`);
     const head = seoHead(guide.path);
     assert.match(head, /"@type":"Article"/);
-    assert.ok(head.includes(`"datePublished":"${guide.published}","dateModified":"${guide.updated}"`), guide.slug);
+    assert.ok(head.includes(`"datePublished":"${guide.published}T00:00:00+07:00","dateModified":"${guide.updated}T00:00:00+07:00"`), guide.slug);
     assert.ok(head.includes(`<link rel="canonical" href="https://krarok.com${guide.path}" />`));
   }
 });
@@ -78,6 +78,8 @@ test('what each plan gives is what the plans say today; no vendor names, no free
   assert.deepEqual([PLAN_LIMITS.free.proReminders, PLAN_LIMITS.plus.proReminders, PLAN_LIMITS.pro.proReminders], [false, true, true]);
   for (const text of all) {
     if (/ทุกเช้า|ทุกต้นเดือน/.test(text)) assert.match(text, /สมาชิก Plus และ Pro/, text);
+    // LINE sends reminders by itself to Plus and Pro only; the ones a person sets (ตั้งเตือน) are every plan's.
+    if (/LINE/.test(text) && /เตือน|แจ้ง(?!หนี้)/.test(text) && !/ตั้งเตือน/.test(text)) assert.match(text, /Plus และ Pro/, text);
     // Nothing in the guides is Pro's alone: a sentence naming Pro names Plus beside it.
     if (/Pro/.test(text)) assert.match(text, /Plus/, text);
     assert.doesNotMatch(text, /Gemini|Claude|Anthropic|OpenAI|Supabase|Cloudflare|Stripe|Vercel|ทดลองฟรี|ทดลองใช้ฟรี|\bAI\b/i, text);

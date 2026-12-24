@@ -1,6 +1,5 @@
 // Web notifications and ตั้งค่าให้ครบ, the setup wheel (2026-12-02).
 export const push: Record<string, string> = {
-  'เพิ่มได้ในแพ็กเกจ Pro': 'More with Pro',
   'เพิ่มได้ในแพ็กเกจ Plus และ Pro': 'More with Plus and Pro',
   'ดูแพ็กเกจ': 'See the plans',
   'การแจ้งเตือนทั้งหมด': 'All notifications',

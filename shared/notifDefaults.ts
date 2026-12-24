@@ -21,12 +21,12 @@ export const NOTICE_KEYS = ['dailyDigestEnabled', 'deliveryReminderEnabled', 'mo
 export type NoticeKey = (typeof NOTICE_KEYS)[number];
 export type NoticeFlags = Partial<Record<NoticeKey, boolean>> & { enabled?: boolean };
 
-/** What this plan can turn on: the 08:00 reminders on Plus and Pro, the monthly report and 50 ทวิ on Pro. */
-export function noticeKeys(plan: { pro: boolean; paid: boolean; wht50: boolean }): NoticeKey[] {
+/** What this plan can turn on: the 08:00 reminders, the monthly report and 50 ทวิ, all on Plus and Pro (shared/plans.ts:
+ *  dailyReminders, proReminders; the server sends all four to both). */
+export function noticeKeys(plan: { paid: boolean; wht50: boolean }): NoticeKey[] {
   return [
-    ...(plan.paid ? ['dailyDigestEnabled', 'deliveryReminderEnabled'] as const : []),
-    ...(plan.pro ? ['monthlyReportEnabled'] as const : []),
-    ...(plan.pro && plan.wht50 ? ['wht50ReminderEnabled'] as const : []),
+    ...(plan.paid ? ['dailyDigestEnabled', 'deliveryReminderEnabled', 'monthlyReportEnabled'] as const : []),
+    ...(plan.paid && plan.wht50 ? ['wht50ReminderEnabled'] as const : []),
   ];
 }
 
