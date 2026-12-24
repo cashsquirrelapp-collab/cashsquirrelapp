@@ -149,6 +149,21 @@ test('phone: เปิดดูงาน shows the job card blinking in the list
   await page.screenshot({ path: info.outputPath('saved-job-opened-390.png') });
 });
 
+// Owner, 2026-12-24: เปิดบอร์ด goes to the very job, here as in LINE.
+for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  test(`เปิดบอร์ด on a card that moved a job opens that job over the board (${size.width}px)`, async ({ page }) => {
+    await open(page, body => (body.action === 'message' ? { json: { text: 'อัปเดต ออกแบบปก ในตารางงานให้แล้วครับ', route: 'action', tokens: 2, tokensLeft: 992, trialLeft: null, cards: [
+      { kind: 'confirm', id: P(8), title: 'แก้ไขงาน', changes: [{ label: 'งาน', value: 'ออกแบบปก' }], status: 'applied', path: '/calendar?view=board&job=job-b',
+        board: { move: { id: 'job-b', name: 'ออกแบบปก', lines: ['เพิ่มในบรีฟ: ลิงก์ดราฟต์ 1: https://drive.google.com/file/d/1AAAA/view'] } }, saved: { kind: 'board', name: 'ออกแบบปก', ref: null } },
+    ] } } : { json: {} }), size);
+    await ask(page, 'อันนี้ดราฟต์ 1 งานออกแบบปก');
+    await page.locator('.asx-rcard.is-confirm').getByRole('button', { name: 'เปิดบอร์ด' }).click();
+    await expect(page).toHaveURL(/\/calendar.*view=board/);
+    await expect(page).not.toHaveURL(/job=/);
+    await expect(page.getByRole('dialog', { name: 'ออกแบบปก' })).toBeVisible();
+  });
+}
+
 const deleteAll = { kind: 'confirm', id: P(4), title: 'ลบงานทั้งหมด 2 งาน', changes: [
   { label: 'จำนวนงาน', value: '2 งาน' }, { label: 'มูลค่ารวม', value: '฿5,500' },
   { label: 'ผลกระทบ', value: 'งานทั้งหมดจะหายจากรายการ รายงาน และเงินค้างรับ ส่วนเอกสารและรายจ่ายยังอยู่' },

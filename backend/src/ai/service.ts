@@ -22,6 +22,7 @@ import { saveEntries, type EntryDone } from './entrySave.js';
 import { allExpenseCategories } from '../../../shared/expenseCategory.js';
 import { featureNavigation } from './navigation.js';
 import type { LabFeatureId } from '../../../shared/labs.js';
+import { boardPath } from './lineBoardCard.js';
 import { BOARD_CHANGE_KEY, boardAfterword, boardSavedText, filesOfCard, type HeldFile } from './boardTools.js';
 import { setUpBoard, type BoardSetup } from '../../../shared/workBoard.js';
 import { APPOINTMENT_AT_ONCE, appointmentSavedText, MONEY_AT_ONCE, SAVE_AT_ONCE, autoSaveCards, autoSaveText, enoughToSave, moneySavedText, savesAtOnce, wantsSaveNow } from './autoSave.js';
@@ -935,7 +936,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     const done: BoardCardInfo[] = [];
     const applied = (card: (typeof ready)[number], result: { kind?: string; recordId?: string; jobId?: string }) => {
       const info = card.board!;
-      card.status = 'applied'; card.path = '/calendar?view=board';
+      card.status = 'applied'; card.path = boardPath(info.move);
       card.saved = { kind: 'board', name: info.move ? [info.move.name, info.move.status?.label, info.move.pieces, ...(info.move.lines ?? [])].filter(Boolean).join(' · ').slice(0, 400) : (info.stages ?? []).map(stage => stage.label).join(', ').slice(0, 300), ref: info.move ? recordRef(result) : null };
       done.push(info);
     };

@@ -111,8 +111,9 @@ interface CalendarTabProps {
   onMoveJob?: (jobId: string, patch: Partial<Job>, notice: { title: string; message: string; quiet?: boolean; plain?: boolean; action?: { label: string; onClick: () => void } }) => void;
   /** Add, change, move or delete appointments (settings.appointments), on the latest list. */
   onChangeAppointments?: (change: (list: Appointment[]) => Appointment[], notice?: { title: string; message: string; action?: { label: string; onClick: () => void } }) => void;
-  /** A job to open as a page on arrival (LINE's ดูไฟล์งาน, /calendar?job=). */
+  /** A job to open as a page on arrival (LINE's ดูไฟล์งาน and เปิดบอร์ด, /calendar?job=), on one of its งานย่อย when it is named. */
   openJobId?: string | null;
+  openPartId?: string | null;
   onOpenJobHandled?: () => void;
   /** A job typed straight into the board or the table; gives its id back. */
   onCreateJob?: (job: Omit<Job, 'id'>) => string;
@@ -179,7 +180,7 @@ function addDays(date: Date, amount: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + amount);
 }
 
-export default function CalendarTab({ fullFeatureAccess = false, receivablesAccess = fullFeatureAccess, jobs, expenses, settings, onSwitchTab, onViewJob, onEditJob, onDeleteJob, onAddJob, initialDateKey, onInitialDateHandled, linkedView, askedView, onAskBuddy, onAddJobOn, onMoveJob, onChangeAppointments, reminderAccess, onChangeStageNames, jobTypes = [], onAddJobType, openJobId, onOpenJobHandled, onCreateJob, onChangeStages, onOrderColumns, onDropTemplate, onChangeColumns, onChangePartColumns, onCrown, onDressBoard, onView }: CalendarTabProps) {
+export default function CalendarTab({ fullFeatureAccess = false, receivablesAccess = fullFeatureAccess, jobs, expenses, settings, onSwitchTab, onViewJob, onEditJob, onDeleteJob, onAddJob, initialDateKey, onInitialDateHandled, linkedView, askedView, onAskBuddy, onAddJobOn, onMoveJob, onChangeAppointments, reminderAccess, onChangeStageNames, jobTypes = [], onAddJobType, openJobId, openPartId, onOpenJobHandled, onCreateJob, onChangeStages, onOrderColumns, onDropTemplate, onChangeColumns, onChangePartColumns, onCrown, onDressBoard, onView }: CalendarTabProps) {
   const startKey = initialDateKey && /^\d{4}-\d{2}-\d{2}$/.test(initialDateKey) ? initialDateKey : null;
   // A specific day was requested (dashboard mini calendar), so that always opens the calendar.
   const [pageView, setPageView] = useState<PageView>(() => initialPageView(Boolean(startKey), linkedView));
@@ -256,7 +257,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
   };
   React.useEffect(() => {
     if (!openJobId || !jobs.some(job => job.id === openJobId)) return;
-    openPeek(openJobId);
+    openPeek(openJobId, openPartId ?? undefined);
     onOpenJobHandled?.();
   }, [openJobId, jobs]); // eslint-disable-line react-hooks/exhaustive-deps
   const stageManager = onChangeStages && (

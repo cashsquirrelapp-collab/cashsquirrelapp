@@ -433,3 +433,30 @@ test('computer: a payment in full asks how the work stands, and starts on ยั
  expect(parts(saved)!.some(part=>part.sent)).toBe(false);
  await expect(page.getByRole('tablist',{name:'สถานะงาน'}).getByRole('tab',{name:/^กำลังทำ/})).toContainText('1');
 });
+
+// Owner, 2026-12-24, of เปิดบอร์ด on LINE's card: "กูอยากให้มึงพาไปโปรเจคนั้นเลย ตอนนี้มันไม่พาไปโปรเจคไหนเลย ... เหมือนทิ้งไว้กลางทาง".
+for(const [device,width,height] of [['computer',1440,900],['phone',390,844]] as const)test(`${device}: เปิดบอร์ด from LINE opens the very piece, its links under their headings; closed, the board is there`,async({page})=>{
+ const NOTE='โทนสนุก เปิดด้วยเสียงหัวเราะ\n\nลิงก์ดราฟต์ 1\nhttps://drive.google.com/file/d/1AAAAAAAAAAAAAAA/view\n\nลิงก์ดราฟต์ 2\nhttps://drive.google.com/file/d/1BBBBBBBBBBBBBBB/view';
+ const list=JOBS.map(item=>item.id==='lot'?{...item,parts:CLIPS.map(part=>part.id==='p-14'?{...part,note:NOTE}:part)}:item);
+ await open(page,width,height,{path:'/calendar?view=board&job=lot&part=p-14&from=line',list});
+ const box=page.getByRole('dialog',{name:'แพ็กเกจคลิปสั้น 30 คลิป'}),piece=page.getByTestId('part-page');
+ await expect(piece).toBeVisible();
+ await expect(box).toContainText('14 จาก 30');
+ await expect(piece.getByTestId('job-brief')).toHaveValue(NOTE);
+ await expect(piece.getByRole('link',{name:/1BBBBBBBBBBBBBBB/})).toHaveAttribute('href','https://drive.google.com/file/d/1BBBBBBBBBBBBBBB/view');
+ expect(new URL(page.url()).search).not.toMatch(/job=|part=/);
+ await settled(page);await shot(page,`from-line-${device}`);
+ // up to the job, and out to the board
+ await box.getByRole('button',{name:'แพ็กเกจคลิปสั้น 30 คลิป'}).click();
+ await expect(piece).toHaveCount(0);
+ await page.keyboard.press('Escape');
+ await expect(box).toHaveCount(0);
+ await expect(card(page,'lot')).toBeVisible();
+});
+test('phone: a job named without a piece opens the job; a piece that is gone opens its job too',async({page})=>{
+ await open(page,390,844,{path:'/calendar?view=board&job=one'});
+ await expect(page.getByRole('dialog',{name:'โลโก้ร้านกาแฟ'})).toBeVisible();
+ await open(page,390,844,{path:'/calendar?view=board&job=lot&part=p-gone'});
+ await expect(page.getByRole('dialog',{name:'แพ็กเกจคลิปสั้น 30 คลิป'})).toBeVisible();
+ await expect(page.getByTestId('part-page')).toHaveCount(0);
+});

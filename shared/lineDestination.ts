@@ -16,6 +16,8 @@ export function safeLineDestination(value: unknown): string | undefined {
   if (url.pathname === '/jobs' && recordId('job')) query.set('job', recordId('job')!);
   // A job opened as a page on ตารางงาน, with its brief and files (owner, 2026-12-18), and which of its views.
   if (url.pathname === '/calendar' && recordId('job')) query.set('job', recordId('job')!);
+  // And on one งานย่อย of it (owner, 2026-12-24: เปิดบอร์ด goes to the very piece just changed).
+  if (url.pathname === '/calendar' && recordId('job') && recordId('part')) query.set('part', recordId('part')!);
   const view = url.searchParams.get('view');
   if (url.pathname === '/calendar' && view && ['calendar', 'board', 'table', 'timeline'].includes(view)) query.set('view', view);
   if (url.pathname === '/incomeExpense' && recordId('expense')) query.set('expense', recordId('expense')!);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { addToBrief, partsCalled, partsOf } from '../shared/jobParts.ts';
+import { partsCalled, partsOf } from '../shared/jobParts.ts';
 import { workStagesOf } from '../shared/workStages.ts';
 import type { AppSettings, Job } from '../shared/types.ts';
 import { aiConfig } from '../backend/src/ai/config.ts';
@@ -43,7 +43,7 @@ test('links: a model sees words, the exact link comes back, one it breaks is put
   assert.ok(!book.list().includes(ONE), 'the prompt tells what a link is, never all of it');
 });
 
-test('pieces are found the way people say them, and a brief grows without losing or repeating a line', () => {
+test('pieces are found the way people say them', () => {
   const parts = clips(12) as never;
   const names = (typed: string) => partsCalled(parts, typed).map(part => part.name);
   assert.deepEqual(names('คลิปที่ 3'), ['คลิป 3']);
@@ -52,7 +52,6 @@ test('pieces are found the way people say them, and a brief grows without losing
   assert.deepEqual(names('คลิป 2 ถึง คลิป 4'), ['คลิป 2', 'คลิป 3', 'คลิป 4']);
   assert.equal(names('ทั้งหมด').length, 12);
   assert.deepEqual(names('คลิป 40'), []);
-  assert.equal(addToBrief('เดิม', ['ใหม่', 'เดิม']), 'เดิม\nใหม่');
 });
 
 test('a message is about the work when it names the person\'s own things, or goes on with what was just sent', () => {
@@ -102,7 +101,7 @@ test('briefs, links, status, day and files go on the pieces; the money, the job\
   const { run, saved } = toolbox(account(), [{ id: 'file-1', name: 'โลโก้.png' }]);
   const reply = await run({ piece_changes: [{ piece: 'คลิป 1', add_to_brief: ONE }, { piece: '2', add_to_brief: TWO, status: 'กำลังตัด', date: '2026-12-22', files: ['file-1'] }, { piece: '4-6', delivered: true }] });
   const record = saved[0].record as unknown as Job, parts = partsOf(record);
-  assert.deepEqual([parts[0].note, parts[1].note, parts[1].stage, parts[1].date, parts[1].files], [ONE, TWO, 'st-edit', '2026-12-22', ['file-1']]);
+  assert.deepEqual([parts[0].note, parts[1].note, parts[1].stage, parts[1].date, parts[1].files], [`ลิงก์\n${ONE}`, `ลิงก์\n${TWO}`, 'st-edit', '2026-12-22', ['file-1']]);
   assert.deepEqual(parts.map(part => Boolean(part.sent)), [false, false, false, true, true, true, false, false, false, false, false, false]);
   assert.deepEqual([record.value, record.received, record.isPosted, record.note], [24000, 0, false, 'จากใบเสนอราคา QT-001']);
   assert.ok(reply.card?.kind === 'confirm' && reply.card.board?.move?.lines?.length === 3, 'saved at once');
@@ -114,7 +113,7 @@ test('a lot with no pieces yet gets them and their briefs in one call; what woul
   const bare = toolbox(account([job()]));
   await bare.run({ pieces: [{ name: 'คลิป', count: 12 }], piece_changes: [{ piece: 'คลิป 1', add_to_brief: ONE }, { piece: 'คลิป 2', add_to_brief: TWO }], add_to_brief: 'โทนสนุก' });
   const record = bare.saved[0].record as unknown as Job;
-  assert.deepEqual([partsOf(record).length, partsOf(record)[0].note, partsOf(record)[1].note, record.note], [12, ONE, TWO, 'จากใบเสนอราคา QT-001\nโทนสนุก']);
+  assert.deepEqual([partsOf(record).length, partsOf(record)[0].note, partsOf(record)[1].note, record.note], [12, `ลิงก์\n${ONE}`, `ลิงก์\n${TWO}`, 'จากใบเสนอราคา QT-001\nโทนสนุก']);
   const { run } = toolbox(account([job({ parts: clips(3, { 1: { note: 'บรีฟเก่า' } }) as Job['parts'] })]));
   const rewrite = await run({ piece_changes: [{ piece: 'คลิป 1', new_brief: 'บรีฟใหม่' }] });
   assert.ok(rewrite.card?.kind === 'confirm' && !rewrite.card.board, 'a brief written over waits for the person');
@@ -150,10 +149,10 @@ test('the owner\'s own case in LINE: the model never sees a whole link, and each
   const card = result.cards.find(item => item.kind === 'confirm');
   assert.ok(card?.kind === 'confirm' && card.board, JSON.stringify(result));
   const lines = card.board!.move!.lines!;
-  assert.deepEqual(lines, [`คลิป 1: บรีฟ ${ONE}`, `คลิป 2: บรีฟ ${TWO}`]);
+  assert.deepEqual(lines, [`คลิป 1: ลิงก์: ${ONE}`, `คลิป 2: ลิงก์: ${TWO}`]);
   const bubble = JSON.stringify(boardMessages([card.board!]));
   assert.ok(bubble.includes(`"uri":"${ONE}"`) && bubble.includes(`"uri":"${TWO}"`), 'both links open from the card');
-  assert.ok(bubble.includes('"text":"docs.google.com/document…"'), 'one short line, never past the card');
+  assert.ok(bubble.includes('"text":"ลิงก์"') && bubble.includes('"text":"docs.google.com"'), 'what it is and whose page, one short line');
 });
 
 test('a link nobody sent is never saved, and "ฝากเอาใส่ให้หน่อย" still has the links of the message before', async () => {
@@ -165,7 +164,7 @@ test('a link nobody sent is never saved, and "ฝากเอาใส่ให�
   assert.match(model.bodies[1], /ลิงก์นี้ไม่ตรงกับลิงก์ในแชท/);
   const cards = result.cards.filter(item => item.kind === 'confirm');
   assert.equal(cards.length, 1);
-  assert.ok(cards[0].kind === 'confirm' && cards[0].board!.move!.lines![0] === `คลิป 1: บรีฟ ${ONE}`);
+  assert.ok(cards[0].kind === 'confirm' && cards[0].board!.move!.lines![0] === `คลิป 1: ลิงก์: ${ONE}`);
 });
 
 test('the line after a saved change says something useful or nothing', () => {

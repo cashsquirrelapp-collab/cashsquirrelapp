@@ -896,6 +896,12 @@ Earlier rounds, for the parts that remain:
 - เลขา sets a board up for any trade when asked, in LINE and in the chat (owner, same day): statuses and sets of งานย่อย in the person's own
   words. Nothing ready-made is ever there by itself; an empty board only offers ให้เลขาช่วยจัดบอร์ด, which opens the chat with the words ready
   and sends nothing. The card, in the chat and in LINE, shows the statuses in the board's own colours, in order, with เปิดบอร์ด.
+- **เปิดบอร์ด goes to the work it is about** (owner, 2026-12-24: "กูอยากให้มึงพาไปโปรเจคนั้นเลย"): on a card about one job it opens that job over
+  the board, and the very งานย่อย when one changed (`boardPath`, `/calendar?view=board&job=…&part=…`); on a card of several jobs each job's
+  name opens its own and the link at the foot opens the board. An update saved in full has no ทำต่อในแอป card under it.
+- **Links in a brief stand under a heading** (same day: "เขียนหัวข้อไว้ดีๆ"; `backend/src/ai/briefLinks.ts`): the heading on one line, its link on
+  the next, a blank line between, numbered ones in order (ลิงก์ดราฟต์ 1, ลิงก์ดราฟต์ 2). With no name said, the draft the piece stands at names it.
+  What the person typed is never rewritten. LINE's card shows the heading with the link's site at the right, on one line.
 - หน้างาน is worked on from its rows too (owner, 2026-12-19: "มันไม่สามารถเพิ่มตรงหน้างานได้หรอ ... ทำไมมันต้องเข้าไปตารางปฏิทิน"). One
   status on a phone's card, never two: the person's own word in its colour when the job has one, else กำลังทำ / เสร็จแล้ว; its menu has those two,
   then สถานะของคุณ, then เพิ่มสถานะ. คิดเงินเพิ่ม stands under the amount, and becomes its sum once there is one. งานย่อย 1/3 unfolds the

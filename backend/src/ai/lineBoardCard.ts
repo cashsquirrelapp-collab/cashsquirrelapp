@@ -25,8 +25,13 @@ const top = (title: string, note?: string) => sceneBand(TOP, { type: 'box', layo
   ...(note ? [{ type: 'text', text: clip(note, 120), size: 'xs', color: TOP_SOFT, wrap: true }] : []),
 ] }, 'job');
 const small = (text: string, margin = 'lg') => ({ type: 'text', text, size: 'xs', weight: 'bold', color: MUTED, margin });
-function ticket(head: ReturnType<typeof top>, contents: Record<string, unknown>[]): Record<string, unknown> {
-  const open = lineAppLink('/calendar?view=board', 'เปิดบอร์ด');
+/** The board, opened on one job and, when one งานย่อย changed, on that very piece (owner, 2026-12-24: "กูอยากให้มึงพาไปโปรเจคนั้นเลย ... เหมือนทิ้งไว้กลางทาง"). */
+export function boardPath(move?: BoardCardInfo['move']): string {
+  const pieces = [...new Set((move?.touched ?? []).flatMap(piece => piece.ids ?? []))];
+  return `/calendar?view=board${move?.id ? `&job=${encodeURIComponent(move.id)}${pieces.length === 1 ? `&part=${encodeURIComponent(pieces[0])}` : ''}` : ''}`;
+}
+function ticket(head: ReturnType<typeof top>, contents: Record<string, unknown>[], move?: BoardCardInfo['move']): Record<string, unknown> {
+  const open = lineAppLink(boardPath(move), 'เปิดบอร์ด');
   return { type: 'bubble', size: 'mega', header: head, body: { type: 'box', layout: 'vertical', paddingAll: '0px', spacing: 'none', backgroundColor: C.white, contents: [
     { type: 'box', layout: 'vertical', paddingAll: '16px', paddingTop: '4px', contents: [...contents,
       ...(open ? [{ type: 'separator', color: LINE, margin: 'lg' }, { type: 'text', text: open.label, size: 'sm', weight: 'bold', color: TOP, margin: 'md', action: { type: 'uri', ...open } }] : []),
@@ -50,6 +55,12 @@ function setUpBubble(info: BoardCardInfo) {
 
 /** The words of a change; its links are told short and open when pressed, so the person can see they are the right ones. */
 function said(typed: string): Record<string, unknown>[] {
+  // "ลิงก์ดราฟต์ 2: https://…": the heading it has in the brief, and the link beside it (briefLinks.ts).
+  const filed = /^([^\n]{1,80}?): (https?:\/\/\S+)$/.exec(typed);
+  if (filed && filed[2].length <= 1000) return [{ type: 'box', layout: 'horizontal', spacing: 'md', contents: [
+    { type: 'text', text: clip(filed[1], 40), size: 'xs', color: MUTED, flex: 5, wrap: true },
+    // The heading says which one it is; beside it only whose page, on one line.
+    { type: 'text', text: linkLabel(filed[2]).replace(/(?:\/[^/]*)?…$/, ''), size: 'xs', color: TOP, decoration: 'underline', align: 'end', flex: 4, wrap: false, action: { type: 'uri', label: 'เปิดลิงก์', uri: filed[2] } }] }];
   const links = linksIn(typed).filter(link => link.length <= 1000);
   const words = links.reduce((text, link) => text.split(link).join(''), typed).replace(/\s+/g, ' ').replace(/ ·(?= |$)/g, ' ·').trim();
   return [...(words ? [{ type: 'text', text: clip(words, 240), size: 'xs', color: MUTED, wrap: true }] : []),
@@ -75,12 +86,13 @@ const changes = (move: Moved, shown = LINES_SHOWN) => [
   ...(move.lines ?? []).slice(0, shown).map(line => changed(line, move.touched?.find(piece => piece.line === line))),
   ...((move.lines?.length ?? 0) > shown ? [{ type: 'text', text: `และอีก ${move.lines!.length - shown} ชิ้น`, size: 'xs', color: MUTED }] : []),
 ];
-/** The job by its photograph, its name and its client. */
+/** The job by its photograph, its name and its client; pressed, it opens the job on the board. */
 function title(move: Moved, margin: string) {
+  const open = move.id ? lineAppLink(boardPath(move), 'เปิดงานนี้') : undefined, press = open ? { action: { type: 'uri', ...open } } : {};
   const words = [{ type: 'text', text: clip(move.name, 80), size: 'sm', weight: 'bold', color: C.text, wrap: true },
     ...(move.client ? [{ type: 'text', text: clip(move.client, 60), size: 'xs', color: MUTED, wrap: false }] : [])];
-  return move.picture === undefined ? { type: 'box', layout: 'vertical', margin, contents: words }
-    : { type: 'box', layout: 'horizontal', spacing: 'md', margin, alignItems: 'center', contents: [lineJobSquare(move.picture, move.name), { type: 'box', layout: 'vertical', flex: 1, contents: words }] };
+  return move.picture === undefined ? { type: 'box', layout: 'vertical', margin, contents: words, ...press }
+    : { type: 'box', layout: 'horizontal', spacing: 'md', margin, alignItems: 'center', ...press, contents: [lineJobSquare(move.picture, move.name), { type: 'box', layout: 'vertical', flex: 1, contents: words }] };
 }
 const words = (fact: JobNowFact) => ({ type: 'text', text: fact.text, size: 'xs', color: fact.tone === 'late' ? C.negative : fact.tone === 'good' ? C.positive : MUTED, flex: 0 });
 /** Among several: the status and the day, then the amount and whether it came. */
@@ -94,7 +106,7 @@ const status = (move: Moved) => (move.status ? [{ type: 'box', layout: 'horizont
 function moveBubble(move: Moved) {
   const what = changes(move);
   return ticket(top('อัปเดตตารางงานแล้ว'), [title(move, 'md'), ...(move.now ? [] : status(move)), ...what,
-    ...(move.now ? [...(what.length ? [{ type: 'separator', color: LINE, margin: 'lg' }] : []), ...jobNowRows(move.now, Boolean(move.touched?.some(piece => piece.now?.status)))] : [])]);
+    ...(move.now ? [...(what.length ? [{ type: 'separator', color: LINE, margin: 'lg' }] : []), ...jobNowRows(move.now, Boolean(move.touched?.some(piece => piece.now?.status)))] : [])], move);
 }
 function movesBubble(moves: Moved[]) {
   // As many as one card holds (LINE refuses a card past its size outright); the rest are counted.

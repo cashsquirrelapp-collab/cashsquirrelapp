@@ -73,12 +73,6 @@ export function partsCalled(parts: readonly JobPart[], typed: string): JobPart[]
   return inside.length === 1 ? inside : [];
 }
 
-/** More words under a brief, what is there untouched; the same words (a link sent again) are not written twice. */
-export function addToBrief(note: string | null | undefined, lines: readonly string[]): string {
-  const there = (note ?? '').trimEnd(), fresh = lines.map(line => line.trim()).filter((line, index, all) => line && all.indexOf(line) === index && !there.includes(line));
-  return [there, ...fresh].filter(Boolean).join('\n');
-}
-
 /** One piece put at another place in the list. */
 export function movePart(parts: readonly JobPart[], id: string, to: number): JobPart[] {
   const part = parts.find(item => item.id === id);

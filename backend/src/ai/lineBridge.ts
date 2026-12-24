@@ -186,7 +186,8 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
     const focus = listFocus(text);
     let shaped = shapeLineReply(listMode || savedNow.length >= 2 ? oneLine(shown) : shown, cards, undefined, { focus });
     // ทำต่อในแอป (owner's plan, item 4): an answer LINE cannot give complete goes on in the app's chat with this conversation.
-    const why = continueWhy({ text, history, asking: Boolean(asking), left: shaped.left, oversized: shaped.oversized });
+    // Saved at once, there is nothing left to see there (owner, 2026-12-24, of a draft's link put on a job: a second card under the saved one).
+    const more = continueWhy({ text, history, asking: Boolean(asking), left: shaped.left, oversized: shaped.oversized }), why = more === 'detail' && savedNow.length ? null : more;
     if (why) {
       try {
         const id = await (deps.keepForApp ?? keepForApp)(user.user_id, why, continueTurns(history, text, files, { text: reply.text, cards: reply.cards }));

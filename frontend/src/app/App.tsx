@@ -1062,7 +1062,7 @@ export default function App() {
     const tab = parseWorkspaceRoute(url.pathname).tab;
     // A record เลขา saved, opened on a phone: the chat closes so the blinking record can be seen (the chat would cover
     // the page); on computers it stays beside the page.
-    const savedRecord = (tab === 'jobs' && url.searchParams.has('job')) || (tab === 'incomeExpense' && url.searchParams.has('expense'))
+    const savedRecord = ((tab === 'jobs' || tab === 'calendar') && url.searchParams.has('job')) || (tab === 'incomeExpense' && url.searchParams.has('expense'))
       || (tab === 'invoice' && url.searchParams.has('document'));
     if (isPhone && savedRecord) setAssistantFollowing(false);
     // Computers and iPads: the full chat's conversation goes on in the floating window (owner, 2026-10-28).
@@ -1073,6 +1073,13 @@ export default function App() {
     // The work page may be open already, on another of its views.
     const view = tab === 'calendar' ? url.searchParams.get('view') : null;
     if (view) setCalendarView(ask => ({ view, n: ask.n + 1 }));
+    const onBoard = tab === 'calendar' ? url.searchParams.get('job') : null;
+    if (onBoard) {
+      setCalendarJob({ id: onBoard, part: url.searchParams.get('part') });
+      url.searchParams.delete('job');
+      url.searchParams.delete('part');
+      window.setTimeout(() => setCalendarJob(current => (current?.id === onBoard ? null : current)), 10000);
+    }
     if (tab === 'invoice') setAssistantDocumentEntry(value => value + 1);
     // What เลขา saved is shown where it lives (owner, 2026-10-28: "กดไปดูหน้านั้นได้ ... กระพริบช้าๆ"): the job in the
     // list, scrolled to and blinking slowly; the document opened, marked as made by เลขา; the expense in its month. If
@@ -2398,8 +2405,8 @@ export default function App() {
   const [isAddJobOpen, setIsAddJobOpen] = useState(false);
   // The calendar day a new job was opened from (its + button, owner 2026-12-12), else none.
   const [addJobDate, setAddJobDate] = useState<string | null>(null);
-  // The job ตารางงาน opens as a page on arrival (/calendar?job=, from LINE's ดูไฟล์งาน).
-  const [calendarJobId, setCalendarJobId] = useState<string | null>(null);
+  // The job ตารางงาน opens as a page on arrival (/calendar?job=, from LINE's ดูไฟล์งาน and เปิดบอร์ด), on one of its งานย่อย (&part=).
+  const [calendarJob, setCalendarJob] = useState<{ id: string; part: string | null } | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
   // A file the เลขากระรอก chat checked, opened in the import window by its "บันทึกทั้งหมด" (2026-11-04).
   const [importFile, setImportFile] = useState<File | null>(null);
@@ -2451,7 +2458,7 @@ export default function App() {
     if (!jobId && !expenseId && !openAddJob && !openAddExpense) return;
 
     const onSchedule = Boolean(jobId) && /\/calendar\/?$/.test(window.location.pathname);
-    if (jobId && onSchedule) setCalendarJobId(jobId);
+    if (jobId && onSchedule) setCalendarJob({ id: jobId, part: params.get('part') });
     else if (jobId) setScrollToJobId(jobId);
     if (expenseId) setScrollToExpenseId(expenseId);
     if (expenseId && params.get('receipt') === '1') setReceiptForExpenseId(expenseId);
@@ -2461,6 +2468,7 @@ export default function App() {
     navigateTab(expenseId || openAddExpense ? 'incomeExpense' : onSchedule ? 'calendar' : 'jobs', true);
 
     params.delete('job');
+    params.delete('part');
     params.delete('expense');
     params.delete('receipt');
     params.delete('openAddJob');
@@ -4481,8 +4489,8 @@ export default function App() {
                   onDropTemplate={id => setSettings(prev => ({ ...prev, workTemplates: (prev.workTemplates ?? []).filter(set => set.id !== id) }))}
                   jobTypes={jobTypes}
                   onAddJobType={label => setJobTypes(prev => (prev.includes(label) ? prev : [...prev, label]))}
-                  openJobId={calendarJobId}
-                  onOpenJobHandled={() => setCalendarJobId(null)}
+                  openJobId={calendarJob?.id} openPartId={calendarJob?.part}
+                  onOpenJobHandled={() => setCalendarJob(null)}
                   onMoveJob={(id, patch, notice) => handleEditJob(id, patch, notice)}
                   onChangeAppointments={updateAppointments}
                   reminderAccess={session?.isGuest || financeGroupId ? undefined : {

@@ -34,6 +34,8 @@ export function safeAssistantPath(raw: unknown, context: NavigationContext, expl
     if (feature === 'incomeExpense' && key === 'expense' && /^[\p{L}\p{N}_.:-]{1,128}$/u.test(value)) continue;
     // The board เลขา set up or moved a job on (2026-12-19).
     if (feature === 'calendar' && key === 'view' && CALENDAR_VIEWS.has(value)) continue;
+    // Opened on the job it changed, and on the very piece of it (owner, 2026-12-24); both are only looked up.
+    if (feature === 'calendar' && (key === 'job' || (key === 'part' && url.searchParams.has('job'))) && /^[\p{L}\p{N}_.:-]{1,128}$/u.test(value)) continue;
     if (feature === 'settings' && key === 'view' && SETTINGS_VIEWS.has(value)) continue;
     // The plan chosen on the chat's Plus / Pro card (2026-12-04): the plans page brings it into view.
     if (feature === 'plans' && key === 'tier' && (value === 'plus' || value === 'pro')) continue;

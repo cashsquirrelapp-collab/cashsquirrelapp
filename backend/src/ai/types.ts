@@ -76,7 +76,7 @@ export interface AppointmentCardInfo {
 }
 
 /** One of a move's `lines` that is about งานย่อย: `now` when all of them stand alike, `words` for what the status and the day do not say. */
-export interface TouchedPiece { line: string; name: string; now?: PieceNow; words: string[] }
+export interface TouchedPiece { line: string; /** The pieces the line is about. */ ids?: string[]; name: string; now?: PieceNow; words: string[] }
 /** A status as its own page shows it: the word, and its colour (shared/workStages.ts tone). */
 export interface BoardTag { label: string; tone?: number }
 /** What LINE's board card shows (lineBoardCard.ts): the board as set up, or one job moved on it. */
