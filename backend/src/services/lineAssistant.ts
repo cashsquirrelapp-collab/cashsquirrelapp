@@ -55,6 +55,7 @@ import { checkLinkedAccountWriteAccess } from './linkedAccountAccess.js';
 import { decodeDueAction, handleDueAction, handleDuePartialText } from './lineDuePayments.js';
 import { handleDueDraftText } from './lineCollectionDraft.js';
 import { decodeDeliverAction, handleDeliverAction } from './lineDeliveryActions.js';
+import { decodePieceAction, handlePieceAction } from './linePieceActions.js';
 import { handleDeliveryTimeText } from './lineDeliveryTime.js';
 import { lineCommissionTurn } from '../ai/lineCommission.js';
 import { decodeWht50Action, handleWht50Action } from './lineWht50Reminders.js';
@@ -1340,6 +1341,7 @@ export interface LineAssistantDependencies {
   documentLink?: (ownerId: string, request: NonNullable<ReturnType<typeof parseDocumentLinkRequest>>) => Promise<LineMessage[] | null>;
   handleDueAction?: typeof handleDueAction;
   handleDeliverAction?: typeof handleDeliverAction;
+  handlePieceAction?: typeof handlePieceAction;
   handleDeliveryTimeText?: (user: UserRow, text: string) => Promise<LineMessage | null>;
   commissionTurn?: (user: UserRow, text: string) => Promise<{ messages: LineMessage[]; text: string } | null>;
   handleWht50Action?: typeof handleWht50Action;
@@ -1791,6 +1793,9 @@ async function handleAssistantMessageInner(
   // ส่งแล้ว / ยังไม่ส่ง under เตือนส่งงาน (owner, 2026-11-15), the same way.
   const deliverAction = decodeDeliverAction(trimmed);
   if (deliverAction) return await (dependencies.handleDeliverAction ?? handleDeliverAction)(user, deliverAction);
+  // ตั้งสถานะ / ส่งแล้ว on the card of a งานย่อย (owner, 2026-12-25).
+  const pieceAction = decodePieceAction(trimmed);
+  if (pieceAction) return await (dependencies.handlePieceAction ?? handlePieceAction)(user, pieceAction);
   // ไม่ต้องตามใบนี้ / กลับมาติดตาม on the monthly 50 ทวิ card (owner, 2026-11-04), the same way.
   const wht50Action = decodeWht50Action(trimmed);
   if (wht50Action) return await (dependencies.handleWht50Action ?? handleWht50Action)(user, wht50Action);

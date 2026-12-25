@@ -44,7 +44,9 @@ test('the four of the computer\'s table: status, day, amount, and whether it was
 
 test('a งานย่อย stands by its own status, tick and day', () => {
   const [plain, sent, late, closed] = parts({ 2: { stage: 'd1', sent: true, stageSent: true, sentDate: '2026-12-17' }, 3: { stage: 'd2', date: '2026-12-23' }, 4: { stage: 'd2', sent: true, sentDate: '2026-12-18' } }, 4).map(part => pieceNow(part, settings, TODAY));
-  assert.deepEqual(plain, { name: 'คลิป 1', sent: 'ยังไม่ส่ง' });
+  // Without a status it says so (owner, 2026-12-25: "ทำให้กูไม่รู้ว่าคลิปนี้ระบุสถานะยัง"), in the account's own word for it.
+  assert.deepEqual(plain, { name: 'คลิป 1', status: { text: 'ยังไม่มีสถานะ', tone: 'none' }, sent: 'ยังไม่ส่ง' });
+  assert.equal(pieceNow(parts({}, 1)[0], { ...settings, stageNames: { none: 'รอคิว' } }, TODAY).status.text, 'รอคิว');
   assert.deepEqual([sent.status?.text, sent.sent, sent.due], ['Draft1', 'ส่งแล้ว 17 ธ.ค.', undefined]);
   assert.deepEqual([late.status?.text, late.sent, late.due], ['Draft2', 'ยังไม่ส่ง', { text: '23 ธ.ค. · เลย 1 วัน', tone: 'late' }]);
   // Ticked under Draft1 it is still at Draft1; put under ส่งงานแล้ว it is done.
@@ -60,7 +62,7 @@ function account(jobs: Job[]) {
 test('a clip moved to Draft2: its status in its colour, then how the whole job stands', async () => {
   const { card } = account([job({ workStage: 'd1', parts: parts({ 8: { stage: 'd1', sent: true, stageSent: true, sentDate: '2026-12-20' } }) })]);
   const [message] = boardMessages([(await card('propose_edit_job', { job_id: 'lot', piece_changes: [{ piece: '8', status: 'Draft2' }] })).board!]), words = said(message);
-  assert.deepEqual(words.slice(words.indexOf('คลิป 8'), words.indexOf('คลิป 8') + 3), ['คลิป 8', 'Draft2', 'ยังไม่ส่ง']);
+  assert.deepEqual(words.slice(words.indexOf('คลิป 8'), words.indexOf('คลิป 8') + 5), ['คลิป 8', 'สถานะ', 'Draft2', 'การส่งงาน', 'ยังไม่ส่ง']);
   assert.ok(JSON.stringify(message).includes(TONE_COLORS[7][0]) && !words.some(word => word.includes('สถานะ Draft2')), 'the status is a colour, not a sentence');
   assert.deepEqual(['สถานะของงาน', 'กำหนดส่ง', 'จำนวนเงิน', 'การรับเงิน'].map(label => beside(message, label)), ['Draft1', '20 ม.ค.', '฿10,800', 'ยังไม่รับเงิน']);
   assert.match(flex(message).altText, /เหมาตัดต่อ 12 คลิป · คลิป 8 Draft2/);
@@ -79,10 +81,11 @@ test('clips that change alike are one line with one status; clips left at differ
   const { card } = account([job({ parts: parts({ 1: { stage: 'd1' }, 2: { stage: 'd2' } }) })]);
   const lines = async (change: object) => { const { board } = await card('propose_edit_job', { job_id: 'lot', piece_changes: [change] }); return { board: board!, words: said(boardMessages([board!])) }; };
   const alike = await lines({ piece: '3-5', status: 'Draft2', delivered: true });
-  assert.deepEqual([alike.words.includes('คลิป 3, คลิป 4, คลิป 5'), alike.words.filter(word => word === 'Draft2').length, alike.words.includes('ส่งแล้ว 24 ธ.ค.')], [true, 1, true], JSON.stringify(alike.words));
+  assert.deepEqual([alike.words.includes('คลิป 3, คลิป 4, คลิป 5'), alike.words.filter(word => word === 'Draft2').length, alike.words.includes('✓ ส่งแล้ว 24 ธ.ค.')], [true, 1, true], JSON.stringify(alike.words));
   const apart = await lines({ piece: '1-2', add_to_brief: 'ใช้เพลงเดียวกัน' });
   assert.deepEqual(apart.board.move!.touched!.map(piece => [piece.name, piece.now]), [['คลิป 1, คลิป 2', undefined]], 'never one clip\'s status said of another');
-  assert.ok(apart.words.includes('บรีฟ ใช้เพลงเดียวกัน'));
+  assert.ok(apart.words.includes('บรีฟ ใช้เพลงเดียวกัน') && apart.words.includes('สถานะของแต่ละชิ้นไม่เหมือนกัน'));
+  assert.ok(!JSON.stringify(boardMessages([apart.board])).includes('piece:ask'), 'the buttons are for one piece');
 });
 
 test('several jobs: a short row each, always under what LINE takes', async () => {

@@ -578,8 +578,11 @@ Earlier rounds, for the parts that remain:
 - How a job stands is on every card that saves or updates it (owner, 2026-12-24: "ช่องของสถานะมันไม่เห็นคล้ายๆบนคอม ... ชื่องาน สถานะ วันกำหนดส่ง
   จำนวนเงิน รับเงินหรือยัง ... จะได้รู้ว่ามันอยู่ดราฟต์ 1"): สถานะ, กำหนดส่ง, จำนวนเงิน, การรับเงิน, one line each, in the words of the computer's table and with
   the status on its own board colour (`backend/src/services/lineJobNow.ts`; never a second set of words or colours). A day past is red
-  with "เลย N วัน", money all in is green with ✓. On อัปเดตตารางงานแล้ว a งานย่อย that changed comes first, by name, always with the status it is at
-  now (a brief added too), whether it went out and its day; the job's own four follow under a rule, its status then called สถานะของงาน.
+  with "เลย N วัน", money all in is green with ✓. On อัปเดตตารางงานแล้ว a งานย่อย that changed or was just added comes first, by name, with lines of
+  its own (owner, 2026-12-25, of a clip that only got a brief: "มันไม่บอกสถานะเลย ... ไม่รู้ว่าคลิปนี้ระบุสถานะยัง ส่งงานยัง"): สถานะ, always, ยังไม่มีสถานะ said
+  in words when it has none; การส่งงาน, ยังไม่ส่ง or ✓ ส่งแล้ว with the day; กำหนดส่ง when it has one. Under them ตั้งสถานะ (เปลี่ยนสถานะ once it has one)
+  and ส่งแล้ว, quiet grey buttons that set it in LINE without the app or the model (`linePieceActions.ts`). The job's own four follow under a rule, its
+  status then always called สถานะของงาน. Several pieces: a short row each, no buttons; pieces alike share one, unlike ones say so.
 - Every card that saves a job still owed money says วันรับเงิน (owner, 2026-12-24: "ก็ควรที่จะแจ้งด้วยว่าเงินจะได้วันที่เท่าไร"): the day itself, with its
   credit term after it ("23 ม.ค. 2570 (เครดิต 30 วัน)"), "30 วันหลังส่งงาน" while the work is not sent, or "ยังไม่กำหนด". Work is sent unless the
   person says it is not; a day still ahead is never รับเงินแล้ว; a job with no pay day is never late for it (`shared/payDay.ts`).

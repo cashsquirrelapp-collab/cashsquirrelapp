@@ -213,6 +213,7 @@ function chargePieces(item: Record<string, unknown>, called: string, extras: Job
 /** work_status, pieces and extra_charges put on a job being prepared (`fresh`: a new one); says what is wrong, or null. */
 export function applyBoardFields(args: Record<string, unknown>, record: Record<string, unknown>, changes: Proposal['changes'], board: BoardNow, { today, fresh = false, held = [], touched }: { today: string; fresh?: boolean; held?: readonly HeldFile[]; touched?: TouchedPiece[] }): string | null {
   const stages = workStagesOf(board.settings), priced = Number(record.value) || 0;
+  let made: string[] = [];
   const charge = (extras: JobExtra[]): string | null => {
     const job = record as unknown as Job, edit = extrasEdit(job, extras, today);
     if (!edit.patch) return 'รับเงินส่วนนี้ไว้แล้ว ลดยอดต่ำกว่าที่รับไว้ไม่ได้';
@@ -250,6 +251,7 @@ export function applyBoardFields(args: Record<string, unknown>, record: Record<s
     }
     record.parts = parts;
     const added = parts.slice(before.length);
+    made = added.map(part => part.id);
     changes.push({ label: PIECES_ROW, value: added.length > 6 ? `เพิ่ม ${added.length} ชิ้น: ${added[0].name} ถึง ${added[added.length - 1].name}` : `เพิ่ม ${added.map(part => part.name).join(', ')}` });
   }
   if (Array.isArray(args.piece_changes) && args.piece_changes.length) {
@@ -259,6 +261,12 @@ export function applyBoardFields(args: Record<string, unknown>, record: Record<s
     // A piece deleted takes the money it added with it; what was already received for it stays.
     const left = new Set(partsOf(record as unknown as Job).map(part => part.id)), gone = before.filter(part => !left.has(part.id)).map(part => part.id);
     if (gone.length && extrasOf(record as unknown as Job).some(extra => gone.some(id => pieceAmount(extra, id) || pieceTimes(extra, id)))) charge(dropPieces(extrasOf(record as unknown as Job), gone));
+  }
+  // Pieces just added, as they stand once everything said of them is on: what LINE's card says of them. Those also changed by name have a line of their own.
+  const row = made.length ? changes.find(change => change.label === PIECES_ROW && change.value.startsWith('เพิ่ม ')) : undefined, newOnes = partsOf(record as unknown as Job).filter(part => made.includes(part.id));
+  if (row && touched && newOnes.length && !touched.some(piece => piece.ids?.some(id => made.includes(id)))) {
+    const now = newOnes.map(part => pieceNow(part, board.settings, today)), one = now.every(piece => JSON.stringify(piece.due) === JSON.stringify(now[0].due));
+    touched.unshift({ line: row.value, ids: made, name: firstTo(newOnes.map(part => part.name)), now: one ? now[0] : { name: now[0].name, status: now[0].status, sent: now[0].sent }, words: ['เพิ่มใหม่ในงานนี้'] });
   }
   if (typeof args.add_to_brief === 'string' && args.add_to_brief.trim()) {
     const { note, filed } = fileInBrief(String(record.note ?? ''), args.add_to_brief, { own: [String(record.name ?? '')], known: ownStageOf(record as unknown as Job, stages)?.label });

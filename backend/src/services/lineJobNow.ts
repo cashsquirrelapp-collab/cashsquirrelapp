@@ -57,11 +57,11 @@ export function jobNow(job: JobLike, account: Settings, today: string): JobNow {
   };
 }
 
-/** A งานย่อย the same way: its own status, whether it went out, and its day. Null where there is nothing of it to say. */
-export interface PieceNow { name: string; status?: JobNowFact; sent: string; due?: JobNowFact }
+/** A งานย่อย the same way: its own status, said too when it has none (owner, 2026-12-25: "ทำให้กูไม่รู้ว่าคลิปนี้ระบุสถานะยัง"), whether it went out, and its day. */
+export interface PieceNow { name: string; status: JobNowFact; sent: string; due?: JobNowFact }
 export function pieceNow(part: JobPart, account: Settings, today: string): PieceNow {
   const settings = account as Pick<AppSettings, 'workStages' | 'stageNames'> | null | undefined, stages = workStagesOf(settings), own = stages.find(stage => stage.id === part.stage), closed = partClosed(part);
-  return { name: part.name, ...(closed ? { status: { text: groupNamesOf(settings).sent, color: SENT_COLOR } } : own ? { status: { text: own.label, color: toneColor(own.tone) } } : {}),
+  return { name: part.name, status: closed ? { text: groupNamesOf(settings).sent, color: SENT_COLOR } : own ? { text: own.label, color: toneColor(own.tone) } : { text: groupNamesOf(settings).none, tone: 'none' },
     sent: part.sent ? `ส่งแล้ว${part.sentDate ? ` ${shortDay(part.sentDate)}` : ''}` : 'ยังไม่ส่ง', ...(part.date && !part.sent ? { due: dayWords(part.date, part.date, today) } : {}) };
 }
 
@@ -80,5 +80,8 @@ export function factRow(label: string, fact: JobNowFact): Record<string, unknown
 /** The four with their labels, in the table's order. */
 export const jobNowFacts = (now: JobNow, status = 'สถานะ'): { label: string; fact: JobNowFact }[] =>
   [{ label: status, fact: now.status }, { label: 'กำหนดส่ง', fact: now.due }, { label: 'จำนวนเงิน', fact: { text: now.amount } }, { label: 'การรับเงิน', fact: now.paid }];
+/** A piece's own lines, named like the job's. */
+export const pieceNowRows = (now: PieceNow): Record<string, unknown>[] => [factRow('สถานะ', now.status), factRow('การส่งงาน', /^ส่งแล้ว/.test(now.sent) ? { text: `✓ ${now.sent}`, tone: 'good' } : { text: now.sent }),
+  ...(now.due ? [factRow('กำหนดส่ง', now.due)] : [])];
 /** The four, a line each. `whole`: a งานย่อย is on the card too, so the status says whose it is. */
 export const jobNowRows = (now: JobNow, whole = false): Record<string, unknown>[] => jobNowFacts(now, whole ? 'สถานะของงาน' : 'สถานะ').map(({ label, fact }) => factRow(label, fact));

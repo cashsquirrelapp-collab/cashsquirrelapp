@@ -2,7 +2,8 @@ import type { LineMessage } from '../services/line.js';
 import { LINE_CARD_COLORS, lineAppLink, lineJobSquare } from '../services/lineCards.js';
 import { BUBBLE_BYTES, lineBytes } from '../services/lineSavedCard.js';
 import { sceneBand } from '../services/lineScenes.js';
-import { jobNowRows, stagePill, toneColor, type JobNow, type JobNowFact } from '../services/lineJobNow.js';
+import { jobNowRows, pieceNowRows, stagePill, toneColor, type JobNow, type JobNowFact, type PieceNow } from '../services/lineJobNow.js';
+import { encodePieceAction } from '../services/linePieceActions.js';
 import { linkLabel, linksIn } from './exactLinks.js';
 import type { BoardCardInfo, BoardTag, TouchedPiece } from './types.js';
 
@@ -19,6 +20,8 @@ const TOP = '#A63F1B', TOP_SOFT = '#F6DCCD', MUTED = '#7D7772', LINE = '#E5E3DF'
 const STAGES_SHOWN = 12, SETS_SHOWN = 3, PIECES_SHOWN = 8, MOVES_SHOWN = 10, LINES_SHOWN = 12;
 const clip = (text: string, size: number) => ([...text].length > size ? `${[...text].slice(0, size - 1).join('')}…` : text);
 
+/** ยังไม่มีสถานะ among several pieces: a quiet fill, so it still reads as the status. */
+const NO_COLOR = [C.subtle, MUTED] as const;
 const tag = (stage: BoardTag) => stagePill(stage.label, toneColor(stage.tone));
 const top = (title: string, note?: string) => sceneBand(TOP, { type: 'box', layout: 'vertical', flex: 1, spacing: 'xs', justifyContent: 'center', contents: [
   { type: 'text', text: title, size: 'md', weight: 'bold', color: C.white, wrap: true },
@@ -67,12 +70,21 @@ function said(typed: string): Record<string, unknown>[] {
     ...links.slice(0, 5).map(link => ({ type: 'text', text: linkLabel(link), size: 'xs', color: TOP, decoration: 'underline', wrap: true, action: { type: 'uri', label: 'เปิดลิงก์', uri: link } }))];
 }
 const named = (name: string) => ({ type: 'text', text: clip(name, 80), size: 'xs', weight: 'bold', color: C.text, wrap: true });
-/** One thing changed, by its name: a งานย่อย with its status in its colour, whether it went out and its day, then the words. */
-function changed(line: string, piece?: TouchedPiece) {
+/** ตั้งสถานะ and ส่งแล้ว for the one piece on the card (services/linePieceActions.ts), so nobody has to open the app to find that it can be set. */
+function pieceButtons(jobId: string | undefined, partId: string | undefined, now: PieceNow) {
+  const ask = jobId && partId ? encodePieceAction({ kind: 'ask', jobId, partId }) : null, sent = ask && !/^ส่งแล้ว/.test(now.sent) ? encodePieceAction({ kind: 'sent', jobId: jobId!, partId: partId! }) : null;
+  const button = (label: string, data: string, displayText: string) => ({ type: 'button', style: 'secondary', color: C.subtle, height: 'sm', flex: 1, action: { type: 'postback', label, data, displayText: clip(displayText, 300) } });
+  const label = now.status.color ? 'เปลี่ยนสถานะ' : 'ตั้งสถานะ';
+  return ask ? [{ type: 'box', layout: 'horizontal', spacing: 'sm', margin: 'md', contents: [button(label, ask, `${label} ${now.name}`), ...(sent ? [button('ส่งแล้ว', sent, `${now.name} ส่งแล้ว`)] : [])] }] : [];
+}
+/** One thing changed, by its name: a งานย่อย with its status in its colour, whether it went out and its day, then the words. `alone`: the only thing on the card. */
+function changed(line: string, piece?: TouchedPiece, alone?: { jobId?: string }) {
   const at = line.indexOf(': '), now = piece?.now;
+  if (piece && now && alone) return { type: 'box', layout: 'vertical', margin: 'lg', contents: [{ type: 'text', text: clip(piece.name, 80), size: 'sm', weight: 'bold', color: C.text, wrap: true }, ...pieceNowRows(now),
+    ...(piece.words.length ? [{ type: 'box', layout: 'vertical', spacing: 'xs', margin: 'md', contents: piece.words.flatMap(said) }] : []), ...pieceButtons(alone.jobId, piece.ids?.length === 1 ? piece.ids[0] : undefined, now)] };
   return { type: 'box', layout: 'vertical', spacing: 'xs', margin: 'md', contents: piece ? [named(piece.name),
-    ...(now ? [{ type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', contents: [...(now.status?.color ? [stagePill(now.status.text, now.status.color, 24)] : []),
-      { type: 'text', text: now.sent, size: 'xs', color: MUTED, wrap: true, flex: 1 }] }] : []),
+    ...(now ? [{ type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', contents: [stagePill(now.status.text, now.status.color ?? NO_COLOR, 24),
+      { type: 'text', text: now.sent, size: 'xs', color: MUTED, wrap: true, flex: 1 }] }] : (piece.ids?.length ?? 0) > 1 ? [{ type: 'text', text: 'สถานะของแต่ละชิ้นไม่เหมือนกัน', size: 'xs', color: MUTED, wrap: true }] : []),
     ...(now?.due ? [{ type: 'text', text: `กำหนดส่ง ${now.due.text}`, size: 'xs', color: now.due.tone === 'late' ? C.negative : MUTED, wrap: true }] : []),
     ...piece.words.flatMap(said),
   ] : [...(at > 0 ? [named(line.slice(0, at))] : []), ...said(at > 0 ? line.slice(at + 2) : line)] };
@@ -81,11 +93,14 @@ function changed(line: string, piece?: TouchedPiece) {
 /** `picture`: the job's small photograph (services/lineJobPicture.ts); null for a job without one where others have theirs. */
 type Moved = NonNullable<BoardCardInfo['move']> & { picture?: string | null };
 /** What was changed on a job, a line each. */
-const changes = (move: Moved, shown = LINES_SHOWN) => [
-  ...(move.pieces ? [{ type: 'text', text: clip(`งานย่อย: ${move.pieces}`, 200), size: 'xs', color: MUTED, wrap: true }] : []),
-  ...(move.lines ?? []).slice(0, shown).map(line => changed(line, move.touched?.find(piece => piece.line === line))),
+const changes = (move: Moved, shown = LINES_SHOWN, single = false) => {
+  const lines = [...(move.pieces ? [move.pieces] : []), ...(move.lines ?? [])], alone = single && lines.length === 1 ? { jobId: move.id } : undefined, of = (line: string) => move.touched?.find(piece => piece.line === line);
+  return [
+  ...(move.pieces ? [of(move.pieces) ? changed(move.pieces, of(move.pieces), alone) : { type: 'text', text: clip(`งานย่อย: ${move.pieces}`, 200), size: 'xs', color: MUTED, wrap: true }] : []),
+  ...(move.lines ?? []).slice(0, shown).map(line => changed(line, of(line), alone)),
   ...((move.lines?.length ?? 0) > shown ? [{ type: 'text', text: `และอีก ${move.lines!.length - shown} ชิ้น`, size: 'xs', color: MUTED }] : []),
-];
+  ];
+};
 /** The job by its photograph, its name and its client; pressed, it opens the job on the board. */
 function title(move: Moved, margin: string) {
   const open = move.id ? lineAppLink(boardPath(move), 'เปิดงานนี้') : undefined, press = open ? { action: { type: 'uri', ...open } } : {};
@@ -104,9 +119,9 @@ const status = (move: Moved) => (move.status ? [{ type: 'box', layout: 'horizont
 
 /** One job: what it is, what changed on it, and how it stands now in the four lines of the computer's table. */
 function moveBubble(move: Moved) {
-  const what = changes(move);
+  const what = changes(move, LINES_SHOWN, true);
   return ticket(top('อัปเดตตารางงานแล้ว'), [title(move, 'md'), ...(move.now ? [] : status(move)), ...what,
-    ...(move.now ? [...(what.length ? [{ type: 'separator', color: LINE, margin: 'lg' }] : []), ...jobNowRows(move.now, Boolean(move.touched?.some(piece => piece.now?.status)))] : [])], move);
+    ...(move.now ? [...(what.length ? [{ type: 'separator', color: LINE, margin: 'lg' }] : []), ...jobNowRows(move.now, Boolean(move.touched?.length))] : [])], move);
 }
 function movesBubble(moves: Moved[]) {
   // As many as one card holds (LINE refuses a card past its size outright); the rest are counted.
