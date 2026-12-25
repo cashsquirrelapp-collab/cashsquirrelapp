@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { currentStreak, personalLine, pickLine, reengageDue, reengageFacts, type ReengageFacts, type ReengageState } from '../../../shared/reengage.js';
+import { isGreetingDay } from '../../../shared/festivals.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import type { Handler } from '../http/types.js';
 import { claimDelivery, releaseDelivery } from '../repositories/deliveries.js';
@@ -92,6 +93,8 @@ export function createReengageHandler(deps: ReengageDependencies = defaults): Ha
     const secret = deps.cronSecret();
     if (!secret || req.headers.authorization !== `Bearer ${secret}`) { res.status(401).json({ error: 'Unauthorized' }); return; }
     const now = deps.now();
+    // A festival's greeting went to everyone this morning (shared/festivals.ts): the hello waits a day.
+    if (isGreetingDay(now)) { res.json({ processed: 0, sent: 0, skipped: 0, deferred: 0, greetingDay: true }); return; }
     const day = todayInBangkok(now);
     const outcomes = notificationOutcomeCounts();
     const budget = deps.requestBudget ?? REENGAGE_REQUEST_BUDGET;

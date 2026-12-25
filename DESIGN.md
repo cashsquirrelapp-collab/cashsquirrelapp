@@ -1181,6 +1181,12 @@ Earlier rounds, for the parts that remain:
   page has loaded, as its own download. Never on sign-in, the client page /q/ or LINE forms. The cookie banner steps
   aside while it is open.
 
+### อวยพรวันเทศกาลใน LINE (owner, 2026-12-25: "ทุกเทศกาลเราจะทักไปยินดีเองโดยที่กูไม่ต้องพิมเอง ... เซ็ตค่าไว้เลย")
+- New Year, Chinese New Year, Songkran, Labour Day and Loy Krathong, 07:50 Bangkok, before the 08:00 messages: one plain message in เลขา's voice
+  with the same taps as ส่งทาง LINE (ไม่ต้องทักนะ among them). Days and words: `shared/festivals.ts`; no emoji, no link, nothing sold or asked for.
+- They stand in the admin page's รอส่งตามเวลา list with their words and time; ยกเลิกการส่ง takes back that one. Sent ones are in ส่งทาง LINE แล้ว.
+- Never when the month's LINE allowance would fall below two more messages for each person: work reminders come first, and the owner is told.
+
 ### Admin: ปัญหาเลขา (owner, 2026-12-14: "แจ้งเตือนว่าวันนี้พิมพ์แล้วติดปัญหา ไม่เข้าใจ ไม่ได้การ์ด ไม่ได้ตามที่สั่ง ไม่ได้ดั่งใจ")
 - The owner only (masked words of people's messages): a tab after ข้อความจากผู้ใช้ in ข้อความ on computers and iPads, a tool in
   ข้อความ on the phone admin page; the daily LINE summary (20:10, only when there were problems) links to ?view=problems.

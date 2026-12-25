@@ -16,6 +16,7 @@ import { selectFounderIdentityV1 } from './knowledgeAdditions/founderIdentityV1C
 import { founderStoryLine, founderStoryReference } from './knowledgeAdditions/founderStoryWeb.js';
 import { detectSignals, lookupSignal, type KnowledgeSignal } from './signals.js';
 import { knowledgeSnippets, lookupKnowledge } from './knowledge.js';
+import { greetingSaid } from '../../../shared/festivals.js';
 import { PROMPT_VERSION, bangkokNow, buildSystemPrompt, daysAheadLine, type PromptSlots } from './prompt.js';
 import { LIGHT_STYLE } from './lightStyle.js';
 import { geminiProvider } from './providers/gemini.js';
@@ -762,10 +763,11 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
     // Outside facts (routingPolicy.webResearch): Claude's own web search on the conversation route, one search in LINE
     // (its answer has a 20-second deadline), two in the app.
     const web = Boolean(decision.web && route === 'chat' && name === 'anthropic' && !asLight && webUses > 0);
+    const greeting = request.channel === 'line' ? greetingSaid(deps.now ?? new Date()) : null;
     const system = buildSystemPrompt({
       route, plan: request.plan, ...(request.planTier ? { tier: request.planTier } : {}), trialLeft: request.trialLeft, tokensLeft: request.tokensLeft,
       accountName: request.accountName, communicationProfile: request.communicationProfile, ...(request.talkMode ? { talkMode: request.talkMode } : {}), memories: request.memories,
-      nowLocal: bangkokNow(deps.now), daysAhead: daysAheadLine(deps.now), pageName: request.pageName, channel: request.channel, knowledge, founder, accounting: accounting?.text, accountContext: context,
+      nowLocal: bangkokNow(deps.now), daysAhead: daysAheadLine(deps.now), ...(greeting ? { greeting } : {}), pageName: request.pageName, channel: request.channel, knowledge, founder, accounting: accounting?.text, accountContext: context,
       offer: offerLine(offerState(request.text, request.history)),
       ...(route === 'action' ? { files, documents: docs, pastWork: pastWorkFor(handoff), ...(docs ? { issuer: issuerContext(request.user) } : {}) } : {}),
       ...(short ? { shortTools: true } : {}),

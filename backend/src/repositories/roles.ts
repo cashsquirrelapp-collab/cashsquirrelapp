@@ -15,6 +15,14 @@ export async function systemRole(userId: string): Promise<SystemRole> {
   return result.data?.role === 'admin' ? 'admin' : 'user';
 }
 
+/** The owner's account id, for work with nobody signed in (a scheduled run); null when it cannot be told. */
+export async function ownerUserId(): Promise<string | null> {
+  const roles = await getSupabaseAdmin().from('cashflow_user_roles').select('user_id').eq('role', 'admin');
+  if (roles.error) throw roles.error;
+  for (const { user_id: id } of (roles.data ?? []) as { user_id: string }[]) if (await isOwnerUserId(id)) return id;
+  return null;
+}
+
 /**
  * The owner's own account (ผู้ดูแล): the admin role and the owner's verified email. Only it gets what admins used to get
  * beyond the admin page: unreleased features, the admin token allowance, LINE's admin menu and the owner's reports

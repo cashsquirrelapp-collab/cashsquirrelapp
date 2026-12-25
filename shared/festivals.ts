@@ -1,0 +1,76 @@
+// อวยพรวันเทศกาล (owner, 2026-12-25: "ทุกเทศกาลเราจะทักไปยินดีเองโดยที่กูไม่ต้องพิมเอง ... เช่น ปีใหม่ สงกรานต์ ... เซ็ตค่าไว้เลย ทักลงไลน์
+// user"): on these days เลขา wishes everyone linked to LINE well, once, with nobody typing (backend/src/services/lineFestivals.ts).
+// The days are the ones people really wish each other on. Left out on purpose: Buddhist holy days (not everyone's, and not a day
+// for "สุขสันต์"), royal days, วันแม่ / วันพ่อ (some have lost theirs), and Christmas (a week before New Year).
+// 07:50 Bangkok: before the 08:00 reminders and reports, so the first words of the day are the greeting. A minute the job
+// reminders' run has (cloudflare/schedule.ts); not one of its quarter hours.
+// Every message counts in LINE's monthly allowance, so there are few of them, and none asks for anything.
+
+export interface FestivalGreeting { id: string; name: string; day: string; sendAt: string; body: string }
+
+interface Festival { key: string; name: string;
+  /** MM-DD every year, or the date of each year for those that follow the moon. */
+  day: string | Readonly<Record<number, string>>;
+  /** Even years the first, odd years the second, so last year's words are not above this year's in the chat. */
+  words: readonly [string, string] }
+
+const TIME = '07:50';
+/** How long after its time a greeting may still go out (a missed run); later than this the morning has gone. */
+const LATE_MINUTES = 60;
+
+const FESTIVALS: readonly Festival[] = [
+  { key: 'newyear', name: 'วันขึ้นปีใหม่', day: '01-01', words: [
+    'สุขสันต์วันปีใหม่ครับ ขอให้ปีนี้แข็งแรง งานดี ๆ เข้ามาไม่ขาด และได้พักเต็มที่ในวันที่ควรได้พักนะครับ ปีนี้มีอะไรให้จำ บอกกระรอกได้เหมือนเดิมครับ',
+    'สวัสดีปีใหม่ครับ ขอให้ปีนี้งานเข้าไม่ขาด ลูกค้าน่ารัก เงินโอนตรงเวลา และมีวันหยุดให้พักจริง ๆ นะครับ ขอบคุณที่ให้กระรอกช่วยดูแลงานครับ',
+  ] },
+  // The first day of the Chinese year (Hong Kong Observatory's tables).
+  { key: 'chinesenewyear', name: 'วันตรุษจีน', day: { 2027: '02-06', 2028: '01-26', 2029: '02-13' }, words: [
+    'สวัสดีวันตรุษจีนครับ ซินเจียยู่อี่ ซินนี้ฮวดไช้ ขอให้ปีนี้เฮง ๆ รวย ๆ สุขภาพดีกันทั้งบ้านนะครับ',
+    'ซินเจียยู่อี่ ซินนี้ฮวดไช้ครับ ขอให้เฮงทั้งปี ลูกค้าดี ๆ เข้ามาเรื่อย ๆ อั่งเปาหนักกว่าปีที่แล้วนะครับ',
+  ] },
+  { key: 'songkran', name: 'วันสงกรานต์', day: '04-13', words: [
+    'สวัสดีวันสงกรานต์ครับ ขอให้ปีใหม่ไทยนี้ชุ่มฉ่ำทั้งใจทั้งกระเป๋า เที่ยวให้สนุก ขับรถระวัง ๆ นะครับ',
+    'สุขสันต์วันสงกรานต์ครับ ขอให้ได้พักเต็มที่ เดินทางปลอดภัย และอย่าลืมซองกันน้ำให้มือถือด้วยนะครับ งานที่จดไว้เดี๋ยวกระรอกเฝ้าให้ครับ',
+  ] },
+  { key: 'labourday', name: 'วันแรงงาน', day: '05-01', words: [
+    'สวัสดีวันแรงงานครับ เก่งมากที่ดูแลงานเองมาถึงวันนี้ ขอให้ได้หยุดพักสักวัน แล้วเจองานดี ๆ ต่อนะครับ',
+    'สุขสันต์วันแรงงานครับ วันนี้เป็นวันของคนทำงานทุกคน ถ้าพอพักได้ก็พักบ้างนะครับ เรื่องที่ต้องจำ ฝากกระรอกไว้ก่อนได้ครับ',
+  ] },
+  // ขึ้น 15 ค่ำ เดือน 12 of the Thai calendar, a day before the astronomical full moon that travel sites give for these years.
+  { key: 'loykrathong', name: 'วันลอยกระทง', day: { 2027: '11-13', 2028: '11-01', 2029: '11-20' }, words: [
+    'สวัสดีวันลอยกระทงครับ คืนนี้พระจันทร์เต็มดวง ขอให้เรื่องหนักใจเบาลง แล้วมีเรื่องดี ๆ ลอยเข้ามาแทนนะครับ',
+    'สุขสันต์วันลอยกระทงครับ คืนนี้ขอให้เรื่องเหนื่อย ๆ ลอยไปกับกระทง เหลือไว้แต่งานดี ๆ กับลูกค้าน่ารักนะครับ',
+  ] },
+];
+
+function greetingOf(festival: Festival, year: number): FestivalGreeting | null {
+  const day = typeof festival.day === 'string' ? festival.day : festival.day[year];
+  if (!day) return null;
+  return { id: `greeting-${festival.key}-${year}`, name: festival.name, day: `${year}-${day}`,
+    sendAt: new Date(`${year}-${day}T${TIME}:00+07:00`).toISOString(), body: festival.words[Math.abs(year) % 2]! };
+}
+
+/** The greetings still to come within a year, soonest first. */
+export function nextGreetings(now: Date): FestivalGreeting[] {
+  const year = new Date(now.getTime() + 7 * 3_600_000).getUTCFullYear(), until = now.getTime() + 365 * 86_400_000;
+  return [year, year + 1].flatMap(at => FESTIVALS.map(festival => greetingOf(festival, at)))
+    .filter((item): item is FestivalGreeting => item !== null && Date.parse(item.sendAt) > now.getTime() && Date.parse(item.sendAt) <= until)
+    .sort((a, b) => a.sendAt.localeCompare(b.sendAt));
+}
+
+const today = (now: Date) => {
+  const day = new Date(now.getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
+  return FESTIVALS.map(festival => greetingOf(festival, Number(day.slice(0, 4)))).find(item => item?.day === day) ?? null;
+};
+/** The greeting whose time has come, for the hour after it. */
+export function greetingDue(now: Date): FestivalGreeting | null {
+  const item = today(now), late = item ? now.getTime() - Date.parse(item.sendAt) : -1;
+  return item && late >= 0 && late < LATE_MINUTES * 60_000 ? item : null;
+}
+/** Today's greeting once its time has passed, so เลขา knows what "เช่นกันครับ" answers (ai/prompt.ts). */
+export function greetingSaid(now: Date): FestivalGreeting | null {
+  const item = today(now);
+  return item && now.getTime() >= Date.parse(item.sendAt) ? item : null;
+}
+/** Whether this Bangkok day has a greeting: nothing else says hello first on it. */
+export const isGreetingDay = (now: Date): boolean => today(now) !== null;

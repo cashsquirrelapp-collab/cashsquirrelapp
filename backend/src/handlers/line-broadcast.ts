@@ -1,19 +1,23 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { FEEDBACK_ASK } from '../../../shared/lineFeedback.js';
+import { nextGreetings } from '../../../shared/festivals.js';
 import { REENGAGE_OFF } from '../../../shared/reengage.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { HttpError, withGuard } from '../http/guard.js';
 import { patchPrivate } from '../repositories/accounts.js';
 import { claimDelivery, releaseDelivery } from '../repositories/deliveries.js';
-import { systemRole } from '../repositories/roles.js';
+import { ownerUserId, systemRole } from '../repositories/roles.js';
 import { canViewAdminAnalytics } from '../security/adminAnalyticsAccess.js';
 import { rateLimit } from '../security/rateLimit.js';
 import { requireUser } from '../security/session.js';
 import { stagingLineAllowed } from '../security/staging.js';
+import { adminRecipients, lineQuotaLeft, retryKey } from '../services/adminProfitReportRun.js';
 import type { LineMessage, LineQuickReply } from '../services/line.js';
 import { decodeDocumentImage, MAX_DOCUMENT_IMAGE_BYTES, storeDocumentImage } from '../services/lineDocumentImage.js';
+import { sendFestivalGreeting, type GreetingDependencies } from '../services/lineFestivals.js';
 import { toneLineMessages } from '../services/lineTone.js';
+import { ownerDeliveryDeps } from '../services/ownerAlerts.js';
 
 // ส่งทาง LINE (owner, 2026-12-07: "พิมพ์ข้อความผ่านตรงแอดมินแล้วก็ส่งผ่านไลน์ได้อัตโนมัติ"): the owner types one message on the
 // admin page and it goes to every account linked to LINE, as เลขา's own message. GET: how many would get it, and what was
@@ -31,6 +35,8 @@ import { toneLineMessages } from '../services/lineTone.js';
 // Pictures as cards to swipe (owner, 2026-12-12: "ปัดขวาเพื่อดูรูปภาพ ... ไม่ส่งแบบรูปแบบมา ทำให้ดูเป็นมืออาชีพ"): two or
 // more go out as one carousel of picture cards, all the shape of the first picture, then the words under it. One picture
 // stays a plain LINE picture (it opens full size and can be saved).
+// อวยพรวันเทศกาล (owner, 2026-12-25; shared/festivals.ts): the year's greetings stand in the same waiting list, sent by the same
+// minute run and kept in the same history; one taken back is an id in the owner's lineGreetingsOff.
 
 export const LINE_BROADCAST_MAX = 1000;
 /** Pictures in one send (shown as cards to swipe when there are two or more). */
@@ -53,7 +59,7 @@ const sendSchema = z.object({
   /** When to send (ISO); absent: now. */
   sendAt: z.iso.datetime({ offset: true }).optional(),
 }).strict();
-const cancelSchema = z.object({ action: z.literal('cancel'), id: z.uuid() }).strict();
+const cancelSchema = z.object({ action: z.literal('cancel'), id: z.union([z.uuid(), z.string().regex(/^greeting-[a-z]{1,30}-\d{4}$/)]) }).strict();
 
 export interface LineBroadcastRecord { id: string; body: string; at: string; recipients: number; delivered: number; picture?: boolean; pictures?: number;
   thumb?: string; scheduledFor?: string }
@@ -177,25 +183,36 @@ async function queue(db: Db, userId: string): Promise<LineBroadcastScheduled[]> 
   return queueOf((result.data as { value?: unknown } | null)?.value).sort((a, b) => a.sendAt.localeCompare(b.sendAt));
 }
 
+/** The greetings the owner took back (their ids). */
+async function greetingsOff(db: Db, userId: string): Promise<string[]> {
+  const result = await db.from('cashflow_private_state').select('value:data->lineGreetingsOff').eq('user_id', userId).maybeSingle();
+  if (result.error) throw result.error;
+  const value = (result.data as { value?: unknown } | null)?.value;
+  return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
+}
+
 /** The queue without `id`, read again just before writing so a send set meanwhile is kept; the key goes when it is empty. */
 async function dropFromQueue(db: Db, userId: string, id: string): Promise<void> {
   const rest = (await queue(db, userId)).filter(item => item.id !== id);
   await patchPrivate(userId, rest.length ? { lineBroadcastQueue: rest } : {}, rest.length ? [] : ['lineBroadcastQueue']);
 }
 
-/** One send to every LINE user linked now: claimed once by its id, in parts of 500, then kept in the history. Throws HttpError. */
+/** A send that reached nobody, kept in the history so the owner sees it. */
+async function keepMissed(db: Db, userId: string, record: Omit<LineBroadcastRecord, 'at' | 'delivered'>): Promise<void> {
+  try { await patchPrivate(userId, { lineBroadcasts: [{ ...record, at: new Date().toISOString(), delivered: 0 }, ...(await history(db, userId))].slice(0, HISTORY) }); }
+  catch { console.error('line-broadcast: the refused send could not be kept in the history'); }
+}
+
+/** One send to every LINE user linked now, in parts of 500, then kept in the history. The caller holds its claim. Throws HttpError. */
 async function deliver(db: Db, userId: string, send: { id: string; body: string; imageUrls: string[]; thumb?: string; scheduledFor?: string; ratio?: string },
-  token: string, recipients: string[], claimKey: string): Promise<LineBroadcastRecord> {
+  token: string, recipients: string[]): Promise<LineBroadcastRecord> {
   const messages = lineBroadcastMessages(send.body, send.imageUrls, send.ratio);
   let delivered = 0;
   for (let at = 0; at < recipients.length; at += MULTICAST) {
     const part = recipients.slice(at, at + MULTICAST);
     if (await multicast(part, messages, token)) delivered += part.length;
   }
-  if (recipients.length && !delivered) {
-    await releaseDelivery(claimKey).catch(() => undefined);
-    throw new HttpError(502, 'LINE ไม่รับข้อความ กรุณาลองใหม่อีกครั้ง หรือตรวจโควตาข้อความใน LINE OA Manager');
-  }
+  if (recipients.length && !delivered) throw new HttpError(502, 'LINE ไม่รับข้อความ กรุณาลองใหม่อีกครั้ง หรือตรวจโควตาข้อความใน LINE OA Manager');
   const pictures = send.imageUrls.length;
   const record: LineBroadcastRecord = {
     id: send.id, body: send.body, at: new Date().toISOString(), recipients: recipients.length, delivered,
@@ -207,9 +224,39 @@ async function deliver(db: Db, userId: string, send: { id: string; body: string;
   return record;
 }
 
+/** What a festival's greeting needs (services/lineFestivals.ts). Asked for only in the hour of one. */
+function greetingDependencies(db: Db, token: string): GreetingDependencies {
+  return {
+    claim: claimDelivery, release: releaseDelivery,
+    owner: async () => {
+      const userId = await ownerUserId();
+      if (!userId) throw new Error('line-broadcast: no owner account for the greeting');
+      return { userId, off: await greetingsOff(db, userId) };
+    },
+    recipients: () => lineBroadcastRecipients(db),
+    allowance: async () => (await lineQuotaLeft(token)).left,
+    send: async (userId, greeting, recipients) => {
+      try { return (await deliver(db, userId, { id: greeting.id, body: greeting.body, imageUrls: [], scheduledFor: greeting.sendAt }, token, recipients)).delivered; }
+      catch {
+        console.error('line-broadcast: a greeting was refused by LINE');
+        await keepMissed(db, userId, { id: greeting.id, body: greeting.body, recipients: recipients.length, scheduledFor: greeting.sendAt });
+        return 0;
+      }
+    },
+    missed: (userId, greeting, recipients) => keepMissed(db, userId, { id: greeting.id, body: greeting.body, recipients, scheduledFor: greeting.sendAt }),
+    tellOwner: async (greeting, words) => {
+      try {
+        const deps = ownerDeliveryDeps();
+        await Promise.all((await adminRecipients(deps)).map(owner => deps.push(owner.lineUserId, { type: 'text', text: words }, retryKey(greeting.id, owner.userId))));
+      } catch { console.error('line-broadcast: the owner was not told about a greeting'); }
+    },
+  };
+}
+
 /** The minute run (send-job-reminders.ts): the earliest send whose time has come, at most one a run (one request when
  *  none waits). Sent to whoever is linked then; a send already claimed only leaves the queue; one LINE refused is kept in
- *  the history as reaching nobody, so the owner sees it, and is not tried every minute. */
+ *  the history as reaching nobody, so the owner sees it, and is not tried every minute. With none waiting, a festival's
+ *  greeting whose time has come. */
 export async function sendDueLineBroadcasts(now = new Date()): Promise<{ due: number; sent: number; delivered: number }> {
   const db = getSupabaseAdmin();
   const found = await db.from('cashflow_private_state').select('user_id,value:data->lineBroadcastQueue').not('data->lineBroadcastQueue', 'is', null).limit(20);
@@ -219,8 +266,11 @@ export async function sendDueLineBroadcasts(now = new Date()): Promise<{ due: nu
     .sort((a, b) => a.item.sendAt.localeCompare(b.item.sendAt));
   const result = { due: due.length, sent: 0, delivered: 0 };
   const next = due[0];
-  if (!next) return result;
   const token = process.env.LINE_CHANNEL_ACCESS_TOKEN;
+  if (!next) {
+    const greeting = token ? await sendFestivalGreeting(now, greetingDependencies(db, token)) : null;
+    return greeting ? { due: 1, sent: 1, delivered: greeting.delivered } : result;
+  }
   if (!token) { console.error('line-broadcast: a send is due but LINE is not set up'); return result; }
   const claimKey = `line-broadcast:${next.item.id}`;
   if (!await claimDelivery(claimKey)) { await dropFromQueue(db, next.userId, next.item.id); return result; }
@@ -228,15 +278,14 @@ export async function sendDueLineBroadcasts(now = new Date()): Promise<{ due: nu
   try { recipients = await lineBroadcastRecipients(db); }
   catch (error) { await releaseDelivery(claimKey).catch(() => undefined); throw error; }
   try {
-    const record = await deliver(db, next.userId, { ...next.item, scheduledFor: next.item.sendAt }, token, recipients, claimKey);
+    const record = await deliver(db, next.userId, { ...next.item, scheduledFor: next.item.sendAt }, token, recipients);
     result.sent = 1; result.delivered = record.delivered;
   } catch {
     console.error('line-broadcast: the timed send was refused by LINE');
-    const failed: LineBroadcastRecord = { id: next.item.id, body: next.item.body, at: new Date().toISOString(), recipients: recipients.length, delivered: 0,
+    await releaseDelivery(claimKey).catch(() => undefined);
+    await keepMissed(db, next.userId, { id: next.item.id, body: next.item.body, recipients: recipients.length,
       ...(next.item.imageUrls.length ? { picture: true, pictures: next.item.imageUrls.length, ...(next.item.thumb ? { thumb: next.item.thumb } : {}) } : {}),
-      scheduledFor: next.item.sendAt };
-    try { await patchPrivate(next.userId, { lineBroadcasts: [failed, ...(await history(db, next.userId))].slice(0, HISTORY) }); }
-    catch { console.error('line-broadcast: the refused send could not be kept in the history'); }
+      scheduledFor: next.item.sendAt });
   }
   await dropFromQueue(db, next.userId, next.item.id);
   return result;
@@ -251,15 +300,23 @@ export default withGuard(async (req, res) => {
 
   if (req.method === 'GET') {
     await rateLimit('line-broadcast-read', user.id, 30, 60);
-    const [recipients, sent, waiting] = await Promise.all([lineBroadcastRecipients(db), history(db, user.id), queue(db, user.id)]);
+    const [recipients, sent, waiting, off] = await Promise.all([lineBroadcastRecipients(db), history(db, user.id), queue(db, user.id), greetingsOff(db, user.id)]);
+    const greetings = nextGreetings(new Date()).filter(item => !off.includes(item.id)).map(({ id, body, sendAt }) => ({ id, body, sendAt, pictures: 0 }));
     res.json({ recipients: recipients.length, history: sent,
-      scheduled: waiting.map(({ id, body, sendAt, imageUrls, thumb }) => ({ id, body, sendAt, pictures: imageUrls.length, ...(thumb ? { thumb } : {}) })) });
+      scheduled: [...waiting.map(({ id, body, sendAt, imageUrls, thumb }) => ({ id, body, sendAt, pictures: imageUrls.length, ...(thumb ? { thumb } : {}) })), ...greetings]
+        .sort((a, b) => a.sendAt.localeCompare(b.sendAt)) });
     return;
   }
 
   // A timed send taken back before its time.
   const cancel = cancelSchema.safeParse(req.body);
   if (cancel.success) {
+    if (cancel.data.id.startsWith('greeting-')) {
+      if (!nextGreetings(new Date()).some(item => item.id === cancel.data.id)) throw new HttpError(404, 'ไม่พบข้อความที่ตั้งเวลาไว้ อาจส่งไปแล้ว');
+      await patchPrivate(user.id, { lineGreetingsOff: [...new Set([...(await greetingsOff(db, user.id)), cancel.data.id])].slice(-20) });
+      res.json({ ok: true });
+      return;
+    }
     if (!(await queue(db, user.id)).some(item => item.id === cancel.data.id)) throw new HttpError(404, 'ไม่พบข้อความที่ตั้งเวลาไว้ อาจส่งไปแล้ว');
     await dropFromQueue(db, user.id, cancel.data.id);
     res.json({ ok: true });
@@ -318,6 +375,8 @@ export default withGuard(async (req, res) => {
     await releaseDelivery(claimKey).catch(() => undefined);
     throw new HttpError(502, 'บันทึกรูปภาพไม่สำเร็จ ยังไม่ได้ส่งข้อความ กรุณาลองใหม่อีกครั้ง');
   }
-  const record = await deliver(db, user.id, { id: parsed.data.id, body: parsed.data.body, imageUrls, thumb: parsed.data.thumb, ratio }, token, recipients, claimKey);
+  let record: LineBroadcastRecord;
+  try { record = await deliver(db, user.id, { id: parsed.data.id, body: parsed.data.body, imageUrls, thumb: parsed.data.thumb, ratio }, token, recipients); }
+  catch (error) { await releaseDelivery(claimKey).catch(() => undefined); throw error; }
   res.status(201).json({ ok: true, ...record });
 }, { csrf: true });

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { summarizeActivity, type StoredActivity } from '../../shared/userActivity';
+import { nextGreetings } from '../../shared/festivals';
 import { textOverlapIssues } from './textOverlap';
 
 // Owner, 2026-11-03: the admin page shows who uses the app and when ("ดู user active ... คนมา on กี่ช่วงไหนบ้าง"), and the owner
@@ -361,3 +362,32 @@ test('phone admin: ผู้ใช้งาน and ส่งข้อควา�
   expect(await textOverlapIssues(page)).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('admin-broadcast-phone.png'), fullPage: true });
 });
+
+// อวยพรวันเทศกาล (owner, 2026-12-25): the year's greetings stand in the waiting list with their words, and one can be taken back.
+for (const size of [{ name: 'computer', width: 1440, height: 900 }, { name: 'phone', width: 390, height: 844 }]) {
+  test(`admin ส่งทาง LINE: the festival greetings wait in the list and can be taken back (${size.name})`, async ({ page }, testInfo) => {
+    let scheduled = nextGreetings(new Date('2026-12-25T03:00:00Z')).map(({ id, body, sendAt }) => ({ id, body, sendAt, pictures: 0 }));
+    const cancelled: unknown[] = [];
+    await openAdmin(page, 'broadcast', size);
+    await page.route('**/api/line-broadcast', route => {
+      if (route.request().method() !== 'POST') return route.fulfill({ json: { recipients: 12, history: [], scheduled } });
+      const body = route.request().postDataJSON() as { id: string };
+      cancelled.push(body); scheduled = scheduled.filter(item => item.id !== body.id);
+      return route.fulfill({ json: { ok: true } });
+    });
+    await page.reload();
+    const list = page.getByTestId('admin-line-waiting');
+    await expect(list.locator('li')).toHaveCount(5);
+    await expect(list.locator('li').first()).toContainText('สวัสดีปีใหม่ครับ');
+    await expect(list.locator('li').first()).toContainText('1 ม.ค. 2570');
+    await expect(list.locator('li').first()).toContainText('07:50');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await list.scrollIntoViewIfNeeded();
+    await list.screenshot({ path: testInfo.outputPath(`greetings-${size.name}.png`) });
+    await list.locator('li').nth(1).getByRole('button', { name: 'ยกเลิกการส่ง' }).click();
+    await page.getByRole('button', { name: /ยืนยัน|ตกลง/ }).last().click();
+    await expect(list.locator('li')).toHaveCount(4);
+    expect(cancelled).toEqual([{ action: 'cancel', id: 'greeting-chinesenewyear-2027' }]);
+    await expect(list).not.toContainText('ซินเจียยู่อี่');
+  });
+}
