@@ -1262,6 +1262,11 @@ Earlier rounds, for the parts that remain:
   the sidebar.
 - Computers and iPads: one rounded page card on the shell wash, 12px from the screen edges; the glass sidebar is
   layered on it, 8px inside its rim **(owner, 2026-10-27)**. Page content keeps its place and width.
+- **One fixed screen (owner, 2026-12-25, an iPad pulled down and sideways: "เห็นป่ะว่ามันยืดได้ ปรับหน้าให้มันพอดีทั้งไอแพด และมือถือ"):** the
+  document never moves (`DocumentLock`), the page, the sidebar and a job's page stop at their ends instead of stretching, and nothing is wider
+  than its page: a box that scrolls sideways is `position: relative`, or its screen-reader words widen the page. An iPad lying down is about
+  800px high under its status bar: the sidebar's rows close up so the account card is whole, and the job table's five columns and ⋯ fit
+  (`tests/e2e/page-stretch.spec.ts`, run as a touch screen).
 - **Phones stay pixel-identical unless the owner asks (owner, 2026-10-21).** A computer/iPad redesign touches only
   the 744px+ branch.
 - **Desktop parity (owner):** every phone fix gets a matching computer/iPad fix, designed for that screen, not

@@ -556,13 +556,14 @@ const pendingReceipt = {
   },
 };
 
-/* On phones the app is one fixed screen (owner, 2026-12-07 "ด้านล่าง ... ไม่ควรดึงแบบนี้ได้"): the page itself never
-   rubber-bands up and shows what sits behind it; only the content area inside scrolls. A keyboard that closes leaves
-   iOS scrolled, so the page is put back at the top. */
-function PhoneDocumentLock() {
+/* The app is one fixed screen (phones: owner, 2026-12-07 "ด้านล่าง ... ไม่ควรดึงแบบนี้ได้"; iPads: 2026-12-25 "เห็นป่ะว่ามัน
+   ยืดได้ ปรับหน้าให้มันพอดี"): the page itself never rubber-bands and shows what sits behind it; only the content area
+   inside scrolls. A keyboard that closes leaves iOS scrolled, so the page is put back at the top. */
+function DocumentLock({ phone }: { phone: boolean }) {
   React.useEffect(() => {
     const root = document.documentElement;
-    root.classList.add('ksm-app-locked');
+    const locked = phone ? 'ksm-app-locked' : 'app-fixed';
+    root.classList.add(locked);
     let timer = 0;
     // Only after the keyboard has gone (no field keeps the focus), so iOS can still lift a field above the keyboard.
     const reset = () => {
@@ -574,11 +575,11 @@ function PhoneDocumentLock() {
     };
     document.addEventListener('focusout', reset);
     return () => {
-      root.classList.remove('ksm-app-locked');
+      root.classList.remove(locked);
       window.clearTimeout(timer);
       document.removeEventListener('focusout', reset);
     };
-  }, []);
+  }, [phone]);
   return null;
 }
 
@@ -3854,7 +3855,7 @@ export default function App() {
   return (
     // Phones take the height that is really visible (app/visibleHeight.ts): a browser toolbar drawn over the page hid the tab bar.
     <div className={`app-shell ${isPhone ? '' : 'h-screen '}bg-brand-bg flex lg:flex-row flex-col overflow-hidden`} style={isPhone ? PHONE_HEIGHT : undefined}>
-      {isPhone && <PhoneDocumentLock />}
+      <DocumentLock phone={isPhone} />
       <button type="button" onClick={() => { const main = document.getElementById('main-content'); main?.focus(); main?.scrollIntoView({ behavior: 'smooth' }); }} className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-100 focus:rounded-xl focus:bg-white focus:p-3 focus:text-stone-900">{tr("ข้ามไปเนื้อหา")}</button>
 
       {/* 💻 iPad / MacBook / PC Desktop Sidebar (Hidden on mobile devices) -- own scroll region so

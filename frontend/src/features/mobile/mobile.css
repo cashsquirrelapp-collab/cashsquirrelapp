@@ -130,7 +130,7 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .ksm-nav-add > span:last-child { margin: 0 0 6px; font-size: 11px; font-weight: 600; color: var(--ksm-accent-text); }
 
 /* The tools screen behind the "เมนู" tab */
-.ksm-layer { position: absolute; z-index: 40; left: 0; right: 0; top: calc(max(10px, env(safe-area-inset-top, 0px)) + 48px); bottom: 0; overflow-y: auto; overscroll-behavior-y: contain; padding: 10px 16px calc(140px + var(--ksm-sab)); background: var(--ksm-page); color: var(--ksm-text); font-size: 15px; line-height: 1.5; }
+.ksm-layer { position: absolute; z-index: 40; left: 0; right: 0; top: calc(max(10px, env(safe-area-inset-top, 0px)) + 48px); bottom: 0; overflow-y: auto; overscroll-behavior-y: none; padding: 10px 16px calc(140px + var(--ksm-sab)); background: var(--ksm-page); color: var(--ksm-text); font-size: 15px; line-height: 1.5; }
 .ksm-page { animation: ksm-page-in 0.22s ease-out; }
 .ksm-page > * + * { margin-top: 12px; }
 @keyframes ksm-page-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
@@ -1258,7 +1258,7 @@ button.ksm-start-spend:active { transform: scale(0.99); }
 .asx-page-enter > * { animation: asx-page-enter 0.42s cubic-bezier(0.22, 0.8, 0.24, 1) both; }
 @keyframes asx-page-enter { from { opacity: 0; transform: translateY(28px) scale(0.985); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .asx-page-enter > * { animation: none; } }
-/* The phone app is one fixed screen: the page under it never bounces (PhoneDocumentLock in App.tsx). */
+/* The phone app is one fixed screen: the page under it never bounces (DocumentLock in App.tsx). */
 html.ksm-app-locked, html.ksm-app-locked body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 
 /* ── เงินรอรับ and รายจ่าย as round icon buttons, หน้าแรก's menu discs (owner, 2026-12-15; FinanceTiles.tsx, previewed by
