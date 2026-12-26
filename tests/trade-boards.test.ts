@@ -164,3 +164,10 @@ test('the names under it are the trade\'s own, or the usual ones', () => {
   assert.deepEqual(endsUnder(board('event')), { sent: 'จบงานแล้ว', paid: 'รับเงินแล้ว' });
   assert.deepEqual(endsUnder(board('photo')), { sent: 'ส่งงานแล้ว', paid: 'รับเงินแล้ว' });
 });
+
+// The small squares on the button and on the landing (2026-12-27): one for every trade, none left over.
+test('every trade has its small photograph, and the landing shows every trade once', () => {
+  assert.deepEqual(readdirSync('frontend/public/trade-faces').sort(), TRADE_BOARDS.map(board => `${board.id}.webp`).sort());
+  const order = readFileSync('frontend/src/features/marketing/v7/TemplatesStage.tsx', 'utf8').match(/const ORDER = \[([^\]]+)\]/)![1].match(/[a-z_]+/g)!;
+  assert.deepEqual([...order].sort(), TRADE_BOARDS.map(board => board.id).sort());
+});

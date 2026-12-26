@@ -381,6 +381,7 @@ export const tradeBoards: Record<string, string> = {
   'เพิ่ม {0} สถานะ {1} ช่องข้อมูล และ {2} ชุดงานย่อย แก้ไขได้ทุกรายการ': 'Added {0} statuses, {1} details and {2} task sets. All of it is yours to change.',
   'รายการเต็มแล้ว จึงไม่ได้เพิ่ม {0}': 'The list is full, so these were not added: {0}',
   'สถานะ ช่องข้อมูล และชุดงานย่อยกลับเป็นแบบเดิม': 'Statuses, details and task sets are as they were',
+  'เลือกเทมเพลต': 'Templates',
   'เทมเพลตบอร์ด': 'Board templates',
   'เทมเพลตบอร์ดสำหรับสายงาน{0}': 'Board template for your work: {0}',
   'เลือกเทมเพลตบอร์ดตามสายงาน': 'Choose a board template for your work',

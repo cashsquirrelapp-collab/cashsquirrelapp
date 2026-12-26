@@ -13,7 +13,7 @@ export function useBoardTop({ settings, jobs, phone, onDressBoard, onTemplates, 
   settings: AppSettings; jobs: readonly Job[]; phone: boolean;
   /** The cover, paper and pins (settings.boardLook), worked out on the latest ones. */
   onDressBoard?: (change: (look: BoardLook) => Partial<BoardLook>) => void;
-  /** Opens the board templates (TradeBoards.tsx); its button always stands beside แต่งบอร์ด. */
+  /** Opens the board templates (TradeBoards.tsx): on a computer always from the row where work is added, on a phone from the header or, once there is one, the picture. */
   onTemplates?: () => void;
   /** The cover stands at the very top of the page, so the phone's bar lies on it. */
   onCrown?: (on: boolean) => void;
@@ -29,7 +29,7 @@ export function useBoardTop({ settings, jobs, phone, onDressBoard, onTemplates, 
   const todayKey = toLocalDateKey();
   const late = crowned ? jobs.filter(job => job.isPosted === false && (daysToDeliver(job, todayKey) ?? 0) < 0).length : 0;
   React.useLayoutEffect(() => { onCrown?.(crowned); return () => onCrown?.(false); }, [crowned, onCrown]);
-  const cover = covered && <BoardCover phone={phone} top={crowned} late={late} look={look} jobs={jobs} onDress={dress} onTemplates={onTemplates} />;
+  const cover = covered && <BoardCover phone={phone} top={crowned} late={late} look={look} jobs={jobs} onDress={dress} onTemplates={phone ? onTemplates : undefined} />;
   return {
     crowned,
     /** Stands beside the open panel on a wide computer. */
@@ -38,10 +38,10 @@ export function useBoardTop({ settings, jobs, phone, onDressBoard, onTemplates, 
     crown: crowned && cover,
     /** What there is without a picture, over the board only. */
     plain: !crowned && cover,
-    board: { paper: look.paper, onDress: covered ? undefined : dress, onTemplates: covered ? undefined : onTemplates },
+    board: { paper: look.paper, onDress: covered ? undefined : dress, onTemplates: phone && covered ? undefined : onTemplates },
     /** แต่งบอร์ด in the page's own bar while there is no picture, in every view. */
     onDress: crowned ? undefined : dress,
-    onTemplates: crowned ? undefined : onTemplates,
+    onTemplates: phone && crowned ? undefined : onTemplates,
     dresser: onDressBoard && <BoardDresser phone={phone} open={dressing} look={look} onChange={onDressBoard} onClose={() => setDressing(false)} />,
   };
 }

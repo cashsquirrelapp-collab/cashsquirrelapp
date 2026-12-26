@@ -605,6 +605,11 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 .ksm-pagehero-title .ksm-toolbtn { position: relative; border-color: rgba(255, 255, 255, 0.24); background: rgba(255, 255, 255, 0.12); color: #FFFFFF; }
 .ksm-pagehero-title .ksm-toolbtn.is-active { border-color: #F3B08C; background: rgba(255, 255, 255, 0.2); color: #FFFFFF; }
 .ksm-pagehero-title .ksm-toolbtn > i { background: #FFFFFF; box-shadow: 0 0 0 2px var(--ksm-hero); }
+/* เทมเพลต: the header's one white button, with its word where there is room for it (owner, 2026-12-27: "มันควรเด่นเว้ย"). */
+.ksm-pagehero-title .ksm-toolbtn.is-templates { gap: 6px; width: auto; padding: 0 13px 0 11px; border-color: #FFFFFF; background: #FFFFFF; font-size: 14px; font-weight: 600; line-height: 1.5; color: #A63F1B; }
+.ksm-pagehero-title:has(> .is-templates) .ksm-pagehero-mascot > * { right: 178px; }
+.ksm-pagehero-title:has(> .is-templates + .ksm-toolbtn) .ksm-pagehero-mascot { display: none; }
+@media (max-width: 374px) { .ksm-pagehero-title:has(> .ksm-toolbtn + .ksm-toolbtn + .ksm-toolbtn) .is-templates { width: 44px; padding: 0; } .ksm-pagehero-title:has(> .ksm-toolbtn + .ksm-toolbtn + .ksm-toolbtn) .is-templates > span { display: none; } }
 .ksm-pagehero .ksm-net { cursor: default; }
 .ksm-hero-pill { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 1; min-width: 0; max-width: 62%; height: 36px; padding: 0 9px 0 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); color: #FFFFFF; font-size: 13px; font-weight: 500; line-height: 1.5; white-space: nowrap; cursor: pointer; }
 .ksm-hero-pill > span { overflow: hidden; text-overflow: ellipsis; }

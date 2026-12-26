@@ -34,17 +34,17 @@ async function bring(page: Page, selector: string, at = 0, middle = false) {
 }
 
 // The order answers the owner's four questions (2026-12-23): what it does, whose problems, how it is better, why connect LINE. A computer
-// is shown the big board before the day in LINE; a phone the day first, and the computer after the words about LINE.
+// is shown the big board before the day in LINE; a phone the day first (after the templates by trade, 2026-12-27), and the computer after the words about LINE.
 test('a phone: who it is for, the day in LINE, how it is better, why connect LINE, then the big board and the price', async ({ page }) => {
   await open(page, 390, 844);
   const order = await page.evaluate(() => [...document.querySelectorAll('main section:not(.bc)')].map(el => el.id || el.classList[0]));
-  expect(order.slice(0, 8)).toEqual(['top', 'cl-problem', 'cl-story', 'cl-docs', 'cl-better', 'cl-line', 'cl-planner', 'cl-pricing']);
+  expect(order.slice(0, 9)).toEqual(['top', 'cl-problem', 'cl-templates', 'cl-story', 'cl-docs', 'cl-better', 'cl-line', 'cl-planner', 'cl-pricing']);
 });
 
 test('a computer: who it is for, the big board, the day, how it is better, why connect LINE, the price; the bar goes to the day', async ({ page }) => {
   await open(page, 1440, 900);
   const order = await page.evaluate(() => [...document.querySelectorAll('main section:not(.bc)')].map(el => el.id || el.classList[0]));
-  expect(order.slice(0, 8)).toEqual(['top', 'cl-problem', 'cl-planner', 'cl-story', 'cl-docs', 'cl-better', 'cl-line', 'cl-pricing']);
+  expect(order.slice(0, 9)).toEqual(['top', 'cl-problem', 'cl-planner', 'cl-templates', 'cl-story', 'cl-docs', 'cl-better', 'cl-line', 'cl-pricing']);
   // The list of every feature by topic is gone, with its place in the menu (owner, 2026-12-23, of that part: "ตัดทิ้งเลยหน้านี้").
   await expect(page.locator('#cl-all, .fs6-body, .fs6-groups')).toHaveCount(0);
   const menu = await page.locator('.cl-links a').evaluateAll(links => links.map(link => link.getAttribute('href')!));
@@ -304,4 +304,35 @@ test('with motion on, the covers go by by themselves until one is pressed, then 
   await page.waitForTimeout(4200);
   await expect(now).toHaveAccessibleName('ปก สมุดจดงาน');
   await expect(page.locator('.v7-dress-layer')).toHaveCount(1);
+});
+
+// The board templates by trade (owner, 2026-12-27: "หน้าเทมเพลตเอาไปไว้ใน landing page ... ไม่ว่าคุณจะเป็นงานไหน คุณสามารถเลือกตามแบบงานของคุณได้เลย").
+for (const [width, height] of [[1440, 900], [1024, 768], [820, 1180], [390, 844], [320, 640]] as const) test(`${width}px: every trade has its board; the jobs move on, and a pressed trade stays`, async ({ page }) => {
+  await open(page, width, height, true);
+  const part = page.locator('#cl-templates'), trades = part.locator('.v9-trades button'), column = (at: number) => part.locator('.v9-jobs article').nth(at).evaluate(el => Math.round(el.getBoundingClientRect().x - el.closest('.v9-board')!.getBoundingClientRect().x));
+  await expect(trades).toHaveCount(16);
+  await bring(page, '#cl-templates .v9-window', 0, true);
+  const start = await column(0);
+  await expect.poll(() => column(0), { timeout: 6000 }).toBeGreaterThan(start + 100); // one status on
+  await expect.poll(() => part.locator('.v9-window h3').textContent(), { timeout: 9000 }).not.toBe('จัดอีเวนต์'); // then the next trade
+  await trades.filter({ hasText: 'จัดงานแต่งงาน' }).click();
+  await expect(part.locator('.v9-window h3')).toHaveText('จัดงานแต่งงาน');
+  await expect(trades.filter({ hasText: 'จัดงานแต่งงาน' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(trades.filter({ hasText: 'จัดงานแต่งงาน' })).toBeInViewport({ ratio: 0.95 });
+  await page.waitForTimeout(6500);
+  await expect(part.locator('.v9-window h3')).toHaveText('จัดงานแต่งงาน');
+  expect(await textOverlapIssues(page)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test('with reduced motion the trades wait to be pressed and nothing moves', async ({ page }) => {
+  await open(page, 1440, 900);
+  const part = page.locator('#cl-templates'), at = () => part.locator('.v9-jobs article').first().evaluate(el => Math.round(el.getBoundingClientRect().x));
+  await bring(page, '#cl-templates .v9-window', 0, true);
+  const start = await at();
+  await page.waitForTimeout(6500);
+  expect(await at()).toBe(start);
+  await expect(part.locator('.v9-window h3')).toHaveText('จัดอีเวนต์');
+  await part.getByRole('button', { name: 'นายหน้าอสังหา' }).click();
+  await expect(part.locator('.v9-window h3')).toHaveText('นายหน้าอสังหา');
 });

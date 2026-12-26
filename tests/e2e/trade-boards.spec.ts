@@ -163,7 +163,7 @@ test('a person with statuses of their own is told nothing', async ({ page }) => 
   await expect(page.getByText('งานเลี้ยงปีใหม่บริษัท').first()).toBeVisible();
   await expect(tip(page)).toHaveCount(0);
   // The templates are one press away for them too (owner, 2026-12-26: "หยน้าเทมเพจยุไหนกูหาไม่เจอ").
-  await page.getByRole('button', { name: 'เทมเพลต', exact: true }).click();
+  await page.getByRole('button', { name: 'เลือกเทมเพลต', exact: true }).click();
   await expect(chooser(page).locator('.tb-card')).toHaveCount(16);
 });
 

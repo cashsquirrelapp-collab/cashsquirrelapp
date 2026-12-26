@@ -222,11 +222,11 @@ for (const width of [390, 320]) test(`${width}px phone: the month chooser is a s
   const sheet = page.getByRole('dialog', { name: 'เลือกเดือน' });
   await expect(sheet).toBeVisible();
   await expect(sheet.locator('.ksm-monthsheet-grid button')).toHaveCount(12);
-  await page.waitForTimeout(300);
+  // The sheet comes up on a spring: it is measured once it has come to rest, not 300 ms in (read 1 to 3px low there about four times in ten).
+  await expect.poll(async () => { const at = (await sheet.boundingBox())!; return at.y + at.height; }).toBeLessThanOrEqual(844 + 0.5);
   const box = (await sheet.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(width + 0.5);
-  expect(box.y + box.height).toBeLessThanOrEqual(844 + 0.5);
   expect(await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) <= innerWidth)).toBe(true);
   expect(await page.evaluate(() => window.scrollX)).toBe(0);
   expect(await textOverlapIssues(page)).toEqual([]);

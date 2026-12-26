@@ -2,6 +2,7 @@ import React from 'react';
 import { LayoutTemplate, Palette, Plus } from 'lucide-react';
 import { PAID_STAGE, SENT_STAGE, stageTone, type WorkStage } from '../../../../shared/workStages';
 import { tr } from '../../i18n/tr';
+import { FACES, TradeFaces } from './TradeArt';
 
 // The two buttons over ตารางงาน's board, table and timeline (owner, 2026-12-22: "ปุ่มเพิ่มหรือจัดการสถานะมันยังไม่เทคโนโลยีมันยังไม่แกมพอ"):
 // both glass pills. จัดการสถานะ wears the board's first three colours, so it shows what it opens; เพิ่มงาน is the brand's orange with a white plus.
@@ -22,10 +23,10 @@ export function DressButton({ onClick, phone = false }: { onClick: () => void; p
     : <button type="button" className="wb-act is-dress" onClick={onClick} title={tr("แต่งบอร์ด")}><Palette aria-hidden="true" /><span>{tr("แต่งบอร์ด")}</span></button>;
 }
 
-/** เทมเพลต beside it, in every view (owner, 2026-12-26: "หยน้าเทมเพจยุไหนกูหาไม่เจอ ... เพิ่มปุ่มเทมเพลตด้วย"): the board templates by trade were behind จัดการสถานะ for
- *  whoever already had statuses. */
+/** The board templates by trade, in the row where work is added, in every view (owner, 2026-12-26: "หยน้าเทมเพจยุไหนกูหาไม่เจอ"; 2026-12-27, of the small glass pill on
+ *  the picture: "มันแอบซ่อนไป ... มันควรเด่นเว้ย"): the one solid dark button of the page, with photographs of three trades. On a phone it is the header's white one, with its word. */
 export function TemplatesButton({ onClick, phone = false }: { onClick: () => void; phone?: boolean }) {
   return phone
-    ? <button type="button" className="ksm-toolbtn" onClick={onClick} aria-label={tr("เทมเพลต")}><LayoutTemplate size={20} strokeWidth={1.9} aria-hidden="true" /></button>
-    : <button type="button" className="wb-act" onClick={onClick}><LayoutTemplate aria-hidden="true" />{tr("เทมเพลต")}</button>;
+    ? <button type="button" className="ksm-toolbtn is-templates" onClick={onClick} aria-label={tr("เลือกเทมเพลต")}><LayoutTemplate size={18} strokeWidth={2} aria-hidden="true" /><span>{tr("เทมเพลต")}</span></button>
+    : <button type="button" className="wb-act is-templates" onClick={onClick}><TradeFaces boards={FACES} />{tr("เลือกเทมเพลต")}</button>;
 }

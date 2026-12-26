@@ -361,10 +361,15 @@ for (const [width, height, dark, id] of [[1440, 900, false, 'filmset'], [1440, 9
     expect(spots.filter(spot => spot.ratio < spot.need)).toEqual([]);
     // The other views are read as well on the same colours, which leave with the pages of งาน.
     for (const name of ['ปฏิทิน', 'ไทม์ไลน์', width < 744 ? 'รายการ' : 'ตาราง']) {
+      const leaving = width < 744 ? null : await page.locator('.wb-act.is-templates').elementHandle();
       await page.getByRole('tab', { name, exact: true }).click();
       await expect(page.getByRole('tab', { name, exact: true })).toHaveAttribute('aria-selected', 'true');
-      // The board fades out first, slowly where there is no graphics card; its words are not read while they leave.
+      // The view before fades out first, slowly where there is no graphics card, and the next one fades in; no word is read on its way out or in.
       await expect(page.getByTestId('board-card')).toHaveCount(0, { timeout: 15_000 });
+      if (leaving) {
+        await expect.poll(() => leaving.evaluate(node => node.isConnected), { timeout: 15_000 }).toBe(false);
+        await expect.poll(() => page.locator('.wb-act.is-templates').evaluate(node => { let all = 1; for (let at: Element | null = node; at; at = at.parentElement) all *= Number(getComputedStyle(at).opacity); return all; }), { timeout: 15_000 }).toBe(1);
+      }
       await page.waitForTimeout(500);
       expect((await pictureContrast(page)).filter(spot => spot.ratio < spot.need), name).toEqual([]);
     }
@@ -437,12 +442,12 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) test(`${width}
 });
 
 // 2026-12-26: เทมเพลต joined the table's tools and pushed them onto a second line on a laptop, with what is told under them pushed down too.
-for (const width of [1366, 1440]) test(`${width}px: the table's tools stay on one line, เทมเพลต with its word`, async ({ page }) => {
+for (const width of [1366, 1440]) test(`${width}px: the table's tools stay on one line, เลือกเทมเพลต with its word`, async ({ page }) => {
   await open(page, width, 800);
   await page.getByRole('tab', { name: 'ตาราง', exact: true }).click();
   const bar = page.locator('.work-bar'), middles = () => bar.locator('button, input').evaluateAll(all => all.map(one => one.getBoundingClientRect()).filter(box => box.width > 8 && box.height > 20).map(box => box.y + box.height / 2));
   await expect(bar.getByRole('button', { name: 'แต่งบอร์ด', exact: true })).toBeVisible();
-  await expect(bar.getByText('เทมเพลต', { exact: true })).toBeVisible();
+  await expect(bar.getByText('เลือกเทมเพลต', { exact: true })).toBeVisible();
   await expect.poll(async () => { const all = await middles(); return Math.max(...all) - Math.min(...all); }).toBeLessThan(6);
   // The hint in the search box is whole, in Thai and in English.
   const spare = await bar.locator('input').first().evaluate((box: HTMLInputElement, english) => [box.placeholder, english].map(words => {
@@ -458,11 +463,11 @@ for (const [device, width, height] of [['computer', 1440, 900], ['iPad', 820, 11
   const views = [[width < 744 ? 'รายการ' : 'ตาราง', 'table'], ['ปฏิทิน', 'calendar'], ['ไทม์ไลน์', 'timeline'], ['บอร์ด', 'board']] as const;
   for (const [name, file] of views) {
     await page.getByRole('tab', { name, exact: true }).click();
-    const dress = page.getByRole('button', { name: 'แต่งบอร์ด', exact: true }), templates = page.getByRole('button', { name: 'เทมเพลต', exact: true });
+    const dress = page.getByRole('button', { name: 'แต่งบอร์ด', exact: true }), templates = page.getByRole('button', { name: 'เลือกเทมเพลต', exact: true });
     await expect(dress, name).toHaveCount(1);
     await expect(dress, name).toBeInViewport();
     expect((await dress.boundingBox())!.height, name).toBeGreaterThanOrEqual(width < 744 ? 40 : 32);
-    // เทมเพลต stands right beside it in every view (owner, 2026-12-26: "เพิ่มปุ่มเทมเพลตด้วย").
+    // เลือกเทมเพลต stands right beside it in every view (owner, 2026-12-26: "เพิ่มปุ่มเทมเพลตด้วย"), solid (2026-12-27: "มันควรเด่นเว้ย").
     await expect(templates, name).toHaveCount(1); await expect(templates, name).toBeInViewport();
     const [a, b] = [(await dress.boundingBox())!, (await templates.boundingBox())!];
     expect(Math.abs(a.y - b.y), name).toBeLessThan(2); expect(b.x - a.x - a.width, name).toBeGreaterThanOrEqual(0); expect(b.x - a.x - a.width, name).toBeLessThan(24);
@@ -481,10 +486,12 @@ for (const [device, width, height] of [['computer', 1440, 900], ['iPad', 820, 11
     await page.getByRole('tab', { name, exact: true }).click();
     await expect(cover(page), name).toBeVisible();
     await expect(page.getByRole('button', { name: 'แต่งบอร์ด', exact: true }), name).toHaveCount(1);
-    await expect(cover(page).getByRole('button', { name: 'เทมเพลต', exact: true }), name).toHaveCount(1);
+    // On a phone it is on the picture; on a computer it stays in the row where work is added, never in the picture's corner (2026-12-27: "มันแอบซ่อนไป").
+    await expect(page.getByRole('button', { name: 'เลือกเทมเพลต', exact: true }), name).toHaveCount(1);
+    await expect(cover(page).getByRole('button', { name: 'เลือกเทมเพลต', exact: true }), name).toHaveCount(width < 744 ? 1 : 0);
     if (process.env.SHOTS) { await page.waitForTimeout(600); await page.screenshot({ path: `${process.env.SHOTS}/dress-${device.replace(' ', '')}-cover-${name}.png` }); }
   }
   expect(await textOverlapIssues(page)).toEqual([]); await noSideScroll(page);
-  await cover(page).getByRole('button', { name: 'เทมเพลต', exact: true }).click();
+  await page.getByRole('button', { name: 'เลือกเทมเพลต', exact: true }).click();
   await expect(page.getByTestId('trade-chooser').locator('.tb-card')).toHaveCount(16);
 });

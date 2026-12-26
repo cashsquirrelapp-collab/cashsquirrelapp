@@ -636,3 +636,67 @@
   .v8-was p > span { grid-area: 2 / 1 / 3 / -1; }
   .v8-old { --u: 0.62px; grid-area: 1 / 2; }
 }
+
+/* The board templates by trade (Templates.tsx; owner, 2026-12-27). A row of trades with their photographs, and under it one large board that runs off its own edge: the
+   columns wear the app's status colours, everything round them is flat. The jobs are placed by the column they are in (--at), so moving on is one slide. */
+.v9-tpl { max-width: 1208px; margin: 0 auto; padding: 150px 24px 0; scroll-margin-top: 20px; }
+.v9-wait { height: 600px; }
+.v9-stage { margin-top: 34px; }
+.v9-trades { position: relative; display: flex; gap: 8px; overflow-x: auto; margin: 0 -24px; padding: 4px 24px; scrollbar-width: none; -webkit-mask: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+.v9-trades::-webkit-scrollbar { display: none; }
+.v9-trades button { display: inline-flex; flex: none; align-items: center; gap: 10px; min-height: 48px; padding: 0 20px 0 7px; border: 0; border-radius: 999px; background: #F4F2F0; color: var(--ink); font: inherit; font-size: 16px; font-weight: 600; line-height: 1.45; white-space: nowrap; cursor: pointer; transition: background-color 0.25s, color 0.25s; }
+.v9-trades button img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }
+.v9-trades button:hover { background: #EBE8E5; }
+.v9-trades button[aria-pressed='true'] { background: var(--rust); color: #FFFFFF; }
+.v9-trades button:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.v9-window { overflow: hidden; margin-top: 22px; border-radius: 32px; background: #F4F2F0; }
+.v9-window > header { padding: 34px 40px 0; }
+.v9-window h3 { color: var(--ink); font-size: 30px; font-weight: 600; line-height: 1.45; }
+.v9-window header p { margin-top: 2px; color: var(--muted); font-size: 17px; line-height: 1.6; }
+.v9-board { --w: 216px; --g: 14px; --pad: 12px; position: relative; height: 344px; margin: 24px 0 0 40px; }
+.v9-board > ol { display: flex; gap: var(--g); height: 100%; margin: 0; padding: 0; list-style: none; }
+.v9-board li { flex: none; width: var(--w); height: 100%; padding: var(--pad); border-radius: 22px 22px 0 0; background: color-mix(in srgb, var(--tone-bg) 42%, #FFFFFF); }
+.v9-board li > b { display: flex; align-items: center; gap: 6px; width: fit-content; max-width: 100%; height: 32px; padding: 0 12px; border-radius: 10px; background: var(--tone-bg); color: var(--tone-text); font-size: 14.5px; font-weight: 600; line-height: 1.45; white-space: nowrap; }
+.v9-board li > b svg { flex: none; width: 14px; height: 14px; stroke-width: 2.8; }
+.v9-board li > i { display: flex; align-items: center; gap: 6px; margin-top: 12px; padding: 8px 10px; color: var(--tone-text); font-size: 14px; font-style: normal; line-height: 1.5; opacity: 0.75; }
+.v9-board li > i svg { width: 15px; height: 15px; }
+.v9-jobs { position: absolute; top: calc(var(--pad) + 32px + 12px); left: 0; }
+.v9-jobs > article { position: absolute; top: 0; left: var(--pad); overflow: hidden; width: calc(var(--w) - var(--pad) * 2); border-radius: 16px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(20, 18, 16, 0.06), 0 14px 26px -14px rgba(20, 18, 16, 0.28); transform: translateX(calc(var(--at) * (var(--w) + var(--g)))); transition: transform 0.85s cubic-bezier(0.22, 1, 0.3, 1); transition-delay: calc((2 - var(--n)) * 0.16s); }
+.v9-jobs img { display: block; width: 100%; height: 150px; object-fit: cover; }
+.v9-jobs h4 { padding: 11px 14px 0; color: var(--ink); font-size: 16px; font-weight: 600; line-height: 1.5; }
+.v9-jobs p { display: flex; align-items: center; gap: 10px; padding: 3px 14px 14px; color: var(--muted); font-size: 13.5px; line-height: 1.6; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.v9-jobs u { flex: 1; height: 5px; overflow: hidden; border-radius: 5px; background: #ECE9E6; text-decoration: none; }
+.v9-jobs s { display: block; height: 100%; border-radius: inherit; background: #18A66A; transition: width 0.8s cubic-bezier(0.22, 1, 0.3, 1) 0.35s; }
+.v9-line { margin: 24px auto 0; color: var(--ink); font-size: 18px; line-height: 1.65; text-align: center; text-wrap: balance; }
+@media (prefers-reduced-motion: no-preference) {
+  .v9-board li { animation: v9-rise 0.6s cubic-bezier(0.22, 1, 0.3, 1) backwards; animation-delay: calc(var(--n) * 0.05s); }
+  .v9-jobs > article { animation: v9-deal 0.7s cubic-bezier(0.22, 1, 0.3, 1) backwards; animation-delay: calc(0.18s + var(--n) * 0.09s); }
+}
+@keyframes v9-rise { from { translate: 0 46px; } }
+@keyframes v9-deal { from { translate: 0 380px; } }
+@media (min-width: 744px) and (max-width: 1023px) {
+  .v9-tpl { padding-top: 120px; }
+  .v9-window > header { padding: 28px 28px 0; }
+  .v9-board { margin-left: 28px; }
+}
+@media (max-width: 743px) {
+  .v9-tpl { padding: 72px 16px 0; }
+  .v9-wait { height: 468px; }
+  .v9-stage { margin-top: 24px; }
+  .v9-trades { gap: 6px; margin: 0 -16px; padding: 4px 16px; -webkit-mask: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent); mask: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent); }
+  .v9-trades button { min-height: 44px; gap: 8px; padding: 0 16px 0 6px; font-size: 15px; }
+  .v9-trades button img { width: 32px; height: 32px; }
+  .v9-window { margin-top: 16px; border-radius: 26px; }
+  .v9-window > header { padding: 22px 20px 0; }
+  .v9-window h3 { font-size: 23px; }
+  .v9-window header p { font-size: 15px; }
+  .v9-board { --w: 172px; --g: 10px; --pad: 9px; height: 262px; margin: 16px 0 0 16px; }
+  .v9-board li { border-radius: 18px 18px 0 0; }
+  .v9-board li > b { height: 30px; font-size: 13.5px; }
+  .v9-jobs { top: calc(var(--pad) + 30px + 10px); }
+  .v9-jobs > article { border-radius: 14px; }
+  .v9-jobs img { height: 112px; }
+  .v9-jobs h4 { padding: 9px 12px 0; font-size: 15px; }
+  .v9-jobs p { gap: 8px; padding: 2px 12px 12px; font-size: 13px; }
+  .v9-line { margin-top: 18px; font-size: 16px; }
+}

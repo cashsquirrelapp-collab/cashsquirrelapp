@@ -1,9 +1,9 @@
 import React from 'react';
-import { ArrowLeft, Calculator, Check, ChevronRight, LayoutTemplate, Search, X } from 'lucide-react';
+import { ArrowLeft, Calculator, Check, ChevronRight, Search, X } from 'lucide-react';
 import type { AppSettings, Job } from '../../../../shared/types';
 import { PAID_STAGE, SENT_STAGE, stageTone, workStagesOf, type WorkStage } from '../../../../shared/workStages';
 import { TRADE_BOARDS, TRADE_GROUPS, endsUnder, putTradeBoard, tradeBoard, tradesFor, unusedReady, type TradeBoard, type TradeGroupId, type TradePatch, type TradeReason } from '../../../../shared/tradeBoards';
-import { TradeArt } from './TradeArt';
+import { FACES, TradeArt, TradeFaces } from './TradeArt';
 import { Modal } from '../../components/ui/Modal';
 import { uiPrimaryButton } from '../../components/ui/uiStyles';
 import { T, tr, trc } from '../../i18n/tr';
@@ -74,7 +74,7 @@ export function useTradeBoards({ settings, jobs, phone = false, onTake, onCloseT
   const tip = onTake && bare && !settings.tradeTipClosed ? (
     <section className={`tb-tip${phone ? ' is-phone' : ''}`} data-testid="trade-tip" aria-label={tr("เทมเพลตบอร์ด")}>
       <button type="button" className="tb-go" onClick={() => setOpen({ board: first?.id })}>
-        <LayoutTemplate aria-hidden="true" />
+        <TradeFaces boards={first ? [first.id, ...FACES.filter(id => id !== first.id)].slice(0, 3) : FACES} />
         <span className="tb-words"><b>{first ? tr("เทมเพลตบอร์ดสำหรับสายงาน{0}", say(first.label)) : tr("เลือกเทมเพลตบอร์ดตามสายงาน")}</b><small>{first ? say(first.about) : tr("มีให้เลือก {0} แบบ แก้ไขได้ทุกรายการ", TRADE_BOARDS.length)}</small></span>
         {phone ? <ChevronRight className="tb-more" aria-hidden="true" /> : <span className="tb-see">{tr("ดูเทมเพลต")}</span>}
       </button>

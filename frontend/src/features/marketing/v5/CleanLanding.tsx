@@ -34,6 +34,7 @@ import { HeroCast } from '../v7/Hero';
 import { keep } from '../v7/keep';
 import { LineWhy } from '../v7/LineWhy';
 import { Papers } from '../v7/Papers';
+import { Templates } from '../v7/Templates';
 import { LiveSquirrel } from '../v7/LiveSquirrel';
 import { Story } from '../v7/Story';
 
@@ -417,6 +418,7 @@ export default function CleanLanding() {
         {/* 3 · what it does. A computer sees the big board first, then the day in LINE; a phone sees the day first and the computer after
             the words about LINE (owner, 2026-12-23: "บนเว็บไซต์อยากจะขายให้ ... คนใช้ในคอม คนที่ใช้ในมือถือจะขายให้คนใช้ในไลน์") */}
         {wide && <BigBoard />}
+        <Templates />
         <Story />
 
         {/* the same job's papers: quotation, invoice, receipt (owner, 2026-12-23) */}

@@ -87,7 +87,7 @@ export function BoardCover({ look, jobs = NO_JOBS, phone = false, onDress, onTem
       {(onDress || onTemplates) && (
         <div className="bc-acts">
           {onDress && <button type="button" className="bc-dress" onClick={onDress} aria-label={tr("แต่งบอร์ด")}><Palette aria-hidden="true" />{!phone && <span>{tr("แต่งบอร์ด")}</span>}</button>}
-          {onTemplates && <button type="button" className="bc-dress" onClick={onTemplates} aria-label={tr("เทมเพลต")}><LayoutTemplate aria-hidden="true" />{!phone && <span>{tr("เทมเพลต")}</span>}</button>}
+          {onTemplates && <button type="button" className="bc-dress is-templates" onClick={onTemplates} aria-label={tr("เลือกเทมเพลต")}><LayoutTemplate aria-hidden="true" /><span>{tr("เทมเพลต")}</span></button>}
         </div>
       )}
       <div className="bc-on">

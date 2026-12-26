@@ -397,15 +397,20 @@ tr:hover > td > .wb-client > .wb-line.is-cell::placeholder { opacity: 1; }
 .work-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; min-height: 40px; margin-bottom: 12px; }
 .work-find { display: flex; align-items: center; gap: 8px; min-width: 0; margin-left: auto; }
 .work-find .wb-search { flex: 0 1 220px; min-width: 130px; }
-/* เทมเพลต joined this row on 2026-12-26: on a laptop's width แต่งบอร์ด keeps its icon alone (its name stays for the reader and on hover), so the
-   tools stay on one line and what is told under them (MascotToast) stays near the top. English words are longer, so there it lasts a little wider. */
-@media (min-width: 1281px) and (max-width: 1439px) {
+/* เลือกเทมเพลต joined this row on 2026-12-26: on a laptop's width แต่งบอร์ด keeps its icon alone (its name stays for the reader and on hover) and the
+   smallest ones leave the photographs out, so the tools stay on one line and what is told under them (MascotToast) stays near the top. English words
+   are longer, so there it lasts a little wider. */
+@media (min-width: 1281px) and (max-width: 1499px) {
   .work-bar { column-gap: 10px; }
   .work-bar .work-find .wb-search { max-width: 192px; }
   .work-acts .wb-act.is-dress { position: relative; gap: 0; }
   .work-acts .wb-act.is-dress > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
-@media (min-width: 1440px) and (max-width: 1499px) {
+@media (min-width: 1281px) and (max-width: 1439px) {
+  .work-acts .is-dress + .is-templates { padding-left: 15px; }
+  .work-acts .is-dress + .is-templates > .tf { display: none; }
+}
+@media (min-width: 1500px) and (max-width: 1559px) {
   :lang(en) .work-acts .wb-act.is-dress { position: relative; gap: 0; }
   :lang(en) .work-acts .wb-act.is-dress > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }

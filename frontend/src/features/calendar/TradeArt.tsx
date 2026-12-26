@@ -26,3 +26,10 @@ export function TradeArt({ board, at }: { board: string; at: number }) {
     ? <BoardArt cover={name as BoardCoverId} card />
     : <img src={`/trade-covers/${name}.webp`} width={560} height={336} alt="" loading="lazy" decoding="async" draggable={false} />;
 }
+
+/** One small square of a trade's first photographs (public/trade-faces, cut from the same files): on the button that opens the templates, and on the landing. */
+export function TradeFaces({ boards }: { boards: readonly string[] }) {
+  return <span className="tf" aria-hidden="true">{boards.map(board => <img key={board} src={`/trade-faces/${board}.webp`} width={48} height={48} alt="" decoding="async" draggable={false} />)}</span>;
+}
+/** Three trades far apart, so the button says there is one for every kind of work. */
+export const FACES = ['property', 'event', 'photo'] as const;

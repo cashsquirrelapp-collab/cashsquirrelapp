@@ -357,6 +357,10 @@ otherwise (phone first on every size, the problems after the features), this one
   really sends (`chat`, `alarmJobFree`, `slip` in `v6/lineSamples.json`) and, on computers, the window to the page it ends up on. Every reason
   is something Free gets. One sentence says the web and LINE hold the same data. Its start button is the page's own (adds เลขากระรอก in LINE),
   in its own wrapper `.v8-line-cta` (`.cl-cta` is the first screen's only), and the bar's button steps aside while it is on the screen.
+- The board templates by trade (owner, 2026-12-27: "หน้าเทมเพลตเอาไปไว้ใน landing page ไปทำใหม่สวยๆ ... ไม่ว่าคุณจะเป็นงานไหน คุณสามารถเลือกตามแบบงานของคุณได้เลย"): `v7/Templates.tsx`, `#cl-templates`,
+  after the big board on computers and right after the problems on phones. A row of the 16 trades with their photographs, then one large board on `#F4F2F0` that runs off its own right edge: the trade's real statuses in the
+  app's status colours (`stageTones.css`) and its three example jobs with photographs and งานย่อย, all from `shared/tradeBoards.ts`, so nothing shown differs from what ใช้เทมเพลตนี้ puts on. The three jobs move one status on and
+  their bars fill, then the next trade comes every 5.2 s until the visitor presses one; it runs only while on the screen, and stands still with reduced motion. The stage is its own lazy file. Classes `v9-…`.
 - The documents (owner, 2026-12-23: "ในหน้า landing page ยังไม่มีพวกข้อมูลเอกสาร พวกใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จเลย"): `v7/Papers.tsx`, `#cl-docs`,
   right after the day of the job on every size, and they are that job's own papers: ร้านกาแฟดี's quotation before the work (9,000), its
   invoice once delivered (9,500 less 3% withheld = 9,215) and its receipt once paid. Three buttons (`aria-pressed`, the chosen one on
@@ -923,9 +927,11 @@ Earlier rounds, for the parts that remain:
   three columns by their names (two on an upright iPad or a phone), a job of that trade on each with its name, a photograph of the trade's own work and its งานย่อย, on one flat
   grey; the next column shows only its colour at the edge, never a word cut in half. Under it the name, one line, and how many statuses, fields and task sets come with it. The
   photographs (`TradeArt.tsx`) are free under the Unsplash License with each source noted, no brand and no face, and are never covers a board or a job can wear. A press opens one template whole: its board on grey at the left, what comes with it as plain lists
-  at the right, one orange ใช้เทมเพลตนี้ at the foot (a phone and an upright iPad stack them). Ticks come only after เลือกบางรายการ. The button เทมเพลต stands beside แต่งบอร์ด in every view, on
-  the picture too once there is one (owner, same day: "หยน้าเทมเพจยุไหนกูหาไม่เจอ ... เพิ่มปุ่มเทมเพลตด้วย"): a pill with its word on computers, a round icon on phones. The table's tools stay on one line:
-  between 1281 and 1439px แต่งบอร์ด is its icon alone there and เทมเพลต keeps its word. Also reached from จัดการสถานะ and the empty board.
+  at the right, one orange ใช้เทมเพลตนี้ at the foot (a phone and an upright iPad stack them). Ticks come only after เลือกบางรายการ. The button เลือกเทมเพลต stands beside
+  แต่งบอร์ด in every view (owner, 2026-12-26: "หยน้าเทมเพจยุไหนกูหาไม่เจอ ... เพิ่มปุ่มเทมเพลตด้วย") and is the page's one solid dark button, white in the dark look, with small photographs of three trades
+  (`TradeFaces`, `public/trade-faces`; owner, 2026-12-27, of the glass pill in the picture's corner: "มันแอบซ่อนไป ... มันควรเด่นเว้ย"). On computers it is always in the row where work is added, with or without
+  a picture above; on phones it is the header's white pill with the word เทมเพลต (its icon alone under 375px when three tools stand there), or a dark pill on the picture (icon alone under 360px). The table's tools stay on one line:
+  under 1440px the photographs step out there, under 1500px แต่งบอร์ด is its icon alone. Also reached from จัดการสถานะ and the empty board.
   ใช้เทมเพลตนี้ puts it on and opens the board; เลิกทำ takes all of it off. The trade comes from the sign-up answers, else the names of the jobs, and the window says which.
   The example jobs are never put on the board, and a template never changes or removes a word of the person's own. No AI, so it costs nothing.
   Steps follow how the trades work: selling property (sw19.co.th/th/blog/sell-house-condo, savcurv.com/calculator/real-estate-agent-commission,
