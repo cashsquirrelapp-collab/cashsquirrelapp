@@ -19,18 +19,18 @@ for (const [label, width, height] of [['computer', 1440, 900], ['phone', 390, 84
   const faq = page.locator('#cl-faq');
   const item = (q: string) => faq.locator('details').filter({ has: page.locator('summary', { hasText: q }) });
   await expect(faq.locator('summary')).toHaveText([
-    'Krarok เหมาะกับใคร?', 'เริ่มใช้งานฟรีได้ไหม?', 'Free, Plus และ Pro ต่างกันอย่างไร?', 'ออกใบเสนอราคาได้ไหม?', 'เชื่อมต่อ LINE อย่างไร?', 'ยกเลิก Plus หรือ Pro ได้ไหม?',
+    'Krarok เหมาะกับใคร?', 'เริ่มใช้งานฟรีได้หรือไม่?', 'Free, Plus และ Pro ต่างกันอย่างไร?', 'ออกใบเสนอราคาได้หรือไม่?', 'เชื่อมต่อ LINE อย่างไร?', 'ยกเลิก Plus หรือ Pro ได้หรือไม่?',
   ]);
   for (const summary of await faq.locator('summary').all()) await summary.click();
-  await expect(item('เริ่มใช้งานฟรีได้ไหม?')).toContainText('สมัครด้วย LINE, Google, Facebook หรืออีเมล');
+  await expect(item('เริ่มใช้งานฟรีได้หรือไม่?')).toContainText('สมัครด้วย LINE, Google, Facebook หรืออีเมล');
   const plans = item('Free, Plus และ Pro ต่างกันอย่างไร?').locator('.cl-faq-a p');
   await expect(plans).toContainText('ส่งบิลหรือสลิปให้เลขาอ่าน 10 ใบต่อเดือน ออกเอกสาร 10 ฉบับต่อเดือน พื้นที่เก็บไฟล์ 100 MB');
   await expect(plans).toContainText('อ่านบิล 50 ใบต่อเดือน พื้นที่ 1 GB');
   await expect(plans).toContainText('มีผู้ช่วยภาษีและรายงานกำไร พื้นที่ 5 GB');
   await expect(plans.locator('.cl-faq-line > b')).toHaveText(['Free', 'Plus', 'Pro']); // one line for each plan, its name first
   await expect(faq).not.toContainText('5 ไฟล์');
-  await expect(item('ออกใบเสนอราคาได้ไหม?')).toContainText('ทุกฉบับมีลิงก์ให้ลูกค้าเปิดดูหรือเซ็นยืนยันได้ทันที');
-  await expect(item('ยกเลิก Plus หรือ Pro ได้ไหม?')).toContainText('ปิดการต่ออายุได้ที่หน้าแพ็กเกจ');
+  await expect(item('ออกใบเสนอราคาได้หรือไม่?')).toContainText('ทุกฉบับมีลิงก์ให้ลูกค้าเปิดดูหรือเซ็นยืนยันได้ทันที');
+  await expect(item('ยกเลิก Plus หรือ Pro ได้หรือไม่?')).toContainText('ปิดการต่ออายุได้ที่หน้าแพ็กเกจ');
   await faq.scrollIntoViewIfNeeded();
   await plans.scrollIntoViewIfNeeded();
   await page.screenshot({ path: test.info().outputPath(`${label}-faq.png`) });

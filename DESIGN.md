@@ -141,6 +141,12 @@ The CSS tokens kept older names: `--blue-acc` is the CI **orange**, `--pink-acc`
 - Card scale: title 14.5/600, hero amount 26/600, label 12.5-13.5 muted, value 14/500, body 15/400.
 - UI copy is formal Thai **(owner)**: no ค้าบ/น้า in system messages; toasts are icon + heading + one line;
   a deletion notice is information, not a warning.
+- **Every board, every trade, in the app and on the landing, speaks formal professional Thai, and so do the selling words** (owner, 2026-12-27:
+  "ทุกอาชีพทุกอะไรใช้ภาษาทางการ ... กระดานคัมบังก็ใช้แบบภาษานั้นเลย ... พวกคำโฆษณาเหมือนกัน"). The view is คัมบัง (Kanban), the landing says
+  กระดานคัมบัง; บอร์ด stays as the short word in แต่งบอร์ด and เทมเพลตบอร์ด. A status is written as the trade writes it in a document (นำชมทรัพย์,
+  ลูกค้าทดสอบ (UAT), อยู่ระหว่างผลิต), never as spoken (กำลังทำ, แพ็กของ). When a template's word changes, add the old one to `FORMER` in
+  `shared/tradeBoards.ts`, so a board already in use is renamed in place when its template is chosen again. Left as people speak: a client's own
+  message in a picture and the thoughts in the landing's problems part.
 - Labels, hints and examples use the words of a business document (owner, 2026-12-23, of the new-column window: "ใช้ภาษาที่ทางการหน่อย เอาภาษาวงการ
   business"): ผู้รับผิดชอบ, not คนทำ; ประเภทข้อมูล, not ชนิด; ทำเครื่องหมาย, not ช่องติ๊ก; คำนวณอัตโนมัติ, not คิดให้เอง; ใช้เพื่ออ้างอิง, not จดไว้ดู.
 - The plans menu and page title (owner, 2026-10-28): "อัปเกรด Pro" for free and trial accounts, "แพ็กเกจ Pro" for
@@ -339,7 +345,7 @@ otherwise (phone first on every size, the problems after the features), this one
 - Each screen is sold its own way, chosen by width (744px, as everywhere on the page), never by guessing the device:
   - Computers and iPads: the first screen's line is "ใช้บนคอมได้เต็มจอ เชื่อม LINE ไว้บอกงานได้ทุกที่" and its picture (`HeroCast`) is ตารางงาน's
     board in a computer window, the app's squirrel standing on the window's top edge, and the LINE chat that made the job on a small phone at
-    the window's right corner. The big board comes before the day in LINE. The LINE part is headed "จัดงานบนคอม บอกงานใน LINE" and shows the
+    the window's right corner. The big board comes before the day in LINE. The LINE part is headed "บริหารงานบนเว็บไซต์ บันทึกงานผ่าน LINE" and shows the
     page of the app where a message ends up behind the phone.
   - Phones: the line stays "ใช้ใน LINE บนมือถือได้เลย ไม่ต้องโหลดแอปเพิ่ม", the picture is that chat on a phone with the squirrel and the two cards.
     The day comes first, the big board after the LINE part, which is headed "ใช้ใน LINE ที่เปิดอยู่ทุกวัน" and shows the phone only.

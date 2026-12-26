@@ -12,7 +12,7 @@ export const isWorkView = (value: string | null | undefined): value is WorkView 
 const ICONS = { table: Table2, board: Columns3, calendar: CalendarDays, timeline: ChartNoAxesGantt };
 
 export function WorkViewSwitch({ view, onSwitch, phone = false }: { view: WorkView; onSwitch: (view: WorkView) => void; phone?: boolean }) {
-  const words: Record<WorkView, string> = { table: phone ? trc("schedule", "รายการ") : trc("view", "ตาราง"), board: tr("บอร์ด"), calendar: tr("ปฏิทิน"), timeline: tr("ไทม์ไลน์") };
+  const words: Record<WorkView, string> = { table: phone ? trc("schedule", "รายการ") : trc("view", "ตาราง"), board: tr("คัมบัง"), calendar: tr("ปฏิทิน"), timeline: tr("ไทม์ไลน์") };
   return (
     <div className={phone ? 'ksm-views' : 'ios-seg flex w-fit items-center'} role="tablist" aria-label={tr("มุมมองงาน")}>
       {WORK_VIEWS.map(item => {

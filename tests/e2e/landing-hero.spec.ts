@@ -22,7 +22,7 @@ test('the hero on a computer: managing jobs in the headline, the board in a comp
   await open(page, { width: 1440, height: 900 });
   const hero = page.locator('.cl-hero');
   await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName(HERO);
-  await expect(hero.locator('p')).toHaveText(['ใช้บนคอมได้เต็มจอ เชื่อม LINE ไว้บอกงานได้ทุกที่', 'พร้อมให้ใช้งานเต็มรูปแบบ 1 ธันวาคม 2569']);
+  await expect(hero.locator('p')).toHaveText(['ใช้งานเต็มจอบนคอมพิวเตอร์ เชื่อมต่อ LINE เพื่อบันทึกงานได้ทุกที่', 'พร้อมให้ใช้งานเต็มรูปแบบ 1 ธันวาคม 2569']);
   await expect(hero.getByText('แค่พิมพ์หรือพูดภาษาปกติ')).toHaveCount(0);
   const timer = hero.getByRole('timer');
   await expect(timer).toHaveAttribute('data-seconds-left', '90061');
@@ -95,7 +95,7 @@ for (const width of [320, 360, 390, 430]) {
     expect(ticks.every(tick => tick.left >= 0 && tick.right <= width && tick.fits && Math.abs(tick.top - ticks[0].top) < 1)).toBe(true);
     await expect(page.locator('.cl-bar').getByRole('link', { name: 'ช่วยเหลือ' })).toBeHidden();
     // a phone is sold LINE: the line says so and the picture is the chat, with no computer window
-    await expect(page.locator('.v7-hero-line')).toHaveText('ใช้ใน LINE บนมือถือได้เลย ไม่ต้องโหลดแอปเพิ่ม');
+    await expect(page.locator('.v7-hero-line')).toHaveText('ใช้งานผ่าน LINE ได้ทันที ไม่ต้องติดตั้งแอปเพิ่ม');
     await expect(page.locator('.v7-hero-phone')).toContainText(/฿9,000[\s\S]*ตัดคลิปโปรโมต/);
     await expect(page.locator('.v7-hero .v7-window')).toHaveCount(0);
     // the squirrel on the phone's top edge, the two cards beside it

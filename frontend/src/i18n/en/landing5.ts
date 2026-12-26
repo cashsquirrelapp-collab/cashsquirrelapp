@@ -9,7 +9,7 @@ export const landing5: Record<string, string> = {
   'รับงานแบบไหน ก็มีเลขาช่วยได้': 'Whatever work you take on, Krarok can help',
   'jobs|กราฟิกดีไซเนอร์': 'Graphic designers',
   'jobs|ช่างภาพ': 'Photographers',
-  'jobs|คนตัดต่อ': 'Video editors',
+  'jobs|นักตัดต่อวิดีโอ': 'Video editors',
   'jobs|ครีเอเตอร์': 'Creators',
   'jobs|นักเขียน': 'Writers',
   'jobs|นักพัฒนา': 'Developers',

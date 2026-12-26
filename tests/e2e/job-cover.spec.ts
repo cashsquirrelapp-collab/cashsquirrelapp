@@ -110,7 +110,7 @@ for(const [device,w,h] of [['computer',1440,900],['phone',390,844],['iPad',834,1
   if(phone)await page.mouse.click(w/2,40);
   await expect(sheet).toHaveCount(0);
   if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/bare-${device}-list.png`});
-  await page.getByRole('tab',{name:'บอร์ด'}).or(page.getByRole('button',{name:'บอร์ด',exact:true})).first().click();
+  await page.getByRole('tab',{name:'คัมบัง'}).or(page.getByRole('button',{name:'คัมบัง',exact:true})).first().click();
   await expect(page.locator('[data-testid="board-card"][data-job="j1"]')).toBeVisible();
   await expect(page.locator('[data-testid="board-card"][data-job="j1"] .wb-face')).toHaveCount(0);
   await expect(page.locator('[data-testid="board-card"] .wb-face').first()).toBeAttached();
@@ -138,7 +138,7 @@ for(const [device,w,h] of [['computer',1440,900],['phone',390,844],['iPad',834,1
 test('computer: แต่งบอร์ด › พื้น turns the pictures of every job off and on',async({page})=>{
  const saved:any[]=[];
  await open(page,1440,900,'/jobs',saved);
- await page.getByRole('tab',{name:'บอร์ด'}).or(page.getByRole('button',{name:'บอร์ด',exact:true})).first().click();
+ await page.getByRole('tab',{name:'คัมบัง'}).or(page.getByRole('button',{name:'คัมบัง',exact:true})).first().click();
  await expect(page.locator('.wb-face').first()).toBeAttached();
  await page.getByRole('button',{name:'แต่งบอร์ด'}).first().click();
  const panel=page.getByRole('dialog',{name:'แต่งบอร์ด'});

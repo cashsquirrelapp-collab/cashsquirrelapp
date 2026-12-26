@@ -28,8 +28,8 @@ export function BigBoard() {
   return (
     <section id="cl-planner" className="v7-planner" aria-labelledby="cl-planner-title">
       <div className="cl-head">
-        <h2 id="cl-planner-title"><span className="gl-nw">{trc('planner', 'อยากเห็นทุกงานพร้อมกัน')}</span><br /><span className="gl-nw cl-grad">{trc('planner', 'เปิดบอร์ดใหญ่ในคอม')}</span></h2>
-        <p>{keep(tr('ตารางงานชุดเดียวกับในมือถือ เลือกดูได้ 4 แบบ ใช้ได้ทุกแพ็กเกจ'))}</p>
+        <h2 id="cl-planner-title"><span className="gl-nw">{trc('planner', 'บริหารทุกงานในที่เดียว')}</span><br /><span className="gl-nw cl-grad">{trc('planner', 'ด้วยกระดานคัมบัง')}</span></h2>
+        <p>{keep(tr('ติดตามงานได้ 4 มุมมอง ข้อมูลตรงกันทุกอุปกรณ์ ใช้ได้ทุกแพ็กเกจ'))}</p>
       </div>
       <div className="v7-views">
         <div className="v7-tabs" role="group" aria-label={tr('มุมมองของตารางงาน')}>
@@ -46,8 +46,8 @@ export function BigBoard() {
         <p className="v7-views-line" aria-live="polite">{keep(tr(now.line))}</p>
       </div>
       <div className="v7-dress">
-        <h3>{keep(tr('แต่งบอร์ดให้เป็นของคุณ'))}</h3>
-        <p>{keep(tr('เลือกปกหรือใช้รูปของตัวเอง แปะสิ่งที่อยากได้ไว้ข้างงาน'))}</p>
+        <h3>{keep(tr('ปรับแต่งบอร์ดในแบบของคุณ'))}</h3>
+        <p>{keep(tr('เลือกภาพปกหรือใช้ภาพของคุณ พร้อมบันทึกเป้าหมายไว้ข้างงาน'))}</p>
         <React.Suspense fallback={<div className="v7-dress-wait" aria-hidden="true" />}><DressStage /></React.Suspense>
       </div>
       <WorksWith />

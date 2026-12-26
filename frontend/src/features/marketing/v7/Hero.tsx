@@ -30,8 +30,8 @@ export function HeroCast() {
   return (
     <div className="v7-cast">
       <div className="v7-cast-side" aria-hidden="true">
-        <span className="v7-card is-new"><i><Check size={17} strokeWidth={3} /></i><span><b>{tr('งานใหม่ขึ้นบอร์ดแล้ว')}</b><small>{tr('ตัดคลิปโปรโมต · ร้านกาแฟดี')}</small></span></span>
-        <span className="v7-card is-line"><LineLogo size={34} /><span><b>{tr('ถึงเวลาส่งงานแล้ว')}</b><small>{tr('เลขาเตือนใน LINE')}</small></span></span>
+        <span className="v7-card is-new"><i><Check size={17} strokeWidth={3} /></i><span><b>{tr('เพิ่มงานใหม่บนบอร์ดแล้ว')}</b><small>{tr('ตัดคลิปโปรโมต · ร้านกาแฟดี')}</small></span></span>
+        <span className="v7-card is-line"><LineLogo size={34} /><span><b>{tr('ถึงกำหนดส่งงาน')}</b><small>{tr('เลขาแจ้งเตือนใน LINE')}</small></span></span>
         <LiveSquirrel pose="wave" enter="jump" className="v7-hero-sq" />
       </div>
       {chat}

@@ -13,9 +13,9 @@ import { gsap, ON_PHONES, ON_WIDE, useGSAP } from './motion';
 // really sends at the time (storySend in v6/lineSamples.json). The job is the day's own: ร้านกาแฟดี, ตัดคลิปโปรโมต.
 type Kind = 'jobs' | 'remind' | 'month';
 const ROWS: { kind: Kind; was: string[]; now: string[] }[] = [
-  { kind: 'jobs', was: [T('จดงานไว้ในโน้ต'), T('ในแชต ในหัว')], now: [T('พิมพ์บอกครั้งเดียว'), T('งานอยู่ครบในตารางงาน')] },
-  { kind: 'remind', was: [T('ลูกค้าทักมา'), T('ถึงนึกได้ว่าต้องส่งวันนี้')], now: [T('ถึงเวลาส่ง'), T('เลขาเตือนก่อน')] },
-  { kind: 'month', was: [T('สิ้นเดือน'), T('ถึงรู้ว่าเงินไม่พอ')], now: [T('เห็นทั้งเดือน'), T('เงินเข้าเท่าไร จ่ายไปเท่าไร')] },
+  { kind: 'jobs', was: [T('ข้อมูลงานกระจาย'), T('อยู่หลายที่')], now: [T('แจ้งเพียงครั้งเดียว'), T('งานครบในตารางงาน')] },
+  { kind: 'remind', was: [T('ทราบกำหนดส่ง'), T('เมื่อลูกค้าสอบถาม')], now: [T('ถึงกำหนดส่งงาน'), T('เลขาแจ้งเตือนให้')] },
+  { kind: 'month', was: [T('ทราบว่าเงินไม่พอ'), T('เมื่อถึงสิ้นเดือน')], now: [T('เห็นภาพรวมทั้งเดือน'), T('ทั้งรายรับและรายจ่าย')] },
 ];
 const pieces = (parts: string[]) => parts.map((part, n) => <React.Fragment key={part}>{n > 0 && <><wbr /> </>}<span className="gl-nw">{tr(part)}</span></React.Fragment>);
 
@@ -64,13 +64,13 @@ export function Better() {
   return (
     <section id="cl-better" className="v8-better" aria-labelledby="cl-better-title">
       <div className="cl-head">
-        <h2 id="cl-better-title"><span className="gl-nw">{trc('better', 'มีเลขากระรอกแล้ว')}</span><wbr /> <span className="gl-nw cl-grad">{trc('better', 'ดีกว่าจดเองยังไง')}</span></h2>
+        <h2 id="cl-better-title"><span className="gl-nw">{trc('better', 'เลขากระรอก')}</span><wbr /> <span className="gl-nw cl-grad">{trc('better', 'ต่างจากจดเองอย่างไร')}</span></h2>
       </div>
       <ul className="v8-rows" ref={list}>
         {ROWS.map(row => (
           <li key={row.kind}>
-            <div className="v8-was"><p><small>{tr('จดเอง')}</small><span>{pieces(row.was)}</span></p><Old kind={row.kind} /></div>
-            <div className="v8-now"><p><small>{tr('มีเลขากระรอก')}</small><span>{pieces(row.now)}</span></p><Now kind={row.kind} /></div>
+            <div className="v8-was"><p><small>{tr('จดบันทึกเอง')}</small><span>{pieces(row.was)}</span></p><Old kind={row.kind} /></div>
+            <div className="v8-now"><p><small>{tr('ใช้เลขากระรอก')}</small><span>{pieces(row.now)}</span></p><Now kind={row.kind} /></div>
           </li>
         ))}
       </ul>

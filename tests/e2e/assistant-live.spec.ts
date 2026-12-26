@@ -1776,7 +1776,7 @@ for (const [name, width, height] of [['computer', 1440, 900], ['phone', 390, 844
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/chat-board-${name}.png` });
   await card.getByRole('button', { name: 'เปิดบอร์ด' }).click();
   await expect(page).toHaveURL(/\/calendar\/.*view=board/);
-  if (name === 'computer') await expect(page.getByRole('tab', { name: 'บอร์ด' })).toHaveAttribute('aria-selected', 'true');
+  if (name === 'computer') await expect(page.getByRole('tab', { name: 'คัมบัง' })).toHaveAttribute('aria-selected', 'true');
 });
 
 // Owner, 2026-12-19: two links for the first two clips of a lot go on those clips; the card says which went where, and each link opens.

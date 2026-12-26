@@ -62,10 +62,10 @@ test('put on an empty account it is a whole board, and every part of it is the p
   const { patch, before, added, left } = putTradeBoard({}, board('property'));
   assert.deepEqual(workStagesOf(patch).map(stage => stage.label), [...board('property').stages]);
   assert.equal(new Set(workStagesOf(patch).map(stage => stage.tone)).size, 6, 'neighbours never share a colour');
-  assert.deepEqual(groupNamesOf(patch), { none: 'ยังไม่มีสถานะ', sent: 'โอนหรือเข้าอยู่แล้ว', paid: 'รับค่านายหน้าแล้ว' });
-  assert.deepEqual(jobColumnsOf(patch).map(column => column.label), ['ราคาทรัพย์', 'ค่านายหน้า (%)', 'ค่านายหน้าที่คำนวณได้', 'วันนัดโอน']);
-  assert.deepEqual(workTemplatesOf(patch).map(set => set.name), ['ขายทรัพย์ 1 รายการ', 'ปล่อยเช่า 1 รายการ']);
-  assert.equal(patch.workAbout, 'นายหน้าอสังหา');
+  assert.deepEqual(groupNamesOf(patch), { none: 'ยังไม่มีสถานะ', sent: 'โอนหรือส่งมอบแล้ว', paid: 'รับค่านายหน้าแล้ว' });
+  assert.deepEqual(jobColumnsOf(patch).map(column => column.label), ['ราคาทรัพย์', 'อัตราค่านายหน้า (%)', 'ค่านายหน้าโดยประมาณ', 'วันโอนกรรมสิทธิ์']);
+  assert.deepEqual(workTemplatesOf(patch).map(set => set.name), ['งานขายทรัพย์ 1 รายการ', 'งานเช่าทรัพย์ 1 รายการ']);
+  assert.equal(patch.workAbout, 'นายหน้าอสังหาริมทรัพย์');
   assert.deepEqual([added, left], [{ stages: 6, columns: 4, sets: 2 }, []]);
   // 3% of a 3,200,000 home is 96,000.
   const [price, rate, fee] = jobColumnsOf(patch);
@@ -87,7 +87,7 @@ test('every board can be saved, and two of them on one account still fit', () =>
 test('what the person has is never lost: same name, same status; their own words, columns, sets and names stay', () => {
   const mine = {
     workStages: [{ id: 'st-brief', label: 'รับบรีฟ', tone: 5 }, { id: 'st-own', label: 'รอเจ้าของที่ตอบ', tone: 7 }], stageNames: { sent: 'ปิดจ๊อบ' }, workAbout: 'รับจัดงานเลี้ยงรุ่น',
-    jobColumns: [{ id: 'cf-place1', label: 'สถานที่จัดงาน', kind: 'text' as const }], workTemplates: [{ id: 'wt-mine1', name: 'อีเวนต์ 1 งาน', pieces: ['ของเรา'] }],
+    jobColumns: [{ id: 'cf-place1', label: 'สถานที่จัดงาน', kind: 'text' as const }], workTemplates: [{ id: 'wt-mine1', name: 'งานอีเวนต์ 1 โครงการ', pieces: ['ของเรา'] }],
   };
   const { patch } = putTradeBoard(mine, board('event'), { clear: true });
   assert.deepEqual(workStagesOf(patch)[0], { id: 'st-brief', label: 'รับบรีฟ', tone: 5 });
@@ -100,10 +100,10 @@ test('what the person has is never lost: same name, same status; their own words
 });
 
 test('what was taken out of it first is left out, and a formula goes with the column it counts with', () => {
-  const { patch } = putTradeBoard({}, board('contractor'), { leave: ['เตรียมวัสดุและทีม', 'ค่าแรง', 'งานซ่อมหรือติดตั้ง'] });
-  assert.equal(workStagesOf(patch).some(stage => stage.label === 'เตรียมวัสดุและทีม'), false);
-  assert.deepEqual(jobColumnsOf(patch).map(column => column.label), ['ที่อยู่หน้างาน', 'ค่าวัสดุ']);
-  assert.deepEqual(workTemplatesOf(patch).map(set => set.name), ['งานรับเหมา 1 หน้างาน']);
+  const { patch } = putTradeBoard({}, board('contractor'), { leave: ['เตรียมวัสดุและทีมงาน', 'ค่าแรง', 'งานซ่อมหรือติดตั้ง'] });
+  assert.equal(workStagesOf(patch).some(stage => stage.label === 'เตรียมวัสดุและทีมงาน'), false);
+  assert.deepEqual(jobColumnsOf(patch).map(column => column.label), ['ที่ตั้งหน้างาน', 'ค่าวัสดุ']);
+  assert.deepEqual(workTemplatesOf(patch).map(set => set.name), ['งานรับเหมา 1 โครงการ']);
 });
 
 test('a second board clears only what the first one brought and nothing uses', () => {
@@ -111,19 +111,42 @@ test('a second board clears only what the first one brought and nothing uses', (
   const settings = { ...first, workStages: [...workStagesOf(first), { id: 'st-own', label: 'รอสปอนเซอร์ตอบ', tone: 3 }] };
   const jobs = [job({ workStage: plan.id, fields: { [place.id]: 'ไบเทค' } })];
   const unused = unusedReady(settings, board('design'), jobs);
-  assert.deepEqual(unused.stages.map(stage => stage.label), ['จองสถานที่และทีมงาน', 'เตรียมงาน', 'ติดตั้งและซ้อมคิว', 'วันจัดงาน', 'รื้อถอนและสรุปงาน']);
+  assert.deepEqual(unused.stages.map(stage => stage.label), ['ยืนยันสถานที่และทีมงาน', 'เตรียมงาน', 'ติดตั้งและซักซ้อม', 'วันจัดงาน', 'รื้อถอนและสรุปผล']);
   assert.deepEqual(unused.columns.map(column => column.label), ['จำนวนผู้ร่วมงาน', 'ต้นทุนจัดงาน', 'กำไรโดยประมาณ']);
   const { patch, before } = putTradeBoard(settings, board('design'), { clear: true, jobs });
-  assert.deepEqual(workStagesOf(patch).map(stage => stage.label), [...board('design').stages, 'เสนอแผนและราคา', 'รอสปอนเซอร์ตอบ']);
+  assert.deepEqual(workStagesOf(patch).map(stage => stage.label), [...board('design').stages, 'เสนอแผนงานและราคา', 'รอสปอนเซอร์ตอบ']);
   assert.equal(workStagesOf(patch)[0].id, brief.id, 'รับบรีฟ is in both, so it is the same status');
-  assert.deepEqual(jobColumnsOf(patch).map(column => column.label), ['สถานที่จัดงาน', 'ขนาดหรือจำนวนชิ้น', 'รอบแก้ไข', 'ลิงก์ไฟล์งาน']);
-  assert.deepEqual(workTemplatesOf(patch).map(set => set.name), ['โลโก้ 1 แบรนด์']);
-  assert.equal(groupNamesOf(patch).sent, 'ส่งงานแล้ว', 'จบงานแล้ว came with the event board');
+  assert.deepEqual(jobColumnsOf(patch).map(column => column.label), ['สถานที่จัดงาน', 'ขนาดหรือจำนวนชิ้นงาน', 'จำนวนรอบแก้ไข', 'ลิงก์ไฟล์งาน']);
+  assert.deepEqual(workTemplatesOf(patch).map(set => set.name), ['ออกแบบโลโก้ 1 แบรนด์']);
+  assert.equal(groupNamesOf(patch).sent, 'ส่งงานแล้ว', 'เสร็จสิ้นงานแล้ว came with the event board');
   assert.equal(patch.workAbout, 'กราฟิกและงานออกแบบ');
   assert.deepEqual(patch.tradeBoards, ['event', 'design']);
   assert.deepEqual(JSON.parse(JSON.stringify({ ...settings, ...patch, ...before })), JSON.parse(JSON.stringify(settings)));
   // Kept unless asked: without `clear` nothing goes.
   assert.equal(workStagesOf(putTradeBoard(settings, board('design'), { jobs }).patch).length, 8 - 1 + 6);
+});
+
+// Owner, 2026-12-27: "ทุกอาชีพทุกอะไรใช้ภาษาทางการ". Boards already in use keep every job and value: the same status, under today's name.
+test('a board put on before the words became formal is renamed in place when its template is chosen again', () => {
+  const old = {
+    tradeBoards: ['property'], workAbout: 'นายหน้าอสังหา', stageNames: { sent: 'โอนหรือเข้าอยู่แล้ว', paid: 'รับค่านายหน้าแล้ว' },
+    workStages: [{ id: 'st-1', label: 'รับฝากทรัพย์', tone: 1 }, { id: 'st-2', label: 'ถ่ายรูปและลงประกาศ', tone: 2 }, { id: 'st-3', label: 'นัดชมทรัพย์', tone: 3 }, { id: 'st-own', label: 'รอเจ้าของบ้าน', tone: 4 }],
+    jobColumns: [{ id: 'cf-price', label: 'ราคาทรัพย์', kind: 'money' as const }, { id: 'cf-rate1', label: 'ค่านายหน้า (%)', kind: 'number' as const }],
+  };
+  const { patch, before } = putTradeBoard(old, board('property'));
+  const stages = workStagesOf(patch);
+  assert.deepEqual(['st-1', 'st-2', 'st-3', 'st-own'].map(id => stages.find(stage => stage.id === id)?.label), ['รับฝากทรัพย์', 'จัดทำและลงประกาศ', 'นำชมทรัพย์', 'รอเจ้าของบ้าน']);
+  assert.deepEqual([stages.length, new Set(stages.map(stage => stage.label)).size], [7, 7], 'no step stands twice, once in each wording');
+  assert.equal(jobColumnsOf(patch).find(column => column.id === 'cf-rate1')?.label, 'อัตราค่านายหน้า (%)');
+  assert.equal(jobColumnsOf(patch).length, 4);
+  assert.equal(groupNamesOf(patch).sent, 'โอนหรือส่งมอบแล้ว');
+  assert.equal(patch.workAbout, 'นายหน้าอสังหาริมทรัพย์');
+  assert.deepEqual(JSON.parse(JSON.stringify({ ...old, ...patch, ...before })), old, 'เลิกทำ brings the board back as it was');
+  // Another trade clears what the first one brought, under its former words too.
+  assert.deepEqual(unusedReady(old, board('design'), []).stages.map(stage => stage.id), ['st-1', 'st-2', 'st-3']);
+  // The same word typed by the person, with no template behind it, is theirs.
+  const typed = putTradeBoard({ workStages: [{ id: 'st-9', label: 'กำลังทำ', tone: 1 }] }, board('general')).patch;
+  assert.equal(workStagesOf(typed).find(stage => stage.id === 'st-9')?.label, 'กำลังทำ');
 });
 
 test('the words of a job or an answer name the trade: what is done before what it is for', () => {
@@ -161,7 +184,7 @@ test('the admin sees which boards suit and which are used, as numbers', () => {
 });
 
 test('the names under it are the trade\'s own, or the usual ones', () => {
-  assert.deepEqual(endsUnder(board('event')), { sent: 'จบงานแล้ว', paid: 'รับเงินแล้ว' });
+  assert.deepEqual(endsUnder(board('event')), { sent: 'เสร็จสิ้นงานแล้ว', paid: 'รับเงินแล้ว' });
   assert.deepEqual(endsUnder(board('photo')), { sent: 'ส่งงานแล้ว', paid: 'รับเงินแล้ว' });
 });
 

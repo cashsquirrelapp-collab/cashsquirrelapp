@@ -10,8 +10,8 @@ export function Templates() {
   return (
     <section id="cl-templates" className="v9-tpl" aria-labelledby="cl-templates-title">
       <div className="cl-head">
-        <h2 id="cl-templates-title"><span className="gl-nw">{trc('templates', 'รับงานแบบไหน')}</span><br /><span className="gl-nw cl-grad">{trc('templates', 'ก็มีบอร์ดของงานนั้น')}</span></h2>
-        <p>{[tr('เลือกเทมเพลตตามอาชีพ'), tr('เห็นทุกงานว่าถึงขั้นไหน'), tr('ใช้ได้ทุกแพ็กเกจ')].map(words => <React.Fragment key={words}><span className="gl-nw">{words}</span>{' '}</React.Fragment>)}</p>
+        <h2 id="cl-templates-title"><span className="gl-nw">{trc('templates', 'กระดานคัมบังสำเร็จรูป')}</span><br /><span className="gl-nw cl-grad">{trc('templates', 'ตามสายอาชีพของคุณ')}</span></h2>
+        <p>{[tr('เลือกเทมเพลตตามสายอาชีพ'), tr('ติดตามความคืบหน้าของทุกงาน'), tr('ใช้ได้ทุกแพ็กเกจ')].map(words => <React.Fragment key={words}><span className="gl-nw">{words}</span>{' '}</React.Fragment>)}</p>
       </div>
       <React.Suspense fallback={<div className="v9-wait" aria-hidden="true" />}><TemplatesStage /></React.Suspense>
     </section>

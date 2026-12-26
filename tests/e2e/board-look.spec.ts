@@ -287,7 +287,7 @@ for (const [width, height, dark, id] of [[390, 844, false, 'seadesk'], [390, 844
     if (phone) { expect(art.y).toBeLessThanOrEqual(1); expect(art.width).toBe(width); }
     await expect(cover(page)).toContainText('รับแล้วเดือนนี้');
     await expect(cover(page)).toContainText('งาน');
-    await expect(page.getByRole('tab', { name: 'บอร์ด', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: 'คัมบัง', exact: true })).toHaveAttribute('aria-selected', 'true');
     await page.waitForTimeout(500);
     expect(await textOverlapIssues(page)).toEqual([]);
     await noSideScroll(page);
@@ -330,7 +330,7 @@ for (const [width, height, dark, id] of [[390, 844, false, 'seadesk'], [390, 844
     }
     // With แต่งบอร์ด's panel open the views move clear of it, on a wide screen and on a narrower one.
     if (width >= 1200) {
-      await page.getByRole('tab', { name: 'บอร์ด', exact: true }).click();
+      await page.getByRole('tab', { name: 'คัมบัง', exact: true }).click();
       await page.getByRole('button', { name: 'แต่งบอร์ด', exact: true }).click();
       for (const wide of [1440, 1280]) {
         await page.setViewportSize({ width: wide, height });
@@ -460,7 +460,7 @@ for (const width of [1366, 1440]) test(`${width}px: the table's tools stay on on
 // Owner, 2026-12-24: "ใส่ปุ่มแต่งบอร์ดให้". The button stood on บอร์ด alone, so whoever opened งาน on another view never met it.
 for (const [device, width, height] of [['computer', 1440, 900], ['iPad', 820, 1180], ['phone', 390, 844], ['phone 320', 320, 640]] as const) test(`${device}: every view has แต่งบอร์ด while there is no picture, and the picture's own once there is`, async ({ page }) => {
   await open(page, width, height);
-  const views = [[width < 744 ? 'รายการ' : 'ตาราง', 'table'], ['ปฏิทิน', 'calendar'], ['ไทม์ไลน์', 'timeline'], ['บอร์ด', 'board']] as const;
+  const views = [[width < 744 ? 'รายการ' : 'ตาราง', 'table'], ['ปฏิทิน', 'calendar'], ['ไทม์ไลน์', 'timeline'], ['คัมบัง', 'board']] as const;
   for (const [name, file] of views) {
     await page.getByRole('tab', { name, exact: true }).click();
     const dress = page.getByRole('button', { name: 'แต่งบอร์ด', exact: true }), templates = page.getByRole('button', { name: 'เลือกเทมเพลต', exact: true });

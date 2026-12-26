@@ -11,9 +11,9 @@ import { gsap, MOTION, useGSAP } from './motion';
 // screens together, the same data on both: the app in a computer window behind, the LINE chat on a phone in front. Phones see the phone.
 // The words are the visitor's own device: a computer is sold the web with LINE beside it, a phone is sold LINE.
 const REASONS: { id: string; title: string; line: string; thread: ChatThread; time: string; pc: string; alt: string }[] = [
-  { id: 'say', title: T('พิมพ์บอก เลขาบันทึกให้'), line: T('รายรับ รายจ่าย หรืองานใหม่ บอกในแชตได้เลย ไม่ต้องเปิดแอป'), thread: 'chat', time: '12:40', pc: 'report', alt: T('หน้ารายงานของแอปบนคอม รายรับ รายจ่าย และยอดคงเหลือของเดือน') },
-  { id: 'remind', title: T('ถึงเวลา เตือนใน LINE'), line: T('วันส่งงานหรือนัดหมาย เลขาเตือนในแชตที่เปิดอยู่ทุกวัน'), thread: 'alarmJobFree', time: '16:30', pc: 'calendar', alt: T('หน้าตารางงานแบบปฏิทินของแอปบนคอม') },
-  { id: 'slip', title: T('ส่งรูปสลิป เลขาอ่านให้'), line: T('ถ่ายสลิปหรือบิลส่งเข้าแชต เลขาอ่านยอดแล้วบันทึกให้'), thread: 'slip', time: '19:05', pc: 'report', alt: T('หน้ารายงานของแอปบนคอม รายรับ รายจ่าย และยอดคงเหลือของเดือน') },
+  { id: 'say', title: T('แจ้งรายการ เลขาบันทึกให้'), line: T('บันทึกรายรับ รายจ่าย และงานใหม่ผ่านแชต โดยไม่ต้องเปิดแอป'), thread: 'chat', time: '12:40', pc: 'report', alt: T('หน้ารายงานของแอปบนคอม รายรับ รายจ่าย และยอดคงเหลือของเดือน') },
+  { id: 'remind', title: T('แจ้งเตือนตามกำหนดใน LINE'), line: T('แจ้งเตือนกำหนดส่งงานและนัดหมายในแชตที่ใช้เป็นประจำ'), thread: 'alarmJobFree', time: '16:30', pc: 'calendar', alt: T('หน้าตารางงานแบบปฏิทินของแอปบนคอม') },
+  { id: 'slip', title: T('ส่งภาพสลิป เลขาอ่านให้'), line: T('ส่งภาพสลิปหรือใบเสร็จในแชต เลขาอ่านยอดเงินและบันทึกให้'), thread: 'slip', time: '19:05', pc: 'report', alt: T('หน้ารายงานของแอปบนคอม รายรับ รายจ่าย และยอดคงเหลือของเดือน') },
 ];
 
 export function LineWhy({ start }: { start: React.ReactNode }) {
@@ -36,9 +36,9 @@ export function LineWhy({ start }: { start: React.ReactNode }) {
       <div className="v8-line-words">
         <span className="cl-eyebrow">{tr('ทำไมต้องเชื่อม LINE')}</span>
         {wide
-          ? <h2 id="cl-line-title"><span className="gl-nw">{trc('line', 'จัดงานบนคอม')}</span><wbr /> <span className="gl-nw cl-grad">{trc('line', 'บอกงานใน LINE')}</span></h2>
-          : <h2 id="cl-line-title"><span className="gl-nw">{trc('line', 'ใช้ใน LINE')}</span><wbr /> <span className="gl-nw cl-grad">{trc('line', 'ที่เปิดอยู่ทุกวัน')}</span></h2>}
-        <p>{keep(tr(wide ? 'ข้อมูลชุดเดียวกัน อยู่ข้างนอกก็พิมพ์บอกเลขาใน LINE กลับมาเปิดคอมก็เห็นครบ' : 'ไม่ต้องโหลดแอปเพิ่ม ข้อมูลชุดเดียวกับบนเว็บ กลับถึงคอมก็เปิดบอร์ดใหญ่ได้'))}</p>
+          ? <h2 id="cl-line-title"><span className="gl-nw">{trc('line', 'บริหารงานบนเว็บไซต์')}</span><wbr /> <span className="gl-nw cl-grad">{trc('line', 'บันทึกงานผ่าน LINE')}</span></h2>
+          : <h2 id="cl-line-title"><span className="gl-nw">{trc('line', 'ใช้งานผ่าน LINE')}</span><wbr /> <span className="gl-nw cl-grad">{trc('line', 'ที่คุณใช้ทุกวัน')}</span></h2>}
+        <p>{keep(tr(wide ? 'ข้อมูลเชื่อมโยงกันทุกอุปกรณ์ บันทึกผ่าน LINE ได้ทุกที่ และตรวจสอบบนคอมพิวเตอร์ได้ครบถ้วน' : 'ไม่ต้องติดตั้งแอปเพิ่ม ข้อมูลตรงกับบนเว็บไซต์ และเปิดกระดานคัมบังบนคอมพิวเตอร์ได้'))}</p>
         <div className="v8-reasons" role="group" aria-label={tr('สิ่งที่ได้เมื่อเชื่อม LINE')}>
           {REASONS.map((reason, n) => (
             <button key={reason.id} type="button" aria-pressed={n === at} onClick={() => setAt(n)}><b>{keep(tr(reason.title))}</b><span>{keep(tr(reason.line))}</span></button>

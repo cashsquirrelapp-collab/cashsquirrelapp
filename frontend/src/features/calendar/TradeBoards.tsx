@@ -75,7 +75,7 @@ export function useTradeBoards({ settings, jobs, phone = false, onTake, onCloseT
     <section className={`tb-tip${phone ? ' is-phone' : ''}`} data-testid="trade-tip" aria-label={tr("เทมเพลตบอร์ด")}>
       <button type="button" className="tb-go" onClick={() => setOpen({ board: first?.id })}>
         <TradeFaces boards={first ? [first.id, ...FACES.filter(id => id !== first.id)].slice(0, 3) : FACES} />
-        <span className="tb-words"><b>{first ? tr("เทมเพลตบอร์ดสำหรับสายงาน{0}", say(first.label)) : tr("เลือกเทมเพลตบอร์ดตามสายงาน")}</b><small>{first ? say(first.about) : tr("มีให้เลือก {0} แบบ แก้ไขได้ทุกรายการ", TRADE_BOARDS.length)}</small></span>
+        <span className="tb-words"><b>{first ? (phone ? say(first.label) : tr("เทมเพลตแนะนำ: {0}", say(first.label))) : tr("เลือกเทมเพลตบอร์ดตามสายงาน")}</b><small>{first ? (phone ? tr("เทมเพลตแนะนำสำหรับคุณ") : say(first.about)) : tr("กระดานคัมบังสำเร็จรูป {0} แบบ ปรับแก้ได้ทุกรายการ", TRADE_BOARDS.length)}</small></span>
         {phone ? <ChevronRight className="tb-more" aria-hidden="true" /> : <span className="tb-see">{tr("ดูเทมเพลต")}</span>}
       </button>
       {onCloseTip && <button type="button" className="tb-x" onClick={onCloseTip} aria-label={tr("ปิดคำแนะนำบอร์ด")}><X aria-hidden="true" /></button>}
@@ -150,7 +150,7 @@ function TradeChooser({ at, settings, jobs, phone, matches, onClose, onTake, onA
               ))}
             </div>
             {!found.length && <p className="tb-nothing">{tr("ไม่พบสายงาน “{0}”", words)}</p>}
-            {onAsk && <p className="tb-help">{tr("ไม่มีสายงานของคุณ")} <button type="button" onClick={() => { onClose(); onAsk(words || undefined); }}>{tr("ให้เลขาจัดบอร์ดให้")}</button></p>}
+            {onAsk && <p className="tb-help">{tr("ไม่พบสายงานของคุณ")} <button type="button" onClick={() => { onClose(); onAsk(words || undefined); }}>{tr("ให้เลขาจัดบอร์ดให้")}</button></p>}
           </> : <>
             <div className="tb-stage"><MiniBoard board={board} stages={stages} /><p>{tr("งานในภาพเป็นตัวอย่าง ไม่ถูกเพิ่มลงในบอร์ดของคุณ")}</p></div>
             <div className="tb-side">
@@ -169,7 +169,7 @@ function TradeChooser({ at, settings, jobs, phone, matches, onClose, onTake, onA
           <footer>
             {oldCount > 0
               ? <label className="tb-clear"><input type="checkbox" checked={clear} onChange={event => setClear(event.target.checked)} /><span>{tr("นำสิ่งที่ไม่ได้ใช้จากบอร์ดเดิมออก ({0} รายการ)", oldCount)}</span></label>
-              : <p>{tr("ใช้แล้วเปลี่ยนชื่อ เพิ่ม หรือลบได้ทุกรายการ")}</p>}
+              : <p>{tr("เปลี่ยนชื่อ เพิ่ม หรือลบได้ทุกรายการหลังเริ่มใช้")}</p>}
             <button type="button" className={uiPrimaryButton} disabled={board.stages.every(out)} onClick={() => onTake(board, leave, clear)}>{tr("ใช้เทมเพลตนี้")}</button>
           </footer>
         )}

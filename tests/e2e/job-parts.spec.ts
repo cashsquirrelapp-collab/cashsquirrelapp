@@ -111,7 +111,7 @@ test('computer: the lot is one card; inside, a piece is ticked, moved in the ord
  // its picture stands where the page's mark was, and across its card on the board
  await expect(row(page,'คลิป 13').locator('.wb-part-name img')).toHaveAttribute('src',/33333333/);
  await expect(row(page,'คลิป 14').locator('.wb-part-name img')).toHaveCount(0);
- await box.getByRole('button',{name:'บอร์ด'}).click();
+ await box.getByRole('button',{name:'คัมบัง'}).click();
  await expect(box.locator('.wb-card-cover img')).toHaveCount(1);
  await settled(page);await shot(page,'parts-picture');
  await box.getByRole('button',{name:'รายการ'}).click();
@@ -124,7 +124,7 @@ test('computer: the pieces have a board of their own, also with the window filli
  const {saved}=await open(page,1440,900);
  await card(page,'lot').locator('.wb-card-open').click();
  const box=page.getByTestId('calendar-job-peek');
- await box.getByRole('button',{name:'บอร์ด'}).click();
+ await box.getByRole('button',{name:'คัมบัง'}).click();
  const board=box.getByRole('group',{name:'บอร์ดงานย่อย'});
  const column=(id:string)=>board.locator(`.wb-col[data-stage="${id}"]`);
  await expect(column('sent').getByTestId('board-card')).toHaveCount(12); // all of them, unlike the jobs' board
@@ -210,7 +210,7 @@ test('ส่งแล้ว is written down under the status it has: another sta
  await expect(box.getByTestId('job-parts')).toContainText('ส่งแล้ว 13/30');
  await expect(box.getByRole('button',{name:'ส่งงานแล้ว 12'})).toBeVisible(); // it is not put away by the tick
  // on their board it stands under its status, with the day it was sent
- await box.getByRole('button',{name:'บอร์ด'}).click();
+ await box.getByRole('button',{name:'คัมบัง'}).click();
  await expect(box.locator('.wb-col[data-stage="st-d1"] [data-job="p-14"]')).toContainText('ส่งแล้ว 11 ธ.ค.');
  await box.getByRole('button',{name:'รายการ'}).click();
  // Approve sent too, on its own day: each status shows its own
@@ -348,7 +348,7 @@ for(const [device,width,height,dark] of [['phone',390,844,false],['phone-dark',3
  await expect.poll(()=>parts(saved)?.slice(12,14).map(part=>part.id)).toEqual(['p-14','p-13']);
  await box.getByRole('button',{name:'แพ็กเกจคลิปสั้น 30 คลิป'}).click();
  await expect(row(page,'คลิป 13')).toBeInViewport();
- await box.getByRole('button',{name:'บอร์ด'}).click();
+ await box.getByRole('button',{name:'คัมบัง'}).click();
  await settled(page);await shot(page,`parts-${device}-board`);
  if(phone){
   await box.locator('[data-job="p-15"]').getByRole('button',{name:'ย้ายสถานะของ คลิป 15'}).click();

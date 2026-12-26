@@ -144,7 +144,7 @@ export const calendar: Record<string, string> = {
   'หัก {0}% รับ {1}': '{0}% withheld, {1} received',
   'ปิดงานแล้ว {0} งาน': '{0} closed jobs',
   'ไม่มีงานค้างอยู่ในตอนนี้': 'Nothing left to do right now',
-  'ตารางงานย้ายมาอยู่ที่หน้านี้แล้ว กดบอร์ด ปฏิทิน หรือไทม์ไลน์ที่แถบด้านบนเพื่อสลับมุมมอง': 'The schedule is on this page now. Press Board, Calendar or Timeline above to switch views.',
+  'ตารางงานย้ายมาอยู่ที่หน้านี้แล้ว กดคัมบัง ปฏิทิน หรือไทม์ไลน์ที่แถบด้านบนเพื่อสลับมุมมอง': 'The schedule is on this page now. Press Board, Calendar or Timeline above to switch views.',
   'ดูปฏิทิน →': 'View calendar →',
   'ดูปฏิทินวันที่ {0}': 'View the calendar for {0}',
   'schedule|รายการ': 'List',
@@ -168,7 +168,7 @@ export const calendar: Record<string, string> = {
   'รายจ่าย · {0} · เปิดดูรายการรายจ่าย': 'Expenses · {0} · open the expense list',
   'เอกสาร · ปฏิทิน · แจ้งปัญหา': 'Documents · Calendar · Report a problem',
   // ตารางงาน as a board, a table and a job's page (2026-12-18).
-  'บอร์ด': 'Board',
+  'คัมบัง': 'Kanban',
   'ตาราง': 'Table',
   'เงินที่จะได้รับ': 'Money to come',
   'งานที่ยังไม่ส่ง': 'Not delivered yet',

@@ -254,7 +254,7 @@ export function JobParts({ job, tools, apply, at, onGo, phone = false }: PartsPr
       <div className="wb-parts-tabs">
         <div role="group" aria-label={tr("มุมมองงานย่อย")}>
           {view('list', <List aria-hidden="true" />, trc("schedule", "รายการ"))}
-          {view('board', <Columns3 aria-hidden="true" />, tr("บอร์ด"))}
+          {view('board', <Columns3 aria-hidden="true" />, tr("คัมบัง"))}
         </div>
         {!adding && room > 0 && <button type="button" className="wb-parts-new" onClick={() => setAdding({ stage: null })}><Plus aria-hidden="true" />{tr("เพิ่มงานย่อย")}</button>}
       </div>

@@ -33,34 +33,34 @@ const chooser = (page: Page) => page.getByTestId('trade-chooser');
 const noSideScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 const settled = async (page: Page) => { await expect(page.locator('#app-splash')).toHaveCount(0, { timeout: 8000 }); await page.evaluate(() => Promise.all([...document.images].filter(img => img.getClientRects().length).map(img => Promise.race([img.decode().catch(() => {}), new Promise(done => setTimeout(done, 800))])))); await page.waitForTimeout(350); };
 const shot = async (page: Page, name: string) => { if (process.env.SHOTS) { await settled(page); await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }); } };
-const EVENT = ['รับบรีฟ', 'เสนอแผนและราคา', 'จองสถานที่และทีมงาน', 'เตรียมงาน', 'ติดตั้งและซ้อมคิว', 'วันจัดงาน', 'รื้อถอนและสรุปงาน'];
+const EVENT = ['รับบรีฟ', 'เสนอแผนงานและราคา', 'ยืนยันสถานที่และทีมงาน', 'เตรียมงาน', 'ติดตั้งและซักซ้อม', 'วันจัดงาน', 'รื้อถอนและสรุปผล'];
 
 /** The page keeps its own height for the work: the recommendation is one line, never a board over the person's own. */
 const oneLine = async (page: Page, most: number) => expect((await tip(page).boundingBox())!.height).toBeLessThanOrEqual(most);
 
 test('computer: one line for a new person who said events; the template is seen whole, put on in one press, and เลิกทำ takes all of it off', async ({ page }) => {
   const saved = await open(page, 1440, 900, { settings: { onboarding: signup(['event']) }, jobs: EVENTS });
-  await expect(tip(page)).toContainText('เทมเพลตบอร์ดสำหรับสายงานจัดอีเวนต์');
+  await expect(tip(page)).toContainText('เทมเพลตแนะนำ: งานอีเวนต์และสัมมนา');
   await oneLine(page, 72);
   expect(await textOverlapIssues(page)).toEqual([]); await noSideScroll(page);
   await shot(page, 'trade-tip-1440');
   await tip(page).getByRole('button', { name: /ดูเทมเพลต/ }).click();
-  await expect(chooser(page).getByRole('heading', { name: 'จัดอีเวนต์' })).toBeVisible();
+  await expect(chooser(page).getByRole('heading', { name: 'งานอีเวนต์และสัมมนา' })).toBeVisible();
   await expect(chooser(page)).toContainText('แนะนำจากสายงานที่แจ้งไว้ตอนสมัคร');
-  expect(await chooser(page).locator('.tb-board b').allInnerTexts()).toEqual([...EVENT, 'จบงานแล้ว', 'รับเงินแล้ว']);
+  expect(await chooser(page).locator('.tb-board b').allInnerTexts()).toEqual([...EVENT, 'เสร็จสิ้นงานแล้ว', 'รับเงินแล้ว']);
   await expect(chooser(page).getByRole('checkbox')).toHaveCount(0);
   expect(await textOverlapIssues(page)).toEqual([]);
   await shot(page, 'trade-one-1440');
   expect(lastSettings(saved)?.workStages).toBeUndefined(); // nothing is put on by itself
 
   await chooser(page).getByRole('button', { name: 'ใช้เทมเพลตนี้' }).click();
-  await expect(page.getByRole('tab', { name: 'บอร์ด' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'คัมบัง' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('.wb-col')).toHaveCount(10);
   await expect(tip(page)).toHaveCount(0);
   await expect.poll(() => lastSettings(saved)?.workStages?.map((stage: any) => stage.label)).toEqual(EVENT);
-  expect(lastSettings(saved)).toMatchObject({ tradeBoards: ['event'], workAbout: 'จัดอีเวนต์', stageNames: { sent: 'จบงานแล้ว' }, monthlyRevenueGoal: 20000 });
+  expect(lastSettings(saved)).toMatchObject({ tradeBoards: ['event'], workAbout: 'งานอีเวนต์และสัมมนา', stageNames: { sent: 'เสร็จสิ้นงานแล้ว' }, monthlyRevenueGoal: 20000 });
   expect(lastSettings(saved).jobColumns.map((column: any) => column.label)).toEqual(['สถานที่จัดงาน', 'จำนวนผู้ร่วมงาน', 'ต้นทุนจัดงาน', 'กำไรโดยประมาณ']);
-  await expect(page.locator('.app-toast')).toContainText('ใช้เทมเพลตจัดอีเวนต์แล้ว');
+  await expect(page.locator('.app-toast')).toContainText('ใช้เทมเพลตงานอีเวนต์และสัมมนาแล้ว');
   await shot(page, 'trade-board-on-1440');
   await page.getByTestId('toast-action').filter({ hasText: 'เลิกทำ' }).first().click();
   await expect(tip(page)).toBeVisible();
@@ -76,31 +76,31 @@ test('computer: with nothing known all the templates open; one is found, parts o
   const cards = chooser(page).locator('.tb-card'), card = (name: string) => cards.filter({ has: page.locator('b', { hasText: name }) });
   await expect(cards).toHaveCount(16);
   // The picture says what is in the template (owner, 2026-12-26: "ให้มันชัดเจนมากขึ้นว่าจะมีอะไร"): its first columns by name, a job of the trade on each.
-  await expect(card('นายหน้าอสังหา').locator('.tb-tag')).toHaveText(['รับฝากทรัพย์', 'ถ่ายรูปและลงประกาศ', 'นัดชมทรัพย์', '']);
-  await expect(card('นายหน้าอสังหา').locator('.tb-job > span')).toHaveText(['บ้านพร้อมสระ บางนา', 'คอนโด อารีย์', 'ทาวน์โฮม รามอินทรา']);
-  await expect(card('นายหน้าอสังหา')).toContainText('6 สถานะ, 4 ช่องข้อมูล, 2 ชุดงานย่อย');
+  await expect(card('นายหน้าอสังหาริมทรัพย์').locator('.tb-tag')).toHaveText(['รับฝากทรัพย์', 'จัดทำและลงประกาศ', 'นำชมทรัพย์', '']);
+  await expect(card('นายหน้าอสังหาริมทรัพย์').locator('.tb-job > span')).toHaveText(['บ้านเดี่ยวพร้อมสระ บางนา', 'คอนโดมิเนียม อารีย์', 'ทาวน์โฮม รามอินทรา']);
+  await expect(card('นายหน้าอสังหาริมทรัพย์')).toContainText('6 สถานะ, 4 ช่องข้อมูล, 2 ชุดงานย่อย');
   // Nothing in a picture is cut: every card stands whole inside it.
   expect(await cards.locator('.tb-job').evaluateAll(all => all.filter(one => { const box = one.getBoundingClientRect(), held = one.closest('.tb-thumb')!.getBoundingClientRect(); return box.bottom > held.bottom || box.right > held.right; }).length)).toBe(0);
   expect(await textOverlapIssues(page)).toEqual([]);
   await shot(page, 'trade-all-1440');
-  await chooser(page).getByRole('tab', { name: 'อสังหาและงานช่าง' }).click();
-  await expect(cards.locator('b')).toHaveText(['นายหน้าอสังหา', 'รับเหมาและงานช่าง', 'ออกแบบตกแต่งภายใน']);
+  await chooser(page).getByRole('tab', { name: 'อสังหาริมทรัพย์และงานก่อสร้าง' }).click();
+  await expect(cards.locator('b')).toHaveText(['นายหน้าอสังหาริมทรัพย์', 'รับเหมาก่อสร้างและงานช่าง', 'ออกแบบตกแต่งภายใน']);
   // Found by a word of the work itself, not only by its name, whichever kind is open.
   await chooser(page).getByLabel('ค้นหาสายงาน').fill('ปิดงบ');
   await expect(cards.locator('b')).toHaveText(['บัญชีและที่ปรึกษา']);
   await chooser(page).getByLabel('ค้นหาสายงาน').fill('เลี้ยงผึ้ง');
   await expect(chooser(page)).toContainText('ไม่พบสายงาน “เลี้ยงผึ้ง”');
   await chooser(page).getByRole('tab', { name: 'ทั้งหมด' }).click();
-  await card('รับเหมาและงานช่าง').click();
+  await card('รับเหมาก่อสร้างและงานช่าง').click();
   await chooser(page).getByRole('button', { name: 'เลือกบางรายการ' }).click();
-  for (const name of ['เตรียมวัสดุและทีม', 'ค่าแรง']) await chooser(page).getByRole('checkbox', { name }).uncheck();
-  await expect(chooser(page).locator('.tb-board b', { hasText: 'เตรียมวัสดุและทีม' })).toHaveCount(0);
+  for (const name of ['เตรียมวัสดุและทีมงาน', 'ค่าแรง']) await chooser(page).getByRole('checkbox', { name }).uncheck();
+  await expect(chooser(page).locator('.tb-board b', { hasText: 'เตรียมวัสดุและทีมงาน' })).toHaveCount(0);
   expect(await textOverlapIssues(page)).toEqual([]);
   await shot(page, 'trade-one-parts-1440');
   await chooser(page).getByRole('button', { name: 'ใช้เทมเพลตนี้' }).click();
   await expect(chooser(page)).toHaveCount(0);
-  await expect.poll(() => lastSettings(saved)?.workStages?.map((stage: any) => stage.label)).toEqual(['สำรวจหน้างาน', 'เสนอราคา', 'กำลังทำหน้างาน', 'เก็บรายละเอียด', 'รอลูกค้าตรวจรับ']);
-  expect(lastSettings(saved).jobColumns.map((column: any) => column.label)).toEqual(['ที่อยู่หน้างาน', 'ค่าวัสดุ']);
+  await expect.poll(() => lastSettings(saved)?.workStages?.map((stage: any) => stage.label)).toEqual(['สำรวจหน้างาน', 'เสนอราคา', 'ดำเนินงาน', 'เก็บรายละเอียดงาน', 'รอลูกค้าตรวจรับ']);
+  expect(lastSettings(saved).jobColumns.map((column: any) => column.label)).toEqual(['ที่ตั้งหน้างาน', 'ค่าวัสดุ']);
 
   // Another trade later, from จัดการสถานะ: what the first one brought and nothing uses goes with it, unless kept.
   await page.getByRole('button', { name: 'จัดการสถานะ' }).click();
@@ -108,18 +108,18 @@ test('computer: with nothing known all the templates open; one is found, parts o
   await card('กราฟิกและงานออกแบบ').click();
   await expect(chooser(page).getByRole('checkbox', { name: /บอร์ดเดิม/ })).toBeChecked();
   await chooser(page).getByRole('button', { name: 'ใช้เทมเพลตนี้' }).click();
-  await expect.poll(() => lastSettings(saved)?.workStages?.map((stage: any) => stage.label)).toEqual(['รับบรีฟ', 'หาแนวทาง', 'ทำแบบร่าง', 'รอลูกค้าตรวจ', 'แก้ไขงาน', 'เตรียมไฟล์ส่ง']);
+  await expect.poll(() => lastSettings(saved)?.workStages?.map((stage: any) => stage.label)).toEqual(['รับบรีฟ', 'กำหนดแนวทางออกแบบ', 'จัดทำแบบร่าง', 'รอลูกค้าตรวจสอบ', 'แก้ไขงาน', 'เตรียมไฟล์ส่งมอบ']);
   expect(lastSettings(saved).tradeBoards).toEqual(['contractor', 'design']);
 });
 
 test('phone: the line, the templates and one of them each fit the screen; the line once closed stays closed and the templates are still there', async ({ page }) => {
   const saved = await open(page, 390, 844, { settings: { onboarding: signup(['real_estate']) }, jobs: [job('j1', 'คอนโดคุณนก')] });
-  await expect(tip(page)).toContainText('เทมเพลตบอร์ดสำหรับสายงานนายหน้าอสังหา');
+  await expect(tip(page)).toContainText('นายหน้าอสังหาริมทรัพย์เทมเพลตแนะนำสำหรับคุณ');
   await oneLine(page, 92);
   expect(await textOverlapIssues(page)).toEqual([]); await noSideScroll(page);
   await shot(page, 'trade-tip-390');
-  await tip(page).getByRole('button', { name: /เทมเพลตบอร์ดสำหรับ/ }).click();
-  await expect(chooser(page).getByRole('heading', { name: 'นายหน้าอสังหา' })).toBeVisible();
+  await tip(page).getByRole('button', { name: /เทมเพลตแนะนำ/ }).click();
+  await expect(chooser(page).getByRole('heading', { name: 'นายหน้าอสังหาริมทรัพย์' })).toBeVisible();
   expect(await textOverlapIssues(page)).toEqual([]);
   await shot(page, 'trade-one-390');
   await chooser(page).getByRole('button', { name: 'เทมเพลตทั้งหมด' }).click();
@@ -132,12 +132,12 @@ test('phone: the line, the templates and one of them each fit the screen; the li
   await expect(tip(page)).toHaveCount(0);
   await expect.poll(() => lastSettings(saved)?.tradeTipClosed).toBe(true);
   // On the empty board the templates are one press away, and what is chosen there is seen at once.
-  await page.getByRole('tab', { name: 'บอร์ด' }).click();
+  await page.getByRole('tab', { name: 'คัมบัง' }).click();
   await page.getByTestId('work-board').getByRole('button', { name: /เลือกเทมเพลตบอร์ด/ }).click();
   await chooser(page).locator('.tb-card').first().click();
   await chooser(page).getByRole('button', { name: 'ใช้เทมเพลตนี้' }).click();
-  await expect.poll(async () => (await columns(page)).join(' ')).toContain('นัดชมทรัพย์');
-  await expect.poll(() => lastSettings(saved)?.stageNames).toEqual({ sent: 'โอนหรือเข้าอยู่แล้ว', paid: 'รับค่านายหน้าแล้ว' });
+  await expect.poll(async () => (await columns(page)).join(' ')).toContain('นำชมทรัพย์');
+  await expect.poll(() => lastSettings(saved)?.stageNames).toEqual({ sent: 'โอนหรือส่งมอบแล้ว', paid: 'รับค่านายหน้าแล้ว' });
   await expect(chooser(page)).toHaveCount(0);
   await noSideScroll(page);
   await shot(page, 'trade-board-on-390');
@@ -145,7 +145,7 @@ test('phone: the line, the templates and one of them each fit the screen; the li
 
 test('it stands on the empty board too, on an iPad and in the dark', async ({ page }) => {
   await open(page, 820, 1180, { path: '/calendar?view=board', settings: { workAbout: 'รับจัดงานแต่ง' }, jobs: EVENTS, dark: true });
-  await expect(tip(page)).toContainText('เทมเพลตบอร์ดสำหรับสายงานจัดงานแต่งงาน');
+  await expect(tip(page)).toContainText('เทมเพลตแนะนำ: วางแผนและจัดงานแต่งงาน');
   await oneLine(page, 72);
   expect(await textOverlapIssues(page)).toEqual([]); await noSideScroll(page);
   await shot(page, 'trade-tip-820-dark');
@@ -169,11 +169,11 @@ test('a person with statuses of their own is told nothing', async ({ page }) => 
 
 test('the narrowest phone shows the line and the templates with nothing cut or over anything else', async ({ page }) => {
   await open(page, 320, 640, { jobs: EVENTS, settings: { onboarding: signup(['construction']) } });
-  await expect(tip(page)).toContainText('รับเหมาและงานช่าง');
+  await expect(tip(page)).toContainText('รับเหมาก่อสร้างและงานช่าง');
   expect(await textOverlapIssues(page)).toEqual([]); await noSideScroll(page);
   // The page's own card closes as it is scrolled and settles once it stops: the line is brought in sight and left to settle, then pressed, as a person does.
   await tip(page).evaluate(line => line.scrollIntoView({ block: 'center' })); await page.waitForTimeout(900);
-  await tip(page).getByRole('button', { name: /เทมเพลตบอร์ดสำหรับ/ }).click();
+  await tip(page).getByRole('button', { name: /เทมเพลตแนะนำ/ }).click();
   await expect(chooser(page).getByRole('button', { name: 'ใช้เทมเพลตนี้' })).toBeInViewport();
   expect(await textOverlapIssues(page)).toEqual([]);
   await chooser(page).getByRole('button', { name: 'เทมเพลตทั้งหมด' }).click();

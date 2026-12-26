@@ -54,7 +54,7 @@ for(const [name,width,height,dark] of DEVICES)test(`${name}: the four views of �
  await open(page,width,height,'/jobs',{dark,jobs:ALL});
  const phone=name.startsWith('phone');
  const tabs=views(page).getByRole('tab');
- await expect(tabs).toHaveText([phone?'รายการ':'ตาราง','บอร์ด','ปฏิทิน','ไทม์ไลน์']);
+ await expect(tabs).toHaveText([phone?'รายการ':'ตาราง','คัมบัง','ปฏิทิน','ไทม์ไลน์']);
  await expect(page.locator('#app-splash')).toHaveCount(0);
  const places:Record<string,{x:number;y:number}>={};
  for(const [at,view] of (['table','board','calendar','timeline'] as const).entries()){
@@ -78,7 +78,7 @@ test('computer: one line in the menu, เงินค้างรับ under it
  await expect(menu.getByRole('button',{name:'ปฏิทิน',exact:true})).toHaveCount(0);
  await expect(menu.getByRole('button',{name:'ตารางงาน',exact:true})).toHaveCount(0);
  await expect(menu.getByRole('button',{name:'เงินค้างรับ',exact:true})).toBeVisible();
- await views(page).getByRole('tab',{name:'บอร์ด'}).click();
+ await views(page).getByRole('tab',{name:'คัมบัง'}).click();
  await expect(menu.getByRole('button',{name:'งาน',exact:true})).toHaveAttribute('aria-current','page');
  // back to the table with the browser's own button, and with the menu
  await page.goBack();
@@ -86,7 +86,7 @@ test('computer: one line in the menu, เงินค้างรับ under it
  await views(page).getByRole('tab',{name:'ไทม์ไลน์'}).click();
  await menu.getByRole('button',{name:'งาน',exact:true}).click();
  await expect(page.getByTestId('work-table')).toBeVisible();
- for(const [path,tab] of [['/calendar','ปฏิทิน'],['/calendar?view=board','บอร์ด'],['/calendar?view=timeline','ไทม์ไลน์'],['/calendar?view=table','ตาราง']]){
+ for(const [path,tab] of [['/calendar','ปฏิทิน'],['/calendar?view=board','คัมบัง'],['/calendar?view=timeline','ไทม์ไลน์'],['/calendar?view=table','ตาราง']]){
   await page.goto(path);
   await expect(views(page).getByRole('tab',{name:tab})).toHaveAttribute('aria-selected','true');
  }
@@ -242,7 +242,7 @@ for(const [name,width,height] of [['computer',1440,900],['ipad',834,1112],['phon
  if(phone)await expect(page.getByText('เลยกำหนด 1 งาน')).toBeVisible();
  await clear(page);await shot(page,`late-${name}`);
  // the same on the board, and on the calendar the day it went out is no longer a day to send
- await views(page).getByRole('tab',{name:'บอร์ด'}).click();
+ await views(page).getByRole('tab',{name:'คัมบัง'}).click();
  if(phone)await page.getByRole('button',{name:/^กำลังทำ/}).first().click().catch(()=>{});
  await expect(page.locator('.wb-date.is-late:visible')).toHaveCount(1);
  await clear(page);await shot(page,`late-board-${name}`);

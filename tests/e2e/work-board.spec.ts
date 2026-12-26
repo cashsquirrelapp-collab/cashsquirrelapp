@@ -51,7 +51,7 @@ const shot=async(page:Page,name:string)=>{if(process.env.SHOTS)await page.screen
 
 test('computer: the board shows each job in its stage; dragging moves it with เลิกทำ; its page has the brief, its links and files',async({page})=>{
  const saved=await open(page,1440,900);
- await expect(page.getByRole('tab',{name:'บอร์ด'})).toHaveAttribute('aria-selected','true');
+ await expect(page.getByRole('tab',{name:'คัมบัง'})).toHaveAttribute('aria-selected','true');
  await expect(column(page,'st-d1').getByTestId('board-card')).toContainText('คลิปรีวิวสกินแคร์');
  await expect(column(page,'st-brief').getByTestId('board-card')).toContainText('เลย 2 วัน');
  await expect(column(page,'none').getByTestId('board-card')).toContainText('ตัดต่อวิดีโอองค์กร');
@@ -258,7 +258,7 @@ test('computer: จัดการสถานะ renames, orders and removes; t
 for(const [width,height] of [[390,844],[360,740]] as const) test(`phone ${width}: the board one stage at a time, a move by its stage row, the job sheet, and the timeline of money by month`,async({page})=>{
  const saved=await open(page,width,height);
  const views=page.getByRole('tablist',{name:'มุมมองงาน'});
- await expect(views.getByRole('tab',{name:'บอร์ด'})).toHaveAttribute('aria-selected','true');
+ await expect(views.getByRole('tab',{name:'คัมบัง'})).toHaveAttribute('aria-selected','true');
  await expect(page.getByTestId('work-board')).toBeVisible();
  expect(await textOverlapIssues(page)).toEqual([]);await noSideScroll(page);
  await shot(page,`phone-board-${width}`);
@@ -335,7 +335,7 @@ test('iPad and dark mode: the board and the job\'s page keep their layout',async
  await expect(page.getByRole('dialog',{name:/คลิปรีวิวสกินแคร์/}).getByTestId('job-brief')).toBeVisible();
  await shot(page,'ipad-dark-job');
  await page.keyboard.press('Escape');
- await page.getByRole('tab',{name:'บอร์ด'}).click();
+ await page.getByRole('tab',{name:'คัมบัง'}).click();
  await expect(page.getByTestId('board-card').first()).toBeVisible();
  await expect(page.locator('html')).toHaveClass(/dark/);
  await page.waitForTimeout(600);
@@ -723,7 +723,7 @@ test('phone: จัดการสถานะ moves any column with the arrows,
 // "กรอบมันแอบเล็กไป ให้มันลงมาด้านล่างเลย", "เรื่องของในตารางย้ายขึ้นมาใกล้ๆ ปฏิทิน", "พวกนี้ทำให้เพิ่มสถานะได้ด้วย".
 test('computer: the table is first, reaches the foot of the page, and every cell changes where it is, a payment too',async({page})=>{
  const saved=await open(page,1440,900,'/calendar?view=table');
- await expect(page.getByRole('tablist',{name:'มุมมองงาน'}).getByRole('tab')).toHaveText([/ตาราง/,/บอร์ด/,/ปฏิทิน/,/ไทม์ไลน์/]);
+ await expect(page.getByRole('tablist',{name:'มุมมองงาน'}).getByRole('tab')).toHaveText([/ตาราง/,/คัมบัง/,/ปฏิทิน/,/ไทม์ไลน์/]);
  const sheet=page.locator('.wb-tablebox');
  await expect.poll(async()=>{const box=(await sheet.boundingBox())!;return 900-box.y-box.height;}).toBeLessThanOrEqual(40); // the page's own edge and a little air
  const row=page.locator('[data-testid="table-row"][data-job="j3"]');
@@ -760,7 +760,7 @@ test('computer: the table is first, reaches the foot of the page, and every cell
 // Owner, 2026-12-19: "เผื่อคนใช้ไม่เป็น ... ให้น้องกระรอกสามารถสร้างได้เลย". The words are ready in เลขา's window; nothing is sent by itself.
 for(const [name,width,height] of [['computer',1440,900],['phone',390,844]] as const)test(`${name}: an empty board offers เลขา, whose window opens with the words ready and sends nothing`,async({page})=>{
  await open(page,width,height,'/calendar?view=board',false,null);
- await expect(page.getByRole('tablist',{name:'มุมมองงาน'}).getByRole('tab',{name:'บอร์ด'})).toHaveAttribute('aria-selected','true');
+ await expect(page.getByRole('tablist',{name:'มุมมองงาน'}).getByRole('tab',{name:'คัมบัง'})).toHaveAttribute('aria-selected','true');
  await calm(page);
  const ask=page.getByRole('button',{name:/ให้เลขาช่วยจัดบอร์ด/});
  await expect(ask).toBeVisible();
@@ -780,8 +780,8 @@ test('computer: งาน opens on its table every time, /calendar on ปฏิ�
  const tab=(name:string)=>page.getByRole('tablist',{name:'มุมมองงาน'}).getByRole('tab',{name});
  const menu=page.locator('aside').getByRole('button',{name:'งาน',exact:true}).first();
  await expect(tab('ปฏิทิน')).toHaveAttribute('aria-selected','true');
- await tab('บอร์ด').click();await expect(page.getByTestId('work-board')).toBeVisible();
- await page.reload();await expect(tab('บอร์ด')).toHaveAttribute('aria-selected','true');
+ await tab('คัมบัง').click();await expect(page.getByTestId('work-board')).toBeVisible();
+ await page.reload();await expect(tab('คัมบัง')).toHaveAttribute('aria-selected','true');
  await menu.click();await expect(tab('ตาราง')).toHaveAttribute('aria-selected','true');await expect(page.getByTestId('work-table')).toBeVisible();
  await tab('ปฏิทิน').click();await expect(page.locator('[data-calendar-view="month"]')).toBeVisible();
  await page.locator('aside').getByRole('button',{name:'รายจ่าย',exact:true}).first().click();
@@ -794,8 +794,8 @@ for(const [name,width,height,dark] of [['390',390,844,false],['320',320,640,fals
  const views=page.getByRole('tablist',{name:'มุมมองงาน'}),bar=page.getByRole('navigation',{name:'เมนูหลัก'});
  const tops:number[]=[];
  const chosen=(view:string)=>expect(views.getByRole('tab',{name:view,exact:true})).toHaveAttribute('aria-selected','true');
- await expect(views.getByRole('tab')).toHaveText(['รายการ','บอร์ด','ปฏิทิน','ไทม์ไลน์']);
- for(const view of ['ปฏิทิน','บอร์ด','ไทม์ไลน์']){
+ await expect(views.getByRole('tab')).toHaveText(['รายการ','คัมบัง','ปฏิทิน','ไทม์ไลน์']);
+ for(const view of ['ปฏิทิน','คัมบัง','ไทม์ไลน์']){
   if(view!=='ปฏิทิน')await views.getByRole('tab',{name:view,exact:true}).click();
   await chosen(view);await clearFromTop(page);await noSideScroll(page);
   const boxes=await views.getByRole('tab').evaluateAll(all=>all.map(el=>{const r=el.getBoundingClientRect();return {top:Math.round(r.top),left:r.left,right:r.right,height:r.height,fits:el.scrollWidth<=el.clientWidth};}));
@@ -807,7 +807,7 @@ for(const [name,width,height,dark] of [['390',390,844,false],['320',320,640,fals
   const header=(await page.locator('.ksm-toolhero .ksm-hero-backdrop').boundingBox())!;
   await expect.poll(async()=>(await views.boundingBox())!.y-header.y-header.height).toBeGreaterThanOrEqual(6); // below the terracotta, not on it
   tops.push(boxes[0].top);
-  await page.waitForTimeout(350);await shot(page,`tabs-${name}-${['ปฏิทิน','บอร์ด','ไทม์ไลน์'].indexOf(view)}`);
+  await page.waitForTimeout(350);await shot(page,`tabs-${name}-${['ปฏิทิน','คัมบัง','ไทม์ไลน์'].indexOf(view)}`);
  }
  expect(new Set(tops).size).toBe(1); // the row stays under the finger from view to view
  // scrolled away, the row goes behind the pinned header, never over it
@@ -816,11 +816,11 @@ for(const [name,width,height,dark] of [['390',390,844,false],['320',320,640,fals
   return at.top>=head.bottom||!el.contains(document.elementFromPoint(at.left+at.width/8,Math.min(at.bottom,head.bottom)-6));})).toBe(true);
  await page.waitForTimeout(350);await shot(page,`tabs-${name}-scrolled`);
  await page.locator('#main-content').evaluate(el=>el.scrollTo(0,0));
- await views.getByRole('tab',{name:'บอร์ด',exact:true}).click();await chosen('บอร์ด');
+ await views.getByRole('tab',{name:'คัมบัง',exact:true}).click();await chosen('คัมบัง');
  await bar.getByRole('button',{name:'ปฏิทิน',exact:true}).click();await chosen('ปฏิทิน');
- await views.getByRole('tab',{name:'บอร์ด',exact:true}).click();await chosen('บอร์ด');
+ await views.getByRole('tab',{name:'คัมบัง',exact:true}).click();await chosen('คัมบัง');
  await bar.getByRole('button',{name:'งาน',exact:true}).click();await chosen('รายการ');
- await page.goBack();await chosen('บอร์ด'); // back to where it was left
+ await page.goBack();await chosen('คัมบัง'); // back to where it was left
  await bar.getByRole('button',{name:'งาน',exact:true}).click();await chosen('รายการ');
  await bar.getByRole('button',{name:'ปฏิทิน',exact:true}).click();await chosen('ปฏิทิน');
 });

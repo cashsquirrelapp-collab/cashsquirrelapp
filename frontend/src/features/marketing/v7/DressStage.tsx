@@ -13,14 +13,14 @@ const CAMERA = 'camera', SEA = 'sea';
 const SHOWN = ['seadesk', 'bangkok', 'seacafe', 'camera', 'mist', 'music', 'road', 'notes'] as const satisfies readonly BoardCoverId[];
 type Shown = typeof SHOWN[number];
 const LOOKS: Record<Shown, { title: string; line: string; pins: { file?: string; text: string; tone?: number }[] }> = {
-  music: { title: T('สตูดิโอของฉัน'), line: T('เริ่มเช้า เลิกตรงเวลา'), pins: [{ text: T('หยุดวันอาทิตย์'), tone: 4 }, { file: CAMERA, text: T('กล้องตัวใหม่') }, { text: T('ลูกค้าประจำ 5 ราย'), tone: 3 }] },
-  notes: { title: T('คิวงานปีหน้า'), line: T('เดือนละ 8 งานกำลังดี'), pins: [{ file: SEA, text: T('ทะเลเมษา') }, { text: T('รับงานถึงวันที่ 20'), tone: 1 }, { text: T('หยุดวันอาทิตย์'), tone: 2 }] },
-  camera: { title: T('ปีนี้ต้องได้กล้อง'), line: T('เก็บจากค่างานทุกเดือน'), pins: [{ file: CAMERA, text: T('กล้องตัวใหม่') }, { text: T('เดือนละ 3,000'), tone: 1 }, { file: SEA, text: T('ถ่ายที่ทะเล') }] },
-  bangkok: { title: T('เก็บเงินให้ครบทุกงาน'), line: T('ส่งงานวันไหน วางบิลวันนั้น'), pins: [{ text: T('ขอมัดจำก่อนเริ่ม'), tone: 0 }, { text: T('ลูกค้าประจำ 5 ราย'), tone: 3 }, { file: CAMERA, text: T('กล้องตัวใหม่') }] },
-  mist: { title: T('ปี 2570'), line: T('ขึ้นดอยให้ได้สักครั้ง'), pins: [{ text: T('พักร้อน 10 วัน'), tone: 1 }, { file: CAMERA, text: T('กล้องตัวใหม่') }, { file: SEA, text: T('ทะเลเมษา') }] },
-  road: { title: T('จากฟรีแลนซ์สู่สตูดิโอ'), line: T('ทีละงาน ทีละก้าว'), pins: [{ text: T('หาทีมตัดต่อ 1 คน'), tone: 4 }, { file: CAMERA, text: T('กล้องตัวใหม่') }, { text: T('เช่าห้องทำงาน'), tone: 1 }] },
-  seadesk: { title: T('งานของมิ้นท์ 2570'), line: T('รับแต่งานที่อยากทำ'), pins: [{ file: CAMERA, text: T('กล้องตัวใหม่') }, { text: T('งานเสร็จก่อนห้าโมง'), tone: 1 }, { file: SEA, text: T('ทะเลเมษา') }] },
-  seacafe: { title: T('บอร์ดของมิ้นท์'), line: T('งานดี ลูกค้าดี นอนเร็ว'), pins: [{ file: SEA, text: T('ทะเลเมษา') }, { text: T('นอนก่อนเที่ยงคืน'), tone: 4 }, { file: CAMERA, text: T('กล้องตัวใหม่') }] },
+  music: { title: T('สตูดิโอของฉัน'), line: T('เริ่มและเลิกงานตรงเวลา'), pins: [{ text: T('หยุดทุกวันอาทิตย์'), tone: 4 }, { file: CAMERA, text: T('กล้องใหม่') }, { text: T('ลูกค้าประจำ 5 ราย'), tone: 3 }] },
+  notes: { title: T('แผนงานปีหน้า'), line: T('รับงานเดือนละ 8 งาน'), pins: [{ file: SEA, text: T('ทริปทะเล') }, { text: T('รับงานถึงวันที่ 20'), tone: 1 }, { text: T('หยุดทุกวันอาทิตย์'), tone: 2 }] },
+  camera: { title: T('เป้าหมายปีนี้ กล้องใหม่'), line: T('ออมจากรายได้ทุกเดือน'), pins: [{ file: CAMERA, text: T('กล้องใหม่') }, { text: T('ออมเดือนละ 3,000'), tone: 1 }, { file: SEA, text: T('งานริมทะเล') }] },
+  bangkok: { title: T('รับชำระครบทุกงาน'), line: T('วางบิลในวันส่งงาน'), pins: [{ text: T('รับมัดจำก่อนเริ่มงาน'), tone: 0 }, { text: T('ลูกค้าประจำ 5 ราย'), tone: 3 }, { file: CAMERA, text: T('กล้องใหม่') }] },
+  mist: { title: T('ปี 2570'), line: T('ท่องเที่ยวภาคเหนือ 1 ครั้ง'), pins: [{ text: T('ลาพักร้อน 10 วัน'), tone: 1 }, { file: CAMERA, text: T('กล้องใหม่') }, { file: SEA, text: T('ทริปทะเล') }] },
+  road: { title: T('จากฟรีแลนซ์สู่สตูดิโอ'), line: T('เติบโตอย่างเป็นขั้นตอน'), pins: [{ text: T('เพิ่มทีมตัดต่อ 1 คน'), tone: 4 }, { file: CAMERA, text: T('กล้องใหม่') }, { text: T('เช่าสำนักงาน'), tone: 1 }] },
+  seadesk: { title: T('แผนงานของมิ้นท์ 2570'), line: T('คัดเลือกงานที่ถนัด'), pins: [{ file: CAMERA, text: T('กล้องใหม่') }, { text: T('เสร็จงานก่อน 17:00 น.'), tone: 1 }, { file: SEA, text: T('ทริปทะเล') }] },
+  seacafe: { title: T('บอร์ดของมิ้นท์'), line: T('งานมีคุณภาพ พักผ่อนเพียงพอ'), pins: [{ file: SEA, text: T('ทริปทะเล') }, { text: T('เข้านอนก่อนเที่ยงคืน'), tone: 4 }, { file: CAMERA, text: T('กล้องใหม่') }] },
 };
 // The figures of the same made-up December as the board's picture above (scripts/landing/plannerData.ts).
 const SAMPLE = { figures: { received: 43500, owed: 93100, open: 6 }, src: (id: string) => `/landing-v7/pins/${id}.webp` };

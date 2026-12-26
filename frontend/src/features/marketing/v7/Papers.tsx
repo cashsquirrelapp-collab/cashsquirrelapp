@@ -19,8 +19,8 @@ const PaperSheet = React.lazy(() => import('./PaperSheet'));
 // Both files come from scripts/make-landing-line-samples.mts, so the chat and the paper never disagree. The page's small print is not
 // meant to be read at this size: the amount and where the money stands are said large on it.
 const DOCS: { id: string; name: string; when: string; line: string; thread: ChatThread; time: string; state: string }[] = [
-  { id: 'quote', name: T('ใบเสนอราคา'), when: T('ก่อนเริ่มงาน'), line: T('ส่งลิงก์ให้ลูกค้าเปิดดูและเซ็นยืนยันได้'), thread: 'storyQuote', time: '09:20', state: T('รอลูกค้ายืนยัน') },
-  { id: 'bill', name: T('ใบแจ้งหนี้'), when: T('ส่งงานแล้ว'), line: T('แจ้งยอดชำระ คิดหัก ณ ที่จ่ายให้'), thread: 'storyBill', time: '16:35', state: T('รอรับเงิน') },
+  { id: 'quote', name: T('ใบเสนอราคา'), when: T('ก่อนเริ่มงาน'), line: T('ส่งลิงก์ให้ลูกค้าตรวจสอบและลงนามยืนยัน'), thread: 'storyQuote', time: '09:20', state: T('รอลูกค้ายืนยัน') },
+  { id: 'bill', name: T('ใบแจ้งหนี้'), when: T('ส่งงานแล้ว'), line: T('แจ้งยอดชำระ พร้อมคำนวณภาษีหัก ณ ที่จ่าย'), thread: 'storyBill', time: '16:35', state: T('รอรับเงิน') },
   { id: 'receipt', name: T('ใบเสร็จ'), when: T('เงินเข้าแล้ว'), line: T('ออกใบเสร็จรับเงินให้ลูกค้าได้ทันที'), thread: 'storyReceipt', time: '18:25', state: T('ชำระแล้ว') },
 ];
 /** Each document as the server saves it, with what the client pays as the server's own card says it (written by the sample script). */
@@ -55,8 +55,8 @@ export function Papers() {
     <section id="cl-docs" className="v8-docs" aria-labelledby="cl-docs-title" ref={part}>
       <div className="v8-docs-words">
         <span className="cl-eyebrow">{tr('เอกสาร')}</span>
-        <h2 id="cl-docs-title"><span className="gl-nw">{trc('docs', 'ใบเสนอราคาถึงใบเสร็จ')}</span><wbr /> <span className="gl-nw cl-grad">{wide ? trc('docs', 'ออกได้ในประโยคเดียว') : trc('docs', 'พิมพ์บอกใน LINE ได้เลย')}</span></h2>
-        <p>{keep(tr(wide ? 'พิมพ์บอกเลขาใน LINE หรือกรอกในแอปบนคอม ได้เอกสารแบบฟอร์มมาตรฐาน ส่งลูกค้าเป็น PDF หรือลิงก์' : 'พิมพ์บอกเลขาประโยคเดียว ได้เอกสารแบบฟอร์มมาตรฐาน ส่งลูกค้าเป็น PDF หรือลิงก์'))}</p>
+        <h2 id="cl-docs-title"><span className="gl-nw">{trc('docs', 'ใบเสนอราคาถึงใบเสร็จ')}</span><wbr /> <span className="gl-nw cl-grad">{wide ? trc('docs', 'จัดทำได้ในประโยคเดียว') : trc('docs', 'สั่งงานผ่าน LINE ได้ทันที')}</span></h2>
+        <p>{keep(tr(wide ? 'แจ้งเลขาใน LINE หรือกรอกข้อมูลบนคอมพิวเตอร์ รับเอกสารแบบฟอร์มมาตรฐาน พร้อมส่งลูกค้าเป็น PDF หรือลิงก์' : 'แจ้งเลขาเพียงประโยคเดียว รับเอกสารแบบฟอร์มมาตรฐาน พร้อมส่งลูกค้าเป็น PDF หรือลิงก์'))}</p>
       </div>
       <div className="v8-reasons v8-docs-steps" role="group" aria-label={tr('ชนิดเอกสาร')}>
         {DOCS.map((doc, n) => (
@@ -73,7 +73,7 @@ export function Papers() {
           </div>
         </div>
       </div>
-      <small className="v7-scene-plan v8-docs-plan">{tr('Free ออกเอกสารได้ {0} ฉบับต่อเดือน', PLAN_LIMITS.free.documentsPerMonth ?? 0)}</small>
+      <small className="v7-scene-plan v8-docs-plan">{tr('แพ็กเกจ Free ออกเอกสารได้ {0} ฉบับต่อเดือน', PLAN_LIMITS.free.documentsPerMonth ?? 0)}</small>
     </section>
   );
 }

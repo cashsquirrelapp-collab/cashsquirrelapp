@@ -114,7 +114,7 @@ test('computer: on the job itself: one clip, one charge, one file, one field, th
  await right(page,part('คลิป 1').locator('.wb-part-day'),'เอาวันออก');
  await expect.poll(()=>lastJob(saved,'lot')?.parts[0].date??null).toBeNull();
  // on the board of the clips, and on a clip's own page
- await box.getByRole('button',{name:'บอร์ด'}).click();
+ await box.getByRole('button',{name:'คัมบัง'}).click();
  await right(page,card(page,'p-3'),'ลบงานย่อย');
  await expect.poll(()=>lastJob(saved,'lot')?.parts.map((p:any)=>p.id)).toEqual(['p-1','p-2']);
  await card(page,'p-2').click();

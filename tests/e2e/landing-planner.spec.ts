@@ -9,10 +9,10 @@ import { textOverlapIssues } from './textOverlap';
 // 9,215 received. Then ตารางงาน's four views on a computer. With reduced motion everything is there from the start; the last tests are the motion.
 
 const TIMES = ['09:12', '09:15', '09:16', '14:20', '16:30', '17:45', '18:20', '20:05'];
-const SCENES = ['งานเข้ามาทางแชต', 'พิมพ์บอกเลขา ประโยคเดียว', 'งานขึ้นบอร์ดทันที', 'ลูกค้าขอแก้เพิ่ม ยอดขยับให้เอง', 'ถึงเวลาส่ง เลขาเตือนใน LINE', 'เงินยังไม่เข้า เลขาไม่ลืม', 'เงินเข้าบัญชีแล้ว', 'ถึงหน้าภาษี เอกสารก็พร้อม'];
+const SCENES = ['รับงานผ่านแชต', 'แจ้งเลขาเพียง ประโยคเดียว', 'งานแสดงบนบอร์ดทันที', 'ลูกค้าขอแก้ไขเพิ่ม ยอดเงินปรับอัตโนมัติ', 'ถึงกำหนดส่งงาน เลขาแจ้งเตือนใน LINE', 'ติดตามยอดค้างรับ ได้ครบทุกงาน', 'ได้รับชำระเรียบร้อย', 'ถึงกำหนดยื่นภาษี เอกสารพร้อมใช้งาน'];
 /** What each scene's phone shows: a chat's words, or a picture of the app by its name. */
 const SHOWN: (RegExp | { picture: RegExp })[] = [
-  /9,000 บาท แก้ฟรี 2 ครั้ง/, /฿9,000[\s\S]*ตัดคลิปโปรโมต[\s\S]*16:30/, { picture: /^หน้าตารางงานแบบบอร์ดบนมือถือ$/ }, { picture: /แก้ 3 ครั้ง คิดเงินเพิ่ม 500 บาท ยอดเป็น 9,500 บาท/ },
+  /9,000 บาท แก้ฟรี 2 ครั้ง/, /฿9,000[\s\S]*ตัดคลิปโปรโมต[\s\S]*16:30/, { picture: /^หน้าตารางงานแบบคัมบังบนมือถือ$/ }, { picture: /แก้ 3 ครั้ง คิดเงินเพิ่ม 500 บาท ยอดเป็น 9,500 บาท/ },
   /ส่งงานแล้ว[\s\S]*฿9,500[\s\S]*17:45/, /ขอ QR 9,215/, /9,215[\s\S]*285/, /50 ทวิ[\s\S]*฿9,500[\s\S]*฿285/,
 ];
 
@@ -123,11 +123,11 @@ for (const [width, height] of [[390, 844], [320, 568]] as const) {
 
 test('the plan each scene needs, from shared/plans.ts, and the phone\'s four views on the board scene', async ({ page }) => {
   await open(page, 390, 844);
-  await expect(page.locator('.v7-scene[data-scene="note"] .v7-scene-plan')).toHaveText(`Free ตั้งเตือนได้ ${PLAN_LIMITS.free.timedRemindersPerMonth} ครั้งต่อเดือน`);
+  await expect(page.locator('.v7-scene[data-scene="note"] .v7-scene-plan')).toHaveText(`แพ็กเกจ Free ตั้งการแจ้งเตือนได้ ${PLAN_LIMITS.free.timedRemindersPerMonth} ครั้งต่อเดือน`);
   await expect(page.locator('.v7-scene[data-scene="tax"] .v7-scene-plan')).toHaveText(`พื้นที่เก็บไฟล์ Free ${spaceLabel(PLAN_LIMITS.free.vaultBytes)} · ผู้ช่วยภาษีอยู่ใน Pro`);
   const board = page.locator('.v7-scene[data-scene="board"]');
-  await expect(board.getByRole('button')).toHaveText(['บอร์ด', 'ปฏิทิน', 'รายการ', 'ไทม์ไลน์']);
-  for (const name of ['ปฏิทิน', 'รายการ', 'ไทม์ไลน์', 'บอร์ด']) {
+  await expect(board.getByRole('button')).toHaveText(['คัมบัง', 'ปฏิทิน', 'รายการ', 'ไทม์ไลน์']);
+  for (const name of ['ปฏิทิน', 'รายการ', 'ไทม์ไลน์', 'คัมบัง']) {
     await board.getByRole('button', { name }).click();
     await expect(board.locator('img.is-on')).toHaveCount(1);
     await expect(board.locator('img.is-on')).toHaveAccessibleName(`หน้าตารางงานแบบ${name}บนมือถือ`);
@@ -137,8 +137,8 @@ test('the plan each scene needs, from shared/plans.ts, and the phone\'s four vie
 for (const [width, height] of [[1440, 900], [1024, 768], [820, 1180], [390, 844], [320, 568]] as const) {
   test(`${width}×${height}: the big board on a computer, four views, each whole, then what it works with`, async ({ page }) => {
     await open(page, width, height);
-    const part = page.locator('#cl-planner'), names = ['บอร์ด', 'ปฏิทิน', 'ตาราง', 'ไทม์ไลน์'];
-    await expect(part.getByRole('heading', { level: 2 })).toHaveText(/อยากเห็นทุกงานพร้อมกัน\s*เปิดบอร์ดใหญ่ในคอม/);
+    const part = page.locator('#cl-planner'), names = ['คัมบัง', 'ปฏิทิน', 'ตาราง', 'ไทม์ไลน์'];
+    await expect(part.getByRole('heading', { level: 2 })).toHaveText(/บริหารทุกงานในที่เดียว\s*ด้วยกระดานคัมบัง/);
     const title = await part.locator('h2 .gl-nw').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect()).every(box => box.left >= 0 && box.right <= innerWidth));
     expect(title).toBe(true);
     await expect(part.locator('.v7-tabs').getByRole('button')).toHaveText(names);
@@ -226,7 +226,7 @@ test('with motion on, a phone: the job drops into the board, then its four views
   await expect(scene.locator('.v7-drop b')).toHaveCSS('opacity', '1');
   await expect(scene.locator('.v7-drop i')).toHaveCSS('opacity', '0');
   const top = (await tile.boundingBox())!.y;
-  for (const [share, name] of [[0.2, 'บอร์ด'], [0.45, 'ปฏิทิน'], [0.68, 'รายการ'], [0.92, 'ไทม์ไลน์'], [0.45, 'ปฏิทิน'], [0.1, 'บอร์ด']] as const) {
+  for (const [share, name] of [[0.2, 'คัมบัง'], [0.45, 'ปฏิทิน'], [0.68, 'รายการ'], [0.92, 'ไทม์ไลน์'], [0.45, 'ปฏิทิน'], [0.1, 'คัมบัง']] as const) {
     await page.evaluate(y => window.scrollTo(0, y), start + run * share);
     await expect(scene.getByRole('button', { pressed: true })).toHaveText(name);
     expect(Math.abs((await tile.boundingBox())!.y - top), name).toBeLessThan(2); // it stays
@@ -263,7 +263,7 @@ test('with reduced motion nothing waits: no card in the air, no coins, the board
 });
 
 // แต่งบอร์ด (owner, 2026-12-22: "บอร์ดเป็นจุดขายหลักของหน้า landing ด้วย เลยอยากให้ส่วนนี้สวยที่สุด"): the app's own cover, to try.
-const DRESSED = [['ห้องอัดเพลง', 'สตูดิโอของฉัน'], ['ดอยเช้าหมอก', 'ปี 2570'], ['โต๊ะริมทะเล', 'งานของมิ้นท์ 2570'], ['คาเฟ่ริมทะเล', 'บอร์ดของมิ้นท์']] as const;
+const DRESSED = [['ห้องอัดเพลง', 'สตูดิโอของฉัน'], ['ดอยเช้าหมอก', 'ปี 2570'], ['โต๊ะริมทะเล', 'แผนงานของมิ้นท์ 2570'], ['คาเฟ่ริมทะเล', 'บอร์ดของมิ้นท์']] as const;
 const shoot = async (page: Page, name: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }); };
 for (const [width, height] of [[1440, 900], [820, 1180], [390, 844], [320, 568]] as const) {
   test(`${width}×${height}: the board dressed eight ways, a press changes it, nothing covered or cut`, async ({ page }) => {
@@ -314,13 +314,13 @@ for (const [width, height] of [[1440, 900], [1024, 768], [820, 1180], [390, 844]
   await bring(page, '#cl-templates .v9-window', 0, true);
   const start = await column(0);
   await expect.poll(() => column(0), { timeout: 6000 }).toBeGreaterThan(start + 100); // one status on
-  await expect.poll(() => part.locator('.v9-window h3').textContent(), { timeout: 9000 }).not.toBe('จัดอีเวนต์'); // then the next trade
-  await trades.filter({ hasText: 'จัดงานแต่งงาน' }).click();
-  await expect(part.locator('.v9-window h3')).toHaveText('จัดงานแต่งงาน');
-  await expect(trades.filter({ hasText: 'จัดงานแต่งงาน' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(trades.filter({ hasText: 'จัดงานแต่งงาน' })).toBeInViewport({ ratio: 0.95 });
+  await expect.poll(() => part.locator('.v9-window h3').textContent(), { timeout: 9000 }).not.toBe('งานอีเวนต์และสัมมนา'); // then the next trade
+  await trades.filter({ hasText: 'วางแผนและจัดงานแต่งงาน' }).click();
+  await expect(part.locator('.v9-window h3')).toHaveText('วางแผนและจัดงานแต่งงาน');
+  await expect(trades.filter({ hasText: 'วางแผนและจัดงานแต่งงาน' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(trades.filter({ hasText: 'วางแผนและจัดงานแต่งงาน' })).toBeInViewport({ ratio: 0.95 });
   await page.waitForTimeout(6500);
-  await expect(part.locator('.v9-window h3')).toHaveText('จัดงานแต่งงาน');
+  await expect(part.locator('.v9-window h3')).toHaveText('วางแผนและจัดงานแต่งงาน');
   expect(await textOverlapIssues(page)).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
@@ -332,7 +332,7 @@ test('with reduced motion the trades wait to be pressed and nothing moves', asyn
   const start = await at();
   await page.waitForTimeout(6500);
   expect(await at()).toBe(start);
-  await expect(part.locator('.v9-window h3')).toHaveText('จัดอีเวนต์');
-  await part.getByRole('button', { name: 'นายหน้าอสังหา' }).click();
-  await expect(part.locator('.v9-window h3')).toHaveText('นายหน้าอสังหา');
+  await expect(part.locator('.v9-window h3')).toHaveText('งานอีเวนต์และสัมมนา');
+  await part.getByRole('button', { name: 'นายหน้าอสังหาริมทรัพย์' }).click();
+  await expect(part.locator('.v9-window h3')).toHaveText('นายหน้าอสังหาริมทรัพย์');
 });

@@ -84,7 +84,7 @@ export default function TemplatesStage() {
         <header><h3>{say(board.label)}</h3><p>{say(board.about)}</p></header>
         <Board key={board.id} board={board} moved={moved} />
       </div>
-      <p className="v9-line">{tr("มีให้เลือก {0} แบบ แก้ไขได้ทุกช่อง", BOARDS.length)}</p>
+      <p className="v9-line">{tr("{0} เทมเพลต ปรับแก้ได้ทุกสถานะ", BOARDS.length)}</p>
     </div>
   );
 }

@@ -11,7 +11,7 @@ import { sampleUser } from './sampleData';
 export const PLANNER_NOW = '2026-12-14T10:00:00+07:00';
 export const plannerUser = sampleUser;
 
-export const STAGES = [{ id: 'st-draft', label: 'กำลังทำ', tone: 7 }];
+export const STAGES = [{ id: 'st-draft', label: 'ดำเนินการ', tone: 7 }];
 export const STAGE_NAMES = { none: 'รับบรีฟ' };
 
 const day = (d: number) => `2026-12-${String(d).padStart(2, '0')}`;
@@ -31,7 +31,7 @@ const CLIPS: JobPart[] = Array.from({ length: 10 }, (_, i) => ({
 /** The landing's story (v7/Story.tsx): one job, taken in the morning and paid the same evening. Three clips for 9,000, two rounds
  *  of edits free, the third 500. The figures match the LINE chats (scripts/make-landing-line-samples.mts). */
 const STORY_CLIPS = (done: number): JobPart[] => [1, 2, 3].map(n => ({ id: `s-${n}`, name: `คลิป ${n}`, date: day(14), ...(n <= done ? { sent: true, sentDate: day(14) } : { stage: 'st-draft' }) }));
-const EDITS = { extras: [{ id: 'ex-edit', name: 'แก้เกิน 2 ครั้ง', price: 500, free: 2, count: 3 }] };
+const EDITS = { extras: [{ id: 'ex-edit', name: 'แก้ไขเกิน 2 ครั้ง', price: 500, free: 2, count: 3 }] };
 export const STORY = {
   morning: open('job-story', 'ตัดคลิปโปรโมต', 'ร้านกาแฟดี', 'ตัดต่อวิดีโอ', 9000, 14, day(14)),
   edits: open('job-story', 'ตัดคลิปโปรโมต', 'ร้านกาแฟดี', 'ตัดต่อวิดีโอ', 9500, 14, day(14), { workStage: 'st-draft', parts: STORY_CLIPS(2), ...EDITS }),
@@ -44,7 +44,7 @@ export const plannerJobs: Job[] = [
   open('job-brief-2', 'วิดีโองานแต่ง', 'คุณบีม', 'ถ่ายวิดีโอ', 18000, 26, '2027-01-05', { status: 'partial', paymentStatus: 'partial', received: 5000, pending: 13000, depositAmount: 5000, depositDate: day(3) }),
   open('job-banner', 'แบนเนอร์โปรโมชัน', 'ร้านหนังสือดี', 'กราฟิก', 4500, 23, day(29)),
   open('job-logo', 'ออกแบบโลโก้', 'สตูดิโอซี', 'กราฟิก', 12000, 17, day(24), { workStage: 'st-draft' }),
-  open('job-review', 'รีวิวสกินแคร์', 'แบรนด์บี', 'รีวิว', 6600, 15, day(30), { workStage: 'st-draft', extras: [{ id: 'ex-draft', name: 'แก้เกิน 4 ดราฟ', price: 300, free: 4, count: 6 }] }),
+  open('job-review', 'รีวิวสกินแคร์', 'แบรนด์บี', 'รีวิว', 6600, 15, day(30), { workStage: 'st-draft', extras: [{ id: 'ex-draft', name: 'แก้ไขเกิน 4 ดราฟต์', price: 300, free: 4, count: 6 }] }),
   open('job-lot', 'คลิปสั้น 10 คลิป', 'แบรนด์เอ', 'ตัดต่อวิดีโอ', 30000, 28, '2027-01-04', { workStage: 'st-draft', status: 'partial', paymentStatus: 'partial', received: 10000, pending: 20000, depositAmount: 10000, depositDate: day(1), parts: CLIPS }),
   open('job-talk', 'วิดีโอสัมภาษณ์', 'เอเจนซี่ดี', 'ถ่ายวิดีโอ', 15000, 9, day(18), { isPosted: true }),
   open('job-photo', 'ถ่ายภาพสินค้า', 'แบรนด์อี', 'ถ่ายภาพ', 7500, 11, day(21), { isPosted: true }),
@@ -55,10 +55,10 @@ export const plannerJobs: Job[] = [
 ];
 
 export const plannerExpenses = [
-  { id: 'exp-1', name: 'ยิงแอดหาลูกค้า', category: 'ค่าโฆษณา/ยิงแอด', amount: 800, date: day(3) },
+  { id: 'exp-1', name: 'โฆษณาออนไลน์', category: 'ค่าโฆษณา/ยิงแอด', amount: 800, date: day(3) },
   { id: 'exp-2', name: 'ค่าเดินทางไปถ่ายงาน', category: 'ค่าเดินทาง/น้ำมัน', amount: 640, date: day(5) },
   { id: 'exp-3', name: 'เช่าไฟสตูดิโอ', category: 'ค่าอุปกรณ์/ซอฟต์แวร์', amount: 1800, date: day(9) },
-  { id: 'exp-4', name: 'ข้าวทีมงาน', category: 'อาหาร/รับรองลูกค้า', amount: 460, date: day(9) },
+  { id: 'exp-4', name: 'อาหารทีมงาน', category: 'อาหาร/รับรองลูกค้า', amount: 460, date: day(9) },
 ];
 
 const meet = (id: string, title: string, d: number, start: string, end: string, over: Partial<Appointment> = {}): Appointment =>
@@ -70,8 +70,8 @@ export const plannerAppointments: Appointment[] = [
 /** Their board, dressed (แต่งบอร์ด): the two pictures are photographs, frontend/public/landing-v7/pins. */
 export const PIN_FILES = { '00000000-0000-4000-8000-000000000001': 'camera', '00000000-0000-4000-8000-000000000002': 'sea' } as const;
 const [CAMERA, SEA] = Object.keys(PIN_FILES);
-export const plannerLook: BoardLook = { cover: 'seadesk', title: 'งานของมิ้นท์ 2570', line: 'รับแต่งานที่อยากทำ ส่งตรงเวลา เงินเข้าครบ', paper: 'dots', pins: [
-  { id: 'pin-camera', file: CAMERA, text: 'กล้องตัวใหม่' }, { id: 'pin-note', text: 'งานเสร็จก่อนห้าโมง', tone: 1 }, { id: 'pin-beach', file: SEA, text: 'ทะเลเมษา' }] };
+export const plannerLook: BoardLook = { cover: 'seadesk', title: 'แผนงานปี 2570', line: 'ส่งมอบตรงเวลา รับชำระครบทุกงาน', paper: 'dots', pins: [
+  { id: 'pin-camera', file: CAMERA, text: 'กล้องใหม่' }, { id: 'pin-note', text: 'เสร็จงานก่อน 17:00 น.', tone: 1 }, { id: 'pin-beach', file: SEA, text: 'ทริปทะเล' }] };
 
 export const plannerSettings = {
   monthlyExpense: 0, monthlyRevenueGoal: 30000, savingsPercentage: 20, profileSetupCompleted: true, userPersona: 'freelance',

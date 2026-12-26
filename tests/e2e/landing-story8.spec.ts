@@ -29,7 +29,7 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 568]] as const) {
   test(`${width}×${height}: who it is for, by kind of work, over the five notes`, async ({ page }) => {
     await open(page, width, height);
     const who = page.locator('.cl-problem .v8-who');
-    await expect(who.locator('li')).toHaveText(['เหมาะกับ', 'คนตัดต่อ', 'ช่างภาพ', 'ครีเอเตอร์', 'ติวเตอร์', 'แอดมินเพจ', 'คนรับงานเสริม']);
+    await expect(who.locator('li')).toHaveText(['เหมาะกับ', 'นักตัดต่อวิดีโอ', 'ช่างภาพ', 'ครีเอเตอร์', 'ติวเตอร์', 'ผู้ดูแลเพจ', 'ผู้รับงานเสริม']);
     await bring(page, '.cl-problem');
     const boxes = await page.evaluate(() => ({ who: document.querySelector('.v8-who')!.getBoundingClientRect().bottom, head: document.querySelector('.cl-problem-head')!.getBoundingClientRect().top, wide: document.documentElement.scrollWidth - innerWidth }));
     expect(boxes.who).toBeLessThanOrEqual(boxes.head);
@@ -44,9 +44,9 @@ for (const [width, height] of SIZES) {
   test(`${width}×${height}: how it is better, three things as they were and as they are, nothing covered`, async ({ page }) => {
     await open(page, width, height);
     const part = page.locator('#cl-better');
-    await expect(part.getByRole('heading', { level: 2 })).toHaveText(/มีเลขากระรอกแล้ว\s*ดีกว่าจดเองยังไง/);
-    await expect(part.locator('.v8-was p > span')).toHaveText([/จดงานไว้ในโน้ต\s*ในแชต ในหัว/, /ลูกค้าทักมา\s*ถึงนึกได้ว่าต้องส่งวันนี้/, /สิ้นเดือน\s*ถึงรู้ว่าเงินไม่พอ/]);
-    await expect(part.locator('.v8-now p > span')).toHaveText([/พิมพ์บอกครั้งเดียว\s*งานอยู่ครบในตารางงาน/, /ถึงเวลาส่ง\s*เลขาเตือนก่อน/, /เห็นทั้งเดือน\s*เงินเข้าเท่าไร จ่ายไปเท่าไร/]);
+    await expect(part.getByRole('heading', { level: 2 })).toHaveText(/เลขากระรอก\s*ต่างจากจดเองอย่างไร/);
+    await expect(part.locator('.v8-was p > span')).toHaveText([/ข้อมูลงานกระจาย\s*อยู่หลายที่/, /ทราบกำหนดส่ง\s*เมื่อลูกค้าสอบถาม/, /ทราบว่าเงินไม่พอ\s*เมื่อถึงสิ้นเดือน/]);
+    await expect(part.locator('.v8-now p > span')).toHaveText([/แจ้งเพียงครั้งเดียว\s*งานครบในตารางงาน/, /ถึงกำหนดส่งงาน\s*เลขาแจ้งเตือนให้/, /เห็นภาพรวมทั้งเดือน\s*ทั้งรายรับและรายจ่าย/]);
     // Krarok reminds the person; it never writes to the client and never chases anyone
     await expect(part).not.toContainText('ทวง');
     await bring(page, '#cl-better');
@@ -82,11 +82,11 @@ for (const [width, height] of SIZES) {
     await open(page, width, height);
     const wide = width >= 744, part = page.locator('#cl-line');
     await expect(part.locator('.cl-eyebrow')).toHaveText('ทำไมต้องเชื่อม LINE');
-    await expect(part.getByRole('heading', { level: 2 })).toHaveText(wide ? /จัดงานบนคอม\s*บอกงานใน LINE/ : /ใช้ใน LINE\s*ที่เปิดอยู่ทุกวัน/);
-    await expect(part).toContainText(wide ? 'ข้อมูลชุดเดียวกัน' : 'ข้อมูลชุดเดียวกับบนเว็บ');
+    await expect(part.getByRole('heading', { level: 2 })).toHaveText(wide ? /บริหารงานบนเว็บไซต์\s*บันทึกงานผ่าน LINE/ : /ใช้งานผ่าน LINE\s*ที่คุณใช้ทุกวัน/);
+    await expect(part).toContainText(wide ? 'ข้อมูลเชื่อมโยงกันทุกอุปกรณ์' : 'ข้อมูลตรงกับบนเว็บไซต์');
     await bring(page, '#cl-line');
     const reasons = part.locator('.v8-reasons button');
-    await expect(reasons.locator('b')).toHaveText(['พิมพ์บอก เลขาบันทึกให้', 'ถึงเวลา เตือนใน LINE', 'ส่งรูปสลิป เลขาอ่านให้']);
+    await expect(reasons.locator('b')).toHaveText(['แจ้งรายการ เลขาบันทึกให้', 'แจ้งเตือนตามกำหนดใน LINE', 'ส่งภาพสลิป เลขาอ่านให้']);
     await expect(reasons.nth(0)).toHaveAttribute('aria-pressed', 'true');
     const phone = part.locator('.v8-line-phone'), desk = part.locator('.v8-line-window');
     await expect(phone).toContainText(/ค่าข้าวกับลูกค้า 240[\s\S]*−฿240[\s\S]*\+฿3,500/);
@@ -122,10 +122,10 @@ for (const [width, height] of SIZES) {
     await open(page, width, height);
     const wide = width >= 744, part = page.locator('#cl-docs');
     await expect(part.locator('.cl-eyebrow')).toHaveText('เอกสาร');
-    await expect(part.getByRole('heading', { level: 2 })).toHaveText(wide ? /ใบเสนอราคาถึงใบเสร็จ\s*ออกได้ในประโยคเดียว/ : /ใบเสนอราคาถึงใบเสร็จ\s*พิมพ์บอกใน LINE ได้เลย/);
-    await expect(part).toContainText(wide ? 'พิมพ์บอกเลขาใน LINE หรือกรอกในแอปบนคอม' : 'พิมพ์บอกเลขาประโยคเดียว');
+    await expect(part.getByRole('heading', { level: 2 })).toHaveText(wide ? /ใบเสนอราคาถึงใบเสร็จ\s*จัดทำได้ในประโยคเดียว/ : /ใบเสนอราคาถึงใบเสร็จ\s*สั่งงานผ่าน LINE ได้ทันที/);
+    await expect(part).toContainText(wide ? 'แจ้งเลขาใน LINE หรือกรอกข้อมูลบนคอมพิวเตอร์' : 'แจ้งเลขาเพียงประโยคเดียว');
     // never more than a plan gives: Free's own number of documents a month is said
-    await expect(part.locator('.v8-docs-plan')).toHaveText('Free ออกเอกสารได้ 10 ฉบับต่อเดือน');
+    await expect(part.locator('.v8-docs-plan')).toHaveText('แพ็กเกจ Free ออกเอกสารได้ 10 ฉบับต่อเดือน');
     // Krarok makes the papers; it never chases the client
     await expect(part).not.toContainText('ทวง');
     await bring(page, '#cl-docs');

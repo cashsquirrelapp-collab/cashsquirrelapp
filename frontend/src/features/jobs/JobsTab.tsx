@@ -1067,7 +1067,7 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
       {onSheetSync && <SheetJobsLine jobs={jobs} onSync={onSheetSync} onSendUnsynced={onSheetSend} busy={sheetBusy} confirm={triggerConfirm} />}
       {moved && onSwitchView && (
         <div className="work-moved" data-testid="schedule-moved">
-          <p>{tr("ตารางงานย้ายมาอยู่ที่หน้านี้แล้ว กดบอร์ด ปฏิทิน หรือไทม์ไลน์ที่แถบด้านบนเพื่อสลับมุมมอง")}</p>
+          <p>{tr("ตารางงานย้ายมาอยู่ที่หน้านี้แล้ว กดคัมบัง ปฏิทิน หรือไทม์ไลน์ที่แถบด้านบนเพื่อสลับมุมมอง")}</p>
           <button type="button" className="wb-iconbtn" onClick={movedDone} aria-label={tr("ปิด")}><X aria-hidden="true" /></button>
         </div>
       )}

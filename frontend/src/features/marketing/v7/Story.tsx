@@ -30,14 +30,14 @@ type Scene = {
   show: { chat: ChatThread } | { client: true } | { views: true } | { shot: string; alt: string };
 };
 const SCENES: Scene[] = [
-  { id: 'come', time: '09:12', title: [T('งานเข้ามาทางแชต')], line: T('ลูกค้าทักมา ตกลงราคากันเหมือนทุกวัน'), pose: 'stand', cut: 430, show: { client: true } },
-  { id: 'note', time: '09:15', title: [T('พิมพ์บอกเลขา'), T('ประโยคเดียว')], line: T('เลขาจดงานกับยอดเงิน แล้วตั้งเตือนเวลาส่งให้ใน LINE'), plan: [T('Free ตั้งเตือนได้ {0} ครั้งต่อเดือน'), PLAN_LIMITS.free.timedRemindersPerMonth ?? 0], pose: 'check', cut: 752, show: { chat: 'storyTake' } },
-  { id: 'board', time: '09:16', title: [T('งานขึ้นบอร์ดทันที')], line: T('งานไหนรับบรีฟ งานไหนกำลังทำ งานไหนส่งแล้ว เห็นหมดในตารางงาน'), pose: 'wave', cut: 604, day: 'board', show: { views: true } },
-  { id: 'edit', time: '14:20', title: [T('ลูกค้าขอแก้เพิ่ม'), T('ยอดขยับให้เอง')], line: T('ตกลงไว้ว่าแก้ฟรี 2 ครั้ง ครั้งที่ 3 คิด 500 งานนี้จึงเป็น 9,500'), pose: 'check', cut: 784, show: { shot: 'phone-edit', alt: T('หน้างานตัดคลิปโปรโมตบนมือถือ แก้ 3 ครั้ง คิดเงินเพิ่ม 500 บาท ยอดเป็น 9,500 บาท') } },
-  { id: 'send', time: '16:30', title: [T('ถึงเวลาส่ง'), T('เลขาเตือนใน LINE')], line: T('ส่งแล้วกดปุ่มเดียว จะให้เตือนตามเงินต่อก็พิมพ์บอกได้เลย'), pose: 'wave', cut: 610, show: { chat: 'storySend' } },
-  { id: 'chase', time: '17:45', title: [T('เงินยังไม่เข้า'), T('เลขาไม่ลืม')], line: T('ขอ QR พร้อมยอดเงินได้ในแชต แล้วส่งต่อให้ลูกค้าสแกน'), pose: 'wave', cut: 690, show: { chat: 'storyChase' } },
-  { id: 'paid', time: '18:20', title: [T('เงินเข้าบัญชีแล้ว')], line: T('เลขาบันทึกยอดที่ได้รับจริง พร้อมภาษีที่ถูกหักไว้ ไม่ต้องจดซ้ำ'), pose: 'baht', cut: 690, day: 'sunset', show: { chat: 'storyPaid' } },
-  { id: 'tax', time: '20:05', title: [T('ถึงหน้าภาษี'), T('เอกสารก็พร้อม')], line: T('ส่งรูปใบ 50 ทวิเข้าแชต เลขาเก็บไว้กับงานนั้นให้เอง'), plan: [T('พื้นที่เก็บไฟล์ Free {0} · ผู้ช่วยภาษีอยู่ใน Pro'), spaceLabel(PLAN_LIMITS.free.vaultBytes)], pose: 'check', cut: 660, day: 'night', show: { chat: 'storyTax' } },
+  { id: 'come', time: '09:12', title: [T('รับงานผ่านแชต')], line: T('ลูกค้าติดต่อและตกลงราคาตามปกติ'), pose: 'stand', cut: 430, show: { client: true } },
+  { id: 'note', time: '09:15', title: [T('แจ้งเลขาเพียง'), T('ประโยคเดียว')], line: T('เลขาบันทึกงานและยอดเงิน พร้อมตั้งการแจ้งเตือนกำหนดส่งใน LINE'), plan: [T('แพ็กเกจ Free ตั้งการแจ้งเตือนได้ {0} ครั้งต่อเดือน'), PLAN_LIMITS.free.timedRemindersPerMonth ?? 0], pose: 'check', cut: 752, show: { chat: 'storyTake' } },
+  { id: 'board', time: '09:16', title: [T('งานแสดงบนบอร์ดทันที')], line: T('ติดตามได้ว่างานใดอยู่ระหว่างรับบรีฟ ดำเนินการ หรือส่งมอบแล้ว'), pose: 'wave', cut: 604, day: 'board', show: { views: true } },
+  { id: 'edit', time: '14:20', title: [T('ลูกค้าขอแก้ไขเพิ่ม'), T('ยอดเงินปรับอัตโนมัติ')], line: T('ตกลงแก้ไขโดยไม่คิดค่าบริการ 2 ครั้ง ครั้งที่ 3 คิด 500 บาท ยอดรวมจึงเป็น 9,500 บาท'), pose: 'check', cut: 784, show: { shot: 'phone-edit', alt: T('หน้างานตัดคลิปโปรโมตบนมือถือ แก้ 3 ครั้ง คิดเงินเพิ่ม 500 บาท ยอดเป็น 9,500 บาท') } },
+  { id: 'send', time: '16:30', title: [T('ถึงกำหนดส่งงาน'), T('เลขาแจ้งเตือนใน LINE')], line: T('ยืนยันการส่งงานด้วยปุ่มเดียว และตั้งการแจ้งเตือนวันรับชำระต่อได้'), pose: 'wave', cut: 610, show: { chat: 'storySend' } },
+  { id: 'chase', time: '17:45', title: [T('ติดตามยอดค้างรับ'), T('ได้ครบทุกงาน')], line: T('สร้าง QR พร้อมยอดชำระในแชต แล้วส่งต่อให้ลูกค้าได้ทันที'), pose: 'wave', cut: 690, show: { chat: 'storyChase' } },
+  { id: 'paid', time: '18:20', title: [T('ได้รับชำระเรียบร้อย')], line: T('เลขาบันทึกยอดที่ได้รับจริงและภาษีหัก ณ ที่จ่ายให้ครบถ้วน'), pose: 'baht', cut: 690, day: 'sunset', show: { chat: 'storyPaid' } },
+  { id: 'tax', time: '20:05', title: [T('ถึงกำหนดยื่นภาษี'), T('เอกสารพร้อมใช้งาน')], line: T('ส่งภาพหนังสือรับรอง 50 ทวิในแชต เลขาจัดเก็บไว้กับงานที่เกี่ยวข้อง'), plan: [T('พื้นที่เก็บไฟล์ Free {0} · ผู้ช่วยภาษีอยู่ใน Pro'), spaceLabel(PLAN_LIMITS.free.vaultBytes)], pose: 'check', cut: 660, day: 'night', show: { chat: 'storyTax' } },
 ];
 
 /** The client's own chat with the person: Krarok is not in it. */

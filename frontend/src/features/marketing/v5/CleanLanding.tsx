@@ -69,7 +69,7 @@ const FINE_POINTER = '(hover: hover) and (pointer: fine)';
 // The five problems, in the owner's words and order (2026-10-29): forgot to note it, documents, money mixed up,
 // chasing who has paid, not knowing the real profit.
 // Who it is for (owner, 2026-12-23). Kinds of work, never "ฟรีแลนซ์" again: the headline says that once.
-const WHO = [T('คนตัดต่อ'), T('ช่างภาพ'), T('ครีเอเตอร์'), T('ติวเตอร์'), T('แอดมินเพจ'), T('คนรับงานเสริม')];
+const WHO = [T('นักตัดต่อวิดีโอ'), T('ช่างภาพ'), T('ครีเอเตอร์'), T('ติวเตอร์'), T('ผู้ดูแลเพจ'), T('ผู้รับงานเสริม')];
 const NOTES = [
   { icon: NotebookPen, text: T('โอ๊ย จ่ายอะไรไปบ้างเนี่ย\nไม่ได้จดอีกแล้ว') },
   { icon: FileText, text: T('แค่ทำใบเสนอราคา\nทำไมมันยุ่งยากจัง') },
@@ -83,14 +83,14 @@ const NOTES = [
 // line; with `named`, each line opens with a plan's name, in bold, so each plan is easy to find.
 const free = PLAN_LIMITS.free, plus = PLAN_LIMITS.plus, pro = PLAN_LIMITS.pro;
 const FAQ: { q: string; a: string; args?: (string | number)[]; named?: true }[] = [
-  { q: T('Krarok เหมาะกับใคร?'), a: T('ฟรีแลนซ์ ครีเอเตอร์ ติวเตอร์ และคนที่รับงานจากหลายลูกค้า แล้วอยากเห็นว่าเงินก้อนไหนเข้าแล้ว ก้อนไหนยังรอ') },
-  { q: T('เริ่มใช้งานฟรีได้ไหม?'), a: T('ได้ สมัครด้วย LINE, Google, Facebook หรืออีเมล ไม่ต้องใช้บัตร') },
+  { q: T('Krarok เหมาะกับใคร?'), a: T('ฟรีแลนซ์ ครีเอเตอร์ ติวเตอร์ และผู้ที่รับงานจากลูกค้าหลายราย ซึ่งต้องการติดตามว่ายอดใดได้รับแล้วและยอดใดค้างรับ') },
+  { q: T('เริ่มใช้งานฟรีได้หรือไม่?'), a: T('ได้ สมัครด้วย LINE, Google, Facebook หรืออีเมล โดยไม่ต้องใช้บัตร') },
   { q: T('Free, Plus และ Pro ต่างกันอย่างไร?'),
     a: T('Free ใช้เลขากระรอกใน LINE ได้ ส่งบิลหรือสลิปให้เลขาอ่าน {0} ใบต่อเดือน ออกเอกสาร {1} ฉบับต่อเดือน พื้นที่เก็บไฟล์ {2}\nPlus ออกเอกสารได้ไม่จำกัด ไม่มีลายน้ำ ใส่โลโก้และสีแบรนด์ได้ เลขาเตือนส่งงานและเงินเข้าทุกเช้า อ่านบิล {3} ใบต่อเดือน พื้นที่ {4}\nPro ได้ทุกอย่างใน Plus อ่านบิลได้ไม่จำกัด มีผู้ช่วยภาษีและรายงานกำไร พื้นที่ {5}'),
     args: [free.billReadsPerMonth ?? 0, free.documentsPerMonth ?? 0, spaceLabel(free.vaultBytes), plus.billReadsPerMonth ?? 0, spaceLabel(plus.vaultBytes), spaceLabel(pro.vaultBytes)], named: true },
-  { q: T('ออกใบเสนอราคาได้ไหม?'), a: T('ได้ทุกแพ็กเกจ พร้อมใบแจ้งหนี้ ใบเสร็จ ใบกำกับภาษี และดาวน์โหลด PDF ทุกฉบับมีลิงก์ให้ลูกค้าเปิดดูหรือเซ็นยืนยันได้ทันที ไม่ต้องสมัคร') },
+  { q: T('ออกใบเสนอราคาได้หรือไม่?'), a: T('ได้ทุกแพ็กเกจ พร้อมใบแจ้งหนี้ ใบเสร็จ ใบกำกับภาษี และดาวน์โหลด PDF ทุกฉบับมีลิงก์ให้ลูกค้าเปิดดูหรือเซ็นยืนยันได้ทันที ไม่ต้องสมัคร') },
   { q: T('เชื่อมต่อ LINE อย่างไร?'), a: T('ใช้ได้ทุกบัญชี แอด LINE Krarok บอกชื่อให้เลขาเรียก แล้วพิมพ์คุยได้เลย หรือถ้ามีบัญชีบนเว็บอยู่แล้ว ไปที่ ตั้งค่า > LINE แล้วกดเชื่อมต่อ') },
-  { q: T('ยกเลิก Plus หรือ Pro ได้ไหม?'), a: T('ได้ทุกเมื่อ ปิดการต่ออายุได้ที่หน้าแพ็กเกจ และใช้งานต่อได้จนถึงสิ้นรอบที่ชำระแล้ว') },
+  { q: T('ยกเลิก Plus หรือ Pro ได้หรือไม่?'), a: T('ได้ทุกเมื่อ ปิดการต่ออายุได้ที่หน้าแพ็กเกจ และใช้งานต่อได้จนถึงสิ้นรอบที่ชำระแล้ว') },
 ];
 
 /** Thai lines that must break where they were written; each piece stays whole. */
@@ -388,7 +388,7 @@ export default function CleanLanding() {
               <span className="gl-nw">{trc('hero', 'ผู้ช่วยจัดการงาน')}</span><wbr /><span className="gl-nw cl-grad">{trc('hero', 'ของฟรีแลนซ์')}</span>
             </h1>
             {/* Where it lives (owner: "it's unclear whether the app is for the computer or the phone") */}
-            <p className="v7-hero-line">{keep(tr(wide ? 'ใช้บนคอมได้เต็มจอ เชื่อม LINE ไว้บอกงานได้ทุกที่' : 'ใช้ใน LINE บนมือถือได้เลย ไม่ต้องโหลดแอปเพิ่ม'))}</p>
+            <p className="v7-hero-line">{keep(tr(wide ? 'ใช้งานเต็มจอบนคอมพิวเตอร์ เชื่อมต่อ LINE เพื่อบันทึกงานได้ทุกที่' : 'ใช้งานผ่าน LINE ได้ทันที ไม่ต้องติดตั้งแอปเพิ่ม'))}</p>
             <LaunchCountdown />
             <div className="cl-cta"><StartButton /><SignupCount /></div>
           </div>
