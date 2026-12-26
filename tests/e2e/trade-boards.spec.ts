@@ -75,6 +75,12 @@ test('computer: with nothing known all the templates open; one is found, parts o
   await tip(page).getByRole('button', { name: /ดูเทมเพลต/ }).click();
   const cards = chooser(page).locator('.tb-card'), card = (name: string) => cards.filter({ has: page.locator('b', { hasText: name }) });
   await expect(cards).toHaveCount(16);
+  // The picture says what is in the template (owner, 2026-12-26: "ให้มันชัดเจนมากขึ้นว่าจะมีอะไร"): its first columns by name, a job of the trade on each.
+  await expect(card('นายหน้าอสังหา').locator('.tb-tag')).toHaveText(['รับฝากทรัพย์', 'ถ่ายรูปและลงประกาศ', 'นัดชมทรัพย์', '']);
+  await expect(card('นายหน้าอสังหา').locator('.tb-job > span')).toHaveText(['บ้านพร้อมสระ บางนา', 'คอนโด อารีย์', 'ทาวน์โฮม รามอินทรา']);
+  await expect(card('นายหน้าอสังหา')).toContainText('6 สถานะ, 4 ช่องข้อมูล, 2 ชุดงานย่อย');
+  // Nothing in a picture is cut: every card stands whole inside it.
+  expect(await cards.locator('.tb-job').evaluateAll(all => all.filter(one => { const box = one.getBoundingClientRect(), held = one.closest('.tb-thumb')!.getBoundingClientRect(); return box.bottom > held.bottom || box.right > held.right; }).length)).toBe(0);
   expect(await textOverlapIssues(page)).toEqual([]);
   await shot(page, 'trade-all-1440');
   await chooser(page).getByRole('tab', { name: 'อสังหาและงานช่าง' }).click();
@@ -156,12 +162,17 @@ test('a person with statuses of their own is told nothing', async ({ page }) => 
   await open(page, 1280, 800, { settings: { onboarding: signup(['event']), workStages: [{ id: 'st-1', label: 'รอลูกค้าตรวจ', tone: 1 }] }, jobs: EVENTS });
   await expect(page.getByText('งานเลี้ยงปีใหม่บริษัท').first()).toBeVisible();
   await expect(tip(page)).toHaveCount(0);
+  // The templates are one press away for them too (owner, 2026-12-26: "หยน้าเทมเพจยุไหนกูหาไม่เจอ").
+  await page.getByRole('button', { name: 'เทมเพลต', exact: true }).click();
+  await expect(chooser(page).locator('.tb-card')).toHaveCount(16);
 });
 
 test('the narrowest phone shows the line and the templates with nothing cut or over anything else', async ({ page }) => {
   await open(page, 320, 640, { jobs: EVENTS, settings: { onboarding: signup(['construction']) } });
   await expect(tip(page)).toContainText('รับเหมาและงานช่าง');
   expect(await textOverlapIssues(page)).toEqual([]); await noSideScroll(page);
+  // The page's own card closes as it is scrolled and settles once it stops: the line is brought in sight and left to settle, then pressed, as a person does.
+  await tip(page).evaluate(line => line.scrollIntoView({ block: 'center' })); await page.waitForTimeout(900);
   await tip(page).getByRole('button', { name: /เทมเพลตบอร์ดสำหรับ/ }).click();
   await expect(chooser(page).getByRole('button', { name: 'ใช้เทมเพลตนี้' })).toBeInViewport();
   expect(await textOverlapIssues(page)).toEqual([]);

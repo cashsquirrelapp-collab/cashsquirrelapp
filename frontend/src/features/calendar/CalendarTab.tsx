@@ -36,7 +36,7 @@ import { useRemoval, type Removal } from './RemoveMenu';
 import { WorkBoard } from './WorkBoard';
 import { useTradeBoards, type TradeBoardsProps } from './TradeBoards';
 import { useBoardTop } from './useBoardTop';
-import { DressButton } from './BoardActs';
+import { DressButton, TemplatesButton } from './BoardActs';
 import { autoPictures, picturesOf } from './cardPicture';
 import { JobThumb } from './JobPicture';
 import type { BoardLook } from '../../../../shared/boardLook';
@@ -252,7 +252,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
   const askForBoard = onAskBuddy && onChangeStages && ((about?: string) => onAskBuddy(tr("ช่วยจัดบอร์ดงานให้หน่อย เราทำงานเกี่ยวกับ ") + (typeof about === 'string' ? about : '')));
   const trade = useTradeBoards({ settings, jobs, phone: mobile, onTake: onTradeBoard, onCloseTip: onCloseTradeTip, onAsk: askForBoard });
   const [managing, setManaging] = useState(false);
-  const top = useBoardTop({ settings, jobs, phone: mobile, onDressBoard, onCrown });
+  const top = useBoardTop({ settings, jobs, phone: mobile, onDressBoard, onTemplates: trade.choose, onCrown });
   const pictures = picturesOf(jobs, autoPictures(settings));
   const fileCounts = useFileCounts();
   // The job's own status beside its delivery day, as the owner's own calendar did ("จะได้เห็นสถานะด้วย").
@@ -638,9 +638,12 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       : phoneView === 'board'
       ? { label: tr("งานที่ยังไม่ส่ง"), icon: 'briefcase', amount: tr("{0} งาน", working.length), compact: true, note: late ? tr("เลยกำหนดส่ง {0} งาน", late) : undefined }
       : { ...owed, compact: true, note: overdue.count ? `${overdueWords} · ${formatCurrency(overdue.total)}` : undefined };
+    // The two buttons stand in the header in every view, the board's too (2026-12-26), so the row of statuses is the statuses' own. A board
+    // without one has its long ใส่ปกและแต่งบอร์ด, and words without a picture carry both themselves.
+    const headActs = phoneView !== 'board' ? top : { onDress: stages.length ? top.board.onDress : undefined, onTemplates: top.board.onTemplates };
     return (
       <div className={`page-content ksm ksm-screen${top.crowned ? ' is-crowned-phone' : ''}`}>
-        {top.crown || <MobilePageHero title={tr("งานของฉัน")} box={box} actions={top.onDress && phoneView !== 'board' && <DressButton phone onClick={top.onDress} />} />}
+        {top.crown || <MobilePageHero title={tr("งานของฉัน")} box={box} actions={(headActs.onDress || headActs.onTemplates) && <>{headActs.onDress && <DressButton phone onClick={headActs.onDress} />}{headActs.onTemplates && <TemplatesButton phone onClick={headActs.onTemplates} />}</>} />}
         {viewSwitch}
         {timeline
           ? <TimelineView phone pictures={pictures} jobs={jobs} expenses={expenses} settings={settings} onAddJob={onAddJob} span={timelineMonths} onSpan={setTimelineMonths} onOpenJob={id => openPeek(id)} removal={jobRemoval} />
@@ -676,7 +679,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       <AnimatePresence mode="wait" initial={false}>
       {pageView === 'timeline' ? (
         <motion.div key="timeline" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: 0.18 }}>
-          <TimelineView onDress={top.onDress} pictures={pictures} jobs={jobs} expenses={expenses} settings={settings} onAddJob={onAddJob} span={timelineMonths} onSpan={setTimelineMonths} onOpenJob={id => openPeek(id)} removal={jobRemoval} />
+          <TimelineView onDress={top.onDress} onTemplates={top.onTemplates} pictures={pictures} jobs={jobs} expenses={expenses} settings={settings} onAddJob={onAddJob} span={timelineMonths} onSpan={setTimelineMonths} onOpenJob={id => openPeek(id)} removal={jobRemoval} />
         </motion.div>
       ) : pageView === 'board' ? (
         <motion.div key="board" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: 0.18 }}>
@@ -731,6 +734,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
             >{tr("สัปดาห์")}</button>
           </div>
           {top.onDress && <DressButton onClick={top.onDress} />}
+          {top.onTemplates && <TemplatesButton onClick={top.onTemplates} />}
           {canAppoint && (
             <button type="button" onClick={() => setDialog({ appointment: null, date: selectedKey })} className={`${uiPrimaryButton} h-9 gap-1.5 px-3.5 text-[13px]`}>
               <Plus className="h-4 w-4" aria-hidden="true" />{tr("เพิ่มนัด")}</button>

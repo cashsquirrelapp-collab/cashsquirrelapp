@@ -10,7 +10,7 @@ import { deliveryEdit, hasInstallments } from '../jobs/jobFieldEdits';
 import { NewJobCard, NewJobRow } from './NewJob';
 import type { JobDraft } from './jobDraft';
 import { AddStage } from './AddStage';
-import { AddJobButton, DressButton, ManageStagesButton } from './BoardActs';
+import { AddJobButton, DressButton, ManageStagesButton, TemplatesButton } from './BoardActs';
 import { CarryLayer, useCarry } from './CarryCard';
 import { StageDialog } from './StagePicker';
 import { StageEditButton, StageField, type StageEditing } from './StageMenu';
@@ -149,7 +149,7 @@ function useHoldHint(on: boolean) {
   return { hinting: on && !learned, learn };
 }
 
-export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, onOpen, onMove, onAddStage, onManage, editing, onRenameGroup, onOrder, onAdd, onCreate, onAsk, onChoose, onSeeSent, removal, onSave, onExtras, pictures, phone = false, pieces = false, cover, paper, onDress }: CommonProps & {
+export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, onOpen, onMove, onAddStage, onManage, editing, onRenameGroup, onOrder, onAdd, onCreate, onAsk, onChoose, onSeeSent, removal, onSave, onExtras, pictures, phone = false, pieces = false, cover, paper, onDress, onTemplates }: CommonProps & {
   /** Where the columns stand (settings.stageOrder), and the ids on screen in a new order. */
   order?: readonly string[];
   onOrder?: (ids: string[]) => void;
@@ -165,6 +165,8 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
   paper?: BoardPaper;
   /** Opens แต่งบอร์ด; given only while the board has no cover, which has the button itself. */
   onDress?: () => void;
+  /** Opens the board templates, beside it. */
+  onTemplates?: () => void;
   /** The jobs' photographs, as every view of งาน shows them. */
   pictures?: ReadonlyMap<string, BoardCoverId>;
   /** A card's own picture, across its top. */
@@ -298,6 +300,7 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
           <p>{tr("ยังไม่ส่ง {0} งาน", open)}{onMove && stages.length > 0 && <span> · {movable ? tr("ลากการ์ดเพื่อย้ายสถานะ ลากชื่อช่องเพื่อสลับที่") : tr("ลากการ์ดเพื่อย้ายสถานะ กดการ์ดเพื่อดูบรีฟและไฟล์")}</span>}{removal && open > 0 && !phone && <span className="wb-mouse"> · {tr("คลิกขวาเพื่อลบ")}</span>}</p>
           <div>
             {onDress && <DressButton onClick={onDress} />}
+            {onTemplates && <TemplatesButton onClick={onTemplates} />}
             {onManage && stages.length > 0 && <ManageStagesButton stages={stages} onClick={onManage} />}
             {add && <AddJobButton onClick={() => add(columns.find(column => !isEnd(column.id))?.id ?? NO_STAGE)} />}
           </div>
@@ -312,7 +315,6 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
               <button key={column.id} type="button" aria-pressed={index === near} onClick={() => jump(index)}><i className={`wb-tone is-${stageTone(column)}`} aria-hidden="true" />{stageWords(column)}<span>{column.jobs.length + column.hidden}</span><StageCharge stage={column} /></button>
             ))}
           </div>
-          {onDress && <button type="button" className="wb-manage" onClick={onDress} aria-label={tr("แต่งบอร์ด")}><Palette aria-hidden="true" /></button>}
           {onManage && <button type="button" className="wb-manage" onClick={onManage} aria-label={tr("จัดการสถานะ")}><SlidersHorizontal aria-hidden="true" /></button>}
         </div>
       )}

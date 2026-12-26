@@ -41,22 +41,21 @@
 .tb-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 24px 28px 28px; }
 
 /* The templates: a picture, a name, one line. */
-.tb-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 22px; }
+.tb-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 24px; }
 .tb-card { display: grid; grid-template-rows: auto 1fr; gap: 12px; min-width: 0; text-align: left; cursor: pointer; }
 .tb-card .tb-words { flex: none; align-content: start; }
 .tb-card .tb-words b { font-size: 15.5px; }
 .tb-card em { justify-self: start; margin-top: 4px; font-size: 12.5px; font-style: normal; font-weight: 600; line-height: 1.5; color: var(--wb-accent); }
-.tb-thumb { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-content: start; overflow: hidden; aspect-ratio: 16 / 9; padding: 18px 18px 0; border: 1px solid transparent; border-radius: 16px; background: var(--tb-floor); transition: border-color 0.15s; }
+.tb-card .tb-has { margin-top: 3px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.tb-thumb { --tb-cols: 3; --tb-peek: 26px; --tb-gap: 10px; display: flex; gap: var(--tb-gap); overflow: hidden; height: 226px; padding: 16px 0 0 16px; border: 1px solid transparent; border-radius: 16px; background: var(--tb-floor); transition: border-color 0.15s; }
 .tb-card:hover .tb-thumb { border-color: color-mix(in srgb, var(--wb-text) 26%, transparent); }
-.tb-col { display: grid; align-content: start; gap: 8px; min-width: 0; }
-.tb-col > i { width: 58%; height: 9px; border-radius: 9px; background: var(--tone-bg); }
-.tb-col:nth-child(2) > i { width: 74%; }
-.tb-col:nth-child(3) > i { width: 48%; }
-.tb-mini { display: grid; gap: 5px; overflow: hidden; padding: 9px; border-radius: 8px; background: var(--wb-card); box-shadow: 0 1px 2px rgba(20, 18, 16, 0.05), 0 5px 12px -6px rgba(20, 18, 16, 0.14); }
-.dark .tb-mini { background: #26272C; box-shadow: none; }
-.tb-mini img { width: calc(100% + 18px); max-width: none; height: 62px; margin: -9px -9px 3px; object-fit: cover; }
-.tb-mini u { display: block; width: 74%; height: 5px; border-radius: 5px; background: color-mix(in srgb, var(--wb-text) 15%, transparent); }
-.tb-mini u + u { width: 46%; background: color-mix(in srgb, var(--wb-text) 9%, transparent); }
+.tb-col { display: flex; flex: none; flex-direction: column; align-items: flex-start; gap: 9px; width: calc((100% - var(--tb-peek) - var(--tb-gap) * var(--tb-cols)) / var(--tb-cols)); }
+.tb-tag { display: flex; flex: none; align-items: center; max-width: 100%; min-height: 26px; padding: 2px 9px; border-radius: 8px; background: var(--tone-bg); font-size: 12px; font-weight: 600; line-height: 1.5; color: var(--tone-text); overflow-wrap: anywhere; }
+.tb-tag:empty { width: 100%; }
+.tb-col .tb-job { width: 100%; }
+.tb-col .tb-job img { height: 88px; }
+.tb-col .tb-job > span { padding: 8px 10px 2px; font-size: 13px; }
+.tb-col .tb-job > small { padding: 0 10px 9px; }
 .tb-nothing { font-size: 14.5px; line-height: 1.6; color: var(--wb-muted); overflow-wrap: anywhere; }
 .tb-help { margin-top: 32px; font-size: 14px; line-height: 1.6; color: var(--wb-muted); text-align: center; }
 .tb-help button { padding: 4px 2px; font-weight: 600; color: var(--wb-accent); cursor: pointer; }
@@ -76,7 +75,10 @@
 .tb-job { display: grid; overflow: hidden; border-radius: 12px; background: var(--wb-card); box-shadow: 0 1px 2px rgba(20, 18, 16, 0.05), 0 8px 18px -10px rgba(20, 18, 16, 0.2); }
 .dark .tb-job { background: #26272C; box-shadow: none; }
 .tb-job img { width: 100%; height: 92px; object-fit: cover; }
-.tb-job > span { padding: 9px 12px 11px; font-size: 13.5px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.tb-job > span { padding: 9px 12px 2px; font-size: 13.5px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.tb-job > small { display: flex; align-items: center; gap: 8px; padding: 0 12px 11px; font-size: 12px; line-height: 1.6; color: var(--wb-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tb-job > small i { flex: 1; min-width: 0; height: 4px; overflow: hidden; border-radius: 4px; background: color-mix(in srgb, var(--wb-text) 12%, transparent); }
+.tb-job > small u { display: block; height: 100%; border-radius: inherit; background: #18A66A; }
 .tb-side { overflow-y: auto; overscroll-behavior: contain; padding: 26px 28px 28px; }
 .tb-side h3 { font-size: 22px; font-weight: 700; line-height: 1.45; text-wrap: balance; }
 .tb-side > p { margin-top: 4px; font-size: 14.5px; line-height: 1.65; color: var(--wb-muted); text-wrap: balance; }
@@ -107,6 +109,9 @@
   .tb-body.is-one { display: block; overflow-y: auto; }
   .tb-board { flex: none; }
   .tb-board > ol { min-height: 268px; }
+  .tb-thumb { --tb-cols: 2; }
+  .tb-col:nth-child(3) > .tb-job { display: none; }
+  .tb-col:nth-child(3) > .tb-tag { width: 100%; height: 26px; font-size: 0; }
 }
 @media (max-width: 960px) { .tb-chooser:not(.is-phone) { height: min(860px, calc(100dvh - 48px)); } }
 
@@ -119,14 +124,11 @@
 .tb-chooser.is-phone .tb-tabs { padding: 0 8px; }
 .tb-chooser.is-phone .tb-tabs button { font-size: 14.5px; }
 .tb-chooser.is-phone .tb-body:not(.is-one) { padding: 18px 18px calc(24px + env(safe-area-inset-bottom, 0px)); }
-.tb-chooser.is-phone .tb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 14px; }
+.tb-chooser.is-phone .tb-grid { grid-template-columns: minmax(0, 1fr); gap: 28px; }
 .tb-chooser.is-phone .tb-card { gap: 9px; }
 .tb-chooser.is-phone .tb-card .tb-words b { font-size: 14.5px; }
 .tb-chooser.is-phone .tb-card .tb-words small { font-size: 12.5px; }
-.tb-chooser.is-phone .tb-thumb { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; aspect-ratio: 16 / 10.5; padding: 12px 12px 0; border-radius: 14px; }
-.tb-chooser.is-phone .tb-col:nth-child(3) { display: none; }
-.tb-chooser.is-phone .tb-thumb .tb-mini { padding: 7px; }
-.tb-chooser.is-phone .tb-thumb .tb-mini img { width: calc(100% + 14px); height: 44px; margin: -7px -7px 2px; }
+.tb-chooser.is-phone .tb-thumb { --tb-gap: 8px; height: 218px; padding: 14px 0 0 14px; border-radius: 14px; }
 .tb-chooser.is-phone .tb-board { padding: 18px 18px 0; }
 .tb-chooser.is-phone .tb-board > ol { gap: 10px; min-height: 232px; }
 .tb-chooser.is-phone .tb-board li { width: 150px; padding: 10px; }

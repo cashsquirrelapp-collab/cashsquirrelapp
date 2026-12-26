@@ -599,6 +599,9 @@ body:has(.fbc.is-mobile, .asx.is-mobile) .ksm-nav-fade { display: none; }
 /* แต่งบอร์ด and the filter stand together at the end; the faint squirrel moves clear of both. */
 .ksm-pagehero-title h2 + .ksm-toolbtn { margin-left: auto; }
 .ksm-pagehero-title:has(> .ksm-toolbtn + .ksm-toolbtn) .ksm-pagehero-mascot > * { right: 128px; }
+.ksm-pagehero-title:has(> .ksm-toolbtn + .ksm-toolbtn + .ksm-toolbtn) .ksm-pagehero-mascot > * { right: 180px; }
+/* Three buttons on the narrowest phones leave no clear room beside the title: the faint shape steps aside. */
+@media (max-width: 359px) { .ksm-pagehero-title:has(> .ksm-toolbtn + .ksm-toolbtn + .ksm-toolbtn) .ksm-pagehero-mascot { display: none; } }
 .ksm-pagehero-title .ksm-toolbtn { position: relative; border-color: rgba(255, 255, 255, 0.24); background: rgba(255, 255, 255, 0.12); color: #FFFFFF; }
 .ksm-pagehero-title .ksm-toolbtn.is-active { border-color: #F3B08C; background: rgba(255, 255, 255, 0.2); color: #FFFFFF; }
 .ksm-pagehero-title .ksm-toolbtn > i { background: #FFFFFF; box-shadow: 0 0 0 2px var(--ksm-hero); }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Palette } from 'lucide-react';
+import { LayoutTemplate, Palette } from 'lucide-react';
 import type { Job } from '../../../../shared/types';
 import { boardFigures, goalPercent, ownCover, type BoardLook, type BoardPin } from '../../../../shared/boardLook';
 import { vaultFileUrl } from '../../services/vault';
@@ -58,8 +58,8 @@ function useWash(src: string | null) {
   React.useEffect(() => (worn ? () => { for (const name of ['--wash-light', '--wash-dark']) document.documentElement.style.removeProperty(name); } : undefined), [worn]);
 }
 
-export function BoardCover({ look, jobs = NO_JOBS, phone = false, onDress, sample, top = false, late = 0 }: {
-  look: BoardLook; jobs?: readonly Job[]; phone?: boolean; onDress?: () => void;
+export function BoardCover({ look, jobs = NO_JOBS, phone = false, onDress, onTemplates, sample, top = false, late = 0 }: {
+  look: BoardLook; jobs?: readonly Job[]; phone?: boolean; onDress?: () => void; onTemplates?: () => void;
   /** The cover is the top of the page (owner, 2026-12-22, with a TikTok profile: "ทำให้มันขึ้นไฮไลท์สวยๆเลยแบบ tiktok ... ด้านบนอ่ะ"): the
    *  picture runs to the edges and behind the bar, then fades into the page, where the name and the figures stand. */
   top?: boolean;
@@ -84,7 +84,12 @@ export function BoardCover({ look, jobs = NO_JOBS, phone = false, onDress, sampl
       <div className="bc-art">
         {picture ? <Picture id={picture} alt="" onGone={lost} style={{ objectPosition: `50% ${look.focus ?? 50}%` }} /> : look.cover && <BoardArt cover={look.cover} tall={top && phone} wide={top && !phone} />}
       </div>
-      {onDress && <button type="button" className="bc-dress" onClick={onDress} aria-label={tr("แต่งบอร์ด")}><Palette aria-hidden="true" />{!phone && <span>{tr("แต่งบอร์ด")}</span>}</button>}
+      {(onDress || onTemplates) && (
+        <div className="bc-acts">
+          {onDress && <button type="button" className="bc-dress" onClick={onDress} aria-label={tr("แต่งบอร์ด")}><Palette aria-hidden="true" />{!phone && <span>{tr("แต่งบอร์ด")}</span>}</button>}
+          {onTemplates && <button type="button" className="bc-dress" onClick={onTemplates} aria-label={tr("เทมเพลต")}><LayoutTemplate aria-hidden="true" />{!phone && <span>{tr("เทมเพลต")}</span>}</button>}
+        </div>
+      )}
       <div className="bc-on">
         {label && (
           <div className="bc-label">

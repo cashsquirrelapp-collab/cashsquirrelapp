@@ -1,10 +1,9 @@
 import React from 'react';
 import { ArrowLeft, Calculator, Check, ChevronRight, LayoutTemplate, Search, X } from 'lucide-react';
 import type { AppSettings, Job } from '../../../../shared/types';
-import type { BoardCoverId } from '../../../../shared/boardLook';
 import { PAID_STAGE, SENT_STAGE, stageTone, workStagesOf, type WorkStage } from '../../../../shared/workStages';
 import { TRADE_BOARDS, TRADE_GROUPS, endsUnder, putTradeBoard, tradeBoard, tradesFor, unusedReady, type TradeBoard, type TradeGroupId, type TradePatch, type TradeReason } from '../../../../shared/tradeBoards';
-import { BoardArt } from './BoardArt';
+import { TradeArt } from './TradeArt';
 import { Modal } from '../../components/ui/Modal';
 import { uiPrimaryButton } from '../../components/ui/uiStyles';
 import { T, tr, trc } from '../../i18n/tr';
@@ -19,31 +18,22 @@ import './tradeBoards.css';
 /** A board's words in the language of the page: what is saved is what was seen. */
 const say = (thai: string) => trc('trade', thai);
 const WHY: Record<TradeReason, string> = { about: T("แนะนำจากลักษณะงานที่แจ้งไว้"), signup: T("แนะนำจากสายงานที่แจ้งไว้ตอนสมัคร"), jobs: T("แนะนำจากชื่องานที่บันทึกไว้") };
-/** The photograph on each of a board's example jobs, in their order: what the job is about, and none twice on templates that stand near each other. */
-const PICTURES: Record<string, readonly BoardCoverId[]> = {
-  property: ['lamp', 'bangkok', 'harbor'], contractor: ['road', 'seacafe', 'garden'], interior: ['cat', 'music', 'seadesk'],
-  event: ['resort', 'filmset', 'notes'], wedding: ['flowers', 'dusk', 'roses'], booking: ['watarun', 'camera', 'surfers'],
-  photo: ['camera', 'coffee', 'clay'], editing: ['seacafe', 'bangkok', 'peaks'], design: ['music', 'notes', 'roses'], creator: ['flowers', 'sandbar', 'coffee'],
-  marketing: ['bangkok', 'seacafe', 'flight'], software: ['notes', 'resort', 'seadesk'], teaching: ['harbor', 'camera', 'notes'], consulting: ['coffee', 'bangkok', 'seadesk'],
-  made_to_order: ['clay', 'surfers', 'flowers'], general: ['notes', 'lake', 'rain'],
-};
-/** How many plain cards stand under each column's first one, so no two templates side by side have the same outline. */
-const UNDER = [[2, 0, 1], [0, 2, 1], [1, 0, 2], [0, 1, 2], [1, 2, 0]] as const;
-const picturesOf = (board: TradeBoard) => PICTURES[board.id] ?? PICTURES.general;
+/** How many of an example job's งานย่อย are done, by its place: the further along the board, the more. */
+const DONE = [1, 3, 5] as const;
 const stagesUnder = (settings: AppSettings, board: TradeBoard, jobs: readonly Job[], leave: readonly string[] = [], clear = false) => workStagesOf(putTradeBoard(settings, board, { leave, clear, jobs, say }).patch);
 
-/** A template at a glance: the steps its example jobs stand at, each with its photograph. No words, so it stays a picture at any size. */
+/** An example job as its card stands on the board: the photograph of the work, its name, and how far its งานย่อย are. */
+function JobCard({ board, at }: { board: TradeBoard; at: number }) {
+  const pieces = board.sets[0].pieces.length, done = Math.min(DONE[at], pieces - 3 + at);
+  return <span className="tb-job"><TradeArt board={board.id} at={at} /><span>{say(board.examples[at][1])}</span><small>{tr("งานย่อย {0}/{1}", done, pieces)}<i><u style={{ width: `${Math.round(done / pieces * 100)}%` }} /></i></small></span>;
+}
+
+/** A template as a picture (owner, 2026-12-26: "ให้มันชัดเจนมากขึ้นว่าจะมีอะไร ภาพที่โชว์ควรจะเป็นอาชีพนั้นๆ"): its first columns by their names, a job of the trade on each. The edge of the next
+    one says the board goes on, without a word that would be cut. */
 function Thumb({ board, stages }: { board: TradeBoard; stages: readonly WorkStage[] }) {
-  const at = board.examples.map(([step]) => step), under = UNDER[TRADE_BOARDS.indexOf(board) % UNDER.length];
   return (
     <span className="tb-thumb" aria-hidden="true">
-      {at.map((step, column) => (
-        <span key={column} className={`tb-col wb-tone is-${stageTone(stages[step] ?? { id: SENT_STAGE })}`}>
-          <i />
-          <span className="tb-mini"><BoardArt cover={picturesOf(board)[column]} card /><u /></span>
-          {Array.from({ length: under[column] }, (_, card) => <span key={card} className="tb-mini"><u /><u /></span>)}
-        </span>
-      ))}
+      {stages.slice(0, 4).map((stage, at) => <span key={stage.id} className={`tb-col wb-tone is-${stageTone(stage)}`}><span className="tb-tag">{at < 3 ? stage.label : ''}</span>{at < 3 && <JobCard board={board} at={at} />}</span>)}
     </span>
   );
 }
@@ -56,12 +46,7 @@ export function MiniBoard({ board, stages }: { board: TradeBoard; stages: readon
       <ol>
         {stages.map(stage => {
           const at = board.examples.findIndex(([step]) => say(board.stages[step]) === stage.label);
-          return (
-            <li key={stage.id} className={`wb-tone is-${stageTone(stage)}`}>
-              <b><span>{stage.label}</span></b>
-              {at >= 0 && <span className="tb-job"><BoardArt cover={picturesOf(board)[at]} card /><span>{say(board.examples[at][1])}</span></span>}
-            </li>
-          );
+          return <li key={stage.id} className={`wb-tone is-${stageTone(stage)}`}><b><span>{stage.label}</span></b>{at >= 0 && <JobCard board={board} at={at} />}</li>;
         })}
         {([[SENT_STAGE, ends.sent], [PAID_STAGE, ends.paid]] as const).map(([id, label]) => <li key={id} className={`wb-tone is-${stageTone({ id })}`}><b><span><Check aria-hidden="true" />{label}</span></b></li>)}
       </ol>
@@ -160,7 +145,7 @@ function TradeChooser({ at, settings, jobs, phone, matches, onClose, onTake, onA
               {found.map(one => (
                 <button key={one.id} type="button" className="tb-card" onClick={() => show(one.id)}>
                   <Thumb board={one} stages={looks.get(one.id) ?? []} />
-                  <span className="tb-words"><b>{say(one.label)}</b><small>{say(one.about)}</small>{suited.includes(one) && <em>{tr("แนะนำสำหรับคุณ")}</em>}</span>
+                  <span className="tb-words"><b>{say(one.label)}</b><small>{say(one.about)}</small><small className="tb-has">{tr("{0} สถานะ, {1} ช่องข้อมูล, {2} ชุดงานย่อย", one.stages.length, one.columns.length, one.sets.length)}</small>{suited.includes(one) && <em>{tr("แนะนำสำหรับคุณ")}</em>}</span>
                 </button>
               ))}
             </div>

@@ -42,7 +42,7 @@ import { jobFromDraft } from '../calendar/jobDraft';
 import { tableOrder, type TableSort } from '../calendar/boardData';
 import { useFileCounts } from '../calendar/useFileCounts';
 import { useBoardTop } from '../calendar/useBoardTop';
-import { DressButton } from '../calendar/BoardActs';
+import { DressButton, TemplatesButton } from '../calendar/BoardActs';
 import { autoPictures, picturesOf } from '../calendar/cardPicture';
 import { JobThumb } from '../calendar/JobPicture';
 import type { BoardLook } from '../../../../shared/boardLook';
@@ -348,7 +348,7 @@ export default function JobsTab({
   const [managing, setManaging] = useState(false);
   const trade = useTradeBoards({ settings, jobs, phone: mobile, onTake: onTradeBoard, onCloseTip: onCloseTradeTip, onAsk: onAskBuddy && ((about = '') => onAskBuddy(tr("ช่วยจัดบอร์ดงานให้หน่อย เราทำงานเกี่ยวกับ ") + about)) });
   const fileCounts = useFileCounts();
-  const top = useBoardTop({ settings, jobs, phone: mobile, onDressBoard, onCrown });
+  const top = useBoardTop({ settings, jobs, phone: mobile, onDressBoard, onTemplates: trade.choose, onCrown });
   const pictures = picturesOf(jobs, autoPictures(settings));
   const [moved, setMoved] = useState(() => !mobile && !movedSeen() && Boolean(settings.workStages?.length || settings.appointments?.length));
   const movedDone = () => { setMoved(false); try { localStorage.setItem(MOVED_KEY, '1'); } catch { /* told again next time */ } };
@@ -907,6 +907,7 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
             <span className="ksm-pagehero-mascot" aria-hidden="true"><Mascot mood="happy" action="hold-baht" animated={false} size={48} /></span>
             <h2 id="jobs-title">{tr("งานของฉัน")}</h2>
             {top.onDress && <DressButton phone onClick={top.onDress} />}
+            {top.onTemplates && <TemplatesButton phone onClick={top.onTemplates} />}
             <button
               type="button"
               className={`ksm-toolbtn${activeFilterCount > 0 || sortBy !== 'recent' ? ' is-active' : ''}`}
@@ -1031,6 +1032,7 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
         </div>
         <div data-toast-under className="work-acts">
         {top.onDress && <DressButton onClick={top.onDress} />}
+        {top.onTemplates && <TemplatesButton onClick={top.onTemplates} />}
         {onSheetSync && <SheetOpenButton kind="jobs" />}
         {onOpenImport && (
           <button type="button" onClick={onOpenImport} className={uiSecondaryButton} data-testid="jobs-import-button">

@@ -9,6 +9,8 @@ import { OCCUPATIONS, onboardingRecord, EMPTY_ANSWERS, type OccupationId } from 
 import { buildQuestion } from '../backend/src/services/lineNudges.ts';
 import { validateChanges } from '../shared/validation.ts';
 import { EN } from '../frontend/src/i18n/en/index.ts';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { BOARD_COVERS } from '../shared/boardLook.ts';
 import type { AppSettings, Job } from '../shared/types.ts';
 
 // Owner, 2026-12-26: "ทำบอร์ดที่เอาไว้สำหรับแท็กกิ้งงาน ... จะได้แนะนำให้กับเขาถูกและเขาสามารถเปลี่ยนเองได้ด้วย".
@@ -39,6 +41,21 @@ test('every board has its own steps, in words that fit, never one that means the
 test('every word of every board has English', () => {
   const missing = [...new Set([...TRADE_GROUPS.map(group => group.label), ...TRADE_BOARDS.flatMap(wordsOf)])].filter(word => EN[`trade|${word}`] === undefined);
   assert.deepEqual(missing, []);
+});
+
+// Owner, 2026-12-26: "ภาพที่โชว์ควรจะเป็นอาชีพนั้นๆ", "รูปที่เอามาต้องไม่ติดลิขสิทธิ์นะ".
+test('every template shows three photographs of its own trade, each there to load, none shown twice, and each source noted', () => {
+  const code = readFileSync('frontend/src/features/calendar/TradeArt.tsx', 'utf8');
+  const own = [...code.matchAll(/(\w+): own\('(\w+)'\)/g)].map(([, id, name]) => [id, [1, 2, 3].map(at => `${name}-${at}`)] as const);
+  const mixed = [...code.matchAll(/(\w+): \[('[^\]]+)\]/g)].map(([, id, names]) => [id, [...names.matchAll(/'([\w-]+)'/g)].map(([, name]) => name)] as const);
+  const pictures = new Map([...own, ...mixed]);
+  assert.deepEqual([...pictures.keys()].sort(), TRADE_BOARDS.map(one => one.id).sort());
+  const all = [...pictures.values()].flat(), files = all.filter(name => !(BOARD_COVERS as readonly string[]).includes(name));
+  assert.equal(all.length, 48); assert.equal(new Set(all).size, 48);
+  for (const name of files) assert.ok(existsSync(`frontend/public/trade-covers/${name}.webp`), name);
+  assert.equal(readdirSync('frontend/public/trade-covers').length, files.length, 'no picture left behind that no template shows');
+  // One Unsplash page a picture: 11 letters, digits, - or _.
+  assert.equal(new Set(code.match(/(?<= )[\w-]{11}(?=[,;.]| ?\n)/g)?.filter(id => /[A-Z0-9_]/.test(id.slice(1)))).size, files.length);
 });
 
 test('put on an empty account it is a whole board, and every part of it is the person\'s own', () => {

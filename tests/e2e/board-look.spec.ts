@@ -441,10 +441,14 @@ for (const [device, width, height] of [['computer', 1440, 900], ['iPad', 820, 11
   const views = [[width < 744 ? 'รายการ' : 'ตาราง', 'table'], ['ปฏิทิน', 'calendar'], ['ไทม์ไลน์', 'timeline'], ['บอร์ด', 'board']] as const;
   for (const [name, file] of views) {
     await page.getByRole('tab', { name, exact: true }).click();
-    const dress = page.getByRole('button', { name: 'แต่งบอร์ด', exact: true });
+    const dress = page.getByRole('button', { name: 'แต่งบอร์ด', exact: true }), templates = page.getByRole('button', { name: 'เทมเพลต', exact: true });
     await expect(dress, name).toHaveCount(1);
     await expect(dress, name).toBeInViewport();
     expect((await dress.boundingBox())!.height, name).toBeGreaterThanOrEqual(width < 744 ? 40 : 32);
+    // เทมเพลต stands right beside it in every view (owner, 2026-12-26: "เพิ่มปุ่มเทมเพลตด้วย").
+    await expect(templates, name).toHaveCount(1); await expect(templates, name).toBeInViewport();
+    const [a, b] = [(await dress.boundingBox())!, (await templates.boundingBox())!];
+    expect(Math.abs(a.y - b.y), name).toBeLessThan(2); expect(b.x - a.x - a.width, name).toBeGreaterThanOrEqual(0); expect(b.x - a.x - a.width, name).toBeLessThan(24);
     await page.waitForTimeout(700);
     expect(await textOverlapIssues(page), name).toEqual([]);
     await noSideScroll(page);
@@ -460,5 +464,10 @@ for (const [device, width, height] of [['computer', 1440, 900], ['iPad', 820, 11
     await page.getByRole('tab', { name, exact: true }).click();
     await expect(cover(page), name).toBeVisible();
     await expect(page.getByRole('button', { name: 'แต่งบอร์ด', exact: true }), name).toHaveCount(1);
+    await expect(cover(page).getByRole('button', { name: 'เทมเพลต', exact: true }), name).toHaveCount(1);
+    if (process.env.SHOTS) { await page.waitForTimeout(600); await page.screenshot({ path: `${process.env.SHOTS}/dress-${device.replace(' ', '')}-cover-${name}.png` }); }
   }
+  expect(await textOverlapIssues(page)).toEqual([]); await noSideScroll(page);
+  await cover(page).getByRole('button', { name: 'เทมเพลต', exact: true }).click();
+  await expect(page.getByTestId('trade-chooser').locator('.tb-card')).toHaveCount(16);
 });

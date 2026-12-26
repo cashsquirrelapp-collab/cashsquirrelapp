@@ -9,10 +9,12 @@ import { daysToDeliver } from './boardData';
 // แต่งบอร์ด (owner, 2026-12-22) for the four views of งาน. A picture the person chose is the top of the page in every one of them (owner,
 // 2026-12-23: "เอาหน้างานกับหน้าตารางงานมารวมกันเป็นอันเดียว"), so nothing jumps when the view is changed. Nothing stands there until they put it
 // there; a name or pins without a picture stay over the board alone.
-export function useBoardTop({ settings, jobs, phone, onDressBoard, onCrown }: {
+export function useBoardTop({ settings, jobs, phone, onDressBoard, onTemplates, onCrown }: {
   settings: AppSettings; jobs: readonly Job[]; phone: boolean;
   /** The cover, paper and pins (settings.boardLook), worked out on the latest ones. */
   onDressBoard?: (change: (look: BoardLook) => Partial<BoardLook>) => void;
+  /** Opens the board templates (TradeBoards.tsx); its button always stands beside แต่งบอร์ด. */
+  onTemplates?: () => void;
   /** The cover stands at the very top of the page, so the phone's bar lies on it. */
   onCrown?: (on: boolean) => void;
 }) {
@@ -27,7 +29,7 @@ export function useBoardTop({ settings, jobs, phone, onDressBoard, onCrown }: {
   const todayKey = toLocalDateKey();
   const late = crowned ? jobs.filter(job => job.isPosted === false && (daysToDeliver(job, todayKey) ?? 0) < 0).length : 0;
   React.useLayoutEffect(() => { onCrown?.(crowned); return () => onCrown?.(false); }, [crowned, onCrown]);
-  const cover = covered && <BoardCover phone={phone} top={crowned} late={late} look={look} jobs={jobs} onDress={dress} />;
+  const cover = covered && <BoardCover phone={phone} top={crowned} late={late} look={look} jobs={jobs} onDress={dress} onTemplates={onTemplates} />;
   return {
     crowned,
     /** Stands beside the open panel on a wide computer. */
@@ -36,9 +38,10 @@ export function useBoardTop({ settings, jobs, phone, onDressBoard, onCrown }: {
     crown: crowned && cover,
     /** What there is without a picture, over the board only. */
     plain: !crowned && cover,
-    board: { paper: look.paper, onDress: covered ? undefined : dress },
+    board: { paper: look.paper, onDress: covered ? undefined : dress, onTemplates: covered ? undefined : onTemplates },
     /** แต่งบอร์ด in the page's own bar while there is no picture, in every view. */
     onDress: crowned ? undefined : dress,
+    onTemplates: crowned ? undefined : onTemplates,
     dresser: onDressBoard && <BoardDresser phone={phone} open={dressing} look={look} onChange={onDressBoard} onClose={() => setDressing(false)} />,
   };
 }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Palette, Plus } from 'lucide-react';
+import { LayoutTemplate, Palette, Plus } from 'lucide-react';
 import { PAID_STAGE, SENT_STAGE, stageTone, type WorkStage } from '../../../../shared/workStages';
 import { tr } from '../../i18n/tr';
 
@@ -20,4 +20,12 @@ export function DressButton({ onClick, phone = false }: { onClick: () => void; p
   return phone
     ? <button type="button" className="ksm-toolbtn" onClick={onClick} aria-label={tr("แต่งบอร์ด")}><Palette size={20} strokeWidth={1.9} aria-hidden="true" /></button>
     : <button type="button" className="wb-act" onClick={onClick}><Palette aria-hidden="true" />{tr("แต่งบอร์ด")}</button>;
+}
+
+/** เทมเพลต beside it, in every view (owner, 2026-12-26: "หยน้าเทมเพจยุไหนกูหาไม่เจอ ... เพิ่มปุ่มเทมเพลตด้วย"): the board templates by trade were behind จัดการสถานะ for
+ *  whoever already had statuses. */
+export function TemplatesButton({ onClick, phone = false }: { onClick: () => void; phone?: boolean }) {
+  return phone
+    ? <button type="button" className="ksm-toolbtn" onClick={onClick} aria-label={tr("เทมเพลต")}><LayoutTemplate size={20} strokeWidth={1.9} aria-hidden="true" /></button>
+    : <button type="button" className="wb-act" onClick={onClick}><LayoutTemplate aria-hidden="true" />{tr("เทมเพลต")}</button>;
 }
