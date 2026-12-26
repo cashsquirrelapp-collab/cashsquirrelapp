@@ -1,7 +1,6 @@
 import React from 'react';
-import { Cookie } from 'lucide-react';
 import { useLanguage } from '../../i18n/LanguageContext';
-import { tr } from '../../i18n/tr';
+import { tr, trc } from '../../i18n/tr';
 import { COOKIE_SETTINGS_EVENT, readCookieConsent, saveCookieConsent } from '../../services/cookieConsent';
 import { pixelOn } from '../../../../shared/ads';
 import './cookieConsent.css';
@@ -9,6 +8,8 @@ import './cookieConsent.css';
 // The cookie banner (owner, 2026-11-02): on the first visit to the landing (only there since 2026-12-16), until a choice is made; the footer's
 // ตั้งค่าคุกกี้ brings it back. It says what the site really does (services/cookieConsent.ts) and offers the one real
 // choice: everything, or essential cookies only (no usage statistics).
+// One low strip since 2026-12-27 (owner: "ขอเป็นแถบเล็กๆสั้นๆ อย่าเอามาบังเยอะขนาดนั้น ... ประสบการณ์ครั้งแรกที่เห็นมันไม่ดี"): the card with the whole
+// explanation covered a quarter to a third of a phone's first screen.
 export function CookieConsent() {
   useLanguage(); // re-render in the language the visitor switches to
   const [open, setOpen] = React.useState(() => readCookieConsent() === null);
@@ -21,23 +22,16 @@ export function CookieConsent() {
   if (!open || window.location.pathname === '/line-start') return null;
   const choose = (stats: boolean) => { saveCookieConsent(stats); setOpen(false); };
   return (
-    <section className="ck-banner" role="dialog" aria-modal="false" aria-labelledby="ck-title" aria-describedby="ck-text">
-      <div className="ck-head">
-        <span className="ck-icon" aria-hidden="true"><Cookie size={18} strokeWidth={2} /></span>
-        <h2 id="ck-title">{tr('เว็บไซต์นี้ใช้คุกกี้')}</h2>
-      </div>
+    <section className="ck-banner" role="dialog" aria-modal="false" aria-label={tr('เว็บไซต์นี้ใช้คุกกี้')} aria-describedby="ck-text">
       <p id="ck-text">
-        {/* Once the Facebook Pixel is on (shared/ads.ts), the banner names its ad cookies; "ยอมรับทั้งหมด" allows them and
-            "เฉพาะที่จำเป็น" allows neither those nor the statistics. Protections first (owner, 2026-11-05). */}
-        {pixelOn()
-          ? tr('ข้อมูลการเงินในแอปไม่ถูกส่งให้ผู้ให้บริการโฆษณา เราใช้คุกกี้ที่จำเป็นต่อการเข้าสู่ระบบและความปลอดภัย เก็บสถิติการใช้งานเพื่อปรับปรุงบริการ และใช้คุกกี้ของ Meta เพื่อวัดผลโฆษณาของเราบน Facebook เฉพาะเมื่อคุณเลือก “ยอมรับทั้งหมด”')
-          : tr('เราใช้คุกกี้ที่จำเป็นต่อการเข้าสู่ระบบและความปลอดภัย และเก็บสถิติการใช้งาน เช่น ฟีเจอร์ที่ใช้และช่วงเวลาที่เข้าใช้ เพื่อดูแลและปรับปรุงบริการ ไม่มีคุกกี้โฆษณาหรือการติดตามข้ามเว็บไซต์')}{' '}
-        <a href="/privacy" target="_blank" rel="noopener noreferrer">{tr('นโยบายความเป็นส่วนตัว')}</a>
+        {/* Once the Facebook Pixel is on (shared/ads.ts), the strip names the ads too; "ยอมรับทั้งหมด" allows them and "เฉพาะที่จำเป็น" allows
+            neither those nor the statistics. Which cookies, Meta's by name, and what is never sent are on the policy's own part. */}
+        <span className="ck-long">{pixelOn() ? tr('เว็บไซต์นี้ใช้คุกกี้เก็บสถิติและวัดผลโฆษณา') : tr('เว็บไซต์นี้ใช้คุกกี้เก็บสถิติการใช้งาน')}</span>
+        <span className="ck-short">{pixelOn() ? tr('คุกกี้สถิติและโฆษณา') : tr('คุกกี้เก็บสถิติ')}</span>{' '}
+        <a href="/privacy#cookies" target="_blank" rel="noopener noreferrer">{trc('cookies', 'รายละเอียด')}</a>
       </p>
-      <div className="ck-actions">
-        <button type="button" className="ck-btn is-secondary" onClick={() => choose(false)}>{tr('เฉพาะที่จำเป็น')}</button>
-        <button type="button" className="ck-btn is-primary" onClick={() => choose(true)}>{tr('ยอมรับทั้งหมด')}</button>
-      </div>
+      <button type="button" className="ck-btn is-secondary" onClick={() => choose(false)}>{tr('เฉพาะที่จำเป็น')}</button>
+      <button type="button" className="ck-btn is-primary" onClick={() => choose(true)}>{tr('ยอมรับทั้งหมด')}</button>
     </section>
   );
 }

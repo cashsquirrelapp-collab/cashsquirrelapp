@@ -13,18 +13,22 @@ async function landing(page: Page) {
   await page.goto('/');
 }
 
-for (const size of [{ name: 'computer', width: 1440, height: 900 }, { name: 'phone', width: 390, height: 844 }]) {
+for (const size of [{ name: 'computer', width: 1440, height: 900, most: 52 }, { name: 'iPad', width: 820, height: 1180, most: 52 }, { name: 'phone', width: 390, height: 844, most: 54 }, { name: 'phone 320', width: 320, height: 640, most: 90 }]) {
   test(`cookie banner: shown on the first visit, gone once chosen, kept after a reload, back from the footer (${size.name})`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: size.width, height: size.height });
     await landing(page);
     const banner = page.getByRole('dialog', { name: 'เว็บไซต์นี้ใช้คุกกี้' });
     await expect(banner).toBeVisible();
-    // The Facebook Pixel is on since 2026-12-10: the banner names Meta's cookies, only with "ยอมรับทั้งหมด".
-    await expect(banner).toContainText('ข้อมูลการเงินในแอปไม่ถูกส่งให้ผู้ให้บริการโฆษณา');
-    await expect(banner).toContainText('ใช้คุกกี้ของ Meta เพื่อวัดผลโฆษณาของเราบน Facebook เฉพาะเมื่อคุณเลือก “ยอมรับทั้งหมด”');
-    await expect(banner.getByRole('link', { name: 'นโยบายความเป็นส่วนตัว' })).toHaveAttribute('href', '/privacy');
-    const box = await banner.boundingBox();
-    expect(box && box.x >= 0 && box.x + box.width <= size.width && box.y + box.height <= size.height).toBeTruthy();
+    // One low strip (owner, 2026-12-27: "ขอเป็นแถบเล็กๆสั้นๆ อย่าเอามาบังเยอะขนาดนั้น"): what the cookies are for, where the rest is told, and both choices alike.
+    await expect(banner.getByText(size.width < 744 ? 'คุกกี้สถิติและโฆษณา' : 'เว็บไซต์นี้ใช้คุกกี้เก็บสถิติและวัดผลโฆษณา', { exact: true })).toBeVisible();
+    await expect(banner.getByRole('link', { name: 'รายละเอียด' })).toHaveAttribute('href', '/privacy#cookies');
+    await page.waitForTimeout(500);
+    const box = (await banner.boundingBox())!;
+    expect(box.x >= 0 && box.x + box.width <= size.width && box.y + box.height <= size.height).toBeTruthy();
+    expect(box.height).toBeLessThanOrEqual(size.most);
+    expect(box.width * box.height / size.width / size.height).toBeLessThan(size.width < 375 ? 0.15 : 0.07);
+    const [less, all] = [(await banner.getByRole('button', { name: 'เฉพาะที่จำเป็น' }).boundingBox())!, (await banner.getByRole('button', { name: 'ยอมรับทั้งหมด' }).boundingBox())!];
+    expect(Math.abs(less.y - all.y)).toBeLessThan(1); expect(Math.abs(less.height - all.height)).toBeLessThan(1);
     expect(await textOverlapIssues(page)).toEqual([]);
     await page.screenshot({ path: testInfo.outputPath(`cookie-banner-${size.name}.png`) });
 

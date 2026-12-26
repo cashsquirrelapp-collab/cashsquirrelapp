@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 // The Facebook Pixel, switched on 2026-12-10 (shared/ads.ts META_PIXEL_ID). Meta's file is never fetched from the network
@@ -30,9 +31,12 @@ const tapLine = (page: Page) => page.evaluate(() => {
   link.click();
 });
 
-test('the banner names Meta’s cookies, and "ยอมรับทั้งหมด" loads the Pixel: init, a PageView, then a Lead for a LINE tap', async ({ page }) => {
+test('the strip names the ad cookies, and "ยอมรับทั้งหมด" loads the Pixel: init, a PageView, then a Lead for a LINE tap', async ({ page }) => {
   const pixelRequests = await openLanding(page);
-  await expect(page.getByText('ใช้คุกกี้ของ Meta เพื่อวัดผลโฆษณาของเราบน Facebook', { exact: false })).toBeVisible();
+  // The strip says there are ad cookies; the policy's own part, one press away, names Meta (2026-12-27).
+  await expect(page.getByText('เว็บไซต์นี้ใช้คุกกี้เก็บสถิติและวัดผลโฆษณา', { exact: true })).toBeVisible();
+  await expect(page.locator('.ck-banner a')).toHaveAttribute('href', '/privacy#cookies');
+  expect(readFileSync('frontend/public/privacy.html', 'utf8')).toMatch(/<h2 id="cookies">[\s\S]{0,400}คุกกี้ของ Meta \(Meta Pixel\) ใช้วัดผลโฆษณาของเราบน Facebook/);
   expect(pixelRequests).toHaveLength(0);
   await page.getByRole('button', { name: 'ยอมรับทั้งหมด' }).click();
   await expect.poll(() => pixelRequests.length).toBe(1);

@@ -1,8 +1,11 @@
 // Shared phrases used across many screens.
 export const common: Record<string, string> = {
   'เว็บไซต์นี้ใช้คุกกี้': 'This website uses cookies',
-  'เราใช้คุกกี้ที่จำเป็นต่อการเข้าสู่ระบบและความปลอดภัย และเก็บสถิติการใช้งาน เช่น ฟีเจอร์ที่ใช้และช่วงเวลาที่เข้าใช้ เพื่อดูแลและปรับปรุงบริการ ไม่มีคุกกี้โฆษณาหรือการติดตามข้ามเว็บไซต์': 'We use cookies needed for sign-in and security, and keep usage statistics, such as the features you use and when you use the app, to look after and improve the service. No advertising cookies or cross-site tracking.',
-  'ข้อมูลการเงินในแอปไม่ถูกส่งให้ผู้ให้บริการโฆษณา เราใช้คุกกี้ที่จำเป็นต่อการเข้าสู่ระบบและความปลอดภัย เก็บสถิติการใช้งานเพื่อปรับปรุงบริการ และใช้คุกกี้ของ Meta เพื่อวัดผลโฆษณาของเราบน Facebook เฉพาะเมื่อคุณเลือก “ยอมรับทั้งหมด”': 'Your financial data in the app is never sent to advertising services. We use cookies needed for sign-in and security, keep usage statistics to improve the service, and use Meta cookies to measure our ads on Facebook only when you choose “Accept all”.',
+  'เว็บไซต์นี้ใช้คุกกี้เก็บสถิติและวัดผลโฆษณา': 'This website uses cookies for statistics and to measure ads.',
+  'เว็บไซต์นี้ใช้คุกกี้เก็บสถิติการใช้งาน': 'This website uses cookies for usage statistics.',
+  'คุกกี้สถิติและโฆษณา': 'Statistics and ad cookies.',
+  'คุกกี้เก็บสถิติ': 'Statistics cookies.',
+  'cookies|รายละเอียด': 'Details',
   'เฉพาะที่จำเป็น': 'Essential only',
   'ยอมรับทั้งหมด': 'Accept all',
   'ตั้งค่าคุกกี้': 'Cookie settings',

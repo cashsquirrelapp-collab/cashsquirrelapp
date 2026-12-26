@@ -361,6 +361,9 @@ otherwise (phone first on every size, the problems after the features), this one
   after the big board on computers and right after the problems on phones. A row of the 16 trades with their photographs, then one large board on `#F4F2F0` that runs off its own right edge: the trade's real statuses in the
   app's status colours (`stageTones.css`) and its three example jobs with photographs and งานย่อย, all from `shared/tradeBoards.ts`, so nothing shown differs from what ใช้เทมเพลตนี้ puts on. The three jobs move one status on and
   their bars fill, then the next trade comes every 5.2 s until the visitor presses one; it runs only while on the screen, and stands still with reduced motion. The stage is its own lazy file. Classes `v9-…`.
+- The cookie choice (`components/consent/CookieConsent.tsx`, the landing only) is one low strip (owner, 2026-12-27: "ขอเป็นแถบเล็กๆสั้นๆ อย่าเอามาบังเยอะขนาดนั้น ... ประสบการณ์ครั้งแรกที่เห็นมันไม่ดี"): what the
+  cookies are for in one short sentence, รายละเอียด (the policy's own part, `/privacy#cookies`), เฉพาะที่จำเป็น and ยอมรับทั้งหมด in one row, both the same size. About 50px high, bottom left on computers and iPads, across the
+  bottom on phones; only under 375px do the words stand over the buttons. No title, no icon, no explanation is added back to it.
 - The documents (owner, 2026-12-23: "ในหน้า landing page ยังไม่มีพวกข้อมูลเอกสาร พวกใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จเลย"): `v7/Papers.tsx`, `#cl-docs`,
   right after the day of the job on every size, and they are that job's own papers: ร้านกาแฟดี's quotation before the work (9,000), its
   invoice once delivered (9,500 less 3% withheld = 9,215) and its receipt once paid. Three buttons (`aria-pressed`, the chosen one on
