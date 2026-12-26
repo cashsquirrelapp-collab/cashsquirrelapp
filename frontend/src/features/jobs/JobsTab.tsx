@@ -35,6 +35,7 @@ import { JobPartsUnder } from '../calendar/JobPartsUnder';
 import { StageCharge, StageTag } from '../calendar/StageTag';
 import { StageManager } from '../calendar/StageManager';
 import { useJobWork } from '../calendar/useJobWork';
+import { useTradeBoards, type TradeBoardsProps } from '../calendar/TradeBoards';
 import { WorkTable } from '../calendar/WorkTable';
 import { WorkViewSwitch, type WorkView } from '../calendar/WorkViews';
 import { jobFromDraft } from '../calendar/jobDraft';
@@ -113,6 +114,10 @@ interface JobsTabProps {
   onCreateJob?: (job: Omit<Job, 'id'>) => string;
   /** The same jobs as a board, a calendar or a timeline (WorkViews.tsx). */
   onSwitchView?: (view: WorkView) => void;
+  /** The boards by trade (calendar/TradeBoards.tsx): one is put on, the card that recommends it is closed, or เลขา is asked for one. */
+  onTradeBoard?: TradeBoardsProps['onTake'];
+  onCloseTradeTip?: () => void;
+  onAskBuddy?: (draft: string) => void;
   /** The cover over the four views (useBoardTop.tsx), and that it stands at the top of the page. */
   onDressBoard?: (change: (look: BoardLook) => Partial<BoardLook>) => void;
   onCrown?: (on: boolean) => void;
@@ -170,6 +175,9 @@ export default function JobsTab({
   onEditJob,
   onCreateJob,
   onSwitchView,
+  onTradeBoard,
+  onCloseTradeTip,
+  onAskBuddy,
   onDressBoard,
   onCrown,
   onDeleteJob,
@@ -338,6 +346,7 @@ export default function JobsTab({
   });
   const { stages, columnTools, stageEditing } = work, columns = work.columns;
   const [managing, setManaging] = useState(false);
+  const trade = useTradeBoards({ settings, jobs, phone: mobile, onTake: onTradeBoard, onCloseTip: onCloseTradeTip, onAsk: onAskBuddy && ((about = '') => onAskBuddy(tr("ช่วยจัดบอร์ดงานให้หน่อย เราทำงานเกี่ยวกับ ") + about)) });
   const fileCounts = useFileCounts();
   const top = useBoardTop({ settings, jobs, phone: mobile, onDressBoard, onCrown });
   const pictures = picturesOf(jobs, autoPictures(settings));
@@ -1071,6 +1080,8 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
 
       {/* Jobs list: table from sm up, compact cards on phones */}
       <div className={mobile ? undefined : top.beside}>
+      {/* Only where nothing is being looked for: a search or a filter wants its answer first. */}
+      {!searchTerm.trim() && activeFilterCount === 0 && trade.tip}
       {jobs.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-[14px] border border-brand-border bg-brand-white px-6 py-10 text-center">
           <Mascot mood="happy" size={72} />
@@ -1421,7 +1432,8 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
         <CalendarJobPeek autoPictures={autoPictures(settings)} job={openedJob} picture={openedJob ? pictures.get(openedJob.id) : undefined} stages={stages} names={work.names} onStage={work.onStageHere} onAddStage={work.onAddStageHere} stageEditing={stageEditing} editing={work.jobEditing} parts={work.partsTools} openPart={opened?.part ?? null} onClose={closeOpened} onSaveNote={work.saveNote}
           onEdit={j => { closeOpened(); setEditingJob(j); }} onDelete={j => { closeOpened(); onDeleteJob(j.id); }} />
       )}
-      {onChangeStages && <StageManager open={managing} stages={stages} names={work.names} order={settings.stageOrder} jobs={jobs} onClose={() => setManaging(false)} onSave={(next, order) => { setManaging(false); onChangeStages(next, false, order); }} />}
+      {onChangeStages && <StageManager open={managing} stages={stages} names={work.names} order={settings.stageOrder} jobs={jobs} onClose={() => setManaging(false)} onSave={(next, order) => { setManaging(false); onChangeStages(next, false, order); }} onChoose={trade.choose && (() => { setManaging(false); trade.choose?.(); })} />}
+      {trade.chooser}
 
       {/* The bar waits while a menu is open: on phones it covered the menu's last choice (2026-12-01). */}
       {!actionMenu && undoBar}

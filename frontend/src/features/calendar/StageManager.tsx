@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Columns3, Plus, Trash2 } from 'lucide-react';
 import type { AppSettings, Job } from '../../../../shared/types';
 import { STAGES_MAX, STAGE_LABEL_MAX, beforeEnds, groupOrder, isGroup as fixed, newStageId, nextTone, renameGroup, stageIdOf, stageTone, tidyStages, type GroupNames, type WorkStage } from '../../../../shared/workStages';
 import { uiPrimaryButton, uiSecondaryButton } from '../../components/ui/uiStyles';
@@ -12,12 +12,14 @@ import './board.css';
 // จัดการสถานะ (owner, 2026-12-18: "ปรับให้มันอิสระมากกว่านี้", "อยากเพิ่มเป็นสถานะอะไรก็แล้วแต่คุณ"): every status the account
 // added, renamed, coloured, put in order or taken out together. Jobs of a status taken out are kept, their field empty again.
 
-export function StageManager({ open, stages, names, order, jobs, onClose, onSave, onNames }: {
+export function StageManager({ open, stages, names, order, jobs, onClose, onSave, onNames, onChoose }: {
   open: boolean; stages: readonly WorkStage[]; names: GroupNames; order?: readonly string[]; jobs: readonly Job[]; onClose: () => void;
   /** The statuses, and where every column of the board stands. */
   onSave: (stages: WorkStage[], order: string[]) => void;
   /** The board's own groups called something else; without it they only move. */
   onNames?: (names: NonNullable<AppSettings['stageNames']>) => void;
+  /** The boards by trade (TradeBoards.tsx) instead of typing them one by one. */
+  onChoose?: () => void;
 }) {
   // The board's own groups (`fixed`) are in the list to be moved among the others, never removed.
   const usual = (id: string) => stageWords({ id, label: names[id as keyof GroupNames] });
@@ -68,6 +70,7 @@ export function StageManager({ open, stages, names, order, jobs, onClose, onSave
         {list.filter(stage => !fixed(stage.id)).length < STAGES_MAX && (
           <button type="button" className="wb-add" onClick={() => setList(withBlank)}><Plus aria-hidden="true" />{tr("เพิ่มสถานะ")}</button>
         )}
+        {onChoose && <button type="button" className="wb-add" onClick={onChoose}><Columns3 aria-hidden="true" />{tr("เลือกเทมเพลตบอร์ด")}</button>}
         {moving > 0 && <p className="wb-manager-note" role="status">{tr("งาน {0} งานที่ใช้สถานะที่ลบยังอยู่ครบ แต่ช่องสถานะจะว่าง", moving)}</p>}
         <footer>
           <button type="button" className={`${uiSecondaryButton} h-10 px-4 text-[13px]`} onClick={onClose}>{tr("ยกเลิก")}</button>

@@ -172,6 +172,7 @@ const ConnectSheetsPage = lazy(() => import('../features/labs/ConnectSheetsPage'
 /** The phone layout's height: what is really visible (app/visibleHeight.ts), 100dvh until it is measured. */
 const PHONE_HEIGHT: React.CSSProperties = { height: 'var(--ksm-vh, 100dvh)' };
 import { reorderGroups, tidyStages, workStagesOf, type WorkStage } from '../../../shared/workStages';
+import type { TradePatch } from '../../../shared/tradeBoards';
 import { boardLookOf, editLook, type BoardLook } from '../../../shared/boardLook';
 import { keepPhotos } from '../../../shared/jobPicture';
 import { tidyColumns, tidyPartColumns, type JobColumn } from '../../../shared/jobColumns';
@@ -3360,6 +3361,16 @@ export default function App() {
   };
   const updateJobColumns = (columns: JobColumn[], notice?: ColumnNotice) => saveColumns({ jobColumns: tidyColumns(columns) }, notice);
   const updatePartColumns = (columns: JobColumn[], notice?: ColumnNotice) => saveColumns({ partColumns: tidyPartColumns(columns) }, notice);
+  // บอร์ดตามสายงาน (owner, 2026-12-26): put on in one press and seen at once; เลิกทำ puts back what was there.
+  const takeTradeBoard = (made: TradePatch, label: string) => {
+    openWorkView('board');
+    saveColumns(made.patch, {
+      title: tr("ใช้เทมเพลต{0}แล้ว", label),
+      message: made.left.length ? tr("รายการเต็มแล้ว จึงไม่ได้เพิ่ม {0}", made.left.join(', ')) : tr("เพิ่ม {0} สถานะ {1} ช่องข้อมูล และ {2} ชุดงานย่อย แก้ไขได้ทุกรายการ", made.added.stages, made.added.columns, made.added.sets),
+      action: { label: tr("เลิกทำ"), onClick: () => saveColumns(made.before, { title: tr("นำเทมเพลต{0}ออกแล้ว", label), message: tr("สถานะ ช่องข้อมูล และชุดงานย่อยกลับเป็นแบบเดิม") }) },
+    });
+  };
+  const closeTradeTip = () => setSettings(prev => ({ ...prev, tradeTipClosed: true }));
   const handleUpdateSettings = (newSettings: AppSettings) => {
     // Older snapshots may carry accumulatedRemainder, but that value mirrors money already
     // included in the live net-profit calculation. Retire it on the next ordinary settings write
@@ -4271,6 +4282,9 @@ export default function App() {
                       onEditJob={handleEditJob}
                       onCreateJob={job => handleAddJob(job, true)}
                       onSwitchView={navItems.some(item => item.key === 'calendar') ? openWorkView : undefined}
+                      onTradeBoard={navItems.some(item => item.key === 'calendar') ? takeTradeBoard : undefined}
+                      onCloseTradeTip={closeTradeTip}
+                      onAskBuddy={showBuddy ? askBuddy : undefined}
                       onDressBoard={dressBoard}
                       onCrown={setBoardCrowned}
                       onDeleteJob={handleDeleteJob}
@@ -4503,6 +4517,8 @@ export default function App() {
                   linkedView={calendarView.n ? null : calendarLinkView}
                   askedView={calendarView}
                   onAskBuddy={showBuddy ? askBuddy : undefined}
+                  onTradeBoard={takeTradeBoard}
+                  onCloseTradeTip={closeTradeTip}
                   onInitialDateHandled={() => setCalendarFocusDate(null)}
                 />
               )}

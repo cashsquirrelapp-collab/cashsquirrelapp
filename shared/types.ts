@@ -220,6 +220,9 @@ export interface AppSettings {
   workAbout?: string;
   /** Sets of งานย่อย their kind of work repeats, put into a job at one press. */
   workTemplates?: { id: string; name: string; pieces: string[] }[];
+  /** The ready-made boards by trade the person put on, the last one last (shared/tradeBoards.ts), and whether the recommendation was closed. */
+  tradeBoards?: string[];
+  tradeTipClosed?: boolean;
   /** The columns the person made for their own trade, in order (shared/jobColumns.ts); none until they make one. */
   jobColumns?: { id: string; label: string; kind: 'text' | 'money' | 'number' | 'date' | 'choice' | 'check' | 'formula'; options?: { id: string; label: string; tone?: number }[]; formula?: { op: '+' | '-' | '*' | '/' | '%'; of: string | number }[]; as?: 'number' }[];
   /** The same for the pieces inside a job (งานย่อย), one list for every job's pieces: who does it, ticked or typed. No formulas. */

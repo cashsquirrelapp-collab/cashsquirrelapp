@@ -748,8 +748,9 @@ Earlier rounds, for the parts that remain:
   2026-12-22, of the grey track they were in: "มันไม่ควรเป็นแบบนี้"): boxed, they looked like a second row of the statuses under them. Other
   phone pages keep the grey track (`.ksm-scope`). Either stands under the terracotta, right over what it changes, never inside the header (owner, same day: "ปกติ UI มันวางกันอย่างนี้หรอ ไม่น่าใช่นะ ไม่สวยเลย").
 - A job's status (`workStage`, shared/workStages.ts) is an empty, optional field for the person's own words (owner, same day:
-  "ให้ลูกค้าเพิ่มเอง อย่าไปกำหนด ให้มันเป็นช่องสถานะเลย แล้วแต่ว่าจะเพิ่มไม่เพิ่ม เผื่อเขาเขียนสถานะขนส่ง"). Never ship a ready-made set or
-  offer one of the app's own words as a status, and never let a status change the payment. A name typed once stays in the list for every job.
+  "ให้ลูกค้าเพิ่มเอง อย่าไปกำหนด ให้มันเป็นช่องสถานะเลย แล้วแต่ว่าจะเพิ่มไม่เพิ่ม เผื่อเขาเขียนสถานะขนส่ง"). A board starts empty, and
+  no ready-made word is ever put on by the app; a board for the person's trade is only recommended, and goes on when they press it (Boards by
+  trade, below). A status never changes the payment. A name typed once stays in the list for every job.
 - The status says where the job stands (owner, 2026-12-23, of paid jobs at กำลังทำ and Draft6 under ปิดงานแล้ว: "ปรับสถานะกลับมาเป็นกำลังทำ
   มันไม่เด้งเข้าในหมวดกำลังทำเลย"): a delivered job, paid or not, given a word of the work is in progress again at once, on every page and for
   เลขา, its money untouched; its row leaves the closed ones and a line with เลิกทำ says so. Only a word about the time after the delivery
@@ -906,14 +907,25 @@ Earlier rounds, for the parts that remain:
   computer: ปฏิทิน, ตาราง, บอร์ด, ไทม์ไลน์. A job filling the screen has its facts in two columns across the top, the brief under them and
   the files beside it, so no side stands empty.
 - เลขา sets a board up for any trade when asked, in LINE and in the chat (owner, same day): statuses and sets of งานย่อย in the person's own
-  words. Nothing ready-made is ever there by itself; an empty board only offers ให้เลขาช่วยจัดบอร์ด, which opens the chat with the words ready
-  and sends nothing. The card, in the chat and in LINE, shows the statuses in the board's own colours, in order, with เปิดบอร์ด.
+  words. Nothing ready-made is ever there by itself; an empty board offers เลือกเทมเพลตบอร์ด and ให้เลขาช่วยจัดบอร์ด, which opens the chat with
+  the words ready and sends nothing. The card, in the chat and in LINE, shows the statuses in the board's own colours, in order, with เปิดบอร์ด.
 - **เปิดบอร์ด goes to the work it is about** (owner, 2026-12-24: "กูอยากให้มึงพาไปโปรเจคนั้นเลย"): on a card about one job it opens that job over
   the board, and the very งานย่อย when one changed (`boardPath`, `/calendar?view=board&job=…&part=…`); on a card of several jobs each job's
   name opens its own and the link at the foot opens the board. An update saved in full has no ทำต่อในแอป card under it.
 - **Links in a brief stand under a heading** (same day: "เขียนหัวข้อไว้ดีๆ"; `backend/src/ai/briefLinks.ts`): the heading on one line, its link on
   the next, a blank line between, numbered ones in order (ลิงก์ดราฟต์ 1, ลิงก์ดราฟต์ 2). With no name said, the draft the piece stands at names it.
   What the person typed is never rewritten. LINE's card shows the heading with the link's site at the right, on one line.
+- **Boards by trade are templates to choose from** (owner, 2026-12-26: "เวลา user เข้ามาใหม่ๆ มึงก็จะแนะนำให้เขาได้ว่าควรจัดบอร์ดอะไรยังไง ให้เห็นภาพ แล้วก็ง่ายต่อการทำงานมากขึ้น";
+  `shared/tradeBoards.ts`, `TradeBoards.tsx`). The first try put the recommended board, nine coloured columns wide, over the person's own ("โคตรรก ... เลือกเทมเพลตดีๆ ...
+  เป็นเทมเพลตเอาไว้ให้เขาเลือก"). So: never a board over a board. งาน (ตาราง and บอร์ด, every device) keeps one thin line while there is no status: the template for their
+  trade, ดูเทมเพลต, and ✕ which closes it for good. Everything else is in its own window. เลือกเทมเพลตบอร์ด: 16 pictures, three across (two on a phone), the kinds of work as
+  words over them, those for this person first. A picture is a small board without words: three columns, a photograph on each example job, on one flat grey; the photographs
+  are its only strong colour, and no two templates side by side share one. A press opens one template whole: its board on grey at the left, what comes with it as plain lists
+  at the right, one orange ใช้เทมเพลตนี้ at the foot (a phone and an upright iPad stack them). Ticks come only after เลือกบางรายการ. Also reached from จัดการสถานะ and the empty board.
+  ใช้เทมเพลตนี้ puts it on and opens the board; เลิกทำ takes all of it off. The trade comes from the sign-up answers, else the names of the jobs, and the window says which.
+  The example jobs are never put on the board, and a template never changes or removes a word of the person's own. No AI, so it costs nothing.
+  Steps follow how the trades work: selling property (sw19.co.th/th/blog/sell-house-condo, savcurv.com/calculator/real-estate-agent-commission,
+  breeze.pm/real-estate-project-tracking), interiors (amminterior.com, vasana.co.th/installation), events (ahaslides.com/th/blog/event-planning-checklist).
 - หน้างาน is worked on from its rows too (owner, 2026-12-19: "มันไม่สามารถเพิ่มตรงหน้างานได้หรอ ... ทำไมมันต้องเข้าไปตารางปฏิทิน"). One
   status on a phone's card, never two: the person's own word in its colour when the job has one, else กำลังทำ / เสร็จแล้ว; its menu has those two,
   then สถานะของคุณ, then เพิ่มสถานะ. คิดเงินเพิ่ม stands under the amount, and becomes its sum once there is one. งานย่อย 1/3 unfolds the

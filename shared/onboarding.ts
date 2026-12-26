@@ -35,6 +35,10 @@ export const OCCUPATIONS = [
   { id: 'teacher_coach', label: 'ครู / ติวเตอร์ / โค้ช' },
   { id: 'trade_owner', label: 'ค้าขาย / เจ้าของกิจการ' },
   { id: 'accounting', label: 'บัญชี / การเงิน' },
+  // Work done as projects (owner, 2026-12-26: "พวกอสังหา จัดอีเวนต์ ... จะได้แนะนำให้กับเขาถูก"): each has its board (shared/tradeBoards.ts).
+  { id: 'real_estate', label: 'อสังหา / นายหน้า' },
+  { id: 'event', label: 'จัดงาน / อีเวนต์' },
+  { id: 'construction', label: 'รับเหมา / ตกแต่ง / งานช่าง' },
   { id: 'other', label: 'อื่น ๆ (โปรดระบุ)' },
 ] as const;
 /** Question 4: the problems Krarok solves today, each one a feature (owner: "เอาเพนพอยที่เราสามารถแก้ได้ ... มาถามเขา"). */
@@ -166,6 +170,7 @@ export function personaForWorkType(workType: WorkTypeId | null): 'school' | 'uni
 const JOB_TYPE_FOR: Record<Exclude<OccupationId, 'other'>, string> = {
   content_creator: 'Sponsored Post', video_graphic: 'Video Production', developer_digital: 'Digital Product',
   accounting: 'ทำบัญชี / ปรึกษาบัญชี', marketing: 'การตลาด / โฆษณา', photo_video: 'ถ่ายภาพ / วิดีโอ', teacher_coach: 'สอน / โค้ช', trade_owner: 'ขายสินค้า / บริการ',
+  real_estate: 'นายหน้าอสังหา', event: 'จัดงาน / อีเวนต์', construction: 'รับเหมา / งานช่าง',
 };
 /** The job types to add for these occupations, those not in the list already. */
 export function jobTypesForOccupations(occupations: OccupationId[], existing: string[]): string[] {

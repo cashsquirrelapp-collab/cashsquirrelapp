@@ -108,7 +108,7 @@ test('admin: groups from the answers, and what each group did (made, asked, came
   assert.deepEqual(result.otherWorkTypes, [{ text: 'ช่างแต่งหน้า', accounts: 2 }]);
   // Every stable ID has a row, even with nobody in it, so the admin sees the whole list.
   assert.deepEqual(result.workTypes.map(row => row.id), ['freelance', 'business_owner', 'accounting_office', 'employee', 'student', 'other']);
-  assert.equal(result.occupations.length, 9);
+  assert.equal(result.occupations.length, 12);
   assert.equal(result.goals.length, 9);
   assert.equal(result.recordsIn.length, 6);
 });

@@ -34,6 +34,7 @@ import type { ColumnNotice } from './JobColumns';
 import { useJobWork } from './useJobWork';
 import { useRemoval, type Removal } from './RemoveMenu';
 import { WorkBoard } from './WorkBoard';
+import { useTradeBoards, type TradeBoardsProps } from './TradeBoards';
 import { useBoardTop } from './useBoardTop';
 import { DressButton } from './BoardActs';
 import { autoPictures, picturesOf } from './cardPicture';
@@ -106,6 +107,9 @@ interface CalendarTabProps {
   askedView?: { view: string; n: number };
   /** เลขา is there to ask: opens its window with these words ready. */
   onAskBuddy?: (draft: string) => void;
+  /** Puts a board of a trade on (TradeBoards.tsx), and closes the card that recommends it. */
+  onTradeBoard?: TradeBoardsProps['onTake'];
+  onCloseTradeTip?: () => void;
   /** A new job whose planned delivery is that day (the + of a day). */
   onAddJobOn?: (date: string) => void;
   /** A job dragged to another day (calendarMoves.ts); the notice carries its เลิกทำ. */
@@ -181,7 +185,7 @@ function addDays(date: Date, amount: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + amount);
 }
 
-export default function CalendarTab({ fullFeatureAccess = false, receivablesAccess = fullFeatureAccess, jobs, expenses, settings, onSwitchTab, onViewJob, onEditJob, onDeleteJob, onAddJob, initialDateKey, onInitialDateHandled, linkedView, askedView, onAskBuddy, onAddJobOn, onMoveJob, onChangeAppointments, reminderAccess, onChangeStageNames, jobTypes = [], onAddJobType, openJobId, openPartId, onOpenJobHandled, onCreateJob, onChangeStages, onOrderColumns, onDropTemplate, onChangeColumns, onChangePartColumns, onCrown, onDressBoard, onView }: CalendarTabProps) {
+export default function CalendarTab({ fullFeatureAccess = false, receivablesAccess = fullFeatureAccess, jobs, expenses, settings, onSwitchTab, onViewJob, onEditJob, onDeleteJob, onAddJob, initialDateKey, onInitialDateHandled, linkedView, askedView, onAskBuddy, onAddJobOn, onMoveJob, onChangeAppointments, reminderAccess, onChangeStageNames, jobTypes = [], onAddJobType, openJobId, openPartId, onOpenJobHandled, onCreateJob, onChangeStages, onOrderColumns, onDropTemplate, onChangeColumns, onChangePartColumns, onCrown, onDressBoard, onView, onTradeBoard, onCloseTradeTip }: CalendarTabProps) {
   const startKey = initialDateKey && /^\d{4}-\d{2}-\d{2}$/.test(initialDateKey) ? initialDateKey : null;
   // A specific day was requested (dashboard mini calendar), so that always opens the calendar.
   const [pageView, setPageView] = useState<PageView>(() => initialPageView(Boolean(startKey), linkedView));
@@ -245,7 +249,8 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
   const work = useJobWork({ jobs, settings, phone: mobile, onOpenJob: openPeek, onMoveJob, onChangeStages, onChangeStageNames, onDropTemplate, onChangeColumns, onChangePartColumns, jobTypes, onAddJobType, reminderAccess });
   const { stages, names: groupNames, onRenameGroup, moveStage, onStageHere, onAddStage, onAddStageHere, stageEditing, saveCell, jobEditing, partsTools, saveNote } = work;
   const createJob = onCreateJob && ((draft: JobDraft) => { const job = jobFromDraft(draft, todayKey); return job && onCreateJob(job); });
-  const askForBoard = onAskBuddy && onChangeStages && (() => onAskBuddy(tr("ช่วยจัดบอร์ดงานให้หน่อย เราทำงานเกี่ยวกับ ")));
+  const askForBoard = onAskBuddy && onChangeStages && ((about?: string) => onAskBuddy(tr("ช่วยจัดบอร์ดงานให้หน่อย เราทำงานเกี่ยวกับ ") + (typeof about === 'string' ? about : '')));
+  const trade = useTradeBoards({ settings, jobs, phone: mobile, onTake: onTradeBoard, onCloseTip: onCloseTradeTip, onAsk: askForBoard });
   const [managing, setManaging] = useState(false);
   const top = useBoardTop({ settings, jobs, phone: mobile, onDressBoard, onCrown });
   const pictures = picturesOf(jobs, autoPictures(settings));
@@ -263,7 +268,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
   }, [openJobId, jobs]); // eslint-disable-line react-hooks/exhaustive-deps
   const stageManager = onChangeStages && (
     <StageManager open={managing} stages={stages} names={groupNames} order={settings.stageOrder} jobs={jobs} onClose={() => setManaging(false)}
-      onSave={(next, order) => { setManaging(false); onChangeStages(next, false, order); }} onNames={onChangeStageNames} />
+      onSave={(next, order) => { setManaging(false); onChangeStages(next, false, order); }} onNames={onChangeStageNames} onChoose={trade.choose && (() => { setManaging(false); trade.choose?.(); })} />
   );
   const [dropOn, setDropOn] = useState<string | null>(null);
   const dragged = React.useRef<{ type: 'appointment'; id: string } | { type: 'job'; event: CalendarDayEvent } | null>(null);
@@ -640,8 +645,8 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
         {timeline
           ? <TimelineView phone pictures={pictures} jobs={jobs} expenses={expenses} settings={settings} onAddJob={onAddJob} span={timelineMonths} onSpan={setTimelineMonths} onOpenJob={id => openPeek(id)} removal={jobRemoval} />
           : phoneView === 'board'
-          ? <>{top.plain}<WorkBoard phone pictures={pictures} {...top.board} onSave={onMoveJob && saveCell} onExtras={job => work.openExtras(job)} jobs={jobs} stages={stages} names={groupNames} onRenameGroup={onRenameGroup} fileCounts={fileCounts} onOpen={job => openPeek(job.id)} onMove={onMoveJob && moveStage} onAddStage={onAddStage} editing={stageEditing}
-              onManage={onChangeStages && (() => setManaging(true))} onCreate={createJob} onAsk={askForBoard} onSeeSent={() => onSwitchTab('jobs')} order={settings.stageOrder} onOrder={onOrderColumns} removal={jobRemoval} /></>
+          ? <>{top.plain}{trade.tip}<WorkBoard phone pictures={pictures} {...top.board} onSave={onMoveJob && saveCell} onExtras={job => work.openExtras(job)} jobs={jobs} stages={stages} names={groupNames} onRenameGroup={onRenameGroup} fileCounts={fileCounts} onOpen={job => openPeek(job.id)} onMove={onMoveJob && moveStage} onAddStage={onAddStage} editing={stageEditing}
+              onManage={onChangeStages && (() => setManaging(true))} onCreate={createJob} onAsk={askForBoard && (() => askForBoard())} onChoose={trade.tip ? undefined : trade.choose} onSeeSent={() => onSwitchTab('jobs')} order={settings.stageOrder} onOrder={onOrderColumns} removal={jobRemoval} /></>
           : phoneView === 'month' ? monthView : listView}
         <JobPeekSheet
           autoPictures={autoPictures(settings)}
@@ -657,6 +662,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
         {appointmentDialog}
         {work.dialogs}
         {stageManager}
+        {trade.chooser}
         {top.dresser}
       </div>
     );
@@ -676,8 +682,9 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
         <motion.div key="board" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: 0.18 }}>
           <div className={top.beside}>
           {top.plain}
+          {trade.tip}
           <WorkBoard pictures={pictures} {...top.board} onSave={onMoveJob && saveCell} onExtras={job => work.openExtras(job)} jobs={jobs} stages={stages} names={groupNames} onRenameGroup={onRenameGroup} fileCounts={fileCounts} onOpen={job => openPeek(job.id)} onMove={onMoveJob && moveStage} onAddStage={onAddStage} editing={stageEditing}
-            onManage={onChangeStages && (() => setManaging(true))} onCreate={createJob} onAsk={askForBoard} onSeeSent={() => onSwitchTab('jobs')} order={settings.stageOrder} onOrder={onOrderColumns} removal={jobRemoval} />
+            onManage={onChangeStages && (() => setManaging(true))} onCreate={createJob} onAsk={askForBoard && (() => askForBoard())} onChoose={trade.tip ? undefined : trade.choose} onSeeSent={() => onSwitchTab('jobs')} order={settings.stageOrder} onOrder={onOrderColumns} removal={jobRemoval} />
           </div>
         </motion.div>
       ) : (
@@ -893,6 +900,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       {appointmentDialog}
       {work.dialogs}
       {stageManager}
+      {trade.chooser}
       {top.dresser}
       <CalendarJobPeek autoPictures={autoPictures(settings)} job={peekJob} picture={peekJob ? pictures.get(peekJob.id) : undefined} stages={stages} names={groupNames} onStage={onMoveJob && onStageHere} onAddStage={onAddStageHere} stageEditing={stageEditing} editing={jobEditing} parts={partsTools} openPart={peekPart} onClose={closeJob} onDelete={job => onDeleteJob(job.id)}
         onOpenInJobs={job => { setPeekJobId(null); onViewJob(job.id); }}

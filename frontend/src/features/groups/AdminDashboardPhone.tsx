@@ -283,7 +283,7 @@ export default function AdminDashboardPhone({
         }} />
         {rangeSwitch}
         {failed}
-        {data && <div className="ksm-admin-onboarding"><AdminOnboarding data={data.onboarding} language={language} mobile /></div>}
+        {data && <div className="ksm-admin-onboarding"><AdminOnboarding data={data.onboarding} boards={data.tradeBoards} language={language} mobile /></div>}
       </>
     );
   } else if (page === 'activity') {

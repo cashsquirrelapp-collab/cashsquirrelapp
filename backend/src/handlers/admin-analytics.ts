@@ -13,6 +13,7 @@ import type {
 import { withoutMoney } from '../../../shared/adminAnalytics.js';
 import { USAGE_FEATURE_KEYS, type UsageFeatureKey } from '../../../shared/usageAnalytics.js';
 import { onboardingAnalytics } from '../../../shared/onboarding.js';
+import { tradeBoardUse } from '../../../shared/tradeBoards.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { sessionSecret } from '../config/env.js';
 import { HttpError, withGuard } from '../http/guard.js';
@@ -301,6 +302,7 @@ export default withGuard(async (req, res) => {
         active_days: account.activeDays,
       },
     }))),
+    tradeBoards: tradeBoardUse(accounts.map(account => ({ settings: settingsById.get(account.userId), jobs: jobsBy.get(account.userId) ?? 0 }))),
   };
   // A team admin gets the same statistics with every money figure removed here, before anything leaves the server.
   res.json(level === 'owner' ? result : withoutMoney(result));

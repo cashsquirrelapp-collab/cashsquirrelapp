@@ -1,5 +1,6 @@
 import type { UsageFeatureKey } from './usageAnalytics.js';
 import type { OnboardingAnalytics } from './onboarding.js';
+import type { TradeBoardUse } from './tradeBoards.js';
 
 export type AnalyticsRange = 7 | 30 | 90;
 export type AccountPlanStatus = 'pro' | 'plus' | 'admin' | 'trial' | 'free' | 'expired';
@@ -62,6 +63,8 @@ export interface AdminAnalyticsSummary {
   payments: AdminAnalyticsPayment[];
   /** Welcome Onboarding V1: who signs up, what they want, and what each group does (counts only). */
   onboarding?: OnboardingAnalytics;
+  /** The ready-made boards by trade: how many accounts each suits and how many put it on. Counts only. */
+  tradeBoards?: { boards: TradeBoardUse[]; chosen: number; ownBoard: number; unknown: number };
   /** Sent to a team admin (not the owner): every money figure is 0 and the payments list is empty (withoutMoney). */
   moneyHidden?: true;
 }

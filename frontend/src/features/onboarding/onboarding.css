@@ -155,7 +155,7 @@
 .wob-q-step, .wob-q-actions { width: min(760px, 100%); margin: 0 auto; }
 .wob-q-num { text-align: center; color: var(--wob-rust); font-size: 13px; font-weight: 600; line-height: 1.5; letter-spacing: 0.2px; }
 .wob-q-title { margin-top: 4px; text-align: center; font-size: 46px; font-weight: 600; line-height: 1.45; }
-.wob-q-sub { margin: 4px 0 26px; text-align: center; color: var(--wob-muted); font-size: 16px; line-height: 1.6; animation: wob-up 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.3s both; }
+.wob-stage .wob-q-sub { margin: 4px 0 22px; text-align: center; color: var(--wob-muted); font-size: 16px; line-height: 1.6; animation: wob-up 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.3s both; }
 .wob-count { display: inline-block; margin-left: 8px; padding: 1px 10px; border-radius: 999px; background: var(--wob-cream); color: var(--wob-rust); font-size: 13px; font-weight: 600; line-height: 1.6; font-variant-numeric: tabular-nums; vertical-align: 1px; }
 .wob-sub-more::before { content: ' · '; }
 .wob-q-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 30px; animation: wob-up 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.8s both; }
@@ -170,9 +170,17 @@
 .wob-grid > li:nth-child(6) { animation-delay: 0.64s; --r: 5deg; }
 .wob-grid > li:nth-child(7) { animation-delay: 0.7s; --r: -6deg; }
 .wob-grid > li:nth-child(8) { animation-delay: 0.76s; --r: 6deg; }
+.wob-grid > li:nth-child(9) { animation-delay: 0.8s; --r: -5deg; }
+.wob-grid > li:nth-child(10) { animation-delay: 0.84s; --r: 5deg; }
+.wob-grid > li:nth-child(11) { animation-delay: 0.88s; --r: -6deg; }
+.wob-grid > li:nth-child(n + 12) { animation-delay: 0.92s; --r: 6deg; }
 @keyframes wob-tile-in { 0% { opacity: 0; transform: scale(0.7) rotate(var(--r, 6deg)); } 55% { opacity: 1; } 100% { opacity: 1; transform: none; } }
 .wob-grid > li.is-wide, .wob-grid > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .wob-grid.is-rows { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+/* Twelve kinds of work on a computer (2026-12-26): three across, so ถัดไป stays on the screen. */
+.wob-grid.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.wob-grid.is-three .wob-tile { gap: 10px; }
+.wob-grid.is-three .wob-label { font-size: 15px; }
 .wob-tile { position: relative; display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 10px 16px 10px 12px; border: 1px solid rgba(255, 255, 255, 0.95); border-radius: 22px; cursor: pointer;
   background: var(--wob-glass); box-shadow: var(--wob-rim); -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%);
   transition: background 0.2s ease, box-shadow 0.2s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   AlertCircle, ArrowLeft, ArrowRight, BookOpen, Briefcase, Building2, Camera, ChartLine, Check, Code, Compass, FileSpreadsheet, FileText,
-  Calculator, GraduationCap, Landmark, Laptop, ListChecks, Megaphone, MessageCircle, Mic, Plus, Receipt, Scissors, Settings2, ShieldCheck, Store, Wallet, X, type LucideIcon,
+  Calculator, GraduationCap, Hammer, House, Landmark, Laptop, ListChecks, Megaphone, MessageCircle, Mic, PartyPopper, Plus, Receipt, Scissors, Settings2, ShieldCheck, Store, Wallet, X, type LucideIcon,
 } from 'lucide-react';
 import { tr, T } from '../../i18n/tr';
 import {
@@ -37,7 +37,8 @@ const WORK_LABELS: Record<WorkTypeId, string> = {
 const OCCUPATION_LABELS: Record<OccupationId, string> = {
   content_creator: T("คอนเทนต์ครีเอเตอร์"), video_graphic: T("ตัดต่อวิดีโอ / กราฟิก"), developer_digital: T("โปรแกรมเมอร์ / งานดิจิทัล"),
   marketing: T("การตลาด / โฆษณา"), photo_video: T("ช่างภาพ / วิดีโอ"), teacher_coach: T("ครู / ติวเตอร์ / โค้ช"),
-  trade_owner: T("ค้าขาย / เจ้าของกิจการ"), accounting: T("บัญชี / การเงิน"), other: T("อื่น ๆ (โปรดระบุ)"),
+  trade_owner: T("ค้าขาย / เจ้าของกิจการ"), accounting: T("บัญชี / การเงิน"),
+  real_estate: T("อสังหา / นายหน้า"), event: T("จัดงาน / อีเวนต์"), construction: T("รับเหมา / ตกแต่ง / งานช่าง"), other: T("อื่น ๆ (โปรดระบุ)"),
 };
 // Question 4: the problem in the person's words, and under it how Krarok takes it off their hands.
 const GOAL_LABELS: Record<GoalId, string> = {
@@ -54,7 +55,7 @@ const GOAL_NOTES: Partial<Record<GoalId, string>> = {
 const WORK_ICONS: Record<WorkTypeId, LucideIcon> = { freelance: Laptop, business_owner: Building2, accounting_office: Calculator, employee: Briefcase, student: BookOpen, other: Plus };
 const OCCUPATION_ICONS: Record<OccupationId, LucideIcon> = {
   content_creator: Mic, video_graphic: Scissors, developer_digital: Code, marketing: Megaphone, photo_video: Camera,
-  teacher_coach: GraduationCap, trade_owner: Store, accounting: Calculator, other: Plus,
+  teacher_coach: GraduationCap, trade_owner: Store, accounting: Calculator, real_estate: House, event: PartyPopper, construction: Hammer, other: Plus,
 };
 const GOAL_ICONS: Record<GoalId, LucideIcon> = {
   record_chat: MessageCircle, receipts: Receipt, receivables: Wallet, documents: FileText, cashflow_overview: ChartLine,
@@ -381,7 +382,7 @@ export default function WelcomeOnboarding({ mode, mobile, accountName = '', prev
       {answers.workType === 'other' && otherInput(answers.workTypeOther, text => setAnswers(value => ({ ...value, workTypeOther: text })), tr("ระบุรูปแบบการทำงานของคุณ"))}
     </div>,
     <div key="occupations">
-      <ul className={`wob-grid${mobile ? ' is-tiles' : ''}`} role="group" aria-labelledby={titleId}>
+      <ul className={`wob-grid${mobile ? ' is-tiles' : ' is-three'}`} role="group" aria-labelledby={titleId}>
         {OCCUPATIONS.map(item => tile(item.id, OCCUPATION_ICONS[item.id], tr(OCCUPATION_LABELS[item.id]), answers.occupations.includes(item.id), 'check', () => pickOccupation(item.id)))}
       </ul>
       {answers.occupations.includes('other') && otherInput(answers.occupationOther, text => setAnswers(value => ({ ...value, occupationOther: text })), tr("ระบุสายงานของคุณ"))}

@@ -49,6 +49,8 @@ const settings=z.object({monthlyExpense:money,monthlyRevenueGoal:money,savingsPe
  // What they do, and the sets of งานย่อย it repeats (shared/workBoard.ts, 2026-12-19).
  workAbout:z.string().max(200).optional(),
  workTemplates:z.array(z.object({id:z.string().regex(/^wt-[a-z0-9]{4,20}$/),name:z.string().trim().min(1).max(60),pieces:z.array(z.string().trim().min(1).max(120)).min(1).max(40)}).strict()).max(12).optional(),
+ // The ready-made boards by trade they put on (shared/tradeBoards.ts, 2026-12-26).
+ tradeBoards:z.array(z.string().regex(/^[a-z_]{2,32}$/)).max(40).optional(),tradeTipClosed:z.boolean().optional(),
  // นัดหมาย (shared/appointments.ts, 2026-12-12): what, which day, an optional time and LINE reminder.
  appointments:z.array(z.object({id:z.string().regex(/^apt-[a-z0-9]{4,40}$/),title:z.string().trim().min(1).max(120),date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   start:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),end:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),

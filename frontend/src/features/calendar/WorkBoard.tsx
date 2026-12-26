@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlignLeft, ArrowDown, ArrowUp, Briefcase, CalendarDays, Check, ChevronDown, ChevronRight, CircleDollarSign, CircleDot, ListChecks, PackageCheck, Palette, Paperclip, Plus, Search, SlidersHorizontal, Sparkles, User, Wallet, X } from 'lucide-react';
+import { AlignLeft, ArrowDown, ArrowUp, Briefcase, CalendarDays, Check, ChevronDown, ChevronRight, CircleDollarSign, CircleDot, Columns3, ListChecks, PackageCheck, Palette, Paperclip, Plus, Search, SlidersHorizontal, Sparkles, User, Wallet, X } from 'lucide-react';
 import type { Job } from '../../../../shared/types';
 import { deliveryDayOf } from '../../../../shared/deliveryDay';
 import { NO_STAGE, PAID_STAGE, STAGES_MAX, STAGE_LABEL_MAX, editStage, isEnd, isGroup, ownStageOf, stageIdOf, stageTone, type GroupNames, type WorkStage } from '../../../../shared/workStages';
@@ -67,6 +67,8 @@ export interface CommonProps {
   onCreate?: (draft: JobDraft) => string | null;
   /** Asks เลขา to set the board up; only where เลขา is there. */
   onAsk?: () => void;
+  /** Opens the boards by trade (TradeBoards.tsx), once their own card is closed. */
+  onChoose?: () => void;
   /** Taking one of them out: a right click on it, or its ✕. */
   removal?: (job: Job) => Removal | undefined;
   /** A job changed where it is seen; `words` when it is worth saying, with เลิกทำ for `undo`. */
@@ -78,6 +80,11 @@ export interface CommonProps {
 /** เลขา sets the board up for the person's own work (owner, 2026-12-19: "เผื่อคนใช้ไม่เป็น"), offered while it has no status. */
 function AskForBoard({ onAsk }: { onAsk: () => void }) {
   return <button type="button" className="wb-ask" onClick={onAsk}><Sparkles aria-hidden="true" /><span><b>{tr("ให้เลขาช่วยจัดบอร์ด")}</b><small>{tr("บอกว่าทำงานอะไร เลขาคิดสถานะกับงานย่อยให้")}</small></span><ChevronRight aria-hidden="true" /></button>;
+}
+
+/** The boards by trade (owner, 2026-12-26), beside it while their own card is closed. */
+function ChooseBoard({ onChoose }: { onChoose: () => void }) {
+  return <button type="button" className="wb-ask" onClick={onChoose}><Columns3 aria-hidden="true" /><span><b>{tr("เลือกเทมเพลตบอร์ด")}</b><small>{tr("มีขั้นตอนงานจัดไว้ให้ แก้ไขได้ทุกรายการ")}</small></span><ChevronRight aria-hidden="true" /></button>;
 }
 
 /** The job just typed in, marked for a moment so it is seen where it landed. */
@@ -142,7 +149,7 @@ function useHoldHint(on: boolean) {
   return { hinting: on && !learned, learn };
 }
 
-export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, onOpen, onMove, onAddStage, onManage, editing, onRenameGroup, onOrder, onAdd, onCreate, onAsk, onSeeSent, removal, onSave, onExtras, pictures, phone = false, pieces = false, cover, paper, onDress }: CommonProps & {
+export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, onOpen, onMove, onAddStage, onManage, editing, onRenameGroup, onOrder, onAdd, onCreate, onAsk, onChoose, onSeeSent, removal, onSave, onExtras, pictures, phone = false, pieces = false, cover, paper, onDress }: CommonProps & {
   /** Where the columns stand (settings.stageOrder), and the ids on screen in a new order. */
   order?: readonly string[];
   onOrder?: (ids: string[]) => void;
@@ -297,7 +304,7 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
         </div>
       )}
       {phone && onDress && stages.length === 0 && <button type="button" className="wb-dress" onClick={onDress}><Palette aria-hidden="true" />{tr("ใส่ปกและแต่งบอร์ด")}</button>}
-      {phone && start && <div className="wb-start"><p>{startWords}</p><AddStage stay onAdd={label => onAddStage?.(label)} />{onAsk && <AskForBoard onAsk={onAsk} />}</div>}
+      {phone && start && <div className="wb-start"><p>{startWords}</p><AddStage stay onAdd={label => onAddStage?.(label)} />{onChoose && <ChooseBoard onChoose={onChoose} />}{onAsk && <AskForBoard onAsk={onAsk} />}</div>}
       {tabs && (
         <div className="wb-jump">
           <div ref={names} role="group" aria-label={tr("ไปที่สถานะ")}>
@@ -346,7 +353,7 @@ export function WorkBoard({ jobs, stages, names: groupNames, order, fileCounts, 
             </section>
           );
         })}
-        {canAdd && !(phone && start) && <div className="wb-addcol"><AddStage stay onAdd={label => onAddStage?.(label)} />{start && <p>{startWords}</p>}{start && onAsk && <AskForBoard onAsk={onAsk} />}</div>}
+        {canAdd && !(phone && start) && <div className="wb-addcol"><AddStage stay onAdd={label => onAddStage?.(label)} />{start && <p>{startWords}</p>}{start && onChoose && <ChooseBoard onChoose={onChoose} />}{start && onAsk && <AskForBoard onAsk={onAsk} />}</div>}
       </div>
       {take.menu}
       {carry.carried && lifted && <CarryLayer name={lifted.name} picture={pieces ? undefined : photographs.get(lifted.id)} carried={carry.carried} over={carry.over} listed={carry.listed} ghost={carry.ghost} columns={columns} />}

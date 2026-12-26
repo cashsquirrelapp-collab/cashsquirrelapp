@@ -1,5 +1,8 @@
 import React from 'react';
 import { uiSurface } from '../../components/ui/uiStyles';
+import { tradeBoard } from '../../../../shared/tradeBoards';
+import type { AdminAnalyticsSummary } from '../../../../shared/adminAnalytics';
+import { tradeBoards as TRADE_EN } from '../../i18n/en/tradeBoards';
 import { GOALS, LEGACY_GOALS, OCCUPATIONS, RECORD_PLACES, WORK_TYPES, type OnboardingAnalytics, type OnboardingSegment } from '../../../../shared/onboarding';
 
 // Welcome Onboarding V1 for the admin (owner brief, 2026-10-28): who signs up (work type, occupation), what they want
@@ -10,7 +13,7 @@ const EN: Record<string, string> = {
   freelance: 'Freelance / independent', employee: 'Full-time employee', student: 'Student', business_owner: 'Business owner / agency / production', other: 'Other',
   accounting_office: 'Accounting office / bookkeeper', accounting: 'Accounting / finance',
   content_creator: 'Content creator', video_graphic: 'Video editing / graphics', developer_digital: 'Developer / digital work', marketing: 'Marketing / ads',
-  photo_video: 'Photo / video', teacher_coach: 'Teacher / tutor / coach', trade_owner: 'Trade / shop owner',
+  photo_video: 'Photo / video', teacher_coach: 'Teacher / tutor / coach', trade_owner: 'Trade / shop owner', real_estate: 'Property / agent', event: 'Events', construction: 'Contracting / interiors / repairs',
   cashflow_overview: 'Profit this month', receivables: 'Money clients still owe', projects: 'Jobs and projects', documents: 'Quotations, invoices, receipts',
   exploring: 'Not sure, trying it first', record_chat: 'Record income and spending in LINE', receipts: 'Receipts and documents in one place',
   tax: 'Tax and withholding', my_sheet: 'Fill in the sheet or Excel I use', accountant: 'Send the accountant everything monthly',
@@ -84,7 +87,24 @@ function SegmentCards({ title, note, rows, list, total, copy, th }: { title: str
   );
 }
 
-export default function AdminOnboarding({ data, language, mobile = false }: { data: OnboardingAnalytics | undefined; language: 'th' | 'en'; mobile?: boolean }) {
+/** บอร์ดตามสายงาน (shared/tradeBoards.ts, 2026-12-26): which boards the accounts' own answers point to, and which are put on. */
+function TradeBoardCounts({ use, copy, th }: { use: NonNullable<AdminAnalyticsSummary['tradeBoards']>; copy: Copy; th: boolean }) {
+  const rows = use.boards.filter(row => row.suits || row.chosen).sort((a, b) => b.chosen - a.chosen || b.suits - a.suits), title = copy('บอร์ดตามสายงาน', 'Boards by line of work');
+  const name = (id: string) => { const word = tradeBoard(id)?.label ?? id; return th ? word : TRADE_EN[`trade|${word}`] ?? word; };
+  return (
+    <section className={`${uiSurface} p-5`} aria-label={title}>
+      <h2 className="text-[15px] font-semibold leading-[1.45]">{title}</h2>
+      <p className="mt-1 text-xs leading-[1.55] text-brand-muted">{copy(`ใช้บอร์ดที่แนะนำ ${use.chosen} บัญชี · ตั้งสถานะเอง ${use.ownBoard} บัญชี · ยังไม่ทราบสายงาน ${use.unknown} บัญชี`, `${use.chosen} accounts use a ready-made board · ${use.ownBoard} made their own · ${use.unknown} with no known work`)}</p>
+      {rows.length ? (
+        <ul className="mt-3 divide-y divide-brand-border/60 text-sm">
+          {rows.map(row => <li key={row.id} className="flex items-baseline justify-between gap-3 py-2"><span className="min-w-0 break-words leading-[1.5]">{name(row.id)}</span><span className="shrink-0 text-xs tabular-nums text-brand-muted">{copy(`เหมาะกับ ${row.suits} · ใช้แล้ว ${row.chosen} · มีงานแล้ว ${row.working}`, `suits ${row.suits} · in use ${row.chosen} · with jobs ${row.working}`)}</span></li>)}
+        </ul>
+      ) : <p className="mt-2 text-sm leading-[1.55] text-brand-muted">{copy('ยังไม่มี', 'None yet')}</p>}
+    </section>
+  );
+}
+
+export default function AdminOnboarding({ data, boards, language, mobile = false }: { data: OnboardingAnalytics | undefined; boards?: AdminAnalyticsSummary['tradeBoards']; language: 'th' | 'en'; mobile?: boolean }) {
   const th = language === 'th';
   const copy: Copy = (thText, enText) => (th ? thText : enText);
   if (!data) return <section className={`${uiSurface} p-6 text-sm text-brand-muted`}>{copy('ยังไม่มีข้อมูลแบบสอบถาม', 'No questionnaire data yet')}</section>;
@@ -115,6 +135,7 @@ export default function AdminOnboarding({ data, language, mobile = false }: { da
       <Segments title={copy('รูปแบบการทำงาน', 'Work type')} note={`${copy('จากคนที่ตอบ', 'Of those who answered')} ${answered.toLocaleString()} ${copy('บัญชี', 'accounts')} · ${note}`}
         rows={data.workTypes} list={WORK_TYPES} total={answered} copy={copy} th={th} />
       <Segments title={copy('สายงาน', 'Occupation')} note={`${copy('เลือกได้หลายข้อ', 'Several per account')} · ${note}`} rows={data.occupations} list={OCCUPATIONS} total={answered} copy={copy} th={th} />
+      {boards && <TradeBoardCounts use={boards} copy={copy} th={th} />}
       <Segments title={copy('อยากให้ Krarok ช่วยเรื่องไหน', 'What they want from Krarok')} note={`${copy('เลือกได้หลายข้อ', 'Several per account')} · ${note}`} rows={data.goals} list={GOALS} total={answered} copy={copy} th={th} />
       {(data.legacyGoals ?? []).some(row => row.accounts > 0) && (
         <Segments title={copy('คำตอบชุดเก่า (ก่อน 13 พ.ย.)', 'Earlier answers (before 13 Nov)')} note={copy('ตัวเลือกที่ไม่ได้ถามแล้ว รวมไว้ใน "รู้ว่าเดือนนี้ได้กำไรเท่าไร"', 'Options no longer asked, now part of "profit this month"')}

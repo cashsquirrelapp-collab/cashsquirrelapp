@@ -40,7 +40,7 @@ const SHORT: Record<AskKey, Record<string, string>> = {
   use: { ...USE_LABELS },
   work: { freelance: 'ฟรีแลนซ์', business_owner: 'ธุรกิจ / เอเจนซี', accounting_office: 'สำนักงานบัญชี', employee: 'พนักงานประจำ', student: 'นักเรียน / นักศึกษา', other: 'อื่น ๆ' },
   occupation: { content_creator: 'ครีเอเตอร์', video_graphic: 'ตัดต่อ / กราฟิก', developer_digital: 'งานดิจิทัล / โค้ด', marketing: 'การตลาด / โฆษณา', photo_video: 'ช่างภาพ / วิดีโอ',
-    teacher_coach: 'ครู / โค้ช', trade_owner: 'ค้าขาย', accounting: 'บัญชี / การเงิน', other: 'อื่น ๆ' },
+    teacher_coach: 'ครู / โค้ช', trade_owner: 'ค้าขาย', accounting: 'บัญชี / การเงิน', real_estate: 'อสังหา / นายหน้า', event: 'จัดงาน / อีเวนต์', construction: 'รับเหมา / งานช่าง', other: 'อื่น ๆ' },
   goal: { record_chat: 'จดผ่าน LINE', receipts: 'เก็บใบเสร็จ', receivables: 'ตามเงินลูกค้า', documents: 'ออกเอกสาร', cashflow_overview: 'รู้กำไรแต่ละเดือน',
     tax: 'ภาษี / หัก ณ ที่จ่าย', my_sheet: 'ลงชีตที่ใช้อยู่', accountant: 'ส่งงานนักบัญชี', exploring: 'ยังไม่แน่ใจ' },
   records: { google_sheets: 'Google Sheets', excel: 'Excel', notebook: 'สมุด / โน้ตมือถือ', other_app: 'แอปบัญชีอื่น', by_accountant: 'มีนักบัญชีทำให้', none: 'ยังไม่ได้จด' },

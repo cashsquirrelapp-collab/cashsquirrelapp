@@ -109,7 +109,7 @@ test('a new account: four steps in order, "อื่น ๆ" opens a box, the ex
 
   await expect(step(page)).toHaveAttribute('aria-valuenow', '3');
   const fields = box.getByRole('group');
-  await expect(fields.getByRole('checkbox')).toHaveCount(9);
+  await expect(fields.getByRole('checkbox')).toHaveCount(12);
   await fields.getByText('คอนเทนต์ครีเอเตอร์').click();
   await fields.getByText('การตลาด / โฆษณา').click();
   await fields.getByText('อื่น ๆ (โปรดระบุ)').click();
@@ -391,6 +391,7 @@ const ANALYTICS = {
     goals: [segment('cashflow_overview', 2, 1), segment('receivables', 3, 2), segment('projects', 1), segment('documents', 2, 1), segment('exploring', 1)],
     otherWorkTypes: [], otherOccupations: [{ text: 'ช่างแต่งหน้า', accounts: 1 }],
   },
+  tradeBoards: { boards: [{ id: 'event', suits: 3, chosen: 2, working: 1 }, { id: 'property', suits: 1, chosen: 0, working: 0 }, { id: 'photo', suits: 0, chosen: 0, working: 0 }], chosen: 2, ownBoard: 1, unknown: 4 },
 };
 test('admin: the new users tab shows the groups and what they did, on the computer and the phone', async ({ page }, info) => {
   await open(page, { user: OLD_USER, admin: true, analytics: ANALYTICS, path: '/adminDashboard' });
@@ -407,6 +408,10 @@ test('admin: the new users tab shows the groups and what they did, on the comput
   await expect(work.locator('tbody tr').first()).toContainText('ฟรีแลนซ์ / อาชีพอิสระ');
   await expect(work.locator('tbody tr').first()).toContainText('67%');
   await expect(view.getByRole('region', { name: 'สายงานที่พิมพ์เอง' })).toContainText('ช่างแต่งหน้า');
+  // บอร์ดตามสายงาน (2026-12-26): what people's own answers point to and which boards are put on, counts only.
+  const boards = view.getByRole('region', { name: 'บอร์ดตามสายงาน' });
+  await expect(boards.getByRole('listitem')).toHaveCount(2);
+  await expect(boards.getByRole('listitem').first()).toContainText('จัดอีเวนต์');
   expect(await textOverlapIssues(page)).toEqual([]);
   await page.waitForTimeout(400);
   await page.screenshot({ path: info.outputPath('admin-onboarding-1280.png'), fullPage: true });
