@@ -41,3 +41,10 @@ export function helloPictures(): LineMessage[] {
   });
   return bubbles.length ? [{ type: 'flex', altText: 'เลขาช่วยบันทึกงาน จัดบอร์ด เตือน และออกเอกสารให้ในแชทนี้', contents: { type: 'carousel', contents: bubbles } } as LineMessage] : [];
 }
+
+/** The pictures with a first answer: above it, so what the person asked for stays the last thing on a phone with the menu open,
+ *  and keeps its quick replies (LINE shows them on the last message only). */
+export function putHelloPictures(messages: LineMessage[]): void {
+  const pictures = helloPictures();
+  if (messages.length && messages.length + pictures.length <= 5) messages.unshift(...pictures);
+}

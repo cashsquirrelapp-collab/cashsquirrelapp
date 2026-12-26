@@ -612,7 +612,7 @@ Earlier rounds, for the parts that remain:
   typed, the glass field, the floating cards, then พร้อมแล้วครับ with the squirrel and coins. Owner, 2026-12-24, on two plainer or newer versions of mine: "เอาแบบเดิมกู
   กลับคืนมา ไม่ชอบแบบนี้". Never replace this page. Laid out in order (same day: "จัดองค์ประกอบใหม่ ... ให้เป็นระเบียบ"): only the greeting, the name and the field stand in the middle;
   the way to an existing account and the terms are together at the foot, small and grey; the cards stand straight, in rows, on the field's own left and right edges
-  (two above, two below on phones, two columns on computers), and step out when the words need the room. Then the page closes into the chat, where a greeting by name comes with four pictures to swipe (`services/lineHello.ts`). Nothing is asked to be recorded, no plan is sold.
+  (two above, two below on phones, two columns on computers), and step out when the words need the room. Then the page closes into the chat, where a greeting by name comes with four pictures to swipe (`services/lineHello.ts`). Someone who skips the name and presses a menu button or sends a record gets the same four pictures once, above that first answer (owner, 2026-12-26: "รูปที่เราทำอย่าลืมเอาลงด้วย"). Nothing is asked to be recorded, no plan is sold.
 - Writing works too: a name typed in the chat (or ใช้ชื่อใน LINE) gets the same greeting and pictures. The name holds nobody: a record, a question or
   a picture sent instead is answered at once under the LINE name (`services/lineName.ts`, no model call), and a hello is met with the question once.
 - The pictures (`scripts/render-line-hello.mts`, `public/line/hello-vN`): Prompt, one theme, หนึ่งวันกับเลขา, on real photographs, the app's own board covers from the

@@ -9,7 +9,7 @@ import { lineSignupOn } from './lineFirst.js';
 import { BEGIN_PREFIX, BEGIN_WORDS_MAX, buildLineNotice } from './lineLinkCards.js';
 import { linkedLineAccount } from './lineSession.js';
 import { lineSignupDeps, signUpFromLine } from './lineSignup.js';
-import { helloPictures } from './lineHello.js';
+import { helloPictures, putHelloPictures } from './lineHello.js';
 import { ASK_NAME_TEXT, askName, givenName, isGreeting, metText, USE_LINE_NAME } from './lineName.js';
 import { LINE_READY_TEXT } from './lineTry.js';
 
@@ -27,6 +27,7 @@ const noticeKey = (lineUserId: string) => `line-notice:${NOTICE_VERSION}:${lineK
 const beginKey = (lineUserId: string) => `line-begin:${NOTICE_VERSION}:${lineKeyOf(lineUserId)}`;
 const openKey = (lineUserId: string) => `line-open:${lineKeyOf(lineUserId)}`;
 const askedKey = (lineUserId: string) => `line-name:${NOTICE_VERSION}:${lineKeyOf(lineUserId)}`;
+const helloKey = (lineUserId: string) => `line-hello:${NOTICE_VERSION}:${lineKeyOf(lineUserId)}`;
 const setKey = (lineUserId: string, set: string) => `line-notice-set:${lineKeyOf(lineUserId)}:${set.slice(0, 60)}`;
 
 export const LINE_NAME_FALLBACK = 'ผู้ใช้ LINE';
@@ -91,7 +92,7 @@ export async function noticeShown(lineUserId: string, deps: Pick<ArrivalDeps, 'c
 
 /** A chat that was disconnected chooses again: the card, not a new account by itself. Never fails what it follows. */
 export async function forgetNotice(lineUserId: string, deps: Pick<ArrivalDeps, 'forget'> = arrivalDeps): Promise<void> {
-  try { await deps.forget([noticeKey(lineUserId), beginKey(lineUserId), openKey(lineUserId), askedKey(lineUserId)]); }
+  try { await deps.forget([noticeKey(lineUserId), beginKey(lineUserId), openKey(lineUserId), askedKey(lineUserId), helloKey(lineUserId)]); }
   catch { console.error('line-arrival: the notice mark was not cleared'); }
 }
 
@@ -179,6 +180,17 @@ export async function arriveInLine(lineUserId: string, event: ArrivalEvent, deps
   if (idle && !event.file && await deps.claim(askedKey(lineUserId))) return [askName(`สวัสดีครับ ${ASK_NAME_TEXT}`)];
   await openAccount(lineUserId, deps);
   return null;
+}
+
+/**
+ * The answer to the first thing a person sent instead of a name (a menu button, a record, a slip) brings the four pictures too,
+ * once (owner, 2026-12-26, of a new friend who pressed ตั้งแจ้งเตือน and never saw them: "รูปที่เราทำอย่าลืมเอาลงด้วย").
+ * Added to the same list, which may carry work for after the answer; never fails the answer.
+ */
+export async function addHelloPictures(lineUserId: string, messages: LineMessage[], deps: Pick<ArrivalDeps, 'claim'> = arrivalDeps): Promise<void> {
+  if (!messages.length) return;
+  try { if (await deps.claim(helloKey(lineUserId))) putHelloPictures(messages); }
+  catch { console.error('line-arrival: the pictures were left out of the first answer'); }
 }
 
 /** The words ใช้งานเลย carries, '' when it carries none; null when the tap is not that button. */

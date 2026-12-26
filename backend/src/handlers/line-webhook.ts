@@ -12,7 +12,7 @@ import { runAfterReply, withAfterReply } from '../services/afterReply.js';
 import { buildConnectFirst, buildLineHello, buildLineNotice, buildLineWelcome } from '../services/lineLinkCards.js';
 import { LINE_READY_TEXT } from '../services/lineTry.js';
 import { askName } from '../services/lineName.js';
-import { arriveInLine, beginWords, isEmptyLineAccount, noticeShown, releaseLine } from '../services/lineArrival.js';
+import { addHelloPictures, arriveInLine, beginWords, isEmptyLineAccount, noticeShown, releaseLine } from '../services/lineArrival.js';
 import { lineSignupOn } from '../services/lineFirst.js';
 import { linkedLineAccount } from '../services/lineSession.js';
 import { TRY_POSTBACK, parseTry, type UseType } from '../services/lineTry.js';
@@ -425,7 +425,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // waits for them first, so they can never land after the answer and linger.
         const startedAt = Date.now();
         const typing = showTyping(accessToken, lineUserId);
-        const send = async (messages: LineMessage[]) => { await typing; await reply(accessToken, event.replyToken!, messages); answering.sent = true; noteRoomSent(messages); };
+        let firstAnswer = false;
+        const send = async (messages: LineMessage[]) => { if (firstAnswer) await addHelloPictures(lineUserId, messages); await typing; await reply(accessToken, event.replyToken!, messages); answering.sent = true; noteRoomSent(messages); };
         const complete = async () => {
           const result = await supabaseAdmin.from('cashflow_webhook_events').update({ status: 'done' }).eq('key', event.webhookEventId!);
           if (result.error) throw result.error;
@@ -447,6 +448,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           const answer = await arriveInLine(lineUserId, { words: event.type === 'message' && !vaultFile ? messageText : null, tap: event.type === 'postback',
             file: Boolean(vaultFile), set: vaultFile?.imageSet && Number(vaultFile.imageSet.total) > 1 ? vaultFile.imageSet.id ?? null : null, agreed });
           if (answer) { if (answer.length) await send(answer); await complete(); return; }
+          firstAnswer = true;
           if (linkedContext) linkedContext = prefetchLinkedContext(lineUserId);
         }
 

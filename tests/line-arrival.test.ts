@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { accountForLine, arriveInLine, beginWords, forgetNotice, lineAccountName, noticeShown, type ArrivalDeps } from '../backend/src/services/lineArrival.js';
+import { accountForLine, addHelloPictures, arriveInLine, beginWords, forgetNotice, lineAccountName, noticeShown, type ArrivalDeps } from '../backend/src/services/lineArrival.js';
 import { BEGIN_WORDS_MAX, buildLineNotice } from '../backend/src/services/lineLinkCards.js';
 import { helloPictures, LINE_HELLO } from '../backend/src/services/lineHello.js';
 import { LINE_READY_TEXT } from '../backend/src/services/lineTry.js';
@@ -125,6 +125,34 @@ test('what เลขา does, in four pictures under the greeting: one row, one 
   // Nothing to record first, no plan sold, and only what LINE does: a voice message is not read.
   assert.doesNotMatch(json(row), /ลองพิมพ์|ลองบันทึก|Pro|แพ็กเกจ|พูด|เสียง/);
   assert.ok(Buffer.byteLength(json(row)) < 28_000);
+});
+
+test('someone who skips the name and presses the menu first gets the four pictures too, once, above the answer', async () => {
+  const { deps } = line();
+  await noticeShown(U, deps);
+  assert.equal(await arriveInLine(U, { words: 'ตั้งแจ้งเตือน' }, deps), null);
+  const quickReply = { items: [] } as any;
+  const kept = async () => undefined;
+  const answer = Object.assign([{ type: 'text' as const, text: 'จะให้เลขาเตือนเรื่องอะไร', quickReply }], { after: kept });
+  // Nothing to send: the pictures wait for the message that is answered (30 slips sent together answer with one card).
+  await addHelloPictures(U, [], deps);
+  await addHelloPictures(U, answer, deps);
+  assert.deepEqual([...answer], [...helloPictures(), { type: 'text', text: 'จะให้เลขาเตือนเรื่องอะไร', quickReply }], 'the answer stays last, with its quick replies');
+  assert.equal(answer.after, kept, 'the work after the answer is still there');
+  const next = [{ type: 'text' as const, text: 'รับทราบครับ' }];
+  await addHelloPictures(U, next, deps);
+  assert.equal(next.length, 1, 'once only');
+  // LINE takes five messages: a full answer goes alone. A failing mark never costs the person the answer.
+  const full = Array.from({ length: 5 }, () => ({ type: 'text' as const, text: 'ก' }));
+  await addHelloPictures(U, full, line().deps);
+  assert.equal(full.length, 5);
+  const alone = [{ type: 'text' as const, text: 'ก' }];
+  await addHelloPictures(U, alone, { claim: async () => { throw new Error('down'); } });
+  assert.equal(alone.length, 1);
+  // The webhook adds them only to the answer of the message that made the account.
+  const source = readFileSync(new URL('../backend/src/handlers/line-webhook.ts', import.meta.url), 'utf8');
+  assert.match(source, /if \(firstAnswer\) await addHelloPictures\(lineUserId, messages\)/);
+  assert.ok(source.indexOf('firstAnswer = true;') > source.indexOf('await arriveInLine(lineUserId, { words: event.type'));
 });
 
 test('a name is read from the answer; a record, a request or a question never is', () => {
