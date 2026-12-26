@@ -924,7 +924,8 @@ Earlier rounds, for the parts that remain:
   grey; the next column shows only its colour at the edge, never a word cut in half. Under it the name, one line, and how many statuses, fields and task sets come with it. The
   photographs (`TradeArt.tsx`) are free under the Unsplash License with each source noted, no brand and no face, and are never covers a board or a job can wear. A press opens one template whole: its board on grey at the left, what comes with it as plain lists
   at the right, one orange ใช้เทมเพลตนี้ at the foot (a phone and an upright iPad stack them). Ticks come only after เลือกบางรายการ. The button เทมเพลต stands beside แต่งบอร์ด in every view, on
-  the picture too once there is one (owner, same day: "หยน้าเทมเพจยุไหนกูหาไม่เจอ ... เพิ่มปุ่มเทมเพลตด้วย"): a pill with its word on computers, a round icon on phones. Also reached from จัดการสถานะ and the empty board.
+  the picture too once there is one (owner, same day: "หยน้าเทมเพจยุไหนกูหาไม่เจอ ... เพิ่มปุ่มเทมเพลตด้วย"): a pill with its word on computers, a round icon on phones. The table's tools stay on one line:
+  between 1281 and 1439px แต่งบอร์ด is its icon alone there and เทมเพลต keeps its word. Also reached from จัดการสถานะ and the empty board.
   ใช้เทมเพลตนี้ puts it on and opens the board; เลิกทำ takes all of it off. The trade comes from the sign-up answers, else the names of the jobs, and the window says which.
   The example jobs are never put on the board, and a template never changes or removes a word of the person's own. No AI, so it costs nothing.
   Steps follow how the trades work: selling property (sw19.co.th/th/blog/sell-house-condo, savcurv.com/calculator/real-estate-agent-commission,

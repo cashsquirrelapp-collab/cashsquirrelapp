@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { EN } from '../../frontend/src/i18n/en/index';
 import { BOARD_COVERS } from '../../shared/boardLook';
 import { pictureContrast } from './pictureContrast';
 import { textOverlapIssues } from './textOverlap';
@@ -433,6 +434,22 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) test(`${width}
     expect(spots.length, cover).toBeGreaterThan(3);
     expect(spots.filter(spot => spot.ratio < spot.need), cover).toEqual([]);
   }
+});
+
+// 2026-12-26: เทมเพลต joined the table's tools and pushed them onto a second line on a laptop, with what is told under them pushed down too.
+for (const width of [1366, 1440]) test(`${width}px: the table's tools stay on one line, เทมเพลต with its word`, async ({ page }) => {
+  await open(page, width, 800);
+  await page.getByRole('tab', { name: 'ตาราง', exact: true }).click();
+  const bar = page.locator('.work-bar'), middles = () => bar.locator('button, input').evaluateAll(all => all.map(one => one.getBoundingClientRect()).filter(box => box.width > 8 && box.height > 20).map(box => box.y + box.height / 2));
+  await expect(bar.getByRole('button', { name: 'แต่งบอร์ด', exact: true })).toBeVisible();
+  await expect(bar.getByText('เทมเพลต', { exact: true })).toBeVisible();
+  await expect.poll(async () => { const all = await middles(); return Math.max(...all) - Math.min(...all); }).toBeLessThan(6);
+  // The hint in the search box is whole, in Thai and in English.
+  const spare = await bar.locator('input').first().evaluate((box: HTMLInputElement, english) => [box.placeholder, english].map(words => {
+    const look = getComputedStyle(box), pen = document.createElement('span'); pen.textContent = words; pen.style.cssText = `position:absolute;white-space:nowrap;font:${getComputedStyle(box, '::placeholder').font}`; document.body.append(pen);
+    const width = pen.getBoundingClientRect().width; pen.remove(); return box.getBoundingClientRect().width - parseFloat(look.paddingLeft) - parseFloat(look.paddingRight) - 2 - width;
+  }), EN['ค้นหางานหรือลูกค้า'] as string);
+  for (const left of spare) expect(left).toBeGreaterThanOrEqual(0);
 });
 
 // Owner, 2026-12-24: "ใส่ปุ่มแต่งบอร์ดให้". The button stood on บอร์ด alone, so whoever opened งาน on another view never met it.

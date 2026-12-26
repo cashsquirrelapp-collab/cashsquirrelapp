@@ -19,7 +19,7 @@ export function AddJobButton({ onClick }: { onClick: () => void }) {
 export function DressButton({ onClick, phone = false }: { onClick: () => void; phone?: boolean }) {
   return phone
     ? <button type="button" className="ksm-toolbtn" onClick={onClick} aria-label={tr("แต่งบอร์ด")}><Palette size={20} strokeWidth={1.9} aria-hidden="true" /></button>
-    : <button type="button" className="wb-act" onClick={onClick}><Palette aria-hidden="true" />{tr("แต่งบอร์ด")}</button>;
+    : <button type="button" className="wb-act is-dress" onClick={onClick} title={tr("แต่งบอร์ด")}><Palette aria-hidden="true" /><span>{tr("แต่งบอร์ด")}</span></button>;
 }
 
 /** เทมเพลต beside it, in every view (owner, 2026-12-26: "หยน้าเทมเพจยุไหนกูหาไม่เจอ ... เพิ่มปุ่มเทมเพลตด้วย"): the board templates by trade were behind จัดการสถานะ for
