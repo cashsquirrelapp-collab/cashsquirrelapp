@@ -617,7 +617,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     // A chosen mode is its own TALK MODE line in the prompt (it replaces VOICE's tone rules); what was learned stays a hint
     // in COMMUNICATION PROFILE (owner, 2026-12-06: the modes must sound clearly different).
     if (talkMode !== 'auto') chosenTalk = talkLine;
-    else if (talkLine) selected = { ...selected, communicationProfile: [talkLine, selected.communicationProfile].filter(Boolean).join(' · ') };
+    else selected = { ...selected, communicationProfile: [talkLine, selected.communicationProfile].filter(Boolean).join(' · ') };
     talkAsked = !turnFiles(input).length && db.saveTalk ? talkModeRequest(input.text) : null;
     // Package E: a task left unfinished in the other channel continues here (crossChannel.ts).
     const lineState = user.notif_settings as { chatHistory?: { role: 'user' | 'assistant'; text: string }[]; chatHistoryUpdatedAt?: string } | undefined;

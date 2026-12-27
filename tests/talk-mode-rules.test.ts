@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EMPTY_TALK, talkHello, talkInstruction, TALK_MODE_RULES } from '../shared/talkStyle';
+import { EMPTY_TALK, talkHello, talkInstruction, TALK_MODE_RULES, TALK_NOT_KNOWN } from '../shared/talkStyle';
 import { buildSystemPrompt } from '../backend/src/ai/prompt';
 import { lineHelloReply } from '../backend/src/services/lineAssistant';
 
@@ -19,7 +19,7 @@ test('each chosen mode has its own full rules: words, emoji, jokes and a sample'
     assert.match(TALK_MODE_RULES[mode], /replaces VOICE/);
     assert.match(TALK_MODE_RULES[mode], /Sample/);
   }
-  assert.equal(talkInstruction('auto', EMPTY_TALK), undefined);
+  assert.equal(talkInstruction('auto', EMPTY_TALK), TALK_NOT_KNOWN);
 });
 
 test('the chosen mode is its own prompt line after the LINE rules, not inside the untrusted profile', () => {
@@ -35,9 +35,12 @@ test('the quick LINE hello follows the chosen mode', () => {
   assert.equal(new Set(replies).size, 3);
   assert.equal(replies[0], 'สวัสดีครับ วันนี้มีงานหรือรายการเงินให้ผมช่วยบันทึกไหมครับ');
   assert.match(replies[2]!, /😆/);
-  // Auto keeps "polite in, polite out".
+  // Auto is polite, and casual to a casual hello only from someone known to talk that way (owner, 2026-12-27).
   assert.equal(lineHelloReply('สวัสดีครับ'), 'สวัสดีครับ 😊 มีอะไรให้ช่วยไหมครับ');
-  assert.equal(lineHelloReply('หวัดดี'), 'หวัดดี 😆 วันนี้จดอะไรดี');
+  assert.equal(lineHelloReply('หวัดดี'), 'สวัสดีครับ 😊 มีอะไรให้ช่วยไหมครับ');
+  const friend = { ...EMPTY_TALK, n: 20, casual: 0.5 };
+  assert.equal(lineHelloReply('หวัดดี', 'auto', friend), 'หวัดดี 😆 วันนี้จดอะไรดี');
+  assert.equal(lineHelloReply('สวัสดีครับ', 'auto', friend), 'สวัสดีครับ 😊 มีอะไรให้ช่วยไหมครับ');
   assert.equal(talkHello('polite', true, true), 'อรุณสวัสดิ์ครับ วันนี้มีอะไรให้ผมช่วยบันทึกไหมครับ');
 });
 

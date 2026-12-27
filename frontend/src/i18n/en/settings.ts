@@ -331,7 +331,7 @@ export const settings: Record<string, string> = {
   "กันเอง": "Casual",
   "กวน ๆ": "Playful",
   "บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง": "Could not save. Try again",
-  "เลขาเรียนจากวิธีพิมพ์ของคุณ พิมพ์สุภาพก็ตอบสุภาพ พิมพ์เป็นกันเองก็ตอบเป็นกันเอง": "Learns from the way you type: polite when you are polite, casual when you are casual",
+  "เริ่มจากสุภาพก่อน แล้วค่อย ๆ ปรับตามวิธีพิมพ์ของคุณ": "Starts politely, then gradually follows the way you type",
   "สุภาพทุกครั้ง ใช้ ผม/ครับ ไม่ใช้คำสแลง": "Always polite, no slang",
   "คุยสบาย ๆ เหมือนเพื่อน สั้นและเป็นกันเอง": "Relaxed like a friend, short and friendly",
   "เป็นกันเองและกวนนิด ๆ มีมุกบ้าง เรื่องตัวเลขยังถูกต้องเหมือนเดิม": "Friendly and a little cheeky, with the odd joke; figures stay exact",

@@ -49,13 +49,13 @@ test('a linked user\'s unrecognised message gets no reply: an empty list, not th
   assert.deepEqual(await handleAssistantMessage('Uline', 'อะไรนะ', 'op-quiet', deps, prefetchLinkedContext('Uline', deps)), []);
 });
 
-test('a hello alone gets one short hello back, polite or casual as it came, with nothing brought back from earlier', async () => {
+test('a hello alone gets one short hello back, polite first, with nothing brought back from earlier', async () => {
   // Owner, 2026-12-03: "สวัสดีครับ" was answered with three bubbles about a job left half-told.
   const { lineHelloReply } = await import('../backend/src/services/lineAssistant');
   const deps = dependencies([]);
   const polite = await handleAssistantMessage('Uline', 'สวัสดีครับ', 'op-hello', deps, prefetchLinkedContext('Uline', deps)) as any[];
   assert.deepEqual(polite.map(message => message.text), ['สวัสดีครับ 😊 มีอะไรให้ช่วยไหมครับ']);
-  assert.equal(lineHelloReply('หวัดดี'), 'หวัดดี 😆 วันนี้จดอะไรดี');
+  assert.equal(lineHelloReply('หวัดดี'), 'สวัสดีครับ 😊 มีอะไรให้ช่วยไหมครับ');
   assert.equal(lineHelloReply('สวัสดีครับเลขา 🙏'), 'สวัสดีครับ 😊 มีอะไรให้ช่วยไหมครับ');
   for (const text of ['สวัสดีครับ ขอดูยอดเดือนนี้', 'ดีลนี้ได้เท่าไร', 'บันทึกงาน 3000', 'อะไรนะ']) assert.equal(lineHelloReply(text), null, text);
 });
