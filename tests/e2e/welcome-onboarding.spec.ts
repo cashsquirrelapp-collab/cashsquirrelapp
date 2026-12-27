@@ -411,7 +411,7 @@ test('admin: the new users tab shows the groups and what they did, on the comput
   // บอร์ดตามสายงาน (2026-12-26): what people's own answers point to and which boards are put on, counts only.
   const boards = view.getByRole('region', { name: 'บอร์ดตามสายงาน' });
   await expect(boards.getByRole('listitem')).toHaveCount(2);
-  await expect(boards.getByRole('listitem').first()).toContainText('จัดอีเวนต์');
+  await expect(boards.getByRole('listitem').first()).toContainText('งานอีเวนต์และสัมมนา');
   expect(await textOverlapIssues(page)).toEqual([]);
   await page.waitForTimeout(400);
   await page.screenshot({ path: info.outputPath('admin-onboarding-1280.png'), fullPage: true });
