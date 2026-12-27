@@ -106,6 +106,7 @@
 
 /* ── แต่งบอร์ด: the app's own cover, live, and the eight to choose from ── */
 .v7-dress { margin-top: 120px; text-align: center; }
+.v7-dress.is-alone { margin-top: 0; }
 .v7-dress h3 { color: var(--ink); font-size: 40px; font-weight: 600; line-height: 1.45; text-wrap: balance; }
 .v7-dress > p { margin-top: 6px; color: var(--muted); font-size: 18.5px; line-height: 1.65; text-wrap: balance; }
 .v7-dress-stage { position: relative; display: grid; margin-top: 34px; text-align: left; }
@@ -453,8 +454,6 @@
 @media (prefers-reduced-motion: no-preference) { .v8-hero-window { animation: v7-up 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; } .v7-cast.is-desk .v7-hero-phone { animation-delay: 0.18s; } }
 
 /* ── who it is for, over the problems ── */
-.v8-who { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 30px; max-width: 1160px; margin: 0 auto 46px; color: var(--ink); font-size: 22px; font-weight: 600; line-height: 1.6; }
-.v8-who-label { color: var(--faint); font-weight: 500; }
 
 /* ── how it is better: as it was on grey, as it is on brick ── */
 .v8-better { max-width: 1208px; margin: 0 auto; padding: 118px 24px 0; scroll-margin-top: 20px; }
@@ -548,7 +547,6 @@
 @media (min-width: 744px) and (max-height: 819px) { .v8-docs-phone { --pn: 262; } .v8-docs-paper { width: 384px; } .v8-docs-paper .v7-total b { font-size: 26px; } }
 
 @media (max-width: 1099px) {
-  .v8-who { font-size: 20px; gap: 6px 24px; }
   .v8-rows li > div { gap: 18px; min-height: 184px; padding: 20px 26px; }
   .v8-rows li:first-child > div { padding-top: 26px; }
   .v8-rows li:last-child > div { padding-bottom: 26px; }
@@ -586,7 +584,6 @@
 }
 /* Phones */
 @media (max-width: 743px) {
-  .v8-who { gap: 2px 16px; margin-bottom: 26px; font-size: 16.5px; }
   .v8-better { padding: 72px 16px 0; }
   .v8-rows { grid-template-columns: minmax(0, 1fr); row-gap: 12px; margin-top: 24px; }
   .v8-rows li { display: grid; }

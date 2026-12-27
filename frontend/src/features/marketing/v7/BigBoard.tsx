@@ -54,3 +54,18 @@ export function BigBoard() {
     </section>
   );
 }
+
+/** A computer has seen the big board on the first screen (Hero.tsx), so after the templates it gets only the part about dressing one's own
+    (owner, 2026-12-27, of the board shown again under the problems: "เอาพวกนี้ออกดีมั้ย เพราะมันซ้ำ"). */
+export function DressBoard() {
+  return (
+    <section id="cl-dress" className="v7-planner" aria-labelledby="cl-dress-title">
+      <div className="cl-head">
+        <h2 id="cl-dress-title"><span className="gl-nw">{trc('dress', 'ปรับแต่งบอร์ด')}</span><br /><span className="gl-nw cl-grad">{trc('dress', 'ในแบบของคุณ')}</span></h2>
+        <p>{keep(tr('เลือกภาพปกหรือใช้ภาพของคุณ พร้อมบันทึกเป้าหมายไว้ข้างงาน'))}</p>
+      </div>
+      <div className="v7-dress is-alone"><React.Suspense fallback={<div className="v7-dress-wait" aria-hidden="true" />}><DressStage /></React.Suspense></div>
+      <WorksWith />
+    </section>
+  );
+}

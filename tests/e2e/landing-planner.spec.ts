@@ -35,16 +35,19 @@ async function bring(page: Page, selector: string, at = 0, middle = false) {
 
 // The order answers the owner's four questions (2026-12-23): what it does, whose problems, how it is better, why connect LINE. A computer
 // is shown the big board before the day in LINE; a phone the day first (after the templates by trade, 2026-12-27), and the computer after the words about LINE.
-test('a phone: who it is for, the day in LINE, how it is better, why connect LINE, then the big board and the price', async ({ page }) => {
+test('a phone: the templates, the day in LINE, how it is better, why connect LINE, then the big board and the price', async ({ page }) => {
   await open(page, 390, 844);
   const order = await page.evaluate(() => [...document.querySelectorAll('main section:not(.bc)')].map(el => el.id || el.classList[0]));
   expect(order.slice(0, 9)).toEqual(['top', 'cl-problem', 'cl-templates', 'cl-story', 'cl-docs', 'cl-better', 'cl-line', 'cl-planner', 'cl-pricing']);
 });
 
-test('a computer: who it is for, the big board, the day, how it is better, why connect LINE, the price; the bar goes to the day', async ({ page }) => {
+test('a computer: the templates, a board of one\'s own, the day, how it is better, why connect LINE, the price; the bar goes to the day', async ({ page }) => {
   await open(page, 1440, 900);
   const order = await page.evaluate(() => [...document.querySelectorAll('main section:not(.bc)')].map(el => el.id || el.classList[0]));
-  expect(order.slice(0, 9)).toEqual(['top', 'cl-problem', 'cl-planner', 'cl-templates', 'cl-story', 'cl-docs', 'cl-better', 'cl-line', 'cl-pricing']);
+  expect(order.slice(0, 9)).toEqual(['top', 'cl-problem', 'cl-templates', 'cl-dress', 'cl-story', 'cl-docs', 'cl-better', 'cl-line', 'cl-pricing']);
+  // Told once (owner, 2026-12-27, of the line of trades and the board shown again under the first screen: "เอาพวกนี้ออกดีมั้ย เพราะมันซ้ำ").
+  await expect(page.locator('#cl-planner, .v7-desk, .v8-who')).toHaveCount(0);
+  await expect(page.locator('main img[src*="landing-v7/board.webp"]')).toHaveCount(1);
   // The list of every feature by topic is gone, with its place in the menu (owner, 2026-12-23, of that part: "ตัดทิ้งเลยหน้านี้").
   await expect(page.locator('#cl-all, .fs6-body, .fs6-groups')).toHaveCount(0);
   const menu = await page.locator('.cl-links a').evaluateAll(links => links.map(link => link.getAttribute('href')!));
@@ -134,7 +137,7 @@ test('the plan each scene needs, from shared/plans.ts, and the phone\'s four vie
   }
 });
 
-for (const [width, height] of [[1440, 900], [1024, 768], [820, 1180], [390, 844], [320, 568]] as const) {
+for (const [width, height] of [[390, 844], [320, 568]] as const) {
   test(`${width}×${height}: the big board on a computer, four views, each whole, then what it works with`, async ({ page }) => {
     await open(page, width, height);
     const part = page.locator('#cl-planner'), names = ['คัมบัง', 'ปฏิทิน', 'ตาราง', 'ไทม์ไลน์'];
@@ -237,8 +240,8 @@ test('with motion on, a phone: the job drops into the board, then its four views
   await expect(scene.locator('img.is-on')).toHaveAccessibleName('หน้าตารางงานแบบรายการบนมือถือ');
 });
 
-test('with motion on, a computer: the squirrel walks along the window while the page scrolls and stops with it', async ({ page }) => {
-  await open(page, 1440, 900, true);
+test('with motion on, a phone: the squirrel walks along the computer\'s window while the page scrolls and stops with it', async ({ page }) => {
+  await open(page, 390, 844, true);
   const squirrel = page.locator('.v7-desk-sq');
   const to = (share: number) => page.evaluate(k => { const desk = document.querySelector('.v7-desk')!; window.scrollTo(0, desk.getBoundingClientRect().top + scrollY - innerHeight * k); }, share);
   await to(0.8); await settle(page);
@@ -248,8 +251,12 @@ test('with motion on, a computer: the squirrel walks along the window while the 
   await settle(page);
   await expect(squirrel).not.toHaveAttribute('data-act', /./);
   await to(0.2); await settle(page);
-  expect((await squirrel.boundingBox())!.x).toBeGreaterThan(from + 300);
-  // the day comes after the board on a computer (2026-12-23): once it has gone by, the light of the day behind its last scene
+  expect((await squirrel.boundingBox())!.x).toBeGreaterThan(from + 60);
+});
+
+test('with motion on, a computer: the light of the day stays behind its last scene once it has gone by', async ({ page }) => {
+  await open(page, 1440, 900, true);
+  // the day comes after the boards on a computer (2026-12-23): once it has gone by, the light of the day behind its last scene
   await page.evaluate(() => window.scrollTo(0, document.querySelector('#cl-better')!.getBoundingClientRect().top + scrollY - innerHeight * 0.4));
   await expect(page.locator('.v7-stage-in')).toHaveAttribute('data-day', 'night');
 });
@@ -269,7 +276,7 @@ for (const [width, height] of [[1440, 900], [820, 1180], [390, 844], [320, 568]]
   test(`${width}×${height}: the board dressed eight ways, a press changes it, nothing covered or cut`, async ({ page }) => {
     await open(page, width, height);
     await shoot(page, `${width}-hero`);
-    await bring(page, '.v7-desk', 0, true); await shoot(page, `${width}-desk`);
+    if (width < 744) { await bring(page, '.v7-desk', 0, true); await shoot(page, `${width}-desk`); }
     await bring(page, '.v7-dress'); await page.locator('.v7-dress-covers').waitFor();
     const stage = page.locator('.v7-dress-stage'), covers = page.locator('.v7-dress-covers button');
     await expect(covers).toHaveCount(8);

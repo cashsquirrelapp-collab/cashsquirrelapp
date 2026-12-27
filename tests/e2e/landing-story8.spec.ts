@@ -26,16 +26,15 @@ async function bring(page: Page, selector: string) {
 const pieces = (page: Page, selector: string) => page.locator(`${selector} .gl-nw`).evaluateAll(nodes => nodes.every(node => { const box = node.getBoundingClientRect(); return node.getClientRects().length === 1 && box.left >= 0 && box.right <= innerWidth; }));
 
 for (const [width, height] of [[1280, 800], [390, 844], [320, 568]] as const) {
-  test(`${width}×${height}: who it is for, by kind of work, over the five notes`, async ({ page }) => {
+  test(`${width}×${height}: the five notes come straight after the first screen, with room between`, async ({ page }) => {
     await open(page, width, height);
-    const who = page.locator('.cl-problem .v8-who');
-    await expect(who.locator('li')).toHaveText(['เหมาะกับ', 'นักตัดต่อวิดีโอ', 'ช่างภาพ', 'ครีเอเตอร์', 'ติวเตอร์', 'ผู้ดูแลเพจ', 'ผู้รับงานเสริม']);
+    // The line of kinds of work left on 2026-12-27 (owner: "เอาพวกนี้ออกดีมั้ย เพราะมันซ้ำ"): the templates by trade say it with pictures.
+    await expect(page.locator('.cl-problem')).not.toContainText('เหมาะกับ');
+    await expect(page.locator('.cl-problem .cl-note')).toHaveCount(5);
     await bring(page, '.cl-problem');
-    const boxes = await page.evaluate(() => ({ who: document.querySelector('.v8-who')!.getBoundingClientRect().bottom, head: document.querySelector('.cl-problem-head')!.getBoundingClientRect().top, wide: document.documentElement.scrollWidth - innerWidth }));
-    expect(boxes.who).toBeLessThanOrEqual(boxes.head);
-    expect(boxes.wide).toBe(0);
-    // each kind of work on one line
-    expect(await who.locator('li').evaluateAll(nodes => nodes.every(node => node.getClientRects().length === 1))).toBe(true);
+    const gap = await page.evaluate(() => document.querySelector('.cl-problem-head')!.getBoundingClientRect().top - Math.max(...[...document.querySelectorAll('.v7-hero .v7-phone, .v8-hero-window')].map(el => el.getBoundingClientRect().bottom)));
+    expect(gap).toBeGreaterThanOrEqual(40);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
     expect(await textOverlapIssues(page)).toEqual([]);
   });
 }

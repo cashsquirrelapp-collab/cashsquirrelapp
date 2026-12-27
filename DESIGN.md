@@ -337,18 +337,19 @@ older note below says otherwise, this one holds.
 otherwise (phone first on every size, the problems after the features), this one holds.
 
 - The page answers four things in this order: what it does (the first screen), whose problems (`.cl-problem`, now straight after the first
-  screen, with a line of kinds of work over the five notes: `WHO` in `v5/CleanLanding.tsx`; kinds of work, never "ฟรีแลนซ์" again), how it
+  screen; the line of kinds of work over it left on 2026-12-27, the templates by trade say it with pictures), how it
   is better than writing things down (`v7/Better.tsx`), and why connect LINE (`v7/LineWhy.tsx`). The price and the rest follow. The list of every feature by topic (`#cl-all`,
   `v6/FeatureShowcase.tsx`) that stood before the price was cut, with its place in the menu (owner, 2026-12-23, of that part: "ตัดทิ้งเลยหน้านี้"):
   the menu is วิธีใช้, ราคา, คำถาม, ช่วยเหลือ, and the examples live on in the plan cards, where every line opens its own (`v6/FeatureExamples.tsx`).
   Do not bring a list of features back without the owner asking.
 - Each screen is sold its own way, chosen by width (744px, as everywhere on the page), never by guessing the device:
-  - Computers and iPads: the first screen's line is "ใช้บนคอมได้เต็มจอ เชื่อม LINE ไว้บอกงานได้ทุกที่" and its picture (`HeroCast`) is ตารางงาน's
+  - Computers and iPads: the first screen's line is "ใช้งานเต็มจอบนคอมพิวเตอร์ เชื่อมต่อ LINE เพื่อบันทึกงานได้ทุกที่" and its picture (`HeroCast`) is ตารางงาน's
     board in a computer window, the app's squirrel standing on the window's top edge, and the LINE chat that made the job on a small phone at
-    the window's right corner. The big board comes before the day in LINE. The LINE part is headed "บริหารงานบนเว็บไซต์ บันทึกงานผ่าน LINE" and shows the
+    the window's right corner. The board is on the first screen, so it is not shown again (owner, 2026-12-27, of the big board under the problems and its row of view
+    buttons: "เอาพวกนี้ออกดีมั้ย เพราะมันซ้ำ"): after the problems come the templates by trade, then `DressBoard`, then the day in LINE. The LINE part is headed "บริหารงานบนเว็บไซต์ บันทึกงานผ่าน LINE" and shows the
     page of the app where a message ends up behind the phone.
-  - Phones: the line stays "ใช้ใน LINE บนมือถือได้เลย ไม่ต้องโหลดแอปเพิ่ม", the picture is that chat on a phone with the squirrel and the two cards.
-    The day comes first, the big board after the LINE part, which is headed "ใช้ใน LINE ที่เปิดอยู่ทุกวัน" and shows the phone only.
+  - Phones: the line stays "ใช้งานผ่าน LINE ได้ทันที ไม่ต้องติดตั้งแอปเพิ่ม", the picture is that chat on a phone with the squirrel and the two cards.
+    The day comes first, the big board after the LINE part, which is headed "ใช้งานผ่าน LINE ที่คุณใช้ทุกวัน" and shows the phone only.
 - How it is better: three rows, the old way on `#F4F2F0` in `--muted`, the new way on flat `--rust` in white, side by side on computers and
   the new under the old on phones. Each side is written in the pieces it may break at; nothing says ทวง. Each side has its picture (owner,
   2026-12-23, of the rows in words only: "หน้านี้ออกแบบด้วยภาพดีกว่านะ ... ยังไม่น่าดูพอ อาจจะต้องเสริมด้วยภาพกราฟฟิกเข้าไป"), and the two sides
@@ -364,7 +365,7 @@ otherwise (phone first on every size, the problems after the features), this one
   is something Free gets. One sentence says the web and LINE hold the same data. Its start button is the page's own (adds เลขากระรอก in LINE),
   in its own wrapper `.v8-line-cta` (`.cl-cta` is the first screen's only), and the bar's button steps aside while it is on the screen.
 - The board templates by trade (owner, 2026-12-27: "หน้าเทมเพลตเอาไปไว้ใน landing page ไปทำใหม่สวยๆ ... ไม่ว่าคุณจะเป็นงานไหน คุณสามารถเลือกตามแบบงานของคุณได้เลย"): `v7/Templates.tsx`, `#cl-templates`,
-  after the big board on computers and right after the problems on phones. A row of the 16 trades with their photographs, then one large board on `#F4F2F0` that runs off its own right edge: the trade's real statuses in the
+  right after the problems on every size. A row of the 16 trades with their photographs, then one large board on `#F4F2F0` that runs off its own right edge: the trade's real statuses in the
   app's status colours (`stageTones.css`) and its three example jobs with photographs and งานย่อย, all from `shared/tradeBoards.ts`, so nothing shown differs from what ใช้เทมเพลตนี้ puts on. The three jobs move one status on and
   their bars fill, then the next trade comes every 5.2 s until the visitor presses one; it runs only while on the screen, and stands still with reduced motion. The stage is its own lazy file. Classes `v9-…`.
 - The cookie choice (`components/consent/CookieConsent.tsx`, the landing only) is one low strip (owner, 2026-12-27: "ขอเป็นแถบเล็กๆสั้นๆ อย่าเอามาบังเยอะขนาดนั้น ... ประสบการณ์ครั้งแรกที่เห็นมันไม่ดี"): what the
@@ -395,7 +396,7 @@ otherwise (phone first on every size, the problems after the features), this one
   and figures all the way (9,000, a third round of edits 500, 9,500, 3% withheld 285, 9,215 received). Krarok reminds the person; the person
   talks to the client.
 - Phone first (owner: "Krarok lives in LINE, so show it on a phone"): the first screen and the whole story are on a phone, on every size. The
-  computer comes once, after the day, as the place for the big board (`v7/BigBoard.tsx`), then แต่งบอร์ด to try
+  computer comes once on a phone, after the words about LINE, as the place for the big board (`v7/BigBoard.tsx`), then แต่งบอร์ด to try
   (`v7/DressStage.tsx`: the app's own cover, live, in eight of its photographs; they go by until one is pressed), then ใช้ร่วมกับ in one row.
   Every board picture is the dressed board.
 - The squirrel is the app's own `Mascot`, never redrawn, without headset or costume (owner, after a version drawn for the page: "Don't draw a new

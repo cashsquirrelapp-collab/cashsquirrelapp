@@ -28,7 +28,7 @@ import { SafeData } from './TryLines';
 // TryLines (pick your job) and Capabilities (the rust band) were taken off on 2026-12-08: the chat stage says the same.
 import { Plans } from '../v6/ChatStageLanding';
 import { useMedia } from '../v6/useMedia';
-import { BigBoard } from '../v7/BigBoard';
+import { BigBoard, DressBoard } from '../v7/BigBoard';
 import { Better } from '../v7/Better';
 import { HeroCast } from '../v7/Hero';
 import { keep } from '../v7/keep';
@@ -68,8 +68,6 @@ const FINE_POINTER = '(hover: hover) and (pointer: fine)';
 
 // The five problems, in the owner's words and order (2026-10-29): forgot to note it, documents, money mixed up,
 // chasing who has paid, not knowing the real profit.
-// Who it is for (owner, 2026-12-23). Kinds of work, never "ฟรีแลนซ์" again: the headline says that once.
-const WHO = [T('นักตัดต่อวิดีโอ'), T('ช่างภาพ'), T('ครีเอเตอร์'), T('ติวเตอร์'), T('ผู้ดูแลเพจ'), T('ผู้รับงานเสริม')];
 const NOTES = [
   { icon: NotebookPen, text: T('โอ๊ย จ่ายอะไรไปบ้างเนี่ย\nไม่ได้จดอีกแล้ว') },
   { icon: FileText, text: T('แค่ทำใบเสนอราคา\nทำไมมันยุ่งยากจัง') },
@@ -395,13 +393,9 @@ export default function CleanLanding() {
           <HeroCast />
         </section>
 
-        {/* 2 · whose problems these are (owner, 2026-12-23: "มันแก้ปัญหาให้ใครได้บ้าง"): the people first, then the owner's five notes.
-            Straight after the first screen since then; it stood after the features from 2026-12-08. */}
+        {/* 2 · the owner's five notes, straight after the first screen (2026-12-23). The line of who it is for left on 2026-12-27 ("เอาพวกนี้ออก
+            ดีมั้ย เพราะมันซ้ำ"): the templates by trade say it, with pictures, and for more kinds of work. */}
         <section className="cl-problem" aria-labelledby="cl-problem-title">
-          <ul className="v8-who" aria-label={tr('เหมาะกับใคร')}>
-            <li className="v8-who-label" aria-hidden="true">{tr('เหมาะกับ')}</li>
-            {WHO.map(who => <li key={who}>{tr(who)}</li>)}
-          </ul>
           <div className="cl-problem-stage">
             <div className="cl-problem-head">
               <span className="cl-eyebrow">{tr('เคยเป็นแบบนี้ไหม?')}</span>
@@ -415,10 +409,11 @@ export default function CleanLanding() {
           </div>
         </section>
 
-        {/* 3 · what it does. A computer sees the big board first, then the day in LINE; a phone sees the day first and the computer after
-            the words about LINE (owner, 2026-12-23: "บนเว็บไซต์อยากจะขายให้ ... คนใช้ในคอม คนที่ใช้ในมือถือจะขายให้คนใช้ในไลน์") */}
-        {wide && <BigBoard />}
+        {/* 3 · what it does: the board of the visitor's own trade, then the day in LINE. A computer has the big board on its first screen, so
+            it gets only the part about dressing one's own; a phone meets the computer after the words about LINE (owner, 2026-12-23:
+            "บนเว็บไซต์อยากจะขายให้ ... คนใช้ในคอม คนที่ใช้ในมือถือจะขายให้คนใช้ในไลน์"; 2026-12-27: the same board twice was too much). */}
         <Templates />
+        {wide && <DressBoard />}
         <Story />
 
         {/* the same job's papers: quotation, invoice, receipt (owner, 2026-12-23) */}
