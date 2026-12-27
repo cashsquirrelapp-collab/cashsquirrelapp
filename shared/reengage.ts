@@ -1,13 +1,16 @@
 // เลขาทักก่อน (owner, 2026-12-07: "ข้อความอัตโนมัติทักหา user ... เวลาที่ไม่ค่อยมา active"): when an account linked to LINE has
-// not been seen for three days, เลขา sends one short message in its own voice: how are you, a small squirrel moment, a
-// nudge to send slips, or a guide to read. Owner's choices (2026-12-07): after 3 days away; playful but never asking for
+// not been seen for three weeks, เลขา sends one short message in its own voice: how are you, a small squirrel moment, a
+// nudge to send slips, or a guide to read. Owner's choices (2026-12-07): playful but never asking for
 // personal information (no "มีแฟนยัง" — PDPA); pre-written lines, no AI to write them (฿0 per message).
 // Rules kept here so the job, the webhook and the tests agree. Nothing here reads or writes the database.
 
-export const REENGAGE_AWAY_DAYS = 3;
+/** Three weeks, counted from the day the person was last here (owner, 2026-12-27: "3 อาทิตย์ครั้งหนึ่งก็ได้ ไม่ต้องทุกอาทิตย์
+ *  คนจะเริ่มรำคาญ ... เขาพิมพ์วันที่ 10 ล่าสุด ก็คือนับจากวันที่ 10 ไปเลย ... เขาทักมา ก็นับของอาทิตย์หน้าไปอีก 3 อาทิตย์"). Every
+ *  visit starts the count again. It was three days away and once a week until then. */
+export const REENGAGE_AWAY_DAYS = 21;
+/** Still away after a message: the next one is three weeks after it. */
+export const REENGAGE_REPEAT_DAYS = 21;
 /** Three messages in a row with no visit in between: from then on at most one a month, until the person comes back. */
-/** At most one message a week (owner, 2026-12-07: "ทักไม่ต้องบ่อย อาทิตย์ละครั้ง"), even when the person came back in between. */
-export const REENGAGE_REPEAT_DAYS = 7;
 export const REENGAGE_QUIET_AFTER = 3;
 export const REENGAGE_QUIET_DAYS = 30;
 /** Before the feature started nobody's LINE visits were recorded, so the start counts as a visit for everyone. */
@@ -46,17 +49,19 @@ export function currentStreak(state: ReengageState): number {
   return Math.max(0, Math.floor(state.reengageStreak ?? 0));
 }
 
+/** Days between two times as the calendar in Bangkok counts them: from any hour of the 10th to any hour of the 31st is 21. */
+const daysBetween = (from: number, to: number) => Math.floor((to + 7 * 3_600_000) / DAY) - Math.floor((from + 7 * 3_600_000) / DAY);
+
 /** Whether to message this account now. */
 export function reengageDue(state: ReengageState, now: Date): boolean {
   if (state.reengageOff) return false;
   const nowAt = now.getTime();
   const seen = lastSeen(state);
-  if (nowAt - seen < REENGAGE_AWAY_DAYS * DAY) return false;
+  if (daysBetween(seen, nowAt) < REENGAGE_AWAY_DAYS) return false;
   const sent = time(state.reengageSentAt);
-  if (sent && nowAt - sent < REENGAGE_REPEAT_DAYS * DAY) return false;
   if (!sent || seen > sent) return true;
   const gap = currentStreak(state) >= REENGAGE_QUIET_AFTER ? REENGAGE_QUIET_DAYS : REENGAGE_REPEAT_DAYS;
-  return nowAt - sent >= gap * DAY;
+  return daysBetween(sent, nowAt) >= gap;
 }
 
 export type ReengageKind = 'checkin' | 'squirrel' | 'money' | 'guide' | 'monthStart' | 'monthEnd' | 'weekend';
@@ -67,7 +72,7 @@ export interface ReengageLine { id: string; kind: ReengageKind; text: string; gu
 // or tap. Nothing asks for personal details; nothing guilts the person for being away.
 export const REENGAGE_LINES: readonly ReengageLine[] = [
   // how are you
-  { id: 'c1', kind: 'checkin', text: 'สวัสดีครับ ไม่ได้คุยกันหลายวันเลย ช่วงนี้งานเยอะไหมครับ เหนื่อยก็พักบ้างนะครับ เรื่องจดเงินปล่อยให้กระรอกช่วยได้' },
+  { id: 'c1', kind: 'checkin', text: 'สวัสดีครับ ไม่ได้คุยกันสักพักเลย ช่วงนี้งานเยอะไหมครับ เหนื่อยก็พักบ้างนะครับ เรื่องจดเงินปล่อยให้กระรอกช่วยได้' },
   { id: 'c2', kind: 'checkin', text: 'วันนี้เป็นยังไงบ้างครับ กระรอกแวะมาทักเฉย ๆ ครับ มีอะไรอยากเล่าหรืออยากให้ช่วยจด พิมพ์มาได้เลย' },
   { id: 'c3', kind: 'checkin', text: 'ช่วงนี้สบายดีไหมครับ หวังว่างานจะราบรื่นนะครับ ถ้ามีงานใหม่เข้ามา บอกกระรอกประโยคเดียวพอ เดี๋ยวจดให้ครบ' },
   { id: 'c4', kind: 'checkin', text: 'คิดถึงครับ ไม่ได้เห็นกันสักพัก วันนี้ได้พักกินข้าวให้ตรงเวลาหรือยังครับ' },
@@ -155,7 +160,7 @@ export function promoFor(now: Date, streak: number, promos: readonly ReengagePro
 
 // Lines from the person's own records (owner, 2026-12-07: "รู้ลักษณะนิสัยเขา ... ทักไปในสิ่งที่เขาเป็น"), ฿0: money due in
 // the next two weeks, money already late, the last client, how much was recorded this month. Every figure comes from the
-// records as they are; nothing is guessed. They take turns with the pre-written lines (never two weeks in a row).
+// records as they are; nothing is guessed. They take turns with the pre-written lines (never two messages in a row).
 
 export interface ReengageJob { name?: string; client?: string; value?: number; pending?: number; received?: number; paymentStatus?: string; payDate?: string | null; dueDate?: string | null; startDate?: string; postDate?: string; lastActivityAt?: string; deletedAt?: string | null }
 export interface ReengageFacts {
@@ -201,7 +206,7 @@ export const thaiShortDate = (iso: string) => `${Number(iso.slice(8, 10))} ${THA
 export const baht = (amount: number) => `฿${Math.round(amount).toLocaleString('en-US')}`;
 export const PERSONAL_IDS = ['p-due', 'p-late', 'p-client', 'p-month'] as const;
 
-/** One line from the person's records, or null when there is nothing worth saying (or last week was already personal). */
+/** One line from the person's records, or null when there is nothing worth saying (or the last message was already personal). */
 export function personalLine(facts: ReengageFacts, recent: readonly string[] | undefined): ReengageLine | null {
   if (recent?.[0] && (PERSONAL_IDS as readonly string[]).includes(recent[0])) return null;
   const due = facts.dueSoon;

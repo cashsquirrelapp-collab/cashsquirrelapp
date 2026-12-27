@@ -33,7 +33,7 @@ export async function handleReengageTap(lineUserId: string, data: string, deps =
   if (!userId) return null;
   const off = data === REENGAGE_OFF;
   await deps.patch(userId, { reengageOff: off });
-  if (!off) return { type: 'text', text: 'ได้เลยครับ ถ้าไม่ได้เจอกันหลายวัน กระรอกจะแวะมาทักบ้างนะครับ' };
+  if (!off) return { type: 'text', text: 'ได้เลยครับ ถ้าไม่ได้เจอกันราว 3 สัปดาห์ กระรอกจะแวะมาทักสักครั้งนะครับ' };
   return {
     type: 'text', text: 'ได้ครับ กระรอกจะไม่ทักมาก่อนแล้ว การแจ้งเตือนเรื่องเงินที่ตั้งไว้ยังส่งตามปกติ อยากคุยหรือจดอะไร พิมพ์มาได้ทุกเมื่อครับ',
     quickReply: { items: [{ type: 'action', action: { type: 'postback', label: 'ทักได้นะ', data: REENGAGE_ON, displayText: 'ทักมาได้นะ' } }] },

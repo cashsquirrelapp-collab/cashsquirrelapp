@@ -17,11 +17,11 @@ import { sendWht50ReminderPayload, type Wht50SendOutcome } from './send-wht50-re
 
 // เลขาทักก่อน (owner, 2026-12-07; rules in shared/reengage.ts): around midday (11:20, 12:20 and 13:20 Bangkok, each run
 // alone in its invocation: cloudflare/schedule.ts), accounts linked to LINE that have not been seen in LINE or the app for
-// three days get one short message. Workers Free allows 50 outgoing requests per invocation: the account list and the
+// three weeks get one short message. Workers Free allows 50 outgoing requests per invocation: the account list and the
 // app visits take a few, and an account is started only when its most (lifecycle 2, claim, send 2 tries, marker = 6) still
 // fits; the rest wait for the next run or the next day. One message per account and Bangkok day (its delivery claim).
-// Since 2026-12-07 (owner: "รู้ลักษณะนิสัยเขา", "อาทิตย์ละครั้ง", "คุมต้นทุนให้น้อยที่สุด"): at most once a week; every other
-// week the line comes from the person's own records (฿0), and when เลขา remembers how they like to be spoken to, the
+// Since 2026-12-07 (owner: "รู้ลักษณะนิสัยเขา", "คุมต้นทุนให้น้อยที่สุด"): every other message's
+// line comes from the person's own records (฿0), and when เลขา remembers how they like to be spoken to, the
 // cheapest model rewrites the line in their way (services/reengageWriter.ts, about ฿0.02). Reading the records and the
 // memories is 2 more requests, the rewrite at most 2 (its one retry): 10 per account.
 
