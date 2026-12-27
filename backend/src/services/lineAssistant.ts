@@ -23,6 +23,7 @@ import type { Expense, Goal, Job } from '../../../shared/types.js';
 import type { LineMessage } from './line.js';
 import { appOrigin } from '../config/env.js';
 import { parseLineJobRequest, parseLineQuickDraft } from './lineQuickDraft.js';
+import { tabsPaidBy } from '../ai/presetRecord.js';
 import { afterReply, writeSavedRecordToSheet } from './afterReply.js';
 import { lineQrMessages, loadQrProfile, parseLineQrRequest, parseQrFollowUp, totalFromReply } from './lineQr.js';
 import { ownCategories } from '../../../shared/expenseCategory.js';
@@ -2085,7 +2086,9 @@ async function handleAssistantMessageInner(
       return told.messages;
     }
   }
-  const freshRecord = parseLineQuickDraft(trimmed) ?? parseLineJobRequest(trimmed);
+  // "น้องเอโอนมา 10" from someone with an open tab pays it (owner, 2026-12-27); it was saved as new money, the tab left open.
+  const paysTab = tabsPaidBy(trimmed, (user.jobs ?? []) as { client?: string; pending?: number }[]).length > 0;
+  const freshRecord = paysTab ? null : parseLineQuickDraft(trimmed) ?? parseLineJobRequest(trimmed);
   const questions = questionContext(user);
   const jobNewest = !storedExpenseDraft || !pendingExpenseDraft || (storedDraft?.createdAt || '') >= (storedExpenseDraft.createdAt || '');
   if (!aboutSaved && !freshRecord?.freshDraft && pendingDraft?.asking && jobNewest) {
@@ -2097,7 +2100,7 @@ async function handleAssistantMessageInner(
     if (answer) return continueExpenseDraft(user, { ...pendingExpenseDraft, ...answer }, false, dependencies, trimmed);
   }
   // About the record just saved and not settled above: เลขา answers it, with that record's id in the history.
-  const quickDraft = aboutSaved || aboutWaiting ? null : parseLineQuickDraft(trimmed, { pendingJob: pendingDraft, pendingExpense: pendingExpenseDraft }) ?? parseLineJobRequest(trimmed);
+  const quickDraft = aboutSaved || aboutWaiting || paysTab ? null : parseLineQuickDraft(trimmed, { pendingJob: pendingDraft, pendingExpense: pendingExpenseDraft }) ?? parseLineJobRequest(trimmed);
   if (!quickDraft) {
     let question = explicitLineAiText(trimmed) ?? trimmed;
     // เลขา's questions, asked one at a time (lineAiQuestions.ts): the next one with no model; after the last, all the

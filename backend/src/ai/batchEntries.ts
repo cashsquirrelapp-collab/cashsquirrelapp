@@ -1,4 +1,4 @@
-import { incomeStillToCome, PAY_DAY_UNSAID } from './moneyAhead.js';
+import { incomeStillToCome, notReceivedNow, PAY_DAY_UNSAID } from './moneyAhead.js';
 import { OTHER_INCOME_TYPE } from '../../../shared/jobTypes.js';
 import { fitCategory, guessExpenseCategory } from '../../../shared/expenseCategory.js';
 import { headsJobs, jobWords, namesADay, startsAsWork, takeDelivery, workTypeOf } from '../services/jobLine.js';
@@ -168,6 +168,27 @@ const EXPENSE_START = /^(?:จ่าย|ซื้อ|เสีย|โอนใ�
 const INCOME_START = /^(?:รับเงิน|ได้รับเงิน|ได้รับ|ได้เงิน|เงินเข้า|รับโอน|โอนเข้า|รับค่า|รับมัดจำ|รับชำระ|รับจาก|ขายได้|ขาย)/;
 const PAYER = /^(ลูกค้า\S*?|คุณ\S+|พี่\S+|น้อง\S+|บริษัท\s?\S+|บจก\.?\s?\S+|หจก\.?\s?\S+|ร้าน\S+)\s*(?:โอน(?:เงิน)?(?:มา|ให้)?|จ่าย(?:เงิน)?(?:มา|ให้)?|ชำระ(?:เงิน)?)(?:แล้ว)?/;
 const UNPAID = /ยังไม่(?:ได้)?(?:จ่าย|โอน|ชำระ|รับเงิน)|ค้าง(?:จ่าย|รับ|ชำระ)|รอรับเงิน|รอโอน|วางบิล|เครดิต/;
+// A customer's tab at a shop (owner, 2026-12-27, trying the app with a café owner: "มีเด็กๆมาเซ็นว่าเดี๋ยวจ่าย ... ค้างอยู่ 5 บาท"):
+// "น้องเอค้าง 10", "พี่ซี กาแฟ 45 เซ็นไว้", "น้องบียังไม่จ่าย 5" is a sale that person still owes. It was saved as an expense, or as
+// money already in. What the shop itself owes ("ค้างค่าไฟ", "ค่านมค้าง", "ผมค้างร้านนม") and a night's stay (ค้างคืน) are not tabs.
+const TAB = /^(?!ค้าง|ค่า|ผม|หนู|เรา|กู|ฉัน|งาน|หนี้|ยอด|จ่าย|ซื้อ)(.{1,60}?)\s*(?:ค้าง(?!คืน|สต)(?:จ่าย|ชำระ|เงิน|ไว้|อยู่)*|(?:ติด|เซ็น|เซ็นต์|แปะ)(?:เงิน)?ไว้(?:ก่อน)?|ติดเงิน|แปะโป้ง(?:ไว้)?|ยังไม่(?:ได้)?(?:จ่าย|โอน|ชำระ)(?:เงิน)?)\s*(.*)$/;
+const TAB_PERSON = /^((?:คุณ|พี่|น้อง|ป้า|ลุง|น้า|อา|ตา|ยาย|โต๊ะ|ร้าน|บริษัท|บจก\.?|หจก\.?)\s?\S+|ลูกค้า\S*)(?:\s+(.*))?$/;
+/** Words that only say when it will be paid. */
+const TAB_LATER = /(?:เดี๋ยว|จะ|นัด)?\s*(?:จ่าย|โอน|คืน)(?:คืน|ให้|วันที่)?\s*$/;
+const readTab = (rest: string): { client: string; item: string } | null => {
+  const tab = TAB.exec(rest);
+  if (!tab) return null;
+  const who = TAB_PERSON.exec(tab[1].trim());
+  // Without คุณ, พี่ or น้อง only plain ค้าง and เซ็นไว้ say it: "ตัดต่อคลิป ยังไม่จ่าย" is a job, as before.
+  if (!who && UNPAID.test(rest)) return null;
+  const [client, ...more] = who ? [who[1], who[2] ?? ''] : tab[1].trim().split(/\s+/);
+  return { client: /^ลูกค้า$/.test(client) ? '' : client, item: clean(`${more.join(' ')} ${tab[2]}`.replace(TAB_LATER, '')) };
+};
+/** The day's takings: "ยอดขายวันนี้ 3,250", "ขายได้ 3,250". */
+const SALES = /^(?:ยอดขาย|ขายได้|ขายของได้)/;
+/** How the day's money came in, on a line of its own ("เงินสด 2,000", "โอน 1,250"), and the delivery apps, which are also a fare. */
+const TILL = /^(?:เงินสด|สด|เงินโอน|โอน|สแกน(?:จ่าย)?|คิวอาร์|qr|พร้อมเพย์|บัตร(?:เครดิต)?|หน้าร้าน)$/i;
+const DELIVERY_APP = /^(?:grab(?:\s*food)?|แกร็บ|line\s*man|ไลน์แมน|food\s*panda|ฟู้ดแพนด้า|shopee\s*food|ช้อปปี้ฟู้ด|robinhood|โรบินฮู้ด|เดลิเวอรี่?)$/i;
 const HIRED = /^(.*?)(?:จ้าง|ว่าจ้าง)(?!งานต่อ)\s*(.*)$/;
 const GOT_JOB = /^(?:(?:ช่วย|รบกวน|ขอ|ฝาก)\s*)?(?:(?:บันทึก|เพิ่ม|จด|ลง|มี|ได้|รับ)\s*(?:งาน|โปรเจกต์|โปรเจ็กต์|โปรเจค)(?:ใหม่)?|รับจ้าง|งานใหม่)\s*/;
 const INCOME_ANY = /รับเงิน|ได้รับ|ได้เงิน|เงินเข้า|รายรับ|รายได้|รับโอน|โอนเข้า|มัดจำ|รับชำระ|รับจาก|ขายได้|ดอกเบี้ย|ปันผล|อั่งเปา|แต๊ะเอีย|เงินคืน/;
@@ -221,7 +242,20 @@ export function readEntry(raw: string, line: number, today: string, headingDay: 
   // Work with a day to send it, or work by the list around it; money already in, or paid out, is still read as that.
   const work = (sending || asJob) && !EXPENSE_START.test(rest) && !INCOME_START.test(rest) && !COMMISSION.test(rest);
   const payer = PAYER.exec(rest);
-  if (/^ลูกค้า\S*\s*ยังไม่/.test(rest)) kind = 'job';
+  const tab = /^ลูกค้า\S*\s*ยังไม่/.test(rest) ? null : readTab(rest);
+  let tabLater = false;
+  if (tab) {
+    kind = 'job';
+    client = tab.client;
+    delivered = true;
+    // "จ่าย 5 ม.ค." is the day they will pay (said in December it is next January's); "จ่ายอาทิตย์หน้า" is a day only เลขา can
+    // work out.
+    if (date && Date.parse(today) - Date.parse(date) > 180 * 86_400_000) date = `${Number(date.slice(0, 4)) + 1}${date.slice(4)}`;
+    if (date && date > today) {
+      creditDays = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+      date = today;
+    } else tabLater = notReceivedNow(tab.item);
+  } else if (/^ลูกค้า\S*\s*ยังไม่/.test(rest)) kind = 'job';
   else if (payer) {
     kind = 'income';
     client = /^ลูกค้า/.test(payer[1]) ? '' : payer[1];
@@ -245,7 +279,7 @@ export function readEntry(raw: string, line: number, today: string, headingDay: 
     name = clean(rest.replace(/^(?:รับเงิน|ได้รับเงิน|ได้รับ|ได้เงิน|เงินเข้า|รับโอน|โอนเข้า|รับชำระ|รับ|ขายได้)\s*/, ''));
   } else if (work || HIRED.test(rest) || GOT_JOB.test(rest) || UNPAID.test(rest) || creditDays !== null) {
     kind = 'job';
-  } else if (INCOME_ANY.test(rest)) {
+  } else if (INCOME_ANY.test(rest) || SALES.test(rest)) {
     kind = 'income';
   } else if (EXPENSE_ANY.test(rest) || (/^ค่า/.test(rest) && guessExpenseCategory(rest))) {
     kind = 'expense';
@@ -258,7 +292,8 @@ export function readEntry(raw: string, line: number, today: string, headingDay: 
     name = from.name;
     client ||= from.client;
   }
-  if (kind === 'job') {
+  if (tab) name = tab.item || (client ? `ยอดค้างของ${client}` : 'ยอดค้างของลูกค้า');
+  else if (kind === 'job') {
     if (DELIVERED.test(name)) delivered = true;
     else if (NOT_DELIVERED.test(name)) delivered = false;
     name = clean(name.replace(DELIVERED, '').replace(NOT_DELIVERED, '').replace(UNPAID, '').replace(/ยังไม่(?:ได้)?/, ''));
@@ -284,7 +319,7 @@ export function readEntry(raw: string, line: number, today: string, headingDay: 
   if (kind !== 'expense' && !client) assumed.push('ไม่ระบุลูกค้า');
   if (kind !== 'expense' && !wht) assumed.push('ไม่หัก ณ ที่จ่าย');
   return { line, text, kind, name: name.slice(0, 200), amount, date, client: client.slice(0, 200), creditDays, whtRate, deposit, total: null,
-    delivered, deliveredOn: null, ...(sending ? { deliverBy: sending.day } : {}), ...(unclear || toCome || (sending && kind !== 'job') ? { unclear: true } : {}),
+    delivered, deliveredOn: null, ...(sending ? { deliverBy: sending.day } : {}), ...(unclear || toCome || tabLater || (sending && kind !== 'job') ? { unclear: true } : {}),
     category, jobId: null, settled: [], skip: false, assumed };
 }
 
@@ -362,6 +397,13 @@ export function parseEntries(input: string, today: string, now = new Date(), opt
     if (entry.kind || !(jobsBelow || startsAsWork(entry.name) || (jobsOnly && !guessExpenseCategory(entry.name)))) return;
     entries[at] = readEntry(entry.text, entry.line, today, entry.date, true);
   });
+  // "เงินสด 2,000 / โอน 1,250 / Grab 1,250": how the day's sales came in, never spending. It may be a total above said again in
+  // parts, so เลขา reads the paste; the rules, when they must, keep it as money in. Delivery apps alone may be fares.
+  const till = entries.filter(entry => !entry.kind && TILL.test(entry.name));
+  if (till.length > 1 || (till.length && entries.some(entry => SALES.test(entry.name) || (!entry.kind && DELIVERY_APP.test(entry.name))))
+    || entries.some(entry => entry.kind === 'income' && SALES.test(entry.name)) && entries.some(entry => !entry.kind && DELIVERY_APP.test(entry.name))) {
+    for (const entry of entries) if (!entry.kind && (TILL.test(entry.name) || DELIVERY_APP.test(entry.name))) { entry.kind = 'income'; entry.unclear = true; }
+  }
   if (!options.always && lines.length <= HAND_OVER_MAX_LINES && unsureEntries(entries)) return null;
   // No day said (owner, 2026-12-13: "ถ้าเค้าไม่ได้แจ้งวัน ... บันทึกให้เค้าในนี้อัตโนมัติโดยไม่ต้องถาม"): today, said in the summary.
   for (const entry of entries) if (!entry.date) { entry.date = today; entry.assumed.push(DATE_TODAY); }
@@ -670,7 +712,7 @@ const GIFT = /ของขวัญ|อั่งเปา|แต๊ะเอี�
 export function personalGiver(entry: Pick<Entry, 'name' | 'client'>): string | null {
   const from = /(?:^|\s)(?:รับ|ได้)?(?:เงิน)?จาก\s*(\S+)$/.exec(entry.name.trim())?.[1] ?? '';
   for (const who of [entry.client, from, entry.name]) if (who && FAMILY.test(who.trim())) return who.trim();
-  return GIFT.test(entry.name) ? '' : null;
+  return GIFT.test(entry.name) || SALES.test(entry.name) || TILL.test(entry.name) || DELIVERY_APP.test(entry.name) ? '' : null;
 }
 
 /** One line's place in the summary: its kind, what the card shows and what the rules filled in. */

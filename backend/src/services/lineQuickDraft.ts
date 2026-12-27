@@ -120,7 +120,7 @@ function validated(result: LineQuickDraftResult, context: LineQuickDraftContext)
  */
 export function parseLineQuickDraft(input: string, context: LineQuickDraftContext = {}): LineQuickDraftResult | null {
   if (input.length > 1500 || /[\r\n]/.test(input)) return null;
-  const other = parseOtherIncome(input, context.today);
+  const other = parseOtherIncome(input, context.today) ?? parseDaySales(input, context.today);
   if (other) return other;
   const parsed = parseUndated(input, context);
   if (parsed) return parsed;
@@ -361,6 +361,21 @@ const OTHER_DAY = /(วันนี้|เมื่อวานซืน|เม�
 const OTHER_MONEY = new RegExp(`(?:฿\\s*)?(${MONEY})\\s*(?:บาท|\\.-)?`, 'gu');
 const ME = '(?:ฉัน|เรา|หนู|ผม|กู|เค้า|ตัวเอง)?';
 const WORK_GIVER = /ลูกค้า|บริษัท|บจก|หจก|จำกัด|ร้าน|แบรนด์|เอเจนซี|agency|ค่า|งาน|เงินเดือน|โบนัส|คอม(?:มิชชั่น)?|ลูกจ้าง|นายจ้าง/iu;
+
+// A shop's takings for the day (owner, 2026-12-27, a café owner trying the app: "บันทึกรายรับในแต่ละวัน"): "วันนี้ขายได้ 3,250",
+// "ยอดขายเมื่อวาน 2,900", "รายรับวันนี้ 3,250" (which became an unpaid job named วันนี้). Money already in, on the day said, with
+// nothing to ask. Only these plain words with one amount; anything more is read by เลขา.
+const SALES_DAY = '(วันนี้|เมื่อวานนี้|เมื่อวาน)';
+const DAY_SALES = new RegExp(`^(?:(?:ช่วย|ขอ)?\\s*(?:บันทึก|จด|ลง|เพิ่ม)\\s*)?(?:${SALES_DAY}\\s*(?:ร้าน)?(?:ยอดขาย|ขาย(?:ของ)?ได้|รายรับ|รายได้)|(?:ยอดขาย|ขาย(?:ของ)?ได้|รายรับ|รายได้)(?:ของ|ประจำ)?\\s*${SALES_DAY}|(?:ยอดขาย|ขาย(?:ของ)?ได้))\\s*(?:ได้|รวม|ทั้งหมด)?\\s*(?:฿\\s*)?(${MONEY})\\s*(?:บาท|\\.-)?$`, 'u');
+export function parseDaySales(input: string, today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10)): LineQuickDraftResult | null {
+  if (input.length > 80 || /[\r\n?？]/.test(input)) return null;
+  const said = DAY_SALES.exec(normalizeLineText(input).replace(/[๐-๙]/g, digit => String(digit.charCodeAt(0) - 0x0e50)).replace(OTHER_FILLER, '').trim());
+  const value = said ? amount(said[3]) : null;
+  if (!said || value === null) return null;
+  const day = (said[1] ?? said[2] ?? '').startsWith('เมื่อวาน') ? new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10) : today;
+  return validated({ intent: 'add_job', jobName: 'ยอดขาย', jobType: OTHER_INCOME_TYPE, jobValue: value,
+    jobPaymentStatus: 'paid', jobWhtRate: 0, jobPaidDate: day, freshDraft: true }, {});
+}
 
 export function parseOtherIncome(input: string, today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10)): LineQuickDraftResult | null {
   if (input.length > 200 || /[\r\n?？]|ไหม|มั้ย|หรือ|เท่าไร|เท่าไหร่|ยัง|จะ|ถ้า|หาก|ไม่/u.test(input)) return null;

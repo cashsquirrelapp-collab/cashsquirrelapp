@@ -85,27 +85,43 @@ const NOT_A_NAME = /ยอด|เงิน|แล้ว|ละ|นะ|ครั�
 const FILLER_ONLY = /^(?:มา|ให้|ด้วย|เลย|หน่อย|จาก|ของ|ไป|ที่|นี้|น้า|นะ|จ้ะ|ค่ะ|ครับ)+$/;
 const AMOUNT = /(?:฿\s*)?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?\s*(?:บาท|บ\.)?/;
 
+/** The same person with or without what they are called by: "น้องเอ" and "เอ". */
+const bareName = (name = '') => name.normalize('NFC').replace(/\s+/g, '').replace(/^(?:คุณ|พี่|น้อง|ป้า|ลุง|น้า)/, '').toLowerCase();
+const samePerson = (client: string | undefined, said: string) => Boolean(bareName(client)) && bareName(client) === bareName(said);
+
+/** The open tabs of the person who sent this money ("น้องเอโอนมา 10"); none when it is not money from a person, or they owe nothing. */
+export function tabsPaidBy<T extends { client?: string; pending?: number }>(text: string, jobs: readonly T[], today = todayBangkok()): T[] {
+  const giver = parseOtherIncome(text, today)?.jobClient;
+  return giver ? jobs.filter(job => Number(job.pending) > 0 && samePerson(job.client, giver)) : [];
+}
+
 export interface OpenJobLike { id: string; name: string; client?: string; pending: number }
 export type PaymentMatch = { call: ToolCall; job: OpenJobLike; mode: 'full' | 'partial'; amount: number } | { choices: OpenJobLike[]; amount: number } | null;
 
 export function matchPayment(text: string, jobs: OpenJobLike[], today = todayBangkok()): PaymentMatch {
   const said = text.normalize('NFC').replace(/\s+/g, ' ').trim();
-  if (!said || said.includes('\n') || [...said].length > 120 || !PAID_WORDS.test(said) || NOT_PAYMENT.test(said) || NEW_RECORD.test(said)) return null;
+  if (!said || said.includes('\n') || [...said].length > 120 || !(PAID_WORDS.test(said) || /คืนเงิน/.test(said)) || NOT_PAYMENT.test(said) || NEW_RECORD.test(said)) return null;
   // "ตัดต่อ 3000 รับเงินวันที่ 27", "ลูกค้าจะโอน 3000": not received today (owner, 2026-12-24); เลขา reads the day.
   if (notReceivedNow(said)) return null;
   // "แม่โอนมา 3000" is money from family, not a client paying a job that happens to owe 3,000.
-  if (parseOtherIncome(said, today)) return null;
+  // It is a payment when that very person has an open tab here ("น้องเอโอนมา 10", owner, 2026-12-27: a café's customers).
+  const tabs = tabsPaidBy(said, jobs, today);
+  if (!tabs.length && parseOtherIncome(said, today)) return null;
   const found = AMOUNT.exec(said);
   if (!found) return null;
   const amount = Number(found[1].replace(/,/g, '')) + (found[2] ? Number(`0.${found[2]}`) : 0);
   if (!(amount > 0)) return null;
   // The words left once the amount and the payment words are gone: a job's or a client's name, if any was said.
   const rest = said.replace(found[0], ' ').replace(PAID_WORDS, ' ').replace(/\d{1,2}[:.]\d{2}/g, ' ').replace(NOT_A_NAME, ' ');
-  const words = rest.split(/[\s,()/]+/).filter(word => [...word].length >= 3 && !FILLER_ONLY.test(word));
+  const left = rest.split(/[\s,()/]+/).filter(word => word && !FILLER_ONLY.test(word));
+  const words = left.filter(word => [...word].length >= 3);
+  // A name of one or two letters ("เอจ่ายแล้ว 10") is a name too: it closed another customer's tab of the same amount.
+  const short = left.filter(word => /^[ก-๛a-z]{2}$/iu.test(word));
   const owed = jobs.filter(job => job.pending > 0);
-  const named = words.length ? owed.filter(job => words.some(word => looselyIncludes(`${job.name} ${job.client ?? ''}`, word))) : [];
+  const named = tabs.length ? tabs : !words.length && short.length ? owed.filter(job => short.some(word => samePerson(job.client, word)))
+    : words.length ? owed.filter(job => words.some(word => looselyIncludes(`${job.name} ${job.client ?? ''}`, word))) : [];
   // A name was said and it is none of these jobs: not one of them, whatever it owes (เลขา reads it).
-  if (words.length && !named.length) return null;
+  if ((words.length || short.length) && !named.length) return null;
   const exact = (list: OpenJobLike[]) => list.filter(job => Math.abs(job.pending - amount) < 0.01);
   let pool = named.length ? (exact(named).length ? exact(named) : named) : exact(owed);
   pool = pool.filter(job => amount <= job.pending + 0.01);
