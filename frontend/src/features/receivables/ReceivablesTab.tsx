@@ -85,7 +85,8 @@ export default function ReceivablesTab({ jobs, onEditJob, onViewJob, triggerConf
   const [reminderPickerFor, setReminderPickerFor] = useState<string | null>(null);
   const mobile = useMobileLayout();
   const [month, setMonth] = useState(() => currentMonthKeyNow());
-  const [scope, setScope] = useState<'month' | 'overdue'>('month');
+  // Every amount owed first, whatever its month (owner, 2026-12-27: "ไม่ต้องจำกัดก็ได้ว่าจะต้องเป็นเดือนนั้นเดือนนี้ ... เห็นยอดทั้งหมดเลยที่เป็นค้างชำระ").
+  const [scope, setScope] = useState<'all' | 'overdue' | 'month'>('all');
 
   const setReminder = (j: Job, daysAhead: number | null) => {
     setReminderPickerFor(null);
@@ -104,9 +105,9 @@ export default function ReceivablesTab({ jobs, onEditJob, onViewJob, triggerConf
     });
   };
 
-  // Phones: the mobile design's month view. One card per outstanding amount (an instalment job
-  // shows each unpaid instalment), counted on its due date, with earlier months and undated
-  // amounts listed underneath. Recording money and reminders call the same handlers as below.
+  // Phones: one card per outstanding amount (an instalment job shows each unpaid instalment), counted on its due date.
+  // Opens on all of them, the late ones first and then month by month; รายเดือน shows one month, with earlier months and undated
+  // amounts underneath. Recording money and reminders call the same handlers as below.
   if (mobile) {
     type Row = { job: Job; entry: JobPendingEntry; due: string };
     const today = toLocalDateKey();
@@ -116,12 +117,18 @@ export default function ReceivablesTab({ jobs, onEditJob, onViewJob, triggerConf
       .map(entry => ({ job, entry, due: entry.dueDate ? entry.dueDate.slice(0, 10) : '' })));
     const byDue = (a: Row, b: Row) => a.due.localeCompare(b.due);
     const current = rows.filter(row => row.due.slice(0, 7) === month).sort(byDue);
-    const overdue = current.filter(row => row.due < today);
+    const overdue = rows.filter(row => row.due && row.due < today).sort(byDue);
     const carry = rows.filter(row => row.due && row.due < `${month}-01`).sort(byDue);
     const undated = rows.filter(row => !row.due);
-    const shown = scope === 'overdue' ? overdue : current;
+    const shown = scope === 'all' ? rows : scope === 'overdue' ? overdue : current;
     const total = (list: Row[]) => list.reduce((sum, row) => sum + row.entry.amount, 0);
     const jobCount = (list: Row[]) => new Set(list.map(row => row.job.id)).size;
+    const ahead = rows.filter(row => row.due >= today).sort(byDue);
+    const everyGroup = [
+      { key: 'late', title: tr("เลยกำหนดรับเงิน"), list: overdue },
+      ...[...new Set(ahead.map(row => row.due.slice(0, 7)))].map(key => ({ key, title: formatMonthKey(key), list: ahead.filter(row => row.due.startsWith(key)) })),
+      { key: 'undated', title: tr("ยังไม่กำหนดวันรับ"), list: undated },
+    ].filter(group => group.list.length > 0);
     const card = ({ job, entry, due }: Row) => {
       const key = `${job.id}:${entry.id}`;
       const late = Boolean(due) && due < today;
@@ -172,34 +179,40 @@ export default function ReceivablesTab({ jobs, onEditJob, onViewJob, triggerConf
     return (
       <div className="page-content ksm ksm-screen">
         <MobilePageHero title={tr("เงินรอรับ")} onBack={onMobileBack} box={{
-          label: scope === 'overdue' ? tr("งานที่เลยกำหนดรับเงิน") : tr("เงินรอรับของเดือน"),
+          label: scope === 'all' ? tr("เงินรอรับทั้งหมด") : scope === 'overdue' ? tr("งานที่เลยกำหนดรับเงิน") : tr("เงินรอรับของเดือน"),
           icon: 'wallet',
           amount: formatCurrency(total(shown)),
           region: tr("สรุปเงินรอรับ"),
           detail: <>
-            <p>{tr("{0} งาน · กำหนดรับเงินใน {1}", jobCount(shown), formatMonthKey(month))}</p>
-            {scope === 'overdue' && <p>{tr("ยอดนี้รวมอยู่ในเงินรอรับของเดือน {0} แล้ว", formatCurrency(total(current)))}</p>}
+            <p>{scope === 'month' ? tr("{0} งาน · กำหนดรับเงินใน {1}", jobCount(shown), formatMonthKey(month)) : tr("{0} งาน · รวมทุกเดือน", jobCount(shown))}</p>
           </>,
         }} />
-        <DashboardPeriodPicker monthKey={month} onChange={setMonth} compact />
         <div className="ksm-scope" role="tablist" aria-label={tr("กรองเงินรอรับ")}>
-          <button type="button" role="tab" aria-selected={scope === 'month'} onClick={() => setScope('month')}>{tr("ของเดือนนี้")}</button>
+          <button type="button" role="tab" aria-selected={scope === 'all'} onClick={() => setScope('all')}>{tr("ทั้งหมด")}</button>
           <button type="button" role="tab" aria-selected={scope === 'overdue'} onClick={() => setScope('overdue')}>
-            {tr("เลยกำหนดรับเงิน")}{overdue.length > 0 && <span>{jobCount(overdue)}</span>}
+            {tr("เลยกำหนด")}{overdue.length > 0 && <span>{jobCount(overdue)}</span>}
           </button>
+          <button type="button" role="tab" aria-selected={scope === 'month'} onClick={() => setScope('month')}>{tr("รายเดือน")}</button>
         </div>
-        <div className="ksm-duelist">
+        {scope === 'month' && <DashboardPeriodPicker monthKey={month} onChange={setMonth} compact />}
+        {scope === 'all' && everyGroup.map(group => (
+          <React.Fragment key={group.key}>
+            <div className="ksm-group-title"><h3>{group.title}</h3><span>{formatCurrency(total(group.list))}</span></div>
+            <div className="ksm-duelist" style={{ marginTop: 0 }}>{group.list.map(card)}</div>
+          </React.Fragment>
+        ))}
+        {(scope !== 'all' || rows.length === 0) && <div className="ksm-duelist">
           {shown.length > 0 ? shown.map(card) : (
-            <div className="ksm-empty"><h3>{scope === 'overdue' ? tr("ไม่มีงานที่เลยกำหนดรับเงินในเดือนนี้") : tr("เดือนนี้ไม่มีเงินรอรับ")}</h3></div>
+            <div className="ksm-empty"><h3>{scope === 'all' ? tr("ไม่มีเงินค้างรับ") : scope === 'overdue' ? tr("ไม่มีงานที่เลยกำหนดรับเงิน") : tr("เดือนนี้ไม่มีเงินรอรับ")}</h3></div>
           )}
-        </div>
-        {carry.length > 0 && (
+        </div>}
+        {scope === 'month' && carry.length > 0 && (
           <>
             <div className="ksm-group-title"><h3>{tr("ค้างรับจากเดือนก่อน")}</h3><span>{formatCurrency(total(carry))}</span></div>
             <div className="ksm-duelist" style={{ marginTop: 0 }}>{carry.map(card)}</div>
           </>
         )}
-        {scope !== 'overdue' && undated.length > 0 && (
+        {scope === 'month' && undated.length > 0 && (
           <>
             <div className="ksm-group-title"><h3>{tr("ยังไม่กำหนดวันรับ")}</h3><span>{formatCurrency(total(undated))}</span></div>
             <div className="ksm-duelist" style={{ marginTop: 0 }}>{undated.map(card)}</div>

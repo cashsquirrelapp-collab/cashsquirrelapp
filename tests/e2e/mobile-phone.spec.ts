@@ -29,7 +29,7 @@ function snapshot(scale: number) {
   };
 }
 
-async function open(page: Page, scale: number, subscription: Record<string, unknown> = { status: 'active', plan: 'pro_monthly', current_period_end: '2099-01-01T00:00:00Z' }) {
+async function mock(page: Page, scale: number, subscription: Record<string, unknown> = { status: 'active', plan: 'pro_monthly', current_period_end: '2099-01-01T00:00:00Z' }) {
   await page.addInitScript(() => localStorage.setItem('cashflow_language', 'th'));
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route('**/*', route => (['127.0.0.1', 'localhost'].includes(new URL(route.request().url()).hostname) ? route.continue() : route.abort()));
@@ -45,12 +45,30 @@ async function open(page: Page, scale: number, subscription: Record<string, unkn
     versions: { cashflow_jobs: { a: 1, b: 1, c: 1 }, cashflow_expenses: { e1: 1 }, cashflow_goals: {}, cashflow_invoices: {}, cashflow_documents: { settings: 1, statuses: 1, job_types: 1, notif_settings: 1 } },
     subscription,
   } }));
+}
+
+async function open(page: Page, scale: number, subscription?: Record<string, unknown>) {
+  await mock(page, scale, subscription);
   await page.goto('/dashboard/large-amounts');
   // A phone opens on หน้าแรก (2026-12-06); the figures these checks read are on การเงิน.
   await expect(page.locator('.ksm-start, [data-metric="work"]').first()).toBeVisible();
   if (await page.locator('.ksm-start').count()) await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('button', { name: 'การเงิน', exact: true }).click();
   await expect(page.locator('[data-metric="work"]')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
+}
+
+/** Four jobs owed: last month's, this month's, next month's and one with no day set, ฿17,000 in all. */
+async function owedOverMonths(page: Page) {
+  await page.addInitScript(email => { const d = new Date().toISOString().split('T')[0]; sessionStorage.setItem(`cashflow_queue_checked_${email}_${d}`, '1'); }, user.email);
+  await mock(page, 1);
+  const job = (id: string, name: string, value: number, payDate: string | null, postDate: string) => ({
+    id, name, client: 'ลูกค้าตัวอย่าง', type: 'Sponsored Post', creditTerm: 0, note: '', value, received: 0, pending: value, status: 'pending', paymentStatus: 'unpaid', isPosted: true, postDate, payDate });
+  const jobs = [job('a', 'งานเดือนก่อน', 5_000, day(-40), day(-45)), job('b', 'งานเดือนนี้', 4_000, day(0), day(0)), job('c', 'งานเดือนหน้า', 6_000, day(40), day(-45)), job('d', 'งานไม่มีวัน', 2_000, null, day(-45))];
+  await page.route('**/api/data*', route => route.fulfill({ json: route.request().method() === 'POST' ? { ok: true } : {
+    snapshot: { ...snapshot(1), jobs, expenses: [] },
+    versions: { cashflow_jobs: { a: 1, b: 1, c: 1, d: 1 }, cashflow_expenses: {}, cashflow_goals: {}, cashflow_invoices: {}, cashflow_documents: { settings: 1, statuses: 1, job_types: 1, notif_settings: 1 } },
+    subscription: { status: 'active', plan: 'pro_monthly', current_period_end: '2099-01-01T00:00:00Z' },
+  } }));
 }
 
 /** Every figure on the card whose text does not fit its box (shown with "…"). */
@@ -147,10 +165,11 @@ for (const width of [390, 320]) {
     // b ฿7,000 and c ฿9,500 still to receive; a ฿18,000 received; nothing in progress, nothing late
     await expect(summary.locator('[data-metric="count"]')).toHaveText('3 งาน');
     await expect(summary.locator('[data-metric="waiting_payment"]')).toHaveText('฿16,500');
-    await expect(summary.getByRole('button', { name: /^รอรับเงิน/ })).toContainText('2 งาน');
+    // The month is this one; what is owed is counted whatever its month (owner, 2026-12-27), and says so.
+    await expect(summary.getByRole('button', { name: /^รอรับทุกเดือน/ })).toContainText('2 งาน');
     await expect(summary.locator('img[src*="mascot/working"]')).toBeVisible();
     await expect(summary.getByRole('button', { name: /^กำลังทำ ฿0 / })).toBeVisible();
-    await expect(summary.getByRole('button', { name: /^รอรับเงิน ฿16,500 / })).toBeVisible();
+    await expect(summary.getByRole('button', { name: /^รอรับทุกเดือน ฿16,500 / })).toBeVisible();
     await expect(summary.getByRole('button', { name: /^ปิดงานแล้ว ฿18,000 / })).toBeVisible();
     await expect(summary).toContainText('ไม่มีงานเลยกำหนด');
 
@@ -189,7 +208,7 @@ for (const width of [390, 320]) {
     await page.keyboard.press('Escape');
     await expect(pay).toHaveCount(0);
     await expect(page.getByRole('dialog', { name: 'แก้ไขงาน' })).toHaveCount(0); // the button does not open the job
-    await summary.getByRole('button', { name: /^รอรับเงิน/ }).click();
+    await summary.getByRole('button', { name: /^รอรับทุกเดือน/ }).click();
     await expect(page.getByRole('tab', { name: /^รอรับ/ })).toHaveAttribute('aria-selected', 'true');
     await expect(summary.getByRole('button', { name: /^รอรับเงิน/ })).toHaveAttribute('aria-pressed', 'true');
     await expect(cards).toHaveCount(2);
@@ -641,4 +660,53 @@ test('390px phone: deleting a job asks in a centred card with the mascot, and th
   await openPhoneMenu(page);
   const menu = page.getByRole('region', { name: 'เครื่องมือทั้งหมด' });
   await expect(menu.locator('.ksm-group-symbol.is-mark').getByRole('img', { name: 'LINE' })).toBeVisible();
+});
+
+// Owner, 2026-12-27: "เวลากูกดเข้าไปดูไอ้ตรงที่รอรับเงิน ... มันไม่ขึ้นให้เห็นนะ มันต้องแบบล้างตัวกรองออกทั้งหมด ... เวลาเรากดไปก็จะเห็นยอดทั้งหมดเลยที่เป็น
+// ค้างชำระ": what is owed is never cut by the month, wherever it is pressed.
+for (const width of [390, 320]) {
+  test(`${width}px phone: รอรับเงิน lists every month at once, and the other tabs keep theirs`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await owedOverMonths(page);
+    await page.goto('/jobs');
+    const summary = page.getByRole('group', { name: 'สรุปงาน' }), cards = page.locator('.ksm-jobcard');
+    await expect(cards).toHaveCount(1); // this month's
+    await expect(summary.locator('[data-metric="count"]')).toHaveText('1 งาน'); // the month's own, beside เดือนนี้
+    await expect(summary.locator('[data-metric="waiting_payment"]')).toHaveText('฿17,000');
+    await expect(page.locator('#app-splash')).toHaveCount(0, { timeout: 8000 });
+    expect(await textOverlapIssues(page)).toEqual([]);
+    await page.screenshot({ path: test.info().outputPath(`month-jobs-${width}.png`) });
+    await summary.getByRole('button', { name: /^รอรับทุกเดือน ฿17,000/ }).click();
+    await expect(cards).toHaveCount(4);
+    await expect(page.getByRole('button', { name: 'ช่วงเวลา: เดือนทั้งหมด', exact: true })).toBeVisible();
+    expect(await textOverlapIssues(page)).toEqual([]);
+    await page.screenshot({ path: test.info().outputPath(`owed-jobs-${width}.png`) });
+    await page.getByRole('tablist', { name: 'สถานะงาน' }).getByRole('tab', { name: /^ทั้งหมด/ }).click();
+    await expect(cards).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'ช่วงเวลา: เดือนนี้', exact: true })).toBeVisible();
+
+    await page.goto('/receivables');
+    await expect(page.locator('#app-splash')).toHaveCount(0, { timeout: 8000 });
+    await expect(page.locator('.ksm-due')).toHaveCount(4);
+    await expect(page.locator('.ksm-toolhero')).toContainText('฿17,000');
+    await expect(page.locator('.ksm-group-title h3').first()).toHaveText('เลยกำหนดรับเงิน');
+    await expect(page.locator('.ksm-group-title h3').last()).toHaveText('ยังไม่กำหนดวันรับ');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await textOverlapIssues(page)).toEqual([]);
+    await page.screenshot({ path: test.info().outputPath(`owed-page-${width}.png`) });
+  });
+}
+
+test('computer: the overview\'s รอรับเงิน opens everything owed, with the day each is due', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await owedOverMonths(page);
+  await page.goto('/dashboard');
+  await expect(page.locator('#app-splash')).toHaveCount(0, { timeout: 8000 });
+  await page.locator('.xm-kpi', { hasText: 'รอรับเงิน' }).click();
+  const list = page.getByRole('heading', { name: 'งานที่ยังค้างรับ' }).locator('xpath=ancestor::div[contains(@class,"relative")][1]');
+  await expect(list).toContainText('฿17,000');
+  for (const name of ['งานเดือนก่อน', 'งานเดือนนี้', 'งานเดือนหน้า', 'งานไม่มีวัน']) await expect(list.getByRole('button', { name: new RegExp(name) })).toBeVisible();
+  await expect(list.getByRole('button', { name: /฿/ }).last()).toContainText('ยังไม่กำหนดวันรับ'); // no day was said: never given one, and last
+  await page.waitForTimeout(400); // the window has opened fully
+  await page.screenshot({ path: test.info().outputPath('owed-overview.png') });
 });

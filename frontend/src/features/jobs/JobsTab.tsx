@@ -216,8 +216,18 @@ export default function JobsTab({
   const emptyFilters: JobFilters = { stages: [], payments: [], types: [] };
   const [filters, setFilters] = useState<JobFilters>(emptyFilters);
   // The table shows every job still open, whatever its month (owner, 2026-12-19, could not find a job of next month); phones keep the month.
-  const [period, setPeriod] = useState<JobPeriod>(() => (mobile ? { kind: 'month', month: monthKeyOf() } : { kind: 'all' }));
+  const [chosenPeriod, setChosenPeriod] = useState<JobPeriod>(() => (mobile ? { kind: 'month', month: monthKeyOf() } : { kind: 'all' }));
+  // Money owed is owed whatever its month (owner, 2026-12-27: "กดเข้าไปดูตรงที่รอรับเงินมันไม่ขึ้นให้เห็น ต้องล้างตัวกรองออกทั้งหมด ... กดไปก็จะเห็นยอด
+  // ทั้งหมดเลยที่เป็นค้างชำระ"): that tab has a period of its own, every month each time it is opened. The others go back to theirs.
+  const [owedPeriod, setOwedPeriod] = useState<JobPeriod>({ kind: 'all' });
   const [subTab, setSubTab] = useState<'all' | 'working' | 'waiting_payment' | 'closed'>('all');
+  const period = subTab === 'waiting_payment' ? owedPeriod : chosenPeriod;
+  const setPeriod = subTab === 'waiting_payment' ? setOwedPeriod : setChosenPeriod;
+  const openTab = (tab: typeof subTab) => {
+    // A filter left on from another tab would hide amounts the tab's own count includes; words typed in the search box stay in sight.
+    if (tab === 'waiting_payment' && subTab !== tab) { setOwedPeriod({ kind: 'all' }); setFilters(emptyFilters); }
+    setSubTab(tab);
+  };
   const [sortBy, setSortBy] = useState<JobSort>('recent');
   // The table is sorted by its headings instead.
   const [tableSort, setTableSort] = useState<TableSort | null>(null);
@@ -438,7 +448,7 @@ export default function JobsTab({
   const clearFilters = () => {
     setSearchTerm('');
     setFilters(emptyFilters);
-    setPeriod({ kind: 'all' });
+    setChosenPeriod({ kind: 'all' });
     setSubTab('all');
   };
 
@@ -751,19 +761,21 @@ export default function JobsTab({
   ];
 
   // Phones: the terracotta summary at the top of งาน (owner, 2026-10-20: layered like the overview).
-  // Each stage adds up exactly the jobs its tab lists for the chosen period, search and filters, with
+  // Each stage adds up exactly the jobs its tab lists for the chosen period, search and filters (รอรับเงิน: every month), with
   // the amounts their cards show: still to receive (net) while working or awaiting payment, received
   // once closed. Tapping a stage opens its tab.
   /** The phone summary's ring: กำลังทำ in CI orange, รอรับเงิน in the money-owed red, ปิดงานแล้ว in the money-in green. */
   const JOB_STAGE_COLORS = ['#E65F2B', '#B3261E', '#12804F'];
 const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'closed' } as const;
   const mobileSummary = React.useMemo(() => {
-    const sum = { working: 0, awaiting: 0, closed: 0, overdue: 0, count: { working: 0, awaiting: 0, closed: 0 } };
+    const sum = { working: 0, awaiting: 0, closed: 0, overdue: 0, inPeriod: 0, count: { working: 0, awaiting: 0, closed: 0 } };
     if (!mobile) return sum;
     const query = searchTerm.trim().toLowerCase();
     for (const j of jobs) {
       const stage = stageOf(j);
-      if (!matchesPeriod(j, period, STAGE_TAB[stage]) || !matchesSearchAndFilters(j, query)) continue;
+      const inPeriod = matchesPeriod(j, period, STAGE_TAB[stage]);
+      if (!(inPeriod || (stage === 'awaiting' && subTab !== 'waiting_payment')) || !matchesSearchAndFilters(j, query)) continue;
+      if (inPeriod) sum.inPeriod += 1; // the figure beside the month says that month's jobs
       sum.count[stage] += 1;
       if (stage === 'closed') { sum.closed += j.received || netReceivable(j); continue; }
       sum[stage] += outstanding(j);
@@ -771,7 +783,7 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
     }
     return sum;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [jobs, statuses, searchTerm, period, filters, mobile]);
+  }, [jobs, statuses, searchTerm, subTab, period, filters, mobile]);
   const summaryRef = React.useRef<HTMLDivElement>(null);
   // The card closes into a bar as the list scrolls, exactly like the overview's (same hook, same timings).
   const card = useCollapsingCard<HTMLDivElement>();
@@ -944,17 +956,17 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
                   </motion.div>
                   <div className="ksm-jobs-ring-side">
                     <motion.div ref={card.amountRef} className="ksm-net" style={{ x: card.amountX, y: card.amountY, scale: card.amountScale, transformOrigin: '0 0' }}>
-                      <strong data-metric="count" key={mobileSummary.count.working + mobileSummary.count.awaiting + mobileSummary.count.closed}>
-                        {tr("{0} งาน", mobileSummary.count.working + mobileSummary.count.awaiting + mobileSummary.count.closed)}</strong>
+                      <strong data-metric="count" key={mobileSummary.inPeriod}>
+                        {tr("{0} งาน", mobileSummary.inPeriod)}</strong>
                     </motion.div>
                     <motion.div className="ksm-jobs-legend" style={{ opacity: summaryMetrics, y: summaryMetricsY, pointerEvents: summaryPointer }}>
                       {([
                         { tab: 'working', label: tr("กำลังทำ"), value: mobileSummary.working, count: mobileSummary.count.working },
-                        { tab: 'waiting_payment', label: tr("รอรับเงิน"), value: mobileSummary.awaiting, count: mobileSummary.count.awaiting },
+                        { tab: 'waiting_payment', label: period.kind === 'all' || subTab === 'waiting_payment' ? tr("รอรับเงิน") : tr("รอรับทุกเดือน"), value: mobileSummary.awaiting, count: mobileSummary.count.awaiting },
                         { tab: 'closed', label: tr("ปิดงานแล้ว"), value: mobileSummary.closed, count: mobileSummary.count.closed },
                       ] as const).map((metric, index) => (
                         <button key={metric.tab} type="button" aria-pressed={subTab === metric.tab}
-                          onClick={() => setSubTab(subTab === metric.tab ? 'all' : metric.tab)}
+                          onClick={() => openTab(subTab === metric.tab ? 'all' : metric.tab)}
                           aria-label={tr("{0} {1} · แสดงงาน{2}", tr(metric.label), formatCurrency(metric.value), tr(metric.label))}>
                           <i style={{ background: JOB_STAGE_COLORS[index] }} aria-hidden="true" />
                           <span className="ksm-grow"><span>{tr(metric.label)}</span><small data-metric={metric.tab} key={metric.value}>{formatCurrency(metric.value)}</small></span>
@@ -1001,7 +1013,7 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
           {onSheetSync && <SheetJobsLine jobs={jobs} onSync={onSheetSync} onSendUnsynced={onSheetSend} busy={sheetBusy} confirm={triggerConfirm} mobile />}
           <div className="ksm-tabs" role="tablist" aria-label={tr("สถานะงาน")}>
             {tabs.map(tab => (
-              <button key={tab.key} type="button" role="tab" aria-selected={subTab === tab.key} onClick={() => setSubTab(tab.key)}>
+              <button key={tab.key} type="button" role="tab" aria-selected={subTab === tab.key} onClick={() => openTab(tab.key)}>
                 {tab.key === 'waiting_payment' ? tr("รอรับ") : tab.key === 'closed' ? tr("ปิดงาน") : tr(tab.label)}<span className="ksm-count">{tab.count}</span>
               </button>
             ))}
@@ -1073,7 +1085,7 @@ const STAGE_TAB = { working: 'working', awaiting: 'waiting_payment', closed: 'cl
       )}
       <div className="wb-filters work-tabs" role="tablist" aria-label={tr("สถานะงาน")}>
         {tabs.map(tab => (
-          <button key={tab.key} type="button" role="tab" aria-selected={subTab === tab.key} onClick={() => setSubTab(tab.key)}>
+          <button key={tab.key} type="button" role="tab" aria-selected={subTab === tab.key} onClick={() => openTab(tab.key)}>
             {tr(tab.label)}<span>{tab.count}</span>{tab.amount !== undefined && tab.amount > 0 && <span>· {formatCurrency(tab.amount)}</span>}
           </button>
         ))}

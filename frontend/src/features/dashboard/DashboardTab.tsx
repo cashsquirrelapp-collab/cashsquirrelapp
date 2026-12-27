@@ -618,6 +618,12 @@ export default function DashboardTab({
     () => jobs.flatMap(getJobScheduledPendingEntries).filter((entry) => getMonthKeyFromDate(entry.dueDate) === selectedMonthKey),
     [jobs, selectedMonthKey],
   );
+  // Pressing รอรับเงิน lists everything owed, whatever its month (owner, 2026-12-27: "เวลาเรากดไปก็จะเห็นยอดทั้งหมดเลยที่เป็นค้างชำระ").
+  // An amount whose pay day nobody has said carries no day here (payDay.ts) and stands last.
+  const allPendingEntries = React.useMemo(
+    () => jobs.flatMap(getJobPendingEntries).filter((entry) => entry.amount > 0).sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999')),
+    [jobs],
+  );
   const selectedMonthJobs = React.useMemo(
     () => jobs.filter(j => getMonthKey(j.payDate || j.postDate) === selectedMonthKey || receivedEntriesForMonth.some((entry) => entry.jobId === j.id) || pendingEntriesForMonth.some((entry) => entry.jobId === j.id)),
     [jobs, selectedMonthKey, receivedEntriesForMonth, pendingEntriesForMonth],
@@ -1357,7 +1363,7 @@ export default function DashboardTab({
           const breakdownItems = breakdownFilter === 'received'
             ? receivedEntriesForMonth.map((entry) => ({ id: entry.id, jobId: entry.jobId, name: entry.jobName, client: entry.client, detail: entry.kind === 'installment' ? installmentLabel(entry.label) : '', amount: entry.amount }))
             : breakdownFilter === 'pending'
-            ? pendingEntriesForMonth.map((entry) => ({ id: entry.id, jobId: entry.jobId, name: entry.jobName, client: entry.client, detail: entry.kind === 'installment' ? installmentLabel(entry.label) : '', amount: entry.amount }))
+            ? allPendingEntries.map((entry) => ({ id: entry.id, jobId: entry.jobId, name: entry.jobName, client: entry.client, detail: [entry.dueDate ? tr("กำหนดรับเงิน {0}", safeFormatThaiDate(entry.dueDate, { day: 'numeric', month: 'short', year: '2-digit' })) : tr("ยังไม่กำหนดวันรับ"), entry.kind === 'installment' ? installmentLabel(entry.label) : ''].filter(Boolean).join(' • '), amount: entry.amount }))
             : breakdownJobs.map((job) => ({ id: job.id, jobId: job.id, name: job.name, client: job.client, detail: '', amount: job.value }));
           const loggedExpenseNames = new Set(monthRecordedExpenses.map(e => e.name.trim().toLowerCase()));
           const fixedRows = settings.fixedExpenseItems && settings.fixedExpenseItems.length > 0
@@ -1409,8 +1415,9 @@ export default function DashboardTab({
                     <p className="text-xs text-brand-muted mt-0.5">
                       {breakdownFilter === 'contract' && formatCurrency(totalContractVal)}
                       {breakdownFilter === 'received' && formatCurrency(totalReceived)}
-                      {breakdownFilter === 'pending' && formatCurrency(totalPending)}
+                      {breakdownFilter === 'pending' && formatCurrency(allPendingEntries.reduce((sum, entry) => sum + entry.amount, 0))}
                       {t('dash.breakdownTotalFrom', { count: breakdownItems.length })}
+                      {breakdownFilter === 'pending' && ` · ${tr("กำหนดรับใน {0} {1}", formatMonthKey(selectedMonthKey), formatCurrency(totalPending))}`}
                     </p>
                   )}
                 </div>

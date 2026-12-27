@@ -1438,12 +1438,13 @@ test('mobile jobs and receivables follow the design; every job action is still r
  await page.getByRole('dialog').getByRole('button',{name:'แก้ไขงาน'}).click();
  await expect(page.getByRole('dialog',{name:'แก้ไขงาน'})).toBeVisible();
  await page.keyboard.press('Escape');
- // receivables: month card, two scopes, one card per outstanding amount (opened from the overview's card)
+ // receivables: every amount owed whatever its month (owner, 2026-12-27), the late ones first; one card per outstanding amount
  await nav.getByRole('button',{name:'การเงิน',exact:true}).click();
  await page.getByRole('navigation',{name:'เมนูการเงิน'}).getByRole('button',{name:/^เงินรอรับ/}).click();
  await expect(page.getByRole('heading',{name:'เงินรอรับ',exact:true})).toBeVisible();
- await expect(page.getByRole('tablist',{name:'กรองเงินรอรับ'}).getByRole('tab')).toHaveCount(2);
- await expect(page.getByText(/เงินรอรับของเดือน/)).toBeVisible();
+ await expect(page.getByRole('tablist',{name:'กรองเงินรอรับ'}).getByRole('tab')).toHaveText(['ทั้งหมด',/^เลยกำหนด/,'รายเดือน']);
+ await expect(page.getByText('เงินรอรับทั้งหมด',{exact:true})).toBeVisible();
+ await expect(page.locator('.ksm-group-title h3').first()).toHaveText('เลยกำหนดรับเงิน');
  // every job still owed money, delivered or not (2026-12-13, 9fc4f30d): the two delivered ones and the one in progress, tagged
  await expect(page.locator('.ksm-due')).toHaveCount(3);
  await expect(page.locator('.ksm-due').filter({hasText:'งานกำลังทำ'})).toContainText('ยังไม่ส่งงาน');
@@ -1455,8 +1456,13 @@ test('mobile jobs and receivables follow the design; every job action is still r
  await page.locator('.ksm-due.is-overdue').getByRole('button',{name:'รับเงิน',exact:true}).click();
  await expect(page.getByText(/ยืนยันว่าได้รับเงิน/)).toBeVisible();
  await page.getByRole('button',{name:'ยกเลิก',exact:true}).click();
- await page.getByRole('tab',{name:/เลยกำหนดรับเงิน/}).click();
+ await page.getByRole('tab',{name:/^เลยกำหนด/}).click();
  await expect(page.getByText('งานที่เลยกำหนดรับเงิน')).toBeVisible();
+ await expect(page.locator('.ksm-due')).toHaveCount(1);
+ // one month at a time is still there
+ await page.getByRole('tab',{name:'รายเดือน',exact:true}).click();
+ await expect(page.getByText(/เงินรอรับของเดือน/)).toBeVisible();
+ await expect(page.locator('.ksm-due')).toHaveCount(3);
  // ตารางงาน (owner, 2026-12-14): รายการ, the week and its days as lists, and เดือน, a word or an amount in each day
  await nav.getByRole('button',{name:'ปฏิทิน',exact:true}).click();
  await expect(page.getByRole('heading',{name:'งานของฉัน',exact:true})).toBeVisible();

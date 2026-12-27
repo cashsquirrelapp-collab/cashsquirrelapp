@@ -107,8 +107,20 @@ test('offers: unrelated topics, a recent offer, a refusal, a request to stop and
   assert.match(offerLine('unrelated'), /one or two short sentences in character, often with one short warm question back/);
 });
 
+test('the prompt: the word for a person follows how they write; nobody is พี่ by default', () => {
+  // Owner, 2026-12-27: "บางคนเขาไม่ใช่พี่ อย่างเช่นรุ่นแม่ รุ่นคนที่เขามีอายุ ... เรียกคุณ ต้องดูลักษณะของคนที่คุยด้วย".
+  for (const route of ['chat', 'action'] as const) {
+    const prompt = buildSystemPrompt({ route, plan: 'pro', nowLocal: 'x', knowledge: '-', accountContext: '-', offer: offerLine('unrelated') });
+    assert.match(prompt, /never call everyone พี่/);
+    assert.match(prompt, /sounds older or of a parent's generation[\s\S]{0,200}always คุณ with their name/);
+    assert.match(prompt, /A name they asked for \(MEMORY\) always wins/);
+    // The examples are what the model copies.
+    assert.doesNotMatch(prompt, /"แล้วพี่/);
+  }
+});
+
 test('the prompt: a money guru that answers other topics briefly and ends on money, personality and adapting, money work exact', () => {
-  assert.equal(PROMPT_VERSION, 'secretary-v83');
+  assert.equal(PROMPT_VERSION, 'secretary-v84');
   for (const route of ['chat', 'action'] as const) {
     const prompt = buildSystemPrompt({ route, plan: 'pro', nowLocal: 'x', knowledge: '-', accountContext: '-', offer: offerLine('unrelated') });
     assert.doesNotMatch(prompt, /You are not a general chatbot/, 'the line that made เลขา refuse food talk is gone');

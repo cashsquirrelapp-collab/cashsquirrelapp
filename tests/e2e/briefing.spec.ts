@@ -64,8 +64,10 @@ test('phones: no briefing, no note, no showcase mode', async ({ page }) => {
   await open(page, 390, 844, { path: '/jobs' }); // not on หน้าแรก since 2026-12-06: the ask box is there
   const button = page.getByRole('button', { name: 'ถามเลขากระรอกเรื่องหน้างาน' });
   await expect(button).toBeVisible();
+  await page.clock.setFixedTime(new Date('2026-10-22T02:00:10Z')); // the opening logo counts its time by the clock this test holds still
   await page.waitForTimeout(2500);
   await expect(page.locator('.asx-brief-tip')).toHaveCount(0);
+  await expect(page.locator('#app-splash')).toHaveCount(0);
   await button.click();
   await expect(page.getByRole('dialog', { name: /^เลขากระรอก · หน้า/ })).toBeVisible();
   await expect(page.getByRole('region', { name: 'สรุปวันนี้' })).toHaveCount(0);

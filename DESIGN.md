@@ -726,6 +726,11 @@ Earlier rounds, for the parts that remain:
   past two), a key for green and red, and the chosen day's list under it.
   The box is one line in all four views, so the tabs under it never move: เงินรอรับ of the month, and the overdue count
   and amount under its name (amber on the terracotta).
+- What is owed is never cut by a month (owner, 2026-12-27: "ไม่ต้องจำกัดก็ได้ว่าจะต้องเป็นเดือนนั้นเดือนนี้ ... กดไปก็จะเห็นยอดทั้งหมดเลยที่เป็น
+  ค้างชำระ"). Pressing รอรับเงิน anywhere lists every amount still to come: the งาน page's tab and summary line open on every
+  month (the other tabs keep the month chosen; while one is on, the summary's line reads รอรับทุกเดือน), the phone's เงินรอรับ
+  opens on ทั้งหมด with เลยกำหนดรับเงิน first, then each month with its sum, then ยังไม่กำหนดวันรับ (เลยกำหนด and รายเดือน are the other
+  two tabs), and the computer overview's card opens the same list with each amount's day.
 - การเงิน on phones: เงินรอรับ and รายจ่าย are two tiles side by side (owner, 2026-12-14: "ปุ่มดูรายจ่าย หายากไป"):
   the name, then one note (overdue count in red, or this month's expenses and how many), opening their pages.
 - A time is always reminded (owner, 2026-12-12: "ถ้าตั้งไปแล้วต้องเตือน ... ไม่จำเป็นต้องมีไม่เตือน"): one time per appointment
