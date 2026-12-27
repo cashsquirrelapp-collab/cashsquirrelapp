@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { accountForLine, addHelloPictures, arriveInLine, beginWords, forgetNotice, lineAccountName, noticeShown, type ArrivalDeps } from '../backend/src/services/lineArrival.js';
+import { accountForLine, addHelloPictures, arriveInLine, beginWords, followMessages, forgetNotice, lineAccountName, noticeShown, type ArrivalDeps } from '../backend/src/services/lineArrival.js';
 import { BEGIN_WORDS_MAX, buildLineNotice } from '../backend/src/services/lineLinkCards.js';
 import { helloPictures, LINE_HELLO } from '../backend/src/services/lineHello.js';
 import { LINE_READY_TEXT } from '../backend/src/services/lineTry.js';
@@ -62,6 +62,18 @@ test('the welcome: the big picture, the short terms, one button to the name page
   assert.match(json(again), /ยังอยู่ครบ/);
   assert.equal(again.contents.footer, undefined);
   assert.doesNotMatch(json(again), /เปิดบัญชีให้/);
+});
+
+test('LINE added again by someone with an account: their card, then the four pictures to swipe', () => {
+  // Owner, 2026-12-27: "เวลากูแอดไปแล้ว ... ขึ้นแค่ยินดีต้อนรับ แล้วรูปภาพที่เลื่อนไปทางซ้ายได้หายไปหมด". They have no name left to give, which is what brings the
+  // pictures to a new friend.
+  const [card, pictures, ...more] = followMessages(true) as any[];
+  assert.match(json(card), /ยังอยู่ครบ/);
+  assert.equal(pictures.contents.type, 'carousel');
+  assert.deepEqual(pictures.contents.contents.map((bubble: any) => bubble.hero.url.split('/').pop()), ['say.jpg', 'board.jpg', 'remind.jpg', 'papers.jpg']);
+  assert.equal(more.length, 0);
+  // A new friend gets the card alone; the pictures come with the name.
+  assert.deepEqual(followMessages(false), [buildLineNotice({ liffId: 'LIFF-1' })]);
 });
 
 test('a new friend: the card, then the first message makes the account and is answered like any other', async () => {
@@ -253,5 +265,6 @@ test('the webhook shows the terms before anything a person wrote can reach the a
   assert.ok(arrive > 0 && arrive < source.indexOf('handleLineFileMessage(lineUserId, vaultFile!') && arrive < source.indexOf('handleAssistantMessage(lineUserId, messageText, event.webhookEventId'));
   // The mark is kept only once the card was sent.
   const follow = source.slice(source.indexOf('async function answerFollow('), source.indexOf('async function answerOtherMessage('));
-  assert.ok(follow.indexOf('buildLineNotice') < follow.indexOf('noticeShown('));
+  const sent = follow.indexOf('followMessages(Boolean(linked))');
+  assert.ok(sent > 0 && sent < follow.indexOf('noticeShown('));
 });

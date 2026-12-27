@@ -125,6 +125,15 @@ export async function accountForLine(lineUserId: string, deps: ArrivalDeps = arr
   return openAccount(lineUserId, deps);
 }
 
+/** What adding the account sends (or adding it again). A new friend gets the card, then the four pictures once they have a name; someone
+ *  whose account is already here has no name to give, so the pictures come under their card at once (owner, 2026-12-27: "เวลากูแอดไปแล้ว
+ *  ... ขึ้นแค่ยินดีต้อนรับ แล้วรูปภาพที่เลื่อนไปทางซ้ายได้หายไปหมด"). */
+export function followMessages(linked: boolean): LineMessage[] {
+  const card = buildLineNotice({ liffId: process.env.LIFF_ID, linked });
+  if (linked) return [card, ...helloPictures()];
+  return process.env.LIFF_ID ? [card] : [card, askName()];
+}
+
 /** What a chat without an account sent. */
 export interface ArrivalEvent {
   /** Words to answer; null for a picture, a file, a sticker or a tap. */

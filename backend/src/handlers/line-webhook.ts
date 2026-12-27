@@ -9,10 +9,9 @@ import crypto from 'crypto';
 import { supabaseAdmin } from '../config/supabase.js';
 import { findUserByLineId, getQuickReply, handleAssistantMessage, isProUser, prefetchLinkedContext } from '../services/lineAssistant.js';
 import { runAfterReply, withAfterReply } from '../services/afterReply.js';
-import { buildConnectFirst, buildLineHello, buildLineNotice, buildLineWelcome } from '../services/lineLinkCards.js';
+import { buildConnectFirst, buildLineHello, buildLineWelcome } from '../services/lineLinkCards.js';
 import { LINE_READY_TEXT } from '../services/lineTry.js';
-import { askName } from '../services/lineName.js';
-import { addHelloPictures, arriveInLine, beginWords, isEmptyLineAccount, noticeShown, releaseLine } from '../services/lineArrival.js';
+import { addHelloPictures, arriveInLine, beginWords, followMessages, isEmptyLineAccount, noticeShown, releaseLine } from '../services/lineArrival.js';
 import { lineSignupOn } from '../services/lineFirst.js';
 import { linkedLineAccount } from '../services/lineSession.js';
 import { TRY_POSTBACK, parseTry, type UseType } from '../services/lineTry.js';
@@ -285,7 +284,7 @@ async function answerFollow(event: LineEvent, accessToken: string): Promise<void
   if (!(await claimOnce(event.webhookEventId))) return;
   const linked = await findUserByLineId(lineUserId);
   if (lineSignupOn()) {
-    await reply(accessToken, event.replyToken, [buildLineNotice({ liffId: process.env.LIFF_ID, linked: Boolean(linked) }), ...(linked || process.env.LIFF_ID ? [] : [askName()])]);
+    await reply(accessToken, event.replyToken, followMessages(Boolean(linked)));
     // Kept only once the card is in the chat: it is what the person agrees to by writing.
     if (!linked) await noticeShown(lineUserId);
     // LINE drops a chat's own menu when it is blocked.
