@@ -7,6 +7,7 @@ import { isPhaseOneFeatureAvailable } from '../../../shared/featureAvailability.
 import { FILE_READS_KEY, fileReadsOf, type FileReads } from './fileReads.js';
 import { withLease } from '../services/sheetLock.js';
 import { inFreeTrial } from '../../../shared/trial.js';
+import { inFirstWeek } from '../../../shared/firstWeek.js';
 import { isTesterPublicId, TESTER_BUCKET, TESTER_TOKENS } from './testers.js';
 import { signupTokens } from './signupTokens.js';
 import { freeBucket, freeMonthlyTokens } from '../services/lineFirst.js';
@@ -105,10 +106,11 @@ export async function assistantPlan(user: User, now = Date.now()): Promise<PlanI
   // within the plan's count and the ready answers never use the allowance; FREE_MONTHLY_TOKENS (0 when unset) is only the
   // hidden allowance for open questions answered by the model.
   const free = freeMonthlyTokens();
-  if (free) return { plan: 'trial', tokens: free, bucket: freeBucket(new Date(now)), free: true, ...(grants ? { grants } : {}) };
+  const fresh = inFirstWeek(user.created_at, now) ? { fresh: true as const } : {};
+  if (free) return { plan: 'trial', tokens: free, bucket: freeBucket(new Date(now)), free: true, ...fresh, ...(grants ? { grants } : {}) };
   // Tokens the owner gave keep their own bucket that never refills (owner, 2026-11-04).
   if (grants?.length) return grantedOnly(grants);
-  return { plan: 'trial', tokens: 0, bucket: freeBucket(new Date(now)), free: true };
+  return { plan: 'trial', tokens: 0, bucket: freeBucket(new Date(now)), free: true, ...fresh };
 }
 
 /**

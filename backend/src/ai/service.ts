@@ -229,6 +229,8 @@ export interface PlanInfo {
   signup?: true;
   /** An account without Pro on the free monthly allowance (services/lineFirst.ts). */
   free?: true;
+  /** That account is in its first week (shared/firstWeek.ts): nothing mentions Plus or Pro by itself. */
+  fresh?: true;
 }
 /** Words with pictures in the app's chat that mean "these are slips" (the short read takes them). */
 const APP_SLIP_WORDS = /สลิป|ใบเสร็จ|บิล|โอน|จ่าย|รายจ่าย|บันทึก|จด|ลง|เก็บ|slip|receipt/i;
@@ -831,9 +833,10 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
   // Two bills or fewer left this month: said under the answer that read them (owner, 2026-12-04: "เดือนนี้เหลืออีก N ใบ").
   const leftLine = billsAfter !== null && fileTier ? billsLeftLine(fileTier, billsAfter) : null;
   if (leftLine) reply = { ...reply, text: reply.text.trim() ? `${reply.text.trim()}\n\n${leftLine}` : leftLine };
-  // A question held to the light model by the plan (shared/aiBrain.ts): one line about the plans under it, once a day.
+  // A question held to the light model by the plan (shared/aiBrain.ts): one line about the plans under it, once a day;
+  // never in an account's first week (owner, 2026-12-27: "ให้เขาใช้ไว้สักอาทิตย์หนึ่งก่อน").
   const held = reply.routing?.brain?.limited;
-  if (held && reply.text.trim() && (await db.brainNoteOnce?.(userId, brainDay(deps.now ?? new Date())).catch(() => false))) {
+  if (held && !asPlan(value).fresh && reply.text.trim() && (await db.brainNoteOnce?.(userId, brainDay(deps.now ?? new Date())).catch(() => false))) {
     reply = { ...reply, text: `${reply.text.trim()}\n\n${brainNote(held, channel === 'line' ? 'line' : 'app')}` };
   }
   // One more message learned from (shared/talkStyle.ts): counted by rules, nothing paid; a failure never costs the answer.

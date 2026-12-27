@@ -1,4 +1,5 @@
 import { trialEndsAt as trialEndsOn } from '../../../shared/trial';
+import { inFirstWeek } from '../../../shared/firstWeek';
 import { nameOf, setWorkbookOwner } from '../features/labs/workbookOwner';
 import { CardPaymentModal, PreparingCardModal } from '../features/billing/CardPaymentModal';
 import type { AssistantTransport } from '../features/assistant/assistantApi';
@@ -2773,6 +2774,8 @@ export default function App() {
   const startHas = (key: TabKey) => navItems.some(item => item.key === key);
   const phoneFeedbackChat = isPhone && activeTab === 'feedback' && !session?.isGuest && !isMobileMenuOpen;
   const startOpen = (tab: TabKey, before?: () => void) => () => { before?.(); setIsMobileMenuOpen(false); navigateTab(tab); };
+  // In its first week an account is offered no plan by itself (owner, 2026-12-27; shared/firstWeek.ts).
+  const newcomer = !session?.isGuest && inFirstWeek(session?.user?.created_at);
   const homeBanners: StartBanner[] = activeTab === 'dashboard' ? (() => {
     const has = startHas, open = startOpen;
     const lineReady = isPhaseOneFeatureAvailable('line', fullFeatureAccess) && has('settings') && !session?.isGuest;
@@ -2790,7 +2793,8 @@ export default function App() {
         picture: season(2), onOpen: openLine }] : []),
       ...(has('wht50') ? [{ key: 'season-wht50', tone: 'pro' as const, chip: tr("ฤดูตุน"), title: tr("ตุนใบ 50 ทวิ ให้ครบก่อนยื่นภาษี"),
         text: tr("ลูกค้าเจ้าไหนยังไม่ส่ง เห็นทันที"), action: tr("ดูใบ 50 ทวิ"), art: '/line/mascot-v6-review.png', picture: season(3), onOpen: open('wht50') }] : []),
-      ...(!isPro && has('plans') ? [{ key: 'pro', tone: 'pro' as const, chip: tr("แพ็กเกจ Pro"), title: tr("ให้เลขาช่วยทำงานแทน"),
+      // Not in an account's first week (owner, 2026-12-27; shared/firstWeek.ts): the banners before it are there already.
+      ...(!isPro && !newcomer && has('plans') ? [{ key: 'pro', tone: 'pro' as const, chip: tr("แพ็กเกจ Pro"), title: tr("ให้เลขาช่วยทำงานแทน"),
         text: tr("ออกเอกสาร สรุปภาษี ถามเรื่องเงินได้"), action: tr("ดูแพ็กเกจ"), art: '/plans/squirrel-pro-v2.png', onOpen: open('plans') }] : []),
       // Owner, 2026-12-06: the banner place is never empty. Accounts that already have Pro get a banner for what they
       // can use now.
@@ -4135,7 +4139,7 @@ export default function App() {
         <div id="main-content" tabIndex={-1} role="main" inert={switchingFinance} className={`app-content-panel min-h-0 min-w-0 flex-1 overflow-y-auto ${chatFocus ? 'px-3 pt-3 pb-0' : `px-4 sm:px-6 lg:px-8 xl:px-10 ${isPhone ? 'pt-[10px]' : 'pt-16'} pb-6 lg:pb-8`} no-scrollbar bg-brand-bg text-brand-text w-full max-w-none ${chatFocus ? '' : activeTab === 'dashboard' ? 'lg:pt-6' : 'lg:pt-8'}${isPhone ? ' ksm-home-scroller' : ''}${showBuddy && !isPhone ? ' has-buddy' : ''}`}>
           {(activeTab === 'assistant' || assistantFollowing) && <Suspense fallback={null}>
             <div className={activeTab !== 'assistant' ? 'asx-follow-panel' : isPhone ? 'asx-page-enter' : undefined}>
-              <AssistantChat key={financeOwner} mobile={isPhone} isPro={hasPaidPlan} accountId={!financeGroupId ? session.user.id : undefined}
+              <AssistantChat key={financeOwner} mobile={isPhone} isPro={hasPaidPlan} newcomer={newcomer} accountId={!financeGroupId ? session.user.id : undefined}
                 workspaceSlug={assistantWorkspaceSlug} fullFeatureAccess={fullFeatureAccess} floating={activeTab !== 'assistant'}
                 onExpand={() => navigateTab('assistant')} onBack={() => { setIsMobileMenuOpen(false); navigateTab(chatReturnTab.current); }}
                 onExit={() => { setAssistantFollowing(false); if (activeTab === 'assistant') navigateTab(chatReturnTab.current); }} focus={chatFocus} previewTools={fullFeatureAccess}
@@ -4154,6 +4158,7 @@ export default function App() {
             financeKey={financeOwner}
             available={isPhaseOneFeatureAvailable('vault', fullFeatureAccess) && !session.isGuest && Boolean(financeOwner)}
             tier={isGuestProPreview ? 'free' : planTier}
+            newcomer={newcomer}
             jobs={jobs}
             expenses={expenses}
             onUpgrade={() => navigateTab('plans')}
@@ -4391,6 +4396,7 @@ export default function App() {
                   onSwitchTab={(id: string) => { if (NAV_ITEMS.some(item => item.key === id)) navigateTab(id as TabKey); }}
                   initialView={activeTab === 'insight' ? 'clients' : reportEntry}
                   isPro={isPro}
+                  newcomer={newcomer}
                   onUpgrade={handleUpgrade}
                   triggerAlert={triggerAlert}
                 />

@@ -1353,6 +1353,10 @@ Don't:
 - Don't pill-round action buttons or mix radii within one component.
 - Don't change phone screens, the mascot drawing or the CI colours without the owner.
 - Don't let text clip, overlap or run under another element.
+- Don't offer Plus or Pro by itself in an account's first week (owner, 2026-12-27: "ให้เขาใช้ไว้สักอาทิตย์หนึ่งก่อน";
+  `shared/firstWeek.ts`): no banner, card, box or line about plans, in the app or in LINE. A limit really reached, a feature
+  the plan does not have, a question about plans and the menu's own way to the plans page stay. In LINE the plan cards come
+  under an answer only after that week and four days of use, at most once a week.
 - Don't put API keys or secrets anywhere in the frontend, logs or this repository.
 - Don't name, in anything customers can read (pages, the app, LINE, emails, the terms and privacy pages), the AI
   companies or models behind เลขา, the tools the app is built with, or the database and hosting companies; describe

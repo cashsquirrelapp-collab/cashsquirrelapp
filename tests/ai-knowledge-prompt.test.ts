@@ -217,6 +217,14 @@ test('LINE keeps compact phone formatting without weakening complete-card confir
   assert.doesNotMatch(buildSystemPrompt(slots), /CHANNEL: LINE chat on a phone/);
 });
 
+// Owner, 2026-12-27: "อย่าเพิ่งแนะนำในช่วงต้นเลย ... หรือใช้ถึงลิมิตแล้วถึงค่อยแนะนำ".
+test('a Free account is told as Free, and plans come up only when asked or at a limit', () => {
+  const line = buildSystemPrompt({ ...slots, plan: 'trial' }).split('\n').find(text => text.startsWith('PLAN: '))!;
+  assert.match(line, /a Free account, not a trial/);
+  assert.match(line, /only when the user asks about plans or a tool says a limit is reached/);
+  assert.doesNotMatch(line, /Pro continues after it/);
+});
+
 test('what เลขา is told about the plans is what the plans give (shared/plans.ts)', () => {
   const plus = buildSystemPrompt({ ...slots, plan: 'pro', tier: 'plus' });
   const line = plus.split('\n').find(text => text.startsWith('PLAN: '))!;

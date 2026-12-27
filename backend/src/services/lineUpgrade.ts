@@ -1,6 +1,7 @@
 import { PLAN_LIMITS, spaceLabel, type PaidTier, type PlanTier } from '../../../shared/plans.js';
 import { PLAN_PITCH } from '../../../shared/planPitch.js';
 import { todayInBangkok } from '../../../shared/dueJobs.js';
+import { inFirstWeek } from '../../../shared/firstWeek.js';
 import { PLUS_CHECKOUT_OPEN, PRO_CHECKOUT_OPEN, planPriceDetails, proPriceDetails } from '../../../shared/proPricing.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { patchPrivate } from '../repositories/accounts.js';
@@ -11,17 +12,15 @@ import { LINE_PLAN_CARD_FOLDER, LINE_PLAN_CARD_IMAGES } from './linePlanCardImag
 
 // Plus and Pro in LINE (owner, 2026-11-16: "เอาโฆษณาแบบพวกการเติมโปรเนี่ยลงในไลน์ด้วยนะ ... กดปุ่มแบบสมัครสมาชิกโปร ... ให้มัน
 // สมัครง่ายมากขึ้น"; chose "ตอนโทเคนหมด + ในเมนู"). One card with both plans and a button each that opens the plans page in
-// LINE with that plan chosen. It comes when an account without a paid plan runs out of เลขา's tokens, when they run low
-// (at most once a week), when someone types แพ็กเกจ / สมัคร Pro / อัปเกรด or presses it in เมนูเพิ่มเติม, and at most once a
-// week under an answer. Only ever in a reply to the person's own message: never pushed (no LINE quota).
+// LINE with that plan chosen. It comes when an account without a paid plan reaches a limit, when someone types แพ็กเกจ / สมัคร Pro / อัปเกรด or presses it in เมนูเพิ่มเติม, and at most once a
+// week under an answer, never in the first week. Only ever in a reply to the person's own message: never pushed (no LINE quota).
 
-export type UpgradeReason = 'out' | 'low' | 'menu' | 'weekly' | 'reminders';
-/** The card under an answer (low tokens or the weekly one) comes at most this often per account. */
+export type UpgradeReason = 'out' | 'menu' | 'weekly' | 'reminders';
+/** The card under an answer comes at most this often per account. */
 export const UPGRADE_EVERY_MS = 7 * 86_400_000;
 
 const ALT: Record<UpgradeReason, string> = {
   out: 'เดือนนี้ใช้เลขาครบสิทธิ์แล้ว',
-  low: 'ใกล้ใช้เลขาครบสิทธิ์ของเดือนนี้',
   menu: 'แพ็กเกจ Free Plus และ Pro',
   weekly: 'ใช้เลขาได้มากขึ้นกับ Plus และ Pro',
   reminders: 'เดือนนี้เตือนใน LINE ครบโควต้าแล้ว',
@@ -230,21 +229,20 @@ export function buildLineUpgradeMessages(reason: UpgradeReason, now: Date = new 
   return poster ? [poster, plans] : [plans];
 }
 
-// No plans in the first days (owner, 2026-12-08: "อย่าเพิ่งไปแนะนำโปรช่วงแรกเพราะว่ามันจะทำให้คนไม่อยากคุยอะไรต่อ ... จะแนะนำโปร
-// ก็ต่อเมื่อแบบใช้ไปในระยะหนึ่งหรือเขาใช้บ่อยหรือใกล้แบบถึงลิมิตแล้ว"). The card under an answer comes only once the account has
-// chatted with เลขา for two weeks, or on five different days, or when its allowance is nearly used up ('low'); still at most
-// once a week. Out of allowance and asking for the plans are unchanged (services/lineFeatureShortcuts.ts, ai/lineBridge.ts).
-/** "ใช้ไปในระยะหนึ่ง": this long after the first chat. */
-export const UPGRADE_SETTLE_MS = 14 * 86_400_000;
-/** "ใช้บ่อย": chatted on this many different days. */
-export const UPGRADE_OFTEN_DAYS = 5;
+// No plans in the first days (owner, 2026-12-08: "อย่าเพิ่งไปแนะนำโปรช่วงแรกเพราะว่ามันจะทำให้คนไม่อยากคุยอะไรต่อ"; 2026-12-27:
+// "ใช้ไป 4-5 วันแล้วค่อยแนะนำดีกว่า ... ให้เขาใช้ไว้สักอาทิตย์หนึ่งก่อน"). The card under an answer comes only after a week
+// (shared/firstWeek.ts) in which เลขา was really used, on four different days; then at most once a week. The hidden allowance
+// running low is no reason any more: it is small enough to be gone in a few questions on the first day, and it stops nothing
+// (ai/service.ts). A limit really reached and asking for the plans are unchanged (services/lineFeatureShortcuts.ts, ai/lineBridge.ts).
+/** "ใช้ไป 4-5 วัน": chatted on this many different days. */
+export const UPGRADE_USED_DAYS = 4;
 export interface UpgradeUse { shownAt?: unknown; since?: unknown; days?: unknown }
 
 /**
  * Whether the card may come under this answer, and what to keep about this day's use. `since`: the first chat (a card shown
  * earlier also proves the account chatted by then); `days`: the different days it chatted, the last ten.
  */
-export function upgradeDecision(use: UpgradeUse | null, now: Date, reason: 'low' | 'weekly' = 'weekly'): { due: boolean; keep: { lineUseSince?: string; lineUseDays?: string[] } | null } {
+export function upgradeDecision(use: UpgradeUse | null, now: Date): { due: boolean; keep: { lineUseSince?: string; lineUseDays?: string[] } | null } {
   const time = (value: unknown) => { const at = Date.parse(String(value ?? '')); return Number.isFinite(at) ? at : null; };
   const shownAt = time(use?.shownAt);
   const days = Array.isArray(use?.days) ? use!.days.filter((day): day is string => typeof day === 'string') : [];
@@ -254,19 +252,18 @@ export function upgradeDecision(use: UpgradeUse | null, now: Date, reason: 'low'
     ? { ...(sinceAt === null ? { lineUseSince: now.toISOString() } : {}), ...(!days.includes(today) ? { lineUseDays: [...days, today].slice(-10) } : {}) }
     : null;
   if (shownAt !== null && now.getTime() - shownAt < UPGRADE_EVERY_MS) return { due: false, keep };
-  if (reason === 'low') return { due: true, keep };
   const first = Math.min(sinceAt ?? now.getTime(), shownAt ?? now.getTime());
   const usedDays = new Set([...days, today]).size;
-  return { due: now.getTime() - first >= UPGRADE_SETTLE_MS || usedDays >= UPGRADE_OFTEN_DAYS, keep };
+  return { due: !inFirstWeek(first, now.getTime()) && usedDays >= UPGRADE_USED_DAYS, keep };
 }
 
 /** Whether the card under an answer may come for this account (upgradeDecision). A read error counts as no (never every message). */
-export async function upgradeCardDue(userId: string, now: Date = new Date(), reason: 'low' | 'weekly' = 'weekly'): Promise<boolean> {
+export async function upgradeCardDue(userId: string, now: Date = new Date()): Promise<boolean> {
   try {
     const { data, error } = await getSupabaseAdmin().from('cashflow_private_state')
       .select('shownAt:data->lineUpgradeShownAt,since:data->lineUseSince,days:data->lineUseDays').eq('user_id', userId).maybeSingle();
     if (error) return false;
-    const { due, keep } = upgradeDecision(data as UpgradeUse | null, now, reason);
+    const { due, keep } = upgradeDecision(data as UpgradeUse | null, now);
     // At most one write a day, only to remember the first chat and the day.
     if (keep) await patchPrivate(userId, keep).catch(() => undefined);
     return due;

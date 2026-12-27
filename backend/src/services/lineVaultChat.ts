@@ -7,6 +7,7 @@ import { deleteVaultFile, listVaultFiles, storeVaultFile, updateVaultFile } from
 import { LINE_PENDING, VAULT_KIND_LABEL, VAULT_MAX_BYTES, sniffVaultMime, type VaultKind } from '../../../shared/vault.js';
 import { PLAN_LIMITS, type PlanTier } from '../../../shared/plans.js';
 import { buildLineUpgradeMessages } from './lineUpgrade.js';
+import { inFirstWeek } from '../../../shared/firstWeek.js';
 import { lineSignupOn } from './lineFirst.js';
 import { buildConnectFirst } from './lineLinkCards.js';
 import { ATTACHMENT_MAX_BYTES, FILE_READS_PER_10_MIN, MAX_FILES, checkAttachment, checkAttachments } from '../ai/attachment.js';
@@ -517,7 +518,9 @@ async function answerLineFile(access: FileAccess, event: LineFileEvent, token: s
     // no "เก็บไฟล์นี้ไว้ไหม" (owner, 2026-12-21: "หน้านี้เอาออก ... ใครที่ส่งเกินโคต้า ... แนะนำให้เขาเติมโปร จบๆ").
     await drop('a picture over a limit');
     if (event.imageSet?.id && !(await firstInSet(`limit:${access.user.user_id}:${groupIdFor(event.imageSet.id)}`))) return [];
-    return [{ type: 'text', text: `${said}ครับ` }, ...(access.tier === 'pro' ? [] : buildLineUpgradeMessages('weekly', new Date(), 1))];
+    // Too many at once (429) is not the plan's limit: in the first week it is said alone (owner, 2026-12-27; shared/firstWeek.ts).
+    const plans = access.tier !== 'pro' && !(failure?.status === 429 && inFirstWeek(access.auth.created_at));
+    return [{ type: 'text', text: `${said}ครับ` }, ...(plans ? buildLineUpgradeMessages('weekly', new Date(), 1) : [])];
   }
 }
 

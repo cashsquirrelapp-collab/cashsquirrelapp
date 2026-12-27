@@ -88,6 +88,13 @@ test('out of tokens or too many files: said as it is, the plans below Pro, and n
     assert.ok(!reply.some(isKeepCard));
     assert.deepEqual(dropped, [FILE]);
   }
+  // The first week (owner, 2026-12-27): too many at once is not the plan's limit, so it is said alone; a real limit keeps the plans.
+  for (const [status, shown] of [[402, true], [429, false]] as const) {
+    const { deps: d } = deps({ owner: async () => ({ user: { user_id: USER, notif_settings: {} }, auth: { id: USER, created_at: new Date().toISOString() }, tier: 'free' }),
+      answer: async () => { throw new HttpError(status, 'ข้อความ'); }, dropFile: async () => {} });
+    const reply = await handleLineFileMessage('U', { id: '1', type: 'image' }, 't', d) as any[];
+    assert.equal(reply.some(isPlans), shown, String(status));
+  }
   const pro = deps({ owner: async () => ({ user: { user_id: USER, notif_settings: {} }, auth: { id: USER }, tier: 'pro' }), rateLimit: async () => { throw new HttpError(429, 'ทำรายการบ่อยเกินไป กรุณารอสักครู่'); }, dropFile: async () => {} });
   assert.deepEqual([...await handleLineFileMessage('U', { id: '1', type: 'image' }, 't', pro.deps)], [{ type: 'text', text: 'ทำรายการบ่อยเกินไป กรุณารอสักครู่ครับ' }]);
 });

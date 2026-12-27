@@ -121,7 +121,7 @@ export function VaultTab({ jobs, expenses, phone }: {
         {vault.fileLimit !== null && (
           <p className="dp-quota" data-testid="vault-free-usage">
             <span>{tr("ใช้พื้นที่ไป {0} จาก {1}", spaceLabel(vaultSpaceUsed(vault)), spaceLabel(vault.fileLimit))}</span>
-            {!vault.isPro && <button type="button" onClick={vault.upgrade}>{vault.plusPlan ? tr("Pro เก็บได้ {0}", spaceLabel(PLAN_LIMITS.pro.vaultBytes)) : tr("Plus เก็บได้ {0}", spaceLabel(PLAN_LIMITS.plus.vaultBytes))}</button>}
+            {vault.offerSpace && <button type="button" onClick={vault.upgrade}>{vault.plusPlan ? tr("Pro เก็บได้ {0}", spaceLabel(PLAN_LIMITS.pro.vaultBytes)) : tr("Plus เก็บได้ {0}", spaceLabel(PLAN_LIMITS.plus.vaultBytes))}</button>}
           </p>
         )}
         <button type="button" className="dp-primary dp-block" onClick={() => vault.openUpload({ kind: filter === 'all' ? 'wht50' : filter })}>
@@ -230,7 +230,7 @@ export function VaultTab({ jobs, expenses, phone }: {
           {vault.fileLimit !== null && (
             <p className="mt-1 text-[12.5px] leading-[1.5] text-brand-muted" data-testid="vault-free-usage">
               {tr("ใช้พื้นที่ไป {0} จาก {1}", spaceLabel(vaultSpaceUsed(vault)), spaceLabel(vault.fileLimit))}
-              {!vault.isPro && <>{' · '}<button type="button" onClick={vault.upgrade} className="font-medium text-[#C24A16] hover:underline cursor-pointer dark:text-[#FF9A6B]">{vault.plusPlan ? tr("Pro เก็บได้ {0}", spaceLabel(PLAN_LIMITS.pro.vaultBytes)) : tr("Plus เก็บได้ {0}", spaceLabel(PLAN_LIMITS.plus.vaultBytes))}</button></>}
+              {vault.offerSpace && <>{' · '}<button type="button" onClick={vault.upgrade} className="font-medium text-[#C24A16] hover:underline cursor-pointer dark:text-[#FF9A6B]">{vault.plusPlan ? tr("Pro เก็บได้ {0}", spaceLabel(PLAN_LIMITS.pro.vaultBytes)) : tr("Plus เก็บได้ {0}", spaceLabel(PLAN_LIMITS.plus.vaultBytes))}</button></>}
             </p>
           )}
         </div>

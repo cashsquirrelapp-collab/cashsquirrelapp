@@ -27,6 +27,8 @@ interface ReportTabProps {
   /** Members get period filters, job drill-down and client mix; others see all-time figures. */
   isPro: boolean;
   onUpgrade?: () => void;
+  /** The account's first week (shared/firstWeek.ts): no note offering Pro under the clients. */
+  newcomer?: boolean;
   initialView?: ViewKey;
   triggerAlert?: (title: string, message: string) => void;
 }
@@ -91,7 +93,7 @@ function exportReportCSV(report: Report, periodLabel: string): boolean {
   return true;
 }
 
-export default function ReportTab({ jobs, expenses = [], onSwitchTab, isPro, onUpgrade, initialView, triggerAlert }: ReportTabProps) {
+export default function ReportTab({ jobs, expenses = [], onSwitchTab, isPro, onUpgrade, newcomer = false, initialView, triggerAlert }: ReportTabProps) {
   const [view, setView] = useState<ViewKey>(initialView ?? 'overview');
   const [period, setPeriod] = useState<ReportPeriod>(isPro ? '6' : 'all');
   const [exportOpen, setExportOpen] = useState(false);
@@ -169,7 +171,7 @@ export default function ReportTab({ jobs, expenses = [], onSwitchTab, isPro, onU
       ) : view === 'overview' ? (
         <Overview report={report} />
       ) : view === 'clients' ? (
-        <Clients report={report} period={period} isPro={isPro} onUpgrade={onUpgrade} onDrill={openDrill} onJobs={() => onSwitchTab('jobs')} />
+        <Clients report={report} period={period} isPro={isPro} newcomer={newcomer} onUpgrade={onUpgrade} onDrill={openDrill} onJobs={() => onSwitchTab('jobs')} />
       ) : view === 'types' ? (
         <Types report={report} onDrill={openDrill} />
       ) : (
@@ -325,8 +327,8 @@ function ProNote({ text, onUpgrade }: { text: string; onUpgrade?: () => void }) 
   );
 }
 
-function Clients({ report, period, isPro, onUpgrade, onDrill, onJobs }: {
-  report: Report; period: ReportPeriod; isPro: boolean; onUpgrade?: () => void; onDrill?: (d: 'client', key: string) => void; onJobs: () => void;
+function Clients({ report, period, isPro, newcomer, onUpgrade, onDrill, onJobs }: {
+  report: Report; period: ReportPeriod; isPro: boolean; newcomer: boolean; onUpgrade?: () => void; onDrill?: (d: 'client', key: string) => void; onJobs: () => void;
 }) {
   const topClient = report.byClient.find(b => b.key !== UNNAMED_CLIENT && b.received > 0);
   const r = report.retention;
@@ -357,7 +359,7 @@ function Clients({ report, period, isPro, onUpgrade, onDrill, onJobs }: {
           )
         ) : null}
       </div>
-      {!isPro && <ProNote text={tr("ดูลูกค้าเดิม vs ใหม่ เลือกช่วงเวลา และกดดูงานของแต่ละลูกค้า")} onUpgrade={onUpgrade} />}
+      {!isPro && !newcomer && <ProNote text={tr("ดูลูกค้าเดิม vs ใหม่ เลือกช่วงเวลา และกดดูงานของแต่ละลูกค้า")} onUpgrade={onUpgrade} />}
 
       {isPro && topClient && report.concentration >= CONCENTRATION_THRESHOLD && (
         <p className="rounded-2xl border border-[#F1DDB0] bg-[#FFF8E8] px-4 py-3 text-[13px] text-[#7A5A12] dark:border-[#E8B84A]/25 dark:bg-[#E8B84A]/10 dark:text-[#F3D28A]">

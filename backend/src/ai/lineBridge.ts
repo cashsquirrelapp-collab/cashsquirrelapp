@@ -76,7 +76,7 @@ export interface LineBridgeDeps {
   /** Keeps several cards as one group for ยืนยันทั้งหมด (services/lineFileLinks.ts); tests stand in for it. */
   saveGroup?: typeof saveCardGroup;
   /** The Plus / Pro card under an answer, at most once a week (services/lineUpgrade.ts); tests stand in for it. */
-  upgradeDue?: (userId: string, now: Date, reason: 'low' | 'weekly') => Promise<boolean>;
+  upgradeDue?: (userId: string, now: Date) => Promise<boolean>;
   markUpgrade?: (userId: string, now: Date) => Promise<void>;
   /** The account's Google connection, for the เปิด Google Sheet card (repositories/google.ts); tests stand in for it. */
   loadGoogle?: typeof loadGoogle;
@@ -240,16 +240,14 @@ export async function lineAssistantAnswer(user: UserRow, text: string, history: 
       messages = messages.length < 5 ? [...messages, ...buildLineUpgradeMessages('menu', now, 5 - messages.length)] : [...messages.slice(0, 4), buildLineUpgradeCard('menu', now)];
     }
     // No usage line under answers (owner, 2026-12-03: "ไม่ต้องกำหนดโทเค็นแล้ว"): plans are told in bills and documents.
-    const limit = plan.plan === 'trial' ? config.trialTokens : plan.tokens ?? config.proTokensPerCycle;
-    // Plus / Pro (owner, 2026-11-16): under an answer to an account without a paid plan when its tokens run low, or once a
-    // week anyway; never under a question, never past LINE's five messages, never more than once a week. Never in the first
-    // days unless the allowance is nearly used up (owner, 2026-12-08; services/lineUpgrade.ts upgradeDecision).
-    const low = reply.tokensLeft !== null && reply.tokensLeft <= Math.max(5, Math.round(limit * 0.1));
+    // Plus / Pro (owner, 2026-11-16): under an answer to an account without a paid plan, at most once a week; never under a
+    // question, never past LINE's five messages, and never before a week of real use (owner, 2026-12-08 and 2026-12-27;
+    // services/lineUpgrade.ts upgradeDecision).
     if (unpaid(plan) && !asking && !plansLink && messages.length < 5) {
       const now = deps.now ?? new Date();
       try {
-        if (await (deps.upgradeDue ?? upgradeCardDue)(user.user_id, now, low ? 'low' : 'weekly')) {
-          messages = [...messages, ...buildLineUpgradeMessages(low ? 'low' : 'weekly', now, 5 - messages.length)];
+        if (await (deps.upgradeDue ?? upgradeCardDue)(user.user_id, now)) {
+          messages = [...messages, ...buildLineUpgradeMessages('weekly', now, 5 - messages.length)];
           await (deps.markUpgrade ?? markUpgradeCardShown)(user.user_id, now);
         }
       } catch { console.error('line-assistant: the plans card was not added'); }

@@ -21,6 +21,8 @@ interface Props {
   wht50: boolean;
   onChange: (patch: NoticePatch) => void;
   onUpgrade: () => void;
+  /** The account's first week (shared/firstWeek.ts): what the paid plans add is not shown yet. */
+  newcomer?: boolean;
 }
 
 /**
@@ -30,7 +32,7 @@ interface Props {
  * (owner, 2026-12-11: "ไม่จำเป็นต้องแจ้ง 8 โมงเช้า ... หรือจะปรับเวลาเองก็ได้"); choosing one also turns it on, as telling
  * เลขา in LINE does.
  */
-export function PushPanel({ account, settings, pro, paid, wht50, onChange, onUpgrade }: Props) {
+export function PushPanel({ account, settings, pro, paid, wht50, onChange, onUpgrade, newcomer = false }: Props) {
   const push = usePush(account);
   const [test, setTest] = React.useState<'idle' | 'sending' | 'sent' | string>('idle');
   const [detail, setDetail] = React.useState(pushDetail);
@@ -117,7 +119,7 @@ export function PushPanel({ account, settings, pro, paid, wht50, onChange, onUpg
         </div>
       )}
     </section>
-    {paidOnly.length > 0 && (
+    {paidOnly.length > 0 && !newcomer && (
       <section className={`${uiSurface} push-panel`} data-testid="push-paid" aria-labelledby="push-paid-title">
         <h3 id="push-paid-title">{tr("เพิ่มได้ในแพ็กเกจ Plus และ Pro")}</h3>
         <ul className="push-items is-locked">

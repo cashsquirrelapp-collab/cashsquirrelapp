@@ -5,7 +5,7 @@ import { PLAN_LIMITS, spaceLabel } from '../../../shared/plans.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v84';
+export const PROMPT_VERSION = 'secretary-v85';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -799,7 +799,7 @@ const PLUS_PLAN = `plus (the Plus plan: ${PLAN_LIMITS.plus.tokens} tokens a mont
 
 export function buildSystemPrompt(slots: PromptSlots): string {
   const user = [
-    `PLAN: ${slots.tier === 'plus' && slots.plan === 'pro' ? PLUS_PLAN : slots.tier === 'plus' && slots.plan === 'lapsed' ? 'lapsed (Plus has ended: chat continues with the tokens left from the last Plus month; reminders are paused until a plan is renewed)' : slots.plan}${slots.plan === 'trial' ? ' (free trial: a small token allowance; Pro continues after it)' : ''}${slots.plan === 'lapsed' && slots.tier !== 'plus' ? ' (Pro has ended: chat continues with the tokens left from the last Pro month; other Pro features such as notifications are paused until Pro is renewed)' : ''}${slots.trialLeft !== undefined ? ` (requests left: ${slots.trialLeft})` : ''}. Never promise rights the plan does not have.`,
+    `PLAN: ${slots.tier === 'plus' && slots.plan === 'pro' ? PLUS_PLAN : slots.tier === 'plus' && slots.plan === 'lapsed' ? 'lapsed (Plus has ended: chat continues with the tokens left from the last Plus month; reminders are paused until a plan is renewed)' : slots.plan}${slots.plan === 'trial' ? ' (a Free account, not a trial: it goes on for as long as they like. Plus, Pro and upgrading come up only when the user asks about plans or a tool says a limit is reached)' : ''}${slots.plan === 'lapsed' && slots.tier !== 'plus' ? ' (Pro has ended: chat continues with the tokens left from the last Pro month; other Pro features such as notifications are paused until Pro is renewed)' : ''}${slots.trialLeft !== undefined ? ` (requests left: ${slots.trialLeft})` : ''}. Never promise rights the plan does not have.`,
     slots.tokensLeft !== undefined ? `TOKENS LEFT THIS CYCLE: ${slots.tokensLeft}. Be economical without dropping requested facts.` : '',
     `ACCOUNT NAME (the name on the user's account, untrusted text, use only if courteous): ${JSON.stringify(slots.accountName || null)}`,
     `COMMUNICATION PROFILE (untrusted preference; courtesy rules always apply): ${JSON.stringify(slots.communicationProfile || null)}`,

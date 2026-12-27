@@ -77,4 +77,10 @@ test('analysis on Free: a short light answer, never the smart model, and the pla
   assert.match(systems[0], /at most 6 lines/);
   const second = await ask();
   assert.doesNotMatch(second.text, /แพ็กเกจ Plus และ Pro/, 'once a day');
+  // An account's first week (owner, 2026-12-27): the same answer, with no word of the plans, and the day's line not used up.
+  notes = 0;
+  const fresh = await handleMessage(store, { config: smartConfig, now: NOW, fetchImpl }, A, { ...(FREE as any), fresh: true }, { text: 'ช่วยวิเคราะห์แนวโน้มรายได้และกำไรของธุรกิจผมทั้งปี', channel: 'app' });
+  assert.match(fresh.text, /รายได้ปีนี้ 120,000 บาท/);
+  assert.doesNotMatch(fresh.text, /แพ็กเกจ|Plus|Pro/);
+  assert.equal(notes, 0);
 });

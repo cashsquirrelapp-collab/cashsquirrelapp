@@ -42,6 +42,8 @@ interface VaultApi {
   fileLimit: number | null;
   /** Plus (owner, 2026-11-15): the limit is the plan's, not a free account's. */
   plusPlan: boolean;
+  /** Whether the space line offers the larger plan's space beside it. */
+  offerSpace: boolean;
   /** Opens the plans page. */
   upgrade: () => void;
   files: VaultFile[];
@@ -80,11 +82,13 @@ export function useVaultMaybe(): VaultApi | null {
   return React.useContext(VaultContext);
 }
 
-export function VaultProvider({ financeKey, available, tier, jobs, expenses, onUpgrade, triggerConfirm, triggerAlert, children }: {
+export function VaultProvider({ financeKey, available, tier, newcomer = false, jobs, expenses, onUpgrade, triggerConfirm, triggerAlert, children }: {
   financeKey: string;
   available: boolean;
   /** Free 5 files, Plus 50, Pro (and a trial) no limit (shared/plans.ts). */
   tier: PlanTier;
+  /** The account's first week (shared/firstWeek.ts): the larger plan's space is offered only once this one is nearly full. */
+  newcomer?: boolean;
   jobs: Job[];
   expenses: Expense[];
   onUpgrade: () => void;
@@ -188,7 +192,7 @@ export function VaultProvider({ financeKey, available, tier, jobs, expenses, onU
   const spaceUsed = files.reduce((sum, file) => sum + (Number(file.sizeBytes) || 0), 0);
   const freeLeft = Math.max(0, fileLimit - spaceUsed);
   const api: VaultApi = {
-    available, isPro, freeLeft, fileLimit, plusPlan, upgrade: onUpgrade, files, loading, ready: available && loadedFinanceKey === financeKey, error,
+    available, isPro, freeLeft, fileLimit, plusPlan, offerSpace: !isPro && (!newcomer || freeLeft < fileLimit * 0.2), upgrade: onUpgrade, files, loading, ready: available && loadedFinanceKey === financeKey, error,
     refresh: () => setRevision(n => n + 1),
     openUpload: request => setUpload(request),
     openJob: job => setJobView(job),

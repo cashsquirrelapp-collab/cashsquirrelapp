@@ -63,6 +63,8 @@ type Props = {
   /** The real notification settings. */
   onOpenNotifications: () => void;
   onUpgrade: () => void;
+  /** The account's first week (shared/firstWeek.ts): its usage says how much is left, with no plans button. */
+  newcomer?: boolean;
   /** Open a page of the app from a link or card in an answer. */
   /** carry: computers and iPads, the chat to go on in the floating window on the page opened (owner, 2026-10-28). */
   onNavigate: (path: string, carry?: ChatHandoff) => void;
@@ -233,7 +235,7 @@ function storedCardStates(list: ChatMessage[]): Record<string, ConfirmState> {
 // What the empty box suggests on phones, in turn: the usual question first, then things เลขา can do.
 const PHONE_HINTS = [() => tr("ถามเลขากระรอกได้เลย"), () => tr("บันทึกค่าข้าว 120 บาท"), () => tr("งานไหนยังไม่ได้รับเงิน"), () => tr("ออกใบเสนอราคาให้ลูกค้า"), () => tr("เดือนนี้รายได้เท่าไร")];
 
-export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = false, previewTools = false, onPreviewBirth, onPreviewGuide, onOpenNotifications, onUpgrade, onNavigate, transport: given, liveNote, lineInbox, accountId, workspaceSlug, fullFeatureAccess, floating = false, onExpand, onAutoNavigate, handoff, onHandoff, connecting = false, briefing, demo = false }: Props) {
+export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = false, previewTools = false, onPreviewBirth, onPreviewGuide, onOpenNotifications, onUpgrade, newcomer = false, onNavigate, transport: given, liveNote, lineInbox, accountId, workspaceSlug, fullFeatureAccess, floating = false, onExpand, onAutoNavigate, handoff, onHandoff, connecting = false, briefing, demo = false }: Props) {
   const reduce = useReducedMotion();
   const rootRef = React.useRef<HTMLElement>(null);
   const listRef = React.useRef<HTMLDivElement>(null);
@@ -1152,7 +1154,7 @@ export default function AssistantChat({ mobile, isPro, onBack, onExit, focus = f
                 </p>
                 {refill && <p className="asx-token-refill">{tr("เริ่มรอบใหม่ {0}", refill)}</p>}
                 {!live && <p className="asx-pop-note">{tr("ตัวอย่างหน้าจอ · ยังไม่เชื่อมระบบชำระเงินจริง")}</p>}
-                {level !== 'ok' && <button type="button" className="asx-pill-btn is-primary is-block" onClick={onUpgrade}>{tr("ดูแพ็กเกจ")}</button>}
+                {level !== 'ok' && !newcomer && <button type="button" className="asx-pill-btn is-primary is-block" onClick={onUpgrade}>{tr("ดูแพ็กเกจ")}</button>}
               </motion.div>
             )}
           </AnimatePresence>, document.body)}

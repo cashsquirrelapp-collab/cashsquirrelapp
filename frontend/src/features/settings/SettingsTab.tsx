@@ -50,6 +50,7 @@ import { DocumentPreview, DEFAULT_LOGO_HEIGHT, MIN_LOGO_HEIGHT, MAX_LOGO_HEIGHT 
 import { findThaiBank } from '../invoices/thaiBanks';
 import { BankPicker } from './BankPicker';
 import { PushPanel } from '../notifications/PushPanel';
+import { inFirstWeek } from '../../../../shared/firstWeek';
 import { AvatarCropper } from './AvatarCropper';
 
 import { tr, trServer } from '../../i18n/tr';
@@ -1117,7 +1118,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           <DetailHeader onBack={() => openView('home')} title={tr("การแจ้งเตือน")} subtitle={tr("เปิดครั้งเดียว ได้ทุกการแจ้งเตือน")} />
           {isGroupFinance ? <Note>{tr("รายงานและไฟล์สำรองใช้ข้อมูลของกลุ่มที่เลือก การเชื่อม LINE และรายงานอัตโนมัติเป็นของบัญชีส่วนตัว")}</Note>
             : session?.isGuest ? <Note>{t('plans.guestPreviewSettingsNote')}</Note> : (<>
-            {isAccount && <PushPanel account={session!.user.id} settings={notifSettings} pro={Boolean(isPro)} paid={hasPaidPlan}
+            {isAccount && <PushPanel account={session!.user.id} settings={notifSettings} pro={Boolean(isPro)} paid={hasPaidPlan} newcomer={inFirstWeek(session!.user.created_at)}
               // The 50 ทวิ page and its monthly LINE reminder opened to everyone on 2026-10-31 (owner: "แจ้งเตือนได้ด้วย").
               wht50={isPhaseOneFeatureAvailable('wht50', fullFeatureAccess) || Boolean(notifSettings.wht50ReminderEnabled)}
               onChange={patch => { onUpdateNotifSettings({ ...notifSettings, ...patch }); persistNotifPatch(patch); }} onUpgrade={() => onSwitchTab('plans')} />}
@@ -1185,7 +1186,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   : hasPaidPlan
                     ? tr("เชื่อมบัญชี LINE เพื่อรับแจ้งเตือนเดียวกับอีเมล เผื่อพลาดดูอีเมล (ข้อมูลงานและยอดเงินจะปรากฏในแชท LINE)")
                     : canLine
-                    ? tr("เชื่อมบัญชี LINE เพื่อคุยกับเลขากระรอกและจดงานในแชท แจ้งเตือนรายวันมีในแพ็กเกจ Plus และ Pro")
+                    ? inFirstWeek(session?.user?.created_at) ? tr("เชื่อมบัญชี LINE เพื่อคุยกับเลขากระรอกและจดงานในแชท") : tr("เชื่อมบัญชี LINE เพื่อคุยกับเลขากระรอกและจดงานในแชท แจ้งเตือนรายวันมีในแพ็กเกจ Plus และ Pro")
                     : tr("ฟีเจอร์สำหรับสมาชิก Plus และ Pro — สมัครเพื่อเปิดใช้งาน")}
               </p>
               {lineLoginResult && (

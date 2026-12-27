@@ -53,6 +53,10 @@ test('the plan: the window keeps its 200; later accounts chat only with given to
   assert.deepEqual(await assistantPlan(person(MORNING)), { plan: 'trial', tokens: 200, bucket: '2026-11-05', signup: true });
   // Later accounts are ordinary Free accounts: เลขา with no model allowance of its own (owner, 2026-12-03).
   assert.deepEqual((await assistantPlan(person(AFTER))) as unknown, { plan: 'trial', tokens: 0, bucket: (await assistantPlan(person(AFTER))).bucket, free: true });
+  // Its first week is marked, so nothing offers a plan by itself (owner, 2026-12-27; shared/firstWeek.ts).
+  const made = Date.parse(AFTER);
+  assert.equal((await assistantPlan(person(AFTER), made + 6 * 86_400_000)).fresh, true);
+  assert.equal((await assistantPlan(person(AFTER), made + 7 * 86_400_000)).fresh, undefined);
   grants = [{ id: 'referral-00000000000000000000000000000001', tokens: 200, at: '2026-11-06T05:00:00Z', note: 'ชวนเพื่อน' }];
   const invited = await assistantPlan(person(AFTER));
   assert.equal(invited.plan, 'trial', 'a friend\'s reward opens เลขา');

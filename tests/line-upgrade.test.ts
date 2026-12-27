@@ -6,10 +6,11 @@ import { lineAssistantAnswer } from '../backend/src/ai/lineBridge';
 import type { AssistantDb, handleMessage } from '../backend/src/ai/service';
 import { buildLineFeatureShortcut, isLineFeatureShortcut } from '../backend/src/services/lineFeatureShortcuts';
 import { LINE_PLAN_CARD_FOLDER, LINE_PLAN_CARD_IMAGES } from '../backend/src/services/linePlanCardImages';
-import { buildLineProPoster, buildLineUpgradeCard, buildLineUpgradeMessages, PLAN_OUTFIT_RATIO, planCardFacts, planCardWords, POSTER_ON, PRO_POSTER, UPGRADE_EVERY_MS, UPGRADE_OFTEN_DAYS, UPGRADE_SETTLE_MS, upgradeDecision } from '../backend/src/services/lineUpgrade';
+import { buildLineProPoster, buildLineUpgradeCard, buildLineUpgradeMessages, PLAN_OUTFIT_RATIO, planCardFacts, planCardWords, POSTER_ON, PRO_POSTER, UPGRADE_EVERY_MS, UPGRADE_USED_DAYS, upgradeDecision } from '../backend/src/services/lineUpgrade';
 import { PRO_CHECKOUT_OPEN } from '../shared/proPricing';
 import type { UserRow } from '../backend/src/services/lineAssistant';
 import { safeLineDestination } from '../shared/lineDestination';
+import { FIRST_WEEK_MS, inFirstWeek } from '../shared/firstWeek';
 
 // Plus and Pro in LINE (owner, 2026-11-16: "เอาโฆษณาแบบพวกการเติมโปรเนี่ยลงในไลน์ด้วยนะ ... ให้มันสมัครง่ายมากขึ้น"; chose
 // "ตอนโทเคนหมด + ในเมนู"). One card, a button per plan into the plans page in LINE; only in replies, at most weekly under answers.
@@ -151,12 +152,10 @@ function answer(plan: 'trial' | 'pro' | 'lapsed', opts: { due?: boolean; left?: 
   }).then(result => ({ result: result!, marked }));
 }
 
-test('under an answer: once a week for an account without a paid plan (low tokens say so); never for a paid plan', async () => {
+test('under an answer: once a week for an account without a paid plan; never for a paid plan', async () => {
   const weekly = await answer('trial', { due: true });
   assert.match(json(weekly.result.messages.at(-1)), /"altText":"ใช้เลขาได้มากขึ้นกับ Plus และ Pro/);
   assert.deepEqual(weekly.marked, ['shown']);
-  const low = await answer('trial', { due: true, left: 5 });
-  assert.match(json(low.result.messages.at(-1)), /"altText":"ใกล้ใช้เลขาครบสิทธิ์ของเดือนนี้/);
   const notDue = await answer('trial', { due: false });
   assert.doesNotMatch(json(notDue.result.messages), /สมัคร Plus/);
   assert.deepEqual(notDue.marked, []);
@@ -166,7 +165,8 @@ test('under an answer: once a week for an account without a paid plan (low token
 });
 
 // Owner, 2026-12-08: "อย่าเพิ่งไปแนะนำโปรช่วงแรก ... จะแนะนำโปรก็ต่อเมื่อแบบใช้ไปในระยะหนึ่งหรือเขาใช้บ่อยหรือใกล้แบบถึงลิมิตแล้ว".
-test('no plans card in the first days: only after two weeks, five days of use, or with the allowance nearly used', () => {
+// Owner, 2026-12-27: "ใช้ไป 4-5 วันแล้วค่อยแนะนำดีกว่า ... เพิ่งบันทึกรายการแรกเอง ... ให้เขาใช้ไว้สักอาทิตย์หนึ่งก่อน".
+test('no plans card in the first week, and only after four days of real use; then once a week', () => {
   const day = 86_400_000;
   const at = (offset: number) => new Date(NOW.getTime() + offset);
   // Just signed up and chatting: nothing, and the first chat and the day are kept.
@@ -175,42 +175,47 @@ test('no plans card in the first days: only after two weeks, five days of use, o
   assert.deepEqual(first.keep, { lineUseSince: NOW.toISOString(), lineUseDays: ['2026-11-20'] });
   // The same day again: nothing to write.
   assert.deepEqual(upgradeDecision({ since: NOW.toISOString(), days: ['2026-11-20'] }, at(3_600_000)), { due: false, keep: null });
-  // Nearly out of the allowance: the card comes even on the first day.
-  assert.equal(upgradeDecision(null, NOW, 'low').due, true);
-  // A few days, a few chats: still nothing.
-  assert.equal(upgradeDecision({ since: NOW.toISOString(), days: ['2026-11-20', '2026-11-22', '2026-11-25'] }, at(6 * day)).due, false);
-  // Two weeks after the first chat: the card, once a week from then.
-  assert.equal(upgradeDecision({ since: NOW.toISOString(), days: ['2026-11-20'] }, at(UPGRADE_SETTLE_MS)).due, true);
-  assert.equal(upgradeDecision({ since: NOW.toISOString(), days: ['2026-11-20'], shownAt: at(UPGRADE_SETTLE_MS).toISOString() }, at(UPGRADE_SETTLE_MS + 2 * day)).due, false);
-  assert.equal(upgradeDecision({ since: NOW.toISOString(), days: ['2026-11-20'], shownAt: at(UPGRADE_SETTLE_MS).toISOString() }, at(UPGRADE_SETTLE_MS + UPGRADE_EVERY_MS)).due, true);
-  // Used often: the fifth different day within the first week.
-  const four = ['2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23'];
-  assert.equal(UPGRADE_OFTEN_DAYS, 5);
-  const often = upgradeDecision({ since: NOW.toISOString(), days: four }, at(4 * day));
-  assert.equal(often.due, true);
-  assert.deepEqual(often.keep, { lineUseDays: [...four, '2026-11-24'] });
-  // Even nearly out, never twice in a week.
-  assert.equal(upgradeDecision({ since: NOW.toISOString(), shownAt: at(day).toISOString() }, at(2 * day), 'low').due, false);
-  // An account shown the card weeks ago (before this rule) has used เลขา that long: weekly as before.
-  assert.equal(upgradeDecision({ shownAt: at(-30 * day).toISOString() }, NOW).due, true);
-  // One that got it on its first day under the old rule waits out its first two weeks.
-  assert.equal(upgradeDecision({ shownAt: at(-8 * day).toISOString(), since: at(-8 * day).toISOString() }, NOW).due, false);
+  // Every day of the first week, however much it is used: still nothing.
+  const daily = Array.from({ length: 7 }, (_, index) => `2026-11-${20 + index}`);
+  for (let n = 1; n < 7; n += 1) assert.equal(upgradeDecision({ since: NOW.toISOString(), days: daily.slice(0, n) }, at(n * day)).due, false, `day ${n + 1}`);
+  // The week is over and เลขา was used on four days, today with them: the card, then once a week.
+  assert.equal(UPGRADE_USED_DAYS, 4);
+  assert.equal(FIRST_WEEK_MS, 7 * day);
+  const three = ['2026-11-20', '2026-11-21', '2026-11-23'];
+  const ready = upgradeDecision({ since: NOW.toISOString(), days: three }, at(7 * day));
+  assert.equal(ready.due, true);
+  assert.deepEqual(ready.keep, { lineUseDays: [...three, '2026-11-27'] });
+  assert.equal(upgradeDecision({ since: NOW.toISOString(), days: three, shownAt: at(7 * day).toISOString() }, at(9 * day)).due, false);
+  assert.equal(upgradeDecision({ since: NOW.toISOString(), days: three, shownAt: at(7 * day).toISOString() }, at(7 * day + UPGRADE_EVERY_MS)).due, true);
+  // Back after a long while with one day of use: not at the second hello.
+  assert.equal(upgradeDecision({ since: NOW.toISOString(), days: ['2026-11-20'] }, at(30 * day)).due, false);
+  // One shown the card on its first day under the old rule waits out the week and the days of use too.
+  assert.equal(upgradeDecision({ shownAt: NOW.toISOString(), since: NOW.toISOString(), days: ['2026-11-20'] }, at(8 * day)).due, false);
   // Only the last ten days are kept.
   const many = Array.from({ length: 10 }, (_, index) => `2026-11-${String(index + 1).padStart(2, '0')}`);
-  assert.deepEqual(upgradeDecision({ since: at(-30 * day).toISOString(), days: many }, NOW).keep?.lineUseDays, [...many.slice(1), '2026-11-20']);
+  const long = upgradeDecision({ since: at(-30 * day).toISOString(), days: many }, NOW);
+  assert.equal(long.due, true);
+  assert.deepEqual(long.keep?.lineUseDays, [...many.slice(1), '2026-11-20']);
 });
 
-test('the bridge asks with the reason: low when the allowance is nearly used, weekly otherwise', async () => {
-  const reasons: string[] = [];
-  for (const left of [80, 5]) {
-    await lineAssistantAnswer({ user_id: A } as UserRow, 'สรุปเดือนนี้', [], {
+test('the first week: seven days from the start; an account with no date is not a newcomer', () => {
+  const start = '2026-12-27T03:00:00Z', from = Date.parse(start), day = 86_400_000;
+  for (const [offset, expected] of [[0, true], [day, true], [7 * day - 1, true], [7 * day, false], [90 * day, false]] as const) assert.equal(inFirstWeek(start, from + offset), expected, String(offset / day));
+  for (const none of [null, undefined, '', 'not a date']) assert.equal(inFirstWeek(none, from), false, String(none));
+});
+
+test('the hidden allowance running low brings nothing by itself: the bridge asks only whether the card is due', async () => {
+  const asked: unknown[][] = [];
+  for (const left of [80, 5, 0]) {
+    const result = await lineAssistantAnswer({ user_id: A } as UserRow, 'สรุปเดือนนี้', [], {
       env, db: {} as AssistantDb, now: NOW, run: (async () => ({ ...reply, tokensLeft: left })) as unknown as typeof handleMessage,
-      plan: async () => ({ plan: 'trial', email: null, tokens: 100, free: true }) as never,
+      plan: async () => ({ plan: 'trial', email: null, tokens: 100, free: true, fresh: true }) as never,
       rateLimit: async () => undefined, consented: async () => true,
-      upgradeDue: async (_id: string, _now: Date, reason: string) => { reasons.push(reason); return false; }, markUpgrade: async () => undefined,
+      upgradeDue: async (...args: unknown[]) => { asked.push(args); return false; }, markUpgrade: async () => undefined,
     });
+    assert.doesNotMatch(json(result!.messages), /สมัคร Plus|สมัคร Pro/, `${left} left`);
   }
-  assert.deepEqual(reasons, ['weekly', 'low']);
+  assert.deepEqual(asked, [[A, NOW], [A, NOW], [A, NOW]]);
 });
 
 test('out of tokens: the message, then the card for an account without a paid plan; a paid plan gets the message only', async () => {
