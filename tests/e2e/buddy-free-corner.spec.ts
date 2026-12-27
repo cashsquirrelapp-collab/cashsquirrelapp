@@ -64,8 +64,9 @@ test('phone: the hello waits while a card is under it, and says hello where the 
   await expect(page.getByText(/ยืนยันว่าได้รับเงิน/)).toBeVisible();
   await page.getByRole('button', { name: 'ยกเลิก', exact: true }).click();
   await page.screenshot({ path: test.info().outputPath('crowded-phone.png') });
-  // A taller phone: the cards end above the corner, so the hello comes out.
-  await page.setViewportSize({ width: 390, height: 1080 });
+  // A taller phone: the cards and the line under them (2026-12-27: every amount owed, by the day it is due) end above the
+  // corner, so the hello comes out.
+  await page.setViewportSize({ width: 390, height: 1240 });
   await expect(hello).not.toHaveClass(/is-crowded/);
   await expect(hello).toBeVisible();
   expect(await underBubble(page, '.asx-hello-say')).toBe('');
