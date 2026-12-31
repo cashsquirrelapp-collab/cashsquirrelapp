@@ -378,9 +378,10 @@ for (const size of [{ name: 'computer', width: 1440, height: 900 }, { name: 'pho
     await page.reload();
     const list = page.getByTestId('admin-line-waiting');
     await expect(list.locator('li')).toHaveCount(5);
-    await expect(list.locator('li').first()).toContainText('สวัสดีปีใหม่ครับ');
-    await expect(list.locator('li').first()).toContainText('1 ม.ค. 2570');
-    await expect(list.locator('li').first()).toContainText('07:50');
+    await expect(list.locator('li').first()).toContainText('สวัสดีปีใหม่ 2027 ล่วงหน้าครับ');
+    await expect(list.locator('li').first()).toContainText('31 ธ.ค. 2569');
+    await expect(list.locator('li').first()).toContainText('19:10');
+    await expect(list.locator('li').nth(1)).toContainText('07:50');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await list.scrollIntoViewIfNeeded();
     await list.screenshot({ path: testInfo.outputPath(`greetings-${size.name}.png`) });
