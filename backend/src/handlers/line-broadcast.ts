@@ -133,17 +133,17 @@ export function lineBroadcastMessages(body: string, imageUrls: string | readonly
 
 type Db = ReturnType<typeof getSupabaseAdmin>;
 
-interface BroadcastAccount { user_id: string; onboarding?: unknown;
+interface BroadcastAccount { user_id: string;
   notif_settings: { lineUserId?: string | null; reengageOff?: boolean; userName?: unknown; talkMode?: unknown; talkLearned?: unknown } | null }
 
 /** Accounts that may get it: linked, not paused or closing, not asked to stop; each LINE user once. */
-async function broadcastAccounts(db: Db, columns = 'user_id,notif_settings'): Promise<{ lineUserId: string; account: BroadcastAccount }[]> {
+async function broadcastAccounts(db: Db): Promise<{ lineUserId: string; account: BroadcastAccount }[]> {
   const rows: BroadcastAccount[] = [];
   for (let offset = 0; ; offset += 1000) {
-    const page = await db.from('cashflow_account_snapshot').select(columns).not('notif_settings->>lineUserId', 'is', null)
+    const page = await db.from('cashflow_account_snapshot').select('user_id,notif_settings').not('notif_settings->>lineUserId', 'is', null)
       .order('user_id').range(offset, offset + 999);
     if (page.error) throw page.error;
-    rows.push(...((page.data ?? []) as unknown as BroadcastAccount[]));
+    rows.push(...((page.data ?? []) as BroadcastAccount[]));
     if ((page.data ?? []).length < 1000) break;
   }
   const pauses = await db.from('cashflow_account_pauses').select('user_id').limit(10_000);
@@ -164,8 +164,7 @@ const NAMES = 150;
 /** A festival's greeting for everyone; New Year's by name, in each person's own way (shared/newYearWishes.ts). */
 export async function greetingLetters(db: Db, greeting: FestivalGreeting): Promise<GreetingLetter[]> {
   if (!greeting.personal) return (await lineBroadcastRecipients(db)).map(to => ({ to, body: greeting.body }));
-  // Without the kind of work a wish is only more general: that alone never stops the greeting.
-  const people = await broadcastAccounts(db, 'user_id,notif_settings,onboarding:settings->onboarding').catch(() => broadcastAccounts(db));
+  const people = await broadcastAccounts(db);
   const names = new Map<string, unknown>();
   for (let at = 0; at < people.length; at += NAMES) {
     // The account's name, as เลขา calls them in the chat.
@@ -173,9 +172,8 @@ export async function greetingLetters(db: Db, greeting: FestivalGreeting): Promi
     if (page.error) throw page.error;
     for (const row of (page.data ?? []) as { user_id: string; display_name: string | null }[]) names.set(row.user_id, row.display_name);
   }
-  return people.map(({ lineUserId, account }) => ({ to: lineUserId, body: newYearWish({
-    id: account.user_id, name: names.get(account.user_id) ?? account.notif_settings?.userName, talkMode: account.notif_settings?.talkMode,
-    talkLearned: account.notif_settings?.talkLearned, onboarding: account.onboarding }, Number(greeting.day.slice(0, 4)), greeting.eve === true) }));
+  return people.map(({ lineUserId, account }) => ({ to: lineUserId, body: newYearWish({ name: names.get(account.user_id) ?? account.notif_settings?.userName,
+    talkMode: account.notif_settings?.talkMode, talkLearned: account.notif_settings?.talkLearned }, greeting.eve === true) }));
 }
 
 /** Calls left for the rest of the run, and how many go out side by side (LINE takes 200 multicasts a second). */

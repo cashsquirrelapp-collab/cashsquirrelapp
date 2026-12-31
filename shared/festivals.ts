@@ -29,8 +29,8 @@ const LATE_MINUTES = 60;
  * greeted then is not greeted again at 07:50, and an evening that could not send leaves it to the morning.
  */
 const EVES: Readonly<Record<string, { from: string; until: string; body: string }>> = {
-  'greeting-newyear-2027': { from: '2026-12-31T18:50:00+07:00', until: '2026-12-31T22:30:00+07:00',
-    body: 'สวัสดีปีใหม่ล่วงหน้าครับ ขอให้ปีหน้างานดี ๆ เข้ามาไม่ขาด ลูกค้าน่ารัก เงินโอนตรงเวลา แข็งแรง และได้พักเต็มที่ในวันที่ควรได้พักนะครับ' },
+  'greeting-newyear-2027': { from: '2026-12-31T19:10:00+07:00', until: '2026-12-31T22:30:00+07:00',
+    body: 'สวัสดีปีใหม่ล่วงหน้าครับ ขอให้ปีหน้าสุขภาพร่างกายแข็งแรง หน้าที่การงานก้าวหน้า มีอนาคตที่สดใส และเป็นที่รักของทุกคน มีแต่เรื่องดี ๆ เข้ามาตลอดปีนะครับ' },
 };
 
 const FESTIVALS: readonly Festival[] = [
