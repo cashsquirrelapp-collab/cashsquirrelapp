@@ -243,13 +243,22 @@ async function keepMissed(db: Db, userId: string, record: Omit<LineBroadcastReco
   catch { console.error('line-broadcast: the refused send could not be kept in the history'); }
 }
 
+/** The people this month's LINE allowance still covers (owner, 2026-12-31: "โควต้าเหลือ 15 ข้อความ ... ก็ส่งไปแค่ 15 คน"); everyone when it cannot be read. */
+async function withinAllowance(recipients: string[], token: string): Promise<string[]> {
+  const { left } = await lineQuotaLeft(token);
+  return left === null ? recipients : recipients.slice(0, left);
+}
+
 /** One send to every LINE user linked now, in parts of 500, then kept in the history. The caller holds its claim. Throws HttpError.
  *  `own`: each person's words instead of `body` (a New Year greeting), of how many people waiting, and who LINE refused; what went
  *  out in an earlier part of it is counted with it. */
-async function deliver(db: Db, userId: string, send: { id: string; body: string; imageUrls: string[]; thumb?: string; scheduledFor?: string; ratio?: string },
+async function deliver(db: Db, userId: string, send: { id: string; body: string; imageUrls: string[]; thumb?: string; scheduledFor?: string; ratio?: string; of?: number },
   token: string, recipients: string[], own?: { letters: readonly GreetingLetter[]; of: number; refused: string[]; delivered: number }): Promise<LineBroadcastRecord> {
   const letters = own?.letters;
-  const parts = letterParts(letters ?? recipients.map(to => ({ to, body: send.body })), send.body, letters ? callStop(LETTER_ROOM) : 1);
+  // With too little of the allowance for everyone, one call a person: LINE turns a call away whole when it holds one person too many.
+  const alone = send.of !== undefined && send.of > recipients.length && recipients.length <= callStop(LETTER_ROOM);
+  const parts = alone ? recipients.map(to => ({ to: [to], body: send.body }))
+    : letterParts(letters ?? recipients.map(to => ({ to, body: send.body })), send.body, letters ? callStop(LETTER_ROOM) : 1);
   let delivered = 0;
   for (let at = 0; at < parts.length; at += LETTERS_AT_ONCE) {
     const sent = await Promise.all(parts.slice(at, at + LETTERS_AT_ONCE).map(async part => {
@@ -264,7 +273,7 @@ async function deliver(db: Db, userId: string, send: { id: string; body: string;
   const pictures = send.imageUrls.length;
   const record: LineBroadcastRecord = {
     id: send.id, body: letters && parts.length > 1 ? `${send.body}\n(ส่งเป็นรายคน เรียกชื่อและใช้คำตามแต่ละคน)` : send.body,
-    at: new Date().toISOString(), recipients: own?.of ?? recipients.length, delivered,
+    at: new Date().toISOString(), recipients: own?.of ?? send.of ?? recipients.length, delivered,
     ...(pictures ? { picture: true, pictures, ...(send.thumb ? { thumb: send.thumb } : {}) } : {}),
     ...(send.scheduledFor ? { scheduledFor: send.scheduledFor } : {}),
   };
@@ -366,7 +375,9 @@ export async function sendDueLineBroadcasts(now = new Date()): Promise<{ due: nu
   try { recipients = await lineBroadcastRecipients(db); }
   catch (error) { await releaseDelivery(claimKey).catch(() => undefined); throw error; }
   try {
-    const record = await deliver(db, next.userId, { ...next.item, scheduledFor: next.item.sendAt }, token, recipients);
+    const covered = await withinAllowance(recipients, token);
+    if (recipients.length && !covered.length) throw new Error('no LINE allowance left');
+    const record = await deliver(db, next.userId, { ...next.item, scheduledFor: next.item.sendAt, of: recipients.length }, token, covered);
     result.sent = 1; result.delivered = record.delivered;
   } catch {
     console.error('line-broadcast: the timed send was refused by LINE');
@@ -388,9 +399,10 @@ export default withGuard(async (req, res) => {
 
   if (req.method === 'GET') {
     await rateLimit('line-broadcast-read', user.id, 30, 60);
-    const [recipients, sent, waiting, off] = await Promise.all([lineBroadcastRecipients(db), history(db, user.id), queue(db, user.id), greetingsOff(db, user.id)]);
+    const [recipients, sent, waiting, off, quota] = await Promise.all([lineBroadcastRecipients(db), history(db, user.id), queue(db, user.id), greetingsOff(db, user.id),
+      lineQuotaLeft(process.env.LINE_CHANNEL_ACCESS_TOKEN)]);
     const greetings = nextGreetings(new Date()).filter(item => !off.includes(item.id)).map(({ id, body, sendAt }) => ({ id, body, sendAt, pictures: 0 }));
-    res.json({ recipients: recipients.length, history: sent,
+    res.json({ recipients: recipients.length, left: quota.left, history: sent,
       scheduled: [...waiting.map(({ id, body, sendAt, imageUrls, thumb }) => ({ id, body, sendAt, pictures: imageUrls.length, ...(thumb ? { thumb } : {}) })), ...greetings]
         .sort((a, b) => a.sendAt.localeCompare(b.sendAt)) });
     return;
@@ -454,6 +466,8 @@ export default withGuard(async (req, res) => {
   const recipients = await lineBroadcastRecipients(db);
   // The number the owner confirmed must still be right: if many more joined since, show the new number first.
   if (recipients.length > parsed.data.expected + 5) throw new HttpError(409, `จำนวนผู้รับเปลี่ยนเป็น ${recipients.length} คน กรุณากดส่งอีกครั้ง`);
+  const covered = await withinAllowance(recipients, token);
+  if (recipients.length && !covered.length) throw new HttpError(409, 'โควตาข้อความ LINE ของเดือนนี้หมดแล้ว จึงยังไม่ได้ส่งข้อความ กรุณาส่งอีกครั้งเมื่อเริ่มโควตาเดือนใหม่');
   // The same send (a double tap, a retried request) goes out once.
   const claimKey = `line-broadcast:${parsed.data.id}`;
   if (!await claimDelivery(claimKey)) throw new HttpError(409, 'ข้อความนี้ส่งไปแล้ว');
@@ -464,7 +478,7 @@ export default withGuard(async (req, res) => {
     throw new HttpError(502, 'บันทึกรูปภาพไม่สำเร็จ ยังไม่ได้ส่งข้อความ กรุณาลองใหม่อีกครั้ง');
   }
   let record: LineBroadcastRecord;
-  try { record = await deliver(db, user.id, { id: parsed.data.id, body: parsed.data.body, imageUrls, thumb: parsed.data.thumb, ratio }, token, recipients); }
+  try { record = await deliver(db, user.id, { id: parsed.data.id, body: parsed.data.body, imageUrls, thumb: parsed.data.thumb, ratio, of: recipients.length }, token, covered); }
   catch (error) { await releaseDelivery(claimKey).catch(() => undefined); throw error; }
   res.status(201).json({ ok: true, ...record });
 }, { csrf: true });

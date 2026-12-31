@@ -1223,6 +1223,8 @@ Earlier rounds, for the parts that remain:
   with the same taps as ส่งทาง LINE (ไม่ต้องทักนะ among them). Days and words: `shared/festivals.ts`; no emoji, no link, nothing sold or asked for.
 - They stand in the admin page's รอส่งตามเวลา list with their words and time; ยกเลิกการส่ง takes back that one. Sent ones are in ส่งทาง LINE แล้ว.
 - Never when the month's LINE allowance would fall below two more messages for each person: work reminders come first, and the owner is told.
+- The evening-before greeting and the owner's own ส่งทาง LINE go to as many people as the month's LINE messages still cover ("โควต้าเหลือ 15 ... ก็ส่งไปแค่ 15 คน"). The
+  confirmation then says "ถึง 15 จาก 34 คน" and how many will not get it; with none left nothing is sent and the page says so.
 
 - New Year is each person's own message since 2026-12-31 ("เข้ากับสไตล์ทุกๆคนแล้วก็เรียกชื่อของทุกคนด้วย"; `shared/newYearWishes.ts`): the account's name
   with คุณ, one plain wish for everyone ("อวยพรเบสิกเลย": health, work, a bright future, loved by everyone) and an ending in the way they talk, all

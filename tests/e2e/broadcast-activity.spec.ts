@@ -363,6 +363,34 @@ test('phone admin: ผู้ใช้งาน and ส่งข้อควา�
   await page.screenshot({ path: testInfo.outputPath('admin-broadcast-phone.png'), fullPage: true });
 });
 
+// "โควต้าเหลือ 15 ข้อความใช่ไหมก็ส่งไปแค่ 15 คน" (owner, 2026-12-31): the confirmation says how many it reaches and how many it does not.
+for (const size of [{ name: 'computer', width: 1440, height: 900 }, { name: 'phone', width: 390, height: 844 }]) {
+  test(`admin ส่งทาง LINE: with little of the month's messages left it says who it reaches first (${size.name})`, async ({ page }, testInfo) => {
+    let left = 15;
+    const sent: unknown[] = [];
+    await openAdmin(page, 'broadcast', size);
+    await page.route('**/api/line-broadcast', route => {
+      if (route.request().method() !== 'POST') return route.fulfill({ json: { recipients: 34, left, history: [], scheduled: [] } });
+      sent.push(route.request().postDataJSON());
+      return route.fulfill({ status: 201, json: { ok: true, id: 'x', body: 'x', at: now.toISOString(), recipients: 34, delivered: 15 } });
+    });
+    await page.getByRole('textbox', { name: 'ข้อความ' }).fill('สวัสดีปีใหม่ครับ');
+    await page.getByTestId('admin-line-broadcast').click();
+    await expect(page.getByText('ส่งทาง LINE ถึง 15 จาก 34 คน')).toBeVisible();
+    await expect(page.getByText('อีก 19 คนจะไม่ได้รับ', { exact: false })).toBeVisible();
+    expect(await textOverlapIssues(page)).toEqual([]);
+    await page.screenshot({ path: testInfo.outputPath(`line-short-${size.name}.png`) });
+    await page.getByRole('button', { name: /ยืนยัน|ตกลง/ }).last().click();
+    await expect(page.getByText('ส่งทาง LINE แล้ว ถึง 15 จาก 34 คน')).toBeVisible();
+    expect(sent).toHaveLength(1);
+    left = 0;
+    await page.getByRole('textbox', { name: 'ข้อความ' }).fill('อีกครั้งครับ');
+    await page.getByTestId('admin-line-broadcast').click();
+    await expect(page.getByText('โควตาข้อความ LINE ของเดือนนี้หมดแล้ว', { exact: false })).toBeVisible();
+    expect(sent).toHaveLength(1);
+  });
+}
+
 // อวยพรวันเทศกาล (owner, 2026-12-25): the year's greetings stand in the waiting list with their words, and one can be taken back.
 for (const size of [{ name: 'computer', width: 1440, height: 900 }, { name: 'phone', width: 390, height: 844 }]) {
   test(`admin ส่งทาง LINE: the festival greetings wait in the list and can be taken back (${size.name})`, async ({ page }, testInfo) => {

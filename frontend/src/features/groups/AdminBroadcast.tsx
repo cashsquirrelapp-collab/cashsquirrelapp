@@ -108,9 +108,9 @@ export default function AdminBroadcast({ userId, triggerConfirm, language, onOpe
   const loadLine = useCallback((signal?: AbortSignal) => (owner
     ? lineBroadcastApi.status(userId, signal).then(result => {
       if (!signal?.aborted) { setLineSent(Array.isArray(result?.history) ? result.history : []); setLineWaiting(Array.isArray(result?.scheduled) ? result.scheduled : []); }
-      return Number(result?.recipients) || 0;
+      return { recipients: Number(result?.recipients) || 0, left: typeof result?.left === 'number' ? result.left : null };
     })
-    : Promise.resolve(0)), [owner, userId]);
+    : Promise.resolve({ recipients: 0, left: null })), [owner, userId]);
   useEffect(() => { const controller = new AbortController(); loadLine(controller.signal).catch(() => undefined); return () => controller.abort(); }, [loadLine]);
   // Pictures for LINE only (owner, 2026-12-11: banners and ads, then "อยากให้มันเพิ่มได้หลายรูป"): up to four, each shrunk here
   // to a JPEG LINE accepts, sent above the words in the order chosen.
@@ -168,18 +168,24 @@ export default function AdminBroadcast({ userId, triggerConfirm, language, onOpe
     }
     if (at && at.getTime() > Date.now() + AHEAD_DAYS * 86_400_000) { setError(copy(`ตั้งเวลาล่วงหน้าได้ไม่เกิน ${AHEAD_DAYS} วัน`, `At most ${AHEAD_DAYS} days ahead.`)); return; }
     setBusy(true);
-    let recipients = 0;
-    try { recipients = await loadLine(); } catch (cause) { setError((cause as Error).message); setBusy(false); return; }
+    let recipients = 0, left: number | null = null;
+    try { ({ recipients, left } = await loadLine()); } catch (cause) { setError((cause as Error).message); setBusy(false); return; }
     setBusy(false);
     if (!recipients && !at) { setError(copy('ยังไม่มีบัญชีที่เชื่อม LINE ให้ส่งถึง', 'No account linked to LINE to send to yet.')); return; }
+    if (left === 0 && !at) { setError(copy('โควตาข้อความ LINE ของเดือนนี้หมดแล้ว กรุณาส่งอีกครั้งเมื่อเริ่มโควตาเดือนใหม่', 'This month\'s LINE messages are used up. Please send again when the new month\'s allowance starts.')); return; }
+    // As many people as the month's LINE messages still cover (owner, 2026-12-31: "โควต้าเหลือ 15 ข้อความ ... ก็ส่งไปแค่ 15 คน").
+    const reach = left === null ? recipients : Math.min(left, recipients), short = !at && reach < recipients;
     const count = pictures.length;
     const what = count ? (text ? `รูป ${count} รูปและข้อความนี้` : `รูป ${count} รูปนี้`) : 'ข้อความนี้';
     const whatEn = count ? (text ? `These ${count} picture(s) and the message` : `These ${count} picture(s)`) : 'This message';
     const people = recipients.toLocaleString(locale);
     const time = at ? when(at.toISOString()) : '';
-    triggerConfirm(at ? copy(`ตั้งเวลาส่งทาง LINE ${time}`, `Send in LINE at ${time}`) : copy(`ส่งทาง LINE ถึง ${people} คน`, `Send in LINE to ${people} people`),
+    const covered = reach.toLocaleString(locale), missed = (recipients - reach).toLocaleString(locale);
+    triggerConfirm(at ? copy(`ตั้งเวลาส่งทาง LINE ${time}`, `Send in LINE at ${time}`) : short ? copy(`ส่งทาง LINE ถึง ${covered} จาก ${people} คน`, `Send in LINE to ${covered} of ${people} people`) : copy(`ส่งทาง LINE ถึง ${people} คน`, `Send in LINE to ${people} people`),
       at ? copy(`${what}จะไปขึ้นในแชต LINE ของเลขากระรอก ${time} ถึงทุกบัญชีที่เชื่อม LINE ในเวลานั้น (ตอนนี้ ${people} คน) ยกเว้นคนที่ขอไม่ให้ทักก่อน ใช้โควตาข้อความของ LINE OA คนละ 1 ข้อความ ยกเลิกได้ในรายการ รอส่งตามเวลา ก่อนถึงเวลา`,
         `${whatEn} will appear in เลขากระรอก's LINE chat at ${time}, for every account linked to LINE then (${people} now), except those who asked not to be messaged first. It uses one of the LINE OA's monthly messages per person. You can cancel it under Waiting to send before then.`)
+        : short ? copy(`โควตาข้อความของ LINE OA เดือนนี้เหลือ ${covered} ข้อความ ${what}จึงส่งถึง ${covered} คนแรกในรายชื่อ อีก ${missed} คนจะไม่ได้รับ และข้อความเตือนใน LINE จะส่งไม่ได้จนกว่าจะเริ่มโควตาเดือนใหม่ ส่งแล้วถอนคืนไม่ได้`,
+          `The LINE OA has ${covered} messages left this month, so this goes to the first ${covered} people on the list; ${missed} will not get it, and LINE reminders cannot go out until the new month's allowance starts. It cannot be taken back.`)
         : copy(`${what}จะไปขึ้นในแชต LINE ของเลขากระรอกทันที ถึงทุกบัญชีที่เชื่อม LINE ไว้ (ยกเว้นคนที่ขอไม่ให้ทักก่อน) ใช้โควตาข้อความของ LINE OA ${people} ข้อความ ส่งแล้วถอนคืนไม่ได้`,
           `${whatEn} will appear in เลขากระรอก's LINE chat right away, for every account linked to LINE (except those who asked not to be messaged first). It uses ${people} of the LINE OA's monthly messages and cannot be taken back.`),
       async () => {

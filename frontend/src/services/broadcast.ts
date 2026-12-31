@@ -33,7 +33,7 @@ export interface LineBroadcastRecord { id: string; body: string; at: string; rec
 export interface LineBroadcastScheduled { id: string; body: string; sendAt: string; pictures: number; thumb?: string }
 export const lineBroadcastApi = {
   status(account: string, signal?: AbortSignal) {
-    return apiJson<{ recipients: number; history: LineBroadcastRecord[]; scheduled?: LineBroadcastScheduled[] }>('/api/line-broadcast', { signal, headers: { 'X-Account-ID': account } });
+    return apiJson<{ recipients: number; left?: number | null; history: LineBroadcastRecord[]; scheduled?: LineBroadcastScheduled[] }>('/api/line-broadcast', { signal, headers: { 'X-Account-ID': account } });
   },
   /** pictures: JPEGs of at most 1 MB as base64 (features/groups/broadcastPicture.ts), in order; thumb: the first one's small
    *  copy for the list. sendAt: an ISO time to send later; absent, now. */
