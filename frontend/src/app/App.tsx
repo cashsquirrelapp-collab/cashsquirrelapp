@@ -64,6 +64,8 @@ const ProGuide = lazy(() => import('../features/assistant/ProGuide'));
 const LineKvBanner = lazy(() => import('../features/notifications/LineKvBanner'));
 const BroadcastPrompt = lazy(() => import('../features/broadcast/BroadcastPrompt'));
 const PopupBanners = lazy(() => import('../features/popups/PopupBanners'));
+const NewYearCard = lazy(() => import('../features/popups/NewYearCard'));
+import { newYearCardDue } from '../features/popups/newYear';
 const SetupWheel = lazy(() => import('../features/setup/SetupWheel'));
 const WelcomeOnboarding = lazy(() => import('../features/onboarding/WelcomeOnboarding'));
 import type { OnboardingResult } from '../features/onboarding/WelcomeOnboarding';
@@ -3749,6 +3751,9 @@ export default function App() {
   const [proKvOpen, setProKvOpen] = useState(false);
   // แบนเนอร์/โฆษณา the owner made (features/popups, owner 2026-12-11): open, so nothing else opens over it.
   const [popupOpen, setPopupOpen] = useState(false);
+  // The New Year card (features/popups/newYear.ts) goes before the LINE poster, the banners and the team's message.
+  const [newYearCard, setNewYearCard] = useState(() => newYearCardDue('app'));
+  const newYearCardDone = useCallback(() => setNewYearCard(false), []);
   const kvParamRef = useRef<string | null | undefined>(undefined);
   // Owner, 2026-12-06: "แบนเนอร์เวลากด refresh ทุกครั้งสำหรับคนที่ยังไม่ได้เชื่อม LINE มันก็จะขึ้นมาทุกครั้ง": no weekly wait any
   // more. Every load of the app (a refresh, a new visit) shows it once to an account with no LINE; ✕ closes it until the next load.
@@ -3758,7 +3763,7 @@ export default function App() {
   // "ชวนทุกคนเชื่อมไลน์ก่อน"); the Pro poster with its old price is gone (LineKvBanner.tsx). The names below are kept.
   const proKvEligible = Boolean(session?.user?.id) && !session?.isGuest && !notifSettings.lineUserId && isPhaseOneFeatureAvailable('line', fullFeatureAccess) && !financeGroupId && cloudSyncStatus === 'synced'
     && loadedFinanceOwner === financeOwner && !termsWaiting && !onboardingFirst && !onboardingEdit && !birthOpen && !dialog.isOpen && !isProPromoOpen && !isImportOpen && activeTab === 'dashboard'
-    && !popupOpen;
+    && !popupOpen && !newYearCard;
   useEffect(() => {
     if (!proKvEligible || proKvOpen || !session?.user?.id) return;
     const param = kvParamRef.current;
@@ -4647,14 +4652,23 @@ export default function App() {
           <Suspense fallback={null}>
             <BroadcastPrompt key={session.user.id} accountId={session.user.id}
               ready={accountLoaded && !termsWaiting && !onboardingFirst && !onboardingEdit && !birthOpen && !dialog.isOpen && !proKvOpen && !isImportOpen
-                && !isProPromoOpen && !accountSwitcherOpen && !isMobileMenuOpen && !popupOpen} />
+                && !isProPromoOpen && !accountSwitcherOpen && !isMobileMenuOpen && !popupOpen && !newYearCard} />
+          </Suspense>
+        )}
+        {newYearCard && session?.user?.id && !session.isGuest && (
+          <Suspense fallback={null}>
+            <NewYearCard key={session.user.id} place="app" onDone={newYearCardDone}
+              person={{ name: routeContext?.profile.displayName,
+                talkMode: (notifSettings as { talkMode?: unknown }).talkMode, talkLearned: (notifSettings as { talkLearned?: unknown }).talkLearned }}
+              ready={accountLoaded && Boolean(routeContext) && !termsWaiting && !onboardingFirst && !onboardingEdit && !birthOpen && !dialog.isOpen && !proKvOpen && !isImportOpen
+                && !isProPromoOpen && !accountSwitcherOpen && !isMobileMenuOpen && activeTab !== 'plans'} />
           </Suspense>
         )}
         {/* The owner's banners (owner, 2026-12-11): the same quiet moment as the team's message, never on the plans and payment page. */}
         {session && !session.isGuest && !financeGroupId && popupViewer && (
           <Suspense fallback={null}>
             <PopupBanners key={session.user.id} place="app" viewer={popupViewer} onOpenChange={setPopupOpen}
-              ready={accountLoaded && !termsWaiting && !onboardingFirst && !onboardingEdit && !birthOpen && !dialog.isOpen && !proKvOpen && !kvWaiting && !isImportOpen
+              ready={accountLoaded && !termsWaiting && !onboardingFirst && !onboardingEdit && !birthOpen && !dialog.isOpen && !proKvOpen && !kvWaiting && !newYearCard && !isImportOpen
                 && !isProPromoOpen && !accountSwitcherOpen && !isMobileMenuOpen && activeTab !== 'plans'}
               onNavigate={path => {
                 if (assistantWorkspaceSlug && safeAssistantPath(path, { accountId: session.user.id, workspaceSlug: assistantWorkspaceSlug, fullFeatureAccess }, true)) navigateAssistant(path);

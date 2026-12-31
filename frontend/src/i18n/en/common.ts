@@ -147,6 +147,13 @@ export const common: Record<string, string> = {
   'ไม่ระบุลูกค้า': 'No client',
   // The owner's banners (features/popups/PopupBanners.tsx).
   'ประกาศจากทีมกระรอก': 'News from the Krarok team',
+  'ถึง {0}': 'To {0}',
+  'ถึงทุกคน': 'To everyone',
+  'ขอบคุณ': 'Thank you',
+  'สวัสดีปีใหม่': 'Happy New Year',
+  'สวัสดีปีใหม่ {0}': 'Happy New Year, {0}',
+  'ขอให้ปีนี้สุขภาพร่างกายแข็งแรง หน้าที่การงานก้าวหน้า มีอนาคตที่สดใส และเป็นที่รักของทุกคน': 'May the new year bring you good health, success at work, a bright future, and the love of everyone around you.',
+  'จากเลขากระรอก และทีม Krarok': 'From the squirrel secretary and the Krarok team',
   'รูปแบนเนอร์จะแสดงตรงนี้': 'The banner picture shows here',
   // The team's message to everyone (features/broadcast/BroadcastPrompt.tsx).
   'ข้อความจากทีมกระรอก': 'A message from the Krarok team',

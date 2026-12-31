@@ -1,0 +1,62 @@
+/* การ์ดอวยพรปีใหม่ (NewYearCard.tsx): two equal halves of one folded card. The lid lies over the letter, front up, then turns up
+   on the fold; its back is the year. Flat brick red, no gradient. */
+.ny-box { position: relative; width: min(372px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: visible; outline: none; perspective: 1500px; }
+.ny-card { position: relative; display: grid; grid-template-rows: 1fr 1fr; }
+.ny-half { position: relative; min-width: 0; min-height: 262px; box-sizing: border-box; }
+.ny-lid { transform-origin: 50% 100%; transform-style: preserve-3d; z-index: 1; }
+.ny-face { position: absolute; inset: 0; border-radius: 20px 20px 0 0; background: #E65F2B; overflow: hidden; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.ny-year { display: grid; place-items: center; }
+.ny-digits { position: relative; display: inline-flex; align-items: center; font-family: 'IBM Plex Sans', 'IBM Plex Sans Thai', sans-serif; font-weight: 600; font-size: min(112px, 28vw); line-height: 1; letter-spacing: -0.045em; color: #FFFFFF; }
+.ny-digits img { width: 0.82em; height: 0.82em; margin-left: 0.05em; }
+.ny-front { display: grid; place-content: center; justify-items: center; gap: 14px; transform: rotateX(180deg); border-radius: 0 0 20px 20px; font-size: 20px; font-weight: 600; line-height: 1.5; color: #FFFFFF; text-align: center; padding: 20px; }
+.ny-front img { width: 64px; height: 64px; }
+.ny-front span { max-width: 100%; overflow-wrap: anywhere; }
+.ny-paper { position: absolute; border-radius: 1.5px; transform: rotate(var(--ny-turn)); }
+.ny-paper.is-0 { background: #FFF1E8; }
+.ny-paper.is-1 { background: #B8431A; }
+.ny-paper.is-2 { background: #F6B98F; }
+
+.ny-letter { display: flex; flex-direction: column; padding: 22px 22px 20px; border-radius: 0 0 20px 20px; background: #FFFFFF; color: #1C1917; box-shadow: 0 24px 60px -20px rgba(28, 25, 23, 0.45); }
+.ny-title { margin: 0; font-size: 19px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.ny-wish { margin: 8px 0 0; font-size: 16px; font-weight: 400; line-height: 1.65; color: #44403C; white-space: pre-line; text-wrap: pretty; }
+.ny-from { margin: 12px 0 0; padding-bottom: 14px; font-size: 14px; line-height: 1.5; color: #78716C; }
+.ny-thanks { flex-shrink: 0; width: 100%; margin-top: auto; }
+/* On the fold's side of the turning lid. */
+.ny-card > .pop-close { z-index: 2; background: rgba(28, 25, 23, 0.32); }
+.ny-card > .pop-close:hover { background: rgba(28, 25, 23, 0.5); }
+
+.dark .ny-letter { background: #1B1C20; color: #F5F5F4; }
+.dark .ny-wish { color: #D6D3D1; }
+.dark .ny-from { color: #A8A29E; }
+
+/* A short screen: no opening, the year a band above the letter, scrolling if it must; a phone lying down has them side by side. */
+@media (max-height: 580px) {
+  .ny-box { overflow-y: auto; border-radius: 20px; }
+  .ny-card { grid-template-rows: auto auto; }
+  .ny-half { min-height: 0; }
+  .ny-lid { height: 112px; }
+  .ny-digits { font-size: 72px; }
+  .ny-front { display: none; }
+}
+@media (max-height: 580px) and (min-width: 600px) {
+  .ny-box { width: min(640px, calc(100vw - 32px)); }
+  .ny-card { grid-template: auto / 1fr 1.15fr; }
+  .ny-lid { height: auto; }
+  .ny-year { border-radius: 20px 0 0 20px; }
+  .ny-letter { min-height: 240px; border-radius: 0 20px 20px 0; padding-right: 52px; }
+  .ny-digits { font-size: 84px; }
+  .ny-card > .pop-close { background: rgba(28, 25, 23, 0.55); }
+}
+
+/* It comes in closed, centred, waits long enough to read the name, then opens once. */
+@media (prefers-reduced-motion: no-preference) and (min-height: 581px) {
+  .ny-box { animation: ny-arrive 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .ny-card { animation: ny-settle 0.95s cubic-bezier(0.6, 0, 0.2, 1) 1.25s both; }
+  .ny-lid { animation: ny-open 0.95s cubic-bezier(0.6, 0, 0.2, 1) 1.25s both; }
+  .ny-card .pop-close { animation: pop-fade 0.25s ease-out 2.05s both; }
+  .ny-paper { animation: ny-paper 0.7s cubic-bezier(0.22, 1, 0.36, 1) 1.85s both; }
+  @keyframes ny-arrive { from { opacity: 0; transform: translateY(28px); } }
+  @keyframes ny-settle { from { transform: translateY(-25%); } }
+  @keyframes ny-open { from { transform: rotateX(-180deg); } }
+  @keyframes ny-paper { from { opacity: 0; transform: translateY(-26px) rotate(calc(var(--ny-turn) - 80deg)); } }
+}

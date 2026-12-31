@@ -130,7 +130,7 @@ test('wiring: the route, its size, visitor reads kept off the database, and the 
   const app = readFileSync(new URL('../frontend/src/app/App.tsx', import.meta.url), 'utf8');
   const mount = app.slice(app.indexOf('<PopupBanners'), app.indexOf('</Suspense>', app.indexOf('<PopupBanners')));
   for (const gate of ['!onboardingFirst', '!termsWaiting', '!proKvOpen', '!kvWaiting', '!dialog.isOpen', "activeTab !== 'plans'"]) assert.ok(mount.includes(gate), gate);
-  assert.match(app, /&& !isProPromoOpen && !accountSwitcherOpen && !isMobileMenuOpen && !popupOpen} \/>/, 'the team\'s message waits for an open banner');
+  assert.match(app, /&& !isProPromoOpen && !accountSwitcherOpen && !isMobileMenuOpen && !popupOpen && !newYearCard} \/>/, 'the team\'s message waits for an open banner and the New Year card');
   const boot = readFileSync(new URL('../frontend/src/app/boot.tsx', import.meta.url), 'utf8');
   assert.match(boot, /<LandingPopups /, 'the website');
   const landing = readFileSync(new URL('../frontend/src/features/popups/LandingPopups.tsx', import.meta.url), 'utf8');

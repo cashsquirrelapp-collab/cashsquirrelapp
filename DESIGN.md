@@ -1224,6 +1224,16 @@ Earlier rounds, for the parts that remain:
 - They stand in the admin page's รอส่งตามเวลา list with their words and time; ยกเลิกการส่ง takes back that one. Sent ones are in ส่งทาง LINE แล้ว.
 - Never when the month's LINE allowance would fall below two more messages for each person: work reminders come first, and the owner is told.
 
+- New Year is each person's own message since 2026-12-31 ("เข้ากับสไตล์ทุกๆคนแล้วก็เรียกชื่อของทุกคนด้วย"; `shared/newYearWishes.ts`): the account's name
+  with คุณ, one plain wish for everyone ("อวยพรเบสิกเลย": health, work, a bright future, loved by everyone) and an ending in the way they talk, all
+  written beforehand. One 🎉 only for people who use emoji.
+
+### การ์ดอวยพรปีใหม่ on the website and in the app (owner, 2026-12-31: "ในเว็บไซต์ถ้าใครกดมาเปิดกูอยากทำการ์ดคำอวยพรให้กับทุกคน")
+- `popups/NewYearCard.tsx`, 31 December 18:00 to 3 January 2027, once a device: a folded card in flat brick red, "ถึง คุณ…" on the front, that opens
+  by itself once. Inside, 2570 with Krarok's mark as the 0 and small flat paper pieces above the wish, จากเลขากระรอก และทีม Krarok and one ขอบคุณ.
+  Nothing sold, no link. In the app it has the person's name and goes before the LINE poster, the owner's banners and the team's message.
+- Reduced motion and short screens show it open; a phone lying down has the year beside the wish.
+
 ### Admin: ปัญหาเลขา (owner, 2026-12-14: "แจ้งเตือนว่าวันนี้พิมพ์แล้วติดปัญหา ไม่เข้าใจ ไม่ได้การ์ด ไม่ได้ตามที่สั่ง ไม่ได้ดั่งใจ")
 - The owner only (masked words of people's messages): a tab after ข้อความจากผู้ใช้ in ข้อความ on computers and iPads, a tool in
   ข้อความ on the phone admin page; the daily LINE summary (20:10, only when there were problems) links to ?view=problems.
