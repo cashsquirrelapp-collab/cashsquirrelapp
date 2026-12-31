@@ -1229,7 +1229,7 @@ Earlier rounds, for the parts that remain:
   written beforehand. One 🎉 only for people who use emoji.
 
 ### การ์ดอวยพรปีใหม่ on the website and in the app (owner, 2026-12-31: "ในเว็บไซต์ถ้าใครกดมาเปิดกูอยากทำการ์ดคำอวยพรให้กับทุกคน")
-- `popups/NewYearCard.tsx`, 31 December 18:00 to 3 January 2027, once a device: a folded card in flat brick red, "ถึง คุณ…" on the front, that opens
+- `popups/NewYearCard.tsx`, 31 December 18:00 to 3 January 2027, once a person (this device, and in the app the account: "แค่ครั้งเดียวพอ"): a folded card in flat brick red, "ถึง คุณ…" on the front, that opens
   by itself once. Inside, 2570 with Krarok's mark as the 0 and small flat paper pieces above the wish, จากเลขากระรอก และทีม Krarok and one ขอบคุณ.
   Nothing sold, no link. In the app it has the person's name and goes before the LINE poster, the owner's banners and the team's message.
 - Reduced motion and short screens show it open; a phone lying down has the year beside the wish.

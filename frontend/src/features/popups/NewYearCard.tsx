@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { newYearWish, wishAddress } from '../../../../shared/newYearWishes';
 import { currentLanguage } from '../../i18n/currentLanguage';
 import { tr } from '../../i18n/tr';
+import { popupBannersApi } from '../../services/popupBanners';
 import { markNewYearCard, NEW_YEAR_DAY } from './newYear';
 import './popupBanner.css';
 import './newYearCard.css';
@@ -37,8 +38,9 @@ const PAPER: readonly [left: number, top: number, w: number, h: number, turn: nu
   [5, 76, 6, 14, 22, 1], [17, 87, 14, 6, -16, 2], [34, 78, 7, 7, 30, 0], [52, 88, 6, 13, 50, 1], [66, 79, 14, 6, 14, 0], [82, 88, 7, 7, -20, 2], [93, 77, 6, 13, 16, 1],
 ];
 
-export default function NewYearCard({ place, person = null, ready, onOpenChange, onDone }: {
-  place: 'web' | 'app';
+export default function NewYearCard({ accountId, person = null, ready, onOpenChange, onDone }: {
+  /** In the app: the account that is asked whether it has had the card on another device. */
+  accountId?: string;
   person?: NewYearPerson | null;
   /** The page has settled and nothing else should come first. */
   ready: boolean;
@@ -48,21 +50,29 @@ export default function NewYearCard({ place, person = null, ready, onOpenChange,
 }) {
   const [words, setWords] = React.useState<{ to: string; title: string; body: string } | null>(null);
   const boxRef = React.useRef<HTMLDivElement>(null);
+  /** The account answered that this is its first: not asked again while the card waits its turn. */
+  const askedRef = React.useRef(false);
   const latest = React.useRef(person);
   latest.current = person;
   const titleId = React.useId();
 
   React.useEffect(() => {
     if (!ready || words) return;
-    let timer = 0;
-    const tryOpen = () => {
+    let timer = 0, gone = false;
+    const tryOpen = async () => {
       if (somethingOpen()) { timer = window.setTimeout(tryOpen, RETRY_MS); return; }
-      markNewYearCard(place);
+      // No answer counts as not seen: this device keeps it from coming twice.
+      const first = accountId && !askedRef.current ? await popupBannersApi.firstCard(accountId).then(answer => answer.first !== false, () => true) : true;
+      if (first) askedRef.current = true;
+      if (!first) { markNewYearCard(); if (!gone) onDone(); return; }
+      if (gone) return;
+      if (somethingOpen()) { timer = window.setTimeout(tryOpen, RETRY_MS); return; }
+      markNewYearCard();
       setWords(newYearWords(latest.current));
     };
     timer = window.setTimeout(tryOpen, SETTLE_MS);
-    return () => window.clearTimeout(timer);
-  }, [ready, words, place]);
+    return () => { gone = true; window.clearTimeout(timer); };
+  }, [ready, words, accountId, onDone]);
 
   const open = words !== null;
   React.useEffect(() => { onOpenChange?.(open); }, [open, onOpenChange]);

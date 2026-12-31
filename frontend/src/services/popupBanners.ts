@@ -43,6 +43,8 @@ export const popupBannersApi = {
   event(id: string, event: PopupEvent, device: string) {
     void post<{ ok: true }>({ action: 'event', id, event, device }).catch(() => {});
   },
+  /** The New Year card, once an account whatever the device: true the first time it is asked. */
+  firstCard: (account: string) => post<{ first?: boolean }>({ action: 'new-year-card' }, account),
   list(account: string, signal?: AbortSignal) {
     return apiJson<{ banners: AdminPopupBanner[] }>('/api/popup-banners?scope=admin', { signal, headers: { 'X-Account-ID': account } });
   },

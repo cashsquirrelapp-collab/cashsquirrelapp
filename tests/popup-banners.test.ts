@@ -241,6 +241,15 @@ before(async () => {
 });
 after(async () => { globalThis.fetch = realFetch; await new Promise<void>((resolve, reject) => server.close(error => (error ? reject(error) : resolve()))); });
 
+test('the New Year card: once an account, whatever the device; signed out has no answer', async () => {
+  const ask = async (id?: string) => post({ action: 'new-year-card' }, id);
+  assert.equal((await ask()).status, 401);
+  assert.deepEqual(await (await ask(MEMBER)).json(), { first: true });
+  assert.deepEqual(await (await ask(MEMBER)).json(), { first: false });
+  assert.deepEqual(await (await ask(ADMIN)).json(), { first: true });
+  claims.length = 0;
+});
+
 test('the API: the owner alone makes banners; every page reads the live ones; views are counted once per device', async () => {
   // Signed out, a team admin, a customer: none of them reach the owner's list.
   assert.equal((await get('/api/popup-banners?scope=admin')).status, 401);

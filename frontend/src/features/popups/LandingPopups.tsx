@@ -11,7 +11,7 @@ const CARD_AFTER_LOAD_MS = 300;
 
 export function LandingPopups({ onNavigate }: { onNavigate: (path: string) => void }) {
   const [on, setOn] = useState(false);
-  const [card, setCard] = useState(() => newYearCardDue('web'));
+  const [card, setCard] = useState(() => newYearCardDue());
   const cardDone = useCallback(() => setCard(false), []);
   useEffect(() => {
     let timer = 0;
@@ -23,6 +23,6 @@ export function LandingPopups({ onNavigate }: { onNavigate: (path: string) => vo
   }, []);
   if (!on) return null;
   // A key of its own: without one React keeps the closed card alive, hidden, while the banners' code is fetched.
-  if (card) return <Suspense key="new-year" fallback={null}><NewYearCard place="web" ready onDone={cardDone} /></Suspense>;
+  if (card) return <Suspense key="new-year" fallback={null}><NewYearCard ready onDone={cardDone} /></Suspense>;
   return <Suspense fallback={null}><PopupBanners place="web" ready onNavigate={onNavigate} /></Suspense>;
 }

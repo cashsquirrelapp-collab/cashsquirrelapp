@@ -21,6 +21,7 @@ import { decodeDocumentImage, DOCUMENT_IMAGES_BUCKET, storeDocumentImage } from 
 //                          visit asks, the list changes only when the owner saves).
 //   GET ?picture=<id>      a banner's picture, from storage, kept by the browser for a year (a new picture has a new address).
 //   POST event             a page showed, tapped or closed one: one claim row per device and banner.
+//   POST new-year-card     signed in: whether the account has not had the New Year card yet, and from now on it has.
 // The owner alone (the same rule as ส่งทาง LINE): GET ?scope=admin with the counts; POST save / pause / delete.
 
 type Db = ReturnType<typeof getSupabaseAdmin>;
@@ -133,6 +134,14 @@ export default withGuard(async (req, res) => {
     // Only a banner that exists is counted; a repeat from the same device is already counted.
     if ((await heldBanners(db)).some(item => item.banner.id === id)) await claimDelivery(popupEventKey(id, device, event));
     res.json({ ok: true });
+    return;
+  }
+
+  if (body.action === 'new-year-card') {
+    const member = await requireUser(req, res);
+    if (req.headers['x-account-id'] !== member.id) throw new HttpError(401, 'บัญชีเปลี่ยน กรุณาโหลดหน้าใหม่');
+    await rateLimit('new-year-card', member.id, 20, 3600);
+    res.json({ first: await claimDelivery(`newyear-card-2570:${member.id}`) });
     return;
   }
 

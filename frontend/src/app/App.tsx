@@ -3752,7 +3752,7 @@ export default function App() {
   // แบนเนอร์/โฆษณา the owner made (features/popups, owner 2026-12-11): open, so nothing else opens over it.
   const [popupOpen, setPopupOpen] = useState(false);
   // The New Year card (features/popups/newYear.ts) goes before the LINE poster, the banners and the team's message.
-  const [newYearCard, setNewYearCard] = useState(() => newYearCardDue('app'));
+  const [newYearCard, setNewYearCard] = useState(() => newYearCardDue());
   const newYearCardDone = useCallback(() => setNewYearCard(false), []);
   const kvParamRef = useRef<string | null | undefined>(undefined);
   // Owner, 2026-12-06: "แบนเนอร์เวลากด refresh ทุกครั้งสำหรับคนที่ยังไม่ได้เชื่อม LINE มันก็จะขึ้นมาทุกครั้ง": no weekly wait any
@@ -4657,7 +4657,7 @@ export default function App() {
         )}
         {newYearCard && session?.user?.id && !session.isGuest && (
           <Suspense fallback={null}>
-            <NewYearCard key={session.user.id} place="app" onDone={newYearCardDone}
+            <NewYearCard key={session.user.id} accountId={session.user.id} onDone={newYearCardDone}
               person={{ name: routeContext?.profile.displayName,
                 talkMode: (notifSettings as { talkMode?: unknown }).talkMode, talkLearned: (notifSettings as { talkLearned?: unknown }).talkLearned }}
               ready={accountLoaded && Boolean(routeContext) && !termsWaiting && !onboardingFirst && !onboardingEdit && !birthOpen && !dialog.isOpen && !proKvOpen && !isImportOpen

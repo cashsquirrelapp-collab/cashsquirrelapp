@@ -13,7 +13,7 @@ const versions = { cashflow_jobs: {}, cashflow_expenses: {}, cashflow_goals: {},
 const popup = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', title: 'ส่งสลิปเข้าแชท จดให้ทันที', body: '', buttonLabel: '', buttonLink: '', place: 'both', frequency: 'always', priority: 0, width: 1296, height: 480,
   picture: '/banners/ruedutun-v2-2.jpg', createdAt: '2026-12-10T00:00:00Z', plans: ['free', 'trial', 'plus', 'pro'], line: 'any', newWithinDays: null, olderThanDays: null };
 
-async function visit(page: Page, { signedIn = false, at = '2026-12-31T20:00:00+07:00', theme = 'light', language = 'th', still = true, ask = true, popups = [] as object[] } = {}) {
+async function visit(page: Page, { signedIn = false, at = '2026-12-31T20:00:00+07:00', theme = 'light', language = 'th', still = true, ask = true, popups = [] as object[], first = true } = {}) {
   await page.addInitScript(({ theme, language, ask }) => {
     localStorage.setItem('cashflow_language', language);
     localStorage.setItem('cashflow_theme_pref', JSON.stringify({ mode: theme, asked: true }));
@@ -28,7 +28,7 @@ async function visit(page: Page, { signedIn = false, at = '2026-12-31T20:00:00+0
   await page.route('**/api/groups?*', route => route.fulfill({ json: { systemRole: 'member', groups: [], invitations: [], total: 0, page: 0 } }));
   await page.route('**/api/data*', route => route.fulfill({ json: route.request().method() === 'POST' ? { ok: true, versions } : { snapshot, versions, subscription: null } }));
   await page.route('**/api/broadcast*', route => route.fulfill({ json: { broadcast: null } }));
-  await page.route('**/api/popup-banners*', route => route.fulfill({ json: { popups } }));
+  await page.route('**/api/popup-banners*', route => route.fulfill({ json: route.request().method() === 'POST' ? { ok: true, first } : { popups } }));
 }
 const card = (page: Page) => page.getByTestId('new-year-card').getByRole('dialog');
 
@@ -94,6 +94,21 @@ test('English', async ({ page }) => {
   await expect(card(page)).not.toContainText('ขอให้');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/en.png` });
   await card(page).getByRole('button', { name: 'Close' }).click();
+  await expect(card(page)).toHaveCount(0);
+});
+
+test('once a person: seen on the website, it stays away in the app; an account that had it elsewhere never sees it', async ({ page }) => {
+  await visit(page);
+  await page.goto('/');
+  await card(page).getByRole('button', { name: 'ขอบคุณ' }).click({ timeout: 15_000 });
+  await page.route('**/api/auth*', route => route.fulfill({ json: { session: { user: member } } }));
+  await page.goto('/dashboard');
+  await page.waitForTimeout(3500);
+  await expect(card(page)).toHaveCount(0);
+  await page.evaluate(() => localStorage.setItem('krarok.newyear2570', 'ask'));
+  await page.route('**/api/popup-banners*', route => route.fulfill({ json: route.request().method() === 'POST' ? { first: false } : { popups: [] } }));
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('krarok.newyear2570')), { timeout: 12_000 }).toBe('seen');
   await expect(card(page)).toHaveCount(0);
 });
 
