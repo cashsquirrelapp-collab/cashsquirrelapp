@@ -47,7 +47,7 @@ function harness(patch: Partial<GreetingDependencies> = {}, people = 40) {
   const deps: GreetingDependencies = {
     claim: async key => { log.push(`claim ${key}`); if (claims.has(key)) return false; claims.add(key); return true; },
     release: async key => { claims.delete(key); log.push('release'); },
-    owner: async () => ({ userId: 'owner', off: [] }), letters: async greeting => Array.from({ length: people }, (_, index) => ({ to: `U${index}`, body: greeting.body })), allowance: async () => null,
+    owner: async () => ({ userId: 'owner', off: [] }), letters: async greeting => Array.from({ length: people }, (_, index) => ({ to: `U${index}`, body: greeting.body })), allowance: async () => null, mark: async () => undefined,
     send: async (_owner, greeting, to) => { log.push(`send ${greeting.id} ${to.length}`); return to.length; },
     missed: async (_owner, greeting, count) => { log.push(`missed ${greeting.id} ${count}`); }, tellOwner: async (_greeting, words) => { log.push(`owner ${words.split('\n')[0]}`); },
     ...patch,

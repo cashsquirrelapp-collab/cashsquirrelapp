@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { greetingLetters, letterParts } from '../backend/src/handlers/line-broadcast.ts';
-import { GREETING_EVE_KEEP, sendFestivalGreeting, type GreetingDependencies } from '../backend/src/services/lineFestivals.ts';
+import { sendFestivalGreeting, type GreetingDependencies } from '../backend/src/services/lineFestivals.ts';
 import { EVERY_MINUTE, scheduledPaths } from '../cloudflare/schedule.ts';
 import { greetingDue, greetingSaid, nextGreetings } from '../shared/festivals.ts';
 import { newYearWish, wishAddress, wishTone, type WishPerson } from '../shared/newYearWishes.ts';
@@ -65,23 +65,33 @@ test('New Year 2027 goes out that evening; the morning is there only for an even
   assert.match(greetingSaid(EVENING)!.body, /ล่วงหน้า/);
   assert.ok(greetingSaid(at('2026-12-31T23:30:00')) && greetingSaid(at('2027-01-01T06:00:00')) && !greetingSaid(at('2027-01-02T06:00:00')));
 
-  const claims = new Set<string>(), sent: string[] = [];
-  let left: number | null = 10 + GREETING_EVE_KEEP - 1;
+  // As many as LINE still allows tonight (owner: "ส่งได้เท่าที่มี"), each person once, the others when the allowance is back.
+  const claims = new Set<string>(), sent: string[] = [], had = new Set<string>();
+  let left: number | null = 0, refuse = 0;
   const deps: GreetingDependencies = {
     claim: async key => !claims.has(key) && Boolean(claims.add(key)), release: async key => { claims.delete(key); },
-    owner: async () => ({ userId: 'owner', off: [] }), letters: async greeting => Array.from({ length: 10 }, (_, index) => ({ to: `U${index}`, body: `${greeting.eve ? 'eve' : 'day'} ${index}` })),
-    allowance: async () => left, send: async (_owner, _greeting, letters) => { sent.push(...letters.map(letter => letter.body)); return letters.length; },
+    owner: async () => ({ userId: 'owner', off: [] }),
+    letters: async greeting => Array.from({ length: 10 }, (_, index) => ({ to: `U${index}`, body: `${greeting.eve ? 'eve' : 'day'} ${index}` })).filter(letter => !had.has(letter.to)),
+    allowance: async () => left, mark: async (_greeting, letters) => { for (const letter of letters) had.add(letter.to); },
+    send: async (_owner, _greeting, letters) => {
+      const taken = letters.slice(0, letters.length - refuse);
+      for (const letter of letters.slice(taken.length)) had.delete(letter.to);
+      sent.push(...taken.map(letter => letter.body)); return taken.length;
+    },
     missed: async () => { throw new Error('not on the eve'); }, tellOwner: async () => undefined,
   };
-  // Too little of the month's allowance left tonight: nothing goes out and the morning, a new month, may still send.
-  assert.equal(await sendFestivalGreeting(EVENING, deps), null);
+  assert.equal(await sendFestivalGreeting(EVENING, deps), null, 'nothing left');
   assert.equal(claims.size, 0);
-  left = 10 + GREETING_EVE_KEEP;
-  assert.equal((await sendFestivalGreeting(EVENING, deps))?.delivered, 10);
+  left = 4; refuse = 1;
+  assert.deepEqual(await sendFestivalGreeting(EVENING, deps), { recipients: 10, delivered: 3 }, 'LINE had one fewer than it said');
+  left = 0; refuse = 0;
   assert.equal(await sendFestivalGreeting(at('2026-12-31T19:13:20'), deps), null);
-  assert.equal(await sendFestivalGreeting(at('2027-01-01T07:50:20'), deps), null);
-  assert.equal(sent.length, 10);
-  assert.ok(sent.every(body => body.startsWith('eve')));
+  left = 5;
+  assert.deepEqual(await sendFestivalGreeting(at('2026-12-31T22:01:20'), deps), { recipients: 7, delivered: 5 });
+  left = 300;
+  assert.deepEqual(await sendFestivalGreeting(at('2027-01-01T07:50:20'), deps), { recipients: 2, delivered: 2 });
+  assert.equal(await sendFestivalGreeting(at('2027-01-01T07:51:20'), deps), null);
+  assert.deepEqual(sent, ['eve 0', 'eve 1', 'eve 2', 'eve 3', 'eve 4', 'eve 5', 'eve 6', 'eve 7', 'day 8', 'day 9']);
 });
 
 test('the letters: each account’s own name and talk; one call a wording, the rest get the general words', async () => {

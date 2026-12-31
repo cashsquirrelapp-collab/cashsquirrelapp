@@ -10,9 +10,6 @@ import { greetingDue, type FestivalGreeting } from '../../../shared/festivals.js
 /** Messages LINE must still allow for each person, this one included: a greeting never uses up the month's work reminders. */
 export const GREETING_ALLOWANCE = 3;
 
-/** Kept for work reminders on the last evening of a month: tomorrow LINE's allowance starts again. */
-export const GREETING_EVE_KEEP = 20;
-
 /** One person's greeting: the LINE user and the words. */
 export interface GreetingLetter { to: string; body: string }
 
@@ -21,12 +18,14 @@ export interface GreetingDependencies {
   release(key: string): Promise<void>;
   /** The owner's account, and the greetings they took back. */
   owner(): Promise<{ userId: string; off: readonly string[] }>;
-  /** Everyone it goes to, with the words each of them gets. */
+  /** Everyone it still goes to, with the words each of them gets. */
   letters(greeting: FestivalGreeting): Promise<GreetingLetter[]>;
   /** What LINE still allows this month; null: no limit, or it could not be read. */
   allowance(): Promise<number | null>;
-  /** Sends it and keeps it in the history; how many it reached (0: LINE refused). */
-  send(userId: string, greeting: FestivalGreeting, letters: GreetingLetter[]): Promise<number>;
+  /** Notes who is about to get a New Year message, before it goes: a person is never greeted twice, whatever stops the run. */
+  mark(greeting: FestivalGreeting, letters: GreetingLetter[]): Promise<void>;
+  /** Sends it and keeps it in the history (`of`: everyone waiting for it); how many it reached (0: LINE refused). */
+  send(userId: string, greeting: FestivalGreeting, letters: GreetingLetter[], of: number): Promise<number>;
   /** Not sent for want of allowance: kept in the history as reaching nobody. */
   missed(userId: string, greeting: FestivalGreeting, recipients: number): Promise<void>;
   tellOwner(greeting: FestivalGreeting, words: string): Promise<unknown>;
@@ -46,14 +45,29 @@ export async function sendFestivalGreeting(now: Date, deps: GreetingDependencies
     [recipients, left] = await Promise.all([deps.letters(greeting), deps.allowance()]);
   } catch (error) { await deps.release(key).catch(() => undefined); throw error; }
   if (!recipients.length) return null;
-  // An evening greeting is the last of its month, and one that finds too little left waits for the morning's new allowance.
-  if (greeting.eve && left !== null && left < recipients.length + GREETING_EVE_KEEP) { await deps.release(key); return null; }
-  if (!greeting.eve && left !== null && left < recipients.length * GREETING_ALLOWANCE) {
+  const marked = async (letters: GreetingLetter[]) => {
+    try { await deps.mark(greeting, letters); }
+    catch (error) { await deps.release(key).catch(() => undefined); throw error; }
+  };
+  // The evening's goes to as many as LINE still allows (owner, 2026-12-31: "ส่งได้เท่าที่มี ... มีโควตา 15 ครั้งก็ส่ง 15 ครั้ง"); the others get
+  // theirs when the new month's allowance starts, that night or in the morning.
+  if (greeting.eve) {
+    const now = left === null ? recipients : recipients.slice(0, Math.max(0, left));
+    let delivered = 0;
+    if (now.length) {
+      await marked(now);
+      delivered = await deps.send(owner.userId, greeting, now, recipients.length);
+    }
+    if (delivered < recipients.length) await deps.release(key);
+    return delivered ? { recipients: recipients.length, delivered } : null;
+  }
+  if (left !== null && left < recipients.length * GREETING_ALLOWANCE) {
     await deps.missed(owner.userId, greeting, recipients.length);
     await deps.tellOwner(greeting, `ยังไม่ได้ส่งคำอวยพร${greeting.name}ให้ผู้ใช้ ${recipients.length} คนครับ\nโควตาข้อความ LINE เดือนนี้เหลือ ${left} ข้อความ เก็บไว้ให้การแจ้งเตือนงานก่อน`);
     return { recipients: recipients.length, delivered: 0 };
   }
-  const delivered = await deps.send(owner.userId, greeting, recipients);
+  await marked(recipients);
+  const delivered = await deps.send(owner.userId, greeting, recipients, recipients.length);
   if (!delivered) await deps.tellOwner(greeting, `ส่งคำอวยพร${greeting.name}ไม่สำเร็จครับ LINE ไม่รับข้อความ\nตรวจโควตาข้อความได้ใน LINE OA Manager`);
   return { recipients: recipients.length, delivered };
 }

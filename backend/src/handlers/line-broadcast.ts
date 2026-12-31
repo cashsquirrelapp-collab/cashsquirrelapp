@@ -190,7 +190,7 @@ export function letterParts(letters: readonly GreetingLetter[], general: string,
 }
 
 /** One multicast, tried twice with the same retry key (LINE then never sends it twice). */
-async function multicast(to: string[], messages: LineMessage[], token: string, fetcher: typeof fetch = fetch): Promise<boolean> {
+async function multicast(to: string[], messages: LineMessage[], token: string, fetcher: typeof fetch = fetch): Promise<'sent' | 'refused' | 'unknown'> {
   const key = randomUUID();
   const body = JSON.stringify({ to, messages: toneLineMessages(messages) });
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -199,11 +199,11 @@ async function multicast(to: string[], messages: LineMessage[], token: string, f
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'X-Line-Retry-Key': key },
         signal: AbortSignal.timeout(15000), body,
       });
-      if (response.ok || (response.status === 409 && response.headers.has('x-line-accepted-request-id'))) return true;
-      if (response.status >= 400 && response.status < 500) return false;
+      if (response.ok || (response.status === 409 && response.headers.has('x-line-accepted-request-id'))) return 'sent';
+      if (response.status >= 400 && response.status < 500) return 'refused';
     } catch { /* tried again below */ }
   }
-  return false;
+  return 'unknown';
 }
 
 async function history(db: Db, userId: string): Promise<LineBroadcastRecord[]> {
@@ -244,27 +244,56 @@ async function keepMissed(db: Db, userId: string, record: Omit<LineBroadcastReco
 }
 
 /** One send to every LINE user linked now, in parts of 500, then kept in the history. The caller holds its claim. Throws HttpError.
- *  `letters`: each person's own words instead of `body` (a New Year greeting). */
+ *  `own`: each person's words instead of `body` (a New Year greeting), of how many people waiting, and who LINE refused; what went
+ *  out in an earlier part of it is counted with it. */
 async function deliver(db: Db, userId: string, send: { id: string; body: string; imageUrls: string[]; thumb?: string; scheduledFor?: string; ratio?: string },
-  token: string, recipients: string[], letters?: readonly GreetingLetter[]): Promise<LineBroadcastRecord> {
+  token: string, recipients: string[], own?: { letters: readonly GreetingLetter[]; of: number; refused: string[]; delivered: number }): Promise<LineBroadcastRecord> {
+  const letters = own?.letters;
   const parts = letterParts(letters ?? recipients.map(to => ({ to, body: send.body })), send.body, letters ? callStop(LETTER_ROOM) : 1);
   let delivered = 0;
   for (let at = 0; at < parts.length; at += LETTERS_AT_ONCE) {
-    const sent = await Promise.all(parts.slice(at, at + LETTERS_AT_ONCE).map(async part => (
-      await multicast(part.to, lineBroadcastMessages(part.body, send.imageUrls, send.ratio), token) ? part.to.length : 0)));
+    const sent = await Promise.all(parts.slice(at, at + LETTERS_AT_ONCE).map(async part => {
+      const answer = await multicast(part.to, lineBroadcastMessages(part.body, send.imageUrls, send.ratio), token);
+      if (answer === 'refused') own?.refused.push(...part.to);
+      return answer === 'sent' ? part.to.length : 0;
+    }));
     delivered += sent.reduce((sum, count) => sum + count, 0);
   }
+  if (own) own.delivered = delivered;
   if (recipients.length && !delivered) throw new HttpError(502, 'LINE ไม่รับข้อความ กรุณาลองใหม่อีกครั้ง หรือตรวจโควตาข้อความใน LINE OA Manager');
   const pictures = send.imageUrls.length;
   const record: LineBroadcastRecord = {
     id: send.id, body: letters && parts.length > 1 ? `${send.body}\n(ส่งเป็นรายคน เรียกชื่อและใช้คำตามแต่ละคน)` : send.body,
-    at: new Date().toISOString(), recipients: recipients.length, delivered,
+    at: new Date().toISOString(), recipients: own?.of ?? recipients.length, delivered,
     ...(pictures ? { picture: true, pictures, ...(send.thumb ? { thumb: send.thumb } : {}) } : {}),
     ...(send.scheduledFor ? { scheduledFor: send.scheduledFor } : {}),
   };
-  try { await patchPrivate(userId, { lineBroadcasts: [record, ...(await history(db, userId))].slice(0, HISTORY) }); }
+  try {
+    const past = await history(db, userId), earlier = own && past.find(item => item.id === record.id);
+    if (earlier) { record.recipients += earlier.delivered; record.delivered += earlier.delivered; }
+    await patchPrivate(userId, { lineBroadcasts: [record, ...past.filter(item => item !== earlier)].slice(0, HISTORY) });
+  }
   catch { console.error('line-broadcast: sent, but the history could not be saved'); }
   return record;
+}
+
+/** One row a person for a New Year greeting, which may go out in two parts (services/lineFestivals.ts). */
+const greetedKey = (greeting: FestivalGreeting, to: string) => `${greeting.id}:${to}`;
+async function greetedAlready(db: Db, greeting: FestivalGreeting): Promise<Set<string>> {
+  const had = new Set<string>();
+  for (let from = 0; ; from += 1000) {
+    const page = await db.from('cashflow_delivery_claims').select('key').like('key', `${greeting.id}:%`).order('key').range(from, from + 999);
+    if (page.error) throw page.error;
+    const rows = (page.data ?? []) as { key: string }[];
+    for (const row of rows) had.add(row.key.slice(greeting.id.length + 1));
+    if (rows.length < 1000) return had;
+  }
+}
+async function forgetGreeted(db: Db, greeting: FestivalGreeting, people: readonly string[]): Promise<void> {
+  for (let at = 0; at < people.length; at += NAMES) {
+    const result = await db.from('cashflow_delivery_claims').delete().in('key', people.slice(at, at + NAMES).map(to => greetedKey(greeting, to)));
+    if (result.error) console.error('line-broadcast: a refused greeting could not be set to come again');
+  }
 }
 
 /** What a festival's greeting needs (services/lineFestivals.ts). Asked for only in the hour of one. */
@@ -276,13 +305,28 @@ function greetingDependencies(db: Db, token: string): GreetingDependencies {
       if (!userId) throw new Error('line-broadcast: no owner account for the greeting');
       return { userId, off: await greetingsOff(db, userId) };
     },
-    letters: greeting => greetingLetters(db, greeting),
+    letters: async greeting => {
+      const letters = await greetingLetters(db, greeting);
+      if (!greeting.personal) return letters;
+      const had = await greetedAlready(db, greeting);
+      return letters.filter(letter => !had.has(letter.to));
+    },
+    mark: async (greeting, letters) => {
+      if (!greeting.personal || !letters.length) return;
+      const result = await db.from('cashflow_delivery_claims').upsert(letters.map(letter => ({ key: greetedKey(greeting, letter.to) })), { onConflict: 'key', ignoreDuplicates: true });
+      if (result.error) throw result.error;
+    },
     allowance: async () => (await lineQuotaLeft(token)).left,
-    send: async (userId, greeting, letters) => {
-      const recipients = letters.map(letter => letter.to);
-      try { return (await deliver(db, userId, { id: greeting.id, body: greeting.body, imageUrls: [], scheduledFor: greeting.sendAt }, token, recipients, letters)).delivered; }
-      catch {
+    send: async (userId, greeting, letters, of) => {
+      const recipients = letters.map(letter => letter.to), own = { letters, of, refused: [] as string[], delivered: 0 };
+      try {
+        await deliver(db, userId, { id: greeting.id, body: greeting.body, imageUrls: [], scheduledFor: greeting.sendAt }, token, recipients, own);
+        // Refused for sure (the month's allowance ran out): theirs is still to come, tonight or in the morning.
+        if (greeting.eve) await forgetGreeted(db, greeting, own.refused);
+        return own.delivered;
+      } catch {
         console.error('line-broadcast: a greeting was refused by LINE');
+        if (greeting.eve) { await forgetGreeted(db, greeting, own.refused); return 0; }
         await keepMissed(db, userId, { id: greeting.id, body: greeting.body, recipients: recipients.length, scheduledFor: greeting.sendAt });
         return 0;
       }
