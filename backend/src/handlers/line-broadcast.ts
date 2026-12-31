@@ -173,7 +173,7 @@ export async function greetingLetters(db: Db, greeting: FestivalGreeting): Promi
     for (const row of (page.data ?? []) as { user_id: string; display_name: string | null }[]) names.set(row.user_id, row.display_name);
   }
   return people.map(({ lineUserId, account }) => ({ to: lineUserId, body: newYearWish({ name: names.get(account.user_id) ?? account.notif_settings?.userName,
-    talkMode: account.notif_settings?.talkMode, talkLearned: account.notif_settings?.talkLearned }, greeting.eve === true) }));
+    talkMode: account.notif_settings?.talkMode, talkLearned: account.notif_settings?.talkLearned }, greeting.eve === true, greeting.day.slice(0, 4)) }));
 }
 
 /** Calls left for the rest of the run, and how many go out side by side (LINE takes 200 multicasts a second). */

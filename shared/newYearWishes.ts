@@ -63,9 +63,10 @@ const ENDING: Readonly<Record<WishTone, string>> = {
   playful: ' เฮง ๆ รวย ๆ ตลอดปีเลยนะครับ',
 };
 
-/** The person's own New Year message; `eve`: sent on 31 December for the year about to begin. */
-export function newYearWish(person: WishPerson, eve: boolean): string {
+/** The person's own New Year message; `eve`: sent on 31 December for the year about to begin. `year` is said in LINE ("2027"), not
+ *  on the card, which shows its own. */
+export function newYearWish(person: WishPerson, eve: boolean, year?: string): string {
   const who = wishAddress(person.name), tone = wishTone(person), learned = readLearned(person.talkLearned);
-  const text = `${eve ? 'สวัสดีปีใหม่ล่วงหน้า' : 'สวัสดีปีใหม่'}ครับ${who ? ` ${who}` : ''}\nขอให้${eve ? 'ปีหน้า' : 'ปีนี้'}${WISH}${ENDING[tone]}`;
+  const text = `สวัสดีปีใหม่${year ? ` ${year} ` : ''}${eve ? 'ล่วงหน้า' : ''}ครับ${who ? ` ${who}` : ''}\nขอให้${eve ? 'ปีหน้า' : 'ปีนี้'}${WISH}${ENDING[tone]}`;
   return learnedStyle(learned) !== null && learned.emoji >= 0.35 && person.talkMode !== 'polite' ? `${text} 🎉` : text;
 }

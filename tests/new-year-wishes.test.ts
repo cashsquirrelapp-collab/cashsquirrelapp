@@ -48,6 +48,8 @@ test('every message there can be: the plain wish, polite, short, the name in it,
     assert.equal(/ล่วงหน้า/.test(text), /ปีหน้า/.test(text), text);
   }
   assert.ok(newYearWish({}, true).startsWith('สวัสดีปีใหม่ล่วงหน้าครับ\nขอให้ปีหน้า'));
+  assert.ok(newYearWish({ name: 'ฝน' }, true, '2027').startsWith('สวัสดีปีใหม่ 2027 ล่วงหน้าครับ คุณฝน\nขอให้ปีหน้า'));
+  assert.ok(newYearWish({ name: 'ฝน' }, false, '2027').startsWith('สวัสดีปีใหม่ 2027 ครับ คุณฝน\nขอให้ปีนี้'));
 });
 
 test('New Year 2027 goes out that evening; the morning is there only for an evening that could not send', async () => {
@@ -96,8 +98,8 @@ test('the letters: each account’s own name and talk; one call a wording, the r
       { user_id: 'd', notif_settings: { lineUserId: U(4), reengageOff: true } }]) } as never;
   const letters = await greetingLetters(db, greetingDue(EVENING)!);
   assert.deepEqual(letters.map(letter => letter.to), [U(1), U(2)]);
-  assert.match(letters[0]!.body, /^สวัสดีปีใหม่ล่วงหน้าครับ คุณฝน\n[^]*มีความสุขมาก ๆ นะครับ$/);
-  assert.match(letters[1]!.body, /^สวัสดีปีใหม่ล่วงหน้าครับ\n/);
+  assert.match(letters[0]!.body, /^สวัสดีปีใหม่ 2027 ล่วงหน้าครับ คุณฝน\n[^]*มีความสุขมาก ๆ นะครับ$/);
+  assert.match(letters[1]!.body, /^สวัสดีปีใหม่ 2027 ล่วงหน้าครับ\n/);
   // Another festival keeps its one message for everyone.
   const songkran = nextGreetings(at('2027-04-01T09:00:00'))[0]!;
   assert.deepEqual([...new Set((await greetingLetters(db, songkran)).map(letter => letter.body))], [songkran.body]);
