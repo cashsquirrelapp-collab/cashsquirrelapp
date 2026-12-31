@@ -5,21 +5,36 @@
 // 07:50 Bangkok: before the 08:00 reminders and reports, so the first words of the day are the greeting. A minute the job
 // reminders' run has (cloudflare/schedule.ts); not one of its quarter hours.
 // Every message counts in LINE's monthly allowance, so there are few of them, and none asks for anything.
+// New Year is said to each person by name and in their own way (owner, 2026-12-31; shared/newYearWishes.ts); the words here
+// then stand for it in the admin list and for anyone past the run's outside calls.
 
-export interface FestivalGreeting { id: string; name: string; day: string; sendAt: string; body: string }
+export interface FestivalGreeting { id: string; name: string; day: string; sendAt: string; body: string;
+  /** Written for each person (shared/newYearWishes.ts). */
+  personal?: true;
+  /** Sent the evening before, for the day about to begin. */
+  eve?: true }
 
 interface Festival { key: string; name: string;
   /** MM-DD every year, or the date of each year for those that follow the moon. */
   day: string | Readonly<Record<number, string>>;
   /** Even years the first, odd years the second, so last year's words are not above this year's in the chat. */
-  words: readonly [string, string] }
+  words: readonly [string, string];
+  personal?: true }
 
 const TIME = '07:50';
 /** How long after its time a greeting may still go out (a missed run); later than this the morning has gone. */
 const LATE_MINUTES = 60;
+/**
+ * New Year 2027 goes out on the evening of 31 December (owner, 2026-12-31: "อวยพรตอนนี้เลย"). Same id, same claim: whoever is
+ * greeted then is not greeted again at 07:50, and an evening that could not send leaves it to the morning.
+ */
+const EVES: Readonly<Record<string, { from: string; until: string; body: string }>> = {
+  'greeting-newyear-2027': { from: '2026-12-31T18:50:00+07:00', until: '2026-12-31T22:30:00+07:00',
+    body: 'สวัสดีปีใหม่ล่วงหน้าครับ ขอให้ปีหน้างานดี ๆ เข้ามาไม่ขาด ลูกค้าน่ารัก เงินโอนตรงเวลา แข็งแรง และได้พักเต็มที่ในวันที่ควรได้พักนะครับ' },
+};
 
 const FESTIVALS: readonly Festival[] = [
-  { key: 'newyear', name: 'วันขึ้นปีใหม่', day: '01-01', words: [
+  { key: 'newyear', name: 'วันขึ้นปีใหม่', day: '01-01', personal: true, words: [
     'สุขสันต์วันปีใหม่ครับ ขอให้ปีนี้แข็งแรง งานดี ๆ เข้ามาไม่ขาด และได้พักเต็มที่ในวันที่ควรได้พักนะครับ ปีนี้มีอะไรให้จำ บอกกระรอกได้เหมือนเดิมครับ',
     'สวัสดีปีใหม่ครับ ขอให้ปีนี้งานเข้าไม่ขาด ลูกค้าน่ารัก เงินโอนตรงเวลา และมีวันหยุดให้พักจริง ๆ นะครับ ขอบคุณที่ให้กระรอกช่วยดูแลงานครับ',
   ] },
@@ -47,13 +62,26 @@ function greetingOf(festival: Festival, year: number): FestivalGreeting | null {
   const day = typeof festival.day === 'string' ? festival.day : festival.day[year];
   if (!day) return null;
   return { id: `greeting-${festival.key}-${year}`, name: festival.name, day: `${year}-${day}`,
-    sendAt: new Date(`${year}-${day}T${TIME}:00+07:00`).toISOString(), body: festival.words[Math.abs(year) % 2]! };
+    sendAt: new Date(`${year}-${day}T${TIME}:00+07:00`).toISOString(), body: festival.words[Math.abs(year) % 2]!,
+    ...(festival.personal ? { personal: true as const } : {}) };
+}
+/** The greeting as said the evening before, for one set so (EVES). */
+function eveOf(greeting: FestivalGreeting): FestivalGreeting | null {
+  const eve = EVES[greeting.id];
+  return eve ? { ...greeting, body: eve.body, sendAt: new Date(eve.from).toISOString(), eve: true } : null;
+}
+/** The eve's greeting while it is that evening (from its time until midnight), and until when it may still go out. */
+function eveNow(now: Date): { greeting: FestivalGreeting; open: boolean } | null {
+  const tomorrow = today(new Date(now.getTime() + 86_400_000)), greeting = tomorrow && eveOf(tomorrow);
+  if (!greeting || now.getTime() < Date.parse(greeting.sendAt)) return null;
+  return { greeting, open: now.getTime() < Date.parse(EVES[greeting.id]!.until) };
 }
 
 /** The greetings still to come within a year, soonest first. */
 export function nextGreetings(now: Date): FestivalGreeting[] {
   const year = new Date(now.getTime() + 7 * 3_600_000).getUTCFullYear(), until = now.getTime() + 365 * 86_400_000;
   return [year, year + 1].flatMap(at => FESTIVALS.map(festival => greetingOf(festival, at)))
+    .map(item => item && (eveOf(item) ?? item))
     .filter((item): item is FestivalGreeting => item !== null && Date.parse(item.sendAt) > now.getTime() && Date.parse(item.sendAt) <= until)
     .sort((a, b) => a.sendAt.localeCompare(b.sendAt));
 }
@@ -64,13 +92,16 @@ const today = (now: Date) => {
 };
 /** The greeting whose time has come, for the hour after it. */
 export function greetingDue(now: Date): FestivalGreeting | null {
+  const eve = eveNow(now);
+  if (eve) return eve.open ? eve.greeting : null;
   const item = today(now), late = item ? now.getTime() - Date.parse(item.sendAt) : -1;
   return item && late >= 0 && late < LATE_MINUTES * 60_000 ? item : null;
 }
 /** Today's greeting once its time has passed, so เลขา knows what "เช่นกันครับ" answers (ai/prompt.ts). */
 export function greetingSaid(now: Date): FestivalGreeting | null {
-  const item = today(now);
-  return item && now.getTime() >= Date.parse(item.sendAt) ? item : null;
+  const item = today(now), eve = eveNow(now)?.greeting;
+  if (eve) return { ...eve, name: `วันก่อน${eve.name}` };
+  return item && (EVES[item.id] || now.getTime() >= Date.parse(item.sendAt)) ? item : null;
 }
 /** Whether this Bangkok day has a greeting: nothing else says hello first on it. */
 export const isGreetingDay = (now: Date): boolean => today(now) !== null;

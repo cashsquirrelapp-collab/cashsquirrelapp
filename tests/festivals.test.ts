@@ -47,7 +47,7 @@ function harness(patch: Partial<GreetingDependencies> = {}, people = 40) {
   const deps: GreetingDependencies = {
     claim: async key => { log.push(`claim ${key}`); if (claims.has(key)) return false; claims.add(key); return true; },
     release: async key => { claims.delete(key); log.push('release'); },
-    owner: async () => ({ userId: 'owner', off: [] }), recipients: async () => Array.from({ length: people }, (_, index) => `U${index}`), allowance: async () => null,
+    owner: async () => ({ userId: 'owner', off: [] }), letters: async greeting => Array.from({ length: people }, (_, index) => ({ to: `U${index}`, body: greeting.body })), allowance: async () => null,
     send: async (_owner, greeting, to) => { log.push(`send ${greeting.id} ${to.length}`); return to.length; },
     missed: async (_owner, greeting, count) => { log.push(`missed ${greeting.id} ${count}`); }, tellOwner: async (_greeting, words) => { log.push(`owner ${words.split('\n')[0]}`); },
     ...patch,
@@ -69,7 +69,7 @@ test('one the owner took back is not sent; a failed read is tried again the next
   assert.equal(await sendFestivalGreeting(NEW_YEAR, off.deps), null);
   assert.ok(!off.log.some(line => /send|release/.test(line)));
   let broken = true;
-  const flaky = harness({ recipients: async () => { if (broken) throw new Error('down'); return ['U1']; } });
+  const flaky = harness({ letters: async () => { if (broken) throw new Error('down'); return [{ to: 'U1', body: 'x' }]; } });
   await assert.rejects(sendFestivalGreeting(NEW_YEAR, flaky.deps));
   broken = false;
   assert.equal((await sendFestivalGreeting(at('2027-01-01T07:51:00'), flaky.deps))?.delivered, 1);

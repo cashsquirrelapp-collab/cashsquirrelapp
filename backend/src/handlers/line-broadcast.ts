@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { FEEDBACK_ASK } from '../../../shared/lineFeedback.js';
-import { nextGreetings } from '../../../shared/festivals.js';
+import { nextGreetings, type FestivalGreeting } from '../../../shared/festivals.js';
+import { newYearWish } from '../../../shared/newYearWishes.js';
 import { REENGAGE_OFF } from '../../../shared/reengage.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { HttpError, withGuard } from '../http/guard.js';
@@ -9,13 +10,14 @@ import { patchPrivate } from '../repositories/accounts.js';
 import { claimDelivery, releaseDelivery } from '../repositories/deliveries.js';
 import { ownerUserId, systemRole } from '../repositories/roles.js';
 import { canViewAdminAnalytics } from '../security/adminAnalyticsAccess.js';
+import { callStop } from '../security/callCount.js';
 import { rateLimit } from '../security/rateLimit.js';
 import { requireUser } from '../security/session.js';
 import { stagingLineAllowed } from '../security/staging.js';
 import { adminRecipients, lineQuotaLeft, retryKey } from '../services/adminProfitReportRun.js';
 import type { LineMessage, LineQuickReply } from '../services/line.js';
 import { decodeDocumentImage, MAX_DOCUMENT_IMAGE_BYTES, storeDocumentImage } from '../services/lineDocumentImage.js';
-import { sendFestivalGreeting, type GreetingDependencies } from '../services/lineFestivals.js';
+import { sendFestivalGreeting, type GreetingDependencies, type GreetingLetter } from '../services/lineFestivals.js';
 import { toneLineMessages } from '../services/lineTone.js';
 import { ownerDeliveryDeps } from '../services/ownerAlerts.js';
 
@@ -131,22 +133,62 @@ export function lineBroadcastMessages(body: string, imageUrls: string | readonly
 
 type Db = ReturnType<typeof getSupabaseAdmin>;
 
-/** LINE users of accounts that may get it: linked, not paused or closing, not asked to stop. */
-export async function lineBroadcastRecipients(db: Db): Promise<string[]> {
-  const rows: { user_id: string; notif_settings: { lineUserId?: string | null; reengageOff?: boolean } | null }[] = [];
+interface BroadcastAccount { user_id: string; onboarding?: unknown;
+  notif_settings: { lineUserId?: string | null; reengageOff?: boolean; userName?: unknown; talkMode?: unknown; talkLearned?: unknown } | null }
+
+/** Accounts that may get it: linked, not paused or closing, not asked to stop; each LINE user once. */
+async function broadcastAccounts(db: Db, columns = 'user_id,notif_settings'): Promise<{ lineUserId: string; account: BroadcastAccount }[]> {
+  const rows: BroadcastAccount[] = [];
   for (let offset = 0; ; offset += 1000) {
-    const page = await db.from('cashflow_account_snapshot').select('user_id,notif_settings').not('notif_settings->>lineUserId', 'is', null)
+    const page = await db.from('cashflow_account_snapshot').select(columns).not('notif_settings->>lineUserId', 'is', null)
       .order('user_id').range(offset, offset + 999);
     if (page.error) throw page.error;
-    rows.push(...((page.data ?? []) as typeof rows));
+    rows.push(...((page.data ?? []) as unknown as BroadcastAccount[]));
     if ((page.data ?? []).length < 1000) break;
   }
   const pauses = await db.from('cashflow_account_pauses').select('user_id').limit(10_000);
   if (pauses.error) throw pauses.error;
   const paused = new Set(((pauses.data ?? []) as { user_id: string }[]).map(row => row.user_id));
-  const ids = rows.filter(row => !paused.has(row.user_id) && row.notif_settings?.reengageOff !== true)
-    .map(row => row.notif_settings?.lineUserId ?? '').filter(id => /^U[0-9a-f]{32}$/.test(id) && stagingLineAllowed(id));
-  return [...new Set(ids)];
+  const people = new Map<string, BroadcastAccount>();
+  for (const row of rows) {
+    const id = row.notif_settings?.lineUserId ?? '';
+    if (paused.has(row.user_id) || row.notif_settings?.reengageOff === true || people.has(id) || !/^U[0-9a-f]{32}$/.test(id) || !stagingLineAllowed(id)) continue;
+    people.set(id, row);
+  }
+  return [...people].map(([lineUserId, account]) => ({ lineUserId, account }));
+}
+/** The LINE users a send goes to. */
+export const lineBroadcastRecipients = async (db: Db): Promise<string[]> => (await broadcastAccounts(db)).map(person => person.lineUserId);
+
+const NAMES = 150;
+/** A festival's greeting for everyone; New Year's by name, in each person's own way (shared/newYearWishes.ts). */
+export async function greetingLetters(db: Db, greeting: FestivalGreeting): Promise<GreetingLetter[]> {
+  if (!greeting.personal) return (await lineBroadcastRecipients(db)).map(to => ({ to, body: greeting.body }));
+  // Without the kind of work a wish is only more general: that alone never stops the greeting.
+  const people = await broadcastAccounts(db, 'user_id,notif_settings,onboarding:settings->onboarding').catch(() => broadcastAccounts(db));
+  const names = new Map<string, unknown>();
+  for (let at = 0; at < people.length; at += NAMES) {
+    // The account's name, as เลขา calls them in the chat.
+    const page = await db.from('cashflow_profiles').select('user_id,display_name').in('user_id', people.slice(at, at + NAMES).map(person => person.account.user_id));
+    if (page.error) throw page.error;
+    for (const row of (page.data ?? []) as { user_id: string; display_name: string | null }[]) names.set(row.user_id, row.display_name);
+  }
+  return people.map(({ lineUserId, account }) => ({ to: lineUserId, body: newYearWish({
+    id: account.user_id, name: names.get(account.user_id) ?? account.notif_settings?.userName, talkMode: account.notif_settings?.talkMode,
+    talkLearned: account.notif_settings?.talkLearned, onboarding: account.onboarding }, Number(greeting.day.slice(0, 4)), greeting.eve === true) }));
+}
+
+/** Calls left for the rest of the run, and how many go out side by side (LINE takes 200 multicasts a second). */
+const LETTER_ROOM = 60;
+const LETTERS_AT_ONCE = 8;
+/** The people of one wording together, so each wording is one call; past the run's calls the rest get the general words. */
+export function letterParts(letters: readonly GreetingLetter[], general: string, calls: number): { to: string[]; body: string }[] {
+  const byBody = new Map<string, string[]>();
+  for (const letter of letters) byBody.set(letter.body, [...(byBody.get(letter.body) ?? []), letter.to]);
+  const all = [...byBody].map(([body, to]) => ({ body, to })), own = all.slice(0, Math.max(0, calls));
+  const rest = all.slice(own.length).flatMap(part => part.to);
+  return [...own, ...(rest.length ? [{ body: general, to: rest }] : [])]
+    .flatMap(part => Array.from({ length: Math.ceil(part.to.length / MULTICAST) }, (_, index) => ({ body: part.body, to: part.to.slice(index * MULTICAST, (index + 1) * MULTICAST) })));
 }
 
 /** One multicast, tried twice with the same retry key (LINE then never sends it twice). */
@@ -203,19 +245,22 @@ async function keepMissed(db: Db, userId: string, record: Omit<LineBroadcastReco
   catch { console.error('line-broadcast: the refused send could not be kept in the history'); }
 }
 
-/** One send to every LINE user linked now, in parts of 500, then kept in the history. The caller holds its claim. Throws HttpError. */
+/** One send to every LINE user linked now, in parts of 500, then kept in the history. The caller holds its claim. Throws HttpError.
+ *  `letters`: each person's own words instead of `body` (a New Year greeting). */
 async function deliver(db: Db, userId: string, send: { id: string; body: string; imageUrls: string[]; thumb?: string; scheduledFor?: string; ratio?: string },
-  token: string, recipients: string[]): Promise<LineBroadcastRecord> {
-  const messages = lineBroadcastMessages(send.body, send.imageUrls, send.ratio);
+  token: string, recipients: string[], letters?: readonly GreetingLetter[]): Promise<LineBroadcastRecord> {
+  const parts = letterParts(letters ?? recipients.map(to => ({ to, body: send.body })), send.body, letters ? callStop(LETTER_ROOM) : 1);
   let delivered = 0;
-  for (let at = 0; at < recipients.length; at += MULTICAST) {
-    const part = recipients.slice(at, at + MULTICAST);
-    if (await multicast(part, messages, token)) delivered += part.length;
+  for (let at = 0; at < parts.length; at += LETTERS_AT_ONCE) {
+    const sent = await Promise.all(parts.slice(at, at + LETTERS_AT_ONCE).map(async part => (
+      await multicast(part.to, lineBroadcastMessages(part.body, send.imageUrls, send.ratio), token) ? part.to.length : 0)));
+    delivered += sent.reduce((sum, count) => sum + count, 0);
   }
   if (recipients.length && !delivered) throw new HttpError(502, 'LINE ไม่รับข้อความ กรุณาลองใหม่อีกครั้ง หรือตรวจโควตาข้อความใน LINE OA Manager');
   const pictures = send.imageUrls.length;
   const record: LineBroadcastRecord = {
-    id: send.id, body: send.body, at: new Date().toISOString(), recipients: recipients.length, delivered,
+    id: send.id, body: letters && parts.length > 1 ? `${send.body}\n(ส่งเป็นรายคน เรียกชื่อและใช้คำตามแต่ละคน)` : send.body,
+    at: new Date().toISOString(), recipients: recipients.length, delivered,
     ...(pictures ? { picture: true, pictures, ...(send.thumb ? { thumb: send.thumb } : {}) } : {}),
     ...(send.scheduledFor ? { scheduledFor: send.scheduledFor } : {}),
   };
@@ -233,10 +278,11 @@ function greetingDependencies(db: Db, token: string): GreetingDependencies {
       if (!userId) throw new Error('line-broadcast: no owner account for the greeting');
       return { userId, off: await greetingsOff(db, userId) };
     },
-    recipients: () => lineBroadcastRecipients(db),
+    letters: greeting => greetingLetters(db, greeting),
     allowance: async () => (await lineQuotaLeft(token)).left,
-    send: async (userId, greeting, recipients) => {
-      try { return (await deliver(db, userId, { id: greeting.id, body: greeting.body, imageUrls: [], scheduledFor: greeting.sendAt }, token, recipients)).delivered; }
+    send: async (userId, greeting, letters) => {
+      const recipients = letters.map(letter => letter.to);
+      try { return (await deliver(db, userId, { id: greeting.id, body: greeting.body, imageUrls: [], scheduledFor: greeting.sendAt }, token, recipients, letters)).delivered; }
       catch {
         console.error('line-broadcast: a greeting was refused by LINE');
         await keepMissed(db, userId, { id: greeting.id, body: greeting.body, recipients: recipients.length, scheduledFor: greeting.sendAt });
