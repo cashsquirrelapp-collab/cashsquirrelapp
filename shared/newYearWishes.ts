@@ -33,7 +33,8 @@ export function wishAddress(value: unknown): string | null {
   if (/[^\p{Script=Thai}\p{Script=Latin}\s'’.&-]/u.test(name.replace(/\p{M}/gu, ''))) return null;
   if (SHOP.test(name)) return name.length <= 30 ? name : null;
   const words = name.split(' ');
-  if (words.length > 1) name = name.replace(/^(?:นาย|นางสาว|น\.\s?ส\.|นาง|mr\.?|mrs\.?|ms\.?|miss)\s*(?=\S{2})/iu, '');
+  if (words.length > 1) name = name.replace(/^(?:(?:นาย(?!น์)|นางสาว|น\.\s?ส\.|นาง(?!ฟ้า))\s*|(?:mr|mrs|ms|miss|dr|khun|ceo|cto|cfo|coo|founder|boss)[.\s]\s*)(?=\S{2})/iu, '');
+  else if (/^(?:mr|mrs|ms|miss|dr|ceo|cto|cfo|coo|founder|boss)\.?$/iu.test(name)) return null;
   name = name.replace(/^คุณ\s*(?=[\p{L}])/u, '');
   if (TITLED.test(name)) {
     const [first, second] = name.split(' ');
