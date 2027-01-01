@@ -9,7 +9,7 @@ import { addParts, editPart, partsCalled, partsOf, partClosed, partStagePatch, p
 import { PIECE_TIMES_MAX, addExtra, addPieceExtra, basePrice, countPiece, dropPieces, editExtra, extraAmount, extrasEdit, extrasOf, pieceAmount, pieceTimes, stageExtras, tidyTerms } from '../../../shared/jobExtras.js';
 import { backToWork, takesUpAgain } from '../../../shared/jobStage.js';
 import { deliveryDayOf } from '../../../shared/deliveryDay.js';
-import { ownStageOf, stagePatch, NO_STAGE, workStagesOf, type WorkStage } from '../../../shared/workStages.js';
+import { groupNamesOf, ownStageOf, stagePatch, NO_STAGE, workStagesOf, type WorkStage } from '../../../shared/workStages.js';
 import { piecesWords, setUpBoard, stageNamed, workAboutOf, workTemplatesOf, type BoardSetup } from '../../../shared/workBoard.js';
 import { roundMoney } from '../../../shared/wht.js';
 import type { AppSettings, Job, JobExtra, JobPart } from '../../../shared/types.js';
@@ -32,7 +32,7 @@ export const BOARD_SETUP_TOOL: ToolSpec = { name: 'propose_setup_board', descrip
 } } };
 /** On propose_add_job and propose_edit_job, only with the board's other tools. */
 export const BOARD_JOB_FIELDS = {
-  work_status: str('Its status on the board, by name (from work_board or propose_setup_board); empty string for none. Not its delivery or payment'),
+  work_status: str('Its status on the board, by name (from work_board or propose_setup_board); empty string for none. Always given when they say one for the job ("ขึ้นสถานะว่ากำลังทำ"), กำลังทำ too: delivered and payment_status do not set it'),
   pieces: { type: 'array', maxItems: 40, description: 'งานย่อย to add inside this one job (a lot sold together, or its steps); their money stays on the job', items: { type: 'object', properties: {
     name: str('e.g. "คลิป"'), count: { type: 'integer', minimum: 1, maximum: PARTS_MAX, description: 'How many of it: คลิป × 30 (default 1)' },
     first_date: str('YYYY-MM-DD the first is due, if said'), every_days: { type: 'integer', minimum: 0, maximum: 365, description: 'Days between them, if said' } }, required: ['name'] } },
@@ -122,6 +122,36 @@ export async function executeBoardTool(name: string, args: Record<string, unknow
 const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const shortDay = (key: string) => `${Number(key.slice(8, 10))} ${MONTHS[Number(key.slice(5, 7)) - 1]}`;
 const unknownStatus = (stages: readonly WorkStage[], typed: string) => `บอร์ดยังไม่มีสถานะ "${typed}"${stages.length ? ` ที่มีคือ ${stages.map(item => item.label).join(', ')}` : ''} ถ้าผู้ใช้ต้องการสถานะนี้ เรียก propose_setup_board เพิ่มก่อน แล้วเรียกอีกครั้ง`;
+/** What the app itself calls work that is not sent yet. */
+const WORKING = 'กำลังทำ';
+// After the name of a status: the end, a mark, or a word that goes on with the sentence ("กำลังทำอยู่นะ"); "กำลังทำสี" is another status.
+const STATUS_END = /^(?:$|[\s,.;:/|()"'“”]|อยู่|แล้ว|นะ|ครับ|ค่ะ|คะ|คับ|จ้า|ไว้|ไป|ก่อน|เลย|ด้วย|หน่อย|ให้|ลูกค้า|ยัง|และ|ยอด|ราคา)/u;
+/** Money said in a message, a part of the same job's money (มัดจำ, งวด) left out. */
+const amountsIn = (text: string) => (text.replace(/(?:มัดจำ|งวด\S*)\s*[\d,]+/gu, ' ').match(/\d[\d,]*(?:\.\d+)?\s*(?:บาท|฿|พัน|หมื่น|แสน|k\b)|(?<![\d,.:/-])\d{1,3}(?:,\d{3})+|(?<![\d,.:/-])(?!25[67]\d(?!\d)|202\d(?!\d))\d{3,}/giu) ?? []).length;
+/**
+ * The status a message names for its one new job ("ขึ้นสถานะว่ากำลังทำ แล้วก็ยังไม่จ่าย"), for a call that left it out (owner, 2027-01-01, a LINE
+ * screenshot: the job was saved right but stood under ยังไม่มีสถานะ: "บอกว่าให้ขึ้นสถานะว่ากำลังทำมันไม่ยอมขึ้นให้"). One of the account's own, or กำลังทำ,
+ * the one everybody says. Anything less plain (two statuses, two amounts, other words) is the model's to read.
+ */
+export function statusSaid(text: string | undefined, stages: readonly WorkStage[]): string | null {
+  const said = (text ?? '').normalize('NFC').replace(/\s+/g, ' ').toLowerCase(), at = said.split('สถานะ');
+  if (at.length !== 2 || amountsIn(said) > 1) return null;
+  const labels = [...stages.map(stage => stage.label), WORKING].sort((one, other) => other.length - one.length);
+  // "สถานะว่า…", "สถานะงานเป็น…": a word before the name is stepped over, unless the name begins with it ("งานเข้า").
+  for (let rest = at[1], before = ''; rest !== before; before = rest, rest = rest.replace(/^(?:\s+|ของ|งาน|ว่า|เป็น|คือ|ไว้|ที่|[:="'“])/u, '')) {
+    const named = labels.find(label => rest.startsWith(label.toLowerCase()) && STATUS_END.test(rest.slice(label.length)));
+    if (named) return named;
+  }
+  return null;
+}
+/** Statuses said in a list of records that the board does not have yet: added first, so no record is left out for one. */
+export function statusesMissing(records: readonly Record<string, unknown>[], board: BoardNow): string | null {
+  const stages = workStagesOf(board.settings), typed = records.map(item => (item.kind === 'job' && typeof item.work_status === 'string' ? item.work_status.trim() : '')).filter(Boolean);
+  const missing = [...new Set(typed)].filter(name => !stageNamed(stages, name) && !isNoStatus(name, board, true));
+  return missing.length ? unknownStatus(stages, missing.join('", "')) : null;
+}
+/** The board's own name for work with no status; on an account with no status of its own, กำลังทำ is what every unsent job already says. */
+const isNoStatus = (typed: string, board: BoardNow, fresh: boolean) => typed === groupNamesOf(board.settings).none || (fresh && typed === WORKING && !workStagesOf(board.settings).length);
 /** A file sent in LINE and not kept yet (gateway.ts reads FILE1 into its id). */
 export interface HeldFile { id: string; name: string; /** When, in words for the model. */ sent?: string }
 const heldOf = (value: unknown, held: readonly HeldFile[]) => (Array.isArray(value) ? [...new Set(value.map(String))] : []).map(id => held.find(file => file.id === id) ?? null);
@@ -224,7 +254,7 @@ export function applyBoardFields(args: Record<string, unknown>, record: Record<s
   };
   if (typeof args.work_status === 'string') {
     const typed = args.work_status.trim(), stage = typed ? stageNamed(stages, typed) : undefined;
-    if (typed && !stage) return unknownStatus(stages, typed);
+    if (typed && !stage && !isNoStatus(typed, board, fresh)) return unknownStatus(stages, typed);
     const now = ownStageOf(record as unknown as Job, stages);
     // Said to be delivered in the same breath, it stays delivered; else a status of the work takes a delivered job up again.
     const again = !fresh && args.delivered !== true && takesUpAgain(record as unknown as Job, stage);

@@ -79,7 +79,7 @@ const QUESTION = /[?？]|ไหม|มั้ย|หรือเปล่า|ร�
 const DOCUMENT = /ใบเสนอราคา|ใบแจ้งหนี้|ใบวางบิล|ใบกำกับ|ออกใบเสร็จ|ทำใบเสร็จ/;
 const EDIT = /^(?:แก้|ลบ|เปลี่ยน|ย้าย|ยกเลิก|เลื่อน|ค้นหา|หา|ดู)/;
 const CLOSING = /^(?:ขอบคุณ|ขอบใจ|ครับ|ค่ะ|คะ|จ้า|ตามนี้|แค่นี้|ประมาณนี้|เท่านี้)/;
-const PARTICLE = /\s*(?:นะ(?:ครับ|คะ|คับ)?|ครับ|ค่ะ|คะ|จ้า|จ้ะ|คับ|ด้วย|หน่อย)\s*$/;
+const PARTICLE = /\s*(?:(?<!สถา)นะ(?:ครับ|คะ|คับ)?|ครับ|ค่ะ|คะ|จ้า|จ้ะ|คับ|ด้วย|หน่อย)\s*$/;
 
 const MONTHS = ['มกราคม|ม\\.?ค\\.?', 'กุมภาพันธ์|ก\\.?พ\\.?', 'มีนาคม|มี\\.?ค\\.?', 'เมษายน|เม\\.?ย\\.?', 'พฤษภาคม|พ\\.?ค\\.?',
   'มิถุนายน|มิ\\.?ย\\.?', 'กรกฎาคม|ก\\.?ค\\.?', 'สิงหาคม|ส\\.?ค\\.?', 'กันยายน|ก\\.?ย\\.?', 'ตุลาคม|ต\\.?ค\\.?', 'พฤศจิกายน|พ\\.?ย\\.?', 'ธันวาคม|ธ\\.?ค\\.?'];
@@ -338,8 +338,9 @@ export const HAND_OVER_MAX_LINES = 45;
 const secondAmount = (entry: Entry) => entry.amount !== null && (takeAmount(entry.name).amount ?? 0) >= 100;
 /** The lines are not plainly one record each: names or headings on lines of their own, or lines with more than one amount. */
 export function unsureEntries(entries: Entry[]): boolean {
-  // A commission line may hold a percentage of sales ("5% จากยอดขาย 120,000"): เลขา works the sum out, not a rule.
-  return entries.filter(entry => entry.amount === null).length >= 2 || entries.some(secondAmount) || entries.some(entry => entry.unclear || COMMISSION.test(entry.text));
+  // A commission line may hold a percentage of sales ("5% จากยอดขาย 120,000"): เลขา works the sum out, not a rule. A job with a status of the
+  // board ("งานถ่ายรูป 5000 สถานะรอบรีฟ") is เลขา's too: a rule does not know the account's statuses and left the words in the name.
+  return entries.filter(entry => entry.amount === null).length >= 2 || entries.some(secondAmount) || entries.some(entry => entry.unclear || COMMISSION.test(entry.text) || (entry.kind === 'job' && entry.text.includes('สถานะ')));
 }
 
 /** A line that is only a detail ("ส่ง 8 ม.ค.", "เครดิต 30 วัน", "หัก 3%") belongs to the record written above it. */
@@ -703,7 +704,8 @@ export function listedRecordCall(item: Record<string, unknown>, today: string): 
   const note = typeof item.note === 'string' ? item.note.replace(/\s+/g, ' ').trim().slice(0, 300) : '';
   const { credit_term_days: term, [PAY_DAY_UNSAID]: unsaid, ...rest } = call.args;
   // A due date said on the list is the day the money is expected; without one it has no day yet.
-  return { name: call.name, args: { ...rest, ...(due && call.args.payment_status === 'unpaid' ? { pay_date: due } : term !== undefined ? { credit_term_days: term, ...(unsaid ? { [PAY_DAY_UNSAID]: true } : {}) } : {}), ...(note ? { note } : {}) } };
+  const status = typeof item.work_status === 'string' ? item.work_status.trim() : '';
+  return { name: call.name, args: { ...rest, ...(status ? { work_status: status } : {}), ...(due && call.args.payment_status === 'unpaid' ? { pay_date: due } : term !== undefined ? { credit_term_days: term, ...(unsaid ? { [PAY_DAY_UNSAID]: true } : {}) } : {}), ...(note ? { note } : {}) } };
 }
 
 const FAMILY = /^(?:คุณ)?(?:แม่|พ่อ|ป้า|ลุง|น้า|อา|ยาย|ตา|ปู่|ย่า|ญาติ|แฟน|สามี|ภรรยา|เพื่อน|พี่สาว|พี่ชาย|น้องสาว|น้องชาย)\S{0,12}$/;

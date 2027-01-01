@@ -35,7 +35,7 @@ import { photoFor, type Pictured } from '../../../shared/jobPicture.js';
 import { DOCUMENT_ACTION_TOOLS, executeDocumentAction, isDocumentActionTool } from './documentActions.js';
 import { RECORD_ACTION_TOOLS, executeRecordAction, isRecordActionTool } from './recordActions.js';
 import { APPOINTMENT_ACTION_TOOLS, APPOINTMENT_READ_TOOLS, executeAppointmentTool, isAppointmentTool } from './appointmentTools.js';
-import { applyBoardFields, BOARD_JOB_FIELDS, BOARD_READ_TOOL, BOARD_SETUP_TOOL, boardMoveOf, boardNow, executeBoardTool, isBoardTool, type HeldFile } from './boardTools.js';
+import { applyBoardFields, BOARD_JOB_FIELDS, BOARD_READ_TOOL, BOARD_SETUP_TOOL, boardMoveOf, boardNow, executeBoardTool, isBoardTool, statusesMissing, statusSaid, type HeldFile } from './boardTools.js';
 import { ownStageOf, workStagesOf } from '../../../shared/workStages.js';
 import { piecesWords, workAboutOf } from '../../../shared/workBoard.js';
 import { appointmentsOf, remindersInMonth } from '../../../shared/appointments.js';
@@ -211,7 +211,7 @@ const ACTION_TOOLS: ToolSpec[] = [
       kind: { type: 'string', enum: ['expense', 'income', 'job'], description: 'expense: money paid out. income: money already received. job: work, or money still to come in (not received yet).' },
       name: str('What it is, in the user\'s words'), amount: numArg('Baht, above 0'),
       date: str('YYYY-MM-DD it happened (omit: today)'), client: str('income/job: who pays, when the list says'),
-      delivery_date: str('job: YYYY-MM-DD the work is to be sent ("ส่ง 8 ม.ค."), or was sent'), due_date: str('job: YYYY-MM-DD the money is due, when the list says'), delivered: { type: 'boolean', description: 'job: false when the list says it is not sent yet (omit when not said: sent)' },
+      delivery_date: str('job: YYYY-MM-DD the work is to be sent ("ส่ง 8 ม.ค."), or was sent'), due_date: str('job: YYYY-MM-DD the money is due, when the list says'), delivered: { type: 'boolean', description: 'job: false when the list says it is not sent yet (omit when not said: sent)' }, work_status: str('job: its status on the board, by name, when the list says one ("สถานะดราฟ 1")'),
       category: str('expense: its category, when clear'), note: str('job: a short note, e.g. how the amount adds up'),
     }, ['kind', 'name', 'amount']) },
   }, ['records']) },
@@ -549,6 +549,8 @@ export function createToolbox(context: ToolContext) {
   const withBorn = () => ({ ...user, jobs: [...jobs(), ...(born as unknown as Job[])] }) as typeof user;
   // The work board as this answer has it so far (boardTools.ts).
   const board = boardNow(context);
+  // A status said but not on the board is sent back once to be added first; after that the job is saved without it.
+  let askedForStatus = false;
   // Reuse the same read within one answer. A failed read remains an error, never an empty list.
   let vaultRead: ReturnType<VaultLoader> | undefined;
   const loadVaultFiles = context.loadVaultFiles ? () => (vaultRead ??= context.loadVaultFiles!()) : undefined;
@@ -882,6 +884,13 @@ export function createToolbox(context: ToolContext) {
         const name = String(args.name || '').trim();
         const isDate = (raw: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(raw || ''));
         if (noPayDay) args[PAY_DAY_UNSAID] = true;
+        // "ขึ้นสถานะว่ากำลังทำ" with the new job, left out of the call (boardTools.ts statusSaid).
+        if (!held && args.type !== OTHER_INCOME_TYPE && !String(args.work_status ?? '').trim()) {
+          const said = statusSaid(context.requestText, workStagesOf(board.settings));
+          const missing = said ? statusesMissing([{ kind: 'job', work_status: said }], board) : null;
+          if (said && !missing) args.work_status = said;
+          else if (missing && !askedForStatus && !context.hasAttachment) { askedForStatus = true; return fail(missing); }
+        }
         // Money dated ahead has not come: it is the day the client pays (owner, 2026-12-24; moneyAhead.ts).
         const toCome = moneyStillToCome(args, todayBangkok(context.now), context.requestText);
         // Work with its day still ahead has not been sent, paid for or not.
@@ -1154,6 +1163,9 @@ export function createToolbox(context: ToolContext) {
         // the light model's attempt was cut off half-way). A record that cannot be prepared is listed, never guessed.
         const listed = Array.isArray(args.records) ? args.records.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object' && !Array.isArray(item)) : [];
         if (!listed.length) return fail('ต้องระบุรายการที่จะบันทึก');
+        const statusless = statusesMissing(listed, board);
+        if (statusless && !askedForStatus) { askedForStatus = true; return fail(statusless); }
+        if (statusless) for (const item of listed) if (statusesMissing([item], board)) delete item.work_status;
         // The cards are written together in one outside call when the store can; one call a card otherwise, and then only
         // as many as the run still has room for (Workers Free: 50 outside calls). What does not fit is reported as remaining.
         const room = store.saveMany ? LISTED_RECORDS_MAX : Math.max(0, callStop(LISTED_CALL_ROOM) - (callsSoFar() ?? 0));

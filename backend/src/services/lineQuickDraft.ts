@@ -118,12 +118,18 @@ function validated(result: LineQuickDraftResult, context: LineQuickDraftContext)
  * Null means unsupported/ambiguous, never permission to guess. The caller must
  * display a draft and require its existing explicit confirmation before writing.
  */
+/**
+ * "บันทึกงานตัดคลิป 3000 สถานะกำลังทำ" (owner, 2027-01-01): the statuses are the account's own, which these rules do not know; the job was named
+ * "ตัดคลิป สถานะ" and stood under none. เลขา reads it.
+ */
+const namesAStatus = (text: string) => text.normalize('NFC').includes('สถานะ');
+
 export function parseLineQuickDraft(input: string, context: LineQuickDraftContext = {}): LineQuickDraftResult | null {
   if (input.length > 1500 || /[\r\n]/.test(input)) return null;
   const other = parseOtherIncome(input, context.today) ?? parseDaySales(input, context.today);
   if (other) return other;
   const parsed = parseUndated(input, context);
-  if (parsed) return parsed;
+  if (parsed) return parsed.intent === 'add_job' && parsed.freshDraft && namesAStatus(input) ? null : parsed;
   // An expense with its day before or after it: "เมื่อวาน ค่ากาแฟ 60", "ค่าแท็กซี่ 120 วันที่ 3". A bare number is never the
   // day (it is the amount).
   const today = context.today ?? new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
@@ -273,6 +279,7 @@ const SENT = /(?:ส่ง(?:งาน|ไฟล์|มอบ)?(?:ให้ล�
 export function parseLineJobRequest(input: string, today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10)): LineQuickDraftResult | null {
   if (input.length > 600) return null;
   const whole = normalizeLineText(input).replace(JOB_FILLER, '').trim();
+  if (namesAStatus(whole)) return null;
   const sending = takeDelivery(whole, today);
   if (sending && (!sending.day || takeDelivery(sending.rest, today) || DATED_UNSURE.test(whole) || namesATime(sending.rest))) return null;
   const text = sending ? sending.rest.replace(JOB_FILLER, '').trim() : whole;

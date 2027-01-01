@@ -5,7 +5,7 @@ import { PLAN_LIMITS, spaceLabel } from '../../../shared/plans.js';
 // Shared instructions for both routes. The fixed part
 // comes first and never changes between requests, so both providers can cache it; the per-user part follows.
 
-export const PROMPT_VERSION = 'secretary-v86';
+export const PROMPT_VERSION = 'secretary-v87';
 
 // Areas customers cannot see yet (shared/featureAvailability.ts). The prompt names them only to say they are not
 // available; the admin overview is never named. Fixed per deploy, so the prompt stays cacheable.
@@ -741,7 +741,9 @@ const BOARD_RULES = `WORK BOARD (ตารางงาน: ปฏิทิน, �
 - What they already have stays unless they ask to start over. One status to add, rename the board around, or take out:
   read work_board first.
 - Jobs they mention go on it in the same turn: a new one with propose_add_job and work_status (pieces too when it is a lot
-  or has steps), a saved one with propose_edit_job. They can change any word on the page or by telling you.`;
+  or has steps), a saved one with propose_edit_job. They can change any word on the page or by telling you.
+- A status said with a job ("ขึ้นสถานะว่ากำลังทำ", "สถานะรอบรีฟ") is work_status, whatever its words, beside what they say about
+  sending and payment. One the board does not have yet is added first with propose_setup_board, in the same turn.`;
 const BOARD_CHAT = `WORK BOARD: PLANNER below is the user's ตารางงาน as it stands now: statuses, jobs in progress, their งานย่อย with briefs, and
   the next days. Answer from it, about the very piece or day they ask. For "what first", "can I take more", "what is left":
   think it through (late, due soonest, pieces left against days left, days already full), say the answer first, then why in a
